@@ -833,3 +833,12 @@
 - **仍 open 的低频内核残余**（`issues-left`）：`ISS-left-020`（极早停摆 1/2000）、`021`（随机 `HOST_TIMEOUT`）、`022`（`die=0xe4 pf-va=0x10`，1/200）、`009`（`pf-va=0`，1/300）。收口轮 44 例 0 命中，不作回归判据。
 - **`ISS-left-013`（原 `ISS-500`）已关闭**：用户态异步投递自 `m18-linux-022` 起即放开（`mask & ~DADAO_IRQ_SOURCE_BITS`，soak 每启 `irq_user>0`）；教训=收口禁止按 issue 原文采信。
 - **push 状态**：master 领先 `origin/master` 38 个提交（M18 全程 + M19/M20 并行推进），**未 push**，是否推送待用户决定。
+
+## N44. M20 W1/W2 夜间进度（2026-11-29 01:35）
+
+- **已验证**：`m20-spec-002`（cfx 0.8.1）、`m20-integ-001`（753 行矩阵 + 10 项检查器）、`m20-llvm-004`（别名/lit，共享别名表已刷新）、`m20-idl-001`（cg4–7 + 216 项自检）、`m20-infra-002`（生成器单一真源 + R1 守卫）、`m20-testcases-013`（hmon 固件 cg4/cg5 槽）、`m20-qemu-001`（QEMU cfx/PTW/UART）。
+- **合入动作已做**：`replay_source.sh qemu`（69 patch、E1 OK）→ `build-qemu` + `install-host`（`7b8be3ca…`）；共享 BootROM 刷新为 `4d13ab54…`（新槽）。
+- **`check-idl` 现状**：262/274，红 12 = 8 个 `stm.*`（旧 8 MiB 几何基线）+ 4 个陈旧 cfx 向量（`cfx2rc`/`cfx2rd`/`escape_ciii`/`fence_ciii`）——全部归 `m20-testcases-006`；013 的附加复跑条件已满足。
+- **在跑**：`m20-gem5-005` 复核、`m20-chipyard-002`（W3，私有 source + Verilator）。
+- **新登记**：`ISS-m20-011`（`check-module` 不支持 gem5/chipyard）；`ISS-left-029/030`（历史日志名、lit 计数漂移）。
+- **未做**：push（按规则等 `/complete` + 用户确认）、硬件操作。
