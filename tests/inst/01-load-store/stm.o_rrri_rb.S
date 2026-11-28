@@ -28,13 +28,13 @@
 	@@ boundary：偏移寄存器为负（EA = 基址 + 负偏移，取 48 位模加）
 	TEST_STM         5, stm.o, rb, {rb5:rb6}, rb4, MSTORE + 0x898, rd19, -0x800, MDATA_O + 0x050, 0x0102030405060712, 0x0102030405060713
 
-	@@ boundary：SRAM 尾部数据单元（0xffffff7ffff8）可写，读写逐字节相等
+	@@ boundary：SRAM 尾部数据单元（0xffffff03fff8）可写，读写逐字节相等
 	set.rb rb28, MDATA_O + 0x090
 	ldm.o	{rb5:rb5}, [rb28, rd0]
 	set.rd    rd19, 0x000
-	set.rb rb4, 0xFFFFFF7FFFF8
+	set.rb rb4, 0xFFFFFF03FFF8
 	stm.o	{rb5:rb5}, [rb4, rd19]
-	set.rb rb21, 0xFFFFFF7FFFF8
+	set.rb rb21, 0xFFFFFF03FFF8
 	ld.o	rd21, [rb21, 0]
 	__CHECK_RD         6, rd21, 0x010203040506071A
 
@@ -142,7 +142,7 @@ __uni63_pre:
 	@@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM
 	TEST_FAULT_M        32, stm.o, {rb5:rb6}, CFXMEM, rb3, 0x0, rd19, 0x000
 	@@ 整段越出地址窗口（首元素在 SRAM 尾、后续元素越界）⇒ CFXMEM
-	TEST_FAULT_M        33, stm.o, {rb5:rb6}, CFXMEM, rb3, 0xFFFFFF7FFFF8, rd19, 0x000
+	TEST_FAULT_M        33, stm.o, {rb5:rb6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000
 	@@ 保留 cfx 地址空间（addr[47:42]=6）的普通访存 ⇒ CFXMEM
 	TEST_FAULT_M        34, stm.o, {rb5:rb6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000
 

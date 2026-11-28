@@ -6,7 +6,7 @@
 **可并行分片**：否（单一目录 `tests/inst/01-load-store/` 内同一批 `.S` 源文件 + 单条签名/台账重生成链；与 `m20-testcases-006` 分工不重叠文件——006 只碰 `tests/inst/11-cfx` + `tests/arch`，见背景）
 **预估**：1–2 h
 **档位**：小改（复核 ≤20 min）
-**状态**：待开始
+**状态**：已验证
 
 ## 背景
 
@@ -66,10 +66,41 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：证据脚本 12/12 PASS（rc=0）。`make check-inst-asm` 修前 262/274（rc=2，红=8 stm + 4 cfx）→ 修后 270/274（rc=2，红=4 cfx：`cfx2rc/cfx2rd/escape_ciii/fence_ciii`，归 006）；`make check-idl` 修前 262/274（rc=2，红=12）→ 修后 270/274（rc=2，红=同 4 cfx）；`check-case-ledger`/`check-tests-index` rc=0；`inst-signature-data` 与 `--data-only` rc=0。
+**修改文件**：19 个 `tests/inst/01-load-store/{stm,ldm}*.S`（45 处：37 大写指令 + 8 小写注释）；`tests/data/inst-signature/inputs.sha256`；`tests/case-ledger.tsv`（21 行，全部 `TEST_FAULT_M` 地址）；`expected.tsv` 重生成后无变化（槽值不含绝对地址）；任务书。
+**验收结果**：旧常量 `grep -rniE '0xffffff7ff'` = 0 行（rc=1）；新常量恰好 33/6/3/3（8B/4B/2B/1B）共 45 处；新端点由 `contracts/machine.yaml` `tiny.ram`（base `0xFFFFFF000000` + size `0x40000`）派生尾字节 `0xFFFFFF03FFFF`、尾单元 `0xFFFFFF03FFF8/FFFC/FFFE/FFFF`；注入 `stm.w_rrri_rd.S` 首处 8B 地址回旧值 ⇒ 定向用例 rc=1（CFXMEM，检查点 22），`cp` 还原后 md5 `a6e9c462…` 一致且 rc=0。
+**新发现/坑**：8B 尾单元 33 处 = 25 指令 + 8 注释，故 45 处按宽度计数为 33/6/3/3；case-ledger 只登记 `TEST_FAULT_M` 行，`set.rb` 行不入台账。任务验收 2 写「check-inst-asm rc=0」，但 4 个 cfx 属 006 范围，本件无法转绿，按派单口径以「8 个 stm 转绿、红集 12→4」为准并给真实 rc。
+**遗留问题**：4 个 cfx 红（`m20-testcases-006`）；`make check-inst-asm`/`check-idl` 因此仍 rc=2，非本件回归。其余无。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+- 逐文件核对 45 处替换：宽度语义保持（`FFFC`→4B、`FFFE`→2B、`FFFF`→1B；8B 尾单元 33 处，含 8 处注释）。✅
+- `expected.tsv` 无 diff：检查其槽值均为寄存器/内存相对值，不含绝对边界地址；`inputs.sha256` 19 条随源码变化。✅
+- `case-ledger.tsv` 21 行 diff 逐条为 `TEST_FAULT_M` 地址；`set.rb` 等非用例行不入台账（生成器 `--write` 结果）。✅
+- 注入/还原：md5 原值 `a6e9c4629a60e92816c29797750f2c94`，注入值 `fcda7f9256c2a609aec9d394c10ce9d1`；还原后 md5 一致。✅
+- 证据脚本初版两处缺陷（`0x0x` 前缀、`case` 模式语法）已修，最终 run.sh 全绿。✅
+- 变更集仅 21 个受控文件 + 任务书，无 `spec/`、契约、引擎、`Makefile`、`tests/arch`、`11-cfx` 改动。✅
+- 4 cfx 红为修前既有、修后同集，非本件引入。✅
+
+### 第 1 轮 reviewer 验收
+
+**重跑记录**（worktree 仓库根，相对路径，本人执行）
+
+1. 旧常量：`grep -rniE '0xffffff7ff' tests/inst/01-load-store/` → 0 行，rc=1；`tests/` 全树亦 0。
+2. 新常量（大小写不敏感）：`0xFFFFFF03FFF8`=33、`FFFC`=6、`FFFE`=3、`FFFF`=3，合计 45 处 / 19 文件，与任务书 33/6/3/3 一致；无其它 `0xFFFFFF03` 外的大绝对址。
+3. 端点派生（本人从 `contracts/machine.yaml` `tiny.ram` 现场算）：base `0xFFFF_FF00_0000` + size `0x4_0000` − 1 = 尾字节 `0xFFFFFF03FFFF`；8/4/2/1B 尾单元 = `FFF8/FFFC/FFFE/FFFF` —— 与现场 4 值逐条相等，无写死错值。
+4. `make check-case-ledger` rc=0（5889 条现场身份）；`make check-tests-index` rc=0（503 条）；`check_inst_sig.py --data-only` rc=0（274 镜像 / 4687 槽）。
+5. **修后** `make check-inst-asm` → 270/274，rc=2，红 4 = `cfx2rc/cfx2rd/escape_ciii/fence_ciii`；`make check-idl` → 270/274，rc=2，红 4 同集。
+6. **修前**（19 源回退至派单 commit 后实测）：`check-inst-asm` 262/274 rc=2 红 12 = 8 `stm.*` + 4 cfx；`check-idl` 262/274 rc=2 红 12 同集 —— 与任务书 12→4、8 stm 转绿完全吻合。
+7. 证据脚本（运行期证据目录内 `run.sh`）两跑均 rc=0、12/12 PASS。
+8. **本人独立注入**：`ldm.st_rrri_rd.S` 4B 尾单元错档改 8B ⇒ 定向用例 rc=1（`[FAIL] 检查点 17`）；`cp` 还原前复查 md5 一致后还原，md5 `462aa999…` 回原值 ⇒ 定向用例 rc=0。
+
+**约束核验**：`git status -uall` 22 项 = 19 `.S` + `inputs.sha256`（恰 19 条变更）+ `case-ledger.tsv`（21 行，逐行 grep 全为 `TEST_FAULT_M`）+ 任务书；`expected.tsv` `git diff` 为空（槽值确不含绝对地址）；无 `spec/`、契约、引擎、`Makefile`、`tests/arch`、`11-cfx` 越界；完成区 5 行 ≤30、无运行期路径；全程未提交 git。审前/审后 `git status -uall` 与 22 文件 md5 双快照逐行 `diff` 一致。
+
+**脚本审核**：7 条断言均有可达 FAIL，无 `tee` 吞码，注入走 `cp`+md5。期间因本人还原循环误用 `git status` 枚举（修前状态文件不在 status 内 ⇒ 空转假绿），工作树一度停留修前态，`run.sh` 真实报 7 FAIL —— 该状态错位如实披露，同时构成「非恒真」的实证；随后用固定 19 文件清单 `cp` 还原并双快照对账回绿。
+
+**finding（不阻断）**：`run.sh` 变更集用裸 `git status --porcelain`（未合 `$BASE..HEAD`），本件 `BASE..HEAD` 为空（`git diff 1de8578b3..HEAD` 空）故结果等价，建议后续改口径。
+
+**判决：Accepted** —— 验收 1–7 在本人重跑下全部通过，硬约束无违反。

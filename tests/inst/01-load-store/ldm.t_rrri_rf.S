@@ -184,7 +184,7 @@ __rb0p:
 	@@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM
 	TEST_FAULT_M        26, ldm.t, {rf5:rf6}, CFXMEM, rb3, 0x0, rd19, 0x000
 	@@ 整段越出地址窗口（首元素在 SRAM 尾、后续元素越界）⇒ CFXMEM
-	TEST_FAULT_M        27, ldm.t, {rf5:rf6}, CFXMEM, rb3, 0xFFFFFF7FFFFC, rd19, 0x000
+	TEST_FAULT_M        27, ldm.t, {rf5:rf6}, CFXMEM, rb3, 0xFFFFFF03FFFC, rd19, 0x000
 	@@ 保留 cfx 地址空间（addr[47:42]=6）的普通访存 ⇒ CFXMEM
 	TEST_FAULT_M        28, ldm.t, {rf5:rf6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000
 

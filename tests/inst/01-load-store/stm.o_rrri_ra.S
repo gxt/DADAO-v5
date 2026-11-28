@@ -31,13 +31,13 @@
 	@@ semantic：8 个元素的大组存储
 	TEST_STM         6, stm.o, ra, {ra24:ra31}, rb4, MSTORE, rd19, 0x0B8, MDATA_O + 0x068, 0x0102030405060715, 0x0102030405060716, 0x0102030405060717, 0x0102030405060718, 0x0102030405060719, 0x010203040506071A, 0x010203040506071B, 0x010203040506071C
 
-	@@ boundary：SRAM 尾部数据单元（0xffffff7ffff8）可写，读写逐字节相等
+	@@ boundary：SRAM 尾部数据单元（0xffffff03fff8）可写，读写逐字节相等
 	set.rb rb28, MDATA_O + 0x090
 	ldm.o	{ra5:ra5}, [rb28, rd0]
 	set.rd    rd19, 0x000
-	set.rb rb4, 0xFFFFFF7FFFF8
+	set.rb rb4, 0xFFFFFF03FFF8
 	stm.o	{ra5:ra5}, [rb4, rd19]
-	set.rb rb21, 0xFFFFFF7FFFF8
+	set.rb rb21, 0xFFFFFF03FFF8
 	ld.o	rd21, [rb21, 0]
 	__CHECK_RD         7, rd21, 0x010203040506071A
 
@@ -118,7 +118,7 @@ __rb0p_ck:
 	@@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM
 	TEST_FAULT_M        23, stm.o, {ra5:ra6}, CFXMEM, rb3, 0x0, rd19, 0x000
 	@@ 整段越出地址窗口（首元素在 SRAM 尾、后续元素越界）⇒ CFXMEM
-	TEST_FAULT_M        24, stm.o, {ra5:ra6}, CFXMEM, rb3, 0xFFFFFF7FFFF8, rd19, 0x000
+	TEST_FAULT_M        24, stm.o, {ra5:ra6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000
 	@@ 保留 cfx 地址空间（addr[47:42]=6）的普通访存 ⇒ CFXMEM
 	TEST_FAULT_M        25, stm.o, {ra5:ra6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000
 

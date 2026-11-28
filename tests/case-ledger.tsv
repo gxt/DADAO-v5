@@ -418,7 +418,7 @@ asm	tests/inst/01-load-store/ldm.o_rrri_ra.S	TEST_FAULT_ENC        23, ILLI, 0x3
 asm	tests/inst/01-load-store/ldm.o_rrri_ra.S	TEST_FAULT_ENC        24, ILLI, 0x3CFC3042, rb3, MDATA_O, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_ra.S	TEST_FAULT_M        25, ldm.o, {ra5:ra6}, MALIGN, rb3, MDATA_O, rd19, 0x001	1
 asm	tests/inst/01-load-store/ldm.o_rrri_ra.S	TEST_FAULT_M        26, ldm.o, {ra5:ra6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/ldm.o_rrri_ra.S	TEST_FAULT_M        27, ldm.o, {ra5:ra6}, CFXMEM, rb3, 0xFFFFFF7FFFF8, rd19, 0x000	1
+asm	tests/inst/01-load-store/ldm.o_rrri_ra.S	TEST_FAULT_M        27, ldm.o, {ra5:ra6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_ra.S	TEST_FAULT_M        28, ldm.o, {ra5:ra6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_ra.S	TEST_LDM         1, ldm.o, {ra63:ra63}, rb3, MDATA_O + 0x000, rd19, 0x000, MDUMP + 0x000, 1, 0x0102030405060708	1
 asm	tests/inst/01-load-store/ldm.o_rrri_ra.S	TEST_LDM         2, ldm.o, {ra1:ra2}, rb3, MDATA_O + 0x008, rd19, 0x000, MDUMP + 0x008, 2, 0x0102030405060709, 0x010203040506070A	1
@@ -446,7 +446,7 @@ asm	tests/inst/01-load-store/ldm.o_rrri_rb.S	TEST_FAULT_ENC        22, ILLI, 0x3
 asm	tests/inst/01-load-store/ldm.o_rrri_rb.S	TEST_FAULT_ENC        23, ILLI, 0x3AFC3042, rb3, MDATA_O, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rb.S	TEST_FAULT_M        24, ldm.o, {rb5:rb6}, MALIGN, rb3, MDATA_O, rd19, 0x001	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rb.S	TEST_FAULT_M        25, ldm.o, {rb5:rb6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/ldm.o_rrri_rb.S	TEST_FAULT_M        26, ldm.o, {rb5:rb6}, CFXMEM, rb3, 0xFFFFFF7FFFF8, rd19, 0x000	1
+asm	tests/inst/01-load-store/ldm.o_rrri_rb.S	TEST_FAULT_M        26, ldm.o, {rb5:rb6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rb.S	TEST_FAULT_M        27, ldm.o, {rb5:rb6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rb.S	TEST_FAULT_M        28, ldm.o, {rb1:rb5}, ILLI, rb3, MDATA_O, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rb.S	TEST_FAULT_M        29, ldm.o, {rb0:rb1}, ILLI, rb3, MDATA_O, rd19, 0x000	1
@@ -475,7 +475,7 @@ asm	tests/inst/01-load-store/ldm.o_rrri_rd.S	TEST_FAULT_ENC        23, ILLI, 0x3
 asm	tests/inst/01-load-store/ldm.o_rrri_rd.S	TEST_FAULT_ENC        24, ILLI, 0x38FC3042, rb3, MDATA_O, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rd.S	TEST_FAULT_M        25, ldm.o, {rd5:rd6}, MALIGN, rb3, MDATA_O, rd19, 0x001	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rd.S	TEST_FAULT_M        26, ldm.o, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/ldm.o_rrri_rd.S	TEST_FAULT_M        27, ldm.o, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF7FFFF8, rd19, 0x000	1
+asm	tests/inst/01-load-store/ldm.o_rrri_rd.S	TEST_FAULT_M        27, ldm.o, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rd.S	TEST_FAULT_M        28, ldm.o, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rd.S	TEST_FAULT_M        29, ldm.o, {rd5:rd8}, ILLI, rb3, MDATA_O, rd7, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rd.S	TEST_FAULT_M        30, ldm.o, {rd0:rd1}, ILLI, rb3, MDATA_O, rd19, 0x000	1
@@ -505,7 +505,7 @@ asm	tests/inst/01-load-store/ldm.o_rrri_rf.S	TEST_FAULT_ENC        23, ILLI, 0x3
 asm	tests/inst/01-load-store/ldm.o_rrri_rf.S	TEST_FAULT_ENC        24, ILLI, 0x3EFC3042, rb3, MDATA_O, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rf.S	TEST_FAULT_M        25, ldm.o, {rf5:rf6}, MALIGN, rb3, MDATA_O, rd19, 0x001	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rf.S	TEST_FAULT_M        26, ldm.o, {rf5:rf6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/ldm.o_rrri_rf.S	TEST_FAULT_M        27, ldm.o, {rf5:rf6}, CFXMEM, rb3, 0xFFFFFF7FFFF8, rd19, 0x000	1
+asm	tests/inst/01-load-store/ldm.o_rrri_rf.S	TEST_FAULT_M        27, ldm.o, {rf5:rf6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rf.S	TEST_FAULT_M        28, ldm.o, {rf5:rf6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rf.S	TEST_LDM         1, ldm.o, {rf63:rf63}, rb3, MDATA_O + 0x000, rd19, 0x000, MDUMP + 0x000, 1, 0x0102030405060708	1
 asm	tests/inst/01-load-store/ldm.o_rrri_rf.S	TEST_LDM         2, ldm.o, {rf1:rf2}, rb3, MDATA_O + 0x008, rd19, 0x000, MDUMP + 0x008, 2, 0x0102030405060709, 0x010203040506070A	1
@@ -532,7 +532,7 @@ asm	tests/inst/01-load-store/ldm.sb_rrri_rd.S	TEST_FAULT_ENC        18, ILLI, 0x
 asm	tests/inst/01-load-store/ldm.sb_rrri_rd.S	TEST_FAULT_ENC        19, ILLI, 0x2BDC304A, rb3, MDATA_B, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.sb_rrri_rd.S	TEST_FAULT_ENC        20, ILLI, 0x2BFC3042, rb3, MDATA_B, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.sb_rrri_rd.S	TEST_FAULT_M        21, ldm.sb, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/ldm.sb_rrri_rd.S	TEST_FAULT_M        22, ldm.sb, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF7FFFFF, rd19, 0x000	1
+asm	tests/inst/01-load-store/ldm.sb_rrri_rd.S	TEST_FAULT_M        22, ldm.sb, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFFF, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.sb_rrri_rd.S	TEST_FAULT_M        23, ldm.sb, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.sb_rrri_rd.S	TEST_FAULT_M        24, ldm.sb, {rd5:rd8}, ILLI, rb3, MDATA_B, rd7, 0x000	1
 asm	tests/inst/01-load-store/ldm.sb_rrri_rd.S	TEST_FAULT_M        25, ldm.sb, {rd0:rd1}, ILLI, rb3, MDATA_B, rd19, 0x000	1
@@ -558,7 +558,7 @@ asm	tests/inst/01-load-store/ldm.st_rrri_rd.S	TEST_FAULT_ENC        19, ILLI, 0x
 asm	tests/inst/01-load-store/ldm.st_rrri_rd.S	TEST_FAULT_ENC        20, ILLI, 0x2DFC3042, rb3, MDATA_T, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.st_rrri_rd.S	TEST_FAULT_M        21, ldm.st, {rd5:rd6}, MALIGN, rb3, MDATA_T, rd19, 0x001	1
 asm	tests/inst/01-load-store/ldm.st_rrri_rd.S	TEST_FAULT_M        22, ldm.st, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/ldm.st_rrri_rd.S	TEST_FAULT_M        23, ldm.st, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF7FFFFC, rd19, 0x000	1
+asm	tests/inst/01-load-store/ldm.st_rrri_rd.S	TEST_FAULT_M        23, ldm.st, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFFC, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.st_rrri_rd.S	TEST_FAULT_M        24, ldm.st, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.st_rrri_rd.S	TEST_FAULT_M        25, ldm.st, {rd5:rd8}, ILLI, rb3, MDATA_T, rd7, 0x000	1
 asm	tests/inst/01-load-store/ldm.st_rrri_rd.S	TEST_FAULT_M        26, ldm.st, {rd0:rd1}, ILLI, rb3, MDATA_T, rd19, 0x000	1
@@ -584,7 +584,7 @@ asm	tests/inst/01-load-store/ldm.sw_rrri_rd.S	TEST_FAULT_ENC        19, ILLI, 0x
 asm	tests/inst/01-load-store/ldm.sw_rrri_rd.S	TEST_FAULT_ENC        20, ILLI, 0x2CFC3042, rb3, MDATA_W, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.sw_rrri_rd.S	TEST_FAULT_M        21, ldm.sw, {rd5:rd6}, MALIGN, rb3, MDATA_W, rd19, 0x001	1
 asm	tests/inst/01-load-store/ldm.sw_rrri_rd.S	TEST_FAULT_M        22, ldm.sw, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/ldm.sw_rrri_rd.S	TEST_FAULT_M        23, ldm.sw, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF7FFFFE, rd19, 0x000	1
+asm	tests/inst/01-load-store/ldm.sw_rrri_rd.S	TEST_FAULT_M        23, ldm.sw, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFFE, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.sw_rrri_rd.S	TEST_FAULT_M        24, ldm.sw, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.sw_rrri_rd.S	TEST_FAULT_M        25, ldm.sw, {rd5:rd8}, ILLI, rb3, MDATA_W, rd7, 0x000	1
 asm	tests/inst/01-load-store/ldm.sw_rrri_rd.S	TEST_FAULT_M        26, ldm.sw, {rd0:rd1}, ILLI, rb3, MDATA_W, rd19, 0x000	1
@@ -610,7 +610,7 @@ asm	tests/inst/01-load-store/ldm.t_rrri_rf.S	TEST_FAULT_ENC        23, ILLI, 0x2
 asm	tests/inst/01-load-store/ldm.t_rrri_rf.S	TEST_FAULT_ENC        24, ILLI, 0x2EFC3042, rb3, MDATA_T, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.t_rrri_rf.S	TEST_FAULT_M        25, ldm.t, {rf5:rf6}, MALIGN, rb3, MDATA_T, rd19, 0x001	1
 asm	tests/inst/01-load-store/ldm.t_rrri_rf.S	TEST_FAULT_M        26, ldm.t, {rf5:rf6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/ldm.t_rrri_rf.S	TEST_FAULT_M        27, ldm.t, {rf5:rf6}, CFXMEM, rb3, 0xFFFFFF7FFFFC, rd19, 0x000	1
+asm	tests/inst/01-load-store/ldm.t_rrri_rf.S	TEST_FAULT_M        27, ldm.t, {rf5:rf6}, CFXMEM, rb3, 0xFFFFFF03FFFC, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.t_rrri_rf.S	TEST_FAULT_M        28, ldm.t, {rf5:rf6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.t_rrri_rf.S	TEST_LDM         1, ldm.t, {rf63:rf63}, rb3, MDATA_T + 0x000, rd19, 0x000, MDUMP + 0x000, 1, 0x8000000000000000	1
 asm	tests/inst/01-load-store/ldm.t_rrri_rf.S	TEST_LDM         2, ldm.t, {rf1:rf2}, rb3, MDATA_T + 0x008, rd19, 0x000, MDUMP + 0x008, 1, 0x8000000280000003	1
@@ -637,7 +637,7 @@ asm	tests/inst/01-load-store/ldm.ub_rrri_rd.S	TEST_FAULT_ENC        22, ILLI, 0x
 asm	tests/inst/01-load-store/ldm.ub_rrri_rd.S	TEST_FAULT_ENC        23, ILLI, 0x28DC304A, rb3, MDATA_B, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.ub_rrri_rd.S	TEST_FAULT_ENC        24, ILLI, 0x28FC3042, rb3, MDATA_B, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.ub_rrri_rd.S	TEST_FAULT_M        25, ldm.ub, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/ldm.ub_rrri_rd.S	TEST_FAULT_M        26, ldm.ub, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF7FFFFF, rd19, 0x000	1
+asm	tests/inst/01-load-store/ldm.ub_rrri_rd.S	TEST_FAULT_M        26, ldm.ub, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFFF, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.ub_rrri_rd.S	TEST_FAULT_M        27, ldm.ub, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.ub_rrri_rd.S	TEST_FAULT_M        28, ldm.ub, {rd5:rd8}, ILLI, rb3, MDATA_B, rd7, 0x000	1
 asm	tests/inst/01-load-store/ldm.ub_rrri_rd.S	TEST_FAULT_M        29, ldm.ub, {rd0:rd1}, ILLI, rb3, MDATA_B, rd19, 0x000	1
@@ -667,7 +667,7 @@ asm	tests/inst/01-load-store/ldm.ut_rrri_rd.S	TEST_FAULT_ENC        23, ILLI, 0x
 asm	tests/inst/01-load-store/ldm.ut_rrri_rd.S	TEST_FAULT_ENC        24, ILLI, 0x2AFC3042, rb3, MDATA_T, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.ut_rrri_rd.S	TEST_FAULT_M        25, ldm.ut, {rd5:rd6}, MALIGN, rb3, MDATA_T, rd19, 0x001	1
 asm	tests/inst/01-load-store/ldm.ut_rrri_rd.S	TEST_FAULT_M        26, ldm.ut, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/ldm.ut_rrri_rd.S	TEST_FAULT_M        27, ldm.ut, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF7FFFFC, rd19, 0x000	1
+asm	tests/inst/01-load-store/ldm.ut_rrri_rd.S	TEST_FAULT_M        27, ldm.ut, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFFC, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.ut_rrri_rd.S	TEST_FAULT_M        28, ldm.ut, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.ut_rrri_rd.S	TEST_FAULT_M        29, ldm.ut, {rd5:rd8}, ILLI, rb3, MDATA_T, rd7, 0x000	1
 asm	tests/inst/01-load-store/ldm.ut_rrri_rd.S	TEST_FAULT_M        30, ldm.ut, {rd0:rd1}, ILLI, rb3, MDATA_T, rd19, 0x000	1
@@ -697,7 +697,7 @@ asm	tests/inst/01-load-store/ldm.uw_rrri_rd.S	TEST_FAULT_ENC        23, ILLI, 0x
 asm	tests/inst/01-load-store/ldm.uw_rrri_rd.S	TEST_FAULT_ENC        24, ILLI, 0x29FC3042, rb3, MDATA_W, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.uw_rrri_rd.S	TEST_FAULT_M        25, ldm.uw, {rd5:rd6}, MALIGN, rb3, MDATA_W, rd19, 0x001	1
 asm	tests/inst/01-load-store/ldm.uw_rrri_rd.S	TEST_FAULT_M        26, ldm.uw, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/ldm.uw_rrri_rd.S	TEST_FAULT_M        27, ldm.uw, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF7FFFFE, rd19, 0x000	1
+asm	tests/inst/01-load-store/ldm.uw_rrri_rd.S	TEST_FAULT_M        27, ldm.uw, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFFE, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.uw_rrri_rd.S	TEST_FAULT_M        28, ldm.uw, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/ldm.uw_rrri_rd.S	TEST_FAULT_M        29, ldm.uw, {rd5:rd8}, ILLI, rb3, MDATA_W, rd7, 0x000	1
 asm	tests/inst/01-load-store/ldm.uw_rrri_rd.S	TEST_FAULT_M        30, ldm.uw, {rd0:rd1}, ILLI, rb3, MDATA_W, rd19, 0x000	1
@@ -919,7 +919,7 @@ asm	tests/inst/01-load-store/stm.b_rrri_rd.S	TEST_FAULT_ENC        22, ILLI, 0x3
 asm	tests/inst/01-load-store/stm.b_rrri_rd.S	TEST_FAULT_ENC        23, ILLI, 0x30DC304A, rb3, MDATA_B, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.b_rrri_rd.S	TEST_FAULT_ENC        24, ILLI, 0x30FC3042, rb3, MDATA_B, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.b_rrri_rd.S	TEST_FAULT_M        25, stm.b, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/stm.b_rrri_rd.S	TEST_FAULT_M        26, stm.b, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF7FFFFF, rd19, 0x000	1
+asm	tests/inst/01-load-store/stm.b_rrri_rd.S	TEST_FAULT_M        26, stm.b, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFFF, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.b_rrri_rd.S	TEST_FAULT_M        27, stm.b, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.b_rrri_rd.S	TEST_STM         1, stm.b, rd, {rd1:rd2}, rb4, MSTORE, rd19, 0x000, MDATA_B + 0x000, 0x80810000000000A0	1
 asm	tests/inst/01-load-store/stm.b_rrri_rd.S	TEST_STM         2, stm.b, rd, {rd5:rd7}, rb4, MSTORE, rd19, 0x018, MDATA_B + 0x010, 0x90919200000000A3	1
@@ -947,7 +947,7 @@ asm	tests/inst/01-load-store/stm.o_rrri_ra.S	TEST_FAULT_ENC        20, ILLI, 0x3
 asm	tests/inst/01-load-store/stm.o_rrri_ra.S	TEST_FAULT_ENC        21, ILLI, 0x3DFC3042, rb3, MDATA_O, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.o_rrri_ra.S	TEST_FAULT_M        22, stm.o, {ra5:ra6}, MALIGN, rb3, MDATA_O, rd19, 0x001	1
 asm	tests/inst/01-load-store/stm.o_rrri_ra.S	TEST_FAULT_M        23, stm.o, {ra5:ra6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/stm.o_rrri_ra.S	TEST_FAULT_M        24, stm.o, {ra5:ra6}, CFXMEM, rb3, 0xFFFFFF7FFFF8, rd19, 0x000	1
+asm	tests/inst/01-load-store/stm.o_rrri_ra.S	TEST_FAULT_M        24, stm.o, {ra5:ra6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.o_rrri_ra.S	TEST_FAULT_M        25, stm.o, {ra5:ra6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.o_rrri_ra.S	TEST_STM         1, stm.o, ra, {ra1:ra2}, rb4, MSTORE, rd19, 0x000, MDATA_O + 0x000, 0x0102030405060708, 0x0102030405060709	1
 asm	tests/inst/01-load-store/stm.o_rrri_ra.S	TEST_STM         2, stm.o, ra, {ra5:ra7}, rb4, MSTORE, rd19, 0x020, MDATA_O + 0x010, 0x010203040506070A, 0x010203040506070B, 0x010203040506070C	1
@@ -972,7 +972,7 @@ asm	tests/inst/01-load-store/stm.o_rrri_rb.S	TEST_FAULT_ENC        29, ILLI, 0x3
 asm	tests/inst/01-load-store/stm.o_rrri_rb.S	TEST_FAULT_ENC        30, ILLI, 0x3BFC3042, rb3, MDATA_O, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.o_rrri_rb.S	TEST_FAULT_M        31, stm.o, {rb5:rb6}, MALIGN, rb3, MDATA_O, rd19, 0x001	1
 asm	tests/inst/01-load-store/stm.o_rrri_rb.S	TEST_FAULT_M        32, stm.o, {rb5:rb6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/stm.o_rrri_rb.S	TEST_FAULT_M        33, stm.o, {rb5:rb6}, CFXMEM, rb3, 0xFFFFFF7FFFF8, rd19, 0x000	1
+asm	tests/inst/01-load-store/stm.o_rrri_rb.S	TEST_FAULT_M        33, stm.o, {rb5:rb6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.o_rrri_rb.S	TEST_FAULT_M        34, stm.o, {rb5:rb6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.o_rrri_rb.S	TEST_STM         1, stm.o, rb, {rb1:rb2}, rb4, MSTORE, rd19, 0x000, MDATA_O + 0x000, 0x0102030405060708, 0x0102030405060709	1
 asm	tests/inst/01-load-store/stm.o_rrri_rb.S	TEST_STM         2, stm.o, rb, {rb5:rb7}, rb4, MSTORE, rd19, 0x020, MDATA_O + 0x010, 0x010203040506070A, 0x010203040506070B, 0x010203040506070C	1
@@ -1006,7 +1006,7 @@ asm	tests/inst/01-load-store/stm.o_rrri_rd.S	TEST_FAULT_ENC        32, ILLI, 0x3
 asm	tests/inst/01-load-store/stm.o_rrri_rd.S	TEST_FAULT_ENC        33, ILLI, 0x39FC3042, rb3, MDATA_O, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.o_rrri_rd.S	TEST_FAULT_M        34, stm.o, {rd5:rd6}, MALIGN, rb3, MDATA_O, rd19, 0x001	1
 asm	tests/inst/01-load-store/stm.o_rrri_rd.S	TEST_FAULT_M        35, stm.o, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/stm.o_rrri_rd.S	TEST_FAULT_M        36, stm.o, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF7FFFF8, rd19, 0x000	1
+asm	tests/inst/01-load-store/stm.o_rrri_rd.S	TEST_FAULT_M        36, stm.o, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.o_rrri_rd.S	TEST_FAULT_M        37, stm.o, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.o_rrri_rd.S	TEST_STM         1, stm.o, rd, {rd1:rd2}, rb4, MSTORE, rd19, 0x000, MDATA_O + 0x000, 0x0102030405060708, 0x0102030405060709	1
 asm	tests/inst/01-load-store/stm.o_rrri_rd.S	TEST_STM         2, stm.o, rd, {rd5:rd7}, rb4, MSTORE, rd19, 0x020, MDATA_O + 0x010, 0x010203040506070A, 0x010203040506070B, 0x010203040506070C	1
@@ -1043,9 +1043,9 @@ asm	tests/inst/01-load-store/stm.o_rrri_rf.S	TEST_FAULT_ENC        20, ILLI, 0x3
 asm	tests/inst/01-load-store/stm.o_rrri_rf.S	TEST_FAULT_ENC        21, ILLI, 0x3FFC3042, rb3, MDATA_O, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.o_rrri_rf.S	TEST_FAULT_M        22, stm.o, {rf5:rf6}, MALIGN, rb3, MDATA_O, rd19, 0x001	1
 asm	tests/inst/01-load-store/stm.o_rrri_rf.S	TEST_FAULT_M        23, stm.o, {rf5:rf6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/stm.o_rrri_rf.S	TEST_FAULT_M        24, stm.o, {rf5:rf6}, CFXMEM, rb3, 0xFFFFFF7FFFF8, rd19, 0x000	1
+asm	tests/inst/01-load-store/stm.o_rrri_rf.S	TEST_FAULT_M        24, stm.o, {rf5:rf6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.o_rrri_rf.S	TEST_FAULT_M        25, stm.o, {rf5:rf6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
-asm	tests/inst/01-load-store/stm.o_rrri_rf.S	TEST_FAULT_M        26, stm.o, {rf0:rf1}, CFXMEM, rb3, 0xFFFFFF7FFFF8, rd19, 0x000	1
+asm	tests/inst/01-load-store/stm.o_rrri_rf.S	TEST_FAULT_M        26, stm.o, {rf0:rf1}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.o_rrri_rf.S	TEST_STM         1, stm.o, rf, {rf1:rf2}, rb4, MSTORE, rd19, 0x000, MDATA_O + 0x000, 0x0102030405060708, 0x0102030405060709	1
 asm	tests/inst/01-load-store/stm.o_rrri_rf.S	TEST_STM         2, stm.o, rf, {rf5:rf7}, rb4, MSTORE, rd19, 0x020, MDATA_O + 0x010, 0x010203040506070A, 0x010203040506070B, 0x010203040506070C	1
 asm	tests/inst/01-load-store/stm.o_rrri_rf.S	TEST_STM         3, stm.o, rf, {rf8:rf15}, rb4, MSTORE, rd19, 0x048, MDATA_O + 0x020, 0x010203040506070C, 0x010203040506070D, 0x010203040506070E, 0x010203040506070F, 0x0102030405060710, 0x0102030405060711, 0x0102030405060712, 0x0102030405060713	1
@@ -1069,7 +1069,7 @@ asm	tests/inst/01-load-store/stm.t_rrri_rd.S	TEST_FAULT_ENC        27, ILLI, 0x3
 asm	tests/inst/01-load-store/stm.t_rrri_rd.S	TEST_FAULT_ENC        28, ILLI, 0x32FC3042, rb3, MDATA_T, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.t_rrri_rd.S	TEST_FAULT_M        29, stm.t, {rd5:rd6}, MALIGN, rb3, MDATA_T, rd19, 0x001	1
 asm	tests/inst/01-load-store/stm.t_rrri_rd.S	TEST_FAULT_M        30, stm.t, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/stm.t_rrri_rd.S	TEST_FAULT_M        31, stm.t, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF7FFFFC, rd19, 0x000	1
+asm	tests/inst/01-load-store/stm.t_rrri_rd.S	TEST_FAULT_M        31, stm.t, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFFC, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.t_rrri_rd.S	TEST_FAULT_M        32, stm.t, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.t_rrri_rd.S	TEST_STM         1, stm.t, rd, {rd1:rd2}, rb4, MSTORE, rd19, 0x000, MDATA_T + 0x000, 0x8000000080000001	1
 asm	tests/inst/01-load-store/stm.t_rrri_rd.S	TEST_STM         2, stm.t, rd, {rd5:rd7}, rb4, MSTORE, rd19, 0x018, MDATA_T + 0x010, 0x8000000480000005, 0x80000006000000A4	1
@@ -1101,9 +1101,9 @@ asm	tests/inst/01-load-store/stm.t_rrri_rf.S	TEST_FAULT_ENC        20, ILLI, 0x2
 asm	tests/inst/01-load-store/stm.t_rrri_rf.S	TEST_FAULT_ENC        21, ILLI, 0x2FFC3042, rb3, MDATA_T, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.t_rrri_rf.S	TEST_FAULT_M        22, stm.t, {rf5:rf6}, MALIGN, rb3, MDATA_T, rd19, 0x001	1
 asm	tests/inst/01-load-store/stm.t_rrri_rf.S	TEST_FAULT_M        23, stm.t, {rf5:rf6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/stm.t_rrri_rf.S	TEST_FAULT_M        24, stm.t, {rf5:rf6}, CFXMEM, rb3, 0xFFFFFF7FFFFC, rd19, 0x000	1
+asm	tests/inst/01-load-store/stm.t_rrri_rf.S	TEST_FAULT_M        24, stm.t, {rf5:rf6}, CFXMEM, rb3, 0xFFFFFF03FFFC, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.t_rrri_rf.S	TEST_FAULT_M        25, stm.t, {rf5:rf6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
-asm	tests/inst/01-load-store/stm.t_rrri_rf.S	TEST_FAULT_M        26, stm.t, {rf0:rf1}, CFXMEM, rb3, 0xFFFFFF7FFFFC, rd19, 0x000	1
+asm	tests/inst/01-load-store/stm.t_rrri_rf.S	TEST_FAULT_M        26, stm.t, {rf0:rf1}, CFXMEM, rb3, 0xFFFFFF03FFFC, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.t_rrri_rf.S	TEST_STM         1, stm.t, rf, {rf1:rf2}, rb4, MSTORE, rd19, 0x000, MDATA_T + 0x000, 0x8000000080000001	1
 asm	tests/inst/01-load-store/stm.t_rrri_rf.S	TEST_STM         2, stm.t, rf, {rf5:rf7}, rb4, MSTORE, rd19, 0x018, MDATA_T + 0x010, 0x8000000480000005, 0x80000006000000A4	1
 asm	tests/inst/01-load-store/stm.t_rrri_rf.S	TEST_STM         3, stm.t, rf, {rf8:rf15}, rb4, MSTORE, rd19, 0x038, MDATA_T + 0x020, 0x8000000880000009, 0x8000000A8000000B, 0x8000000C8000000D, 0x8000000E8000000F	1
@@ -1127,7 +1127,7 @@ asm	tests/inst/01-load-store/stm.w_rrri_rd.S	TEST_FAULT_ENC        24, ILLI, 0x3
 asm	tests/inst/01-load-store/stm.w_rrri_rd.S	TEST_FAULT_ENC        25, ILLI, 0x31FC3042, rb3, MDATA_W, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.w_rrri_rd.S	TEST_FAULT_M        26, stm.w, {rd5:rd6}, MALIGN, rb3, MDATA_W, rd19, 0x001	1
 asm	tests/inst/01-load-store/stm.w_rrri_rd.S	TEST_FAULT_M        27, stm.w, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000	1
-asm	tests/inst/01-load-store/stm.w_rrri_rd.S	TEST_FAULT_M        28, stm.w, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF7FFFFE, rd19, 0x000	1
+asm	tests/inst/01-load-store/stm.w_rrri_rd.S	TEST_FAULT_M        28, stm.w, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFFE, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.w_rrri_rd.S	TEST_FAULT_M        29, stm.w, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000	1
 asm	tests/inst/01-load-store/stm.w_rrri_rd.S	TEST_STM         1, stm.w, rd, {rd1:rd2}, rb4, MSTORE, rd19, 0x000, MDATA_W + 0x000, 0x80008001000000A0	1
 asm	tests/inst/01-load-store/stm.w_rrri_rd.S	TEST_STM         2, stm.w, rd, {rd5:rd7}, rb4, MSTORE, rd19, 0x018, MDATA_W + 0x010, 0x80088009800A00A3	1

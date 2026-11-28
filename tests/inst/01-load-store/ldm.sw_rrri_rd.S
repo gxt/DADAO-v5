@@ -100,7 +100,7 @@ __rb0p:
 	@@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM
 	TEST_FAULT_M        22, ldm.sw, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000
 	@@ 整段越出地址窗口（首元素在 SRAM 尾、后续元素越界）⇒ CFXMEM
-	TEST_FAULT_M        23, ldm.sw, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF7FFFFE, rd19, 0x000
+	TEST_FAULT_M        23, ldm.sw, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFFE, rd19, 0x000
 	@@ 保留 cfx 地址空间（addr[47:42]=6）的普通访存 ⇒ CFXMEM
 	TEST_FAULT_M        24, ldm.sw, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000
 	@@ overlap：索引 rd7 落在传送范围 rd5..rd8 内 ⇒ ILLI（`ldm` 禁重叠）
