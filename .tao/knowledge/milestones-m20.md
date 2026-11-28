@@ -22,13 +22,13 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m20-integ-002 | 4–8 h | 三方 cfx/cg/rc 一致性实测与缺口关闭（W3 后，006 前） |
-| m20-linux-001 | 4–8 h | Linux/SEE cfx 访问、cause、PTW、UART/time（W4） |
 | m20-testcases-006 | 4–8 h | cfx 测试向量/签名/四方迁移（W5） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-linux-001 | 2026-11-29 01:51 | 4–8 h | Linux/SEE cfx 访问、cause、PTW、UART/time 迁移（W4） |
 | m20-chipyard-002 | 2026-11-29 01:31 | 8–12 h | RTL cfx 寄存器/decoder/异常/UART/time/hart/power 迁移（W3） |
 
 ## 已验证
