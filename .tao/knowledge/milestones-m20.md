@@ -24,7 +24,6 @@
 | m20-idl-001 | 2–4 h | IDL cfx 语义/cause 名称/向量迁移（W1） |
 | m20-llvm-004 | 2–4 h | LLVM cfx 别名/汇编反汇编/lit（W1） |
 | m20-infra-002 | 2–4 h | cfx 生成器/ledger/门控迁移（W1） |
-| m20-integ-001 | 2–4 h | 三方 cfx/cg/rc 覆盖矩阵与预期（W1，只定义一致性） |
 | m20-qemu-001 | 4–8 h | QEMU cfx 寄存器/异常/UART/time/hart/power（W2） |
 | m20-gem5-005 | 4–8 h | gem5 cfx 寄存器/异常/UART/time/hart/power（W2） |
 | m20-chipyard-002 | 8–12 h | RTL cfx 寄存器/decoder/异常/UART/time/hart/power（W3） |
@@ -36,6 +35,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-integ-001 | 2026-11-28 21:18 | 2–4 h | 三方 cfx/cg/rc 覆盖矩阵与预期（W1，只定义一致性） |
 
 ## 已验证
 
