@@ -8,6 +8,21 @@ llvm-mc``), so the private root is a **full symlink mirror** of the shared root:
 entries the component does not own are ``ln -s`` back to the shared root (they
 are only read), the component's own artifacts are real files written here.
 
+Components (m20-infra-006):
+
+  * ``llvm`` / ``qemu`` — own installed binaries under
+    ``cross-toolchain/bin``; the rest of the root is inherited by symlink.
+  * ``gem5`` — the build products live in the gem5 *source tree*
+    (``<GEM5_SRC>/build/DADAO/gem5.opt``) and its build tree
+    (``<GEM5_BUILD>/dadao-decode-test``), not in an install root.  Its gates
+    read those trees through ``DADAO_SOURCE_ROOT``/``GEM5_BUILD``; the private
+    root only mirrors the shared llvm toolchain and keeps real copies of the
+    two gem5 artifacts as guards (md5 is recorded, never used as the verdict:
+    relinking embeds a fresh timestamp).
+  * ``chipyard`` — explicitly refused (rc=2).  Its Verilator products are
+    built inside the source tree and every driver hardcodes the shared source
+    path: there is no install-root consumer and no private install to make.
+
 The mirror deliberately does **not** inherit ``tests/`` (test artifacts) or
 ``writers/`` (writer-guard state): gates must write those into the private root
 (the Makefile derives both from ``$(SDK_DIR)``, i.e. ``DADAO_INSTALL_ROOT``).
@@ -28,7 +43,7 @@ the filesystem allows it (a private directory entry, not a symlink; falls back
 to a copy across devices).
 
 Usage (the Makefile target passes all component inputs):
-    make install-host-private COMPONENT=llvm|qemu TASK_ID=<id>
+    make install-host-private COMPONENT=llvm|qemu|gem5 TASK_ID=<id>
 Exit: 0 = installed, 2 = usage/guard refusal, 1 = install failure.
 """
 from __future__ import annotations
@@ -181,6 +196,15 @@ def owned_paths(args: argparse.Namespace) -> set[str]:
             "cross-toolchain/bin/qemu-dadao",
         })
         return owned
+    if args.component == "gem5":
+        # host-only products; the install root never feeds them back to a gate.
+        # They are staged as real files so "owned" stays checkable (md5 is only
+        # recorded: a relink changes it without changing the behaviour).
+        owned.update({
+            "host-tools/bin/gem5.opt",
+            "host-tools/bin/dadao-decode-test",
+        })
+        return owned
 
     # llvm: everything `install-host` stages from LLVM_BUILD/COMPILER_RT_BUILD
     # (see the HOST_LLVM_TOOLS / HOST_LLVM_TOOL_SYMLINKS variables in Makefile).
@@ -245,10 +269,42 @@ def install_qemu(args: argparse.Namespace, root: Path) -> list[str]:
     return steps
 
 
+def install_gem5(args: argparse.Namespace, root: Path) -> list[str]:
+    """Stage gem5's two source-tree build products as private guards.
+
+    The paths are the true producers (``build_gem5.py`` / ``check_decode.py``);
+    this function never guesses a build layout.  ``gem5.opt`` is the SCons
+    product inside the worktree, ``dadao-decode-test`` is the standalone C++17
+    harness written into ``GEM5_BUILD``.  Both must already exist: install only
+    stages, it never builds (missing products are rc=2 with the command to run).
+    """
+    source = Path(args.gem5_src).resolve()
+    build = Path(args.gem5_build).resolve()
+    products = {
+        "host-tools/bin/gem5.opt": source / "build/DADAO/gem5.opt",
+        "host-tools/bin/dadao-decode-test": build / "dadao-decode-test",
+    }
+    missing = {rel: src for rel, src in products.items() if not src.is_file()}
+    if missing:
+        detail = ", ".join(f"{rel} <- {src}" for rel, src in missing.items())
+        fail(
+            f"gem5 build products missing ({detail}); run "
+            f"`make build-gem5 GEM5_SRC={source} GEM5_BUILD={build}` and "
+            f"`make check-gem5-decode GEM5_SRC={source} GEM5_BUILD={build}` "
+            "first (install-host-private only stages, it does not build)",
+            2,
+        )
+    steps = []
+    for rel, src in products.items():
+        _place_file(src, root / rel)
+        steps.append(rel)
+    return steps
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--component", choices=("llvm", "qemu"),
+    ap.add_argument("--component", choices=("llvm", "qemu", "gem5", "chipyard"),
                     help="required unless --print-root")
     ap.add_argument("--task-id", required=True)
     ap.add_argument("--install-root", default=None,
@@ -258,6 +314,13 @@ def main(argv: list[str] | None = None) -> int:
                          "test/sandbox knob only")
     ap.add_argument("--llvm-build", default=".work/build/llvm")
     ap.add_argument("--qemu-build", default=".work/build/qemu")
+    # Empty means "the task's own private tree" (same layout as check-module:
+    # <work_root>/private/<task-id>/{source/gem5,build/gem5}).  The Makefile
+    # only passes them when the caller overrides GEM5_SRC/GEM5_BUILD, so a
+    # plain `make install-host-private COMPONENT=gem5` can never silently stage
+    # the shared tree's binaries as this task's "owned" guards.
+    ap.add_argument("--gem5-src", default="")
+    ap.add_argument("--gem5-build", default="")
     ap.add_argument("--llvm-tools", default="")
     ap.add_argument("--llvm-symlinks", default="")
     ap.add_argument("--clang-ver", default="")
@@ -279,11 +342,27 @@ def main(argv: list[str] | None = None) -> int:
     root = (Path(args.install_root).resolve() if args.install_root
             else (REPO / work_root() / "private" / args.task_id / "install").resolve())
 
+    if args.component == "gem5" and not args.print_root:
+        task_root = REPO / work_root() / "private" / args.task_id
+        if not args.gem5_src:
+            args.gem5_src = str(task_root / "source" / "gem5")
+        if not args.gem5_build:
+            args.gem5_build = str(task_root / "build" / "gem5")
+
     if args.print_root:
         print(root)
         return 0
     if not args.component:
-        fail("--component is required (llvm|qemu)", 2)
+        fail("--component is required (llvm|qemu|gem5)", 2)
+    if args.component == "chipyard":
+        fail(
+            "chipyard is not supported: its Verilator products are built inside "
+            "the source tree and the drivers hardcode the shared source path "
+            "(no install-root consumer, no build_var), so there is nothing to "
+            "install privately. Run its platform leg on demand instead: "
+            "python3 idl/tools/idl_four_way.py --platforms chipyard",
+            2,
+        )
 
     if not shared.is_dir():
         fail(f"shared install root {shared} does not exist", 2)
@@ -319,6 +398,12 @@ def main(argv: list[str] | None = None) -> int:
             fail(f"--builtins-rel {args.builtins_rel!r} is not "
                  f"{args.clang_ver}/lib/... (probe the build-tree clang first)", 2)
 
+    installers = {
+        "llvm": install_llvm,
+        "qemu": install_qemu,
+        "gem5": install_gem5,
+    }
+    installer = installers[args.component]
     owned = owned_paths(args)
     parent = root.parent
     parent.mkdir(parents=True, exist_ok=True)
@@ -326,16 +411,22 @@ def main(argv: list[str] | None = None) -> int:
     if root == shared:
         # Token holder (merge action): install owned files in place, keep the
         # rest of the shared root untouched.
-        steps = install_llvm(args, root) if args.component == "llvm" else install_qemu(args, root)
+        steps = installer(args, root)
         mirrored = 0
     else:
         staging = parent / f"{root.name}.new.{os.getpid()}"
         _remove(staging)
         staging.mkdir(parents=True)
-        mirrored = mirror_shared(shared, staging, owned)
-        for name in PRIVATE_ONLY:
-            (staging / name).mkdir(parents=True, exist_ok=True)
-        steps = install_llvm(args, staging) if args.component == "llvm" else install_qemu(args, staging)
+        try:
+            mirrored = mirror_shared(shared, staging, owned)
+            for name in PRIVATE_ONLY:
+                (staging / name).mkdir(parents=True, exist_ok=True)
+            steps = installer(args, staging)
+        except BaseException:
+            # A failed install (missing build product, interrupt) must not leave
+            # a half-written staging tree behind; the old root is untouched.
+            _remove(staging)
+            raise
         _remove(root)
         os.replace(staging, root)
 
@@ -345,6 +436,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  inherited symlinks: {mirrored}; owned artifacts: {len(steps)}")
     for step in steps:
         print(f"    + {step}")
+    if args.component == "gem5":
+        print("  NOTE: gem5 gates read the task's DADAO_SOURCE_ROOT/GEM5_BUILD "
+              "trees; this root mirrors the llvm toolchain and keeps the two "
+              "gem5 products as owned guards only")
     if writes_shared:
         print(f"  NOTE: wrote the shared root under {TOKEN_ENV} (merge action)")
     print("install-host-private: PASS")

@@ -284,7 +284,7 @@ help:
 	@echo "  make check-tset-{libc,llvm,embench}-full  tset full set, both link modes (night only; TESTCASES-076t)"
 	@echo "  make check-builtins-freshness  compiler-rt builtins archive must be the one the current clang built (build-id sidecar), in every consumer copy (L1; ISS-293/INFRA-101t)"
 	@echo "  make install-host    Install needed tools: cross toolchain (clang/llc/ld.lld …) into \$$(HOST_TOOLCHAIN_BIN) + host lli into \$$(HOST_TOOLS_BIN); adr-0016 D3/D4/D5/D11"
-	@echo "  make install-host-private COMPONENT=<llvm|qemu> TASK_ID=<id>  Install that component into the task's private install root (symlink mirror; no shared gate lock); m20-infra-004"
+	@echo "  make install-host-private COMPONENT=<llvm|qemu|gem5> TASK_ID=<id>  Install that component into the task's private install root (symlink mirror; no shared gate lock); gem5 stages source-tree products + mirrors the llvm toolchain, chipyard is refused rc=2; m20-infra-004/006"
 	@echo "  make check-module COMPONENT=<c> TASK_ID=<id>  Run that component's module gates against the task's private source/build/install (mapping: tools/infra/module_gates.toml); m20-infra-004"
 	@echo "  make check-module-gates  Validate module_gates.toml targets exist in the Makefile; m20-infra-004"
 	@echo "  make install-cfx-aliases  Copy contracts/cfx-aliases.txt to the build tree + install root only (no rebuild; LLVM-135t)"
@@ -840,13 +840,19 @@ _locked-install-cfx-aliases:
 # （check-module-gates 机械校验，缺失 rc=2）。
 COMPONENT ?=
 TASK_ID   ?=
-_private_usage = { echo "usage: make $@ COMPONENT=<llvm|qemu> TASK_ID=<id>"; exit 2; }
+_private_usage = { echo "usage: make $@ COMPONENT=<llvm|qemu|gem5> TASK_ID=<id>  (chipyard is refused: run idl_four_way.py --platforms chipyard)"; exit 2; }
+# gem5: empty = private_install derives the task's own tree; pass a value only
+# when the caller overrides the shared defaults, so the shared binaries are
+# never staged silently as this task's "owned" guards.
+_private_gem5_src   = $(if $(filter .work/source,$(DADAO_SOURCE_ROOT)),,$(GEM5_SRC))
+_private_gem5_build = $(if $(filter .work/build/gem5,$(GEM5_BUILD)),,$(GEM5_BUILD))
 
 install-host-private:
 	@test -n "$(COMPONENT)" || $(call _private_usage)
 	@test -n "$(TASK_ID)" || $(call _private_usage)
 	+@$(PYTHON) tools/infra/private_install.py --component "$(COMPONENT)" --task-id "$(TASK_ID)" \
 	  --llvm-build "$(LLVM_BUILD)" --qemu-build "$(QEMU_BUILD)" \
+	  --gem5-src "$(_private_gem5_src)" --gem5-build "$(_private_gem5_build)" \
 	  --llvm-tools "$(HOST_LLVM_TOOLS)" --llvm-symlinks "$(HOST_LLVM_TOOL_SYMLINKS)" \
 	  --clang-ver "$(CLANG_RESOURCE_VER)" --clang-headers "$(CLANG_HEADERS_SRC)" \
 	  --builtins-src "$(BUILTINS_ARCHIVE_SRC)" --builtins-rel "$(BUILTINS_RESOURCE_PATH)" \

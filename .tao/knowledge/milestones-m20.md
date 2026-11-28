@@ -28,7 +28,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-infra-006 | 2026-11-29 02:00 | 2–4 h | `check-module` 支持 gem5（chipyard 显式拒绝；ISS-m20-013） |
 | m20-linux-001 | 2026-11-29 01:51 | 4–8 h | Linux/SEE cfx 访问、cause、PTW、UART/time 迁移（W4） |
 | m20-chipyard-002 | 2026-11-29 01:31 | 8–12 h | RTL cfx 寄存器/decoder/异常/UART/time/hart/power 迁移（W3） |
 
@@ -36,6 +35,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-006 | 2026-11-29 02:40 | `check-module` 支持 gem5（内容级判据），chipyard 显式拒绝 |
 | m20-gem5-005 | 2026-11-29 01:50 | gem5 cfx 寄存器/异常/PTW/UART 迁移（0.8.1） |
 | m20-qemu-001 | 2026-11-29 01:17 | QEMU cfx 寄存器/异常/PTW/UART 迁移（0.8.1） |
 | m20-testcases-013 | 2026-11-29 00:52 | Tiny 固件 cfx 槽迁移（hmon cg4 rc4/rc2/rc5 + cg5 rc2） |

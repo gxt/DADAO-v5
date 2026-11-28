@@ -19,9 +19,18 @@ never a silently empty run.
 Safety checks (each has a reachable FAIL):
   1. the install root must not be the shared root (or inside it) — module gates
      may not read the shared install root;
-  2. the component's own tool (llvm-mc for llvm, qemu-system-dadao for qemu)
-     must be a real file in the private root, not an inherited symlink;
+  2. the component's own artifacts (llvm-mc for llvm, qemu-system-dadao for
+     qemu, gem5.opt + dadao-decode-test for gem5) must be real files in the
+     private root, not inherited symlinks;
   3. the shared root's binary md5s must be identical before and after the run.
+
+gem5 verdict is **content-level**, never md5-based: the gates run the decode
+assertion harness and the Tiny FS case, and this runner prints
+``gem5.opt --build-info`` plus the ``dadao-decode-test`` summary.  A relink
+changes gem5.opt's md5 without changing either result (m20-gem5-005).
+
+chipyard has no private install and no module gates: it is refused (rc=2) with
+the on-demand four-way command instead of a vacuous PASS.
 
 Usage:
     python3 tools/infra/check_module.py validate
@@ -45,15 +54,33 @@ MODULE_GATES = REPO / "tools" / "infra" / "module_gates.toml"
 COMPONENT_MANIFEST = REPO / "manifests" / "components.lock.toml"
 INSTALL_MANIFEST = REPO / "manifests" / "install-dirs.lock.toml"
 
-# The binary each component owns in the private install root.  The other tool is
-# inherited as a symlink by design (mirror), so "owned" is what we assert.
-OWNED_TOOL = {"llvm": "llvm-mc", "qemu": "qemu-system-dadao"}
+# Install-root-relative artifacts each component owns (real files in the
+# private root; every other entry is inherited as a symlink by design).
+# gem5's products live in its source/build trees; the private root keeps real
+# copies as guards only (see private_install.install_gem5).
+OWNED_ARTIFACTS = {
+    "llvm": ("cross-toolchain/bin/llvm-mc",),
+    "qemu": ("cross-toolchain/bin/qemu-system-dadao",),
+    "gem5": ("host-tools/bin/gem5.opt", "host-tools/bin/dadao-decode-test"),
+}
+# The cross-toolchain tools every private root must expose to a gate (gem5 runs
+# its Tiny FS case with this toolchain; the other two own one of them).
 ALL_TOOLS = ("llvm-mc", "qemu-system-dadao")
 SHARED_MD5_FILES = (
     "cross-toolchain/bin/llvm-mc",
     "cross-toolchain/bin/qemu-system-dadao",
+    "cross-toolchain/bin/ld.lld",
+    "cross-toolchain/bin/llvm-nm",
+    "cross-toolchain/bin/llvm-objcopy",
     "host-tools/bin/lli",
     "cross-toolchain/share/dadao/cfx-aliases.txt",
+)
+CHIPYARD_REFUSAL = (
+    "COMPONENT=chipyard is not supported: its Verilator products are built "
+    "inside the source tree and the drivers hardcode the shared source path "
+    "(no install-root consumer, no build_var); there is no private install. "
+    "Run the chipyard platform leg on demand: "
+    "python3 idl/tools/idl_four_way.py --platforms chipyard"
 )
 
 
@@ -148,6 +175,54 @@ def run_make(target: str, env: dict) -> int:
     return result.returncode
 
 
+def gem5_content_probe(source_component: Path, build_dir: Path) -> list[str]:
+    """Run gem5's content-level criteria (md5 is not a verdict).
+
+    * ``<GEM5_SRC>/build/DADAO/gem5.opt --build-info`` — the binary really is
+      a working gem5, regardless of the embedded build timestamp;
+    * ``<GEM5_BUILD>/dadao-decode-test`` — the 264-row contract harness exits 0
+      and its summary reports ``failures 0`` (positive/negative/legality counts
+      are printed as delivered by the harness, never hardcoded here).
+
+    Returns the failure descriptions (empty = green).
+    """
+    problems: list[str] = []
+    gem5_opt = source_component / "build/DADAO/gem5.opt"
+    decode = build_dir / "dadao-decode-test"
+    print("  gem5 content criteria (md5 recorded, not the verdict):")
+    if not gem5_opt.is_file():
+        problems.append(f"gem5.opt missing at {gem5_opt}")
+    else:
+        try:
+            out = subprocess.run([str(gem5_opt), "--build-info"],
+                                 capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            problems.append(f"gem5.opt --build-info failed: {exc}")
+        else:
+            line = next((l for l in out.stdout.splitlines()
+                         if l.startswith("gem5 version")), "")
+            print(f"    gem5.opt --build-info: rc={out.returncode} {line}")
+            if out.returncode != 0 or not line:
+                problems.append(
+                    f"gem5.opt --build-info rc={out.returncode} (no version line)")
+    if not decode.is_file() or decode.is_symlink():
+        problems.append(f"dadao-decode-test is not a real file at {decode}")
+    else:
+        try:
+            out = subprocess.run([str(decode)], capture_output=True, text=True,
+                                 timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            problems.append(f"dadao-decode-test failed: {exc}")
+        else:
+            summary = next((l for l in out.stdout.splitlines()
+                            if l.startswith("summary:")), "")
+            print(f"    dadao-decode-test: rc={out.returncode} {summary}")
+            if out.returncode != 0 or "failures 0" not in summary:
+                problems.append(
+                    f"dadao-decode-test rc={out.returncode} (no 'failures 0' summary)")
+    return problems
+
+
 def cmd_validate() -> int:
     problems = validate(load_mapping())
     if problems:
@@ -174,6 +249,8 @@ def cmd_run(component: str, task_id: str) -> int:
     section = mapping["component"].get(component)
     if section is None:
         refuse(f"unknown COMPONENT {component!r}; known: {', '.join(sorted(mapping['component']))}")
+    if component == "chipyard":
+        refuse(CHIPYARD_REFUSAL)
     gates = section.get("gates", [])
     if not gates:
         refuse(
@@ -212,9 +289,14 @@ def cmd_run(component: str, task_id: str) -> int:
         print(f"[check-module] WARNING: using non-default install root {install}",
               file=sys.stderr)
 
-    owned = install / "cross-toolchain/bin" / OWNED_TOOL[component]
-    if not owned.is_file() or owned.is_symlink():
-        refuse(f"{owned} is not a private regular file — run install-host-private again")
+    if component not in OWNED_ARTIFACTS:
+        refuse(f"COMPONENT={component} has no owned-artifact mapping in "
+               "tools/infra/check_module.py; add it before enabling module gates")
+    owned_rels = OWNED_ARTIFACTS[component]
+    for rel in owned_rels:
+        owned = install / rel
+        if not owned.is_file() or owned.is_symlink():
+            refuse(f"{owned} is not a private regular file — run install-host-private again")
     for tool in ALL_TOOLS:
         if not (install / "cross-toolchain/bin" / tool).is_file():
             refuse(f"tool {tool} missing from the private install root {install}")
@@ -229,9 +311,13 @@ def cmd_run(component: str, task_id: str) -> int:
     print(f"  install: {install}")
     print(f"  gates:   {', '.join(gates)}")
     print(f"  prereqs: {', '.join(section.get('prereqs', [])) or '-'}")
+    for rel in owned_rels:
+        path = install / rel
+        print(f"  owned {rel}: realpath={path.resolve()} md5={md5(path)}")
     for tool in ALL_TOOLS:
         path = install / "cross-toolchain/bin" / tool
-        owner = "owned" if tool == OWNED_TOOL[component] else "inherited"
+        rel = f"cross-toolchain/bin/{tool}"
+        owner = "owned" if rel in owned_rels else "inherited"
         print(f"  {tool}: {path} realpath={path.resolve()} md5={md5(path)} ({owner})")
 
     env = dict(os.environ)
@@ -254,8 +340,14 @@ def cmd_run(component: str, task_id: str) -> int:
             if run_make(target, env) != 0:
                 failures.append(target)
 
+    if component == "gem5":
+        failures.extend(gem5_content_probe(source_component, build_dir))
+
     after = shared_snapshot(shared)
     print("[check-module] private tool paths after the run:")
+    for rel in owned_rels:
+        path = install / rel
+        print(f"  owned {rel}: md5={md5(path)}")
     for tool in ALL_TOOLS:
         path = install / "cross-toolchain/bin" / tool
         print(f"  {tool}: {path} md5={md5(path)}")
