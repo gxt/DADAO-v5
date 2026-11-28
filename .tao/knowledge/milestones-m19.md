@@ -26,12 +26,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m19-integ-001 | 2026-11-28 13:29 | 4–8 h | 新几何下 QEMU/gem5/chipyard 三平台签名/退出一致性 + BootROM hex 对齐 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-integ-001 | 2026-11-28 19:58 | 三平台一致性：inst 20 例/DUMP/MemRAS/entry 同；发现 CFXMEM `cause_ip` 差异（ISS-544）；BootROM hex 换新固件 |
 | m19-qemu-002 | 2026-11-28 11:53 | QEMU `swym` 高位 SBZ/ILLI（译码期 ILLI、合法 N 仍 NOP）；QEMU 载体 88 B 与 gem5/chipyard 一致 |
 | m19-gem5-004 | 2026-11-28 11:22 | 重派生 `wuming_cycles.cc`（swym 1+N/dynamic N）；ISS-541 闭合 |
 | m19-idl-001 | 2026-11-28 11:20 | IDL `swym` 高位 SBZ/ILLI（`immu18[17:12] != 0 ⇒ Illegal`）+ BootROM 表偏移 0x1F00 |
