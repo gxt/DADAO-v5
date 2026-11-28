@@ -233,3 +233,19 @@
   closed_in: null
   resolved_by: null
   title: '【P3】`check-module` 对 gem5 不可用（`m20-gem5-005` 实测）：`private_install.py`/`install-host-private` 只接受 llvm/qemu，`check_module.OWNED_TOOL` 无 gem5 条目 ⇒ `make check-module COMPONENT=gem5 TASK_ID=…` 无法按统一入口跑，只能手跑 `module_gates.toml` 的三项。影响：gem5/chipyard 模块级门控没有统一入口，私有/继承二分对它们未落地。处置：扩展 `private_install` 的 owned-tool 表与 `OWNED_TOOL` 映射（gem5 的 `gem5.opt`/`dadao-decode-test`，chipyard 的 verilator 产物），并补 `module_gates.toml` 校验；在此之前 gem5/chipyard 任务按「逐 target 手跑」记录。'
+- id: ISS-m20-014
+  scope:
+  - qemu
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P2】QEMU `cfx_uart` 的 `cg0–cg7` 共有寄存器面缺失：`helper_cfx2rd` 的 `cfx_uart` 分支先于通用 `cfx_reg_ptr`，`dadao_uart_reg_read` 只认 cg8/rc1、cg16、cg32/33 ⇒ 访问 `cfx_uart cg0–cg5/cg7` 一律返回 CFXREG，违反 `DADAO-12 §3` 与 `contract-see`「每个非 reserved cfx 都提供 cg0–cg7 共有寄存器」。实测（`m20-linux-001` 复核）：hmon 单读 cfx61 cg8 正常，但 cg0–5 全 CFXREG。影响：内核/固件无法按通用面探测 `cfx_uart`，UART32/33 事件路径被绕开。处置：`cfx_uart` 分支只接管 cg16/cg32/33（及 cg8/rc1 exist），其余 cg 回落通用 `cfx_reg_ptr`；补单例探针。'
+- id: ISS-m20-015
+  scope:
+  - linux
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】`kernel/async_trap.S` 读序与 master 不一致：`frame.ip`/`frame.status`（约 109–117 行）读 `dadao_async_cause_ip`/`prev_mode` **早于**第 4 步从 `cg15` 刷新（133–157 行）；master 是先刷新后读。`m20-linux-001` 复核确认 K6 红集非本件引入（master 48/68、本件 50/68、交集 18、本件独有 0），故不阻断；但读序可能导致异步现场取到旧值。处置：与 master 对齐为先刷新再读，或在 K6 异步探针里加现场断言。'
