@@ -27,12 +27,12 @@
 | m20-integ-002 | 4–8 h | 三方 cfx/cg/rc 一致性实测与缺口关闭（W3 后，006 前） |
 | m20-linux-001 | 4–8 h | Linux/SEE cfx 访问、cause、PTW、UART/time（W4） |
 | m20-testcases-006 | 4–8 h | cfx 测试向量/签名/四方迁移（W5） |
-| m20-testcases-013 | 1–2 h | Tiny 固件 cfx 槽迁移（hmon 入口/出口现场 cg4/cg5，W2 前置） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-013 | 2026-11-29 00:06 | 1–2 h | Tiny 固件 cfx 槽迁移（hmon cg5 rc4/rc2/rc5/rc10 → cg4/cg5 新槽） |
 | m20-infra-002 | 2026-11-28 23:19 | 2–4 h | cfx 生成器/ledger/门控迁移（W1） |
 
 ## 已验证
