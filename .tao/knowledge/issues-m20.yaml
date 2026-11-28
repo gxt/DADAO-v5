@@ -249,3 +249,11 @@
   closed_in: null
   resolved_by: null
   title: '【P3】`kernel/async_trap.S` 读序与 master 不一致：`frame.ip`/`frame.status`（约 109–117 行）读 `dadao_async_cause_ip`/`prev_mode` **早于**第 4 步从 `cg15` 刷新（133–157 行）；master 是先刷新后读。`m20-linux-001` 复核确认 K6 红集非本件引入（master 48/68、本件 50/68、交集 18、本件独有 0），故不阻断；但读序可能导致异步现场取到旧值。处置：与 master 对齐为先刷新再读，或在 K6 异步探针里加现场断言。'
+- id: ISS-m20-016
+  scope:
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】`tests/arch/ptw/check_ptw_regs.py` 在 `m20-spec-002` 后失配：代码里写死 `### 3.6 cg5 - 异常现场寄存器` 作为 spec 锚点（L96），而 spec-002 已改名为 `### 3.6 cg5 - 退出异常现场寄存器` ⇒ `check_ptw_regs: spec §3.6 not found`、`arch-ptw-002` rc=2（`m20-chipyard-002` 复核发现）。同文件还保留旧 `DGPTRAP`/`ADWBFAIL` 位表说明（L260）。处置：锚点改为按 `### 3.6` 前缀匹配（不写死标题），位表说明同步新口径；归 `m20-testcases-006`（其范围含 `tests/arch/**` PTW 期望）。'
