@@ -476,3 +476,22 @@
   closed_in: null
   resolved_by: null
   title: "【P3】K6 镜像没有 `/proc` 与 `mount` applet：`config.min`/应用集包含 `ps`，但 `/proc` 未挂载、镜像也不含 `mount`，`ps` 只能 `can't open '/proc'`（rc=1），K6 交互面无法观察进程。`m18-integ-001` 用一次性 `/procinit` 探针镜像（同 busybox/initramfs，加一个 mount procfs 后 exec sh 的静态 ELF）验证 `ps` 输出正常（`29 … R ps`），未改交付镜像。处置：K6 镜像若需 `ps`，在 `/init` 挂 procfs 或把 `mount` 编入 applet 集；否则从 `APPLETS`/`config.min` 移除 `ps`，避免“有 applet 不可用”。复评条件：K6 镜像挂 `/proc` 后，交互集直接用交付镜像跑 `ps` 并删本探针。"
+
+- id: ISS-left-029
+  scope:
+  - infra
+  milestone: null
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: "【P3】L1 `check-run-artifacts` 长期红：`.work/log` 里 675 个历史日志名不符合 `check-<name>.log` / `<TASK-ID>-<purpose>.(log|json|txt)`（如 `ansibench-out/*.log`、`linux/m14-linux-025-regress/*.log`、`qemu/rebuild-*.log`）。2026-11-28 `.work` 清理后实测 675 条，全部早于本次清理（非新增）；此前 `make check` 在 `check-patch-tree`/`check-index-blobs` 处先停，故未暴露。处置：按任务号前缀批量改名或把已收口任务的历史日志归档后删除；门控保持只报告不删除。"
+
+- id: ISS-left-030
+  scope:
+  - infra
+  - llvm
+  milestone: null
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: "【P3】L1 `check-interface` 的 LLVM lit 计数漂移：门控报 `N (295) != independent count (312)`（2026-11-28 观测；M18 交接时记为 294≠309，随 lit 用例增加同步变大）。属“期望计数未随用例更新”的既有偏差，非功能红。处置：把 `check-interface` 的期望计数改为现场派生或更新到当前 lit 集合；更新前该门控按基线红处理。"
