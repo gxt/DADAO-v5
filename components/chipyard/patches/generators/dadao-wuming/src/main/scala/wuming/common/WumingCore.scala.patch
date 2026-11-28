@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..b2f69a5
+index 0000000..a8faba7
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,2357 @@
+@@ -0,0 +1,2379 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -50,18 +50,18 @@ index 0000000..b2f69a5
 +// m12-chipyard-019 completes cfx_hmon and adds cfx_power's register group
 +// (DADAO-13 §1/§2, DADAO-12 §3/§4.12, Kaiwu §3/§4.4): the four
 +// synchronous source masks, `cfx_intr_mask`, `switch_run_mode` (Tiny keeps
-+// hypv), the cg7 space descriptors, `excp_prev_run_mode` and the five
++// hypv), the cg6 space descriptors, `excp_prev_run_mode` and the five
 +// synchronous fault classes (CFXMEM/ILLI/UNDI/MALIGN/IALIGN) — each one writes
 +// the cause frame and jumps to `excp_vector` instead of terminating the core.
 +//
-+// `excp_cause_id` is the flat bitmap of `ADR-0062` D1–D3 (`contract-see`
-+// §6.1/§6.1.1, `DADAO-12` §3.6): one exception sets exactly one bit — a
-+// `[15:0]` synchronous cause (`CFXPERM` only for a cfx source-mask denial,
-+// `CFXMEM` only for a non-PTW core access fault) or one `[38:32]`/`[56:48]`
-+// page-table bit with `[15:0] == 0`.  `gewu`'s frame-write point rejects a
-+// malformed id by name.  Kaiwu-Tiny has no page-table walk, so its `CFXMEM` is
-+// plain `CFXMEM`; since `m17-chipyard-001` the cfx source-mask gate runs in
-+// every run mode, so Tiny raises `CFXPERM` too (`DIV-07` closed).
++// `excp_cause_id` is the low-wyde one-hot cause of `DADAO-12` §3.5
++// (`contract-see` §6.1): one exception sets exactly one bit of `[15:0]`
++// (`CFXPERM` only for a cfx source-mask denial, `CFXMEM` only for a non-PTW
++// core access fault, `PTWFAULT` for every page-table fault); `[63:16]` is
++// reserved.  `gewu`'s frame-write point rejects a malformed id by name.
++// Kaiwu-Tiny has no page-table walk, so its `CFXMEM` is plain `CFXMEM`; since
++// `m17-chipyard-001` the cfx source-mask gate runs in every run mode, so Tiny
++// raises `CFXPERM` too (`DIV-07` closed).
 +//
 +// m16-chipyard-006 gives the core the Kaiwu-Vast address path (`useVM = true`):
 +// `PTBR`/`ASID`/`ptw_enable` are `cfx_ptw`'s registers, held in `gewu`
@@ -69,8 +69,9 @@ index 0000000..b2f69a5
 +// (`contract-tlb` §10): `addr[47:42] ≠ 0` is cfx core-internal space (the
 +// three-window test, unchanged), `addr[47:42] = 0` is the memory window — with
 +// `ptw_enable = 0` it is plain `CFXMEM` and never reaches memory, with
-+// `ptw_enable = 1` it enters the walker, whose faults carry one bitmap bit and
-+// leave `[15:0]` zero (`m16-chipyard-007` walk, `008` TLB).
++// `ptw_enable = 1` it enters the walker, whose faults raise `PTWFAULT`
++// (`1<<15`) with the 16-bit detail in `cfx_ptw cg8 rc4` (`m16-chipyard-007`
++// walk, `008` TLB; `DADAO-12` §4.5).
 +// `enterMemFault` is the single place that raises a non-PTW access fault.
 +//
 +// m12-chipyard-009 completes control flow and the return address stack
@@ -121,7 +122,7 @@ index 0000000..b2f69a5
 +import chisel3._
 +import chisel3.util._
 +import freechips.rocketchip.tilelink.{TLBundle, TLEdgeOut}
-+import gewu.{GewuCauseId, GewuFile}
++import gewu.{GewuCauseId, GewuFile, GewuPtwDetail}
 +
 +class WumingCore(
 +  fetchEdge: TLEdgeOut,
@@ -194,11 +195,12 @@ index 0000000..b2f69a5
 +  //   cg3 rc14     switch_run_mode — Tiny: writes ignored, reads 3
 +  //   cg3 rc15     excp_vector — reset = the cfx's own base; writes drop the
 +  //                low 2 bits (DADAO-13 §1)
-+  //   cg5 rc0-rc3  prev run mode / cfx code / ip / intr mask (entry record, RO)
-+  //   cg5 rc4/rc5  excp_cause_id / excp_cause_info (hardware-written)
-+  //   cg5 rc8-rc11 escape run mode / cfx code / ip / intr mask (exit intent,
++  //   cg4 rc0-rc3  prev run mode / cfx code / ip / intr mask (entry record, RO)
++  //   cg4 rc4/rc5  excp_cause_id / excp_cause_info (hardware-written)
++  //   cg5 rc0-rc3  escape run mode / cfx code / ip / intr mask (exit intent,
 +  //                HW-copied at entry, software writable; `escape` reads these)
-+  //   cg7 rc0-63   internal space descriptors (read-only; writes are CFXREG)
++  //   cg6 rc0-63   internal space descriptors (read-only; writes are CFXREG)
++  //   cg7 rc0-6    configuration/counters; rc48-63 scratch window (N = rc6)
 +  //
 +  // The cfx profile (which cfx exist, which one owns the frame, every per-cfx
 +  // constant) is injected from the machine address map (D5).
@@ -309,6 +311,15 @@ index 0000000..b2f69a5
 +  private val ptwReqWrite = WireDefault(false.B)
 +  private val ptwCmdValid = WireDefault(false.B)
 +  private val ptwCmdBits = WireDefault(0.U.asTypeOf(new WumingPtwCommand))
++  // `cfx_ptw cg8 rc4` is hardware-written on every PTW fault (`DADAO-12` §4.5):
++  // the cause is always `PTWFAULT` (`1<<15`) and this 16-bit one-hot detail is
++  // latched by `gewu` in the same cycle as the exception entry.
++  private val ptwFaultValid = WireDefault(false.B)
++  private val ptwFaultDetail = WireDefault(0.U(16.W))
++  for (p <- gewu.io.ptw) {
++    p.faultValid := ptwFaultValid
++    p.faultDetail := ptwFaultDetail
++  }
 +  for (m <- ptw) {
 +    m.io.runMode := gewu.io.runMode
 +    m.io.ptbr := gewu.io.ptw.get.ptbr
@@ -366,11 +377,12 @@ index 0000000..b2f69a5
 +  val RASUF_BIT   = 11
 +  val MALIGN_BIT  = 12
 +  val IALIGN_BIT  = 13
++  val PTWFAULT_BIT = GewuCauseId.PTWFAULT_BIT
 +
-+  /** Reserved `cfxha` set (`DADAO-12` §2.1: 6-14, 16-31, 35-61). */
++  /** Reserved `cfxha` set (`DADAO-12` §1: 6-14, 16-31, 33-34, 35-60). */
 +  private def isReservedCfx(ha: UInt): Bool =
 +    (ha >= 6.U && ha <= 14.U) || (ha >= 16.U && ha <= 31.U) ||
-+      (ha >= 35.U && ha <= 61.U)
++      (ha >= 33.U && ha <= 60.U)
 +
 +  val sIdle :: sFreq :: sFwait :: sExec :: sTrap :: sSemi :: sExc :: sMreq :: sMwait :: sSlow :: sCopy :: sCls :: sFpSlow :: sXlate :: sFault :: sHalt :: sSwym :: Nil = Enum(17)
 +  val state = RegInit(sIdle)
@@ -1352,9 +1364,9 @@ index 0000000..b2f69a5
 +    * method only declares the architectural event and drives the PC/flush it
 +    * asks for (ADR-0053 D4).
 +    *
-+    * `causeOneHot` is the `[15:0]` synchronous cause; a cause with no bitmap
-+    * bit passes it alone (`ADR-0062` D3).  A page-table fault goes through
-+    * `enterPtwFault` instead, which derives the cause from the bitmap bit.
++    * `causeOneHot` is the `[15:0]` synchronous cause.  A page-table fault goes
++    * through `enterPtwFault` instead, which raises `PTWFAULT` and latches the
++    * 16-bit detail in `cfx_ptw cg8 rc4` (`DADAO-12` §4.5).
 +    * `gewu`'s frame-write point re-checks the finished id and fails by name if
 +    * it is malformed (`ADR-0062` D1).
 +    *
@@ -1405,9 +1417,9 @@ index 0000000..b2f69a5
 +  }
 +
 +  /**
-+    * A non-PTW core access fault: plain `CFXMEM` with no bitmap bit
-+    * (`ADR-0062` D3 — core-internal or unbacked access/fetch, a storage-block
-+    * fault, or a memory-window access with `ptw_enable = 0`; TLB-40/41).
++    * A non-PTW core access fault: plain `CFXMEM` (`DADAO-12` §3.5 —
++    * core-internal or unbacked access/fetch, a storage-block fault, or a
++    * memory-window access with `ptw_enable = 0`; TLB-40/41).
 +    *
 +    * `cause_info` is the accessed address (`ADR-0062` D4).
 +    */
@@ -1415,16 +1427,19 @@ index 0000000..b2f69a5
 +    enterHmon(causeIpValue, (1.U << CFXMEM_BIT).pad(64), info)
 +
 +  /**
-+    * Page-table fault whose bitmap bit the walker computes (`m16-chipyard-007`).
++    * Page-table fault whose 16-bit one-hot detail the walker computes
++    * (`m16-chipyard-007`, `DADAO-12 §4.5`).
 +    *
-+    * A page-table fault bit — permission (`[38:32]`) or miss/memory
-+    * (`[55:48]`/`[56]`) — stands alone with `[15:0] = 0`; no bit at all is the
-+    * non-PTW core access fault, plain `CFXMEM` (`ADR-0062` D2/D3).  `info` is
-+    * the access address — or the PTE physical address for `ADWBFAIL`
-+    * (`contract-tlb` TLB-33).
++    * The synchronous cause is always `PTWFAULT` (`1<<15`); the detail is a
++    * separate register (`cfx_ptw cg8 rc4`) and must never be folded into
++    * `excp_cause_id` (`§3.5`).  `info` is the access VA — or the PTE physical
++    * address for `PTWACCERR` (`contract-tlb` TLB-33).
 +    */
-+  def enterPtwFault(causeIpValue: UInt, info: UInt, bitmap: UInt): Unit =
-+    enterHmon(causeIpValue, GewuCauseId.encodePtw(bitmap), info)
++  def enterPtwFault(causeIpValue: UInt, info: UInt, detail: UInt): Unit = {
++    ptwFaultValid := true.B
++    ptwFaultDetail := detail
++    enterHmon(causeIpValue, GewuCauseId.bit(PTWFAULT_BIT), info)
++  }
 +
 +  /**
 +    * `CFXMEM` for an address the *route* rejects (`contract-tlb` §10): the
@@ -1715,7 +1730,7 @@ index 0000000..b2f69a5
 +        // the target mode may not escalate, and the target cfx / its monitor
 +        // must be implemented; otherwise CFXESC enters the current cfx without
 +        // switching anything.  A legal escape restores mode/cfx, jumps to the
-+        // current cfx's `cg5 rc10` and writes `rc11` whole-word into the target
++        // current cfx's `cg5 rc2` and writes `rc3` whole-word into the target
 +        // monitor's `cg15 rc3`.  All checks and the restore live in `gewu`.
 +        gewu.io.escape.valid := true.B
 +        when(!gewu.io.escapeOk) {
@@ -2077,7 +2092,7 @@ index 0000000..b2f69a5
 +          when(ptw.get.io.cmdDone.valid) {
 +            when(ptw.get.io.cmdDone.bits.fault) {
 +              enterPtwFault(ip, ptw.get.io.cmdDone.bits.info,
-+                GewuCauseId.bit(GewuCauseId.MEM_ADWBFAIL))
++                GewuPtwDetail.bit(GewuPtwDetail.PTWACCERR))
 +            }.otherwise { finish(ip + 4.U) }
 +          }
 +        }.elsewhen(vx.get.kind === 4.U) {
@@ -2142,7 +2157,7 @@ index 0000000..b2f69a5
 +                enterPtwFault(ip,
 +                  Mux(c.toI, icache.get.io.cmdErrorAddr,
 +                    dcache.get.io.cmdErrorAddr),
-+                  GewuCauseId.bit(GewuCauseId.MEM_ADWBFAIL))
++                  GewuPtwDetail.bit(GewuPtwDetail.PTWACCERR))
 +              }.otherwise {
 +                c.phase := 1.U
 +              }
@@ -2151,7 +2166,14 @@ index 0000000..b2f69a5
 +        }.elsewhen(ptw.get.io.resp.valid) {
 +          val r = ptw.get.io.resp.bits
 +          when(r.fault) {
-+            enterPtwFault(ip, r.info, r.bitmap)
++            // A walker fault with detail 0 is the non-PTW class (a page-table
++            // page outside the backed windows): plain CFXMEM (`DADAO-12`
++            // §3.5).  Every real PTW fault carries one 16-bit detail bit.
++            when(r.detail === 0.U) {
++              enterMemFault(r.info)
++            }.otherwise {
++              enterPtwFault(ip, r.info, r.detail)
++            }
 +          }.elsewhen(vx.get.kind === 0.U) {
 +            // Fetch: the walk's answer is the physical beat, and `sFreq`
 +            // issues the request from it (`fetchDone` skips a second walk).

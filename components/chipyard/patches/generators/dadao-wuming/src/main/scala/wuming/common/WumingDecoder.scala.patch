@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala
 new file mode 100644
-index 0000000..b5fd8fa
+index 0000000..26bf940
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala
-@@ -0,0 +1,1224 @@
+@@ -0,0 +1,1225 @@
 +// See LICENSE for license details.
 +//
 +// DADAO decoder for the M12 integer core.
@@ -39,7 +39,7 @@ index 0000000..b5fd8fa
 +//     handoff); the semihosting window stays `immu18[17:8] == 0x3FF`;
 +//   * `escape cfxHA` (`imms18` SBZ; DADAO-12 §5.1/§5.3);
 +//   * `cfx2rd`/`cfx2rc` for the minimal `cfx_hmon` register subset the two
-+//     stubs use (cg3 rc15 vector, cg5 rc2/rc4/rc5 frame).
++//     stubs use (cg3 rc15 vector, cg4 rc2/rc4/rc5 frame).
 +//
 +// The rest of control flow (`call`/`ret`/relative `jump`/`br.eq`/`br.ne`/RAS)
 +// and the full cfx register group stay with m12-chipyard-009/019.
@@ -248,10 +248,11 @@ index 0000000..b5fd8fa
 +  def zext(x: UInt): UInt = x.pad(64)
 +
 +  val imms18 = sext(imm18)
-+  // cfxha of a *defined* core feature extension: 0-5, 15, 32-34, 62-63
-+  // (contracts/opcodes.yaml `encode_cfx_reserved`, spec/DADAO-12 §5.1).
++  // cfxha of a *defined* core feature extension: 0-5, 15, 32, 61-63
++  // (contracts/opcodes.yaml `encode_cfx_reserved`, spec/DADAO-12 §1/§5.1);
++  // 33-34 and 6-14/16-31/35-60 are reserved (no LLC extension exists).
 +  def cfxAccessible(x: UInt): Bool =
-+    (x <= 5.U) || (x === 15.U) || (x >= 32.U && x <= 34.U) || (x >= 62.U)
++    (x <= 5.U) || (x === 15.U) || (x === 32.U) || (x >= 61.U)
 +  val imms12 = sext(imm12)
 +  val immu12 = zext(imm12)
 +
@@ -1193,7 +1194,7 @@ index 0000000..b5fd8fa
 +    // `escape cfxHA` (DADAO-12 §5.1/§5.3, ADR-0061 R3-D5): the only operand is
 +    // `cfxha`; `imms18` is SBZ and any non-zero value is ILLI.  The old +0/+4
 +    // byte offset and the `cg9` frame selector are gone; the return tuple comes
-+    // from the current cfx's `cg5 rc8`-`rc11`.
++    // from the current cfx's `cg5 rc0`-`rc3`.
 +    recognized := true.B
 +    d.isEscape := true.B
 +    d.cfxHa := ha

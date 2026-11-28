@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.tiny.hex b/generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.tiny.hex
 new file mode 100644
-index 0000000..e639dea
+index 0000000..5f845df
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.tiny.hex
 @@ -0,0 +1,64 @@
@@ -63,8 +63,8 @@ index 0000000..e639dea
 +00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 +00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 +00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-+23 fc 07 28 4e fe 0f ff 4a fc 0c 00 21 ff f0 20 7a 0c 51 3f 21 ff f0 00 7a 0c 50 bf 21 ff f0 08
-+7a 0c 51 7f 21 ff f0 10 20 ff f0 18 7b 0c 52 bf 20 ff f0 20 22 ff f0 28 7e 0c 00 00 00 00 00 00
++23 fc 07 28 4e fe 0f ff 4a fc 0c 00 21 ff f0 20 7a 0c 41 3f 21 ff f0 00 7a 0c 40 bf 21 ff f0 08
++7a 0c 41 7f 21 ff f0 10 20 ff f0 18 7b 0c 50 bf 20 ff f0 20 22 ff f0 28 7e 0c 00 00 00 00 00 00
 +@001f00
 +44 42 4f 54 00 01 00 01 00 03 00 01 00 00 00 00 00 00 00 01 00 00 00 03 00 00 00 00 00 00 08 00
 +00 00 00 00 00 00 05 40 00 00 00 00 00 00 00 00

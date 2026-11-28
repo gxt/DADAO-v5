@@ -43,7 +43,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   同表处理，`m19-chipyard-004` 起解码尺寸 8 KiB）。RTL 的 `make build-bootrom` 另用
   `POWER_RTL_BODY=1` 汇编 power 段：
   同一份 `tests/ee-vast/power_vast.S` 额外把 smon ELF 装入 `0x0bff_0000_0000`，并把
-  hmon 保存-跳转槽 `HMON_BASE+0xF8` 指向 `+loadmem` 的 `0xffffff010100`，于是共享的
+  hmon 保存-跳转槽 `HMON_BASE+0xC18` 指向 `+loadmem` 的 `0xffffff010100`，于是共享的
   Tiny hmon handler 直接回到测试本体；QEMU/gem5 的 `POWER_RTL_BODY=0` power 字节不变。
 - **稀疏 ROM**：上游 `TLROM` 会把 4 MiB 内容展开成 `wire [524287:0][63:0]`，Verilator
   模型生成不可接受（实测 5 h+ 未完成）。`dadao-wuming` 的 `SparseTLROM` 保留 4 MiB
@@ -523,3 +523,11 @@ make check-patch-tree
 - **RTL**：`WumingDecoder` 在 `ha = 0x22` 分支增加高位 SBZ 判定（`imm18(17,12) != 0 ⇒ d.ill`），`N` 取自 `inst[11:0]`。`WumingCore` 新增第 17 个状态 `sSwym` 与 12 位 `swymN`/`swymLeft`：`swym 0` 仍在 `sExec` 一拍 `finish`；`swym N` 进入 `sSwym` 数完 N 个额外拍后 `finish(ip+4)`。`sSwym` 不采样 `gewu.io.intr`、不置 `intrAck`，`asyncTake`/`intrFreqTake` 仍只在 `sExec`/`sFreq` ⇒ 执行期间不可能投递。trace 增 `n=` 与 `swym-done`（`done - start + 1` = 总拍数）。
 - **周期口径**：`docs/core-wuming-cycle-model.md` 同步为 `1+N（N=immu18[11:0]）`，`contracts/wuming-cycles.yaml` 由生成器重派生（`cycles: '1+N'`、`dynamic: 'N'`）；gem5 侧的周期表消费归 `m19-gem5-001`。
 - **验证**（`tools/chipyard/swym/`）：`swym.S` + `swym.lds` + `check_swym.py` 在 `WumingTinyConfig` 上以 `+verbose` trace 判：N = 0 / 1 / 4095 ⇒ **1 / 2 / 4096 拍**；三个 `immu18[17:12] != 0` 原始编码（`0x47881000` / `0x478BFFFF` / `0x478A0007`）各触发 `ILLI`，`cause_id = 1<<8`、`cause_ip`/`cause_info` 与 ELF 符号/指令字逐条相等；判据的规格值现场从 `spec/SimRISC-12`、`contracts/opcodes.yaml`、`.tao/contracts/contract-see.md` 派生（`--self-test` 5 路合成坏流全红）。**原子性**：Kaiwu-Tiny 无任何中断源（无 cfx_hart/TIMER/外部 IRQ），按任务书披露口径以 RTL 静态检查替代（`check_swym.py` 的 E 段：`asyncTake`/`intrFreqTake` 的定义位置 + `sSwym` 块无中断采样），Vast/gem5 的行为对照待 `m19-gem5-001`。
+
+## cfx 0.8.1 迁移：cg4/cg5/cg6/cg7、PTWFAULT/PTWACCERR、UART/time（`m20-chipyard-002`）
+
+- **布局**（`DADAO-12 §3.5–§3.8`）：`cg4` = 同步现场 `rc0`–`rc5`（prev mode/cfx/ip/intr mask + cause id/info，HW/RO）；`cg5` = 出口意图 `rc0`–`rc3`（mode/cfx/ip/intr mask，HW/RW）；`cg6` = 16 个内部空间块 × 4 字（RO，仅 block 0 有内容，其余 `exists=0`）；`cg7` = `cfx_id/version/计数×4/scratch_regs_num`（`rc0`–`rc6`，HW/RO）+ scratch 窗口（`N = rc6`，2..16，从 `rc63` 向下，索引 `63-rc`）。`cg4`–`cg7` 对**每个**已实现 cfx 生效；`commonRows` 只决定 `cg0`–`cg2`/`cg3 rc12` 是否实现。旧的 `cg5 rc8`–`rc11`、`cg4` 配置面、`cg3 rc4` intr mask 不再实现（访问 ⇒ `CFXREG`）。
+- **cause/PTW**：`GewuCauseId` 只保留 `[15:0]` 的五类同步 cause 与 `PTWFAULT = 1<<15`；高位位图删除，`[63:16]` 保留。PTW 细节是独立寄存器 `cfx_ptw cg8 rc4`（16 位 one-hot，`PTWACCERR = bit15`），由核在故障拍经 `GewuFileIO.ptw.faultValid/faultDetail` 写入，软件只读。`WumingPtw`/`WumingTlb` 的响应改带 16 位 detail；`WumingCore` 对 detail=0 的 walker 故障仍发 `CFXMEM`（页表页不在 backing 窗口），其余统一 `PTWFAULT` + detail。
+- **编号与 UART**：`cfx_time` = 62，新增 `cfx_uart` = 61（`cg8 rc1 exist`、`cg32`/`cg33` 各 64 个 64 位寄存器、`cg16` bit32/33 mask/pending/ack），异步源身份 = cfxha 61 并入 `cfx_hart` 的源并集；测试机无 UART 设备，pending 恒 0（寄存器面与源位仍在）。decoder 的可实现集 = `0–5/15/32/61–63`，保留集 = `6–14/16–31/33–60`（无 LLC cfx）。
+- **BootROM**：`bootrom.tiny.hex`/`bootrom.vast.hex` 跟随 `m20-testcases-013` 的新槽 hmon 重生成；`tests/ee-vast/power_vast.S` 的 `POWER_RTL_BODY` 返回槽由 `HMON_BASE+0xF8` 修正为 `HMON_BASE+0xC18`（hmon 数据页自 `m19-testcases-005` 起在 `0xC00`）。
+- **验证**：`tools/chipyard/cfx/` 的 27 槽探针在 `WumingVastConfig` 上逐槽等于现场从 `spec/`/`.tao/contracts/` 派生的期望（time 编号/配置/scratch、UART 寄存器面、PTW 故障 cause+info+detail、保留行/窗口外/保留 cfxha）；Tiny `01-load-store` 三个代表例字节流不回归。私有树 `check-patch-tree` 464 patches OK；注入旧 `cg5 rc8` 出口槽 ⇒ 红，`cp`+md5 还原重建 ⇒ 回绿。`tests/arch/**` 的旧 cfx/PTW 期望迁移归 `m20-testcases-006`（本任务不改其向量）。

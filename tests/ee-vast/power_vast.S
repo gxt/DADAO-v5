@@ -79,10 +79,13 @@ _start:
 	@@ hmon's save-and-jump handler reads its return slot below; it must
 	@@ point just past the handoff trap so hmon escapes back here (the
 	@@ handover frame's cause_ip then stays inside the BootROM window).
-	set.rb	rb7, HMON_BASE
+	@@ The slot is hmon data page +0x18 = HMON_BASE + 0xC18 (m19-testcases-005
+	@@ moved the data page to offset 0xC00); the 12-bit store immediate cannot
+	@@ hold 0xC18, so take the data-page base in rb7 first.
+	set.rb	rb7, HMON_BASE + 0x0c00
 	rb2rd	rd4, rb0, 1
 	add.si	rd4, 16
-	st.o	rd4, [rb7, 0xF8]
+	st.o	rd4, [rb7, 0x18]
 	.endif
 
 	@@ power -> hmon handoff (ADR-0043 D8).  The immediate is <boot_magic>;
@@ -94,7 +97,7 @@ boot_magic_trap:
 	.if POWER_RTL_BODY
 	@@ hmon escapes back to the instruction after the trap; hand the test
 	@@ body (loaded by +loadmem) control.  The handover frame keeps the trap
-	@@ IP, so `cfx_hmon cg5 rc2` (prev ip) still reports a BootROM address.
+	@@ IP, so `cfx_hmon cg4 rc2` (prev ip) still reports a BootROM address.
 	set.rb	rb2, 0x00000000ffffff010100	@@ WumingVastAddressMap.appEntry
 	jump	[rb2, rd0, 0]
 	.endif

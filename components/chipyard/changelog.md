@@ -244,3 +244,11 @@
 - **2026-11-28 `m19-integ-001`**
   - 摘要：**`bootrom.tiny.hex` 用新启动固件重生成**（`spec/Kaiwu §6.2`；power `292 → 360 B`、hmon 源 `48 → 1344 B`）。`m19-chipyard-004` 签入的资源来自迁移前的固件源，`m19-testcases-005` 换新固件后三者不一致；本任务用 `tools/testcases/arch/build_tiny_bootrom.py --hex-out` 从 `tests/ee-tiny/cfx_{power,hmon}_tiny.S` 重出同一 8 KiB 镜像（表 `0x1F00`：`offset 0x800`、`size 0x540`、`flags 0x3`）并以 `make_patch` 从私有树重导出本补丁。对账：入库 hex ↔ 镜像双向逐字节相同（镜像 md5 `f8ef553e…`、hex md5 `510db8cb…`），构建器 `--check-hex` 亦一致。私有树重建 `WumingTinyConfig`（`make verilog` + Verilator，sim md5 `024c6d40…`）后，三平台回读 BootROM 前 32 B 与镜像完全相同 ⇒ chipyard 腿自此执行新固件（改前同一 inst 镜像超时、0 B 签名流）。
   - 执行者：engineer
+
+## M20
+
+- **2026-11-29 `m20-chipyard-002`**
+  - 摘要：**cfx 寄存器面/异常/PTW/UART 迁移到 `DADAO-12` 0.8.1**。`GewuFile`：`cg4` 同步现场（`rc0`–`rc5`，HW/RO）+ `cg5` 出口意图（`rc0`–`rc3`，HW/RW）+ `cg6` 内部空间（16 块 × 4 字，RO）+ `cg7` 配置/计数 `rc0`–`rc6`、`rc48`–`rc63` scratch 窗口（`N = rc6`、2..16、`rc63` 向下、索引 `63-rc`）；`cg4`–`cg7` 对每个已实现 cfx 生效，`commonRows` 只门控 `cg0`–`cg2` 与 `cg3 rc12`。删除旧 `cg5 rc8`–`rc11`、`cg4` 配置面、`cg3 rc4` legacy intr mask。`GewuCauseId` 收为 `[15:0]` 五类 cause（`CFXTRAP`/`CFXMEM`/`CFXREG`/`CFXESC`/`CFXPERM`）+ `PTWFAULT=1<<15`，`[63:16]` 保留；新增 `GewuPtwDetail`（`cfx_ptw cg8 rc4` 16 位 one-hot，`PTWACCERR=bit15`）与硬件写入口。新增 `GewuUartParams`（cfxha 61：`cg8 rc1 exist`、`cg32`/`cg33` 两组 64×64b 存储、`cg16` bit32/33 mask/pending/ack，异步源 bit61）；`cfx_time` 34→62。`WumingDecoder` 可实现集改 `0–5/15/32/61–63`，保留集 `6–14/16–31/33–60`。`WumingPtw`/`WumingTlb` 输出改 16 位 detail；`WumingCore` 对 detail=0 的 walker 故障仍发 `CFXMEM`，其余发 `PTWFAULT` 并锁存 detail。
+  - 摘要：**BootROM 资源重生成 + Vast RTL 返回槽修正**。`bootrom.tiny.hex`/`bootrom.vast.hex` 按 `m20-testcases-013` 的新槽固件重出（Tiny hex md5 `9bb32ced…`、Vast hex md5 `608882ba…`）；`tests/ee-vast/power_vast.S` 的 `POWER_RTL_BODY` 返回槽由 `HMON_BASE+0xF8` 改为 `HMON_BASE+0xC18`（`m19-testcases-005` 把 hmon 数据页迁到 `0xC00` 后旧槽失配，Vast RTL 在 hmon 入口处反复 `CFXREG`）。
+  - 摘要：**验证**：新增 `tools/chipyard/cfx/{m20cfx.S,m20cfx.lds,check_m20cfx.py}` 27 槽（time 编号/配置/scratch、UART 寄存器面/cg16、PTW 编号/初值/故障 cause+info+detail、保留行/窗口外/保留 cfxha 三类故障）；Vast RTL `PASS (27 slots)`；Tiny `01-load-store` 三个代表例不回归。注入旧 `cg5 rc8` 出口槽 ⇒ 探针红，`cp`+md5 还原重建 ⇒ 回绿。私有树 `check-patch-tree` 464 patches OK / `--source-state chipyard` base+1 clean。
+  - 执行者：engineer

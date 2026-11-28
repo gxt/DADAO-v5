@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingTlb.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTlb.scala
 new file mode 100644
-index 0000000..5032f60
+index 0000000..ad0ea33
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTlb.scala
 @@ -0,0 +1,456 @@
@@ -36,7 +36,7 @@ index 0000000..5032f60
 +
 +import chisel3._
 +import chisel3.util._
-+import gewu.GewuCauseId
++import gewu.GewuPtwDetail
 +
 +/** TLB geometry (user ruling 2026-11-19; mirrored by the gem5 model). */
 +case class WumingTlbParams(
@@ -69,7 +69,7 @@ index 0000000..5032f60
 +  val vaTag = UInt(42.W)
 +  /** Page-aligned physical base (`PTE[55:29]` superpage / `PTE[55:16]`). */
 +  val pageBase = UInt(64.W)
-+  /** Physical address of the leaf PTE (the `ADWBFAIL` `cause_info`). */
++  /** Physical address of the leaf PTE (the `PTWACCERR` `cause_info`). */
 +  val ptePa = UInt(64.W)
 +  /** The leaf PTE as read (big endian), the base of the atomic A/D OR. */
 +  val pte = UInt(64.W)
@@ -93,8 +93,8 @@ index 0000000..5032f60
 +  val superpage = Bool()
 +  val pa = UInt(64.W)
 +  val fault = Bool()
-+  /** One bit of the flat `excp_cause_id` bitmap, or 0 (`ADR-0062` D1/D2). */
-+  val bitmap = UInt(64.W)
++  /** One bit of the `cfx_ptw cg8 rc4` detail bitmap (`DADAO-12 §4.5`). */
++  val detail = UInt(16.W)
 +}
 +
 +/** Commit one successful hit's local A/D update (`§2.2.5` TLB-14). */
@@ -164,35 +164,35 @@ index 0000000..5032f60
 +  def fragBit(superpage: Bool, va: UInt): UInt =
 +    Mux(superpage, 8.U + va(28, 26), 8.U + va(15, 13))
 +
-+  /** Missing-page class (spec order step 2 / step 4), flat bitmap bit. */
-+  def missPageBitmap(isFetch: Bool, superpage: Bool): UInt =
++  /** Missing-page class (spec order step 2 / step 4), detail bit. */
++  def missPageDetail(isFetch: Bool, superpage: Bool): UInt =
 +    Mux(superpage,
-+      Mux(isFetch, GewuCauseId.bit(GewuCauseId.MEM_ISPTRAP),
-+        GewuCauseId.bit(GewuCauseId.MEM_DSPTRAP)),
-+      Mux(isFetch, GewuCauseId.bit(GewuCauseId.MEM_IGPTRAP),
-+        GewuCauseId.bit(GewuCauseId.MEM_DGPTRAP)))
++      Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.MISSISP),
++        GewuPtwDetail.bit(GewuPtwDetail.MISSDSP)),
++      Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.MISSIGP),
++        GewuPtwDetail.bit(GewuPtwDetail.MISSDGP)))
 +
-+  /** Missing-fragment class (step 3 / step 5), flat bitmap bit. */
-+  def missFragBitmap(isFetch: Bool, superpage: Bool): UInt =
++  /** Missing-fragment class (step 3 / step 5), detail bit. */
++  def missFragDetail(isFetch: Bool, superpage: Bool): UInt =
 +    Mux(superpage,
-+      Mux(isFetch, GewuCauseId.bit(GewuCauseId.MEM_ISPFTRAP),
-+        GewuCauseId.bit(GewuCauseId.MEM_DSPFTRAP)),
-+      Mux(isFetch, GewuCauseId.bit(GewuCauseId.MEM_IGPFTRAP),
-+        GewuCauseId.bit(GewuCauseId.MEM_DGPFTRAP)))
++      Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.MISSISPF),
++        GewuPtwDetail.bit(GewuPtwDetail.MISSDSPF)),
++      Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.MISSIGPF),
++        GewuPtwDetail.bit(GewuPtwDetail.MISSDGPF)))
 +
-+  /** HSJU denial of the running mode (`[35:32]`, `ADR-0062` D2).  The PTE
++  /** HSJU denial of the running mode (`DADAO-12 §4.5` bit8-bit11).  The PTE
 +    * stores H/S/U/J in bits 63..60, so the mode index selects the bit. */
-+  def hsjuBitmap(runMode: UInt): UInt = VecInit(Seq(
-+    GewuCauseId.bit(GewuCauseId.PERM_NUPERM),
-+    GewuCauseId.bit(GewuCauseId.PERM_NJPERM),
-+    GewuCauseId.bit(GewuCauseId.PERM_NSPERM),
-+    GewuCauseId.bit(GewuCauseId.PERM_NHPERM)))(runMode)
++  def hsjuDetail(runMode: UInt): UInt = VecInit(Seq(
++    GewuPtwDetail.bit(GewuPtwDetail.NUPERM),
++    GewuPtwDetail.bit(GewuPtwDetail.NJPERM),
++    GewuPtwDetail.bit(GewuPtwDetail.NSPERM),
++    GewuPtwDetail.bit(GewuPtwDetail.NHPERM)))(runMode)
 +
-+  /** R/W/X denial (`[38:36]`, `ADR-0062` D2). */
-+  def rwxBitmap(isFetch: Bool, isWrite: Bool): UInt =
-+    Mux(isFetch, GewuCauseId.bit(GewuCauseId.PERM_NXPERM),
-+      Mux(isWrite, GewuCauseId.bit(GewuCauseId.PERM_NWPERM),
-+        GewuCauseId.bit(GewuCauseId.PERM_NRPERM)))
++  /** R/W/X denial (`DADAO-12 §4.5` bit12-bit14). */
++  def rwxDetail(isFetch: Bool, isWrite: Bool): UInt =
++    Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.NXPERM),
++      Mux(isWrite, GewuPtwDetail.bit(GewuPtwDetail.NWPERM),
++        GewuPtwDetail.bit(GewuPtwDetail.NRPERM)))
 +
 +  def pageBaseOf(pte: UInt, superpage: Bool): UInt =
 +    Mux(superpage, Cat(pte(55, 29), 0.U(29.W)), Cat(pte(55, 16), 0.U(16.W)))
@@ -347,13 +347,13 @@ index 0000000..5032f60
 +  io.hit.pa := sel.pageBase | WumingTlbRules.pageOffset(hitSuper, la)
 +  io.hit.fault := io.look.valid && hitAny &&
 +    !(hitFragOk && hitHsjuOk && hitRwxOk)
-+  // Spec order: a missing fragment is a miss class (`[48..55]`), HSJU and
-+  // R/W/X are permission classes (`[32..38]`); the class selects the implied
-+  // synchronous cause (`ADR-0062` D2/D3).
-+  io.hit.bitmap := Mux(!hitFragOk,
-+    WumingTlbRules.missFragBitmap(hitFetch, hitSuper),
-+    Mux(!hitHsjuOk, WumingTlbRules.hsjuBitmap(io.runMode),
-+      WumingTlbRules.rwxBitmap(hitFetch, hitWrite)))
++  // Spec order: a missing fragment is a miss class, HSJU and R/W/X are
++  // permission classes; each produces one `cfx_ptw cg8 rc4` detail bit
++  // (`DADAO-12 §4.5`).  The synchronous cause is always `PTWFAULT`.
++  io.hit.detail := Mux(!hitFragOk,
++    WumingTlbRules.missFragDetail(hitFetch, hitSuper),
++    Mux(!hitHsjuOk, WumingTlbRules.hsjuDetail(io.runMode),
++      WumingTlbRules.rwxDetail(hitFetch, hitWrite)))
 +
 +  // ---- a successful hit's A/D update (the access happened) -----------
 +  when(io.touch.valid) {
