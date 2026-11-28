@@ -1,0 +1,22 @@
+# DADAO cfx platform applicability (M20). status: implemented / reserved / not-applicable.
+# effect: register access on a platform that does not implement the slot (CFXREG) or the
+#         cfxha being architecturally reserved (ILLI for trap/escape/cfx2rd/cfx2rc).
+# Every non-implemented status carries a resolvable citation in basis_<platform>.
+# cg7 scratch window = top N rc (scratch_regs_num N = 2..16, reset 2). The matrix is
+# the default N=2 view: rc62-63 scratch, rc48-61 reserved; the boundary moves with N.
+cfxha	cfx	tiny	vast	qemu_user	effect	basis_tiny	basis_vast	basis_qemu_user	note
+0	umon	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3	—	machine#user;exec-envs#user	—
+1	jmon	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3	—	machine#user;exec-envs#user	—
+2	smon	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3	—	machine#user;exec-envs#user	—
+3	hmon	implemented	implemented	not-applicable	CFXREG	—	—	machine#user;exec-envs#user	Tiny 唯一 monitor
+4	ptw	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3;machine#ptw	—	machine#user;exec-envs#user	Tiny 无 PTW
+5	cache	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3;machine#cache	—	machine#user;exec-envs#user	Tiny 无 cache
+15	hart	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3	—	machine#user;exec-envs#user	Tiny 单 hart 无 cfx15
+32	pmem	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3	—	machine#user;exec-envs#user	—
+61	uart	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3	—	machine#user;exec-envs#user	contract-see §3 的 Vast 实现范围未列 cfx_uart（待裁定）；本矩阵按 M20 引擎任务（UART 异步源 cfxha61）标 implemented
+62	time	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3	—	machine#user;exec-envs#user	—
+63	power	implemented	implemented	not-applicable	CFXREG	—	—	machine#user;exec-envs#user	cfx_power_ctrl 行在 Tiny 为 reserved（Kaiwu §3）
+6-14	reserved	reserved	reserved	reserved	ILLI	DADAO-12 §1	DADAO-12 §1	DADAO-12 §1	无寄存器面
+16-31	reserved	reserved	reserved	reserved	ILLI	DADAO-12 §1	DADAO-12 §1	DADAO-12 §1	无寄存器面
+33-34	reserved	reserved	reserved	reserved	ILLI	DADAO-12 §1	DADAO-12 §1	DADAO-12 §1	无寄存器面
+35-60	reserved	reserved	reserved	reserved	ILLI	DADAO-12 §1	DADAO-12 §1	DADAO-12 §1	无寄存器面
