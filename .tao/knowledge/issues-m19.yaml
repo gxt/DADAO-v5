@@ -76,3 +76,22 @@
   closed_in: null
   resolved_by: null
   title: '【P3】`idl/tools/idl_qemu_trace.py` 的 BootROM 表偏移仍是旧值 `0xE000`（L201），未随 `m19-testcases-003` 的 8 KiB BootROM 迁移到 `0x1F00`（power 0x0000–0x07FF / hmon 0x0800–0x13FF / table 0x1F00）。影响：用该 trace 工具加载新 BootROM 镜像会读到错误偏移（与 `idl_exec.py` 修复前同源，后者已在 `m19-idl-001` 改为 0x1F00）。处置：同口径改 `0x1F00` 并跑一次 `idl_exec_trace`/`idl_four_way` 复验。'
+- id: ISS-544
+  scope:
+  - chipyard
+  - spec
+  milestone: M19
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P1】CFXMEM 的 `excp_cause_ip` 三平台不一致：QEMU/gem5 记录**指令地址**（如 `0xffffff00201c`），chipyard RTL 记录**出错的有效地址 EA**（`0x1000`）——`WumingCore.enterMemFault(addr) → enterHmonMem(addr, addr)`。`cause_id`/`cause_info` 三方相同，所以既有故障链未暴露。发现于 `m19-integ-001`（DUMP/CFXMEM 帧比对）；未改 RTL（该任务约束）。处置：先由 `spec` 明确 `cause_ip` 对 CFXMEM 的口径（触发指令 vs EA），再定 chipyard 改 RTL 还是 qemu/gem5 改模型；需单立任务。
+- id: ISS-545
+  scope:
+  - testcases
+  - qemu
+  - gem5
+  milestone: M19
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】semihosting `SYS_ELAPSED`/`TICKFREQ` 的时基三平台不可比：QEMU 返回**宿主时钟**、gem5/chipyard 返回**仿真 tick**，测试语料里的「10 s 自检」在后两者不成立 ⇒ ansibench 结果需按「差异分类」而非逐值比对。发现于 `m19-integ-001`（4/4 全部归因该时基）。处置：明确 `SYS_ELAPSED` 的规范口径（是否允许宿主时钟），或测试侧改为按指令数/周期而非秒。
