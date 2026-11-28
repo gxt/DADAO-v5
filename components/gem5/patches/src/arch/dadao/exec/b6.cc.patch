@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b6.cc b/src/arch/dadao/exec/b6.cc
 new file mode 100644
-index 0000000..6510598
+index 0000000..0834686
 --- /dev/null
 +++ b/src/arch/dadao/exec/b6.cc
 @@ -0,0 +1,424 @@
@@ -277,7 +277,7 @@ index 0000000..6510598
 +
 +/** escape: `escape cfxHA` with `imms18` SBZ (spec/SimRISC-11 §3,
 + *  DADAO-12 §5.1).  Any non-zero `imms18` is ILLI before any other check; the
-+ *  return tuple comes from the current cfx's `cg5 rc8`-`rc11` export intent
++ *  return tuple comes from the current cfx's `cg5 rc0`-`rc3` export intent
 + *  and a rejected target (wrong cfx, privilege escalation, unimplemented cfx
 + *  or no monitor) is the current cfx's CFXESC, decided by the platform hook
 + *  before it switches any state. */

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/fs_machine.hh b/src/arch/dadao/fs_machine.hh
 new file mode 100644
-index 0000000..cd34d76
+index 0000000..0f5f7c0
 --- /dev/null
 +++ b/src/arch/dadao/fs_machine.hh
-@@ -0,0 +1,190 @@
+@@ -0,0 +1,157 @@
 +// DADAO FS machine fault model.
 +//
 +// Tiny carries cfx3 hmon: a synchronous exception enters the hmon vector with
@@ -39,7 +39,7 @@ index 0000000..cd34d76
 +
 +class FsWorkload;
 +
-+/** DADAO exception bit indices (spec/DADAO-12 §5.2(二)). */
++/** DADAO exception bit indices (spec/DADAO-12 §3.5/§5.2). */
 +enum MachineFaultCause : uint8_t
 +{
 +    FaultCfxTrap = 0,
@@ -53,6 +53,8 @@ index 0000000..cd34d76
 +    FaultRasuf   = 11,
 +    FaultMalign  = 12,
 +    FaultIalign  = 13,
++    /** Page-table fault: one cause, detail in `cfx_ptw cg8 rc4`. */
++    FaultPtwFault = 15,
 +
 +    // Call-site spellings kept from the old exit-code enum.
 +    FaultCFXMEM = FaultCfxMem,
@@ -65,51 +67,21 @@ index 0000000..cd34d76
 +    FaultIALIGN = FaultIalign,
 +};
 +
-+/** Flat cause bitmap `[63:32]` (spec/DADAO-12 §3.6 cg5; contract-see §6.1.1;
-+ *  ADR-0062 D1-D3).  `[38:32]` is the permission bitmap and `[56:48]` the
-+ *  memory/missing bitmap; a page-table fault sets exactly one of those bits
-+ *  and leaves `[15:0]` zero.  `CFXPERM`/`CFXMEM` mean cfx source-mask denial
-+ *  and non-PTW internal access only, so they carry no high bit at all.
-+ *  `[39]`, `[47:40]`, `[57]` and `[63:58]` stay reserved (zero). */
-+enum CauseSub : uint64_t
-+{
-+    // `[38:32]`: permission bitmap (PTW HSJU / R-W-X denial).
-+    SubNuPerm   = 1ULL << 32,  // HSJU `U` clear, running in user
-+    SubNjPerm   = 1ULL << 33,  // HSJU `J` clear, running in jail
-+    SubNsPerm   = 1ULL << 34,  // HSJU `S` clear, running in supv
-+    SubNhPerm   = 1ULL << 35,  // HSJU `H` clear, running in hypv
-+    SubNrPerm   = 1ULL << 36,  // read of a page without `R`
-+    SubNwPerm   = 1ULL << 37,  // write of a page without `W`
-+    SubNxPerm   = 1ULL << 38,  // fetch of a page without `X`
-+
-+    // `[56:48]`: memory/missing bitmap (PTW page/fragment + A/D write-back).
-+    SubIgpTrap  = 1ULL << 48,  // fetch: L1 P=0,SP=0 or L2 P=0
-+    SubIspTrap  = 1ULL << 49,  // fetch: L1 P=0, SP=1
-+    SubIgpfTrap = 1ULL << 50,  // fetch: small-page (GPF) fragment missing
-+    SubIspfTrap = 1ULL << 51,  // fetch: superpage (SPF) fragment missing
-+    SubDgpTrap  = 1ULL << 52,  // data: L1 P=0,SP=0 or L2 P=0
-+    SubDspTrap  = 1ULL << 53,  // data: L1 P=0, SP=1
-+    SubDgpfTrap = 1ULL << 54,  // data: small-page (GPF) fragment missing
-+    SubDspfTrap = 1ULL << 55,  // data: superpage (SPF) fragment missing
-+    SubAdwbFail = 1ULL << 56,  // A/D write-back to a PTE failed
-+};
-+
-+constexpr uint64_t CauseReserved16 = 0xFFFFULL << 16; // `[31:16]` future classes
-+// `[39]`, `[47:40]`, `[57]`, `[63:58]`: deleted / reserved, always zero.
-+constexpr uint64_t CauseReservedHigh =
-+    (0xFFULL << 40) | (1ULL << 39) | (1ULL << 57) | (0x3FULL << 58);
++/** `excp_cause_id` shape (spec/DADAO-12 §3.5): `[15:0]` is one synchronous
++ *  cause one-hot (the low-cause bits below), `[31:16]` and `[63:32]` are
++ *  reserved and must be zero.  A page-table fault is the single cause
++ *  `1<<15`; its 16-bit detail is NOT part of this word. */
++constexpr uint64_t CauseLowMask = 0xFFFFULL;
++constexpr uint64_t CauseReserved16 = 0xFFFFULL << 16; // `[31:16]`
++constexpr uint64_t CauseReservedHigh = 0xFFFFFFFFULL << 32; // `[63:32]`
 +
 +/** Check the shape of an `excp_cause_id` value before it reaches the frame
-+ *  (contract-see §6.1.1; ADR-0062 D1): the 64-bit value is either zero or has
-+ *  exactly one bit set, and every reserved bit is zero.  That single rule
-+ *  subsumes the old class/wyde pairing: a low cause cannot be combined with a
-+ *  bitmap bit and a bitmap bit cannot be combined with another.  A raise site
-+ *  that gets it wrong stops the run with a named failure instead of handing
-+ *  the kernel an ambiguous id (cold path: once per exception entry). */
++ *  (contract-see §6.1; spec/DADAO-12 §3.5): the 64-bit value is either zero or
++ *  has exactly one bit set inside `[15:0]`, and every reserved bit is zero.  A
++ *  raise site that gets it wrong stops the run with a named failure instead of
++ *  handing the kernel an ambiguous id (cold path: once per exception entry). */
 +void checkCauseId(uint64_t causeId);
 +
-+/** Exit code for a machine fault (spec/Kaiwu §7.1).  `targetCfxha < 0`
-+ *  means the fault belongs to the current run-mode monitor. */
 +constexpr uint8_t
 +machineFaultExitCode(uint8_t cause, uint8_t runMode, int targetCfxha)
 +{
@@ -146,17 +118,15 @@ index 0000000..cd34d76
 +{
 +  private:
 +    uint8_t cause;
-+    uint64_t causeSub;
 +    int targetCfxha;
 +    Addr causeIp;
 +    uint64_t causeInfo;
 +
 +  public:
 +    explicit MachineFault(uint8_t cause, int targetCfxha = -1,
-+                          Addr causeIp = 0, uint64_t causeInfo = 0,
-+                          uint64_t causeSub = 0) :
-+        cause(cause), causeSub(causeSub), targetCfxha(targetCfxha),
-+        causeIp(causeIp), causeInfo(causeInfo)
++                          Addr causeIp = 0, uint64_t causeInfo = 0) :
++        cause(cause), targetCfxha(targetCfxha), causeIp(causeIp),
++        causeInfo(causeInfo)
 +    {}
 +
 +    FaultName name() const override { return machineFaultName(cause); }
@@ -168,11 +138,8 @@ index 0000000..cd34d76
 +
 +Fault machineFault(uint8_t cause);
 +
-+/** Machine fault carrying the architectural cause_ip/cause_info and, for a
-+ *  page-table fault, one bit of the flat `excp_cause_id` bitmap (ADR-0062
-+ *  D1/D3; contract-see §6.1.1). */
-+Fault machineFaultAt(uint8_t cause, Addr causeIp, uint64_t causeInfo,
-+                     uint64_t causeSub = 0);
++/** Machine fault carrying the architectural cause_ip/cause_info. */
++Fault machineFaultAt(uint8_t cause, Addr causeIp, uint64_t causeInfo);
 +
 +/** Machine fault whose exit code belongs to the other-cfx segment
 + *  (`0x80 | cfxHA`) and whose frame carries `causeIp`/`causeInfo`

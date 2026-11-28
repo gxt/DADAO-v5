@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/tiny_cfx.hh b/src/arch/dadao/tiny_cfx.hh
 new file mode 100644
-index 0000000..31dd33b
+index 0000000..6a2b96c
 --- /dev/null
 +++ b/src/arch/dadao/tiny_cfx.hh
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,162 @@
 +// DADAO Tiny machine model: cfx_power (cfx63) + cfx3 hmon.
 +//
 +// Source of truth: spec/Kaiwu §1.1/§2/§3/§4.1/§4.4/§5/§6/§7.1 and
@@ -64,11 +64,26 @@ index 0000000..31dd33b
 +    uint64_t cgRegDeleg = 0;
 +};
 +
-+/** One implemented Tiny cfx (power or hmon). */
++/** One implemented Tiny cfx (power or hmon).  Field layout follows the 0.8.1
++ *  contract: cg4 = synchronous exception frame, cg5 = escape intent,
++ *  cg6 = internal space description (computed), cg7 = config/counters +
++ *  scratch (spec/DADAO-12 §3.5-§3.8). */
 +struct TinyCfxRegs
 +{
 +    TinyCfxMode mode[4];
-+    uint64_t scratch[4] = {0, 0, 0, 0};
++    /* cg4 rc0-rc5 entry record + cause fields (HW; software write => CFXREG). */
++    uint64_t prevRunMode = 0;
++    uint64_t prevCfxCode = 0;
++    uint64_t prevIp = 0;
++    uint64_t prevIntrMask = 0;
++    uint64_t causeId = 0;
++    uint64_t causeInfo = 0;
++    /* cg5 rc0-rc3 export intent (HW/RW); rc3 resets to all ones. */
++    uint64_t escapeRunMode = 0;
++    uint64_t escapeCfxCode = 0;
++    uint64_t escapeIp = 0;
++    uint64_t escapeIntrMask = ~0ULL;
++    /* cg7 rc0-rc6 config/counters (HW/RO). */
 +    uint64_t cfxId = 0;
 +    uint64_t version = 0;
 +    uint64_t trapNum = 0;
@@ -76,21 +91,9 @@ index 0000000..31dd33b
 +    uint64_t excpAsyncNum = 0;
 +    uint64_t escapeNum = 0;
 +    uint64_t scratchRegsNum = 0;
-+    /* cg5 rc0-rc3 entry record (HW/RO): prev run mode, prev cfx code, prev ip,
-+     * prev run-mode monitor `cg15 rc3` snapshot; rc4/rc5 cause fields. */
-+    uint64_t prevRunMode = 0;
-+    uint64_t prevCfxCode = 0;
-+    uint64_t prevIp = 0;
-+    uint64_t prevIntrMask = 0;
-+    uint64_t causeId = 0;
-+    uint64_t causeInfo = 0;
-+    /* cg5 rc8-rc11 export intent (HW/RW); rc11 resets to all ones. */
-+    uint64_t escapeRunMode = 0;
-+    uint64_t escapeCfxCode = 0;
-+    uint64_t escapeIp = 0;
-+    uint64_t escapeIntrMask = ~0ULL;
++    uint64_t scratch[16] = {};
 +    /* cg15 rc3 async source mask (cfx0-3 only): bit = source cfxha,
-+     * 0 = allow, 1 = mask, reset all ones (ADR-0064 D6; was cg8 rc1). */
++     * 0 = allow, 1 = mask, reset all ones (ADR-0064 D6). */
 +    uint64_t asyncIntrMask = 0;
 +};
 +
@@ -120,7 +123,7 @@ index 0000000..31dd33b
 +/** cfxha -> index into TinyState::cfx, or -1 when not implemented. */
 +int tinyCfxIndex(int cfxha);
 +
-+/** Reserved cfxha codes (DADAO-12 §5.1): 6-14, 16-31, 35-61. */
++/** Reserved cfxha codes (spec/DADAO-12 §1, 0.8.1): 6-14, 16-31, 33-34, 35-60. */
 +bool tinyCfxReserved(uint64_t cfxha);
 +
 +/** Apply the Tiny reset values (spec/Kaiwu §1.1/§2; DADAO-13 §1). */

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/fs_machine.cc b/src/arch/dadao/fs_machine.cc
 new file mode 100644
-index 0000000..958f216
+index 0000000..e910772
 --- /dev/null
 +++ b/src/arch/dadao/fs_machine.cc
-@@ -0,0 +1,183 @@
+@@ -0,0 +1,182 @@
 +// DADAO FS machine fault implementation.
 +#include "arch/dadao/fs_machine.hh"
 +
@@ -74,6 +74,8 @@ index 0000000..958f216
 +        return "MALIGN";
 +      case FaultIalign:
 +        return "IALIGN";
++      case FaultPtwFault:
++        return "PTWFAULT";
 +      default:
 +        return "UNKNOWN";
 +    }
@@ -113,10 +115,11 @@ index 0000000..958f216
 +    const uint64_t reserved = CauseReserved16 | CauseReservedHigh;
 +    const bool oneBit = causeId == 0 || (causeId & (causeId - 1)) == 0;
 +
-+    if ((causeId & reserved) != 0 || !oneBit) {
-+        fatal("DADAO: malformed excp_cause_id %#llx (flat bitmap: at most one "
-+              "bit of [15:0]/[38:32]/[56:48] set; [31:16], [39], [47:40], "
-+              "[57] and [63:58] must be 0 -- contract-see §6.1.1)", causeId);
++    if ((causeId & reserved) != 0 || (causeId & ~CauseLowMask) != 0 ||
++        !oneBit) {
++        fatal("DADAO: malformed excp_cause_id %#llx (one synchronous cause "
++              "one-hot inside [15:0]; [31:16] and [63:32] must be 0 -- "
++              "contract-see §6.1 / spec/DADAO-12 §3.5)", causeId);
 +    }
 +}
 +
@@ -131,9 +134,8 @@ index 0000000..958f216
 +        auto *isa = dynamic_cast<ISA *>(tc->getIsaPtr());
 +        if (isa != nullptr && isa->tinyState().active) {
 +            const Addr ip = causeIp ? causeIp : tc->pcState().instAddr();
-+            if (tinyCfxRaise(tc, isa->tinyState(),
-+                             (1ULL << cause) | causeSub, targetCfxha, ip,
-+                             causeInfo, /*fromFault=*/true))
++            if (tinyCfxRaise(tc, isa->tinyState(), 1ULL << cause,
++                             targetCfxha, ip, causeInfo, /*fromFault=*/true))
 +                return;
 +        }
 +        if (isa != nullptr && isa->nodeState().active) {
@@ -141,8 +143,7 @@ index 0000000..958f216
 +            const Addr ip = causeIp ? causeIp : tc->pcState().instAddr();
 +            const int target = (targetCfxha >= 0)
 +                ? targetCfxha : int(node.runMode & 0x3);
-+            nodeSyncEnter(tc, node, (1ULL << cause) | causeSub, target, ip,
-+                          causeInfo);
++            nodeSyncEnter(tc, node, 1ULL << cause, target, ip, causeInfo);
 +            return;
 +        }
 +    }
@@ -171,11 +172,9 @@ index 0000000..958f216
 +}
 +
 +Fault
-+machineFaultAt(uint8_t cause, Addr causeIp, uint64_t causeInfo,
-+               uint64_t causeSub)
++machineFaultAt(uint8_t cause, Addr causeIp, uint64_t causeInfo)
 +{
-+    return std::make_shared<MachineFault>(cause, -1, causeIp, causeInfo,
-+                                          causeSub);
++    return std::make_shared<MachineFault>(cause, -1, causeIp, causeInfo);
 +}
 +
 +Fault

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/tiny_cfx.cc b/src/arch/dadao/tiny_cfx.cc
 new file mode 100644
-index 0000000..65e3572
+index 0000000..93ca80c
 --- /dev/null
 +++ b/src/arch/dadao/tiny_cfx.cc
-@@ -0,0 +1,539 @@
+@@ -0,0 +1,554 @@
 +// DADAO Tiny machine model: cfx_power (cfx63) + cfx3 hmon.
 +#include "arch/dadao/tiny_cfx.hh"
 +
@@ -83,7 +83,7 @@ index 0000000..65e3572
 +    return nullptr;
 +}
 +
-+/** cfx2rd/cfx2rc register pointer.  cg7 is handled separately (read-only
++/** cfx2rd/cfx2rc register pointer.  cg6 is handled separately (read-only
 + *  computed table).  nullptr => CFXREG. */
 +uint64_t *
 +regPtr(TinyState &s, int ci, int cfxha, int cg, int rc, bool write)
@@ -103,42 +103,56 @@ index 0000000..65e3572
 +
 +    switch (cg) {
 +      case 4:
++        // cg4 synchronous exception frame (spec/DADAO-12 §3.5): HW-written,
++        // software write => CFXREG; rc6+ reserved.
 +        if (write)
 +            return nullptr;
 +        switch (rc) {
-+          case 0: return &r.cfxId;
-+          case 1: return &r.version;
-+          case 2: return &r.trapNum;
-+          case 3: return &r.excpSyncNum;
-+          case 4: return &r.excpAsyncNum;
-+          case 5: return &r.escapeNum;
-+          case 6: return &r.scratchRegsNum;
++          case 0: return &r.prevRunMode;
++          case 1: return &r.prevCfxCode;
++          case 2: return &r.prevIp;
++          case 3: return &r.prevIntrMask;
++          case 4: return &r.causeId;
++          case 5: return &r.causeInfo;
 +          default: return nullptr;
 +        }
 +      case 5:
++        // cg5 escape intent (HW/RW, §3.6): rc0-rc3 writable, rc4+ reserved.
 +        switch (rc) {
-+          /* cg5 entry record/cause fields are HW/RO (write => CFXREG);
-+           * rc8-rc11 are the export intent (m18-spec-007). */
-+          case 0: return write ? nullptr : &r.prevRunMode;
-+          case 1: return write ? nullptr : &r.prevCfxCode;
-+          case 2: return write ? nullptr : &r.prevIp;
-+          case 3: return write ? nullptr : &r.prevIntrMask;
-+          case 4: return write ? nullptr : &r.causeId;
-+          case 5: return write ? nullptr : &r.causeInfo;
-+          case 8: return &r.escapeRunMode;
-+          case 9: return &r.escapeCfxCode;
-+          case 10: return &r.escapeIp;
-+          case 11: return &r.escapeIntrMask;
++          case 0: return &r.escapeRunMode;
++          case 1: return &r.escapeCfxCode;
++          case 2: return &r.escapeIp;
++          case 3: return &r.escapeIntrMask;
 +          default: return nullptr;
 +        }
 +      case 6:
-+        if (static_cast<uint64_t>(rc) >= r.scratchRegsNum)
++        // cg6 is computed (read-only); a write always takes CFXREG.
++        return nullptr;
++      case 7: {
++        // cg7 rc0-rc6 config/counters HW/RO, rc7-rc47 reserved, scratch window
++        // = the top N rc (N = rc6, 2..16).
++        if (rc <= 6) {
++            if (write)
++                return nullptr;
++            switch (rc) {
++              case 0: return &r.cfxId;
++              case 1: return &r.version;
++              case 2: return &r.trapNum;
++              case 3: return &r.excpSyncNum;
++              case 4: return &r.excpAsyncNum;
++              case 5: return &r.escapeNum;
++              default: return &r.scratchRegsNum;
++            }
++        }
++        const uint64_t n = r.scratchRegsNum;
++        if (n < 2 || n > 16 || rc < int(64 - n))
 +            return nullptr;
-+        return &r.scratch[rc];
++        return &r.scratch[rc - (64 - n)];
++      }
 +      case 8:
-+        // cg8 rc1 (the old monitor async mask) is reserved now (ADR-0064 D6).
 +        // cfx_power's cg8 rc1 (power ctrl) is not modelled by the gem5 Tiny
-+        // platform; CFXREG is the explicit failure, never a silent stub.
++        // platform; the old cg8 rc1 async mask is reserved (ADR-0064 D6).
++        // CFXREG is the explicit failure, never a silent stub.
 +        return nullptr;
 +      case 15:
 +        // cfx0-cfx3 only: cg15 rc3 async_intr_mask (ADR-0064 D6).
@@ -151,7 +165,7 @@ index 0000000..65e3572
 +}
 +
 +uint64_t
-+cg7Value(const TinyState &s, int ci, int rc)
++cg6Value(const TinyState &s, int ci, int rc)
 +{
 +    const int block = rc / 4;
 +    const int field = rc % 4;
@@ -196,8 +210,9 @@ index 0000000..65e3572
 +    else
 +        s.cfx[ci].excpSyncNum++;
 +
-+    // Step 5: save the entry record (cg5 rc0-rc3) and the cause fields, then
-+    // copy rc0-rc3 into the export intent rc8-rc11 (spec/DADAO-12 §3.6/§5.2).
++    // Step 5: save the entry record (cg4 rc0-rc3) and the cause fields
++    // (cg4 rc4/rc5), then copy rc0-rc3 into the cg5 escape intent
++    // (spec/DADAO-12 §3.5/§3.6/§5.2).
 +    // `prevCfxCode` is sampled before step 6 rewrites `cfxCode`; the prev intr
 +    // mask is the entry run-mode monitor's `cg15 rc3` snapshot (no such monitor
 +    // row on Tiny except hypv/hmon => all ones fail-safe).
@@ -243,7 +258,7 @@ index 0000000..65e3572
 +tinyCfxReserved(uint64_t cfxha)
 +{
 +    return (cfxha >= 6 && cfxha <= 14) || (cfxha >= 16 && cfxha <= 31) ||
-+           (cfxha >= 35 && cfxha <= 61);
++           (cfxha >= 33 && cfxha <= 34) || (cfxha >= 35 && cfxha <= 60);
 +}
 +
 +void
@@ -287,7 +302,7 @@ index 0000000..65e3572
 +        r.asyncIntrMask = (cfxha == TinyCfxhaHmon) ? ~0ULL : 0;
 +        r.cfxId = cfxha;
 +        r.version = 0x00010000ULL;
-+        r.scratchRegsNum = 4;
++        r.scratchRegsNum = 2;   // spec/DADAO-12 §3.8 reset value
 +    }
 +}
 +
@@ -467,8 +482,8 @@ index 0000000..65e3572
 +        tinyCfxRaise(tc, s, TinyCauseCfxPerm, -1, pc, pc);
 +        return false;
 +    }
-+    if (cg == 7) {
-+        out = cg7Value(s, ci, rc & 0x3F);
++    if (cg == 6) {
++        out = cg6Value(s, ci, rc & 0x3F);
 +        return true;
 +    }
 +    // cg8 rc1 is reserved, cg15 rc3 is the monitor async mask; every other
@@ -502,8 +517,8 @@ index 0000000..65e3572
 +        tinyCfxRaise(tc, s, TinyCauseCfxPerm, -1, pc, pc);
 +        return false;
 +    }
-+    if (cg == 7) {
-+        // cg7 is read-only (spec/DADAO-12 §3.8).
++    if (cg == 6) {
++        // cg6 is read-only (spec/DADAO-12 §3.7).
 +        tinyCfxRaise(tc, s, TinyCauseCfxReg, -1, pc, info);
 +        return false;
 +    }
@@ -529,11 +544,11 @@ index 0000000..65e3572
 +        *p = val & 0x3ULL;
 +    } else if (cg <= 3 && rc == 15) {
 +        *p = val & ~0x3ULL;
-+    } else if (cg == 5 && rc == 8) {
++    } else if (cg == 5 && rc == 0) {
 +        *p = val & 0x3ULL;
-+    } else if (cg == 5 && rc == 9) {
++    } else if (cg == 5 && rc == 1) {
 +        *p = val & 0x3FULL;
-+    } else if (cg == 5 && rc == 10) {
++    } else if (cg == 5 && rc == 2) {
 +        *p = val & ~0x3ULL;
 +    } else {
 +        *p = val;

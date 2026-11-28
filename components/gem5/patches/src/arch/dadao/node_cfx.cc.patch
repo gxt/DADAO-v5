@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_cfx.cc b/src/arch/dadao/node_cfx.cc
 new file mode 100644
-index 0000000..728ea52
+index 0000000..73ecd1a
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.cc
-@@ -0,0 +1,1830 @@
+@@ -0,0 +1,1960 @@
 +// DADAO Node machine model -- cfx register file, monitor flow, DMA, counters.
 +#include "arch/dadao/node_cfx.hh"
 +
@@ -37,19 +37,19 @@ index 0000000..728ea52
 +namespace
 +{
 +
-+/** cfxha values with a register row (DADAO-12 §3).  `cfx_cache` (5) is
-+ *  appended last on purpose: the first nine entries keep the index order the
++/** cfxha values with a register row (DADAO-12 §3, 0.8.1).  `cfx_cache` (5) is
++ *  appended last on purpose: the first ten entries keep the index order the
 + *  fixed trace/dump uses (`kTraceCfxha` in isa.cc), and lookups are by value
 + *  (`nodeCfxIndex`), never by position.  cfx5's generic cg0-cg7 rows carry
 + *  its trap vector, frame and both-axis masks (contract-see §3); its cg8
 + *  register face is decoded separately (contract-cache CACHE-03/04). */
-+constexpr int kCfxhaMap[NodeNumCfx] = {0, 1, 2, 3, 4, 15, 32, 34, 63, 5};
++constexpr int kCfxhaMap[NodeNumCfx] = {0, 1, 2, 3, 4, 15, 32, 61, 62, 63, 5};
 +
-+/** cfx_pmem SRAM internal offset (DADAO-12 §2.1/§4.9). */
++/** cfx_pmem SRAM internal offset (DADAO-12 §2.1/§4.8). */
 +constexpr uint64_t kPmemCfxOffset = 0x3FF00000000ULL;
 +constexpr uint64_t kPmemSize = 64 * 1024;
 +
-+/** cfx_pmem DMA register bits (DADAO-12 §4.9). */
++/** cfx_pmem DMA register bits (DADAO-12 §4.8). */
 +constexpr uint64_t kDmaBusy = 1ULL << 0;
 +constexpr uint64_t kDmaDone = 1ULL << 1;
 +constexpr uint64_t kDmaError = 1ULL << 2;
@@ -58,7 +58,7 @@ index 0000000..728ea52
 +constexpr uint64_t kDmaCtrlStart = 1ULL << 0;
 +constexpr uint64_t kDmaCtrlDir = 1ULL << 1;
 +/* `dma_ctrl` bit2 (the old IRQ_EN) is reserved: reads 0, writes ignored
-+ * (spec/DADAO-12 §4.9, ADR-0064 D2) — only START and DIR are stored. */
++ * (spec/DADAO-12 §4.8, ADR-0064 D2) — only START and DIR are stored. */
 +// gem5's global tick is 1 ps (a 1 GHz CPU tick = 1000 of them); the DMA
 +// completes 1 us later so BUSY is observable for many instructions.
 +constexpr uint64_t kPsPerNs = 1000;
@@ -73,8 +73,14 @@ index 0000000..728ea52
 + *  `cfx_hart cg15` bitmaps index by it. */
 +constexpr unsigned kAsyncTimerBit = CfxhaHart;   /* TIMER      = 15 */
 +constexpr unsigned kAsyncPmemBit = CfxhaPmem;    /* PMEM_DMA   = 32 */
++constexpr unsigned kAsyncUartBit = CfxhaUart;    /* UART       = 61 */
 +constexpr uint64_t kAsyncTimerSrc = 1ULL << kAsyncTimerBit;
 +constexpr uint64_t kAsyncPmemSrc = 1ULL << kAsyncPmemBit;
++constexpr uint64_t kAsyncUartSrc = 1ULL << kAsyncUartBit;
++
++/** cfx_uart cg16 sub-event bits: bit32 = UART32, bit33 = UART33
++ *  (spec/DADAO-12 §4.10). */
++constexpr uint64_t kUartEventMask = (1ULL << 32) | (1ULL << 33);
 +
 +/** cg15 rc0/rc1/rc2 width masks (spec/DADAO-12 §4.7): run mode 2 bits,
 + *  cfxha 6 bits, `prev ip`/`excp_vector` a 48-bit 4-byte-aligned address. */
@@ -83,11 +89,16 @@ index 0000000..728ea52
 +constexpr uint64_t kAsyncIpMask = 0x0000FFFFFFFFFFFFULL;
 +constexpr uint64_t kAsyncIpAlign = ~0x3ULL;
 +
-+/** cg5 rc8/rc9/rc10 widths (spec/DADAO-12 §3.6): run mode 2 bits, cfxha
-+ *  6 bits, escape ip a 48-bit 4-byte-aligned address; rc11 is a whole 64-bit
++/** cg5 rc0-rc2 widths (spec/DADAO-12 §3.6): run mode 2 bits, cfxha 6 bits,
++ *  escape ip a 48-bit 4-byte-aligned address; rc3 is a whole 64-bit
 + *  source-mask word. */
 +constexpr uint64_t kEscapeModeMask = 0x3;
 +constexpr uint64_t kEscapeCfxMask = 0x3F;
++
++/** cg7 scratch window (`scratch_regs_num`, spec/DADAO-12 §3.8): N in 2..16,
++ *  slots rc = 64-N .. 63. */
++constexpr unsigned kScratchMin = 2;
++constexpr unsigned kScratchMax = 16;
 +
 +/** cfx_hart is the single async delivery target (`hart-first`, §5.4). */
 +constexpr unsigned kAsyncSwitchMode = NodeSupv;
@@ -212,7 +223,7 @@ index 0000000..728ea52
 +}
 +
 +/** `cg15 rc3` snapshot of the monitor serving `mode`.  With no monitor row the
-+ *  fail-safe value is all ones (the same value `cg5 rc11` resets to). */
++ *  fail-safe value is all ones (the same value `cg5 rc3` resets to). */
 +uint64_t
 +monitorIntrMask(const NodeState &s, unsigned mode)
 +{
@@ -231,6 +242,8 @@ index 0000000..728ea52
 +        bits |= kAsyncTimerSrc;
 +    if (s.dma.irqPending & kHartEvent)
 +        bits |= kAsyncPmemSrc;
++    if (s.uart.irqPending & kUartEventMask)
++        bits |= kAsyncUartSrc;
 +    return bits;
 +}
 +
@@ -255,7 +268,7 @@ index 0000000..728ea52
 +nodeCfxReserved(uint64_t cfxha)
 +{
 +    return (cfxha >= 6 && cfxha <= 14) || (cfxha >= 16 && cfxha <= 31) ||
-+           (cfxha >= 35 && cfxha <= 61);
++           (cfxha >= 33 && cfxha <= 34) || (cfxha >= 35 && cfxha <= 60);
 +}
 +
 +void
@@ -320,10 +333,16 @@ index 0000000..728ea52
 +
 +    s.dma = NodeDmaState();
 +    // cfx_pmem cg16 source interface: mask resets all ones, pending 0
-+    // (spec/DADAO-12 §4.9/§5.4, ADR-0064 D1/D3).
++    // (spec/DADAO-12 §4.8/§5.4, ADR-0064 D1/D3).
 +    s.dma.irqMask = ~0ULL;
 +    s.dma.irqPending = 0;
-+    // cfx_pmem register face (spec/DADAO-12 §4.9): 64 regions all present on
++    // cfx_uart: two register groups (cg32/cg33) reset 0; cg16 mask all ones,
++    // pending 0 (spec/DADAO-12 §4.10).
++    s.uart = NodeUartState();
++    s.uart.irqMask = ~0ULL;
++    s.uart.irqPending = 0;
++    s.ptwFaultDetail = 0;
++    // cfx_pmem register face (spec/DADAO-12 §4.8): 64 regions all present on
 +    // the test machine; the descriptors reset to 0.
 +    s.pmemExist = ~0ULL;
 +    for (unsigned i = 0; i < 64; ++i) {
@@ -397,7 +416,9 @@ index 0000000..728ea52
 +        r.asyncIntrMask = (cfxha < 4) ? ~0ULL : 0;
 +        r.cfxId = cfxha;
 +        r.version = 0x00010000ULL;
-+        r.scratchRegsNum = 4;
++        // spec/DADAO-12 §3.8: `scratch_regs_num` resets to 2 (window
++        // rc62/rc63); the kernel needs at least 2 scratch registers.
++        r.scratchRegsNum = kScratchMin;
 +    }
 +}
 +
@@ -446,11 +467,11 @@ index 0000000..728ea52
 +    else
 +        s.cfx[ci].excpSyncNum++;
 +
-+    // step 5: entry record (cg5 rc0-rc3, spec/DADAO-12 §3.6).  The previous
-+    // run mode and current cfx are sampled *before* step 6 rewrites them
-+    // (§5.2 step 5/6); the prev intr mask is the entry run-mode monitor's
-+    // `cg8 rc1` snapshot.  rc4/rc5 are the cause fields, and rc8-rc11 are the
-+    // export intent copied from rc0-rc3 (the same write set `trap` uses).
++    // step 5: entry record (cg4 rc0-rc3, spec/DADAO-12 §3.5) and cause fields
++    // (cg4 rc4/rc5).  The previous run mode and current cfx are sampled
++    // *before* step 6 rewrites them (§5.2 step 5/6); the prev intr mask is the
++    // entry run-mode monitor's `cg15 rc3` snapshot.  cg5 rc0-rc3 are the escape
++    // intent copied from the entry record (the same write set `trap` uses).
 +    NodeCfxRegs &r = s.cfx[ci];
 +    const uint64_t prevMask = monitorIntrMask(s, entryMode);
 +    r.prevRunMode = entryMode & kEscapeModeMask;
@@ -565,14 +586,20 @@ index 0000000..728ea52
 +    }
 +}
 +
-+/** cg7 internal-space descriptor (DADAO-12 §3.8; read-only). */
++/** cg6 internal-space descriptor (DADAO-12 §3.7; read-only, 16 blocks of 4
++ *  rc).  Test-machine block values (contract-see §3, Machine-01 §3):
++ *  smon/hmon = their 64 KiB SRAM at internal offset 0x3ff_0000_0000, R|W|X;
++ *  cfx_pmem = the same 64 KiB SRAM without X; cfx_power = the BootROM
++ *  (R|X).  Every other implemented cfx has no internal space (exists = 0). */
 +uint64_t
-+cg7SpaceReg(const NodeState &s, int cfxha, unsigned rc)
++cg6SpaceReg(const NodeState &s, int cfxha, unsigned rc)
 +{
-+    static const uint64_t smon[4] = {0x3, 0x3FF00000000ULL, 0x10000ULL, 0x7};
-+    static const uint64_t pmem[4] = {0x3, 0x3FF00000000ULL, 0x10000ULL, 0x3};
++    const uint64_t sramDesc = 0x3;    // exists | SRAM
++    const uint64_t romDesc = 0x5;     // exists | ROM
++    const uint64_t pmem[4] = {sramDesc, 0x3FF00000000ULL, 0x10000ULL, 0x3};
++    const uint64_t monitor[4] = {sramDesc, 0x3FF00000000ULL, 0x10000ULL, 0x7};
 +    const uint64_t power[4] = {
-+        0x5,
++        romDesc,
 +        s.romBase & ((1ULL << 42) - 1),
 +        s.romSize,
 +        0x5,
@@ -583,7 +610,7 @@ index 0000000..728ea52
 +        return 0;
 +    switch (cfxha) {
 +      case 2:
-+      case 3: blk = smon; break;
++      case 3: blk = monitor; break;
 +      case 32: blk = pmem; break;
 +      case 63: blk = power; break;
 +      default: return 0;
@@ -612,51 +639,72 @@ index 0000000..728ea52
 +    }
 +    switch (cg) {
 +      case 4:
++        // cg4 synchronous exception frame (spec/DADAO-12 §3.5): rc0-rc5 are
++        // hardware-written, so a software write has no register and takes
++        // CFXREG; rc6+ is reserved.
 +        switch (rc) {
-+          case 0: return write ? nullptr : &r.cfxId;
-+          case 1: return write ? nullptr : &r.version;
-+          case 2: return write ? nullptr : &r.trapNum;
-+          case 3: return write ? nullptr : &r.excpSyncNum;
-+          case 4: return write ? nullptr : &r.excpAsyncNum;
-+          case 5: return write ? nullptr : &r.escapeNum;
-+          case 6: return write ? nullptr : &r.scratchRegsNum;
-+          default: return nullptr;
-+        }
-+      case 5:
-+        switch (rc) {
-+          /* cg5 entry record (HW/RO) + cause fields (HW): a software write
-+           * has no register and takes CFXREG.  rc8-rc11 are the escape
-+           * intent (HW/RW, spec/DADAO-12 §3.6). */
 +          case 0: return write ? nullptr : &r.prevRunMode;
 +          case 1: return write ? nullptr : &r.prevCfxCode;
 +          case 2: return write ? nullptr : &r.prevIp;
 +          case 3: return write ? nullptr : &r.prevIntrMask;
 +          case 4: return write ? nullptr : &r.causeId;
 +          case 5: return write ? nullptr : &r.causeInfo;
-+          case 8: return &r.escapeRunMode;
-+          case 9: return &r.escapeCfxCode;
-+          case 10: return &r.escapeIp;
-+          case 11: return &r.escapeIntrMask;
++          default: return nullptr;
++        }
++      case 5:
++        // cg5 escape intent (HW/RW, spec/DADAO-12 §3.6): rc0-rc3 writable,
++        // rc4+ reserved.
++        switch (rc) {
++          case 0: return &r.escapeRunMode;
++          case 1: return &r.escapeCfxCode;
++          case 2: return &r.escapeIp;
++          case 3: return &r.escapeIntrMask;
 +          default: return nullptr;
 +        }
 +      case 6:
-+        if (static_cast<uint64_t>(rc) >= r.scratchRegsNum)
++        // cg6 is computed (read-only) and handled by the callers; a write
++        // always takes CFXREG.
++        return nullptr;
++      case 7: {
++        // cg7 rc0-rc6 config/counters are HW/RO; rc7-rc47 reserved; the
++        // scratch window is the top N rc (N = rc6, 2..16).
++        if (rc <= 6) {
++            if (write)
++                return nullptr;
++            switch (rc) {
++              case 0: return &r.cfxId;
++              case 1: return &r.version;
++              case 2: return &r.trapNum;
++              case 3: return &r.excpSyncNum;
++              case 4: return &r.excpAsyncNum;
++              case 5: return &r.escapeNum;
++              default: return &r.scratchRegsNum;
++            }
++        }
++        const uint64_t n = r.scratchRegsNum;
++        if (n < kScratchMin || n > kScratchMax || rc < int(64 - n))
 +            return nullptr;
-+        return &r.scratch[rc];
++        return &r.scratch[rc - (64 - n)];
++      }
 +      case 8:
-+        // cg8 rc1 (the old monitor async mask) is reserved now (ADR-0064 D6):
-+        // only cfx_ptw's PTW enable and cfx_pmem's pmem_exist live here.
++        // cg8 rc1 (the old monitor async mask) is reserved (ADR-0064 D6);
++        // cfx_ptw's PTW enable and fault detail, cfx_pmem's pmem_exist and
++        // cfx_power's write-only power_ctrl, cfx_uart's uart_exist live here.
 +        if (cfxha == CfxhaPtw && rc == 8)
 +            return &s.ptwEnable;
-+        // cfx_pmem `cg8 rc0 pmem_exist` is RO (spec/DADAO-12 §4.9): a write
++        if (cfxha == CfxhaPtw && rc == 4)
++            return write ? nullptr : &s.ptwFaultDetail;
++        // cfx_pmem `cg8 rc0 pmem_exist` is RO (spec/DADAO-12 §4.8): a write
 +        // has no register and takes the caller's CFXREG path.
 +        if (cfxha == CfxhaPmem && rc == 0)
 +            return write ? nullptr : &s.pmemExist;
++        if (cfxha == CfxhaUart && rc == 1)
++            return write ? nullptr : &s.uart.exist;
 +        return nullptr;
 +      case 9:
 +        return (cfxha == CfxhaPtw && rc == 0) ? &s.ptbr : nullptr;
 +      case 12:
-+        // cfx_pmem `cg12 rc0-63 pmem_start` (RW, §4.9), before cfx_ptw's
++        // cfx_pmem `cg12 rc0-63 pmem_start` (RW, §4.8), before cfx_ptw's
 +        // cg12 control/TLB rows.
 +        if (cfxha == CfxhaPmem)
 +            return rc < 64 ? &s.pmemStart[rc] : nullptr;
@@ -728,7 +776,7 @@ index 0000000..728ea52
 +    const uint64_t size = s.dma.size & 0x3FFFFFFFULL;
 +    uint64_t err = 0;
 +
-+    // ERR_CODE is one-hot at status[15:3] (DADAO-12 §4.9).
++    // ERR_CODE is one-hot at status[15:3] (DADAO-12 §4.8).
 +    if (size == 0 || size > (1ULL << 29)) {
 +        err = 1; // ERR_SIZE
 +    } else if (size > kPmemSize) {
@@ -746,7 +794,7 @@ index 0000000..728ea52
 +        s.dma.status |= kDmaError | (err << kDmaErrShift);
 +        // A START-time ERROR is a transfer end too: set the source sub-event
 +        // bit0.  pending is sticky/ack-only; source mask and the monitor mask
-+        // only gate the async entry (spec/DADAO-12 §4.9/§5.4, ADR-0064 D3).
++        // only gate the async entry (spec/DADAO-12 §4.8/§5.4, ADR-0064 D3).
 +        s.dma.irqPending |= kHartEvent;
 +        s.asyncKick = true;
 +        return;
@@ -942,7 +990,7 @@ index 0000000..728ea52
 +    }
 +}
 +
-+/** cfx_pmem cg16 source interface (spec/DADAO-12 §4.9/§5.4, ADR-0064 D1/D3):
++/** cfx_pmem cg16 source interface (spec/DADAO-12 §4.8/§5.4, ADR-0064 D1/D3):
 + *  rc16 mask (bit0 = transfer end), rc17 pending (RO, ack-only), rc18 ack
 + *  (W1C, reads 0; it only clears the interrupt pending, never dma_status). */
 +bool
@@ -966,6 +1014,58 @@ index 0000000..728ea52
 +        return true;
 +      case 17: return false;   // pending is RO => CFXREG
 +      case 18: s.dma.irqPending &= ~(val & kHartEvent); return true;
++      default: return false;
++    }
++}
++
++/** cfx_uart (cfxha 61) cg32/cg33 register groups (spec/DADAO-12 §4.10):
++ *  UART32/UART33 registers are plain RW storage in this model.  The board has
++ *  no UART device (spec/Kaiwu §5: Vast carries no debug/UART), so no hardware
++ *  event ever raises the cg16 sub-events; the pending bits are still the
++ *  architectural source interface (RO, ack-only) and are wired into the async
++ *  arbitration. */
++bool
++uartRegRead(const NodeState &s, unsigned cg, unsigned rc, uint64_t *val)
++{
++    if (cg != 32 && cg != 33)
++        return false;
++    *val = s.uart.regs[cg - 32][rc];
++    return true;
++}
++
++bool
++uartRegWrite(NodeState &s, unsigned cg, unsigned rc, uint64_t val)
++{
++    if (cg != 32 && cg != 33)
++        return false;
++    s.uart.regs[cg - 32][rc] = val;
++    return true;
++}
++
++/** cfx_uart cg16 source interface (spec/DADAO-12 §4.10, ADR-0064 D1/D3):
++ *  rc16 mask (bit32/33, 1 = masked, reset all ones), rc17 pending (RO,
++ *  ack-only), rc18 ack (W1C, reads 0). */
++bool
++uartIrqRegRead(const NodeState &s, unsigned rc, uint64_t *val)
++{
++    switch (rc) {
++      case 16: *val = s.uart.irqMask & kUartEventMask; return true;
++      case 17: *val = s.uart.irqPending & kUartEventMask; return true;
++      case 18: *val = 0; return true;   // W1C reads 0
++      default: return false;
++    }
++}
++
++bool
++uartIrqRegWrite(NodeState &s, unsigned rc, uint64_t val)
++{
++    switch (rc) {
++      case 16:
++        s.uart.irqMask = val & kUartEventMask;
++        s.asyncKick = true;   // a mask open may unblock pending
++        return true;
++      case 17: return false;   // pending is RO => CFXREG
++      case 18: s.uart.irqPending &= ~(val & kUartEventMask); return true;
 +      default: return false;
 +    }
 +}
@@ -1346,7 +1446,7 @@ index 0000000..728ea52
 +
 +    // Transfer end (DONE or ERROR) sets the source sub-event bit0.  It is
 +    // sticky until the cg16 rc18 W1C and never cleared by an async entry
-+    // (spec/DADAO-12 §4.9/§5.4, ADR-0064 D1/D3).
++    // (spec/DADAO-12 §4.8/§5.4, ADR-0064 D1/D3).
 +    s.dma.irqPending |= kHartEvent;
 +    s.asyncKick = true;
 +}
@@ -1402,20 +1502,23 @@ index 0000000..728ea52
 +    const uint64_t mask = (mon >= 0) ? s.cfx[mon].asyncIntrMask : ~0ULL;
 +
 +    // Per-source admission: source pending & ~source mask, then the monitor
-+    // mask; TIMER additionally requires ENABLE=1 (ADR-0064 D4).
++    // mask; TIMER additionally requires ENABLE=1 (ADR-0064 D4).  Source
++    // identity is the source cfxha: TIMER 15, PMEM_DMA 32, UART 61.
 +    uint64_t allowed = 0;
 +    if ((s.timerCtrl & kHartEnable) &&
 +        (s.timerPending & ~s.timerMask & kHartEvent))
 +        allowed |= kAsyncTimerSrc;
 +    if (s.dma.irqPending & ~s.dma.irqMask & kHartEvent)
 +        allowed |= kAsyncPmemSrc;
++    if (s.uart.irqPending & ~s.uart.irqMask & kUartEventMask)
++        allowed |= kAsyncUartSrc;
 +    allowed &= ~mask;
 +    if (allowed == 0)
 +        return false;
 +
 +    // Capture: whole-buffer overwrite and bitmap union.  Source pending is
 +    // left untouched (ack-only); `rc3` is the interrupted run-mode monitor's
-+    // `cg15 rc3` snapshot, the same value the export intent `rc11` gets.
++    // `cg15 rc3` snapshot, the same value the escape intent `cg5 rc3` gets.
 +    s.asyncKick = false;   // one entry per event/unmask; ack or a new event re-kicks
 +    s.asyncSrcFrame = allowed;
 +    s.asyncPrevRunMode = s.runMode & kAsyncModeMask;
@@ -1428,8 +1531,9 @@ index 0000000..728ea52
 +        return false;
 +    NodeCfxRegs &h = s.cfx[hart];
 +    h.excpAsyncNum++;
-+    // Export intent on the hart's own cg5 rc8-rc11 only: `rc0`-`rc3` are the
-+    // sync entry record and are *not* written by an async entry (§3.6/§5.4).
++    // Async entry writes only the hart's own cg5 rc0-rc3 (escape intent); the
++    // entry record lives in cg15 and cg4 is not written by an async entry
++    // (spec/DADAO-12 §4.7/§5.4).
 +    h.escapeRunMode = s.asyncPrevRunMode;
 +    h.escapeCfxCode = s.asyncPrevCfxCode;
 +    h.escapeIp = s.asyncPrevIp;
@@ -1640,6 +1744,19 @@ index 0000000..728ea52
 +        out = value;
 +        return true;
 +    }
++    // cfx_uart (cfxha 61): cg32/cg33 register groups and the cg16 source
++    // interface; `cg8 rc1 uart_exist` falls through to the generic resolver.
++    if (cfxha == CfxhaUart && (cg == 16 || cg == 32 || cg == 33)) {
++        uint64_t value = 0;
++        const bool ok = (cg == 16) ? uartIrqRegRead(s, rc, &value)
++                                   : uartRegRead(s, cg, rc, &value);
++        if (!ok) {
++            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
++            return true;
++        }
++        out = value;
++        return true;
++    }
 +    if (cg == 8 && cfxha == CfxhaHart) {
 +        uint64_t value = 0;
 +        if (!hartRegRead(s, rc, &value)) {
@@ -1672,8 +1789,8 @@ index 0000000..728ea52
 +        out = value;
 +        return true;
 +    }
-+    if (cg == 7) {
-+        out = cg7SpaceReg(s, cfxha, rc);
++    if (cg == 6) {
++        out = cg6SpaceReg(s, cfxha, rc);
 +        return true;
 +    }
 +
@@ -1739,6 +1856,17 @@ index 0000000..728ea52
 +        nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
 +        return true;
 +    }
++    // cfx_uart (cfxha 61): cg32/cg33 RW, cg16 mask/ack (rc17 is RO => CFXREG);
++    // `cg8 rc1 uart_exist` is RO and falls through to the generic resolver.
++    if (cfxha == CfxhaUart && (cg == 16 || cg == 32 || cg == 33)) {
++        const bool ok = (cg == 16) ? uartIrqRegWrite(s, rc, val)
++                                   : uartRegWrite(s, cg, rc, val);
++        if (!ok) {
++            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
++            return true;
++        }
++        return true;
++    }
 +    // cfx_hart cg16 timer source face (ADR-0064 D1/D3); rc17 is RO, so a
 +    // write there => CFXREG.
 +    if (cg == 16 && cfxha == CfxhaHart) {
@@ -1757,11 +1885,11 @@ index 0000000..728ea52
 +        }
 +        return true;
 +    }
-+    if (cg == 7) {
++    if (cg == 6) {
 +        nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
 +        return true;
 +    }
-+    // cfx_power `cg8 rc1 power_ctrl` is WO (spec/DADAO-12 §4.12): bit0 =
++    // cfx_power `cg8 rc1 power_ctrl` is WO (spec/DADAO-12 §4.11): bit0 =
 +    // POWEROFF, bit1 = HARD_RESET, bit2 = SOFT_RESET; a write of 0 is
 +    // accepted with no action, a read has no register (CFXREG below).
 +    // The gem5 FS test machine has no reset/reboot facility: all three
@@ -1804,8 +1932,10 @@ index 0000000..728ea52
 +            return true;
 +        }
 +        if (ret == 2) {
-+            nodeCfxRaise(tc, s, SubAdwbFail, s.runMode, pc,
-+                         errPa);
++            // A/D write-back failure: PTWFAULT with `cfx_ptw cg8 rc4` bit15
++            // `PTWACCERR`, `cause_info` = the PTE physical address (§4.5).
++            s.ptwFaultDetail = PtwAccErr;
++            nodeCfxRaise(tc, s, CausePtwFault, s.runMode, pc, errPa);
 +            return true;
 +        }
 +    } else if (cg == 3 && rc == 12) {
@@ -1817,11 +1947,11 @@ index 0000000..728ea52
 +        // `<mode>_excp_vector` is a 48-bit address; the low two bits are
 +        // ignored on write (DADAO-13 §1 for cg3, same encoding for all rows).
 +        *p = val & kAsyncIpMask & kAsyncIpAlign;
-+    } else if (cg == 5 && rc == 8) {
++    } else if (cg == 5 && rc == 0) {
 +        *p = val & kEscapeModeMask;
-+    } else if (cg == 5 && rc == 9) {
++    } else if (cg == 5 && rc == 1) {
 +        *p = val & kEscapeCfxMask;
-+    } else if (cg == 5 && rc == 10) {
++    } else if (cg == 5 && rc == 2) {
 +        *p = val & kAsyncIpMask & kAsyncIpAlign;
 +    } else {
 +        *p = val;

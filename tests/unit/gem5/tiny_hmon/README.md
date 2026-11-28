@@ -17,7 +17,7 @@ monitor).  Source: `spec/Kaiwu §1.1/§2/§3/§4.4/§5`, `spec/DADAO-12 §5`,
 | `tiny_hmon.lds` | Application layout: `.text` at `ENTRY`, `.rcheck` `ENTRY+0x2000`, `.data` `ENTRY+0x3100`, `.results` `ENTRY+0x4000` |
 | `tiny_hmon_layout.inc` | Application data-area offsets (slot pointer, fail counter, semihosting block) |
 | `tiny_hmon_min.S` | QEMU probe application (`tools/testcases/arch/min_rom_probe_integ007t.py`): same minimal-handler contract, 6 observation records |
-| `expected.yaml` | Independent oracle (spec-derived cause ids, ELF-symbol IPs and return slots, profile-derived cg7 values) |
+| `expected.yaml` | Independent oracle (spec-derived cause ids, ELF-symbol IPs and return slots, profile-derived cg6 values) |
 
 The BootROM firmware (power stub + hmon handler) is **not** in this directory:
 it is the *shared* `tests/ee-tiny/{power,hmon}.S` built by
@@ -33,8 +33,9 @@ old gem5-only dispatch handler (`tiny_hmon_handler.{S,lds}`, 18 instructions /
    `CFXTRAP` to +0x00/+0x08/+0x10 of the 0xC00 page and escapes through +0x18.  Record 0 is those
    four slots read by the application.
 2. `cfx2rd`/`cfx2rc` register file: hmon/power ids, vector, `switch_run_mode`,
-   `excp_prev_run_mode`, counters, scratch, `cfx_intr_mask`, both cg7 space
-   descriptors (records 1–16, plus 41 for the cg3 `rc15` low-bit masking).
+   `excp_prev_run_mode`, counters, scratch (cg7 rc62/rc63, N = 2), the
+   `cg15 rc3` mask and both cg6 space descriptors (records 1–16, plus 41 for
+   the cg3 `rc15` low-bit masking).
 3. Five synchronous fault classes × 3 cases each (records 17–31): `CFXMEM`,
    `ILLI`, `UNDI`, `MALIGN`, `IALIGN`.  The handler only saves the cause
    registers; the application-supplied return slot picks the landing, so a
@@ -46,7 +47,7 @@ old gem5-only dispatch handler (`tiny_hmon_handler.{S,lds}`, 18 instructions /
    `CFXESC` (escape frame error) is the exception (`m18-gem5-003`):
    `DADAO-12 §5.1/§5.2(一)` delivers it to the **current cfx** — cfx63 in
    this body — so the case installs cfx63's hypv vector (`cg3 rc15`) at
-   `esc_land`, records cfx63's own `cg5` frame there (cause_id / cause_ip /
+   `esc_land`, records cfx63's own `cg4` frame there (cause_id / cause_ip /
    cause_info / prev_cfx_code), and asserts the monitor was **not** written:
    a `monitor_unchanged` record reads the hmon SRAM data slots (they still
    hold the previous monitor entry) and check 43 reads `excp_sync_num`

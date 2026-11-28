@@ -1,14 +1,14 @@
 diff --git a/src/arch/dadao/node_cfx.hh b/src/arch/dadao/node_cfx.hh
 new file mode 100644
-index 0000000..5a3b5e2
+index 0000000..183f6ff
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.hh
-@@ -0,0 +1,498 @@
+@@ -0,0 +1,553 @@
 +// DADAO Node machine model: cfx register file, run modes, monitor entry/exit,
 +// the cfx_pmem DMA engine, cfx_time/cfx_hart counters and async arbitration.
 +//
 +// Source of truth: spec/DADAO-12 §2/§3/§4 (register file, exception-entry
-+// flow, cfx_pmem §4.9, cfx_time/cfx_hart §4.7/§4.10), spec/DADAO-13 §1
++// flow, cfx_pmem §4.8, cfx_time/cfx_hart §4.9/§4.7), spec/DADAO-13 §1
 +// (hypv cg3 rows), spec/Kaiwu §1-§4 and ADR-0040/ADR-0041/ADR-0042/
 +// ADR-0043/ADR-0045.  The Node state is per thread and lives in the ISA
 +// object; the SE and Tiny FS paths never touch it.
@@ -39,7 +39,8 @@ index 0000000..5a3b5e2
 +    NodeHypv = 3,
 +};
 +
-+/** cfxha values the Node machine implements. */
++/** cfxha values the Node machine implements (spec/DADAO-12 §1, 0.8.1:
++ *  61 uart / 62 time / 63 power; 33-34 are reserved). */
 +enum NodeCfxha : uint8_t
 +{
 +    CfxhaPtw = 4,
@@ -50,13 +51,14 @@ index 0000000..5a3b5e2
 +    CfxhaCache = 5,
 +    CfxhaHart = 15,
 +    CfxhaPmem = 32,
-+    CfxhaTime = 34,
++    CfxhaUart = 61,
++    CfxhaTime = 62,
 +    CfxhaPower = 63,
 +};
 +
 +/** Number of cfx rows in NodeState::cfx / kCfxhaMap (one per implemented
 + *  cfxha; cfx_cache included since m16-gem5-024). */
-+inline constexpr int NodeNumCfx = 10;
++inline constexpr int NodeNumCfx = 11;
 +
 +/** Exception causes (spec/DADAO-12 §4; one-hot). */
 +enum NodeCause : uint64_t
@@ -72,11 +74,12 @@ index 0000000..5a3b5e2
 +    CauseRasUf    = 1ULL << 11,
 +    CauseMalign   = 1ULL << 12,
 +    CauseIalign   = 1ULL << 13,
-+    /* A page-table fault sets one bit of the flat [38:32]/[56:48] bitmap and
-+     * clears the low cause (ADR-0062 D1/D2); CauseCfxMem/CauseCfxPerm mean
-+     * non-PTW internal access and cfx source-mask denial only.  No PTWERR
-+     * low cause.  Async sources have no cause id at all: their identity is
-+     * the source cfxha bitmap in cfx_hart cg15 (spec/DADAO-12 §5.4). */
++    /* Page-table fault (spec/DADAO-12 §3.5/§4.5, 0.8.1): one synchronous
++     * cause `PTWFAULT`; the 16-bit one-hot detail lives in `cfx_ptw cg8 rc4`
++     * (`PTWACCERR` is its bit15, never a cause id).  Async sources have no
++     * cause id at all: their identity is the source cfxha bitmap in
++     * cfx_hart cg15 (spec/DADAO-12 §5.4). */
++    CausePtwFault = 1ULL << 15,
 +};
 +
 +/** PTE / TLB constants (spec/DADAO-12 §2.2.1-§2.2.4). */
@@ -90,6 +93,30 @@ index 0000000..5a3b5e2
 +    PteX = 1ULL << 5,
 +    PteW = 1ULL << 6,
 +    PteR = 1ULL << 7,
++};
++
++/** `cfx_ptw cg8 rc4` PTW fault detail, 16-bit one-hot (spec/DADAO-12 §4.5):
++ *  fetch/data missing bits, HSJU and R/W/X permission bits, and `PTWACCERR`
++ *  (PTE physical access/write-back failure).  `PTWACCERR` is this bit15 --
++ *  never an `excp_cause_id`. */
++enum : uint16_t
++{
++    PtwMissIgp  = 1u << 0,
++    PtwMissIsp  = 1u << 1,
++    PtwMissIgpf = 1u << 2,
++    PtwMissIspf = 1u << 3,
++    PtwMissDgp  = 1u << 4,
++    PtwMissDsp  = 1u << 5,
++    PtwMissDgpf = 1u << 6,
++    PtwMissDspf = 1u << 7,
++    PtwNuPerm   = 1u << 8,
++    PtwNjPerm   = 1u << 9,
++    PtwNsPerm   = 1u << 10,
++    PtwNhPerm   = 1u << 11,
++    PtwNrPerm   = 1u << 12,
++    PtwNwPerm   = 1u << 13,
++    PtwNxPerm   = 1u << 14,
++    PtwAccErr   = 1u << 15,
 +};
 +
 +constexpr unsigned NodeSuperShift = 29;
@@ -132,38 +159,57 @@ index 0000000..5a3b5e2
 +    uint64_t cgRegDeleg = 0;
 +};
 +
-+/** One implemented cfx (cfx0/1/2/3/4/5/15/32/34/63). */
++/** One implemented cfx (cfx0/1/2/3/4/5/15/32/61/62/63).  The field order is
++ *  the contract's: cg4 = synchronous exception frame, cg5 = escape intent,
++ *  cg6 = internal space description (computed), cg7 = config/counters +
++ *  scratch (spec/DADAO-12 §3.5-§3.8, 0.8.1). */
 +struct NodeCfxRegs
 +{
 +    NodeCfxMode mode[4];
-+    uint64_t scratch[4] = {0, 0, 0, 0};
++    /* cg4 rc0-rc5 synchronous exception frame (HW, spec/DADAO-12 §3.5):
++     * entry record (prev run mode / prev cfx code / prev ip / prev run-mode
++     * monitor `cg15 rc3` snapshot) and cause id/info.  Software writes raise
++     * CFXREG; `rc6`+ is reserved. */
++    uint64_t prevRunMode = 0;
++    uint64_t prevCfxCode = 0;
++    uint64_t prevIp = 0;
++    uint64_t prevIntrMask = 0;
++    uint64_t causeId = 0;
++    uint64_t causeInfo = 0;
++    /* cg5 rc0-rc3 escape intent (HW/RW, spec/DADAO-12 §3.6): copied from the
++     * cg4 entry record at entry, writable by software, and the only source
++     * `escape` consults.  `rc3` resets to all ones (fail-safe). */
++    uint64_t escapeRunMode = 0;
++    uint64_t escapeCfxCode = 0;
++    uint64_t escapeIp = 0;
++    uint64_t escapeIntrMask = ~0ULL;
++    /* cg7 rc0-rc6 config/counters (HW/RO, spec/DADAO-12 §3.8). */
 +    uint64_t cfxId = 0;
 +    uint64_t version = 0;
 +    uint64_t trapNum = 0;
 +    uint64_t excpSyncNum = 0;
 +    uint64_t excpAsyncNum = 0;
 +    uint64_t escapeNum = 0;
++    /** `scratch_regs_num`: 2..16, the window is rc = 64-N .. 63. */
 +    uint64_t scratchRegsNum = 0;
-+    /* cg5 rc0-rc3 entry record (HW/RO, spec/DADAO-12 §3.6): prev run mode,
-+     * prev cfx code, prev ip and the prev run-mode monitor `cg15 rc3`
-+     * snapshot.  Software writes raise CFXREG. */
-+    uint64_t prevRunMode = 0;
-+    uint64_t prevCfxCode = 0;
-+    uint64_t prevIp = 0;
-+    uint64_t prevIntrMask = 0;
-+    /* cg5 rc4/rc5 cause fields (HW, read back). */
-+    uint64_t causeId = 0;
-+    uint64_t causeInfo = 0;
-+    /* cg5 rc8-rc11 escape intent (HW/RW): copied from the entry record at
-+     * exception entry, writable by software, and the only source `escape`
-+     * consults.  `rc11` resets to all ones (fail-safe). */
-+    uint64_t escapeRunMode = 0;
-+    uint64_t escapeCfxCode = 0;
-+    uint64_t escapeIp = 0;
-+    uint64_t escapeIntrMask = ~0ULL;
++    /** cg7 scratch window (rc48-rc63; only 64-N..63 allocated). */
++    uint64_t scratch[16] = {};
 +    /* cfx0-cfx3 cg15 rc3 `cfx_<monitor>_async_intr_mask`: bit = source cfxha,
-+     * 0 = allow, 1 = mask, reset all ones (ADR-0064 D6; was cg8 rc1). */
++     * 0 = allow, 1 = mask, reset all ones (ADR-0064 D6). */
 +    uint64_t asyncIntrMask = 0;
++};
++
++/** cfx_uart (cfxha 61) state: the two UART32/UART33 register groups
++ *  (`cg32`/`cg33`, RW, spec/DADAO-12 §4.10) and the `cg16` source interface
++ *  (bit32/bit33 = UART32/UART33 sub-events, mask resets all ones). */
++struct NodeUartState
++{
++    uint64_t regs[2][64] = {};
++    /** `cfx_uart_exist` (cg8 rc1, RO): this machine implements both UART32
++     *  and UART33 register groups, so the value is 1. */
++    uint64_t exist = 1;
++    uint64_t irqMask = ~0ULL;
++    uint64_t irqPending = 0;
 +};
 +
 +/** One guest-visible TLB entry (ADR-0041 D8/D9).  This is the instruction-side
@@ -270,7 +316,7 @@ index 0000000..5a3b5e2
 +    e.dLocal = (pte & PteD) != 0;
 +}
 +
-+/** cfx_pmem SRAM + DMA register state (spec/DADAO-12 §4.9). */
++/** cfx_pmem SRAM + DMA register state (spec/DADAO-12 §4.8). */
 +struct NodeDmaState
 +{
 +    uint64_t src = 0;
@@ -349,7 +395,15 @@ index 0000000..5a3b5e2
 +
 +    NodeDmaState dma;
 +
-+    /** cfx_pmem PM region descriptors (spec/DADAO-12 §4.9): cg12/13/14
++    /** cfx_uart (cfxha 61): UART32/UART33 register groups + cg16 interface. */
++    NodeUartState uart;
++
++    /** `cfx_ptw cg8 rc4` PTW fault detail (16-bit one-hot, `[63:16]` read 0;
++     *  spec/DADAO-12 §4.5): MISSIGP..MISSDSPF bit0-7, NUPERM..NXPERM bit8-14,
++     *  `PTWACCERR` bit15.  Written by the hardware on a PTW fault, RO. */
++    uint64_t ptwFaultDetail = 0;
++
++    /** cfx_pmem PM region descriptors (spec/DADAO-12 §4.8): cg12/13/14
 +     *  rc0-63 start/size/attr, reset 0.  `pmemExist` is the read-only
 +     *  `cg8 rc0` value: this test machine reports all 64 regions present
 +     *  (the same convention as QEMU/RTL). */
@@ -417,7 +471,8 @@ index 0000000..5a3b5e2
 +/** cfxha -> compact index into NodeState::cfx, or -1 if not implemented. */
 +int nodeCfxIndex(int cfxha);
 +
-+/** True for the reserved cfxha codes (6-14, 16-31, 35-61; spec/DADAO-12 §1). */
++/** True for the reserved cfxha codes (6-14, 16-31, 33-34, 35-60;
++ *  spec/DADAO-12 §1, 0.8.1: 61/62/63 are uart/time/power). */
 +bool nodeCfxReserved(uint64_t cfxha);
 +
 +/** Apply the Node reset values (spec/DADAO-12 §2.1/§3, DADAO-13 §1).
@@ -463,7 +518,7 @@ index 0000000..5a3b5e2
 +void nodeSyncEnter(ThreadContext *tc, NodeState &s, uint64_t cause, int target,
 +                   uint64_t causeIp, uint64_t causeInfo);
 +
-+/** cfx2rd / cfx2rc (spec/DADAO-12 §3/§4.5/§4.7/§4.9/§4.10).
++/** cfx2rd / cfx2rc (spec/DADAO-12 §3/§4.5/§4.7/§4.8/§4.9).
 + *  Both return false only when the platform cannot service the access at all
 + *  (never for an architectural fault: those enter the monitor and return
 + *  true with the PC already redirected). */

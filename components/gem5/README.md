@@ -539,22 +539,29 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `PTBR=0`、TLB 空、ASID=0；cfx 复位行按 `spec/DADAO-12 §3` / `DADAO-13 §1`。
 - **地址路由**：`addr[47:42]==0` 且 `ptw_enable=0` ⇒ `CFXMEM`；`ptw_enable=1`
   ⇒ guest TLB → 两级步进（512 MiB 超页 / 64 KiB 页、SPF/GPF、HSJU、R/W/X、
-  A/D）；页表权限/缺失/A/D 回写故障按**扁平位图**只置 `[38:32]`/`[56:48]` 之一
-  （低位 cause = 0，`CFXPERM`/`CFXMEM` = 0），`cause_info` = 访问 VA（`[56]` =
-  PTE 物理地址）；cfx2/3/17 内部 SRAM 段外 ⇒ `CFXMEM`；保留 cfxha 普通 ld/st
-  ⇒ `CFXMEM`；其它未映射 ⇒ `CFXMEM`（不再有独立的 `0x87`）。cfx 来源掩码拒绝
-  只置 `CFXPERM`、`[63:32]` 全 0，`cause_info` 按轴取地址（ADR-0062 D2/D4）。
-- **cfx/monitor**：cfx0/1/2/3/4/15/17/18/63 寄存器面（cg0–cg7，cg3 仅 hypv，
-  cg6 scratch=4，cg7 只读空间描述符）、`trap`/`escape`/`cfx2rd`/`cfx2rc` 与
-  `switch_run_mode`/`excp_vector`/mask/deleg（`cg0`–`cg3` `rc9`/`rc11` 与
-  `cg5` `rc1`/`rc63` 为 reserved，访问 ⇒ `CFXREG`）。**`cfx5`（cache）在
-  cfxha 表内（`m16-gem5-024`）**：通用 cg0–cg7 行（两轴 mask、`trap`/`escape`
-  向量与帧字段，`contract-see §3`）加 `cg8` 的五个 cache 寄存器
-  （`contract-cache` CACHE-03/04）；复位 mask 按 ADR-0045 D4 **只允许 hmon**，
-  smon/umon 使用须由固件打开对应 mode 行 + `cg3 rc12` 委托。保留 cfxha ⇒
-  `ILLI`；CFXPERM/CFXREG 均进当前模式 monitor（DADAO-12 §5.2，与 QEMU-083t
-  一致）。smon（cfx2）SRAM/寄存器保留。`cfx_power cg8 rc1`（power ctrl，WO）
-  按 `§4.12` 落副作用：bit0/1/2 ⇒ `exitSimLoopNow` 结束仿真（cause
+  A/D）。页表缺失/小页缺失/权限拒绝/PTE 访问失败统一为同步 cause
+  `PTWFAULT`（`1<<15`，`CFXPERM`/`CFXMEM` = 0），细节是 `cfx_ptw cg8 rc4` 的
+  16 位 one-hot（bit0–7 `MISS*`、bit8–14 `NU/NJ/NS/NH/NR/NW/NXPERM`、bit15
+  `PTWACCERR`）；`cause_info` = 访问 VA（`PTWACCERR` = PTE 物理地址），
+  `PTWFAULT` 与 `PTWACCERR` 不互换（`spec/DADAO-12 §3.5/§4.5`）。cfx2/3/17
+  内部 SRAM 段外 ⇒ `CFXMEM`；保留 cfxha 普通 ld/st ⇒ `CFXMEM`；其它未映射
+  ⇒ `CFXMEM`。cfx 来源掩码拒绝只置 `CFXPERM`，`cause_info` 按轴取地址。
+- **cfx/monitor（0.8.1 编号）**：cfx0/1/2/3/4/5/15/32/61/62/63 寄存器面
+  （`cfx_time` = 62、`cfx_uart` = 61、`cfx_power` = 63；33–34 与 6–14/16–31/
+  35–60 为 reserved ⇒ `ILLI`）。共有寄存器按 0.8.1 重排：**cg4** = 同步异常
+  现场（`rc0`–`rc5` 入口记录 + cause，HW/RO，写 ⇒ `CFXREG`）、**cg5** = 出口
+  意图（`rc0`–`rc3` HW/RW，`rc3` 复位全 1；`rc4+` reserved）、**cg6** = 内部
+  空间描述（16 块 × 4 rc，只读，写 ⇒ `CFXREG`）、**cg7** = `rc0`–`rc6` 配置/
+  计数（HW/RO）+ scratch 窗口（`rc6` = N ∈ 2..16，窗口 `rc=64-N..63`，复位
+  N=2）；`trap`/`escape`/`cfx2rd`/`cfx2rc` 与 `switch_run_mode`/`excp_vector`/
+  mask/deleg（`cg0`–`cg3` `rc4`–`rc13` 为 reserved，访问 ⇒ `CFXREG`）。
+  **`cfx5`（cache）在 cfxha 表内（`m16-gem5-024`）**：通用 cg0–cg7 行加
+  `cg8` 的五个 cache 寄存器（`contract-cache` CACHE-03/04）；复位 mask 按
+  ADR-0045 D4 **只允许 hmon**，smon/umon 使用须由固件打开对应 mode 行 +
+  `cg3 rc12` 委托。保留 cfxha ⇒ `ILLI`；CFXPERM/CFXREG 均进当前模式 monitor
+  （DADAO-12 §5.2）。smon（cfx2）SRAM/寄存器保留。`cfx_power cg8 rc1`
+  （power ctrl，WO）
+  按 `§4.11` 落副作用：bit0/1/2 ⇒ `exitSimLoopNow` 结束仿真（cause
   `DADAO_POWER_{POWEROFF,HARD_RESET,SOFT_RESET}`、退出码 0），写 0 无动作，
   读 ⇒ `CFXREG`（`m16-gem5-025`）；gem5 FS 无重启设施，复位约定为「结束 +
   harness 重启」。
@@ -587,7 +594,14 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   边界把 `(pending & ~源mask)` 且 monitor `cg15 rc3` 放行的源合并成**一次**
   进入（`excp_async_num` 每次 +1），入口 = `cg15 rc15` 的 supv 单向量
   （`rc14` RW、复位 2），`cause_ip` = 已提交指令之后的 `rb0`；出口意图在
-  hart 自己的 `cg5 rc8`–`rc11`，`escape cfxHA` 按它返回（`imms18` 必须 0）。
+  hart 自己的 `cg5 rc0`–`rc3`，`escape cfxHA` 按它返回（`imms18` 必须 0）。
+- **cfx_uart（cfx61）**：UART32/UART33 两组寄存器（`cg32`/`cg33` `rc0`–`rc63`
+  RW）、`cg8 rc1 uart_exist`（RO，本机 1）、`cg16 rc16/17/18` mask/pending/
+  ack（bit32 = UART32、bit33 = UART33，mask 复位全 1、pending RO、ack W1C）。
+  UART 中断是异步源：源身份 = cfxha 61，`async_src_frame` 的 bit61；本平台
+  不接 UART 设备（`spec/Kaiwu §5`：Vast 无 debug/UART），故没有硬件事件置
+  pending——寄存器面与源接口按契约实现并在仲裁里参与判定（与 TIMER/DMA 同一
+  代码路径），但本机 pending 恒为 0。
 - **CLI**：`--profile {tiny,vast}`（默认 tiny）、`--kernel`（Vast 可选）、
   `--bootrom`（Vast 必需，恰好 4 MiB）、`--trace-cpu <path>`（QEMU `-d cpu`
   兼容：`PC:` / `RD[nn]` / `RB[nn]` / `RF[nn]` / `RA[nn]` / `MODE:` / `CFX..`

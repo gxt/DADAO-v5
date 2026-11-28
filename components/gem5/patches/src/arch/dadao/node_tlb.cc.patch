@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_tlb.cc b/src/arch/dadao/node_tlb.cc
 new file mode 100644
-index 0000000..de16279
+index 0000000..d864a0c
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.cc
-@@ -0,0 +1,558 @@
+@@ -0,0 +1,559 @@
 +// DADAO Node TLB/PTW implementation.
 +#include "arch/dadao/node_tlb.hh"
 +
@@ -50,19 +50,19 @@ index 0000000..de16279
 +namespace
 +{
 +
-+/** A page-table/TLB-hit fault: delivered to the current run-mode monitor
-+ *  (spec/DADAO-12 §2.2.6/§5.2).  `cause` is the whole `excp_cause_id` value:
-+ *  one bit of the flat [38:32]/[56:48] bitmap, low cause zero (ADR-0062). */
++/** A page-table/TLB-hit fault: delivered to the current run-mode monitor as
++ *  `PTWFAULT` (spec/DADAO-12 §2.2.6/§3.5/§5.2) with its 16-bit one-hot
++ *  detail stored in `cfx_ptw cg8 rc4` (spec/DADAO-12 §4.5). */
 +class NodePtwFault : public FaultBase
 +{
 +  private:
-+    const uint64_t cause;
++    const uint16_t detail;
 +    const uint64_t info;
 +    const Addr faultPc;
 +
 +  public:
-+    NodePtwFault(uint64_t cause, uint64_t info, Addr faultPc) :
-+        cause(cause), info(info), faultPc(faultPc)
++    NodePtwFault(uint16_t detail, uint64_t info, Addr faultPc) :
++        detail(detail), info(info), faultPc(faultPc)
 +    {}
 +
 +    FaultName name() const override { return "DADAO page-table fault"; }
@@ -73,7 +73,8 @@ index 0000000..de16279
 +        auto *isa = dynamic_cast<ISA *>(tc->getIsaPtr());
 +        panic_if(isa == nullptr, "DADAO Node: PTW fault without an ISA");
 +        NodeState &s = isa->nodeState();
-+        nodeSyncEnter(tc, s, cause, s.runMode, faultPc, info);
++        s.ptwFaultDetail = detail;
++        nodeSyncEnter(tc, s, CausePtwFault, s.runMode, faultPc, info);
 +    }
 +};
 +
@@ -140,31 +141,31 @@ index 0000000..de16279
 +    return inRegion(ramBase, ramSize, pa, 8);
 +}
 +
-+/** Missing-page class for the access kind (contract-see §6.1.1 [48..55]):
-+ *  fetch names `I*`, data the matching `D*`; a superpage entry names the SPF
++/** Missing-page detail bit (contract-see §6.1.1 bit0-7): fetch names
++ *  `MISSI*`, data the matching `MISSD*`; a superpage entry names the SPF
 + *  pair, a normal page the GPF pair. */
-+uint64_t
-+missingPageSub(bool fetch, bool superpage)
++uint16_t
++missingPageDetail(bool fetch, bool superpage)
 +{
 +    if (superpage)
-+        return fetch ? SubIspTrap : SubDspTrap;
-+    return fetch ? SubIgpTrap : SubDgpTrap;
++        return fetch ? PtwMissIsp : PtwMissDsp;
++    return fetch ? PtwMissIgp : PtwMissDgp;
 +}
 +
-+/** Missing fragment class on the same split (§6.1.1 [50][51][54][55]). */
-+uint64_t
-+missingFragSub(bool fetch, bool superpage)
++/** Missing-fragment detail bit on the same split. */
++uint16_t
++missingFragDetail(bool fetch, bool superpage)
 +{
 +    if (superpage)
-+        return fetch ? SubIspfTrap : SubDspfTrap;
-+    return fetch ? SubIgpfTrap : SubDgpfTrap;
++        return fetch ? PtwMissIspf : PtwMissDspf;
++    return fetch ? PtwMissIgpf : PtwMissDgpf;
 +}
 +
-+/** HSJU denial names the run mode whose bit was clear (§6.1.1 [32..35]). */
-+uint64_t
-+hsjuSub(uint8_t runMode)
++/** HSJU denial names the run mode whose bit was clear (bit8-11). */
++uint16_t
++hsjuDetail(uint8_t runMode)
 +{
-+    return SubNuPerm << (runMode & 0x3);
++    return uint16_t(PtwNuPerm << (runMode & 0x3));
 +}
 +
 +/** Set (group) index of a normal page: VA[16] (user ruling 2026-11-19). */
@@ -251,23 +252,23 @@ index 0000000..de16279
 +    const unsigned frag = super ? ((va >> 26) & 0x7) : ((va >> 13) & 0x7);
 +    if (!(e.frags & (1u << frag))) {
 +        return std::make_shared<NodePtwFault>(
-+            missingFragSub(fetch, super), va, faultPc);
++            missingFragDetail(fetch, super), va, faultPc);
 +    }
 +    if (!(e.hsju & (1ULL << (s.runMode & 0x3)))) {
 +        return std::make_shared<NodePtwFault>(
-+            hsjuSub(s.runMode), va, faultPc);
++            hsjuDetail(s.runMode), va, faultPc);
 +    }
 +    if (fetch && !e.x) {
 +        return std::make_shared<NodePtwFault>(
-+            SubNxPerm, va, faultPc);
++            PtwNxPerm, va, faultPc);
 +    }
 +    if (write && !e.w) {
 +        return std::make_shared<NodePtwFault>(
-+            SubNwPerm, va, faultPc);
++            PtwNwPerm, va, faultPc);
 +    }
 +    if (!fetch && !write && !e.r) {
 +        return std::make_shared<NodePtwFault>(
-+            SubNrPerm, va, faultPc);
++            PtwNrPerm, va, faultPc);
 +    }
 +
 +    nodeTlbTouch(e, write);
@@ -278,8 +279,8 @@ index 0000000..de16279
 +
 +/** Fill after a successful walk (TLB-08/TLB-11/TLB-12/TLB-13): choose the
 + *  victim (invalid-first, else LRU), write back its dirty A/D, then install.
-+ *  A write-back failure keeps the victim untouched and reports
-+ *  CFXMEM[56] with the PTE physical address (ADR-0041 D7/D10). */
++ *  A write-back failure keeps the victim untouched and reports PTWFAULT with
++ *  `cfx_ptw cg8 rc4` bit15 (PTWACCERR) and the PTE physical address. */
 +template <class Entry>
 +Fault
 +tlbInstall(NodeState &s, Entry (&sets)[NodeTlbSets][NodeTlbWays],
@@ -305,7 +306,7 @@ index 0000000..de16279
 +            // A/D write-back failure: `cause_info` is the PTE physical
 +            // address, not the accessed address (ADR-0062 D4).
 +            return std::make_shared<NodePtwFault>(
-+                SubAdwbFail, victim->ptePa, faultPc);
++                PtwAccErr, victim->ptePa, faultPc);
 +        }
 +        // Atomic OR keeps any bits another table already wrote back.
 +        writePteOr(s.tc->getSystemPtr(), victim->ptePa,
@@ -412,7 +413,7 @@ index 0000000..de16279
 +
 +        if (!(pte & PteP)) {
 +            return std::make_shared<NodePtwFault>(
-+                missingPageSub(fetch, (pte & PteSp) != 0), va,
++                missingPageDetail(fetch, (pte & PteSp) != 0), va,
 +                faultPc);
 +        }
 +
@@ -421,7 +422,7 @@ index 0000000..de16279
 +            const unsigned frag = (va >> 26) & 0x7;
 +            if (!(pte & (1ULL << (NodeFragShift + frag)))) {
 +                return std::make_shared<NodePtwFault>(
-+                    missingFragSub(fetch, true), va, faultPc);
++                    missingFragDetail(fetch, true), va, faultPc);
 +            }
 +        } else {
 +            const Addr l2pa =
@@ -435,31 +436,31 @@ index 0000000..de16279
 +            leafPa = l2pa;
 +            if (!(pte & PteP)) {
 +                return std::make_shared<NodePtwFault>(
-+                    missingPageSub(fetch, false), va, faultPc);
++                    missingPageDetail(fetch, false), va, faultPc);
 +            }
 +            const unsigned frag = (va >> 13) & 0x7;
 +            if (!(pte & (1ULL << (NodeFragShift + frag)))) {
 +                return std::make_shared<NodePtwFault>(
-+                    missingFragSub(fetch, false), va, faultPc);
++                    missingFragDetail(fetch, false), va, faultPc);
 +            }
 +        }
 +
 +        const uint64_t hsju = (pte >> 60) & 0xF;
 +        if (!(hsju & (1ULL << (s.runMode & 0x3)))) {
 +            return std::make_shared<NodePtwFault>(
-+                hsjuSub(s.runMode), va, faultPc);
++                hsjuDetail(s.runMode), va, faultPc);
 +        }
 +        if (fetch && !(pte & PteX)) {
 +            return std::make_shared<NodePtwFault>(
-+                SubNxPerm, va, faultPc);
++                PtwNxPerm, va, faultPc);
 +        }
 +        if (write && !(pte & PteW)) {
 +            return std::make_shared<NodePtwFault>(
-+                SubNwPerm, va, faultPc);
++                PtwNwPerm, va, faultPc);
 +        }
 +        if (!fetch && !write && !(pte & PteR)) {
 +            return std::make_shared<NodePtwFault>(
-+                SubNrPerm, va, faultPc);
++                PtwNrPerm, va, faultPc);
 +        }
 +
 +        // Fill the table of the side that missed: invalid-first/LRU victim,

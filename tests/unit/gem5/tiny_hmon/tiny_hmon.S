@@ -28,7 +28,7 @@
 @@     * records the hand-over (record 0) from the hmon data slots
 @@       +0x00/+0x08/+0x10/+0x18 of the 0xC00 page
 @@     * cfx2rd/cfx2rc register checks (power/hmon id, vector, switch mode,
-@@       prev mode, counters, scratch, intr mask, cg7 space descriptors)
+@@       prev mode, counters, scratch, intr mask, cg6 space descriptors)
 @@     * five synchronous fault classes x 3 cases (CFXMEM/ILLI/UNDI/MALIGN/
 @@       IALIGN), plus CFXTRAP/CFXESC/CFXPERM/CFXREG: before each fault the
 @@       application writes its landing address to the return slot (+0x18); at
@@ -36,7 +36,7 @@
 @@       is the handler's own saved state (no test-only dispatch path)
 @@     * CFXESC is the exception: it is delivered to the *current* cfx
 @@       (cfx63, DADAO-12 §5.2(一)), so the body installs cfx63's hypv
-@@       vector (cg3 rc15) at `esc_land`, records cfx63's own cg5 frame
+@@       vector (cg3 rc15) at `esc_land`, records cfx63's own cg4 frame
 @@       there, and asserts the monitor's SRAM slots and `excp_sync_num`
 @@       were not written (reverse assertion)
 @@     * Tiny hypv invariance: write switch_run_mode = user, take CFXMEM,
@@ -97,12 +97,12 @@ main:
 	set.rb rb20, RECORD_CHECK
 
 	@@ ---- register checks (ids 1..16) -------------------------------------
-	cfx2rd	cfx_hmon, cg4, rc0, rd10
+	cfx2rd	cfx_hmon, cg7, rc0, rd10
 	set.zw	rd11, wp0, 3
 	set.zw	rd12, wp0, 1
 	call	[rb20, rd0, 0]
 
-	cfx2rd	cfx_power, cg4, rc0, rd10
+	cfx2rd	cfx_power, cg7, rc0, rd10
 	set.zw	rd11, wp0, 63
 	set.zw	rd12, wp0, 2
 	call	[rb20, rd0, 0]
@@ -117,19 +117,19 @@ main:
 	set.zw	rd12, wp0, 4
 	call	[rb20, rd0, 0]
 
-	cfx2rd	cfx_hmon, cg5, rc0, rd10
+	cfx2rd	cfx_hmon, cg4, rc0, rd10
 	set.zw	rd11, wp0, 3
 	set.zw	rd12, wp0, 5
 	call	[rb20, rd0, 0]
 
-	cfx2rd	cfx_hmon, cg4, rc2, rd10
+	cfx2rd	cfx_hmon, cg7, rc2, rd10
 	set.zw	rd11, wp0, 1
 	set.zw	rd12, wp0, 6
 	call	[rb20, rd0, 0]
 
 	set.rd rd11, 0x1122334455667788
-	cfx2rc	cfx_hmon, cg6, rc0, rd11
-	cfx2rd	cfx_hmon, cg6, rc0, rd10
+	cfx2rc	cfx_hmon, cg7, rc63, rd11
+	cfx2rd	cfx_hmon, cg7, rc63, rd10
 	set.zw	rd12, wp0, 7
 	call	[rb20, rd0, 0]
 
@@ -141,42 +141,42 @@ main:
 	set.zw	rd12, wp0, 8
 	call	[rb20, rd0, 0]
 
-	cfx2rd	cfx_hmon, cg7, rc0, rd10
+	cfx2rd	cfx_hmon, cg6, rc0, rd10
 	set.zw	rd11, wp0, 3
 	set.zw	rd12, wp0, 9
 	call	[rb20, rd0, 0]
 
-	cfx2rd	cfx_hmon, cg7, rc1, rd10
+	cfx2rd	cfx_hmon, cg6, rc1, rd10
 	set.rd rd11, 0x3FF00000000
 	set.zw	rd12, wp0, 10
 	call	[rb20, rd0, 0]
 
-	cfx2rd	cfx_hmon, cg7, rc2, rd10
+	cfx2rd	cfx_hmon, cg6, rc2, rd10
 	set.rd rd11, 0x2000
 	set.zw	rd12, wp0, 11
 	call	[rb20, rd0, 0]
 
-	cfx2rd	cfx_hmon, cg7, rc3, rd10
+	cfx2rd	cfx_hmon, cg6, rc3, rd10
 	set.zw	rd11, wp0, 7
 	set.zw	rd12, wp0, 12
 	call	[rb20, rd0, 0]
 
-	cfx2rd	cfx_power, cg7, rc0, rd10
+	cfx2rd	cfx_power, cg6, rc0, rd10
 	set.zw	rd11, wp0, 5
 	set.zw	rd12, wp0, 13
 	call	[rb20, rd0, 0]
 
-	cfx2rd	cfx_power, cg7, rc1, rd10
+	cfx2rd	cfx_power, cg6, rc1, rd10
 	set.rd rd11, 0x3FFFFFF0000
 	set.zw	rd12, wp0, 14
 	call	[rb20, rd0, 0]
 
-	cfx2rd	cfx_power, cg7, rc2, rd10
+	cfx2rd	cfx_power, cg6, rc2, rd10
 	set.rd rd11, 0x2000
 	set.zw	rd12, wp0, 15
 	call	[rb20, rd0, 0]
 
-	cfx2rd	cfx_power, cg7, rc3, rd10
+	cfx2rd	cfx_power, cg6, rc3, rd10
 	set.zw	rd11, wp0, 5
 	set.zw	rd12, wp0, 16
 	call	[rb20, rd0, 0]
@@ -360,9 +360,9 @@ land_trap:
 	@@ DADAO-12 §5.1/§5.2(一): an escape target/frame error raises the
 	@@ *current* cfx's CFXESC, never the current run mode monitor.  The body
 	@@ runs with current cfx = cfx_power (63): hmon's escape restored
-	@@ `excp_prev_cfx_code` = 63 (§5.3 step 1), and cfx63's cg5 was never
+	@@ `excp_prev_cfx_code` = 63 (§5.3 step 1), and cfx63's cg4 was never
 	@@ written (no earlier exception targets cfx63), so `excp_cause_id` = 0
-	@@ and the cg5 frame is invalid (§5.1 "所选帧无效").
+	@@ and the cg4 frame is invalid (§5.1 "所选帧无效").
 	@@ The frame is delivered to cfx63's hypv vector (cg3 rc15, §3.4); point
 	@@ it at `esc_land` first -- the platform initial value (BootROM base)
 	@@ would restart the machine from reset instead of recording the frame.
@@ -378,8 +378,8 @@ f_esc:
 land_esc:
 	@@ Reverse assertion (§5.2(一) last row: CFXESC is not a monitor route):
 	@@ the monitor handled only the 5 x 3 synchronous faults above, so its
-	@@ `excp_sync_num` (§5.2(三) step 3) is 15 and must not have grown.
-	cfx2rd	cfx_hmon, cg4, rc3, rd10
+	@@ `excp_sync_num` (cg7 rc3, §3.8) is 15 and must not have grown.
+	cfx2rd	cfx_hmon, cg7, rc3, rd10
 	set.zw	rd11, wp0, 15
 	set.zw	rd12, wp0, 43
 	call	[rb20, rd0, 0]
@@ -446,7 +446,7 @@ f_hypv:
 land_hypv:
 	call	[rb21, rd0, 0]
 
-	cfx2rd	cfx_hmon, cg5, rc0, rd10	@@ excp_prev_run_mode
+	cfx2rd	cfx_hmon, cg4, rc0, rd10	@@ excp_prev_run_mode
 	set.zw	rd11, wp0, 3
 	set.zw	rd12, wp0, 38
 	call	[rb20, rd0, 0]
@@ -594,7 +594,7 @@ record_cause:
 
 @@ ---------------------------------------------------------------------------
 @@ record_esc_frame: append one cause record read from the *current* cfx's own
-@@ cg5 frame (DADAO-12 §3.6): {cause_id, cause_ip, cause_info, prev_cfx_code}.
+@@ cg4 frame (DADAO-12 §3.5): {cause_id, cause_ip, cause_info, prev_cfx_code}.
 @@ Used at `esc_land`, where a CFXESC frame is delivered to cfx63 (§5.2(一)).
 @@ The monitor's SRAM slots are read separately: they must still hold the
 @@ previous monitor entry.
@@ -602,10 +602,10 @@ record_cause:
 record_esc_frame:
 	set.rb rb4, SLOT_PTR
 	ld.o	rb5, [rb4, 0]
-	cfx2rd	cfx_power, cg5, rc4, rd10	@@ excp_cause_id (CFXESC = 1<<3)
-	cfx2rd	cfx_power, cg5, rc2, rd11	@@ excp_cause_ip (f_esc)
-	cfx2rd	cfx_power, cg5, rc5, rd12	@@ excp_cause_info (escape encoding)
-	cfx2rd	cfx_power, cg5, rc1, rd13	@@ excp_prev_cfx_code (63)
+	cfx2rd	cfx_power, cg4, rc4, rd10	@@ excp_cause_id (CFXESC = 1<<3)
+	cfx2rd	cfx_power, cg4, rc2, rd11	@@ excp_cause_ip (f_esc)
+	cfx2rd	cfx_power, cg4, rc5, rd12	@@ excp_cause_info (escape encoding)
+	cfx2rd	cfx_power, cg4, rc1, rd13	@@ excp_prev_cfx_code (63)
 	st.o	rd10, [rb5, 0]
 	st.o	rd11, [rb5, 8]
 	st.o	rd12, [rb5, 16]
@@ -618,8 +618,8 @@ record_esc_frame:
 @@ esc_land: cfx63's hypv exception vector (cg3 rc15), installed by the body
 @@ before `f_esc`.  A CFXESC frame enters the current cfx (§5.2(一)), so the
 @@ frame is observed here -- not in the monitor.  `escape` now takes only
-@@ cfxHA and returns through `cg5 rc10`; the entry copied `excp_cause_ip`
-@@ (f_esc) into rc10, so write rc10 = excp_cause_ip + 4 to resume at
+@@ cfxHA and returns through `cg5 rc2`; the entry copied `excp_cause_ip`
+@@ (f_esc) into rc2, so write rc2 = excp_cause_ip + 4 to resume at
 @@ `land_esc` (§5.1 "跳过触发指令").
 @@ ---------------------------------------------------------------------------
 	.globl	esc_land
@@ -629,9 +629,9 @@ esc_land:
 	@@ Reverse assertion: the monitor's data slots still hold the previous
 	@@ monitor entry (the CFXESC entry did not run the hmon handler).
 	call	[rb21, rd0, 0]
-	cfx2rd	cfx_power, cg5, rc2, rd10	@@ excp_cause_ip (f_esc)
+	cfx2rd	cfx_power, cg4, rc2, rd10	@@ excp_cause_ip (f_esc)
 	add.si	rd10, 4
-	cfx2rc	cfx_power, cg5, rc10, rd10	@@ exit ip <- f_esc + 4
+	cfx2rc	cfx_power, cg5, rc2, rd10	@@ exit ip <- f_esc + 4
 	escape	cfx_power
 
 @@ ---------------------------------------------------------------------------
