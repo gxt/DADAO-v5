@@ -225,3 +225,11 @@
   closed_in: null
   resolved_by: null
   title: 【P3】`check-tset-*` 已改用 `$(DADAO_SOURCE_ROOT)` 却**未加 `guard_private_source_root`**（`m20-infra-003` reviewer F-c）：私有 root 下报「not found」而不是「not supported」，误导使用者以为是缺产物。建议与 `build-musl/picolibc/busybox` 的 `$(error)` 口径统一。
+- id: ISS-m20-011
+  scope:
+  - infra
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】`check-module` 对 gem5 不可用（`m20-gem5-005` 实测）：`private_install.py`/`install-host-private` 只接受 llvm/qemu，`check_module.OWNED_TOOL` 无 gem5 条目 ⇒ `make check-module COMPONENT=gem5 TASK_ID=…` 无法按统一入口跑，只能手跑 `module_gates.toml` 的三项。影响：gem5/chipyard 模块级门控没有统一入口，私有/继承二分对它们未落地。处置：扩展 `private_install` 的 owned-tool 表与 `OWNED_TOOL` 映射（gem5 的 `gem5.opt`/`dadao-decode-test`，chipyard 的 verilator 产物），并补 `module_gates.toml` 校验；在此之前 gem5/chipyard 任务按「逐 target 手跑」记录。'
