@@ -2,7 +2,7 @@
 @@ （由 cfx_power_tiny 装入 hmon SRAM；两者共同构成最初可用的执行环境）
 @@ （m13-integ-007；M19 数据槽迁到 spec §6.2 的 0x0C00 页：m19-testcases-005）
 @@
-@@ 规范：spec/Kaiwu §1.1/§2/§4.4/§6.2；spec/DADAO-12 §5.1–§5.3；
+@@ 规范：spec/Kaiwu §1.1/§2/§4.4/§6.2；spec/DADAO-12 §3.5–§3.6/§5.1–§5.3；
 @@       spec/DADAO-13 §1–§2（cfx_hmon cg3/cg5）。
 @@
 @@ 位置：BootROM 镜像偏移 0x0800–0x13FF（上限 3 KiB；m19-testcases-005）；
@@ -38,10 +38,10 @@
 @@
 @@ 主处理代码（无任何策略判断）：
 @@   存 rb63 原值 → `rb63 = 数据页基址` → 存 rd63 原值；
-@@   读 cg5 rc4/rc2/rc5（cause_id / prev_ip / cause_info）存 +0x00/+0x08/+0x10；
-@@   从 +0x18 取返回地址写入 **`cg5 rc10`**（出口意图 escape ip）；
+@@   读 cg4 rc4/rc2/rc5（cause_id / prev_ip / cause_info）存 +0x00/+0x08/+0x10；
+@@   从 +0x18 取返回地址写入 **`cg5 rc2`**（出口意图 escape ip）；
 @@   从 +0x20/+0x28 恢复 rd63/rb63（`rb63` 最后恢复，之后不再用基址）；
-@@   `escape cfx_hmon`（m18-spec-007 / ADR-0061 R3：只提供 cfxHA，返回点取 `rc10`）。
+@@   `escape cfx_hmon`（m18-spec-007 / ADR-0061 R3：只提供 cfxHA，返回点取 `cg5 rc2`）。
 @@ 退出码与旧的分派策略都不在这里——它们是测试框架（应用）的职责。
 
 	.include "tests/shared/asm/machine-tiny.inc"
@@ -67,14 +67,14 @@ hmon_body:
 	st.o	rb63, [rb0, (HMON_DATA + HMON_SLOT_RB63 - HMON_BODY)]	@@ 0x500 -> 0xC28
 	set.rb	rb63, HMON_BASE + HMON_DATA	@@ 0x504/0x508 数据页基址
 	st.o	rd63, [rb63, HMON_SLOT_RD63]	@@ 0xC20 存 rd63 原值
-	cfx2rd	cfx_hmon, cg5, rc4, rd63	@@ cause_id（rc4）
+	cfx2rd	cfx_hmon, cg4, rc4, rd63	@@ cause_id（rc4）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_ID]	@@ 0xC00
-	cfx2rd	cfx_hmon, cg5, rc2, rd63	@@ prev ip（rc2）
+	cfx2rd	cfx_hmon, cg4, rc2, rd63	@@ prev ip（rc2）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_IP]	@@ 0xC08
-	cfx2rd	cfx_hmon, cg5, rc5, rd63	@@ cause_info（rc5）
+	cfx2rd	cfx_hmon, cg4, rc5, rd63	@@ cause_info（rc5）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_INFO]	@@ 0xC10
 	ld.o	rd63, [rb63, HMON_SLOT_RETURN]	@@ 0xC18 返回地址
-	cfx2rc	cfx_hmon, cg5, rc10, rd63	@@ escape ip <- 返回地址
+	cfx2rc	cfx_hmon, cg5, rc2, rd63	@@ escape ip <- 返回地址
 	ld.o	rd63, [rb63, HMON_SLOT_RD63]	@@ 0xC20 恢复 rd63
 	ld.o	rb63, [rb63, HMON_SLOT_RB63]	@@ 0xC28 恢复 rb63（此后不再用基址）
 	escape	cfx_hmon

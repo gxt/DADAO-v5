@@ -32,12 +32,12 @@
 | --- | --- | --- | --- |
 | m20-qemu-001 | 2026-11-28 23:52 | 4–8 h | QEMU cfx 寄存器/异常/UART/time/hart/power 迁移（W2） |
 | m20-gem5-005 | 2026-11-28 23:52 | 4–8 h | gem5 cfx 寄存器/异常/UART/time/hart/power 迁移（W2） |
-| m20-testcases-013 | 2026-11-28 23:38 | 1–2 h | Tiny 固件 cfx 槽迁移（hmon cg5 rc4/rc2/rc5/rc10 → cg4/cg5 新槽） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-013 | 2026-11-29 00:52 | Tiny 固件 cfx 槽迁移（hmon cg4 rc4/rc2/rc5 + cg5 rc2） |
 | m20-infra-002 | 2026-11-29 00:35 | cfx 生成器单一真源（合约派生 + R1 源码级守卫） |
 | m20-idl-001 | 2026-11-29 00:05 | IDL cfx 语义/cause 迁移（cg4/5/6/7、scratch N、61/62/63） |
 | m20-llvm-004 | 2026-11-28 23:28 | LLVM cfx 别名/汇编反汇编迁移（数据表驱动；lit + ledger +5） |
