@@ -498,3 +498,9 @@
 - **2026-11-28 `m19-qemu-002`**
   - 摘要：**`swym` 的 SBZ/ILLI 功能语义（`spec/SimRISC-12 §2`、`contract-isa §13.1`、`encode_sbz`）**。`target/dadao/insn_trans/trans_ctrl.c.inc`：`trans_swym_oiii_imm` 由无条件 NOP 改为先判 `hb = immu18[17:12]`，非 0 ⇒ 译码期 `gen_exception_illegal`（静态 ILLI、无副作用，与 `fence`/`ret` 的静态判据同形）；合法 `swym N` 仍为 NOP（QEMU 不建模 1+N 时延）。`insn.decode`/`insn.decode.patch` 不变：SBZ 不是译码位模式，改由 `trans` 报 ILLI（若在 decodetree 里写死零位会落成 UNDI，与 spec 的 ILLI 不符）。补丁 1 份改（`target/dadao/insn_trans/trans_ctrl.c.inc`），`series` 69 不变。
   - 执行者：engineer
+
+## M20
+
+- **2026-11-29 `m20-qemu-001`**
+  - 摘要：**cfx 寄存器面/编号/PTW 细节迁移到 `DADAO-12` 0.8.1（`m20-spec-002` 已决口径）**。`target/dadao/cpu.h`：`DADAOCfxRegs` 重排为 `cg4` 同步现场（`rc0`–`rc5` HW/RO）+ `cg5` 出口意图（`rc0`–`rc3` HW/RW）+ `cg7` 配置/计数 `rc0`–`rc6` 与 scratch 窗口（`N = rc6`，复位 2，`rc63` 向下、索引 = `63 - rc`）；`cg6` 改为静态只读空间表（`dadao_cg6_space_reg`，原 `cg7`）；新增 `ptw_fault_detail`（`cfx_ptw cg8 rc4`）与 cfx_uart 存储（`cg32`/`cg33` + `cg16` mask/pending）；删除扁平位图常量（`DADAO_SUB_*`/`PERM_BITS`/`MEM_BITS`/`RESERVED`），改为 `DADAO_CAUSE_PTWFAULT`（`1<<15`）+ 16 位 one-hot 细节（`MISSIGP`…`PTWACCERR`）；编号 `cfx62` = time、新增 `cfx61` = uart，保留集 `6`–`14`/`16`–`31`/`33`–`60`，`DADAO_NUM_CFX` 9→10，Vast 实现掩码加 `61`/`62`。`target/dadao/cpu.c`：复位初始化新槽位（`scratch_regs_num = 2`、出口意图 `rc3` 全 1）与 uart 面（mask 全 1、pending 0、两个寄存器组 0），`-d cpu` dump 按 N 打印 scratch。`target/dadao/helper.c`：`cfx_reg_ptr` 按新 cg/rc 表（`cg4` 全 RO、`cg5` 只 `rc0`–`rc3`、`cg7` 窗口、`cg6` 写 ⇒ `CFXREG`）；`cfx_enter` 写 `cg4 rc0`–`rc5` 并复制到 `cg5 rc0`–`rc3`；`escape` 读 `cg5 rc0`–`rc3`；PTW 三处故障点（TLB 命中检查/页表步进/TLB 回写失败与 `tlb_control`）改置 `PTWFAULT` + `ptw_fault_detail`；新增 `cfx_uart` `cg8`/`cg16`/`cg32`/`cg33` 读写面并把它并入异步源集合（源身份 cfxha 61）。补丁 3 份改（`target/dadao/{cpu.c,cpu.h,helper.c}`），`series` 69 不变。
+  - 执行者：engineer

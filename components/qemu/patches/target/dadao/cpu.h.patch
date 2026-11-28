@@ -1,9 +1,9 @@
 diff --git a/target/dadao/cpu.h b/target/dadao/cpu.h
 new file mode 100644
-index 0000000..de67259
+index 0000000..0a8588e
 --- /dev/null
 +++ b/target/dadao/cpu.h
-@@ -0,0 +1,891 @@
+@@ -0,0 +1,915 @@
 +/*
 + * DADAO CPU header for QEMU
 + *
@@ -62,9 +62,12 @@ index 0000000..de67259
 +    DADAO_EXCP_SYSCALL = 10,
 +    /*
 +     * System mode: a page-table walk / TLB-hit fault.  The model enters the
-+     * current run-mode monitor (DADAO-12 §2.2.6/§5.2; ADR-0062 D2/D6) with
-+     * env->ptw_fault_cause (exactly one high-bitmap bit, [15:0] == 0) /
-+     * env->ptw_fault_info instead of mapping straight to an exit code.
++     * current run-mode monitor (DADAO-12 §2.2.6/§5.2) with
++     * env->ptw_fault_cause (= the single sync cause PTWFAULT, 1<<15),
++     * env->ptw_fault_info (cause_info: the VA, or the PTE PA on an A/D
++     * write-back failure) and env->ptw_fault_detail (the 16-bit one-hot
++     * detail written to cfx_ptw cg8 rc4) instead of mapping straight to an
++     * exit code.
 +     */
 +    DADAO_EXCP_PTW_FAULT = 11,
 +    /*
@@ -133,7 +136,7 @@ index 0000000..de67259
 + * the two-level page-table walk runs (DADAO-12 §2.2.1/§2.2.2; ADR-0040
 + * D1-D10).  All of these direct machine faults leave through the current
 + * run-mode monitor segment (spec/Kaiwu §7.1).
-+ * Reserved cfx (6-14, 16-31, 35-61) plain ld/st are also CFXMEM (ADR-0039
++ * Reserved cfx (6-14, 16-31, 35-60) plain ld/st are also CFXMEM (ADR-0039
 + * Step 1-c); unmapped addresses are reported as CFXMEM too. */
 +#define DADAO_CFXHA_SHIFT   42
 +#define DADAO_CFXHA_MASK    0x3F
@@ -342,25 +345,28 @@ index 0000000..de67259
 +/* Test-machine implemented cfx set: umon/smon/hmon/power (ADR-0020 D9,
 + * Machine-01 §3) plus cfx4/ptw's PTW/TLB register subset (ADR-0039 §8.5,
 + * ADR-0041), cfx32/pmem's 64 KiB SRAM + cg15 DMA (ADR-0042 Step 4),
-+ * cfx15/cfx34 (single-hart timer + global time, INTEG-050t), and
-+ * cfx5/cache (contract-cache CACHE-27; m16-qemu-001/003).
++ * cfx15/cfx62 (single-hart timer + global time, INTEG-050t), cfx61/uart's
++ * register face (DADAO-12 §4.10; m20-qemu-001) and cfx5/cache
++ * (contract-cache CACHE-27; m16-qemu-001/003).
 + * cfx1 (jmon) is allocated by DADAO-12 §1 but deliberately not implemented:
 + * no cg/rc face, no jail-mode semantics, no SBI entry, and no cfx1 in the
 + * RTL (user ruling 2026-11-25).  Its trap and register accesses therefore
 + * follow the ordinary "allocated-but-unimplemented" rule (=> CFXREG); it
 + * must never fall through to another monitor.  Every other cfxha either is
-+ * reserved (6-14, 16-31, 35-61 => ILLI) or allocated-but-unimplemented here
++ * reserved (6-14, 16-31, 35-60 => ILLI) or allocated-but-unimplemented here
 + * (=> CFXREG). */
 +/* cfx_cache (cfx5) has a row for both cache models on a cache-capable core
 + * and answers with `cache_exist` = 0 while `cache-model=off` (user ruling
 + * 2026-11-22: the model decides whether the cache has *effects*, never
 + * whether cfx5 exists; contract-cache CACHE-27; m16-qemu-001/003). */
-+#define DADAO_NUM_CFX 9
++#define DADAO_NUM_CFX 10
 +extern const int dadao_cfxha_map[DADAO_NUM_CFX]; /* defined in helper.c */
 +
++/* DADAO-12 §1 cfxha table (0.8.1): 61 uart / 62 time / 63 power; 33-34 and
++ * 35-60 are reserved, as are 6-14 and 16-31. */
 +#define DADAO_CFX_IS_RESERVED(h)  (((h) >= 6 && (h) <= 14) || \
 +                                   ((h) >= 16 && (h) <= 31) || \
-+                                   ((h) >= 35 && (h) <= 61))
++                                   ((h) >= 33 && (h) <= 60))
 +
 +/* Exception cause ids (one-hot, DADAO-12 §4 monitor exception table). */
 +#define DADAO_CAUSE_CFXTRAP   (1ULL << 0)
@@ -381,53 +387,50 @@ index 0000000..de67259
 +#define DADAO_CAUSE_RASUF     (1ULL << 11)
 +#define DADAO_CAUSE_MALIGN    (1ULL << 12)
 +#define DADAO_CAUSE_IALIGN    (1ULL << 13)
++/* Page-table fault (DADAO-12 §2.2.6/§3.5): the only sync cause a PTW/TLB
++ * failure raises.  The 16-bit one-hot detail lives in cfx_ptw cg8 rc4; it is
++ * never encoded in `excp_cause_id` (PTWFAULT and PTWACCERR must not be
++ * swapped: §3.5). */
++#define DADAO_CAUSE_PTWFAULT  (1ULL << 15)
 +
-+/* High bitmaps of `excp_cause_id` (DADAO-12 §3.6; contract-see §6.1/§6.1.1;
-+ * ADR-0062 D1/D2).  The encoding is flat, not "class + sub-cause": a cause is
-+ * exactly one bit of the 64-bit word (or 0 for "no exception").
-+ *
-+ *   [15:0]   one-hot sync cause above (CFXMEM/CFXPERM never carry a high bit)
-+ *   [31:16]  reserved, must be 0: asynchronous sources do not occupy
-+ *            `excp_cause_id` (ADR-0064), their identity is the source cfxha
-+ *            carried by cfx_hart cg15 rc4 (async_src_frame)
-+ *   [39:32]  permission bitmap ([39] deleted, must stay 0)
-+ *   [47:40]  reserved, must be 0
-+ *   [55:48]  miss/memory bitmap, plus [56] ADWBFAIL ([57] deleted, must stay 0)
-+ *   [63:58]  reserved, must be 0
-+ *
-+ * A PTW fault therefore sets one high bitmap bit and leaves [15:0] zero. */
-+#define DADAO_CAUSE_PERM_BITS (0x7FULL << 32)   /* [38:32] */
-+#define DADAO_CAUSE_MEM_BITS  (0x1FFULL << 48)  /* [56:48] */
-+#define DADAO_CAUSE_RESERVED  ((0xFFFFULL << 16) | (1ULL << 39) | \
-+                               (0xFFULL << 40) | (1ULL << 57) | \
-+                               (0x3FULL << 58))
-+
-+/* Permission bitmap: PTW HSJU / R / W / X denial (§6.1.1 [32..38]). */
-+#define DADAO_SUB_NUPERM      (1ULL << 32)
-+#define DADAO_SUB_NJPERM      (1ULL << 33)
-+#define DADAO_SUB_NSPERM      (1ULL << 34)
-+#define DADAO_SUB_NHPERM      (1ULL << 35)
-+#define DADAO_SUB_NRPERM      (1ULL << 36)
-+#define DADAO_SUB_NWPERM      (1ULL << 37)
-+#define DADAO_SUB_NXPERM      (1ULL << 38)
-+
-+/* Miss / memory bitmap: PTW page miss, fragment miss, A/D write-back failure
-+ * (§6.1.1 [48..55]/[56]). */
-+#define DADAO_SUB_IGPTRAP     (1ULL << 48)
-+#define DADAO_SUB_ISPTRAP     (1ULL << 49)
-+#define DADAO_SUB_IGPFTRAP    (1ULL << 50)
-+#define DADAO_SUB_ISPFTRAP    (1ULL << 51)
-+#define DADAO_SUB_DGPTRAP     (1ULL << 52)
-+#define DADAO_SUB_DSPTRAP     (1ULL << 53)
-+#define DADAO_SUB_DGPFTRAP    (1ULL << 54)
-+#define DADAO_SUB_DSPFTRAP    (1ULL << 55)
-+#define DADAO_SUB_ADWBFAIL    (1ULL << 56)
++/* PTW fault detail bitmap, cfx_ptw cg8 rc4 (DADAO-12 §4.5; one-hot per
++ * fault, [63:16] read 0).  Hardware-written, software read-only. */
++#define DADAO_PTW_MISSIGP     (1ULL << 0)   /* fetch: L1 P=0 SP=0 or L2 P=0 */
++#define DADAO_PTW_MISSISP     (1ULL << 1)   /* fetch: L1 P=0 SP=1 */
++#define DADAO_PTW_MISSIGPF    (1ULL << 2)   /* fetch: L2 P=1 frag bit 0 */
++#define DADAO_PTW_MISSISPF    (1ULL << 3)   /* fetch: L1 P=1 SP=1 frag bit 0 */
++#define DADAO_PTW_MISSDGP     (1ULL << 4)   /* data:  L1 P=0 SP=0 or L2 P=0 */
++#define DADAO_PTW_MISSDSP     (1ULL << 5)   /* data:  L1 P=0 SP=1 */
++#define DADAO_PTW_MISSDGPF    (1ULL << 6)   /* data:  L2 P=1 frag bit 0 */
++#define DADAO_PTW_MISSDSPF    (1ULL << 7)   /* data:  L1 P=1 SP=1 frag bit 0 */
++#define DADAO_PTW_NUPERM      (1ULL << 8)   /* HSJU U = 0, mode user */
++#define DADAO_PTW_NJPERM      (1ULL << 9)   /* HSJU J = 0, mode jail */
++#define DADAO_PTW_NSPERM      (1ULL << 10)  /* HSJU S = 0, mode supv */
++#define DADAO_PTW_NHPERM      (1ULL << 11)  /* HSJU H = 0, mode hypv */
++#define DADAO_PTW_NRPERM      (1ULL << 12)  /* read with R = 0 */
++#define DADAO_PTW_NWPERM      (1ULL << 13)  /* write with W = 0 */
++#define DADAO_PTW_NXPERM      (1ULL << 14)  /* fetch with X = 0 */
++#define DADAO_PTW_PTWACCERR   (1ULL << 15)  /* PTE physical access/write-back fail */
++#define DADAO_PTW_DETAIL_MASK 0xFFFFULL
 +
 +#define DADAO_CFXHA_PTW        4   /* cfx4 / ptw (DADAO-12 §1) */
 +#define DADAO_CFXHA_CACHE      5   /* cfx5 / cache (DADAO-12 §4.6) */
 +#define DADAO_CFXHA_HART       15  /* cfx15 / hart (DADAO-12 §4.7) */
 +#define DADAO_CFXHA_PMEM       32  /* cfx32 / pmem (DADAO-12 §1) */
-+#define DADAO_CFXHA_TIME       34  /* cfx34 / time (DADAO-12 §4.10) */
++#define DADAO_CFXHA_UART       61  /* cfx61 / uart (DADAO-12 §4.10) */
++#define DADAO_CFXHA_TIME       62  /* cfx62 / time (DADAO-12 §4.9) */
++
++/* ── cfx_uart register face (DADAO-12 §4.10; m20-qemu-001) ──────────────
++ * Exactly two instances, addressed by their cg number (32/33) and by the
++ * cg16 sub-event bit of the same number: UART32/UART33.  The register
++ * contents follow the platform protocol; the model keeps them as plain
++ * 64-bit RW storage. */
++#define DADAO_UART_INSTANCES    2
++#define DADAO_UART_CG_BASE      32   /* cg32 = UART32, cg33 = UART33 */
++#define DADAO_UART_EVENT_BIT(n) (1ULL << (DADAO_UART_CG_BASE + (n)))
++#define DADAO_UART_EVENT_MASK   (DADAO_UART_EVENT_BIT(0) | \
++                                 DADAO_UART_EVENT_BIT(1))
++#define DADAO_UART_EXIST        0x3ULL   /* bit0 = UART32, bit1 = UART33 */
 +
 +/* ── cfx_cache register face (contract-cache CACHE-03/06/07/09/18) ──────
 + * Bit positions and field widths are contract values, shared by the reset
@@ -540,6 +543,9 @@ index 0000000..de67259
 + * D7.4).  Source identity = source cfxha 32 (DADAO-12 §5.4; ADR-0064);
 + * the source owns cg16 rc16 mask / rc17 pending / rc18 ack. */
 +#define DADAO_ASYNC_SRC_PMEM  (1ULL << DADAO_CFXHA_PMEM)    /* bit 32 */
++/* UART is the third asynchronous source (DADAO-12 §4.10/§5.4): source
++ * identity = cfxha 61, sub-events = cg16 bits 32/33 (UART32/UART33). */
++#define DADAO_ASYNC_SRC_UART  (1ULL << DADAO_CFXHA_UART)    /* bit 61 */
 +#define DADAO_PMEM_DMA_EVENT  (1ULL << 0)                   /* cg16 sub-event 0 */
 +
 +/* ── TLB (DADAO-12 §2.2.1/§4.5; ADR-0041) ─────────────────────────────
@@ -622,45 +628,53 @@ index 0000000..de67259
 +    uint64_t excp_vector;
 +} DadaoHartAsync;
 +
-+/* Per-cfx cg4..cg6 (config / exception frame / scratch).  cg7 (internal
-+ * space description) is a static read-only table, not per-cfx state
-+ * (DADAO-12 §3.8).
++/* Per-cfx cg4..cg7 (DADAO-12 §3.5-§3.8, 0.8.1 layout).
 + *
-+ * cg5 is split in two layers (DADAO-12 §3.6; ADR-0061 R3 D2): rc0-rc3 are the
-+ * entry record (hardware-written, software-read-only; a software write raises
-+ * CFXREG), rc4/rc5 the cause fields, and rc8-rc11 the escape intent (copied
-+ * from the entry record at entry, software-writable, the only layer `escape`
-+ * reads).  `excp_pending` (old rc5) is gone. */
++ *   cg4 rc0-rc5  synchronous entry record + cause fields (HW-written,
++ *                software read-only; a software write raises CFXREG)
++ *   cg5 rc0-rc3  exit intent: hardware copies it at entry, software may
++ *                rewrite it, and `escape` reads only this copy
++ *   cg6          internal space description: a static read-only table, not
++ *                per-cfx state (`dadao_cg6_space_reg`)
++ *   cg7 rc0-rc6  configuration / counters (HW-written), rc7-rc47 reserved,
++ *                rc48-rc63 the scratch window (top N rc, index 0 = rc63)
++ *
++ * The old layout (cg4 config, cg5 entry record + cause + escape intent,
++ * cg6 scratch, cg7 space) is gone: its rc numbers are reserved now. */
++#define DADAO_CFX_SCRATCH_MAX 16   /* N = 2..16, window = rc63 downward */
++
 +typedef struct DADAOCfxRegs {
 +    DADAOCfxModeRegs mode[4];   /* cg0..cg3 */
 +    /* cg15 rc3 (cfx0-3 only): this monitor's async source mask, bit = source
 +     * cfxha, 1 = masked, reset all-1 (DADAO-12 §4.1-§4.4; ADR-0064 D6).  It is
 +     * delivery policy, not frame state: trap never rewrites it (it only copies
-+     * the pre-entry value into the escape intent) and escape restores it from
-+     * cg5 rc11 (DADAO-12 §5.1/§5.3). */
++     * the pre-entry value into the exit intent) and escape restores it from
++     * cg5 rc3 (DADAO-12 §5.1/§5.3). */
 +    uint64_t async_intr_mask;
 +    DadaoHartAsync async;       /* cg15 (cfx_hart only; ADR-0064 D5) */
-+    uint64_t cfx_id;            /* cg4 rc0 (RO) */
-+    uint64_t version;           /* cg4 rc1 (RO) */
-+    uint64_t trap_num;          /* cg4 rc2 */
-+    uint64_t excp_sync_num;     /* cg4 rc3 */
-+    uint64_t excp_async_num;    /* cg4 rc4 */
-+    uint64_t escape_num;        /* cg4 rc5 */
-+    uint64_t scratch_regs_num;  /* cg4 rc6 (RO) */
-+    /* cg5 rc0-rc3: entry record, HW wrote / SW read-only (write => CFXREG). */
-+    uint64_t prev_run_mode;     /* cg5 rc0 */
-+    uint64_t prev_cfx_code;     /* cg5 rc1 (DADAO-12 §3.6/§5.2/§5.3) */
-+    uint64_t cause_ip;          /* cg5 rc2 (prev ip; was rc3) */
-+    uint64_t prev_intr_mask;    /* cg5 rc3 (monitor cg15 rc3 before entry) */
-+    /* cg5 rc4/rc5: cause fields (HW wrote, read back). */
-+    uint64_t cause_id;          /* cg5 rc4 (RO; was rc2) */
-+    uint64_t cause_info;        /* cg5 rc5 (RO; was rc4) */
-+    /* cg5 rc8-rc11: escape intent (HW copies at entry, SW writable). */
-+    uint64_t escape_run_mode;   /* cg5 rc8 */
-+    uint64_t escape_cfx_code;   /* cg5 rc9 */
-+    uint64_t escape_ip;         /* cg5 rc10 (48-bit, 4-byte aligned) */
-+    uint64_t escape_intr_mask;  /* cg5 rc11 (whole word; reset all-1) */
-+    uint64_t scratch[4];        /* cg6 rc0..N-1 */
++    /* cg4 rc0-rc3: entry record, HW wrote / SW read-only (write => CFXREG). */
++    uint64_t prev_run_mode;     /* cg4 rc0 */
++    uint64_t prev_cfx_code;     /* cg4 rc1 (DADAO-12 §3.5/§5.2) */
++    uint64_t cause_ip;          /* cg4 rc2 (prev ip) */
++    uint64_t prev_intr_mask;    /* cg4 rc3 (monitor cg15 rc3 before entry) */
++    /* cg4 rc4/rc5: cause fields (HW wrote, read back). */
++    uint64_t cause_id;          /* cg4 rc4 */
++    uint64_t cause_info;        /* cg4 rc5 */
++    /* cg5 rc0-rc3: exit intent (HW copies at entry, SW writable). */
++    uint64_t escape_run_mode;   /* cg5 rc0 */
++    uint64_t escape_cfx_code;   /* cg5 rc1 */
++    uint64_t escape_ip;         /* cg5 rc2 (48-bit, 4-byte aligned) */
++    uint64_t escape_intr_mask;  /* cg5 rc3 (whole word; reset all-1) */
++    /* cg7 rc0-rc6: identity, counters, scratch window size (HW-written). */
++    uint64_t cfx_id;            /* cg7 rc0 (RO) */
++    uint64_t version;           /* cg7 rc1 (RO) */
++    uint64_t trap_num;          /* cg7 rc2 */
++    uint64_t excp_sync_num;     /* cg7 rc3 */
++    uint64_t excp_async_num;    /* cg7 rc4 */
++    uint64_t escape_num;        /* cg7 rc5 */
++    uint64_t scratch_regs_num;  /* cg7 rc6 (RO) */
++    /* cg7 rc48-rc63 scratch window: index i <-> rc = 63 - i. */
++    uint64_t scratch[DADAO_CFX_SCRATCH_MAX];
 +} DADAOCfxRegs;
 +
 +/*
@@ -693,7 +707,7 @@ index 0000000..de67259
 +    /* ── SEE/HEE state (QEMU-044t) ── */
 +    uint8_t  inner_run_mode;             /* 0..3 (DADAO-12 §1) */
 +    uint8_t  inner_cfx_code;             /* current cfxha 0..63 */
-+    DADAOCfxRegs cfx[DADAO_NUM_CFX];     /* implemented cfx {0,2,3,4,5,15,32,34,63} */
++    DADAOCfxRegs cfx[DADAO_NUM_CFX];     /* implemented cfx {0,2,3,4,5,15,32,61,62,63} */
 +
 +    /* Runtime machine profile (QEMU-079t; spec/Kaiwu §1).  Set by the
 +     * machine before qdev_realize() so reset can derive PC/geometry from it;
@@ -708,13 +722,13 @@ index 0000000..de67259
 +     * both 0; writes are plain stores (no implicit TLB flush). */
 +    uint64_t ptbr;
 +    uint64_t ptw_enable;
-+    /* Pending page-table fault (DADAO_EXCP_PTW_FAULT): the full monitor
-+     * `excp_cause_id` (flat bitmap: exactly one [38:32]/[56:48] bit, [15:0]
-+     * zero; contract-see §6.1.1, ADR-0062 D1/D2) and the faulting virtual
-+     * address (cause_info).  For an A/D write-back failure (ADR-0041 D10)
-+     * cause_info is the failing PTE physical address (ADR-0062 D4). */
++    /* Pending page-table fault (DADAO_EXCP_PTW_FAULT): the sync cause
++     * `PTWFAULT` (1<<15), the 16-bit one-hot detail bitmap that hardware
++     * writes to cfx_ptw cg8 rc4 (DADAO-12 §4.5) and the cause_info address
++     * (the VA for a miss/permission fault, the PTE PA for PTWACCERR). */
 +    uint64_t ptw_fault_cause;
 +    uint64_t ptw_fault_info;
++    uint64_t ptw_fault_detail;   /* cfx_ptw cg8 rc4 (HW/RO) */
 +    /* Pending cfx source-mask denial (DADAO_EXCP_CFXPERM): cause_info is the
 +     * faulting address for the `cfxmem` axis and the target IP for `cfxexe`
 +     * (ADR-0062 D4); the `cfxtrap`/`cfx2rd`/`cfx2rc` paths do not use this
@@ -774,6 +788,16 @@ index 0000000..de67259
 +    uint64_t hart_timer_mask;    /* cg16 rc16: bit0 masked, reset all-1 */
 +    uint64_t hart_timer_pending; /* cg16 rc17: bit0 = cmp expiry, ack-only */
 +    QEMUTimer *hart_timer;
++
++    /* ── cfx_uart register face (DADAO-12 §4.10; m20-qemu-001) ──
++     * Two instances only: cg32/cg33 register groups and cg16 bits 32/33 as
++     * their interrupt sub-events.  The register contents are protocol data
++     * (platform-defined), so they are plain 64-bit RW storage; cg16 rc16
++     * mask / rc17 pending / rc18 ack follow the source-side interrupt face
++     * shared with cfx_pmem and cfx_hart. */
++    uint64_t uart_regs[DADAO_UART_INSTANCES][64];  /* cg32/cg33 */
++    uint64_t uart_irq_mask;      /* cg16 rc16: bits 32/33, reset all-1 */
++    uint64_t uart_irq_pending;   /* cg16 rc17: bits 32/33, ack-only */
 +
 +    /* ── cfx_cache register face (contract-cache §1/§2; m16-qemu-001) ──
 +     * Software-visible registers only: the shadow D-cache data path and the

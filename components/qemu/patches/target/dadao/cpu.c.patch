@@ -1,9 +1,9 @@
 diff --git a/target/dadao/cpu.c b/target/dadao/cpu.c
 new file mode 100644
-index 0000000..2331303
+index 0000000..abd035d
 --- /dev/null
 +++ b/target/dadao/cpu.c
-@@ -0,0 +1,722 @@
+@@ -0,0 +1,731 @@
 +/*
 + * DADAO CPU for QEMU
 + *
@@ -58,7 +58,8 @@ index 0000000..2331303
 + * clear gives the regular rule: trap/register access to cfx1 => CFXREG. */
 +#define DADAO_CFX_IMPL_VAST  ((1ULL << 0) | (1ULL << 2) | \
 +                              (1ULL << 3) | (1ULL << 4) | (1ULL << 15) | \
-+                              (1ULL << 32) | (1ULL << 34) | (1ULL << 63))
++                              (1ULL << 32) | (1ULL << 61) | (1ULL << 62) | \
++                              (1ULL << 63))
 +#define DADAO_CFX_IMPL_TINY  ((1ULL << 3) | (1ULL << 63))
 +
 +const DadaoProfile dadao_profile_vast = {
@@ -230,6 +231,7 @@ index 0000000..2331303
 +    env->ptw_enable = 0;
 +    env->ptw_fault_cause = 0;
 +    env->ptw_fault_info = 0;
++    env->ptw_fault_detail = 0;
 +    env->sync_fault_info = 0;
 +    env->tlb_asid = 0;
 +    env->tlb_start = 0;
@@ -356,20 +358,20 @@ index 0000000..2331303
 +        /* cg15 rc3 async_intr_mask: cfx0-3 only, all-1 at reset (masked until
 +         * software opens a source; DADAO-12 §4.1-§4.4, ADR-0064 D6). */
 +        r->async_intr_mask = (cfxha < 4) ? ~0ULL : 0;
-+        r->cfx_id = cfxha;                    /* cg4 rc0 (HW) */
-+        r->version = 0x00010000ULL;           /* cg4 rc1 (HW; test-machine value) */
-+        r->trap_num = 0;                      /* cg4 rc2 */
-+        r->excp_sync_num = 0;                 /* cg4 rc3 */
-+        r->excp_async_num = 0;                /* cg4 rc4 */
-+        r->escape_num = 0;                    /* cg4 rc5 */
-+        r->scratch_regs_num = 4;              /* cg4 rc6 (HW; >=2,<=64) */
-+        r->prev_run_mode = 0;                 /* cg5 rc0 */
-+        r->prev_cfx_code = 0;                 /* cg5 rc1 */
-+        r->cause_ip = 0;                      /* cg5 rc2 (prev ip) */
-+        r->prev_intr_mask = 0;                /* cg5 rc3 */
-+        r->cause_id = 0;                      /* cg5 rc4 */
-+        r->cause_info = 0;                    /* cg5 rc5 */
-+        /* cg5 rc8-rc11 escape intent: reset values from DADAO-12 §3.6; rc11
++        r->cfx_id = cfxha;                    /* cg7 rc0 (HW) */
++        r->version = 0x00010000ULL;           /* cg7 rc1 (HW; test-machine value) */
++        r->trap_num = 0;                      /* cg7 rc2 */
++        r->excp_sync_num = 0;                 /* cg7 rc3 */
++        r->excp_async_num = 0;                /* cg7 rc4 */
++        r->escape_num = 0;                    /* cg7 rc5 */
++        r->scratch_regs_num = 2;              /* cg7 rc6 (HW; 2..16) */
++        r->prev_run_mode = 0;                 /* cg4 rc0 */
++        r->prev_cfx_code = 0;                 /* cg4 rc1 */
++        r->cause_ip = 0;                      /* cg4 rc2 (prev ip) */
++        r->prev_intr_mask = 0;                /* cg4 rc3 */
++        r->cause_id = 0;                      /* cg4 rc4 */
++        r->cause_info = 0;                    /* cg4 rc5 */
++        /* cg5 rc0-rc3 exit intent: reset values from DADAO-12 §3.6; rc3
 +         * resets all-1 (fail-safe: every async source masked) and is restored
 +         * as a whole word by `escape`. */
 +        r->escape_run_mode = 0;
@@ -381,8 +383,15 @@ index 0000000..2331303
 +         * reset 2 = supv; rc15 (async_excp_vector) resets 0. */
 +        r->async.switch_run_mode = DADAO_MODE_SUPV;
 +        r->async.excp_vector = 0;
-+        /* cg6 scratch[]/cg7 left 0 (scratch undefined at reset) */
++        /* cg6 is a static table (no state); cg7 scratch window left 0
++         * (scratch registers are undefined at reset) */
 +    }
++
++    /* cfx_uart cg16 source face: mask resets all-1 (both instances masked),
++     * pending 0; the cg32/cg33 register banks start 0 (DADAO-12 §4.10). */
++    memset(env->uart_regs, 0, sizeof(env->uart_regs));
++    env->uart_irq_mask = DADAO_UART_EVENT_MASK;
++    env->uart_irq_pending = 0;
 +
 +    /* cfx_cache register face (contract-cache CACHE-07; m16-qemu-001):
 +     * cache_enable resets to the cache_exist value -- 0b11 with
@@ -531,7 +540,7 @@ index 0000000..2331303
 +                         r->mode[j].cfxmem, r->mode[j].cfxreg,
 +                         r->mode[j].cfxexe);
 +        }
-+        for (j = 0; j < 4; j++) {
++        for (j = 0; j < (int)r->scratch_regs_num; j++) {
 +            qemu_fprintf(f, "CFX%02d SCR%d:%016" PRIx64 "\n",
 +                         dadao_cfxha_map[i], j, r->scratch[j]);
 +        }
