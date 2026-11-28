@@ -71,7 +71,7 @@ escape  cfxHA
 ```idl
 # 步骤 0（DADAO-12 §5.1/§5.3）：`escape cfxHA` 只提供 cfxha，`imms18` 编码必须为 0
 # （SBZ），非 0 ⇒ ILLI；保留 cfxha ⇒ ILLI。`cfxHA` 必须是当前 cfx，否则 ⇒ 当前 cfx
-# 的 CFXESC（切换任何状态之前）。不设帧有效位（`cg5 rc4 == 0` 也可返回）。
+# 的 CFXESC（切换任何状态之前）。不设帧有效位（`cg5 rc4` 为保留位，不参与返回判定）。
 if (imms18 != 0) {                            # imms18 为 SBZ，非 0 ⇒ ILLI
   raise(ExceptionCode::Illegal, mode(), ip());
 }
@@ -82,8 +82,8 @@ if (cfxHA != inner_cfx_code()) {              # cfxha 必须是当前 cfx，否�
   raise(ExceptionCode::CfxEsc, mode(), ip());
 }
 
-# 步骤 1–3：按当前 cfx 的出口意图 cg5 rc8–rc11 恢复运行模式与当前 cfx（rc8/rc9）、
-# escape_num++、跳转 rc10，并把 rc11 整字写入目标模式 monitor 的 cg15 rc3（与切模式/
+# 步骤 1–3：按当前 cfx 的出口意图 cg5 rc0–rc3 恢复运行模式与当前 cfx（rc0/rc1）、
+# escape_num++、跳转 rc2，并把 rc3 整字写入目标模式 monitor 的 cg15 rc3（与切模式/
 # 切 cfx/跳转原子完成）。目标模式不得升权、目标 cfx 必须已实现且目标模式有 monitor，
 # 否则在切换任何状态前报当前 cfx 的 CFXESC；这些检查与整字恢复由语义库函数按 SEE 完成。
 cfx_escape_enter(cfxHA);

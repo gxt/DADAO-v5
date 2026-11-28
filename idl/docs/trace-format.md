@@ -36,7 +36,7 @@
 
 - `pc`/`insn`：来自**同一份镜像**（ELF `PT_LOAD` 段 + BootROM 的 hmon 段）；`id`/`mn` 由 `contracts/opcodes.yaml` 的编码表译码，不解释语义。
 - `dst`/`val`：指令执行前后四寄存器组的差；异常进入不改寄存器组，故异常指令的写回集合通常为空。
-- `exc`：执行器取本条指令的异常帧（`cfx3`/`cfx63` 的 `cg5`）；QEMU 侧取「记录间 `cfx3`/`cfx63` 的 `TRAPN/SYNCN/ASYNCN` 计数增量 + 新帧 `CG5`」。两侧都要求 `cfx` 的大类计数确实增长，避免「帧值陈旧」误判。
+- `exc`：执行器取本条指令的异常帧（`cfx3`/`cfx63` 的 `cg4` 入口记录）；QEMU 侧取「记录间 `cfx3`/`cfx63` 的 `TRAPN/SYNCN/ASYNCN` 计数增量 + 新的入口记录行（`CFXnn PREVM/CID/CIP/CINFO`）」。两侧都要求 `cfx` 的大类计数确实增长，避免「帧值陈旧」误判。
 - **运行模式/cfx code**：不放进记录（字段面只到「寄存器组 + 异常」），但 QEMU 逐指令差分**逐条比较**每条指令后的 `mode` 与 `cfx`（`idl/tools/idl_check_trace.py`）。
 - **内存**：`-d cpu` 不提供内存观测，本格式暂不含内存写回字段。M20 的两个模型都能观测内存时按「新增可选字段 `mem`，缺省 = 未观测」扩展，不改既有字段语义。
 
@@ -53,7 +53,8 @@
 `idl_qemu_trace.py --entry-out` 与 `idl_qemu_state.py` 的 `entry` 在寄存器组之外还带
 `cfx_regs`：`{cfxha: {id, ver, trap_num, sync_num, async_num, escape_num,
 scratch_num, async_mask}}`。逐字段取自 dump 的**同一条** `CFXnn …` 行：
-`id/ver/trap_num/sync_num/async_num/escape_num/scratch_num` = `cg4 rc0–rc6`，
+`id/ver/trap_num/sync_num/async_num/escape_num/scratch_num` = `cg7 rc0–rc6`
+（`scratch_num` 是 JSON 键，对应寄存器 `cfx_⟨cfxname⟩_scratch_regs_num`），
 `async_mask`（QEMU 的 `GIM`）= `cg15 rc3`。
 
 `load_state()` 只把这些值 **seed 进初态**（Tiny 观测面 = cfx3 hmon / cfx63 power；
@@ -63,7 +64,7 @@ QEMU 值覆盖运行期状态，也不得据此跳过任何比较。入口态缺
 
 计数比较规则（用户 2026-11-27 口径）：
 
-- **确定性计数**（`cg4 rc2 trap_num` / `rc3 sync_num` / `rc5 escape_num` 等，由复位态 +
+- **确定性计数**（`cg7 rc2 trap_num` / `rc3 sync_num` / `rc5 escape_num` 等，由复位态 +
   指令流唯一决定）⇒ **严格相等**，无阈值、无跳过；trace 中经 `cfx2*` 的 `dst/val`
   按值比，异常判定用记录间计数增量。
 - **依赖时序/历史的计数**（例如异步进入数）才允许增量/阈值；当前 Tiny 单 hart 无

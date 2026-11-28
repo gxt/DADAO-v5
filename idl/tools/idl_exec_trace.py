@@ -37,25 +37,26 @@ _IMPL_DEFINED_SERVICES = (idl_exec.SYS_WRITEC, idl_exec.SYS_CLOCK,
                           idl_exec.SYS_EXIT, idl_exec.SYS_EXIT_EXTENDED)
 
 
-def _cg4(machine):
-    return {cfx: list(machine.cfx[cfx].cg4[2:5]) for cfx in CFX_WATCH
+def _counters(machine):
+    """trap/sync/async 计数快照（`cg7 rc2–rc4`，§3.8）。"""
+    return {cfx: list(machine.cfx[cfx].cg7[2:5]) for cfx in CFX_WATCH
             if cfx in machine.cfx}
 
 
-def _exc_of_step(machine, cg4_before):
-    """本步异常：取发生计数增量的 cfx 的 cg5（cause_id/cause_ip/cause_info）。
+def _exc_of_step(machine, counters_before):
+    """本步异常：取发生计数增量的 cfx 的 cg4（cause_id/cause_ip/cause_info）。
 
-    IDL `Cfx.cg5` 布局：`PREV_MODE/PREV_CFX/PREV_IP/PREV_INTR_MASK/CAUSE_ID/
-    CAUSE_INFO`（`idl_exec.CG5_*`）；QEMU dump 的 `CID/CIP/CINFO` 与
+    IDL `Cfx.cg4` 布局（§3.5）：`PREV_MODE/PREV_CFX/PREV_IP/PREV_INTR_MASK/
+    CAUSE_ID/CAUSE_INFO`（`idl_exec.CG4_*`）；QEMU dump 的 `CID/CIP/CINFO` 与
     `CAUSE_ID`/`PREV_IP`/`CAUSE_INFO` 对应。
     """
     for cfx in CFX_WATCH:
-        now = machine.cfx[cfx].cg4[2:5]
-        if now != cg4_before[cfx]:
-            frame = machine.cfx[cfx].cg5
+        now = machine.cfx[cfx].cg7[2:5]
+        if now != counters_before[cfx]:
+            frame = machine.cfx[cfx].cg4
             return tc.exc_object(
-                cfx, frame[idl_exec.CG5_CAUSE_ID],
-                frame[idl_exec.CG5_PREV_IP], frame[idl_exec.CG5_CAUSE_INFO])
+                cfx, frame[idl_exec.CG4_CAUSE_ID],
+                frame[idl_exec.CG4_PREV_IP], frame[idl_exec.CG4_CAUSE_INFO])
     return None
 
 
@@ -81,7 +82,7 @@ def build_trace(elf, bootrom, init_state=None, max_steps=2_000_000,
     rd8_skips = 0
     while not machine.halted and machine.steps < max_steps:
         before = _snapshot(machine)
-        cg4_before = _cg4(machine)
+        counters_before = _counters(machine)
         machine.step()
         obs = machine.last_step
         after = _snapshot(machine)
@@ -92,7 +93,7 @@ def build_trace(elf, bootrom, init_state=None, max_steps=2_000_000,
             rd8_taint = False
         if rd8_taint:
             rd8_skips += 1
-        exc = _exc_of_step(machine, cg4_before)
+        exc = _exc_of_step(machine, counters_before)
         if obs["word"] is None:
             # 取指异常：QEMU 不为该地址出记录 ⇒ 没有独立指令；异常归前一条，
             # 前后状态也归前一条记录（handler 入口态）。

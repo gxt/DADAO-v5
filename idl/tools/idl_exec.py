@@ -48,14 +48,18 @@ OPCODES = REPO_ROOT / "contracts" / "opcodes.yaml"
 MASK48 = (1 << 48) - 1
 MASK64 = (1 << 64) - 1
 
-# spec/DADAO-12 §5.2（二）monitor 异常编号：cause = 1 << n。
+# spec/DADAO-12 §5.2（二）monitor 异常编号：cause = 1 << n。PTWFAULT = `1<<15` 是页表
+# 故障的同步 cause（细节在 `cfx_ptw cg8 rc4` 的 one-hot，bit15 = PTWACCERR）；Tiny 无
+# PTW（`ptw_enable` 恒 0、cfx4 未实现），本模型不产生该 cause，因而不进本表。
 CAUSE_BIT = {
     "CfxTrap": 0, "CfxMem": 1, "CfxReg": 2, "CfxEsc": 3, "CfxPerm": 7,
     "Illegal": 8, "Undi": 9, "RasOf": 10, "RasUf": 11, "Malign": 12,
     "IAlign": 13,
 }
 # spec/DADAO-12 §2.1：reserved cfxha 区间（trap/escape/cfx2* ⇒ ILLI；普通 ld/st ⇒ CFXMEM）。
-RESERVED_CFX = set(range(6, 15)) | set(range(16, 32)) | set(range(35, 62))
+# 0.8.1 编号：61 uart / 62 time / 63 power；33–34 归 reserved（M20 编号迁移）。
+RESERVED_CFX = set(range(6, 15)) | set(range(16, 32)) | {33, 34} | \
+    set(range(35, 61))
 # Tiny 实现的两个 cfx（spec/Kaiwu §3、contract-see §3）。
 IMPLEMENTED_CFX = {3: "hmon", 63: "power"}
 
@@ -66,14 +70,10 @@ IMPLEMENTED_CFX = {3: "hmon", 63: "power"}
 CFX_HART = 15
 CFX_PMEM = 32
 # 异步源身份 = 源 cfxha（ADR-0064 D4；§5.4（一））：TIMER = cfx_hart 自身、PMEM_DMA = cfx_pmem。
+# 源集合按 SEE 0.8.1 为 15/32/61（UART）；本模型只白盒建模 Tiny 相关的 15/32 两个源，
+# `cfx_uart`（61，cg16 bit32/33）不在 Tiny 的 `IMPLEMENTED_CFX`，不建模（见 README 范围）。
 ASYNC_SRC_TIMER, ASYNC_SRC_PMEM = 1 << CFX_HART, 1 << CFX_PMEM
 
-# cg5 异常现场（spec/DADAO-12 §3.6）：rc0–rc3 入口记录（HW/RO）、rc4/rc5 原因字段
-# （HW）、rc8–rc11 出口意图（HW/RW，进入时复制、软件可改、escape 只认这一份）。
-CG5_PREV_MODE, CG5_PREV_CFX, CG5_PREV_IP, CG5_PREV_INTR_MASK, \
-    CG5_CAUSE_ID, CG5_CAUSE_INFO = 0, 1, 2, 3, 4, 5
-CG5_ESC_RUN_MODE, CG5_ESC_CFX_CODE, CG5_ESC_IP, CG5_ESC_INTR_MASK = \
-    8, 9, 10, 11
 # cg15（spec/DADAO-12 §4.7；ADR-0064 D5/D6）：`cfx_hart` 的异步入口记录/捕获缓冲
 # ——rc0–rc5 入口记录（HW/RO）、rc14/rc15 配置（RW），rc6–rc13 reserved（⇒ CFXREG）；
 # rc4 为本次源集合、rc5 为原始 pending 汇总（位 = 源 cfxha），无有效位/无 frame_valid。
@@ -94,12 +94,21 @@ CG16_SUBEVENT0 = 1          # 子事件 bit0：timer 到期 / DMA 传输结束�
 # 15 向量；rc4 不定义（ADR-0061 D5 删除 `<mode>_cfx_intr_mask`，访问 ⇒ CFXREG）。
 CG3_TRAP, CG3_MEM, CG3_REG, CG3_EXE, CG3_SWITCH, CG3_VECTOR = \
     0, 1, 2, 3, 14, 15
-# cg4（§3.5）：0 id、1 version、2 trap_num、3 excp_sync_num、4 excp_async_num、
-# 5 escape_num、6 scratch_regs_num。
-CG4_ID, CG4_VERSION, CG4_TRAP_NUM, CG4_SYNC_NUM, CG4_ASYNC_NUM, \
-    CG4_ESCAPE_NUM, CG4_SCRATCH_NUM = 0, 1, 2, 3, 4, 5, 6
-# cg7（§3.8）：每 4 个 rc 一个空间块：desc/start/size/attr。
-CG7_DESC, CG7_START, CG7_SIZE, CG7_ATTR = 0, 1, 2, 3
+# cg4（spec/DADAO-12 §3.5）：**同步异常现场**。rc0–rc3 入口记录（HW/RO，进入时写入）、
+# rc4 cause id / rc5 cause info（HW）；rc6 及以上保留（访问 ⇒ CFXREG）。
+CG4_PREV_MODE, CG4_PREV_CFX, CG4_PREV_IP, CG4_PREV_INTR_MASK, \
+    CG4_CAUSE_ID, CG4_CAUSE_INFO = 0, 1, 2, 3, 4, 5
+# cg5（§3.6）：**出口意图**。rc0–rc3 = escape run mode / cfx code / ip / intr mask
+# （HW/RW：进入时按入口记录复制、软件可改、`escape` 只认这一份）；rc4 及以上保留。
+CG5_ESC_RUN_MODE, CG5_ESC_CFX_CODE, CG5_ESC_IP, CG5_ESC_INTR_MASK = 0, 1, 2, 3
+# cg6（§3.7）：内部空间描述，每 4 个 rc 一个空间块（共 16 块、全部只读）。
+CG6_DESC, CG6_START, CG6_SIZE, CG6_ATTR = 0, 1, 2, 3
+# cg7（§3.8）：配置与计数 rc0–rc6（HW/RO：id / version / trap_num / sync_num /
+# async_num / escape_num / scratch_regs_num）；rc7–rc47 保留；rc48–rc63 为暂存区，
+# 窗口 = 最高 N 个 rc（N = rc6，范围 2..16，从 rc63 向下），窗口外 ⇒ CFXREG。
+CG7_ID, CG7_VERSION, CG7_TRAP_NUM, CG7_SYNC_NUM, CG7_ASYNC_NUM, \
+    CG7_ESCAPE_NUM, CG7_SCRATCH_NUM = 0, 1, 2, 3, 4, 5, 6
+CG7_SCRATCH_MIN, CG7_SCRATCH_MAX = 2, 16
 
 SYNC_MASK_POWER = 0xFFFF_FFFF_FFFF_FFF7
 SYNC_MASK_HMON = 0x7FFF_FFFF_FFFF_FFF7
@@ -326,7 +335,7 @@ def _sext(value, bits):
 
 
 class Cfx:
-    """单个已实现 cfx 的寄存器面（cg3/cg4/cg5/cg7/cg15/cg16，Tiny 只实现 hmon/power）。
+    """单个已实现 cfx 的寄存器面（cg3/cg4/cg5/cg6/cg7/cg15/cg16；Tiny 只实现 hmon/power）。
 
     `cfx_hart` 的 cg8 计数面（hart_id/cycle/insn）与 `cfx_pmem` 的 cg15 DMA 引擎面
     不在本模型范围；对它们的访问走通用分支 ⇒ `CFXREG`（与 Tiny 不实现这两个 cfx 一致）。
@@ -340,12 +349,16 @@ class Cfx:
         self.cg3[12] = MASK64           # cg 级授权位图（bit3 硬件固定 1）
         self.cg3[CG3_SWITCH] = switch_mode
         self.cg3[CG3_VECTOR] = vector
-        self.cg4 = [0] * 7
-        # cg5 入口记录（rc0–rc5）复位 0；出口意图 rc8–rc10 复位 0、rc11 全 1
-        # （fail-safe：默认屏蔽所有异步源，§3.6）。
-        self.cg5 = [0] * 12
+        # cg4 同步异常现场（§3.5）：rc0–rc5 复位 0；cg5 出口意图（§3.6）：
+        # rc0–rc2 复位 0、rc3 复位全 1（fail-safe：默认屏蔽所有异步源）。
+        self.cg4 = [0] * 6
+        self.cg5 = [0] * 4
         self.cg5[CG5_ESC_INTR_MASK] = MASK64
+        # cg6 空间描述（§3.7，只读）与 cg7 配置/计数（§3.8）：计数复位 0、
+        # scratch_regs_num 复位 2；scratch 槽复位值未定义，模型取 0。
+        self.cg6 = [0] * 64
         self.cg7 = [0] * 64
+        self.cg7[CG7_SCRATCH_NUM] = 2
         # cg15（ADR-0064 D5/D6）：cfx_hart 持有异步入口记录/捕获缓冲；cfx0–cfx3
         # 只有 rc3 = 本模式异步来源掩码（复位全 1）。None = 该 cfx 不实现 cg15
         # （访问 ⇒ CFXREG；cfx_pmem 的 cg15 DMA 引擎面不在本模型范围）。
@@ -365,15 +378,15 @@ class Cfx:
         self.timer_armed = False
 
     def set_space(self, block, desc, start, size, attr):
-        self.cg7[4 * block + CG7_DESC] = desc
-        self.cg7[4 * block + CG7_START] = start
-        self.cg7[4 * block + CG7_SIZE] = size
-        self.cg7[4 * block + CG7_ATTR] = attr
+        self.cg6[4 * block + CG6_DESC] = desc
+        self.cg6[4 * block + CG6_START] = start
+        self.cg6[4 * block + CG6_SIZE] = size
+        self.cg6[4 * block + CG6_ATTR] = attr
 
     def access(self, cg, rc, write, value=0):
         """cfx_read/cfx_write：存在性/读写权限 ⇒ CFXREG（spec/Kaiwa §3 表）。"""
         # cg3（§3.4）：rc0–3 同步来源 mask、rc12 cg 级授权位图、rc14 切模式、rc15 向量；
-        # rc4–rc11/rc13 保留（访问 ⇒ CFXREG）。
+        # rc4–rc11 与 rc13 保留（访问 ⇒ CFXREG）。
         if cg == 3 and (0 <= rc <= 3 or rc in (12, CG3_SWITCH, CG3_VECTOR)):
             if write and rc == 12:       # cg 级授权位图：bit3 硬件固定 1
                 self.cg3[rc] = (value | (1 << 3)) & MASK64
@@ -439,17 +452,14 @@ class Cfx:
                     self.cg16[CG16_PENDING] &= \
                         ~(value & CG16_SUBEVENT0) & MASK64
                 return 0
-        if cg == 4 and 0 <= rc <= 6:
+        # cg4（§3.5）：同步异常现场 rc0–rc5 只由硬件写（软件写 ⇒ CFXREG）；rc6+ 保留。
+        if cg == 4 and 0 <= rc <= 5:
             if write:
                 raise Fault("CfxReg", info=0)
             return self.cg4[rc]
-        # cg5（§3.6）：rc0–rc5 只由硬件写（软件写 ⇒ CFXREG），rc8–rc11 出口意图 RW；
-        # rc6/rc7 及其余 rc 保留（访问 ⇒ CFXREG）。
-        if cg == 5 and (0 <= rc <= 5 or 8 <= rc <= 11):
-            if rc <= 5:
-                if write:
-                    raise Fault("CfxReg", info=0)
-                return self.cg5[rc]
+        # cg5（§3.6）：出口意图 rc0–rc3 为 HW/RW（软件可改，宽度按字段截断）；
+        # rc4 及以上保留（访问 ⇒ CFXREG）。
+        if cg == 5 and 0 <= rc <= 3:
             if write:
                 if rc == CG5_ESC_RUN_MODE:
                     self.cg5[rc] = value & 0x3
@@ -457,13 +467,28 @@ class Cfx:
                     self.cg5[rc] = value & 0x3F
                 elif rc == CG5_ESC_IP:
                     self.cg5[rc] = value & MASK48 & ~0x3
-                else:                     # rc11：整 64 位
+                else:                     # rc3：整 64 位
                     self.cg5[rc] = value & MASK64
             return self.cg5[rc]
-        if cg == 7 and 0 <= rc <= 63:
+        # cg6（§3.7）：内部空间描述全部只读，写 ⇒ CFXREG。
+        if cg == 6 and 0 <= rc <= 63:
             if write:
                 raise Fault("CfxReg", info=0)
-            return self.cg7[rc]
+            return self.cg6[rc]
+        # cg7（§3.8）：rc0–rc6 配置/计数只由硬件写；rc7–rc47 保留；rc48–rc63 为
+        # scratch，窗口 = 最高 N 个 rc（N = rc6，2..16），窗口外访问 ⇒ CFXREG。
+        if cg == 7:
+            if 0 <= rc <= CG7_SCRATCH_NUM:
+                if write:
+                    raise Fault("CfxReg", info=0)
+                return self.cg7[rc]
+            scratch_n = self.cg7[CG7_SCRATCH_NUM]
+            if CG7_SCRATCH_MIN <= scratch_n <= CG7_SCRATCH_MAX and \
+                    rc >= 64 - scratch_n:
+                if write:
+                    self.cg7[rc] = value & MASK64
+                return self.cg7[rc]
+            raise Fault("CfxReg", info=0)
         raise Fault("CfxReg", info=0)
 
 
@@ -514,18 +539,20 @@ class Machine:
         hmon_base = profile["hmon_base"]
         self.cfx[3] = Cfx(3, hmon_base, MODE_HYPV, SYNC_MASK_HMON)
         self.cfx[3].set_space(0, 0b00011, 0x3FF_0000_0000, 0x1_0000, 0b111)
-        # 启动链 power → hmon：hmon 帧留下 CFXTRAP、prev_mode=hypv、prev_cfx=power，
-        # 出口意图 rc8–rc11 按入口记录复制（rc11 = 进入前 hmon 掩码快照）。
-        h = self.cfx[3].cg5
-        h[CG5_PREV_MODE] = MODE_HYPV
-        h[CG5_PREV_CFX] = 63
-        h[CG5_PREV_IP] = 0
-        h[CG5_PREV_INTR_MASK] = self.cfx[3].cg15[CG15_ASYNC_INTR_MASK]
-        h[CG5_CAUSE_ID] = 1 << CAUSE_BIT["CfxTrap"]
-        h[CG5_CAUSE_INFO] = 0x30001       # power stub 的 boot_magic（spec/Kaiwu §6.2）
-        h[CG5_ESC_RUN_MODE] = h[CG5_PREV_MODE]
-        h[CG5_ESC_CFX_CODE] = h[CG5_PREV_CFX]
-        h[CG5_ESC_IP] = h[CG5_PREV_IP]
+        # 启动链 power → hmon：hmon 的**同步异常现场**（cg4）留 CFXTRAP、prev_mode=hypv、
+        # prev_cfx=power；**出口意图**（cg5 rc0–rc3）按入口记录复制（rc3 = 进入前
+        # hmon 异步掩码快照）。
+        h = self.cfx[3].cg4
+        h[CG4_PREV_MODE] = MODE_HYPV
+        h[CG4_PREV_CFX] = 63
+        h[CG4_PREV_IP] = 0
+        h[CG4_PREV_INTR_MASK] = self.cfx[3].cg15[CG15_ASYNC_INTR_MASK]
+        h[CG4_CAUSE_ID] = 1 << CAUSE_BIT["CfxTrap"]
+        h[CG4_CAUSE_INFO] = 0x30001       # power stub 的 boot_magic（spec/Kaiwu §6.2）
+        e = self.cfx[3].cg5
+        e[CG5_ESC_RUN_MODE] = h[CG4_PREV_MODE]
+        e[CG5_ESC_CFX_CODE] = h[CG4_PREV_CFX]
+        e[CG5_ESC_IP] = h[CG4_PREV_IP]
         self.cfx[63] = Cfx(63, profile["bootrom_base"], MODE_HYPV, SYNC_MASK_POWER)
         borom_off = (profile["bootrom_base"] & ((1 << 42) - 1))
         self.cfx[63].set_space(0, 0b00101, borom_off,
@@ -761,8 +788,9 @@ class Machine:
         cfx = self.cfx.get(target)
         if cfx is None:
             raise ExecError("exception target cfx %r not implemented" % (target,))
-        # §3.6/§5.2 步骤 4：入口记录 = 异常前运行模式、cfx、ip、当前模式 monitor 的
-        # `cg15 rc3` 快照；`rc8`–`rc11` 是硬件复制的出口意图（软件随后可改）。
+        # §3.5/§5.2 步骤 4：入口记录（cg4 rc0–rc5）= 异常前运行模式、cfx、ip、当前模式
+        # monitor 的 `cg15 rc3` 快照、cause id/info；出口意图（cg5 rc0–rc3）是 cg4
+        # rc0–rc3 的硬件副本（软件随后可改）。
         mon_ha = MODE_MONITOR.get(self.mode, 3)
         mon = self.cfx.get(mon_ha)
         if mon is None or mon.cg15 is None:
@@ -770,24 +798,24 @@ class Machine:
                             "not implemented" % (mon_ha, self.mode))
         prev_mask = mon.cg15[CG15_ASYNC_INTR_MASK] & MASK64
         onehot = 1 << CAUSE_BIT[cause]
-        cfx.cg5[CG5_PREV_MODE] = self.mode
-        cfx.cg5[CG5_PREV_CFX] = self.cfx_code
-        cfx.cg5[CG5_PREV_IP] = cause_ip & MASK64
-        cfx.cg5[CG5_PREV_INTR_MASK] = prev_mask
+        cfx.cg4[CG4_PREV_MODE] = self.mode
+        cfx.cg4[CG4_PREV_CFX] = self.cfx_code
+        cfx.cg4[CG4_PREV_IP] = cause_ip & MASK64
+        cfx.cg4[CG4_PREV_INTR_MASK] = prev_mask
         # ADR-0062 D2/D3：`CFXMEM`/`CFXPERM` 都只置低位那一位，不再叠加任何子原因
-        # （`[57] NONPTW` / `[39] NCFXPERM` 已删除）；`cause_info` 口径见 §3.6 / ADR D4。
-        cfx.cg5[CG5_CAUSE_ID] = onehot & MASK64
-        cfx.cg5[CG5_CAUSE_INFO] = info & MASK64
-        cfx.cg5[CG5_ESC_RUN_MODE] = cfx.cg5[CG5_PREV_MODE]
-        cfx.cg5[CG5_ESC_CFX_CODE] = cfx.cg5[CG5_PREV_CFX]
-        cfx.cg5[CG5_ESC_IP] = cfx.cg5[CG5_PREV_IP]
+        # （`[57] NONPTW` / `[39] NCFXPERM` 已删除）；`cause_info` 口径见 §3.5 / ADR D4。
+        cfx.cg4[CG4_CAUSE_ID] = onehot & MASK64
+        cfx.cg4[CG4_CAUSE_INFO] = info & MASK64
+        cfx.cg5[CG5_ESC_RUN_MODE] = cfx.cg4[CG4_PREV_MODE]
+        cfx.cg5[CG5_ESC_CFX_CODE] = cfx.cg4[CG4_PREV_CFX]
+        cfx.cg5[CG5_ESC_IP] = cfx.cg4[CG4_PREV_IP]
         cfx.cg5[CG5_ESC_INTR_MASK] = prev_mask
         if cause == "CfxTrap":
-            cfx.cg4[CG4_TRAP_NUM] += 1
+            cfx.cg7[CG7_TRAP_NUM] += 1
         else:
-            cfx.cg4[CG4_SYNC_NUM] += 1
+            cfx.cg7[CG7_SYNC_NUM] += 1
         # ADR-0061 D5：`trap`/`escape` 不保存、不恢复来源掩码（策略不是现场）；
-        # `trap` 只把进入前值抄入出口意图 rc11。
+        # `trap` 只把进入前值抄入出口意图 rc3。
         self.mode = cfx.cg3[CG3_SWITCH]
         self.cfx_code = target
         self.ip = cfx.cg3[CG3_VECTOR] & MASK64
@@ -798,11 +826,11 @@ class Machine:
         """escape 的步骤 0（目标合法性）与步骤 1–3（spec/DADAO-12 §5.1/§5.3）。
 
         `imms18 != 0` / 保留 cfxha 的 ILLI 在 operation 里先判。这里只认当前 cfx 的
-        **出口意图** `cg5 rc8`–`rc11`：`cfxha != 当前 cfx` ⇒ 当前 cfx 的 `CFXESC`；
+        **出口意图** `cg5 rc0`–`rc3`：`cfxha != 当前 cfx` ⇒ 当前 cfx 的 `CFXESC`；
         目标运行模式不得高于当前模式、目标 cfx 必须已实现、目标模式必须有对应 monitor，
-        否则在切换任何状态之前报 `CFXESC`。不设帧有效位（`cg5 rc4 == 0` 也可返回），
-        重复 `escape` 由软件负责。成功后 `escape_num` +1，跳 `rc10`，并把 `rc11`
-        **整字**写入目标模式 monitor 的 `cg15 rc3`（与切模式/切 cfx/跳转原子完成）。
+        否则在切换任何状态之前报 `CFXESC`。不设帧有效位（`cg5 rc4` 为保留位、不参与
+        返回判定），重复 `escape` 由软件负责。成功后 `escape_num` +1，跳 `rc2`，并把
+        `rc3` **整字**写入目标模式 monitor 的 `cg15 rc3`（与切模式/切 cfx/跳转原子完成）。
         """
         cur = self.cfx.get(self.cfx_code)
         if cur is None:
@@ -819,9 +847,9 @@ class Machine:
         mon = self.cfx.get(mon_ha)
         if mon is None or mon.cg15 is None:  # 目标模式没有对应 monitor（如 jail→jmon）
             raise Fault("CfxEsc", cause_ip=self.ip)
-        # 步骤 1–3：恢复运行模式与当前 cfx（rc8/rc9）、escape_num++、跳 rc10、
-        # rc11 整字恢复目标模式 monitor 的 cg15 rc3（策略快照由软件写回）。
-        cur.cg4[CG4_ESCAPE_NUM] += 1
+        # 步骤 1–3：恢复运行模式与当前 cfx（rc0/rc1）、escape_num++、跳 rc2、
+        # rc3 整字恢复目标模式 monitor 的 cg15 rc3（策略快照由软件写回）。
+        cur.cg7[CG7_ESCAPE_NUM] += 1
         self.mode = target_mode
         self.cfx_code = target_cfx
         self.ip = cur.cg5[CG5_ESC_IP] & MASK48 & ~0x3
@@ -974,8 +1002,8 @@ class Machine:
         `excp_async_num` **每次进入 +1**（与源个数无关）。**每次进入整体覆盖**
         `cg15 rc0`–`rc4`（不因 `src_frame != 0` 拒绝，无 frame_valid/活动期）。
         **进入不清源 pending、也不改 `cg15 rc5`**：只有源 `cg16 rc18` 的 W1C 才清。
-        写入集合 = `cg15 rc0`–`rc4` + hart 自己的 `cg5 rc8`–`rc11`；**不写** hart
-        `cg5 rc0`–`rc3`（入口记录在 `cg15`，§4.7/§5.4）。
+        写入集合 = `cg15 rc0`–`rc4` + hart 自己的 `cg5 rc0`–`rc3`；**不写** hart
+        `cg4`（入口记录在 `cg15`，§4.7/§5.4）。
 
         本 profile 无 `cfx_hart` 行（Tiny 不实现，且 TIMER 源即本 cfx）⇒ 没有异步源，
         返回 False（不进入）。
@@ -995,7 +1023,7 @@ class Machine:
         hart.cg15[CG15_PREV_CFX] = self.cfx_code & 0x3F
         hart.cg15[CG15_PREV_IP] = prev_ip
         hart.cg15[CG15_PREV_INTR_MASK] = temp_mask
-        # 出口意图在 hart 自己的 cg5 rc8–rc11（入口记录不写 cg5 rc0–rc3）。
+        # 出口意图在 hart 自己的 cg5 rc0–rc3（入口记录在 cg15，不写 hart cg4）。
         hart.cg5[CG5_ESC_RUN_MODE] = self.mode & 0x3
         hart.cg5[CG5_ESC_CFX_CODE] = self.cfx_code & 0x3F
         hart.cg5[CG5_ESC_IP] = prev_ip
@@ -1003,7 +1031,7 @@ class Machine:
         self.mode = hart.cg15[CG15_SWITCH] & 0x3      # 取 rc14（RW，复位 2 = supv）
         self.cfx_code = CFX_HART
         self.ip = hart.cg15[CG15_VECTOR] & MASK48
-        hart.cg4[CG4_ASYNC_NUM] += 1
+        hart.cg7[CG7_ASYNC_NUM] += 1
         self.reservation = None                       # 进入清本 hart 保留标记
         self.jumped = True
         return True
@@ -1141,7 +1169,7 @@ class Machine:
         入口态给的是**逻辑** RA 视图（`ra0` + `ra1..ra63`）⇒ 基准归 0 后按映射
         落到物理槽（环形布局相对基准等价，入口基准本身不影响后续语义）。
 
-        `cfx_regs[cfxha]`（`m17-idl-025`）seed 该 cfx 的 `cg4 rc0–rc6` 与
+        `cfx_regs[cfxha]`（`m17-idl-025`）seed 该 cfx 的 `cg7 rc0–rc6` 与
         `cg15 rc3`（async_mask）：启动链已执行过的 trap/escape 等计数必须在
         IDL 初态里可见，否则 trace 从 0 起会与 QEMU 入口观测不一致。**只做初态
         seed**；运行期继续由执行器语义自行累加，比较器不读 QEMU 值。
@@ -1166,13 +1194,19 @@ class Machine:
             cfx = self.cfx.get(int(key))
             if cfx is None:
                 continue
-            cfx.cg4[CG4_ID] = regs["id"] & MASK64
-            cfx.cg4[CG4_VERSION] = regs["ver"] & MASK64
-            cfx.cg4[CG4_TRAP_NUM] = regs["trap_num"] & MASK64
-            cfx.cg4[CG4_SYNC_NUM] = regs["sync_num"] & MASK64
-            cfx.cg4[CG4_ASYNC_NUM] = regs["async_num"] & MASK64
-            cfx.cg4[CG4_ESCAPE_NUM] = regs["escape_num"] & MASK64
-            cfx.cg4[CG4_SCRATCH_NUM] = regs["scratch_num"] & MASK64
+            cfx.cg7[CG7_ID] = regs["id"] & MASK64
+            cfx.cg7[CG7_VERSION] = regs["ver"] & MASK64
+            cfx.cg7[CG7_TRAP_NUM] = regs["trap_num"] & MASK64
+            cfx.cg7[CG7_SYNC_NUM] = regs["sync_num"] & MASK64
+            cfx.cg7[CG7_ASYNC_NUM] = regs["async_num"] & MASK64
+            cfx.cg7[CG7_ESCAPE_NUM] = regs["escape_num"] & MASK64
+            scratch_n = regs["scratch_num"] & MASK64
+            if not (CG7_SCRATCH_MIN <= scratch_n <= CG7_SCRATCH_MAX):
+                raise ExecError(
+                    "cfx %d scratch_regs_num %d outside %d..%d（QEMU 观测面）"
+                    % (int(key), scratch_n, CG7_SCRATCH_MIN,
+                       CG7_SCRATCH_MAX))
+            cfx.cg7[CG7_SCRATCH_NUM] = scratch_n
             if cfx.cg15 is not None:
                 cfx.cg15[CG15_ASYNC_INTR_MASK] = regs["async_mask"] & MASK64
 
@@ -3021,12 +3055,12 @@ def self_test():
     m3.take_exception("Malign", m3.ip, 0xFFFF_FF01_5804)
     eq("excp_vector", m3.ip, 0x0FFF_0000_0000)
     eq("excp_cfx", m3.cfx_code, 3)
-    eq("excp_prev_cfx", m3.cfx[3].cg5[CG5_PREV_CFX], 63)
-    eq("excp_cause_onehot", m3.cfx[3].cg5[CG5_CAUSE_ID] & 0xFFFF,
+    eq("excp_prev_cfx", m3.cfx[3].cg4[CG4_PREV_CFX], 63)
+    eq("excp_cause_onehot", m3.cfx[3].cg4[CG4_CAUSE_ID] & 0xFFFF,
        1 << CAUSE_BIT["Malign"])
-    eq("excp_prev_ip", m3.cfx[3].cg5[CG5_PREV_IP], 0xFFFF_FF01_0100)
+    eq("excp_prev_ip", m3.cfx[3].cg4[CG4_PREV_IP], 0xFFFF_FF01_0100)
     eq("excp_prev_intr_mask",
-       m3.cfx[3].cg5[CG5_PREV_INTR_MASK], MASK64)
+       m3.cfx[3].cg4[CG4_PREV_INTR_MASK], MASK64)
 
     # 6. semihosting：SYS_WRITEC + SYS_EXIT
     m4 = _mk_machine()
@@ -3055,32 +3089,84 @@ def self_test():
     eq("semihost_write_unavailable",
        (m5.get("rd", 8), m5.rd8_defined, len(m5.output)), (16, True, 0))
 
-    # 8. cg5/cg15/cg16/cg3 槽位、权限与复位（spec/DADAO-12 §3.4/§3.6/§4.7/§4.9）
+    # 8. cg3/cg4/cg5/cg6/cg7/cg15/cg16 槽位、权限与复位
+    #    （spec/DADAO-12 §3.4/§3.5/§3.6/§3.7/§3.8/§4.7/§4.9）
     CAUSE_IP6 = 0xFFFF_FF01_0200
-    c5 = Cfx(3, 0x0FFF_0000_0000, MODE_HYPV, MASK64)
-    eq("cg5_reset_entry", [c5.cg5[i] for i in range(6)], [0] * 6)
-    eq("cg5_reset_exit", [c5.cg5[i] for i in range(8, 12)],
-       [0, 0, 0, MASK64])
+    c45 = Cfx(3, 0x0FFF_0000_0000, MODE_HYPV, MASK64)
+    eq("cg4_reset_entry", [c45.cg4[i] for i in range(6)], [0] * 6)
+    eq("cg5_reset_exit", [c45.cg5[i] for i in range(4)], [0, 0, 0, MASK64])
     for rc in range(6):                   # 入口记录 + cause 字段：软件写 ⇒ CFXREG
         try:
-            c5.access(5, rc, True, 0x5A)
-            eq("cg5_hw_ro_%d" % rc, "no-fault", "CfxReg")
+            c45.access(4, rc, True, 0x5A)
+            eq("cg4_hw_ro_%d" % rc, "no-fault", "CfxReg")
         except Fault as exc:
-            eq("cg5_hw_ro_%d" % rc, exc.cause, "CfxReg")
-    for rc in (6, 7, 12, 63):             # rc6/rc7 及其余保留
+            eq("cg4_hw_ro_%d" % rc, exc.cause, "CfxReg")
+    for rc in (6, 7, 63):                 # rc6 及以上保留
         try:
-            c5.access(5, rc, True, 0)
-            eq("cg5_reserved_%d" % rc, "no-fault", "CfxReg")
+            c45.access(4, rc, True, 0)
+            eq("cg4_reserved_%d" % rc, "no-fault", "CfxReg")
         except Fault as exc:
-            eq("cg5_reserved_%d" % rc, exc.cause, "CfxReg")
-    c5.access(5, CG5_ESC_RUN_MODE, True, 0xFF)
-    c5.access(5, CG5_ESC_CFX_CODE, True, 0xFF)
-    c5.access(5, CG5_ESC_IP, True, 0xFFFF_FFFF_FFFF_FFFF)
-    c5.access(5, CG5_ESC_INTR_MASK, True, 0x1234_5678_9ABC_DEF0)
+            eq("cg4_reserved_%d" % rc, exc.cause, "CfxReg")
+    c45.access(5, CG5_ESC_RUN_MODE, True, 0xFF)
+    c45.access(5, CG5_ESC_CFX_CODE, True, 0xFF)
+    c45.access(5, CG5_ESC_IP, True, 0xFFFF_FFFF_FFFF_FFFF)
+    c45.access(5, CG5_ESC_INTR_MASK, True, 0x1234_5678_9ABC_DEF0)
     eq("cg5_exit_write_mask",
-       [c5.access(5, rc, False) for rc in
+       [c45.access(5, rc, False) for rc in
         (CG5_ESC_RUN_MODE, CG5_ESC_CFX_CODE, CG5_ESC_IP, CG5_ESC_INTR_MASK)],
        [0x3, 0x3F, MASK48 & ~0x3, 0x1234_5678_9ABC_DEF0])
+    for rc in (4, 5, 6, 63):              # rc4 及以上保留 ⇒ CFXREG（读写同判）
+        try:
+            c45.access(5, rc, True, 0)
+            eq("cg5_reserved_write_%d" % rc, "no-fault", "CfxReg")
+        except Fault as exc:
+            eq("cg5_reserved_write_%d" % rc, exc.cause, "CfxReg")
+        try:
+            c45.access(5, rc, False)
+            eq("cg5_reserved_read_%d" % rc, "no-fault", "CfxReg")
+        except Fault as exc:
+            eq("cg5_reserved_read_%d" % rc, exc.cause, "CfxReg")
+
+    # cg6 空间描述（只读）与 cg7 配置/计数 + scratch 窗口（§3.7/§3.8）。
+    c6 = Cfx(3, 0x0FFF_0000_0000, MODE_HYPV, MASK64)
+    c6.set_space(0, 0b00011, 0x3FF_0000_0000, 0x1_0000, 0b111)
+    eq("cg6_space_block0", [c6.access(6, rc, False) for rc in range(4)],
+       [0b00011, 0x3FF_0000_0000, 0x1_0000, 0b111])
+    try:
+        c6.access(6, 0, True, 0)
+        eq("cg6_ro", "no-fault", "CfxReg")
+    except Fault as exc:
+        eq("cg6_ro", exc.cause, "CfxReg")
+    eq("cg7_reset_config",
+       [c6.access(7, rc, False) for rc in range(7)], [0] * 6 + [2])
+    for rc in range(7):                   # 配置/计数只由硬件写 ⇒ CFXREG
+        try:
+            c6.access(7, rc, True, 0x5A)
+            eq("cg7_hw_ro_%d" % rc, "no-fault", "CfxReg")
+        except Fault as exc:
+            eq("cg7_hw_ro_%d" % rc, exc.cause, "CfxReg")
+    # 默认 N = 2：窗口 rc62–63 为 scratch（RW），rc48–61 未分配 ⇒ CFXREG。
+    eq("cg7_scratch_window_n2", [c6.access(7, rc, False) for rc in (62, 63)],
+       [0, 0])
+    c6.access(7, 63, True, 0x1234)
+    eq("cg7_scratch_rw", c6.access(7, 63, False), 0x1234)
+    for rc in (7, 47, 48, 61):
+        try:
+            c6.access(7, rc, True, 0)
+            eq("cg7_outside_window_%d" % rc, "no-fault", "CfxReg")
+        except Fault as exc:
+            eq("cg7_outside_window_%d" % rc, exc.cause, "CfxReg")
+    # N = 4（QEMU 观测面当前值）：窗口下移到 rc60–63，rc59 归未分配。
+    c6.cg7[CG7_SCRATCH_NUM] = 4
+    c6.access(7, 60, True, 0xA5)
+    eq("cg7_scratch_window_n4", c6.access(7, 60, False), 0xA5)
+    try:
+        c6.access(7, 59, True, 0)
+        eq("cg7_window_n4_rc59", "no-fault", "CfxReg")
+    except Fault as exc:
+        eq("cg7_window_n4_rc59", exc.cause, "CfxReg")
+    c6.cg7[CG7_SCRATCH_NUM] = 2
+
 
     # cg15/cg16 槽位与复位（spec/DADAO-12 §4.7/§4.9；ADR-0064 D1–D6）
     ch = Cfx(CFX_HART, 0x0FFF_0000_1000, MODE_SUPV, MASK64)
@@ -3187,7 +3273,7 @@ def self_test():
     c3 = Cfx(3, 0x0FFF_0000_0000, MODE_HYPV, MASK64)
     eq("cg3_reset_switch_vector", (c3.cg3[CG3_SWITCH], c3.cg3[CG3_VECTOR]),
        (MODE_HYPV, 0x0FFF_0000_0000))
-    for rc in (4, 5, 6, 7, 8, 9, 10, 11, 13):   # 旧 rc8/rc10 与其余 ⇒ CFXREG
+    for rc in (4, 5, 6, 7, 8, 9, 10, 11, 13):   # cg3 rc4–rc11/rc13 ⇒ CFXREG
         try:
             c3.access(3, rc, True, 0)
             eq("cg3_reserved_%d" % rc, "no-fault", "CfxReg")
@@ -3199,30 +3285,31 @@ def self_test():
        (c3.cg3[CG3_SWITCH], c3.cg3[CG3_VECTOR]),
        (MODE_HYPV, 0x0FFF_0000_0004))
 
-    # 8b. 同步进入的写入集合：cg5 rc0–rc5 + rc8–rc11（rc8–rc11 = 入口记录副本；
-    #     rc3/rc11 = 当前模式 monitor 的 cg15 rc3 快照）。
+    # 8b. 同步进入的写入集合：cg4 rc0–rc5（入口记录 + cause）+ cg5 rc0–rc3
+    #     （出口意图 = 入口记录副本；rc3 = 当前模式 monitor 的 cg15 rc3 快照）。
     ms = _mk_machine()
     ms.cfx_code = 63
     ms.mode = MODE_HYPV
     ms.ip = CAUSE_IP6
     ms.cfx[3].cg15[CG15_ASYNC_INTR_MASK] = 0x0F0F_0F0F_0F0F_0F0F
     ms.take_exception("Malign", CAUSE_IP6, 0x1234)
-    hs = ms.cfx[3].cg5
+    hs = ms.cfx[3]
     eq("sync_entry_record",
-       [hs[i] for i in range(6)],
+       [hs.cg4[i] for i in range(6)],
        [MODE_HYPV, 63, CAUSE_IP6, 0x0F0F_0F0F_0F0F_0F0F,
         1 << CAUSE_BIT["Malign"], 0x1234])
     eq("sync_exit_intent",
-       [hs[i] for i in range(8, 12)],
+       [hs.cg5[i] for i in range(4)],
        [MODE_HYPV, 63, CAUSE_IP6, 0x0F0F_0F0F_0F0F_0F0F])
+    eq("sync_counters", (hs.cg7[CG7_TRAP_NUM], hs.cg7[CG7_SYNC_NUM]), (0, 1))
 
-    # 8c. escape 五类判据 + rc11 整字 + escape_num（§5.1/§5.3）。
+    # 8c. escape 五类判据 + rc3 整字 + escape_num（§5.1/§5.3）。
     me = _mk_machine()
     me.cfx_code = 3
     me.mode = MODE_HYPV
     me.ip = 0xFFFF_FF01_0100
     he = me.cfx[3]
-    he.cg5[CG5_CAUSE_ID] = 0            # 不设帧有效位：cause_id == 0 也可返回
+    he.cg4[CG4_CAUSE_ID] = 0            # 不设帧有效位：cause_id == 0 也可返回
     he.cg5[CG5_ESC_RUN_MODE] = MODE_HYPV
     he.cg5[CG5_ESC_CFX_CODE] = 63
     he.cg5[CG5_ESC_IP] = CAUSE_IP6
@@ -3231,9 +3318,9 @@ def self_test():
     _op_escape(me, me.dec.decode(0x7E0C0000))       # escape cfx_hmon（imms18 = 0）
     eq("escape_return_ip", me.ip, CAUSE_IP6)
     eq("escape_return_state", (me.mode, me.cfx_code), (MODE_HYPV, 63))
-    eq("escape_rc11_whole_word", he.cg15[CG15_ASYNC_INTR_MASK],
+    eq("escape_intr_mask_whole_word", he.cg15[CG15_ASYNC_INTR_MASK],
        0x1111_2222_3333_4444)
-    eq("escape_num_inc", he.cg4[CG4_ESCAPE_NUM], 1)
+    eq("escape_num_inc", he.cg7[CG7_ESCAPE_NUM], 1)
 
     mc = _mk_machine()
     mc.cfx_code = 3
@@ -3250,7 +3337,7 @@ def self_test():
         except Fault as exc:
             eq(name, exc.cause, "Illegal")
     eq("escape_illi_keeps_state",
-       (mc.ip, mc.mode, mc.cfx_code, hc.cg4[CG4_ESCAPE_NUM]),
+       (mc.ip, mc.mode, mc.cfx_code, hc.cg7[CG7_ESCAPE_NUM]),
        (0xFFFF_FF01_0100, MODE_HYPV, 3, 0))
 
     # 目标 cfx 必须是当前 cfx（否则当前 cfx 的 CFXESC，且不改任何状态）。
@@ -3284,7 +3371,7 @@ def self_test():
             eq(name, exc.cause, "CfxEsc")
         eq(name + "_keeps_state",
            (mm.ip, mm.mode, mm.cfx_code, hh.cg15[CG15_ASYNC_INTR_MASK],
-            hh.cg4[CG4_ESCAPE_NUM]),
+            hh.cg7[CG7_ESCAPE_NUM]),
            (0xFFFF_FF01_0100, mode, 3, 0xA5, 0))
 
     _escape_fault("escape_no_privilege_elevation",
@@ -3296,7 +3383,7 @@ def self_test():
     _escape_fault("escape_target_mode_no_monitor",
                   lambda mm, hh: hh.cg5.__setitem__(CG5_ESC_RUN_MODE, MODE_JAIL))
 
-    # 8d. 异步帧返回：当前 cfx = cfx_hart，共用同一出口（rc8–rc11 → supv/smon）。
+    # 8d. 异步帧返回：当前 cfx = cfx_hart，共用同一出口（cg5 rc0–rc3 → supv/smon）。
     mh = _mk_machine()
     hart2 = Cfx(CFX_HART, 0x0FFF_0000_2000, MODE_SUPV, MASK64)
     smon = Cfx(2, 0x0FFF_0000_3000, MODE_SUPV, MASK64)
@@ -3313,7 +3400,7 @@ def self_test():
     _op_escape(mh, mh.dec.decode(0x7E3C0000))       # escape cfx_hart
     eq("async_escape_return",
        (mh.ip, mh.mode, mh.cfx_code,
-        smon.cg15[CG15_ASYNC_INTR_MASK], hart2.cg4[CG4_ESCAPE_NUM]),
+        smon.cg15[CG15_ASYNC_INTR_MASK], hart2.cg7[CG7_ESCAPE_NUM]),
        (CAUSE_IP6, MODE_SUPV, 3, 0xABCD_EF01_2345_6789, 1))
 
     # 9. 异步进入（spec/DADAO-12 §5.4；ADR-0064 D4–D6/D9）：源接口在源 cfx 的
@@ -3365,15 +3452,15 @@ def self_test():
     eq("async_entry_record",
        [hart.cg15[i] for i in range(4)],
        [MODE_HYPV, 63, 0xFFFF_FF01_0200, MASK64 & ~ASYNC_SRC_TIMER])
-    eq("async_cg5_entry_not_written", [hart.cg5[i] for i in range(4)],
-       [0, 0, 0, 0])
+    eq("async_cg4_entry_not_written", [hart.cg4[i] for i in range(6)],
+       [0] * 6)
     eq("async_exit_intent",
-       [hart.cg5[i] for i in range(8, 12)],
+       [hart.cg5[i] for i in range(4)],
        [MODE_HYPV, 63, 0xFFFF_FF01_0200, MASK64 & ~ASYNC_SRC_TIMER])
     eq("async_enter_target",
        (ma.mode, ma.cfx_code, ma.ip),
        (MODE_HYPV, CFX_HART, 0x0FFF_0000_1000))
-    eq("async_num_per_entry", hart.cg4[CG4_ASYNC_NUM], 1)
+    eq("async_num_per_entry", hart.cg7[CG7_ASYNC_NUM], 1)
     # ack 才清 pending：W1C bit0；保留位/已清位写 1 为 no-op；ack 读 0。
     hart.access(16, CG16_ACK, True, 0xFFFF_FFFF_FFFF_FFFE)
     eq("async_ack_reserved_ignored",
@@ -3421,13 +3508,13 @@ def self_test():
         hc.cg15[CG15_SRC_PENDING]),
        (CG16_SUBEVENT0, CG16_SUBEVENT0,
         ASYNC_SRC_TIMER | ASYNC_SRC_PMEM))
-    eq("async_multi_num_once", hc.cg4[CG4_ASYNC_NUM], 1)
+    eq("async_multi_num_once", hc.cg7[CG7_ASYNC_NUM], 1)
     hc.access(16, CG16_MASK, True, CG16_SUBEVENT0)   # 只屏蔽 TIMER 源
     mc.cfx_code = CFX_HART
     mc.ip = 0x0FFF_0000_1000
     eq("async_overwrite_entry", mc.async_entry(), True)
     eq("async_overwrite_frame", hc.cg15[CG15_SRC_FRAME], ASYNC_SRC_PMEM)
-    eq("async_overwrite_num", hc.cg4[CG4_ASYNC_NUM], 2)
+    eq("async_overwrite_num", hc.cg7[CG7_ASYNC_NUM], 2)
 
     # 9d. TIMER 源还要求 ENABLE=1：pending 已置位但 ENABLE=0 ⇒ 不进入。
     md, hd, pd, mond = _async_pair(mode=MODE_SUPV, switch=MODE_SUPV)

@@ -16,8 +16,9 @@
     {"entry": <state>, "last": <state>, "qemu_rc": <int>, "guest_out_hex": "…"}
 
 `<state>` = `{ip, mode, cfx, rd[64], rb[64], rf[64], ra[64], cfx_regs}`：
-`cfx_regs[cfxha]` = 该 cfx 的 `cg4 rc0–rc6`（id/version/trap/sync/async/escape/
-scratch）与 `cg15 rc3`（async_mask），取自 dump 里同一条 `CFXnn …` 行
+`cfx_regs[cfxha]` = 该 cfx 的 `cg7 rc0–rc6`（JSON 键 id/ver/trap_num/sync_num/
+async_num/escape_num/scratch_num；`scratch_num` 即寄存器 `scratch_regs_num`）与
+`cg15 rc3`（async_mask），取自 dump 里同一条 `CFXnn …` 行
 （`m17-idl-025`）。实现只读 QEMU 的文本观测面，不解释指令语义。
 """
 from __future__ import annotations
@@ -49,8 +50,9 @@ _CFX_FIELDS = ("id", "ver", "trap_num", "sync_num", "async_num",
 def parse_cfx_regs(line):
     """解析一条 `CFXnn …` 计数/掩码行；返回 `(cfxha, {field: value})` 或 None。
 
-    字段映射：cg4 rc0 id / rc1 ver / rc2 trap_num / rc3 sync_num / rc4 async_num /
-    rc5 escape_num / rc6 scratch_num；cg15 rc3 async_mask（GIM）。
+    字段映射（JSON 键）：cg7 rc0 id / rc1 ver / rc2 trap_num / rc3 sync_num /
+    rc4 async_num / rc5 escape_num / rc6 scratch_num（寄存器 scratch_regs_num）；
+    cg15 rc3 async_mask（GIM）。
     """
     m = _CFX_RE.match(line)
     if m is None:

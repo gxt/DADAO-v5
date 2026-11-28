@@ -367,7 +367,7 @@ sha256 = "8a31e0e8d84db5cee0fb6db122de0e92a1da1a3c50cb769eebdfaf751fc39921"
 id = "escape_ciii_cfx"
 book = "SimRISC-11.idl"
 impl = "_op_escape"
-sha256 = "b81a6e555616861e47fed3557e52fb408867bc93e34c128aa0b01c9a94c392e5"
+sha256 = "b7df44fc95cbaa775b24b204366bfbba47c3c911b44e6e26e8c0b40d33f61f23"
 
 [[op]]
 id = "ext.so_orri_rd"
