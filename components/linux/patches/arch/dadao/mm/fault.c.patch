@@ -1,18 +1,19 @@
 diff --git a/arch/dadao/mm/fault.c b/arch/dadao/mm/fault.c
 new file mode 100644
-index 000000000..f41d9ab98
+index 000000000..898297ab9
 --- /dev/null
 +++ b/arch/dadao/mm/fault.c
-@@ -0,0 +1,1142 @@
+@@ -0,0 +1,1131 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO demand paging: the page-table fault channel (K3, m14-linux-012).
 + *
-+ * The hardware reports a page-table failure as *one bit of a flat bitmap* in
-+ * `excp_cause_id` (asm/cause-sub.h, ADR-0062 D1, contract-see §6.1.1) and
-+ * `excp_cause_info` as an address.  It does not know "page fault", "COW" or
-+ * "wild access" — those are operating-system readings and this file is where
-+ * the reading happens (user ruling 2026-11-16):
++ * The hardware reports a page-table failure as the single cause `PTWFAULT`
++ * in `excp_cause_id` and a 16-bit one-hot detail in `cfx_ptw cg8 rc4`
++ * (asm/cause-sub.h, contract-see §6.1.1); `excp_cause_info` is an address.
++ * It does not know "page fault", "COW" or "wild access" — those are
++ * operating-system readings and this file is where the reading happens
++ * (user ruling 2026-11-16):
 + *
 + *   missing class, inside a VMA               -> demand fill and re-execute;
 + *   missing class, outside every VMA           -> a verdict (below);
@@ -27,13 +28,9 @@ index 000000000..f41d9ab98
 + *                                                 the writer is the only user
 + *                                                 (m14-linux-018);
 + *   HSJU permission class                      -> a verdict;
-+ *   ADWBFAIL                                   -> a verdict (a retry
++ *   PTWACCERR                                  -> a verdict (a retry
 + *                                                 would loop: nothing about the
-+ *                                                 access can change);
-+ *   CFXMEM                                     -> a verdict (a non-PTW in-core
-+ *                                                 access: no VMA to look up);
-+ *   CFXPERM                                    -> a verdict (a cfx source-mask
-+ *                                                 denial: not a page fault).
++ *                                                 access can change).
 + *
 + * "A verdict" depends on *whose* access it was (m14-linux-027):
 + *
@@ -56,7 +53,7 @@ index 000000000..f41d9ab98
 + *    `find_vma(current->mm, addr)`; the K3 static window registry that stood in
 + *    for the VMA tree is retired (m14-linux-029).
 + *
-+ *  - **The missing classes do not say read or write.**  DGPTRAP covers a load
++ *  - **The missing classes do not say read or write.**  MISSDGP covers a load
 + *    and a store alike (contract-see §6.1.1), so a missing fill maps the
 + *    read-only shared zero page; a store then faults again with NWPERM, and
 + *    *that* is the point where the handler learns the access was a write and
@@ -415,7 +412,7 @@ index 000000000..f41d9ab98
 +		return NULL;
 +
 +	if (pmd_none(*pmd)) {
-+		/* IGPTRAP/DGPTRAP at the first level: the page's second-level
++		/* MISSIGP/MISSDGP at the first level: the page's second-level
 +		 * table does not exist yet (§2.2.2 step 3: L1 P = 0, SP = 0). */
 +		pa = dadao_pf_alloc_page();
 +		if (!pa)
@@ -433,7 +430,7 @@ index 000000000..f41d9ab98
 +		return NULL;
 +	}
 +
-+	if (dadao_subcause_is_fetch(pos)) {
++	if (dadao_ptw_is_fetch(pos)) {
 +		/*
 +		 * The faulting access was an instruction fetch ("I" prefix).  A
 +		 * *process* VMA's text is the page cache's (m14-linux-035) and
@@ -552,7 +549,7 @@ index 000000000..f41d9ab98
 + * progress.  Reported, not ignored — an injected "retry without installing"
 + * must end the boot instead of spinning (task rule). */
 +static unsigned long dadao_pf_last_va;
-+static unsigned long dadao_pf_last_cause;
++static unsigned long dadao_pf_last_detail;
 +static unsigned long dadao_pf_streak;
 +
 +/* The leaf value the walker would see for @addr (the L2 PTE when it exists,
@@ -613,14 +610,14 @@ index 000000000..f41d9ab98
 + */
 +static bool dadao_pf_vma_perm_denied(unsigned int pos, struct vm_area_struct *vma)
 +{
-+	if (!dadao_subcause_is_perm(pos))
++	if (!dadao_ptw_is_perm(pos))
 +		return false;
 +	if (!vma_is_accessible(vma))
 +		return true;
 +	switch (pos) {
-+	case DADAO_SUB_NWPERM:
++	case DADAO_PTW_NWPERM:
 +		return !(vma->vm_flags & VM_WRITE);
-+	case DADAO_SUB_NXPERM:
++	case DADAO_PTW_NXPERM:
 +		return !(vma->vm_flags & VM_EXEC);
 +	default:
 +		/* NUPERM/NJPERM/NSPERM/NHPERM/NRPERM: no generic
@@ -637,9 +634,9 @@ index 000000000..f41d9ab98
 +
 +	if (from_user)
 +		flags |= FAULT_FLAG_USER;
-+	if (pos == DADAO_SUB_NWPERM)
++	if (pos == DADAO_PTW_NWPERM)
 +		flags |= FAULT_FLAG_WRITE;
-+	if (dadao_subcause_is_fetch(pos))
++	if (dadao_ptw_is_fetch(pos))
 +		flags |= FAULT_FLAG_INSTRUCTION;
 +	return flags;
 +}
@@ -677,7 +674,7 @@ index 000000000..f41d9ab98
 +	struct vm_area_struct *vma;
 +	vm_fault_t fault;
 +	unsigned int flags = dadao_pf_flags(pos, from_user);
-+	const bool is_write = (pos == DADAO_SUB_NWPERM);
++	const bool is_write = (pos == DADAO_PTW_NWPERM);
 +	unsigned long old_pte, new_pte = 0, old_pa = 0, new_pa = 0;
 +	unsigned int refs_before = 0, refs_after = 0;
 +	struct page *old_page = NULL, *new_page = NULL;
@@ -738,7 +735,7 @@ index 000000000..f41d9ab98
 +			 *    under a plain read lock, which is what it would
 +			 *    have done with the lock free.
 +			 */
-+			if (dadao_subcause_is_missing(pos) &&
++			if (dadao_ptw_is_missing(pos) &&
 +			    dadao_pf_grow_stack(addr, false))
 +				continue;
 +			mmap_read_lock(mm);
@@ -891,7 +888,7 @@ index 000000000..f41d9ab98
 +		return "cow-copy";
 +	}
 +
-+	if (dadao_subcause_is_fetch(pos))
++	if (dadao_ptw_is_fetch(pos))
 +		return "fill-code";
 +	if (is_zero_pfn(new_pa >> PAGE_SHIFT))
 +		return "fill-zero";
@@ -901,19 +898,17 @@ index 000000000..f41d9ab98
 +}
 +
 +/*
-+ * One page-fault entry.  kernel/traps.c calls this for a bitmap page-table fault
-+ * (`[38:32]`/`[56:48]`), and for the two low causes whose handler needs the same
-+ * report/triage (`CFXMEM`, `CFXPERM`); the id is passed raw so this file owns
-+ * the bitmap decoding (asm/cause-sub.h).
++ * One page-fault entry.  kernel/traps.c calls this for `PTWFAULT` and passes
++ * the 16-bit one-hot detail read from `cfx_ptw cg8 rc4` (asm/cause-sub.h).
++ * CFXMEM/CFXPERM are named verdicts in traps.c and never reach here.
 + */
-+unsigned long dadao_do_page_fault(struct pt_regs *regs, unsigned long cause,
++unsigned long dadao_do_page_fault(struct pt_regs *regs, unsigned int pos,
 +				  unsigned long info, bool from_user)
 +{
 +#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST
 +	k4s_pf_dump(info);
 +#endif
 +
-+	unsigned int pos = dadao_subcause_pos(cause);
 +	struct vm_area_struct *vma = NULL;
 +	const char *result = NULL;
 +	unsigned long policy = DADAO_PF_FATAL;
@@ -923,22 +918,20 @@ index 000000000..f41d9ab98
 +
 +	dadao_pf_entries++;
 +
-+	if (info == dadao_pf_last_va && cause == dadao_pf_last_cause) {
++	if (info == dadao_pf_last_va && pos == dadao_pf_last_detail) {
 +		dadao_pf_streak++;
 +	} else {
 +		dadao_pf_last_va = info;
-+		dadao_pf_last_cause = cause;
++		dadao_pf_last_detail = pos;
 +		dadao_pf_streak = 1;
 +	}
 +
 +	/*
-+	 * ADWBFAIL is checked *before* the VMA lookup: its `cause_info` is not a
++	 * PTWACCERR is checked *before* the VMA lookup: its `cause_info` is not a
 +	 * virtual address the walker rejected but the PTE's physical address
 +	 * (contract-see §6.1), so there is no VMA to look up and nothing a fill
-+	 * could make accessible.  The two low causes mean the fault is not a
-+	 * page-table one at all (ADR-0062 D3): CFXMEM is an in-core access outside
-+	 * the page-table path, CFXPERM a cfx source-mask denial, and neither carries
-+	 * a VA the channel could fill.
++	 * could make accessible.  CFXMEM/CFXPERM are not page faults and never
++	 * reach this function (kernel/traps.c names them directly).
 +	 *
 +	 * A fault of the running process goes to the generic arm (m14-linux-035);
 +	 * the arm below is what is left for the K1-K4 probe shape (a task's mm is
@@ -947,12 +940,8 @@ index 000000000..f41d9ab98
 +	 */
 +	if (dadao_pf_streak > DADAO_PF_RETRY_BUDGET) {
 +		result = "die-budget";
-+	} else if (pos == DADAO_SUB_ADWBFAIL) {
-+		result = "die-adwb";
-+	} else if (DADAO_CAUSE_CLASS(cause) == DADAO_CAUSE_CFXMEM) {
-+		result = "die-cfxmem";
-+	} else if (DADAO_CAUSE_CLASS(cause) == DADAO_CAUSE_CFXPERM) {
-+		result = "die-cfxperm";
++	} else if (pos == DADAO_PTW_PTWACCERR) {
++		result = "die-ptwacc";
 +	} else if (dadao_pf_mm_active(current->mm)) {
 +		result = dadao_pf_generic(regs, pos, info, from_user, &rep_start,
 +					  &rep_end, &rep_pte);
@@ -961,7 +950,7 @@ index 000000000..f41d9ab98
 +		 * The one way a hole becomes a mapping: a missing-class fault
 +		 * below a VM_GROWSDOWN VMA grows the stack (m14-linux-019).
 +		 */
-+		if (dadao_subcause_is_missing(pos) &&
++		if (dadao_ptw_is_missing(pos) &&
 +		    (vma = dadao_pf_grow_stack(info, true)))
 +			result = dadao_pf_fill(vma, info, pos);
 +		else
@@ -970,7 +959,7 @@ index 000000000..f41d9ab98
 +			result = "die-missing";
 +	} else if (!dadao_zero_pa) {
 +		result = "die-uninit";	/* dadao_pf_init() never ran */
-+	} else if (dadao_subcause_is_perm(pos)) {
++	} else if (dadao_ptw_is_perm(pos)) {
 +		/*
 +		 * A write to the shared zero page is the one permission-class fault
 +		 * that is not a verdict: the PTE is read-only *because* the mapping
@@ -982,11 +971,11 @@ index 000000000..f41d9ab98
 +		 * the only reference).  The K1-K4 shape has no folio behind the
 +		 * page here, so a non-zero read-only page there is a verdict.
 +		 */
-+		if (pos == DADAO_SUB_NWPERM && dadao_pf_unshare_zero(vma, info))
++		if (pos == DADAO_PTW_NWPERM && dadao_pf_unshare_zero(vma, info))
 +			result = "replace-zero";
 +		else
 +			result = "die-perm";
-+	} else if (dadao_subcause_is_missing(pos)) {
++	} else if (dadao_ptw_is_missing(pos)) {
 +		result = dadao_pf_fill(vma, info, pos);
 +		if (!result)
 +			result = "die-missing";
@@ -1036,7 +1025,7 @@ index 000000000..f41d9ab98
 +
 +#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST
 +	dadao_flog_last[0] = dadao_pf_entries;
-+	dadao_flog_last[1] = cause;
++	dadao_flog_last[1] = DADAO_CAUSE_PTWFAULT;
 +	dadao_flog_last[2] = info;
 +	dadao_flog_last[3] = dadao_ptbr_read();
 +	/*
@@ -1072,9 +1061,9 @@ index 000000000..f41d9ab98
 +#endif
 +	dadao_early_printf("K3 pf: n=%lu id=%#lx cause=%s sub=%s ip=%#lx va=%#lx "
 +			   "vma=%#lx-%#lx pte=%#lx pool=%lu try=%lu result=%s\n",
-+			   dadao_pf_entries, cause,
-+			   dadao_cause_name(cause) ?: "unknown",
-+			   dadao_subcause_name(pos) ?: "none",
++			   dadao_pf_entries, DADAO_CAUSE_PTWFAULT,
++			   "PTWFAULT",
++			   dadao_ptw_name(pos) ?: "none",
 +			   regs ? regs->ip : 0UL, info, rep_start, rep_end,
 +			   rep_pte,
 +			   dadao_pf_pages,

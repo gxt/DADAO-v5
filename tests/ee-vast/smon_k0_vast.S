@@ -18,9 +18,9 @@
 @@   4. read the PTE back through the DMA, invalidate the TLB, set PTBR = 0 and
 @@      ptw_enable = 1, then read both back;
 @@   5. load rb16 = kernel_base (VA), rb17 = boot info VA, rb3 = 0;
-@@   6. write cfx_smon's escape intent rc8-rc11 = (supv, smon, kernel_base,
+@@   6. write cfx_smon's escape intent rc0-rc3 = (supv, smon, kernel_base,
 @@      all-ones fail-safe mask), then `escape cfx_smon` — the only entry jump
-@@      (DADAO-23 §3: rc10 = rb16, no +0 offset any more).
+@@      (DADAO-23 §3: rc2 = rb16, no +0 offset any more).
 @@
 @@ Why DMA: with `ptw_enable = 0` every access to the memory window
 @@ (`addr[47:42] = 0`) is CFXMEM, so PA memory (boot info, page table target)
@@ -97,11 +97,11 @@ _start:
 	set.rb rb1, SMON_BASE + 0x0ff0	@@ smon rbsp (SYS_EXIT block)
 
 	@@ --- 1. trap cause / boot magic (CFXTRAP = 1<<0, magic 0x30001) ---
-	cfx2rd	cfx_smon, cg5, rc4, rd6		@@ excp_cause_id（新布局 rc4）
+	cfx2rd	cfx_smon, cg4, rc4, rd6		@@ excp_cause_id（新布局 rc4）
 	set.rd	rd7, 0x1
 	cmp.uo	rd2, rd6, rd7
 	br.nz	{rd2}?, [rb0, smon_exit_b8]
-	cfx2rd	cfx_smon, cg5, rc5, rd6		@@ excp_cause_info（新布局 rc5）
+	cfx2rd	cfx_smon, cg4, rc5, rd6		@@ excp_cause_info（新布局 rc5）
 	set.rd	rd7, 0x3ffff
 	and.o	rd6, rd6, rd7
 	set.rd	rd7, 0x30001
@@ -301,13 +301,13 @@ smon_clear:
 
 	@@ --- 7. cfx_smon escape intent (DADAO-23 §3): supv / smon / entry VA / all 1 ---
 	set.rd	rd9, 0x2			@@ supv
-	cfx2rc	cfx_smon, cg5, rc8, rd9		@@ escape run mode
+	cfx2rc	cfx_smon, cg5, rc0, rd9		@@ escape run mode
 	set.rd	rd9, 0x2			@@ cfx_smon
-	cfx2rc	cfx_smon, cg5, rc9, rd9		@@ escape cfx code
+	cfx2rc	cfx_smon, cg5, rc1, rd9		@@ escape cfx code
 	rb2rd	rd20, rb7, 1
-	cfx2rc	cfx_smon, cg5, rc10, rd20	@@ escape ip = entry VA
+	cfx2rc	cfx_smon, cg5, rc2, rd20	@@ escape ip = entry VA
 	set.rd	rd9, 0xFFFFFFFFFFFFFFFF
-	cfx2rc	cfx_smon, cg5, rc11, rd9	@@ escape intr mask = 全 1（fail-safe）
+	cfx2rc	cfx_smon, cg5, rc3, rd9	@@ escape intr mask = 全 1（fail-safe）
 	escape	cfx_smon			@@ the only entry jump
 	swym	0
 	jump	[rb0, smon_exit_b8]		@@ unreachable: escape never returns

@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/cfx.h b/arch/dadao/include/asm/cfx.h
 new file mode 100644
-index 000000000..cff83e6da
+index 000000000..ed7539ead
 --- /dev/null
 +++ b/arch/dadao/include/asm/cfx.h
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,127 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO cfx register access (spec/DADAO-12 §3, §4): `cfx2rd` / `cfx2rc`.
@@ -42,29 +42,49 @@ index 000000000..cff83e6da
 + *   supv row (cg2):  where a *kernel* `trap cfx_umon` lands and the mode it
 + *                    lands in — how a task is started in user mode.
 + *
-+ * `rc14` is "switch run mode", `rc15` is "exception vector" (they moved from
-+ * `rc8`/`rc10` in m18-spec-007; the old slots are reserved and trap CFXREG);
-+ * both rows have the same shape, which is why the two macros below differ only
-+ * in `cg`.
++ * `rc14` is "switch run mode", `rc15` is "exception vector" (the layout fixed
++ * by m18-spec-007; earlier slots are reserved and trap CFXREG); both rows have
++ * the same shape, which is why the two macros below differ only in `cg`.
 + */
 +#define UMON_CG_USER			0
 +#define UMON_CG_SUPV			2
 +#define UMON_RC_TRAP_MASK		0	/* supv cfxtrap source mask */
 +#define UMON_RC_REG_MASK		2	/* supv cfxreg source mask */
 +/*
-+ * cg5 = the exception frame fields (spec/DADAO-12 §3.6), same layout in every
-+ * cfx: `rc0`-`rc3` are the hardware-written entry record (software reads only),
-+ * `rc4`/`rc5` are cause id/info and `rc8`-`rc11` are the escape exit intent.
-+ * The umon return path owns `rc10` (`escape ip`): a task that slept inside the
-+ * handler must put its *own* return address back before escaping — a cfx's cg5
-+ * holds only the last entry, which may have been another task's (m14-linux-024,
-+ * kernel/trap.S).
++ * cg4 = the synchronous entry record (spec/DADAO-12 §3.5), same layout in
++ * every cfx: `rc0`-`rc3` are the hardware-written previous mode / cfx / ip /
++ * interrupt mask, `rc4`/`rc5` are cause id/info; software reads them only
++ * (a write is CFXREG).  cg5 = the exit intent (§3.6): the hardware copies the
++ * entry record into `rc0`-`rc3` on every entry and software may rewrite those
++ * four before `escape`, which returns exactly to `rc2` (`escape ip`) and
++ * whole-word restores `rc3` into the target mode monitor's `cg15 rc3`
++ * (ADR-0064 D6/D7).  The umon return path owns `rc2`: a task that slept inside
++ * the handler must put its *own* return address back before escaping — a cfx's
++ * cg5 holds only the last entry, which may have been another task's
++ * (m14-linux-024, kernel/trap.S).
 + */
++#define CFX_CG_ENTRY			4
++#define CFX_RC_ENTRY_PREV_RUN_MODE	0
++#define CFX_RC_ENTRY_PREV_CFX_CODE	1
++#define CFX_RC_ENTRY_PREV_IP		2
++#define CFX_RC_ENTRY_PREV_INTR_MASK	3
++#define CFX_RC_ENTRY_CAUSE_ID		4
++#define CFX_RC_ENTRY_CAUSE_INFO		5
++
++#define CFX_CG_EXIT			5
++#define CFX_RC_EXIT_RUN_MODE		0
++#define CFX_RC_EXIT_CFX_CODE		1
++#define CFX_RC_EXIT_IP			2
++#define CFX_RC_EXIT_INTR_MASK		3
++
 +/*
-+ * cg6 = the per-cfx scratch registers (spec/DADAO-12 §3.7).  Its rc0/rc1 are
-+ * the exception capture's staging slots for `rd2`/`rd3` (asm/entry.h), so they
-+ * do NOT survive an entry: the umon entry's per-task stack top lives in
-+ * `dadao_user_stack_top` (kernel/process.c), not here (m14-linux-024).
++ * cg7 = the per-cfx configuration/counter row plus the scratch registers
++ * (spec/DADAO-12 §3.7/§3.8).  The scratch window runs from `rc63` downwards
++ * (`scratch_regs_num` >= 2); `rc0`-`rc6` are the identity/version/counters.
++ * Its rc63/rc62 are the exception capture's staging slots for `rd2`/`rd3`
++ * (asm/entry.h), so they do NOT survive an entry: the umon entry's per-task
++ * stack top lives in `dadao_user_stack_top` (kernel/process.c), not here
++ * (m14-linux-024).
 + */
 +/*
 + * The cfx that can be *current* inside the kernel: cfx_smon at boot,
@@ -79,23 +99,7 @@ index 000000000..cff83e6da
 +#define UMON_RC_SWITCH_RUN_MODE		14
 +#define UMON_RC_EXCP_VECTOR		15
 +
-+/*
-+ * cg5 exit intent (spec/DADAO-12 §3.6): hardware copies the entry record here
-+ * on every entry; software may rewrite any of the four before `escape`, which
-+ * returns exactly to `rc10` and whole-word restores `rc11` into the target
-+ * mode monitor's `cg15 rc3` (ADR-0064 D6/D7).
-+ */
-+#define CFX_CG_FRAME			5
-+#define CFX_RC_FRAME_PREV_RUN_MODE	0
-+#define CFX_RC_FRAME_PREV_CFX_CODE	1
-+#define CFX_RC_FRAME_PREV_IP		2
-+#define CFX_RC_FRAME_PREV_INTR_MASK	3
-+#define CFX_RC_FRAME_CAUSE_ID		4
-+#define CFX_RC_FRAME_CAUSE_INFO		5
-+#define CFX_RC_ESCAPE_RUN_MODE		8
-+#define CFX_RC_ESCAPE_CFX_CODE		9
-+#define CFX_RC_ESCAPE_IP		10
-+#define CFX_RC_ESCAPE_INTR_MASK		11
++
 +
 +/*
 + * cfxha of the user / jail / supv / hypv monitors (spec/DADAO-12 §2.1 table):

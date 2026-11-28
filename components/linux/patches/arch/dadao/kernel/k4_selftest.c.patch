@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k4_selftest.c b/arch/dadao/kernel/k4_selftest.c
 new file mode 100644
-index 000000000..ad108e676
+index 000000000..7b69ea888
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_selftest.c
 @@ -0,0 +1,655 @@
@@ -172,7 +172,7 @@ index 000000000..ad108e676
 + * (m18-linux-009): the K4 boundary used to assume the kernel's own table stayed
 + * active, but the port has a scheduler now — a reschedule inside the later
 + * `vm_mmap()` calls switches PTBR to the task's mm, and a code page mapped only
-+ * in `init_mm` then disappears (`IGPTRAP`, fetch of the zero page, `UNDI`).
++ * in `init_mm` then disappears (`MISSIGP`, fetch of the zero page, `UNDI`).
 + */
 +static void k4_map_va(struct mm_struct *mm, unsigned long va, unsigned long pa,
 +		      unsigned long prot)
@@ -211,10 +211,10 @@ index 000000000..ad108e676
 +	*f = *regs;
 +
 +	/* cg5, straight from the cfx (self access bypasses the cfx axis). */
-+	mode = DADAO_CFX_READ(cfx_umon, 5, CFX_RC_FRAME_PREV_RUN_MODE);
-+	cause = DADAO_CFX_READ(cfx_umon, 5, CFX_RC_FRAME_CAUSE_ID);
-+	ip = DADAO_CFX_READ(cfx_umon, 5, CFX_RC_FRAME_PREV_IP);
-+	info = DADAO_CFX_READ(cfx_umon, 5, CFX_RC_FRAME_CAUSE_INFO);
++	mode = DADAO_CFX_READ(cfx_umon, CFX_CG_ENTRY, CFX_RC_ENTRY_PREV_RUN_MODE);
++	cause = DADAO_CFX_READ(cfx_umon, CFX_CG_ENTRY, CFX_RC_ENTRY_CAUSE_ID);
++	ip = DADAO_CFX_READ(cfx_umon, CFX_CG_ENTRY, CFX_RC_ENTRY_PREV_IP);
++	info = DADAO_CFX_READ(cfx_umon, CFX_CG_ENTRY, CFX_RC_ENTRY_CAUSE_INFO);
 +	vec = DADAO_CFX_READ(cfx_umon, UMON_CG_USER, UMON_RC_EXCP_VECTOR);
 +
 +	dadao_early_printf("K4 f5 sys%lu: nr=%lu prev_mode=%lu cause=%#lx ip=%#lx "
@@ -334,7 +334,7 @@ index 000000000..ad108e676
 + * real scheduler now and a `cond_resched()`/mutex wait inside the later
 + * `vm_mmap()` calls can hand the CPU to the child.  Its frame is the parent's
 + * with `ip = K4_PARENT_IP` (0xbeef), i.e. a user entry into an unmapped
-+ * address — measured as `ip=0xbef0`, `IGPTRAP`, `die-no-vma`, panic.
++ * address — measured as `ip=0xbef0`, `MISSIGP`, `die-no-vma`, panic.
 + *
 + * Rewriting the child's frame to the kernel-thread shape (`ip =
 + * dadao_ret_from_fork`, `rb3 = 0`, `rd16 = fn`) makes `dadao_ret_from_fork`

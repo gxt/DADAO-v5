@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k5_syscall_selftest.c b/arch/dadao/kernel/k5_syscall_selftest.c
 new file mode 100644
-index 000000000..412d07967
+index 000000000..a00048d90
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_syscall_selftest.c
 @@ -0,0 +1,812 @@
@@ -415,10 +415,10 @@ index 000000000..412d07967
 +		k5_seen_rb3[i] = regs->rb[3];
 +		k5_seen_rd1[i] = regs->rd[1];
 +		k5_seen_nr[i] = regs->rd[15];
-+		k5_seen_mode[i] = DADAO_CFX_READ(cfx_umon, 5,
-+						    CFX_RC_FRAME_PREV_RUN_MODE) & 0x3;
-+		k5_seen_cause[i] = DADAO_CFX_READ(cfx_umon, 5,
-+						     CFX_RC_FRAME_CAUSE_ID);
++		k5_seen_mode[i] = DADAO_CFX_READ(cfx_umon, CFX_CG_ENTRY,
++						    CFX_RC_ENTRY_PREV_RUN_MODE) & 0x3;
++		k5_seen_cause[i] = DADAO_CFX_READ(cfx_umon, CFX_CG_ENTRY,
++						     CFX_RC_ENTRY_CAUSE_ID);
 +		dadao_early_printf("K5 trap %u: ip=%#lx immu18=%#lx nr=%#lx "
 +				   "cause=%#lx mode=%lu rb3=%#lx rd1=%#lx\n",
 +				   i, regs->ip, immu18, regs->rd[15],

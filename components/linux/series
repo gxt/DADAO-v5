@@ -43,6 +43,7 @@ arch/dadao/include/asm/tlb.h.patch
 arch/dadao/include/asm/tlbflush.h.patch
 arch/dadao/include/asm/trap.h.patch
 arch/dadao/include/asm/uaccess.h.patch
+arch/dadao/include/asm/uart.h.patch
 arch/dadao/include/asm/unaligned.h.patch
 arch/dadao/include/asm/vmalloc.h.patch
 arch/dadao/include/uapi/asm/Kbuild.patch

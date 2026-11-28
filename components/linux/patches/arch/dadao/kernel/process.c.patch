@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/process.c b/arch/dadao/kernel/process.c
 new file mode 100644
-index 000000000..c02631695
+index 000000000..32540f59f
 --- /dev/null
 +++ b/arch/dadao/kernel/process.c
 @@ -0,0 +1,835 @@
@@ -41,7 +41,7 @@ index 000000000..c02631695
 + *    the umon cg5 frame is saved into one static `.bss` frame per entry and the
 + *    handler always returns to user; a *nested* umon entry (the handler taking
 + *    another umon exception) is not supported and is named as such.  Saving cg5
-+ *    to cg6 and re-entering belongs to K5 (contract-syscall §8 嵌套).
++ *    to cg7 and re-entering belongs to K5 (contract-syscall §8 嵌套).
 + *
 + * Frame handling follows m14-linux-022: the hardware stores **no** general
 + * register (§3.6), so the stub saves all four banks with asm/entry.h's
@@ -90,7 +90,7 @@ index 000000000..c02631695
 + * stack: the C half may sleep (a blocking syscall, a wait) while another task
 + * takes its own umon entry.
 + *
-+ * It used to be parked in `cfx_umon cg6 rc1`, which does not survive the
++ * It used to be parked in `cfx_umon cg7 rc63`, which does not survive the
 + * capture: `DADAO_GPR_SAVE` stages the user's `rd2`/`rd3` through exactly those
 + * two scratch registers, so the entry read the user's `rd3` and used it as a
 + * stack pointer (measured with this probe: a user program whose `rd3` held an
@@ -171,14 +171,14 @@ index 000000000..c02631695
 +
 +/*
 + * One instruction, in bytes: the step a skip return takes past a `trap`.
-+ * `escape cfxHA` returns exactly to the exit intent `cg5 rc10`, so the umon
++ * `escape cfxHA` returns exactly to the exit intent `cg5 rc2`, so the umon
 + * entry writes `ip + DADAO_INSN_BYTES` there for a skip (m14-linux-046).
 + * The constant itself lives in asm/trap.h, next to the resume policies.
 + */
 +
 +/*
 + * A second umon entry while one is live is a kernel bug in the K4 shape (one
-+ * static frame, no cg6 save): report it by name instead of silently corrupting
++ * static frame, no cg7 save): report it by name instead of silently corrupting
 + * the live frame.
 + */
 +volatile int dadao_umon_busy;
@@ -368,7 +368,7 @@ index 000000000..c02631695
 +		 * syscall frame, whose `ip` is the trapping instruction (the umon
 +		 * entry wrote `excp_cause_ip` into it).  The child starts at the
 +		 * syscall's *return* address, one instruction on — the parent's
-+		 * own skip return writes the same `ip + 4` into `cg5 rc10`
++		 * own skip return writes the same `ip + 4` into `cg5 rc2`
 +		 * (contract-syscall §10: 子线程从
 +		 * syscall 返回处开始执行；`copy_thread()` copies the frame, this
 +		 * is the one field whose value is "past" rather than "at").
@@ -468,7 +468,7 @@ index 000000000..c02631695
 +	 *
 +	 * Measured before the fix: `dadao_ptbr_read()`/`switch_mm()` from inside
 +	 * the umon handler, and the timer arming after an S5 run, all died as
-+	 * `CFXPERM` (ADR-0062 D3: the only form a cfx source-mask denial has).
++	 * `CFXPERM` (contract-see §6.1: the only form a cfx source-mask denial has).
 +	 */
 +	/*
 +	 * The cfx names are compile-time tokens (`cfx2rd`'s cfxha is an immediate),

@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/trap.h b/arch/dadao/include/asm/trap.h
 new file mode 100644
-index 000000000..a0570d41e
+index 000000000..055e26151
 --- /dev/null
 +++ b/arch/dadao/include/asm/trap.h
-@@ -0,0 +1,155 @@
+@@ -0,0 +1,156 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO supv synchronous-exception entry: the contract between the assembly
@@ -17,12 +17,12 @@ index 000000000..a0570d41e
 +
 +/*
 + * Resume policy returned by dadao_trap_handler().  The stub turns it into the
-+ * only software-writable return address, `cg5 rc10` (`escape ip`): RETRY keeps
++ * only software-writable return address, `cg5 rc2` (`escape ip`): RETRY keeps
 + * the faulting instruction's address, SKIP writes ip + DADAO_INSN_BYTES.
 + * Anything else is a named kernel bug.
 + */
-+#define DADAO_TRAP_RESUME_RETRY	0	/* rescue rc10 = faulting instruction */
-+#define DADAO_TRAP_RESUME_SKIP	1	/* rc10 = faulting instruction + 4 */
++#define DADAO_TRAP_RESUME_RETRY	0	/* rescue rc2 = faulting instruction */
++#define DADAO_TRAP_RESUME_SKIP	1	/* rc2 = faulting instruction + 4 */
 +
 +/* Every instruction is four bytes (spec/SimRISC-00 §3). */
 +#define DADAO_INSN_BYTES	4
@@ -54,7 +54,7 @@ index 000000000..a0570d41e
 + * `dadao_enter_user()`.
 + *
 + * The kernel-context return does not use smon: kernel/async_trap.S writes the
-+ * saved `cfx_hart cg5 rc8`-`rc11` exit intent back and executes
++ * saved `cfx_hart cg5 rc0`-`rc3` exit intent back and executes
 + * `escape cfx_hart` (ADR-0061 R3), so no second monitor is involved.
 + */
 +#define DADAO_SMON_FROM_ASYNC	0x2f6
@@ -72,11 +72,11 @@ index 000000000..a0570d41e
 +#define DADAO_STATUS_USER	0x1
 +
 +/*
-+ * Cause ids (spec/DADAO-13 §2, contract-see §6.1): one bit each, in `[15:0]`.
-+ * A hardware `excp_cause_id` is a *flat bitmap* (ADR-0062): a page-table fault
-+ * sets one bit in `[56:32]` and leaves `[15:0]` zero, so the low mask below
-+ * separates "one of the 11 synchronous causes" from "a bitmap fault", and the
-+ * bitmap is decoded by asm/cause-sub.h alone (m14-linux-012, m18-linux-023).
++ * Cause ids (spec/DADAO-12 §3.5, contract-see §6.1): one bit each, in
++ * `[15:0]`.  The twelve synchronous causes are the whole space; `[31:16]` and
++ * `[63:32]` are reserved and stay 0.  A page-table fault is the single cause
++ * `PTWFAULT`; its 16-bit one-hot detail is *not* in the cause id but in
++ * `cfx_ptw cg8 rc4` (asm/cause-sub.h decodes it).
 + */
 +#define DADAO_CAUSE_CFXTRAP	(1UL << 0)
 +#define DADAO_CAUSE_CFXMEM	(1UL << 1)
@@ -89,6 +89,7 @@ index 000000000..a0570d41e
 +#define DADAO_CAUSE_RASUF	(1UL << 11)
 +#define DADAO_CAUSE_MALIGN	(1UL << 12)
 +#define DADAO_CAUSE_IALIGN	(1UL << 13)
++#define DADAO_CAUSE_PTWFAULT	(1UL << 15)
 +
 +#define DADAO_CAUSE_MASK	0xffffUL
 +#define DADAO_CAUSE_CLASS(id)	((id) & DADAO_CAUSE_MASK)
@@ -110,7 +111,7 @@ index 000000000..a0570d41e
 + *              offset really re-executes the faulting instruction
 + *   max_hits   0 = unlimited; exceeding it is a kernel self-check failure
 + *   redirect   non-zero: resume at this address instead of at the fault.  The
-+ *              handler writes it into `cfx_smon`'s exit intent (`cg5 rc10`)
++ *              handler writes it into `cfx_smon`'s exit intent (`cg5 rc2`)
 + *              and returns RETRY; `escape cfx_smon` returns exactly there.
 + *   report     optional; the probe owns its own diagnostic line
 + */
@@ -131,7 +132,7 @@ index 000000000..a0570d41e
 +/* Is @probe the registered one?  (Registration failures must be visible.) */
 +bool dadao_trap_probe_active(const struct dadao_fault_probe *probe);
 +
-+/* Name of a cause id from the 11-item table (spec/DADAO-13 §2); NULL if none. */
++/* Name of a cause id from the 12-item table (spec/DADAO-13 §2); NULL if none. */
 +const char *dadao_cause_name(unsigned long cause);
 +
 +/*

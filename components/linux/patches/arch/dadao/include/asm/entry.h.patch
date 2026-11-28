@@ -1,14 +1,14 @@
 diff --git a/arch/dadao/include/asm/entry.h b/arch/dadao/include/asm/entry.h
 new file mode 100644
-index 000000000..b225950a7
+index 000000000..efb16b6db
 --- /dev/null
 +++ b/arch/dadao/include/asm/entry.h
-@@ -0,0 +1,250 @@
+@@ -0,0 +1,200 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO exception-entry register-file save/restore (assembly only).
 + *
-+ * spec/DADAO-12 §3.6: the hardware saves **only** the cg5 frame fields — not a
++ * spec/DADAO-12 §3.5: the hardware saves **only** the cg4 entry record — not a
 + * single general register — so every entry stub has to capture `rd1-rd63` and
 + * `rb1-rb63` itself (`rd0` is hardwired zero, `rb0` is the read-only IP; §3.6,
 + * contract-syscall §8).  spec/SimRISC-00 §2.4 adds the return-address bank:
@@ -29,7 +29,7 @@ index 000000000..b225950a7
 + *   the compiler never allocates it), and every register has to be captured
 + *   before it is used as scratch.  `rd2`/`rd3` (reserved debug registers) are
 + *   the staging set; their own pre-exception values are parked in the *target
-+ *   cfx's* cg6 scratch registers (§3.7, `scratch_regs_num >= 2`) — the place
++ *   cfx's* cg7 scratch registers (§3.7, `scratch_regs_num >= 2`) — the place
 + *   the architecture provides for exactly this.  The parameter `cfx` is the cfx
 + *   whose vector was entered: `cfx_smon` for the synchronous stub,
 + *   `cfx_hart` for the asynchronous one.
@@ -86,73 +86,24 @@ index 000000000..b225950a7
 +	.macro	DADAO_GPR_SAVE cfx, frame
 +	/*
 +	 * `rb3` is rbtp, and the frame needs a base register before the capture
-+	 * can run — so the two conflict: repurposing `rb3` used to store the
-+	 * *frame address* into `frame.rb[3]` and the faulting context's rbtp was
-+	 * lost (measured with the user round trip: the frame's `rb3` came back as
-+	 * the frame address, not the caller's value).
-+	 *
-+	 * `rd2` is reserved (contract-abi §4.5: the compiler never allocates it),
-+	 * so it holds the rbtp for the two instructions the store needs; its own
-+	 * pre-exception value goes to the cfx's cg6 scratch first, which is what
-+	 * the capture below does for it anyway.
++	 * can run.  `rd2`/`rd3` are reserved (contract-abi §4.5), so they stage
++	 * their own pre-exception values in cg7's two guaranteed scratch slots
++	 * (`rc63`/`rc62`, DADAO-12 §3.8: `scratch_regs_num >= 2`), then `rd2`
++	 * carries rbtp for the one store after the base is repurposed.
 +	 */
-+	cfx2rc	\cfx, cg6, rc0, rd2		/* scratch[0] = the user's rd2 */
++	cfx2rc	\cfx, cg7, rc63, rd2		/* scratch[0] = the user's rd2 */
++	cfx2rc	\cfx, cg7, rc62, rd3		/* scratch[1] = the user's rd3 */
 +	rb2rd	rd2, rb3, 1			/* rd2 = rbtp */
 +	set.rb	rb3, \frame			/* base: the frame */
 +	st.o	rd2, [rb3, PT_RB_BASE + 3 * 8]	/* frame.rb[3] = the real rbtp */
-+	cfx2rd	\cfx, cg6, rc0, rd2		/* rd2 back (the capture re-reads it) */
-+	DADAO_GPR_SAVE_AT \cfx
-+	.endm
-+
-+	.macro	DADAO_GPR_SAVE_AT cfx
-+	cfx2rc	\cfx, cg6, rc0, rd2		/* scratch[0] = rd2 */
-+	cfx2rc	\cfx, cg6, rc1, rd3		/* scratch[1] = rd3 */
-+
-+	/* The two slots with no hardware register behind them; `rb3` (rbtp) was
-+	 * already stored by DADAO_GPR_SAVE, before the base was repurposed.
-+	 *
-+	 * Since m14-linux-046 these two slots *are* the frame's `status` and
-+	 * `ip` words (the union layout of asm/ptrace.h): the zero written here
-+	 * is the placeholder the stub overwrites with the real values right
-+	 * after the capture — `DADAO_SAVE_STATUS` for the mode, and the
-+	 * `st.o rd17, [.., PT_IP]` of each stub for the cause ip.  Neither slot
-+	 * is ever loaded back into a register (rd0/rb0 are the read-only ones);
-+	 * DADAO_GPR_RESTORE stops before them. */
-+	st.o	rd0, [rb3, PT_RD_BASE]		/* frame.status = 0 (filled below) */
-+	st.o	rd0, [rb3, PT_RB_BASE]		/* frame.ip = 0 (filled by the stub) */
-+
-+	/* The staging registers and rd1, then the {rd4:rd63} block. */
-+	cfx2rd	\cfx, cg6, rc0, rd2		/* the faulting context's rd2 */
-+	st.o	rd2, [rb3, PT_RD_BASE + 2 * 8]
-+	cfx2rd	\cfx, cg6, rc1, rd3		/* ... and rd3 */
-+	st.o	rd3, [rb3, PT_RD_BASE + 3 * 8]
-+	st.o	rd1, [rb3, PT_RD_BASE + 1 * 8]
-+	set.rd	rd2, PT_RD_BASE + 4 * 8		/* &frame.rd[4] */
-+	stm.o	{rd4:rd63}, [rb3, rd2]		/* frame.rd[4..63] */
-+
-+	set.rd	rd2, PT_RB_BASE + 1 * 8		/* &frame.rb[1] */
-+	stm.o	{rb1:rb2}, [rb3, rd2]		/* SP, FP */
-+	set.rd	rd2, PT_RB_BASE + 4 * 8		/* &frame.rb[4] */
-+	stm.o	{rb4:rb63}, [rb3, rd2]		/* rest of the RB file */
-+
-+	/* The RA bank: ra0 ({RACNT, MRPTR}) with entries, then the top slot. */
-+	set.rd	rd2, PT_RA_BASE			/* &frame.ra[0] */
-+	stm.o	{ra0:ra62}, [rb3, rd2]
-+	set.rd	rd2, PT_RA_LAST			/* &frame.ra[63] */
-+	stm.o	{ra63:ra63}, [rb3, rd2]
-+
-+	/* The RF bank, rf0 = FCSR first. */
-+	set.rd	rd2, PT_RF_BASE			/* &frame.rf[0] */
-+	stm.o	{rf0:rf62}, [rb3, rd2]
-+	set.rd	rd2, PT_RF_LAST			/* &frame.rf[63] */
-+	stm.o	{rf63:rf63}, [rb3, rd2]
++	DADAO_GPR_SAVE_FROM_STAGE \cfx
 +	.endm
 +
 +/*
 + * Async entry variant: the stub has already staged the interrupted `rd2`,
-+ * `rd3` (cg6 rc0/rc1) and `rb3` (cg6 rc2) so it could mask the source before
-+ * the register file was touched (ADR-0061 R2 entry window).  Capture the rest
-+ * without overwriting those staging slots.
++ * `rd3` (cg7 rc63/rc62) and stored the interrupted rbtp in the frame, so it
++ * could mask the source before the register file was touched (ADR-0061 R2
++ * entry window).  Capture the rest without overwriting those staging slots.
 + */
 +	.macro	DADAO_GPR_SAVE_STAGED cfx, frame
 +	set.rb	rb3, \frame			/* base: the frame */
@@ -160,25 +111,24 @@ index 000000000..b225950a7
 +	.endm
 +
 +/*
-+ * The same capture with the frame's address already in `rb3`.  kernel/trap.S
-+ * uses it for the per-task frame it places below the interrupted SP
-+ * (ISS-m18-012): the base is a stack address, not a symbol, so the stub
-+ * computes it before the capture and this variant must not overwrite it.
-+ * `stm`/`stm.o` still saves the interrupted `rb1` (SP) from the register, so
-+ * the frame records the pre-exception stack pointer, not the frame's own.
++ * The same capture with the frame's address already in `rb3` and the
++ * interrupted rbtp already stored in `frame.rb[3]`.  kernel/trap.S uses it for
++ * the per-task frame it places below the interrupted SP (ISS-m18-012): the
++ * base is a stack address, not a symbol, so the stub computes it before the
++ * capture and this variant must not overwrite it.  `stm`/`stm.o` still saves
++ * the interrupted `rb1` (SP) from the register, so the frame records the
++ * pre-exception stack pointer, not the frame's own.
 + */
 +	.macro	DADAO_GPR_SAVE_STAGED_AT cfx
-+	cfx2rd	\cfx, cg6, rc2, rd2		/* the interrupted rbtp */
-+	st.o	rd2, [rb3, PT_RB_BASE + 3 * 8]
 +	DADAO_GPR_SAVE_FROM_STAGE \cfx
 +	.endm
 +
 +	.macro	DADAO_GPR_SAVE_FROM_STAGE cfx
 +	st.o	rd0, [rb3, PT_RD_BASE]		/* frame.status = 0 */
 +	st.o	rd0, [rb3, PT_RB_BASE]		/* frame.ip = 0 */
-+	cfx2rd	\cfx, cg6, rc0, rd2
++	cfx2rd	\cfx, cg7, rc63, rd2
 +	st.o	rd2, [rb3, PT_RD_BASE + 2 * 8]
-+	cfx2rd	\cfx, cg6, rc1, rd3
++	cfx2rd	\cfx, cg7, rc62, rd3
 +	st.o	rd3, [rb3, PT_RD_BASE + 3 * 8]
 +	st.o	rd1, [rb3, PT_RD_BASE + 1 * 8]
 +	set.rd	rd2, PT_RD_BASE + 4 * 8
@@ -200,10 +150,10 @@ index 000000000..b225950a7
 +/*
 + * Record the exception's pre-entry run mode in the frame (m14-linux-045).
 + *
-+ * `@cfx` is the cfx whose cg5 frame the hardware filled (cfx_smon / cfx_umon /
++ * `@cfx` is the cfx whose cg4 entry record the hardware filled (cfx_smon / cfx_umon /
 + * cfx_hart) and `@base` the RB register that points at the frame; `@tag` names
 + * the branch label (one per expansion, the assembler has no local-label form
-+ * here).  `cg5 rc0` is `excp_prev_run_mode` (spec/DADAO-12 §3.6): 0 for a
++ * here).  `cg4 rc0` is `excp_prev_run_mode` (spec/DADAO-12 §3.5): 0 for a
 + * user-mode entry, 2 for a supv one.
 + *
 + * The stored value is `DADAO_STATUS_USER` for user and 0 otherwise — the shape
@@ -212,7 +162,7 @@ index 000000000..b225950a7
 + * frame, so clobbering them here costs nothing (the restore puts them back).
 + */
 +	.macro	DADAO_SAVE_STATUS cfx, base, tag
-+	cfx2rd	\cfx, cg5, rc0, rd4		/* excp_prev_run_mode */
++	cfx2rd	\cfx, cg4, rc0, rd4		/* excp_prev_run_mode */
 +	set.rd	rd5, DADAO_STATUS_USER
 +	br.z	{rd4}?, [rb0, \tag]
 +	set.rd	rd5, 0

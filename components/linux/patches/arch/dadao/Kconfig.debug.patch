@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/Kconfig.debug b/arch/dadao/Kconfig.debug
 new file mode 100644
-index 000000000..db415d445
+index 000000000..84a5e935a
 --- /dev/null
 +++ b/arch/dadao/Kconfig.debug
 @@ -0,0 +1,442 @@
@@ -99,7 +99,7 @@ index 000000000..db415d445
 +	help
 +	  Exercise the exception channel from inside the kernel (see
 +	  kernel/k2_selftest.c): a registered CFXMEM probe that is resumed both by
-+	  re-execution and by skipping (exit intent `cg5 rc10`), the frame's
++	  re-execution and by skipping (exit intent `cg5 rc2`), the frame's
 +	  register-file integrity, and the
 +	  named termination of an unregistered fault.
 +
@@ -140,7 +140,7 @@ index 000000000..db415d445
 +	depends on DADAO_K2_TRAP_SELFTEST
 +	help
 +	  `cfx_smon.excp_cause_id` is hardware-read-only, so the only way to
-+	  exercise the dispatcher's "not in the 11-item table" path is to alter
++	  exercise the dispatcher's "not in the 12-item table" path is to alter
 +	  the value the C half receives.  This symbol adds that hook to
 +	  kernel/traps.c; it exists only for the K2 gate's P4 probe image and
 +	  must never be set in an image that boots anything.

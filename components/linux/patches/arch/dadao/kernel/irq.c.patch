@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/irq.c b/arch/dadao/kernel/irq.c
 new file mode 100644
-index 000000000..1bae4300f
+index 000000000..1774eaac6
 --- /dev/null
 +++ b/arch/dadao/kernel/irq.c
 @@ -0,0 +1,167 @@
@@ -94,14 +94,14 @@ index 000000000..1bae4300f
 +	 * ---- 1b. the async exit intent, before anything is deliverable ----
 +	 *
 +	 * `escape cfx_hart` (kernel/async_trap.S) returns through the hart's own
-+	 * `cg5 rc8`-`rc11`, which the hardware copies from the entrance record
++	 * `cg5 rc0`-`rc3`, which the hardware copies from the entrance record
 +	 * on every async entry.  There is no second monitor any more
 +	 * (ADR-0061 R3), but the vector/mode pair and the writability of the
 +	 * four exit-intent fields are still checked before a mask opens: a
 +	 * delivery that landed on vector 0 would execute at address 0.
 +	 *
 +	 * 0x16 covers `cg15 rc15` (vector) and a write/read-back of
-+	 * `cg5 rc8`-`rc11`; 0x17 covers `cg15 rc14` (entry run mode).
++	 * `cg5 rc0`-`rc3`; 0x17 covers `cg15 rc14` (entry run mode).
 +	 */
 +	vread = DADAO_CFX_READ(cfx_hart, CFX_HART_CG_ASYNC,
 +			       CFX_HART_RC_ASYNC_VECTOR);
@@ -118,27 +118,27 @@ index 000000000..1bae4300f
 +
 +#define DADAO_ESC_PROBE(rc, val)					\
 +	do {								\
-+		DADAO_CFX_WRITE(cfx_hart, CFX_CG_FRAME, rc, (val));	\
-+		v = DADAO_CFX_READ(cfx_hart, CFX_CG_FRAME, rc);	\
++		DADAO_CFX_WRITE(cfx_hart, CFX_CG_EXIT, rc, (val));	\
++		v = DADAO_CFX_READ(cfx_hart, CFX_CG_EXIT, rc);	\
 +		if (v != (val))						\
 +			dadao_k2_fail(K2_FAIL_RESUME_VECTOR,		\
 +				      "cfx_hart cg5 " #rc " not writable"); \
 +	} while (0)
 +
-+		DADAO_ESC_PROBE(CFX_RC_ESCAPE_RUN_MODE, 3);
-+		DADAO_ESC_PROBE(CFX_RC_ESCAPE_CFX_CODE, 15);
-+		DADAO_ESC_PROBE(CFX_RC_ESCAPE_IP, 0x1234);
-+		DADAO_ESC_PROBE(CFX_RC_ESCAPE_INTR_MASK, ~0UL);
++		DADAO_ESC_PROBE(CFX_RC_EXIT_RUN_MODE, 3);
++		DADAO_ESC_PROBE(CFX_RC_EXIT_CFX_CODE, 15);
++		DADAO_ESC_PROBE(CFX_RC_EXIT_IP, 0x1234);
++		DADAO_ESC_PROBE(CFX_RC_EXIT_INTR_MASK, ~0UL);
 +#undef DADAO_ESC_PROBE
 +		/* No frame is live at init: leave the reset fail-safe values. */
-+		DADAO_CFX_WRITE(cfx_hart, CFX_CG_FRAME,
-+				CFX_RC_ESCAPE_RUN_MODE, 0);
-+		DADAO_CFX_WRITE(cfx_hart, CFX_CG_FRAME,
-+				CFX_RC_ESCAPE_CFX_CODE, 0);
-+		DADAO_CFX_WRITE(cfx_hart, CFX_CG_FRAME,
-+				CFX_RC_ESCAPE_IP, 0);
-+		DADAO_CFX_WRITE(cfx_hart, CFX_CG_FRAME,
-+				CFX_RC_ESCAPE_INTR_MASK, ~0UL);
++		DADAO_CFX_WRITE(cfx_hart, CFX_CG_EXIT,
++				CFX_RC_EXIT_RUN_MODE, 0);
++		DADAO_CFX_WRITE(cfx_hart, CFX_CG_EXIT,
++				CFX_RC_EXIT_CFX_CODE, 0);
++		DADAO_CFX_WRITE(cfx_hart, CFX_CG_EXIT,
++				CFX_RC_EXIT_IP, 0);
++		DADAO_CFX_WRITE(cfx_hart, CFX_CG_EXIT,
++				CFX_RC_EXIT_INTR_MASK, ~0UL);
 +	}
 +
 +	/*

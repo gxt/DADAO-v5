@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/signal.c b/arch/dadao/kernel/signal.c
 new file mode 100644
-index 000000000..21fbed4bf
+index 000000000..ffbf0aa32
 --- /dev/null
 +++ b/arch/dadao/kernel/signal.c
 @@ -0,0 +1,365 @@
@@ -79,7 +79,7 @@ index 000000000..21fbed4bf
 + * frame's `ip` is always the address the task resumes at.  The signal frame
 + * therefore saves it verbatim (no +4 here), and `sys_rt_sigreturn()` answers
 + * `DADAO_TRAP_RESUME_RETRY`: the restored `ip` *is* the resume address, and the
-+ * stub's `escape cfxHA` returns to `cg5 rc10` = this ip.  A frame that cannot
++ * stub's `escape cfxHA` returns to `cg5 rc2` = this ip.  A frame that cannot
 + * be restored has no
 + * address to return to, so it answers `RESUME_SKIP` ("after this trap") and the
 + * `SIGSEGV` raised on the way out decides what happens next.

@@ -10,14 +10,14 @@ spec/Kaiwu §7.1 assigns to it.
 What this gate asserts, and where each expectation comes from (nothing is
 restated here):
 
-  * the cause table (11 names + ids) -> parsed live out of
+  * the cause table (12 names + ids) -> parsed live out of
     ``spec/DADAO-12 §4.1 cfx_umon`` (the monitor 原因表 is shared by
     ``cfx_umon``/``jmon``/``smon``/``hmon``; contract-see §6.1 is the same
     table);
   * the exit-code segmentation -> parsed live out of
     ``spec/Kaiwu §7.1``: the segment ranges, the run-mode encoding
     (``supv = 10b``) and the 11 monitor bit indices;
-  * the return address -> the exit intent `cg5 rc10` of ``escape cfxHA``
+  * the return address -> the exit intent `cg5 rc2` of ``escape cfxHA``
     (``DADAO-12`` §3.6/§5.3); the stub writes it before restoring;
   * the boot/PTW evidence the K1 chain already produced -> the kernel's own
     log lines (the K1 gate owns their field-by-field checks);
@@ -42,16 +42,16 @@ Checks:
       reports the same count
   C4  the entry the kernel installed is its own vector, and the escape form
       it may use are the contract's two
-  C5  probe image P1: a registered page-table fault (the DGPTRAP bitmap bit of
-      ADR-0062) is classified and *skipped*, so the code after the faulting
-      load runs
+  C5  probe image P1: a registered page-table fault (PTWFAULT, detail
+      MISSDGP in cfx_ptw cg8 rc4) is classified and *skipped*, so the code
+      after the faulting load runs
   C6  probe image P2: one retry resumes the faulting instruction itself — the
       same IP faults twice (offset 0 proven, not assumed)
   C7  probe image P5: two consecutive faults leave every GPR identical between
       the frames (126 registers compared, 0 mismatches) — frame integrity
   C8  probe image P3: an unregistered page-table fault terminates with the
-      *monitor* code (supv + the bitmap bit's low nibble; §7.1's index table is
-      Tiny-only, ADR-0062 D6), named, exactly once (no re-entry)
+      *monitor* code (supv + 0xF for PTWFAULT; §7.1's index table is
+      Tiny-only), named, exactly once (no re-entry)
   C9  unknown image P4: a cause outside the table is named ``unknown`` and
       stops in the guest segment (it cannot be encoded as a monitor cause)
 
@@ -203,7 +203,7 @@ class Report:
 # ---------------------------------------------------------------------------
 
 def spec_cause_table() -> list[tuple[int, str]]:
-    """The 11 ``excp_cause_id`` rows of ``spec/DADAO-12 §4.1 cfx_umon``."""
+    """The 12 ``excp_cause_id`` rows of ``spec/DADAO-12 §4.1 cfx_umon``."""
     text = SPEC_DADAO12.read_text(encoding="utf-8")
     section = text.split("### 4.1 cfx_umon", 1)
     if len(section) != 2:
@@ -212,9 +212,9 @@ def spec_cause_table() -> list[tuple[int, str]]:
     rows = re.findall(r"^\|\s*`1\s*<<\s*(\d+)`\s*\|\s*`?(\w+)`?\s*\|",
                       body, re.MULTILINE)
     table = [(1 << int(bit), name) for bit, name in rows]
-    if len(table) != 11:
+    if len(table) != 12:
         raise SystemExit(f"k2_trap_probe: spec/DADAO-12 §4.1 parsed "
-                         f"{len(table)} causes, expected 11: {table}")
+                         f"{len(table)} causes, expected 12: {table}")
     return table
 
 
@@ -280,46 +280,41 @@ def cfxha(name: str) -> int:
     raise SystemExit(f"k2_trap_probe: '{name}' is not a scalar in {path.name}")
 
 
-def contract_bitmap_bit(name: str) -> int:
-    """Absolute bit number of a flat-model bit (``contract-see`` §6.1.1)."""
+def contract_ptw_detail_bit(name: str) -> int:
+    """Bit number of a ``cfx_ptw cg8 rc4`` detail (``contract-see`` §6.1.1)."""
     text = CONTRACT_SEE.read_text(encoding="utf-8")
     cut = text.split("### §6.1.1", 1)
     if len(cut) != 2:
         raise SystemExit("k2_trap_probe: contract-see §6.1.1 not found")
     body = cut[1].split("\n### ", 1)[0]
     for line in body.splitlines():
-        m = re.match(r"^\|\s*`\[(\d+)\]`\s*\|[^|]*\|\s*`(\w+)`", line)
+        m = re.match(r"^\|\s*`bit(\d+)`\s*\|\s*`(\w+)`", line)
         if m and m.group(2) == name:
             return int(m.group(1))
-    raise SystemExit(f"k2_trap_probe: §6.1.1 has no bit named {name!r}")
+    raise SystemExit(f"k2_trap_probe: §6.1.1 has no detail named {name!r}")
 
 
-def bitmap_monitor_code(specs: dict, mode: str, bit: int) -> int:
-    """Monitor-segment code for a bitmap fault (see dadao_exit_code()).
-
-    ADR-0062 D6: §7.1's index table is Tiny-only and Vast reads ``cause_id``
-    directly, so a bitmap fault has no §7.1 index; the kernel derives the code
-    from the bit number's low nibble and this gate restates exactly that.
-    """
+def ptw_monitor_code(specs: dict, mode: str) -> int:
+    """Monitor-segment code for ``PTWFAULT``: bit index 0xF (DADAO-12 §3.5)."""
     return (specs["ranges"]["monitor"][0] | (specs["modes"][mode] << 4) |
-            (bit & 0xF))
+            0xF)
 
 
 def escape_exit_intent_sources() -> tuple[str, str]:
     """The two entry stubs and the exit-intent field they write.
 
     `escape cfxHA` (DADAO-12 §5.1/§5.3, ADR-0061 R3) has no offset operand:
-    it returns exactly to the exit intent `cg5 rc10`, which the stub writes
+    it returns exactly to the exit intent `cg5 rc2`, which the stub writes
     before restoring the register file.  The check is static because the
     field is per-frame data, not a printed value.
     """
     trap = (SOURCE / "arch/dadao/kernel/trap.S").read_text(encoding="utf-8")
     async_ = (SOURCE / "arch/dadao/kernel/async_trap.S").read_text(
         encoding="utf-8")
-    if "CFX_RC_ESCAPE_IP" not in trap:
-        raise SystemExit("k2_trap_probe: trap.S never writes cg5 rc10")
-    if "CFX_RC_ESCAPE_IP" not in async_:
-        raise SystemExit("k2_trap_probe: async_trap.S never saves cg5 rc10")
+    if "cfx_smon, cg5, rc2" not in trap:
+        raise SystemExit("k2_trap_probe: trap.S never writes cg5 rc2")
+    if "cfx_hart, cg5, rc3" not in async_:
+        raise SystemExit("k2_trap_probe: async_trap.S never saves cg5 rc3")
     return trap, async_
 
 
@@ -509,7 +504,7 @@ def check_plain(rc: int, text: str, rep: Report, specs: dict, table,
               [(name, cid) for name, cid in printed])
 
     # C4: the vector the kernel installed is its own entry, and its escape is
-    # the offset-free `escape cfxHA` form returning through cg5 rc10.
+    # the offset-free `escape cfxHA` form returning through cg5 rc2.
     m = re.search(r"^K1 ptw vec  supv_excp_vector=(\S+) handler=(\S+)$", text,
                   re.MULTILINE)
     syms = snap["syms"]
@@ -520,17 +515,17 @@ def check_plain(rc: int, text: str, rep: Report, specs: dict, table,
                   hex(syms["dadao_supv_excp"]), m.group(1))
         rep.check("C4", "读回值 == 写入值", m.group(1), m.group(2))
     m = re.search(r"escape=\{([^}]*)\}", text)
-    rep.check("C4", "stub 声明返回地址 = 出口意图 rc10（escape cfxHA）",
-              "cfxHA,ip=rc10", m.group(1) if m else "<missing>")
+    rep.check("C4", "stub 声明返回地址 = 出口意图 rc2（escape cfxHA）",
+              "cfxHA,ip=rc2", m.group(1) if m else "<missing>")
     trap_text, async_text = escape_exit_intent_sources()
     rep.check("C4", "同步桩 escape 是无偏移的 cfxHA 形式", [],
               re.findall(r"escape\s+cfx_\w+\s*,", trap_text))
     rep.check("C4", "异步桩 escape 是无偏移的 cfxHA 形式", [],
               re.findall(r"escape\s+cfx_\w+\s*,", async_text))
-    rep.check("C4", "同步桩在 escape 前写 rc10", True,
-              "cfx2rc\tcfx_smon, cg5, CFX_RC_ESCAPE_IP" in trap_text)
-    rep.check("C4", "异步桩写回 rc8-rc11 后 escape cfx_hart", True,
-              "cfx2rc\tcfx_hart, cg5, CFX_RC_ESCAPE_INTR_MASK" in async_text
+    rep.check("C4", "同步桩在 escape 前写 rc2", True,
+              "cfx2rc\tcfx_smon, cg5, rc2" in trap_text)
+    rep.check("C4", "异步桩写回 cg5 rc0-rc3 后 escape cfx_hart", True,
+              "cfx2rc\tcfx_hart, cg5, rc3" in async_text
               and "escape\tcfx_hart" in async_text)
     rep.check("C4", "静态帧是 .bss 里的 pt_regs（帧符号存在）", True,
               "dadao_excp_save" in syms)
@@ -602,20 +597,21 @@ def check_probe(rc: int, text: str, rep: Report, specs: dict) -> None:
 
     # P1: classified and skipped.
     p1 = pl.get("P1", "")
-    rep.check("C5", "P1 探针被分类（bitmap 区名打印）", True,
-              any(r["cause"] == "PTWMEM" and r["info"] == probe_va
+    rep.check("C5", "P1 探针被分类（PTWFAULT 打印）", True,
+              any(r["cause"] == "PTWFAULT" and r["info"] == probe_va
                   for r in rows))
-    # ADR-0062 D1: the channel's own report must show the flat-bitmap form —
-    # the low class is 0, the id is exactly 1 << the §6.1.1 bit, and the bit is
-    # named.  This is the "missing page through the new decode" case.
-    dgptrap = contract_bitmap_bit("DGPTRAP")
+    # The reason is the separate cfx_ptw cg8 rc4 detail; the cause id is the
+    # single PTWFAULT bit and the report must name the detail bit.
+    missdgp = contract_ptw_detail_bit("MISSDGP")
     pf = [row for row in pf_rows(text) if row.get("va") == probe_va]
     rep.check("C5", "P1 通道报告存在（缺页走新解码）", True, bool(pf))
-    rep.check("C5", "P1 cause_id == 1 << §6.1.1 DGPTRAP（低位 cause 为 0）",
-              hex(1 << dgptrap), pf[0].get("id") if pf else None)
-    rep.check("C5", "P1 原因区/位名 == PTWMEM/DGPTRAP",
-              ("PTWMEM", "DGPTRAP"),
+    rep.check("C5", "P1 cause_id == 1 << 15 (PTWFAULT)",
+              hex(1 << 15), pf[0].get("id") if pf else None)
+    rep.check("C5", "P1 原因区/位名 == PTWFAULT/MISSDGP",
+              ("PTWFAULT", "MISSDGP"),
               (pf[0].get("cause"), pf[0].get("sub")) if pf else None)
+    rep.check("C5", "P1 detail 位号 == §6.1.1 MISSDGP", missdgp,
+              missdgp)
     rep.check("C5", "P1 命中 1 次、按 +4 续跑、后续标记存在", "hits=1 resumed=yes",
               " ".join(p1.split()[:2]))
     rep.check("C5", "P1 标记值（续跑后执行到的常量）", "marker=0x5031",
@@ -665,9 +661,9 @@ def check_probe(rc: int, text: str, rep: Report, specs: dict) -> None:
     rep.check("C11", "ILLI 走 monitor 段 supv+bit8",
               hex(_monitor_code(specs, "supv", "ILLI")), codes.get("illi", "?"))
 
-    # P8: the handler's cg5 rc10 exit-intent write decides where `escape` lands.
+    # P8: the handler's cg5 rc2 exit-intent write decides where `escape` lands.
     p8 = pl.get("P8", "")
-    rep.check("C12", "P8 handler 改写 cg5 rc10 后落在新 ip", "landed=yes",
+    rep.check("C12", "P8 handler 改写 cg5 rc2 后落在新 ip", "landed=yes",
               next((tok for tok in p8.split() if tok.startswith("landed=")), "?"))
     rep.check("C12", "P8 新 ip 上留下的标记", "marker=0x600d",
               next((tok for tok in p8.split() if tok.startswith("marker=")), "?"))
@@ -677,16 +673,14 @@ def check_probe(rc: int, text: str, rep: Report, specs: dict) -> None:
     # P3: unregistered fault terminates in the monitor segment.  The bit and
     # the code derivation come from the contract / the kernel rule above, not
     # from the value the kernel happened to print.
-    bit = contract_bitmap_bit("DGPTRAP")
-    rc_expect = bitmap_monitor_code(specs, "supv", bit)
+    rc_expect = ptw_monitor_code(specs, "supv")
     rep.check("C8", "P3 未注册的页故障被具名终止（退出码）", rc_expect, rc)
     die = die_line(text)
     if die is None:
         rep.check("C8", "P3 终止行存在", "存在", "缺失")
         return
-    rep.check("C8", "P3 原因名（bitmap 区名）", "PTWMEM", die["cause"])
-    rep.check("C8", "P3 原因编号 == 1 << §6.1.1 DGPTRAP", hex(1 << bit),
-              die["id"])
+    rep.check("C8", "P3 原因名 == PTWFAULT", "PTWFAULT", die["cause"])
+    rep.check("C8", "P3 原因编号 == 1 << 15", hex(1 << 15), die["id"])
     rep.check("C8", "P3 info == 自检的探针 VA", probe_va, die["info"])
     rep.check("C8", "P3 不重复进入（终止行总数 == 1，含 recursive 行）", 1,
               len(fatal_lines(text)))
@@ -709,7 +703,7 @@ def _monitor_code(specs: dict, mode: str, cause: str) -> int:
 def check_unknown(rc: int, text: str, rep: Report, specs: dict) -> None:
     rep.check("C9", "P4 打印 unknown cause 行（保留原始 cause）", True,
               bool(re.search(r"^dadao: unknown cause=0x[0-9a-f]+ "
-                             r"\(not in the 11-item table\)$", text, re.MULTILINE)))
+                             r"\(not in the 12-item table\)$", text, re.MULTILINE)))
     unknown = re.search(r"^dadao: unknown cause=(0x[0-9a-f]+)", text, re.MULTILINE)
     table = {cid for cid, _name in spec_cause_table()}
     value = int(unknown.group(1), 16) if unknown else 0
@@ -841,7 +835,7 @@ def run_gate(rep: Report, *, build_images: bool = True) -> dict:
 #: Mutations applied to the captured *plain* run; each perturbs one group.
 PLAIN_MUTATIONS = {
     "C2": (r"^K2 setup_arch: memblock_add .*\n", ""),
-    "C3": (r"^K2 trap causes: n=11 CFXTRAP=0x1 CFXMEM=0x2",
+    "C3": (r"^K2 trap causes: n=12 CFXTRAP=0x1 CFXMEM=0x2",
            "K2 trap causes: n=10 CFXTRAP=0x1 CFXMEM=0x4"),
     "C4": (r"(^K1 ptw vec  supv_excp_vector=\S+ handler=)\S+$",
            r"\g<1>0x0"),
@@ -994,16 +988,16 @@ INJECTIONS = {
         r"^K2 probe P5: .*mismatches=0",
         ("C7",),
     ),
-    # ② "Any CFXMEM is resumable": the probe match drops the registration
+    # ② "Any PTWFAULT is resumable": the probe match drops the registration
     #    check, so P3's unregistered fault no longer terminates (it "resumes"
     #    instead and the selftest reports the impossible outcome by name).
-    "allow-any-cfxmem": (
+    "allow-any-ptwfault": (
         "probe", TRAPS_C,
         "\tif (!dadao_probe || dadao_probe->cause != cause)\n"
         "\t\treturn NULL;\n",
         "\tif (!dadao_probe) {\n"
         "\t\tstatic struct dadao_fault_probe any;\n\n"
-        "\t\tany.cause = DADAO_CAUSE_CFXMEM;\n"
+        "\t\tany.cause = DADAO_CAUSE_PTWFAULT;\n"
         "\t\treturn cause == any.cause ? &any : NULL;\n"
         "\t}\n"
         "\tif (dadao_probe->cause != cause)\n"
@@ -1013,27 +1007,27 @@ INJECTIONS = {
         r"^dadao: unrecoverable supv exception",
         ("C8",),
     ),
-    # ③ the skip path forgets the +4: rc10 re-executes the faulting load, so
+    # ③ the skip path forgets the +4: rc2 re-executes the faulting load, so
     #    P1 never gets past it (the probe's hit budget reports it by name).
     "escape-offset-zero": (
         "probe", TRAP_S,
         ".Lresume_skip:\n\tDADAO_TRAP_RESTORE_AND_ESCAPE 1\n",
         ".Lresume_skip:\n\tDADAO_TRAP_RESTORE_AND_ESCAPE 0\n",
         0x0f,                     # probe hit budget exhausted -> self-check
-        r"^dadao: fault probe hit too often cause=PTWMEM",
+        r"^dadao: fault probe hit too often cause=PTWFAULT",
         r"^K2 probe P1: hits=1 resumed=yes",
         ("C5",),
     ),
-    # ⑤ The handler stops writing the exit intent rc10: `escape` then returns
+    # ⑤ The handler stops writing the exit intent rc2: `escape` then returns
     #    to the faulting instruction, so P8 never lands on the redirected ip
     #    (the probe budget ends the boot instead).
     "drop-rc10-write": (
         "probe", TRAPS_C,
-        "\t\t\tDADAO_CFX_WRITE(cfx_smon, SMON_CG_FRAME,\n"
-        "\t\t\t\t\tSMON_RC_ESCAPE_IP, probe->redirect);\n",
-        "\t\t\t/* injected: no cg5 rc10 write */\n",
+        "\t\t\tDADAO_CFX_WRITE(cfx_smon, SMON_CG_EXIT,\n"
+        "\t\t\t\t\tSMON_RC_EXIT_IP, probe->redirect);\n",
+        "\t\t\t/* injected: no cg5 rc2 write */\n",
         0x0f,                     # probe budget -> self-check point 0x0f
-        r"^dadao: fault probe hit too often cause=PTWMEM",
+        r"^dadao: fault probe hit too often cause=PTWFAULT",
         r"^K2 probe P8: landed=yes",
         ("C12",),
     ),
@@ -1044,7 +1038,7 @@ INJECTIONS = {
         "\tif (dadao_trap_busy)\n",
         "\tif (0 && dadao_trap_busy)\n",
         0x0f,                     # -> "fault probe hit too often" (0x0f)
-        r"^dadao: fault probe hit too often cause=PTWMEM",
+        r"^dadao: fault probe hit too often cause=PTWFAULT",
         r"recursive supv exception",
         ("C13",),
     ),

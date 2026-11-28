@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/mm/k1_pt.c b/arch/dadao/mm/k1_pt.c
 new file mode 100644
-index 000000000..eb11c95a5
+index 000000000..f0df23122
 --- /dev/null
 +++ b/arch/dadao/mm/k1_pt.c
-@@ -0,0 +1,340 @@
+@@ -0,0 +1,342 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO K1: build the first-level page table and install it in cfx_ptw_ptbr
@@ -98,13 +98,13 @@ index 000000000..eb11c95a5
 + * makes the fault resumable; the dispatcher has no default for a page fault, so
 + * an unregistered fault at the same address is fatal.
 + *
-+ * The id is the *bitmap* bit ADR-0062 assigns to the walker's reading: the peek
-+ * is a data read of a VA whose L1 entry is not present (`P = 0`, `SP = 0`),
-+ * i.e. DGPTRAP (contract-see §6.1.1).  The bit name printed below is derived
-+ * from the registered id, so the constant and the line cannot drift apart.
++ * The cause is `PTWFAULT`; the reason is the `cfx_ptw cg8 rc4` detail
++ * (contract-see §6.1.1).  The peek is a data read of a VA whose L1 entry is not
++ * present (`P = 0`, `SP = 0`), i.e. MISSDGP, and the report below reads the
++ * detail back instead of hardcoding it.
 + */
 +static struct dadao_fault_probe k1_pt_probe = {
-+	.cause = 1UL << DADAO_SUB_DGPTRAP,
++	.cause = DADAO_CAUSE_PTWFAULT,
 +	/* Two peeks, one expected fault: a third entry means the resume path
 +	 * did not skip the faulting load and the channel is looping. */
 +	.max_hits = 2,
@@ -114,10 +114,12 @@ index 000000000..eb11c95a5
 +static void k1_pt_probe_report(struct dadao_fault_probe *probe,
 +			       struct pt_regs *regs, unsigned long info)
 +{
-+	const char *bit = dadao_subcause_name(dadao_subcause_pos(probe->cause));
++	unsigned int pos = dadao_ptw_detail_pos(
++		DADAO_CFX_READ(cfx_ptw, PTW_CG_FAULT, PTW_RC_FAULT));
 +
-+	dadao_early_printf("K1 ptw fault probed cause=%s va=%#lx ip=%#lx (resumed)\n",
-+			   bit ?: "?", info, regs->ip);
++	dadao_early_printf("K1 ptw fault probed cause=%s detail=%s va=%#lx ip=%#lx (resumed)\n",
++			   dadao_cause_name(probe->cause) ?: "?",
++			   dadao_ptw_name(pos) ?: "?", info, regs->ip);
 +}
 +
 +static void __noreturn k1_pt_reject(unsigned int code, const char *what,
@@ -194,7 +196,7 @@ index 000000000..eb11c95a5
 +
 +/*
 + * Read *@word from @va with the probe registered: if the access faults, the
-+ * supv vector records it and resumes after the load (exit intent rc10 =
++ * supv vector records it and resumes after the load (exit intent rc2 =
 + * ip + 4), so this
 + * returns false and *word keeps its previous value.
 + */

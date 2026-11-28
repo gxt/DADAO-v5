@@ -206,7 +206,7 @@ LINES = {
     "vec": r"^K1 ptw vec  supv_excp_vector=(\S+) handler=(\S+)$",
     "ids": r"^K1 ptw ids  cfx_smon=(\S+) cfx_ptw=(\S+)$",
     "pre": r"^K1 ptw pre  ptbr=(\S+) ptw_enable=(\S+)$",
-    "fault": r"^K1 ptw fault probed cause=(\S+) va=(\S+) ip=(\S+) \(resumed\)$",
+    "fault": r"^K1 ptw fault probed cause=(\S+) detail=(\S+) va=(\S+) ip=(\S+) \(resumed\)$",
     "old": r"^K1 ptw old  va=(\S+) mapped=(\d+) word=(\S+)$",
     "map": r"^K1 ptw map  ram_pa=(\S+) ram_size=(\S+) superpages=(\S+) "
            r"l1_index=(\d+)\.\.(\d+)$",
@@ -309,11 +309,11 @@ def check_all(ctx: Ctx, rc: int, text: str, rep) -> None:
     rep.check("P5", "切换前该 VA 未映射（旧表只有 1 个超页）", "0", old[1])
     rep.check("P5", "处理掉的探针缺页次数（现场计数）", 1, len(f["fault"]))
     fault = f["fault"][0] if f["fault"] else ("<missing>",) * 3
-    # ADR-0062: the machine reports the flat bitmap bit, not a class+wyde
-    # pair.  The peek is a data read of a VA with L1 P = 0/SP = 0 ⇒ DGPTRAP
-    # (contract-see §6.1.1 [52]).
-    rep.check("P5", "探针缺页原因（bitmap 位名）", "DGPTRAP", fault[0])
-    rep.check("P5", "探针缺页地址", hex(ctx.probe_va), fault[1])
+    # The cause is PTWFAULT; the reason is the cfx_ptw cg8 rc4 detail.  The
+    # peek is a data read of a VA with L1 P = 0/SP = 0 ⇒ MISSDGP.
+    rep.check("P5", "探针缺页原因 == PTWFAULT", "PTWFAULT", fault[0])
+    rep.check("P5", "探针缺页细节 == MISSDGP", "MISSDGP", fault[1])
+    rep.check("P5", "探针缺页地址", hex(ctx.probe_va), fault[2])
 
     mapping = one("map")
     rep.check("P6", "RAM 基址 (PA)", hex(ctx.ram_base), mapping[0])
@@ -513,12 +513,10 @@ INJECTIONS = {
         PT_C,
         "\tif (dadao_trap_probe_register(&k1_pt_probe))",
         "\tif (0)",
-        # ADR-0062 D1/D6: a bitmap fault has no §7.1 index (that table is
-        # Tiny-only); the kernel's diagnostic exit derives the index from the
-        # bit number's low nibble, so supv + (52 & 0xf) = 0xe4.
-        0xc0 | (2 << 4) | (52 & 0xf),
-        r"^dadao: unrecoverable supv exception cause=PTWMEM"
-        r"\(0x10000000000000\) "
+        # PTWFAULT uses index 0xF in the monitor segment.
+        0xc0 | (2 << 4) | 0xf,
+        r"^dadao: unrecoverable supv exception cause=PTWFAULT"
+        r"\(0x8000\) "
         r"ip=0x[0-9a-f]+ info={probe_va:#x} ptbr=0x0 sp=0x[0-9a-f]+$",
         r"^K1 ptw done",
     ),

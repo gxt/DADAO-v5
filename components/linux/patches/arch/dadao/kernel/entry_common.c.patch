@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/entry_common.c b/arch/dadao/kernel/entry_common.c
 new file mode 100644
-index 000000000..727c4e9ac
+index 000000000..20c42ef5e
 --- /dev/null
 +++ b/arch/dadao/kernel/entry_common.c
 @@ -0,0 +1,387 @@
@@ -271,7 +271,7 @@ index 000000000..727c4e9ac
 + *
 + * kernel/async_trap.S adopts the capture into `task_pt_regs(current)` and
 + * retires the hart frame with `escape cfx_hart` straight into supv, with
-+ * `inner_cfx_code` restored to the captured `prev_cfx` (cfx_umon) and rc11
++ * `inner_cfx_code` restored to the captured `prev_cfx` (cfx_umon) and rc3
 + * restoring the inherited smon mask word.  `dadao_async_user_finish()` is the
 + * escape's continuation: it acks the captured sources on the task's kernel
 + * stack and runs the return-to-user work loop (signals / `_TIF_NEED_RESCHED` /

@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/ptw.h b/arch/dadao/include/asm/ptw.h
 new file mode 100644
-index 000000000..ee24730c0
+index 000000000..951ba93d7
 --- /dev/null
 +++ b/arch/dadao/include/asm/ptw.h
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,243 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO page table walker interface (spec/DADAO-12 §2.2, §4.5).
@@ -48,26 +48,33 @@ index 000000000..ee24730c0
 +#define PTW_RC_TLB_ADDR_START	2
 +#define PTW_RC_TLB_ADDR_SIZE	3
 +
-+/* cfx_* identity register (cg4 rc0, read-only): cfx_id == cfxha (§3.5). */
-+#define CFX_CG_ID		4
++/* cfx_ptw cg8 rc4: the 16-bit one-hot PTW fault detail (§4.5).  The single
++ * synchronous cause is PTWFAULT (1<<15); this register carries which reason. */
++#define PTW_CG_FAULT		8
++#define PTW_RC_FAULT		4
++
++/* cfx_* identity/counter row (cg7 rc0, read-only): cfx_id == cfxha (§3.8). */
++#define CFX_CG_ID		7
 +#define CFX_RC_ID		0
 +
 +/*
-+ * `cfx_ptw` cg6: the per-cfx scratch registers (§3.7).  switch_mm() brackets its
-+ * sequence with them (contract-tlb TLB-30 step ④); `ptw_enable` is bit 0 of cg8
++ * `cfx_ptw` cg7: the configuration/counter row and the scratch window
++ * (§3.8).  switch_mm() brackets its sequence with the two guaranteed scratch
++ * slots rc63/rc62 (contract-tlb TLB-30 step ④); `ptw_enable` is bit 0 of cg8
 + * rc8 (§4.5) and is written back to 1 by the same sequence (step ③).
 + */
-+#define PTW_CG_SCRATCH		6
-+#define PTW_RC_SCRATCH0		0
-+#define PTW_RC_SCRATCH1		1
++#define PTW_CG_SCRATCH		7
++#define PTW_RC_SCRATCH0		63
++#define PTW_RC_SCRATCH1		62
 +#define DADAO_PTW_ENABLE_ON	1UL
 +
-+/* cfx_smon mode/frame registers the supv fault path reads (§3.3, §3.6). */
++/* cfx_smon entry/exit frames the supv fault path reads (§3.3, §3.5/§3.6). */
 +#define SMON_CG_SUPV		2
 +#define SMON_RC_SUPV_EXCP_VECTOR	15
-+#define SMON_CG_FRAME		5
-+#define SMON_RC_FRAME_PREV_MODE	0
-+#define SMON_RC_ESCAPE_IP	10	/* the only writable return address */
++#define SMON_CG_ENTRY		4
++#define SMON_RC_ENTRY_PREV_MODE	0
++#define SMON_CG_EXIT		5
++#define SMON_RC_EXIT_IP		2	/* the only writable return address */
 +
 +/* PTBR stores PPN[55:16] only: [15:0] is forced to 0 (64 KiB alignment) and
 + * [63:56] is reserved, so the write value is the table's physical address. */
@@ -230,7 +237,7 @@ index 000000000..ee24730c0
 + * `cause_info` equals `dadao_k1_fault_expect` is a *deliberate* probe (does
 + * this VA resolve yet?), so the supv fault handler records
 + * `dadao_k1_fault_taken` and resumes after the faulting instruction (§5.3:
-+ * exit intent `cg5 rc10 = excp_cause_ip + 4`, then `escape cfx_smon`).  Any
++ * exit intent `cg5 rc2 = excp_cause_ip + 4`, then `escape cfx_smon`).  Any
 + * other exception is fatal and
 + * named.  0 means "no probe in flight" — address 0 is never a valid probe.
 + */

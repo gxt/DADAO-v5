@@ -38,11 +38,11 @@ _start:
 	set.rb rb1, SP
 
 	@@ --- 1. trap cause / boot magic (CFXTRAP = 1<<0, magic 0x30001) ---
-	cfx2rd	cfx_hmon, cg5, rc4, rd6		@@ excp_cause_id（新布局 rc4）
+	cfx2rd	cfx_hmon, cg4, rc4, rd6		@@ excp_cause_id（新布局 rc4）
 	set.rd rd7, 0x0000000000000001
 	cmp.uo	rd8, rd6, rd7
 	br.nz	{rd8}?, [rb0, hmon_exit_b8]
-	cfx2rd	cfx_hmon, cg5, rc5, rd6		@@ excp_cause_info（新布局 rc5）
+	cfx2rd	cfx_hmon, cg4, rc5, rd6		@@ excp_cause_info（新布局 rc5）
 	set.rd rd7, 0x000000000003ffff
 	and.o	rd6, rd6, rd7
 	set.rd rd7, 0x0000000000030001	@@ 0x0003_0001
@@ -83,7 +83,7 @@ _start:
 	@@
 	@@ The cleared source bits are {2, 15}: the kernel starts as cfx_smon (2),
 	@@ and async entries deliver to cfx_hart (15); escape restores run mode/cfx/ip
-	@@ from `cg5 rc8`-`rc11` (DADAO-12 §5.3), so the kernel that runs inside the
+	@@ from `cg5 rc0`-`rc3` (DADAO-12 §5.3), so the kernel that runs inside the
 	@@ async handler is still cfx_hart when it issues cfx-register accesses.
 	@@ Both are the same kernel asking (tools/testcases/arch/min_rom_probe_integ051t.py
 	@@ records the same convention), so both source bits are opened.
@@ -122,13 +122,15 @@ _start:
 	@@ image keeps them open.
 	@@
 	@@ Only cfx this machine implements are listed.  `spec/Kaiwu §「测试机 cfx
-	@@ 实现范围（按 profile）」` fixes the Kaiwu-Vast set at cfx0/1/2/3/63 +
-	@@ cfx4 (ptw) + cfx32 (pmem) and states that cfx5 (cache) is allocated but
-	@@ not implemented (`cfx2rd`/`cfx2rc` on it => CFXREG); cfx15 (hart) and
-	@@ cfx34 (time) are the K2 time sources this machine implements
-	@@ (`spec/DADAO-12 §4.7`/`§4.10`).  cfx33 (llc) and cfx62 (uart) sit in
-	@@ the same `cfx32`–`cfx63` per-system range (`spec/DADAO-12 §1`) but are
-	@@ not implemented here, so cfx5/33/62 have no supv rows to open.
+	@@ 实现范围（按 profile）」` fixes the Kaiwu-Vast set at
+	@@ cfx0/2/3/4/5/15/32/61/62/63; cfx33/34 are reserved and cfx5 is the
+	@@ cache.  cfx15 (hart) and cfx62 (time) are the K2 time sources this
+	@@ machine implements (`spec/DADAO-12 §4.7`/`§4.9`) and are opened below.
+	@@ cfx61 is the UART register face, but it is **not** opened here: the
+	@@ current engine routes every cfx_uart register access through its UART
+	@@ face and rejects the shared cg0–cg7 permission writes with CFXREG, so
+	@@ no supv row can be configured.  Linux keeps only the UART32/33
+	@@ constants (`asm/uart.h`) and does not touch cfx_uart at boot.
 	@@ cfx_hmon (3) is excluded on purpose (see above), and so is the jail
 	@@ monitor (cfx1): m18-qemu-007 removed that monitor, so opening its row
 	@@ would only hand the kernel a source that can never be entered.  A

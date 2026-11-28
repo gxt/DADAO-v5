@@ -503,12 +503,12 @@ def check_clock(rep: Report, rc: int, text: str, snap: dict, d: dict) -> None:
 
 def check_exception(rep: Report, rc: int, text: str, d: dict) -> None:
     specs = d["specs"]
-    # ADR-0062: the fault at probe_va is a data read of a VA with L1 P = 0 /
-    # SP = 0, i.e. the DGPTRAP *bitmap* bit of contract-see §6.1.1 — there is
-    # no low cause bit to name any more.
-    bit = k2trap.contract_bitmap_bit("DGPTRAP")
-    cause_id = 1 << bit
-    cause_name = "PTWMEM"
+    # The fault at probe_va is a data read of a VA with L1 P = 0 / SP = 0:
+    # sync cause PTWFAULT (1<<15) and detail MISSDGP in cfx_ptw cg8 rc4
+    # (contract-see §6.1.1).
+    bit = k2trap.contract_ptw_detail_bit("MISSDGP")
+    cause_id = 1 << 15
+    cause_name = "PTWFAULT"
     low, high = d["entry_va"], d["entry_va"] + d["kernel_size"]
 
     m = re.search(r"^K2 selftest: probe_va=(\S+) ", text, re.MULTILINE)
@@ -518,7 +518,7 @@ def check_exception(rep: Report, rc: int, text: str, d: dict) -> None:
 
     rows = k2trap.hits(text, "probe")
     first = rows[0] if rows else None
-    rep.check("E2", "预先声明的 CFXMEM 命中 1 次", 1,
+    rep.check("E2", "预先声明的 PTWFAULT 命中 1 次", 1,
               first["hit"] if first else "<missing>")
     rep.check("E3", "命中行的原因名 == spec/DADAO-12 §4.1 的表名", cause_name,
               first["cause"] if first else "<missing>")
@@ -537,9 +537,8 @@ def check_exception(rep: Report, rc: int, text: str, d: dict) -> None:
               num(tokens.get("marker"), 0) != 0)
 
     die = k2trap.die_line(text)
-    want = (specs["ranges"]["monitor"][0] | (specs["modes"]["supv"] << 4) |
-            (bit & 0xF))
-    rep.check("E8", "本镜像内（无 mm 子系统）未声明的页故障：退出码 == monitor 段 supv+位号低半字节（§7.1 索引表仅 Tiny，ADR-0062 D6）；替代判据 = check-linux-k5 S/G 组", hex(want),
+    want = k2trap.ptw_monitor_code(specs, "supv")
+    rep.check("E8", "本镜像内（无 mm 子系统）未声明的页故障：退出码 == monitor 段 supv+0xF（PTWFAULT，§7.1）；替代判据 = check-linux-k5 S/G 组", hex(want),
               hex(rc))
     rep.check("E9", "未声明：终止行的原因名", cause_name,
               die["cause"] if die else "<missing>")
@@ -911,12 +910,10 @@ def check_exit_trap(rep: Report, rc: int, text: str, d: dict) -> None:
     monitor_low, monitor_high = ranges["monitor"]
     other_low, _other_high = ranges["other"]
 
-    # ADR-0062 D6: the fault is a bitmap bit, so there is no §7.1 index; the
-    # kernel derives the code from the bit's low nibble and this gate restates
-    # exactly that derivation.
-    want = (monitor_low | (specs["modes"]["supv"] << 4) |
-            (k2trap.contract_bitmap_bit("DGPTRAP") & 0xF))
-    rep.check("X6", "异常终止 rc == 0xC0|supv<<4|DGPTRAP 位号低半字节", hex(want),
+    # PTWFAULT has no row in §7.1's 11-item index table; its low nibble is 0xF
+    # (spec/Kaiwu §7.1 "PTW 故障" note).
+    want = k2trap.ptw_monitor_code(specs, "supv")
+    rep.check("X6", "异常终止 rc == 0xC0|supv<<4|0xF（PTWFAULT）", hex(want),
               hex(rc))
     rep.check("X7", "异常终止 rc 落 monitor 段且不落 guest 段", True,
               monitor_low <= rc <= monitor_high

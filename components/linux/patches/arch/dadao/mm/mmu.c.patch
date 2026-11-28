@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/mm/mmu.c b/arch/dadao/mm/mmu.c
 new file mode 100644
-index 000000000..4101c4730
+index 000000000..b44dc5998
 --- /dev/null
 +++ b/arch/dadao/mm/mmu.c
 @@ -0,0 +1,202 @@
@@ -98,8 +98,8 @@ index 000000000..4101c4730
 + * accesses are `G = 1`, which match under any ASID (TLB-26), so switching the
 + * ASID would buy nothing and cost a re-walk.
 + *
-+ * The scratch registers of `cfx_ptw` (cg6) are bracketed by the sequence (step
-+ * ④).  Nothing in steps ①–③ uses them — the entry stubs borrow cg6 of the cfx
++ * The scratch registers of `cfx_ptw` (cg7) are bracketed by the sequence (step
++ * ④).  Nothing in steps ①–③ uses them — the entry stubs borrow cg7 of the cfx
 + * whose vector they entered, not of the walker — but the step is explicitly
 + * part of the contract, and it is what keeps the sequence composable with a
 + * future step that does use them.

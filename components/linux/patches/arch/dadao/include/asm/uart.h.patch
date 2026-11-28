@@ -1,0 +1,61 @@
+diff --git a/arch/dadao/include/asm/uart.h b/arch/dadao/include/asm/uart.h
+new file mode 100644
+index 000000000..9f6905633
+--- /dev/null
++++ b/arch/dadao/include/asm/uart.h
+@@ -0,0 +1,55 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * DADAO UART register face (spec/DADAO-12 §4.10, contract-see §3).
++ *
++ * `cfx_uart` (cfxha 61) exposes exactly two instances, UART32/UART33, as the
++ * `cg32`/`cg33` register groups.  Their interrupt sub-events live in the
++ * shared per-source face `cg16`: `rc16` mask / `rc17` pending / `rc18` ack,
++ * with bit32 = UART32 and bit33 = UART33.  UART is an asynchronous source
++ * whose identity is cfxha 61 (`cfx_hart cg15 rc4` bit 61), not an
++ * `excp_cause_id`.
++ *
++ * This port's console is semihosting (`kernel/semihost_tty.c`), so there is no
++ * tty driver on top of these registers yet; the definitions let the interrupt
++ * path ack the source without inventing a second numbering scheme.
++ */
++#ifndef __ASM_DADAO_UART_H
++#define __ASM_DADAO_UART_H
++
++#include <asm/cfx.h>
++
++#define DADAO_CFX_UART			61
++
++/* The two instance register groups (spec/DADAO-12 §4.10). */
++#define CFX_UART_CG32			32
++#define CFX_UART_CG33			33
++
++/* The per-source interrupt face, shared with cfx_pmem/cfx_hart (ADR-0064). */
++#define CFX_UART_CG_EVENT		16
++#define CFX_UART_RC_MASK		16
++#define CFX_UART_RC_PENDING		17
++#define CFX_UART_RC_ACK			18
++
++/* Sub-event bits in cg16 rc16/17/18. */
++#define DADAO_UART32_BIT		(1UL << 32)
++#define DADAO_UART33_BIT		(1UL << 33)
++#define DADAO_UART_IRQ_BITS		(DADAO_UART32_BIT | DADAO_UART33_BIT)
++
++#ifndef __ASSEMBLY__
++
++/* Mask both instances at reset: no tty consumer exists in this port yet. */
++static inline void dadao_uart_mask_all(void)
++{
++	DADAO_CFX_WRITE(cfx_uart, CFX_UART_CG_EVENT, CFX_UART_RC_MASK,
++			DADAO_UART_IRQ_BITS);
++}
++
++/* Ack any event left over by firmware/boot staging. */
++static inline void dadao_uart_ack_all(void)
++{
++	DADAO_CFX_WRITE(cfx_uart, CFX_UART_CG_EVENT, CFX_UART_RC_ACK,
++			DADAO_UART_IRQ_BITS);
++}
++
++#endif /* !__ASSEMBLY__ */
++#endif /* __ASM_DADAO_UART_H */

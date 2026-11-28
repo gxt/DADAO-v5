@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/time.c b/arch/dadao/kernel/time.c
 new file mode 100644
-index 000000000..a0573c08c
+index 000000000..d3bbc4895
 --- /dev/null
 +++ b/arch/dadao/kernel/time.c
 @@ -0,0 +1,921 @@
@@ -9,7 +9,7 @@ index 000000000..a0573c08c
 + * DADAO time base and single-hart timer.
 + *
 + * Register semantics are frozen by contract-see §3 (from spec/DADAO-12 §4.7 and
-+ * §4.10); §6.5 only adds the kernel-side gaps:
++ * §4.9); §6.5 only adds the kernel-side gaps:
 + *
 + *   - the kernel may touch `cfx_time` and `cfx_hart` because the boot SEE
 + *     opened them (tests/shared/bootrom/k0/hmon.S) — without that the first
@@ -345,7 +345,7 @@ index 000000000..a0573c08c
 +}
 +
 +/* -------------------------------------------------------------------------
-+ * Read (cfx_time, cfxha 34)
++ * Read (cfx_time, cfxha 62)
 + * ------------------------------------------------------------------------- */
 +
 +unsigned long dadao_time_freq(void)
@@ -355,7 +355,7 @@ index 000000000..a0573c08c
 +
 +/*
 + * The whole 64-bit `cfx_time_value` comes back in one `cfx2rd` (the register is
-+ * 64-bit wide, spec/DADAO-12 §4.10), so there is no high/low pair to be torn by
++ * 64-bit wide, spec/DADAO-12 §4.9), so there is no high/low pair to be torn by
 + * an interrupt — the invariant this port relies on when it samples the time
 + * from inside the asynchronous handler.
 + */

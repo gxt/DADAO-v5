@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/ptrace.h b/arch/dadao/include/asm/ptrace.h
 new file mode 100644
-index 000000000..1a02a4295
+index 000000000..8a7d58153
 --- /dev/null
 +++ b/arch/dadao/include/asm/ptrace.h
 @@ -0,0 +1,202 @@
@@ -56,7 +56,7 @@ index 000000000..1a02a4295
 + * `ip` is `excp_cause_ip` (spec/DADAO-12 §3.6, the entry record's `cg5 rc2`)
 + * and is the software copy.  Since m14-linux-046 it is the frame's **resume
 + * address**: the umon entry writes `ip` (or `ip + 4` for a skip) into the exit
-+ * intent `cg5 rc10` before the escape (kernel/process.c), so signal delivery
++ * intent `cg5 rc2` before the escape (kernel/process.c), so signal delivery
 + * can save one address.
 + *
 + * `status` carries no hardware state — there is no status register and no IE
@@ -171,7 +171,7 @@ index 000000000..1a02a4295
 + * asm/cause-sub.h) and calls this for CFXMEM/CFXPERM only; the return value is
 + * a resume policy for the entry stub:
 + *
-+ *   DADAO_PF_RETRY  re-execute the faulting instruction (rc10 = ip): the
++ *   DADAO_PF_RETRY  re-execute the faulting instruction (rc2 = ip): the
 + *                   handler installed the mapping (or set the missing fragment
 + *                   bit) and invalidated the TLB;
 + *   DADAO_PF_FATAL  nothing was installed, and the fault belongs to the
@@ -190,7 +190,7 @@ index 000000000..1a02a4295
 +#define DADAO_PF_RETRY		0
 +#define DADAO_PF_FATAL		1
 +#define DADAO_PF_SEGV		2
-+unsigned long dadao_do_page_fault(struct pt_regs *regs, unsigned long cause,
++unsigned long dadao_do_page_fault(struct pt_regs *regs, unsigned int pos,
 +				  unsigned long info, bool from_user);
 +
 +#define instruction_pointer(regs)	((regs)->ip)

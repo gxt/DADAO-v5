@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/traps.c b/arch/dadao/kernel/traps.c
 new file mode 100644
-index 000000000..1a54426c1
+index 000000000..27e2bbae6
 --- /dev/null
 +++ b/arch/dadao/kernel/traps.c
-@@ -0,0 +1,767 @@
+@@ -0,0 +1,770 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO traps — the supv synchronous-exception channel (K2).
@@ -144,18 +144,16 @@ index 000000000..1a54426c1
 + *
 + * The kernel's supv vector runs inside the cfx that took the exception —
 + * cfx_smon (cfxHA 2) for supv synchronous exceptions — so the value is read
-+ * from that cfx's identity register (cg4 rc0, §3.5) instead of being hardcoded.
++ * from that cfx's identity register (cg7 rc0, §3.8) instead of being hardcoded.
 + * K4 (user-mode cfx: umon/jmon) must take the cfxHA from the exception path and
 + * keep the same expression.
 + */
 +#define DADAO_EXIT_OTHER_CFX(cfxha)	(0x80UL | ((cfxha) & 0x3fUL))
 +
-+/* The 11 causes of spec/DADAO-13 §2 (contract-see §6.1) live in asm/trap.h so
++/* The 12 causes of spec/DADAO-12 §3.5 (contract-see §6.1) live in asm/trap.h so
 + * the self-tests and the dispatcher share one definition; the table below is
-+ * in bit order.  A page-table fault is *not* in this table: since ADR-0062 it
-+ * carries no low cause bit at all, only its bitmap bit in `[56:32]`, and
-+ * dadao_cause_name() names that region so a diagnostic line never calls the
-+ * machine's own page faults "unknown". */
++ * in bit order.  A page-table fault is the single cause `PTWFAULT`; its detail is the
++ * separate `cfx_ptw cg8 rc4` register, so the table carries the cause only. */
 +static const struct {
 +	unsigned long id;
 +	const char *name;
@@ -171,24 +169,19 @@ index 000000000..1a54426c1
 +	{ DADAO_CAUSE_RASUF,	"RASUF" },
 +	{ DADAO_CAUSE_MALIGN,	"MALIGN" },
 +	{ DADAO_CAUSE_IALIGN,	"IALIGN" },
++	{ DADAO_CAUSE_PTWFAULT,	"PTWFAULT" },
 +};
 +
 +#define DADAO_CAUSE_COUNT	ARRAY_SIZE(dadao_cause_table)
 +
 +/* The name of @cause for the one-line diagnostics, or NULL when the id is not
-+ * one of the 11 synchronous causes and not a bitmap page-table fault.
-+ *
-+ * The low cause is `excp_cause_id[15:0]`; a flat-bitmap fault (ADR-0062) has
-+ * that field zero and one bit in `[56:32]`.  The two regions are mutually
-+ * exclusive by the ADR's invariant, so the order below never has to guess. */
++ * one of the 12 synchronous causes.  `excp_cause_id` is one-hot in `[15:0]`
++ * (spec/DADAO-12 §3.5); a page-table fault is the single cause `PTWFAULT`, its
++ * reason is the separate `cfx_ptw cg8 rc4` detail. */
 +const char *dadao_cause_name(unsigned long cause)
 +{
 +	unsigned long cls = DADAO_CAUSE_CLASS(cause);
-+	unsigned long bits = cause & DADAO_SUB_BITMAP_MASK;
 +	unsigned int i;
-+
-+	if (!cls && bits)
-+		return (bits & DADAO_SUB_PERM_MASK) ? "PTWPERM" : "PTWMEM";
 +
 +	for (i = 0; i < DADAO_CAUSE_COUNT; i++)
 +		if (dadao_cause_table[i].id == cls)
@@ -198,17 +191,16 @@ index 000000000..1a54426c1
 +
 +/*
 + * Bit index of a one-hot cause id (spec/Kaiwu §7.1 takes the DADAO
-+ * exception bit index).  For a table cause the result is one of
-+ * 0/1/2/3/7/8/9/10/11/12/13; for a bitmap fault (ADR-0062, no §7.1 index —
-+ * that table is Tiny-only, D6) it is the bitmap bit's low nibble, which keeps
-+ * the code deterministic and derived from the id itself.
++ * exception bit index).  For the 12-item table the result is one of
++ * 0/1/2/3/7/8/9/10/11/12/13/15; the derivation is mechanical and stays
++ * deterministic for an id outside the table too.
 + */
 +static unsigned int dadao_cause_index(unsigned long cause)
 +{
 +	/*
 +	 * __ffs() is already the 0-based index (CFXMEM = 1 << 1 => 1); the
 +	 * 4-bit mask is the field width of §7.1 (`bit3:0`).  A cause outside
-+	 * the 11-item table therefore still lands on a real bit index instead
++	 * the 12-item table therefore still lands on a real bit index instead
 +	 * of needing a new convention.  `__ffs(0)` is undefined, so an empty id
 +	 * is given index 0 explicitly.
 +	 */
@@ -298,15 +290,15 @@ index 000000000..1a54426c1
 +					   unsigned long code)
 +{
 +	const char *name = dadao_cause_name(cause);
-+	unsigned long mode = DADAO_CFX_READ(cfx_smon, SMON_CG_FRAME,
-+					    SMON_RC_FRAME_PREV_MODE) & 0x3;
++	unsigned long mode = DADAO_CFX_READ(cfx_smon, SMON_CG_ENTRY,
++					    SMON_RC_ENTRY_PREV_MODE) & 0x3;
 +	int i;
 +
 +	dadao_early_printf("dadao: %s cause=%s(%#lx) ip=%#lx info=%#lx ptbr=%#lx sp=%#lx\n",
 +			   why, name ? name : "unknown", cause, regs->ip, info,
 +			   dadao_ptbr_read(), regs->rb[1]);
 +	if (!name)
-+		dadao_early_printf("dadao: unknown cause=%#lx (not in the 11-item table)\n",
++		dadao_early_printf("dadao: unknown cause=%#lx (not in the 12-item table)\n",
 +				   cause);
 +
 +	for (i = 0; i < 64; i += 4)
@@ -329,32 +321,19 @@ index 000000000..1a54426c1
 + *   everything else   monitor segment, 0xc0 | (mode << 4) | index
 + *
 + * `index` is derived mechanically from the one-hot cause id (`__ffs`), so a
-+ * cause outside the 11-item table still gets a code without a new convention
++ * cause outside the 12-item table still gets a code without a new convention
 + * (the console keeps printing the raw id).  `mode` is read from the frame
 + * (`cfx_smon.excp_prev_run_mode`, §3.6) rather than assumed.
 + */
 +unsigned long dadao_exit_code(unsigned long cause)
 +{
-+	/*
-+	 * A flat-bitmap fault (ADR-0062) has no low cause to segment on; §7.1's
-+	 * index table is Tiny-only and Vast tests read `cause_id` directly (D6),
-+	 * so this code only ever serves the kernel's own diagnostic exit.  Keep it
-+	 * deterministic: the bitmap bit's low nibble, the same mechanical
-+	 * derivation the table causes use.
-+	 */
-+	if (!DADAO_CAUSE_CLASS(cause))
-+		return DADAO_EXIT_MONITOR(
-+			DADAO_CFX_READ(cfx_smon, SMON_CG_FRAME,
-+				       SMON_RC_FRAME_PREV_MODE),
-+			dadao_cause_index(cause));
-+
 +	cause = DADAO_CAUSE_CLASS(cause);
 +	if (cause == DADAO_CAUSE_CFXTRAP || cause == DADAO_CAUSE_CFXESC)
 +		return DADAO_EXIT_OTHER_CFX(
 +			DADAO_CFX_READ(cfx_smon, CFX_CG_ID, CFX_RC_ID));
 +
 +	return DADAO_EXIT_MONITOR(
-+		DADAO_CFX_READ(cfx_smon, SMON_CG_FRAME, SMON_RC_FRAME_PREV_MODE),
++		DADAO_CFX_READ(cfx_smon, SMON_CG_ENTRY, SMON_RC_ENTRY_PREV_MODE),
 +		dadao_cause_index(cause));
 +}
 +
@@ -433,19 +412,27 @@ index 000000000..1a54426c1
 +			   (unsigned long)frame, (unsigned long)smon_regs,
 +			   cause, frame->ip, info);
 +
-+	/* The carried id is a flat bitmap (ADR-0062): a page-table fault has no
-+	 * low cause bit at all, so the channel's two forms (bitmap bit, and the
-+	 * two non-PTW low causes it also reports) are both accepted here. */
-+	if (DADAO_CAUSE_CLASS(cause) != DADAO_CAUSE_CFXMEM &&
-+	    DADAO_CAUSE_CLASS(cause) != DADAO_CAUSE_CFXPERM &&
-+	    !dadao_subcause_is_ptw(cause)) {
++	/* Only `PTWFAULT` reaches the demand-paging channel; `CFXMEM` and
++	 * `CFXPERM` are named verdicts, not page faults (contract-see §6.1). */
++	if (DADAO_CAUSE_CLASS(cause) != DADAO_CAUSE_PTWFAULT) {
 +		dadao_early_printf("K4 umon->smon: cause %#lx is not a page-table "
 +				   "cause; the supv channel has no verdict for it\n",
 +				   cause);
 +		dadao_early_exit(0xc0UL | ((DADAO_MODE_USER & 0x3) << 4) | 0x0);
 +	}
++	{
++		unsigned long detail = DADAO_CFX_READ(cfx_ptw, PTW_CG_FAULT,
++						      PTW_RC_FAULT);
++		unsigned int pos;
 +
-+	policy = dadao_do_page_fault(frame, cause, info, true);
++		if (dadao_ptw_detail_layout(detail) != DADAO_PTW_LAYOUT_OK) {
++			dadao_early_printf("K4 umon->smon: malformed PTW detail %#lx\n",
++					   detail);
++			dadao_early_exit(0xc0UL | ((DADAO_MODE_USER & 0x3) << 4) | 0xf);
++		}
++		pos = dadao_ptw_detail_pos(detail);
++		policy = dadao_do_page_fault(frame, pos, info, true);
++	}
 +	if (policy == DADAO_PF_SEGV) {
 +		/*
 +		 * The process has been sent SIGSEGV.  Delivering it here would
@@ -481,6 +468,8 @@ index 000000000..1a54426c1
 +{
 +	struct dadao_fault_probe *probe;
 +	unsigned long raw_cause;
++	unsigned long ptw_detail = 0;
++	unsigned int ptw_pos = DADAO_PTW_NO_DETAIL;
 +
 +	/*
 +	 * `regs->ip` *is* the frame's `rb[0]` slot since m14-linux-046 (the union
@@ -494,7 +483,7 @@ index 000000000..1a54426c1
 +	 * hardware-read-only (spec/DADAO-12 §3.6, "HW"), so the only way to
 +	 * show the unknown-cause path is to corrupt the value the dispatcher
 +	 * receives.  Bit 5 is one of the reserved bits (§3.6: 1<<4..1<<6), so
-+	 * the result is not in the 11-item table (and the dispatcher derives its
++	 * the result is not in the 12-item table (and the dispatcher derives its
 +	 * monitor bit index mechanically: __ffs(1 << 5) & 0xf == 5).  Only a probe
 +	 * image sets this symbol; the K2 image never does.
 +	 */
@@ -504,8 +493,8 @@ index 000000000..1a54426c1
 +	/*
 +	 * `cause` (the class mask) decides the control-flow branches below; the
 +	 * raw id is what the name lookup, the probe match, the page-fault channel
-+	 * and every diagnostic use, because a flat-bitmap fault (ADR-0062) has no
-+	 * class bit at all.
++	 * and every diagnostic use, because the cause is one-hot in `[15:0]` and a page-table
++	 * fault is the single `PTWFAULT` bit.
 +	 */
 +	raw_cause = cause;
 +	cause = DADAO_CAUSE_CLASS(cause);
@@ -527,7 +516,7 @@ index 000000000..1a54426c1
 +	}
 +
 +	/*
-+	 * A cause outside the 11-item table is still an *abnormal termination*,
++	 * A cause outside the 12-item table is still an *abnormal termination*,
 +	 * not a self-check verdict: it must not be encoded as a guest FAIL check
 +	 * point (the two would be indistinguishable in `$?`).  dadao_die() derives
 +	 * the monitor bit index mechanically and keeps printing the raw id.
@@ -536,18 +525,32 @@ index 000000000..1a54426c1
 +		dadao_die(regs, raw_cause, info);
 +
 +	/*
-+	 * The flat-bitmap shape of ADR-0062 D1 (asm/cause-sub.h): the id is 0 or
-+	 * exactly one bit; a bitmap bit never rides with a low cause bit, and the
-+	 * deleted / reserved positions stay 0.  An id that does not have this
-+	 * shape is terminated by name *before* any decoder runs, so a malformed id
-+	 * can never be read as a page fault.
++	 * A page-table fault carries its reason separately: `cfx_ptw cg8 rc4` is a
++	 * 16-bit one-hot detail (contract-see §6.1.1).  Read it before the probe
++	 * match so a malformed value is named even when a probe is registered, and
++	 * never let it be guessed as a page-fault reason.
 +	 */
-+	if (dadao_subcause_layout(raw_cause) != DADAO_SUB_LAYOUT_OK)
-+		dadao_die(regs, raw_cause, info);
++	if (cause == DADAO_CAUSE_PTWFAULT) {
++		unsigned long detail = DADAO_CFX_READ(cfx_ptw, PTW_CG_FAULT,
++						      PTW_RC_FAULT);
 +
-+	/* Probes register the id they serve verbatim — a bitmap bit for a page
-+	 * fault (ADR-0062), a low cause for everything else — so the match below
-+	 * compares the raw value; the class is only used for dispatch. */
++		if (dadao_ptw_detail_layout(detail) != DADAO_PTW_LAYOUT_OK) {
++			dadao_early_printf("dadao: malformed PTW detail=%#lx\n", detail);
++			dadao_die(regs, raw_cause, info);
++		}
++		ptw_detail = detail;
++		ptw_pos = dadao_ptw_detail_pos(detail);
++		if (ptw_pos == DADAO_PTW_NO_DETAIL) {
++			dadao_early_printf("dadao: malformed PTW detail=%#lx\n", detail);
++			dadao_die(regs, raw_cause, info);
++		}
++	}
++
++	/*
++	 * Probes register the id they serve verbatim (`PTWFAULT` for a page-table
++	 * probe, a low cause for everything else), so the match below compares the
++	 * raw value; the class is only used for dispatch.
++	 */
 +	probe = dadao_probe_match(raw_cause, info);
 +	if (probe) {
 +		unsigned long policy = DADAO_TRAP_RESUME_SKIP;
@@ -563,13 +566,13 @@ index 000000000..1a54426c1
 +		}
 +		if (probe->redirect) {
 +			/*
-+			 * `escape` returns to the exit intent `cg5 rc10`, so a
++			 * `escape` returns to the exit intent `cg5 rc2`, so a
 +			 * handler that wants to resume somewhere else writes it
 +			 * there first and then returns RETRY (the exit intent is
 +			 * the only software-writable return address).
 +			 */
-+			DADAO_CFX_WRITE(cfx_smon, SMON_CG_FRAME,
-+					SMON_RC_ESCAPE_IP, probe->redirect);
++			DADAO_CFX_WRITE(cfx_smon, SMON_CG_EXIT,
++					SMON_RC_EXIT_IP, probe->redirect);
 +			regs->ip = probe->redirect;
 +			policy = DADAO_TRAP_RESUME_RETRY;
 +		}
@@ -580,10 +583,9 @@ index 000000000..1a54426c1
 +	}
 +
 +	/*
-+	 * The page-fault channel (K3, mm/fault.c): a flat-bitmap fault carries the
-+	 * page-table reason and only it can be demand-filled; the two low causes
-+	 * that reach this handler (`CFXMEM` = non-PTW in-core access, `CFXPERM` =
-+	 * cfx source-mask denial) are named verdicts, not page faults.  The
++	 * The page-fault channel (K3, mm/fault.c): only `PTWFAULT` can be
++	 * demand-filled.  `CFXMEM` (non-PTW in-core access) and `CFXPERM` (cfx
++	 * source-mask denial) are named verdicts below, not page faults.  The
 +	 * registered-probe channel above keeps its priority — K1's "is this VA
 +	 * mapped yet?" probe, K2's self-tests and the K3 page-table self-test are
 +	 * ordinary clients that must still be able to resume their own faults.
@@ -593,10 +595,9 @@ index 000000000..1a54426c1
 +	 * translation.  Anything else is FATAL and falls through to dadao_die(),
 +	 * which keeps the K2 exit-code segmentation and the one-line report.
 +	 */
-+	if (cause == DADAO_CAUSE_CFXMEM || cause == DADAO_CAUSE_CFXPERM ||
-+	    dadao_subcause_is_ptw(raw_cause)) {
-+		unsigned long policy = dadao_do_page_fault(regs, raw_cause,
-+							  info, false);
++	if (cause == DADAO_CAUSE_PTWFAULT) {
++		unsigned long policy = dadao_do_page_fault(regs, ptw_pos, info,
++							  false);
 +
 +		if (policy == DADAO_PF_RETRY)
 +			return DADAO_TRAP_RESUME_RETRY;
@@ -616,18 +617,20 @@ index 000000000..1a54426c1
 +		if (fixup_exception(regs)) {
 +			/*
 +			 * `escape cfx_smon` resumes at the exit intent
-+			 * `cg5 rc10`; the frame's ip field is only a memory
++			 * `cg5 rc2`; the frame's ip field is only a memory
 +			 * copy.  Publish the fixup address the same way the
 +			 * probe redirect does above, then return RETRY.
 +			 */
-+			DADAO_CFX_WRITE(cfx_smon, SMON_CG_FRAME,
-+					SMON_RC_ESCAPE_IP, regs->ip);
++			DADAO_CFX_WRITE(cfx_smon, SMON_CG_EXIT,
++					SMON_RC_EXIT_IP, regs->ip);
 +			return DADAO_TRAP_RESUME_RETRY;
 +		}
++		dadao_early_printf("dadao: unserved PTW detail=%#lx (%s)\n",
++				   ptw_detail,
++				   dadao_ptw_name(ptw_pos) ?: "unknown");
 +	}
 +
-+	/* Name the machine's own id, not the masked class: a bitmap page fault
-+	 * has no class bit, and the diagnostic must print what the hardware
++	/* Name the machine's own id: the diagnostic must print what the hardware
 +	 * actually raised (`raw_cause`). */
 +	dadao_die(regs, raw_cause, info);
 +}
@@ -711,7 +714,7 @@ index 000000000..1a54426c1
 +				   dadao_cause_table[i].id);
 +	dadao_early_printf("\nK2 trap: entry=dadao_supv_excp frame=%#lx frame_bytes=%u "
 +			   "banks=rd,rb,ra,rf "
-+			   "escape={cfxHA,ip=rc10} segments={self 0x01-0x7f,monitor 0xc0|mode<<4|bit}\n",
++			   "escape={cfxHA,ip=rc2} segments={self 0x01-0x7f,monitor 0xc0|mode<<4|bit}\n",
 +			   (unsigned long)dadao_excp_save,
 +			   (unsigned int)sizeof(struct pt_regs));
 +}

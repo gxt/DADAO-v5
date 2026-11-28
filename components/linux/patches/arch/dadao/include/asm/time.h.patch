@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/time.h b/arch/dadao/include/asm/time.h
 new file mode 100644
-index 000000000..ecd4532cc
+index 000000000..207fefc79
 --- /dev/null
 +++ b/arch/dadao/include/asm/time.h
-@@ -0,0 +1,108 @@
+@@ -0,0 +1,106 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO time base and single-hart timer.
@@ -29,7 +29,7 @@ index 000000000..ecd4532cc
 +
 +#include <asm/cfx.h>
 +
-+/* cfx_time (cfxha 34) — spec/DADAO-12 §4.10, contract-see §3. */
++/* cfx_time (cfxha 62) — spec/DADAO-12 §4.9, contract-see §3. */
 +#define CFX_TIME_CG_FREQ		10
 +#define CFX_TIME_RC_FREQ		0
 +#define CFX_TIME_RC_VALUE		1
@@ -48,8 +48,6 @@ index 000000000..ecd4532cc
 +#define DADAO_TIMER_ENABLE		(1UL << 0)
 +#define DADAO_SRC_EVENT_BIT0		(1UL << 0)
 +
-+/* The asynchronous cause cfx_hart raises when the compare matches (§4.7). */
-+#define DADAO_CAUSE_TIMER		(1UL << 10)
 +
 +/* `cfx_time`: frequency in Hz and the free-running 64-bit count. */
 +unsigned long dadao_time_freq(void);
