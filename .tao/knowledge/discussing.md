@@ -840,5 +840,5 @@
 - **合入动作已做**：`replay_source.sh qemu`（69 patch、E1 OK）→ `build-qemu` + `install-host`（`7b8be3ca…`）；共享 BootROM 刷新为 `4d13ab54…`（新槽）。
 - **`check-idl` 现状**：262/274，红 12 = 8 个 `stm.*`（旧 8 MiB 几何基线）+ 4 个陈旧 cfx 向量（`cfx2rc`/`cfx2rd`/`escape_ciii`/`fence_ciii`）——全部归 `m20-testcases-006`；013 的附加复跑条件已满足。
 - **在跑**：`m20-gem5-005` 复核、`m20-chipyard-002`（W3，私有 source + Verilator）。
-- **新登记**：`ISS-m20-011`（`check-module` 不支持 gem5/chipyard）；`ISS-left-029/030`（历史日志名、lit 计数漂移）。
+- **新登记**：`ISS-m20-013`（`check-module` 不支持 gem5/chipyard；011 已被共享树写守卫占用）；`ISS-left-029/030`（历史日志名、lit 计数漂移）。
 - **未做**：push（按规则等 `/complete` + 用户确认）、硬件操作。
