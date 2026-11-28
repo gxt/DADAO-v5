@@ -5623,6 +5623,11 @@ lit	tests/unit/llvm/lit/MC/DADAO/atomics-lrsc.s	476c8241	sc.b.ar	1
 lit	tests/unit/llvm/lit/MC/DADAO/basic-encoding.s	59200001	add.si	1
 lit	tests/unit/llvm/lit/MC/DADAO/basic-encoding.s	5923ffff	add.si	1
 lit	tests/unit/llvm/lit/MC/DADAO/basic-encoding.s	5b040001	add.si	1
+lit	tests/unit/llvm/lit/MC/DADAO/cfx-codes.s	7f840000	trap	1
+lit	tests/unit/llvm/lit/MC/DADAO/cfx-codes.s	7f880000	trap	1
+lit	tests/unit/llvm/lit/MC/DADAO/cfx-codes.s	7ff40000	trap	1
+lit	tests/unit/llvm/lit/MC/DADAO/cfx-codes.s	7ff80000	trap	1
+lit	tests/unit/llvm/lit/MC/DADAO/cfx-codes.s	7ffc0000	trap	1
 lit	tests/unit/llvm/lit/MC/DADAO/cfx2-escape-frame.s	7e000000	escape	1
 lit	tests/unit/llvm/lit/MC/DADAO/cfx2-escape-frame.s	7e000000	escape	2
 lit	tests/unit/llvm/lit/MC/DADAO/cfx2-escape-frame.s	7e040000	escape	1

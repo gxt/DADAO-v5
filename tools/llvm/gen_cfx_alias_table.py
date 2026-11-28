@@ -23,7 +23,8 @@ tables remain readable for backward compatibility)::
     reg    <name> <cfxha> <cg> <rc-base> <rc-count> [canonical]
     array  <name-base> <cfxha> <cg> <rc-base> <count> <stride> [canonical]
 
-* ``scalar`` -- ``cfx_<cfxname>`` <=> ``cfx<code>`` (12 entries);
+* ``scalar`` -- ``cfx_<cfxname>`` <=> ``cfx<code>`` (one per non-reserved
+  cfx; the count is printed in the header and is never hard-coded);
 * ``reg``    -- contiguous register array (``rc = rc-base + N``, stride 1);
 * ``array``  -- stride-indexed register array (``rc = rc-base + N*stride``);
   both are written ``name[N]`` (ADR-0017 D10);

@@ -53,12 +53,14 @@ cfx2rd cfx_umon_space_size[15], rd1     @@ @enc 7a006f81
 @@ ASM: cfx2rd cfx_umon_space_attr[15], rd1
 cfx2rd cfx_umon_space_attr[15], rd1     @@ @enc 7a006fc1
 
-@@ --- 连续数组（`reg`，stride 1）不回归 ---
-@@ cfx_umon cg7 rc63（scratch 最高槽）: (0, 7, 63), rd1 -> 7a 00 7f c1
-@@ OBJ: {{[0-9a-f]+:}} 7a 00 7f c1{{.*}}cfx2rd cfx_umon, cg7, rc63, rd1
-@@ ASM: cfx2rd cfx_umon, cg7, rc63, rd1
+@@ --- 无名字组合回退：cg7 rc63（scratch 最高槽，表未给逐槽别名）---
+@@ cfx2rd cfx_umon, cg7, rc63 : (0, 7, 63), rd1 -> 7a 00 7f c1
+@@ 反汇编对**无别名**的 (cg,rc) 回退裸 `cfx<HA>`（此处 cfx0），不打印标量名
+@@ OBJ: {{[0-9a-f]+:}} 7a 00 7f c1{{.*}}cfx2rd cfx0, cg7, rc63, rd1
+@@ ASM: cfx2rd cfx0, cg7, rc63, rd1
 cfx2rd cfx_umon, cg7, rc63, rd1         @@ @enc 7a007fc1
 
+@@ --- 连续数组（`reg`，stride 1）不回归 ---
 @@ cfx_pmem_start[3] : cfxha=32, cg=12, rc=3 -> 7a 80 c0 c1
 @@ OBJ: {{[0-9a-f]+:}} 7a 80 c0 c1{{.*}}cfx2rd cfx_pmem_start[3], rd1
 @@ ASM: cfx2rd cfx_pmem_start[3], rd1

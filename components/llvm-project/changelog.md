@@ -589,6 +589,10 @@
 
 ## M20
 
+- **2026-11-28 m20-llvm-004**
+  - 摘要：**cfx 别名/汇编反汇编迁移到 0.8.1 编号（`m20-spec-002` 口径）**：alias 是运行时数据（`share/dadao/cfx-aliases.txt`），汇编器/反汇编器/`llvm-mc` 代码无需改补丁；本任务把 LLVM/lit 侧钉到新表——新增 `cfx-codes.s`（`trap` 钉 `cfx_uart`=61/`cfx_time`=62/`cfx_power`=63 的字节与回显名、`cfx<N>` 数字形逐字等价（`cmp` asm 输出）、33/34 为 reserved 裸回显 `cfx33`/`cfx34`），`README-m5.md` 的保留集改 `6–14/16–31/33–34/35–60` 并去掉已删 cfx 名（M5 载体编号迁移归 `m20-testcases-006`），`tools/llvm/gen_cfx_alias_table.py` docstring 去掉写死的 scalar 条数（计数由生成器现场打印）。补丁 **0 份改**，`series` 99 不变。
+  - 执行者：engineer
+
 - **2026-11-28 m20-llvm-005**
   - 摘要：**`swym` 的 `immu18[17:12]` SBZ 汇编/反汇编同步**（真源 `SimRISC-12 §2`、`contracts/opcodes.yaml` `swym_oiii_imm`：`N = immu18[11:0]`，`0 ≤ N ≤ 4095`，高 6 位 SBZ，非 0 ⇒ ILLI）：`DADAOAsmParser::matchAndEmitInstruction` 在匹配前对常量 `swym` 立即数加 SBZ 判据（`4096..262143` 硬报错，诊断含 `immu18[17:12]`/SBZ/4095，不掩码不截断；符号/可重定位操作数仍走 `getImmExpr()` guard 留给链接器）；`DADAODisassembler` 新增 `hasInvalidSwymImm`（`swym_oiii` 的 `operand(0)` 高 6 位非 0 ⇒ `Fail`，按 `escape` 先例打印 `<unknown>`）。`swym 0`（`0x47880000`，NOP）与 `swym 4095`（`0x47880FFF`）不变；`swym 4096`（`0x47881000`）/`262143`（`0x478BFFFF`）汇编 rc≠0、反汇编 `<unknown>`。测试：`oiii.s` 增 `swym 4095` 正例；新增 `swym-sbz.s`（汇编拒绝 + `.dd.t32` 原始字 `<unknown>`）。补丁 2 份改，`series` 99 不变。
   - 执行者：engineer
