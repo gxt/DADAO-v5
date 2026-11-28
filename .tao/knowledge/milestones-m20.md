@@ -28,13 +28,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-testcases-014 | 2026-11-29 03:44 | 1–2 h | Vast 固件 cfx 槽迁移（hmon/smon/perm_hypv；cg5 rc2 双语义） |
 | m20-chipyard-002 | 2026-11-29 01:31 | 8–12 h | RTL cfx 寄存器/decoder/异常/UART/time/hart/power 迁移（W3） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-014 | 2026-11-29 04:10 | Vast 固件 cfx 槽迁移（hmon/smon/perm_hypv；cg5 rc2 双语义） |
 | m20-qemu-002 | 2026-11-29 04:03 | `cfx_uart` 通用寄存器面回落（ISS-m20-014，Vast 探针 44 项） |
 | m20-linux-001 | 2026-11-29 03:20 | Linux/SEE cfx 访问/PTW/UART/time 迁移（0.8.1） |
 | m20-infra-006 | 2026-11-29 02:40 | `check-module` 支持 gem5（内容级判据），chipyard 显式拒绝 |

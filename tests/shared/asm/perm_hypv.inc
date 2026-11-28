@@ -72,12 +72,12 @@
 	cfx2rc	\ha, cg3, rc12, rd29
 .endm
 
-@@ 放行结束：回到 `trap + 4`。新 escape 没有 +4 偏移：返回点取 `cg5 rc10`
+@@ 放行结束：回到 `trap + 4`。新 escape 没有 +4 偏移：返回点取 `cg5 rc2`
 @@ （入口时 = trap 地址），软件先加 4 再 `escape cfx_hmon`。
 .macro	PERM_MON_CLOSE
-	cfx2rd	cfx_hmon, cg5, rc10, rd29
+	cfx2rd	cfx_hmon, cg5, rc2, rd29
 	add.si	rd29, 4
-	cfx2rc	cfx_hmon, cg5, rc10, rd29
+	cfx2rc	cfx_hmon, cg5, rc2, rd29
 	escape	cfx_hmon
 	swym	0
 .endm

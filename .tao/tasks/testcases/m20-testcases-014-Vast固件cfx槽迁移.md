@@ -6,7 +6,7 @@
 **可并行分片**：否（单一固件源文件集 + 单构建路径；与 `m20-testcases-006` 分工不重叠文件，见背景）
 **预估**：1–2 h
 **档位**：小改（复核 ≤20 min）
-**状态**：待开始
+**状态**：已验证
 
 ## 背景
 
@@ -67,16 +67,49 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：证据脚本 `run.sh` rc=0，22/22 CHK PASS：旧槽 grep=0；语义 3 处 `cg5 rc2` 全为 escape_ip；`make build-bootrom` rc=0；修后 Vast 单例 `m5_semi_exit` PASS（exit=19）；修前反向注入私建 BootROM 1 s 超时且 12258 个 PC 样本钉在 hmon 入口；两路注入（A 旧槽 grep 红、B 旧 prev ip `cg5 rc2` 语义红、grep 抓不到）均检出并 `cp`+md5 还原回绿。
+**修改文件**：`tests/ee-vast/hmon_vast.S`（3 条槽 + 5 处注释 + 3 处行尾标注）、`tests/ee-vast/smon_vast.S`（2 条槽 + 行尾标注）、`tests/ee-vast/probe_kernel_k0_vast.S`（L5 注释）、`tests/shared/asm/perm_hypv.inc`（L78/L80 + L75 注释）；另任务书归档。BootROM 由官方 `make build-bootrom` 重生成，未手改。
 **验收结果**：
-**新发现/坑**：
-**遗留问题**：
+- 旧槽 grep（`cg5 rc4/rc5/rc8…rc11`，`tests/ee-vast/**` + `perm_hypv.inc`）=0；`cg5 rc2` 仅 hmon L122（写 escape ip）、perm L78/L80（读/写 escape ip）；prev ip= hmon L116 的 `cg4 rc2`。
+- `bootrom_step5.bin` md5 `93408bba…`→`0423d3a2…`；`bootrom_vast.bin` `555f952e…`→`2306d52e…`（其 smon 段同源）。反汇编：hmon 四槽 = `excp_cause_id/cause_info/cause_ip/escape_ip`，smon 两槽 = `excp_cause_id/cause_info`；`perm_hypv.inc` smoke 装配 escape 槽 = `cfx_hmon_excp_escape_ip` ×2。
+- 修前挂死：反向注入 4 槽私建 BootROM md5 恰为旧 `93408bba…`；`-M kaiwu-vast` QEMU `timeout 1` rc=124，`-d cpu` 12258 个样本 `PC: 00000fff00000000`（hmon 入口，CFXREG 自陷循环）。修后同一探针 rc=0、PASS/exit=19。
+- 全量 `run_m5_e2e`（非门控，补充）：6/10 PASS；4 红全在 `tests/arch`（`cfx_llc` 已删别名、`m5_trap_escape` 仍用旧 `cg5 rc4/rc10`、旧 cfxperm 期望），归 `m20-testcases-006`，非本件。
+- 注入 A `cg4 rc4`→`cg5 rc4`：源 md5 `ddd43701…`→`c37c9a79…`，grep 检出后 `cp`+md5 还原 `ddd43701…`；注入 B `cg4 rc2`→`cg5 rc2`：→`fa402e2d…`，grep 仍 0、语义检出，还原 `ddd43701…`；重建 BootROM md5 复原 `0423d3a2…`。
+- 变更集 = 4 个源文件 + 任务书；`spec/`、契约、引擎、`Makefile`、`tests/inst/**`、`tests/arch/**` 改动 0。
+**新发现/坑**：① 旧 `cg5 rc2`（prev ip）在新口径是 escape ip，旧槽 grep 对该漏迁完全失明，必须语义核对；证据脚本 7B 专门注入此路径。② `bootrom_vast.bin` 也引用 `smon_vast.elf`，故 smon 迁移会一并改其哈希（并非只改 Tiny hmon）。③ CFXREG 自陷循环在 QEMU `-d int` 无输出，需 `-d cpu` 看 PC 钉在 hmon 入口。④ `tests/arch` 旧槽/旧别名未迁前，全量 m5 腿仍有 4 红。
+**遗留问题**：全量 `run_m5_e2e` 的 4 红（`m5_perm_mask_cfxperm`/`m5_perm_unimpl_cfxreg`/`m5_perm_badcombo_cfxreg`/`m5_trap_escape`）待 `m20-testcases-006` 迁 `tests/arch` 后复跑；`check-arch-smoke` 未跑（同一 baseline 红 + 长门控），验收 3 已按「单例 Vast 镜像」口径完成。
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
-（待填）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| 旧 `cg5 rc2` 是 prev ip，新口径是 escape ip，grep 抓不到 hmon L116 | ✅已修 | L116 `cg5 rc2`→`cg4 rc2`；L122 `cg5 rc10`→`cg5 rc2` | 语义检查 3 处全为 escape_ip；注入 B（`cg4 rc2`→`cg5 rc2`）grep=0 但语义必红 |
+| 注释仍有旧槽/旧返回点说法 | ✅已修 | hmon L22/L30/L104/L120/L123 与三处行尾、smon 两处行尾、probe L5、perm L75 | `rc10` 仅剩 perm L49 的 `cg3 rc15`（原 rc10，无关）；旧槽 grep=0 |
+| `perm_hypv.inc` 只改槽位是否仍可装配 | ✅已核 | 未改结构，仅两条指令 + 注释 | 宏 smoke 装配 rc=0，反汇编 `excp_escape_ip` ×2 |
+| BootROM 可复现且确为旧槽 | ✅已核 | 官方 `make build-bootrom` | 改造前 md5 `93408bba…`；反向注入私建 md5 与之逐字节相同 |
+| 修前探针是否真挂死 | ✅已核 | 无需改代码 | 私建旧 BootROM：rc=124、12258 样本钉 hmon 入口；修后 rc=0/exit=19 |
+| 全量 m5 腿 4 红是否本件引入 | ✅已归因 | 不改 `tests/arch`（越界） | 红因：`cfx_llc` 已删别名、源内旧 `cg5 rc4/rc10`、旧期望；均属 006 |
+| 是否越界/夹带运行期路径 | ✅已核 | 无 | `git status` 仅 4 源文件 + 任务书；完成区未写运行期路径 |
+
+**判决**：槽位、注释、BootROM、Vast 单例与两路注入均过；剩余 4 红为 `tests/arch` 待 006，已披露，状态置 `待验收`。
 
 #### 第 1 轮 reviewer 验收
-（待填）
+
+**重跑记录（全部本人执行，仓库根；无失败重试）**
+- 证据脚本：仓库根执行运行期证据目录内的 `run.sh` → `EXIT=0`，`^CHK .* PASS$` 计 22、非 PASS 行 0（22/22）；注入后复跑 `EXIT=1`；还原后再复跑 `EXIT=0`、22/22。
+- 旧槽 grep：`grep -rnE 'cg5, *rc(4|5|8|9|10|11)|cg5 rc(4|5|8|9|10|11)' tests/ee-vast/ tests/shared/asm/perm_hypv.inc` 无命中（rc=1）。`cg5 rc2` 指令全范围仅 3 处且均为 escape_ip：hmon L122 写、perm L78 读 / L80 写；prev ip = hmon L116 `cg4 rc2`；cause_id/cause_info = hmon L51/L55、smon L43/L47 `cg4 rc4/rc5`；probe L5 注释已迁。逐条对 `spec/DADAO-12` §3.5（cg4 rc2=prev ip、rc4=cause id、rc5=cause info）/§3.6（cg5 rc2=escape ip，rc4+ 保留）一致。
+- 反汇编（最终产物）：hmon.elf `excp_cause_id/cause_info/cause_ip/escape_ip` 各 1；smon.elf `cause_id/cause_info` 各 1；perm 宏 smoke 装配 `excp_escape_ip` ×2。
+- 构建：`make build-bootrom` rc=0（脚本 `build-bootrom expected_rc=0 actual_rc=0`）；`bootrom_step5.bin` `93408bba…`→`0423d3a2…`；`bootrom_vast.bin` 现 `2306d52e…`（含迁移后 smon 段）。
+- 修前挂死：反向注入私建 BootROM md5 = `93408bba…`（与改动前实测逐字节同），QEMU `timeout 1` rc=124、`PC: 00000fff00000000` 样本 12560（判据 ≥1000）；修后同探针 `m5_semi_exit` PASS exit=19。
+- 独立注入（本人做，非脚本自带）：smon `cg4 rc4`→`cg5 rc4` + hmon `cg4 rc2`→`cg5 rc2` ⇒ `run.sh` `EXIT=1`，`old-slot-grep` 与 `semantic-slot-map` 均 `expected_rc=0 actual_rc=1 FAIL`（旧 prev ip 那路 grep 抓不到、由语义检查判红）；`cp -p` 还原后 4 文件 md5 与注入前快照 `diff` rc=0。
+- 全量 `run_m5_e2e` 本人复跑：`Results: 6/10 passed, 4 failed`，红名单与完成区一致。
+
+**约束核验**：`git status --porcelain -uall` 前后快照逐行相同 = 4 源文件 + 任务书；`spec/ contracts/ idl/ tools/ Makefile tests/inst tests/arch` 改动 0；无提交、无越界；完成区 14 行（≤30）、该轮审阅 ≤40 行；任务书无运行期路径，术语 bank=寄存器组 无违规。
+
+**4 红归因（本人复核，均 006 范围，非本件漏改）**：`m5_perm_unimpl_cfxreg` 汇编错 `trap cfx_llc`（DADAO-12 已删该别名）；`m5_trap_escape` 源内仍 `cg5 rc10`/`cg5 rc4` 且 `-d cpu` 撑爆；`m5_perm_mask_cfxperm` 测试自读 `cg5 rc5`/`cg5 rc2`（旧 prev ip）；`m5_perm_badcombo_cfxreg` 不含旧槽、不 include perm_hypv.inc，同固件下 `m5_perm_reserved_illi` PASS（cause=ILLI 证明 fault-record 路径正常），红在 `cg6 rc63`→CFXREG 落点/期望，且改动前该探针即挂死（本件改动前基线同样为红）。
+
+**finding（不阻断）**：① `tests/ee-vast/power_vast.S:97` 注释仍写 `cfx_hmon cg5 rc2 (prev ip)`，与 §3.5 矛盾——该文件任务书明列范围外且指令侧无旧槽，建议 architect 交 006/顺手件改注释。② 完成区 `bootrom_vast.bin` 改前 `555f952e…` 无法从 HEAD 基线源复现（本人用基线 smon + 当前 tiny hmon 复现得 `8c2b60b7…`；同配方当前源得 `2306d52e…` 与产物逐字节同），疑为改动前遗留旧构建产物哈希，「哈希与改动前不同」判据成立、非门控值。③ PC 样本完成区 12258 vs 本人 12560（运行期抖动，判据 ≥1000）。④ `m5_perm_badcombo_cfxreg` 红因完成区写作「旧 cfxperm 期望」不甚准确，归 006 的结论不变。
+
+**判决：Accepted** —— 验收 1–5 在本人重跑下全部通过（22/22、rc=0、注入必红、还原回绿），约束无违反。
