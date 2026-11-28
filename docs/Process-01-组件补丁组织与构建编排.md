@@ -134,6 +134,18 @@ components/<name>/
 >
 > 属 E5 的**直接推论**（如何回到可应用状态），**不改** E5 决策。
 
+### 7.2 合并后重建的判据：输入一致 + 内容级验证（m20-gem5-005 实测，用户 2026-11-29 裁定）
+
+组件补丁合入后，共享树重建「是否等同任务私有构建」**不得**用二进制 md5 判定：
+
+- **为什么**：`gem5.opt` 每次 relink 都内嵌构建时间戳，同源多次 relink 的 md5 必不相同（`m20-gem5-005` 实测 4 个不同值）；qemu/llvm 也可能因构建路径/时间戳产生差异。md5 只能作**记录**，不能作判据。
+- **判据（三条必须同时满足）**：
+  1. **输入一致**：`replay_source.sh <c>` 后 `--source-state` E1（worktree 干净 + base+1），且 `check-patch-tree` 该组件段 0 problem；
+  2. **构建配置一致**：构建树 stamp（`.dadao-llvm-config` / `.dadao-qemu-config` 等）与私有构建相同；
+  3. **内容级验证**：在被测二进制上跑内容判据（`--version`/`--build-info`、decode 汇总、模块探针/代表例），结果与私有构建一致。
+- **例外（仍用逐字节比对）**：确定性**数据产物**——cfx 别名表、BootROM hex、`expected.tsv`/`inputs.sha256`、生成的 `.inc`/manifest 等，不经过编译，用 sha256/md5 逐字节比对是正确的。
+- **归因**：内容判据不一致时，先排除输入/配置差异，再判实现差异；不得以 md5 不等直接判「重建失败」。
+
 ## 8. 机器检查（10 条断言）
 
 `tools/infra/check_patch_tree.py` **必须**对每个补丁集断言（顶层集与每个 `submodule_patch` 集各一套，见 §14）：
