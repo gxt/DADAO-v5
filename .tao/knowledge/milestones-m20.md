@@ -21,8 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-qemu-001 | 4–8 h | QEMU cfx 寄存器/异常/UART/time/hart/power（W2） |
-| m20-gem5-005 | 4–8 h | gem5 cfx 寄存器/异常/UART/time/hart/power（W2） |
 | m20-chipyard-002 | 8–12 h | RTL cfx 寄存器/decoder/异常/UART/time/hart/power（W3） |
 | m20-integ-002 | 4–8 h | 三方 cfx/cg/rc 一致性实测与缺口关闭（W3 后，006 前） |
 | m20-linux-001 | 4–8 h | Linux/SEE cfx 访问、cause、PTW、UART/time（W4） |
@@ -32,7 +30,9 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-testcases-013 | 2026-11-29 00:06 | 1–2 h | Tiny 固件 cfx 槽迁移（hmon cg5 rc4/rc2/rc5/rc10 → cg4/cg5 新槽） |
+| m20-qemu-001 | 2026-11-28 23:52 | 4–8 h | QEMU cfx 寄存器/异常/UART/time/hart/power 迁移（W2） |
+| m20-gem5-005 | 2026-11-28 23:52 | 4–8 h | gem5 cfx 寄存器/异常/UART/time/hart/power 迁移（W2） |
+| m20-testcases-013 | 2026-11-28 23:38 | 1–2 h | Tiny 固件 cfx 槽迁移（hmon cg5 rc4/rc2/rc5/rc10 → cg4/cg5 新槽） |
 
 ## 已验证
 
