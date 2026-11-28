@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Legality invariants gate (SPEC-103t / ISS-079; SPEC-067t F4 coverage gap).
 
-Covers two invariants that previously had no mechanical gate:
+Covers the invariants that previously had no mechanical gate:
 
 1. **``ftroot``/``foroot`` n=2 constraint** (``encode_fp_root_n``):
    every ``ftroot``/``foroot`` record in ``contracts/opcodes.yaml`` must carry
@@ -18,14 +18,23 @@ Covers two invariants that previously had no mechanical gate:
 3. **``encode_cfx_reserved`` coverage**: **every** record carrying a ``cfxha``
    field must reference ``encode_cfx_reserved`` and carry the reserved-number
    legality expression; the rule must exist, be ``active``, fault ``ILLI`` and
-   match the spec's reserved set (6-14 + 16-31 + 33-34 + 35-60).  This is the mechanical
-   coverage test for "所有带 cfxha 的核芯功能扩展指令的保留编号 ⇒ ILLI"
-   (SimRISC-11 §1).
+   declare exactly the reserved set derived from the normalized cfx contract
+   (``.tao/contracts/contract-cfx-aliases.md`` §1, via
+   ``tools/spec/cfx_allocation.py``).  This is the mechanical coverage test for
+   "所有带 cfxha 的核芯功能扩展指令的保留编号 ⇒ ILLI" (SimRISC-11 §1).
+   Neither the expression nor the reserved ranges are written literally here:
+   changing the cfxha allocation re-derives both from the contract.
+
+4. **Derived rule summary** (m20-infra-002 R1): ``gen_legality_list.RULE_SUMMARY``
+   is only a fallback for chapters without a ``CHAPTER_RULE_SUMMARY`` override;
+   its ``encode_cfx_reserved`` entry must equal the value derived from
+   ``cfx_allocation``.  Re-hardcoding the old range there is a reachable FAIL.
 
 Sources
 -------
 * ``contracts/opcodes.yaml``  (records: legality + rule_refs)
 * ``contracts/legality_rules.yaml`` (rule ids / status / fault / description)
+* ``.tao/contracts/contract-cfx-aliases.md`` §1 (cfxha allocation; via cfx_allocation)
 * raw text scan of ``contracts/*.yaml`` for the old ids
 
 Exit 0 = all invariants hold; exit 1 = violation.
@@ -39,13 +48,22 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from tools.spec.cfx_allocation import (  # noqa: E402
+    allocated_expr,
+    codes_from_text,
+    load_allocated,
+    reserved_codes,
+    reserved_text,
+)
+
 OPCODES = ROOT / "contracts" / "opcodes.yaml"
 RULES = ROOT / "contracts" / "legality_rules.yaml"
 CONTRACTS_DIR = ROOT / "contracts"
 
-# cfx reserved-number coverage carrier（真源：SimRISC-11 §1；6-14/16-31/33-34/35-60 reserved）。
+# cfx reserved-number coverage carrier。编号集合/表达式由归一化合约派生（不写死）：
+# 保留 = 0..63 中未被 `.tao/contracts/contract-cfx-aliases.md` §1 分配的编号。
 CFX_RESERVED_RULE = "encode_cfx_reserved"
-CFX_RESERVED_EXPR = "cfxha <= 5 || cfxha == 15 || cfxha == 32 || cfxha >= 61"
 
 # n=2 constraint carrier.
 ROOT_N_MNEMONICS = ("ftroot", "foroot")
@@ -71,6 +89,15 @@ def main() -> int:
     opcodes, rules, raw = load_contracts()
     rules_by_id = {r["id"]: r for r in rules}
     errors: list[str] = []
+
+    # cfxha 分配的单一真源 → 保留集合 + legality 谓词（都不在本文件写死）。
+    try:
+        cfx_allocated = load_allocated()
+    except (OSError, ValueError) as exc:
+        print(f"FAIL: 读不到 cfx 分配合约：{exc}", file=sys.stderr)
+        return 1
+    cfx_reserved_expr = allocated_expr(cfx_allocated.values())
+    cfx_reserved_set = set(reserved_codes(cfx_allocated.values()))
 
     # ── 1. ftroot/foroot n=2 constraint ──────────────────────────────────
     for mnemonic in ROOT_N_MNEMONICS:
@@ -122,10 +149,10 @@ def main() -> int:
                 f"opcodes.yaml: '{e['id']}' 带 cfxha 但 rule_refs 缺 "
                 f"'{CFX_RESERVED_RULE}'（实际 {refs}）"
             )
-        if CFX_RESERVED_EXPR not in (e.get("legality") or []):
+        if cfx_reserved_expr not in (e.get("legality") or []):
             errors.append(
                 f"opcodes.yaml: '{e['id']}' 带 cfxha 但 legality 缺保留编号表达式 "
-                f"'{CFX_RESERVED_EXPR}'（实际 {e.get('legality')}）"
+                f"'{cfx_reserved_expr}'（实际 {e.get('legality')}）"
             )
     cfx_rule = rules_by_id.get(CFX_RESERVED_RULE)
     if cfx_rule is None:
@@ -142,12 +169,45 @@ def main() -> int:
                 f"fault={cfx_rule.get('fault')} ≠ ILLI"
             )
         desc = cfx_rule.get("description") or ""
-        for token in ("6–14", "16–31", "33–34", "35–60"):
-            if token not in desc:
+        m = re.search(r"保留[^（(]*[（(]([^）)]*)[)）]", desc)
+        if not m:
+            errors.append(
+                f"legality_rules.yaml: '{CFX_RESERVED_RULE}' description "
+                f"未给出「保留 cfxha（<区间>）」声明"
+            )
+        else:
+            try:
+                declared = codes_from_text(m.group(1))
+            except ValueError as exc:
                 errors.append(
                     f"legality_rules.yaml: '{CFX_RESERVED_RULE}' description "
-                    f"未声明保留编号 '{token}'"
+                    f"保留区间不可解析：{exc}"
                 )
+            else:
+                if declared != cfx_reserved_set:
+                    missing = sorted(cfx_reserved_set - declared)
+                    extra = sorted(declared - cfx_reserved_set)
+                    errors.append(
+                        f"legality_rules.yaml: '{CFX_RESERVED_RULE}' description "
+                        f"保留编号与合约 deriv 不一致：缺 {missing} 多 {extra}"
+                    )
+
+    # ── 1c. gen_legality_list 的 cfx 摘要必须与合约派生值一致 ─────────────
+    # `RULE_SUMMARY` 是规则在「非 cfx 章」的兜底摘要（cfx 章由
+    # `CHAPTER_RULE_SUMMARY` 覆盖 ⇒ 今天不可见）。保留全局默认，但禁止写死：
+    # 取值必须等于 cfx_allocation 的导出，否则说明有人把旧区间抄回了源码。
+    try:
+        from tools.spec.gen_legality_list import RULE_SUMMARY
+    except Exception as exc:  # 导入失败同样按 FAIL 处理（fail-closed）
+        errors.append(f"无法导入 gen_legality_list.RULE_SUMMARY：{exc}")
+    else:
+        expected_summary = f"保留 cfxha（{reserved_text(cfx_allocated.values())}）→ ILLI"
+        actual_summary = RULE_SUMMARY.get(CFX_RESERVED_RULE, "")
+        if actual_summary != expected_summary:
+            errors.append(
+                f"gen_legality_list.RULE_SUMMARY['{CFX_RESERVED_RULE}'] 未从合约派生："
+                f"期望 {expected_summary!r} 实际 {actual_summary!r}"
+            )
 
     # ── 2. Rule rename registry ──────────────────────────────────────────
     for old_id, new_id in RULE_RENAMES.items():

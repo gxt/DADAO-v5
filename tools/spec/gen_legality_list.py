@@ -27,6 +27,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.llvm.gen_asm_list import classify, SECTION_ORDER, CLASS_TO_SPEC
+from tools.spec.cfx_allocation import load_allocated, reserved_text
 
 OPCODES = ROOT / "contracts/opcodes.yaml"
 RULES = ROOT / "contracts/legality_rules.yaml"
@@ -79,7 +80,7 @@ RULE_SUMMARY: dict[str, str] = {
     "excp_malign":       "未对齐访问 → MALIGN",
     "excp_ialign":       "IP[1:0]≠0 → IALIGN",
     "encode_sbz":        "SBZ 非零 → ILLI",
-    "encode_cfx_reserved": "保留 cfxha（6-14、16-31、35-61）→ ILLI",
+    "encode_cfx_reserved": "保留 cfxha（%s）→ ILLI" % reserved_text(load_allocated().values()),
     "encode_onehot":     "immu6 非 one-hot 或 ≥ S → ILLI",
     "encode_fp_root_n":  "ftroot/foroot n≠2 → ILLI",
     "excp_undi":         "保留编码 → UNDI",

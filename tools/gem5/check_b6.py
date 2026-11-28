@@ -26,6 +26,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from tools.spec.cfx_allocation import allocated_expr, load_allocated  # noqa: E402
+
 B6_ID = re.compile(r"^\[PASS\] b6-id (\S+)$", re.MULTILINE)
 MATRIX = ROOT / "tests/data/GEM5-002t-semantic-matrix.tsv"
 
@@ -76,7 +79,7 @@ EXPECTED_RULES = {
     "sc.b.ar_orrr_rd": _RULE_SC,
 }
 
-_CFX = "cfxha <= 5 || cfxha == 15 || (cfxha >= 32 && cfxha <= 34) || cfxha >= 62"
+_CFX = allocated_expr(load_allocated().values())
 _SBZ_IMMU18_HIGH = "immu18[17:12] == 0"
 
 EXPECTED_LEGALITY = {

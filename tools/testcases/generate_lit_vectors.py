@@ -190,7 +190,7 @@ def _build_positive(rec):
     if fmt == "ciii":
         if mn == "escape":
             # DADAO-12 §5.1 / ADR-0061 R3：唯一操作数是 cfxHA，imms18 是
-            # SBZ（编码恒 0）；返回地址取自当前 cfx 的 cg5 rc10。
+            # SBZ（编码恒 0）；出口意图在 cfx 的 cg5 rc0–rc3（rc2 为返回 IP）。
             return ("escape cfx63",
                     {"cfxha": 63, "imms18": 0}, "ciii-escape")
         if mn == "fence":

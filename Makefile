@@ -1621,7 +1621,10 @@ check-contract-relocs:
 	@$(PYTHON) tools/infra/check_contract_relocs.py
 
 # cfx alias drift gate (SPEC-075t): verify .tao/contracts/contract-cfx-aliases.md is up-to-date.
+# 前置自检 `cfx_allocation`（m20-infra-002）：cfxha 分配派生（表达式/保留区间）的
+# 合成 + 现场往返；opcodes/legality 生成器与 invariant 门控都从这里取值。
 check-cfx-aliases:
+	@$(PYTHON) tools/spec/cfx_allocation.py --self-test
 	@$(PYTHON) tools/spec/check_cfx_aliases.py
 
 # cfx alias runtime-table drift gate (LLVM-135t, L1): contracts/cfx-aliases.txt
