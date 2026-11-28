@@ -842,3 +842,13 @@
 - **在跑**：`m20-gem5-005` 复核、`m20-chipyard-002`（W3，私有 source + Verilator）。
 - **新登记**：`ISS-m20-013`（`check-module` 不支持 gem5/chipyard；011 已被共享树写守卫占用）；`ISS-left-029/030`（历史日志名、lit 计数漂移）。
 - **未做**：push（按规则等 `/complete` + 用户确认）、硬件操作。
+
+## N45. M20 W1–W4 收口（2026-11-29 06:10）
+
+- **已验证（W1–W4 全部）**：`spec-002`、`integ-001`、`llvm-004`、`idl-001`、`infra-002/006`、`testcases-013/014/015`、`qemu-001/002`、`gem5-005`、`chipyard-002`、`linux-001`。
+- **合入动作**：qemu/gem5/linux/chipyard 均 `replay_source.sh` + 重建；安装根 QEMU `834af433…`（0.8.1 + cfx_uart 修复）；chipyard 两份 sim 已按 master 补丁集重建；BootROM Tiny `4d13ab54…` / Vast `2306d52e…`。
+- **当前红集**：`check-idl` 270/274，红 4 = `cfx2rc`/`cfx2rd`/`escape_ciii`/`fence_ciii`（旧编号向量）→ `m20-testcases-006`；`arch-ptw` 的 §3.6 锚点失配 → `ISS-m20-016`（也归 006）。
+- **在跑**：`m20-integ-002`（三引擎全量对照，最慢一轮）。
+- **待开始**：`m20-testcases-006`（最后一件）。
+- **新登记 issue**：`ISS-m20-014`（QEMU cfx_uart 通用面，已由 qemu-002 修）、`ISS-m20-015`（async_trap 读序）、`ISS-m20-016`（arch PTW checker 锚点）。
+- **未做**：push、硬件操作。
