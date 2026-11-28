@@ -240,3 +240,7 @@
 - **2026-11-27 `m19-chipyard-004`**
   - 摘要：**Tiny 新几何与 8 KiB BootROM 资源**（`m19-spec-002`/`spec/Kaiwu §1.1/§6.2`）。`WumingTinyAddressMap`：BootROM `0x2000`（8 KiB）、SRAM `0x4_0000`（256 KiB）、hmon `0x2000`（8 KiB）、`appEntry = 0xffff_ff00_2000`（`MAIN_SRAM_BASE + 0x2000`，`kernel_reserved = 0`）；`WumingVastAddressMap` 的 `sramSize`/`hmonSize`/`appEntry` 改为显式常量，Vast 的 8 MiB/64 KiB/`0xffff_ff01_0100` **不变**。`build.sbt` 的 Tiny 资源解码尺寸 `64 KiB → 8 KiB`。`bootrom.tiny.hex` 按 8 KiB 布局重生成：power `0x0000`（292 B）、hmon 源 `0x0800`（48 B）、保留 `0x1400–0x1EFF`、image index table `0x1F00`（`offset = 0x800`、`size = 0x30`、`flags = 0x3`）、保留尾 `0x1F30–0x1FFF`；power stub 的镜像内布局常量改为「表基址 `0x1F00`、hmon 源段上限 `0xC00`、跳转目标 `ENTRY = 0xffff_ff00_2000`」（`tests/ee-tiny/cfx_power_tiny.S` 与 `tools/testcases/arch/build_tiny_bootrom.py` 的对应迁移不属本任务范围，见任务书「待裁定」）。`VERSION`/`MAILBOX` 放核握手**未实现**（`MAILBOX` magic 仍 `[OPEN]`，`spec/Kaiwu §6.2.1`）。
   - 执行者：engineer
+
+- **2026-11-28 `m19-integ-001`**
+  - 摘要：**`bootrom.tiny.hex` 用新启动固件重生成**（`spec/Kaiwu §6.2`；power `292 → 360 B`、hmon 源 `48 → 1344 B`）。`m19-chipyard-004` 签入的资源来自迁移前的固件源，`m19-testcases-005` 换新固件后三者不一致；本任务用 `tools/testcases/arch/build_tiny_bootrom.py --hex-out` 从 `tests/ee-tiny/cfx_{power,hmon}_tiny.S` 重出同一 8 KiB 镜像（表 `0x1F00`：`offset 0x800`、`size 0x540`、`flags 0x3`）并以 `make_patch` 从私有树重导出本补丁。对账：入库 hex ↔ 镜像双向逐字节相同（镜像 md5 `f8ef553e…`、hex md5 `510db8cb…`），构建器 `--check-hex` 亦一致。私有树重建 `WumingTinyConfig`（`make verilog` + Verilator，sim md5 `024c6d40…`）后，三平台回读 BootROM 前 32 B 与镜像完全相同 ⇒ chipyard 腿自此执行新固件（改前同一 inst 镜像超时、0 B 签名流）。
+  - 执行者：engineer
