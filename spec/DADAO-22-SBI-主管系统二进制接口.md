@@ -1,6 +1,6 @@
 # SBI（主管系统二进制接口）
 
-> **版本：0.8.1-rc**（与 SEE 版本号一致，同步更新）
+> **版本：0.8.1**（与 SEE 版本号一致，同步更新）
 
 SBI 定义不同核芯功能扩展之间的功能调用。大部分功能调用在同一运行模式（主管模式）进行，仅少数需要访问特权硬件资源的服务才会提升到 H-mode 执行。
 
@@ -8,7 +8,7 @@ SBI 定义不同核芯功能扩展之间的功能调用。大部分功能调用�
 
 ## 1. 调用约定
 
-**发起与返回**：调用方执行 `trap cfxha, immu18` 陷入目标核芯功能扩展；被调方执行 `escape cfxha` 返回（`cfxha` 必须是当前 cfx），返回地址取 `cg5 rc10`（进入时硬件填为 `trap` 指令地址）。需返回 `trap` 下一条指令时，被调方在 `escape` 前把 `rc10` 写为 `excp_cause_ip + 4`；需重试时保持 `rc10` 的进入值。本节及后续示例中的 `escape cfxha` 均假定已按本约定设置 `rc10`（示例省略该前置写入）。
+**发起与返回**：调用方执行 `trap cfxha, immu18` 陷入目标核芯功能扩展；被调方执行 `escape cfxha` 返回（`cfxha` 必须是当前 cfx），返回地址取 `cg5 rc2`（进入时硬件填为 `trap` 指令地址）。需返回 `trap` 下一条指令时，被调方在 `escape` 前把 `rc2` 写为 `excp_cause_ip + 4`；需重试时保持 `rc2` 的进入值。本节及后续示例中的 `escape cfxha` 均假定已按本约定设置 `rc2`（示例省略该前置写入）。
 
 **参数传递**：与 ABI 传参规范一致（参见 ABI）。
 
@@ -27,11 +27,11 @@ SBI 定义不同核芯功能扩展之间的功能调用。大部分功能调用�
 
 **嵌套调用**：
 
-硬件隔离每个核芯功能扩展的异常现场寄存器（cg5），因此调用不同核芯功能扩展（A→B→C）时无需额外保存——各核芯功能扩展的 `excp_prev_*` 和 `excp_cause_*` 独立不受影响。
+硬件隔离每个核芯功能扩展的同步异常现场寄存器（cg4），因此调用不同核芯功能扩展（A→B→C）时无需额外保存——各核芯功能扩展的 `excp_prev_*` 和 `excp_cause_*` 独立不受影响。
 
-仅在同一核芯功能扩展递归调用（如 B→B）时需要处理：进入 B 时应先将自身的 cg5 现场保存至暂存寄存器（cg6），返回前恢复。
+仅在同一核芯功能扩展递归调用（如 B→B）时需要处理：进入 B 时应先将自身的 cg4 现场保存至暂存寄存器（cg7），返回前恢复。
 
-调用方的参数寄存器（rd16-rd31、rb16-rb31、rf16-rf31）为临时寄存器，被嵌套调用可能修改。被调方如需在嵌套调用中保留这些值，应自行保存至栈或暂存寄存器（cg6）。
+调用方的参数寄存器（rd16-rd31、rb16-rb31、rf16-rf31）为临时寄存器，被嵌套调用可能修改。被调方如需在嵌套调用中保留这些值，应自行保存至栈或暂存寄存器（cg7）。
 
 **被调方运行模式**：陷入后的实际运行模式由固件预先配置的 `cfx_⟨cfxname⟩_<mode>_switch_run_mode` 寄存器决定。
 
@@ -117,8 +117,8 @@ cfx_smon_probe_cfx:
 @@ 获取 SBI 版本
 trap    cfx_smon, SBI_SMON_GET_VERSION
 
-@@ 探测 cfx_llc 的功能
-set.rd   rd16, 16
+@@ 探测 cfx_time 的功能
+set.rd   rd16, 62
 trap    cfx_smon, SBI_SMON_PROBE_CFX
 ```
 
@@ -202,7 +202,7 @@ cfx_ptw_handle_fault:
     escape cfx_ptw
 ```
 
-各 cfx 之间的委托关系：页表异常由当前运行模式 monitor 接收——未映射只置缺失类位图 `[48]`–`[55]` 之一、A/D 回写失败只置 `[56] ADWBFAIL`、权限拒绝只置权限类位图 `[32]`–`[38]` 之一（低位 cause = 0、`CFXMEM`/`CFXPERM` = 0）；monitor 可经 `SBI_PTW_*` 服务委托 `cfx_ptw` 完成页表步进与缺页处理，`cfx_ptw` 委托 `cfx_pmem` 申请物理页。
+各 cfx 之间的委托关系：页表异常由当前运行模式 monitor 接收——统一为同步 cause `PTWFAULT`（`1<<15`），细节在 `cfx_ptw cg8 rc4` 的 one-hot 位图（缺失/权限/`PTWACCERR`），`CFXMEM`/`CFXPERM` = 0；monitor 可经 `SBI_PTW_*` 服务委托 `cfx_ptw` 完成页表步进与缺页处理，`cfx_ptw` 委托 `cfx_pmem` 申请物理页。
 
 ## 5. TLB维护（cfx_ptw）
 
@@ -219,7 +219,7 @@ TLB 并入 `cfx_ptw`（DADAO-12 §4.5），没有独立的 TLB 核芯功能扩�
 
 - 三个维度正交，匹配条件 = `(ASID 匹配) AND (地址匹配)`：`all` 忽略 start/size；`VA` 只匹配包含 start 的条目；`range` 匹配与 `[start, start+size)` 相交的条目；`地址范围 = 11`，或 `range` 且 `size = 0` ⇒ `CFXREG`（**仅** `clean`/`invalid`/`flush`；`op = none` 优先按 no-op，不报异常）。
 - ASID 维度：`ASID_ANY = 1` 包含 `G = 1` 的条目；`ASID_ANY = 0` 只处理 `G = 0` 且 ASID 等于 `cfx_ptw_tlb_asid` 的条目（不碰 `G` 条目）。
-- 操作：`clean` 回写 A/D 并保留条目；`invalid` 只删除、不回写；`flush` 回写后删除（回写失败保留条目，只置 `[56] ADWBFAIL`，`CFXMEM` = 0）；`none` 为无操作。
+- 操作：`clean` 回写 A/D 并保留条目；`invalid` 只删除、不回写；`flush` 回写后删除（回写失败保留条目，为 `PTWFAULT` + `cfx_ptw cg8 rc4` 的 `PTWACCERR`，`CFXMEM` = 0）；`none` 为无操作。
 - 写 PTBR、写 ASID、写 `cfx_ptw_enable` 都不隐含 TLB 失效，软件须显式失效。
 
 ### 5.2 失效示例
@@ -246,9 +246,9 @@ set.rd   rd2, 0x11
 cfx2rc  cfx_ptw_tlb_control, rd2
 ```
 
-### 5.3 A/D 回写失败（`[56] ADWBFAIL`）
+### 5.3 PTE 物理访问/回写失败（`PTWACCERR`）
 
-页表页不可写导致 A/D 回写失败时，`clean`/`flush` 只置 `[56] ADWBFAIL`（低位 cause = 0、`CFXMEM`/`CFXPERM` = 0）并进入当前运行模式 monitor，`excp_cause_info` = 出错的 PTE 物理地址，且失败条目保留（不静默丢弃 A/D）；不再进入 `cfx_ptw` 异常入口。`invalid` 不回写，不受影响。
+页表页不可写导致 A/D 回写失败时，`clean`/`flush` 置同步 cause `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 的 `PTWACCERR`（bit15），`CFXMEM`/`CFXPERM` = 0，并进入当前运行模式 monitor，`excp_cause_info` = 出错的 PTE 物理地址，且失败条目保留（不静默丢弃 A/D）；不再进入 `cfx_ptw` 异常入口。`invalid` 不回写，不受影响。
 
 ## 6. Cache管理（cfx_cache）
 
@@ -301,12 +301,13 @@ cfx_hart_unknown:
     escape cfx_hart
 
 cfx_hart_async_excp_handler:                     @@ 由 cfx_hart cg15 rc15（async_excp_vector）进入，不是本 cfx 的同步向量
-    @@ 异步进入瞬间已把源集合捕获进 cfx_hart cg15（位 = 源 cfxha：TIMER=15、PMEM_DMA=32）
+    @@ 异步进入瞬间已把源集合捕获进 cfx_hart cg15（位 = 源 cfxha：TIMER=15、PMEM_DMA=32、UART=61）
     cfx2rd  cfx_hart_async_src_frame, rd2        @@ 本次进入的源集合
     @@ TIMER：rd2 的 bit15 置位时读 cfx_hart cg16 rc17（pending）；处理后在 escape 前写 cfx_hart cg16 rc18（ack，W1C）
     @@ PMEM_DMA：rd2 的 bit32 置位时读 cfx_pmem cg16 rc17（pending）；处理后在 escape 前写 cfx_pmem cg16 rc18（ack）；并按需读 cg15 rc4（dma_status，含 ERR_CODE）
-    @@ 关中断窗口：把 cg15（prev_*/prev_ip/src_frame）与 cg5 rc8–rc11、GPR 搬到本任务现场（task_pt_regs）
-    @@ 也可不 handoff：用 hart 的 cg5 rc8–rc11 出口意图执行 escape cfx_hart 直接返回
+    @@ UART：rd2 的 bit61 置位时读 cfx_uart cg16 rc17（pending，bit32/33 = UART32/33）；处理后写 cfx_uart cg16 rc18（ack）
+    @@ 关中断窗口：把 cg15（prev_*/prev_ip/src_frame）与 cg5 rc0–rc3、GPR 搬到本任务现场（task_pt_regs）
+    @@ 也可不 handoff：用 hart 的 cg5 rc0–rc3 出口意图执行 escape cfx_hart 直接返回
     trap    cfx_smon, 0x0                        @@ handoff 到 smon；本处不返回，用户/内核返回走 smon/umon 正常路径
 
 cfx_hart_trap_dispatch:
@@ -338,17 +339,7 @@ cfx_hart_set_timer:
 @@ 入口见 §7.1 的 `cfx_hart_async_excp_handler`（cg15 捕获 → `trap cfx_smon` 或 `escape cfx_hart` 返回）。
 ```
 
-## 8. LLC管理（cfx_llc）
-
-cfx_llc 为最后一级缓存管理部件，跨 hart 共享。
-
-| immu18 | 名称 | 入参 | 说明 |
-|--------|------|------|------|
-| 0 | SBI_LLC_INVALID | — | 无效化所有 LLC |
-
-> 初始化方式与其他 cfx 一致：探测 cfx_llc 的存在性，设置异常向量并按 `cfxtrap` 来源 mask 授权（supv 源 = bit 2）。cfx_llc 为 per-system cfx（跨 hart 共享），仅需初始化一次。
-
-## 9. 物理存储器管理（cfx_pmem）
+## 8. 物理存储器管理（cfx_pmem）
 
 cfx_pmem 为存储器管理部件，S-mode 可查询 hypv 固件设置的物理存储器区域配置。
 
@@ -448,7 +439,7 @@ cfx_pmem_dma_wait:
     escape cfx_pmem
 ```
 
-## 10. 全局时间（cfx_time）
+## 9. 全局时间（cfx_time）
 
 cfx_time 为 per-system 全局时间计数器，所有 hart 共享同一时间基准；只提供时间读数，不产生中断。每 hart 的定时器比较与中断由 cfx_hart 提供。
 
@@ -456,7 +447,7 @@ cfx_time 为 per-system 全局时间计数器，所有 hart 共享同一时间�
 |--------|------|------|------|------|
 | 0 | SBI_TIME_GET | — | rd8 = value | 返回全局时间计数值（64 位） |
 
-### 10.1 初始化
+### 9.1 初始化
 
 ```simrisc
 @@ 设置 cfx_time 的 supv 异常向量
@@ -465,7 +456,7 @@ cfx2rc  cfx_time_supv_excp_vector, rd2
 
 @@ 允许 cfx_time 从 supv 触发
 cfx2rd  cfx_time_supv_cfxtrap, rd2
-set.rd   rd3, ~(1<<2)                                @@ cfx_time = cfx34
+set.rd   rd3, ~(1<<2)                                @@ 被触发源 cfx = smon(cfx2)；cfx_time = cfx62
 and.o   rd2, rd2, rd3
 cfx2rc  cfx_time_supv_cfxtrap, rd2
 ```
@@ -484,7 +475,7 @@ cfx_time_unknown:
     escape cfx_time
 ```
 
-### 10.2 内部实现代码
+### 9.2 内部实现代码
 
 ```simrisc
 cfx_time_get_time:
@@ -492,7 +483,7 @@ cfx_time_get_time:
     escape cfx_time
 ```
 
-### 10.3 功能调用示例
+### 9.3 功能调用示例
 
 ```simrisc
 #define SBI_TIME_GET  0
@@ -502,7 +493,7 @@ trap    cfx_time, SBI_TIME_GET
 @@ 返回值在 rd8
 ```
 
-## 11. 串口控制台（cfx_uart）
+## 10. 串口控制台（cfx_uart）
 
 cfx_uart 为 UART 控制器，提供控制台输入输出。
 
@@ -513,7 +504,7 @@ cfx_uart 为 UART 控制器，提供控制台输入输出。
 | 2 | SBI_UART_WRITE | rb16 = buf, rd16 = len | rd8 = written | 向控制台写入 len 字节。返回实际写入字节数 |
 | 3 | SBI_UART_READ | rb16 = buf, rd16 = len | rd8 = read | 从控制台读取最多 len 字节。返回实际读取字节数 |
 
-### 11.1 初始化
+### 10.1 初始化
 
 ```simrisc
 @@ 设置 cfx_uart 的 supv 异常向量
@@ -537,10 +528,8 @@ cfx_uart_supv_excp_handler:
     set.rd   rd3, 1
     br.eq {rd2, rd3}?, [rb0, cfx_uart_trap_dispatch]
 
-    @@ UART 中断（1<<32..63）
-    @@ 具体中断源由 cfx_uart 自己的 UART 寄存器给出，此处按该寄存器处理
-    @@ （无统一 pending 寄存器；按硬件协议的 UART 状态寄存器判源）
-    @@ 重试：保持 rc10 的进入值（§1）
+    @@ 异步 UART 中断不进入本 cfx 的同步入口：源身份 = cfxha 61，统一在 cfx_hart 执行异步进入（见 §7.1），
+    @@ handler 回本源读 cfx_uart cg16 rc17 并按 bit32/bit33 ack。
     escape cfx_uart
 
 cfx_uart_trap_dispatch:
@@ -560,17 +549,17 @@ cfx_uart_unknown:
     escape cfx_uart
 ```
 
-### 11.2 内部实现代码
+### 10.2 内部实现代码
 
 ```simrisc
 cfx_uart_putchar:
     @@ rd16 = ch（调用方传入）
-    cfx2rc  cfx_uart_uart0_regs[0], rd16              @@ 写 UART 发送寄存器
+    cfx2rc  cfx_uart_uart32_regs[0], rd16              @@ 写 UART 发送寄存器
     escape cfx_uart
 
 cfx_uart_getchar:
     @@ 从 UART 接收寄存器读取字符
-    cfx2rd  cfx_uart_uart0_regs[1], rd8
+    cfx2rd  cfx_uart_uart32_regs[1], rd8
     escape cfx_uart
 
 cfx_uart_write:
@@ -586,7 +575,7 @@ cfx_uart_read:
     escape cfx_uart
 ```
 
-### 11.3 功能调用示例
+### 10.3 功能调用示例
 
 ```simrisc
 #define SBI_UART_PUTCHAR  0
@@ -603,7 +592,7 @@ trap    cfx_uart, SBI_UART_GETCHAR
 @@ 返回值在 rd8
 ```
 
-## 12. 系统控制（cfx_power）
+## 11. 系统控制（cfx_power）
 
 cfx_power 为电源管理，提供关机和重启服务。`power_ctrl` 寄存器的默认访问权限为 hypv；HBI 引导代码将 `cfx_power_hypv_cg_reg_deleg` 设为 0 以委托给 supv，因此 supv 可直接通过 `cfx2rc`/`cfx2rd` 操作该寄存器。固件应将其 `switch_run_mode` 配置为 hypv 以确保安全隔离。
 
@@ -613,7 +602,7 @@ cfx_power 为电源管理，提供关机和重启服务。`power_ctrl` 寄存器
 | 1 | SBI_POWER_HARD_RESET | — | 硬复位（冷复位），不返回 |
 | 2 | SBI_POWER_SOFT_RESET | — | 软复位（热复位），不返回 |
 
-### 12.1 初始化
+### 11.1 初始化
 
 ```simrisc
 @@ 设置 cfx_power 的 supv 异常向量
@@ -637,17 +626,8 @@ cfx_power_supv_excp_handler:
     set.rd   rd3, 1
     br.eq {rd2, rd3}?, [rb0, cfx_power_trap_dispatch]
 
-    @@ POWEROFF (1<<8)
-    set.rd   rd3, 256
-    br.eq {rd2, rd3}?, [rb0, cfx_power_shutdown]
-
-    @@ HARD RESET (1<<9)
-    set.rd   rd3, 512
-    br.eq {rd2, rd3}?, [rb0, cfx_power_hard_reset]
-
-    @@ SOFT RESET (1<<10)
-    set.rd   rd3, 1024
-    br.eq {rd2, rd3}?, [rb0, cfx_power_soft_reset]
+    @@ 系统控制（关机/硬复位/软复位）不通过异常原因表达，一律经 SBI_POWER_* 功能调用：
+    @@ 处理函数写 cfx_power_ctrl 完成。
 
 cfx_power_unknown:
     escape cfx_power
@@ -666,7 +646,7 @@ cfx_power_trap_dispatch:
     escape cfx_power
 ```
 
-### 12.2 内部实现代码
+### 11.2 内部实现代码
 
 ```simrisc
 cfx_power_shutdown:
@@ -682,7 +662,7 @@ cfx_power_soft_reset:
     cfx2rc  cfx_power_ctrl, rd2                   @@ 不返回
 ```
 
-### 12.3 功能调用示例
+### 11.3 功能调用示例
 
 ```simrisc
 #define SBI_POWER_SHUTDOWN     0
@@ -699,9 +679,9 @@ trap    cfx_power, SBI_POWER_HARD_RESET
 trap    cfx_power, SBI_POWER_SOFT_RESET
 ```
 
-## 13. 代码示例
+## 12. 代码示例
 
-### 13.1 示例：主管系统异常向量
+### 12.1 示例：主管系统异常向量
 
 cfx_umon、cfx_jmon、cfx_smon、cfx_hmon 为运行模式 monitor，配置方式同上（设置异常向量；需要时按 cfxtrap 来源 mask 授权）。
 
@@ -736,7 +716,7 @@ cfx_umon_user_excp_handler:
 
 syscall_handler、illi_handler 等具体处理函数由操作系统实现。
 
-## 14. 扩展
+## 13. 扩展
 
 新增硬件核芯功能扩展时，按其 cfxha 在本文档中新增对应章节，定义 immu18 功能码表即可。
 
@@ -746,7 +726,13 @@ syscall_handler、illi_handler 等具体处理函数由操作系统实现。
 
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期；`-rc` 段只在确有未发布改动时新开。
 
-### 0.8.1-rc（未发布）
+### 0.8.1（2026-11-28）
+
+- **随 SEE 现场寄存器重排（内容改，定版 0.8.1）**：调用返回地址取出口意图 `cg5 rc2`（原 `rc10`）；同步入口记录与原因字段改为 `cg4 rc0`–`rc5`（原 `cg5`），`cg5` 只保留出口意图 `rc0`–`rc3`；暂存寄存器改 `cg7`（原 `cg6`）。异步 handler 用 hart 的 `cg5 rc0`–`rc3` 返回。**SBI 功能码、入参、返回值与调用约定不变**。
+
+- **页表故障统一为 `PTWFAULT` + `cfx_ptw cg8 rc4`（内容改，定版 0.8.1）**：删除 `[56] ADWBFAIL` 与高位位图口径；PTE 物理访问/回写失败 = 同步 cause `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 的 `PTWACCERR`（bit15），`excp_cause_info` = PTE 物理地址。§4 委托段、§5.2/§5.3 同步。
+
+- **cfx 编号与 UART 实例（内容改，定版 0.8.1）**：`cfx_time` = 62、`cfx_uart` = 61；删除 LLC 管理章（`cfx_llc` 删除、33/34 归 reserved），后续章号顺延；UART 只保留 UART32/UART33（`cfx_uart_uart32_regs`/`cfx_uart_uart33_regs`），UART 中断作为异步源 cfxha 61 统一进入 `cfx_hart`。`cfx_hart` 不再有 IPI；`cfx_power` 的系统控制只经功能调用写 `cfx_power_ctrl`，不再有异常原因行。
 
 - **timer/DMA 显式 ack 同步（内容改，新开 0.8.1-rc）**：随 SEE 的源侧 pending/mask/ack 修订，SBI 的 timer 初始化与异步入口示例改为——`cfx_hart cg16 rc0` 只写 bit0 `ENABLE`、`rc1` 写比较值，不再有 `IMASK`/`ISTATUS`；`cfx_hart cg16 rc16/rc17/rc18` 为 timer 的 mask/pending/ack，`cfx_pmem cg16 rc16/rc17/rc18` 为 DMA 的 mask/pending/ack；handler 按 `cfx_hart cg15 rc4` 的源 cfxha 位回源读 `pending`、处理后在 `escape` 前写 `ack`（W1C）。`PMEM_DMA` 的 `dma_ctrl` 的 bit2 保留（读 0/写忽略），传输结束由 `cg16 rc17` bit0 表达，`dma_status` 的 `DONE`/`ERROR`/`ERR_CODE` 仍由自身 W1C 清。**功能码、入参、返回值与错误码未变**。
 

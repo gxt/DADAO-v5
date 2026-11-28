@@ -425,7 +425,7 @@ set.rf   rf2, rf0       @@ 展开为 rf2rf {rf2}, {rf0}（rf0 作源合法，读
 ### 13.7 数组寄存器单下标（D10）
 数组 cfx 寄存器支持**单下标** `cfx_<cfxname>_<regname>[N]` ⇔ `(cfxha, cg, rc = rc_base + N*stride)`：
 - `N` **MUST** 落在 `[0, count)` 内；
-- `count`/`stride` 由别名表该数组行给出；`stride` 缺省 1（连续数组），cg7 `space_*` 为 `count=16`、`stride=4`、`rc_base=0/1/2/3`；旧 `format=1` 的 `[lo..hi]` 行按 `stride=1` 兼容；
+- `count`/`stride` 由别名表该数组行给出；`stride` 缺省 1（连续数组），cg6 `space_*` 为 `count=16`、`stride=4`、`rc_base=0/1/2/3`；旧 `format=1` 的 `[lo..hi]` 行按 `stride=1` 兼容；
 - `rc_base` 为该行 `rc-base`；别名表以 `array <name-base> ...` 记整数组，**单下标是其具体化**；
 - 汇编器/检测器 **MUST 接受**该形（不视为违规）；`N` 越界 **MUST** 按 `count` 报错。
 
@@ -453,6 +453,8 @@ escape cfx_smon, [excp_cause_ip, 4]          @@ cfxha 写作标量别名
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期；`-rc` 段只在确有未发布改动时新开。
 
 ### 0.5.4-rc（未发布）
+
+- 随 SEE 0.8.1 的共有寄存器重排，§13.7 别名数组示例的 `space_*` 所属 cg 由 `cg7` 订正为 `cg6`（语义不变）。
 
 - §6.2「删除（不实现，10 条）」整节移除——10 条 1:1 别名清单、替代示例与「尚未实现」状态均不再保留；`nop`/`return`/`not.*`/`neg.*` 需直接书写真实指令。§6.2 改为「逐条语义与展开示例」，内容自 `SimRISC-00` 原「§5 伪指令」正文原文迁入（语义与示例不变）；其中 `set.fo` 的展开示例与本节导语按 `§6.1` 现行口径订正（`rd2rf rf, rd0` + 仅非零 wyde 的 `set.w`；旧口径 4 条 `set.w` 示例是 2026-10-08 修订前的遗留）。
 

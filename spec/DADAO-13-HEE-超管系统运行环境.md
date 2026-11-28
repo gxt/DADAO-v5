@@ -10,7 +10,7 @@
 
 ## 2. cfx_hmon - hypervisor monitor
 
-本节正文见 SEE `§4.4 cfx_hmon - hypervisor monitor`；异常原因编码与 `cfx_umon` 同表（见 `§4.1 cfx_umon - user monitor`），地址类原因的 `cause_info` 与位图见 SEE `§3.6 cg5 - 异常现场寄存器`。
+本节正文见 SEE `§4.4 cfx_hmon - hypervisor monitor`；异常原因编码与 `cfx_umon` 同表（见 `§4.1 cfx_umon - user monitor`），地址类原因的 `cause_info` 见 SEE `§3.5 cg4 - 同步异常现场寄存器`，PTW 细节见 SEE `§4.5 cfx_ptw - page table walker`。
 
 ## 3. 启动与引导移交
 
@@ -23,6 +23,8 @@
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期；`-rc` 段只在确有未发布改动时新开。
 
 ### 0.1.4-rc（未发布）
+
+- **随 SEE 现场寄存器重排（内容改，版本仍 0.1.4-rc）**：同步入口记录/原因字段由 SEE `cg5 rc0`–`rc5` 移到 `cg4 rc0`–`rc5`，出口意图在 `cg5 rc0`–`rc3`；PTW 故障统一为同步 cause `PTWFAULT`（`1<<15`）+ SEE `cfx_ptw cg8 rc4` 细节，不再使用高位位图。本册 `§2` 的引用同步。**HEE 语义不变**。
 
 - 异常原因编码随 SEE 改为**扁平位图**：`CFXMEM`/`CFXPERM` 只表示非 PTW 核内访存 / cfx 来源掩码拒绝，PTW 权限/缺失只置 SEE `§3.6` 的高位位图；本册 `§2` 的引用措辞同步（“子原因” → “位图”）。版本号不变（0.1.4-rc）。
 

@@ -73,20 +73,20 @@ escape cfx15                            @@ @enc 7e3c0000
 @@ ASM: escape cfx_pmem
 escape cfx_pmem                         @@ @enc 7e800000
 
-@@ escape cfx_llc : cfxha=33 -> 7e 84 00 00
-@@ OBJ: {{[0-9a-f]+:}} 7e 84 00 00{{.*}}escape cfx_llc
-@@ ASM: escape cfx_llc
-escape cfx_llc                          @@ @enc 7e840000
+@@ escape cfx33 : cfxha=33（reserved）-> 7e 84 00 00
+@@ OBJ: {{[0-9a-f]+:}} 7e 84 00 00{{.*}}escape cfx33
+@@ ASM: escape cfx33
+escape cfx33                           @@ @enc 7e840000
 
-@@ escape cfx_time : cfxha=34 -> 7e 88 00 00
-@@ OBJ: {{[0-9a-f]+:}} 7e 88 00 00{{.*}}escape cfx_time
+@@ escape cfx_time : cfxha=62 -> 7e f8 00 00
+@@ OBJ: {{[0-9a-f]+:}} 7e f8 00 00{{.*}}escape cfx_time
 @@ ASM: escape cfx_time
-escape cfx_time                         @@ @enc 7e880000
+escape cfx_time                         @@ @enc 7ef80000
 
-@@ escape cfx_uart : cfxha=62 -> 7e f8 00 00
-@@ OBJ: {{[0-9a-f]+:}} 7e f8 00 00{{.*}}escape cfx_uart
+@@ escape cfx_uart : cfxha=61 -> 7e f4 00 00
+@@ OBJ: {{[0-9a-f]+:}} 7e f4 00 00{{.*}}escape cfx_uart
 @@ ASM: escape cfx_uart
-escape cfx_uart                         @@ @enc 7ef80000
+escape cfx_uart                         @@ @enc 7ef40000
 
 @@ escape cfx_power : cfxha=63 -> 7e fc 00 00
 @@ OBJ: {{[0-9a-f]+:}} 7e fc 00 00{{.*}}escape cfx_power

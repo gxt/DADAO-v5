@@ -67,14 +67,14 @@ escape cfx_power                        @@ @enc 7efc0000
 	.dd.t32 0x7EFFFFFF
 
 @@ --- cfx2rd（crrr）：cfx_<cfxname>_<regname> 简写 ---
-@@ cfx2rd cfx_umon_excp_cause_ip, rd2 : (cfxha=0, cg=5, rc=2), rd=2
-@@   -> 0x7A | 0<<18 | 5<<12 | 2<<6 | 2 = 7a 00 50 82
-@@ OBJ: {{[0-9a-f]+:}} 7a 00 50 82{{.*}}cfx2rd cfx_umon_excp_cause_ip, rd2
+@@ cfx2rd cfx_umon_excp_cause_ip, rd2 : (cfxha=0, cg=4, rc=2), rd=2
+@@   -> 0x7A | 0<<18 | 4<<12 | 2<<6 | 2 = 7a 00 40 82
+@@ OBJ: {{[0-9a-f]+:}} 7a 00 40 82{{.*}}cfx2rd cfx_umon_excp_cause_ip, rd2
 @@ ASM: cfx2rd cfx_umon_excp_cause_ip, rd2
-cfx2rd cfx_umon_excp_cause_ip, rd2      @@ @enc 7a005082
+cfx2rd cfx_umon_excp_cause_ip, rd2      @@ @enc 7a004082
 
-@@ 等价规范长形（cfx_umon, cg5, rc2 -> 同一元组）
-cfx2rd cfx_umon, cg5, rc2, rd2          @@ @enc 7a005082
+@@ 等价规范长形（cfx_umon, cg4, rc2 -> 同一元组）
+cfx2rd cfx_umon, cg4, rc2, rd2          @@ @enc 7a004082
 
 @@ --- cfx2rc（crrr）：cfx_<cfxname>_<regname> 简写 ---
 @@ cfx2rc cfx_power_ctrl, rd2 : (cfxha=63, cg=8, rc=1), rd=2
@@ -92,10 +92,10 @@ cfx2rc cfx_power, cg8, rc1, rd2         @@ @enc 7bfc8042
 @@ ASM: cfx2rd cfx_ptw_ptbr, rd2
 cfx2rd cfx_ptw_ptbr, rd2                @@ @enc 7a109002
 
-@@ cfx2rd cfx_time_value, rd2 : (cfxha=34, cg=10, rc=1), rd=2 -> 7a 88 a0 42
-@@ OBJ: {{[0-9a-f]+:}} 7a 88 a0 42{{.*}}cfx2rd cfx_time_value, rd2
+@@ cfx2rd cfx_time_value, rd2 : (cfxha=62, cg=10, rc=1), rd=2 -> 7a f8 a0 42
+@@ OBJ: {{[0-9a-f]+:}} 7a f8 a0 42{{.*}}cfx2rd cfx_time_value, rd2
 @@ ASM: cfx2rd cfx_time_value, rd2
-cfx2rd cfx_time_value, rd2             @@ @enc 7a88a042
+cfx2rd cfx_time_value, rd2             @@ @enc 7af8a042
 
 @@ --- 标量别名等价（`cfx_<name>` ⇔ `cfx<ha>`；acceptance 3）---
 @@ cfx_power ≡ cfx63 (cfxha=63)

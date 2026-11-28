@@ -307,13 +307,13 @@ builtin function cfx_escape_enter {
   arguments Bits<6> cfxha
   description {
     异常退出（`escape`，同步与异步**共用**）：按 SEE 的异常退出流程，从**当前 cfx**
-    的出口意图 `cg5 rc8`–`rc11` 恢复运行模式（`rc8`）与当前核芯功能扩展（`rc9`），
-    `escape_num` 递增，控制转到 `rc10`；并把 `rc11` **整字**写入目标运行模式 monitor
+    的出口意图 `cg5 rc0`–`rc3` 恢复运行模式（`rc0`）与当前核芯功能扩展（`rc1`），
+    `escape_num` 递增，控制转到 `rc2`；并把 `rc3` **整字**写入目标运行模式 monitor
     的 `cg15 rc3`（user→umon、supv→smon、hypv→hmon），该写入与切模式/切 cfx/跳转
-    **原子完成**，在 `rc10` 的第一条指令前生效。不设帧有效位：`cg5 rc4 == 0` 也可
-    返回，重复 `escape` 由软件负责。目标运行模式**不得高于**当前模式、目标 cfx 必须
+    **原子完成**，在 `rc2` 的第一条指令前生效。不设帧有效位：`cg5 rc4` 为保留位，
+    重复 `escape` 由软件负责。目标运行模式**不得高于**当前模式、目标 cfx 必须
     已实现、目标模式必须有对应 monitor（如 jail 的 jmon 不存在）⇒ 在切换任何状态前
-    报当前 cfx 的 `CFXESC`。`escape` 不保存/恢复任何其它来源掩码（`rc11` 是进入时
+    报当前 cfx 的 `CFXESC`。`escape` 不保存/恢复任何其它来源掩码（`rc3` 是进入时
     由硬件复制、软件可改的策略快照）。`imms18 != 0`、保留编号、`cfxha` 非当前 cfx
     由 operation 先行判定（ILLI / `CFXESC`）再调用本函数。
   }
@@ -349,13 +349,13 @@ builtin function cfx_fence {
 
 **异步捕获（`cfx_hart cg15` 与源 `cg16`，见 `spec/DADAO-12 §4.7`/`§5.4`）**——硬件行为，不新增库函数：
 
-- **源身份 = 源 cfxha**：`TIMER` = 15、`PMEM_DMA` = 32；异步源**不占** `excp_cause_id`，不存在按旧宏 cause 编号（17/18）编址的来源位。
-- **源侧三寄存器（`cg16`）**：每个源在自身 cfx 提供 `rc16` mask（`1=屏蔽`、`0=允许`、复位全 1）、`rc17` pending（事件置位、**ack 才清**、异步进入不清、复位 0、RO）、`rc18` ack（W1C：写 1 清对应位、读 0、已清位/保留位写 1 为 no-op）。`TIMER` 当前只有 bit0（cmp 到期）、`PMEM_DMA` 只有 bit0（传输结束 = `DONE|ERROR`，ack 前多次完成合并为一位）。`cfx_hart` 另有 `rc0` timer_ctrl（只留 bit0 `ENABLE`）与 `rc1` timer_cmp（写只重新 arm、不清 pending；`ENABLE` 0→1 且已到期立即置位一次）。
+- **源身份 = 源 cfxha**：`TIMER` = 15、`PMEM_DMA` = 32、`UART` = 61；异步源**不占** `excp_cause_id`，不存在按旧宏 cause 编号（17/18）编址的来源位。
+- **源侧三寄存器（`cg16`）**：每个源在自身 cfx 提供 `rc16` mask（`1=屏蔽`、`0=允许`、复位全 1）、`rc17` pending（事件置位、**ack 才清**、异步进入不清、复位 0、RO）、`rc18` ack（W1C：写 1 清对应位、读 0、已清位/保留位写 1 为 no-op）。`TIMER` 当前只有 bit0（cmp 到期）、`PMEM_DMA` 只有 bit0（传输结束 = `DONE|ERROR`，ack 前多次完成合并为一位）、`UART` 使用 bit32/bit33（UART32/UART33）。`cfx_hart` 另有 `rc0` timer_ctrl（只留 bit0 `ENABLE`）与 `rc1` timer_cmp（写只重新 arm、不清 pending；`ENABLE` 0→1 且已到期立即置位一次）。
 - **`cg15` 布局**：`rc0` `async_prev_run_mode`、`rc1` `async_prev_cfx_code`、`rc2` `async_prev_ip`（已提交指令之后的 `rb0`）、`rc3` `async_prev_intr_mask`（HW/RO，进入前当前模式 monitor 的 `cg15 rc3` 快照）、`rc4` `async_src_frame`（本次源集合）、`rc5` `async_src_pending`（原始 pending 汇总）、`rc14` `async_switch_run_mode`（RW，复位 2 = supv，同时是**运行模式上限**）、`rc15` `async_excp_vector`（RW，48 位、忽略低 2 位）；`rc6`–`rc13` reserved（访问 ⇒ `CFXREG`）。`rc4`/`rc5` 的位索引 = 源 cfxha，软件写忽略。
 - **来源掩码在 monitor**：当前运行模式 monitor（`cfx0`–`cfx3`）的 `cg15 rc3`（`cfx_<monitor>_async_intr_mask`），位 = 源 cfxha、`0` = 允许、`1` = 屏蔽、复位全 1；求值时**按当前运行模式**取该行。源 mask 与 monitor 掩码**互不替代**，异步进入同时受两者约束。
 - **逐源判定、一帧多源**：同一指令边界上逐源判定 `(源 pending & ~源 mask) != 0`，且当前运行模式 monitor 的 `cg15 rc3[源 cfxha] == 0`，`TIMER` 还要求 `ENABLE=1`，且**当前运行模式 ≤ `cg15 rc14`**（模式上限，默认 2 ⇒ 不打断 `hypv`）。所有放行源**一次性**进入同一捕获——`rc4` = 这些位的并集、`excp_async_num` 每次进入 +1（与源个数无关）；进入**不清**源 pending、**不改** `rc5`。
 - **捕获缓冲**：每次进入**整体覆盖** `rc0`–`rc4`；不因 `rc4 != 0` 拒绝进入或只置 pending，没有"帧活动期"、没有 `frame_valid`、没有软件清 `rc4`。上限或掩码不满足 ⇒ 不进入，源 pending 与 `rc5` 保留、不报错。
-- **进入的写入集合**：异步只写 `cg15 rc0`–`rc4` 与 **`cfx_hart` 自己的 `cg5 rc8`–`rc11`**（出口意图），**不写** hart `cg5 rc0`–`rc3`；同步进入（含 `trap`）写目标 cfx 的 `cg5 rc0`–`rc5` 与 `rc8`–`rc11`。返回用 `escape cfxHA`（同步/异步共用，见 `cfx_escape_enter`）；handler 必须在 `escape` 前 ack 已进入的源（`cg16 rc18`），想延后则保持该源 mask 为 1。
+- **进入的写入集合**：异步只写 `cg15 rc0`–`rc4` 与 **`cfx_hart` 自己的 `cg5 rc0`–`rc3`**（出口意图），**不写** hart `cg4`；同步进入（含 `trap`）写目标 cfx 的 `cg4 rc0`–`rc5` 与 `cg5 rc0`–`rc3`。返回用 `escape cfxHA`（同步/异步共用，见 `cfx_escape_enter`）；handler 必须在 `escape` 前 ack 已进入的源（`cg16 rc18`），想延后则保持该源 mask 为 1。
 
 ### 4.7 浮点原语（`idl/lib/fp.idl`）
 
@@ -452,6 +452,8 @@ UDB 本身若干转写错误（溢出判据、无符号比较、qNaN 置 NV、�
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期；`-rc` 段只在确有未发布改动时新开。
 
 ### 0.1.1-rc（未发布）
+
+- **随 SEE 现场寄存器重排同步引用**：`cfx_escape_enter` 的出口意图改为 `cg5 rc0`–`rc3`（`rc0`/`rc1`/`rc2`/`rc3`），同步入口记录/原因字段为 `cg4 rc0`–`rc5`；异步源增加 `UART`（cfxha 61，`cg16` bit32/33）。语义不变，仅寄存器编号与源集合对齐 SEE 0.8.1。
 
 - **语言层位宽与符号派生**：§1.1 增补字面量（含 `N'sd…`/`'s…`/`0s` 有符号字面量）、拼接与复制、加宽乘 `` `* ``、
   无位宽字面量、语言层 `/`、`%` 的除零与有符号溢出、`for` 迭代与嵌套作用域的规则；二元运算结果宽度与

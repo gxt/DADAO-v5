@@ -1,8 +1,8 @@
 # Cache 维护接口合约（`cfx_cache` / cfx5）
 
-> **版本：0.8.0** [DADAO-12 §4.6 cfx_cache - cache organization]
+> **版本：0.8.1** [DADAO-12 §4.6 cfx_cache - cache organization]
 >
-> **来源**：`spec/DADAO-12-SEE-主管系统运行环境.md`（0.8.0）的 `§1`/`§3.8`/`§4.6`/`§5.2`；测试机运行环境正文 `spec/Kaiwu-测试机运行环境.md`（0.4.7-rc，`§3`/`§3.2`）；寄存器位定义、控制字编码、命令语义与本合约的测试机约定为用户 2026-11-20 与 2026-11-22 的问答结论（句末标 `[spec-decision]`）。版本取 `README.md` 版本表的 SEE / SBI 已发布版，与 `contract-see.md`/`contract-tlb.md` 同法。
+> **来源**：`spec/DADAO-12-SEE-主管系统运行环境.md`（0.8.1）的 `§1`/`§3.7`/`§4.6`/`§5.2`；测试机运行环境正文 `spec/Kaiwu-测试机运行环境.md`（0.4.7-rc，`§3`/`§3.2`）；寄存器位定义、控制字编码、命令语义与本合约的测试机约定为用户 2026-11-20 与 2026-11-22 的问答结论（句末标 `[spec-decision]`）。版本取 `README.md` 版本表的 SEE / SBI 已发布版，与 `contract-see.md`/`contract-tlb.md` 同法。
 >
 > **范围**：`cfx_cache` 的寄存器面（`cache_exist`/`cache_enable`/`cache_ctrl`/`cache_addr_start`/`cache_addr_size`）、存在与使能语义、控制字的选择/操作/范围三维与判序、三档范围匹配、I/D 两侧的 `clean`/`invalidate`/`flush` 作用、同步完成与失败语义、per-hart 与测试机实现范围（含 `cache-model=off|on` 的机器配置维度）；消费方 = 各实现的 `cfx5` 落地与 `tests/arch` 的 cache 探针。cache 组织（容量、行大小、组数、替换策略）由实现决定，不在本合约内。
 >
@@ -47,7 +47,7 @@
 - CACHE-19 **I 侧**：`clean` = **no-op**（I-cache 无 dirty 状态）；`invalidate` = 丢弃；`flush` 等价 `invalidate`。[DADAO-12 §4.6 cfx_cache - cache organization][spec-decision]
 - CACHE-20 **D 侧**：`clean` = 写回并清 dirty；`invalidate` = 丢弃（其中的脏数据随之丢失，**不写警告、不报异常**）；`flush` = 写回后丢弃。[DADAO-12 §4.6 cfx_cache - cache organization][spec-decision]
 - CACHE-21 **两侧全选的判序**：`[15:14] = 11` 时先处理 I 侧、再处理 D 侧；两侧各自按所选范围匹配，互不影响。[DADAO-12 §4.6 cfx_cache - cache organization][spec-decision]
-- CACHE-22 **不适用地址**：`addr_start`（`PA 区间` 时连同整个区间）落在不可缓存或 MMIO/device 的 PA 上时，命令对该部分**无效果、不报异常**；判定依据是 `cg7` 空间描述（`attr.cacheable = 0`，或空间类型为 MMIO）；内存窗口（`addr[47:42] = 0`）没有 `cg7` 空间描述，其可缓存性由实现决定；区间跨越可缓存与不可缓存部分时，只作用于可缓存部分。[DADAO-12 §4.6 cfx_cache - cache organization][DADAO-12 §3.8 cg7 - 内部空间描述寄存器][spec-decision]
+- CACHE-22 **不适用地址**：`addr_start`（`PA 区间` 时连同整个区间）落在不可缓存或 MMIO/device 的 PA 上时，命令对该部分**无效果、不报异常**；判定依据是 `cg6` 空间描述（`attr.cacheable = 0`，或空间类型为 MMIO）；内存窗口（`addr[47:42] = 0`）没有 `cg6` 空间描述，其可缓存性由实现决定；区间跨越可缓存与不可缓存部分时，只作用于可缓存部分。[DADAO-12 §4.6 cfx_cache - cache organization][DADAO-12 §3.7 cg6 - 内部空间描述寄存器][spec-decision]
 - CACHE-23 **正常完成不报异常**：`none`、两侧都不选、`cache_enable` 对应位为 0（该侧不被维护），以及各操作的正常路径都不产生异常；非法编码仍按 CACHE-14 报 `CFXREG`；`invalidate` 丢弃脏数据**不报任何异常**。[DADAO-12 §4.6 cfx_cache - cache organization][spec-decision]
 
 ## §6 完成与失败语义
@@ -70,3 +70,4 @@
 
 - **0.7.1（2026-11-20）**：首版。收编 `DADAO-12 §4.6` 的 `cfx_cache` 寄存器面与语义（CACHE-01…CACHE-26）与 `Kaiwu §3.2` 的测试机约定（CACHE-27…CACHE-30）。旧的「bit0 = 无效 I-cache / bit1 = 无效 D-cache / bit2 = 刷新 D-cache」数值编码作废，改为选择/操作/范围三维控制字；`cache_exist`/`cache_enable` 位定义补为 bit0 = I、bit1 = D；`cache_addr_start` 承载**完整 56 位物理地址** `PA[55:0]`（`[63:56]` 读 0），范围匹配按 56 位 PA 比较。版本取 `README.md` 版本表的 SEE / SBI 已发布版（与 `contract-see.md`/`contract-tlb.md` 同法），上游正文为 0.7.3-rc 在研。
 - **2026-11-22（`m16-spec-002`，版本不变）**：CACHE-27 增补机器配置维度 `cache-model=off|on`——`off` = `cfx5` 存在但寄存器/命令无效果（`cache_exist` 读 0、合法命令不报异常且不生效，编码与 `addr_size` 校验不受该维度影响、非法仍 ⇒ `CFXREG`），`on` = `cache_exist=0b11` 且命令生效。授权：用户 2026-11-22 裁定「机器配置只决定 cfx5 有没有效果，不决定它是否存在」（渠道 = 经主会话问答）。版本号仍为 `0.7.1`（`docs/Process-02-合约编写规范.md` §版本管理：合约版本号与对应 `spec/` 文档一致；本次不改上游 `spec/` 正文）。
+- **0.8.1（2026-11-28）**：随 SEE 现场寄存器重排，空间描述寄存器由 `cg7` 移到 `cg6`（CACHE-22 的判定依据改为 `cg6`）；合约版本随 SEE/SBI 定版 0.8.1。寄存器面与命令语义不变。
