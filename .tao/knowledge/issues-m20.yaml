@@ -225,7 +225,7 @@
   closed_in: null
   resolved_by: null
   title: 【P3】`check-tset-*` 已改用 `$(DADAO_SOURCE_ROOT)` 却**未加 `guard_private_source_root`**（`m20-infra-003` reviewer F-c）：私有 root 下报「not found」而不是「not supported」，误导使用者以为是缺产物。建议与 `build-musl/picolibc/busybox` 的 `$(error)` 口径统一。
-- id: ISS-m20-011
+- id: ISS-m20-013
   scope:
   - infra
   milestone: M20
