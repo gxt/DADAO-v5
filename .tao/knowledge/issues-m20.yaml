@@ -742,3 +742,19 @@
     linux 组件的源树重建被整仓状态阻塞。当前处置是手工复刻 `sync_component`（clone 本地 `.cache` + `checkout
     --detach` pinned base），可复现但不在工具里。建议：给 `fetch.py` 加 `--component`（可重复），并对「目标存在但非
     git worktree」给出明确的重建/`--force` 选项。'
+- id: ISS-m20-034
+  scope:
+  - testcases
+  - infra
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】`check-tset-libc-smoke` 的「代表集」逻辑实际失效：① `tests/ee-user/run_libc_test_smoke_user.py:33`
+    的 `DRIVER` 指向不存在的 `tests/ee-user/run_libc_test_user_suite.py`（真实实现在 `run_libc_test_user.py`，`tools/testcases/`
+    下那个是薄 wrapper）；② 同文件 `:36` 的 `import run_libc_test_user_suite as driver` 经 `sys.path`
+    命中该 wrapper，而 wrapper 在 **import 期**就 `runpy.run_path(... 真实实现 ...)` ⇒ `SystemExit`
+    在 import 处抛出，`main()`（`:93` 的 `select()` 代表集断言 + `:127` 的 `--filter` 转发）**从未执行**。后果：门控名为「代表集」，实际跑全量
+    337 例且无过滤（2026-11-29 `m20-linux-003` 复现：直接调 wrapper 即见 driver 的 argparse 报错，说明
+    import 期已跑 driver）。处置：`DRIVER` 指向真实实现并改为 `importlib` 显式加载（不触发 `__main__`），或把 wrapper
+    的转发逻辑从 import 期移到函数调用；修好后确认 `--filter` 生效、代表数 = 类别数而不是 337。
