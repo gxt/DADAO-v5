@@ -24,7 +24,7 @@
 ## 验收（逐条贴真实 rc）
 
 1. 功能等价：改前 RTL 钉为 oracle，`tests/inst` 代表例 + `swym`/`div` 等与改前**逐值相等**（禁止同源自比）；Verilator 跑通 `power → hmon → 应用`。
-2. 资源：重跑综合（同 `m19-fpga-001` 方法、`-directive runtimeoptimized`、节点三台），BRAM tile **应 ≈68**（64 主 SRAM + 4 hmon）；给 LUT/FF/DSP 与 50 MHz WNS。
+2. 资源：重跑综合（同 `m19-fpga-001` 方法、`-directive runtimeoptimized`、节点三台），BRAM tile **应 ≈68**（64 主 SRAM + 4 hmon）；给 LUT/FF/DSP 与 **50 MHz、100 MHz 两档 WNS**（用户 2026-11-29：目标 100 MHz）。
 3. TSI/加载路径：`+loadmem` 与 SerialTL 结构不变（不要求上板），确认 harness binder 未因拓扑改动而失效。
 4. `check-patch-tree`（私有树）chipyard 段 0 problem、`check-component-changelog` rc=0。
 5. **可达 FAIL ≥2 路**：① 把 coherenceManager 改回 L2 ⇒ BRAM 回到 200、资源断言红；② 把 SRAM 误挪到 SBUS ⇒ 地址/加载断言红；均 `cp`+md5 还原回绿。
