@@ -13,9 +13,9 @@
 @@   rd0=0 (hardwired), all other rd/rb/ra = 0
 
 _start:
-    @@ 0. Build the SYS_EXIT argument block at rb16 = EXIT_BLOCK (0xFFFF_FF7E_0000).
-    set.zw  rb16, wp0, 0x0000
-    or.w    rb16, wp1, 0xff7e
+    @@ 0. Build the SYS_EXIT argument block at rb16 = EXIT_BLOCK (0xFFFF_FF00_0030).
+    set.zw  rb16, wp0, 0x0030
+    or.w    rb16, wp1, 0xff00
     or.w    rb16, wp2, 0xffff
     set.zw  rd6, wp1, 0x0002
     or.w    rd6, wp0, 0x0026

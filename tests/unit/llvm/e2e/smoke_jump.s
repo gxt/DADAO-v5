@@ -10,8 +10,8 @@
 @@       encoded verbatim (LLVM-045t / ISS-128).
 @@
 @@ Layout:
-@@   [0x00] set.zw rb16, wp0, 0x0000   ; build SYS_EXIT block address (RAM)
-@@   [0x04] or.w   rb16, wp1, 0xff7e   ; rb16 = EXIT_BLOCK (0xFFFF_FF7E_0000)
+@@   [0x00] set.zw rb16, wp0, 0x0030   ; build SYS_EXIT block address (RAM)
+@@   [0x04] or.w   rb16, wp1, 0xff00   ; rb16 = EXIT_BLOCK (0xFFFF_FF00_0030)
 @@   [0x08] or.w   rb16, wp2, 0xffff   ; (RAM base high wyde, profile tiny)
 @@   [0x0C] set.zw rd6, wp1, 0x0002    ; block[0] = 0x20026
 @@   [0x10] or.w   rd6, wp0, 0x0026
@@ -35,9 +35,9 @@
 @@   rd0=0 (hardwired), all other rd/rb/ra = 0
 
 _start:
-    @@ 1. Build the SYS_EXIT argument block at rb16 = EXIT_BLOCK (0xFFFF_FF7E_0000).
-    set.zw  rb16, wp0, 0x0000
-    or.w    rb16, wp1, 0xff7e
+    @@ 1. Build the SYS_EXIT argument block at rb16 = EXIT_BLOCK (0xFFFF_FF00_0030).
+    set.zw  rb16, wp0, 0x0030
+    or.w    rb16, wp1, 0xff00
     or.w    rb16, wp2, 0xffff
     set.zw  rd6, wp1, 0x0002
     or.w    rd6, wp0, 0x0026
