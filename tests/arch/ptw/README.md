@@ -85,10 +85,16 @@ RAM 的 `.ptstub` 段（`0x2e00_0000`），经 `L1[0x1001]` 的 512 MiB 超页�
 窗口内指令地址；**对比面**在同一次运行里对同一站点做 reserved cfx 的普通 `ld` ⇒
 `CFXMEM` + `cause_info` = 访存地址（`§5.2` + `ADR-0004 D5.6`），把「指令编码 vs
 访存地址」两种 info 语义区分开。QEMU/gem5 的 015 仍用「窗口页内 IP + store 到 ROM
-⇒ `ILLI`」的载体（`ptw_carrier_tlb.py`）：只读 ROM 是其载体的固有面；RTL 的
-BootROM 属固定固件，且 Vast 上对 BootROM 的 store 实测走 `CFXMEM`（与
+⇒ `ILLI`」的载体（`ptw_carrier_tlb.py`）：读面是 **step5 固定 64 KiB BootROM**
+（`m20-testcases-031` 起 env/body 改落 hmon mode SRAM，store 目标仍是只读 ROM；
+载体保留旧 prelude 的 `cfx_power` `cfxmem` 预置，实测 QEMU 下有无该预置都为
+`ILLI`，见下）。
+RTL 的 BootROM 属固定固件，且 Vast 上对 BootROM 的 store 实测走 `CFXMEM`（与
 `ADR-0004 D5.6`「只读区域 store ⇒ `ILLI`」不一致，已记任务完成区「新发现」、
 不在本件修），故 RTL 侧改用同一条 `§5.2` 规则的另一条触发指令，**被检语义相同**。
+`m20-testcases-031` 实测口径（只登记）：QEMU 上 hmon 对 **step5 64 KiB BootROM**
+的 store 无论是否清 `cfx_power` 的 `cfxmem` 源位都报 `ILLI`（`cfx_hmon` 的缺省
+掩码已放行源 cfx3）；RTL 实测的 `CFXMEM` 差异仍在，属引擎差异、不改语义。
 
 ## 盘点：位图 / 矩阵 / A/D / 替换 / 取指 / 越界（`m20-testcases-023`，只核不造）
 
@@ -159,13 +165,16 @@ supv 行同样三条 `R/W/X` + `nsperm`（缺 `S`）+ 优先级 + `s_plus_u_allo
 ## H/S/U（J 不测；`m16-testcases-019`）
 
 20 条 case 在 **hmon/smon/umon** 各跑一次（`modes.yaml` 的 `modes:
-[hmon, smon, umon]`）。镜像由「载体的固件段（power→hmon→PTW on）+ **共享**
-`common/env-<mode>/env.S` + 本 case 的 body」组成：进入/退出、异常向量、签名
-输出与 cfx 权限准备全部来自共享环境，不在本目录重写；body 仍留在载体自己的
-4 MiB ROM 里（QEMU/gem5 的 015 用「store 到只读 ROM」触发 `ILLI`，需要载体自己
-生成的 ROM 内容；step5 固件的内容固定 —— 实测）。`arch-ptw-007` 的 PTWACCERR
-子项与 `arch-ptw-014` 已删除（用户 2026-11-25：页表必须放内存、不构建 PTWACCERR
-用例，`DIV-04`）。
+[hmon, smon, umon]`）。镜像由「**step5 64 KiB BootROM**（`--bootrom`；power→hmon→
+PTW on）+ `-kernel` 原始镜像」组成：镜像头是载体生成的拷贝 stub（step5 的 hmon
+跳到 profile ENTRY 后，把 env/body 四段拷进 **hmon mode SRAM** 并以绝对 `jump`
+交给共享环境），其后是 **共享** `common/env-<mode>/env.S` + 本 case 的 body；
+进入/退出、异常向量、签名输出与 cfx 权限准备全部来自共享环境，不在本目录重写。
+env/body 落 `sram.entry("hmon")`（`base + 0x2000`；`+0x1000` body、`+0x4000`
+envtail、`+0x5000` envperm，止于 STACK `+0xC000` 之前），**不再内嵌 BootROM**
+（`m20-testcases-031`）；015 的 store 目标仍是只读的 step5 BootROM。`arch-ptw-007`
+的 PTWACCERR 子项与 `arch-ptw-014` 已删除（用户 2026-11-25：页表必须放内存、
+不构建 PTWACCERR 用例，`DIV-04`）。
 
 - 测试页 PTE 的 `HSJU = H|S|U`（`0xD`，J 不测）：`DADAO-12 §2.2.5` 只查当前
   模式那一位 ⇒ 同一页在三种模式下都允许，**签名流与运行模式无关**，三方逐槽
@@ -177,9 +186,12 @@ supv 行同样三条 `R/W/X` + `nsperm`（缺 `S`）+ 优先级 + `s_plus_u_allo
   hypv 的 H 轴（`NHPERM`）保留。
 - `cfx_access: [umon, smon, ptw, pmem, power]`：body 访问 `cfx_ptw`
   （PTBR/`ptw_enable`/TLB 命令）、`cfx_pmem`（013 的 SRAM 窗口）、`cfx_power`
-  （ROM 取指与 015 在 QEMU/gem5 载体上的 ROM store）；smon/umon 下**同步故障处理程序**在**当前模式
+  （015 在 QEMU/gem5 载体上的 BootROM store；body 已不再从 ROM 取指 —— 它在
+  hmon mode SRAM）；smon/umon 下**同步故障处理程序**在**当前模式
   监视器**（cfx_smon/cfx_umon）名下、**触发模式**里运行（读自身 `cg5`、`escape`
   回原指令之后），所以还要声明 `smon`/`umon`（写它们的异常向量、读它们的帧）。
+  `m20-testcases-031` 的待裁定：smon/umon 从 **cfx3（hmon SRAM）取指**是否被
+  `cfxexe` 放行未定；不放行则与 master 同红（`ISS-m20-045`），本件不改语义。
 - 环境的两个按需开关（缺省不变）：`ENV_PERM_ALLOW`（打开时同时清监视器 cfx 的
   源位）、`ENV_TLB_INVALIDATE`（改过 L1[3] 的 U 位后丢掉旧转换），见
   `common/env-README.md`。

@@ -4,7 +4,8 @@
 
 本文件是 `tests/arch/ptw/` 的**载体/生成器**（`m16-testcases-010` 由
 `tools/testcases/arch/min_rom_probe_tlb.py` 迁入）：一个驱动、20 个 case、
-每个检查一个 BootROM 镜像。期望清单在 `tests/arch/ptw/expected.yaml`；
+每个检查一个 `-kernel` 原始镜像（`m20-testcases-031`：env/body 落 hmon mode
+SRAM，不再内嵌 BootROM）。期望清单在 `tests/arch/ptw/expected.yaml`；
 `check_tlb.py` 是 `run_arch.py` 的驱动入口（`kind: driver`）。
 
 页表几何（超页 512 MiB / 64 MiB 小页、普通页 64 KiB / 8 KiB 小页、SPF/GPF
@@ -28,10 +29,13 @@ QEMU implementation (AGENTS.md "Independent oracle"):
     `.tao/contracts/contract-tlb.md` TLB-05…TLB-43 and
     `spec/DADAO-12 §2.2.1–§2.2.6 / §3.5 / §4.5 / §5.2`.
 
-Carrier: one driver, one boot ROM image per check, body in `cfx_hmon`
-(`cfx3`/`hypv`) at the shared prelude's body slot.  The body and every
-handler live in the BootROM, i.e. in cfx63's core-internal space, so **code
-fetch never depends on PTW**; only the 64 KiB RAM window does.  Result:
+Carrier (`m20-testcases-031`): one driver, one raw `-kernel` image per check.
+The image is loaded at the profile entry (PA `0x10_0000`) by the stock 64 KiB
+step5 BootROM (`--bootrom`); a generated copy stub then relocates the shared
+env + this check's body into **hmon mode SRAM** (`cfx3`, `base + 0x2000`) and
+jumps there with an absolute `jump [rb, rd0, 0]`.  The body and every handler
+therefore live in cfx3's core-internal space, so **code fetch never depends on
+PTW**; only the 64 KiB RAM window does.  Result:
 
   * the code/frames survive `ptw_enable = 0` and an all-zero page table
     (needed by 009/013), and no stack is required;
@@ -83,6 +87,8 @@ Usage:
   ptw_carrier_tlb.py --list
   ptw_carrier_tlb.py --selfcheck     # contract tables + expected.yaml
   ptw_carrier_tlb.py --qemu PATH     # QEMU 或 qemu_gem5_shim.py（gem5 承载）
+          [--bootrom bootrom_step5.bin]  # 缺省 = 安装根 bootrom/step5
+          --mode hmon --cfx-access 0,2,4,32,63
 Exit code: 0 iff every requested check passed.
 """
 
@@ -111,7 +117,7 @@ import node_probe_prelude as P  # noqa: E402
 import paths as _paths  # noqa: E402
 import signature  # noqa: E402  (签名流机制：解析/比对/word-builder 发射器，单一实现)
 import ptw_geometry  # noqa: E402  (页表几何：从 spec §2.2.3/§2.2.4/§2.2.6 现场派生)
-from common import runlimit  # noqa: E402  (失败形态上限：ISS-522)
+from common import runlimit, sram  # noqa: E402  (失败形态上限 / mode SRAM 几何)
 
 DEFAULT_QEMU = P.default_qemu()
 QEMU = DEFAULT_QEMU
@@ -126,7 +132,7 @@ def _timeout():
 
 
 # 签名流（m16-testcases-002）：观测点实际值的**唯一载体**（README「观测通道」）。
-# 缓冲区在 prelude 的 L1[1] 恒等超页内（0x2000_0000–0x3FFF_FFFF）⇒ 换 PTBR 前/
+# 缓冲区在 step5 的 L1[1] 恒等超页内（0x2000_0000–0x3FFF_FFFF）⇒ 换 PTBR 前/
 # 恢复后都可读写；预填数 > 每镜像观测点数，删一条观测 ⇒ 槽保持 0xdeadbeef。
 SIG_BUF = 0x3000_0000
 SIG_PREFILL = 8
@@ -236,22 +242,26 @@ def sub_one_hot(name):
 
 
 # ---------------------------------------------------------------------------
-# Machine layout (single source: contracts/machine.yaml + prelude)
+# Machine layout (single source: contracts/machine.yaml + step5 BootROM)
 # ---------------------------------------------------------------------------
 
-# The prelude leaves PTBR = PT_PA (identity superpages over the 1 GiB RAM
-# window) with `ptw_enable = 1` and an empty TLB.  Cases *extend that live
-# table*: L1[0] (VA 0…512 MiB) becomes a 64 KiB-page window, L1[1]
+# The step5 BootROM leaves PTBR = 0 (identity superpages over the RAM window)
+# with `ptw_enable = 1` and an empty TLB.  Cases *extend that live table*:
+# L1[0] (VA 0…512 MiB) becomes a 64 KiB-page window, L1[1]
 # (0x2000_0000…0x3FFF_FFFF) keeps the identity mapping used for data pages,
 # page tables and `exit_block` (so `exit_seq` always has a mapping).
-PT_L1 = P.PT_PA                  # prelude L1 (extended in place)
+#
+# `m20-testcases-031`: the live L1 is the one the stock step5 firmware
+# installs at PA 0 (`cfx2rc cfx_ptw, cg9, rc0, rd0` in
+# `tests/ee-vast/hmon_vast.S`), not the carrier's own 0x3FF0_0000 table.
+PT_L1 = 0                        # step5 hmon PTBR (PA 0; hmon_vast.S)
 L1B = 0x3FF1_0000                # second L1, 64 KiB aligned
 L2A = 0x3FF2_0000                # L2 for PT_L1[0]
 L2B = 0x3FF3_0000                # L2 for L1B[0]
 
 DA, DB, DC, DD = 0x2000_0000, 0x2100_0000, 0x2200_0000, 0x2300_0000
 VA0, VA1, VA2 = 0x0, 0x1_0000, 0x2_0000
-PMEM_SRAM = P.PMEM_BASE + 0x1000     # cfx_pmem SRAM staging (prelude-cleared)
+PMEM_SRAM = P.PMEM_BASE + 0x1000     # cfx_pmem SRAM (outside step5 staging)
 RESERVED_CFX = (6 << 42) + 0x40      # cfxha 6..14 / 16..31 / 33..60 are reserved
 
 # 超页用例的 L1 槽与 VA 片段（`arch-ptw-016/017/019/020`）：
@@ -306,12 +316,14 @@ HAND_OFF = 0x2000                # handler slot, body-relative
 # 汇编出来的 `.env`/`.envtail`/`.envperm` 三段（同一 `env.lds` 布局），载体只
 # 负责「固件段（power→hmon→PTW on）+ 本 case 的 body」。
 #
-# 为什么 body 仍在 ROM 而不在 RAM（与 cache/time/hart/pmem 的 asm body 不同）：
-# 本载体的 14 条检查里，015 的判据是**只读内存窗口**的 `ILLI`，需要一份由载体
-# 自己生成、运行期只读的 ROM 内容；step5 固件的 ROM 内容固定，构造不出该向量
-# （`m16-testcases-019` 实测）。故本载体的 4 MiB 镜像同时承担「固件 + env + body」，
-# ROM 仍是只读面。**页表一律放在内存里**（用户 2026-11-25 裁定）：`arch-ptw-007`
-# 的 ADWBFAIL 子项与 `arch-ptw-014` 已删（`DIV-04`），载体不再有只读页表面。
+# 为什么 body/env 在 hmon mode SRAM 而不在 RAM（与 cache/time/hart/pmem 的 asm
+# body 不同，也与 `m20-testcases-031` 前把 body 放进自建 4 MiB ROM 不同）：
+# 本载体的检查会在体内关 PTW（009）或换一张全零页表（013），body 若在 PA RAM，
+# 取指会依赖 PTW ⇒ 自毙。hmon mode SRAM（cfx3 核内空间）经 `taddr` 直取，不依赖
+# 页表，与旧 ROM 承载同一语义面；015 的判据仍是**只读 BootROM**上的 store 触发
+# `ILLI`，step5 固件（`bootrom_step5.bin`）提供该只读面。
+# **页表一律放在内存里**（用户 2026-11-25 裁定）：`arch-ptw-007` 的 ADWBFAIL 子项
+# 与 `arch-ptw-014` 已删（`DIV-04`），载体不再有只读页表面。
 # ---------------------------------------------------------------------------
 MODES = ("hmon", "smon", "umon")
 MODE = "hmon"                    # 由 `--mode` 设定（`main()`）
@@ -332,21 +344,36 @@ ENV_INC = os.path.join(os.path.dirname(os.path.dirname(
 ENV_LDS = os.path.join(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))), "common", "env.lds")
 
-# 镜像布局（ROM 内的偏移，`RESET_PC` 相对；env.lds 的四段由 defsym 现场传入）：
+# env 四段相对 ENV_BASE 的偏移（`common/env.lds` 的四段由 defsym 现场传入）：
 #   ENV_BASE + 0x0000 .env     共享环境入口（进入目标模式）
 #   ENV_BASE + 0x1000 .body    本 case 的 body（含 handler，HAND_OFF 起）
 #   ENV_BASE + 0x4000 .envtail 退出与签名输出
 #   ENV_BASE + 0x5000 .envperm 权限准备/还原（只在 hypv 跑）
 # body/handler 区 = [0x1000, 0x4000)，即 body 主体 ≤ 0x2000 B、handler ≤ 0x1000 B。
-ENV_BASE = P.BOOTROM_BASE + 0x200000
+#
+# 落点 = hmon mode SRAM 代码窗起点（几何唯一来源 `common/sram.py`；
+# `m20-spec-003`：`base + 0x2000`，窗口止于 STACK `+0xC000`）。总长
+# `ENV_PERM_OFF + .envperm` < 0x7000，不压 SIGNATURE(`+0x1000`)/STACK(`+0xC000`)。
+ENV_BASE = sram.entry("hmon")            # 0x0fff_0000_2000
 ENV_BODY_OFF = 0x1000
 ENV_TAIL_OFF = 0x4000
 ENV_PERM_OFF = 0x5000
 BODY_BASE = ENV_BASE + ENV_BODY_OFF
-ENV_OFF = ENV_BASE - P.RESET_PC          # 预置段 `jump` 的目标（相对 RESET_PC）
+# 拷贝 stub 在 `-kernel` 镜像内的长度上限；payload 紧随其后（见 `build_image`）。
+STUB_PAD = 0x100
+# 代码窗上界 = STACK 起点（`base + 0xC000`；sram.py 的 STACK 为 16 KiB，
+# SP = `STACK_TOP_OFF` = `+0x10000`）。`base` 原点。
+ENV_WINDOW_END = sram.STACK_TOP_OFF - 0x4000
+# 代码窗尺寸（`ENV_BASE` 原点）：`[0x2000, 0xC000)` = 40 KiB。payload 与四段
+# 偏移都以 `ENV_BASE`（= `base + ENTRY_OFF`）为原点，窗口止点（base 原点）
+# 须减 `ENTRY_OFF` 才是 ENV_BASE 原点的上界（`0xA000`）；不这么做会形式上
+# 允许 payload 到 `base+0xE000`（压 STACK）。
+ENV_WINDOW_SIZE = ENV_WINDOW_END - sram.ENTRY_OFF
+DEFAULT_BOOTROM = (_paths.test_artifacts_dir() / "bootrom" / "step5"
+                   / "bootrom_step5.bin")
 
 # A guest FAIL code is the assertion's ordinal **inside its own image**
-# (`0x01`–`0x7F`): every check is a separate boot-ROM image and the driver
+# (`0x01`–`0x7F`): every check is a separate raw kernel image and the driver
 # decodes the code against the check it just ran, so the ordinal is unambiguous
 # and 14 cases × up to 9 assertions no longer has to fit in one flat scheme
 # (that needed 135 > 0x7F, overlapping the machine-fault exit encodings).
@@ -433,7 +460,7 @@ class Check:
         self._n = 0
         self.handlers = None
         self.words_at = None
-        self.hmon_extra = None   # words run inside the prelude hmon segment
+        self.hmon_extra = None   # words the copy stub runs in hmon before the env
         self.expect = None       # (low cause name or None, bitmap bit name or None)
         self.sig_want = []       # 签名流期望（每个 `sig_obs` 一项；空 = 不接线）
 
@@ -470,7 +497,7 @@ class Check:
 
 
 # ---------------------------------------------------------------------------
-# Image build: prelude (power -> hmon -> PTW on) + shared env + body
+# Image build: step5 BootROM handoff -> copy stub -> shared env + body
 # ---------------------------------------------------------------------------
 class SetupError(RuntimeError):
     """缺件/工具链/布局错误（退出码 2，不当作判据失败）。"""
@@ -479,7 +506,7 @@ class SetupError(RuntimeError):
 TOOL_NAMES = ("llvm-mc", "ld.lld", "llvm-objcopy")
 
 
-def toolchain(bin_dir=None):
+def toolchain(bin_dir=None, bootrom=None):
     bin_dir = os.path.abspath(bin_dir) if bin_dir else _paths.host_toolchain_bin()
     tools = {name: os.path.join(bin_dir, name) for name in TOOL_NAMES}
     for name, path in tools.items():
@@ -488,6 +515,13 @@ def toolchain(bin_dir=None):
     for path in (ENV_LDS, os.path.join(ENV_INC, "cfx_perm.inc")):
         if not os.path.isfile(path):
             raise SetupError("缺件 %s（common/env 环境）" % path)
+    # Vast step5 BootROM（64 KiB 规范固件；`m20-testcases-028`）：power→hmon
+    # 已建恒等页表并开 PTW，hmon 阶段跳到 profile ENTRY（PA 0x10_0000）。
+    rom = os.path.abspath(str(bootrom)) if bootrom else str(DEFAULT_BOOTROM)
+    if not os.path.isfile(rom):
+        raise SetupError("缺 Vast step5 BootROM: %s（--bootrom 或 "
+                         "make build-bootrom）" % rom)
+    tools["bootrom"] = rom
     return tools
 
 
@@ -498,14 +532,14 @@ def _run(cmd, timeout=120):
     return proc.returncode, proc.stdout
 
 
-def assemble_env(mode, tools, work, sig_slots):
+def assemble_env(mode, tools, work, sig_slots, octas=None):
     """Assemble `common/env-<mode>/env.S` at `ENV_BASE`; return the flat bytes.
 
     The environment is the shared one: entry/exit/exception-vector/permission
     preparation are **not** re-implemented here.  Only the addresses the body
     contract names are passed in (signature buffer/slots, body source, tail,
-    plus the umon overrides for a ROM-resident body: no copy, tail in ROM, and
-    the L1 entry that is reached through this carrier's PTBR).
+    plus the umon overrides: copy body+tail into the U page, and the L1 entry
+    that is reached through step5's PTBR = PA 0).
     """
     obj = os.path.join(work, "env_%s.o" % mode)
     elf = os.path.join(work, "env_%s.elf" % mode)
@@ -529,13 +563,16 @@ def assemble_env(mode, tools, work, sig_slots):
             allow -= 1 << 64
         cmd += ["--defsym", "ENV_PERM_ALLOW=%d" % allow]
     if mode == "umon":
-        # body 已在 ROM：U 页不需要拷贝；tail 也在 ROM；L1[0] 的 U 位写进本载体
-        # 的 L1（PTBR = PT_L1），不是 step5 固件的 PA 0 表。
-        cmd += ["--defsym", "ENV_COPY_OCTAS=0",
-                "--defsym", "ENV_UENTRY=%#x" % BODY_BASE,
-                "--defsym", "ENV_UTAIL=%#x" % (ENV_BASE + ENV_TAIL_OFF),
-                "--defsym", "ENV_UPAGE_PTE_PA=%#x" % (PT_L1 + 0 * 8),
+        # body 在 hmon SRAM（cfx3，user 不可取指）⇒ 必须拷到 U 页再进 user；
+        # 拷贝把 [body, envtail) 整段前移，tail 落 U_BODY + (TAIL_OFF-BODY_OFF)；
+        # L1[0] 的 U 位写进 step5 的 PA 0 表（PTBR = 0），改表后丢旧转换。
+        cmd += ["--defsym", "ENV_UENTRY=%#x" % sram.U_BODY,
+                "--defsym", "ENV_UTAIL=%#x"
+                % (sram.U_BODY + (ENV_TAIL_OFF - ENV_BODY_OFF)),
+                "--defsym", "ENV_UPAGE_PTE_PA=%#x" % PT_L1,
                 "--defsym", "ENV_TLB_INVALIDATE=1"]
+    if octas is not None:
+        cmd += ["--defsym", "ENV_COPY_OCTAS=%d" % octas]
     rc, out = _run(cmd + [os.path.join(ENV_DIRS[mode], "env.S"), "-o", obj])
     if rc != 0:
         raise SetupError("llvm-mc env-%s rc=%d: %s"
@@ -553,11 +590,13 @@ def assemble_env(mode, tools, work, sig_slots):
     # 会把 body 窗口盖住）；再由 `build_image` 按 env.lds 的偏移逐段放置。
     sections = {}
     # 输出段名（`env.lds` 的 `.env : { *(.envcode) }` 等）；三个 env 相同。
+    # `.envperm` 的窗口上界 = mode SRAM 代码窗止点（STACK `+0xC000`），不再用
+    # 64 KiB BootROM 的尺寸（旧几何遗留）。
     for name, off, limit in ((".env", 0, ENV_BODY_OFF),
                              (".envtail", ENV_TAIL_OFF,
                               ENV_PERM_OFF - ENV_TAIL_OFF),
                              (".envperm", ENV_PERM_OFF,
-                              P.BOOTROM_SIZE - ENV_PERM_OFF)):
+                              ENV_WINDOW_SIZE - ENV_PERM_OFF)):
         out_bin = image + name
         rc, out = _run([tools["llvm-objcopy"], "-O", "binary",
                         "--only-section=" + name, elf, out_bin])
@@ -574,27 +613,73 @@ def assemble_env(mode, tools, work, sig_slots):
     return sections
 
 
+def copy_stub(src, dst, octas, extra=None):
+    """step5 hmon 交接后执行的拷贝 stub（raw `-kernel` 镜像头）。
+
+    step5 固件在 hmon（cfx3/hypv、PTW on）里跳到 profile ENTRY（PA
+    `0x10_0000`）；本 stub 在该处把 env/body 四段从 PA RAM 拷进 hmon mode
+    SRAM（`dst`），再用**绝对** `jump [rb, rd0, 0]` 交给共享 env —— 相对
+    `jump_rel` 的 `imms24`（±32 MiB）够不到 cfx3 空间。
+
+    `extra` 是本 case 的 hmon 预置字（015 的 cfx_power `cfxmem` 位），在拷贝前
+    以 hmon 身份执行（与旧 prelude 的 `hmon_extra` 同一位置）。
+    """
+    seq = P.Seq()
+    if extra:
+        seq.e(*extra)
+    seq.e(*load_rb(3, src))
+    seq.e(*load_rb(5, dst))
+    seq.e(*load_rd(6, octas))
+    seq.mark("copy")
+    seq.e(P.ld_o(4, 3, 0))
+    seq.e(P.st_o(4, 5, 0))
+    seq.e(P.add_si_rb(3, 8))
+    seq.e(P.add_si_rb(5, 8))
+    seq.e(P.add_si(6, -1))
+    seq.b("nz", 6, "copy")
+    seq.e(*load_rb(2, dst))
+    seq.e(jump_rrii(2, 0, 0))
+    blob = P.words_to_bytes(seq.resolve())
+    if len(blob) > STUB_PAD:
+        raise SetupError("拷贝 stub %d B 越过 %d B 预留区" % (len(blob), STUB_PAD))
+    return blob
+
+
 def build_image(chk, tools, work):
-    """Full 4 MiB boot ROM: prelude + shared env + this check's body."""
-    blob = chk.body()
+    """Raw `-kernel` image: copy stub at the profile entry + env/body payload.
+
+    The payload mirrors the env.lds four-section layout (`ENV_BASE` relative);
+    the stub copies it as one contiguous block into hmon mode SRAM.
+    """
+    body = chk.body()
+    if len(body) > ENV_TAIL_OFF - ENV_BODY_OFF:
+        raise SetupError("body %d B 越过 tail 起点（layout 冲突）" % len(body))
     sections = assemble_env(MODE, tools, work, len(chk.sig_want))
-    rom = bytearray(P.build_rom([], hmon_extra=chk.hmon_extra, entry=ENV_OFF))
-    env_off = ENV_BASE - P.BOOTROM_BASE
-    body_off = env_off + ENV_BODY_OFF
-    spans = [("body", body_off, body_off + len(blob))]
-    for name, (off, section) in sorted(sections.items()):
-        spans.append((name, env_off + off, env_off + off + len(section)))
-        rom[env_off + off:env_off + off + len(section)] = section
-    if body_off + len(blob) > env_off + ENV_TAIL_OFF:
-        raise SetupError("body %d B 越过 tail 起点（layout 冲突）" % len(blob))
-    rom[body_off:body_off + len(blob)] = blob
-    prelude = (P.RESET_PC - P.BOOTROM_BASE,
-               P.RESET_PC - P.BOOTROM_BASE + P.BODY_OFF)
-    return bytes(rom)
+    if MODE == "umon":
+        # 先量 .envtail，再把「body + tail」整段拷进 U 页（同 check_cache）。
+        tail = len(sections[".envtail"][1])
+        octas = (ENV_TAIL_OFF - ENV_BODY_OFF + tail + 7) // 8
+        sections = assemble_env(MODE, tools, work, len(chk.sig_want),
+                                octas=octas)
+    end = ENV_PERM_OFF
+    for _name, (off, blob) in sections.items():
+        end = max(end, off + len(blob))
+    payload = bytearray(end)
+    payload[ENV_BODY_OFF:ENV_BODY_OFF + len(body)] = body
+    for _name, (off, blob) in sections.items():
+        payload[off:off + len(blob)] = blob
+    if len(payload) > ENV_WINDOW_SIZE:
+        raise SetupError("payload %d B 越过 mode SRAM 代码窗止点 0x%x"
+                         % (len(payload), ENV_WINDOW_SIZE))
+    if len(payload) % 8:
+        payload += bytes(8 - len(payload) % 8)
+    stub = copy_stub(P.PROFILE.entry + STUB_PAD, ENV_BASE,
+                     len(payload) // 8, chk.hmon_extra)
+    return stub + bytes(STUB_PAD - len(stub)) + bytes(payload)
 
 
 def _restore_identity(seq):
-    """Restore the prelude identity table and `ptw_enable = 1` on `seq`.
+    """Restore the step5 identity table and `ptw_enable = 1` on `seq`.
 
     A check may be running with PTBR pointing at another (or an all-zero) table;
     both a failing assertion and the signature dump must still be able to reach
@@ -720,7 +805,7 @@ def read_cause(chk, rd=None):
 def record_baseline(chk):
     """Snapshot the monitor's pre-existing cause frame before the check runs.
 
-    `hmon`: the prelude's `trap cfx_hmon` frame (cg4); `smon`/`umon`: the
+    `hmon`: step5's power→hmon `trap cfx_hmon` frame (cg4); `smon`/`umon`: the
     monitor's frame is untouched (0).  Success-path checks then only have to
     prove that no *new* frame appeared: the snapshot's reserved bits are
     asserted to be 0 (contract-see §6.1 / DADAO-12 §3.5).
@@ -1485,12 +1570,17 @@ def _c013(no, cid):
 VA_P = 5 << 29                   # L1[5]: VA[47:42] == 0, PTW-mapped
 L2P = 0x3FF5_0000                # L2 for L1[5] (64 KiB aligned, in RAM)
 STUB_PA = 0x2E00_0000            # 64 KiB RAM page holding the stub
-ROM_STORE = P.ROM_BASE + 0xC000  # read-only ROM byte => ILLI on the store
+ROM_STORE = P.BOOTROM_BASE + 0xC000  # read-only step5 BootROM byte => ILLI on the store
 STUB_INSN = P.st_o(4, 3, 0)      # the faulting instruction itself
 
 
 def _open_power_mem_mask():
-    """`cfx_power` (cfx63) hypv `cfxmem`: clear bit 3 so hmon may store there."""
+    """`cfx_power` (cfx63) hypv `cfxmem`: clear bit 3 so hmon may store there.
+
+    旧 prelude 在 hmon 段里执行同一段（`m16-testcases-019`）；`m20-testcases-031`
+    起由拷贝 stub 在 step5 交接后执行。实测（QEMU）：step5 的缺省掩码已放行源
+    cfx3，清不清都报 `ILLI`；保留该步只为与旧语义/其它平台对齐，不改判据。
+    """
     words = [P.cfx2rd(63, 3, 1, 20)]
     words += P.load_rd(21, 0xFFF7)
     words += [P.and_o(20, 20, 21)]
@@ -1659,13 +1749,49 @@ def decode_fail(check, rc):
             % (rc, len(check.fields)))
 
 
+def run_image(image, qemu, tools, timeout):
+    """Run one raw `-kernel` image under the step5 BootROM; return (rc, reason, blob).
+
+    Loading model (`m20-testcases-031`): `-machine kaiwu-vast,bootrom-image=
+    <step5>` + `-kernel <raw>` (the same route `check_mode_env`/`check_cache`
+    use).  The BootROM runs power→hmon and jumps to the raw image at PA
+    `0x10_0000`, whose copy stub relocates env/body into hmon mode SRAM.
+    Semihosting console is captured to `SIG_OUT` (签名流).
+    """
+    kernel = os.path.join(WORKDIR, "kernel_%s_%s.bin"
+                          % (image[0], image[1]))
+    with open(kernel, "wb") as f:
+        f.write(image[2])
+    console = SIG_OUT
+    try:
+        os.remove(console)
+    except OSError:
+        pass
+    cmd = [qemu, "-machine",
+           "kaiwu-vast,bootrom-image=%s" % tools["bootrom"],
+           "-kernel", kernel,
+           "-display", "none", "-nographic",
+           "-semihosting-config", "enable=on,target=native,chardev=semi",
+           "-chardev", "file,id=semi,path=%s" % console]
+    res = runlimit.run(cmd, timeout=timeout)
+    if res.timed_out or res.dump_capped:
+        return None, ("TIMEOUT" if res.timed_out else "DUMP-CAPPED"), b""
+    rc = res.rc
+    if rc >= 0:
+        rc &= 0xFF
+    blob = b""
+    if os.path.isfile(console):
+        with open(console, "rb") as f:
+            blob = f.read()
+    return rc, "", blob
+
+
 def run_check(check, qemu, tools=None):
-    """Build the mode's image (prelude + env + body), run it, judge the check."""
-    image = build_image(check, tools or toolchain(), WORKDIR)
-    # 失败路径时限走 `common/runlimit.py`（ISS-522）：`DADAO_ARCH_TIMEOUT` 可放宽；
-    # 本载体 dump=False（不落 `-d cpu`），`TIMEOUT` 只是缺省值。
-    rc, reason, blob = P.run(image, WORKDIR, qemu=qemu, timeout=_timeout(),
-                             dump=False, console_out=SIG_OUT)
+    """Build the mode's image (step5 handoff + env + body), run it, judge."""
+    tools = tools or toolchain()
+    image = build_image(check, tools, WORKDIR)
+    rc, reason, blob = run_image(
+        (check.case_id, check.label, image), qemu, tools, _timeout())
     if rc is None:
         return False, reason or "TIMEOUT", b""
     if rc != 0:
@@ -1758,6 +1884,18 @@ def selfcheck():
                      os.path.join(ENV_INC, "cfx_perm.inc")):
             if not os.path.isfile(path):
                 problems.append("缺 env 件（%s）: %s" % (mode, path))
+    # `m20-testcases-031`：env/body 落 hmon mode SRAM（几何唯一来源 sram.py），
+    # 四段总长止于 STACK（+0xC000）之前；落点/窗口漂了就红。
+    if ENV_BASE != sram.entry("hmon"):
+        problems.append("ENV_BASE %#x ≠ sram.entry(hmon) %#x"
+                        % (ENV_BASE, sram.entry("hmon")))
+    if ENV_BASE != sram.base("hmon") + 0x2000:
+        problems.append("ENV_BASE %#x ≠ hmon base + 0x2000" % ENV_BASE)
+    if not (ENV_BASE < BODY_BASE < ENV_BASE + ENV_TAIL_OFF
+            < ENV_BASE + ENV_PERM_OFF < ENV_BASE + ENV_WINDOW_END):
+        problems.append("env 四段偏移次序/窗口不成立: %#x %#x %#x %#x (止点 %#x)"
+                        % (ENV_BODY_OFF, ENV_TAIL_OFF, ENV_PERM_OFF,
+                           ENV_WINDOW_END, ENV_WINDOW_END))
 
     try:
         import yaml
@@ -1893,10 +2031,9 @@ def main():
                          "环境据此做权限准备）")
     ap.add_argument("--toolchain-bin", default=None,
                     help="llvm-mc/ld.lld/llvm-objcopy 所在目录（缺省 = 安装根）")
-    # `run_arch` 的 env 载体参数：本载体的镜像自带 prelude（等价于固件段），
-    # 不使用 step5 BootROM，也不测 cache 时序 ⇒ `--bootrom`/`--cache-model`
-    # 显式接受后不使用（不静默改变语义）。
-    ap.add_argument("--bootrom", default=None)
+    ap.add_argument("--bootrom", default=None,
+                    help="Vast step5 BootROM（缺省 = 安装根的 bootrom/step5/"
+                         "bootrom_step5.bin）")
     ap.add_argument("--cache-model", default=None)
     args = ap.parse_args()
 
@@ -1948,7 +2085,7 @@ def main():
         print("ptw_carrier_tlb: ERROR: qemu not executable: %s" % QEMU)
         return 2
     try:
-        tools = toolchain(args.toolchain_bin)
+        tools = toolchain(args.toolchain_bin, args.bootrom)
     except SetupError as exc:
         print("ptw_carrier_tlb: SETUP: %s" % exc, file=sys.stderr)
         return 2

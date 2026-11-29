@@ -33,12 +33,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-testcases-031 | 2026-11-30 07:00 | 3–6 h | PTW/TLB smoke 载体从 4 MiB ROM 内嵌迁到 hmon mode-SRAM（修 R_DADAO_ABS48 越界） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-031 | 2026-11-30 07:39 | PTW/TLB smoke 载体迁 hmon mode-SRAM（修 R_DADAO_ABS48 越界） |
 | m20-testcases-029 | 2026-11-30 06:44 | arch 载体按运行模式落位（H→hmon / S→smon / U→umon 页）+ PA>1 GiB 迁移 |
 | m20-chipyard-005 | 2026-11-30 03:19 | Vast BootROM hex 与 028 规范固件同步（RTL 变体 power+hmon） |
 | m20-testcases-030 | 2026-11-30 01:56 | Vast K0/Linux 载体迁 1 GiB/64 KiB（表@0xE000 / pmem 8 KiB 分块） |
