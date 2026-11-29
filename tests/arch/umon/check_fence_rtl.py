@@ -138,7 +138,8 @@ def selfcheck() -> int:
     return 0
 
 
-def run_case(case_id: str, sim: Path, work: Path, timeout: int) -> int:
+def run_case(case_id: str, sim: Path, work: Path, timeout: int,
+             signature_out: Path = None) -> int:
     gen = _load_gen()
     carrier = gen.load_carrier()
     if case_id not in carrier.CASES:
@@ -177,6 +178,9 @@ def run_case(case_id: str, sim: Path, work: Path, timeout: int) -> int:
     else:
         problems.extend("签名流: " + p
                         for p in _signature.compare(got, want))
+    if signature_out is not None:
+        signature_out.parent.mkdir(parents=True, exist_ok=True)
+        signature_out.write_bytes(blob)
     print("  %-4s rtl        %-22s rc=%s slots=%s"
           % ("PASS" if not problems else "FAIL", case_id,
              result.get("guest_exit"), got))
@@ -191,6 +195,7 @@ def main(argv=None) -> int:
     ap.add_argument("--sim", default=str(DEFAULT_SIM))
     ap.add_argument("--work-dir", default=None)
     ap.add_argument("--timeout", type=int, default=TIMEOUT)
+    ap.add_argument("--signature-out", default=None)
     ap.add_argument("--selfcheck", action="store_true")
     args = ap.parse_args(argv)
     if args.selfcheck:
@@ -203,7 +208,8 @@ def main(argv=None) -> int:
             / args.only)
     work = work.resolve()
     try:
-        return run_case(args.only, Path(args.sim).resolve(), work, args.timeout)
+        return run_case(args.only, Path(args.sim).resolve(), work, args.timeout,
+                        Path(args.signature_out) if args.signature_out else None)
     except SetupError as exc:
         print("check_fence_rtl: SETUP: %s" % exc, file=sys.stderr)
         return 2

@@ -1,0 +1,18 @@
+# tests/arch/umon/rtl-coverage.yaml — cfx0 在 RTL 承载上的覆盖/缺口登记
+# （m20-testcases-029）。
+schema: 1
+cases:
+  arch-umon-011:
+    status: gap
+    reason: >-
+      cfx0 的三模式寄存器面（`check_mode_env.py`）依赖 `common/env-*` 的
+      QEMU/gem5 交付路径；RTL 的 step5 链不装载 cfx_umon 的 S/U 行，且 RTL 的
+      cfx0 `cg6` 块值与 QEMU 尚未同口径（QEMU follow-up）。
+    close_when: >-
+      RTL 的 cfx0 cg6 与 QEMU 同口径，且 cfx0 三模式 env 在 RTL 上可进入。
+  arch-umon-012:
+    status: signature
+    note: "fence 放行面；hmon 腿由 check_fence_rtl.py 承载，S/U 记 GAP。"
+  arch-umon-013:
+    status: signature
+    note: "fence 保留面；只 hmon（modes.yaml 已登记 S/U 原因）。"

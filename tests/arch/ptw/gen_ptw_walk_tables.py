@@ -21,7 +21,7 @@ Physical layout (PA, `spec/Kaiwu §1.1` PA RAM):
   0x0001_0000  L2 table for L1 index 0x1000 (also the probe's data page)
   0x0003_0000  L2 table for L1 index 6 (fault cases)
   0x0005_0000  executable stub reached through a translation
-  0x4000_0000  superpage fragment 0       0x4400_0000  fragment 1
+  0x2000_0000  superpage fragment 0       0x2400_0000  fragment 1
 """
 
 import argparse
@@ -33,8 +33,8 @@ PA_L2 = 0x0001_0000
 PA_L2B = 0x0003_0000
 PA_CODE = 0x0005_0000
 PA_FRESH = 0x0006_0000
-PA_SUPER = 0x4000_0000
-PA_SUPER1 = 0x4400_0000
+PA_SUPER = 0x2000_0000
+PA_SUPER1 = 0x2400_0000
 
 PAGE = 0x1_0000
 

@@ -64,7 +64,7 @@ import machine_profile                     # noqa: E402
 import paths as _paths                     # noqa: E402
 import signature as _signature             # noqa: E402  真源
 import time_oracle as oracle               # noqa: E402
-from common import runlimit                # noqa: E402
+from common import runlimit, sram          # noqa: E402
 
 CASES = oracle.CASES
 MODES = oracle.MODES
@@ -78,11 +78,8 @@ ENV_DIRS = {mode: _ARCH / "common" / ("env-%s" % mode) for mode in MODES}
 ARCH_YAML = _REPO / "tests" / "arch.yaml"
 MODES_YAML = _REPO / "tests" / "arch" / "modes.yaml"
 
-# 签名区 / 栈 / umon 的 U 页：都在 L1[3]（0x6000_0000..0x7fff_ffff），与 umon
-# 环境授予 U 位的页表项同一 512 MiB 超页；不进镜像、运行时写。
-SIG_BUF = 0x62000000
-STACK = 0x61FFF000
-UBODY = 0x60000000
+# 签名区/栈：H/S 取本 mode SRAM，U 取 PA 上的 U 页（`common/sram.py`）。
+# 都不进镜像、运行时写。
 RANGE_SIZE = 0x1000
 BODY_OFF = 0x1000
 TAIL_OFF = 0x2000
@@ -144,13 +141,18 @@ def assemble_env(mode, tools, work, octas=None):
     cmd = [str(tools["llvm-mc"]), "--triple=dadao-unknown-elf",
            "-filetype=obj", "-I", str(_REPO / "tests" / "shared" / "asm"),
            "-I", str(ENV_INC_DIR),
-           "--defsym", "ENV_SIG_BUF=%#x" % SIG_BUF,
+           "--defsym", "ENV_SIG_BUF=%#x" % (sram.U_SIG_BUF if mode == "umon" else sram.signature(mode)),
            "--defsym", "ENV_SIG_SLOTS=%d" % SIG_SLOTS,
-           "--defsym", "ENV_STACK=%#x" % STACK,
+           "--defsym", "ENV_STACK=%#x" % (sram.U_STACK_TOP if mode == "umon" else sram.stack_top(mode)),
+           "--defsym", "ENV_PERM_SAVE=%#x" % (sram.U_SIG_BUF + 0x1000 if mode == "umon" else sram.base(mode) + 0x1800),
            "--defsym", "ENV_BODY_SRC=%#x" % (machine_profile.load("vast").entry
                                              + BODY_OFF),
            "--defsym", "ENV_TAIL=%#x" % (machine_profile.load("vast").entry
                                          + TAIL_OFF)]
+    if mode == "umon":
+        cmd += ["--defsym", "ENV_UENTRY=%#x" % sram.U_BODY,
+                "--defsym", "ENV_UTAIL=%#x" % sram.U_BODY_TAIL,
+                "--defsym", "ENV_UPAGE_PTE_PA=%#x" % 0]
     for cfx in CFX_ACCESS:
         cmd += ["--defsym", "ENV_CFX_ACCESS_%d=1" % cfx]
     if SKIP_NARROW:
@@ -166,12 +168,12 @@ def assemble_env(mode, tools, work, octas=None):
     return obj
 
 
-def assemble_body(body, tools, work):
+def assemble_body(mode, body, tools, work):
     obj = work / ("%s.o" % body.stem)
     rc, out = _run([str(tools["llvm-mc"]), "--triple=dadao-unknown-elf",
                     "-filetype=obj",
                     "-I", str(_REPO / "tests" / "shared" / "asm"),
-                    "--defsym", "ENV_SIG_BUF=%#x" % SIG_BUF,
+                    "--defsym", "ENV_SIG_BUF=%#x" % (sram.U_SIG_BUF if mode == "umon" else sram.signature(mode)),
                     "--defsym", "ENV_SIG_SLOTS=%d" % SIG_SLOTS,
                     str(body), "-o", str(obj)], 60)
     if rc != 0:
@@ -192,7 +194,7 @@ def section_size(tools, obj, section, work, name):
 
 def build_image(case_id, mode, tools, work):
     entry = machine_profile.load("vast").entry
-    body_obj = assemble_body(BODIES[case_id], tools, work)
+    body_obj = assemble_body(mode, BODIES[case_id], tools, work)
     env_obj = assemble_env(mode, tools, work)
     if mode == "umon":
         tail = section_size(tools, env_obj, ".envtail", work, "tail.bin")
@@ -237,7 +239,7 @@ def parse_cpu_log(text):
 
 
 def body_window(mode: str) -> tuple:
-    base = UBODY if mode == "umon" else \
+    base = sram.U_BODY if mode == "umon" else \
         machine_profile.load("vast").entry + BODY_OFF
     return base, base + RANGE_SIZE
 

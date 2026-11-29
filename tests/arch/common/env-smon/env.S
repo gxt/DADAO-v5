@@ -28,13 +28,13 @@
 	.include "signature.inc"
 
 	.ifndef	ENV_SIG_BUF
-	.equ	ENV_SIG_BUF,   0x62000000
+	.equ	ENV_SIG_BUF,   0x0bff00001000
 	.endif
 	.ifndef	ENV_SIG_SLOTS
 	.equ	ENV_SIG_SLOTS, 8
 	.endif
 	.ifndef	ENV_STACK
-	.equ	ENV_STACK,     0x61FFF000
+	.equ	ENV_STACK,     0x0bff00010000
 	.endif
 	.ifndef	ENV_BODY_SRC
 	.equ	ENV_BODY_SRC,  ENTRY + 0x1000

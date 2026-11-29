@@ -437,7 +437,7 @@ def expected(root, mode, syms):
             ("CFXREG: write cg8 rc0 RO (info)", rc_(ha, 8, 0, 6)),
             ("CFXREG: write cg8 rc0 witness", 0xC0DE0017),
             ("CFXREG: write cg5 rc0 entry record (cause)", cfxreg),
-            ("CFXREG: write cg5 rc0 entry record (info)", rc_(ha, 5, 0, 6)),
+            ("CFXREG: write cg4 rc0 entry record (info)", rc_(ha, 4, 0, 6)),
             ("CFXREG: write cg5 rc0 witness", 0xC0DE0018),
             ("CFXREG: read cg16 rc2 reserved (cause)", cfxreg),
             ("CFXREG: read cg16 rc2 reserved (info)", rd(ha, 16, 2, 5)),

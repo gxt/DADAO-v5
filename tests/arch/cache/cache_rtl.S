@@ -36,9 +36,9 @@
 	.equ	TMODE, 3
 	.endif
 
-	.equ	ENTRY,   0xffffff002000
-	.equ	SIG_BUF, 0xffffff001000
-	.equ	EXITB,   0xffffff000030
+	.equ	ENTRY,   0x0fff00002000
+	.equ	SIG_BUF, 0x0fff00001000
+	.equ	EXITB,   0x0fff00000030
 
 	.if	CCASE == 1
 	.equ	CSLOTS, 21

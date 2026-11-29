@@ -87,7 +87,7 @@ H_OFF = 0x200            # hmon segment, reset_pc-relative
 BODY_OFF = 0x1000        # probe body, reset_pc-relative
 ROM_BASE = RESET_PC + BODY_OFF
 RESET_IMAGE_OFF = RESET_PC - BOOTROM_BASE
-PT_PA = 0x7FF0_0000      # 64 KiB aligned, in RAM, below fault_record/exit
+PT_PA = 0x3FF0_0000      # 64 KiB aligned, in RAM, below fault_record/exit
 PMEM_BASE = 0x83FF_0000_0000   # spec/Kaiwu §1 (cfxha 32)
 PMEM_STAGE = PMEM_BASE + 0x1000
 
@@ -298,13 +298,16 @@ def _pte(i):
     """spec/DADAO-12 §2.2.3 + hmon.S: HSJU=0xC (H=1,S=1,U=J=0), PPN=i, SPF=0xFF, flags=0xEF.
 
     D10 base, bit-identical to tests/ee-vast/hmon_vast.S, for L1 0-2.
-    L1 index 3 covers PA/VA [0x6000_0000, 0x8000_0000), which holds FAULT_RECORD
-    (0x7FFC_0000) and EXIT_BLOCK (0x7FFD_0000): the user/jail probes must reach
-    their exception frame and SYS_EXIT block, so that one superpage also
-    enables U+J (runtime top nibble becomes 0xC|U|J).  Indices 0-2 stay
-    exactly D10 (0xC).
+    L1 index 1 covers PA/VA [0x2000_0000, 0x4000_0000), which holds
+    FAULT_RECORD (0x3FFC_0000) and EXIT_BLOCK (0x3FFD_0000): the user/jail
+    probes must reach their exception frame and SYS_EXIT block, so that one
+    superpage also enables U+J (runtime top nibble becomes 0xC|U|J).  Index 0
+    stays exactly D10 (0xC); indices 2-3 are outside the 1 GiB PA RAM and stay
+    non-present.
     """
-    return 0xC000_0000_0000_FFEF | (i << 29) | (0x3000_0000_0000_0000 if i == 3 else 0)
+    if i >= 2:
+        return 0
+    return 0xC000_0000_0000_FFEF | (i << 29) | (0x3000_0000_0000_0000 if i == 1 else 0)
 
 
 # ---------------------------------------------------------------------------

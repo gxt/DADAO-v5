@@ -21,7 +21,7 @@
 	.include "tests/shared/asm/machine-vast.inc"
 	.include "tests/shared/asm/perm_hypv.inc"
 
-	.equ	EXITB, 0xffffff000030
+	.equ	EXITB, 0x0fff00000030
 	.equ	ESC_RC11_PATTERN, 0x0123456789ABCDEF
 	.equ	ESC_BAD_MASK, 0xFFFFFFFF00000000
 	.equ	ESC_SMON_INFO, 0x000000007E080000	@@ (0x7E << 24) | (2 << 18)
@@ -73,7 +73,7 @@ _start:
 
 	.balign	4
 s_entry:
-	cfx2rd	cfx_smon, cg5, rc4, rd5		@@ cause id
+	cfx2rd	cfx_smon, cg4, rc4, rd5		@@ cause id
 	set.rb	rb1, phase
 	ld.o	rd6, [rb1, 0]
 	set.rd	rd7, 0
@@ -92,13 +92,13 @@ s_phase0:
 	br.ne	{rd5, rd7}?, [rb0, fail1]
 	@@ rc11 整字恢复：目标模式 supv → smon cg15 rc3 必须恰为 PATTERN。
 	set.rd	rd5, 2
-	cfx2rc	cfx_smon, cg5, rc8, rd5
+	cfx2rc	cfx_smon, cg5, rc0, rd5
 	set.rd	rd5, 2
-	cfx2rc	cfx_smon, cg5, rc9, rd5
+	cfx2rc	cfx_smon, cg5, rc1, rd5
 	set.rd	rd5, esc_land
-	cfx2rc	cfx_smon, cg5, rc10, rd5
+	cfx2rc	cfx_smon, cg5, rc2, rd5
 	set.rd	rd5, ESC_RC11_PATTERN
-	cfx2rc	cfx_smon, cg5, rc11, rd5
+	cfx2rc	cfx_smon, cg5, rc3, rd5
 	escape	cfx_smon
 	EXIT	99
 
@@ -111,13 +111,13 @@ esc_land:
 	set.rd	rd5, 1
 	st.o	rd5, [rb1, 0]
 	set.rd	rd5, 3
-	cfx2rc	cfx_smon, cg5, rc8, rd5
+	cfx2rc	cfx_smon, cg5, rc0, rd5
 	set.rd	rd5, 2
-	cfx2rc	cfx_smon, cg5, rc9, rd5
+	cfx2rc	cfx_smon, cg5, rc1, rd5
 	set.rd	rd5, esc_bad
-	cfx2rc	cfx_smon, cg5, rc10, rd5
+	cfx2rc	cfx_smon, cg5, rc2, rd5
 	set.rd	rd5, ESC_BAD_MASK
-	cfx2rc	cfx_smon, cg5, rc11, rd5
+	cfx2rc	cfx_smon, cg5, rc3, rd5
 	escape	cfx_smon
 esc_bad:
 	EXIT	3
@@ -126,7 +126,7 @@ s_phase1:
 	@@ 升权必须在切换任何状态前报 CFXESC（1 << 3），info = escape cfx_smon。
 	set.rd	rd7, 8
 	br.ne	{rd5, rd7}?, [rb0, fail4]
-	cfx2rd	cfx_smon, cg5, rc5, rd5
+	cfx2rd	cfx_smon, cg4, rc5, rd5
 	set.rd	rd7, ESC_SMON_INFO
 	br.ne	{rd5, rd7}?, [rb0, fail4]
 	@@ 目标 cfx 未实现（rc9 = 6）⇒ CFXESC。
@@ -134,11 +134,11 @@ s_phase1:
 	set.rd	rd5, 2
 	st.o	rd5, [rb1, 0]
 	set.rd	rd5, 2
-	cfx2rc	cfx_smon, cg5, rc8, rd5
+	cfx2rc	cfx_smon, cg5, rc0, rd5
 	set.rd	rd5, 6
-	cfx2rc	cfx_smon, cg5, rc9, rd5
+	cfx2rc	cfx_smon, cg5, rc1, rd5
 	set.rd	rd5, esc_bad2
-	cfx2rc	cfx_smon, cg5, rc10, rd5
+	cfx2rc	cfx_smon, cg5, rc2, rd5
 	escape	cfx_smon
 esc_bad2:
 	EXIT	5
@@ -146,7 +146,7 @@ esc_bad2:
 s_phase2:
 	set.rd	rd7, 8
 	br.ne	{rd5, rd7}?, [rb0, fail6]
-	cfx2rd	cfx_smon, cg5, rc5, rd5
+	cfx2rd	cfx_smon, cg4, rc5, rd5
 	set.rd	rd7, ESC_SMON_INFO
 	br.ne	{rd5, rd7}?, [rb0, fail6]
 	@@ imms18 != 0 ⇒ ILLI（1 << 8），进入当前模式 monitor（smon）。

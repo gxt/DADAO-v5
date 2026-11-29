@@ -36,10 +36,10 @@
 	.include "tests/shared/asm/signature.inc"
 	.include "tests/shared/asm/perm_hypv.inc"
 
-	.equ	ENTRY,   0xffffff002000
-	.equ	SIG_BUF, 0xffffff001000
+	.equ	ENTRY,   0x0fff00002000
+	.equ	SIG_BUF, 0x0fff00001000
 	.equ	SIG_N,   96
-	.equ	EXITB,   0xffffff000030
+	.equ	EXITB,   0x0fff00000030
 
 	.ifndef	TMODE
 	.equ	TMODE, 3
@@ -60,7 +60,7 @@
 	.equ	PA_D, 0x8000
 	.equ	PA_E, 0x4000
 	@@ BootROM（只读）
-	.equ	ROM_BASE, 0xffffffc00000
+	.equ	ROM_BASE, 0xffffffff0000
 
 	@@ dma_ctrl / dma_status 位（`DADAO-12 §4.9`）
 	.equ	CTRL_START, 1
@@ -149,9 +149,9 @@ __pollp_\@:
 
 @@ R3 `escape cfxHA`：返回点由软件写 `cg5 rc10`（prev ip + 4）
 .macro ESCAPE_SKIP4 cfx
-	cfx2rd	\cfx, cg5, rc2, rd6
+	cfx2rd	\cfx, cg4, rc2, rd6
 	add.si	rd6, 4
-	cfx2rc	\cfx, cg5, rc10, rd6
+	cfx2rc	\cfx, cg5, rc2, rd6
 	escape	\cfx
 .endm
 
@@ -255,9 +255,9 @@ h_trap_entry:
 
 h_fault:
 	@@ 记录 cause_id / cause_info，然后 escape +4 跳过故障指令
-	cfx2rd	cfx_hmon, cg5, rc2, rd5
+	cfx2rd	cfx_hmon, cg4, rc2, rd5
 	REC	rd5
-	cfx2rd	cfx_hmon, cg5, rc4, rd5
+	cfx2rd	cfx_hmon, cg4, rc4, rd5
 	REC	rd5
 	ESCAPE_SKIP4 cfx_hmon
 	swym	0
@@ -571,7 +571,7 @@ async_phase1:
 	REC	rd5
 	@@ escape imms18 = 2（imms20 = 8）：R2 不返回 ⇒ 当前 cfx 的 CFXESC
 	set.rd	rd5, 3
-	cfx2rc	cfx_hart, cg5, rc8, rd5
+	cfx2rc	cfx_hart, cg5, rc0, rd5
 	escape	cfx_hart
 	swym	0
 
@@ -668,13 +668,13 @@ async_phase3:
 @@ ---------------------------------------------------------------------------
 esc9_entry:
 	.if TMODE == 3
-	cfx2rd	cfx_hart, cg5, rc2, rd5
+	cfx2rd	cfx_hart, cg4, rc2, rd5
 	REC	rd5
-	cfx2rd	cfx_hart, cg5, rc4, rd5
+	cfx2rd	cfx_hart, cg4, rc4, rd5
 	REC	rd5
-	cfx2rd	cfx_hart, cg5, rc0, rd5
+	cfx2rd	cfx_hart, cg4, rc0, rd5
 	REC	rd5
-	cfx2rd	cfx_hart, cg5, rc1, rd5
+	cfx2rd	cfx_hart, cg4, rc1, rd5
 	REC	rd5
 	cfx2rd	cfx_hart, cg15, rc0, rd5
 	REC	rd5

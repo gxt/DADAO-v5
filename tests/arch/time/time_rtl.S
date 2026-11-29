@@ -41,10 +41,10 @@
 	@@ hmon 帧槽常量（`spec/Kaiwu §6.2` 数据页；RTL 用的是共享 Tiny 固件）
 	.include "tests/shared/asm/machine-tiny.inc"
 
-	.equ	ENTRY,   0xffffff002000
-	.equ	SIG_BUF, 0xffffff001000
+	.equ	ENTRY,   0x0fff00002000
+	.equ	SIG_BUF, 0x0fff00001000
 	.equ	SIG_N,   16			@@ 签名区容量（槽数 ≤ 16）
-	.equ	EXITB,   0xffffff000030
+	.equ	EXITB,   0x0fff00000030
 	@@ RTL 的 hmon 是**共享的 Tiny 保存-跳转处理器**（`make build-bootrom` 的
 	@@ `--hmon-elf $(TINY_BOOTROM_DIR)/hmon.elf`，`m16-chipyard-025`）：它的
 	@@ cause_id 槽 = 数据页 `+0x00`、回落点 = `+0x18`（`machine-tiny.inc` 的

@@ -5,10 +5,10 @@
  * 与 `tests/arch/hart/cfx15.lds` 同型（固定 BootROM 跳到 cfx63 SRAM 的
  * `0xffff_ff00_2000`（`spec/Kaiwu §6.2` 新几何），`+loadmem` 只装 PT_LOAD 段）：
  *
- *   ENTRY + 0x0000  .text   探针代码（≤ 16 KiB）
+ *   ENTRY + 0x0000  .text   探针代码（≤ 16 KiB；H 态 → hmon SRAM `+0x2000`）
  *   ENTRY + 0x4000  .data   phase / sig_bytes
- *   SIGNATURE       签名缓冲（`MAIN_SRAM_BASE + 0x1000`；SIG_BUF；96 槽 = 768 B）
- *   EXIT_BLOCK      SYS_EXIT 参数块（`MAIN_SRAM_BASE + 0x0030`；EXITB）
+ *   SIGNATURE       签名缓冲（hmon SRAM `+0x1000`；SIG_BUF；96 槽 = 768 B）
+ *   EXIT_BLOCK      SYS_EXIT 参数块（hmon SRAM `+0x0030`；EXITB）
  *   PA 0x0          首张页表（4 × 512 MiB 超页；VA = PA，HSJU = 0xC）
  *
  * PA 测试窗（0x20_0000 起）不用链接布局：CPU 经首张页表的 PTE0（VA = PA）
@@ -26,13 +26,13 @@ PHDRS
 
 SECTIONS
 {
-  . = 0xffffff002000;
+  . = 0x0fff00002000;
 
   .text : {
     *(.text)
   } : image
 
-  . = 0xffffff006000;
+  . = 0x0fff00006000;
   .data : {
     *(.data)
   } : image

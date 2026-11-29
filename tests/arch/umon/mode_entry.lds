@@ -1,10 +1,10 @@
 /*
  * mode_entry.lds — `tests/arch/umon/mode_entry.S` 的链接布局（`m16-chipyard-020`）。
  *
- * 与 019 的 `cfx02_regs.lds` 同一套地址：探针从 Tiny 固定应用入口
- * `ENTRY = 0xffff_ff00_2000` 开始（`spec/Kaiwu §6.2` 的 power 段直接跳到这里），
- * 代码 + 私有数据槽装进前 16 KiB。签名缓冲与 SYS_EXIT 参数块是主 SRAM 头区的
- * 固定区（`SIGNATURE` / `EXIT_BLOCK`），运行期写入（不进镜像）。
+ * 与 019 的 `cfx02_regs.lds` 同一套地址：探针从 H 态 hmon SRAM 入口
+ * `ENTRY = 0x0fff_0000_2000` 开始（`spec/Kaiwu §1.1`：mode SRAM `+0x2000`），
+ * 代码 + 私有数据槽装进前 16 KiB。签名缓冲与 SYS_EXIT 参数块是 hmon SRAM
+ * 头区的固定区（`+0x1000` / `+0x0030`），运行期写入（不进镜像）。
  *
  *   ENTRY + 0x0000  .text   探针代码（≤ 16 KiB）
  *   ENTRY + 0x4000  .data   mode_word / exp_ip / phase（24 B）
@@ -24,13 +24,13 @@ PHDRS
 
 SECTIONS
 {
-  . = 0xffffff002000;
+  . = 0x0fff00002000;
 
   .text : {
     *(.text)
   } : image
 
-  . = 0xffffff006000;
+  . = 0x0fff00006000;
   .data : {
     *(.data)
   } : image

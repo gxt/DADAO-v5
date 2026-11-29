@@ -126,17 +126,16 @@ def _timeout():
 
 
 # 签名流（m16-testcases-002）：观测点实际值的**唯一载体**（README「观测通道」）。
-# 缓冲区在 prelude 的 L1[3] 恒等超页内（0x6000_0000–0x7FFF_FFFF）⇒ 换 PTBR 前/
+# 缓冲区在 prelude 的 L1[1] 恒等超页内（0x2000_0000–0x3FFF_FFFF）⇒ 换 PTBR 前/
 # 恢复后都可读写；预填数 > 每镜像观测点数，删一条观测 ⇒ 槽保持 0xdeadbeef。
-SIG_BUF = 0x7000_0000
+SIG_BUF = 0x3000_0000
 SIG_PREFILL = 8
 SIG = signature.Emitter(P)
 
 ROM_BASE = P.ROM_BASE
 
-# env 契约里的栈（L1[3] 内；umon 也以 U 允许的同一超页）：与
-# `common/env-README.md` 的缺省值相同。
-ENV_STACK = 0x61FF_F000
+# env 契约里的栈（PA 上 16 MiB 的 U 栈顶）：与 `common/sram.py` 的缺省值相同。
+ENV_STACK = 0x0C00_0000
 
 # 该用例在目标模式下需要访问的 cfx（`modes.yaml` 的 `cfx_access`，由驱动传入
 # `--cfx-access`；缺省为空 = 不声明、不做权限准备，与 `m16-testcases-017` 前
@@ -240,27 +239,27 @@ def sub_one_hot(name):
 # Machine layout (single source: contracts/machine.yaml + prelude)
 # ---------------------------------------------------------------------------
 
-# The prelude leaves PTBR = PT_PA (identity superpages over the 2 GiB RAM
+# The prelude leaves PTBR = PT_PA (identity superpages over the 1 GiB RAM
 # window) with `ptw_enable = 1` and an empty TLB.  Cases *extend that live
-# table*: L1[0] (VA 0…512 MiB) becomes a 64 KiB-page window, L1[3]
-# (0x6000_0000…0x7FFF_FFFF) keeps the identity mapping used for data pages,
+# table*: L1[0] (VA 0…512 MiB) becomes a 64 KiB-page window, L1[1]
+# (0x2000_0000…0x3FFF_FFFF) keeps the identity mapping used for data pages,
 # page tables and `exit_block` (so `exit_seq` always has a mapping).
 PT_L1 = P.PT_PA                  # prelude L1 (extended in place)
-L1B = 0x7FF1_0000                # second L1, 64 KiB aligned
-L2A = 0x7FF2_0000                # L2 for PT_L1[0]
-L2B = 0x7FF3_0000                # L2 for L1B[0]
+L1B = 0x3FF1_0000                # second L1, 64 KiB aligned
+L2A = 0x3FF2_0000                # L2 for PT_L1[0]
+L2B = 0x3FF3_0000                # L2 for L1B[0]
 
-DA, DB, DC, DD = 0x6000_0000, 0x6100_0000, 0x6200_0000, 0x6300_0000
+DA, DB, DC, DD = 0x2000_0000, 0x2100_0000, 0x2200_0000, 0x2300_0000
 VA0, VA1, VA2 = 0x0, 0x1_0000, 0x2_0000
 PMEM_SRAM = P.PMEM_BASE + 0x1000     # cfx_pmem SRAM staging (prelude-cleared)
 RESERVED_CFX = (6 << 42) + 0x40      # cfxha 6..14 / 16..31 / 33..60 are reserved
 
 # 超页用例的 L1 槽与 VA 片段（`arch-ptw-016/017/019/020`）：
-#   * L1[0] 是普通页窗口（`install_table` 用）、L1[3] 承载数据页/页表/签名区/
-#     退出块 ⇒ 超页用例换 L1[1]（VA 512 MiB–1 GiB），不碰这两槽；
+#   * L1[0] 是普通页窗口（`install_table` 用）、L1[1] 承载数据页/页表/签名区/
+#     退出块 ⇒ 超页用例换 L1[2]（VA 1–1.5 GiB），不碰这两槽；
 #   * 片段号取 1（不是最低片段）：选择的位是 `SPF bit 9` 而非常数 bit8，
 #     这样「按 VA[28:26] 选位」本身也被验证。
-SS_L1 = 1
+SS_L1 = 2
 SS_FRAG = 1
 SS_VA = GEO.superpage_va(SS_L1, SS_FRAG)
 # 普通页小页缺失（018/021）用页内 1 号片段（VA[15:13] = 1 ⇒ GPF bit 9）。
@@ -530,12 +529,12 @@ def assemble_env(mode, tools, work, sig_slots):
             allow -= 1 << 64
         cmd += ["--defsym", "ENV_PERM_ALLOW=%d" % allow]
     if mode == "umon":
-        # body 已在 ROM：U 页不需要拷贝；tail 也在 ROM；L1[3] 的 U 位写进本载体
+        # body 已在 ROM：U 页不需要拷贝；tail 也在 ROM；L1[0] 的 U 位写进本载体
         # 的 L1（PTBR = PT_L1），不是 step5 固件的 PA 0 表。
         cmd += ["--defsym", "ENV_COPY_OCTAS=0",
                 "--defsym", "ENV_UENTRY=%#x" % BODY_BASE,
                 "--defsym", "ENV_UTAIL=%#x" % (ENV_BASE + ENV_TAIL_OFF),
-                "--defsym", "ENV_UPAGE_PTE_PA=%#x" % (PT_L1 + 3 * 8),
+                "--defsym", "ENV_UPAGE_PTE_PA=%#x" % (PT_L1 + 0 * 8),
                 "--defsym", "ENV_TLB_INVALIDATE=1"]
     rc, out = _run(cmd + [os.path.join(ENV_DIRS[mode], "env.S"), "-o", obj])
     if rc != 0:
@@ -1484,8 +1483,8 @@ def _c013(no, cid):
 
 # -- 015: ILLI at an IP inside the memory window ---------------------------
 VA_P = 5 << 29                   # L1[5]: VA[47:42] == 0, PTW-mapped
-L2P = 0x7FF5_0000                # L2 for L1[5] (64 KiB aligned, in RAM)
-STUB_PA = 0x7000_0000            # 64 KiB RAM page holding the stub
+L2P = 0x3FF5_0000                # L2 for L1[5] (64 KiB aligned, in RAM)
+STUB_PA = 0x2E00_0000            # 64 KiB RAM page holding the stub
 ROM_STORE = P.ROM_BASE + 0xC000  # read-only ROM byte => ILLI on the store
 STUB_INSN = P.st_o(4, 3, 0)      # the faulting instruction itself
 

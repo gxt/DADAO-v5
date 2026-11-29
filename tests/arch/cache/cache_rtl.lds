@@ -2,9 +2,9 @@
  * tests/arch/cache/cache_rtl.lds — cfx5 RTL 承载（chipyard WumingVastConfig）
  * 的链接布局（m16-testcases-009）。
  *
- *   ENTRY + 0x0000  .text     探针主体（Tiny 主 SRAM 镜像窗口，16 KiB 子窗口）
- *   SIGNATURE      签名区（`MAIN_SRAM_BASE + 0x1000`，运行期写，不进镜像；SIG_BUF）
- *   EXIT_BLOCK     SYS_EXIT 参数块（`MAIN_SRAM_BASE + 0x0030`，运行期写；EXITB）
+ *   ENTRY + 0x0000  .text     探针主体（H 态 → hmon SRAM `+0x2000`，16 KiB 子窗口）
+ *   SIGNATURE      签名区（hmon SRAM `+0x1000`，运行期写，不进镜像；SIG_BUF）
+ *   EXIT_BLOCK     SYS_EXIT 参数块（hmon SRAM `+0x0030`，运行期写；EXITB）
  *   PA 0x8000       L1 表 0x1000 号项（PTBR = 0；VA[41:29] = 0x1000）
  *   PA 0x10000      L2 表（16 项；L2[4] = 页 0x4_0000、L2[8] = 页 0x8_0000）
  *
@@ -23,7 +23,7 @@ PHDRS
 
 SECTIONS
 {
-  . = 0xffffff002000;
+  . = 0x0fff00002000;
 
   .text : {
     *(.text*)

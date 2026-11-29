@@ -105,12 +105,12 @@ CASE_MODES = {
     "arch-power-002": ("hmon",),
 }
 
-# 签名区 / 故障槽 / 模式切换保存区：都在 L1[3]（0x6000_0000..0x7fff_ffff，
-# 预置页表已带 U+J）内；避开预置的 PT_PA(0x7ff0_0000)、FAULT_RECORD
-# (0x7ffc_0000)、EXIT_BLOCK(0x7ffd_0000)。
-SIG_BUF = 0x7000_0000
-FAULT_SLOT = 0x7ffb_0000
-SAVE_SLOT = 0x7ffb_0100
+# 签名区 / 故障槽 / 模式切换保存区：都在预置页表 L1[1]（PA 0x2000_0000..
+# 0x3fff_ffff）内；避开预置的 PT_PA(0x3ff0_0000)、FAULT_RECORD
+# (0x3ffc_0000)、EXIT_BLOCK(0x3ffd_0000)。
+SIG_BUF = 0x3000_0000
+FAULT_SLOT = 0x3ffb_0000
+SAVE_SLOT = 0x3ffb_0100
 # 故障处理程序在 body 之后的固定偏移（ROM_BASE 相对；运行时按 body 长度校验）。
 HAND_OFF = 0x1800
 

@@ -43,14 +43,14 @@
 	.include "tests/shared/asm/perm_hypv.inc"
 
 	.ifndef	ENTRY
-	.equ	ENTRY,   0xffffff002000
+	.equ	ENTRY,   0x0fff00002000
 	.endif
 	.ifndef	SIG_BUF
-	.equ	SIG_BUF, 0xffffff001000
+	.equ	SIG_BUF, 0x0fff00001000
 	.endif
 	.equ	SIG_N,   96
 	.ifndef	EXITB
-	.equ	EXITB,   0xffffff000030
+	.equ	EXITB,   0x0fff00000030
 	.endif
 
 	.ifndef	TMODE
@@ -68,7 +68,7 @@
 	@@ PA 测试窗（PTW 首张页表的 PTE0 覆盖 PA [0, 512 MiB)，VA = PA）
 	.equ	PA_T,     0x200000
 	@@ BootROM（只读；两 profile 同址）
-	.equ	ROM_BASE, 0xffffffc00000
+	.equ	ROM_BASE, 0xffffffff0000
 
 	@@ dma_ctrl / dma_status 位（`DADAO-12 §4.9`）
 	.equ	CTRL_START, 1
@@ -287,7 +287,7 @@ setup_h:
 h_trap_entry:
 	@@ 进入路径自证：cause 必须是 CFXTRAP（1<<0）；若是 CFXREG/其它 ⇒ 判红。
 	@@ （恢复旧 rc8 写时这里会读到 CFXREG=1<<2 ⇒ 直接 fail，证明不再靠副作用进入。）
-	cfx2rd	cfx_hmon, cg5, rc4, rd5
+	cfx2rd	cfx_hmon, cg4, rc4, rd5
 	set.rd	rd6, 0x1
 	cmp.uo	rd7, rd5, rd6
 	br.z	{rd7}?, [rb0, h_trap_ok]
@@ -300,13 +300,13 @@ h_trap_ok:
 
 h_fault:
 	@@ 记录 cause_id / cause_info，再写 rc10 = prev ip + 4 后 escape
-	cfx2rd	cfx_hmon, cg5, rc4, rd5
+	cfx2rd	cfx_hmon, cg4, rc4, rd5
 	REC	rd5
-	cfx2rd	cfx_hmon, cg5, rc5, rd5
+	cfx2rd	cfx_hmon, cg4, rc5, rd5
 	REC	rd5
-	cfx2rd	cfx_hmon, cg5, rc2, rd6
+	cfx2rd	cfx_hmon, cg4, rc2, rd6
 	add.si	rd6, 4
-	cfx2rc	cfx_hmon, cg5, rc10, rd6
+	cfx2rc	cfx_hmon, cg5, rc2, rd6
 	escape	cfx_hmon
 	swym	0
 
@@ -430,7 +430,7 @@ h_body:
 	REC	rd5				@@ 16 = 1<<32
 	cfx2rd	cfx_hart, cg15, rc4, rd5
 	REC	rd5				@@ 17 = 0（捕获缓冲尚未覆盖）
-	cfx2rd	cfx_hart, cg4, rc4, rd5
+	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5				@@ 18 = 0（还没有异步进入）
 	WCFX_IMM cfx_hmon, cg15, rc3, MASK_ALLOW_PMEM
 capture_fallback:
@@ -453,7 +453,7 @@ async_entry:
 	REC	rd5
 	cfx2rd	cfx_hart, cg15, rc5, rd5
 	REC	rd5
-	cfx2rd	cfx_hart, cg4, rc4, rd5
+	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5
 	jump	[rb0, done_ok]
 	.else
@@ -481,7 +481,7 @@ async_phase1:
 	REC	rd5				@@ 22 = 1<<32
 	cfx2rd	cfx_hart, cg15, rc5, rd5
 	REC	rd5				@@ 23 = 0
-	cfx2rd	cfx_hart, cg4, rc4, rd5
+	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5				@@ 24 = 1
 	@@ 细节回源：cfx_pmem cg15 rc4 dma_status（DONE / ERR_CODE）
 	PMR	4, rd5
@@ -494,13 +494,13 @@ async_phase1:
 	@@ ---- 正常异步返回：rc8/rc9 = 进入前 (supv, cfx_hart)、rc10 = after_escape、
 	@@   rc11 = P1（整字写 smon cg15 rc3；bit15/32=1 ⇒ 后续事件先置 pending） ----
 	set.rd	rd5, 2
-	cfx2rc	cfx_hart, cg5, rc8, rd5
+	cfx2rc	cfx_hart, cg5, rc0, rd5
 	set.rd	rd5, 15
-	cfx2rc	cfx_hart, cg5, rc9, rd5
+	cfx2rc	cfx_hart, cg5, rc1, rd5
 	set.rd	rd5, after_escape
-	cfx2rc	cfx_hart, cg5, rc10, rd5
+	cfx2rc	cfx_hart, cg5, rc2, rd5
 	set.rd	rd5, P1
-	cfx2rc	cfx_hart, cg5, rc11, rd5
+	cfx2rc	cfx_hart, cg5, rc3, rd5
 	escape	cfx_hart
 	swym	0
 after_escape:
@@ -527,7 +527,7 @@ after_escape:
 	REC	rd5				@@ 29 = TIMER | PMEM
 	cfx2rd	cfx_hart, cg15, rc4, rd5
 	REC	rd5				@@ 30 = 1<<32（捕获未被覆盖）
-	cfx2rd	cfx_hart, cg4, rc4, rd5
+	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5				@@ 31 = 1
 	WCFX_IMM cfx_smon, cg15, rc3, MASK_ALLOW_BOTH
 multi_fallback:
@@ -547,7 +547,7 @@ async_phase2:
 	REC	rd5				@@ 35 位图并集
 	cfx2rd	cfx_hart, cg15, rc5, rd5
 	REC	rd5				@@ 36 = 0（两位一次清）
-	cfx2rd	cfx_hart, cg4, rc4, rd5
+	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5				@@ 37 = 2（一次进入只 +1）
 	@@ ack 两个源（`cg16 rc18` W1C；只清中断 pending）
 	WCFX_IMM cfx_hart, cg16, rc18, 1
@@ -593,7 +593,7 @@ async_phase3:
 	REC	rd5				@@ 45 = 1<<32
 	cfx2rd	cfx_hart, cg15, rc5, rd5
 	REC	rd5				@@ 46 = 0
-	cfx2rd	cfx_hart, cg4, rc4, rd5
+	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5				@@ 47 = 3（每次进入 +1）
 	WCFX_IMM cfx_pmem, cg16, rc18, 1
 	jump	[rb0, done_ok]
@@ -657,7 +657,7 @@ mode_body:
 	REC	rd5				@@ 1 = 1<<32
 	cfx2rd	cfx_hart, cg15, rc4, rd5
 	REC	rd5				@@ 2 = 0
-	cfx2rd	cfx_hart, cg4, rc4, rd5
+	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5				@@ 3 = 0
 	.if TMODE == 0
 	WCFX_IMM cfx_umon, cg15, rc3, MASK_ALLOW_PMEM

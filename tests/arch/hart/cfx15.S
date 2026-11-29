@@ -56,14 +56,14 @@
 	.include "tests/shared/asm/perm_hypv.inc"
 
 	.ifndef	ENTRY
-	.equ	ENTRY,   0xffffff002000
+	.equ	ENTRY,   0x0fff00002000
 	.endif
 	.ifndef	SIG_BUF
-	.equ	SIG_BUF, 0xffffff001000
+	.equ	SIG_BUF, 0x0fff00001000
 	.endif
 	.equ	SIG_N,   96
 	.ifndef	EXITB
-	.equ	EXITB,   0xffffff000030
+	.equ	EXITB,   0x0fff00000030
 	.endif
 	.ifndef	HMON_BASE
 	.equ	HMON_BASE, 0x0fff00000000
@@ -231,11 +231,11 @@ h_trap:
 
 h_entry:
 	@@ 同步异常（CFXTRAP 以外的 cause）走 h_fault；初次 trap 的低位是 CFXTRAP
-	cfx2rd	cfx_hmon, cg5, rc4, rd5
+	cfx2rd	cfx_hmon, cg4, rc4, rd5
 	set.rd	rd6, 1
 	and.o	rd5, rd5, rd6
 	br.nz	{rd5}?, [rb0, h_initial]
-	cfx2rd	cfx_hmon, cg5, rc4, rd5
+	cfx2rd	cfx_hmon, cg4, rc4, rd5
 	set.rd	rd6, 1
 	and.o	rd5, rd5, rd6
 	br.z	{rd5}?, [rb0, h_fault]
@@ -246,6 +246,18 @@ h_initial:
 	set.rd	rd5, 1
 	st.o	rd5, [rb1, 0]
 	@@ ---- 同步 trap 的入口记录（rc0-rc5）与出口意图（rc8-rc11）----
+	cfx2rd	cfx_hmon, cg4, rc0, rd5
+	REC	rd5
+	cfx2rd	cfx_hmon, cg4, rc1, rd5
+	REC	rd5
+	cfx2rd	cfx_hmon, cg4, rc2, rd5
+	REC	rd5
+	cfx2rd	cfx_hmon, cg4, rc3, rd5
+	REC	rd5
+	cfx2rd	cfx_hmon, cg4, rc4, rd5
+	REC	rd5
+	cfx2rd	cfx_hmon, cg4, rc5, rd5
+	REC	rd5
 	cfx2rd	cfx_hmon, cg5, rc0, rd5
 	REC	rd5
 	cfx2rd	cfx_hmon, cg5, rc1, rd5
@@ -254,29 +266,17 @@ h_initial:
 	REC	rd5
 	cfx2rd	cfx_hmon, cg5, rc3, rd5
 	REC	rd5
-	cfx2rd	cfx_hmon, cg5, rc4, rd5
-	REC	rd5
-	cfx2rd	cfx_hmon, cg5, rc5, rd5
-	REC	rd5
-	cfx2rd	cfx_hmon, cg5, rc8, rd5
-	REC	rd5
-	cfx2rd	cfx_hmon, cg5, rc9, rd5
-	REC	rd5
-	cfx2rd	cfx_hmon, cg5, rc10, rd5
-	REC	rd5
-	cfx2rd	cfx_hmon, cg5, rc11, rd5
-	REC	rd5
 	jump	[rb0, h_body]
 
 h_fault:
 	@@ 故障处理：记 cause_id / cause_info，再把 rc10 = prev ip + 4 后 escape
-	cfx2rd	cfx_hmon, cg5, rc4, rd5
+	cfx2rd	cfx_hmon, cg4, rc4, rd5
 	REC	rd5
-	cfx2rd	cfx_hmon, cg5, rc5, rd5
+	cfx2rd	cfx_hmon, cg4, rc5, rd5
 	REC	rd5
-	cfx2rd	cfx_hmon, cg5, rc2, rd6
+	cfx2rd	cfx_hmon, cg4, rc2, rd6
 	add.si	rd6, 4
-	cfx2rc	cfx_hmon, cg5, rc10, rd6
+	cfx2rc	cfx_hmon, cg5, rc2, rd6
 	escape	cfx_hmon
 	swym	0
 
@@ -386,9 +386,9 @@ h_body:
 	cfx2rc	cfx_hart, cg8, rc0, rd6
 	set.rd	rd5, 0xC0DE0017
 	REC	rd5
-	@@ 40-42 写入口记录（cg5 rc0，HW/RO）⇒ CFXREG
+	@@ 40-42 写入口记录（cg4 rc0，HW/RO）⇒ CFXREG
 	set.rd	rd6, 0
-	cfx2rc	cfx_hart, cg5, rc0, rd6
+	cfx2rc	cfx_hart, cg4, rc0, rd6
 	set.rd	rd5, 0xC0DE0018
 	REC	rd5
 	@@ 43-45 读保留（cfx_hart 的 cg16 rc2，cg16 只定义 0/1/16/17/18）⇒ CFXREG
@@ -563,14 +563,14 @@ async_phase1:
 	@@   证明 rc11 的写入与切模式/切 cfx/跳转原子完成（§5.1/§5.3）。 ----
 	.if TMODE == 3
 	set.rd	rd5, 2
-	cfx2rc	cfx_hart, cg5, rc8, rd5
+	cfx2rc	cfx_hart, cg5, rc0, rd5
 	set.rd	rd5, 15
-	cfx2rc	cfx_hart, cg5, rc9, rd5
+	cfx2rc	cfx_hart, cg5, rc1, rd5
 	.endif
 	set.rd	rd5, async_ret
-	cfx2rc	cfx_hart, cg5, rc10, rd5
+	cfx2rc	cfx_hart, cg5, rc2, rd5
 	set.rd	rd5, ESC_RC11_PATTERN
-	cfx2rc	cfx_hart, cg5, rc11, rd5
+	cfx2rc	cfx_hart, cg5, rc3, rd5
 	escape	cfx_hart
 	swym	0
 
@@ -583,7 +583,7 @@ async_ret:
 	.endif
 	REC	rd5
 	@@ escape_num 每次 escape +1（同步/异步一视同仁）：cfx_hart 的第一次
-	cfx2rd	cfx_hart, cg4, rc5, rd5
+	cfx2rd	cfx_hart, cg7, rc5, rd5
 	REC	rd5
 	@@ ---- 覆盖语义 + 屏蔽期只置 pending：不搬走现场，再次到期整体覆盖 cg15 ----
 	WCFX_IMM   cfx_hart, cg16, rc0, 0
@@ -622,7 +622,7 @@ async_phase2:
 	REC	rd5
 	cfx2rd	cfx_hart, cg15, rc5, rd5
 	REC	rd5
-	cfx2rd	cfx_hart, cg4, rc4, rd5
+	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5
 
 	@@ ---- supv 下屏蔽当前模式（smon 行）：只置 pending ----
@@ -663,7 +663,7 @@ async_phase3:
 	REC	rd5
 	cfx2rd	cfx_hart, cg15, rc4, rd5
 	REC	rd5
-	cfx2rd	cfx_hart, cg4, rc4, rd5
+	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5
 	@@ 源 ack（`cg16 rc18`）后 pending = 0
 	WCFX_IMM   cfx_hart, cg16, rc18, 1
@@ -817,10 +817,10 @@ rc14_h_entry:
 esc_criteria:
 	@@ 1) 目标模式升权：rc8 = hypv(3) > 当前 supv(2) ⇒ CFXESC
 	set.rd	rd21, 1
-	WCFX_IMM   cfx_hart, cg5, rc8, 3
-	WCFX_IMM   cfx_hart, cg5, rc9, 15
-	WCFX_LABEL cfx_hart, cg5, rc10, esc_bad1
-	WCFX_IMM   cfx_hart, cg5, rc11, ESC_BAD_MASK
+	WCFX_IMM   cfx_hart, cg5, rc0, 3
+	WCFX_IMM   cfx_hart, cg5, rc1, 15
+	WCFX_LABEL cfx_hart, cg5, rc2, esc_bad1
+	WCFX_IMM   cfx_hart, cg5, rc3, ESC_BAD_MASK
 esc_bad1:
 	escape	cfx_hart
 	set.rd	rd5, 0xDEAD000A
@@ -829,10 +829,10 @@ esc_bad1:
 esc_cont1:
 	@@ 2) 目标 cfx 未实现（rc9 = 6）⇒ CFXESC
 	set.rd	rd21, 2
-	WCFX_IMM   cfx_hart, cg5, rc8, 2
-	WCFX_IMM   cfx_hart, cg5, rc9, 6
-	WCFX_LABEL cfx_hart, cg5, rc10, esc_bad2
-	WCFX_IMM   cfx_hart, cg5, rc11, ESC_BAD_MASK
+	WCFX_IMM   cfx_hart, cg5, rc0, 2
+	WCFX_IMM   cfx_hart, cg5, rc1, 6
+	WCFX_LABEL cfx_hart, cg5, rc2, esc_bad2
+	WCFX_IMM   cfx_hart, cg5, rc3, ESC_BAD_MASK
 esc_bad2:
 	escape	cfx_hart
 	set.rd	rd5, 0xDEAD000B
@@ -841,10 +841,10 @@ esc_bad2:
 esc_cont2:
 	@@ 3) cfxha != 当前 cfx（cfx_smon）⇒ 当前 cfx 的 CFXESC
 	set.rd	rd21, 3
-	WCFX_IMM   cfx_hart, cg5, rc8, 2
-	WCFX_IMM   cfx_hart, cg5, rc9, 15
-	WCFX_LABEL cfx_hart, cg5, rc10, esc_bad3
-	WCFX_IMM   cfx_hart, cg5, rc11, ESC_BAD_MASK
+	WCFX_IMM   cfx_hart, cg5, rc0, 2
+	WCFX_IMM   cfx_hart, cg5, rc1, 15
+	WCFX_LABEL cfx_hart, cg5, rc2, esc_bad3
+	WCFX_IMM   cfx_hart, cg5, rc3, ESC_BAD_MASK
 esc_bad3:
 	escape	cfx_smon
 	set.rd	rd5, 0xDEAD000C
@@ -854,15 +854,15 @@ esc_cont3:
 	jump	[rb0, done_ok]
 
 esc9_entry:
-	cfx2rd	cfx_hart, cg5, rc4, rd5		@@ cause id = CFXESC
+	cfx2rd	cfx_hart, cg4, rc4, rd5		@@ cause id = CFXESC
 	REC	rd5
-	cfx2rd	cfx_hart, cg5, rc5, rd5		@@ cause info = escape 指令编码
+	cfx2rd	cfx_hart, cg4, rc5, rd5		@@ cause info = escape 指令编码
 	REC	rd5
-	cfx2rd	cfx_hart, cg5, rc2, rd5		@@ prev ip = escape 地址
+	cfx2rd	cfx_hart, cg4, rc2, rd5		@@ prev ip = escape 地址
 	REC	rd5
-	cfx2rd	cfx_hart, cg5, rc8, rd5		@@ 进入前的目标模式（非法值保持）
+	cfx2rd	cfx_hart, cg5, rc0, rd5		@@ 进入前的目标模式（非法值保持）
 	REC	rd5
-	cfx2rd	cfx_hart, cg5, rc9, rd5		@@ 进入前的目标 cfx（非法值保持）
+	cfx2rd	cfx_hart, cg5, rc1, rd5		@@ 进入前的目标 cfx（非法值保持）
 	REC	rd5
 	cfx2rd	cfx_smon, cg15, rc3, rd5		@@ 切换任何状态前报错 ⇒ mask 不变
 	REC	rd5
@@ -879,12 +879,12 @@ __e_cont2:
 	set.rd	rd5, esc_cont2
 __e_do:
 	set.rd	rd6, 2
-	cfx2rc	cfx_hart, cg5, rc8, rd6
+	cfx2rc	cfx_hart, cg5, rc0, rd6
 	set.rd	rd6, 15
-	cfx2rc	cfx_hart, cg5, rc9, rd6
-	cfx2rc	cfx_hart, cg5, rc10, rd5
+	cfx2rc	cfx_hart, cg5, rc1, rd6
+	cfx2rc	cfx_hart, cg5, rc2, rd5
 	set.rd	rd6, MASK_PATTERN
-	cfx2rc	cfx_hart, cg5, rc11, rd6
+	cfx2rc	cfx_hart, cg5, rc3, rd6
 	escape	cfx_hart
 	swym	0
 

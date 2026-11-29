@@ -17,11 +17,11 @@
 @@ 由 `modes.yaml` 显式排除并登记原因。
 @@
 @@ 布局（与 `ptw_carrier_tlb.py` 的 QEMU 场景同一组 PA/VA）：
-@@   PT_L1  0x7FF0_0000  L1（L1[0] → L2；L1[0x1003] 映射 PA 1.5–2 GiB）
+@@   PT_L1  0x7FF0_0000  L1（L1[0] → L2；L1[0x1001] 映射 PA 0.5–1 GiB）
 @@   PT_L2  0x7FF2_0000  L2（L2[i] 由 case 决定，见生成器）
 @@   PT_L1B 0x7FF4_0000  第二张 L1（case 008：换 PTBR 不隐含失效）
-@@   DA/DB/DC/DD = 0x6000_0000/0x6100_0000/0x6200_0000/0x6300_0000
-@@   数据由探针在运行期经 VA = PA + 2 TiB 写入（超页 L1[0x1003]）。
+@@   DA/DB/DC/DD = 0x2000_0000/0x2100_0000/0x2200_0000/0x2300_0000
+@@   数据由探针在运行期经 VA = PA + 2 TiB 写入（超页 L1[0x1001]）。
 @@
 @@ 用例选择：`llvm-mc --defsym PTW_CASE=<n>`（1..13、15 与 16..21，编号 = case 号
 @@ 001–013 / 015 / 016–021）。014 已删（ADWBFAIL，用户 2026-11-25 裁定）。
@@ -29,7 +29,7 @@
 @@ 015（`m20-testcases-023`）：触发指令的 IP 落在**内存窗口页**（`VA[47:42] = 0`、
 @@ `ptw_enable = 1`）⇒ `ILLI` 的 `cause_info` = 触发指令的 32 位编码（非 0、非访存
 @@ 地址）。stub 由镜像装到 PA `STUB_PA`（`.ptstub` 段，`+loadmem` 的 PA 窗口），
-@@ 经 `L1[0x1003]` 的 512 MiB 超页映射成 `STUB_VA` 后取指执行；触发方式 =
+@@ 经 `L1[0x1001]` 的 512 MiB 超页映射成 `STUB_VA` 后取指执行；触发方式 =
 @@ `trap` 到 reserved `cfxha`（`spec/DADAO-12 §5.2`），编码由 `contracts/opcodes.yaml`
 @@ 现场派生（`ILLI_TRAP_WORD`）。同一次运行还对同一站点做对比面：reserved cfx 的
 @@ 普通 `ld` ⇒ `CFXMEM`、`cause_info` = 访存地址（§5.2 + `ADR-0004 D5.6`）。
@@ -53,6 +53,13 @@
 	.endif
 
 	.include "tests/inst/macros/inst_test.inc"
+
+	@@ Vast 64 KiB mode SRAM 布局（m20-spec-003）：覆盖 `inst_test.inc` 的 Tiny
+	@@ 固定地址（`ENTRY`/`TEST_BUF`/`TEST_EXITB` 来自 machine-tiny.inc）。
+	.set	TEST_BUF,   0x0fff00001000
+	.set	TEST_EXITB, 0x0fff00000030
+	.set	TEST_PAD,   0x0fff00006000
+	.set	TEST_DATA,  0x0fff00007800
 	.include "tests/shared/asm/perm_hypv.inc"
 	.include "ptw_sig_tables.inc"
 

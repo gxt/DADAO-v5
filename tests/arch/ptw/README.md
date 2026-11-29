@@ -79,7 +79,7 @@ RTL 的 `cfx_pmem` SRAM 窗口后，`ptw_sig.S` 加 `PTW_CASE=13`（页表整表
 的「`trap` 到 reserved `cfxha` ⇒ `ILLI`」（`cfxha` 取 reserved 集合最小值：spec 的
 区间与 `contracts/opcodes.yaml` 的 `legality` 两份来源互校，编码由
 `trap_ciii_cfx` 现场拼出）。触发指令的 IP 落在**内存窗口页**：stub 由镜像装到 PA
-RAM 的 `.ptstub` 段（`0x6e00_0000`），经 `L1[0x1003]` 的 512 MiB 超页映射成 VA 后
+RAM 的 `.ptstub` 段（`0x2e00_0000`），经 `L1[0x1001]` 的 512 MiB 超页映射成 VA 后
 **取指**执行（`VA[47:42] = 0`、`ptw_enable = 1`）。guest 断言：`ptw_enable = 1`、
 `cause_id = ILLI`、`cause_info` = 该 `trap` 编码（非 0、非访存地址）、`cause_ip` =
 窗口内指令地址；**对比面**在同一次运行里对同一站点做 reserved cfx 的普通 `ld` ⇒

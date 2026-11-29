@@ -52,7 +52,7 @@ cases:
     # 签名流（m16-testcases-002）：[填充读到的值, 命中读到的值, 被改写后的叶 PTE]
     # 叶 PTE 的 HSJU = H|S|U（0xD，J 不测）：同一页在三种运行模式下都允许，
     # 所以签名流与运行模式无关（m16-testcases-019）。
-    signature: [0x1122334455667788, 0x1122334455667788, 0xd00000006100ffe1]
+    signature: [0x1122334455667788, 0x1122334455667788, 0xd00000002100ffe1]
     source: [contract-tlb §11 ②, TLB-07]
 
 - id: arch-ptw-003
@@ -119,7 +119,7 @@ cases:
     subcause: null
     info: none
     # 签名流：[clean 前 PTE（A/D=0）, clean 回写后 PTE（A/D=1）, invalid 后 PTE（A/D=0）]
-    signature: [0xd00000006000ffe1, 0xd00000006000ffed, 0xd00000006100ffe1]
+    signature: [0xd00000002000ffe1, 0xd00000002000ffed, 0xd00000002100ffe1]
     source: [contract-tlb §11 ⑥, TLB-15, TLB-17, TLB-14]
 
 - id: arch-ptw-007
@@ -131,7 +131,7 @@ cases:
     subcause: null
     info: none
     # 签名流：[flush 回写后的 PTE（A/D=1）, 条目删除后重走页表读到的值]
-    signature: [0xd00000006000ffed, 0x99aabbccddeeff00]
+    signature: [0xd00000002000ffed, 0x99aabbccddeeff00]
     source: [contract-tlb §11 ⑦, TLB-17, TLB-15]
 
 - id: arch-ptw-008

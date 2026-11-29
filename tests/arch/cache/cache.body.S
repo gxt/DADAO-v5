@@ -74,7 +74,7 @@
 .endm
 
 .macro RUN_CODE off
-	@@ body 在 umon 下被拷到 U 页（0x6000_0000），链接地址 0x101xxx 对 user 不可
+	@@ body 在 umon 下被拷到 U 页（0x0800_0000），链接地址 0x101xxx 对 user 不可
 	@@ 达 ⇒ 返回地址 = 运行期基址（rb10，入口用 aip.si 求得）+ 段内固定偏移
 	@@ （下面 `.org` 把续点钉在 test_body 的固定偏移上）。
 	rb2rb	rb5, rb10, 1
@@ -94,9 +94,9 @@
 
 @@ 读故障现场（hmon 自身 cg5）：cause_id 与 cause_info 各一槽。
 .macro REC_CAUSE
-	cfx2rd	cfx_hmon, cg5, rc2, rd5
+	cfx2rd	cfx_hmon, cg4, rc2, rd5
 	SIGUPD	rd5
-	cfx2rd	cfx_hmon, cg5, rc4, rd5
+	cfx2rd	cfx_hmon, cg4, rc4, rd5
 	SIGUPD	rd5
 .endm
 

@@ -2,11 +2,11 @@
  * ptw_tlb.lds — `tests/arch/ptw/ptw_tlb.S` 的链接布局（`m16-chipyard-008`）。
  *
  * 两套地址：
- *   * 探针自身在核内 SRAM（`0xffffff002000`，`addr[47:42] ≠ 0`，不经翻译）；
+ *   * 探针自身在核内 SRAM（`0x0fff00002000`，`addr[47:42] ≠ 0`，不经翻译）；
  *   * 页表与映射目标按 **PA** 落在 PA RAM（`+loadmem=` 按 `p_paddr` 装入）：
  *       L1 表 0 / L2 表 0x1_0000 / 普通页 0x10_0000.. / 新目标 0x20_0000.. /
  *       OR 页 0x40_0000 / PX 0x50_0000 / PI 0x60_0000 / PD 0x70_0000 /
- *       超页数据 0x4000_0000 / 新超页目标 0x6000_0000。
+ *       超页数据 0x2000_0000 / 新超页目标 0x3000_0000。
  *     段地址 = 生成器（`gen_ptw_tlb_tables.py`）里的常量，二者由本文件与生成器
  *     的常量互校（证据脚本做）。
  *
@@ -36,7 +36,7 @@ PHDRS
 
 SECTIONS
 {
-  . = 0xffffff002000;
+  . = 0x0fff00002000;
   .text : {
     *(.text)
   } : text
@@ -44,10 +44,10 @@ SECTIONS
   ASSERT(SIZEOF(.text) <= 0x4000, "ptw_tlb: .text 越过 16 KiB 窗口")
 
   /* 宏层固定地址（`inst_test.inc`：TEST_PAD / TEST_DATA）——都落在核内 SRAM 窗口。 */
-  . = 0xffffff006000;
+  . = 0x0fff00006000;
   .faultpad : { *(.faultpad) } : text
 
-  . = 0xffffff007800;
+  . = 0x0fff00007800;
   .testdata : { *(.testdata) } : text
 
   . = 0x0;
@@ -83,10 +83,10 @@ SECTIONS
   . = 0x900000;
   .ngdata : { *(.ngdata) } : ngdata
 
-  . = 0x40000000;
+  . = 0x20000000;
   .super : { *(.super) } : sup
 
-  . = 0x60000000;
+  . = 0x30000000;
   .super_new : { *(.super_new) } : supnew
 
   /DISCARD/ : {
@@ -109,5 +109,5 @@ ASSERT(ADDR(.pi) == 0x600000, "ptw_tlb: PI page must be at PA 0x60_0000")
 ASSERT(ADDR(.pd) == 0x700000, "ptw_tlb: PD page must be at PA 0x70_0000")
 ASSERT(ADDR(.gdata) == 0x800000, "ptw_tlb: G page must be at PA 0x80_0000")
 ASSERT(ADDR(.ngdata) == 0x900000, "ptw_tlb: G=0 page must be at PA 0x90_0000")
-ASSERT(ADDR(.super) == 0x40000000, "ptw_tlb: superpage data must be at PA 0x4000_0000")
-ASSERT(ADDR(.super_new) == 0x60000000, "ptw_tlb: new superpage data must be at PA 0x6000_0000")
+ASSERT(ADDR(.super) == 0x20000000, "ptw_tlb: superpage data must be at PA 0x2000_0000")
+ASSERT(ADDR(.super_new) == 0x30000000, "ptw_tlb: new superpage data must be at PA 0x3000_0000")

@@ -42,8 +42,8 @@
 @@ 24 B（多 `sub.o`/`add.si` 求跳跃目标）。`ptw_walk.lds` 对每个用例回读校验。
 @@
 @@ 页表与数据由 `+loadmem=` 装入 PA RAM（`ptw_walk.lds` 的段就放在 PA：
-@@ L1 表 0、L2 表 0x1_0000、故障表 0x3_0000、可执行页 0x5_0000、超页 0x4000_0000
-@@ / 0x4400_0000）；本探针自身在核内 SRAM（`addr[47:42] ≠ 0`，不经翻译）。
+@@ L1 表 0、L2 表 0x1_0000、故障表 0x3_0000、可执行页 0x5_0000、超页 0x2000_0000
+@@ / 0x2400_0000）；本探针自身在核内 SRAM（`addr[47:42] ≠ 0`，不经翻译）。
 @@
 @@ 用法：
 @@   python3 tests/arch/ptw/gen_ptw_walk_tables.py --emit inc > ptw_walk_tables.inc
@@ -51,6 +51,13 @@
 @@   ld.lld -T ptw_walk.lds ptw_walk.o -o ptw_walk.elf
 
 	.include "tests/inst/macros/inst_test.inc"
+
+	@@ Vast 64 KiB mode SRAM 布局（m20-spec-003）：覆盖 `inst_test.inc` 的 Tiny
+	@@ 固定地址（`ENTRY`/`TEST_BUF`/`TEST_EXITB` 来自 machine-tiny.inc）。
+	.set	TEST_BUF,   0x0fff00001000
+	.set	TEST_EXITB, 0x0fff00000030
+	.set	TEST_PAD,   0x0fff00006000
+	.set	TEST_DATA,  0x0fff00007800
 	.include "tests/shared/asm/perm_hypv.inc"
 	.include "ptw_walk_tables.inc"
 

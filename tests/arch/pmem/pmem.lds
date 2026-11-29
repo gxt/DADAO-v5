@@ -1,10 +1,10 @@
 /*
  * pmem.lds — `tests/arch/pmem/pmem.S` 的链接布局（`m16-chipyard-022`）。
  *
- *   ENTRY          .text   探针代码（≤ 16 KiB）
+ *   ENTRY          .text   探针代码（≤ 16 KiB；H 态 → hmon SRAM `+0x2000`）
  *   ENTRY + 0x4000 .data   phase / sig_bytes
- *   SIGNATURE      签名缓冲（`MAIN_SRAM_BASE + 0x1000`；SIG_BUF；96 槽 = 768 B）
- *   EXIT_BLOCK     SYS_EXIT 参数块（`MAIN_SRAM_BASE + 0x0030`；EXITB）
+ *   SIGNATURE      签名缓冲（hmon SRAM `+0x1000`；SIG_BUF；96 槽 = 768 B）
+ *   EXIT_BLOCK     SYS_EXIT 参数块（hmon SRAM `+0x0030`；EXITB）
  *
  * `--defsym TMODE=<0|2|3>` 在汇编期选目标运行模式（0 = umon/U、2 = smon/S、
  * 3 = hmon/H）；同一份 `.S` 出三个镜像，case 定义只有一份。
@@ -19,13 +19,13 @@ PHDRS
 
 SECTIONS
 {
-  . = 0xffffff002000;
+  . = 0x0fff00002000;
 
   .text : {
     *(.text)
   } : image
 
-  . = 0xffffff006000;
+  . = 0x0fff00006000;
   .data : {
     *(.data)
   } : image

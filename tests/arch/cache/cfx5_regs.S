@@ -29,6 +29,13 @@
 @@   ld.lld -T cfx5_regs.lds cfx5_regs.o -o cfx5_regs.elf
 
 	.include "tests/inst/macros/inst_test.inc"
+
+	@@ Vast 64 KiB mode SRAM 布局（m20-spec-003）：覆盖 `inst_test.inc` 的 Tiny
+	@@ 固定地址（`ENTRY`/`TEST_BUF`/`TEST_EXITB` 来自 machine-tiny.inc）。
+	.set	TEST_BUF,   0x0fff00001000
+	.set	TEST_EXITB, 0x0fff00000030
+	.set	TEST_PAD,   0x0fff00006000
+	.set	TEST_DATA,  0x0fff00007800
 	.include "tests/shared/asm/perm_hypv.inc"
 
 	@@ 控制字（只用于把字段摆进指令；判据在 checker 里从合约重算）

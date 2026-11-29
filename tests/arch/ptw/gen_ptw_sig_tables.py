@@ -59,11 +59,11 @@ def load_checker():
 # ---------------------------------------------------------------------------
 # 几何（与 `ptw_carrier_tlb.py` 的 QEMU 场景同一组值）
 # ---------------------------------------------------------------------------
-PT_L1 = 0x7FF0_0000          # L1 表（64 KiB 对齐，PA）
-PT_L2 = 0x7FF2_0000          # L2 表（64 KiB 对齐，PA）
-DATA_BASE = 0x6000_0000      # DA；DB/DC 按 QEMU 的 16/32 MiB 偏移
-DA, DB, DC = DATA_BASE, 0x6100_0000, 0x6200_0000
-DD = 0x6300_0000             # G 条目的第二个目标（case 005）
+PT_L1 = 0x3FF0_0000          # L1 表（64 KiB 对齐，PA）
+PT_L2 = 0x3FF2_0000          # L2 表（64 KiB 对齐，PA）
+DATA_BASE = 0x2000_0000      # DA；DB/DC 按 QEMU 的 16/32 MiB 偏移
+DA, DB, DC = DATA_BASE, 0x2100_0000, 0x2200_0000
+DD = 0x2300_0000             # G 条目的第二个目标（case 005）
 VA0, VA1 = 0x0, 0x1_0000
 VA_BASE = 0x200_0000_0000    # VA = PA + 2 TiB（VA[47:42] = 0）
 
@@ -83,7 +83,7 @@ HSJU_ALL = 0xD
 #
 #   * 触发指令的 IP 落在**内存窗口页**：`VA[47:42] = 0`、`ptw_enable = 1`
 #     （`spec/DADAO-12 §2.2.2`）。stub 由镜像装到 PA RAM 的 `STUB_PA`，经
-#     `L1[0x1003]` 的 512 MiB 超页映射成 `STUB_VA` 后**取指**执行 ⇒ 取指本身
+#     `L1[0x1001]` 的 512 MiB 超页映射成 `STUB_VA` 后**取指**执行 ⇒ 取指本身
 #     也走 PTW；
 #   * 触发方式 = `trap` 到 reserved `cfxha`：`spec/DADAO-12 §5.2` 的
 #     「`trap`/`cfx2rd`/`cfx2rc`，`cfxha` 为 reserved ⇒ `ILLI`」；`cfxha` 取
@@ -99,9 +99,9 @@ HSJU_ALL = 0xD
 #     `ld/st` 归 `CFXMEM`」+ `ADR-0004 D5.6`）⇒ 两个 info 语义在同一次运行里
 #     被区分开（这正是「非访存地址」的可达 FAIL 路径）。
 #
-# `STUB_PA` 在 `L1[0x1003]` 的超页内（DA/DB/DC/DD 四个数据页都在同一超页的
+# `STUB_PA` 在 `L1[0x1001]` 的超页内（DA/DB/DC/DD 四个数据页都在同一超页的
 # 0 号片段），且 64 KiB 页对齐 ⇒ 自成一个页面、不与数据页/页表/签名区重叠。
-STUB_PA = 0x6E00_0000
+STUB_PA = 0x2E00_0000
 STUB_VA = VA_BASE + STUB_PA
 
 
@@ -163,7 +163,7 @@ def pte_super(pa, hsju=HSJU_ALL, frags=0xFF):
 #
 # 与 QEMU 载体（`ptw_carrier_tlb.py`）同一组值、同一几何来源（`ptw_geometry`）：
 #   * `SS_L1` = 1 / `SS_FRAG` = 1：超页用例换 L1[1]（VA 512 MiB–1 GiB），片段取
-#     1 号（VA[28:26] = 1 ⇒ SPF bit 9），避开 L1[0]（普通页窗口）与 L1[0x1003]
+#     1 号（VA[28:26] = 1 ⇒ SPF bit 9），避开 L1[0]（普通页窗口）与 L1[0x1001]
 #     （数据/页表所在超页）；
 #   * `PF_FRAG` = 1：普通页内 1 号片段（VA[15:13] = 1 ⇒ GPF bit 9）。
 # ---------------------------------------------------------------------------
@@ -184,7 +184,7 @@ PTE_DA_GPF_MISS = pte_leaf(DA, frags=GEO.frags("GPF", PF_VA))
 L1_INIT = {
     0x0000: pte_table(PT_L2),
     0x1000: pte_super(0),
-    0x1003: pte_super(DATA_BASE),
+    0x1001: pte_super(DATA_BASE),
 }
 
 PTE_DA_A0D0 = pte_leaf(DA, a=False, d=False)
@@ -192,8 +192,8 @@ PTE_DA_A1D1 = pte_leaf(DA, a=True, d=True)
 PTE_DB_A0D0 = pte_leaf(DB, a=False, d=False)
 PTE_DC_A0D0 = pte_leaf(DC, a=False, d=False)
 
-PT_L1B = 0x7FF4_0000         # 第二张 L1（case 008：换 PTBR 不隐含失效）
-PT_L2B = 0x7FF6_0000         # L1B 的 L2（L1B[0] → L2B[0] = DB 叶 PTE）
+PT_L1B = 0x3FF4_0000         # 第二张 L1（case 008：换 PTBR 不隐含失效）
+PT_L2B = 0x3FF6_0000         # L1B 的 L2（L1B[0] → L2B[0] = DB 叶 PTE）
 L1B_INIT = {0x0000: pte_table(PT_L2B)}
 L2B_INIT = {0x0000: PTE_DB_A0D0}
 
@@ -212,7 +212,7 @@ L2_INIT = {
     11: {0: PTE_DA_A0D0},
     12: {0: PTE_DA_A0D0},
     13: {},                                           # cfx 空间旁路：空表 + 保留 cfx
-    # 015（`m20-testcases-023`）：stub 走 L1[0x1003] 的超页，L2 不参与
+    # 015（`m20-testcases-023`）：stub 走 L1[0x1001] 的超页，L2 不参与
     15: {},
     # 016/017/019/020：超页用例不动 L2；018/021 需要 L2[0] 的 GPF 缺页
     16: {0: PTE_DA_A0D0},
@@ -600,20 +600,20 @@ def selfcheck() -> int:
                         % (asm_cases, list(CASES)))
 
     # --- 015：stub 页与 ILLI 触发（`m20-testcases-023`）---------------------
-    # ④ stub 页必须是 64 KiB 页对齐、落在 `L1[0x1003]` 的 512 MiB 超页里、且
-    #    不与数据页/页表/签名区重叠；VA 的 L1 索引必须正好是 `0x1003`。
+    # ④ stub 页必须是 64 KiB 页对齐、落在 `L1[0x1001]` 的 512 MiB 超页里、且
+    #    不与数据页/页表/签名区重叠；VA 的 L1 索引必须正好是 `0x1001`。
     page_size = 1 << GEO.page_shift
     super_size = 1 << GEO.superpage_shift
     if STUB_PA % page_size:
         problems.append("STUB_PA %#x 不是 %d KiB 页对齐" % (STUB_PA, page_size >> 10))
     if not DATA_BASE <= STUB_PA < DATA_BASE + super_size:
-        problems.append("STUB_PA %#x 不在 L1[0x1003] 的 %d MiB 超页 [%#x, %#x) 内"
+        problems.append("STUB_PA %#x 不在 L1[0x1001] 的 %d MiB 超页 [%#x, %#x) 内"
                         % (STUB_PA, super_size >> 20, DATA_BASE,
                            DATA_BASE + super_size))
     hi, lo = GEO.l1_field
     stub_l1 = (STUB_VA >> lo) & ((1 << (hi - lo + 1)) - 1)
-    if stub_l1 != 0x1003 or 0x1003 not in L1_INIT:
-        problems.append("STUB_VA %#x 的 L1 索引 %#x ≠ 0x1003（或该表项未预置）"
+    if stub_l1 != 0x1001 or 0x1001 not in L1_INIT:
+        problems.append("STUB_VA %#x 的 L1 索引 %#x ≠ 0x1001（或该表项未预置）"
                         % (STUB_VA, stub_l1))
     for name, pa in (("DA", DA), ("DB", DB), ("DC", DC), ("DD", DD),
                      ("PT_L1", PT_L1), ("PT_L2", PT_L2), ("PT_L1B", PT_L1B),

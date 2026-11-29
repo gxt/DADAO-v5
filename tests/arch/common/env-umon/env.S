@@ -5,10 +5,10 @@
 @@
 @@ 页权限（为什么本环境要改页表）：step5 BootROM 的 hmon 阶段建立的页表
 @@ `HSJU = 0xC`（H=1/S=1，U=0；`tests/ee-vast/hmon_vast.S`），user 取指/访存
-@@ 会 `CFXPERM` + `[32] NUPERM`。本环境在 hypv 下把 **L1[3]**（VA/PA
-@@ `0x6000_0000`..`0x7fff_ffff`）的 PTE `HSJU` 改成 `0xF`（H/S/U/J 全允许），
-@@ 把 body 与 `.envtail` 拷到该区间后再进 user：body 用到的每个页都以 U 允许
-@@ 的 TLB 条目首次填充（未被 user 之外的模式先访问过），因此不改
+@@ 会 `CFXPERM` + `[32] NUPERM`。本环境在 hypv 下把 **L1[0]**（VA/PA
+@@ `0x0000_0000`..`0x1fff_ffff`）的 PTE `HSJU` 改成 `0xF`（H/S/U/J 全允许），
+@@ 把 body 与 `.envtail` 拷到 PA `0x0800_0000` 后再进 user：body 用到的每个页
+@@ 都以 U 允许的 TLB 条目首次填充（未被 user 之外的模式先访问过），因此不改
 @@ `cfx_ptw`/`cfx_pmem` 也不失效 TLB。
 @@
 @@ 降模式：把 **cfx_hmon** 的 hypv 行 `switch_run_mode` 写成 user（0）、
@@ -34,13 +34,13 @@
 	.include "signature.inc"
 
 	.ifndef	ENV_SIG_BUF
-	.equ	ENV_SIG_BUF,   0x62000000
+	.equ	ENV_SIG_BUF,   0x08002000
 	.endif
 	.ifndef	ENV_SIG_SLOTS
 	.equ	ENV_SIG_SLOTS, 8
 	.endif
 	.ifndef	ENV_STACK
-	.equ	ENV_STACK,     0x61FFF000
+	.equ	ENV_STACK,     0x0C000000
 	.endif
 	.ifndef	ENV_BODY_SRC
 	.equ	ENV_BODY_SRC,  ENTRY + 0x1000
@@ -49,21 +49,21 @@
 	.equ	ENV_COPY_OCTAS, 512
 	.endif
 	.ifndef	ENV_UCOPY
-	.equ	ENV_UCOPY,     0x60000000
+	.equ	ENV_UCOPY,     0x08000000
 	.endif
 	.ifndef	ENV_UTAIL
-	.equ	ENV_UTAIL,     0x60001000
+	.equ	ENV_UTAIL,     0x08001000
 	.endif
 	@@ 进 user 的跳转目标（缺省 = 拷贝到 U 页的 body 起点）；body 本来就在
 	@@ user 可达处（cfx4 载体的 ROM）时由驱动覆写成 body 的真实地址。
 	.ifndef	ENV_UENTRY
 	.equ	ENV_UENTRY,    ENV_UCOPY
 	.endif
-	.equ	ENV_UPAGE_PTE, 0xF00000006000FFEF
-	@@ L1[3] 的 U 位写进哪张表：缺省 PA 0x18（step5 固件 PTBR=0 的表）；
-	@@ 表在别处时由驱动传（`m16-testcases-019`：cfx4 载体的 L1 在 0x7ff0_0000）。
+	.equ	ENV_UPAGE_PTE, 0xF00000000000FFEF
+	@@ L1[0] 的 U 位写进哪张表：缺省 PA 0（step5 固件 PTBR=0 的表）；
+	@@ 表在别处时由驱动传（`m16-testcases-019`：cfx4 载体的 L1 在 0x3ff0_0000）。
 	.ifndef	ENV_UPAGE_PTE_PA
-	.equ	ENV_UPAGE_PTE_PA, 0x18
+	.equ	ENV_UPAGE_PTE_PA, 0x0
 	.endif
 
 	@@ 权限准备 / 收窄的宏与失败处理（依赖上面的 ENV_SIG_* 与 `-I` 传的 env 目录）
@@ -74,7 +74,7 @@
 _start:
 	set.rb	rb1, ENV_STACK
 
-	@@ 打开 L1[3] 的 U 位：写该表 L1[3] 处（缺省 PA 0x18，即 PTBR=0 的表）
+	@@ 打开 L1[0] 的 U 位：写该表 L1[0] 处（缺省 PA 0，即 PTBR=0 的表）
 	set.rb	rb4, ENV_UPAGE_PTE_PA - 24
 	set.rd	rd6, ENV_UPAGE_PTE
 	st.o	rd6, [rb4, 24]

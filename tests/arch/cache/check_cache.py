@@ -69,7 +69,7 @@ import machine_profile                     # noqa: E402
 import paths as _paths                     # noqa: E402
 import signature as _signature             # noqa: E402  真源
 import cache_oracle as oracle              # noqa: E402
-from common import runlimit                # noqa: E402
+from common import runlimit, sram          # noqa: E402
 
 CASES = oracle.CASES
 MODES = oracle.MODES
@@ -80,13 +80,21 @@ ENV_DIRS = {mode: _ARCH / "common" / ("env-%s" % mode) for mode in MODES}
 ARCH_YAML = _REPO / "tests" / "arch.yaml"
 MODES_YAML = _REPO / "tests" / "arch" / "modes.yaml"
 
-# 签名区 / 栈 / umon 的 U 页：都在 L1[3]（0x6000_0000..0x7fff_ffff），与 umon
-# 环境授予 U 位的页表项同一 512 MiB 超页；不进镜像、运行时写。cfx5 的数据行
-# 取 0x7000_0000 起的同一超页（PA = VA），三模式都可访。
-SIG_BUF = 0x62000000
-STACK = 0x61FFF000
-UBODY = 0x60000000
+# 签名区/栈：H/S 取本 mode SRAM，U 取 PA 上的 U 页（`common/sram.py`）。
+# cfx5 数据行取 PA `0x0D00_0000` 起（`cache_oracle`），落在首张页表
+# L1[0] 的 512 MiB 恒等超页内，三模式都可访。
 RANGE_SIZE = 0x1000
+
+
+def sig_buf(mode):
+    return sram.U_SIG_BUF if mode == "umon" else sram.signature(mode)
+
+
+def stack_top(mode):
+    return sram.U_STACK_TOP if mode == "umon" else sram.stack_top(mode)
+
+
+UBODY = sram.U_BODY
 BODY_OFF = 0x1000
 TAIL_OFF = 0x2000
 PERM_OFF = 0x4000
@@ -138,16 +146,23 @@ def assemble_env(mode, tools, work, octas=None):
     cmd = [str(tools["llvm-mc"]), "--triple=dadao-unknown-elf",
            "-filetype=obj", "-I", str(_REPO / "tests" / "shared" / "asm"),
            "-I", str(ENV_INC_DIR),
-           "--defsym", "ENV_SIG_BUF=%#x" % SIG_BUF,
+           "--defsym", "ENV_SIG_BUF=%#x" % sig_buf(mode),
            "--defsym", "ENV_SIG_SLOTS=%d" % SIG_SLOTS,
            "--defsym", "ENV_BODY_RUN=%#x" % (
                UBODY if mode == "umon"
                else machine_profile.load("vast").entry + BODY_OFF),
-           "--defsym", "ENV_STACK=%#x" % STACK,
+           "--defsym", "ENV_STACK=%#x" % stack_top(mode),
+           "--defsym", "ENV_PERM_SAVE=%#x" % (
+               sram.U_SIG_BUF + 0x1000 if mode == "umon"
+               else sram.base(mode) + 0x1800),
            "--defsym", "ENV_BODY_SRC=%#x" % (machine_profile.load("vast").entry
                                              + BODY_OFF),
            "--defsym", "ENV_TAIL=%#x" % (machine_profile.load("vast").entry
                                          + TAIL_OFF)]
+    if mode == "umon":
+        cmd += ["--defsym", "ENV_UENTRY=%#x" % UBODY,
+                "--defsym", "ENV_UTAIL=%#x" % sram.U_BODY_TAIL,
+                "--defsym", "ENV_UPAGE_PTE_PA=%#x" % 0]
     for cfx in CFX_ACCESS:
         cmd += ["--defsym", "ENV_CFX_ACCESS_%d=1" % cfx]
     if octas is not None:
@@ -172,7 +187,7 @@ def assemble_body(case_id, mode, tools, work):
                     "-I", str(work),
                     "--defsym", "CACHE_CASE=%d"
                     % (CASES.index(case_id) + 1),
-                    "--defsym", "ENV_SIG_BUF=%#x" % SIG_BUF,
+                    "--defsym", "ENV_SIG_BUF=%#x" % sig_buf(mode),
                     "--defsym", "ENV_SIG_SLOTS=%d" % SIG_SLOTS,
                     "--defsym", "ENV_BODY_RUN=%#x" % (
                         UBODY if mode == "umon"

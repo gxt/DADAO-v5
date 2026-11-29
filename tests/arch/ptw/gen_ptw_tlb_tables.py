@@ -33,8 +33,8 @@ Physical layout (PA, `spec/Kaiwu §1.1` PA RAM [0, 2 GiB)):
   0x0050_0000  I-only page (stub)
   0x0060_0000  PI stub (I-side command matrix)  0x0061_0000  its new target
   0x0070_0000  PD data page                     0x0071_0000  its new target
-  0x4000_0000  superpage data (offsets 0x0..0x4000)
-  0x6000_0000  new superpage targets (offsets 0x0 / 0x1000)
+  0x2000_0000  superpage data (offsets 0x0..0x4000)
+  0x3000_0000  new superpage targets (offsets 0x0 / 0x1000)
 """
 
 import argparse
@@ -74,8 +74,8 @@ PA_NG, PA_NG_NEW = 0x0090_0000, 0x0091_0000
 VA_NG = VA_BASE + 0x2a * PAGE
 
 # ---- superpages: L1 indices 0x1002..0x1006, 4 entries + one eviction ------
-PA_SUPER = 0x4000_0000
-PA_SUPER_NEW = 0x6000_0000
+PA_SUPER = 0x2000_0000
+PA_SUPER_NEW = 0x3000_0000
 SUPER_OFF = {k: (k - 1) * 0x1000 for k in range(1, 6)}
 # The L1 index is VA[41:29]; VA_BASE already supplies 0x1000, so the k-th
 # superpage sits at VA_BASE + k * 512 MiB (L1 indices 0x1001..0x1005).

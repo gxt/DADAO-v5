@@ -27,7 +27,7 @@
 `qemu_gem5_shim.py`）上是**同一份字节**。运行模式由 body 自己按
 `tests/arch/common/env-README.md` 的同一协议切换（`cfx_hmon` 的 `<mode>` 行
 `switch_run_mode` + `excp_vector` + `trap cfx_hmon`），因此 hmon/smon/umon
-三种模式各跑一次同一套 probe；切换前后签名区都在 L1[3]（U+J）。
+三种模式各跑一次同一套 probe；切换前后签名区都在 PA（U 页 / mode SRAM）。
 
 ## 观测（签名流，槽 = 一个 probe）
 
@@ -86,15 +86,15 @@ CASE_MODES = {
     "arch-umon-013": ("hmon",),
 }
 
-# 签名区在 L1[3]（0x6000_0000..0x7fff_ffff，预置页表映射）内，不进 ROM 镜像。
-SIG_BUF = 0x7000_0000
-# 故障槽（`arch-umon-013` 与 hmon 下的放行面）：L1[3] 内、避开
-# PT_PA(0x7ff0_0000)、FAULT_RECORD(0x7ffc_0000)、EXIT_BLOCK(0x7ffd_0000)。
-FAULT_SLOT = 0x7ffb_0000
+# 签名区在预置页表 L1[1]（PA 0x2000_0000..0x3fff_ffff）内，不进 ROM 镜像。
+SIG_BUF = 0x3000_0000
+# 故障槽（`arch-umon-013` 与 hmon 下的放行面）：L1[1] 内、避开
+# PT_PA(0x3ff0_0000)、FAULT_RECORD(0x3ffc_0000)、EXIT_BLOCK(0x3ffd_0000)。
+FAULT_SLOT = 0x3ffb_0000
 # 故障处理程序在 body 之后的固定偏移（ROM_BASE 相对；运行时按 body 长度校验）。
 HAND_OFF = 0x1800
 # 模式切换保存区（cfx_hmon hypv 行的向量 + switch_run_mode 原值）。
-SAVE_SLOT = 0x7ffb_0100
+SAVE_SLOT = 0x3ffb_0100
 
 ROM_BASE = P.ROM_BASE
 TIMEOUT = runlimit.DEFAULT_TIMEOUT   # 失败路径短时限（ISS-522）

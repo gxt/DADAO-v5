@@ -40,10 +40,10 @@
 	.include "tests/shared/asm/signature.inc"
 	.include "tests/shared/asm/perm_hypv.inc"
 
-	.equ	ENTRY,   0xffffff002000
-	.equ	SIG_BUF, 0xffffff001000
+	.equ	ENTRY,   0x0fff00002000
+	.equ	SIG_BUF, 0x0fff00001000
 	.equ	SIG_N,   32
-	.equ	EXITB,   0xffffff000030
+	.equ	EXITB,   0x0fff00000030
 
 @@ ---------------------------------------------------------------------------
 @@ 文件专用宏

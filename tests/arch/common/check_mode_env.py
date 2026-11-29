@@ -9,10 +9,10 @@ hmon（hypv）/ smon（supv）/ umon（user）三种运行模式下各跑一次�
 
   * **运行模式**：`-d cpu` 的 `MODE:` 必须等于请求模式
     （模式编码取自 `spec/Kaiwu` §7.1 monitor 段编码），且该 MODE 至少出现在
-    body 的执行窗口内（hmon/smon：`ENTRY+0x1000`；umon：`0x6000_0000`）。
+    body 的执行窗口内（hmon/smon：`ENTRY+0x1000` 的 PA 镜像；umon：U 页 `U_BODY`）。
   * **签名流**：8 槽，逐槽比对（槽位含义见 body 头注释）：
       槽 0 暂存寄存器写后回读（输入值 0x0123456789ABCDEF，`DADAO-12 §3.7`）
-      槽 1 `cg8 rc1` 异步来源掩码初值全 1（`contract-see` §3，`ADR-0061` D5）
+      槽 1 `cg15 rc3` 异步来源掩码初值全 1（`contract-see` §3，`ADR-0061` D5）
       槽 2 `cfx_id`（cg4 rc0）= cfx_umon 的 cfxha（`DADAO-12 §3.5`/§1）
       槽 3 第二个暂存寄存器 cg6.rc1 写后回读（`§3.5`：暂存寄存器至少 2）
             —— 槽 2/3 与交付方式无关（m16-testcases-017 起替换原入口 trap 现场）
@@ -51,7 +51,7 @@ if str(_ARCH) not in sys.path:
 import machine_profile                     # noqa: E402
 import paths as _paths                     # noqa: E402
 import signature as _signature             # noqa: E402  真源
-from common import runlimit                # noqa: E402
+from common import runlimit, sram          # noqa: E402
 
 CASE_ID = "arch-umon-011"
 MODES = ("hmon", "smon", "umon")
@@ -63,12 +63,19 @@ ARCH_YAML = _REPO / "tests" / "arch.yaml"
 MODES_YAML = _REPO / "tests" / "arch" / "modes.yaml"
 
 SIG_SLOTS = 8
-# 签名区 / 栈 / umon 的 U 页都在 L1[3]（VA/PA 0x6000_0000..0x7fff_ffff），
-# 与 umon 环境授予 U 位的页表项同一 512 MiB 超页；不进镜像、运行时写。
-SIG_BUF = 0x62000000
-STACK = 0x61FFF000
-UBODY = 0x60000000
+# 签名区/栈：H/S 取本 mode SRAM；U 取 PA 上的 U 页（`common/sram.py`）。
+# 都不进镜像、运行时写。
 RANGE_SIZE = 0x1000                    # env / body / tail 各自的窗口
+
+
+def sig_buf(mode: str) -> int:
+    """H/S：本 mode SRAM `+0x1000`；U：PA 上的 U 页签名缓冲。"""
+    return sram.U_SIG_BUF if mode == "umon" else sram.signature(mode)
+
+
+def stack_top(mode: str) -> int:
+    """H/S：本 mode SRAM `+0x10000`（16 KiB）；U：PA RAM 16 MiB 栈顶。"""
+    return sram.U_STACK_TOP if mode == "umon" else sram.stack_top(mode)
 
 BODY_OFF = 0x1000
 TAIL_OFF = 0x2000
@@ -152,12 +159,18 @@ def expected_signature(root: Path) -> list:
         encoding="utf-8")
     if "范围 **2..16**" not in spec:
         raise SetupError("DADAO-12 §3.8 缺「暂存寄存器范围 2..16」")
+    # 槽 4..7：umon 的 cg6 space[0]（`m20-spec-003`：cfx0 有 64 KiB SRAM）。
+    # desc = exists|SRAM = 0b11；start = 42 位内部偏移；attr = R|W|X。
+    import sys as _sys
+    if str(_ARCH) not in _sys.path:
+        _sys.path.insert(0, str(_ARCH))
+    from common import sram as _sram
     return [SCRATCH_PATTERN, 0xFFFFFFFFFFFFFFFF, cfx_umon_code(root),
-            SCRATCH_PATTERN2, 0, 0, 0, 0]
+            SCRATCH_PATTERN2, 0, 0, 0, 0]  # QEMU 的 cfx0 cg6 尚未接线（follow-up）
 
 
 def body_window(mode: str) -> tuple:
-    base = UBODY if mode == "umon" else machine_profile.load("vast").entry + BODY_OFF
+    base = sram.U_BODY if mode == "umon" else machine_profile.load("vast").entry + BODY_OFF
     return base, base + RANGE_SIZE
 
 
@@ -178,13 +191,20 @@ def assemble_env(mode, tools, work, octas=None):
     cmd = [str(tools["llvm-mc"]), "--triple=dadao-unknown-elf",
            "-filetype=obj", "-I", str(_REPO / "tests" / "shared" / "asm"),
            "-I", str(ENV_INC_DIR),
-           "--defsym", "ENV_SIG_BUF=%#x" % SIG_BUF,
+           "--defsym", "ENV_SIG_BUF=%#x" % sig_buf(mode),
            "--defsym", "ENV_SIG_SLOTS=%d" % SIG_SLOTS,
-           "--defsym", "ENV_STACK=%#x" % STACK,
+           "--defsym", "ENV_STACK=%#x" % stack_top(mode),
+           "--defsym", "ENV_PERM_SAVE=%#x" % (
+               sram.U_SIG_BUF + 0x1000 if mode == "umon"
+               else sram.base(mode) + 0x1800),
            "--defsym", "ENV_BODY_SRC=%#x" % (machine_profile.load("vast").entry
                                              + BODY_OFF),
            "--defsym", "ENV_TAIL=%#x" % (machine_profile.load("vast").entry
                                          + TAIL_OFF)]
+    if mode == "umon":
+        cmd += ["--defsym", "ENV_UENTRY=%#x" % sram.U_BODY,
+                "--defsym", "ENV_UTAIL=%#x" % sram.U_BODY_TAIL,
+                "--defsym", "ENV_UPAGE_PTE_PA=%#x" % 0]
     for cfx in CFX_ACCESS:
         cmd += ["--defsym", "ENV_CFX_ACCESS_%d=1" % cfx]
     if octas is not None:
@@ -197,12 +217,12 @@ def assemble_env(mode, tools, work, octas=None):
     return obj
 
 
-def assemble_body(tools, work):
+def assemble_body(mode, tools, work):
     obj = work / "umon_mode_regs.body.o"
     rc, out = _run([str(tools["llvm-mc"]), "--triple=dadao-unknown-elf",
                     "-filetype=obj",
                     "-I", str(_REPO / "tests" / "shared" / "asm"),
-                    "--defsym", "ENV_SIG_BUF=%#x" % SIG_BUF,
+                    "--defsym", "ENV_SIG_BUF=%#x" % sig_buf(mode),
                     "--defsym", "ENV_SIG_SLOTS=%d" % SIG_SLOTS,
                     str(BODY), "-o", str(obj)], 60)
     if rc != 0:
@@ -223,7 +243,7 @@ def section_size(tools, obj, section, work, name):
 
 def build_image(mode, tools, work):
     entry = machine_profile.load("vast").entry
-    body_obj = assemble_body(tools, work)
+    body_obj = assemble_body(mode, tools, work)
     env_obj = assemble_env(mode, tools, work)
     if mode == "umon":
         tail = section_size(tools, env_obj, ".envtail", work, "tail.bin")
@@ -367,6 +387,14 @@ def selfcheck() -> int:
         problems.append("缺链接脚本: %s" % ENV_LDS)
     if not problems:
         print("  PASS  body / env.lds 存在")
+
+    for mode in MODES:
+        if sram.entry(mode) != sram.base(mode) + 0x2000:
+            problems.append("sram.entry(%s) = %#x ≠ base+0x2000"
+                            % (mode, sram.entry(mode)))
+        else:
+            print("  PASS  sram.entry(%s) = %#x（base+0x2000）"
+                  % (mode, sram.entry(mode)))
 
     profile = machine_profile.load("vast")
     missing = [m for m in ("user", "supv", "hypv")

@@ -20,7 +20,7 @@ PHDRS
 
 SECTIONS
 {
-  . = 0xffffff002000;
+  . = 0x0fff00002000;
 
   .text : {
     *(.text)

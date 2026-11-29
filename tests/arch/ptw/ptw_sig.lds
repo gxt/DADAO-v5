@@ -27,29 +27,29 @@ PHDRS
 
 SECTIONS
 {
-  . = 0xffffff010100;
+  . = 0x0fff00002000;
   .text : {
     *(.text)
   } : text
 
   ASSERT(SIZEOF(.text) <= 0x4000, "ptw_sig: .text 越过 16 KiB 窗口")
 
-  . = 0x7ff00000;
+  . = 0x3ff00000;
   .ptl1 : { *(.ptl1) } : ptl1
 
-  . = 0x7ff40000;
+  . = 0x3ff40000;
   .ptl1b : { *(.ptl1b) } : ptl1b
 
-  . = 0x7ff60000;
+  . = 0x3ff60000;
   .ptl2b : { *(.ptl2b) } : ptl2b
 
-  . = 0x7ff20000;
+  . = 0x3ff20000;
   .ptl2 : { *(.ptl2) } : ptl2
 
   /* 015（`m20-testcases-023`）：内存窗口页内的 ILLI 用 stub —— 镜像装到 PA RAM
    * （`+loadmem` 的 PA 窗口），经 `L1[0x1003]` 的 512 MiB 超页映射成 VA 后取指。
    * 与页表段同一手法：VMA = PA（stub 不引用自身绝对地址）。 */
-  . = 0x6e000000;
+  . = 0x2e000000;
   .ptstub : { *(.ptstub) } : ptstub
 
   /DISCARD/ : {
@@ -58,9 +58,9 @@ SECTIONS
   }
 }
 
-ASSERT(ADDR(.ptl1) == 0x7ff00000, "ptw_sig: L1 must be at 0x7ff00000")
-ASSERT(ADDR(.ptl1b) == 0x7ff40000, "ptw_sig: L1B must be at 0x7ff40000")
-ASSERT(ADDR(.ptl2b) == 0x7ff60000, "ptw_sig: L2B must be at 0x7ff60000")
-ASSERT(ADDR(.ptl2) == 0x7ff20000, "ptw_sig: L2 must be at 0x7ff20000")
-ASSERT(ADDR(.ptstub) == 0x6e000000, "ptw_sig: stub must be at 0x6e000000")
+ASSERT(ADDR(.ptl1) == 0x3ff00000, "ptw_sig: L1 must be at 0x3ff00000")
+ASSERT(ADDR(.ptl1b) == 0x3ff40000, "ptw_sig: L1B must be at 0x3ff40000")
+ASSERT(ADDR(.ptl2b) == 0x3ff60000, "ptw_sig: L2B must be at 0x3ff60000")
+ASSERT(ADDR(.ptl2) == 0x3ff20000, "ptw_sig: L2 must be at 0x3ff20000")
+ASSERT(ADDR(.ptstub) == 0x2e000000, "ptw_sig: stub must be at 0x2e000000")
 ASSERT(SIZEOF(.ptstub) <= 0x40, "ptw_sig: stub 越过 64 B")
