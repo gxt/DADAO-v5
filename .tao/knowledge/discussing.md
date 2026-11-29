@@ -169,9 +169,9 @@
 
 ## N46. cfx_uart 是否开启（**待裁**）
 
-- **规范层已答（0.8.1）**：`cfx_uart=61`、`exist=1`、UART32/UART33 双实例（cg32/33、cg16 bit32/33、cfxha61 异步源）；见 `spec/DADAO-12 §4.10`。
-- **仍待板级裁定**：M19 上板是否启用；是否与 TSI 物理复用（分时 / 第二根 / 帧复用）。
-- **影响**：QEMU/gem5/RTL、测试 console；建议测试结果通道仍走 EXIT_BLOCK/signature（未裁）。
+- **候选**：开“最小轮询版”= `cfxha 62`、`exist=1`、仅 uart0、固定 115200 8N1、TX/RX/status、无中断/多实例；或 M19 不开，继续 TSI + signature。
+- **前置**：`N10` 实例号语义（uart1–31 读什么）、cfx_uart 寄存器表（spec §4.11 只说“参照硬件协议”）、物理 UART 与 TSI 的复用（分时 / 第二根 / 帧复用）。
+- **影响**：`DADAO-12 §4.11`、QEMU/gem5/RTL、测试 console；建议不把测试结果通道绑到 cfx_uart（未裁）。
 
 ## N47. fesvr 移植范围与 TSI 64 位/大端口径（**待裁**）
 
@@ -183,9 +183,8 @@
 ## N48. 测试向量与三平台迁移（**待办**；用户 2026-11-24）
 
 - **已定方向**：M16/M17 收尾后统一调整 Tiny 配置与所有测试程序布局；不把 FPGA 与 Verilator 做成两套。存储后端是否必须同构未定（建议功能一致、实现可不同）。
-- **已完成（2026-11-29）**：`m19-spec-002`（新几何）、`m19-integ-001`（三平台一致性）、`m20-testcases-013/014/015`（Tiny/Vast 固件与 stm/ldm 边界）、`m20-testcases-006`（cfx 向量/签名）、`m20-llvm-006`（E2E smoke 几何）。
-- **仍待办**：`+loadmem`/`WumingLoadMem` 是否退役、Verilator 是否改用 `SimTSI`。
-- **仍待裁**：QEMU/gem5 是否也走 TSI，还是保留各自 loader；256 KiB 下栈/堆的预算（软件布局）。
+- **待办**：迁移清单/顺序——`contracts/machine.yaml` → `runtime.yaml` → `machine-tiny.inc`/`.lds`/`tests/inst` 固定偏移 → QEMU/gem5 机器 → RTL → 门控；`+loadmem`/`WumingLoadMem` 是否退役、Verilator 是否改用 `SimTSI`。
+- **待裁**：QEMU/gem5 是否也走 TSI，还是保留各自 loader；256 KiB 下栈/堆的预算（软件布局）。
 
 # M14：Linux bring-up
 
@@ -454,7 +453,7 @@
 
 - **已定（用户 2026-11-20）**：**FPGA-Tiny 提前到 Minor+wuqing 之前**，独自成册 **M19**（`milestones-m19.md`）；**FPGA-Vast 归「未立册方向」，不预留里程碑号**。Vivado 装**部分节点**，装完更新 `nodes.md`，派单按 `remote.py status` 选机；版本须锁进 `manifests/`。
 - **漏项（已核）**：chipyard 的 `fpga/fpga-shells/xilinx/` **没有 Genesys2**（只有 vc707/arty/arty_a7_100/nexys_video/vcu118/zcu102/alinx_axku040）⇒ M19 要新写 shell。
-- **当前状态（2026-11-29 订正）**：`m19-fpga-001` 已完成脱离 shell 的资源/时序基线：**LUT 118.9K / BRAM 200 / DSP 74，Fmax≈6.1 MHz**（关键路径为组合 `div`/`rem`）。以下 2026-11-19 的预算数字仅作历史参考；当前推进见 `m19-chipyard-005`（迭代除法）。
+- **当前状态**：尚无内容（**尚无一次综合实测**）；以下是用户 2026-11-19 的初步方向与手头数据。
 - **目标板卡 / 器件**：**Genesys2**（Digilent），`XC7K325T-2FFG900C`（Kintex-7，-2 速度等级）（厂商参考手册，运行期下载、未入库）。
 - **器件资源（手册原文）**：**50,950 logic slices**（≈203,800 LUT6 / 407,600 FF）、**块 RAM「close to 16 Mbits」= 16,020 Kb = 445 × RAMB36 ≈ 1.91 MiB**、840 DSP、板载 **1 GiB DDR3**（32-bit/1800 Mbps）、32 MiB 配置 Flash。
 - **用户初步想法（2026-11-19）**：FPGA 上先跑 **Kaiwu-Tiny**，**SRAM 缩为 256 KiB**（不接 DDR）。
