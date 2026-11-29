@@ -21,6 +21,8 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-chipyard-005 | 1 h | Vast BootROM hex 与 028 固件同步（power rbsp / smon 链接地址） |
+| m20-testcases-030 | 2–4 h | Vast K0/Linux 启动载体迁 1 GiB/64 KiB 几何 |
 | m20-testcases-029 | 8–16 h | arch 载体按运行模式落位（取代 027；含 PA >1 GiB 迁移） |
 | m20-integ-005 | 3–5 h | 三方探针新几何复核 |
 | m20-infra-009 | 8–16 h | contract 与 spec 内容级一致性核对 + 新增 L1 门控（判据派生，见任务书） |
