@@ -597,9 +597,10 @@
   - chipyard
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-003（删 5 份目标补丁后从私有树重导，index 由 make_patch 重算；`check-index-blobs`
+    359 new-file OK，整仓 rc=0）
   title: 【P3·跨册】`m19-chipyard-004`（2026-11-28 09:10 合入）后 L1 `check-index-blobs` 红
     4 条，均为 chipyard 补丁的 `index new-hash` 与内容 blob 不符：`DadaoConfigs.scala.patch`（a006253
     vs 55ff199）、`bootrom.tiny.hex.patch`（0000000 vs c5aa34f）、`WumingLoadMem.scala.patch`（3dc735e

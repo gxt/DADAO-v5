@@ -391,9 +391,11 @@
   scope:
   - chipyard
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-003（WumingParams 打开 cfx_hmon/cfx_ptw/cfx_power commonRows
+    + GewuFile asyncIntrMask；两机 mode rows 76/75 红→各 81/81 PASS，三方探针 g1/g2/g6 diffs
+    231→0）；cfx1 部分已由 m20-testcases-020 + m20-gem5-007 关闭
   title: 【P2】RTL 的 mode/共享面缺口（`m20-integ-002` 实测，477 条已登记差异的主体）：① Vast cfx3/cfx4 的
     `cg0–cg2`、`cg3 rc12` 返回 `CFXREG`（QEMU/gem5 通过）；② Tiny cfx3/cfx63 同类 mode rows
     + cfx3 `cg15 rc3`；③ （已裁）Vast cfx1 `jmon` 不实现——用户 2026-11-29 裁定，cfx1 部分已由 m20-testcases-020
