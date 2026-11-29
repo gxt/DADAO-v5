@@ -426,9 +426,9 @@
   scope:
   - integ
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-integ-003（删 4 条死白名单：gem5 reset 2 + vast jmon 2；注入复位回归由 PASS 变 FAIL，还原回绿）
   title: 【P3】`tools/integ/cfx3/run_probe.py` 的 `ACCEPTED_DIFFS` 有两条 `ref=ISS-m20-019`
     的死条目（`m20-gem5-006` 已修复位值）：死白名单会把真实回归归到已关闭 issue 下，`run_probe` 仍 PASS（实测 `diffs=12
     accepted=12 fatal=0`），掩盖回归。处置：删除 cfx3/cfx63 复位相关的两条 accepted 与 `three-way-report.md`
