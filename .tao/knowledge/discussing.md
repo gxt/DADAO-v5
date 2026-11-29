@@ -93,6 +93,15 @@
 - 现状：`config.min` 含 `CONFIG_PS=y`、`busybox/README.md` 也列了 `ps`，但镜像没有 `/proc` 挂载点、也不含 `mount`，`ps` 只能 `can't open '/proc'`（rc=1）。
 - 选项：**A** `/init` 里挂 procfs，让 `ps` 可用；**B** 从 APPLETS 移除 `ps`，把“无 procfs”定为 K6 的明确边界。
 
+## gem5 SE 长尾的「预算与并发」口径（**待裁**；`ISS-m20-003`，P1）
+
+- 现状：72/72 全量未重跑；最小时耗例 `clocale_mbfuncs` 单核 2514 s（修复后 1933 s）、`JM/lencod` 历史 18132 s@32 并发、`regression/raise-race` 未验证（48 h）。
+- 归档记录写的是 `--jobs 48 --gem5-timeout 3600`，而任务书曾写「32 并发 + 120 s」——两套口径并存，需要你定一套：
+  - 单例超时取多少（3600 s 会让 `lencod` 必超）；
+  - 并发数（48 还是 32，决定机器占用与总墙钟）；
+  - 超时用例的处置（单列诊断 / 排除并登记 / 放宽窗口重跑）。
+- 定完之后才派「按该口径跑 72/72」的任务；`raise-race` 与 `lencod` 单列诊断。
+
 ## K0 固件（hmon/smon）的链接入口：`base+0` 还是 `base+0x2000`（**待裁**；2026-11-30 由 `m20-testcases-030` 建册暴露）
 
 - 现状：K0/Linux 启动载体 `hmon_k0_vast.lds` / `smon_k0_vast.lds` 链在 mode SRAM **起始**（`base+0`）；而 `tests/arch` 的测试载体按新布局链在代码区 `base+0x2000`（`+0x0000..+0x1FFF` 是 VERSION/MAILBOX/DUMP/SIGNATURE 头区）。
