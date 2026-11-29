@@ -422,6 +422,8 @@ def audit(root: Path) -> int:
 
     # ---- (B) 小节级互指（INFRA-080t）----
     sec = audit_section_refs(root)
+    # ---- (C) 分层引用纪律 ----
+    layer = audit_layer_refs(root)
 
     print("-" * 72)
 
@@ -432,6 +434,15 @@ def audit(root: Path) -> int:
         return 1
     if sec["dangling"]:
         print(f"结果: FAIL ({len(sec['dangling'])} 悬空小节级互指)")
+        return 1
+    if layer["ddln_in_adr"] or layer["adr_in_ddln"]:
+        print()
+        print("  [分层引用] ADR 关联行不得引讲义；讲义正文不得引决策编号：")
+        for rel, lineno, line in layer["ddln_in_adr"]:
+            print(f"    {rel}:{lineno}  {line}")
+        for rel, lineno, line in layer["adr_in_ddln"]:
+            print(f"    {rel}:{lineno}  {line}")
+        print(f"结果: FAIL ({len(layer['ddln_in_adr'])} ADR→讲义 / {len(layer['adr_in_ddln'])} 讲义→ADR)")
         return 1
     # §2.20 自证命中：两个扫描面 (A)/(B) 都必须确有 token 被扫描到，(B) 的每个目录面亦然，
     # 否则判为「空转」而 FAIL。(A) 面按**扫描到的 `.work/` 引用数**判定：`.work/**` 整体
@@ -449,8 +460,34 @@ def audit(root: Path) -> int:
         print("结果: FAIL (vacuous: no checkable section-level cross-refs)")
         return 1
     print(f"结果: PASS (0 具体 `.work/**` 引用; 0 悬空小节级互指；"
-          f"小节级: ADR {sec['adr_checked']} + contract {sec['contract_checked']} 已校验)")
+          f"小节级: ADR {sec['adr_checked']} + contract {sec['contract_checked']} 已校验；"
+          f"分层引用: ADR {layer['adr_files']} / 讲义 {layer['ddln_files']} 已校验)")
     return 0
+
+
+def audit_layer_refs(root: Path) -> dict:
+    """(C) ADR 关联行不得引 DDLN；DDLN 正文不得引 ADR 编号。"""
+    import re as _re
+    ddln_in_adr = []
+    adr_in_ddln = []
+    adr_files = sorted((root / ".tao" / "adr").glob("adr-*.md"))
+    ddln_files = sorted((root / "docs" / "DDLN").rglob("*.md"))
+    for f in adr_files:
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if line.lstrip().startswith("**关联**") and (
+                _re.search(r"DD-[A-Z]\d{3}", line) or "DDLN" in line
+            ):
+                ddln_in_adr.append((str(f.relative_to(root)), i, line.strip()))
+    for f in ddln_files:
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if _re.search(r"ADR-\d{4}", line):
+                adr_in_ddln.append((str(f.relative_to(root)), i, line.strip()))
+    return {
+        "adr_files": len(adr_files),
+        "ddln_files": len(ddln_files),
+        "ddln_in_adr": ddln_in_adr,
+        "adr_in_ddln": adr_in_ddln,
+    }
 
 
 def main() -> int:

@@ -2,7 +2,7 @@
 
 **状态**：Accepted
 **日期**：2026-11-22
-**关联**：`DD-F008 §9`、`DD-C008 §7`、`DD-D002 §7`；`ISS-502`；`m15-testcases-023`（ansibench 计时语料）；`contract-see §3`（`cfx_time`：1 GHz、1 count = 1 ns）；`spec/DADAO-12 §4.10`
+**关联**：`ISS-502`；`m15-testcases-023`（ansibench 计时语料）；`contract-see §3`（`cfx_time`：1 GHz、1 count = 1 ns）；`spec/DADAO-12 §4.10`
 
 ## Context（背景）
 
@@ -15,7 +15,7 @@
 
 影响面不止 ansibench：任何用 `clock()`/`times()` 的库代码、基准的「按时间自停 / iterations-per-sec」、以及未来真机上的计时，都会得到不可比甚至错误数字；而 semihosting 时间本质上随宿主负载变化，不能作为 guest 性能判据。
 
-ADR 判据：高代价（跨库/测试/真机）× 跨模块（picolibc、tests、DDLN）× 多方案（shim / 修库 / 改 `CLOCKS_PER_SEC` / 真机 `cfx_time`）× 结论固化（判据口径）——**四项全中**。
+ADR 判据：高代价（跨库/测试/真机）× 跨模块（picolibc、tests）× 多方案（shim / 修库 / 改 `CLOCKS_PER_SEC` / 真机 `cfx_time`）× 结论固化（判据口径）——**四项全中**。
 
 ## Decision（决策）
 
