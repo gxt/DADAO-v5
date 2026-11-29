@@ -21,6 +21,12 @@
 - `tools/testcases/arch/build_step5_bootrom.py`（canonical 生成器：4 MiB → 64 KiB，`POWER_OFF` → 0、复位在起始、索引表/ELF 段按 64 KiB 重排；自测 `--max-image-size=4096` 等断言同步改）。
 - 根 `Makefile` 的 `_locked-build-bootrom`（step5 段几何/断言随改）。
 - `tests/ee-vast/README.md`（4 MiB / `0x3f_0000` 表述随改）。
+- **`tests/ee-vast/runtime.yaml`**（`machine-vast` 的 `sp` / `exit_block` / 栈顶仍是 2 GiB 时代的值，例如 `sp 0x7fff_0000`）——按 1 GiB RAM 与新 SRAM 布局重算；这是**硬阻塞**：`machine_profile.load("vast")` 现在直接抛 `ProfileError`，所有 Vast 探针（含 `check_node_cfx_m20.py`）在迁移前全红。
+- **`tests/shared/asm/machine-vast.inc`**（同为 2 GiB 时代的 `sp` 等常量），与 `runtime.yaml` 同笔对齐。
+
+## 64 KiB BootROM 内部布局（**实现选择，用户未裁定**）
+
+`m20-chipyard-004` 已在 RTL 侧定为：`power@0x0000`、`hmon@0x2800`、`smon@0x4420`、镜像索引表 `@0xE000`。**本件必须与之一致**（否则固件与 RTL 对不上），并在完成区把它记为「实现选择、待用户裁定」；同时给出 `power/hmon/smon` 三段的偏移与长度现场值。
 
 ## 接口规范（64 KiB mode SRAM 布局，照 `m20-spec-003`）
 
