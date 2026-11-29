@@ -26,6 +26,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-008 | 2026-11-29 14:16 | 2–4 h | 临时目录治理（arch mkdtemp 清理 + check-temp-dirs 现行任务号） |
 | m20-chipyard-003 | 2026-11-29 14:07 | 4–8 h | RTL mode/共享面缺口 + chipyard index 收口（ISS-m20-018/left-026） |
 | m20-linux-003 | 2026-11-29 13:16 | 4–8 h | pthread cancellation 回归定位（ISS-left-015） |
 | m20-testcases-019 | 2026-11-29 13:16 | 2–4 h | testcases 工具小修批（scan_source / math_test / check_converge） |
