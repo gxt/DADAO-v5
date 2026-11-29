@@ -884,3 +884,16 @@
   title: 【P2】`arch-pmem-001` 在 chipyard 与 qemu 上仍红（`m20-testcases-029` 实测）：`excp_async_num`
     / 多源捕获未达 expected。与 `ISS-m20-040`（BootROM store ⇒ CFXMEM）不同源；疑为 `m18-spec-008`
     每源 pending/mask/ack 迁移后的期望漂移。处置：先按 spec 重派生 expected，再判断是引擎缺口还是期望过期。
+- id: ISS-m20-045
+  scope:
+  - testcases
+  - arch
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P1】arch 用例的 **smon/umon 模式在三平台全红**（`m20-testcases-029` 复核实测，master 同样 rc=183
+    ⇒ 非该件引入）：qemu `cache-001`/`time-001`/`umon-011` rc=1、gem5 `cache-001` rc=183、chipyard
+    `cache-001` rc=-2（400 s 超时）；`ptw-001` 在 `ld.lld` 报 `R_DADAO_ABS48 out of range`。`rc=183
+    = 0xb7` 是 hmon 未处理的故障出口 ⇒ 低权限模式进入/向量路径存在结构性缺口。处置：先定位是「mode env 进入 S/U 的路径」还是「monitor
+    侧向量/权限未配」，再决定补实现或收窄用例覆盖；在此之前 S/U 的 arch 结论一律按「与 master 同红」记录，不作为回归判据。
