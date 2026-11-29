@@ -32,12 +32,12 @@
 | --- | --- | --- | --- |
 | m20-qemu-003 | 2026-11-29 18:02 | 2–4 h | user 信号帧对齐（sigcontext 四组 + pc 覆写 rb[0]） |
 | m20-testcases-022 | 2026-11-29 17:11 | 4–6 h | PTW 超页/小页缺失路径补齐（6 位 fault detail） |
-| m20-linux-003 | 2026-11-29 13:16 | 4–8 h | pthread cancellation 回归定位（ISS-left-015） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-linux-003 | 2026-11-29 18:19 | cancellation 根因：QEMU sigcontext 未对齐（musl 改帧后未同步）；修复另立 m20-qemu-003 |
 | m20-integ-004 | 2026-11-29 17:39 | issues-left 逐条复核：关闭 11（含 moot 4）、保留 33（待裁 2） |
 | m20-testcases-021 | 2026-11-29 17:22 | pmem RTL selfcheck 槽数 55→48（三源派生）+ arch.yaml 注释同步 |
 | m20-chipyard-003 | 2026-11-29 16:56 | RTL mode/共享面缺口（hmon/ptw/power commonRows）+ chipyard index 收口 |
