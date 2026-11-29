@@ -2,7 +2,7 @@
 
 **状态**：Accepted
 **日期**：2026-11-22
-**关联**：`DD-E008 §9`、`DD-C008 §7`、`DD-D002 §7`；`ISS-502`；`m15-testcases-023`（ansibench 计时语料）；`contract-see §3`（`cfx_time`：1 GHz、1 count = 1 ns）；`spec/DADAO-12 §4.10`
+**关联**：`DD-F008 §9`、`DD-C008 §7`、`DD-D002 §7`；`ISS-502`；`m15-testcases-023`（ansibench 计时语料）；`contract-see §3`（`cfx_time`：1 GHz、1 count = 1 ns）；`spec/DADAO-12 §4.10`
 
 ## Context（背景）
 
