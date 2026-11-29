@@ -34,11 +34,12 @@ import subprocess
 import sys
 import time
 
-# Grid is filled row-major (4 per row), so the list is written **column by column**:
-#   col1 = clab / zzx         col2 = server207 / server208
-#   col3 = ics150 / ics160    col4 = ics170 / ics180
-DEFAULT_HOSTS = ["clab", "server207", "ics150", "ics170",
-                 "zzx", "server208", "ics160", "ics180"]
+# Grid is filled row-major (4 per row): the local/controller group sits on the top
+# row, the four ics evaluation nodes on the bottom row.
+#   row1 = clab / zzx / server207 / server208
+#   row2 = ics150 / ics160 / ics170 / ics180
+DEFAULT_HOSTS = ["clab", "zzx", "server207", "server208",
+                 "ics150", "ics160", "ics170", "ics180"]
 # Display name -> ssh alias (``clab`` is the local controller, probed without ssh).
 HOST_ALIASES = {"zzx": "zzx-NF5280"}
 LOCAL_HOSTS = {"clab", "localhost", "127.0.0.1"}
