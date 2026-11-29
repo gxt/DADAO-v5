@@ -1035,7 +1035,7 @@ LEGAL_PHASE_FAIL_HANDLER = exit_seq(0x19)
 @case("cfx5_cache_noop",
       "cfx5 off: exist reads 0; legal cache_ctrl no-op; illegal encoding => CFXREG")
 def _cfx5_cache_noop():
-    # User ruling 2026-11-22 (discussing.md「M16 三方差分」cache 段): the cache
+    # User ruling 2026-11-22, now spec/DADAO-12 §4.6 + m16-spec-002: the cache
     # *model* decides whether cfx5 has effects, never whether it exists -- a
     # Linux kernel runs its cache maintenance unconditionally.  With the
     # default machine (cache-model=off) three things must hold:
