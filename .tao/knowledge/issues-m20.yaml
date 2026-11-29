@@ -260,9 +260,9 @@
   scope:
   - llvm
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-llvm-008（反汇编器新增 hasInvalidFenceImm，高位非 0 ⇒ <unknown>；lit fence-sbz.s）
   title: '【P3】`fence` 的 `immu18[17:12]` SBZ 只在汇编器有检查（`DADAOAsmParser.cpp` 诊断 `fence:
     reserved encoding (hb = immu18[17:12] must be zero)`），**反汇编器无对应检查**（`DADAODisassembler.cpp`
     全文无 fence/SBZ 分支），而 `contracts/opcodes.yaml` 的 fence 条目同带该合法性 ⇒ 手工构造的 `hb != 0`
@@ -272,9 +272,9 @@
   scope:
   - llvm
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-llvm-008（swym/fence 非 Absolute 符号 ⇒ 干净诊断 rc=1，不再 ICCrash；lit swym-sym.s）
   title: '【P3】`swym` 用符号操作数（前/后向标签、外部符号）时汇编器**崩溃**：`rc=134`、`LLVM ERROR: no PC-relative
     fixup kind`（`m20-llvm-005` 复核实测，改动前后同 rc；`swym L`、`swym extsym` 均复现）。oiii 格式本不支持符号/重定位操作数，正确行为应是**干净诊断**（不可编码）而非断言退出。处置：AsmParser
     对 oiii 立即数拒绝非 Absolute 符号并给诊断；补 lit 负例（断言 rc≠0 且非 ICCrash）。'
@@ -401,9 +401,9 @@
   scope:
   - gem5
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-gem5-006（tinyResetState m<3 写 2/0；复位检查点 46/58→58/58；tiny_hmon 298/62）
   title: 【P2】gem5 Tiny cfx3/cfx63 的 `cg0–cg2`（`switch_run_mode`/`excp_vector`）复位值错误：实测读回
     3/向量，`DADAO-12 §3.1–§3.3` 规定 2/0（QEMU 符合、RTL 通过）。`m20-integ-002` 复位检查点 Tiny gem5
     46/58（另 12 条同类）。处置：修 tiny_cfx/node_cfx 的 switch_run_mode 复位与 excp_vector 初值，补复位断言。
