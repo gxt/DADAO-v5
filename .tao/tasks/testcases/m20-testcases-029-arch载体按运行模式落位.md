@@ -28,7 +28,10 @@
 
 ## 验收标准
 
-1. `run_arch --platforms chipyard,qemu,gem5` 代表集**改造前红 → 改造后绿**（逐条贴 rc；至少覆盖 U/S/H 三模式代表）。
+1. `run_arch --platforms chipyard,qemu,gem5` 代表集**改造前红 → 改造后绿**（逐条贴 rc）。
+   - **H 模式**：cache / time / ptw / umon 各至少一条必须**真绿**（三平台）。
+   - **S/U 模式**：本件**不要求转绿**——master（未含本件）上 S/U 同样 `rc=183`（hmon 未处理故障），属既有缺口 `ISS-m20-045`。本件的判据改为「**与 master 同红**」（同一 case、同一 rc），并在完成区逐条贴 master 对照值；不得把 S/U 记成 PASS，也不得因 S/U 红而判本件失败。
+   - `ptw-001` 的 `R_DADAO_ABS48 out of range` 同样按 master 对照处理。
 2. **PA 越界归零**：grep 现场派生 `tests/arch` 内所有 `>0x4000_0000` 的 PA 常数，改造后 0 命中（改造前逐条列出）。
 3. **注入**（可达 FAIL + 还原回绿）：某 `.lds` 入口改回旧值（`0xffffff010100` 或 `0xffffff002000`）⇒ chipyard 腿红（loader 拒绝）；`cp` + md5 还原 ⇒ 回绿。
 4. 门控 rc=0：`check-tests-index`、`run_arch --self-test`、`check-knowledge-refs`。
