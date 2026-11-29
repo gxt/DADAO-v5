@@ -3,7 +3,7 @@
 @@ Capability: a general (non-semihosting) `trap cfx_umon, immu18` with
 @@ immu18 < 0x3FF00 records cause CFXTRAP (1<<0) and enters the target cfx
 @@ exception vector of the *current* run mode; the callee returns with
-@@ `escape cfx_umon` after writing `cg5 rc10` = prev ip + 4 (DADAO-12 §5.3;
+@@ `escape cfx_umon` after writing `cg5 rc2` = prev ip + 4 (DADAO-12 §5.3;
 @@ DADAO-22 §1).
 @@
 @@ TESTCASES-092t (§4): the body runs in hypv and the earlier boot stage (hmon)
@@ -12,13 +12,13 @@
 @@ therefore installs its own vector first: `cfx2rc cfx_umon, cg3, rc15, <stub>`.
 @@ cfx0 is the body's *own* cfx (self), so the write is legal; cfx_hmon's vector
 @@ is CFXPERM-denied from hypv and cannot be installed.  The stub is the stub sets
-@@ `cg5 rc10` = prev ip + 4 and executes `escape cfx_umon`, placed *immediately before*
+@@ `cg5 rc2` = prev ip + 4 and executes `escape cfx_umon`, placed *immediately before*
 @@ `main`; the installer builds its address as `rb0(main) - 4` (one word back),
 @@ so no absolute label is needed (DADAO has no PC-relative label relocation for
 @@ `add.si`).
 @@
 @@ The vector verifies (a) the recorded cause id is CFXTRAP and (b) escape_num
-@@ (cfx_umon.cg4.rc5) advanced by one, i.e. the escape really executed.
+@@ (cfx_umon.cg7.rc5) advanced by one, i.e. the escape really executed.
 @@
 @@ Expected: cause = CFXTRAP (0x1); escape_num = 1; host $? = 0x30 (SYS_EXIT pass token).
 
@@ -36,10 +36,10 @@ _start:
 	jump	[rb0, main]			@@ word 0: skip the vector stub
 
 escape_stub:
-	@@ cfx_umon hypv exception vector: rc10 = prev ip + 4, then escape
-	cfx2rd	cfx_umon, cg5, rc2, rd22
+	@@ cfx_umon hypv exception vector: cg5 rc2 = prev ip + 4, then escape
+	cfx2rd	cfx_umon, cg4, rc2, rd22
 	add.si	rd22, 4
-	cfx2rc	cfx_umon, cg5, rc10, rd22
+	cfx2rc	cfx_umon, cg5, rc2, rd22
 	escape	cfx_umon
 
 main:
@@ -52,13 +52,13 @@ main:
 	trap	cfx_umon, 0x0123
 
 	@@ (a) cause id must be CFXTRAP
-	cfx2rd	cfx_umon, cg5, rc4, rd10
+	cfx2rd	cfx_umon, cg4, rc4, rd10
 	set.zw	rd12, wp0, 0x0001		@@ CFXTRAP = 1 << 0
 	cmp.so	rd11, rd10, rd12
 	br.nz	{rd11}?, [rb0, fail]
 
 	@@ (b) escape_num must have advanced to 1 (the handler ran `escape`)
-	cfx2rd	cfx_umon, cg4, rc5, rd13
+	cfx2rd	cfx_umon, cg7, rc5, rd13
 	set.zw	rd12, wp0, 0x0001
 	cmp.so	rd11, rd13, rd12
 	br.nz	{rd11}?, [rb0, fail]

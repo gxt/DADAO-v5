@@ -32,7 +32,7 @@ cfxha 落成 `--defsym ENV_CFX_ACCESS_<ha>=1`）。
 
 用法：
   check_time.py --only arch-time-001 --qemu PATH --mode hmon \\
-      [--work-dir DIR] [--signature-out PATH] [--cfx-access 34,15]
+      [--work-dir DIR] [--signature-out PATH] [--cfx-access 62,15]
       [--bootrom PATH] [--timeout N] [--selfcheck] [--list]
 
 退出码：0 通过；1 判据失败；2 用法/缺件/配置错误。

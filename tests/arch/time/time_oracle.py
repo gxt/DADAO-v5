@@ -7,21 +7,21 @@
   * `arch-time-001`（三模式 hmon/smon/umon，7 槽）：只读时间面 —— `time_freq`
     的读数与 RO 稳定性、`time_value` 的**单调 / 严格递增 / 增量有界**、
     `time_value` 的高位（epoch 合理性）、与 `cfx_hart cg8 rc2 cycle` 的**同基准**
-    关系（`DADAO-12 §4.10` / `contract-see §3`）。**cfx34 没有中断**，本 case
+    关系（`DADAO-12 §4.9` / `contract-see §3`）。**cfx62 没有中断**，本 case
     不配置/不等待任何中断（探针注释写明）。
   * `arch-time-002`（只 hmon，6 槽）：寄存器面拒绝面 —— `cg10 rc2`/`rc63`
     保留 rc 读、`rc0`/`rc1` 的 RO 写 ⇒ `CFXREG`；写被拒后 `time_freq` 不变。
-    （`cg10` 上**没有** `timer_cmp`/`timer_ctrl`：`§4.10` 只定义 rc0/rc1，
+    （`cg10` 上**没有** `timer_cmp`/`timer_ctrl`：`§4.9` 只定义 rc0/rc1，
     `cfx_hart §4.7` 才是 per-hart 比较/中断。）
 
 ## 判据来源（现场派生，不从实现反推）
 
   * `cfx_time` 的 cfxha（34）：`spec/DADAO-12 §1` 的 cfxha 表；
   * `cg = 10`、`rc0 = freq`、`rc1 = value` 与两行的 **RO** 属性：
-    `spec/DADAO-12 §4.10` 的专有寄存器表；
+    `spec/DADAO-12 §4.9` 的专有寄存器表；
   * `time_freq = 1_000_000_000`（1 GHz ⇒ 1 count = 1 ns）与「复位后从 0 起算」、
     「`cycle` 与之同基准、单 hart 下读数相等」：`.tao/contracts/contract-see.md §3`；
-  * 「per-system、不产生中断」：`spec/DADAO-12 §4.10` 正文；
+  * 「per-system、不产生中断」：`spec/DADAO-12 §4.9` 正文；
   * `CFXREG = 1 << 2`：`spec/DADAO-12 §3.6` / `contract-see §6.1`；
   * 运行模式编码（user/jail/supv/hypv = 0/1/2/3）：`spec/Kaiwu §7.1`。
 
@@ -82,32 +82,32 @@ def facts(root=".") -> dict:
         raise OracleError("spec §1: `hart` row not found")
     hart_ha = int(m.group(1))
 
-    # `§4.10` 的专有寄存器表：cg / rc / 访问属性。
-    section = spec.split("### 4.10", 1)
+    # `§4.9` 的专有寄存器表：cg / rc / 访问属性。
+    section = spec.split("### 4.9", 1)
     if len(section) != 2:
-        raise OracleError("spec §4.10 (cfx_time) not found")
-    body = section[1].split("### 4.11", 1)[0]
+        raise OracleError("spec §4.9 (cfx_time) not found")
+    body = section[1].split("### 4.10", 1)[0]
     rows = {}
     for name in ("freq", "value"):
         m = re.search(
             r"^\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*time %s\s*\|\s*cfx_time_%s\s*\|"
             r"[^|]*\|\s*([A-Z]+)\s*\|" % (name, name), body, re.M)
         if not m:
-            raise OracleError("spec §4.10: `time %s` row not found" % name)
+            raise OracleError("spec §4.9: `time %s` row not found" % name)
         rows[name] = {"cg": int(m.group(1)), "rc": int(m.group(2)),
                       "access": m.group(3)}
     if rows["freq"]["cg"] != rows["value"]["cg"]:
-        raise OracleError("spec §4.10: freq/value are in different cg")
+        raise OracleError("spec §4.9: freq/value are in different cg")
     for name, row in rows.items():
         if row["access"] != "RO":
-            raise OracleError("spec §4.10: `time %s` must be RO, got %r"
+            raise OracleError("spec §4.9: `time %s` must be RO, got %r"
                               % (name, row["access"]))
-    # 只定义 rc0/rc1；`§4.10` 没有 `timer_cmp`/`timer_ctrl`（那是 `§4.7`），
+    # 只定义 rc0/rc1；`§4.9` 没有 `timer_cmp`/`timer_ctrl`（那是 `§4.7`），
     # 也没有任何 `1<<N` 的中断 cause。
     if "timer_cmp" in body or "timer_ctrl" in body:
-        raise OracleError("spec §4.10: cfx_time must not define a timer")
+        raise OracleError("spec §4.9: cfx_time must not define a timer")
     if not re.search(r"不产生中断", body):
-        raise OracleError("spec §4.10: 'no interrupt' sentence missing")
+        raise OracleError("spec §4.9: 'no interrupt' sentence missing")
 
     # `contract-see §3`：频率/单位/epoch/与 `cycle` 的关系。
     m = re.search(r"cg10 rc0 = cfx_time_freq = ([0-9][0-9_]*)", contract)

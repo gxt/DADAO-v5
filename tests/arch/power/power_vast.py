@@ -11,7 +11,7 @@
   * cfx 编号（`cfx_power = 63`、`cfx_hmon = 3`）：`.tao/contracts/contract-cfx-aliases.md`
     §1 标量别名表；
   * `cg7` 块 0（BootROM）的 `desc`/`attr` 位号（`exists`/`ROM`/`R`/`X`）：
-    `spec/DADAO-12-SEE-主管系统运行环境.md §3.8`；`desc = exists|ROM`、
+    `spec/DADAO-12-SEE-主管系统运行环境.md §3.7`；`desc = exists|ROM`、
     `attr = R|X`、`start = BootROM 起始地址 − (63 << 42)`、`size` = BootROM
     字节数：`spec/Kaiwu-测试机运行环境.md §3`（Vast 显式值 `0x3ff_ffc0_0000`
     / `0x40_0000`）；起始地址/字节数另与 `contracts/machine.yaml` 的 vast
@@ -184,7 +184,7 @@ def cause_bits() -> dict:
 def space_bits() -> dict:
     """`spec/DADAO-12 §3.8` 的 `desc`/`attr` 位号（现场解析，不写死）。"""
     text = _read(_REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md")
-    start = text.find("### 3.8 cg7")
+    start = text.find("### 3.7 cg6")
     # The section ends at the next top-level chapter ("## 4. …").  Do not key on
     # a following sub-section number: `m18-spec-004` deleted §3.9 (cg9 moved to
     # §4.7), which broke a "### 3.9" end marker while §3.8 itself is unchanged.
@@ -194,24 +194,24 @@ def space_bits() -> dict:
         if m:
             end = start + m.start()
     if start < 0 or end < 0:
-        raise SetupError("spec/DADAO-12 §3.8 未找到（小节起点或下一章起点缺失）")
+        raise SetupError("spec/DADAO-12 §3.7 未找到（小节起点或下一章起点缺失）")
     sec = text[start:end]
     bits = {}
     for m in re.finditer(r"bit(\d) = ([A-Za-z]+)", sec):
         bits.setdefault(m.group(2), int(m.group(1)))
     need = {"exists", "SRAM", "ROM", "MMIO", "DRAM", "OTHER", "R", "W", "X"}
     if not need <= set(bits):
-        raise SetupError("§3.8 位表缺项: %r" % sorted(need - set(bits)))
-    if "cg7 **全部只读**" not in sec:
-        raise SetupError("§3.8 缺「cg7 全部只读」句")
+        raise SetupError("§3.7 位表缺项: %r" % sorted(need - set(bits)))
+    if "cg6 **全部只读**" not in sec:
+        raise SetupError("§3.7 缺「cg6 全部只读」句")
     return bits
 
 
 def power_space() -> dict:
-    """`cfx_power` 的 cg7 块 0（BootROM）：现场派生 + 与 Kaiwu §3 双向核对。
+    """`cfx_power` 的 cg6 块 0（BootROM）：现场派生 + 与 Kaiwu §3 双向核对。
 
     `start = BootROM 起始地址 − (cfxha << 42)`、`size` = BootROM 字节数、
-    `desc = exists|ROM`、`attr = R|X`（`DADAO-12 §3.8` + `spec/Kaiwu §3`）；
+    `desc = exists|ROM`、`attr = R|X`（`DADAO-12 §3.7` + `spec/Kaiwu §3`）；
     起始地址/字节数取 `contracts/machine.yaml` 的 vast profile，再与 Kaiwu §3
     的显式值核对，任一侧缺失/不符即显式失败。
     """
@@ -223,24 +223,24 @@ def power_space() -> dict:
     size = prof["bootrom_size"]
     start = base - (power << 42)
     if not 0 <= start < (1 << 42):
-        raise SetupError("cfx_power 的 cg7 start 越界: %#x" % start)
+        raise SetupError("cfx_power 的 cg6 start 越界: %#x" % start)
     if start + size > (1 << 42):
-        raise SetupError("cfx_power 的 cg7 start+size > 2^42: %#x"
+        raise SetupError("cfx_power 的 cg6 start+size > 2^42: %#x"
                          % (start + size))
     desc = (1 << bits["exists"]) | (1 << bits["ROM"])
     attr = (1 << bits["R"]) | (1 << bits["X"])
 
     text = _read(_REPO / "spec" / "Kaiwu-测试机运行环境.md")
-    m = re.search(r"\*\*`cg7` 空间块 0 = BootROM\*\*.*?"
+    m = re.search(r"\*\*`cg6` 空间块 0 = BootROM\*\*.*?"
                   r"`Kaiwu-Vast` ⇒ `start = (0x[0-9a-f_]+)`、"
                   r"`size = (0x[0-9a-f_]+)`", text, re.S)
     if not m:
-        raise SetupError("spec/Kaiwu §3 的 cfx_power cg7（Vast）句未找到")
+        raise SetupError("spec/Kaiwu §3 的 cfx_power cg6（Vast）句未找到")
     spec_start = int(m.group(1).replace("_", ""), 16)
     spec_size = int(m.group(2).replace("_", ""), 16)
     if (spec_start, spec_size) != (start, size):
         raise SetupError(
-            "cfx_power cg7 与 machine.yaml 不符: Kaiwu=(%#x,%#x) "
+            "cfx_power cg6 与 machine.yaml 不符: Kaiwu=(%#x,%#x) "
             "machine.yaml=(%#x,%#x)" % (spec_start, spec_size, start, size))
     return {"cfx": power, "desc": desc, "start": start, "size": size,
             "attr": attr}
@@ -299,16 +299,16 @@ def _space_slots(power: int):
     """`arch-power-001` 的 22 个寄存器面槽（同一张表也给 RTL 生成器用）。"""
     pw = power_space()
     out = [
-        ("space0_desc", ("reg", power, 7, 0, pw["desc"])),
-        ("space0_start", ("reg", power, 7, 1, pw["start"])),
-        ("space0_size", ("reg", power, 7, 2, pw["size"])),
-        ("space0_attr", ("reg", power, 7, 3, pw["attr"])),
+        ("space0_desc", ("reg", power, 6, 0, pw["desc"])),
+        ("space0_start", ("reg", power, 6, 1, pw["start"])),
+        ("space0_size", ("reg", power, 6, 2, pw["size"])),
+        ("space0_attr", ("reg", power, 6, 3, pw["attr"])),
     ]
     for idx in range(1, 16):
-        out.append(("space%d_desc" % idx, ("reg", power, 7, 4 * idx, 0)))
-    out.append(("space15_start", ("reg", power, 7, 61, 0)))
-    out.append(("space15_size", ("reg", power, 7, 62, 0)))
-    out.append(("space15_attr", ("reg", power, 7, 63, 0)))
+        out.append(("space%d_desc" % idx, ("reg", power, 6, 4 * idx, 0)))
+    out.append(("space15_start", ("reg", power, 6, 61, 0)))
+    out.append(("space15_size", ("reg", power, 6, 62, 0)))
+    out.append(("space15_attr", ("reg", power, 6, 63, 0)))
     return [("mid", label, spec) for label, spec in out]
 
 
@@ -913,16 +913,16 @@ def selfcheck() -> int:
             print("  PASS  %s/%s 镜像构造: body %d 字 / handler %d 字"
                   % (case_id, mode, len(body), len(handler)))
 
-    # 覆盖点现场统计（不写死条数）：cg7 的 16 个块都必须被采样
+    # 覆盖点现场统计（不写死条数）：cg6 的 16 个块都必须被采样
     slots = slot_table("arch-power-001")
     sampled = {spec[3] // 4 for _, _, spec in slots
-               if spec[0] == "reg" and spec[2] == 7}
+               if spec[0] == "reg" and spec[2] == 6}
     if sampled != set(range(16)):
-        problems.append("cg7 空间块采样缺: %r"
+        problems.append("cg6 空间块采样缺: %r"
                         % sorted(set(range(16)) - sampled))
     else:
-        print("  PASS  cg7 空间块覆盖: 0–15（%d 个 reg 槽）"
-              % sum(1 for _, _, s in slots if s[0] == "reg" and s[2] == 7))
+        print("  PASS  cg6 空间块覆盖: 0–15（%d 个 reg 槽）"
+              % sum(1 for _, _, s in slots if s[0] == "reg" and s[2] == 6))
     print("  PASS  arch-power-001 槽类型: %r"
           % sorted({spec[0] for _, _, spec in slots}))
     # 写侧覆盖点：`cfx_power_ctrl`（cg8 rc1）的「写 0 被接受」必须有一个槽，

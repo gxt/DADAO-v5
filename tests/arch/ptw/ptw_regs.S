@@ -10,20 +10,20 @@
 @@     4 `cg12 rc2`（`tlb_addr_start`）写全 1 ⇒ 读回 `VA[41:0]`（42 位）
 @@     5 `cg12 rc3`（`tlb_addr_size`）整 64 位往返
 @@     6 `cg12 rc0`（`tlb_control`，WO）写 `none` 与 `clean` 各一次**不报错**
-@@     7 `cfx_ptw` 无内部空间：`cg7 rc0/rc1`（desc/start）读 0（`DADAO-12 §3.8`）
+@@     7 `cfx_ptw` 无内部空间：`cg6 rc0/rc1`（desc/start）读 0（`DADAO-12 §3.7`）
 @@
 @@   B 地址路由（`contract-tlb §10` TLB-40/TLB-41/TLB-42）
 @@     8 `ptw_enable = 0` 时核内地址（hmon SRAM）照常读写 ⇒ 只有 `addr[47:42] = 0`
 @@       才可能被翻译（TLB-40）
 @@     9 `ptw_enable = 1` 时同一核内访问仍成功 ⇒ 核内地址**不进** PTW/TLB（TLB-40）
-@@    10`ptw_enable = 1` + `VA[47:42] = 0` 的读 ⇒ `CFXMEM` + 数据缺失类（本任务的
-@@       步查是占位、不映射任何页；`contract-tlb §11 ⑨b` 的 `DGPTRAP`）
-@@    11 同上但取指 ⇒ `CFXMEM` + 取指缺失类（`IGPTRAP`）
+@@    10`ptw_enable = 1` + `VA[47:42] = 0` 的读 ⇒ `PTWFAULT`（`1<<15`）+ `cfx_ptw
+@@       cg8 rc4` 的数据缺失类（本任务的步查是占位、不映射任何页 ⇒ `MISSDGP`）
+@@    11 同上但取指 ⇒ `PTWFAULT` + 取指缺失类（`MISSIGP`）
 @@    12`ptw_enable = 0` + `VA[47:42] = 0` 的读 ⇒ 只置 `CFXMEM`（无高位位图；TLB-41）
 @@    13 同上但取指 ⇒ 只置 `CFXMEM`（无高位位图）
 @@
 @@ 断言方式：A 段用 `__CHECK_RD`（不等即 `SYS_EXIT(点号)`）；B 段把异常帧里的
-@@ `excp_cause_id`/`excp_cause_info` 原样 `__REC` 进结果缓冲，由宿主
+@@ `excp_cause_id`/`excp_cause_info` 与 `cfx_ptw cg8 rc4` 原样 `__REC` 进结果缓冲，由宿主
 @@ `check_ptw_regs.py` **现场从合约解析位号**后逐条比对（本文件不含任何子原因常量，
 @@ 也不假设大类位号——`AGENTS.md`「Independent oracle」）。
 @@
@@ -96,10 +96,10 @@
 	set.rd	rd6, 1				@@ [1:0]=01 clean、[3:2]=00 all
 	cfx2rc	cfx_ptw, cg12, rc0, rd6
 
-	@@ cfx_ptw 无内部空间：cg7 块 0 的 desc 与 start 都读 0（`DADAO-12 §3.8`）
-	cfx2rd	cfx_ptw, cg7, rc0, rd5
+	@@ cfx_ptw 无内部空间：cg6 块 0 的 desc 与 start 都读 0（`DADAO-12 §3.7`）
+	cfx2rd	cfx_ptw, cg6, rc0, rd5
 	__CHECK_RD	8, rd5, 0
-	cfx2rd	cfx_ptw, cg7, rc1, rd5
+	cfx2rd	cfx_ptw, cg6, rc1, rd5
 	__CHECK_RD	9, rd5, 0
 
 	@@ ================= B 地址路由 =================
@@ -115,7 +115,7 @@
 	ld.o	rd5, [rb22, 0xB0]
 	__CHECK_RD	11, rd5, 0x55
 
-	@@ 10：ptw_enable = 1、VA[47:42] = 0 的数据读 ⇒ CFXMEM + 数据缺失类
+	@@ 10：ptw_enable = 1、VA[47:42] = 0 的数据读 ⇒ PTWFAULT + cg8 rc4 数据缺失类
 	set.rb rb4, 0x1000
 	.globl	d1_aip
 d1_aip:
@@ -130,8 +130,10 @@ d1_resume:
 	__REC	rd5
 	ld.o	rd5, [rb20, HMON_FRAME_CAUSE_INFO]
 	__REC	rd5
+	cfx2rd	cfx_ptw, cg8, rc4, rd5		@@ PTWFAULT 细节位（MISSDGP）
+	__REC	rd5
 
-	@@ 11：ptw_enable = 1、VA[47:42] = 0 的取指 ⇒ CFXMEM + 取指缺失类
+	@@ 11：ptw_enable = 1、VA[47:42] = 0 的取指 ⇒ PTWFAULT + cg8 rc4 取指缺失类
 	set.rb rb4, 0x2000
 	.globl	d2_aip
 d2_aip:
@@ -150,6 +152,8 @@ d2_resume:
 	ld.o	rd5, [rb20, HMON_FRAME_CAUSE_ID]
 	__REC	rd5
 	ld.o	rd5, [rb20, HMON_FRAME_CAUSE_INFO]
+	__REC	rd5
+	cfx2rd	cfx_ptw, cg8, rc4, rd5		@@ PTWFAULT 细节位（MISSIGP）
 	__REC	rd5
 
 	@@ 12：ptw_enable = 0、VA[47:42] = 0 的数据读 ⇒ 只置 CFXMEM（无高位位图；TLB-41）

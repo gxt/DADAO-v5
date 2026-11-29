@@ -1,5 +1,5 @@
 # tests/arch/ptw/expected.yaml — `arch-ptw-001`…`arch-ptw-013`、`arch-ptw-015`
-#   （TLB/PTW 探针清单；`arch-ptw-014` 已随 ADWBFAIL 用例删除，用户 2026-11-25）
+#   （TLB/PTW 探针清单；`arch-ptw-014` 已随 PTWACCERR 用例删除，用户 2026-11-25）
 #
 # 载体：`tests/arch/ptw/ptw_carrier_tlb.py`（一个驱动、14 个 case、一 ROM 一检查；
 #   `m16-testcases-010` 由 `tools/testcases/arch/min_rom_probe_tlb.py` 迁入），
@@ -10,16 +10,16 @@
 #
 # 判据来源（不写魔数）：
 #   * cause 值与大类归属：`.tao/contracts/contract-see.md` §6.1；
-#   * 子原因位号：`.tao/contracts/contract-see.md` §6.1.1（与 `spec/DADAO-12 §3.6` 逐位核对）；
+#   * 子原因位号：`.tao/contracts/contract-see.md` §6.1.1（与 `spec/DADAO-12 §4.5` 逐位核对）；
 #   * TLB 行为：`.tao/contracts/contract-tlb.md`（TLB-nn）与 `spec/DADAO-12 §2.2.x/§4.5/§5.2`。
 #
-# 观测通道：guest 内自检（`cfx2rd` 读 `cfx_hmon` `cg5 rc2/rc4`、PTE 回读、数据标记），
+# 观测通道：guest 内自检（`cfx2rd` 读 `cfx_hmon` `cg4 rc2/rc4`、`cfx_ptw cg8 rc4`、PTE 回读、数据标记），
 #   退出码 = semihosting SYS_EXIT：`0x00` 通过，`0x01`–`0x7F` = 「该镜像内第 N 条断言失败」
 #   （每个检查是独立镜像，驱动按所跑检查解码；`ADR-0004 D5.8`）。
 #
-# checks[].cause = 期望的**低位** cause（`none` = 该检查不得产生任何异常；`null` =
-#   页表故障：`[15:0]` 为 0，只置高位位图，旧大类位不置 — ADR-0062 D1/D2）；
-# checks[].subcause = `contract-see §6.1.1` 的位图符号名（`null` = 无位图位）；
+# checks[].cause = 期望的同步 cause（`none` = 该检查不得产生任何异常；
+#   `PTWFAULT` = 页表故障，`1<<15`，细节在 `cfx_ptw cg8 rc4` — DADAO-12 §3.5/§4.5）；
+# checks[].subcause = `contract-see §6.1.1` 的 `cg8 rc4` 细节位符号名（`null` = 无细节）；
 # checks[].info = `cause_info` 语义（`address` = 访存地址；`pte_pa` = PTE 物理地址；
 #   `inst` = 触发指令编码；`none` = 无异常）。
 # checks[].signature = 已接线检查的签名流期望（每观测点一个值，16 进制；`m16-testcases-002`）。
@@ -123,7 +123,7 @@ cases:
 
 - id: arch-ptw-007
   only: tlb_flush_ad
-  title: flush 回写 A/D 并删除（页表在内存里；ADWBFAIL 不做用例，DIV-04）
+  title: flush 回写 A/D 并删除（页表在内存里；PTWACCERR 不做用例，DIV-04）
   checks:
   - label: flush_ok
     cause: none
@@ -145,7 +145,7 @@ cases:
 
 - id: arch-ptw-009
   only: ptw_off_direct_cfxmem
-  title: ptw_enable=0 ⇒ CFXMEM（无位图位）+ info=访存地址；TLB 旁路、不建条目
+  title: ptw_enable=0 ⇒ CFXMEM（无 PTW 细节）+ info=访存地址；TLB 旁路、不建条目
   checks:
   - label: ptw_off_bypasses_tlb
     cause: CFXMEM
@@ -160,74 +160,74 @@ cases:
 
 - id: arch-ptw-010
   only: ptw_on_unmapped
-  title: 页表未映射 ⇒ 只置 DGPTRAP（数据）/ IGPTRAP（取指），CFXMEM=0
+  title: 页表未映射 ⇒ PTWFAULT（`1<<15`）+ `cfx_ptw cg8 rc4` 的 MISSDGP（数据）/ MISSIGP（取指）
   checks:
   - label: data_unmapped
-    cause: null
-    subcause: DGPTRAP
+    cause: PTWFAULT
+    subcause: MISSDGP
     info: address
     source: [contract-tlb §11 ⑨b, TLB-35, contract-see §6.1.1]
   - label: fetch_unmapped
-    cause: null
-    subcause: IGPTRAP
+    cause: PTWFAULT
+    subcause: MISSIGP
     info: address
     source: [contract-tlb §11 ⑨b, TLB-35, contract-see §6.1.1]
 
 - id: arch-ptw-011
   only: perm_denied_cfxperm
-  title: HSJU（按当前运行模式取位）与 R/W/X 正交；缺位只置权限类位（CFXPERM=0）
+  title: HSJU（按当前运行模式取位）与 R/W/X 正交；缺位只置 `cfx_ptw cg8 rc4` 的权限细节位（cause 恒 PTWFAULT）
   # `checks` = hmon 的向量（H 轴，原有用例）；S/U 轴按运行模式列出：
   # `checks_by_mode.<mode>` 覆盖 `checks`。J 不测（用户 2026-11-22 裁定）。
   checks:
   - label: nwperm
-    cause: null
+    cause: PTWFAULT
     subcause: NWPERM
     info: address
     source: [contract-tlb §11 ⑩, TLB-32, TLB-34, contract-see §6.1.1]
   - label: nrperm
-    cause: null
+    cause: PTWFAULT
     subcause: NRPERM
     info: address
     source: [contract-tlb §11 ⑩, TLB-32, TLB-34, contract-see §6.1.1]
   - label: nxperm
-    cause: null
+    cause: PTWFAULT
     subcause: NXPERM
     info: address
     source: [contract-tlb §11 ⑩, TLB-32, TLB-34, contract-see §6.1.1]
   - label: nhperm
-    cause: null
+    cause: PTWFAULT
     subcause: NHPERM
     info: address
-    source: [contract-tlb §11 ⑩, TLB-34, spec/DADAO-12 §3.6]
+    source: [contract-tlb §11 ⑩, TLB-34, spec/DADAO-12 §4.5]
   - label: nhperm_before_nwperm
-    cause: null
+    cause: PTWFAULT
     subcause: NHPERM
     info: address
     source: [spec/DADAO-12 §2.2.6 优先级（HSJU 先于 R/W/X）, TLB-34]
   checks_by_mode:
     smon:
     - label: nwperm
-      cause: null
+      cause: PTWFAULT
       subcause: NWPERM
       info: address
       source: [contract-tlb §11 ⑩, TLB-32, spec/DADAO-12 §2.2.5]
     - label: nrperm
-      cause: null
+      cause: PTWFAULT
       subcause: NRPERM
       info: address
       source: [contract-tlb §11 ⑩, TLB-32, spec/DADAO-12 §2.2.5]
     - label: nxperm
-      cause: null
+      cause: PTWFAULT
       subcause: NXPERM
       info: address
       source: [contract-tlb §11 ⑩, TLB-32, spec/DADAO-12 §2.2.5]
     - label: nsperm
-      cause: null
+      cause: PTWFAULT
       subcause: NSPERM
       info: address
       source: ["spec/DADAO-12 §2.2.5（supv 缺 S）", "contract-see §6.1.1 [34]"]
     - label: nsperm_before_nwperm
-      cause: null
+      cause: PTWFAULT
       subcause: NSPERM
       info: address
       source: [spec/DADAO-12 §2.2.6 优先级（HSJU 先于 R/W/X）]
@@ -243,27 +243,27 @@ cases:
       source: [spec/DADAO-12 §2.2.5（非 hypv 不要求 H 位）]
     umon:
     - label: nwperm
-      cause: null
+      cause: PTWFAULT
       subcause: NWPERM
       info: address
       source: [contract-tlb §11 ⑩, TLB-32, spec/DADAO-12 §2.2.5]
     - label: nrperm
-      cause: null
+      cause: PTWFAULT
       subcause: NRPERM
       info: address
       source: [contract-tlb §11 ⑩, TLB-32, spec/DADAO-12 §2.2.5]
     - label: nxperm
-      cause: null
+      cause: PTWFAULT
       subcause: NXPERM
       info: address
       source: [contract-tlb §11 ⑩, TLB-32, spec/DADAO-12 §2.2.5]
     - label: nuperm
-      cause: null
+      cause: PTWFAULT
       subcause: NUPERM
       info: address
       source: ["spec/DADAO-12 §2.2.5（user 缺 U）", "contract-see §6.1.1 [32]"]
     - label: nuperm_before_nxperm
-      cause: null
+      cause: PTWFAULT
       subcause: NUPERM
       info: address
       source: [spec/DADAO-12 §2.2.6 优先级（HSJU 先于 R/W/X）]

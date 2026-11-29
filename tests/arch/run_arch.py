@@ -43,7 +43,7 @@ from common import signature as arch_sig       # noqa: E402
 
 DIR_CFX = {
     "umon": 0, "smon": 2, "hmon": 3, "ptw": 4, "cache": 5,
-    "hart": 15, "pmem": 32, "time": 34, "power": 63,
+    "hart": 15, "pmem": 32, "time": 62, "power": 63,
 }
 # `common/` 承载跨 cfx 的驱动（`check_mode_env.py`）；其 cfx 归属由用例 id 的
 # 第二段（`arch-<cfx>-...`）现场派生，不把 `common` 当作可声明的 cfx 名。

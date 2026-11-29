@@ -168,32 +168,42 @@ def facts(root):
     if "异步进入取本寄存器当前值" not in switch_cell:
         raise OracleError("spec §4.7: rc14 must feed the async entry mode")
 
-    # cg5 entry record rc0-rc3 is HW/RO and a write is CFXREG; rc8-rc11 is the
-    # escape intent (HW/RW).
+    # cg4 is the synchronous entry record / cause fields (HW/RO); cg5 is the
+    # exit intent (HW/RW).  0.8.1 moved them from cg5/cg5 rc8-11.
+    cg4 = {}
+    for rc, suffix, access in re.findall(
+            r"^\|\s*4\s*\|\s*(\d+)\s*\|[^|]*\|[^|]*excp_([a-z_]+)\s*\|"
+            r"[^|]*\|\s*([^|]*)\|",
+            spec, re.M):
+        cg4[suffix] = (int(rc), access.strip())
+    for rc, suffix in ((0, "prev_run_mode"), (1, "prev_cfx_code"),
+                       (2, "cause_ip"), (3, "prev_intr_mask")):
+        if cg4.get(suffix) != (rc, "HW/RO"):
+            raise OracleError("spec §3.5: excp_%s must be rc%d HW/RO"
+                              % (suffix, rc))
+    for rc, suffix in ((4, "cause_id"), (5, "cause_info")):
+        if cg4.get(suffix) != (rc, "HW"):
+            raise OracleError("spec §3.5: excp_%s must be rc%d HW"
+                              % (suffix, rc))
     cg5 = {}
     for rc, suffix, access in re.findall(
             r"^\|\s*5\s*\|\s*(\d+)\s*\|[^|]*\|[^|]*excp_([a-z_]+)\s*\|"
             r"[^|]*\|\s*([^|]*)\|",
             spec, re.M):
         cg5[suffix] = (int(rc), access.strip())
-    for rc, suffix in ((0, "prev_run_mode"), (1, "prev_cfx_code"),
-                       (2, "cause_ip"), (3, "prev_intr_mask")):
-        if cg5.get(suffix) != (rc, "HW/RO"):
-            raise OracleError("spec §3.6: excp_%s must be rc%d HW/RO"
-                              % (suffix, rc))
-    for rc, suffix in ((8, "escape_run_mode"), (9, "escape_cfx_code"),
-                       (10, "escape_ip"), (11, "escape_intr_mask")):
+    for rc, suffix in ((0, "escape_run_mode"), (1, "escape_cfx_code"),
+                       (2, "escape_ip"), (3, "escape_intr_mask")):
         if cg5.get(suffix) != (rc, "HW/RW"):
             raise OracleError("spec §3.6: excp_%s must be rc%d HW/RW"
                               % (suffix, rc))
-    if not re.search(r"`rc11` 复位值.*全 1|全 1（fail-safe", spec):
-        raise OracleError("spec §3.6: rc11 reset all-ones not stated")
+    if not re.search(r"`rc3`.*整字|整字.*`rc3`|复位全 1", spec):
+        raise OracleError("spec §3.6: rc3 reset all-ones not stated")
     if not re.search(r"不得高于", spec):
         raise OracleError("spec §5.1: no privilege-escalation rule")
     if not re.search(r"整字", spec):
-        raise OracleError("spec §5.3: rc11 whole-word restore not stated")
-    if not re.search(r"异步进入只写 `cfx_hart cg15 rc0`–`rc4`", spec):
-        raise OracleError("spec §3.6: async write set not stated")
+        raise OracleError("spec §5.3: rc3 whole-word restore not stated")
+    if not re.search(r"异步进入只写 `cfx_hart cg15`", spec):
+        raise OracleError("spec §3.5/§3.6: async write set not stated")
 
     # The async source mask row lives on cfx0-cfx3 (`cg15 rc3`, reset all ones).
     mask_rows = re.findall(

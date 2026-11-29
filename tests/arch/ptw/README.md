@@ -35,8 +35,8 @@ guest 内断言（非零退出 = 该镜像内第 N 条断言失败）。
 `run_arch.py --cfx 4 --platforms qemu,gem5,chipyard` 逐槽比较。RTL 的登记差异
 在 `tests/arch/expected-divergences.yaml` 的 `slots`（`scope: [chipyard]`、
 `close_when` 必填）：cfx4 当前**没有**逐槽例外。**页表一律放在内存里**（PTE 用
-内存物理地址，用户 2026-11-25 裁定），**ADWBFAIL 不做用例**（`DIV-04`，已按该
-裁定关闭）；`arch-ptw-007` 只留 `flush_ok` 两槽，`arch-ptw-014`（ADWBFAIL「条目级
+内存物理地址，用户 2026-11-25 裁定），**PTWACCERR 不做用例**（`DIV-04`，已按该
+裁定关闭）；`arch-ptw-007` 只留 `flush_ok` 两槽，`arch-ptw-014`（PTWACCERR「条目级
 遇错即停」）整条删除（15→14 case，RTL 的 gap 只剩 `015`）。
 
 ## 覆盖与缺口（不假装全覆盖）
@@ -51,8 +51,9 @@ RTL 的 `cfx_pmem` SRAM 窗口后，`ptw_sig.S` 加 `PTW_CASE=13`（页表整表
 写/读 cfx_pmem SRAM；保留 cfx 的普通 ld ⇒ `CFXMEM`，`cause_info` = 访问地址），
 签名流 3 槽 `[写后回读, cause_id, cause_info]`，与 QEMU/gem5 同一组值。
 
-**RTL 扁平 cause 回归（`m16-testcases-022`）**：`m17-chipyard-001` 把 RTL 的
-`excp_cause_id` 对齐 ADR-0062 扁平位图（PTW 权限/缺失只置高位位图、低位 cause=0；
+**RTL PTW cause 回归（`m16-testcases-022` / 0.8.1）**：`m17-chipyard-001` 把 RTL 的
+`excp_cause_id` 对齐 `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 的 16 位 one-hot 细节；
+旧的高位位图（DGPTRAP/ADWBFAIL 等）已删除。
 `CFXMEM`/`CFXPERM` 置位时 `[63:32]` 全 0）后，RTL 承载的 14 条 case 全部转绿：
 `009/011/013` 由 known-red 变 `PASS`（rc=0），`002/006/007` 不回归，`015`
 仍是 `gap`（rc=77）；`014` 已随后续裁定删除（用户 2026-11-25，`DIV-04`）。
@@ -67,8 +68,8 @@ RTL 的 `cfx_pmem` SRAM 窗口后，`ptw_sig.S` 加 `PTW_CASE=13`（页表整表
 `common/env-<mode>/env.S` + 本 case 的 body」组成：进入/退出、异常向量、签名
 输出与 cfx 权限准备全部来自共享环境，不在本目录重写；body 仍留在载体自己的
 4 MiB ROM 里（015 要**只读内存窗口**，step5 固件的 ROM 内容固定，造不出该向量
-—— 实测）。`arch-ptw-007` 的 ADWBFAIL 子项与 `arch-ptw-014` 已删除（用户
-2026-11-25：页表必须放内存、不构建 ADWBFAIL 用例，`DIV-04`）。
+—— 实测）。`arch-ptw-007` 的 PTWACCERR 子项与 `arch-ptw-014` 已删除（用户
+2026-11-25：页表必须放内存、不构建 PTWACCERR 用例，`DIV-04`）。
 
 - 测试页 PTE 的 `HSJU = H|S|U`（`0xD`，J 不测）：`DADAO-12 §2.2.5` 只查当前
   模式那一位 ⇒ 同一页在三种模式下都允许，**签名流与运行模式无关**，三方逐槽

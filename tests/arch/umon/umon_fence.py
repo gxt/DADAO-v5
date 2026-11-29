@@ -8,8 +8,7 @@
 ## 判据来源（Independent oracle，现场派生，不写死）
 
   * `cfxha` 允许集与 `hb`（`immu18[17:12]`）SBZ 规则：`contracts/opcodes.yaml`
-    的 `fence_ciii_cfx.legality`（`cfxha <= 5 || cfxha == 15 ||
-    (cfxha >= 32 && cfxha <= 34) || cfxha >= 62`、`immu18[17:12] == 0`）；
+    的 `fence_ciii_cfx.legality`（`cfxha <= 5 || cfxha == 15 || cfxha == 32 || cfxha >= 61`、`immu18[17:12] == 0`）；
   * 「`hb != 0` ⇒ ILLI」「保留 cfxha ⇒ ILLI」「`pred = succ = 0` 合法 no-op」：
     `spec/SimRISC-11 §5`（屏障指令）；
   * `ILLI` 的 `excp_cause_id` 值：`.tao/contracts/contract-see.md §6.1`
@@ -169,7 +168,7 @@ def fence_legality() -> dict:
 
 
 def allowed_cfx(cfx_rule: str) -> set:
-    """解析 `cfxha <= 5 || cfxha == 15 || (32..34) || cfxha >= 62` 为集合。
+    """解析 `cfxha <= 5 || cfxha == 15 || cfxha == 32 || cfxha >= 61` 为集合。
 
     只接受本任务的规则形态；文本一变就显式失败（不静默猜）。
     """
@@ -258,17 +257,17 @@ def probe_table():
     for bit in sorted(bits):
         add("domain_%s" % bits[bit], 0, bits[bit], why="资源域 %s 单一位" % bits[bit])
     for cfx, name in ((3, "hmon"), (4, "ptw"), (5, "cache"), (32, "pmem"),
-                      (33, "llc"), (34, "time")):
+                      (61, "uart"), (62, "time")):
         add("cfx%d_%s" % (cfx, name), cfx, "cr",
             why="指定 cfx（%s）" % name)
-    for cfx, name in ((15, "hart"), (62, "uart"), (63, "power")):
+    for cfx, name in ((15, "hart"), (63, "power")):
         add("boundary_cfx%d_%s" % (cfx, name), cfx, "mw",
             why="允许集边界（%s）" % name)
 
     # --- 保留面（arch-umon-013）-----------------------------------------
     for cfx in (16, 17, 18):
         add("reserved_cfx%d" % cfx, cfx, "cr", why="保留集采样")
-    for cfx in (6, 14, 31, 35, 61):
+    for cfx in (6, 14, 31, 33, 60):
         add("reserved_boundary_cfx%d" % cfx, cfx, "cw",
             why="保留集边界采样")
     table.append(("hb_bit12", 0, 1, 0, 0, "hb = immu18[12] = 1（非 0）"))
@@ -559,7 +558,7 @@ def selfcheck() -> int:
 
     # 覆盖点现场统计（不写死条数）
     covered_cfx = {p[1] for p in pass_probes if p[1] != 0}
-    need_cfx = {3, 4, 5, 32, 33, 34}
+    need_cfx = {3, 4, 5, 32, 61, 62}
     if not need_cfx <= covered_cfx:
         problems.append("放行面缺指定 cfx: %r" % sorted(need_cfx - covered_cfx))
     else:

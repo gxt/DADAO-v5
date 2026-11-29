@@ -150,8 +150,8 @@ def expected_signature(root: Path) -> list:
         raise SetupError("spec/Kaiwu §1 缺「cfx0 没有内部空间」")
     spec = (root / "spec" / "DADAO-12-SEE-主管系统运行环境.md").read_text(
         encoding="utf-8")
-    if "暂存寄存器数量，至少2，最多64" not in spec:
-        raise SetupError("DADAO-12 §3.5 缺「暂存寄存器至少 2」")
+    if "范围 **2..16**" not in spec:
+        raise SetupError("DADAO-12 §3.8 缺「暂存寄存器范围 2..16」")
     return [SCRATCH_PATTERN, 0xFFFFFFFFFFFFFFFF, cfx_umon_code(root),
             SCRATCH_PATTERN2, 0, 0, 0, 0]
 

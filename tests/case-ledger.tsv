@@ -4657,10 +4657,10 @@ asm	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	TEST_FAULT_ALU3     16, sub.
 asm	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	__CHECK_RD   1, rd5, 0x00000000000000FF	1
 asm	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	__CHECK_RD   2, rd63, 0x00000000000000FF	1
 asm	tests/inst/11-cfx/cfx2rc_crrr_cfx.S	TEST_FAULT_ENC  15, ILLI,   0x7B183105, rb12, TEST_DATA, rd11, 0	1
-asm	tests/inst/11-cfx/cfx2rc_crrr_cfx.S	TEST_FAULT_ENC  16, ILLI,   0x7BF43105, rb12, TEST_DATA, rd11, 0	1
+asm	tests/inst/11-cfx/cfx2rc_crrr_cfx.S	TEST_FAULT_ENC  16, ILLI,   0x7B403105, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/cfx2rc_crrr_cfx.S	TEST_FAULT_ENC  17, CFXREG, 0x7B143105, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/cfx2rc_crrr_cfx.S	TEST_FAULT_ENC  18, CFXREG, 0x7B803105, rb12, TEST_DATA, rd11, 0	1
-asm	tests/inst/11-cfx/cfx2rc_crrr_cfx.S	TEST_FAULT_ENC  19, CFXREG, 0x7B0C5085, rb12, TEST_DATA, rd11, 0	1
+asm	tests/inst/11-cfx/cfx2rc_crrr_cfx.S	TEST_FAULT_ENC  19, CFXREG, 0x7B0C4085, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/cfx2rc_crrr_cfx.S	TEST_FAULT_ENC  20, CFXREG, 0x7B0C7005, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/cfx2rc_crrr_cfx.S	TEST_FAULT_ENC  21, CFXREG, 0x7B0C3245, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/cfx2rc_crrr_cfx.S	__CHECK_RD   1, rd6, 0x0000123456789ABC	1
@@ -4683,7 +4683,7 @@ asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	TEST_FAULT_ENC  25, ILLI,   0x7A8C3285, 
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	TEST_FAULT_ENC  26, CFXREG, 0x7A143285, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	TEST_FAULT_ENC  27, CFXREG, 0x7A803285, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	TEST_FAULT_ENC  28, CFXREG, 0x7A0C3245, rb12, TEST_DATA, rd11, 0	1
-asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	TEST_FAULT_ENC  29, CFXREG, 0x7B0C5045, rb12, TEST_DATA, rd11, 0	1
+asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	TEST_FAULT_ENC  29, CFXREG, 0x7B0C4045, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD   1, rd5, HMON_BASE	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD   2, rd5, BOOTROM_BASE	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD   3, rd5, 0x7FFFFFFFFFFFFFF7      @@ hypv cfxtrap mask 复位值（DADAO-13 §1）	1
@@ -4712,15 +4712,15 @@ asm	tests/inst/11-cfx/cfxreg_deny_cfxperm.S	__CHECK_RD   3, rd6, 0x7FFFFFFFFFFFF
 asm	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	__CHECK_RD   1, rd5, 0x7FFFFFFFFFFFFFF7	1
 asm	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	__CHECK_RD   2, rd6, 0x7FFFFFFFFFFFFFF6	1
 asm	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	__CHECK_RD   3, rd6, 0x7FFFFFFFFFFFFFF7	1
-asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  29, CFXREG, 0x7B0C5005, rb12, TEST_DATA, rd11, 0	1
-asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  30, CFXREG, 0x7B0C5045, rb12, TEST_DATA, rd11, 0	1
-asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  31, CFXREG, 0x7B0C5085, rb12, TEST_DATA, rd11, 0	1
-asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  32, CFXREG, 0x7B0C50C5, rb12, TEST_DATA, rd11, 0	1
+asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  29, CFXREG, 0x7B0C4005, rb12, TEST_DATA, rd11, 0	1
+asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  30, CFXREG, 0x7B0C4045, rb12, TEST_DATA, rd11, 0	1
+asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  31, CFXREG, 0x7B0C4085, rb12, TEST_DATA, rd11, 0	1
+asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  32, CFXREG, 0x7B0C40C5, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  33, ILLI, 0x7EFC0004, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  34, ILLI, 0x7EFC0002, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  35, ILLI, 0x7EFFFFFF, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  36, ILLI, 0x7E180000, rb12, TEST_DATA, rd11, 0	1
-asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  37, ILLI, 0x7EF40000, rb12, TEST_DATA, rd11, 0	1
+asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  37, ILLI, 0x7E840000, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_MEM   1, SSCR, 0x00, 3	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_MEM   2, SSCR, 0x08, 0x000000000000003F	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_MEM   5, SSCR, 0x20, 0x0000000000000001	1
@@ -4745,17 +4745,17 @@ asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD  22, rd6, 1	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD  27, rd6, 1	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 11, cfx_hmon, cg15, rc3, rd5, P1	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 17, cfx_hmon, cg15, rc3, rd5, P2	1
-asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 18, cfx_power, cg4, rc5, rd5, 1	1
+asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 18, cfx_power, cg7, rc5, rd5, 1	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 23, cfx_hmon, cg15, rc3, rd5, P2	@@ 切换任何状态前报错 ⇒ mask 不变	1
-asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 28, cfx_hmon, cg15, rc3, rd5, P2	@@ 目标非法 ⇒ rc11 不落地	1
-asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE_BASE 12, cfx_hmon, cg4, rc5, rd5, 0x58, 1	1
+asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 28, cfx_hmon, cg15, rc3, rd5, P2	@@ 目标非法 ⇒ rc3 不落地	1
+asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE_BASE 12, cfx_hmon, cg7, rc5, rd5, 0x58, 1	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  15, ILLI, 0x79001000, rb12, TEST_DATA, rd11, 0   @@ hb = 1	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  16, ILLI, 0x7903F000, rb12, TEST_DATA, rd11, 0   @@ hb = 63（上界）	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  17, ILLI, 0x79180000, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  18, ILLI, 0x791C0000, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  19, ILLI, 0x79380000, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  20, ILLI, 0x794C0000, rb12, TEST_DATA, rd11, 0	1
-asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  21, ILLI, 0x79F40000, rb12, TEST_DATA, rd11, 0	1
+asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  21, ILLI, 0x79840000, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	__CHECK_RD   1, rd5, 0x0123456789ABCDEF	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	__CHECK_RD   2, rd5, 0x0123456789ABCDEF	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	__CHECK_RD   3, rd5, 0x0123456789ABCDEF	1

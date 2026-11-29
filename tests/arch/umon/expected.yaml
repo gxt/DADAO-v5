@@ -141,7 +141,7 @@ programs:
       CFXPERM (1<<7) — the encoding is a flat bitmap, so `[39]` is deleted and
       nothing is masked (contract-see §6.1/§6.1.1; ADR-0062 D1/D3) — and that
       `excp_cause_info` == `excp_cause_ip` (the triggering instruction address,
-      read from this frame's `cfx_hmon cg5 rc4`/`rc3`; ADR-0062 D4, ISS-469);
+      read from this frame's `cfx_hmon cg4 rc5`/`rc2`; ADR-0062 D4, ISS-469);
       pass token 0x21, mismatch 0x71.
 
   - name: m5_perm_unimpl_cfxreg
@@ -151,9 +151,10 @@ programs:
     expected_cause: CFXREG
     coverage: [perm.cfxreg.unimpl, adr0020.d9]
     derivation: >-
-      `trap cfx_llc, 0`; cfxha 33 is allocated but not implemented by the M5
-      test machine (cfx0/1/2/3/63 plus cfx_ptw's ptw/tlb registers, cfx_pmem,
-      cfx_time and cfx_hart, ADR-0020 D9), so access raises CFXREG
+      `trap cfx_jmon, 0`; cfxha 1 is allocated by the spec but deliberately
+      not implemented by the M5 test machine (J mode is out of scope, user
+      ruling 2026-11-23; cfx0/2/3/4/5/15/32/61/62/63 are implemented,
+      ADR-0020 D9), so access raises CFXREG
       (contract-see.md §3 / DADAO-22 §3).  The CFXREG is delivered to the
       current-mode monitor (cfx_hmon), which records it in the fault-record
       slot and resumes after the faulting instruction (TESTCASES-092t §3/§4).
@@ -167,9 +168,9 @@ programs:
     expected_cause: CFXREG
     coverage: [perm.cfxreg.combo, adr0020.d9]
     derivation: >-
-      `cfx2rd cfx_umon, cg6, rc63, rd10`; cg6 is the scratch bank with
-      scratch_regs_num = 4, so rc63 is outside the register file and the access
-      raises CFXREG (contract-see.md §3 / DADAO-12 §3).  Per DADAO-12 §5.2 the
+      `cfx2rd cfx_umon, cg7, rc61, rd10`; cg7 rc6 (`scratch_regs_num`) is 2,
+      so the scratch window is only rc63/rc62 and rc61 is outside the register
+      file; the access raises CFXREG (contract-see.md §3 / DADAO-12 §3.8).  Per DADAO-12 §5.2 the
       fault is delivered to the current-mode monitor, not to the accessed cfx:
       the body runs in hypv, so cfx_hmon records the cause id + cause ip in the
       profile fault-record slot and resumes after the faulting instruction
@@ -188,11 +189,11 @@ programs:
       `trap cfx_umon, 0x0123` (immu18 < 0x3FF00) records cause CFXTRAP and
       enters the cfx_umon *hypv* vector, which the boot stage (hmon) had left at the
       profile ENTRY; the body therefore points it at a local one-word stub
-      `escape cfx_umon, [excp_cause_ip, 4]` first (`cfx2rc cfx_umon, cg3, rc10`;
+      `escape cfx_umon, [excp_cause_ip, 4]` first (`cfx2rc cfx_umon, cg3, rc15`;
       cfx_hmon's vector is CFXPERM-denied from hypv) and the stub returns
       (DADAO-12 §5 / contract-see.md §4; TESTCASES-092t §4).  The vector
-      requires cause_id == CFXTRAP (1<<0) and escape_num == 1 (the escape
-      really ran); pass token 0x30, mismatch token 0x72.
+      requires cause_id == CFXTRAP (1<<0) and escape_num (cfx_umon cg7 rc5) == 1
+      (the escape really ran); pass token 0x30, mismatch token 0x72.
 
 # ---------------------------------------------------------------------------
 # `fence cfxHA, immu18` 基础验证（m16-testcases-012）
@@ -216,7 +217,7 @@ cases:
     cause: none
     subcause: null
     info: none
-    signature: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    signature: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     source: [SimRISC-11 §5, contract-isa §14.1, opcodes.yaml fence_ciii_cfx]
 
 - id: arch-umon-013

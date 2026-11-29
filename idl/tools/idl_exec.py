@@ -538,7 +538,9 @@ class Machine:
         self.cfx = {}
         hmon_base = profile["hmon_base"]
         self.cfx[3] = Cfx(3, hmon_base, MODE_HYPV, SYNC_MASK_HMON)
-        self.cfx[3].set_space(0, 0b00011, 0x3FF_0000_0000, 0x1_0000, 0b111)
+        # `spec/Kaiwu §1.1/§1.2`: Tiny's hmon SRAM is 8 KiB, Vast's is 64 KiB.
+        hmon_size = 0x2000 if profile.get("name") == "tiny" else 0x1_0000
+        self.cfx[3].set_space(0, 0b00011, 0x3FF_0000_0000, hmon_size, 0b111)
         # 启动链 power → hmon：hmon 的**同步异常现场**（cg4）留 CFXTRAP、prev_mode=hypv、
         # prev_cfx=power；**出口意图**（cg5 rc0–rc3）按入口记录复制（rc3 = 进入前
         # hmon 异步掩码快照）。
@@ -2591,7 +2593,9 @@ def new_machine(profile_name="tiny", bootrom=None, elf=None):
     mem.add_region("ram", profile["ram_base"], profile["ram_size"])
     mem.add_region("bootrom", profile["bootrom_base"],
                    profile["bootrom_size"], writable=False)
-    mem.add_region("hmon", profile["hmon_base"], 0x1_0000)
+    # `spec/Kaiwu §1.1/§1.2`: Tiny's hmon SRAM is 8 KiB, Vast's is 64 KiB.
+    mem.add_region("hmon", profile["hmon_base"],
+                   0x2000 if profile.get("name") == "tiny" else 0x1_0000)
     if bootrom is not None:
         _install_bootrom(mem, Path(bootrom), profile)
     machine = Machine(profile, mem)

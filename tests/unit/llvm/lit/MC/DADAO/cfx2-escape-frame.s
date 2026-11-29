@@ -13,7 +13,7 @@
 @@ SBZ，必须为 0（contracts/opcodes.yaml `escape_ciii_cfx` legality
 @@ `imms18 == 0`）。旧的 `escape cfxHA, [excp_cause_ip, 0/4/8]` 偏移 /
 @@ 帧选择位写法已作废（见 cfx2-escape-frame-err.s）；返回点由软件写
-@@ `cg5 rc10`（escape ip，SimRISC-11 §3 / DADAO-12 §5.1）。
+@@ `cg5 rc2`（escape ip，SimRISC-11 §3 / DADAO-12 §5.1）。
 @@
 @@ 编码独立派生自 contracts/opcodes.yaml（0x7E | cfxha<<18 | imms18，
 @@ imms18 = 0），由同目录 validate_cfx_vectors.py 从契约重算并比对
@@ -57,7 +57,7 @@ escape cfx_ptw                          @@ @enc 7e100000
 @@ ASM: escape cfx_cache
 escape cfx_cache                        @@ @enc 7e140000
 
-@@ escape cfx_hart : cfxha=15 -> 7e 3c 00 00（异步进入的出口意图也在 hart cg5 rc8–rc11）
+@@ escape cfx_hart : cfxha=15 -> 7e 3c 00 00（异步进入的出口意图也在 hart cg5 rc0–rc3）
 @@ OBJ: {{[0-9a-f]+:}} 7e 3c 00 00{{.*}}escape cfx_hart
 @@ ASM: escape cfx_hart
 @@ ENC: escape cfx_hart {{.*}}encoding: [0x7e,0x3c,0x00,0x00]

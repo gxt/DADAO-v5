@@ -9,20 +9,18 @@
 Expectations are derived **at run time from the contracts**, never from the
 QEMU implementation (AGENTS.md "Independent oracle"):
 
-  * bitmap bit numbers: `.tao/contracts/contract-see.md` §6.1.1, cross-checked
-    against `spec/DADAO-12 §3.6` (two independent tables; a disagreement aborts
-    the run);
-  * low cause values (`CFXMEM` = `1 << 1`, `CFXPERM` = `1 << 7`, `CFXREG` =
-    `1 << 2`) and the **flat bitmap** rules (exactly one bit in the 64-bit
-    word, `[15:0]` sync cause with `[63:32]` == 0, PTW bit with `[15:0]` == 0,
-    `[31:16]`/`[39]`/`[47:40]`/`[57]`/`[63:58]` reserved): `contract-see §6.1`
-    + `ADR-0062 D1/D2/D3`;
+  * PTW detail bit numbers: `.tao/contracts/contract-see.md` §6.1.1,
+    cross-checked against `spec/DADAO-12 §4.5` (two independent tables; a
+    disagreement aborts the run);
+  * sync cause values (`CFXMEM` = `1 << 1`, `CFXPERM` = `1 << 7`, `CFXREG` =
+    `1 << 2`, `PTWFAULT` = `1 << 15`) and the reserved-bit rules
+    (`[31:16]`/`[63:32]` are 0): `contract-see §6.1` + `DADAO-12 §3.5`;
   * behaviour (fill only after a fully valid walk, hit does not re-read the
     PTE, `invalid`/`clean`/`flush` semantics, three address scopes,
     `ASID_ANY`/`G`, A/D write-back, writes to PTBR/ASID/`ptw_enable` do not
     invalidate, `ptw_enable = 0` bypass, `VA[47:42] != 0` bypass):
     `.tao/contracts/contract-tlb.md` TLB-05…TLB-43 and
-    `spec/DADAO-12 §2.2.1–§2.2.6 / §3.6 / §4.5 / §5.2`.
+    `spec/DADAO-12 §2.2.1–§2.2.6 / §3.5 / §4.5 / §5.2`.
 
 Carrier: one driver, one boot ROM image per check, body in `cfx_hmon`
 (`cfx3`/`hypv`) at the shared prelude's body slot.  The body and every
@@ -31,17 +29,17 @@ fetch never depends on PTW**; only the 64 KiB RAM window does.  Result:
 
   * the code/frames survive `ptw_enable = 0` and an all-zero page table
     (needed by 009/013), and no stack is required;
-  * observation stays in-guest: `cfx2rd` of `cfx_hmon` `cg5 rc2/rc4`
-    (`excp_cause_id` / `excp_cause_info`), PTE read-back, data markers — no
-    `-d cpu` parsing and no host-side oracle;
+  * observation stays in-guest: `cfx2rd` of `cfx_hmon` `cg4 rc2/rc4`
+    (`excp_cause_id` / `excp_cause_info`), `cfx_ptw cg8 rc4` detail,
+    PTE read-back, data markers — no `-d cpu` parsing and no host-side oracle;
   * verdict = semihosting SYS_EXIT (`ADR-0004 D5.8`): `0x00` pass,
     the assertion's ordinal inside the image (`0x01`–`0x7F`) = the failed
     assertion (guest FAIL range `0x01`–`0x7F`).
 
-Fault checks install their own `cfx_hmon` hypv vector: the handler asserts the
-whole 64-bit `excp_cause_id` (one bit; a PTW bit implies `[15:0]` == 0, a low
-cause implies `[63:32]` == 0) / `cause_info`, then
-`escape cfx_hmon, [cause_ip, 4]` resumes after the faulting instruction
+Fault checks install their own `cfx_hmon` hypv vector: the handler asserts
+`excp_cause_id` (`PTWFAULT` = `1<<15` for a page fault, with the 16-bit detail
+in `cfx_ptw cg8 rc4`; a non-PTW cause is a single one-hot) / `cause_info`,
+then `escape cfx_hmon, [cause_ip, 4]` resumes after the faulting instruction
 (`TLB-37`: the `tlb_control` write completes synchronously, so a failed
 `clean`/`flush` leaves the entry behind for the next instruction to observe).
 
@@ -55,11 +53,11 @@ Case ↔ contract (`.tao/contracts/contract-tlb.md §11`):
   `flush` writes back A/D and deletes the entry (TLB-17/15) — 008
   PTBR/ASID/`ptw_enable` writes do not invalidate (TLB-29) — 009
   `ptw_enable = 0` ⇒ `CFXMEM` (no bitmap bit), TLB bypassed, no entry
-  (TLB-41/43) — 010 unmapped page ⇒ `[52] DGPTRAP` (data) / `[48] IGPTRAP`
-  (fetch) alone, `CFXMEM` = 0 (TLB-35) — 011 `W=0` write ⇒ `[37] NWPERM`, `R=0`
-  read ⇒ `[36] NRPERM`, `X=0` fetch ⇒ `[38] NXPERM`, HSJU `H=0` ⇒
-  `[35] NHPERM`, all with `CFXPERM` = 0 (TLB-32/34) — 012 a PTE change needs
-  an explicit invalidate
+  (TLB-41/43) — 010 unmapped page ⇒ `PTWFAULT` + `cg8 rc4` `MISSDGP` (data) /
+  `MISSIGP` (fetch) (TLB-35) — 011 `W=0` write ⇒ `NWPERM`, `R=0`
+  read ⇒ `NRPERM`, `X=0` fetch ⇒ `NXPERM`, HSJU `H=0` ⇒
+  `NHPERM`, all as `PTWFAULT` + the `cfx_ptw cg8 rc4` detail (TLB-32/34) — 012
+  a PTE change needs an explicit invalidate
   (TLB-07/18) — 013 `VA[47:42] != 0` bypasses PTW/TLB: `cfx_pmem` SRAM with
   an all-zero page table, reserved cfx ⇒ `CFXMEM` alone with PTW on *and* off
   (TLB-40) — 015 `ILLI` at an IP inside the
@@ -69,9 +67,9 @@ Case ↔ contract (`.tao/contracts/contract-tlb.md §11`):
 Page tables are always placed **in memory** (user ruling 2026-11-25): PTBR
 points at a writable RAM table and every PTE address is a memory physical
 address.  A page table inside the read-only BootROM is not a legal carrier, so
-the A/D write-back failure (`CFXMEM` sub-cause `[56] ADWBFAIL`) is **not**
+the A/D write-back failure (`PTWACCERR` = `cg8 rc4` bit15) is **not**
 exercised by any case here: `arch-ptw-007` covers only the successful `flush`
-(write-back + delete), and `DIV-04` records why no ADWBFAIL case is built.
+(write-back + delete), and `DIV-04` records why no PTWACCERR case is built.
 
 Usage:
   ptw_carrier_tlb.py                 # all 14 cases, all checks
@@ -146,10 +144,10 @@ EXPECTED_YAML = os.path.join(_REPO, "tests", "arch", "ptw", "expected.yaml")
 
 # `| `1 << 1` | `CFXMEM` | ...`      (contract-see §6.1)
 _RE_CAUSE = re.compile(r"^\|\s*`1 << (\d+)`\s*\|\s*`([A-Z_]+)`")
-# `| `[32]` | wyde2 权限类 | `NUPERM` | HSJU ... |`   (contract-see §6.1.1)
-_RE_SUB = re.compile(r"^\|\s*`\[(\d+)\]`\s*\|[^|]*\|\s*`([A-Z_]+)`\s*\|")
-# `| `[32]` | NUPERM | trigger ... |`   (spec/DADAO-12 §3.6, 3 columns)
-_RE_SPEC_SUB = re.compile(r"^\|\s*`\[(\d+)\]`\s*\|\s*([A-Z_]+)\s*\|")
+# `| `bit8` | `NUPERM` | ... |`    (contract-see §6.1.1)
+_RE_SUB = re.compile(r"^\|\s*`bit(\d+)`\s*\|\s*`([A-Z_]+)`\s*\|")
+# `| bit8 | NUPERM | trigger ... |`   (spec/DADAO-12 §4.5, 3 columns)
+_RE_SPEC_SUB = re.compile(r"^\|\s*bit(\d+)\s*\|\s*([A-Z_]+)\s*\|")
 
 
 def _read(path):
@@ -157,58 +155,66 @@ def _read(path):
         return f.read()
 
 
-def parse_contract():
-    """Return (cause value by name, bitmap bit by name).
+def _section(text, start_marker, end_marker, what):
+    start = text.find(start_marker)
+    end = text.find(end_marker, start + len(start_marker))
+    if start < 0 or end < 0:
+        raise SystemExit("ptw_carrier_tlb: %s not found" % what)
+    return text[start:end]
 
-    The encoding is flat (`ADR-0062 D1`): a bitmap bit carries the whole reason
-    by itself, so there is no "owning wyde" or target big class to record.
+
+def parse_contract():
+    """Return (cause value by name, PTW detail bit by name).
+
+    The PTW detail is the 16-bit one-hot in `cfx_ptw cg8 rc4` (DADAO-12 §4.5);
+    it is no longer encoded in `excp_cause_id` (`PTWFAULT` = `1<<15` is the
+    single sync cause).  The two docs must agree bit by bit.
     """
     causes, sub_bits = {}, {}
     for line in _read(CONTRACT_SEE).splitlines():
         m = _RE_CAUSE.match(line)
         if m:
             causes[m.group(2)] = 1 << int(m.group(1))
-            continue
+    sub_text = _section(_read(CONTRACT_SEE), "### §6.1.1", "### §6.2",
+                        "contract-see §6.1.1")
+    for line in sub_text.splitlines():
         m = _RE_SUB.match(line)
         if m:
             bit, name = int(m.group(1)), m.group(2)
             if name in sub_bits:
-                raise SystemExit("ptw_carrier_tlb: duplicate bitmap bit %r"
+                raise SystemExit("ptw_carrier_tlb: duplicate detail bit %r"
                                  % name)
             sub_bits[name] = bit
     if not causes or not sub_bits:
         raise SystemExit("ptw_carrier_tlb: cannot parse the contract tables "
                          "(%s §6.1/§6.1.1)" % CONTRACT_SEE)
-    # §6.1.1 is the authority; DADAO-12 §3.6 must agree bit by bit.
+    # §6.1.1 is the authority; DADAO-12 §4.5 must agree bit by bit.
+    spec_text = _section(_read(SPEC_SEE), "### 4.5 cfx_ptw", "### 4.6",
+                         "spec/DADAO-12 §4.5")
     spec_bits = {m.group(2): int(m.group(1))
                  for m in (_RE_SPEC_SUB.match(x)
-                           for x in _read(SPEC_SEE).splitlines()) if m}
+                           for x in spec_text.splitlines()) if m}
     if not spec_bits:
-        raise SystemExit("ptw_carrier_tlb: cannot parse spec/DADAO-12 §3.6")
+        raise SystemExit("ptw_carrier_tlb: cannot parse spec/DADAO-12 §4.5")
     diff = sorted(set(spec_bits.items()) ^ set(sub_bits.items()))
     if diff:
         raise SystemExit("ptw_carrier_tlb: contract-see §6.1.1 and "
-                         "spec/DADAO-12 §3.6 disagree: %r" % (diff,))
+                         "spec/DADAO-12 §4.5 disagree: %r" % (diff,))
     return causes, sub_bits
 
 
 CAUSE, SUB_BIT = parse_contract()
 
-# `contract-see §6.1` + `ADR-0062 D1`: flat 64-bit bitmap -- `[15:0]` sync cause
-# (with `[63:32]` == 0), or one `[38:32]`/`[56:48]` PTW bit (with `[15:0]` == 0).
+# `contract-see §6.1`: a sync cause one-hot (`PTWFAULT` = `1 << 15` for page
+# faults) with `[63:32]` == 0; the detail is in `cfx_ptw cg8 rc4` (§4.5).
 LOW16 = 0xFFFF
-HIGH32 = 0xFFFF_FFFF_0000_0000      # `[63:32]` -- must be 0 for a low cause
-# `ADR-0062 D1` rule 4: these bits are deleted / reserved and always 0.
-RESERVED = (0xFFFF << 16) | (1 << 39) | (0xFF << 40) | (1 << 57) | (0x3F << 58)
+HIGH32 = 0xFFFF_FFFF_0000_0000      # `[63:32]` -- must be 0
+# `[31:16]` and `[63:32]` are reserved and always 0.
+RESERVED = (0xFFFF << 16) | HIGH32
 
 
 def sub_one_hot(name):
-    """`1 << bit`, `bit` = the **absolute** bit number in `excp_cause_id`.
-
-    `contract-see §6.1.1` lists the bits by absolute number (`DGPTRAP` is
-    `[52]`), and the assertions compare the whole 64-bit word, so the value
-    stays absolute.
-    """
+    """`1 << bit`, `bit` = the bit in `cfx_ptw cg8 rc4` (0..15)."""
     if name not in SUB_BIT:
         raise SystemExit("ptw_carrier_tlb: %r is not in contract-see §6.1.1"
                          % (name,))
@@ -232,7 +238,7 @@ L2B = 0x7FF3_0000                # L2 for L1B[0]
 DA, DB, DC, DD = 0x6000_0000, 0x6100_0000, 0x6200_0000, 0x6300_0000
 VA0, VA1, VA2 = 0x0, 0x1_0000, 0x2_0000
 PMEM_SRAM = P.PMEM_BASE + 0x1000     # cfx_pmem SRAM staging (prelude-cleared)
-RESERVED_CFX = (6 << 42) + 0x40      # cfxha 6..14 / 16..31 / 35..61 are reserved
+RESERVED_CFX = (6 << 42) + 0x40      # cfxha 6..14 / 16..31 / 33..60 are reserved
 
 M1 = 0x1122_3344_5566_7788
 M2 = 0x99AA_BBCC_DDEE_FF00
@@ -245,9 +251,10 @@ PTBR_CG, PTBR_RC = 9, 0
 PTW_ENABLE_CG, PTW_ENABLE_RC = 8, 8
 TLB_CG = 12
 TLB_CONTROL_RC, TLB_ASID_RC, TLB_START_RC, TLB_SIZE_RC = 0, 1, 2, 3
-CAUSE_ID_RC, CAUSE_IP_RC, CAUSE_INFO_RC = 4, 2, 5   # R3: rc4 id, rc2 prev ip, rc5 info
+CAUSE_ID_RC, CAUSE_IP_RC, CAUSE_INFO_RC = 4, 2, 5   # cg4: rc4 id, rc2 prev ip, rc5 info
 RD_SCRATCH = 30    # 恢复序列的临时 rd（handler 未占）
-EXCP_VECTOR_RC, SWITCH_MODE_RC = 15, 14   # R3: 原 rc10/rc8
+RD_DETAIL = 18     # `cfx_ptw cg8 rc4` PTW 细节位图
+EXCP_VECTOR_RC, SWITCH_MODE_RC = 15, 14
 
 # `cfx_ptw_tlb_control` (`TLB-19`): op[1:0], scope[3:2], bit4 = ASID_ANY
 OP_NONE, OP_CLEAN, OP_INVALID, OP_FLUSH = 0, 1, 2, 3
@@ -681,21 +688,20 @@ def monitor_cfx():
 
 def read_cause(chk, rd=None):
     rd = RD_CID if rd is None else rd
-    chk.s.e(P.cfx2rd(monitor_cfx(), 5, CAUSE_ID_RC, rd))
+    chk.s.e(P.cfx2rd(monitor_cfx(), 4, CAUSE_ID_RC, rd))
 
 
 def record_baseline(chk):
     """Snapshot the monitor's pre-existing cause frame before the check runs.
 
-    `hmon`: the prelude's `trap cfx_hmon` frame; `smon`/`umon`: the monitor's
-    frame is untouched (0).  Success-path checks then only have to prove that
-    no *new* frame appeared: the snapshot's `[63:32]` and every reserved bit
-    are asserted to be 0, which is the `contract-see §6.1` + `ADR-0062 D1`
-    "a low cause carries no bitmap bit" statement.
+    `hmon`: the prelude's `trap cfx_hmon` frame (cg4); `smon`/`umon`: the
+    monitor's frame is untouched (0).  Success-path checks then only have to
+    prove that no *new* frame appeared: the snapshot's reserved bits are
+    asserted to be 0 (contract-see §6.1 / DADAO-12 §3.5).
     """
-    chk.s.e(P.cfx2rd(monitor_cfx(), 5, CAUSE_ID_RC, RD_BASE))
-    a_masked(chk, chk.s, RD_BASE, HIGH32 | RESERVED, 0,
-             "baseline cause_id carries no bitmap bit and no reserved bit")
+    chk.s.e(P.cfx2rd(monitor_cfx(), 4, CAUSE_ID_RC, RD_BASE))
+    a_masked(chk, chk.s, RD_BASE, RESERVED, 0,
+             "baseline cause_id carries no reserved bit")
 
 
 def assert_no_new_fault(chk, rd=7):
@@ -738,7 +744,7 @@ def set_handler(chk, words):
     `switch_run_mode = hypv`, so the synchronous exception entered from
     supv/user runs the handler in hypv as that monitor (`DADAO-12 §5.2`
     steps 5-6; same shape as `common/env-umon`'s fail-closed vector).  The
-    handler then reads its own `cg5` (self) and resumes with `escape`.
+    handler then reads its own `cg4` (self) and resumes with `escape`.
     """
     chk.s.e(*load_rd(22, BODY_BASE + HAND_OFF))
     chk.s.e(P.cfx2rc(monitor_cfx(), MODE_ROW[MODE], EXCP_VECTOR_RC, 22))
@@ -762,49 +768,50 @@ def unexpected_fault(chk):
 def fault_handler(chk, cls, sub, info=None, resume=True, post=None):
     """Assert the fault frame, then resume after the faulting instruction.
 
-    Exactly one of the two forms (`ADR-0062 D1/D2`):
+    Two forms (`DADAO-12 §3.5/§4.5`):
 
-      * `cls` = a low sync cause (`CFXMEM` for a non-PTW core access, `CFXREG`,
-        `ILLI`), `sub` = `None`  =>  `cause_id == 1 << index`, `[63:32]` == 0;
-      * `cls` = `None`, `sub` = a bitmap symbol from `contract-see §6.1.1`
-        (`DGPTRAP`, `NWPERM`, `ADWBFAIL`, ...)  =>  `cause_id == 1 << bit`,
-        `[15:0]` == 0 (the old parent `CFXMEM`/`CFXPERM` bit is **not** set).
+      * `cls == "PTWFAULT"`, `sub` = a `cfx_ptw cg8 rc4` detail symbol
+        (`MISSDGP`, `NHPERM`, `PTWACCERR`, ...): `cause_id == 1 << 15` and the
+        detail register is exactly `1 << SUB_BIT[sub]`;
+      * `cls` = a non-PTW sync cause (`CFXMEM`, `CFXREG`, `ILLI`), `sub = None`:
+        `cause_id == 1 << index`.
     """
-    if (cls is None) == (sub is None):
-        raise SystemExit("ptw_carrier_tlb: a fault frame is either a low cause "
-                         "or one bitmap bit (cls=%r, sub=%r)" % (cls, sub))
+    if cls == "PTWFAULT":
+        if sub not in SUB_BIT:
+            raise SystemExit("ptw_carrier_tlb: %r is not a PTW detail symbol"
+                             % (sub,))
+        want = CAUSE[cls]
+    else:
+        if sub is not None:
+            raise SystemExit("ptw_carrier_tlb: %s must not carry a PTW detail"
+                             % cls)
+        want = CAUSE[cls]
     chk.expect = (cls, sub)
     if sub is None:
-        want = CAUSE[cls]
         what = "cause == %s" % cls
     else:
-        want = sub_one_hot(sub)
-        what = "cause_id == %s alone (bit %d)" % (sub, SUB_BIT[sub])
-        if want & RESERVED:
-            raise SystemExit("ptw_carrier_tlb: %s is a reserved bit" % sub)
+        what = "cause == PTWFAULT (detail %s bit %d)" % (sub, SUB_BIT[sub])
     h = P.Seq()
     h.e(P.add_si(RD_FAULTS, 1))         # entry counter (asserted by the body)
-    h.e(P.cfx2rd(monitor_cfx(), 5, CAUSE_ID_RC, RD_CID))
-    h.e(P.cfx2rd(monitor_cfx(), 5, CAUSE_INFO_RC, RD_INFO))
-    h.e(P.cfx2rd(monitor_cfx(), 5, CAUSE_IP_RC, RD_IP))
-    if sub is None:
-        a_masked(chk, h, RD_CID, HIGH32, 0,
-                 "%s: [63:32] bitmap is 0" % cls)
-    else:
-        a_masked(chk, h, RD_CID, LOW16, 0,
-                 "%s: [15:0] sync cause is 0" % sub)
-    a_masked(chk, h, RD_CID, RESERVED, 0,
-             "cause_id reserved bits ([31:16]/[39]/[40..47]/[57]/[58..63]) == 0")
+    h.e(P.cfx2rd(monitor_cfx(), 4, CAUSE_ID_RC, RD_CID))
+    h.e(P.cfx2rd(monitor_cfx(), 4, CAUSE_INFO_RC, RD_INFO))
+    h.e(P.cfx2rd(monitor_cfx(), 4, CAUSE_IP_RC, RD_IP))
     a_eq(chk, h, RD_CID, want, what)
+    a_masked(chk, h, RD_CID, RESERVED, 0,
+             "cause_id reserved bits ([31:16]/[63:32]) == 0")
+    if sub is not None:
+        h.e(P.cfx2rd(PTW_HA, 8, 4, RD_DETAIL))
+        a_eq(chk, h, RD_DETAIL, sub_one_hot(sub),
+             "cfx_ptw cg8 rc4 == %s alone" % sub)
     if info is not None:
         a_eq(chk, h, RD_INFO, info, "cause_info == 0x%x" % info)
     if post:
         h.e(*post)
     if resume:
-        h.e(P.cfx2rd(monitor_cfx(), 5, 2, RD_SCRATCH))
+        h.e(P.cfx2rd(monitor_cfx(), 4, 2, RD_SCRATCH))
         h.e(P.add_si(RD_SCRATCH, 4))
-        h.e(P.cfx2rc(monitor_cfx(), 5, 10, RD_SCRATCH))
-        h.e(P.escape(monitor_cfx(), 0))  # R3: rc10 = prev ip + 4, imms18 = 0
+        h.e(P.cfx2rc(monitor_cfx(), 5, 2, RD_SCRATCH))
+        h.e(P.escape(monitor_cfx(), 0))  # cg5 rc2 = prev ip + 4, imms18 = 0
     else:
         _fail_exit(chk, h, 0)           # verdict reached: restore, then pass
     return h.resolve()
@@ -1244,13 +1251,13 @@ def _c009(no, cid):
 
 # -- 010: ptw_enable = 1 with an unmapped page -----------------------------
 @case(10, "arch-ptw-010", "ptw_on_unmapped",
-      "L1/L2 P=0: only [52] DGPTRAP (data) / [48] IGPTRAP (fetch), CFXMEM=0")
+      "L1/L2 P=0: PTWFAULT + cg8 rc4 MISSDGP (data) / MISSIGP (fetch)")
 def _c010(no, cid):
     out = []
 
     c = _new(no, cid, "data_unmapped", "read of an unmapped page")
     install_table(c, {})                    # L2 entry 2 stays P=0
-    set_handler(c, fault_handler(c, None, "DGPTRAP", info=VA2))
+    set_handler(c, fault_handler(c, "PTWFAULT", "MISSDGP", info=VA2))
     arm_fault(c)
     ld_va(c, VA2, rd=5)
     a_fault_count(c, 1)
@@ -1258,7 +1265,7 @@ def _c010(no, cid):
 
     c = _new(no, cid, "fetch_unmapped", "fetch of an unmapped page")
     install_table(c, {})
-    set_handler(c, fault_handler(c, None, "IGPTRAP", info=VA2,
+    set_handler(c, fault_handler(c, "PTWFAULT", "MISSIGP", info=VA2,
                                 resume=False))
     jump_va(c, VA2)
     _fail_exit(c, c.s, c.code("the fetch must fault"))
@@ -1287,12 +1294,12 @@ def _c011(no, cid):
         st64(c, DA, M1)
         install_table(c, {0: pte})
         if access == "fetch":
-            set_handler(c, fault_handler(c, None, sub, info=VA0, resume=False))
+            set_handler(c, fault_handler(c, "PTWFAULT", sub, info=VA0, resume=False))
             jump_va(c, VA0)
             _fail_exit(c, c.s, c.code("the fetch must fault"))
             out.append(c)
             return
-        set_handler(c, fault_handler(c, None, sub, info=VA0))
+        set_handler(c, fault_handler(c, "PTWFAULT", sub, info=VA0))
         arm_fault(c)
         if access == "store":
             st_va(c, VA0, M2)
@@ -1432,7 +1439,7 @@ def _c013(no, cid):
     a_fault_count(c, 1)
     read_cause(c, rd=5)
     sig_obs(c, 5, CAUSE["CFXMEM"])           # 低位 cause：CFXMEM
-    c.s.e(P.cfx2rd(monitor_cfx(), 5, CAUSE_INFO_RC, rd=6))
+    c.s.e(P.cfx2rd(monitor_cfx(), 4, CAUSE_INFO_RC, rd=6))
     sig_obs(c, 6, RESERVED_CFX)              # cause_info = 访问地址
     out.append(_finish(c))
 
@@ -1567,28 +1574,24 @@ def selfcheck():
     """Cross-source contract tables + expected.yaml ↔ driver consistency."""
     global MODE
     problems = []
-    names = ["NUPERM", "NJPERM", "NSPERM", "NHPERM", "NRPERM", "NWPERM",
-             "NXPERM", "IGPTRAP", "ISPTRAP", "IGPFTRAP",
-             "ISPFTRAP", "DGPTRAP", "DSPTRAP", "DGPFTRAP", "DSPFTRAP",
-             "ADWBFAIL"]
+    names = ["MISSIGP", "MISSISP", "MISSIGPF", "MISSISPF",
+             "MISSDGP", "MISSDSP", "MISSDGPF", "MISSDSPF",
+             "NUPERM", "NJPERM", "NSPERM", "NHPERM", "NRPERM", "NWPERM",
+             "NXPERM", "PTWACCERR"]
     missing = [n for n in names if n not in SUB_BIT]
     if missing:
         problems.append("contract-see §6.1.1 is missing %r" % (missing,))
-    # ADR-0062 D1/D3: permission bits live in [38:32], miss/memory bits in
-    # [56:48]; the two "negative" bits [39]/[57] are deleted (must be absent).
-    for n in names:
-        if n not in SUB_BIT:
-            continue
-        bit = SUB_BIT[n]
-        lo, hi = (32, 38) if n.endswith("PERM") else (48, 56)
-        if not lo <= bit <= hi:
-            problems.append("%s is bit %d, expected [%d..%d] (ADR-0062 D1)"
-                            % (n, bit, lo, hi))
-    for dead in ("NCFXPERM", "NONPTW"):
+    if set(SUB_BIT.values()) != set(range(16)):
+        problems.append("cfx_ptw cg8 rc4 detail bits are not exactly 0..15: %r"
+                        % sorted(SUB_BIT.values()))
+    # The old flat-bitmap names are gone (0.8.1: PTWFAULT + cg8 rc4 detail).
+    for dead in ("NCFXPERM", "NONPTW", "DGPTRAP", "IGPTRAP",
+                 "ISPTRAP", "IGPFTRAP", "ISPFTRAP", "DSPTRAP", "DGPFTRAP",
+                 "DSPFTRAP", "ADWBFAIL"):
         if dead in SUB_BIT:
-            problems.append("contract-see §6.1.1 still lists %s (ADR-0062 D3 "
-                            "deletes the bit)" % dead)
-    for cls in ("CFXMEM", "CFXPERM"):
+            problems.append("contract-see §6.1.1 still lists the old cause bit "
+                            "%s (0.8.1 moves PTW detail to cg8 rc4)" % dead)
+    for cls in ("CFXMEM", "CFXPERM", "PTWFAULT"):
         if cls not in CAUSE:
             problems.append("contract-see §6.1 has no %s" % cls)
 
@@ -1694,8 +1697,8 @@ def selfcheck():
             print("selfcheck: FAIL %s" % p)
         return 1
     cases = build_all()
-    print("selfcheck: PASS (contract-see §6.1.1 == spec/DADAO-12 §3.6; "
-          "%d sub-causes, %d causes; %d cases × %d modes)"
+    print("selfcheck: PASS (contract-see §6.1.1 == spec/DADAO-12 §4.5; "
+          "%d PTW detail bits, %d causes; %d cases × %d modes)"
           % (len(SUB_BIT), len(CAUSE), len(cases), len(MODES)))
     return 0
 

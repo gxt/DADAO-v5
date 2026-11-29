@@ -4,7 +4,7 @@
 @@ 语义：约束本 hart 对所选 cfx 资源域的访问顺序；`cfx0` = all cfx（不是只作用 umon），
 @@   `cfx1`–`cfx63` = 指定 cfx；`immu18 = hb[17:12] | pred[11:6] | succ[5:0]`，
 @@   `pred = succ = 0` 是合法 no-op。异常规则：`hb ≠ 0` ⇒ ILLI；cfxha 为 reserved
-@@   （6–14、16–31、35–61）⇒ ILLI；正常屏障不产生异常（`spec/SimRISC-11 §5`）。
+@@   （6–14、16–31、33–34、35–60）⇒ ILLI；正常屏障不产生异常（`spec/SimRISC-11 §5`）。
 @@ 编码：ciii = opc[31:24] | cfxha[23:18] | immu18[17:0]；合法 immu18 ⇒ `hb = 0` ⇒ ≤ 0x0FFF
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 12（链例 14 + 故障例 7；boundary = immu18 上界与 reserved 集）
@@ -13,11 +13,10 @@
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：合法的 fence 不得改架构状态 ⇒ 每例预置 rd5 并核其不变；屏障的**排序/可见性**在
 @@   Tiny 上不可观测（单 hart、无 DMA/异步观测点）⇒ 只覆盖编码/合法性/无副作用（GAP）
-@@ GAP（不计入链例，见任务书完成区）：QEMU 的 fence 路径按 reserved 集 `6–14, 19–61`
-@@   （局部实现），与 spec/gem5/chipyard 的 `6–14, 16–31, 35–61` 不一致。实测（探针，
-@@   非本文件交付物）：`fence cfx16/17/18` spec 判 ILLI，QEMU 放行（落回 `__EXIT pt`）、
-@@   chipyard/gem5 报 ILLI；`fence cfx32/33/34` spec 判合法，QEMU 报异常、
-@@   chipyard/gem5 合法。故链例只用三方一致的 cfx（0/15/62/63）与保留编号（6/7/14/19/61）
+@@ GAP（不计入链例，见任务书完成区）：0.8.1 起 spec/QEMU/gem5/chipyard 统一 reserved 集
+@@   `6–14、16–31、33–60`（`m20-qemu-001`/`m20-gem5-005`/`m20-chipyard-002`）；`cfx61` 为
+@@   uart、`cfx62` 为 time、`cfx63` 为 power，均合法。故链例用 0/15/62/63 与保留编号
+@@   （6/7/14/19/35），故障例覆盖 6/7/14/19/33（含 33–60 保留带的首号）。
 
 	.include "tests/inst/macros/inst_test.inc"
 
@@ -78,11 +77,11 @@
 	TEST_FAULT_ENC  15, ILLI, 0x79001000, rb12, TEST_DATA, rd11, 0   @@ hb = 1
 	TEST_FAULT_ENC  16, ILLI, 0x7903F000, rb12, TEST_DATA, rd11, 0   @@ hb = 63（上界）
 
-	@@ ---- 故障例：reserved cfxha（6 / 7 / 14 / 19 / 61）⇒ ILLI ----
+	@@ ---- 故障例：reserved cfxha（6 / 7 / 14 / 19 / 33）⇒ ILLI ----
 	TEST_FAULT_ENC  17, ILLI, 0x79180000, rb12, TEST_DATA, rd11, 0
 	TEST_FAULT_ENC  18, ILLI, 0x791C0000, rb12, TEST_DATA, rd11, 0
 	TEST_FAULT_ENC  19, ILLI, 0x79380000, rb12, TEST_DATA, rd11, 0
 	TEST_FAULT_ENC  20, ILLI, 0x794C0000, rb12, TEST_DATA, rd11, 0
-	TEST_FAULT_ENC  21, ILLI, 0x79F40000, rb12, TEST_DATA, rd11, 0
+	TEST_FAULT_ENC  21, ILLI, 0x79840000, rb12, TEST_DATA, rd11, 0
 
 	__TEST_SECTIONS

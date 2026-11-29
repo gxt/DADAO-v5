@@ -71,7 +71,7 @@
 	.ifdef	ENV_CFX_ACCESS_32
 	.set	__perm_declared, __perm_declared + 1
 	.endif
-	.ifdef	ENV_CFX_ACCESS_34
+	.ifdef	ENV_CFX_ACCESS_62
 	.set	__perm_declared, __perm_declared + 1
 	.endif
 	.ifdef	ENV_CFX_ACCESS_63
@@ -236,8 +236,8 @@ __perm_ok_\@:
 	.ifdef	ENV_CFX_ACCESS_32
 	ENV_PERM_OPEN cfx32, 32, \row, \deleg
 	.endif
-	.ifdef	ENV_CFX_ACCESS_34
-	ENV_PERM_OPEN cfx34, 34, \row, \deleg
+	.ifdef	ENV_CFX_ACCESS_62
+	ENV_PERM_OPEN cfx62, 62, \row, \deleg
 	.endif
 	.ifdef	ENV_CFX_ACCESS_63
 	ENV_PERM_OPEN cfx63, 63, \row, \deleg
@@ -281,9 +281,9 @@ __perm_ok_\@:
 	ENV_PERM_NARROW cfx32, 32, \row, 0
 	.endif
 	.endif
-	.ifndef	ENV_CFX_ACCESS_34
-	.ifndef	ENV_PERM_SKIP_NARROW_34
-	ENV_PERM_NARROW cfx34, 34, \row, 0
+	.ifndef	ENV_CFX_ACCESS_62
+	.ifndef	ENV_PERM_SKIP_NARROW_62
+	ENV_PERM_NARROW cfx62, 62, \row, 0
 	.endif
 	.endif
 	.ifndef	ENV_CFX_ACCESS_63
@@ -316,8 +316,8 @@ __perm_ok_\@:
 	.ifdef	ENV_CFX_ACCESS_32
 	ENV_PERM_RESTORE cfx32, 32, \row, \deleg
 	.endif
-	.ifdef	ENV_CFX_ACCESS_34
-	ENV_PERM_RESTORE cfx34, 34, \row, \deleg
+	.ifdef	ENV_CFX_ACCESS_62
+	ENV_PERM_RESTORE cfx62, 62, \row, \deleg
 	.endif
 	.ifdef	ENV_CFX_ACCESS_63
 	ENV_PERM_RESTORE cfx63, 63, \row, \deleg

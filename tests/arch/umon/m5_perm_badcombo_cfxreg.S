@@ -2,9 +2,11 @@
 @@
 @@ Capability / permission counter-example: reading a non-existent / over-count
 @@ cfx register combination must fail with CFXREG.  contract-see.md §3 (SimRISC-11
-@@ SimRISC-11 指令域与执行条件: 不存在寄存器组合 => CFXREG); DADAO-12 §3 (rc >= scratch_regs_num =>
-@@ CFXREG).  Every cfx has scratch_regs_num = 4 (cg6 rc0..3); asking for
-@@ cfx_umon.cg6.rc63 is outside the register file, so `cfx2rd` raises CFXREG.
+@@ SimRISC-11 指令域与执行条件: 不存在寄存器组合 => CFXREG); DADAO-12 §3.8 (rc in
+@@ rc7..rc47, or an unallocated rc in the rc48..rc63 scratch window => CFXREG).
+@@ `cfx_umon.cg7.rc6` (scratch_regs_num) is 2 in this profile, so the scratch
+@@ window is only rc63/rc62; asking for `cfx_umon.cg7.rc61` is outside the
+@@ register file, so `cfx2rd` raises CFXREG.
 @@
 @@ DADAO-12 §5.2 / QEMU-083t: the fault is delivered to the *current-mode
 @@ monitor* (the body runs in hypv, so cfx_hmon), not to the accessed cfx.
@@ -19,7 +21,7 @@
 @@ @m5 kind=permission
 @@ @m5 rule=bad_register_combo
 @@ @m5 cause=CFXREG
-@@ @m5 op=cfx2rd cfx_umon, cg6, rc63, rd10
+@@ @m5 op=cfx2rd cfx_umon, cg7, rc61, rd10
 @@ @m5 exit=0x23
 @@ @m5 fail_exit=0x71
 
@@ -27,8 +29,8 @@
 	.text
 	.globl	_start
 _start:
-	@@ cg6 is the scratch register bank; rc must be < scratch_regs_num (4)
-	cfx2rd	cfx_umon, cg6, rc63, rd10	@@ -> CFXREG into the current-mode monitor
+	@@ cg7 is the configuration/scratch bank; rc61 is below the N=2 window
+	cfx2rd	cfx_umon, cg7, rc61, rd10	@@ -> CFXREG into the current-mode monitor
 	set.rb rb4, FAULT_RECORD
 	ld.o	rd10, [rb4, 0]			@@ fault-record[0] = cause id
 	set.zw	rd12, wp0, 0x0004		@@ CFXREG = 1 << 2

@@ -1,23 +1,24 @@
 #!/usr/bin/env python3
 """check_ptw_regs — `tests/arch/ptw/ptw_regs.S` 的独立判据（`m16-chipyard-006`）。
 
-探针把 19 个 8 字节实测值（11 个寄存器/路由检查点 + 4 个故障用例 × {cause_id,
-cause_info}）写进结果缓冲。本脚本**不保存期望常量**，而是现场从：
+探针把 21 个 8 字节实测值（11 个寄存器/路由检查点 + 4 个故障用例 ×
+{cause_id, cause_info}，其中 2 个 PTW 故障另加 `cfx_ptw cg8 rc4`）写进结果缓冲。
+本脚本**不保存期望常量**，而是现场从：
 
-  * `.tao/contracts/contract-see.md` §6.1（cause 大类 `1 << N`）与 §6.1.1（高位位图表，
-    扁平模型；逐位等价于 `spec/DADAO-12 §3.6`）解析位号；
-  * `spec/DADAO-12 §3.6` 的两张高位位图表（独立第二来源），
+  * `.tao/contracts/contract-see.md` §6.1（cause 大类 `1 << N`）与 §6.1.1
+    （`cfx_ptw cg8 rc4` 的 16 位 one-hot 细节表）解析位号；
+  * `spec/DADAO-12 §4.5` 的同一张细节表（独立第二来源），
 
-两侧逐位互校后，用它构造期望值（`AGENTS.md`「Independent oracle」）；`ADR-0062 D1/D3`
-的扁平不变式（`[39]`/`[57]` 恒 0、PTW 故障低位 cause = 0）由结构断言落实。寄存器侧的
-期望值按 `spec/DADAO-12 §4.5` 的存储口径当场算（PTBR 只存 `PPN[55:16]`、ASID 只存
-`[15:0]`、addr_start 只存 `VA[41:0]`）。
+两侧逐位互校后，用它构造期望值（`AGENTS.md`「Independent oracle」）；PTW 故障的
+同步 cause 恒为 `PTWFAULT`（`1<<15`），细节在 `cg8 rc4`；`ptw_enable = 0` 的记录
+只置 `CFXMEM`。寄存器侧的期望值按 `spec/DADAO-12 §4.5` 的存储口径当场算
+（PTBR 只存 `PPN[55:16]`、ASID 只存 `[15:0]`、addr_start 只存 `VA[41:0]`）。
 
 判据：
-  * 记录数 == 19、每条 8 字节；
+  * 记录数 == 21、每条 8 字节；
   * 每条记录逐位等于期望（不做掩码）；
-  * 结构：PTW 缺失类记录低位 cause = 0、高位位图恰一位；`ptw_enable = 0` 记录只置
-    `CFXMEM`、高位位图全 0；`[31:16]`/`[47:40]`/`[39]`/`[57]`/`[63:58]` 恒 0；
+  * 结构：PTW 故障的 cause 恰为 `PTWFAULT`、细节恰一位、`cause_info` = VA；
+    `ptw_enable = 0` 记录只置 `CFXMEM`；`[31:16]`/`[63:32]` 恒 0；
   * `cause_info` == 被访问的 VA。
 
 用法：
@@ -37,18 +38,20 @@ if str(_REPO / "tests" / "shared") not in sys.path:
     sys.path.insert(0, str(_REPO / "tests" / "shared"))
 import signature                      # noqa: E402  (签名流机制：单一实现)
 
-# 探针的记录顺序（`ptw_regs.S`）：检查点 1..11 各 1 条，之后 4 个故障用例各 2 条
-# （cause_id、cause_info）。这里只记「哪一个语义」，值全部现场算。
+# 探针的记录顺序（`ptw_regs.S`）：检查点 1..11 各 1 条，之后 4 个故障用例：
+# PTW 故障各 3 条（cause_id、cause_info、cfx_ptw cg8 rc4 细节），非 PTW 各 2 条。
+# 这里只记「哪一个语义」，值全部现场算。
 REGISTER_CHECKS = ["enable reset", "enable write 1", "enable write 0",
                    "ptbr mask", "asid mask", "addr_start mask",
-                   "addr_size roundtrip", "cg7 desc", "cg7 start",
+                   "addr_size roundtrip", "cg6 desc", "cg6 start",
                    "internal read enable=0", "internal read enable=1"]
-# 故障用例：(名字, 位图类, VA)  类 D = 数据缺失类 / I = 取指缺失类 / N = 非 PTW（CFXMEM）
-FAULT_CASES = [("data VA, enable=1", "D", 0x1000),
-               ("fetch VA, enable=1", "I", 0x2000),
-               ("data VA, enable=0", "N", 0x1000),
-               ("fetch VA, enable=0", "N", 0x2000)]
-N_RECORDS = len(REGISTER_CHECKS) + 2 * len(FAULT_CASES)
+# 故障用例：(名字, 是否 PTW 故障, `cfx_ptw cg8 rc4` 细节名, VA)
+FAULT_CASES = [("data VA, enable=1", True, "MISSDGP", 0x1000),
+               ("fetch VA, enable=1", True, "MISSIGP", 0x2000),
+               ("data VA, enable=0", False, None, 0x1000),
+               ("fetch VA, enable=0", False, None, 0x2000)]
+N_RECORDS = len(REGISTER_CHECKS) + sum(3 if ptw else 2
+                                       for _n, ptw, _s, _v in FAULT_CASES)
 FIRST_FAULT = len(REGISTER_CHECKS)
 
 
@@ -73,55 +76,59 @@ def contract_table(root: pathlib.Path) -> dict:
         raise SystemExit("check_ptw_regs: contract-see §6.1.1 not found")
     sub_pairs = []
     for line in text[start:end].splitlines():
-        m = re.match(r"^\|\s*`\[(\d+)\]`\s*\|\s*wyde(\d)\s+[^|]*\|\s*`([A-Z0-9_]+)`",
-                     line)
+        m = re.match(r"^\|\s*`bit(\d+)`\s*\|\s*`([A-Z0-9_]+)`\s*\|", line)
         if m:
-            sub_pairs.append((m.group(3), int(m.group(1)), int(m.group(2))))
-    sub = _unique([(n, b) for n, b, _ in sub_pairs], "contract-see §6.1.1")
-    wyde = _unique([(n, w) for n, _, w in sub_pairs], "contract-see §6.1.1 (wyde)")
+            sub_pairs.append((m.group(2), int(m.group(1))))
+    sub = _unique(sub_pairs, "contract-see §6.1.1")
     # `| `1 << 1` | `CFXMEM` | ... |` 行（§6.1 的 cause 表）
     class_pairs = []
     for line in text.splitlines():
         m = re.match(r"^\|\s*`1 << (\d+)`\s*\|\s*`([A-Z0-9_]+)`", line)
         if m:
             class_pairs.append((m.group(2), int(m.group(1))))
-    return {"sub": sub, "wyde": wyde,
-            "class": _unique(class_pairs, "contract-see §6.1")}
+    return {"sub": sub, "class": _unique(class_pairs, "contract-see §6.1")}
 
 
 def spec_table(root: pathlib.Path) -> dict:
-    """`spec/DADAO-12 §3.6` 的两张高位位图表（独立第二来源）。"""
+    """`spec/DADAO-12 §4.5` 的 `cfx_ptw cg8 rc4` 细节表（独立第二来源）。"""
     text = (root / "spec/DADAO-12-SEE-主管系统运行环境.md").read_text(
         encoding="utf-8")
-    start = text.find("### 3.6 cg5 - 异常现场寄存器")
-    end = text.find("### 3.7")
+    start = text.find("### 4.5 cfx_ptw")
+    end = text.find("### 4.6")
     if start < 0 or end < 0:
-        raise SystemExit("check_ptw_regs: spec §3.6 not found")
+        raise SystemExit("check_ptw_regs: spec §4.5 not found")
     pairs = [(m.group(2), int(m.group(1))) for m in re.finditer(
-        r"^\|\s*`\[(\d+)\]`\s*\|\s*([A-Z0-9_]+)\s*\|", text[start:end], re.M)]
-    return _unique(pairs, "spec §3.6")
+        r"^\|\s*bit(\d+)\s*\|\s*([A-Z0-9_]+)\s*\|", text[start:end], re.M)]
+    return _unique(pairs, "spec §4.5")
 
 
 def bit_table(root: pathlib.Path) -> dict:
     c = contract_table(root)
     s = spec_table(root)
     problems = []
-    for name in ("DGPTRAP", "IGPTRAP", "ADWBFAIL"):
+    names = ("MISSIGP", "MISSISP", "MISSIGPF", "MISSISPF",
+             "MISSDGP", "MISSDSP", "MISSDGPF", "MISSDSPF",
+             "NUPERM", "NJPERM", "NSPERM", "NHPERM", "NRPERM", "NWPERM",
+             "NXPERM", "PTWACCERR")
+    for name in names:
         if name not in c["sub"]:
             problems.append("contract-see §6.1.1 missing %s" % name)
             continue
         if name not in s:
-            problems.append("spec §3.6 missing %s" % name)
+            problems.append("spec §4.5 missing %s" % name)
         elif s[name] != c["sub"][name]:
-            problems.append("%s: contract [%d] != spec [%d]"
+            problems.append("%s: contract bit%d != spec bit%d"
                             % (name, c["sub"][name], s[name]))
-        if c["wyde"].get(name) != 3:
-            problems.append("%s in wyde%d, expected wyde3" % (name, c["wyde"].get(name)))
-    # ADR-0062 D3：两个否定位删除（位保留、恒 0）
-    for name in ("NCFXPERM", "NONPTW"):
+    if set(c["sub"].values()) != set(range(16)):
+        problems.append("cg8 rc4 detail bits are not exactly 0..15: %r"
+                        % sorted(c["sub"].values()))
+    # 0.8.1: PTW detail moved to cg8 rc4; the old cause-id bitmap names are gone.
+    for name in ("DGPTRAP", "IGPTRAP", "ISPTRAP", "IGPFTRAP", "ISPFTRAP",
+                 "DSPTRAP", "DGPFTRAP", "DSPFTRAP", "ADWBFAIL",
+                 "NCFXPERM", "NONPTW"):
         if name in c["sub"] or name in s:
-            problems.append("deleted flat-model bit %s still present" % name)
-    for name in ("CFXMEM", "CFXPERM"):
+            problems.append("old cause-bit name %s still present" % name)
+    for name in ("CFXMEM", "CFXPERM", "PTWFAULT"):
         if name not in c["class"]:
             problems.append("contract-see §6.1 missing the %s class row" % name)
     if problems:
@@ -134,9 +141,7 @@ def bit_table(root: pathlib.Path) -> dict:
 # ---------------------------------------------------------------------------
 def expected_records(table: dict) -> list:
     cfxmem = 1 << table["class"]["CFXMEM"]
-    subs = {"N": cfxmem,
-            "D": 1 << table["sub"]["DGPTRAP"],
-            "I": 1 << table["sub"]["IGPTRAP"]}
+    ptwfault = 1 << table["class"]["PTWFAULT"]
     recs = [0,                          # 1 enable reset (TLB-03)
             1,                          # 2 write 1 -> read 1
             0,                          # 3 write 0 -> read 0
@@ -144,10 +149,12 @@ def expected_records(table: dict) -> list:
             (1 << 16) - 1,              # 5 ASID keeps [15:0]
             (1 << 42) - 1,              # 6 addr_start keeps VA[41:0]
             0x123456789ABCDEF0,         # 7 addr_size 64-bit round trip
-            0, 0,                       # 8/9 cfx_ptw has no cg7 space block
+            0, 0,                       # 8/9 cfx_ptw has no cg6 space block
             0x55, 0x55]                 # 10/11 internal marker, enable 0 / 1
-    for _, kind, va in FAULT_CASES:
-        recs += [subs[kind], va]
+    for _name, ptw, detail, va in FAULT_CASES:
+        recs += [ptwfault if ptw else cfxmem, va]
+        if ptw:
+            recs.append(1 << table["sub"][detail])
     if len(recs) != N_RECORDS:
         raise SystemExit("check_ptw_regs: expected %d records, built %d"
                          % (N_RECORDS, len(recs)))
@@ -179,31 +186,38 @@ def check(recs, expected: list, table: dict) -> list:
         if got != want:
             fails.append("record %d: got 0x%016x want 0x%016x" % (i, got, want))
     cfxmem = 1 << table["class"]["CFXMEM"]
-    # ADR-0062 D1 扁平不变式：保留区恒 0；低位 cause 与高位位图互斥
-    reserved = (1 << 7) | (0xFF << 8) | (1 << 25) | (0x3F << 26)   # [39]/[47:40]/[57]/[63:58]
-    valid_high = (0x7F) | (0x1FF << 16)                            # [38:32] / [56:48]
-    for i in range(FIRST_FAULT, min(len(recs), len(expected)), 2):
-        cid = recs[i]
-        low = cid & 0xFFFF
-        high = cid >> 32
+    ptwfault = 1 << table["class"]["PTWFAULT"]
+    # `[31:16]` and `[63:32]` are reserved and always 0.
+    idx = FIRST_FAULT
+    for _name, ptw, detail, va in FAULT_CASES:
+        if idx + 1 >= len(recs):
+            break
+        base = idx
+        cid, info = recs[idx], recs[idx + 1]
         if (cid >> 16) & 0xFFFF:
             fails.append("record %d: [31:16] reserved must be 0 (got 0x%04x)"
-                         % (i, (cid >> 16) & 0xFFFF))
-        if high & reserved:
-            fails.append("record %d: reserved high bits must be 0 (got 0x%08x)"
-                         % (i, high & reserved))
-        if low:
-            if low != cfxmem:
-                fails.append("record %d: low cause 0x%04x != CFXMEM" % (i, low))
-            if high:
-                fails.append("record %d: CFXMEM with a non-zero high bitmap" % i)
+                         % (idx, (cid >> 16) & 0xFFFF))
+        if cid >> 32:
+            fails.append("record %d: [63:32] reserved must be 0 (got 0x%08x)"
+                         % (idx, cid >> 32))
+        if ptw:
+            if cid != ptwfault:
+                fails.append("record %d: cause 0x%x != PTWFAULT" % (idx, cid))
+            if idx + 2 < len(recs):
+                det = recs[idx + 2]
+                if det != (1 << table["sub"][detail]):
+                    fails.append("record %d: detail 0x%x != %s one-hot"
+                                 % (idx + 2, det, detail))
+                if det >> 16:
+                    fails.append("record %d: cg8 rc4 [63:16] must be 0" % (idx + 2))
+            idx += 3
         else:
-            if high & ~valid_high:
-                fails.append("record %d: bits outside [32..38]/[48..56] set (0x%08x)"
-                             % (i, high & ~valid_high))
-            if bin(high).count("1") != 1:
-                fails.append("record %d: PTW high bitmap must be one-hot (got 0x%08x)"
-                             % (i, high))
+            if cid != cfxmem:
+                fails.append("record %d: cause 0x%x != CFXMEM" % (idx, cid))
+            idx += 2
+        if info != va:
+            fails.append("record %d: cause_info 0x%x != VA 0x%x"
+                         % (base + 1, info, va))
     return fails
 
 
@@ -228,23 +242,28 @@ def selftest(table: dict) -> int:
               % "; ".join(check(list(expected), expected, table)))
         fails += 1
     else:
-        print("  [PASS] control stream accepted (19 records)")
+        print("  [PASS] control stream accepted (21 records)")
 
-    i_d1 = FIRST_FAULT + 0            # 用例 1 的 cause_id（DGPTRAP）
-    i_d2 = FIRST_FAULT + 2            # 用例 2 的 cause_id（IGPTRAP）
-    i_d3 = FIRST_FAULT + 4            # 用例 3 的 cause_id（CFXMEM，非 PTW）
+    # 故障记录布局：11 base；data PTW 11/12/13、fetch PTW 14/15/16、
+    # data(enable=0) 17/18、fetch(enable=0) 19/20。
+    i_ptw_cause = FIRST_FAULT       # data PTW cause_id
+    i_ptw_info = FIRST_FAULT + 1    # data PTW cause_info
+    i_ptw_detail = FIRST_FAULT + 2  # data PTW cg8 rc4
+    i_fetch_cause = FIRST_FAULT + 3
+    i_off_cause = FIRST_FAULT + 6
 
-    # 位号是绝对位号（DGPTRAP = [52] ⇒ 1 << 52），落位由扁平不变式保证
-    m = list(expected); m[i_d1] &= ~(1 << table["sub"]["DGPTRAP"])
-    report("bitmap bit cleared", m)
-    m = list(expected); m[i_d3] = (m[i_d3] & 0xFFFF) | (1 << table["sub"]["ADWBFAIL"])
-    report("CFXMEM mixed with a high bitmap bit", m)
-    m = list(expected); m[i_d3] = 1 << 33
-    report("wrong PTW bitmap bit", m)
-    m = list(expected); m[i_d3 + 1] = 0x7F1C0000
+    m = list(expected); m[i_ptw_detail] = 0
+    report("detail bit cleared", m)
+    m = list(expected); m[i_ptw_detail] = 1 << 15   # PTWACCERR, not MISSDGP
+    report("wrong detail bit", m)
+    m = list(expected); m[i_ptw_cause] = 1 << table["class"]["CFXMEM"]
+    report("PTW cause replaced by CFXMEM", m)
+    m = list(expected); m[i_ptw_info] = 0x7F1C0000
     report("cause_info is not the address", m)
-    m = list(expected); m[i_d2] |= 1 << 20
+    m = list(expected); m[i_fetch_cause] |= 1 << 20
     report("reserved [31:16] bit set", m)
+    m = list(expected); m[i_off_cause] = 1 << table["class"]["PTWFAULT"]
+    report("enable=0 marked PTWFAULT", m)
     m = list(expected); m[4] = 0xFFFFFFFFFFFFFFFF
     report("ASID mask not applied", m)
     m = list(expected); m[6] = 0x0
@@ -253,11 +272,13 @@ def selftest(table: dict) -> int:
     report("extra record", expected + [0])
     report("stream not 8-byte aligned", None)
 
-    if (table["sub"]["ADWBFAIL"] == 56 and table["sub"]["DGPTRAP"] == 52
-            and table["sub"]["IGPTRAP"] == 48 and table["class"]["CFXMEM"] == 1
-            and "NCFXPERM" not in table["sub"] and "NONPTW" not in table["sub"]):
-        print("  [PASS] bit table parsed live (CFXMEM=1<<1, IGPTRAP=[48], "
-              "DGPTRAP=[52], ADWBFAIL=[56]; [39]/[57] deleted) + spec §3.6 cross-check")
+    if (table["sub"]["PTWACCERR"] == 15 and table["sub"]["MISSDGP"] == 4
+            and table["sub"]["MISSIGP"] == 0
+            and table["sub"]["NUPERM"] == 8
+            and table["class"]["CFXMEM"] == 1
+            and table["class"]["PTWFAULT"] == 15):
+        print("  [PASS] bit table parsed live (PTWFAULT=1<<15, MISSIGP=0, "
+              "MISSDGP=4, NUPERM=8, PTWACCERR=15) + spec §4.5 cross-check")
     else:
         print("  [FAIL] parsed bit table != the contract's values")
         fails += 1
