@@ -1,9 +1,9 @@
 /* kaiwu-vast.lds — DADAO-v5 Kaiwu-Vast ELF link script (TESTCASES-091t).
  *
  * Geometry comes from contracts/machine.yaml + tests/ee-vast/runtime.yaml
- * (profile `vast`):
- *   RAM : 0x0000_0000_0000 .. 0x7fff_ffff  (2 GiB, rwx; VA=PA identity, PTW on)
- *   ROM : 0xffff_ffc0_0000 .. 0xffff_ffff_ffff (4 MiB, rx)
+ * (profile `vast`, m20-spec-003):
+ *   RAM : 0x0000_0000_0000 .. 0x3fff_ffff  (1 GiB, rwx; VA=PA identity, PTW on)
+ *   ROM : 0xffff_ffff_0000 .. 0xffff_ffff_ffff (64 KiB, rx)
  *
  * Layout:
  *   * .text.start (minimal_crt0 `_start`) is linked at the profile entry
@@ -16,8 +16,8 @@ ENTRY(_start)
 
 MEMORY
 {
-  RAM (rwx) : ORIGIN = 0x000000000000, LENGTH = 0x80000000
-  ROM (rx)  : ORIGIN = 0xffffffc00000, LENGTH = 0x400000
+  RAM (rwx) : ORIGIN = 0x000000000000, LENGTH = 0x40000000
+  ROM (rx)  : ORIGIN = 0xffffffff0000, LENGTH = 0x10000
 }
 
 PHDRS
@@ -28,9 +28,9 @@ PHDRS
   rom   PT_LOAD;
 }
 
-__stack_top = 0x7fff0000;
-__exit_block = 0x7ffd0000;
-__heap_end = 0x7ffef000;
+__stack_top = 0x3fff0000;
+__exit_block = 0x3ffd0000;
+__heap_end = 0x3ffef000;
 
 SECTIONS
 {
@@ -75,6 +75,6 @@ SECTIONS
   ASSERT(_start == ORIGIN(RAM) + 0x100000,
          "vast: _start must be the profile entry (RAM + 1 MiB)")
   ASSERT(SIZEOF(.text) + SIZEOF(.rodata) + SIZEOF(.data) + SIZEOF(.bss)
-         <= LENGTH(RAM), "RAM sections exceed 2 GiB")
-  ASSERT(SIZEOF(.rom) <= LENGTH(ROM), "ROM section exceeds 4 MiB")
+         <= LENGTH(RAM), "RAM sections exceed 1 GiB")
+  ASSERT(SIZEOF(.rom) <= LENGTH(ROM), "ROM section exceeds 64 KiB")
 }

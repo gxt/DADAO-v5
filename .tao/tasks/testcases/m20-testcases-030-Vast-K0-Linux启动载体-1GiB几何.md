@@ -6,7 +6,7 @@
 **可并行分片**：否（同改 `tests/ee-vast/**` + `tools/testcases/arch/` + `tools/qemu/`，与 028/029 同 `tests/`+`tools/` 目录须串行）
 **预估**：2–4 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地（主控机；`k0_boot_probe` 需 `make install-host` 工具链 + `make build-bootrom` 产物 + qemu）
 
 ## 背景
@@ -47,14 +47,59 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：运行期证据目录内 `run.sh --inject` 全 PASS（常规 20 项 + 注入 8 项，rc=0）；`check-tests-index` rc=0（509 条，旧几何残留 0）；`check-interface` 89/89 rc=0；`k0_boot_probe` 99/99 rc=0；`check_boot_contract` rc=0。
+**修改文件**：`tests/ee-vast/kernel_vast.lds`、`tests/ee-vast/smon_k0_vast.S`、`tools/qemu/k0_boot_probe.py`、`tools/testcases/arch/min_rom_probe_integ046t.py`；任务书本身。
 **验收结果**：
+1. `kernel_vast.lds`：RAM LENGTH `0x4000_0000`、ROM `0xffff_ffff_0000`+`0x10000`、`__stack_top/__exit_block/__heap_end = 0x3fff_0000/0x3ffd_0000/0x3ffef000`（heap=sp-0x1000 现场核对）。
+2. `check-tests-index` 4 条旧几何（RAM/ROM ORIGIN/ROM len/heap）清零；`check-interface` 的 `lds[vast] profile geometry` 由 FAIL 转 PASS。
+3. `k0_boot_probe`：boot info `ram_size=0x40000000` 现场读数；PTE[4096]/PTBR=0/PTW=1、三阶段顺序 power<hmon<smon<kernel 全过。
+4. 注入：`kernel_vast.lds` RAM LENGTH→`0x8000_0000` ⇒ check-tests-index rc=1、`cp`+md5 还原 rc=0；`k0_boot_probe` `TABLE_OFF`→`0` ⇒ rc=1（no entry type 1）、还原 rc=0。
+5. 表解码：BootROM 镜像 `@0xE000` magic/count=`0x44424f54/2`，type1/2 `e_entry=base+0x2000`；`min_rom_probe_integ046t` 5 个表相关负例 rc=0。
 **新发现/坑**：
+- **越界披露（必要适配）**：`smon_k0_vast.S` 原按 64 KiB pmem 清零+DMA；`m20-qemu-004`/`spec/Kaiwu §1.1` 的 cfx_pmem SRAM 仅 8 KiB（原载体在 `0x2140` 触发 CFXMEM，`k0_boot_probe` 必红，即 `m20-testcases-028` 遗留③）。改为 8 KiB 分块：清零 `18*448+128=8192`，8×8 KiB DMA 写 PA `[0,0x10000)`，PTE 经 8 B DMA 落 PA `0x8000`；其余语义未动。
+- `k0_boot_probe` 的 `CFX02 M2 INTRMASK` 断言自 `ADR-0061`（`m18-qemu-005` 删 dump 的 `INTRMASK`、改单 per-hart `GIM`）起永假；本件删死解析/死断言，保留同源 `GIM` 断言。
+- `smon_k0_vast.S` 的 `.ifndef RAM_SIZE` 字面量是**死回退**（`machine-vast.inc` 已定义 `RAM_SIZE=0x40000000`）；反汇编 0xB0 处仍 `set.zw rd7, wp1, 0x4000`，故「改该字面量」不可作注入 FAIL 路径，改用旧表偏移注入。
+- `min_rom_probe_integ046t` 仍有 4 个**既有失效**正例（body 以 cfx_hmon 运行、hmon 不再设 cfx_umon/cfx_smon 向量，`m16-testcases-017` 起），且该探针不在任何门控；本件只做表偏移迁移（12/16，表相关全过）。
+- **范围项 2/3 零 diff 登记**：`hmon_k0_vast.{S,lds}` 无 RAM/ROM 几何常量（链接 ORIGIN=`0x0fff_0000_0000` 入口 `base+0`、LENGTH 64 KiB；「入口 base+0 vs +0x2000」属待裁定 1，未动）；`probe_kernel_k0_vast.{S,lds}` KVA `0x0200_0010_0000` 不变，`EXP_RAM_BASE/EXP_RAM_SIZE/PT_VA/PTE_INDEX/EXIT_BLOCK_*` 全经 `--defsym` 由 `k0_boot_probe.py` 从 `contracts/linux-boot.yaml`（已 `ram_size=0x40000000`）派生，源码零硬编码几何 ⇒ 均无需改、`git diff` 零输出。
 **遗留问题**：
+- **K0 固件链接入口选择未定**（`base+0` vs `base+0x2000`，用户未裁定），本件未动 `hmon_k0_vast.lds`/`smon_k0_vast.lds`，保持现状 `base+0`。
+- `make check-linux-k0` 无法整跑：`143/146`，仅 K12×3 红，原文 `apply-series: refusing to write the shared source tree … a task may not write it`（单写者护栏、环境性）；K8 实测 PASS（两次 sha256 相同，交付 initramfs 无既有不一致）。等价 K0 腿 = `check_boot_contract` rc=0 + `k0_boot_probe` rc=0。
+- 4 个既有失效正例与 `hmon_vast.S` 的 K1 载体现代化非本件范围，建议另立。
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
 
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| smon 分块循环用 `add.o` 以 rd 为目的操作数（orrr 要求 rb 目的） | ✅已修 | 目的改 `rb6`（含 `rb2rd` 取 PA），计数器用 `rd12`（`smon_dma_wait` 只清 rd2/rd6/rd7） | 重新汇编 rc=0；`k0_boot_probe --only main --only raw` 72/72 |
+| `k0_boot_probe._elf_entry` 只改循环基址不改 header count 偏移 ⇒ 读到垃圾 count（首次报 no entry type 2） | ✅已修 | `count = be16(img, TABLE_OFF + 6)` | `k0_boot_probe` 99/99 rc=0 |
+| `min_rom_probe` 的 `_bad_table_magic`/boot magic 仍写镜像偏移 0/8 | ✅已修 | 改 `TABLE_OFF` / `TABLE_OFF+8`；`patch_trap_magic` 扫描段改 `[0,...)` | 5 个表相关负例各 rc=0（B1/B2/B3/B4/B5） |
+| `POWER_OFF = BOOTROM_SIZE - POWER_WINDOW` 在 64 KiB 下虽等于 0，但语义是旧「末 64 KiB」 | ✅已修 | 显式 `POWER_OFF = 0` 并改 docstring；全镜像仅 power 有 `trap cfx_hmon` | 负例 `hmon_magic_mismatch` rc=0xB7 |
+| smon 64 KiB pmem staging 与 8 KiB SRAM 冲突（CFXMEM @0x2140） | ✅已修（越界披露） | 清零改 8 KiB、8×8 KiB DMA、PTE 8 B DMA | `k0_boot_probe` main/raw/负例全绿 |
+| `CFX02 M2 INTRMASK` 自 ADR-0061 起为死断言（dump 无该字段） | ✅已修 | 删死 regex/断言，保留同源 `GIM` | `--only main` 36/36 |
+| `smon_k0_vast.S` 的 `RAM_SIZE` 字面量为死回退（include 已定义） | ❌不修（保持任务书要求的值） | 仅改字面量 `0x80000000→0x40000000`（行为由 include 决定） | 反汇编确认 `set.zw rd7, wp1, 0x4000`；据此注入改用旧表偏移 |
+| `min_rom_probe_integ046t` 4 个正例（body cfxcode/向量）既有失效 | ⏸延后 | 未改（m16-testcases-017 起 hmon 直跳 ENTRY；非本件范围、探针未接门控） | 12/16；表相关全过；已在完成区登记 |
+| `check-linux-k0` 整跑 | ⏸延后（环境） | 未改；K12 单写者护栏、K8 交付 initramfs 既有不一致 | `check_boot_contract` rc=0 + `k0_boot_probe` rc=0 |
+
+自审判决：所有可修 finding 已修；延后项均附原因与归属，无未修阻断项 ⇒ 状态 `待验收`。
+
 #### 第 1 轮 reviewer 验收
+
+**重跑（仓库根、相对路径，全部本人执行）**
+- `make check-tests-index` → rc=0：`条目计数（现场派生）…total=509`、`地址扫描: 965 个文本文件，旧几何残留 0`、`结果: PASS（509 条…）`。
+- `make check-interface` → rc=0：`总计: 89 项 | PASS: 89 | FAIL: 0 | MANUAL: 0`。
+- `python3 tools/qemu/k0_boot_probe.py`（两轮）→ rc=0：`result: 99 passed, 0 failed`；`PASS main/raw: boot info ram_size 0x40000000`。actual 侧 `got = last.get("rd9")` 来自 qemu `-d cpu` 日志现场解析（`expect()` 仅 exp==got 才打 PASS），期望侧来自 `contracts/linux-boot.yaml` ⇒ 现场读数、非写死。
+- 表偏移真被读取：`_elf_entry` 用 `be16(img, TABLE_OFF+6)` 取 count、`TABLE_OFF+16+i*32` 取表项；镜像实测 `@0xE000 magic=0x44424f54 count=1/2 e_entry=0xfff00002000 / 0xbff00002000`（=base+0x2000）。
+- `python3 tools/testcases/arch/min_rom_probe_integ046t.py` → rc=1、`12/16 passed`，4 个 FAIL = chain_basic / vectors / power_bootrom_read / ptw_state。基线对照：取 HEAD 版、**只**施加任务允许的表偏移 `0xE000` 与 power 段偏移 `0` 迁移后复跑 → 同 `12/16`、**同样这 4 项** ⇒ 既有失效，非本件引入（表相关 5 负例全过）。
+- 证据脚本：仓库根执行**运行期证据目录内的 `run.sh`** → rc=0（常规 record 20 项 + 内嵌 python 子断言 6 项全 PASS）；`run.sh --inject` → rc=0（+8 项 G1–G8：注入先断言文件真被改、`VIOLATION` 打红、`cp`+md5 还原前后相等）。逐项有可达 FAIL，无恒真/两支同果。
+- 独立注入①（几何）：`kernel_vast.lds` RAM LENGTH→`0x80000000` ⇒ `make check-tests-index` rc=2（`VIOLATION: LDS … RAM LENGTH 0x80000000 != profile vast ram_size 0x40000000`）；`cp` 还原 md5 `22272d77…` 相等 ⇒ rc=0。
+- 独立注入②（smon 分块必要性）：清零计数 `18`→`146`（原 64 KiB 写法）⇒ `k0_boot_probe --only main` rc=1（`guest exit code … got 0xe1`、boot info 字段全错）；`cp` 还原 md5 `717ab517…` 相等 ⇒ 复跑 99/99 rc=0。spec/Kaiwu：cfx_pmem SRAM **8 KiB**、越界 ⇒ CFXMEM ⇒ 分块为必要适配，非掩盖。
+- 分块正确性（读码）：清零 `18*448+128=8192` B 恰为 8 KiB；8×`0x2000` DMA 覆盖 PA `[0,0x10000)`；PTE 经 8 B DMA 落 `PTE_INDEX*8=0x8000` 再读回比对；`smon_dma_wait` 只用 rd2/rd6/rd7，计数器 rd12 与 rb5/rb6 不受影响；`page table non-zero words == 1` 断言过。
+- 几何：`kernel_vast.lds` RAM `LENGTH 0x40000000`、ROM `0xffffffff0000+0x10000`、`__stack_top/__exit_block/__heap_end = 0x3fff0000/0x3ffd0000/0x3ffef000`（A5 现场算 `sp-0x1000=0x3ffef000`；三者互不重叠且均 <1 GiB）。
+- `make check-linux-k0` → rc=2、`143/146`，仅 K12×3 红，原文 `apply-series: refusing to write the shared source tree … a task may not write it`（单写者护栏、环境性，与完成区披露一致）；等价腿 `check_boot_contract` rc=0 + `k0_boot_probe` rc=0。
+- 约束核验：`git status -uall` = 4 源码 + 任务书；`hmon_k0_vast.lds`/`smon_k0_vast.lds`（入口 `base+0`）与 `hmon`/`probe_kernel` 零 diff ⇒ 待裁定 1 未动；完成区 21 行、任务书无运行期路径；审阅前后 md5 快照 `md5sum -c` 全 OK，注入无残留。
+
+**非阻断 finding（文档级，交 architect 收尾改）**：① 遗留段称「K8 交付 initramfs 与二次生成既有不一致」，本轮实测 K8 PASS（两次 sha256 相同），红的只有 K12×3；② 范围项 2/3 的 hmon/probe「无需改则登记依据」未在完成区落一行。
+
+**判决：Accepted**（验收命令块在本轮重跑下全过、约束无违反；`check-linux-k0` 整跑红为已披露的单写者护栏环境项，其等价腿全绿）。

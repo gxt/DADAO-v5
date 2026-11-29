@@ -15,7 +15,7 @@ implementation:
     address/size.
 
 Layout driven here:
-  * 4 MiB `bootrom-image` (Vast) at BOOTROM_BASE; no `-bios`;
+  * 64 KiB `bootrom-image` (Vast) at BOOTROM_BASE; no `-bios`;
   * `-kernel` supplies the **test body** at `kernel_base` (0x10_0000,
     `kernel_reserved=0`): hmon programs `cfx_umon.hypv.excp_vector = ENTRY`
     and traps there, so the body must exist or the chain ends in UNDI
@@ -82,8 +82,11 @@ HDR_COUNT = 2
 BOOT_MAGIC = 0x30001
 HDR_WORD = (HDR_MAGIC << 32) | (HDR_VERSION << 16) | HDR_COUNT
 COUNT = 2
+# 64 KiB BootROM (m20-spec-003): the image index table sits at 0xE000 (the
+# step5 builder's TABLE_OFF) and the power flat segment is at image offset 0.
+TABLE_OFF = 0xE000
 POWER_WINDOW = 0x10000
-POWER_OFF = BOOTROM_SIZE - POWER_WINDOW
+POWER_OFF = 0
 POWER_WIN = (RESET_PC, POWER_WINDOW)
 BODY_WIN = (ENTRY, IMAGE_WINDOW)
 
@@ -125,7 +128,7 @@ def put64(b, o, v):
 
 def table_entry(img, typ):
     for i in range(COUNT):
-        off = 16 + i * 32
+        off = TABLE_OFF + 16 + i * 32
         if be32(img, off) == typ:
             return off
     raise AssertionError("entry type %d missing" % typ)
@@ -150,11 +153,11 @@ def first_load_phdr(img, entry_off):
 
 
 def patch_trap_magic(img, magic):
-    """Patch the `trap cfx_hmon, <imm>` word in the power 64 KiB tail.
+    """Patch the `trap cfx_hmon, <imm>` word in the power flat segment.
 
-    The power flat segment lives at [BOOTROM_SIZE - 0x10000, BOOTROM_SIZE)
-    (`build_step5_bootrom.py`); a 256 KiB scan window would miss it
-    (task book E5).
+    The power flat segment now starts at image offset 0 (the 64 KiB BootROM,
+    m20-spec-003); the scan window is the whole image but only the power stage
+    carries a `trap cfx_hmon` (hmon's handoff traps target cfx_smon/cfx_umon).
     """
     for off in range(POWER_OFF, BOOTROM_SIZE - 3, 4):
         w = be32(img, off)
@@ -484,7 +487,7 @@ def _no_poison():
 @case("bad_table_magic", "header magic corrupted => 0xB1")
 def _bad_table_magic():
     def p(img):
-        img[0] ^= 0xFF
+        img[TABLE_OFF] ^= 0xFF
     rc, _, _ = run(load_negative(p), dump=False)
     return rc == E_B1, "rc=%r expected 0x%02x" % (rc, E_B1)
 
@@ -546,7 +549,7 @@ def _smon_not_required():
 @case("hmon_magic_mismatch", "power hands a different boot magic => hmon 0xB7")
 def _magic_mismatch():
     def p(img):
-        struct.pack_into(">I", img, 8, 0x30002)
+        struct.pack_into(">I", img, TABLE_OFF + 8, 0x30002)
         patch_trap_magic(img, 0x30002)
     rc, _, _ = run(load_negative(p), dump=False)
     return rc == E_B7, "rc=%r expected 0x%02x" % (rc, E_B7)

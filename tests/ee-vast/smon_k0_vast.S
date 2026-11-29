@@ -11,10 +11,11 @@
 @@   2. DMA-read the host-written boot info (PA 0x1_0000, 0x60 bytes) into the
 @@      cfx_pmem staging page and validate it read-only; a bad field exits with
 @@      its fixed code and never escapes;
-@@   3. clear the 64 KiB staging page, write ONE 512 MiB superpage PTE mapping
-@@      VA [0x0200_0000_0000, +512 MiB) -> PA [0, 512 MiB) at L1 index
+@@   3. clear the 8 KiB cfx_pmem staging page, write ONE 512 MiB superpage PTE
+@@      mapping VA [0x0200_0000_0000, +512 MiB) -> PA [0, 512 MiB) at L1 index
 @@      VA[41:29] = 4096 (the kernel-window base segment; every other entry
-@@      stays zero) and DMA the whole page to PA 0;
+@@      stays zero) and DMA the page to PA 0 in 8 KiB chunks (cfx_pmem SRAM is
+@@      8 KiB, spec/Kaiwu §1.1; a 64 KiB transfer would be rejected);
 @@   4. read the PTE back through the DMA, invalidate the TLB, set PTBR = 0 and
 @@      ptw_enable = 1, then read both back;
 @@   5. load rb16 = kernel_base (VA), rb17 = boot info VA, rb3 = 0;
@@ -33,8 +34,8 @@
 @@ with the page-table page's non-zero entry count).
 @@
 @@ Boot info is read-only here: no store ever targets the boot info page, and
-@@ the only DMA destination is PA 0 (page table), so the host-written page
-@@ survives the handover (probe: boot info page tail non-zero count == 0).
+@@ every DMA destination lies in the page table page [PA 0, PA 0x10000), so the
+@@ host-written page survives the handover (probe: tail non-zero count == 0).
 @@
 @@ Failure codes (task §7; identical in this source and
 @@ tools/qemu/k0_boot_probe.py):
@@ -63,7 +64,7 @@
 	.equ	RAM_BASE_VA, 0x20000000000
 	.endif
 	.ifndef	RAM_SIZE
-	.equ	RAM_SIZE, 0x80000000
+	.equ	RAM_SIZE, 0x40000000
 	.endif
 	.ifndef	PAGE_SHIFT
 	.equ	PAGE_SHIFT, 16
@@ -175,9 +176,11 @@ _start:
 	cmp.uo	rd2, rd6, rd7
 	br.nz	{rd2}?, [rb0, smon_exit_c4]
 
-	@@ --- 3. clear the 64 KiB cfx_pmem staging page (page table = zeros) ---
+	@@ --- 3. clear the 8 KiB cfx_pmem staging page (page table = zeros) ---
 	@@ The store set is rd8-rd63, so every one of them must read as zero here
-	@@ (rd6/rd7 hold the clear counter and are outside the set).
+	@@ (rd6/rd7 hold the clear counter and are outside the set).  18*448 +
+	@@ 16*8 = 8192 = the 8 KiB cfx_pmem SRAM (spec/Kaiwu §1.1); a 64 KiB
+	@@ branch and 64 KiB DMA are illegal on this profile.
 	set.rd	rd8, 0
 	set.rd	rd9, 0
 	set.rd	rd10, 0
@@ -235,7 +238,7 @@ _start:
 	set.rd	rd62, 0
 	set.rd	rd63, 0
 	set.rb rb3, PMEM_BASE
-	set.rd	rd6, 146
+	set.rd	rd6, 18
 smon_clear:
 	stm.o	{rd8:rd63}, [rb3, rd0]
 	add.si	rb3, 448
@@ -243,24 +246,42 @@ smon_clear:
 	br.nz	{rd6}?, [rb0, smon_clear]
 	stm.o	{rd8:rd23}, [rb3, rd0]
 
-	@@ --- 4. one superpage PTE at L1 index PTE_INDEX, page stays zero ---
-	@@ PTE bits (spec/DADAO-12 §2.2.3): HSJU = H|S (0xC), PPN[55:29] = PA(0)>>29,
-	@@ SPF = 0xFF, R=W=X=G=A=D=SP=P = 0xEF.
-	set.rb rb3, PMEM_BASE
-	set.rd	rd6, PTE_INDEX * 8
-	add.o	rb4, rb3, rd6
-	set.rd	rd6, PTE_VALUE
-	st.o	rd6, [rb4, 0]
-
-	@@ --- 5. DMA the page table page to PA 0 and read the PTE back ---
-	set.rb rb5, PMEM_BASE
-	rb2rd	rd9, rb5, 1
-	cfx2rc	cfx_pmem, cg15, rc0, rd9	@@ dma_src = pmem SRAM
-	set.rd	rd9, 0x0
-	cfx2rc	cfx_pmem, cg15, rc1, rd9	@@ dma_dst = PA 0
-	set.rd	rd9, 0x10000
-	cfx2rc	cfx_pmem, cg15, rc2, rd9	@@ 64 KiB
+	@@ --- 4. DMA the (zeroed) staging page to PA 0 in 8 KiB chunks ---
+	@@ cfx_pmem SRAM is 8 KiB (spec/Kaiwu §1.1), so the 64 KiB page table page
+	@@ is staged one chunk at a time; the staging page is zero, so every chunk
+	@@ writes zeros and the page table stays all-zero except the PTE below.
+	set.rb	rb5, PMEM_BASE
+	set.zw	rb6, wp0, 0			@@ PA destination offset
+	set.rd	rd12, 8				@@ 8 chunks of 8 KiB
+smon_pt_chunk:
+	rb2rd	rd7, rb5, 1
+	cfx2rc	cfx_pmem, cg15, rc0, rd7	@@ dma_src = pmem SRAM
+	rb2rd	rd9, rb6, 1
+	cfx2rc	cfx_pmem, cg15, rc1, rd9	@@ dma_dst = PA offset
+	set.rd	rd9, 0x2000
+	cfx2rc	cfx_pmem, cg15, rc2, rd9	@@ 8 KiB
 	set.rd	rd9, 0x1			@@ START, DIR=0 (cfx -> PA)
+	cfx2rc	cfx_pmem, cg15, rc3, rd9
+	call	[rb0, smon_dma_wait]
+	set.rd	rd9, 0x2000
+	add.o	rb6, rb6, rd9
+	add.si	rd12, -1
+	br.nz	{rd12}?, [rb0, smon_pt_chunk]
+
+	@@ --- 5. one superpage PTE at L1 index PTE_INDEX, then read it back ---
+	@@ PTE bits (spec/DADAO-12 §2.2.3): HSJU = H|S (0xC), PPN[55:29] = PA(0)>>29,
+	@@ SPF = 0xFF, R=W=X=G=A=D=SP=P = 0xEF.  The staging page holds zeros, so
+	@@ only the 8-byte PTE is written into PA at PTE_INDEX*8.
+	set.rb rb3, PMEM_BASE
+	set.rd	rd6, PTE_VALUE
+	st.o	rd6, [rb3, 0]
+	rb2rd	rd7, rb3, 1
+	cfx2rc	cfx_pmem, cg15, rc0, rd7	@@ dma_src = pmem SRAM
+	set.rd	rd9, PTE_INDEX * 8
+	cfx2rc	cfx_pmem, cg15, rc1, rd9	@@ dma_dst = PA 0x8000
+	set.rd	rd9, 0x8
+	cfx2rc	cfx_pmem, cg15, rc2, rd9
+	set.rd	rd9, 0x1			@@ START, DIR=0
 	cfx2rc	cfx_pmem, cg15, rc3, rd9
 	call	[rb0, smon_dma_wait]
 

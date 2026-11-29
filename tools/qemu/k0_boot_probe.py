@@ -56,6 +56,8 @@ import yaml  # noqa: E402
 
 CONTRACT = os.path.join(_REPO, "contracts", "linux-boot.yaml")
 K0_DIR = os.path.join(_REPO, "tests", "ee-vast")
+# 64 KiB BootROM image index table offset (m20-spec-003 / build_step5_bootrom).
+TABLE_OFF = 0xE000
 STEP5_DIR = os.path.join(_REPO, "tests", "ee-vast")
 BUILD_STEP5 = os.path.join(_REPO, "tools", "testcases", "arch",
                            "build_step5_bootrom.py")
@@ -379,9 +381,9 @@ def _elf_entry(bootrom, typ):
     with open(bootrom, "rb") as fh:
         img = fh.read()
     off = None
-    count = be16(img, 6)
+    count = be16(img, TABLE_OFF + 6)
     for i in range(count):
-        base = 16 + i * 32
+        base = TABLE_OFF + 16 + i * 32
         if be32(img, base) == typ:
             off = be64(img, base + 8)
     if off is None:
@@ -446,13 +448,6 @@ def parse_blocks(path):
                 blk["trapn:%s" % cfx] = int(m.group(4), 16)
                 blk["escn:%s" % cfx] = int(m.group(7), 16)
                 blk["gim:%s" % cfx] = int(m.group(9), 16)
-            m = re.search(r"^CFX([0-9a-f]{2}) M(\d) SWMODE:([0-9a-f]+) "
-                          r"VEC:([0-9a-f]+) TRAPMASK:([0-9a-f]+) "
-                          r"MEMMASK:([0-9a-f]+) REGMASK:([0-9a-f]+) "
-                          r"EXEMASK:([0-9a-f]+) INTRMASK:([0-9a-f]+)", ln)
-            if m:
-                blk["intrmask:%s:%s" % (m.group(1), m.group(2))] = \
-                    int(m.group(9), 16)
         blocks.append(blk)
     return blocks
 
@@ -487,10 +482,11 @@ def check_positive(tag, rc, blocks, err, bootrom, kernel_size):
     expect("%s: CFXCODE (smon)" % tag, 2, last.get("cfxcode", -1))
     expect("%s: PTBR" % tag, 0, last.get("ptbr", -1))
     expect("%s: PTW_ENABLE" % tag, 1, last.get("ptw", -1))
+    # ADR-0061 (m18-qemu-005): the async mask is one per-hart value dumped as
+    # GIM; the old per-mode `INTRMASK` dump line was removed, so GIM is the
+    # single source for this assertion.
     expect("%s: CFX02 GIM (async mask)" % tag, ABI["async_mask"],
            last.get("gim:02", -1))
-    expect("%s: CFX02 M2 INTRMASK" % tag, ABI["async_mask"],
-           last.get("intrmask:02:2", -1))
 
     # 1c: boot info fields, in the §6.3.3 order of the probe register map.
     fields = [
