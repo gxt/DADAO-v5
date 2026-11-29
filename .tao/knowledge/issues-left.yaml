@@ -297,20 +297,6 @@
     `DADAO-12`/`DADAO-22`/`Kaiwu`/`IDL-ISA` 变更记录内旧模型条目按「历史记录不改」保留，另需 architect 决定是否补一条互斥说明。
     【M20-11-29 复核：①已解决（idl/SimRISC-11.idl:10-14 与 spec/SimRISC-11 渲染块已是 imms18=0 新模型）；②仍在——docs/DDLN/C-资源管理/DD-C009-资源管理--外部设备.md:66「两层掩码」、:68「编号小的先处理」与
     DD-C008:83「不按源编号串行、不做低编号优先」矛盾；③待 architect 定是否补互斥说明。建议落点：改 DD-C009 两行】'
-- id: ISS-left-015
-  scope:
-  - qemu
-  - testcases
-  milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
-  title: '[原 ISS-536] 【P2】**回归**：`check-tset-libc-smoke` 单例 `regression/pthread_cond_wait-cancel_ignored`
-    稳定红——`exit=1 … did not act on cancellation`；`TESTCASES-104t` 基线记为 `qemu_status:
-    pass, exit=0`。复现：`m18-qemu-001` 3/3 + reviewer 独立 1 次 + 换修前 `a_cas` 的 musl 同样红（共
-    5 次）；`qemu-dadao` md5 前后同为 `7dcf3811`、本任务未改 QEMU 补丁 ⇒ 非窄 CAS / 非本任务引入。待定位归属（QEMU
-    取消/信号路径 vs musl 侧 vs 测试自身），定位后修并补可达 FAIL。 【M20-11-29 复核：仍红且已立 m20-linux-003（pthread
-    cancellation 回归定位，派单 2026-11-29 13:16）承接，无代码修复。建议落点：该任务】'
 - id: ISS-left-016
   scope:
   - linux

@@ -804,3 +804,18 @@
     两档均 FAIL（`[292/340] FAIL`，exit 1），`m20-qemu-003` 已证为**基线子集**（未修 shared qemu 同样失败），与信号帧无关。归因指向
     libc.so 动态链接构建（`TESTCASES-104t` 记过同类）。处置：先定位是 brk 语义（qemu/user-mode 的 brk 上限）还是动态装载布局，再决定修或登记
     KNOWN-RED；在定位前 dynamic 档门控按「基线子集」口径读。
+- id: ISS-m20-039
+  scope:
+  - qemu
+  - testcases
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-003 定位 + m20-qemu-003 修复：QEMU user 信号帧对齐四组 uapi（sigcontext
+    2080 B、rb[0] 载 pc）；共享树 replay+重建+install-host 后 `check-tset-libc-smoke` rc=0
+  title: '[原 ISS-left-015] [原 ISS-536] 【P2】**回归**：`check-tset-libc-smoke` 单例 `regression/pthread_cond_wait-cancel_ignored`
+    稳定红——`exit=1 … did not act on cancellation`；`TESTCASES-104t` 基线记为 `qemu_status:
+    pass, exit=0`。复现：`m18-qemu-001` 3/3 + reviewer 独立 1 次 + 换修前 `a_cas` 的 musl 同样红（共
+    5 次）；`qemu-dadao` md5 前后同为 `7dcf3811`、本任务未改 QEMU 补丁 ⇒ 非窄 CAS / 非本任务引入。待定位归属（QEMU
+    取消/信号路径 vs musl 侧 vs 测试自身），定位后修并补可达 FAIL。 【M20-11-29 复核：仍红且已立 m20-linux-003（pthread
+    cancellation 回归定位，派单 2026-11-29 13:16）承接，无代码修复。建议落点：该任务】'
