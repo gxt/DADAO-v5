@@ -1,12 +1,17 @@
 @@ smon.S — DADAO-v5 step5 smon stage (INTEG-046t; ADR-0043 D5/D10/D11)
 @@
-@@ Linked at the smon SRAM base 0x0bff_0000_0000 (64 KiB) and entered by
-@@ `trap cfx_smon, <boot_magic>` from hmon.  It:
+@@ Linked at the smon SRAM code window 0x0bff_0000_2000 (64 KiB mode SRAM;
+@@ spec/Kaiwu §1.1: SIGNATURE +0x1000, code +0x2000..+0xBFFF, stack
+@@ +0xC000..+0xFFFF with SP = base+0x10000) and entered by
+@@ `trap cfx_smon, <boot_magic>` from hmon.  This carrier is kept buildable but
+@@ is not entered by the step5 test path (user ruling 2026-11-02).  It:
 @@   1. checks the trap cause (CFXTRAP + boot magic 0x30001), else exits 0xB8;
-@@   2. builds the first page table in cfx_pmem SRAM (64 KiB zero page, four
-@@      PTEs at offset 0) and copies it to PA 0 with the cg15 DMA: PTBR=0,
-@@      four 512 MiB superpages at L1 index 0-3 mapping
-@@      VA [0, 2 GiB) -> PA [0, 2 GiB) (ADR-0043 D10);
+@@   2. builds the first page table in cfx_pmem SRAM (four PTEs at offset 0)
+@@      and copies it to PA 0 with the cg15 DMA: PTBR=0, four 512 MiB
+@@      superpages at L1 index 0-3 mapping VA [0, 2 GiB) -> PA [0, 2 GiB)
+@@      (ADR-0043 D10).  NOTE: the clear/copy still spans the pre-M20 64 KiB
+@@      pmem SRAM; the M20 geometry shrinks pmem SRAM to 8 KiB, so the K0/smon
+@@      route needs a chunked rewrite (out of this task's step5 scope);
 @@   3. enables PTW and checks VA->PA in both data directions with DMA;
 @@   4. reads the power BootROM header at its fixed address (hmon opened only
 @@      cfx_power supv cfxmem bit2 for this; the power delegation stays closed);
@@ -37,7 +42,7 @@
 	.text
 	.globl	_start
 _start:
-	set.rb rb1, 0x00000bff0000fff0	@@ smon rbsp
+	set.rb rb1, SMON_BASE + 0x10000	@@ smon rbsp (stack top)
 
 	@@ --- 1. trap cause / magic check (CFXTRAP = 1<<0, magic 0x30001) ---
 	cfx2rd	cfx_smon, cg4, rc4, rd6		@@ excp_cause_id（新布局 cg4 rc4）
@@ -62,12 +67,14 @@ smon_clear:
 	br.nz	{rd6}?, [rb0, smon_clear]
 	stm.o	{rd8:rd23}, [rb3, rd0]
 
-	@@ --- 2a2. read the power BootROM header at its fixed address (R6) ---
+	@@ --- 2a2. read the image index table header at its fixed offset ---
 	@@ Source cfx2/supv; requires cfx_power.supv.cfxmem bit2 = 0 (hmon).
+	@@ The table sits at BootROM offset 0xe000 (m20-chipyard-004 layout), not
+	@@ at the ROM base (which now holds the power reset vector).
 	@@ rd20 is cleared first so a rejected read fails visibly, and it is read
 	@@ after the SRAM clear because the clear loop uses rd8-rd63 as zeros.
 	set.rd rd20, 0x0000000000000000
-	set.rb rb4, BOOTROM_BASE
+	set.rb rb4, BOOTROM_BASE + 0xe000
 	ld.o	rd20, [rb4, 0]
 
 	@@ --- 2b. four L1 PTEs at SRAM offset 0 (L1 index 0-3) ---
@@ -165,7 +172,7 @@ smon_clear:
 	rd2rd	rd4, rd7, 1
 
 	@@ --- 3e. markers: smon SRAM 0x0e00 -> RAM PA 0x10010 via VA ---
-	set.rb rb4, 0x00000bff00000e00
+	set.rb rb4, SMON_BASE + 0xbe00	@@ scratch (not the header/DUMP area)
 	set.rd rd6, 0x00000000534d4f4e	@@ "SMON"
 	st.o	rd6, [rb4, 0]
 	ld.o	rd6, [rb4, 0]
@@ -270,8 +277,8 @@ smon_exit_b8:
 	set.rd rd1, 0x00000000000000b8
 
 smon_exit:
-	@@ SYS_EXIT block in smon SRAM (0x0bff_0000_0ff0).
-	set.rb rb16, 0x00000bff00000ff0
+	@@ SYS_EXIT block in smon SRAM scratch (+0xBE40).
+	set.rb rb16, SMON_BASE + 0xbe40
 	set.rd rd16, 0x0000000000020026
 	st.o	rd16, [rb16, 0]
 	st.o	rd1, [rb16, 8]

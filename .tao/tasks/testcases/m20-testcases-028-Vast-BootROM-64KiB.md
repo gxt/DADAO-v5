@@ -6,7 +6,7 @@
 **可并行分片**：否（同改 `tests/ee-vast/*.S/.lds` + `tools/testcases/arch/build_step5_bootrom.py` + 根 `Makefile` 的 `_locked-build-bootrom`；与 `m20-testcases-029` 同 `tests/` + `tools/testcases/arch/`，须串行）
 **预估**：4–8 h
 **档位**：大改（固件几何 + 构建链，复核 ≤60 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地（主控机；构建 `make build-bootrom` 需 `install-host`）
 
 ## 背景
@@ -51,14 +51,44 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：`make build-bootrom` rc=0；三产物均 `stat -c%s`=65536（现场派生）；证据 `run.sh` 常规 30 项 + `--inject` 5 项全 PASS。
+**修改文件**（12 项）：`tests/ee-vast/{power_vast,hmon_vast,smon_vast}.{S,lds}`（6）、`tests/ee-vast/{runtime.yaml,README.md}`（2）、`tests/shared/asm/machine-vast.inc`、`tools/testcases/arch/build_step5_bootrom.py`、`Makefile`（`_locked-build-bootrom` 段）、本任务书（`.tao/tasks/testcases/m20-testcases-028-Vast-BootROM-64KiB.md`）。
 **验收结果**：
-**新发现/坑**：
-**遗留问题**：
+1. **布局（实现选择、用户未裁定；已与 RTL `m20-chipyard-004` 对齐）**：power@`0x0000`（9912 B）、hmon@`0x2800`（step5 ELF 5768 B；RTL tiny handler 7192 B）、smon@`0x4420`（6456 B）、表@`0xE000`（80 B）；现场 dump 表 magic/version/count=`0x44424f54/1/2`、表项 off=`0x2800/0x4420`、hmon/smon `e_entry`=`base+0x2000`。
+2. **qemu 起**：`bootrom-image + raw body` rc=0，console 收到 `M20-BOOTROM-64K-SIG`；`-d cpu` 首块 `PC=0xffffffff0000`，链上见 `0x0fff00002000`（hmon）与 `0x100000`（body）。
+3. **注入**：回 4 MiB（`POWER_OFF=0x3f0000`）⇒ build rc≠0（先产 4194304 B，自检/比较拒绝）；4 MiB image ⇒ qemu rc=1 报 “65536”；`cp`+md5 还原 ⇒ rebuild rc=0、尺寸 65536。
+4. 其他门控：`check-asm-list`/`check-code-range`/`check-knowledge-refs` rc=0；`check-tests-index`、`check-interface` 见遗留。
+**新发现/坑**：① 表移到 `0xE000` 后按「表@0」解析的下游失效——`min_rom_probe_integ046t.py`（`check-arch-smoke` 消费）归 `m20-testcases-029`、`k0_boot_probe.py` 归 K0/Linux 后续。② 已合入的 chipyard `bootrom.vast.hex` 仍为本件前字节：power 仅 rbsp 立即数（`0x7fff`→`0x3fff`）、smon 仅链接地址（base→base+0x2000）不同，hmon/表逐字节相同；需用本件 `--hex-out` 重出。③ smon 的 pmem 64 KiB 清零/DMA 未随 8 KiB 收缩（step5 不进 smon），K0/smon 路由需分块重写。
+**遗留问题**：① `check-tests-index` rc=1：仅 `kernel_vast.lds` 4 条旧几何（2 GiB/4 MiB/`__heap_end`），属「待裁定 #2」的 K0 载体、不在本件文件集。② `check-interface` rc=1：3 条 QEMU 几何（本分支在 qemu-004 合入前，rebase 后消失）+ 1 条 `kernel_vast.lds`，无一条指向本件文件。③ chipyard/gem5 腿未跑：chipyard 需先用本件 canonical hex 重出资源（~5 min，与并行复核争用）；gem5-008 复核中、条件不稳。④ 下游/卫生项后续任务处置。⑤ 证据脚本 F1/F2 为**非 rc=0 断言**（分别断言「无新违规」/「无失败指向本件文件」，而非门控 rc=0）——保持现状；待 `m20-testcases-030` 合入 `kernel_vast.lds` 收口后改回 rc=0 断言。
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
 
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| smon 仍从 ROM 基址读表头（现在基址是 power 复位向量，表已移 `0xE000`） | ✅已修 | `smon_vast.S` 读 `BOOTROM_BASE + 0xe000`，自检期望值不变 | 反汇编见 `or.w rb4, wp0, 0xe000`；`make build-bootrom` rc=0 |
+| `hex_to_bytes(size=BOOTROM_SIZE)` 默认值在 import 时为 `None`（profile 尚未加载） | ✅已修 | 改为 `size=None` 时函数内解析 | `--self-test` hex 往返 PASS |
+| `align16` 因固定偏移后不再使用（本件改动产生的孤儿） | ✅已修 | 删除该函数 | `grep align16` 0 命中；build rc=0 |
+| 证据脚本 D3 仅 grep stdout，QEMU `SYS_WRITE0` 实际走 stderr | ✅已修 | 同时 grep out/err | `run.sh` D3 PASS，`run.sh` 整体 rc=0 |
+| smon 的 pmem 64 KiB 清零/DMA 与 M20 的 8 KiB pmem SRAM 不符 | ⏸延后 | 未改（step5 不进入 smon） | 完成区「新发现/坑」③ 记录，归 K0/smon 路由 |
+| 表移 `0xE000` 使 `min_rom_probe_integ046t.py` / `k0_boot_probe.py` 的「表@0」解析失效 | ⏸延后 | 未改（不在本件文件集） | 现场复现 `min_rom_probe` 报 `entry type 1 missing`；归 029 / K0 后续 |
+
 #### 第 1 轮 reviewer 验收
+
+**重跑记录（均在任务 worktree 仓库根由 reviewer 亲自执行，输出为真实终端输出）**
+1. `make build-bootrom` → `BUILD_RC=0`；`stat -c%s` 三产物 = **65536 / 65536 / 65536**（`bootrom_step5.bin`、`bootrom_step5_inst.bin`、`bootrom_vast.bin`，现场取值）。
+2. `machine_profile.load("vast")` → `rc=0`：`bootrom_size=0x10000 reset_pc=0xffffffff0000 sp=0x3fff0000 exit=0x3ffd0000 dump=0x3ffe0000 fault=0x3ffc0000 ram_end=0x3fffffff`；四槽全落 `[0,0x40000000)`，按 16/16/2048 B 逐对核算无重叠（dump 尾 `0x3ffe0800` < sp `0x3fff0000` ⇒ 栈可用 63488 B；sp 上方余 65536 B）。
+3. 从**产物字节**现场解码（reviewer 自写解码器，非脚本常量）：表@`0xE000` magic/ver/cnt=`0x44424f54/1/2`、表项 off=`0x2800`(5768)/`0x4420`(6456)、表尾 `0xE050 ≤ 0x10000`；四段 power`[0,0x26b8)`、hmon`[0x2800,0x3e88)`、smon`[0x4420,0x5d58)`、表`[0xe000,0xe050)`，相邻 gap 全 ≥0 不重叠；`bootrom_vast.bin` type1=7192 与完成区一致。
+4. 反汇编核载体：hmon `_start@0x0fff00002000`、smon `_start@0x0bff00002000`；`set.zw rb1,wp2,…`+`or.w rb1,wp1,…` ⇒ `SP=base+0x10000`；scratch `+0xbe00/+0xbe40`（不覆盖 SIGNATURE`+0x1000`、DUMP`+0x0800`）；power/smon 读表均为 `BOOTROM_BASE|0xe000`。`grep -iE 'guard|memras' tests/ee-vast tests/shared/asm` → **rc=1 无命中**（`tests/inst/**` 的 MemRAS 与本件无关）。
+5. 仓库根执行「运行期证据目录内的 `run.sh`」：常规 **30 PASS / 0 FAIL → rc=0**；`--inject` **35 PASS / 0 FAIL → rc=0**（G2 build rc=2、G3 md5 还原、G4 rc=0、G5 65536）。
+6. **reviewer 独立注入**（不采信 engineer 自检）：`POWER_OFF 0 → 0x3f0000`（md5 `8a87934a… → fb1e2bcd…`）⇒ 重跑同一 `run.sh` **rc=1**，`[FAIL] B1 make build-bootrom expect: rc=0 | actual: rc=2`，真错误行 `step5: FAIL: power flat segment is 9912 bytes > -4118528`；`cp` 还原后 `md5sum -c` → `OK`（`8a87934a…`）⇒ `make build-bootrom` **rc=0**、三产物 65536。另独立给 qemu 4 MiB `bootrom-image` → **rc=1**：`dadao: bootrom-image '…' is 4194304 bytes; the Kaiwu-Vast BootROM is exactly 65536 bytes (… m20-spec-003)`。
+7. 门控逐条 rc：`check-knowledge-refs=0`、`check-asm-list=0`、`check-code-range=0`、`check-manifests-guard=0`；`check-tests-index=1`（4 条全 `kernel_vast.lds`）；`check-interface=1`（3 条 QEMU + 1 条 `kernel_vast.lds`）。
+8. **master 对照**（HEAD `6b3035309`）：`components/qemu/patches/target/dadao/cpu.h.patch` 已为 `DADAO_RAM_SIZE (1024ULL*1024*1024)`、`ROM_BASE 0xFFFFFFFF0000`、`ROM_SIZE (64*1024)` ⇒ 分支那 3 条 QEMU 项确系**分支滞后**、master 上消失；master 上 `check-tests-index`/`check-interface` 当前**崩溃** `ProfileError: profile 'vast': sp 0x7fff0000 outside RAM [0x0, 0x3fffffff]`（本件 `runtime.yaml` 正是解阻件）。`grep -c kernel_vast Makefile` = **0** ⇒ 不在本件 `build-bootrom` 链；`kernel_vast.lds` 未被本件改动。
+9. 快照对账：`git status --porcelain -uall` 注入前后**逐行相同**（12 行）；`md5sum -c` 17 文件全 `OK`；改动全落声明文件集 + 任务书本身，未碰 `spec/`、`contracts/`、`components/`、qemu/gem5/chipyard。完成区 **12 行（≤30）**，全文无运行期路径。
+
+**约束核验**：独立 worktree / 分支名 = 任务号 ✓ · 未提交 git ✓ · 未越出任务文件集 ✓ · 还原一律 `cp`+md5 ✓ · 术语 bank 未误用 ✓ · 64 KiB 内部布局已记为「实现选择、用户未裁定」并声明与 RTL `m20-chipyard-004` 对齐 ✓。
+
+**Findings（不阻断）**：① 两门控残留 rc=1 已由架构师立册 `m20-testcases-030`（`bc15cfaf0`）收口；证据脚本 F1/F2 为**单文件具名豁免**且日志逐条打印全部违规行（非掩盖、非通配），但本质是「非 rc=0 断言」——030 合入后应改回 rc=0。② 脚本文案写 `m20-linux/029`（实为 030）、完成区「修改文件」未列任务书本身（12 改动 vs 声明 11）——文档级小错。
+
+**判决：Accepted**

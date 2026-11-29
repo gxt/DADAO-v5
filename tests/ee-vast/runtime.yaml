@@ -10,14 +10,16 @@
 #
 # Vast：`-kernel` 装 `kernel_base`（`kernel_reserved = 0`），hmon 把
 # `cfx_umon.hypv.excp_vector` 指向 `entry`（spec/Kaiwu §4.4）。
+# PA RAM 为 `[0, 1 GiB)`（`m20-spec-003`）：退出/转储/fault 槽与测试栈沿用
+# 「RAM 顶部一簇」的相对布局，整体由 2 GiB 时代的地址下移到 1 GiB 内。
 entry: 0x0000_0000_0010_0000
-sp: 0x0000_0000_7FFF_0000
+sp: 0x0000_0000_3FFF_0000
 image_window: 0x1_0000
 kernel_base: 0x0000_0000_0010_0000
 kernel_reserved: 0x0
-exit_block: 0x7FFD_0000
-dump_base: 0x7FFE_0000
+exit_block: 0x3FFD_0000
+dump_base: 0x3FFE_0000
 # hmon 的同步 fault 记录槽（8 字节对齐，16 字节记录：+0 cause / +8 cause_ip）。
-fault_record: 0x7FFC_0000
+fault_record: 0x3FFC_0000
 # Vast 有完整 cfx（cfx0/寄存器堆/monitor）⇒ arch/semihosting 驱动要求 hypv。
 cfx: true

@@ -883,8 +883,8 @@ STEP5_BOOTROM_DIR = $(BOOTROM_DIR)/step5
 # spec/Kaiwu §6.1/§6.2); the chipyard `wuming` resource is the same image.
 TINY_BOOTROM_DIR = $(BOOTROM_DIR)/tiny
 TINY_BOOTROM = $(TINY_BOOTROM_DIR)/bootrom_tiny.bin
-# Kaiwu-Vast 4 MiB BootROM (QEMU-080t): supplied through the
-# `bootrom-image` machine property; the flat 64 KiB `-bios` window stays Tiny.
+# Kaiwu-Vast 64 KiB BootROM (m20-testcases-028): supplied through the
+# `bootrom-image` machine property; the reset vector is the image start.
 # TESTCASES-092t: two hmon fault-policy variants from the same hmon_vast.S:
 #   bootrom_step5.bin      HMON_FAULT_POLICY=0 (resume: arch / check-arch*)
 #   bootrom_step5_inst.bin HMON_FAULT_POLICY=1 (exit: inst harness observes
@@ -912,9 +912,10 @@ _locked-build-bootrom:
 	  --hmon-elf $(TINY_BOOTROM_DIR)/hmon.elf \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
 	  --hex-out $(TINY_BOOTROM_DIR)/bootrom.tiny.hex
-	@# INTEG-046t step5: 256 KiB BootROM (power flat + hmon/smon ELFs) and the
-	@# image index table builder.  -z max-page-size keeps the small images inside
-	@# the 64 KiB per-image limit (the default 64 KiB page padding would not).
+	@# INTEG-046t step5: 64 KiB BootROM (power flat @0 + hmon ELF @0x2800 +
+	@# smon ELF @0x4420 + image index table @0xE000) and the builder.
+	@# -z max-page-size keeps the small images inside the 64 KiB per-image
+	@# limit (the default 64 KiB page padding would not).
 	$(LLVM_MC_BIN) --triple=dadao-unknown-elf -filetype=obj tests/ee-vast/power_vast.S -o $(STEP5_BOOTROM_DIR)/power.o
 	$(LLD_BIN) -z max-page-size=0x1000 -T tests/ee-vast/power_vast.lds $(STEP5_BOOTROM_DIR)/power.o -o $(STEP5_BOOTROM_DIR)/power.elf
 	$(LLVM_OBJCOPY_BIN) -O binary $(STEP5_BOOTROM_DIR)/power.elf $(STEP5_BOOTROM_DIR)/power.bin
@@ -941,11 +942,12 @@ _locked-build-bootrom:
 	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
 	  --compare $(STEP5_BOOTROM_DIR)/bootrom_step5.bin \
 	            $(STEP5_BOOTROM_DIR)/bootrom_step5_inst.bin
-	@# m16-chipyard-025: Vast 4 MiB image for the chipyard RTL harness.  The
-	@# shared power stage is assembled once more with POWER_RTL_BODY=1 (it also
-	@# loads smon and points hmon's save-and-jump slot at the +loadmem entry);
-	@# hmon is the shared Tiny save-and-jump handler; the image is the standard
-	@# Vast index-table format with the power flat segment in the last 64 KiB.
+	@# m16-chipyard-025: Vast image for the chipyard RTL harness.  The shared
+	@# power stage is assembled once more with POWER_RTL_BODY=1 (it also loads
+	@# smon and jumps to the hmon mode-SRAM entry 0x0fff_0000_2000 where the
+	@# +loadmem test body lands); hmon is the shared Tiny save-and-jump handler;
+	@# the image is the standard 64 KiB layout (power @0, hmon @0x2800,
+	@# smon @0x4420, index table @0xE000).
 	$(LLVM_MC_BIN) --triple=dadao-unknown-elf -filetype=obj --defsym POWER_RTL_BODY=1 tests/ee-vast/power_vast.S -o $(STEP5_BOOTROM_DIR)/power_rtl.o
 	$(LLD_BIN) -z max-page-size=0x1000 -T tests/ee-vast/power_vast.lds $(STEP5_BOOTROM_DIR)/power_rtl.o -o $(STEP5_BOOTROM_DIR)/power_rtl.elf
 	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \

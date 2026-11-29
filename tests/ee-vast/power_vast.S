@@ -1,10 +1,10 @@
 @@ power.S — DADAO-v5 step5 BootROM power stage + shared boot helpers
 @@ (INTEG-046t; ADR-0043 D1/D2/D3/D8/D14).
 @@
-@@ TESTCASES-091t: this is the Kaiwu-Vast power stage.  It is linked at
-@@ the reset window RESET_PC (0xffff_ffff_0000), which is the last 64 KiB of the
-@@ 4 MiB BootROM at BOOTROM_BASE (0xffff_ffc0_0000); it is the only code the CPU runs
-@@ at reset (cfx_power / cfxha 63 / hypv).  It contains:
+@@ TESTCASES-091t: this is the Kaiwu-Vast power stage.  The 64 KiB BootROM
+@@ starts at RESET_PC (0xffff_ffff_0000 = BOOTROM_BASE); the power flat segment
+@@ is its first 10 KiB (image offset 0, reset vector at 0) and is the only code
+@@ the CPU runs at reset (cfx_power / cfxha 63 / hypv).  It contains:
 @@
 @@   * the power stage proper (offset 0): initialise rbsp, validate the image
 @@     index table, load the hmon ELF into hmon SRAM, program hmon's H-mode
@@ -98,7 +98,7 @@ boot_magic_trap:
 	@@ hmon escapes back to the instruction after the trap; hand the test
 	@@ body (loaded by +loadmem) control.  The handover frame keeps the trap
 	@@ IP, so `cfx_hmon cg4 rc2` (prev ip) still reports a BootROM address.
-	set.rb	rb2, 0x00000000ffffff010100	@@ WumingVastAddressMap.appEntry
+	set.rb	rb2, 0x000000000fff00002000	@@ hmon mode-SRAM entry (base + 0x2000)
 	jump	[rb2, rd0, 0]
 	.endif
 
@@ -134,7 +134,7 @@ power_exit:
 	.org	0x2000
 	.globl	rom_validate_table
 rom_validate_table:
-	set.rb rb3, BOOTROM_BASE	@@ ROM base
+	set.rb rb3, BOOTROM_BASE + 0xe000	@@ image index table (fixed offset)
 	@@ header.magic
 	ld.ut	rd6, [rb3, 0]
 	set.rd rd7, 0x0000000044424f54

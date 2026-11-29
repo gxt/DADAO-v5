@@ -1,7 +1,11 @@
 @@ hmon.S — Kaiwu-Vast hmon stage (TESTCASES-091t; fault policy 092t).
 @@
-@@ Linked at HMON_BASE (0x0fff_0000_0000, 64 KiB) and entered by
-@@ `trap cfx_hmon, <boot_magic>` from the Vast power stage.
+@@ Linked at HMON_BASE + 0x2000 (0x0fff_0000_2000; 64 KiB mode SRAM code
+@@ window) and entered by `trap cfx_hmon, <boot_magic>` from the Vast power
+@@ stage.  Per spec/Kaiwu §1.1: SIGNATURE at +0x1000, code +0x2000..+0xBFFF,
+@@ stack +0xC000..+0xFFFF (SP = base + 0x10000).  Scratch data (the page-table
+@@ template and the SYS_EXIT block) sits at +0xBE00 so it never clobbers the
+@@ header/DUMP/SIGNATURE regions.
 @@
 @@ Vast (user ruling 2026-11-02): hmon drives cfx_pmem, installs a first-level
 @@ page table with four 512 MiB superpages covering PA [0, 2 GiB) (SPF=0xFF),
@@ -45,7 +49,7 @@
 	.text
 	.globl	_start
 _start:
-	set.rb rb1, SP
+	set.rb rb1, HMON_BASE + 0x10000
 
 	@@ --- 1. trap cause / magic check (CFXTRAP = 1<<0, magic 0x30001) ---
 	cfx2rd	cfx_hmon, cg4, rc4, rd6		@@ excp_cause_id（新布局 cg4 rc4）
@@ -59,8 +63,8 @@ _start:
 	cmp.uo	rd8, rd6, rd7
 	br.nz	{rd8}?, [rb0, hmon_exit_b7]
 
-	@@ --- 2. page-table template in hmon SRAM (16 PTEs reserved, 4 used) ---
-	set.rb rb2, HMON_BASE + 0x1000
+	@@ --- 2. page-table template in hmon SRAM scratch (16 PTEs reserved, 4 used) ---
+	set.rb rb2, HMON_BASE + 0xbe00
 	set.rb rb3, PMEM_BASE
 	set.rd rd4, 0xc00000000000ffef	@@ PTE0: PPN 0
 	st.o	rd4, [rb2, 0]
@@ -147,7 +151,7 @@ hmon_fault:
 	.endif
 
 hmon_exit_rd9:
-	set.rb rb16, HMON_BASE + 0x0d00
+	set.rb rb16, HMON_BASE + 0xbe40
 	set.rd rd16, 0x0000000000020026
 	st.o	rd16, [rb16, 0]
 	st.o	rd9, [rb16, 8]
@@ -160,7 +164,7 @@ hmon_sys_exit:
 
 hmon_exit_b7:
 	@@ SYS_EXIT with the argument block in hmon SRAM.
-	set.rb rb16, HMON_BASE + 0x0d00
+	set.rb rb16, HMON_BASE + 0xbe40
 	set.rd rd16, 0x0000000000020026
 	st.o	rd16, [rb16, 0]
 	set.rd rd16, 0x00000000000000b7
