@@ -459,3 +459,117 @@
     已把矩阵 cfx1 Vast 改 `not-applicable`，但 gem5 返回可用而非 `CFXREG` ⇒ 三方探针在 g0 上出现新 fatal（期望
     CFXREG/实测 ok）。处置：gem5 的 Vast cfx1 面按 `not-applicable` 收掉（访问 ⇒ `CFXREG`），并清理 `tools/integ/cfx3/run_probe.py`
     中对应的 jmon 白名单条目（后者随 `m20-integ-003` 一并做）。
+- id: ISS-355
+  scope:
+  - infra
+  - gem5
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-007（现场核实 m13-infra-001 已修 mkdir/relpath；仅补证据）
+  title: 【P2】`tools/gem5/build_gem5.py:191` 在 `.work/build/gem5` 不存在时抛 `ValueError`：
+    首次 `make build-gem5` rc=2，需先跑 `check-gem5-decode` 才能建出构建目录（`m12-gem5-001` 实测）。
+    建议改为按需 `mkdir -p` 或明确报错「先跑 X」；属工具缺陷，不阻塞任务但影响新机器首建。
+- id: ISS-513
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-007（_locked-build-builtins 前置补 build-lld）
+  title: 【P3】`Makefile` 的 `_locked-build-builtins` 前置只有 `manifest-check build-mc`，recipe
+    却断言 `.work/build/llvm/bin/ld.lld` 存在 ⇒ 冷树上 `make -jN install-host`（其前置含 `build-builtins`
+    与 `build-lld`，`-jN` 下并发）会先跑 builtins 再报 `ld.lld not found`（`zzx-NF5280` 首次引导实测，`m16-infra-001`）。已在
+    `bootstrap_node.sh` 里按「先 build-lld 再 build-builtins」显式排序绕开；建议把 `build-lld` 加入该目标前置，或在
+    recipe 里显式构建。
+- id: ISS-m20-024
+  scope:
+  - infra
+  - gem5
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-019（现场 check_b1..b7 = 2196/1160/4318/3696/1316/1436/2960
+    与表一致；注入 b6=1414 可红）
+  title: '[原 ISS-left-001] 【P3】`tools/gem5/check_converge.py` 的 `PASS_BASELINE` 已过期（改前即红）：改前源码树实测
+    b1=2196 / b6=1414 / b7=2960，表内 2156/1384/2955；b5 因 `m16-gem5-027` 新增环形断言 1292→1316。该脚本未挂
+    Makefile 门控，属潜伏红。处置：现场重算七项基线后重冻（复核给出参考 2196/1160/4318/3696/1316/1414/2960）并更新文件头重冻日期注释。'
+- id: ISS-m20-025
+  scope:
+  - infra
+  - linux
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: replay_source.sh 后 check-patch-tree rc=0（linux/musl 漂移已随 M20 合入消除）
+  title: '[原 ISS-left-004] 【P2】L1 `check-patch-tree` 52 problem，全部集中在 `linux`（51）与
+    `musl`（1）两组件：断言⑥「patch 不重现源树」与断言⑨「HEAD diff 与 patch 不一致」；其余组件（qemu/gem5/chipyard/llvm-project/picolibc
+    等）0 problem。最后一次触碰 `components/linux/patches` 为 `m18-linux-026`（2026-11-27 10:06），与
+    M17（`idl/`+`tests/`+`.tao/`）变更集不相交。处置：由 linux/musl 侧按 `Process-01` 重导补丁并复跑 `check-patch-tree`。'
+- id: ISS-m20-026
+  scope:
+  - llvm
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-llvm-007（manifest 两条 no-value-entry）+ m20-testcases-018（值级 20/20）
+  title: '[原 ISS-left-005] 【P3】L3 `check-unit-full` / `test-m6` 同一根因红：`diff_ir_lli`
+    structural 报 `tests/unit/llvm/lit/CodeGen/DADAO/stack-protector.ll` 与 `stack-protector-guard-tls.ll`
+    未归类（include/exclude 皆无）。两文件自 2026-11-14（`m14-llvm-002`）存在，`tests/unit/llvm/ir-lli/manifest.yaml`
+    最后更新 2026-10-29 ⇒ **收口窗口前既有的基线红**，非 M17 引入。处置：LLVM 侧把两文件按实际价值归入 include 或 exclude。'
+- id: ISS-m20-027
+  scope:
+  - chipyard
+  - testcases
+  - llvm
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-llvm-006（4 例 E2E smoke 迁新几何，check-lit 188/188）
+  title: '[原 ISS-left-025] 【P2·跨册】`m19-chipyard-004`（2026-11-28 09:10 合入）的 Tiny 新几何
+    BootROM 使 4 个 `DADAO-E2E` lit 用例超时（`smoke_add/arith/fp/jump`，exit 124，30 s 无 guest
+    输出）：`build_tiny_bootrom.py` 现产出 8192 B、hmon@0x0800、table@0x1f00（基线 2026-11-27
+    为 65536 B、hmon@0x2000、table@0xe000）。`m18-integ-001` 在 master 内容上跑 L3，`check-unit-full`
+    的 lit 从基线 186/186 变为 183/187（4 红）。以共享安装 qemu（`c5a46ef7`）与自建 qemu（`dab08747`）对同一
+    raw/bootrom 均 30 s 超时 ⇒ 不是 QEMU 差异，归属 m19 侧的 BootROM/lit 载体同步。复评条件：m19 更新 E2E
+    载体/加载地址或恢复兼容布局后，`make check-unit-full` 的 lit 回 186+/186+。'
+- id: ISS-m20-028
+  scope:
+  - chipyard
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-003（删 5 份目标补丁后从私有树重导，index 由 make_patch 重算；`check-index-blobs`
+    359 new-file OK，整仓 rc=0）
+  title: '[原 ISS-left-026] 【P3·跨册】`m19-chipyard-004`（2026-11-28 09:10 合入）后 L1 `check-index-blobs`
+    红 4 条，均为 chipyard 补丁的 `index new-hash` 与内容 blob 不符：`DadaoConfigs.scala.patch`（a006253
+    vs 55ff199）、`bootrom.tiny.hex.patch`（0000000 vs c5aa34f）、`WumingLoadMem.scala.patch`（3dc735e
+    vs 9ed5fcf）、`WumingTile.scala.patch`（f45ea7e vs d02c660）。`m18-integ-001` 在 master
+    工作树复跑同 4 条（非本任务引入）。处置：m19 侧按 `make_patch.py chipyard --source <private>` 重导补丁，或按
+    `check-index-blobs` 的 `index` 规则重算。'
+- id: ISS-m20-029
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-007（689 个历史日志归档 .cache/legacy-logs-20261129.tar.gz 后删除；check-run-artifacts
+    rc=0）
+  title: '[原 ISS-left-029] 【P3】L1 `check-run-artifacts` 长期红：`.work/log` 里 675 个历史日志名不符合
+    `check-<name>.log` / `<TASK-ID>-<purpose>.(log|json|txt)`（如 `ansibench-out/*.log`、`linux/m14-linux-025-regress/*.log`、`qemu/rebuild-*.log`）。2026-11-28
+    `.work` 清理后实测 675 条，全部早于本次清理（非新增）；此前 `make check` 在 `check-patch-tree`/`check-index-blobs`
+    处先停，故未暴露。处置：按任务号前缀批量改名或把已收口任务的历史日志归档后删除；门控保持只报告不删除。'
+- id: ISS-m20-030
+  scope:
+  - infra
+  - llvm
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-007（check_lit_bytes 独立计数排除 <unknown> 负例，与严格正则同集合；check-interface
+    89/89）
+  title: '[原 ISS-left-030] 【P3】L1 `check-interface` 的 LLVM lit 计数漂移：门控报 `N (295) !=
+    independent count (312)`（2026-11-28 观测；M18 交接时记为 294≠309，随 lit 用例增加同步变大）。属“期望计数未随用例更新”的既有偏差，非功能红。处置：把
+    `check-interface` 的期望计数改为现场派生或更新到当前 lit 集合；更新前该门控按基线红处理。'

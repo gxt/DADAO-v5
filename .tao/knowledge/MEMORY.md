@@ -7,12 +7,13 @@
 ## 当前交接（滚动；每次会话切换时更新，≤12 行）
 
 - **2026-11-27 基线**：
-  - **已归档**：M14（76 册）、M15（66 册）、**M16（95 册，2026-11-27）**、**M17（46 册，2026-11-27）**、**M18（73 册，2026-11-28；Linux 测试集 + K6）** → `.tao/archive/M14/`、`M15/`、`M16/`、`M17/`、`M18/`；M19（2 件，需硬件在场）、M20 未开工。
-  - **三方差分收口归 M20**（用户 2026-11-27）：现场红项（`arch-power-001/002`、`arch-umon-012/013` 回归挂死；`arch-cache-003/004` 既有红）与 `run_arch` 的 4 处工具链缺口（chipyard 腿缺 `LD_LIBRARY_PATH`、不识别 `expected-divergences`、单 case 缺承载中止整腿、power RTL 参数不通）见 `discussing.md` N40。
-  - **环境（2026-11-27 重放对齐）**：qemu `e470dc56…`（源树 `a8d0796`）、gem5.opt `ebb19d0b…`（`7db7553`）、chipyard Vast `0ead2519…` / Tiny `71cbed98…`（`7b1d785`）、LLVM 11-26 07:23。组件补丁合入后必须「删源树→`make fetch`→`apply_series`→重建→`install-host`」，否则 L2/L3 的绿红都不算证据。
-  - **已知基线红**：`check-patch-tree` **52 problem**（linux 51 / musl 1，`ISS-left-004`）；L3 `unit:full`/`tset:m6` 的 `stack-protector*.ll` 未归类（`ISS-left-005`）；picolibc harness `.done` 无库指纹（`ISS-504`）；`check-manifests-guard` 已 rc=0（M16 遗留登记随归档清理）。
-  - **队列**：M20 先 `m20-integ-001`（三方 cfx/cg/rc 覆盖矩阵）/`m20-integ-002`（实测与缺口关闭），再接 `spec-002`/`idl-001`/`llvm-004`/`infra-002`/`qemu-001`/`gem5-005`/`chipyard-002`/`linux-001`/`testcases-006`；M17/M18 已收口归档（0 open）。
-  - **open issue**：68（left 51 / m19 7 / m20 10）。
+  - **已归档**：M14（76 册）、M15（66 册）、**M16（95 册，2026-11-27）**、**M17（46 册，2026-11-27）**、**M18（73 册，2026-11-28；Linux 测试集 + K6）** → `.tao/archive/M14/`、`M15/`、`M16/`、`M17/`、`M18/`；M19（FPGA-Tiny）进行中、M20（issue 收口 + 四方差分/夜跑基准）收口中。
+  - **三方差分收口归 M20**（用户 2026-11-27）：矩阵与三方实测见 `tests/data/cfx/three-way-report.md` 与 `m20-integ-001/002`；`run_arch` 的 4 处工具链缺口已随 `m20-integ-002` 修完（`ISS-left-003` 仍记 `check_power_rtl` 参数面）。
+  - **环境（2026-11-27 重放对齐）**：qemu `e470dc56…`（源树 `a8d0796`）、gem5.opt `ebb19d0b…`（`7db7553`）、chipyard Vast `8736d88f…` / Tiny `d7120cde…`（源树 `ac0d660c`，2026-11-29 `m20-chipyard-003`）、LLVM 11-26 07:23。组件补丁合入后必须「删源树→`make fetch`→`apply_series`→重建→`install-host`」，否则 L2/L3 的绿红都不算证据。
+  - **已知基线红（2026-11-29）**：L1 已无固定红项（`check-patch-tree` linux/musl 漂移随 M20 重放清零，`ISS-m20-025`；`stack-protector*.ll` 归类随 `m20-llvm-007` 关闭，`ISS-m20-026`）。
+  - **issue 记账口径（用户 2026-11-29）**：`issues-left.yaml` **只放未解决项**；关闭项记到关闭它的里程碑册（M20 期间的 → `issues-m20.yaml`），归档时再冻结到 `archive/M*/issues-closed.md`。
+  - **队列（2026-11-29）**：M20 收口——`m20-integ-004`（issues-left 逐条复核）在跑；`m20-testcases-022…026`（PTW 6 位 fault detail、PTW-015 gap、S1/S2/S3）串行排队；`m20-linux-003`（pthread cancellation）在跑。
+  - **open issue**：58（left 44 / m19 10 / m20 4）。
 
 ## 入口指针
 
