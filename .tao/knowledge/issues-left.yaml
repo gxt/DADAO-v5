@@ -1,18 +1,11 @@
-# issues-left（无活里程碑归属：M14/M15 已关闭项、milestone=null backlog、M20 暂存）
-#
-# 本文件由 无归属条目 独占写（用户 2026-11-25 裁定：issues 按里程碑分册）。
-# ID 规则：存量条目保留旧号 `ISS-<数字>`（冻结，不重编）；**新增条目**用
-# `ISS-left-NNN`（NNN 从 001 起，取本文件内未用最小号）。跨文件修改须用户同意；
-# 里程碑收尾时本文件应清空，未解决条目汇总到 `issues-left.yaml`。
-
 - id: ISS-355
   scope:
   - infra
   - gem5
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-007（现场核实 m13-infra-001 已修 mkdir/relpath；仅补证据）
   title: 【P2】`tools/gem5/build_gem5.py:191` 在 `.work/build/gem5` 不存在时抛 `ValueError`：
     首次 `make build-gem5` rc=2，需先跑 `check-gem5-decode` 才能建出构建目录（`m12-gem5-001` 实测）。
     建议改为按需 `mkdir -p` 或明确报错「先跑 X」；属工具缺陷，不阻塞任务但影响新机器首建。
@@ -170,9 +163,9 @@
   scope:
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-007（_locked-build-builtins 前置补 build-lld）
   title: 【P3】`Makefile` 的 `_locked-build-builtins` 前置只有 `manifest-check build-mc`，recipe
     却断言 `.work/build/llvm/bin/ld.lld` 存在 ⇒ 冷树上 `make -jN install-host`（其前置含 `build-builtins`
     与 `build-lld`，`-jN` 下并发）会先跑 builtins 再报 `ld.lld not found`（`zzx-NF5280` 首次引导实测，`m16-infra-001`）。已在
@@ -642,9 +635,10 @@
   scope:
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-007（689 个历史日志归档 .cache/legacy-logs-20261129.tar.gz 后删除；check-run-artifacts
+    rc=0）
   title: 【P3】L1 `check-run-artifacts` 长期红：`.work/log` 里 675 个历史日志名不符合 `check-<name>.log`
     / `<TASK-ID>-<purpose>.(log|json|txt)`（如 `ansibench-out/*.log`、`linux/m14-linux-025-regress/*.log`、`qemu/rebuild-*.log`）。2026-11-28
     `.work` 清理后实测 675 条，全部早于本次清理（非新增）；此前 `make check` 在 `check-patch-tree`/`check-index-blobs`
@@ -654,9 +648,10 @@
   - infra
   - llvm
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-007（check_lit_bytes 独立计数排除 <unknown> 负例，与严格正则同集合；check-interface
+    89/89）
   title: 【P3】L1 `check-interface` 的 LLVM lit 计数漂移：门控报 `N (295) != independent count
     (312)`（2026-11-28 观测；M18 交接时记为 294≠309，随 lit 用例增加同步变大）。属“期望计数未随用例更新”的既有偏差，非功能红。处置：把
     `check-interface` 的期望计数改为现场派生或更新到当前 lit 集合；更新前该门控按基线红处理。

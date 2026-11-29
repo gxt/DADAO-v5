@@ -311,9 +311,9 @@
   scope:
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-007（refuse_shared_write 按共享根父链判归属）
   title: 【P3】共享树写守卫的**归属判定偏窄**（`m20-infra-003` reviewer F-a）：`refuse_shared_write`
     只比对「共享根/<本组件>」，故 `--source <共享根>/<另一组件>` 或共享根本身被判为非共享而放行（实测放行）。因 token 本就是「自证非认证」，绕过代价与直接设
     token 等价 ⇒ 不阻断；建议改为 `source == shared_root or shared_root in source.resolve().parents`。
@@ -322,9 +322,9 @@
   - infra
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-007（6 个 check-tset-* 补 guard_private_source_root）
   title: 【P3】`check-tset-*` 已改用 `$(DADAO_SOURCE_ROOT)` 却**未加 `guard_private_source_root`**（`m20-infra-003`
     reviewer F-c）：私有 root 下报「not found」而不是「not supported」，误导使用者以为是缺产物。建议与 `build-musl/picolibc/busybox`
     的 `$(error)` 口径统一。
