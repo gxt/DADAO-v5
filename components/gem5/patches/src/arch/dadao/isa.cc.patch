@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/isa.cc b/src/arch/dadao/isa.cc
 new file mode 100644
-index 0000000..a7dfea1
+index 0000000..19676bc
 --- /dev/null
 +++ b/src/arch/dadao/isa.cc
 @@ -0,0 +1,549 @@
@@ -43,9 +43,9 @@ index 0000000..a7dfea1
 +RegClass ccRegClass(CCRegClass, CCRegClassName, 0, debug::CCRegs);
 +
 +// cfxha order of the fixed register dump (spec/DADAO-12 §1, 0.8.1:
-+// 61 uart / 62 time / 63 power).  cfx_cache (5) is appended last in
-+// kCfxhaMap and is not part of the fixed dump.
-+constexpr int kTraceCfxha[10] = {0, 1, 2, 3, 4, 15, 32, 61, 62, 63};
++// 61 uart / 62 time / 63 power; cfx1 jmon absent per user 2026-11-29).
++// cfx_cache (5) is appended last in kCfxhaMap and is not part of the dump.
++constexpr int kTraceCfxha[9] = {0, 2, 3, 4, 15, 32, 61, 62, 63};
 +
 +/** Runtime inputs of one dynamic cycle row (m16-gem5-004).  False means the
 + *  class has no executable model in this milestone (memory ranges); the hook
@@ -427,7 +427,7 @@ index 0000000..a7dfea1
 +                 static_cast<unsigned long long>(node.tlbStart),
 +                 static_cast<unsigned long long>(node.tlbSize));
 +
-+    for (int i = 0; i < 10; ++i) {
++    for (int i = 0; i < 9; ++i) {
 +        const NodeCfxRegs &r = node.cfx[i];
 +        const int ha = kTraceCfxha[i];
 +        std::fprintf(f, "CFX%02d ID:%016llx VER:%016llx TRAPN:%016llx "

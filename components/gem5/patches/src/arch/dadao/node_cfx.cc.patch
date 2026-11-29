@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_cfx.cc b/src/arch/dadao/node_cfx.cc
 new file mode 100644
-index 0000000..73ecd1a
+index 0000000..fa4a5d8
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.cc
-@@ -0,0 +1,1960 @@
+@@ -0,0 +1,1963 @@
 +// DADAO Node machine model -- cfx register file, monitor flow, DMA, counters.
 +#include "arch/dadao/node_cfx.hh"
 +
@@ -37,13 +37,16 @@ index 0000000..73ecd1a
 +namespace
 +{
 +
-+/** cfxha values with a register row (DADAO-12 §3, 0.8.1).  `cfx_cache` (5) is
-+ *  appended last on purpose: the first ten entries keep the index order the
++/** cfxha values with a register row (DADAO-12 §3, 0.8.1).  cfx_cache (5) is
++ *  appended last on purpose: the first nine entries keep the index order the
 + *  fixed trace/dump uses (`kTraceCfxha` in isa.cc), and lookups are by value
-+ *  (`nodeCfxIndex`), never by position.  cfx5's generic cg0-cg7 rows carry
-+ *  its trap vector, frame and both-axis masks (contract-see §3); its cg8
-+ *  register face is decoded separately (contract-cache CACHE-03/04). */
-+constexpr int kCfxhaMap[NodeNumCfx] = {0, 1, 2, 3, 4, 15, 32, 61, 62, 63, 5};
++ *  (`nodeCfxIndex`), never by position.  cfx1 (jmon) is absent: Vast does not
++ *  implement it (user ruling 2026-11-29; cfx-platform-applicability marks it
++ *  `not-applicable` with effect CFXREG), so a cfx1 access takes CFXREG.
++ *  cfx5's generic cg0-cg7 rows carry its trap vector, frame and both-axis
++ *  masks (contract-see §3); its cg8 register face is decoded separately
++ *  (contract-cache CACHE-03/04). */
++constexpr int kCfxhaMap[NodeNumCfx] = {0, 2, 3, 4, 15, 32, 61, 62, 63, 5};
 +
 +/** cfx_pmem SRAM internal offset (DADAO-12 §2.1/§4.8). */
 +constexpr uint64_t kPmemCfxOffset = 0x3FF00000000ULL;

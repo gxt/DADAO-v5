@@ -546,15 +546,18 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `PTWFAULT` 与 `PTWACCERR` 不互换（`spec/DADAO-12 §3.5/§4.5`）。cfx2/3/17
   内部 SRAM 段外 ⇒ `CFXMEM`；保留 cfxha 普通 ld/st ⇒ `CFXMEM`；其它未映射
   ⇒ `CFXMEM`。cfx 来源掩码拒绝只置 `CFXPERM`，`cause_info` 按轴取地址。
-- **cfx/monitor（0.8.1 编号）**：cfx0/1/2/3/4/5/15/32/61/62/63 寄存器面
-  （`cfx_time` = 62、`cfx_uart` = 61、`cfx_power` = 63；33–34 与 6–14/16–31/
-  35–60 为 reserved ⇒ `ILLI`）。共有寄存器按 0.8.1 重排：**cg4** = 同步异常
-  现场（`rc0`–`rc5` 入口记录 + cause，HW/RO，写 ⇒ `CFXREG`）、**cg5** = 出口
-  意图（`rc0`–`rc3` HW/RW，`rc3` 复位全 1；`rc4+` reserved）、**cg6** = 内部
-  空间描述（16 块 × 4 rc，只读，写 ⇒ `CFXREG`）、**cg7** = `rc0`–`rc6` 配置/
-  计数（HW/RO）+ scratch 窗口（`rc6` = N ∈ 2..16，窗口 `rc=64-N..63`，复位
-  N=2）；`trap`/`escape`/`cfx2rd`/`cfx2rc` 与 `switch_run_mode`/`excp_vector`/
-  mask/deleg（`cg0`–`cg3` `rc4`–`rc13` 为 reserved，访问 ⇒ `CFXREG`）。
+- **cfx/monitor（0.8.1 编号）**：cfx0/2/3/4/5/15/32/61/62/63 寄存器面
+  （Vast 不实现 cfx1/jmon：任意 cg/rc 的 `cfx2rd`/`cfx2rc` 与 `trap` 目标都取
+  `CFXREG`，用户 2026-11-29 裁定、矩阵 `not-applicable`；固定 dump 随之只输出
+  这 9 行 `CFX%02d`。`cfx_time` = 62、`cfx_uart` = 61、`cfx_power` = 63；
+  33–34 与 6–14/16–31/35–60 为 reserved ⇒ `ILLI`）。共有寄存器按 0.8.1 重排：
+  **cg4** = 同步异常现场（`rc0`–`rc5` 入口记录 + cause，HW/RO，写 ⇒ `CFXREG`）、
+  **cg5** = 出口意图（`rc0`–`rc3` HW/RW，`rc3` 复位全 1；`rc4+` reserved）、
+  **cg6** = 内部空间描述（16 块 × 4 rc，只读，写 ⇒ `CFXREG`）、
+  **cg7** = `rc0`–`rc6` 配置/计数（HW/RO）+ scratch 窗口（`rc6` = N ∈ 2..16，
+  窗口 `rc=64-N..63`，复位 N=2）；`trap`/`escape`/`cfx2rd`/`cfx2rc` 与
+  `switch_run_mode`/`excp_vector`/mask/deleg（`cg0`–`cg3` `rc4`–`rc13` 为
+  reserved，访问 ⇒ `CFXREG`）。
   **`cfx5`（cache）在 cfxha 表内（`m16-gem5-024`）**：通用 cg0–cg7 行加
   `cg8` 的五个 cache 寄存器（`contract-cache` CACHE-03/04）；复位 mask 按
   ADR-0045 D4 **只允许 hmon**，smon/umon 使用须由固件打开对应 mode 行 +

@@ -21,7 +21,8 @@ Probe shape (reuses the shared Vast ROM assembly of
      window, `cg6` block 0 of hmon and power, `cfx_time` = 62, `cfx_uart`
      register/source face;
   2. `reserved` — reserved/RO slots raise `CFXREG`, reserved cfxha 34 raises
-     `ILLI`, and a legal scratch slot raises nothing;
+     `ILLI`, cfx1 (jmon, not implemented on Vast) raises `CFXREG` for both a
+     read and a write, and a legal scratch slot raises nothing;
   3. `ptw`     — one load from an unmapped VA: `cfx_ptw cg8 rc4` is 0 before
      the fault, then `excp_cause_id` = `1<<15`, `cg8 rc4` bit4 (`MISSDGP`) and
      `cause_info` = the accessed VA.
@@ -225,6 +226,11 @@ def _reserved_body():
     # reserved cfxha 34: trap and cfx2rd are both ILLI
     cause_case(P.trap(34, 0), 0x100, "f5f")
     cause_case(P.cfx2rd(34, 8, 0, 10), 0x100, "f5g")
+    # cfx1 (jmon) is not implemented on Vast (user ruling 2026-11-29;
+    # cfx-platform-applicability `not-applicable` / effect CFXREG): any cg/rc
+    # read or write is CFXREG, never ILLI and never a usable value.
+    cause_case(P.cfx2rd(1, 0, 0, 10), 0x4, "f5k")
+    cause_case(P.cfx2rc(1, 0, 1, 10), 0x4, "f5l")
 
     # a legal scratch slot raises nothing: rd9 stays 0
     seq.e(*P.load_rd(9, 0))
@@ -243,7 +249,7 @@ def _reserved_body():
     for name, code in (("f5a", 0x51), ("f5b", 0x52), ("f5c", 0x53),
                        ("f5d", 0x54), ("f5e", 0x55), ("f5f", 0x56),
                        ("f5g", 0x57), ("f5h", 0x58), ("f5i", 0x59),
-                       ("f5j", 0x5A)):
+                       ("f5j", 0x5A), ("f5k", 0x5B), ("f5l", 0x5C)):
         seq.mark(name)
         seq.e(*P.exit_seq(code))
         seq.e(P.jump_rel(0))

@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/node_cfx.hh b/src/arch/dadao/node_cfx.hh
 new file mode 100644
-index 0000000..183f6ff
+index 0000000..a3d9870
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.hh
 @@ -0,0 +1,553 @@
@@ -57,8 +57,8 @@ index 0000000..183f6ff
 +};
 +
 +/** Number of cfx rows in NodeState::cfx / kCfxhaMap (one per implemented
-+ *  cfxha; cfx_cache included since m16-gem5-024). */
-+inline constexpr int NodeNumCfx = 11;
++ *  cfxha; cfx_cache included since m16-gem5-024, cfx1 absent on Vast). */
++inline constexpr int NodeNumCfx = 10;
 +
 +/** Exception causes (spec/DADAO-12 §4; one-hot). */
 +enum NodeCause : uint64_t
