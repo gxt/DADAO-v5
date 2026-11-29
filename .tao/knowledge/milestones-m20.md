@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-032 | 2–4 h | env-smon/umon 向量寄存器迁 0.8.1（rc8/rc10→rc14/rc15，cg5→cg4） |
 | m20-integ-006 | 2–4 h | 空签名与槽数守卫（ISS-m20-005 runner 侧；**等 029 改完 `run_arch.py` 再派**） |
 | m20-integ-005 | 3–5 h | 三方探针新几何复核 |
 | m20-infra-009 | 8–16 h | contract 与 spec 内容级一致性核对 + 新增 L1 门控（判据派生，见任务书） |
