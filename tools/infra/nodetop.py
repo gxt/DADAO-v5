@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""nodetop — tmux-like 2×3 pane view of the six build/test nodes.
+"""nodetop — tmux-like 2×4 pane view of the eight build/test nodes.
 
 Each pane is one node: a header line (cores, 1-min load, memory, disk, how many
 test processes are running, ssh latency) followed by the **hottest processes**
 (default 10).  A node that times out shows ``ERR`` and keeps its last good
 numbers, so one dead node never blanks the grid.
+
+``clab`` is the controlling machine and is probed locally (no ssh); ``zzx`` is
+the reverse-tunnel evaluation node (ssh alias ``zzx-NF5280``).
 
 Usage
 -----
@@ -31,7 +34,11 @@ import subprocess
 import sys
 import time
 
-DEFAULT_HOSTS = ["ics150", "ics160", "server207", "ics170", "ics180", "server208"]
+DEFAULT_HOSTS = ["ics150", "ics160", "server207", "ics170",
+                 "ics180", "server208", "clab", "zzx"]
+# Display name -> ssh alias (``clab`` is the local controller, probed without ssh).
+HOST_ALIASES = {"zzx": "zzx-NF5280"}
+LOCAL_HOSTS = {"clab", "localhost", "127.0.0.1"}
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4",
        "-o", "ServerAliveInterval=2", "-o", "ServerAliveCountMax=1"]
 
@@ -82,7 +89,11 @@ def probe(host: str, repo: str, nprocs: int, timeout: float) -> Sample:
     s = Sample()
     t0 = time.time()
     try:
-        cp = subprocess.run(SSH + [host, f"sh -s -- {repo} {nprocs}"], input=PROBE,
+        if host in LOCAL_HOSTS:
+            cmd = ["sh", "-s", "--", repo, str(nprocs)]
+        else:
+            cmd = SSH + [HOST_ALIASES.get(host, host), f"sh -s -- {repo} {nprocs}"]
+        cp = subprocess.run(cmd, input=PROBE,
                             text=True, capture_output=True, timeout=timeout)
         if cp.returncode != 0:
             msg = (cp.stderr or "").strip().splitlines()
@@ -238,7 +249,8 @@ def pane_lines(h: int, cap: int = 0, rows: int = 2) -> int:
 
 def render_grid(hosts, state, w, h, nlines, color, tick, interval) -> str:
     now = time.time()
-    cols, rows = 3, 2
+    cols = 4
+    rows = max(1, (len(hosts) + cols - 1) // cols)
     gutter = 1
     pane_w = max(24, (w - (cols - 1) * gutter) // cols)
     panes = []
@@ -309,9 +321,9 @@ def read_key(timeout: float) -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="tmux-like 2x3 pane view of the build nodes")
+    ap = argparse.ArgumentParser(description="tmux-like 2x4 pane view of the build nodes")
     ap.add_argument("--hosts", default=os.environ.get("DADAO_NODES", ""),
-                    help="comma/space separated; default $DADAO_NODES or the six known nodes")
+                    help="comma/space separated; default $DADAO_NODES or the eight known nodes")
     ap.add_argument("--repo", default=os.environ.get("DADAO_NODE_REPO", "/home/ubuntu/DADAO-v5"))
     ap.add_argument("--procs", type=int, default=0,
                     help="max processes per node; 0 (default) = fill the pane height")
@@ -358,7 +370,8 @@ def main() -> int:
             sys.stdout.write("\033[?25l")
         while True:
             w, h = shutil.get_terminal_size((150, 44))
-            nlines = pane_lines(h, args.procs)
+            rows = max(1, (len(hosts) + 3) // 4)
+            nlines = pane_lines(h, args.procs, rows)
             if not pause:
                 tick += 1
                 snapshot(nlines)
