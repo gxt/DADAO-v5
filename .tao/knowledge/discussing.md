@@ -93,6 +93,15 @@
 - 现状：`config.min` 含 `CONFIG_PS=y`、`busybox/README.md` 也列了 `ps`，但镜像没有 `/proc` 挂载点、也不含 `mount`，`ps` 只能 `can't open '/proc'`（rc=1）。
 - 选项：**A** `/init` 里挂 procfs，让 `ps` 可用；**B** 从 APPLETS 移除 `ps`，把“无 procfs”定为 K6 的明确边界。
 
+## `cfx0`（umon）SRAM 的地址归属（**待裁**；2026-11-29 由 `m20-spec-003` 暴露）
+
+- 按 SRAM 通式 `(cfxha << 42) | 0x3FF_0000_0000`，umon 的 64 KiB SRAM 落在 `0x03ff_0000_0000`；但该地址的 `addr[47:42] = 0`，正是**内存窗口**（Vast 的 PA RAM 只能经 PTW 从 partition 0 的 VA 访问）。
+- 冲突点：`cfx0` 的内部空间与「partition 0 = 内存窗口」的重叠如何区分？候选：
+  - A：内存窗口只映射 PA `[0,1 GiB)`，`0x3FF_0000_0000` 以上的 partition-0 地址由硬件按 cfx0 内部空间解释（PTW 不接管）；
+  - B：`cfx0` 的 SRAM 改放到别的编号段（但那就不再是 cfx0 的内部空间）；
+  - C：`cfx0` 不设 SRAM，U 态测试改用 `smon`/`hmon` 的 SRAM。
+- 已按 A 的解读先行实现（`spec-003` / `chipyard-004` / `qemu-004`），若裁定为 B/C 需回头改这四处的基址。
+
 ## `check-arch-smoke` 与 `check-arch` 的代表集重选（**待办**；用户 2026-11-22 选 A）
 
 - 现状：smoke/arch 共用同一代表集，`cache-model=off`；cfx5 的 `on` 用例走按需 `check-arch-vast`，RTL 仿真不进 L2/L3。
