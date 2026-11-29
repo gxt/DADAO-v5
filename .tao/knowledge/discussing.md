@@ -80,6 +80,17 @@
 - **用户裁定（原话）**：「这是个大问题，等我有时间了详细讨论」⇒ **暂不立 ADR**，改动本身照现状保留（已随 `m16-chipyard-007` 实施）。
 - **重启条件**：讨论后决定立 ⇒ 拟编号 0058（0057 为现有最大），D1–D3（PA RAM 接入方式 / 外设取舍 / `+loadmem` 双窗口契约）逐条确认后才 `Accepted`。
 
+## `ISS-left-027`：kselftest `mm-pfnmap` 要不要做（**待裁**）
+
+- 现状：套件镜像无 `/dev/mem` 节点，`mm-pfnmap` 只能永久 SKIP；`/proc/iomem` 的 RAM 窗口已由 `arch/dadao/kernel/setup.c` 导出。
+- 选项：**A** 实现 1:1 `/dev/mem` + `devmem_is_allowed` + mmap 路径，让该例真跑；**B** 定成永久 SKIP 并在 `triage.yaml` / `suite.yaml` 写明理由与复评条件（改动最小）。
+- 依据与行号见 `issues-left.yaml` 的 `ISS-left-027`（`triage.yaml:45-46`、`suite.yaml:42`）。
+
+## `ISS-left-028`：K6 交互面要不要 `ps`（**待裁**）
+
+- 现状：`config.min` 含 `CONFIG_PS=y`、`busybox/README.md` 也列了 `ps`，但镜像没有 `/proc` 挂载点、也不含 `mount`，`ps` 只能 `can't open '/proc'`（rc=1）。
+- 选项：**A** `/init` 里挂 procfs，让 `ps` 可用；**B** 从 APPLETS 移除 `ps`，把“无 procfs”定为 K6 的明确边界。
+
 ## `check-arch-smoke` 与 `check-arch` 的代表集重选（**待办**；用户 2026-11-22 选 A）
 
 - 现状：smoke/arch 共用同一代表集，`cache-model=off`；cfx5 的 `on` 用例走按需 `check-arch-vast`，RTL 仿真不进 L2/L3。
