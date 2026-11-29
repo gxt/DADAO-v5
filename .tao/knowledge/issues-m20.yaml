@@ -356,9 +356,10 @@
   scope:
   - linux
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-002（cg15/cg5 刷新块前移到 frame.ip/status 读取之前；K6 50/68→82/82，18
+    红全转绿、无回退）
   title: 【P3】`kernel/async_trap.S` 读序与 master 不一致：`frame.ip`/`frame.status`（约 109–117
     行）读 `dadao_async_cause_ip`/`prev_mode` **早于**第 4 步从 `cg15` 刷新（133–157 行）；master
     是先刷新后读。`m20-linux-001` 复核确认 K6 红集非本件引入（master 48/68、本件 50/68、交集 18、本件独有 0），故不阻断；但读序可能导致异步现场取到旧值。处置：与
