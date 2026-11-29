@@ -1,6 +1,6 @@
 # ADR-0046: CFX 寄存器实现裁剪与 usage profile
 
-**状态**：Proposed
+**状态**：Deprecated（2026-11-29 用户裁定，废弃）
 **日期**：2026-10-30
 **关联**：ADR-0045（权限）、ADR-0043（启动）；`spec/DADAO-12` §3/§4
 
@@ -30,4 +30,9 @@ spec 为每个 cfx 定义 cg0–cg7（及 cfx0–cfx3 的 cg8/rc1），但具体
 
 ## 状态说明
 
-方法已确认；usage 表待 Linux 启动后填充。
+**2026-11-29 用户裁定：废弃（Deprecated）。** 本 ADR 的方法（Linux 实测后统计 usage profile、再据此裁剪 optional 寄存器）不再执行：
+
+- D1/D2 的原则（spec 保持完整、实现可裁剪、未实现 ⇒ `CFXREG`）已由 `spec/DADAO-12` 与一致性门控直接保证；
+- D3/D4 要求的统计表 `docs/cfx-register-usage.md` 从未填充，已随本次裁定删除；
+- “哪些 cfx/cg/rc 实现了”由 `m20-integ-001/002` 的三方覆盖矩阵 + 四引擎实测表达，比一次性 Linux 统计更完整；
+- 后续以 `spec/` + 矩阵为准，不再维护 usage profile 文档。

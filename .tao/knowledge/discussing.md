@@ -10,7 +10,7 @@
 >
 > - **M16**：`N1`（M12 spec 残留 9 条，待裁）、`N35`（cache 规模 256/512 KiB，待裁）
 > - **M17**：无未决项（`N16`/`N21`/`N26`/`N34` 均已关闭）
-> - **M18**：`N3`（ADR-0046 收口，待办）、`N9`（SBI 生产 provider/W1C，待裁）、`N29`（内核差异盘点 → 整改取舍，待裁）
+> - **M18**：`N9`（SBI 生产 provider/W1C，待裁）；`N29` 已随 M14 归档关闭；`ADR-0046` 已于 2026-11-29 废弃
 > - **M19**：`N7`（cfx 待实现范围：cache/UART/IPI/多 hart，待裁）、`N10`（UART 实例号语义，待裁）、`N44`（TSI↔power 交互，待裁）、`N45`（tohost/fromhost 与结果协议，待裁）、`N46`（cfx_uart 是否开启，待裁）、`N47`（fesvr 移植范围，待裁）、`N48`（测试/三平台迁移，待办）
 > - **M20**：`N4`（ADR-0057 的 D5–D7，待裁）、`N12`（长仿真心跳方案 A/B/C，待裁）
 > - **未立册方向**：`N28`（Vast 地址图 ADR，待专门讨论）
@@ -45,10 +45,6 @@
 - Tiny `cfx_power` 的 cg7（BootROM start/size）与 `cg8 rc1`（power ctrl，WO）无正文
 - Tiny `switch_run_mode` 写非 hypv 值：寄存器 RW 但无强制路径
 - **`spec-004` 候选**：Vast 的同步异常仍是 staged 机器 fault（`DADAO-12 §5.2(一)` 要求进向量），5 个 arch 探针 oracle 依赖旧口径；统一需同步改 qemu/gem5 + 探针
-
-## N3. `ADR-0046` 仍 `Proposed`
-
-- 等 Linux 实测后再收口；`ADR-0043`/`0045` 已 `Accepted` 且不再改其 decision。
 
 ## N4. `ADR-0057`（gem5 数据侧两阶段）的 D5 / D6 / D7
 
