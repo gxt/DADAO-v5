@@ -508,3 +508,7 @@
 - **2026-11-29 `m20-qemu-002`**
   - 摘要：**`cfx_uart` 只拥有 `cg8`/`cg16`/`cg32`/`cg33` 专属面，其余 cg 回落通用 `cfx_reg_ptr`（`ISS-m20-014`）**。`target/dadao/helper.c`：新增 `dadao_uart_owns_cg()`（`cg == 8 || cg == 16 || DADAO_UART_CG_BASE <= cg < DADAO_UART_CG_BASE + DADAO_UART_INSTANCES`），`helper_cfx2rd` 与 `helper_cfx2rc` 的 `cfx_uart` 分支判据由「`dadao_cfxha_map[ci] == DADAO_CFXHA_UART`」收窄为「…… && `dadao_uart_owns_cg(cg)`」；`dadao_uart_reg_read/write` 与其复位值不动。`cg0`–`cg5`/`cg7` 共有面（`DADAO-12 §3`）恢复可访问，`cg4`/`cg7 rc0`–`rc6` 写只读槽仍 `CFXREG`。补丁 1 份改（`target/dadao/helper.c`），`series` 69 不变。
   - 执行者：engineer
+
+- **2026-11-29 `m20-qemu-003`**
+  - 摘要：**linux-user 信号帧对齐 kernel/musl 四组 uapi（`ISS-left-015`）**。`linux-user/dadao/signal.c`：`struct target_sigcontext` 由旧的 `{pc, rd[64], rb[64]}`（1032 B）改为内核 `struct sigcontext` 形态 `{rd[64], rb[64], ra[64], rf[64], __unused[4]}`（2080 B，`rb[0]` = ip @ off 512），与 musl `mcontext_t` 及内核 uapi `user_regs_struct`（2048 B）对齐；`setup_sigcontext` 存四组后**用 `env->pc` 覆写 `sc->rb[0]`**（`env->rb[0]` 是仅在 TB 退出/异常入口刷新的别名，投递时可能是陈旧值）；`restore_sigcontext` 取四组后 `env->pc = sc->rb[0]` 并同步 `env->rb[0]`，顺带恢复 `ra`/`rf`；顶部 Scope note 由 M8 provisional 表述改为四组 uapi 说明。`uc_mcontext` 仍在 `ucontext_t` 偏移 168，整帧 2376 B 与 musl `MINSIGSTKSZ` 一致。补丁 1 份改，`series` 69 不变。
+  - 执行者：engineer

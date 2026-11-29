@@ -6,7 +6,7 @@
 **可并行分片**：否（QEMU 组件写者；同一 `signal.c.patch`）
 **预估**：2–4 h（实现 + 局部验证；**不含全量回归时长，回归另计**，见「回归面」）
 **档位**：大改（复核 ≤60 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地（私有源树 `private_source.sh qemu` + 私有安装根 + 对应门控）
 
 ## 背景（ISS-left-015，`m20-linux-003` 定位结论）
@@ -86,15 +86,38 @@ struct target_sigcontext {          // 对齐 kernel struct sigcontext
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：运行期证据 `run.sh` → `EVIDENCE: PASS=35 FAIL=0`、`SCRIPT_RC: 0`；私有 `build-qemu` rc=0（qemu md5 注入前/还原后同为 `63b978f6…`）；单例 shared 未修 qemu rc=1（复现红）→ 私有修复 qemu rc=0；smoke static rc=0（total 337：pass 335 / known-fail 2 = ISS-251+ISS-255 / fail 0 / blocked 0）；dynamic rc=1，错误集 = 基线（shared 未修）错误集去掉 `pthread_cond_wait-cancel_ignored` 后的子集（仅基线红 `malloc-brk-fail`）；`make check-tset-libc-smoke` rc=0（静态档）；raise-race 100/100 rc=0（现场计数）；私有 `check-patch-tree` qemu 段 0 problem（`12 patch set(s), 466 patches OK`）、`check-component-changelog` rc=0、`check-qemu-forms` rc=0。
+**修改文件**：`components/qemu/patches/linux-user/dadao/signal.c.patch`、`components/qemu/changelog.md`（M20 追加一条）、本任务书；运行期证据目录内 `run.sh` / `sigframe-ip/minreplay.c` / `raise-race/run100.sh`（不入库）。
 **验收结果**：
-**新发现/坑**：
-**遗留问题**：
-**ISS-left-015 处置**：（修复验证通过后在此写明可关闭，关闭动作由主会话执行）
+- 结构：`target_sigcontext = {rd[64], rb[64], ra[64], rf[64], __unused[4]}`（2080 B；`rb[0]`@512）；`setup_sigcontext` 存四组后用 `env->pc` 覆写 `sc->rb[0]`，`restore_sigcontext` 取四组后 `env->pc = sc->rb[0]` 并同步 `env->rb[0]`，`ra`/`rf` 一并往返；顶部 Scope note 改为四组 uapi 说明（`uc_mcontext` 仍 168、整帧 2376 B）。
+- 可达 FAIL：注入「`env->pc`→`env->rb[0]`」后重建，等价最小重放（两个 pending 信号叠帧，第二帧 MC_PC 应为第一 handler 入口）rc=1；`cp` 还原 + md5 对账 + `touch` 重建后 qemu md5 与注入前全等，重放 rc=0、单例 rc=0。
+- 基线红（非本件引入）：dynamic `regression/malloc-brk-fail` 在未修 shared qemu 上同样失败（与当前 libc.so 构建相关，TESTCASES-104t 有同类结论）；修复后错误集严格为基线子集，记 KNOWN-RED。
+**新发现/坑**：① 本实现 `env->rb[0]` 在 SIGCANCEL 投递点与 `env->pc` 同步（TB 退出与 `restore_state_to_opc` 都写 rb0），单例改前红纯由布局错位；「用 rb[0] 丢信号」只在 `setup_rt_frame` 改写 `env->pc` 后未同步 rb0、紧接着再叠一帧时可达 ⇒ 注入用等价最小重放验证。② `cp -p` 还原会回退 mtime，ninja 会跳过重建导致二进制 md5 对不上；还原后须 `touch` 再重建。③ 证据目录位于共享 work root 软链下，`git -C <脚本目录>` 会解析到主仓；脚本必须以调用者 cwd 为任务根。④ 直接调驱动会撞其它会话的共享 writer guard（rc=75），需退避重试并记录次数。
+**遗留问题**：dynamic smoke 的 `regression/malloc-brk-fail` 基线红（非本件、与 libc.so 构建相关）；`check-tset-libc-smoke` 代表集失效（`ISS-m20-034`）按任务要求未修。
+**ISS-left-015 处置**：修复验证通过，可关闭（关闭动作由主会话执行）。
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
 
+逐行审查 `signal.c` 的存/取四组、`rb[0]` 覆写与恢复路径（无未测分支）；`__unused` 清零；帧几何（2080 B / `rb[0]`@512 / `uc_mcontext`@168）由补丁文本重算 + 最小重放双重断言。发现与处置：
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| F1 证据脚本以脚本文档路径求仓库根，`.work` 软链把它解析到主仓（master 旧补丁）⇒ 首轮 5 项假 FAIL | ✅已修 | `ROOT=$(pwd)` + 任务根存在性 guard | static 段 15 项全 PASS；`466 patches OK`；几何 2080/512 PASS |
+| F2 `cp -p` 还原回退 mtime ⇒ ninja 跳过重建，md5 对不上（实测 `4d40af2c…≠63b978f6…`） | ✅已修 | 还原后 `touch` 源文件再重建 | `restored qemu md5 equals pre-injection` PASS；前后均 `63b978f6…` |
+| F3 其它会话 `install-host` 持共享 writer guard ⇒ 单例/smoke rc=75 | ✅已修 | 驱动调用统一 `retry75`（≤6 次、20 s 退避），raise-race 同 | 重试后 `EVIDENCE: PASS=35 FAIL=0` |
+| F4 任务书假定注入单例必红；实测本实现 rb0 在该路径同步，单例仍 PASS | ✅已证实并记录 | 保留 `env->pc` 覆写（正确语义）；改用等价最小重放验证 | 注入后重放 rc=1、单例 rc=0；还原后重放 rc=0 |
+| F5 dynamic smoke rc=1（`malloc-brk-fail`） | ❌不修（基线红） | 无 | 未修 shared qemu 同样失败；`dynamic introduces no new error` PASS |
+
 #### 第 1 轮 reviewer 验收
+
+**重跑（仓库根执行运行期证据目录内的 `run.sh`，我本人执行）**：`EVIDENCE: PASS=35 FAIL=0`、`SCRIPT_RC: 0`（rc=0，13 m21 s）。逐项：单例 shared 未修 rc=1 → 私有修复 rc=0；smoke static rc=0（337 = pass 335 + known-fail 2，fail/blocked 空，known-fail 基 `ISS-251,ISS-255`）；dynamic fixed rc=1 / baseline rc=1，错误集 fixed=`{malloc-brk-fail}` ⊂ baseline=`{malloc-brk-fail, pthread_cond_wait-cancel_ignored}`，`comm -23` 空 ⇒ 无新增红；`make check-tset-libc-smoke` rc=0；raise-race `ok=100 bad=0`，我另按 `rc-*.txt` 现场数行 = 100 行 / 非 0 行 0；注入段 `injected minreplay rc=1` → 还原 `source md5`、qemu md5 全等 `63b978f6…` → `restored minreplay rc=0`、`restored single rc=0`。
+**私有门控**：`check-patch-tree` rc=0、stderr 0 行、`12 patch set(s), 466 patches OK`（`qemu: 69 patch(es)`，无 skip）；`check-component-changelog` rc=0；`check-qemu-forms` rc=0（PASS）。
+**结构自算（不看注释）**：`rb@512 / ra@1024 / rf@1536 / __unused@2048`、`sigcontext=2080`、`target_stack_t=24`、`uc_sigmask+pad=128` ⇒ `uc_mcontext@168`、`ucontext=2248`、`frame=128+2248=2376`、`MC_PC@帧680`；与内核 `kernel/signal.c` 三条 `_Static_assert`（168 / 2048+32 / 128+2248）、`ptrace.h` 五条（0/512/1024/1536）、musl `pthread_arch.h` `MC_PC rb[0]` 逐项相等。
+**代码核**：`setup_sigcontext` 四组后 `__put_user(env->pc,&sc->rb[0])`（确非 `env->rb[0]`）；`restore_sigcontext` `__get_user(env->pc,&sc->rb[0])` + `env->rb[0]=env->pc`；`ra`/`rf` 各 64 槽存取成对、`helper_ras_push` 在存帧之后 ⇒ 往返成立（代码核，无运行时观测，非验收项）。**交付物 == 被测物**：补丁正文 279 行与私有源树 `signal.c` 逐字节相同。
+**独立注入（非 engineer 自检）**：`cp`+md5 备份补丁 → `target_sigcontext` 改回旧三字段 `{pc, rd[64], rb[64]}` → 重跑同一 `run.sh` → **7 条 FAIL**（`patch adds ra[64]/rf[64]/4 reserved words`、`old pc slot removed`、`geometry …`、`check-patch-tree rc/problems`），FAIL 段确认后我截停脚本；`cp` 还原 md5=`e8b74ca3…` 相等、`git status` 回到验收前快照三行；回绿见上条全量重跑。追加：同一 `minreplay.elf` 在**未修 shared qemu** rc=1、私有修复 qemu rc=0 ⇒ 该重放既能复现原布局缺陷、也能复现注入缺陷。
+**engineer 第 2 点判定（成立）**：`setup_rt_frame` 存帧后才写 `env->pc=handler`，叠第二帧时 `env->rb[0]` 未同步 ⇒ 二者确有可观测差异；minreplay 读的正是 musl `MC_PC` 同一槽（帧偏移 680），属任务书明许的「等价最小重放」，**非绕判据**。同时如实记：该注入下单例仍 rc=0（投递点二者同步），验收 5 只由最小重放满足——完成区已如实写明，未粉饰。
+**约束核验**：分支 `m20-qemu-003`、未提交 ✓；`git status -uall` 仅 3 行（`signal.c.patch` / `changelog.md` / 本任务书）✓；无 musl/linux/spec/契约改动 ✓；`series` 69 行且 diff 空 ✓；完成区 13 行 ≤30 ✓、无 `.work/**`/绝对路径 ✓；`make check-knowledge-refs` rc=0（0 具体 `.work/**` 引用）；验收前后快照 md5 对账一致（仅本任务书因本记录变动）。
+**非阻断 finding（交 architect）**：① dynamic 唯一红 `regression/malloc-brk-fail` 已证为基线子集（未修 shared qemu 同样 exit 1、报错行同为 `[292/340] FAIL`），但按 AGENTS §4「完成区记 KNOWN-RED + issue」未见新登记 issue（现仅指向 `TESTCASES-104t` 既有归因）——收尾时补登记或明确豁免。② 验收 2 字面要求 dynamic rc=0，实际 rc=1（基线红），本判以基线子集口径放行。
+**判决：Accepted**
