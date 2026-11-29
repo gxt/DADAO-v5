@@ -21,7 +21,8 @@ Checks (each has a reachable FAIL path; counts are derived live):
   scratch-window  cg7 scratch/reserved boundary frozen at default N=2 (rc62-63), and
                   cfx_scratch_regs_num reset=2; N=2..16 moves the window
   platform-derive per-row platform status == status derived from applicability
-  consistency     implemented on one platform => implemented elsewhere or explicit basis
+  consistency     implemented on one platform => implemented elsewhere or explicit basis;
+                  implemented on no platform => explicit basis on every platform
   sources         every row source resolves to a real spec/contract section + anchor
 
 Exit: 0 = all checks pass; 1 = any check fails; 2 = unreadable input.
@@ -577,13 +578,26 @@ def main() -> int:
 
     def consistency():
         problems = []
+        documented_nowhere = 0
         for r in rows:
             if r["arch"] != "implemented":
                 continue
             impl = [p for p in PLATFORMS if r[p] == "implemented"]
             if not impl:
-                problems.append(f"cfx{r['cfxha']} cg{r['cg']} rc{r['rc']} "
-                                f"implemented nowhere")
+                # A spec-defined register may be deliberately implemented on no
+                # platform (user ruling 2026-11-29: Vast does not implement
+                # cfx1 jmon).  Accept it only when every platform's
+                # non-implementation carries an explicit resolvable basis.
+                a = applicability_row(int(r["cfxha"]))
+                missing = [p for p in PLATFORMS
+                           if not (has_basis(a["basis_" + p])
+                                   and basis_error(a["basis_" + p]) is None)]
+                if missing:
+                    problems.append(f"cfx{r['cfxha']} cg{r['cg']} rc{r['rc']} "
+                                    f"implemented nowhere without basis for {missing}")
+                else:
+                    documented_nowhere += 1
+                continue
             a = applicability_row(int(r["cfxha"]))
             for p in PLATFORMS:
                 if p in impl:
@@ -596,7 +610,8 @@ def main() -> int:
                                     f"{p}={r[p]} without explicit basis")
         if problems:
             raise Failure(f"{len(problems)} problem(s); first: {problems[:3]}")
-        return "no platform silently diverges from an implemented peer"
+        return (f"no platform silently diverges from an implemented peer "
+                f"({documented_nowhere} row(s) documented as implemented on no platform)")
 
     def sources():
         problems = []

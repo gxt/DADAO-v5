@@ -28,7 +28,6 @@
 | --- | --- | --- | --- |
 | m20-gem5-006 | 2026-11-29 13:15 | 2–4 h | gem5 cfx3/cfx63 复位值（switch_run_mode=2/excp_vector=0） |
 | m20-linux-002 | 2026-11-29 13:15 | 2–4 h | async_trap 读序与 master 对齐 |
-| m20-testcases-020 | 2026-11-29 13:07 | ≤30 min | cfx1 jmon 在 Vast 不实现：矩阵/适用性改 not-applicable |
 | m20-infra-007 | 2026-11-29 13:07 | 2–4 h | infra 小修批（写守卫/check-tset/ld.lld/gem5 mkdir/日志名/lit 计数） |
 | m20-llvm-008 | 2026-11-29 13:07 | 2–4 h | LLVM 小修批（fence 反汇编 SBZ、swym 符号操作数崩溃） |
 
@@ -36,6 +35,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-020 | 2026-11-29 13:15 | cfx1 jmon Vast 改 not-applicable（用户裁定） |
 | m20-testcases-018 | 2026-11-29 12:54 | ir-lli `.globl`→`.local`（值级 20/20） |
 | m20-llvm-007 | 2026-11-29 12:35 | ir-lli 分类 stack-protector 两例（no-value-entry；清 ISS-left-005） |
 | m20-llvm-006 | 2026-11-29 11:27 | E2E smoke 四例新几何迁移（check-lit 188/188） |

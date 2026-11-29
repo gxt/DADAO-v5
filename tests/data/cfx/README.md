@@ -70,7 +70,8 @@
   reserved cfxha 段另在 `trap`/`escape`/`cfx2rd`/`cfx2rc` 上触发 `ILLI`（`effect=ILLI`）。
 - 任何非 `implemented` 状态都必须带至少一条可解析引用：
   Tiny 的边界取 `Kaiwu §3`（测试机实现范围）与 `machine.yaml` 能力位；
-  Vast 未实现项取 `contract-see §3`；user 机型取 `machine#user`/`exec-envs#user`
+  Vast 未实现项取 `contract-see §3`（`cfx1` 取用户 2026-11-29 裁定）；user 机型取
+  `machine#user`/`exec-envs#user`
   （无 BootROM、无 monitor/cfx 寄存器面，仅 `trap cfx0,0` 系统调用路径）。
 - `cfx_power_ctrl`（`cfx63 cg8 rc1`）在 Tiny 显式未实现（访问 ⇒ `CFXREG`），
   由行内 `basis=Kaiwu §3` 记录，属唯一的一行级例外。
@@ -89,8 +90,9 @@
 4. **平台派生一致**：每行三平台状态必须等于由适用性表派生的值；例外必须给
    可解析的 `basis`（当前只有 `cfx_power_ctrl` 一行）。
 5. **平台一致性**：某行在任一平台 `implemented` 时，其它平台的非 `implemented`
-   状态必须在该 cfx 级或该行级有显式依据；`arch=implemented` 的行不允许
-   三平台全部未实现。
+   状态必须在该 cfx 级或该行级有显式依据；`arch=implemented` 的行通常至少一个
+   平台实现，若三平台全部未实现，则每个平台都必须有可解析依据（当前唯一：
+   `cfx1 jmon`，用户 2026-11-29 裁定 Vast 不实现）。
 6. **出处可 grep**：每行 `source` 的节必须存在，`anchor` 必须落在该节正文内。
 
 ## 平台期望（cfx 级）
@@ -98,7 +100,10 @@
 - **Tiny**：仅 `cfx3 hmon` 与 `cfx63 power`；其余 cfx 不适用（`Kaiwu §3`）。
   `hmon` 的 `cg15 rc3`（`async_intr_mask`）按 `§4.4` 寄存器表存在（无异步源
   不改变寄存器面）；`cfx_power_ctrl` 是唯一显式未实现的寄存器（`Kaiwu §3`）。
-- **Vast**：11 个非 reserved cfx 全部期望实现（含 `cfx61 uart`，见待裁定）。
+- **Vast**：10 个非 reserved cfx 期望实现；`cfx1 jmon` 不实现（用户 2026-11-29
+  裁定，寄存器访问 ⇒ `CFXREG`，依据见适用性表 `basis_vast`/`note`）；`cfx61 uart`
+  见待裁定。`cfx1` 的 `arch` 仍为 `implemented`（`DADAO-12` 定义了该 cfx），但
+  当前三平台均不实现，属“spec 定义、无测试机实现”的显式状态。
 - **QEMU user**：全部不适用（`machine#user` / `exec-envs#user`）。
 - **reserved cfxha**（6–14、16–31、33–34、35–60）：无寄存器面，四类指令 ⇒ `ILLI`。
 

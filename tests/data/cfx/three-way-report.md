@@ -30,7 +30,7 @@
 
 753 行矩阵 + 5 个 reserved cfxha 代表在三引擎/两机型上均有实测结果，未发现未登记差异。实测发现 4 类「一方有、另一方无」的跨引擎不一致（均回派，不在本任务改引擎）：
 
-1. **Vast cfx1 `jmon`**：gem5 完整实现；QEMU 与 RTL 访问 ⇒ `CFXREG`（`tests/arch/README.md` 曾记 RTL/QEMU 无 cfx1）。
+1. **Vast cfx1 `jmon`**：gem5 完整实现；QEMU 与 RTL 访问 ⇒ `CFXREG`（`tests/arch/README.md` 曾记 RTL/QEMU 无 cfx1）。**2026-11-29 用户裁定 Vast 不实现 cfx1，矩阵/适用性已改 `not-applicable`；本节保留当时实测。**
 2. **RTL Vast cfx3 `hmon` / cfx4 `ptw` 的 mode rows**：`cg0-cg2` 与 `cg3 rc12` 在 QEMU/gem5 通过，RTL ⇒ `CFXREG`（`GewuCfxParams.commonRows` 未开）。
 3. **RTL Tiny cfx3/cfx63**：同类 mode rows，另加 cfx3 `cg15 rc3`；QEMU/gem5 通过，RTL ⇒ `CFXREG`。
 4. **gem5 Tiny cfx3/cfx63 的 `cg0-cg2` `switch_run_mode`/`excp_vector`**：gem5 读成当前 hypv 行的 3 / hmon SRAM（BootROM）起始；DADAO-12 §3.1-§3.3 规定这三行复位 2/0（QEMU 符合矩阵）；Kaiwu §2 的保存值 3 只覆盖当前 hypv 行（cg3，本表按移交值不判）。
