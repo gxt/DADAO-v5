@@ -26,6 +26,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-gem5-007 | 2026-11-29 15:05 | ≤1 h | Vast 不实现 cfx1（jmon）：node_cfx 去掉 cfx1 ⇒ CFXREG |
 | m20-integ-003 | 2026-11-29 15:01 | ≤1 h | cfx 白名单死条目收口（gem5 reset + vast jmon） |
 | m20-chipyard-003 | 2026-11-29 14:07 | 4–8 h | RTL mode/共享面缺口 + chipyard index 收口（ISS-m20-018/left-026） |
 | m20-linux-003 | 2026-11-29 13:16 | 4–8 h | pthread cancellation 回归定位（ISS-left-015） |
