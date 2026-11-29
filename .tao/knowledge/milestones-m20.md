@@ -32,6 +32,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-031 | 2026-11-30 07:00 | 3–6 h | PTW/TLB smoke 载体从 4 MiB ROM 内嵌迁到 hmon mode-SRAM（修 R_DADAO_ABS48 越界） |
 
 ## 已验证
 
