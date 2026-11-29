@@ -6,7 +6,7 @@
 **可并行分片**：否（单文件 manifest.yaml，2 条同属一处；且 ir-lli 结构闭包需在完整 manifest 上判等，无分片必要）
 **预估**：≤30 min（仅 manifest.yaml 加 2 条 exclude + 跑 `make check-unit` / ir-lli 结构检查 + fail-closed 注入证据；无组件重建）
 **档位**：小改（复核 ≤20 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地（install-host；ir-lli 需 host `lli` + DADAO target 工具链）
 
 ## 背景（问题根源 + 已核实事实，自包含）
@@ -73,19 +73,37 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：修复前 driver `structural: on-disk=104 include=20 exclude=82 unclassified=2`（两文件）rc=1；修复后 `on-disk=104 include=20 exclude=84 unclassified=0 overlap=0 missing=0` rc=0。`make check-unit` **rc=2**：check-lit 188/188 PASS、test-codegen 19/19 PASS、test-elf 5/5 PASS、check-picolibc-tests PASS(fail=0,blocked=0)，**唯一红**为 ir-lli 值级 `hits 0/20 (qemu timeout 30s)`——既有工具链回归，非本件引入（下方坑①）。fail-closed：删 1 条 exclude ⇒ `unclassified=1` rc=1；`cp`+md5 还原 ⇒ md5 相同、`unclassified=0` rc=0。`make check-knowledge-refs` rc=0；证据脚本 9/9 检查 PASS rc=0。
+**修改文件**：`tests/unit/llvm/ir-lli/manifest.yaml`（(n) 段 2 条 exclude）；本任务书（状态/完成区/自审）；运行期证据目录内 `run.sh`（非入库）。
+**验收结果**：`structural: on-disk=104 include=20 exclude=84 unclassified=0 overlap=0 missing=0`；`include=20 exclude=84 targets_in_exclude=2/2`；`define_@main_total=0`；注入 md5 `07ccf4f9…`→还原 md5 `547970d2…`（HEAD 为 `8c947843…`）；check-knowledge-refs 输出 `结果: PASS`（0 引用、0 悬空互指）。
+**新发现/坑**：① ir-lli 值级通道在**现装工具链**下整批失效：`llvm-mc` 对 `.globl` 目标 `call [rb0, main]` 发 `R_DADAO_REL26` 而非就地解析，而 ir-lli 的 `objcopy --only-section=.text` 平铺管线不应用重定位 ⇒ call 目标=0 ⇒ MemRAS 溢出，guest 不退出（20/20 qemu timeout）。独立复现（不改仓库文件）：同一 `.s` 把 `.globl main` 换成 `.local main` ⇒ 无重定位，qemu rc=118，与 host 值 118 相同。该红早于本件、此前被 structural 门遮挡（ISS-left-005 只记结构分类），与 include 未动无关。② 2026-10-27 的 ir-lli 19/19 绿是在旧 LLVM 下取得；现装 llc/llvm-mc md5 已变（`718096fe…`/`227e2f8c…`）。
+**遗留问题**：① 值级 20/20 无法在现装工具链下复现，`check-unit` 无法回绿，需主会话裁定并另立任务（候选修法：LLVM 解析同节 `.globl` REL26 / ir-lli 走 ld / crt0 用 local 别名；均超出本件「只动 manifest」范围）。② ISS-left-005 台账收口由主会话 `/complete` 裁定。
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
-（待工程师填写）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 新增条目位置/缩进/YAML 合法性 | ✅已修 | 文末 (n) 段，2 空格条目 + 4 空格键 | `yaml.safe_load` 成功（include=20/exclude=84） |
+| F2 分类口径须由文件内容派生、class 在词表内 | ✅已修 | class 复用 `no-value-entry` | `grep define.*@main` 两文件 0 命中；structural 无 bad-class |
+| F3 fail-closed 可能因脚本吞码假绿 | ✅已修 | run.sh 逐命令 `rc=$?` 断言，无 `tee` | 删条 rc=1/unclassified=1；还原 rc=0 |
+| F4 check-unit 红是否被掩盖 | ✅已修 | 实跑并逐成员归因 | 真实 rc=2，唯一红 ir-lli 值级；自测复现 REL26 根因 |
+| F5 越界改动风险 | ✅已修 | 只改 manifest | `git status -uall` 仅 manifest（+本任务书） |
 
 #### 第 1 轮 reviewer 验收
-（待审查者填写）
+
+以下输出均为 reviewer 亲自执行（本任务 worktree 内、相对路径），非采信工程师转述。
+
+1. **范围/快照对账**：`git status --porcelain -uall` = 仅 `tests/unit/llvm/ir-lli/manifest.yaml` + 本任务书；`git diff --numstat` manifest `10 0`（纯追加、0 删除 ⇒ include 段与既有条目未动）；分支 `m20-llvm-007`、HEAD `6088ef499 派单 m20-llvm-007`，**未提交**。`.ll` 源文件 / `diff_ir_lli.py` / Makefile / spec / 契约均无改动；与完成区「修改文件」声明一致。
+2. **分类正确性**：新增 (n) 段 2 条 `class: no-value-entry`，该 class 在 `CLASS_VOCAB`（`tools/testcases/diff_ir_lli.py:89`）内、`reason` 非空且写明「FileCheck 覆盖模块、无 value channel、目标侧由 lit CodeGen 覆盖」；reviewer 独立 `grep -c 'define.*@main'` 两文件均 `0` ⇒ 归 exclude（非 include）口径成立。
+3. **重跑证据脚本**（运行期证据目录内的 `run.sh`）→ `RESULT: PASS (all checks green)`、`EXIT=0`：`structural: on-disk=104 include=20 exclude=84 unclassified=0 overlap=0 missing=0`、`include=20 exclude=84 targets_in_exclude=2/2`、`define_@main_total=0`；脚本内 fail-closed：删 1 条 ⇒ `exclude=83 unclassified=1` rc=1 → `cp`+md5 还原（`547970d287462e2f935a747b627e67d8`）⇒ 回绿；`make check-knowledge-refs` `结果: PASS` rc=0。
+4. **脚本审核**：断言直接调驱动自身 `load_manifest`/`structural_check`（无重复实现、计数现场派生、无写死 104/20）；逐命令取 `rc`、无 `tee` 吞码；「删条 → FAIL → 还原 → 回绿」路径可达、非恒真。
+5. **独立注入复证（reviewer 自做，非脚本自测）**：注入**另一条** `stack-protector-guard-tls.ll` 条目（脚本自删的是 `stack-protector.ll`）⇒ `independent_injection_removed=1`，同一 `run.sh` → `RESULT: FAIL (4 check(s) failed)`、`INJECTED_EXIT=1`；`cp` 备份还原后 md5 与注入前逐字节一致（`547970d287462e2f935a747b627e67d8`）⇒ 重跑 `RESULT: PASS`、`EXIT=0`。
+6. **与 `m20-testcases-018` 正交**：该任务书明写「与 `m20-llvm-007`（结构闭包，改 manifest）正交、互不阻塞」「本件只管值级（改 `diff_ir_lli.py`）」；值级 `hits 0/20`（`llvm-mc` 发 `R_DADAO_REL26`）源自工具链平铺管线，本件不动 include 集合与驱动 ⇒ **不因值级红判本件**。
+7. **`check-knowledge-refs`**：重跑 rc=0（`结果: PASS`，0 具体 `.work/**` 引用、0 悬空互指）。
+
+**判决：Accepted**——验收命令在 reviewer 自己的重跑下全绿（含独立注入 FAIL→还原回绿），硬约束（只动两文件、不改 include/`.ll`/驱动、不升版本号、未提交）逐条守住；值级 0/20 归 `m20-testcases-018`。
 
 ## 说明（边界、口径、假设）
 

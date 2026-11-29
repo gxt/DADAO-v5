@@ -374,3 +374,13 @@ exclude:
       declares `target triple = "dadao-unknown-elf"`; host `lli` exits 1 with
       "No available targets are compatible with triple", so no host value
       channel exists (target side is covered by the LLVM-140t oracle).
+
+  # (n) m14-llvm-002 stack-protector FileCheck coverage modules (SSP guard
+  #     lowering), no `@main` value channel; tracked by ISS-left-005.  They are
+  #     `exclude` (no-value-entry), the target side stays covered by lit CodeGen.
+  - ir: tests/unit/llvm/lit/CodeGen/DADAO/stack-protector.ll
+    class: no-value-entry
+    reason: "stack-protector 的 FileCheck 覆盖模块，无 value channel；目标侧由 lit CodeGen 覆盖。"
+  - ir: tests/unit/llvm/lit/CodeGen/DADAO/stack-protector-guard-tls.ll
+    class: no-value-entry
+    reason: "stack-protector 的 FileCheck 覆盖模块，无 value channel；目标侧由 lit CodeGen 覆盖。"

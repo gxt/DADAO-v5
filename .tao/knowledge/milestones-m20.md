@@ -27,12 +27,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-testcases-018 | 2026-11-29 12:10 | 1–2 h | ir-lli 平铺管线 `.globl`→`.local`（值级 20/20） |
-| m20-llvm-007 | 2026-11-29 11:40 | ≤30 min | ir-lli 分类 stack-protector 两例（no-value-entry；清 ISS-left-005） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-llvm-007 | 2026-11-29 12:35 | ir-lli 分类 stack-protector 两例（no-value-entry；清 ISS-left-005） |
 | m20-llvm-006 | 2026-11-29 11:27 | E2E smoke 四例新几何迁移（check-lit 188/188） |
 | m20-testcases-006 | 2026-11-29 10:52 | cfx 向量/签名/四方迁移（274/274；arch smoke 27/27） |
 | m20-testcases-016 | 2026-11-29 10:45 | integ042t 探针 0.8.1 迁移（26/26；cg5→cg4、删 NONPTW） |
