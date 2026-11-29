@@ -420,3 +420,15 @@
     会因 `in flight in another runner pool` 被 **skip 掩盖**成 PASS。输入指纹（picolibc 源 + libc.a/crt0/bootrom/lds）与
     LLVM E2E 无交集 ⇒ 与几何迁移无关，是独立缺陷。处置：定位 link error 根因（bootstrap 的 `-Wl,--defsym`/`-lclang_rt.builtins`
     组合或 math_test 自身符号），并修 harness 让 skip 不再掩盖该例（至少在该例 FAIL 时不计 PASS）。
+- id: ISS-m20-021
+  scope:
+  - integ
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】`tools/integ/cfx3/run_probe.py` 的 `ACCEPTED_DIFFS` 有两条 `ref=ISS-m20-019`
+    的死条目（`m20-gem5-006` 已修复位值）：死白名单会把真实回归归到已关闭 issue 下，`run_probe` 仍 PASS（实测 `diffs=12
+    accepted=12 fatal=0`），掩盖回归。处置：删除 cfx3/cfx63 复位相关的两条 accepted 与 `three-way-report.md`
+    第 4 条叙述，改为“已由 m20-gem5-006 关闭”；清理后重跑 `run_probe` 应显示 `diffs=0`（或只剩 as-裁定的 cfx1
+    not-applicable 说明）。
