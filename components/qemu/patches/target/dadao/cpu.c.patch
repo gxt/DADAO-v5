@@ -1,9 +1,9 @@
 diff --git a/target/dadao/cpu.c b/target/dadao/cpu.c
 new file mode 100644
-index 0000000..abd035d
+index 0000000..0cb32d0
 --- /dev/null
 +++ b/target/dadao/cpu.c
-@@ -0,0 +1,731 @@
+@@ -0,0 +1,764 @@
 +/*
 + * DADAO CPU for QEMU
 + *
@@ -38,11 +38,12 @@ index 0000000..abd035d
 +/* ===================================================================
 + * Machine profiles (spec/Kaiwu §1; QEMU-079t/080t)
 + *
-+ * `vast` is Kaiwu-Vast: 4 MiB BootROM at 0xffff_ffc0_0000 (reset at its
-+ * last 64 KiB start), 2 GiB PA RAM at PA 0 (reached through the PTW identity
-+ * map), hmon/smon/pmem SRAM, full cfx register file + PTW, hypv/supv/user.
-+ * It backs `-machine kaiwu-vast`; the canonical DADAO_* macros carry the same
-+ * geometry.
++ * `vast` is Kaiwu-Vast (m20-spec-003): 64 KiB BootROM at 0xffff_ffff_0000
++ * (reset at its start), 1 GiB PA RAM at PA 0 (reached through the PTW identity
++ * map), the ten core-internal SRAMs (umon/smon/hmon 64 KiB + ptw/cache/hart/
++ * pmem/uart/time/power 8 KiB, spec/Kaiwu §1.1), full cfx register file + PTW,
++ * hypv/supv/user.  It backs `-machine kaiwu-vast`; the canonical DADAO_*
++ * macros carry the same geometry.
 + *
 + * `tiny` is Kaiwu-Tiny: 8 KiB BootROM + 256 KiB SRAM, `cfx_power`
 + * (cfx63) + `cfx3 hmon` only (spec/Kaiwu §1.1/§3), 8 KiB hmon SRAM
@@ -61,6 +62,40 @@ index 0000000..abd035d
 +                              (1ULL << 32) | (1ULL << 61) | (1ULL << 62) | \
 +                              (1ULL << 63))
 +#define DADAO_CFX_IMPL_TINY  ((1ULL << 3) | (1ULL << 63))
++
++/* Core-internal SRAM sets (spec/Kaiwu §1.1, m20-spec-003).  The three 64 KiB
++ * mode SRAMs are host-loader windows whose entry is `base + 0x2000`; the seven
++ * 8 KiB cfx SRAMs hold each cfx's exception vector and are read-only for the
++ * host loader.  cfx_pmem's SRAM is data staging for the DMA engine and has no
++ * X attribute (DADAO-12 §2.1/§4.8).  Kaiwu-Tiny keeps its single 8 KiB hmon
++ * SRAM (m19-spec-002) — unchanged geometry. */
++static const DadaoSram dadao_vast_sram[] = {
++    { .cfxha = DADAO_CFXHA_UMON,  .loadable = true,  .executable = true,
++      .size = 64 * 1024 },
++    { .cfxha = DADAO_CFXHA_SMON,  .loadable = true,  .executable = true,
++      .size = 64 * 1024 },
++    { .cfxha = DADAO_CFXHA_HMON,  .loadable = true,  .executable = true,
++      .size = 64 * 1024 },
++    { .cfxha = DADAO_CFXHA_PTW,   .loadable = false, .executable = true,
++      .size = 8 * 1024 },
++    { .cfxha = DADAO_CFXHA_CACHE, .loadable = false, .executable = true,
++      .size = 8 * 1024 },
++    { .cfxha = DADAO_CFXHA_HART,  .loadable = false, .executable = true,
++      .size = 8 * 1024 },
++    { .cfxha = DADAO_CFXHA_PMEM,  .loadable = false, .executable = false,
++      .size = DADAO_PMEM_SRAM_SIZE },
++    { .cfxha = DADAO_CFXHA_UART,  .loadable = false, .executable = true,
++      .size = 8 * 1024 },
++    { .cfxha = DADAO_CFXHA_TIME,  .loadable = false, .executable = true,
++      .size = 8 * 1024 },
++    { .cfxha = DADAO_CFXHA_POWER, .loadable = false, .executable = true,
++      .size = 8 * 1024 },
++};
++
++static const DadaoSram dadao_tiny_sram[] = {
++    { .cfxha = DADAO_CFXHA_HMON, .loadable = false, .executable = true,
++      .size = 8 * 1024 },
++};
 +
 +const DadaoProfile dadao_profile_vast = {
 +    .name = "vast",
@@ -82,13 +117,10 @@ index 0000000..abd035d
 +    .switch_run_mode_write_ignored = false,
 +    .power_ctrl = true,         /* cfx_power_ctrl implemented (spec/Kaiwu §3) */
 +    .ram_alias = false,         /* Vast RAM already lives at PA 0 */
-+    .hmon_sram = true,
-+    .smon_sram = true,
-+    .pmem_sram = true,
-+    .hmon_sram_size = DADAO_MON_SRAM_SIZE,
++    .sram = dadao_vast_sram,
++    .sram_count = ARRAY_SIZE(dadao_vast_sram),
 +    .cfx_impl_mask = DADAO_CFX_IMPL_VAST,
 +    .unimpl_cfx_trap_illi = false,  /* allocated-but-unimplemented => CFXREG */
-+    .mon_elf_segments = false,      /* power loads hmon from the BootROM */
 +    .ptw_supported = true,
 +    .cache_cfx = true,          /* cfx5 exists in both cache models (ruling) */
 +    .rom_elf_segments = false,  /* Vast test bodies load into PA RAM only */
@@ -118,13 +150,10 @@ index 0000000..abd035d
 +    .switch_run_mode_write_ignored = true,
 +    .power_ctrl = false,        /* Tiny: cfx_power_ctrl not implemented => CFXREG */
 +    .ram_alias = false,
-+    .hmon_sram = true,          /* cfx3 hmon SRAM (spec/Kaiwu §1.1) */
-+    .smon_sram = false,         /* Tiny implements no smon */
-+    .pmem_sram = false,
-+    .hmon_sram_size = 8 * 1024, /* cfx3: code <=3 KiB, data 256 B, stack */
++    .sram = dadao_tiny_sram,    /* cfx3 hmon SRAM 8 KiB (spec/Kaiwu §1.1) */
++    .sram_count = ARRAY_SIZE(dadao_tiny_sram),
 +    .cfx_impl_mask = DADAO_CFX_IMPL_TINY,
 +    .unimpl_cfx_trap_illi = true,   /* spec/Kaiwu §3 (Tiny) */
-+    .mon_elf_segments = false,      /* power copies hmon; host never loads it */
 +    .ptw_supported = false,
 +    .cache_cfx = false,         /* Tiny has no cfx5 (spec/Kaiwu §3.2) */
 +    .rom_elf_segments = false,  /* crt links with the app into SRAM */
@@ -340,9 +369,14 @@ index 0000000..abd035d
 +                 * (2^42 - 64 KiB, the Tiny BootROM start for cfx63). */
 +                uint64_t vec_off = 0x3FFFFFF0000ULL;   /* 2^42 - 64 KiB */
 +
-+                if (cfxha == DADAO_CFXHA_HMON || cfxha == 2 /* smon */ ||
-+                    cfxha == DADAO_CFXHA_PMEM) {
-+                    vec_off = DADAO_MON_SRAM_CFX_OFFSET;
++                /* Every cfx with an internal SRAM (spec/Kaiwu §1.1,
++                 * m20-spec-003) vectors to that SRAM's start.  cfx_power is
++                 * the exception: its vector is the BootROM reset vector (the
++                 * last 64 KiB / the profile ROM base), not the 8 KiB power
++                 * SRAM (chipyard 待裁定 2 / spec §3.4). */
++                if (dadao_cfx_has_sram(DADAO_PROFILE(env), cfxha) &&
++                    cfxha != DADAO_CFXHA_POWER) {
++                    vec_off = DADAO_SRAM_CFX_OFFSET;
 +                }
 +                mr->switch_run_mode = DADAO_MODE_HYPV;
 +                mr->excp_vector = (cfxha << 42) + vec_off;
@@ -604,28 +638,27 @@ index 0000000..abd035d
 +        result->lg_page_size = TARGET_PAGE_BITS;
 +        return true;
 +    }
-+    /* hmon / smon SRAM live outside the 56-bit PA space, but semihosting runs
-+     * in every boot stage and reads its argument block through this hook.
-+     * Tiny implements only hmon (spec/Kaiwu §1.1). */
-+    if (prof->hmon_sram &&
-+        addr >= DADAO_HMON_CFX_BASE &&
-+        addr < DADAO_HMON_CFX_BASE + prof->hmon_sram_size) {
-+        result->physaddr = DADAO_HMON_SRAM_HOST_BASE +
-+                           (addr - DADAO_HMON_CFX_BASE);
-+        result->attrs = MEMTXATTRS_UNSPECIFIED;
-+        result->attrs.debug = 1;
-+        result->lg_page_size = TARGET_PAGE_BITS;
-+        return true;
-+    }
-+    if (prof->smon_sram &&
-+        addr >= DADAO_SMON_CFX_BASE &&
-+        addr < DADAO_SMON_CFX_BASE + DADAO_MON_SRAM_SIZE) {
-+        result->physaddr = DADAO_SMON_SRAM_HOST_BASE +
-+                           (addr - DADAO_SMON_CFX_BASE);
-+        result->attrs = MEMTXATTRS_UNSPECIFIED;
-+        result->attrs.debug = 1;
-+        result->lg_page_size = TARGET_PAGE_BITS;
-+        return true;
++    /* Core-internal SRAM lives outside the 56-bit PA space, but semihosting
++     * runs in every boot stage and reads its argument block through this hook
++     * (spec/Kaiwu §1.1, m20-spec-003; cfx0's window is carved out of the
++     * memory-window VA range, see dadao_cpu_tlb_fill). */
++    {
++        unsigned cfxha = DADAO_ADDR_CFXHA(addr & DADAO_ADDR_MASK);
++        const DadaoSram *sram = dadao_sram_find(prof, cfxha);
++
++        if (sram) {
++            uint64_t off = addr & DADAO_VA_MASK;
++
++            if (off >= DADAO_SRAM_CFX_OFFSET &&
++                off - DADAO_SRAM_CFX_OFFSET < sram->size) {
++                result->physaddr = DADAO_SRAM_HOST_BASE(cfxha) +
++                                   (off - DADAO_SRAM_CFX_OFFSET);
++                result->attrs = MEMTXATTRS_UNSPECIFIED;
++                result->attrs.debug = 1;
++                result->lg_page_size = TARGET_PAGE_BITS;
++                return true;
++            }
++        }
 +    }
 +    return false;
 +}

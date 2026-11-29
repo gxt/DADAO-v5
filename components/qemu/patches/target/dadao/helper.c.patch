@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..3f82e55
+index 0000000..233c866
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4321 @@
+@@ -0,0 +1,4292 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -136,7 +136,14 @@ index 0000000..3f82e55
 +    MemTxResult res = MEMTX_OK;
 +
 +    pc &= DADAO_ADDR_MASK;
-+    if (cfxha == DADAO_CFXHA_MEM) {
++    if (dadao_sram_find(prof, cfxha) &&
++        (off = pc & DADAO_VA_MASK) >= DADAO_SRAM_CFX_OFFSET &&
++        off - DADAO_SRAM_CFX_OFFSET < dadao_sram_find(prof, cfxha)->size) {
++        /* Core-internal SRAM (spec/Kaiwu §1.1, m20-spec-003): one window per
++         * implemented cfx at internal offset 0x3ff_0000_0000 (incl. cfx0,
++         * whose window is carved out of the memory-window VA range). */
++        pa = DADAO_SRAM_HOST_BASE(cfxha) + (off - DADAO_SRAM_CFX_OFFSET);
++    } else if (cfxha == DADAO_CFXHA_MEM) {
 +        DADAOTlbEntry *e;
 +
 +        if (!prof->ptw_supported || !(env->ptw_enable & 1)) {
@@ -147,19 +154,6 @@ index 0000000..3f82e55
 +            return false;
 +        }
 +        pa = e->pa | (pc & ((1ULL << e->size_log2) - 1));
-+    } else if (cfxha == DADAO_CFXHA_PMEM && prof->pmem_sram &&
-+               (off = pc & DADAO_VA_MASK) >= DADAO_PMEM_SRAM_CFX_OFFSET &&
-+               off - DADAO_PMEM_SRAM_CFX_OFFSET < DADAO_PMEM_SRAM_SIZE) {
-+        pa = DADAO_PMEM_SRAM_HOST_BASE + (off - DADAO_PMEM_SRAM_CFX_OFFSET);
-+    } else if (((cfxha == DADAO_CFXHA_HMON && prof->hmon_sram &&
-+                 (off = pc & DADAO_VA_MASK) >= DADAO_MON_SRAM_CFX_OFFSET &&
-+                 off - DADAO_MON_SRAM_CFX_OFFSET < prof->hmon_sram_size) ||
-+                (cfxha == 2 && prof->smon_sram &&
-+                 (off = pc & DADAO_VA_MASK) >= DADAO_MON_SRAM_CFX_OFFSET &&
-+                 off - DADAO_MON_SRAM_CFX_OFFSET < DADAO_MON_SRAM_SIZE))) {
-+        pa = (cfxha == DADAO_CFXHA_HMON ? DADAO_HMON_SRAM_HOST_BASE
-+                                        : DADAO_SMON_SRAM_HOST_BASE)
-+             + (off - DADAO_MON_SRAM_CFX_OFFSET);
 +    } else if (pc >= prof->ram_base && pc - prof->ram_base < prof->ram_size) {
 +        pa = pc;
 +    } else if (pc >= prof->rom_base && pc - prof->rom_base < prof->rom_size) {
@@ -313,6 +307,20 @@ index 0000000..3f82e55
 +    if (vec & 3) {
 +        return false;
 +    }
++    {
++        /* Core-internal SRAM vectors (spec/Kaiwu §1.1, m20-spec-003): a cfx
++         * whose SRAM holds its exception vector is reachable when the vector
++         * lies inside that SRAM.  Checked before the memory-window rule so the
++         * cfx0 (umon) SRAM carve-out counts as an internal address. */
++        const DadaoSram *sram = dadao_sram_find(prof, cfxha);
++        uint64_t off = vec & DADAO_VA_MASK;
++
++        if (sram && sram->executable &&
++            off >= DADAO_SRAM_CFX_OFFSET &&
++            off - DADAO_SRAM_CFX_OFFSET < sram->size) {
++            return true;
++        }
++    }
 +    if (cfxha == DADAO_CFXHA_MEM) {
 +        return prof->ptw_supported && (env->ptw_enable & 1);
 +    }
@@ -327,21 +335,6 @@ index 0000000..3f82e55
 +        return true;
 +    }
 +    if (vec >= prof->rom_base && vec - prof->rom_base < prof->rom_size) {
-+        return true;
-+    }
-+    if (cfxha == DADAO_CFXHA_HMON && prof->hmon_sram &&
-+        (vec & DADAO_VA_MASK) >= DADAO_MON_SRAM_CFX_OFFSET &&
-+        (vec & DADAO_VA_MASK) - DADAO_MON_SRAM_CFX_OFFSET < prof->hmon_sram_size) {
-+        return true;
-+    }
-+    if (cfxha == 2 && prof->smon_sram &&
-+        (vec & DADAO_VA_MASK) >= DADAO_MON_SRAM_CFX_OFFSET &&
-+        (vec & DADAO_VA_MASK) - DADAO_MON_SRAM_CFX_OFFSET < DADAO_MON_SRAM_SIZE) {
-+        return true;
-+    }
-+    if (cfxha == DADAO_CFXHA_PMEM && prof->pmem_sram &&
-+        (vec & DADAO_VA_MASK) >= DADAO_PMEM_SRAM_CFX_OFFSET &&
-+        (vec & DADAO_VA_MASK) - DADAO_PMEM_SRAM_CFX_OFFSET < DADAO_PMEM_SRAM_SIZE) {
 +        return true;
 +    }
 +    return false;
@@ -1208,6 +1201,48 @@ index 0000000..3f82e55
 +        return false;
 +    }
 +
++    /* Core-internal SRAM (spec/Kaiwu §1.1, m20-spec-003): every implemented
++     * cfx owns at most one SRAM at internal offset 0x3ff_0000_0000 of its own
++     * window (DADAO-12 §2.1, ADR-0043 D4/D5).  The test machine backs each
++     * with a host RAM region outside the 56-bit PA space, so a guest PA can
++     * never alias it.
++     *
++     * This test runs BEFORE the memory-window branch: cfx0 (umon) has no
++     * separate segment code (addr[47:42] == 0 IS the memory window), so its
++     * 64 KiB SRAM at 0x03ff_0000_0000 can only exist as a carve-out of that
++     * VA range.  The platform address map (m20-spec-003; the same address as
++     * the RTL banked scratchpad) makes the SRAM win over translation for
++     * [0x3ff_0000_0000, +64 KiB).  An address outside an SRAM but inside a
++     * cfx segment that carries nothing else is an illegal internal-space
++     * access => CFXMEM; cfx63 also carries the BootROM, so it falls through
++     * to the BootROM/RAM checks below. */
++    {
++        const DadaoSram *sram = dadao_sram_find(prof, cfxha);
++
++        if (sram) {
++            uint64_t off = addr & DADAO_VA_MASK;
++
++            if (off >= DADAO_SRAM_CFX_OFFSET &&
++                off - DADAO_SRAM_CFX_OFFSET < sram->size) {
++                paddr = DADAO_SRAM_HOST_BASE(cfxha) +
++                        (off - DADAO_SRAM_CFX_OFFSET);
++                prot = PAGE_READ | PAGE_WRITE |
++                       (sram->executable ? PAGE_EXEC : 0);
++                goto map;
++            }
++            if (cfxha != DADAO_CFXHA_MEM && cfxha != DADAO_CFXHA_POWER) {
++                if (probe) {
++                    return false;
++                }
++                env->sync_fault_info = addr;
++                cs->exception_index = DADAO_EXCP_CFXMEM;
++                cpu_loop_exit_restore(cs, retaddr);
++                /* not reached */
++                return false;
++            }
++        }
++    }
++
 +    if (cfxha == DADAO_CFXHA_MEM) {
 +        DADAOTlbEntry *e;
 +        uint64_t leaf_pte = 0;
@@ -1319,60 +1354,7 @@ index 0000000..3f82e55
 +        goto map;
 +    }
 +
-+    /* cfx_pmem (cfx32): the 64 KiB SRAM window at internal offset
-+     * 0x3ff_0000_0000 (DADAO-12 §2.1/§4.9; ADR-0042 D3).  The test machine backs it with a
-+     * RAM region at a host address outside the 56-bit PA space.  An offset
-+     * outside the SRAM is an illegal internal-space access => CFXMEM. */
-+    if (prof->pmem_sram && cfxha == DADAO_CFXHA_PMEM) {
-+        uint64_t off = addr & DADAO_VA_MASK;
-+
-+        if (off >= DADAO_PMEM_SRAM_CFX_OFFSET &&
-+            off - DADAO_PMEM_SRAM_CFX_OFFSET < DADAO_PMEM_SRAM_SIZE) {
-+            paddr = DADAO_PMEM_SRAM_HOST_BASE + (off - DADAO_PMEM_SRAM_CFX_OFFSET);
-+            prot = PAGE_READ | PAGE_WRITE;
-+            goto map;
-+        }
-+        if (probe) {
-+            return false;
-+        }
-+        env->sync_fault_info = addr;
-+        cs->exception_index = DADAO_EXCP_CFXMEM;
-+        cpu_loop_exit_restore(cs, retaddr);
-+        /* not reached */
-+        return false;
-+    }
-+
-+    /* hmon (cfx3) / smon (cfx2) SRAM at internal offset 0x3ff_0000_0000 of
-+     * the owning cfx (ADR-0043 D4/D5).  The test machine backs each with a
-+     * host RAM region outside the 56-bit PA space.  An offset outside the
-+     * monitor's SRAM is an illegal internal-space access => CFXMEM.
-+     * Kaiwu-Tiny implements hmon only (spec/Kaiwu §1.1) and its hmon SRAM is
-+     * 8 KiB (m19-spec-002); Vast has 64 KiB for both. */
-+    if ((cfxha == DADAO_CFXHA_HMON && prof->hmon_sram) ||
-+        (cfxha == 2 && prof->smon_sram)) {
-+        uint64_t off = addr & DADAO_VA_MASK;
-+        uint64_t size = (cfxha == DADAO_CFXHA_HMON) ? prof->hmon_sram_size
-+                                                    : DADAO_MON_SRAM_SIZE;
-+        uint64_t host = (cfxha == DADAO_CFXHA_HMON) ? DADAO_HMON_SRAM_HOST_BASE
-+                                                    : DADAO_SMON_SRAM_HOST_BASE;
-+
-+        if (off >= DADAO_MON_SRAM_CFX_OFFSET &&
-+            off - DADAO_MON_SRAM_CFX_OFFSET < size) {
-+            paddr = host + (off - DADAO_MON_SRAM_CFX_OFFSET);
-+            prot = PAGE_READ | PAGE_WRITE | PAGE_EXEC;
-+            goto map;
-+        }
-+        if (probe) {
-+            return false;
-+        }
-+        env->sync_fault_info = addr;
-+        cs->exception_index = DADAO_EXCP_CFXMEM;
-+        cpu_loop_exit_restore(cs, retaddr);
-+        /* not reached */
-+        return false;
-+    }
-+
-+    /* RAM (profile geometry): Vast 2 GiB at PA 0, Tiny 256 KiB at
++    /* RAM (profile geometry): Vast 1 GiB at PA 0, Tiny 256 KiB at
 +     * 0xffff_ff00_0000 (spec/Kaiwu §1.1).  Kaiwu-Tiny's guard_lo is a 4 KiB
 +     * hole inside that range: it is not mapped, so an access/fetch there is
 +     * an unmapped access (CFXMEM, spec/Kaiwu §6.2.1) like any other. */
@@ -2241,34 +2223,27 @@ index 0000000..3f82e55
 + * SRAM/ROM/MMIO/DRAM/OTHER (one-hot when exists); attr bit0 = R, bit1 = W,
 + * bit2 = X, bit3 = cacheable, bit4 = shareable, bit5 = volatile.  cg6 carries
 + * no per-cfx state and is read-only.
-+ * Test-machine blocks: smon is the §2.1 64 KiB SRAM constant, hmon is the
-+ * profile's cfx3 SRAM (Tiny 8 KiB, Vast 64 KiB; spec/Kaiwu §1.1/§6.2),
-+ * pmem is the 64 KiB SRAM constant; the power BootROM interval and its
-+ * (possibly sub-64-KiB) size are derived from the active profile
-+ * (spec/Kaiwu §1.1: Vast 4 MiB at cfx offset 0x3ff_ffc0_0000; Tiny 8 KiB
-+ * whose start stays at 2^42 - 64 KiB, spec/Kaiwu §3 cg6).  Every other block
-+ * (space[1..15] and cfx0/1/4/5/15/32/61/62) reads 0.
++ * Test-machine blocks: smon/hmon/pmem describe their `DadaoProfile.sram`
++ * entry (start 0x3ff_0000_0000, profile size, R|W|X; pmem is R|W only,
++ * DADAO-12 §4.8); the power BootROM interval and its (possibly sub-64-KiB)
++ * size are derived from the active profile (spec/Kaiwu §1.1: Vast 64 KiB whose
++ * start is 2^42 - 64 KiB, Tiny 8 KiB, spec/Kaiwu §3 cg6).
++ *
++ * The remaining core-internal SRAMs added by m20-spec-003 (umon, ptw, cache,
++ * hart, uart, time, and the power SRAM) still read 0 here: their cg6 block
++ * layout is part of the spec §3 revision that `m20-spec-003` carries
++ * (registered as a follow-up — this task's interface list covers the geometry
++ * and the host-loader tables, not the §3 block values).
 + */
 +static uint64_t dadao_cg6_space_reg(const DadaoProfile *prof, int cfxha,
 +                                    unsigned rc)
 +{
-+    static const uint64_t smon[4] = {
++    const DadaoSram *sram = dadao_sram_find(prof, cfxha);
++    uint64_t sram_blk[4] = {
 +        0x3,                    /* desc: exists | SRAM */
-+        0x3FF00000000ULL,       /* start: 0x3ff_0000_0000 */
-+        0x10000ULL,             /* size:  64 KiB */
-+        0x7,                    /* attr: R | W | X */
-+    };
-+    uint64_t hmon[4] = {
-+        0x3,                    /* desc: exists | SRAM */
-+        0x3FF00000000ULL,       /* start: 0x3ff_0000_0000 */
-+        prof->hmon_sram_size,   /* size: 8 KiB (Tiny) / 64 KiB (Vast) */
-+        0x7,                    /* attr: R | W | X */
-+    };
-+    static const uint64_t pmem[4] = {
-+        0x3,                    /* desc: exists | SRAM */
-+        0x3FF00000000ULL,       /* start: 0x3ff_0000_0000 */
-+        0x10000ULL,             /* size:  64 KiB */
-+        0x3,                    /* attr: R | W (X = 0) */
++        DADAO_SRAM_CFX_OFFSET,  /* start: 0x3ff_0000_0000 */
++        sram ? sram->size : 0,  /* size:  profile SRAM size */
++        0x3 | (sram && sram->executable ? 0x4 : 0), /* attr: R|W (+X) */
 +    };
 +    uint64_t power[4] = {
 +        0x5,                            /* desc: exists | ROM */
@@ -2282,20 +2257,16 @@ index 0000000..3f82e55
 +        return 0;               /* space[1..15]: exists = 0 => all fields 0 */
 +    }
 +    switch (cfxha) {
-+    case 2:                     /* cfx_smon */
-+        blk = smon;
++    case DADAO_CFXHA_SMON:      /* cfx2 */
++    case DADAO_CFXHA_HMON:      /* cfx3 */
++    case DADAO_CFXHA_PMEM:      /* cfx32 */
++        blk = sram_blk;
 +        break;
-+    case 3:                     /* cfx_hmon */
-+        blk = hmon;
-+        break;
-+    case 32:                    /* cfx_pmem */
-+        blk = pmem;
-+        break;
-+    case 63:                    /* cfx_power */
++    case DADAO_CFXHA_POWER:     /* cfx63: BootROM (block 0) */
 +        blk = power;
 +        break;
 +    default:
-+        return 0;               /* cfx0/1/4/5/15/32/61/62: 16 blocks all empty
++        return 0;               /* cfx0/1/4/5/15/61/62: 16 blocks all empty
 +                                 * (cfx1 jmon is not implemented) */
 +    }
 +    return blk[rc % 4];

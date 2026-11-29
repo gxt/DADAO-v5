@@ -1,9 +1,9 @@
 diff --git a/target/dadao/cpu.h b/target/dadao/cpu.h
 new file mode 100644
-index 0000000..0a8588e
+index 0000000..140e481
 --- /dev/null
 +++ b/target/dadao/cpu.h
-@@ -0,0 +1,915 @@
+@@ -0,0 +1,962 @@
 +/*
 + * DADAO CPU header for QEMU
 + *
@@ -115,15 +115,15 @@ index 0000000..0a8588e
 + * `check-interface` and by the cfx_pmem DMA physical-range check; every other
 + * runtime decision goes through the selected DadaoProfile.
 + *
-+ * Vast: PA RAM is the single writable memory, 2 GiB at PA 0.  The CPU reaches
++ * Vast: PA RAM is the single writable memory, 1 GiB at PA 0.  The CPU reaches
 + * it only through the PTW (VA=PA identity in the first page table), so the
 + * canonical base is 0 (= the unmapped-alias constant below).  The single
-+ * non-volatile BootROM is 4 MiB at 0xffff_ffc0_0000..0xffff_ffff_ffff; the
-+ * reset vector is its last 64 KiB start (0xffff_ffff_0000). */
++ * non-volatile BootROM is 64 KiB at 0xffff_ffff_0000..0xffff_ffff_ffff; the
++ * reset vector is its start (0xffff_ffff_0000; m20-spec-003). */
 +#define DADAO_RAM_BASE      0x000000000000ULL
-+#define DADAO_RAM_SIZE      (2048ULL * 1024 * 1024)  /* 2 GiB; 64-bit product */
-+#define DADAO_ROM_BASE      0xFFFFFFC00000ULL
-+#define DADAO_ROM_SIZE      (4 * 1024 * 1024)     /* 4 MiB */
++#define DADAO_RAM_SIZE      (1024ULL * 1024 * 1024)  /* 1 GiB; 64-bit product */
++#define DADAO_ROM_BASE      0xFFFFFFFF0000ULL
++#define DADAO_ROM_SIZE      (64 * 1024)           /* 64 KiB */
 +#define DADAO_BIOS_LOAD_BASE 0xffffffff0000ULL   /* legacy -bios reset window */
 +#define DADAO_BIOS_WINDOW_SIZE (64 * 1024)       /* legacy -bios limit */
 +/* PA 0 is the start of the Vast RAM (the first page table lives at PA 0 /
@@ -141,6 +141,7 @@ index 0000000..0a8588e
 +#define DADAO_CFXHA_SHIFT   42
 +#define DADAO_CFXHA_MASK    0x3F
 +#define DADAO_CFXHA_UMON    0
++#define DADAO_CFXHA_SMON    2
 +#define DADAO_CFXHA_POWER   63
 +#define DADAO_CFXHA_HMON    3
 +#define DADAO_ADDR_CFXHA(a) (((uint64_t)(a) >> DADAO_CFXHA_SHIFT) & DADAO_CFXHA_MASK)
@@ -149,8 +150,9 @@ index 0000000..0a8588e
 + * Runtime machine profiles (spec/Kaiwu §1, ADR-0043; QEMU-079t/080t)
 + *
 + * The machine type selects its geometry / capability set from a DadaoProfile,
-+ * so the Tiny (8 KiB BootROM + 256 KiB SRAM, no cfx) and Vast (4 MiB BootROM +
-+ * 2 GiB PA RAM, full cfx/PTW) geometries never share compile-time constants.
++ * so the Tiny (8 KiB BootROM + 256 KiB SRAM, no cfx) and Vast (64 KiB BootROM
++ * + 1 GiB PA RAM + 10 core SRAMs, full cfx/PTW) geometries never share
++ * compile-time constants.
 + * The canonical DADAO_RAM_BASE / DADAO_RAM_SIZE / DADAO_ROM_BASE /
 + * DADAO_ROM_SIZE / DADAO_RESET_PC macros above are the Vast values
 + * (`check-interface`); every runtime decision goes through env->prof, never
@@ -159,6 +161,32 @@ index 0000000..0a8588e
 + * Selection: `-machine kaiwu-tiny` / `-machine kaiwu-vast` (M12) fixes the
 + * profile; there is no runtime `profile=` selector or machine-name alias.
 + * =================================================================== */
++/* One core-internal SRAM (spec/Kaiwu §1.1, m20-spec-003).  It lives at
++ * internal address `(cfxha << 42) | DADAO_SRAM_CFX_OFFSET`; the test machine
++ * backs it with a RAM MemoryRegion at a host address outside the 56-bit guest
++ * PA space so a guest PA can never alias it.
++ *
++ * `loadable`: the host loader may place a PT_LOAD segment inside the window and
++ * may use it as the entry window (entry = base + DADAO_SRAM_ENTRY_OFFSET, the
++ * mode-SRAM layout of spec/Kaiwu §1.1).  A non-loadable SRAM belongs to its
++ * cfx/the power stub only and is read-only for the host loader.
++ * `executable`: the cfx's exception vector runs from the SRAM start. */
++typedef struct DadaoSram {
++    uint8_t cfxha;
++    bool loadable;
++    bool executable;
++    uint32_t size;
++} DadaoSram;
++
++#define DADAO_SRAM_CFX_OFFSET   0x3FF00000000ULL
++#define DADAO_SRAM_BASE(cfxha) \
++    (((uint64_t)(cfxha) << 42) | DADAO_SRAM_CFX_OFFSET)
++#define DADAO_SRAM_ENTRY_OFFSET 0x2000ULL
++/* 16 MiB apart per cfx, above the 48-bit guest address space and clear of the
++ * shadow D-cache proxy window (DADAO_DCACHE_HOST_BASE). */
++#define DADAO_SRAM_HOST_BASE(cfxha) \
++    (0x0100000100000000ULL + ((uint64_t)(cfxha) << 24))
++
 +typedef struct DadaoProfile {
 +    const char *name;           /* selector value: "tiny" / "vast" */
 +    uint64_t ram_base;
@@ -193,11 +221,13 @@ index 0000000..0a8588e
 +     * no silent stub), so the write branch is profile-gated. */
 +    bool power_ctrl;
 +    bool ram_alias;             /* add a PA-0 alias for the first page table */
-+    bool hmon_sram;             /* cfx3 hmon SRAM (both profiles) */
-+    bool smon_sram;             /* cfx2 smon 64 KiB SRAM (Vast only) */
-+    bool pmem_sram;             /* cfx_pmem (cfx32) 64 KiB SRAM */
-+    /* cfx3 hmon SRAM size (spec/Kaiwu §1.1: Tiny 8 KiB, Vast 64 KiB). */
-+    uint64_t hmon_sram_size;
++    /* Core-internal SRAM set: at most one SRAM per implemented cfx, at
++     * internal offset 0x3ff_0000_0000 of that cfx (spec/Kaiwu §1.1,
++     * m20-spec-003).  Every consumer (tlb_fill routing, machine regions, the
++     * host-loader window/read-only tables, cg6) iterates this list; a cfx
++     * without an entry has no internal space. */
++    const struct DadaoSram *sram;
++    unsigned sram_count;
 +    /* cfxha values this profile implements: bit N set => cfxN exists
 +     * (DADAO-12 §5.2(一); spec/Kaiwu §3 per-profile list).  Every other
 +     * cfxha is reserved (ILLI) or allocated-but-unimplemented (CFXREG for a
@@ -206,11 +236,6 @@ index 0000000..0a8588e
 +    /* `trap` to an allocated-but-unimplemented cfx: Tiny maps it to ILLI
 +     * (spec/Kaiwu §3 Tiny bullet), Vast keeps CFXREG. */
 +    bool unimpl_cfx_trap_illi;
-+    /* ELF PT_LOAD may target the hmon SRAM.  No profile allows it under the
-+     * Tiny hmon load contract (spec/Kaiwu §6.2): the power stub is the
-+     * only writer of hmon SRAM.  The field is kept for the loader's region
-+     * table so a future profile can opt in explicitly. */
-+    bool mon_elf_segments;
 +    bool ptw_supported;         /* cfx4 PTW/TLB (memory window can translate) */
 +    /* cfx5 (cfx_cache) register face.  User ruling 2026-11-22: the cache
 +     * *model* decides whether the cache has effects, never whether cfx5
@@ -229,6 +254,25 @@ index 0000000..0a8588e
 +    bool user_mode;             /* user/jail/supv reachable via cfx switches */
 +    bool semihosting;
 +} DadaoProfile;
++
++static inline const DadaoSram *dadao_sram_find(const struct DadaoProfile *prof,
++                                               unsigned cfxha)
++{
++    unsigned i;
++
++    for (i = 0; i < prof->sram_count; i++) {
++        if (prof->sram[i].cfxha == cfxha) {
++            return &prof->sram[i];
++        }
++    }
++    return NULL;
++}
++
++static inline bool dadao_cfx_has_sram(const struct DadaoProfile *prof,
++                                      unsigned cfxha)
++{
++    return dadao_sram_find(prof, cfxha) != NULL;
++}
 +
 +/* Kaiwu-Tiny geometry (spec/Kaiwu §1.1/§6, m19-spec-002).  Address high 6
 + * bits are always 0x3F; the SRAM is the only writable memory and the BootROM
@@ -278,14 +322,15 @@ index 0000000..0a8588e
 +_Static_assert(DADAO_TINY_MEMRAS_OFF + DADAO_TINY_MEMRAS_SIZE ==
 +               DADAO_TINY_RAM_SIZE, "Tiny MemRAS ends at RAM end");
 +
-+/* Kaiwu-Vast geometry (spec/Kaiwu §1.1/§6; user ruling 2026-11-03):
-+ * 4 MiB BootROM, reset at its last 64 KiB start, 2 GiB PA RAM at PA 0 reached
-+ * through the PTW identity map, and the test body entry at RAM + 1 MiB.  The
-+ * raw -kernel image has no reserved prefix (kernel_base == entry). */
++/* Kaiwu-Vast geometry (spec/Kaiwu §1.1/§6; m20-spec-003, user ruling
++ * 2026-11-29): 64 KiB BootROM whose reset vector is its start, 1 GiB PA RAM at
++ * PA 0 reached through the PTW identity map, and the legacy test body at
++ * RAM + 1 MiB.  The raw -kernel image has no reserved prefix
++ * (kernel_base == entry). */
 +#define DADAO_VAST_RAM_BASE        0x000000000000ULL
-+#define DADAO_VAST_RAM_SIZE        (2048ULL * 1024 * 1024)
-+#define DADAO_VAST_ROM_BASE        0xFFFFFFC00000ULL
-+#define DADAO_VAST_ROM_SIZE        (4 * 1024 * 1024)
++#define DADAO_VAST_RAM_SIZE        (1024ULL * 1024 * 1024)
++#define DADAO_VAST_ROM_BASE        0xFFFFFFFF0000ULL
++#define DADAO_VAST_ROM_SIZE        (64 * 1024)
 +#define DADAO_VAST_RESET_PC        0xFFFFFFFF0000ULL
 +#define DADAO_VAST_KERNEL_BASE     0x000000100000ULL
 +#define DADAO_VAST_KERNEL_ENTRY    0x000000100000ULL
@@ -323,7 +368,7 @@ index 0000000..0a8588e
 +#define DADAO_CFXHA_MEM     0
 +
 +/* Reset values (per ADR-0004 D2).  The canonical value is the Vast reset
-+ * window: BootROM base + 0x3f_0000 (spec/Kaiwu §1.1). */
++ * vector = its BootROM start (spec/Kaiwu §1.1, m20-spec-003). */
 +#define DADAO_RESET_PC      0xFFFFFFFF0000ULL
 +#define DADAO_RESET_RF0     0x7FF800007FC00000ULL
 +
@@ -344,7 +389,7 @@ index 0000000..0a8588e
 +
 +/* Test-machine implemented cfx set: umon/smon/hmon/power (ADR-0020 D9,
 + * Machine-01 §3) plus cfx4/ptw's PTW/TLB register subset (ADR-0039 §8.5,
-+ * ADR-0041), cfx32/pmem's 64 KiB SRAM + cg15 DMA (ADR-0042 Step 4),
++ * ADR-0041), cfx32/pmem's 8 KiB SRAM + cg15 DMA (ADR-0042 Step 4),
 + * cfx15/cfx62 (single-hart timer + global time, INTEG-050t), cfx61/uart's
 + * register face (DADAO-12 §4.10; m20-qemu-001) and cfx5/cache
 + * (contract-cache CACHE-27; m16-qemu-001/003).
@@ -498,33 +543,35 @@ index 0000000..0a8588e
 +#define DADAO_HART_TIMER_EVENT  (1ULL << 0)   /* cg16 rc16/17/18 sub-event 0 */
 +
 +/* ── cfx_pmem SRAM + DMA (DADAO-12 §2.1/§4.9; ADR-0042 D3/D4/D6/D7) ─────
-+ * The 64 KiB SRAM lives at internal offset 0x3ff_0000_0000 of cfx_pmem.  The test machine
++ * The cfx_pmem SRAM lives at internal offset 0x3ff_0000_0000 of cfx_pmem and
++ * is 8 KiB on Kaiwu-Vast (spec/Kaiwu §1.1, m20-spec-003).  The test machine
 + * backs it with a RAM MemoryRegion mapped at a host address *outside* the
 + * 56-bit guest PA space, so a guest PA can never alias it; the CPU reaches it
-+ * through tlb_fill (paddr = DADAO_PMEM_SRAM_HOST_BASE + offset) and the DMA
-+ * through the system address space.
++ * through tlb_fill (DADAO_SRAM_HOST_BASE(32) + offset) and the DMA through the
++ * system address space.
 + *
 + * dma_status: bit0 BUSY (RO), bit1 DONE (W1C), bit2 ERROR (W1C),
 + * bits[15:3] ERR_CODE (one-hot, RO). */
-+#define DADAO_PMEM_SRAM_SIZE    (64 * 1024)
++#define DADAO_PMEM_SRAM_SIZE    (8 * 1024)
 +#define DADAO_PMEM_REGIONS      64   /* cg12/13/14 rc0..63 (§4.9) */
-+#define DADAO_PMEM_SRAM_CFX_OFFSET 0x3FF00000000ULL
-+#define DADAO_PMEM_SRAM_HOST_BASE  0x0100000000000000ULL
++#define DADAO_PMEM_SRAM_CFX_OFFSET DADAO_SRAM_CFX_OFFSET
++#define DADAO_PMEM_SRAM_HOST_BASE  DADAO_SRAM_HOST_BASE(DADAO_CFXHA_PMEM)
 +
-+/* ── hmon/smon SRAM (ADR-0043 D4/D5) ────────────────────────────────────
++/* ── monitor SRAM (ADR-0043 D4/D5; m20-spec-003) ────────────────────────
 + * Each monitor owns an SRAM at internal offset 0x3ff_0000_0000 of its own cfx
 + * (hmon = cfx3 at 0x0fff_0000_0000, smon = cfx2 at 0x0bff_0000_0000).  Like
 + * the cfx_pmem SRAM they are backed by RAM regions at host addresses outside
 + * the 56-bit guest PA space; tlb_fill routes the cfx-internal window, an
 + * offset beyond the monitor's SRAM is CFXMEM.  Size per profile: cfx3 hmon is
 + * 8 KiB on Kaiwu-Tiny and 64 KiB on Kaiwu-Vast (spec/Kaiwu §1.1, m19-spec-002);
-+ * cfx2 smon is Vast-only and 64 KiB (DADAO_MON_SRAM_SIZE). */
++ * cfx2 smon is Vast-only and 64 KiB.  The full per-cfx SRAM set (umon/smon/
++ * hmon + the seven 8 KiB cfx SRAMs) is `DadaoProfile.sram`. */
 +#define DADAO_MON_SRAM_SIZE        (64 * 1024)
-+#define DADAO_MON_SRAM_CFX_OFFSET  0x3FF00000000ULL
-+#define DADAO_HMON_CFX_BASE        ((3ULL << 42) | DADAO_MON_SRAM_CFX_OFFSET)
-+#define DADAO_SMON_CFX_BASE        ((2ULL << 42) | DADAO_MON_SRAM_CFX_OFFSET)
-+#define DADAO_HMON_SRAM_HOST_BASE  0x0100000001000000ULL
-+#define DADAO_SMON_SRAM_HOST_BASE  0x0100000002000000ULL
++#define DADAO_MON_SRAM_CFX_OFFSET  DADAO_SRAM_CFX_OFFSET
++#define DADAO_HMON_CFX_BASE        DADAO_SRAM_BASE(DADAO_CFXHA_HMON)
++#define DADAO_SMON_CFX_BASE        DADAO_SRAM_BASE(DADAO_CFXHA_SMON)
++#define DADAO_HMON_SRAM_HOST_BASE  DADAO_SRAM_HOST_BASE(DADAO_CFXHA_HMON)
++#define DADAO_SMON_SRAM_HOST_BASE  DADAO_SRAM_HOST_BASE(DADAO_CFXHA_SMON)
 +
 +#define DADAO_PMEM_DMA_BUSY     (1ULL << 0)
 +#define DADAO_PMEM_DMA_DONE     (1ULL << 1)

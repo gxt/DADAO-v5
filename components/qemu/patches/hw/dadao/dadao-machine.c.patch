@@ -1,9 +1,9 @@
 diff --git a/hw/dadao/dadao-machine.c b/hw/dadao/dadao-machine.c
 new file mode 100644
-index 0000000..a2e6257
+index 0000000..6406b1d
 --- /dev/null
 +++ b/hw/dadao/dadao-machine.c
-@@ -0,0 +1,1451 @@
+@@ -0,0 +1,1533 @@
 +/*
 + * DADAO Kaiwu bare-metal test machines for QEMU
 + *
@@ -24,12 +24,14 @@ index 0000000..a2e6257
 + * Machine types (M12; spec/Kaiwu §1): `kaiwu-tiny` and `kaiwu-vast` each
 + * fix their profile at the machine type; there is no runtime `profile=`
 + * selector and no compatibility machine-name alias.
-+ * `vast` is Kaiwu-Vast (spec/Kaiwu §1.1/§6):
-+ *   Boot ROM:   0xffff_ffc0_0000 .. 0xffff_ffff_ffff (4 MiB, RO+X)
-+ *   reset vec:  0xffff_ffff_0000 (ROM base + 0x3f_0000; last 64 KiB)
-+ *   PA RAM:     0 .. 2 GiB (RWX; reached through the PTW identity map)
-+ *   hmon SRAM / smon SRAM / cfx_pmem SRAM + full cfx/PTW register file
-+ *   `-bios` keeps the 64 KiB reset window; `bootrom-image` takes exactly 4 MiB.
++ * `vast` is Kaiwu-Vast (spec/Kaiwu §1.1/§6, m20-spec-003):
++ *   Boot ROM:   0xffff_ffff_0000 .. 0xffff_ffff_ffff (64 KiB, RO+X)
++ *   reset vec:  0xffff_ffff_0000 (= ROM base; the reset vector is its start)
++ *   PA RAM:     0 .. 1 GiB (RWX; reached through the PTW identity map)
++ *   SRAM:       umon/smon/hmon 64 KiB each + ptw/cache/hart/pmem/uart/time/
++ *               power 8 KiB each, all at (cfxha << 42) | 0x3ff_0000_0000
++ *   full cfx/PTW register file; `-bios` keeps the 64 KiB reset window;
++ *   `bootrom-image` takes exactly 64 KiB.
 + * `tiny` is Kaiwu-Tiny (spec/Kaiwu §1.1/§6, m19-spec-002):
 + *   Boot ROM:   0xffff_ffff_0000 .. 0xffff_ffff_1fff (8 KiB, RO+X)
 + *   SRAM:       0xffff_ff00_0000 .. 0xffff_ff03_ffff (256 KiB, RWX) with the
@@ -55,8 +57,11 @@ index 0000000..a2e6257
 + *                   version 1 / reserved bits 0, p_filesz <= p_memsz,
 + *                   p_vaddr == p_paddr, segment interval inside the
 + *                   profile's mapped regions; contract-elf.md
-+ *                   §1.3/§5.2/§6.1.2).  Vast allows PA RAM only (a boot ROM
-+ *                   segment is a load error, user decision D, 2026-10-09).
++ *                   §1.3/§5.2/§6.1.2).  Vast's loadable set is the three
++ *                   64 KiB mode-SRAM windows (entry = base + 0x2000) plus
++ *                   PA RAM (m20-spec-003); the BootROM and the seven 8 KiB
++ *                   cfx SRAMs are read-only for the host loader
++ *                   (user decision D, 2026-10-09).
 + *                   Tiny does not use this path: it requires the fixed
 + *                   BootROM firmware and loads the application into SRAM.
 + *                   The segment placement (VA=PA, .bss zero-fill) and the
@@ -75,7 +80,7 @@ index 0000000..a2e6257
 + *   path C (BootROM image, ADR-0043 D1/D2):
 + *                   qemu-system-dadao -machine kaiwu-vast,bootrom-image=bootrom.bin
 + *                   the image must be exactly the profile ROM size (Vast
-+ *                   4 MiB, Tiny 8 KiB) and is loaded at the profile ROM
++ *                   64 KiB, Tiny 8 KiB) and is loaded at the profile ROM
 + *                   base; the CPU still resets to the profile reset PC.
 + *                   -kernel is optional (an ELF is preloaded into RAM without
 + *                   overriding the reset PC); -bios must not be given.
@@ -133,65 +138,124 @@ index 0000000..a2e6257
 +#define DADAO_EFLAGS_VERSION_1      0x00000001u
 +
 +/*
-+ * Regions an ELF PT_LOAD interval may occupy (contract-elf.md §5/§6.1.2).
++ * Host-loader window tables (contract-elf.md §5/§6.1.2; spec/Kaiwu §1.1/§6;
++ * m20-spec-003).  The table mirrors the RTL loader (`WumingLoadMem`):
 + *
-+ * Vast: an ELF loaded over -kernel is a PA RAM image (identity VA=PA) --
-+ * only RAM is allowed.  A segment in the boot ROM window is a load-stage
-+ * error (non-zero exit), never a ROM load.  This table is used only to
-+ * validate a segment interval before the load; the placement itself is still
-+ * done by the upstream loader.
++ *   loadable windows  - a PT_LOAD segment must fall entirely inside ONE of
++ *                       them, and `e_entry` must be one window's `entry`.
++ *   read-only windows - the host loader must not write them at all.
 + *
-+ * Kaiwu-Tiny: the host loader loads only the application's SRAM segments
-+ * (spec/Kaiwu §6/§6.2).  A PT_LOAD in the BootROM or in hmon SRAM is a
-+ * load-stage error -- the power stub inside the fixed firmware is the only
-+ * writer of hmon SRAM and the firmware image itself is supplied separately.
++ * Vast: the three 64 KiB mode SRAMs (umon/smon/hmon, entry = base + 0x2000)
++ * plus PA RAM (no fixed entry) are loadable; the BootROM and the seven 8 KiB
++ * cfx SRAMs are read-only.  A segment in the BootROM is a load-stage error
++ * (non-zero exit), never a ROM load.
++ *
++ * Kaiwu-Tiny: the host loader loads only the application's SRAM window
++ * [ENTRY, ENTRY + image_window) (spec/Kaiwu §6.2.1); the BootROM and the 8 KiB
++ * hmon SRAM are read-only -- the power stub inside the fixed firmware is the
++ * only writer of hmon SRAM and the firmware image itself is supplied
++ * separately.
++ *
++ * The tables only validate; placement stays with the upstream loader
++ * (`dadao_sram_translate()` routes a mode-SRAM window to its host-backed RAM).
 + */
++typedef struct DadaoLoadWindow {
++    uint64_t base;
++    uint64_t size;
++    uint64_t entry;         /* 0 => no fixed entry for this window */
++} DadaoLoadWindow;
++
 +typedef struct DadaoMappedRegion {
 +    uint64_t base;
 +    uint64_t size;
 +} DadaoMappedRegion;
 +
-+#define DADAO_MAX_MAPPED_REGIONS 3
++#define DADAO_MAX_LOAD_WINDOWS 4       /* 3 mode SRAMs + PA RAM + Tiny app */
++#define DADAO_MAX_RO_REGIONS   8       /* BootROM + 7 cfx SRAMs */
 +
 +static unsigned
-+dadao_mapped_regions(const DadaoProfile *prof,
-+                     DadaoMappedRegion regions[DADAO_MAX_MAPPED_REGIONS])
++dadao_load_windows(const DadaoProfile *prof,
++                   DadaoLoadWindow wins[DADAO_MAX_LOAD_WINDOWS])
 +{
 +    unsigned n = 0;
++    unsigned i;
 +
 +    if (prof->load_window_size) {
 +        /* Tiny: the host loader may only use the application image window
 +         * ENTRY .. ENTRY + image_window (spec/Kaiwu §6.2.1).  That window is
 +         * also what keeps a segment out of the header area. */
-+        regions[n++] = (DadaoMappedRegion){ prof->kernel_base,
-+                                            prof->load_window_size };
-+    } else {
-+        regions[n++] = (DadaoMappedRegion){ prof->ram_base, prof->ram_size };
++        wins[n++] = (DadaoLoadWindow){ prof->kernel_base, prof->load_window_size,
++                                       prof->kernel_entry };
++        return n;
 +    }
-+    if (prof->rom_elf_segments) {
-+        regions[n++] = (DadaoMappedRegion){ prof->rom_base, prof->rom_size };
-+    }
-+    if (prof->mon_elf_segments) {
-+        /* Opt-in profile hook only (no current profile sets it): the host
-+         * loader would install the hmon image straight into hmon SRAM. */
-+        regions[n++] = (DadaoMappedRegion){ DADAO_HMON_CFX_BASE,
-+                                            prof->hmon_sram_size };
++    /* Vast: PA RAM carries code/data but fixes no entry ... */
++    wins[n++] = (DadaoLoadWindow){ prof->ram_base, prof->ram_size, 0 };
++    /* ... and each loadable mode SRAM is its own window with entry +0x2000. */
++    for (i = 0; i < prof->sram_count && n < DADAO_MAX_LOAD_WINDOWS; i++) {
++        const DadaoSram *s = &prof->sram[i];
++
++        if (s->loadable) {
++            wins[n++] = (DadaoLoadWindow){ DADAO_SRAM_BASE(s->cfxha), s->size,
++                                           DADAO_SRAM_BASE(s->cfxha) +
++                                               DADAO_SRAM_ENTRY_OFFSET };
++        }
 +    }
 +    return n;
 +}
 +
-+static bool dadao_addr_mapped(const DadaoProfile *prof, uint64_t addr)
++static unsigned
++dadao_readonly_regions(const DadaoProfile *prof,
++                       DadaoMappedRegion ro[DADAO_MAX_RO_REGIONS])
 +{
-+    DadaoMappedRegion regions[DADAO_MAX_MAPPED_REGIONS];
-+    unsigned n = dadao_mapped_regions(prof, regions);
-+    unsigned r;
++    unsigned n = 0;
++    unsigned i;
 +
-+    for (r = 0; r < n; r++) {
-+        if (addr >= regions[r].base && addr < regions[r].base + regions[r].size) {
++    ro[n++] = (DadaoMappedRegion){ prof->rom_base, prof->rom_size };
++    for (i = 0; i < prof->sram_count && n < DADAO_MAX_RO_REGIONS; i++) {
++        const DadaoSram *s = &prof->sram[i];
++
++        if (!s->loadable) {
++            ro[n++] = (DadaoMappedRegion){ DADAO_SRAM_BASE(s->cfxha), s->size };
++        }
++    }
++    return n;
++}
++
++/* `e_entry` must be one of the loadable windows' fixed entries (the mode-SRAM
++ * entries on Vast; the fixed application entry on Tiny). */
++static bool dadao_entry_allowed(const DadaoProfile *prof, uint64_t entry)
++{
++    DadaoLoadWindow wins[DADAO_MAX_LOAD_WINDOWS];
++    unsigned n = dadao_load_windows(prof, wins);
++    unsigned w;
++
++    for (w = 0; w < n; w++) {
++        if (wins[w].entry != 0 && entry == wins[w].entry) {
 +            return true;
 +        }
 +    }
 +    return false;
++}
++
++/* Loader-side address translation: a loadable mode-SRAM window is backed at a
++ * host address outside the 56-bit guest PA space, so load_elf() needs this map
++ * to place a PT_LOAD there.  Every other address passes through unchanged. */
++static uint64_t dadao_sram_translate(void *opaque, uint64_t addr)
++{
++    const DadaoProfile *prof = opaque;
++    unsigned cfxha = DADAO_ADDR_CFXHA(addr & DADAO_ADDR_MASK);
++    const DadaoSram *sram = dadao_sram_find(prof, cfxha);
++
++    if (sram && sram->loadable) {
++        uint64_t off = addr & DADAO_VA_MASK;
++
++        if (off >= DADAO_SRAM_CFX_OFFSET &&
++            off - DADAO_SRAM_CFX_OFFSET < sram->size) {
++            return DADAO_SRAM_HOST_BASE(cfxha) +
++                   (off - DADAO_SRAM_CFX_OFFSET);
++        }
++    }
++    return addr;
 +}
 +
 +/* Big-endian field readers (ELFDATA2MSB, contract-elf.md §1.1): the ELF is
@@ -365,8 +429,10 @@ index 0000000..a2e6257
 +    }
 +
 +    {
-+    DadaoMappedRegion regions[DADAO_MAX_MAPPED_REGIONS];
-+    unsigned nregions = dadao_mapped_regions(prof, regions);
++    DadaoLoadWindow wins[DADAO_MAX_LOAD_WINDOWS];
++    DadaoMappedRegion ro[DADAO_MAX_RO_REGIONS];
++    unsigned nwins = dadao_load_windows(prof, wins);
++    unsigned nro = dadao_readonly_regions(prof, ro);
 +
 +    for (i = 0; i < phnum; i++) {
 +        uint64_t off = phoff + (uint64_t)i * phentsize;
@@ -423,16 +489,47 @@ index 0000000..a2e6257
 +            close(fd);
 +            exit(1);
 +        }
-+        for (r = 0; r < nregions; r++) {
-+            uint64_t rbase = regions[r].base;
-+            uint64_t rend = rbase + regions[r].size;
++        for (r = 0; r < nwins; r++) {
++            uint64_t wbase = wins[r].base;
++            uint64_t wend = wbase + wins[r].size;
 +
-+            if (p_vaddr >= rbase && end <= rend) {
++            /* The whole segment must fit inside ONE window (no straddling,
++             * m20-spec-003: the RTL loader enforces the same rule). */
++            if (p_vaddr >= wbase && end <= wend) {
 +                mapped = true;
 +                break;
 +            }
 +        }
 +        if (!mapped) {
++            /* Read-only windows first: a segment aimed at one is reported by
++             * name (BootROM: the fixed firmware; 8 KiB cfx SRAM: managed by
++             * that cfx/the power stub, the host loader must not preload it). */
++            for (r = 0; r < nro; r++) {
++                uint64_t rbase = ro[r].base;
++                uint64_t rend = rbase + ro[r].size;
++
++                if (p_vaddr < rend && end > rbase) {
++                    if (rbase == prof->rom_base) {
++                        error_report("dadao: ELF kernel '%s': PT_LOAD segment "
++                                     "%u interval [%#" PRIx64 ", %#" PRIx64
++                                     ") targets the BootROM [%#" PRIx64 ", %#"
++                                     PRIx64 "), which is read-only for the "
++                                     "host loader (the fixed firmware is "
++                                     "supplied by bootrom-image/-bios)",
++                                     filename, i, p_vaddr, end, rbase, rend);
++                    } else {
++                        error_report("dadao: ELF kernel '%s': PT_LOAD segment "
++                                     "%u interval [%#" PRIx64 ", %#" PRIx64
++                                     ") targets the cfx SRAM [%#" PRIx64 ", %#"
++                                     PRIx64 "), which is read-only for the "
++                                     "host loader (its cfx/exception vector "
++                                     "code is installed by the firmware)",
++                                     filename, i, p_vaddr, end, rbase, rend);
++                    }
++                    close(fd);
++                    exit(1);
++                }
++            }
 +            /* Name the forbidden window when it is the Tiny contract that
 +             * rejected the segment (spec/Kaiwu §6/§6.2/§6.2.1). */
 +            if (prof->bootrom_required &&
@@ -463,32 +560,16 @@ index 0000000..a2e6257
 +                close(fd);
 +                exit(1);
 +            }
-+            if (prof->bootrom_required &&
-+                p_vaddr < DADAO_HMON_CFX_BASE + prof->hmon_sram_size &&
-+                end > DADAO_HMON_CFX_BASE) {
-+                error_report("dadao: ELF kernel '%s': PT_LOAD segment %u "
-+                             "interval [%#" PRIx64 ", %#" PRIx64 ") targets "
-+                             "the hmon SRAM; the host must not preload hmon "
-+                             "(the power stub copies it from the firmware)",
-+                             filename, i, p_vaddr, end);
-+                close(fd);
-+                exit(1);
-+            }
 +            error_report("dadao: ELF kernel '%s': PT_LOAD segment %u "
 +                         "interval [%#" PRIx64 ", %#" PRIx64 ") is outside the "
-+                         "application load window [%#" PRIx64 ", %#" PRIx64
-+                         ") (RAM %#" PRIx64 " + %" PRIu64 " bytes%s%s)",
++                         "loadable windows (RAM %#" PRIx64 " + %" PRIu64
++                         " bytes%s); a segment must fit inside one window",
 +                         filename, i, p_vaddr, end,
-+                         (uint64_t)regions[0].base,
-+                         (uint64_t)(regions[0].base + regions[0].size),
 +                         (uint64_t)prof->ram_base,
 +                         (uint64_t)prof->ram_size,
-+                         prof->rom_elf_segments
-+                             ? " or the BootROM"
-+                             : "; the boot ROM window is rejected",
-+                         prof->mon_elf_segments
-+                             ? " or the hmon SRAM"
-+                             : "");
++                         prof->bootrom_required
++                             ? " or the application image window"
++                             : " or a 64 KiB mode SRAM (entry = base + 0x2000)");
 +            close(fd);
 +            exit(1);
 +        }
@@ -676,34 +757,42 @@ index 0000000..a2e6257
 +    }
 +}
 +
-+/* Load an ELF -kernel and return its e_entry (validated to be mapped). */
++/* Load an ELF -kernel and return its e_entry.  The entry must be one of the
++ * profile's loadable-window entries (spec/Kaiwu §1.1/§6, m20-spec-003: on
++ * Vast the mode-SRAM entries `base + 0x2000`; on Tiny the fixed application
++ * entry).  A different e_entry is a load-stage error, never silently
++ * overridden. */
 +static uint64_t dadao_load_elf_kernel(const char *filename,
 +                                      const DadaoProfile *prof)
 +{
 +    uint64_t entry = 0;
 +    ssize_t elf_size;
++    /* A mode-SRAM window is backed outside the 56-bit PA space, so the
++     * upstream loader needs the window map to place those segments. */
++    uint64_t (*translate)(void *, uint64_t) =
++        prof->load_window_size ? NULL : dadao_sram_translate;
 +
 +    dadao_elf_check_header(filename);
 +    dadao_elf_check_segments(filename, prof);
-+    elf_size = load_elf(filename, NULL, NULL, NULL, &entry, NULL,
++    elf_size = load_elf(filename, NULL, translate, (void *)prof, &entry, NULL,
 +                        NULL, NULL, ELFDATA2MSB, DADAO_EM_MACHINE, 0, 0);
 +    if (elf_size < 0) {
 +        error_report("dadao: could not load ELF kernel '%s': %s",
 +                     filename, load_elf_strerror(elf_size));
 +        exit(1);
 +    }
-+    /* Kaiwu-Tiny: the fixed application entry is part of the load
-+     * contract (spec/Kaiwu §6).  A different e_entry is a load-stage
-+     * error, never silently overridden. */
-+    if (prof->fixed_kernel_entry && entry != prof->kernel_entry) {
-+        error_report("dadao: ELF kernel '%s': e_entry %#" PRIx64
-+                     " is not the fixed application entry %#" PRIx64,
-+                     filename, entry, prof->kernel_entry);
-+        exit(1);
-+    }
-+    if (!dadao_addr_mapped(prof, entry)) {
-+        error_report("dadao: ELF kernel '%s': e_entry %#" PRIx64 " is "
-+                     "outside the mapped regions", filename, entry);
++    if (!dadao_entry_allowed(prof, entry)) {
++        error_report("dadao: ELF kernel '%s': e_entry %#" PRIx64 " is not a "
++                     "loadable-window entry (accepted: the 64 KiB mode-SRAM "
++                     "entries umon %#" PRIx64 ", smon %#" PRIx64 ", hmon %#"
++                     PRIx64 "; m20-spec-003)",
++                     filename, entry,
++                     (uint64_t)(DADAO_SRAM_BASE(DADAO_CFXHA_UMON) +
++                                DADAO_SRAM_ENTRY_OFFSET),
++                     (uint64_t)(DADAO_SRAM_BASE(DADAO_CFXHA_SMON) +
++                                DADAO_SRAM_ENTRY_OFFSET),
++                     (uint64_t)(DADAO_SRAM_BASE(DADAO_CFXHA_HMON) +
++                                DADAO_SRAM_ENTRY_OFFSET));
 +        exit(1);
 +    }
 +    return entry;
@@ -713,8 +802,21 @@ index 0000000..a2e6257
 +                                     const DadaoProfile *prof)
 +{
 +    Error *err = NULL;
++    int64_t file_size = get_image_size(filename, NULL);
 +    ssize_t bios_size;
 +
++    /* Size first, so the diagnostic names the image's real size: a 4 MiB
++     * Kaiwu-Vast image from the pre-m20-spec-003 geometry must be rejected
++     * with the expected 64 KiB spelled out, not with a loader error. */
++    if (file_size >= 0 && (uint64_t)file_size != prof->rom_size) {
++        error_report("dadao: bootrom-image '%s' is %" PRId64 " bytes; the "
++                     "Kaiwu-%s BootROM is exactly %" PRIu64 " bytes (64 KiB "
++                     "for Kaiwu-Vast, 8 KiB for Kaiwu-Tiny; m20-spec-003)",
++                     filename, file_size,
++                     prof == &dadao_profile_vast ? "Vast" : "Tiny",
++                     prof->rom_size);
++        exit(1);
++    }
 +    bios_size = load_image_targphys_as(filename, prof->rom_base, prof->rom_size,
 +                                       &address_space_memory, &err);
 +    if (bios_size != (ssize_t)prof->rom_size) {
@@ -746,7 +848,7 @@ index 0000000..a2e6257
 + * ------------------------------------------------------------------------- */
 +#define DADAO_K0_VA_OFFSET        0x0000020000000000ULL /* kernel window bias */
 +#define DADAO_K0_RAM_BASE_VA      0x0000020000000000ULL /* ram_base (VA) */
-+#define DADAO_K0_RAM_SIZE         0x0000000080000000ULL /* 2 GiB */
++#define DADAO_K0_RAM_SIZE         0x0000000040000000ULL /* 1 GiB */
 +#define DADAO_K0_BOOTINFO_VA      0x0000020000010000ULL
 +#define DADAO_K0_RESERVED_END_VA  0x0000020000020000ULL
 +#define DADAO_K0_KERNEL_BASE_VA   0x0000020000100000ULL
@@ -768,7 +870,9 @@ index 0000000..a2e6257
 + */
 +static bool dadao_k0_contract(const DadaoProfile *prof)
 +{
-+    return prof->ptw_supported && prof->smon_sram && prof->pmem_sram;
++    return prof->ptw_supported &&
++           dadao_cfx_has_sram(prof, DADAO_CFXHA_SMON) &&
++           dadao_cfx_has_sram(prof, DADAO_CFXHA_PMEM);
 +}
 +
 +/* VA of the kernel window -> PA, the only place the bias is applied. */
@@ -837,11 +941,15 @@ index 0000000..a2e6257
 +    }
 +}
 +
-+/* True when [base, end) intersects the §6.3 forbidden windows. */
++/* True when [base, end) intersects the §6.3 forbidden windows: the boot
++ * reservation, the BootROM and every core-internal SRAM (the loader must not
++ * preload any of them; spec/Kaiwu §6.3.2 / §1.1, m20-spec-003). */
 +static bool dadao_k0_forbidden_overlap(uint64_t base, uint64_t end,
 +                                       const DadaoProfile *prof,
 +                                       const char **what)
 +{
++    unsigned i;
++
 +    if (base < DADAO_K0_RESERVED_END_VA && end > DADAO_K0_RAM_BASE_VA) {
 +        *what = "the boot reservation (page table + boot info page)";
 +        return true;
@@ -850,15 +958,17 @@ index 0000000..a2e6257
 +        *what = "the BootROM";
 +        return true;
 +    }
-+    if (base < DADAO_HMON_CFX_BASE + prof->hmon_sram_size &&
-+        end > DADAO_HMON_CFX_BASE) {
-+        *what = "the hmon SRAM";
-+        return true;
-+    }
-+    if (base < DADAO_SMON_CFX_BASE + DADAO_MON_SRAM_SIZE &&
-+        end > DADAO_SMON_CFX_BASE) {
-+        *what = "the smon SRAM";
-+        return true;
++    for (i = 0; i < prof->sram_count; i++) {
++        uint64_t sbase = DADAO_SRAM_BASE(prof->sram[i].cfxha);
++
++        if (base < sbase + prof->sram[i].size && end > sbase) {
++            switch (prof->sram[i].cfxha) {
++            case DADAO_CFXHA_SMON: *what = "the smon SRAM"; break;
++            case DADAO_CFXHA_HMON: *what = "the hmon SRAM"; break;
++            default:               *what = "a core-internal SRAM"; break;
++            }
++            return true;
++        }
 +    }
 +    return false;
 +}
@@ -1164,6 +1274,7 @@ index 0000000..a2e6257
 +    DadaoCPU *cpu;
 +    MemoryRegion *ram, *rom;
 +    MemoryRegion *system_memory;
++    unsigned i;
 +    const char *kernel = machine->kernel_filename;
 +    const char *bootrom = ms->bootrom_image;
 +
@@ -1187,7 +1298,7 @@ index 0000000..a2e6257
 +
 +    system_memory = get_system_memory();
 +
-+    /* RAM (profile geometry): Vast 2 GiB at PA 0, Tiny 256 KiB at
++    /* RAM (profile geometry): Vast 1 GiB at PA 0, Tiny 256 KiB at
 +     * 0xffff_ff00_0000 (spec/Kaiwu §1.1).  The guest cannot reach the Tiny
 +     * guard_lo hole; tlb_fill reports it as unmapped (spec/Kaiwu §6.2.1). */
 +    ram = g_new(MemoryRegion, 1);
@@ -1225,56 +1336,27 @@ index 0000000..a2e6257
 +                                    ram_alias);
 +    }
 +
-+    /* BootROM: Vast 4 MiB at 0xffff_ffc0_0000, Tiny 8 KiB at
-+     * 0xffff_ffff_0000 (spec/Kaiwu §1.1/§6). */
++    /* BootROM: Vast 64 KiB at 0xffff_ffff_0000, Tiny 8 KiB at the same base
++     * (spec/Kaiwu §1.1/§6, m20-spec-003). */
 +    rom = g_new(MemoryRegion, 1);
 +    memory_region_init_rom(rom, NULL, "dadao-rom", prof->rom_size,
 +                           &error_fatal);
 +    memory_region_add_subregion(system_memory, prof->rom_base, rom);
 +
-+    /* cfx_pmem SRAM (Vast only): 64 KiB at a host address outside the
-+     * 56-bit guest PA space, so a guest PA can never alias it. */
-+    if (prof->pmem_sram) {
-+        MemoryRegion *pmem_sram = g_new(MemoryRegion, 1);
++    /* Core-internal SRAM (spec/Kaiwu §1.1, m20-spec-003): one RAM region per
++     * `DadaoProfile.sram` entry, at a host address outside the 56-bit guest
++     * PA space, so a guest PA can never alias it.  The CPU reaches each window
++     * through tlb_fill and the owning cfx's internal address; the host loader
++     * reaches the loadable windows through dadao_sram_translate(). */
++    for (i = 0; i < prof->sram_count; i++) {
++        const DadaoSram *sram = &prof->sram[i];
++        MemoryRegion *m = g_new(MemoryRegion, 1);
++        g_autofree char *name = g_strdup_printf("dadao-sram-cfx%u",
++                                                sram->cfxha);
 +
-+        memory_region_init_ram(pmem_sram, NULL, "dadao-pmem-sram",
-+                               DADAO_PMEM_SRAM_SIZE, &error_fatal);
-+        memory_region_add_subregion(system_memory, DADAO_PMEM_SRAM_HOST_BASE,
-+                                    pmem_sram);
-+    }
-+
-+    /* hmon (cfx3) / smon (cfx2) SRAM (spec/Kaiwu §1.1: Tiny implements hmon
-+     * only and its hmon SRAM is 8 KiB; Vast implements both at 64 KiB).  Like
-+     * the cfx_pmem SRAM they are backed at host addresses outside the 56-bit
-+     * guest PA space; the CPU reaches them through tlb_fill and the monitor's
-+     * own internal address, never through a guest PA. */
-+    if (prof->hmon_sram) {
-+        MemoryRegion *hmon_sram = g_new(MemoryRegion, 1);
-+
-+        memory_region_init_ram(hmon_sram, NULL, "dadao-hmon-sram",
-+                               prof->hmon_sram_size, &error_fatal);
-+        memory_region_add_subregion(system_memory, DADAO_HMON_SRAM_HOST_BASE,
-+                                    hmon_sram);
-+        if (prof->mon_elf_segments) {
-+            /* Loader-only window: the ELF loader places segments by guest
-+             * address, so the hmon image needs an address-space view of the
-+             * same RAM at the monitor's internal address (Tiny, R13-A).  This
-+             * is the SRAM's own address, not a second alias for it. */
-+            MemoryRegion *hmon_load = g_new(MemoryRegion, 1);
-+
-+            memory_region_init_alias(hmon_load, NULL, "dadao-hmon-load",
-+                                     hmon_sram, 0, prof->hmon_sram_size);
-+            memory_region_add_subregion(system_memory, DADAO_HMON_CFX_BASE,
-+                                        hmon_load);
-+        }
-+    }
-+    if (prof->smon_sram) {
-+        MemoryRegion *smon_sram = g_new(MemoryRegion, 1);
-+
-+        memory_region_init_ram(smon_sram, NULL, "dadao-smon-sram",
-+                               DADAO_MON_SRAM_SIZE, &error_fatal);
-+        memory_region_add_subregion(system_memory, DADAO_SMON_SRAM_HOST_BASE,
-+                                    smon_sram);
++        memory_region_init_ram(m, NULL, name, sram->size, &error_fatal);
++        memory_region_add_subregion(system_memory,
++                                    DADAO_SRAM_HOST_BASE(sram->cfxha), m);
 +    }
 +
 +    /* Kaiwu-Tiny load contract (spec/Kaiwu §6/§6.2).  The contract
@@ -1435,7 +1517,7 @@ index 0000000..a2e6257
 +
 +static const DadaoMachineDesc dadao_vast_machine = {
 +    .desc = "DADAO Kaiwu-Vast bare-metal test machine "
-+            "(4 MiB BootROM + 2 GiB PA RAM; full cfx/PTW)",
++            "(64 KiB BootROM + 1 GiB PA RAM + 10 core SRAMs; full cfx/PTW)",
 +    .profile = &dadao_profile_vast,
 +};
 +
