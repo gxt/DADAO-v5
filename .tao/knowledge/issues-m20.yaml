@@ -792,3 +792,15 @@
   resolved_by: null
   title: 【P4】`tests/arch/ptw/` 相关盘点文档（`vast-arch-inventory.md` 的 cfx4 段）与 0.8.1 后的
     `PTWFAULT`+`cg8 rc4` 口径已漂移（`m20-testcases-022` 发现，属文档级）；处置：随下次 arch 文档整理同步。
+- id: ISS-m20-038
+  scope:
+  - testcases
+  - qemu
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】libc-test **dynamic** 档基线红：`regression/malloc-brk-fail` 在 static/dynamic
+    两档均 FAIL（`[292/340] FAIL`，exit 1），`m20-qemu-003` 已证为**基线子集**（未修 shared qemu 同样失败），与信号帧无关。归因指向
+    libc.so 动态链接构建（`TESTCASES-104t` 记过同类）。处置：先定位是 brk 语义（qemu/user-mode 的 brk 上限）还是动态装载布局，再决定修或登记
+    KNOWN-RED；在定位前 dynamic 档门控按「基线子集」口径读。
