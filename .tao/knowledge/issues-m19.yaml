@@ -95,3 +95,13 @@
   closed_in: null
   resolved_by: null
   title: 【P3】semihosting `SYS_ELAPSED`/`TICKFREQ` 的时基三平台不可比：QEMU 返回**宿主时钟**、gem5/chipyard 返回**仿真 tick**，测试语料里的「10 s 自检」在后两者不成立 ⇒ ansibench 结果需按「差异分类」而非逐值比对。发现于 `m19-integ-001`（4/4 全部归因该时基）。处置：明确 `SYS_ELAPSED` 的规范口径（是否允许宿主时钟），或测试侧改为按指令数/周期而非秒。
+- id: ISS-546
+  scope:
+  - chipyard
+  - gem5
+  - spec
+  milestone: M19
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】周期契约与 RTL 暂不一致：`m19-chipyard-005` 已把 `div/rem` 从 1 拍改成 **9/17/33/65 拍**（按 8/16/32/64 位），但 `docs/core-wuming-cycle-model.md` 与 `contracts/wuming-cycles.yaml` 仍记 1 拍，gem5 的周期模型也未同步。原因：`m19-chipyard-007`（FP FMA/整数乘流水）会再次改周期，计划一次批量更新；期间以 RTL 实测为准。处置：007 定稿后由主会话统一改文档→重生成契约→重导出 gem5 表，并跑 `check-wuming-cycles`。
