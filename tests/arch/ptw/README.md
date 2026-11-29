@@ -1,16 +1,18 @@
 # tests/arch/ptw — cfx4（TLB/PTW）用例与 RTL 承载
 
-本目录是 cfx4 的 arch scope：14 条 `arch-ptw-*`（`m16-testcases-010` 的
-QEMU/gem5 期望在 `expected.yaml`），以及 cfx4 的 RTL 承载（`m16-chipyard-018`）。
+本目录是 cfx4 的 arch scope：20 条 `arch-ptw-*`（`m16-testcases-010` 的 14 条 +
+`m20-testcases-022` 的超页/小页缺失 6 条；QEMU/gem5 期望在 `expected.yaml`），
+以及 cfx4 的 RTL 承载（`m16-chipyard-018`）。
 
 ## 文件
 
 | 文件 | 作用 |
 |------|------|
 | `ptw_carrier_tlb.py` / `check_tlb.py` | QEMU/gem5 的载体与驱动入口（`kind: driver`，`--only <case>`） |
-| `expected.yaml` | 14 条 case 的期望清单（大类/子原因/`cause_info` 语义/已接线签名槽/来源 §） |
-| `ptw_sig.S` + `ptw_sig.lds` + `gen_ptw_sig_tables.py` | **RTL 承载**：同一组 case id/期望；`--defsym PTW_CASE=1..13` 选场景 |
-| `check_ptw_rtl.py` + `rtl-coverage.yaml` | RTL 驱动与 14 条 case 的覆盖清单（`signature`/`guest`/`partial`/`gap`） |
+| `expected.yaml` | 20 条 case 的期望清单（大类/子原因/`cause_info` 语义/已接线签名槽/来源 §） |
+| `ptw_geometry.py` | 页表几何与缺失位名：从 `spec/DADAO-12 §2.2.3/§2.2.4/§2.2.6` 现场派生（`--selfcheck`） |
+| `ptw_sig.S` + `ptw_sig.lds` + `gen_ptw_sig_tables.py` | **RTL 承载**：同一组 case id/期望；`--defsym PTW_CASE=1..13 与 16..21` 选场景 |
+| `check_ptw_rtl.py` + `rtl-coverage.yaml` | RTL 驱动与 20 条 case 的覆盖清单（`signature`/`guest`/`partial`/`gap`） |
 | `ptw_regs.S` / `check_ptw_regs.py` | cfx4 寄存器面 + 地址路由（`m16-chipyard-006`；由原 `tools/chipyard/ptw/` 迁入） |
 | `ptw_walk.S` + `gen_ptw_walk_tables.py` / `check_ptw_walk.py` | 两级步查 + A/D + 故障（`m16-chipyard-007`；由原 `tools/chipyard/ptw/` 迁入） |
 | `ptw_tlb.S` + `gen_ptw_tlb_tables.py` / `check_ptw_tlb.py` | I/D TLB（`m16-chipyard-008`；由原 `tools/chipyard/tlb/` 迁入） |
@@ -42,9 +44,19 @@ guest 内断言（非零退出 = 该镜像内第 N 条断言失败）。
 ## 覆盖与缺口（不假装全覆盖）
 
 `rtl-coverage.yaml` 是机器可读清单，`check_ptw_rtl.py --selfcheck` 与
-`tests/arch.yaml` 的 14 条双向核对。当前：`signature` 4 条（002/006/007/**013**）、
-`guest` 9 条、`gap` 1 条（015，原因与 `close_when` 在清单里）。`gap` 返回 77
+`tests/arch.yaml` 的全部 `arch-ptw-*` 双向核对。当前：`signature` 4 条
+（002/006/007/**013**）、`guest` 15 条（001/003/004/005/008/009/010/011/012 与
+016–021）、`gap` 1 条（015，原因与 `close_when` 在清单里）。`gap` 返回 77
 （`GAP`），不当作通过；`run_arch` 只对清单登记过的 gap 放行。
+
+**超页/小页缺失（`m20-testcases-022`）**：`arch-ptw-016`–`021` 逐位补齐
+`cfx_ptw cg8 rc4` 的 bit1–3/5–7（`MISSDSP`/`MISSDSPF`/`MISSDGPF` 数据，
+`MISSISP`/`MISSISPF`/`MISSIGPF` 取指）。触发条件取自 `spec/DADAO-12 §2.2.6`
+第 2/3/5 级；要清的 SPF/GPF 位与 VA 片段由 `ptw_geometry.py` 按 `§2.2.3/§2.2.4`
+的 `bit = 8 + VA[28:26]` / `bit = 8 + VA[15:13]` 现场算出（片段取 1 号，即
+bit9，证明「按 VA 选位」而不只是最低位）。RTL 侧同一组 case 写在 `ptw_sig.S`
+的 `PTW_CASE=16..21`，逐个断言 `excp_cause_id = PTWFAULT`、`cg8 rc4` 恰好一位、
+`cause_info` = 访问 VA。
 
 **013 从 gap 提升为 signature**（`m16-testcases-019`）：`m16-chipyard-022` 补齐
 RTL 的 `cfx_pmem` SRAM 窗口后，`ptw_sig.S` 加 `PTW_CASE=13`（页表整表清零仍能

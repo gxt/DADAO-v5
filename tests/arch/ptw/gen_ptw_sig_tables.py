@@ -30,10 +30,19 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import pathlib
+import re
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 _REPO = HERE.parents[2]
+
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import ptw_geometry  # noqa: E402  (页表几何：从 spec §2.2.3/§2.2.4/§2.2.6 派生)
+
+# 页表几何（超页/小页存在位与尺寸）与缺失类细节位名取自 spec；本文件不写
+# `0xFE`/`VA[28:26]` 魔数（`m20-testcases-022`）。
+GEO = ptw_geometry.parse(_REPO)
 
 
 def load_checker():
@@ -66,6 +75,7 @@ RESERVED_CFX = (6 << 42) | 0x40
 
 # 三种运行模式共用的 HSJU（H|S|U；J 不测）
 HSJU_ALL = 0xD
+
 
 # RTL 上运行期**观测不到**的槽：{case: {slot: 观测值}}（登记在
 # `tests/arch/expected-divergences.yaml`，`--selfcheck` 双向核对）。
@@ -120,6 +130,26 @@ def pte_super(pa, hsju=HSJU_ALL, frags=0xFF):
     return (((hsju & 0xF) << 60) | (pa & SPPN_MASK) | ((frags & 0xFF) << 8)
             | PTE_R | PTE_W | PTE_X | PTE_SP | PTE_P)
 
+# ---------------------------------------------------------------------------
+# 超页 / 小页缺失（`m20-testcases-022`，`cg8 rc4` bit1–3/5–7）
+#
+# 与 QEMU 载体（`ptw_carrier_tlb.py`）同一组值、同一几何来源（`ptw_geometry`）：
+#   * `SS_L1` = 1 / `SS_FRAG` = 1：超页用例换 L1[1]（VA 512 MiB–1 GiB），片段取
+#     1 号（VA[28:26] = 1 ⇒ SPF bit 9），避开 L1[0]（普通页窗口）与 L1[0x1003]
+#     （数据/页表所在超页）；
+#   * `PF_FRAG` = 1：普通页内 1 号片段（VA[15:13] = 1 ⇒ GPF bit 9）。
+# ---------------------------------------------------------------------------
+SS_L1, SS_FRAG = 1, 1
+SS_VA = GEO.superpage_va(SS_L1, SS_FRAG)
+PF_FRAG = 1
+PF_VA = GEO.page_frag_va(0, PF_FRAG)
+
+# 超页 PTE：P=0、SP=1（超页缺失）；P=1、SP=1 且 SS_VA 的 SPF 位为 0（小页缺失）
+PTE_SUPER_MISS = pte_super(0) & ~PTE_P
+PTE_SUPER_FRAG_MISS = pte_super(0, frags=GEO.frags("SPF", SS_VA))
+# 普通页叶 PTE：GPF 中 PF_VA 的片段位为 0（小页缺失）
+PTE_DA_GPF_MISS = pte_leaf(DA, frags=GEO.frags("GPF", PF_VA))
+
 
 # 初始 L1：VA 0 → L2；VA 2 TiB → PA 0（超页，供探针自己的表页之外使用）；
 # VA 2 TiB + 1.5 GiB → PA 1.5 GiB（超页，覆盖 PT_L1/PT_L2/DA/DB/DC）。
@@ -154,6 +184,13 @@ L2_INIT = {
     11: {0: PTE_DA_A0D0},
     12: {0: PTE_DA_A0D0},
     13: {},                                           # cfx 空间旁路：空表 + 保留 cfx
+    # 016/017/019/020：超页用例不动 L2；018/021 需要 L2[0] 的 GPF 缺页
+    16: {0: PTE_DA_A0D0},
+    17: {0: PTE_DA_A0D0},
+    18: {0: PTE_DA_GPF_MISS},
+    19: {0: PTE_DA_A0D0},
+    20: {0: PTE_DA_A0D0},
+    21: {0: PTE_DA_GPF_MISS},
 }
 
 CASES = tuple(sorted(L2_INIT))
@@ -259,15 +296,26 @@ def emit_inc() -> str:
         _equ("CTL_INVALID_RANGE_NOANY",
              (OP_INVALID & 3) | ((SCOPE_RANGE & 3) << 2)),
         "",
-        "@@ cause_id 期望（`contract-see §6.1` 大类；`§6.1.1` 高位位图为扁平绝对位号）",
+        "@@ cause_id 期望（`contract-see §6.1` 大类）与 `cfx_ptw cg8 rc4` 细节位",
+        "@@ （`§6.1.1` = `DADAO-12 §4.5`，0.8.1 扁平细节：cause 恒 PTWFAULT）",
     ]
-    for name in ("CFXMEM", "CFXPERM", "CFXREG"):
+    for name in ("CFXMEM", "CFXPERM", "CFXREG", "PTWFAULT"):
         out.append(_equ("CAUSE_" + name, 1 << cls[name]))
-    # 扁平模型（ADR-0062 D1/D3）：PTW 权限/缺失只置高位位图，低位 cause = 0
-    for name in ("DGPTRAP", "IGPTRAP", "NWPERM", "NRPERM", "NXPERM", "NHPERM"):
-        out.append(_equ("CAUSE_" + name, 1 << table["sub"][name]))
-    # 已删除的否定位：同义映射到非 PTW 的 CFXMEM（旧载体名保留，值按扁平模型）
-    out.append(_equ("CAUSE_NONPTW", 1 << cls["CFXMEM"]))
+    # PTW 细节位：只进 `cfx_ptw cg8 rc4`（不是 `excp_cause_id`）。旧名
+    # `CAUSE_DGPTRAP`/`CAUSE_IGPTRAP`/`CAUSE_NONPTW` 随 0.8.1 删除 —— 不再发射。
+    for name in ("MISSIGP", "MISSISP", "MISSIGPF", "MISSISPF",
+                 "MISSDGP", "MISSDSP", "MISSDGPF", "MISSDSPF",
+                 "NWPERM", "NRPERM", "NXPERM", "NHPERM"):
+        out.append(_equ("PTW_" + name, 1 << table["sub"][name]))
+    out += [
+        "",
+        _equ("VA_SS", SS_VA),
+        _equ("SS_L1", SS_L1),
+        _equ("VA_PF", PF_VA),
+        _equ("PTE_SUPER_MISS", PTE_SUPER_MISS),
+        _equ("PTE_SUPER_FRAG_MISS", PTE_SUPER_FRAG_MISS),
+        _equ("PTE_DA_GPF_MISS", PTE_DA_GPF_MISS),
+    ]
     out += [
         "",
         '.section .ptl1, "aw"',
@@ -353,6 +401,8 @@ def selfcheck() -> int:
             if not isinstance(slot, dict):
                 continue
             cid = slot.get("case")
+            if not str(cid).startswith("arch-ptw-"):
+                continue      # 本生成器只管 cfx4 的 case（别的 scope 有各自的清单）
             registered.setdefault(cid, {})[int(slot["slot"])] = int(
                 slot["chipyard"])
     for case, slots in RTL_DIVERGED_SLOTS.items():
@@ -366,6 +416,33 @@ def selfcheck() -> int:
     extra = sorted(set(declared) - set(live))
     if extra:
         problems.append("expected.yaml 还有已接线签名未在本生成器登记: %r" % extra)
+
+    # --- 几何与覆盖（`m20-testcases-022`）----------------------------------
+    # ① 本文件的 PTE 位域常量必须是 spec 派生的那组值；
+    for what, derived, used in (("页表 PPN 掩码", GEO.ppn_mask(), PPN_MASK),
+                                ("超页 PPN 掩码", GEO.super_ppn_mask(),
+                                 SPPN_MASK),
+                                ("GPF 全存在值", GEO.frags("GPF"), 0xFF),
+                                ("SPF 全存在值", GEO.frags("SPF"), 0xFF)):
+        if derived != used:
+            problems.append("%s：spec 派生 %#x，本文件用 %#x"
+                            % (what, derived, used))
+    # ② 六个新 case 的细节位名必须是 §2.2.6 派生名，且在 §6.1.1 位表里；
+    sub = load_checker().bit_table(_REPO)["sub"]
+    for kind in ("super_miss", "super_frag", "page_frag"):
+        for access in ("fetch", "data"):
+            name = GEO.missing_symbol(kind, access)
+            if name not in sub:
+                problems.append("%s/%s 的细节位名 %s 不在 contract-see §6.1.1"
+                                % (kind, access, name))
+    # ③ `ptw_sig.S` 的 `PTW_CASE` 分派块 == 本文件给出页表的 case 集
+    #    （一边加块、另一边忘补表 ⇒ 红；RTL 构建不会静默跑空表）。
+    asm_cases = sorted(int(n) for n in re.findall(
+        r"PTW_CASE\s*==\s*(\d+)", (HERE / "ptw_sig.S").read_text(
+            encoding="utf-8")))
+    if asm_cases != list(CASES):
+        problems.append("ptw_sig.S 的 PTW_CASE 块 %r ≠ 生成器页表 case %r"
+                        % (asm_cases, list(CASES)))
     if problems:
         for p in problems:
             print("  [FAIL] %s" % p)

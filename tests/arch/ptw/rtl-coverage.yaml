@@ -1,7 +1,8 @@
 # tests/arch/ptw/rtl-coverage.yaml — cfx4 的 RTL（chipyard `WumingVastConfig`）
 # 覆盖清单（`m16-chipyard-018`）
 #
-# 目的：把 `m16-testcases-010` 的 14 条 `arch-ptw-*` 与 RTL 承载**机械**对起来，
+# 目的：把 `m16-testcases-010` 的 14 条与 `m20-testcases-022` 的 6 条
+# `arch-ptw-*` 与 RTL 承载**机械**对起来，
 # 让「没跑」不能冒充「通过」。每条的 `status`：
 #
 #   signature  RTL 产出与 QEMU/gem5 同一组签名槽（逐槽比较；登记差异见
@@ -12,7 +13,7 @@
 #              不当作通过；必须写 `reason` 与 `close_when`
 #
 # `rtl_case` = `ptw_sig.S` 的 `--defsym PTW_CASE=<n>`。清单与
-# `tests/arch.yaml`（cfx4 的 14 条）**双向**核对（`check_ptw_rtl.py --selfcheck`）；
+# `tests/arch.yaml`（cfx4 的全部 `arch-ptw-*`）**双向**核对（`check_ptw_rtl.py --selfcheck`）；
 # `signature` 集必须等于 `expected.yaml` 里带 `signature:` 的 case 集。
 schema: 1
 
@@ -65,7 +66,7 @@ cases:
   arch-ptw-010:
     status: guest
     rtl_case: 10
-    note: "页表未映射 ⇒ 只置 DGPTRAP（数据）/ IGPTRAP（取指），CFXMEM=0（ADR-0062 扁平位图）"
+    note: "页表未映射 ⇒ PTWFAULT + MISSDGP（数据）/ MISSIGP（取指）"
 
   arch-ptw-011:
     status: guest
@@ -86,3 +87,35 @@ cases:
     status: gap
     reason: "`ILLI` 的 `cause_info` = 指令编码（内存窗口内的 IP）在 RTL 上未验证：需要可构造的只读内存窗口页，且 RTL 的 ILLI `cause_info` 取值未在本任务核对（不拿实现现状当期望）。"
     close_when: "RTL 的只读内存窗口页与 ILLI `cause_info` 语义核对通过后，把该场景加入 `ptw_sig.S`"
+
+  # 超页 / 小页缺失（m20-testcases-022）：`ptw_sig.S` 的 PTW_CASE 16–21，
+  # 判据 = guest 内断言（cause = PTWFAULT + `cfx_ptw cg8 rc4` 恰好一位 + cause_info）。
+  arch-ptw-016:
+    status: guest
+    rtl_case: 16
+    note: "数据读超页缺失（L1 P=0、SP=1）⇒ PTWFAULT + MISSDSP"
+
+  arch-ptw-017:
+    status: guest
+    rtl_case: 17
+    note: "数据读超页小页缺失（SPF 选中位=0）⇒ PTWFAULT + MISSDSPF"
+
+  arch-ptw-018:
+    status: guest
+    rtl_case: 18
+    note: "数据读普通页小页缺失（L2 GPF 选中位=0）⇒ PTWFAULT + MISSDGPF"
+
+  arch-ptw-019:
+    status: guest
+    rtl_case: 19
+    note: "取指超页缺失（L1 P=0、SP=1）⇒ PTWFAULT + MISSISP"
+
+  arch-ptw-020:
+    status: guest
+    rtl_case: 20
+    note: "取指超页小页缺失（SPF 选中位=0）⇒ PTWFAULT + MISSISPF"
+
+  arch-ptw-021:
+    status: guest
+    rtl_case: 21
+    note: "取指普通页小页缺失（L2 GPF 选中位=0）⇒ PTWFAULT + MISSIGPF"

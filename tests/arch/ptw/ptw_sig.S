@@ -1,6 +1,7 @@
 @@ ptw_sig.S — cfx4 的 RTL 签名承载（`m16-chipyard-018`）
 @@
-@@ 目的：把 `m16-testcases-010` 的 14 条 `arch-ptw-*` 中的 cfx4 语义搬到
+@@ 目的：把 `m16-testcases-010` 的 14 条与 `m20-testcases-022` 的 6 条
+@@ `arch-ptw-*` 中的 cfx4 语义搬到
 @@ `WumingVastConfig` 上跑，并与 QEMU/gem5 的**同一组**数据地址/PTE 值对齐
 @@ ⇒ 已接线签名流（`arch-ptw-002/006/007`）可以逐字节比较。
 @@
@@ -22,9 +23,16 @@
 @@   DA/DB/DC/DD = 0x6000_0000/0x6100_0000/0x6200_0000/0x6300_0000
 @@   数据由探针在运行期经 VA = PA + 2 TiB 写入（超页 L1[0x1003]）。
 @@
-@@ 用例选择：`llvm-mc --defsym PTW_CASE=<n>`（1..13，编号 = case 号 001–013）。
-@@ 014 已删（ADWBFAIL，用户 2026-11-25 裁定）；015 是登记 gap、无 RTL 镜像，
-@@ 故编号无空洞，也不为 015 保留号位。
+@@ 用例选择：`llvm-mc --defsym PTW_CASE=<n>`（1..13 与 16..21，编号 = case 号
+@@ 001–013 / 016–021）。014 已删（ADWBFAIL，用户 2026-11-25 裁定）；015 是登记
+@@ gap、无 RTL 镜像，故不为 014/015 保留号位。
+@@
+@@ 016–021 = 超页 / 小页缺失（`m20-testcases-022`）：`spec/DADAO-12 §2.2.6` 的
+@@ 第 2/3/5 级触发条件 × {数据, 取指}。几何（SPF/GPF 选位、尺寸、要清的片段位）
+@@ 由 `ptw_geometry` 从 spec 派生、经生成器落到 `PTW_*`/`PTE_*` 符号。
+@@
+@@ PTW 故障口径（0.8.1）：`excp_cause_id` 恒为 `PTWFAULT`（`1<<15`），细节在
+@@ `cfx_ptw cg8 rc4`（16 位 one-hot）——本文件对每个故障都同时核对两者。
 @@ 只有 002/006/007/013 写签名流（与 QEMU/gem5 逐槽比较）；其余 case 由
 @@ guest 内断言判（`SYS_EXIT(点号)` ⇒ 红），签名流为 0 槽（与 QEMU 的空流一致）。
 @@
@@ -57,6 +65,13 @@
 @@ 改 L2[idx]（表页经 VA = PA + 2 TiB 访问）
 .macro	EDIT_L2 idx, pte
 	set.rb	rb6, VA_BASE + PT_L2
+	set.rd	rd7, \pte
+	st.o	rd7, [rb6, 8 * (\idx)]
+.endm
+
+@@ 改 L1[idx]（超页用例：L1[1] 换超页 PTE）
+.macro	EDIT_L1 idx, pte
+	set.rb	rb6, VA_BASE + PT_L1
 	set.rd	rd7, \pte
 	st.o	rd7, [rb6, 8 * (\idx)]
 .endm
@@ -101,6 +116,11 @@
 
 .macro	READ_INFO rd
 	ld.o	\rd, [rb20, HMON_FRAME_CAUSE_INFO]
+.endm
+
+@@ PTW 细节位（`cfx_ptw cg8 rc4`；`m20-testcases-022`）
+.macro	READ_DETAIL rd
+	cfx2rd	cfx_ptw, cg8, rc4, \rd
 .endm
 
 __TEST_BEGIN
@@ -343,7 +363,7 @@ c9_fault:
 	LDV	rd5, 0
 c9_ok:
 	READ_CAUSE	rd5
-	__VERIFY_RD	47, rd5, CAUSE_NONPTW
+	__VERIFY_RD	47, rd5, CAUSE_CFXMEM
 	READ_INFO	rd6
 	__VERIFY_RD	48, rd6, 0
 	set.rd	rd6, 1
@@ -352,15 +372,17 @@ c9_ok:
 	__EXIT	0
 
 .elseif PTW_CASE == 10
-	@@ ---- 010：页表未映射 ⇒ 只置 DGPTRAP / IGPTRAP（CFXMEM=0） ----
+	@@ ---- 010：页表未映射 ⇒ PTWFAULT + MISSDGP（数据）/ MISSIGP（取指） ----
 	ARM_FAULT	c10a_ok
 c10a_fault:
 	LDV	rd5, VA1
 c10a_ok:
 	READ_CAUSE	rd5
-	__VERIFY_RD	50, rd5, CAUSE_DGPTRAP
+	__VERIFY_RD	50, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	51, rd6, PTW_MISSDGP
 	READ_INFO	rd6
-	__VERIFY_RD	51, rd6, VA1
+	__VERIFY_RD	52, rd6, VA1
 	@@ 取指
 	ARM_FAULT	c10b_ok
 	set.rb	rb4, VA1
@@ -369,13 +391,15 @@ c10b_fault:
 	jump	[rb4, rd6, 0]
 c10b_ok:
 	READ_CAUSE	rd5
-	__VERIFY_RD	52, rd5, CAUSE_IGPTRAP
+	__VERIFY_RD	53, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	54, rd6, PTW_MISSIGP
 	READ_INFO	rd6
-	__VERIFY_RD	53, rd6, VA1
+	__VERIFY_RD	55, rd6, VA1
 	__EXIT	0
 
 .elseif PTW_CASE == 11
-	@@ ---- 011：W=0/R=0/X=0/HSJU 缺 H ⇒ CFXPERM 子原因 ----
+	@@ ---- 011：W=0/R=0/X=0/HSJU 缺 H ⇒ PTWFAULT + NWPERM/NRPERM/NXPERM/NHPERM ----
 	EDIT_L2	0, PTE_W0
 	INVAL_ALL
 	ARM_FAULT	c11a_ok
@@ -384,7 +408,9 @@ c11a_fault:
 	STV	rd5, 0
 c11a_ok:
 	READ_CAUSE	rd5
-	__VERIFY_RD	54, rd5, CAUSE_NWPERM
+	__VERIFY_RD	56, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	57, rd6, PTW_NWPERM
 	EDIT_L2	0, PTE_R0
 	INVAL_ALL
 	ARM_FAULT	c11b_ok
@@ -392,7 +418,9 @@ c11b_fault:
 	LDV	rd5, 0
 c11b_ok:
 	READ_CAUSE	rd5
-	__VERIFY_RD	55, rd5, CAUSE_NRPERM
+	__VERIFY_RD	58, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	59, rd6, PTW_NRPERM
 	EDIT_L2	0, PTE_X0
 	INVAL_ALL
 	ARM_FAULT	c11c_ok
@@ -402,7 +430,9 @@ c11c_fault:
 	jump	[rb4, rd6, 0]
 c11c_ok:
 	READ_CAUSE	rd5
-	__VERIFY_RD	56, rd5, CAUSE_NXPERM
+	__VERIFY_RD	60, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	61, rd6, PTW_NXPERM
 	EDIT_L2	0, PTE_H0
 	INVAL_ALL
 	ARM_FAULT	c11d_ok
@@ -410,7 +440,9 @@ c11d_fault:
 	LDV	rd5, 0
 c11d_ok:
 	READ_CAUSE	rd5
-	__VERIFY_RD	57, rd5, CAUSE_NHPERM
+	__VERIFY_RD	62, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	63, rd6, PTW_NHPERM
 	__EXIT	0
 
 .elseif PTW_CASE == 12
@@ -464,7 +496,7 @@ c13_fault:
 	LDV	rd5, RESERVED_CFX
 c13_ok:
 	READ_CAUSE	rd5
-	__VERIFY_RD	3, rd5, CAUSE_NONPTW
+	__VERIFY_RD	3, rd5, CAUSE_CFXMEM
 	SIGUPD	rd5
 	READ_INFO	rd6
 	__VERIFY_RD	4, rd6, RESERVED_CFX
@@ -472,8 +504,107 @@ c13_ok:
 	SIG_DUMP	TEST_BUF, 3
 	__EXIT	0
 
+.elseif PTW_CASE == 16
+	@@ ---- 016：数据读超页缺失（L1 P=0、SP=1）⇒ MISSDSP ----
+	EDIT_L1	SS_L1, PTE_SUPER_MISS
+	INVAL_ALL
+	ARM_FAULT	c16_ok
+c16_fault:
+	LDV	rd5, VA_SS
+c16_ok:
+	READ_CAUSE	rd5
+	__VERIFY_RD	1, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	2, rd6, PTW_MISSDSP
+	READ_INFO	rd6
+	__VERIFY_RD	3, rd6, VA_SS
+	__EXIT	0
+
+.elseif PTW_CASE == 17
+	@@ ---- 017：数据读超页小页缺失（SPF 选中位=0）⇒ MISSDSPF ----
+	EDIT_L1	SS_L1, PTE_SUPER_FRAG_MISS
+	INVAL_ALL
+	ARM_FAULT	c17_ok
+c17_fault:
+	LDV	rd5, VA_SS
+c17_ok:
+	READ_CAUSE	rd5
+	__VERIFY_RD	1, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	2, rd6, PTW_MISSDSPF
+	READ_INFO	rd6
+	__VERIFY_RD	3, rd6, VA_SS
+	__EXIT	0
+
+.elseif PTW_CASE == 18
+	@@ ---- 018：数据读普通页小页缺失（L2 GPF 选中位=0）⇒ MISSDGPF ----
+	@@ L2[0] 由生成器预置为 PTE_DA_GPF_MISS；PTBR 已指向 PT_L1、TLB 已清。
+	ARM_FAULT	c18_ok
+c18_fault:
+	LDV	rd5, VA_PF
+c18_ok:
+	READ_CAUSE	rd5
+	__VERIFY_RD	1, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	2, rd6, PTW_MISSDGPF
+	READ_INFO	rd6
+	__VERIFY_RD	3, rd6, VA_PF
+	__EXIT	0
+
+.elseif PTW_CASE == 19
+	@@ ---- 019：取指超页缺失（L1 P=0、SP=1）⇒ MISSISP ----
+	EDIT_L1	SS_L1, PTE_SUPER_MISS
+	INVAL_ALL
+	ARM_FAULT	c19_ok
+	set.rb	rb4, VA_SS
+	set.rd	rd6, 0
+c19_fault:
+	jump	[rb4, rd6, 0]
+c19_ok:
+	READ_CAUSE	rd5
+	__VERIFY_RD	1, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	2, rd6, PTW_MISSISP
+	READ_INFO	rd6
+	__VERIFY_RD	3, rd6, VA_SS
+	__EXIT	0
+
+.elseif PTW_CASE == 20
+	@@ ---- 020：取指超页小页缺失（SPF 选中位=0）⇒ MISSISPF ----
+	EDIT_L1	SS_L1, PTE_SUPER_FRAG_MISS
+	INVAL_ALL
+	ARM_FAULT	c20_ok
+	set.rb	rb4, VA_SS
+	set.rd	rd6, 0
+c20_fault:
+	jump	[rb4, rd6, 0]
+c20_ok:
+	READ_CAUSE	rd5
+	__VERIFY_RD	1, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	2, rd6, PTW_MISSISPF
+	READ_INFO	rd6
+	__VERIFY_RD	3, rd6, VA_SS
+	__EXIT	0
+
+.elseif PTW_CASE == 21
+	@@ ---- 021：取指普通页小页缺失（L2 GPF 选中位=0）⇒ MISSIGPF ----
+	ARM_FAULT	c21_ok
+	set.rb	rb4, VA_PF
+	set.rd	rd6, 0
+c21_fault:
+	jump	[rb4, rd6, 0]
+c21_ok:
+	READ_CAUSE	rd5
+	__VERIFY_RD	1, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	2, rd6, PTW_MISSIGPF
+	READ_INFO	rd6
+	__VERIFY_RD	3, rd6, VA_PF
+	__EXIT	0
+
 .else
-	.error	"PTW_CASE must be 1..13"
+	.error	"PTW_CASE must be 1..13 or 16..21"
 .endif
 
 	@@ 放行块（cfx_hmon/hypv 下把 cfx_ptw 的 hypv 源掩码打开）

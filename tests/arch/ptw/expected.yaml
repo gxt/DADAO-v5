@@ -1,7 +1,8 @@
-# tests/arch/ptw/expected.yaml — `arch-ptw-001`…`arch-ptw-013`、`arch-ptw-015`
-#   （TLB/PTW 探针清单；`arch-ptw-014` 已随 PTWACCERR 用例删除，用户 2026-11-25）
+# tests/arch/ptw/expected.yaml — `arch-ptw-001`…`arch-ptw-013`、`arch-ptw-015`、
+#   `arch-ptw-016`…`arch-ptw-021`（TLB/PTW 探针清单；`arch-ptw-014` 已随
+#   PTWACCERR 用例删除，用户 2026-11-25；016–021 = 超页/小页缺失，m20-testcases-022）
 #
-# 载体：`tests/arch/ptw/ptw_carrier_tlb.py`（一个驱动、14 个 case、一 ROM 一检查；
+# 载体：`tests/arch/ptw/ptw_carrier_tlb.py`（一个驱动、20 个 case、一 ROM 一检查；
 #   `m16-testcases-010` 由 `tools/testcases/arch/min_rom_probe_tlb.py` 迁入），
 #   由 `tests/arch/run_arch.py --cfx 4` 经 `check_tlb.py` 逐条调用（`--only <case>`）。
 #   本文件不是第二套判据：**位号与 cause 值由驱动现场从合约解析**（见下「来源」列），
@@ -321,3 +322,67 @@ cases:
     subcause: null
     info: inst
     source: [ADR-0004 D5.6, contract-see §6.1, spec/DADAO-12 §2.2.2, §4.1, contracts/opcodes.yaml]
+
+# 超页 / 小页缺失（m20-testcases-022）：`spec/DADAO-12 §2.2.6` 优先级第 2/3/5 级的
+# 四类触发条件各补「数据」「取指」一条；`page_miss`（MISSDGP/MISSIGP）由 010 覆盖。
+# 细节位名由 §2.2.6 清单按 `MISS{I,D}` 前缀分取指/数据（`ptw_geometry` 现场解析），
+# 本清单只登记符号名；`cause` 恒 `PTWFAULT`（`1<<15`），`info` = 访问 VA。
+- id: arch-ptw-016
+  only: ptw_data_super_miss
+  title: 数据读超页缺失（L1 P=0、SP=1）⇒ PTWFAULT + `cg8 rc4` MISSDSP
+  checks:
+  - label: data_super_miss
+    cause: PTWFAULT
+    subcause: MISSDSP
+    info: address
+    source: [spec/DADAO-12 §2.2.1 第三步（P=0、SP=1）, §2.2.6 第 2 级, contract-see §6.1.1, TLB-35]
+
+- id: arch-ptw-017
+  only: ptw_data_super_frag_miss
+  title: 数据读超页小页缺失（L1 P=1、SP=1、SPF 选中位=0）⇒ PTWFAULT + `cg8 rc4` MISSDSPF
+  checks:
+  - label: data_super_frag_miss
+    cause: PTWFAULT
+    subcause: MISSDSPF
+    info: address
+    source: [spec/DADAO-12 §2.2.1 第三步（SPF 位=0）, "spec/DADAO-12 §2.2.3（VA[28:26] 选位）", §2.2.6 第 3 级, contract-see §6.1.1]
+
+- id: arch-ptw-018
+  only: ptw_data_page_frag_miss
+  title: 数据读普通页小页缺失（L2 P=1、GPF 选中位=0）⇒ PTWFAULT + `cg8 rc4` MISSDGPF
+  checks:
+  - label: data_page_frag_miss
+    cause: PTWFAULT
+    subcause: MISSDGPF
+    info: address
+    source: [spec/DADAO-12 §2.2.2 第三步（GPF 位=0）, "spec/DADAO-12 §2.2.4（VA[15:13] 选位）", §2.2.6 第 5 级, contract-see §6.1.1]
+
+- id: arch-ptw-019
+  only: ptw_fetch_super_miss
+  title: 取指超页缺失（L1 P=0、SP=1）⇒ PTWFAULT + `cg8 rc4` MISSISP
+  checks:
+  - label: fetch_super_miss
+    cause: PTWFAULT
+    subcause: MISSISP
+    info: address
+    source: [spec/DADAO-12 §2.2.1 第三步（P=0、SP=1）, §2.2.6 第 2 级, contract-see §6.1.1, TLB-35]
+
+- id: arch-ptw-020
+  only: ptw_fetch_super_frag_miss
+  title: 取指超页小页缺失（L1 P=1、SP=1、SPF 选中位=0）⇒ PTWFAULT + `cg8 rc4` MISSISPF
+  checks:
+  - label: fetch_super_frag_miss
+    cause: PTWFAULT
+    subcause: MISSISPF
+    info: address
+    source: [spec/DADAO-12 §2.2.1 第三步（SPF 位=0）, "spec/DADAO-12 §2.2.3（VA[28:26] 选位）", §2.2.6 第 3 级, contract-see §6.1.1]
+
+- id: arch-ptw-021
+  only: ptw_fetch_page_frag_miss
+  title: 取指普通页小页缺失（L2 P=1、GPF 选中位=0）⇒ PTWFAULT + `cg8 rc4` MISSIGPF
+  checks:
+  - label: fetch_page_frag_miss
+    cause: PTWFAULT
+    subcause: MISSIGPF
+    info: address
+    source: [spec/DADAO-12 §2.2.2 第三步（GPF 位=0）, "spec/DADAO-12 §2.2.4（VA[15:13] 选位）", §2.2.6 第 5 级, contract-see §6.1.1]

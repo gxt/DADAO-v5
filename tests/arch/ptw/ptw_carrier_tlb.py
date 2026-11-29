@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""arch-ptw-001…013 / 015 — TLB / page-table-walk probes (`contract-tlb §11`, K3).
+"""arch-ptw-001…013 / 015 / 016…021 — TLB / page-table-walk probes
+(`contract-tlb §11`, K3; superpage/fragment faults `m20-testcases-022`).
 
 本文件是 `tests/arch/ptw/` 的**载体/生成器**（`m16-testcases-010` 由
-`tools/testcases/arch/min_rom_probe_tlb.py` 迁入）：一个驱动、14 个 case、
+`tools/testcases/arch/min_rom_probe_tlb.py` 迁入）：一个驱动、20 个 case、
 每个检查一个 BootROM 镜像。期望清单在 `tests/arch/ptw/expected.yaml`；
 `check_tlb.py` 是 `run_arch.py` 的驱动入口（`kind: driver`）。
+
+页表几何（超页 512 MiB / 64 MiB 小页、普通页 64 KiB / 8 KiB 小页、SPF/GPF
+选位）与缺失类细节位名由 `ptw_geometry.py` 在运行期从
+`spec/DADAO-12 §2.2.3/§2.2.4/§2.2.6` 解析（`arch-ptw-016`–`021` 用它），
+解析不到即 fail-closed —— 不写 `0xFE`/`VA[28:26]` 魔数。
 
 Expectations are derived **at run time from the contracts**, never from the
 QEMU implementation (AGENTS.md "Independent oracle"):
@@ -72,7 +78,7 @@ exercised by any case here: `arch-ptw-007` covers only the successful `flush`
 (write-back + delete), and `DIV-04` records why no PTWACCERR case is built.
 
 Usage:
-  ptw_carrier_tlb.py                 # all 14 cases, all checks
+  ptw_carrier_tlb.py                 # all 20 cases, all checks
   ptw_carrier_tlb.py --only arch-ptw-005
   ptw_carrier_tlb.py --list
   ptw_carrier_tlb.py --selfcheck     # contract tables + expected.yaml
@@ -88,6 +94,8 @@ import sys
 
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))         # tests/arch/ptw -> repo root
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 _ARCH_SHARED = os.path.join(_REPO, "tools", "testcases", "arch")
 if _ARCH_SHARED not in sys.path:
     sys.path.insert(0, _ARCH_SHARED)      # `node_probe_prelude.py`（跨 scope 共享）
@@ -102,6 +110,7 @@ if os.path.join(_REPO, "tests", "arch") not in sys.path:
 import node_probe_prelude as P  # noqa: E402
 import paths as _paths  # noqa: E402
 import signature  # noqa: E402  (签名流机制：解析/比对/word-builder 发射器，单一实现)
+import ptw_geometry  # noqa: E402  (页表几何：从 spec §2.2.3/§2.2.4/§2.2.6 现场派生)
 from common import runlimit  # noqa: E402  (失败形态上限：ISS-522)
 
 DEFAULT_QEMU = P.default_qemu()
@@ -205,6 +214,12 @@ def parse_contract():
 
 CAUSE, SUB_BIT = parse_contract()
 
+# 页表几何（超页/普通页的小页存在位、选择子、尺寸）现场取自
+# `spec/DADAO-12 §2.2.3/§2.2.4`；缺失类细节位名取自 `§2.2.6` 的优先级清单
+# （每个触发条件一对 `MISS{I,D}xxx`）。`arch-ptw-016`–`021` 用它算 VA 片段、
+# 要清的 SPF/GPF 位，以及在期望里选对细节位名 —— 不写 `0xFE`/`VA[28:26]` 魔数。
+GEO = ptw_geometry.parse(_REPO)
+
 # `contract-see §6.1`: a sync cause one-hot (`PTWFAULT` = `1 << 15` for page
 # faults) with `[63:32]` == 0; the detail is in `cfx_ptw cg8 rc4` (§4.5).
 LOW16 = 0xFFFF
@@ -239,6 +254,18 @@ DA, DB, DC, DD = 0x6000_0000, 0x6100_0000, 0x6200_0000, 0x6300_0000
 VA0, VA1, VA2 = 0x0, 0x1_0000, 0x2_0000
 PMEM_SRAM = P.PMEM_BASE + 0x1000     # cfx_pmem SRAM staging (prelude-cleared)
 RESERVED_CFX = (6 << 42) + 0x40      # cfxha 6..14 / 16..31 / 33..60 are reserved
+
+# 超页用例的 L1 槽与 VA 片段（`arch-ptw-016/017/019/020`）：
+#   * L1[0] 是普通页窗口（`install_table` 用）、L1[3] 承载数据页/页表/签名区/
+#     退出块 ⇒ 超页用例换 L1[1]（VA 512 MiB–1 GiB），不碰这两槽；
+#   * 片段号取 1（不是最低片段）：选择的位是 `SPF bit 9` 而非常数 bit8，
+#     这样「按 VA[28:26] 选位」本身也被验证。
+SS_L1 = 1
+SS_FRAG = 1
+SS_VA = GEO.superpage_va(SS_L1, SS_FRAG)
+# 普通页小页缺失（018/021）用页内 1 号片段（VA[15:13] = 1 ⇒ GPF bit 9）。
+PF_FRAG = 1
+PF_VA = GEO.page_frag_va(VA0, PF_FRAG)
 
 M1 = 0x1122_3344_5566_7788
 M2 = 0x99AA_BBCC_DDEE_FF00
@@ -1500,6 +1527,113 @@ def _c015(no, cid):
 
 
 # ---------------------------------------------------------------------------
+# 超页 / 小页缺失路径（`m20-testcases-022`，`cg8 rc4` bit1–3/5–7）
+#
+# 四类触发条件（`spec/DADAO-12 §2.2.6` 二级/三级/四级/五级；数值全部由
+# `ptw_geometry` 从同节解析）各给「数据」「取指」两条：
+#
+#   super_miss  L1 `P = 0`、`SP = 1`            ⇒ `MISSDSP` / `MISSISP`
+#   super_frag  L1 `P = 1`、`SP = 1`、SPF 位=0  ⇒ `MISSDSPF` / `MISSISPF`
+#   page_frag   L2 `P = 1`、GPF 位 = 0          ⇒ `MISSDGPF` / `MISSIGPF`
+#
+# `page_miss`（`MISSDGP`/`MISSIGP`）已由 `arch-ptw-010` 覆盖，本组只补缺口。
+# 每个检查断言：`excp_cause_id == PTWFAULT(1<<15)`（⇒ `CFXMEM`/`CFXPERM` 为 0）、
+# `cg8 rc4` 恰好该位 one-hot、`cause_info` == 访问 VA、故障只发生一次。
+# ---------------------------------------------------------------------------
+def _super_pte(present, frag=None):
+    """`SS_L1` 的超页 PTE；`frag` = 要清 0 的 SPF 片段 VA。"""
+    frags = GEO.frags("SPF", frag) if frag is not None else GEO.frags("SPF")
+    pte = pte_super(0, frags=frags)
+    return pte if present else pte & ~PTE_P
+
+
+def _fault_data(no, cid, label, what, sub, va, pte=None, table=None):
+    """数据侧：先装页表/PTE，再访问 `va`，断言细节位与 `cause_info`。"""
+    c = _new(no, cid, label, "load from %s" % what)
+    if table is not None:
+        install_table(c, table)
+    else:
+        st64(c, PT_L1 + SS_L1 * 8, pte)
+        tlb_cmd(c, OP_INVALID, SCOPE_ALL, asid_any=True)
+    set_handler(c, fault_handler(c, "PTWFAULT", sub, info=va))
+    arm_fault(c)
+    ld_va(c, va, rd=5)
+    a_fault_count(c, 1)
+    return _finish(c)
+
+
+def _fault_fetch(no, cid, label, what, sub, va, pte=None, table=None):
+    """取指侧：同样的页表状态，从 `va` 取指 ⇒ 该细节位；`jump` 不故障即失败。"""
+    c = _new(no, cid, label, "fetch from %s" % what)
+    if table is not None:
+        install_table(c, table)
+    else:
+        st64(c, PT_L1 + SS_L1 * 8, pte)
+        tlb_cmd(c, OP_INVALID, SCOPE_ALL, asid_any=True)
+    set_handler(c, fault_handler(c, "PTWFAULT", sub, info=va, resume=False))
+    arm_fault(c)
+    jump_va(c, va)
+    _fail_exit(c, c.s, c.code("the fetch must fault"))
+    return c
+
+
+@case(16, "arch-ptw-016", "ptw_data_super_miss",
+      "data: L1 P=0, SP=1 => PTWFAULT + MISSDSP (superpage missing)")
+def _c016(no, cid):
+    return [_fault_data(no, cid, "data_super_miss",
+                        "a superpage with P=0, SP=1",
+                        GEO.missing_symbol("super_miss", "data"), SS_VA,
+                        pte=_super_pte(present=False))]
+
+
+@case(17, "arch-ptw-017", "ptw_data_super_frag_miss",
+      "data: L1 P=1, SP=1, SPF bit of the VA fragment = 0 => MISSDSPF")
+def _c017(no, cid):
+    return [_fault_data(no, cid, "data_super_frag_miss",
+                        "a superpage whose SPF bit is 0",
+                        GEO.missing_symbol("super_frag", "data"), SS_VA,
+                        pte=_super_pte(present=True, frag=SS_VA))]
+
+
+@case(18, "arch-ptw-018", "ptw_data_page_frag_miss",
+      "data: L2 P=1, GPF bit of the VA fragment = 0 => MISSDGPF")
+def _c018(no, cid):
+    pte = pte_leaf(DA, frags=GEO.frags("GPF", PF_VA))
+    return [_fault_data(no, cid, "data_page_frag_miss",
+                        "a 64 KiB page whose GPF bit is 0",
+                        GEO.missing_symbol("page_frag", "data"), PF_VA,
+                        table={0: pte})]
+
+
+@case(19, "arch-ptw-019", "ptw_fetch_super_miss",
+      "fetch: L1 P=0, SP=1 => PTWFAULT + MISSISP (superpage missing)")
+def _c019(no, cid):
+    return [_fault_fetch(no, cid, "fetch_super_miss",
+                         "a superpage with P=0, SP=1",
+                         GEO.missing_symbol("super_miss", "fetch"), SS_VA,
+                         pte=_super_pte(present=False))]
+
+
+@case(20, "arch-ptw-020", "ptw_fetch_super_frag_miss",
+      "fetch: L1 P=1, SP=1, SPF bit of the VA fragment = 0 => MISSISPF")
+def _c020(no, cid):
+    return [_fault_fetch(no, cid, "fetch_super_frag_miss",
+                         "a superpage whose SPF bit is 0",
+                         GEO.missing_symbol("super_frag", "fetch"), SS_VA,
+                         pte=_super_pte(present=True, frag=SS_VA))]
+
+
+@case(21, "arch-ptw-021", "ptw_fetch_page_frag_miss",
+      "fetch: L2 P=1, GPF bit of the VA fragment = 0 => MISSIGPF")
+def _c021(no, cid):
+    pte = pte_leaf(DA, frags=GEO.frags("GPF", PF_VA))
+    return [_fault_fetch(no, cid, "fetch_page_frag_miss",
+                         "a 64 KiB page whose GPF bit is 0",
+                         GEO.missing_symbol("page_frag", "fetch"), PF_VA,
+                         table={0: pte})]
+
+
+# ---------------------------------------------------------------------------
 # Driver
 # ---------------------------------------------------------------------------
 
@@ -1584,6 +1718,30 @@ def selfcheck():
     if set(SUB_BIT.values()) != set(range(16)):
         problems.append("cfx_ptw cg8 rc4 detail bits are not exactly 0..15: %r"
                         % sorted(SUB_BIT.values()))
+    # 页表几何（`ptw_geometry` 从 spec 派生）必须与本载体用的 PTE 位域一致；
+    # spec 改了位域而载体没跟上 ⇒ 这里红，不靠人记。
+    if GEO.ppn_mask() != PPN_MASK:
+        problems.append("页表 PPN 掩码由 spec 派生为 %#x，载体用 %#x"
+                        % (GEO.ppn_mask(), PPN_MASK))
+    if GEO.super_ppn_mask() != SPPN_MASK:
+        problems.append("超页 PPN 掩码由 spec 派生为 %#x，载体用 %#x"
+                        % (GEO.super_ppn_mask(), SPPN_MASK))
+    # spec 的 §2.2.6 缺失类清单（8 名）必须每一名都在 §6.1.1 的位表里。
+    for sym in sorted(GEO.missing_symbols()):
+        if sym not in SUB_BIT:
+            problems.append("spec §2.2.6 的缺失位名 %s 不在 contract-see §6.1.1"
+                            % sym)
+    # 超页槽不得压在普通页窗口/数据页上（几何换了也要红）。
+    if SS_L1 in (0, PT_L1 >> GEO.superpage_shift):
+        problems.append("超页用例的 L1 槽 %d 与普通页窗口/恒等表槽冲突" % SS_L1)
+    if SS_VA >> GEO.superpage_shift in (0, DA >> GEO.superpage_shift):
+        problems.append("超页用例的 VA %#x 落在普通页窗口或数据页超页内" % SS_VA)
+    if SS_FRAG == 0 or GEO.frag_index("SPF", SS_VA) != SS_FRAG:
+        problems.append("超页片段号 %d 未选中 SPF 的预期片段" % SS_FRAG)
+    if PF_FRAG == 0 or PF_VA >> GEO.superpage_shift != 0 \
+            or GEO.frag_index("GPF", PF_VA) != PF_FRAG:
+        problems.append("普通页片段 VA %#x 不在 L1[0] 窗口或未选中 GPF 片段"
+                        % PF_VA)
     # The old flat-bitmap names are gone (0.8.1: PTWFAULT + cg8 rc4 detail).
     for dead in ("NCFXPERM", "NONPTW", "DGPTRAP", "IGPTRAP",
                  "ISPTRAP", "IGPFTRAP", "ISPFTRAP", "DSPTRAP", "DGPFTRAP",
@@ -1616,9 +1774,10 @@ def selfcheck():
     for mode in MODES:
         MODE = mode
         cases = build_all()
-        if len(cases) != 14:
-            problems.append("[%s] driver defines %d cases, expected 14"
-                            % (mode, len(cases)))
+        # 条数不写死：与 expected.yaml 的登记数双向对齐（下面逐条 id 再核）。
+        if doc is not None and len(cases) != len(declared):
+            problems.append("[%s] driver defines %d cases, expected.yaml "
+                            "declares %d" % (mode, len(cases), len(declared)))
         ids = [cid for _n, cid, _name, _d, _c in cases]
         if len(set(ids)) != len(ids):
             problems.append("[%s] duplicate case ids: %r"
@@ -1691,6 +1850,22 @@ def selfcheck():
                     problems.append("[%s] %s/%s: signature differs (driver %r "
                                     "vs yaml %r)" % (mode, cid, c.label,
                                                      c.sig_want, want_sig))
+        # §2.2.6 的缺失类位名必须都有用例断言（「能测尽测」的机械判据：
+        # 名单来自 spec，哪一位没被任何检查断言就红）。
+        covered = {}
+        for _no, cid, _name, _d, checks in cases:
+            for chk in checks:
+                if chk.expect and chk.expect[1]:
+                    covered.setdefault(chk.expect[1], cid)
+        absent = sorted(GEO.missing_symbols() - set(covered))
+        if absent:
+            problems.append("[%s] spec §2.2.6 的缺失位名没有用例: %r"
+                            % (mode, absent))
+        else:
+            gaps = sorted("%s=%s" % (sym, covered[sym])
+                          for sym in GEO.missing_symbols())
+            if mode == "hmon":
+                print("selfcheck: spec §2.2.6 缺失位 8/8 覆盖: " + ", ".join(gaps))
     MODE = "hmon"
     if problems:
         for p in problems:

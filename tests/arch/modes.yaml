@@ -152,6 +152,33 @@ cases:
     modes: [hmon, smon, umon]
     cfx_access: [umon, smon, ptw, pmem, power]
 
+  # 超页 / 小页缺失（m20-testcases-022）：同一载体、同一 cfx 访问面（页表/PTW +
+  # 取指在 ROM）。三种模式共用同一份声明：PTE 的 HSJU = H|S|U ⇒ 同一故障向量与
+  # 运行模式无关（细节位只看访问类型，不看模式）。
+  arch-ptw-016:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-017:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-018:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-019:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-020:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-021:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
   arch-umon-011:
     modes: [hmon, smon, umon]
     cfx_access: [umon]
