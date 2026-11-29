@@ -26,6 +26,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-018 | 2026-11-29 12:10 | 1–2 h | ir-lli 平铺管线 `.globl`→`.local`（值级 20/20） |
 | m20-llvm-007 | 2026-11-29 11:40 | ≤30 min | ir-lli 分类 stack-protector 两例（no-value-entry；清 ISS-left-005） |
 
 ## 已验证
