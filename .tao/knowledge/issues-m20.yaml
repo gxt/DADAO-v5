@@ -573,3 +573,16 @@
   title: '[原 ISS-left-030] 【P3】L1 `check-interface` 的 LLVM lit 计数漂移：门控报 `N (295) !=
     independent count (312)`（2026-11-28 观测；M18 交接时记为 294≠309，随 lit 用例增加同步变大）。属“期望计数未随用例更新”的既有偏差，非功能红。处置：把
     `check-interface` 的期望计数改为现场派生或更新到当前 lit 集合；更新前该门控按基线红处理。'
+- id: ISS-m20-031
+  scope:
+  - infra
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】`check-run-artifacts` 对**正在写入**的测试结果目录误报：`tests/ee-user/run_libc_test_user.py`
+    等 runner 在共享 `.dadao/tests/<suite>/<stamp>-…/` 下先建目录、后写 `run.json`/`run.log`/`meta.json`，若
+    L1 恰在此窗口内运行 ⇒ `A2 missing run.json, run.log, meta.json` 假红（2026-11-29 `m20-linux-003`
+    跑 libc 单例期间实测，连续两轮 L1 被它挡）。处置建议：按目录年龄/写入锁豁免（如 mtime < 10 min 或存在 `.inprogress`
+    标记则跳过），或让 runner 先在临时目录写完再原子 rename；同时保留「陈旧空目录」判据。
