@@ -247,9 +247,9 @@
   - testcases
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-019（scan_source 识别 TEST_FAULT_(LD|ST)_*；故障例 639→645，删例可红）
   title: 【P2】`run_inst_tiny.scan_source` 的 `faults` 正则不识别自定义副作用故障宏（`TEST_FAULT_*_MALIGN_KEEP*`
     等 `TEST_FAULT_{LD,ST}_*` 变体）⇒ 这类故障例不进 `case-ledger` 身份清单、不进 `check-inst-asm` 的「635
     例」计数，删除整例时 `inst-signature-data --write` + `check_case_ledger.py --write` 后 `case-ledger.tsv`/`expected.tsv`
@@ -413,9 +413,10 @@
   - picolibc
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-019（math_test 结构性超 244 KiB SRAM ⇒ EXCLUDED 有尺寸 basis；skip
+    不再掩盖 FAIL）
   title: 【P3】picolibc 自测 `math_test` 稳定 `blocked link error (unclassified)`：`run_picolibc_tests_tiny.py
     --only math_test --force` 必现 rc=1（`m20-llvm-006` 复核实测），但普通 `make check-picolibc-tests`
     会因 `in flight in another runner pool` 被 **skip 掩盖**成 PASS。输入指纹（picolibc 源 + libc.a/crt0/bootrom/lds）与
