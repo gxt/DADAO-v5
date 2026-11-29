@@ -1,0 +1,266 @@
+diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPTimingHarness.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPTimingHarness.scala
+new file mode 100644
+index 000000000..3f08953e9
+--- /dev/null
++++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPTimingHarness.scala
+@@ -0,0 +1,260 @@
++// See LICENSE for license information.
++//
++// Bench-only reg-to-reg wrappers for the independent delay measurements of
++// m19-chipyard-010 (FP compare / min-max / conversion / classify / scaleB).
++// Nothing in the SoC instantiates this file: `WumingFPTimingEmit` writes one
++// SystemVerilog file per unit, each with input and output registers, so a
++// standalone synthesis measures the unit's own register-to-register delay
++// (logic + routing) with the ports out of the picture.
++//
++// Every wrapper is the *production* module with the parameters the core uses,
++// so the number is the delay the same netlist has inside the SoC.  The family
++// wrappers (`WumingFPArith`, `WumingFPConvert`, `WumingFpMisc`) are what the
++// core actually instantiates (all formats muxed together); the single-lane
++// wrappers identify the worst lane inside each family.
++
++package wuming.common
++
++import chisel3._
++
++class WumingTimingCmp(expWidth: Int, sigWidth: Int) extends Module {
++  val io = IO(new Bundle {
++    val a = Input(UInt(64.W))
++    val b = Input(UInt(64.W))
++    val signaling = Input(Bool())
++    val out = Output(UInt(64.W))
++    val flags = Output(UInt(5.W))
++  })
++  val aR = RegNext(io.a)
++  val bR = RegNext(io.b)
++  val sigR = RegNext(io.signaling)
++  val u = Module(new WumingCompareRecFN(expWidth, sigWidth))
++  u.io.a := aR
++  u.io.b := bR
++  u.io.signaling := sigR
++  io.out := RegNext(u.io.out)
++  io.flags := RegNext(u.io.flags)
++}
++
++class WumingTimingMin(expWidth: Int, sigWidth: Int) extends Module {
++  val io = IO(new Bundle {
++    val a = Input(UInt(64.W))
++    val b = Input(UInt(64.W))
++    val isMax = Input(Bool())
++    val out = Output(UInt(64.W))
++    val flags = Output(UInt(5.W))
++  })
++  val aR = RegNext(io.a)
++  val bR = RegNext(io.b)
++  val maxR = RegNext(io.isMax)
++  val u = Module(new WumingMinMax(expWidth, sigWidth))
++  u.io.a := aR
++  u.io.b := bR
++  u.io.isMax := maxR
++  io.out := RegNext(u.io.out)
++  io.flags := RegNext(u.io.flags)
++}
++
++class WumingTimingI2F(intWidth: Int, expWidth: Int, sigWidth: Int) extends Module {
++  val io = IO(new Bundle {
++    val in = Input(UInt(64.W))
++    val signedIn = Input(Bool())
++    val mode = Input(UInt(3.W))
++    val out = Output(UInt(64.W))
++    val flags = Output(UInt(5.W))
++  })
++  val inR = RegNext(io.in)
++  val sgnR = RegNext(io.signedIn)
++  val modeR = RegNext(io.mode)
++  val u = Module(new WumingINToRecFN(intWidth, expWidth, sigWidth))
++  u.io.in := inR
++  u.io.signedIn := sgnR
++  u.io.roundingMode := modeR
++  io.out := RegNext(u.io.out)
++  io.flags := RegNext(u.io.flags)
++}
++
++class WumingTimingF2I(expWidth: Int, sigWidth: Int, intWidth: Int) extends Module {
++  val io = IO(new Bundle {
++    val in = Input(UInt(64.W))
++    val signedOut = Input(Bool())
++    val mode = Input(UInt(3.W))
++    val out = Output(UInt(64.W))
++    val flags = Output(UInt(5.W))
++  })
++  val inR = RegNext(io.in)
++  val sgnR = RegNext(io.signedOut)
++  val modeR = RegNext(io.mode)
++  val u = Module(new WumingRecFNToIN(expWidth, sigWidth, intWidth))
++  u.io.in := WumingRecFN.recFNFromFN(expWidth, sigWidth, inR)
++  u.io.signedOut := sgnR
++  u.io.roundingMode := modeR
++  io.out := RegNext(u.io.out.pad(64))
++  io.flags := RegNext(u.io.flags)
++}
++
++class WumingTimingF2F(
++    srcExpWidth: Int, srcSigWidth: Int,
++    dstExpWidth: Int, dstSigWidth: Int) extends Module {
++  val io = IO(new Bundle {
++    val in = Input(UInt(64.W))
++    val mode = Input(UInt(3.W))
++    val out = Output(UInt(64.W))
++    val flags = Output(UInt(5.W))
++  })
++  val inR = RegNext(io.in)
++  val modeR = RegNext(io.mode)
++  val u = Module(new WumingF2F(srcExpWidth, srcSigWidth, dstExpWidth, dstSigWidth))
++  u.io.in := inR
++  u.io.roundingMode := modeR
++  io.out := RegNext(u.io.out)
++  io.flags := RegNext(u.io.flags)
++}
++
++class WumingTimingSclb(expWidth: Int, sigWidth: Int) extends Module {
++  val io = IO(new Bundle {
++    val mode = Input(UInt(3.W))
++    val in = Input(UInt((expWidth + sigWidth).W))
++    val n = Input(SInt(64.W))
++    val out = Output(UInt(64.W))
++    val flags = Output(UInt(5.W))
++  })
++  val modeR = RegNext(io.mode)
++  val inR = RegNext(io.in)
++  val nR = RegNext(io.n)
++  val u = Module(new WumingFpScale(expWidth, sigWidth))
++  u.io.mode := modeR
++  u.io.in := inR
++  u.io.n := nR
++  io.out := RegNext(u.io.out)
++  io.flags := RegNext(u.io.flags)
++}
++
++class WumingTimingArith extends Module {
++  val io = IO(new Bundle {
++    val kind = Input(UInt(3.W))
++    val isFo = Input(Bool())
++    val mode = Input(UInt(3.W))
++    val a = Input(UInt(64.W))
++    val b = Input(UInt(64.W))
++    val c = Input(UInt(64.W))
++    val out = Output(UInt(64.W))
++    val flags = Output(UInt(5.W))
++  })
++  val kindR = RegNext(io.kind)
++  val foR = RegNext(io.isFo)
++  val modeR = RegNext(io.mode)
++  val aR = RegNext(io.a)
++  val bR = RegNext(io.b)
++  val cR = RegNext(io.c)
++  val u = Module(new WumingFPArith)
++  u.io.kind := kindR
++  u.io.isFo := foR
++  u.io.mode := modeR
++  u.io.a := aR
++  u.io.b := bR
++  u.io.c := cR
++  io.out := RegNext(u.io.out)
++  io.flags := RegNext(u.io.flags)
++}
++
++class WumingTimingCvt extends Module {
++  val io = IO(new Bundle {
++    val kind = Input(UInt(4.W))
++    val mode = Input(UInt(3.W))
++    val in = Input(UInt(64.W))
++    val signedOp = Input(Bool())
++    val out = Output(UInt(64.W))
++    val flags = Output(UInt(5.W))
++  })
++  val kindR = RegNext(io.kind)
++  val modeR = RegNext(io.mode)
++  val inR = RegNext(io.in)
++  val sgnR = RegNext(io.signedOp)
++  val u = Module(new WumingFPConvert)
++  u.io.kind := kindR
++  u.io.mode := modeR
++  u.io.in := inR
++  u.io.signedOp := sgnR
++  io.out := RegNext(u.io.out)
++  io.flags := RegNext(u.io.flags)
++}
++
++class WumingTimingMisc extends Module {
++  val io = IO(new Bundle {
++    val op = Input(UInt(1.W))
++    val isFo = Input(Bool())
++    val mode = Input(UInt(3.W))
++    val exact = Input(Bool())
++    val a = Input(UInt(64.W))
++    val n = Input(SInt(64.W))
++    val out = Output(UInt(64.W))
++    val flags = Output(UInt(5.W))
++  })
++  val opR = RegNext(io.op)
++  val foR = RegNext(io.isFo)
++  val modeR = RegNext(io.mode)
++  val exactR = RegNext(io.exact)
++  val aR = RegNext(io.a)
++  val nR = RegNext(io.n)
++  val u = Module(new WumingFpMisc)
++  u.io.op := opR
++  u.io.isFo := foR
++  u.io.mode := modeR
++  u.io.exact := exactR
++  u.io.a := aR
++  u.io.n := nR
++  io.out := RegNext(u.io.out)
++  io.flags := RegNext(u.io.flags)
++}
++
++class WumingTimingCls extends Module {
++  val io = IO(new Bundle {
++    val isFo = Input(Bool())
++    val in = Input(UInt(64.W))
++    val out = Output(UInt(10.W))
++  })
++  val foR = RegNext(io.isFo)
++  val inR = RegNext(io.in)
++  val u = Module(new WumingClassify)
++  u.io.isFo := foR
++  u.io.in := inR
++  io.out := RegNext(u.io.out)
++}
++
++/** Emits one SystemVerilog file per measured unit into `args(0)`. */
++object WumingFPTimingEmit extends App {
++  val outDir = if (args.nonEmpty) args(0) else "."
++  new java.io.File(outDir).mkdirs()
++  val ftE = WumingFmt.ftExp
++  val ftS = WumingFmt.ftSig
++  val foE = WumingFmt.foExp
++  val foS = WumingFmt.foSig
++  val tops: Seq[(String, () => Module)] = Seq(
++    "timing_arith" -> (() => new WumingTimingArith),
++    "timing_cvt" -> (() => new WumingTimingCvt),
++    "timing_misc" -> (() => new WumingTimingMisc),
++    "timing_cls" -> (() => new WumingTimingCls),
++    "timing_cmp_ft" -> (() => new WumingTimingCmp(ftE, ftS)),
++    "timing_cmp_fo" -> (() => new WumingTimingCmp(foE, foS)),
++    "timing_min_ft" -> (() => new WumingTimingMin(ftE, ftS)),
++    "timing_min_fo" -> (() => new WumingTimingMin(foE, foS)),
++    "timing_i2f_32_ft" -> (() => new WumingTimingI2F(32, ftE, ftS)),
++    "timing_i2f_64_ft" -> (() => new WumingTimingI2F(64, ftE, ftS)),
++    "timing_i2f_32_fo" -> (() => new WumingTimingI2F(32, foE, foS)),
++    "timing_i2f_64_fo" -> (() => new WumingTimingI2F(64, foE, foS)),
++    "timing_f2i_ft_32" -> (() => new WumingTimingF2I(ftE, ftS, 32)),
++    "timing_f2i_ft_64" -> (() => new WumingTimingF2I(ftE, ftS, 64)),
++    "timing_f2i_fo_32" -> (() => new WumingTimingF2I(foE, foS, 32)),
++    "timing_f2i_fo_64" -> (() => new WumingTimingF2I(foE, foS, 64)),
++    "timing_f2f_ft2fo" -> (() => new WumingTimingF2F(ftE, ftS, foE, foS)),
++    "timing_f2f_fo2ft" -> (() => new WumingTimingF2F(foE, foS, ftE, ftS)),
++    "timing_sclb_ft" -> (() => new WumingTimingSclb(ftE, ftS)),
++    "timing_sclb_fo" -> (() => new WumingTimingSclb(foE, foS)))
++  for ((name, gen) <- tops) {
++    _root_.circt.stage.ChiselStage.emitSystemVerilog(
++      gen(), Array(),
++      Array("-o", s"$outDir/$name.sv"))
++    println(s"emitted $name")
++  }
++}

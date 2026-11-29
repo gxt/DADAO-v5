@@ -21,6 +21,7 @@ generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala.patch
+generators/dadao-wuming/src/main/scala/wuming/common/WumingFPTimingHarness.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch

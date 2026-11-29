@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..04ded11
+index 0000000..e1d8857
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,2601 @@
+@@ -0,0 +1,2622 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -403,7 +403,7 @@ index 0000000..04ded11
 +    (ha >= 6.U && ha <= 14.U) || (ha >= 16.U && ha <= 31.U) ||
 +      (ha >= 33.U && ha <= 60.U)
 +
-+  val sIdle :: sFreq :: sFwait :: sExec :: sTrap :: sSemi :: sExc :: sMreq :: sMwait :: sSlow :: sCopy :: sCls :: sFpSlow :: sXlate :: sFault :: sHalt :: sSwym :: sDiv :: sFma :: sFpAdd :: sFpMul :: Nil = Enum(21)
++  val sIdle :: sFreq :: sFwait :: sExec :: sTrap :: sSemi :: sExc :: sMreq :: sMwait :: sSlow :: sCopy :: sCls :: sFpSlow :: sXlate :: sFault :: sHalt :: sSwym :: sDiv :: sFma :: sFpAdd :: sFpMul :: sFpCvt :: Nil = Enum(22)
 +  val state = RegInit(sIdle)
 +
 +  // `swym N` multi-cycle wait (`m19-chipyard-003`, spec/SimRISC-12 §2):
@@ -660,6 +660,15 @@ index 0000000..04ded11
 +  // Every arithmetic lane that left the combinational wrapper takes the
 +  // multi-cycle path; the wrapper only serves min/max/compare now.
 +  val fpPipeOp = fmaOp || addOp || mulOp
++
++  // `m19-chipyard-010`: the conversion family (`isCvt`, and `ftrnd`/`ftsclb`
++  // through `WumingFpMisc`) is one-shot and cold; its live mux tree is the
++  // measured 15-19 ns.  It takes the 2-cycle `sFpCvt` window (one stall cycle,
++  // write-back at the end) with a `set_multicycle_path 2` constraint instead of
++  // a pipeline register (DD-E005 §4.1: sparse/one-shot => MCP).  The operands
++  // stay stable in the stall cycle because the single-issue core writes no `rf`
++  // and holds the decode; the destination is only written in the last cycle.
++  val cvtOp = d.isCvt || d.isFpRnd || d.isFpSclb
 +
 +  val alu = Module(new WumingALU)
 +  val aluSel = state === sSlow
@@ -1112,7 +1121,7 @@ index 0000000..04ded11
 +
 +  // Flags of this cycle's FP conversion (see the `rf.io.fflags` comment
 +  // above); a faulting instruction raises nothing.
-+  when(state === sExec && !execFault && !asyncTake && d.isCvt) {
++  when(state === sFpCvt && !execFault && d.isCvt) {
 +    rf.io.fflags := fpConvert.io.flags
 +  }.elsewhen(state === sExec && !execFault && !asyncTake && d.isFpArith &&
 +    !fpPipeOp) {
@@ -1125,8 +1134,7 @@ index 0000000..04ded11
 +    rf.io.fflags := fpa.io.flags
 +  }.elsewhen(state === sFpMul && fpm.io.done) {
 +    rf.io.fflags := fpm.io.flags
-+  }.elsewhen(state === sExec && !execFault && !asyncTake &&
-+    (d.isFpRnd || d.isFpSclb)) {
++  }.elsewhen(state === sFpCvt && !execFault && (d.isFpRnd || d.isFpSclb)) {
 +    rf.io.fflags := fpMisc.io.flags
 +  }
 +
@@ -1163,7 +1171,7 @@ index 0000000..04ded11
 +
 +  val execW0 = state === sExec && !execFault && !cfxFault && !aluIsSlow && !divIsSlow &&
 +    d.w0En && !rasExecFault && !retDeferred && !d.isSc && !d.isCopy && csTaken &&
-+    !d.isFpSlow && !fpPipeOp && !asyncTake
++    !d.isFpSlow && !fpPipeOp && !cvtOp && !asyncTake
 +  val slowW0 = state === sSlow && slowW0En
 +  val divW0  = state === sDiv && div.io.done
 +  val semiW0 = state === sSemi && io.semi.resp.valid
@@ -1173,6 +1181,8 @@ index 0000000..04ded11
 +  val fmaW0 = state === sFma && fma.io.done
 +  val fpaW0 = state === sFpAdd && fpa.io.done
 +  val fpmW0 = state === sFpMul && fpm.io.done
++  // `m19-chipyard-010`: the conversion family's second (write-back) cycle.
++  val cvtW0 = state === sFpCvt
 +
 +  // `ret rdHA, imms18` on the D4b path writes rd only after the MemRAS entry
 +  // has been read and accepted (precise: a RASUF there leaves rd untouched).
@@ -1180,7 +1190,7 @@ index 0000000..04ded11
 +    !dataRespError && dataRespBeat(63, 48) =/= 0.U
 +
 +  rf.io.w0En := execW0 || slowW0 || divW0 || memElemWrite || semiW0 || rasRetW0 ||
-+    w0Copy || w0Cls || fpSlowW0 || fmaW0 || fpaW0 || fpmW0 ||
++    w0Copy || w0Cls || fpSlowW0 || fmaW0 || fpaW0 || fpmW0 || cvtW0 ||
 +    scFailExec || scStoreDone
 +  // Write-back selection.  The block loops (`sCopy`, `sCls`) and the memory /
 +  // semihosting / reservation paths take priority over the decoder's w0 fields.
@@ -1771,6 +1781,11 @@ index 0000000..04ded11
 +        fpmW0Bank := d.w0Bank
 +        fpmW0Ft := d.w0Ft
 +        state := sFpMul
++      }.elsewhen(cvtOp) {
++        // `m19-chipyard-010`: one stall cycle for the conversion family; the
++        // write-back and the flags happen in `sFpCvt` (the multicycle window of
++        // the `set_multicycle_path 2` constraint on `fpConvert`/`fpMisc`).
++        state := sFpCvt
 +      }.elsewhen(divIsSlow) {
 +        // Iterative divide/remainder: the unit was started this cycle and the
 +        // core waits in `sDiv` for its `done` (W iterations for width W).
@@ -2393,6 +2408,12 @@ index 0000000..04ded11
 +      // Multi-cycle FP: the result is written through w0 in the `done` cycle
 +      // (its own write-back path), then the next instruction is fetched.
 +      when(fpSlow.io.done) { finish(ip + 4.U) }
++    }
++    is(sFpCvt) {
++      // The conversion family's single stall cycle: the combinational result is
++      // captured through w0 at the end of this cycle and the instruction
++      // retires.  No asynchronous source is sampled here, so it is atomic.
++      finish(ip + 4.U)
 +    }
 +    is(sCopy) {
 +      // One register per cycle: the source is read on the r0 port and written
