@@ -11,7 +11,7 @@ Rules (mechanical, no memory):
   R2.1  扫描 `$TMPDIR/opencode` 与 `/tmp/opencode` 的**直接子目录**（不用 `find` 递归）：
         排除 `git worktree list --porcelain` 列出的活动 worktree 路径（这些由任务收尾
         清理）。**在用任务豁免**（R2 收紧口径，INFRA-146t）：目录名以任务号开头
-        （`^[A-Z][A-Z0-9]*-\\d{3,4}[a-z]?`，允许 `-<后缀>` 如 `<任务号>-work`）且
+        （现行 `^m\\d+-[a-z0-9]+-\\d{3,4}`，允许 `-<后缀>` 如 `<任务号>-work`）且
         `.tao/tasks/**` 里对应任务书 `**状态**` ∈ {`待开始`,`待验收`,`待返工`}
         ⇒ 视为在用、不判红。其余目录（任务书 `已验证`、任务号不存在、非任务号名）
         **mtime 超过 `--max-age-hours`（默认 2 h）⇒ FAIL**，按 `du` 体积降序列出
@@ -59,8 +59,9 @@ DEFAULT_TOP = 5
 
 # Task-book statuses that mean "this task is in flight" ⇒ its scratch dir is in use.
 IN_USE_STATUS = frozenset({"待开始", "待验收", "待返工"})
-# Task-number prefix; `-<suffix>` (e.g. `<id>-work`) still belongs to that task.
-_TASK_ID = re.compile(r"^([A-Z][A-Z0-9]*-\d{3,4}[a-z]?)(?:-.*)?$")
+# Task-number prefix（现行 `mNN-<module>-<NNN[N]>`，m20-infra-008 与
+# check_private_dirs 同口径）；`-<suffix>` (e.g. `<id>-work`) still belongs to that task.
+_TASK_ID = re.compile(r"^(m\d+-[a-z0-9]+-\d{3,4})(?:-.+)?$")
 _STATUS_LINE = re.compile(r"^\*\*状态\*\*\s*[:：]\s*(.*?)\s*$")
 
 
@@ -361,17 +362,17 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory(prefix="temp-dirs-") as td:
         base = Path(td)
         repo = base / "repo"                       # 假任务书树（真状态字段）
-        _write_task(repo, "INFRA-910t", "待验收")
-        _write_task(repo, "INFRA-911t", "已验证")
+        _write_task(repo, "m20-infra-910", "待验收")
+        _write_task(repo, "m20-infra-911", "已验证")
         now_root = base / "current"          # 只有新目录
-        (now_root / "INFRA-900t").mkdir(parents=True)
+        (now_root / "m20-infra-900").mkdir(parents=True)
         old_root = base / "stale"            # 一个 3 h 前的非活动目录
-        (old_root / "INFRA-900t").mkdir(parents=True)
+        (old_root / "m20-infra-900").mkdir(parents=True)
         active_root = base / "active"        # 只含活动 worktree 的扫描根
-        active = active_root / "QEMU-901t"
+        active = active_root / "m20-qemu-901"
         active.mkdir(parents=True)
         old = time.time() - 3 * 3600
-        os.utime(old_root / "INFRA-900t", (old, old))
+        os.utime(old_root / "m20-infra-900", (old, old))
         os.utime(active, (old, old))
 
         rc, out = run([base / "nope"], set(), repo)
@@ -381,12 +382,12 @@ def self_test() -> int:
         case("基线② 无陈旧目录 ⇒ PASS", rc, out, 0, "陈旧（mtime > 2 h）: 0 个")
 
         rc, out = run([old_root], set(), repo, usage_max=100.0)
-        case("注入① 陈旧非活动目录 ⇒ FAIL 指名", rc, out, 1, "INFRA-900t")
+        case("注入① 陈旧非活动目录 ⇒ FAIL 指名", rc, out, 1, "m20-infra-900")
 
         rc, out = run([active_root], {active.resolve()}, repo, usage_max=100.0)
         case("注入② 陈旧但属活动 worktree ⇒ 排除后 PASS", rc, out, 0, "0 个")
         rc, out = run([active_root], set(), repo, usage_max=100.0)
-        case("注入③ 同一目录不在排除集 ⇒ FAIL（证明排除真的生效）", rc, out, 1, "QEMU-901t")
+        case("注入③ 同一目录不在排除集 ⇒ FAIL（证明排除真的生效）", rc, out, 1, "m20-qemu-901")
 
         pct, _u, _t = usage_percent(base)
         rc, out = run([now_root], set(), repo, usage_max=-1.0)
@@ -396,7 +397,7 @@ def self_test() -> int:
         case("基线③ 占用阈值 100% ⇒ PASS", rc, out, 0, "结果: PASS")
 
         for i in range(7):
-            d = base / "many" / f"TASK-90{i}t"
+            d = base / "many" / f"m20-testcases-90{i}"
             d.mkdir(parents=True)
             (d / "payload.bin").write_bytes(b"x" * (i + 1))  # 体积递增，验证按体积降序
             os.utime(d, (old, old))
@@ -405,8 +406,9 @@ def self_test() -> int:
                  and " h / " in ln]
         ordered = [ln.split()[1].rstrip(":") for ln in lines]
         good = (rc == 1 and len(lines) == 5 and "陈旧（mtime > 2 h）: 7 个" in out
-                and ordered == ["TASK-906t", "TASK-905t", "TASK-904t",
-                                "TASK-903t", "TASK-902t"])
+                and ordered == ["m20-testcases-906", "m20-testcases-905",
+                                "m20-testcases-904", "m20-testcases-903",
+                                "m20-testcases-902"])
         ok &= good
         print(f"  {'PASS' if good else 'FAIL'}  注入⑤ 只列前 5 大且按体积降序"
               f"（陈旧 7 个，列出 {len(lines)} 行: {ordered}）")
@@ -419,18 +421,18 @@ def self_test() -> int:
             os.utime(d, (old, old))
             return root
 
-        rc, out = run([stale_dir("INFRA-910t")], set(), repo, usage_max=100.0)
+        rc, out = run([stale_dir("m20-infra-910")], set(), repo, usage_max=100.0)
         case("注入⑥ 待验收任务目录 >2h ⇒ 豁免 PASS（新口径）",
              rc, out, 0, "状态 待验收 ⇒ 视为在用")
-        rc, out = run([stale_dir("INFRA-911t")], set(), repo, usage_max=100.0)
-        case("注入⑦ 已验证任务目录 >2h ⇒ FAIL", rc, out, 1, "INFRA-911t")
-        rc, out = run([stale_dir("INFRA-912t")], set(), repo, usage_max=100.0)
-        case("注入⑧ 任务号不存在 ⇒ FAIL", rc, out, 1, "INFRA-912t")
+        rc, out = run([stale_dir("m20-infra-911")], set(), repo, usage_max=100.0)
+        case("注入⑦ 已验证任务目录 >2h ⇒ FAIL", rc, out, 1, "m20-infra-911")
+        rc, out = run([stale_dir("m20-infra-912")], set(), repo, usage_max=100.0)
+        case("注入⑧ 任务号不存在 ⇒ FAIL", rc, out, 1, "m20-infra-912")
         rc, out = run([stale_dir("scratch-dir")], set(), repo, usage_max=100.0)
         case("注入⑨ 非任务号目录 >2h ⇒ FAIL", rc, out, 1, "scratch-dir")
         work_root = base / "r-work"
-        (work_root / "INFRA-910t-work").mkdir(parents=True)
-        os.utime(work_root / "INFRA-910t-work", (old, old))
+        (work_root / "m20-infra-910-work").mkdir(parents=True)
+        os.utime(work_root / "m20-infra-910-work", (old, old))
         rc, out = run([work_root], set(), repo, usage_max=100.0)
         case("注入⑩ <在跑任务号>-work 目录 >2h ⇒ 豁免 PASS", rc, out, 0, "视为在用")
 
@@ -458,7 +460,7 @@ def self_test() -> int:
              "陈旧大文件（> 1 MiB 且 mtime > 2 h）: 0 个")
 
         # 只报告不删除
-        still = (old_root / "INFRA-900t").is_dir()
+        still = (old_root / "m20-infra-900").is_dir()
         ok &= still
         print(f"  {'PASS' if still else 'FAIL'}  注入⑬ 只报告不删除（目录仍在={still}）")
 

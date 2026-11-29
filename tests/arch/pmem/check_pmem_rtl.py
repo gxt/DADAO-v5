@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -52,6 +54,21 @@ TIMEOUT = 600
 
 class SetupError(RuntimeError):
     pass
+
+
+def _keep_tmp() -> bool:
+    return os.environ.get("KEEP_TMP") == "1"
+
+
+def _drop_work(work: Path) -> None:
+    """清理本脚本 mkdtemp 自建的临时目录；`KEEP_TMP=1` ⇒ 保留并打印路径。
+
+    `--work-dir` 传入的目录由调用方管理，不走这里（见 main）。
+    """
+    if _keep_tmp():
+        print("KEEP_TMP=1: 保留临时目录 %s" % work)
+        return
+    shutil.rmtree(work, ignore_errors=True)
 
 
 def _toolchain():
@@ -166,6 +183,8 @@ def selfcheck():
                           % (case_id, mode, len(exp)))
     except SetupError as exc:
         problems.append(str(exc))
+    finally:
+        _drop_work(work)
     for p in problems:
         print("  [FAIL] %s" % p)
     print("selfcheck: %s" % ("PASS" if not problems else "FAIL"))
@@ -203,11 +222,17 @@ def main():
     except SetupError as exc:
         print("check_pmem_rtl: SETUP: %s" % exc, file=sys.stderr)
         return 2
+    if args.work_dir:
+        # 调用方管理的目录：不清理（只清本脚本 mkdtemp 自建的目录）。
+        work = Path(args.work_dir).resolve()
+        work.mkdir(parents=True, exist_ok=True)
+        return run_case(args.only, mode, args, tools, work)
     # 仿真器以 work 为 cwd 启动 ⇒ 相对路径会解析到别处：统一成绝对路径。
-    work = (Path(args.work_dir).resolve() if args.work_dir
-            else Path(tempfile.mkdtemp(prefix="pmem-dma-rtl-run-")).resolve())
-    work.mkdir(parents=True, exist_ok=True)
-    return run_case(args.only, mode, args, tools, work)
+    work = Path(tempfile.mkdtemp(prefix="pmem-dma-rtl-run-")).resolve()
+    try:
+        return run_case(args.only, mode, args, tools, work)
+    finally:
+        _drop_work(work)
 
 
 if __name__ == "__main__":
