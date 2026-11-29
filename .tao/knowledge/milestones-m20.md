@@ -37,12 +37,12 @@
 | --- | --- | --- | --- |
 | m20-chipyard-004 | 2026-11-29 23:25 | 8–16 h | Vast 地址图重定（PA 1 GiB / ROM 64 KiB / 10 SRAM / loader 多窗口） |
 | m20-qemu-004 | 2026-11-29 23:25 | 4–8 h | QEMU Vast 机型几何与装载校验 |
-| m20-spec-003 | 2026-11-29 22:56 | 4–8 h | Vast 地址空间重定（PA 1 GiB / BootROM 64 KiB / 10 个 SRAM / 测试 stack 与 MemRAS 约定） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-spec-003 | 2026-11-29 23:32 | Vast 地址空间重定（PA 1 GiB / ROM 64 KiB / 10 SRAM / 测试 stack 与 MemRAS 约定），Kaiwu 0.4.7 |
 | m20-testcases-023 | 2026-11-29 21:21 | PTW-015 gap 关闭（reserved cfxha trap ⇒ ILLI）+ 16 位位图盘点 |
 | m20-qemu-003 | 2026-11-29 19:28 | user 信号帧对齐四组 uapi（rb[0] 载 pc）；cancellation 回归修复 |
 | m20-testcases-022 | 2026-11-29 18:38 | PTW 缺失路径 6 位补齐（016–021，超页/小页×I/D） |

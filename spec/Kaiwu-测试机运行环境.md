@@ -1,6 +1,6 @@
 # Kaiwu：测试机运行环境（v5 自定）
 
-> **状态**：当前（0.4.7-rc，未发布；0.4.0 发布 2026-11-08，0.3.1 生效于 2026-10-16：正文术语 `PC` → `IP`；完整版本记录见文末「附录：版本与变更记录」）
+> **状态**：当前（0.4.7，2026-11-29 定稿；0.4.0 发布 2026-11-08，0.3.1 生效于 2026-10-16：正文术语 `PC` → `IP`；完整版本记录见文末「附录：版本与变更记录」）
 >
 > **版本与变更记录细则**：版本号 `x.y.z`——**`x=0` 表示尚未正式发布；正式发布后 `x≥1`**；**大改动 `y+1`、有影响的小改 `z+1`**；当前版本见上行「状态」。
 >
@@ -16,10 +16,10 @@
 
 CPU 地址固定为 48 位；高 6 位 `addr[47:42]` 为分区键：`0` 为内存窗口（受 `ptw_enable` 控制），`1..63` 为 cfx 1–63 的核内地址空间（`cfx0` 没有内部空间）。[DADAO-12 §2.1 核内地址空间][DADAO-12 §2.2 虚实地址转换]
 
-v5 测试机分 **`Kaiwu-Tiny`**（宿主装载的精简 FS 平台）与 **`Kaiwu-Vast`**（完整系统节点；当前单核，可扩展多核/NUMA）两个 **profile**，由机器属性选择。两 profile 的**复位地址相同**，均为 `cfx_power_hypv_excp_vector = 0xffff_ffff_0000`（cfxha 63 / `power`；`Kaiwu-Tiny` 位于其 8 KiB BootROM 的**起始**，`Kaiwu-Vast` 位于其 4 MiB BootROM 的**末 64 KiB 起点**），该地址可由 CPU 直接取指并执行。[DADAO-12 §2.1 核内地址空间]
+v5 测试机分 **`Kaiwu-Tiny`**（宿主装载的精简 FS 平台）与 **`Kaiwu-Vast`**（完整系统节点；当前单核，可扩展多核/NUMA）两个 **profile**，由机器属性选择。两 profile 的**复位地址相同**，均为 `cfx_power_hypv_excp_vector = 0xffff_ffff_0000`（cfxha 63 / `power`；`Kaiwu-Tiny` 位于其 8 KiB BootROM 的**起始**，`Kaiwu-Vast` 位于其 64 KiB BootROM 的**起始**），该地址可由 CPU 直接取指并执行。[DADAO-12 §2.1 核内地址空间]
 
 - **Tiny**：实现 **`cfx_power`（cfx63，启动移交）** 与 **`cfx3 hmon`（同步异常向量）**；`addr[47:42]` 由两个 cfxha 段构成——`0x3F`（cfxha 63：BootROM/SRAM）与 `0x03`（cfxha 3：hmon SRAM）。不设 PTW/页表、不实现 smon，**不能进入 `user`/`jail`/`supv`**，运行期固定在名义 `hypv`；只承担非 cfx 指令测试、Embench 与 picolibc 测试集。semihosting 的 `trap` 判定只依赖 `immu18`（见 `§5.1`），一般 `trap cfx_hmon` 进入 hmon 向量（见 `§4.4`）。
-- **Vast**：内存窗口 `addr[47:42] = 0` 由 PTW 按页表转换到 56 位 PA；核内空间含 hmon/smon/pmem SRAM；启动链 `power → hmon → 测试本体（hypv）`，`power → hmon → smon` 路径保留给内核/smon 测试。
+- **Vast**：内存窗口 `addr[47:42] = 0` 由 PTW 按页表转换到 56 位 PA；核内空间含 umon/smon/hmon 各 64 KiB SRAM 与 ptw/cache/hart/pmem/uart/time/power 各 8 KiB SRAM；启动链 `power → hmon → 测试本体（hypv）`，`power → hmon → smon` 路径保留给内核/smon 测试。
 
 ### 1.1 核内地址空间划分（测试机约定）
 
@@ -60,16 +60,59 @@ v5 测试机使用的核内地址空间按 profile 划分如下（均为 48 位�
 
 | 区域 | 起始 | 大小 | cfxha / cfxname | 说明 |
 |------|------|------|-----------------|------|
-| **BootROM** | `0xffff_ffc0_0000` | 4 MiB | 63 / `power` | 唯一非易失启动源；复位向量 `0xffff_ffff_0000`（镜像内偏移 `0x3f_0000`，即末 64 KiB 起点） |
-| **PA RAM** | `0`（PA 空间） | 2 GiB | —（内存窗口） | 物理存储器 `[0, 2 GiB)`；CPU 只能经 PTW 从 VA 访问（§1.2），不设核内地址别名；内部分区（页表页 / boot info / 内核 / initramfs）见 `§6.3` |
-| **hmon SRAM** | `0x0fff_0000_0000` | 64 KiB | 3 / `hmon` | H-mode 异常向量默认等于起始地址；内部偏移 `0x3ff_0000_0000`，越界 ⇒ `CFXMEM` |
-| **smon SRAM** | `0x0bff_0000_0000` | 64 KiB | 2 / `smon` | S-mode 异常向量默认等于起始地址；内部偏移 `0x3ff_0000_0000`，越界 ⇒ `CFXMEM`；M11 保留不使用 |
-| **cfx_pmem SRAM** | `0x83ff_0000_0000` | 64 KiB | 32 / `pmem` | cfx_pmem 内部偏移 `0x3ff_0000_0000`；CPU 用 `ld/st` 访问，越界 ⇒ `CFXMEM` |
+| **BootROM** | `0xffff_ffff_0000` | 64 KiB | 63 / `power` | 唯一非易失启动源；复位向量 = 起始 = `0xffff_ffff_0000`（镜像偏移 0） |
+| **PA RAM** | `0`（PA 空间） | 1 GiB | —（内存窗口） | 物理存储器 `[0, 1 GiB)`；CPU 只能经 PTW 从 VA 访问（§1.2），不设核内地址别名；内部分区（页表页 / boot info / 内核 / initramfs）见 `§6.3` |
+| **umon SRAM** | `0x03ff_0000_0000` | 64 KiB | 0 / `umon` | U-mode 异常向量默认等于起始地址；内部布局见下表；越界 ⇒ `CFXMEM` |
+| **smon SRAM** | `0x0bff_0000_0000` | 64 KiB | 2 / `smon` | S-mode 异常向量默认等于起始地址；内部布局见下表；越界 ⇒ `CFXMEM`；M11 保留不使用 |
+| **hmon SRAM** | `0x0fff_0000_0000` | 64 KiB | 3 / `hmon` | H-mode 异常向量默认等于起始地址；内部布局见下表；越界 ⇒ `CFXMEM` |
+| **ptw SRAM** | `0x13ff_0000_0000` | 8 KiB | 4 / `ptw` | 内部布局见 8 KiB cfx SRAM 表；越界 ⇒ `CFXMEM` |
+| **cache SRAM** | `0x17ff_0000_0000` | 8 KiB | 5 / `cache` | 同上 |
+| **hart SRAM** | `0x3fff_0000_0000` | 8 KiB | 15 / `hart` | 同上 |
+| **cfx_pmem SRAM** | `0x83ff_0000_0000` | 8 KiB | 32 / `pmem` | cfx_pmem 内部偏移 `0x3ff_0000_0000`；CPU 用 `ld/st` 访问，越界 ⇒ `CFXMEM` |
+| **uart SRAM** | `0xf7ff_0000_0000` | 8 KiB | 61 / `uart` | 同上 |
+| **time SRAM** | `0xfbff_0000_0000` | 8 KiB | 62 / `time` | 同上 |
+| **power SRAM** | `0xffff_0000_0000` | 8 KiB | 63 / `power` | 同上；与 BootROM 同属 cfxha 63 段的不同区间 |
 
-- **BootROM 尺寸**：上游 `DADAO-12` 只要求 `cfx_power` BootROM **≥64 KiB**，实际大小由本册按 profile 规定（Tiny 8 KiB、Vast 4 MiB）；复位向量两 profile 均为 `0xffff_ffff_0000`——Tiny 在其 BootROM 起始（镜像内偏移 0）、Vast 在末 64 KiB 起点（镜像内偏移 = 大小 − 64 KiB）。Tiny 的 8 KiB 低于上游下限，见 `§1.1` 的偏离说明。
-- **不做双映射**：Tiny 的 SRAM 只在 cfxha 63 段的 `0xffff_ff00_0000`、hmon SRAM 只在 cfxha 3 段的 `0x0fff_0000_0000`；Vast 的 PA RAM 只在 `[0, 2 GiB)` 并仅经页表 VA 映射。两 profile 都不设「同一存储的多地址别名」。
-- **`power` 不设 SRAM**：两 profile 的 `power` 分区都不设 SRAM；这是**本机约定**，不构成对上游 `DADAO-12` 的架构限制。
-- **legacy `-bios` 复位窗口**：`-bios` 路径按各 profile 的 BootROM 大小装载（Tiny 8 KiB、Vast 64 KiB 复位窗口），起点均为 `0xffff_ffff_0000`；既有探针/e2e 语义不变。
+**`Kaiwu-Vast` 64 KiB mode SRAM 内部布局（`0x0000..0x10000`；umon/smon/hmon）**
+
+| 偏移 | 大小 | 名称 / 用途 |
+|------|------|-------------|
+| `0x0000` | 8 B | `VERSION` |
+| `0x0008`–`0x001F` | 24 B | 保留（全零） |
+| `0x0020` | 8 B | `MAILBOX` |
+| `0x0028`–`0x002F` | 8 B | 保留（全零） |
+| `0x0030` | 16 B | `EXIT_BLOCK`（退出码 `+0x38`） |
+| `0x0040`–`0x07FF` | 1984 B | 保留（全零） |
+| `0x0800` | 2 KiB | `DUMP`（`..+0x0FFF`） |
+| `0x1000` | 2 KiB | `SIGNATURE`（`..+0x17FF`） |
+| `0x1800`–`0x1FFF` | 2 KiB | 保留（全零） |
+| `0x2000` | 40 KiB | `ENTRY` / 代码窗口（`..+0xBFFF`） |
+| `0xC000` | 16 KiB | `STACK`（`..+0xFFFF`；`SP = SRAM_BASE + 0x10000`） |
+
+- **不设 guard**：系统态没有 page fault，栈向下溢出不设不映射的 guard 区间。
+- 各段是否再细分交给该 cfx 的实现/用例，本册只定上述偏移与容量。
+
+**8 KiB cfx SRAM 内部布局（`0x0000..0x2000`；ptw/cache/hart/pmem/uart/time/power）**
+
+| 偏移 | 用途 |
+|------|------|
+| `0x0000` | 异常向量入口（该 cfx 的向量代码） |
+| `0x0800` | 处理数据 |
+| `0x1000` | 栈（`SP = SRAM_BASE + 0x2000`） |
+
+- 各段是否再细分交给该 cfx 的实现/用例，本册只定这三段。
+
+**`Kaiwu-Vast` 的测试约定（stack 与 MemRAS）**
+
+- **系统态测试（S/H）**：stack **16 KiB**，放各自 64 KiB mode SRAM 内（见上布局）；**不设 guard**（系统态无 page fault，guard 无用）；**不设 MemRAS**（`ra0.MRPTR` = 0）。
+- **用户态测试（U）**：stack **16 MiB**，放用户空间（PA RAM，经页表映射，向下增长）；**MemRAS 紧贴用户 stack 之上，缺省一页 = 64 KiB**，`ra0.MRPTR` 指向该区起点（8 B 对齐）、`ra0.RACNT` 由测试在启用时维护。
+- **测试载体落点按运行模式**：U 态测试 → umon SRAM；S 态测试 → smon SRAM；H 态测试 → hmon SRAM。
+- 以上仅为 `tests/arch` 的测试约定；正常程序按各自情况处理，不构成 profile 级规定。
+
+- **BootROM 尺寸**：上游 `DADAO-12` 只要求 `cfx_power` BootROM **≥64 KiB**，实际大小由本册按 profile 规定（Tiny 8 KiB、Vast 64 KiB）；复位向量两 profile 均为 `0xffff_ffff_0000`——Tiny 在其 BootROM 起始（镜像内偏移 0）、Vast 亦在其 BootROM 起始（64 KiB 镜像的全部即是末 64 KiB，镜像内偏移 0）。Tiny 的 8 KiB 低于上游下限，见 `§1.1` 的偏离说明。
+- **不做双映射**：Tiny 的 SRAM 只在 cfxha 63 段的 `0xffff_ff00_0000`、hmon SRAM 只在 cfxha 3 段的 `0x0fff_0000_0000`；Vast 的 PA RAM 只在 `[0, 1 GiB)` 并仅经页表 VA 映射。两 profile 都不设「同一存储的多地址别名」。
+- **`power` 的 SRAM**：`Kaiwu-Tiny` 的 `power` 分区不设 SRAM（**本机约定**，不构成对上游 `DADAO-12` 的架构限制）；`Kaiwu-Vast` 的 `power` 设 8 KiB SRAM（`0xffff_0000_0000`，见上表），与 BootROM 同属 cfxha 63 段的不同区间。
+- **legacy `-bios` 复位窗口**：`-bios` 路径按各 profile 的 BootROM 大小装载（Tiny 8 KiB、Vast 64 KiB），起点均为 `0xffff_ffff_0000`；既有探针/e2e 语义不变。
 
 ### 1.2 越界访问与越界取指异常（含取指路径）
 
@@ -101,7 +144,7 @@ DADAO 定义四种运行模式（两位编码）：`user`（`0b00`）、`jail`�
 - **`switch_run_mode`（按 profile）**：`Kaiwu-Vast` 取 `cfx_⟨cfxname⟩_<mode>_switch_run_mode` 的值作为异常进入后的运行模式（上段步骤 6）；`Kaiwu-Tiny`（**测试机约定**）该寄存器的**写入被忽略**（寄存器保存值保持 `3`，`hypv`），**读回为寄存器保存值**；异常进入一律强制 `hypv`（`inner_run_mode ← 3`），运行模式不变。[DADAO-12 §5.2 异常进入流程][DADAO-12 §3.4 cg3 - hypv mode 寄存器]
 - **异常承载（按 profile）**：`Kaiwu-Vast` 由 `hmon`（cfx3）承载 hypv 异常、`smon`（cfx2）承载 supv 异常；`Kaiwu-Tiny` 由 `hmon`（cfx3）承载唯一的 hypv 同步异常（无 smon），异常经 hmon 向量处理（见 `§4.4`）。
 - **启动链（按 profile）**：`Kaiwu-Tiny` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）：BootROM 内的 power stub 把编入同一镜像的 hmon 源段（镜像偏移 `0x0800`）复制到 hmon SRAM（`§6.2`），以 `trap cfx_hmon` 按 `DADAO-12 §5.2` 的 `CFXTRAP` 移交 hmon；hmon 入口校验 magic、按需配置权限后 `escape cfx_hmon` 返回 power stub（返回前把 `cg5 rc2` 写为 `excp_cause_ip + 4`），power 跳固定应用入口 `0xffff_ff00_2000`（`§6.2`）。hmon 异常向量初值即 hmon SRAM 起始（`DADAO-12 §3.4`），入口内显式写入同值属幂等、不是向量可用的前提。全程运行模式为 `hypv`，不做模式切换。`Kaiwu-Vast` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）；`power → hmon → smon`（supv/cfx2）路径保留：power 从 BootROM 装载 hmon 并 `trap` 移交；hmon 配置 smon 的 S-mode 向量/权限后 `trap` 移交；smon 建立第一张页表、开启 PTW 并接管运行期。M11 测试不覆盖 smon。
-- **legacy `-bios` 路径**：按各 profile 的 BootROM 大小装载（Tiny 8 KiB、Vast 64 KiB 复位窗口），既有探针/e2e 语义不变。
+- **legacy `-bios` 路径**：按各 profile 的 BootROM 大小装载（Tiny 8 KiB、Vast 64 KiB），既有探针/e2e 语义不变。
 
 ---
 
@@ -109,7 +152,7 @@ DADAO 定义四种运行模式（两位编码）：`user`（`0b00`）、`jail`�
 
 每个核芯功能扩展提供 cg0–cg7 共有寄存器，规范相同；其中 cg0–cg3 为 `user`/`jail`/`supv`/`hypv` 各自的 12 个模式寄存器，cg4 为同步异常现场、cg5 为退出异常现场、cg6 为内部空间描述、cg7 为配置/计数与暂存寄存器。`cg6` 为内部空间描述寄存器（[DADAO-12 §3.7]）：每 4 个 rc 描述一个内部空间，字段按**数组** `space_{desc,start,size,attr}[i]`（`i = 0..15`）定义，未实现空间以 `exists=0` 表示，全部只读、写触发 `CFXREG`。[DADAO-12 §3. 共有寄存器设计规范]
 
-- 每个 cfx 的 `cfxtrap`/`cfxmem`/`cfxreg`/`cfxexe`（`rc0`–`rc3`）为四类 64 位同步来源 mask：**0=允许，1=屏蔽**，位索引=源 cfx；自身只绕过 cfx 轴。`rc4` **不定义（保留，访问 ⇒ `CFXREG`）**；异步来源掩码 = `cfx0`–`cfx3` 的 `cg15 rc3`（`cfx_<monitor>_async_intr_mask`，位 = 源 cfxha，0=允许、1=屏蔽，复位全 1）；源侧中断面在源 cfx 的 `cg16 rc16/17/18`（mask/pending/ack）。[DADAO-12 §3. 共有寄存器设计规范][DADAO-12 §4.7 cfx_hart - hart management][DADAO-12 §4.9 cfx_pmem - physical memory management]
+- 每个 cfx 的 `cfxtrap`/`cfxmem`/`cfxreg`/`cfxexe`（`rc0`–`rc3`）为四类 64 位同步来源 mask：**0=允许，1=屏蔽**，位索引=源 cfx；自身只绕过 cfx 轴。`rc4` **不定义（保留，访问 ⇒ `CFXREG`）**；异步来源掩码 = `cfx0`–`cfx3` 的 `cg15 rc3`（`cfx_<monitor>_async_intr_mask`，位 = 源 cfxha，0=允许、1=屏蔽，复位全 1）；源侧中断面在源 cfx 的 `cg16 rc16/17/18`（mask/pending/ack）。[DADAO-12 §3. 共有寄存器设计规范][DADAO-12 §4.7 cfx_hart - hart management][DADAO-12 §4.8 cfx_pmem - physical memory management]
 - `switch_run_mode` 为陷入时切换的运行模式。[DADAO-12 §3. 共有寄存器设计规范]
 - cfx 来源掩码拒绝触发 `CFXPERM`（`1<<7`，进入当前模式 monitor），escape 帧/目标错误触发 `CFXESC`（`1<<3`，进入当前 cfx）；reserved cfxha 的 `trap`/`escape`/`cfx2rd`/`cfx2rc` 见下条。[DADAO-12 §4. 专有寄存器设计规范]
 - **`trap`/`escape`/`cfx2rd`/`cfx2rc` 到不同 cfxha 的两条互斥口径**（`§1.2`/`§7.1` 与实现共同遵守）：
@@ -123,13 +166,13 @@ DADAO 定义四种运行模式（两位编码）：`user`（`0b00`）、`jail`�
 
 - **测试机 cfx 实现范围（按 profile）**：
   - **`Kaiwu-Tiny`**：实现 **`cfx_power`（cfx63，启动移交）** 与 **`cfx3`（`hmon`，同步异常向量）**，提供其 cg0–cg7 共有寄存器与异常向量；`cfx_power`（cfx63）用于启动移交（`power → hmon`）。**不实现 `cfx2`（smon）/`cfx32`（pmem）/`cfx4`（ptw）/`cfx5`（cache）/`cfx62`（time）等其它 cfx**。cfx 寄存器访问与 `cfx2rd`/`cfx2rc` 对未实现 cfx ⇒ `CFXREG`；非 semihosting 的 `trap cfx_hmon`（`cfxha=3`，`immu18 < 0x3FF00`）按 `DADAO-12 §5.2` 进入 hmon 向量（`CFXTRAP`）；`trap`/`escape` 到未实现 cfx ⇒ `ILLI`（进入 hmon 向量，见 `§4.4`）。**semihosting 判定只看 `immu18`（`§5.1`），与 `cfxha` 无关**。
-  - **`Kaiwu-Vast`**：实现 **`cfx0`/`cfx1`/`cfx2`/`cfx3`/`cfx63`**（`umon`/`jmon`/`smon`/`hmon`/`power`）以及 **`cfx4`（`ptw`）的 PTW/TLB 寄存器**（`cfx_ptw_ptbr`、`cfx_ptw_enable`、`cfx_ptw_tlb_*`）、**页表步进**、**TLB 命中/填充/失效**与 **A/D 回写**（`DADAO-12 §2.2`、`§4.5`）；并实现 **`cfx32`（`pmem`）的 64 KiB SRAM 与 `cg15` DMA**（`DADAO-12 §2.1`、`§4.9`），以及 **`cfx5`（`cache`）的寄存器与维护命令**（`DADAO-12 §4.6`；本机约定见 `§3.2`）。
+  - **`Kaiwu-Vast`**：实现 **`cfx0`/`cfx1`/`cfx2`/`cfx3`/`cfx63`**（`umon`/`jmon`/`smon`/`hmon`/`power`）以及 **`cfx4`（`ptw`）的 PTW/TLB 寄存器**（`cfx_ptw_ptbr`、`cfx_ptw_enable`、`cfx_ptw_tlb_*`）、**页表步进**、**TLB 命中/填充/失效**与 **A/D 回写**（`DADAO-12 §2.2`、`§4.5`）；并实现 **`cfx32`（`pmem`）的 8 KiB SRAM 与 `cg15` DMA**（`DADAO-12 §2.1`、`§4.8`）、**`cfx5`（`cache`）的寄存器与维护命令**（`DADAO-12 §4.6`；本机约定见 `§3.2`）、**`cfx15`（`hart`）的单 hart 定时器与 `cg16` 中断面**、**`cfx61`（`uart`）的 UART32/UART33 与 `cg16` 中断面**、**`cfx62`（`time`）的全局时钟**（`DADAO-12 §4.7`/`§4.9`/`§4.10`）。各已实现 cfx 的 SRAM 几何与内部布局按 `§1.1`。
   - 上述范围为**测试机约定**（控制首版成本），**不构成对上游 `DADAO-12`/`DADAO-13` 架构的 cfx 数量/编号限制**。[DADAO-12 §1. 运行模式与核芯功能扩展]
-- **测试机 `cfx_pmem` DMA 约定（仅 Vast）**：DMA 只在 `cfx_pmem` SRAM 与物理存储器之间搬运，异步完成（软件须轮询 `dma_status.BUSY`，或使用 `cg16 rc16` mask / `rc17` pending / `rc18` ack 中断面）；DMA 可读 RAM 与 boot ROM、只可写 RAM，其余 PA 属 `PA_FAULT`；`PMEM_DMA` 的源身份 = `cfx_pmem` 的 cfxha 32（**不占 `excp_cause_id`**），统一在本 hart 的 `cfx_hart`（cfxha 15，单 hart）执行异步进入。[DADAO-12 §4.9 cfx_pmem - physical memory management]
+- **测试机 `cfx_pmem` DMA 约定（仅 Vast）**：DMA 只在 `cfx_pmem` SRAM 与物理存储器之间搬运，异步完成（软件须轮询 `dma_status.BUSY`，或使用 `cg16 rc16` mask / `rc17` pending / `rc18` ack 中断面）；DMA 可读 RAM 与 boot ROM、只可写 RAM，其余 PA 属 `PA_FAULT`；`PMEM_DMA` 的源身份 = `cfx_pmem` 的 cfxha 32（**不占 `excp_cause_id`**），统一在本 hart 的 `cfx_hart`（cfxha 15，单 hart）执行异步进入。[DADAO-12 §4.8 cfx_pmem - physical memory management]
 - 对**不存在**的核芯功能扩展（其 cfx 寄存器）的访问触发 **`CFXREG`**；reserved cfxha（集见 `§1.2`）的 `trap`/`escape`/`cfx2rd`/`cfx2rc` 仍按 `§1.2`/`§5` 触发当前运行模式 monitor 的 `ILLI`（口径见本节「两条互斥口径」）。[DADAO-22 §3. 系统信息（smon）][DADAO-12 §5. 异常进入与异常退出]
 
 - **`cfx_power`（cfx63）的 `cg6` 与 `cg8`/`rc1`（测试机约定）**：
-  - **`cg6` 空间块 0 = BootROM**：`desc` = `exists|ROM`（`0x5`）、`start = BootROM 起始地址 − (63 << 42)`、`size` = BootROM 字节数、`attr` = `R|X`（`0x5`）；其余空间块 `exists = 0`（`start`/`size`/`attr` 读 0）。按 profile：`Kaiwu-Tiny` ⇒ `start = 0x3ff_ffff_0000`、`size = 0x2000`（8 KiB）；`Kaiwu-Vast` ⇒ `start = 0x3ff_ffc0_0000`、`size = 0x40_0000`（4 MiB）。Tiny 的 `start` = `2^42 − 64 KiB`（保持上游的复位窗口起点，而 ROM 只实现 8 KiB），故 `start + size = 2^42 − 56 KiB`，其上的 `0xffff_ffff_2000`–`0xffff_ffff_ffff` 不映射；Vast 的 `start` = `2^42 − 4 MiB`，`start + size = 2^42`。[DADAO-12 §3.7 cg6][DADAO-12 §2.1 核内地址空间]
+  - **`cg6` 空间块 0 = BootROM**：`desc` = `exists|ROM`（`0x5`）、`start = BootROM 起始地址 − (63 << 42)`、`size` = BootROM 字节数、`attr` = `R|X`（`0x5`）；其余空间块 `exists = 0`（`start`/`size`/`attr` 读 0）。按 profile：`Kaiwu-Tiny` ⇒ `start = 0x3ff_ffff_0000`、`size = 0x2000`（8 KiB）；`Kaiwu-Vast` ⇒ `start = 0x3ff_ffff_0000`、`size = 0x1_0000`（64 KiB）。Tiny 的 `start` = `2^42 − 64 KiB`（保持上游的复位窗口起点，而 ROM 只实现 8 KiB），故 `start + size = 2^42 − 56 KiB`，其上的 `0xffff_ffff_2000`–`0xffff_ffff_ffff` 不映射；Vast 的 `start` = `2^42 − 64 KiB`，`start + size = 2^42`（64 KiB 全映射）。[DADAO-12 §3.7 cg6][DADAO-12 §2.1 核内地址空间]
   - **`cg8`/`rc1`（`cfx_power_ctrl`，WO；`bit0`=关机、`bit1`=硬复位、`bit2`=软复位）**：`Kaiwu-Tiny` **未实现**该寄存器，访问 ⇒ `CFXREG`（显式失败，不设静默成功的桩）。[DADAO-12 §4.12 cfx_power]
 
 ### 3.1 TLB 的测试机约定
@@ -289,16 +332,16 @@ semihosting **无 `escape` 指令**：服务完成后由实现层直接**前移 
 
 M5 的 QEMU 提供**新 bootrom**（固件），用于**初始权限/向量配置**；bootrom 用**自有工具链**编译（LLVM 新指令的首个真实用户）。
 
-- **BootROM（按 profile）**：`Kaiwu-Tiny` 为 8 KiB（`0xffff_ffff_0000`–`0xffff_ffff_1fff`），内容是**固定启动固件镜像**——power 启动 stub、hmon 源段、image index table 三段（布局与容量见 `§6.2`）；**hmon 的代码/数据编入该镜像**，宿主不下发 hmon 段。`Kaiwu-Vast` 为 4 MiB（`0xffff_ffc0_0000`–`0xffff_ffff_ffff`），偏移 0 放 image index table、其后放 ELF 镜像，末 64 KiB（`0xffff_ffff_0000` 起）留给复位/启动代码。复位向量两 profile 均为 `0xffff_ffff_0000`；Tiny 的复位点是 ROM 起始（镜像偏移 0）、Vast 在末 64 KiB 起点（镜像内偏移 `0x3f_0000`）。[DADAO-12 §2.1 核内地址空间]
+- **BootROM（按 profile）**：`Kaiwu-Tiny` 为 8 KiB（`0xffff_ffff_0000`–`0xffff_ffff_1fff`），内容是**固定启动固件镜像**——power 启动 stub、hmon 源段、image index table 三段（布局与容量见 `§6.2`）；**hmon 的代码/数据编入该镜像**，宿主不下发 hmon 段。`Kaiwu-Vast` 为 **64 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_ffff`），复位向量 = 起始；其镜像内布局（image index table、power/ELF 载荷的偏移）须在该 64 KiB 内自洽，本册不冻结固定偏移，由该 profile 的 BootROM 构建约定规定。复位向量两 profile 均为 `0xffff_ffff_0000`（均在各自 BootROM 起始、镜像偏移 0）。[DADAO-12 §2.1 核内地址空间]
 - **装载语义 — `Kaiwu-Tiny`**：镜像 = **固定 BootROM 固件 + 应用**两件。固件经 `bootrom-image`（或 legacy `-bios`）原样装入 `0xffff_ffff_0000`，**恰好 8 KiB**；应用（raw 或 ELF）**只装 SRAM**：入口与 raw 镜像基址统一为 `0xffff_ff00_2000`（= `MAIN_SRAM_BASE + 0x2000`，`kernel_reserved = 0`，镜像前无保留字节），`.bss` 由 picolibc `__start` 在 SRAM 清零。**`crt`（启动代码）与测试程序一起链接成同一个应用 ELF，整体落在 SRAM**（BootROM 内不含 crt）；入口 **raw 与 ELF 统一 `0xffff_ff00_2000`**（即 crt 入口）、`SP = 0xffff_ff03_f000`（由 crt 在入口设置）；power stub 在 hmon 移交返回后跳到该固定入口（`§6.2`）。**宿主 loader 不得向 BootROM 或 hmon SRAM 下发 `PT_LOAD`**（前者会覆盖固件、后者会预置 hmon），`e_entry` 不等于 `0xffff_ff00_2000` 亦属装载错误；两者均须**显式失败**，不得静默忽略。主 SRAM 的头区 / DUMP / SIGNATURE / 栈 / MemRAS 固定布局见 `§1.1` 与 `§6.2.1`。Tiny 无 PTW/页表。
-- **装载语义 — `Kaiwu-Vast`**：4 MiB BootROM 经 bootrom 镜像装载路径（机器属性 `bootrom-image`）装入；`power` 从 BootROM 把 hmon 装入 hmon SRAM，`power → hmon → smon` 交接后由 smon 建立**首张页表**并开启 PTW（`PTBR` = 页表页 PA、`ptw_enable = 1`）：该表覆盖内核窗口基址起的前 512 MiB（`VA [0x0200_0000_0000, 0x0200_2000_0000) → PA [0, 0x2000_0000)`，`VA = PA + 2 TiB`，含 `§6.3` 所需的前 96 MiB），窗口内其余区间不映射、由内核按需扩展。页表格式与地址转换按 `DADAO-12 §2.2`。本册只规定该首张页表，不规定**测试镜像**的段布局、起始执行位置或 SP；**内核镜像**的装载路径（VA）、内存窗口分区、boot info 与进入时状态见 `§6.3`。
-- **legacy `-bios` 路径**：按各 profile 的 BootROM 大小装载（起点 `0xffff_ffff_0000`；Tiny 8 KiB、Vast 64 KiB 复位窗口）；Tiny 下它与 `bootrom-image` 装载的是**同一固定固件镜像**（应用走 `-kernel` 的 SRAM 段），不再携带应用专用 ROM trampoline。
+- **装载语义 — `Kaiwu-Vast`**：**64 KiB** BootROM 经 bootrom 镜像装载路径（机器属性 `bootrom-image`）装入；`power` 从 BootROM 把 hmon 装入 hmon SRAM，`power → hmon → smon` 交接后由 smon 建立**首张页表**并开启 PTW（`PTBR` = 页表页 PA、`ptw_enable = 1`）：该表覆盖内核窗口基址起的前 512 MiB（`VA [0x0200_0000_0000, 0x0200_2000_0000) → PA [0, 0x2000_0000)`，`VA = PA + 2 TiB`，在 1 GiB PA RAM 之内，含 `§6.3` 所需的前 96 MiB），窗口内其余区间不映射、由内核按需扩展。页表格式与地址转换按 `DADAO-12 §2.2`。本册只规定该首张页表，不规定**测试镜像**的段布局、起始执行位置或 SP；**内核镜像**的装载路径（VA）、内存窗口分区、boot info 与进入时状态见 `§6.3`。
+- **legacy `-bios` 路径**：按各 profile 的 BootROM 大小装载（起点 `0xffff_ffff_0000`；Tiny 8 KiB、Vast 64 KiB（整个 BootROM））；Tiny 下它与 `bootrom-image` 装载的是**同一固定固件镜像**（应用走 `-kernel` 的 SRAM 段），不再携带应用专用 ROM trampoline。
 - **模式移交**：`Kaiwu-Tiny` 运行模式始终为 `hypv`，但存在 `power → hmon → 测试本体` 的 cfx/启动移交（同 `§2`）；`Kaiwu-Vast` 为 power → hmon → 测试本体（hypv），`power → hmon → smon` 路径保留（同 `§2`）。
 - **并存关系**：`-bios`/`bootrom-image` 固件启动路径与 ELF 单镜像路径**并存、非替代**——两条启动路径各自可自动化（Tiny 的 ELF 路径同样需要固件镜像，见上）。
 
 ### 6.1 image index table（两 profile 共用格式）
 
-BootROM 镜像的段表两 profile **同格式、大端**（DADAO 为大端）；表在镜像内的固定偏移按 profile 规定（`Kaiwu-Vast` 偏移 0；`Kaiwu-Tiny` 见 `§6.2`）。
+BootROM 镜像的段表两 profile **同格式、大端**（DADAO 为大端）；表在镜像内的固定偏移按 profile 规定（`Kaiwu-Tiny` 见 `§6.2`；`Kaiwu-Vast` 随其 64 KiB BootROM 的镜像布局另行规定）。
 
 **表头（16 字节）**
 
@@ -461,7 +504,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 | `0x04` | 2 | `version` | `1` | 内核只接受 `1`；不匹配须显式失败 |
 | `0x06` | 2 | `size` | `0x0060` | 总字节数；更大 ⇒ 忽略尾部未知字段 |
 | `0x08` | 8 | `ram_base` | `0x0200_0000_0000` | 内存窗口基址（VA；内核窗口起点） |
-| `0x10` | 8 | `ram_size` | `0x8000_0000` | 内存窗口大小（2 GiB） |
+| `0x10` | 8 | `ram_size` | `0x4000_0000` | 内存窗口大小（1 GiB） |
 | `0x18` | 8 | `kernel_base` | `0x0200_0010_0000` | = `e_entry` / raw 首字节地址（VA） |
 | `0x20` | 8 | `kernel_size` | 运行期 | 装载镜像字节数：ELF = `max(p_vaddr + p_memsz) - kernel_base`；raw = 文件字节数 |
 | `0x28` | 8 | `initramfs_base` | `0x0200_0400_0000` | initramfs 装入地址（VA） |
@@ -553,7 +596,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期，再于其上方新开空 `-rc` 段。
 
-### 0.4.7-rc（未发布）
+### 0.4.7（2026-11-29）
 
 - **随 SEE 现场寄存器与 PTW 编码重排（内容改，版本仍 0.4.7-rc）**：共有寄存器改为 cg4 = 同步异常现场、cg5 = 出口异常现场（`rc0`–`rc3`）、cg6 = 内部空间描述、cg7 = 配置/计数与 scratch；PTW 缺失/权限/PTE 访问失败统一为 `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 细节；`cfx_time` = cfx62、`cfx_uart` = cfx61、`cfx_llc` 删除，Tiny 的「不实现 cfx」清单同步。**测试机地址/启动/退出语义不变**。
 
@@ -572,6 +615,8 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 - **TLB 的 I/D 分表与命令作用域（用户 2026-11-20 确认）**：`§3.1` 增第四条——本机 TLB 为 I/D 两表（`DADAO-12 §4.5` 的「组织由实现决定」允许），`cfx_ptw_tlb_control` 不引入 I/D 选择位、一条命令作用于两表，判序 **I 表先、D 表后**，跨两表「条目级 + 首错即停、最多报一处失败」，`scope=VA`/`range` 对两表各自匹配；同时把首条「其余条目照常处理」订正为「其后条目一律不处理」（与 `contract-tlb` TLB-37 的遇错即停一致）。版本号不变（0.4.7-rc）。
 
 - **TLB 排除项撤销 + 三条测试机约定**（用户 2026-11-16 确认）：`§6.3.5` 的排除项删去「TLB 填充/失效/ASID」，改为指向 `DADAO-12 §2.2.1–§2.2.6`、`§4.5`；新增 `§3.1`——`cfx_ptw_tlb_control` 的写指令**同步完成**（回写失败在该写指令上报 `CFXMEM`、按条目级不得部分完成）、TLB 与失效命令 **per-hart**（跨 hart 一致性不在本册范围）、TLB 建模由 QEMU 机器模型承担且 `tests/arch` 探针为跨实现判据。版本不变（0.4.7-rc）。
+
+- **`Kaiwu-Vast` 地址空间重定**（2026-11-29）：PA RAM 由 2 GiB 改为 **1 GiB**（`[0, 0x4000_0000)`）；BootROM 由 4 MiB 改为 **64 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_ffff`，复位向量 = 起始）；核内 SRAM 定为 umon/smon/hmon 各 **64 KiB**（`0x03ff_0000_0000` / `0x0bff_0000_0000` / `0x0fff_0000_0000`）、ptw/cache/hart/pmem/uart/time/power 各 **8 KiB**（`0x13ff_0000_0000` / `0x17ff_0000_0000` / `0x3fff_0000_0000` / `0x83ff_0000_0000` / `0xf7ff_0000_0000` / `0xfbff_0000_0000` / `0xffff_0000_0000`），`power` 在 Vast 设 SRAM；`§1.1` 增 64 KiB mode SRAM 与 8 KiB cfx SRAM 的内部布局；测试约定：系统态 stack 16 KiB（SRAM 内、无 guard、无 MemRAS），用户态 stack 16 MiB（PA RAM）+ 紧贴其上的 64 KiB MemRAS，测试载体按运行模式落位（U→umon / S→smon / H→hmon）；boot info `ram_size` 改为 `0x4000_0000`，首张页表保持 1 个 512 MiB 超页；`§3` 的实现范围与 cg6 块值同步。版本号由 `0.4.7-rc` 定为 **0.4.7**。
 
 ### 0.4.6（未发布，被 0.4.7-rc 取代；本段所列地址为旧值，已作废）
 

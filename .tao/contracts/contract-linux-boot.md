@@ -92,7 +92,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 | `0x04` | 2 | `version` | `1` | 内核只接受 `1`；不匹配须显式失败 |
 | `0x06` | 2 | `size` | `0x0060` | 总字节数；更大 ⇒ 忽略尾部未知字段 |
 | `0x08` | 8 | `ram_base` | `0x0200_0000_0000` | 内存窗口基址（VA；内核窗口起点） |
-| `0x10` | 8 | `ram_size` | `0x8000_0000` | 内存窗口大小（2 GiB） |
+| `0x10` | 8 | `ram_size` | `0x4000_0000` | 内存窗口大小（1 GiB） |
 | `0x18` | 8 | `kernel_base` | `0x0200_0010_0000` | = `e_entry` / raw 首字节地址（VA） |
 | `0x20` | 8 | `kernel_size` | 运行期 | 装载镜像字节数：ELF = `max(p_vaddr + p_memsz) - kernel_base`；raw = 文件字节数 |
 | `0x28` | 8 | `initramfs_base` | `0x0200_0400_0000` | initramfs 装入地址（VA） |

@@ -26,20 +26,20 @@ profiles:
   vast:
     name: kaiwu-vast
     bootrom:
-      base: 0xFFFF_FFC0_0000
-      size: 0x40_0000
+      base: 0xFFFF_FFFF_0000
+      size: 0x1_0000
       reset_pc: 0xFFFF_FFFF_0000
     ram:
       base: 0x0000_0000_0000
-      size: 0x8000_0000
+      size: 0x4000_0000
     capabilities:
       ptw: true
       hmon: true
       smon: true
       umon: true
-      cache: false
+      cache: true
       llc: false
-    run_modes: [user, jail, supv, hypv]
+    run_modes: [user, supv, hypv]
 
   user:
     name: kaiwu-user

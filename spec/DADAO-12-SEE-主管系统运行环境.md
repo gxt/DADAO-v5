@@ -62,26 +62,33 @@ CPU 地址固定为 48 位。高 6 位 `addr[47:42]` 是地址空间分区键：
 
 ### 2.1 核内地址空间
 
-48 位核内地址的高 6 位（`addr[47:42]`）指定了核芯功能扩展编号（cfxha）。`addr[47:42] = 0` 的地址属于内存窗口（见 §2.2），不属于任何 cfx 的内部空间；因此 `cfx0`（umon）没有内部地址空间。`cfx1`–`cfx63` 的内部空间各为 42 位（`addr[41:0]`）。
+48 位核内地址的高 6 位（`addr[47:42]`）指定了核芯功能扩展编号（cfxha）。`addr[47:42] = 0` 的地址属于内存窗口（见 §2.2），不属于任何 cfx 的内部空间。`cfx1`–`cfx63` 的内部空间各为 42 位（`addr[41:0]`）；`cfx0`（umon）的 SRAM 按测试机约定位于内存窗口顶部的 `0x03ff_0000_0000`（见下表与 §3.4 的初值口径）。
 
 已分配的核内地址空间如下：
 
 | cfx num | cfx name | 起始地址 | 地址大小 | 空间类型 |
 |:---:|------|------|------|------|
+| 0 | umon | `0x03ff_0000_0000` | 64 KiB | SRAM（测试机约定；位于内存窗口顶部） |
 | 2 | smon | `0x0bff_0000_0000` | 64 KiB | SRAM |
 | 3 | hmon | `0x0fff_0000_0000` | 64 KiB | SRAM |
-| 32 | pmem | `0x83ff_0000_0000` | 64 KiB | SRAM |
+| 4 | ptw | `0x13ff_0000_0000` | 8 KiB | SRAM |
+| 5 | cache | `0x17ff_0000_0000` | 8 KiB | SRAM |
+| 15 | hart | `0x3fff_0000_0000` | 8 KiB | SRAM |
+| 32 | pmem | `0x83ff_0000_0000` | 8 KiB | SRAM |
+| 61 | uart | `0xf7ff_0000_0000` | 8 KiB | SRAM |
+| 62 | time | `0xfbff_0000_0000` | 8 KiB | SRAM |
 | 63 | power | 自 `2^48` 向下；末 64 KiB 起点 `0xffff_ffff_0000` | **≥64 KiB**（具体由平台规范规定） | BootROM |
+| 63 | power | `0xffff_0000_0000` | 8 KiB | SRAM |
 
 说明：
 
 - `cfx_power_hypv_excp_vector = 0xffff_ffff_0000` 为硬件复位后的启动地址，位于 BootROM 的**末 64 KiB 起点**（镜像内偏移 = BootROM 大小 − 64 KiB）；BootROM 为自 `2^48` 向下的连续非易失区，大小 **≥64 KiB**、由平台规范规定，可由 CPU 直接取指执行；复位向量不变。`cfx_power` 的 BootROM 空间块 `attr` 必须含 `X=1`（复位向量位于该块内，CPU 直接取指执行）；smon/hmon/pmem 的 SRAM 块按各自异常向量取指需求给出 `X`。
-- `cfx2`（smon）与 `cfx3`（hmon）的 SRAM 各 64 KiB；S-mode 与 H-mode 异常向量默认等于各自的起始地址。`cfx_power` 是否设 SRAM 由平台规范规定（不属本册架构约束）。
-- 各 cfx 的内部空间（起始偏移、字节大小、空间类型）由该 cfx 自身的 cg6（§3.7）描述；本表每行必须与对应 cfx 的 cg6 某个空间块一致（`start = 起始地址 − (cfxha << 42)`、`size` 相等、空间类型对应）。校验示例：smon/hmon/pmem 的 `start` 均为 `0x3ff_0000_0000`；power 的 `start = 2^42 − size`、`size ≥ 0x1_0000`，且 `start + size = 2^42` 边界合法（`size = 64 KiB` ⇒ `start = 0x3ff_ffff_0000`；`size = 4 MiB` ⇒ `start = 0x3ff_ffc0_0000`）。
+- `cfx0`（umon）、`cfx2`（smon）与 `cfx3`（hmon）的 SRAM 各 64 KiB；U/S/H-mode 异常向量默认等于各自的起始地址。`cfx_power` 是否设 SRAM 由平台规范规定（不属本册架构约束）。
+- 各 cfx 的内部空间（起始偏移、字节大小、空间类型）由该 cfx 自身的 cg6（§3.7）描述；本表每行必须与对应 cfx 的 cg6 某个空间块一致（`start = 起始地址 − (cfxha << 42)`、`size` 相等、空间类型对应）。校验示例：表中各 SRAM 行的 `start` 均为 `0x3ff_0000_0000`；power 的 BootROM `start = 2^42 − size`、`size ≥ 0x1_0000`，且 `start + size = 2^42` 边界合法（`size = 64 KiB` ⇒ `start = 0x3ff_ffff_0000`；`size = 4 MiB` ⇒ `start = 0x3ff_ffc0_0000`）。
 - 对核内地址空间进行非法访问时，会触发对应核芯功能扩展的 CFXMEM 异常。核芯功能扩展由地址高 6 位 `addr[47:42]`（即 cfxha）确定。
 - 保留 cfx（6–14、16–31、33–60）的普通 `ld/st` 触发 CFXMEM；`trap`/`escape` 到保留 cfx 触发 ILLI。
 - cfxha 5 为 `cfx_cache`；未实现的已分配 cfx 由实现约定其未实现行为（测试机按未实现 cfx 处理）。
-- cfx_pmem 的 64 KiB SRAM 固定在内部偏移 0x3ff_0000_0000（§4.8），CPU 用普通 `ld/st` 访问；SRAM 之外的核内偏移触发 CFXMEM。
+- cfx_pmem 的 8 KiB SRAM 固定在内部偏移 0x3ff_0000_0000（§4.8），CPU 用普通 `ld/st` 访问；SRAM 之外的核内偏移触发 CFXMEM。
 - 屏障指令 `fence cfxHA, immu18` 用 `cfxHA` 选择资源域：`cfx0` 与 `cfx_umon` 都表示 **all cfx**，`cfx1`–`cfx63` 表示指定 cfx；`immu18` 中的 `cr`/`cw`/`ci`/`co` 位作用于所选 cfx 的 memory/IO 访问，`mr`/`mw` 位作用于系统内存。屏障只约束本 hart 的访问顺序/可见性，不等待 DMA。
 - cfx1–cfx63 的访问权限按 §1 两轴模型与 §3/§5 的四类同步 mask、monitor 的异步来源掩码（`cg15 rc3`）判定；每个 cfx 的 `cg0`–`cg3` 按当前运行模式分别配置来源 cfx。
 
@@ -381,7 +388,7 @@ jail mode 为受限用户模式，MVP 阶段与 user mode 行为一致。受限�
 
 `rc15`（`hypv_excp_vector`）的初值与写入：
 
-- **初值**：该 cfx **内部 SRAM 的起始地址**（有内部 SRAM 的 cfx 见 §2.1 核内地址空间表）；**无内部 SRAM 的 cfx**（如 `cfx_power` 的 BootROM、`cfx_umon`/`cfx_jmon`）由平台/实现定义。有内部 SRAM 的 cfx，其 HBI 初始化入口应位于该 SRAM 起始（即初值所指），据此满足 HBI §3「各 cfx 的 `hypv_excp_vector` 复位值应指向其 HBI 初始化入口」。
+- **初值**：该 cfx **内部 SRAM 的起始地址**（有内部 SRAM 的 cfx 见 §2.1 核内地址空间表）；**无内部 SRAM 的 cfx**（如 `cfx_power` 的 BootROM、`cfx_jmon`）由平台/实现定义。有内部 SRAM 的 cfx，其 HBI 初始化入口应位于该 SRAM 起始（即初值所指），据此满足 HBI §3「各 cfx 的 `hypv_excp_vector` 复位值应指向其 HBI 初始化入口」。
 - **写入忽略低 2 位**：`value[1:0] ← 0`（4 字节对齐落盘），**不产生异常**；读回为落盘值（低 2 位为 0）。
 
 ### 3.5 cg4 - 同步异常现场寄存器
@@ -725,13 +732,13 @@ PTE 格式、两级页表步进、HSJU/R/W/X 页权限与异常优先级见 §2.
 
 cfx_pmem 管理物理存储器（Physical Memory, PM）区域，最多支持 64 个不连续 PM 区域。PM 仅指普通 DRAM 存储器，与 device 或 MMIO 无关——device 的存储空间由各设备核芯功能扩展自行管理。
 
-cfx_pmem 内含一段 **64 KiB SRAM**，固定在 cfx_pmem 内部偏移 0x3ff_0000_0000（核内地址 = cfxha 32、低 42 位偏移）。CPU 用普通 `ld/st` 同步访问该 SRAM；访问超出 64 KiB 的核内偏移触发 CFXMEM。cfx 访问权限不在本章定义。
+cfx_pmem 内含一段 **SRAM**（容量由平台规范规定，见 §2.1 核内地址空间表），固定在 cfx_pmem 内部偏移 0x3ff_0000_0000（核内地址 = cfxha 32、低 42 位偏移）。CPU 用普通 `ld/st` 同步访问该 SRAM；访问超出该 SRAM 的核内偏移触发 CFXMEM。cfx 访问权限不在本章定义。
 
 SRAM 与物理存储器（PA）之间的块搬运由 cfx_pmem 的 DMA 完成（不新增指令，不设 per-cfx DMA）：
 
 - **方向**：`CFX→PA`（SRAM 读到 PA）或 `PA→CFX`（PA 读到 SRAM）。
 - **地址**：`dma_src`/`dma_dst` 为 64 位；CFX 侧只取低 42 位、PA 侧只取低 56 位，高位**忽略**（不因高位非 0 报错）。
-- **长度**：`dma_size` 为 30 位，合法范围 `1..2^29`（512 MiB）。实际传输还受 64 KiB SRAM 范围、PA 56 位不溢出与目标可访问性约束。
+- **长度**：`dma_size` 为 30 位，合法范围 `1..2^29`（512 MiB）。实际传输还受目标 cfx 的实际 SRAM 几何（由 `Kaiwu §1.1` 规定）、PA 56 位不溢出与目标可访问性约束。
 - **异步**：写 `dma_ctrl.START=1` 后 `dma_status.BUSY=1`，完成后硬件清 BUSY 并置 DONE（或 ERROR）；完成前软件不得复用 SRAM 与寄存器。
 - **单 hart**：`PMEM_DMA` 作为异步源统一在 `cfx_hart`（cfxha 15）执行异步进入（§5.4），不进入 `cfx_pmem` 自身入口；多 hart 的接收者规则后续定义。
 
@@ -743,7 +750,7 @@ DMA 由 `cfx_pmem` 直接以物理地址读写存储器，不经 CPU 的 D-cache
 - **软件职责（顺序与时机固定）**：
   - `START` **之前**：方向为 `PA→CFX`（DMA 读 PA）时，对本次传输的**PA 源区间**执行 `clean`（`cfx_cache` 的 `clean` + `PA 区间` 范围，§4.6），把 CPU 已写的数据写回存储器，DMA 才能读到最新值。
   - `DONE` 置位且 `BUSY=0` **之后**：方向为 `CFX→PA`（DMA 写 PA）时，对本次传输的**PA 目标区间**执行 `invalidate`，丢弃 CPU 可能残留的旧行，此后 CPU 的普通 `ld` 才读得到 DMA 写入的值。
-  - CFX 侧（64 KiB SRAM）属核内空间、不是 PA；`cfx_cache` 维护命令只接受 PA（§4.6），故软件无从也不需维护 SRAM——只维护 PA 侧区间。
+  - CFX 侧（该 cfx 的 SRAM）属核内空间、不是 PA；`cfx_cache` 维护命令只接受 PA（§4.6），故软件无从也不需维护 SRAM——只维护 PA 侧区间。
   - 目标 PA 区间在 `START` 前若已有脏行，上述 `invalidate` 会把它们丢弃（§4.6：丢脏不报异常）；这些数据若仍需保留，软件须在 `START` 前先 `clean`。
 - **粒度**：D-cache 以 PA 为键、按 cache 行维护（§4.6）；一次 DMA 覆盖的 PA 区间可能跨多行，软件须用 `PA 区间` 范围覆盖整个参与区间（含首尾行），不能只维护单行或单字节。
 - **目标为 BootROM / 只读区**：DMA **读** BootROM 合法；**写**只读物理存储器（如 BootROM）不改变其内容——`START` 时判定失败，置 `ERROR` 与 `ERR_CODE` 的 bit6 `PA_FAULT`，传输不启动（`BUSY` 保持 0）。
@@ -778,7 +785,7 @@ cg15 其余 rc 保留，读写触发 CFXREG。`dma_ctrl` 写入时 START 自清�
 | 位 | 名称 | 触发条件 |
 |----|------|---------|
 | bit3 | SIZE | `dma_size=0` 或 `dma_size > 2^29` |
-| bit4 | CFX_RANGE | CFX 侧地址 + size 超出 64 KiB SRAM 范围 |
+| bit4 | CFX_RANGE | CFX 侧地址 + size 超出目标 cfx 实际 SRAM 范围 |
 | bit5 | PA_RANGE | PA + size 超出 56 位物理地址空间 |
 | bit6 | PA_FAULT | PA 不属于可访问的物理存储器，或写不可写的物理存储器（如 ROM） |
 
