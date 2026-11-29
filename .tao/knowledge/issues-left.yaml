@@ -1,10 +1,3 @@
-# issues-left（无活里程碑归属：M14/M15 已关闭项、milestone=null backlog、M20 暂存）
-#
-# 本文件由 无归属条目 独占写（用户 2026-11-25 裁定：issues 按里程碑分册）。
-# ID 规则：存量条目保留旧号 `ISS-<数字>`（冻结，不重编）；**新增条目**用
-# `ISS-left-NNN`（NNN 从 001 起，取本文件内未用最小号）。跨文件修改须用户同意；
-# 里程碑收尾时本文件应清空，未解决条目汇总到 `issues-left.yaml`。
-#
 - id: ISS-355
   scope:
   - infra
@@ -13,7 +6,9 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】`tools/gem5/build_gem5.py:191` 在 `.work/build/gem5` 不存在时抛 `ValueError`： 首次 `make build-gem5` rc=2，需先跑 `check-gem5-decode` 才能建出构建目录（`m12-gem5-001` 实测）。 建议改为按需 `mkdir -p` 或明确报错「先跑 X」；属工具缺陷，不阻塞任务但影响新机器首建。
+  title: 【P2】`tools/gem5/build_gem5.py:191` 在 `.work/build/gem5` 不存在时抛 `ValueError`：
+    首次 `make build-gem5` rc=2，需先跑 `check-gem5-decode` 才能建出构建目录（`m12-gem5-001` 实测）。
+    建议改为按需 `mkdir -p` 或明确报错「先跑 X」；属工具缺陷，不阻塞任务但影响新机器首建。
 - id: ISS-356
   scope:
   - infra
@@ -21,7 +16,8 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】`check_milestone_tasks.py` 两处基线残留：① 新式核验册名 `mNN-<module>-*` 不被 `MBOOK_NAME_RE` 命中，会按「无 m 册」跳过；② m 册标题自引自身文件名号可绕 vacuous 检查。 两者均非本次（m12-infra-002）引入；当前 m 册已可选，影响低，登记待清理。
+  title: 【P3】`check_milestone_tasks.py` 两处基线残留：① 新式核验册名 `mNN-<module>-*` 不被 `MBOOK_NAME_RE`
+    命中，会按「无 m 册」跳过；② m 册标题自引自身文件名号可绕 vacuous 检查。 两者均非本次（m12-infra-002）引入；当前 m 册已可选，影响低，登记待清理。
 - id: ISS-366
   scope:
   - testcases
@@ -29,7 +25,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: '【P2】`run_engine_ratio.py` **逐套件串行**执行（`for suite in selection: for engine: run_driver`）： 当某分片里一个套件只有 1 例时（本仓 dynamic/static 长尾分片各有 1 个 libc-test 例）， 该例会**独占整个预算窗口**（7200 s），其余 35 例 llvm-ts 才开始跑 ⇒ 「48 并发」实际只有 1 路。 实测：`m13-testcases-003` 首轮 long static 在前 36 分钟只有 1 个 `gem5.opt`（load≈1.0）。 规避：`run.sh` 已改为**按套件并发**（每套件一个进程、各自 work-dir/json），合并在分析侧。 建议：在 `run_engine_ratio` 内部支持跨套件并发（或至少按预计耗时排序，短套件先跑）。'
+  title: '【P2】`run_engine_ratio.py` **逐套件串行**执行（`for suite in selection: for engine:
+    run_driver`）： 当某分片里一个套件只有 1 例时（本仓 dynamic/static 长尾分片各有 1 个 libc-test 例）， 该例会**独占整个预算窗口**（7200
+    s），其余 35 例 llvm-ts 才开始跑 ⇒ 「48 并发」实际只有 1 路。 实测：`m13-testcases-003` 首轮 long static
+    在前 36 分钟只有 1 个 `gem5.opt`（load≈1.0）。 规避：`run.sh` 已改为**按套件并发**（每套件一个进程、各自 work-dir/json），合并在分析侧。
+    建议：在 `run_engine_ratio` 内部支持跨套件并发（或至少按预计耗时排序，短套件先跑）。'
 - id: ISS-372
   scope:
   - testcases
@@ -38,7 +38,10 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】`run_pool` 与派单流程 4 项缺陷（`m13-testcases-008` 现场发现）：① 队列键只有 `case`，同一 case 的 static/dynamic 两档无法共存，`--resume` 会误跳另一档；② 逐例节点目录硬编码到 005 的 evidence 路径；③ `fingerprint.driver_md5` 取主控机驱动 md5，与节点实际执行的不一致，跨节点不可比；④ 派单预检缺「目标节点实时已开始集」核对（本次 Y=0 前提过期即因此，208 白等 9 小时）。建议：键改 `(case, link_mode)`；目录参数化；指纹取节点侧 md5；分载任务派单前强制读实时 started 集。
+  title: 【P2】`run_pool` 与派单流程 4 项缺陷（`m13-testcases-008` 现场发现）：① 队列键只有 `case`，同一 case
+    的 static/dynamic 两档无法共存，`--resume` 会误跳另一档；② 逐例节点目录硬编码到 005 的 evidence 路径；③ `fingerprint.driver_md5`
+    取主控机驱动 md5，与节点实际执行的不一致，跨节点不可比；④ 派单预检缺「目标节点实时已开始集」核对（本次 Y=0 前提过期即因此，208 白等 9 小时）。建议：键改
+    `(case, link_mode)`；目录参数化；指纹取节点侧 md5；分载任务派单前强制读实时 started 集。
 - id: ISS-373
   scope:
   - infra
@@ -48,7 +51,16 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P1】**并行任务共享安装根导致互相打断**：`m13-qemu-002` 重建共享 `.dadao/` 安装根 QEMU 时，`m13-gem5-005` 正在跑的 `check-inst`/lit E2E 立即失败（Tiny 要求 `--bootrom` 的新行为对旧 E2E 不兼容），reviewer 需花时间做归属。根因：`install-host` 写的是**全局**安装根，不是 worktree 私有。建议：① 需要重建 QEMU/gem5 的任务**串行**（install 根加锁或按批调度）；② 或给每个 worktree 独立 install 根（`DADAO_INSTALL_ROOT`）；③ E2E/`check-inst` 的期望与引擎版本绑定，跨任务比对前先核安装根 md5。 **再次实测（`m13-qemu-004`，2026-11-12）**：注入期间**他任务的 `make install-host` 把注入版 QEMU 装进了共享 `.dadao` 安装根**，导致安装根 md5 与构建树背离、quiet+sNaN 回退成 NV=0；该任务靠「装后 + 末尾」两次 md5 断言并重装才收口。⇒ 任何改 QEMU/LLVM 的任务，**注入期间与收尾前都必须断言 `md5(安装根) == md5(构建树)`**，并在并发窗口内避免 `install-host`。 **2026-11-15 再次实测**：安装根 qemu 落后于 `m13-qemu-014`（构建树 `725c5da7…`，安装根仍是旧版本 `b34ed7f…` 前缀），`m13-testcases-037` 与 `m13-integ-003` 均改用构建树二进制并在完成区登记 md5（否则 `sc` 粒度出假差异）。⇒ 结论不变，且须在无并行跑批窗口补跑 `install-host` 才能让安装根与源码一致（`m12-integ-002` 的前置）。
+  title: 【P1】**并行任务共享安装根导致互相打断**：`m13-qemu-002` 重建共享 `.dadao/` 安装根 QEMU 时，`m13-gem5-005`
+    正在跑的 `check-inst`/lit E2E 立即失败（Tiny 要求 `--bootrom` 的新行为对旧 E2E 不兼容），reviewer 需花时间做归属。根因：`install-host`
+    写的是**全局**安装根，不是 worktree 私有。建议：① 需要重建 QEMU/gem5 的任务**串行**（install 根加锁或按批调度）；②
+    或给每个 worktree 独立 install 根（`DADAO_INSTALL_ROOT`）；③ E2E/`check-inst` 的期望与引擎版本绑定，跨任务比对前先核安装根
+    md5。 **再次实测（`m13-qemu-004`，2026-11-12）**：注入期间**他任务的 `make install-host` 把注入版 QEMU
+    装进了共享 `.dadao` 安装根**，导致安装根 md5 与构建树背离、quiet+sNaN 回退成 NV=0；该任务靠「装后 + 末尾」两次 md5
+    断言并重装才收口。⇒ 任何改 QEMU/LLVM 的任务，**注入期间与收尾前都必须断言 `md5(安装根) == md5(构建树)`**，并在并发窗口内避免
+    `install-host`。 **2026-11-15 再次实测**：安装根 qemu 落后于 `m13-qemu-014`（构建树 `725c5da7…`，安装根仍是旧版本
+    `b34ed7f…` 前缀），`m13-testcases-037` 与 `m13-integ-003` 均改用构建树二进制并在完成区登记 md5（否则 `sc`
+    粒度出假差异）。⇒ 结论不变，且须在无并行跑批窗口补跑 `install-host` 才能让安装根与源码一致（`m12-integ-002` 的前置）。
 - id: ISS-379
   scope:
   - infra
@@ -56,7 +68,13 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: '【P2】`make check-arch` / `check-arch-smoke` 在本机 `EXIT=2`：`CMake Error: The source directory ".../.work/source/llvm-project/llvm" does not exist`（`m13-integ-007` reviewer 重试 3 次同错：默认、`-o install-host`、`-o` 全链）。检查体本身可用（m5 e2e 10/10、25 服务、14 探针全 rc=0），说明是 `install-host → build-mc` 的 llvm 源路径问题。建议：核 `.work/source/llvm-project` 的目录形态（monorepo 根 vs `llvm/` 子目录）与 `build-mc` 传入的 CMake 源路径是否一致。 补充（2026-11-11 04:5x）：architect 实测 `.work/source/llvm-project/llvm` **存在** ⇒ 非目录缺失，疑为并行任务在该目录上操作（或 worktree 软链指向差异）导致的瞬时现象；复现时先记录 `ls -ld` 与 mtime。'
+  title: '【P2】`make check-arch` / `check-arch-smoke` 在本机 `EXIT=2`：`CMake Error: The
+    source directory ".../.work/source/llvm-project/llvm" does not exist`（`m13-integ-007`
+    reviewer 重试 3 次同错：默认、`-o install-host`、`-o` 全链）。检查体本身可用（m5 e2e 10/10、25 服务、14
+    探针全 rc=0），说明是 `install-host → build-mc` 的 llvm 源路径问题。建议：核 `.work/source/llvm-project`
+    的目录形态（monorepo 根 vs `llvm/` 子目录）与 `build-mc` 传入的 CMake 源路径是否一致。 补充（2026-11-11
+    04:5x）：architect 实测 `.work/source/llvm-project/llvm` **存在** ⇒ 非目录缺失，疑为并行任务在该目录上操作（或
+    worktree 软链指向差异）导致的瞬时现象；复现时先记录 `ls -ld` 与 mtime。'
 - id: ISS-389
   scope:
   - infra
@@ -64,7 +82,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】**任务 worktree 的 `.work/` 未软链到主工作树时会从零编 LLVM（13 GB）并撑爆 tmpfs**（`m12-chipyard-012` 实测）。主工作树已有 `.work/build`/`.work/source`，任务 worktree 里跑 `make check-*` 会解析到自己的空 `.work`，触发全量 LLVM 构建。建议：① 建 worktree 后立即 `ln -s <主树>/.work /tmp/opencode/<task>/.work`（或在 `git worktree add` 后由脚本自动建链）；② 在 AGENTS.md 子代理硬约束里加一条「`.work` 必须是软链，禁止在任务树内重建」；③ `check-disk` 增加「任务树内 `.work` 非软链」的告警。
+  title: 【P2】**任务 worktree 的 `.work/` 未软链到主工作树时会从零编 LLVM（13 GB）并撑爆 tmpfs**（`m12-chipyard-012`
+    实测）。主工作树已有 `.work/build`/`.work/source`，任务 worktree 里跑 `make check-*` 会解析到自己的空
+    `.work`，触发全量 LLVM 构建。建议：① 建 worktree 后立即 `ln -s <主树>/.work /tmp/opencode/<task>/.work`（或在
+    `git worktree add` 后由脚本自动建链）；② 在 AGENTS.md 子代理硬约束里加一条「`.work` 必须是软链，禁止在任务树内重建」；③
+    `check-disk` 增加「任务树内 `.work` 非软链」的告警。
 - id: ISS-431
   scope:
   - testcases
@@ -73,7 +95,9 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】`run_asm_suite.py` 默认共享 work-dir（`harness/inst-asm`）在**两批 suite 并发**时会互相覆盖产物，产生**假红**（`m13-testcases-021` 首轮 20 个故障例读回 rc=点号，同参空闲重跑 38/38 全绿、独立 work-dir 三轮全绿；sim/bootrom md5 未变 ⇒ 非 `ISS-429`）。建议：按 `<task-id>`/pid 派生 work-dir，或加文件锁；至少在启动时检测 work-dir 已被占用则报错退出。
+  title: 【P2】`run_asm_suite.py` 默认共享 work-dir（`harness/inst-asm`）在**两批 suite 并发**时会互相覆盖产物，产生**假红**（`m13-testcases-021`
+    首轮 20 个故障例读回 rc=点号，同参空闲重跑 38/38 全绿、独立 work-dir 三轮全绿；sim/bootrom md5 未变 ⇒ 非 `ISS-429`）。建议：按
+    `<task-id>`/pid 派生 work-dir，或加文件锁；至少在启动时检测 work-dir 已被占用则报错退出。
 - id: ISS-449
   scope:
   - infra
@@ -81,7 +105,10 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】L1 门控自己在 `/tmp/opencode/<门控ID>/` 建空 scratch 目录却不清，命名又与任务 ID 同形：`check-code-range`(INFRA-106t)、`check-width-sizes`(LLVM-130t)、`check_qemu_trans`/`check_decodetree_repro`(INFRA-102t)、`check_runner_reap`(TESTCASES-085t)、`check_toolchain`(m14-infra-001) 跑完各留一个 0 B 空目录；2 h 后 `check-temp-dirs` 把它们判成「非活动临时目录」变红（2026-11-15 晚 `make check` 两次因此红、需手工删，曾误以为是历史残留）。处置：门控收尾 `rmdir` 自己的 scratch（或 `check-temp-dirs` 白名单登记门控自有目录），并在命名上区分「门控 scratch」与「任务临时目录」。
+  title: 【P3】L1 门控自己在 `/tmp/opencode/<门控ID>/` 建空 scratch 目录却不清，命名又与任务 ID 同形：`check-code-range`(INFRA-106t)、`check-width-sizes`(LLVM-130t)、`check_qemu_trans`/`check_decodetree_repro`(INFRA-102t)、`check_runner_reap`(TESTCASES-085t)、`check_toolchain`(m14-infra-001)
+    跑完各留一个 0 B 空目录；2 h 后 `check-temp-dirs` 把它们判成「非活动临时目录」变红（2026-11-15 晚 `make check`
+    两次因此红、需手工删，曾误以为是历史残留）。处置：门控收尾 `rmdir` 自己的 scratch（或 `check-temp-dirs` 白名单登记门控自有目录），并在命名上区分「门控
+    scratch」与「任务临时目录」。
 - id: ISS-462
   scope:
   - infra
@@ -90,7 +117,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】「同组件单写者」按**组件**划分不够，实际冲突发生在**共享构建树**：非 linux 组件任务（如 `m14-qemu-006` 跑 `k2_*` 探针）同样会写 `.work/build/linux/.config` 与内核镜像 ⇒ 与 linux 任务并行时互相打红（`make_defconfig …did not survive olddefconfig`、K1 镜像混入他人的 `CONFIG_DADAO_K2_SELFTEST_UNKNOWN=y`）。`m14-linux-011` 复核实测 3 次 `--gates` 有 2 次因此红，只能等安静窗口重跑。处置：把「单写者」的粒度从组件改为**构建树**（linux 构建树 = 独占资源，凡会 `make_defconfig`/`build-linux` 的任务都必须串行或按 build-root 分目录）。
+  title: 【P2】「同组件单写者」按**组件**划分不够，实际冲突发生在**共享构建树**：非 linux 组件任务（如 `m14-qemu-006` 跑
+    `k2_*` 探针）同样会写 `.work/build/linux/.config` 与内核镜像 ⇒ 与 linux 任务并行时互相打红（`make_defconfig
+    …did not survive olddefconfig`、K1 镜像混入他人的 `CONFIG_DADAO_K2_SELFTEST_UNKNOWN=y`）。`m14-linux-011`
+    复核实测 3 次 `--gates` 有 2 次因此红，只能等安静窗口重跑。处置：把「单写者」的粒度从组件改为**构建树**（linux 构建树 = 独占资源，凡会
+    `make_defconfig`/`build-linux` 的任务都必须串行或按 build-root 分目录）。
 - id: ISS-463
   scope:
   - infra
@@ -98,7 +129,13 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】在途任务的**共享源树**推进会让 master 上的 `check-patch-tree` 假红：任务分支的 engineer/reviewer 在 `.work/source/<组件>` 里构建时把源树 HEAD 推到**分支的补丁集**，而 master 的 `components/<组件>/patches/` 还停在上一版 ⇒ assertion ⑨「local commit does not match the patch set」+ ⑥「patched-index blob differs from the source worktree」双红，且 `.git status` 是**干净**的（不是脏树，靠“源树是否脏”分辨不出来）。实测：`m14-qemu-003` 在途时（源树 `03186ab` vs master 补丁集）`check-patch-tree` 2 problem；该任务合入后自动回绿。与 `ISS-462`（`.work/build` 的 `.config` 冲突）同族但现象不同。处置候选：① 接受为在途正常态（在 L1 报告里标注“属在途任务”）；② 门控按“源树 HEAD 是否等于某个分支的补丁集”判定并把归属任务号打出来；③ 任务改用独立 build-root/source 根（根治，成本高）。
+  title: 【P3】在途任务的**共享源树**推进会让 master 上的 `check-patch-tree` 假红：任务分支的 engineer/reviewer
+    在 `.work/source/<组件>` 里构建时把源树 HEAD 推到**分支的补丁集**，而 master 的 `components/<组件>/patches/`
+    还停在上一版 ⇒ assertion ⑨「local commit does not match the patch set」+ ⑥「patched-index
+    blob differs from the source worktree」双红，且 `.git status` 是**干净**的（不是脏树，靠“源树是否脏”分辨不出来）。实测：`m14-qemu-003`
+    在途时（源树 `03186ab` vs master 补丁集）`check-patch-tree` 2 problem；该任务合入后自动回绿。与 `ISS-462`（`.work/build`
+    的 `.config` 冲突）同族但现象不同。处置候选：① 接受为在途正常态（在 L1 报告里标注“属在途任务”）；② 门控按“源树 HEAD 是否等于某个分支的补丁集”判定并把归属任务号打出来；③
+    任务改用独立 build-root/source 根（根治，成本高）。
 - id: ISS-464
   scope:
   - infra
@@ -106,7 +143,10 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】构建期撞工作盘 **ENOSPC**（`m14-qemu-004` 实测）：共享构建树 + 运行期证据目录长期累积（`.work` 95 G，其中 `.work/evidence` 24 G），一次 qemu 增量构建即把盘写满；任务侧自行清理了 **M9–M13 已归档里程碑**的运行期证据约 23 G 才完成构建。处置候选：① `.work/evidence` 按里程碑归档策略自动到期清理（脚本 + 门控）；② 构建前预检 `df`（`make check-disk` 已有，但 `build-*` 未挂前置）；③ 把证据目录默认落到 `/mnt/data` 等大容量盘。
+  title: 【P2】构建期撞工作盘 **ENOSPC**（`m14-qemu-004` 实测）：共享构建树 + 运行期证据目录长期累积（`.work` 95
+    G，其中 `.work/evidence` 24 G），一次 qemu 增量构建即把盘写满；任务侧自行清理了 **M9–M13 已归档里程碑**的运行期证据约
+    23 G 才完成构建。处置候选：① `.work/evidence` 按里程碑归档策略自动到期清理（脚本 + 门控）；② 构建前预检 `df`（`make
+    check-disk` 已有，但 `build-*` 未挂前置）；③ 把证据目录默认落到 `/mnt/data` 等大容量盘。
 - id: ISS-465
   scope:
   - infra
@@ -114,7 +154,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】探针超时后遗留的 **`gem5.opt` 进程 + 巨大 `-D cpu` trace** 把工作盘写满（`m16-gem5-010` 实测，与 `ISS-464` 同夜的第二次 ENOSPC）：超时只杀 driver，`gem5.opt` 子进程继续跑并持续写 trace ⇒ 几分钟内写满盘。处置：① 证据脚本/门控一律加 `EXIT` trap 杀进程组（该任务已就地加）；② 跑批入口统一 `timeout --kill-after` 或 `setsid` + 组杀；③ `-D <flag>` 类调试日志必须配 `--debug-start/--debug-end` 窗口（AGENTS 已有此规则，缺机械门控）。（2026-11-17 追加实测：gem5 跑 `integ042t` 单次 dump **约 7.8 GB**，已停跑清理）
+  title: 【P2】探针超时后遗留的 **`gem5.opt` 进程 + 巨大 `-D cpu` trace** 把工作盘写满（`m16-gem5-010`
+    实测，与 `ISS-464` 同夜的第二次 ENOSPC）：超时只杀 driver，`gem5.opt` 子进程继续跑并持续写 trace ⇒ 几分钟内写满盘。处置：①
+    证据脚本/门控一律加 `EXIT` trap 杀进程组（该任务已就地加）；② 跑批入口统一 `timeout --kill-after` 或 `setsid`
+    + 组杀；③ `-D <flag>` 类调试日志必须配 `--debug-start/--debug-end` 窗口（AGENTS 已有此规则，缺机械门控）。（2026-11-17
+    追加实测：gem5 跑 `integ042t` 单次 dump **约 7.8 GB**，已停跑清理）
 - id: ISS-513
   scope:
   - infra
@@ -122,7 +166,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】`Makefile` 的 `_locked-build-builtins` 前置只有 `manifest-check build-mc`，recipe 却断言 `.work/build/llvm/bin/ld.lld` 存在 ⇒ 冷树上 `make -jN install-host`（其前置含 `build-builtins` 与 `build-lld`，`-jN` 下并发）会先跑 builtins 再报 `ld.lld not found`（`zzx-NF5280` 首次引导实测，`m16-infra-001`）。已在 `bootstrap_node.sh` 里按「先 build-lld 再 build-builtins」显式排序绕开；建议把 `build-lld` 加入该目标前置，或在 recipe 里显式构建。
+  title: 【P3】`Makefile` 的 `_locked-build-builtins` 前置只有 `manifest-check build-mc`，recipe
+    却断言 `.work/build/llvm/bin/ld.lld` 存在 ⇒ 冷树上 `make -jN install-host`（其前置含 `build-builtins`
+    与 `build-lld`，`-jN` 下并发）会先跑 builtins 再报 `ld.lld not found`（`zzx-NF5280` 首次引导实测，`m16-infra-001`）。已在
+    `bootstrap_node.sh` 里按「先 build-lld 再 build-builtins」显式排序绕开；建议把 `build-lld` 加入该目标前置，或在
+    recipe 里显式构建。
 - id: ISS-407
   scope:
   - qemu
@@ -130,7 +178,9 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】**覆盖声明与探针状态不一致**（`m13-qemu-004`）：完成区称「另加 sNaN 在右（ft/fo）」两例，但 reviewer 用探针 dump 证明两例机器状态**完全相同**（`set.w` 是 wyde 部分写、写序可交换），NaN 实际都在左操作数 ⇒ 代码无缺陷，但**覆盖声明不实**、向量 notes 也写成「`ftqcmp(1.0, sNaN)`」。教训：凡声明「左右/先后/边界」的用例，必须由探针 dump 证明两侧状态确实不同，否则只是同一用例跑两遍。
+  title: 【P3】**覆盖声明与探针状态不一致**（`m13-qemu-004`）：完成区称「另加 sNaN 在右（ft/fo）」两例，但 reviewer
+    用探针 dump 证明两例机器状态**完全相同**（`set.w` 是 wyde 部分写、写序可交换），NaN 实际都在左操作数 ⇒ 代码无缺陷，但**覆盖声明不实**、向量
+    notes 也写成「`ftqcmp(1.0, sNaN)`」。教训：凡声明「左右/先后/边界」的用例，必须由探针 dump 证明两侧状态确实不同，否则只是同一用例跑两遍。
 - id: ISS-418
   scope:
   - qemu
@@ -148,7 +198,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】`ld.o ra0`/`rd2ra {ra0}` 未丢弃 `[63:54]` 的 SBZ 位：`SimRISC-00 §2.4` 规定 `ra0 = {SBZ(10),RACNT(6),MRPTR(48)}` 且 `[63:54]` 写无效（读回恒 0）；chipyard `WumingRegFile.writeRa` 合规，QEMU `trans_ld_o_rrii_ra → store_ra(0,val)` 写全 64 位、gem5 RA 写口未掩码（只有 RAS 头更新用 `kRasSbzMask`）。现场：写 `0xFFFF000000000000` 读回原值、期望 `0x003F000000000000`；`m13-testcases-031` 链例点 20 在 QEMU/gem5 红（按 spec 未放宽）。修法：两平台 RA 写口对 `[63:54]` 置 0。
+  title: 【P2】`ld.o ra0`/`rd2ra {ra0}` 未丢弃 `[63:54]` 的 SBZ 位：`SimRISC-00 §2.4` 规定 `ra0
+    = {SBZ(10),RACNT(6),MRPTR(48)}` 且 `[63:54]` 写无效（读回恒 0）；chipyard `WumingRegFile.writeRa`
+    合规，QEMU `trans_ld_o_rrii_ra → store_ra(0,val)` 写全 64 位、gem5 RA 写口未掩码（只有 RAS 头更新用
+    `kRasSbzMask`）。现场：写 `0xFFFF000000000000` 读回原值、期望 `0x003F000000000000`；`m13-testcases-031`
+    链例点 20 在 QEMU/gem5 红（按 spec 未放宽）。修法：两平台 RA 写口对 `[63:54]` 置 0。
 - id: ISS-433
   scope:
   - chipyard
@@ -156,7 +210,8 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】`trap cfx_power` 三平台不一致：QEMU/gem5 进 power 向量、**chipyard 报 ILLI**。`m13-testcases-027` 实测；属 chipyard RTL 与 spec/另两平台的语义分歧，需定位是 RTL 缺实现还是 spec 未明。
+  title: 【P2】`trap cfx_power` 三平台不一致：QEMU/gem5 进 power 向量、**chipyard 报 ILLI**。`m13-testcases-027`
+    实测；属 chipyard RTL 与 spec/另两平台的语义分歧，需定位是 RTL 缺实现还是 spec 未明。
 - id: ISS-448
   scope:
   - chipyard
@@ -165,7 +220,10 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】`WumingDecoder` 的 `rfRows[2]`/`rfRows[3]` 为 `0x7F`，而 `contracts/opcodes.yaml` 同两行为 `0xFF`（`ftsgnj`/`fosgnj` 格）：`m13-chipyard-003` 复核发现，命中的两格在 `WumingDecoder` 里有独立 switch 分支 ⇒ **行为无差异**，属位图与契约的表述不一致。处置：以契约为准核对该两格是否真已定义、统一位图（或反向修正 contracts），并加一条 RTL 位图 ↔ `opcodes.yaml` 的机械对账（`check-gem5-decode` 只对 gem5 侧做过同类对账）。
+  title: 【P3】`WumingDecoder` 的 `rfRows[2]`/`rfRows[3]` 为 `0x7F`，而 `contracts/opcodes.yaml`
+    同两行为 `0xFF`（`ftsgnj`/`fosgnj` 格）：`m13-chipyard-003` 复核发现，命中的两格在 `WumingDecoder`
+    里有独立 switch 分支 ⇒ **行为无差异**，属位图与契约的表述不一致。处置：以契约为准核对该两格是否真已定义、统一位图（或反向修正 contracts），并加一条
+    RTL 位图 ↔ `opcodes.yaml` 的机械对账（`check-gem5-decode` 只对 gem5 侧做过同类对账）。
 - id: ISS-469
   scope:
   - qemu
@@ -174,7 +232,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】QEMU 的 `cfx2rd`/`cfxtrap` 掩码拒绝时 `CFXPERM` 的 `cause_info` 给的是**指令编码**，而 `contract-see §6.1` / `DADAO-12 §4.1` 要求 = **触发指令地址**（与 `excp_cause_ip` 同值）。影响：三平台 `CFXPERM` 的 `cause_info` 不一致（gem5/chipyard 按契约给地址），内核诊断打印的单位会错。来源：`m14-testcases-006` 固件复核时发现（非本任务范围）。处置建议：单立 qemu 任务修 `helper.c` 的拒绝路径 + 补探针（负例断言 `cause_info == excp_cause_ip`）。备注：`m17-idl-020` 实测 gem5 同样给指令编码（原正文称 gem5 正确）；且 2026-11-24 起按扁平位图改造，修法需按 ADR-0062 执行。
+  title: 【P2】QEMU 的 `cfx2rd`/`cfxtrap` 掩码拒绝时 `CFXPERM` 的 `cause_info` 给的是**指令编码**，而
+    `contract-see §6.1` / `DADAO-12 §4.1` 要求 = **触发指令地址**（与 `excp_cause_ip` 同值）。影响：三平台
+    `CFXPERM` 的 `cause_info` 不一致（gem5/chipyard 按契约给地址），内核诊断打印的单位会错。来源：`m14-testcases-006`
+    固件复核时发现（非本任务范围）。处置建议：单立 qemu 任务修 `helper.c` 的拒绝路径 + 补探针（负例断言 `cause_info == excp_cause_ip`）。备注：`m17-idl-020`
+    实测 gem5 同样给指令编码（原正文称 gem5 正确）；且 2026-11-24 起按扁平位图改造，修法需按 ADR-0062 执行。
 - id: ISS-505
   scope:
   - testcases
@@ -183,7 +245,9 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】`m15-infra-009` 完成区记录的 `check-picolibc-tests fast pass=6` 是 `.done` 缓存复用导致的假绿（真实为 18/20 加载期红：安装版 lds 漏 `KEEP(*(.text.start))`，`.text.unlikely.*` 抢段首使 `e_entry` 偏 `+0x40`）。修复已在 `m15-infra-010` 落地；本条只记 009 的证据失实，供台账/复盘引用。
+  title: 【P3】`m15-infra-009` 完成区记录的 `check-picolibc-tests fast pass=6` 是 `.done` 缓存复用导致的假绿（真实为
+    18/20 加载期红：安装版 lds 漏 `KEEP(*(.text.start))`，`.text.unlikely.*` 抢段首使 `e_entry`
+    偏 `+0x40`）。修复已在 `m15-infra-010` 落地；本条只记 009 的证据失实，供台账/复盘引用。
 - id: ISS-506
   scope:
   - picolibc
@@ -191,8 +255,9 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】`m15-infra-010` 修好 `times()` 后，`sysconf(_SC_CLK_TCK)` 仍返回 `SYS_TICKFREQ`（1e9），与 `times()` 的 `CLOCKS_PER_SEC`（1e6）单位不一致（ADR-0058 D2 第 2 条后半未落地）。处置：`sysconf(_SC_CLK_TCK)` 改回 `CLOCKS_PER_SEC`，随下次触碰 picolibc semihost 时修。
-
+  title: 【P3】`m15-infra-010` 修好 `times()` 后，`sysconf(_SC_CLK_TCK)` 仍返回 `SYS_TICKFREQ`（1e9），与
+    `times()` 的 `CLOCKS_PER_SEC`（1e6）单位不一致（ADR-0058 D2 第 2 条后半未落地）。处置：`sysconf(_SC_CLK_TCK)`
+    改回 `CLOCKS_PER_SEC`，随下次触碰 picolibc semihost 时修。
 - id: ISS-425
   scope:
   - llvm
@@ -200,10 +265,8 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】LLVM DADAO **CodeGen 侧** `DADAORegisterInfo.cpp` 仍以 `DADAO::RBSP`（= SP）作 RA 寄存器，与 MC 侧（`ra63`，DWARF 255）不一致；当前无消费者（grep 证实），但形态上是同一口径两处真源。建议后续统一并补断言。
-
-
-
+  title: 【P2】LLVM DADAO **CodeGen 侧** `DADAORegisterInfo.cpp` 仍以 `DADAO::RBSP`（= SP）作
+    RA 寄存器，与 MC 侧（`ra63`，DWARF 255）不一致；当前无消费者（grep 证实），但形态上是同一口径两处真源。建议后续统一并补断言。
 - id: ISS-left-001
   scope:
   - infra
@@ -212,8 +275,9 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】`tools/gem5/check_converge.py` 的 `PASS_BASELINE` 已过期（改前即红）：改前源码树实测 b1=2196 / b6=1414 / b7=2960，表内 2156/1384/2955；b5 因 `m16-gem5-027` 新增环形断言 1292→1316。该脚本未挂 Makefile 门控，属潜伏红。处置：现场重算七项基线后重冻（复核给出参考 2196/1160/4318/3696/1316/1414/2960）并更新文件头重冻日期注释。
-
+  title: 【P3】`tools/gem5/check_converge.py` 的 `PASS_BASELINE` 已过期（改前即红）：改前源码树实测 b1=2196
+    / b6=1414 / b7=2960，表内 2156/1384/2955；b5 因 `m16-gem5-027` 新增环形断言 1292→1316。该脚本未挂
+    Makefile 门控，属潜伏红。处置：现场重算七项基线后重冻（复核给出参考 2196/1160/4318/3696/1316/1414/2960）并更新文件头重冻日期注释。
 - id: ISS-left-002
   scope:
   - idl
@@ -222,8 +286,8 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】`idl/docs/trace-format.md` 仍引用全仓不存在的 `check_trace_parity.py`（`m17-idl-024` 复核查出，既有陈旧引用）；同文另有 2026-11-25 的 `249457` 旧记录数（已标日期、非门控值）。处置：随下次 trace 文档维护删/改该引用与旧计数。
-
+  title: 【P3】`idl/docs/trace-format.md` 仍引用全仓不存在的 `check_trace_parity.py`（`m17-idl-024`
+    复核查出，既有陈旧引用）；同文另有 2026-11-25 的 `249457` 旧记录数（已标日期、非门控值）。处置：随下次 trace 文档维护删/改该引用与旧计数。
 - id: ISS-535
   scope:
   - chipyard
@@ -232,28 +296,31 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P4·backlog】`cfx_pmem` 的 PA→SRAM DMA 直读未实现（`m16-testcases-009` 遗留）：D 侧可见性目前用 invalidate/flush 后重填读回观察；直读路径（DMA 主动读 PA 写 SRAM）需另立子用例与 RTL/探针支持。
-
+  title: 【P4·backlog】`cfx_pmem` 的 PA→SRAM DMA 直读未实现（`m16-testcases-009` 遗留）：D 侧可见性目前用
+    invalidate/flush 后重填读回观察；直读路径（DMA 主动读 PA 写 SRAM）需另立子用例与 RTL/探针支持。
 - id: ISS-left-004
   scope:
   - infra
   - linux
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
-  title: 【P2】L1 `check-patch-tree` 52 problem，全部集中在 `linux`（51）与 `musl`（1）两组件：断言⑥「patch 不重现源树」与断言⑨「HEAD diff 与 patch 不一致」；其余组件（qemu/gem5/chipyard/llvm-project/picolibc 等）0 problem。最后一次触碰 `components/linux/patches` 为 `m18-linux-026`（2026-11-27 10:06），与 M17（`idl/`+`tests/`+`.tao/`）变更集不相交。处置：由 linux/musl 侧按 `Process-01` 重导补丁并复跑 `check-patch-tree`。
-
+  status: closed
+  closed_in: M20
+  resolved_by: replay_source.sh 后 check-patch-tree rc=0（linux/musl 漂移已随 M20 合入消除）
+  title: 【P2】L1 `check-patch-tree` 52 problem，全部集中在 `linux`（51）与 `musl`（1）两组件：断言⑥「patch
+    不重现源树」与断言⑨「HEAD diff 与 patch 不一致」；其余组件（qemu/gem5/chipyard/llvm-project/picolibc
+    等）0 problem。最后一次触碰 `components/linux/patches` 为 `m18-linux-026`（2026-11-27 10:06），与
+    M17（`idl/`+`tests/`+`.tao/`）变更集不相交。处置：由 linux/musl 侧按 `Process-01` 重导补丁并复跑 `check-patch-tree`。
 - id: ISS-left-005
   scope:
   - llvm
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
-  title: 【P3】L3 `check-unit-full` / `test-m6` 同一根因红：`diff_ir_lli` structural 报 `tests/unit/llvm/lit/CodeGen/DADAO/stack-protector.ll` 与 `stack-protector-guard-tls.ll` 未归类（include/exclude 皆无）。两文件自 2026-11-14（`m14-llvm-002`）存在，`tests/unit/llvm/ir-lli/manifest.yaml` 最后更新 2026-10-29 ⇒ **收口窗口前既有的基线红**，非 M17 引入。处置：LLVM 侧把两文件按实际价值归入 include 或 exclude。
-
+  status: closed
+  closed_in: M20
+  resolved_by: m20-llvm-007（manifest 两条 no-value-entry）+ m20-testcases-018（值级 20/20）
+  title: 【P3】L3 `check-unit-full` / `test-m6` 同一根因红：`diff_ir_lli` structural 报 `tests/unit/llvm/lit/CodeGen/DADAO/stack-protector.ll`
+    与 `stack-protector-guard-tls.ll` 未归类（include/exclude 皆无）。两文件自 2026-11-14（`m14-llvm-002`）存在，`tests/unit/llvm/ir-lli/manifest.yaml`
+    最后更新 2026-10-29 ⇒ **收口窗口前既有的基线红**，非 M17 引入。处置：LLVM 侧把两文件按实际价值归入 include 或 exclude。
 - id: ISS-left-003
   scope:
   - arch
@@ -262,8 +329,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-m18-003] 【P3】`check_power_rtl.py` 的 argparse 不接受 `run_arch.py --platforms chipyard` 传入的 `--signature-out`/`--mode`，`arch-power-001`/`arch-power-002` 在 host 侧即 rc=2（未进 RTL）。2026-11-27 `m18-chipyard-002/003` 复核时实测；两任务均未改 `run_arch.py`/`check_power_rtl.py`，判基线既有。影响：power 两项无法通过 `run_arch` 聚合跑，只能单跑。处置：二选一——`check_power_rtl.py` 接受并忽略/使用两个参数，或 `run_arch.py` 对 power 探测能力后不传。"
-
+  title: '[原 ISS-m18-003] 【P3】`check_power_rtl.py` 的 argparse 不接受 `run_arch.py --platforms
+    chipyard` 传入的 `--signature-out`/`--mode`，`arch-power-001`/`arch-power-002` 在 host
+    侧即 rc=2（未进 RTL）。2026-11-27 `m18-chipyard-002/003` 复核时实测；两任务均未改 `run_arch.py`/`check_power_rtl.py`，判基线既有。影响：power
+    两项无法通过 `run_arch` 聚合跑，只能单跑。处置：二选一——`check_power_rtl.py` 接受并忽略/使用两个参数，或 `run_arch.py`
+    对 power 探测能力后不传。'
 - id: ISS-left-006
   scope:
   - linux
@@ -271,8 +341,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-m18-007] 【P2】内核无系统调用重启语义：`dadao_user_syscall_post()` 把 `-ERESTARTSYS` 一律改写成 `-EINTR`（`contract-syscall` §9 允许返回 `-errno`），因此被信号打断的 `wait4`/`futex`/`read` 在 musl 侧看不到自动重启，需 libc/harness 自行重试。`m18-linux-006` 的 LTP 子集为此加了一条 harness 级 `TEST_ADAPT`（`safe_waitpid` EINTR 重试），但该缺口此前无 ISS 记录。影响：LTP/kselftest 中依赖 `SA_RESTART` 的用例会出现非内核错误的 EINTR；用户态需永久自行重试。复评条件：若后续引入内核侧重启（或 contract-syscall 明确要求重启），删除该 TEST_ADAPT 并回退其注释。`m18-linux-006` 已按「接受适配 + 登记缺口」处置。"
-
+  title: '[原 ISS-m18-007] 【P2】内核无系统调用重启语义：`dadao_user_syscall_post()` 把 `-ERESTARTSYS`
+    一律改写成 `-EINTR`（`contract-syscall` §9 允许返回 `-errno`），因此被信号打断的 `wait4`/`futex`/`read`
+    在 musl 侧看不到自动重启，需 libc/harness 自行重试。`m18-linux-006` 的 LTP 子集为此加了一条 harness 级 `TEST_ADAPT`（`safe_waitpid`
+    EINTR 重试），但该缺口此前无 ISS 记录。影响：LTP/kselftest 中依赖 `SA_RESTART` 的用例会出现非内核错误的 EINTR；用户态需永久自行重试。复评条件：若后续引入内核侧重启（或
+    contract-syscall 明确要求重启），删除该 TEST_ADAPT 并回退其注释。`m18-linux-006` 已按「接受适配 + 登记缺口」处置。'
 - id: ISS-left-007
   scope:
   - infra
@@ -280,8 +353,12 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-m18-010] 【P3】`tools/infra/fetch.py` 没有 `--component`，只能整取全部 enabled 组件；一旦某个组件源树是「存在但不是 git worktree」的残留（实测：`m18-linux-007` worktree 的 `.work/source/qemu` 只剩 K5 遗留的 `linux-user/riscv/syscall.tbl`、无 `.git`），`make fetch` 直接 raise 退出，单个 linux 组件的源树重建被整仓状态阻塞。当前处置是手工复刻 `sync_component`（clone 本地 `.cache` + `checkout --detach` pinned base），可复现但不在工具里。建议：给 `fetch.py` 加 `--component`（可重复），并对「目标存在但非 git worktree」给出明确的重建/`--force` 选项。"
-
+  title: '[原 ISS-m18-010] 【P3】`tools/infra/fetch.py` 没有 `--component`，只能整取全部 enabled
+    组件；一旦某个组件源树是「存在但不是 git worktree」的残留（实测：`m18-linux-007` worktree 的 `.work/source/qemu`
+    只剩 K5 遗留的 `linux-user/riscv/syscall.tbl`、无 `.git`），`make fetch` 直接 raise 退出，单个
+    linux 组件的源树重建被整仓状态阻塞。当前处置是手工复刻 `sync_component`（clone 本地 `.cache` + `checkout
+    --detach` pinned base），可复现但不在工具里。建议：给 `fetch.py` 加 `--component`（可重复），并对「目标存在但非
+    git worktree」给出明确的重建/`--force` 选项。'
 - id: ISS-left-008
   scope:
   - infra
@@ -289,8 +366,12 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-m18-013] 【P3】`check_patch_tree.py` 只验「补丁 ↔ 源树一致」，不验「源树本身正确」：`m18-linux-016` 重导 gem5 补丁时，`.work/source/gem5` 自身缺 `} // namespace gem5` 闭合行，`make_patch.py gem5` 如实导出了缺行补丁，而 `check-patch-tree` **rc=0**（补丁与坏源树一致）⇒ 括号 544:543 不平衡被漏过，靠 architect 的提交前 diff 才抓到。影响：任何会话重导补丁都可能把「源树本来就坏」的尾巴固化进补丁；这类错误在编译前不可见。建议：`check_patch_tree` 对每个导出补丁加廉价自检——① C/C++ 类补丁的文件尾完整性（与上一版补丁 tail 比对或括号平衡）；② 新增文件的 namespace/brace 平衡；③ 补丁 `index` blob 与源树 `git hash-object` 一致（`check-index-blobs` 已覆盖部分）。"
-
+  title: '[原 ISS-m18-013] 【P3】`check_patch_tree.py` 只验「补丁 ↔ 源树一致」，不验「源树本身正确」：`m18-linux-016`
+    重导 gem5 补丁时，`.work/source/gem5` 自身缺 `} // namespace gem5` 闭合行，`make_patch.py gem5`
+    如实导出了缺行补丁，而 `check-patch-tree` **rc=0**（补丁与坏源树一致）⇒ 括号 544:543 不平衡被漏过，靠 architect
+    的提交前 diff 才抓到。影响：任何会话重导补丁都可能把「源树本来就坏」的尾巴固化进补丁；这类错误在编译前不可见。建议：`check_patch_tree`
+    对每个导出补丁加廉价自检——① C/C++ 类补丁的文件尾完整性（与上一版补丁 tail 比对或括号平衡）；② 新增文件的 namespace/brace
+    平衡；③ 补丁 `index` blob 与源树 `git hash-object` 一致（`check-index-blobs` 已覆盖部分）。'
 - id: ISS-left-009
   scope:
   - linux
@@ -298,8 +379,12 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-m18-015] 【P3】`handle_softirqs` `die=0xe4`（`PTWMEM`，坏指针取数）的 `pf-va=0x0` 变体：`m18-linux-029` 修后 `--soak 300 --soak-strict` 轮1 出现 1/300（`soak boot 94: RED (die=0xe4,pf-va=0x0,rc=228,no-exit-row,no probe-cases-done,no-irq-row, kind=other)`），与 `ISS-m18-006` 记录的 `pf-va=0x10`/`0x204002130f4` 同 `die 0xe4` cause、坏指针不同；另 1 例 `pf-va=0x10` 归 006。该启 console 未归档（轮1 落共享 scratch 被并发会话覆盖），仅存分类行；`m18-linux-029` 起逐启 console 已归档进运行期证据目录。复现时抓 `ip`/`rb4`/`va` 与 `handle_softirqs` 的 percpu 基址，归后续任务。"
-
+  title: '[原 ISS-m18-015] 【P3】`handle_softirqs` `die=0xe4`（`PTWMEM`，坏指针取数）的 `pf-va=0x0`
+    变体：`m18-linux-029` 修后 `--soak 300 --soak-strict` 轮1 出现 1/300（`soak boot 94: RED
+    (die=0xe4,pf-va=0x0,rc=228,no-exit-row,no probe-cases-done,no-irq-row, kind=other)`），与
+    `ISS-m18-006` 记录的 `pf-va=0x10`/`0x204002130f4` 同 `die 0xe4` cause、坏指针不同；另 1 例
+    `pf-va=0x10` 归 006。该启 console 未归档（轮1 落共享 scratch 被并发会话覆盖），仅存分类行；`m18-linux-029`
+    起逐启 console 已归档进运行期证据目录。复现时抓 `ip`/`rb4`/`va` 与 `handle_softirqs` 的 percpu 基址，归后续任务。'
 - id: ISS-left-010
   scope:
   - infra
@@ -307,8 +392,10 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-m18-002] 【P3】`issues-*.yaml` 删掉一条 open 条目不会触发任何常驻门控（`m18-infra-004` 船后补验实测：删一条 open 分册条目，`check_issues`/`check-knowledge-refs`/`check-milestones-fresh` 全 rc=0）。`check_issues` 只校验形状/重复/文件-里程碑一致与计数行，无「条目总数/各册 open 数」基线。处置：在 `check_issues` 增总条数与分册计数期望（或 `issues.yaml` 侧加 `--expect` 计数文件），删除/迁移条目必须同步计数；由后续 infra 任务承接。"
-
+  title: '[原 ISS-m18-002] 【P3】`issues-*.yaml` 删掉一条 open 条目不会触发任何常驻门控（`m18-infra-004`
+    船后补验实测：删一条 open 分册条目，`check_issues`/`check-knowledge-refs`/`check-milestones-fresh`
+    全 rc=0）。`check_issues` 只校验形状/重复/文件-里程碑一致与计数行，无「条目总数/各册 open 数」基线。处置：在 `check_issues`
+    增总条数与分册计数期望（或 `issues.yaml` 侧加 `--expect` 计数文件），删除/迁移条目必须同步计数；由后续 infra 任务承接。'
 - id: ISS-left-011
   scope:
   - linux
@@ -317,8 +404,16 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-444] 【P3】K1 门控的「阶段顺序」证据是**间接**的：共享 BootROM 固件的 power/hmon/smon **不打印任何东西**，而 K1 任务禁 `-d` 逐指令日志，故 `check-linux-k1` 只能用「镜像索引表（hmon<smon 各 1 条）+ 各阶段唯一产物」（boot info 15 字段 = hmon；`ptw_enable`/传入 PTBR/预建表 1 超页/`rb16+rb17` = smon）证明**三阶段都跑过**，**不能直接观测三阶段的相对顺序**（`m14-linux-005` 复核 §4 判定：够用但非直接观测、不阻断）。处置：给共享固件三阶段各加 1 行 semihosting 标记（改 `tests/shared/bootrom/**`，同时影响 `check-linux-k0` 与 `k0_boot_probe`），另立任务；补强后门控改为直接断言顺序。**m18-linux-008 复核（未落地，待另立任务）**：① 该任务硬约束的 `tests/shared/bootrom/**` **不存在**，共享固件实际在 `tests/ee-vast/{power,hmon_k0_vast,smon_k0_vast}.S`，BootROM 构建器在 `tools/qemu/k0_boot_probe.py`（`build_firmware()` 现无 power 阶段 defsym 入口，需新增 `power_defs`）；② `check-linux-k0` **不启动 QEMU**，K0 侧只能对 BootROM 镜像做静态断言（三阶段标记字符串各在自己的窗口内），运行期顺序只能由 `check-linux-k1` 判；③ 交叉影响：chipyard 侧同源 `power_vast.S`（`POWER_RTL_BODY=1`）与签入的 bootrom hex 必须逐字节不变 ⇒ 标记须用 `--defsym`（默认 0）门控，仅 K0/K1 打开。"
-
+  title: '[原 ISS-444] 【P3】K1 门控的「阶段顺序」证据是**间接**的：共享 BootROM 固件的 power/hmon/smon **不打印任何东西**，而
+    K1 任务禁 `-d` 逐指令日志，故 `check-linux-k1` 只能用「镜像索引表（hmon<smon 各 1 条）+ 各阶段唯一产物」（boot
+    info 15 字段 = hmon；`ptw_enable`/传入 PTBR/预建表 1 超页/`rb16+rb17` = smon）证明**三阶段都跑过**，**不能直接观测三阶段的相对顺序**（`m14-linux-005`
+    复核 §4 判定：够用但非直接观测、不阻断）。处置：给共享固件三阶段各加 1 行 semihosting 标记（改 `tests/shared/bootrom/**`，同时影响
+    `check-linux-k0` 与 `k0_boot_probe`），另立任务；补强后门控改为直接断言顺序。**m18-linux-008 复核（未落地，待另立任务）**：①
+    该任务硬约束的 `tests/shared/bootrom/**` **不存在**，共享固件实际在 `tests/ee-vast/{power,hmon_k0_vast,smon_k0_vast}.S`，BootROM
+    构建器在 `tools/qemu/k0_boot_probe.py`（`build_firmware()` 现无 power 阶段 defsym 入口，需新增
+    `power_defs`）；② `check-linux-k0` **不启动 QEMU**，K0 侧只能对 BootROM 镜像做静态断言（三阶段标记字符串各在自己的窗口内），运行期顺序只能由
+    `check-linux-k1` 判；③ 交叉影响：chipyard 侧同源 `power_vast.S`（`POWER_RTL_BODY=1`）与签入的
+    bootrom hex 必须逐字节不变 ⇒ 标记须用 `--defsym`（默认 0）门控，仅 K0/K1 打开。'
 - id: ISS-left-012
   scope:
   - linux
@@ -326,8 +421,15 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: '[原 ISS-488] 【P3】`m14-linux-028` 复核的三条非阻断 finding：R1 `TASK_UNMAPPED_BASE` 页对齐这半个修复无断言覆盖（A2 用 `mm_alloc()` 的 mm、不经 exec，只覆盖 `mmap_min_addr` 那半）⇒ 应补「exec 后 `mm->mmap_base` 页对齐」断言；R2 完成区遗留①「18 条 musl」计数/归属不准（实为 musl 8 + 其它 11），且全局 `check-patch-tree` rc=1 属在途/基线；R3 证据脚本的补丁树判据只 grep `linux: assertion`、不打印问题总数 ⇒ 补一行现场统计。处置：随下次触碰这些门控/任务书时修。**m18-linux-008 处置（2026-11-24）**：R3 已落地（证据脚本从 `check_patch_tree.py` 的输出**现场派生**问题总数与逐组件归属，并校验 `total == Σrows`、`rc==0 ⇔ total==0`，另给「一致/不一致」两路解析自检）；R2 的计数口径同源（不再手写组件归属）；**R1 未落地**：`exec` 后 `mm->mmap_base` 在用户态不可观测（本端口走 `CONFIG_MMU && !HAVE_ARCH_PICK_MMAP_LAYOUT` 的 legazy 布局，`unmapped_area()` 的上取整把 mmap_base 的非对齐掩盖掉），只能由内核侧探针打印（`components/linux` 的 `k5_pagesz_selftest`），而本任务禁改组件补丁 ⇒ 待另立任务。'
-
+  title: '[原 ISS-488] 【P3】`m14-linux-028` 复核的三条非阻断 finding：R1 `TASK_UNMAPPED_BASE`
+    页对齐这半个修复无断言覆盖（A2 用 `mm_alloc()` 的 mm、不经 exec，只覆盖 `mmap_min_addr` 那半）⇒ 应补「exec
+    后 `mm->mmap_base` 页对齐」断言；R2 完成区遗留①「18 条 musl」计数/归属不准（实为 musl 8 + 其它 11），且全局 `check-patch-tree`
+    rc=1 属在途/基线；R3 证据脚本的补丁树判据只 grep `linux: assertion`、不打印问题总数 ⇒ 补一行现场统计。处置：随下次触碰这些门控/任务书时修。**m18-linux-008
+    处置（2026-11-24）**：R3 已落地（证据脚本从 `check_patch_tree.py` 的输出**现场派生**问题总数与逐组件归属，并校验
+    `total == Σrows`、`rc==0 ⇔ total==0`，另给「一致/不一致」两路解析自检）；R2 的计数口径同源（不再手写组件归属）；**R1
+    未落地**：`exec` 后 `mm->mmap_base` 在用户态不可观测（本端口走 `CONFIG_MMU && !HAVE_ARCH_PICK_MMAP_LAYOUT`
+    的 legazy 布局，`unmapped_area()` 的上取整把 mmap_base 的非对齐掩盖掉），只能由内核侧探针打印（`components/linux`
+    的 `k5_pagesz_selftest`），而本任务禁改组件补丁 ⇒ 待另立任务。'
 - id: ISS-left-014
   scope:
   - spec
@@ -337,8 +439,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-530] 【P3】`m18-spec-005`（ADR-0061 R2）收尾后仍存在的活文档残留：① `spec/SimRISC-11 §3.1` 的 `escape_ciii_cfx` IDL 块由 `idl/SimRISC-11.idl` 渲染（禁手改），仍按「cg9 有效帧 + 返回」建模，须随 `m18-idl-002` 改语义源并重渲染（同笔更新 `idl/data/exec_anchor.toml` 与 `idl/.manifests.toml`，避免只改锁造成假绿）；② `docs/DDLN/C-资源管理` DD-C008 L9/L47、DD-C009 L66 仍写「低编号 cfx 优先」「两层掩码」，本任务白名单未列；③ `DADAO-12`/`DADAO-22`/`Kaiwu`/`IDL-ISA` 变更记录内旧模型条目按「历史记录不改」保留，另需 architect 决定是否补一条互斥说明。"
-
+  title: '[原 ISS-530] 【P3】`m18-spec-005`（ADR-0061 R2）收尾后仍存在的活文档残留：① `spec/SimRISC-11
+    §3.1` 的 `escape_ciii_cfx` IDL 块由 `idl/SimRISC-11.idl` 渲染（禁手改），仍按「cg9 有效帧 + 返回」建模，须随
+    `m18-idl-002` 改语义源并重渲染（同笔更新 `idl/data/exec_anchor.toml` 与 `idl/.manifests.toml`，避免只改锁造成假绿）；②
+    `docs/DDLN/C-资源管理` DD-C008 L9/L47、DD-C009 L66 仍写「低编号 cfx 优先」「两层掩码」，本任务白名单未列；③
+    `DADAO-12`/`DADAO-22`/`Kaiwu`/`IDL-ISA` 变更记录内旧模型条目按「历史记录不改」保留，另需 architect 决定是否补一条互斥说明。'
 - id: ISS-left-015
   scope:
   - qemu
@@ -347,8 +452,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: '[原 ISS-536] 【P2】**回归**：`check-tset-libc-smoke` 单例 `regression/pthread_cond_wait-cancel_ignored` 稳定红——`exit=1 … did not act on cancellation`；`TESTCASES-104t` 基线记为 `qemu_status: pass, exit=0`。复现：`m18-qemu-001` 3/3 + reviewer 独立 1 次 + 换修前 `a_cas` 的 musl 同样红（共 5 次）；`qemu-dadao` md5 前后同为 `7dcf3811`、本任务未改 QEMU 补丁 ⇒ 非窄 CAS / 非本任务引入。待定位归属（QEMU 取消/信号路径 vs musl 侧 vs 测试自身），定位后修并补可达 FAIL。'
-
+  title: '[原 ISS-536] 【P2】**回归**：`check-tset-libc-smoke` 单例 `regression/pthread_cond_wait-cancel_ignored`
+    稳定红——`exit=1 … did not act on cancellation`；`TESTCASES-104t` 基线记为 `qemu_status:
+    pass, exit=0`。复现：`m18-qemu-001` 3/3 + reviewer 独立 1 次 + 换修前 `a_cas` 的 musl 同样红（共
+    5 次）；`qemu-dadao` md5 前后同为 `7dcf3811`、本任务未改 QEMU 补丁 ⇒ 非窄 CAS / 非本任务引入。待定位归属（QEMU
+    取消/信号路径 vs musl 侧 vs 测试自身），定位后修并补可达 FAIL。'
 - id: ISS-left-016
   scope:
   - linux
@@ -357,8 +465,10 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-538] 【P2】`run_suite.py` 跑内核套件时**不取写者锁**：内核写者（如 `m18-linux-023` 重放/重建共享 `.work/source/linux`）与套件跑批可并发 ⇒ 跑批落在半改写内核上产生**假红**（`m18-linux-006` 实测：`cause=CFXMEM(0x10000000000002)`、随机 `die 0xe1/0xec`、`MALIGN`）。临时绕行 = 私人重放树 + `DADAO_LINUX_SOURCE`/`DADAO_LINUX_BUILD` 覆盖。建议：`run_suite.py` 进入与 `gate.lock`/writer 登记一致的互斥，或在检测到源树有写者时拒绝启动。"
-
+  title: '[原 ISS-538] 【P2】`run_suite.py` 跑内核套件时**不取写者锁**：内核写者（如 `m18-linux-023` 重放/重建共享
+    `.work/source/linux`）与套件跑批可并发 ⇒ 跑批落在半改写内核上产生**假红**（`m18-linux-006` 实测：`cause=CFXMEM(0x10000000000002)`、随机
+    `die 0xe1/0xec`、`MALIGN`）。临时绕行 = 私人重放树 + `DADAO_LINUX_SOURCE`/`DADAO_LINUX_BUILD`
+    覆盖。建议：`run_suite.py` 进入与 `gate.lock`/writer 登记一致的互斥，或在检测到源树有写者时拒绝启动。'
 - id: ISS-left-017
   scope:
   - infra
@@ -367,8 +477,13 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: '[原 ISS-427] 【P2】节点组件树（`.work/source/<name>`）的 `dadao: <name> patch series` 提交会随主控机补丁集演进而**无法重放**：`apply_series --component <name>` 报 `HEAD is neither base nor base+1 matching the patch set; refusing`（实测 server207 的 qemu `cd44d5f`，主控机 `e916acb`）。`sync_node_repo.sh` 只同步仓库、不重置 `.work/source`。可复现处置：节点 `git -C .work/source/<name> fetch origin && git checkout -f <base>`，再 `apply_series --component <name>` 重放。建议在 `sync_node_repo.sh` 加一个 `--reset-components` 选项（按 `components.lock.toml` 的 base 重置，需重建），或至少在文档里固化该处置。'
-
+  title: '[原 ISS-427] 【P2】节点组件树（`.work/source/<name>`）的 `dadao: <name> patch series`
+    提交会随主控机补丁集演进而**无法重放**：`apply_series --component <name>` 报 `HEAD is neither base
+    nor base+1 matching the patch set; refusing`（实测 server207 的 qemu `cd44d5f`，主控机
+    `e916acb`）。`sync_node_repo.sh` 只同步仓库、不重置 `.work/source`。可复现处置：节点 `git -C .work/source/<name>
+    fetch origin && git checkout -f <base>`，再 `apply_series --component <name>` 重放。建议在
+    `sync_node_repo.sh` 加一个 `--reset-components` 选项（按 `components.lock.toml` 的 base
+    重置，需重建），或至少在文档里固化该处置。'
 - id: ISS-left-018
   scope:
   - qemu
@@ -377,8 +492,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-428] 【P2】节点（server207）上 `tools/qemu/k0_boot_probe.py` 复跑失败（`main` 段 guest exit 1、`-d cpu` dump 0 字节、`rd*` 全 -1），主控机同源同探针 101/101 全绿。节点二进制含 K1 新串（`strings | grep -c ELF-VA-TO-PA` = 1），说明补丁在；差异点在运行期（疑 `bootrom-image`+`-kernel` 路径在节点触发 loader 拒绝后 exit 1，或 semihosting 退出未被接管）。影响：M14 K1 的节点侧验证与后续节点三平台对比暂不可信。需在节点侧抓 stderr 与 QEMU 退出路径定位（探针正例目前丢弃 stderr）。"
-
+  title: '[原 ISS-428] 【P2】节点（server207）上 `tools/qemu/k0_boot_probe.py` 复跑失败（`main`
+    段 guest exit 1、`-d cpu` dump 0 字节、`rd*` 全 -1），主控机同源同探针 101/101 全绿。节点二进制含 K1 新串（`strings
+    | grep -c ELF-VA-TO-PA` = 1），说明补丁在；差异点在运行期（疑 `bootrom-image`+`-kernel` 路径在节点触发
+    loader 拒绝后 exit 1，或 semihosting 退出未被接管）。影响：M14 K1 的节点侧验证与后续节点三平台对比暂不可信。需在节点侧抓
+    stderr 与 QEMU 退出路径定位（探针正例目前丢弃 stderr）。'
 - id: ISS-left-019
   scope:
   - infra
@@ -387,8 +505,12 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-456] 【P2】证据脚本按**脚本自身路径**推仓库根，在任务 worktree 里会经 `.work` 软链解析到**主工作树**，从而把产物误写进 `master`：`m14-linux-008` 的 `run.sh` 初版实测误写 6 个文件（已按 HEAD blob 逐文件复原、`git status` 干净、md5 与 HEAD 一致）。与 `ISS-389`（worktree `.work` 未软链导致从零编）是同一软链机制的两个反向踩坑。处置：证据脚本一律**按 cwd 推仓库根**（`git rev-parse --show-toplevel`）并在解析结果等于 `master` 工作树时**拒绝运行**；或把该约束写进 engineer/reviewer 的「一键证据脚本」规范并加一条自检。（2026-11-17 复发：`m16-gem5-010` 复核以证据目录为 cwd ⇒ `make_patch` 写脏主工作树 6 个 patch，已 `cp`+md5 还原）"
-
+  title: '[原 ISS-456] 【P2】证据脚本按**脚本自身路径**推仓库根，在任务 worktree 里会经 `.work` 软链解析到**主工作树**，从而把产物误写进
+    `master`：`m14-linux-008` 的 `run.sh` 初版实测误写 6 个文件（已按 HEAD blob 逐文件复原、`git status`
+    干净、md5 与 HEAD 一致）。与 `ISS-389`（worktree `.work` 未软链导致从零编）是同一软链机制的两个反向踩坑。处置：证据脚本一律**按
+    cwd 推仓库根**（`git rev-parse --show-toplevel`）并在解析结果等于 `master` 工作树时**拒绝运行**；或把该约束写进
+    engineer/reviewer 的「一键证据脚本」规范并加一条自检。（2026-11-17 复发：`m16-gem5-010` 复核以证据目录为 cwd
+    ⇒ `make_patch` 写脏主工作树 6 个 patch，已 `cp`+md5 还原）'
 - id: ISS-left-020
   scope:
   - linux
@@ -396,8 +518,14 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-m18-004] 【P3】`m18-linux-025` 2000 启样本中 1 次极早停摆（`--soak-strict` 计数 1/2000，窗口签名仍 0/2000）：console 停在 `workingset（timestamp_bits）…` 之后、`M45 selftest begin` 之前，`rc=124`，与用户态异步返回窗口（`ISS-m18-001` 已修）签名不同；同一镜像复跑未复现（025 验收累计样本 ≥6000 启 0 红；原「2048 启」无存档，按累计口径登记），故按 ≤1/2000 区间登记。复现条件未知（load≈5–8、`/tmp` 85% 时段）；下次复现须抓 QEMU monitor `info registers` 与 `cfx_smon/hart` 快照，归后续任务。**m18-linux-029 修后 soak 轮1 另见 1 例同形**：`soak boot 100 → RED (rc=124,no-exit-row,no probe-cases-done,no-irq-row, kind=iss)`；该启 console 未归档（轮1 落共享 scratch 被并发会话覆盖），故仅按本 issue 先例登记为**同形未证实**，不作归因；029 起逐启 console 已归档进运行期证据目录。"
-
+  title: '[原 ISS-m18-004] 【P3】`m18-linux-025` 2000 启样本中 1 次极早停摆（`--soak-strict` 计数
+    1/2000，窗口签名仍 0/2000）：console 停在 `workingset（timestamp_bits）…` 之后、`M45 selftest
+    begin` 之前，`rc=124`，与用户态异步返回窗口（`ISS-m18-001` 已修）签名不同；同一镜像复跑未复现（025 验收累计样本 ≥6000
+    启 0 红；原「2048 启」无存档，按累计口径登记），故按 ≤1/2000 区间登记。复现条件未知（load≈5–8、`/tmp` 85% 时段）；下次复现须抓
+    QEMU monitor `info registers` 与 `cfx_smon/hart` 快照，归后续任务。**m18-linux-029 修后 soak
+    轮1 另见 1 例同形**：`soak boot 100 → RED (rc=124,no-exit-row,no probe-cases-done,no-irq-row,
+    kind=iss)`；该启 console 未归档（轮1 落共享 scratch 被并发会话覆盖），故仅按本 issue 先例登记为**同形未证实**，不作归因；029
+    起逐启 console 已归档进运行期证据目录。'
 - id: ISS-left-021
   scope:
   - linux
@@ -405,8 +533,10 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-m18-005] 【P3】`m18-linux-025` 全量 `run.sh` 中随机 case 的 `HOST_TIMEOUT`（已见 mm-pfnmap / mm-map-populate / futex-wait-timeout，用例名随机、形状一致；guest 无 `SUITE DONE`、`rc=None`、宿主 idle 120 s 才杀）。频率约每 2 次全量 1 次。未改判据/未重试；复现时须抓 QEMU monitor `info registers`、`cfx_smon cg15 rc3`、`cg16 rc17` 与 `dadao_ticks`，归后续任务。"
-
+  title: '[原 ISS-m18-005] 【P3】`m18-linux-025` 全量 `run.sh` 中随机 case 的 `HOST_TIMEOUT`（已见
+    mm-pfnmap / mm-map-populate / futex-wait-timeout，用例名随机、形状一致；guest 无 `SUITE DONE`、`rc=None`、宿主
+    idle 120 s 才杀）。频率约每 2 次全量 1 次。未改判据/未重试；复现时须抓 QEMU monitor `info registers`、`cfx_smon
+    cg15 rc3`、`cg16 rc17` 与 `dadao_ticks`，归后续任务。'
 - id: ISS-left-022
   scope:
   - linux
@@ -414,8 +544,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "[原 ISS-m18-006] 【P3】`handle_softirqs` 内 `die=0xe4`/`pf-va=0x10`（`PTWMEM`，坏指针取数）仍是 `ISS-m18-001` 的独立签名：`m18-linux-025` 的注入回绿样本（200 启、32 并发）出现 1 次，`--soak-strict` 只判静默自旋后按 1/200 单独计数；修前 024/026 已登记同签名（`va=0x10`/`0x204002130f4`），本任务未改该路径。复现时抓 `ip`/`rb4`/`va` 与 `handle_softirqs` 的 percpu 基址，归后续任务。**m18-linux-029 修后 soak 轮1 另见 `pf-va=0x0` 变体 1/300**（`soak boot 94`，同 `die=0xe4` cause、不同坏指针），单列 `ISS-m18-015`。"
-
+  title: '[原 ISS-m18-006] 【P3】`handle_softirqs` 内 `die=0xe4`/`pf-va=0x10`（`PTWMEM`，坏指针取数）仍是
+    `ISS-m18-001` 的独立签名：`m18-linux-025` 的注入回绿样本（200 启、32 并发）出现 1 次，`--soak-strict`
+    只判静默自旋后按 1/200 单独计数；修前 024/026 已登记同签名（`va=0x10`/`0x204002130f4`），本任务未改该路径。复现时抓
+    `ip`/`rb4`/`va` 与 `handle_softirqs` 的 percpu 基址，归后续任务。**m18-linux-029 修后 soak
+    轮1 另见 `pf-va=0x0` 变体 1/300**（`soak boot 94`，同 `die=0xe4` cause、不同坏指针），单列 `ISS-m18-015`。'
 - id: ISS-left-023
   scope:
   - infra
@@ -425,8 +558,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "【P2】共享 musl 静态产物在补丁集重放后未重建时无门控发现：`m18-integ-001` 在 master 上跑 kselftest 两次，`futex-wait-timeout` 稳定 FAIL rc=1（`not ok 1 futex_waitv monotonic returned 22`）；根因是 `.work/source/musl/lib/{libc.a,crt1.o}` 构建于 2026-11-24 11:13，早于 `m18-linux-016`（11-28 04:14 合入的 `__dadao_argmask` 449=0x09），`syscall()` 仍把全部实参放 RD 组 ⇒ 内核读 `nr_futexes=0` 返 EINVAL。私有重放 + `make build-musl`（14:34 重建）后同一 master 两轮 14/14 与 8/8 全绿。建议：给静态 libc.a/crt1.o 加「补丁集/源树摘要」戳，由既有 `check-musl-freshness`（或套件跑批入口）校验，落后即红而不是静默用旧库；并在合并动作的组件补丁重放清单里强制重建。"
-
+  title: 【P2】共享 musl 静态产物在补丁集重放后未重建时无门控发现：`m18-integ-001` 在 master 上跑 kselftest 两次，`futex-wait-timeout`
+    稳定 FAIL rc=1（`not ok 1 futex_waitv monotonic returned 22`）；根因是 `.work/source/musl/lib/{libc.a,crt1.o}`
+    构建于 2026-11-24 11:13，早于 `m18-linux-016`（11-28 04:14 合入的 `__dadao_argmask` 449=0x09），`syscall()`
+    仍把全部实参放 RD 组 ⇒ 内核读 `nr_futexes=0` 返 EINVAL。私有重放 + `make build-musl`（14:34 重建）后同一
+    master 两轮 14/14 与 8/8 全绿。建议：给静态 libc.a/crt1.o 加「补丁集/源树摘要」戳，由既有 `check-musl-freshness`（或套件跑批入口）校验，落后即红而不是静默用旧库；并在合并动作的组件补丁重放清单里强制重建。
 - id: ISS-left-024
   scope:
   - linux
@@ -435,19 +571,26 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "【P3】`check-linux-k6` 不派生 `CONFIG_INITRAMFS_SOURCE`：它重建 K6 initramfs 后只应用 `CONFIG_PINS + CONFIG_DADAO_K6_SHELL=y`，镜像选择依赖构建树里的环境值；若 `.config` 仍指向别的 cpio（实测：切成 `/proc` 探针镜像后），门控会静默启动**错误的 /init**，表现为 4 条 S/C/E 失败（启动行/提示符/exit 缺失）而镜像与 busybox 检查全 PASS，误导性强。建议：K6 门控在 build_kernel 里显式 `apply_config_lines(CONFIG_INITRAMFS_SOURCE=linux_initramfs_dir()/initramfs.cpio)`，与 `run_suite.restore_default_initramfs()` 同口径。"
-
+  title: 【P3】`check-linux-k6` 不派生 `CONFIG_INITRAMFS_SOURCE`：它重建 K6 initramfs 后只应用
+    `CONFIG_PINS + CONFIG_DADAO_K6_SHELL=y`，镜像选择依赖构建树里的环境值；若 `.config` 仍指向别的 cpio（实测：切成
+    `/proc` 探针镜像后），门控会静默启动**错误的 /init**，表现为 4 条 S/C/E 失败（启动行/提示符/exit 缺失）而镜像与 busybox
+    检查全 PASS，误导性强。建议：K6 门控在 build_kernel 里显式 `apply_config_lines(CONFIG_INITRAMFS_SOURCE=linux_initramfs_dir()/initramfs.cpio)`，与
+    `run_suite.restore_default_initramfs()` 同口径。
 - id: ISS-left-025
   scope:
   - chipyard
   - testcases
   - llvm
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
-  title: "【P2·跨册】`m19-chipyard-004`（2026-11-28 09:10 合入）的 Tiny 新几何 BootROM 使 4 个 `DADAO-E2E` lit 用例超时（`smoke_add/arith/fp/jump`，exit 124，30 s 无 guest 输出）：`build_tiny_bootrom.py` 现产出 8192 B、hmon@0x0800、table@0x1f00（基线 2026-11-27 为 65536 B、hmon@0x2000、table@0xe000）。`m18-integ-001` 在 master 内容上跑 L3，`check-unit-full` 的 lit 从基线 186/186 变为 183/187（4 红）。以共享安装 qemu（`c5a46ef7`）与自建 qemu（`dab08747`）对同一 raw/bootrom 均 30 s 超时 ⇒ 不是 QEMU 差异，归属 m19 侧的 BootROM/lit 载体同步。复评条件：m19 更新 E2E 载体/加载地址或恢复兼容布局后，`make check-unit-full` 的 lit 回 186+/186+。"
-
+  status: closed
+  closed_in: M20
+  resolved_by: m20-llvm-006（4 例 E2E smoke 迁新几何，check-lit 188/188）
+  title: 【P2·跨册】`m19-chipyard-004`（2026-11-28 09:10 合入）的 Tiny 新几何 BootROM 使 4 个 `DADAO-E2E`
+    lit 用例超时（`smoke_add/arith/fp/jump`，exit 124，30 s 无 guest 输出）：`build_tiny_bootrom.py`
+    现产出 8192 B、hmon@0x0800、table@0x1f00（基线 2026-11-27 为 65536 B、hmon@0x2000、table@0xe000）。`m18-integ-001`
+    在 master 内容上跑 L3，`check-unit-full` 的 lit 从基线 186/186 变为 183/187（4 红）。以共享安装 qemu（`c5a46ef7`）与自建
+    qemu（`dab08747`）对同一 raw/bootrom 均 30 s 超时 ⇒ 不是 QEMU 差异，归属 m19 侧的 BootROM/lit 载体同步。复评条件：m19
+    更新 E2E 载体/加载地址或恢复兼容布局后，`make check-unit-full` 的 lit 回 186+/186+。
 - id: ISS-left-026
   scope:
   - chipyard
@@ -456,8 +599,12 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "【P3·跨册】`m19-chipyard-004`（2026-11-28 09:10 合入）后 L1 `check-index-blobs` 红 4 条，均为 chipyard 补丁的 `index new-hash` 与内容 blob 不符：`DadaoConfigs.scala.patch`（a006253 vs 55ff199）、`bootrom.tiny.hex.patch`（0000000 vs c5aa34f）、`WumingLoadMem.scala.patch`（3dc735e vs 9ed5fcf）、`WumingTile.scala.patch`（f45ea7e vs d02c660）。`m18-integ-001` 在 master 工作树复跑同 4 条（非本任务引入）。处置：m19 侧按 `make_patch.py chipyard --source <private>` 重导补丁，或按 `check-index-blobs` 的 `index` 规则重算。"
-
+  title: 【P3·跨册】`m19-chipyard-004`（2026-11-28 09:10 合入）后 L1 `check-index-blobs` 红
+    4 条，均为 chipyard 补丁的 `index new-hash` 与内容 blob 不符：`DadaoConfigs.scala.patch`（a006253
+    vs 55ff199）、`bootrom.tiny.hex.patch`（0000000 vs c5aa34f）、`WumingLoadMem.scala.patch`（3dc735e
+    vs 9ed5fcf）、`WumingTile.scala.patch`（f45ea7e vs d02c660）。`m18-integ-001` 在 master
+    工作树复跑同 4 条（非本任务引入）。处置：m19 侧按 `make_patch.py chipyard --source <private>` 重导补丁，或按
+    `check-index-blobs` 的 `index` 规则重算。
 - id: ISS-left-027
   scope:
   - linux
@@ -465,8 +612,12 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "【P3】kselftest `mm-pfnmap` 在 DADAO 上只能 SKIP（`SUITE_ENV`）：套件镜像无 `/dev/mem` 节点；`/proc/iomem` 的 RAM 窗口已由 `arch/dadao/kernel/setup.c` 导出，但补 1:1 `/dev/mem` 节点后 guest 在用例 mmap 物理范围时卡死（无 console 进展，宿主 idle 超时）⇒ devmem mmap 路径（`devmem_is_allowed`/pfn remap）尚不可用。复评条件：该路径落地并在镜像中加 `/dev/mem` 节点后，删除 `tests/unit/linux/suite/triage.yaml` 的 SUITE_ENV 行并把 `suite.yaml` 的 expect 改回 PASS（`check_suite` S3c 会抓 stale 行）。承接方：后续 linux devmem 任务。"
-
+  title: 【P3】kselftest `mm-pfnmap` 在 DADAO 上只能 SKIP（`SUITE_ENV`）：套件镜像无 `/dev/mem`
+    节点；`/proc/iomem` 的 RAM 窗口已由 `arch/dadao/kernel/setup.c` 导出，但补 1:1 `/dev/mem` 节点后
+    guest 在用例 mmap 物理范围时卡死（无 console 进展，宿主 idle 超时）⇒ devmem mmap 路径（`devmem_is_allowed`/pfn
+    remap）尚不可用。复评条件：该路径落地并在镜像中加 `/dev/mem` 节点后，删除 `tests/unit/linux/suite/triage.yaml`
+    的 SUITE_ENV 行并把 `suite.yaml` 的 expect 改回 PASS（`check_suite` S3c 会抓 stale 行）。承接方：后续
+    linux devmem 任务。
 - id: ISS-left-028
   scope:
   - linux
@@ -475,8 +626,11 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "【P3】K6 镜像没有 `/proc` 与 `mount` applet：`config.min`/应用集包含 `ps`，但 `/proc` 未挂载、镜像也不含 `mount`，`ps` 只能 `can't open '/proc'`（rc=1），K6 交互面无法观察进程。`m18-integ-001` 用一次性 `/procinit` 探针镜像（同 busybox/initramfs，加一个 mount procfs 后 exec sh 的静态 ELF）验证 `ps` 输出正常（`29 … R ps`），未改交付镜像。处置：K6 镜像若需 `ps`，在 `/init` 挂 procfs 或把 `mount` 编入 applet 集；否则从 `APPLETS`/`config.min` 移除 `ps`，避免“有 applet 不可用”。复评条件：K6 镜像挂 `/proc` 后，交互集直接用交付镜像跑 `ps` 并删本探针。"
-
+  title: 【P3】K6 镜像没有 `/proc` 与 `mount` applet：`config.min`/应用集包含 `ps`，但 `/proc` 未挂载、镜像也不含
+    `mount`，`ps` 只能 `can't open '/proc'`（rc=1），K6 交互面无法观察进程。`m18-integ-001` 用一次性 `/procinit`
+    探针镜像（同 busybox/initramfs，加一个 mount procfs 后 exec sh 的静态 ELF）验证 `ps` 输出正常（`29 …
+    R ps`），未改交付镜像。处置：K6 镜像若需 `ps`，在 `/init` 挂 procfs 或把 `mount` 编入 applet 集；否则从 `APPLETS`/`config.min`
+    移除 `ps`，避免“有 applet 不可用”。复评条件：K6 镜像挂 `/proc` 后，交互集直接用交付镜像跑 `ps` 并删本探针。
 - id: ISS-left-029
   scope:
   - infra
@@ -484,8 +638,10 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "【P3】L1 `check-run-artifacts` 长期红：`.work/log` 里 675 个历史日志名不符合 `check-<name>.log` / `<TASK-ID>-<purpose>.(log|json|txt)`（如 `ansibench-out/*.log`、`linux/m14-linux-025-regress/*.log`、`qemu/rebuild-*.log`）。2026-11-28 `.work` 清理后实测 675 条，全部早于本次清理（非新增）；此前 `make check` 在 `check-patch-tree`/`check-index-blobs` 处先停，故未暴露。处置：按任务号前缀批量改名或把已收口任务的历史日志归档后删除；门控保持只报告不删除。"
-
+  title: 【P3】L1 `check-run-artifacts` 长期红：`.work/log` 里 675 个历史日志名不符合 `check-<name>.log`
+    / `<TASK-ID>-<purpose>.(log|json|txt)`（如 `ansibench-out/*.log`、`linux/m14-linux-025-regress/*.log`、`qemu/rebuild-*.log`）。2026-11-28
+    `.work` 清理后实测 675 条，全部早于本次清理（非新增）；此前 `make check` 在 `check-patch-tree`/`check-index-blobs`
+    处先停，故未暴露。处置：按任务号前缀批量改名或把已收口任务的历史日志归档后删除；门控保持只报告不删除。
 - id: ISS-left-030
   scope:
   - infra
@@ -494,4 +650,6 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: "【P3】L1 `check-interface` 的 LLVM lit 计数漂移：门控报 `N (295) != independent count (312)`（2026-11-28 观测；M18 交接时记为 294≠309，随 lit 用例增加同步变大）。属“期望计数未随用例更新”的既有偏差，非功能红。处置：把 `check-interface` 的期望计数改为现场派生或更新到当前 lit 集合；更新前该门控按基线红处理。"
+  title: 【P3】L1 `check-interface` 的 LLVM lit 计数漂移：门控报 `N (295) != independent count
+    (312)`（2026-11-28 观测；M18 交接时记为 294≠309，随 lit 用例增加同步变大）。属“期望计数未随用例更新”的既有偏差，非功能红。处置：把
+    `check-interface` 的期望计数改为现场派生或更新到当前 lit 集合；更新前该门控按基线红处理。
