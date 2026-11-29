@@ -433,3 +433,14 @@
     accepted=12 fatal=0`），掩盖回归。处置：删除 cfx3/cfx63 复位相关的两条 accepted 与 `three-way-report.md`
     第 4 条叙述，改为“已由 m20-gem5-006 关闭”；清理后重跑 `run_probe` 应显示 `diffs=0`（或只剩 as-裁定的 cfx1
     not-applicable 说明）。
+- id: ISS-m20-022
+  scope:
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】`tests/arch/pmem/check_pmem_rtl.py --selfcheck` 基线红：`arch-pmem-001/hmon`
+    报「期望 48 槽 ≠ 55」（`SLOTS=55`），在 master 上同样 rc=1（`m20-infra-008` 复核实测，与基线逐行相同）。它与该文件临时目录清理改造无关，是既有断言与
+    RTL 槽数漂移。处置：核对 `SLOTS` 与 RTL 实际签名槽（`m19-chipyard-*`/`m20-chipyard-002` 后几何/槽位变化），更新期望或改现场派生；在此之前
+    `check_pmem_rtl --selfcheck` 按 KNOWN-RED。
