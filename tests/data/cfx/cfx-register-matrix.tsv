@@ -713,7 +713,7 @@ cfxha	cfx	cg	rc	regname	access	class	reset	arch	tiny	vast	qemu_user	basis	source
 15	hart	15	6-13,16-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	DADAO-12 §4.7	rc6
 15	hart	16	0	cfx_hart_timer_ctrl	RW	timer	0	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.7	cfx_hart_timer_ctrl
 15	hart	16	1	cfx_hart_timer_cmp	RW	timer	0	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.7	cfx_hart_timer_cmp
-15	hart	16	16	cfx_hart_timer_mask	RW	timer	全1	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.7	cfx_hart_timer_mask
+15	hart	16	16	cfx_hart_timer_mask	RW	timer	0x1	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.7	cfx_hart_timer_mask
 15	hart	16	17	cfx_hart_timer_pending	RO	timer	0	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.7	cfx_hart_timer_pending
 15	hart	16	18	cfx_hart_timer_ack	RW	timer	0	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.7	cfx_hart_timer_ack
 15	hart	16	2-15,19-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	Kaiwu §3	未定义
@@ -730,7 +730,7 @@ cfxha	cfx	cg	rc	regname	access	class	reset	arch	tiny	vast	qemu_user	basis	source
 32	pmem	15	3	cfx_pmem_dma_ctrl	RW	dma	0	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.8	cfx_pmem_dma_ctrl
 32	pmem	15	4	cfx_pmem_dma_status	RW	dma	0	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.8	cfx_pmem_dma_status
 32	pmem	15	5-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	DADAO-12 §4.8	cg15 其余 rc 保留
-32	pmem	16	16	cfx_pmem_dma_mask	RW	dma-irq	全1	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.8	cfx_pmem_dma_mask
+32	pmem	16	16	cfx_pmem_dma_mask	RW	dma-irq	0x1	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.8	cfx_pmem_dma_mask
 32	pmem	16	17	cfx_pmem_dma_pending	RO	dma-irq	0	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.8	cfx_pmem_dma_pending
 32	pmem	16	18	cfx_pmem_dma_ack	RW	dma-irq	0	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.8	cfx_pmem_dma_ack
 32	pmem	16	0-15,19-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	Kaiwu §3	未定义
@@ -738,7 +738,7 @@ cfxha	cfx	cg	rc	regname	access	class	reset	arch	tiny	vast	qemu_user	basis	source
 61	uart	8	1	cfx_uart_exist	RO	uart-info	HW	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.10	cfx_uart_exist
 61	uart	8	0,2-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	Kaiwu §3	未定义
 61	uart	9-15	0-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	Kaiwu §3	未定义
-61	uart	16	16	cfx_uart_irq_mask	RW	uart-irq	全1	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.10	cfx_uart_irq_mask
+61	uart	16	16	cfx_uart_irq_mask	RW	uart-irq	0x3_0000_0000	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.10	cfx_uart_irq_mask
 61	uart	16	17	cfx_uart_irq_pending	RO	uart-irq	0	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.10	cfx_uart_irq_pending
 61	uart	16	18	cfx_uart_irq_ack	RW	uart-irq	0	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.10	cfx_uart_irq_ack
 61	uart	16	0-15,19-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	Kaiwu §3	未定义
