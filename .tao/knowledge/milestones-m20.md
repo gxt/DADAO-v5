@@ -26,6 +26,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-019 | 2026-11-29 13:16 | 2–4 h | testcases 工具小修批（scan_source / math_test / check_converge） |
 | m20-gem5-006 | 2026-11-29 13:15 | 2–4 h | gem5 cfx3/cfx63 复位值（switch_run_mode=2/excp_vector=0） |
 | m20-linux-002 | 2026-11-29 13:15 | 2–4 h | async_trap 读序与 master 对齐 |
 | m20-infra-007 | 2026-11-29 13:07 | 2–4 h | infra 小修批（写守卫/check-tset/ld.lld/gem5 mkdir/日志名/lit 计数） |
