@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-gem5-008 | 3–6 h | gem5 Vast 机型几何与 SRAM 清单 |
 | m20-testcases-028 | 4–8 h | Vast step5 BootROM 64 KiB（ee-vast + build_step5_bootrom） |
 | m20-testcases-029 | 8–16 h | arch 载体按运行模式落位（取代 027；含 PA >1 GiB 迁移） |
 | m20-integ-005 | 3–5 h | 三方探针新几何复核 |
@@ -35,6 +34,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-gem5-008 | 2026-11-29 23:35 | 3–6 h | gem5 Vast 机型几何与 SRAM 清单 |
 | m20-chipyard-004 | 2026-11-29 23:25 | 8–16 h | Vast 地址图重定（PA 1 GiB / ROM 64 KiB / 10 SRAM / loader 多窗口） |
 | m20-qemu-004 | 2026-11-29 23:25 | 4–8 h | QEMU Vast 机型几何与装载校验 |
 
