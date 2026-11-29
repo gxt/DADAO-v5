@@ -53,9 +53,14 @@ Classification
 * ``fail``     — the test ran and its own assertion failed.  **Zero is the
   goal**; a ``fail`` is a real defect, never a harness limitation.
 * ``excluded`` — either a task-declared out-of-scope category (dynamic linking,
-  threads, hosted) **or** a test that *itself* returns 77 (picolibc's Meson
-  SKIP convention: exit 77 == "not applicable to this target").  Every entry
-  carries its own reason; none is a silent skip.
+  threads, hosted), a test whose single image structurally cannot fit the
+  target (``math_test``: ~1.5 MiB > Tiny 244 KiB SRAM), **or** a test that
+  *itself* returns 77 (picolibc's Meson SKIP convention: exit 77 == "not
+  applicable to this target").  Every entry carries its own reason; none is a
+  silent skip.
+* ``skipped`` (never a verdict) — another runner pool owns the case and no
+  matching ``.done`` was observed.  It is **not** counted as a pass: a skip
+  whose other-pool verdict is unavailable fails the run (fail-closed).
 * ``blocked``  — a *backend / library / toolchain gap* prevents building or
   running the test (LLVM lowering, missing libc symbol, linker relocation
   overflow, machine fault, QEMU crash, timeout).  Reported separately from
@@ -170,13 +175,26 @@ SHOULD_FAIL = {
 # (a regression that aborts must show up as `fail`, not be masked as `blocked`).
 UNSUPPORTED_TESTS = {}
 
-# Task-declared out-of-scope categories (INTEG-033k §排除项).  Name -> reason.
+# Task-declared out-of-scope categories (INTEG-033k §排除项) plus tests whose
+# image structurally exceeds the target's RAM.  Name -> reason.
 EXCLUDED = {
     "test-thread-safety": "thread-safety annotations require a threading host runtime (task exclusion: threads)",
     "test-tls": "thread-local storage is a threading feature; the DADAO port has no TLS start-up (task exclusion: threads)",
     "test-tls-no-flash": "thread-local storage is a threading feature (task exclusion: threads)",
     "semihost-system": "SYS_SYSTEM executes a host command (hosted/pk-like; task exclusion)",
     "semihost-system-failure": "SYS_SYSTEM executes a host command (hosted/pk-like; task exclusion)",
+    # ISS-m20-020 / m20-testcases-019: structural, not a backend gap.  The
+    # single Meson image is ~1.5 MiB of `.text`+`.rodata`; Kaiwu-Tiny has
+    # 244 KiB of main SRAM (picolibc_noflash.ld `ram` LENGTH 0x3d000), so it
+    # cannot be loaded at all.  Upstream `-Dsplit-large-tests=true` splits
+    # only the large vector arrays (17 parts) and each part is still
+    # ~0.8-0.9 MiB (measured), i.e. still 3-4x the whole Tiny RAM; the
+    # common drivers (`dvec`, `iconv`, `test_is`, `string`, ...) are not
+    # split.  There is no link flag that makes a 1.5 MiB image fit 244 KiB.
+    "math_test": "single image ~1.5 MiB (.text+.rodata) exceeds Kaiwu-Tiny "
+                 "244 KiB SRAM; upstream split-large-tests still leaves "
+                 "~0.8-0.9 MiB per part (measured) - structurally "
+                 "un-runnable on this target",
 }
 
 # Semihost tests invoked with the Meson ``--args 'hello world'`` command line
@@ -498,6 +516,36 @@ def release_claim(out_dir, name):
         pass
 
 
+def resolve_skipped(out_dir, results, fingerprint):
+    """Replace a ``skipped`` row by the other pool's published verdict.
+
+    ``skipped`` means *this* process did not judge the case (another runner
+    pool claimed it, or its ``sim.log`` already showed SYS_EXIT).  The old
+    code counted it separately and still returned PASS, so a case that the
+    other pool judged ``blocked``/``fail`` could be masked by an in-flight
+    skip (ISS-m20-020).  Here the other pool's ``.done`` is honoured only
+    when its fingerprint matches; a skip that cannot be resolved stays
+    ``skipped`` and makes the run fail-closed below -- never a silent PASS.
+    """
+    for row in results:
+        if row.get("status") != "skipped":
+            continue
+        done = _case_dir(out_dir, row["name"]) / ".done"
+        try:
+            info = json.loads(done.read_text())
+        except (OSError, ValueError):
+            continue
+        status = info.get("status")
+        if (info.get("fingerprint") != fingerprint
+                or status not in ("pass", "fail", "blocked", "excluded")):
+            continue
+        row["status"] = status
+        row["rc"] = info.get("rc")
+        row["cycles"] = info.get("cycles")
+        row["reason"] = ("resolved from the other runner pool's .done: "
+                         + (info.get("reason") or "")[:80])
+
+
 def run_chipyard(elf, case_dir, argv, timeout, sim, max_cycles, env):
     """Run one ELF on the chipyard Tiny harness; return ``(rc, out, obs)``.
 
@@ -796,6 +844,7 @@ def main() -> int:
 
     order = {e["name"]: i for i, e in enumerate(inv)}
     results.sort(key=lambda r: order.get(r["name"], 1 << 30))
+    resolve_skipped(out_dir, results, fingerprint["digest"])
 
     counts = {"pass": 0, "fail": 0, "excluded": 0, "blocked": 0, "skipped": 0}
     for r in results:
@@ -828,8 +877,8 @@ def main() -> int:
 
     # Structural self-assertions (fail-closed, AGENTS.md Validation-script rules): every test
     # lands in exactly one bucket and the buckets sum to the live total.
-    # `skipped` cases belong to the other pool of the same shared queue: they
-    # are neither a pass nor a failure of this process.
+    # A remaining `skipped` row means this process never observed a verdict:
+    # it must not be counted as PASS (iss-m20-020), so it fails below.
     if sum(counts.values()) != len(results) or len(results) == 0:
         print("picolibc-tests: FAIL (bucket sum != total or empty inventory)", file=sys.stderr)
         return 2
@@ -844,6 +893,12 @@ def main() -> int:
     if counts["blocked"] > 0:
         print(f"picolibc-tests: FAIL ({counts['blocked']} test(s) blocked -- "
               "build/run gap; coverage is incomplete)", file=sys.stderr)
+        return 1
+    if counts["skipped"] > 0:
+        print(f"picolibc-tests: FAIL ({counts['skipped']} test(s) skipped -- "
+              "another runner pool held the case and no matching .done verdict "
+              "was observed; an in-flight skip must not mask PASS)",
+              file=sys.stderr)
         return 1
     if not guard_ok:
         return 1

@@ -47,6 +47,10 @@ OPCODES = ROOT / "contracts/opcodes.yaml"
 # m19-gem5-001 (2026-11-27) re-froze all of them against the live harnesses:
 # b1/b5/b7 had drifted again (2196/1316/2960), and the swym cases added B6
 # assertions (1436) plus two B0 legality cases (30).
+# m20-testcases-019 (2026-11-29) re-measured all seven live again
+# (check_b1..b7 rc=0): 2196/1160/4318/3696/1316/1436/2960, unchanged.  The
+# ISS-left-001 note "b6=1414" predates m19-gem5-001's swym assertions; the
+# live b6 is 1436.  A drop from these values remains a regression.
 PASS_BASELINE = {1: 2196, 2: 1160, 3: 4318, 4: 3696, 5: 1316, 6: 1436,
                  7: 2960}
 DECODE_BASELINE = {"positive": 263, "negative": 391, "legality": 30,

@@ -98,6 +98,12 @@ CHAIN_PT_RE = re.compile(r"^[ \t]*(?:TEST_LD\w*|TEST_ST\w*|TEST_MOV\w*|TEST_CS\w
 CHAIN_PT_PT_RE = re.compile(r"^[ \t]*__PT_\w*\s+(\d+)\s*(?:,|$)")
 FAULT_RE = re.compile(r"^[ \t]*TEST_FAULT(?:_MOV|_CS2|_CS|_M|_WI)?\s+(\d+),\s*(\S+?),\s*(\S+?),\s*"
                       r"(CFXMEM|CFXREG|ILLI|MALIGN|IALIGN|UNDI|RASOF|RASUF)\b")
+# 01-load-store 的「副作用」故障宏：`TEST_FAULT_{LD,ST}_<故障名>[_<变体>](pt, …)`
+#   （`TEST_FAULT_LD_MALIGN_KEEPDST` / `TEST_FAULT_ST_MALIGN_KEEPMEM`；故障名嵌在
+#   宏名中，无独立故障名实参）。族识别 `TEST_FAULT_(LD|ST)_[A-Z0-9_]+`：漏识别会让
+#   整例不进 faults/case-ledger（ISS-m20-006 的删除哨兵盲区）。
+FAULT_LDST_RE = re.compile(r"^[ \t]*TEST_FAULT_(?:LD|ST)_([A-Z0-9]+)(?:_[A-Z0-9_]+)?"
+                           r"\s+(\d+),")
 FAULT_ENC_RE = re.compile(r"^[ \t]*TEST_FAULT_ENC\s+(\d+),\s*"
                           r"(CFXMEM|CFXREG|ILLI|MALIGN|IALIGN|UNDI|RASOF|RASUF)\b")
 # 06-control-flow 的故障宏：`TEST_FAULT_CF(pt, 故障名, 编码字)` 与
@@ -186,6 +192,12 @@ def scan_source(path: Path) -> dict:
             faults.append({"pt": int(m.group(1)), "reg": m.group(3),
                            "fault": m.group(4)})
             pts.append(int(m.group(1)))
+            continue
+        m = FAULT_LDST_RE.match(line)
+        if m:
+            faults.append({"pt": int(m.group(2)), "reg": "-",
+                           "fault": m.group(1)})
+            pts.append(int(m.group(2)))
             continue
         m = FAULT_ENC_RE.match(line)
         if m:

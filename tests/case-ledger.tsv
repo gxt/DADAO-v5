@@ -191,6 +191,7 @@ asm	tests/inst/01-load-store/ld.o_rrii_rd.S	TEST_FAULT        23, ld.o,   rd0,  
 asm	tests/inst/01-load-store/ld.o_rrii_rd.S	TEST_FAULT        24, ld.o,   rd1,   MALIGN, rb3,                TEST_DATA, 0x004  @@ EA 未按 8 B 自然对齐 ⇒ MALIGN	1
 asm	tests/inst/01-load-store/ld.o_rrii_rd.S	TEST_FAULT        25, ld.o,   rd1,   CFXMEM, rb3,                0x0,      0x000  @@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM	1
 asm	tests/inst/01-load-store/ld.o_rrii_rd.S	TEST_FAULT        26, ld.o,   rd1,   CFXMEM, rb3,                0x380000000000, 0x000  @@ reserved cfx 地址空间（addr[47:42]=14）上的普通访存 ⇒ CFXMEM	1
+asm	tests/inst/01-load-store/ld.o_rrii_rd.S	TEST_FAULT_LD_MALIGN_KEEPDST 27, ld.o, rd1, 0xA5A5A5A5A5A5A5A5, rb3, TEST_DATA, 0x004	1
 asm	tests/inst/01-load-store/ld.o_rrii_rd.S	TEST_LD            1, ld.o,   rd63,  rb63,  TEST_DATA,          0x000,    0x0123456789ABCDEF	1
 asm	tests/inst/01-load-store/ld.o_rrii_rd.S	TEST_LD            2, ld.o,   rd1,   rb1,   TEST_DATA + 0x008,  0x000,    0x0011223344556677	1
 asm	tests/inst/01-load-store/ld.o_rrii_rd.S	TEST_LD            3, ld.o,   rd2,   rb4,   TEST_DATA,          0x000,    0x0123456789ABCDEF	1
@@ -264,6 +265,7 @@ asm	tests/inst/01-load-store/ld.sb_rrii_rd.S	__CHECK_RD_IP 20, ld.sb, rd5, rd13,
 asm	tests/inst/01-load-store/ld.st_rrii_rd.S	TEST_FAULT        23, ld.st,  rd0,   ILLI,  rb3,                TEST_DATA, 0x000  @@ rd0 作目的 ⇒ ILLI（dst_rd0）	1
 asm	tests/inst/01-load-store/ld.st_rrii_rd.S	TEST_FAULT        24, ld.st,  rd1,   MALIGN, rb3,                TEST_DATA, 0x002  @@ EA 未按 4 B 自然对齐 ⇒ MALIGN	1
 asm	tests/inst/01-load-store/ld.st_rrii_rd.S	TEST_FAULT        25, ld.st,  rd1,   CFXMEM, rb3,                0x0,      0x000  @@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM	1
+asm	tests/inst/01-load-store/ld.st_rrii_rd.S	TEST_FAULT_LD_MALIGN_KEEPDST 26, ld.st, rd1, 0xA5A5A5A5A5A5A5A5, rb3, TEST_DATA, 0x002	1
 asm	tests/inst/01-load-store/ld.st_rrii_rd.S	TEST_LD            1, ld.st,  rd63,  rb63,  TEST_DATA,          0x000,    0x0000000001234567	1
 asm	tests/inst/01-load-store/ld.st_rrii_rd.S	TEST_LD            2, ld.st,  rd1,   rb1,   TEST_DATA + 0x008,  0x000,    0x0000000000112233	1
 asm	tests/inst/01-load-store/ld.st_rrii_rd.S	TEST_LD            3, ld.st,  rd2,   rb4,   TEST_DATA,          0x000,    0x0000000001234567	1
@@ -289,6 +291,7 @@ asm	tests/inst/01-load-store/ld.st_rrii_rd.S	__CHECK_RD_IP 20, ld.st, rd5, rd13,
 asm	tests/inst/01-load-store/ld.sw_rrii_rd.S	TEST_FAULT        24, ld.sw,  rd0,   ILLI,  rb3,                TEST_DATA, 0x000  @@ rd0 作目的 ⇒ ILLI（dst_rd0）	1
 asm	tests/inst/01-load-store/ld.sw_rrii_rd.S	TEST_FAULT        25, ld.sw,  rd1,   MALIGN, rb3,                TEST_DATA, 0x001  @@ EA 未按 2 B 自然对齐 ⇒ MALIGN	1
 asm	tests/inst/01-load-store/ld.sw_rrii_rd.S	TEST_FAULT        26, ld.sw,  rd1,   CFXMEM, rb3,                0x0,      0x000  @@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM	1
+asm	tests/inst/01-load-store/ld.sw_rrii_rd.S	TEST_FAULT_LD_MALIGN_KEEPDST 27, ld.sw, rd1, 0xA5A5A5A5A5A5A5A5, rb3, TEST_DATA, 0x001	1
 asm	tests/inst/01-load-store/ld.sw_rrii_rd.S	TEST_LD            1, ld.sw,  rd63,  rb63,  TEST_DATA,          0x000,    0x0000000000000123	1
 asm	tests/inst/01-load-store/ld.sw_rrii_rd.S	TEST_LD            2, ld.sw,  rd1,   rb1,   TEST_DATA + 0x008,  0x000,    0x0000000000000011	1
 asm	tests/inst/01-load-store/ld.sw_rrii_rd.S	TEST_LD            3, ld.sw,  rd2,   rb4,   TEST_DATA,          0x000,    0x0000000000000123	1
@@ -798,6 +801,7 @@ asm	tests/inst/01-load-store/st.o_rrii_rd.S	TEST_FAULT        23, st.o,   rd1,  
 asm	tests/inst/01-load-store/st.o_rrii_rd.S	TEST_FAULT        24, st.o,   rd1,   CFXMEM, rb3,                0x0,      0x000  @@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM	1
 asm	tests/inst/01-load-store/st.o_rrii_rd.S	TEST_FAULT        25, st.o,   rd1,   CFXMEM, rb3,                0x7C0000000000, 0x000  @@ reserved cfx 地址空间（addr[47:42]=31）上的普通访存 ⇒ CFXMEM	1
 asm	tests/inst/01-load-store/st.o_rrii_rd.S	TEST_FAULT        26, st.o,   rd1,   CFXMEM, rb3,                0xF40000000000, 0x000  @@ reserved cfx 地址空间（addr[47:42]=61）上的普通访存 ⇒ CFXMEM	1
+asm	tests/inst/01-load-store/st.o_rrii_rd.S	TEST_FAULT_ST_MALIGN_KEEPMEM 27, st.o, rd1, 0xDEADBEEFCAFEF00D, rb4, MSTORE, 0x1DC, 0x1D8, 0xA5A5A5A5A5A5A5A5	1
 asm	tests/inst/01-load-store/st.o_rrii_rd.S	TEST_ST            1, st.o,   rd63,  rb63,  TEST_DATA,          0x0B8,    0xDEADBEEFCAFEF00D, 0xDEADBEEFCAFEF00D	1
 asm	tests/inst/01-load-store/st.o_rrii_rd.S	TEST_ST            2, st.o,   rd1,   rb1,   TEST_DATA + 0x008,  0x0A8,    0xDEADBEEFCAFEF00D, 0xDEADBEEFCAFEF00D	1
 asm	tests/inst/01-load-store/st.o_rrii_rd.S	TEST_ST            3, st.o,   rd2,   rb3,   TEST_DATA,          0x010,    0xDEADBEEFCAFEF00D, 0xDEADBEEFCAFEF00D	1
@@ -845,6 +849,7 @@ asm	tests/inst/01-load-store/st.o_rrii_rf.S	__CHECK_MEM 21, TEST_DATA, 0x038, 0x
 asm	tests/inst/01-load-store/st.o_rrii_rf.S	__CHECK_RD_ST_IP 19, st.o, rf5, rf	1
 asm	tests/inst/01-load-store/st.t_rrii_rd.S	TEST_FAULT        22, st.t,   rd1,   MALIGN, rb3,                TEST_DATA, 0x002  @@ EA 未按 4 B 自然对齐 ⇒ MALIGN	1
 asm	tests/inst/01-load-store/st.t_rrii_rd.S	TEST_FAULT        23, st.t,   rd1,   CFXMEM, rb3,                0x0,      0x000  @@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM	1
+asm	tests/inst/01-load-store/st.t_rrii_rd.S	TEST_FAULT_ST_MALIGN_KEEPMEM 24, st.t, rd1, 0xDEADBEEFCAFEF00D, rb3, TEST_DATA, 0x0D2, 0x0D0, 0xA5A5A5A5A5A5A5A5	1
 asm	tests/inst/01-load-store/st.t_rrii_rd.S	TEST_ST            1, st.t,   rd63,  rb63,  TEST_DATA,          0x0B8,    0xDEADBEEFCAFEF00D, 0xCAFEF00D11111111	1
 asm	tests/inst/01-load-store/st.t_rrii_rd.S	TEST_ST            2, st.t,   rd1,   rb1,   TEST_DATA + 0x008,  0x0A8,    0xDEADBEEFCAFEF00D, 0xCAFEF00DF0F0F0F0	1
 asm	tests/inst/01-load-store/st.t_rrii_rd.S	TEST_ST            3, st.t,   rd2,   rb3,   TEST_DATA,          0x010,    0xDEADBEEFCAFEF00D, 0xCAFEF00DCCDDEEFF	1
@@ -890,6 +895,7 @@ asm	tests/inst/01-load-store/st.t_rrii_rf.S	__CHECK_MEM 20, (ENTRY + 0x2188), 0,
 asm	tests/inst/01-load-store/st.t_rrii_rf.S	__CHECK_RD 19, rd21, 0x0000000011111111	1
 asm	tests/inst/01-load-store/st.w_rrii_rd.S	TEST_FAULT        26, st.w,   rd1,   MALIGN, rb3,                TEST_DATA, 0x001  @@ EA 未按 2 B 自然对齐 ⇒ MALIGN	1
 asm	tests/inst/01-load-store/st.w_rrii_rd.S	TEST_FAULT        27, st.w,   rd1,   CFXMEM, rb3,                0x0,      0x000  @@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM	1
+asm	tests/inst/01-load-store/st.w_rrii_rd.S	TEST_FAULT_ST_MALIGN_KEEPMEM 28, st.w, rd1, 0xDEADBEEFCAFEF00D, rb3, TEST_DATA, 0x0D1, 0x0D0, 0xA5A5A5A5A5A5A5A5	1
 asm	tests/inst/01-load-store/st.w_rrii_rd.S	TEST_LD    23, ld.ub,   rd7,   rb6,   TEST_DATA,          0x0C8,    0x00000000000000BE	1
 asm	tests/inst/01-load-store/st.w_rrii_rd.S	TEST_LD    24, ld.ub,   rd7,   rb6,   TEST_DATA,          0x0C9,    0x00000000000000EF	1
 asm	tests/inst/01-load-store/st.w_rrii_rd.S	TEST_LD    25, ld.sw,   rd7,   rb6,   TEST_DATA,          0x0C8,    0xFFFFFFFFFFFFBEEF	1

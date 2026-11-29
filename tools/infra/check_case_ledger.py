@@ -56,6 +56,7 @@ import run_inst_tiny as run_asm_suite  # noqa: E402  (用例行正则的单一�
 _ASM_CASE_RES = (
     run_asm_suite.CHAIN_CASE_RE,
     run_asm_suite.FAULT_RE,
+    run_asm_suite.FAULT_LDST_RE,
     run_asm_suite.FAULT_ENC_RE,
     run_asm_suite.FAULT_AR_RE,
     run_asm_suite.FAULT_FP_RE,
