@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-testcases-027 | 3–5 h | arch 入口迁移（**被 ISS-m20-042 阻塞**：0xffffff010100 无效，待定新口径） |
 | m20-infra-009 | 8–16 h | contract 与 spec 内容级一致性核对 + 新增 L1 门控（判据派生，见任务书） |
 | m20-testcases-024 | 3–5 h | S1 异常连续/嵌套进入 |
 | m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |

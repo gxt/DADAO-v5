@@ -1,4 +1,4 @@
-# m20-testcases-027: arch lds 入口迁移（loader 固定应用入口对齐）
+# m20-testcases-027: 【作废】arch lds 入口迁移（目标地址 0xffffff010100 已被否定）
 
 **模块**：testcases
 **项目里程碑**：M20
@@ -8,7 +8,8 @@
 可能改 `run_arch.py`；与 S1/S2/S3 同目录、共享写者）
 **预估**：3–5 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：作废
+**作废说明（2026-11-29）**：本件把 `.lds` 入口迁到 `0xffffff010100`，该地址已被用户否定（`addr[47:42]=0x3F` 落 cfxha 63、Vast 无此空间），且 Vast 地址空间已重定（PA RAM 1 GiB、BootROM 64 KiB、umon/smon/hmon 各 64 KiB SRAM）。本件**不派单**，由 `m20-testcases-029`（按运行模式落位到 umon/smon/hmon 的 `base+0x2000`）取代；`ISS-m20-036` 的根因也改为 RTL loader 的旧常量化（见 `m20-chipyard-004`）。
 **执行环境**：本地
 
 ## 背景
