@@ -831,3 +831,15 @@
     ⇒ `ILLI`（`m20-testcases-023` 用 60 s RTL 实验证实；这也是 RTL 侧不能沿用 QEMU/gem5 的 ROM-store
     触发路径的原因）。处置：核对 spec 与 RTL 的只读窗口语义（是 BootROM 窗口归 CFXMEM 属另一类，还是 ADR 要求优先），再由 RTL
     侧修或改 ADR/契约；修前 PTW 的 ILLI 用例不得依赖 BootROM store 触发。
+- id: ISS-m20-041
+  scope:
+  - spec
+  - docs
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】`.tao/contracts/contract-see.md:52` 的 reserved cfxha 集写错：写成 `6`–`14`、`16`–`31`、`35`–`61`，缺
+    **33–34**、且误含 **61（`cfx_uart` 已实现）** ⇒ 按该行，uart 的 `trap`/`escape` 会被判 `ILLI`。真源：`DADAO-12
+    §2.1` 与同文件 `:38` 均为 `6–14、16–31、33–34、35–60`（0.8.1 定版：`cfx_llc` 删除后 33/34 归 reserved、`cfx_time`=62、`cfx_uart`=61）。处置：按
+    spec 修该行（契约语义改动，需用户确认）；修前 PTW/escape 相关用例不得引用 :52 的口径。
