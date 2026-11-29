@@ -281,3 +281,12 @@
   closed_in: null
   resolved_by: null
   title: '【P2】gem5 Tiny cfx3/cfx63 的 `cg0–cg2`（`switch_run_mode`/`excp_vector`）复位值错误：实测读回 3/向量，`DADAO-12 §3.1–§3.3` 规定 2/0（QEMU 符合、RTL 通过）。`m20-integ-002` 复位检查点 Tiny gem5 46/58（另 12 条同类）。处置：修 tiny_cfx/node_cfx 的 switch_run_mode 复位与 excp_vector 初值，补复位断言。'
+- id: ISS-m20-020
+  scope:
+  - picolibc
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】picolibc 自测 `math_test` 稳定 `blocked link error (unclassified)`：`run_picolibc_tests_tiny.py --only math_test --force` 必现 rc=1（`m20-llvm-006` 复核实测），但普通 `make check-picolibc-tests` 会因 `in flight in another runner pool` 被 **skip 掩盖**成 PASS。输入指纹（picolibc 源 + libc.a/crt0/bootrom/lds）与 LLVM E2E 无交集 ⇒ 与几何迁移无关，是独立缺陷。处置：定位 link error 根因（bootstrap 的 `-Wl,--defsym`/`-lclang_rt.builtins` 组合或 math_test 自身符号），并修 harness 让 skip 不再掩盖该例（至少在该例 FAIL 时不计 PASS）。'
