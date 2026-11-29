@@ -758,3 +758,37 @@
     337 例且无过滤（2026-11-29 `m20-linux-003` 复现：直接调 wrapper 即见 driver 的 argparse 报错，说明
     import 期已跑 driver）。处置：`DRIVER` 指向真实实现并改为 `importlib` 显式加载（不触发 `__main__`），或把 wrapper
     的转发逻辑从 import 期移到函数调用；修好后确认 `--filter` 生效、代表数 = 类别数而不是 337。
+- id: ISS-m20-035
+  scope:
+  - testcases
+  - arch
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】`tests/arch/ptw` 的 **smon/umon** 腿全件 TIMEOUT（`m20-testcases-022` 实测，master
+    上 `arch-ptw-001` 同样 TIMEOUT ⇒ 非该任务引入）：hmon 腿正常。影响：PTW 只在 hmon 下有覆盖，`S/U` 模式的 PTW
+    语义无观测。处置：先定位是环境（smon/umon 进入路径未适配 Vast）还是用例（载体在低权限模式无法访问页表区），再决定补用例或登记 GAP。
+- id: ISS-m20-036
+  scope:
+  - testcases
+  - arch
+  - chipyard
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】除 `tests/arch/ptw` 外，`tests/arch/*/*.lds` 未迁到 loader 的固定应用入口（`m20-testcases-022`
+    实测：`arch-cache-001` 在 chipyard 上因 `e_entry` 不符直接 rc=1）⇒ **arch 的 RTL 腿整体基线红**。处置：按
+    ptw 的迁移方式统一 `e_entry`（并核对 qemu/gem5 两腿不因此回退），或让 loader 接受用例自带的入口；修好后重跑 `run_arch
+    --platforms chipyard` 代表集。
+- id: ISS-m20-037
+  scope:
+  - testcases
+  - docs
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P4】`tests/arch/ptw/` 相关盘点文档（`vast-arch-inventory.md` 的 cfx4 段）与 0.8.1 后的
+    `PTWFAULT`+`cg8 rc4` 口径已漂移（`m20-testcases-022` 发现，属文档级）；处置：随下次 arch 文档整理同步。
