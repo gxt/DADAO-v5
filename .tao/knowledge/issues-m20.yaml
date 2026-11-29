@@ -449,9 +449,10 @@
   scope:
   - gem5
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-gem5-007（Vast kCfxhaMap 去 cfx1、NodeNumCfx 10、trace 9；cfx1 读写 ⇒
+    CFXREG；探针 3/3）
   title: 【P3】gem5 仍在 Vast 实现 cfx1（jmon），与用户 2026-11-29 裁定「Vast 不实现 cfx1」冲突：`m20-testcases-020`
     已把矩阵 cfx1 Vast 改 `not-applicable`，但 gem5 返回可用而非 `CFXREG` ⇒ 三方探针在 g0 上出现新 fatal（期望
     CFXREG/实测 ok）。处置：gem5 的 Vast cfx1 面按 `not-applicable` 收掉（访问 ⇒ `CFXREG`），并清理 `tools/integ/cfx3/run_probe.py`
