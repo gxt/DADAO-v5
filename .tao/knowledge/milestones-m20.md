@@ -34,12 +34,12 @@
 | --- | --- | --- | --- |
 | m20-chipyard-005 | 2026-11-30 01:28 | 1 h | Vast BootROM hex 与 028 固件同步 |
 | m20-testcases-030 | 2026-11-30 01:28 | 2–4 h | Vast K0/Linux 启动载体迁 1 GiB/64 KiB 几何 |
-| m20-gem5-008 | 2026-11-29 23:35 | 3–6 h | gem5 Vast 机型几何与 SRAM 清单 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-gem5-008 | 2026-11-30 01:52 | gem5 Vast 几何重定（PA 1 GiB / ROM 64 KiB / 10 SRAM 表 / cg6 块值） |
 | m20-testcases-028 | 2026-11-30 01:26 | Vast BootROM 64 KiB（power@0 / hmon@0x2800 / smon@0x4420 / 表@0xE000）+ runtime.yaml 1 GiB |
 | m20-linux-004 | 2026-11-30 01:45 | Vast RAM 1 GiB（vmalloc 上界 + K5P 预留修复 + 单源 ram_size） |
 | m20-chipyard-004 | 2026-11-30 01:02 | Vast 地址图重定（PA 1 GiB / ROM 64 KiB / 10 SRAM / loader 多窗口） |

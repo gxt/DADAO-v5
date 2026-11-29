@@ -1,9 +1,9 @@
 diff --git a/configs/dadao/fs.py b/configs/dadao/fs.py
 new file mode 100644
-index 0000000..3e17d48
+index 0000000..2f6a671
 --- /dev/null
 +++ b/configs/dadao/fs.py
-@@ -0,0 +1,582 @@
+@@ -0,0 +1,596 @@
 +#!/usr/bin/env python3
 +# DADAO FS configuration (GEM5-015t Tiny, GEM5-016t Vast).
 +#
@@ -14,8 +14,10 @@ index 0000000..3e17d48
 +#
 +#   tiny: 8 KiB BootROM + 256 KiB SRAM + 8 KiB hmon SRAM, identity segment
 +#         checks, cfx63 power + cfx3 hmon, no PTW (spec/Kaiwu §1.1/§6.2).
-+#   vast: 4 MiB BootROM + 2 GiB PA RAM + hmon/smon/pmem SRAM, PTW identity
-+#         map, cfx register file/monitor, cfx_pmem DMA, cfx_time/cfx_hart.
++#   vast: 64 KiB BootROM + 1 GiB PA RAM + ten core-internal SRAMs
++#         (umon/smon/hmon 64 KiB, ptw/cache/hart/pmem/uart/time/power 8 KiB),
++#         PTW identity map, cfx register file/monitor, cfx_pmem DMA,
++#         cfx_time/cfx_hart (spec/Kaiwu §1.1, m20-spec-003).
 +#
 +# `--cpu-type` selects the CPU model (same names as gem5's own
 +# configs/example/*.py):
@@ -101,6 +103,12 @@ index 0000000..3e17d48
 +    pass
 +
 +
++# Core-internal SRAM windows of Kaiwu-Vast (spec/Kaiwu §1.1, m20-spec-003):
++# one window per implemented cfx at internal offset 0x3ff_0000_0000.  The
++# umon window (cfxha 0) is carved out of the memory window's VA range.
++SRAM_KEYS = ("umon", "smon", "hmon", "ptw", "cache", "hart", "pmem", "uart",
++             "time", "power")
++
 +PROFILES = {
 +    # Kaiwu-Tiny (spec/Kaiwu §1.1/§6.2.1; contracts/machine.yaml tiny).
 +    # The SRAM offsets are fixed by the test-machine contract:
@@ -133,18 +141,25 @@ index 0000000..3e17d48
 +    },
 +    # Kaiwu-Vast (spec/Kaiwu §1.1; contracts/machine.yaml vast).
 +    "vast": {
-+        "bootrom_base": 0xFFFF_FFC0_0000,
-+        "bootrom_size": 0x40_0000,
++        "bootrom_base": 0xFFFF_FFFF_0000,
++        "bootrom_size": 0x1_0000,
 +        "reset_pc": 0xFFFF_FFFF_0000,
 +        "ram_base": 0x0000_0000_0000,
-+        "ram_size": 0x8000_0000,
++        "ram_size": 0x4000_0000,
 +        "kernel_base": 0x0000_0000_0010_0000,
 +        "kernel_reserved": 0x0,
 +        "entry": 0x0000_0000_0010_0000,
 +        "sp": 0x0000_0000_7FFF_0000,
-+        "hmon": (0x0FFF_0000_0000, 0x1_0000),
++        "umon": (0x03FF_0000_0000, 0x1_0000),
 +        "smon": (0x0BFF_0000_0000, 0x1_0000),
-+        "pmem": (0x83FF_0000_0000, 0x1_0000),
++        "hmon": (0x0FFF_0000_0000, 0x1_0000),
++        "ptw": (0x13FF_0000_0000, 0x2000),
++        "cache": (0x17FF_0000_0000, 0x2000),
++        "hart": (0x3FFF_0000_0000, 0x2000),
++        "pmem": (0x83FF_0000_0000, 0x2000),
++        "uart": (0xF7FF_0000_0000, 0x2000),
++        "time": (0xFBFF_0000_0000, 0x2000),
++        "power": (0xFFFF_0000_0000, 0x2000),
 +        "exit_block": 0x7FFD_0000,
 +    },
 +}
@@ -169,7 +184,7 @@ index 0000000..3e17d48
 +                        help="raw or ET_EXEC DADAO ELF image (tiny: required)")
 +    parser.add_argument("--bootrom", default="",
 +                        help="flat BootROM image (tiny: the fixed exactly "
-+                             "8 KiB firmware; vast: the 4 MiB image)")
++                             "8 KiB firmware; vast: the 64 KiB image)")
 +    parser.add_argument("--semihost", choices=("on", "off"), default="off",
 +                        help="serve the Kaiwu semihosting trap "
 +                             "(`trap <any cfxha>, 0x3FFxx`) in FS mode; off "
@@ -263,12 +278,11 @@ index 0000000..3e17d48
 +            ("sp", g["sp"]),
 +            ("kernel_base", g["kernel_base"]),
 +            ("kernel_reserved", g["kernel_reserved"]),
-+            ("hmon_base", g["hmon"][0]),
-+            ("hmon_size", g["hmon"][1]),
-+            ("smon_base", g["smon"][0]),
-+            ("smon_size", g["smon"][1]),
-+            ("pmem_base", g["pmem"][0]),
-+            ("pmem_size", g["pmem"][1]),
++        ] + [
++            (f"{key}_base", g[key][0]) for key in SRAM_KEYS
++        ] + [
++            (f"{key}_size", g[key][1]) for key in SRAM_KEYS
++        ] + [
 +            ("exit_block", g["exit_block"]),
 +        ]
 +    # GEM5-015t tiny keys, plus the M13 hmon SRAM geometry and the M19
@@ -309,13 +323,12 @@ index 0000000..3e17d48
 +    models can never describe different machines.
 +    """
 +    if profile == "vast":
-+        return [
++        regions = [
 +            ("rom", g["bootrom_base"], g["bootrom_size"]),
 +            ("ram", g["ram_base"], g["ram_size"]),
-+            ("hmon", g["hmon"][0], g["hmon"][1]),
-+            ("smon", g["smon"][0], g["smon"][1]),
-+            ("pmem", g["pmem"][0], g["pmem"][1]),
 +        ]
++        regions += [(key, g[key][0], g[key][1]) for key in SRAM_KEYS]
++        return regions
 +    return [
 +        ("rom", g["bootrom_base"], g["bootrom_size"]),
 +        ("sram", g["ram_base"], g["ram_size"]),
@@ -342,12 +355,9 @@ index 0000000..3e17d48
 +            tb.rom_size = g["bootrom_size"]
 +            tb.ram_base = g["ram_base"]
 +            tb.ram_size = g["ram_size"]
-+            tb.hmon_base = g["hmon"][0]
-+            tb.hmon_size = g["hmon"][1]
-+            tb.smon_base = g["smon"][0]
-+            tb.smon_size = g["smon"][1]
-+            tb.pmem_base = g["pmem"][0]
-+            tb.pmem_size = g["pmem"][1]
++            for key in SRAM_KEYS:
++                setattr(tb, key + "_base", g[key][0])
++                setattr(tb, key + "_size", g[key][1])
 +        return mmu
 +    mmu = DadaoFsMMU()
 +    for tb in (mmu.itb, mmu.dtb):
@@ -374,6 +384,10 @@ index 0000000..3e17d48
 +        rom_size=g["bootrom_size"],
 +        sram_base=g["ram_base"],
 +        sram_size=g["ram_size"],
++        umon_base=g["umon"][0] if g.get("umon") else 0,
++        umon_size=g["umon"][1] if g.get("umon") else 0,
++        smon_base=g["smon"][0] if g.get("smon") else 0,
++        smon_size=g["smon"][1] if g.get("smon") else 0,
 +        hmon_base=g["hmon"][0] if g["hmon"] else 0,
 +        hmon_size=g["hmon"][1] if g["hmon"] else 0,
 +        ram_base=g["ram_base"] if args.profile == "vast" else 0,

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_cfx.cc b/src/arch/dadao/node_cfx.cc
 new file mode 100644
-index 0000000..fa4a5d8
+index 0000000..2ace4c0
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.cc
-@@ -0,0 +1,1963 @@
+@@ -0,0 +1,2012 @@
 +// DADAO Node machine model -- cfx register file, monitor flow, DMA, counters.
 +#include "arch/dadao/node_cfx.hh"
 +
@@ -48,9 +48,11 @@ index 0000000..fa4a5d8
 + *  (contract-cache CACHE-03/04). */
 +constexpr int kCfxhaMap[NodeNumCfx] = {0, 2, 3, 4, 15, 32, 61, 62, 63, 5};
 +
-+/** cfx_pmem SRAM internal offset (DADAO-12 §2.1/§4.8). */
-+constexpr uint64_t kPmemCfxOffset = 0x3FF00000000ULL;
-+constexpr uint64_t kPmemSize = 64 * 1024;
++/** Core-internal SRAM internal offset (DADAO-12 §2.1/§4.8; one window per
++ *  implemented cfx at the same offset). */
++constexpr uint64_t kSramCfxOffset = 0x3FF00000000ULL;
++/** cfx_pmem SRAM size (spec/Kaiwu §1.1, m20-spec-003: 8 KiB). */
++constexpr uint64_t kPmemSize = 8 * 1024;
 +
 +/** cfx_pmem DMA register bits (DADAO-12 §4.8). */
 +constexpr uint64_t kDmaBusy = 1ULL << 0;
@@ -513,6 +515,13 @@ index 0000000..fa4a5d8
 +    s.traceForce = true;
 +}
 +
++namespace
++{
++/** Size and attr of `cfxha`'s SRAM block (defined below; used by the vector
++ *  reachability and cg6 paths). */
++bool sramGeometry(int cfxha, uint64_t &size, uint64_t &attr);
++} // anonymous namespace
++
 +bool
 +nodeVectorReachable(const NodeState &s, uint64_t vec)
 +{
@@ -525,17 +534,28 @@ index 0000000..fa4a5d8
 +    const unsigned cfxha = (addr >> 42) & 0x3F;
 +
 +    if (cfxha == 0) {
-+        // Software guarantees the vector page is mapped ("硬件不提供向量缺失
-+        // 的恢复机制"); with PTW off nothing in the memory window translates.
++        // umon's SRAM is carved out of the memory window's VA range and needs
++        // no page table (spec/Kaiwu §1.1, m20-spec-003).  Any other
++        // `addr[47:42] == 0` vector lives in the memory window: software
++        // guarantees its page is mapped ("硬件不提供向量缺失的恢复机制"); with
++        // PTW off nothing in the memory window translates.
++        uint64_t sramSize = 0;
++        uint64_t sramAttr = 0;
++        if (sramGeometry(0, sramSize, sramAttr) &&
++            regionCovers(kSramCfxOffset, sramSize, addr & NodeVaMask, 4))
++            return true;
 +        return (s.ptwEnable & 1) != 0;
 +    }
 +    if (regionCovers(s.ramBase, s.ramSize, addr, 4) ||
 +        regionCovers(s.romBase, s.romSize, addr, 4))
 +        return true;
-+    // hmon / smon / cfx_pmem internal SRAM: cfxha 3 / 2 / 32, internal offset
-+    // 0x3ff_0000_0000 (spec/Kaiwu §1.1, DADAO-13 §1).
-+    if (cfxha == 3 || cfxha == 2 || cfxha == CfxhaPmem)
-+        return regionCovers(kPmemCfxOffset, kPmemSize, addr & NodeVaMask, 4);
++    // Core-internal SRAM: one window per implemented cfx at internal offset
++    // 0x3ff_0000_0000 (spec/Kaiwu §1.1, DADAO-13 §1).  The power BootROM is
++    // covered by the ROM check above; its 8 KiB SRAM by this one.
++    uint64_t sramSize = 0;
++    uint64_t sramAttr = 0;
++    if (sramGeometry(cfxha, sramSize, sramAttr))
++        return regionCovers(kSramCfxOffset, sramSize, addr & NodeVaMask, 4);
 +    return false;
 +}
 +
@@ -590,35 +610,64 @@ index 0000000..fa4a5d8
 +}
 +
 +/** cg6 internal-space descriptor (DADAO-12 §3.7; read-only, 16 blocks of 4
-+ *  rc).  Test-machine block values (contract-see §3, Machine-01 §3):
-+ *  smon/hmon = their 64 KiB SRAM at internal offset 0x3ff_0000_0000, R|W|X;
-+ *  cfx_pmem = the same 64 KiB SRAM without X; cfx_power = the BootROM
-+ *  (R|X).  Every other implemented cfx has no internal space (exists = 0). */
++ *  rc).  Test-machine block values (contract-see §3, Machine-01 §3,
++ *  m20-spec-003): every implemented cfx with an SRAM describes it in block 0
++ *  at internal offset 0x3ff_0000_0000 with attr R|W|X -- umon/smon/hmon are
++ *  64 KiB, ptw/cache/hart/uart/time are 8 KiB, cfx_pmem is 8 KiB without X.
++ *  cfx_power has two blocks: block 0 = the BootROM (R|X), block 1 = its 8 KiB
++ *  SRAM (R|W|X).  jmon (cfx1) and every unimplemented cfx have no space
++ *  (exists = 0). */
++/** Size and attr of `cfxha`'s SRAM block (bit0=R, bit1=W, bit2=X); false when
++ *  the cfx has no SRAM. */
++bool
++sramGeometry(int cfxha, uint64_t &size, uint64_t &attr)
++{
++    attr = 0x7;
++    switch (cfxha) {
++      case 0:  // umon
++      case 2:  // smon
++      case 3: size = 0x10000; return true;   // hmon
++      case 4:  // ptw
++      case 5:  // cache
++      case 15: // hart
++      case 61: // uart
++      case 62: size = 0x2000; return true;    // time
++      case 63: size = 0x2000; return true;    // power SRAM
++      case 32: size = 0x2000; attr = 0x3; return true;  // cfx_pmem (no X)
++      default: return false;
++    }
++}
++
 +uint64_t
 +cg6SpaceReg(const NodeState &s, int cfxha, unsigned rc)
 +{
 +    const uint64_t sramDesc = 0x3;    // exists | SRAM
 +    const uint64_t romDesc = 0x5;     // exists | ROM
-+    const uint64_t pmem[4] = {sramDesc, 0x3FF00000000ULL, 0x10000ULL, 0x3};
-+    const uint64_t monitor[4] = {sramDesc, 0x3FF00000000ULL, 0x10000ULL, 0x7};
-+    const uint64_t power[4] = {
-+        romDesc,
-+        s.romBase & ((1ULL << 42) - 1),
-+        s.romSize,
-+        0x5,
-+    };
-+    const uint64_t *blk;
++    const unsigned block = rc / 4;
++    uint64_t size = 0;
++    uint64_t attr = 0;
++    const bool hasSram = sramGeometry(cfxha, size, attr);
 +
-+    if (rc / 4 != 0)
++    if (block > 1)
 +        return 0;
-+    switch (cfxha) {
-+      case 2:
-+      case 3: blk = monitor; break;
-+      case 32: blk = pmem; break;
-+      case 63: blk = power; break;
-+      default: return 0;
++    if (cfxha == 63) {
++        // cfx_power block 0 is the BootROM, block 1 its SRAM.
++        if (block == 0) {
++            const uint64_t power[4] = {
++                romDesc,
++                s.romBase & ((1ULL << 42) - 1),
++                s.romSize,
++                0x5,
++            };
++            return power[rc % 4];
++        }
++        if (!hasSram)
++            return 0;
++    } else if (!hasSram || block != 0) {
++        return 0;
 +    }
-+    return blk[rc % 4];
++    const uint64_t sram[4] = {sramDesc, kSramCfxOffset, size, attr};
++    return sram[rc % 4];
 +}
 +
 +/** Resolve (cfxha, cg, rc) to a register; nullptr => CFXREG. */
@@ -784,8 +833,8 @@ index 0000000..fa4a5d8
 +        err = 1; // ERR_SIZE
 +    } else if (size > kPmemSize) {
 +        err = 2; // ERR_CFX_RANGE
-+    } else if (cfxAddr < kPmemCfxOffset ||
-+               cfxAddr - kPmemCfxOffset > kPmemSize - size) {
++    } else if (cfxAddr < kSramCfxOffset ||
++               cfxAddr - kSramCfxOffset > kPmemSize - size) {
 +        err = 2; // ERR_CFX_RANGE
 +    } else if (size > (1ULL << 56) - pa) {
 +        err = 4; // ERR_PA_RANGE
@@ -804,7 +853,7 @@ index 0000000..fa4a5d8
 +    }
 +
 +    s.dma.dir = dir;
-+    s.dma.cfxOff = cfxAddr - kPmemCfxOffset;
++    s.dma.cfxOff = cfxAddr - kSramCfxOffset;
 +    s.dma.pa = pa;
 +    s.dma.len = size;
 +    s.dma.status |= kDmaBusy;

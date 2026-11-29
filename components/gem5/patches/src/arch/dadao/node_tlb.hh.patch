@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_tlb.hh b/src/arch/dadao/node_tlb.hh
 new file mode 100644
-index 0000000..65de080
+index 0000000..4f6ad2b
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.hh
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,90 @@
 +// DADAO Node TLB/PTW (Kaiwu-Node): guest-visible TLB plus a two-level
 +// page-table walk, address routing and cfx_ptw exception delivery.
 +//
@@ -59,12 +59,20 @@ index 0000000..65de080
 +    const Addr romSize;
 +    const Addr ramBase;
 +    const Addr ramSize;
-+    const Addr hmonBase;
-+    const Addr hmonSize;
-+    const Addr smonBase;
-+    const Addr smonSize;
-+    const Addr pmemBase;
-+    const Addr pmemSize;
++
++    /** One core-internal SRAM window (spec/Kaiwu §1.1, m20-spec-003).  Every
++     *  implemented cfx owns one window at internal offset
++     *  `NodeSramCfxOffset`; `cfxha` 0 (umon) is carved out of the memory
++     *  window's VA range and wins over the page-table walk, the same reading
++     *  the RTL scratchpad and QEMU take. */
++    struct SramWindow
++    {
++        int cfxha;
++        Addr base;
++        Addr size;
++    };
++    /** The ten Vast SRAM windows, in cfxha order (one table for routing). */
++    const SramWindow sram[10];
 +
 +    /** Instruction/data side of the split first-level TLB. */
 +    struct TlbStats : public statistics::Group

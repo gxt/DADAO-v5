@@ -527,25 +527,35 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   权限/委派、cfx_pmem DMA、cfx_time/cfx_hart 与异步仲裁）、
   `DadaoFsWorkload`（`profile` 参数仍取内部机器 id `node`，见下「profile
   命名」）。**无** cache/设备/GDB/checkpoint/多核；`mem_mode=atomic`。
-- **几何**（`--dump-geometry`，与 `machine-profiles.yaml` `node` 逐项一致；
-  测试侧键名迁移见 `m12-testcases-001`）：
-  BootROM `0xffff_ffc0_0000` **恰好 4 MiB**（读/取指；写 ⇒ ILLI）、复位
-  `0xffff_ffff_0000`；PA RAM `[0, 2 GiB)`；hmon `0x0fff_0000_0000` /
-  smon `0x0bff_0000_0000`（保留，M11 不启动）/ cfx_pmem
-  `0x83ff_0000_0000` 各 64 KiB；raw/ELF body 基址 `0x10_0000`，
-  `entry=0x10_0000`、`SP=0x7fff_0000`（由 power 设置）。
+- **几何**（`--dump-geometry`，与 `contracts/machine.yaml` `vast` 逐项一致；
+  用户 2026-11-29 裁定，`m20-spec-003`）：
+  BootROM `0xffff_ffff_0000` **恰好 64 KiB**（读/取指；写 ⇒ ILLI），复位
+  `0xffff_ffff_0000`（= 起始）；PA RAM `[0, 1 GiB)`；十个核内 SRAM
+  （内部偏移均为 `0x3ff_0000_0000`）：umon `0x03ff_0000_0000` /
+  smon `0x0bff_0000_0000`（保留，M11 不启动）/ hmon `0x0fff_0000_0000`
+  各 64 KiB，ptw `0x13ff_0000_0000` / cache `0x17ff_0000_0000` /
+  hart `0x3fff_0000_0000` / cfx_pmem `0x83ff_0000_0000` /
+  uart `0xf7ff_0000_0000` / time `0xfbff_0000_0000` /
+  power `0xffff_0000_0000` 各 8 KiB。raw/ELF body 基址 `0x10_0000`，
+  `entry=0x10_0000`、`SP=0x7fff_0000`（由 power 设置；测试侧布局）。
+  ELF `PT_LOAD`/`e_entry` 允许落 PA RAM 或 umon/smon/hmon 三个 mode SRAM
+  （Vast 测试载体按运行模式落位，`spec/Kaiwu §1.1` 测试约定）。
 - **复位**：`PC=rb0=0xffff_ffff_0000`，`rb1..=0`、`rf0=0x7FF8_0000_7FC0_0000`、
   其余 GPR/RA=0；`inner_run_mode=hypv`、`inner_cfx_code=63`、`ptw_enable=0`、
   `PTBR=0`、TLB 空、ASID=0；cfx 复位行按 `spec/DADAO-12 §3` / `DADAO-13 §1`。
-- **地址路由**：`addr[47:42]==0` 且 `ptw_enable=0` ⇒ `CFXMEM`；`ptw_enable=1`
-  ⇒ guest TLB → 两级步进（512 MiB 超页 / 64 KiB 页、SPF/GPF、HSJU、R/W/X、
-  A/D）。页表缺失/小页缺失/权限拒绝/PTE 访问失败统一为同步 cause
+- **地址路由**：十个核内 SRAM 窗口先于其它规则命中（`paddr = 窗口基址 +
+  内部偏移`；cfx0 的 umon 窗口从内存窗口 VA 区间中划出，**不需要页表**，与
+  RTL 的 banked scratchpad 同读法）；BootROM 读/取指、写 ⇒ `ILLI`；
+  `addr[47:42]==0` 且不在 umon 窗口、`ptw_enable=0` ⇒ `CFXMEM`；
+  `ptw_enable=1` ⇒ guest TLB → 两级步进（512 MiB 超页 / 64 KiB 页、SPF/GPF、
+  HSJU、R/W/X、A/D）。页表缺失/小页缺失/权限拒绝/PTE 访问失败统一为同步 cause
   `PTWFAULT`（`1<<15`，`CFXPERM`/`CFXMEM` = 0），细节是 `cfx_ptw cg8 rc4` 的
   16 位 one-hot（bit0–7 `MISS*`、bit8–14 `NU/NJ/NS/NH/NR/NW/NXPERM`、bit15
   `PTWACCERR`）；`cause_info` = 访问 VA（`PTWACCERR` = PTE 物理地址），
-  `PTWFAULT` 与 `PTWACCERR` 不互换（`spec/DADAO-12 §3.5/§4.5`）。cfx2/3/17
-  内部 SRAM 段外 ⇒ `CFXMEM`；保留 cfxha 普通 ld/st ⇒ `CFXMEM`；其它未映射
-  ⇒ `CFXMEM`。cfx 来源掩码拒绝只置 `CFXPERM`，`cause_info` 按轴取地址。
+  `PTWFAULT` 与 `PTWACCERR` 不互换（`spec/DADAO-12 §3.5/§4.5`）。某 cfx 的
+  SRAM 窗口外、且不属该 cfx 其它空间（如 cfx63 的 BootROM）⇒ `CFXMEM`；
+  保留 cfxha 普通 ld/st ⇒ `CFXMEM`；其它未映射 ⇒ `CFXMEM`。cfx 来源掩码拒绝
+  只置 `CFXPERM`，`cause_info` 按轴取地址。
 - **cfx/monitor（0.8.1 编号）**：cfx0/2/3/4/5/15/32/61/62/63 寄存器面
   （Vast 不实现 cfx1/jmon：任意 cg/rc 的 `cfx2rd`/`cfx2rc` 与 `trap` 目标都取
   `CFXREG`，用户 2026-11-29 裁定、矩阵 `not-applicable`；固定 dump 随之只输出
@@ -553,7 +563,10 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   33–34 与 6–14/16–31/35–60 为 reserved ⇒ `ILLI`）。共有寄存器按 0.8.1 重排：
   **cg4** = 同步异常现场（`rc0`–`rc5` 入口记录 + cause，HW/RO，写 ⇒ `CFXREG`）、
   **cg5** = 出口意图（`rc0`–`rc3` HW/RW，`rc3` 复位全 1；`rc4+` reserved）、
-  **cg6** = 内部空间描述（16 块 × 4 rc，只读，写 ⇒ `CFXREG`）、
+  **cg6** = 内部空间描述（16 块 × 4 rc，只读，写 ⇒ `CFXREG`；Vast 块值：
+  umon/smon/hmon 各 64 KiB、ptw/cache/hart/uart/time 与 power SRAM 各 8 KiB、
+  pmem 8 KiB 无 X，均 `start=0x3ff_0000_0000`；power 块 0 = BootROM
+  `start=0x3ff_ffff_0000 size=0x1_0000` R|X）、
   **cg7** = `rc0`–`rc6` 配置/计数（HW/RO）+ scratch 窗口（`rc6` = N ∈ 2..16，
   窗口 `rc=64-N..63`，复位 N=2）；`trap`/`escape`/`cfx2rd`/`cfx2rc` 与
   `switch_run_mode`/`excp_vector`/mask/deleg（`cg0`–`cg3` `rc4`–`rc13` 为
@@ -606,7 +619,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   pending——寄存器面与源接口按契约实现并在仲裁里参与判定（与 TIMER/DMA 同一
   代码路径），但本机 pending 恒为 0。
 - **CLI**：`--profile {tiny,vast}`（默认 tiny）、`--kernel`（Vast 可选）、
-  `--bootrom`（Vast 必需，恰好 4 MiB）、`--trace-cpu <path>`（QEMU `-d cpu`
+  `--bootrom`（Vast 必需，恰好 64 KiB）、`--trace-cpu <path>`（QEMU `-d cpu`
   兼容：`PC:` / `RD[nn]` / `RB[nn]` / `RF[nn]` / `RA[nn]` / `MODE:` / `CFX..`
   块）、`--max-ticks`、
   `--dump-geometry`、semihosting 选项同 Tiny。

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_tlb.cc b/src/arch/dadao/node_tlb.cc
 new file mode 100644
-index 0000000..d864a0c
+index 0000000..1c05562
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.cc
-@@ -0,0 +1,559 @@
+@@ -0,0 +1,563 @@
 +// DADAO Node TLB/PTW implementation.
 +#include "arch/dadao/node_tlb.hh"
 +
@@ -26,9 +26,20 @@ index 0000000..d864a0c
 +
 +NodeTLB::NodeTLB(const Params &p) :
 +    BaseTLB(p), romBase(p.rom_base), romSize(p.rom_size),
-+    ramBase(p.ram_base), ramSize(p.ram_size), hmonBase(p.hmon_base),
-+    hmonSize(p.hmon_size), smonBase(p.smon_base), smonSize(p.smon_size),
-+    pmemBase(p.pmem_base), pmemSize(p.pmem_size), stats(*this)
++    ramBase(p.ram_base), ramSize(p.ram_size),
++    sram{
++        {0, p.umon_base, p.umon_size},
++        {2, p.smon_base, p.smon_size},
++        {3, p.hmon_base, p.hmon_size},
++        {4, p.ptw_base, p.ptw_size},
++        {5, p.cache_base, p.cache_size},
++        {15, p.hart_base, p.hart_size},
++        {32, p.pmem_base, p.pmem_size},
++        {61, p.uart_base, p.uart_size},
++        {62, p.time_base, p.time_size},
++        {63, p.power_base, p.power_size},
++    },
++    stats(*this)
 +{
 +    // Structural assertion, printed once per side at start-up (derived from
 +    // the NodeTlb* geometry constants, never hand-written counts).
@@ -101,7 +112,7 @@ index 0000000..d864a0c
 +    }
 +};
 +
-+constexpr uint64_t kPmemCfxOffset = 0x3FF00000000ULL;
++constexpr uint64_t kSramCfxOffset = 0x3FF00000000ULL;
 +
 +bool
 +inRegion(Addr base, Addr size, Addr addr, Addr len)
@@ -371,6 +382,20 @@ index 0000000..d864a0c
 +    if (cfxha != 0 && nodePermDenied(s, cfxha, fetch ? 3 : 1))
 +        return std::make_shared<NodePermFault>(va, faultPc);
 +
++    // Core-internal SRAM (spec/Kaiwu §1.1, m20-spec-003): one window per
++    // implemented cfx at internal offset 0x3ff_0000_0000.  Checked before the
++    // memory window so that cfx0's umon window (addr[47:42] == 0) wins over
++    // the page-table walk.  A cfx whose SRAM window this is not (or an address
++    // outside it) falls through to the BootROM/RAM/window rules below.
++    const Addr cfxOff = va & NodeVaMask;
++    for (const SramWindow &w : sram) {
++        if (w.cfxha == int(cfxha) &&
++            inRegion(kSramCfxOffset, w.size, cfxOff, size)) {
++            req->setPaddr(w.base + (cfxOff - kSramCfxOffset));
++            return NoFault;
++        }
++    }
++
 +    if (cfxha == 0) {
 +        // Address-space Step 1: no silent pmem pass-through without PTW.
 +        // The fault enters the current run-mode monitor as CFXMEM with
@@ -475,27 +500,6 @@ index 0000000..d864a0c
 +                          ramBase, ramSize);
 +    }
 +
-+    // cfx_pmem SRAM (cfxha 32, internal offset 0x3ff_0000_0000).
-+    const Addr off = va & NodeVaMask;
-+    if (cfxha == CfxhaPmem) {
-+        if (inRegion(kPmemCfxOffset, pmemSize, off, size)) {
-+            req->setPaddr(pmemBase + (off - kPmemCfxOffset));
-+            return NoFault;
-+        }
-+        // Out of the SRAM window ⇒ illegal internal-space access (CFXMEM),
-+        // `cause_info` = the accessed internal address (DADAO-12 §4.1).
-+        return machineFaultAt(FaultCFXMEM, faultPc, va);
-+    }
-+    // hmon / smon SRAM (cfxha 3 / 2, same internal offset).
-+    if (cfxha == 3 || cfxha == 2) {
-+        const Addr base = (cfxha == 3) ? hmonBase : smonBase;
-+        const Addr len = (cfxha == 3) ? hmonSize : smonSize;
-+        if (inRegion(kPmemCfxOffset, len, off, size)) {
-+            req->setPaddr(base + (off - kPmemCfxOffset));
-+            return NoFault;
-+        }
-+        return machineFaultAt(FaultCFXMEM, faultPc, va);
-+    }
 +    // BootROM: read/execute only; a store is ILLI (ADR-0004 D5.6) with
 +    // `cause_info` = the instruction encoding (DADAO-12 §4.1) -- the word of
 +    // the faulting instruction, recorded by DadaoInst::execute().

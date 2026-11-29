@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/fs_workload.cc b/src/arch/dadao/fs_workload.cc
 new file mode 100644
-index 0000000..7eca54e
+index 0000000..c9fec58
 --- /dev/null
 +++ b/src/arch/dadao/fs_workload.cc
-@@ -0,0 +1,399 @@
+@@ -0,0 +1,416 @@
 +// DADAO FS workload implementation.
 +#include "arch/dadao/fs_workload.hh"
 +
@@ -82,6 +82,8 @@ index 0000000..7eca54e
 +    Workload(p), profileName(p.profile), isNode(p.profile == "node"),
 +    p_rom_base(p.rom_base), p_rom_size(p.rom_size),
 +    p_sram_base(p.sram_base), p_sram_size(p.sram_size),
++    p_umon_base(p.umon_base), p_umon_size(p.umon_size),
++    p_smon_base(p.smon_base), p_smon_size(p.smon_size),
 +    p_hmon_base(p.hmon_base), p_hmon_size(p.hmon_size),
 +    p_ram_base(p.ram_base), p_ram_size(p.ram_size),
 +    p_pmem_base(p.pmem_base), p_kernel_base(p.kernel_base),
@@ -133,7 +135,7 @@ index 0000000..7eca54e
 +    if (!p.bootrom.empty()) {
 +        loadBootrom(p.bootrom);
 +    } else if (isNode) {
-+        fatal("DADAO FS: the Node profile requires --bootrom (4 MiB flat "
++        fatal("DADAO FS: the Node profile requires --bootrom (64 KiB flat "
 +              "BootROM image)");
 +    } else {
 +        fatal("DADAO FS: the Tiny profile requires --bootrom (the fixed 8 KiB "
@@ -173,6 +175,19 @@ index 0000000..7eca54e
 +    if (off >= size)
 +        return false;
 +    return len <= size - off;
++}
++
++bool
++FsWorkload::nodeLoadable(Addr addr, Addr len) const
++{
++    // Vast test carriers are placed by run mode in umon/smon/hmon SRAM
++    // (spec/Kaiwu §1.1 test convention, m20-spec-003); the host loader may
++    // install them there as well as in PA RAM.  The other cfx SRAMs belong to
++    // their cfx and are never loader windows.
++    return inRange(p_ram_base, p_ram_size, addr, len) ||
++           inRange(p_umon_base, p_umon_size, addr, len) ||
++           inRange(p_smon_base, p_smon_size, addr, len) ||
++           inRange(p_hmon_base, p_hmon_size, addr, len);
 +}
 +
 +Addr
@@ -265,9 +280,10 @@ index 0000000..7eca54e
 +        fatal_if(pmemsz == 0,
 +                 "DADAO FS: ELF %s segment %u is empty", kernelPath, i);
 +        if (isNode) {
-+            fatal_if(!inRange(p_ram_base, p_ram_size, ppaddr, pmemsz),
++            fatal_if(!nodeLoadable(ppaddr, pmemsz),
 +                     "DADAO FS: ELF %s segment %u [%#llx, %#llx) is outside "
-+                     "PA RAM", kernelPath, i,
++                     "PA RAM and the umon/smon/hmon SRAM windows",
++                     kernelPath, i,
 +                     static_cast<unsigned long long>(ppaddr),
 +                     static_cast<unsigned long long>(ppaddr + pmemsz));
 +        } else {
@@ -312,8 +328,9 @@ index 0000000..7eca54e
 +
 +    fatal_if(!sawLoad, "DADAO FS: ELF %s has no PT_LOAD segment", kernelPath);
 +    if (isNode) {
-+        fatal_if(!inRange(p_ram_base, p_ram_size, eentry, 4),
-+                 "DADAO FS: ELF %s e_entry %#llx is outside PA RAM",
++        fatal_if(!nodeLoadable(eentry, 4),
++                 "DADAO FS: ELF %s e_entry %#llx is outside PA RAM and the "
++                 "umon/smon/hmon SRAM windows",
 +                 kernelPath, static_cast<unsigned long long>(eentry));
 +        fatal_if(eentry == p_reset_pc,
 +                 "DADAO FS: ELF %s e_entry %#llx overwrites the reset PC",

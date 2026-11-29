@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/fs_workload.hh b/src/arch/dadao/fs_workload.hh
 new file mode 100644
-index 0000000..8f794cb
+index 0000000..1cfd6f3
 --- /dev/null
 +++ b/src/arch/dadao/fs_workload.hh
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,136 @@
 +// DADAO FS workload: boot image loading and reset for the two FS machines.
 +//
 +// profile="tiny" (Kaiwu-Tiny): the two-piece load contract of
@@ -16,9 +16,11 @@ index 0000000..8f794cb
 +// (MAIN_SRAM_BASE + 0x2000): the SRAM header (VERSION/MAILBOX/EXIT_BLOCK),
 +// DUMP, SIGNATURE and the stack/MemRAS area are never written by the loader
 +// (spec/Kaiwu §6.2.1).
-+// profile="node" (Kaiwu-Node): 4 MiB BootROM (exact size) + 2 GiB PA RAM,
-+// raw images load at kernel_base with no prefix, ELF PT_LOAD segments must be
-+// in PA RAM, and the reset PC is the BootROM reset vector.
++// profile="node" (Kaiwu-Vast): 64 KiB BootROM (exact size, reset vector = its
++// start) + 1 GiB PA RAM, raw images load at kernel_base with no prefix, ELF
++// PT_LOAD segments must be in PA RAM or in one of the three mode SRAMs
++// (umon/smon/hmon, the test-carrier windows of spec/Kaiwu §1.1), and the reset
++// PC is the BootROM reset vector.
 +//
 +// Loading is fail-closed: every malformed image is a fatal error naming the
 +// file/segment/field, never a silent relocation or truncation.
@@ -76,6 +78,10 @@ index 0000000..8f794cb
 +    Addr romSize() const { return p_rom_size; }
 +    Addr sramBase() const { return p_sram_base; }
 +    Addr sramSize() const { return p_sram_size; }
++    Addr umonBase() const { return p_umon_base; }
++    Addr umonSize() const { return p_umon_size; }
++    Addr smonBase() const { return p_smon_base; }
++    Addr smonSize() const { return p_smon_size; }
 +    Addr hmonBase() const { return p_hmon_base; }
 +    Addr hmonSize() const { return p_hmon_size; }
 +    Addr ramBase() const { return p_ram_base; }
@@ -95,6 +101,10 @@ index 0000000..8f794cb
 +    const Addr p_rom_size;
 +    const Addr p_sram_base;
 +    const Addr p_sram_size;
++    const Addr p_umon_base;
++    const Addr p_umon_size;
++    const Addr p_smon_base;
++    const Addr p_smon_size;
 +    const Addr p_hmon_base;
 +    const Addr p_hmon_size;
 +    const Addr p_ram_base;
@@ -118,6 +128,8 @@ index 0000000..8f794cb
 +    SimObject *semihosting = nullptr;
 +
 +    bool inRange(Addr base, Addr size, Addr addr, Addr len) const;
++    /** Node loader window: PA RAM or one of the three mode SRAMs. */
++    bool nodeLoadable(Addr addr, Addr len) const;
 +    Addr appWindow() const;
 +    void loadBootrom(const std::string &path);
 +    void validateElf(const std::vector<uint8_t> &file);

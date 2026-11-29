@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/DadaoNodeTlb.py b/src/arch/dadao/DadaoNodeTlb.py
 new file mode 100644
-index 0000000..73e9cc0
+index 0000000..4a3b8df
 --- /dev/null
 +++ b/src/arch/dadao/DadaoNodeTlb.py
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,38 @@
 +from m5.objects.BaseTLB import BaseTLB
 +from m5.params import *
 +
@@ -15,13 +15,30 @@ index 0000000..73e9cc0
 +    cxx_class = "gem5::DadaoISA::NodeTLB"
 +    cxx_header = "arch/dadao/node_tlb.hh"
 +
-+    rom_base = Param.Addr(0xFFFF_FFC0_0000, "BootROM base address")
-+    rom_size = Param.Addr(0x40_0000, "BootROM size in bytes")
++    # Kaiwu-Vast geometry (spec/Kaiwu §1.1, m20-spec-003): 64 KiB BootROM whose
++    # reset vector is its start, 1 GiB PA RAM at PA 0, and one core-internal
++    # SRAM per implemented cfx at internal offset 0x3ff_0000_0000.
++    rom_base = Param.Addr(0xFFFF_FFFF_0000, "BootROM base address")
++    rom_size = Param.Addr(0x1_0000, "BootROM size in bytes")
 +    ram_base = Param.Addr(0, "PA RAM base address")
-+    ram_size = Param.Addr(0x8000_0000, "PA RAM size in bytes")
-+    hmon_base = Param.Addr(0x0FFF_0000_0000, "hmon SRAM base")
-+    hmon_size = Param.Addr(0x1_0000, "hmon SRAM size")
++    ram_size = Param.Addr(0x4000_0000, "PA RAM size in bytes")
++    umon_base = Param.Addr(0x03FF_0000_0000, "umon SRAM base (cfxha 0)")
++    umon_size = Param.Addr(0x1_0000, "umon SRAM size")
 +    smon_base = Param.Addr(0x0BFF_0000_0000, "smon SRAM base (reserved)")
 +    smon_size = Param.Addr(0x1_0000, "smon SRAM size")
++    hmon_base = Param.Addr(0x0FFF_0000_0000, "hmon SRAM base")
++    hmon_size = Param.Addr(0x1_0000, "hmon SRAM size")
++    ptw_base = Param.Addr(0x13FF_0000_0000, "cfx_ptw SRAM base")
++    ptw_size = Param.Addr(0x2000, "cfx_ptw SRAM size")
++    cache_base = Param.Addr(0x17FF_0000_0000, "cfx_cache SRAM base")
++    cache_size = Param.Addr(0x2000, "cfx_cache SRAM size")
++    hart_base = Param.Addr(0x3FFF_0000_0000, "cfx_hart SRAM base")
++    hart_size = Param.Addr(0x2000, "cfx_hart SRAM size")
 +    pmem_base = Param.Addr(0x83FF_0000_0000, "cfx_pmem SRAM base")
-+    pmem_size = Param.Addr(0x1_0000, "cfx_pmem SRAM size")
++    pmem_size = Param.Addr(0x2000, "cfx_pmem SRAM size")
++    uart_base = Param.Addr(0xF7FF_0000_0000, "cfx_uart SRAM base")
++    uart_size = Param.Addr(0x2000, "cfx_uart SRAM size")
++    time_base = Param.Addr(0xFBFF_0000_0000, "cfx_time SRAM base")
++    time_size = Param.Addr(0x2000, "cfx_time SRAM size")
++    power_base = Param.Addr(0xFFFF_0000_0000, "cfx_power SRAM base")
++    power_size = Param.Addr(0x2000, "cfx_power SRAM size")
