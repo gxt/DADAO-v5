@@ -862,3 +862,25 @@
     loader 报错为准）；② `m20-testcases-027` 原计划把另外 6 份 `.lds` 也迁过去，已停止；③ `WumingLoadMem`
     还在**强制校验**这个值，等于把错误固化。处置需用户裁：RTL 补 spec 的 PA RAM+PTW 装载路径并按 partition-0 VA 入口
     / 或在 spec 里承认该回归窗口为平台约定 / 或只改用例入口（取决于 RTL 现状）。
+- id: ISS-m20-043
+  scope:
+  - testcases
+  - arch
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】`arch-hart-001` 在 chipyard 与 qemu 上仍红（`m20-testcases-029` 实测）：读 `cfx_hart
+    cg7` 后 `cause=0x80` 跳到 0 向量。属 0.8.1 寄存器/异步面的遗留，非本件引入（待与 master 对照确认）。处置：先定位是 `cg7`
+    读取触发的异常路由（向量未配）还是探针期望过期，再决定改探针或改引擎。
+- id: ISS-m20-044
+  scope:
+  - testcases
+  - arch
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】`arch-pmem-001` 在 chipyard 与 qemu 上仍红（`m20-testcases-029` 实测）：`excp_async_num`
+    / 多源捕获未达 expected。与 `ISS-m20-040`（BootROM store ⇒ CFXMEM）不同源；疑为 `m18-spec-008`
+    每源 pending/mask/ack 迁移后的期望漂移。处置：先按 spec 重派生 expected，再判断是引擎缺口还是期望过期。
