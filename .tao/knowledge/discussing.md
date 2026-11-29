@@ -32,7 +32,7 @@
 5. 异步中断、**不返回原位置**，改为 **smon/hmon 的调用**，后 12 位待定（调用号）；
 6. 保留。
 **性质（记录，未讨论）**：这是 `escape` 的破坏性重编码——现行 `imms18[0]`（字节偏移 bit2）、`imms18[1]`（帧选择位）、`imms18[17:2]` SBZ、合法 `{0,1,2}`/`3 ⇒ ILLI`、汇编层 `imms20 ∈ {0,4,8}` 全部作废；影响面 `spec/SimRISC-11`（正文 + IDL 渲染块）、`idl/SimRISC-11.idl`、`spec/Toolchain-01`、`contract-isa`/`contract-asm`/`opcodes.yaml`/`legality_rules.yaml`/`gen_asm_list.py`、LLVM 汇编/反汇编 + lit、IDL 执行器/向量、QEMU、RTL、`11-cfx` 的 escape 向量。
-**待确认（未讨论）**：one-hot 放 `imms18[17:12]` 还是低 6 位、是否严格"恰好一位"（0/多位 ⇒ `ILLI`）；载荷单位（字节或 4 字节）与 kind 2 的「只允许最低位不为 0」是否等价于只允许 `+4`、载荷 0 是否合法；kind 1「权限降低」由谁决定（回到 `prev_run_mode` 还是强制降一级）、kind 2「权限不变」是否强制留在当前模式；kind 3 的新 IP 来源（12 位待定 ⇒ 取自哪里）；kind 5 的目标是 smon 还是 hmon、调用号对应哪张入口表；与 `cfxha`（当前 cfx）的关系；版本是否升号。当前实现仍是 `imms18[1]` 帧选择位（ADR-0060 D4），本提案未落地。
+**待确认（未讨论）**：one-hot 放 `imms18[17:12]` 还是低 6 位、是否严格"恰好一位"（0/多位 ⇒ `ILLI`）；载荷单位（字节或 4 字节）与 kind 2 的「只允许最低位不为 0」是否等价于只允许 `+4`、载荷 0 是否合法；kind 1「权限降低」由谁决定（回到 `prev_run_mode` 还是强制降一级）、kind 2「权限不变」是否强制留在当前模式；kind 3 的新 IP 来源（12 位待定 ⇒ 取自哪里）；kind 5 的目标是 smon 还是 hmon、调用号对应哪张入口表；与 `cfxha`（当前 cfx）的关系；版本是否升号。**现状订正（2026-11-29）**：`m18-spec-007`（0.8.0）起 `escape` 的 `imms18` 必须为 0，五个实现均已对齐；「`imms18[1]` 帧选择位」的说法已失效。本提案仍挂起。
 
 ## N1. M12 spec 口径残留（`spec-003`/`spec-004` 未覆盖项，9 条）
 
@@ -57,79 +57,25 @@
 - 已核事实：`configs/dadao/` 只有 `se.py`/`se_timing.py`/`fs.py`，都只用 `SimpleMemory`（`se_timing` 另有 `NoncoherentXBar`）；chipyard 侧只有 `WumingTinyConfig`（SRAM 主存、`icache/dcache = None`），**无 Vast 配置**。
 - 用户已指出：`Kaiwu-Tiny` 跑在 SRAM 上**不需要** cache；`Kaiwu-Vast` 需要 cache 但 RTL 尚未增加。
 
-## N21. `idl` 清单的 sha256 锁（**已于 2026-11-20 收口**）
-
-- 已做：`idl/*.idl` **12 个**逐文件 `sha256` 写入 `idl/.manifests.toml`；
-- 顺带补了一个真缺口：`idl/lib/`（`fp.idl`，浮点语义库）**原先没有任何清单守护**——实测往里加游离文件门控仍 PASS。已新建 `idl/lib/.manifests.toml`（含 `fp.idl` 的 sha256）并在 `manifests/dir-guard-roots.toml` 注册 `idl/lib`；现门控 6 册 / 6 目录 / 59 文件 / 36 sha256，**游离文件与内容篡改各验证一次 FAIL**。
-
-## N27. 匿名页 shared futex ⇒ 由 `m14-linux-035` 按标准流程解决（用户 2026-11-20 已裁）
-
-- **根因（已查明）**：`arch/dadao/mm/fault.c` 是**自定义缺页通道**（`find_vma` + `dadao_pf_alloc_page()` 返回 PA + `set_pte`），**不调 `handle_mm_fault`**、**不注册 rmap** ⇒ `folio->mapping == NULL` ⇒ `kernel/futex/core.c` 的 `!mapping` 分支 `return -EFAULT`。**rmap 不是 ISA 特性**（`mm/` 通用机制），是我们绕过了它。
-- **用户裁定（2026-11-20）**：「**M14，尽量按主流 ISA 的标准流程走**」⇒ 已写入 `AGENTS.md`（内核实现优先走 `mm/`/`kernel/` 通用路径，DADAO 特有处只做 arch 适配）。
-- **执行**：立 `m14-linux-035 缺页路径回归 Linux 通用流程`（阶段 1 评估 PTE 兼容性与 `handle_mm_fault` 所需 arch 钩子 → 阶段 2 补 rmap/LRU/page cache）；`025` 的 F7 记录问题按实测修正（不再有「`pthread_join` 不可用」这类错结论）。
-- **原 A/B/C 三选一作废**（那是基于「要不要支持一类新语义」的误解）。
-
 ## N28. `m16-chipyard-007` 的地址图改造是否立 ADR（拟编号 0058；**用户 2026-11-20：暂缓，待专门讨论**）
 
 - **内容**：Vast 的 PA RAM `[0,2 GiB)` 由 AXI4+SimDRAM 改为 **TileLink 从端口**（理由：`+loadmem` 同时喂 fesvr；TL→AXI 单拍写触发 ToAXI4 计数断言）；RISC-V 外设移出/去掉（**Vast 侧已无 debug/UART**）；`+loadmem` 改双窗口装载（实测 9 段、7925/7925 字回读一致）。
 - **用户裁定（原话）**：「这是个大问题，等我有时间了详细讨论」⇒ **暂不立 ADR**，改动本身照现状保留（已随 `m16-chipyard-007` 实施）。
 - **重启条件**：讨论后决定立 ⇒ 拟编号 0058（0057 为现有最大），D1–D3（PA RAM 接入方式 / 外设取舍 / `+loadmem` 双窗口契约）逐条确认后才 `Accepted`。
 
-## N29. M14 内核代码与主流 ISA 的差异盘点（用户 2026-11-20 已定方向）
+## N31. 窄 `lr` 的 IDL/执行机不一致（D1/D2 已由 `m15-idl-021` 收口；D3 待复核）
 
-- **用户裁定（原话）**：「M14 中增加专门的任务，或者多个任务，分子系统把已经实现的内核代码，逐个和主流 isa 的实现进行对比，找出差异」「可以，discussing 保留讨论结果，你根据已有的进展和将要进行的任务，立只读盘点的任务，可以并行；**是否立刻整改，我来定**」。
-- **做法**：分子系统立**只读盘点**任务（不占 linux 写者锁、可并行），对比对象 = 仓库 Linux 源树的 `arch/riscv`（主）+ `arch/arm64`（参照）。
-- **产出四类差异**（每条带两侧 `文件:行号` + 影响面 + 优先级 P0/P1/P2）：① 缺失 hook；② 语义不符（返回码/副作用/加锁/顺序）；③ 旁路 vs 通用路径；④ Kconfig 缺口（缺 `select`/`depends on` ⇒ 通用代码没编进来，如 `025` 的 `CLONE_BACKWARDS`）。
-- **第一批**（与在跑/即将任务最相关）：`m14-linux-036` mm/缺页/页表、`037` syscall/ABI、`038` 时间/时钟、`039` 信号/退出、`040` Kconfig 选型。第二批（`D2` 进程/线程、`D3` trap/异常、`D7` 启动）待第一批格式确认后再立。
-- **整改权归用户**：盘点只出清单与建议，**是否整改、何时整改由用户逐项决定**；P0 项若阻塞在跑任务，须先报用户再插队。
-
-## N30. 信号帧布局与模式位（用户 2026-11-20 已裁，关闭）
-
-- **帧尺寸 2048 B**（用户强调「我已经裁定过的！！！」）：四组各 64 槽，`rd` 组第 0 槽存 `status`、`rb` 组第 0 槽存 `ip`——因为 `rd[0]` 本来就不是寄存器（`ld` 到它 ILLI）、`rb[0]` 在硬件上就是只读 IP。
-- **C 表达方式**：**匿名 union**（用户 2026-11-20「还是匿名 union 吧，这里没有歧义，无需具名」）——`regs->rd[64]` 与 `regs->status` 两个视图同址，48 处 C 引用与 12 处 asm（`PT_IP`/`PT_STATUS`）**零改动**。
-- **模式位：低 4 位**（不是 2 位）放在 `status`；`spec/DADAO-12 §1` 只定义 2 位编码（0b00 user / 0b01 jail / 0b10 supv / 0b11 hypv），**高 2 位留扩展**；`user_mode(regs) = ((regs->status & 0x3) != 0)`（用户 2026-11-20 二次调整；**注意**：按 `spec/DADAO-12 §1`，jail(0b01) 属用户态，此式把 jail 判为非用户态——因 Linux 下不进 jail，当前等价；将来若支持 jail 需重裁）；**bit 4–63 保留 0**（用户「以后再说」）。
-- **uapi 与 musl 同步更新**（用户原话）：`uapi/asm/ptrace.h` 的 `user_regs_struct` 与 musl 的 `sigcontext`/`mcontext_t` 都按 2048 B 同形状改。
-- **`ra[0]` 的 `{RACNT, MRPTR}` 元数据保持原样**，不参与复用。
-
-## N30 追加（用户 2026-11-20 二轮裁定，全部关闭）
-
-- **`status` 不加 IE 位**：`trap` 进入硬件保存 `cfx_<monitor>_global_cfx_intr_mask` 并置全 1、`escape` 自动恢复（`spec/DADAO-12:876/823/954`）⇒ 软件帧不重复存；`saved_global_cfx_intr_mask` 是**内部寄存器、不暴露**（`§3.6`）⇒ `regs_irqs_disabled(regs)` **保持恒 false**，`045` 注明此接口限制即可。
-- **`irqs_disabled()` 保持「读硬件 mask + `DADAO_IRQ_SOURCE_BITS` 子集判定」（用户裁定 B，2026-11-20）**：与 RISC-V `sstatus.SIE` / arm64 `DAIF` 同构——异常进入让其为 true 是**特性**（使 `might_sleep()` 能抓住「在中断里睡」），不是副作用。不采用「软件镜像 + 入口/出口同步」（两处状态易失步）。
-- **`DGPTRAP` 不补读写区分**（此前我判断有误）：`DGPTRAP` = **缺页（P=0）**，填充路径与访问方向无关；**`NWPERM` = 违反写权限（P=1 且 W 不符）**，这就是明确的「写」信号（COW/`mprotect` 后写都走它）⇒ 「先只读填充、写由 `NWPERM` 判」信息完整，与 Linux `do_anonymous_page`/`do_wp_page` 分工一致。`m14-linux-035` 拒绝该推断正确。
-- **K3 窗口臂保留**：主流 Linux 在 `mm == NULL` 下无缺页路径（启动期用 fixmap/`early_ioremap`），K3 的「无进程靠缺页装页」是 bring-up 特有形态 ⇒ 原样保留到 K3 退役，不为其做任何新设计。
-
-## N32. `m15-spec-006` 的门控 2 行改动**待用户追认**（2026-11-20 挂起）
-
-- **改动**：`tools/spec/check_spec_changelog.py` 把 `"SimRISC-" in rel`（路径子串）改成 `Path(rel).name.startswith("SimRISC-")`。
-- **为什么必须改**：用户裁定的新册名 `IDL-SimRISC-ISA语义描述语言与语义库.md` 含 `SimRISC-` 子串 ⇒ 旧判据把它误判成 `SimRISC` 系列册（报「禁附录」+ 误入版本互锁组 2 条）。
-- **reviewer 判为「判据对齐」非「放松」**：与 `check_numbering.py:141`/`check_spec_purity.py:70` 谓词逐字相同；23 册上新旧集合差**只有新册一册**；4 路 fixture（`SimRISC-07` 带附录 FAIL、`SimRISC-00` 缺附录 FAIL、`IDL-SimRISC-*` 带附录 PASS、真册互锁仍生效）。
-- **状态**：任务 `m15-spec-006` 已 Accepted、**未合并**，等用户追认这 2 行；替代方案只有「册名去掉 `SimRISC-` 子串」，与用户命名裁定冲突。
-
-## N33. M14 收口四问（用户 2026-11-20 已裁，全部关闭）
-
-1. **K3 退役时点**：用户原话「**内核开发不像其它模块，每进展一个阶段，原有阶段的测试可能无法再保留，所以，随时都可以把已过时的测试退役**」⇒ 不等特定节点；**并入 `m14-linux-029` 整体退役**（删 `check-linux-k3` + `check_k3.py` + `k3_page_probe.py` + `k3_*_selftest.c`，**连带删 `035` 为它保留的 `mm == NULL` PA 直通窗口臂**），在 `Process-07 §4a` 记录。
-2. **K5 收口（`029`）判据范围 = B**：含 **shared futex**（`035` 的 rmap 成果）+ **基本信号投递与帧往返**（`046`）；**不含** pthread create/join（属 K6）。
-3. **K6（busybox `032/033/034`）属 M14**：做到 K6 才算 M14 完成（台账现状不变）。
-4. **`ARCH_FORCE_MAX_ORDER` 改 13**（用户原话「这样最大可分配的页恰好是一个超页，512 MiB」）：`2^13 × 64 KiB = 512 MiB` = 超页（`SPF=0xFF`）⇒ buddy 最大阶与超页对齐；并入 `028`，须验 Tiny（8 MiB SRAM）不回归。
-
-## N31. `m15-idl-001` 完成区不实 + IDL 两处待修（`m15-idl-020` 盘点发现，用户 2026-11-20 待定整改）
-
-- **真相（`m15-idl-020` 第 2 轮 reviewer 定案）**：**不是凭空不实，是「实现过、未提交即丢失」**——该任务证据脚本开跑时（2026-11-19 11:19:07）的 `.md5_before` 记录 `idl/SimRISC-01.idl = 828191b0…`，而所有提交版（`bdc5c171`→`11136d55`→`def353ac`→合入 `a336b448`）**全是 `0c5df887…`**；`828191b0` 不在任何 git 对象、无 stash、无 reflog，丢失窗口 = **11:19 → 11:25:57（6 分钟）**。用同一 `check_semantics.py --section 4` 对现树实测：`Malign 判定 实际 0`、8 条逐个「缺构造」、`FAIL（16 处）`。⇒ **对外事实 = 合入版没有守卫**（完成区当时为真，但交付物没有）。任务书已加「⚠ 更正」注（保留原文）。
-- **IDL 两处缺陷**（均「应改 IDL」）：
-  1. **D1**：`jump`/`br.*` 的 `rb0` 写回——IDL 只写 `target[47:0]`，而 `SimRISC-06 §1/§2`、`ADR-0012 D8.3/D8.4`、三执行机都写完整 64 位、取低 48 位取指；
-  2. **D2**：`ld.t`/`st.t`/`ldm.t`/`stm.t` 等 8 条 rf 缺对齐守卫——`SimRISC-01 §4` 正文 + 附录 B `excp_malign` 32 条 + `contracts/opcodes.yaml` 的 `aligned(4/8)` 三方一致要求 MALIGN，IDL 不判（注释前提已被 `af7ffb09` 推翻）。
-- **D3（执行机侧）**：窄 `lr` 9 条 IDL 按用户 2026-11-19 裁定只写低 W 位，三执行机仍整 64 位零扩展（`MEMORY.md`/`m15-idl-012` R2 已登记）。
-- **处置**：拟立 `m15-idl-021`（修 D1+D2 + 订正过期注释）；D3 属三执行机改动，另计。**是否立刻整改由用户定**（用户 2026-11-20：「修完 B/C 再分析一轮」）。
+- **D3（仍开）**：窄 `lr` 9 条（`.b/.w/.t` 各 `nn/an/ar/nr`）IDL 按用户 2026-11-19 裁定只写低 W 位，而三执行机仍整 64 位零扩展（`MEMORY.md`/`m15-idl-012` R2 已登记）⇒ 需确认是否统一为「整 64 位零扩展」并同步 IDL/契约。
+- D1（`jump`/`br.*` 写回 64 位）、D2（8 条 rf 对齐守卫）已由 `m15-idl-021`（已验证）收口，不再跟踪。
 
 ## N7. cfx 待实现范围
 
-- 已实现：umon / jmon / smon / hmon / ptw / pmem / time / hart / power。
-- 后置：cache / llc / uart、PMEM 区域分配、IPI、多 hart。
-- 下一步：按 Linux 需求拆任务（M14 启动时）。
+- 已实现：umon / jmon / smon / hmon / ptw / pmem / time / hart / power / cache / uart（0.8.1）；`cfx_llc` 已删除；多 hart 已裁「不实现」（ISS-459 已删）。
+- **仅剩**：IPI 未定义（全仓无 `cfx_ipi`）。
 
 ## N9. SBI 生产 provider / W1C
 
-- 当前只有测试专用 provider；生产 provider、`DONE/ERROR` W1C、`WAIT` 属 Linux 集成阶段，不在 M10/M11 通路内实现。
+- 当前只有测试专用 provider；生产 provider、`DONE/ERROR` W1C、`WAIT` 属 Linux 集成阶段。**M10/M11 已归档**；本项应挂到「SBI 设计与开发」未立册条目，不再按旧里程碑表述。
 
 ## N10. CFX 审计保留的未决项
 
@@ -172,18 +118,6 @@
 - `m15-infra-001` 已把机型/引擎/套件的真源迁到 `contracts/machine.yaml` + `exec-envs.yaml` + `tests-matrix.yaml`，但 `tests/inst.yaml` 里 **273 处 `platforms:`** 仍在，与 `exec-envs.yaml` 的 `engines` 语义重叠。
 - 待裁定：① 保留（改名 `engine`/`mode`）还是废弃、用例适用范围统一用 per-case `profiles:`；② `user`（qemu-user / gem5-se）在执行环境契约里已归独立 env，是否还需 per-case 标注。
 
-## N16. M15 语法 v0 的 4 条待定（**全部已解，关闭**）
-
-1. **是否采用 `idlc` 作抽取器**：不采用——M17 已定执行器用 **Python**、不依赖 Ruby/`idlc`（`m17-idl-001/002` 已落）；
-2. **是否冻结 `.idl` 语法版本并进 L1**：已达成——`idl/*.idl` + `lib/fp.idl` 全部 sha256 锁（`check-manifests-guard`）+ `check-idl-parse` 在 L1；
-3. **渲染形态（伪代码 vs 原始 IDL）**：**保持原始 IDL 块**，不做格式化伪代码（2026-11-20 定；理由写入 `docs/DDLN/Y-研发流程/DD-Y006 §5`）；
-4. **语料次序（5 样板 → 6 族 → 全量）**：已按此完成。
-
-## N17. `m15-spec-001` 待返工推进方式
-
-- 状态待返工（WIP 已保留）；用户要求「先摊开文件内容 + 逐条语句分析」再继续。
-- 待定：由谁摊开（子代理 vs 主会话直接给全文）、按什么粒度逐条过（语法/语义/扩展点）。
-
 ## N18. `tests/inst` 头注释模板化（未授权）
 
 - 272 个文件的头注释重复约 3,780 行（占 13%）；收益最大但会引入生成器。
@@ -191,12 +125,6 @@
 
 ---
 
-
-## N35. Kaiwu-Vast 的 cache 规模：256 KiB 还是 512 KiB（**待裁**）
-
-- **背景**：`m16-chipyard-009`（D-Cache）/ `010`（I-Cache）的任务书等这个数；`discussing` 里现有 **47%–61%** 的 BRAM 占比是**纸面估算**（445 块 RAMB36；BootROM 16 + cfx SRAM 128 + cache 64/128）。
-- **实测依据**：M19 的 Tiny 上板会先给出真实 LUT/FF/BRAM 占用 ⇒ 建议 **M19 资源实测后**再定，或现在按「256 KiB 先落地、512 KiB 作为参数可配」推进（I/D 各半则各 128/256 KiB）。
-- **影响**：不定则 009/010 无法写死参数；但可用「参数化 + 默认值」避开阻塞。
 
 ## N36. Vast 的 DDR 怎么接（**未定**；用户 2026-11-20「今天不讨论」）
 
@@ -241,9 +169,9 @@
 
 ## N46. cfx_uart 是否开启（**待裁**）
 
-- **候选**：开“最小轮询版”= `cfxha 62`、`exist=1`、仅 uart0、固定 115200 8N1、TX/RX/status、无中断/多实例；或 M19 不开，继续 TSI + signature。
-- **前置**：`N10` 实例号语义（uart1–31 读什么）、cfx_uart 寄存器表（spec §4.11 只说“参照硬件协议”）、物理 UART 与 TSI 的复用（分时 / 第二根 / 帧复用）。
-- **影响**：`DADAO-12 §4.11`、QEMU/gem5/RTL、测试 console；建议不把测试结果通道绑到 cfx_uart（未裁）。
+- **规范层已答（0.8.1）**：`cfx_uart=61`、`exist=1`、UART32/UART33 双实例（cg32/33、cg16 bit32/33、cfxha61 异步源）；见 `spec/DADAO-12 §4.10`。
+- **仍待板级裁定**：M19 上板是否启用；是否与 TSI 物理复用（分时 / 第二根 / 帧复用）。
+- **影响**：QEMU/gem5/RTL、测试 console；建议测试结果通道仍走 EXIT_BLOCK/signature（未裁）。
 
 ## N47. fesvr 移植范围与 TSI 64 位/大端口径（**待裁**）
 
@@ -255,8 +183,9 @@
 ## N48. 测试向量与三平台迁移（**待办**；用户 2026-11-24）
 
 - **已定方向**：M16/M17 收尾后统一调整 Tiny 配置与所有测试程序布局；不把 FPGA 与 Verilator 做成两套。存储后端是否必须同构未定（建议功能一致、实现可不同）。
-- **待办**：迁移清单/顺序——`contracts/machine.yaml` → `runtime.yaml` → `machine-tiny.inc`/`.lds`/`tests/inst` 固定偏移 → QEMU/gem5 机器 → RTL → 门控；`+loadmem`/`WumingLoadMem` 是否退役、Verilator 是否改用 `SimTSI`。
-- **待裁**：QEMU/gem5 是否也走 TSI，还是保留各自 loader；256 KiB 下栈/堆的预算（软件布局）。
+- **已完成（2026-11-29）**：`m19-spec-002`（新几何）、`m19-integ-001`（三平台一致性）、`m20-testcases-013/014/015`（Tiny/Vast 固件与 stm/ldm 边界）、`m20-testcases-006`（cfx 向量/签名）、`m20-llvm-006`（E2E smoke 几何）。
+- **仍待办**：`+loadmem`/`WumingLoadMem` 是否退役、Verilator 是否改用 `SimTSI`。
+- **仍待裁**：QEMU/gem5 是否也走 TSI，还是保留各自 loader；256 KiB 下栈/堆的预算（软件布局）。
 
 # M14：Linux bring-up
 
@@ -525,7 +454,7 @@
 
 - **已定（用户 2026-11-20）**：**FPGA-Tiny 提前到 Minor+wuqing 之前**，独自成册 **M19**（`milestones-m19.md`）；**FPGA-Vast 归「未立册方向」，不预留里程碑号**。Vivado 装**部分节点**，装完更新 `nodes.md`，派单按 `remote.py status` 选机；版本须锁进 `manifests/`。
 - **漏项（已核）**：chipyard 的 `fpga/fpga-shells/xilinx/` **没有 Genesys2**（只有 vc707/arty/arty_a7_100/nexys_video/vcu118/zcu102/alinx_axku040）⇒ M19 要新写 shell。
-- **当前状态**：尚无内容（**尚无一次综合实测**）；以下是用户 2026-11-19 的初步方向与手头数据。
+- **当前状态（2026-11-29 订正）**：`m19-fpga-001` 已完成脱离 shell 的资源/时序基线：**LUT 118.9K / BRAM 200 / DSP 74，Fmax≈6.1 MHz**（关键路径为组合 `div`/`rem`）。以下 2026-11-19 的预算数字仅作历史参考；当前推进见 `m19-chipyard-005`（迭代除法）。
 - **目标板卡 / 器件**：**Genesys2**（Digilent），`XC7K325T-2FFG900C`（Kintex-7，-2 速度等级）（厂商参考手册，运行期下载、未入库）。
 - **器件资源（手册原文）**：**50,950 logic slices**（≈203,800 LUT6 / 407,600 FF）、**块 RAM「close to 16 Mbits」= 16,020 Kb = 445 × RAMB36 ≈ 1.91 MiB**、840 DSP、板载 **1 GiB DDR3**（32-bit/1800 Mbps）、32 MiB 配置 Flash。
 - **用户初步想法（2026-11-19）**：FPGA 上先跑 **Kaiwu-Tiny**，**SRAM 缩为 256 KiB**（不接 DDR）。
@@ -570,7 +499,9 @@
 - `ISS-453`【P3】chipyard sim 二进制的 md5 只在**同一时段/同一环境**内可复现：`m16-chipyard-002` 复核从同一改前源码（`983612df` 补丁态）独立…
 - `ISS-474`【P3】chipyard 构建必须用 chipyard 自带 conda 环境（`components/chipyard/README.md:197` 已写明，我未照做，连续失败 4 …
 
-# M20：gem5 Minor + chipyard wuqing
+# M20：issue 收口 + 四方差分/夜跑基准
+
+> 2026-11-25 用户重定 M20 定位（`milestones-m20.md`）：把当前能修的 issue 修完 + 定四方差分与夜跑基准。原「gem5 Minor + wuqing」已逐字移入「未立册方向」，本节保留其历史讨论。
 
 ## 流水线处理器核（gem5-minor / chipyard-wuqing）
 
