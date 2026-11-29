@@ -93,6 +93,14 @@
 - 现状：`config.min` 含 `CONFIG_PS=y`、`busybox/README.md` 也列了 `ps`，但镜像没有 `/proc` 挂载点、也不含 `mount`，`ps` 只能 `can't open '/proc'`（rc=1）。
 - 选项：**A** `/init` 里挂 procfs，让 `ps` 可用；**B** 从 APPLETS 移除 `ps`，把“无 procfs”定为 K6 的明确边界。
 
+## K0 固件（hmon/smon）的链接入口：`base+0` 还是 `base+0x2000`（**待裁**；2026-11-30 由 `m20-testcases-030` 建册暴露）
+
+- 现状：K0/Linux 启动载体 `hmon_k0_vast.lds` / `smon_k0_vast.lds` 链在 mode SRAM **起始**（`base+0`）；而 `tests/arch` 的测试载体按新布局链在代码区 `base+0x2000`（`+0x0000..+0x1FFF` 是 VERSION/MAILBOX/DUMP/SIGNATURE 头区）。
+- 问题：`spec/Kaiwu §6.3` 没写「固件自身的装载入口是否受该头区约束」。两条口径：
+  - A：固件也放 `base+0x2000`（与测试载体统一，代价是头区必须由别处初始化）；
+  - B：固件放 `base+0`（保持现状，头区与固件共存，需说明头区由谁写）。
+- 影响：`hmon_k0_vast.lds`/`smon_k0_vast.lds` 的 `. = ORIGIN(...)`，以及 K0 探针与 `check-linux-k0` 的期望。
+
 ## `cfx0`（umon）SRAM 的地址归属（**待裁**；2026-11-29 由 `m20-spec-003` 暴露）
 
 - 按 SRAM 通式 `(cfxha << 42) | 0x3FF_0000_0000`，umon 的 64 KiB SRAM 落在 `0x03ff_0000_0000`；但该地址的 `addr[47:42] = 0`，正是**内存窗口**（Vast 的 PA RAM 只能经 PTW 从 partition 0 的 VA 访问）。
