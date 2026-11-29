@@ -53,7 +53,7 @@
 
 ## N49. 用户态 `ra0`/MemRAS 的初始化，与 hmon/smon 下的 RAS 溢出（**待裁**；用户 2026-11-28）
 
-> **2026-11-29 澄清（用户，仅澄清、未裁定）**：**只有 `tests/arch` 的测试不设 MemRAS**；正常运行的程序按各自情况处理。**Vast profile 是否设置 MemRAS 仍未定**，不得写进 `DADAO-12`/`Kaiwu` 或任何 spec 正文。
+> **2026-11-29 澄清（用户，仅澄清、未裁定 profile 级）**：**只有 `tests/arch` 的测试不设 MemRAS**；正常运行的程序按各自情况处理。**不要把这条记进 Vast profile**，也不要写进 `DADAO-12`/`Kaiwu`/`SimRISC-00` 任何 spec 正文。
 
 **问题（用户原话）**：`user` 下的 `ra0` 是怎么设置的？换言之，MEMRAS 是否正确设置了。`hmon`/`smon` 下如果出现 RAS 溢出怎么办？
 
