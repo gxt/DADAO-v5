@@ -114,25 +114,24 @@ ERR_PA_FAULT = 1 << 6
 CAUSE_CFXREG = 1 << 2
 CAUSE_CFXMEM = 1 << 1
 
-# `excp_cause_id` fields (contract-see §6.1/§6.1.1; ADR-0056 D3): [15:0]
-# one-hot big class, [63:48] CFXMEM sub-cause, [47:32] CFXPERM sub-cause,
-# [31:16] reserved.  Every CFXMEM here is a non-page-table fault => [57].
+# `excp_cause_id` fields (DADAO-12 §3.5): [15:0] one-hot sync cause,
+# [31:16] reserved, [63:32] reserved and must be all-zero.
 CAUSE_LOW16 = 0xFFFF
-CAUSE_WYDES = 0xFFFF_FFFF_0000_0000
 CAUSE_RESERVED_31_16 = 0xFFFF_0000
-NONPTW = 1 << 57
+CAUSE_RESERVED_63_32 = 0xFFFF_FFFF_0000_0000
 
 
-def cause_id_expect(cls, sub=0):
-    """[(mask, expected)] over the three fields of `excp_cause_id`."""
-    return [(CAUSE_LOW16, cls), (CAUSE_WYDES, sub), (CAUSE_RESERVED_31_16, 0)]
-CG5_CAUSE_ID_RC, CG5_CAUSE_INFO_RC, CG5_CAUSE_IP_RC = 2, 4, 3
+def cause_id_expect(cls):
+    """[(mask, expected)] over the fields of `excp_cause_id` (§3.5)."""
+    return [(CAUSE_LOW16, cls), (CAUSE_RESERVED_31_16, 0),
+            (CAUSE_RESERVED_63_32, 0)]
+CG4_CAUSE_IP_RC, CG4_CAUSE_ID_RC, CG4_CAUSE_INFO_RC = 2, 4, 5
 CG3_SWITCH_MODE_RC, CG3_EXCP_VECTOR_RC = 14, 15
 CG3_DELEG_RC = 12
 # cfx_hart cg15 (ADR-0064 D5): capture buffer slots.
 RC_PREV_MODE, RC_PREV_CFX, RC_CAUSE_IP = 0, 1, 2
 RC_FRAME, RC_PENDING, RC_VECTOR, RC_SWITCH = 4, 5, 15, 14
-CG4_ASYNC_NUM_RC = 4
+CG7_ASYNC_NUM_RC = 4      # §3.8: excp_async_num moved from cg4 to cg7
 HART_HA = 15
 SMON_HA = 2
 MON_CG, MON_MASK_RC = 15, 3
@@ -319,19 +318,21 @@ def poll_busy_clear(p, rd=5):
     _e(p, br_ne(rd, 0, start - idx))
 
 
-PMEM_CFXREG_HANDLER = ([cfx2rd(PMEM_HA, 5, CG5_CAUSE_ID_RC, 10),
-                        cfx2rd(PMEM_HA, 5, CG5_CAUSE_INFO_RC, 11)]
+# DADAO-12 §3.5: the synchronous frame is cg4 (rc2 prev ip, rc4 cause id,
+# rc5 cause info).
+PMEM_CFXREG_HANDLER = ([cfx2rd(PMEM_HA, 4, CG4_CAUSE_ID_RC, 10),
+                        cfx2rd(PMEM_HA, 4, CG4_CAUSE_INFO_RC, 11)]
                        + exit_seq(EXIT_PASS))
 
-HMON_CFXREG_HANDLER = ([cfx2rd(3, 5, CG5_CAUSE_ID_RC, 10),
-                        cfx2rd(3, 5, CG5_CAUSE_INFO_RC, 11)]
+HMON_CFXREG_HANDLER = ([cfx2rd(3, 4, CG4_CAUSE_ID_RC, 10),
+                        cfx2rd(3, 4, CG4_CAUSE_INFO_RC, 11)]
                        + exit_seq(EXIT_PASS))
 
 # Execution-time sync fault in hypv => cfx_hmon frame (DADAO-12 §5.2 steps
 # 1-7): record cause id / cause_info / cause_ip, then leave through SYS_EXIT.
-HMON_FRAME_HANDLER = ([cfx2rd(3, 5, CG5_CAUSE_ID_RC, 10),
-                       cfx2rd(3, 5, CG5_CAUSE_INFO_RC, 11),
-                       cfx2rd(3, 5, CG5_CAUSE_IP_RC, 12)]
+HMON_FRAME_HANDLER = ([cfx2rd(3, 4, CG4_CAUSE_ID_RC, 10),
+                       cfx2rd(3, 4, CG4_CAUSE_INFO_RC, 11),
+                       cfx2rd(3, 4, CG4_CAUSE_IP_RC, 12)]
                       + exit_seq(EXIT_PASS))
 
 
@@ -361,9 +362,9 @@ def build_rom(prog, handlers=None, words_at=None, hmon_extra=None):
 # QEMU runner + dump parsing
 # ---------------------------------------------------------------------------
 
-def run(rom):
+def run(rom, dump=True):
     """4 MiB `bootrom-image`, no `-kernel`; returns (rc, cpu_log, stderr)."""
-    rc, log = _prelude.run(rom, WORKDIR, qemu=QEMU, timeout=TIMEOUT)
+    rc, log = _prelude.run(rom, WORKDIR, qemu=QEMU, timeout=TIMEOUT, dump=dump)
     return rc, log, ""
 
 def lasthex(log, pat):
@@ -425,7 +426,7 @@ def _sram_oob_cfxmem():
     p.append(ld_o(5, 3, 0))
     p += exit_seq(0x7E)
     return build_rom(p, {OFF_HMON_HANDLER: HMON_FRAME_HANDLER}), \
-        {"exit": EXIT_PASS, "rd10": cause_id_expect(CAUSE_CFXMEM, NONPTW),
+        {"exit": EXIT_PASS, "rd10": cause_id_expect(CAUSE_CFXMEM),
          "rd11": PMEM_BASE + PMEM_SRAM_SIZE, "rd12": ip}
 
 
@@ -438,7 +439,7 @@ def _sram_old_offset_cfxmem():
     p.append(ld_o(5, 3, 0))
     p += exit_seq(0x7E)
     return build_rom(p, {OFF_HMON_HANDLER: HMON_FRAME_HANDLER}), \
-        {"exit": EXIT_PASS, "rd10": cause_id_expect(CAUSE_CFXMEM, NONPTW), "rd11": PMEM_OLD_BASE,
+        {"exit": EXIT_PASS, "rd10": cause_id_expect(CAUSE_CFXMEM), "rd11": PMEM_OLD_BASE,
          "rd12": ip}
 
 
@@ -708,15 +709,17 @@ MAX_WAIT = 4_000_000
 
 
 def build_async_handler():
-    """cfx_hart cg15 rc15 (supv): copy the capture to RAM, hand off to smon."""
+    """cfx_hart cg15 rc15: copy the capture to RAM, then resume the context."""
     a = _prelude.Seq()
     a.e(cfx2rd(HART_HA, 15, RC_FRAME, 30))
     a.e(cfx2rd(HART_HA, 15, RC_PENDING, 31))
     a.e(cfx2rd(HART_HA, 15, RC_CAUSE_IP, 32))
     a.e(cfx2rd(HART_HA, 15, RC_PREV_MODE, 33))
     a.e(cfx2rd(HART_HA, 15, RC_PREV_CFX, 34))
-    a.e(*load_rd(35, INTR_SRC_PMEM))
-    a.e(cfx2rc(PMEM_HA, PMEM_CG16, PMEM_RC_ACK, 35))   # ack before hand-off
+    # §5.4: cg16 rc18 bits are the source's sub-events (PMEM_DMA = bit0), not
+    # the source-cfxha bit used by the monitor mask.
+    a.e(*load_rd(35, 1))
+    a.e(cfx2rc(PMEM_HA, PMEM_CG16, PMEM_RC_ACK, 35))   # ack before return
     a.e(ld_o(36, 5, RAM_A_SEQ))
     a.e(add_si(36, 1))
     a.e(st_o(36, 5, RAM_A_SEQ))
@@ -727,35 +730,35 @@ def build_async_handler():
     a.e(st_o(34, 5, RAM_A_PREVC))
     a.e(*load_rd(36, 1))
     a.e(st_o(36, 5, RAM_A_HANDOFF))
-    a.e(trap(SMON_HA, 0))                   # cfx_smon supv vector
+    a.e(trap(SMON_HA, 0))                   # cfx_smon hypv vector
     a.e(*exit_seq(0x6F))                    # unreachable on a correct return
     return a.resolve()
 
 
 def build_smon_handler():
-    """cfx_smon supv vector: hand the capture back to cfx_hart's supv trampoline.
+    """cfx_smon hypv vector: hand the capture back to cfx_hart.
 
-    The async entry already wrote cfx_hart's own escape intent (cg5 rc8-rc11),
+    The async entry already wrote cfx_hart's own escape intent (cg5 rc0-rc3),
     so the trampoline only has to `escape cfx_hart` to return to the
-    interrupted hypv context (a supv -> hypv return from smon would be an
-    illegal privilege escalation, §5.1)."""
+    interrupted hypv context.  The async entry from hypv targets hypv
+    (§5.4), so the hand-off stays in hypv and never escalates."""
     a = _prelude.Seq()
     a.e(ld_o(30, 5, RAM_A_HANDOFF))
     a.b("z", 30, "sync")
-    a.e(*load_rd(30, 2))                     # supv
-    a.e(cfx2rc(SMON_HA, 5, 8, 30))           # target run mode
+    a.e(*load_rd(30, MODE_H))                # hypv (same as the async entry)
+    a.e(cfx2rc(SMON_HA, 5, 0, 30))           # target run mode
     a.e(*load_rd(30, HART_HA))
-    a.e(cfx2rc(SMON_HA, 5, 9, 30))           # target cfx_hart
+    a.e(cfx2rc(SMON_HA, 5, 1, 30))           # target cfx_hart
     a.e(ld_o(30, 5, RAM_A_IP))
-    a.e(cfx2rc(SMON_HA, 5, 10, 30))          # resume at the async cause ip
+    a.e(cfx2rc(SMON_HA, 5, 2, 30))           # resume at the async cause ip
     a.e(*load_rd(30, 0))
     a.e(st_o(30, 5, RAM_A_HANDOFF))
     a.e(escape(SMON_HA, 0))
     a.e(*exit_seq(0x7F))                    # unreachable: escape switches away
     a.mark("sync")
-    a.e(cfx2rd(SMON_HA, 5, CG5_CAUSE_ID_RC, 30))
+    a.e(cfx2rd(SMON_HA, 4, CG4_CAUSE_ID_RC, 30))
     a.e(st_o(30, 5, RAM_A_IP))             # unexpected sync cause (diagnostic)
-    a.e(escape(SMON_HA, 1))
+    a.e(escape(SMON_HA, 0))                # §5.1: imms18 must be 0
     return a.resolve()
 
 
@@ -782,7 +785,7 @@ ASYNC_HANDLERS = {
 
 
 def async_hmon_setup():
-    """hmon-mode setup for the async cases: supv hand-off plumbing only.
+    """hmon-mode setup for the async cases: hand-off plumbing only.
 
     The async source mask (`cfx_hmon cg15 rc3`) is left at reset (all-1); each
     case opens/closes bit 32 through `mask_pmem_dma`.
@@ -791,33 +794,46 @@ def async_hmon_setup():
     ins += load_rd(17, DELEG_OPEN)
     ins += [cfx2rc(HART_HA, 3, CG3_DELEG_RC, 17),
             cfx2rc(SMON_HA, 3, CG3_DELEG_RC, 17)]
-    # Let supv `trap cfx_smon` through: cfx_smon's supv cfxtrap mask bit 15
-    # (source cfxha = cfx_hart) = 0.  (Not the PMEM source bit: the hand-off
-    # must be a clean CFXTRAP, not a CFXPERM fallback.)
+    # Let `trap cfx_smon` from hypv through: the trap uses the caller's mode
+    # row (cg3), so open cfx_smon's hypv cfxtrap mask bit 15 (source cfxha =
+    # cfx_hart) and point its hypv vector at the hand-off handler.  (Not the
+    # PMEM source bit: the hand-off must be a clean CFXTRAP, not CFXPERM.)
     ins += load_rd(17, ALL1 & ~(1 << HART_HA))
-    ins += [cfx2rc(SMON_HA, 2, 0, 17)]
+    ins += [cfx2rc(SMON_HA, 3, 0, 17)]
     ins += load_rd(17, ROM_BASE + OFF_SMON_HND)
-    ins += [cfx2rc(SMON_HA, 2, CG3_EXCP_VECTOR_RC, 17)]
+    ins += [cfx2rc(SMON_HA, 3, CG3_EXCP_VECTOR_RC, 17)]
     ins += load_rd(17, ROM_BASE + OFF_ASYNC_HND)
     ins += [cfx2rc(HART_HA, 15, RC_VECTOR, 17)]
-    ins += load_rd(17, 2)
+    # §5.4: rc14 is also the entry mode ceiling (reset 2 = supv, which would
+    # keep hypv from being interrupted).  The body runs in hmon/hypv, so set
+    # rc14 = hypv to let PMEM_DMA enter.
+    ins += load_rd(17, MODE_H)
     ins += [cfx2rc(HART_HA, 15, RC_SWITCH, 17)]
     # PMEM source mask open (reset all-1); ack the prelude's DMA completion;
     # let supv reach cfx_pmem cg16 rc18 (cg_reg_deleg bit16 = 0).
     ins += load_rd(17, 0)
     ins += [cfx2rc(PMEM_HA, PMEM_CG16, PMEM_RC_MASK, 17)]
+    # Ack the prelude's DMA completion (cg16 rc18 bit0 = PMEM_DMA sub-event).
+    ins += load_rd(17, 1)
     ins += [cfx2rc(PMEM_HA, PMEM_CG16, PMEM_RC_ACK, 17)]
     ins += load_rd(17, 0xFFFFFFFFFFFE0EF7)
     ins += [cfx2rc(PMEM_HA, 3, CG3_DELEG_RC, 17)]
-    # The supv handler acks cfx_pmem cg16 rc18: its supv cfxreg row must allow
-    # source cfxha 15 (bit15 = 0).
-    ins += load_rd(17, ALL1 & ~(1 << HART_HA))
+    # The async handler acks cfx_pmem cg16 rc18 from cfx_hart.  With
+    # rc14 = hypv it runs in hypv, so cfx_pmem's hypv cfxreg row must allow
+    # source cfxha 15 (bit15 = 0); the supv row is kept for the sync decode.
+    ins += load_rd(17, ALL1 & ~(1 << HART_HA) & ~(1 << MODE_H))
+    ins += [cfx2rc(PMEM_HA, 3, 2, 17)]
     ins += [cfx2rc(PMEM_HA, 2, 2, 17)]
     # cfx_hart supv vector = return trampoline; its own cg_reg_deleg opens cg5.
     ins += load_rd(17, ROM_BASE + OFF_HART_TRAMP)
     ins += [cfx2rc(HART_HA, 2, CG3_EXCP_VECTOR_RC, 17)]
     ins += load_rd(17, DELEG_OPEN)
     ins += [cfx2rc(HART_HA, 3, CG3_DELEG_RC, 17)]
+    # The smon hand-off resumes at the interrupted ip with cfx = cfx_hart and
+    # the async entry mode (hypv); the rest of the body then reaches the hmon
+    # monitor as source cfx_hart, so its hypv cfxreg row must allow bit15.
+    ins += load_rd(17, ALL1 & ~(1 << HART_HA) & ~(1 << MODE_H))
+    ins += [cfx2rc(3, 3, 2, 17)]
     ins += load_rd(17, ROM_BASE + OFF_POISON)
     ins += [cfx2rc(3, 3, CG3_EXCP_VECTOR_RC, 17)]
     return ins
@@ -923,8 +939,10 @@ def _pmem_dma_capture():
         wait_ram(a, RAM_A_SEQ, 1, 0x61, "cap")
         ram_ld(a, RAM_A_FRAME, 5)
         need_eq(a, 5, INTR_SRC_PMEM, 0x62, "frame")
+        # §5.4: the async entry does NOT clear the source pending; it drops
+        # only after the source cg16 rc18 ack.  The captured rc5 keeps bit32.
         ram_ld(a, RAM_A_PENDING, 6)
-        need_eq(a, 6, 0, 0x63, "pending_consumed")
+        need_eq(a, 6, INTR_SRC_PMEM, 0x63, "pending_kept")
         ram_ld(a, RAM_A_PREVM, 7)
         need_eq(a, 7, MODE_H, 0x64, "prev_mode")
         ram_ld(a, RAM_A_PREVC, 8)
@@ -934,11 +952,11 @@ def _pmem_dma_capture():
         a.e(and_o(18, 9, 19))
         need_eq(a, 18, 0, 0x66, "ip_align")
         # Delivery target witness: cfx_pmem and the monitor never entered.
-        a.e(cfx2rd(PMEM_HA, 4, CG4_ASYNC_NUM_RC, 10))
+        a.e(cfx2rd(PMEM_HA, 7, CG7_ASYNC_NUM_RC, 10))
         need_eq(a, 10, 0, 0x67, "source_no_entry")
-        a.e(cfx2rd(3, 4, CG4_ASYNC_NUM_RC, 11))
+        a.e(cfx2rd(3, 7, CG7_ASYNC_NUM_RC, 11))
         need_eq(a, 11, 0, 0x68, "monitor_no_entry")
-        a.e(cfx2rd(HART_HA, 4, CG4_ASYNC_NUM_RC, 12))
+        a.e(cfx2rd(HART_HA, 7, CG7_ASYNC_NUM_RC, 12))
         need_eq(a, 12, 1, 0x69, "hart_entry")
         # The capture is a snapshot, kept after the software hand-off.
         a.e(cfx2rd(HART_HA, 15, RC_FRAME, 6))
@@ -967,7 +985,7 @@ def _pmem_dma_masked_pending():
         need_eq(a, 5, 0, 0x72, "no_entry")
         a.e(cfx2rd(HART_HA, 15, RC_FRAME, 6))
         need_eq(a, 6, 0, 0x73, "no_capture")
-        a.e(cfx2rd(PMEM_HA, 4, CG4_ASYNC_NUM_RC, 7))
+        a.e(cfx2rd(PMEM_HA, 7, CG7_ASYNC_NUM_RC, 7))
         need_eq(a, 7, 0, 0x74, "source_no_entry")
         mask_pmem_dma(a, 0)                      # release
         wait_ram(a, RAM_A_SEQ, 1, 0x75, "mpr")
@@ -1059,7 +1077,7 @@ def _cfx6_reserved_cfxmem():
     p.append(ld_o(5, 3, 0))
     p += exit_seq(0x7E)
     return build_rom(p, {OFF_HMON_HANDLER: HMON_FRAME_HANDLER}), \
-        {"exit": EXIT_PASS, "rd10": cause_id_expect(CAUSE_CFXMEM, NONPTW), "rd11": RESERVED_BASE,
+        {"exit": EXIT_PASS, "rd10": cause_id_expect(CAUSE_CFXMEM), "rd11": RESERVED_BASE,
          "rd12": ip}
 
 
@@ -1083,7 +1101,11 @@ def run_case(name):
     for n, d, fn in CASES:
         if n == name:
             rom, exp = fn()
-            rc, log, err = run(rom)
+            # Self-checking cases assert on the semihosting exit code only;
+            # skip the per-instruction dump so a long in-guest wait (e.g.
+            # ack_w1c's delay loop) cannot hit the `-d cpu` dump cap.
+            dump = not (set(exp) <= {"exit"})
+            rc, log, err = run(rom, dump=dump)
             if rc is None:
                 return False, "TIMEOUT", exp
             obs = observe(log)
