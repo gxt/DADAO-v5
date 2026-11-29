@@ -97,7 +97,7 @@
 - **必改**：`DADAO-12`（§1/§2.2.5/§2.2.6/§3.6/§4.1–§4.6/§5.2 + 变更记录，逐处见 A1）、`DADAO-13`（A2）、`Kaiwu`（§1.2 与 §4.4 路由见 A3；§7.1 退出码在 Vast 不适用，见 D6）；`contract-see §6.1/§6.1.1`（删两行 + 改归属段）、`contract-tlb`（TLB-33/34/36/41 + §11 三条探针）。
 - **校验器改指**：现有脚本现场解析 `contract-see §6.1.1` 与 `adr-0056` 位表；`adr-0056` 原文不改（任务约束），故这些脚本必须**改指 `contract-see`/`ADR-0062`**，并把判定从「大类 + wyde 互斥」改为「64 位扁平 one-hot」。
 - **风险**：旧镜像/旧期望表按两级编码断言，迁移期必红；测试侧须与实现同批切换（D5 第 1–2 步先行，测试在第 6 步统一改）。
-- **不改**：`adr-0056` 原文（另立后续任务补「已被 0062 取代」注记）、`components/*/changelog.md`（历史记录）、`.tao/archive/**`、`docs/DDLN/**`。
+- **不改**：`adr-0056` 原文（另立后续任务补「已被 0062 取代」注记）、`components/*/changelog.md`（历史记录）、`.tao/archive/**`、讲义目录。
 
 ## 已定（2026-11-24 用户裁定；原「未定 1/2」落定，正文改动归 `m17-spec-002`）
 
@@ -169,7 +169,7 @@
 - A31 `components/linux/patches/arch/dadao/mm/fault.c.patch`：L34（分类注释）、L625（`NUPERM…NCFXPERM` 分类）、L933–L947（`ADWBFAIL`/`NONPTW` 先于 VMA 查找的分支）。—— 核实：`grep -c DADAO_SUB_NONPTW` = 1，首行 L947。
 - A32 `components/linux/patches/arch/dadao/include/asm/pgtable.h.patch`（L110 注释）+ `kernel/process.c.patch`（L477–L483）+ `kernel/k4_switch_selftest.c.patch`（L558）：`CFXPERM + NCFXPERM` 的注释与自检路径。—— 核实：`NUPERM` 1 处（L110）；`NCFXPERM` 2/1 处（首行 L477/L558）。
 
-**明确不改（记录，不入清单）**：`components/{qemu,gem5,chipyard,linux}/changelog.md`（历史记录，按 `AGENTS.md` 只追加不改写）、`components/chipyard/chipyard-diff-vs-rocket.md`（与 rocket 的差异盘点，属历史分析）、`tests/arch/vast-arch-inventory.md`（盘点文档，随实现批次更新）、`docs/DDLN/**`、`.tao/archive/**`、`adr-0056` 原文。
+**明确不改（记录，不入清单）**：`components/{qemu,gem5,chipyard,linux}/changelog.md`（历史记录，按 `AGENTS.md` 只追加不改写）、`components/chipyard/chipyard-diff-vs-rocket.md`（与 rocket 的差异盘点，属历史分析）、`tests/arch/vast-arch-inventory.md`（盘点文档，随实现批次更新）、讲义目录、`.tao/archive/**`、`adr-0056` 原文。
 
 ## 状态说明
 

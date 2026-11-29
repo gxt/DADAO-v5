@@ -437,7 +437,7 @@ def audit(root: Path) -> int:
         return 1
     if layer["ddln_in_adr"] or layer["adr_in_ddln"]:
         print()
-        print("  [分层引用] ADR 关联行不得引讲义；讲义正文不得引决策编号：")
+        print("  [分层引用] ADR 全文不得引讲义；讲义正文不得引决策编号：")
         for rel, lineno, line in layer["ddln_in_adr"]:
             print(f"    {rel}:{lineno}  {line}")
         for rel, lineno, line in layer["adr_in_ddln"]:
@@ -466,7 +466,7 @@ def audit(root: Path) -> int:
 
 
 def audit_layer_refs(root: Path) -> dict:
-    """(C) ADR 关联行不得引 DDLN；DDLN 正文不得引 ADR 编号。"""
+    """(C) ADR 全文不得引讲义；讲义正文不得引决策编号。"""
     import re as _re
     ddln_in_adr = []
     adr_in_ddln = []
@@ -474,9 +474,7 @@ def audit_layer_refs(root: Path) -> dict:
     ddln_files = sorted((root / "docs" / "DDLN").rglob("*.md"))
     for f in adr_files:
         for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
-            if line.lstrip().startswith("**关联**") and (
-                _re.search(r"DD-[A-Z]\d{3}", line) or "DDLN" in line
-            ):
+            if _re.search(r"DD-[A-Z]\d{3}", line) or "DDLN" in line:
                 ddln_in_adr.append((str(f.relative_to(root)), i, line.strip()))
     for f in ddln_files:
         for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
