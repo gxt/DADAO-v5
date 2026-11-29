@@ -1,8 +1,9 @@
 # ADR-0057: gem5 Timing 的数据侧两阶段（`initiateAcc`/`completeAcc`）与周期表边界
 
-**状态**：Candidate
+**状态**：Accepted（2026-11-29；范围收窄为 Kaiwu-Tiny）
 **日期**：2026-11-16
 **关联**：`m16-gem5-001`（钩子）/`-005`（块传送）/`-006`（访存时序，本 ADR 的直接触发者）/`-007`（对标）/`m16-chipyard-001`（周期模型权威复测）；`docs/core-wuming-cycle-model.md`；`M16 定位`（`milestones-m16.md` 头部）
+**适用范围（2026-11-29 用户裁定）**：本 ADR **只覆盖 Kaiwu-Tiny**（`TimingSimpleCPU` + SRAM 主存，无 icache/dcache）。Vast 的 icache/cache、DDR3、TL 取指与数据路径**不在本 ADR 范围**，另立 ADR（拟用下一个空号）讨论；在 Vast ADR 定稿前，不得据本 ADR 实施 Vast 时序模型。
 
 ## Context（背景）
 
@@ -23,9 +24,9 @@ M16 的定位是「gem5 时序模型对齐 chipyard-wuming，范围只做 Timing
 - **D3 块传送（`ldm`/`stm`）= 宏操作展开（与 ARM 同构，一次做完）**：`ldm`/`stm` 在解码时产出**宏操作**对象，N 个元素各为**一个微操作**（`microPC` 记元素序号），每个微操作走自己的 `initiateAcc`/`completeAcc` ⇒ N 次真实往返；`fetchMicroop` 复用同一次取指（`src/cpu/simple/base.cc:393/399`），**不增加取指次数**。参照实现：gem5 ARM 的 `LdmStm`（`MacroMemOp : PredMacroOp`）与 `LdpStp`（`PairMemOp : PredMacroOp`，**连 2 元素都展开**）、x86 的 `X86Macroop`；RISC-V 基础 ISA 无多元素访存指令，故无此机制。
   - **stats 口径**：微操作会改变 `numInsts` 等计数（一条 `ldm` 变 N 个微操作）⇒ 验收须显式定义口径（用宏指令计数或接受 N 倍并注明），不得让同一指标前后不可比。
 - **D4 周期表边界**：**清零全部访存类拍数**——单元素 `ld/st`（C 类 `ld.o` 7–16 / `st.o` 10–21 中对应单元素的部分、`ld.o rf` 13）**与块传送（D 类）**，cycles 一律由真实内存系统给出，避免双重计费；**非访存指令**的拍数仍由周期表 + 钩子记账（`TimingSimpleCPU` 本身不含流水/旁路/多发射成本）。`docs/core-wuming-cycle-model.md` 的对应口径由 `m16-chipyard-001` 回填。
-- **D5 取指不变**：取指已走真实 `NoncoherentXBar` + `SimpleMemory`；「`TimingSimpleCPU` 无 icache ⇒ 每指令约 8 拍取指」是**实测事实**，不在本 ADR 内改动。
-- **D6 验收口径**：① `system.mem` 的**数据侧包数 > 0**（单元素与块传送都确实走了内存系统）；② 同一 ELF 的 `numCycles` 在改前/改后**方向与量级自洽**（记录两值）；③ 与 chipyard 的比值**只记录、不设阈值**（`SimpleMemory` 无背压/队列模型，`st.o` 的 10–21 拍与 `ldm/stm` 的总线字节拍不可复现）；④ **stats 口径**（`numInsts`/`numMacroInsts`）显式定义并写进完成区；⑤ `AtomicSimpleCPU` 路径行为逐字节不变（它不查周期表，宏操作在 Atomic 下必须与展开前等价）；⑥ Atomic 的 `dcache_latency` 估计与 Timing 的真实排队**不是同一口径**，报告须分开表述（改前 Atomic 亦无表值，故无双重计费）。
-- **D7 表述边界**：报告与门控统一写「M16 时序 = **取指与数据（单元素 `ld/st` 与块传送 `ldm/stm`）均走真实内存系统**（`TimingSimpleCPU`；无 icache；**无 back-pressure/队列模型**）；`Minor`/`O3` 不在本期」。
+- **D5 取指（Tiny）不变**：Tiny 的取指已走真实 `NoncoherentXBar` + `SimpleMemory`；「`TimingSimpleCPU` 无 icache ⇒ 每指令约 8 拍取指」是**实测事实**，不在本 ADR 内改动。Vast 的 icache/cache 与取指路径不在本 ADR 范围。
+- **D6 验收口径（Tiny）**：① `system.mem` 的**数据侧包数 > 0**（单元素与块传送都确实走了内存系统）；② 同一 ELF 的 `numCycles` 在改前/改后**方向与量级自洽**（记录两值）；③ 与 chipyard 的比值**只记录、不设阈值**（`SimpleMemory` 无背压/队列模型，`st.o` 的 10–21 拍与 `ldm/stm` 的总线字节拍不可复现）；④ **stats 口径**（`numInsts`/`numMacroInsts`）显式定义并写进完成区；⑤ `AtomicSimpleCPU` 路径行为逐字节不变（它不查周期表，宏操作在 Atomic 下必须与展开前等价）；⑥ Atomic 的 `dcache_latency` 估计与 Timing 的真实排队**不是同一口径**，报告须分开表述（改前 Atomic 亦无表值，故无双重计费）。
+- **D7 表述边界（Tiny）**：报告与门控统一写「M16/Tiny 时序 = **取指与数据（单元素 `ld/st` 与块传送 `ldm/stm`）均走真实内存系统**（`TimingSimpleCPU`；无 icache；**无 back-pressure/队列模型**）；`Minor`/`O3` 不在本期」。
 
 ## Rationale（理由）
 
@@ -56,10 +57,8 @@ M16 的定位是「gem5 时序模型对齐 chipyard-wuming，范围只做 Timing
 - **D2 粒度与两阶段落点** —— ✅ 已确认（2026-11-16；原稿基于「bundle = StaticInst」的错误前提，已按「每条 32 位指令 = 一个 StaticInst」订正）
 - **D3 块传送 = 宏操作展开（一次做完）** —— ✅ 已确认（2026-11-16）
 - **D4 周期表边界（清零全部访存类拍数）** —— ✅ 已确认（2026-11-16；勘误：周期表钩子只在 `timing.cc` 调用，Atomic 不查表、无双重计费）
-- **D5 取指 / cache** —— ❌ **未定**（用户 2026-11-16 指出：`Kaiwu-Tiny` 跑在 SRAM 上不需要 cache，`Kaiwu-Vast` 需要 cache 但尚未增加；并指出 **gem5 的配置本身要先调整**，cache 参数档位因此暂不裁定）
-- **D6 验收口径** —— ⏸ 待定（依赖 D5）
-- **D7 表述边界** —— ⏸ 待定（依赖 D5）
+- **D5 取指（Tiny）** —— ✅ 已确认（2026-11-29；范围收窄为 Tiny，Vast 的 icache/cache 与 DDR/TL 路径另立 ADR）
+- **D6 验收口径（Tiny）** —— ✅ 已确认（2026-11-29，随 D5 收窄）
+- **D7 表述边界（Tiny）** —— ✅ 已确认（2026-11-29，随 D5 收窄）
 
-**D5 的前置（用户 2026-11-16 指示，明日继续）**：先调整 **gem5 的配置信息**（Profile/机型与内存层次的配置划分，Tiny 与 Vast 分开），再谈 cache 参数。已核事实：`configs/dadao/` 只有 `se.py`/`se_timing.py`/`fs.py` 三个配置、都只用 `SimpleMemory`（+ `se_timing` 的 `NoncoherentXBar`）；chipyard 侧只有 `WumingTinyConfig`（SRAM 主存、`icache/dcache = None`），**没有 Vast 配置**。
-
-未确认前保持 `Candidate`，实施任务不得据此开工。
+**范围收窄记录（2026-11-29 用户裁定）**：原 D5 的争议点是 Vast 是否有 icache/cache；该问题与 Tiny 时序对齐无关。本 ADR 收窄为 **Tiny 型号的时序模型对齐**（`TimingSimpleCPU` + SRAM、无 cache）；Vast 的 cache/DDR/TL 时序另立 ADR，编号取当时下一个空号（`0058` 已被 time-measurement 占用），定稿前不据此实施。
