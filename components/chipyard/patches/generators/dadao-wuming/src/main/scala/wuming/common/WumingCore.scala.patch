@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..a8faba7
+index 0000000..0ab6056
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,2379 @@
+@@ -0,0 +1,2446 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -116,6 +116,13 @@ index 0000000..a8faba7
 +// result and its flags are written back in the unit's `done` cycle, so an
 +// instruction that divides costs `sigWidth + 3` cycles and a remainder costs
 +// `sigWidth + (ea - eb) + 3` (both measured, see the task's evidence script).
++//
++// m19-chipyard-005 replaces the combinational integer `div`/`rem` cone (the
++// only critical path in `m19-fpga-001`) with the iterative `WumingDiv` unit:
++// `EXEC` starts it and the core waits in `sDiv` (17 states -> 18) for `done`,
++// which is also the write-back cycle.  One quotient bit per cycle: width
++// 8/16/32/64 costs 9/17/33/65 cycles (`W + 1`).  `sDiv` samples no asynchronous
++// source, so the instruction is atomic like `sSwym`.
 +
 +package wuming.common
 +
@@ -384,7 +391,7 @@ index 0000000..a8faba7
 +    (ha >= 6.U && ha <= 14.U) || (ha >= 16.U && ha <= 31.U) ||
 +      (ha >= 33.U && ha <= 60.U)
 +
-+  val sIdle :: sFreq :: sFwait :: sExec :: sTrap :: sSemi :: sExc :: sMreq :: sMwait :: sSlow :: sCopy :: sCls :: sFpSlow :: sXlate :: sFault :: sHalt :: sSwym :: Nil = Enum(17)
++  val sIdle :: sFreq :: sFwait :: sExec :: sTrap :: sSemi :: sExc :: sMreq :: sMwait :: sSlow :: sCopy :: sCls :: sFpSlow :: sXlate :: sFault :: sHalt :: sSwym :: sDiv :: Nil = Enum(18)
 +  val state = RegInit(sIdle)
 +
 +  // `swym N` multi-cycle wait (`m19-chipyard-003`, spec/SimRISC-12 §2):
@@ -556,6 +563,36 @@ index 0000000..a8faba7
 +  val slowW1En = RegInit(false.B)
 +  val slowW1Idx = RegInit(0.U(6.W))
 +  val slowW1Bank = RegInit(WumingBank.RD)
++
++  // ---- iterative divide/remainder (m19-chipyard-005) ----------------------
++  // `div.*`/`rem.*` start the `WumingDiv` restoring loop in `EXEC` and wait in
++  // `sDiv`; the result is written back in the `done` cycle.  The unit is a
++  // multi-cycle replacement for the former combinational `/`/`%` (the only
++  // critical path of `m19-fpga-001`).  No asynchronous source is sampled in
++  // `sDiv`, so the instruction is atomic like `swym`.
++  val div = Module(new WumingDiv)
++  val divIsSlow = d.aluOp === WumingAluOp.DIV_U ||
++    d.aluOp === WumingAluOp.DIV_S ||
++    d.aluOp === WumingAluOp.REM_U ||
++    d.aluOp === WumingAluOp.REM_S
++  val divSignedOp = d.aluOp === WumingAluOp.DIV_S ||
++    d.aluOp === WumingAluOp.REM_S
++  val divRemOp = d.aluOp === WumingAluOp.REM_U ||
++    d.aluOp === WumingAluOp.REM_S
++  div.io.start := state === sExec && queueHit && divIsSlow &&
++    !(d.ill || d.undi) && !cfxFault && !gewu.io.intr.valid
++  div.io.opWidth := d.opWidth
++  div.io.signed := divSignedOp
++  div.io.rem := divRemOp
++  div.io.a := srcA
++  div.io.b := Mux(d.useImmB, d.imm, srcB)
++
++  val divWidthLat = RegInit(3.U(2.W))
++  val divSignedLat = RegInit(false.B)
++  val divRemLat = RegInit(false.B)
++  val divW0Idx = RegInit(0.U(6.W))
++  val divW0Bank = RegInit(WumingBank.RD)
++  val divW0Ft = RegInit(false.B)
 +
 +  val alu = Module(new WumingALU)
 +  val aluSel = state === sSlow
@@ -1042,10 +1079,11 @@ index 0000000..a8faba7
 +  val scStoreDone = state === sMwait && memStore && dataRespFire && memAux === 3.U &&
 +    memElem === memCount
 +
-+  val execW0 = state === sExec && !execFault && !cfxFault && !aluIsSlow && d.w0En &&
-+    !rasExecFault && !retDeferred && !d.isSc && !d.isCopy && csTaken &&
++  val execW0 = state === sExec && !execFault && !cfxFault && !aluIsSlow && !divIsSlow &&
++    d.w0En && !rasExecFault && !retDeferred && !d.isSc && !d.isCopy && csTaken &&
 +    !d.isFpSlow && !asyncTake
 +  val slowW0 = state === sSlow && slowW0En
++  val divW0  = state === sDiv && div.io.done
 +  val semiW0 = state === sSemi && io.semi.resp.valid
 +  // The multi-cycle FP family writes back one cycle after its last iteration.
 +  val fpSlowW0 = state === sFpSlow && fpSlow.io.done
@@ -1055,7 +1093,7 @@ index 0000000..a8faba7
 +  val rasRetW0 = state === sMwait && rasMemKind === 2.U && dataRespFire &&
 +    !dataRespError && dataRespBeat(63, 48) =/= 0.U
 +
-+  rf.io.w0En := execW0 || slowW0 || memElemWrite || semiW0 || rasRetW0 ||
++  rf.io.w0En := execW0 || slowW0 || divW0 || memElemWrite || semiW0 || rasRetW0 ||
 +    w0Copy || w0Cls || fpSlowW0 || scFailExec || scStoreDone
 +  // Write-back selection.  The block loops (`sCopy`, `sCls`) and the memory /
 +  // semihosting / reservation paths take priority over the decoder's w0 fields.
@@ -1066,14 +1104,16 @@ index 0000000..a8faba7
 +      Mux(scFailExec || scStoreDone, d.ldDst,
 +        Mux(rasRetW0, retRdIdx,
 +          Mux(memElemWrite, (memStart + memElem)(5, 0),
-+            Mux(semiW0, semiRetReg, Mux(slowW0, slowW0Idx, d.w0Idx)))))))
++            Mux(semiW0, semiRetReg,
++              Mux(divW0, divW0Idx, Mux(slowW0, slowW0Idx, d.w0Idx))))))))
 +  rf.io.w0Bank := Mux(w0Cls, WumingBank.RD,
 +    Mux(w0Copy, copyDstBankL,
 +      Mux(scFailExec || scStoreDone, WumingBank.RD,
 +        Mux(rasRetW0, WumingBank.RD,
 +          Mux(memElemWrite, memBank,
 +            Mux(semiW0, WumingBank.RD,
-+              Mux(slowW0, slowW0Bank, d.w0Bank)))))))
++              Mux(divW0, divW0Bank,
++                Mux(slowW0, slowW0Bank, d.w0Bank))))))))
 +  rf.io.w0Data := Mux(w0Cls, fpClassify.io.out.pad(64),
 +    Mux(w0Copy, rf.io.r0Data,
 +      Mux(scFailExec, 1.U(64.W),              // reservation miss
@@ -1086,17 +1126,18 @@ index 0000000..a8faba7
 +                    Mux(d.isFpArith, fpArith.io.out,
 +                      Mux(d.isFpRnd || d.isFpSclb, fpMisc.io.out,
 +                        Mux(fpSlowW0, fpSlow.io.out,
-+                          Mux(d.isCs, csData, w0LoopData)))))))))))))
++                          Mux(divW0, div.io.result,
++                            Mux(d.isCs, csData, w0LoopData))))))))))))))
 +
 +  // m13-chipyard-001: an ft result only writes the destination's low 32 bits
 +  // (spec/SimRISC-07 §1.3, `ld.t`/`ldm.t` per SimRISC-01 §4).  The decoder
 +  // marks every such write (`w0Ft`); the register file keeps `[63:32]` and,
 +  // on rf0, leaves the rounding mode alone.
-+  rf.io.w0Ft := d.w0Ft
++  rf.io.w0Ft := Mux(divW0, divW0Ft, d.w0Ft)
 +
 +  // rrrr: w0 = high half (w0Sel = 1), w1 = low half (m12-005 shape).
-+  rf.io.w1En := (state === sExec && !execFault && !cfxFault && !aluIsSlow && d.w1En &&
-+    !asyncTake) || (state === sSlow && slowW1En)
++  rf.io.w1En := (state === sExec && !execFault && !cfxFault && !aluIsSlow &&
++    !divIsSlow && d.w1En && !asyncTake) || (state === sSlow && slowW1En)
 +  rf.io.w1Idx := Mux(state === sSlow, slowW1Idx, d.w1Idx)
 +  rf.io.w1Bank := Mux(state === sSlow, slowW1Bank, d.w1Bank)
 +  rf.io.w1Data := alu.io.lo
@@ -1611,6 +1652,16 @@ index 0000000..a8faba7
 +        slowW1Idx := d.w1Idx
 +        slowW1Bank := d.w1Bank
 +        state := sSlow
++      }.elsewhen(divIsSlow) {
++        // Iterative divide/remainder: the unit was started this cycle and the
++        // core waits in `sDiv` for its `done` (W iterations for width W).
++        divWidthLat := d.opWidth
++        divSignedLat := divSignedOp
++        divRemLat := divRemOp
++        divW0Idx := d.w0Idx
++        divW0Bank := d.w0Bank
++        divW0Ft := d.w0Ft
++        state := sDiv
 +      }.elsewhen(d.isCall) {
 +        // Push the return address (ip + 4) and jump to the call target
 +        // (spec/SimRISC-06 §3, spec/SimRISC-00 §2.4.1).
@@ -2197,6 +2248,13 @@ index 0000000..a8faba7
 +    is(sSlow) {
 +      finish(ip + 4.U)
 +    }
++    is(sDiv) {
++      // Iterative divide/remainder: one quotient bit per cycle; the `done`
++      // cycle is the write-back cycle (same shape as `sSlow`).  `sDiv` has no
++      // `gewu.io.intr` sampling and no `intrAck`: a pending interrupt is only
++      // taken at the next instruction boundary (`finish`).
++      when(div.io.done) { finish(ip + 4.U) }
++    }
 +    is(sFpSlow) {
 +      // Multi-cycle FP: the result is written through w0 in the `done` cycle
 +      // (its own write-back path), then the next instruction is fetched.
@@ -2339,6 +2397,15 @@ index 0000000..a8faba7
 +  }
 +  when(state === sSwym && swymLeft === 0.U) {
 +    printf(p"WumingCore: swym-done ip=0x${Hexadecimal(ip(47, 0))} n=${swymN} cycle=${cycles}\n")
++  }
++  // m19-chipyard-005: start/done of the iterative divide/remainder.  The
++  // instruction's cost is `div-done.cycle - div.cycle + 1` (the start cycle is
++  // the `EXEC` cycle, the done cycle is the `sDiv` write-back cycle).
++  when(state === sExec && divIsSlow && !execFault && !cfxFault && !asyncTake) {
++    printf(p"WumingCore: div ip=0x${Hexadecimal(ip(47, 0))} op=${d.aluOp} width=${d.opWidth} signed=${divSignedOp} rem=${divRemOp} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(Mux(d.useImmB, d.imm, srcB))} cycle=${cycles}\n")
++  }
++  when(divW0) {
++    printf(p"WumingCore: div-done ip=0x${Hexadecimal(ip(47, 0))} width=${divWidthLat} signed=${divSignedLat} rem=${divRemLat} result=0x${Hexadecimal(div.io.result)} cycle=${cycles}\n")
 +  }
 +  when(state === sCopy) {
 +    printf(p"WumingCore: copy ip=0x${Hexadecimal(ip(47, 0))} dstbank=${copyDstBankL} dst=${(copyDstStart + copyIdx)(5, 0)} srcbank=${copySrcBankL} src=${(copySrcStart + copyIdx)(5, 0)} count=${copyCount} cycle=${cycles}\n")

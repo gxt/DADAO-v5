@@ -1,16 +1,17 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala
 new file mode 100644
-index 0000000..19d80bb
+index 0000000..d7b4ca6
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala
-@@ -0,0 +1,272 @@
+@@ -0,0 +1,261 @@
 +// See LICENSE for license details.
 +//
 +// DADAO integer ALU (m12-chipyard-005, extended by m12-chipyard-010).
 +//
-+// Combinational, one operation per instruction.  Semantics are taken from
-+// spec/SimRISC-04 (64-bit data operations), spec/SimRISC-05 (64-bit address
-+// operations), spec/SimRISC-08/09/10 (32/16/8-bit data operations) and
++// Combinational, one operation per instruction (except `div.*`/`rem.*`, which
++// run in the iterative `WumingDiv` unit since m19-chipyard-005).  Semantics are
++// taken from spec/SimRISC-04 (64-bit data operations), spec/SimRISC-05 (64-bit
++// address operations), spec/SimRISC-08/09/10 (32/16/8-bit data operations) and
 +// spec/SimRISC-12 §3 (bit scan / bit count); nothing is borrowed from RISC-V:
 +//
 +//   * arithmetic on the `rrrr` dual-destination forms produces a full 128-bit
@@ -144,22 +145,12 @@ index 0000000..19d80bb
 +  val mulS = extVal((aS * bS)(63, 0).asUInt, true.B)
 +
 +  // ---- divide / remainder ----------------------------------------------
-+  // The per-width fixed values of spec/SimRISC-04 §1.4: unsigned divide by
-+  // zero returns the width mask, signed divide by zero all ones, the signed
-+  // overflow returns the width's INT_MIN sign-extended, and rem returns the
-+  // (extended) dividend on divide by zero and 0 on overflow.
++  // `div.*`/`rem.*` are NOT combinational here (m19-chipyard-005): the
++  // iterative `WumingDiv` unit owns them, the core starts it in `EXEC` and
++  // writes its result back in `sDiv`.  Keeping a `/` or `%` in this box would
++  // put the 64-bit divide back on the EXEC critical path.
 +  val widthBits = MuxLookup(io.opWidth, 64.U(7.W))(Seq(
 +    0.U -> 8.U(7.W), 1.U -> 16.U(7.W), 2.U -> 32.U(7.W)))
-+  val minVal = extVal((1.U(64.W) << (widthBits - 1.U))(63, 0), true.B)
-+  val sOvf = (aS === minVal) && (bS === allOnes)
-+
-+  val divU = Mux(bU === 0.U, widthMask, (aU / bU)(63, 0))
-+  val divS = Mux(bS === 0.U, allOnes,
-+    Mux(sOvf, minVal, extVal((aS.asSInt / bS.asSInt)(63, 0).asUInt, true.B)))
-+  val remU = Mux(bU === 0.U, extVal(aU, false.B),
-+    extVal((aU % bU)(63, 0), false.B))
-+  val remS = Mux(bS === 0.U, extVal(aS, true.B),
-+    Mux(sOvf, 0.U, extVal((aS.asSInt % bS.asSInt)(63, 0).asUInt, true.B)))
 +
 +  // ---- shifts / rotates -------------------------------------------------
 +  val shMask = (widthBits - 1.U)(5, 0)
@@ -240,10 +231,8 @@ index 0000000..19d80bb
 +    is(WumingAluOp.CLMUL128) { hi := clmul(127, 64); lo := clmul(63, 0) }
 +    is(WumingAluOp.MUL_U) { lo := mulU }
 +    is(WumingAluOp.MUL_S) { lo := mulS }
-+    is(WumingAluOp.DIV_U) { lo := divU }
-+    is(WumingAluOp.DIV_S) { lo := divS }
-+    is(WumingAluOp.REM_U) { lo := remU }
-+    is(WumingAluOp.REM_S) { lo := remS }
++    // DIV_U/DIV_S/REM_U/REM_S are produced by `WumingDiv` (m19-chipyard-005);
++    // the ALU leaves `lo` at its default 0 for them.
 +    is(WumingAluOp.AND)   { lo := io.a & io.b }
 +    is(WumingAluOp.OR)    { lo := io.a | io.b }
 +    is(WumingAluOp.XOR)   { lo := io.a ^ io.b }

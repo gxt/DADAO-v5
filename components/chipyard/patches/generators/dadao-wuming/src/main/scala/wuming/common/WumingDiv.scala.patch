@@ -1,0 +1,138 @@
+diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala
+new file mode 100644
+index 0000000..14fec75
+--- /dev/null
++++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala
+@@ -0,0 +1,132 @@
++// See LICENSE for license details.
++//
++// DADAO "wuming" iterative divide/remainder unit (`m19-chipyard-005`).
++//
++// The former combinational `/` and `%` in `WumingALU` were the only critical
++// path of the core (`m19-fpga-001`: 1170-1206 levels, 162.8-170.5 ns).  This
++// unit replaces them with a restoring shift/subtract loop: one quotient bit per
++// cycle, `width` cycles per instruction (8/16/32/64 by `opWidth`), plus the
++// core's `EXEC` start cycle; the `done` cycle is also the write-back cycle, so
++// the instruction costs `width + 1` cycles.  It is not a radix-4
++// unit (the user's 2026-11-28 ruling), and it keeps every value rule of
++// spec/SimRISC-04 §1.4:
++//
++//   * truncate toward zero; remainder sign = dividend sign;
++//   * unsigned divide by zero  -> the width mask;
++//   * signed   divide by zero  -> all ones, remainder -> sign-extended dividend;
++//   * signed INT_MIN / -1      -> INT_MIN (sign-extended), remainder -> 0;
++//   * narrow results are zero/sign extended to all 64 bits.
++//
++// `opWidth` is the ALU code (0 = byte, 1 = wyde, 2 = tetra, 3 = octa), as in
++// `WumingALU`.  The unit starts on a one-cycle `start` pulse and raises `done`
++// in the cycle of the last (bit 0) iteration; `busy` stays high until then, so
++// the consumer must sample `result` only with `done`.
++
++package wuming.common
++
++import chisel3._
++import chisel3.util._
++
++class WumingDiv extends Module {
++  val io = IO(new Bundle {
++    val start   = Input(Bool())
++    val opWidth = Input(UInt(2.W))
++    val signed  = Input(Bool())
++    val rem     = Input(Bool())
++    val a       = Input(UInt(64.W))
++    val b       = Input(UInt(64.W))
++    val done    = Output(Bool())
++    val result  = Output(UInt(64.W))
++  })
++
++  val widthBits = MuxLookup(io.opWidth, 64.U(7.W))(Seq(
++    0.U -> 8.U(7.W), 1.U -> 16.U(7.W), 2.U -> 32.U(7.W)))
++  val widthMask = MuxLookup(io.opWidth, "hffffffffffffffff".U(64.W))(Seq(
++    0.U -> "h00000000000000ff".U(64.W),
++    1.U -> "h000000000000ffff".U(64.W),
++    2.U -> "h00000000ffffffff".U(64.W)))
++  val allOnes = "hffffffffffffffff".U(64.W)
++
++  def extVal(x: UInt, signed: Bool): UInt =
++    (x & widthMask) | Mux(signed && x(widthBits - 1.U), ~widthMask, 0.U(64.W))
++
++  // ---- latched operands and iteration state ------------------------------
++  val busy     = RegInit(false.B)
++  val aLat     = RegInit(0.U(64.W))   // low `width` bits of the dividend
++  val bLat     = RegInit(0.U(64.W))   // low `width` bits of the divisor
++  val aAbs     = RegInit(0.U(64.W))
++  val bAbs     = RegInit(0.U(64.W))
++  val signA    = RegInit(false.B)
++  val signB    = RegInit(false.B)
++  val signedL  = RegInit(false.B)
++  val remL     = RegInit(false.B)
++  val q        = RegInit(0.U(64.W))
++  val r        = RegInit(0.U(64.W))
++  val cnt      = RegInit(0.U(6.W))
++
++  val aMasked  = io.a & widthMask
++  val bMasked  = io.b & widthMask
++  val aSignNow = aMasked(widthBits - 1.U)
++  val bSignNow = bMasked(widthBits - 1.U)
++
++  // One restoring step (combinational): shift in the next dividend bit and
++  // subtract the divisor when it fits.  The `done` cycle must present the
++  // post-step quotient/remainder, so the result path uses `stepQ`/`stepR` on
++  // that cycle (`q`/`r` are still the previous iteration's registers).
++  val stepNext = Cat(r, aAbs(cnt))(64, 0)
++  val stepSub  = Cat(0.U(1.W), bAbs)
++  val stepGe   = stepNext >= stepSub
++  val stepQ    = Mux(stepGe, q | (1.U(64.W) << cnt), q)
++  val stepR    = Mux(stepGe, (stepNext - stepSub)(63, 0), stepNext(63, 0))
++  val lastStep = busy && cnt === 0.U
++  val qOut     = Mux(lastStep, stepQ, q)
++  val rOut     = Mux(lastStep, stepR, r)
++
++  when(io.start) {
++    busy    := true.B
++    aLat    := aMasked
++    bLat    := bMasked
++    signA   := aSignNow
++    signB   := bSignNow
++    signedL := io.signed
++    remL    := io.rem
++    aAbs    := Mux(io.signed && aSignNow, (0.U - aMasked) & widthMask, aMasked)
++    bAbs    := Mux(io.signed && bSignNow, (0.U - bMasked) & widthMask, bMasked)
++    q       := 0.U
++    r       := 0.U
++    cnt     := widthBits - 1.U
++  }.elsewhen(busy) {
++    q := stepQ
++    r := stepR
++    when(cnt === 0.U) {
++      busy := false.B
++    }.otherwise {
++      cnt := cnt - 1.U
++    }
++  }
++
++  val done = busy && cnt === 0.U
++
++  // ---- signed sign correction and the spec's fixed-value table -----------
++  val negQ = (signA ^ signB) && qOut =/= 0.U
++  val qUns = extVal(qOut, false.B)
++  val rUns = extVal(rOut, false.B)
++  val qSign = extVal(Mux(negQ, (0.U - qOut) & widthMask, qOut), true.B)
++  val rSign = extVal(Mux(signA, (0.U - rOut) & widthMask, rOut), true.B)
++
++  val minVal = extVal(1.U(64.W) << (widthBits - 1.U), true.B)
++  val bZero  = bLat === 0.U
++  // Signed overflow: for the 64-bit width this fires on `INT_MIN / -1`; for a
++  // narrow width `bLat` is width-masked, so the natural abs+sign path already
++  // yields the width's INT_MIN (the value is identical either way).
++  val ovf    = (aLat === minVal) && (bLat === allOnes)
++
++  val signedDiv = Mux(bZero, allOnes, Mux(ovf, minVal, qSign))
++  val signedRem = Mux(bZero, extVal(aLat, true.B), Mux(ovf, 0.U, rSign))
++  val result = Mux(signedL,
++    Mux(remL, signedRem, signedDiv),
++    Mux(remL, Mux(bZero, aMasked, rUns), Mux(bZero, widthMask, qUns)))
++
++  io.done   := done
++  io.result := result
++}
