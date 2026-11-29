@@ -21,12 +21,18 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-testcases-021 | ≤2 h | pmem RTL selfcheck 槽数收口（55→48，随 m18-testcases-004） |
+| m20-testcases-023 | 3–5 h | PTW arch-ptw-015 gap 关闭 + 16 位 fault 位图盘点 |
+| m20-testcases-024 | 3–5 h | S1 异常连续/嵌套进入 |
+| m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |
+| m20-testcases-026 | 3–4 h | S3 `lr` 后异步中断进入 ⇒ `sc` 必败 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-integ-004 | 2026-11-29 17:11 | 6–10 h | issues-left 逐条复核与关闭（M20 收口） |
+| m20-testcases-021 | 2026-11-29 17:00 | ≤2 h | pmem RTL selfcheck 槽数收口（55→48） |
+| m20-testcases-022 | 2026-11-29 17:11 | 4–6 h | PTW 超页/小页缺失路径补齐（6 位 fault detail） |
 | m20-linux-003 | 2026-11-29 13:16 | 4–8 h | pthread cancellation 回归定位（ISS-left-015） |
 
 ## 已验证
