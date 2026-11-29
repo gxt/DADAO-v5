@@ -587,3 +587,158 @@
     L1 恰在此窗口内运行 ⇒ `A2 missing run.json, run.log, meta.json` 假红（2026-11-29 `m20-linux-003`
     跑 libc 单例期间实测，连续两轮 L1 被它挡）。处置建议：按目录年龄/写入锁豁免（如 mtime < 10 min 或存在 `.inprogress`
     标记则跳过），或让 runner 先在临时目录写完再原子 rename；同时保留「陈旧空目录」判据。
+- id: ISS-356
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: moot：m 册（核验册）机制已删除——tools/infra/check_milestone_tasks.py:3-10 头注释载明用户
+    2026-11-10 裁定「可删掉核验册机制」，脚本不再识别或校验任何 m 册，MBOOK_NAME_RE 与标题自引 vacuous 检查已随机制不存在
+  title: 【P3】`check_milestone_tasks.py` 两处基线残留：① 新式核验册名 `mNN-<module>-*` 不被 `MBOOK_NAME_RE`
+    命中，会按「无 m 册」跳过；② m 册标题自引自身文件名号可绕 vacuous 检查。 两者均非本次（m12-infra-002）引入；当前 m 册已可选，影响低，登记待清理。
+- id: ISS-373
+  scope:
+  - infra
+  - qemu
+  - gem5
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m13-infra-003（tools/infra/writer_guard.py + L1 check-writer-guards，读方遇活跃写者默认
+    rc=75，规范见 docs/Process-07 §2.1；该门控文件头即标 ISS-373）；m20-infra-004/006 再补任务私有安装根 tools/infra/private_install.py（make
+    install-host-private）
+  title: 【P1】**并行任务共享安装根导致互相打断**：`m13-qemu-002` 重建共享 `.dadao/` 安装根 QEMU 时，`m13-gem5-005`
+    正在跑的 `check-inst`/lit E2E 立即失败（Tiny 要求 `--bootrom` 的新行为对旧 E2E 不兼容），reviewer 需花时间做归属。根因：`install-host`
+    写的是**全局**安装根，不是 worktree 私有。建议：① 需要重建 QEMU/gem5 的任务**串行**（install 根加锁或按批调度）；②
+    或给每个 worktree 独立 install 根（`DADAO_INSTALL_ROOT`）；③ E2E/`check-inst` 的期望与引擎版本绑定，跨任务比对前先核安装根
+    md5。 **再次实测（`m13-qemu-004`，2026-11-12）**：注入期间**他任务的 `make install-host` 把注入版 QEMU
+    装进了共享 `.dadao` 安装根**，导致安装根 md5 与构建树背离、quiet+sNaN 回退成 NV=0；该任务靠「装后 + 末尾」两次 md5
+    断言并重装才收口。⇒ 任何改 QEMU/LLVM 的任务，**注入期间与收尾前都必须断言 `md5(安装根) == md5(构建树)`**，并在并发窗口内避免
+    `install-host`。 **2026-11-15 再次实测**：安装根 qemu 落后于 `m13-qemu-014`（构建树 `725c5da7…`，安装根仍是旧版本
+    `b34ed7f…` 前缀），`m13-testcases-037` 与 `m13-integ-003` 均改用构建树二进制并在完成区登记 md5（否则 `sc`
+    粒度出假差异）。⇒ 结论不变，且须在无并行跑批窗口补跑 `install-host` 才能让安装根与源码一致（`m12-integ-002` 的前置）。
+- id: ISS-379
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: 现象不可复现且成因已被封堵：现码 make check-arch rc=0（L3 meta arch:cfx 2026-11-28，commit
+    a1f850a）、源目录 llvm-project/llvm 存在；m20-infra-003 起共享源树写权收归合并（docs/Process-01 §7.1，apply_series.py:140-155
+    对共享根 rc=2 拒绝），并行任务不再 reset 该目录
+  title: '【P2】`make check-arch` / `check-arch-smoke` 在本机 `EXIT=2`：`CMake Error: The
+    source directory ".../.work/source/llvm-project/llvm" does not exist`（`m13-integ-007`
+    reviewer 重试 3 次同错：默认、`-o install-host`、`-o` 全链）。检查体本身可用（m5 e2e 10/10、25 服务、14
+    探针全 rc=0），说明是 `install-host → build-mc` 的 llvm 源路径问题。建议：核 `.work/source/llvm-project`
+    的目录形态（monorepo 根 vs `llvm/` 子目录）与 `build-mc` 传入的 CMake 源路径是否一致。 补充（2026-11-11
+    04:5x）：architect 实测 `.work/source/llvm-project/llvm` **存在** ⇒ 非目录缺失，疑为并行任务在该目录上操作（或
+    worktree 软链指向差异）导致的瞬时现象；复现时先记录 `ls -ld` 与 mtime。'
+- id: ISS-463
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-003：tools/infra/private_source.sh <component> <task-id> 给任务私有源树，apply_series.py:140-155
+    与 make_patch.py 对共享根 rc=2 拒绝（DADAO_SHARED_SOURCE_OWNER 仅合并/节点自证）；任务不再推进共享源树 HEAD，见
+    docs/Process-01 §7.1
+  title: 【P3】在途任务的**共享源树**推进会让 master 上的 `check-patch-tree` 假红：任务分支的 engineer/reviewer
+    在 `.work/source/<组件>` 里构建时把源树 HEAD 推到**分支的补丁集**，而 master 的 `components/<组件>/patches/`
+    还停在上一版 ⇒ assertion ⑨「local commit does not match the patch set」+ ⑥「patched-index
+    blob differs from the source worktree」双红，且 `.git status` 是**干净**的（不是脏树，靠“源树是否脏”分辨不出来）。实测：`m14-qemu-003`
+    在途时（源树 `03186ab` vs master 补丁集）`check-patch-tree` 2 problem；该任务合入后自动回绿。与 `ISS-462`（`.work/build`
+    的 `.config` 冲突）同族但现象不同。处置候选：① 接受为在途正常态（在 L1 报告里标注“属在途任务”）；② 门控按“源树 HEAD 是否等于某个分支的补丁集”判定并把归属任务号打出来；③
+    任务改用独立 build-root/source 根（根治，成本高）。
+- id: ISS-418
+  scope:
+  - qemu
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: moot：m13-qemu-006 的证据脚本随任务归档退役（.tao/archive/M13/qemu/m13-qemu-006-ldm-stm基址重叠ILLI.md:74
+    记录该 finding），全仓已无 run_asm_suite.py；「计数现场派生、禁字面期望」口径已入 AGENTS.md §4
+  title: 【P3】`m13-qemu-006` 证据脚本的 `8/8`（CFXMEM/guest FAIL 数）是**字面期望**而非现场计数 ⇒ 若日后设计变更（例如新增非法例）会**假红**（不会假绿）。建议改为按集合比对或现场派生。
+- id: ISS-426
+  scope:
+  - qemu
+  - gem5
+  - testcases
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m13-qemu-012（components/qemu/patches/target/dadao/helper.c.patch:1521-1529
+    RA0_WRITE_MASK 落 store_ra）+ m13-gem5-014（components/gem5/patches/src/arch/dadao/inst.cc.patch:279-282
+    RA 写口掩 [63:54]）
+  title: 【P2】`ld.o ra0`/`rd2ra {ra0}` 未丢弃 `[63:54]` 的 SBZ 位：`SimRISC-00 §2.4` 规定 `ra0
+    = {SBZ(10),RACNT(6),MRPTR(48)}` 且 `[63:54]` 写无效（读回恒 0）；chipyard `WumingRegFile.writeRa`
+    合规，QEMU `trans_ld_o_rrii_ra → store_ra(0,val)` 写全 64 位、gem5 RA 写口未掩码（只有 RAS 头更新用
+    `kRasSbzMask`）。现场：写 `0xFFFF000000000000` 读回原值、期望 `0x003F000000000000`；`m13-testcases-031`
+    链例点 20 在 QEMU/gem5 红（按 spec 未放宽）。修法：两平台 RA 写口对 `[63:54]` 置 0。
+- id: ISS-469
+  scope:
+  - qemu
+  - gem5
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m17-qemu-001（helper.c.patch:2555-2558 cfx_raise_perm(env, pc) 使 CFXPERM
+    的 cause_info = 触发指令地址）+ m17-gem5-001（node_cfx.cc.patch 五处 CauseCfxPerm 的 info
+    由 info 改为 pc）
+  title: 【P2】QEMU 的 `cfx2rd`/`cfxtrap` 掩码拒绝时 `CFXPERM` 的 `cause_info` 给的是**指令编码**，而
+    `contract-see §6.1` / `DADAO-12 §4.1` 要求 = **触发指令地址**（与 `excp_cause_ip` 同值）。影响：三平台
+    `CFXPERM` 的 `cause_info` 不一致（gem5/chipyard 按契约给地址），内核诊断打印的单位会错。来源：`m14-testcases-006`
+    固件复核时发现（非本任务范围）。处置建议：单立 qemu 任务修 `helper.c` 的拒绝路径 + 补探针（负例断言 `cause_info == excp_cause_ip`）。备注：`m17-idl-020`
+    实测 gem5 同样给指令编码（原正文称 gem5 正确）；且 2026-11-24 起按扁平位图改造，修法需按 ADR-0062 执行。
+- id: ISS-505
+  scope:
+  - testcases
+  - picolibc
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: 历史记录项已闭环：m15-infra-010 的修复与 ISS-505 的记载已留档于 .tao/archive/M15/infra/m15-infra-010-picolibc-times缩放.md
+    与 .tao/archive/M15/m15-retrospective.md:44；本条无代码待办
+  title: 【P3】`m15-infra-009` 完成区记录的 `check-picolibc-tests fast pass=6` 是 `.done` 缓存复用导致的假绿（真实为
+    18/20 加载期红：安装版 lds 漏 `KEEP(*(.text.start))`，`.text.unlikely.*` 抢段首使 `e_entry`
+    偏 `+0x40`）。修复已在 `m15-infra-010` 落地；本条只记 009 的证据失实，供台账/复盘引用。
+- id: ISS-535
+  scope:
+  - chipyard
+  - testcases
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m16-chipyard-022（RTL 双向 DMA 字节搬运 WumingPmem）+ m16-testcases-014（tests/arch/pmem/pmem_dma.S
+    以 CTRL_DIR 走 PA→SRAM 直读，槽 1/2/9）
+  title: 【P4·backlog】`cfx_pmem` 的 PA→SRAM DMA 直读未实现（`m16-testcases-009` 遗留）：D 侧可见性目前用
+    invalidate/flush 后重填读回观察；直读路径（DMA 主动读 PA 写 SRAM）需另立子用例与 RTL/探针支持。
+- id: ISS-m20-032
+  scope:
+  - linux
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: moot：契约不要求重启——.tao/contracts/contract-syscall.md:128 冻结口径为「转成 -errno
+    或重新执行该系统调用」二选一；现码 components/linux/patches/arch/dadao/kernel/syscalls.c.patch:133-145
+    选 -EINTR，合法且内核内部码不外泄；重启需信号帧（m14-linux-027 未实现），LTP 侧 TEST_ADAPT 永久保留，若日后引入内核侧重启再开新条
+  title: '[原 ISS-m18-007] 【P2】内核无系统调用重启语义：`dadao_user_syscall_post()` 把 `-ERESTARTSYS`
+    一律改写成 `-EINTR`（`contract-syscall` §9 允许返回 `-errno`），因此被信号打断的 `wait4`/`futex`/`read`
+    在 musl 侧看不到自动重启，需 libc/harness 自行重试。`m18-linux-006` 的 LTP 子集为此加了一条 harness 级 `TEST_ADAPT`（`safe_waitpid`
+    EINTR 重试），但该缺口此前无 ISS 记录。影响：LTP/kselftest 中依赖 `SA_RESTART` 的用例会出现非内核错误的 EINTR；用户态需永久自行重试。复评条件：若后续引入内核侧重启（或
+    contract-syscall 明确要求重启），删除该 TEST_ADAPT 并回退其注释。`m18-linux-006` 已按「接受适配 + 登记缺口」处置。'
+- id: ISS-m20-033
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: moot：造成「整仓阻塞」的场景已由按组件路径消除——m20-infra-003 的 tools/infra/private_source.sh
+    <component> <task-id> 可单组件建私有树，tools/infra/replay_source.sh <component> 为合并侧单组件重放；fetch.py
+    对「存在但非 git worktree」已显式报错拒绝（fetch.py:422-425），全量入口无 --component 但已无阻塞场景
+  title: '[原 ISS-m18-010] 【P3】`tools/infra/fetch.py` 没有 `--component`，只能整取全部 enabled
+    组件；一旦某个组件源树是「存在但不是 git worktree」的残留（实测：`m18-linux-007` worktree 的 `.work/source/qemu`
+    只剩 K5 遗留的 `linux-user/riscv/syscall.tbl`、无 `.git`），`make fetch` 直接 raise 退出，单个
+    linux 组件的源树重建被整仓状态阻塞。当前处置是手工复刻 `sync_component`（clone 本地 `.cache` + `checkout
+    --detach` pinned base），可复现但不在工具里。建议：给 `fetch.py` 加 `--component`（可重复），并对「目标存在但非
+    git worktree」给出明确的重建/`--force` 选项。'
