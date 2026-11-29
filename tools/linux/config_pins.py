@@ -147,7 +147,7 @@ def is_int(symbol: str, root: Path | str | None = None) -> bool:
 #: pins; the slice builder states it once instead.  ``m14-linux-028`` raised
 #: ``ARCH_FORCE_MAX_ORDER`` to 13 (512 MiB, one superpage) and generic
 #: ``mm/Kconfig`` then defaults the *pageblock* order to the same value, i.e.
-#: one pageblock per 512 MiB of RAM.  On the 2 GiB Vast zone that makes every
+#: one pageblock per 512 MiB of RAM.  On the Vast zone that makes every
 #: migratetype fallback and every direct-compaction round operate on a whole
 #: 512 MiB region, and the K5 probe images stop making progress (measured: the
 #: m14-linux-023 image never returns from its first user trap).  The generic

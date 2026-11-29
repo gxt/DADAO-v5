@@ -33,10 +33,10 @@ What each case proves, and where its expectation comes from:
 
 The image reserves one `MAX_PAGE_ORDER`-sized chunk of RAM at boot
 (`kernel/setup.c`, probe-only) because a boot-time top-order request only
-succeeds when a whole 2^order-aligned chunk is still free, and Vast's 2 GiB do
-not leave one (the boot's own migratetype fallbacks take one page at the start
-of every 512 MiB-aligned region).  The probe releases the chunk, reads
-`/proc/buddyinfo` and allocates it back.
+succeeds when a whole 2^order-aligned chunk is still free, and the boot's own
+migratetype fallbacks take one page at the start of every 512 MiB-aligned
+region.  The probe releases the chunk, reads `/proc/buddyinfo` and allocates it
+back.
 
 Exit status: 0 = every case passed; 1 = at least one FAIL; 2 = an input could
 not be derived (kernel source / spec / build tree / toolchain missing).

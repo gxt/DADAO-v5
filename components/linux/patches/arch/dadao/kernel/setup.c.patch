@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/setup.c b/arch/dadao/kernel/setup.c
 new file mode 100644
-index 000000000..b1b14e8c3
+index 000000000..2c96d29df
 --- /dev/null
 +++ b/arch/dadao/kernel/setup.c
-@@ -0,0 +1,573 @@
+@@ -0,0 +1,571 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO kernel setup — K1: parse the fixed boot info block and enter
@@ -235,34 +235,32 @@ index 000000000..b1b14e8c3
 +/*
 + * Reserve the highest `MAX_PAGE_ORDER`-aligned chunk of RAM that touches no
 + * existing reservation, so the probe image can free it as one block later.
-+ * The firmware-built page tables live at the top of RAM (memblock-reserved),
-+ * which is why the search cannot simply take the last chunk.
++ * This runs before mm_core_init() allocates the boot metadata (the vmemmap is
++ * the largest piece) with a top-down memblock_alloc(): reserving the chunk
++ * first makes that allocation land elsewhere, so the chunk stays whole
++ * instead of colliding with metadata added after setup_arch().
 + */
 +static void __init dadao_pagesz_reserve_max_order(void)
 +{
 +	unsigned long size = PAGE_SIZE << MAX_PAGE_ORDER;
-+	unsigned long base, limit;
++	unsigned long end = dadao_ram_base + dadao_ram_size;
++	unsigned long base;
 +
 +	if (dadao_ram_size < 2 * size)
 +		return;
-+	/*
-+	 * Start below the top of RAM: the boot path keeps its own metadata
-+	 * there (measured on Vast: memblock reservations at 2 GiB - 5 MiB,
-+	 * added after setup_arch()), and freeing a chunk that holds any of it
-+	 * would hand live kernel memory to the allocator.
-+	 */
-+	limit = dadao_ram_base + dadao_ram_size - dadao_ram_size / 8;
-+	for (base = (limit - size) & ~(size - 1);
-+	     base >= dadao_ram_base; base -= size) {
-+		if (base + size > dadao_ram_base + dadao_ram_size ||
-+		    memblock_is_region_reserved(base, size))
-+			continue;
-+		if (memblock_reserve(base, size))
++	for (base = (end - size) & ~(size - 1); ; base -= size) {
++		if (base < dadao_ram_base || base + size > end)
 +			return;
-+		dadao_pagesz_reserved_base = base;
-+		dadao_early_printf("K5P reserve: max-order chunk %#lx-%#lx\n",
-+				   base, base + size);
-+		return;
++		if (!memblock_is_region_reserved(base, size)) {
++			if (memblock_reserve(base, size))
++				return;
++			dadao_pagesz_reserved_base = base;
++			dadao_early_printf("K5P reserve: max-order chunk %#lx-%#lx\n",
++					   base, base + size);
++			return;
++		}
++		if (base == dadao_ram_base)
++			return;
 +	}
 +}
 +#endif
@@ -302,8 +300,8 @@ index 000000000..b1b14e8c3
 +	 * request only succeeds if some 2^order-aligned chunk of RAM is still
 +	 * completely free, and the generic boot does not leave one: the slab
 +	 * bootstrap's migratetype fallbacks take one page at the start of every
-+	 * large free block (measured on Vast: the chunks at 512 MiB, 1 GiB and
-+	 * 1.5 GiB each lose their first page before the first initcall runs).
++	 * large free block (measured on Vast: the first page of each large free
++	 * block is gone before the first initcall runs).
 +	 * So this image keeps one such chunk out of the allocator; the probe
 +	 * releases it, reads /proc/buddyinfo and allocates the chunk back.  A
 +	 * milestone image does not compile this.

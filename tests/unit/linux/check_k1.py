@@ -542,7 +542,7 @@ READC_DATA_OFF = {
 def build_readc_probe(ctx: Ctx) -> Path:
     """Assemble+link the SYS_READC scratch-slot probe (K15)."""
     # Premise B (the slot's numeric value is not a plausible PA) is only a
-    # premise while RAM is smaller than 2 GiB; the probe tests bit 32.
+    # premise while RAM is smaller than 4 GiB; the probe tests bit 32.
     if ctx.ram_size > (1 << 32):
         raise SystemExit(f"check_k1: RAM {ctx.ram_size:#x} > 2^32; the READC "
                          f"probe's premise check no longer discriminates")

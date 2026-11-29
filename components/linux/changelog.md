@@ -207,3 +207,7 @@
 - **2026-11-29 `m20-linux-002`**
   - 摘要：**异步入口读序与 master 对齐（`ISS-m20-015`）**。`kernel/async_trap.S` 把 `cg15 rc0`–`rc4` / `cg5 rc0`–`rc3` 的刷新从第 4 步前移到 `frame.ip`/`frame.status` 读取之前，二者取当次入口的 `cause_ip`/`prev_mode`，不再读上一入口留下的旧全局。`kernel/entry_common.c` 的 `K2 async user` 行增打 `cause_ip`（当次刷新值），供 `m18_async_ret_probe.py` 新增断言「每条异步现场 `frame.ip` == 该次 `cg15 rc2`」；旧读序下该断言可达 FAIL。验收：K0 146/146、K1 113/113、K2 170/170、K5 285/285、K6 **82/82（修前 50/68，18 红全部转绿、无 PASS→FAIL）**；`check-patch-tree` linux 段 0 problem。
   - 执行者：engineer
+
+- **2026-11-30 `m20-linux-004`**
+  - 摘要：**Vast RAM 2 GiB → 1 GiB：内核侧几何收口**。`ram_size` 仍只来自 boot info（`dadao_parse_boot_info()` 现场读，内核无编译期 RAM 常量）；`vmalloc.h` 的 `VMALLOC_START` 从「直映射区之上 2 TiB + 2 GiB」改为 **2 TiB + 1 GiB**（直映射区上界随 RAM 由 2 GiB 降为 1 GiB，`VMALLOC_END` 不变），避免保留 1 GiB 无效空洞。修 K5P 探针镜像的 `dadao_pagesz_reserve_max_order()`：原实现用 `ram_size/8` 下界把 1 GiB 的唯一 512 MiB 候选算成 0（内核镜像已占）而永不预留；改为从 RAM 顶端取最高 512 MiB 对齐块、在 `mm_core_init()` 的 vmemmap 顶部向下分配之前 `memblock_reserve()`，使块保持完整。1 GiB 实测：`K5P reserve: max-order chunk 0x20000000-0x40000000`、`a5_alloc_bytes=0x20000000`、`buddyinfo` 14 列。同步注释/文档：`setup.c` 的 2 GiB 测量注记、`config_pins.py`/`k5_pagesz_probe.py`/`check_k1.py`/`semihost_readc_probe.S` 的 Vast 2 GiB 表述。设备树不参与（`contract-linux-boot §6` 不引入 DTB），`/proc/iomem` 的 `System RAM` 直接取 boot info 窗口（1 GiB 实测 `00000000-3fffffff`）。
+  - 执行者：engineer

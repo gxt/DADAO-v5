@@ -33,13 +33,13 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-testcases-028 | 2026-11-30 01:20 | 4–8 h | Vast step5 BootROM 64 KiB + runtime.yaml/machine-vast.inc 对齐 |
-| m20-linux-004 | 2026-11-30 00:22 | 4–8 h | Vast RAM 1 GiB（内核 boot info / 设备树 / 契约一致性） |
 | m20-gem5-008 | 2026-11-29 23:35 | 3–6 h | gem5 Vast 机型几何与 SRAM 清单 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-linux-004 | 2026-11-30 01:45 | Vast RAM 1 GiB（vmalloc 上界 + K5P 预留修复 + 单源 ram_size） |
 | m20-chipyard-004 | 2026-11-30 01:02 | Vast 地址图重定（PA 1 GiB / ROM 64 KiB / 10 SRAM / loader 多窗口） |
 | m20-qemu-004 | 2026-11-30 00:55 | QEMU Vast 几何重定（PA 1 GiB / ROM 64 KiB / 10 SRAM / 装载窗口表） |
 | m20-spec-003 | 2026-11-29 23:32 | Vast 地址空间重定（PA 1 GiB / ROM 64 KiB / 10 SRAM / 测试 stack 与 MemRAS 约定），Kaiwu 0.4.7 |

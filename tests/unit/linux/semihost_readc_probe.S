@@ -61,7 +61,7 @@ _start:
 sc_a_ok:
 
 	@@ ---- self-check B: SP >= 2^32, i.e. not a PA in this machine's RAM --
-	@@ (the gate asserts RAM <= 2 GiB, so bit 32 set => SP as a PA is
+	@@ (the gate asserts RAM <= 4 GiB, so bit 32 set => SP as a PA is
 	@@ outside RAM and the pre-fix responder must fault on it).
 	rb2rd	rd6, rb1, 1
 	set.rd rd3, 0xffffffff00000000	@@ 0xFFFF_FFFF_0000_0000
