@@ -445,3 +445,14 @@
     报「期望 48 槽 ≠ 55」（`SLOTS=55`），在 master 上同样 rc=1（`m20-infra-008` 复核实测，与基线逐行相同）。它与该文件临时目录清理改造无关，是既有断言与
     RTL 槽数漂移。处置：核对 `SLOTS` 与 RTL 实际签名槽（`m19-chipyard-*`/`m20-chipyard-002` 后几何/槽位变化），更新期望或改现场派生；在此之前
     `check_pmem_rtl --selfcheck` 按 KNOWN-RED。
+- id: ISS-m20-023
+  scope:
+  - gem5
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】gem5 仍在 Vast 实现 cfx1（jmon），与用户 2026-11-29 裁定「Vast 不实现 cfx1」冲突：`m20-testcases-020`
+    已把矩阵 cfx1 Vast 改 `not-applicable`，但 gem5 返回可用而非 `CFXREG` ⇒ 三方探针在 g0 上出现新 fatal（期望
+    CFXREG/实测 ok）。处置：gem5 的 Vast cfx1 面按 `not-applicable` 收掉（访问 ⇒ `CFXREG`），并清理 `tools/integ/cfx3/run_probe.py`
+    中对应的 jmon 白名单条目（后者随 `m20-integ-003` 一并做）。
