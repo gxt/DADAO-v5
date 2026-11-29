@@ -33,12 +33,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-testcases-029 | 2026-11-30 02:05 | 8–16 h | arch 载体按运行模式落位（U→umon / S→smon / H→hmon）+ PA>1 GiB 迁移 |
-| m20-chipyard-005 | 2026-11-30 01:28 | 1 h | Vast BootROM hex 与 028 固件同步 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-chipyard-005 | 2026-11-30 03:19 | Vast BootROM hex 与 028 规范固件同步（RTL 变体 power+hmon） |
 | m20-testcases-030 | 2026-11-30 01:56 | Vast K0/Linux 载体迁 1 GiB/64 KiB（表@0xE000 / pmem 8 KiB 分块） |
 | m20-gem5-008 | 2026-11-30 01:52 | gem5 Vast 几何重定（PA 1 GiB / ROM 64 KiB / 10 SRAM 表 / cg6 块值） |
 | m20-testcases-028 | 2026-11-30 01:26 | Vast BootROM 64 KiB（power@0 / hmon@0x2800 / smon@0x4420 / 表@0xE000）+ runtime.yaml 1 GiB |

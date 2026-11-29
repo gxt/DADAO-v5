@@ -277,3 +277,8 @@
   - 摘要：**BootROM 64 KiB 镜像**：power flat 段 @0（复位向量）、hmon ELF @`0x2800`、smon ELF @`0x4420`、image index table @`0xE000`（沿用 Tiny 64 KiB 规则）；`build.sbt` 解码尺寸 `4 MiB → 64 KiB`；RTL power 变体的跳转目标 `0xffffff010100 → 0x0fff_0000_2000`。
   - 摘要：**验证**：Vast elab + Verilator rc=0、`%Error`=0，Tiny 同；自建最小 ELF（hmon 入口 `0x0fff_0000_2000`）经 `+loadmem` 跑通、签名回读一致、`SYS_EXIT(0)`；旧入口 `0xffffff002000`/`0xffffff010100` 与 BootROM/8 KiB SRAM 的 `PT_LOAD` 各被 `WumingLoadMem` 显式拒绝（rc=1）；`check-patch-tree` chipyard 段 0 problem、`check-index-blobs`/`check-component-changelog` rc=0；注入「复活 8 MiB 窗口」⇒ 地址图/loader 断言红，`cp`+md5 还原重建回绿。
   - 执行者：engineer
+
+- **2026-11-30 `m20-chipyard-005`**
+  - 摘要：**`bootrom.vast.hex` 以 canonical 生成器重出、与 `m20-testcases-028` 固件同步**。`generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.vast.hex` 改由 `tools/testcases/arch/build_step5_bootrom.py --hex-out`（RTL 变体：`power_vast.S -defsym POWER_RTL_BODY=1` + `cfx_hmon_tiny.S` + `smon_vast.S`）生成，替换 `m20-chipyard-004` 的一次性打包产物；字节差异仅 power 段 `set.rb rb1, SP` 的 rbsp 立即数（`0x7fff → 0x3fff`）与 smon ELF 的链接/载荷地址（`base → base+0x2000`），hmon/索引表及镜像布局（power@0 / hmon@0x2800 / smon@0x4420 / 表@0xE000）不变；`build.sbt` 解码尺寸 `64 * 1024` 与补丁 `index` 行随新 blob 更新。
+  - 摘要：**验证**：入库 hex 解码后与 `--hex-out` 产物逐字节一致；Vast 重 elaborate 后最小 ELF 跑通（`SYS_EXIT 0`、签名回读一致），Tiny 不回归；`check-index-blobs`/私有 `check-patch-tree`（chipyard 段 0 problem）/`check-component-changelog` rc=0；换回旧 hex ⇒ 一致性断言与 sim 探针红，`cp`+md5 还原 ⇒ 回绿。
+  - 执行者：engineer
