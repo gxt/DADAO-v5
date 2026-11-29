@@ -21,12 +21,12 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-chipyard-003 | 4–8 h | RTL mode/共享面缺口（ISS-m20-018 余项；等 m19-chipyard-005） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-chipyard-003 | 2026-11-29 14:07 | 4–8 h | RTL mode/共享面缺口 + chipyard index 收口（ISS-m20-018/left-026） |
 | m20-linux-003 | 2026-11-29 13:16 | 4–8 h | pthread cancellation 回归定位（ISS-left-015） |
 | m20-testcases-019 | 2026-11-29 13:16 | 2–4 h | testcases 工具小修批（scan_source / math_test / check_converge） |
 | m20-linux-002 | 2026-11-29 13:15 | 2–4 h | async_trap 读序与 master 对齐 |
