@@ -9,11 +9,12 @@
 - **2026-11-27 基线**：
   - **已归档**：M14（76 册）、M15（66 册）、**M16（95 册，2026-11-27）**、**M17（46 册，2026-11-27）**、**M18（73 册，2026-11-28；Linux 测试集 + K6）** → `.tao/archive/M14/`、`M15/`、`M16/`、`M17/`、`M18/`；M19（FPGA-Tiny）进行中、M20（issue 收口 + 四方差分/夜跑基准）收口中。
   - **三方差分收口归 M20**（用户 2026-11-27）：矩阵与三方实测见 `tests/data/cfx/three-way-report.md` 与 `m20-integ-001/002`；`run_arch` 的 4 处工具链缺口已随 `m20-integ-002` 修完（`ISS-left-003` 仍记 `check_power_rtl` 参数面）。
-  - **环境（2026-11-27 重放对齐）**：qemu `e470dc56…`（源树 `a8d0796`）、gem5.opt `ebb19d0b…`（`7db7553`）、chipyard Vast `8736d88f…` / Tiny `d7120cde…`（源树 `ac0d660c`，2026-11-29 `m20-chipyard-003`）、LLVM 11-26 07:23。组件补丁合入后必须「删源树→`make fetch`→`apply_series`→重建→`install-host`」，否则 L2/L3 的绿红都不算证据。
-  - **已知基线红（2026-11-29）**：L1 已无固定红项（`check-patch-tree` linux/musl 漂移随 M20 重放清零，`ISS-m20-025`；`stack-protector*.ll` 归类随 `m20-llvm-007` 关闭，`ISS-m20-026`）。
+  - **环境（2026-11-30 重放对齐，Vast 新几何后）**：qemu `34ce3010…`（`m20-qemu-004`）、gem5.opt `ac13173f…`（`m20-gem5-008`）、chipyard Vast `32e283ac…` / Tiny `20cabf1e…`（`m20-chipyard-004`）、linux 源树 `3c51cba8…`（`m20-linux-004`）、LLVM 11-26 07:23。组件补丁合入后必须「`replay_source.sh <c>`→重建→`install-host`」，否则 L2/L3 的绿红都不算证据（**这条 M20 期间被违反两次，均被 `check-patch-tree` 抓到**）。
+  - **已知基线红（2026-11-30）**：L1 当前仅 `check-arch-self-test` 一项（`arch-power-001` 的 `expected.yaml` 随 Vast 几何漂移），由 `m20-testcases-029` 收口；其余（`check-patch-tree`/`check-idl` 274/274/`check-tests-index` 509/`check-interface` 89/`check-cfx-aliases`）已绿。
   - **issue 记账口径（用户 2026-11-29）**：`issues-left.yaml` **只放未解决项**；关闭项记到关闭它的里程碑册（M20 期间的 → `issues-m20.yaml`），归档时再冻结到 `archive/M*/issues-closed.md`。
-  - **队列（2026-11-29）**：M20 收口——`m20-integ-004`（issues-left 逐条复核）在跑；`m20-testcases-022…026`（PTW 6 位 fault detail、PTW-015 gap、S1/S2/S3）串行排队；`m20-linux-003`（pthread cancellation）在跑。
-  - **open issue**：58（left 44 / m19 10 / m20 4）。
+  - **队列（2026-11-30 02:50）**：Vast 几何链已合入（`spec-003`/`chipyard-004`/`qemu-004`/`gem5-008`/`linux-004`/`testcases-028`/`testcases-030`）；在跑 `testcases-029`（arch 载体按模式落位，**L1 最后一项**）；待派 `integ-005`（三方探针）、`024/025/026`（S1/S2/S3）。
+  - **Vast 新几何（`m20-spec-003`）要点**：PA RAM 1 GiB；BootROM 64 KiB；umon/smon/hmon 各 64 KiB SRAM、ptw/cache/hart/pmem/uart/time/power 各 8 KiB；测试载体按运行模式落 U→umon / S→smon / H→hmon；系统态栈 16 KiB 无 guard 无 MemRAS，U 态栈 16 MiB + MemRAS 64 KiB。
+  - **open issue**：53（left 32 / m19 10 / m20 11）。
 
 ## 入口指针
 
