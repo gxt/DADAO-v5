@@ -34,8 +34,11 @@ import subprocess
 import sys
 import time
 
-DEFAULT_HOSTS = ["ics150", "ics160", "server207", "ics170",
-                 "ics180", "server208", "clab", "zzx"]
+# Grid is filled row-major (4 per row), so the list is written **column by column**:
+#   col1 = clab / zzx         col2 = server207 / server208
+#   col3 = ics150 / ics160    col4 = ics170 / ics180
+DEFAULT_HOSTS = ["clab", "server207", "ics150", "ics170",
+                 "zzx", "server208", "ics160", "ics180"]
 # Display name -> ssh alias (``clab`` is the local controller, probed without ssh).
 HOST_ALIASES = {"zzx": "zzx-NF5280"}
 LOCAL_HOSTS = {"clab", "localhost", "127.0.0.1"}
