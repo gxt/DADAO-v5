@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..55ff199
+index 0000000..f8cae23
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,368 @@
+@@ -0,0 +1,414 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -144,15 +144,21 @@ index 0000000..55ff199
 +  new chipyard.iobinders.WithWumingCeaseSuccess ++
 +  new chipyard.harness.WithTraceGenSuccess ++
 +  new WithDadaoTinyAddressMap ++
-+  // m12-003: the `+loadmem=` loader validates ELF PT_LOAD segments against this
-+  // writable window and streams them into the SRAM through the tile's TL port.
-+  // Both values come from the address map above — there is no default.
++  // m12-003 / m20-chipyard-004: the `+loadmem=` loader takes a *window table*
++  // (each window has its own fixed entry) plus the windows it must never
++  // write.  Tiny has exactly one loadable window — its main SRAM, entry
++  // `MAIN_SRAM_BASE + 0x2000` — and the BootROM/hmon SRAM are read-only.  All
++  // values come from the address map above; there is no default.
 +  new wuming.common.WithNWumingTiles(1, wuming.common.WumingCoreParams(
-+    loadMemBase = Some(WumingTinyAddressMap.sramBase),
-+    loadMemSize = Some(WumingTinyAddressMap.sramSize),
-+    // m12-007: application-load contract (`spec/Kaiwu §6`) and the hmon
-+    // handoff geometry (`§6.2`, `DADAO-13 §1`) — all from the address map.
-+    loadMemEntry = Some(WumingTinyAddressMap.appEntry),
++    loadWindows = Some(Seq(wuming.common.LoadWindow(
++      base = WumingTinyAddressMap.sramBase,
++      size = WumingTinyAddressMap.sramSize,
++      entry = WumingTinyAddressMap.appEntry))),
++    loadReadOnly = Some(Seq(
++      (WumingTinyAddressMap.bootROMBase, BigInt(WumingTinyAddressMap.bootROMSize)),
++      // m12-007: application-load contract (`spec/Kaiwu §6`) and the hmon
++      // handoff geometry (`§6.2`, `DADAO-13 §1`) — both from the address map.
++      (WumingTinyAddressMap.hmonBase, WumingTinyAddressMap.hmonSize))),
 +    hmonBase = Some(WumingTinyAddressMap.hmonBase),
 +    hmonSize = Some(WumingTinyAddressMap.hmonSize),
 +    bootromBase = Some(WumingTinyAddressMap.bootROMBase),
@@ -179,50 +185,56 @@ index 0000000..55ff199
 +
 +/** Kaiwu-Vast address map (`m16-chipyard-006`, PA RAM `m16-chipyard-007`). */
 +object WumingVastAddressMap {
-+  /** BootROM: 0xffff_ffc0_0000 .. 0xffff_ffff_ffff (4 MiB, `spec/Kaiwu §3`);
-+    * the reset vector is the last 64 KiB's start, 0xffff_ffff_0000
-+    * (image offset 0x3f_0000).  Tiny's 8 KiB window (m19-chipyard-004) is
-+    * deliberately *not* inherited: Vast keeps its own 4 MiB ROM. */
-+  val bootROMBase: BigInt = BigInt("ffffffc00000", 16)
-+  val bootROMSize: Int = 0x400000
-+  val bootROMReset: BigInt = bootROMBase + bootROMSize - 0x10000
-+  val sramBase: BigInt = WumingTinyAddressMap.sramBase
-+  /** Vast's writable core-internal window: 8 MiB, unchanged by the M19 Tiny
-+    * re-freeze (`spec/Kaiwu §1.1` gives Vast no core-internal SRAM of its own —
-+    * this window is the Vast regression load target and stays as it was). */
-+  val sramSize: BigInt = 8 << 20
-+  val hmonBase: BigInt = WumingTinyAddressMap.hmonBase
-+  /** Vast's hmon SRAM is 64 KiB (`spec/Kaiwu §1.1` Vast table); Tiny's is 8 KiB
-+    * since `m19-spec-002`, so this value is spelled out rather than inherited. */
++  /** BootROM: 0xffff_ffff_0000 .. 0xffff_ffff_ffff (64 KiB, `spec/Kaiwu §1.1`
++    * Vast table); the reset vector is the ROM *start*, i.e. image offset 0
++    * (`m20-spec-003`).  Tiny keeps its own 8 KiB window. */
++  val bootROMBase: BigInt = BigInt("ffffffff0000", 16)
++  val bootROMSize: Int = 0x10000
++
++  /** Core-internal SRAMs (`spec/Kaiwu §1.1` Vast table, `m20-spec-003`): every
++    * implemented cfx owns a window at `(cfxha << 42) | 0x3ff_0000_0000`.
++    * umon/smon/hmon are the 64 KiB *mode* SRAMs (test carriers land there, see
++    * `WumingGewuParams`); the other seven are 8 KiB vector/data windows. */
++  val umonBase: BigInt = BigInt("03ff00000000", 16)
++  val umonSize: BigInt = 0x10000
++  val smonBase: BigInt = BigInt("0bff00000000", 16)
++  val smonSize: BigInt = 0x10000
++  val hmonBase: BigInt = BigInt("0fff00000000", 16)
 +  val hmonSize: BigInt = 0x10000
-+  /** `cfx_smon`'s 64 KiB SRAM (`contract-see §3`; `m16-chipyard-019`). */
-+  val smonBase: BigInt = BigInt("bff00000000", 16)
-+  val smonSize: BigInt = BigInt(0x10000)
-+  /** `cfx_pmem`'s 64 KiB SRAM (`spec/Kaiwu §1.1`, `m16-chipyard-022`):
-+    * `(cfxha 32 << 42) | 0x3ff_0000_0000`. */
++  val ptwBase: BigInt = BigInt("13ff00000000", 16)
++  val ptwSize: BigInt = 0x2000
++  val cacheBase: BigInt = BigInt("17ff00000000", 16)
++  val cacheSize: BigInt = 0x2000
++  val hartBase: BigInt = BigInt("3fff00000000", 16)
++  val hartSize: BigInt = 0x2000
 +  val pmemBase: BigInt = BigInt("83ff00000000", 16)
-+  val pmemSize: BigInt = BigInt(0x10000)
-+  /** Vast's fixed application entry: `.text` at 0xffff_ff01_0100, unchanged by
-+    * the M19 Tiny re-freeze (Tiny moved to `MAIN_SRAM_BASE + 0x2000`). */
-+  val appEntry: BigInt = BigInt("ffffff010100", 16)
-+  /** Vast's 4 MiB image (image index table at offset 0, ELF payloads, power
-+    * flat segment at 0x3f_0000); decoded from the sparse text hex by the
-+    * `wuming` resource generator, exactly like Tiny's. */
++  val pmemSize: BigInt = 0x2000
++  val uartBase: BigInt = BigInt("f7ff00000000", 16)
++  val uartSize: BigInt = 0x2000
++  val timeBase: BigInt = BigInt("fbff00000000", 16)
++  val timeSize: BigInt = 0x2000
++  val powerBase: BigInt = BigInt("ffff00000000", 16)
++  val powerSize: BigInt = 0x2000
++
++  /** Vast's 64 KiB image: power flat segment at offset 0 (reset vector),
++    * image index table at 0xE000, hmon/smon ELFs in between (m20-chipyard-004;
++    * layout mirrors the Tiny 64 KiB rule until `spec/Kaiwu §6.1` fixes the
++    * Vast one).  Decoded from the sparse text hex by the `wuming` resource
++    * generator, exactly like Tiny's. */
 +  val bootROMImage: String = "/dadao/bootrom/bootrom.vast.img"
 +
 +  /**
 +   * Physical memory behind the page tables (`spec/Kaiwu §1.1`: PA RAM
-+   * `[0, 2 GiB)`, reachable only through the translated memory window).
++   * `[0, 1 GiB)`, reachable only through the translated memory window).
 +   *
-+   * m16-chipyard-007 lands it as the SoC's AXI4 memory port (`ExtMem`) backed
-+   * by the harness `SimDRAM` black box: the host model maps the window lazily,
-+   * so the 2 GiB *address* space costs nothing until a page is touched.  The
-+   * walker's page-table accesses and every translated data/fetch access land
-+   * here; it is also the window the host loader streams PT_LOAD segments
-+   * into.
++   * It is the SoC's TL slave on the memory bus (`m16-chipyard-007`): the host
++   * model maps the window lazily, so the address space costs nothing until a
++   * page is touched.  The walker's page-table accesses and every translated
++   * data/fetch access land here; it is also the window the host loader streams
++   * PT_LOAD segments into.
 +   */
 +  val paRamBase: BigInt = 0
-+  val paRamSize: BigInt = 2L << 30
++  val paRamSize: BigInt = 1L << 30
 +
 +  /** RISC-V CLINT/PLIC, kept for the SoC interrupt bus but parked outside PA
 +    * RAM (the DADAO machine does not use them). */
@@ -274,52 +286,72 @@ index 0000000..55ff199
 +  // sits at 0x0010_0000 as well; this profile does no clock gating.
 +  case ClockGateModelFile => None
 +
++  // Every implemented cfx owns a core-internal SRAM (`m20-spec-003`, user
++  // geometry ruling 2026-11-29): the three 64 KiB mode SRAMs plus the seven
++  // 8 KiB vector/data windows, each at `(cfxha << 42) | 0x3ff_0000_0000`.
++  // None is advertised in the DTS (`dtsEnabled = false`), the same rule
++  // hmon/smon/pmem followed before: the machine's memory is described by the
++  // runtime layout, not by a Linux DTS `memory` node.  The old 8 MiB
++  // `kaiwu-vast-sram` regression window is gone (`m20-chipyard-004`).
 +  case BankedScratchpadKey => Seq(
 +    BankedScratchpadParams(
-+      base = WumingVastAddressMap.sramBase,
-+      size = WumingVastAddressMap.sramSize,
-+      busWhere = MBUS,
-+      banks = 1,
-+      subBanks = 1,
-+      name = "kaiwu-vast-sram",
-+      dtsEnabled = true),
-+    BankedScratchpadParams(
-+      base = WumingVastAddressMap.hmonBase,
-+      size = WumingVastAddressMap.hmonSize,
-+      busWhere = MBUS,
-+      banks = 1,
-+      subBanks = 1,
-+      name = "kaiwu-vast-hmon-sram",
-+      dtsEnabled = false),
-+    // cfx_smon's 64 KiB SRAM (`m16-chipyard-019`, `contract-see §3`).
++      base = WumingVastAddressMap.umonBase,
++      size = WumingVastAddressMap.umonSize,
++      busWhere = MBUS, banks = 1, subBanks = 1,
++      name = "kaiwu-vast-umon-sram", dtsEnabled = false),
 +    BankedScratchpadParams(
 +      base = WumingVastAddressMap.smonBase,
 +      size = WumingVastAddressMap.smonSize,
-+      busWhere = MBUS,
-+      banks = 1,
-+      subBanks = 1,
-+      name = "kaiwu-vast-smon-sram",
-+      dtsEnabled = false),
-+    // cfx_pmem's 64 KiB SRAM (`m16-chipyard-022`, `spec/Kaiwu §1.1`).
++      busWhere = MBUS, banks = 1, subBanks = 1,
++      name = "kaiwu-vast-smon-sram", dtsEnabled = false),
++    BankedScratchpadParams(
++      base = WumingVastAddressMap.hmonBase,
++      size = WumingVastAddressMap.hmonSize,
++      busWhere = MBUS, banks = 1, subBanks = 1,
++      name = "kaiwu-vast-hmon-sram", dtsEnabled = false),
++    BankedScratchpadParams(
++      base = WumingVastAddressMap.ptwBase,
++      size = WumingVastAddressMap.ptwSize,
++      busWhere = MBUS, banks = 1, subBanks = 1,
++      name = "kaiwu-vast-ptw-sram", dtsEnabled = false),
++    BankedScratchpadParams(
++      base = WumingVastAddressMap.cacheBase,
++      size = WumingVastAddressMap.cacheSize,
++      busWhere = MBUS, banks = 1, subBanks = 1,
++      name = "kaiwu-vast-cache-sram", dtsEnabled = false),
++    BankedScratchpadParams(
++      base = WumingVastAddressMap.hartBase,
++      size = WumingVastAddressMap.hartSize,
++      busWhere = MBUS, banks = 1, subBanks = 1,
++      name = "kaiwu-vast-hart-sram", dtsEnabled = false),
 +    BankedScratchpadParams(
 +      base = WumingVastAddressMap.pmemBase,
 +      size = WumingVastAddressMap.pmemSize,
-+      busWhere = MBUS,
-+      banks = 1,
-+      subBanks = 1,
-+      name = "kaiwu-vast-pmem-sram",
-+      dtsEnabled = false),
-+    // PA RAM: the translated memory window (`[0, 2 GiB)`, `spec/Kaiwu §1.1`).
-+    // A TLRAM slave is 2 GiB of *address* space; the backing store is the
-+    // simulator's sparse heap, so untouched pages cost nothing.
++      busWhere = MBUS, banks = 1, subBanks = 1,
++      name = "kaiwu-vast-pmem-sram", dtsEnabled = false),
++    BankedScratchpadParams(
++      base = WumingVastAddressMap.uartBase,
++      size = WumingVastAddressMap.uartSize,
++      busWhere = MBUS, banks = 1, subBanks = 1,
++      name = "kaiwu-vast-uart-sram", dtsEnabled = false),
++    BankedScratchpadParams(
++      base = WumingVastAddressMap.timeBase,
++      size = WumingVastAddressMap.timeSize,
++      busWhere = MBUS, banks = 1, subBanks = 1,
++      name = "kaiwu-vast-time-sram", dtsEnabled = false),
++    BankedScratchpadParams(
++      base = WumingVastAddressMap.powerBase,
++      size = WumingVastAddressMap.powerSize,
++      busWhere = MBUS, banks = 1, subBanks = 1,
++      name = "kaiwu-vast-power-sram", dtsEnabled = false),
++    // PA RAM: the translated memory window (`[0, 1 GiB)`, `spec/Kaiwu §1.1`).
++    // A TLRAM slave is address space; the backing store is the simulator's
++    // sparse heap, so untouched pages cost nothing.
 +    BankedScratchpadParams(
 +      base = WumingVastAddressMap.paRamBase,
 +      size = WumingVastAddressMap.paRamSize,
-+      busWhere = MBUS,
-+      banks = 1,
-+      subBanks = 1,
-+      name = "kaiwu-vast-pa-ram",
-+      dtsEnabled = false))
++      busWhere = MBUS, banks = 1, subBanks = 1,
++      name = "kaiwu-vast-pa-ram", dtsEnabled = false))
 +})
 +
 +/** Kaiwu-Vast: one `wuming` tile with the memory window translated. */
@@ -327,7 +359,7 @@ index 0000000..55ff199
 +  new chipyard.config.WithBootROM(
 +    address = WumingVastAddressMap.bootROMBase,
 +    size = WumingVastAddressMap.bootROMSize,
-+    hang = WumingVastAddressMap.bootROMReset,
++    hang = WumingVastAddressMap.bootROMBase,
 +    contentFileName = Some(WumingVastAddressMap.bootROMImage)) ++
 +  new chipyard.iobinders.WithWumingCeaseSuccess ++
 +  new chipyard.harness.WithTraceGenSuccess ++
@@ -355,18 +387,32 @@ index 0000000..55ff199
 +  // No host debug transport: the DADAO machine is loaded through the tile's own
 +  // loader (`+loadmem=`), and the stock TSI has no target on this machine.
 +  new chipyard.harness.WithSerialTLTiedOff ++
-+  // `WumingVastParams` supplies the same address-map values plus
-+  // `useVM = true` (no defaults: an absent base is an elaboration error).
++  // `WumingVastParams` takes all ten SRAM windows plus BootROM/PA RAM (no
++  // defaults: an absent base is an elaboration error).  Its loader contract is
++  // derived there: the three 64 KiB mode SRAMs are the loadable windows (entry
++  // `base + 0x2000`, `spec/Kaiwu §6.1` mode layout) and the BootROM plus the
++  // seven 8 KiB windows are read-only for the host loader.
 +  new wuming.common.WithNWumingTiles(1, wuming.common.WumingVastParams(
-+    loadMemBase = WumingVastAddressMap.sramBase,
-+    loadMemSize = WumingVastAddressMap.sramSize,
-+    loadMemEntry = WumingVastAddressMap.appEntry,
-+    hmonBase = WumingVastAddressMap.hmonBase,
-+    hmonSize = WumingVastAddressMap.hmonSize,
++    umonBase = WumingVastAddressMap.umonBase,
++    umonSize = WumingVastAddressMap.umonSize,
 +    smonBase = WumingVastAddressMap.smonBase,
 +    smonSize = WumingVastAddressMap.smonSize,
++    hmonBase = WumingVastAddressMap.hmonBase,
++    hmonSize = WumingVastAddressMap.hmonSize,
++    ptwBase = WumingVastAddressMap.ptwBase,
++    ptwSize = WumingVastAddressMap.ptwSize,
++    cacheBase = WumingVastAddressMap.cacheBase,
++    cacheSize = WumingVastAddressMap.cacheSize,
++    hartBase = WumingVastAddressMap.hartBase,
++    hartSize = WumingVastAddressMap.hartSize,
 +    pmemBase = WumingVastAddressMap.pmemBase,
 +    pmemSize = WumingVastAddressMap.pmemSize,
++    uartBase = WumingVastAddressMap.uartBase,
++    uartSize = WumingVastAddressMap.uartSize,
++    timeBase = WumingVastAddressMap.timeBase,
++    timeSize = WumingVastAddressMap.timeSize,
++    powerBase = WumingVastAddressMap.powerBase,
++    powerSize = WumingVastAddressMap.powerSize,
 +    bootromBase = WumingVastAddressMap.bootROMBase,
 +    bootromSize = WumingVastAddressMap.bootROMSize,
 +    paRamBase = WumingVastAddressMap.paRamBase,

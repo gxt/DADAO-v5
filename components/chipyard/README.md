@@ -30,28 +30,60 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   - **`m19-chipyard-004` 的 8 KiB 布局**（`spec/Kaiwu §6.2`）：power `0x0000–0x07FF`（本镜像 292 B）、hmon 源 `0x0800–0x13FF`（44 B/对齐 48 B）、保留 `0x1400–0x1EFF`、image index table `0x1F00`（`offset = 0x800`、`size = 0x30`、`flags = 0x3`）、保留尾 `0x1F30–0x1FFF`；power 跳 `ENTRY = 0xffff_ff00_2000`。`VERSION`/`MAILBOX` 放核握手**未实现**（`MAILBOX` magic 仍 `[OPEN]`，`spec/Kaiwu §6.2.1`）。`tools/testcases/arch/build_tiny_bootrom.py` 与 `tests/ee-tiny/cfx_power_tiny.S` 仍编码旧 64 KiB 布局（迁移归 testcases，见 `m19-chipyard-004` 任务书「待裁定」），故本版 hex 由本任务证据脚本从同一 `tests/ee-tiny` 固件源 + `spec/Kaiwu §6.2` 常量打包；该链迁完后应以新构建器的 `--hex-out` 重出并对账（字节应相同）。
   - **改 hex 后必须删 `.classpath_cache/chipyard.jar`**：仿真器只把 Scala/Verilog 源当依赖，资源变更不会让缓存 jar 失效 ⇒ 不删就会拿旧固件重新 elaborate（假绿）。
 - **实测**：`WumingTile` 的 elaboration 行打印协商值，`Generated Address Map` 打印全图（`m19-chipyard-004` 后 Tiny 行：`ffffffff0000-ffffffff2000 R X rom`、`ffffff000000-ffffff040000` 与 `fff00000000-fff000002000` 两段 `memory`）。
-- **`+loadmem` 窗口**：`WumingLoadMem` 的 `MEM_SIZE` = 256 KiB、`ENTRY` = `0xffff_ff00_2000`（`e_entry` 不等即装载错误）；`image_window` = 128 KiB，从 entry 起算 `[0xffff_ff00_2000, 0xffff_ff02_2000)`（SRAM 偏移 `0x2000–0x21FFF`，`spec/Kaiwu §6.2.1`）；`+loadmem` 的 `PT_LOAD` 只允许落在整段可写窗口 `[0xffff_ff00_0000, 0xffff_ff04_0000)`。
+- **`+loadmem` 契约（`m20-chipyard-004` 起为窗口表）**：`WumingLoadMem` 收到
+  `windows = [(SRAM base, 256 KiB, entry 0xffff_ff00_2000)]` 与
+  `readOnly = [BootROM, hmon SRAM]`。`e_entry` 必须恰等于窗口的固定入口；每条
+  `PT_LOAD` 必须整段落在**一个**可装载窗口（Tiny 即整段 256 KiB SRAM）内，且不得与任何
+  read-only 窗口重叠；`image_window` = 128 KiB，从 entry 起算
+  `[0xffff_ff00_2000, 0xffff_ff02_2000)`（`spec/Kaiwu §6.2.1`）。
 
-## Kaiwu-Vast 的 4 MiB BootROM（`m16-chipyard-025`）
+## Kaiwu-Vast 地址图重定（`m20-chipyard-004`，几何 `m20-spec-003`）
 
-- **几何**：`WumingVastAddressMap` 按 `spec/Kaiwu §3` 用 `0xffff_ffc0_0000` / `0x40_0000`，
-  复位向量 `base + size − 64 KiB = 0xffff_ffff_0000`（镜像偏移 `0x3f_0000`）；
-  `WumingTinyAddressMap` 在 `m19-chipyard-004` 起是 `0xffff_ffff_0000` / 8 KiB（Vast 仍 4 MiB）。
-- **镜像**：`build_step5_bootrom.py --hex-out` 产 `bootrom.vast.hex`（稀疏文本：偏移 0
-  索引表 + hmon/smon ELF，末 64 KiB power flat 段）；`build.sbt` 的
-  `resourceGenerators` 解码为 `/dadao/bootrom/bootrom.vast.img`（Tiny 的 8 KiB hex
-  同表处理，`m19-chipyard-004` 起解码尺寸 8 KiB）。RTL 的 `make build-bootrom` 另用
-  `POWER_RTL_BODY=1` 汇编 power 段：
-  同一份 `tests/ee-vast/power_vast.S` 额外把 smon ELF 装入 `0x0bff_0000_0000`，并把
-  hmon 保存-跳转槽 `HMON_BASE+0xC18` 指向 `+loadmem` 的 `0xffffff010100`，于是共享的
-  Tiny hmon handler 直接回到测试本体；QEMU/gem5 的 `POWER_RTL_BODY=0` power 字节不变。
-- **稀疏 ROM**：上游 `TLROM` 会把 4 MiB 内容展开成 `wire [524287:0][63:0]`，Verilator
-  模型生成不可接受（实测 5 h+ 未完成）。`dadao-wuming` 的 `SparseTLROM` 保留 4 MiB
-  TileLink 地址范围，只把非零区段做成小 `Vec`（本镜像约 22 KiB），零间隙返回 0
-  （与整镜像逐字节等价）；`System.scala` 仅对 `bootrom.vast` 资源走该路径。
-- **回归面**：`m19-chipyard-004` 前 Tiny 配置与 64 KiB 镜像不变（该任务只改 Tiny 几何与镜像；Vast 的 `sramSize`/`hmonSize`/`appEntry` 显式固定，数值不变）；Vast 的 RTL 探针（hart/ptw/power）仍从
-  `0xffff_ffff_0000` 启动、hmon/smon 由索引表装入各自 SRAM、测试体经 `+loadmem`
-  进入。`arch-power-001` 的 `space0_start/size` 回到规范值，DIV-12 已删。
+- **几何**：`WumingVastAddressMap` 全部显式拼出、不继承 Tiny——PA RAM `[0, 1 GiB)`；
+  BootROM **64 KiB** `0xffff_ffff_0000`（复位向量 = 起始 = base，镜像偏移 0）；
+  10 个核内 SRAM（基址 `(cfxha << 42) | 0x3ff_0000_0000`）：umon/smon/hmon 各 64 KiB，
+  ptw/cache/hart/pmem/uart/time/power 各 8 KiB（见 `WumingVastAddressMap` 常量表）。
+  **删除**了模型遗留的 8 MiB `kaiwu-vast-sram` 回归窗口与 `appEntry = 0xffffff010100`。
+- **`BankedScratchpadKey`**：10 个 SRAM + PA RAM（`kaiwu-vast-pa-ram`）共 11 个 TL 从端口，
+  全部 `dtsEnabled = false`（与旧 hmon/smon/pmem 口径一致；机器内存由测试侧运行布局描述，
+  DTS 不再有 `memory` 节点）。
+- **`+loadmem` 多窗口多入口**：`WumingLoadMemParams(windows, readOnly, paBase, paSize)`，
+  `LoadWindow(base, size, entry)` 每个窗口带自己的固定入口。
+  Vast 实参 = `windows [(umon, umon+0x2000), (smon, smon+0x2000), (hmon, hmon+0x2000)]`
+  （64 KiB mode SRAM 入口 `base + 0x2000`，`spec/Kaiwu §6.1` mode 布局）、
+  `readOnly [BootROM, ptw, cache, hart, pmem, uart, time, power]`、PA `(0, 1 GiB)`。
+  `parse_elf` 规则：`e_entry` 必须等于某个 `LoadWindow.entry`（报错列出全部允许入口，**不含
+  机型名**）；每条 `PT_LOAD` 整段落在**一个**窗口或 PA RAM（禁跨窗口）；不得与任何
+  read-only 窗口重叠；elaboration 期 `require` 校验窗口非空/入口互异/两两不重叠/
+  read-only 与可装载窗口及 PA 不重叠。窗口表按定长展平（`N_LOAD` + 4×`{base,size,entry}`、
+  `N_RO` + 8×`{base,size}`）传给 DPI-C，Verilator 合法、无默认窗口。
+- **核内窗口判定**（`WumingCore` 的 CFXMEM 检查）：Tiny = 主 SRAM + hmon + BootROM；
+  Vast = 10 个 SRAM + BootROM（`addr[47:42] != 0` 路径），PA RAM 只经 walker。
+  **semihosting 读取窗口**取可装载窗口的包围区间（三 mode SRAM）；实际能否访问仍由
+  TileLink 图判定。**延后**：`WumingSemi` 仍单窗口（包围区间 `[0x03ff_0000_0000,
+  0x0fff_0001_0000)`），未按三 mode SRAM 拆多窗口 DPI，待 spec 装载语义定稿。
+- **BootROM 镜像 64 KiB**：power flat 段在偏移 0（复位向量），hmon ELF `0x2800`、
+  smon ELF（紧随其后，16 B 对齐）、image index table 固定在 `0xE000`（沿用 Tiny 的
+  64 KiB 布局规则，Vast 的 `spec/Kaiwu §6.1` 定稿后按 spec 复核）。`build.sbt` 的
+  `resourceGenerators` 解码尺寸 `4 * 1024 * 1024 → 64 * 1024`；RTL 的 power 变体
+  （`POWER_RTL_BODY=1`）额外装 smon，并把 hmon 保存-跳转槽 `HMON_BASE+0xC18` 指回
+  `trap+4`、由 power 跳到 **hmon mode SRAM 入口 `0x0fff_0000_2000`**（原
+  `0xffffff010100` 已删）。固件源（`tests/ee-vast`/`tests/ee-tiny`）与
+  `build_step5_bootrom.py` 的迁移不在本件：本版 hex 由任务证据脚本从同一固件源 +
+  新常量打包（表基址 `0xE000`、跳转目标 `0x0fff_0000_2000` 两处为临时 overlay），
+  迁完后应以新构建器 `--hex-out` 重出并对账。
+- **稀疏 ROM**：上游 `TLROM` 会把整窗内容展开成 packed 信号；`DadaoSparseBootROM` 保留
+  完整 TileLink 地址范围、只物化非零区段（64 KiB 镜像约 15k 词），零间隙返回 0（与整镜像
+  逐字节等价）；`System.scala` 仅对 `bootrom.vast` 资源走该路径。
+- **回归面**：Tiny 的几何/镜像/入口不变，`+loadmem` 改为同一窗口表的单窗口实参（探测跑通
+  并 `SYS_EXIT(0)`）；Vast 的 RTL 启动链从 `0xffff_ffff_0000` 起、按索引表把 hmon/smon
+  装入各自 SRAM，测试体经 `+loadmem` 落 hmon mode SRAM `+0x2000`。
+
+## Kaiwu-Vast 的 4 MiB BootROM（`m16-chipyard-025`，历史）
+
+- 4 MiB 窗口（`0xffff_ffc0_0000`）与「复位在末 64 KiB 起点」已被 `m20-chipyard-004`
+  按 `m20-spec-003` 取代（64 KiB @ `0xffff_ffff_0000`，复位 = 起始）。`SparseTLROM`
+  的稀疏实现与 `System.scala` 的资源路由沿用。
 
 ## cfx_time 的寄存器面（`m16-chipyard-023`）
 
@@ -132,7 +164,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 ## 启动与 `+loadmem`（`m12-chipyard-003`）
 
 - **启动约定 = 固定入口**：Tiny BootROM 是静态平铺 trampoline（`tests/shared/bootrom/bootrom.S`：装 SP、装应用入口、`jump`），入口取 `machine-tiny.inc` 的 `ENTRY = 0xffff_ff01_0100`。**不用 ELF `e_entry`**：ROM 里没有 ELF 解析器/image index table/DTB，无法在运行时得知 `e_entry`；固定入口与 `QEMU kaiwu-tiny` 的 raw-kernel 约定（`kernel_base + kernel_reserved`）同源，应用链接脚本（`tests/shared/bootrom/tiny_smoke.lds`）用同一常量。
-- **`+loadmem=<elf>` 窗口**：ELF 的 `PT_LOAD` 必须落在 SRAM 窗口 `0xffff_ff00_0000` + 8 MiB（`WumingTinyAddressMap.sramBase/sramSize`，**无默认值**，未配置即 elaboration 报错）；`p_memsz - p_filesz` 尾部零填（`contract-elf §5/§6`）。
+- **`+loadmem=<elf>` 窗口**：`m20-chipyard-004` 起为**窗口表**（`WumingCoreParams.loadWindows/loadReadOnly`，**无默认值**，未配置即 elaboration 报错）：Tiny = 主 SRAM `0xffff_ff00_0000` + 256 KiB，固定入口 `0xffff_ff00_2000`，read-only = BootROM + hmon SRAM；`e_entry` 不等入口、`PT_LOAD` 跨窗口/落 read-only 均为装载错误；`p_memsz - p_filesz` 尾部零填（`contract-elf §5/§6`）。
 - **实现方式 = tile 内 TL 主端口上的加载器**（`WumingLoadMem`）：解析 ELF64 大端 `PT_LOAD`，把每个 8 字节字作为 TileLink 请求写到与核相同的端口（不足 8 字节的字用 `PutPartial` 掩码），随后**逐字回读比对**；只有回读全等才拉高 `initDone` 释放核（`WumingCoreStub.bootEnable`）。装载/回读失败打印 `[WumingLoadMem] ERROR:` 并以非零退出（load-stage error 语义）。
 - **为什么不用 stock `SimDRAM`**：① 当前 Tiny 设计**没有 `SimDRAM` 实例**——主存是 `BankedScratchpadKey → ScratchpadBank → TLRAM`（on-chip TL slave，不经 AXI），`ExtMem`/`ExtTLMem = None` 时 `WithBlackBoxSimMem` 无 AXI4 端口可绑；`+loadmem` 的写入目标是 SimDRAM 的 **host mmap backing**（`SimDRAM.cc` 的 `loadmem_memif`），写不到 SRAM。② fesvr 的 `load_elf` 在未开 `RISCV_ENABLE_DUAL_ENDIAN` 的构建里直接拒绝大端 ELF（本工具链 `config.h` 为 `#undef`，DADAO ELF 是 `ELFDATA2MSB`）；即便开启，`SimDRAM.cc` 的 `loadmem_memif_t::get_target_endianness()` 仍返回 little、dual-endian 分支仍 throw。故加载器自带 ELF 解析并用**绝对** `p_paddr`（无 `mem_base` 减法）。子模块补丁能力已由 `m12-infra-003` 补齐（见上「testchipip 子模块补丁」），该缺口不再挡路——Tiny 不用 stock `SimDRAM` 的**结构性理由仍是①**（无 `SimDRAM` 实例、`+loadmem` 只写 host backing）。
 - **可观测出口**：Tiny 无 cfx/semihosting（属 `m12-chipyard-004`），最小程序 `tests/shared/bootrom/tiny_smoke.S` 以**未定义指令**收尾 ⇒ `WumingCoreStub` halt → `reportCease`。chipyard 默认不把 tile cease 接到 TestDriver，故 `WithWumingCeaseSuccess` 把 `HasTileNotificationSinks.tileCeaseSinkNode` 暴露成 `SuccessPort`，由 `WithTraceGenSuccess` 驱动 `chiptopSuccess` ⇒ TestDriver `$stop`（`$finish`，rc=0）；`+max-cycles` 仅作有界兜底。程序内的 SRAM 写/读回与每条取指/执行都经 `printf` 打印（需 `+verbose`）。
@@ -329,8 +361,8 @@ make check-patch-tree
 - **形态**：新增 `WumingPtw.scala`（`WumingTile` 里每核一份，**只有 `useVM` 的机器实例化**）。走查器**借用核的数据端口**：核在 `sXlate` 里停住时数据口空闲，因此没有第三条 TileLink 客户端，也不需要地址图协商新端口。L1/L2 各一次 8 字节 `Get`；A/D 只用一次整拍 `Put`（原子 OR 后的 PTE）。
 - **A/D（本地 + 回写）**：每个访问侧一个直通槽（I/D 各一），槽里保存整条叶子 PTE。填充时 `A_local = PTE.A`、`D_local = PTE.D`、挂起位清零（**填充不产生回写**）；访问（命中与触发填充同样）在 `A_local = 0` 时置本地 A 与挂起位，store 另置 D。挂起位只在 **clean / flush / 槽替换**时以原子 OR 回写内存，`invalid` 不回写；回写被总线拒绝 ⇒ `CFXMEM [56] ADWBFAIL`，`cause_info` = **PTE 物理地址**，条目与挂起位保留。`cfx_ptw_tlb_control` 的编码校验在核里（scope=`11` 或 `range`+`size=0` ⇒ `CFXREG`，`TLB-24`），`none` 无条件 no-op（`TLB-22`）；命令在写指令上同步完成（`TLB-37`）。
 - **范围**：本任务只做到「走查 + 一个直通槽」，**不是** `008` 规定的 2×8 + 4 超页 I/D 表；每次访存仍是一次真实的两级走查（命中槽时省略），`008` 直接替换槽的组织。Vast 上**不发射投机预取**（投机取指不应触发走查），逐拍需求取指。
-- **地址图（Vast 物理半边）**：PA RAM `[0, 2 GiB)` 作为 **TileLink 从端口**挂在 MBUS（`BankedScratchpad`，`kaiwu-vast-pa-ram`）——不走 AXI4/`SimDRAM`：本机没有宿主 DRAM 装载路径（镜像由 tile 自己的装载器流入，fesvr 的 `load_elf` 也拒绝非 RISC-V ELF）。为把 `[0, 2 GiB)` 腾出来，RISC-V 的 CLINT/PLIC、inclusive LLC（换 `WithBroadcastManager`）、debug 模块、bus error device、UART、boot-addr 寄存器、PRCI/clock-gater、tile-reset 控制全部移出该窗口或按 profile 去掉（DADAO 核从不访问它们，只有自己的窗口能到总线）。**Tiny 的地址图一字未改**（同一份 `DadaoConfigs.scala` 里另立 `WithDadaoVastAddressMap`）。
-- **装载器**：`+loadmem=` 的 PT_LOAD 现在可落两个窗口（核内 SRAM 与 PA RAM），页表/映射目标因此能在核启动前由宿主装入；另有 `+wuming_loadmem=` 优先别名（给「`+loadmem` 同时会喂 stock SimDRAM」的机器用）。
+- **地址图（Vast 物理半边）**：PA RAM `[0, 1 GiB)` 作为 **TileLink 从端口**挂在 MBUS（`BankedScratchpad`，`kaiwu-vast-pa-ram`）——不走 AXI4/`SimDRAM`：本机没有宿主 DRAM 装载路径（镜像由 tile 自己的装载器流入，fesvr 的 `load_elf` 也拒绝非 RISC-V ELF）。为把 `[0, 1 GiB)` 腾出来，RISC-V 的 CLINT/PLIC、inclusive LLC（换 `WithBroadcastManager`）、debug 模块、bus error device、UART、boot-addr 寄存器、PRCI/clock-gater、tile-reset 控制全部移出该窗口或按 profile 去掉（DADAO 核从不访问它们，只有自己的窗口能到总线）。**Tiny 的地址图一字未改**（同一份 `DadaoConfigs.scala` 里另立 `WithDadaoVastAddressMap`）。
+- **装载器**：`+loadmem=` 的 PT_LOAD 落在**可装载窗口表**中的某一个窗口（Tiny 主 SRAM；Vast 的 umon/smon/hmon mode SRAM）或 PA RAM，页表/映射目标因此能在核启动前由宿主装入；另有 `+wuming_loadmem=` 优先别名（给「`+loadmem` 同时会喂 stock SimDRAM」的机器用）。
 - **验证**：`tests/arch/ptw/ptw_walk.S`（+ `ptw_walk.lds`；`m16-chipyard-018` 由 `tools/chipyard/ptw/` 迁入）把 L1/L2/超页/故障表放在 PA 的固定地址，`gen_ptw_walk_tables.py` 是**几何与期望 PTE 值的单一真源**，`check_ptw_walk.py` 现场从 `contract-see §6.1.1` / `ADR-0056` 解析位号并与 `spec/DADAO-12 §3.6` 互校（`--self-test` 19 条可达 FAIL）。判据：31 条 8 字节记录逐位相等 + 同一 PTE 上**恰好两次** A/D 回写（clean 各一次，值 A=1/D=0 与 A=1/D=1）。实测（同一 ELF）：走查 `VA = PA + 2 TiB` 普通页、512 MiB 超页两片段、经翻译取指；故障 `DGPTRAP`/`DSPTRAP`/`DSPFTRAP`/`DGPFTRAP`、`NHPERM`/`NWPERM`/`NXPERM`、`CFXREG` 逐条与 spec 一致。**`ADWBFAIL` 机器级不可达**（本机 PA RAM 全可写，`contract-tlb §11` ⑦），由实现层注入覆盖：强制回写失败 ⇒ 报 `CFXMEM [56]` 且 `cause_info` = PTE PA；同一注入再加「静默丢弃」⇒ 判据红。
 - **Tiny 零增益**：`WumingPtw` 只在 `useVM` 时实例化，Tiny 的 FIRRTL 里 `WumingPtw` 出现 **0** 次；首册 38 个镜像在改前/改后 Tiny 二进制上**逐字节相同**。
 

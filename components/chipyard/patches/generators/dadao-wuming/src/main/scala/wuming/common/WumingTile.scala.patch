@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
 new file mode 100644
-index 0000000..d02c660
+index 0000000..70526d6
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
-@@ -0,0 +1,212 @@
+@@ -0,0 +1,203 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile skeleton (m12-chipyard-001).
@@ -84,51 +84,42 @@ index 0000000..d02c660
 +        sourceId = IdRange(0, 1),
 +        requestFifo = true)))))) else None
 +
-+  // ---- the +loadmem= boot loader (m12-003) ------------------------------
++  // ---- the +loadmem= boot loader (m12-003; window table m20-chipyard-004) --
 +  // It shares the tile's TileLink master port with the core: a tile-local TLXbar
 +  // merges the two clients, so the loader's writes and readback run over the
 +  // same bus path the core uses.  The core is only released once the loader has
-+  // written and byte-verified the SRAM image (`bootEnable`).  Base and size come
-+  // from the machine address map (no default) — see `WumingLoadMem`.
-+  private val loadMemBase = wumingTileParams.wumingParams.loadMemBase.getOrElse(
-+    throw new IllegalArgumentException(
-+      "WumingTile: loadMemBase must be configured from the machine address map"))
-+  private val loadMemSize = wumingTileParams.wumingParams.loadMemSize.getOrElse(
-+    throw new IllegalArgumentException(
-+      "WumingTile: loadMemSize must be configured from the machine address map"))
-+  // m12-007: the loader also enforces the Tiny application-load contract
-+  // (`spec/Kaiwu §6`): the fixed entry, and "no PT_LOAD into the BootROM
-+  // or the hmon SRAM" (the former would overwrite the firmware, the latter
-+  // would preset hmon).  Both windows and the entry come from the address map.
++  // written and byte-verified the image (`bootEnable`).  The window table and
++  // its read-only complement come from the machine address map (no default) —
++  // see `WumingLoadMemParams`.
 +  private def required[A](opt: Option[A], what: String): A = opt.getOrElse(
 +    throw new IllegalArgumentException(
 +      s"WumingTile: $what must be configured from the machine address map"))
-+  private val loadMemEntry = required(wumingTileParams.wumingParams.loadMemEntry, "loadMemEntry")
-+  private val hmonBase = required(wumingTileParams.wumingParams.hmonBase, "hmonBase")
-+  private val hmonSize = required(wumingTileParams.wumingParams.hmonSize, "hmonSize")
-+  private val bootromBase = required(wumingTileParams.wumingParams.bootromBase, "bootromBase")
-+  private val bootromSize = required(wumingTileParams.wumingParams.bootromSize, "bootromSize")
++  private val wumingParams = wumingTileParams.wumingParams
++  private val loadWindows = required(wumingParams.loadWindows, "loadWindows")
++  private val loadReadOnly = required(wumingParams.loadReadOnly, "loadReadOnly")
 +  // m16-chipyard-007: the physical-memory window a translating machine loads
 +  // page tables and mapping targets into (`spec/Kaiwu §1.1` PA RAM); zero on a
 +  // machine without one.
-+  private val paBase = wumingTileParams.wumingParams.paRamBase.getOrElse(BigInt(0))
-+  private val paSize = wumingTileParams.wumingParams.paRamSize.getOrElse(BigInt(0))
++  private val paBase = wumingParams.paRamBase.getOrElse(BigInt(0))
++  private val paSize = wumingParams.paRamSize.getOrElse(BigInt(0))
 +  val loadMem: WumingLoadMem = LazyModule(new WumingLoadMem(WumingLoadMemParams(
-+    base = loadMemBase,
-+    size = loadMemSize,
-+    entry = loadMemEntry,
-+    bootromBase = bootromBase,
-+    bootromSize = bootromSize,
-+    hmonBase = hmonBase,
-+    hmonSize = hmonSize,
++    windows = loadWindows,
++    readOnly = loadReadOnly,
 +    paBase = paBase,
 +    paSize = paSize)))
 +
 +  // m12-004: the semihosting responder is a host model (DPI) that reads guest
 +  // memory over its own TL client port.  It shares the tile's port xbar with
 +  // the core and the loader; the core only sees request/response wires.
++  //
++  // m20-chipyard-004: with one window per run mode (umon/smon/hmon) the
++  // responder keeps a single window, the bounding span of the loadable
++  // windows; the TileLink map remains the authority on which addresses are
++  // actually backed.  On Kaiwu-Tiny the span is exactly the main SRAM.
++  private val semiBase = loadWindows.map(_.base).min
++  private val semiEnd = loadWindows.map(w => w.base + w.size).max
 +  val semi: WumingSemi = LazyModule(new WumingSemi(
-+    WumingSemiParams(loadMemBase, loadMemSize)))
++    WumingSemiParams(semiBase, semiEnd - semiBase)))
 +
 +  private val portXbar = TLXbar()
 +  portXbar := fetchMasterNode

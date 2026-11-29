@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..3cde982
+index 0000000..04ded11
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,2593 @@
+@@ -0,0 +1,2601 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -704,8 +704,9 @@ index 0000000..3cde982
 +  val memAlignFail = (memAddrNow & memAlignMask) =/= 0.U
 +  val memEndNow = memAddrNow + (memCountNow << d.memWidth) - 1.U
 +
-+  // m12-008: the *architectural* backing test is the Tiny three-segment window
-+  // (spec/Kaiwu §1.1 + the hmon ruling), not `manager.supportsXxx` alone:
++  // m12-008: the *architectural* backing test is the machine's core-internal
++  // window table (`spec/Kaiwu §1.1`; m20-chipyard-004 lists every window the
++  // profile implements), not `manager.supportsXxx` alone:
 +  // the chipyard SoC also maps a debug controller at address 0 and other
 +  // peripherals that the DADAO address map does not have, so trusting the
 +  // negotiated map would silently turn an unmapped access into a bus access
@@ -713,41 +714,48 @@ index 0000000..3cde982
 +  private def requiredValue[A](opt: Option[A], what: String): A = opt.getOrElse(
 +    throw new IllegalArgumentException(
 +      s"WumingCore: $what must be configured from the machine address map"))
-+  private val sramBaseValue = requiredValue(params.loadMemBase, "loadMemBase")
-+  private val sramSizeValue = requiredValue(params.loadMemSize, "loadMemSize")
 +  private val hmonBaseValue = requiredValue(params.hmonBase, "hmonBase")
 +  private val hmonSizeValue = requiredValue(params.hmonSize, "hmonSize")
-+  // m16-chipyard-019: cfx_smon's 64 KiB SRAM is a fourth architectural window
-+  // on a translating machine (`contract-see §3`); Tiny has no smon.
-+  private val smonBaseValue =
-+    if (params.useVM) requiredValue(params.smonBase, "smonBase") else BigInt(0)
-+  private val smonSizeValue =
-+    if (params.useVM) requiredValue(params.smonSize, "smonSize") else BigInt(0)
-+  // m16-chipyard-022: cfx_pmem's 64 KiB SRAM is the second Vast-only
-+  // core-internal window (`spec/Kaiwu §1.1`: 0x83ff_0000_0000).
-+  private val pmemBaseValue =
-+    if (params.useVM) requiredValue(params.pmemBase, "pmemBase") else BigInt(0)
-+  private val pmemSizeValue =
-+    if (params.useVM) requiredValue(params.pmemSize, "pmemSize") else BigInt(0)
 +  private val bootromBaseValue = requiredValue(params.bootromBase, "bootromBase")
 +  private val bootromSizeValue = requiredValue(params.bootromSize, "bootromSize")
++  // m20-chipyard-004 (`m20-spec-003` geometry): every implemented cfx owns a
++  // core-internal SRAM, and every loadable window (Tiny's main SRAM, Vast's
++  // umon/smon/hmon mode SRAMs) is a real window too.  All of them must pass the
++  // architectural window test below; the per-cfx split exists only on Vast.
++  private val loadWindowValues = requiredValue(params.loadWindows, "loadWindows")
++    .map(w => (w.base, w.size))
++  private val vastSramValues: Seq[(BigInt, BigInt)] =
++    if (params.useVM) Seq(
++      ("smon", params.smonBase, params.smonSize),
++      ("umon", params.umonBase, params.umonSize),
++      ("ptw", params.ptwBase, params.ptwSize),
++      ("cache", params.cacheBase, params.cacheSize),
++      ("hart", params.hartBase, params.hartSize),
++      ("pmem", params.pmemBase, params.pmemSize),
++      ("uart", params.uartBase, params.uartSize),
++      ("time", params.timeBase, params.timeSize),
++      ("power", params.powerBase, params.powerSize)
++    ).map { case (name, base, size) =>
++      (requiredValue(base, name + "Base"), requiredValue(size, name + "Size"))
++    }
++    else Seq.empty
++  private val specWindows: Seq[(BigInt, BigInt)] =
++    (loadWindowValues ++ vastSramValues :+ (bootromBaseValue, bootromSizeValue) :+
++      (hmonBaseValue, hmonSizeValue))
 +  private def inWindow(x: UInt, base: BigInt, size: BigInt): Bool = {
 +    val lower = base.U(64.W)
 +    val upper = (base + size).U(64.W)
 +    x >= lower && x < upper
 +  }
 +  private def inSpecWindow(x: UInt): Bool =
-+    inWindow(x, sramBaseValue, sramSizeValue) ||
-+      inWindow(x, hmonBaseValue, hmonSizeValue) ||
-+      (if (params.useVM) inWindow(x, smonBaseValue, smonSizeValue) else false.B) ||
-+      (if (params.useVM) inWindow(x, pmemBaseValue, pmemSizeValue) else false.B) ||
-+      inWindow(x, bootromBaseValue, bootromSizeValue)
++    specWindows.map { case (base, size) => inWindow(x, base, size) }
++      .reduceLeft(_ || _)
 +
 +  // m16-chipyard-006: address routing (`contract-tlb` §10 TLB-40…TLB-43).
 +  //
 +  //   addr[47:42] ≠ 0 → cfx core-internal space: `DADAO-12` §2.1 — never
-+  //                     translated, so only the three-window test applies (the
-+  //                     Tiny rule, kept verbatim);
++  //                     translated, so only the core-internal window test
++  //                     applies (`specWindows`);
 +  //   addr[47:42] = 0 → the memory window: with `ptw_enable = 0` the access is
 +  //                     `CFXMEM` and never reaches memory (TLB-41; the window is
 +  //                     *not* a pass-through to physical memory), with

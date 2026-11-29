@@ -1,38 +1,62 @@
 diff --git a/generators/dadao-wuming/src/main/resources/wuming/vsrc/WumingLoadMem.v b/generators/dadao-wuming/src/main/resources/wuming/vsrc/WumingLoadMem.v
 new file mode 100644
-index 0000000..d6c699f
+index 0000000..57873ce
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/resources/wuming/vsrc/WumingLoadMem.v
-@@ -0,0 +1,116 @@
-+// WumingLoadMem.v — host-side `+loadmem=<elf>` initialiser for Kaiwu-Tiny
-+// (m12-chipyard-003).
+@@ -0,0 +1,175 @@
++// WumingLoadMem.v — host-side `+loadmem=<elf>` initialiser for the DADAO
++// machines (m12-chipyard-003; window table since m20-chipyard-004).
 +//
 +// Behaviour: on the first clock after reset the DPI model parses `+loadmem=`
-+// and validates every PT_LOAD against [MEM_BASE, MEM_BASE+MEM_SIZE), then this
-+// module streams the image into the chip's TileLink master port: one 8-byte
-+// word per request (writes first, then a byte-exact readback pass).  `done`
-+// stays low until every word has been written and read back; the tile holds
-+// the core in reset until then.  Without `+loadmem=` the model has zero
-+// operations and `done` is raised immediately.
++// and validates the ELF against the machine's load contract (a table of
++// loadable windows, each with its own fixed entry, plus the read-only windows
++// it must never write), then this module streams the image into the chip's
++// TileLink master port: one 8-byte word per request (writes first, then a
++// byte-exact readback pass).  `done` stays low until every word has been
++// written and read back; the tile holds the core in reset until then.  Without
++// `+loadmem=` the model has zero operations and `done` is raised immediately.
 +//
 +// Addresses are absolute ELF p_paddr values: the model applies no base
-+// subtraction (`MEM_BASE` is only the validation window).  `MEM_BASE` is an
-+// explicit, sized 64-bit parameter — see WumingLoadMem.scala for why chipyard's
-+// stock SimDRAM path cannot be used on this machine (no SimDRAM instance:
-+// `+loadmem` writes its host mmap backing, not the SRAM; plus the fesvr
-+// big-endian / testchipip submodule constraints).
++// subtraction (the windows are only the validation ranges).  The table is
++// flattened into fixed-size scalar parameters because a DPI-C call cannot pass
++// open arrays under Verilator: `N_LOAD`/`N_RO` are the live counts and the
++// unused slots of `LOAD*`/`RO*` are zero (see WumingLoadMem.scala).
 +
 +module WumingLoadMemBlackBox #(
-+    parameter [63:0] MEM_BASE = 64'h0,
-+    parameter [63:0] MEM_SIZE = 64'h0,
-+    // m12-007: Tiny application-load contract (spec/Kaiwu §6).
-+    parameter [63:0] ENTRY = 64'h0,
-+    parameter [63:0] BOOTROM_BASE = 64'h0,
-+    parameter [63:0] BOOTROM_SIZE = 64'h0,
-+    parameter [63:0] HMON_BASE = 64'h0,
-+    parameter [63:0] HMON_SIZE = 64'h0,
-+    // m16-chipyard-007: the physical-memory window of a translating machine
-+    // (PA RAM).  Zero when the machine has none.
++    // Loadable windows: base/size plus the fixed entry of that window.
++    parameter integer N_LOAD = 0,
++    parameter [63:0] LOAD0_BASE = 64'h0,
++    parameter [63:0] LOAD0_SIZE = 64'h0,
++    parameter [63:0] LOAD0_ENTRY = 64'h0,
++    parameter [63:0] LOAD1_BASE = 64'h0,
++    parameter [63:0] LOAD1_SIZE = 64'h0,
++    parameter [63:0] LOAD1_ENTRY = 64'h0,
++    parameter [63:0] LOAD2_BASE = 64'h0,
++    parameter [63:0] LOAD2_SIZE = 64'h0,
++    parameter [63:0] LOAD2_ENTRY = 64'h0,
++    parameter [63:0] LOAD3_BASE = 64'h0,
++    parameter [63:0] LOAD3_SIZE = 64'h0,
++    parameter [63:0] LOAD3_ENTRY = 64'h0,
++    // Windows the host loader must never write (BootROM, cfx SRAMs).
++    parameter integer N_RO = 0,
++    parameter [63:0] RO0_BASE = 64'h0,
++    parameter [63:0] RO0_SIZE = 64'h0,
++    parameter [63:0] RO1_BASE = 64'h0,
++    parameter [63:0] RO1_SIZE = 64'h0,
++    parameter [63:0] RO2_BASE = 64'h0,
++    parameter [63:0] RO2_SIZE = 64'h0,
++    parameter [63:0] RO3_BASE = 64'h0,
++    parameter [63:0] RO3_SIZE = 64'h0,
++    parameter [63:0] RO4_BASE = 64'h0,
++    parameter [63:0] RO4_SIZE = 64'h0,
++    parameter [63:0] RO5_BASE = 64'h0,
++    parameter [63:0] RO5_SIZE = 64'h0,
++    parameter [63:0] RO6_BASE = 64'h0,
++    parameter [63:0] RO6_SIZE = 64'h0,
++    parameter [63:0] RO7_BASE = 64'h0,
++    parameter [63:0] RO7_SIZE = 64'h0,
++    // Physical-memory window of a translating machine (PA RAM).  Zero when the
++    // machine has none; no fixed entry.
 +    parameter [63:0] PA_BASE = 64'h0,
 +    parameter [63:0] PA_SIZE = 64'h0
 +)(
@@ -49,13 +73,36 @@ index 0000000..d6c699f
 +);
 +
 +    import "DPI-C" function void wuming_loadmem_init(
-+        input longint base,
-+        input longint size,
-+        input longint entry,
-+        input longint bootrom_base,
-+        input longint bootrom_size,
-+        input longint hmon_base,
-+        input longint hmon_size,
++        input int n_load,
++        input longint load0_base,
++        input longint load0_size,
++        input longint load0_entry,
++        input longint load1_base,
++        input longint load1_size,
++        input longint load1_entry,
++        input longint load2_base,
++        input longint load2_size,
++        input longint load2_entry,
++        input longint load3_base,
++        input longint load3_size,
++        input longint load3_entry,
++        input int n_ro,
++        input longint ro0_base,
++        input longint ro0_size,
++        input longint ro1_base,
++        input longint ro1_size,
++        input longint ro2_base,
++        input longint ro2_size,
++        input longint ro3_base,
++        input longint ro3_size,
++        input longint ro4_base,
++        input longint ro4_size,
++        input longint ro5_base,
++        input longint ro5_size,
++        input longint ro6_base,
++        input longint ro6_size,
++        input longint ro7_base,
++        input longint ro7_size,
 +        input longint pa_base,
 +        input longint pa_size
 +    );
@@ -83,8 +130,20 @@ index 0000000..d6c699f
 +            mask     <= 8'd0;
 +            done     <= 1'b0;
 +        end else if (!started) begin
-+            wuming_loadmem_init(MEM_BASE, MEM_SIZE, ENTRY,
-+                                BOOTROM_BASE, BOOTROM_SIZE, HMON_BASE, HMON_SIZE,
++            wuming_loadmem_init(N_LOAD,
++                                LOAD0_BASE, LOAD0_SIZE, LOAD0_ENTRY,
++                                LOAD1_BASE, LOAD1_SIZE, LOAD1_ENTRY,
++                                LOAD2_BASE, LOAD2_SIZE, LOAD2_ENTRY,
++                                LOAD3_BASE, LOAD3_SIZE, LOAD3_ENTRY,
++                                N_RO,
++                                RO0_BASE, RO0_SIZE,
++                                RO1_BASE, RO1_SIZE,
++                                RO2_BASE, RO2_SIZE,
++                                RO3_BASE, RO3_SIZE,
++                                RO4_BASE, RO4_SIZE,
++                                RO5_BASE, RO5_SIZE,
++                                RO6_BASE, RO6_SIZE,
++                                RO7_BASE, RO7_SIZE,
 +                                PA_BASE, PA_SIZE);
 +            nops    <= wuming_loadmem_nops();
 +            idx     <= 32'd0;

@@ -1,17 +1,19 @@
 diff --git a/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc
 new file mode 100644
-index 0000000..52f92a1
+index 0000000..1622135
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc
-@@ -0,0 +1,364 @@
+@@ -0,0 +1,413 @@
 +// WumingLoadMem.cc — host model behind `WumingLoadMem.v` (m12-chipyard-003).
 +//
-+// The model owns the whole `+loadmem=<elf>` flow for Kaiwu-Tiny:
++// The model owns the whole `+loadmem=<elf>` flow for the DADAO machines
++// (m20-chipyard-004: the contract is a *window table*, not one window):
 +//
 +//   1. parse the plusargs (the Verilog module calls init() once, after reset);
 +//   2. parse and validate the ELF *here*: ELF64 + ELFDATA2MSB + ET_EXEC,
-+//      e_flags version 1, every PT_LOAD inside the writable window supplied by
-+//      the SoC configuration (no default, no `mem_base` subtraction: the
++//      e_flags version 1, `e_entry` equal to one loadable window's fixed entry,
++//      every PT_LOAD inside exactly one loadable window (or PA RAM) and
++//      touching no read-only window (no default, no base subtraction: the
 +//      streamed addresses are the absolute ELF p_paddr values), and
 +//      p_memsz - p_filesz zero filled (contract-elf §5/§6);
 +//   3. hand the RTL one 8-byte write per TileLink request (masked when a word
@@ -45,16 +47,18 @@ index 0000000..52f92a1
 +  bool is_read;
 +};
 +
++struct Window {
++  uint64_t base;
++  uint64_t size;
++  uint64_t entry;  // fixed entry; ignored (0) for read-only windows
++};
++
 +std::vector<Op> ops;
 +std::map<uint64_t, uint8_t> image;  // absolute address -> byte
-+uint64_t mem_base = 0;
-+uint64_t mem_size = 0;
-+// m12-007: Tiny application-load contract (spec/Kaiwu §6).
-+uint64_t load_entry = 0;
-+uint64_t bootrom_base = 0;
-+uint64_t bootrom_size = 0;
-+uint64_t hmon_base = 0;
-+uint64_t hmon_size = 0;
++// m20-chipyard-004 application-load contract (spec/Kaiwu §6): loadable windows
++// (each with its own fixed entry) and the windows the host must not write.
++std::vector<Window> windows;
++std::vector<Window> read_only;
 +// m16-chipyard-007: physical-memory window of a translating machine (PA RAM).
 +uint64_t pa_base = 0;
 +uint64_t pa_size = 0;
@@ -117,6 +121,22 @@ index 0000000..52f92a1
 +  return size != 0 && len != 0 && addr < lo + size && lo < addr + len;
 +}
 +
++// [addr, addr+len) entirely inside [lo, lo+size); overflow-safe.
++bool inside(uint64_t addr, uint64_t len, uint64_t lo, uint64_t size) {
++  return size != 0 && len != 0 && len <= size && addr >= lo &&
++         addr - lo <= size - len;
++}
++
++std::string windows_text(const std::vector<Window>& ws, bool with_entry) {
++  std::string out;
++  for (size_t i = 0; i < ws.size(); i++) {
++    if (i) out += " / ";
++    out += hex(ws[i].base) + "+" + hex(ws[i].size);
++    if (with_entry) out += " entry " + hex(ws[i].entry);
++  }
++  return out.empty() ? std::string("<none>") : out;
++}
++
 +void parse_elf(const std::string& path) {
 +  const std::vector<uint8_t> file = read_file(path);
 +  if (file.size() < 64) fail("ELF smaller than Elf64_Ehdr: " + path);
@@ -142,10 +162,15 @@ index 0000000..52f92a1
 +    fail("ELF program headers are out of file bounds: " + path);
 +
 +  const uint64_t entry = be64(p + 24);
-+  // spec/Kaiwu §6: `e_entry` must equal the fixed application entry.
-+  if (load_entry != 0 && entry != load_entry)
-+    fail("ELF e_entry " + hex(entry) + " is not the fixed Tiny entry " + hex(load_entry) +
-+         " (spec/Kaiwu §6): " + path);
++  // spec/Kaiwu §6: `e_entry` must equal one loadable window's fixed entry.
++  bool entry_ok = false;
++  for (const auto& w : windows) {
++    if (entry == w.entry) entry_ok = true;
++  }
++  if (!entry_ok)
++    fail("ELF e_entry " + hex(entry) +
++         " is not a fixed entry of this machine (allowed: " +
++         windows_text(windows, true) + "): " + path);
 +  unsigned segments = 0;
 +  uint64_t span_lo = UINT64_MAX, span_hi = 0;
 +  for (unsigned i = 0; i < phnum; i++) {
@@ -161,29 +186,28 @@ index 0000000..52f92a1
 +    if (vaddr != paddr) fail("PT_LOAD p_vaddr != p_paddr: " + path);
 +    if (off > file.size() || filesz > file.size() - off)
 +      fail("PT_LOAD file range is out of bounds: " + path);
-+    // The host loader must never write the BootROM (it would overwrite the
-+    // fixed firmware) nor the hmon SRAM (hmon is copied there by the power
-+    // stub).  Both are load-stage errors and must fail loudly.
-+    if (overlaps(paddr, memsz, bootrom_base, bootrom_size))
++    // The host loader must never write a read-only window: the BootROM holds
++    // the fixed firmware, and the 8 KiB cfx SRAMs are managed by their mode
++    // monitor / the core, so presetting either is a load-stage error.
++    for (const auto& ro : read_only) {
++      if (overlaps(paddr, memsz, ro.base, ro.size))
++        fail("PT_LOAD " + hex(paddr) + "+" + hex(memsz) +
++             " targets the read-only window " + hex(ro.base) + "+" + hex(ro.size) +
++             " (fixed firmware / monitor-managed SRAM: the host loader must not preset it): " +
++             path);
++    }
++    // A segment must land entirely in *one* loadable window, or in the
++    // physical-memory window of a translating machine (page tables and mapping
++    // targets, `spec/Kaiwu §1.1`); crossing windows is an error.
++    bool in_window = false;
++    for (const auto& w : windows) {
++      if (inside(paddr, memsz, w.base, w.size)) in_window = true;
++    }
++    const bool in_pa = inside(paddr, memsz, pa_base, pa_size);
++    if (!in_window && !in_pa)
 +      fail("PT_LOAD " + hex(paddr) + "+" + hex(memsz) +
-+           " targets the BootROM window " + hex(bootrom_base) + "+" + hex(bootrom_size) +
-+           " (the host loader must not overwrite the fixed firmware): " + path);
-+    if (overlaps(paddr, memsz, hmon_base, hmon_size))
-+      fail("PT_LOAD " + hex(paddr) + "+" + hex(memsz) +
-+           " targets the hmon SRAM window " + hex(hmon_base) + "+" + hex(hmon_size) +
-+           " (hmon is copied from the BootROM by the power stub): " + path);
-+    // A segment must land in one of the machine's writable memories: the
-+    // core-internal window (`MEM_BASE`) or, on a translating machine, the
-+    // physical-memory window (`PA_BASE`; page tables and mapping targets,
-+    // `spec/Kaiwu §1.1`).
-+    const bool in_mem = paddr >= mem_base && memsz <= mem_size &&
-+      paddr - mem_base <= mem_size - memsz;
-+    const bool in_pa = pa_size != 0 && paddr >= pa_base && memsz <= pa_size &&
-+      paddr - pa_base <= pa_size - memsz;
-+    if (!in_mem && !in_pa)
-+      fail("PT_LOAD " + hex(paddr) + "+" + hex(memsz) + " is outside the writable windows " +
-+           hex(mem_base) + "+" + hex(mem_size) + " / " + hex(pa_base) + "+" + hex(pa_size) +
-+           ": " + path);
++           " is not inside any loadable window (" + windows_text(windows, false) +
++           ") nor PA RAM " + hex(pa_base) + "+" + hex(pa_size) + ": " + path);
 +    for (uint64_t b = 0; b < filesz; b++) image[paddr + b] = file[off + b];
 +    for (uint64_t b = filesz; b < memsz; b++) image[paddr + b] = 0;
 +    segments++;
@@ -194,10 +218,11 @@ index 0000000..52f92a1
 +  if (image.empty()) fail("ELF PT_LOAD segments carry no bytes: " + path);
 +
 +  std::printf("%s +loadmem=%s: %u PT_LOAD segment(s), entry=0x%" PRIx64
-+              ", window [0x%" PRIx64 ", 0x%" PRIx64 "), loaded [0x%" PRIx64
-+              ", 0x%" PRIx64 ") = %zu byte(s)\n",
-+              kTag, path.c_str(), segments, entry, mem_base, mem_base + mem_size,
-+              span_lo, span_hi, image.size());
++              ", loadable %s, pa [0x%" PRIx64 ", 0x%" PRIx64
++              "), loaded [0x%" PRIx64 ", 0x%" PRIx64 ") = %zu byte(s)\n",
++              kTag, path.c_str(), segments, entry,
++              windows_text(windows, true).c_str(),
++              pa_base, pa_base + pa_size, span_lo, span_hi, image.size());
 +}
 +
 +void plan_ops() {
@@ -230,19 +255,42 @@ index 0000000..52f92a1
 +
 +}  // namespace
 +
-+extern "C" void wuming_loadmem_init(long long base, long long size, long long entry,
-+                                   long long bootrom_lo, long long bootrom_len,
-+                                   long long hmon_lo, long long hmon_len,
-+                                   long long pa_lo, long long pa_len) {
++extern "C" void wuming_loadmem_init(
++    int n_load,
++    long long load0_base, long long load0_size, long long load0_entry,
++    long long load1_base, long long load1_size, long long load1_entry,
++    long long load2_base, long long load2_size, long long load2_entry,
++    long long load3_base, long long load3_size, long long load3_entry,
++    int n_ro,
++    long long ro0_base, long long ro0_size,
++    long long ro1_base, long long ro1_size,
++    long long ro2_base, long long ro2_size,
++    long long ro3_base, long long ro3_size,
++    long long ro4_base, long long ro4_size,
++    long long ro5_base, long long ro5_size,
++    long long ro6_base, long long ro6_size,
++    long long ro7_base, long long ro7_size,
++    long long pa_lo, long long pa_len) {
 +  if (initialised) return;
 +  initialised = true;
-+  mem_base = static_cast<uint64_t>(base);
-+  mem_size = static_cast<uint64_t>(size);
-+  load_entry = static_cast<uint64_t>(entry);
-+  bootrom_base = static_cast<uint64_t>(bootrom_lo);
-+  bootrom_size = static_cast<uint64_t>(bootrom_len);
-+  hmon_base = static_cast<uint64_t>(hmon_lo);
-+  hmon_size = static_cast<uint64_t>(hmon_len);
++  const long long load_bases[4] = {load0_base, load1_base, load2_base, load3_base};
++  const long long load_sizes[4] = {load0_size, load1_size, load2_size, load3_size};
++  const long long load_entries[4] = {load0_entry, load1_entry, load2_entry, load3_entry};
++  const long long ro_bases[8] = {ro0_base, ro1_base, ro2_base, ro3_base,
++                                 ro4_base, ro5_base, ro6_base, ro7_base};
++  const long long ro_sizes[8] = {ro0_size, ro1_size, ro2_size, ro3_size,
++                                 ro4_size, ro5_size, ro6_size, ro7_size};
++  if (n_load < 0 || n_load > 4) fail("bad N_LOAD in the elaborated window table");
++  if (n_ro < 0 || n_ro > 8) fail("bad N_RO in the elaborated window table");
++  for (int i = 0; i < n_load; i++) {
++    windows.push_back({static_cast<uint64_t>(load_bases[i]),
++                       static_cast<uint64_t>(load_sizes[i]),
++                       static_cast<uint64_t>(load_entries[i])});
++  }
++  for (int i = 0; i < n_ro; i++) {
++    read_only.push_back({static_cast<uint64_t>(ro_bases[i]),
++                         static_cast<uint64_t>(ro_sizes[i]), 0});
++  }
 +  pa_base = static_cast<uint64_t>(pa_lo);
 +  pa_size = static_cast<uint64_t>(pa_len);
 +
@@ -267,8 +315,9 @@ index 0000000..52f92a1
 +    std::printf("%s no +loadmem; SRAM left untouched (core released immediately)\n", kTag);
 +    return;
 +  }
-+  if (mem_base == 0 || mem_size == 0)
-+    fail("+loadmem given but MEM_BASE/MEM_SIZE are zero (address map not wired to the tile)");
++  if (windows.empty())
++    fail("+loadmem given but the machine supplied no loadable window "
++         "(address map not wired to the tile)");
 +
 +  parse_elf(loadmem_file);
 +  plan_ops();

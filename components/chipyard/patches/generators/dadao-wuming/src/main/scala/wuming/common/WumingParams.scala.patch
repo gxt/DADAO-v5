@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..130640b
+index 0000000..a94b331
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
-@@ -0,0 +1,501 @@
+@@ -0,0 +1,579 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile parameters (m12-chipyard-001).
@@ -41,22 +41,19 @@ index 0000000..130640b
 +  // 8 beats = 64 B).  Kept parameterised so later milestones can trade area
 +  // for prefetch reach without touching the core.
 +  fetchDepth: Int = 8,
-+  // m12-003: the harness `+loadmem=` loader validates every ELF PT_LOAD
-+  // against the machine's writable memory window and streams it into the
-+  // tile's TL master port.  Both values must be supplied by the SoC
-+  // configuration from the machine address map (`WumingTinyAddressMap`); there
-+  // is deliberately no default, so a wrong/absent base is an elaboration
-+  // error instead of a silently mis-placed load (`spec/Kaiwu §1.1`).
-+  loadMemBase: Option[BigInt] = None,
-+  loadMemSize: Option[BigInt] = None,
-+  // m12-007: the fixed application entry the power stub jumps to and the host
-+  // loader requires (`spec/Kaiwu §6`), the hmon SRAM base that is the
-+  // reset value of `cfx_hmon_hypv_excp_vector` (`DADAO-13 §1`) and the power
-+  // stub's copy target (`§6.2`), plus the BootROM window the host loader must
-+  // never write.  All come from the machine address map; there is no default,
-+  // so an absent value is an elaboration error instead of a silently wrong
-+  // handoff.
-+  loadMemEntry: Option[BigInt] = None,
++  // m20-chipyard-004: the harness `+loadmem=` loader contract is a *window
++  // table* — each loadable window carries its own fixed application entry — plus
++  // the windows the host loader must never write.  The SoC configuration
++  // supplies both from the machine address map; there is deliberately no
++  // default, so an absent/empty table is an elaboration error instead of a
++  // silently mis-placed load (`spec/Kaiwu §1.1`/§6).
++  loadWindows: Option[Seq[LoadWindow]] = None,
++  loadReadOnly: Option[Seq[(BigInt, BigInt)]] = None,
++  // m12-007: the hmon SRAM base that is the reset value of
++  // `cfx_hmon_hypv_excp_vector` (`DADAO-13 §1`) and the power stub's copy
++  // target (`§6.2`), plus the BootROM window.  All come from the machine
++  // address map; there is no default, so an absent value is an elaboration
++  // error instead of a silently wrong handoff.
 +  hmonBase: Option[BigInt] = None,
 +  hmonSize: Option[BigInt] = None,
 +  // m16-chipyard-019: the smon SRAM base/size — reset of `cfx_smon`'s
@@ -88,11 +85,33 @@ index 0000000..130640b
 +  // nowhere.
 +  paRamBase: Option[BigInt] = None,
 +  paRamSize: Option[BigInt] = None,
-+  // m16-chipyard-022: the `cfx_pmem` 64 KiB SRAM window in core addresses
-+  // (`spec/Kaiwu §1.1`: 0x83ff_0000_0000) and its size.  Vast-only; Tiny has
-+  // no cfx_pmem.
++  // m20-chipyard-004 (`m20-spec-003` geometry): every implemented cfx owns a
++  // core-internal SRAM at `(cfxha << 42) | 0x3ff_0000_0000`.  umon/smon/hmon
++  // are 64 KiB mode SRAMs; the seven below are 8 KiB vector/data windows.
++  // Vast-only: Tiny has neither these cfx nor any such window, so it leaves
++  // them None.  hmon/smon/bootrom/pa/pmem are declared above.
++  umonBase: Option[BigInt] = None,
++  umonSize: Option[BigInt] = None,
++  ptwBase: Option[BigInt] = None,
++  ptwSize: Option[BigInt] = None,
++  cacheBase: Option[BigInt] = None,
++  cacheSize: Option[BigInt] = None,
++  hartBase: Option[BigInt] = None,
++  hartSize: Option[BigInt] = None,
++  // m16-chipyard-022: the `cfx_pmem` SRAM window in core addresses
++  // (`spec/Kaiwu §1.1`: 0x83ff_0000_0000) and its size (8 KiB since
++  // `m20-spec-003`).  Vast-only; Tiny has no cfx_pmem.
 +  pmemBase: Option[BigInt] = None,
-+  pmemSize: Option[BigInt] = None
++  pmemSize: Option[BigInt] = None,
++  uartBase: Option[BigInt] = None,
++  uartSize: Option[BigInt] = None,
++  timeBase: Option[BigInt] = None,
++  timeSize: Option[BigInt] = None,
++  // cfx_power's 8 KiB SRAM (`m20-spec-003`).  The BootROM stays the reset
++  // vector / `cg6` ROM block; see `WumingGewuParams` for the pending ruling on
++  // describing both windows of cfx63.
++  powerBase: Option[BigInt] = None,
++  powerSize: Option[BigInt] = None
 +)
 +
 +/** `cfxha` values of the cfx this machine can implement (`DADAO-12` §3.8). */
@@ -160,12 +179,18 @@ index 0000000..130640b
 +    * The implemented cfx set: `cfx_hmon` (monitor), `cfx_power` (BootROM), plus
 +    * `cfx_umon`/`cfx_smon` (the two monitors added by `m16-chipyard-019`),
 +    * `cfx_ptw` and `cfx_cache` when the machine translates the memory window
-+    * (`useVM`, i.e. Kaiwu-Vast).  `cfx_umon` has no internal space; `cfx_smon`
-+    * describes its 64 KiB SRAM.  `cfx_ptw` has no internal space (`cg7` blocks
-+    * all `exists = 0`) and no own vector, so its `vectorBase`/space fields are
-+    * zero: the walk reports into the current mode's monitor, never into
-+    * `cfx_ptw` (`contract-tlb` TLB-31).  `cfx_cache` likewise has no internal
-+    * space/vector; its `cache_exist` value is `0b11` on Vast (CACHE-27).
++    * (`useVM`, i.e. Kaiwu-Vast).  `m20-spec-003` gives every implemented cfx its
++    * own core-internal SRAM, so each `cg6` block 0 is `exists|SRAM` at
++    * `0x3ff_0000_0000`: umon/smon/hmon are 64 KiB, the other seven 8 KiB.
++    * `cfx_ptw`'s own vector is the SRAM start, but the walk still reports into
++    * the current mode's monitor, never into `cfx_ptw` (`contract-tlb` TLB-31).
++    * `cfx_cache`'s `cache_exist` value is `0b11` on Vast (CACHE-27).
++    *
++    * `cfx_power` keeps the BootROM as its `cg6` block and `vectorBase` (the
++    * reset vector must be the ROM start, `spec/Kaiwu §1.1`) even though it also
++    * owns an 8 KiB SRAM: `DADAO-12 §3.7` gives one `cg6` block 0 per cfx, and
++    * how to describe both windows awaits the spec ruling on power's dual area
++    * (task "待裁定" 2).
 +    */
 +  def apply(p: WumingCoreParams): GewuParams = GewuParams(
 +    cfx = Seq(
@@ -197,16 +222,17 @@ index 0000000..130640b
 +        commonRows = true,
 +        powerCtrl = p.useVM)) ++
 +      (if (p.useVM) Seq(
-+        // cfx0 umon (`m16-chipyard-019`): no internal space, so cg7 block 0
-+        // stays `exists = 0` and `hypv_excp_vector` is platform-defined (we
-+        // keep 0).  The full common face is on: mode rows cg0-cg2, cg4, cg5
-+        // rc5, cg7 scratch and cg8 rc1.
++        // cfx0 umon (`m16-chipyard-019`): 64 KiB SRAM since `m20-spec-003`,
++        // so its cg6 block 0 is `exists|SRAM`, start = internal offset
++        // 0x3ff_0000_0000, size 64 KiB, R|W|X, and `hypv_excp_vector` resets to
++        // the SRAM start (`DADAO-12 §3.4`).  The full common face is on: mode
++        // rows cg0-cg2, cg4, cg5 rc5, cg7 scratch and cg8 rc1.
 +        GewuCfxParams(
 +          id = WumingCfxHa.umon,
-+          vectorBase = 0,
-+          spaceDesc = 0,
-+          spaceSize = 0,
-+          spaceAttr = 0,
++          vectorBase = required(p.umonBase, "umonBase"),
++          spaceDesc = 0x3,
++          spaceSize = required(p.umonSize, "umonSize"),
++          spaceAttr = 0x7,
 +          sourceMaskReset = maskInitCfx,
 +          commonRows = true),
 +        // cfx2 smon: 64 KiB SRAM (`contract-see §3` test-machine block), so its
@@ -225,12 +251,16 @@ index 0000000..130640b
 +        // cg8-cg12, but the mode face is shared by every cfx (`m20-chipyard-003`,
 +        // `ISS-m20-018`): U/J/S reach it through its `<mode>_cfxreg` masks and
 +        // the `cg3 rc12` delegation bitmap, exactly like the other monitors.
++        // `m20-spec-003` gives every implemented cfx an 8 KiB SRAM, so its
++        // `cg6` block 0 is now `exists|SRAM` at `0x3ff_0000_0000`, 8 KiB,
++        // R|W|X; the walk itself still reports into the current mode's monitor
++        // (`contract-tlb` TLB-31).
 +        GewuCfxParams(
 +          id = WumingCfxHa.ptw,
-+          vectorBase = 0,
-+          spaceDesc = 0,
-+          spaceSize = 0,
-+          spaceAttr = 0,
++          vectorBase = required(p.ptwBase, "ptwBase"),
++          spaceDesc = 0x3,
++          spaceSize = required(p.ptwSize, "ptwSize"),
++          spaceAttr = 0x7,
 +          sourceMaskReset = maskInitCfx,
 +          commonRows = true),
 +        // cfx_cache (cfx5, `DADAO-12 §3.1`-§3.4/§3.7): the maintenance rows are
@@ -240,10 +270,10 @@ index 0000000..130640b
 +        // `cg8` maintenance semantics (`CACHE-*`) are untouched.
 +        GewuCfxParams(
 +          id = WumingCfxHa.cache,
-+          vectorBase = 0,
-+          spaceDesc = 0,
-+          spaceSize = 0,
-+          spaceAttr = 0,
++          vectorBase = required(p.cacheBase, "cacheBase"),
++          spaceDesc = 0x3,
++          spaceSize = required(p.cacheSize, "cacheSize"),
++          spaceAttr = 0x7,
 +          sourceMaskReset = maskInitCfx,
 +          commonRows = true),
 +        // cfx_hart (`m16-chipyard-021`/`024`, `ADR-0061`): per-hart management
@@ -255,15 +285,15 @@ index 0000000..130640b
 +        // cfx0-cfx3 only.
 +        GewuCfxParams(
 +          id = WumingCfxHa.hart,
-+          vectorBase = 0,
-+          spaceDesc = 0,
-+          spaceSize = 0,
-+          spaceAttr = 0,
++          vectorBase = required(p.hartBase, "hartBase"),
++          spaceDesc = 0x3,
++          spaceSize = required(p.hartSize, "hartSize"),
++          spaceAttr = 0x7,
 +          sourceMaskReset = maskInitCfx,
 +          commonRows = true),
-+        // cfx_pmem (`m16-chipyard-022`, `DADAO-12 §4.9`): 64 KiB SRAM at
-+        // internal offset 0x3ff_0000_0000, so its cg7 block 0 is
-+        // `exists|SRAM`, start = that offset, size 64 KiB, `R|W` (X = 0);
++        // cfx_pmem (`m16-chipyard-022`, `DADAO-12 §4.9`): 8 KiB SRAM since
++        // `m20-spec-003` at internal offset 0x3ff_0000_0000, so its cg6 block 0
++        // is `exists|SRAM`, start = that offset, size 8 KiB, `R|W` (X = 0);
 +        // it owns no exception vector and no mode rows.
 +        GewuCfxParams(
 +          id = WumingCfxHa.pmem,
@@ -280,30 +310,30 @@ index 0000000..130640b
 +          commonRows = true),
 +        // cfx_time (`m16-chipyard-023`, `DADAO-12 §4.9`): the per-system global
 +        // time counter, `cg10 rc0/rc1` read-only and **no interrupt** (the
-+        // per-hart timer/interrupt stays in cfx_hart).  It has no internal
-+        // space and no vector, so its `vectorBase`/space fields are zero; it
-+        // opts into the common mode rows so supv/user can be granted the read
-+        // through its `<mode>_cfxreg` mask and `cg3 rc12` delegation
-+        // (`contract-see §3`).
++        // per-hart timer/interrupt stays in cfx_hart).  `m20-spec-003` gives it
++        // an 8 KiB SRAM (exception-vector window), so `cg6` block 0 is
++        // `exists|SRAM` at `0x3ff_0000_0000`, 8 KiB, R|W|X.  It opts into the
++        // common mode rows so supv/user can be granted the read through its
++        // `<mode>_cfxreg` mask and `cg3 rc12` delegation (`contract-see §3`).
 +        GewuCfxParams(
 +          id = WumingCfxHa.time,
-+          vectorBase = 0,
-+          spaceDesc = 0,
-+          spaceSize = 0,
-+          spaceAttr = 0,
++          vectorBase = required(p.timeBase, "timeBase"),
++          spaceDesc = 0x3,
++          spaceSize = required(p.timeSize, "timeSize"),
++          spaceAttr = 0x7,
 +          sourceMaskReset = maskInitCfx,
 +          commonRows = true),
 +        // cfx_uart (`m20-chipyard-002`, `DADAO-12 §4.10`): two platform UART
-+        // instances at cg32/cg33 with cg16 mask/pending/ack.  It has no
-+        // internal space and no vector, so the base face describes an
-+        // `exists = 0` block; the common mode rows make it reachable from
-+        // supv/user under the two-axis `cfxreg` rule.
++        // instances at cg32/cg33 with cg16 mask/pending/ack.  `m20-spec-003`
++        // gives it an 8 KiB SRAM (exception-vector window), so `cg6` block 0 is
++        // `exists|SRAM` at `0x3ff_0000_0000`, 8 KiB, R|W|X; the common mode rows
++        // make it reachable from supv/user under the two-axis `cfxreg` rule.
 +        GewuCfxParams(
 +          id = WumingCfxHa.uart,
-+          vectorBase = 0,
-+          spaceDesc = 0,
-+          spaceSize = 0,
-+          spaceAttr = 0,
++          vectorBase = required(p.uartBase, "uartBase"),
++          spaceDesc = 0x3,
++          spaceSize = required(p.uartSize, "uartSize"),
++          spaceAttr = 0x7,
 +          sourceMaskReset = maskInitCfx,
 +          commonRows = true)) else Nil),
 +    monitor = 0, // cfx_hmon owns the exception frame (spec/Kaiwu §4.1)
@@ -358,45 +388,93 @@ index 0000000..130640b
 +}
 +
 +/**
-+  * Kaiwu-Vast core parameters (`m16-chipyard-006`).
++  * Kaiwu-Vast core parameters (`m16-chipyard-006`; geometry `m20-spec-003`).
 +  *
 +  * The same core as Kaiwu-Tiny plus the translated memory window
-+  * (`useVM = true`) and the `cfx_ptw` register face.  The address-map values are
++  * (`useVM = true`) and the `cfx_ptw` register face.  Every address-map value is
 +  * required, not defaulted, for the same reason as Tiny's: an absent base must
 +  * be an elaboration error instead of a silently misplaced load.
++  *
++  * `m20-chipyard-004` turns the loader contract into the window table the
++  * machine actually has:
++  *
++  *   * the three 64 KiB **mode SRAMs** (umon/smon/hmon) are the loadable
++  *     windows — U/S/H test carriers land in their own SRAM, entry
++  *     `base + 0x2000` (`spec/Kaiwu §6.1` mode layout);
++  *   * the BootROM and the seven 8 KiB cfx windows are **read-only**: the
++  *     firmware owns the ROM, and the 8 KiB windows are managed by their mode
++  *     monitor / the core, so the host loader must not preset them;
++  *   * PA RAM is a separate loadable window (page tables / mapping targets)
++  *     with no fixed entry.
 +  */
 +object WumingVastParams {
++  /** Mode-SRAM entry (`spec/Kaiwu §6.1`): `+0x2000` in every 64 KiB window. */
++  private val ModeEntryOffset: BigInt = 0x2000
++
 +  def apply(
-+    loadMemBase: BigInt,
-+    loadMemSize: BigInt,
-+    loadMemEntry: BigInt,
-+    hmonBase: BigInt,
-+    hmonSize: BigInt,
-+    // m16-chipyard-019: cfx_smon's 64 KiB SRAM (`contract-see §3`).
++    umonBase: BigInt,
++    umonSize: BigInt,
 +    smonBase: BigInt,
 +    smonSize: BigInt,
-+    // m16-chipyard-022: cfx_pmem's 64 KiB SRAM (`spec/Kaiwu §1.1`).
++    hmonBase: BigInt,
++    hmonSize: BigInt,
++    ptwBase: BigInt,
++    ptwSize: BigInt,
++    cacheBase: BigInt,
++    cacheSize: BigInt,
++    hartBase: BigInt,
++    hartSize: BigInt,
 +    pmemBase: BigInt,
 +    pmemSize: BigInt,
++    uartBase: BigInt,
++    uartSize: BigInt,
++    timeBase: BigInt,
++    timeSize: BigInt,
++    powerBase: BigInt,
++    powerSize: BigInt,
 +    bootromBase: BigInt,
 +    bootromSize: BigInt,
 +    paRamBase: BigInt,
 +    paRamSize: BigInt
 +  ): WumingCoreParams = WumingCoreParams(
-+    loadMemBase = Some(loadMemBase),
-+    loadMemSize = Some(loadMemSize),
-+    loadMemEntry = Some(loadMemEntry),
++    loadWindows = Some(Seq(
++      LoadWindow(umonBase, umonSize, umonBase + ModeEntryOffset),
++      LoadWindow(smonBase, smonSize, smonBase + ModeEntryOffset),
++      LoadWindow(hmonBase, hmonSize, hmonBase + ModeEntryOffset))),
++    loadReadOnly = Some(Seq(
++      (bootromBase, bootromSize),
++      (ptwBase, ptwSize),
++      (cacheBase, cacheSize),
++      (hartBase, hartSize),
++      (pmemBase, pmemSize),
++      (uartBase, uartSize),
++      (timeBase, timeSize),
++      (powerBase, powerSize))),
 +    hmonBase = Some(hmonBase),
 +    hmonSize = Some(hmonSize),
 +    smonBase = Some(smonBase),
 +    smonSize = Some(smonSize),
-+    pmemBase = Some(pmemBase),
-+    pmemSize = Some(pmemSize),
 +    bootromBase = Some(bootromBase),
 +    bootromSize = Some(bootromSize),
 +    useVM = true,
 +    paRamBase = Some(paRamBase),
-+    paRamSize = Some(paRamSize))
++    paRamSize = Some(paRamSize),
++    umonBase = Some(umonBase),
++    umonSize = Some(umonSize),
++    ptwBase = Some(ptwBase),
++    ptwSize = Some(ptwSize),
++    cacheBase = Some(cacheBase),
++    cacheSize = Some(cacheSize),
++    hartBase = Some(hartBase),
++    hartSize = Some(hartSize),
++    pmemBase = Some(pmemBase),
++    pmemSize = Some(pmemSize),
++    uartBase = Some(uartBase),
++    uartSize = Some(uartSize),
++    timeBase = Some(timeBase),
++    timeSize = Some(timeSize),
++    powerBase = Some(powerBase),
++    powerSize = Some(powerSize))
 +}
 +
 +/** Wiring-only adapter: `TileParams.core` is typed `CoreParams`. */

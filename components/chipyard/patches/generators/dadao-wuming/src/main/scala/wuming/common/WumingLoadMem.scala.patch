@@ -1,17 +1,17 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala
 new file mode 100644
-index 0000000..9ed5fcf
+index 0000000..1755f5b
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,214 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" loadmem boot loader (m12-chipyard-003).
 +//
-+// `+loadmem=<elf>` on the Kaiwu-Tiny harness has to land the application
-+// in the on-chip SRAM (0xffff_ff00_0000, 256 KiB since `m19-chipyard-004`;
-+// the window itself always comes from the SoC configuration) before the core
-+// starts.
++// `+loadmem=<elf>` has to land the application in the machine's on-chip SRAM
++// before the core starts: Kaiwu-Tiny's 256 KiB main SRAM or, on Kaiwu-Vast, the
++// run mode's 64 KiB SRAM (umon/smon/hmon, `m20-chipyard-004`).  The windows and
++// their fixed entries always come from the SoC configuration.
 +// chipyard's stock `+loadmem=` path cannot do that here:
 +//
 +//   * this SoC has **no `SimDRAM` instance**: main memory is the on-chip
@@ -27,8 +27,8 @@ index 0000000..9ed5fcf
 +//
 +// This loader therefore feeds the tile's TileLink master port directly.  It
 +// parses the ELF itself (big-endian ELF64, PT_LOAD, p_memsz zero fill),
-+// validates every segment against the writable window supplied by the SoC
-+// configuration (no default: `WumingCoreParams.loadMemBase/loadMemSize`), and
++// validates every segment against the window table supplied by the SoC
++// configuration (no default: `WumingCoreParams.loadWindows/loadReadOnly`), and
 +// then does a byte-exact readback pass through the same TileLink port before
 +// releasing the core.  Addresses are absolute ELF `p_paddr` values; there is
 +// no base subtraction to get wrong.
@@ -43,49 +43,115 @@ index 0000000..9ed5fcf
 +import freechips.rocketchip.diplomacy._
 +import freechips.rocketchip.tilelink._
 +
-+/**
-+  * The Tiny application-load contract (`spec/Kaiwu §6`), supplied by the
-+  * SoC configuration from the machine address map:
++/** One loadable window of a machine's application-load contract.
 +  *
-+  *   * `base`/`size` — the only window a PT_LOAD may target (main SRAM);
-+  *   * `entry`       — the fixed application entry; `e_entry` must equal it;
-+  *   * `bootromBase`/`bootromSize`, `hmonBase`/`hmonSize` — the two windows the
-+  *     host loader must never write (overwriting the fixed firmware, and
-+  *     presetting hmon, are both explicit load-stage errors).
++  * `base`/`size` is the only range a `PT_LOAD` segment may target; `entry` is
++  * the *fixed* entry of that window and `e_entry` must equal it exactly.  A
++  * machine may have several (Kaiwu-Vast has one per run mode: umon/smon/hmon),
++  * which is why the contract is a table rather than one triple.
++  */
++case class LoadWindow(base: BigInt, size: BigInt, entry: BigInt)
++
++object WumingLoadMemParams {
++  /** Fixed table sizes of the blackbox/DPI-C signature.  The live counts travel
++    * as `N_LOAD`/`N_RO`; unused slots are zero and ignored.  Four loadable
++    * windows cover Kaiwu-Vast's umon/smon/hmon plus one spare; eight read-only
++    * windows cover the BootROM plus the seven 8 KiB cfx windows. */
++  val MaxWindows: Int = 4
++  val MaxReadOnly: Int = 8
++}
++
++/**
++  * The application-load contract (`spec/Kaiwu §6`), supplied by the SoC
++  * configuration from the machine address map:
++  *
++  *   * `windows`  — every loadable window with its own fixed entry.  Each
++  *                  `PT_LOAD` must fall inside exactly one of them and
++  *                  `e_entry` must equal one window's `entry`;
++  *   * `readOnly` — windows the host loader must never write (the fixed
++  *                  firmware in the BootROM, cfx SRAMs the monitor/core owns);
++  *   * `paBase`/`paSize` — the physical-memory window a translating machine
++  *                  loads page tables and mapping targets into (no fixed
++  *                  entry).  Zero on a machine without one.
++  *
++  * Every invariant is checked at elaboration: an empty/duplicated/overlapping
++  * table is an error, never a silently mis-placed load.
 +  */
 +case class WumingLoadMemParams(
-+  base: BigInt,
-+  size: BigInt,
-+  entry: BigInt,
-+  bootromBase: BigInt,
-+  bootromSize: BigInt,
-+  hmonBase: BigInt,
-+  hmonSize: BigInt,
-+  /** Physical-memory window a translating machine's page tables and mapping
-+    * targets live in (`spec/Kaiwu §1.1` PA RAM).  Zero on a machine without
-+    * one: only the core-internal window above is loadable then. */
++  windows: Seq[LoadWindow],
++  readOnly: Seq[(BigInt, BigInt)],
 +  paBase: BigInt = 0,
 +  paSize: BigInt = 0
 +) {
-+  require(base > 0, "WumingLoadMem: MEM_BASE must come from the machine address map")
-+  require(size > 0, "WumingLoadMem: MEM_SIZE must come from the machine address map")
-+  require(entry > 0, "WumingLoadMem: ENTRY must come from the machine address map")
-+  require(bootromSize > 0, "WumingLoadMem: BOOTROM_SIZE must come from the machine address map")
-+  require(hmonSize > 0, "WumingLoadMem: HMON_SIZE must come from the machine address map")
++  private def overlaps(a: (BigInt, BigInt), b: (BigInt, BigInt)): Boolean =
++    a._2 > 0 && b._2 > 0 && a._1 < b._1 + b._2 && b._1 < a._1 + a._2
++
++  require(windows.nonEmpty, "WumingLoadMem: at least one loadable window must come from the machine address map")
++  require(windows.length <= WumingLoadMemParams.MaxWindows,
++    s"WumingLoadMem: at most ${WumingLoadMemParams.MaxWindows} loadable windows fit the blackbox signature")
++  require(readOnly.length <= WumingLoadMemParams.MaxReadOnly,
++    s"WumingLoadMem: at most ${WumingLoadMemParams.MaxReadOnly} read-only windows fit the blackbox signature")
++  windows.foreach { w =>
++    require(w.size > 0, s"WumingLoadMem: window ${w.base} has no size")
++    require(w.base >= 0, s"WumingLoadMem: window base ${w.base} must be non-negative")
++    require(w.entry >= w.base && w.entry < w.base + w.size,
++      s"WumingLoadMem: entry ${w.entry} is outside window ${w.base}+${w.size}")
++  }
++  require(windows.map(_.entry).distinct.length == windows.length,
++    "WumingLoadMem: every loadable window needs a distinct entry")
++  readOnly.foreach { case (b, sz) =>
++    require(sz > 0, s"WumingLoadMem: read-only window ${b} has no size")
++    require(b >= 0, s"WumingLoadMem: read-only base ${b} must be non-negative")
++  }
++  windows.combinations(2).foreach { case Seq(a, b) =>
++    require(!overlaps((a.base, a.size), (b.base, b.size)),
++      s"WumingLoadMem: loadable windows ${a.base} and ${b.base} overlap")
++  }
++  readOnly.combinations(2).foreach { case Seq(a, b) =>
++    require(!overlaps(a, b), s"WumingLoadMem: read-only windows ${a._1} and ${b._1} overlap")
++  }
++  windows.foreach { w =>
++    readOnly.foreach { ro =>
++      require(!overlaps((w.base, w.size), ro),
++        s"WumingLoadMem: loadable window ${w.base} overlaps read-only window ${ro._1}")
++    }
++  }
++  if (paSize > 0) {
++    windows.foreach { w =>
++      require(!overlaps((w.base, w.size), (paBase, paSize)),
++        s"WumingLoadMem: loadable window ${w.base} overlaps PA RAM ${paBase}+${paSize}")
++    }
++    readOnly.foreach { ro =>
++      require(!overlaps(ro, (paBase, paSize)),
++        s"WumingLoadMem: read-only window ${ro._1} overlaps PA RAM ${paBase}+${paSize}")
++    }
++  }
 +}
 +
-+/** Host-side model: `+loadmem=` ELF parsing, write stream and readback check. */
-+class WumingLoadMemBlackBox(p: WumingLoadMemParams) extends BlackBox(Map(
-+  "MEM_BASE" -> IntParam(p.base),
-+  "MEM_SIZE" -> IntParam(p.size),
-+  "ENTRY" -> IntParam(p.entry),
-+  "BOOTROM_BASE" -> IntParam(p.bootromBase),
-+  "BOOTROM_SIZE" -> IntParam(p.bootromSize),
-+  "HMON_BASE" -> IntParam(p.hmonBase),
-+  "HMON_SIZE" -> IntParam(p.hmonSize),
-+  "PA_BASE" -> IntParam(p.paBase),
-+  "PA_SIZE" -> IntParam(p.paSize)
-+)) with HasBlackBoxResource {
++/** Host-side model: `+loadmem=` ELF parsing, write stream and readback check.
++  *
++  * The window table is flattened into fixed-size scalar parameters because a
++  * DPI-C call cannot pass open arrays under Verilator; `N_LOAD`/`N_RO` tell the
++  * model how many of the slots are live. */
++class WumingLoadMemBlackBox(p: WumingLoadMemParams) extends BlackBox(
++  Map(
++    "N_LOAD" -> IntParam(p.windows.length),
++    "N_RO" -> IntParam(p.readOnly.length),
++    "PA_BASE" -> IntParam(p.paBase),
++    "PA_SIZE" -> IntParam(p.paSize)
++  ) ++ (0 until WumingLoadMemParams.MaxWindows).flatMap { i =>
++    val w = p.windows.lift(i).getOrElse(LoadWindow(BigInt(0), BigInt(0), BigInt(0)))
++    Seq(
++      s"LOAD${i}_BASE" -> IntParam(w.base),
++      s"LOAD${i}_SIZE" -> IntParam(w.size),
++      s"LOAD${i}_ENTRY" -> IntParam(w.entry))
++  } ++ (0 until WumingLoadMemParams.MaxReadOnly).flatMap { i =>
++    val (b, sz) = p.readOnly.lift(i).getOrElse((BigInt(0), BigInt(0)))
++    Seq(
++      s"RO${i}_BASE" -> IntParam(b),
++      s"RO${i}_SIZE" -> IntParam(sz))
++  }
++) with HasBlackBoxResource {
 +  val io = IO(new Bundle {
 +    val clock = Input(Clock())
 +    val reset = Input(Reset())
