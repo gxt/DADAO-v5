@@ -18,6 +18,9 @@ Judged facts (each has a reachable FAIL):
   * **no** captured `frame_ip` is `leaf`'s `ret` address or `ret`+4: spec
     §5.4 says the return point is the *committed successor* (the call site),
     never the `ret` itself or its fall-through;
+  * every captured `frame_ip` equals the `cause_ip` the stub refreshed from
+    this entry's `cg15 rc2` before building the frame (ISS-m20-015): reading
+    the frame from the previous entry's globals makes the two differ;
   * the program finished (`RET end`, rc == 0).
 
 Exit status: 0 = built and every check passed; 1 = a check failed; 2 = setup.
@@ -225,6 +228,19 @@ def samples(text: str) -> list[int]:
     return [int(m, 16) for m in re.findall(r"K2 async user: frame_ip=0x([0-9a-f]+)", text)]
 
 
+def samples_with_cause(text: str) -> list[tuple[int, int]]:
+    """(frame.ip, refreshed cg15 rc2) from every async-entry line.
+
+    ``frame_ip`` is the adopted frame's ``ip``; ``cause_ip`` is the value the
+    stub refreshed into ``dadao_async_cause_ip`` from this entry's ``cg15 rc2``
+    *before* building the frame (ISS-m20-015).  The two must be equal; with the
+    old read order ``frame_ip`` is the previous entry's value while ``cause_ip``
+    is this one's.
+    """
+    return [(int(f, 16), int(c, 16)) for f, c in re.findall(
+        r"K2 async user: frame_ip=0x([0-9a-f]+) cause_ip=0x([0-9a-f]+)", text)]
+
+
 def judge(elf: Path, rc: int, text: str) -> list[tuple[str, str, str, bool]]:
     b = boundaries(elf)
     ips = samples(text)
@@ -236,6 +252,11 @@ def judge(elf: Path, rc: int, text: str) -> list[tuple[str, str, str, bool]]:
     hit_ret_site = any(ip in b["ret_sites"] for ip in ips)
     checks.append(("sampled a call+4 return site (coverage)", ">=1",
                    str(sum(1 for ip in ips if ip in b["ret_sites"])), hit_ret_site))
+    pairs = samples_with_cause(text)
+    mismatched = [(f, c) for f, c in pairs if f != c]
+    checks.append(("frame.ip == this entry's refreshed cg15 cause_ip", "0",
+                   f"{len(mismatched)} mismatched of {len(pairs)}",
+                   bool(pairs) and not mismatched))
     if ret is not None:
         bad = [ip for ip in ips if ip in (ret, ret + 4)]
         checks.append((f"no sample at ret({ret:#x})/ret+4", "0", str(len(bad)),

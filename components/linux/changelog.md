@@ -203,3 +203,7 @@
 - **2026-11-29 `m20-linux-001`**
   - 摘要：**arch/dadao 迁到 cfx 0.8.1 口径**。入口记录/原因改 `cg4 rc0`–`rc5`、出口意图改 `cg5 rc0`–`rc3`，配置/计数与 scratch 改 `cg7`（scratch 只用保证存在的 `rc63`/`rc62`，入口捕获从 4 槽收到 2 槽）；PTW 故障统一为同步 cause `PTWFAULT`（`1<<15`），细节由 `cfx_ptw cg8 rc4` 的 16 位 one-hot 解码（`MISSDGP`/`NWPERM` 等，`PTWACCERR` 为 bit15），`cause_info` 仍是 VA（`PTWACCERR` 为 PTE PA）；`cfx_time` 改 cfxha 62；cfx 身份/计数寄存器改 `cg7 rc0`；新增 `asm/uart.h` 定义 UART32/33（`cfxha 61`、`cg32/33`、`cg16` bit32/33），本端口控制台仍是 semihosting，未启用 tty。Linux K0/K1/K2/K5 门控与回归全绿（146/146、113/113、170/170、285/285）；K6 shell 受引擎侧异步入口 `prev_run_mode` 影响未过（见任务书遗留）。
   - 执行者：engineer
+
+- **2026-11-29 `m20-linux-002`**
+  - 摘要：**异步入口读序与 master 对齐（`ISS-m20-015`）**。`kernel/async_trap.S` 把 `cg15 rc0`–`rc4` / `cg5 rc0`–`rc3` 的刷新从第 4 步前移到 `frame.ip`/`frame.status` 读取之前，二者取当次入口的 `cause_ip`/`prev_mode`，不再读上一入口留下的旧全局。`kernel/entry_common.c` 的 `K2 async user` 行增打 `cause_ip`（当次刷新值），供 `m18_async_ret_probe.py` 新增断言「每条异步现场 `frame.ip` == 该次 `cg15 rc2`」；旧读序下该断言可达 FAIL。验收：K0 146/146、K1 113/113、K2 170/170、K5 285/285、K6 **82/82（修前 50/68，18 红全部转绿、无 PASS→FAIL）**；`check-patch-tree` linux 段 0 problem。
+  - 执行者：engineer

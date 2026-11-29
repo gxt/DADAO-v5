@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/entry_common.c b/arch/dadao/kernel/entry_common.c
 new file mode 100644
-index 000000000..20c42ef5e
+index 000000000..7c28d0c643307c75cac28db1411e9f4078efadaa
 --- /dev/null
 +++ b/arch/dadao/kernel/entry_common.c
-@@ -0,0 +1,387 @@
+@@ -0,0 +1,389 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * The generic entry/exit hooks this port owns (m14-linux-045).
@@ -283,14 +283,16 @@ index 000000000..20c42ef5e
 + * CFXESC at `escape cfx_umon` (spec/DADAO-12 §5.3 step 0).  Never returns.
 + */
 +extern void dadao_async_ack_sources(struct pt_regs *regs);
++extern unsigned long dadao_async_cause_ip;
 +void __noreturn dadao_async_user_return(struct pt_regs *regs);
 +
 +void __noreturn dadao_async_user_finish(struct pt_regs *regs)
 +{
 +	struct pt_regs *old_regs;
 +
-+	dadao_early_printf("K2 async user: frame_ip=%#lx sp=%#lx\n",
++	dadao_early_printf("K2 async user: frame_ip=%#lx cause_ip=%#lx sp=%#lx\n",
 +			   (unsigned long)regs->ip,
++			   (unsigned long)dadao_async_cause_ip,
 +			   (unsigned long)regs->rb[1]);
 +	arch_local_irq_disable();
 +	irq_enter_rcu();
