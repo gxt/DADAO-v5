@@ -126,6 +126,44 @@ _DEFSYMS = [
 _CRT0_TEXT_START_RE = re.compile(
     r'^(?P<indent>[ \t]*)\.section[ \t]+\.text\.start\b', re.MULTILINE)
 
+# Same-TU symbol visibility: `llc` marks global definitions `.globl`, and the
+# current toolchain emits a same-section `R_DADAO_REL26` for a `call` to such a
+# symbol (m14-llvm-007).  The flat-binary pipeline runs `llvm-objcopy -O binary`
+# without a linker, so the relocation is dropped and the `call` target becomes 0
+# (the guest never exits).  Rewriting `.globl` of TU-defined symbols to `.local`
+# lets `llvm-mc` resolve them in the TU.  Ported from
+# tools/testcases/unit/run_codegen_e2e.py::_localize_defined_globals
+# (m20-testcases-001); undefined (external) names keep `.globl` so a residual
+# relocation still fails closed downstream.
+_GLOBL_DIRECTIVE_RE = re.compile(
+    r'^(?P<indent>[ \t]*)\.globl(?P<sep>[ \t]+)'
+    r'(?P<name>[A-Za-z_.$][A-Za-z0-9_.$]*)(?P<tail>[ \t]*(?:@@[^\n]*)?)$',
+    re.MULTILINE)
+_LABEL_DEFINITION_RE = re.compile(
+    r'^[ \t]*(?P<name>[A-Za-z_.$][A-Za-z0-9_.$]*)[ \t]*:', re.MULTILINE)
+
+
+def _localize_defined_globals(text):
+    """Rewrite ``.globl`` of TU-defined symbols to ``.local``.
+
+    Returns ``(text, n_localized)`` so the caller can assert the rewrite was
+    live (a zero count means the pipeline is silently unrelocated).  Only names
+    defined in ``text`` are rewritten; an undefined (external) symbol keeps
+    ``.globl``.
+    """
+    defined = {m.group("name") for m in _LABEL_DEFINITION_RE.finditer(text)}
+    n_localized = 0
+
+    def _repl(match):
+        nonlocal n_localized
+        if match.group("name") not in defined:
+            return match.group(0)
+        n_localized += 1
+        return (match.group("indent") + ".local" + match.group("sep")
+                + match.group("name") + match.group("tail"))
+
+    return _GLOBL_DIRECTIVE_RE.sub(_repl, text), n_localized
+
 # QEMU's own error_report prefix; a machine reject (e.g. raw-prefix violation)
 # exits 1 and must never be read as a guest value.
 _QEMU_ERROR_PREFIX = "qemu-system-dadao:"
@@ -314,11 +352,18 @@ def target_value(tools, ir_abs, work_dir, stem, timeout, verbose=False):
                     (r_llc, None, None))
         with open(prog_s, "r", encoding="utf-8") as fh:
             prog_text = fh.read()
+        combined = crt0_text
+        if not combined.endswith("\n"):
+            combined += "\n"
+        combined += prog_text
+        combined, n_localized = _localize_defined_globals(combined)
+        if n_localized == 0:
+            return (None,
+                    "no .globl localized (expected >=1, e.g. '.globl main');"
+                    " flat binary has no linker",
+                    (r_llc, None, None))
         with open(comb_s, "w", encoding="utf-8") as fh:
-            fh.write(crt0_text)
-            if not crt0_text.endswith("\n"):
-                fh.write("\n")
-            fh.write(prog_text)
+            fh.write(combined)
     except OSError as exc:
         return None, f"concat failed: {exc}", (r_llc, None, None)
 

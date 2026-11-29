@@ -6,7 +6,7 @@
 **可并行分片**：否（单驱动脚本 `tools/testcases/diff_ir_lli.py` + 单门控 `make check-unit` 第 4/5 步；20 例共用同一平铺管线，无分片必要）
 **预估**：1–2 h
 **档位**：小改（复核 ≤20 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地（install-host；ir-lli 需 host `lli` + DADAO target 工具链 `llc`/`llvm-mc`/`llvm-objcopy`/`qemu-system-dadao`）
 
 ## 背景（问题根源 + 已核实事实，自包含）
@@ -72,19 +72,52 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：证据脚本 5/5 项通过（rc=0）；ir-lli 值级改前/禁用局部化 0/20、改后 20/20（matched 20/20，rc=0）；`make check-unit` 在结构闭合后 rc=0（真源未改时唯一红为 m20-llvm-007 的 `unclassified=2`）。
+**修改文件**：`tools/testcases/diff_ir_lli.py`（+49/−4：新增 `.globl` 局部化正则/函数，`target_value()` 拼接后局部化并断言改写数 >0）；本任务书。
 **验收结果**：
-**新发现/坑**：
-**遗留问题**：
+- 基线（真源 manifest 未改）：`structural: on-disk=104 include=20 exclude=82 unclassified=2`（`stack-protector*.ll`，属 m20-llvm-007），value 阶段未进入，driver rc=1；日志留运行期证据目录。
+- 值级（临时 manifest 仅补 2 条 exclude 做结构闭合；真源 manifest/语料/crt0 未改）：`hits: 20/20`、`matched: 20/20`、`diff_ir_lli: PASS`、rc=0；结构 `on-disk=104 include=20 exclude=84 unclassified=0 overlap=0 missing=0`。
+- fail-closed：临时 manifest 删 1 条 exclude ⇒ `unclassified=1`、rc=1；`cp` 还原（md5 `9cbc6f7b…`）⇒ 回绿。
+- 可达 FAIL（禁用局部化，即注回 `.globl`）：driver md5 `f1e29f09…` → `33927b63…`，rc=1、`hits: 0/20`；`cp` 还原 md5 `f1e29f09…` ⇒ `hits: 20/20`、rc=0。
+- `check-knowledge-refs` rc=0；运行期证据目录内 `run.sh` rc=0（含注入→FAIL→还原→回绿自检）。
+- `make check-unit`（真源 manifest 未改）：lit 188/188、test-codegen、test-elf、picolibc fast 均 PASS；仅 `[4/5] ir-lli` 在结构阶段 FAIL（`unclassified=2`）⇒ 外层 rc=2。
+- 合并门控（临时补 m20-llvm-007 两条 exclude；`cp`+md5 还原，交付态 manifest md5 `8c947843…` 前后一致）：`make check-unit` rc=0、`hits: 20/20`、`diff_ir_lli: PASS`、`check-unit: PASS`。
+**新发现/坑**：`llc` 的 `.globl` 行带 `@@ -- Begin function` 尾注释，正则须允许 `@@…` 尾（照搬先例正则；已验证 20 例合并 TU 中已定义符号残留 `.globl` = 0）；`crt0_user.s` 的 `.globl _start` 一并局部化无害（bootrom 按位置进入）。
+**遗留问题**：无代码遗留；`make check-unit` 的真源全绿需 m20-llvm-007 两条 exclude 合入（合并门控已实测 rc=0），本件 driver 在结构闭合后值级 20/20 rc=0。
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
-（待工程师填写）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| 只改本 TU 已定义名；未定义外部名须保留 `.globl` | ✅已修 | `_localize_defined_globals` 以标签集合过滤 | 专项：仅外部名 n=0 原文不变；定义名 n=1 → `.local`；混合 n=1 |
+| `llc` 的 `.globl` 带 `@@ -- Begin function` 尾注释，正则漏匹配会静默失效 | ✅已修 | 正则保留 `(?:@@[^\n]*)?` 尾 | 20 例合并 TU 中已定义符号残留 `.globl` = 0；`_start`/`main`/辅助函数均 `.local` |
+| 改写数 0 必须 FAIL，禁静默 | ✅已修 | `n_localized==0` 返回 `no .globl localized` 的 FAIL | helper 构造 n=0 可达；端到端禁用局部化 rc=1、0/20 |
+| `_start` 局部化是否破坏 bootrom 入口 | ✅已修 | 按定死修法一并局部化 | 值级 20/20 绿，入口按位置、不依赖符号名 |
+| 是否越界改 manifest/语料/crt0/llvm 工具 | ✅已修 | 仅 driver + 任务书 | `git status -uall` 仅列这两项 |
+| 计数断言是否恒真、证据脚本能否失败 | ✅已修 | 命中数现场派生（`$N/$N`）；注入前后 md5 必须不同 | 注入分支 md5 变化且 0/20 FAIL，还原回 20/20 |
+
+判决：全部 finding 已处置，状态置 `待验收`；合并门控 rc=0，真源未合入 m20-llvm-007 时的红归因其结构条目。
 
 #### 第 1 轮 reviewer 验收
-（待审查者填写）
+
+**重跑记录（reviewer 亲自执行，命令均在任务 worktree 内）**
+
+1. 证据脚本：`bash 运行期证据目录内/run.sh` ⇒ **rc=0，17/17 PASS**（helper 局部化 `n_undefined=0 n_defined=1`、include 集合 20=20、结构 fail-closed `rc=1/unclassified=1`、临时 manifest md5 `9cbc6f7b…` 还原一致、值级 `rc=0 hits=20/20 matched=20/20 unclassified=0`、注入 md5 `f1e29f09…→33927b63…` 后 `rc=1 hits=0/20`、还原 md5 回 `f1e29f09…` 后 `rc=0 20/20`、`check-knowledge-refs rc=0`）。
+2. **独立注入①**（改写函数保留计数但返回原文 ⇒ 局部化实际未生效、绕过 `n_localized==0` 断言）：`rc=1`、`structural unclassified=0`、`hits: 0/20 matched: 0/20`、`diff_ir_lli: FAIL`；`cp` 还原 md5 `f1e29f09…` ⇒ `rc=0 hits: 20/20`。
+3. **独立注入②**（`n_localized=0`）：`rc=1` 且逐例打印 `no .globl localized (expected >=1, …)` ⇒ 断言分支非静默、可达；还原 md5 `f1e29f09…` 一致。
+4. `make check-unit`（真源 manifest，未合 m20-llvm-007）：**rc=2**，lit 188/188、test-codegen/test-elf PASS，仅 `[4/5] ir-lli` 结构阶段 `unclassified=2`（`stack-protector*.ll`，逐行归因 m20-llvm-007，与本件无关）。
+5. `make check-unit`（临时补 007 两条 exclude，`cp`+md5 还原）：**rc=0**、`hits: 20/20 matched: 20/20`、`diff_ir_lli: PASS`、`check-unit: PASS (lit + codegen + elf + ir-lli + picolibc fast)`；manifest 还原 md5 `8c947843…`（与改前相同，无 `reviewer temp closure` 残留）。
+6. 代码审读：`_localize_defined_globals` 仅改写「名字 ∈ 文本标签集合」的 `.globl`，未定义外部名原样保留（helper 专项 `n=0` 原文不变）；`n_localized==0` 返回 FAIL 分支在 `target_value()` 拼接后、写 `comb_s` 前。
+
+**约束核验**
+
+- 范围：`git status -uall` 仅 `tools/testcases/diff_ir_lli.py` + 本任务书（`+72/−10`），manifest md5 `8c947843…`、`.ll`/crt0/spec/契约/Makefile/llvm 工具均未改；HEAD 仍 `3bae8dd74`（未提交）。
+- 注入还原纪律：两次注入均 `cp` 备份 + md5 前后对账，未用 `git checkout/restore/stash`；工作区快照（前后各 `git status -uall` + 目标文件 md5）与完成区「修改文件」声明一致。
+- 完成区 12 行（≤30），无具体运行期路径；证据脚本断言计数现场派生、注入非空且有可达 FAIL。
+
+**判决：Accepted**（验收命令在 reviewer 重跑下全部通过，硬约束无违反；`check-unit` 真源全绿待 m20-llvm-007 合入，已按基线红逐行归因）。
 
 ## 说明（边界、口径、假设）
 
