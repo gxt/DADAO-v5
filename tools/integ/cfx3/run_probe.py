@@ -74,26 +74,14 @@ def layout_for(machine: str, engine: str) -> str:
     return "vast-rtl" if engine == "chipyard" else "vast-qemu"
 
 
-# 已知差异（每条必须有 owner；未列出的差异一律 fatal）。cfx1 jmon 在
-# tests/arch/README.md 已记「本机未实现（m18-qemu-007；RTL 亦无 cfx1）」，
-# 但 contract-see §3 与矩阵把 Vast 标为 implemented ⇒ 适用性待裁定，
-# 不以矩阵静默放宽；按「待裁定 + 回派」记录。
 # 已登记差异：矩阵/契约判 implemented，某个引擎实测 CFXREG。每条必须有 owner
 # （回派模块 / 待立册任务）；未列出的差异一律 fatal。分类不是“放宽矩阵”，而是
 # 把“一方静默有、另一方静默无”显式落账（用户 2026-11-29 口径）。
+# 已关闭条目不在此保留：cfx1 jmon 已裁 not-applicable（m20-testcases-020）、
+# gem5 Tiny 复位已修复（m20-gem5-006）——留着会把新回归归到已关闭 issue 下。
 ACCEPTED_DIFFS = (
-    # 局限：jmon 条目按 `cfx + expected=ok` 匹配（其非 reserved 行很多），
-    # 同 cfx 内新的 ok→CFXREG 回归会归到同一 owner；owner 就是该 cfx 的
-    # 回派任务，故不再逐 rc 列举。hmon/ptw 条目已收窄到具体 cg/rc。
-    # cfx1 jmon：gem5 实现通过；QEMU 与 RTL 缺（tests/arch/README.md 曾记
-    # “本机未实现 cfx1（m18-qemu-007；RTL 亦无 cfx1）”）。
-    {"machine": "vast", "engine": "qemu", "cfx": "jmon",
-     "expected": "ok", "observed": "CFXREG",
-     "owner": "qemu（m20-qemu-001 遗漏；回派待立册）", "ref": "ISS-m20-017"},
-    {"machine": "vast", "engine": "chipyard", "cfx": "jmon",
-     "expected": "ok", "observed": "CFXREG",
-     "owner": "chipyard（m20-chipyard-002 遗漏；回派待立册）",
-     "ref": "ISS-m20-018"},
+    # 局限：hmon/ptw 条目已收窄到具体 cg/rc；同 cfx/cg/rc 内新的
+    # ok→CFXREG 回归会归到同一 owner（owner 就是该 cfx 的回派任务）。
     # RTL 的 hmon(cfx3)/ptw(cfx4) 未开 GewuCfxParams.commonRows：
     # cg0-cg2 与 cg3 rc12 实测 CFXREG，而同平台的 umon/smon/cache/hart/
     # pmem/time/uart 与 QEMU/gem5 均通过。
@@ -115,17 +103,6 @@ ACCEPTED_DIFFS = (
      "cg": 3, "rc": 12, "expected": "ok", "observed": "CFXREG",
      "owner": "chipyard（cfx4 cg3 rc12 未实现；回派待立册）",
      "ref": "ISS-m20-018"},
-    # gem5 Tiny 把 cg0-cg2 的 switch_run_mode/excp_vector 也读成当前 hypv 行的
-    # 3 / hmon SRAM（BootROM）起始；DADAO-12 §3.1-§3.3 规定这三行的复位为
-    # 2 与 0（Kaiwu §2 的 3 只覆盖当前 hypv 行 cg3）。QEMU 符合矩阵。
-    {"machine": "tiny", "engine": "gem5", "cfx": "hmon",
-     "cg": (0, 1, 2), "rc": (14, 15), "field": "reset",
-     "owner": "gem5（Tiny mode-row 复位值偏离 DADAO-12 §3.1-§3.3；回派待立册）",
-     "ref": "ISS-m20-019"},
-    {"machine": "tiny", "engine": "gem5", "cfx": "power",
-     "cg": (0, 1, 2), "rc": (14, 15), "field": "reset",
-     "owner": "gem5（Tiny mode-row 复位值偏离 DADAO-12 §3.1-§3.3；回派待立册）",
-     "ref": "ISS-m20-019"},
     # RTL Tiny 的 hmon(cfx3)/power(cfx63) 未开 commonRows：cg0-cg2、cg3 rc12
     # 与 hmon cg15 rc3 实测 CFXREG，而同机型 QEMU/gem5 均通过。
     {"machine": "tiny", "engine": "chipyard", "cfx": "hmon",
@@ -819,16 +796,17 @@ def render_report(results, plan_path: Path) -> str:
                     results["summary"]["reserved_cfxha_checks"]))
     lines.append("")
     lines.append("1. **Vast cfx1 `jmon`**：gem5 完整实现；QEMU 与 RTL 访问 ⇒ "
-                 "`CFXREG`（`tests/arch/README.md` 曾记 RTL/QEMU 无 cfx1）。")
+                 "`CFXREG`（`tests/arch/README.md` 曾记 RTL/QEMU 无 cfx1）。"
+                 "**2026-11-29 用户裁定 Vast 不实现 cfx1，矩阵/适用性已改 "
+                 "`not-applicable`；本节保留当时实测。**")
     lines.append("2. **RTL Vast cfx3 `hmon` / cfx4 `ptw` 的 mode rows**："
                  "`cg0-cg2` 与 `cg3 rc12` 在 QEMU/gem5 通过，RTL ⇒ `CFXREG`"
                  "（`GewuCfxParams.commonRows` 未开）。")
     lines.append("3. **RTL Tiny cfx3/cfx63**：同类 mode rows，另加 cfx3 "
                  "`cg15 rc3`；QEMU/gem5 通过，RTL ⇒ `CFXREG`。")
     lines.append("4. **gem5 Tiny cfx3/cfx63 的 `cg0-cg2` `switch_run_mode`/"
-                 "`excp_vector`**：gem5 读成当前 hypv 行的 3 / hmon SRAM（BootROM）"
-                 "起始；DADAO-12 §3.1-§3.3 规定这三行复位 2/0（QEMU 符合矩阵）；"
-                 "Kaiwu §2 的保存值 3 只覆盖当前 hypv 行（cg3，本表按移交值不判）。")
+                 "`excp_vector`**：已由 `m20-gem5-006` 关闭（保留 DADAO-12 "
+                 "§3.1-§3.3 2/0 与 Kaiwu §2 的历史说明）。")
     lines.append("")
     lines.append("## 差异清单")
     lines.append("")

@@ -8,7 +8,7 @@
 - vast × gem5：行 758（PASS 758 / FAIL 0），采样点 1057，复位检查点 377（PASS 377）
 - vast × chipyard：行 758（PASS 758 / FAIL 0），采样点 1057，复位检查点 377（PASS 377）
 - tiny × qemu：行 758（PASS 758 / FAIL 0），采样点 1057，复位检查点 58（PASS 58）
-- tiny × gem5：行 758（PASS 758 / FAIL 0），采样点 1057，复位检查点 58（PASS 46）
+- tiny × gem5：行 758（PASS 758 / FAIL 0），采样点 1057，复位检查点 58（PASS 58）
 - tiny × chipyard：行 758（PASS 758 / FAIL 0），采样点 1057，复位检查点 58（PASS 58）
 
 矩阵行数 753 + reserved cfxha 代表 5；`qemu_user` 平台：not-applicable（无寄存器面，见矩阵 basis）。
@@ -33,7 +33,7 @@
 1. **Vast cfx1 `jmon`**：gem5 完整实现；QEMU 与 RTL 访问 ⇒ `CFXREG`（`tests/arch/README.md` 曾记 RTL/QEMU 无 cfx1）。**2026-11-29 用户裁定 Vast 不实现 cfx1，矩阵/适用性已改 `not-applicable`；本节保留当时实测。**
 2. **RTL Vast cfx3 `hmon` / cfx4 `ptw` 的 mode rows**：`cg0-cg2` 与 `cg3 rc12` 在 QEMU/gem5 通过，RTL ⇒ `CFXREG`（`GewuCfxParams.commonRows` 未开）。
 3. **RTL Tiny cfx3/cfx63**：同类 mode rows，另加 cfx3 `cg15 rc3`；QEMU/gem5 通过，RTL ⇒ `CFXREG`。
-4. **gem5 Tiny cfx3/cfx63 的 `cg0-cg2` `switch_run_mode`/`excp_vector`**：gem5 读成当前 hypv 行的 3 / hmon SRAM（BootROM）起始；DADAO-12 §3.1-§3.3 规定这三行复位 2/0（QEMU 符合矩阵）；Kaiwu §2 的保存值 3 只覆盖当前 hypv 行（cg3，本表按移交值不判）。
+4. **gem5 Tiny cfx3/cfx63 的 `cg0-cg2` `switch_run_mode`/`excp_vector`**：已由 `m20-gem5-006` 关闭（保留 DADAO-12 §3.1-§3.3 2/0 与 Kaiwu §2 的历史说明）。
 
 ## 差异清单
 
@@ -55,10 +55,6 @@
 - `tiny` × chipyard：power `readback` 期望 ok、实际 4（18 个采样点）；owner：chipyard（Tiny cfx63 commonRows 未开；回派待立册）；ref：ISS-m20-018
 - `tiny` × chipyard：power `write` 期望 ok、实际 4（1 个采样点）；owner：chipyard（Tiny cfx63 cg3 rc12 未实现；回派待立册）；ref：ISS-m20-018
 - `tiny` × chipyard：power `write` 期望 ok、实际 4（18 个采样点）；owner：chipyard（Tiny cfx63 commonRows 未开；回派待立册）；ref：ISS-m20-018
-- `tiny` × gem5：hmon `reset` 期望 0x0000000000000000、实际 0x00000fff00000000（3 个采样点）；owner：gem5（Tiny mode-row 复位值偏离 DADAO-12 §3.1-§3.3；回派待立册）；ref：ISS-m20-019
-- `tiny` × gem5：hmon `reset` 期望 0x0000000000000002、实际 0x0000000000000003（3 个采样点）；owner：gem5（Tiny mode-row 复位值偏离 DADAO-12 §3.1-§3.3；回派待立册）；ref：ISS-m20-019
-- `tiny` × gem5：power `reset` 期望 0x0000000000000000、实际 0x0000ffffffff0000（3 个采样点）；owner：gem5（Tiny mode-row 复位值偏离 DADAO-12 §3.1-§3.3；回派待立册）；ref：ISS-m20-019
-- `tiny` × gem5：power `reset` 期望 0x0000000000000002、实际 0x0000000000000003（3 个采样点）；owner：gem5（Tiny mode-row 复位值偏离 DADAO-12 §3.1-§3.3；回派待立册）；ref：ISS-m20-019
 - `vast` × chipyard：hmon `read` 期望 ok、实际 4（1 个采样点）；owner：chipyard（cfx3 cg3 rc12 未实现；回派待立册）；ref：ISS-m20-018
 - `vast` × chipyard：hmon `read` 期望 ok、实际 4（18 个采样点）；owner：chipyard（cfx3 commonRows 未开；回派待立册）；ref：ISS-m20-018
 - `vast` × chipyard：hmon `readback` 期望 ok、实际 4（1 个采样点）；owner：chipyard（cfx3 cg3 rc12 未实现；回派待立册）；ref：ISS-m20-018
