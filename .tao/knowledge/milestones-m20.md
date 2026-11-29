@@ -28,13 +28,13 @@
 | --- | --- | --- | --- |
 | m20-linux-003 | 2026-11-29 13:16 | 4–8 h | pthread cancellation 回归定位（ISS-left-015） |
 | m20-testcases-019 | 2026-11-29 13:16 | 2–4 h | testcases 工具小修批（scan_source / math_test / check_converge） |
-| m20-gem5-006 | 2026-11-29 13:15 | 2–4 h | gem5 cfx3/cfx63 复位值（switch_run_mode=2/excp_vector=0） |
 | m20-linux-002 | 2026-11-29 13:15 | 2–4 h | async_trap 读序与 master 对齐 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-gem5-006 | 2026-11-29 13:56 | gem5 Tiny cfx3/cfx63 复位值对齐（58/58；ISS-m20-019） |
 | m20-llvm-008 | 2026-11-29 13:51 | fence 反汇编 SBZ + swym/fence 符号操作数诊断（lit 190/190） |
 | m20-infra-007 | 2026-11-29 13:31 | infra 小修批（写守卫/tset 守卫/ld.lld/日志归档/lit 计数） |
 | m20-testcases-020 | 2026-11-29 13:15 | cfx1 jmon Vast 改 not-applicable（用户裁定） |

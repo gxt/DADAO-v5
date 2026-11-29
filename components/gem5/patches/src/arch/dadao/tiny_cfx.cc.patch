@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/tiny_cfx.cc b/src/arch/dadao/tiny_cfx.cc
 new file mode 100644
-index 0000000..93ca80c
+index 0000000..7e86a1d
 --- /dev/null
 +++ b/src/arch/dadao/tiny_cfx.cc
-@@ -0,0 +1,554 @@
+@@ -0,0 +1,563 @@
 +// DADAO Tiny machine model: cfx_power (cfx63) + cfx3 hmon.
 +#include "arch/dadao/tiny_cfx.hh"
 +
@@ -291,13 +291,22 @@ index 0000000..93ca80c
 +            mr.cfxmem = maskInit;
 +            mr.cfxreg = maskInit;
 +            mr.cfxexe = maskInit;
-+            mr.switchRunMode = 3;  // hypv (DADAO-13 §1 cg3)
-+            // Platform-defined vector初值 (DADAO-13 §1): the hmon handler is
-+            // installed at the hmon SRAM base; the power reset vector is the
-+            // BootROM base.  Guest software still writes the hmon vector
-+            // explicitly at startup (spec/Kaiwu §4.4).
-+            mr.excpVector = (cfxha == TinyCfxhaHmon) ? hmonBase : romBase;
-+            mr.cgRegDeleg = (m == 3) ? ~0ULL : 0;
++            if (m == 3) {
++                // DADAO-13 §1 cg3: the hypv row keeps the hypv save value
++                // and the platform-defined vector (hmon SRAM base / BootROM
++                // base).  Guest software still writes the hmon vector
++                // explicitly at startup (spec/Kaiwu §4.4).
++                mr.switchRunMode = 3;
++                mr.excpVector =
++                    (cfxha == TinyCfxhaHmon) ? hmonBase : romBase;
++                mr.cgRegDeleg = ~0ULL;
++            } else {
++                // DADAO-12 §3.1-§3.3: the user/jail/supv rows reset to
++                // switch_run_mode = 2 (supv) and excp_vector = 0.
++                mr.switchRunMode = 2;
++                mr.excpVector = 0;
++                mr.cgRegDeleg = 0;
++            }
 +        }
 +        r.asyncIntrMask = (cfxha == TinyCfxhaHmon) ? ~0ULL : 0;
 +        r.cfxId = cfxha;

@@ -28,7 +28,8 @@
 @@     * records the hand-over (record 0) from the hmon data slots
 @@       +0x00/+0x08/+0x10/+0x18 of the 0xC00 page
 @@     * cfx2rd/cfx2rc register checks (power/hmon id, vector, switch mode,
-@@       prev mode, counters, scratch, intr mask, cg6 space descriptors)
+@@       prev mode, counters, scratch, intr mask, cg6 space descriptors) and
+@@       the cg0-cg2 mode-row reset values (switch_run_mode 2 / excp_vector 0)
 @@     * five synchronous fault classes x 3 cases (CFXMEM/ILLI/UNDI/MALIGN/
 @@       IALIGN), plus CFXTRAP/CFXESC/CFXPERM/CFXREG: before each fault the
 @@       application writes its landing address to the return slot (+0x18); at
@@ -179,6 +180,71 @@ main:
 	cfx2rd	cfx_power, cg6, rc3, rd10
 	set.zw	rd11, wp0, 5
 	set.zw	rd12, wp0, 16
+	call	[rb20, rd0, 0]
+
+	@@ ---- reset values of the user/jail/supv rows (DADAO-12 §3.1-§3.3) --
+	@@ cfx_hmon (3) and cfx_power (63) cg0-cg2: switch_run_mode (rc14)
+	@@ resets to 2 (supv) and excp_vector (rc15) resets to 0.  These reads
+	@@ come before the first cg0-cg2 write in this program, so they observe
+	@@ the power-on state (the hand-over firmware only touches cg3/cg4/cg5).
+	cfx2rd	cfx_hmon, cg0, rc14, rd10
+	set.zw	rd11, wp0, 2
+	set.zw	rd12, wp0, 51
+	call	[rb20, rd0, 0]
+
+	cfx2rd	cfx_hmon, cg0, rc15, rd10
+	set.zw	rd11, wp0, 0
+	set.zw	rd12, wp0, 52
+	call	[rb20, rd0, 0]
+
+	cfx2rd	cfx_hmon, cg1, rc14, rd10
+	set.zw	rd11, wp0, 2
+	set.zw	rd12, wp0, 53
+	call	[rb20, rd0, 0]
+
+	cfx2rd	cfx_hmon, cg1, rc15, rd10
+	set.zw	rd11, wp0, 0
+	set.zw	rd12, wp0, 54
+	call	[rb20, rd0, 0]
+
+	cfx2rd	cfx_hmon, cg2, rc14, rd10
+	set.zw	rd11, wp0, 2
+	set.zw	rd12, wp0, 55
+	call	[rb20, rd0, 0]
+
+	cfx2rd	cfx_hmon, cg2, rc15, rd10
+	set.zw	rd11, wp0, 0
+	set.zw	rd12, wp0, 56
+	call	[rb20, rd0, 0]
+
+	cfx2rd	cfx_power, cg0, rc14, rd10
+	set.zw	rd11, wp0, 2
+	set.zw	rd12, wp0, 57
+	call	[rb20, rd0, 0]
+
+	cfx2rd	cfx_power, cg0, rc15, rd10
+	set.zw	rd11, wp0, 0
+	set.zw	rd12, wp0, 58
+	call	[rb20, rd0, 0]
+
+	cfx2rd	cfx_power, cg1, rc14, rd10
+	set.zw	rd11, wp0, 2
+	set.zw	rd12, wp0, 59
+	call	[rb20, rd0, 0]
+
+	cfx2rd	cfx_power, cg1, rc15, rd10
+	set.zw	rd11, wp0, 0
+	set.zw	rd12, wp0, 60
+	call	[rb20, rd0, 0]
+
+	cfx2rd	cfx_power, cg2, rc14, rd10
+	set.zw	rd11, wp0, 2
+	set.zw	rd12, wp0, 61
+	call	[rb20, rd0, 0]
+
+	cfx2rd	cfx_power, cg2, rc15, rd10
+	set.zw	rd11, wp0, 0
+	set.zw	rd12, wp0, 62
 	call	[rb20, rd0, 0]
 
 	@@ ---- cg3 rc15 write ignores the low two bits (DADAO-13 §1) -----------

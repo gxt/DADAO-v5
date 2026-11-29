@@ -96,6 +96,21 @@ records:
   - {kind: check, id: 14, expect: bootrom_base - (63 << 42)}  # power cg6 start
   - {kind: check, id: 15, expect: bootrom_size}           # power cg6 size
   - {kind: check, id: 16, expect: 0x5}                    # power cg6 attr R|X
+  # 51..62: reset values of the user/jail/supv rows (DADAO-12 §3.1-§3.3):
+  # every cfx row cg0-cg2 has switch_run_mode (rc14) = 2 (supv) and
+  # excp_vector (rc15) = 0.  Read before the first cg0-cg2 write.
+  - {kind: check, id: 51, expect: 2}  # hmon cg0 rc14 switch_run_mode
+  - {kind: check, id: 52, expect: 0}  # hmon cg0 rc15 excp_vector
+  - {kind: check, id: 53, expect: 2}  # hmon cg1 rc14 switch_run_mode
+  - {kind: check, id: 54, expect: 0}  # hmon cg1 rc15 excp_vector
+  - {kind: check, id: 55, expect: 2}  # hmon cg2 rc14 switch_run_mode
+  - {kind: check, id: 56, expect: 0}  # hmon cg2 rc15 excp_vector
+  - {kind: check, id: 57, expect: 2}  # power cg0 rc14 switch_run_mode
+  - {kind: check, id: 58, expect: 0}  # power cg0 rc15 excp_vector
+  - {kind: check, id: 59, expect: 2}  # power cg1 rc14 switch_run_mode
+  - {kind: check, id: 60, expect: 0}  # power cg1 rc15 excp_vector
+  - {kind: check, id: 61, expect: 2}  # power cg2 rc14 switch_run_mode
+  - {kind: check, id: 62, expect: 0}  # power cg2 rc15 excp_vector
   # 41: cg3 rc15 writes ignore the low two bits (DADAO-13 §1): writing
   # hmon_base|3 lands as hmon_base, no fault, read-back is the stored value.
   - {kind: check, id: 41, expect: hmon_base}
