@@ -107,6 +107,10 @@ ptw 入口正确性用 hmon 腿证明即可（`ptw_sig.lds` 已迁，无需再�
   `tests/arch.yaml` + `tests/arch/{umon,ptw,hart,pmem}/`，同目录（README 等）写者互斥，须串行；几何迁移先于用例增补是自然顺序。
 - 非硬依赖：若某 S 任务只验证 qemu/gem5 腿（不碰 chipyard），内容上与本件无直接冲突，可并行；但因共享 `tests/arch/` 目录，仍须串行，故统一按「本件前置」排期最省返工。
 
+## 历史记录：入口地址前提被否定（工程师 2026-11-29 停止时记）
+
+- `0xffffff010100` 的 `addr[47:42] = 0x3F` 落在 cfxha 63（`cfx_power`）段，而 Vast 的 `power` 分区不设 SRAM（`spec/Kaiwu §1.1`）；该地址仅在 RTL `WumingVastAddressMap` 的非 spec 8 MiB 回归装载窗口内可跑，**不是合法地址**。入口新口径 = 按运行模式落 umon/smon/hmon 的 `base+0x2000`（见 `m20-testcases-029`）。
+
 ## 完成区
 
 **测试结果**：
