@@ -76,6 +76,34 @@ RESERVED_CFX = (6 << 42) | 0x40
 # 三种运行模式共用的 HSJU（H|S|U；J 不测）
 HSJU_ALL = 0xD
 
+# ---------------------------------------------------------------------------
+# 015：内存窗口页内的 ILLI（`m20-testcases-023`）
+#
+# 场景（判据全部现场派生，不从 RTL 观测反推）：
+#
+#   * 触发指令的 IP 落在**内存窗口页**：`VA[47:42] = 0`、`ptw_enable = 1`
+#     （`spec/DADAO-12 §2.2.2`）。stub 由镜像装到 PA RAM 的 `STUB_PA`，经
+#     `L1[0x1003]` 的 512 MiB 超页映射成 `STUB_VA` 后**取指**执行 ⇒ 取指本身
+#     也走 PTW；
+#   * 触发方式 = `trap` 到 reserved `cfxha`：`spec/DADAO-12 §5.2` 的
+#     「`trap`/`cfx2rd`/`cfx2rc`，`cfxha` 为 reserved ⇒ `ILLI`」；`cfxha` 取
+#     reserved 集合里最小的那个（spec 的区间与 `contracts/opcodes.yaml` 的
+#     `legality` 两份来源互校，见 `reserved_cfxha()`）；
+#   * 期望 `cause_id = ILLI`、`cause_info` = **触发指令的 32 位编码**
+#     （`contract-see §6.1` 的 `1 << 8` 行 = `spec/DADAO-12 §4.1`；编码由
+#     `contracts/opcodes.yaml` 的 `trap_ciii_cfx` 现场拼出），既非 0、也非任何
+#     访存地址；`cause_ip` = 窗口内的指令地址（§4.1/§5.2「cause_ip 指向触发
+#     指令」）；
+#   * **对比面**（同一站点、同一窗口页）：reserved cfx 的普通 `ld` 是 `CFXMEM`、
+#     `cause_info` = 访存地址（`spec/DADAO-12 §5.2`「reserved cfx 的普通
+#     `ld/st` 归 `CFXMEM`」+ `ADR-0004 D5.6`）⇒ 两个 info 语义在同一次运行里
+#     被区分开（这正是「非访存地址」的可达 FAIL 路径）。
+#
+# `STUB_PA` 在 `L1[0x1003]` 的超页内（DA/DB/DC/DD 四个数据页都在同一超页的
+# 0 号片段），且 64 KiB 页对齐 ⇒ 自成一个页面、不与数据页/页表/签名区重叠。
+STUB_PA = 0x6E00_0000
+STUB_VA = VA_BASE + STUB_PA
+
 
 # RTL 上运行期**观测不到**的槽：{case: {slot: 观测值}}（登记在
 # `tests/arch/expected-divergences.yaml`，`--selfcheck` 双向核对）。
@@ -184,6 +212,8 @@ L2_INIT = {
     11: {0: PTE_DA_A0D0},
     12: {0: PTE_DA_A0D0},
     13: {},                                           # cfx 空间旁路：空表 + 保留 cfx
+    # 015（`m20-testcases-023`）：stub 走 L1[0x1003] 的超页，L2 不参与
+    15: {},
     # 016/017/019/020：超页用例不动 L2；018/021 需要 L2[0] 的 GPF 缺页
     16: {0: PTE_DA_A0D0},
     17: {0: PTE_DA_A0D0},
@@ -201,6 +231,122 @@ CASES = tuple(sorted(L2_INIT))
 # ---------------------------------------------------------------------------
 def _cause_value(name):
     return 1 << load_checker().bit_table(_REPO)["class"][name]
+
+
+def _opcode(ident: str) -> dict:
+    """`contracts/opcodes.yaml` 的一条操作码（`value`/`fields`）。"""
+    import yaml
+
+    path = _REPO / "contracts" / "opcodes.yaml"
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:        # noqa: BLE001
+        raise SystemExit("gen_ptw_sig_tables: 读 %s 失败: %s" % (path, exc))
+    for entry in data or []:
+        if isinstance(entry, dict) and entry.get("id") == ident:
+            return entry
+    raise SystemExit("gen_ptw_sig_tables: opcodes.yaml 缺 %s" % ident)
+
+
+def opcode_word(ident: str, **fields) -> int:
+    """按 `contracts/opcodes.yaml` 的字段位域拼一条 32 位指令字。
+
+    与 `tests/arch/{cache,hart,pmem}` 的同名小工具同形；本 scope 只需一条操作码，
+    故随生成器内联（不跨 scope 引一个驱动模块）。字段名取 YAML 的 `name`
+    （`cfxha`/`immu18` …），位域取 `bits: [hi:lo]`；值装不下即失败。
+    """
+    op = _opcode(ident)
+    word = int(str(op["value"]), 16)
+    for field in op.get("fields") or []:
+        name = field.get("name")
+        if name not in fields:
+            raise SystemExit("gen_ptw_sig_tables: %s 的字段 %r 未给值"
+                             % (ident, name))
+        m = re.fullmatch(r"\[(\d+):(\d+)\]", str(field.get("bits", "")).strip())
+        if not m:
+            raise SystemExit("gen_ptw_sig_tables: %s.%s 位域 %r 不支持"
+                             % (ident, name, field.get("bits")))
+        hi, lo = int(m.group(1)), int(m.group(2))
+        value = int(fields[name])
+        if value < 0 or value >= (1 << (hi - lo + 1)):
+            raise SystemExit("gen_ptw_sig_tables: %s.%s = %#x 装不下 %s"
+                             % (ident, name, value, field.get("bits")))
+        word |= value << lo
+    return word
+
+
+def _spec_reserved_ranges() -> set:
+    """`spec/DADAO-12` 的 reserved cfxha 集合（三处出现必须同集合）。
+
+    形如 `reserved 核芯功能扩展（6-14、16-31、33-34、35-60）` 与
+    `reserved（`6–14`、…）`（连字符有 ASCII `-` 与 en dash `–` 两种写法）。
+    """
+    text = (_REPO / ptw_geometry.SPEC).read_text(encoding="utf-8")
+    found = []
+    for m in re.finditer(r"reserved[^（\n]{0,16}（([^）\n]*)）", text):
+        pairs = re.findall(r"(\d+)\s*[-\u2013]\s*(\d+)", m.group(1))
+        if not pairs:
+            continue                     # `reserved（访问 ⇒ CFXREG）` 之类
+        values = set()
+        for lo, hi in pairs:
+            if int(lo) > int(hi):
+                raise SystemExit("gen_ptw_sig_tables: spec 的 reserved 区间"
+                                 " %s-%s 反了" % (lo, hi))
+            values.update(range(int(lo), int(hi) + 1))
+        found.append(values)
+    if not found:
+        raise SystemExit("gen_ptw_sig_tables: spec 里找不到 reserved cfxha 区间")
+    if any(v != found[0] for v in found):
+        raise SystemExit("gen_ptw_sig_tables: spec 的 reserved cfxha 集合不一致: %r"
+                         % (found,))
+    return found[0]
+
+
+def _legal_cfxha(op: dict) -> set:
+    """`op` 的 `legality` 里 `cfxha` 项 ⇒ 合法 cfxha 集合（0..63）。
+
+    只支持本册用到的三种比较（`<=`/`==`/`>=`）与 `||` 连接；遇到别的形态即失败
+    （不猜）。
+    """
+    preds = []
+    for rule in op.get("legality") or []:
+        for leg in str(rule).split("||"):
+            leg = leg.strip()
+            if not leg.startswith("cfxha"):
+                continue
+            m = re.fullmatch(r"cfxha\s*(<=|==|>=)\s*(\d+)", leg)
+            if not m:
+                raise SystemExit("gen_ptw_sig_tables: legality %r 不支持" % leg)
+            opnd, value = m.group(1), int(m.group(2))
+            preds.append({"<=": lambda v, n=value: v <= n,
+                          ">=": lambda v, n=value: v >= n,
+                          "==": lambda v, n=value: v == n}[opnd])
+    if not preds:
+        raise SystemExit("gen_ptw_sig_tables: legality 里没有 cfxha 项")
+    return {v for v in range(64) if any(p(v) for p in preds)}
+
+
+def reserved_cfxha() -> int:
+    """reserved `cfxha` 的最小值；spec 与 `contracts/opcodes.yaml` 双向互校。
+
+    `spec/DADAO-12 §1/§5.2`：reserved = `6–14`、`16–31`、`33–34`、`35–60`；
+    `contracts/opcodes.yaml` 的 `trap_ciii_cfx.legality`：合法 = `cfxha <= 5 ||
+    cfxha == 15 || cfxha == 32 || cfxha >= 61`。两份来源在 0..63 上必须给出同一个
+    保留集合，否则现场失败。
+    """
+    legal = _legal_cfxha(_opcode("trap_ciii_cfx"))
+    from_contract = set(range(64)) - legal
+    from_spec = _spec_reserved_ranges()
+    if from_contract != from_spec:
+        raise SystemExit("gen_ptw_sig_tables: reserved cfxha 两份来源不符："
+                         "opcodes.yaml %r vs spec %r"
+                         % (sorted(from_contract), sorted(from_spec)))
+    return min(from_spec)
+
+
+ILLI_TRAP_HA = reserved_cfxha()
+# `trap cfx<reserved>, 0`：`immu18 = 0`（不是 semihosting 窗口）
+ILLI_TRAP_WORD = opcode_word("trap_ciii_cfx", cfxha=ILLI_TRAP_HA, immu18=0)
 
 
 def expected_slots(case: int) -> list:
@@ -299,7 +445,7 @@ def emit_inc() -> str:
         "@@ cause_id 期望（`contract-see §6.1` 大类）与 `cfx_ptw cg8 rc4` 细节位",
         "@@ （`§6.1.1` = `DADAO-12 §4.5`，0.8.1 扁平细节：cause 恒 PTWFAULT）",
     ]
-    for name in ("CFXMEM", "CFXPERM", "CFXREG", "PTWFAULT"):
+    for name in ("CFXMEM", "CFXPERM", "CFXREG", "PTWFAULT", "ILLI"):
         out.append(_equ("CAUSE_" + name, 1 << cls[name]))
     # PTW 细节位：只进 `cfx_ptw cg8 rc4`（不是 `excp_cause_id`）。旧名
     # `CAUSE_DGPTRAP`/`CAUSE_IGPTRAP`/`CAUSE_NONPTW` 随 0.8.1 删除 —— 不再发射。
@@ -315,6 +461,15 @@ def emit_inc() -> str:
         _equ("PTE_SUPER_MISS", PTE_SUPER_MISS),
         _equ("PTE_SUPER_FRAG_MISS", PTE_SUPER_FRAG_MISS),
         _equ("PTE_DA_GPF_MISS", PTE_DA_GPF_MISS),
+    ]
+    out += [
+        "",
+        "@@ 015（`m20-testcases-023`）：stub 页（镜像装到 PA RAM、超页映射）的 VA；",
+        "@@ `ILLI_TRAP_WORD` = `trap cfx%d, 0` 的 32 位编码（`contracts/opcodes.yaml`）"
+        % ILLI_TRAP_HA,
+        _equ("STUB_VA", STUB_VA),
+        _equ("ILLI_TRAP_HA", ILLI_TRAP_HA),
+        _equ("ILLI_TRAP_WORD", ILLI_TRAP_WORD),
     ]
     out += [
         "",
@@ -443,6 +598,60 @@ def selfcheck() -> int:
     if asm_cases != list(CASES):
         problems.append("ptw_sig.S 的 PTW_CASE 块 %r ≠ 生成器页表 case %r"
                         % (asm_cases, list(CASES)))
+
+    # --- 015：stub 页与 ILLI 触发（`m20-testcases-023`）---------------------
+    # ④ stub 页必须是 64 KiB 页对齐、落在 `L1[0x1003]` 的 512 MiB 超页里、且
+    #    不与数据页/页表/签名区重叠；VA 的 L1 索引必须正好是 `0x1003`。
+    page_size = 1 << GEO.page_shift
+    super_size = 1 << GEO.superpage_shift
+    if STUB_PA % page_size:
+        problems.append("STUB_PA %#x 不是 %d KiB 页对齐" % (STUB_PA, page_size >> 10))
+    if not DATA_BASE <= STUB_PA < DATA_BASE + super_size:
+        problems.append("STUB_PA %#x 不在 L1[0x1003] 的 %d MiB 超页 [%#x, %#x) 内"
+                        % (STUB_PA, super_size >> 20, DATA_BASE,
+                           DATA_BASE + super_size))
+    hi, lo = GEO.l1_field
+    stub_l1 = (STUB_VA >> lo) & ((1 << (hi - lo + 1)) - 1)
+    if stub_l1 != 0x1003 or 0x1003 not in L1_INIT:
+        problems.append("STUB_VA %#x 的 L1 索引 %#x ≠ 0x1003（或该表项未预置）"
+                        % (STUB_VA, stub_l1))
+    for name, pa in (("DA", DA), ("DB", DB), ("DC", DC), ("DD", DD),
+                     ("PT_L1", PT_L1), ("PT_L2", PT_L2), ("PT_L1B", PT_L1B),
+                     ("PT_L2B", PT_L2B)):
+        if pa // page_size == STUB_PA // page_size:
+            problems.append("STUB_PA 与 %s 落在同一 %d KiB 页" % (name,
+                                                                  page_size >> 10))
+    # ⑤ ILLI 触发：reserved cfxha 的两份来源一致（`reserved_cfxha()` 内已互校），
+    #    编码是 32 位且非 0、落在 `contract-see §6.1` 的 `ILLI` 位；`ptw_sig.S`
+    #    里的字面量必须是同一个 cfxha（一遍现场派生、一遍汇编字面量 ⇒ 互校）。
+    if not 0 < ILLI_TRAP_WORD < (1 << 32):
+        problems.append("ILLI_TRAP_WORD %#x 不是非 0 的 32 位字" % ILLI_TRAP_WORD)
+    if "ILLI" not in load_checker().bit_table(_REPO)["class"]:
+        problems.append("contract-see §6.1 的大类位表里没有 ILLI")
+    asm_text = (HERE / "ptw_sig.S").read_text(encoding="utf-8")
+    stub_start = asm_text.find('.section .ptstub')
+    stub_end = asm_text.find('\t.text', stub_start + 1) if stub_start >= 0 else -1
+    if stub_start < 0 or stub_end < 0:
+        problems.append("ptw_sig.S 缺 `.section .ptstub` … `.text` 段")
+        stub_text = ""
+    else:
+        stub_text = asm_text[stub_start:stub_end]
+    stub_traps = {int(n) for n in re.findall(r"trap\s+cfx(\d+)\s*,\s*0", stub_text)}
+    if stub_traps != {ILLI_TRAP_HA}:
+        problems.append("ptw_sig.S 的 `.ptstub` 里 `trap cfx<N>, 0` 字面量 %r ≠ "
+                        "派生 reserved cfxha %d"
+                        % (sorted(stub_traps), ILLI_TRAP_HA))
+    if RESERVED_CFX >> 42 != ILLI_TRAP_HA:
+        problems.append("013 的 RESERVED_CFX cfxha %d 与派生值 %d 不一致"
+                        % (RESERVED_CFX >> 42, ILLI_TRAP_HA))
+    # ⑥ `.lds` 必须把 stub 段放在 `STUB_PA`（链接布局与生成器互校）。
+    m = re.search(r"ASSERT\(ADDR\(\.ptstub\)\s*==\s*(0x[0-9a-fA-F]+)",
+                  (HERE / "ptw_sig.lds").read_text(encoding="utf-8"))
+    if not m:
+        problems.append("ptw_sig.lds 缺 `ASSERT(ADDR(.ptstub) == …)`")
+    elif int(m.group(1), 16) != STUB_PA:
+        problems.append("ptw_sig.lds 的 .ptstub 地址 %s ≠ STUB_PA %#x"
+                        % (m.group(1), STUB_PA))
     if problems:
         for p in problems:
             print("  [FAIL] %s" % p)

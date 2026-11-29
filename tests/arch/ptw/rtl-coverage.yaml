@@ -84,9 +84,9 @@ cases:
     note: "cfx 空间旁路：PTE 全零时 cfx_pmem SRAM 写/读回 + 保留 cfx ⇒ CFXMEM（3 槽与 QEMU/gem5 相同；`m16-chipyard-022` 补齐 SRAM 窗口后由 `m16-testcases-019` 从 gap 提升）"
 
   arch-ptw-015:
-    status: gap
-    reason: "`ILLI` 的 `cause_info` = 指令编码（内存窗口内的 IP）在 RTL 上未验证：需要可构造的只读内存窗口页，且 RTL 的 ILLI `cause_info` 取值未在本任务核对（不拿实现现状当期望）。"
-    close_when: "RTL 的只读内存窗口页与 ILLI `cause_info` 语义核对通过后，把该场景加入 `ptw_sig.S`"
+    status: guest
+    rtl_case: 15
+    note: "IP 在内存窗口页（VA[47:42]=0、ptw_enable=1）内的 ILLI（reserved cfxha 的 trap）⇒ cause_info = 触发指令的 32 位编码（非 0、非访存地址）+ cause_ip = 窗口内指令地址；同站点 reserved cfx 的普通 ld ⇒ CFXMEM、cause_info = 访存地址（对比面）"
 
   # 超页 / 小页缺失（m20-testcases-022）：`ptw_sig.S` 的 PTW_CASE 16–21，
   # 判据 = guest 内断言（cause = PTWFAULT + `cfx_ptw cg8 rc4` 恰好一位 + cause_info）。

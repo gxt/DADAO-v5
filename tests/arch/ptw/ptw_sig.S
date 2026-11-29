@@ -23,9 +23,16 @@
 @@   DA/DB/DC/DD = 0x6000_0000/0x6100_0000/0x6200_0000/0x6300_0000
 @@   数据由探针在运行期经 VA = PA + 2 TiB 写入（超页 L1[0x1003]）。
 @@
-@@ 用例选择：`llvm-mc --defsym PTW_CASE=<n>`（1..13 与 16..21，编号 = case 号
-@@ 001–013 / 016–021）。014 已删（ADWBFAIL，用户 2026-11-25 裁定）；015 是登记
-@@ gap、无 RTL 镜像，故不为 014/015 保留号位。
+@@ 用例选择：`llvm-mc --defsym PTW_CASE=<n>`（1..13、15 与 16..21，编号 = case 号
+@@ 001–013 / 015 / 016–021）。014 已删（ADWBFAIL，用户 2026-11-25 裁定）。
+@@
+@@ 015（`m20-testcases-023`）：触发指令的 IP 落在**内存窗口页**（`VA[47:42] = 0`、
+@@ `ptw_enable = 1`）⇒ `ILLI` 的 `cause_info` = 触发指令的 32 位编码（非 0、非访存
+@@ 地址）。stub 由镜像装到 PA `STUB_PA`（`.ptstub` 段，`+loadmem` 的 PA 窗口），
+@@ 经 `L1[0x1003]` 的 512 MiB 超页映射成 `STUB_VA` 后取指执行；触发方式 =
+@@ `trap` 到 reserved `cfxha`（`spec/DADAO-12 §5.2`），编码由 `contracts/opcodes.yaml`
+@@ 现场派生（`ILLI_TRAP_WORD`）。同一次运行还对同一站点做对比面：reserved cfx 的
+@@ 普通 `ld` ⇒ `CFXMEM`、`cause_info` = 访存地址（§5.2 + `ADR-0004 D5.6`）。
 @@
 @@ 016–021 = 超页 / 小页缺失（`m20-testcases-022`）：`spec/DADAO-12 §2.2.6` 的
 @@ 第 2/3/5 级触发条件 × {数据, 取指}。几何（SPF/GPF 选位、尺寸、要清的片段位）
@@ -116,6 +123,10 @@
 
 .macro	READ_INFO rd
 	ld.o	\rd, [rb20, HMON_FRAME_CAUSE_INFO]
+.endm
+
+.macro	READ_IP rd
+	ld.o	\rd, [rb20, HMON_FRAME_CAUSE_IP]
 .endm
 
 @@ PTW 细节位（`cfx_ptw cg8 rc4`；`m20-testcases-022`）
@@ -504,6 +515,45 @@ c13_ok:
 	SIG_DUMP	TEST_BUF, 3
 	__EXIT	0
 
+.elseif PTW_CASE == 15
+	@@ ---- 015：内存窗口页（VA[47:42]=0、ptw_enable=1）内的 ILLI ----
+	.set	PTW_HAVE_STUB, 1	@@ 下文 `.ptstub` 段的开关（与分派条件同一处）
+	@@ 判据（`spec/DADAO-12 §2.2.2/§4.1/§5.2`、`contract-see §6.1`、
+	@@ `contracts/opcodes.yaml`、`ADR-0004 D5.6`）：reserved cfxha 的 `trap` ⇒
+	@@ `ILLI`，`cause_info` = 该 `trap` 的 32 位编码（非 0、非访存地址），
+	@@ `cause_ip` = 窗口内的指令地址；同一站点 reserved cfx 的普通 `ld` ⇒
+	@@ `CFXMEM`、`cause_info` = 访存地址（对比面）。
+	@@
+	@@ 前提：PTW 开着（置位后到此从未关过；rc8 = `ptw_enable`）
+	cfx2rd	cfx_ptw, cg8, rc8, rd5
+	__VERIFY_RD	1, rd5, 1
+	@@ (a) ILLI：跳到窗口页的 stub 首指令
+	ARM_FAULT	c15_illi_ok
+	set.rb	rb5, STUB_VA
+	set.rd	rd6, 0
+c15_illi_fault:
+	jump	[rb5, rd6, 0]
+c15_illi_ok:
+	READ_CAUSE	rd5
+	__VERIFY_RD	2, rd5, CAUSE_ILLI
+	READ_INFO	rd6
+	__VERIFY_RD	3, rd6, ILLI_TRAP_WORD
+	READ_IP		rd6
+	__VERIFY_RD	4, rd6, STUB_VA
+	@@ (b) 对比面：同一窗口页里对 reserved cfx 的普通 ld ⇒ CFXMEM + 访存地址
+	set.rb	rb4, RESERVED_CFX
+	ARM_FAULT	c15_mem_ok
+	set.rb	rb5, STUB_VA + STUB_LD_OFF
+	set.rd	rd6, 0
+c15_mem_fault:
+	jump	[rb5, rd6, 0]
+c15_mem_ok:
+	READ_CAUSE	rd5
+	__VERIFY_RD	5, rd5, CAUSE_CFXMEM
+	READ_INFO	rd6
+	__VERIFY_RD	6, rd6, RESERVED_CFX
+	__EXIT	0
+
 .elseif PTW_CASE == 16
 	@@ ---- 016：数据读超页缺失（L1 P=0、SP=1）⇒ MISSDSP ----
 	EDIT_L1	SS_L1, PTE_SUPER_MISS
@@ -604,8 +654,22 @@ c21_ok:
 	__EXIT	0
 
 .else
-	.error	"PTW_CASE must be 1..13 or 16..21"
+	.error	"PTW_CASE must be 1..13, 15 or 16..21"
 .endif
+
+	@@ 015 的 stub：镜像装到 PA `STUB_PA`（`.ptstub` 段），经超页映射成
+	@@ `STUB_VA` 后**取指**执行；两条触发指令各 4 字节（`SimRISC-00` 定长指令），
+	@@ 偏移由标号差给出（不写死 4）。
+	.section .ptstub, "ax"
+.ifdef PTW_HAVE_STUB
+stub_base:
+	trap	cfx6, 0			@@ +0：reserved cfxha ⇒ ILLI，info = 本指令编码
+stub_ld:
+	ld.o	rd5, [rb4, 0]		@@ +4：reserved cfx 的普通 ld ⇒ CFXMEM
+	__EXIT	0x41			@@ +8：两条都没触发 ⇒ 判红
+	.equ	STUB_LD_OFF, stub_ld - stub_base
+.endif
+	.text
 
 	@@ 放行块（cfx_hmon/hypv 下把 cfx_ptw 的 hypv 源掩码打开）
 	.balign 4

@@ -11,7 +11,7 @@
 | `ptw_carrier_tlb.py` / `check_tlb.py` | QEMU/gem5 的载体与驱动入口（`kind: driver`，`--only <case>`） |
 | `expected.yaml` | 20 条 case 的期望清单（大类/子原因/`cause_info` 语义/已接线签名槽/来源 §） |
 | `ptw_geometry.py` | 页表几何与缺失位名：从 `spec/DADAO-12 §2.2.3/§2.2.4/§2.2.6` 现场派生（`--selfcheck`） |
-| `ptw_sig.S` + `ptw_sig.lds` + `gen_ptw_sig_tables.py` | **RTL 承载**：同一组 case id/期望；`--defsym PTW_CASE=1..13 与 16..21` 选场景 |
+| `ptw_sig.S` + `ptw_sig.lds` + `gen_ptw_sig_tables.py` | **RTL 承载**：同一组 case id/期望；`--defsym PTW_CASE=1..13、15 与 16..21` 选场景（015 的 stub 在 `.ptstub` 段，装到 PA RAM 后经超页映射取指） |
 | `check_ptw_rtl.py` + `rtl-coverage.yaml` | RTL 驱动与 20 条 case 的覆盖清单（`signature`/`guest`/`partial`/`gap`） |
 | `ptw_regs.S` / `check_ptw_regs.py` | cfx4 寄存器面 + 地址路由（`m16-chipyard-006`；由原 `tools/chipyard/ptw/` 迁入） |
 | `ptw_walk.S` + `gen_ptw_walk_tables.py` / `check_ptw_walk.py` | 两级步查 + A/D + 故障（`m16-chipyard-007`；由原 `tools/chipyard/ptw/` 迁入） |
@@ -39,15 +39,15 @@ guest 内断言（非零退出 = 该镜像内第 N 条断言失败）。
 `close_when` 必填）：cfx4 当前**没有**逐槽例外。**页表一律放在内存里**（PTE 用
 内存物理地址，用户 2026-11-25 裁定），**PTWACCERR 不做用例**（`DIV-04`，已按该
 裁定关闭）；`arch-ptw-007` 只留 `flush_ok` 两槽，`arch-ptw-014`（PTWACCERR「条目级
-遇错即停」）整条删除（15→14 case，RTL 的 gap 只剩 `015`）。
+遇错即停」）整条删除（15→14 case）。
 
 ## 覆盖与缺口（不假装全覆盖）
 
 `rtl-coverage.yaml` 是机器可读清单，`check_ptw_rtl.py --selfcheck` 与
 `tests/arch.yaml` 的全部 `arch-ptw-*` 双向核对。当前：`signature` 4 条
-（002/006/007/**013**）、`guest` 15 条（001/003/004/005/008/009/010/011/012 与
-016–021）、`gap` 1 条（015，原因与 `close_when` 在清单里）。`gap` 返回 77
-（`GAP`），不当作通过；`run_arch` 只对清单登记过的 gap 放行。
+（002/006/007/**013**）、`guest` 16 条（001/003/004/005/008/009/010/011/012、
+**015** 与 016–021）、`gap` **0** 条。`gap` 返回 77（`GAP`），不当作通过；
+`run_arch` 只对清单登记过的 gap 放行。
 
 **超页/小页缺失（`m20-testcases-022`）**：`arch-ptw-016`–`021` 逐位补齐
 `cfx_ptw cg8 rc4` 的 bit1–3/5–7（`MISSDSP`/`MISSDSPF`/`MISSDGPF` 数据，
@@ -64,24 +64,108 @@ RTL 的 `cfx_pmem` SRAM 窗口后，`ptw_sig.S` 加 `PTW_CASE=13`（页表整表
 签名流 3 槽 `[写后回读, cause_id, cause_info]`，与 QEMU/gem5 同一组值。
 
 **RTL PTW cause 回归（`m16-testcases-022` / 0.8.1）**：`m17-chipyard-001` 把 RTL 的
-`excp_cause_id` 对齐 `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 的 16 位 one-hot 细节；
-旧的高位位图（DGPTRAP/ADWBFAIL 等）已删除。
-`CFXMEM`/`CFXPERM` 置位时 `[63:32]` 全 0）后，RTL 承载的 14 条 case 全部转绿：
-`009/011/013` 由 known-red 变 `PASS`（rc=0），`002/006/007` 不回归，`015`
-仍是 `gap`（rc=77）；`014` 已随后续裁定删除（用户 2026-11-25，`DIV-04`）。
-`arch-ptw-013` 的签名槽 0（cfx_pmem 写后回读）原先在 `SIGUPD` 前被
-`INVAL_ALL` 覆写的 `rd6`（`CTL_INVALID_ALL`）覆盖，记成命令字而非回读值；本任务
-把 `SIGUPD` 移到回读断言之后（槽序不变），与 `expected.yaml` 的 M1 逐字节一致。
+`excp_cause_id` 对齐 `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 的 16 位 one-hot 细节
+（旧的高位位图 DGPTRAP/ADWBFAIL 等已删除；`CFXMEM`/`CFXPERM` 置位时 `[63:32]` 全 0）
+后，RTL 承载的 case 全部转绿：`009/011/013` 由 known-red 变 `PASS`（rc=0），
+`002/006/007` 不回归；`014` 已随后续裁定删除（用户 2026-11-25，`DIV-04`），
+`015` 的 gap 由 `m20-testcases-023` 关闭（见下）。`arch-ptw-013` 的签名槽 0
+（cfx_pmem 写后回读）原先在 `SIGUPD` 前被 `INVAL_ALL` 覆写的 `rd6`
+（`CTL_INVALID_ALL`）覆盖，记成命令字而非回读值；`m16-testcases-019` 把 `SIGUPD`
+移到回读断言之后（槽序不变），与 `expected.yaml` 的 M1 逐字节一致。
+
+**015 关 gap（`m20-testcases-023`）**：RTL 承载补 `PTW_CASE=15`，判据现场派生、
+**不从 RTL 观测反推**——`ILLI` 的 `cause_info` = 触发指令的 32 位编码
+（`contract-see §6.1` 的 `1 << 8` 行 = `spec/DADAO-12 §4.1`），触发方式取 `§5.2`
+的「`trap` 到 reserved `cfxha` ⇒ `ILLI`」（`cfxha` 取 reserved 集合最小值：spec 的
+区间与 `contracts/opcodes.yaml` 的 `legality` 两份来源互校，编码由
+`trap_ciii_cfx` 现场拼出）。触发指令的 IP 落在**内存窗口页**：stub 由镜像装到 PA
+RAM 的 `.ptstub` 段（`0x6e00_0000`），经 `L1[0x1003]` 的 512 MiB 超页映射成 VA 后
+**取指**执行（`VA[47:42] = 0`、`ptw_enable = 1`）。guest 断言：`ptw_enable = 1`、
+`cause_id = ILLI`、`cause_info` = 该 `trap` 编码（非 0、非访存地址）、`cause_ip` =
+窗口内指令地址；**对比面**在同一次运行里对同一站点做 reserved cfx 的普通 `ld` ⇒
+`CFXMEM` + `cause_info` = 访存地址（`§5.2` + `ADR-0004 D5.6`），把「指令编码 vs
+访存地址」两种 info 语义区分开。QEMU/gem5 的 015 仍用「窗口页内 IP + store 到 ROM
+⇒ `ILLI`」的载体（`ptw_carrier_tlb.py`）：只读 ROM 是其载体的固有面；RTL 的
+BootROM 属固定固件，且 Vast 上对 BootROM 的 store 实测走 `CFXMEM`（与
+`ADR-0004 D5.6`「只读区域 store ⇒ `ILLI`」不一致，已记任务完成区「新发现」、
+不在本件修），故 RTL 侧改用同一条 `§5.2` 规则的另一条触发指令，**被检语义相同**。
+
+## 盘点：位图 / 矩阵 / A/D / 替换 / 取指 / 越界（`m20-testcases-023`，只核不造）
+
+机器可读真源 = `expected.yaml`（QEMU/gem5 期望）+ `rtl-coverage.yaml`（RTL 承载）；
+本节只做索引与结论，不新建用例。
+
+**`cfx_ptw cg8 rc4` 16 位位图（`contract-see §6.1.1` = `spec/DADAO-12 §4.5`）**
+
+- bit0 `MISSIGP`（取指普通页缺失）— 已测：`arch-ptw-010`
+- bit1 `MISSISP`（取指超页缺失）— 已测：`019`
+- bit2 `MISSIGPF`（取指普通页小页缺失）— 已测：`021`
+- bit3 `MISSISPF`（取指超页小页缺失）— 已测：`020`
+- bit4 `MISSDGP`（数据普通页缺失）— 已测：`010`
+- bit5 `MISSDSP`（数据超页缺失）— 已测：`016`
+- bit6 `MISSDGPF`（数据普通页小页缺失）— 已测：`018`
+- bit7 `MISSDSPF`（数据超页小页缺失）— 已测：`017`
+- bit8 `NUPERM`（user 缺 `U`）— 已测：`011` 的 `checks_by_mode[umon]`
+- bit9 `NJPERM`（jail 缺 `J`）— **moot**：`J` 不测（用户 2026-11-22 裁定；
+  `modes.yaml` 无 jail 行）
+- bit10 `NSPERM`（supv 缺 `S`）— 已测：`011` 的 `checks_by_mode[smon]`
+- bit11 `NHPERM`（hypv 缺 `H`）— 已测：`011`（hmon 主检查 `nhperm`）
+- bit12 `NRPERM`（读且 `R=0`）— 已测：`011`（三模式各一条）
+- bit13 `NWPERM`（写且 `W=0`）— 已测：`011`（三模式各一条）
+- bit14 `NXPERM`（取指且 `X=0`）— 已测：`011`（三模式各一条）
+- bit15 `PTWACCERR`（PTE 物理访问/回写失败）— **moot**：用户 2026-11-25 裁定
+  「页表必须放内存、不构建 PTWACCERR 用例」（`DIV-04`；`arch-ptw-014` 与 007 的
+  `flush_adwbfail` 已删）
+
+结论：**14 已测 / 0 缺 / 2 moot**（bit9 `NJPERM`、bit15 `PTWACCERR`）。该计数由
+证据脚本现场从 `expected.yaml` 的 `subcause` 与 `contract-see §6.1.1` 位表派生
+（不写死）。
+
+**权限矩阵 `H/S/U × R/W/X`**：`arch-ptw-011` 逐格覆盖 —— hypv 行 `nrperm`/
+`nwperm`/`nxperm` + `nhperm`（HSJU 缺 `H`）与优先级 `nhperm_before_nwperm`；
+supv 行同样三条 `R/W/X` + `nsperm`（缺 `S`）+ 优先级 + `s_plus_u_allowed`/
+`s_only_allowed`（无「S 排除 U」、非 hypv 不要求 `H`）；user 行三条 `R/W/X` +
+`nuperm`（缺 `U`）+ 优先级 + `u_plus_s_allowed`/`u_only_allowed`。`J` 列不测
+（同上裁定）；`R/W/X` 与 HSJU 正交（`spec/DADAO-12 §2.2.5`）。`checks_by_mode`
+与 `expected.yaml` 逐项核对，无缺项。
+
+**A/D 置位与写回**：`006`（load+store 后 `clean` 回写出的 PTE = `A1D1` ⇒ 访问置位
+`A/D`（`TLB-14`）+ `clean` 原子 OR 回写且保留条目（`TLB-15/17`）；`invalid` 不回写）
+与 `007`（`flush` 回写 A/D 并删除）三载体同值（RTL 签名槽与 QEMU 逐字节相同）；
+`002` 证明命中不重读 PTE。RTL 侧的 `ad-wb` 事件面（`kind=cmd|replace`）另由
+`ptw_walk.S` + `check_ptw_walk.py --log` 核对，属实现层证据，不进 arch 逐槽清单。
+
+**TLB 失效 / 替换**：失效面 `003`（`scope=VA`）、`004`（`range` 相交者、
+`size=0`/保留 scope ⇒ `CFXREG`、`scope=all` 忽略 start/size）、`005`
+（`ASID_ANY`/`G`）、`008`（写 PTBR/ASID/`ptw_enable` 不隐含失效）、`012`
+（改 PTE 需显式失效）已测；**替换策略**（LRU 等）由实现决定、arch 不测，RTL 侧
+`ptw_tlb.S` 的 `tlb-evict` 受害者序列由 `check_ptw_tlb.py --log` 对照 LRU 模型
+（实现层证据）。
+
+**I 侧取指 fault**：`010`（未映射 ⇒ `MISSIGP`）、`019/020/021`（超页 / 超页小页 /
+普通页小页缺失）已测；015 另证明「IP 在 PTW 映射页内」时 `ILLI` 的 `cause_info`
+仍是指令编码（取指本身经 PTW，且与访存地址区分）。
+
+**PTW 越界 ⇒ `CFXMEM` / `PTWACCERR`**：`VA[47:42] ≠ 0` 的 cfx 空间旁路由 `013`
+覆盖（`cfx_pmem` SRAM 在空页表下可读写；保留 cfx 的普通 `ld` ⇒ `CFXMEM`；
+`TLB-40`）；`ptw_enable = 0` 的窗口访存 ⇒ `CFXMEM`（`TLB-41`）由 `009` 覆盖。
+**PTE 的物理地址越界归 `PTWACCERR`（`cg8 rc4` bit15）而非 `CFXMEM`**
+（`contract-see §6.1`「`PTWFAULT` 与 `PTWACCERR` 不互换」+ `§6.1.1` bit15），按
+用户 2026-11-25 裁定不做用例（`DIV-04`）⇒ moot。
+
+**嵌套 fault**：不在本件（归 `m20-testcases-024` 的 S1 嵌套面），本目录不建嵌套
+用例。
 
 ## H/S/U（J 不测；`m16-testcases-019`）
 
-14 条 case 在 **hmon/smon/umon** 各跑一次（`modes.yaml` 的 `modes:
+20 条 case 在 **hmon/smon/umon** 各跑一次（`modes.yaml` 的 `modes:
 [hmon, smon, umon]`）。镜像由「载体的固件段（power→hmon→PTW on）+ **共享**
 `common/env-<mode>/env.S` + 本 case 的 body」组成：进入/退出、异常向量、签名
 输出与 cfx 权限准备全部来自共享环境，不在本目录重写；body 仍留在载体自己的
-4 MiB ROM 里（015 要**只读内存窗口**，step5 固件的 ROM 内容固定，造不出该向量
-—— 实测）。`arch-ptw-007` 的 PTWACCERR 子项与 `arch-ptw-014` 已删除（用户
-2026-11-25：页表必须放内存、不构建 PTWACCERR 用例，`DIV-04`）。
+4 MiB ROM 里（QEMU/gem5 的 015 用「store 到只读 ROM」触发 `ILLI`，需要载体自己
+生成的 ROM 内容；step5 固件的内容固定 —— 实测）。`arch-ptw-007` 的 PTWACCERR
+子项与 `arch-ptw-014` 已删除（用户 2026-11-25：页表必须放内存、不构建 PTWACCERR
+用例，`DIV-04`）。
 
 - 测试页 PTE 的 `HSJU = H|S|U`（`0xD`，J 不测）：`DADAO-12 §2.2.5` 只查当前
   模式那一位 ⇒ 同一页在三种模式下都允许，**签名流与运行模式无关**，三方逐槽
@@ -93,7 +177,7 @@ RTL 的 `cfx_pmem` SRAM 窗口后，`ptw_sig.S` 加 `PTW_CASE=13`（页表整表
   hypv 的 H 轴（`NHPERM`）保留。
 - `cfx_access: [umon, smon, ptw, pmem, power]`：body 访问 `cfx_ptw`
   （PTBR/`ptw_enable`/TLB 命令）、`cfx_pmem`（013 的 SRAM 窗口）、`cfx_power`
-  （ROM 取指与 015 的 ROM store）；smon/umon 下**同步故障处理程序**在**当前模式
+  （ROM 取指与 015 在 QEMU/gem5 载体上的 ROM store）；smon/umon 下**同步故障处理程序**在**当前模式
   监视器**（cfx_smon/cfx_umon）名下、**触发模式**里运行（读自身 `cg5`、`escape`
   回原指令之后），所以还要声明 `smon`/`umon`（写它们的异常向量、读它们的帧）。
 - 环境的两个按需开关（缺省不变）：`ENV_PERM_ALLOW`（打开时同时清监视器 cfx 的

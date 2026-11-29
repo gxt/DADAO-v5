@@ -122,15 +122,15 @@ RTL（chipyard `WumingVastConfig`）接入 `m16-testcases-010` 的同一组 case
 期望：`run_arch.py --cfx 4 --platforms qemu,gem5,chipyard` 逐槽比较，三方
 （QEMU / gem5 / RTL）一致才算通过。映射与缺口在 `ptw/rtl-coverage.yaml`
 （`signature` / `guest` / `partial` / `gap` 四类，`gap` 必须写原因与
-`close_when`；`check_ptw_rtl.py --selfcheck` 与 `tests/arch.yaml` 的 14 条
+`close_when`；`check_ptw_rtl.py --selfcheck` 与 `tests/arch.yaml` 的 20 条
 双向核对，`gap` 不会被当成 PASS）。
 
 | 面 | 载体 | 说明 |
 |----|------|------|
 | 签名（002/006/007/013） | `ptw/ptw_sig.S` + `gen_ptw_sig_tables.py` | 与 QEMU 载体同一组数据地址/PTE 值 ⇒ 逐字节相同（`007` 的 flush 回写+删除 2 槽；`013` 的 cfx_pmem 旁路 3 槽；ADWBFAIL 不做用例，`DIV-04`） |
-| guest（001/003/004/005/008/009/010/011/012） | 同上（`PTW_CASE=1..13`） | guest 内断言（非零退出 = 该影像第 N 条断言失败）；签名流 0 槽 |
+| guest（001/003/004/005/008–012、015、016–021） | 同上（`PTW_CASE=1..13、15、16..21`） | guest 内断言（非零退出 = 该影像第 N 条断言失败）；签名流 0 槽。`015` = 内存窗口页内的 ILLI（`cause_info` = 指令编码），stub 由 `.ptstub` 段装到 PA RAM 后经超页映射取指（`m20-testcases-023`） |
 | 额外检查点 | `ptw/ptw_regs.S`、`ptw/ptw_walk.S`、`ptw/ptw_tlb.S` | 由 `tools/chipyard/{ptw,tlb}/` 迁入（`m16-chipyard-018`）；寄存器面/两级走查/I-D TLB 的独立判据与自检保留。`ptw_walk` 31 槽、`ptw_tlb` 54 槽（loadmem 约 13 min）；`ptw_regs` 保持既有 TL `A' channel re-used a source ID` 断言（KNOWN-RED，非本任务引入） |
-| 缺口（015） | — | 015：ILLI 的 `cause_info`（需只读内存窗口页）。013 已由 `m16-chipyard-022` 的 SRAM 窗口 + `m16-testcases-019` 的 `PTW_CASE=13` 提升为 signature；014（ADWBFAIL「条目级遇错即停」）与 007 的 `flush_adwbfail` 子项按用户 2026-11-25 裁定删除（15→14 case，`DIV-04`） |
+| 缺口 | — | 当前**无** `gap`：`015` 由 `m20-testcases-023` 关闭（RTL 承载补 `PTW_CASE=15`，`rtl-coverage.yaml` 转 `guest`）；`013` 已由 `m16-chipyard-022` 的 SRAM 窗口 + `m16-testcases-019` 的 `PTW_CASE=13` 提升为 signature；`014`（ADWBFAIL「条目级遇错即停」）与 `007` 的 `flush_adwbfail` 子项按用户 2026-11-25 裁定删除（15→14 case，`DIV-04`） |
 
 - 判据来源：几何/PTE/数据 magic 与 QEMU 载体同一组值；cause 编码现场从
   `contract-see §6.1/§6.1.1` 解析并与 `spec/DADAO-12 §3.6` 互校；

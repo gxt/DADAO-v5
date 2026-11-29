@@ -22,6 +22,7 @@ PHDRS
   ptl1b PT_LOAD FLAGS(6);
   ptl2b PT_LOAD FLAGS(6);
   ptl2  PT_LOAD FLAGS(6);
+  ptstub PT_LOAD FLAGS(7);
 }
 
 SECTIONS
@@ -45,6 +46,12 @@ SECTIONS
   . = 0x7ff20000;
   .ptl2 : { *(.ptl2) } : ptl2
 
+  /* 015（`m20-testcases-023`）：内存窗口页内的 ILLI 用 stub —— 镜像装到 PA RAM
+   * （`+loadmem` 的 PA 窗口），经 `L1[0x1003]` 的 512 MiB 超页映射成 VA 后取指。
+   * 与页表段同一手法：VMA = PA（stub 不引用自身绝对地址）。 */
+  . = 0x6e000000;
+  .ptstub : { *(.ptstub) } : ptstub
+
   /DISCARD/ : {
     *(.note.GNU-stack)
     *(.comment)
@@ -55,3 +62,5 @@ ASSERT(ADDR(.ptl1) == 0x7ff00000, "ptw_sig: L1 must be at 0x7ff00000")
 ASSERT(ADDR(.ptl1b) == 0x7ff40000, "ptw_sig: L1B must be at 0x7ff40000")
 ASSERT(ADDR(.ptl2b) == 0x7ff60000, "ptw_sig: L2B must be at 0x7ff60000")
 ASSERT(ADDR(.ptl2) == 0x7ff20000, "ptw_sig: L2 must be at 0x7ff20000")
+ASSERT(ADDR(.ptstub) == 0x6e000000, "ptw_sig: stub must be at 0x6e000000")
+ASSERT(SIZEOF(.ptstub) <= 0x40, "ptw_sig: stub 越过 64 B")
