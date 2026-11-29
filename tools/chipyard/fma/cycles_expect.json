@@ -1,0 +1,25 @@
+{
+ "cost": {
+  "add": 1,
+  "fodiv": 57,
+  "fofma": 8,
+  "ftdiv": 28,
+  "ftfma": 8,
+  "mul.uo": 1,
+  "mul.uw": 1
+ },
+ "exit": {
+  "add": 7100,
+  "fodiv": 7996,
+  "fofma": 7100,
+  "ftdiv": 7532,
+  "ftfma": 7100,
+  "mul.uo": 7100,
+  "mul.uw": 7100
+ },
+ "sim_md5": "dd0a31aa27c50890f9f0c329b0c30db2",
+ "trace": {
+  "fodiv": 57,
+  "ftdiv": 28
+ }
+}

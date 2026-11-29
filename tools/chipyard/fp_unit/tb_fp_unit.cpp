@@ -34,8 +34,13 @@ static void tick() {
     dut->eval();
 }
 
-static bool is_slow(unsigned op) { return op >= 41 && op <= 46; }
-static bool has_hf(unsigned op) { return op >= 41 && op <= 44; }
+// Ops 41-46 are the clocked divide family; 28/32 are the fused multiply-add,
+// which became the fixed-latency `WumingFma` pipeline in m19-chipyard-007 and
+// uses the same start/done handshake.
+static bool is_slow(unsigned op) {
+    return (op >= 41 && op <= 46) || op == 28 || op == 32;
+}
+static bool has_hf(unsigned op) { return (op >= 41 && op <= 44) || op == 28 || op == 32; }
 
 int main(int argc, char **argv) {
     Verilated::commandArgs(argc, argv);

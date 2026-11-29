@@ -249,6 +249,10 @@
   - 摘要：**`bootrom.tiny.hex` 用新启动固件重生成**（`spec/Kaiwu §6.2`；power `292 → 360 B`、hmon 源 `48 → 1344 B`）。`m19-chipyard-004` 签入的资源来自迁移前的固件源，`m19-testcases-005` 换新固件后三者不一致；本任务用 `tools/testcases/arch/build_tiny_bootrom.py --hex-out` 从 `tests/ee-tiny/cfx_{power,hmon}_tiny.S` 重出同一 8 KiB 镜像（表 `0x1F00`：`offset 0x800`、`size 0x540`、`flags 0x3`）并以 `make_patch` 从私有树重导出本补丁。对账：入库 hex ↔ 镜像双向逐字节相同（镜像 md5 `f8ef553e…`、hex md5 `510db8cb…`），构建器 `--check-hex` 亦一致。私有树重建 `WumingTinyConfig`（`make verilog` + Verilator，sim md5 `024c6d40…`）后，三平台回读 BootROM 前 32 B 与镜像完全相同 ⇒ chipyard 腿自此执行新固件（改前同一 inst 镜像超时、0 B 签名流）。
   - 执行者：engineer
 
+- **2026-11-29 `m19-chipyard-007`**
+  - 摘要：**FP 融合乘加流水化（`WumingMulAddRecFN` 7 级）+ `sFma` 等待状态**（用户 2026-11-29：目标 100 MHz；`m19-chipyard-005` 后关键路径 145 级 / 63.2 ns 就在本单元）。`WumingMulAddRecFN` 由组合改为**固定 7 级流水**，切点取 IEEE 算法的天然屏障：S1 三操作数解包 + 指数 + 特例判定，S2 精确尾数乘（3×DSP48E1 级联），S3 `place`（乘积与加数落同一窗口，两个桶形移位），S4 窗口加减 / 符号 / sticky，S5 `normalise`（前导零 + 移位），S6 共享舍入原语，S7 编码回 IEEE；`start`/`done` 握手、`Latency = 7`（指令 8 拍）。**算术逐位不变**——只在同一表达式图上插寄存器，未改任何语义。新增 `WumingFma`（ft/fo 各一条流水，格式随操作锁存），`WumingFPArith` **删除 FMA 组**（否则组合 FMA 仍挂在 `sExec` 的写回 mux 上），`WumingCore` 新增第 19 态 `sFma`（`EXEC` 启动、`sFma` 等 `done` 并在该拍写回 `w0`/`fflags`；不采样 `gewu.io.intr`、不置 `intrAck` ⇒ 原子，同 `sDiv`/`sSwym`），trace 增 `fma`/`fma-done`。单元 bench `WumingFPUnitHarness` 的 FMA 改走既有 `slowStart`/`slowDone` 握手（`tb_fp_unit.cpp` 的 `is_slow`/`has_hf` 纳入 28/32），与 hardfloat 的逐值对照保持。**验证**：`tools/chipyard/fma/`（19 形状 × 4 舍入方向 × 2 格式 = 152 槽探针 + 14 个 07 册镜像）与独立 IEEE 模型、**改前 RTL** 的 `fma_oracle.json` 三方逐槽相同（630 PASS，含 8 项静态中断原子判据）；`tools/chipyard/mul/`（8 形式 × 40 向量 + 8 个乘册镜像）逐槽相同（808 PASS）；周期实测 `ftfma`/`fofma` = **8**（原 1）、`mul.uo`/`mul.uw` = 1、`ftdiv`/`fodiv` = 28/57（与改前一致，未回归）；注入「少一级流水」⇒ 周期判据红、功能绿；「去掉窗口 sticky」⇒ 功能判据红、周期绿；两路均 `cp`+md5+`touch` 还原重建回绿。综合（Vivado 2025.1、`xc7k325tffg900-2`、`-directive runtimeoptimized`）50/100 MHz 实测与**剩余关键路径（已移出 FMA）**见任务书完成区。
+  - 执行者：engineer
+
 ## M20
 
 - **2026-11-29 `m20-chipyard-002`**

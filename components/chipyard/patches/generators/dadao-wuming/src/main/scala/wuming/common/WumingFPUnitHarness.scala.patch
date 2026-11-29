@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
 new file mode 100644
-index 0000000..ba98e1b
+index 0000000..ce7ec97
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
-@@ -0,0 +1,731 @@
+@@ -0,0 +1,746 @@
 +// See LICENSE for license details.
 +//
 +// Unit bench for the FP infrastructure (m12-chipyard-011).
@@ -76,7 +76,9 @@ index 0000000..ba98e1b
 +// Ops 41-46 are clocked: `io.slowStart` is a one-cycle pulse and `io.slowDone`
 +// (or the hardfloat twin's `outValid`) marks the cycle whose `outLo`/`outHi`/
 +// `flags` -- `hfOutLo`/`hfOutHi`/`hfFlags` -- are the result.  The TB holds the
-+// clock for the combinational ops and ticks it for these.
++// clock for the combinational ops and ticks it for these.  Ops 28/32 (`fma`)
++// use the same handshake since `m19-chipyard-007`: their unit is the
++// fixed-latency `WumingFma` pipeline, not a combinational lane.
 +//
 +// `hfOut`/`hfFlags` carry the hardfloat result of the same operation for ops
 +// 4-7 (its raw `exceptionFlags` order: NV, DZ, OF, UF, NX), for the conversion
@@ -303,6 +305,19 @@ index 0000000..ba98e1b
 +  arith.io.c := io.inExtra
 +  arith.io.mode := io.mode
 +
++  // `m19-chipyard-007:` the fused multiply-add left `WumingFPArith` -- it is the
++  // fixed-latency `WumingFma` pipeline, so the bench drives it through the same
++  // `slowStart`/`slowDone` handshake as the clocked divide family (the TB
++  // reports its measured latency like theirs).
++  val fma = Module(new WumingFma)
++  val fmaOp = (io.op === 28.U) || (io.op === 32.U)
++  fma.io.start := io.slowStart && fmaOp
++  fma.io.isFo := io.op === 32.U
++  fma.io.mode := io.mode
++  fma.io.a := in(63, 0)
++  fma.io.b := in(127, 64)
++  fma.io.c := io.inExtra
++
 +  val OP_ADD_FT = 25.U
 +  val OP_SUB_FT = 26.U
 +  val OP_MUL_FT = 27.U
@@ -322,9 +337,9 @@ index 0000000..ba98e1b
 +
 +  val arithKind = MuxLookup(io.op, WumingFPArithOp.ADD)(Seq(
 +    OP_ADD_FT -> WumingFPArithOp.ADD, OP_SUB_FT -> WumingFPArithOp.SUB,
-+    OP_MUL_FT -> WumingFPArithOp.MUL, OP_FMA_FT -> WumingFPArithOp.FMA,
++    OP_MUL_FT -> WumingFPArithOp.MUL,
 +    OP_ADD_FO -> WumingFPArithOp.ADD, OP_SUB_FO -> WumingFPArithOp.SUB,
-+    OP_MUL_FO -> WumingFPArithOp.MUL, OP_FMA_FO -> WumingFPArithOp.FMA,
++    OP_MUL_FO -> WumingFPArithOp.MUL,
 +    OP_QCMP_FT -> WumingFPArithOp.QCMP, OP_SCMP_FT -> WumingFPArithOp.SCMP,
 +    OP_QCMP_FO -> WumingFPArithOp.QCMP, OP_SCMP_FO -> WumingFPArithOp.SCMP,
 +    OP_MIN_FT -> WumingFPArithOp.MIN, OP_MAX_FT -> WumingFPArithOp.MAX,
@@ -436,9 +451,9 @@ index 0000000..ba98e1b
 +  slow.io.mode := io.mode
 +  slow.io.a := in(63, 0)
 +  slow.io.b := in(127, 64)
-+  slow.io.start := io.slowStart
-+  io.slowDone := slow.io.done
-+  io.slowBusy := slow.io.busy
++  slow.io.start := io.slowStart && !fmaOp
++  io.slowDone := Mux(fmaOp, fma.io.done, slow.io.done)
++  io.slowBusy := Mux(fmaOp, false.B, slow.io.busy)
 +
 +  val hfDivFt = Module(new hardfloat.DivSqrtRecFN_small(
 +    WumingFmt.ftExp, WumingFmt.ftSig, 0))
@@ -460,9 +475,9 @@ index 0000000..ba98e1b
 +      hfDivFt.io.out).pad(64))
 +  val hfSlowFlags = Mux(slowFo,
 +    rev5(hfDivFo.io.exceptionFlags), rev5(hfDivFt.io.exceptionFlags))
-+  io.hfValid := Mux(slowFo,
++  io.hfValid := Mux(fmaOp, true.B, Mux(slowFo,
 +    hfDivFo.io.outValid_div || hfDivFo.io.outValid_sqrt,
-+    hfDivFt.io.outValid_div || hfDivFt.io.outValid_sqrt)
++    hfDivFt.io.outValid_div || hfDivFt.io.outValid_sqrt))
 +
 +  // ---- roundToIntegral / scaleB (m12-chipyard-015) -----------------------
 +  // Mine = `WumingFpMisc` (the production unit).  `scaleB`'s hardfloat twin is
@@ -625,7 +640,7 @@ index 0000000..ba98e1b
 +      hfFlags := rev5(hfMulFt.io.exceptionFlags)
 +    }
 +    is(OP_FMA_FT) {
-+      out := arith.io.out.pad(128); flags := arith.io.flags
++      out := fma.io.out.pad(128); flags := fma.io.flags
 +      hfOut := WumingRecFN.fNFromRecFN(WumingFmt.ftExp, WumingFmt.ftSig,
 +        hfFmaFt.io.out).pad(128)
 +      hfFlags := rev5(hfFmaFt.io.exceptionFlags)
@@ -649,7 +664,7 @@ index 0000000..ba98e1b
 +      hfFlags := rev5(hfMulFo.io.exceptionFlags)
 +    }
 +    is(OP_FMA_FO) {
-+      out := arith.io.out.pad(128); flags := arith.io.flags
++      out := fma.io.out.pad(128); flags := fma.io.flags
 +      hfOut := WumingRecFN.fNFromRecFN(WumingFmt.foExp, WumingFmt.foSig,
 +        hfFmaFo.io.out).pad(128)
 +      hfFlags := rev5(hfFmaFo.io.exceptionFlags)
