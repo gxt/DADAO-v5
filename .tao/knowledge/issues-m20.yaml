@@ -819,3 +819,15 @@
     5 次）；`qemu-dadao` md5 前后同为 `7dcf3811`、本任务未改 QEMU 补丁 ⇒ 非窄 CAS / 非本任务引入。待定位归属（QEMU
     取消/信号路径 vs musl 侧 vs 测试自身），定位后修并补可达 FAIL。 【M20-11-29 复核：仍红且已立 m20-linux-003（pthread
     cancellation 回归定位，派单 2026-11-29 13:16）承接，无代码修复。建议落点：该任务】'
+- id: ISS-m20-040
+  scope:
+  - chipyard
+  - spec
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】Vast RTL 上「store 到 BootROM」实测给 `CFXMEM`，而 `ADR-0004 D5.6` 要求只读区域 store
+    ⇒ `ILLI`（`m20-testcases-023` 用 60 s RTL 实验证实；这也是 RTL 侧不能沿用 QEMU/gem5 的 ROM-store
+    触发路径的原因）。处置：核对 spec 与 RTL 的只读窗口语义（是 BootROM 窗口归 CFXMEM 属另一类，还是 ADR 要求优先），再由 RTL
+    侧修或改 ADR/契约；修前 PTW 的 ILLI 用例不得依赖 BootROM store 触发。
