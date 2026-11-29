@@ -26,6 +26,9 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-020 | 2026-11-29 13:07 | ≤30 min | cfx1 jmon 在 Vast 不实现：矩阵/适用性改 not-applicable |
+| m20-infra-007 | 2026-11-29 13:07 | 2–4 h | infra 小修批（写守卫/check-tset/ld.lld/gem5 mkdir/日志名/lit 计数） |
+| m20-llvm-008 | 2026-11-29 13:07 | 2–4 h | LLVM 小修批（fence 反汇编 SBZ、swym 符号操作数崩溃） |
 
 ## 已验证
 
