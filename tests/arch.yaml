@@ -402,7 +402,7 @@
 
 # cfx_pmem（cfxha 32）DMA 完成中断 + 同界多源（m16-testcases-014）。
 # 载体 `arch/pmem/pmem_dma.S` 与 RTL 共用同一份 case 源；QEMU/gem5 用 flat bin
-# （ENTRY 0x0010_0000），RTL 用 pmem_dma.lds。001 = hmon/hypv（55 槽：DMA/一致性/
+# （ENTRY 0x0010_0000），RTL 用 pmem_dma.lds。001 = hmon/hypv（48 槽：DMA/一致性/
 # 捕获/多源/覆盖/escape）；002 = 同一 DMA 完成投递在 smon/supv 与 umon/user（10 槽）。
 # 只碰三承载都实现的 cg15 + cfx_hart cg9 + monitor 掩码 + cfx_cache cg8；寄存器面
 # （cg8/12/13/14）三承载已同口径（`m16-qemu-006`/`m16-gem5-025`/`m16-chipyard-022`），

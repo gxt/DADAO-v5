@@ -440,9 +440,10 @@
   scope:
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-021（三源派生 48 槽：用例源 SIG_SLOTS / pmem_oracle / check_pmem_dma；check_pmem_rtl.py
+    SLOTS 55→48；注入 55 ⇒ rc=1，还原 rc=0）
   title: 【P3】`tests/arch/pmem/check_pmem_rtl.py --selfcheck` 基线红：`arch-pmem-001/hmon`
     报「期望 48 槽 ≠ 55」（`SLOTS=55`），在 master 上同样 rc=1（`m20-infra-008` 复核实测，与基线逐行相同）。它与该文件临时目录清理改造无关，是既有断言与
     RTL 槽数漂移。处置：核对 `SLOTS` 与 RTL 实际签名槽（`m19-chipyard-*`/`m20-chipyard-002` 后几何/槽位变化），更新期望或改现场派生；在此之前

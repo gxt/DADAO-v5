@@ -45,7 +45,7 @@ import pmem_oracle as oracle               # noqa: E402
 
 CASES = {"arch-pmem-001": ("hmon",), "arch-pmem-002": ("smon", "umon")}
 MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}
-SLOTS = {"arch-pmem-001": 55, "arch-pmem-002": 10}
+SLOTS = {"arch-pmem-001": 48, "arch-pmem-002": 10}
 SRC = _HERE.with_name("pmem_dma.S")
 LDS = _HERE.with_name("pmem_dma.lds")
 MAX_CYCLES = 20000000
