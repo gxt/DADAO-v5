@@ -97,7 +97,8 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **`cfx_power`（cfx63）公共面**（`ISS-524`、`DADAO-12 §3.5/§3.7`）：Vast 上
   `GewuCfxParams.commonRows = p.useVM` ⇒ `cg4` 的 `cfx_id=63`/`version`/四个计数
   与 `cg6` scratch（默认 4 个）可访问；`cg7` 的 BootROM 空间描述与 `cg8` 语义不动。
-  Tiny 不开（`Kaiwu-Tiny` 的寄存器面是回归判据）。
+  Tiny 当时不开（`Kaiwu-Tiny` 的寄存器面是回归判据）；**`m20-chipyard-003` 起
+  两机型都开**（`DADAO-12 §3.1`–§3.4 的 mode 面属每个 cfx）。
 - **`cfx5` 模式面**（`DIV-16`）：`cfx_cache` 打开 `commonRows` ⇒ `cg0`–`cg2`
   `*_cfxreg` 行、`cg3 rc12` deleg、`cg4/cg5 rc5/cg6` 共享面存在；S/U 访问要按
   `contract-see §3` 的两轴放行，`cg8` 维护命令（`CACHE-*`）语义零改动。
@@ -109,6 +110,24 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   （删 `DIV-16`），`cfx5_maint.S` 新增高 48 位别名向量（`check_cfx5_maint.py`
   断言寄存器读回与「低地址行未被别名删除」）。注入口「关掉 power/cfx5 common
   face」与「tag 截回 48 位」均红，`cp`+md5 还原重建后回绿。
+
+## mode 面补齐与 index 收口（`m20-chipyard-003`）
+
+- **面**（`DADAO-12 §3.1`–§3.4、`ISS-m20-018`）：`GewuCfxParams.commonRows` 在每个
+  已实现 cfx 上打开 —— Vast `hmon`/`ptw`/`power`、Tiny `hmon`/`power` ⇒ `cg0`–`cg2`
+  的 `rc0`–`rc3`/`rc14`/`rc15` 与 `cg3 rc12` 都可访问（此前 `hmon`/`ptw` 与 Tiny 的
+  两个 cfx 返回 `CFXREG`，而 QEMU/gem5 通过）。`require` 相应接受 `cfx_ptw`。
+- **async mask 存储与异步模型解耦**：`cfx0`–`cfx3 cg15 rc3` 的存储不再依赖
+  `cfx_hart`（Tiny 无 `cfx_hart` 也有该行，复位全 1、RW，只是不参与进入判定）。
+- **补丁 index 行**：3 份 new-file 补丁的 `index 0000000..` 行陈旧（`ISS-left-026`）；
+  `make_patch` 的 §6.2 比较会归一化 `index` 行 ⇒ 单纯重导不会刷新，须删除目标补丁
+  后重导（本轮 5 份：上述 3 份 + 本任务改的 2 份），`check-index-blobs` 359 份全绿。
+- **验证**：新增 `tools/chipyard/cfx/{moderows.S,moderows-vast.lds,moderows-tiny.lds,
+  check_moderows.py}`（两机各 81 槽，期望现场从矩阵派生、每次访问带 cause 捕获 ⇒
+  缺行时逐槽报 `CFXREG` 而非陷入固件重试）；`run_probe.py --engines chipyard`
+  vast+tiny 的 cfx3/cfx4/cfx63 范围内 0 差异（125 个采样点，矩阵派生）。注入
+  「`cfx_ptw` 的 `commonRows` 改回未开」⇒ 探针红（`ptw_cg0_rc0_read.cause`
+  期望 0、实际 0x4），`cp`+md5 还原重建回绿。
 
 ## 启动与 `+loadmem`（`m12-chipyard-003`）
 
