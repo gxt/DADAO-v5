@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-testcases-023 | 3–5 h | PTW arch-ptw-015 gap 关闭 + 16 位 fault 位图盘点 |
 | m20-testcases-024 | 3–5 h | S1 异常连续/嵌套进入 |
 | m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |
 | m20-testcases-026 | 3–4 h | S3 `lr` 后异步中断进入 ⇒ `sc` 必败 |
@@ -30,6 +29,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-023 | 2026-11-29 18:40 | 3–5 h | PTW arch-ptw-015 gap 关闭 + 16 位 fault 位图盘点 |
 | m20-qemu-003 | 2026-11-29 18:02 | 2–4 h | user 信号帧对齐（sigcontext 四组 + pc 覆写 rb[0]） |
 
 ## 已验证
