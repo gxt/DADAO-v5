@@ -30,6 +30,17 @@
 
 独立 worktree（分支 = `m20-testcases-006`）；不提交 git；不改 `spec/`、契约、引擎源码、`Makefile`；生成物禁手改。
 
+## 已知红集（2026-11-29 现场，派单时按现场复算，不写死）
+
+`m20-integ-002`/`m20-testcases-015` 之后的残留红，预计由本任务收口（逐条现场复核）：
+
+- `tests/inst/11-cfx` 4 个旧编号向量：`cfx2rc_crrr_cfx`、`cfx2rd_crrr_cfx`、`escape_ciii_cfx`、`fence_ciii_cfx`（`check-idl` 红 4 的来源；`fence_ciii` 因保留集 35..61→33..60 需改期望）。
+- `tests/arch`：`m5_perm_unimpl_cfxreg`（仍用已删别名 `cfx_llc`）、`m5_trap_escape`（旧 `cg5 rc4/rc10`）、`m5_perm_mask_cfxperm`（旧 `cg5 rc5/rc2`）、`m5_perm_badcombo_cfxreg`（旧 cfxperm 期望）。
+- `tests/arch/ptw/check_ptw_regs.py`：`### 3.6 cg5 - 异常现场寄存器` 锚点在 `m20-spec-002` 后改名（现为「退出异常现场寄存器」）⇒ `ISS-m20-016`；同文件旧 `DGPTRAP`/`ADWBFAIL` 位表说明同步。
+- PTW 用例期望：`PTWFAULT=1<<15` + `cfx_ptw cg8 rc4`（`ISS-m20-013` 判定归本件）。
+- `tests/unit/llvm/lit/MC/DADAO/cfx2-escape-frame.s:60` 注释仍写 `cg5 rc8–rc11`（若属本件范围则一并改）。
+- **不是本件**：`arch-umon-001/002/004/010` 等与干净 master 逐行相同的基线红，只记录不修。
+
 ## 完成区
 
 **测试结果**：
