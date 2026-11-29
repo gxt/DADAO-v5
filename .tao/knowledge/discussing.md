@@ -17,7 +17,7 @@
 > 2026-11-29 整理时**未逐条复核**：#9/#10 可能与 `tests/data/cfx/cfx-register-matrix.tsv` 的 `reserved`/`not-applicable` 口径、以及 spec 0.8.1 已有交叠。裁定前先按现行 spec 复核一遍，再逐条裁。
 
 - #9 `cfx2rd`/`cfx2rc` 到**保留** cfxha ⇒ `ILLI`（`Kaiwu` 现只说「不存在 cfx 寄存器 ⇒ `CFXREG`」，与 `DADAO-12 §5.2(一)` 冲突）
-- #10 reserved 集 —— **真不一致（2026-11-29 复核订正）**：`DADAO-12 §2.1` 与 `contract-see:38` 均为 `6–14、16–31、33–34、35–60`（0.8.1 定版：`cfx_llc` 删除后 33/34 归 reserved、`cfx_time`=62、`cfx_uart`=61）；但 **`contract-see:52` 写 `6–14、16–31、35–61`**——缺 33–34、且把已实现的 uart(61) 当保留 ⇒ 该行会把 uart 的 `trap`/`escape` 判成 `ILLI`。处置：按 spec 修 `contract-see:52`（属契约语义改动，需用户确认后改）。
+- #10 reserved 集 —— **已落地（2026-11-29，用户裁「统一写单区间」）**：现行口径 = `6–14、16–31、33–60`；spec/契约/legality 已统一，`contract-see:52` 的 `35`–`61` 笔误一并修正。
 - #6 退出码由 hmon handler 生成（`§7.1` 只定编码、未定生成方）
 - #3 Tiny 的 hmon 镜像装载路径（与 R13 绑定）
 - `excp_cause_info` 覆盖：`Kaiwu §4.4` 5 项 vs `DADAO-13 §2` 11 项

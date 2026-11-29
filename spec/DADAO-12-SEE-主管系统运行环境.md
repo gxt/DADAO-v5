@@ -79,7 +79,7 @@ CPU 地址固定为 48 位。高 6 位 `addr[47:42]` 是地址空间分区键：
 - `cfx2`（smon）与 `cfx3`（hmon）的 SRAM 各 64 KiB；S-mode 与 H-mode 异常向量默认等于各自的起始地址。`cfx_power` 是否设 SRAM 由平台规范规定（不属本册架构约束）。
 - 各 cfx 的内部空间（起始偏移、字节大小、空间类型）由该 cfx 自身的 cg6（§3.7）描述；本表每行必须与对应 cfx 的 cg6 某个空间块一致（`start = 起始地址 − (cfxha << 42)`、`size` 相等、空间类型对应）。校验示例：smon/hmon/pmem 的 `start` 均为 `0x3ff_0000_0000`；power 的 `start = 2^42 − size`、`size ≥ 0x1_0000`，且 `start + size = 2^42` 边界合法（`size = 64 KiB` ⇒ `start = 0x3ff_ffff_0000`；`size = 4 MiB` ⇒ `start = 0x3ff_ffc0_0000`）。
 - 对核内地址空间进行非法访问时，会触发对应核芯功能扩展的 CFXMEM 异常。核芯功能扩展由地址高 6 位 `addr[47:42]`（即 cfxha）确定。
-- 保留 cfx（6–14、16–31、33–34、35–60）的普通 `ld/st` 触发 CFXMEM；`trap`/`escape` 到保留 cfx 触发 ILLI。
+- 保留 cfx（6–14、16–31、33–60）的普通 `ld/st` 触发 CFXMEM；`trap`/`escape` 到保留 cfx 触发 ILLI。
 - cfxha 5 为 `cfx_cache`；未实现的已分配 cfx 由实现约定其未实现行为（测试机按未实现 cfx 处理）。
 - cfx_pmem 的 64 KiB SRAM 固定在内部偏移 0x3ff_0000_0000（§4.8），CPU 用普通 `ld/st` 访问；SRAM 之外的核内偏移触发 CFXMEM。
 - 屏障指令 `fence cfxHA, immu18` 用 `cfxHA` 选择资源域：`cfx0` 与 `cfx_umon` 都表示 **all cfx**，`cfx1`–`cfx63` 表示指定 cfx；`immu18` 中的 `cr`/`cw`/`ci`/`co` 位作用于所选 cfx 的 memory/IO 访问，`mr`/`mw` 位作用于系统内存。屏障只约束本 hart 的访问顺序/可见性，不等待 DMA。
@@ -911,7 +911,7 @@ X-mode（任意运行模式）下发生同步异常时，硬件自动执行以�
 
 | 触发或条件 | 异常原因 | 目标 cfx |
 | --- | --- | --- |
-| `trap`/`cfx2rd`/`cfx2rc`，`cfxha` 为 reserved（`6–14`、`16–31`、`33–34`、`35–60`） | `ILLI` | 当前运行模式 monitor |
+| `trap`/`cfx2rd`/`cfx2rc`，`cfxha` 为 reserved（`6–14`、`16–31`、`33–60`） | `ILLI` | 当前运行模式 monitor |
 | `trap`/`cfx2rd`/`cfx2rc`，目标 cfx 的 `<mode>_cfxtrap`/`<mode>_cfxreg` 拒绝源 cfx | `CFXPERM` | 当前运行模式 monitor |
 | `trap` 合法且被允许 | `CFXTRAP` | 目标 `cfxha` |
 | `cfx2rd`/`cfx2rc` 合法且被允许 | 无（正常寄存器访问） | 不进入本流程 |
@@ -923,7 +923,7 @@ X-mode（任意运行模式）下发生同步异常时，硬件自动执行以�
 | 非 `trap`/`escape`/`cfx2*` 路径的 `ILLI`/`UNDI`/`RASOF`/`RASUF`/`MALIGN`/`IALIGN` | 同名原因 | 当前运行模式 monitor |
 | `escape` 帧错误或目标错误 | `CFXESC` | 当前核芯功能扩展（保持既有语义，不属于 monitor 路由） |
 
-- `CFXMEM` 覆盖：`ptw_enable = 0` 且 `addr[47:42] = 0` 的普通访存；reserved cfx（`6–14`、`16–31`、`33–34`、`35–60`）的普通 `ld/st`；SRAM/MMIO 越界或非法核内偏移；**不含**页表缺失/权限拒绝与 PTE 访问失败。
+- `CFXMEM` 覆盖：`ptw_enable = 0` 且 `addr[47:42] = 0` 的普通访存；reserved cfx（`6–14`、`16–31`、`33–60`）的普通 `ld/st`；SRAM/MMIO 越界或非法核内偏移；**不含**页表缺失/权限拒绝与 PTE 访问失败。
 - PTE 物理访问/回写失败为 `PTWFAULT` + `cfx_ptw cg8 rc4` 的 `PTWACCERR`（`CFXMEM` = 0，`cause_info` = PTE 物理地址）；不进入 `cfx_ptw` 自己的异常入口，也不归 `CFXPERM`。
 - 页表**缺失**（L1/L2 `P = 0`、SPF/GPF 对应小页位为 0）与页表**权限**拒绝（HSJU 或 R/W/X 不符）统一为 `PTWFAULT`，细节位（`MISS*`/`NUPERM`–`NXPERM`）写入 `cfx_ptw cg8 rc4`，目标均为当前运行模式 monitor。
 - reserved cfx 的普通 `ld/st` 归 `CFXMEM`，`trap`/`escape` 归 `ILLI`，两者目标均为当前运行模式 monitor。
