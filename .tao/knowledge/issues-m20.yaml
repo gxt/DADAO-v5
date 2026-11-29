@@ -1,8 +1,3 @@
-# issues-m20（M20 活册）
-#
-# 本文件由 M20 会话独占写；ID 规则见 AGENTS/`.tao/knowledge/MEMORY.md`。
-# 收尾时未解决条目汇总到 `issues-left.yaml`。
-
 - id: ISS-345
   scope:
   - gem5
@@ -384,9 +379,10 @@
   scope:
   - qemu
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-020（用户 2026-11-29 裁定 Vast 不实现 cfx1 jmon；矩阵/适用性改 not-applicable，QEMU
+    返回 CFXREG 视为符合）
   title: 【P2】Vast cfx1 `jmon` 在 QEMU 未实现：`m20-integ-002` 三方实测中 gem5 实现、QEMU 与 RTL
     均返回 `CFXREG`。矩阵（`tests/data/cfx/cfx-register-matrix.tsv`）把 cfx1 标为 Vast applicable/implemented。处置：QEMU
     补 cfx1 的 Vast 寄存器面（或与用户裁定 cfx1 在 Vast 的适用性后改矩阵）；补单例探针。
@@ -399,8 +395,8 @@
   resolved_by: null
   title: 【P2】RTL 的 mode/共享面缺口（`m20-integ-002` 实测，477 条已登记差异的主体）：① Vast cfx3/cfx4 的
     `cg0–cg2`、`cg3 rc12` 返回 `CFXREG`（QEMU/gem5 通过）；② Tiny cfx3/cfx63 同类 mode rows
-    + cfx3 `cg15 rc3`；③ Vast cfx1 `jmon` 未实现（与 ISS-m20-017 对应）。期望见 `tests/data/cfx/three-way-report.md`。处置：按
-    `DADAO-12 §3.1–§3.3` 补 RTL 共享面/模式行，或由用户裁定例外后改矩阵；补探针。
+    + cfx3 `cg15 rc3`；③ （已裁）Vast cfx1 `jmon` 不实现——用户 2026-11-29 裁定，cfx1 部分已由 m20-testcases-020
+    关闭。期望见 `tests/data/cfx/three-way-report.md`。处置：按 `DADAO-12 §3.1–§3.3` 补 RTL 共享面/模式行，或由用户裁定例外后改矩阵；补探针。
 - id: ISS-m20-019
   scope:
   - gem5
