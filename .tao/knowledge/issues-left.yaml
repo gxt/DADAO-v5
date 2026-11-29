@@ -1,3 +1,10 @@
+# issues-left（无活里程碑归属：M14/M15 已关闭项、milestone=null backlog、M20 暂存）
+#
+# 本文件由 无归属条目 独占写（用户 2026-11-25 裁定：issues 按里程碑分册）。
+# ID 规则：存量条目保留旧号 `ISS-<数字>`（冻结，不重编）；**新增条目**用
+# `ISS-left-NNN`（NNN 从 001 起，取本文件内未用最小号）。跨文件修改须用户同意；
+# 里程碑收尾时本文件应清空，未解决条目汇总到 `issues-left.yaml`。
+
 - id: ISS-355
   scope:
   - infra

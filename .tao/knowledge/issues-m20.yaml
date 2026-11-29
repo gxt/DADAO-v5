@@ -1,3 +1,8 @@
+# issues-m20（M20 活册）
+#
+# 本文件由 M20 会话独占写；ID 规则见 AGENTS/`.tao/knowledge/MEMORY.md`。
+# 收尾时未解决条目汇总到 `issues-left.yaml`。
+
 - id: ISS-345
   scope:
   - gem5
@@ -296,8 +301,9 @@
   - idl
   milestone: M20
   status: closed
-  closed_in: M19/M20
-  resolved_by: m19-qemu-002（QEMU 译码期 ILLI）+ m19-idl-001（IDL `_op_swym` 判 SBZ）
+  closed_in: M19
+  resolved_by: m19-qemu-002（QEMU 译码期 ILLI）+ m19-idl-001（IDL `_op_swym` 判 SBZ）；两者均已在
+    M19 合入
   title: 【P2】`swym` 的 `immu18[17:12]` SBZ 在 **QEMU 与 IDL 参考模型未落实**（非 0 应 ILLI）：`components/qemu/patches/target/dadao/insn_trans/trans_ctrl.c.inc.patch`
     的 `trans_swym_oiii_imm` 是裸 `return true`（纯 NOP），`insn.decode` 的 `swym_oiii_imm`
     模式覆盖全部 `immu18`；`idl/tools/idl_exec.py` 的 `_op_swym` 也只做 no-op，无合法性检查。对照：gem5
