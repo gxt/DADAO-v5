@@ -53,7 +53,7 @@
 
 ## N49. 用户态 `ra0`/MemRAS 的初始化，与 hmon/smon 下的 RAS 溢出（**待裁**；用户 2026-11-28）
 
-> **2026-11-29 部分裁定（Vast）**：**Vast 不设置 MemRAS**——`ra0.MRPTR` 恒 0、不预留 MemRAS 区；因此只有 RegRAS（≤63 条），**调用深度超 63 ⇒ `RASOF` ⇒ 按错误退出**（测试机不提供 RAS 恢复路径）。⇒ 下面的问题 1/2 只对 **Tiny / 内核 Linux 路径**仍成立（Vast 已无需“谁设 MRPTR”）。
+> **2026-11-29 澄清（用户，仅澄清、未裁定）**：**只有 `tests/arch` 的测试不设 MemRAS**；正常运行的程序按各自情况处理。**Vast profile 是否设置 MemRAS 仍未定**，不得写进 `DADAO-12`/`Kaiwu` 或任何 spec 正文。
 
 **问题（用户原话）**：`user` 下的 `ra0` 是怎么设置的？换言之，MEMRAS 是否正确设置了。`hmon`/`smon` 下如果出现 RAS 溢出怎么办？
 
