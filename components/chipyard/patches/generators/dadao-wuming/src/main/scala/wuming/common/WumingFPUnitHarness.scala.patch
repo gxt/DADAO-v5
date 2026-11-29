@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
 new file mode 100644
-index 0000000..ce7ec97
+index 0000000..d61da06
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
-@@ -0,0 +1,746 @@
+@@ -0,0 +1,763 @@
 +// See LICENSE for license details.
 +//
 +// Unit bench for the FP infrastructure (m12-chipyard-011).
@@ -318,6 +318,26 @@ index 0000000..ce7ec97
 +  fma.io.b := in(127, 64)
 +  fma.io.c := io.inExtra
 +
++  // `m19-chipyard-008:` add/sub and multiply are fixed-latency pipelines too,
++  // with the same start/done handshake.
++  val addOps = (io.op === 25.U) || (io.op === 26.U) ||
++    (io.op === 29.U) || (io.op === 30.U)
++  val mulOps = (io.op === 27.U) || (io.op === 31.U)
++  val fpa = Module(new WumingFpAdd)
++  fpa.io.start := io.slowStart && addOps
++  fpa.io.isFo := (io.op === 29.U) || (io.op === 30.U)
++  fpa.io.subOp := (io.op === 26.U) || (io.op === 30.U)
++  fpa.io.mode := io.mode
++  fpa.io.a := in(63, 0)
++  fpa.io.b := in(127, 64)
++
++  val fpm = Module(new WumingFpMul)
++  fpm.io.start := io.slowStart && mulOps
++  fpm.io.isFo := io.op === 31.U
++  fpm.io.mode := io.mode
++  fpm.io.a := in(63, 0)
++  fpm.io.b := in(127, 64)
++
 +  val OP_ADD_FT = 25.U
 +  val OP_SUB_FT = 26.U
 +  val OP_MUL_FT = 27.U
@@ -335,11 +355,7 @@ index 0000000..ce7ec97
 +  val OP_MIN_FO = 39.U
 +  val OP_MAX_FO = 40.U
 +
-+  val arithKind = MuxLookup(io.op, WumingFPArithOp.ADD)(Seq(
-+    OP_ADD_FT -> WumingFPArithOp.ADD, OP_SUB_FT -> WumingFPArithOp.SUB,
-+    OP_MUL_FT -> WumingFPArithOp.MUL,
-+    OP_ADD_FO -> WumingFPArithOp.ADD, OP_SUB_FO -> WumingFPArithOp.SUB,
-+    OP_MUL_FO -> WumingFPArithOp.MUL,
++  val arithKind = MuxLookup(io.op, WumingFPArithOp.MIN)(Seq(
 +    OP_QCMP_FT -> WumingFPArithOp.QCMP, OP_SCMP_FT -> WumingFPArithOp.SCMP,
 +    OP_QCMP_FO -> WumingFPArithOp.QCMP, OP_SCMP_FO -> WumingFPArithOp.SCMP,
 +    OP_MIN_FT -> WumingFPArithOp.MIN, OP_MAX_FT -> WumingFPArithOp.MAX,
@@ -451,9 +467,10 @@ index 0000000..ce7ec97
 +  slow.io.mode := io.mode
 +  slow.io.a := in(63, 0)
 +  slow.io.b := in(127, 64)
-+  slow.io.start := io.slowStart && !fmaOp
-+  io.slowDone := Mux(fmaOp, fma.io.done, slow.io.done)
-+  io.slowBusy := Mux(fmaOp, false.B, slow.io.busy)
++  slow.io.start := io.slowStart && !fmaOp && !addOps && !mulOps
++  io.slowDone := Mux(fmaOp, fma.io.done,
++    Mux(addOps, fpa.io.done, Mux(mulOps, fpm.io.done, slow.io.done)))
++  io.slowBusy := Mux(fmaOp || addOps || mulOps, false.B, slow.io.busy)
 +
 +  val hfDivFt = Module(new hardfloat.DivSqrtRecFN_small(
 +    WumingFmt.ftExp, WumingFmt.ftSig, 0))
@@ -475,7 +492,7 @@ index 0000000..ce7ec97
 +      hfDivFt.io.out).pad(64))
 +  val hfSlowFlags = Mux(slowFo,
 +    rev5(hfDivFo.io.exceptionFlags), rev5(hfDivFt.io.exceptionFlags))
-+  io.hfValid := Mux(fmaOp, true.B, Mux(slowFo,
++  io.hfValid := Mux(fmaOp || addOps || mulOps, true.B, Mux(slowFo,
 +    hfDivFo.io.outValid_div || hfDivFo.io.outValid_sqrt,
 +    hfDivFt.io.outValid_div || hfDivFt.io.outValid_sqrt))
 +
@@ -620,13 +637,13 @@ index 0000000..ce7ec97
 +    }
 +    // ---- arithmetic family (m12-chipyard-013) ----------------------------
 +    is(OP_ADD_FT) {
-+      out := arith.io.out.pad(128); flags := arith.io.flags
++      out := fpa.io.out.pad(128); flags := fpa.io.flags
 +      hfOut := WumingRecFN.fNFromRecFN(WumingFmt.ftExp, WumingFmt.ftSig,
 +        hfAddFt.io.out).pad(128)
 +      hfFlags := rev5(hfAddFt.io.exceptionFlags)
 +    }
 +    is(OP_SUB_FT) {
-+      out := arith.io.out.pad(128); flags := arith.io.flags
++      out := fpa.io.out.pad(128); flags := fpa.io.flags
 +      // `ftsub` uses the same hardfloat adder with `subOp`; a second instance
 +      // keeps the bench a pure wiring layer.
 +      hfOut := WumingRecFN.fNFromRecFN(WumingFmt.ftExp, WumingFmt.ftSig,
@@ -634,7 +651,7 @@ index 0000000..ce7ec97
 +      hfFlags := rev5(hfSubFt.io.exceptionFlags)
 +    }
 +    is(OP_MUL_FT) {
-+      out := arith.io.out.pad(128); flags := arith.io.flags
++      out := fpm.io.out.pad(128); flags := fpm.io.flags
 +      hfOut := WumingRecFN.fNFromRecFN(WumingFmt.ftExp, WumingFmt.ftSig,
 +        hfMulFt.io.out).pad(128)
 +      hfFlags := rev5(hfMulFt.io.exceptionFlags)
@@ -646,19 +663,19 @@ index 0000000..ce7ec97
 +      hfFlags := rev5(hfFmaFt.io.exceptionFlags)
 +    }
 +    is(OP_ADD_FO) {
-+      out := arith.io.out.pad(128); flags := arith.io.flags
++      out := fpa.io.out.pad(128); flags := fpa.io.flags
 +      hfOut := WumingRecFN.fNFromRecFN(WumingFmt.foExp, WumingFmt.foSig,
 +        hfAddFo.io.out).pad(128)
 +      hfFlags := rev5(hfAddFo.io.exceptionFlags)
 +    }
 +    is(OP_SUB_FO) {
-+      out := arith.io.out.pad(128); flags := arith.io.flags
++      out := fpa.io.out.pad(128); flags := fpa.io.flags
 +      hfOut := WumingRecFN.fNFromRecFN(WumingFmt.foExp, WumingFmt.foSig,
 +        hfSubFo.io.out).pad(128)
 +      hfFlags := rev5(hfSubFo.io.exceptionFlags)
 +    }
 +    is(OP_MUL_FO) {
-+      out := arith.io.out.pad(128); flags := arith.io.flags
++      out := fpm.io.out.pad(128); flags := fpm.io.flags
 +      hfOut := WumingRecFN.fNFromRecFN(WumingFmt.foExp, WumingFmt.foSig,
 +        hfMulFo.io.out).pad(128)
 +      hfFlags := rev5(hfMulFo.io.exceptionFlags)

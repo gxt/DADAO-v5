@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..0650dc9
+index 0000000..3cde982
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,2503 @@
+@@ -0,0 +1,2593 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -128,8 +128,13 @@ index 0000000..0650dc9
 +// 145-level / 63.2 ns path left by `m19-chipyard-005`): `ftfma`/`fofma` start
 +// `WumingFma` in `EXEC` and wait in the new `sFma` state (18 states -> 19) for
 +// `done`, which is the write-back cycle.  The pipeline latency is fixed
-+// (`WumingMulAddRecFN.Latency` = 7), so `ftfma`/`fofma` cost 8 cycles.  `sFma`
-+// samples no asynchronous source, so the instruction is atomic like `sSwym`.
++// (`WumingMulAddRecFN.Latency`), so `ftfma`/`fofma` cost `Latency + 1` cycles.
++// `sFma` samples no asynchronous source, so the instruction is atomic like
++// `sSwym`.
++//
++// m19-chipyard-008 cuts the FP add/sub and multiply cones the same way
++// (`WumingFpAdd`/`WumingFpMul`) and adds `sFpAdd`/`sFpMul` (19 states -> 21);
++// both wait states are atomic for the same reason.
 +
 +package wuming.common
 +
@@ -398,7 +403,7 @@ index 0000000..0650dc9
 +    (ha >= 6.U && ha <= 14.U) || (ha >= 16.U && ha <= 31.U) ||
 +      (ha >= 33.U && ha <= 60.U)
 +
-+  val sIdle :: sFreq :: sFwait :: sExec :: sTrap :: sSemi :: sExc :: sMreq :: sMwait :: sSlow :: sCopy :: sCls :: sFpSlow :: sXlate :: sFault :: sHalt :: sSwym :: sDiv :: sFma :: Nil = Enum(19)
++  val sIdle :: sFreq :: sFwait :: sExec :: sTrap :: sSemi :: sExc :: sMreq :: sMwait :: sSlow :: sCopy :: sCls :: sFpSlow :: sXlate :: sFault :: sHalt :: sSwym :: sDiv :: sFma :: sFpAdd :: sFpMul :: Nil = Enum(21)
 +  val state = RegInit(sIdle)
 +
 +  // `swym N` multi-cycle wait (`m19-chipyard-003`, spec/SimRISC-12 §2):
@@ -619,6 +624,42 @@ index 0000000..0650dc9
 +  val fmaW0Idx = RegInit(0.U(6.W))
 +  val fmaW0Bank = RegInit(WumingBank.RF)
 +  val fmaW0Ft = RegInit(false.B)
++
++  // ---- pipelined add/sub and multiply (m19-chipyard-008) ------------------
++  // Same shape as the FMA: `start` in `EXEC`, wait in `sFpAdd`/`sFpMul`, and
++  // write back in the `done` cycle.  Neither state samples an asynchronous
++  // source, so the instruction is atomic like `sSwym`.
++  val fpa = Module(new WumingFpAdd)
++  val addOp = d.isFpArith &&
++    (d.fpKind === WumingFPArithOp.ADD || d.fpKind === WumingFPArithOp.SUB)
++  fpa.io.start := state === sExec && queueHit && addOp &&
++    !(d.ill || d.undi) && !cfxFault && !gewu.io.intr.valid
++  fpa.io.isFo := d.fpFo
++  fpa.io.subOp := d.fpKind === WumingFPArithOp.SUB
++  fpa.io.mode := WumingRoundMode.fromFcsr(rf.io.fcsrMode)
++  fpa.io.a := srcA
++  fpa.io.b := srcB
++
++  val fpaW0Idx = RegInit(0.U(6.W))
++  val fpaW0Bank = RegInit(WumingBank.RF)
++  val fpaW0Ft = RegInit(false.B)
++
++  val fpm = Module(new WumingFpMul)
++  val mulOp = d.isFpArith && d.fpKind === WumingFPArithOp.MUL
++  fpm.io.start := state === sExec && queueHit && mulOp &&
++    !(d.ill || d.undi) && !cfxFault && !gewu.io.intr.valid
++  fpm.io.isFo := d.fpFo
++  fpm.io.mode := WumingRoundMode.fromFcsr(rf.io.fcsrMode)
++  fpm.io.a := srcA
++  fpm.io.b := srcB
++
++  val fpmW0Idx = RegInit(0.U(6.W))
++  val fpmW0Bank = RegInit(WumingBank.RF)
++  val fpmW0Ft = RegInit(false.B)
++
++  // Every arithmetic lane that left the combinational wrapper takes the
++  // multi-cycle path; the wrapper only serves min/max/compare now.
++  val fpPipeOp = fmaOp || addOp || mulOp
 +
 +  val alu = Module(new WumingALU)
 +  val aluSel = state === sSlow
@@ -1066,12 +1107,16 @@ index 0000000..0650dc9
 +  when(state === sExec && !execFault && !asyncTake && d.isCvt) {
 +    rf.io.fflags := fpConvert.io.flags
 +  }.elsewhen(state === sExec && !execFault && !asyncTake && d.isFpArith &&
-+    !fmaOp) {
++    !fpPipeOp) {
 +    rf.io.fflags := fpArith.io.flags
 +  }.elsewhen(state === sFpSlow && fpSlow.io.done) {
 +    rf.io.fflags := fpSlow.io.flags
 +  }.elsewhen(state === sFma && fma.io.done) {
 +    rf.io.fflags := fma.io.flags
++  }.elsewhen(state === sFpAdd && fpa.io.done) {
++    rf.io.fflags := fpa.io.flags
++  }.elsewhen(state === sFpMul && fpm.io.done) {
++    rf.io.fflags := fpm.io.flags
 +  }.elsewhen(state === sExec && !execFault && !asyncTake &&
 +    (d.isFpRnd || d.isFpSclb)) {
 +    rf.io.fflags := fpMisc.io.flags
@@ -1110,14 +1155,16 @@ index 0000000..0650dc9
 +
 +  val execW0 = state === sExec && !execFault && !cfxFault && !aluIsSlow && !divIsSlow &&
 +    d.w0En && !rasExecFault && !retDeferred && !d.isSc && !d.isCopy && csTaken &&
-+    !d.isFpSlow && !fmaOp && !asyncTake
++    !d.isFpSlow && !fpPipeOp && !asyncTake
 +  val slowW0 = state === sSlow && slowW0En
 +  val divW0  = state === sDiv && div.io.done
 +  val semiW0 = state === sSemi && io.semi.resp.valid
 +  // The multi-cycle FP family writes back one cycle after its last iteration.
 +  val fpSlowW0 = state === sFpSlow && fpSlow.io.done
-+  // The pipelined FMA writes back in its `done` cycle (stage 7 valid).
++  // The pipelined FMA / add / mul write back in their `done` cycle.
 +  val fmaW0 = state === sFma && fma.io.done
++  val fpaW0 = state === sFpAdd && fpa.io.done
++  val fpmW0 = state === sFpMul && fpm.io.done
 +
 +  // `ret rdHA, imms18` on the D4b path writes rd only after the MemRAS entry
 +  // has been read and accepted (precise: a RASUF there leaves rd untouched).
@@ -1125,7 +1172,8 @@ index 0000000..0650dc9
 +    !dataRespError && dataRespBeat(63, 48) =/= 0.U
 +
 +  rf.io.w0En := execW0 || slowW0 || divW0 || memElemWrite || semiW0 || rasRetW0 ||
-+    w0Copy || w0Cls || fpSlowW0 || fmaW0 || scFailExec || scStoreDone
++    w0Copy || w0Cls || fpSlowW0 || fmaW0 || fpaW0 || fpmW0 ||
++    scFailExec || scStoreDone
 +  // Write-back selection.  The block loops (`sCopy`, `sCls`) and the memory /
 +  // semihosting / reservation paths take priority over the decoder's w0 fields.
 +  val w0SelData = Mux(d.w0Sel === 1.U, alu.io.hi, alu.io.lo)
@@ -1138,7 +1186,9 @@ index 0000000..0650dc9
 +            Mux(semiW0, semiRetReg,
 +              Mux(divW0, divW0Idx,
 +                Mux(fmaW0, fmaW0Idx,
-+                  Mux(slowW0, slowW0Idx, d.w0Idx)))))))))
++                  Mux(fpaW0, fpaW0Idx,
++                    Mux(fpmW0, fpmW0Idx,
++                      Mux(slowW0, slowW0Idx, d.w0Idx)))))))))))
 +  rf.io.w0Bank := Mux(w0Cls, WumingBank.RD,
 +    Mux(w0Copy, copyDstBankL,
 +      Mux(scFailExec || scStoreDone, WumingBank.RD,
@@ -1147,7 +1197,9 @@ index 0000000..0650dc9
 +            Mux(semiW0, WumingBank.RD,
 +              Mux(divW0, divW0Bank,
 +                Mux(fmaW0, fmaW0Bank,
-+                  Mux(slowW0, slowW0Bank, d.w0Bank)))))))))
++                  Mux(fpaW0, fpaW0Bank,
++                    Mux(fpmW0, fpmW0Bank,
++                      Mux(slowW0, slowW0Bank, d.w0Bank)))))))))))
 +  rf.io.w0Data := Mux(w0Cls, fpClassify.io.out.pad(64),
 +    Mux(w0Copy, rf.io.r0Data,
 +      Mux(scFailExec, 1.U(64.W),              // reservation miss
@@ -1158,17 +1210,22 @@ index 0000000..0650dc9
 +                Mux(d.isCfx2, cfxRdata,
 +                  Mux(d.isCvt, fpConvert.io.out,
 +                    Mux(fmaW0, fma.io.out,
-+                      Mux(d.isFpArith && !fmaOp, fpArith.io.out,
-+                      Mux(d.isFpRnd || d.isFpSclb, fpMisc.io.out,
-+                        Mux(fpSlowW0, fpSlow.io.out,
-+                          Mux(divW0, div.io.result,
-+                            Mux(d.isCs, csData, w0LoopData)))))))))))))))
++                      Mux(fpaW0, fpa.io.out,
++                        Mux(fpmW0, fpm.io.out,
++                          Mux(d.isFpArith && !fpPipeOp, fpArith.io.out,
++                            Mux(d.isFpRnd || d.isFpSclb, fpMisc.io.out,
++                              Mux(fpSlowW0, fpSlow.io.out,
++                                Mux(divW0, div.io.result,
++                                  Mux(d.isCs, csData,
++                                    w0LoopData)))))))))))))))))
 +
 +  // m13-chipyard-001: an ft result only writes the destination's low 32 bits
 +  // (spec/SimRISC-07 §1.3, `ld.t`/`ldm.t` per SimRISC-01 §4).  The decoder
 +  // marks every such write (`w0Ft`); the register file keeps `[63:32]` and,
 +  // on rf0, leaves the rounding mode alone.
-+  rf.io.w0Ft := Mux(divW0, divW0Ft, Mux(fmaW0, fmaW0Ft, d.w0Ft))
++  rf.io.w0Ft := Mux(divW0, divW0Ft,
++    Mux(fmaW0, fmaW0Ft,
++      Mux(fpaW0, fpaW0Ft, Mux(fpmW0, fpmW0Ft, d.w0Ft))))
 +
 +  // rrrr: w0 = high half (w0Sel = 1), w1 = low half (m12-005 shape).
 +  rf.io.w1En := (state === sExec && !execFault && !cfxFault && !aluIsSlow &&
@@ -1694,6 +1751,18 @@ index 0000000..0650dc9
 +        fmaW0Bank := d.w0Bank
 +        fmaW0Ft := d.w0Ft
 +        state := sFma
++      }.elsewhen(addOp) {
++        // Pipelined add/sub: same shape as `sFma`.
++        fpaW0Idx := d.w0Idx
++        fpaW0Bank := d.w0Bank
++        fpaW0Ft := d.w0Ft
++        state := sFpAdd
++      }.elsewhen(mulOp) {
++        // Pipelined multiply: same shape as `sFma`.
++        fpmW0Idx := d.w0Idx
++        fpmW0Bank := d.w0Bank
++        fpmW0Ft := d.w0Ft
++        state := sFpMul
 +      }.elsewhen(divIsSlow) {
 +        // Iterative divide/remainder: the unit was started this cycle and the
 +        // core waits in `sDiv` for its `done` (W iterations for width W).
@@ -2304,6 +2373,14 @@ index 0000000..0650dc9
 +      // taken at the next instruction boundary (`finish`).
 +      when(fma.io.done) { finish(ip + 4.U) }
 +    }
++    is(sFpAdd) {
++      // Pipelined add/sub: same shape as `sFma`.
++      when(fpa.io.done) { finish(ip + 4.U) }
++    }
++    is(sFpMul) {
++      // Pipelined multiply: same shape as `sFma`.
++      when(fpm.io.done) { finish(ip + 4.U) }
++    }
 +    is(sFpSlow) {
 +      // Multi-cycle FP: the result is written through w0 in the `done` cycle
 +      // (its own write-back path), then the next instruction is fetched.
@@ -2474,6 +2551,19 @@ index 0000000..0650dc9
 +  }
 +  when(fmaW0) {
 +    printf(p"WumingCore: fma-done ip=0x${Hexadecimal(ip(47, 0))} fo=${!fmaW0Ft} result=0x${Hexadecimal(fma.io.out)} flags=0x${Hexadecimal(fma.io.flags)} cycle=${cycles}\n")
++  }
++  // m19-chipyard-008: start/done of the pipelined add/sub and multiply.
++  when(state === sExec && addOp && !execFault && !cfxFault && !asyncTake) {
++    printf(p"WumingCore: fpadd ip=0x${Hexadecimal(ip(47, 0))} fo=${d.fpFo} sub=${d.fpKind === WumingFPArithOp.SUB} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(srcB)} mode=${fpa.io.mode} cycle=${cycles}\n")
++  }
++  when(fpaW0) {
++    printf(p"WumingCore: fpadd-done ip=0x${Hexadecimal(ip(47, 0))} result=0x${Hexadecimal(fpa.io.out)} flags=0x${Hexadecimal(fpa.io.flags)} cycle=${cycles}\n")
++  }
++  when(state === sExec && mulOp && !execFault && !cfxFault && !asyncTake) {
++    printf(p"WumingCore: fpmul ip=0x${Hexadecimal(ip(47, 0))} fo=${d.fpFo} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(srcB)} mode=${fpm.io.mode} cycle=${cycles}\n")
++  }
++  when(fpmW0) {
++    printf(p"WumingCore: fpmul-done ip=0x${Hexadecimal(ip(47, 0))} result=0x${Hexadecimal(fpm.io.out)} flags=0x${Hexadecimal(fpm.io.flags)} cycle=${cycles}\n")
 +  }
 +  when(state === sFpSlow && fpSlow.io.done) {
 +    printf(p"WumingCore: fpslow-done ip=0x${Hexadecimal(ip(47, 0))} kind=${d.fpSlowKind} out=0x${Hexadecimal(fpSlow.io.out)} flags=0x${Hexadecimal(fpSlow.io.flags)} cycle=${cycles}\n")

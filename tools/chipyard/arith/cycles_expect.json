@@ -1,0 +1,48 @@
+{
+ "cost": {
+  "add": 1,
+  "foadd": 7,
+  "fodiv": 57,
+  "fofma": 10,
+  "fomul": 7,
+  "fosub": 7,
+  "ftadd": 7,
+  "ftdiv": 28,
+  "ftfma": 10,
+  "ftmul": 7,
+  "ftsub": 7
+ },
+ "exit": {
+  "add": 7100,
+  "foadd": 7100,
+  "fodiv": 7996,
+  "fofma": 7212,
+  "fomul": 7100,
+  "fosub": 7100,
+  "ftadd": 7100,
+  "ftdiv": 7532,
+  "ftfma": 7212,
+  "ftmul": 7100,
+  "ftsub": 7100
+ },
+ "prechange": {
+  "add": 1,
+  "foadd": 1,
+  "fodiv": 57,
+  "fofma": 8,
+  "fomul": 1,
+  "fosub": 1,
+  "ftadd": 1,
+  "ftdiv": 28,
+  "ftfma": 8,
+  "ftmul": 1,
+  "ftsub": 1
+ },
+ "sim_md5": "0aeebfb38543f5a84d85ed14da52931e",
+ "trace": {
+  "fodiv": 57,
+  "fofma": 8,
+  "ftdiv": 28,
+  "ftfma": 8
+ }
+}

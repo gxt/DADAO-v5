@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
 new file mode 100644
-index 0000000..2be7219
+index 0000000..c8fe9fa
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
-@@ -0,0 +1,2225 @@
+@@ -0,0 +1,2505 @@
 +// See LICENSE for license details.
 +//
 +// DADAO floating-point infrastructure (m12-chipyard-011).
@@ -310,11 +310,42 @@ index 0000000..2be7219
 +  * quiet NaN -- sign 0, payload all zero (spec/SimRISC-07 §1.4) -- so `in.sig`
 +  * is irrelevant whenever the primitive produces a NaN.
 +  */
++/** The first register boundary of `WumingRoundAnyRawFNToRecFN` (`split >= 1`,
++  * m19-chipyard-008): the aligned significand and the rounding position.
++  */
++class WumingRoundMidA(inExpWidth: Int, outExpWidth: Int, outSigWidth: Int)
++    extends Bundle {
++  val sAdjustedExp = SInt((math.max(inExpWidth, outExpWidth) + 3).W)
++  val adjustedSig = UInt((outSigWidth + 3).W)
++  val extraDrop = UInt(8.W)
++  val drop = UInt(8.W)
++  val sign = Bool()
++  val roundingMode = UInt(3.W)
++}
++
++/** The second register boundary of `WumingRoundAnyRawFNToRecFN` (`split >= 2`):
++  * the rounded significand/exponent and the special-value decisions.
++  */
++class WumingRoundMid(inExpWidth: Int, outExpWidth: Int, outSigWidth: Int)
++    extends Bundle {
++  val sRoundedExp = SInt((math.max(inExpWidth, outExpWidth) + 3).W)
++  val commonFractOut = UInt((outSigWidth - 1).W)
++  val anyRound = Bool()
++  val sign = Bool()
++  val isZero = Bool()
++  val isNaN = Bool()
++  val isInf = Bool()
++  val invalidExc = Bool()
++  val infiniteExc = Bool()
++  val roundingMode = UInt(3.W)
++}
++
 +class WumingRoundAnyRawFNToRecFN(
 +    inExpWidth: Int,
 +    inSigWidth: Int,
 +    outExpWidth: Int,
-+    outSigWidth: Int)
++    outSigWidth: Int,
++    split: Int = 0)
 +    extends Module {
 +  val io = IO(new Bundle {
 +    val invalidExc = Input(Bool()) // invalid operation (sNaN, 0*Inf, ...)
@@ -388,68 +419,114 @@ index 0000000..2be7219
 +        denormSteps(7, 0)))
 +  val drop = extraDrop + 2.U
 +
++  // ---- first pipeline boundary: alignment + rounding position ------------
++  // The variable shifts and the mask are the deep half of the primitive, so
++  // they get their own register when `split >= 1`.
++  val midA = Wire(new WumingRoundMidA(inExpWidth, outExpWidth, outSigWidth))
++  midA.sAdjustedExp := sAdjustedExp
++  midA.adjustedSig := adjustedSig
++  midA.extraDrop := extraDrop
++  midA.drop := drop
++  midA.sign := io.in.sign
++  midA.roundingMode := io.roundingMode
++  val midAR = if (split >= 1) RegNext(midA) else midA
++
++  val roundingMode_near_evenA = midAR.roundingMode === WumingRoundMode.RNE
++  val roundingMode_near_maxMagA = midAR.roundingMode === WumingRoundMode.RNA
++  val roundMagUpA =
++    (midAR.roundingMode === WumingRoundMode.RDN && midAR.sign) ||
++      (midAR.roundingMode === WumingRoundMode.RUP && !midAR.sign)
++  val dropA = midAR.drop
 +  // Mask of the bits strictly below the round bit: `drop - 1` low bits.
 +  val fullMask = ((BigInt(1) << sigWidthBits) - 1).U(sigWidthBits.W)
 +  val belowMask =
-+    Mux(drop === 0.U, 0.U(sigWidthBits.W),
-+      Mux(drop - 1.U >= sigWidthBits.U, fullMask,
-+        fullMask >> (sigWidthBits.U - (drop - 1.U))))
-+  val roundPosBit = Mux(drop >= 1.U, (adjustedSig >> (drop - 1.U))(0), false.B)
-+  val anyRoundExtra = (adjustedSig & belowMask).orR
++    Mux(dropA === 0.U, 0.U(sigWidthBits.W),
++      Mux(dropA - 1.U >= sigWidthBits.U, fullMask,
++        fullMask >> (sigWidthBits.U - (dropA - 1.U))))
++  val roundPosBit = Mux(dropA >= 1.U, (midAR.adjustedSig >> (dropA - 1.U))(0), false.B)
++  val anyRoundExtra = (midAR.adjustedSig & belowMask).orR
 +  val anyRound = roundPosBit || anyRoundExtra
 +
-+  val kept = adjustedSig >> drop
++  val kept = midAR.adjustedSig >> dropA
 +  val roundIncr =
-+    (roundingMode_near_even && roundPosBit && (anyRoundExtra || kept(0))) ||
-+      (roundingMode_near_maxMag && roundPosBit) ||
-+      (roundMagUp && anyRound)
++    (roundingMode_near_evenA && roundPosBit && (anyRoundExtra || kept(0))) ||
++      (roundingMode_near_maxMagA && roundPosBit) ||
++      (roundMagUpA && anyRound)
 +  // Re-normalise the rounded magnitude: a subnormal result carries its
 +  // significand shifted back up, so the recoded word has exactly one spelling
 +  // (the decoder discards the redundant low bits anyway).  A rounded-up
 +  // subnormal carries into bit `outSigWidth`, which is the exponent step.
 +  val roundedSig =
-+    ((kept +& roundIncr.asUInt) << extraDrop)(outSigWidth, 0)
++    ((kept +& roundIncr.asUInt) << midAR.extraDrop)(outSigWidth, 0)
 +
 +  // The exponent step from a rounding carry is a positive one: `asUInt.zext`
 +  // (not `asSInt`, which would read the 1-bit carry as -1).
 +  val expCarry = roundedSig(outSigWidth)
-+  val sRoundedExp: SInt = sAdjustedExp +& expCarry.asUInt.zext
++  val sRoundedExp: SInt = midAR.sAdjustedExp +& expCarry.asUInt.zext
 +
-+  val common_expOut = sRoundedExp(outExpWidth, 0)
 +  val common_fractOut = roundedSig(outSigWidth - 2, 0)
 +
++  // ---- second pipeline boundary -----------------------------------------
++  // The middle ends after the masks, the round increment and the
++  // post-rounding significand/exponent; the last part is only the
++  // special-value pegging, the exponent/fraction encoding and the flags.
++  // `split = 0` (every combinational user) makes both boundaries wires;
++  // `split = 2` (the add/mul/FMA pipelines) makes them registers, so the
++  // user's valid pipeline gains two cycles of depth.  A split user must hold
++  // `io.in` stable until the result is consumed (the stalled pipelines read
++  // their operand registers, so they do).
++  val mid = Wire(new WumingRoundMid(inExpWidth, outExpWidth, outSigWidth))
++  mid.sRoundedExp := sRoundedExp
++  mid.commonFractOut := common_fractOut
++  mid.anyRound := anyRound
++  mid.sign := midAR.sign
++  mid.isZero := io.in.isZero
++  mid.isNaN := io.in.isNaN
++  mid.isInf := io.in.isInf
++  mid.invalidExc := io.invalidExc
++  mid.infiniteExc := io.infiniteExc
++  mid.roundingMode := midAR.roundingMode
++  val midR = if (split >= 2) RegNext(mid) else mid
++
++  // ---- second half: special values, pegging and encoding ----------------
++  val roundMagUpB =
++    (midR.roundingMode === WumingRoundMode.RDN && midR.sign) ||
++      (midR.roundingMode === WumingRoundMode.RUP && !midR.sign)
++  val common_expOut = midR.sRoundedExp(outExpWidth, 0)
 +  // Magnitude below the smallest positive value representable in the target
 +  // format (rounds to zero); it also makes the result inexact.
 +  val common_totalUnderflow =
-+    if (neverUnderflows) false.B else sRoundedExp < outMinNonzeroExp.S
++    if (neverUnderflows) false.B else midR.sRoundedExp < outMinNonzeroExp.S
 +  val common_overflow =
-+    if (neverOverflows) false.B else (sRoundedExp >> (outExpWidth - 1) >= 3.S)
-+  val common_inexact = common_totalUnderflow || anyRound
++    if (neverOverflows) false.B else
++      (midR.sRoundedExp >> (outExpWidth - 1) >= 3.S)
++  val common_inexact = common_totalUnderflow || midR.anyRound
 +  // Underflow: the *rounded* magnitude is below the smallest normal (tininess
 +  // after rounding) and the rounding dropped a nonzero part.  A value that
 +  // rounds up onto the smallest normal is therefore not tiny.
-+  val common_underflow = common_inexact && (sRoundedExp < outMinNormExp.S)
++  val common_underflow = common_inexact && (midR.sRoundedExp < outMinNormExp.S)
 +
 +  // ---- special values and pegging ---------------------------------------
-+  val isNaNOut = io.invalidExc || io.in.isNaN
-+  val notNaN_isSpecialInfOut = io.infiniteExc || io.in.isInf
-+  val commonCase = !isNaNOut && !notNaN_isSpecialInfOut && !io.in.isZero
++  val isNaNOut = midR.invalidExc || midR.isNaN
++  val notNaN_isSpecialInfOut = midR.infiniteExc || midR.isInf
++  val commonCase = !isNaNOut && !notNaN_isSpecialInfOut && !midR.isZero
 +
 +  val overflow = commonCase && common_overflow
 +  val underflow = if (neverUnderflows) false.B else commonCase && common_underflow
 +  val inexact = overflow || (commonCase && common_inexact)
 +
 +  val overflow_roundMagUp =
-+    roundingMode_near_even || roundingMode_near_maxMag || roundMagUp
-+  val pegMinNonzeroMagOut = commonCase && common_totalUnderflow && roundMagUp
++    midR.roundingMode === WumingRoundMode.RNE ||
++      midR.roundingMode === WumingRoundMode.RNA || roundMagUpB
++  val pegMinNonzeroMagOut = commonCase && common_totalUnderflow && roundMagUpB
 +  val pegMaxFiniteMagOut = overflow && !overflow_roundMagUp
 +  val notNaN_isInfOut =
 +    notNaN_isSpecialInfOut || (overflow && overflow_roundMagUp)
 +
-+  val signOut = Mux(isNaNOut, false.B, io.in.sign)
++  val signOut = Mux(isNaNOut, false.B, midR.sign)
 +  val expOut =
 +    (common_expOut &
-+      ~Mux(io.in.isZero || common_totalUnderflow,
++      ~Mux(midR.isZero || common_totalUnderflow,
 +        (BigInt(7) << (outExpWidth - 2)).U((outExpWidth + 1).W),
 +        0.U((outExpWidth + 1).W)) &
 +      ~Mux(pegMinNonzeroMagOut,
@@ -476,14 +553,14 @@ index 0000000..2be7219
 +  val quietBit = (BigInt(1) << (outSigWidth - 2)).U((outSigWidth - 1).W)
 +
 +  val fractOut =
-+    Mux(isNaNOut || io.in.isZero || common_totalUnderflow,
++    Mux(isNaNOut || midR.isZero || common_totalUnderflow,
 +      Mux(isNaNOut, quietBit, 0.U),
-+      common_fractOut) |
++      midR.commonFractOut) |
 +      Fill(outSigWidth - 1, pegMaxFiniteMagOut)
 +
 +  io.out := signOut ## expOut ## fractOut
 +  io.exceptionFlags :=
-+    Cat(inexact, underflow, overflow, io.infiniteExc, io.invalidExc)
++    Cat(inexact, underflow, overflow, midR.infiniteExc, midR.invalidExc)
 +}
 +
 +/** Floating-point -> integer (hardfloat `RecFNToIN.scala`), m12-chipyard-012.
@@ -886,6 +963,33 @@ index 0000000..2be7219
 +    * into the overflow region rather than wrapping: a magnitude that large is
 +    * an overflow for the rounding primitive to report, never a value.
 +    */
++  /** Normalise the exact product of two normalised `sigWidth`-bit
++    * significands.  The product lies in `[2^(2*sigWidth-2), 2^(2*sigWidth))`,
++    * so its MSB is one of two known positions: no leading-zero counter and no
++    * wide variable shift are needed (`m19-chipyard-008`, the multiply
++    * pipeline's S3).
++    */
++  def normaliseProduct(pSig: UInt, pExp: SInt, expWidth: Int, sigWidth: Int)
++      : (UInt, SInt) = {
++    val top = sigWidth + 1
++    val k = Mux(pSig(2 * sigWidth - 1), (2 * sigWidth - 1).U,
++      (2 * sigWidth - 2).U)
++    val down = k - top.U
++    val shiftedDown = pSig >> down
++    val hi = shiftedDown(top, 0)
++    val dropped = (shiftedDown << down) =/= pSig
++    val sig = Cat(hi(top, 1), hi(0) || dropped)
++
++    val kS = k.pad(pExp.getWidth + 1).asSInt
++    val unit = (BigInt(1) << expWidth).S((pExp.getWidth + 2).W)
++    val sExpWide = pExp + kS + unit
++    val maxSExp = ((BigInt(6) << (expWidth - 2)) + 2).S(sExpWide.getWidth.W)
++    val clamped =
++      Mux(sExpWide > maxSExp, maxSExp,
++        Mux(sExpWide < 0.S, 0.S(sExpWide.getWidth.W), sExpWide))
++    (sig, clamped(expWidth + 1, 0).asSInt)
++  }
++
 +  def normalise(mag: UInt, qExp: SInt, expWidth: Int, sigWidth: Int)
 +      : (UInt, SInt) = {
 +    val top = sigWidth + 1
@@ -927,25 +1031,65 @@ index 0000000..2be7219
 +  * sign 0, payload all zero); a signalling NaN or `Inf + (-Inf)` raises `NV`.
 +  * The rounding primitive builds that NaN from its `isNaN`/`invalidExc` inputs
 +  * alone, so no payload is routed to it.
++  *
++  * `m19-chipyard-008:` the datapath is a **fixed 5-stage pipeline** (`start` ->
++  * `done`), cut at the algorithm's natural barriers; the arithmetic is
++  * unchanged bit for bit:
++  *
++  *   S1 unpack, magnitude order and shift amounts; S2 place the smaller operand
++  *      in the window and add/sub the two windows; S3 normalise
++  *      (leading-zero count + shift); S4 the first half of the rounding
++  *      primitive (masks, round increment, rounded exponent); S5 the second
++  *      half (pegging, encoding) with the output ports.
++  *
++  * The core stalls in `sFpAdd` for `Latency` cycles and writes back in the
++  * `done` cycle.
 +  */
 +class WumingAddRecFN(expWidth: Int, sigWidth: Int) extends Module {
 +  val io = IO(new Bundle {
++    val start = Input(Bool())
 +    val subOp = Input(Bool())
 +    val a = Input(UInt(64.W)) // IEEE binary (ft uses the low 32 bits)
 +    val b = Input(UInt(64.W))
 +    val roundingMode = Input(UInt(3.W))
 +    val out = Output(UInt(64.W))
 +    val flags = Output(UInt(5.W)) // rf0[4:0] order
++    val done = Output(Bool())
 +  })
++
++  /** Cycles from `start` to `done` (both inclusive): the operand latch plus the
++    * five combinational stages.  The core's wait state is this value minus one.
++    */
++  val Latency = 6
 +
 +  val guard = 4
 +  val win = sigWidth + 2 + guard
 +
++  val v1 = RegNext(io.start, false.B)
++  val v2 = RegNext(v1, false.B)
++  val v3 = RegNext(v2, false.B)
++  val v4 = RegNext(v3, false.B)
++  val v5 = RegNext(v4, false.B)
++  val v6 = RegNext(v5, false.B)
++  io.done := v6
++
++  val aR = Reg(UInt(64.W))
++  val bR = Reg(UInt(64.W))
++  val subR = Reg(Bool())
++  val modeR = Reg(UInt(3.W))
++  when(io.start) {
++    aR := io.a
++    bR := io.b
++    subR := io.subOp
++    modeR := io.roundingMode
++  }
++
++  // ---- S1: unpack, magnitude order, shift amounts ---------------------------
 +  val rawA = WumingRecFN.rawFloatFromFN(expWidth, sigWidth,
-+    io.a(expWidth + sigWidth - 1, 0))
++    aR(expWidth + sigWidth - 1, 0))
 +  val rawB = WumingRecFN.rawFloatFromFN(expWidth, sigWidth,
-+    io.b(expWidth + sigWidth - 1, 0))
-+  val signB = rawB.sign ^ io.subOp
++    bR(expWidth + sigWidth - 1, 0))
++  val signB = rawB.sign ^ subR
 +
 +  // The datapath only sees finite non-zero magnitudes.  A special operand
 +  // contributes a zero significand at the smallest exponent (so it loses every
@@ -968,29 +1112,14 @@ index 0000000..2be7219
 +
 +  // Window units: 2^(largeExp - (sigWidth-1) - guard).
 +  val smallShift = guard.S - (largeExp - smallExp)
-+  val (smallWin, smallSticky) = WumingFPAlu.place(smallSig, smallShift, win)
-+  val largeWin = (largeSig.pad(win) << guard)(win - 1, 0)
 +
 +  val sameSign = rawA.sign === signB
-+  val magAbs = Mux(sameSign, largeWin +& smallWin,
-+    largeWin - smallWin - smallSticky.asUInt)
-+  val sticky = smallSticky
-+
 +  val signLarge = Mux(aLarger, rawA.sign, signB)
 +  val sumSign = Mux(sameSign, rawA.sign, signLarge)
 +
 +  // Window units: 2^(largeExp - 2^expWidth - (sigWidth-1) - guard), i.e. the
 +  // scale the recoded exponent is expressed in.
 +  val qExp = largeExp - (BigInt(1) << expWidth).S - (sigWidth - 1).S - guard.S
-+  val (sigNorm, sExpNorm) = WumingFPAlu.normalise(magAbs, qExp, expWidth, sigWidth)
-+  // A magnitude below one window unit: the exact value is in (0, 2^qExp) and
-+  // `qExp` is at least `guard` bits below the smallest subnormal quantum, so
-+  // the primitive's total-underflow path rounds it to zero (or pegs the
-+  // smallest magnitude) with UF|NX.
-+  val tinyOnly = (magAbs === 0.U) && sticky
-+  // The smaller operand's dropped bits are the result's sticky bit; they must
-+  // ride along in the rounder's LSB whatever the normalisation did.
-+  val sigOut = Mux(tinyOnly, 1.U, sigNorm | sticky.asUInt)
 +
 +  val invalidExc = rawA.isSigNaN || rawB.isSigNaN ||
 +    (rawA.isInf && rawB.isInf && (rawA.sign =/= signB))
@@ -998,23 +1127,71 @@ index 0000000..2be7219
 +  val isInfOut = (rawA.isInf || rawB.isInf) && !invalidExc
 +  val infSign = Mux(rawA.isInf, rawA.sign, signB)
 +  val zeroSign = Mux(rawA.sign === signB, rawA.sign,
-+    io.roundingMode === WumingRoundMode.RDN)
-+  val exactZero = (magAbs === 0.U) && !sticky && !isInfOut && !nanIn
++    modeR === WumingRoundMode.RDN)
 +
++  val largeSig2 = RegEnable(largeSig, v1)
++  val smallSig2 = RegEnable(smallSig, v1)
++  val smallShift2 = RegEnable(smallShift, v1)
++  val qExp2 = RegEnable(qExp, v1)
++  val sameSign2 = RegEnable(sameSign, v1)
++  val sumSign2 = RegEnable(sumSign, v1)
++  val invalid2 = RegEnable(invalidExc, v1)
++  val nanIn2 = RegEnable(nanIn, v1)
++  val isInfOut2 = RegEnable(isInfOut, v1)
++  val infSign2 = RegEnable(infSign, v1)
++  val zeroSign2 = RegEnable(zeroSign, v1)
++  val mode2 = RegEnable(modeR, v1)
++
++  // ---- S2: place the smaller operand and add/sub the windows ---------------
++  val (smallWin, smallSticky) = WumingFPAlu.place(smallSig2, smallShift2, win)
++  val largeWin = (largeSig2.pad(win) << guard)(win - 1, 0)
++  val magAbs = Mux(sameSign2, largeWin +& smallWin,
++    largeWin - smallWin - smallSticky.asUInt)
++  val sticky = smallSticky
++  val exactZero = (magAbs === 0.U) && !sticky && !isInfOut2 && !nanIn2
++
++  val magAbs3 = RegEnable(magAbs, v2)
++  val sticky3 = RegEnable(sticky, v2)
++  val sumSign3 = RegEnable(sumSign2, v2)
++  val qExp3 = RegEnable(qExp2, v2)
++  val zeroSign3 = RegEnable(zeroSign2, v2)
++  val invalid3 = RegEnable(invalid2, v2)
++  val nanIn3 = RegEnable(nanIn2, v2)
++  val isInfOut3 = RegEnable(isInfOut2, v2)
++  val infSign3 = RegEnable(infSign2, v2)
++  val exactZero3 = RegEnable(exactZero, v2)
++  val mode3 = RegEnable(mode2, v2)
++
++  // ---- S3: normalise -------------------------------------------------------
++  val (sigNorm, sExpNorm) =
++    WumingFPAlu.normalise(magAbs3, qExp3, expWidth, sigWidth)
++  // A magnitude below one window unit: the exact value is in (0, 2^qExp) and
++  // `qExp` is at least `guard` bits below the smallest subnormal quantum, so
++  // the primitive's total-underflow path rounds it to zero (or pegs the
++  // smallest magnitude) with UF|NX.
++  val tinyOnly = (magAbs3 === 0.U) && sticky3
++  // The smaller operand's dropped bits are the result's sticky bit; they must
++  // ride along in the rounder's LSB whatever the normalisation did.
++  val sigOut = Mux(tinyOnly, 1.U, sigNorm | sticky3.asUInt)
++
++  // ---- S4/S5: the rounding primitive, split at its own register boundary ---
 +  val rounder = Module(new WumingRoundAnyRawFNToRecFN(
-+    expWidth, sigWidth + 2, expWidth, sigWidth))
-+  rounder.io.in.isNaN := nanIn
-+  rounder.io.in.isInf := isInfOut
-+  rounder.io.in.isZero := exactZero
-+  rounder.io.in.sign := Mux(isInfOut, infSign, Mux(exactZero, zeroSign, sumSign))
-+  rounder.io.in.sExp := Mux(isInfOut || exactZero, 0.S, sExpNorm)
++    expWidth, sigWidth + 2, expWidth, sigWidth, split = 2))
++  rounder.io.in.isNaN := RegEnable(nanIn3, v3)
++  rounder.io.in.isInf := RegEnable(isInfOut3, v3)
++  rounder.io.in.isZero := RegEnable(exactZero3, v3)
++  rounder.io.in.sign := RegEnable(
++    Mux(isInfOut3, infSign3, Mux(exactZero3, zeroSign3, sumSign3)), v3)
++  rounder.io.in.sExp := RegEnable(
++    Mux(isInfOut3 || exactZero3, 0.S, sExpNorm), v3)
 +  // The NaN result is the canonical quiet NaN (spec/SimRISC-07 §1.4), which
 +  // the primitive builds by itself: no payload is handed to it.
-+  rounder.io.in.sig := Mux(nanIn || isInfOut || exactZero, 0.U,
-+    sigOut.pad(sigWidth + 3))
-+  rounder.io.invalidExc := invalidExc
++  rounder.io.in.sig := RegEnable(
++    Mux(nanIn3 || isInfOut3 || exactZero3, 0.U,
++      sigOut.pad(sigWidth + 3)), v3)
++  rounder.io.invalidExc := RegEnable(invalid3, v3)
 +  rounder.io.infiniteExc := false.B
-+  rounder.io.roundingMode := io.roundingMode
++  rounder.io.roundingMode := RegEnable(mode3, v3)
 +
 +  io.out := WumingRecFN.fNFromRecFN(expWidth, sigWidth, rounder.io.out).pad(64)
 +  io.flags := rounder.io.exceptionFlags
@@ -1025,20 +1202,46 @@ index 0000000..2be7219
 +  * The significands are multiplied exactly (a `2*sigWidth`-bit product) and
 +  * rounded once, so the result is the correctly rounded product rather than a
 +  * sequence of rounded partial products.
++  *
++  * `m19-chipyard-008:` fixed 5-stage pipeline (`start` -> `done`): S1 unpack
++  * and exponent; S2 the exact product; S3 normalise; S4/S5 the two halves of
++  * the rounding primitive.  Same arithmetic as the combinational version.
 +  */
 +class WumingMulRecFN(expWidth: Int, sigWidth: Int) extends Module {
 +  val io = IO(new Bundle {
++    val start = Input(Bool())
 +    val a = Input(UInt(64.W))
 +    val b = Input(UInt(64.W))
 +    val roundingMode = Input(UInt(3.W))
 +    val out = Output(UInt(64.W))
 +    val flags = Output(UInt(5.W))
++    val done = Output(Bool())
 +  })
 +
++  val Latency = 6
++
++  val v1 = RegNext(io.start, false.B)
++  val v2 = RegNext(v1, false.B)
++  val v3 = RegNext(v2, false.B)
++  val v4 = RegNext(v3, false.B)
++  val v5 = RegNext(v4, false.B)
++  val v6 = RegNext(v5, false.B)
++  io.done := v6
++
++  val aR = Reg(UInt(64.W))
++  val bR = Reg(UInt(64.W))
++  val modeR = Reg(UInt(3.W))
++  when(io.start) {
++    aR := io.a
++    bR := io.b
++    modeR := io.roundingMode
++  }
++
++  // ---- S1: unpack + exponents + special values -----------------------------
 +  val rawA = WumingRecFN.rawFloatFromFN(expWidth, sigWidth,
-+    io.a(expWidth + sigWidth - 1, 0))
++    aR(expWidth + sigWidth - 1, 0))
 +  val rawB = WumingRecFN.rawFloatFromFN(expWidth, sigWidth,
-+    io.b(expWidth + sigWidth - 1, 0))
++    bR(expWidth + sigWidth - 1, 0))
 +
 +  val specA = rawA.isNaN || rawA.isInf || rawA.isZero
 +  val specB = rawB.isNaN || rawB.isInf || rawB.isZero
@@ -1048,11 +1251,8 @@ index 0000000..2be7219
 +  val expB = Mux(specB, 0.S, rawB.sExp)
 +
 +  // value = pSig * 2^(sExpA + sExpB - 2^(expWidth+1) - 2*(sigWidth-1))
-+  val pSig = (sigA * sigB)(2 * sigWidth - 1, 0)
 +  val pExp = (expA +& expB) -
 +    ((BigInt(1) << (expWidth + 1)) + 2 * (sigWidth - 1)).S((expWidth + 4).W)
-+  val (sigNorm, sExpNorm) =
-+    WumingFPAlu.normalise(pSig, pExp, expWidth, sigWidth)
 +
 +  val signProd = rawA.sign ^ rawB.sign
 +  val invalidExc = rawA.isSigNaN || rawB.isSigNaN ||
@@ -1061,20 +1261,49 @@ index 0000000..2be7219
 +  val isInfOut = (rawA.isInf || rawB.isInf) && !invalidExc
 +  val isZeroOut = (rawA.isZero || rawB.isZero) && !invalidExc && !nanIn
 +
++  val sigA2 = RegEnable(sigA, v1)
++  val sigB2 = RegEnable(sigB, v1)
++  val pExp2 = RegEnable(pExp, v1)
++  val signProd2 = RegEnable(signProd, v1)
++  val invalid2 = RegEnable(invalidExc, v1)
++  val nanIn2 = RegEnable(nanIn, v1)
++  val isInfOut2 = RegEnable(isInfOut, v1)
++  val isZeroOut2 = RegEnable(isZeroOut, v1)
++  val mode2 = RegEnable(modeR, v1)
++
++  // ---- S2: exact product ---------------------------------------------------
++  val pSig = (sigA2 * sigB2)(2 * sigWidth - 1, 0)
++
++  val pSig3 = RegEnable(pSig, v2)
++  val pExp3 = RegEnable(pExp2, v2)
++  val signProd3 = RegEnable(signProd2, v2)
++  val invalid3 = RegEnable(invalid2, v2)
++  val nanIn3 = RegEnable(nanIn2, v2)
++  val isInfOut3 = RegEnable(isInfOut2, v2)
++  val isZeroOut3 = RegEnable(isZeroOut2, v2)
++  val mode3 = RegEnable(mode2, v2)
++
++  // ---- S3: normalise (the product's MSB has two possible positions) -------
++  val (sigNorm, sExpNorm) =
++    WumingFPAlu.normaliseProduct(pSig3, pExp3, expWidth, sigWidth)
++
++  // ---- S4/S5: the rounding primitive, split at its own register boundary ---
 +  val rounder = Module(new WumingRoundAnyRawFNToRecFN(
-+    expWidth, sigWidth + 2, expWidth, sigWidth))
-+  rounder.io.in.isNaN := nanIn
-+  rounder.io.in.isInf := isInfOut
-+  rounder.io.in.isZero := isZeroOut
-+  rounder.io.in.sign := signProd
-+  rounder.io.in.sExp := Mux(isInfOut || isZeroOut, 0.S, sExpNorm)
++    expWidth, sigWidth + 2, expWidth, sigWidth, split = 2))
++  rounder.io.in.isNaN := RegEnable(nanIn3, v3)
++  rounder.io.in.isInf := RegEnable(isInfOut3, v3)
++  rounder.io.in.isZero := RegEnable(isZeroOut3, v3)
++  rounder.io.in.sign := RegEnable(signProd3, v3)
++  rounder.io.in.sExp := RegEnable(
++    Mux(isInfOut3 || isZeroOut3, 0.S, sExpNorm), v3)
 +  // Canonical quiet NaN for every NaN result (spec/SimRISC-07 §1.4): the
 +  // primitive raises the quiet bit itself, no payload is passed in.
-+  rounder.io.in.sig := Mux(nanIn || isInfOut || isZeroOut, 0.U,
-+    sigNorm.pad(sigWidth + 3))
-+  rounder.io.invalidExc := invalidExc
++  rounder.io.in.sig := RegEnable(
++    Mux(nanIn3 || isInfOut3 || isZeroOut3, 0.U,
++      sigNorm.pad(sigWidth + 3)), v3)
++  rounder.io.invalidExc := RegEnable(invalid3, v3)
 +  rounder.io.infiniteExc := false.B
-+  rounder.io.roundingMode := io.roundingMode
++  rounder.io.roundingMode := RegEnable(mode3, v3)
 +
 +  io.out := WumingRecFN.fNFromRecFN(expWidth, sigWidth, rounder.io.out).pad(64)
 +  io.flags := rounder.io.exceptionFlags
@@ -1137,10 +1366,11 @@ index 0000000..2be7219
 +  val sw = sigWidth
 +
 +  /** Cycles from `start` to `done` (inclusive of both): one input latch plus
-+    * the seven combinational stages.  The core's `sFma` wait state is this
-+    * value minus one, because the `start` cycle is `EXEC`.
++    * the nine combinational stages (the rounding primitive is itself cut in
++    * two, `m19-chipyard-008`).  The core's `sFma` wait state is this value
++    * minus one, because the `start` cycle is `EXEC`.
 +    */
-+  val Latency = 7
++  val Latency = 9
 +
 +  // ---- pipeline valid bits -------------------------------------------------
 +  // One operation in flight (the core is stalled), so plain shift registers are
@@ -1153,7 +1383,9 @@ index 0000000..2be7219
 +  val v5 = RegNext(v4, false.B)
 +  val v6 = RegNext(v5, false.B)
 +  val v7 = RegNext(v6, false.B)
-+  io.done := v7
++  val v8 = RegNext(v7, false.B)
++  val v9 = RegNext(v8, false.B)
++  io.done := v9
 +
 +  val aR = Reg(UInt(64.W))
 +  val bR = Reg(UInt(64.W))
@@ -1302,7 +1534,7 @@ index 0000000..2be7219
 +
 +  // ---- S6: the shared rounding primitive ----------------------------------
 +  val rounder = Module(new WumingRoundAnyRawFNToRecFN(
-+    ew, sw + 2, ew, sw))
++    ew, sw + 2, ew, sw, split = 2))
 +  rounder.io.in.isNaN := nanIn6
 +  rounder.io.in.isInf := isInfOut6
 +  rounder.io.in.isZero := exactZero6
@@ -1319,9 +1551,12 @@ index 0000000..2be7219
 +  // The direction is a FMA operand, so it travels with the operands (it must
 +  // not be re-read from `rf0` at the `done` cycle).
 +
-+  // ---- S7: encode back to IEEE binary --------------------------------------
-+  val rec7 = RegEnable(rounder.io.out, v6)
-+  val flags7 = RegEnable(rounder.io.exceptionFlags, v6)
++  // ---- S7/S8: rounding second half + encode -------------------------------
++  // The primitive's own register (S6/S7) is the split boundary; its second
++  // half is combinational at the `v7` cycle and the encode is captured as the
++  // last stage.
++  val rec7 = RegEnable(rounder.io.out, v8)
++  val flags7 = RegEnable(rounder.io.exceptionFlags, v8)
 +
 +  io.out := WumingRecFN.fNFromRecFN(ew, sw, rec7).pad(64)
 +  io.flags := flags7
@@ -2082,9 +2317,13 @@ index 0000000..2be7219
 +  *
 +  * `m19-chipyard-007:` the fused multiply-add is **not** part of this
 +  * combinational wrapper any more -- it is the multi-cycle `WumingFma`
-+  * (`WumingMulAddRecFN` is a 7-stage pipeline), so `WumingCore` starts it and
++  * (`WumingMulAddRecFN` is a pipeline), so `WumingCore` starts it and
 +  * waits in `sFma`.  Keeping a dead combinational FMA lane here would leave the
 +  * old critical path in the netlist whenever `kind` is not proven constant.
++  *
++  * `m19-chipyard-008:` add/sub and multiply left the wrapper for the same
++  * reason -- they are the multi-cycle `WumingFpAdd`/`WumingFpMul` pipelines
++  * (`sFpAdd`/`sFpMul`).  Only the shallow min/max/compare lanes stay here.
 +  */
 +class WumingFPArith extends Module {
 +  val io = IO(new Bundle {
@@ -2103,12 +2342,6 @@ index 0000000..2be7219
 +  val foExp = WumingFmt.foExp
 +  val foSig = WumingFmt.foSig
 +
-+  val addFt = Module(new WumingAddRecFN(ftExp, ftSig))
-+  val addFo = Module(new WumingAddRecFN(foExp, foSig))
-+  val subFt = Module(new WumingAddRecFN(ftExp, ftSig))
-+  val subFo = Module(new WumingAddRecFN(foExp, foSig))
-+  val mulFt = Module(new WumingMulRecFN(ftExp, ftSig))
-+  val mulFo = Module(new WumingMulRecFN(foExp, foSig))
 +  val minFt = Module(new WumingMinMax(ftExp, ftSig))
 +  val minFo = Module(new WumingMinMax(foExp, foSig))
 +  val maxFt = Module(new WumingMinMax(ftExp, ftSig))
@@ -2118,18 +2351,6 @@ index 0000000..2be7219
 +  val scmpFt = Module(new WumingCompareRecFN(ftExp, ftSig))
 +  val scmpFo = Module(new WumingCompareRecFN(foExp, foSig))
 +
-+  for ((u, sub) <- Seq((addFt, false), (addFo, false),
-+                        (subFt, true), (subFo, true))) {
-+    u.io.a := io.a
-+    u.io.b := io.b
-+    u.io.subOp := sub.B
-+    u.io.roundingMode := io.mode
-+  }
-+  for (u <- Seq(mulFt, mulFo)) {
-+    u.io.a := io.a
-+    u.io.b := io.b
-+    u.io.roundingMode := io.mode
-+  }
 +  for ((u, isMax) <- Seq((minFt, false), (minFo, false),
 +                          (maxFt, true), (maxFo, true))) {
 +    u.io.a := io.a
@@ -2146,18 +2367,12 @@ index 0000000..2be7219
 +  def pick(isFo: Bool, ft: UInt, fo: UInt): UInt = Mux(isFo, fo, ft)
 +
 +  val outs = Seq(
-+    WumingFPArithOp.ADD -> pick(io.isFo, addFt.io.out, addFo.io.out),
-+    WumingFPArithOp.SUB -> pick(io.isFo, subFt.io.out, subFo.io.out),
-+    WumingFPArithOp.MUL -> pick(io.isFo, mulFt.io.out, mulFo.io.out),
 +    WumingFPArithOp.MIN -> pick(io.isFo, minFt.io.out, minFo.io.out),
 +    WumingFPArithOp.MAX -> pick(io.isFo, maxFt.io.out, maxFo.io.out),
 +    WumingFPArithOp.QCMP -> pick(io.isFo, qcmpFt.io.out, qcmpFo.io.out),
 +    WumingFPArithOp.SCMP -> pick(io.isFo, scmpFt.io.out, scmpFo.io.out))
 +
 +  val flagss = Seq(
-+    WumingFPArithOp.ADD -> pick(io.isFo, addFt.io.flags, addFo.io.flags),
-+    WumingFPArithOp.SUB -> pick(io.isFo, subFt.io.flags, subFo.io.flags),
-+    WumingFPArithOp.MUL -> pick(io.isFo, mulFt.io.flags, mulFo.io.flags),
 +    WumingFPArithOp.MIN -> pick(io.isFo, minFt.io.flags, minFo.io.flags),
 +    WumingFPArithOp.MAX -> pick(io.isFo, maxFt.io.flags, maxFo.io.flags),
 +    WumingFPArithOp.QCMP -> pick(io.isFo, qcmpFt.io.flags, qcmpFo.io.flags),
@@ -2165,6 +2380,71 @@ index 0000000..2be7219
 +
 +  io.out := MuxLookup(io.kind, 0.U(64.W))(outs)
 +  io.flags := MuxLookup(io.kind, 0.U(5.W))(flagss)
++}
++
++/** The multi-cycle `ftadd`/`ftsub`/`foadd`/`fosub` unit (`m19-chipyard-008`).
++  *
++  * Two fixed-latency `WumingAddRecFN` pipelines (one per format); only the
++  * selected one is started.  Add and subtract share a pipeline: `subOp` is
++  * latched with the operands, exactly as the FMA shares its `isFo`.
++  */
++class WumingFpAdd extends Module {
++  val io = IO(new Bundle {
++    val start = Input(Bool())
++    val isFo = Input(Bool())
++    val subOp = Input(Bool())
++    val mode = Input(UInt(3.W))
++    val a = Input(UInt(64.W))
++    val b = Input(UInt(64.W))
++    val out = Output(UInt(64.W))
++    val flags = Output(UInt(5.W))
++    val done = Output(Bool())
++  })
++
++  val addFt = Module(new WumingAddRecFN(WumingFmt.ftExp, WumingFmt.ftSig))
++  val addFo = Module(new WumingAddRecFN(WumingFmt.foExp, WumingFmt.foSig))
++
++  val foSel = RegEnable(io.isFo, io.start)
++  for ((u, isFo) <- Seq((addFt, false), (addFo, true))) {
++    u.io.start := io.start && io.isFo === isFo.B
++    u.io.subOp := io.subOp
++    u.io.a := io.a
++    u.io.b := io.b
++    u.io.roundingMode := io.mode
++  }
++
++  io.out := Mux(foSel, addFo.io.out, addFt.io.out)
++  io.flags := Mux(foSel, addFo.io.flags, addFt.io.flags)
++  io.done := Mux(foSel, addFo.io.done, addFt.io.done)
++}
++
++/** The multi-cycle `ftmul`/`fomul` unit (`m19-chipyard-008`). */
++class WumingFpMul extends Module {
++  val io = IO(new Bundle {
++    val start = Input(Bool())
++    val isFo = Input(Bool())
++    val mode = Input(UInt(3.W))
++    val a = Input(UInt(64.W))
++    val b = Input(UInt(64.W))
++    val out = Output(UInt(64.W))
++    val flags = Output(UInt(5.W))
++    val done = Output(Bool())
++  })
++
++  val mulFt = Module(new WumingMulRecFN(WumingFmt.ftExp, WumingFmt.ftSig))
++  val mulFo = Module(new WumingMulRecFN(WumingFmt.foExp, WumingFmt.foSig))
++
++  val foSel = RegEnable(io.isFo, io.start)
++  for ((u, isFo) <- Seq((mulFt, false), (mulFo, true))) {
++    u.io.start := io.start && io.isFo === isFo.B
++    u.io.a := io.a
++    u.io.b := io.b
++    u.io.roundingMode := io.mode
++  }
++
++  io.out := Mux(foSel, mulFo.io.out, mulFt.io.out)
++  io.flags := Mux(foSel, mulFo.io.flags, mulFt.io.flags)
++  io.done := Mux(foSel, mulFo.io.done, mulFt.io.done)
 +}
 +
 +/** Classify one `rf` register (spec/SimRISC-07 §5).
