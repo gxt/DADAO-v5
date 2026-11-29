@@ -59,10 +59,8 @@
 - `+0x1000` SIGNATURE（2 KiB，`..+0x17FF`）
 - `+0x1800..+0x1FFF` 保留
 - `+0x2000` ENTRY / 代码窗口（`..+0xBFFF`，40 KiB）
-- `+0xC000` guard_lo（4 KiB，不映射 ⇒ `CFXMEM`）
-- `+0xD000` STACK（12 KiB，`..+0xFFFF`，`SP = SRAM_BASE + 0x10000`）
-
-> 布局末尾是 STACK（`..+0xFFFF`）。本布局不涉及 MemRAS——**MemRAS 属 `tests/arch` 的测试约定，不进 profile、不进本册**。
+- `+0xC000` **STACK（16 KiB，`..+0xFFFF`，`SP = SRAM_BASE + 0x10000`）**
+- **不设 guard**（用户 2026-11-29：系统态没有 page fault，guard 无用）
 
 **8 KiB cfx SRAM（`0x0000..0x2000`；ptw/cache/hart/pmem/uart/time/power）**
 
@@ -71,10 +69,11 @@
 - `+0x1000` 栈（`SP = SRAM_BASE + 0x2000`）
 - 各段是否再细分交给该 cfx 的实现/用例，spec 只定这三段。
 
-## MemRAS（不在本件范围）
+## 测试用 stack 与 MemRAS（用户 2026-11-29 明确，写进 `Kaiwu-Vast` 的测试约定）
 
-- **`tests/arch` 的测试不设 MemRAS**（用户 2026-11-29 明确；落 `tests/arch` 侧任务）。
-- **Vast profile 是否设置 MemRAS：与本件无关**，不得在 `DADAO-12`/`SimRISC-00`/`Kaiwu` 或本任务里记录。
+- **系统态测试（S/H）**：stack **16 KiB**，放各自 64 KiB mode SRAM 内（见上布局）；**不设 guard**（系统态无 page fault，guard 无用）；**不设 MemRAS**（`ra0.MRPTR` = 0）。
+- **用户态测试（U）**：stack **16 MiB**，放用户空间（PA RAM，经页表映射，向下增长）；**MemRAS 紧贴用户 stack 之上，缺省一页 = 64 KiB**，`ra0.MRPTR` 指向该区起点（8 B 对齐）、`ra0.RACNT` 由测试在启用时维护。
+- **边界**：以上是 **`tests/arch` 的测试约定**，写在 `Kaiwu-Vast` 的测试机约定小节；**不得写成「Vast profile 不设 MemRAS」这类 profile 级规定**，也不改 `DADAO-12`/`SimRISC-00` 的通用语义。
 
 ## 与 ADR-0043 的关系（**用户 2026-11-29 选定：就地修订**）
 
@@ -89,7 +88,7 @@
 ## 验收标准
 
 1. 新旧对照逐条落地：`spec/Kaiwu §1.1`（Vast 表 + SRAM 内部布局表）与 `DADAO-12 §2.1` 表按新几何重写；「`power` 不设 SRAM」删除/改写；boot info `ram_size` 由 `0x8000_0000` → `0x4000_0000`；§6 首张页表/装载语义与 1 GiB PA RAM 一致；§4.8/§4.9 DMA 尺寸改「受目标 cfx 实际 SRAM 几何约束」、不写死 64 KiB、不另设独立上限。
-2. MemRAS：**本件不写任何 MemRAS 内容**（`Kaiwu`/`DADAO-12`/`SimRISC-00` 一律不动）；`tests/arch` 的「测试不设 MemRAS」由 `tests/arch` 侧任务落地。
+2. 测试约定落 `Kaiwu-Vast`：系统态 stack 16 KiB 且无 guard、无 MemRAS；用户态 stack 16 MiB + MemRAS 64 KiB（用户 stack 之上）；**不得写成 profile 级「Vast 不设 MemRAS」**，`DADAO-12`/`SimRISC-00` 不动。
 3. ADR-0043（就地修订，用户已裁）：`D3` 的 `0xffff_ff01_0100` → `0xffff_ff00_2000` + Vast 新几何摘要；`## 修订` 追加带日期记录（「几何随 M20 `m20-spec-003` 更新；决策本身不变」）；不标 Superseded/作废、不重排 D1–D12。
 4. 残留归零：`spec/`、`contracts/machine.yaml`、`.tao/contracts/contract-see|contract-elf|contract-linux-boot`、`contracts/linux-boot.yaml`、`adr-0043` 内旧几何（`0xffff_ffc0_0000`/4 MiB Vast BootROM、`0x8000_0000` Vast RAM、pmem 64 KiB Vast、`0xffff_ff01_0100` 作当前入口）命中项**只**落变更记录历史段 / 修订历史。
 5. 契约几何一致：`contracts/machine.yaml` 的 `vast` 段 + `contract-see`/`contract-elf`/`contract-linux-boot`/`linux-boot.yaml` 的 Vast 几何与 spec §1.1 Vast 表一致；DMA `dma_size` 口径随「受目标 cfx 实际 SRAM 几何约束」同步。
