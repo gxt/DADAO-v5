@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp b/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp
 new file mode 100644
-index 000000000..c74c9312a
+index 000000000..c66f1970c
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp
-@@ -0,0 +1,2790 @@
+@@ -0,0 +1,2797 @@
 +//===-- DADAOAsmParser.cpp - DADAO Assembly Parser -------------------------===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -2417,19 +2417,23 @@ index 000000000..c74c9312a
 +  // fence immediate legality (ADR-0044 D3/D8; SimRISC-11).  The 18-bit
 +  // immediate is `hb[17:12] | pred[11:6] | succ[5:0]`; hb is SBZ.  A reserved
 +  // encoding is ILLI on hardware, so the assembler must reject it instead of
-+  // emitting a word that traps at run time.  A symbolic operand is left to the
-+  // linker (it cannot be a fence immediate in this target anyway).
++  // emitting a word that traps at run time.  A symbolic operand has no
++  // relocation form in the ciii format: the code emitter can only
++  // report_fatal_error ("no PC-relative fixup kind"), so reject it here while
++  // the source location is known (same rule as swym below; ISS-m20-008).
 +  if (Mnemonic == "fence" && Flat.size() == 3 && Flat[2]->isImm()) {
 +    auto *DOp = static_cast<DADAOOperand *>(Flat[2].get());
-+    if (!DOp->getImmExpr()) {
-+      int64_t Imm = DOp->getImm();
-+      // Values outside the 18-bit unsigned range are reported by the immu18
-+      // operand class itself, so only in-range values are examined here.
-+      if (Imm >= 0 && Imm <= 0x3FFFF && (Imm & 0x3F000) != 0)
-+        return Error(Flat[2]->getStartLoc(),
-+                     "fence: reserved encoding (hb = immu18[17:12] must be "
-+                     "zero; see SimRISC-11)");
-+    }
++    if (DOp->getImmExpr())
++      return Error(Flat[2]->getStartLoc(),
++                   "fence: symbolic operand is not supported (the ciii "
++                   "immediate has no relocation form; use an absolute value)");
++    int64_t Imm = DOp->getImm();
++    // Values outside the 18-bit unsigned range are reported by the immu18
++    // operand class itself, so only in-range values are examined here.
++    if (Imm >= 0 && Imm <= 0x3FFFF && (Imm & 0x3F000) != 0)
++      return Error(Flat[2]->getStartLoc(),
++                   "fence: reserved encoding (hb = immu18[17:12] must be "
++                   "zero; see SimRISC-11)");
 +  }
 +
 +  // swym immediate legality (SimRISC-12 §2; contracts/opcodes.yaml
@@ -2437,20 +2441,23 @@ index 000000000..c74c9312a
 +  // 12-bit idle delay (0 <= N <= 4095) and immu18[17:12] is SBZ, so a value
 +  // above 4095 would set SBZ bits and produce an architectural ILLI word.
 +  // Reject it at assembly time instead of masking (no silent truncation).  A
-+  // symbolic operand is left to the linker (it cannot be a swym delay in this
-+  // target anyway), mirroring the fence check above.
++  // symbolic operand has no relocation form in the oiii format: the code
++  // emitter can only report_fatal_error ("no PC-relative fixup kind"), so
++  // reject it here while the source location is known (ISS-m20-008).
 +  if (Mnemonic == "swym" && Flat.size() == 2 && Flat[1]->isImm()) {
 +    auto *DOp = static_cast<DADAOOperand *>(Flat[1].get());
-+    if (!DOp->getImmExpr()) {
-+      int64_t Imm = DOp->getImm();
-+      // Values outside the 18-bit unsigned range are reported by the immu18
-+      // operand class itself, so only in-range values are examined here.
-+      if (Imm >= 0 && Imm <= 0x3FFFF && (Imm & 0x3F000) != 0)
-+        return Error(Flat[1]->getStartLoc(),
-+                     "swym: reserved encoding (immu18[17:12] is SBZ and must "
-+                     "be zero; delay N = immu18[11:0] must be at most 4095; "
-+                     "see SimRISC-12)");
-+    }
++    if (DOp->getImmExpr())
++      return Error(Flat[1]->getStartLoc(),
++                   "swym: symbolic operand is not supported (the oiii "
++                   "immediate has no relocation form; use an absolute value)");
++    int64_t Imm = DOp->getImm();
++    // Values outside the 18-bit unsigned range are reported by the immu18
++    // operand class itself, so only in-range values are examined here.
++    if (Imm >= 0 && Imm <= 0x3FFFF && (Imm & 0x3F000) != 0)
++      return Error(Flat[1]->getStartLoc(),
++                   "swym: reserved encoding (immu18[17:12] is SBZ and must "
++                   "be zero; delay N = immu18[11:0] must be at most 4095; "
++                   "see SimRISC-12)");
 +  }
 +
 +  // For iiii jump/call: [rb0, imm] → only push imm (strip base register).

@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/Disassembler/DADAODisassembler.cpp b/llvm/lib/Target/DADAO/Disassembler/DADAODisassembler.cpp
 new file mode 100644
-index 000000000..9e54c18dd
+index 000000000..cf26f3013
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/Disassembler/DADAODisassembler.cpp
-@@ -0,0 +1,432 @@
+@@ -0,0 +1,455 @@
 +//===-- DADAODisassembler.cpp - DADAO Disassembler ------------------------===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -378,6 +378,24 @@ index 000000000..9e54c18dd
 +}
 +
 +//===----------------------------------------------------------------------===//
++// Architectural validity of `fence`'s SBZ field (ISS-m20-007).
++//
++// SimRISC-11 / ADR-0044 D1/D3 / contracts/opcodes.yaml `fence_ciii_cfx`
++// legality `immu18[17:12] == 0`: the ciii immediate is
++// `hb[17:12] | pred[11:6] | succ[5:0]` and `hb` is SBZ -- non-zero is an ILLI
++// word.  The assembler already rejects the reserved encoding; a hand-crafted
++// word must render as `<unknown>` like `escape`/`swym` above rather than as a
++// printable `fence` with hb folded into the pred bits.
++//===----------------------------------------------------------------------===//
++
++static bool hasInvalidFenceImm(const MCInst &MI) {
++  if (MI.getOpcode() != DADAO::fence)
++    return false;
++  // fence: operand 0 = cfxHA, operand 1 = immu18 (hb|pred|succ).
++  return !MI.getOperand(1).isImm() || (MI.getOperand(1).getImm() >> 12) != 0;
++}
++
++//===----------------------------------------------------------------------===//
 +// getInstruction: main entry point for disassembly.
 +//
 +// contract-isa.md §2.1: instructions are 4 bytes, big-endian.
@@ -416,6 +434,11 @@ index 000000000..9e54c18dd
 +
 +  // `swym`'s immu18[17:12] is SBZ: non-zero is an architectural ILLI word.
 +  if (hasInvalidSwymImm(MI))
++    return MCDisassembler::Fail;
++
++  // `fence`'s immu18[17:12] (hb) is SBZ: non-zero is an ILLI word
++  // (ISS-m20-007; the assembler check already exists).
++  if (hasInvalidFenceImm(MI))
 +    return MCDisassembler::Fail;
 +
 +  return MCDisassembler::Success;

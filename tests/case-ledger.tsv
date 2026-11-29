@@ -5662,6 +5662,7 @@ lit	tests/unit/llvm/lit/MC/DADAO/cfx2-trap-escape.s	7ffc0000	trap	1
 lit	tests/unit/llvm/lit/MC/DADAO/clmul-legality.s	5600928b	clmul.o	1
 lit	tests/unit/llvm/lit/MC/DADAO/clmul-legality.s	5620028b	clmul.o	1
 lit	tests/unit/llvm/lit/MC/DADAO/clmul-legality.s	5620928b	clmul.o	1
+lit	tests/unit/llvm/lit/MC/DADAO/fence-sbz.s	79fc0fff	fence	1
 lit	tests/unit/llvm/lit/MC/DADAO/fp-encoding.s	16102010	ld.t	1
 lit	tests/unit/llvm/lit/MC/DADAO/fp-encoding.s	17183018	st.t	1
 lit	tests/unit/llvm/lit/MC/DADAO/fp-encoding.s	26204020	ld.o	1
