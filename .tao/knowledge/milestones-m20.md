@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-linux-005 | 1–2 h | Linux 门控的 BootROM 索引表解析迁 0xE000（`check_k1/k2`） |
 | m20-testcases-032 | 2–4 h | env-smon/umon 向量寄存器迁 0.8.1（rc8/rc10→rc14/rc15，cg5→cg4） |
 | m20-integ-006 | 2–4 h | 空签名与槽数守卫（ISS-m20-005 runner 侧；**等 029 改完 `run_arch.py` 再派**） |
 | m20-integ-005 | 3–5 h | 三方探针新几何复核 |
