@@ -126,10 +126,16 @@ def refuse_shared_write(label: str, source: Path, shared_root: Path) -> bool:
     writer of this checkout", not an identity check (the controller's merge
     action uses ``main-session``; a single-writer node uses
     ``node-single-writer``).  Empty/whitespace means "a task"-and is refused.
-    Comparison is by resolved path, so a symlinked private tree that happens to
-    land in the shared root is still refused.
+    Comparison is by resolved path and covers the whole shared root: the root
+    itself and **any** path below it (another component's checkout included) are
+    refused, so a symlinked private tree that happens to land in the shared root
+    is still refused.  Only the caller's own ``<root>/<label>`` used to be
+    compared, which let ``--source <root>/<other-component>`` through
+    (ISS-m20-011).
     """
-    if source.resolve() != (shared_root / label).resolve():
+    resolved_source = source.resolve()
+    resolved_root = shared_root.resolve()
+    if resolved_source != resolved_root and resolved_root not in resolved_source.parents:
         return True
     if os.environ.get(SHARED_OWNER_ENV, "").strip():
         return True

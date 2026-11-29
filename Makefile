@@ -736,10 +736,12 @@ BUILTINS_ARCHIVE_SRC   = $(if $(BUILTINS_BUILD_REL),$(COMPILER_RT_BUILD)/$(BUILT
 # **content identity** (GNU build-id) + the archive sha256 next to the build
 # product; `check-builtins-freshness` compares identity, not time.
 #
-# It depends on build-mc so `make -j install-host` cannot run the rebuild
-# before the compiler exists (the recipe probe would fail); with the tree
-# already built that prerequisite is a no-op.
-_locked-build-builtins: manifest-check build-mc
+# It depends on build-mc + build-lld so `make -j install-host` cannot run the
+# rebuild before the compiler/linker exist (the recipe probes would fail); with
+# the tree already built those prerequisites are no-ops.  build-lld is here, not
+# only in install-host's list, because -jN would otherwise start builtins
+# concurrently with lld and hit "ld.lld not found" on a cold tree (ISS-513).
+_locked-build-builtins: manifest-check build-mc build-lld
 	@$(call component-enabled,llvm-project) || { \
 	  echo "build-builtins: component 'llvm-project' is not enabled / commit pending (manifests/components.lock.toml); refusing to fake success"; \
 	  exit 1; \
@@ -1012,6 +1014,7 @@ TSET_GATE_JSON_DIR = .work/tests/gates
 
 # check-tset-libc-smoke: libc-test 代表集（每顶层类别 1 例，static）。
 _locked-check-tset-libc-smoke:
+	@$(call guard_private_source_root,check-tset-libc-smoke)
 	@mkdir -p .work/log/testcases $(TSET_GATE_JSON_DIR)
 	@test -x $(HOST_TOOLCHAIN_BIN)/clang || { echo "check-tset-libc-smoke: ERROR: $(HOST_TOOLCHAIN_BIN)/clang not found — run 'make install-host'"; exit 1; }
 	@test -f $(DADAO_SOURCE_ROOT)/musl/lib/libc.a || { echo "check-tset-libc-smoke: ERROR: $(DADAO_SOURCE_ROOT)/musl/lib/libc.a not found — run 'make build-musl'"; exit 1; }
@@ -1025,6 +1028,7 @@ _locked-check-tset-libc-smoke:
 
 # check-tset-llvm-smoke: llvm-test-suite 代表集（每棵树 1 例，static）。
 _locked-check-tset-llvm-smoke:
+	@$(call guard_private_source_root,check-tset-llvm-smoke)
 	@mkdir -p .work/log/testcases $(TSET_GATE_JSON_DIR)
 	@test -x $(HOST_TOOLCHAIN_BIN)/clang || { echo "check-tset-llvm-smoke: ERROR: $(HOST_TOOLCHAIN_BIN)/clang not found — run 'make install-host'"; exit 1; }
 	@test -f $(DADAO_SOURCE_ROOT)/musl/lib/libc.a || { echo "check-tset-llvm-smoke: ERROR: $(DADAO_SOURCE_ROOT)/musl/lib/libc.a not found — run 'make build-musl'"; exit 1; }
@@ -1039,6 +1043,7 @@ _locked-check-tset-llvm-smoke:
 
 # check-tset-embench-smoke: Embench-IoT 全量 benchmark（默认 -O0/-O2，static）。
 _locked-check-tset-embench-smoke:
+	@$(call guard_private_source_root,check-tset-embench-smoke)
 	@mkdir -p .work/log/testcases $(TSET_GATE_JSON_DIR)
 	@test -x $(HOST_TOOLCHAIN_BIN)/clang || { echo "check-tset-embench-smoke: ERROR: $(HOST_TOOLCHAIN_BIN)/clang not found — run 'make install-host'"; exit 1; }
 	@test -f $(DADAO_SOURCE_ROOT)/musl/lib/libc.a || { echo "check-tset-embench-smoke: ERROR: $(DADAO_SOURCE_ROOT)/musl/lib/libc.a not found — run 'make build-musl'"; exit 1; }
@@ -1059,6 +1064,7 @@ _locked-check-tset-embench-smoke:
 TSET_FULL_MODES ?= static dynamic
 
 _locked-check-tset-libc-full:
+	@$(call guard_private_source_root,check-tset-libc-full)
 	@test -n "$(TSET_FULL_MODES)" || { echo "check-tset-libc-full: ERROR: TSET_FULL_MODES 为空（禁 vacuous 绿）"; exit 1; }
 	@mkdir -p .work/log/testcases $(TSET_GATE_JSON_DIR)
 	@test -x $(HOST_TOOLCHAIN_BIN)/clang || { echo "check-tset-libc-full: ERROR: $(HOST_TOOLCHAIN_BIN)/clang not found — run 'make install-host'"; exit 1; }
@@ -1073,6 +1079,7 @@ _locked-check-tset-libc-full:
 	done; if [ $$fail -ne 0 ]; then exit 1; fi; echo "check-tset-libc-full: PASS"
 
 _locked-check-tset-llvm-full:
+	@$(call guard_private_source_root,check-tset-llvm-full)
 	@test -n "$(TSET_FULL_MODES)" || { echo "check-tset-llvm-full: ERROR: TSET_FULL_MODES 为空（禁 vacuous 绿）"; exit 1; }
 	@mkdir -p .work/log/testcases $(TSET_GATE_JSON_DIR)
 	@test -x $(HOST_TOOLCHAIN_BIN)/clang || { echo "check-tset-llvm-full: ERROR: $(HOST_TOOLCHAIN_BIN)/clang not found — run 'make install-host'"; exit 1; }
@@ -1088,6 +1095,7 @@ _locked-check-tset-llvm-full:
 	done; if [ $$fail -ne 0 ]; then exit 1; fi; echo "check-tset-llvm-full: PASS"
 
 _locked-check-tset-embench-full:
+	@$(call guard_private_source_root,check-tset-embench-full)
 	@test -n "$(TSET_FULL_MODES)" || { echo "check-tset-embench-full: ERROR: TSET_FULL_MODES 为空（禁 vacuous 绿）"; exit 1; }
 	@mkdir -p .work/log/testcases $(TSET_GATE_JSON_DIR)
 	@test -x $(HOST_TOOLCHAIN_BIN)/clang || { echo "check-tset-embench-full: ERROR: $(HOST_TOOLCHAIN_BIN)/clang not found — run 'make install-host'"; exit 1; }

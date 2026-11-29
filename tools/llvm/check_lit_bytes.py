@@ -31,8 +31,12 @@ OBJ_RE = re.compile(
     r"([A-Za-z][A-Za-z0-9._]*)"
 )
 
-# P2: 独立宽松计数 — 按 `@@ OBJ:` 字面出现次数
+# P2: 独立宽松计数 — 按 `@@ OBJ:` 字面出现次数，但**排除反汇编负例**：
+# 反汇编输出 `<unknown>` 的行按 P1 设计没有 mnemonic（非法编码/保留字段），
+# 若计入就会让独立计数比 P1 多出这些行（ISS-left-030：17 条负例 ⇒ 295≠312）。
+# 判据是行尾的 `<unknown>` 字面，与 P1 的 mnemonic 正则不同源。
 OBJ_LITERAL_RE = re.compile(r"@@\s*OBJ:")
+OBJ_UNKNOWN_RE = re.compile(r"<unknown>\s*$")
 
 
 def load_opcodes(path: str) -> list[dict]:
@@ -79,12 +83,13 @@ def main() -> int:
         print("check_lit_bytes: ERROR — no .s files found", file=sys.stderr)
         return 1
 
-    # P2: 独立宽松计数
+    # P2: 独立宽松计数（负例 `<unknown>` 不计，见 OBJ_UNKNOWN_RE）
     independent_count = 0
     for fpath in lit_files:
         with open(fpath) as f:
             for line in f:
-                if OBJ_LITERAL_RE.search(line):
+                if (OBJ_LITERAL_RE.search(line)
+                        and not OBJ_UNKNOWN_RE.search(line)):
                     independent_count += 1
 
     errors: list[str] = []
