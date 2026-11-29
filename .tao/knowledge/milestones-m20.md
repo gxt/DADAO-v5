@@ -31,7 +31,7 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-integ-004 | 2026-11-29 17:11 | 6–10 h | issues-left 逐条复核与关闭（M20 收口） |
-| m20-testcases-021 | 2026-11-29 17:00 | ≤2 h | pmem RTL selfcheck 槽数收口（55→48） |
+| m20-testcases-021 | 2026-11-29 17:00 | 2 h | pmem RTL selfcheck 槽数收口（55→48） |
 | m20-testcases-022 | 2026-11-29 17:11 | 4–6 h | PTW 超页/小页缺失路径补齐（6 位 fault detail） |
 | m20-linux-003 | 2026-11-29 13:16 | 4–8 h | pthread cancellation 回归定位（ISS-left-015） |
 
