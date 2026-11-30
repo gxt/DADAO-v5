@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..249df1e
+index 0000000..cb0311f
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2390 @@
+@@ -0,0 +1,2398 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -1739,7 +1739,10 @@ index 0000000..249df1e
 +      }.elsewhen(e.isSwitch) {
 +        r.switchMode(e.mode) := io.wdata
 +      }.elsewhen(e.isHypvSwitch) {
-+        r.switchMode(3.U) := io.wdata
++        // `spec/Kaiwu §2`: Kaiwu-Tiny keeps the single `hypv` run mode, so the
++        // write is accepted and ignored — the saved value stays 3 and reads
++        // back as 3.  Kaiwu-Vast has a real `hypv_switch_run_mode` register.
++        when(gp.modeEntry.B) { r.switchMode(3.U) := io.wdata }
 +      }.elsewhen(e.isVector) {
 +        // Same alignment rule as cg3 rc14/rc15 (`DADAO-12 §3.4`).
 +        r.vector(e.mode) := Cat(io.wdata(gp.dataBits - 1, 2), 0.U(2.W))
@@ -2135,18 +2138,23 @@ index 0000000..249df1e
 +      pmemRows.map(_.isDmaMask).getOrElse(false.B) ||
 +      uartRows.map(_.isMask).getOrElse(false.B) || isAsyncMask), false.B)
 +  /** The running mode's async source mask (U→cfx0, J→cfx1, S→cfx2, H→cfx3).
-+    * A mode whose monitor is not implemented has no policy: it stays masked. */
-+  private val asyncMaskByMode: UInt =
-+    if (!asyncModel) allOnes
-+    else {
-+      val perMode = Seq(0, 1, 2, 3).map { m =>
-+        gp.cfx.zipWithIndex.collectFirst {
-+          case (c, i) if c.id == m => asyncIntrMask(i)
-+        }.getOrElse(allOnes)
-+      }
-+      MuxLookup(runMode, allOnes)(perMode.zipWithIndex.map {
-+        case (mask, i) => i.U -> mask })
++    * A mode whose monitor is not implemented has no policy: it stays masked.
++    *
++    * `DADAO-12 §4.1`-§4.4 give every implemented monitor the register, and
++    * §5.2 step 4 snapshots it into `excp_prev_intr_mask` regardless of whether
++    * the machine can actually take an asynchronous source.  So the value is
++    * read from the register on every profile (`m20-chipyard-003` made the
++    * storage real on Kaiwu-Tiny too); only the *capture* below is
++    * `asyncModel`-gated — there is simply never an entry to evaluate it. */
++  private val asyncMaskByMode: UInt = {
++    val perMode = Seq(0, 1, 2, 3).map { m =>
++      gp.cfx.zipWithIndex.collectFirst {
++        case (c, i) if c.id == m => asyncIntrMask(i)
++      }.getOrElse(allOnes)
 +    }
++    MuxLookup(runMode, allOnes)(perMode.zipWithIndex.map {
++      case (mask, i) => i.U -> mask })
++  }
 +  /** Per-source entry decision (`ADR-0064` D4): `(pending & ~source mask) != 0`
 +    * for each source, and TIMER additionally requires `ENABLE=1`.  The source
 +    * mask only gates the entry — a masked event still latches `cg16 rc17`.

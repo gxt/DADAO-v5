@@ -18,14 +18,13 @@
 @@   （`cfx_hmon cg3 rc15`）与 cfx_power 入口（`cfx_power cg3 rc15`）分别接管同步
 @@   trap 与 CFXESC；handler 把 `cg4 rc0`–`rc5` 与 `cg5 rc0`–`rc3` 记到 RAM 槽（SSCR/PSCR），
 @@   落点逐项核。期望值全部由 `spec/DADAO-12 §3.5/§3.6/§5.1/§5.3` 与编码定义内联派生。
-@@ GAP（逐槽声明见 `tests/arch/expected-divergences.yaml` 的 `DIV-18`）：
-@@   ① Tiny（`WumingTinyConfig`）的 `cfx0`–`cfx3 cg15 rc3` 未实现（无异步模型）⇒ **访问即
-@@      `CFXREG`（`1<<2`）**。本文件对每一处这类访问先在受控 handler 下**真触发**：
-@@      命中则把实测 `cause_id` 与 `cause_info`（指令字）按
-@@      「槽值 = (cause_info[31:0] << 32) | cause_id[15:0]」写进该检查点的签名槽
-@@      （点号 11/17/23/28）；有能力平台（IDL/QEMU/gem5/Vast）仍按规范值
-@@      逐条真实检查，不放宽。点号 4/10 的入口 mask 快照在 Tiny 上取 `cg15 rc3`
-@@      的复位值（全 1，`DADAO-12 §4.1`）⇒ 这两槽同样由 `DIV-18` 声明。
+@@ GAP（剩余差异见 `tests/arch/expected-divergences.yaml`；原 `DIV-18` 已闭合删除）：
+@@   ①（已闭合，保留说明）`m20-chipyard-003` 已实现 Tiny 的 `cfx0`–`cfx3 cg15 rc3`
+@@     与 `cg7 rc5`（escape_num）计数行，`m20-chipyard-006` 再修正入口 mask 快照按
+@@     当前运行模式 monitor 的 `cg15 rc3` 取真实值 ⇒ 点 4/10/11/17/23/28/12/18
+@@     全部回到规范值，`DIV-18` 删除。本文件仍保留受控能力探测（`PB_CAP15`、
+@@     `__CHECK_RD_OR_CAUSE*`）：缺该行的平台按 CFXREG 记签名、有能力平台
+@@     （IDL/QEMU/gem5/Vast，含现行 Tiny）按规范值逐条真查，运行时自适应。
 @@   ② 升权与“目标模式无 monitor”（如 jail→jmon 不存在）在 Tiny 不可构造
 @@      （Tiny 恒 hypv、无 jail），由 `tests/arch/hart/cfx15.S`（Vast/supv）承接；
 @@   ③ 异步进入的写入集合需 cfx_hart，Tiny 不实现该 cfx ⇒ 同由 `cfx15.S` 承接。
@@ -98,7 +97,7 @@
 
 @@ 受控触发一次 `cfx2rd \cfx, \cg, \rc, \dst` 并判：
 @@   * 未命中（有能力平台）：按 `\exp` 核对读值，槽值 = 读值；
-@@   * 命中（Tiny 缺该行 ⇒ CFXREG）：cause_id 必须是 `1<<2`，槽值 = 打包 cause。
+@@   * 命中（缺该行的平台 ⇒ CFXREG）：cause_id 必须是 `1<<2`，槽值 = 打包 cause。
 .macro	__CHECK_RD_OR_CAUSE pt, cfx, cg, rc, dst, exp
 	set.rd	rd5, __rc_land_\@
 	set.rb	rb20, SSCR
@@ -186,11 +185,11 @@ __cm_\@:
 	set.rb	rb21, TEST_PAD
 	st.o	rb21, [rb20, HMON_FRAME_RETURN]
 
-	@@ ---- 受控 hmon 入口先装：下面的能力探测会真触发异常（Tiny 缺行 ⇒ CFXREG）----
+	@@ ---- 受控 hmon 入口先装：下面的能力探测会真触发异常（缺行平台 ⇒ CFXREG）----
 	set.rd	rd5, hmon_entry
 	cfx2rc	cfx_hmon, cg3, rc15, rd5
 
-	@@ ---- 探测 1：写 hmon 的 cg15 rc3 = P0（Tiny 无该行 ⇒ CFXREG，记录 cause）----
+	@@ ---- 探测 1：写 hmon 的 cg15 rc3 = P0（缺行平台 ⇒ CFXREG，记录 cause）----
 	set.rd	rd5, __p15
 	set.rb	rb20, SSCR
 	st.o	rd5, [rb20, PB_RET]
@@ -215,7 +214,7 @@ __p15_cfgreg:
 	set.rd	rd6, 1
 	st.o	rd6, [rb20, PB_CAP15]		@@ 缺行 ⇒ 点号 4/10 的快照取复位值全 1
 __p4:
-	@@ ---- 探测 2：读 hmon 的 cg7 rc5（escape_num 基线；Tiny 缺该行 ⇒ CFXREG）----
+	@@ ---- 探测 2：读 hmon 的 cg7 rc5（escape_num 基线；缺行平台 ⇒ CFXREG）----
 	set.rd	rd5, __p4b
 	set.rb	rb20, SSCR
 	st.o	rd5, [rb20, PB_RET]
@@ -258,7 +257,7 @@ case1_land:
 	set.rd	rd6, 1
 	__CHECK_RD   3, rd6, 1
 	@@ 4 入口 mask 快照 = 进入前运行模式 monitor 的 cg15 rc3（`DADAO-12 §4.1`）：
-	@@   有能力平台 = P0；Tiny 无该行 ⇒ 取复位值全 1（同 §4.1 的初始值；DIV-18 声明）
+	@@   有能力平台（含现行 Tiny，已实现 `cg15 rc3`）= P0；缺行平台 ⇒ 取复位值全 1
 	set.rb	rb21, SSCR
 	ld.o	rd23, [rb21, PB_CAP15]
 	br.z	{rd23}?, [rb0, __e4]
@@ -290,7 +289,7 @@ __e10:
 __c10:
 	__CHECK_MEM_RD 10, SSCR, 0x48, rd20
 	@@ 11 rc3 整字写入目标模式 monitor（hypv → hmon）：读回恰为 P1（增量写会残留 1）
-	@@   Tiny 无该行 ⇒ 真触发 CFXREG，槽值 = 打包 cause（见文件头 GAP ①）
+	@@   缺行平台 ⇒ 真触发 CFXREG，槽值 = 打包 cause（见文件头 GAP ①）
 	__CHECK_RD_OR_CAUSE 11, cfx_hmon, cg15, rc3, rd5, P1
 	@@ 12 escape_num = 基线 + 1
 	__CHECK_RD_OR_CAUSE_BASE 12, cfx_hmon, cg7, rc5, rd5, 0x58, 1
@@ -358,7 +357,7 @@ case4_land:
 	__CHECK_RD_OR_CAUSE 28, cfx_hmon, cg15, rc3, rd5, P2	@@ 目标非法 ⇒ rc3 不落地
 
 	@@ ---- 收尾：还原平台固件向量（故障链经固件路由）与 hmon mask ----
-	@@   Tiny 无 cg15 rc3 ⇒ mask 还原写也按受控探测（缺行即 CFXREG，不为致命）
+	@@   缺 cg15 rc3 的平台 ⇒ mask 还原写也按受控探测（缺行即 CFXREG，不为致命）
 	set.rd	rd5, __z15
 	set.rb	rb20, SSCR
 	st.o	rd5, [rb20, PB_RET]

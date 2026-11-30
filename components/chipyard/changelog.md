@@ -261,6 +261,10 @@
 
 ## M20
 
+- **2026-11-30 `m20-chipyard-006`**
+  - 摘要：**Tiny 单模式 `switch_run_mode` 写忽略 + 入口 mask 快照取真实寄存器**（`spec/Kaiwu §2`、`DADAO-12 §4.1`–§4.4/§5.2）。`m20-chipyard-003` 给 Tiny 的 `cfx_hmon`/`cfx_power` 打开 `commonRows` 后暴露两处偏差：① `cg3 rc14`（hypv `switch_run_mode`）的 per-cfx 写分支直接落 `switchMode(3)`，而 Kaiwu-Tiny 的约定是**写被接受并忽略、保存值保持 3**；改为 `when(gp.modeEntry)` 才落盘（Vast 仍为真寄存器）。② `excp_prev_intr_mask` 走 `asyncMaskByMode`，其在 `!asyncModel` 时返回全 1，但 §5.2 第 4 步要求快照**当前运行模式 monitor 的 `cg15 rc3`**（Tiny 的该行是真实存储，只是不参与异步进入判定）；改为永远按运行模式从 cfx 序列取寄存器值（无对应 monitor 的模式仍回退全 1）。**验证**：`tests/inst/11-cfx` 的 `cfx2rc_crrr_cfx` 槽 7 与 `escape_ciii_cfx` 槽 4/10/23/28 回到规范值，`tests/arch/expected-divergences.yaml` 删除已闭合的 `DIV-18`。注入（还原两处写法）⇒ 两类槽重新红，`cp`+md5 还原重建后回绿。**全四方 273/274**：唯一红为 `fence_ciii_cfx` 的 gem5 腿（gem5 `cfxReserved` 仍 `35–61`，把 `cfx61`(uart) 误判 ILLI；chipyard 112 B 与 IDL/QEMU 全等），登记 `ISS-m20-048`；L2 `check-idl` 274/274。
+  - 执行者：engineer
+
 - **2026-11-29 `m20-chipyard-002`**
   - 摘要：**cfx 寄存器面/异常/PTW/UART 迁移到 `DADAO-12` 0.8.1**。`GewuFile`：`cg4` 同步现场（`rc0`–`rc5`，HW/RO）+ `cg5` 出口意图（`rc0`–`rc3`，HW/RW）+ `cg6` 内部空间（16 块 × 4 字，RO）+ `cg7` 配置/计数 `rc0`–`rc6`、`rc48`–`rc63` scratch 窗口（`N = rc6`、2..16、`rc63` 向下、索引 `63-rc`）；`cg4`–`cg7` 对每个已实现 cfx 生效，`commonRows` 只门控 `cg0`–`cg2` 与 `cg3 rc12`。删除旧 `cg5 rc8`–`rc11`、`cg4` 配置面、`cg3 rc4` legacy intr mask。`GewuCauseId` 收为 `[15:0]` 五类 cause（`CFXTRAP`/`CFXMEM`/`CFXREG`/`CFXESC`/`CFXPERM`）+ `PTWFAULT=1<<15`，`[63:16]` 保留；新增 `GewuPtwDetail`（`cfx_ptw cg8 rc4` 16 位 one-hot，`PTWACCERR=bit15`）与硬件写入口。新增 `GewuUartParams`（cfxha 61：`cg8 rc1 exist`、`cg32`/`cg33` 两组 64×64b 存储、`cg16` bit32/33 mask/pending/ack，异步源 bit61）；`cfx_time` 34→62。`WumingDecoder` 可实现集改 `0–5/15/32/61–63`，保留集 `6–14/16–31/33–60`。`WumingPtw`/`WumingTlb` 输出改 16 位 detail；`WumingCore` 对 detail=0 的 walker 故障仍发 `CFXMEM`，其余发 `PTWFAULT` 并锁存 detail。
   - 摘要：**BootROM 资源重生成 + Vast RTL 返回槽修正**。`bootrom.tiny.hex`/`bootrom.vast.hex` 按 `m20-testcases-013` 的新槽固件重出（Tiny hex md5 `9bb32ced…`、Vast hex md5 `608882ba…`）；`tests/ee-vast/power_vast.S` 的 `POWER_RTL_BODY` 返回槽由 `HMON_BASE+0xF8` 改为 `HMON_BASE+0xC18`（`m19-testcases-005` 把 hmon 数据页迁到 `0xC00` 后旧槽失配，Vast RTL 在 hmon 入口处反复 `CFXREG`）。

@@ -151,6 +151,10 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   两个 cfx 返回 `CFXREG`，而 QEMU/gem5 通过）。`require` 相应接受 `cfx_ptw`。
 - **async mask 存储与异步模型解耦**：`cfx0`–`cfx3 cg15 rc3` 的存储不再依赖
   `cfx_hart`（Tiny 无 `cfx_hart` 也有该行，复位全 1、RW，只是不参与进入判定）。
+- **Tiny 单模式口径**（`m20-chipyard-006`）：`commonRows` 在 Tiny 打开后，`cg3 rc14`
+  的写必须按 `spec/Kaiwu §2` **接受并忽略**（`modeEntry=false` 时不落盘，读回保存值
+  3）；`cg4 rc3`/`cg5 rc3` 的入口 mask 快照始终取**当前运行模式 monitor 的
+  `cg15 rc3`**（`DADAO-12 §5.2` 第 4 步），无异步模型不等于快照恒全 1。
 - **补丁 index 行**：3 份 new-file 补丁的 `index 0000000..` 行陈旧（`ISS-left-026`）；
   `make_patch` 的 §6.2 比较会归一化 `index` 行 ⇒ 单纯重导不会刷新，须删除目标补丁
   后重导（本轮 5 份：上述 3 份 + 本任务改的 2 份），`check-index-blobs` 359 份全绿。

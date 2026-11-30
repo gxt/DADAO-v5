@@ -34,12 +34,12 @@
 | m20-testcases-032 | 2026-11-30 11:02 | 2–4 h | env-smon/umon 向量寄存器迁 0.8.1（rc8/rc10→rc14/rc15，cg5→cg4） |
 | m20-infra-009 | 2026-11-30 10:44 | 8–16 h | contract↔spec 内容级一致性核对 + 新增 L1 门控（含代码内手抄区间扫描） |
 | m20-gem5-009 | 2026-11-30 09:58 | 1 h | gem5 的 cfx 保留集 `35–61` → `33–60`（fence cfx61 误判 ILLI） |
-| m20-chipyard-006 | 2026-11-30 09:04 | 3–6 h | check-idl-full 的 3 条 cfx 镜像仅 chipyard 腿红的定位与修复 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-chipyard-006 | 2026-11-30 11:34 | Tiny cg3 rc14 写忽略 + 入口 mask 快照按运行模式（修 escape/cfx2rc 四方差分） |
 | m20-linux-005 | 2026-11-30 08:44 | BootROM 索引表解析迁 0xE000（check_k1/k2，Table_OFF 派生） |
 | m20-testcases-031 | 2026-11-30 07:39 | PTW/TLB smoke 载体迁 hmon mode-SRAM（修 R_DADAO_ABS48 越界） |
 | m20-testcases-029 | 2026-11-30 06:44 | arch 载体按运行模式落位（H→hmon / S→smon / U→umon 页）+ PA>1 GiB 迁移 |
