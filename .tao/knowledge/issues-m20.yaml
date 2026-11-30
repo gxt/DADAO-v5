@@ -214,13 +214,16 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P1】gem5 SE 72/72 全量长尾仍未全绿（m20-gem5-003 重分诊后剩余项）：原 ISS-361 的「挂死」前提不成立——`clocale_mbfuncs`
+  title: '【P1】gem5 SE 72/72 全量长尾仍未全绿（m20-gem5-003 重分诊后剩余项）：原 ISS-361 的「挂死」前提不成立——`clocale_mbfuncs`
     单核 2,992,041,018 inst / 2514 s 正常退出，修复后 1933 s pass；3 个抽样（ffbench 1667 s、backprop
     2174 s、sieve 3363 s）pass。剩余：72/72 全量未重跑；最大 `JM/lencod` 历史 18132 s@32 并发仍可能超 3600
     s；`regression/raise-race`（fork/信号，48 h）未验证；M13 预算/并发口径（archive 写 `--jobs 48 --gem5-timeout
     3600`，任务书曾写 32+120 s）需重新裁定。处置：先定「夜跑/长尾预算与并发」口径，再按该口径跑 72/72；最大例与 raise-race 单列诊断。
 
-    【M20-11-30 复核 d：**待裁**——现码/现场口径：M13 archive 用 --jobs 48 --gem5-timeout 3600（.tao/archive/M13/testcases/m13-testcases-002:58），m13-testcases-009 用 32 并发 172800 s（:23），夜跑 gem5-se 成员预算 3600 s（tools/testcases/night_run.py:117）。选项：A 按 archive 口径（48 并发 / 3600 s）重跑 72/72；B 按任务书原口径（32 并发 + 120 s）分层判定；C 长尾例单列 172800 s、其余 3600 s】
+    【M20-11-30 复核 d：**待裁**——现码/现场口径：M13 archive 用 --jobs 48 --gem5-timeout 3600（.tao/archive/M13/testcases/m13-testcases-002:58），m13-testcases-009
+    用 32 并发 172800 s（:23），夜跑 gem5-se 成员预算 3600 s（tools/testcases/night_run.py:117）。选项：A
+    按 archive 口径（48 并发 / 3600 s）重跑 72/72；B 按任务书原口径（32 并发 + 120 s）分层判定；C 长尾例单列 172800
+    s、其余 3600 s】'
 - id: ISS-m20-004
   scope:
   - gem5
@@ -229,11 +232,14 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】gem5 SE futex 剩余项（m20-gem5-002 复核）：① `FUTEX_WAKE`/`FUTEX_REQUEUE` 对未映射
+  title: '【P3】gem5 SE futex 剩余项（m20-gem5-002 复核）：① `FUTEX_WAKE`/`FUTEX_REQUEUE` 对未映射
     `uaddr`/`uaddr2` 不返回 `EFAULT`（Linux `get_futex_key` 会）；② 跨引擎探针 `requeue.neg-wake-woken`
     依赖 100 ms 停靠窗，高负载下偶发 `want=2 got=1`（空载 5/5 全绿，只假红不假绿）。处置：补 futex key 地址校验；探针改用确定性的唤醒/停靠同步，不复用时间窗。
 
-    【M20-11-30 复核 c：①仍在——components/gem5/patches/src/arch/dadao/se_workload.cc.patch:4287-4297（FUTEX_WAKE）与 :4299-4310（FUTEX_REQUEUE）不校验 uaddr（对比同函数 WAIT 路径 :4265、LOCK_PI 路径 :4328 有 readGuestWord ⇒ EFAULT）；②探针 requeue.neg-wake-woken 仍依赖 100 ms 停靠窗。建议落点：WAKE/REQUEUE 先 readGuestWord 判 EFAULT + 探针改确定性同步；预估 3 h】
+    【M20-11-30 复核 c：①仍在——components/gem5/patches/src/arch/dadao/se_workload.cc.patch:4287-4297（FUTEX_WAKE）与
+    :4299-4310（FUTEX_REQUEUE）不校验 uaddr（对比同函数 WAIT 路径 :4265、LOCK_PI 路径 :4328 有 readGuestWord
+    ⇒ EFAULT）；②探针 requeue.neg-wake-woken 仍依赖 100 ms 停靠窗。建议落点：WAKE/REQUEUE 先 readGuestWord
+    判 EFAULT + 探针改确定性同步；预估 3 h】'
 - id: ISS-m20-005
   scope:
   - chipyard
@@ -242,12 +248,15 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】chipyard 腿在 62 并发全量 `check-idl-full` 下偶发对单个镜像输出 **0 字节签名流**且进程 rc=0（`m20-testcases-009`：首次
+  title: '【P2】chipyard 腿在 62 并发全量 `check-idl-full` 下偶发对单个镜像输出 **0 字节签名流**且进程 rc=0（`m20-testcases-009`：首次
     273/274，失败项 `ftadd_orrr_rf`；原样重试 1 次 274/274 四方一致，槽值无差异）。影响：并发下会产生假红，且 0 字节签名不会触发位移/槽数校验，可能反向掩盖真红（若
     runner 只看 rc）。处置：runner/驱动对 <预期槽数或空签名做显式报错（非 rc=0 静默跳过），并查 RTL 侧签名 dump 的 flush/竞争窗口；定位前
     `check-idl-full` 结论一律按「失败即重试 1 次 + 保留两次日志」记录。
 
-    【M20-11-30 复核 c（余 RTL 面）：runner/驱动半已由 m20-integ-006 落地并验证——tests/arch/common/platform.py:341 signature_applicable、tests/arch/run_arch.py:560 槽数取期望派生、idl/tools/idl_four_way.py:428 统一 signature.parse（短流/空流必红）；余 chipyard 签名 dump 的 flush/竞争窗口（RTL）未动。建议落点：定位 chipyard 签名 dump flush，随 chipyard RTL 面处理；预估 4 h（RTL）】
+    【M20-11-30 复核 c（余 RTL 面）：runner/驱动半已由 m20-integ-006 落地并验证——tests/arch/common/platform.py:341
+    signature_applicable、tests/arch/run_arch.py:560 槽数取期望派生、idl/tools/idl_four_way.py:428
+    统一 signature.parse（短流/空流必红）；余 chipyard 签名 dump 的 flush/竞争窗口（RTL）未动。建议落点：定位 chipyard
+    签名 dump flush，随 chipyard RTL 面处理；预估 4 h（RTL）】'
 - id: ISS-m20-006
   scope:
   - testcases
@@ -588,13 +597,15 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】`check-run-artifacts` 对**正在写入**的测试结果目录误报：`tests/ee-user/run_libc_test_user.py`
+  title: '【P3】`check-run-artifacts` 对**正在写入**的测试结果目录误报：`tests/ee-user/run_libc_test_user.py`
     等 runner 在共享 `.dadao/tests/<suite>/<stamp>-…/` 下先建目录、后写 `run.json`/`run.log`/`meta.json`，若
     L1 恰在此窗口内运行 ⇒ `A2 missing run.json, run.log, meta.json` 假红（2026-11-29 `m20-linux-003`
     跑 libc 单例期间实测，连续两轮 L1 被它挡）。处置建议：按目录年龄/写入锁豁免（如 mtime < 10 min 或存在 `.inprogress`
     标记则跳过），或让 runner 先在临时目录写完再原子 rename；同时保留「陈旧空目录」判据。
 
-    【M20-11-30 复核 c：仍在——tools/infra/check_run_artifacts.py:216-238（check_a2）无目录年龄或 .inprogress 豁免，只有 A3 有 epoch/baseline 豁免。建议落点：A2 加「mtime < 10 min 或存在 .inprogress ⇒ 跳过」，保留陈旧空目录判据；预估 40 min】
+    【M20-11-30 复核 c：仍在——tools/infra/check_run_artifacts.py:216-238（check_a2）无目录年龄或
+    .inprogress 豁免，只有 A3 有 epoch/baseline 豁免。建议落点：A2 加「mtime < 10 min 或存在 .inprogress
+    ⇒ 跳过」，保留陈旧空目录判据；预估 40 min】'
 - id: ISS-356
   scope:
   - infra
@@ -758,7 +769,7 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】`check-tset-libc-smoke` 的「代表集」逻辑实际失效：① `tests/ee-user/run_libc_test_smoke_user.py:33`
+  title: '【P2】`check-tset-libc-smoke` 的「代表集」逻辑实际失效：① `tests/ee-user/run_libc_test_smoke_user.py:33`
     的 `DRIVER` 指向不存在的 `tests/ee-user/run_libc_test_user_suite.py`（真实实现在 `run_libc_test_user.py`，`tools/testcases/`
     下那个是薄 wrapper）；② 同文件 `:36` 的 `import run_libc_test_user_suite as driver` 经 `sys.path`
     命中该 wrapper，而 wrapper 在 **import 期**就 `runpy.run_path(... 真实实现 ...)` ⇒ `SystemExit`
@@ -767,7 +778,10 @@
     import 期已跑 driver）。处置：`DRIVER` 指向真实实现并改为 `importlib` 显式加载（不触发 `__main__`），或把 wrapper
     的转发逻辑从 import 期移到函数调用；修好后确认 `--filter` 生效、代表数 = 类别数而不是 337。
 
-    【M20-11-30 复核 c：仍在——tests/ee-user/run_libc_test_smoke_user.py:33 DRIVER 指向本目录不存在的 run_libc_test_user_suite.py，:39 的 import 命中 tools/testcases/run_libc_test_user_suite.py:21（import 期 runpy）⇒ SystemExit，main 的代表集断言从未执行。建议落点：DRIVER/import 指向 tests/ee-user/run_libc_test_user.py 并改 importlib；预估 30 min】
+    【M20-11-30 复核 c：仍在——tests/ee-user/run_libc_test_smoke_user.py:33 DRIVER 指向本目录不存在的
+    run_libc_test_user_suite.py，:39 的 import 命中 tools/testcases/run_libc_test_user_suite.py:21（import
+    期 runpy）⇒ SystemExit，main 的代表集断言从未执行。建议落点：DRIVER/import 指向 tests/ee-user/run_libc_test_user.py
+    并改 importlib；预估 30 min】'
 - id: ISS-m20-035
   scope:
   - testcases
@@ -776,14 +790,15 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】`tests/arch/ptw` 的 **smon/umon** 腿全件 TIMEOUT（`m20-testcases-022` 实测，master
+  title: '【P2】`tests/arch/ptw` 的 **smon/umon** 腿全件 TIMEOUT（`m20-testcases-022` 实测，master
     上 `arch-ptw-001` 同样 TIMEOUT ⇒ 非该任务引入）：hmon 腿正常。影响：PTW 只在 hmon 下有覆盖，`S/U` 模式的 PTW
     语义无观测。处置：先定位是环境（smon/umon 进入路径未适配 Vast）还是用例（载体在低权限模式无法访问页表区），再决定补用例或登记 GAP。 ——
     **2026-11-30 现状更新**：`m20-testcases-032` 修掉 env 的 `rc8/rc10` 与两处 harness 阻塞后，**smon
     腿已转绿**（`arch-ptw-001 --mode smon` qemu rc=0）；**umon 腿仍红**（`arch-ptw-002 --mode
     umon` 载体 rc=1），待定位 umon 下 ptw 载体的取指/权限面。
 
-    【M20-11-30 复核 c：umon 仍红——现场 arch-ptw-002 --mode umon --platforms qemu 载体 rc=1（run.log：hit_no_reread rc=TIMEOUT）；smon 已绿（049/032）。建议落点：定位 umon 下 ptw 载体的取指/权限面；预估 4 h】
+    【M20-11-30 复核 c：umon 仍红——现场 arch-ptw-002 --mode umon --platforms qemu 载体 rc=1（run.log：hit_no_reread
+    rc=TIMEOUT）；smon 已绿（049/032）。建议落点：定位 umon 下 ptw 载体的取指/权限面；预估 4 h】'
 - id: ISS-m20-036
   scope:
   - testcases
@@ -805,13 +820,14 @@
   milestone: M20
   status: closed
   closed_in: M20
-  resolved_by: m20-integ-008（`vast-arch-inventory.md` 的 cfx4 段按 0.8.1 同步：`PTWFAULT` +
-    `cg8 rc4` 16 位 one-hot；`ptw enable` 仍是 `cg8 rc8`，旧 `[32..38]/[48..55]/[56]`
+  resolved_by: m20-integ-008（`vast-arch-inventory.md` 的 cfx4 段按 0.8.1 同步：`PTWFAULT`
+    + `cg8 rc4` 16 位 one-hot；`ptw enable` 仍是 `cg8 rc8`，旧 `[32..38]/[48..55]/[56]`
     扁平位图属 0.8.0 残留）
-  title: 【P4】`tests/arch/ptw/` 相关盘点文档（`vast-arch-inventory.md` 的 cfx4 段）与 0.8.1 后的
+  title: '【P4】`tests/arch/ptw/` 相关盘点文档（`vast-arch-inventory.md` 的 cfx4 段）与 0.8.1 后的
     `PTWFAULT`+`cg8 rc4` 口径已漂移（`m20-testcases-022` 发现，属文档级）；处置：随下次 arch 文档整理同步。
 
-    【M20-11-30 复核 c：仍在——tests/arch/vast-arch-inventory.md:135 的 cfx4 段仍写 cg8 rc8 ptw_enable，无 0.8.1 后的 PTWFAULT + cg8 rc4 口径。建议落点：同步该段；预估 20 min】
+    【M20-11-30 复核 c：仍在——tests/arch/vast-arch-inventory.md:135 的 cfx4 段仍写 cg8 rc8 ptw_enable，无
+    0.8.1 后的 PTWFAULT + cg8 rc4 口径。建议落点：同步该段；预估 20 min】'
 - id: ISS-m20-038
   scope:
   - testcases
@@ -820,12 +836,15 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】libc-test **dynamic** 档基线红：`regression/malloc-brk-fail` 在 static/dynamic
+  title: '【P3】libc-test **dynamic** 档基线红：`regression/malloc-brk-fail` 在 static/dynamic
     两档均 FAIL（`[292/340] FAIL`，exit 1），`m20-qemu-003` 已证为**基线子集**（未修 shared qemu 同样失败），与信号帧无关。归因指向
     libc.so 动态链接构建（`TESTCASES-104t` 记过同类）。处置：先定位是 brk 语义（qemu/user-mode 的 brk 上限）还是动态装载布局，再决定修或登记
     KNOWN-RED；在定位前 dynamic 档门控按「基线子集」口径读。
 
-    【M20-11-30 复核 c（部分）：现场 --filter regression/malloc-brk-fail ⇒ static PASS、dynamic FAIL（run_libc_test_user.py 报 malloc-brk-fail.c:73 malloc(10000) succeeded after memory is filled）⇒ 原文「两档均 FAIL」已部分过时。建议落点：定位 dynamic 下 mallocng reclaim_gaps 捐赠与 TESTCASES-100t 补丁预算；预估 4 h】
+    【M20-11-30 复核 c（部分）：现场 --filter regression/malloc-brk-fail ⇒ static PASS、dynamic
+    FAIL（run_libc_test_user.py 报 malloc-brk-fail.c:73 malloc(10000) succeeded after
+    memory is filled）⇒ 原文「两档均 FAIL」已部分过时。建议落点：定位 dynamic 下 mallocng reclaim_gaps 捐赠与
+    TESTCASES-100t 补丁预算；预估 4 h】'
 - id: ISS-m20-039
   scope:
   - qemu
@@ -849,12 +868,17 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】Vast RTL 上「store 到 BootROM」实测给 `CFXMEM`，而 `ADR-0004 D5.6` 要求只读区域 store
+  title: '【P2】Vast RTL 上「store 到 BootROM」实测给 `CFXMEM`，而 `ADR-0004 D5.6` 要求只读区域 store
     ⇒ `ILLI`（`m20-testcases-023` 用 60 s RTL 实验证实；这也是 RTL 侧不能沿用 QEMU/gem5 的 ROM-store
     触发路径的原因）。处置：核对 spec 与 RTL 的只读窗口语义（是 BootROM 窗口归 CFXMEM 属另一类，还是 ADR 要求优先），再由 RTL
     侧修或改 ADR/契约；修前 PTW 的 ILLI 用例不得依赖 BootROM store 触发。
 
-    【M20-11-30 复核 d：**待裁**——.tao/adr/adr-0004*.md:195（D5.6）规定 ROM store ⇒ ILLI，DADAO-12 未单列 BootROM store（只在 :88 写「对核内地址空间非法访问 ⇒ 对应 cfx 的 CFXMEM」），现 RTL 经 enterMemFault 给 CFXMEM。选项：A 判 RTL 错，RTL 改 store-to-ROM ⇒ ILLI（随 chipyard RTL 面）；B 判 ADR-0004 过时，改 ADR/契约把 Vast BootROM store 归 CFXMEM。**B 依据更强**：ADR-0004 D5.6 自注「ROM store → ILLI … 均为**无 spec 依据，架构自定义**」（:201），而 `spec/DADAO-12:88` 明确「对核内地址空间进行非法访问 ⇒ 对应核芯功能扩展的 CFXMEM」，BootROM 属 cfx_power 核内空间】
+    【M20-11-30 复核 d：**待裁**——.tao/adr/adr-0004*.md:195（D5.6）规定 ROM store ⇒ ILLI，DADAO-12
+    未单列 BootROM store（只在 :88 写「对核内地址空间非法访问 ⇒ 对应 cfx 的 CFXMEM」），现 RTL 经 enterMemFault
+    给 CFXMEM。选项：A 判 RTL 错，RTL 改 store-to-ROM ⇒ ILLI（随 chipyard RTL 面）；B 判 ADR-0004
+    过时，改 ADR/契约把 Vast BootROM store 归 CFXMEM。**B 依据更强**：ADR-0004 D5.6 自注「ROM store
+    → ILLI … 均为**无 spec 依据，架构自定义**」（:201），而 `spec/DADAO-12:88` 明确「对核内地址空间进行非法访问 ⇒
+    对应核芯功能扩展的 CFXMEM」，BootROM 属 cfx_power 核内空间】'
 - id: ISS-m20-041
   scope:
   - spec
@@ -895,11 +919,12 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】`arch-hart-001` 在 chipyard 与 qemu 上仍红（`m20-testcases-029` 实测）：读 `cfx_hart
+  title: '【P2】`arch-hart-001` 在 chipyard 与 qemu 上仍红（`m20-testcases-029` 实测）：读 `cfx_hart
     cg7` 后 `cause=0x80` 跳到 0 向量。属 0.8.1 寄存器/异步面的遗留，非本件引入（待与 master 对照确认）。处置：先定位是 `cg7`
     读取触发的异常路由（向量未配）还是探针期望过期，再决定改探针或改引擎。
 
-    【M20-11-30 复核 c：仍在——现场 arch-hart-001 --platforms qemu FAIL（run.log：模拟器超时 10 s、0 槽），与原文 cause=0x80 现象不同。建议落点：先定位 10 s 超时（qemu 未退出或载体卡住），再判探针期望/异常路由；预估 3 h】
+    【M20-11-30 复核 c：仍在——现场 arch-hart-001 --platforms qemu FAIL（run.log：模拟器超时 10 s、0
+    槽），与原文 cause=0x80 现象不同。建议落点：先定位 10 s 超时（qemu 未退出或载体卡住），再判探针期望/异常路由；预估 3 h】'
 - id: ISS-m20-044
   scope:
   - testcases
@@ -908,11 +933,13 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】`arch-pmem-001` 在 chipyard 与 qemu 上仍红（`m20-testcases-029` 实测）：`excp_async_num`
+  title: '【P2】`arch-pmem-001` 在 chipyard 与 qemu 上仍红（`m20-testcases-029` 实测）：`excp_async_num`
     / 多源捕获未达 expected。与 `ISS-m20-040`（BootROM store ⇒ CFXMEM）不同源；疑为 `m18-spec-008`
     每源 pending/mask/ack 迁移后的期望漂移。处置：先按 spec 重派生 expected，再判断是引擎缺口还是期望过期。
 
-    【M20-11-30 复核 c：仍在——现场 arch-pmem-001 --platforms qemu FAIL：slot 31 = 0xbad00001（exc_async_num 低半被写坏），slot 32–47 actual=0xdeadbeef（未写）。建议落点：按现 spec 重派生 expected（每源 pending/mask/ack）后再判引擎缺口；预估 3 h】
+    【M20-11-30 复核 c：仍在——现场 arch-pmem-001 --platforms qemu FAIL：slot 31 = 0xbad00001（exc_async_num
+    低半被写坏），slot 32–47 actual=0xdeadbeef（未写）。建议落点：按现 spec 重派生 expected（每源 pending/mask/ack）后再判引擎缺口；预估
+    3 h】'
 - id: ISS-m20-045
   scope:
   - testcases
@@ -921,13 +948,18 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P1】arch 用例的 **smon/umon 模式在三平台全红**（`m20-testcases-029` 复核实测，master 同样 rc=183
+  title: '【P1】arch 用例的 **smon/umon 模式在三平台全红**（`m20-testcases-029` 复核实测，master 同样 rc=183
     ⇒ 非该件引入）：qemu `cache-001`/`time-001`/`umon-011` rc=1、gem5 `cache-001` rc=183、chipyard
     `cache-001` rc=-2（400 s 超时）；`ptw-001` 在 `ld.lld` 报 `R_DADAO_ABS48 out of range`。`rc=183
     = 0xb7` 是 hmon 未处理的故障出口 ⇒ 低权限模式进入/向量路径存在结构性缺口。处置：先定位是「mode env 进入 S/U 的路径」还是「monitor
     侧向量/权限未配」，再决定补实现或收窄用例覆盖；在此之前 S/U 的 arch 结论一律按「与 master 同红」记录，不作为回归判据。
 
-    【M20-11-30 复核 c（收窄，返工订正）：qemu 侧 6 例（cache-001/time-001/umon-011 × smon/umon）全绿；gem5 侧 cache-001/time-001 绿；**gem5 umon-011 未接线**——`tests/arch/common/check_mode_env.py:492-493` 恒 fail-closed（`gem5 shim 尚未承载本用例（只接 QEMU）`），实测 rc=2（smon/umon 均同），而 `tests/arch/common/platform.py` 对 gem5 恒走 `qemu_gem5_shim.py` ⇒ 该组合结构上不可能 PASS；chipyard 腿未验（原文 400 s 超时）。建议落点：① gem5 umon-011 接线（或按 GAP 登记）；② chipyard 腿超时定位（随 chipyard/verilator 面）；预估 4 h（含 gem5 接线 1 h）】
+    【M20-11-30 复核 c（收窄，返工订正）：qemu 侧 6 例（cache-001/time-001/umon-011 × smon/umon）全绿；gem5
+    侧 cache-001/time-001 绿；**gem5 umon-011 未接线**——`tests/arch/common/check_mode_env.py:492-493`
+    恒 fail-closed（`gem5 shim 尚未承载本用例（只接 QEMU）`），实测 rc=2（smon/umon 均同），而 `tests/arch/common/platform.py`
+    对 gem5 恒走 `qemu_gem5_shim.py` ⇒ 该组合结构上不可能 PASS；chipyard 腿未验（原文 400 s 超时）。建议落点：①
+    gem5 umon-011 接线（或按 GAP 登记）；② chipyard 腿超时定位（随 chipyard/verilator 面）；预估 4 h（含
+    gem5 接线 1 h）】'
 - id: ISS-m20-046
   scope:
   - infra
@@ -936,14 +968,17 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】`make check-modules`（L2）需要 `DADAO_SHARED_SOURCE_OWNER` 才能过 `check-linux-k0`
+  title: '【P3】`make check-modules`（L2）需要 `DADAO_SHARED_SOURCE_OWNER` 才能过 `check-linux-k0`
     的 K12：`apply-series --component linux` 被单写者护栏拒绝（`a task may not write it`），不带环境变量时
     K12 三条必红，易被误判为实现回归（`m20-testcases-030`、`m20-linux-004` 的复核都撞到过）。处置：让门控自身携带单写者凭证（例如
     `_locked-check-linux-k0` 起手 `export DADAO_SHARED_SOURCE_OWNER=gate-sole-writer`，或
     `check_k0.py` 调 apply-series 时显式传），并在 `docs/Process-07` 写明「L2/L3 跑批 = sole writer
     的合法场景」。
 
-    【M20-11-30 复核 c：仍在——tests/unit/linux/check_k0.py:958-984 的 phase_series 直接跑 apply-series，未带 DADAO_SHARED_SOURCE_OWNER（脚本中仅 tools/infra/bootstrap_node.sh:61 与 replay_source.sh:121 设置，文档见 docs/Process-01:124-125）。建议落点：门控起手 export token + docs/Process-07 写明「L2/L3 跑批 = sole writer 合法场景」；预估 30 min】
+    【M20-11-30 复核 c：仍在——tests/unit/linux/check_k0.py:958-984 的 phase_series 直接跑 apply-series，未带
+    DADAO_SHARED_SOURCE_OWNER（脚本中仅 tools/infra/bootstrap_node.sh:61 与 replay_source.sh:121
+    设置，文档见 docs/Process-01:124-125）。建议落点：门控起手 export token + docs/Process-07 写明「L2/L3
+    跑批 = sole writer 合法场景」；预估 30 min】'
 - id: ISS-m20-049
   scope:
   - testcases
@@ -1002,14 +1037,16 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P2】探针/跑批超时只杀 driver，**子进程继续跑**并可能长时间占核（`ISS-465` 同类复现）：2026-11-30 发现 `m20-testcases-032`
+  title: '【P2】探针/跑批超时只杀 driver，**子进程继续跑**并可能长时间占核（`ISS-465` 同类复现）：2026-11-30 发现 `m20-testcases-032`
     的 5 个 `qemu-system-dadao -d cpu -dfilter …` 在任务合入 5 小时后仍运行（约 14900 s），输出目录早已被删、`/proc/<pid>/fd`
     各有 4 个 deleted 文件，属于往已删除文件写 trace。附带后果：会话一直显示“运行中”，主会话据此误判任务状态。处置：① `run_probe`/`run_arch`/`run_inst_*`
     的 driver 以 `setsid` 起子进程、超时 `killpg`（或 `pkill -P` 递归），并在退出时校验「无遗留子进程」；② 收尾检查加一条「任务合入后：无同名
     worktree、无 `/tmp/opencode/<任务>`、无仍挂着的 driver 子进程」；③ 可加 L1 报告型门控扫「运行超过 N 分钟且父进程已消失的
     qemu/gem5/verilator」。
 
-    【M20-11-30 复核 c：仍在——tests/arch/common/platform.py:323-328 的 subprocess.run 无 start_new_session（超时只杀载体，qemu/gem5 子进程存活），tests/arch/common/runlimit.py:105-119 的组杀未被 arch 驱动统一使用。建议落点：_collect 走 runlimit/组杀 + 收尾校验无遗留子进程；预估 1 h】
+    【M20-11-30 复核 c：仍在——tests/arch/common/platform.py:323-328 的 subprocess.run 无 start_new_session（超时只杀载体，qemu/gem5
+    子进程存活），tests/arch/common/runlimit.py:105-119 的组杀未被 arch 驱动统一使用。建议落点：_collect 走
+    runlimit/组杀 + 收尾校验无遗留子进程；预估 1 h】'
 - id: ISS-m20-052
   scope:
   - spec
@@ -1031,6 +1068,20 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: 【P3】`components/chipyard/README.md` 的 sim 重建段（:358）未写「`nohup … &` 起的构建会随工具壳层退出被回收：日志停在 `[info] done compiling`、进程已无 ⇒ 须用 harness 后台任务」——`ISS-474` 正文的附注项，其余构建口径（.conda-env PATH/RISCV、java 21、`cp -p` mtime）已在同处。建议落点：README sim 重建段补一行；预估 10 min。
+  title: '【P3】`components/chipyard/README.md` 的 sim 重建段（:358）未写「`nohup … &` 起的构建会随工具壳层退出被回收：日志停在
+    `[info] done compiling`、进程已无 ⇒ 须用 harness 后台任务」——`ISS-474` 正文的附注项，其余构建口径（.conda-env
+    PATH/RISCV、java 21、`cp -p` mtime）已在同处。建议落点：README sim 重建段补一行；预估 10 min。
 
-    【M20-11-30 复核 c：新登（`ISS-474` 正文附注项，现码证据见该条与 README:358 缺项）；建议落点同上；预估 10 min】
+    【M20-11-30 复核 c：新登（`ISS-474` 正文附注项，现码证据见该条与 README:358 缺项）；建议落点同上；预估 10 min】'
+- id: ISS-m20-056
+  scope:
+  - testcases
+  - chipyard
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】`tools/chipyard/cfx/check_m20cfx.py` 26/27：`time_space0_desc` 期望 0、实际
+    `0x3`（`m20-testcases-033` 实测）。根因：`m20-chipyard-004` 给 `cfx_time` 加了 8 KiB SRAM
+    ⇒ `cg6` 空间块描述从「无」变成「有」，而探针期望仍停在旧几何。处置：按 `spec/Kaiwu §1.1`/`contract-see §3` 重派生该期望（不是按
+    RTL 实测抄），并核对同族其它 `*_desc` 槽；若判定是 RTL 少报/多报，则改 RTL 并登记。
