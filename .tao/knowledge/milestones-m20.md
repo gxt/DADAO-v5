@@ -23,7 +23,6 @@
 | --- | --- | --- |
 | m20-testcases-040 | 2–4 天 | llvm-test-suite（214 例）在 qemu-system + DADAO Linux 上分层跑通并对齐｜**等 039** |
 | m20-testcases-039 | 2–3 天 | libc-test（static/dynamic）+ ansibench + embench-iot 在 qemu-system + DADAO Linux 上跑通，逐例对齐 qemu-user 基线｜**等 infra-010/011** |
-| m20-infra-011 | 1–2 天 | 完整 initramfs（/proc /sys /dev /tmp + 交互集 + K6 门控）｜**等 010** |
 | m20-linux-007 | 2–4 天 | `/dev/mem` + devmem mmap 落地（依赖 006 结论） |
 | m20-testcases-024 | 3–5 h | S1 异常连续/嵌套进入 |
 | m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |
@@ -33,6 +32,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-011 | 2026-11-30 20:22 | 1–2 天 | 完整 initramfs（/proc /sys /dev /tmp + 交互集 + K6 门控） |
 | m20-linux-006 | 2026-11-30 19:35 | 3–6 h | `/dev/mem` mmap 卡死定位（只交根因与 007 落点） |
 | m20-testcases-035 | 2026-11-30 17:42 | 3–4 h | issue 收口尾批（5 实现 + 4 soak 指引） |
 
