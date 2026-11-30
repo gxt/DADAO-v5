@@ -39,7 +39,7 @@ make build-busybox                                    # = tools/linux/build_busy
 
 ## 已知边界
 
-- **`ps`**：M20 起内核默认镜像打开 `CONFIG_PROC_FS` + `CONFIG_DEVTMPFS(_MOUNT)`，进内核后读 `/proc`；在 `qemu-dadao`（宿主 FS 直通）下读到的是**宿主** `/proc`，用于冒烟而非目标语义。
+- **`ps`**：M20 起内核默认镜像打开 `CONFIG_PROC_FS` + `CONFIG_DEVTMPFS(_MOUNT)`，`K6` 交付镜像的 `/init` 也挂 `/proc`/`/sys`/`/tmp`（`m20-infra-011`；`/dev` 由内核自动挂 devtmpfs），`ps` 在目标机读到的是 guest `/proc`；在 `qemu-dadao`（宿主 FS 直通）下读到的是**宿主** `/proc`，用于冒烟而非目标语义。
 - **未包含的 applet 只两类**：`tc` 与 12 个 SELinux applet（见上文理由）；行编辑 / 作业控制见 `config.min`；交互体验不是 M20 出口条件。
-- **initramfs 体积**：全量 busybox 约 2 MiB（M14 最小集约 0.3 MiB），initramfs 上限由 `m20-infra-011` 设定。
+- **initramfs 体积**：全量 busybox 约 2 MiB（M14 最小集约 0.3 MiB）；`m20-infra-011` 把交付镜像上限设为 **4 MiB**（生成器常量 + K6 门控双处断言，超限即红）。
 - **K6 的运行验收**（内核 + initramfs + semihosting 控制台）不在本组件内，属 `m14-linux-031/032/033/034`。

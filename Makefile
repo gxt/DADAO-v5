@@ -284,7 +284,7 @@ help:
 	@echo "  make check-linux-k1  K1 closure gate: Vast end-to-end power->hmon->smon->kernel->start_kernel->SYS_EXIT(0) before any clock; boot info + kernel-built PTBR (L2; m14-linux-005)"
 	@echo "  make check-linux-k2  K2 closure gate: supv exception channel (declared vs undeclared CFXMEM) + clock (freq/time/interval) + IE masking (+1 release) + K0/K1 no regression (L2; m14-linux-009)"
 	@echo "  make check-linux-k5  K5 closure gate: user-mode closure (/init runs, syscall round trip, errno/TLS/frame) + clone/thread + futex/atomics (incl. shared futex on an anon page) + clock + signals/frame round trip + 64 KiB ABI + reverse assertions + §4a/K3 retirement (L2; m14-linux-029)"
-	@echo "  make check-linux-k6  K6 closure gate: busybox sh boots on the semihosting console + five representative commands (echo/mkdir/cat/ls/rm, incl. failure arms) + shell exit status + reverse assertions + §4a/K6 retirement (L2; m18-linux-003)"
+	@echo "  make check-linux-k6  K6 closure gate: busybox sh boots on the semihosting console + representative commands (echo/mkdir/cat/ls/rm + ps/mount/df, incl. failure arms) + shell exit status + initramfs size cap + reverse assertions + §4a/K6 retirement (L2; m18-linux-003/m20-infra-011)"
 	@echo "  make test-picolibc-smoke  Compile/link/run a minimal picolibc printf program (QEMU semihosting; INFRA-057t)"
 	@echo "  make check-picolibc-tests  Run the picolibc self-test representative set (L2; TESTCASES-042t)"
 	@echo "  make check-picolibc-tests-full  Run the full picolibc self-test set (opt-in/L3-like; TESTCASES-042t)"
@@ -1175,8 +1175,10 @@ _locked-build-musl-shared:
 # T 时钟（clocksource/clockevent/tick）、G 信号（SIGSEGV/exit/rlimit/帧往返/
 # 默认动作）、P 64 KiB ABI、R 反向断言 + §4a 退役 + K3 整体退役机械断言。
 # check-linux-k6 的成员 = S/C/E/R 四组：S 启动（/init -> busybox sh、横幅/提示符、
-# 镜像为构建产物）、C 五条代表命令（echo/mkdir/cat/ls/rm，含失败臂）、E shell 退出码、
-# R 反向断言 + §4a.3 退役（K6 收口 m18-linux-003）。
+# 镜像为构建产物、伪文件系统挂载点齐全、尺寸 ≤ 生成器上限）、C 代表命令
+# （echo/mkdir/cat/ls/rm + ps/mount/df，含失败臂；ps 必须列出 PID 1/sh 自身，
+# 项数现场派生）、E shell 退出码、
+# R 反向断言 + §4a.3 退役（K6 收口 m18-linux-003；ps 镜像面 m20-infra-011）。
 # K3 收口门控随 K3 阶段整体退役（用户 2026-11-20 裁定；替代 = 本门控 + 各探针，
 # 记录见 docs/Process-07 §4a.2）。
 # 并行度经环境变量 JOBS 传给脚本；check-linux-k0 的增量构建/apply-series 超时可用
@@ -1280,8 +1282,8 @@ _locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree
 #         开时钟前 SYS_EXIT(0)；m14-linux-005）、check-linux-k2（K2 收口：异常通道 +
 #         时钟 + 屏蔽，并回归 K0/K1；m14-linux-009）与 check-linux-k5（K5 收口：用户态
 #         闭环 + clone/futex/时钟/信号/64 KiB ABI 代表例 + 反向断言 + §4a 退役；
-#         m14-linux-029）与 check-linux-k6（K6 收口：busybox sh + 五条代表命令 +
-#         退出码；m18-linux-003）。K3 收口随阶段整体退役（用户 2026-11-20 裁定）。
+#         m14-linux-029）与 check-linux-k6（K6 收口：busybox sh + 代表命令
+#         （含 ps/mount/df）+ 退出码 + 镜像尺寸上限；m18-linux-003/m20-infra-011）。K3 收口随阶段整体退役（用户 2026-11-20 裁定）。
 #         只读产物 + 增量构建（秒级），不跑被测语义的全量套件）
 _locked-check-modules: check-inst-asm check-idl check-arch-smoke check-unit check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke check-linux-k0 check-linux-k1 check-linux-k2 check-linux-k5 check-linux-k6
 	@echo "module checks (L2): PASS"

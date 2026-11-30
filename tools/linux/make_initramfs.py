@@ -14,11 +14,12 @@ directory; the *record* is the manifest, never a host path):
                     `m14-infra-003`; paths inside are bare names relative to
                     the manifest's own directory)
 
-Image layout (`.tao/tasks/linux/m14-linux-031`; lexicographic entry order):
+Image layout (`.tao/tasks/linux/m14-linux-031`; lexicographic entry order;
+pseudo-filesystem mount points added by `m20-infra-011`):
 
-  .  bin/  bin/busybox  bin/{cat,cp,echo,grep,kill,ls,mkdir,mv,ps,rm,sh}
+  .  bin/  bin/busybox  bin/{cat,cp,df,echo,false,grep,kill,ls,mkdir,mount,mv,ps,rm,sh}
   dev/  dev/console (c 240 0, the semihosting console)
-  init  init.musl  TRAILER!!!
+  init  init.musl  proc/  sys/  tmp/  TRAILER!!!
 
 `/init` is a **script**, not a symlink to busybox: applet dispatch is by
 `argv[0]`'s basename and `init` is not in the minimal applet set
@@ -94,25 +95,49 @@ ALLOWED_IMPORTS = {"_Exit", "___errno_location", "getpid", "syscall", "write"}
 #: their presence in the built busybox is re-checked against `applets.txt`
 #: (the build product of `tools/linux/build_busybox.py`) so a shrunken
 #: `config.min` fails here instead of shipping a dangling link.
-APPLETS = ("cat", "cp", "echo", "grep", "kill", "ls", "mkdir", "mv", "ps",
-           "rm", "sh")
+APPLETS = ("cat", "cp", "df", "echo", "false", "grep", "kill", "ls",
+           "mkdir", "mount", "mv", "ps", "rm", "sh")
 BUSYBOX_LINK = "busybox"
 
 #: `/dev/console` (K6, m18-linux-001): the semihosting console char device
 #: registered by `arch/dadao/kernel/semihost_tty.c` at major 240, minor 0.
 CONSOLE_DEVICE = ("dev/console", 240, 0)
 
+#: Pseudo-filesystem mount points shipped as directories (m20-infra-011).  The
+#: first four lines of `/init` mount them; `/dev` may already be mounted by the
+#: kernel (`CONFIG_DEVTMPFS_MOUNT=y`, m20-infra-010), so `/init` only mounts it
+#: when `/proc/mounts` does not show a devtmpfs there.
+PSEUDO_DIRS = ("dev", "proc", "sys", "tmp")
+
 #: `/init` payload: a script, not a symlink (see the module docstring).
+#:
+#: The pseudo filesystems are mounted before the shell starts so the K6 command
+#: set can use them (`ps` reads `/proc`, `mount`/`df` read `/proc/mounts`).
+#: Every mount is load-bearing: a failure prints the target and the mount status
+#: and exits non-zero, so a half-mounted image can never pass itself off as the
+#: K6 console.  `/tmp` is a tmpfs with a hard 16 MiB cap (shell scratch only).
 INIT_SCRIPT = (
     b"#!/bin/sh\n"
-    b"# DADAO initramfs /init (m14-linux-031; K6 console m18-linux-001): the\n"
-    b"# kernel execs this file via binfmt_script; hand PID 1 to busybox's `sh`.\n"
+    b"# DADAO initramfs /init (m14-linux-031; K6 console m18-linux-001;\n"
+    b"# pseudo filesystems m20-infra-011): the kernel execs this file via\n"
+    b"# binfmt_script; mount /proc /sys /tmp (and /dev when the kernel has not\n"
+    b"# already auto-mounted devtmpfs), then hand PID 1 to busybox's `sh`.\n"
     b"export PATH=/bin\n"
     b"PS1='dadao# '\n"
     b"export PS1\n"
+    b"mount -t proc proc /proc || { echo \"DADAO initramfs: mount /proc failed (rc=$?)\" >&2; exit 1; }\n"
+    b"mount -t sysfs sysfs /sys || { echo \"DADAO initramfs: mount /sys failed (rc=$?)\" >&2; exit 1; }\n"
+    b"mount -t tmpfs -o size=16m tmpfs /tmp || { echo \"DADAO initramfs: mount /tmp failed (rc=$?)\" >&2; exit 1; }\n"
+    b"grep -q ' /dev devtmpfs ' /proc/mounts || { mount -t devtmpfs devtmpfs /dev || { echo \"DADAO initramfs: mount /dev failed (rc=$?)\" >&2; exit 1; }; }\n"
     b"echo \"DADAO initramfs: /init -> busybox sh\"\n"
     b"exec /bin/sh\n"
 )
+
+#: Hard cap on the built cpio image (m20-infra-011; user 2026-11-30 replaced the
+#: K6 delivery image with a fuller filesystem but required it stay "small").
+#: 4 MiB leaves ~2x headroom over the 2,120,888 B measured by `m20-infra-010`
+#: (busybox 2,099,576 B dominates); the gate re-checks the same constant.
+INITRAMFS_MAX_BYTES = 4 * 1024 * 1024
 
 #: the K0 self-written init ELF keeps its own name in the image.
 MUSL_INIT_NAME = "init.musl"
@@ -358,12 +383,12 @@ def image_entries(init_elf: bytes, *, inject: str | None = None) -> list[Entry]:
         Entry(".", MODE_DIR, "dir", b""),
         Entry("bin", MODE_DIR, "dir", b""),
         Entry("bin/busybox", MODE_FILE, "file", busybox_product().read_bytes()),
-        Entry("dev", MODE_DIR, "dir", b""),
         Entry(console_name, MODE_CHARDEV, "chardev", b"",
               console_major, console_minor),
         Entry("init", MODE_FILE, "file", INIT_SCRIPT),
         Entry(MUSL_INIT_NAME, MODE_FILE, "file", init_elf),
     ]
+    items.extend(Entry(name, MODE_DIR, "dir", b"") for name in PSEUDO_DIRS)
     for applet in APPLETS:
         if inject == "applet" and applet == "sh":
             continue
@@ -476,8 +501,9 @@ def verify_archive(data: bytes, init_elf: bytes, busybox: bytes) -> list[dict]:
                 f"uid={entry['uid']} gid={entry['gid']}")
 
     expected = {".": MODE_DIR, "bin": MODE_DIR, "bin/busybox": MODE_FILE,
-                "dev": MODE_DIR, CONSOLE_DEVICE[0]: MODE_CHARDEV,
+                CONSOLE_DEVICE[0]: MODE_CHARDEV,
                 "init": MODE_FILE, MUSL_INIT_NAME: MODE_FILE}
+    expected.update({name: MODE_DIR for name in PSEUDO_DIRS})
     expected.update({f"bin/{applet}": MODE_SYMLINK for applet in APPLETS})
     present = {entry["name"]: entry for entry in entries[:-1]}
     missing = sorted(set(expected) - set(present))
@@ -547,6 +573,10 @@ def main() -> int:
         check_elf(elf, kernel)
 
         cpio = build_cpio(elf_bytes, inject=args.inject)
+        if len(cpio) > INITRAMFS_MAX_BYTES:
+            raise CheckError(
+                f"initramfs {len(cpio)} B exceeds the {INITRAMFS_MAX_BYTES} B "
+                f"(4 MiB) cap set by m20-infra-011")
         entries = verify_archive(cpio, elf_bytes, busybox_bytes)
 
         init_path = outdir / "init"
@@ -596,6 +626,8 @@ def main() -> int:
               f"(busybox applet sh)")
         print(f"[PASS] image entries ({len(entries) - 1} + TRAILER), "
               f"mode/mtime/uid/gid/order verified")
+        print(f"[PASS] cpio size {len(cpio)} B <= cap {INITRAMFS_MAX_BYTES} B "
+              f"({100.0 * len(cpio) / INITRAMFS_MAX_BYTES:.1f}% used)")
         print(f"[INFO] busybox  : size={len(busybox_bytes)} "
               f"sha256={manifest['busybox']['sha256']}")
         print(f"[INFO] init.musl: size={len(elf_bytes)} "

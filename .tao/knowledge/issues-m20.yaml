@@ -1148,3 +1148,15 @@
     `DEFAULT_MAX_DUMP=128<<20`、`:157-159` 超限即终止 ⇒ `RC_DUMP_CAPPED`），`m20-testcases-034` 实测未修。power 腿
     `tests/arch/power/power_vast.py:708` 已用 `-dfilter 0x…+body_len` 限定窗口，dump 仍超限。建议落点：定位 power 腿
     body/ROM 为何产生 ~135 MB `-d cpu` 日志（dfilter 窗口/指令数爆炸），收窄窗口或登记 KNOWN-RED。
+- id: ISS-m20-062
+  scope:
+  - linux
+  - busybox
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-011（K6 交付镜像 /init 依次挂 /proc、/sys、/tmp（tmpfs 上限 16 MiB）、/dev（devtmpfs，内核已自动挂则跳过），任一失败显式打印并 rc≠0；APPLETS 加 mount/df/false；check-linux-k6 C 组现场跑 ps（须见 PID 1/sh/自身）、mount（四个挂载点）、df，注入「/init 不挂 procfs」⇒ C 红、还原回绿）
+  title: '[原 ISS-left-028] 【P3】K6 镜像没有 `/proc` 与 `mount` applet：`config.min`/应用集包含 `ps`，但
+    `/proc` 未挂载、镜像也不含 `mount`，`ps` 只能 `can''t open ''/proc''`（rc=1），K6 交互面无法观察进程。
+    `m18-integ-001` 用一次性 `/procinit` 探针镜像验证 `ps` 输出正常但未改交付镜像。M20 用户裁定选 A 并放大为
+    「比较完整的文件系统」：交付镜像直接挂伪文件系统，交互集用交付镜像跑 `ps`/`mount`/`df`。'

@@ -11,13 +11,18 @@ cases only (the full applet sweeps stay in the K6 evidence scripts).
 Groups (the group letter is what ``--selfcheck``/``--inject`` flip):
 
   S  startup: the image builds with the K6 symbol on and every probe off, the
-     initramfs ships the generator's `/init` (byte-derived marker + prompt),
-     the shipped `bin/busybox` is the build product (manifest sha256), the
-     shell banner appears once, and `/init` is what the kernel execs.
-  C  commands: the shell runs the five representative commands (echo, mkdir,
-     cat, ls, rm) with the correct output and exit status, including the
-     failure arms (`mkdir` on an existing path, `rm` on a missing one) and the
-     `mkdir -> write -> ls -> rm -> ls` filesystem effect.
+     initramfs ships the generator's `/init` (byte-derived marker + prompt) and
+     every pseudo-filesystem mount point, the shipped `bin/busybox` is the
+     build product (manifest sha256), the shell banner matches the build's
+     quiet setting, the image is within the generator's size cap, and `/init`
+     is what the kernel execs.
+  C  commands: the shell runs the representative commands (echo, mkdir, cat,
+     ls, rm from the original K6 set, plus ps / mount / df from the fuller
+     filesystem, m20-infra-011) with the correct output and exit status,
+     including the failure arms (`mkdir` on an existing path, `rm` on a missing
+     one) and the `mkdir -> write -> ls -> rm -> ls` filesystem effect.  `ps`
+     must list real processes (PID 1 and sh), not an empty table; `mount`/`df`
+     must see the pseudo filesystems `/init` mounted.
   E  exit: the script's final `exit N` is the QEMU process status, and the
      shell's last prompt line is that command (PID 1's exit is the session end).
   R  reverse assertions and the §4a retirement: no named termination, no
@@ -37,6 +42,8 @@ Every expectation is derived, never restated:
                                               table, vs the built ``applets.txt``
   * command names / output / rc             -> ``COMMANDS`` below (the script
                                               this gate feeds and judges)
+  * mount points / size cap                 -> ``make_initramfs.PSEUDO_DIRS`` /
+                                              ``INITRAMFS_MAX_BYTES``
   * final exit status                       -> the script's own ``exit N``
   * image symbol values                     -> the image's ``.config``
   * retirement anchors                      -> the files named in §4a.3
@@ -118,11 +125,15 @@ K6_SHELL_LINE = "CONFIG_DADAO_K6_SHELL=y"
 #: The representative commands, in script order.  Each row is
 #: (case name, shell line, exact output lines, "marker=N" the shell prints).
 #: ``mkdir`` / ``rm`` appear twice on purpose: the second call is the failure
-#: arm (already exists / already gone).  The five *commands* the task names are
-#: echo, mkdir, cat, ls, rm; ``false`` and the second calls judge exit codes.
+#: arm (already exists / already gone).  The commands the task口径 names are
+#: echo/mkdir/cat/ls/rm (original five) plus ps/mount/df (`m20-infra-011`);
+#: ``false`` and the second calls judge exit codes.
 COMMANDS = (
     ("echo", "echo hello; echo echo-rc=$?", ("hello",), "echo-rc=0"),
     ("ls-root", "ls /; echo ls-root-rc=$?", (), "ls-root-rc=0"),
+    ("ps", "ps; echo ps-rc=$?", (), "ps-rc=0"),
+    ("mount", "mount; echo mount-rc=$?", (), "mount-rc=0"),
+    ("df", "df; echo df-rc=$?", (), "df-rc=0"),
     ("mkdir", "mkdir /k6; echo mkdir-rc=$?", (), "mkdir-rc=0"),
     ("mkdir-exists", "mkdir /k6; echo mkdir2-rc=$?", (), "mkdir2-rc=1"),
     ("cat", "echo payload > /k6/f; cat /k6/f; echo cat-rc=$?",
@@ -135,8 +146,29 @@ COMMANDS = (
     ("false", "false; echo false-rc=$?", (), "false-rc=1"),
 )
 
-#: The five commands the K6 exit criterion names (the rest are exit-code arms).
-REPRESENTATIVE = ("echo", "mkdir", "cat", "ls", "rm")
+
+def exercised_commands() -> list[str]:
+    """Base command names the script runs, in script order (live-derived).
+
+    The gate never restates the count: both ``judge_c`` and the summary derive
+    the number from ``COMMANDS``.  A case name's suffix (``-exists``,
+    ``-missing`` …) marks an exit-code arm of the same command.
+    """
+    names: list[str] = []
+    for name, *_rest in COMMANDS:
+        base = name.split("-")[0]
+        if base not in names:
+            names.append(base)
+    return names
+
+#: The command set the task口径 names — the K6 "representative commands"
+#: (m20-infra-011 目标3, `docs/Process-07` K6 行): the original five
+#: (`echo`/`mkdir`/`cat`/`ls`/`rm`) plus the fuller-filesystem trio
+#: (`ps`/`mount`/`df`).  ``exercised_commands()`` *follows* ``COMMANDS``, so
+#: alone it cannot catch a required command being dropped from the script; this
+#: is the contract, and ``judge_c`` turns red when any of it goes missing (the
+#: R group cross-checks the same list against `docs/Process-07`).
+REQUIRED_COMMANDS = ("echo", "mkdir", "cat", "ls", "rm", "ps", "mount", "df")
 
 #: The script fed to the shell on stdin; the final line is the process status.
 SCRIPT = "".join(f"{line}\n" for _n, line, _o, _m in COMMANDS) + "exit 7\n"
@@ -275,9 +307,15 @@ def config_enabled(config: str, symbol: str) -> bool:
 #: ``APPLET_ODDNAME(sh, ash, ...)`` row instead of cancelling a hard-coded set.
 BUSYBOX_CONFIG = _REPO / "components" / "busybox" / "config.min"
 APPLET_TABLE_REL = Path("include") / "applets.h"
-APPLET_ROW_RE = re.compile(
-    r"^IF_(\w+)\(\s*APPLET(?:_ODDNAME|_NOEXEC|_NOFORK|_SCRIPTED)?"
-    r"\(\s*([^,\s]+)", re.MULTILINE)
+#: One applet row: the nested ``IF_…(`` wrappers that guard it, then the applet
+#: macro and its first argument (the command name).  Only the *leading*
+#: wrappers count — ``APPLET(mount, …, IF_DESKTOP(…) IF_NOT_DESKTOP(…))``
+#: keeps both markers inside the macro's arguments, not as enable conditions.
+APPLET_LINE_RE = re.compile(
+    r"^((?:IF_(?:NOT_)?\w+\(\s*)+)"
+    r"APPLET(?:_ODDNAME|_NOEXEC|_NOFORK|_SCRIPTED)?\(\s*([^,\s]+)",
+    re.MULTILINE)
+IF_TOKEN_RE = re.compile(r"IF_(NOT_)?(\w+)\(")
 
 
 def busybox_module():
@@ -298,14 +336,29 @@ def enabled_busybox_symbols() -> set[str]:
 
 
 def expected_busybox_applets() -> list[str]:
-    """Applets ``config.min`` enables, via busybox's applet table (derived)."""
+    """Applets ``config.min`` enables, via busybox's applet table (derived).
+
+    Each row's leading ``IF_<SYM>`` / ``IF_NOT_<SYM>`` wrappers are evaluated
+    against the fragment: a positive symbol must be ``=y``, a negative one must
+    not be.  This is what makes the ``MODPROBE_SMALL`` family (depmod/insmod/
+    lsmod/modprobe/rmmod appear twice: once behind ``IF_NOT_MODPROBE_SMALL``,
+    once behind it) count exactly once, without hard-coding names.
+    """
     table = busybox_module().source_dir() / APPLET_TABLE_REL
     if not table.is_file():
         raise SystemExit(f"check_k6: {table} missing (run make fetch for busybox)")
     symbols = enabled_busybox_symbols()
-    names = {name for symbol, name
-             in APPLET_ROW_RE.findall(table.read_text(encoding="utf-8"))
-             if symbol in symbols}
+    names = set()
+    for line in table.read_text(encoding="utf-8").splitlines():
+        match = APPLET_LINE_RE.match(line)
+        if not match:
+            continue
+        conditions = IF_TOKEN_RE.findall(match.group(1))
+        enabled = all((symbol not in symbols) if negated
+                      else (symbol in symbols)
+                      for negated, symbol in conditions)
+        if enabled:
+            names.add(match.group(2))
     return sorted(names)
 
 
@@ -316,6 +369,21 @@ def built_busybox_applets() -> list[str]:
         raise SystemExit(f"check_k6: {path} missing (run make build-busybox)")
     return sorted(line.strip() for line
                   in path.read_text(encoding="utf-8").splitlines() if line.strip())
+
+
+def busybox_quiet_build() -> bool:
+    """``CONFIG_FEATURE_SH_EXTRA_QUIET`` in the built busybox config.
+
+    The full-applet baseline (`m20-infra-010`) turns it on, so ash prints no
+    start-up banner; the S group derives the expected banner count from this
+    symbol instead of restating a hard-coded "banner once".  Missing build
+    config (a checkout that has not built busybox) means "not quiet".
+    """
+    path = busybox_module().build_dir() / ".config"
+    if not path.is_file():
+        return False
+    return config_enabled(path.read_text(encoding="utf-8"),
+                          "CONFIG_FEATURE_SH_EXTRA_QUIET")
 
 
 def init_script() -> str:
@@ -373,6 +441,9 @@ def repo_text(rel: str) -> str:
 _NOISE_RE = re.compile(
     r"^(K[0-9] |K3 pf:|K4 umon|Linux version |Memory:|Freeing unused|"
     r"Run /init as init process|DADAO initramfs:|BusyBox v)")
+#: busybox `ls` colours entries when stdout is the console (`CONFIG_LS_COLOR`);
+#: strip SGR sequences before comparing tokens with the manifest.
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def region(text: str, start: str, end: str) -> list[str] | None:
@@ -389,7 +460,8 @@ def region(text: str, start: str, end: str) -> list[str] | None:
 
 
 def visible(lines: list[str]) -> list[str]:
-    return [line for line in lines if line.strip() and not _NOISE_RE.match(line)]
+    return [line for line in (_ANSI_RE.sub("", entry) for entry in lines)
+            if line.strip() and not _NOISE_RE.match(line)]
 
 
 # ---------------------------------------------------------------------------
@@ -549,6 +621,17 @@ def judge_s(rep: Report, text: str, config: str | None,
         sha = hashlib.sha256(product.read_bytes()).hexdigest()
         rep.check(g, "镜像里的 bin/busybox == 当前构建产物", sha,
                   manifest.get("busybox", {}).get("sha256"))
+        present = {entry["name"] for entry in manifest["entries"]}
+        rep.check(g, "initramfs 含 /init 的伪文件系统挂载点", [],
+                  [name for name in initramfs.PSEUDO_DIRS
+                   if name not in present])
+        cap = initramfs.INITRAMFS_MAX_BYTES
+        size = manifest.get("cpio", {}).get("size")
+        rep.check(g, "initramfs 尺寸不超过生成器上限", True,
+                  isinstance(size, int) and size <= cap)
+        if isinstance(size, int):
+            rep.stat(f"initramfs size={size} B cap={cap} B "
+                     f"({100.0 * size / cap:.1f}% used)")
 
     marker = init_marker()
     prompt = init_prompt()
@@ -556,9 +639,11 @@ def judge_s(rep: Report, text: str, config: str | None,
               "Run /init as init process" in text)
     rep.check(g, "生成器的 /init 启动行出现且只出现一次", 1,
               len([line for line in text.splitlines() if line == marker]))
-    rep.check(g, "busybox ash 的启动横幅出现且只出现一次", 1,
-              len(re.findall(r"^BusyBox v\S+ .*built-in shell \(ash\)$",
-                             text, re.MULTILINE)))
+    banner = len(re.findall(r"^BusyBox v\S+ .*built-in shell \(ash\)$",
+                            text, re.MULTILINE))
+    quiet = busybox_quiet_build()
+    rep.check(g, "ash 横幅按构建口径（QUIET 构建 0 次，否则恰好一次）",
+              0 if quiet else 1, banner)
     rep.check(g, "shell 提示符 == INIT_SCRIPT 的 PS1", len(COMMANDS) + 1,
               len([line for line in text.splitlines()
                    if line.startswith(prompt)]))
@@ -570,10 +655,18 @@ def judge_s(rep: Report, text: str, config: str | None,
 
 def judge_c(rep: Report, text: str, manifest: dict | None = None) -> None:
     g = "C"
-    names = {name.split("-")[0] for name, *_rest in COMMANDS}
-    rep.check(g, "代表命令集 == 任务口径", sorted(REPRESENTATIVE),
-              sorted(names & set(REPRESENTATIVE)))
-    rep.stat(f"commands={len(REPRESENTATIVE)} cases={len(COMMANDS)}")
+    commands = exercised_commands()
+    rep.stat(f"commands={len(commands)} cases={len(COMMANDS)}")
+    # The contract set (m20-infra-011): a required command dropped from
+    # `COMMANDS` must redden here instead of silently shrinking the script.
+    rep.check(g, "代表命令集 == 任务口径（缺一条即红）", [],
+              [name for name in REQUIRED_COMMANDS if name not in commands])
+    if manifest is not None:
+        links = manifest.get("applet_links", {})
+        # Every command the script exercises must be shipped as an applet link;
+        # an image that dropped one fails here instead of at rc=127 in QEMU.
+        rep.check(g, "每条代表命令都已装进镜像（applet 链接）", [],
+                  [name for name in commands if name not in links])
 
     for name, line, outputs, marker in COMMANDS:
         # The presence check *is* the rc-marker check: `region()` only returns
@@ -604,6 +697,33 @@ def judge_c(rep: Report, text: str, manifest: dict | None = None) -> None:
         if name == "cat-init":
             rep.check(g, "cat /init 打印生成器的 exec 行", True,
                       init_exec() in body)
+        if name == "ps":
+            rows = [entry for entry in body
+                    if re.match(r"^\s*\d+\s", entry)]
+            rep.check(g, "ps 有进程行（不是空表）", True, bool(rows))
+            rep.check(g, "ps 含 PID 1（init 进程）", True,
+                      any(re.match(r"^\s*1\s", row) for row in rows))
+            rep.check(g, "ps 含 sh", True,
+                      any(re.search(r"(^|[\s/])sh(\s|$)", row) for row in rows))
+            rep.check(g, "ps 含 ps 自身", True,
+                      any(re.search(r"(^|\s)ps(\s|$)", row) for row in rows))
+            rep.check(g, "ps 表头存在", True,
+                      any("PID" in entry for entry in body))
+        if name == "mount":
+            for target, fstype in (("/proc", "proc"), ("/sys", "sysfs"),
+                                   ("/tmp", "tmpfs"), ("/dev", "devtmpfs")):
+                rep.check(g, f"mount 显示 {target}（{fstype}）", True,
+                          any(f" on {target} type {fstype}" in entry
+                              for entry in body))
+        if name == "df":
+            rep.check(g, "df 有表头", True,
+                      any("Mounted on" in entry for entry in body))
+            # ramfs rootfs reports 0 blocks, so busybox df (correctly) omits
+            # `/`; the backed filesystems it must list are /tmp and /dev.
+            rep.check(g, "df 列出 /tmp", True,
+                      any(re.search(r"\s/tmp\s*$", entry) for entry in body))
+            rep.check(g, "df 列出 /dev", True,
+                      any(re.search(r"\s/dev\s*$", entry) for entry in body))
 
     entries = (manifest or {}).get("entries") or []
     rep.check(g, "initramfs 条目可派生（空表 ⇒ vacuous FAIL）", True,
@@ -687,14 +807,39 @@ def retirement44_problems(files: dict[str, str | None]) -> list[str]:
     return problems
 
 
+def kernel_text_base(text: str) -> int | None:
+    """``kernel_base`` from the K1 bootinfo line (None when not printed)."""
+    match = re.search(r"K1 bootinfo .*?kernel_base=0x([0-9a-fA-F]+)", text)
+    return int(match.group(1), 16) if match else None
+
+
+def user_die_no_vma(text: str) -> list[str]:
+    """``die-no-vma`` verdicts whose faulting IP is a *user* address.
+
+    A no-VMA page fault inside kernel text is a `copy_from_user` probe that the
+    exception table fixes up (mount option parsing copies a whole page and can
+    cross the stack's last page); the kernel logs the verdict but no process
+    dies.  Only a user IP means a task was terminated.
+    """
+    base = kernel_text_base(text)
+    victims = []
+    for line in text.splitlines():
+        if "die-no-vma" not in line:
+            continue
+        match = re.search(r"\bip=0x([0-9a-fA-F]+)", line)
+        if base is not None and match and int(match.group(1), 16) >= base:
+            continue
+        victims.append(line)
+    return victims
+
+
 def judge_r(rep: Report, run: dict) -> None:
     g = "R"
     text = run["text"]
     lines = [line for line in text.splitlines() if line.strip()]
     rep.check(g, "无 monitor 具名终止痕迹（dadao: die）", [],
               [line for line in lines if line.startswith("dadao: die")])
-    rep.check(g, "无 die-no-vma", [], [line for line in lines
-                                       if "die-no-vma" in line])
+    rep.check(g, "无 die-no-vma", [], user_die_no_vma(text))
     rep.check(g, "无 unknown cause", False, "unknown cause" in text)
     rep.check(g, "无 panic / oops / BUG / Call Trace", [],
               [line for line in lines
@@ -796,6 +941,9 @@ def judge_r(rep: Report, run: dict) -> None:
                 if line.startswith("| `make check-linux-k6`")]
     rep.check(g, "Process-07 目标-层表有 check-linux-k6（L2）", True,
               bool(doc_rows) and "**L2**" in doc_rows[0])
+    rep.check(g, "Process-07 K6 行列出任务点名的每条代表命令", [],
+              [name for name in REQUIRED_COMMANDS
+               if f"`{name}`" not in (doc_rows[0] if doc_rows else "")])
 
 
 # ---------------------------------------------------------------------------
@@ -829,6 +977,15 @@ INJECTIONS = {
         "group": "C",
         "why": "镜像不装 cat 链接 ⇒ cat 命令 rc=127、输出缺失 ⇒ C 红",
     },
+    "init-no-proc": {
+        "root": "repo", "kind": "initramfs",
+        "path": "tools/linux/make_initramfs.py",
+        "old": '    b"mount -t proc proc /proc || { echo \\"DADAO initramfs: '
+               'mount /proc failed (rc=$?)\\" >&2; exit 1; }\\n"\n',
+        "new": '    b"# procfs mount removed by injection\\n"\n',
+        "group": "C",
+        "why": "/init 不挂 procfs ⇒ ps 无可读 /proc（空表/rc≠0）⇒ C 红",
+    },
     "exit-code-zero": {
         "root": "source", "kind": "kernel",
         "path": "kernel/exit.c",
@@ -859,7 +1016,7 @@ STATIC_INJECTIONS = {
 def group_red(group: str, run: dict, quiet: bool = True) -> list[str]:
     rep = Report(quiet=quiet)
     if group == "S":
-        judge_s(rep, run["text"], None, None)
+        judge_s(rep, run["text"], run.get("config"), run.get("manifest"))
     elif group == "C":
         judge_c(rep, run["text"], run.get("manifest"))
     elif group == "E":
@@ -963,17 +1120,23 @@ def run_injection(rep: Report, name: str) -> None:
 # --selfcheck: every group flips (no build, no boot)
 # ---------------------------------------------------------------------------
 
-SYNTH_MANIFEST = {"entries": [{"name": name} for name in
-                              ("bin", "dev", "init",
-                               initramfs.MUSL_INIT_NAME)]}
+SYNTH_MANIFEST = {
+    "entries": [{"name": name} for name in
+                ("bin", "init", initramfs.MUSL_INIT_NAME,
+                 *initramfs.PSEUDO_DIRS)],
+    "applet_links": {name: "busybox" for name in exercised_commands()},
+    "cpio": {"size": 1},
+}
 
 
 def synthetic_console() -> str:
     """A console where every watched fact is right (selfcheck scaffolding)."""
     marker = init_marker()
     prompt = init_prompt()
-    out = [marker, "Run /init as init process",
-           "BusyBox v1.38.0 (2026-05-13 02:20:15 UTC) built-in shell (ash)"]
+    out = [marker, "Run /init as init process"]
+    if not busybox_quiet_build():
+        out.append("BusyBox v1.38.0 (2026-05-13 02:20:15 UTC) "
+                   "built-in shell (ash)")
     for name, line, outputs, rc_marker in COMMANDS:
         out.append(prompt + line)
         out.extend(outputs)
@@ -985,10 +1148,24 @@ def synthetic_console() -> str:
             out.append(init_exec())
         if name == "ls-file":
             out.append("f")
+        if name == "ps":
+            out.extend(["  PID USER     TIME COMMAND",
+                        "    1 root     0:00 sh",
+                        "   42 root     0:00 ps"])
+        if name == "mount":
+            out.extend(["proc on /proc type proc (rw,relatime)",
+                        "sysfs on /sys type sysfs (rw,relatime)",
+                        "tmpfs on /tmp type tmpfs (rw,relatime,size=16384k)",
+                        "devtmpfs on /dev type devtmpfs (rw,relatime)"])
+        if name == "df":
+            out.extend([
+                "Filesystem           1K-blocks      Used Available Use% Mounted on",
+                "tmpfs                   16384         0     16384   0% /tmp",
+                "devtmpfs                519744         0    519744   0% /dev"])
         out.append(rc_marker)
     # `ls /` is judged from the manifest; put its names in its own region.
-    names = "        ".join(sorted({"bin", "dev", "init",
-                                     initramfs.MUSL_INIT_NAME}))
+    names = "        ".join(sorted(entry["name"] for entry in
+                                   SYNTH_MANIFEST["entries"]))
     index = out.index(prompt + "ls /; echo ls-root-rc=$?")
     out.insert(index + 1, names)
     out.append(prompt + f"exit {expected_exit()}")
@@ -1018,13 +1195,31 @@ def selfcheck() -> int:
     flip("S", "/init 启动行缺失", "生成器的 /init 启动行",
          base.replace(init_marker() + "\n", "", 1))
     flip("C", "cat 输出缺失", "cat: 输出行", base.replace("payload\n", "", 1))
+    flip("C", "ps 空表", "ps 含 PID 1",
+         base.replace("    1 root     0:00 sh\n", "", 1))
     flip("E", "退出码改成 3", "QEMU 进程状态", base, rc=3)
+
+    # S: an initramfs above the generator's cap must turn the size check red.
+    over = dict(SYNTH_MANIFEST)
+    over["cpio"] = {"size": initramfs.INITRAMFS_MAX_BYTES + 1}
+    clean = not any("尺寸" in fail for fail in group_red(
+        "S", {"rc": expected_exit(), "text": base, "cmd": ["qemu"],
+              "manifest": SYNTH_MANIFEST}))
+    red = any("尺寸" in fail for fail in group_red(
+        "S", {"rc": expected_exit(), "text": base, "cmd": ["qemu"],
+              "manifest": over}))
+    ok = clean and red
+    print(f"  [{'PASS' if ok else 'FAIL'}] selfcheck S | 注入「initramfs 超上限」⇒ "
+          f"期望=S 尺寸红 实际={'翻转' if ok else '未翻转'}", flush=True)
+    if not ok:
+        problems.append("selfcheck S: 尺寸超限未变红")
 
     # R: a panic turns the reverse group red (the console checks run first).
     run = {"rc": expected_exit(), "text": base, "cmd": ["qemu"],
            "manifest": SYNTH_MANIFEST}
     base_fails = group_red("R", run)
-    panic = base.replace("BusyBox v", "Kernel panic - not syncing\nBusyBox v", 1)
+    panic = base.replace(init_marker(),
+                         "Kernel panic - not syncing\n" + init_marker(), 1)
     red_fails = group_red("R", {"rc": expected_exit(), "text": panic,
                                 "cmd": ["qemu"],
                                 "manifest": SYNTH_MANIFEST})
@@ -1055,7 +1250,7 @@ def selfcheck() -> int:
         for problem in problems:
             print("  - " + problem)
         return 1
-    print(f"check_k6 --selfcheck: PASS ({len(GROUPS)} 组各一次可翻转 + 对照)")
+    print(f"check_k6 --selfcheck: PASS ({len(GROUPS)} 组可翻转 + 对照)")
     return 0
 
 
@@ -1131,7 +1326,7 @@ def main() -> int:
 
     print()
     print(f"check_k6: {rep.summary()}  items={rep.total} "
-          f"commands={len(REPRESENTATIVE)}")
+          f"commands={len(exercised_commands())}")
     if rep.fails:
         print(f"check_k6: {rep.total - len(rep.fails)}/{rep.total} passed, "
               f"{len(rep.fails)} FAILED")

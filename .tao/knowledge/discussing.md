@@ -88,11 +88,6 @@
 - 选项：**A** 实现 1:1 `/dev/mem` + `devmem_is_allowed` + mmap 路径，让该例真跑；**B** 定成永久 SKIP 并在 `triage.yaml` / `suite.yaml` 写明理由与复评条件（改动最小）。
 - 依据与行号见 `issues-left.yaml` 的 `ISS-left-027`（`triage.yaml:45-46`、`suite.yaml:42`）。
 
-## `ISS-left-028`：K6 交互面要不要 `ps`（**待裁**）
-
-- 现状：`config.min` 含 `CONFIG_PS=y`、`busybox/README.md` 也列了 `ps`，但镜像没有 `/proc` 挂载点、也不含 `mount`，`ps` 只能 `can't open '/proc'`（rc=1）。
-- 选项：**A** `/init` 里挂 procfs，让 `ps` 可用；**B** 从 APPLETS 移除 `ps`，把“无 procfs”定为 K6 的明确边界。
-
 ## `contract-see §2` 的 Tiny 几何与 spec 不一致（**待裁**；2026-11-30 由 `m20-infra-009` 门控发现）
 
 - C1：`contract-see §2` 写 Tiny **SRAM 8 MiB**，而 `spec/Kaiwu §1.1` 与 `contracts/machine.yaml` 都是 **256 KiB**（`m19-spec-002` 已重定 Tiny 几何）。
