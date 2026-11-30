@@ -840,6 +840,9 @@
     两档均 FAIL（`[292/340] FAIL`，exit 1），`m20-qemu-003` 已证为**基线子集**（未修 shared qemu 同样失败），与信号帧无关。归因指向
     libc.so 动态链接构建（`TESTCASES-104t` 记过同类）。处置：先定位是 brk 语义（qemu/user-mode 的 brk 上限）还是动态装载布局，再决定修或登记
     KNOWN-RED；在定位前 dynamic 档门控按「基线子集」口径读。
+    【M20-11-30 复核 d：`m20-testcases-034` 用 strace 定位——`setrlimit(RLIMIT_AS)` 之后进程不再发
+    `brk`/`mmap`，仍 `write` 成功 ⇒ 不是内核 brk 语义缺口，是 mallocng 的 prime 预算/布局对动态装载后的
+    地址空间估计失准。已按 KNOWN-RED 登记（dynamic 档按基线子集口径读）。】
 
     【M20-11-30 复核 c（部分）：现场 --filter regression/malloc-brk-fail ⇒ static PASS、dynamic
     FAIL（run_libc_test_user.py 报 malloc-brk-fail.c:73 malloc(10000) succeeded after
