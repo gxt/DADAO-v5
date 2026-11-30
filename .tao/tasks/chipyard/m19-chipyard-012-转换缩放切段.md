@@ -90,6 +90,21 @@
 | `run.sh static` 第 1 条写死 `val Stall = 3`（交付 RTL 是 `val Stall = 4`，方向相反） | ✅已修 | `run.sh` 改为 `grep -q 'val Stall = 4'`；头注释 `3-stage`→`4-stage`；`inject.sh` 头注释 `3 -> 2`→`4 -> 3`（实现未动） | `run.sh static` **10/10 PASS rc=0**；`run.sh cyc` **0 FAIL rc=0**；`run.sh check` 仅 100/50 MHz WNS 两条 rc=1（两档 `EXIT=0`+`FLOW_OK` PASS），如实 |
 | 合并冲突标记（master `7e31d509d` 已以分支版清理） | — | 非本任务改动；复核确认 `check_cycles.py`/`cycles_design.json` 可解析、静态检查绿 | 记录备查 |
 
+### 第 2 轮 reviewer 验收
+
+**重跑记录**（2026-11-30，仓库根执行运行期证据目录内的 `run.sh` + 参数，reviewer 亲自跑、退出码现取）
+
+- `run.sh static` ⇒ **10/10 `PASS`、`static: rc=0`**；第 1 条已为 `grep -q 'val Stall = 4'`、标签 `family latency constant is 4`，头注释 `4-stage`、`inject.sh` 头注释 `4 -> 3` 均已同步（实现未动）
+- `run.sh cyc` ⇒ `check_cycles(fpcvt): 0 FAIL`，rc=0
+- `run.sh check` ⇒ `FLOW 50/100 MHz: vivado.EXIT=0 FLOW_OK=yes PASS`；`criterion 100MHz WNS >= 0 actual=-20.965 rc=1`、`50MHz > 0 actual=-13.435 rc=1`、`RESULT FAIL (2)` rc=1 —— 与第 1 轮同为真实测量缺口，非链路断
+- master 阻断项复核：`git grep '^<<<<<<< HEAD' master` rc=1（全仓 **0 处**）；`check_cycles.py`/`cycles_design.json` 与本分支**逐字节相同**（`git diff ec39851d3 master` 空）；`py_compile` OK、`json.load` OK（32 项，`ft2it=5`、`fo2ft=5`、`focls=2`）
+- 改动面：`git diff dbb579129..ec39851d3` 仅本任务书（36+/1−）；`9b908f61e..ec39851d3` 仅任务书 + changelog 综合句补 routed 数字，`components/`、`tools/` **零改动** ⇒ 实现未变
+- 结论不变：routed 50/100 WNS **−13.435 / −20.965**、两档 `EXIT=0`+`FLOW_OK`、worst `qBeat_5→rf/ra_28` 30.751 ns/51 级/4×DSP48E1（整数乘写回）、转换族不在 top 路径 —— 与第 1 轮原报告核对一致
+- 状态 `待验收` ✓；第 1 轮 reviewer 记录原文在位（`STATIC family latency constant is 3 FAIL`、`判决：Needs Revision` 各 1 处）；master `5bdfacbee` 任务书与本分支**逐字节相同** ✓
+
+**约束核验**：只读复核、开局 `git status --porcelain -uall` 为空、未提交 ✓ 未改主工作树 ✓ 私有树 `--source-state` `clean=True expected=1`、sim md5 `0feaa987…` 未变 ✓ 写入后 `make check-knowledge-refs` PASS rc=0 ✓
+
+**判决：Accepted** —— 第 1 轮两条 finding（`run.sh static` 断言方向反、master 冲突标记）均经我独立重跑证实已修；其余验收面第 1 轮已全量复现且实现零改动。非阻断遗留（供 architect 收尾）：① `inject.sh` 头注释仍写 `3-deep pipeline`（实为 4 级），文档级笔误；② 100 MHz WNS −20.965 未达 0，缺口与剩余锥（整数乘写回）已按验收第 4 条交付，建议按完成区另立整数乘法切段任务。
 
 ## 待裁定
 
