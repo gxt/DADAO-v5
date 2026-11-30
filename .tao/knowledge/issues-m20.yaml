@@ -1203,3 +1203,77 @@
   title: '【P3】futex 证据脚本 `run.sh` 的注入阶段复用 `runN` tag，覆盖默认阶段的 driver 日志 ⇒ 默认段一旦失败，现场被后续注入
     阶段覆盖、无从定位（m20-testcases-035 复核实测：默认段 `ISS-m20-004 runtime` 红一次，run2 现场即被覆盖）。处置：注入阶段用
     独立 phase 目录（如 `futex-inj/runN`）保留默认段日志；预估 10 min。'
+- id: ISS-m20-150
+  scope:
+  - testcases
+  - arch
+  - qemu
+  - gem5
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】arch 载体 `-d cpu` dump 超 128 MiB 上限使 `arch-umon-012/013` 无法完成签名（qemu 与 gem5 atomic/timing 均复现；dump 134,427,067~135,266,304 B > 134,217,728 B，签名 0 槽；现码 `tests/arch/common/runlimit.py` `DEFAULT_MAX_DUMP=128<<20` 超限即 `RC_DUMP_CAPPED`）。power-001/002 两条归既有 `ISS-m20-061`（本条目只记 umon 两条）。
+- id: ISS-m20-151
+  scope:
+  - testcases
+  - arch
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】`arch-cache-003` 在 qemu 与 gem5 atomic 上签名错位：期望与实际按槽互换，实测自槽 1 起逐槽错位（如槽 8 期望 `0x7b148246` 实际 `0x4`、槽 9 期望 `0x4` 实际 `0x1010f8`）。复核单例重跑 run.log 与记录件 md5 完全相同，可复现；疑 `expected.yaml` 与当前 cache 行为漂移，未改期望，只登记。
+- id: ISS-m20-152
+  scope:
+  - testcases
+  - arch
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】`arch-cache-004` 在 qemu 与 gem5 atomic 上签名错位，实测自槽 10 起（槽 10 期望 `0x4` 实际 `0x10118c`、槽 11 期望 `0x7b148246` 实际 `0x4`）。复核单例重跑 run.log 与记录件 md5 完全相同，可复现；与 `ISS-m20-151` 同源。
+- id: ISS-m20-153
+  scope:
+  - testcases
+  - arch
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】`run_arch.py` 平台级 fail-closed：case 集合含任一 `kind=asm` 时，gem5/chipyard 在首个 asm（`arch-umon-001`）处整平台中止（WALL≈0.13 s、examples=1、0 条 driver 结果），35 个 driver 用例被连带漏跑；10 条 asm（umon-001..010）在 gem5/chipyard 均未接线。建议按 case 捕获平台级 SKIP 而非中止整平台。
+- id: ISS-m20-154
+  scope:
+  - gem5
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P1】gem5 **timing** 在 arch 上系统性失败：hart-001 slot 95 起 `expected 0x100ac4 actual 0xbad00002`（rc=1）、hart-002 smon/umon slot 32 起 `0xbad00002`/`0xdeadbeef`、time-001/002 与 cache-001..004 `模拟器退出码 125` + `运行模式未观测到`；atomic 同用例通过。复核单例重跑 hart-001 复现 slot 95 该现象。
+- id: ISS-m20-155
+  scope:
+  - testcases
+  - arch
+  - chipyard
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】`run_arch.py` 单平台模式未套用 `expected-divergences.yaml` 的 `slots` 白名单：chipyard `arch-hart-001` 的 2 个槽（1/7）期望 3、实测 63 正是 DIV-17 登记的 chipyard 值，单平台模式仍判 FAIL（误报）；多平台模式才套用。建议单平台也按登记差异判。
+- id: ISS-m20-156
+  scope:
+  - gem5
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】`arch-umon-011` 在 gem5 上显式未承载：`check_mode_env: gem5 shim 尚未承载本用例（只接 QEMU）; fail-closed`（rc=2），atomic/timing 均如此；建议补齐 gem5 shim 承载或登记 KNOWN-RED。'
+- id: ISS-m20-157
+  scope:
+  - chipyard
+  - arch
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】chipyard Vast `arch-power-001/002` 180 s 超时（rc=-2），`sim.log` 仅 `[WumingSemi] init` 一行；全量 arch 的 2396 s 中 360 s 是这两例。复核期间发现这 2 例超时后 verilator 子进程未被杀净（2 个孤儿 sim 99.9% CPU 常驻 >1 h，主会话已清理）；建议缩小 power 载体窗口/提高超时，并确认 runner 超时能杀净子进程。
