@@ -106,6 +106,7 @@ SCRATCH = (Path(os.environ.get("K5G_TMP")
 SPEC_DADAO12 = _REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
 PROCESS_07 = _REPO / "docs" / "Process-07-门控分层规范.md"
 MAKEFILE = _REPO / "Makefile"
+L3_RUN = _REPO / "tools" / "testcases" / "l3_run.py"
 SERIES = _REPO / "components" / "linux" / "series"
 TESTS_DIR = _REPO / "tests" / "unit" / "linux"
 SOURCE = linux_paths.linux_source_dir()
@@ -1271,7 +1272,10 @@ def judge_r(rep: Report, runs: dict[str, dict],
     rep.check(g, "Makefile：check-linux-k5 入 GATE_LOCKED_TARGETS", True,
               any("check-linux-k5" in line and "check-linux-k0" in line
                   for line in locked))
-    rep.check(g, "Makefile：check-linux-k5 入 L2 _locked-check-modules", True,
+    l3_text = L3_RUN.read_text(encoding="utf-8")
+    rep.check(g, "L3 DEFAULT_MEMBERS 含 linux:k5", True,
+              '("linux", "k5"' in l3_text)
+    rep.check(g, "check-linux-k5 不在 L2 _locked-check-modules", False,
               bool(l2) and "check-linux-k5" in l2[0])
     rep.check(g, "Makefile：help 有 check-linux-k5 行", True,
               "make check-linux-k5" in help_text)

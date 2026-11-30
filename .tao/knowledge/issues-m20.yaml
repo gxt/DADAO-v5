@@ -1303,3 +1303,20 @@
   closed_in: null
   resolved_by: null
   title: 【P3】`run_suite` 读守卫快照在构建之前：只要该轮还要重建内核（stall 用例强制第二张镜像、记录只能留一张）就必判 `binary replaced`，全量 `run_suite` 因此拿不到 rc=0；每 boot 的 `cpio_sha256` 都在 `results.json` 里、判词与 `suite_checks` 不受影响（m20-linux-007 证据脚本 `suite()` 段据此归因）。建议落点：把守卫快照移到构建之后（或按 boot 组分别快照），并在守卫判词里豁免「本轮本组确有重建」的 boot。
+- id: ISS-m20-130
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: 81967bdd（2026-12-01：ISA 覆盖矩阵随 007 的 llvm 补丁行号漂移重派生，--check PASS）
+  title: 【P1】L1 `check-isa-coverage` 基线红：`tools/llvm/llvm-isa-backend-matrix.{tsv,md}` 与真源重派生不一致（2 项，patch 行号漂移如 `DADAORegisterInfo.cpp.patch:191→203`）。非 m20-infra-012 引入（master `864bd185d` 亦红）；已在 master `81967bdd` 重派生修复，本条目留档。
+- id: ISS-m20-133
+  scope:
+  - infra
+  - gem5
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】节点 gem5 源树缺 `fs.py --cpu-type` 补丁 ⇒ L3 gem5 格 rc=2（server207 实测，inst/arch gem5 FS cell 均红）。须 `sync_node_repo --reset-components` + `replay_source gem5`（并随 `sync_node_artifacts.sh` 补 chipyard 运行库/Vast，见 ISS-m20-140）后才能跑真 8 台 L3 的 gem5 格。

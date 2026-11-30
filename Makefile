@@ -303,8 +303,8 @@ help:
 	@echo "  make clean-work      Remove generated .work content only"
 	@echo "  make validate-vectors  Validate tests/inst vectors schema/inventory/coverage (L1)"
 	@echo "  make check           Run repository-level structural checks (L1: static + component smoke)"
-	@echo "  make check-modules   Run L2 = the four scopes' smoke sets (inst/arch/unit + tset x3; no FP probes)"
-	@echo "  make check-full      Run L3 = check-arch + check-unit-full + test-m6; writes .dadao/tests/l3/<UTC>/ (inst is L2 check-inst-asm only; tset smoke is L2-only; tset full is night-only; TESTCASES-082t/083t)"
+	@echo "  make check-modules   Run L2 = four engine paths (qemu/gem5-SE/gem5-FS/chipyard) with seeded corpus samples + existing scope smoke (idl/unit/tset/linux); total <=300 s at 48 jobs, over-budget rc!=0 (m20-infra-012)"
+	@echo "  make check-full      Run L3 = QEMU full (inst+arch) + sampled gem5/chipyard + check-unit-full + test-m6, fanned out to 8 hosts (weighted LPT, case-level shards), report .dadao/tests/l3/<UTC>/ (m20-infra-012)"
 	@echo "  make night-run       Run the regression set (tset full x3 + long arch: QEMU system cfx + gem5 FS inst/arch; gem5 SE static x3) into .dadao/tests/night/<date>/ under its own lock; observation only, does not block gates (setsid nohup; TESTCASES-076t/INFRA-127t/TESTCASES-105t)"
 	@echo "  make check-night-report  Observe: regression report exists + structurally complete (QEMU tset/arch + gem5 SE/FS members) + green (on-demand diagnostics, NOT a milestone gate; TESTCASES-076t/TESTCASES-105t)"
 	@echo "  make check-l3-report  Gate: the latest L3 report exists, covers four scopes, and is fully green (milestone closure; TESTCASES-083t)"
@@ -362,7 +362,7 @@ help:
 	@echo "  make test-elf         Run M4 multi-TU/multi-section ELF E2E gate (llc->ld.lld->qemu; INTEG-016t; check-unit member)"
 	@echo "  make check-arch-smoke  arch smoke: tests/arch.yaml level=smoke rep set (run_arch.py) + 25 svc + ptw/tlb carrier (L2; m16-testcases-007; probe root under TEST_ARTIFACTS_DIR — INFRA-146t)"
 	@echo "  make check-arch-self-test  Downstream arch parser self-check: run_arch.py --self-test (index/modes/expected.yaml + driver --selfcheck, no simulator; L1; ISS-530/m16-infra-002)"
-	@echo "  make check-arch      arch L3 member: same checks as check-arch-smoke (m16-testcases-007; old cfx probes retained for cfx4 migration)"
+	@echo "  make check-arch      arch L3 member: run_arch.py --level all full corpus (45 cases, QEMU; m20-infra-012 replaces the old smoke+echo shell)"
 	@echo "  make test-m6          Run M6 E2E gate (lli value-level diff + Embench all benches -O0/-O2 + full lit MC suite; opt-in, INTEG-025t)"
 	@echo "  make check-patch-tree  Check component + submodule patch sets (docs/Process-01, 10 assertions)"
 	@echo "  make check-index-blobs  Check new-file patch index blob hashes (INFRA-038t/ISS-119)"
@@ -1241,13 +1241,15 @@ _locked-clean-work:
 
 # ── 门控分层 (INFRA-058t；用户 2026-10-09 裁定，落 milestones「规划中」) ─────────
 # L1 `make check`（实测 ≈1–2 min）      = 仓库完整性（静态检查）+ 组件可用性冒烟
-# L2 `make check-modules`（实测 ≈7–11 min）= **四 scope 代表集**（inst/arch/unit + tset×3）+ K0/K1/K2/K5/K6
-# L3 `make check-full`（实测 ≈6 min）    = **全部 L3 成员**（check-arch + check-unit-full）
-#                                        + test-m6（全量 lit + ir-lli + Embench E2E）
-# inst 全量执行**不在 L3**：`.S` 载体由 L2 `check-inst-asm` 全量跑（m13-testcases-043）。
+# L2 `make check-modules`（m20-infra-012）= **四引擎路径**（qemu / gem5-SE /
+#   gem5-FS / chipyard）按 seed 抽样；Linux K/差分/全量在 L3；
+#   总量护栏 300 s（48 jobs），超时 rc≠0（`tools/testcases/l2_run.py`）。
+# L3 `make check-full`（m20-infra-012）= **QEMU 全量（inst+arch）+ gem5/chipyard 按
+#   seed 抽样 + check-unit-full + test-m6**，加权 LPT + 用例级分片扇出到 8 台
+#   （`tools/testcases/l3_run.py`；只在合并后 master 上跑）。
 # 回归运行 `make night-run`（小时级）     = tset full×3 + 长 arch + gem5 SE×3 + gem5 FS；报告 `.dadao/tests/night/<date>/`
 # tset（TESTCASES-082t）：smoke 只在 L2（`check-modules`），full 只在回归运行（`night-run`）；
-# L3 不直接列 tset smoke ⇒ 「一个检查只在一层」（docs/Process-07 §4）。
+# L3 不直接列 tset smoke；`test-m6` 的 Embench E2E 属集成步骤（docs/Process-07 §4）。
 # 说明（TESTCASES-076t）：`check-interface`/`check-code-range` 只做静态/合成 fixture 断言
 # ⇒ 按 docs/Process-07 §3 判据 1 归 L1（原在 L2）。FP 探针（原 rnd/minmax/fma/clmul）
 # 已**全部退役**（前三个 `m13-testcases-044`、clmul `m15-testcases-008`）⇒ L3 不再有
@@ -1271,41 +1273,56 @@ _locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree
 # L2 = 四 scope 的 **smoke** 集（TESTCASES-076t 收口；2026-10-27 用户裁定「L2 只保留四 scope
 # smoke」⇒ FP 探针**移出** L2，只在 L3；四类探针 rnd/minmax/fma/clmul 此后已**全部退役**
 # ——前三类 `m13-testcases-044`、clmul `m15-testcases-008`）
-#   inst : check-inst-asm（`.S` 载体全量 265 id，单平台 QEMU；YAML 载体已全退役）
+#   inst : seed 抽样（qemu-system），全量由 L3 的 inst qemu cell 承担
 #   idl  : check-idl（IDL + QEMU 两方基线；签名槽 + 退出码，`m17-idl-005`。全四方
 #          `--platforms qemu,gem5,chipyard` 由节点/收口调用，不在 L2 依赖 gem5/Verilator）
 #   arch : check-arch-smoke
 #   unit : check-unit（= check-lit + test-codegen + test-elf + ir-lli + picolibc fast）
 #   tset : check-tset-{libc,llvm,embench}-smoke
 #   linux: check-linux-k0（K0 收口：vmlinux + initramfs + 矩阵 + 启动契约 + 补丁集幂等；
-#         m14-infra-003）、check-linux-k1（K1 收口：Vast 端到端启动到 start_kernel 并在
-#         开时钟前 SYS_EXIT(0)；m14-linux-005）、check-linux-k2（K2 收口：异常通道 +
-#         时钟 + 屏蔽，并回归 K0/K1；m14-linux-009）与 check-linux-k5（K5 收口：用户态
-#         闭环 + clone/futex/时钟/信号/64 KiB ABI 代表例 + 反向断言 + §4a 退役；
-#         m14-linux-029）与 check-linux-k6（K6 收口：busybox sh + 代表命令
-#         （含 ps/mount/df）+ 退出码 + 镜像尺寸上限；m18-linux-003/m20-infra-011）。K3 收口随阶段整体退役（用户 2026-11-20 裁定）。
-#         只读产物 + 增量构建（秒级），不跑被测语义的全量套件）
-_locked-check-modules: check-inst-asm check-idl check-arch-smoke check-unit check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke check-linux-k0 check-linux-k1 check-linux-k2 check-linux-k5 check-linux-k6
+#         m14-infra-003；只读产物 + 增量构建，秒级）。K1/K2/K5/K6 端到端全量已在本件
+#         移入 L3（`l3_run.DEFAULT_MEMBERS` 的 linux 成员），不在 L2 预算内。
+# L2（m20-infra-012）= **四引擎路径**（qemu / gem5-SE / gem5-FS / chipyard）按 seed
+# 抽样（四条路径全部，无额外 scope smoke）。预算不够
+# 只压每路条数、不减路数；总量护栏 300 s（48 jobs，超时 rc≠0）。inst/arch 的 qemu
+# 全量在 L3（`check-arch` / `l3_run` 的 qemu 成员）承担，L2 这里只抽代表集。
+# 报告/seed 落 `<TESTS_ROOT>/l2/<UTC>/`（seed.json 可复现）。
+L2_SEED ?= 20261201
+L2_BUDGET_S ?= 300
+L2_SMOKE_TARGETS ?=
+_locked-check-modules:
+	@$(PYTHON) tools/testcases/l2_run.py --seed "$(L2_SEED)" \
+	  --budget-s $(L2_BUDGET_S) --jobs 12 \
+	  --smoke-targets "$(L2_SMOKE_TARGETS)" --report-dir "$(TESTS_ROOT)/l2/$$(date -u +%Y%m%dT%H%M%SZ)"
 	@echo "module checks (L2): PASS"
 
-# L3 = 全量（TESTCASES-076t；2026-10-27 用户裁定「一个检查只在一层」严格化；TESTCASES-082t 去 tset smoke）。
-#   inst       : **不在 L3 列**（L2 `check-inst-asm` 已是唯一 inst 执行门控；`check-inst`
-#               随 YAML 退役删除 ⇒ Process-07 §4「一个检查只在一层」）。Vast 的 ISA 执行
-#               覆盖明确放弃（用户 2026-11-14），由 spec + 三平台差分矩阵承担。
-#   arch 成员 : check-arch（与 check-arch-smoke 同一套检查；m16-testcases-007）
-#   unit 全量 : check-unit-full（= check-unit + check-lit-full）；`check-unit` 只在 L2 **直接**列出，
-#               此处经**前置依赖**间接跑到 ⇒ 符合 Process-07 §4「被上层前置依赖不算重复」
-#   tset      : **不直接列出**（L2 已有 smoke；tset full 只在回归运行 night-run）；
-#               `test-m6` 的 Embench E2E 是集成步骤，不算 tset smoke 重复
-#   fp 语义   : **无 L3 成员**——四类 FP 探针（rnd/minmax/fma/clmul）已全部退役
-#               （`m13-testcases-044` / `m15-testcases-008`），FP 由 `07-floating-point`
-#               的 `.S` 载体 + lit/e2e 承担
+# L3（m20-infra-012）= QEMU 全量 + gem5/chipyard 抽样 + unit/test-m6，扇出到 8 台。
+#   inst/arch : 由 `l3_run.py` 的 cell 承担——qemu-system **全量**（inst 每 `.S` 一镜像、
+#               arch `--level all`），gem5 FS {atomic,timing} / chipyard {Tiny,Vast}
+#               按 seed 抽样（缺省每型号 inst 20 / arch 8，不得为 0）；gem5-SE / qemu-user
+#               对裸机 corpus 结构性不适用（覆盖矩阵逐格写理由）。
+#   arch 全量 : `check-arch` 现在真的跑 `run_arch.py --level all`（不再是 smoke+echo）。
+#   unit 全量 : check-unit-full（= check-unit + check-lit-full）。
+#   tset      : test-m6 的 Embench E2E 属集成步骤（不算 tset smoke 重复）。
+#   分片      : 权重 LPT（核数×3/4，共 276 slots）+ **用例级分片**；节点失联/缺产物/
+#               例数不符 ⇒ rc≠0；报告 `coverage.tsv` 逐格对账；seed.json 可复现。
+#   触发口径  : 只在合并后 master 上跑（脏树 / HEAD≠master ⇒ 拒绝；`L3_ALLOW_NONMASTER=1`
+#               仅证据/自测）。
 #   整链      : test-m6（Embench E2E + ir-lli + 全量 lit；其 [1/3] 亦跑 check-lit-full）
-#   报告      : 由 l3_run.py **逐成员**跑上面列出的目标并按 `scope:suite` 记 rc（不写死条数），落
-#               `<TESTS_ROOT>/l3/<YYYYMMDDTHHMMSSZ>/`（manifest.tsv/meta.json/run.log，
-#               与回归运行同格式），由里程碑层 `check-l3-report` 消费（TESTCASES-083t）。
+#   报告      : 由 l3_run.py 逐 cell/成员跑并按 `scope:suite` 记 rc，落
+#               `<TESTS_ROOT>/l3/<YYYYMMDDTHHMMSSZ>/`（manifest.tsv/meta.json/run.log/
+#               coverage.tsv/seed.json），由里程碑层 `check-l3-report` 消费。
+L3_HOSTS ?=
+L3_SERIAL ?= 0
+L3_ALLOW_NONMASTER ?= 0
 _locked-check-full:
-	@$(PYTHON) tools/testcases/l3_run.py --root "$(TESTS_ROOT)"
+	@if [ "$(L3_SERIAL)" = "1" ]; then \
+	  $(PYTHON) tools/testcases/l3_run.py --serial --root "$(TESTS_ROOT)"; \
+	else \
+	  $(PYTHON) tools/testcases/l3_run.py --root "$(TESTS_ROOT)" \
+	    $(if $(L3_HOSTS),--hosts "$(L3_HOSTS)") \
+	    --budget-s 1800 $(if $(filter 1,$(L3_ALLOW_NONMASTER)),--allow-nonmaster); \
+	fi
 
 # Vector schema/inventory/coverage gate (TESTCASES-002t). Requires the M1
 # encoding table (contracts/opcodes.yaml) to exist.
@@ -1884,7 +1901,8 @@ _locked-check-unit-full: check-unit check-lit-full
 #   * `check-arch-smoke` = `tests/arch.yaml` 中 `level: smoke` 的条目，由
 #     `run_arch.py --level smoke --platforms qemu --cache-model off` **现场派生**
 #     （条数不写死），并**保留** 25 服务覆盖（`min_rom_probe_046t`）作为 smoke 一部分；
-#   * `check-arch` 与 `check-arch-smoke` **一致**：本目标只「依赖 smoke + echo」；
+#   * `check-arch` = **真全量** `run_arch.py --level all`（45 例现场派生；m20-infra-012
+#     取消旧的「依赖 smoke + echo」空壳）。smoke 仍可按需单独调，但不再代表 L3。
 #   * cfx4 PTW/TLB carrier（`ARCH_PTW_CARRIER`）**并入 smoke**，两目标同跑 15 条。
 # 旧 `ARCH_CFX_PROBES`（010 后 14 项、无 `tlb`）**不再被 check-arch 调用**；文件与变量
 # 保留，**待 cfx4 迁移任务处理**（m16-testcases-007）。
@@ -1964,11 +1982,28 @@ _locked-check-arch-smoke: install-host build-bootrom
 	  if [ $$rc -ne 0 ]; then echo "check-arch-smoke: FAIL (ptw_carrier_tlb rc=$$rc)"; exit $$rc; fi
 	@echo "check-arch-smoke: PASS (level=smoke representative set + 25-service + ptw/tlb carrier)"
 
-# L3：与 check-arch-smoke **同一代表集**（用户 2026-11-22 裁定）。
-# **结构约束**：本目标只有「依赖 check-arch-smoke + echo」两行，carrier 与探针都在
-# smoke 内跑；不得再遍历 `ARCH_CFX_PROBES`（m16-testcases-007）。
-_locked-check-arch: check-arch-smoke
-	@echo "check-arch: PASS (same checks as check-arch-smoke)"
+ARCH_FULL_WORK = $(TEST_ARTIFACTS_DIR)/arch/check-arch-full
+ARCH_FULL_LOG = .work/log/arch/check-arch.log
+# L3：**真全量** `tests/arch.yaml`（`--level all`，45 例现场派生；m20-infra-012
+# 取消旧的「依赖 smoke + echo」空壳）。QEMU 是 L3 的全量承载；gem5/chipyard 的
+# arch 抽样由 `l3_run.py` 的 cell 承担（不在这里重复跑）。
+_locked-check-arch: install-host build-bootrom
+	@test -f $(ARCH_DRIVER) || { echo "check-arch: ERROR: $(ARCH_DRIVER) not found"; exit 1; }
+	@test -f $(ARCH_INDEX) || { echo "check-arch: ERROR: $(ARCH_INDEX) not found"; exit 1; }
+	@test -x $(QEMU_BIN) || { echo "check-arch: ERROR: $(QEMU_BIN) not found"; exit 1; }
+	@mkdir -p .work/log/arch
+	@rm -rf $(ARCH_FULL_WORK)
+	@rc=0; for m in hmon smon umon; do \
+	  echo "check-arch: mode=$$m run_arch.py --level all"; \
+	  DADAO_TEST_PROFILE=vast $(PYTHON) $(ARCH_DRIVER) --level all --mode $$m --platforms qemu --cache-model off \
+	    --qemu $(QEMU_BIN) --llvm-mc $(LLVM_MC_BIN) --llvm-objcopy $(LLVM_OBJCOPY_BIN) \
+	    --bootrom $(STEP5_BOOTROM_DIR)/bootrom_step5.bin --work-dir $(ARCH_FULL_WORK)/$$m \
+	    > .work/log/arch/check-arch-$$m.log 2>&1 || rc=$$?; \
+	  tail -n 6 .work/log/arch/check-arch-$$m.log; \
+	done; \
+	$(PYTHON) tools/testcases/check_arch_union.py "$(ARCH_FULL_WORK)" "$(ARCH_INDEX)" || rc=1; \
+	if [ "$$rc" -ne 0 ]; then echo "check-arch: FAIL (rc=$$rc; union coverage or a case was red)"; exit $$rc; fi; \
+	echo "check-arch: PASS (level=all full corpus, modes union)"
 
 # M6 end-to-end gate (INTEG-025t).  Three components, all fail-closed:
 #   1. value-level differential: the same LLVM IR runs on the host `lli` (X86)

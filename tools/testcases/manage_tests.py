@@ -60,6 +60,8 @@ SCOPE_MAP: dict[str, list[str]] = {
         "m6-embench", "libc-argv-static", "libc-argv-dynamic", "tset",
     ],
     "night": ["night"],
+    # L2 报告/seed（m20-infra-012）：与 night/L3 同为只读汇总报告。
+    "l2": ["l2"],
     # L3 报告（TESTCASES-083t）：与 night 同为只读汇总报告，不可逐字节复现。
     "l3": ["l3"],
 }

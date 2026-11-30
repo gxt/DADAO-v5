@@ -1,0 +1,96 @@
+# tests/data/cost-model.yaml -- S1 measured single-case cost table + applicability
+#
+# Produced/refreshed by `tools/testcases/s1_measure.py` from live runs.  The
+# numbers below are the medians recorded by `m20-infra-014` (2026-11-30,
+# tao-clab, 48 jobs, inst corpus 274 images / arch corpus 45 cases); the
+# provenance block is rewritten by the measurement driver, never hand-edited.
+#
+# `per_case_s` keys: <corpus>.<engine>.<variant>.  `null` means the
+# combination is structurally inapplicable (see `applicability` for the
+# reason and the spec/driver evidence).  Time is wall seconds per case on the
+# main machine; L3 scales by the weighted-LPT host weight.
+schema: cost-model/1
+provenance:
+  source: m20-infra-014
+  measured_on: tao-clab
+  jobs: 48
+  date: 2026-11-30
+  note: >-
+    medians from the full inst/arch sweep; engine ratio gem5/qemu ~1.35 (inst)
+    and ~2.1 (arch), chipyard Tiny ~3.4x gem5 and Vast ~80x gem5 on arch.
+
+per_case_s:
+  inst:
+    qemu: {system: 8.2, user: null}
+    gem5: {fs-atomic: 11.2, fs-timing: 11.1, se-atomic: null, se-timing: null}
+    chipyard: {tiny: 28.1, vast: null}
+  arch:
+    qemu: {system: 0.43, user: null}
+    gem5: {fs-atomic: 0.9, fs-timing: 1.0, se-atomic: null, se-timing: null}
+    chipyard: {tiny: null, vast: 72.5}
+
+# Coverage grid: one row per (corpus, engine, variant).  `applies: false`
+# rows must carry a structural reason plus `basis`; "too slow" is not a
+# reason (the sampling budget handles speed).
+applicability:
+  - {corpus: inst, engine: qemu, variant: system, applies: true,
+     reason: "bare-metal FS image (fixed entry, bootrom) runs on qemu-system"}
+  - {corpus: inst, engine: qemu, variant: user, applies: false,
+     reason: "tests/inst images are bare-metal (no PT_INTERP/syscalls); user mode is a different corpus",
+     basis: "tools/testcases/check_tests_index.py: inst machine=system, user/hw reserved"}
+  - {corpus: inst, engine: gem5, variant: fs-atomic, applies: true,
+     reason: "gem5 FS configs/dadao/fs.py with --cpu-type atomic"}
+  - {corpus: inst, engine: gem5, variant: fs-timing, applies: true,
+     reason: "gem5 FS configs/dadao/fs.py with --cpu-type timing"}
+  - {corpus: inst, engine: gem5, variant: se-atomic, applies: false,
+     reason: "inst image needs FS bootrom; gem5 SE loads a user ELF (ET_EXEC, no fixed FS entry)",
+     basis: "tests/ee-tiny/run_inst_tiny.py uses gem5 FS; tools/testcases/lib/gem5_se_engine.py is user-mode"}
+  - {corpus: inst, engine: gem5, variant: se-timing, applies: false,
+     reason: "same as se-atomic: no FS carrier in SE", basis: "tools/testcases/lib/gem5_se_engine.py"}
+  - {corpus: inst, engine: chipyard, variant: tiny, applies: true,
+     reason: "WumingTinyConfig has the inst corpus load geometry"}
+  - {corpus: inst, engine: chipyard, variant: vast, applies: false,
+     reason: "Vast harness rejects the image at +loadmem (e_entry is not a fixed entry of this machine)",
+     basis: "m20-infra-014 measured; tests/arch corpus is Vast-only"}
+  - {corpus: arch, engine: qemu, variant: system, applies: true,
+     reason: "arch cases are machine=vast / platforms=system; qemu-system kaiwu-vast"}
+  - {corpus: arch, engine: qemu, variant: user, applies: false,
+     reason: "arch cases are bare-metal Vast images; user mode is not a carrier",
+     basis: "tests/arch.yaml: platforms=[system]"}
+  - {corpus: arch, engine: gem5, variant: fs-atomic, applies: true,
+     reason: "gem5 FS driver carrier via qemu_gem5_shim (m16-testcases-010)"}
+  - {corpus: arch, engine: gem5, variant: fs-timing, applies: true,
+     reason: "same carrier, --cpu-type timing"}
+  - {corpus: arch, engine: gem5, variant: se-atomic, applies: false,
+     reason: "arch cases are FS images; no SE carrier", basis: "tests/arch/common/platform.py"}
+  - {corpus: arch, engine: gem5, variant: se-timing, applies: false,
+     reason: "same as se-atomic", basis: "tests/arch/common/platform.py"}
+  - {corpus: arch, engine: chipyard, variant: tiny, applies: false,
+     reason: "Tiny harness rejects the arch image at +loadmem (fixed-entry geometry mismatch)",
+     basis: "m20-infra-014 measured; tests/inst corpus is Tiny-only"}
+  - {corpus: arch, engine: chipyard, variant: vast, applies: true,
+     reason: "WumingVastConfig is the arch corpus carrier"}
+
+exclusion:
+  threshold_s: 120
+  basis: >-
+    a single case above this wall is dropped from seeded L2/L3 samples so one
+    pathological input cannot blow the 300 s / 1800 s guards; derived from the
+    measurement driver's per-case `wall_s`, never a hand-written id list.
+
+quotas:
+  l2:
+    # arch 的 L2 抽样池 = `tests/arch.yaml` 的 `level: smoke`（历史代表集）；
+    # 全量/known-red 的 full 条目属 L3，不因「太慢」排除。
+    qemu: {inst: 20, arch: 8}
+    gem5-se: {llvm-ts: 2}
+    gem5-fs: {inst: 8, arch: 2}   # arch driver: 1 atomic + 1 timing (rotation)
+    chipyard: {inst: 4, arch: 1}  # arch Vast driver sample (never 0)
+
+  l3:
+    gem5: {inst: 20, arch: 8}
+    chipyard: {inst: 20, arch: 8}
+
+budget:
+  l2_s: 300
+  l3_s: 1800

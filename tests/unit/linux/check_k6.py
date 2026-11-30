@@ -83,6 +83,7 @@ LOG_DIR = SCRATCH / "log"
 
 PROCESS_07 = _REPO / "docs" / "Process-07-门控分层规范.md"
 MAKEFILE = _REPO / "Makefile"
+L3_RUN = _REPO / "tools" / "testcases" / "l3_run.py"
 SOURCE = linux_paths.linux_source_dir()
 BUILD = linux_paths.linux_build_dir()
 VMLINUX = BUILD / "vmlinux"
@@ -933,13 +934,18 @@ def judge_r(rep: Report, run: dict) -> None:
               "check-linux-k6" in phony)
     rep.check(g, "Makefile：check-linux-k6 入 GATE_LOCKED_TARGETS", True,
               "check-linux-k6" in locked_text)
-    rep.check(g, "Makefile：check-linux-k6 入 L2 _locked-check-modules", True,
+    l3_text = L3_RUN.read_text(encoding="utf-8")
+    rep.check(g, "L3 DEFAULT_MEMBERS 含 linux:k6", True,
+              '("linux", "k6"' in l3_text)
+    rep.check(g, "check-linux-k6 不在 L2 _locked-check-modules", False,
               bool(l2) and "check-linux-k6" in l2[0])
     rep.check(g, "Makefile：help 有 check-linux-k6 行", True,
               "make check-linux-k6" in help_text)
     doc_rows = [line for line in doc.splitlines()
                 if line.startswith("| `make check-linux-k6`")]
-    rep.check(g, "Process-07 目标-层表有 check-linux-k6（L2）", True,
+    rep.check(g, "Process-07 目标-层表有 check-linux-k6（L3）", True,
+              bool(doc_rows) and "**L3**" in doc_rows[0])
+    rep.check(g, "Process-07 K6 行不再标 L2", False,
               bool(doc_rows) and "**L2**" in doc_rows[0])
     rep.check(g, "Process-07 K6 行列出任务点名的每条代表命令", [],
               [name for name in REQUIRED_COMMANDS

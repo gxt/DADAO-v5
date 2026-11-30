@@ -720,6 +720,11 @@ def default_reader_paths() -> list[str]:
         ".work/build/qemu/qemu-system-dadao",
         ".work/source/gem5/build/DADAO/gem5.opt",
         ".work/source/chipyard/sims/verilator/simulator-chipyard.harness-WumingTinyConfig",
+        # m20-infra-012: L2/L3 now consume both chipyard configs and the fixed
+        # bootroms, so a rebuild of either must block/flag a running reader.
+        ".work/source/chipyard/sims/verilator/simulator-chipyard.harness-WumingVastConfig",
+        ".dadao/tests/bootrom/tiny/bootrom_tiny.bin",
+        ".dadao/tests/bootrom/step5/bootrom_step5.bin",
     ]
     return [str(_REPO / r) for r in rel]
 
