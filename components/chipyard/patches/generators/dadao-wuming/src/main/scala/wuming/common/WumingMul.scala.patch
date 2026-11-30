@@ -1,0 +1,178 @@
+diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingMul.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMul.scala
+new file mode 100644
+index 0000000..3137265
+--- /dev/null
++++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMul.scala
+@@ -0,0 +1,172 @@
++// See LICENSE for license details.
++//
++// DADAO "wuming" pipelined integer multiplier (`m19-chipyard-014`).
++//
++// `m19-chipyard-012` left the 64x64 -> 128 product of `mul.uo`/`mul.so` (and
++// the truncated 64x64 of `mul.uw/sw/ut/st/ub/sb`) on the single-cycle register
++// -file write cone: `qBeat_5_reg[0] -> rf/ra_28_reg[59]` was 30.751 ns over 51
++// levels at 100 MHz, and the ALU's four cascaded `DSP48E1` (a `*` on 64-bit
++// values) sat in the middle of it.  This unit moves the whole product off that
++// path: a fixed-latency pipeline whose last stage is a register, so the
++// instruction retires through the same write port as the FP pipelines.
++//
++// The structure is chosen for the 25x18 `DSP48E1` of the target part
++// (XC7K325T-2): both operands are split into four 16-bit limbs, so every
++// partial product is a 16x16 unsigned multiply that fits **one** DSP with its
++// input and output registers inside it, and no stage has more than one wide
++// addition:
++//
++//   S1  c_ij = a_i * b_j                        (16 partial products, 16 DSPs)
++//   S2  col_k = sum of the c_ij with i + j = k  (32..35-bit adds)
++//   S3  Xa = col0 + (col1 << 16), Xb = col2 + (col3 << 16),
++//       Ya = col4 + (col5 << 16), Yb = Ya + (col6 << 32),
++//       corr = signed correction of the high half (see below)
++//   S4  X = Xa + (Xb << 32), Yc = Yb - corr
++//   S5  lo = X[63:0], hi = (X >> 64) + Yc, plus the narrow-form extension
++//
++// With `col_k` at bit offset 16k the full 128-bit product is
++// `X + (Y << 64)` where `Y = col4 + col5<<16 + col6<<32`; `X` alone decides the
++// low half, and only its top bits (X[84:64]) reach the high half, so the two
++// halves are separate carries.
++//
++// Signed form: with `a_u`/`b_u` the raw 64-bit patterns and `s_a`/`s_b` the
++// two's-complement sign bits, `a_u*b_u = a*b + s_a*2^64*b + s_b*2^64*a`
++// (mod 2^128), so the signed high half is the unsigned one minus `b` and/or `a`
++// — one 64-bit subtraction folded into S4 (`corr`), no signed multiplier.
++//
++// Narrow forms (`mul.ub/sb`, `mul.uw/sw`, `mul.ut/st`): the operands are the
++// zero/sign-extended low `8 << opWidth` bits, the result is the low 64 bits of
++// the product masked to the width and sign/zero-extended to all 64 bits — the
++// same rule as `WumingALU.extVal`, applied in S5.  Multiplication modulo 2^64 is
++// a ring homomorphism, so the sign-extended operands give the same low 64 bits
++// as the true signed product.
++//
++// `Latency` is a register count: the consumer starts the unit in its `EXEC`
++// cycle and samples `lo`/`hi` in the `done` cycle, so an instruction costs
++// `Latency + 1` cycles (`m19-chipyard-014` measured 6 for every form).
++// `clmul.o` is *not* handled here: it is a GF(2) XOR tree (`WumingALU`), already
++// two cycles behind `sSlow`, and the routed report shows no DSP in its cone.
++
++package wuming.common
++
++import chisel3._
++import chisel3.util._
++
++class WumingMul extends Module {
++  val io = IO(new Bundle {
++    val start   = Input(Bool())
++    val wide    = Input(Bool())    // 128-bit result (`mul.uo`/`mul.so`)
++    val signed  = Input(Bool())
++    val opWidth = Input(UInt(2.W)) // 0 = byte, 1 = wyde, 2 = tetra, 3 = octa
++    val a       = Input(UInt(64.W))
++    val b       = Input(UInt(64.W))
++    val lo      = Output(UInt(64.W))
++    val hi      = Output(UInt(64.W))
++    val done    = Output(Bool())
++  })
++
++  /** Register boundaries between `start` and `done` (`mul.*` = Latency + 1). */
++  val Latency = 5
++
++  val allOnes = "hffffffffffffffff".U(64.W)
++  val widthMask = MuxLookup(io.opWidth, allOnes)(Seq(
++    0.U -> "h00000000000000ff".U(64.W),
++    1.U -> "h000000000000ffff".U(64.W),
++    2.U -> "h00000000ffffffff".U(64.W)))
++
++  // Operand shaping (`spec/SimRISC-08/09/10`): narrow forms take the low
++  // `8 << opWidth` bits, zero- or sign-extended to 64; the octa form is the
++  // register itself (mask and sign bit are the full width).
++  def extVal(x: UInt): UInt = {
++    val signBit = MuxLookup(io.opWidth, x(63))(Seq(
++      0.U -> x(7), 1.U -> x(15), 2.U -> x(31)))
++    (x & widthMask) | Mux(io.signed && signBit, ~widthMask, 0.U(64.W))
++  }
++  val aIn = extVal(io.a)
++  val bIn = extVal(io.b)
++
++  // ---- pipeline valid bits ------------------------------------------------
++  val v1 = RegNext(io.start, false.B)
++  val v2 = RegNext(v1, false.B)
++  val v3 = RegNext(v2, false.B)
++  val v4 = RegNext(v3, false.B)
++  val v5 = RegNext(v4, false.B)
++
++  // ---- S1: partial products ----------------------------------------------
++  // 16x16 unsigned: one `DSP48E1` each on the target part (25x18 multiplier),
++  // with the stage registers packed into the DSP's own input/output registers.
++  val a0 = aIn(15, 0);  val a1 = aIn(31, 16)
++  val a2 = aIn(47, 32); val a3 = aIn(63, 48)
++  val b0 = bIn(15, 0);  val b1 = bIn(31, 16)
++  val b2 = bIn(47, 32); val b3 = bIn(63, 48)
++
++  val c00 = RegEnable(a0 * b0, io.start)
++  val c01 = RegEnable(a0 * b1, io.start)
++  val c02 = RegEnable(a0 * b2, io.start)
++  val c03 = RegEnable(a0 * b3, io.start)
++  val c10 = RegEnable(a1 * b0, io.start)
++  val c11 = RegEnable(a1 * b1, io.start)
++  val c12 = RegEnable(a1 * b2, io.start)
++  val c13 = RegEnable(a1 * b3, io.start)
++  val c20 = RegEnable(a2 * b0, io.start)
++  val c21 = RegEnable(a2 * b1, io.start)
++  val c22 = RegEnable(a2 * b2, io.start)
++  val c23 = RegEnable(a2 * b3, io.start)
++  val c30 = RegEnable(a3 * b0, io.start)
++  val c31 = RegEnable(a3 * b1, io.start)
++  val c32 = RegEnable(a3 * b2, io.start)
++  val c33 = RegEnable(a3 * b3, io.start)
++
++  // The signed correction needs the (shaped) operands and their sign bits at
++  // the stage where it is subtracted, so they travel with the products.
++  val a1r = RegEnable(aIn, io.start)
++  val b1r = RegEnable(bIn, io.start)
++  val signed1 = RegEnable(io.signed, io.start)
++  val wide1 = RegEnable(io.wide, io.start)
++  val mask1 = RegEnable(widthMask, io.start)
++
++  // ---- S2: column sums (same 16-bit offset, so plain adds) ----------------
++  // `+&`: a column with more than one partial product needs the extra bit
++  // (a plain `+` would keep the 32-bit width and drop the carry).
++  val col0 = RegEnable(c00, v1)
++  val col1 = RegEnable(c01 +& c10, v1)
++  val col2 = RegEnable((c02 +& c11) +& c20, v1)
++  val col3 = RegEnable((c03 +& c12) +& (c21 +& c30), v1)
++  val col4 = RegEnable((c13 +& c22) +& c31, v1)
++  val col5 = RegEnable(c23 +& c32, v1)
++  val col6 = RegEnable(c33, v1)
++
++  // ---- S3: the two 96-bit halves and the signed correction ----------------
++  val xa = RegEnable(col0 +& (col1 << 16), v2)
++  val xb = RegEnable(col2 +& (col3 << 16), v2)
++  // Y = col4 + col5<<16 + col6<<32 (the columns at bit offset 64 and above).
++  // Two chained adds are still inside the stage budget; splitting Y over two
++  // stages would cost a register boundary for one 50-bit add.
++  val yComb = RegEnable((col4 +& (col5 << 16)) +& (col6 << 32), v2)
++  // hi = hi_unsigned - (a < 0 ? b : 0) - (b < 0 ? a : 0), modulo 2^64
++  val corr = RegEnable(
++    Mux(signed1 && a1r(63), b1r, 0.U(64.W)) +
++      Mux(signed1 && b1r(63), a1r, 0.U(64.W)), v2)
++  val wide2 = RegEnable(wide1, v2)
++  val signed2 = RegEnable(signed1, v2)
++  val mask2 = RegEnable(mask1, v2)
++
++  // ---- S4: whole product, halves separated by the carry position ---------
++  val x = RegEnable(xa +& (xb << 32), v3)
++  val yc = RegEnable(yComb - corr, v3)
++  val wide3 = RegEnable(wide2, v3)
++  val signed3 = RegEnable(signed2, v3)
++  val mask3 = RegEnable(mask2, v3)
++
++  // ---- S5: narrow extension, high half, output registers -----------------
++  val loRaw = x(63, 0)
++  val hiSum = (x >> 64) +& yc
++  val signSel = (loRaw & (mask3 ^ (mask3 >> 1))) =/= 0.U(64.W)
++  val loExt = Mux(signed3,
++    (loRaw & mask3) | Mux(signSel, ~mask3, 0.U(64.W)),
++    loRaw & mask3)
++
++  io.lo := RegEnable(Mux(wide3, loRaw, loExt), v4)
++  io.hi := RegEnable(Mux(wide3, hiSum(63, 0), 0.U(64.W)), v4)
++  io.done := v5
++}

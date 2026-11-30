@@ -1,22 +1,24 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala
 new file mode 100644
-index 0000000..d7b4ca6
+index 0000000..cd527fa
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala
-@@ -0,0 +1,261 @@
+@@ -0,0 +1,258 @@
 +// See LICENSE for license details.
 +//
 +// DADAO integer ALU (m12-chipyard-005, extended by m12-chipyard-010).
 +//
 +// Combinational, one operation per instruction (except `div.*`/`rem.*`, which
-+// run in the iterative `WumingDiv` unit since m19-chipyard-005).  Semantics are
++// run in the iterative `WumingDiv` unit since m19-chipyard-005, and `mul.*`,
++// which run in the pipelined `WumingMul` unit since m19-chipyard-014).  Semantics are
 +// taken from spec/SimRISC-04 (64-bit data operations), spec/SimRISC-05 (64-bit
 +// address operations), spec/SimRISC-08/09/10 (32/16/8-bit data operations) and
 +// spec/SimRISC-12 §3 (bit scan / bit count); nothing is borrowed from RISC-V:
 +//
 +//   * arithmetic on the `rrrr` dual-destination forms produces a full 128-bit
 +//     result: `hi` is the carry/borrow (unsigned variants) or the high 64 bits
-+//     (signed variants); `lo` is the low 64 bits.
++//     (signed variants); `lo` is the low 64 bits.  (`mul.uo`/`mul.so` form
++//     their product in `WumingMul`, m19-chipyard-014; the rules are the same.)
 +//   * narrow (byte/wyde/tetra) results are written with the value semantics of
 +//     the manual: zero/sign extension of the narrow result to all 64 bits.
 +//   * div/rem use the spec's fixed values for divide-by-zero and for the
@@ -128,9 +130,11 @@ index 0000000..d7b4ca6
 +  val addS  = (a128s + b128s)(127, 0).asUInt
 +  val subS  = (a128s - b128s)(127, 0).asUInt
 +
-+  // ---- 128-bit multiply (rrrr) -----------------------------------------
-+  val mulU128 = (io.a * io.b)(127, 0)
-+  val mulS128 = (io.a.asSInt * io.b.asSInt)(127, 0).asUInt
++  // ---- 128-bit multiply and narrow multiply -----------------------------
++  // `m19-chipyard-014`: the products are NOT here any more.  `mul.uo`/`mul.so`
++  // and the narrow `mul.{u,s}{w,t,b}` run in the pipelined `WumingMul` unit
++  // (the ALU's 64x64 `*` was the 30.751 ns register-file write cone of
++  // `m19-chipyard-012`: four cascaded `DSP48E1` on one combinational path).
 +
 +  // ---- carry-less multiply (clmul.o) -----------------------------------
 +  // sum over i of (b[i] ? a << i : 0) with XOR between the terms: bit i of b
@@ -139,10 +143,6 @@ index 0000000..d7b4ca6
 +  val clmul = (0 until 64).map { i =>
 +    Mux(io.b(i), (io.a.pad(128) << i)(127, 0), 0.U(128.W))
 +  }.reduce(_ ^ _)
-+
-+  // ---- narrow multiply --------------------------------------------------
-+  val mulU = extVal((aU * bU)(63, 0), false.B)
-+  val mulS = extVal((aS * bS)(63, 0).asUInt, true.B)
 +
 +  // ---- divide / remainder ----------------------------------------------
 +  // `div.*`/`rem.*` are NOT combinational here (m19-chipyard-005): the
@@ -226,13 +226,10 @@ index 0000000..d7b4ca6
 +    // the 128-bit wrap (spec/SimRISC-04 §1.1).
 +    is(WumingAluOp.SUB128_U) { hi := Mux(io.a < io.b, 1.U(64.W), 0.U(64.W)); lo := subU(63, 0) }
 +    is(WumingAluOp.SUB128_S) { hi := subS(127, 64); lo := subS(63, 0) }
-+    is(WumingAluOp.MUL128_U) { hi := mulU128(127, 64); lo := mulU128(63, 0) }
-+    is(WumingAluOp.MUL128_S) { hi := mulS128(127, 64); lo := mulS128(63, 0) }
 +    is(WumingAluOp.CLMUL128) { hi := clmul(127, 64); lo := clmul(63, 0) }
-+    is(WumingAluOp.MUL_U) { lo := mulU }
-+    is(WumingAluOp.MUL_S) { lo := mulS }
-+    // DIV_U/DIV_S/REM_U/REM_S are produced by `WumingDiv` (m19-chipyard-005);
-+    // the ALU leaves `lo` at its default 0 for them.
++    // MUL128_U/MUL128_S/MUL_U/MUL_S are produced by `WumingMul`
++    // (m19-chipyard-014); DIV_U/DIV_S/REM_U/REM_S by `WumingDiv`
++    // (m19-chipyard-005).  The ALU leaves `lo`/`hi` at their default 0.
 +    is(WumingAluOp.AND)   { lo := io.a & io.b }
 +    is(WumingAluOp.OR)    { lo := io.a | io.b }
 +    is(WumingAluOp.XOR)   { lo := io.a ^ io.b }

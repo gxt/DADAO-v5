@@ -1,0 +1,37 @@
+{
+ "cost": {
+  "mul.sb": 6,
+  "mul.so": 6,
+  "mul.st": 6,
+  "mul.sw": 6,
+  "mul.ub": 6,
+  "mul.uo": 6,
+  "mul.ut": 6,
+  "mul.uw": 6
+ },
+ "exit": {
+  "mul.sb": 7006,
+  "mul.so": 7006,
+  "mul.st": 7006,
+  "mul.sw": 7006,
+  "mul.ub": 7006,
+  "mul.uo": 7006,
+  "mul.ut": 7006,
+  "mul.uw": 7006,
+  "ref": 7006
+ },
+ "latency": 5,
+ "prechange": {
+  "mul.sb": 1,
+  "mul.so": 1,
+  "mul.st": 1,
+  "mul.sw": 1,
+  "mul.ub": 1,
+  "mul.uo": 1,
+  "mul.ut": 1,
+  "mul.uw": 1,
+  "ref": 1
+ },
+ "reps": 16,
+ "sim_md5": "d491ace2e0f55c055e9ecc47879b6b0b"
+}

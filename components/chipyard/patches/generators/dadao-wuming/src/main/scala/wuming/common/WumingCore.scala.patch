@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..85fe81e
+index 0000000..c2db37b
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,2630 @@
+@@ -0,0 +1,2711 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -135,6 +135,15 @@ index 0000000..85fe81e
 +// m19-chipyard-008 cuts the FP add/sub and multiply cones the same way
 +// (`WumingFpAdd`/`WumingFpMul`) and adds `sFpAdd`/`sFpMul` (19 states -> 21);
 +// both wait states are atomic for the same reason.
++//
++// m19-chipyard-014 moves the integer product off the single-cycle register-file
++// write cone (`m19-chipyard-012`: the 64x64 `*` in `WumingALU` was the
++// 30.751 ns / 51-level `qBeat -> rf` path, four cascaded `DSP48E1`).  `EXEC`
++// starts the fixed-latency `WumingMul` pipeline and the core waits in the new
++// `sMul` state (21 states -> 22) for `done`, which is the write-back cycle of
++// both halves (`mul.uo`/`mul.so`) or of the narrowed low half.  Every
++// width/sign form costs `WumingMul.Latency + 1` cycles, and `sMul` samples no
++// asynchronous source, so the instruction is atomic like `sDiv`/`sFma`.
 +
 +package wuming.common
 +
@@ -404,6 +413,10 @@ index 0000000..85fe81e
 +      (ha >= 33.U && ha <= 60.U)
 +
 +  val sIdle :: sFreq :: sFwait :: sExec :: sTrap :: sSemi :: sExc :: sMreq :: sMwait :: sSlow :: sCopy :: sCls :: sFpSlow :: sXlate :: sFault :: sHalt :: sSwym :: sDiv :: sFma :: sFpAdd :: sFpMul :: sFpCvt :: Nil = Enum(22)
++  // `m19-chipyard-014`: the integer-multiply wait state.  A `::` pattern stops
++  // at 22 alternatives (scalac), so the 23rd state is declared on its own; the
++  // literal is 5 bits wide like the ones `Enum(22)` returned.
++  val sMul = 22.U(5.W)
 +  val state = RegInit(sIdle)
 +
 +  // `swym N` multi-cycle wait (`m19-chipyard-003`, spec/SimRISC-12 §2):
@@ -656,6 +669,35 @@ index 0000000..85fe81e
 +  val fpmW0Idx = RegInit(0.U(6.W))
 +  val fpmW0Bank = RegInit(WumingBank.RF)
 +  val fpmW0Ft = RegInit(false.B)
++
++  // ---- pipelined integer multiply (m19-chipyard-014) ----------------------
++  // `mul.*` no longer runs in the ALU: the same shape as the FP pipelines, a
++  // fixed-latency unit started in `EXEC` and written back in its `done` cycle.
++  // The four forms share the pipeline (one `Latency` for every width/sign), and
++  // `sMul` samples no asynchronous source, so the instruction is atomic like
++  // `sDiv`/`sFma`.
++  val imul = Module(new WumingMul)
++  val imulWide = d.aluOp === WumingAluOp.MUL128_U ||
++    d.aluOp === WumingAluOp.MUL128_S
++  val imulSigned = d.aluOp === WumingAluOp.MUL128_S ||
++    d.aluOp === WumingAluOp.MUL_S
++  val imulOp = imulWide || d.aluOp === WumingAluOp.MUL_U ||
++    d.aluOp === WumingAluOp.MUL_S
++  imul.io.start := state === sExec && queueHit && imulOp &&
++    !(d.ill || d.undi) && !cfxFault && !gewu.io.intr.valid
++  imul.io.wide := imulWide
++  imul.io.signed := imulSigned
++  imul.io.opWidth := d.opWidth
++  imul.io.a := srcA
++  imul.io.b := Mux(d.useImmB, d.imm, srcB)
++
++  val mulW0Idx = RegInit(0.U(6.W))
++  val mulW0Bank = RegInit(WumingBank.RD)
++  val mulW0Ft = RegInit(false.B)
++  val mulW0Sel = RegInit(0.U(1.W))
++  val mulW1En = RegInit(false.B)
++  val mulW1Idx = RegInit(0.U(6.W))
++  val mulW1Bank = RegInit(WumingBank.RD)
 +
 +  // Every arithmetic lane that left the combinational wrapper takes the
 +  // multi-cycle path; the wrapper only serves min/max/compare now.
@@ -1173,7 +1215,7 @@ index 0000000..85fe81e
 +
 +  val execW0 = state === sExec && !execFault && !cfxFault && !aluIsSlow && !divIsSlow &&
 +    d.w0En && !rasExecFault && !retDeferred && !d.isSc && !d.isCopy && csTaken &&
-+    !d.isFpSlow && !fpPipeOp && !cvtOp && !asyncTake
++    !d.isFpSlow && !fpPipeOp && !cvtOp && !imulOp && !asyncTake
 +  val slowW0 = state === sSlow && slowW0En
 +  val divW0  = state === sDiv && div.io.done
 +  val semiW0 = state === sSemi && io.semi.resp.valid
@@ -1183,6 +1225,10 @@ index 0000000..85fe81e
 +  val fmaW0 = state === sFma && fma.io.done
 +  val fpaW0 = state === sFpAdd && fpa.io.done
 +  val fpmW0 = state === sFpMul && fpm.io.done
++  // The pipelined integer multiply writes both halves (`mul.uo`/`mul.so`) or
++  // the narrowed low half in its `done` cycle (m19-chipyard-014).
++  val mulW0 = state === sMul && imul.io.done
++  val mulW1 = mulW0 && mulW1En
 +  // `m19-chipyard-012`: the conversion family's last pipeline cycle.
 +  val cvtW0 = cvtLast
 +
@@ -1193,7 +1239,7 @@ index 0000000..85fe81e
 +
 +  rf.io.w0En := execW0 || slowW0 || divW0 || memElemWrite || semiW0 || rasRetW0 ||
 +    w0Copy || w0Cls || fpSlowW0 || fmaW0 || fpaW0 || fpmW0 || cvtW0 ||
-+    scFailExec || scStoreDone
++    mulW0 || scFailExec || scStoreDone
 +  // Write-back selection.  The block loops (`sCopy`, `sCls`) and the memory /
 +  // semihosting / reservation paths take priority over the decoder's w0 fields.
 +  val w0SelData = Mux(d.w0Sel === 1.U, alu.io.hi, alu.io.lo)
@@ -1204,22 +1250,24 @@ index 0000000..85fe81e
 +        Mux(rasRetW0, retRdIdx,
 +          Mux(memElemWrite, (memStart + memElem)(5, 0),
 +            Mux(semiW0, semiRetReg,
-+              Mux(divW0, divW0Idx,
-+                Mux(fmaW0, fmaW0Idx,
-+                  Mux(fpaW0, fpaW0Idx,
-+                    Mux(fpmW0, fpmW0Idx,
-+                      Mux(slowW0, slowW0Idx, d.w0Idx)))))))))))
++              Mux(mulW0, mulW0Idx,
++                Mux(divW0, divW0Idx,
++                  Mux(fmaW0, fmaW0Idx,
++                    Mux(fpaW0, fpaW0Idx,
++                      Mux(fpmW0, fpmW0Idx,
++                        Mux(slowW0, slowW0Idx, d.w0Idx))))))))))))
 +  rf.io.w0Bank := Mux(w0Cls, WumingBank.RD,
 +    Mux(w0Copy, copyDstBankL,
 +      Mux(scFailExec || scStoreDone, WumingBank.RD,
 +        Mux(rasRetW0, WumingBank.RD,
 +          Mux(memElemWrite, memBank,
 +            Mux(semiW0, WumingBank.RD,
-+              Mux(divW0, divW0Bank,
-+                Mux(fmaW0, fmaW0Bank,
-+                  Mux(fpaW0, fpaW0Bank,
-+                    Mux(fpmW0, fpmW0Bank,
-+                      Mux(slowW0, slowW0Bank, d.w0Bank)))))))))))
++              Mux(mulW0, mulW0Bank,
++                Mux(divW0, divW0Bank,
++                  Mux(fmaW0, fmaW0Bank,
++                    Mux(fpaW0, fpaW0Bank,
++                      Mux(fpmW0, fpmW0Bank,
++                        Mux(slowW0, slowW0Bank, d.w0Bank))))))))))))
 +  rf.io.w0Data := Mux(w0Cls, fpClassify.io.out.pad(64),
 +    Mux(w0Copy, rf.io.r0Data,
 +      Mux(scFailExec, 1.U(64.W),              // reservation miss
@@ -1235,24 +1283,29 @@ index 0000000..85fe81e
 +                          Mux(d.isFpArith && !fpPipeOp, fpArith.io.out,
 +                            Mux(d.isFpRnd || d.isFpSclb, fpMisc.io.out,
 +                              Mux(fpSlowW0, fpSlow.io.out,
-+                                Mux(divW0, div.io.result,
-+                                  Mux(d.isCs, csData,
-+                                    w0LoopData)))))))))))))))))
++                                Mux(mulW0, Mux(mulW0Sel === 1.U, imul.io.hi, imul.io.lo),
++                                  Mux(divW0, div.io.result,
++                                    Mux(d.isCs, csData,
++                                      w0LoopData))))))))))))))))))
 +
 +  // m13-chipyard-001: an ft result only writes the destination's low 32 bits
 +  // (spec/SimRISC-07 §1.3, `ld.t`/`ldm.t` per SimRISC-01 §4).  The decoder
 +  // marks every such write (`w0Ft`); the register file keeps `[63:32]` and,
 +  // on rf0, leaves the rounding mode alone.
-+  rf.io.w0Ft := Mux(divW0, divW0Ft,
-+    Mux(fmaW0, fmaW0Ft,
-+      Mux(fpaW0, fpaW0Ft, Mux(fpmW0, fpmW0Ft, d.w0Ft))))
++  rf.io.w0Ft := Mux(mulW0, mulW0Ft,
++    Mux(divW0, divW0Ft,
++      Mux(fmaW0, fmaW0Ft,
++        Mux(fpaW0, fpaW0Ft, Mux(fpmW0, fpmW0Ft, d.w0Ft)))))
 +
 +  // rrrr: w0 = high half (w0Sel = 1), w1 = low half (m12-005 shape).
 +  rf.io.w1En := (state === sExec && !execFault && !cfxFault && !aluIsSlow &&
-+    !divIsSlow && d.w1En && !asyncTake) || (state === sSlow && slowW1En)
-+  rf.io.w1Idx := Mux(state === sSlow, slowW1Idx, d.w1Idx)
-+  rf.io.w1Bank := Mux(state === sSlow, slowW1Bank, d.w1Bank)
-+  rf.io.w1Data := alu.io.lo
++    !divIsSlow && !imulOp && d.w1En && !asyncTake) || (state === sSlow && slowW1En) ||
++    mulW1
++  rf.io.w1Idx := Mux(state === sSlow, slowW1Idx,
++    Mux(state === sMul, mulW1Idx, d.w1Idx))
++  rf.io.w1Bank := Mux(state === sSlow, slowW1Bank,
++    Mux(state === sMul, mulW1Bank, d.w1Bank))
++  rf.io.w1Data := Mux(state === sMul, imul.io.lo, alu.io.lo)
 +
 +  // ---- fetch port (demand + prefetch) ------------------------------------
 +  // Demand beat address, latched at the A-channel handshake, and the
@@ -1783,6 +1836,18 @@ index 0000000..85fe81e
 +        fpmW0Bank := d.w0Bank
 +        fpmW0Ft := d.w0Ft
 +        state := sFpMul
++      }.elsewhen(imulOp) {
++        // Pipelined integer multiply (m19-chipyard-014): the unit was started
++        // this cycle; the write-back fields of both `rd` halves are latched
++        // with it, because `sMul` only re-reads them when `done` arrives.
++        mulW0Idx := d.w0Idx
++        mulW0Bank := d.w0Bank
++        mulW0Ft := d.w0Ft
++        mulW0Sel := d.w0Sel
++        mulW1En := d.w1En
++        mulW1Idx := d.w1Idx
++        mulW1Bank := d.w1Bank
++        state := sMul
 +      }.elsewhen(cvtOp) {
 +        // `m19-chipyard-012`: the conversion family is a 4-stage pipeline; the
 +        // operands stay in place while `sFpCvt` counts down and the write-back
@@ -2407,6 +2472,13 @@ index 0000000..85fe81e
 +      // Pipelined multiply: same shape as `sFma`.
 +      when(fpm.io.done) { finish(ip + 4.U) }
 +    }
++    is(sMul) {
++      // Pipelined integer multiply (m19-chipyard-014): `done` is the last
++      // stage, which is the write-back cycle of both halves.  Like
++      // `sDiv`/`sFma`, `sMul` has no `gewu.io.intr` sampling and no `intrAck`:
++      // a pending interrupt is only taken at the next instruction boundary.
++      when(imul.io.done) { finish(ip + 4.U) }
++    }
 +    is(sFpSlow) {
 +      // Multi-cycle FP: the result is written through w0 in the `done` cycle
 +      // (its own write-back path), then the next instruction is fetched.
@@ -2604,6 +2676,15 @@ index 0000000..85fe81e
 +  }
 +  when(state === sFpSlow && fpSlow.io.done) {
 +    printf(p"WumingCore: fpslow-done ip=0x${Hexadecimal(ip(47, 0))} kind=${d.fpSlowKind} out=0x${Hexadecimal(fpSlow.io.out)} flags=0x${Hexadecimal(fpSlow.io.flags)} cycle=${cycles}\n")
++  }
++  // m19-chipyard-014: start/done of the pipelined integer multiply.  The
++  // instruction's cost is `mul-done.cycle - mul.cycle + 1` (start cycle = the
++  // `EXEC` cycle), and it is the same for every width/sign form.
++  when(state === sExec && imulOp && !execFault && !cfxFault && !asyncTake) {
++    printf(p"WumingCore: mul ip=0x${Hexadecimal(ip(47, 0))} op=${d.aluOp} width=${d.opWidth} wide=${imulWide} signed=${imulSigned} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(Mux(d.useImmB, d.imm, srcB))} cycle=${cycles}\n")
++  }
++  when(mulW0) {
++    printf(p"WumingCore: mul-done ip=0x${Hexadecimal(ip(47, 0))} lo=0x${Hexadecimal(imul.io.lo)} hi=0x${Hexadecimal(imul.io.hi)} writeback=${mulW0Idx} bank=${mulW0Bank} lowhalf=${mulW1} cycle=${cycles}\n")
 +  }
 +  when(state === sExec && !execFault && !cfxFault && (d.isJump || d.isCall || d.isRet)) {
 +    // Control-flow trace for the timing/return-address evidence.  `target` is
