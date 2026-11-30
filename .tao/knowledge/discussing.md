@@ -93,6 +93,13 @@
 - 现状：`config.min` 含 `CONFIG_PS=y`、`busybox/README.md` 也列了 `ps`，但镜像没有 `/proc` 挂载点、也不含 `mount`，`ps` 只能 `can't open '/proc'`（rc=1）。
 - 选项：**A** `/init` 里挂 procfs，让 `ps` 可用；**B** 从 APPLETS 移除 `ps`，把“无 procfs”定为 K6 的明确边界。
 
+## `contract-see §2` 的 Tiny 几何与 spec 不一致（**待裁**；2026-11-30 由 `m20-infra-009` 门控发现）
+
+- C1：`contract-see §2` 写 Tiny **SRAM 8 MiB**，而 `spec/Kaiwu §1.1` 与 `contracts/machine.yaml` 都是 **256 KiB**（`m19-spec-002` 已重定 Tiny 几何）。
+- C2：`contract-see §2` 写 Tiny **hmon SRAM 64 KiB**，而 `Kaiwu §1.1` 是 **8 KiB**（`m19-spec-002`）。
+- 证据指向 `contract-see` 陈旧；但按规矩**改契约语义需你确认**。处置选项：A 按 spec 订正 `contract-see §2`（一行两处数值）；B 反过来改 spec（不推荐，Tiny 几何已实测冻结）。
+- 未定前门控对这两条只报 C 类，不判红。
+
 ## gem5 SE 长尾的「预算与并发」口径（**待裁**；`ISS-m20-003`，P1）
 
 - 现状：72/72 全量未重跑；最小时耗例 `clocale_mbfuncs` 单核 2514 s（修复后 1933 s）、`JM/lencod` 历史 18132 s@32 并发、`regression/raise-race` 未验证（48 h）。
