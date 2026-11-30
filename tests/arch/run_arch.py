@@ -525,7 +525,7 @@ def run(args) -> int:
                                    res.get("reason", "")))
 
     # 跨平台一致性：同一 case 的逐槽签名与 verdict 必须相同（多平台时）。
-    # 已接线的签名流逐槽比较；未接线的 case 是两份 0 槽空流（显式登记，
+    # 已接线的签名流逐槽比较；未接线的 case 记 not-applicable（槽数无法断言，
     # 不把空流当成已验证的「签名一致」）。RTL 的登记差异
     # （`expected-divergences.yaml` 的 `slots`）按登记值判 chipyard 侧，规范值仍判
     # QEMU/gem5 侧；`rtl-coverage.yaml` 的 `gap` 不参与比较（不是通过）。
@@ -556,20 +556,29 @@ def run(args) -> int:
             res = per.get(only)
             if res is None:
                 continue
-            sig = Path(res["signature"])
-            nslots = (sig.stat().st_size // 8) if sig.is_file() else 0
+            # 槽数只取平台层给的**预期槽数**（期望文件派生）；不从实测字节数
+            # 反推（`st_size // 8` 会把截断流算成合法槽数，`ISS-m20-005` D 类）。
+            nslots = res.get("signature_count")
+            applicable = bool(res.get("signature_applicable"))
             cross[case_id] = {
                 "platforms": [only], "single_platform": True,
                 "verdict": res["verdict"], "signature_slots": nslots,
+                "signature_slots_source": ("expected" if applicable
+                                           else "n/a"),
+                "signature_applicable": applicable,
                 "gap": res["verdict"] == "GAP",
                 "ok": res["verdict"] in ("PASS", "GAP"),
             }
             if res["verdict"] == "GAP":
                 print("  GAP   %-22s 单平台 %s：登记缺口（%s）"
                       % (case_id, only, res.get("reason", "")))
+            elif applicable:
+                print("  %-4s  %-22s 单平台 %s：仅对照 expected（%d 槽）"
+                      % (res["verdict"], case_id, only, nslots))
             else:
-                print("  PASS  %-22s 单平台 %s：仅对照 expected（%d 槽）"
-                      % (case_id, only, nslots))
+                print("  %-4s  %-22s 单平台 %s：仅对照 expected（%s）"
+                      % (res["verdict"], case_id, only,
+                         res.get("signature_note") or "无预期槽数"))
             continue
         gaps = sorted(name for name, res in per.items()
                       if res["verdict"] == "GAP")
@@ -584,9 +593,15 @@ def run(args) -> int:
                 ref_blobs[name] = path.read_bytes() if path.is_file() else b""
             if ref:
                 ref_ok = (len(ref_verdicts) == 1
-                          and len({blob for blob in ref_blobs.values()}) == 1
                           and len({tuple(_observed_checks(res))
                                    for res in ref.values()}) <= 1)
+                # 只有登记了签名流期望时才拿字节流作跨平台判据；无期望 ⇒ 槽数
+                # 无法断言，不把「空流 == 空流」当成一致（`ISS-m20-005`）。
+                want_ref = arch_sig.load_expected_signature(
+                    ARCH / case_by_id[case_id]["cfx_dir"] / "expected.yaml",
+                    case_id)
+                if want_ref is not None:
+                    ref_ok = ref_ok and len(set(ref_blobs.values())) == 1
             else:
                 # 多平台下所有腿都是登记缺口（如只剩 chipyard 且 gap）：
                 # 没有可比的「其余平台」，不构成本条失败。
@@ -611,6 +626,7 @@ def run(args) -> int:
         want = arch_sig.load_expected_signature(expected_yaml, case_id)
         blobs = {}
         slots = {}
+        slot_errors = {}
         for name, res in per.items():
             path = Path(res["signature"])
             blobs[name] = path.read_bytes() if path.is_file() else b""
@@ -619,8 +635,9 @@ def run(args) -> int:
             else:
                 try:
                     slots[name] = arch_sig.parse(blobs[name], len(want))
-                except arch_sig.SignatureError:
+                except arch_sig.SignatureError as exc:
                     slots[name] = "PARSE-ERROR"
+                    slot_errors[name] = str(exc)
         checks = {name: _observed_checks(res) for name, res in per.items()}
         # 日志行比较只在**同一载体**的引擎之间成立（chipyard 用另一份承载）。
         ref_platforms = [n for n in per if n != "chipyard"]
@@ -628,7 +645,9 @@ def run(args) -> int:
         sig_ok = True
         diverged = {}
         if want is None:
-            sig_ok = len({blob for blob in blobs.values()}) == 1
+            # 未登记签名流期望 ⇒ 槽数**无法断言**：显式记 not-applicable，
+            # 不把「空流 == 空流」当成已验证一致（`ISS-m20-005` D 类）。
+            sig_ok = None
         else:
             try:
                 exceptions = {n: (arch_sig.load_divergence_slots(
@@ -641,7 +660,8 @@ def run(args) -> int:
             for name in ref_platforms:
                 got = slots.get(name)
                 problems = arch_sig.compare(got, want) \
-                    if isinstance(got, list) else ["签名流解析失败"]
+                    if isinstance(got, list) else \
+                    [slot_errors.get(name, "签名流解析失败")]
                 if problems:
                     sig_ok = False
             if "chipyard" in per:
@@ -663,25 +683,37 @@ def run(args) -> int:
             "platforms": sorted(per),
             "verdict_equal": len(verdicts) == 1,
             "signature_equal": sig_ok,
+            "signature_applicable": sig_ok is not None,
             "checks_equal": checks_equal,
-            "signature_slots": {name: len(blob) // 8
+            # 槽数只取期望文件（不从实测字节数反推）；无期望 ⇒ null。
+            "signature_slots": ({name: len(want) for name in per}
+                                if want is not None else None),
+            # 实测字节数只作诊断，不作判据。
+            "signature_bytes": {name: len(blob)
                                 for name, blob in blobs.items()},
             "check_count": {name: len(v) for name, v in checks.items()},
         }
+        if sig_ok is None:
+            entry["signature_note"] = (
+                "expected.yaml 未登记签名流期望：槽数无法断言"
+                "（判据 = 载体 exit code / console）")
         if diverged:
             entry["diverged_slots"] = diverged
-        entry["ok"] = (entry["verdict_equal"] and entry["signature_equal"]
-                       and entry["checks_equal"])
+        entry["ok"] = bool(entry["verdict_equal"] and entry["checks_equal"]
+                           and sig_ok is not False)
         cross[case_id] = entry
         if entry["ok"]:
             if diverged:
                 print("  DIVERGED %-22s %d 槽按登记差异判（%s）"
                       % (case_id, len(diverged),
                          ", ".join(sorted({v["id"] for v in diverged.values()}))))
+            elif sig_ok is None:
+                print("  N/A   %-22s 签名流未登记期望（槽数无法断言）"
+                      % case_id)
             continue
-        msg = ("跨平台不一致 %s: verdict=%r signature_slots=%r check_count=%r"
+        msg = ("跨平台不一致 %s: verdict=%r signature_bytes=%r check_count=%r"
                % (case_id, {name: res["verdict"] for name, res in per.items()},
-                  entry["signature_slots"], entry["check_count"]))
+                  entry["signature_bytes"], entry["check_count"]))
         print("  FAIL  %s" % msg)
         failures.append(msg)
 

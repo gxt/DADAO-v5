@@ -299,18 +299,21 @@ def _run_qemu_asm(case, ctx) -> dict:
     signature.write_bytes(b"")
     return _finish(case, ctx, case_dir, cmd, signature,
                    "asm: %s" % case["file"], signature_count=0,
-                   platform="qemu")
+                   platform="qemu",
+                   signature_note="asm 载体无签名流：判据 = exit code + console")
 
 
 def _finish(case, ctx, case_dir, cmd, signature, note,
-            signature_count=None, platform="qemu", extra_env=None) -> dict:
+            signature_count=None, platform="qemu", extra_env=None,
+            signature_note=None) -> dict:
     return _collect(case, ctx, case_dir, cmd, signature, note,
                     signature_count=signature_count, platform=platform,
-                    extra_env=extra_env)
+                    extra_env=extra_env, signature_note=signature_note)
 
 
 def _collect(case, ctx, case_dir, cmd, signature, note,
-             signature_count=None, platform="qemu", extra_env=None) -> dict:
+             signature_count=None, platform="qemu", extra_env=None,
+             signature_note=None) -> dict:
     """跑一次载体并按 `expected.yaml`（+ 登记的逐槽差异）判签名流。"""
     log = case_dir / "run.log"
     env = dict(os.environ)
@@ -334,9 +337,14 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
         "log": str(log),
         "signature": str(signature),
         "signature_count": signature_count,
+        # 有无「可断言的签名槽」：0 / None ⇒ 槽数无法断言（判据在载体 /
+        # console），不得把空流当成已验证一致（`ISS-m20-005`）。
+        "signature_applicable": bool(signature_count),
         "verdict": "PASS" if rc == 0 else "FAIL",
         "reason": "" if rc == 0 else "载体 rc=%d（见 run.log）" % rc,
     }
+    if signature_note:
+        result["signature_note"] = signature_note
     if rc == GAP_RC:
         # 已登记的 RTL 缺口（`rtl-coverage.yaml` 的 `gap`）：不是 PASS、不是
         # FAIL；`run_arch` 只在清单登记过时接受它。
@@ -360,55 +368,72 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
         want = arch_sig.load_expected_signature(_expected_yaml(ctx, case),
                                                 case["id"])
         if want is None:
-            # 未接线的检查：显式写 0 槽空流，跨平台比较按「空流 == 空流」。
-            if not signature.is_file():
-                signature.write_bytes(b"")
-            result["signature_count"] = 0
-        elif rc == 0:
+            # 未登记签名流期望（判据 = 载体 exit code / console）：槽数
+            # **无法断言**。显式记录，不把「空流 == 空流」当成已验证一致，
+            # 也不据此改判 PASS/FAIL（`ISS-m20-005` D 类边缘）。
+            result["signature_count"] = None
+            result["signature_applicable"] = False
+            result["signature_note"] = (
+                "expected.yaml 未登记签名流期望：槽数无法断言"
+                "（判据 = 载体 exit code / console）")
+            result["signature_bytes"] = (signature.stat().st_size
+                                         if signature.is_file() else 0)
+        else:
+            # 预期槽数只来自期望文件（不从实测字节数反推）。
             result["signature_count"] = len(want)
-            try:
-                got = arch_sig.parse(signature.read_bytes(), len(want))
-            except arch_sig.SignatureError as exc:
-                result["verdict"] = "FAIL"
-                result["reason"] = "签名流: %s" % exc
-            else:
+            result["signature_applicable"] = True
+            if rc == 0:
                 try:
-                    exceptions = (arch_sig.load_divergence_slots(
-                        Path(ctx.arch_root) / "expected-divergences.yaml",
-                        case["id"], platform) if platform == "chipyard" else {})
-                except ValueError as exc:
+                    # 驱动 rc=0 却没产出签名流文件：显式判红，不靠未捕获异常。
+                    if not signature.is_file():
+                        raise arch_sig.SignatureError(
+                            "缺文件 %s（驱动 rc=0 却未产出签名流）"
+                            % signature)
+                    got = arch_sig.parse(signature.read_bytes(), len(want))
+                except (OSError, arch_sig.SignatureError) as exc:
                     result["verdict"] = "FAIL"
-                    result["reason"] = "差异登记: %s" % exc
-                    exceptions = {}
-                problems = []
-                diverged = {}
-                for idx, (g, w) in enumerate(zip(got, want)):
-                    if idx in exceptions:
-                        div_id, declared = exceptions[idx]
-                        if g is None:
-                            problems.append("槽 %d 未写（登记差异 %s）"
-                                            % (idx, div_id))
-                        elif g != declared:
-                            problems.append(
-                                "槽 %d 实测 %#x ≠ 登记差异 %s 的值 %#x"
-                                "（差异已变：或已修好，需更新/删除登记）"
-                                % (idx, g, div_id, declared))
-                        else:
-                            diverged[idx] = {"id": div_id, "value": g,
-                                             "spec": w}
-                        continue
-                    if g is None:
-                        problems.append("槽 %d 未写（期望 0x%016x）" % (idx, w))
-                    elif g != w:
-                        problems.append("槽 %d 期望 0x%016x 实际 0x%016x"
-                                        % (idx, w, g))
-                if problems:
-                    result["verdict"] = "FAIL"
-                    result["reason"] = "签名流: " + "; ".join(problems)
+                    result["reason"] = "签名流: %s" % exc
                 else:
-                    result["signature_actual"] = got
-                    if diverged:
-                        result["diverged_slots"] = diverged
+                    try:
+                        exceptions = {}
+                        if platform == "chipyard":
+                            exceptions = arch_sig.load_divergence_slots(
+                                Path(ctx.arch_root)
+                                / "expected-divergences.yaml",
+                                case["id"], platform)
+                    except ValueError as exc:
+                        result["verdict"] = "FAIL"
+                        result["reason"] = "差异登记: %s" % exc
+                        exceptions = {}
+                    problems = []
+                    diverged = {}
+                    for idx, (g, w) in enumerate(zip(got, want)):
+                        if idx in exceptions:
+                            div_id, declared = exceptions[idx]
+                            if g is None:
+                                problems.append("槽 %d 未写（登记差异 %s）"
+                                                % (idx, div_id))
+                            elif g != declared:
+                                problems.append(
+                                    "槽 %d 实测 %#x ≠ 登记差异 %s 的值 %#x"
+                                    "（差异已变：或已修好，需更新/删除登记）"
+                                    % (idx, g, div_id, declared))
+                            else:
+                                diverged[idx] = {"id": div_id, "value": g,
+                                                 "spec": w}
+                            continue
+                        if g is None:
+                            problems.append("槽 %d 未写（期望 0x%016x）" % (idx, w))
+                        elif g != w:
+                            problems.append("槽 %d 期望 0x%016x 实际 0x%016x"
+                                            % (idx, w, g))
+                    if problems:
+                        result["verdict"] = "FAIL"
+                        result["reason"] = "签名流: " + "; ".join(problems)
+                    else:
+                        result["signature_actual"] = got
+                        if diverged:
+                            result["diverged_slots"] = diverged
     (case_dir / "run.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result

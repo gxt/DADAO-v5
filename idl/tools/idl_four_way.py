@@ -396,12 +396,17 @@ def compare_case(case, rec, idl, expected, platforms, divergences=()):
     if not nslots:
         # 0 检查点的镜像（如 `undi_reserved.S`）在 expected.tsv 无行；用
         # run_inst_tiny 的现场统计对账，防「数据漂移导致整镜像漏槽」被静默放过。
+        # 显式记录「无槽可断言」，不把「槽 0」当成已验证一致（`ISS-m20-005`）：
+        # 该镜像仍要求签名流恰为 0 字节（下面的 `parse(b, 0)` 会把非空流判红）。
         checks = rec.get("expected")
         if checks != 0:
             out["problems"].append(
                 "expected.tsv 无该镜像槽，但现场派生检查点数 = %r（数据漂移？）"
                 % (checks,))
             return out
+        out["signature_note"] = ("0 检查点镜像（expected.tsv 无行，现场派生检查"
+                                 "点数 0）：无签名槽可断言")
+        out["slots_asserted"] = False
 
     parties = ["idl"] + list(platforms)
     rcs = {"idl": idl["exit_code"]}
@@ -620,9 +625,14 @@ def main(argv=None):
 
     for r in results:
         tag = "PASS" if r["ok"] else "FAIL"
-        detail = "槽 %d / rc %s" % (r.get("slots"), _fmt(r.get("rcs", {})))
+        if r.get("slots_asserted", True):
+            detail = "槽 %d / rc %s" % (r.get("slots"), _fmt(r.get("rcs", {})))
+        else:
+            detail = "槽 0（无槽可断言） / rc %s" % _fmt(r.get("rcs", {}))
         print("  [%s] %-24s %-9s %s"
               % (tag, r["id"], r.get("category", ""), detail))
+        if r.get("signature_note"):
+            print("         NOTE %s" % r["signature_note"])
         for d in r.get("divergences", []):
             print("         DIV %s 槽 %d（0 基）%s=0x%016x 规范=0x%016x"
                   % (d["id"], d["slot"], d["platform"], d["declared"],
@@ -630,11 +640,12 @@ def main(argv=None):
         for problem in r.get("problems", []):
             print("         %s" % problem)
     npass = sum(1 for r in results if r["ok"])
+    n_na = sum(1 for r in results if not r.get("slots_asserted", True))
     print("-" * 72)
-    print("check_four_way: %d/%d 例四方一致（parties=idl,%s；主清单 %d / "
-          "pending %d / 现场派生 %d）"
-          % (npass, len(results), ",".join(platforms), counts["main"],
-             counts["pending"], counts["derived"]))
+    print("check_four_way: %d/%d 例四方一致（parties=idl,%s；无槽可断言 %d 例；"
+          "主清单 %d / pending %d / 现场派生 %d）"
+          % (npass, len(results), ",".join(platforms), n_na,
+             counts["main"], counts["pending"], counts["derived"]))
     if args.json_out:
         Path(args.json_out).write_text(json.dumps(
             {"schema": "four-way/1", "parties": ["idl"] + platforms,
