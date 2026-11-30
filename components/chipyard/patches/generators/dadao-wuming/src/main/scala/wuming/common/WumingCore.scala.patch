@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..e1d8857
+index 0000000..85fe81e
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,2622 @@
+@@ -0,0 +1,2630 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -661,14 +661,16 @@ index 0000000..e1d8857
 +  // multi-cycle path; the wrapper only serves min/max/compare now.
 +  val fpPipeOp = fmaOp || addOp || mulOp
 +
-+  // `m19-chipyard-010`: the conversion family (`isCvt`, and `ftrnd`/`ftsclb`
-+  // through `WumingFpMisc`) is one-shot and cold; its live mux tree is the
-+  // measured 15-19 ns.  It takes the 2-cycle `sFpCvt` window (one stall cycle,
-+  // write-back at the end) with a `set_multicycle_path 2` constraint instead of
-+  // a pipeline register (DD-E005 §4.1: sparse/one-shot => MCP).  The operands
-+  // stay stable in the stall cycle because the single-issue core writes no `rf`
-+  // and holds the decode; the destination is only written in the last cycle.
++  // `m19-chipyard-012`: the conversion family (`isCvt`, and `ftrnd`/`ftsclb`
++  // through `WumingFpMisc`) is now a real 4-stage pipeline inside the units
++  // (`WumingFpCvtPipe`), not a `set_multicycle_path` window: 010's MCP anchor
++  // did not survive `opt_design` (the inlined copy escaped, 011 measured the
++  // family still on the single-cycle `rf` write cone).  The core holds the
++  // operands and the decode in `sFpCvt` for `Stall` cycles; no source is
++  // written until the final cycle, so a longer window stays atomic.
 +  val cvtOp = d.isCvt || d.isFpRnd || d.isFpSclb
++  val cvtCycle = RegInit(0.U(2.W))
++  val cvtLast = state === sFpCvt && cvtCycle === (WumingFpCvtPipe.Stall - 1).U
 +
 +  val alu = Module(new WumingALU)
 +  val aluSel = state === sSlow
@@ -1121,7 +1123,7 @@ index 0000000..e1d8857
 +
 +  // Flags of this cycle's FP conversion (see the `rf.io.fflags` comment
 +  // above); a faulting instruction raises nothing.
-+  when(state === sFpCvt && !execFault && d.isCvt) {
++  when(cvtLast && !execFault && d.isCvt) {
 +    rf.io.fflags := fpConvert.io.flags
 +  }.elsewhen(state === sExec && !execFault && !asyncTake && d.isFpArith &&
 +    !fpPipeOp) {
@@ -1134,7 +1136,7 @@ index 0000000..e1d8857
 +    rf.io.fflags := fpa.io.flags
 +  }.elsewhen(state === sFpMul && fpm.io.done) {
 +    rf.io.fflags := fpm.io.flags
-+  }.elsewhen(state === sFpCvt && !execFault && (d.isFpRnd || d.isFpSclb)) {
++  }.elsewhen(cvtLast && !execFault && (d.isFpRnd || d.isFpSclb)) {
 +    rf.io.fflags := fpMisc.io.flags
 +  }
 +
@@ -1181,8 +1183,8 @@ index 0000000..e1d8857
 +  val fmaW0 = state === sFma && fma.io.done
 +  val fpaW0 = state === sFpAdd && fpa.io.done
 +  val fpmW0 = state === sFpMul && fpm.io.done
-+  // `m19-chipyard-010`: the conversion family's second (write-back) cycle.
-+  val cvtW0 = state === sFpCvt
++  // `m19-chipyard-012`: the conversion family's last pipeline cycle.
++  val cvtW0 = cvtLast
 +
 +  // `ret rdHA, imms18` on the D4b path writes rd only after the MemRAS entry
 +  // has been read and accepted (precise: a RASUF there leaves rd untouched).
@@ -1782,9 +1784,10 @@ index 0000000..e1d8857
 +        fpmW0Ft := d.w0Ft
 +        state := sFpMul
 +      }.elsewhen(cvtOp) {
-+        // `m19-chipyard-010`: one stall cycle for the conversion family; the
-+        // write-back and the flags happen in `sFpCvt` (the multicycle window of
-+        // the `set_multicycle_path 2` constraint on `fpConvert`/`fpMisc`).
++        // `m19-chipyard-012`: the conversion family is a 4-stage pipeline; the
++        // operands stay in place while `sFpCvt` counts down and the write-back
++        // and the flags happen in its last cycle.
++        cvtCycle := 0.U
 +        state := sFpCvt
 +      }.elsewhen(divIsSlow) {
 +        // Iterative divide/remainder: the unit was started this cycle and the
@@ -2410,10 +2413,15 @@ index 0000000..e1d8857
 +      when(fpSlow.io.done) { finish(ip + 4.U) }
 +    }
 +    is(sFpCvt) {
-+      // The conversion family's single stall cycle: the combinational result is
-+      // captured through w0 at the end of this cycle and the instruction
-+      // retires.  No asynchronous source is sampled here, so it is atomic.
-+      finish(ip + 4.U)
++      // The conversion family's pipeline window: the operands and the decode
++      // are held until the result register is valid on the last cycle, where
++      // w0 captures it and the instruction retires.  No asynchronous source is
++      // sampled here, so the longer window is still atomic.
++      when(cvtLast) {
++        finish(ip + 4.U)
++      }.otherwise {
++        cvtCycle := cvtCycle + 1.U
++      }
 +    }
 +    is(sCopy) {
 +      // One register per cycle: the source is read on the r0 port and written

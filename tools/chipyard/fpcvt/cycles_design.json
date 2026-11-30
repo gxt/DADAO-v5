@@ -1,13 +1,22 @@
 {
+<<<<<<< HEAD
  "fo2ft": 2,
  "fo2io": 2,
  "fo2it": 2,
  "fo2uo": 2,
  "fo2ut": 2,
+=======
+ "fo2ft": 5,
+ "fo2io": 5,
+ "fo2it": 5,
+ "fo2uo": 5,
+ "fo2ut": 5,
+>>>>>>> m19-chipyard-012
  "focls": 2,
  "fomax": 1,
  "fomin": 1,
  "foqcmp": 1,
+<<<<<<< HEAD
  "fornd": 2,
  "fosclb": 2,
  "foscmp": 1,
@@ -16,10 +25,21 @@
  "ft2it": 2,
  "ft2uo": 2,
  "ft2ut": 2,
+=======
+ "fornd": 5,
+ "fosclb": 5,
+ "foscmp": 1,
+ "ft2fo": 5,
+ "ft2io": 5,
+ "ft2it": 5,
+ "ft2uo": 5,
+ "ft2ut": 5,
+>>>>>>> m19-chipyard-012
  "ftcls": 2,
  "ftmax": 1,
  "ftmin": 1,
  "ftqcmp": 1,
+<<<<<<< HEAD
  "ftrnd": 2,
  "ftsclb": 2,
  "ftscmp": 1,
@@ -31,4 +51,17 @@
  "uo2ft": 2,
  "ut2fo": 2,
  "ut2ft": 2
+=======
+ "ftrnd": 5,
+ "ftsclb": 5,
+ "ftscmp": 1,
+ "io2fo": 5,
+ "io2ft": 5,
+ "it2fo": 5,
+ "it2ft": 5,
+ "uo2fo": 5,
+ "uo2ft": 5,
+ "ut2fo": 5,
+ "ut2ft": 5
+>>>>>>> m19-chipyard-012
 }

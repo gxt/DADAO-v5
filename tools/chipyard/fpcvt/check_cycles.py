@@ -24,8 +24,18 @@ sys.path.insert(0, str(HERE.parent / "fma"))
 import tiny_probe as P  # noqa: E402
 
 ORACLE = HERE / "cycles_expect.json"
+<<<<<<< HEAD
 N1 = 64
 N2 = 128
+=======
+# `m19-chipyard-012`: the conversion family's stall window is now 4 cycles
+# (5-cycle instruction).  With the old 64/128 images the pipeline-fill offset
+# (~6 cycles) did not cancel and the marginal rate read 5.094; at 256/512 it
+# is exactly 5.000 (measured, see the task evidence).  The self-test is
+# independent of these constants.
+N1 = 256
+N2 = 512
+>>>>>>> m19-chipyard-012
 
 SETUP = [
     "\tset.rd\trd6, 0x0123456789ABCDEF",

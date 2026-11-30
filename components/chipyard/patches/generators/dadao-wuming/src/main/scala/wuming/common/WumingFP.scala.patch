@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
 new file mode 100644
-index 0000000..c8fe9fa
+index 0000000..92a048f
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
-@@ -0,0 +1,2505 @@
+@@ -0,0 +1,2631 @@
 +// See LICENSE for license details.
 +//
 +// DADAO floating-point infrastructure (m12-chipyard-011).
@@ -587,6 +587,9 @@ index 0000000..c8fe9fa
 +    val flags = Output(UInt(5.W)) // rf0[4:0] order
 +  })
 +
++  // ---- stage 1: decode and align the significand -------------------------
++  // `m19-chipyard-012`: the decode + variable shifter is the deep first half
++  // of the old single-cycle unit, so it ends at the first pipeline register.
 +  val rawIn = WumingRecFN.rawFloatFromRecFN(expWidth, sigWidth, io.in)
 +
 +  // `sExp` is the recoded exponent (= unbiased exponent + 2^expWidth), so
@@ -608,62 +611,85 @@ index 0000000..c8fe9fa
 +    (shiftedSig >> (sigWidth - 2)) ## shiftedSig(sigWidth - 3, 0).orR
 +  val unroundedInt = (alignedSig >> 2).pad(intWidth)
 +
++  val unroundedIntR = RegNext(unroundedInt)
++  val alignedSigR = RegNext(alignedSig)
++  val magGeOneR = RegNext(magGeOne)
++  val magJustBelowOneR = RegNext(magJustBelowOne)
++  val posExpR = RegNext(posExp)
++  val signR = RegNext(rawIn.sign)
++  val isZeroR = RegNext(rawIn.isZero)
++  val isNaNR = RegNext(rawIn.isNaN)
++  val isInfR = RegNext(rawIn.isInf)
++  val modeR = RegNext(io.roundingMode)
++  val signedR = RegNext(io.signedOut)
++
++  // ---- stage 2: round and decide the destination range -------------------
 +  // Any non-zero bit below the units bit makes the result inexact; a value
 +  // with magnitude below 1 is inexact unless it is exactly zero.
-+  val common_inexact = Mux(magGeOne, alignedSig(1, 0).orR, !rawIn.isZero)
++  val common_inexact = Mux(magGeOneR, alignedSigR(1, 0).orR, !isZeroR)
 +  val roundIncr_near_even =
-+    (magGeOne && (alignedSig(2, 1).andR || alignedSig(1, 0).andR)) ||
-+      (magJustBelowOne && alignedSig(1, 0).orR)
-+  val roundIncr_near_maxMag = (magGeOne && alignedSig(1)) || magJustBelowOne
++    (magGeOneR && (alignedSigR(2, 1).andR || alignedSigR(1, 0).andR)) ||
++      (magJustBelowOneR && alignedSigR(1, 0).orR)
++  val roundIncr_near_maxMag = (magGeOneR && alignedSigR(1)) || magJustBelowOneR
 +  // Rounding the magnitude away from zero: RDN on a negative value, RUP on a
 +  // positive one (hardfloat `roundMagUp`).
 +  val roundIncr =
-+    (io.roundingMode === WumingRoundMode.RNE && roundIncr_near_even) ||
-+      (io.roundingMode === WumingRoundMode.RNA && roundIncr_near_maxMag) ||
-+      (io.roundingMode === WumingRoundMode.RDN && rawIn.sign && common_inexact) ||
-+      (io.roundingMode === WumingRoundMode.RUP && !rawIn.sign && common_inexact)
++    (modeR === WumingRoundMode.RNE && roundIncr_near_even) ||
++      (modeR === WumingRoundMode.RNA && roundIncr_near_maxMag) ||
++      (modeR === WumingRoundMode.RDN && signR && common_inexact) ||
++      (modeR === WumingRoundMode.RUP && !signR && common_inexact)
 +
 +  // Two's-complement result: rounding up a negative value decrements it, which
 +  // is the same as incrementing the complemented magnitude.
-+  val complUnroundedInt = Mux(rawIn.sign, ~unroundedInt, unroundedInt)
++  val complUnroundedInt = Mux(signR, ~unroundedIntR, unroundedIntR)
 +  val roundedInt =
-+    Mux(roundIncr ^ rawIn.sign, complUnroundedInt + 1.U, complUnroundedInt)
++    Mux(roundIncr ^ signR, complUnroundedInt + 1.U, complUnroundedInt)
 +
 +  // ---- destination range -------------------------------------------------
-+  val magGeOne_atOverflowEdge = posExp === (intWidth - 1).U
++  val magGeOne_atOverflowEdge = posExpR === (intWidth - 1).U
 +  // Adding the rounding increment carries out of the top of the magnitude.
-+  val roundCarryBut2 = unroundedInt(intWidth - 3, 0).andR && roundIncr
-+  val common_overflow = Mux(magGeOne,
-+    posExp >= intWidth.U ||
-+      Mux(io.signedOut,
-+        Mux(rawIn.sign,
++  val roundCarryBut2 = unroundedIntR(intWidth - 3, 0).andR && roundIncr
++  val common_overflow = Mux(magGeOneR,
++    posExpR >= intWidth.U ||
++      Mux(signedR,
++        Mux(signR,
 +          magGeOne_atOverflowEdge &&
-+            (unroundedInt(intWidth - 2, 0).orR || roundIncr),
++            (unroundedIntR(intWidth - 2, 0).orR || roundIncr),
 +          magGeOne_atOverflowEdge ||
-+            ((posExp === (intWidth - 2).U) && roundCarryBut2)),
-+        rawIn.sign ||
-+          (magGeOne_atOverflowEdge && unroundedInt(intWidth - 2) &&
++            ((posExpR === (intWidth - 2).U) && roundCarryBut2)),
++        signR ||
++          (magGeOne_atOverflowEdge && unroundedIntR(intWidth - 2) &&
 +            roundCarryBut2)),
 +    // |v| < 1: only a negative value that rounds to -1 is out of range for an
 +    // unsigned destination (rounding to 0 is exact-or-inexact, never invalid).
-+    !io.signedOut && rawIn.sign && roundIncr)
++    !signedR && signR && roundIncr)
 +
-+  val invalidExc = rawIn.isNaN || rawIn.isInf
++  val invalidExc = isNaNR || isInfR
 +  val overflow = !invalidExc && common_overflow
 +  val inexact = !invalidExc && !common_overflow && common_inexact
 +
 +  // Saturation value: the largest/smallest integer of the destination, with
 +  // the sign of the input (a NaN counts as positive, as in hardfloat / QEMU /
 +  // gem5's `toInt`).
-+  val excSign = !rawIn.isNaN && rawIn.sign
++  val excSign = !isNaNR && signR
 +  val excOut =
-+    Mux(io.signedOut === excSign,
++    Mux(signedR === excSign,
 +      (BigInt(1) << (intWidth - 1)).U(intWidth.W), 0.U(intWidth.W)) |
 +      Mux(!excSign,
 +        ((BigInt(1) << (intWidth - 1)) - 1).U(intWidth.W), 0.U(intWidth.W))
 +
-+  io.out := Mux(invalidExc || common_overflow, excOut, roundedInt)
-+  io.flags := Cat(inexact, false.B, false.B, false.B, invalidExc || overflow)
++  // ---- stage 2 register: the saturation decision and the result ----------
++  // The final select is cheap; it runs in the third stage together with the
++  // family wrapper's output register (`WumingFpCvtPipe`).
++  val useExcR = RegNext(invalidExc || common_overflow)
++  val excOutR = RegNext(excOut)
++  val roundedIntR = RegNext(roundedInt)
++  val flagsR = RegNext(
++    Cat(inexact, false.B, false.B, false.B, invalidExc || overflow))
++
++  // ---- stage 3: final selection; the family wrapper adds stage 4 ----------
++  io.out := RegNext(Mux(useExcR, excOutR, roundedIntR))
++  io.flags := RegNext(flagsR)
 +}
 +
 +/** Integer -> floating point (hardfloat `INToRecFN.scala` + `rawFloatFromIN`),
@@ -693,27 +719,43 @@ index 0000000..c8fe9fa
 +  val sign = io.signedIn && inBits(intWidth - 1)
 +  val absIn = Mux(sign, (~inBits).asUInt + 1.U, inBits)
 +  val isZero = absIn === 0.U
++
++  // ---- stage 1: magnitude and leading-zero count -------------------------
++  // The 64-bit leading-zero count is itself a deep block; `m19-chipyard-012`
++  // gives it its own register so the 64-bit normalising shift and the rounder
++  // alignment run from registered inputs.  (010 measured the old combined
++  // path at 10.34 ns for 64 -> ft.)
 +  val normDist = WumingRecFN.countLeadingZeros(absIn)
++  val absInR = RegNext(absIn)
++  val normDistR = RegNext(normDist)
++  val signR = RegNext(sign)
++  val isZeroR = RegNext(isZero)
++  val modeR = RegNext(io.roundingMode)
++
++  // ---- stage 2: normalise into a raw float; the rounder aligns -----------
 +  // After the shift the hidden bit is at `intWidth - 1`, which is exactly the
 +  // canonical raw-float shape for `inSigWidth = intWidth`.
-+  val sigWide = (0.U(1.W) ## absIn) << normDist
++  val sigWide = (0.U(1.W) ## absInR) << normDistR
 +  val sExpU = (BigInt(1) << inExpWidth).U((inExpWidth + 2).W) +
-+    (intWidth - 1).U - normDist
++    (intWidth - 1).U - normDistR
 +
 +  val raw = Wire(new WumingRawFloat(inExpWidth, intWidth))
 +  raw.isNaN := false.B
 +  raw.isInf := false.B
-+  raw.isZero := isZero
-+  raw.sign := sign
-+  raw.sExp := Mux(isZero, 0.S, sExpU.asSInt)
++  raw.isZero := isZeroR
++  raw.sign := signR
++  raw.sExp := Mux(isZeroR, 0.S, sExpU.asSInt)
 +  raw.sig := Cat(0.U(1.W), sigWide(intWidth - 1, 0))
 +
++  // `split = 2` (`m19-chipyard-012`): the explicit stage-1 register above plus
++  // the align and round boundaries make three internal stages; the family
++  // output register is the fourth and holds the encode.
 +  val rounder = Module(new WumingRoundAnyRawFNToRecFN(
-+    inExpWidth, intWidth, outExpWidth, outSigWidth))
++    inExpWidth, intWidth, outExpWidth, outSigWidth, split = 2))
 +  rounder.io.in := raw
 +  rounder.io.invalidExc := false.B
 +  rounder.io.infiniteExc := false.B
-+  rounder.io.roundingMode := io.roundingMode
++  rounder.io.roundingMode := modeR
 +
 +  // The `rf` register holds IEEE binary (spec/SimRISC-00 §2.3), so the recoded
 +  // result is decoded back before it leaves the unit.
@@ -755,16 +797,20 @@ index 0000000..c8fe9fa
 +
 +  val rawIn = WumingRecFN.rawFloatFromFN(srcExpWidth, srcSigWidth,
 +    io.in(srcExpWidth + srcSigWidth - 1, 0))
++  // `split = 2` (`m19-chipyard-012`): decode + align, then round, then the
++  // family wrapper's output register.
 +  val rounder = Module(new WumingRoundAnyRawFNToRecFN(
-+    srcExpWidth, srcSigWidth, dstExpWidth, dstSigWidth))
++    srcExpWidth, srcSigWidth, dstExpWidth, dstSigWidth, split = 2))
 +  rounder.io.in := rawIn
 +  rounder.io.invalidExc := rawIn.isSigNaN
 +  rounder.io.infiniteExc := false.B
 +  rounder.io.roundingMode := io.roundingMode
 +
-+  io.out := WumingRecFN.fNFromRecFN(dstExpWidth, dstSigWidth,
-+    rounder.io.out).pad(64)
-+  io.flags := rounder.io.exceptionFlags
++  // Third internal boundary: the encode/special-value stage; the family
++  // wrapper adds the fourth (`m19-chipyard-012`).
++  io.out := RegNext(WumingRecFN.fNFromRecFN(dstExpWidth, dstSigWidth,
++    rounder.io.out).pad(64))
++  io.flags := RegNext(rounder.io.exceptionFlags)
 +}
 +
 +/** The kind selectors of `WumingFPConvert` (m12-chipyard-012). */
@@ -779,6 +825,20 @@ index 0000000..c8fe9fa
 +  val I2F_O_FO = 7.U(4.W) // 64-bit integer -> fo (io2fo / uo2fo)
 +  val FT2FO = 8.U(4.W) // ft -> fo (exact, SBZ)
 +  val FO2FT = 9.U(4.W) // fo -> ft (six directions)
++}
++
++/** Pipeline depth of the conversion / round / scaleB family
++  * (`m19-chipyard-012`).
++  *
++  * Every lane carries three internal register boundaries (normalise, align,
++  * round/encode; see the unit classes) and the family wrapper
++  * (`WumingFPConvert`, `WumingFpMisc`) adds the fourth, so the result of the
++  * launch cycle is valid `Stall` cycles later.  `WumingCore` holds the operands
++  * in `sFpCvt` for exactly this many cycles; it is the single place that
++  * couples the two sides.
++  */
++object WumingFpCvtPipe {
++  val Stall = 4
 +}
 +
 +/** Every conversion unit of spec/SimRISC-07 §1 behind one port, so the core
@@ -884,8 +944,12 @@ index 0000000..c8fe9fa
 +      out := fo2ft.io.out; flags := fo2ft.io.flags
 +    }
 +  }
-+  io.out := out
-+  io.flags := flags
++  // `m19-chipyard-012`: the third pipeline boundary.  Keeping the selected
++  // conversion result in its own register removes the whole conversion family
++  // from the `rf` write-data cone (`m19-chipyard-011` measured `fcsr_cone` +
++  // `fp_scale_round` as the worst cells at 100 MHz).
++  io.out := RegNext(out)
++  io.flags := RegNext(flags)
 +}
 +
 +/** The operations behind `WumingFPArith` (spec/SimRISC-07 §2). */
@@ -2074,44 +2138,84 @@ index 0000000..c8fe9fa
 +  val qExp: SInt = raw.sExp - (BigInt(1) << expWidth).S - (sigWidth - 1).S
 +  val integral = qExp >= 0.S
 +
++  // ---- stage 1: decode (`m19-chipyard-012`) ------------------------------
++  // `RegNext(raw.sig)` leaves the width unknown to the elaboration-time
++  // `place` (it asks `getWidth`); an explicitly typed Reg keeps it known.
++  val sigR = Reg(UInt((sigWidth + 1).W))
++  sigR := raw.sig
++  val qExpR = RegNext(qExp)
++  val integralR = RegNext(integral)
++  val signR = RegNext(raw.sign)
++  val isNaNR = RegNext(raw.isNaN)
++  val isSigNaNR = RegNext(raw.isSigNaN)
++  val modeR = RegNext(io.mode)
++  val exactR = RegNext(io.exact)
++  val inR = RegNext(io.in)
++
++  // ---- stage 2: alignment (`place`) --------------------------------------
 +  // Integer part and the two bits below it.  Working on `2 * |x|` puts the
 +  // round bit in bit 0 of the window and leaves everything below it to the
 +  // sticky flag: `place` truncates towards zero and reports any dropped bit.
++  // `m19-chipyard-012`: the 55-bit window shift is the deep half, so it ends
++  // at its own boundary; the round and the encode follow in stages 3 and 4.
 +  val (twiceBits, belowRound) =
-+    WumingFPAlu.place(raw.sig, qExp +& 1.S, sigWidth + 2)
-+  val mag = twiceBits(sigWidth + 1, 1)
-+  val roundBit = twiceBits(0)
-+  val inexact = roundBit || belowRound
++    WumingFPAlu.place(sigR, qExpR +& 1.S, sigWidth + 2)
++  val twiceBitsR = RegNext(twiceBits)
++  val belowRoundR = RegNext(belowRound)
++  val modeR2 = RegNext(modeR)
++  val signR2 = RegNext(signR)
++  val integralR2 = RegNext(integralR)
++  val isNaNR2 = RegNext(isNaNR)
++  val isSigNaNR2 = RegNext(isSigNaNR)
++  val exactR2 = RegNext(exactR)
++  val inR2 = RegNext(inR)
 +
-+  val roundUp = MuxLookup(io.mode, false.B)(Seq(
-+    WumingRoundMode.RNE -> (roundBit && (belowRound || mag(0))),
++  // ---- stage 3: round to an integer --------------------------------------
++  val mag = twiceBitsR(sigWidth + 1, 1)
++  val roundBit = twiceBitsR(0)
++  val inexact = roundBit || belowRoundR
++
++  val roundUp = MuxLookup(modeR2, false.B)(Seq(
++    WumingRoundMode.RNE -> (roundBit && (belowRoundR || mag(0))),
 +    WumingRoundMode.RNA -> roundBit,
 +    WumingRoundMode.RTZ -> false.B,
-+    WumingRoundMode.RUP -> (!raw.sign && inexact),
-+    WumingRoundMode.RDN -> (raw.sign && inexact)))
++    WumingRoundMode.RUP -> (!signR2 && inexact),
++    WumingRoundMode.RDN -> (signR2 && inexact)))
 +  val res = mag +& roundUp
 +
++  // Explicitly typed for the same reason as `sigR`: `msbIndex` reads the width.
++  val resR = Reg(UInt((sigWidth + 2).W))
++  resR := res
++  val inexactR = RegNext(inexact)
++  val signR3 = RegNext(signR2)
++  val integralR3 = RegNext(integralR2)
++  val isNaNR3 = RegNext(isNaNR2)
++  val isSigNaNR3 = RegNext(isSigNaNR2)
++  val exactR3 = RegNext(exactR2)
++  val inR3 = RegNext(inR2)
++
++  // ---- stage 4 (into the family register): normalise/encode ---------------
 +  // Encode the integer exactly: `res <= 2^sigWidth` (`|x| < 2^sigWidth` because
 +  // `qExp < 0`), so it is either zero or a normal value of this format.
-+  val msb = WumingFPAlu.msbIndex(res)
++  val msb = WumingFPAlu.msbIndex(resR)
 +  val shift = Mux(msb <= (sigWidth - 1).U, (sigWidth - 1).U - msb, 0.U)
-+  val fract = Mux(msb <= (sigWidth - 1).U, (res << shift)(sigWidth - 2, 0),
++  val fract = Mux(msb <= (sigWidth - 1).U, (resR << shift)(sigWidth - 2, 0),
 +    0.U((sigWidth - 1).W))
-+  val expOut = Mux(res === 0.U, 0.U, (msb +& bias.U)(expWidth - 1, 0))
-+  val rounded = raw.sign ## expOut ## fract
++  val expOut = Mux(resR === 0.U, 0.U, (msb +& bias.U)(expWidth - 1, 0))
++  val rounded = signR3 ## expOut ## fract
 +
 +  // Canonical quiet NaN of this format: sign 0, payload 0 (spec §2.3).
 +  val qnan = 0.U(1.W) ##
 +    ((BigInt(1) << expWidth) - 1).U(expWidth.W) ##
 +    (BigInt(1) << (sigWidth - 2)).U((sigWidth - 1).W)
 +
-+  io.out := Mux(raw.isNaN, qnan,
-+    Mux(integral, io.in, rounded)).pad(64)
++  io.out := Mux(isNaNR3, qnan,
++    Mux(integralR3, inR3, rounded)).pad(64)
 +  // `NX` only for `roundToIntegralExact` and only when the value changed; the
 +  // pass-through shapes (already integral, Inf, zero) are never inexact.
 +  // `rf0[4:0]` order: bit4 NX ... bit0 NV, so `NX` comes first in the `Cat`.
-+  io.flags := Cat(io.exact && !integral && inexact && !raw.isNaN,
-+    false.B, false.B, false.B, raw.isSigNaN)
++  io.flags := Cat(exactR3 && !integralR3 && inexactR && !isNaNR3,
++    false.B, false.B, false.B, isSigNaNR3)
 +}
 +
 +/** `scaleB` (spec/SimRISC-07 §2.1, IEEE 754-2019 §9.2), m12-chipyard-015.
@@ -2142,9 +2246,11 @@ index 0000000..c8fe9fa
 +  })
 +
 +  val raw = WumingRecFN.rawFloatFromFN(expWidth, sigWidth, io.in)
-+  val rounder = Module(new WumingRoundAnyRawFNToRecFN(
-+    expWidth, sigWidth, expWidth, sigWidth))
 +
++  // ---- stage 1: exponent sum and clamp -----------------------------------
++  // `m19-chipyard-012`: the 72-bit sum/compare is the first half of 010's
++  // 17.71 ns scaleB lane; it ends at this register, then the rounder aligns
++  // and rounds in the next two stages.
 +  val lo = WumingRecFN.minNormExp(expWidth) - sigWidth - 2
 +  val hi = (BigInt(6) << (expWidth - 2)) + 2
 +  val wide = 72
@@ -2153,19 +2259,36 @@ index 0000000..c8fe9fa
 +  val loS = lo.S((wide + 1).W)
 +  val clamped = Mux(sum > hiS, hiS, Mux(sum < loS, loS, sum))
 +
-+  val scaled = Wire(new WumingRawFloat(expWidth, sigWidth))
-+  scaled.isNaN := raw.isNaN
-+  scaled.isInf := raw.isInf
-+  scaled.isZero := raw.isZero
-+  scaled.sign := raw.sign
-+  scaled.sExp := clamped(expWidth + 1, 0).asSInt
-+  scaled.sig := raw.sig
++  val clampedR = Reg(SInt((wide + 1).W))
++  clampedR := clamped
++  val sigR = Reg(UInt((sigWidth + 1).W))
++  sigR := raw.sig
++  val isNaNR = RegNext(raw.isNaN)
++  val isInfR = RegNext(raw.isInf)
++  val isZeroR = RegNext(raw.isZero)
++  val signR = RegNext(raw.sign)
++  val isSigNaNR = RegNext(raw.isSigNaN)
++  val modeR = RegNext(io.mode)
 +
++  // ---- stage 2: scaled raw float; the rounder aligns ---------------------
++  val scaled = Wire(new WumingRawFloat(expWidth, sigWidth))
++  scaled.isNaN := isNaNR
++  scaled.isInf := isInfR
++  scaled.isZero := isZeroR
++  scaled.sign := signR
++  scaled.sExp := clampedR(expWidth + 1, 0).asSInt
++  scaled.sig := sigR
++
++  // `split = 2`: the explicit stage-1 register above plus the align and round
++  // boundaries are three internal stages; the family output register is the
++  // fourth.
++  val rounder = Module(new WumingRoundAnyRawFNToRecFN(
++    expWidth, sigWidth, expWidth, sigWidth, split = 2))
 +  rounder.io.in := scaled
 +  // sNaN raises NV; a qNaN is canonicalised by the primitive (spec §1.4).
-+  rounder.io.invalidExc := raw.isSigNaN
++  rounder.io.invalidExc := isSigNaNR
 +  rounder.io.infiniteExc := false.B // scaleB has no divide-by-zero lane
-+  rounder.io.roundingMode := io.mode
++  rounder.io.roundingMode := modeR
 +
 +  io.out := WumingRecFN.fNFromRecFN(expWidth, sigWidth, rounder.io.out).pad(64)
 +  io.flags := rounder.io.exceptionFlags
@@ -2206,12 +2329,15 @@ index 0000000..c8fe9fa
 +  }
 +
 +  def pick[T <: chisel3.Data](isFo: Bool, ft: T, fo: T): T = Mux(isFo, fo, ft)
-+  io.out := MuxLookup(io.op, 0.U(64.W))(Seq(
++  // `m19-chipyard-012`: the family's third pipeline boundary.  The four lanes
++  // (rnd/sclb x ft/fo) each carry two internal registers, so registering the
++  // selected result keeps the write path out of the `rf` cone.
++  io.out := RegNext(MuxLookup(io.op, 0.U(64.W))(Seq(
 +    WumingFpMiscOp.RND -> pick(io.isFo, rndFt.io.out, rndFo.io.out),
-+    WumingFpMiscOp.SCLB -> pick(io.isFo, sclbFt.io.out, sclbFo.io.out)))
-+  io.flags := MuxLookup(io.op, 0.U(5.W))(Seq(
++    WumingFpMiscOp.SCLB -> pick(io.isFo, sclbFt.io.out, sclbFo.io.out))))
++  io.flags := RegNext(MuxLookup(io.op, 0.U(5.W))(Seq(
 +    WumingFpMiscOp.RND -> pick(io.isFo, rndFt.io.flags, rndFo.io.flags),
-+    WumingFpMiscOp.SCLB -> pick(io.isFo, sclbFt.io.flags, sclbFo.io.flags)))
++    WumingFpMiscOp.SCLB -> pick(io.isFo, sclbFt.io.flags, sclbFo.io.flags))))
 +}
 +
 +/** Quiet / signalling compare (hardfloat `CompareRecFN`), spec/SimRISC-07 §4.
