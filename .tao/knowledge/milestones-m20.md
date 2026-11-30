@@ -24,7 +24,6 @@
 | m20-testcases-032 | 2–4 h | env-smon/umon 向量寄存器迁 0.8.1（rc8/rc10→rc14/rc15，cg5→cg4） |
 | m20-integ-006 | 2–4 h | 空签名与槽数守卫（ISS-m20-005 runner 侧；**等 029 改完 `run_arch.py` 再派**） |
 | m20-integ-005 | 3–5 h | 三方探针新几何复核 |
-| m20-infra-009 | 8–16 h | contract 与 spec 内容级一致性核对 + 新增 L1 门控（判据派生，见任务书） |
 | m20-testcases-024 | 3–5 h | S1 异常连续/嵌套进入 |
 | m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |
 | m20-testcases-026 | 3–4 h | S3 `lr` 后异步中断进入 ⇒ `sc` 必败 |
@@ -33,6 +32,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-009 | 2026-11-30 10:44 | 8–16 h | contract↔spec 内容级一致性核对 + 新增 L1 门控（含代码内手抄区间扫描） |
 | m20-gem5-009 | 2026-11-30 09:58 | 1 h | gem5 的 cfx 保留集 `35–61` → `33–60`（fence cfx61 误判 ILLI） |
 | m20-chipyard-006 | 2026-11-30 09:04 | 3–6 h | check-idl-full 的 3 条 cfx 镜像仅 chipyard 腿红的定位与修复 |
 
