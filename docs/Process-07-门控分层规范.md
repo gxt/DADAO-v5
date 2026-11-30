@@ -305,6 +305,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-component-changelog` | L1 | `components/*/changelog.md` + `tests/tset/*/changelog.md` | 覆盖（带补丁集套件必须有） | —（形态） | `tools/infra/check_component_changelog.py:10-17,42` | 无 |
 | `check-contracts-pending` | L1 | `.tao/contracts/**` | — | —（待定标记须带 ADR/ISS 指针） | `tools/infra/check_contracts_pending.py:43-50` | 无 |
 | `check-contract-relocs` | L1 | `contract-elf §2.2` ↔ `contract-dynlink §4.3` | — | 一致性（两表逐行） | `tools/infra/check_contract_relocs.py:9-24` | 无 |
+| `check-contract-spec-facts` | L1 | `contract-see`（A 类正文；分配真源 `contract-cfx-aliases §1`）+ `spec/DADAO-12`/`spec/Kaiwu` 现行正文（附录排除）+ `contracts/{machine,legality_rules,opcodes}.yaml` + 代码 `components/**/*.patch`（仅 `+` 行）/`tools/**`/`tests/**` | —（不建文件白名单；代码侧只扫既有 `cfx*Reserved` 定义） | 一致性（两侧现场派生后双向比对：集合/字典/区间/位域/几何；代码手抄保留集 ↔ 合约派生；历史/附录按路径前缀排除并计数） | `tools/infra/check_contract_spec_facts.py`（A1–A9；`--self-test` 16 类注入） | C1/C2（`contract-see §2` 的 Tiny 几何冲突）**只报不判**；A9 临时豁免 `ISS-m20-048`（gem5 `b6.cc`，`m20-gem5-009` 在修）合入后须删；`qemu/tools/tests` 尚有 8 处注记性旧值，只在 `--strict-comments` 下红 |
 | `check-cfx-aliases` | L1 | `.tao/contracts/contract-cfx-aliases.md` | — | 逐字节（重生成比对） | `tools/spec/check_cfx_aliases.py:2-12` | 无 |
 | `check-cfx-alias-table` | L1 | `contracts/cfx-aliases.txt` | — | 逐字节（spec 投影） | `tools/llvm/gen_cfx_alias_table.py:37-41` | 无 |
 | `check-cfx-alias-install` | 按需（需 install-host） | 三副本（源/构建树/安装根） | — | sha256 锁（逐字节） | `tools/llvm/check_cfx_alias_install.py:9-19,46-51` | 需 install-host，不入 L1 |
