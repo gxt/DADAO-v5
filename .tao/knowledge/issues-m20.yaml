@@ -1277,3 +1277,12 @@
   closed_in: null
   resolved_by: null
   title: 【P2】chipyard Vast `arch-power-001/002` 180 s 超时（rc=-2），`sim.log` 仅 `[WumingSemi] init` 一行；全量 arch 的 2396 s 中 360 s 是这两例。复核期间发现这 2 例超时后 verilator 子进程未被杀净（2 个孤儿 sim 99.9% CPU 常驻 >1 h，主会话已清理）；建议缩小 power 载体窗口/提高超时，并确认 runner 超时能杀净子进程。
+- id: ISS-m20-140
+  scope:
+  - infra
+  - chipyard
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P2】`sync_node_artifacts.sh` 未同步 chipyard harness 运行库（`libriscv.so`/`libdramsim.so`/`libatomic.so.1`）与 Vast 二进制，且 harness `RPATH` 烧死主控机仓库绝对路径（`readelf -d` 实证，指向主控机 conda 库目录）⇒ 新节点无该路径时 `ldd` 报 `libriscv.so => not found`/`libdramsim.so => not found`，直接跑 harness rc=127。m20-infra-013 现状是把三库塞 `<chipyard>/.conda-env/{riscv-tools/lib,lib}` 并靠 `chipyard_engine.default_env` 的 `LD_LIBRARY_PATH` 绕过（属**绕过非修复**）；同步清单对三库 grep 0 命中、也不同步 Vast（`FILES` 仅 Tiny/qemu/gem5），新节点会再踩。建议落点：同步清单补三库 + Vast，或重链 harness `RPATH` 为 `$ORIGIN` 相对路径。'
