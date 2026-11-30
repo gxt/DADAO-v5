@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-036 | 1–2 h | picolibc `sysconf(_SC_CLK_TCK)` 与 `times()` 单位对齐（ISS-506） |
 | m20-testcases-034 | 10–11 h | issue 测试侧 C 批（8 实现 + 5 只定位）｜**等 033 合入** |
 | m20-testcases-035 | 3–4 h | issue 收口尾批（5 实现 + 4 soak 指引）｜**等 033 合入** |
 | m20-testcases-024 | 3–5 h | S1 异常连续/嵌套进入 |
