@@ -911,15 +911,15 @@
     `_locked-check-linux-k0` 起手 `export DADAO_SHARED_SOURCE_OWNER=gate-sole-writer`，或
     `check_k0.py` 调 apply-series 时显式传），并在 `docs/Process-07` 写明「L2/L3 跑批 = sole writer
     的合法场景」。
-- id: ISS-m20-048
+- id: ISS-m20-049
   scope:
   - testcases
   - arch
   milestone: M20
   status: closed
   closed_in: M20
-  resolved_by: m20-testcases-032（2026-11-30：两处 harness 配置修复，6 条 S/U 用例 qemu 真 PASS；
-    待主会话验收/合入后关闭）
+  resolved_by: m20-testcases-032（env-smon 打开 cfx2 supv 声明、umon 传 ENV_TLB_INVALIDATE；6
+    例 S/U 在 qemu 上真 PASS，四组注入可复现）
   title: 【P2】arch 的 S/U 全红在 `ISS-m20-045` 的首个阻塞（env 写 `rc8/rc10` 向量 ⇒ `CFXREG`） 之后还有两个
     harness 配置缺口，`m20-testcases-032` **已定位并修复**：① smon —— `cfx_perm.inc` 把未声明的 cfx2
     supv 行四类掩码收窄（源位 3=1），而 body 签名区/栈在 **cfx_smon SRAM**（`0x0bff_0000_1000`），supv
@@ -950,10 +950,9 @@
   - gem5
   - testcases
   milestone: M20
-  status: closed
-  closed_in: M20
-  resolved_by: m20-testcases-032（env-smon 打开 cfx2 supv 声明、umon 传 ENV_TLB_INVALIDATE；6
-    例 S/U 在 qemu 上真 PASS，四组注入可复现）
+  status: open
+  closed_in: null
+  resolved_by: null
   title: 【P2】gem5 B6 `exec/b6.cc::cfxReserved` 仍是旧保留集 `6–14/16–31/35–61`，与 `DADAO-12
     §1` 的 `6–14/16–31/33–34/35–60` 不一致：`fence cfx61`（uart）被误判 ILLI，`fence_ciii_cfx`
     在 gem5 上进入 hmon 后无签名输出（`check-idl-full` 唯一剩余红项）；`fence cfx33/34` 反而被误放行。Tiny 的
