@@ -70,3 +70,9 @@
 - **2026-11-27 `m19-infra-002`**
   - 摘要：**Tiny 新几何地址图迁移（内容改，版本号未升）**：`cross-dadao.txt` 默认值由旧 Tiny（flash `0xffffffff0000`/64 KiB、ram `0xffffff010100`/`0x7dfe00` ⇒ `__stack=0xffffff7eff00`）改为新几何——flash `0xffffffff0000`/8 KiB、ram `0xffffff002000`/`0x3d000`（应用窗口 = `MAIN_SRAM_BASE+0x2000` 至栈顶 `0x3F000`，MemRAS 4 KiB 在窗口外）⇒ `__stack=0xffffff03f000`、entry `0xffffff002000`；新增 `default_stack_size=0x7000`（guard_lo 4 KiB + STACK 24 KiB）⇒ `__heap_end=0xffffff038000`（堆不进入未映射 guard），`__stack_bottom=0xffffff038000`；`picolibc.ld.in` 增 `__exit_block=0xffffff000030` 绝对符号（EXIT 参数块，退出码 `+0x38`）。`series` **17 不变**（两份既有补丁改）。上游版本/组件锁未改（版本号升级待用户确认）。
   - 执行者：engineer
+
+## M20
+
+- **2026-11-30 `m20-testcases-036`**
+  - 摘要：**`sysconf(_SC_CLK_TCK)` 与 `times()` 单位对齐（`ISS-506`）**：`libos/semihost/common/sysconf.c` 的 `_SC_CLK_TCK` 原返回 `sys_semihost_tickfreq()`（qemu-dadao 上 1e9，即 `SYS_ELAPSED` 的宿主纳秒），而 `m15-infra-010` 起 `times()`/`clock()` 已按 `CLOCKS_PER_SEC`（1e6）缩放 ⇒ `times()` 除以 `sysconf(_SC_CLK_TCK)` 小 1000×。改为返回 `CLOCKS_PER_SEC`，与 `times()` 共用同一真源（不新增第二个硬编码）；补丁注释写明 `SYS_TICKFREQ` 的纳秒语义、`times()` 固定用 1e6 是本机约定（`ADR-0058 D2` 禁止改 `CLOCKS_PER_SEC`）以及 `sysconf` 必须跟随的依据。`series` **17 → 18**（新增 `libos/semihost/common/sysconf.c.patch`），上游版本/组件锁未改。
+  - 执行者：engineer

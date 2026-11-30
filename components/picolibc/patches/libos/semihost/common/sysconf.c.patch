@@ -1,0 +1,34 @@
+diff --git a/libos/semihost/common/sysconf.c b/libos/semihost/common/sysconf.c
+index ffcb4a4..6322b8c 100644
+--- a/libos/semihost/common/sysconf.c
++++ b/libos/semihost/common/sysconf.c
+@@ -35,6 +35,7 @@
+ 
+ #include <unistd.h>
+ #include <errno.h>
++#include <time.h>
+ #include "semihost.h"
+ 
+ long
+@@ -42,7 +43,20 @@ sysconf(int name)
+ {
+     switch (name) {
+     case _SC_CLK_TCK:
+-        return sys_semihost_tickfreq();
++        /*
++         * SYS_TICKFREQ (contract-semihosting.md §3, service 0x31) is
++         * SYS_ELAPSED ticks per second; on qemu-dadao it is 1e9, i.e. the host
++         * nanoseconds the semihosting SYS_ELAPSED reports (ADR-0058 Context,
++         * ISS-502/ISS-506).  times()/clock() do not return
++         * that raw count: they scale it to CLOCKS_PER_SEC units (1e6, the
++         * ANSI/POSIX value this port keeps -- changing CLOCKS_PER_SEC to 1e9
++         * is forbidden by ADR-0058 D2).  sysconf(_SC_CLK_TCK) must report the
++         * unit times() actually uses, so it follows CLOCKS_PER_SEC, not
++         * tickfreq; otherwise times() divided by sysconf(_SC_CLK_TCK) is off
++         * by tickfreq/CLOCKS_PER_SEC (1000x).  CLOCKS_PER_SEC is the single
++         * true source shared with times(); no second constant here.
++         */
++        return CLOCKS_PER_SEC;
+     default:
+         errno = EINVAL;
+         return -1;
