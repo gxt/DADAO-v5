@@ -9,25 +9,75 @@
 #   - `.work/`、`.cache/` 是 gitignore，`clean -fd` 不会删（不加 -x）。
 #   - 节点上若有本地改动，会先打印清单再丢弃（符合「节点不承担仓库修改」）。
 #
-# 用法:
-#   tools/infra/sync_node_repo.sh                 # 用 $DADAO_NODES
-#   tools/infra/sync_node_repo.sh gxt@host1,gxt@host2
-#   REPO=~/DADAO-v5 tools/infra/sync_node_repo.sh # 节点仓库路径（默认 ~/DADAO-v5）
+# `--reset-components`（ISS-left-017）：**仓库**同步干净不等于**组件源树**可重放。
+# 节点 `.work/source/<c>` 停在旧的 `dadao: <c> patch series` 提交时，
+# `apply_series --component <c>` 会以「HEAD is neither base nor base+1 …」拒绝，整个
+# 远端构建就卡在一步手工 `git reset`。该选项在仓库同步后，对每个 enabled 且非
+# patchless 的组件跑 `tools/infra/replay_source.sh <c>`（按 `components.lock.toml`
+# 的 base reset + 重放 master 补丁集 + E1 自检）；`REBUILD=1` 时再跑对应的
+# `make build-*`（映射见下；chipyard 的 Verilator 重建代价大，只提示不自动跑）。
 #
-# 退出码: 0 = 全部节点 HEAD 与主控机一致且工作树干净；非零 = 任一节点失败。
+# 用法:
+#   tools/infra/sync_node_repo.sh                       # 用 $DADAO_NODES
+#   tools/infra/sync_node_repo.sh gxt@host1,gxt@host2
+#   tools/infra/sync_node_repo.sh --reset-components    # 同步 + 组件源树重置
+#   REBUILD=1 tools/infra/sync_node_repo.sh --reset-components gxt@host1
+#   REPO=~/DADAO-v5 tools/infra/sync_node_repo.sh       # 节点仓库路径（默认 ~/DADAO-v5）
+#
+# 退出码: 0 = 全部节点 HEAD 与主控机一致且工作树干净（含要求的组件重置/重建）；
+#         非零 = 任一节点失败。
 set -euo pipefail
+
+usage() {
+    sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+}
+
+RESET_COMPONENTS=0
+HOSTS_ARG=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage ;;
+        --reset-components) RESET_COMPONENTS=1 ;;
+        --) shift; break ;;
+        -*) echo "sync-node-repo: ERROR: 未知选项 $1（见 --help）" >&2; exit 2 ;;
+        *) [ -z "$HOSTS_ARG" ] || { echo "sync-node-repo: ERROR: 多余参数 $1" >&2; exit 2; }
+           HOSTS_ARG="$1" ;;
+    esac
+    shift
+done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-HOSTS="${1:-${DADAO_NODES:-}}"
+HOSTS="${HOSTS_ARG:-${DADAO_NODES:-}}"
 REMOTE_REPO="${REPO:-}"
 BUNDLE_DIR="$ROOT/.work/node-sync"
 BUNDLE="$BUNDLE_DIR/DADAO-v5-master.bundle"
+PYTHON="${PYTHON:-python3}"
 
 if [ -z "$HOSTS" ]; then
     echo "sync-node-repo: ERROR: 没有节点清单；传参数或用 DADAO_NODES" >&2
     exit 2
+fi
+
+# 组件清单（本地 manifest 是唯一真源；节点侧只按名字重放）。
+COMPONENTS=""
+if [ "$RESET_COMPONENTS" -eq 1 ]; then
+    COMPONENTS="$("$PYTHON" - "$ROOT" <<'PY'
+import sys
+import tomllib
+from pathlib import Path
+
+repo = Path(sys.argv[1])
+with (repo / "manifests/components.lock.toml").open("rb") as stream:
+    manifest = tomllib.load(stream)
+names = [c["name"] for c in manifest.get("component", [])
+         if c.get("enabled") and not c.get("patchless")]
+print(" ".join(names))
+PY
+)"
+    echo "sync-node-repo: --reset-components: $COMPONENTS"
 fi
 
 mkdir -p "$BUNDLE_DIR"
@@ -43,7 +93,8 @@ for host in "${ARR[@]}"; do
     [ -n "$host" ] || continue
     echo "---- $host"
     scp -q "$BUNDLE" "$host:DADAO-v5-master.bundle"
-    if ! ssh -o BatchMode=yes "$host" "REMOTE_REPO='$REMOTE_REPO' WANT='$LOCAL_HEAD' bash -s" <<'EOF'
+    if ! ssh -o BatchMode=yes "$host" \
+        "REMOTE_REPO='$REMOTE_REPO' WANT='$LOCAL_HEAD' COMPONENTS='$COMPONENTS' REBUILD='${REBUILD:-0}' bash -s" <<'EOF'
 set -euo pipefail
 target="${REMOTE_REPO:-$HOME/DADAO-v5}"
 cd "$target"
@@ -60,6 +111,33 @@ left="$(git status --porcelain -uall | wc -l)"
 echo "  head=$node_head dirty=$left"
 [ "$left" -eq 0 ] || { echo "  [fail] 清理后仍不干净" >&2; exit 1; }
 [ "$node_head" = "$WANT" ] || { echo "  [fail] HEAD 与主控机不一致（want $WANT）" >&2; exit 1; }
+
+rebuild_target() {
+    case "$1" in
+        llvm-project) echo "install-host" ;;
+        qemu)         echo "build-qemu" ;;
+        gem5)         echo "build-gem5" ;;
+        musl)         echo "build-musl" ;;
+        picolibc)     echo "build-picolibc" ;;
+        busybox)      echo "build-busybox" ;;
+        linux)        echo "linux-vmlinux" ;;
+        *)            echo "" ;;
+    esac
+}
+
+for c in $COMPONENTS; do
+    echo "  [reset] $c: base + master patch set"
+    "$target/tools/infra/replay_source.sh" "$c"
+    if [ "${REBUILD:-0}" = "1" ]; then
+        tgt="$(rebuild_target "$c")"
+        if [ -n "$tgt" ]; then
+            echo "  [rebuild] $c -> make $tgt"
+            make -C "$target" "$tgt" "JOBS=${JOBS:-32}"
+        else
+            echo "  [rebuild] $c: 无自动重建目标（Verilator 代价大），请按需手工 make" >&2
+        fi
+    fi
+done
 EOF
     then
         echo "  [fail] $host"

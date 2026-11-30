@@ -79,6 +79,8 @@ READER_ENTRIES = [
     "tools/qemu/user_mode_smoke.py",
     "tools/qemu/semantics_gate.py",
     "tools/qemu/k0_boot_probe.py",
+    # ISS-left-016: the kernel suite reads the shared linux build tree.
+    "tools/linux/suite/run_suite.py",
 ]
 
 

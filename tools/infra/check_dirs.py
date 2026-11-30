@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -238,6 +239,47 @@ def check_residue(errors: list[str], root: Path | None = None) -> None:
                 break
 
 
+def check_task_worktree_links(errors: list[str], strict: bool = False) -> None:
+    """ISS-389: a task worktree must symlink ``.work``/``.dadao`` to the main tree.
+
+    A task worktree that has its **own** ``.work`` starts from an empty build
+    tree: ``make check-*`` then rebuilds LLVM (13 GB) into it and fills tmpfs
+    (``m12-chipyard-012``).  The mirror image is ``ISS-left-019`` (a worktree
+    without the links, or a probe resolving through them, writes into the main
+    tree).  ``git worktree list`` is the source of truth; the first entry is the
+    main worktree (which legitimately owns the real directories).
+
+    Default is a **warning** (``strict=False``): the listed worktrees may belong
+    to another live session and cleaning them is that session's ``/complete``
+    step, not a reason to turn L1 red for everyone.  ``--strict-worktrees``
+    makes it an ERROR (evidence runs / cleanup sweeps use it).
+    """
+    result = subprocess.run(["git", "worktree", "list", "--porcelain"],
+                            capture_output=True, text=True, cwd=ROOT)
+    if result.returncode != 0:
+        errors.append(f"git worktree list failed: {result.stderr.strip()}")
+        return
+    paths = [line.split(" ", 1)[1] for line in result.stdout.splitlines()
+             if line.startswith("worktree ")]
+    if len(paths) <= 1:
+        return
+    for raw in paths[1:]:
+        tree = Path(raw)
+        for name in (".work", ".dadao"):
+            link = tree / name
+            # lexists: a dangling symlink is still a link (its target may be
+            # being created); a real directory/file is the violation.
+            if not os.path.lexists(link) or link.is_symlink():
+                continue
+            message = (f"{tree}: {name} exists but is not a symlink to the main "
+                       f"worktree's {name} (a task tree must not build into its "
+                       f"own .work -- ISS-389)")
+            if strict:
+                errors.append(message)
+            else:
+                print(f"check-dirs: WARN {message}", file=sys.stderr)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -247,6 +289,11 @@ def main() -> int:
     parser.add_argument(
         "--root", type=str, default=None,
         help="Override scan root directory (default: repo root). Only used with --residue.",
+    )
+    parser.add_argument(
+        "--strict-worktrees", action="store_true",
+        help="task worktrees whose .work/.dadao is not a symlink are ERRORs "
+             "(default: warning; the tree may belong to another session)",
     )
     args = parser.parse_args()
 
@@ -263,6 +310,7 @@ def main() -> int:
         check_ref_paths(errors)
         check_symlink_prefix(errors)
         check_b7_ref_imports(errors)
+        check_task_worktree_links(errors, strict=args.strict_worktrees)
 
     if errors:
         for error in errors:

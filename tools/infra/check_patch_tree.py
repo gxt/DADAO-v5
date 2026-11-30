@@ -89,6 +89,13 @@ import submodule_patches
 
 ROOT = Path(__file__).resolve().parents[2]
 DIFF_GIT = re.compile(r"^diff --git a/(.+?) b/(.+)$")
+#: ``@@ -<start>[,<count>] +<start>[,<count>] @@``; group 1/2 = the counts
+#: (absent count means 1, RFC 19 §5.3).
+HUNK_HEADER = re.compile(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
+#: String/char literals and line comments: their braces are not code structure,
+#: so they are removed before the new-file brace balance count (ISS-left-008).
+_STRING_OR_COMMENT = re.compile(
+    r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|//[^\n]*')
 # Same normalization as tools/infra/make_patch.py::_normalize_index.
 INDEX_LINE = re.compile(r"^index [0-9a-f]+\.\.[0-9a-f]+.*$", re.MULTILINE)
 
@@ -135,6 +142,75 @@ def patch_targets(patch: Path) -> tuple[int, list[str]]:
 def normalize_index(text: str) -> str:
     """Strip ``index`` lines so ``core.abbrev`` differences do not cause noise."""
     return INDEX_LINE.sub("", text)
+
+
+def patch_integrity(patch: Path) -> list[str]:
+    """Cheap structural self-check of one patch file (ISS-left-008).
+
+    ``check-patch-tree`` proves "patch tree == source worktree"; it says nothing
+    about the *patch* being well formed, so a source tree missing a closing line
+    is exported faithfully and every assertion stays green (``m18-linux-016``:
+    ``} // namespace gem5`` was missing, brace count 544:543, rc=0).  Three
+    checks, each derivable from the patch text alone (no source tree needed):
+
+    * the file ends with a newline (a truncated write is the "missing tail" case);
+    * every ``@@`` hunk's ``-``/``+`` line counts match the header (a dropped
+      last line changes the count -- this is what catches a truncated hunk);
+    * for a *new* file, the added C/C++ text has balanced braces/parens (the
+      legal first state of a file cannot be half a definition).
+
+    Returns the problem strings (empty = OK).
+    """
+    problems: list[str] = []
+    try:
+        raw = patch.read_bytes()
+        text = raw.decode("utf-8", errors="replace")
+    except OSError as exc:
+        return [f"cannot read {patch}: {exc}"]
+    if not raw.endswith(b"\n"):
+        problems.append(f"{patch.name}: file does not end with a newline "
+                        "(truncated write?)")
+
+    lines = text.splitlines()
+    i = 0
+    new_file = False
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("new file mode"):
+            new_file = True
+        match = HUNK_HEADER.match(line)
+        if not match:
+            i += 1
+            continue
+        old_n = int(match.group(1)) if match.group(1) else 1
+        new_n = int(match.group(2)) if match.group(2) else 1
+        i += 1
+        body: list[str] = []
+        while i < len(lines) and not lines[i].startswith("@@") \
+                and not lines[i].startswith("diff --git"):
+            body.append(lines[i])
+            i += 1
+        old_seen = sum(1 for b in body if b[:1] in (" ", "-"))
+        new_seen = sum(1 for b in body if b[:1] in (" ", "+"))
+        if old_seen != old_n or new_seen != new_n:
+            problems.append(
+                f"{patch.name}: hunk @@ -{old_n} +{new_n} @@ has "
+                f"{old_seen}/{new_seen} lines (expected {old_n}/{new_n}) "
+                "-- truncated or hand-edited hunk")
+
+    if new_file:
+        added = [line[1:] for line in lines
+                 if line.startswith("+") and not line.startswith("+++")]
+        body = "\n".join(added).replace("\\ No newline at end of file", "")
+        # Strings, char literals and line comments may carry unbalanced braces
+        # (`printf("{")`); they are not code structure, so drop them first.
+        code = _STRING_OR_COMMENT.sub("", body)
+        opens, closes = code.count("{"), code.count("}")
+        if opens != closes:
+            problems.append(
+                f"{patch.name}: new-file patch has unbalanced braces "
+                f"({opens}:{closes}) -- a truncated definition?")
+    return problems
 
 
 def git(*args: str, cwd: Path, env: dict | None = None, check: bool = True) -> subprocess.CompletedProcess:
@@ -353,6 +429,10 @@ def check_patch_set(
                 )
             else:
                 seen[target] = item
+        # ISS-left-008: the patch must also be *well formed*; "patch == worktree"
+        # says nothing about a source tree whose tail was already broken.
+        for problem in patch_integrity(patch):
+            errors.append(f"{label}: patch integrity: {problem}")
         expected_name = f"{targets[0]}.patch" if count == 1 else None
         if expected_name is not None and item != expected_name:
             errors.append(

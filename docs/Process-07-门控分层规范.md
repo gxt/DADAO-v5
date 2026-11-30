@@ -224,6 +224,18 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 - **vacuous fail-closed**：扫描面为空（"没东西可查"）⇒ 判 **FAIL**，不得因"没命中"而报绿。
 - **验收留证**：新门控须给「**注入反例 → FAIL → 还原 → 回绿**」真实输出（`cp` + md5 还原，**禁** `git checkout`/`restore`/`stash`）。
 
+## 5a'. 证据脚本的仓库根：按 cwd 推、主工作树拒绝（MUST，`ISS-left-019`）
+
+- **规则**：证据脚本**不得**用脚本自身路径（`dirname $0`/`Path(__file__)`）推仓库根——任务 worktree 里 `.work`/`.dadao` 是**主工作树**的软链，按脚本路径解析会把产物写进 `master`。一律按 **cwd**：
+  ```bash
+  ROOT=$(git rev-parse --show-toplevel) || exit 2
+  MAIN=$(git -C "$ROOT" worktree list --porcelain | awk '/^worktree /{print $2; exit}')
+  [ "$ROOT" != "$MAIN" ] || { echo "refusing to run in the main worktree" >&2; exit 2; }
+  ```
+- **自检**：在主工作树里执行同一脚本必须 **rc=2 且不写任何产物**（reviewer 复核时实跑一次）。
+- **实例**：`m14-linux-008`（`run.sh` 误写 6 文件）、`m16-gem5-010`（以证据目录为 cwd ⇒ `make_patch` 写脏主树 6 个补丁），均按 HEAD blob / `cp`+md5 复原。
+
+
 ## 5a. 验收必验「合并态」（MUST，2026-11-19）
 
 - **判据**：任务自测全绿**不等于**合入后全绿。收尾前必须把本任务 diff 套到**当前 master** 上再跑相关门控（或 `git merge master` 后在分支上跑），证明合并态 rc=0。

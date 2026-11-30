@@ -145,6 +145,16 @@ WRITER_TARGET_COMPONENTS = install-host:llvm,qemu install-cfx-aliases:llvm \
 # 读方（Python 脚本）用同一个状态目录：显式导出，`WRITER_STATE_DIR` 覆盖也生效。
 export DADAO_WRITER_STATE_DIR := $(WRITER_STATE_DIR)
 
+# ── 构建前磁盘预检 (ISS-464) ─────────────────────────────────────────────────
+# `m14-qemu-004` 实测：共享构建树 + 运行期证据把盘写满，一次 qemu 增量构建就因
+# ENOSPC 失败。`check-disk` 早已存在，但只在有人手动跑时生效。这里把它挂成**每个写
+# 共享构建树的目标**的前置（集合从 `WRITER_TARGET_COMPONENTS` 机械派生，不另列清单，
+# 新增 build-*/install-* 自动带上）；预检只报警不删文件（见 check_disk.py）。
+# 证据目录的到期归档 = `make archive-evidence MILESTONE=M<nn>`（`--apply` 才移动）。
+WRITER_TARGET_NAMES  = $(foreach e,$(WRITER_TARGET_COMPONENTS),$(firstword $(subst :, ,$(e))))
+DISK_PREFLIGHT_TARGETS = $(filter build-% install-% linux-%,$(WRITER_TARGET_NAMES))
+$(DISK_PREFLIGHT_TARGETS): check-disk
+
 # $(call writer-entry,<target>)      -> `<target>:<components>` 或空
 # $(call writer-components,<target>) -> `llvm,qemu` / 空（逗号分隔）
 # $(call writer-wrapped,<target>)    -> 实际写命令（写者目标先登记再重入 make）
@@ -1424,6 +1434,12 @@ check-writer-guards:
 # 的 `disk_use_pct`/`disk_alert` 行）。本目标**不删**任何东西。
 check-disk:
 	@$(PYTHON) tools/infra/check_disk.py --path .
+
+# ISS-464: 运行期证据按里程碑归档。默认 dry-run（只列计划）；`MILESTONE=M19 APPLY=1`
+# 才把 M19 及更早的证据移到运行期归档根（不删除，引用材料仍有副本）。
+# 构建目标的前置预检见上方 `DISK_PREFLIGHT_TARGETS`。
+archive-evidence:
+	@$(PYTHON) tools/infra/archive_evidence.py $(if $(MILESTONE),--milestone $(MILESTONE),) $(if $(APPLY),--apply,)
 
 # 里程碑收尾门控 (2026-10-17, A2; 归 **L2 层 / 里程碑收尾专项**，**不入** `check-modules`):
 # ⓪ SimRISC 归档：结构（`check-spec-archive`）+ 内容 sha256（`check-spec-archive-verify`）

@@ -30,8 +30,12 @@
 from __future__ import annotations
 
 import os
-import subprocess
+import sys
 from pathlib import Path
+
+# `ISS-465`/`ISS-m20-050`: 模拟器进程组（setsid + kill-after + 遗留子进程校验）。
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.testcases import run_group  # noqa: E402
 
 # 与 tests/shared/asm/signature.inc 同一口径
 SLOT = 8
@@ -107,25 +111,26 @@ def run(cmd, *, out=None, log=None, timeout=120, env=None):
     `--console-out`、chipyard `+semiout`），从该文件读字节；
     否则读进程 stdout。`log` 收 stdout+stderr（交互式调试不截断）。
     超时 ⇒ `rc = -2`、blob 为空（区别于任何 guest 退出码）。
+
+    进程组（`ISS-465`/`ISS-m20-050`）：模拟器以 `setsid` 起在自己的会话里，超时
+    按「SIGTERM → kill-after → SIGKILL」**整组**终止，并回扫 `/proc` 确认无遗留
+    子进程；有遗留 ⇒ 打印 `LEAK` 到 stderr（属工具链缺陷，必须可见）。
+    `-d`/`-D` 调试 dump 没有 `-dfilter` 窗口 ⇒ `DebugWindowError`（不静默放行）。
     """
     if out is not None:
         Path(out).unlink(missing_ok=True)
     full_env = dict(os.environ)
     if env:
         full_env.update(env)
-    stdout = subprocess.PIPE if log is None else open(log, "wb")
-    try:
-        try:
-            proc = subprocess.run(cmd, stdout=stdout, stderr=subprocess.STDOUT,
-                                  timeout=timeout, env=full_env,
-                                  stdin=subprocess.DEVNULL)
-            rc = proc.returncode
-            blob = proc.stdout if proc.stdout is not None else b""
-        except subprocess.TimeoutExpired:
-            rc, blob = -2, b""
-    finally:
-        if log is not None:
-            stdout.close()
+    res = run_group.run(cmd, timeout=timeout, log=log, env=full_env,
+                        require_debug_window=True)
+    if res.survivors:
+        print("signature.run: LEAK leftover pid(s) %s after %s"
+              % (res.survivors, cmd[0]), file=sys.stderr)
+    rc = res.rc
+    blob = res.output if log is None else b""
+    if res.timed_out:
+        blob = b""
     if out is not None:
         path = Path(out)
         blob = path.read_bytes() if path.is_file() else b""

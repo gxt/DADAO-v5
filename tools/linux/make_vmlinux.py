@@ -38,6 +38,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from tools.infra import writer_guard  # noqa: E402
 from tools.linux import make_defconfig as defconfig  # noqa: E402
 from tools.linux import paths as linux_paths  # noqa: E402
 
@@ -223,6 +224,11 @@ def main() -> int:
     parser.add_argument("--skip-code-range", action="store_true",
                         help="skip the relink-based code-range guard (evidence only)")
     args = parser.parse_args()
+
+    # ISS-462: `make vmlinux` writes the shared kernel build tree; a probe that
+    # calls this entry directly must be a registered writer (rc 75 when another
+    # live writer owns it).  Nested inside the make-side wrapper: no-op.
+    writer_guard.register_writer("linux", "linux-vmlinux")
 
     try:
         cmd, tools = defconfig.kernel_make_base()

@@ -527,6 +527,44 @@ def end(paths: list[Path]) -> None:
             _say(f"WARN cannot remove writer record {path}: {exc}")
 
 
+def register_writer(component: str, target: str,
+                    duration: float = DEFAULT_DURATION) -> list[Path]:
+    """Fail-closed writer registration for an entry *not* wrapped by ``make``.
+
+    Parse-level entries (``make_defconfig.py`` / ``make_vmlinux.py``, ISS-462)
+    are also reachable directly from probes and suite drivers, bypassing the
+    ``make`` wrapper that would have registered the write.  A live **foreign**
+    writer for the component therefore refuses the entry (rc 75, the same code
+    as the ``make``-side ``run``); a record this process already holds (the
+    entry called itself again) is nested and registers nothing.  The records
+    are removed at interpreter exit -- a hard kill leaves a stale record, which
+    the next reader/writer purges by pid/start-time.
+    """
+    state = state_dir()
+    live = live_records(state, [component], exclude_ancestors=True)
+    mine = [entry for entry in live
+            if isinstance((entry["record"] or {}).get("pid"), int)
+            and entry["record"]["pid"] == os.getpid()]
+    foreign = [entry for entry in live if entry not in mine]
+    if foreign:
+        lines = [f"REFUSED: a writer is active for {component}:"]
+        lines += [f"  - {describe(entry)} [{entry['reason']}]"
+                  for entry in foreign]
+        lines.append("  wait for it to finish; a second writer would leave a "
+                     "half-rewritten build tree (ISS-373/ISS-462)")
+        for line in lines:
+            print(f"writer-guard: {line}", file=sys.stderr, flush=True)
+        raise SystemExit(EXIT_BUSY)
+    if mine:
+        _say(f"nested: component {component} is already registered by this "
+             f"process; not registering a second record")
+        return []
+    records = begin(state, [component], target, duration=duration)
+    if records:
+        atexit.register(end, records)
+    return records
+
+
 # ---------------------------------------------------------------------------
 # reader side
 # ---------------------------------------------------------------------------

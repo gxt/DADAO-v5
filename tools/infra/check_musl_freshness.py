@@ -60,6 +60,10 @@ import toolchain_id as tid  # noqa: E402
 
 REMEDY = "run 'make build-musl-shared JOBS=8' (it rebuilds and reinstalls)"
 
+#: ISS-left-023: the static products the suite links against; each must be the
+#: current build's bytes in the sysroot, not an earlier install.
+STATIC_PRODUCTS = ("libc.a", "crt1.o")
+
 
 def sha256_of(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -93,6 +97,78 @@ def run_pic_checks(build_pic: Path, inst_pic: Path) -> int:
         check(f"installed {bm.PIC_ARCHIVE} == build {bm.PIC_ARCHIVE} (sha256)",
               build_hash, inst_hash, build_hash == inst_hash)
     return failed
+
+
+def run_static_checks(build_lib: Path, src_root: Path, current_src: str,
+                      stored_src: str | None) -> int:
+    """ISS-left-023: ``lib/libc.a`` and ``lib/crt1.o`` must be this build's.
+
+    The suite links **statically** and consumes these two products straight from
+    the musl build tree (``build_suite.musl_dir``); the sysroot copy is not what
+    a test image links against.  ``m18-integ-001`` ran the kselftest suite twice
+    on master with a ``libc.a`` built before the ``__dadao_argmask`` change and
+    every ``futex_waitv`` case failed with ``EINVAL`` -- the shared-library
+    checks above were green because they only looked at ``libc.so``.
+
+    Two cheap invariants, each with a reachable failure:
+      * both products exist in the build tree;
+      * no musl **source input** is newer than the products (a patch replay or a
+        hand edit after the build means the linked archive predates them), and
+        the recorded source stamp still describes the tree.
+    """
+    failed = 0
+
+    def check(name: str, expected: str, actual: str, ok: bool) -> None:
+        nonlocal failed
+        print(f"[{'PASS' if ok else 'FAIL'}] {name}: expected={expected} "
+              f"actual={actual}")
+        if not ok:
+            failed += 1
+
+    check("source stamp == current musl tree (static line)", current_src,
+          stored_src if stored_src is not None else "missing",
+          stored_src is not None and stored_src == current_src)
+
+    for name in STATIC_PRODUCTS:
+        product = build_lib / name
+        present = product.is_file()
+        check(f"build product lib/{name} present", "present",
+              "present" if present else "absent", present)
+        if not present:
+            continue
+        newest = _newest_source_mtime(src_root)
+        if newest is None:
+            check(f"lib/{name} newer than every source input", "comparable",
+                  "no source inputs found (skipped)", True)
+            continue
+        product_mtime = product.stat().st_mtime
+        check(f"lib/{name} newer than every source input", f">={newest:.0f}",
+              f"{product_mtime:.0f}", product_mtime >= newest)
+    return failed
+
+
+def _newest_source_mtime(src_root: Path) -> float | None:
+    """Newest mtime under the musl source tree, ignoring the build products.
+
+    ``lib/`` holds the products under test and ``obj/`` the stamps, so both are
+    skipped; a source/header newer than ``libc.a`` means the archive predates
+    its inputs (a patch replay landed after the build).
+    """
+    newest: float | None = None
+    for path in src_root.rglob("*"):
+        rel = path.relative_to(src_root).parts
+        if not rel or rel[0] in (".git", "lib", "obj"):
+            continue
+        try:
+            if not path.is_file():
+                continue
+            mtime = path.stat().st_mtime
+        except OSError:
+            continue
+        if newest is None or mtime > newest:
+            newest = mtime
+    return newest
+
 
 
 def run_checks(build_so: Path, inst_so: Path, link: Path, stored_tc: str | None,
@@ -318,6 +394,53 @@ def self_test() -> int:
         verdict("restore (all identities current)", "0 failures", rc)
         rc, _ = run_pic()
         verdict("restore (PIC archive current)", "0 failures", rc)
+
+        # 8: ISS-left-023 -- the *static* products must exist and be newer than
+        # every source input; the temp tree is the musl source root.
+        static_build = build_lib / "libc.a"
+        crt_build = build_lib / "crt1.o"
+        static_build.write_bytes(b"LIBC-A-BUILD\n")
+        crt_build.write_bytes(b"CRT1-BUILD\n")
+        src_input = root / "musl-src" / "internal" / "syscall.h"
+        src_input.parent.mkdir(parents=True)
+        src_input.write_bytes(b"SRC-INPUT\n")
+        src_root = root / "musl-src"
+        old = 1_000_000_000
+        os.utime(src_input, (old, old))
+        os.utime(static_build, (old + 1000, old + 1000))
+        os.utime(crt_build, (old + 1000, old + 1000))
+        stamp = "source-digest-A"
+
+        def run_static(stored=stamp, current=stamp):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = run_static_checks(build_lib, src_root, current, stored)
+            return rc, buf.getvalue()
+
+        rc, _ = run_static()
+        verdict("static products baseline", "0 failures", rc)
+        # 8: a source input newer than the products => stale archive.
+        mtime_backup = src_input.stat().st_mtime
+        os.utime(src_input, (old + 1_000_000, old + 1_000_000))
+        rc, _ = run_static()
+        verdict("inject-8 (source input newer than libc.a)", ">=1 failure", rc)
+        os.utime(src_input, (mtime_backup, mtime_backup))
+        rc, _ = run_static()
+        verdict("restore-8 (source mtime restored)", "0 failures", rc)
+        static_md5 = md5(static_build)
+        static_build.unlink()
+        rc, _ = run_static()
+        verdict("inject-9 (missing static libc.a)", ">=1 failure", rc)
+        static_build.write_bytes(b"LIBC-A-BUILD\n")
+        os.utime(static_build, (old, old))
+        restored = md5(static_build) == static_md5
+        print(f"[{'PASS' if restored else 'FAIL'}] self-test inject-9 restore: "
+              f"expected=md5 {static_md5} actual={md5(static_build)}")
+        bad += 0 if restored else 1
+        rc, _ = run_static(stored="source-digest-B")
+        verdict("inject-10 (source stamp behind the tree)", ">=1 failure", rc)
+        rc, _ = run_static()
+        verdict("restore (static products current)", "0 failures", rc)
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -341,21 +464,34 @@ def main() -> int:
         return 0
 
     syslib = paths.target_sysroot_dir() / "lib"
-    build_so = bm.MUSL_SRC / "lib" / bm.SONAME
+    build_lib = bm.MUSL_SRC / "lib"
+    build_so = build_lib / bm.SONAME
     inst_so = syslib / bm.SONAME
     link = syslib / bm.LDSO_NAME
+    current_src = bm.source_stamp()
+    stored_src = bm.read_source_stamp()
 
     if not build_so.is_file() and not inst_so.exists():
+        # Static-only workflow: no shared product to compare, but the static
+        # products are exactly what ISS-left-023 shows can go stale, so they are
+        # checked whenever the build tree has them.
+        if (build_lib / "libc.a").is_file():
+            failed = run_static_checks(build_lib, bm.MUSL_SRC, current_src,
+                                       stored_src)
+            if failed:
+                print(f"check-musl-freshness: FAIL ({failed} check(s)) -- {REMEDY}")
+                return 1
+            print("check-musl-freshness: PASS (static products current)")
+            return 0
         print("check-musl-freshness: SKIP (no shared product in the build tree "
               "or the sysroot; the static line only)")
         return 0
 
     failed = run_checks(build_so, inst_so, link, bm.read_stamp(),
-                        bm.toolchain_stamp(), bm.read_source_stamp(),
-                        bm.source_stamp(), bm.read_builtins_stamp(),
-                        bm.builtins_digest())
-    failed += run_pic_checks(bm.MUSL_SRC / "lib" / bm.PIC_ARCHIVE,
-                             syslib / bm.PIC_ARCHIVE)
+                        bm.toolchain_stamp(), stored_src, current_src,
+                        bm.read_builtins_stamp(), bm.builtins_digest())
+    failed += run_pic_checks(build_lib / bm.PIC_ARCHIVE, syslib / bm.PIC_ARCHIVE)
+    failed += run_static_checks(build_lib, bm.MUSL_SRC, current_src, stored_src)
     if failed:
         print(f"check-musl-freshness: FAIL ({failed} check(s)) -- {REMEDY}")
         return 1

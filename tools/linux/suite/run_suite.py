@@ -41,6 +41,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from tools.infra import writer_guard                 # noqa: E402
 from tools.linux import config_pins                  # noqa: E402
 from tools.linux import make_defconfig as defconfig  # noqa: E402
 from tools.linux import paths as linux_paths         # noqa: E402
@@ -399,6 +400,11 @@ def _run_boots(args, groups, run_dir: Path) -> tuple[list[dict], list[dict]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="run a test suite once")
+    # ISS-left-016: while a live writer owns the shared kernel build tree a
+    # suite boot reads a half-rewritten kernel (false red, m18-linux-006).  The
+    # read guard refuses to start (rc 75); --allow-concurrent is the logged
+    # escape hatch (docs/Process-07 §2.1).
+    writer_guard.add_arguments(parser)
     parser.add_argument("--suite", default="kselftest",
                         choices=sorted(suite_cases.SUITES),
                         help="which suite definition to run (default: kselftest)")
@@ -414,6 +420,16 @@ def main() -> int:
                              "suite.yaml)")
     args = parser.parse_args()
 
+    guard = writer_guard.start_guard(args, [str(VMLINUX)], label="run_suite")
+    rc = _run(args)
+    if not writer_guard.finish_guard(guard):
+        print("run_suite: FAIL: the kernel image changed while the suite ran "
+              "(writer-guard); re-run when no writer is active", file=sys.stderr)
+        return 1
+    return rc
+
+
+def _run(args) -> int:
     try:
         suite_path = Path(args.expect) if args.expect else \
             suite_cases.suite_yaml(args.suite)

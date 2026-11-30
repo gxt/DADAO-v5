@@ -1085,3 +1085,37 @@
     `0x3`（`m20-testcases-033` 实测）。根因：`m20-chipyard-004` 给 `cfx_time` 加了 8 KiB SRAM
     ⇒ `cg6` 空间块描述从「无」变成「有」，而探针期望仍停在旧几何。处置：按 `spec/Kaiwu §1.1`/`contract-see §3` 重派生该期望（不是按
     RTL 实测抄），并核对同族其它 `*_desc` 槽；若判定是 RTL 少报/多报，则改 RTL 并登记。
+- id: ISS-m20-057
+  scope:
+  - infra
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】`m19-chipyard-013` 任务 worktree 里 `.work` 是**真实目录**（2.3 GB，含 `evidence/`/`private/`/`source/`），不是指向主工作树的软链（`ISS-389`
+    的现场）：`check-dirs --strict-worktrees` 在 2026-11-30 实测直接命中它。该目录属于已结束的任务、`/complete`
+    未清（工作树仍在 `git worktree list` 里）。处置：确认无在用进程后 删该 worktree 的真实 `.work`（或整棵 worktree），并把「收尾删任务
+    worktree」落实为 `/complete` 检查项；修完在 `check-dirs --strict-worktrees` 回绿后再把 strict
+    开关接进 L1。
+- id: ISS-m20-058
+  scope:
+  - infra
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】`manifests/issues-counts.lock.toml`（`ISS-left-010` 的计数基线）在多会话并行时会互相打红：任何会话的新增/关闭
+    issue 都会让别的会话的 `check_issues` 变红，直到有人跑 `--update`。这是「删条目无门控」的必要代价，但收尾口径要固化：`/complete`
+    关闭/新增 issue 后**必须**重跑 `python3 tools/infra/check_issues.py --update` 并随改动提交；合并冲突时以**合并后**的台账重算（同
+    `spec/.manifests.toml` 的合并态口径，`docs/Process-07 §5a`）。
+- id: ISS-m20-059
+  scope:
+  - testcases
+  - infra
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】`tools/testcases/lib/run_qemu_test.py` 仍按 YAML 载体（`tests/inst/**/*.yaml`）组织用例，而
+    YAML 载体已在 `TESTCASES-076t` 之后全退役（现只有 `.S`），该文件没有活调用方。`ISS-465` 的组杀已接进它，但真正跑 qemu
+    的是 `tests/shared/signature.py`（`run_inst_tiny` 用它）。处置：确认无引用后删除 `run_qemu_test.py`（连同它的测试面）。

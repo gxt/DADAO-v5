@@ -40,8 +40,10 @@ import yaml
 # repo/tools/testcases/lib/run_qemu_test.py -> 上溯 4 层 = 仓库根
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
+sys.path.insert(0, _REPO_ROOT)
 sys.path.insert(0, os.path.join(_REPO_ROOT, "tools", "infra"))
 import paths as _paths
+from tools.testcases import run_group  # noqa: E402  (ISS-465/ISS-m20-050)
 
 # Default QEMU binary path: install root (ADR-0016 D9), resolved via paths.py.
 DEFAULT_QEMU = str(_paths.host_toolchain_bin() / "qemu-system-dadao")
@@ -431,7 +433,9 @@ def run_qemu(qemu_bin, bootrom_path, test_bin_path, timeout=DEFAULT_TIMEOUT, dum
 
     proc = None
     try:
-        proc = subprocess.Popen(
+        # ISS-465/ISS-m20-050: own session (setsid) so a timeout can killpg the
+        # whole emulator tree; `-d`-style dumps are refused without a window.
+        proc = run_group.start(
             cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -454,10 +458,15 @@ def run_qemu(qemu_bin, bootrom_path, test_bin_path, timeout=DEFAULT_TIMEOUT, dum
                     dump_file = _attempt_qmp_dump(qmp_socket, timeout=5)
                 except Exception as e:
                     dump_error = str(e)
-            # Now kill QEMU
-            proc.kill()
+            # Kill the whole group (SIGTERM -> kill-after -> SIGKILL) and check
+            # that nothing survived: an orphan keeps writing its dump (ISS-465).
+            survivors = run_group.kill_group(proc)
             proc.wait()
-            return -1, "", True, dump_file
+            leak = ""
+            if survivors:
+                leak = "leftover pid(s) %s after timeout kill" % survivors
+                print("  WARNING: %s" % leak, file=sys.stderr)
+            return -1, leak, True, dump_file
 
         # QEMU exited on its own
         stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
@@ -478,10 +487,13 @@ def run_qemu(qemu_bin, bootrom_path, test_bin_path, timeout=DEFAULT_TIMEOUT, dum
         return proc.returncode, stderr, False, dump_file
 
     finally:
-        # Ensure QEMU is dead
+        # Ensure QEMU is dead -- the whole session, not just the carrier.
         if proc and proc.poll() is None:
-            proc.kill()
+            survivors = run_group.kill_group(proc)
             proc.wait()
+            if survivors:
+                print("  WARNING: leftover pid(s) %s after cleanup" % survivors,
+                      file=sys.stderr)
         # Clean up QMP socket
         if qmp_socket and os.path.exists(qmp_socket):
             try:

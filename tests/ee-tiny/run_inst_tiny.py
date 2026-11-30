@@ -156,6 +156,21 @@ def iter_code_lines(text: str):
 
 DEFAULT_LDS = "tests/ee-tiny/tests_inst_tiny.lds"
 DEFAULT_VECTORS = "tests/inst/01-load-store"
+
+
+def default_work_dir() -> Path:
+    """Per-run build directory under ``harness/inst-asm`` (ISS-431).
+
+    The two concurrent suites used to share ``harness/inst-asm`` and overwrite
+    each other's images/logs, which surfaced as false reds (``m13-testcases-021``:
+    20 fault cases read back ``rc=<checkpoint>`` while the same arguments on an
+    idle machine were all green).  The tag is the task id when one is exported
+    (``DADAO_TASK_ID``, set by task worktrees), otherwise this process's pid, so
+    two runs never write the same files.  ``harness/inst-asm`` itself stays as
+    the scope-registered parent (``manage_tests.SCOPE_MAP``).
+    """
+    tag = os.environ.get("DADAO_TASK_ID", "").strip() or "pid%d" % os.getpid()
+    return paths.test_artifacts_dir() / "harness" / "inst-asm" / tag
 DEFAULT_GEM5 = ".work/source/gem5/build/DADAO/gem5.opt"
 DEFAULT_GEM5_CONFIG = ".work/source/gem5/configs/dadao/fs.py"
 DEFAULT_CHIPYARD = ("sims/verilator/simulator-chipyard.harness-WumingTinyConfig")
@@ -470,12 +485,13 @@ def main() -> int:
     lds_of = {src: lds for src, lds in pairs}
 
     # 生成物落在 `harness/`（`manage_tests.SCOPE_MAP` 已登记的 inst 产物目录）：
-    # 新开顶层目录会被 `manage_tests` 的「未归属目录」判据打红。
-    work = Path(args.work_dir) if args.work_dir else \
-        paths.test_artifacts_dir() / "harness" / "inst-asm"
+    # 新开顶层目录会被 `manage_tests` 的「未归属目录」判据打红。ISS-431：默认
+    # **按任务号/pid 派生**（`default_work_dir`），两批并发不再互覆。
+    work = Path(args.work_dir) if args.work_dir else default_work_dir()
     logdir = Path(args.log_dir) if args.log_dir else work / "log"
     work.mkdir(parents=True, exist_ok=True)
     logdir.mkdir(parents=True, exist_ok=True)
+    print("run_asm_suite: work-dir %s" % work)
     cfg = {"toolbin": toolbody, "qemu": qemu,
            "gem5": Path(args.gem5), "gem5_config": Path(args.gem5_config),
            "chipyard": chipyard, "bootrom": bootrom, "work": work,

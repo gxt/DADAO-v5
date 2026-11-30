@@ -62,6 +62,18 @@ agent: build
 
 ### 4. 调起实现子代理
 
+**本地任务先建 worktree（分支 = 任务号）并把 `.work`/`.dadao` 软链到主工作树**（`ISS-389`）：
+
+```bash
+git worktree add -b <任务号> <worktree-dir> master
+ln -s <主工作树>/.work <worktree-dir>/.work
+ln -s <主工作树>/.dadao <worktree-dir>/.dadao
+```
+
+判据：`git -C <worktree-dir> worktree list` 与 `readlink <worktree-dir>/.work` 都指向主工作树。
+**禁止**在任务树内建真实 `.work`（会从零编 LLVM 13 GB 并撑爆 tmpfs；`check-dirs --strict-worktrees` 会报 ERROR），
+也**禁止**任务树内重建构建产物（`ISS-left-019`：软链会让产物写进 `master`）。
+
 用 `task` 工具调起 `engineer` 子代理执行该任务文件：
 
 - **subagent_type**：`engineer`（定义见 `.opencode/agents/engineer.md`）

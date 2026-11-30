@@ -47,6 +47,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from tools.infra import writer_guard  # noqa: E402
 from tools.linux import paths as linux_paths  # noqa: E402
 
 TARGET = "dadao-unknown-elf"
@@ -240,6 +241,10 @@ def apply_config_lines(entries: list[str]) -> int:
     """
     if not entries:
         return 0
+    # ISS-462: this is the shared kernel build tree's `.config`; a probe that
+    # calls it directly (not through `make linux-defconfig`) must still be a
+    # registered writer, or a concurrent build reads a half-written config.
+    writer_guard.register_writer("linux", "linux-defconfig:apply-config-lines")
     try:
         requested = [_parse_entry(entry) for entry in entries]
     except SetupError as exc:
@@ -300,6 +305,11 @@ def main() -> int:
                              "(repeatable); `=n` writes Kconfig's "
                              "`# CONFIG_SYM is not set`")
     args = parser.parse_args()
+
+    # ISS-462: same registration as `apply_config_lines` -- `make defconfig`
+    # itself rewrites the shared build tree.  Nested inside the make-side writer
+    # wrapper (ancestor pid) this registers nothing.
+    writer_guard.register_writer("linux", "linux-defconfig")
 
     try:
         cmd, _ = kernel_make_base()
