@@ -139,6 +139,8 @@
   - guard_lo `0x38000–0x39000`、**STACK `0x39000–0x3F000`（24 KiB，SP=`0x3F000`）**、**MemRAS `0x3F000–0x40000`（4 KiB，MRPTR=`0x40000`）**；MemRAS 与栈之间不设 guard_hi。
 - **空间预算（实测/估计）**：`tests/inst` 单镜像 ≈40 KiB；Embench 实测最大 **66.2 KiB**（`nsichneu` O0）；栈建议 16 KiB、堆建议 32 KiB ⇒ 峰值 ≈ **114 KiB < 256 KiB**。
 - **目标时钟（2026-11-29 已定）**：目标是 **100 MHz**；综合/时序评测同时给 **50 MHz 与 100 MHz** 两档，100 MHz WNS ≥ 0 为通过判据（50 MHz 为回退档）。
+- **寄存器堆端口（2026-11-30 已定）**：四个 bank **完全分开**（bank 专用端口），`rd`/`rf`/`rb` 为 **2 读 1 写**、`ra` 为 **1 读 1 写**；超预算的冷指令（`cs.*` 三读、`rrrr` 双写、FMA 三读）用 +1 拍串行化。评测任务 `m19-chipyard-013`。
+
 - **VERSION 写者（2026-11-28 已定）**：`VERSION=1` 由**宿主测试工具**（`tools/testcases` 的镜像构建/运行脚本，在交付模拟器前写平坦镜像）写入；三平台装载语义不变，天然一致。
 - **已知漏项**：chipyard 的 `fpga/fpga-shells/xilinx/` **没有 Genesys2**（只有 vc707/arty/arty_a7_100/nexys_video/vcu118/zcu102/alinx_axku040）⇒ 需新写 shell。
 
