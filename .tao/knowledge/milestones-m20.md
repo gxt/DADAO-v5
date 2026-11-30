@@ -32,7 +32,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-gem5-010 | 2026-11-30 20:23 | 3–5 h | gem5 FS 启动 Linux 探针（go/no-go，不改交付配置） |
 | m20-linux-006 | 2026-11-30 19:35 | 3–6 h | `/dev/mem` mmap 卡死定位（只交根因与 007 落点） |
 | m20-testcases-035 | 2026-11-30 17:42 | 3–4 h | issue 收口尾批（5 实现 + 4 soak 指引） |
 
@@ -40,6 +39,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-gem5-010 | 2026-11-30 21:18 | gem5 FS 启动 Linux 探针（GO 有条件：3 处 host 侧缺口 + semihosting PA 偏离契约） |
 | m20-infra-011 | 2026-11-30 21:10 | 完整 initramfs（/proc /sys /dev /tmp + 交互集）+ K6 门控；ISS-left-028 关闭 |
 | m20-infra-010 | 2026-11-30 20:16 | busybox 全 applet（12→425）+ 内核 devtmpfs；ISS-left-028 选 A 组件侧 |
 | m20-testcases-034 | 2026-11-30 19:35 | 测试侧 C 批：ptw umon/hart/pmem 修复 + cg6 期望重派生 + 5 条 RTL 面定位 |

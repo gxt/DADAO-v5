@@ -1160,3 +1160,19 @@
     `/proc` 未挂载、镜像也不含 `mount`，`ps` 只能 `can''t open ''/proc''`（rc=1），K6 交互面无法观察进程。
     `m18-integ-001` 用一次性 `/procinit` 探针镜像验证 `ps` 输出正常但未改交付镜像。M20 用户裁定选 A 并放大为
     「比较完整的文件系统」：交付镜像直接挂伪文件系统，交互集用交付镜像跑 `ps`/`mount`/`df`。'
+- id: ISS-m20-120
+  scope:
+  - gem5
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】gem5 FS semihosting 把服务指针当 **VA** 走 `TranslatingPortProxy` 翻译，违反 `contract-semihosting §2`「指针一律为物理地址（PA）、实现不得经页表翻译」。现码：`src/arch/dadao/semihosting.hh:118` `portProxyImpl` 固定 `new TranslatingPortProxy(tc)`、`semihosting.cc:106` `portProxy(tc).read<char>(arg.addr)`。证据：guest `arch/dadao/kernel/early_console.c:74` 按契约传 `DADAO_SEMIHOST_PA`；faithful PA 镜像 + `--k0-bootinfo` 首条 `SYS_WRITEC` 即 `src/mem/port_proxy.hh:185` 报 `fatal readBlob(0x6c3f50, ...) failed`、console 0 B；同 vmlinux+BootROM 在 qemu 跑到 shell（oracle）⇒ 偏差在 gem5 侧。建议落点：FS workload 返回 `system->physProxy`（PA 不翻译）、SE 保留 `TranslatingPortProxy`（`suggestions/semihosting-pa.diff`）；SYS_READC 的 scratch 槽与 SYS_EXIT 参数块同路径需一并回归。
+- id: ISS-m20-121
+  scope:
+  - gem5
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】gem5 FS 无 boot info 交接：`FsWorkload::initState` 只写 BootROM + 内核镜像，`src/arch/dadao` 无任何 `boot_info` 写入（0 命中），Linux 期望的寄存器/hart id/启动参数无人设置。PA flat 镜像绕过 ELF 装载后，K0 固件跑到 smon 的 boot info 校验并以 semihosting 退出 `GEM5_EXIT_CODE=193`（0xC1）、console 0 B。qemu 对应实现在 `hw/dadao/dadao-machine.c:904 dadao_k0_write_boot_info` 写 PA `0x10000` 的 0x60 B（`contract-linux-boot §4`）。建议落点：`fs_workload.cc::initState` 写该 0x60 B + `fs.py` 参数，量级 ~60 行。
