@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-infra-012 | 3–5 天 | L2/L3 纳入 gem5+chipyard；L3 扇出到 8 台、主控机 30 min 内出结果｜**等 013** |
 | m20-testcases-040 | 2–4 天 | llvm-test-suite（214 例）在 qemu-system + DADAO Linux 上分层跑通并对齐｜**等 039** |
 | m20-testcases-024 | 3–5 h | S1 异常连续/嵌套进入 |
 | m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |
@@ -31,6 +30,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-012 | 2026-12-01 02:24 | 4–6 天 | L2/L3 纳入 gem5+chipyard；L3 扇出到 8 台、QEMU 全量 + 各型号抽样 |
 | m20-testcases-039 | 2026-12-01 01:05 | 2–3 天 | libc-test + ansibench + embench-iot 在 qemu-system 上跑通并对齐 qemu-user |
 | m20-linux-007 | 2026-12-01 00:55 | 2–4 天 | devmem 落地：后端窄原子零扩展 + trap 入口帧 + `/dev/mem` 节点 |
 
