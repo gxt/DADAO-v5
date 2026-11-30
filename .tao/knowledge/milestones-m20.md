@@ -21,7 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-testcases-038 | 1–2 天 | 完整 initramfs（/proc /sys /dev /tmp + 交互集 + K6 门控）｜**等 037** |
+| m20-infra-011 | 1–2 天 | 完整 initramfs（/proc /sys /dev /tmp + 交互集 + K6 门控）｜**等 037** |
 | m20-linux-007 | 2–4 天 | `/dev/mem` + devmem mmap 落地（依赖 006 结论） |
 | m20-testcases-024 | 3–5 h | S1 异常连续/嵌套进入 |
 | m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |
@@ -31,7 +31,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-testcases-037 | 2026-11-30 19:33 | 1 天 | busybox 全 applet + 内核 devtmpfs（完整文件系统第一半） |
+| m20-infra-010 | 2026-11-30 19:33 | 1 天 | busybox 全 applet + 内核 devtmpfs（完整文件系统第一半） |
 | m20-linux-006 | 2026-11-30 19:35 | 3–6 h | `/dev/mem` mmap 卡死定位（只交根因与 007 落点） |
 | m20-testcases-034 | 2026-11-30 17:42 | 10–11 h | issue 测试侧 C 批（8 实现 + 5 只定位 + ISS-056） |
 | m20-testcases-035 | 2026-11-30 17:42 | 3–4 h | issue 收口尾批（5 实现 + 4 soak 指引） |
