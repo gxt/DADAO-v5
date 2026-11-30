@@ -1,27 +1,31 @@
 #!/usr/bin/env python3
-"""build-busybox (m14-linux-030): static musl busybox 1.38.0 for dadao-unknown-elf.
+"""build-busybox (m14-linux-030 / m20-infra-010): static musl busybox 1.38.0.
 
-K6 needs a *static* busybox (no ldso, ADR-0052 as revised 2026-11-17) carrying a
-minimal applet set: ``sh`` + ``ls/cat/echo/mkdir/rm/cp/mv/grep/ps``.  This
-script is the one build entry point (``make build-busybox``); the minimal
-config's *source of truth* is ``components/busybox/config.min``.
+DADAO's Linux image ships a *static* busybox (no ldso, ADR-0052 as revised
+2026-11-17).  K6 started with a minimal applet set; M20 (``ISS-left-028``, user
+ruling 2026-11-30: "能开的 applet 全开") builds a full user land.  This script
+is the one build entry point (``make build-busybox``); the config's *source of
+truth* is ``components/busybox/config.min``.
 
 What it does
 ------------
-1. **Config** -- ``make allnoconfig`` (everything off), flip the fragment's
-   ``CONFIG_<SYM>=y`` entries on, ``make silentoldconfig`` so Kconfig resolves
-   ``select``/depends, then **re-assert** every requested symbol is still ``y``
-   (busybox silently turns a symbol off when a dependency is unmet -- that must
-   fail here, never produce a smaller shell).  Symbols the task book wants left
-   out (PAM, line editing/job control) are asserted absent.
+1. **Config** -- ``make defconfig`` (upstream baseline), overwrite the
+   fragment's ``CONFIG_<SYM>=<value>`` entries, ``make silentoldconfig`` so
+   Kconfig resolves ``select``/depends, then **re-assert** every requested
+   symbol still has its requested value.  The fragment lists every applet
+   explicitly (the baseline is only the starting point); symbols that must stay
+   off (PAM, line editing, job control) are asserted absent too.
 2. **Build** -- ``make -j.. CC=<generated wrapper> HOSTCC=<host cc>``.  The
    DADAO clang driver is *freestanding* (no implicit libc link, see
    ``clang/lib/Driver/ToolChains/DADAO.cpp``), so the wrapper appends musl's
    ``lib/crt1.o`` + ``lib/libc.a`` to the **final** link only (``-c/-E/-S/-M``
-   and the relocatable ``-r`` links stay untouched).  Headers come from the
-   musl source tree, exactly like the project static user-space flow: the target
-   sysroot under ``.dadao/dadao-unknown-elf`` is the picolibc install and does
-   **not** carry musl's ``features.h``.
+   and the relocatable ``-r`` links stay untouched).  Compile headers are the
+   **public** musl headers (not musl's ``src/include`` internals, which leak
+   ``hidden``/``weak`` macros into busybox struct fields) plus the locked
+   kernel's ``make headers_install`` uapi tree (``linux/``, ``mtd/``,
+   ``asm/``), and ``-D__linux__`` because DADAO's kernel is a Linux ABI (the
+   bare ``dadao-unknown-elf`` triple does not define it; ``free`` and friends
+   otherwise take a non-Linux branch that cannot compile).
 3. **Provenance** -- ``SOURCE_DATE_EPOCH`` = the component commit's committer
    time, so ``AUTOCONF_TIMESTAMP`` (which busybox embeds in
    ``libbb/messages.c``'s banner) and therefore the ELF hash are reproducible
@@ -39,10 +43,11 @@ Prerequisites (missing ones are hard errors, never silent fallbacks)
   (source tree then sits at pinned-commit + 1, tree clean).
 * ``make install-host`` -- ``.dadao/cross-toolchain/bin/clang``/``ld.lld``.
 * ``make build-musl`` -- ``.work/source/musl/lib/{crt1.o,libc.a}``.
+* ``make fetch`` -- the locked kernel checkout whose uapi headers are installed
+  for the applets that include ``<linux/...>``/``<mtd/...>``.
 
 Runtime checks (``busybox --version`` / ``--list`` under ``qemu-dadao``) are
-*not* done here: they belong to the K6 evidence (the runtime gate is
-``m18-linux-003``).  ``.work/evidence/m14-linux-030/run.sh`` runs them.
+*not* done here: the task evidence runs them (``m20-infra-010``).
 """
 from __future__ import annotations
 
@@ -68,17 +73,23 @@ FRAGMENT = REPO_ROOT / "components" / "busybox" / "config.min"
 # (`tools/infra/build_musl.py` owns both paths; no second copy here).
 sys.path.insert(0, str(REPO_ROOT))
 from tools.infra import build_musl  # noqa: E402
+from tools.linux import paths as linux_paths  # noqa: E402
 
 TOOLCHAIN_BIN = build_musl.TOOLCHAIN_BIN
 MUSL_SRC = build_musl.MUSL_SRC
+LINUX_SRC = linux_paths.linux_source_dir()
 
-# Headers as the *project's* static user-space flow uses them (same order as
-# build_musl.py's MUSL_INCLUDE_DIRS).
-MUSL_INCLUDE_DIRS = ("arch/dadao", "arch/generic", "obj/src/internal",
-                     "src/include", "src/internal", "obj/include", "include")
+# Public musl headers only.  The internal dirs (``src/include``, ``src/internal``,
+# ``obj/src/internal``) are what *musl itself* compiles against; they define
+# ``hidden``/``weak`` as attributes and would silently drop busybox struct
+# fields with those names (``mkfs_vfat``'s ``uint32_t hidden`` is the canary).
+MUSL_INCLUDE_DIRS = ("arch/dadao", "arch/generic", "obj/include", "include")
 
-# Absent-by-design (task book: no PAM, no line editing / job control).
-FORBIDDEN = ("CONFIG_PAM", "CONFIG_FEATURE_EDITING", "CONFIG_FEATURE_TAB_COMPLETION")
+# Absent-by-design: no PAM; no line editing (interactive termios semantics are
+# out of M20 scope); no job control, which the ash port deliberately disables
+# (m18-linux-001 keeps SIGCHLD at SIG_DFL and waits synchronously with wait4).
+FORBIDDEN = ("CONFIG_PAM", "CONFIG_FEATURE_EDITING", "CONFIG_FEATURE_TAB_COMPLETION",
+             "CONFIG_ASH_JOB_CONTROL", "CONFIG_HUSH_JOB")
 
 EM_DADAO = 0xDA0
 PT_DYNAMIC = 2
@@ -185,16 +196,77 @@ def toolchain_env(epoch: int) -> dict:
     return env
 
 
-def write_cc_wrapper(build: Path, clang: Path) -> Path:
-    """`clang --target=... <musl headers>` + explicit crt/libc on final links."""
+UAPI_STAMP_NAME = ".dadao-busybox-uapi"
+
+
+def uapi_source_state() -> str:
+    """Fingerprint of the locked kernel headers this build installs."""
+    if not (LINUX_SRC / "Makefile").is_file():
+        raise SetupError(
+            f"{LINUX_SRC} is not a kernel checkout -- run `make fetch` and "
+            f"`tools/infra/apply_series.py --component linux` first "
+            f"(the full applet set includes <linux/...>/<mtd/...> users)")
+    head = run_checked(["git", "rev-parse", "HEAD"], cwd=LINUX_SRC,
+                       what="git rev-parse (linux)").stdout.strip()
+    status = run_checked(["git", "status", "--porcelain"], cwd=LINUX_SRC,
+                         what="git status (linux)").stdout
+    return hashlib.sha256((head + "\0" + status).encode()).hexdigest()
+
+
+def uapi_tree(build: Path, env: dict) -> Path:
+    """Install the locked kernel's uapi headers (``linux/``, ``mtd/``, ``asm/``).
+
+    Applets such as ``openvt``/``mkfs_vfat``/``ip`` include kernel uapi headers
+    unconditionally; musl ships none.  ``make headers_install`` with a scratch
+    ``O=`` produces the arch-correct ``asm/`` mapping without touching the
+    shared kernel build tree.  Regenerated when the kernel tree's HEAD/status
+    changes, so a new uapi patch cannot be masked by stale headers.
+    """
+    install = build / "uapi"
+    stamp = build / UAPI_STAMP_NAME
+    state = uapi_source_state()
+    if ((install / "include" / "asm" / "types.h").is_file()
+            and stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == state):
+        return install
+    gen = build / "uapi-gen"
+    for stale in (install, gen):
+        shutil.rmtree(stale, ignore_errors=True)
+    gen.mkdir(parents=True)
+    proc = run(["make", "-C", str(LINUX_SRC), "ARCH=dadao", f"O={gen}",
+                "headers_install", f"INSTALL_HDR_PATH={install}"],
+               cwd=REPO_ROOT, env=env)
+    if proc.returncode != 0:
+        raise SetupError(f"kernel headers_install: rc={proc.returncode}\n"
+                         f"$ make -C {LINUX_SRC} ARCH=dadao O={gen} headers_install "
+                         f"INSTALL_HDR_PATH={install}\n{proc.stdout[-4000:]}")
+    if not (install / "include" / "asm" / "types.h").is_file():
+        raise SetupError(f"headers_install said success but {install}/include/asm/types.h "
+                         f"is missing")
+    stamp.write_text(state + "\n", encoding="utf-8")
+    return install
+
+
+def tree_digest(root: Path) -> str:
+    """Content digest of a directory tree (order- and timestamp-independent)."""
+    digest = hashlib.sha256()
+    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+        digest.update(str(path.relative_to(root)).encode() + b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def write_cc_wrapper(build: Path, clang: Path, uapi: Path) -> Path:
+    """`clang --target=... <musl+kernel headers>` + explicit crt/libc on final links."""
     tools_dir = build / "tools"
     tools_dir.mkdir(parents=True, exist_ok=True)
     wrapper = tools_dir / "cc-dadao"
-    inc = " ".join(f'-I"{MUSL_SRC / d}"' for d in MUSL_INCLUDE_DIRS)
+    inc = (f'-D__linux__ -isystem "{uapi / "include"}" '
+           + " ".join(f'-I"{MUSL_SRC / d}"' for d in MUSL_INCLUDE_DIRS))
     body = f"""#!/bin/sh
 # Generated by tools/linux/build_busybox.py (runtime artefact, do not edit).
 # Compile: the DADAO driver is freestanding and the target sysroot is the
-# picolibc install, so musl's own headers are passed explicitly.
+# picolibc install, so musl's public headers and the kernel uapi tree are
+# passed explicitly; -D__linux__ selects busybox's Linux code paths.
 # Final link: append crt1.o + libc.a (the driver does not add them).
 T={TARGET}
 CLANG="{clang}"
@@ -258,7 +330,7 @@ def config_state(text: str) -> dict[str, str]:
 def apply_fragment(src: Path, wanted: dict[str, str]) -> None:
     config = src / ".config"
     if not config.is_file():
-        raise SetupError(f"{config} missing after allnoconfig")
+        raise SetupError(f"{config} missing after defconfig")
     lines = config.read_text(encoding="utf-8").splitlines()
     seen: set[str] = set()
     out: list[str] = []
@@ -272,7 +344,7 @@ def apply_fragment(src: Path, wanted: dict[str, str]) -> None:
             out.append(line)
     missing = sorted(set(wanted) - seen)
     if missing:
-        # allnoconfig enumerates every known symbol: an absent one is a typo in
+        # defconfig enumerates every known symbol: an absent one is a typo in
         # the fragment (or an upstream rename), never "just defaults".
         raise SetupError(f"fragment symbols unknown to this busybox tree: {', '.join(missing)}")
     config.write_text("\n".join(out) + "\n", encoding="utf-8")
@@ -351,22 +423,24 @@ def config_stale_reason(src: Path, build: Path, wanted: dict[str, str]) -> str |
 STAMP_NAME = ".dadao-busybox-stamp"
 
 
-def build_stamp(clang: Path, wrapper: Path) -> str:
+def build_stamp(clang: Path, wrapper: Path, uapi: Path) -> str:
     """Digest of every *build input* outside the component's own source.
 
     busybox's kbuild is incremental, so a rebuilt toolchain / musl archive would
     otherwise relink with stale objects and look fine (`build-musl` keeps the
     same guard).  The toolchain binaries are multi-GB, so they contribute
-    size+mtime; the two archives are small enough to hash.
+    size+mtime; the two archives and the uapi header tree are small enough to
+    hash.
     """
     digest = hashlib.sha256()
-    digest.update(b"busybox-build-stamp/1\0" + TARGET.encode() + b"\0")
+    digest.update(b"busybox-build-stamp/2\0" + TARGET.encode() + b"\0")
     for tool in (clang, TOOLCHAIN_BIN / "ld.lld", TOOLCHAIN_BIN / "llvm-strip"):
         stat = tool.stat()
         digest.update(f"tool {tool.name} {stat.st_size} {stat.st_mtime_ns}\0".encode())
     for archive in (MUSL_SRC / "lib" / "crt1.o", MUSL_SRC / "lib" / "libc.a"):
         digest.update(f"musl {archive.name}\0".encode())
         digest.update(hashlib.sha256(archive.read_bytes()).digest())
+    digest.update(b"uapi\0" + tree_digest(uapi).encode() + b"\0")
     digest.update(b"fragment\0" + FRAGMENT.read_bytes())
     digest.update(b"wrapper\0" + wrapper.read_bytes())
     return digest.hexdigest()
@@ -466,9 +540,9 @@ def main() -> int:
         env = toolchain_env(epoch)
         build = build_dir()
         build.mkdir(parents=True, exist_ok=True)
-        wrapper = write_cc_wrapper(build, clang)
+        wrapper = write_cc_wrapper(build, clang, uapi_tree(build, env))
 
-        stamp = build_stamp(clang, wrapper)
+        stamp = build_stamp(clang, wrapper, build / "uapi")
         reason = "--clean" if args.clean else stale_reason(build, stamp)
         if reason:
             print(f"build-busybox: {reason} => make clean")
@@ -484,8 +558,8 @@ def main() -> int:
         else:
             print(f"build-busybox: configuring ({len(wanted)} symbols, "
                   f"{FRAGMENT.relative_to(REPO_ROOT)}): {stale}")
-            run_checked(["make", f"HOSTCC={args.hostcc}", "allnoconfig"],
-                        cwd=src, env=env, what="make allnoconfig")
+            run_checked(["make", f"HOSTCC={args.hostcc}", "defconfig"],
+                        cwd=src, env=env, what="make defconfig")
             apply_fragment(src, wanted)
             run_checked(["make", f"HOSTCC={args.hostcc}", "silentoldconfig"],
                         cwd=src, env=env, what="make silentoldconfig")

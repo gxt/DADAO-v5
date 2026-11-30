@@ -13,3 +13,9 @@
 - **2026-11-22 `m18-linux-001`**
   - 摘要：**`config.min` 增加 `CONFIG_KILL`**（applet 由 11 增至 12）；新增补丁 `shell/ash.c.patch`：K6 首版无作业控制，ash 的 `wait4` 同步等待即可，因此不安装 `SIGCHLD` 处理函数（设 `SIG_DFL`，不自动回收）。`ASH_JOB_CONTROL` 仍关，ash 的 `kill` 内建不可用；验收「shell 向子进程投递 `SIGTERM`/`SIGINT`」用外部 `/bin/kill`。applet 链接清单由 `applets.txt` 派生，`make_initramfs.py` 同步多建 `bin/kill -> busybox`。
   - 执行者：engineer
+
+## M20
+
+- **2026-11-30 `m20-infra-010`**
+  - 摘要：**busybox 改为「defconfig 基线 + 逐条确认」的全量 applet 构建**（`ISS-left-028` 用户裁定「能开的 applet 全开、做比较完整的文件系统」）。`config.min` 现显式列出每个 applet（基线之上补开 `ar`/`uncompress`/`tune2fs`/`devfsd`/`inotifyd`/`rfkill`/`netcat`/`minips`/flash 工具等），applet 总数由 `applets.txt` 现场派生；保留 `CONFIG_STATIC`、`ash`/`SH_IS_ASH`、`kill` 与既有双向判定（`.dadao-busybox-fragment`，added/removed 都算变更，`--check-config`）。关闭项逐条给理由：`tc`（锁定内核 uapi 已无 CBQ 常量）、SELinux applet（需 libselinux）、行编辑、作业控制（与 `shell/ash.c.patch` 的同步 `wait4`/`SIG_DFL` 冲突）、PAM。构建脚本改为 `make defconfig` 基线；编译头改为 musl 公开头 + 锁定内核 `headers_install` uapi + `-D__linux__`（musl 内部头的 `hidden` 宏会吞掉 `mkfs_vfat` 的 `uint32_t hidden` 字段）；stamp 纳入 uapi 树内容。实测：`make build-busybox` rc=0，`.work/build/busybox/busybox` 2,099,576 B（原 313,824 B），`qemu-dadao` 下 `--version`/`--list`/`sh -c`/`ls`/`ps` rc=0；注入（删一个 applet）⇒ `--check-config` 报 removed 且 rc=1，`cp`+md5 还原后回绿。
+  - 执行者：engineer
