@@ -23,7 +23,7 @@
 2. **抽样框架（L2 四路 + L3 的 gem5/chipyard）**：seed 落盘、抽中 id 全打印、给定 seed 可复现；超长例排除名单由实测派生（写明阈值+依据），禁手写豁免；L3 的 QEMU 侧不抽样。
 3. **L2**：4 路全上（qemu + gem5-SE + gem5-FS + chipyard，用例按 seed 抽）；预算不够优先压每路条数、不减路数；gem5 `atomic/timing`、chipyard Tiny/Vast 是路内轮转轴；总量 ≤5 min（48 并发），跑完自报墙钟，超 5 min rc≠0。
 4. **L3 覆盖口径（用户 2026-11-30 终裁）**：
-   - **QEMU 全量**：`tests/inst`（509 镜像）与 `tests/arch`（45 例）在 qemu-user / qemu-system 上跑全量；
+   - **QEMU 全量**：`tests/inst`（274 镜像 / 14 册）与 `tests/arch`（45 例）在 qemu-user / qemu-system 上跑全量；
    - **gem5 / chipyard 不做全量**：gem5-SE{atomic,timing}、gem5-FS{atomic,timing}、chipyard{Tiny,Vast} **每个型号按 seed 随机抽一部分**（配额按 S1 实测成本表定，缺省每型号 inst 20 例、arch 8 例；不得为 0）；
    - 抽中的 id 全打印、seed 落盘、给定 seed 可复现；QEMU 侧**不抽样**；
    - 适用矩阵现场派生并写清（不适用组合逐格列理由，不得静默少跑）；30 min 是目标，覆盖与墙钟冲突时先保证上述口径、再靠加并发/加节点压时间。

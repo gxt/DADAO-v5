@@ -18,7 +18,7 @@
 - `tests/ee-tiny/run_inst_tiny.py`：支持 `--platforms {chipyard,qemu,gem5}`；`--gem5-args` 可透传（用于 `--cpu-type`）；`--chipyard` 指定仿真器路径（Tiny/Vast 两个二进制）；超时默认 gem5 300 s、chipyard 900 s；`--json-out` 可落逐例数据；
 - `tests/arch/run_arch.py`：`--platforms {qemu,gem5,chipyard}`，`--level smoke|full|all`；`PLATFORMS = ("qemu","gem5","chipyard")`；
 - 型号：gem5 FS `atomic` / `timing`；chipyard `WumingTinyConfig` / `WumingVastConfig`（Vast 在节点上尚缺，见 `m20-infra-013`）；
-- 规模：`tests/inst` 509 镜像；`tests/arch` 45 例。
+- 规模：`tests/inst` 274 镜像（14 册；链例/故障链 645 例）；`tests/arch` 45 例。
 
 ## 目标
 
@@ -26,7 +26,7 @@
    - `qemu`（基线，用于对照，可只跑一次）；
    - `gem5`：`atomic`、`timing` 两个 CPU 型号；
    - `chipyard`：`WumingTinyConfig`、`WumingVastConfig` 两个型号；
-   - corpus：`tests/inst`（509）、`tests/arch`（45，`--level all`）。
+   - corpus：`tests/inst`（274）、`tests/arch`（45，`--level all`）。
 2. **记录时间**：每个（型号 × corpus）给总墙钟；每例给单例耗时（或至少 min/median/max + 超时数）；输出 JSON/表格（`--json-out` 优先）。
 3. **缺口清单**：逐型号列出**跑不了 / 超时 / 结果不一致**的用例，并给第一现场证据（console 尾、rc、错误行）。「跑不了」必须区分「运行器未接线」与「模型能力缺失」。
 4. **结论**：给出「哪一型号在 inst/arch 上有系统性缺口」的判断，以及每型号每轮可负担的抽样条数建议（用实测中位耗时算）。
@@ -36,7 +36,7 @@
 1. 五个「型号（含 qemu 基线）× 2 corpus」的组合全部有结果行；缺任何一格必须写「为何没跑」并给证据，禁止留空。
 2. 每格贴：总墙钟、例数、pass/fail/timeout 数、单例耗时分布（min/median/max）。
 3. 缺口清单逐条：型号、用例 id、现象、首现场证据行（≤3 行/条）。
-4. **枚举对账**：`tests/inst` 实际枚举 509、`tests/arch` 45；每格的「跑了 N 例」与枚举之差必须解释（排除/超时/崩溃分开计）。
+4. **枚举对账**：`tests/inst` 实际枚举 274、`tests/arch` 45；每格的「跑了 N 例」与枚举之差必须解释（排除/超时/崩溃分开计）。
 5. 计时口径写明：并发数、是否受其它任务干扰（记录跑前 `loadavg` 与 `memory`）；chipyard 并发单独限 8。
 6. 不改任何测试/期望/组件；`git status` 只允许任务书与新增报告/数据文件。
 7. 证据 `run.sh`（可重跑单格）。
