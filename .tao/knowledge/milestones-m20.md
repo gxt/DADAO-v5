@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-testcases-040 | 2–4 天 | llvm-test-suite（214 例）在 qemu-system + DADAO Linux 上分层跑通并对齐｜**等 039** |
 | m20-testcases-024 | 3–5 h | S1 异常连续/嵌套进入 |
 | m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |
 | m20-testcases-026 | 3–4 h | S3 `lr` 后异步中断进入 ⇒ `sc` 必败 |
@@ -30,6 +29,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-040 | 2026-12-01 07:36 | 2–4 天 | llvm-test-suite（214 例）在 qemu-system 上分层跑通并对齐 |
 
 ## 已验证
 
