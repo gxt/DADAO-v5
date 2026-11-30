@@ -67,6 +67,10 @@ TASK_ID = (r"(?:(?:INFRA|SPEC|LLVM|QEMU|TESTCASES|INTEG|GEM5)-\d{3}[a-z]?"
 LEGAL_LOG_NAMES = (
     re.compile(r"^check-[A-Za-z0-9][A-Za-z0-9._-]*\.log$"),
     re.compile(rf"^{TASK_ID}-[A-Za-z0-9][A-Za-z0-9._-]*\.(?:log|json|txt)$"),
+    # `AGENTS.md` 「每件落 PID/日志/`*_EXIT`」：退出码标记沿用 `.EXIT` 后缀，
+    # 但必须带归属前缀（`check-` 或任务号），否则无法判断是谁的产物。
+    re.compile(r"^check-[A-Za-z0-9][A-Za-z0-9._-]*\.EXIT$"),
+    re.compile(rf"^{TASK_ID}-[A-Za-z0-9][A-Za-z0-9._-]*\.EXIT$"),
 )
 LOG_MARKER = ".run-artifacts-epoch"
 LOG_BASELINE = ".run-artifacts-baseline"
@@ -357,7 +361,7 @@ def check_a3(root: str | None, out) -> list[str]:
                 bad += 1
                 problems.append(
                     f"A3 .work/log/{rel}: illegal name (expected "
-                    "check-<name>.log or <TASK-ID>-<purpose>.(log|json|txt))")
+                    "check-<name>.log / <TASK-ID>-<purpose>.(log|json|txt|EXIT))")
     if bad:
         out(f"[FAIL] A3 {checked} new file(s) checked, {bad} illegal, "
             f"{exempt} exempt (epoch/baseline)")
