@@ -198,7 +198,7 @@ class ImageMap:
         self.hmon = b""
         if bootrom_path:
             image = Path(bootrom_path).read_bytes()
-            table_off = 0xE000
+            table_off = 0x1F00          # spec/Kaiwu §6.2：Tiny 8 KiB 镜像的表固定落在 0x1F00
             magic, version, count = struct.unpack_from(">IHH", image, table_off)
             if magic != 0x44424F54 or version != 1:
                 raise SystemExit("bootrom index table: bad magic/version")

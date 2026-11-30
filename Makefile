@@ -1191,7 +1191,7 @@ _locked-build-busybox:
 	@$(call guard_private_source_root,build-busybox)JOBS=$(JOBS) $(PYTHON) tools/linux/build_busybox.py --jobs $(JOBS)
 
 _locked-check-linux-k0:
-	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/check_k0.py
+	@export DADAO_SHARED_SOURCE_OWNER=gate-sole-writer; JOBS=$(JOBS) $(PYTHON) tests/unit/linux/check_k0.py
 
 _locked-check-linux-k1:
 	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/check_k1.py

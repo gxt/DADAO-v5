@@ -75,7 +75,7 @@ QEMU 值覆盖运行期状态，也不得据此跳过任何比较。入口态缺
 
 QEMU 侧命令固定为 `-accel tcg,one-insn-per-tb=on -d cpu -D <log>`（QEMU 11 system 模式无 `-singlestep`）。`-d cpu` 每条记录是该指令**执行前**的状态，所以第 i 条指令的效果 = `record[i+1] − record[i]`；入口 = 第一条 `PC == e_entry` 的记录。
 
-以下四类等价**必须**逐条计数（`check_trace_parity.py` 输出 `dup/ffetch/rd8_skip`）：
+以下四类等价**必须**逐条计数（运行期 `idl_check_trace.py` 输出 `dup/ffetch/rd8_skip`）：
 
 - **E1（连续重复记录）**：QEMU TB 日志会偶发「同 PC 且状态逐字段相同」的连续记录；折叠。计数 = `dup`。
 - **E2（取指异常不出记录）**：`IALIGN`/取指 `CFXMEM` 的目标地址没有 QEMU 记录，其异常帧落在下一条（handler）记录上；执行器侧没有独立指令记录，异常归并到**前一条**指令。计数 = `ffetch`。

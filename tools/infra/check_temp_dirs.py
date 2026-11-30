@@ -15,7 +15,9 @@ Rules (mechanical, no memory):
         `.tao/tasks/**` 里对应任务书 `**状态**` ∈ {`待开始`,`待验收`,`待返工`}
         ⇒ 视为在用、不判红。其余目录（任务书 `已验证`、任务号不存在、非任务号名）
         **mtime 超过 `--max-age-hours`（默认 2 h）⇒ FAIL**，按 `du` 体积降序列出
-        **前 `--top`（默认 5）大**并打印陈旧总数/总体积。
+        **前 `--top`（默认 5）大**并打印陈旧总数/总体积。**空的门控 scratch 根**
+        （`GATE_OWNED_DIRS` 中的旧格式任务号）豁免——它们是门控自建、跑完即空的根，
+        不是任务残留；有内容的陈旧门控目录仍判红（`ISS-449`）。
   R2.2  根所在文件系统使用率 **> `--usage-max`（默认 70%）⇒ FAIL**（`df` 实测，
         容量现场读取、不写死）。
   R2.3  **陈旧大文件**（F2，INFRA-146t）：扫描根**直接子文件**中 size >
@@ -63,6 +65,24 @@ IN_USE_STATUS = frozenset({"待开始", "待验收", "待返工"})
 # check_private_dirs 同口径）；`-<suffix>` (e.g. `<id>-work`) still belongs to that task.
 _TASK_ID = re.compile(r"^(m\d+-[a-z0-9]+-\d{3,4})(?:-.+)?$")
 _STATUS_LINE = re.compile(r"^\*\*状态\*\*\s*[:：]\s*(.*?)\s*$")
+# 门控脚本自建的 scratch 根（旧格式任务号，通常无在用任务书）。仅当**目录为空**时
+# 豁免：有内容的陈旧门控目录仍按残留报红（ISS-449）。清单 = 全仓 gate 脚本的
+# `/tmp/opencode/<OLD-ID>` 根；新增门控须同步。
+GATE_OWNED_DIRS = frozenset({
+    "INFRA-093t", "INFRA-098t", "INFRA-101t", "INFRA-102t", "INFRA-106t",
+    "INTEG-038t", "LLVM-107t", "LLVM-130t",
+    "QEMU-004t", "QEMU-014t", "QEMU-042t", "QEMU-061t", "QEMU-062t",
+    "SPEC-152t", "SPEC-165t", "SPEC-166t", "SPEC-174t", "SPEC-175t",
+    "TESTCASES-008t", "TESTCASES-052t", "TESTCASES-085t",
+})
+
+
+def _is_empty_dir(path: Path) -> bool:
+    try:
+        with os.scandir(path) as it:
+            return next(it, None) is None
+    except OSError:
+        return False
 
 
 def default_roots() -> list[Path]:
@@ -171,6 +191,9 @@ def scan_root(root: Path, active: set[Path], max_age_h: float,
             continue
         age_h = (now - entry.stat(follow_symlinks=False).st_mtime) / 3600.0
         if age_h <= max_age_h:
+            continue
+        if p.name in GATE_OWNED_DIRS and _is_empty_dir(p):
+            exempt.append((p, "门控 scratch 根（空）"))
             continue
         status = task_book_status(repo, p.name)
         if status in IN_USE_STATUS:
@@ -435,6 +458,17 @@ def self_test() -> int:
         os.utime(work_root / "m20-infra-910-work", (old, old))
         rc, out = run([work_root], set(), repo, usage_max=100.0)
         case("注入⑩ <在跑任务号>-work 目录 >2h ⇒ 豁免 PASS", rc, out, 0, "视为在用")
+
+        # 门控 scratch 根（ISS-449）：空 ⇒ 豁免；有内容 ⇒ 仍报残留。
+        gate_root = base / "r-gate"
+        (gate_root / "LLVM-130t").mkdir(parents=True)
+        os.utime(gate_root / "LLVM-130t", (old, old))
+        rc, out = run([gate_root], set(), repo, usage_max=100.0)
+        case("注入⑩b 空门控 scratch 根 >2h ⇒ 豁免 PASS", rc, out, 0, "门控 scratch 根（空）")
+        (gate_root / "LLVM-130t" / "leftover.bin").write_bytes(b"x")
+        os.utime(gate_root / "LLVM-130t", (old, old))
+        rc, out = run([gate_root], set(), repo, usage_max=100.0)
+        case("注入⑩c 非空门控 scratch 根 >2h ⇒ FAIL", rc, out, 1, "LLVM-130t")
 
         # F2 陈旧大文件（1 MiB 稀疏文件；阈值注入 1 MiB）
         large_root = base / "large"

@@ -30,13 +30,23 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
-DRIVER = os.path.join(HERE, "run_libc_test_user_suite.py")
+DRIVER = os.path.join(HERE, "run_libc_test_user.py")
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases"))
-# HERE 最后插入 ⇒ 优先于旧路径薄 wrapper（同名模块，TESTCASES-075t）
-sys.path.insert(0, HERE)
 
-import run_libc_test_user_suite as driver  # noqa: E402
+
+def _load_driver(path: str):
+    """按文件路径显式加载真实驱动（避免 import 期 runpy 执行 ``__main__``）。"""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("libc_test_driver", path)
+    if spec is None or spec.loader is None:
+        raise SystemExit(f"run_smoke: ERROR: cannot load driver {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+driver = _load_driver(DRIVER)
 
 
 def select(src_root: str):

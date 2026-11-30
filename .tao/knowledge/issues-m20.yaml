@@ -803,9 +803,11 @@
   - testcases
   - docs
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-integ-008（`vast-arch-inventory.md` 的 cfx4 段按 0.8.1 同步：`PTWFAULT` +
+    `cg8 rc4` 16 位 one-hot；`ptw enable` 仍是 `cg8 rc8`，旧 `[32..38]/[48..55]/[56]`
+    扁平位图属 0.8.0 残留）
   title: 【P4】`tests/arch/ptw/` 相关盘点文档（`vast-arch-inventory.md` 的 cfx4 段）与 0.8.1 后的
     `PTWFAULT`+`cg8 rc4` 口径已漂移（`m20-testcases-022` 发现，属文档级）；处置：随下次 arch 文档整理同步。
 

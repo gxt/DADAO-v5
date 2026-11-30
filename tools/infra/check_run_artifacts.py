@@ -13,6 +13,9 @@ A2  every run directory (``^\\d{8}T\\d{6}Z-``) under ``.work/tests/**`` (and the
     ``meta.json``; ``meta.json`` has a non-empty ``command``, ``started_utc``,
     ``finished_utc`` and a ``toolchain`` block whose ``clang`` / ``qemu`` /
     ``libc`` entries each carry a non-empty sha256 (or md5).
+    A directory modified less than 10 minutes ago, or carrying an
+    ``.inprogress`` marker, is treated as still being written and skipped
+    (``ISS-m20-031``); stale empty directories are still reported.
     ``authoritative/latest`` must point at an existing directory.  No run root
     at all => SKIP, printed.
 A3  files added to ``.work/log/**`` after the epoch marker
@@ -38,6 +41,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
@@ -52,6 +56,10 @@ DRIVERS = (
     os.path.join("tests", "ee-user", "run_embench_user.py"),
 )
 RUN_DIR_RE = re.compile(r"^\d{8}T\d{6}Z-")
+# A2 半写豁免（ISS-m20-031）：运行目录 mtime 在 10 min 内、或存在 `.inprogress`
+# 标记 ⇒ 视为「正在写」，跳过三件套判据；陈旧空目录仍按原判据报红。
+A2_INPROGRESS_AGE = 600.0
+A2_INPROGRESS_MARKER = ".inprogress"
 # 任务号两种并存（用户 2026-11-08，m12-infra-001）：旧 `PREFIX-nnn[suffix]` 与新
 # `mNN-<module>-<NNNN>`（3–4 位、无 k/t/m 后缀）。
 TASK_ID = (r"(?:(?:INFRA|SPEC|LLVM|QEMU|TESTCASES|INTEG|GEM5)-\d{3}[a-z]?"
@@ -232,6 +240,19 @@ def check_a2(root: str | None, out) -> list[str]:
     for run_dir in run_dirs:
         local = []
         rel = os.path.relpath(run_dir, root or REPO_ROOT)
+        marker = os.path.join(run_dir, A2_INPROGRESS_MARKER)
+        if os.path.isfile(marker):
+            out(f"[SKIP] A2 {rel}: {A2_INPROGRESS_MARKER} present "
+                "(run in progress)")
+            continue
+        try:
+            age = time.time() - os.path.getmtime(run_dir)
+        except OSError:
+            age = 0.0
+        if age < A2_INPROGRESS_AGE:
+            out(f"[SKIP] A2 {rel}: modified {age:.0f}s ago "
+                f"(< {int(A2_INPROGRESS_AGE)}s, run in progress)")
+            continue
         missing = [name for name in ("run.json", "run.log", "meta.json")
                    if not os.path.isfile(os.path.join(run_dir, name))]
         if missing:
@@ -417,6 +438,11 @@ def self_test(base: str) -> int:
         _clean_tree(tree)
         return tree
 
+    def age_dir(path: str, seconds: float = 3600.0) -> None:
+        """把运行目录的 mtime 推老，越过 A2 半写豁免窗口。"""
+        stamp = time.time() - seconds
+        os.utime(path, (stamp, stamp))
+
     # 1. clean baseline must be green.
     tree = fresh()
     out = []
@@ -448,16 +474,41 @@ def self_test(base: str) -> int:
     outcomes.append(("A1 fixed fallback reappears", 1, rc))
     shutil.rmtree(tree, ignore_errors=True)
 
-    # 4. A2: a run directory without meta.json.
+    # 4. A2: a stale run directory without meta.json.
     tree = fresh()
     broken = os.path.join(tree, ".work", "tests",
                           "20260102T000000Z-broken-static")
     os.makedirs(broken)
     _write(os.path.join(broken, "run.json"), "{}\n")
     _write(os.path.join(broken, "run.log"), "x\n")
+    age_dir(broken)
     out = []
     rc = 1 if run_checks(tree, out.append) else 0
-    outcomes.append(("A2 missing meta.json", 1, rc))
+    outcomes.append(("A2 stale missing meta.json", 1, rc))
+    shutil.rmtree(tree, ignore_errors=True)
+
+    # 4b. A2: 半写豁免——刚创建的残缺目录（mtime < 10 min）不报。
+    tree = fresh()
+    fresh_dir = os.path.join(tree, ".work", "tests",
+                             "20260103T000000Z-inprogress-static")
+    os.makedirs(fresh_dir)
+    _write(os.path.join(fresh_dir, "run.log"), "x\n")
+    out = []
+    rc = 1 if run_checks(tree, out.append) else 0
+    outcomes.append(("A2 fresh half-written dir skipped", 0, rc))
+    shutil.rmtree(tree, ignore_errors=True)
+
+    # 4c. A2: `.inprogress` 标记豁免——陈旧残缺目录带标记同样不报。
+    tree = fresh()
+    marked = os.path.join(tree, ".work", "tests",
+                          "20260104T000000Z-marked-static")
+    os.makedirs(marked)
+    _write(os.path.join(marked, "run.log"), "x\n")
+    _write(os.path.join(marked, A2_INPROGRESS_MARKER), "")
+    age_dir(marked)
+    out = []
+    rc = 1 if run_checks(tree, out.append) else 0
+    outcomes.append(("A2 .inprogress marker skipped", 0, rc))
     shutil.rmtree(tree, ignore_errors=True)
 
     # 5. A2: meta.json without finished_utc (Process-08 §1.1 requires it).
@@ -467,6 +518,7 @@ def self_test(base: str) -> int:
     meta = json.loads(_read(meta_path))
     meta.pop("finished_utc")
     _write(meta_path, json.dumps(meta) + "\n")
+    age_dir(os.path.dirname(meta_path))
     out = []
     rc = 1 if run_checks(tree, out.append) else 0
     outcomes.append(("A2 missing finished_utc", 1, rc))

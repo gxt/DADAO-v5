@@ -76,6 +76,14 @@ TARGET = "dadao-unknown-elf"
 WORK_ROOT = Path("/tmp/opencode/LLVM-130t")
 TIMEOUT = 120
 
+
+def _rmdir_if_empty(path: Path) -> None:
+    """收尾删掉自建的空 scratch 根，避免陈旧空目录残留（ISS-449）。"""
+    try:
+        path.rmdir()
+    except OSError:
+        pass
+
 # Expectations -- single place, read by every assertion below.
 PTR_BYTES = 8
 MAX_ALIGN = 16
@@ -520,6 +528,8 @@ def self_test() -> int:
         run(False, "", "final baseline")
     finally:
         shutil.rmtree(root, ignore_errors=True)
+        _rmdir_if_empty(tmp_root)
+        _rmdir_if_empty(WORK_ROOT)
         for key in ("FAKE_ELF_HEADER", "FAKE_ELF_SECTIONS", "FAKE_DWARF_INFO",
                     "FAKE_FAIL_MARKER", "FAKE_FAIL_LINK"):
             os.environ.pop(key, None)
@@ -574,6 +584,7 @@ def main() -> int:
             print(f"check-width-sizes: work dir kept at {work}")
         else:
             shutil.rmtree(work, ignore_errors=True)
+            _rmdir_if_empty(WORK_ROOT)
 
     print(f"  {rep.checks - rep.failures}/{rep.checks} assertions passed "
           "(count computed live)")
