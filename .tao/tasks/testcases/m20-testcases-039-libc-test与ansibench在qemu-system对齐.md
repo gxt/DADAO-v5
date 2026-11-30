@@ -26,6 +26,7 @@
 3. **libc-test**：`static` 与 `dynamic` 两档都跑；dynamic 档需把 `/lib/ld-musl-dadao.so.1` 与 `libc.so` 放进镜像（做法参考 `make_ldso_image.py`，不新造 loader 约定）。
 4. **ansibench**：按 Linux/musl 目标编译语料中**实际可构建**的件（至少覆盖 Tiny 那 4 件；其余件逐个尝试，可构建就纳入，不可构建则结构排除并写理由与现场计数）。
 5. **对齐报告**：逐例三列（qemu-user/Tiny 基线、qemu-system 结果、判定：一致/差异+分类）；差异分类限「内核语义差异 / 镜像环境差异 / 用例本身不适用」，每条附证据（console 行、exit code、必要时 `-d int` 片段且 `-D` 限窗）。
+6. **动态 busybox 探针**（用户 2026-11-30 追加）：**交付镜像的 busybox 保持静态**（`CONFIG_STATIC=y` 不动，理由：单消费者下动态总尺寸更大、PID 1 静态可消掉 loader 失败面、证据可归因）；仅在本件**测试镜像**（本来就要带 `/lib/ld-musl-dadao.so.1` + `libc.so`）里额外构建一个**动态 busybox**，跑 `sh -c 'echo ok'` / `ls` / `ps` 三条探针并断言输出与 rc。动态版必须由同一份 `config.min` 构建（只改链接方式），不得另维护第二份 config。
 
 ## 验收（逐条贴真实 rc）
 
@@ -36,6 +37,7 @@
 5. **不新增 make 门控**；`check-tests-index`、`check-knowledge-refs` rc=0；`make check` 若红逐条判断是否本件引入。
 6. **文档**：报告落 `docs/TestReports/`（含跑法、判据、差异清单、排除清单）；`tests/` 下的入口脚本在 `tests/INDEX`/README 里有登记。
 7. **隔离**：镜像与中间产物落运行期目录，不入库；不改 spec/契约/RTL/引擎、不改 libc-test/ansibench 语料源码（确需最小适配须单列 diff 与理由）。
+8. **动态 busybox 探针**：三条命令（`sh -c 'echo ok'` / `ls` / `ps`）在测试镜像里全部 rc=0 且输出可核；**交付镜像仍是静态 busybox**（由先跑一次 `make build-busybox` 的 `CONFIG_STATIC=y` 或产物 `file`/`readelf` 的 `PT_INTERP` 缺失证明）；注入：把测试镜像里的 `/lib/ld-musl-dadao.so.1` 改名 ⇒ 动态 busybox 探针失败、静态 busybox 与 libc-test static 档不受影响（证明两条路径确实独立）⇒ 还原回绿。
 
 ## 约束
 
