@@ -50,9 +50,13 @@
 3. 范围对账：`git status -uall` 只含 tests/arch、tests/unit/linux、docs/DDLN 的受控文件 + 任务书；无 `components/**` 改动。
 4. 收尾跑 `run_arch --self-test`、`check-tests-index`、`check-knowledge-refs` rc=0。
 
+## 追加条目（主会话 2026-11-30）
+
+- **`ISS-m20-056`**：`tools/chipyard/cfx/check_m20cfx.py` 26/27，`time_space0_desc` 期望 0、实际 `0x3`。根因：`m20-chipyard-004` 给 `cfx_time` 加了 8 KiB SRAM ⇒ `cg6` 空间块 desc 变成「exists+SRAM」。**按 `spec/Kaiwu §1.1` + `contract-see §3` 重派生期望（不要按 RTL 实测抄）**，并核对同族其它 `*_desc` 槽；判据：`check_m20cfx` 27/27。
+
 ## 约束
 
-独立 worktree（分支 = `m20-testcases-034`）；不提交 git；还原一律 `cp`+md5；完成区 ≤30 行、无运行期路径；**新发现按 `ISS-m20-053` 起登记**。
+独立 worktree（分支 = `m20-testcases-034`）；不提交 git；还原一律 `cp`+md5；完成区 ≤30 行、无运行期路径；**新发现只能用预留号段 `ISS-m20-060`–`ISS-m20-069`（本件专用，按出现顺序取用；不得越段、不得与其它任务撞号）**。
 
 ## 完成区
 
