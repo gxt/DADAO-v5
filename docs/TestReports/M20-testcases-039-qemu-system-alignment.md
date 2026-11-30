@@ -4,6 +4,12 @@
 - **判定口径**：qemu-system 上每例的 PASS/非 PASS 与同一次 qemu-user 基线逐例比较；差异逐条分类（内核语义差异 / 镜像环境差异 / 用例本身不适用）并附 console 证据。
 - **不改语料**：枚举、编译命令行、期望值复用 `tests/ee-user/`（libc-test、Embench）与 `tests/ee-tiny/`（ansibench 四件）；本报告只增加执行后端。
 
+## 数据来源
+
+- 运行期 JSON（`tests/ee-system` 四个套件 × A/B 轮）与 guest console 日志；本报告由 `tests/ee-system/render_report.py` 从这些文件现场生成，不改写数值。
+- **机器指纹**：见下节「运行指纹」（各组件 commit 前 12 位）与 QEMU 配置（`-M kaiwu-vast`）；环境为 1 GiB PA RAM、64 KiB BootROM。
+- **复现**：`bash <运行期证据目录>/run.sh`（默认两轮，约 62 min；`JOBS` 按 3/4 核数规则）。
+
 ## 运行指纹
 
 - `qemu`: `c3d48b7d1e89`
@@ -143,5 +149,5 @@
 bash <运行期证据目录>/run.sh
 ```
 
-产物（镜像、内核、console、逐例 JSON）在 `M20_039_RUN`（默认 `/tmp/opencode/m20-testcases-039/system`）下。
+产物（镜像、内核、console、逐例 JSON）在 `M20_039_RUN` 指定的运行期目录下（默认由脚本在临时根下新建，不写仓库）。
 
