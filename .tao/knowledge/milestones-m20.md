@@ -21,6 +21,8 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-linux-006 | 3–6 h | `/dev/mem` mmap 卡死定位（只交根因与 007 落点） |
+| m20-linux-007 | 2–4 天 | `/dev/mem` + devmem mmap 落地（依赖 006 结论） |
 | m20-testcases-024 | 3–5 h | S1 异常连续/嵌套进入 |
 | m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |
 | m20-testcases-026 | 3–4 h | S3 `lr` 后异步中断进入 ⇒ `sc` 必败 |
