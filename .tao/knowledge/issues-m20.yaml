@@ -1119,3 +1119,29 @@
   title: 【P3】`tools/testcases/lib/run_qemu_test.py` 仍按 YAML 载体（`tests/inst/**/*.yaml`）组织用例，而
     YAML 载体已在 `TESTCASES-076t` 之后全退役（现只有 `.S`），该文件没有活调用方。`ISS-465` 的组杀已接进它，但真正跑 qemu
     的是 `tests/shared/signature.py`（`run_inst_tiny` 用它）。处置：确认无引用后删除 `run_qemu_test.py`（连同它的测试面）。
+- id: ISS-m20-060
+  scope:
+  - testcases
+  - arch
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】S/U 故障处理程序不可取指的同类隐患：ptw 的 body + 故障处理程序都住在 cfx_hmon SRAM，同步异常进入
+    cfx_smon/cfx_umon 后当前 cfx 变 2/0，取指/写签名区/读 hmon cg4 按 cfx_hmon 的对应模式行判权 ⇒ 不放开时
+    CFXPERM、失败路径自身死循环（现码 `tests/arch/ptw/ptw_carrier_tlb.py:_mode_prelude`）。`m20-testcases-034` 已按模式清
+    源位修好 ptw（`hmon_reset & ~src_bits`：smon `src_bits=(1<<0)|(1<<2)`、umon `1<<0`），但 `tests/arch/cache/`、
+    `tests/arch/time/` 等其它 S/U 载体仍有同类隐患。建议落点：下沉到 `tests/arch/common/env-{smon,umon}/env.S`，
+    统一清源位/放宽失败处理程序的取指与签名区权限。
+- id: ISS-m20-061
+  scope:
+  - testcases
+  - arch
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】power qemu 腿基线红：`-d cpu` dump 134,916,594 B > 128 MiB 上限（现码 `tests/arch/common/runlimit.py:51`
+    `DEFAULT_MAX_DUMP=128<<20`、`:157-159` 超限即终止 ⇒ `RC_DUMP_CAPPED`），`m20-testcases-034` 实测未修。power 腿
+    `tests/arch/power/power_vast.py:708` 已用 `-dfilter 0x…+body_len` 限定窗口，dump 仍超限。建议落点：定位 power 腿
+    body/ROM 为何产生 ~135 MB `-d cpu` 日志（dfilter 窗口/指令数爆炸），收窄窗口或登记 KNOWN-RED。

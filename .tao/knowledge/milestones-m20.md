@@ -33,13 +33,13 @@
 | --- | --- | --- | --- |
 | m20-infra-010 | 2026-11-30 19:33 | 1 天 | busybox 全 applet + 内核 devtmpfs（完整文件系统第一半） |
 | m20-linux-006 | 2026-11-30 19:35 | 3–6 h | `/dev/mem` mmap 卡死定位（只交根因与 007 落点） |
-| m20-testcases-034 | 2026-11-30 17:42 | 10–11 h | issue 测试侧 C 批（8 实现 + 5 只定位 + ISS-056） |
 | m20-testcases-035 | 2026-11-30 17:42 | 3–4 h | issue 收口尾批（5 实现 + 4 soak 指引） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-034 | 2026-11-30 19:35 | 测试侧 C 批：ptw umon/hart/pmem 修复 + cg6 期望重派生 + 5 条 RTL 面定位 |
 | m20-testcases-033 | 2026-11-30 17:40 | 清除残留旧入口 `0xffffff010100`（Tiny→`0xffff_ff00_2000` / Vast→hmon SRAM + 生成器与文档） |
 | m20-testcases-036 | 2026-11-30 17:32 | picolibc `sysconf(_SC_CLK_TCK)` 跟随 `CLOCKS_PER_SEC`（ISS-506） |
 | m20-integ-009 | 2026-11-30 17:05 | issue 构建/运维/跑批 B 批（12 条：组杀/写者锁/磁盘/补丁自检） |

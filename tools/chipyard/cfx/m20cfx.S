@@ -98,7 +98,8 @@ body:
 	cfx2rd	cfx_time, cg7, rc62, rd5
 	REC	rd5
 
-	@@ 6-7：cg6 空间描述（cfx_time 无内部空间 ⇒ block0/1 全 0）
+	@@ 6-7：cg6 空间描述（`spec/Kaiwu §1.1`：cfx_time 有 8 KiB SRAM ⇒
+	@@ block0 = exists|SRAM = 0x3；block1 未实现 = 0；期望由宿主按 spec 派生）
 	cfx2rd	cfx_time, cg6, rc0, rd5
 	REC	rd5
 	cfx2rd	cfx_time, cg6, rc4, rd5

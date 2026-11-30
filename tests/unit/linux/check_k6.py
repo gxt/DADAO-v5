@@ -422,9 +422,16 @@ def run_logged(label: str, cmd: list[str]) -> int:
     return rc
 
 
+def k6_initramfs_source() -> str:
+    """K6 镜像的 `CONFIG_INITRAMFS_SOURCE`（与 `run_suite.restore_default_initramfs()`
+    同口径：构建树可能被别的门控指到其它 cpio，必须由本门控显式钉死）。"""
+    return str(linux_paths.linux_initramfs_dir() / "initramfs.cpio")
+
+
 def build_kernel() -> tuple[int, str | None]:
     rc = defconfig.apply_config_lines(
-        pins.config_lines(CONFIG_PINS) + [K6_SHELL_LINE])
+        pins.config_lines(CONFIG_PINS) + [K6_SHELL_LINE,
+        'CONFIG_INITRAMFS_SOURCE="%s"' % k6_initramfs_source()])
     if rc != 0:
         return rc, None
     rc = run_logged("kernel", [sys.executable,
@@ -512,6 +519,10 @@ def judge_s(rep: Report, text: str, config: str | None,
         rep.check(g, "镜像配置：所有探针/阶段边界符号关", [], on)
         rep.check(g, "镜像页大小 64 KiB（defconfig 的 K6 口径）", "y",
                   config_value(config, "CONFIG_PAGE_SIZE_64KB"))
+        # 不钉死 rootfs 时门控会静默启动构建树里残留的别的 /init（`ISS-left-024`）。
+        rep.check(g, "镜像 rootfs = K6 的 initramfs.cpio",
+                  '"%s"' % k6_initramfs_source(),
+                  config_value(config, "CONFIG_INITRAMFS_SOURCE"))
     if manifest is not None:
         init_entry = next((entry for entry in manifest["entries"]
                            if entry["name"] == "init"), None)

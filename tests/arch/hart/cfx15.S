@@ -184,7 +184,9 @@ _start:
 	@@ deleg 里放开 cg15（supv 访问非当前 cfx 还受目标 cfx 的 deleg 约束）。
 	WCFX_IMM   cfx_smon, cg2, rc2, MASK_PATTERN
 	WCFX_IMM   cfx_smon, cg3, rc12, 0xFFFFFFFFFFFE7CF7
-	@@ 兜底：supv 下的意外同步异常进 cfx_smon，落 smon_fault 快速失败
+	@@ 兜底：supv 下的意外同步异常进 cfx_smon 的 **supv 行**，落 smon_fault
+	@@ 快速失败（cg3 rc15 是 hypv 行向量；漏写 cg2 rc15 时向量为 0 ⇒ 死循环）。
+	WCFX_LABEL cfx_smon, cg2, rc15, smon_fault
 	WCFX_LABEL cfx_smon, cg3, rc15, smon_fault
 	@@ timer 关：cmp 全 1、ctrl 0；源 mask 放开（本探针自己决定何时产生事件）
 	WCFX_IMM   cfx_hart, cg16, rc1, 0xFFFFFFFFFFFFFFFF
@@ -194,8 +196,9 @@ _start:
 	WCFX_IMM   cfx_hart, cg0, rc2, 0xFFFFFFFFFFFFFFF8
 	WCFX_IMM   cfx_hart, cg1, rc2, 0xFFFFFFFFFFFFFFF8
 	WCFX_IMM   cfx_hart, cg2, rc2, 0xFFFFFFFFFFFFFFF8
-	@@ cg3 rc12 delegation：放开 cg4/cg5/cg15/cg16（bit3 硬件恒 1）
-	WCFX_IMM   cfx_hart, cg3, rc12, 0xFFFFFFFFFFFE7CC7
+	@@ cg3 rc12 delegation：放开 cg4/cg5/cg7/cg15/cg16（bit3 硬件恒 1；
+	@@ cg7 是 excp_async_num/escape_num，supv handler 要读）
+	WCFX_IMM   cfx_hart, cg3, rc12, 0xFFFFFFFFFFFE7C47
 
 	.if TMODE == 0 || TMODE == 3
 	.ifdef	PTW_UMAP
@@ -546,7 +549,7 @@ async_phase1:
 	REC	rd5
 	cfx2rd	cfx_hart, cg15, rc15, rd5
 	REC	rd5
-	cfx2rd	cfx_hart, cg4, rc4, rd5
+	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5
 	@@ handler 在 escape 前 ack 已进入的源（`cg16 rc18` W1C；进入不清 pending）
 	WCFX_IMM   cfx_hart, cg16, rc18, 1

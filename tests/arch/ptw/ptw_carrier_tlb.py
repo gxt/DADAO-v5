@@ -563,14 +563,16 @@ def assemble_env(mode, tools, work, sig_slots, octas=None):
             allow -= 1 << 64
         cmd += ["--defsym", "ENV_PERM_ALLOW=%d" % allow]
     if mode == "umon":
-        # body 在 hmon SRAM（cfx3，user 不可取指）⇒ 必须拷到 U 页再进 user；
-        # 拷贝把 [body, envtail) 整段前移，tail 落 U_BODY + (TAIL_OFF-BODY_OFF)；
-        # L1[0] 的 U 位写进 step5 的 PA 0 表（PTBR = 0），改表后丢旧转换。
-        cmd += ["--defsym", "ENV_UENTRY=%#x" % sram.U_BODY,
-                "--defsym", "ENV_UTAIL=%#x"
-                % (sram.U_BODY + (ENV_TAIL_OFF - ENV_BODY_OFF)),
+        # 本载体与 cache/time 不同：**body 不拷到 U 页**（`m20-testcases-034`）。
+        # 用例会换 PTBR / 清整张 L1 / `ptw_enable=0`，代码与签名区若依赖 PTW
+        # 就自毙（009/013 明确要求不依赖）。body 留在 hmon SRAM，user 下以
+        # `trap cfx_hmon` 进入 ⇒ 当前 cfx 仍是 cfx_hmon(3)，取指 self 绕过；
+        # 签名区 `0x3000_0000` 在 L1[1] 恒等超页内（`_umon_prelude` 放开 U 位）。
+        cmd += ["--defsym", "ENV_UENTRY=%#x" % BODY_BASE,
+                "--defsym", "ENV_UTAIL=%#x" % (ENV_BASE + ENV_TAIL_OFF),
                 "--defsym", "ENV_UPAGE_PTE_PA=%#x" % PT_L1,
-                "--defsym", "ENV_TLB_INVALIDATE=1"]
+                "--defsym", "ENV_TLB_INVALIDATE=1",
+                "--defsym", "ENV_COPY_OCTAS=0"]
     if octas is not None:
         cmd += ["--defsym", "ENV_COPY_OCTAS=%d" % octas]
     rc, out = _run(cmd + [os.path.join(ENV_DIRS[mode], "env.S"), "-o", obj])
@@ -645,6 +647,38 @@ def copy_stub(src, dst, octas, extra=None):
     return blob
 
 
+def _mode_prelude():
+    """hmon 阶段的一次性准备（加在 S/U 镜像的拷贝 stub 前；hmon 不产码）。
+
+    * **umon**：step5 的四张 L1 恒等超页 HSJU=0xC（H/S，不含 U），而 user 体
+      要读写 RAM 数据页（`DA..DD` 在 L1[1]）、页表（`L1B/L2A/…`、`EXIT_BLOCK`
+      也在 L1[1]）⇒ 把 L1[1..3] 的 HSJU 改成 0xF（其余字段不变）。L1[0] 由
+      env-umon 自己改成 U 允许。
+    * **S/U 共有**：body 与故障处理程序都住在 cfx_hmon SRAM；同步异常进入
+      cfx_umon/cfx_smon 后当前 cfx 变成 0/2，取指/写签名区/读 hmon cg4 会按
+      cfx_hmon 的**对应模式行**判权 ⇒ 不放开时 `CFXPERM`，失败路径自身死循环
+      （实测 TIMEOUT 而非文档里的 0xE0/0xE1）。这里按模式清掉源 cfx 位
+      （umon=0；smon=2，另含 0 供 env_supv_fault 的 cfx_umon 回落）。
+    """
+    seq = []
+    if MODE == "umon":
+        seq += load_rb(2, 0)                # rb2 = L1 基址（PTBR = PA 0）
+        for idx in (1, 2, 3):
+            seq += load_rd(3, pte_super(idx * 0x2000_0000, hsju=0xF)
+                           | PTE_D | PTE_A | PTE_G)
+            seq.append(P.st_o(3, 2, idx * 8))
+    hmon_reset = 0x7FFF_FFFF_FFFF_FFF7
+    if MODE == "umon":
+        rows, src_bits = (0, 3), 1 << 0
+    else:                                   # smon：body 在 supv 行，回落经 cfx_umon
+        rows, src_bits = (2, 3), (1 << 0) | (1 << 2)
+    seq += load_rd(5, hmon_reset & ~src_bits)
+    for cg in rows:
+        for rc in (1, 2, 3):                # cfxmem / cfxreg / cfxexe
+            seq.append(P.cfx2rc(3, cg, rc, 5))
+    return seq
+
+
 def build_image(chk, tools, work):
     """Raw `-kernel` image: copy stub at the profile entry + env/body payload.
 
@@ -655,12 +689,6 @@ def build_image(chk, tools, work):
     if len(body) > ENV_TAIL_OFF - ENV_BODY_OFF:
         raise SetupError("body %d B 越过 tail 起点（layout 冲突）" % len(body))
     sections = assemble_env(MODE, tools, work, len(chk.sig_want))
-    if MODE == "umon":
-        # 先量 .envtail，再把「body + tail」整段拷进 U 页（同 check_cache）。
-        tail = len(sections[".envtail"][1])
-        octas = (ENV_TAIL_OFF - ENV_BODY_OFF + tail + 7) // 8
-        sections = assemble_env(MODE, tools, work, len(chk.sig_want),
-                                octas=octas)
     end = ENV_PERM_OFF
     for _name, (off, blob) in sections.items():
         end = max(end, off + len(blob))
@@ -673,8 +701,11 @@ def build_image(chk, tools, work):
                          % (len(payload), ENV_WINDOW_SIZE))
     if len(payload) % 8:
         payload += bytes(8 - len(payload) % 8)
+    extra = list(chk.hmon_extra or [])
+    if MODE != "hmon":
+        extra = _mode_prelude() + extra
     stub = copy_stub(P.PROFILE.entry + STUB_PAD, ENV_BASE,
-                     len(payload) // 8, chk.hmon_extra)
+                     len(payload) // 8, extra)
     return stub + bytes(STUB_PAD - len(stub)) + bytes(payload)
 
 
@@ -1422,6 +1453,7 @@ def _c011(no, cid):
     def allow(label, desc, pte):
         """One allowed access: proves the mask is not over-restrictive."""
         c = _new(no, cid, label, desc)
+        record_baseline(c)
         st64(c, DA, M1)
         install_table(c, {0: pte})
         set_handler(c, unexpected_fault(c))

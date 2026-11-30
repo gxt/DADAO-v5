@@ -107,6 +107,25 @@ def parse_scratch_n(path: Path) -> int:
     raise SystemExit("check_m20cfx: scratch_regs_num default not found")
 
 
+def parse_vast_sram_spaces(path: Path) -> set[str]:
+    """`spec/Kaiwu §1.1`「Kaiwu-Vast」表的 SRAM 行：cfx 名集合。
+
+    行形如 `| **time SRAM** | `0xfbff_...` | 8 KiB | 62 / `time` | 同上 |`；
+    每行**就是**该 cfx `cg6` 的一个空间块（§3.7：本表每行必须与 cg6 某块一致），
+    故空间块 0 的 `desc` = `exists|SRAM` = 0x3。Tiny 表的 `hmon SRAM` 行也命中，
+    但本探针不读 hmon 的 cg6，不影响。
+    """
+    names: set[str] = set()
+    for line in read(path).splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 4 or "SRAM" not in cells[0]:
+            continue
+        m = re.match(r"^\d+\s*/\s*`([a-z_]+)`$", cells[3])
+        if m:
+            names.add(m.group(1))
+    return names
+
+
 def parse_uart_events(path: Path) -> int:
     cgs = set()
     for line in read(path).splitlines():
@@ -129,6 +148,10 @@ def expected(repo: Path) -> list[int]:
     freq = parse_time_freq(have)
     scratch_n = parse_scratch_n(repo / "spec" / "DADAO-12-SEE-主管系统运行环境.md")
     uart_mask = parse_uart_events(repo / "contracts" / "cfx-aliases.txt")
+    # `cfx_time` 在 Kaiwu-Vast 有 8 KiB SRAM（§1.1）⇒ `cg6` 空间块 0 =
+    # `exists|SRAM`；块 1 未实现 = 0。按 spec 派生，不按 RTL 实测抄（ISS-m20-056）。
+    sram = parse_vast_sram_spaces(repo / "spec" / "Kaiwu-测试机运行环境.md")
+    time_space0 = 0x3 if "time" in sram else 0
     return [
         freq,                       # 0
         ids["cfx_time"],            # 1
@@ -136,7 +159,7 @@ def expected(repo: Path) -> list[int]:
         scratch_n,                  # 3
         SENT_A,                     # 4
         SENT_B,                     # 5
-        0,                          # 6
+        time_space0,                # 6
         0,                          # 7
         0,                          # 8
         2,                          # 9
@@ -228,6 +251,11 @@ def main() -> int:
         shutil.copyfile(elf, args.signature_out)
 
     raw = run_sim(sim, elf, work, args.timeout)
+    return judge(want, raw)
+
+
+def judge(want: list[int], raw: bytes) -> int:
+    """逐槽比对并打印；返回 FAIL 数（`main` 与证据脚本共用，含长度断言）。"""
     got = list(struct.unpack(">" + "Q" * SIG_SLOTS, raw[: SIG_SLOTS * SLOT])) \
         if len(raw) >= SIG_SLOTS * SLOT else []
     names = [

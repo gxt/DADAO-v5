@@ -190,11 +190,16 @@ envtail、`+0x5000` envperm，止于 STACK `+0xC000` 之前），**不再内嵌 
   hmon mode SRAM）；smon/umon 下**同步故障处理程序**在**当前模式
   监视器**（cfx_smon/cfx_umon）名下、**触发模式**里运行（读自身 `cg5`、`escape`
   回原指令之后），所以还要声明 `smon`/`umon`（写它们的异常向量、读它们的帧）。
-  `m20-testcases-031` 的待裁定：smon/umon 从 **cfx3（hmon SRAM）取指**是否被
-  `cfxexe` 放行未定；不放行则与 master 同红（`ISS-m20-045`），本件不改语义。
-- 环境的两个按需开关（缺省不变）：`ENV_PERM_ALLOW`（打开时同时清监视器 cfx 的
-  源位）、`ENV_TLB_INVALIDATE`（改过 L1[3] 的 U 位后丢掉旧转换），见
-  `common/env-README.md`。
+  `m20-testcases-034` 收口（原 `m20-testcases-031` 待裁定）：body 从 cfx3
+  （hmon SRAM）取指在 user/supv 下走 **self 绕过**（`trap cfx_hmon` 后当前 cfx
+  仍是 3）；同步异常进入 cfx_umon/cfx_smon 后当前 cfx 变成 0/2，故障处理程序
+  的取指与写签名区改由 `_mode_prelude`（hmon 阶段）放开 cfx_hmon 对应模式行的
+  `cfxmem`/`cfxreg`/`cfxexe` 源位。**umon 不把 body 拷到 U 页**（`ENV_COPY_OCTAS=0`，
+  body 留在 hmon SRAM）：009/013 要求代码不依赖 PTW；同时把 L1[1..3] 恒等超页
+  的 HSJU 改成 `0xF`（数据页/页表/EXIT_BLOCK 都在 L1[1]）。
+- 环境的按需开关（缺省不变）：`ENV_PERM_ALLOW`（打开时同时清监视器 cfx 的
+  源位）、`ENV_TLB_INVALIDATE`（改过 L1 的 U 位后丢掉旧转换）、`ENV_COPY_OCTAS=0`
+  （不把 body 拷到 U 页），见 `common/env-README.md`。
 - `R/W/X` 与 HSJU 正交；`J` 位按用户 2026-11-22 裁定不测。
 - **RTL 侧只出 hmon**（`m16-testcases-024`）：`check_ptw_rtl.py` 收
   `--mode hmon|smon|umon`（与 `check_cache_rtl.py`/`check_hart_rtl.py` 同接口），

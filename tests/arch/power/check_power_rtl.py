@@ -479,9 +479,21 @@ def main(argv=None) -> int:
                     help="跑 cfx_power ctrl 写侧探针（写 0 接受 + bit0/1/2 "
                          "结束仿真；m16-chipyard-031）")
     ap.add_argument("--selfcheck", action="store_true")
+    # `run_arch --platforms chipyard` 的 driver 承载固定传 `--signature-out`，
+    # 多模式用例再传 `--mode`（`tests/arch/common/platform.py:210/224`）。本载体
+    # 只有 hypv 一条腿（无 U/S 进入链）⇒ `--mode hmon` 接受；其它模式显式拒绝，
+    # 不得静默按 hmon 跑（`ISS-left-003`）。
+    ap.add_argument("--signature-out", default=None,
+                    help="把本平台的签名流复制到该路径（run_arch 的契约）")
+    ap.add_argument("--mode", default="hmon",
+                    help="运行模式；本载体只有 hmon（hypv），其它模式显式失败")
     args = ap.parse_args(argv)
     if args.selfcheck:
         return selfcheck()
+    if args.mode != "hmon":
+        print("check_power_rtl: 本 RTL 载体只有 hmon（cfx_power/hypv，无 "
+              "U/S 进入链）；--mode %s 不可承载" % args.mode, file=sys.stderr)
+        return 2
     if not args.only and not args.diagnose and not args.write_side:
         print("check_power_rtl: --only / --diagnose / --write-side 必填",
               file=sys.stderr)
@@ -499,8 +511,12 @@ def main(argv=None) -> int:
         if args.write_side:
             return run_write_probes(Path(args.sim).resolve(), work,
                                     args.timeout, bin_dir)
-        return run_case(args.only, Path(args.sim).resolve(), work, args.timeout,
-                        bin_dir=bin_dir)
+        rc = run_case(args.only, Path(args.sim).resolve(), work, args.timeout,
+                      bin_dir=bin_dir)
+        if args.signature_out and (work / "signature.bin").is_file():
+            import shutil
+            shutil.copyfile(work / "signature.bin", args.signature_out)
+        return rc
     except SetupError as exc:
         print("check_power_rtl: SETUP: %s" % exc, file=sys.stderr)
         return 2

@@ -248,7 +248,7 @@ _start:
 	WCFX_IMM cfx_hart, cg0, rc2, 0xFFFFFFFFFFFFFFF8
 	WCFX_IMM cfx_hart, cg1, rc2, 0xFFFFFFFFFFFFFFF8
 	WCFX_IMM cfx_hart, cg2, rc2, 0xFFFFFFFFFFFFFFF8
-	WCFX_IMM cfx_hart, cg3, rc12, 0xFFFFFFFFFFFE7CC7
+	WCFX_IMM cfx_hart, cg3, rc12, 0xFFFFFFFFFFFE7C47	@@ deleg cg7（excp_async_num，supv 读）
 	@@ cfx_smon：supv handler 以 cfx_hart 身份写它的掩码行
 	WCFX_IMM cfx_smon, cg2, rc2, 0xFFFFFFFFFFFF7FFB
 	WCFX_IMM cfx_smon, cg3, rc12, 0xFFFFFFFFFFFF7CF7
