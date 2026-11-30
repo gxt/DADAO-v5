@@ -16,7 +16,7 @@
 @@ 源 cfx 保持 3）⇒ body 在 **user** 运行，user 的当前模式监视器为 cfx_umon。
 @@
 @@ 异常：user 的同步异常进入 cfx_umon 的 **user 行**（cg0）；本环境把
-@@ `cg0 rc10` 指到 `env_user_fault`、`cg0 rc8` = hypv（处理程序在 hypv 运行），
+@@ `cg0 rc15` 指到 `env_user_fault`、`cg0 rc14` = hypv（处理程序在 hypv 运行），
 @@ 处理程序把 cause / cause_info 记进签名区并以 `0xE0` fail-closed。
 @@
 @@ 权限（见 `cfx_perm.inc`）：在**降模式之前**（仍 hypv）按 `cfx_access` 打开目标
@@ -123,32 +123,32 @@ umon_vectors:
 	@@ user 的同步异常 -> cfx_umon 的 user 行（处理程序在 hypv 运行）
 	set.rb	rb2, env_user_fault
 	rb2rd	rd6, rb2, 1
-	cfx2rc	cfx_umon, cg0, rc10, rd6
+	cfx2rc	cfx_umon, cg0, rc15, rd6
 	set.rd	rd6, 3
-	cfx2rc	cfx_umon, cg0, rc8, rd6
+	cfx2rc	cfx_umon, cg0, rc14, rd6
 
 	@@ 正常收尾：cfx_hmon 的 user 行 -> env_hypv_return（回到 hypv 还原）
 	set.rb	rb2, env_hypv_return
 	rb2rd	rd6, rb2, 1
-	cfx2rc	cfx_hmon, cg0, rc10, rd6
+	cfx2rc	cfx_hmon, cg0, rc15, rd6
 	set.rd	rd6, 3
-	cfx2rc	cfx_hmon, cg0, rc8, rd6
+	cfx2rc	cfx_hmon, cg0, rc14, rd6
 
 	@@ hypv -> user：cfx_hmon 的 hypv 行 switch_run_mode = 0、向量 = ENV_UENTRY
 	set.rb	rb6, ENV_UTAIL
 	set.rd	rd6, ENV_UENTRY
-	cfx2rc	cfx_hmon, cg3, rc10, rd6
+	cfx2rc	cfx_hmon, cg3, rc15, rd6
 	set.rd	rd6, 0
-	cfx2rc	cfx_hmon, cg3, rc8, rd6
+	cfx2rc	cfx_hmon, cg3, rc14, rd6
 	trap	cfx_hmon, 0
 	swym	0
 
 	@@ user 同步异常（在 hypv 运行）：记 cause / info 并以 0xE0 fail-closed
 env_user_fault:
 	SIG_BEGIN ENV_SIG_BUF, ENV_SIG_SLOTS
-	cfx2rd	cfx_umon, cg5, rc2, rd5
+	cfx2rd	cfx_umon, cg4, rc2, rd5
 	SIGUPD	rd5
-	cfx2rd	cfx_umon, cg5, rc4, rd6
+	cfx2rd	cfx_umon, cg4, rc4, rd6
 	SIGUPD	rd6
 	SIG_DUMP_CHARS ENV_SIG_BUF, ENV_SIG_SLOTS
 	set.rd	rd9, 0xE0

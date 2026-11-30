@@ -7,6 +7,13 @@
 
 ## 已迁移
 
+- `common/env-{smon,umon}` 的向量/故障现场寄存器 — `m20-testcases-032`：按 0.8.1
+  现场寄存器重排，`rc8`/`rc10`→`rc14`/`rc15`（`<mode>_switch_run_mode` /
+  `<mode>_excp_vector`），故障现场读 `cg5`→`cg4`（`excp_cause_ip`/`excp_cause_id`）；
+  出处 `spec/DADAO-12 §3.1/§3.3/§3.4/§3.5/§3.6`（0.8.0 迁移记在 §3.1/§3.4 正文）。
+  同笔接上两处 harness 配置：env-smon 把自身签名区/栈所在的 cfx2 supv 行按声明项
+  打开（`ENV_CFX_ACCESS_2`，范围仅 smon 自身 SRAM）；umon 驱动在改 L1[0] 的 U 位后
+  传 `ENV_TLB_INVALIDATE=1`（`spec/DADAO-12 §2.2`：改 PTE 后软件须失效 TLB）。
 - `arch-umon-011` — body `tests/arch/umon/umon_mode_regs.body.S`；hmon/smon/umon
   三模式均通过，签名逐槽一致（驱动 `tests/arch/common/check_mode_env.py`）。
 - `arch-ptw-001`…`013`、`015`（cfx4）— `m16-testcases-019`：载体 `ptw_carrier_tlb.py`

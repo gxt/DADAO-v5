@@ -911,6 +911,26 @@
     `_locked-check-linux-k0` 起手 `export DADAO_SHARED_SOURCE_OWNER=gate-sole-writer`，或
     `check_k0.py` 调 apply-series 时显式传），并在 `docs/Process-07` 写明「L2/L3 跑批 = sole writer
     的合法场景」。
+- id: ISS-m20-048
+  scope:
+  - testcases
+  - arch
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-032（2026-11-30：两处 harness 配置修复，6 条 S/U 用例 qemu 真 PASS；
+    待主会话验收/合入后关闭）
+  title: 【P2】arch 的 S/U 全红在 `ISS-m20-045` 的首个阻塞（env 写 `rc8/rc10` 向量 ⇒ `CFXREG`） 之后还有两个
+    harness 配置缺口，`m20-testcases-032` **已定位并修复**：① smon —— `cfx_perm.inc` 把未声明的 cfx2
+    supv 行四类掩码收窄（源位 3=1），而 body 签名区/栈在 **cfx_smon SRAM**（`0x0bff_0000_1000`），supv
+    下源 cfx_hmon 写它 ⇒ `CFXPERM`（cause 0x80， CIP 0x101010/0x101014）；修法：env-smon 在权限准备里把
+    cfx2 当声明项打开 （`ENV_CFX_ACCESS_2`，范围仅 smon 自身 SRAM）。② umon —— 改 L1[0] 的 U 位后未失效
+    TLB， hypv 阶段首取指已按旧 HSJU=0xC 填入超页条目 ⇒ user 首取指 `PTWFAULT`（cause 0x8000， CIP 0x0800_0000，env
+    以 0xE0 退）；修法：`check_time/check_cache/check_mode_env` 在 umon 装配时传 `ENV_TLB_INVALIDATE=1`（`spec/DADAO-12
+    §2.2`：改 PTE 后软件须失效 TLB；与 ptw 载体同款）。验证：cache-001/time-001/umon-011 的 smon+umon
+    共 6 例 qemu 修前 183（CFXREG） /二级修前 CFXPERM 超时或 224 ⇒ 修后 rc=0；注入任一改动可回到对应 rc，`cp`+md5
+    还原回绿。 剩余（不在本件）：env-smon `env_supv_fault` 读 `cfx_hmon cg4`，而 `trap cfx_umon` 的现场
+    写在 cfx_umon cg4（§3.5/§5.2）——既有 cfx 名不一致、正常路径不经，建议后续单独清理。
 - id: ISS-m20-047
   scope:
   - chipyard
@@ -919,23 +939,24 @@
   status: closed
   closed_in: M20
   resolved_by: m20-chipyard-006（escape/cfx2rc 修复；fence 归 gem5 另立 ISS-m20-048）
-  title: 【P1】`check-idl-full` 从 274/274 退到 **271/274**：`escape_ciii_cfx`（槽 28，chipyard rc=4）、
-    `cfx2rc_crrr_cfx`（槽 14，rc=7）、`fence_ciii_cfx`（槽 14）三处红；idl/qemu/gem5 三方全 0。定位结论：
-    **非 `chipyard-004` 引入**——两处代码在 `chipyard-003` 前已存在（`062eff09b`），`003` 打开 `commonRows`
-    后才暴露：① Tiny `cg3 rc14`（`switch_run_mode`）写未忽略；② `!asyncModel` 时入口 mask 快照恒全 1。
-    `m20-chipyard-006` 修 `GewuFile` 两处后 escape/cfx2rc 回绿（槽值回规范值）。`fence_ciii_cfx` 实为 gem5
-    腿红（`cfxReserved` 旧保留集误判 `cfx61` ILLI），归 `ISS-m20-048`。
+  title: 【P1】`check-idl-full` 从 274/274 退到 **271/274**：`escape_ciii_cfx`（槽 28，chipyard
+    rc=4）、 `cfx2rc_crrr_cfx`（槽 14，rc=7）、`fence_ciii_cfx`（槽 14）三处红；idl/qemu/gem5 三方全
+    0。定位结论： **非 `chipyard-004` 引入**——两处代码在 `chipyard-003` 前已存在（`062eff09b`），`003`
+    打开 `commonRows` 后才暴露：① Tiny `cg3 rc14`（`switch_run_mode`）写未忽略；② `!asyncModel`
+    时入口 mask 快照恒全 1。 `m20-chipyard-006` 修 `GewuFile` 两处后 escape/cfx2rc 回绿（槽值回规范值）。`fence_ciii_cfx`
+    实为 gem5 腿红（`cfxReserved` 旧保留集误判 `cfx61` ILLI），归 `ISS-m20-048`。
 - id: ISS-m20-048
   scope:
   - gem5
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
-  title: 【P2】gem5 B6 `exec/b6.cc::cfxReserved` 仍是旧保留集 `6–14/16–31/35–61`，与 `DADAO-12 §1`
-    的 `6–14/16–31/33–34/35–60` 不一致：`fence cfx61`（uart）被误判 ILLI，`fence_ciii_cfx` 在 gem5
-    上进入 hmon 后无签名输出（`check-idl-full` 唯一剩余红项）；`fence cfx33/34` 反而被误放行。Tiny 的
-    `tinyCfxReserved` 已是新集，只有 fence 用的共享 `cfxReserved` 未同步（m20-gem5-005 的收口漏了它）。
-    处置：改为 `6–14/16–31/33–60` 并补 b6_test 的「61 合法 / 33、34 保留」用例；不改期望值。
-    （本项同时更正 ISS-m20-047 对 `fence_ciii_cfx` 的归因：该条不是 chipyard 腿红。）
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-032（env-smon 打开 cfx2 supv 声明、umon 传 ENV_TLB_INVALIDATE；6
+    例 S/U 在 qemu 上真 PASS，四组注入可复现）
+  title: 【P2】gem5 B6 `exec/b6.cc::cfxReserved` 仍是旧保留集 `6–14/16–31/35–61`，与 `DADAO-12
+    §1` 的 `6–14/16–31/33–34/35–60` 不一致：`fence cfx61`（uart）被误判 ILLI，`fence_ciii_cfx`
+    在 gem5 上进入 hmon 后无签名输出（`check-idl-full` 唯一剩余红项）；`fence cfx33/34` 反而被误放行。Tiny 的
+    `tinyCfxReserved` 已是新集，只有 fence 用的共享 `cfxReserved` 未同步（m20-gem5-005 的收口漏了它）。 处置：改为
+    `6–14/16–31/33–60` 并补 b6_test 的「61 合法 / 33、34 保留」用例；不改期望值。 （本项同时更正 ISS-m20-047
+    对 `fence_ciii_cfx` 的归因：该条不是 chipyard 腿红。）

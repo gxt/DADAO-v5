@@ -43,6 +43,14 @@
 	.equ	ENV_TAIL,      ENTRY + 0x2000
 	.endif
 
+	@@ 签名区与栈在 cfx_smon SRAM（§2.1 表 cfx2 行）。supv 下源 cfx 仍是
+	@@ cfx_hmon(3)，cfx2 的 supv 行必须允许源 cfx3，否则权限准备会把它当
+	@@ 「未声明」收窄 ⇒ body 写签名区得 CFXPERM。按声明项打开/还原（范围仅
+	@@ smon 自身 SRAM，不改 cfx_perm.inc 的缺省口径）。
+	.ifndef	ENV_CFX_ACCESS_2
+	.equ	ENV_CFX_ACCESS_2, 1
+	.endif
+
 	@@ 权限准备 / 收窄的宏与失败处理（依赖上面的 ENV_SIG_* 与 `-I` 传的 env 目录）
 	.include "cfx_perm.inc"
 
@@ -52,7 +60,7 @@ _start:
 	set.rb	rb1, ENV_STACK
 
 	@@ 保存固件的 cfx_hmon.hypv 向量：降模式会临时改成 env_supv_entry
-	cfx2rd	cfx_hmon, cg3, rc10, rd5
+	cfx2rd	cfx_hmon, cg3, rc15, rd5
 	set.rb	rb7, ENV_PERM_VEC_SLOT
 	st.o	rd5, [rb7, 0]
 
@@ -65,23 +73,23 @@ smon_vectors:
 	@@ supv 下显式 trap cfx_umon 的回落：cfx_umon 的 supv 行 -> env_supv_fault
 	set.rb	rb2, env_supv_fault
 	rb2rd	rd6, rb2, 1
-	cfx2rc	cfx_umon, cg2, rc10, rd6
+	cfx2rc	cfx_umon, cg2, rc15, rd6
 	set.rd	rd6, 3
-	cfx2rc	cfx_umon, cg2, rc8, rd6
+	cfx2rc	cfx_umon, cg2, rc14, rd6
 
 	@@ 正常收尾：cfx_hmon 的 supv 行 -> env_hypv_return（回到 hypv 还原）
 	set.rb	rb2, env_hypv_return
 	rb2rd	rd6, rb2, 1
-	cfx2rc	cfx_hmon, cg2, rc10, rd6
+	cfx2rc	cfx_hmon, cg2, rc15, rd6
 	set.rd	rd6, 3
-	cfx2rc	cfx_hmon, cg2, rc8, rd6
+	cfx2rc	cfx_hmon, cg2, rc14, rd6
 
 	@@ hypv -> supv：cfx_hmon 的 hypv 行 switch_run_mode = 2、向量 = env_supv_entry
 	set.rb	rb2, env_supv_entry
 	rb2rd	rd6, rb2, 1
-	cfx2rc	cfx_hmon, cg3, rc10, rd6
+	cfx2rc	cfx_hmon, cg3, rc15, rd6
 	set.rd	rd6, 2
-	cfx2rc	cfx_hmon, cg3, rc8, rd6
+	cfx2rc	cfx_hmon, cg3, rc14, rd6
 	trap	cfx_hmon, 0
 	swym	0
 
@@ -94,7 +102,7 @@ env_supv_entry:
 	@@ supv 下显式 trap 的回落（在 hypv 运行）：记 cause 并以 0xE1 fail-closed
 env_supv_fault:
 	SIG_BEGIN ENV_SIG_BUF, ENV_SIG_SLOTS
-	cfx2rd	cfx_hmon, cg5, rc2, rd5
+	cfx2rd	cfx_hmon, cg4, rc2, rd5
 	SIGUPD	rd5
 	SIG_DUMP_CHARS ENV_SIG_BUF, ENV_SIG_SLOTS
 	set.rd	rd9, 0xE1
@@ -105,7 +113,7 @@ env_hypv_return:
 	@@ 还原固件的 cfx_hmon.hypv 向量
 	set.rb	rb7, ENV_PERM_VEC_SLOT
 	ld.o	rd6, [rb7, 0]
-	cfx2rc	cfx_hmon, cg3, rc10, rd6
+	cfx2rc	cfx_hmon, cg3, rc15, rd6
 
 	@@ 还原权限准备（在 hypv 才能写回 cg3 deleg；回读校验）
 	set.rb	rb3, env_smon_dump

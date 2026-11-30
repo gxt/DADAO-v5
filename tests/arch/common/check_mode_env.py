@@ -202,9 +202,13 @@ def assemble_env(mode, tools, work, octas=None):
            "--defsym", "ENV_TAIL=%#x" % (machine_profile.load("vast").entry
                                          + TAIL_OFF)]
     if mode == "umon":
+        # 改过 L1[0] 的 U 位后必须失效 TLB（DADAO-12 §2.2）：env 进入时已在
+        # hypv 按旧 HSJU=0xC 填过该超页条目，否则 user 首取指命中旧条目
+        # ⇒ PTWFAULT（m20-testcases-032）。
         cmd += ["--defsym", "ENV_UENTRY=%#x" % sram.U_BODY,
                 "--defsym", "ENV_UTAIL=%#x" % sram.U_BODY_TAIL,
-                "--defsym", "ENV_UPAGE_PTE_PA=%#x" % 0]
+                "--defsym", "ENV_UPAGE_PTE_PA=%#x" % 0,
+                "--defsym", "ENV_TLB_INVALIDATE=1"]
     for cfx in CFX_ACCESS:
         cmd += ["--defsym", "ENV_CFX_ACCESS_%d=1" % cfx]
     if octas is not None:
