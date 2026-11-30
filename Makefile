@@ -1238,9 +1238,9 @@ _locked-clean-work:
 	@$(PYTHON) tools/infra/clean_work.py
 
 # ── 门控分层 (INFRA-058t；用户 2026-10-09 裁定，落 milestones「规划中」) ─────────
-# L1 `make check`（默认，秒~几十秒）   = 仓库完整性（静态检查）+ 组件可用性冒烟
-# L2 `make check-modules`（几十~几百秒）= **四 scope 代表集**（inst/arch/unit + tset×3）
-# L3 `make check-full`（几百~几千秒）   = **全部 L3 成员**（check-arch + check-unit-full）
+# L1 `make check`（实测 ≈1–2 min）      = 仓库完整性（静态检查）+ 组件可用性冒烟
+# L2 `make check-modules`（实测 ≈7–11 min）= **四 scope 代表集**（inst/arch/unit + tset×3）+ K0/K1/K2/K5/K6
+# L3 `make check-full`（实测 ≈6 min）    = **全部 L3 成员**（check-arch + check-unit-full）
 #                                        + test-m6（全量 lit + ir-lli + Embench E2E）
 # inst 全量执行**不在 L3**：`.S` 载体由 L2 `check-inst-asm` 全量跑（m13-testcases-043）。
 # 回归运行 `make night-run`（小时级）     = tset full×3 + 长 arch + gem5 SE×3 + gem5 FS；报告 `.dadao/tests/night/<date>/`
