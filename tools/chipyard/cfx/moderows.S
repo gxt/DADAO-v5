@@ -29,8 +29,15 @@
 	.include "tests/shared/asm/perm_hypv.inc"
 	.include "tests/shared/asm/machine-tiny.inc"
 
-	.equ	SIG_BUF,  0xffffff000800
-	.equ	EXITB,    0xffffff000030
+	@@ 头区随机器（spec/Kaiwu §1.1）：Tiny 主 SRAM +0x1000/+0x30；
+	@@ Vast H 态 hmon mode-SRAM +0x1000/+0x30。
+.ifdef	MACHINE_TINY
+	.equ	SIG_BUF,  RAM_BASE + 0x1000
+	.equ	EXITB,    EXIT_BLOCK
+.else
+	.equ	SIG_BUF,  HMON_BASE + 0x1000
+	.equ	EXITB,    HMON_BASE + 0x30
+.endif
 	.equ	SIG_SLOTS, 81
 	.equ	SENT_A,   0x0123456789abcdef
 	.equ	SENT_B,   0xfedcba9876543210

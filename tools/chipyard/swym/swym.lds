@@ -9,7 +9,8 @@
  * 现场写入；回落点必须是 `aip` 指令 + 16 B，手写立即数由链接器回读校验。
  */
 
-ENTRY_ADDR = 0xffffff010100;
+/* 派生自 contracts/machine.yaml tiny ram.base(0xffff_ff00_0000) + 0x2000 */
+ENTRY_ADDR = 0xffffff002000;
 
 ENTRY(_start)
 

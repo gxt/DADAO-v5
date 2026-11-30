@@ -29,6 +29,17 @@
 @@（`addr[47:42] ≠ 0`，不经翻译、也不进 I-Cache —— 判据另核「SRAM 行 0 事件」）。
 
 	.include "tests/inst/macros/inst_test.inc"
+
+	@@ Vast hmon mode-SRAM 布局（spec/Kaiwu §1.1）：`inst_test.inc` 的 Tiny
+	@@ 固定地址在此覆盖（入口 base+0x2000；签名 +0x1000；EXIT +0x30；
+	@@ 故障落点/数据块/期望槽相对入口 +0x4000/+0x5800/+0x4200）。
+	.set	PROBE_ENTRY, HMON_BASE + 0x2000
+	.set	TEST_BUF,    HMON_BASE + 0x1000
+	.set	TEST_EXITB,  HMON_BASE + 0x30
+	.set	TEST_PAD,    PROBE_ENTRY + 0x4000
+	.set	TEST_DATA,   PROBE_ENTRY + 0x5800
+	.set	TEST_FAULTV, PROBE_ENTRY + 0x4200
+	.set	FAULTTAB,    PROBE_ENTRY + 0x4300
 	.include "vasticache_tables.inc"
 	.include "tests/shared/asm/perm_hypv.inc"
 

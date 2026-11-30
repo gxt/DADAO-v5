@@ -72,7 +72,7 @@ def enc_shl_o(rdhb, rdhc, rdhd):
 def timing_program():
     """Stores to fill the queue, then a 1-cycle block and a 2-cycle block."""
     words = []
-    words += S.load_rb(19, 0xFFFF_FF01_8100)   # store pointer (SRAM window)
+    words += S.load_rb(19, S.BUF)              # store pointer (SRAM window; = S.ENTRY+0x8000 = 结果缓冲区 BUF)
     words += S.load_rd(20, 0x1122_3344_5566_7788)
     for i in range(6):                          # ~7 cycles each: fills 8 beats
         words.append(S.enc_st_o_rd(20, 19, 8 * i))

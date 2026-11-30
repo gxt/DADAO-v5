@@ -172,15 +172,16 @@ def main():
         f.write(blob)
 
     # Cross-task dependency (m19-qemu-001): the installed QEMU may still enforce
-    # the pre-M19 raw `-kernel` contract (256-byte reserved prefix / fixed entry
-    # 0xffffff010100).  Fail fast and report BLOCKED instead of a QMP traceback.
+    # the pre-M19 raw `-kernel` contract (256-byte reserved prefix / the retired
+    # 0xffffff010100 entry).  Fail fast and report BLOCKED instead of a QMP
+    # traceback.
     probe = subprocess.run(
         [QEMU, "-machine", "kaiwu-tiny", "-nographic",
          "-bios", BIOS, "-kernel", test_bin],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
     err = probe.stderr.decode("utf-8", errors="replace")
     legacy_markers = ("reserved prefix byte",
-                      "is not the fixed application entry 0xffffff010100")
+                      "is not the fixed application entry")
     if any(m in err for m in legacy_markers):
         print("[BLOCKED] installed QEMU still enforces the pre-M19 Tiny geometry:")
         print("          " + (err.strip().splitlines()[-1] if err.strip() else ""))

@@ -22,7 +22,8 @@ PHDRS
 
 SECTIONS
 {
-  . = 0xffffff010100;
+  /* 派生自 contracts/machine.yaml tiny ram.base + 0x2000 */
+  . = 0xffffff002000;
 
   .text : {
     *(.text)

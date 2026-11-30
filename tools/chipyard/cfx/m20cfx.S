@@ -27,8 +27,9 @@
 	.include "tests/shared/asm/perm_hypv.inc"
 	.include "tests/shared/asm/machine-tiny.inc"
 
-	.equ	SIG_BUF,  0xffffff000800
-	.equ	EXITB,    0xffffff000030
+	@@ Vast hmon mode-SRAM 头区（spec/Kaiwu §1.1）：签名 +0x1000、EXIT +0x30。
+	.equ	SIG_BUF,  HMON_BASE + 0x1000
+	.equ	EXITB,    HMON_BASE + 0x30
 	.equ	SIG_SLOTS, 27
 	.equ	SENT_A,   0x0123456789abcdef
 	.equ	SENT_B,   0xfedcba9876543210

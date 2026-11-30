@@ -68,8 +68,10 @@ M_A = [0xC0DE_0000_0000_0A00 + i for i in range(len(PA_A))]
 M_C = 0xC0DE_0000_0000_0B00
 
 #: The probe's own line lives in the core-internal SRAM window and must never
-#: appear in the cache log (only translated fetches are cached).
-SRAM_LINE = 0xFF01_0100
+#: appear in the cache log (only translated fetches are cached).  This is the
+#: full line base address (hmon mode-SRAM entry `base+0x2000`), not a low
+#: 32-bit fragment of the retired entry.
+SRAM_LINE = 0x0FFF_0000_2000
 
 
 def pte(pa, r=1, w=0, x=1, g=0, a=1, d=1, sp=0, p=1, frags=0xFF, hsju=0xF):

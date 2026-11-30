@@ -13,7 +13,7 @@ DMA 与 D-cache **不保证硬件一致**（`§4.9` 的 A 口径）：软件在 
 | `pmem_dma.S` + `pmem_dma.lds` / `pmem_dma_qemu.lds` | **三方承载同一份 case**（`m16-testcases-014`）：DMA 8 B/3 B 搬运、DONE/ERROR+ERR_CODE、一致性 clean/invalidate（A）、屏蔽→pending、捕获（`src_frame=1<<32`、细节回 `cg15 rc4`）、正常异步 `escape cfx_hart`（`cg5 rc8`–`rc11`、`rc11` 整字）、同界 TIMER(15)+DMA(32) 一次进入（位图并集、计数 +1）、W1C 后 pending 落、覆盖语义；H/S/U 三模式（`--defsym TMODE=3/2/0`） |
 | `pmem_oracle.py` | 独立判据：期望值现场取自 `spec/DADAO-12` §1/§4.6/§4.9/§5.1/§5.4、`spec/Kaiwu` §1.1/§3、`ADR-0061`、`contract-see` §3/§6.1、`contracts/opcodes.yaml`；`cause_ip` 用 ELF 符号精确断言；`--self-test` 对每条记录做可达 FAIL 证明。真源解析/编码复用 `check_pmem.py` |
 | `check_pmem_dma.py` | QEMU/gem5 驱动（`run_arch.py` 的 driver 承载）：flat bin `ENTRY=0x0010_0000`，`-icount shift=0`；过 oracle 后写归一化签名（每槽 1） |
-| `check_pmem_rtl.py` | RTL 驱动（chipyard 后端按 `check_<cfx_dir>_rtl.py` 发现）：`+loadmem` 同一 ELF 到 `0xffff_ff01_0100`；过同一 oracle 后写归一化签名 |
+| `check_pmem_rtl.py` | RTL 驱动（chipyard 后端按 `check_<cfx_dir>_rtl.py` 发现）：`+loadmem` 同一 ELF 到 H 态 hmon 入口 `0x0fff_0000_2000`；过同一 oracle 后写归一化签名 |
 | `expected.yaml` | 归一化签名登记（**不是判据**）：001 = 48 槽、002 = 10 槽，全 1 |
 | `pmem.S` + `pmem.lds` + `check_pmem.py` | **寄存器面探针**（RTL 直跑，不进索引）：`pmem_exist`（RO）、`pmem_start/size/attr[0..63]`（RW）、`cg15` 寄存器面全量、BUSY 期写忽略、四类 setup 错误 —— QEMU 已在 `m16-qemu-006`、gem5 已在 `m16-gem5-025` 补齐 `cg8/12/13/14`，三承载寄存器面同口径；本探针仍只作为 RTL 侧的逐槽证据 |
 

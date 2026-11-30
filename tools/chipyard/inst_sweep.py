@@ -23,8 +23,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "infra"))
 import paths as _paths  # noqa: E402
 
-ENTRY = 0xFFFF_FF01_0100
-KERNEL_BASE = 0xFFFF_FF01_0000
+ENTRY = 0xFFFF_FF00_2000
+KERNEL_BASE = 0xFFFF_FF00_2000
 RAW_PREFIX = ENTRY - KERNEL_BASE
 BUF = ENTRY + 0x8000          # result buffer (32 KiB past the code)
 EXITBLOCK = ENTRY + 0x9000    # SYS_EXIT argument block

@@ -4,7 +4,8 @@
 @@
 @@ Runs on the chipyard WumingTinyConfig harness: the fixed 64 KiB BootROM
 @@ firmware (power stub + dispatching hmon handler) hands over to this ELF at the
-@@ fixed entry 0xffff_ff01_0100.  The program is one object with `_start` at the
+@@ fixed entry 0xffff_ff00_2000 (Tiny main-SRAM base+0x2000; the pre-M19
+@@ 0xffff_ff01_0100 entry is retired).  The program is one object with `_start` at the
 @@ entry (no crt: it uses no stack) and prints nothing itself — every assertion is
 @@ either a self-check (failure => SYS_EXIT with 0x40 + check id) or a
 @@ `WumingCore: cfx2/excp/escape` log line that the evidence script compares with

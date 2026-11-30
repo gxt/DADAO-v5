@@ -4,7 +4,7 @@
 发现）。
 
 载体：`tests/arch/pmem/pmem_dma.S` + `pmem_dma.lds`（`WumingVastConfig`，
-`+loadmem` 到 `0xffff_ff01_0100`）。与 QEMU/gem5 驱动共用**同一份** case 源与
+`+loadmem` 到 H 态 hmon 入口 `0x0fff_0000_2000`）。与 QEMU/gem5 驱动共用**同一份** case 源与
 `pmem_oracle.py` 的 oracle；本驱动把原始签名流过 oracle 后，向
 `--signature-out` 写归一化签名（每槽 1 = 通过本平台 oracle）。
 

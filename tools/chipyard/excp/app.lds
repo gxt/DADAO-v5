@@ -8,7 +8,8 @@
  * address; the ASSERTs below turn a layout slip into a link failure.
  */
 
-ENTRY_ADDR = 0xffffff010100;
+/* 派生自 contracts/machine.yaml tiny ram.base(0xffff_ff00_0000) + 0x2000 */
+ENTRY_ADDR = 0xffffff002000;
 
 ENTRY(_start)
 
