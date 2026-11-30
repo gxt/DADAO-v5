@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/mm/k4_stack_selftest.c b/arch/dadao/mm/k4_stack_selftest.c
 new file mode 100644
-index 000000000..d527b3d12
+index 000000000..7a78339ae
 --- /dev/null
 +++ b/arch/dadao/mm/k4_stack_selftest.c
-@@ -0,0 +1,301 @@
+@@ -0,0 +1,364 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * K4 user-stack growth self-test (m14-linux-019's S1-S6, probe image only).
@@ -23,7 +23,11 @@ index 000000000..d527b3d12
 + *   S3  a fault that would exceed `RLIMIT_STACK` does not grow — named stop;
 + *   S4  a VMA without `VM_GROWSDOWN` does not grow — named stop;
 + *   S6  growth that would enter `stack_guard_gap` does not happen — named stop
-+ *       (the neighbour is placed so the gap binds before the limit does).
++ *       (the neighbour is placed so the gap binds before the limit does);
++ *   S7  a supv exception taken with a SP off this task's kernel stack: the
++ *       entry frame must not land in an unmapped page (it used to re-enter the
++ *       vector forever), and the channel names the entry instead
++ *       (m20-linux-007, ISS-m20-081).
 + *
 + * The fault is raised by the *kernel* (a supv load/store to a user VA), which is
 + * the vehicle the m14-linux-019 task book allows; pressing on a stack from a
@@ -40,6 +44,7 @@ index 000000000..d527b3d12
 +#include <linux/mm_types.h>
 +#include <linux/sched.h>
 +#include <linux/sched/mm.h>
++#include <linux/sched/task_stack.h>
 +#include <linux/types.h>
 +#include <linux/mman.h>
 +
@@ -287,6 +292,62 @@ index 000000000..d527b3d12
 +
 +#endif /* case 6 */
 +
++/*
++ * S7: a supv exception taken with a SP that is *not* on this task's kernel
++ * stack (m20-linux-007, ISS-m20-081).  The entry used to write its `pt_regs`
++ * frame at `align_down(SP) - PT_REGS_SIZE` unconditionally; with a user SP that
++ * lands in a page the user stack has not grown into yet, the entry's own `st.o`
++ * then takes a PTWFAULT, the vector re-enters itself with the same SP and the
++ * machine stops making progress without printing anything.  The fix keeps the
++ * SP-relative frame only inside the task's kernel stack and otherwise uses the
++ * fixed slot below `task_pt_regs(current)`, after which the C half names the
++ * entry as the kernel bug it is (`dadao: supv entry frame off the kernel
++ * stack`, kernel/traps.c).
++ *
++ * The construction mirrors the measured crash: SP sits 0x7b0 bytes into a
++ * mapped user page, so the SP-relative frame would start 0x50 bytes below its
++ * unmapped predecessor — the `SP=...07b0` of the capture.
++ */
++#if CONFIG_DADAO_K4_STACK_SELFTEST == 7
++static void st_case_user_sp(void)
++{
++	unsigned long base = ST_VA(3);	/* inside the user window [0, 2 TiB) */
++	unsigned long page = PAGE_SIZE;
++	unsigned long fault = base + 4 * page;
++	unsigned long sp = base + page + (sizeof(struct pt_regs) - 80);
++	register unsigned long fva __asm__("rb18") = fault;
++
++	/*
++	 * This image runs before the first task switch, so the entry would take
++	 * its boot path (static frame, no per-task guard).  State the invariant
++	 * `__switch_to()` installs -- it writes exactly this line
++	 * (kernel/process.c) -- so the case exercises the per-task entry path
++	 * the crash was measured in.
++	 */
++	dadao_user_stack_top = (unsigned long)task_stack_page(current) +
++			       THREAD_SIZE;
++	st_setup_mm();
++	st_map(base + page, page, PROT_READ | PROT_WRITE,
++	       MAP_PRIVATE | MAP_ANONYMOUS);
++	dadao_early_printf("K4 stack s7: target=%#lx sp=%#lx frame=%#lx "
++			   "stack_lo=%#lx stack_hi=%#lx\n",
++			   fault, sp, (sp & ~15UL) - sizeof(struct pt_regs),
++			   dadao_user_stack_top - THREAD_SIZE,
++			   dadao_user_stack_top);
++	/*
++	 * The fault must be taken with @sp live: no call, no return, no store
++	 * through the C stack.  `set.rb rb1` is the SP itself (rb1).
++	 */
++	__asm__ __volatile__("set.rb\trb1, %0\n\t"
++			     "ld.o\trd4, [%1, 0]\n\t"
++			     :
++			     : "r"(sp), "r"(fva)
++			     : "rd4", "memory");
++	st_fail(ST_FAIL_SETUP, 7, 0);	/* unreachable: the entry names it */
++}
++
++#endif /* case 7 */
++
 +void __init __noreturn dadao_k4_stack_selftest(void)
 +{
 +	dadao_early_printf("K4 stack: begin case=%d page=%lu\n",
@@ -300,8 +361,10 @@ index 000000000..d527b3d12
 +	st_case_non_grow();
 +#elif CONFIG_DADAO_K4_STACK_SELFTEST == 6
 +	st_case_gap();
++#elif CONFIG_DADAO_K4_STACK_SELFTEST == 7
++	st_case_user_sp();
 +#else
-+#error "CONFIG_DADAO_K4_STACK_SELFTEST: 1, 3, 4 or 6"
++#error "CONFIG_DADAO_K4_STACK_SELFTEST: 1, 3, 4, 6 or 7"
 +#endif
 +	st_fail(ST_FAIL_SETUP, 0, 0);	/* every case ends by exiting */
 +}

@@ -10,7 +10,7 @@
 # What is asserted, and where:
 #   * runtime value semantics (old value returned, memory updated, CAS failure
 #     leaves memory untouched, expected updated) -> the QEMU guest exit code;
-#     0 = all 20 checks pass, N = check N failed (see atomics_e2e.c).  The
+#     0 = all 24 checks pass, N = check N failed (see atomics_e2e.c).  The
 #     freestanding e2e programs have no stdio, so the code IS the report
 #     (same shape as fma_e2e.c).
 #   * lowering shape (one lr/sc pair per width, no libatomic/`__sync_*`

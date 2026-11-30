@@ -32,12 +32,12 @@
 | --- | --- | --- | --- |
 | m20-infra-012 | 2026-12-01 02:24 | 4–6 天 | L2/L3 纳入 gem5+chipyard；L3 扇出到 8 台、QEMU 全量 + 各型号抽样 |
 | m20-testcases-039 | 2026-12-01 01:05 | 2–3 天 | libc-test + ansibench + embench-iot 在 qemu-system 上跑通并对齐 qemu-user |
-| m20-linux-007 | 2026-12-01 00:55 | 2–4 天 | devmem 落地：后端窄原子零扩展 + trap 入口帧 + `/dev/mem` 节点 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-linux-007 | 2026-12-01 04:15 | `/dev/mem` 落地 + 后端窄原子零扩展 + supv 入口帧（mm-pfnmap PASS） |
 | m20-infra-013 | 2026-12-01 01:19 | 节点就绪与二进制等价性（7 节点 77/77 md5 + 4 例冒烟；ISS-m20-140） |
 | m20-infra-014 | 2026-12-01 01:08 | 全型号 inst/arch 扫描（时间账 + 8 条缺口 issue） |
 | m20-testcases-035 | 2026-11-30 23:10 | issue 收口尾批（RA 统一 ra63 / swym 注释订正 / gem5 futex EFAULT / k0 probe stderr） |

@@ -6,7 +6,8 @@
 ; The ISA has no AMO and no `__atomic_*` runtime, so every read-modify-write is
 ; a `lr`/`sc` loop built by DADAOTargetLowering::EmitInstrWithCustomInserter:
 ;
-;   loop:  lr.<w>.an  old, [ptr]
+;   loop:  lr.<w>.an  raw, [ptr]           ; narrow read keeps the high bits
+;          ext.uo     old, raw, 8*w-1       ; zero-extend to the compared width
 ;          br.ne {old, cmp}?, [rb0, done]   ; value changed -> CAS failed
 ;          sc.<w>.ar  ok, new, [ptr]
 ;          br.nz {ok}?, [rb0, loop]         ; reservation lost -> retry
@@ -37,7 +38,8 @@ define i64 @cas64(ptr %p, i64 %c, i64 %n) {
 define i32 @cas32_acq(ptr %p, i32 %c, i32 %n) {
 ; CHECK-LABEL: cas32_acq:
 ; CHECK-NOT: fence cfx_umon, 4095
-; CHECK: lr.t.an [[OLD:rd[0-9]+]], [rb{{[0-9]+}}]
+; CHECK: lr.t.an [[RAW:rd[0-9]+]], [rb{{[0-9]+}}]
+; CHECK-NEXT: ext.uo [[OLD:rd[0-9]+]], [[RAW]], 31
 ; CHECK-NEXT: br.ne {[[OLD]], rd{{[0-9]+}}}?, [rb0,
 ; CHECK: sc.t.ar [[OK:rd[0-9]+]], rd{{[0-9]+}}, [rb{{[0-9]+}}]
 ; CHECK-NEXT: br.nz {[[OK]]}?, [rb0,
@@ -52,7 +54,8 @@ define i32 @cas32_acq(ptr %p, i32 %c, i32 %n) {
 define i16 @cas16(ptr %p, i16 %c, i16 %n) {
 ; CHECK-LABEL: cas16:
 ; CHECK: fence cfx_umon, 4095
-; CHECK: lr.w.an [[OLD:rd[0-9]+]], [rb{{[0-9]+}}]
+; CHECK: lr.w.an [[RAW:rd[0-9]+]], [rb{{[0-9]+}}]
+; CHECK-NEXT: ext.uo [[OLD:rd[0-9]+]], [[RAW]], 15
 ; CHECK-NEXT: br.ne {[[OLD]], rd{{[0-9]+}}}?, [rb0,
 ; CHECK-NOT: lr.o
 ; CHECK-NOT: lr.t
@@ -69,7 +72,8 @@ define i16 @cas16(ptr %p, i16 %c, i16 %n) {
 ; i8 CAS: byte window only, so the three neighbouring bytes are never touched.
 define i8 @cas8(ptr %p, i8 %c, i8 %n) {
 ; CHECK-LABEL: cas8:
-; CHECK: lr.b.an [[OLD:rd[0-9]+]], [rb{{[0-9]+}}]
+; CHECK: lr.b.an [[RAW:rd[0-9]+]], [rb{{[0-9]+}}]
+; CHECK-NEXT: ext.uo [[OLD:rd[0-9]+]], [[RAW]], 7
 ; CHECK-NEXT: br.ne {[[OLD]], rd{{[0-9]+}}}?, [rb0,
 ; CHECK-NOT: lr.o
 ; CHECK-NOT: lr.t

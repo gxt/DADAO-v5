@@ -1286,3 +1286,20 @@
   closed_in: null
   resolved_by: null
   title: '【P2】`sync_node_artifacts.sh` 未同步 chipyard harness 运行库（`libriscv.so`/`libdramsim.so`/`libatomic.so.1`）与 Vast 二进制，且 harness `RPATH` 烧死主控机仓库绝对路径（`readelf -d` 实证，指向主控机 conda 库目录）⇒ 新节点无该路径时 `ldd` 报 `libriscv.so => not found`/`libdramsim.so => not found`，直接跑 harness rc=127。m20-infra-013 现状是把三库塞 `<chipyard>/.conda-env/{riscv-tools/lib,lib}` 并靠 `chipyard_engine.default_env` 的 `LD_LIBRARY_PATH` 绕过（属**绕过非修复**）；同步清单对三库 grep 0 命中、也不同步 Vast（`FILES` 仅 Tiny/qemu/gem5），新节点会再踩。建议落点：同步清单补三库 + Vast，或重链 harness `RPATH` 为 `$ORIGIN` 相对路径。'
+- id: ISS-m20-086
+  scope:
+  - linux
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】006 定位的 R2 首因未修：用户 IP 以 supv 运行（`PREVM=2` + 用户 SP，退出意图类 mode-switch 缺陷）。m20-linux-007 只把「静默入口自陷」改成「具名停机」（trap.S `.Lsupv_emergency_frame` 应急帧 + traps.c `dadao_dump_and_exit("supv entry frame off the kernel stack")`，§7.1 die mode=2 code=0xef），mode-switch 本身未修。证据：k4_stack_probe S7 命中的正是「SP 在内核栈之外」分支（`K4 stack s7:` + `die mode=2 code=0xef`）。建议落点：定位恢复寄存器文件后 `escape cfx_umon` / `dadao_umon_enter` 的退出意图路径，修复用户态返回时的模式切换；修前该场景仍具名停机（不再复现原静默死锁），首因闭环由后续任务承接。
+- id: ISS-m20-087
+  scope:
+  - infra
+  - linux
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】`run_suite` 读守卫快照在构建之前：只要该轮还要重建内核（stall 用例强制第二张镜像、记录只能留一张）就必判 `binary replaced`，全量 `run_suite` 因此拿不到 rc=0；每 boot 的 `cpio_sha256` 都在 `results.json` 里、判词与 `suite_checks` 不受影响（m20-linux-007 证据脚本 `suite()` 段据此归因）。建议落点：把守卫快照移到构建之后（或按 boot 组分别快照），并在守卫判词里豁免「本轮本组确有重建」的 boot。

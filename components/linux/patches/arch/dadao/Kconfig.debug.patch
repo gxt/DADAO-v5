@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/Kconfig.debug b/arch/dadao/Kconfig.debug
 new file mode 100644
-index 000000000..84a5e935a
+index 000000000..4fad47e39
 --- /dev/null
 +++ b/arch/dadao/Kconfig.debug
-@@ -0,0 +1,442 @@
+@@ -0,0 +1,445 @@
 +# SPDX-License-Identifier: GPL-2.0
 +# DADAO debug options.
 +#
@@ -148,7 +148,7 @@ index 000000000..84a5e935a
 +config DADAO_K4_STACK_SELFTEST
 +	int "K4 user-stack growth self-test case (0 = off)"
 +	default 0
-+	range 0 6
++	range 0 7
 +	help
 +	  Exercise the page-fault channel's stack-growth branch (see
 +	  mm/k4_stack_selftest.c): a missing-class fault below a VM_GROWSDOWN
@@ -165,7 +165,10 @@ index 000000000..84a5e935a
 +	       no growth, named termination;
 +	    4  S4: a VMA without VM_GROWSDOWN — no growth, named termination;
 +	    6  S6: growth that would enter stack_guard_gap — no growth, named
-+	       termination (the neighbour is placed so the gap binds first).
++	       termination (the neighbour is placed so the gap binds first);
++	    7  S7: a supv exception taken with a SP off the kernel stack — the
++	       entry must not fault again, and the C half must name it
++	       (m20-linux-007, ISS-m20-081).
 +
 +	  The fault is raised in supv mode (a kernel load/store to a user VA).
 +	  A real user process pressing on its stack is the K5 closure's (s1/s6

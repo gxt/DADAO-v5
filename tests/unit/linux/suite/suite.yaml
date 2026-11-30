@@ -39,7 +39,11 @@ cases:
     dir: mm
     prog: pfnmap
     timeout: 60
-    expect: SKIP
+    # m20-linux-007: the image ships a static 1:1 /dev/mem node and the kernel
+    # restricts the node to the machine's RAM window (asm/io.h
+    # ARCH_HAS_VALID_PHYS_ADDR_RANGE), so the case maps the `System RAM` window,
+    # sees the `pf` flag and reads both pages.  It used to be SKIP (no node).
+    expect: PASS
   # The test refuses to run as root.  `user: nobody` makes the supervisor drop
   # privileges for this case (the image carries /etc/passwd and 0755 binaries).
   - id: mm-on-fault-limit

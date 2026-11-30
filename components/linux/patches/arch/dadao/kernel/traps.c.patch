@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/traps.c b/arch/dadao/kernel/traps.c
 new file mode 100644
-index 000000000..27e2bbae6
+index 000000000..5b7c8fcec
 --- /dev/null
 +++ b/arch/dadao/kernel/traps.c
-@@ -0,0 +1,770 @@
+@@ -0,0 +1,795 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO traps — the supv synchronous-exception channel (K2).
@@ -468,6 +468,31 @@ index 000000000..27e2bbae6
 +{
 +	struct dadao_fault_probe *probe;
 +	unsigned long raw_cause;
++
++	/*
++	 * Entry-frame invariant (m20-linux-007, ISS-m20-081).  The stub stores
++	 * `struct pt_regs` below the interrupted SP, which is only sound while
++	 * that SP is on this task's own kernel stack: a supv exception can also
++	 * be taken with the *user* SP live (the register file is restored before
++	 * `escape cfx_umon`), and the page below a user stack page need not be
++	 * mapped.  kernel/trap.S falls back to the fixed slot below
++	 * `task_pt_regs(current)` when the SP-relative frame would leave the
++	 * kernel stack (`dadao_supv_entry_rbtp` / `.Lsupv_emergency_frame`), so
++	 * the entry itself never faults again — but such an entry means the
++	 * kernel returned to a context the entry cannot resume: running the
++	 * cause table on it would restore a user's register file in supv mode.
++	 * Name it and stop, with the interrupted IP in the dump (that is what
++	 * says which mode-switch path was wrong).
++	 */
++	if (dadao_user_stack_top) {
++		unsigned long sp = regs->rb[1];
++		unsigned long top = dadao_user_stack_top;
++
++		if (sp < top - THREAD_SIZE || sp >= top)
++			dadao_dump_and_exit("supv entry frame off the kernel stack",
++					    regs, cause, info,
++					    dadao_exit_code(cause));
++	}
 +	unsigned long ptw_detail = 0;
 +	unsigned int ptw_pos = DADAO_PTW_NO_DETAIL;
 +

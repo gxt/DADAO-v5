@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/io.h b/arch/dadao/include/asm/io.h
 new file mode 100644
-index 000000000..4008343f4
+index 000000000..eb84e9fbe
 --- /dev/null
 +++ b/arch/dadao/include/asm/io.h
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,44 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef __ASM_IO_H
 +#define __ASM_IO_H
@@ -18,5 +18,33 @@ index 000000000..4008343f4
 +#define __raw_readb __raw_readb
 +#define ioremap(addr, size)	((void __iomem *)(addr))
 +#define iounmap(addr)		do { } while (0)
++
++/*
++ * /dev/mem is bound to the machine's one RAM window (m20-linux-007).
++ *
++ * `valid_phys_addr_range()` / `valid_mmap_phys_addr_range()` are what
++ * drivers/char/mem.c asks before *every* read(), write() and mmap() of the
++ * node, so restricting them here covers all three paths with one rule: the
++ * only physical range this port may expose is the RAM window the boot info
++ * reports (arch/dadao/kernel/setup.c, `dadao_ram_base`/`dadao_ram_size`).
++ * Everything else — the Kaiwu BootROM, the umon/smon/hmon SRAMs, the
++ * ptw/cache/hart/pmem/uart/time/power register files, the holes above RAM — is
++ * refused, so a test that walks /proc/iomem cannot reach a device by accident.
++ *
++ * Why the arch hook instead of `CONFIG_STRICT_DEVMEM`: the generic
++ * `devmem_is_allowed()` that STRICT_DEVMEM enables deliberately *denies* system
++ * RAM (it mimics x86, where /dev/mem is for MMIO), which is the opposite of
++ * what this machine needs — the mm selftests map the `System RAM` window.  And
++ * STRICT_DEVMEM's `page_is_allowed()` only filters read()/write(); the range
++ * hook also filters mmap().
++ */
++#define ARCH_HAS_VALID_PHYS_ADDR_RANGE
++extern int dadao_valid_phys_addr_range(phys_addr_t addr, size_t count);
++#define valid_phys_addr_range(addr, count) \
++	dadao_valid_phys_addr_range((phys_addr_t)(addr), (size_t)(count))
++/* `pgoff` arrives in pages (drivers/char/mem.c: mmap_mem_prepare). */
++#define valid_mmap_phys_addr_range(pfn, size) \
++	dadao_valid_phys_addr_range((phys_addr_t)(pfn) << PAGE_SHIFT, \
++				    (size_t)(size))
 +
 +#endif

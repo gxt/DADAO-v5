@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/asm-offsets.c b/arch/dadao/kernel/asm-offsets.c
 new file mode 100644
-index 000000000..ae51708d4
+index 000000000..708dbda85
 --- /dev/null
 +++ b/arch/dadao/kernel/asm-offsets.c
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,63 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Generate the assembler offsets used by head.S / entry code.
@@ -20,7 +20,11 @@ index 000000000..ae51708d4
 +int main(void)
 +{
 +	DEFINE(THREAD_SIZE_ASM, THREAD_SIZE);
++	DEFINE(THREAD_SHIFT_ASM, THREAD_SHIFT);
 +	DEFINE(PT_REGS_SIZE, sizeof(struct pt_regs));
++	/* The supv entry's emergency slot sits one frame below
++	 * `task_pt_regs(current)` (kernel/trap.S, .Lsupv_emergency_frame). */
++	DEFINE(PT_REGS_EMERGENCY_OFF, 2 * sizeof(struct pt_regs));
 +	/*
 +	 * `ip`/`status` are the two words with no hardware register behind them:
 +	 * since m14-linux-046 they are members of the anonymous unions over the

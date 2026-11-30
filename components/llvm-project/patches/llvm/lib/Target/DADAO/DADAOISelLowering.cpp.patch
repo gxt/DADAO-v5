@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelLowering.cpp b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
 new file mode 100644
-index 000000000..c4fdb3e06
+index 000000000..5a30c3387
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
-@@ -0,0 +1,3127 @@
+@@ -0,0 +1,3160 @@
 +//===-- DADAOISelLowering.cpp - DADAO DAG Lowering Impl ---------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -2945,17 +2945,19 @@ index 000000000..c4fdb3e06
 +  // equals the expected one (C11 7.17.7.4), and the canonical 64-bit form of
 +  // a narrow value is width-defined, not extension-defined (contract-abi
 +  // §4.2 keeps the *signedness* extension as a caller duty for arguments, but
-+  // a CAS operand is not an argument).  Concretely, the `lr` result enters the
-+  // 64-bit register zero-extended (SimRISC-11 §4.2 as implemented by the
-+  // batch: `gen_lr` masks the extracted bytes), while `Cmp` arrives promoted
-+  // from the memory type with the high bits whatever the type legalizer chose
-+  // (an `int -1` expected value is sign-extended to 0xFFFF...FFFF), so a
-+  // plain 64-bit `br.ne` never matched a top-bit-set expected value on the
-+  // 1/2/4-byte widths (ISS-313).  Masking the expected value down to the
-+  // access width makes both sides of every comparison -- the SETCC below and
-+  // the `br.ne` inside EmitInstrWithCustomInserter, which receives this very
-+  // value as the pseudo's operand -- agree on the width, and it stays correct
-+  // for either extension convention of the source operand.
++  // a CAS operand is not an argument).  Concretely, `lr.b`/`lr.w`/`lr.t` write
++  // only the low 8/16/32 bits of the destination and leave the rest as it was
++  // (SimRISC-12 §1.1, `lr` — the narrow read keeps the high bits; the QEMU and
++  // RTL carriers agree, tests/inst/12-misc/lr.{b,w,t}.*.S fix the rule), while
++  // `Cmp` arrives promoted from the memory type with the high bits whatever the
++  // type legalizer chose (an `int -1` expected value is sign-extended to
++  // 0xFFFF...FFFF).  The CAS expansion therefore zero-extends the value the
++  // `lr` produced before anything compares it (EmitInstrWithCustomInserter,
++  // ISS-m20-085); masking the expected value down to the access width here
++  // makes both sides of every comparison -- the SETCC below and the `br.ne`
++  // inside EmitInstrWithCustomInserter, which receives this very value as the
++  // pseudo's operand -- agree on the width, and it stays correct for either
++  // extension convention of the source operand.
 +  if (MemVT.getSizeInBits() < 64) {
 +    APInt Mask = APInt::getLowBitsSet(64, MemVT.getSizeInBits());
 +    Cmp64 = DAG.getNode(ISD::AND, DL, MVT::i64, Cmp64,
@@ -3016,24 +3018,34 @@ index 000000000..c4fdb3e06
 +  // allocation, which is the only place where new basic blocks can still be
 +  // created from a selected machine instruction.
 +  unsigned LR, SC;
++  // Highest bit of the access width (7/15/31), or 0 for the 8-byte form: the
++  // narrow `lr` keeps the destination's high bits and the CAS compare is a
++  // 64-bit one, so the expansion zero-extends with `ext.uo` up to this bit
++  // (see the loop below).  Derived from the pseudo here because this hook is
++  // the only place the *access* width is still visible.
++  unsigned ExtBits;
 +  switch (MI.getOpcode()) {
 +  default:
 +    report_fatal_error("DADAO: unexpected custom-inserter pseudo");
 +  case DADAO::ATOMIC_CMP_SWAP_PSEUDO_B:
 +    LR = DADAO::lr_b_an;
 +    SC = DADAO::sc_b_ar;
++    ExtBits = 7;
 +    break;
 +  case DADAO::ATOMIC_CMP_SWAP_PSEUDO_W:
 +    LR = DADAO::lr_w_an;
 +    SC = DADAO::sc_w_ar;
++    ExtBits = 15;
 +    break;
 +  case DADAO::ATOMIC_CMP_SWAP_PSEUDO_T:
 +    LR = DADAO::lr_t_an;
 +    SC = DADAO::sc_t_ar;
++    ExtBits = 31;
 +    break;
 +  case DADAO::ATOMIC_CMP_SWAP_PSEUDO_O:
 +    LR = DADAO::lr_o_an;
 +    SC = DADAO::sc_o_ar;
++    ExtBits = 0;
 +    break;
 +  }
 +
@@ -3061,7 +3073,8 @@ index 000000000..c4fdb3e06
 +  //   <prologue>
 +  //   fallthrough -> loop1MBB
 +  // loop1MBB:
-+  //   lr.<w>.an  dst, [ptr]
++  //   lr.<w>.an  raw, [ptr]
++  //   ext.uo     dst, raw, 8*w-1          ; narrow read keeps the high bits
 +  //   br.ne {dst, cmp}?, [rb0, exitMBB]     ; value changed -> give up
 +  //   fallthrough -> loop2MBB
 +  // loop2MBB:
@@ -3084,7 +3097,27 @@ index 000000000..c4fdb3e06
 +
 +  // lr.<w>.an dst, [ptr]: the reservation is taken on the *first* iteration
 +  // and re-taken on every retry (a losing sc clears it).
-+  BuildMI(*loop1MBB, loop1MBB->end(), DL, TII->get(LR), Dst).addReg(Ptr);
++  //
++  // `lr.<b|w|t>` writes only the low 8/16/32 bits of its destination and keeps
++  // the rest (SimRISC-12 §1.1), so the value it produces is *not* the object's
++  // representation until the padding above the access width is cleared.  Every
++  // consumer of the old value treats it as a 64-bit number: the `br.ne` below
++  // (SimRISC-06 §1 compares rd as a whole), the SETCC that computes the CAS
++  // success flag (LowerATOMIC_CMP_SWAP_WITH_SUCCESS) and the truncated return to
++  // the IR width.  Zero-extend it here, once, where it is produced -- the only
++  // place where "the width of the access" is known to the backend.  Without this
++  // the compare is "changed" whenever the destination register happened to hold
++  // a large value, and a caller that loops on the success flag (the CmpXChg
++  // expansion of every `__atomic_*` RMW) spins forever (ISS-m20-085).
++  if (ExtBits) {
++    Register Raw = MRI.createVirtualRegister(&DADAO::GPRDRegClass);
++    BuildMI(*loop1MBB, loop1MBB->end(), DL, TII->get(LR), Raw).addReg(Ptr);
++    BuildMI(*loop1MBB, loop1MBB->end(), DL, TII->get(DADAO::ext_uo_orri), Dst)
++        .addReg(Raw)
++        .addImm(ExtBits);
++  } else {
++    BuildMI(*loop1MBB, loop1MBB->end(), DL, TII->get(LR), Dst).addReg(Ptr);
++  }
 +  // Two-register conditional branch: br.ne {dst, cmp}?, [rb0, exitMBB] tests
 +  // the value the reservation protected, so the CAS fails without writing.
 +  BuildMI(*loop1MBB, loop1MBB->end(), DL, TII->get(DADAO::br_ne_rd))

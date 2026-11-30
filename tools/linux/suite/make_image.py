@@ -56,8 +56,16 @@ from tools.linux.suite import suite_paths        # noqa: E402
 SUITE_INIT_SOURCE = Path(__file__).resolve().with_name("suite_init.c")
 
 #: /dev entries the guest expects: name -> (major, minor).
+#:
+#: `CONFIG_DEVTMPFS` is off in this port (the initramfs is the only /dev), so
+#: every node is a static chardev created here.  `dev/mem` is the 1:1 physical
+#: memory device the mm selftests need (`mm-pfnmap` mmaps the `System RAM`
+#: window of /proc/iomem and checks the `pf` flag); the kernel's own
+#: `devmem_is_allowed()`/`range_is_allowed()` still restrict what may be mapped
+#: (m20-linux-007).
 DEVICES = {
     "dev/console": (240, 0),   # arch/dadao semihosting console (K6 register)
+    "dev/mem": (1, 1),
     "dev/null": (1, 3),
     "dev/zero": (1, 5),
 }

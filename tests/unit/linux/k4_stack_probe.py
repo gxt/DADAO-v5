@@ -18,7 +18,9 @@ Cases (one image per value, because "did not grow" is a named termination):
   S3  a step that would exceed `RLIMIT_STACK` does not grow (`die-no-vma`);
   S4  a VMA without `VM_GROWSDOWN` does not grow (`die-no-vma`);
   S6  growth that would enter `stack_guard_gap` does not happen (`die-no-vma`),
-      with the neighbour placed so the gap binds before the limit.
+      with the neighbour placed so the gap binds before the limit;
+  S7  a supv exception taken with a SP off this task's kernel stack is named by
+      the entry instead of re-entering the vector (m20-linux-007, ISS-m20-081).
 
 Everything is derived, never restated: the page size comes from the image's own
 `.config`, the VMA edges and counters from the kernel's print, and the verdict
@@ -96,9 +98,21 @@ IMAGE_PINS = {
     "3": {"CONFIG_DADAO_K4_STACK_SELFTEST": "3"},
     "4": {"CONFIG_DADAO_K4_STACK_SELFTEST": "4"},
     "6": {"CONFIG_DADAO_K4_STACK_SELFTEST": "6"},
+    "7": {"CONFIG_DADAO_K4_STACK_SELFTEST": "7"},
 }
 
-CASES = {1: ("S1", "S2", "S5"), 3: ("S3",), 4: ("S4",), 6: ("S6",)}
+CASES = {1: ("S1", "S2", "S5"), 3: ("S3",), 4: ("S4",), 6: ("S6",),
+         7: ("S7",)}
+
+#: The K6 production boot's continuation symbol lives in arch/dadao/Kconfig (not
+#: Kconfig.debug), so the pin gate does not cover it: a build tree that last
+#: built the suite image (CONFIG_DADAO_K6_SHELL=y, run by devmem/suite/gates)
+#: must not hand this probe image that symbol -- `dadao_k4_boundary()` returns
+#: early under it, the case never runs, and the whole section goes red
+#: (m20-linux-007 review, blocking 1).  Same shape as k4_fork_probe's
+#: `K6_SHELL_OFF`: a named constant appended to every image's slice, not a
+#: literal buried in the call.
+K6_SHELL_OFF = "CONFIG_DADAO_K6_SHELL=n"
 
 TIMEOUT_BUILD = int(os.environ.get("K4ST_BUILD_TIMEOUT", "2400"))
 TIMEOUT_QEMU = int(os.environ.get("K4ST_QEMU_TIMEOUT", "180"))
@@ -206,7 +220,7 @@ def build_image(case: int, label: str = "") -> int:
     overrides = IMAGE_PINS.get(str(case),
                                {"CONFIG_DADAO_K4_STACK_SELFTEST": str(case)})
     rc = defconfig.apply_config_lines(
-        config_pins.config_lines(CONFIG_PINS, overrides))
+        config_pins.config_lines(CONFIG_PINS, overrides) + [K6_SHELL_OFF])
     if rc != 0:
         print(f"k4_stack_probe: FAIL: config slice rc={rc}", file=sys.stderr)
         return rc
@@ -310,6 +324,9 @@ def judge_stop(rep: Report, text: str, rc: int, case: int) -> None:
     got = begin.get("page") if begin else None
     rep.check("B", "页大小 == 镜像配置派生值", page,
               int(got, 0) if got is not None else None)
+    if case == 7:
+        judge_off_stack(rep, text, rc)
+        return
     setup = {3: "K4 stack s3:", 4: "K4 stack s4:", 6: "K4 stack s6:"}[case]
     row = one(text, setup)
     rep.check("B", f"case 行存在（{setup}）", True, row is not None)
@@ -340,6 +357,60 @@ def judge_stop(rep: Report, text: str, rc: int, case: int) -> None:
     rep.check(str(case), "整机以终止结束（rc != 0）", True, rc != 0)
     rep.check(str(case), "终止原因 == CFXMEM 的 supv 分段（§7.1）", "0xe1",
               f"0x{(rc & 0xff):x}" if rc not in (0, 124) else f"0x{rc:x}")
+
+
+def judge_off_stack(rep: Report, text: str, rc: int) -> None:
+    """Case 7: a supv entry with a SP off the kernel stack must be *named*.
+
+    The construction is valid when the SP the kernel printed is outside the
+    task's kernel stack and the frame the old code would have used is in the
+    page below the mapped one — i.e. the exact shape of the measured crash.
+    The verdict is the entry's own line plus the monitor-segment exit code: a
+    re-entered vector prints nothing and never exits, which is what the
+    injected (guard removed) image shows.
+    """
+    page = page_size()
+    setup = one(text, "K4 stack s7:")
+    rep.check("B", "case 行存在（K4 stack s7:）", True, setup is not None)
+    if not setup:
+        return
+    target = int(setup["target"], 0)
+    sp = int(setup["sp"], 0)
+    frame = int(setup["frame"], 0)
+    lo = int(setup["stack_lo"], 0)
+    hi = int(setup["stack_hi"], 0)
+    rep.check("S7", "SP 在任务内核栈之外（构造有效）", True,
+              not (lo <= sp < hi))
+    rep.check("S7", "SP-2048 落在映射页之下的空洞里（构造有效）", True,
+              frame < page_align_down(sp, page) and
+              frame >= page_align_down(sp, page) - page)
+    fatal = one(text, "dadao: supv entry frame off the kernel stack")
+    rep.check("S7", "入口具名终止（不是静默自陷）", True, fatal is not None)
+    if not fatal:
+        return
+    rep.check("S7", "原因 == PTWFAULT", "PTWFAULT(0x8000)", fatal.get("cause"))
+    rep.check("S7", "故障地址 == case 的目标（是这一次故障）", hex(target),
+              fatal.get("info"))
+    rep.check("S7", "入口看到的中断 SP == case 设的 SP（同一个上下文）", hex(sp),
+              fatal.get("sp"))
+    rep.check("S7", "只有一次具名终止（没有自陷环）", 1,
+              len([line for line in text.splitlines()
+                   if line.startswith("dadao: supv entry frame off the kernel")]))
+    rep.check("S7", "内核没有自报 FAIL 行", [],
+              [line.strip() for line in text.splitlines()
+               if line.startswith("K4 stack FAIL")])
+    die = one(text, "dadao: die")
+    rep.check("S7", "以 monitor 分段终止（§7.1: 0xc0|mode<<4|bit）", True,
+              die is not None)
+    if die:
+        rep.check("S7", "模式 == supv（前态 2）", "2", die.get("mode"))
+        # PTWFAULT is 1<<15, so its §7.1 index is 15.
+        rep.check("S7", "退出码 == 0xc0|(2<<4)|15", "0xef", die.get("code"))
+    rep.check("S7", "整机 rc == 0xef", 0xef, rc & 0xff)
+
+
+def page_align_down(value: int, page: int) -> int:
+    return value & ~(page - 1)
 
 
 INJECTIONS = {
@@ -396,6 +467,15 @@ INJECTIONS = {
         "case": 6,
         "why": "去掉 stack_guard_gap 判定 ⇒ S6 不再 die-no-vma",
     },
+    "no-entry-guard": {
+        "edits": [
+            ("arch/dadao/kernel/trap.S",
+             "\tbr.ne\t{rd2, rd3}?, [rb0, .Lsupv_emergency_frame]\n",
+             "\t/* injected: the SP-relative frame is used unconditionally */\n"),
+        ],
+        "case": 7,
+        "why": "去掉入口的栈块守卫（帧仍写在用户 SP 之下）⇒ S7 回到入口自陷环",
+    },
 }
 
 
@@ -406,6 +486,12 @@ def expect_red(rep: Report, name: str, row_ok: bool, text: str, rc: int,
         grows = {n: r["got"] for n, r in check_lines(text) if n.endswith("-grows")}
         rep.check(f"INJECT {name}", "S5 的扩栈计数不再 == 2", True,
                   grows.get("s5-grows") != "0x2")
+        return
+    if case == 7:
+        fatal = one(text, "dadao: supv entry frame off the kernel stack")
+        rep.check(f"INJECT {name}", "S7 不再具名终止（入口自陷环）", False,
+                  fatal is not None)
+        rep.info(f"inject {name}: rc={rc} fatal={fatal}")
         return
     pf = pf_rows(text)
     stopped = bool(pf) and pf[-1].get("result") == "die-no-vma"
@@ -448,6 +534,10 @@ def run_injection(rep: Report, name: str, rom: str) -> None:
                 rows = check_lines(out2)
                 rep.check(f"INJECT {name}", "还原后回绿（自评全 ok）", [],
                           [n for n, r in rows if r["verdict"] != "ok"])
+            elif case == 7:
+                fatal = one(out2, "dadao: supv entry frame off the kernel stack")
+                rep.check(f"INJECT {name}", "还原后回绿（具名终止回来）", True,
+                          fatal is not None)
             else:
                 pf = pf_rows(out2)
                 rep.check(f"INJECT {name}", "还原后回绿（die-no-vma 回来）",
@@ -484,7 +574,7 @@ def main() -> int:
     ap.add_argument("--inject", metavar="NAME")
     ap.add_argument("--selfcheck", action="store_true")
     ap.add_argument("--list", action="store_true")
-    ap.add_argument("--cases", default="1,3,4,6")
+    ap.add_argument("--cases", default="1,3,4,6,7")
     args = ap.parse_args()
 
     if args.list:

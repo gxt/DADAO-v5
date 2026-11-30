@@ -28,6 +28,16 @@
  * 8-byte `__atomic_store_n` must store the VALUE, not the object address
  * (check 19), and a narrow `compare_exchange` whose compared value has the top
  * bit set must SUCCEED (check 20, `lr.b` zero-extends).
+ *
+ * Checks 21-24 carry ISS-m20-085: a narrow `lr` writes only the low 8/16/32
+ * bits (SimRISC-12 §1.1), so the CAS expansion must zero-extend the value it
+ * compares.  Before the fix the compare read the destination register's stale
+ * high bits: the CAS never matched, never stored, and a caller that loops on
+ * the success flag (`__atomic_exchange_n`, `__atomic_test_and_set`, every
+ * `__atomic_*` RMW) spun forever -- the kselftest mm-pfnmap wedge.  Each check
+ * fills the caller-saved data registers with a code-shaped sentinel right
+ * before the atomic, which is the state the capture showed (`RD[05]=0x24000`
+ * at the non-matching `lr.b`).
  */
 #include <stdatomic.h>
 #include <stdint.h>
@@ -47,6 +57,32 @@ static uint8_t p8;
 static struct { uint8_t pre, field, post; } sw8;
 static struct { uint16_t pre, field, post; } sw16;
 static struct { uint32_t pre, field, post; } sw32;
+static uint16_t p16;
+
+/*
+ * Dirty every caller-saved data register with a code-shaped value, so the
+ * register the CAS expansion picks for the `lr` destination starts out with
+ * non-zero high bits (the shape ISS-m20-085 was measured in).  The registers
+ * are clobbered, so the compiler treats them as dead at the atomic that
+ * follows -- which is exactly the register it is free to give to `lr`.
+ */
+static void dirty_registers(void)
+{
+    __asm__ __volatile__("set.rd rd4, 0x24000\n\t"
+                         "set.rd rd5, 0x24000\n\t"
+                         "set.rd rd6, 0x24000\n\t"
+                         "set.rd rd7, 0x24000\n\t"
+                         "set.rd rd8, 0x24000\n\t"
+                         "set.rd rd9, 0x24000\n\t"
+                         "set.rd rd10, 0x24000\n\t"
+                         "set.rd rd11, 0x24000\n\t"
+                         "set.rd rd12, 0x24000\n\t"
+                         "set.rd rd13, 0x24000\n\t"
+                         "set.rd rd14, 0x24000\n\t"
+                         "set.rd rd15, 0x24000"
+                         ::: "rd4", "rd5", "rd6", "rd7", "rd8", "rd9", "rd10",
+                             "rd11", "rd12", "rd13", "rd14", "rd15", "memory");
+}
 
 int main(void)
 {
@@ -178,6 +214,33 @@ int main(void)
                                      __ATOMIC_ACQUIRE);
     if (!ok || p8 != 0x7F || e8 != 0x80)                /* check 20 */
         return 20;
+
+    /* ---- G. ISS-m20-085: the `lr` destination register is dirty ----------- */
+    p8 = 0;
+    dirty_registers();
+    r32 = __atomic_exchange_n(&p8, 0x11, __ATOMIC_SEQ_CST);
+    if (r32 != 0 || p8 != 0x11)                         /* check 21 */
+        return 21;
+
+    p16 = 0;
+    dirty_registers();
+    r32 = __atomic_exchange_n(&p16, 0x2233, __ATOMIC_SEQ_CST);
+    if (r32 != 0 || p16 != 0x2233)                      /* check 22 */
+        return 22;
+
+    p32 = 0;
+    dirty_registers();
+    r32 = __atomic_exchange_n(&p32, 0x44556677u, __ATOMIC_SEQ_CST);
+    if (r32 != 0 || p32 != 0x44556677u)                 /* check 23 */
+        return 23;
+
+    p8 = 0x5A;                            /* dirty destination, CAS must match */
+    e8 = 0x5A;
+    dirty_registers();
+    ok = __atomic_compare_exchange_n(&p8, &e8, 0x5B, 0, __ATOMIC_SEQ_CST,
+                                     __ATOMIC_ACQUIRE);
+    if (!ok || p8 != 0x5B || e8 != 0x5A)                /* check 24 */
+        return 24;
 
     return 0;
 }

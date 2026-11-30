@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/trap.S b/arch/dadao/kernel/trap.S
 new file mode 100644
-index 000000000..ac4ccec35
+index 000000000..7cd842198
 --- /dev/null
 +++ b/arch/dadao/kernel/trap.S
-@@ -0,0 +1,1880 @@
+@@ -0,0 +1,1938 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO supv synchronous-exception vector (K2).
@@ -189,6 +189,8 @@ index 000000000..ac4ccec35
 +	cfx2rc	cfx_smon, cg7, rc63, rd2		/* scratch[0] = interrupted rd2 */
 +	cfx2rc	cfx_smon, cg7, rc62, rd3		/* scratch[1] = interrupted rd3 */
 +	rb2rd	rd2, rb3, 1			/* rd2 = interrupted rbtp */
++	set.rb	rb3, dadao_supv_entry_rbtp
++	st.o	rd2, [rb3, 0]			/* park it: rb3 becomes the frame base */
 +
 +	/*
 +	 * 0. Where the frame goes (ISS-m18-012).  From the first task switch on,
@@ -204,9 +206,35 @@ index 000000000..ac4ccec35
 +	 *
 +	 *    Only the staged registers may be touched here (`rd2`/`rd3`; their
 +	 *    interrupted values are in cg7 rc63/rc62 and the capture re-reads
-+	 *    them): every other GPR still has to be captured as it is.  The
-+	 *    stack-frame bit is re-derived from `dadao_user_stack_top` after the
-+	 *    capture instead of consuming a third scratch slot.
++	 *    them) plus `rb3`, whose value was just parked: every other GPR still
++	 *    has to be captured as it is.  The stack-frame bit is re-derived from
++	 *    `dadao_user_stack_top` after the capture instead of consuming a
++	 *    third scratch slot.
++	 *
++	 *    "Below the interrupted SP" is only sound while the interrupted SP is
++	 *    on *this task's* kernel stack.  A supv exception can also be taken
++	 *    with a **user** SP: the register file is restored before
++	 *    `escape cfx_umon` (and before `dadao_umon_enter`'s `trap`), so the
++	 *    user's SP is live for a few instructions while the run mode is still
++	 *    supv (kernel/trap.S' restore tail).  A user stack page, and always
++	 *    the page below it, need not be mapped; writing the frame there
++	 *    faults inside the vector, the vector re-enters itself with the same
++	 *    SP, and the machine makes no progress and prints nothing
++	 *    (ISS-m20-081; measured: `CID=0x8000 CIP=dadao_supv_excp+0x44
++	 *    CINFO=align_down(SP)-2048` with `SP` in the user range).
++	 *
++	 *    So the SP-relative frame is used only when the frame base falls in
++	 *    the same THREAD_SIZE block as this task's kernel stack top — the
++	 *    block `current_thread_info()` is derived from, i.e. exactly the
++	 *    task's kernel stack (asm/thread_info.h requires the stack to be
++	 *    THREAD_SIZE aligned).  Otherwise the entry uses the fixed slot just
++	 *    below `task_pt_regs(current)` (`top - 2 * PT_REGS_SIZE`): it is on
++	 *    the kernel stack, mapped and per-task, and it is distinct from the
++	 *    frame the user entry keeps at the stack top (kernel/trap.S,
++	 *    `dadao_umon_excp` adopts `task_pt_regs(current)`).  The C half then
++	 *    sees the interrupted SP off the kernel stack and names the fault
++	 *    instead of resuming (traps.c, the entry-frame check at the top of
++	 *    `dadao_trap_dispatch()`).
 +	 *
 +	 *    The base is 16-byte aligned because the C half is entered with SP at
 +	 *    the frame (contract-abi §2.2: `call` requires SP % 16 == 0), and the
@@ -215,14 +243,31 @@ index 000000000..ac4ccec35
 +	set.rb	rb3, dadao_user_stack_top
 +	ld.o	rd3, [rb3, 0]			/* 0 = no switch has run yet */
 +	br.z	{rd3}?, [rb0, .Lsupv_boot_frame]
-+	rb2rd	rd3, rb1, 1			/* rd3 = interrupted SP */
-+	andn.w	rd3, wp0, 15			/* align_down(SP, 16) */
-+	add.si	rd3, -PT_REGS_SIZE		/* the frame lives below it */
-+	rd2rb	rb3, rd3, 1			/* base = the per-task frame */
++	rb2rd	rd2, rb1, 1			/* rd2 = interrupted SP */
++	andn.w	rd2, wp0, 15			/* align_down(SP, 16) */
++	add.si	rd2, -PT_REGS_SIZE		/* the frame lives below it */
++	shr.uo	rd2, rd2, THREAD_SHIFT_ASM	/* its THREAD_SIZE block ... */
++	add.si	rd3, -1				/* ... and the stack's own: */
++	shr.uo	rd3, rd3, THREAD_SHIFT_ASM	/* `top` starts the *next* one */
++	br.ne	{rd2, rd3}?, [rb0, .Lsupv_emergency_frame]
++	rb2rd	rd2, rb1, 1			/* the SP-relative base, again */
++	andn.w	rd2, wp0, 15
++	add.si	rd2, -PT_REGS_SIZE
++	rd2rb	rb3, rd2, 1			/* base = the per-task frame */
++	jump	[rb0, .Lsupv_frame_ready]
++.Lsupv_emergency_frame:
++	set.rb	rb3, dadao_user_stack_top
++	ld.o	rd3, [rb3, 0]			/* the stack top (THREAD_SIZE aligned) */
++	add.si	rd3, -PT_REGS_EMERGENCY_OFF	/* below the user entry's frame */
++	rd2rb	rb3, rd3, 1
 +	jump	[rb0, .Lsupv_frame_ready]
 +.Lsupv_boot_frame:
 +	set.rb	rb3, dadao_excp_save
 +.Lsupv_frame_ready:
++	rb2rd	rd3, rb3, 1			/* rd3 = the frame base it chose */
++	set.rb	rb3, dadao_supv_entry_rbtp
++	ld.o	rd2, [rb3, 0]			/* rd2 = the interrupted rbtp */
++	rd2rb	rb3, rd3, 1
 +	st.o	rd2, [rb3, PT_RB_BASE + 3 * 8]	/* frame.rb[3] = the real rbtp */
 +
 +	/* 1.-3. Capture the register file (asm/entry.h, cfx_smon's scratch). */
@@ -321,6 +366,19 @@ index 000000000..ac4ccec35
 +	.zero	PT_REGS_SIZE
 +	.p2align 3
 +dadao_supv_saved_mask:
++	.zero	8
++
++/*
++ * The interrupted `rbtp` (`rb3`) while the supv entry computes where the frame
++ * goes: `rb3` is the only bank-`rb` register the entry may borrow, and reading
++ * `dadao_user_stack_top` needs one.  Re-entering the vector before the value
++ * has been stored into `frame.rb[3]` would overwrite this word, which is why
++ * the frame base is chosen so that the store cannot fault (ISS-m20-081): the
++ * write lands in the frame, and the next entry — a fault inside the C half —
++ * is a different, nested frame by construction.
++ */
++	.p2align 3
++dadao_supv_entry_rbtp:
 +	.zero	8
 +
 +/*

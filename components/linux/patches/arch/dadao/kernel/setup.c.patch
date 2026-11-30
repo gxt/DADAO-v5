@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/setup.c b/arch/dadao/kernel/setup.c
 new file mode 100644
-index 000000000..2c96d29df
+index 000000000..68220dbaf
 --- /dev/null
 +++ b/arch/dadao/kernel/setup.c
-@@ -0,0 +1,571 @@
+@@ -0,0 +1,598 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO kernel setup — K1: parse the fixed boot info block and enter
@@ -36,6 +36,7 @@ index 000000000..2c96d29df
 +#include <linux/seq_file.h>
 +#include <linux/types.h>
 +
++#include <asm/io.h>
 +#include <asm/setup.h>
 +#include <asm/page.h>
 +#include <asm/pgtable.h>
@@ -86,6 +87,32 @@ index 000000000..2c96d29df
 +/* RAM window base/size in PA (the boot info carries VAs). */
 +unsigned long dadao_ram_base;
 +unsigned long dadao_ram_size;
++
++/*
++ * The /dev/mem address window (asm/io.h defines ARCH_HAS_VALID_PHYS_ADDR_RANGE,
++ * which is what makes drivers/char/mem.c ask this before read(), write() and
++ * mmap()).  Only the RAM window the boot info reported may be reached: the
++ * node must not become a way to poke the BootROM, a monitor's SRAM or a device
++ * register file from a test that walks /proc/iomem.
++ *
++ * The window's *ends* come from the boot info rather than from the resource
++ * tree, because the tree also carries the kernel's own reservations; `count`
++ * is added with an overflow check so a crafted `pgoff` cannot wrap into the
++ * window, and a call before `dadao_parse_boot_info()` ran (no window known) is
++ * refused instead of defaulting to "anything goes".
++ */
++int dadao_valid_phys_addr_range(phys_addr_t addr, size_t count)
++{
++	phys_addr_t end = addr + (phys_addr_t)count;
++
++	if (!dadao_ram_size)
++		return 0;
++	if (end < addr)			/* count wrapped the address space */
++		return 0;
++	if (addr < (phys_addr_t)dadao_ram_base)
++		return 0;
++	return end <= (phys_addr_t)dadao_ram_base + (phys_addr_t)dadao_ram_size;
++}
 +
 +/*
 + * /proc/iomem: one "System RAM" child for the machine's single PA RAM window
