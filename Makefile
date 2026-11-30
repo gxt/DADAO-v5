@@ -2182,7 +2182,7 @@ check-night-report:
 check-l3-report:
 	@$(PYTHON) tools/testcases/check_l3_report.py --root "$(TESTS_ROOT)" $(if $(L3_STAMP),--stamp $(L3_STAMP),)
 
-# 并行度（用户 2026-11-14 修订）：构建固定 32；测试用「全量核 − 2」（不得手写 8/16 之类的经验值）
+# 并行度（用户 2026-11-30 修订）：构建固定 32；测试用「核数 × 3/4」（64⇒48 / 40⇒30；不得手写 8/16 之类的经验值）
 NPROC := $(shell nproc 2>/dev/null || echo 4)
 JOBS ?= 32
-TEST_JOBS ?= $(shell expr $(NPROC) - 2)
+TEST_JOBS ?= $(shell expr $(NPROC) \* 3 / 4)

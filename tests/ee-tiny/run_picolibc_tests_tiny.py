@@ -130,7 +130,7 @@ QEMU = TOOLCHAIN_BIN / "qemu-system-dadao"
 TINY_BOOTROM = paths.test_artifacts_dir() / "bootrom" / "tiny" / "bootrom_tiny.bin"
 
 DEFAULT_TIMEOUT = 60
-DEFAULT_JOBS = int(os.environ.get("JOBS") or max(1, (os.cpu_count() or 1) - 2))
+DEFAULT_JOBS = int(os.environ.get("JOBS") or max(1, (os.cpu_count() or 1) * 3 // 4))
 DEFAULT_ENGINE = "qemu"
 # Chipyard Tiny (m12-chipyard-016): the Verilator harness runs the same ELF.
 CHIPYARD_SIM = chipyard_engine.default_sim(REPO_ROOT)

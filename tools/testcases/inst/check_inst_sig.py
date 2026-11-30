@@ -237,7 +237,7 @@ def main() -> int:
     ap.add_argument("--qemu", default=None)
     ap.add_argument("--bootrom", default=None)
     ap.add_argument("--jobs", type=int,
-                    default=max(1, (os.cpu_count() or 1) - 2))
+                    default=max(1, (os.cpu_count() or 1) * 3 // 4))
     ap.add_argument("--timeout", type=int, default=120)
     ap.add_argument("--work-dir", default=None)
     ap.add_argument("--json-out", default=None)
