@@ -980,3 +980,16 @@
     的 driver 以 `setsid` 起子进程、超时 `killpg`（或 `pkill -P` 递归），并在退出时校验「无遗留子进程」；② 收尾检查加一条「任务合入后：无同名
     worktree、无 `/tmp/opencode/<任务>`、无仍挂着的 driver 子进程」；③ 可加 L1 报告型门控扫「运行超过 N 分钟且父进程已消失的
     qemu/gem5/verilator」。
+- id: ISS-m20-052
+  scope:
+  - spec
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】**待裁**：mode SRAM 里 SIGNATURE 区只有 2 KiB，而三方探针 `vast-rtl` 单组签名要 **10 KiB**（`m20-integ-005`
+    实测）⇒ 现实现把签名放到了 `+0xC000..+0xFFFF`（spec 定义的 STACK 区），回落槽放 `+0x0040`（保留全零区）。六组合实测绿、探针不用栈，但**落点与
+    spec 布局冲突**。处置选项：A 把 SIGNATURE 扩到 12 KiB（layout 改：header 8K / SIGNATURE 12K /
+    代码 40K 需重新切分）；B 签名区独立到另一个 SRAM（例如 pmem 的 8 KiB 不够，需另议）；C 明确「签名区在 `+0xC000`，栈改放
+    PA」并改 spec 布局。需用户裁定后由 spec 任务落稿。
