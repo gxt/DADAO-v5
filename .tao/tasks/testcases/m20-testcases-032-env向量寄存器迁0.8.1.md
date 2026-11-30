@@ -164,6 +164,6 @@
 
 #### architect 收尾（Accepted 后）
 - **文档级 finding 处置**：F① 约束行「驱动 只读复用不写」→「驱动 **只允许加 `--defsym` 传参，不改判据/期望值**」；F② 完成区「新发现/坑」`ISS-m20-045` 改为显式「**不关闭**」（判据 = 三平台 + `ptw-001`，本件只验 qemu，`arch-umon-012` 自有载体仍红）。`ISS-m20-048` `resolved_by` 保持指向本件、状态 `open`（待主会话验收后关闭），未改动。
-- **重跑证据**：`bash .work/evidence/m20-testcases-032/run.sh` rc=0、`summary: PASS=40 FAIL=0`；三门控逐条 rc=0（`run_arch --self-test`、`check-tests-index` 509 PASS、`check-knowledge-refs` 0 悬空）。
+- **重跑证据**：运行期证据目录内 `run.sh` rc=0、`summary: PASS=40 FAIL=0`；三门控逐条 rc=0（`run_arch --self-test`、`check-tests-index` 509 PASS、`check-knowledge-refs` 0 悬空）。
 - **文件集对账**：staged 8 文件（env-smon/env.S、env-umon/env.S、env-MIGRATION.md、3 驱动、issues-m20.yaml、本任务书）与完成区「修改文件」一致，无漏提/多提/越界；注入已由 trap 还原（md5 对账通过）。
 - **提交**：档位 = 正常（Accepted）；commit `b7f196e3a`；**未 push**（分支无 upstream，`origin/m20-testcases-032` 不存在）。
