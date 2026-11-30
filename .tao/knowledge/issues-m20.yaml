@@ -911,3 +911,17 @@
     `_locked-check-linux-k0` 起手 `export DADAO_SHARED_SOURCE_OWNER=gate-sole-writer`，或
     `check_k0.py` 调 apply-series 时显式传），并在 `docs/Process-07` 写明「L2/L3 跑批 = sole writer
     的合法场景」。
+- id: ISS-m20-047
+  scope:
+  - chipyard
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P1】`check-idl-full` 从 274/274 退到 **271/274**：3 条 cfx 类镜像仅 chipyard 腿红——`escape_ciii_cfx`（槽
+    28，chipyard rc=4）、`cfx2rc_crrr_cfx`（槽 14，rc=7）、`fence_ciii_cfx`（槽 14，rc=0 但槽值不同）；idl/qemu/gem5
+    三方全 0。时间为 Vast 几何链合入后（`chipyard-004` 重放并重建了 Tiny sim `20cabf1e…`，`chipyard-005`
+    只重建 Vast）。怀疑 `chipyard-004` 的 `WumingParams`/`WumingTile`/`WumingCore`（10 SRAM
+    字段、gewu `cg6` 块、CFXMEM 窗口表）改动了 Tiny 的 cfx 访问路径。处置：先 bisect（用 `m20-chipyard-004`
+    前/后的 Tiny sim 跑这 3 条）定位是 004 引入还是既有 flake，再修 RTL 或登记 DIV。
