@@ -565,7 +565,7 @@ def judge_s(rep: Report, text: str, config: str | None,
 
 
 # ---------------------------------------------------------------------------
-# C — the five representative commands
+# C — the representative commands
 # ---------------------------------------------------------------------------
 
 def judge_c(rep: Report, text: str, manifest: dict | None = None) -> None:
