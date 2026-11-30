@@ -24,7 +24,6 @@
 | m20-infra-012 | 3–5 天 | L2/L3 纳入 gem5+chipyard；L3 扇出到 8 台、主控机 30 min 内出结果｜**等 013** |
 | m20-testcases-040 | 2–4 天 | llvm-test-suite（214 例）在 qemu-system + DADAO Linux 上分层跑通并对齐｜**等 039** |
 | m20-testcases-039 | 2–3 天 | libc-test（static/dynamic）+ ansibench + embench-iot 在 qemu-system + DADAO Linux 上跑通，逐例对齐 qemu-user 基线｜**等 infra-010/011** |
-| m20-linux-007 | 2–4 天 | `/dev/mem` + devmem mmap 落地（依赖 006 结论） |
 | m20-testcases-024 | 3–5 h | S1 异常连续/嵌套进入 |
 | m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |
 | m20-testcases-026 | 3–4 h | S3 `lr` 后异步中断进入 ⇒ `sc` 必败 |
@@ -33,6 +32,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-linux-007 | 2026-12-01 00:55 | 2–4 天 | devmem 落地：后端窄原子零扩展 + trap 入口帧 + `/dev/mem` 节点 |
 | m20-infra-014 | 2026-11-30 22:32 | 4–8 h | 全型号 inst/arch 扫描（时间账 + 缺口清单，只测量） |
 | m20-infra-013 | 2026-11-30 22:14 | 0.5–1 天 | 节点就绪与二进制等价性验证（同步 master + md5 + 三例冒烟；L3 扇出前置） |
 
