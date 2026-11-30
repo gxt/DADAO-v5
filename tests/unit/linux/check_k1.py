@@ -128,6 +128,10 @@ import machine_profile                             # noqa: E402
 PROFILE = "vast"
 BOOTROM_MAGIC = 0x44424F54            # tests/ee-vast/*_vast.*, image index table
 POWER_WINDOW = 0x10000                # spec/Kaiwu §1: last 64 KiB = reset
+#: 64 KiB BootROM image index-table offset.  Truth source =
+#: tools/testcases/arch/build_step5_bootrom.py::TABLE_OFF (0xE000, m20-spec-003);
+#: reuse k0_boot_probe's shared import instead of a second literal here.
+TABLE_OFF = k0.TABLE_OFF
 #: BootROM index types (spec/Kaiwu §6.3): 1 = hmon, 2 = smon.
 STAGE_TYPES = {1: "hmon", 2: "smon"}
 #: Monitor SRAM windows (spec/Kaiwu §1.1): the image index table names the
@@ -232,14 +236,28 @@ class Report:
 # ---------------------------------------------------------------------------
 
 def bootrom_table(path: Path) -> dict:
-    """Parse the image index table of a BootROM image (build_step5 format)."""
+    """Parse the image index table of a BootROM image (build_step5 format).
+
+    The table lives at ``TABLE_OFF`` in the 64 KiB BootROM (build_step5 layout),
+    not at image offset 0; a wrong magic is reported explicitly (expected vs
+    actual) instead of surfacing as a ``struct.error`` traceback.
+    """
     img = Path(path).read_bytes()
-    magic, version, count, boot_magic, reserved = struct.unpack(">IHHII", img[:16])
+    if len(img) < TABLE_OFF + 16:
+        raise SystemExit(
+            f"check_k1: {path} is {len(img)} B, too short for the 16-byte "
+            f"index-table header at {TABLE_OFF:#x}")
+    magic, version, count, boot_magic, reserved = struct.unpack_from(
+        ">IHHII", img, TABLE_OFF)
+    if magic != BOOTROM_MAGIC:
+        raise SystemExit(
+            f"check_k1: {path}: no BootROM index table at {TABLE_OFF:#x}: "
+            f"expected magic {BOOTROM_MAGIC:#010x}, got {magic:#010x}")
     entries = []
     for index in range(count):
-        base = 16 + index * 32
-        typ, flags, offset, size = struct.unpack(">IIQQ", img[base:base + 24])
-        (elf_entry,) = struct.unpack(">Q", img[offset + 24:offset + 32])
+        base = TABLE_OFF + 16 + index * 32
+        typ, flags, offset, size = struct.unpack_from(">IIQQ", img, base)
+        (elf_entry,) = struct.unpack_from(">Q", img, offset + 24)
         entries.append({"type": typ, "flags": flags, "offset": offset,
                         "size": size, "entry": elf_entry})
     return {"magic": magic, "version": version, "count": count,
@@ -1016,8 +1034,17 @@ def run_selfcheck(qemu: str, bootrom: Path) -> int:
 
     def flipped(cid: str, mutated_ctx, mutated_rc, mutated_text) -> bool:
         rep = Report(quiet=True)
-        with contextlib.redirect_stdout(io.StringIO()):
-            check_all(mutated_ctx, mutated_rc, mutated_text, cmd, rep)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                check_all(mutated_ctx, mutated_rc, mutated_text, cmd, rep)
+        except SystemExit as exc:
+            # A wrong table magic is a deliberate explicit error (K3), not a
+            # traceback: treat it as the group going red.
+            if cid == "K3" and "no BootROM index table" in str(exc):
+                print(f"  [PASS] selfcheck {cid} 注入后显式报错 | "
+                      f"期望=该组 FAIL 实际={exc}", flush=True)
+                return True
+            raise
         hit = [msg for msg in rep.fails if msg.startswith(cid)]
         print(f"  [{'PASS' if hit else 'FAIL'}] selfcheck {cid} 注入后判定翻转 | "
               f"期望=该组 FAIL 实际={hit[0] if hit else '未翻转'}", flush=True)
@@ -1087,7 +1114,7 @@ def run_selfcheck(qemu: str, bootrom: Path) -> int:
     rom = SCRATCH / "selfcheck-bootrom.bin"
     rom.write_bytes(bootrom.read_bytes())
     rom_raw = bytearray(rom.read_bytes())
-    rom_raw[0:4] = b"\xde\xad\xbe\xef"
+    rom_raw[TABLE_OFF:TABLE_OFF + 4] = b"\xde\xad\xbe\xef"
     rom.write_bytes(bytes(rom_raw))
     if not flipped("K3", build_ctx(kernel, qemu, rom), rc, text):
         bad += 1
@@ -1096,7 +1123,7 @@ def run_selfcheck(qemu: str, bootrom: Path) -> int:
     rom2.write_bytes(bootrom.read_bytes())
     raw2 = bytearray(rom2.read_bytes())
     # entry 0 (hmon): move e_entry of the hmon ELF out of its SRAM window
-    (offset,) = struct.unpack(">Q", raw2[16 + 8:16 + 16])
+    (offset,) = struct.unpack_from(">Q", raw2, TABLE_OFF + 16 + 8)
     raw2[offset + 24:offset + 32] = (0xDEAD_0000).to_bytes(8, "big")
     rom2.write_bytes(bytes(raw2))
     if not flipped("K4", build_ctx(kernel, qemu, rom2), rc, text):

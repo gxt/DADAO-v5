@@ -33,12 +33,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-linux-005 | 2026-11-30 07:55 | 1–2 h | Linux 门控的 BootROM 索引表解析迁 0xE000（`check_k1/k2`） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-linux-005 | 2026-11-30 08:44 | BootROM 索引表解析迁 0xE000（check_k1/k2，Table_OFF 派生） |
 | m20-testcases-031 | 2026-11-30 07:39 | PTW/TLB smoke 载体迁 hmon mode-SRAM（修 R_DADAO_ABS48 越界） |
 | m20-testcases-029 | 2026-11-30 06:44 | arch 载体按运行模式落位（H→hmon / S→smon / U→umon 页）+ PA>1 GiB 迁移 |
 | m20-chipyard-005 | 2026-11-30 03:19 | Vast BootROM hex 与 028 规范固件同步（RTL 变体 power+hmon） |
