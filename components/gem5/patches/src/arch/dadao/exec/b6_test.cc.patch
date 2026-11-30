@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b6_test.cc b/src/arch/dadao/exec/b6_test.cc
 new file mode 100644
-index 0000000..d3d618c
+index 0000000..e82e24b
 --- /dev/null
 +++ b/src/arch/dadao/exec/b6_test.cc
 @@ -0,0 +1,1903 @@
@@ -1161,7 +1161,7 @@ index 0000000..d3d618c
 +    }
 +
 +    // Reserved cfx numbers -> ILLI.
-+    for (unsigned cfxha : {6u, 14u, 16u, 31u, 35u, 61u}) {
++    for (unsigned cfxha : {6u, 14u, 16u, 31u, 33u, 34u, 35u, 60u}) {
 +        MockContext ctx;
 +        initContext(ctx);
 +        resetCounters(ctx);
@@ -1176,8 +1176,8 @@ index 0000000..d3d618c
 +              "fence cfx%u: ordering not called, zero writes", cfxha);
 +    }
 +
-+    // Legal boundary numbers: 0-5, 15, 32-34, 62, 63.
-+    for (unsigned cfxha : {0u, 5u, 15u, 32u, 33u, 34u, 62u, 63u}) {
++    // Legal boundary numbers: 0-5, 15, 32, 61-63.
++    for (unsigned cfxha : {0u, 5u, 15u, 32u, 61u, 62u, 63u}) {
 +        MockContext ctx;
 +        initContext(ctx);
 +        resetCounters(ctx);
@@ -1675,7 +1675,7 @@ index 0000000..d3d618c
 +    }
 +
 +    // Reserved cfx numbers -> ILLI before the cfx access.
-+    for (unsigned cfxha : {6u, 14u, 16u, 31u, 35u, 61u}) {
++    for (unsigned cfxha : {6u, 14u, 16u, 31u, 33u, 34u, 35u, 60u}) {
 +        for (const char *id : {"cfx2rd_crrr_cfx", "cfx2rc_crrr_cfx"}) {
 +            MockContext ctx;
 +            initContext(ctx);
@@ -1754,7 +1754,7 @@ index 0000000..d3d618c
 +              "trap cfx32, %" PRIu64 ": no GPR/memory access", value);
 +    }
 +
-+    for (unsigned cfxha : {6u, 14u, 16u, 31u, 35u, 61u}) {
++    for (unsigned cfxha : {6u, 14u, 16u, 31u, 33u, 34u, 35u, 60u}) {
 +        MockContext ctx;
 +        initContext(ctx);
 +        resetCounters(ctx);
@@ -1822,7 +1822,7 @@ index 0000000..d3d618c
 +              "escape CFXESC: no state change, no control transfer");
 +    }
 +
-+    for (unsigned cfxha : {6u, 14u, 16u, 31u, 35u, 61u}) {
++    for (unsigned cfxha : {6u, 14u, 16u, 31u, 33u, 34u, 35u, 60u}) {
 +        MockContext ctx;
 +        initContext(ctx);
 +        resetCounters(ctx);

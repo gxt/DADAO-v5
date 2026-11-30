@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/exec/b6.cc b/src/arch/dadao/exec/b6.cc
 new file mode 100644
-index 0000000..0834686
+index 0000000..ecb32ff
 --- /dev/null
 +++ b/src/arch/dadao/exec/b6.cc
-@@ -0,0 +1,424 @@
+@@ -0,0 +1,428 @@
 +// DADAO gem5 B6 execution core -- implementation.
 +//
 +// The 30 B6 ids are dispatched through the table below, by `entry->id` (never
@@ -32,6 +32,9 @@ index 0000000..0834686
 +
 +namespace
 +{
++
++// cfxha allocation table, generated from the contract (see the include).
++#include "arch/dadao/exec/cfx_alloc.inc"
 +
 +// Valid virtual addresses are 48-bit (contract-isa §1.5), same rule as B1.
 +constexpr uint64_t kVaMask = (uint64_t(1) << 48) - 1;
@@ -140,13 +143,14 @@ index 0000000..0834686
 +    return value;
 +}
 +
-+/** Reserved cfx numbers trigger ILLI for every cfx system instruction
-+ * (spec/SimRISC-11 §1: 6-14, 16-31 and 35-61). */
++/** Reserved cfx numbers trigger ILLI for every cfx system instruction.
++ * The set is not written here: it comes from the generated allocation table
++ * (`cfx_alloc.inc`, derived from contracts/opcodes.yaml
++ * `trap_ciii_cfx.legality` / spec/DADAO-12 §1). */
 +bool
 +cfxReserved(uint64_t cfxha)
 +{
-+    return (cfxha >= 6 && cfxha <= 14) || (cfxha >= 16 && cfxha <= 31) ||
-+           (cfxha >= 35 && cfxha <= 61);
++    return !cfxAllocated(static_cast<unsigned>(cfxha));
 +}
 +
 +/** Big-endian bytes -> value, zero-extended (DADAO is big-endian). */

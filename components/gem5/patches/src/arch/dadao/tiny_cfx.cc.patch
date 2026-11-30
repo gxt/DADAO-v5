@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/tiny_cfx.cc b/src/arch/dadao/tiny_cfx.cc
 new file mode 100644
-index 0000000..7e86a1d
+index 0000000..28bc2c9
 --- /dev/null
 +++ b/src/arch/dadao/tiny_cfx.cc
 @@ -0,0 +1,563 @@
@@ -258,7 +258,7 @@ index 0000000..7e86a1d
 +tinyCfxReserved(uint64_t cfxha)
 +{
 +    return (cfxha >= 6 && cfxha <= 14) || (cfxha >= 16 && cfxha <= 31) ||
-+           (cfxha >= 33 && cfxha <= 34) || (cfxha >= 35 && cfxha <= 60);
++           (cfxha >= 33 && cfxha <= 60);
 +}
 +
 +void

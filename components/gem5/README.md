@@ -48,7 +48,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 - **B6 执行语义**（`exec/b6.{hh,cc}`，30 条系统/原子/屏障）：
   `swym`（架构 no-op；`N = immu18[11:0]` 为时延参数，总时延 1 + N 拍、执行期间不取中断，
   `immu18[17:12]` SBZ 非零 ⇒ ILLI，`swymHint` 只带 N）；`trap`/
-  `escape`/`cfx2rd`/`cfx2rc`（cfxha 保留 6–14/16–31/35–61 ⇒ ILLI；`escape`
+  `escape`/`cfx2rd`/`cfx2rc`（cfxha 保留 6–14/16–31/33–60 ⇒ ILLI；`escape`
   合法 `imms18 ∈ {0,1,2}`（bit1 = 帧选择位：0 = `cg5`、1 = `cg9`）、`imms18[17:2]` SBZ、
   `imms18 = 3` ⇒ ILLI；汇编层 `imms20 ∈ {0,4,8}`，`cg5` 偏移 0/4、`cg9` 偏移恒 0；
   gem5 模型按旧编码的跟改随 M18 实现任务；`cfx2rd/cfx2rc` 未建模组合 ⇒
@@ -560,7 +560,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   （Vast 不实现 cfx1/jmon：任意 cg/rc 的 `cfx2rd`/`cfx2rc` 与 `trap` 目标都取
   `CFXREG`，用户 2026-11-29 裁定、矩阵 `not-applicable`；固定 dump 随之只输出
   这 9 行 `CFX%02d`。`cfx_time` = 62、`cfx_uart` = 61、`cfx_power` = 63；
-  33–34 与 6–14/16–31/35–60 为 reserved ⇒ `ILLI`）。共有寄存器按 0.8.1 重排：
+  6–14/16–31/33–60 为 reserved ⇒ `ILLI`）。共有寄存器按 0.8.1 重排：
   **cg4** = 同步异常现场（`rc0`–`rc5` 入口记录 + cause，HW/RO，写 ⇒ `CFXREG`）、
   **cg5** = 出口意图（`rc0`–`rc3` HW/RW，`rc3` 复位全 1；`rc4+` reserved）、
   **cg6** = 内部空间描述（16 块 × 4 rc，只读，写 ⇒ `CFXREG`；Vast 块值：

@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/node_cfx.hh b/src/arch/dadao/node_cfx.hh
 new file mode 100644
-index 0000000..a3d9870
+index 0000000..4aa5e66
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.hh
 @@ -0,0 +1,553 @@
@@ -40,7 +40,7 @@ index 0000000..a3d9870
 +};
 +
 +/** cfxha values the Node machine implements (spec/DADAO-12 §1, 0.8.1:
-+ *  61 uart / 62 time / 63 power; 33-34 are reserved). */
++ *  61 uart / 62 time / 63 power; 6-14/16-31/33-60 are reserved). */
 +enum NodeCfxha : uint8_t
 +{
 +    CfxhaPtw = 4,
@@ -471,7 +471,7 @@ index 0000000..a3d9870
 +/** cfxha -> compact index into NodeState::cfx, or -1 if not implemented. */
 +int nodeCfxIndex(int cfxha);
 +
-+/** True for the reserved cfxha codes (6-14, 16-31, 33-34, 35-60;
++/** True for the reserved cfxha codes (6-14, 16-31, 33-60;
 + *  spec/DADAO-12 §1, 0.8.1: 61/62/63 are uart/time/power). */
 +bool nodeCfxReserved(uint64_t cfxha);
 +

@@ -950,9 +950,11 @@
   - gem5
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-gem5-009（`cfxReserved()` 改为 `!cfxAllocated()`，生成物 `cfx_alloc.inc`
+    从 `contract-cfx-aliases §1` + `opcodes.yaml` legality 交叉核对；四方 274/274，fence 四方各
+    112 B md5 全等）
   title: 【P2】gem5 B6 `exec/b6.cc::cfxReserved` 仍是旧保留集 `6–14/16–31/35–61`，与 `DADAO-12
     §1` 的 `6–14/16–31/33–34/35–60` 不一致：`fence cfx61`（uart）被误判 ILLI，`fence_ciii_cfx`
     在 gem5 上进入 hmon 后无签名输出（`check-idl-full` 唯一剩余红项）；`fence cfx33/34` 反而被误放行。Tiny 的

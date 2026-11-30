@@ -49,6 +49,7 @@ src/arch/dadao/exec/b6_test.cc.patch
 src/arch/dadao/exec/b7.cc.patch
 src/arch/dadao/exec/b7.hh.patch
 src/arch/dadao/exec/b7_test.cc.patch
+src/arch/dadao/exec/cfx_alloc.inc.patch
 src/arch/dadao/exec/common.hh.patch
 src/arch/dadao/exec/converge_test.cc.patch
 src/arch/dadao/exec/dispatch.cc.patch

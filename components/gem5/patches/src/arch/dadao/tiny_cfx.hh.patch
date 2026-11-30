@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/tiny_cfx.hh b/src/arch/dadao/tiny_cfx.hh
 new file mode 100644
-index 0000000..6a2b96c
+index 0000000..319dad6
 --- /dev/null
 +++ b/src/arch/dadao/tiny_cfx.hh
 @@ -0,0 +1,162 @@
@@ -123,7 +123,7 @@ index 0000000..6a2b96c
 +/** cfxha -> index into TinyState::cfx, or -1 when not implemented. */
 +int tinyCfxIndex(int cfxha);
 +
-+/** Reserved cfxha codes (spec/DADAO-12 §1, 0.8.1): 6-14, 16-31, 33-34, 35-60. */
++/** Reserved cfxha codes (spec/DADAO-12 §1, 0.8.1): 6-14, 16-31, 33-60. */
 +bool tinyCfxReserved(uint64_t cfxha);
 +
 +/** Apply the Tiny reset values (spec/Kaiwu §1.1/§2; DADAO-13 §1). */
