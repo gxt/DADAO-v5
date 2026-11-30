@@ -122,6 +122,7 @@ components/<name>/
 - **不变量**：`.work/source/<c>` 由**合并**动作（主会话）写成且只写成 `master` 补丁集 ⇒ §8 的 ⑥⑨ 不会因任务而漂。
 - **任务侧**：先 `tools/infra/private_source.sh <component> <task-id>` 建私有树（`.work/private/<task>/source/<c>`，从 `.cache/<c>.git` 检出 manifest base 并应用补丁集），再以 `--source <私有树>` 或 `DADAO_SOURCE_ROOT=<私有 source 根>` 调 `apply_series.py` / `make_patch.py` / 构建；**不写共享树**（⑥⑨ 对共享树的红绿结论保持不变）。`make fetch` 只维护共享树，私有树一律由 `private_source.sh` 建。
 - **合并侧**：落地 `master` 后跑 `tools/infra/replay_source.sh <component>`（`reset --hard <base>` → 应用 master 补丁集 → `--source-state` 复核 E1）；这是主控机上唯一写共享树的入口。**节点引导**（`tools/infra/bootstrap_node.sh` step 5）由脚本自证 `DADAO_SHARED_SOURCE_OWNER=node-single-writer` 写本机共享树；节点整机单写者，主控机上的**任务**不得写。
+- **重放 ≠ 配置生效**：补丁集里含配置补丁（`defconfig.patch` / `Kconfig*`）时，`replay_source.sh` 之后必须重跑该组件的**配置步骤**（linux：`make linux-defconfig`）再重建；否则 `.config` 仍是旧值，`make linux-vmlinux` 因时间戳判定「无需重编」而产出**假重建**（`m20-infra-010` 实测：vmlinux 尺寸与 `CONFIG_DEVTMPFS` 均未变）。
 - **守卫**：`apply_series.py` / `make_patch.py` 的目标落在共享根且 `DADAO_SHARED_SOURCE_OWNER` 为空/空白 ⇒ **rc=2** 拒绝；非空 token 放行。token 只表示「调用者自证是本共享树的唯一写者」，**不是身份认证**（主会话用 `main-session`，节点引导用 `node-single-writer`；任务不设）。
 
 > **补注（E5 推论）：本地 commit 已存在后再改补丁时的恢复**
