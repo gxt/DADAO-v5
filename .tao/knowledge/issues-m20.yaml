@@ -1320,3 +1320,43 @@
   closed_in: null
   resolved_by: null
   title: 【P2】节点 gem5 源树缺 `fs.py --cpu-type` 补丁 ⇒ L3 gem5 格 rc=2（server207 实测，inst/arch gem5 FS cell 均红）。须 `sync_node_repo --reset-components` + `replay_source gem5`（并随 `sync_node_artifacts.sh` 补 chipyard 运行库/Vast，见 ISS-m20-140）后才能跑真 8 台 L3 的 gem5 格。
+- id: ISS-m20-100
+  scope:
+  - linux
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P2】qemu-system 上 libc-test 的 SysV IPC（`msgget`/`semget`/`shmget`）与 `socket()`
+    报 `Function not implemented`（ENOSYS）：私有内核 `.config` 现场 `# CONFIG_SYSVIPC is not
+    set`、`# CONFIG_NET is not set`，仓库 `components/linux/patches/arch/dadao/configs/defconfig.patch:59`
+    显式 `+CONFIG_NET=n` ⇒ 是内核配置缺口，不是 harness 未接线。console 现场：`src/functional/ipc_msg.c:42: qid
+    = msgget(k, IPC_CREAT|0666) failed: Function not implemented`（semget/shmget 同形）、`src/functional/socket.c:20:
+    (s=socket(2,2,17))>=0 failed: errno = Function not implemented`（m20-testcases-039）。落点：评估在
+    arch/dadao defconfig 开启 `CONFIG_SYSVIPC` 与 `CONFIG_NET`（至少 AF_UNIX socket）的影响面（内核尺寸、syscall
+    面、镜像/initramfs 依赖），或判定不实现并把 libc-test 相应例按「用例本身不适用」登记；本轮已按「内核语义差异」计入报告差异清单（static
+    4 条 ipc_msg/ipc_sem/ipc_shm/socket，dynamic 同 4 条）。'
+- id: ISS-m20-101
+  scope:
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】ansibench `coremark` 在 qemu-system 上 SIGSEGV（rc=139）：100000 次迭代按语料公式申请线性内存
+    4 GiB，被内核 `__vm_enough_memory` 拒绝（console：`__vm_enough_memory: pid: 17, comm:
+    ansibench__core, bytes: 4294967296 not enough memory for the allocation`）后语料未处理
+    ENOMEM 即解引用 ⇒ SIGSEGV。判定：属「测试假定可用内存（≥4 GiB）与 Vast PA 1 GiB + overcommit 上限不符」的用例环境不适用，非
+    overcommit/brk 语义缺陷、非内核 bug；与 ISS-m20-080（窄原子）、ISS-left-027（devmem mmap）无直接关系，不硬关联。落点：本轮报告
+    已按「用例本身不适用」登记；要真跑 coremark 需降迭代次数（Tiny 轮 2000 次在 TCG 不足 10 s 又触发语料 invalid 自检）或提供 ≥4
+    GiB/放宽 overcommit——三者目前不可同时满足，是否投入由用户裁定。'
+- id: ISS-m20-102
+  scope:
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】ansibench `hint` 在 qemu-system 上超例内预算（rc=124，`--timeout 300` s）：hint 初始化阶段在
+    TCG 模型速度下 300 s 跑不完（STOPTM 已从语料硬编码 240 s 改为运行期副本 10 s 仍不足）。判定：属模型速度限制，非移植失败、非结构排除（已构建
+    并运行，`SYS CASE BEGIN/END ansibench__hint` 均打印）。落点：报告已按「用例本身不适用/模型速度」登记；要绿需提高例内预算或加速模型，非阻塞。'
