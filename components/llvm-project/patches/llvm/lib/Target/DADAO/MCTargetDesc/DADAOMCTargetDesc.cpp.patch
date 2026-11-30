@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCTargetDesc.cpp b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCTargetDesc.cpp
 new file mode 100644
-index 000000000..9ace35607
+index 000000000..d3910572d
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCTargetDesc.cpp
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,152 @@
 +//===-- DADAOMCTargetDesc.cpp - DADAO Target Descriptions -----------------===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -32,6 +32,8 @@ index 000000000..9ace35607
 +#include "llvm/MC/MCSubtargetInfo.h"
 +#include "llvm/MC/TargetRegistry.h"
 +#include "llvm/Support/Compiler.h"
++
++#include <cassert>
 +
 +// Register enum (DADAO::rd0, DADAO::rb0, etc.) is provided by
 +// DADAOMCTargetDesc.h via GET_REGINFO_ENUM.
@@ -90,6 +92,11 @@ index 000000000..9ace35607
 +static MCRegisterInfo *createDadaoMCRegInfo(const Triple & /*TT*/) {
 +  MCRegisterInfo *X = new MCRegisterInfo();
 +  InitDADAOMCRegisterInfo(X, DADAO::ra63 /* RA = RegRAS top (DWARF 255) */);
++  // Keep the MC and CodeGen RA choices equal (DADAORegisterInfo.cpp uses the
++  // same register); a silent switch back to rb1 would make CFI name the stack
++  // pointer as the return-address column (ISS-425).
++  assert(X->getRARegister() == DADAO::ra63 &&
++         "MC RA register must be ra63 (DWARF 255)");
 +  return X;
 +}
 +

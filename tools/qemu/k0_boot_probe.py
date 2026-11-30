@@ -475,6 +475,7 @@ def in_kernel_window(blocks, bootrom):
 def check_positive(tag, rc, blocks, err, bootrom, kernel_size):
     """Assertions 1a-1f of the task book for one successful run."""
     print("-- positive run [%s]" % tag)
+    before = len(STATS["fails"])
     expect("%s: guest exit code" % tag, 0, rc)
     last = blocks[-1] if blocks else {}
     expect("%s: rd30 self-check mask" % tag, 0, last.get("rd30", -1))
@@ -551,6 +552,20 @@ def check_positive(tag, rc, blocks, err, bootrom, kernel_size):
                 last.get("trapn:02") == 1, "TRAPN=%s" % last.get("trapn:02"))
     expect("%s: CFX02 ESCN (exactly one escape)" % tag, 1,
            last.get("escn:02", -1))
+
+    # ISS-left-018: the positive path used to drop QEMU's stderr, so a node
+    # run that exited non-zero left no diagnostic at all.  Keep the stream next
+    # to the -d cpu dump and print it whenever this run is not green.
+    err_path = os.path.join(WORK, "%s.stderr.log" % tag)
+    if err:
+        os.makedirs(WORK, exist_ok=True)
+        with open(err_path, "w") as fh:
+            fh.write(err)
+    if len(STATS["fails"]) != before:
+        print("-- QEMU stderr [%s]: %d byte(s), saved to %s"
+              % (tag, len(err or ""), err_path))
+        if err:
+            print((err[-4000:]).rstrip())
 
 
 # ── negative image construction ────────────────────────────────────────────

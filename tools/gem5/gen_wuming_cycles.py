@@ -1243,6 +1243,13 @@ def emit_cc(table, order, block) -> str:
         cycles = entry["value"] if entry["value"] is not None else -1
         dynamic = entry["dynamic"] or ""
         pol = policy_fields(entry, block)
+        if entry["id"] == "swym_oiii_imm":
+            # The row cannot carry a fixed figure: the contract's 1 + N is a
+            # function of the immediate, and |swymCycles| owns it.  Annotate
+            # the row so a reader of the table does not take `cycles = -1` (or
+            # the class mask) for the latency.
+            lines.append('    // swym: dynamic "N"; total = 1 + N is computed by '
+                         'wuming::swymCycles(row, immu18).')
         lines.append(f'    {{"{entry["id"]}", "{entry["mnemonic"]}", '
                      f'{class_mask(entry["klass"], order)}u, {cycles}, '
                      f'{pol["default_cycles"]}, {pol["mem_cycles"]}, '

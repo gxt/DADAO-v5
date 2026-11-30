@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..fc7ca20
+index 0000000..9923bed
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,6447 @@
+@@ -0,0 +1,6457 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -4292,6 +4292,12 @@ index 0000000..fc7ca20
 +                return static_cast<RegVal>(-EINVAL);
 +            bitset = val3;
 +        }
++        // Linux futex_wake() takes the futex key before it looks at waiters
++        // (kernel/futex/waitwake.c): an unmapped uaddr is EFAULT even when
++        // nobody is waiting, not a silent zero.
++        uint32_t word = 0;
++        if (!readGuestWord(tc, uaddr, word))
++            return static_cast<RegVal>(-EFAULT);
 +        return static_cast<RegVal>(wakeFutexWaiters(process, uaddr, bitset,
 +                                                   val));
 +      }
@@ -4306,13 +4312,17 @@ index 0000000..fc7ca20
 +        const uint32_t nrRequeue = static_cast<uint32_t>(val2);
 +        if ((val & 0x80000000u) != 0 || (nrRequeue & 0x80000000u) != 0)
 +            return static_cast<RegVal>(-EINVAL);
-+        if (op == FutexCmpRequeueOp) {
-+            uint32_t word = 0;
-+            if (!readGuestWord(tc, uaddr, word))
-+                return static_cast<RegVal>(-EFAULT);
-+            if (word != val3)
-+                return static_cast<RegVal>(-EAGAIN);
-+        }
++        // Linux futex_requeue() takes the key of *both* words before it
++        // compares the CMP word (kernel/futex/requeue.c), so an unmapped
++        // source or destination is EFAULT rather than a zero return.
++        uint32_t word = 0;
++        if (!readGuestWord(tc, uaddr, word))
++            return static_cast<RegVal>(-EFAULT);
++        [[maybe_unused]] uint32_t dstWord = 0;
++        if (!readGuestWord(tc, uaddr2, dstWord))
++            return static_cast<RegVal>(-EFAULT);
++        if (op == FutexCmpRequeueOp && word != val3)
++            return static_cast<RegVal>(-EAGAIN);
 +        // Linux accounting: futex_requeue() wakes the first nr_wake waiters
 +        // and requeues up to nr_requeue of the rest; the syscall returns the
 +        // number of tasks woken plus requeued.

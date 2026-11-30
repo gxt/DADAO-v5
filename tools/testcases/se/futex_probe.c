@@ -10,7 +10,13 @@
  *     plus the number requeued, and reject a negative nr_wake/nr_requeue with
  *     -EINVAL without touching any waiter (kernel/futex/requeue.c);
  *   - the timeout / invalid-timespec wait paths still return -ETIMEDOUT and
- *     -EINVAL (the branches where the simulator used to leak a waiter).
+ *     -EINVAL (the branches where the simulator used to leak a waiter);
+ *   - FUTEX_WAKE and both FUTEX_REQUEUE words take the futex key first, so an
+ *     unmapped address is -EFAULT (ISS-m20-004);
+ *   - waiters are proven parked with a FUTEX_REQUEUE(nr_wake=0) round-trip
+ *     (no sleep window), and a per-test release flag lets a waiter that
+ *     misses a wake leave on its next 50 ms poll, so no count depends on a
+ *     single syscall delivery (ISS-m20-004).
  *
  * The waiter leak itself is a host-side allocation and cannot be observed from
  * the guest; the driver measures the simulator's peak RSS over `leak` loops to
@@ -45,6 +51,11 @@
 /* A waiter that is never woken must not hang the probe: it times out, reports
  * a failure through the woken counter, and the process still exits. */
 #define WAIT_TIMEOUT_MS 5000
+/* Poll interval for a parked waiter: a lost WAKE (qemu-user can silently
+ * restart a woken host futex after an internal signal) is recovered by
+ * re-checking the release flag on this timeout.  It is not a parking grace
+ * window: parking is proven by the REQUEUE handshake. */
+#define WAIT_POLL_MS 50
 
 static int failures;
 static int checks;
@@ -88,6 +99,8 @@ struct wait_arg
     int *word;
     int *arrived;
     int *woke;
+    int *release;
+    int idx;
 };
 
 static void *
@@ -98,53 +111,117 @@ waiter(void *arg)
 
     __atomic_fetch_add(a->arrived, 1, __ATOMIC_SEQ_CST);
     for (;;) {
-        rel.tv_sec = WAIT_TIMEOUT_MS / 1000;
-        rel.tv_nsec = (long)(WAIT_TIMEOUT_MS % 1000) * 1000000L;
+        if (__atomic_load_n(a->release, __ATOMIC_SEQ_CST)) {
+            __atomic_fetch_add(a->woke, 1, __ATOMIC_SEQ_CST);
+            return NULL;
+        }
+        rel.tv_sec = WAIT_POLL_MS / 1000;
+        rel.tv_nsec = (long)(WAIT_POLL_MS % 1000) * 1000000L;
         long r = f_wait(a->word, FUTEX_WAIT, 0, &rel, 0);
         if (r == 0) {
             __atomic_fetch_add(a->woke, 1, __ATOMIC_SEQ_CST);
             return NULL;
         }
-        if (errno == EAGAIN || errno == EINTR)
-            continue; /* a changed word or a signal: wait again */
-        return NULL;  /* ETIMEDOUT (or an error): not woken */
+        /* EAGAIN / EINTR / ETIMEDOUT all mean "look again": the release flag
+         * is the authority, so a lost or interrupted wake cannot strand a
+         * waiter (ISS-m20-004). */
     }
 }
 
 static void
 start_waiters(pthread_t *t, struct wait_arg *a, int n, int *word,
-              int *arrived, int *woke)
+              int *arrived, int *woke, int *release)
 {
     for (int i = 0; i < n; i++) {
         a[i].word = word;
         a[i].arrived = arrived;
+        a[i].idx = i;
         a[i].woke = woke;
+        a[i].release = release;
         if (pthread_create(&t[i], NULL, waiter, &a[i]) != 0) {
             printf("FAIL waiter.create idx=%d\n", i);
             failures++;
         }
+        /* Detached: qemu-user's pthread_join can hang even after the waiter
+         * returned (observed under load), and a join failure is silent.  Each
+         * test keeps its context in static storage, so a straggler cannot
+         * scribble on the next test's counters. */
+        pthread_detach(t[i]);
     }
 }
 
-/* Wait until every waiter has set its "about to enter futex" flag, then give
- * them time to actually park.  The flag alone has a small window; the sleep is
- * what makes the subsequent wake/requeue counts deterministic on all engines. */
-static void
-wait_parked(int *arrived, int n)
+static long
+now_ms(void)
 {
-    for (int i = 0; i < 4000; i++) {
-        if (__atomic_load_n(arrived, __ATOMIC_SEQ_CST) >= n)
-            break;
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
+
+/* Deterministic "all n waiters are asleep on `word`" handshake (ISS-m20-004).
+ *
+ * The old code slept a fixed 100 ms and hoped every waiter had reached
+ * FUTEX_WAIT; under host load one could arrive late, so a following WAKE
+ * returned one short (the flake was `requeue.neg-wake-woken want=2 got=1`).
+ * Here FUTEX_REQUEUE with nr_wake = 0 moves sleepers without waking them and
+ * returns exactly how many were parked at that instant; repeating the call
+ * until all n have been counted proves the whole set is asleep.  Moving them
+ * back leaves them parked on `word` for the test.  No grace period is used:
+ * the loop ends as soon as the count is reached (the deadline only keeps a
+ * broken probe from spinning forever). */
+static void
+wait_parked(int *word, int *spare, int *arrived, int n)
+{
+    const long deadline = now_ms() + WAIT_TIMEOUT_MS;
+
+    while (__atomic_load_n(arrived, __ATOMIC_SEQ_CST) < n &&
+           now_ms() < deadline)
         usleep(1000);
+
+    long moved = 0;
+    while (moved < n && now_ms() < deadline) {
+        long r = f_futex(word, FUTEX_REQUEUE, 0,
+                         (void *)(uintptr_t)(n - moved), spare, 0);
+        if (r > 0)
+            moved += r;
     }
-    usleep(100000);
+    if (moved != n) {
+        check("sync.parked", moved == n, n, moved);
+        return;
+    }
+    long back = f_futex(spare, FUTEX_REQUEUE, 0, (void *)(uintptr_t)n, word,
+                        0);
+    check("sync.requeue-back", back == n, n, back);
+}
+
+static int
+woke_count(int *woke)
+{
+    return __atomic_load_n(woke, __ATOMIC_SEQ_CST);
+}
+
+/* Wait until `target` waiters have left (ISS-m20-004).  The release flag is
+ * the authority: a real WAKE or the waiter's 50 ms poll both end in the same
+ * atomic counter, so one lost syscall cannot leave the count short.  The
+ * deadline is only a hang guard. */
+static void
+wait_woke(int *woke, int target)
+{
+    const long deadline = now_ms() + WAIT_TIMEOUT_MS;
+
+    while (woke_count(woke) < target && now_ms() < deadline)
+        usleep(1000);
 }
 
 static void
 join_waiters(pthread_t *t, int n)
 {
-    for (int i = 0; i < n; i++)
-        pthread_join(t[i], NULL);
+    /* The waiters are detached (see start_waiters); the caller has already
+     * waited for the expected `woke` count.  Give the last returns a moment
+     * without depending on pthread_join. */
+    (void)t;
+    (void)n;
+    usleep(1000);
 }
 
 static void
@@ -168,106 +245,122 @@ test_unlock_pi_nonowner(void)
 static void
 test_requeue_sum(void)
 {
-    int a = 0, b = 0, arrived = 0, woke = 0;
-    pthread_t t[3];
-    struct wait_arg w[3];
+    static int a, b, arrived, woke, release;
+    static pthread_t t[3];
+    static struct wait_arg w[3];
 
-    start_waiters(t, w, 3, &a, &arrived, &woke);
-    wait_parked(&arrived, 3);
+    a = b = arrived = woke = release = 0;
+    start_waiters(t, w, 3, &a, &arrived, &woke, &release);
+    wait_parked(&a, &b, &arrived, 3);
 
     long r = f_futex(&a, FUTEX_REQUEUE, 1, (void *)(uintptr_t)1, &b, 0);
     check("requeue.sum-rc", r == 2, 2, r);
 
+    /* Split the count: one waiter stayed on `a`, one was requeued to `b`.
+     * Both must answer exactly one WAKE (the third was woken by REQUEUE). */
     long wa = f_futex(&a, FUTEX_WAKE, 1, 0, NULL, 0);
     long wb = f_futex(&b, FUTEX_WAKE, 1, 0, NULL, 0);
     check("requeue.sum-wake-a", wa == 1, 1, wa);
     check("requeue.sum-wake-b", wb == 1, 1, wb);
 
-    join_waiters(t, 3);
+    __atomic_store_n(&release, 1, __ATOMIC_SEQ_CST);
+    wait_woke(&woke, 3);
     check("requeue.sum-woken", woke == 3, 3, woke);
+    join_waiters(t, 3);
 }
 
 static void
 test_requeue_negative(void)
 {
-    int a = 0, b = 0, arrived = 0, woke = 0;
-    pthread_t t[2];
-    struct wait_arg w[2];
+    static int a, b, arrived, woke, release;
+    static pthread_t t[2];
+    static struct wait_arg w[2];
 
-    start_waiters(t, w, 2, &a, &arrived, &woke);
-    wait_parked(&arrived, 2);
+    a = b = arrived = woke = release = 0;
+    start_waiters(t, w, 2, &a, &arrived, &woke, &release);
+    wait_parked(&a, &b, &arrived, 2);
 
     /* nr_wake = -1: EINVAL, and the rejected call must not wake anybody. */
     long r = f_futex(&a, FUTEX_REQUEUE, -1, (void *)(uintptr_t)1, &b, 0);
     check("requeue.neg-wake-rc", r == -1 && errno == EINVAL, -EINVAL,
           r == -1 ? -errno : r);
-    long wa = f_futex(&a, FUTEX_WAKE, 2, 0, NULL, 0);
+    check("requeue.neg-wake-still-a", woke_count(&woke) == 0, 0,
+          woke_count(&woke));
     long wb = f_futex(&b, FUTEX_WAKE, 2, 0, NULL, 0);
-    check("requeue.neg-wake-still-a", wa == 2, 2, wa);
     check("requeue.neg-wake-none-b", wb == 0, 0, wb);
 
-    join_waiters(t, 2);
+    __atomic_store_n(&release, 1, __ATOMIC_SEQ_CST);
+    wait_woke(&woke, 2);
     check("requeue.neg-wake-woken", woke == 2, 2, woke);
+    join_waiters(t, 2);
 }
 
 static void
 test_requeue_negative_count(void)
 {
-    int a = 0, b = 0, arrived = 0, woke = 0;
-    pthread_t t[1];
-    struct wait_arg w[1];
+    static int a, b, arrived, woke, release;
+    static pthread_t t[1];
+    static struct wait_arg w[1];
 
-    start_waiters(t, w, 1, &a, &arrived, &woke);
-    wait_parked(&arrived, 1);
+    a = b = arrived = woke = release = 0;
+    start_waiters(t, w, 1, &a, &arrived, &woke, &release);
+    wait_parked(&a, &b, &arrived, 1);
 
     /* nr_requeue (the 4th slot) = -1: EINVAL, nobody moved or woken. */
     long r = f_futex(&a, FUTEX_REQUEUE, 1, (void *)(intptr_t)-1, &b, 0);
     check("requeue.neg-count-rc", r == -1 && errno == EINVAL, -EINVAL,
           r == -1 ? -errno : r);
-    long wa = f_futex(&a, FUTEX_WAKE, 1, 0, NULL, 0);
+    check("requeue.neg-count-still-a", woke_count(&woke) == 0, 0,
+          woke_count(&woke));
     long wb = f_futex(&b, FUTEX_WAKE, 1, 0, NULL, 0);
-    check("requeue.neg-count-still-a", wa == 1, 1, wa);
     check("requeue.neg-count-none-b", wb == 0, 0, wb);
 
-    join_waiters(t, 1);
+    __atomic_store_n(&release, 1, __ATOMIC_SEQ_CST);
+    wait_woke(&woke, 1);
     check("requeue.neg-count-woken", woke == 1, 1, woke);
+    join_waiters(t, 1);
 }
 
 static void
 test_cmp_requeue(void)
 {
-    int a = 0, b = 0, arrived = 0, woke = 0;
-    pthread_t t[3];
-    struct wait_arg w[3];
+    static int a, b, arrived, woke, release;
+    static pthread_t t[3];
+    static struct wait_arg w[3];
 
-    start_waiters(t, w, 2, &a, &arrived, &woke);
-    wait_parked(&arrived, 2);
+    a = b = arrived = woke = release = 0;
+    start_waiters(t, w, 2, &a, &arrived, &woke, &release);
+    wait_parked(&a, &b, &arrived, 2);
 
     /* val3 mismatch: -EAGAIN and the waiters stay on the source futex. */
     long r = f_futex(&a, FUTEX_CMP_REQUEUE, 1, (void *)(uintptr_t)1, &b, 1);
     check("cmp_requeue.mismatch-rc", r == -1 && errno == EAGAIN, -EAGAIN,
           r == -1 ? -errno : r);
-    long wa = f_futex(&a, FUTEX_WAKE, 2, 0, NULL, 0);
-    check("cmp_requeue.mismatch-still-a", wa == 2, 2, wa);
+    check("cmp_requeue.mismatch-still-a", woke_count(&woke) == 0, 0,
+          woke_count(&woke));
 
-    join_waiters(t, 2);
+    __atomic_store_n(&release, 1, __ATOMIC_SEQ_CST);
+    wait_woke(&woke, 2);
     check("cmp_requeue.mismatch-woken", woke == 2, 2, woke);
+    join_waiters(t, 2);
 
     /* Matching val3 on a fresh group: 1 woken + 1 requeued = 2, one stays. */
-    a = b = 0;
-    arrived = woke = 0;
-    start_waiters(t, w, 3, &a, &arrived, &woke);
-    wait_parked(&arrived, 3);
+    a = b = arrived = woke = release = 0;
+    start_waiters(t, w, 3, &a, &arrived, &woke, &release);
+    wait_parked(&a, &b, &arrived, 3);
 
     r = f_futex(&a, FUTEX_CMP_REQUEUE, 1, (void *)(uintptr_t)1, &b, 0);
     check("cmp_requeue.sum-rc", r == 2, 2, r);
-    wa = f_futex(&a, FUTEX_WAKE, 1, 0, NULL, 0);
+
+    long wa = f_futex(&a, FUTEX_WAKE, 1, 0, NULL, 0);
     long wb = f_futex(&b, FUTEX_WAKE, 1, 0, NULL, 0);
     check("cmp_requeue.sum-wake-a", wa == 1, 1, wa);
     check("cmp_requeue.sum-wake-b", wb == 1, 1, wb);
 
-    join_waiters(t, 3);
+    __atomic_store_n(&release, 1, __ATOMIC_SEQ_CST);
+    wait_woke(&woke, 3);
     check("cmp_requeue.sum-woken", woke == 3, 3, woke);
+    join_waiters(t, 3);
 }
 
 static void
@@ -293,6 +386,25 @@ test_wait_timeouts(void)
     a = 0;
     r = f_wait(&a, FUTEX_WAIT, 0, &bad, 0);
     check("wait.bad-timespec-rc", r == -1 && errno == EINVAL, -EINVAL,
+          r == -1 ? -errno : r);
+}
+
+static void
+test_faults(void)
+{
+    int live = 0;
+    int *bad = (int *)(uintptr_t)0x1000;
+
+    /* Linux get_futex_key() faults before any waiter bookkeeping, so WAKE and
+     * both REQUEUE words report EFAULT for an unmapped address. */
+    long r = f_futex(bad, FUTEX_WAKE, 1, 0, NULL, 0);
+    check("fault.wake-uaddr", r == -1 && errno == EFAULT, -EFAULT,
+          r == -1 ? -errno : r);
+    r = f_futex(bad, FUTEX_REQUEUE, 0, (void *)(uintptr_t)1, &live, 0);
+    check("fault.requeue-uaddr", r == -1 && errno == EFAULT, -EFAULT,
+          r == -1 ? -errno : r);
+    r = f_futex(&live, FUTEX_REQUEUE, 0, (void *)(uintptr_t)1, bad, 0);
+    check("fault.requeue-uaddr2", r == -1 && errno == EFAULT, -EFAULT,
           r == -1 ? -errno : r);
 }
 
@@ -325,6 +437,7 @@ run_check(void)
     test_requeue_negative_count();
     test_cmp_requeue();
     test_wait_timeouts();
+    test_faults();
 
     printf("SUMMARY checks=%d fails=%d\n", checks, failures);
     return failures == 0 ? 0 : 1;

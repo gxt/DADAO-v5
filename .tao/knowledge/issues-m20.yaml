@@ -1176,3 +1176,30 @@
   closed_in: null
   resolved_by: null
   title: 【P2】gem5 FS 无 boot info 交接：`FsWorkload::initState` 只写 BootROM + 内核镜像，`src/arch/dadao` 无任何 `boot_info` 写入（0 命中），Linux 期望的寄存器/hart id/启动参数无人设置。PA flat 镜像绕过 ELF 装载后，K0 固件跑到 smon 的 boot info 校验并以 semihosting 退出 `GEM5_EXIT_CODE=193`（0xC1）、console 0 B。qemu 对应实现在 `hw/dadao/dadao-machine.c:904 dadao_k0_write_boot_info` 写 PA `0x10000` 的 0x60 B（`contract-linux-boot §4`）。建议落点：`fs_workload.cc::initState` 写该 0x60 B + `fs.py` 参数，量级 ~60 行。
+- id: ISS-m20-160
+  scope:
+  - qemu
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P2】qemu-user futex `REQUEUE`/`WAKE` 计数不一致与丢唤醒（约 1%，可致探针 0% CPU 挂死）。证据（m20-testcases-035
+    复核）：① 未插桩顺序跑 qemu 300 次 3 失败（`requeue.sum-woken want=3 got=2` ×2、`sync.requeue-back want=3 got=2`
+    ×1，均 rc=1），宿主同批 0/300；② 插桩（时间戳+每线程计数）：`sync.requeue-back got=2` 的出站 `REQUEUE a→spare` 计满
+    3、回程 `spare→a` 只回 2，且该窗口内无任何 waiter 回到用户态（无 `wait-ret`/`woke` 记录）⇒ 非探针把线程挪走；③
+    `sum-woken got=2` 的 3 条 `TRACE woke` 同一时刻打出、主流程 `wait_woke` 5001 ms 后仍读到 2 ⇒ 有 guest 线程在
+    50 ms 轮询超时下仍停 ≥5 s（丢唤醒/超时未生效）；④ 另观测到 2 个 qemu 进程 0% CPU 挂死（4 h29 m / 2 h05 m）。复现：仓库根
+    `.dadao/cross-toolchain/bin/qemu-dadao -R 4G <futex 运行期证据目录>/probe.elf check` 连跑；宿主 `./probe-host` 对照
+    0/300。处置：定位 qemu-user futex requeue/wake 实现（计数与唤醒投递），修复后 300 次应 0 失败。'
+- id: ISS-m20-161
+  scope:
+  - testcases
+  - infra
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】futex 证据脚本 `run.sh` 的注入阶段复用 `runN` tag，覆盖默认阶段的 driver 日志 ⇒ 默认段一旦失败，现场被后续注入
+    阶段覆盖、无从定位（m20-testcases-035 复核实测：默认段 `ISS-m20-004 runtime` 红一次，run2 现场即被覆盖）。处置：注入阶段用
+    独立 phase 目录（如 `futex-inj/runN`）保留默认段日志；预估 10 min。'

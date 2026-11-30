@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/wuming_latency.hh b/src/arch/dadao/wuming_latency.hh
 new file mode 100644
-index 0000000..f37dcfc
+index 0000000..278d744
 --- /dev/null
 +++ b/src/arch/dadao/wuming_latency.hh
 @@ -0,0 +1,312 @@
@@ -277,10 +277,10 @@ index 0000000..f37dcfc
 + *  0 <= N <= 4095, longest 4096 cycles).  ``spec/SimRISC-12 §2`` /
 + *  ``.tao/contracts/contract-isa §13.1`` fix the figure (m19-spec-001); the
 + *  high 6 bits are SBZ and B6 already rejected them as ILLI, so the mask here
-+ *  only keeps a malformed hint from widening the figure.  The generated row
-+ *  still carries the pre-m19 one-cycle event figure; this function is the
-+ *  single place where the contract's ``1 + N`` supersedes it (the cycle-model
-+ *  doc has not been re-synced yet, so the generated table is left alone). */
++ *  only keeps a malformed hint from widening the figure.  The generated row is
++ *  the contract's dynamic ``N`` row (``cycles = -1``, ``dynamic = "N"``; the
++ *  table marks it as computed here), so this function is the single place
++ *  where the contract's ``1 + N`` figure is produced. */
 +inline unsigned
 +swymCycles(const CycleRow &row, uint64_t immu18)
 +{

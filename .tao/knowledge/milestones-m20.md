@@ -35,12 +35,12 @@
 | --- | --- | --- | --- |
 | m20-infra-014 | 2026-11-30 22:32 | 4–8 h | 全型号 inst/arch 扫描（时间账 + 缺口清单，只测量） |
 | m20-infra-013 | 2026-11-30 22:14 | 0.5–1 天 | 节点就绪与二进制等价性验证（同步 master + md5 + 三例冒烟；L3 扇出前置） |
-| m20-testcases-035 | 2026-11-30 17:42 | 3–4 h | issue 收口尾批（5 实现 + 4 soak 指引） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-035 | 2026-11-30 23:10 | issue 收口尾批（RA 统一 ra63 / swym 注释订正 / gem5 futex EFAULT / k0 probe stderr） |
 | m20-linux-006 | 2026-11-30 21:52 | `/dev/mem` mmap 卡死定位：R1 窄原子零扩展 + R2 trap 入口帧（只定位） |
 | m20-gem5-010 | 2026-11-30 21:18 | gem5 FS 启动 Linux 探针（GO 有条件：3 处 host 侧缺口 + semihosting PA 偏离契约） |
 | m20-infra-011 | 2026-11-30 21:10 | 完整 initramfs（/proc /sys /dev /tmp + 交互集）+ K6 门控；ISS-left-028 关闭 |

@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAORegisterInfo.cpp b/llvm/lib/Target/DADAO/DADAORegisterInfo.cpp
 new file mode 100644
-index 000000000..39d95632c
+index 000000000..cd5996f27
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAORegisterInfo.cpp
-@@ -0,0 +1,273 @@
+@@ -0,0 +1,285 @@
 +//===-- DADAORegisterInfo.cpp - DADAO Register Information -------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -26,6 +26,8 @@ index 000000000..39d95632c
 +#include "llvm/Support/ErrorHandling.h"
 +#include "llvm/Support/MathExtras.h"
 +
++#include <cassert>
++
 +// Register enum (DADAO::rd0, DADAO::rb1, ...) comes from DADAOInstrInfo.h's
 +// GET_REGINFO_ENUM.  The instruction opcode enum used by eliminateFrameIndex
 +// (DADAO::add_si_rb, DADAO::rb2rb, ...) needs GET_INSTRINFO_ENUM here.
@@ -41,7 +43,17 @@ index 000000000..39d95632c
 +using namespace llvm;
 +
 +DADAORegisterInfo::DADAORegisterInfo()
-+    : DADAOGenRegisterInfo(DADAO::RBSP /* RA = SP */) {}
++    : DADAOGenRegisterInfo(DADAO::ra63 /* RA = RegRAS top (DWARF 255) */) {
++  // The return-address register has exactly one meaning across CodeGen and MC.
++  // DADAOMCTargetDesc.cpp initialises the MCRegisterInfo with DADAO::ra63 (the
++  // top of the RegRAS hardware stack, DWARF 255), not rb1 (the stack pointer),
++  // so CodeGen must not disagree: getRARegister() would otherwise name a
++  // register that is never an RA (ISS-425).
++  assert(getRARegister() == DADAO::ra63 &&
++         "RA register must be ra63 (DWARF 255)");
++  assert(getRARegister() != DADAO::rb1 &&
++         "RA register must not alias the stack pointer rb1");
++}
 +
 +const MCPhysReg *
 +DADAORegisterInfo::getCalleeSavedRegs(const MachineFunction * /*MF*/) const {
