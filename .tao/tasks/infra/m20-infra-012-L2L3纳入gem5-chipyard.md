@@ -22,7 +22,11 @@
 1. **实测先行**：对 8 轴（qemu-user、qemu-system、gem5-SE{atomic,timing}、gem5-FS{atomic,timing}、chipyard{Tiny,Vast}）各抽 3–5 例测单例墙钟，corpus 覆盖 inst（1 册）/arch（1–2 例）/lit（1–2 条）/linux（1 个 K 门控）；产出单例成本表并按 4 路（qemu + gem5-SE + gem5-FS + chipyard）给每路配额。
 2. **抽样框架（仅 L2）**：seed 落盘、抽中 id 全打印、给定 seed 可复现；超长例排除名单由实测派生（写明阈值+依据），禁手写豁免。
 3. **L2**：4 路全上（qemu + gem5-SE + gem5-FS + chipyard，用例按 seed 抽）；预算不够优先压每路条数、不减路数；gem5 `atomic/timing`、chipyard Tiny/Vast 是路内轮转轴；总量 ≤5 min（48 并发），跑完自报墙钟，超 5 min rc≠0。
-4. **L3 硬覆盖（优先于 30 min）**：`tests/inst` 全量（509 镜像）与 `tests/arch` 全量（45 例）**必须在每个适用平台/型号上跑完**（qemu-user、qemu-system、gem5-SE{atomic,timing}、gem5-FS{atomic,timing}、chipyard{Tiny,Vast}）；适用矩阵现场派生并写清（不适用组合逐格列理由，不得静默少跑）；**L3 不抽样**；30 min 是目标不是裁剪依据，超时优先加并发/加节点/优化分片，仅「结构不可行」组合可排除且显式登记。
+4. **L3 覆盖口径（用户 2026-11-30 终裁）**：
+   - **QEMU 全量**：`tests/inst`（509 镜像）与 `tests/arch`（45 例）在 qemu-user / qemu-system 上跑全量；
+   - **gem5 / chipyard 不做全量**：gem5-SE{atomic,timing}、gem5-FS{atomic,timing}、chipyard{Tiny,Vast} **每个型号按 seed 随机抽一部分**（配额按 S1 实测成本表定，缺省每型号 inst 20 例、arch 8 例；不得为 0）；
+   - 抽中的 id 全打印、seed 落盘、给定 seed 可复现；QEMU 侧**不抽样**；
+   - 适用矩阵现场派生并写清（不适用组合逐格列理由，不得静默少跑）；30 min 是目标，覆盖与墙钟冲突时先保证上述口径、再靠加并发/加节点压时间。
 5. **L3 全平台成员**：并集（L2 全部 + `check-lit-full` + `test-m6` + gem5 SE/FS、chipyard + arch `--level all`）；`check-arch` 改真全量（或 L3 直跑 `run_arch --level all`），不留 echo-only 壳。
 6. **覆盖矩阵产物**：平台 × 型号 × corpus（适用/不适用+理由、例数），报告逐格打印实际跑例数。
 7. **负载均衡**：加权 LPT（成员/用例按实测耗时从大到小派给当前负载率最低节点，权重 = 3/4 核数）；支持用例级分片（不能只按成员分片）；报告打印每台实际例数与墙钟，证明「最慢/最快 ≤ 20%」否则 FAIL；节点失联/缺产物 ⇒ rc≠0（fail-closed，不许静默少跑）。
