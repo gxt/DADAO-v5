@@ -56,9 +56,44 @@
 
 **判决**：全部 finding 已修或已记录；routed 证据已补采，100 MHz 未达已在「遗留问题」明示；交 reviewer 独立复核。
 
+### 第 1 轮 reviewer 验收
+
+**重跑记录**（2026-11-30，仓库根执行运行期证据目录内的 `run.sh` + 参数，均为 reviewer 亲自跑、退出码现取）
+
+- `self` ⇒ 两条 self-test `PASS`，rc=0
+- `static` ⇒ `STATIC family latency constant is 3 FAIL`（其余 9 条 PASS），**rc=1**
+- `cyc` ⇒ `check_cycles(fpcvt): 0 FAIL`，rc=0（转换/取整/scaleB=5、比较/最小最大=1、classify=2）
+- `func` ⇒ `check_fpcvt: 31856 PASS, 0 FAIL`，rc=0；oracle 记 `sim_md5=b8da4eb9…` ≠ 现 sim `0feaa987…` ⇒ 非同源自比
+- `regress` ⇒ arith 11237 PASS / fma 630 PASS / arith cycles 0 FAIL（add·sub·mul 7、fma 10、div 28·57），rc=0
+- `report`+`check` ⇒ 两档 `vivado.EXIT=0`、`FLOW_OK=yes PASS`；`criterion 100MHz WNS >= 0 actual=-20.965 rc=1`、`50MHz > 0 actual=-13.435 rc=1`，`RESULT FAIL (2)` rc=1（真实测量缺口，非链路断）
+- **独立注入**（reviewer 自改 `val Stall 4→3`，不走 inject.sh）：rebuild ⇒ `check_cycles: 22 FAIL` rc=1；`cp`+md5（`29730b0f…` 回原值）+`touch`+rebuild ⇒ sim md5 `0feaa987…` 复原、`0 FAIL` rc=0
+- 单元延迟独立重算（10−routed worst slack）：`WumingFPConvert` 7.995→**8.00**（010 为 15.10）、`WumingFpMisc` 7.774→**8.16**（18.49）、`FpScale fo` 8.159→8.16；比较/最小最大/classify 与 010 同值；`unit_report.py` 重跑逐行一致
+- post-synth 原报告核对：50 −6.129/−77450.641/LUT 104453/FF 37636、100 −16.129/−401479.344/104457/37636；100 worst `qBeat_7→rf/ra_0[56]` 25.984 ns/49 级/`CARRY4=5 DSP48E1=4` ⇒ 与完成区逐数一致
+- routed 原报告核对：50 −13.435/−303499.969/LUT 96172/FF 37486、100 −20.965/−762622.438/97647/37494；worst `qBeat_5→rf/ra_28[59]` 30.751 ns/51 级、链上 `core/alu/io_lo12__5..8` = 4×DSP48E1（整数乘写回）；两档 top-100 起点全 `qHead/qBeat`、终点全 `rf`、无转换族单元 ⇒ 锥转移成立
+- 私有树 `check-patch-tree` ⇒ `12 patch set(s), 467 patches OK` rc=0；`--source-state` ⇒ `chipyard: OK … clean=True expected=1` rc=0（注入还原后复跑同绿）
+- server207/server208 无 vivado 孤儿进程、本任务节点临时目录已清空；`git status --porcelain -uall` 前后两次快照均空且逐行相同
+
+**约束核验**：独立 worktree ✓ 未提交 ✓ 共享树只读 ✓ `spec/`/`.tao/contracts/` 与 merge-base 零 diff ✓ 版本文件未动 ✓ 未接板 ✓ 完成区无 `.work/**` 字面路径 ✓ MCP 已除（全仓仅注释/文档提及）✓ changelog 有 012 条目且数字与实测一致 ✓
+
+**010/012 合并处置建议**：010 已入 master（`afdc62356`）、012 已入（`7641d13ff`，注「reviewer 待定」），两侧 `WumingCore`/`WumingFP` 补丁逐字节相同 ⇒ **保留 012 的 4 级切段 + 010 的 harness/`tools/chipyard/fpcvt` + m20-004 地址图**，010 的 2 拍 MCP 记为被取代。
+
+**判决：Needs Revision**
+
+1. 失败命令：`run.sh static` rc=1 —— 根因是运行期证据目录内 `run.sh` 的 static 第 1 条写死 `grep -q 'val Stall = 3'`，交付 RTL 为 `val Stall = 4`（该断言只在「少一级」注入态为真，方向反了；3 级改 4 级时未同步）。改法：该行改 `val Stall = 4`（或现场对账 `cycles_design.json` 的 5），并同步头注释「3-stage」与 `inject.sh` 头注释「3 -> 2」；预期 `run.sh static` 10/10 PASS、rc=0。
+2. **阻断（交 architect，不属 engineer 返工面）**：master `7641d13ff` 合并本分支时在 `tools/chipyard/fpcvt/check_cycles.py`（1 处）与 `tools/chipyard/fpcvt/cycles_design.json`（3 处）留下未解决冲突标记 `<<<<<<< HEAD`，master 上该工具 SyntaxError、JSON 非法。建议以本分支版为准（N1/N2=256/512、design 全 5）清标记后复跑 `run.sh cyc`。
+3. 其余验收面本轮全部独立复现；routed 证据已补齐且与原报告逐数一致，100 MHz 未达按验收第 4 条「否则给剩余路径与缺口」已交付缺口（20.965 ns）与剩余锥，不另判红。
+
+### 第 2 轮 engineer 返工（reviewer Needs Revision）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| `run.sh static` 第 1 条写死 `val Stall = 3`（交付 RTL 是 `val Stall = 4`，方向相反） | ✅已修 | `run.sh` 改为 `grep -q 'val Stall = 4'`；头注释 `3-stage`→`4-stage`；`inject.sh` 头注释 `3 -> 2`→`4 -> 3`（实现未动） | `run.sh static` **10/10 PASS rc=0**；`run.sh cyc` **0 FAIL rc=0**；`run.sh check` 仅 100/50 MHz WNS 两条 rc=1（两档 `EXIT=0`+`FLOW_OK` PASS），如实 |
+| 合并冲突标记（master `7e31d509d` 已以分支版清理） | — | 非本任务改动；复核确认 `check_cycles.py`/`cycles_design.json` 可解析、静态检查绿 | 记录备查 |
+
+
 ## 待裁定
 
-- **010 的基线位置**：分派说明称 master 含 010，实际本分支 master 只有 011 合入、`m19-chipyard-010` 分支仍未合。本分支把 010 的 `sFpCvt`、`WumingFPTimingHarness`、`tools/chipyard/fpcvt`、changelog/series 作为前置基线一并纳入（010 任务书未带），再改为 4 级流水。**012 已取代 010 的 MCP 实现**，请主会话定 010/012 的合并顺序（建议只合 012，010 记为被取代/作废）。
+- **010/012 合并处置**：复核已确认 010 入 master（`afdc62356`）、012 入 master（`7641d13ff`），两侧 `WumingCore`/`WumingFP` 补丁逐字节相同 ⇒ 保留 012 的 4 级切段 + 010 的 `WumingFPTimingHarness`/`tools/chipyard/fpcvt` + m20-004 地址图；010 的 2 拍 MCP 记为被取代。本分支原先把 010 作为前置一并纳入（010 任务书未随分支），保留备查。
 - `WumingFPUnitHarness`（M12 单元台，不入 SoC、不在 L1/L2）仍按组合语义在固定 2 拍采样；本任务未改它。若后续要跑该台，转换/取整/scaleB 的 op 需等 `WumingFpCvtPipe.Stall` 拍。
 
 ## 完成区
