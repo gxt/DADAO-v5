@@ -460,8 +460,7 @@ def emit_group(plan: dict, group: str, out_dir: Path) -> Path:
 
 
 LDS = {
-    # QEMU/gem5 的 Vast 内核装入 PA 0x10_0000（machine_profile.entry），
-    # chipyard RTL 的 +loadmem 固定 appEntry 0xffff_ff01_0100。
+    # QEMU/gem5 的 Vast 内核 flat bin 装入 PA 0x10_0000（machine_profile.entry）。
     "vast-qemu": """ENTRY(_start)
 PHDRS { image PT_LOAD FLAGS(7); }
 SECTIONS {
@@ -470,11 +469,14 @@ SECTIONS {
   /DISCARD/ : { *(.note.GNU-stack) *(.comment) }
 }
 """,
+    # chipyard RTL 的 +loadmem 按运行模式窗口装载：H 态入口 = hmon SRAM
+    # base+0x2000（spec/Kaiwu §1.1；代码窗口 40 KiB 到 base+0xC000）。
     "vast-rtl": """ENTRY(_start)
 PHDRS { image PT_LOAD FLAGS(7); }
 SECTIONS {
-  . = 0xffffff010100;
+  . = 0x0fff00002000;
   .text : { *(.text*) } : image
+  ASSERT(SIZEOF(.text) <= 0xA000, "vast-rtl: 代码越过 40 KiB 窗口")
   /DISCARD/ : { *(.note.GNU-stack) *(.comment) }
 }
 """,

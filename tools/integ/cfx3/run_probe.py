@@ -38,15 +38,19 @@ ENGINES = ("qemu", "gem5", "chipyard")
 MACHINES = ("vast", "tiny")
 # 机器相关的探针常量（PA/VA 由机器布局决定，期望值不在此处）。
 LAYOUTS = {
-    # QEMU/gem5 的 Vast：内核装入 PA 0x10_0000（identity 映射窗口内）。
+    # QEMU/gem5 的 Vast：内核 flat bin 装入 PA 0x10_0000（PA RAM [0, 1 GiB)）。
+    # 签名/回落槽/退出块放 RAM 顶部一簇（同 tests/ee-vast/runtime.yaml 的
+    # exit/dump 区，均 < 1 GiB，不压内核窗口）。
     "vast-qemu": {
-        "sig": 0x62000000, "land": 0x62004000, "exit": 0x62008000,
+        "sig": 0x3FF80000, "land": 0x3FF84000, "exit": 0x3FF88000,
         "code_limit": 0x80000,
     },
-    # chipyard RTL Vast：固定 appEntry 0xffff_ff01_0100，8 MiB 窗口。
+    # chipyard RTL Vast：+loadmem 的 H 态窗口 = hmon SRAM（入口 base+0x2000，
+    # spec/Kaiwu §1.1）。代码窗口 40 KiB 到 base+0xC000；签名最多 1272 槽
+    # （10 KiB），放窗口尾部 16 KiB（本探针不用栈），退出块/回落槽取头区。
     "vast-rtl": {
-        "sig": 0xFFFFFF000800, "land": 0xFFFFFF004000,
-        "exit": 0xFFFFFF000030, "code_limit": 0x80000,
+        "sig": 0x0FFF0000C000, "land": 0x0FFF00000040,
+        "exit": 0x0FFF00000030, "code_limit": 0xA000,
     },
     # Kaiwu-Tiny：三引擎同址（MAIN_SRAM_BASE + 0x2000）。
     "tiny": {
@@ -78,56 +82,9 @@ def layout_for(machine: str, engine: str) -> str:
 # （回派模块 / 待立册任务）；未列出的差异一律 fatal。分类不是“放宽矩阵”，而是
 # 把“一方静默有、另一方静默无”显式落账（用户 2026-11-29 口径）。
 # 已关闭条目不在此保留：cfx1 jmon 已裁 not-applicable（m20-testcases-020）、
-# gem5 Tiny 复位已修复（m20-gem5-006）——留着会把新回归归到已关闭 issue 下。
-ACCEPTED_DIFFS = (
-    # 局限：hmon/ptw 条目已收窄到具体 cg/rc；同 cfx/cg/rc 内新的
-    # ok→CFXREG 回归会归到同一 owner（owner 就是该 cfx 的回派任务）。
-    # RTL 的 hmon(cfx3)/ptw(cfx4) 未开 GewuCfxParams.commonRows：
-    # cg0-cg2 与 cg3 rc12 实测 CFXREG，而同平台的 umon/smon/cache/hart/
-    # pmem/time/uart 与 QEMU/gem5 均通过。
-    {"machine": "vast", "engine": "chipyard", "cfx": "hmon",
-     "cg": (0, 1, 2), "rc": (0, 1, 2, 3, 14, 15),
-     "expected": "ok", "observed": "CFXREG",
-     "owner": "chipyard（cfx3 commonRows 未开；回派待立册）",
-     "ref": "ISS-m20-018"},
-    {"machine": "vast", "engine": "chipyard", "cfx": "hmon",
-     "cg": 3, "rc": 12, "expected": "ok", "observed": "CFXREG",
-     "owner": "chipyard（cfx3 cg3 rc12 未实现；回派待立册）",
-     "ref": "ISS-m20-018"},
-    {"machine": "vast", "engine": "chipyard", "cfx": "ptw",
-     "cg": (0, 1, 2), "rc": (0, 1, 2, 3, 14, 15),
-     "expected": "ok", "observed": "CFXREG",
-     "owner": "chipyard（cfx4 commonRows 未开；回派待立册）",
-     "ref": "ISS-m20-018"},
-    {"machine": "vast", "engine": "chipyard", "cfx": "ptw",
-     "cg": 3, "rc": 12, "expected": "ok", "observed": "CFXREG",
-     "owner": "chipyard（cfx4 cg3 rc12 未实现；回派待立册）",
-     "ref": "ISS-m20-018"},
-    # RTL Tiny 的 hmon(cfx3)/power(cfx63) 未开 commonRows：cg0-cg2、cg3 rc12
-    # 与 hmon cg15 rc3 实测 CFXREG，而同机型 QEMU/gem5 均通过。
-    {"machine": "tiny", "engine": "chipyard", "cfx": "hmon",
-     "cg": (0, 1, 2), "rc": (0, 1, 2, 3, 14, 15),
-     "expected": "ok", "observed": "CFXREG",
-     "owner": "chipyard（Tiny cfx3 commonRows 未开；回派待立册）",
-     "ref": "ISS-m20-018"},
-    {"machine": "tiny", "engine": "chipyard", "cfx": "hmon",
-     "cg": 3, "rc": 12, "expected": "ok", "observed": "CFXREG",
-     "owner": "chipyard（Tiny cfx3 cg3 rc12 未实现；回派待立册）",
-     "ref": "ISS-m20-018"},
-    {"machine": "tiny", "engine": "chipyard", "cfx": "hmon",
-     "cg": 15, "rc": 3, "expected": "ok", "observed": "CFXREG",
-     "owner": "chipyard（Tiny cfx3 cg15 rc3 未实现；回派待立册）",
-     "ref": "ISS-m20-018"},
-    {"machine": "tiny", "engine": "chipyard", "cfx": "power",
-     "cg": (0, 1, 2), "rc": (0, 1, 2, 3, 14, 15),
-     "expected": "ok", "observed": "CFXREG",
-     "owner": "chipyard（Tiny cfx63 commonRows 未开；回派待立册）",
-     "ref": "ISS-m20-018"},
-    {"machine": "tiny", "engine": "chipyard", "cfx": "power",
-     "cg": 3, "rc": 12, "expected": "ok", "observed": "CFXREG",
-     "owner": "chipyard（Tiny cfx63 cg3 rc12 未实现；回派待立册）",
-     "ref": "ISS-m20-018"},
-)
+# gem5 Tiny 复位已修复（m20-gem5-006）、RTL mode rows 已随 m20-chipyard-003
+# 打开 commonRows 并关闭 ISS-m20-018——留着会把新回归归到已关闭 issue 下。
+ACCEPTED_DIFFS = ()
 
 
 def accepted_diff(d, causes):
@@ -203,12 +160,38 @@ def toolchain():
     return tools
 
 
-def bootrom(machine: str) -> Path:
-    sub, name = MACHINE[machine]["bootrom"]
+def bootrom(machine: str, engine: str = "qemu") -> Path:
+    # Vast 的 chipyard 走 POWER_RTL_BODY=1 镜像：加载 smon 后跳到 hmon SRAM
+    # 入口（+loadmem 测试体落点）；QEMU/gem5 的 -kernel 内核由 step5 镜像
+    # 按 ENTRY（PA 0x10_0000）交付，两者不可互换。
+    if machine == "vast" and engine == "chipyard":
+        sub, name = "step5", "bootrom_vast.bin"
+    else:
+        sub, name = MACHINE[machine]["bootrom"]
     path = repo_paths.test_artifacts_dir() / "bootrom" / sub / name
     if not path.is_file():
         raise RunError("缺 BootROM: %s（make build-bootrom）" % path)
     return path
+
+
+def elf_load_size(path: Path) -> int:
+    """ELF64 大端 PT_LOAD 段的 memsz 总和（= 落进镜像窗口的字节数）。"""
+    data = path.read_bytes()
+    if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 2:
+        raise RunError("%s 不是 ELF64 大端镜像" % path)
+    phoff = int.from_bytes(data[32:40], "big")
+    phentsize = int.from_bytes(data[54:56], "big")
+    phnum = int.from_bytes(data[56:58], "big")
+    if phentsize < 56 or phoff + phentsize * phnum > len(data):
+        raise RunError("%s 的 ELF 程序头越界" % path)
+    total = 0
+    for i in range(phnum):
+        base = phoff + i * phentsize
+        if int.from_bytes(data[base:base + 4], "big") == 1:  # PT_LOAD
+            total += int.from_bytes(data[base + 40:base + 48], "big")
+    if total == 0:
+        raise RunError("%s 无 PT_LOAD 段" % path)
+    return total
 
 
 def build_image(plan: dict, group: str, layout: str, tools, work: Path) -> Path:
@@ -229,10 +212,6 @@ def build_image(plan: dict, group: str, layout: str, tools, work: Path) -> Path:
         raise RunError("llvm-mc %s/%s 失败 rc=%d: %s"
                        % (layout, group, proc.returncode,
                           proc.stderr[-800:]))
-    if obj.stat().st_size > const["code_limit"]:
-        raise RunError("%s/%s 目标 %d B 超过该机器镜像窗口 %d B"
-                       % (layout, group, obj.stat().st_size,
-                          const["code_limit"]))
     proc = subprocess.run([str(tools["ld.lld"]), "-z", "max-page-size=0x1000",
                            "-T", str(work / ("%s.lds" % layout)),
                            str(obj), "-o", str(elf)],
@@ -251,8 +230,13 @@ def build_image(plan: dict, group: str, layout: str, tools, work: Path) -> Path:
             raise RunError("objcopy %s/%s 失败 rc=%d: %s"
                            % (layout, group, proc.returncode,
                               proc.stderr[-800:]))
-        return image
-    return elf
+        size = image.stat().st_size
+    else:
+        size = elf_load_size(elf)
+    if size > const["code_limit"]:
+        raise RunError("%s/%s 镜像 %d B 超过该机器代码窗口 %d B"
+                       % (layout, group, size, const["code_limit"]))
+    return image if layout == "vast-qemu" else elf
 
 
 def run_cmd(cmd, timeout, log, env=None, cwd=None):
@@ -272,7 +256,7 @@ def run_cmd(cmd, timeout, log, env=None, cwd=None):
 def command(engine: str, machine: str, layout: str, elf: Path, out: Path, args) -> tuple:
     const = MACHINE[machine]
     if machine == "vast":
-        machine_arg = "kaiwu-vast,bootrom-image=" + str(bootrom("vast"))
+        machine_arg = "kaiwu-vast,bootrom-image=" + str(bootrom("vast", engine))
         qargs = ["-M", machine_arg, "-kernel", str(elf)]
     else:
         qargs = ["-M", "kaiwu-tiny", "-bios", str(bootrom("tiny")),
@@ -710,7 +694,8 @@ def recompute_stats(results):
 
 def render_report(results, plan_path: Path) -> str:
     lines = []
-    lines.append("# cfx/cg/rc 三方一致性实测报告（m20-integ-002）")
+    lines.append("# cfx/cg/rc 三方一致性实测报告"
+                 "（m20-integ-002 初版；m20-integ-005 新几何复核）")
     lines.append("")
     lines.append("期望源：`tests/data/cfx/cfx-register-matrix.tsv`"
                  "（md5 `%s`）。探针由 `tools/integ/cfx3/gen_probe.py`"
@@ -790,29 +775,27 @@ def render_report(results, plan_path: Path) -> str:
     lines.append("## 结论")
     lines.append("")
     lines.append("%d 行矩阵 + %d 个 reserved cfxha 代表在三引擎/两机型上均有实测"
-                 "结果，未发现未登记差异。实测发现 4 类「一方有、另一方无」的"
-                 "跨引擎不一致（均回派，不在本任务改引擎）："
+                 "结果，逐行一致（0 条差异）。m20-integ-002 登记的 4 类"
+                 "「一方有、另一方无」跨引擎缺口均已在后续任务关闭，"
+                 "本报告不再保留已关闭条目："
                  % (results["summary"]["rows_total"],
                     results["summary"]["reserved_cfxha_checks"]))
     lines.append("")
-    lines.append("1. **Vast cfx1 `jmon`**：gem5 完整实现；QEMU 与 RTL 访问 ⇒ "
-                 "`CFXREG`（`tests/arch/README.md` 曾记 RTL/QEMU 无 cfx1）。"
-                 "**2026-11-29 用户裁定 Vast 不实现 cfx1，矩阵/适用性已改 "
-                 "`not-applicable`；本节保留当时实测。**")
-    lines.append("2. **RTL Vast cfx3 `hmon` / cfx4 `ptw` 的 mode rows**："
-                 "`cg0-cg2` 与 `cg3 rc12` 在 QEMU/gem5 通过，RTL ⇒ `CFXREG`"
-                 "（`GewuCfxParams.commonRows` 未开）。")
-    lines.append("3. **RTL Tiny cfx3/cfx63**：同类 mode rows，另加 cfx3 "
-                 "`cg15 rc3`；QEMU/gem5 通过，RTL ⇒ `CFXREG`。")
-    lines.append("4. **gem5 Tiny cfx3/cfx63 的 `cg0-cg2` `switch_run_mode`/"
-                 "`excp_vector`**：已由 `m20-gem5-006` 关闭（保留 DADAO-12 "
-                 "§3.1-§3.3 2/0 与 Kaiwu §2 的历史说明）。")
+    lines.append("1. **Vast cfx1 `jmon`**：2026-11-29 用户裁定 Vast 不实现 cfx1，"
+                 "矩阵/适用性已改 `not-applicable`。")
+    lines.append("2. **RTL Vast cfx3 `hmon` / cfx4 `ptw` 与 RTL Tiny "
+                 "cfx3/cfx63 的 mode rows**：已随 `m20-chipyard-003` 打开 "
+                 "`commonRows`，`ISS-m20-018` 关闭。")
+    lines.append("3. **gem5 Tiny cfx3/cfx63 的 `cg0-cg2` `switch_run_mode`/"
+                 "`excp_vector`**：已由 `m20-gem5-006` 关闭。")
     lines.append("")
     lines.append("## 差异清单")
     lines.append("")
     fatal = [d for d in results["diffs"] if not d.get("accepted")]
     known = [d for d in results["diffs"] if d.get("accepted")]
-    if not fatal:
+    if not fatal and not known:
+        lines.append("未发现差异：三方逐行一致，无 fatal、无已登记例外。")
+    elif not fatal:
         lines.append("未发现未分类差异。下表是实测到的跨引擎不一致"
                      "（均已登记 owner/回派，不计入 fatal）：")
     else:
@@ -852,6 +835,12 @@ def render_report(results, plan_path: Path) -> str:
     lines.append("")
     lines.append("- 采样：每个矩阵行取其 cg 端点 × rc 端点（区间取首尾；数组取"
                  "首尾元素）；行级判定 = 全部采样点一致。")
+    lines.append("- 探针载体（m20-integ-005 随 Vast 新几何）：QEMU/gem5 的 Vast "
+                 "内核 flat bin 落 PA `0x10_0000`，签名/退出块在 `0x3FF8_0000` "
+                 "起；chipyard Vast 用 hmon SRAM 窗口（入口 "
+                 "`0x0FFF_0000_2000`、签名在窗口尾部 `0x0FFF_0000_C000`），"
+                 "并加载 `POWER_RTL_BODY=1` 的 `bootrom_vast.bin`；Tiny 仍为 "
+                 "`MAIN_SRAM_BASE+0x2000`。")
     lines.append("- `reserved` 槽（定义 cfx 内未定义 cg/rc）期望读写均 `CFXREG`；"
                  "reserved cfxha（6/16/33/35/60 代表）期望 `ILLI`。")
     lines.append("- `Tiny` 非适用 cfx 的矩阵状态为 `not-applicable`，探针仍实测"

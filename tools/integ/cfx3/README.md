@@ -52,5 +52,6 @@ python3 tools/integ/cfx3/run_probe.py --work-dir <运行期证据目录> \
 `run_probe.py` 退出码：0 = 无未分类差异；1 = 有未分类差异；2 = 用法/缺件/构建失败。
 已登记的跨引擎不一致（引擎实现缺口）在 `ACCEPTED_DIFFS` 中逐条带 owner/ref
 （回派任务或待立册），报告单列“已登记差异”，不静默放宽矩阵；已关闭的条目
-（如 cfx1 jmon 裁 `not-applicable`、gem5 Tiny 复位已修）不再保留，以免新回归
-被归到已关闭 issue 下。
+（cfx1 jmon 裁 `not-applicable`、gem5 Tiny 复位已修、RTL mode rows 已随
+`m20-chipyard-003` 打开 `commonRows`）不再保留，以免新回归被归到已关闭
+issue 下。`m20-integ-005` 复核后 `ACCEPTED_DIFFS` 为空，任何差异都 fatal。

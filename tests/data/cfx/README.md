@@ -14,8 +14,9 @@
 - `cfx-platform-applicability.tsv`：cfx 级平台适用性（Tiny / Vast / QEMU user），
   以及 reserved cfxha 段（6–14、16–31、33–34、35–60）。
 - 检查器：`tools/integ/check_cfx_coverage.py`（只读上表 + spec/契约，退出码 0/1）。
-- `three-way-report.md`：`m20-integ-002` 的 QEMU/gem5/RTL × Vast/Tiny 实测报告
-  （覆盖统计、差异 owner/回派清单、不可断言复位项的逐类依据）。
+- `three-way-report.md`：`m20-integ-002` 初版、`m20-integ-005` 随 Vast 新几何
+  复核的 QEMU/gem5/RTL × Vast/Tiny 实测报告（覆盖统计、差异清单、不可断言
+  复位项的逐类依据）。
 
 ## 矩阵列
 
