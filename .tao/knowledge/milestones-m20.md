@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-012 | 3–5 天 | L2/L3 纳入 gem5+chipyard；L3 扇出到 8 台、主控机 30 min 内出结果｜**等 013** |
 | m20-testcases-040 | 2–4 天 | llvm-test-suite（214 例）在 qemu-system + DADAO Linux 上分层跑通并对齐｜**等 039** |
 | m20-testcases-039 | 2–3 天 | libc-test（static/dynamic）+ ansibench + embench-iot 在 qemu-system + DADAO Linux 上跑通，逐例对齐 qemu-user 基线｜**等 infra-010/011** |
 | m20-linux-007 | 2–4 天 | `/dev/mem` + devmem mmap 落地（依赖 006 结论） |
@@ -32,6 +33,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-013 | 2026-11-30 22:14 | 0.5–1 天 | 节点就绪与二进制等价性验证（同步 master + md5 + 三例冒烟；L3 扇出前置） |
 | m20-testcases-035 | 2026-11-30 17:42 | 3–4 h | issue 收口尾批（5 实现 + 4 soak 指引） |
 
 ## 已验证
