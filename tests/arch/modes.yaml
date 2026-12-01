@@ -306,6 +306,16 @@ cases:
       hmon: "本 case 的断言面是 user→supv→user 的跨模式返回（cg15 rc0 = user、cg5 rc0–rc3 硬件捕获）；hypv 单源流程由 arch-hart-001 覆盖"
       smon: "supv 的单源进入-ack-返回由 arch-hart-002 覆盖；本 case 只补跨模式/双掩码/不重放"
 
+  # S3 `lr`→异步中断进入→`sc`（m20-testcases-026）：TIMER 在 user 产生、在
+  # lr→sc 之间进入 cfx_hart/supv 清保留标记；handler 只 ack + escape，sc 必败。
+  # 只定义 U 实例（进入-ack-返回流程与 003 同一承载，本件只挂 lr/sc 语义）。
+  arch-hart-004:
+    modes: [umon]
+    cfx_access: [hart]
+    reasons:
+      hmon: "`lr`/`sc` 的保留标记是 per-hart 用户态语义；hypv 的异步进入-返回流程由 arch-hart-001 覆盖，本件只补 user 下「中断进入清标记 ⇒ sc 必败」"
+      smon: "本件断言面是 user 被中断现场的返回点与目标单元初值；supv 的单源进入-返回由 arch-hart-002 覆盖"
+
   # cfx_pmem DMA 完成中断 + 同界多源（m16-testcases-014）。001 的槽序含
   # cfx_hart cg5/cg15 寄存器面与 escape 非法编码（ILLI 由当前模式 monitor 的
   # 处理程序记录，需要 hmon 的 h_fault）；S/U 的同一投递流程由 002 承担。

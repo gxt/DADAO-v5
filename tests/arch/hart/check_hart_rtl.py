@@ -37,12 +37,14 @@ import paths as _paths                     # noqa: E402
 import chipyard_libs                       # noqa: E402
 import check_cfx15 as oracle               # noqa: E402
 import check_cfx15_xcut as oracle_xcut     # noqa: E402
+import check_cfx15_lrsc as oracle_lrsc     # noqa: E402
 
 CASES = {"arch-hart-001": ("hmon",), "arch-hart-002": ("smon", "umon"),
-         "arch-hart-003": ("umon",)}
+         "arch-hart-003": ("umon",), "arch-hart-004": ("umon",)}
 # 每个 case 的载体与 oracle；未列出的走 cfx15.S / check_cfx15.py。
-SOURCES = {"arch-hart-003": _HERE.with_name("cfx15_xcut.S")}
-ORACLES = {"arch-hart-003": oracle_xcut}
+SOURCES = {"arch-hart-003": _HERE.with_name("cfx15_xcut.S"),
+           "arch-hart-004": _HERE.with_name("cfx15_lrsc.S")}
+ORACLES = {"arch-hart-003": oracle_xcut, "arch-hart-004": oracle_lrsc}
 MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}
 SRC = _HERE.with_name("cfx15.S")
 LDS = _HERE.with_name("cfx15.lds")

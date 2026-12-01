@@ -46,3 +46,18 @@ cases:
           保留/ack 后清零、纯硬件出口意图 escape 回 user、jump 目标精确点且
           目标首条指令只执行一次
         signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+
+  # S3 `lr`→异步中断进入→`sc`（m20-testcases-026）：TIMER 在 user 产生，在 lr→sc
+  # 之间进入 cfx_hart/supv 清保留标记；handler 只 ack + 硬件出口意图 escape；
+  # sc 必败（rdHB=1）不写内存、excp_async_num +1、返回点 = 提交后 rb0（不重放）。
+  # 判据现场派生，见 check_cfx15_lrsc.py。
+  - id: arch-hart-004
+    carrier: arch/hart/check_hart.py
+    checks:
+      - label: hart-lrsc-umon
+        note: >-
+          umon/user 25 槽：pending 被掩码挡住（未进入）→ lr 置标记 → 放行掩码
+          后下一指令边界（= sc 本身）进入、入口记录与硬件出口意图、ack 才清、
+          返回后 sc 必败且目标单元保持初值（sc 源 ≠ 初值，成功写会改变内存）、
+          excp_async_num/escape_num 各 +1、返回点 = 提交后 rb0（sc 只执行一次）
+        signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]

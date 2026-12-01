@@ -14,12 +14,14 @@
 | `cfx15_qemu.lds` | QEMU 布局：`ENTRY` = `0x0010_0000`、`.data` = `+0x4000`；同一份 `.S` 由驱动用 `--defsym ENTRY/SIG_BUF/EXITB/HMON_BASE` 覆盖地址 |
 | `cfx15_xcut.S` | S2 跨切面 case 源（`m20-testcases-025`）：user 事件 → `cfx_hart`/supv 进入 → handler ack → **不写 `cg5 rc0`–`rc3`**、用硬件捕获的出口意图 `escape cfx_hart` 回 user；`jump` 目标精确点且目标首条指令只执行一次（不重放）；源 `cg16 rc16` 与 umon `cg15 rc3` 双掩码；pending 只由 `cg16 rc18` W1C 清 |
 | `check_cfx15_xcut.py` | `cfx15_xcut.S` 的独立判据：复用 `check_cfx15.facts()` 的真源解析，补 §5.4（二）（三）（四）（七）的跨切面条目与 32 槽槽序 |
+| `cfx15_lrsc.S` | S3 `lr`→异步中断进入→`sc` case 源（`m20-testcases-026`）：user 里 `lr` 置保留标记，TIMER 在 lr→sc 之间进入 cfx_hart/supv（清标记），handler 只 ack + 硬件出口意图 `escape cfx_hart`；返回点 = `sc` 地址（提交后 rb0），`sc` 只执行一次、必败且不写内存 |
+| `check_cfx15_lrsc.py` | `cfx15_lrsc.S` 的独立判据：复用 `check_cfx15_xcut.facts()`，再从 `spec/SimRISC-12 §1` 派生「中断进入清标记 / sc 失败不写 / lr 加载」、从 `spec/DADAO-12 §5.4` 派生精确点与计数（25 槽） |
 | `check_cfx15.py` | 独立判据：期望值现场取自 `spec/DADAO-12` §1/§3/§4.1–§4.7/§5.1/§5.4、`ADR-0061`、`contract-see` §3/§6.1 与 `contracts/opcodes.yaml`；`cause_ip` 用 ELF 符号精确断言；`--self-test` 对每条记录做可达 FAIL 证明 |
 | `check_hart.py` | QEMU/gem5 驱动（`run_arch.py` 的 `kind: driver`）：flat bin 从 `ENTRY` 装入，跑 QEMU（`-icount` 使 cycle 搜索确定）/gem5 shim；过 oracle 后写**归一化**签名（每槽 1） |
 | `check_hart_rtl.py` | RTL 驱动（`run_arch.py` 的 chipyard 后端按 `check_<cfx_dir>_rtl.py` 发现）：`+loadmem` 同一 ELF，过同一 oracle 后写归一化签名 |
-| `expected.yaml` | 归一化签名登记（**不是判据**）：001 = 124 槽、002 = 38 槽、003 = 32 槽，全 1；原始值由 `check_cfx15.py` / `check_cfx15_xcut.py` 现场判 |
+| `expected.yaml` | 归一化签名登记（**不是判据**）：001 = 124 槽、002 = 38 槽、003 = 32 槽、004 = 25 槽，全 1；原始值由 `check_cfx15.py` / `check_cfx15_xcut.py` / `check_cfx15_lrsc.py` 现场判 |
 
-## 三条 case（`tests/arch.yaml`，`level: full`）
+## 四条 case（`tests/arch.yaml`，`level: full`）
 
 - **`arch-hart-001`**（hmon/hypv，124 槽）：cg8 寄存器面 + 保留/非法编码 +
   屏蔽→pending→放行 + 捕获/覆盖/RO/`escape` + jump 精确点。只 hmon：槽序含
@@ -32,6 +34,11 @@
   001/002 单源矩阵之外的跨模式进入-ack-返回（硬件捕获的 `cg5 rc0`–`rc3`）、
   jump 精确点/不重放、源/监视器双掩码与 pending 只由 ack 清；S/U 的单源流程
   仍由 002 承担。
+- **`arch-hart-004`**（umon/user，25 槽，S3 `lr`→异步→`sc`）：`cfx15_lrsc.S`。
+  `lr` 置保留标记后，TIMER 在 lr→sc 之间进入 cfx_hart/supv；handler 只 ack +
+  硬件出口意图 `escape`；返回后 `sc` 必败（`rdHB=1`）且目标单元保持初值，
+  `excp_async_num`/`escape_num` 各 +1，`entry_point` 只执行一次（不重放）。
+  同步四路径（`tests/inst/12-misc/sc.b.nn_orrr_rd.S` 点 22–25）已冻结，本件不重复。
 
 `cfx15.S` 的槽序（原始）：
 - H：同步入口 10 + 寄存器面/屏蔽槽（含 rc14 复位 + 写 0/1/3 读回）+ 异步捕获/覆盖/返回 + jump + rc14 进入
