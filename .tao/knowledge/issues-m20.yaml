@@ -1662,3 +1662,15 @@
     自愈（下次 walk 会重写 A/D）、当前用例（arch-hart/time/cache/umon）不可观测，暂不修复，登记遗留。
     来源：m20-gem5-011 第 1 轮复核 finding F2；落点：`writePteOr` 写回与 `readPte` 对称走 CPU data port
     或写后 invalidate 对应行，随下一次 gem5 cache 一致性任务收口。'
+- id: ISS-m20-450
+  scope:
+  - qemu
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】async `src_pending`（cfx_hart cg15 rc5）的 bit32（PMEM_DMA）在 ack / 进入后仍有残留：
+    m20-qemu-007 探针 async 段读到 `src_pending` 带 bit32 且 `cg16 rc18` ack 后仍在，疑似 bootrom 遗留
+    pending。当前被「进入后 mask 全 1」封住、不触发重入，不影响本任务断言，但属待定位的模型/交付状态残留。
+    来源：m20-qemu-007 完成区新发现③ + 第 1 轮 reviewer 验收。落点：定位 bootrom 为何遗留 PMEM_DMA pending，
+    并在 `dadao_async_pending_summary` / `src_pending` 里明确 ack 语义后收口。'

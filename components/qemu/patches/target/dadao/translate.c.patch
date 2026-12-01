@@ -1,6 +1,6 @@
 diff --git a/target/dadao/translate.c b/target/dadao/translate.c
 new file mode 100644
-index 0000000..04f6395
+index 0000000..c8b4ee8
 --- /dev/null
 +++ b/target/dadao/translate.c
 @@ -0,0 +1,775 @@
@@ -62,7 +62,7 @@ index 0000000..04f6395
 +    DisasContext *ctx = container_of(dcbase, DisasContext, base);
 +
 +    tcg_gen_insn_start(ctx->base.pc_next, 0, 0);
-+    /* cfx_hart cg8 rc3 (insn) test-machine counter: count each dispatched
++    /* cfx_hart cg8 rc5 (insn) test-machine counter: count each dispatched
 +     * instruction (64-bit natural wrap).  Emitted *after* insn_start so it is
 +     * part of the instruction body: a goto_tb chained entry starts at the
 +     * first instruction body, skipping the TB prologue, so a prologue-only

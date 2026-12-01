@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..955dc36
+index 0000000..821f366
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4228 @@
+@@ -0,0 +1,4268 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -2247,8 +2247,8 @@ index 0000000..955dc36
 +        switch (rc) {
 +        case 0: return write ? NULL : &r->prev_run_mode;
 +        case 1: return write ? NULL : &r->prev_cfx_code;
-+        case 2: return write ? NULL : &r->cause_ip;
-+        case 3: return write ? NULL : &r->prev_intr_mask;
++        case 2: return write ? NULL : &r->prev_intr_mask;
++        case 3: return write ? NULL : &r->cause_ip;
 +        case 4: return write ? NULL : &r->cause_id;
 +        case 5: return write ? NULL : &r->cause_info;
 +        default: return NULL;
@@ -2259,8 +2259,8 @@ index 0000000..955dc36
 +        switch (rc) {
 +        case 0: return &r->escape_run_mode;
 +        case 1: return &r->escape_cfx_code;
-+        case 2: return &r->escape_ip;
-+        case 3: return &r->escape_intr_mask;
++        case 2: return &r->escape_intr_mask;
++        case 3: return &r->escape_ip;
 +        default: return NULL;
 +        }
 +    case 7:
@@ -2321,10 +2321,11 @@ index 0000000..955dc36
 +        }
 +#endif
 +    case 15:
-+        /* cfx0-cfx3 only: cg15 rc3 async_intr_mask (ADR-0064 D6).  cfx_hart's
-+         * cg15 is the async entry record and is dispatched earlier; cfx_pmem's
-+         * cg15 is the DMA engine face and is dispatched earlier. */
-+        if (ci >= 0 && dadao_cfxha_map[ci] < 4 && rc == 3) {
++        /* cfx0-cfx3 only: cg15 rc2 async_intr_mask (ADR-0065 D4).  cg15 rc3
++         * is reserved (reads 0; a write is CFXREG).  cfx_hart's cg15 is the
++         * async entry record and is dispatched earlier; cfx_pmem's cg15 is the
++         * DMA engine face and is dispatched earlier. */
++        if (ci >= 0 && dadao_cfxha_map[ci] < 4 && rc == 2) {
 +            return &r->async_intr_mask;
 +        }
 +        return NULL;
@@ -2361,7 +2362,7 @@ index 0000000..955dc36
 +}
 +
 +/* 48-bit core address mask shared by the entry-record / exit-intent address
-+ * fields (cg4 rc2, cg5 rc2, cg15 rc2/rc15): DADAO-12 §3.5/§3.6/§4.7. */
++ * fields (cg4 rc3, cg5 rc3, cg15 rc3/rc15): DADAO-12 §3.5/§3.6/§4.7. */
 +#define DADAO_ESCAPE_ADDR_MASK 0x0000FFFFFFFFFFFFULL
 +
 +/*
@@ -2382,7 +2383,7 @@ index 0000000..955dc36
 +    int mon = cfx_idx(env, entry_mode);
 +    uint64_t prev_cfx = env->inner_cfx_code & 0x3F;
 +    /* The mask being restored on escape is the *pre-entry* running mode
-+     * monitor's cg15 rc3; when the profile has no such monitor row the value is
++     * monitor's cg15 rc2; when the profile has no such monitor row the value is
 +     * the fail-safe all-ones (DADAO-12 §3.4 rc3 / §3.6 rc3, §5.2). */
 +    uint64_t prev_mask = (mon >= 0) ? env->cfx[mon].async_intr_mask : ~0ULL;
 +    uint64_t vec;
@@ -2425,7 +2426,18 @@ index 0000000..955dc36
 +        env->inner_run_mode = DADAO_MODE_HYPV;
 +    }
 +    env->inner_cfx_code = (uint8_t)target;
-+    /* step 5 continued: record cause id / info */
++    /* step 5 continued (ADR-0065 D1): after saving the pre-entry mask in the
++     * entry record / exit intent above, mask every async source in the
++     * *post-entry* running mode's monitor before the vector's first
++     * instruction.  `trap` and the other sync faults share this path. */
++    {
++        int post_mon = cfx_idx(env, env->inner_run_mode);
++
++        if (post_mon >= 0) {
++            env->cfx[post_mon].async_intr_mask = ~0ULL;
++        }
++    }
++    /* record cause id / info */
 +    dadao_cause_check(cause);
 +    env->cfx[ci].cause_id = cause;
 +    env->cfx[ci].cause_info = cause_info;
@@ -2875,16 +2887,25 @@ index 0000000..955dc36
 +static bool dadao_hart_reg_read(CPUDADAOState *env, uint32_t rc, uint64_t *val)
 +{
 +    switch (rc) {
-+    case 0:                             /* cg8 rc0: hart_id (single hart) */
++    case 0:                             /* cg8 rc0: current run mode (RO) */
++        *val = env->inner_run_mode & 0x3;
++        return true;
++    case 1:                             /* cg8 rc1: current cfx code (RO) */
++        *val = env->inner_cfx_code & 0x3F;
++        return true;
++    case 2:                             /* cg8 rc2: reserved, reads 0 */
 +        *val = 0;
 +        return true;
-+    case 2:                             /* cg8 rc2: cycle (64-bit) */
++    case 3:                             /* cg8 rc3: hart_id (single hart) */
++        *val = 0;
++        return true;
++    case 4:                             /* cg8 rc4: cycle (64-bit) */
 +        *val = dadao_time_value(env);
 +        return true;
-+    case 3:                             /* cg8 rc3: insn (64-bit) */
++    case 5:                             /* cg8 rc5: insn (64-bit) */
 +        *val = env->hart_insn;
 +        return true;
-+    default:                            /* rc1/rc4/rc5/rc6/rc7: reserved */
++    default:                            /* rc6+: reserved */
 +        return false;
 +    }
 +}
@@ -3304,7 +3325,7 @@ index 0000000..955dc36
 + * Each source owns cg16 rc16/17/18: pending is a sticky sub-event bit, mask
 + * gates the source, and ack is the only clear.  The target is always
 + * cfx_hart's supv async vector (cg15 rc15/rc14); source identity never
-+ * occupies excp_cause_id.  The running-mode monitor's cg15 rc3 masks a whole
++ * occupies excp_cause_id.  The running-mode monitor's cg15 rc2 masks a whole
 + * source.  One instruction boundary merges every allowed source into one
 + * capture.  cg15 is a capture buffer, not a live frame: a previous capture
 + * never blocks a new entry, and there is no valid bit. */
@@ -3364,7 +3385,7 @@ index 0000000..955dc36
 +    uint8_t entry_mode = env->inner_run_mode;
 +    uint64_t prev_cfx = env->inner_cfx_code & 0x3F;
 +    int mon = cfx_idx(env, entry_mode);
-+    /* Mask evaluated at entry: the running mode monitor's cg15 rc3.  A
++    /* Mask evaluated at entry: the running mode monitor's cg15 rc2.  A
 +     * profile without that monitor row falls back to the fail-safe all-ones. */
 +    uint64_t prev_mask = (mon >= 0) ? env->cfx[mon].async_intr_mask : ~0ULL;
 +
@@ -3393,6 +3414,15 @@ index 0000000..955dc36
 +    dadao_soft_tlb_flush(env);
 +    env->inner_run_mode = a->switch_run_mode & 0x3;
 +    env->inner_cfx_code = DADAO_CFXHA_HART;
++    /* ADR-0065 D1: the pre-entry mask is already in cg15 rc2 and the hart's
++     * cg5 rc2; mask every source of the post-entry mode before the vector. */
++    {
++        int post_mon = cfx_idx(env, env->inner_run_mode);
++
++        if (post_mon >= 0) {
++            env->cfx[post_mon].async_intr_mask = ~0ULL;
++        }
++    }
 +    env->lock_valid = 0;                /* exception entry clears LR/SC */
 +    env->pc = a->excp_vector & ~0x3ULL;
 +    env->rb[0] = env->pc;
@@ -3494,7 +3524,7 @@ index 0000000..955dc36
 +static bool dadao_hart_reg_write(CPUDADAOState *env, uint32_t rc, uint64_t val)
 +{
 +    (void)env; (void)rc; (void)val;
-+    return false;       /* cg8 rc4/rc5 are reserved now (ADR-0064 D1) */
++    return false;       /* cg8 is fully RO (ADR-0065 D5): any write => CFXREG */
 +}
 +
 +/* ── cfx_hart cg16: timer source interface (DADAO-12 §4.7/§5.4;
@@ -3561,7 +3591,7 @@ index 0000000..955dc36
 +}
 +
 +/* ── cfx_hart cg15: async entry record / capture buffer (DADAO-12 §4.7;
-+ * ADR-0064 D5) ───────────────────────────────────────────────────────── */
++ * ADR-0065 D6) ───────────────────────────────────────────────────────── */
 +#define DADAO_ASYNC_ADDR_MASK DADAO_ESCAPE_ADDR_MASK   /* 48-bit internal addr */
 +
 +static bool dadao_hart_async_reg_read(CPUDADAOState *env, uint32_t rc,
@@ -3575,8 +3605,8 @@ index 0000000..955dc36
 +    switch (rc) {
 +    case 0: *val = a->prev_run_mode & 0x3; return true;
 +    case 1: *val = a->prev_cfx_code & 0x3F; return true;
-+    case 2: *val = a->cause_ip & DADAO_ASYNC_ADDR_MASK; return true;
-+    case 3: *val = a->prev_intr_mask; return true;  /* HW/RO */
++    case 2: *val = a->prev_intr_mask; return true;  /* HW/RO */
++    case 3: *val = a->cause_ip & DADAO_ASYNC_ADDR_MASK; return true;
 +    case 4: *val = a->src_frame; return true;       /* HW/RO */
 +    case 5: *val = dadao_async_pending_summary(env); return true; /* HW/RO */
 +    case 14: *val = a->switch_run_mode & 0x3; return true;   /* RW (§4.7) */
@@ -3734,10 +3764,10 @@ index 0000000..955dc36
 +    dadao_async_kick(env);              /* a pending source may be deliverable */
 +#endif
 +    /* Step 1: restore the run mode and current cfx from the exit intent.
-+     * Step 2: count the escape and jump to rc2 (precise return address).
-+     * Step 3: restore the target mode monitor's cg15 rc3 from rc3 as a whole
-+     * word — the same transition as the mode/cfx switch and the jump, so it is
-+     * in effect before the first instruction at rc2. */
++     * Step 2: count the escape and jump to cg5 rc3 (precise return address).
++     * Step 3: restore the target mode monitor's cg15 rc2 from cg5 rc2 as a
++     * whole word — the same transition as the mode/cfx switch and the jump, so
++     * it is in effect before the first instruction at the return ip. */
 +    env->inner_run_mode = (uint8_t)target_mode;
 +    env->inner_cfx_code = (uint8_t)target_cfx;
 +    dadao_soft_tlb_flush(env);
@@ -3921,7 +3951,7 @@ index 0000000..955dc36
 +        return;
 +    }
 +    /* cfx_hart cg15: async entry record / capture buffer (DADAO-12 §4.7;
-+     * ADR-0064 D5).  cfx_hart cg9 is reserved now => CFXREG. */
++     * ADR-0065 D6).  cfx_hart cg9 is reserved now => CFXREG. */
 +    if (cg == 15 && dadao_cfxha_map[ci] == DADAO_CFXHA_HART) {
 +        uint64_t v;
 +
@@ -3931,6 +3961,16 @@ index 0000000..955dc36
 +        }
 +        if (rd != 0) {
 +            env->rd[rd] = v;
++        }
++        env->pc = pc + 4;
++        env->rb[0] = pc + 4;
++        return;
++    }
++    /* cfx0-cfx3 cg15 rc3 is reserved and reads 0 (ADR-0065 D4); a write is
++     * CFXREG and stays on the generic path below. */
++    if (cg == 15 && dadao_cfxha_map[ci] < 4 && rc == 3) {
++        if (rd != 0) {
++            env->rd[rd] = 0;
 +        }
 +        env->pc = pc + 4;
 +        env->rb[0] = pc + 4;
@@ -4059,7 +4099,7 @@ index 0000000..955dc36
 +        cfx_raise(env, DADAO_CAUSE_CFXREG, env->inner_run_mode, pc, info);
 +        return;
 +    }
-+    /* cfx_hart cg8: rc4/rc5 are reserved now (ADR-0064 D1) => CFXREG. */
++    /* cfx_hart cg8 is fully RO (ADR-0065 D5) => any write is CFXREG. */
 +    if (cg == 8 && dadao_cfxha_map[ci] == DADAO_CFXHA_HART) {
 +        uint64_t v = (rd == 0) ? 0 : env->rd[rd];
 +
@@ -4096,7 +4136,7 @@ index 0000000..955dc36
 +        return;
 +    }
 +    /* cfx_hart cg15: async entry record / capture buffer (DADAO-12 §4.7;
-+     * ADR-0064 D5).  Writes to the HW/RO record are ignored; a vector/switch
++     * ADR-0065 D6).  Writes to the HW/RO record are ignored; a vector/switch
 +     * write may change where the next capture enters.  cfx_hart cg9 is
 +     * reserved now => CFXREG. */
 +    if (cg == 15 && dadao_cfxha_map[ci] == DADAO_CFXHA_HART) {
@@ -4209,13 +4249,13 @@ index 0000000..955dc36
 +    } else if (p == &env->cfx[ci].escape_cfx_code) {
 +        /* cg5 rc1: 6-bit target cfxha. */
 +        *p = ((rd == 0) ? 0 : env->rd[rd]) & 0x3FULL;
++    } else if (p == &env->cfx[ci].escape_intr_mask) {
++        /* cg5 rc2: whole-word async source mask restored by `escape`. */
++        *p = (rd == 0) ? 0 : env->rd[rd];
 +    } else if (p == &env->cfx[ci].escape_ip) {
-+        /* cg5 rc2: 48-bit return ip, low 2 bits ignored (4-byte aligned). */
++        /* cg5 rc3: 48-bit return ip, low 2 bits ignored (4-byte aligned). */
 +        *p = ((rd == 0) ? 0 : env->rd[rd]) &
 +             DADAO_ESCAPE_ADDR_MASK & ~0x3ULL;
-+    } else if (p == &env->cfx[ci].escape_intr_mask) {
-+        /* cg5 rc3: whole-word async source mask restored by `escape`. */
-+        *p = (rd == 0) ? 0 : env->rd[rd];
 +    } else {
 +        *p = (rd == 0) ? 0 : env->rd[rd];
 +        /* Any cfx2rc write may change a two-axis permission mask
