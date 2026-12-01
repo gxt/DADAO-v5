@@ -175,12 +175,16 @@
 - **前置**：`N10` 实例号语义（uart1–31 读什么）、cfx_uart 寄存器表（spec §4.11 只说"参照硬件协议"）、物理 UART 与 TSI 的复用（分时 / 第二根 / 帧复用）。
 - **影响**：`DADAO-12 §4.11`、QEMU/gem5/RTL、测试 console；建议不把测试结果通道绑到 cfx_uart（未裁）。
 
-## N47. fesvr 移植范围与 TSI 64 位/大端口径（**待裁**）
+## N47. fesvr 移植范围与 TSI 64 位/大端口径（**已定 2026-12-01**）
 
-- **已提出（未定）**：先移植 fesvr（64 位大端），并重新制定 `tohost/fromhost` 位置。
-- **待裁**：fork fesvr vs 只复用 `tsi_t` 协议 + 自写 DADAO host tool；TSI 保持 **32 位 chunk** vs 改 64 位（`TSI.WIDTH=32` 硬编码）；大端在 host 侧处理。
-- **现状**：fesvr 是 RISC-V 小端/HTIF；`load_elf` 拒 BE；`TSIToTileLink` 的 body 是地址序，不是小端数值。
-- **影响**：host 工具、TSI 协议文档、测试驱动、M19 验收。
+- **已定（用户 2026-12-01）**：宿主侧用 **fesvr**，改为**大端**并**增加 semihosting**；范围「一次做到位」= 含 UART 传输与 semihosting **全表**服务。
+- **实现方式：零补丁**（不改 fesvr 源码）：
+  - 大端 = 覆写 `chunked_memif_t::get_target_endianness()` 返回 `endianness_big`（该函数本就是虚函数、默认 little；`htif.h` 的 `from_target/to_target` 按它转换 64 位字）；
+  - device `0xFF` = **自写轮询循环**（`device_list_t::register_device` 按注册顺序编号，`0xFF` 需 255 次注册）。
+- **不启用** `--enable-dual-endian`：该开关只影响 ELF loader（`elfloader.cc` 硬拒大端 ELF），我们走平坦镜像，不用 ELF 装载。
+- **TSI 宽度**：保持 **32 位 chunk**（`tsi_t::chunk_align()=4`），不改 `TSI.WIDTH`。
+- **传输**：UART（复用 testchipip `uart_tsi`）+ `mock` 文件镜像（测试/无板验证）。
+- **任务**：`m19-infra-003`（`tools/host/` + `tests/unit/host/`）。
 
 ## N48. 测试向量与三平台迁移（**待办**；用户 2026-11-24）
 

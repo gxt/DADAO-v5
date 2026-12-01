@@ -26,6 +26,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-infra-003 | 2026-12-01 23:41 | 8–16 h | fesvr 大端宿主工具 + semihosting device 0xFF（零补丁） |
 | m19-spec-005 | 2026-12-01 23:33 | 2–4 h | 冻结 tohost/fromhost 与 semihosting 协议；MAILBOX 迁 0x100 |
 | m19-chipyard-016 | 2026-12-01 21:43 | 8–16 h | 写回级寄存：rf 写数据/使能前插一拍，换布线余量 |
 | m19-chipyard-015 | 2026-12-01 19:30 | 4–8 h | Tiny 瘦身：去 TL 原子自动机 + CLINT + PLIC（Vast 不动） |
