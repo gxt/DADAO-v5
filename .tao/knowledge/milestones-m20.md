@@ -29,6 +29,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-spec-005 | 2026-12-01 10:25 | 1–2 天 | BootROM store 归 CFXMEM（三方一致；ISS-m20-040 B） |
 | m20-spec-004 | 2026-12-01 10:10 | 2–4 h | semihosting `SYS_ELAPSED`/`TICKFREQ` 时基口径（ISS-545 选 A） |
 | m20-infra-016 | 2026-12-01 09:55 | 1–2 天 | 节点 chipyard 自建（JDK）+ TLROM 守卫（ISS-429 A+B） |
 | m20-integ-010 | 2026-12-01 09:07 | 1–2 天 | cfx3 探针按 cfx 分组 + 2 KiB 签名分箱（ISS-m20-052） |
