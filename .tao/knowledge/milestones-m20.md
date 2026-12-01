@@ -37,12 +37,12 @@
 | m20-qemu-006 | 2026-12-01 20:39 | 4–6 h | qemu-user futex REQUEUE/WAKE 丢唤醒 |
 | m20-gem5-011 | 2026-12-01 15:44 | 1–2 天 | gem5 timing 系统性失败 + umon-011 承载 |
 | m20-linux-008 | 2026-12-01 14:58 | 2–4 天 | 内核 wedge 组（die 0x82 / 页故障风暴 / 0x100） |
-| m20-spec-005 | 2026-12-01 10:25 | 1–2 天 | BootROM store 归 CFXMEM（三方一致；ISS-m20-040 B） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-spec-005 | 2026-12-01 21:20 | BootROM store 归 CFXMEM（ADR/契约/qemu/gem5/ptw） |
 | m20-infra-019 | 2026-12-01 21:04 | LPT 蛇形再平衡（根因由 020 消除；实现不采用） |
 | m20-infra-020 | 2026-12-01 21:02 | 节点 chipyard 零槽（LD_LIBRARY_PATH）+ 节点侧成本标定 |
 | m20-testcases-044 | 2026-12-01 20:38 | S/U 故障处理程序取指（env 统一清源 cfx 位） |

@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Min ROM probe for QEMU-006t RD Load/Store + MALIGN + jump/br.nz.
 
-Architecture: test code runs from ROM (same as 005t probe pattern).
-Kernel binary provides test data (loaded at RAM base).
+Architecture (m20-spec-005 update): the probe is a raw `-kernel` image executed
+at the Tiny profile entry under the fixed 8 KiB step5 BootROM
+(`bootrom_tiny.bin`).  A one-instruction resume slot points the firmware hmon
+handler at this image's report body, which turns the recorded
+`cg4 rc4/rc5` (cause_id / cause_info) back into the monitor-segment exit code.
 
 Tests cover:
 - SYS_EXIT terminal (store code + trap) → PASS (0x00)
@@ -11,11 +14,13 @@ Tests cover:
 - ILLI: rdha=0, immu6=0, rdha+immu6>64
 - br.nz rd: taken/not-taken
 - stm.o/ldm.o round-trip
+- BootROM store → CFXMEM (0xF1), cause_info = the ROM address
 
-Exit codes (ADR-0004 D5.8):
-  0x00 = PASS, 0xF8 = ILLI, 0xF9 = UNDI, 0xFC = MALIGN
+Exit codes (ADR-0004 D5.8 / spec/Kaiwu §7.1):
+  0x00 = PASS, 0xF1 = CFXMEM (hypv monitor), 0xF8 = ILLI, 0xF9 = UNDI,
+  0xFC = MALIGN
 
-Usage: python3 tools/testcases/arch/min_rom_probe_006t.py
+Usage: python3 tools/testcases/arch/min_rom_probe_006t.py [--qemu PATH]
 """
 
 import struct
@@ -40,15 +45,8 @@ SP_OFF = SP - RAM_BASE
 BOOTROM_BASE = _MACH.bootrom_base
 ENTRY = _MACH.entry
 EXIT_BLOCK = _MACH.exit_block
-RAM_W2 = (RAM_BASE >> 32) & 0xFFFF
-RAM_W1 = (RAM_BASE >> 16) & 0xFFFF
-RAM_W0 = RAM_BASE & 0xFFFF
-SP_W2 = (SP >> 32) & 0xFFFF
-SP_W1 = (SP >> 16) & 0xFFFF
-SP_W0 = SP & 0xFFFF
-EXIT_W2 = (EXIT_BLOCK >> 32) & 0xFFFF
-EXIT_W1 = (EXIT_BLOCK >> 16) & 0xFFFF
-EXIT_W0 = EXIT_BLOCK & 0xFFFF
+HMON_DATA_BASE = _machine_profile.HMON_DATA_BASE
+HMON_SLOT_RETURN = 0x18          # 异常返回地址槽（固件/框架契约）
 import os
 import tempfile
 
@@ -82,6 +80,14 @@ def encode_rwii(op, ha, wpN, immu16):
 def encode_oiii(op, ha, immu18):
     return struct.pack('>I', (op << 24) | (ha << 18) | (immu18 & 0x3FFFF))
 
+def jump_rel(imms24):
+    """jump [rb0, imms24]（op=0x70）：目标 = 本指令 IP + imms24*4。"""
+    return struct.pack('>I', (0x70 << 24) | (imms24 & 0xFFFFFF))
+
+def trap(ha, immu18):
+    """trap cfxha, immu18（op=0x7F）。"""
+    return encode_oiii(0x7F, ha, immu18)
+
 # ── Instruction mnemonics ─────────────────────────────────────────────
 
 def set_zw_rd(rd, immu16):
@@ -95,6 +101,18 @@ def or_w_rb(rb, wpN, immu16):
 
 def or_w_rd(rd, wpN, immu16):
     return encode_rwii(0x48, rd, wpN, immu16)
+
+def set48_rb(rb, value):
+    """48 位常量 → rb：set.zw wp0 + or.w wp1 + or.w wp2（固定 3 条，便于算偏移）。"""
+    return [set_zw_rb(rb, value & 0xFFFF),
+            or_w_rb(rb, 1, (value >> 16) & 0xFFFF),
+            or_w_rb(rb, 2, (value >> 32) & 0xFFFF)]
+
+def set48_rd(rd, value):
+    """48 位常量 → rd（固定 3 条，便于算偏移）。"""
+    return [set_zw_rd(rd, value & 0xFFFF),
+            or_w_rd(rd, 1, (value >> 16) & 0xFFFF),
+            or_w_rd(rd, 2, (value >> 32) & 0xFFFF)]
 
 def add_si_rb(rb, imms18):
     return encode_riii(0x5B, rb, imms18 & 0x3FFFF)
@@ -172,9 +190,9 @@ def br_nz(rdha, imms18):
     """br.nz rdha, imms18 (op=0x6B)"""
     return encode_riii(0x6B, rdha, imms18 & 0x3FFFF)
 
-def fence():
-    """fence cfx0, 0 (ciii op=0x79; ADR-0044: no-op padding)."""
-    return struct.pack('>I', 0x79000000)
+def br_z(rdha, imms18):
+    """br.z rdha, imms18 (op=0x6A)"""
+    return encode_riii(0x6A, rdha, imms18 & 0x3FFFF)
 
 def swym():
     return encode_oiii(0x47, 0x22, 0)
@@ -204,62 +222,130 @@ def semi_exit(code_rd):
 
 # ── Terminators ───────────────────────────────────────────────────────
 
-UNDI_TERMINATOR = b'\x08\x04\x00\x01'
+# ── Probe builder ─────────────────────────────────────────────────────
 
-# ── ROM builder ───────────────────────────────────────────────────────
+def _trampoline():
+    """Step5 交接后运行的固定头：栈/基址/退出块（不含任何毒饵）。
 
-def build_rom(test_insns):
-    """Build ROM: [trampoline | test_insns | UNDI | padding].
+    `-kernel` 原始镜像被装在 profile `kernel_base`（Tiny = RAM+0x2000）并直接
+    执行，因此这里用 48 位常量装载器重建 rb1/rb2/rb16/rb17（旧版按 16 MiB
+    RAM 基址写死的 wyde 拼接在 M19 8 KiB BootROM 几何下已不成立）。T23 的
+    ILLI 毒饵已改为镜像内相对跳转（紧随 `jump` 之后），不在此头里。
+    """
+    ws = []
+    ws += set48_rb(1, SP)
+    ws += set48_rb(2, RAM_BASE)
+    ws += set48_rb(17, RAM_BASE)
+    ws += set48_rb(16, EXIT_BLOCK)
+    ws += [set_zw_rd(8, 0x0026), or_w_rd(8, 1, 0x0002)]   # 0x20026
+    ws += [st_o(8, 16, 0)]
+    ws += [set_zw_rd(16, 0x0018)]         # SYS_EXIT 号
+    return ws
 
-    Trampoline sets rb1=SP, rb2=rb17=RAM base, and primes the semihosting
-    SYS_EXIT argument block (ADR-0020 D8)."""
-    trampoline = [
-        set_zw_rb(1, 0x0000),    # set.zw rb1, wp0, 0x0000 -> rb1 = 0
-        or_w_rb(1, 1, 0x00FF),   # or.w rb1, wp1, 0x00FF -> rb1 = SP (SP)
-        or_w_rb(1, 2, RAM_W2),
-        set_zw_rb(2, 0x0000),    # set.zw rb2, wp0, 0x0000 -> rb2 = 0 (RAM base)
-        or_w_rb(2, 2, RAM_W2),
-        set_zw_rb(16, 0x0000),   # set.zw rb16, wp0, 0x0000 -> rb16 = 0
-        or_w_rb(16, 1, 0x00FF),  # or.w rb16, wp1, 0x00FF -> rb16 = SP_OFF
-        or_w_rb(16, 0, 0xF000),  # or.w rb16, wp0, 0xF000 -> rb16 = EXIT_BLOCK (block)
-        or_w_rb(16, 2, RAM_W2),
-        set_zw_rd(8, 0x0026),    # set.zw rd8, wp0, 0x0026
-        or_w_rd(8, 1, 0x0002),   # or.w rd8, wp1, 0x0002 -> rd8 = 0x20026
-        st_o(8, 16, 0),          # block[0] = 0x20026 (ADP_Stopped_ApplicationExit)
-        set_zw_rd(16, 0x0018),   # set.zw rd16, wp0, 0x0018 (SYS_EXIT)
-        set_zw_rb(17, 0x0000),   # set.zw rb17, wp0, 0x0000 -> rb17 = 0 (RAM base)
-        or_w_rb(17, 2, RAM_W2),
-    ]
-    rom = b''
-    for insn in trampoline:
-        rom += insn
-    for insn in test_insns:
-        rom += insn
-    rom += UNDI_TERMINATOR
-    while len(rom) < 64:
-        rom += fence()
-    return rom
 
-def run_test(rom_data, kernel_data=None, timeout=10):
-    if kernel_data is None:
-        # ILLI poison at the RAM base: T23 jumps there and must fault cleanly
-        # (fence with hb != 0 is a static encoding-legality ILLI).
-        kernel_data = illi_poison() * 4
-    with tempfile.NamedTemporaryFile(suffix='.bin', delete=False, dir=_probe_artifact_dir()) as f:
-        f.write(rom_data); rom_path = f.name
-    with tempfile.NamedTemporaryFile(suffix='.bin', delete=False, dir=_probe_artifact_dir()) as f:
-        f.write(kernel_data); kernel_path = f.name
+def _report(expected_info=None):
+    """故障报告体：读 hmon 数据页的 cause_id/info，映射成 monitor 段退出码。
+
+    `expected_info` 非空时，仅对 `CFXMEM` 追加 `cause_info` 核对（不匹配 ⇒
+    0x7E，与 `contract-see §6.1` 的「CFXMEM = 被访问地址」同口径）。
+    返回 (words, patches)：patches = (index, kind, target_index)。
+    """
+    ws = []
+    patches = []
+    ws += set48_rb(6, HMON_DATA_BASE)
+    ws += [ld_o(10, 6, 0x00)]             # cause_id
+    ws += [ld_o(11, 6, 0x10)]             # cause_info
+    ws += [set_zw_rd(15, 0x7F)]           # 未知 cause ⇒ guest FAIL
+    blocks = [(0x2, CFXMEM_EXIT, expected_info), (0x100, ILLI_EXIT, None),
+              (0x200, UNDI_EXIT, None), (0x1000, MALIGN_EXIT, None)]
+    for cause, exit_code, info in blocks:
+        ws += [set_zw_rd(13, cause)]
+        ws += [cmp_uo(14, 10, 13)]
+        brz = len(ws); ws += [None]       # br.z → 命中块
+        jnext = len(ws); ws += [None]     # 未命中 → 跳过命中块
+        hit = len(ws)
+        if info is not None:
+            ws += [set_zw_rd(15, 0x7E)]   # 先假定 cause_info 不符
+            ws += set48_rd(17, info)
+            ws += [cmp_uo(14, 11, 17)]
+            brinfo = len(ws); ws += [None]  # 不符 ⇒ 跳过「好」码
+            ws += [set_zw_rd(15, exit_code)]
+            patches.append([brinfo, "br_nz", len(ws)])
+        else:
+            ws += [set_zw_rd(15, exit_code)]
+        jexit = len(ws); ws += [None]     # 越过后续比较块，去退出体
+        nxt = len(ws)
+        patches.append([brz, "br_z", hit])
+        patches.append([jnext, "jump", nxt])
+        patches.append([jexit, "jump", None])   # 退出体位置稍后回填
+    exit_at = len(ws)
+    ws += semi_exit(15)
+    for p in patches:
+        if p[2] is None:
+            p[2] = exit_at
+    return ws, patches
+
+
+def _apply_patches(ws, patches):
+    # 分支 `imms18` 与相对 `jump` 的 `imms24` 都以**指令字**为单位（`rb0` =
+    # 本指令 IP）；写成「相隔几条指令」即可。
+    for idx, kind, target in patches:
+        if kind == "br_z":
+            ws[idx] = br_z(14, target - idx)
+        elif kind == "br_nz":
+            ws[idx] = br_nz(14, target - idx)
+        elif kind == "jump":
+            ws[idx] = jump_rel(target - idx)
+        else:                              # pragma: no cover - 内部错误
+            raise SystemExit("probe: bad patch kind %r" % kind)
+
+
+def build_probe(test_insns, expected_info=None):
+    """Build the raw `-kernel` image: [trampoline | resume setup | test | report].
+
+    The trampoline primes the semihosting SYS_EXIT block; the resume setup
+    points the Tiny hmon handler's return slot at the report body, so every
+    synchronous fault is observed inside the guest (cause_id/cause_info) and
+    converted to the monitor-segment exit code instead of parking in the
+    firmware handler.
+    """
+    tramp = _trampoline()
+    # report 地址 = ENTRY + 4*(tramp + setup + test)；setup 长度固定（3+3+1）。
+    setup_len = 3 + 3 + 1
+    report_at = ENTRY + 4 * (len(tramp) + setup_len + len(test_insns))
+    setup = (set48_rb(6, HMON_DATA_BASE)
+             + set48_rd(7, report_at)
+             + [st_o(7, 6, HMON_SLOT_RETURN)])
+    report, patches = _report(expected_info)
+    _apply_patches(report, patches)
+    ws = tramp + setup + list(test_insns) + report
+    return b''.join(ws)
+
+
+def find_bootrom():
+    p = os.path.join(str(_paths.test_artifacts_dir()), 'bootrom', 'tiny',
+                     'bootrom_tiny.bin')
+    return p if os.path.isfile(p) else None
+
+
+def run_test(blob, bootrom_path, qemu=None, timeout=10):
+    """Run the raw `-kernel` probe under the fixed Tiny step5 BootROM."""
+    qemu = qemu or QEMU
+    with tempfile.NamedTemporaryFile(suffix='.bin', delete=False,
+                                     dir=_probe_artifact_dir()) as f:
+        f.write(blob)
+        kernel_path = f.name
     try:
         result = subprocess.run(
-            [QEMU, '-M', 'kaiwu-tiny', '-nographic',
-             '-bios', rom_path, '-kernel', kernel_path,
+            [qemu, '-M', 'kaiwu-tiny', '-nographic',
+             '-bios', bootrom_path, '-kernel', kernel_path,
              '-semihosting-config', 'enable=on,target=native'],
             capture_output=True, timeout=timeout, text=True)
         return result.returncode, result.stderr
     except subprocess.TimeoutExpired:
         return -1, "TIMEOUT"
     finally:
-        os.unlink(rom_path); os.unlink(kernel_path)
+        os.unlink(kernel_path)
 
 # ── Exit codes ────────────────────────────────────────────────────────
 
@@ -267,7 +353,8 @@ PASS_EXIT = 0
 ILLI_EXIT = 248    # 0xF8
 UNDI_EXIT = 249    # 0xF9
 MALIGN_EXIT = 252  # 0xFC
-UNMAPPED_EXIT = 241 # 0xF1
+CFXMEM_EXIT = 241  # 0xF1（hypv monitor：0xC0 | 3<<4 | 1）
+UNMAPPED_EXIT = CFXMEM_EXIT
 
 # ── Test cases ────────────────────────────────────────────────────────
 # After trampoline: rb16=SYS_EXIT argument block, rb17=rb2=RAM base
@@ -305,7 +392,7 @@ TESTS = [
 
     # T5: Unaligned ld.o (RAM+1) → MALIGN
     ("T5 ld.o RAM+1 → MALIGN",
-     [set_zw_rb(18, 0x0001),    # rb18 = RAM+1 (RAM)
+     set48_rb(18, RAM_BASE + 1) + [
       ld_o(19, 18, 0)],         # ld.o rd19, rb18, 0 → unaligned
      MALIGN_EXIT,
      "ld.o unaligned not MALIGN"),
@@ -355,16 +442,13 @@ TESTS = [
      "Legal ldm.o crashed"),
 
     # T12: stm.o+ldm.o round-trip (exact value)
-    # Use rb18 = RAM+0x100 for data area (set.zw only writes one wyde, so the
-    # RAM wyde wp2 must be set as well — the old code left rb18 = 0x100).
+    # Use rb18 = RAM+0x100 for data area.
     # NOTE (ISS-120 drift): the old "div-by-zero if equal → ILLI" trick is
     # obsolete (SPEC-066t: div-by-zero yields a defined value, no fault), so the
     # match is now reported with a br.nz/FAIL arm (present-ISA equivalent).
     ("T12 stm.o+ldm.o round-trip",
-     [set_zw_rb(18, 0x0000),             # rb18 = 0
-      or_w_rb(18, 2, RAM_W2),            # rb18 = RAM base
-      or_w_rb(18, 0, 0x0100),            # rb18 = RAM+0x100
-      set_zw_rd(20, 0x0042),             # rd20 = 0x42
+     set48_rb(18, RAM_BASE + 0x100)      # rb18 = RAM+0x100
+     + [set_zw_rd(20, 0x0042),           # rd20 = 0x42
       set_zw_rd(19, 0),                  # rd19 = 0 (offset)
       stm_o(20, 18, 19, 1),              # stm.o rd20, rb18, rd19, 1
       ldm_o(21, 18, 19, 1),              # ldm.o rd21, rb18, rd19, 1
@@ -379,7 +463,7 @@ TESTS = [
 
     # T13: Unaligned stm.o → MALIGN
     ("T13 stm.o unaligned → MALIGN",
-     [set_zw_rb(18, 0x0001),             # rb18 = RAM+1
+     set48_rb(18, RAM_BASE + 1) + [
       set_zw_rd(20, 0x0042), set_zw_rd(19, 0),
       stm_o(20, 18, 19, 1)],
      MALIGN_EXIT,
@@ -434,7 +518,7 @@ TESTS = [
 
     # T20: Unaligned single st.o → MALIGN (J3 fix)
     ("T20 st.o RAM+1 → MALIGN",
-     [set_zw_rb(18, 0x0001),             # rb18 = RAM+1
+     set48_rb(18, RAM_BASE + 1) + [
       set_zw_rd(20, 0x0042),             # rd20 = 0x42
       st_o(20, 18, 0)],                  # st.o rd20, rb18, 0 → unaligned
      MALIGN_EXIT,
@@ -447,21 +531,23 @@ TESTS = [
      MALIGN_EXIT,
      "st.o at 4-byte offset not MALIGN"),
 
-    # T22: ROM store → ILLI (J5 fix, ADR-0004 D5.6)
-    # rb0 = PC (translation-time); st.o with imms12=4 so EA = PC+4 is an
-    # 8-byte aligned ROM address (MALIGN priority > ILLI per D5.6).
-    ("T22 st.o ROM → ILLI",
-     [set_zw_rd(18, 0x0042),
-      st_o(18, 0, 8)],                   # st.o rd18, rb0, 8 → EA = PC+8, ROM, 8B-aligned
-     ILLI_EXIT,
-     "st.o to ROM not ILLI"),
+    # T22: ROM store → CFXMEM（m20-spec-005；ADR-0004 D5.6 rev. 2026-12-01）
+    # BootROM 属 cfx_power 核内地址空间，只读区写入按 spec/DADAO-12 §5 报
+    # CFXMEM，cause_info = 被访问地址；8B 对齐 ⇒ 不走 MALIGN。
+    ("T22 st.o ROM → CFXMEM (cause_info = ROM address)",
+     [set_zw_rd(20, 0x0042)]
+     + set48_rb(18, BOOTROM_BASE)
+     + [st_o(20, 18, 0)],
+     CFXMEM_EXIT,
+     "st.o to ROM not CFXMEM / cause_info != ROM address",
+     BOOTROM_BASE),
 
     # T23: jump-rrii e2e (J1 fix, should not SIGABRT)
-    # jump rb2, rd0, 0 → PC = rb2 + rd0 + 0 = RAM base
-    # RAM base has kernel = fence-hb poison (ILLI) → ILLI exit (not crash)
+    # jump [rb0, rd0, 1] → 目标 = 本 IP + 4，落到紧随其后的 ILLI 毒饵
+    # （fence cfx0, hb=1：SBZ 非零 ⇒ 静态 ILLI；不依赖 RAM 基址内容）。
     ("T23 jump-rrii → no crash (ILLI)",
-     [jump_rrii(2, 0, 0)],               # jump to RAM base (trampoline set rb2=RAM base)
-     ILLI_EXIT,                           # kernel is fence-hb poison → 0xF8
+     [jump_rrii(0, 0, 1), illi_poison()],
+     ILLI_EXIT,
      "jump-rrii crashed (SIGABRT)"),
 
     # T24: br.nz taken with correct PC target (J2 fix)
@@ -528,13 +614,14 @@ CTL_CHECKS = [
 
 # ── Runner ────────────────────────────────────────────────────────────
 
-def run_test_group(tests, group_name):
+def run_test_group(tests, group_name, bootrom, qemu):
     passed = failed = 0
     fail_details = []
     for item in tests:
-        name, insns, expected, fail_desc = item
-        rom = build_rom(insns)
-        code, stderr = run_test(rom)
+        name, insns, expected, fail_desc = item[:4]
+        info = item[4] if len(item) > 4 else None
+        blob = build_probe(insns, expected_info=info)
+        code, stderr = run_test(blob, bootrom, qemu)
         if code == expected:
             status = "PASS"; passed += 1
         elif code == -1:
@@ -546,20 +633,34 @@ def run_test_group(tests, group_name):
         print(f"  [{status}] {name}: exit=0x{code:02X} (expect 0x{expected:02X})")
     return passed, failed, fail_details
 
-def main():
+def main(argv=None):
+    global QEMU
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('--qemu', default=os.environ.get('DADAO_QEMU', QEMU),
+                    help='qemu-system-dadao（缺省 DADAO_QEMU 或 .work/build/qemu）')
+    ap.add_argument('--bootrom', default=None,
+                    help='Tiny 固定 step5 BootROM（缺省 = 测试产物目录的 bootrom_tiny.bin）')
+    args = ap.parse_args(argv)
+    QEMU = args.qemu
     os.chdir(_REPO_ROOT)
     if not os.path.exists(QEMU):
         print(f"ERROR: {QEMU} not found. Run 'make build-qemu' first.")
         return 1
+    bootrom = args.bootrom or find_bootrom()
+    if not bootrom or not os.path.isfile(bootrom):
+        print(f"ERROR: Tiny BootROM not found ({bootrom}); run 'make build-bootrom'.")
+        return 1
 
     print("=" * 70)
     print("QEMU-006t Min ROM Probe (load/store + MALIGN + jump/br.nz)")
-    print("=" * 70)
+    print(f"QEMU: {QEMU}")
+    print(f"BootROM: {bootrom}")
 
     print("-" * 70)
     print("Main tests:")
     print("-" * 70)
-    passed, failed, fail_details = run_test_group(TESTS, "main")
+    passed, failed, fail_details = run_test_group(TESTS, "main", bootrom, QEMU)
     print(f"\nMain results: {passed}/{passed+failed} passed, {failed} failed")
     if fail_details:
         print("\nFailed:")
@@ -568,7 +669,7 @@ def main():
     print("\n" + "-" * 70)
     print("CTL self-check:")
     print("-" * 70)
-    ctl_p, ctl_f, ctl_details = run_test_group(CTL_CHECKS, "CTL")
+    ctl_p, ctl_f, ctl_details = run_test_group(CTL_CHECKS, "CTL", bootrom, QEMU)
     # CTL checks have WRONG expectations on purpose.
     # All should FAIL (= probe detects errors) -> ctl_f == len(CTL_CHECKS).
     # If any PASS (= probe can't detect that error), probe is broken.

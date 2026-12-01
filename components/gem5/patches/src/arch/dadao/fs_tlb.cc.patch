@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/fs_tlb.cc b/src/arch/dadao/fs_tlb.cc
 new file mode 100644
-index 0000000..e8b35a0
+index 0000000..ccedc5c
 --- /dev/null
 +++ b/src/arch/dadao/fs_tlb.cc
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,121 @@
 +// DADAO FS TLB -- identity translation with Kaiwu-Tiny segment rules.
 +#include "arch/dadao/fs_tlb.hh"
 +
@@ -61,8 +61,11 @@ index 0000000..e8b35a0
 +    }
 +
 +    if (rom && mode == BaseMMU::Write) {
-+        // BootROM is read/execute only; a store is ILLI (ADR-0004 D5.6).
-+        return machineFaultAt(FaultILLI, instPc, vaddr);
++        // BootROM is a read-only core-internal block of cfx_power
++        // (spec/DADAO-12 §2.1); a store is an illegal core-internal access
++        // => CFXMEM with cause_info = the accessed address (DADAO-12 §5),
++        // never ILLI (ADR-0004 D5.6 rev. 2026-12-01).
++        return machineFaultAt(FaultCFXMEM, instPc, vaddr);
 +    }
 +
 +    // Direct ld/st/fetch into an implemented cfx's internal space is subject

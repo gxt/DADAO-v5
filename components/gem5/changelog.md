@@ -358,3 +358,7 @@
 - **2026-11-30 m20-testcases-035**
   - 摘要：**futex WAKE/REQUEUE 的 uaddr 校验 + swym 周期行标注（ISS-m20-004 / ISS-541）**。`se_workload.cc` 的 `doFutex`：`FUTEX_WAKE`/`FUTEX_WAKE_BITSET` 在查找等待者前先 `readGuestWord(uaddr)`（Linux `get_futex_key`，未映射 ⇒ `EFAULT`），`FUTEX_REQUEUE`/`FUTEX_CMP_REQUEUE` 在 CMP 比较前先取 `uaddr` 与 `uaddr2` 两个 key（任一未映射 ⇒ `EFAULT`）；负计数 `EINVAL` 仍在 key 之前。`wuming_cycles.cc` 的 `swym` 行本就是动态 `N`（`cycles = -1`、`dynamic = "N"`），生成器在该行前加注释说明 `1 + N` 由 `wuming::swymCycles(row, immu18)` 计算，`wuming_latency.hh` 的旧注释改为同一事实。跨引擎探针 `futex_probe.c` 用 `FUTEX_REQUEUE(nr_wake=0)` 往返计数证明全部停靠（不再睡 100 ms），坏地址 EFAULT 三条断言三引擎一致。补丁 3 份改。验收：私有 gem5 重建 rc=0、`check_se_futex.py` 20/20（host/gem5/qemu 31 条断言逐行一致，5 连跑全绿）、注入删除 EFAULT 校验 ⇒ 3 条 `fault.*` 红、`cp`+md5 还原重建回绿；`gen_wuming_cycles --check` rc=0；`check-patch-tree`（私有源根）gem5 段 0 problem。
   - 执行者：engineer
+
+- **2026-12-01 m20-spec-005**
+  - 摘要：**BootROM 对齐 store 由 `ILLI` 改为 `CFXMEM`（`ISS-m20-040` 用户裁定 B，`ADR-0004 D5.6` rev. 2026-12-01）**。`src/arch/dadao/fs_tlb.cc`（Tiny）与 `node_tlb.cc`（Vast）的「store to BootROM ⇒ ILLI」改为 `machineFaultAt(FaultCFXMEM, pc, va)`：BootROM 属 `cfx_power` 核内地址空间，只读区写入按 `spec/DADAO-12 §5` 报 `CFXMEM`、`cause_info` = 被访问地址。补丁 2 份改（`fs_tlb.cc`/`node_tlb.cc`），`series` 107 不变。
+  - 执行者：engineer

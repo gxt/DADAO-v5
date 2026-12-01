@@ -71,8 +71,10 @@ Case ↔ contract (`.tao/contracts/contract-tlb.md §11`):
   (TLB-07/18) — 013 `VA[47:42] != 0` bypasses PTW/TLB: `cfx_pmem` SRAM with
   an all-zero page table, reserved cfx ⇒ `CFXMEM` alone with PTW on *and* off
   (TLB-40) — 015 `ILLI` at an IP inside the
-  memory window: `cause_info` = the instruction word read back through the
-  guest TLB page base (`ADR-0004 D5.6` ROM store, `contract-see §6.1`).
+  memory window: stub in a PTW-mapped window page executes a reserved-cfxha
+  `trap` ⇒ `cause_info` = the trap encoding, `cause_ip` = the window address;
+  the same site's reserved-cfx plain `ld` ⇒ `CFXMEM` + address
+  (`contract-see §6.1`, `DADAO-12 §5`).
 
 Page tables are always placed **in memory** (user ruling 2026-11-25): PTBR
 points at a writable RAM table and every PTE address is a memory physical
@@ -896,7 +898,8 @@ def unexpected_fault(chk):
     return h.resolve()           # with the TLB bypassed or another table live
 
 
-def fault_handler(chk, cls, sub, info=None, resume=True, post=None):
+def fault_handler(chk, cls, sub, info=None, resume=True, post=None,
+                  cause_ip=None):
     """Assert the fault frame, then resume after the faulting instruction.
 
     Two forms (`DADAO-12 §3.5/§4.5`):
@@ -906,6 +909,10 @@ def fault_handler(chk, cls, sub, info=None, resume=True, post=None):
         detail register is exactly `1 << SUB_BIT[sub]`;
       * `cls` = a non-PTW sync cause (`CFXMEM`, `CFXREG`, `ILLI`), `sub = None`:
         `cause_id == 1 << index`.
+
+    `cause_ip` (optional) pins `excp_cause_ip`; it is how a case proves the
+    faulting IP really sits where the check claims (e.g. inside the PTW-mapped
+    memory-window page).
     """
     if cls == "PTWFAULT":
         if sub not in SUB_BIT:
@@ -936,6 +943,8 @@ def fault_handler(chk, cls, sub, info=None, resume=True, post=None):
              "cfx_ptw cg8 rc4 == %s alone" % sub)
     if info is not None:
         a_eq(chk, h, RD_INFO, info, "cause_info == 0x%x" % info)
+    if cause_ip is not None:
+        a_eq(chk, h, RD_IP, cause_ip, "cause_ip == 0x%x" % cause_ip)
     if post:
         h.e(*post)
     if resume:
@@ -1588,52 +1597,70 @@ def _c013(no, cid):
 
 
 # -- 015: ILLI at an IP inside the memory window ---------------------------
+# 判据（`spec/DADAO-12 §5.2`、`contract-see §6.1`、`contracts/opcodes.yaml`、
+# `ADR-0004 D5.6`）：reserved cfxha 的 `trap` 在**内存窗口页内取指执行** ⇒
+# `ILLI`，`cause_info` = 该 `trap` 的 32 位编码（非 0、非访存地址），
+# `cause_ip` = 窗口内的指令地址；同一站点 reserved cfx 的普通 `ld` ⇒
+# `CFXMEM`、`cause_info` = 访存地址（对比面）。与 `ptw_sig.S` 的 `PTW_CASE=15`
+# 同一组触发方式（`m20-testcases-023`）。
 VA_P = 5 << 29                   # L1[5]: VA[47:42] == 0, PTW-mapped
 L2P = 0x3FF5_0000                # L2 for L1[5] (64 KiB aligned, in RAM)
 STUB_PA = 0x2E00_0000            # 64 KiB RAM page holding the stub
-ROM_STORE = P.BOOTROM_BASE + 0xC000  # read-only step5 BootROM byte => ILLI on the store
-STUB_INSN = P.st_o(4, 3, 0)      # the faulting instruction itself
+RESERVED_HA = 6                  # 保留 cfxha 集合最小值（DADAO-12 §1）
+TRAP_WORD = P.trap(RESERVED_HA, 0)   # 触发 ILLI 的指令本身（cause_info）
 
 
-def _open_power_mem_mask():
-    """`cfx_power` (cfx63) hypv `cfxmem`: clear bit 3 so hmon may store there.
-
-    旧 prelude 在 hmon 段里执行同一段（`m16-testcases-019`）；`m20-testcases-031`
-    起由拷贝 stub 在 step5 交接后执行。实测（QEMU）：step5 的缺省掩码已放行源
-    cfx3，清不清都报 `ILLI`；保留该步只为与旧语义/其它平台对齐，不改判据。
-    """
-    words = [P.cfx2rd(63, 3, 1, 20)]
-    words += P.load_rd(21, 0xFFF7)
-    words += [P.and_o(20, 20, 21)]
-    words += [P.cfx2rc(63, 3, 1, 20)]
-    return words
-
-
-@case(15, "arch-ptw-015", "illi_insn_word_window",
-      "ILLI at a memory-window IP: cause_info = the instruction word read "
-      "back through the guest TLB page base")
-def _c015(no, cid):
-    c = _new(no, cid, "illi_insn_word_window",
-             "ILLI at a memory-window IP: cause_info = the instruction word")
-    # Map VA_P -> STUB_PA: L1[5] -> an L2 table, L2[0] -> the 64 KiB leaf.
-    st64(c, L2P + 0, pte_leaf(STUB_PA))
-    st64(c, PT_L1 + 5 * 8, pte_table(L2P))
-    # A store that does *not* fault falls through to this exit code, which is
-    # why the "must fault" claim has a reachable FAIL path of its own.
-    fall = c.code("the store into the ROM must fault")
-    stub = load_rb(3, ROM_STORE) + [STUB_INSN] + P.exit_seq(fall)
+def _stub(c, words, fall):
+    """把 `words` 装到 STUB_PA（经 VA_P 映射后取指）。"""
+    stub = list(words) + P.exit_seq(fall)
     if len(stub) % 2:
         stub += [P.swym()]
     for i in range(0, len(stub), 2):
         st64(c, STUB_PA + 4 * i, (stub[i] << 32) | stub[i + 1])
+
+
+def _map_va_p(c):
+    """Map VA_P -> STUB_PA: L1[5] -> an L2 table, L2[0] -> the 64 KiB leaf."""
+    st64(c, L2P + 0, pte_leaf(STUB_PA))
+    st64(c, PT_L1 + 5 * 8, pte_table(L2P))
+
+
+@case(15, "arch-ptw-015", "illi_insn_word_window",
+      "ILLI at a memory-window IP: cause_info = the instruction word")
+def _c015(no, cid):
+    out = []
+
+    # (a) ILLI：stub 首指令 = reserved cfxha 的 trap（与 ptw_sig.S 一致）
+    c = _new(no, cid, "illi_insn_word_window",
+             "ILLI at a memory-window IP: cause_info = the instruction word")
+    _map_va_p(c)
+    fall = c.code("the trap into the reserved cfx must fault")
+    _stub(c, [TRAP_WORD], fall)
     tlb_cmd(c, OP_INVALID, SCOPE_ALL, asid_any=True)
-    set_handler(c, fault_handler(c, "ILLI", None, info=STUB_INSN,
-                                resume=False))
+    set_handler(c, fault_handler(c, "ILLI", None, info=TRAP_WORD,
+                                resume=False, cause_ip=VA_P))
     arm_fault(c)
     jump_va(c, VA_P)
     _fail_exit(c, c.s, fall)
-    c.hmon_extra = _open_power_mem_mask()
-    return [c]
+    out.append(c)
+
+    # (b) 对比面：同一窗口页里 reserved cfx 的普通 ld ⇒ CFXMEM + 访存地址
+    c = _new(no, cid, "reserved_cfx_mem_window",
+             "ld from a reserved cfx at a memory-window IP: CFXMEM + address")
+    _map_va_p(c)
+    fall = c.code("the load from the reserved cfx must fault")
+    # stub: 先把 reserved cfxha 地址装进 rb4，再 ld.o rd5, [rb4, 0]
+    addr_load = load_rb(4, RESERVED_CFX)
+    _stub(c, addr_load + [P.ld_o(5, 4, 0)], fall)
+    tlb_cmd(c, OP_INVALID, SCOPE_ALL, asid_any=True)
+    set_handler(c, fault_handler(c, "CFXMEM", None, info=RESERVED_CFX,
+                                resume=False,
+                                cause_ip=VA_P + 4 * len(addr_load)))
+    arm_fault(c)
+    jump_va(c, VA_P)
+    _fail_exit(c, c.s, fall)
+    out.append(c)
+    return out
 
 
 # ---------------------------------------------------------------------------

@@ -315,13 +315,18 @@ cases:
 
 - id: arch-ptw-015
   only: illi_insn_word_window
-  title: 异常 IP 落在内存窗口（VA[47:42]=0、ptw_enable=1）的 ILLI ⇒ cause_info = 指令编码（非 0、非访存地址）
+  title: 异常 IP 落在内存窗口（VA[47:42]=0、ptw_enable=1）的 ILLI ⇒ cause_info = 指令编码（非 0、非访存地址；reserved cfxha 的 trap）+ 对比面 CFXMEM
   checks:
   - label: illi_insn_word_window
     cause: ILLI
     subcause: null
     info: inst
-    source: [ADR-0004 D5.6, contract-see §6.1, spec/DADAO-12 §2.2.2, §4.1, contracts/opcodes.yaml]
+    source: [contract-see §6.1, spec/DADAO-12 §2.2.2, §4.1, §5.2, contracts/opcodes.yaml]
+  - label: reserved_cfx_mem_window
+    cause: CFXMEM
+    subcause: null
+    info: address
+    source: [ADR-0004 D5.6, contract-see §6.1, spec/DADAO-12 §2.1, §5.2, contracts/opcodes.yaml]
 
 # 超页 / 小页缺失（m20-testcases-022）：`spec/DADAO-12 §2.2.6` 优先级第 2/3/5 级的
 # 四类触发条件各补「数据」「取指」一条；`page_miss`（MISSDGP/MISSIGP）由 010 覆盖。

@@ -1,6 +1,6 @@
 # ADR-0004: SimRISC M1 裸机测试机（Test Machine）
 
-**状态**：Accepted（rev. 2026-09-13: D1 内存映射改为核内地址空间模型；rev. 2026-10-06: D2.2/D2.3 启动/加载扩展为 ELF + raw-bin 双路径；rev. 2026-10-07: 新 bootrom 加载模型（与 M4 ELF 路径并存）、`SYS_EXIT` 取代 exit-port、RAM 基址改全 0 + C1 双映射两步；rev. 2026-10-11: RAM 基址改 `0xFC00_0000_0000`（cfx63 段）；rev. 2026-11-02: 测试机几何改由 `spec/Kaiwu` 的 Tiny/Node 两 profile 规定；rev. 2026-11-05: D5.7/D5.8 退出码改为三分 + 指针，见 `## 修订`；同轮全册活 decision 的旧码字面统一改指针（`spec/Kaiwu §7.1`），D3/Consequences 的 guest 分区同步三分；rev. 2026-11-11: guest 分区改为 PASS 仅 `0x00`、FAIL `0x01`–`0x7F`（失败点序号 1–127），见 `## 修订`）
+**状态**：Accepted（rev. 2026-09-13: D1 内存映射改为核内地址空间模型；rev. 2026-10-06: D2.2/D2.3 启动/加载扩展为 ELF + raw-bin 双路径；rev. 2026-10-07: 新 bootrom 加载模型（与 M4 ELF 路径并存）、`SYS_EXIT` 取代 exit-port、RAM 基址改全 0 + C1 双映射两步；rev. 2026-10-11: RAM 基址改 `0xFC00_0000_0000`（cfx63 段）；rev. 2026-11-02: 测试机几何改由 `spec/Kaiwu` 的 Tiny/Node 两 profile 规定；rev. 2026-11-05: D5.7/D5.8 退出码改为三分 + 指针，见 `## 修订`；同轮全册活 decision 的旧码字面统一改指针（`spec/Kaiwu §7.1`），D3/Consequences 的 guest 分区同步三分；rev. 2026-11-11: guest 分区改为 PASS 仅 `0x00`、FAIL `0x01`–`0x7F`（失败点序号 1–127），见 `## 修订`；rev. 2026-12-01: D5.6 BootROM 对齐 store 由 `ILLI` 改为 `CFXMEM`（`spec/DADAO-12 §5`），见 `## 修订`）
 **日期**：2026-09-13
 **关联**：ADR-0001（greenfield 重建）、ADR-0003（object ABI / artifact pipeline，`SPEC-005t`）、任务 `SPEC-006t`、`.tao/contracts/contract-isa.md`（SimRISC 0.5.4）、`.tao/contracts/contract-abi.md`（AEE·ABI 0.9.2）、`contracts/legality_rules.yaml`、`contracts/opcodes.yaml`
 
@@ -151,7 +151,7 @@ MALIGN 为精确异常 [contract-isa §15.2][contract-isa §3.1.1]。M1 无 OS �
 - **32 位全零字 `0x00000000` 现为保留编码 ⇒ UNDI**；原 `op = 0x77` 的专门非法指令已删除（`ADR-0012 D3.5`），其原编码字 `0x77000000` 现为 `fence`（`scope: excluded`，decode ILLI）[contract-isa §13.5][contract-isa §14.1]。
 - **SBZ 字段非零**（见 D5.3）。
 - **M1 排除但 0.5.4 已定义的编码**（架构自定义）：RF 指令（RF 存取/运算、`set.w`、`set.ft`/`set.fo`）、LR-SC 原子指令（`lr_*.o`/`sc_*.o`）、特权 cfx 指令（`cfx2rd`/`cfx2rc`/`cfxld`/`cfxst`/`escape`/`trap`）[contract-isa §9][contract-isa §14.2][contract-isa §14.3]。理由：这些编码在 0.5.4 中**已定义**（非保留单元格），但 M1 机器不实现，执行即非法指令（ILLI）；UNDI 专用于架构显式留空的编码。
-- **机器访问约束违反**（架构自定义）：对 exit port 的非 8 B/多寄存器 store 与任何 load、对 ROM 的 store（只读区域）；完整判定见 D5.6 矩阵。
+- **机器访问约束违反**（架构自定义）：对 exit port 的非 8 B/多寄存器 store 与任何 load；完整判定见 D5.6 矩阵。（对 BootROM 的 store 不是 ILLI，属核内地址空间非法访问 ⇒ `CFXMEM`，见 D5.6。）
 
 #### D5.2 UNDI（未定义指令；退出码见 `spec/Kaiwu §7.1`）
 
@@ -187,18 +187,19 @@ M1 范围内的 SBZ 字段示例：`fence` 的 `immu18 bits[17:4]` [contract-isa
 **判定优先级**（依次判定，先命中先返回）：
 1. **地址映射**：有效地址不在 ROM/Exit/RAM 任一区域 → **`CFXMEM`**（未映射访问/取指归当前运行模式 monitor，见 `spec/Kaiwu §7.1`）；取指仅 ROM/RAM 有效，其余（含 exit port）→ `CFXMEM`。
 2. **对齐**：映射内且访问宽度未自然对齐 → **MALIGN**。
-3. **访问种类/宽度约束**：映射内、对齐，但违反该区域约束 → **ILLI**。
+3. **访问种类/宽度约束**：映射内、对齐，但违反该区域约束 → 该区域指定的 fault（BootROM store ⇒ `CFXMEM`；Exit port 违反 ⇒ `ILLI`）。
 4. 否则执行访问。
 
 | 区域 \ 访问 | 取指 | 对齐 load | 对齐 store | 未对齐 load/store |
 |------------|------|----------|-----------|------------------|
-| boot ROM `0xffff_ffff_0000`–`0xffff_ffff_ffff`（64 KiB，只读） | 允许（`PC[1:0]≠0` → IALIGN） | 允许（任意宽度） | **ILLI**（只读区域） | **MALIGN** |
+| boot ROM `0xffff_ffff_0000`–`0xffff_ffff_ffff`（64 KiB，只读） | 允许（`PC[1:0]≠0` → IALIGN） | 允许（任意宽度） | **`CFXMEM`**（只读核内区，`DADAO-12 §5`） | **MALIGN** |
 | Exit port `0xffff_8000_0000`–`0xffff_8000_0007`（8 B，只写） | 不允许 → `CFXMEM` | **ILLI**（只写区域） | 仅 8 B 对齐 `st.o` → 正常退出（D3）；非 8 B `st.b/w/t` 或 `stm.*` → **ILLI** | **MALIGN** |
 | RAM `0xffff_0000_0000`–`0xffff_00ff_ffff`（16 MiB，读写） | 允许（`PC[1:0]≠0` → IALIGN） | 允许（任意宽度） | 允许（任意宽度） | **MALIGN** |
 | 其余（未映射） | `CFXMEM` | `CFXMEM` | `CFXMEM` | `CFXMEM` |
 
 - 因所有区域边界 8 B 对齐，**对齐访问永不跨区域边界**；跨边界只可能由未对齐访问触发，按优先级 2 归 MALIGN。
-- 「ROM store → ILLI」「Exit port load → ILLI」「Exit port 非 8 B/multi → ILLI」「取指到 exit port/未映射地址 → `CFXMEM`」均为**无 spec 依据，架构自定义**（`spec/` 不定义物理区域访问种类）。
+- 「Exit port load → ILLI」「Exit port 非 8 B/multi → ILLI」「取指到 exit port/未映射地址 → `CFXMEM`」均为**无 spec 依据，架构自定义**（`spec/` 不定义物理区域访问种类）。
+- **BootROM store → `CFXMEM` 有 spec 依据**：BootROM 属 `cfx_power`（cfxha 63）的核内地址空间（`spec/DADAO-12 §2.1`），「对核内地址空间进行非法访问时，会触发对应核芯功能扩展的 `CFXMEM` 异常」（`spec/DADAO-12 §2.1` + `§5`）；只读区写入属非法访问，归 `CFXMEM`、`cause_info` = 被访问地址。ROM 的对齐 load/取指仍按上表允许。
 
 #### D5.7 区分 fault 与正常 exit
 
@@ -416,3 +417,10 @@ jump [rb2, rd0, 0i] ; PC ← 0xffff_0000_0000
 - **不变**：`0x80`–`0xBF`/`0xC0`–`0xFF` 两段编码、位域与 monitor 11 个位索引；D1/D2/D4/D5.1–D5.6/D6 决策正文；历史条目保留（`Process-03`）。
 - **不涉及**：riscv-tests 语料（用户裁定后续整体改为新格式，本笔不动）。
 - **流程说明**：本次为经用户裁定的**就地修订**（`Process-03` 一般规则为「决策变更时新增 ADR 或标注 `Superseded`」的例外；`**状态**` 行已标 `rev. 2026-11-11`）。
+
+**rev. 2026-12-01（用户 2026-11-30/12-01 裁定 B，`ISS-m20-040`，`m20-spec-005`）：D5.6 的「BootROM 对齐 store」由 `ILLI` 改为 `CFXMEM`。** 用户裁定：ADR/契约按 spec 改，QEMU / gem5 / chipyard RTL 三方统一为 `CFXMEM`。
+
+- **决策变更**：D5.6 矩阵 boot ROM 行的「对齐 store」一格 `ILLI（只读区域）` ⇒ **`CFXMEM`（只读核内区）**；未对齐 store 仍按优先级 2 归 `MALIGN`；D5.1 的 ILLI 触发集合删除「对 ROM 的 store（只读区域）」。
+- **依据（spec-first）**：BootROM 属 `cfx_power`（cfxha 63）的核内地址空间（`spec/DADAO-12 §2.1` 核内地址空间表）；`spec/DADAO-12 §2.1 + §5` 明定「对核内地址空间进行非法访问时，会触发对应核芯功能扩展的 `CFXMEM` 异常」（`§5` 路由表行「核内地址空间或内部存储故障（非 PTW）| CFXMEM」同义）——只读区写入属非法访问，故 `CFXMEM`、`cause_info` = 被访问地址。本 ADR 原「ROM store → ILLI」自注「无 spec 依据」，现按 spec 收口。
+- **不变**：BootROM 的对齐 load/取指仍允许；`MALIGN` 优先级高于访问种类；Exit port 的两条 `ILLI` 与「取指到 exit port/未映射 → `CFXMEM`」等架构自定义项不变；D1–D5.5、D5.7/D5.8、D6 决策正文不变；历史条目保留（`Process-03`）。
+- **流程说明**：本次为经用户裁定的**就地修订**（`Process-03` 一般规则为「决策变更时新增 ADR 或标注 `Superseded`」的例外；`**状态**` 行已标 `rev. 2026-12-01`）。

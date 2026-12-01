@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..233c866
+index 0000000..5c19bef
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4292 @@
+@@ -0,0 +1,4221 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -110,62 +110,6 @@ index 0000000..233c866
 +static int cfx_idx(CPUDADAOState *env, int cfxha);
 +static DADAOTlbEntry *dadao_tlb_lookup(CPUDADAOState *env, uint64_t va);
 +
-+/* `sync_fault_info` sentinel for "the raise site could not supply cause_info".
-+ * Instruction encodings are 32-bit zero-extended values, so a 64-bit all-ones
-+ * word can never collide with one. */
-+#define DADAO_INFO_UNSET  (~(uint64_t)0)
-+
-+/* Instruction word at the faulting IP, for `ILLI`'s cause_info
-+ * (DADAO-12 §4.1 / Kaiwu §4.4: `cause_info` = 指令编码).
-+ *
-+ * Every other ILLI raise site carries the encoding from the translator
-+ * (`ctx->opcode`, see gen_exception_illegal); the read-only-ROM store check in
-+ * dadao_cpu_tlb_fill is raised from the TLB fill path, which cannot see the
-+ * instruction, so the word is read back from the faulting IP.  The address
-+ * rules are the ones that fetch used: core-internal segments are identity (the
-+ * cfx SRAM windows map onto their host region) and the memory window uses the
-+ * TLB entry the fetch installed.  Returns false when the word cannot be read;
-+ * the caller reports that instead of recording a made-up value.
-+ */
-+static bool dadao_insn_word(CPUDADAOState *env, uint64_t pc, uint32_t *word)
-+{
-+    const DadaoProfile *prof = DADAO_PROFILE(env);
-+    unsigned cfxha = DADAO_ADDR_CFXHA(pc);
-+    uint64_t off;
-+    hwaddr pa;
-+    MemTxResult res = MEMTX_OK;
-+
-+    pc &= DADAO_ADDR_MASK;
-+    if (dadao_sram_find(prof, cfxha) &&
-+        (off = pc & DADAO_VA_MASK) >= DADAO_SRAM_CFX_OFFSET &&
-+        off - DADAO_SRAM_CFX_OFFSET < dadao_sram_find(prof, cfxha)->size) {
-+        /* Core-internal SRAM (spec/Kaiwu §1.1, m20-spec-003): one window per
-+         * implemented cfx at internal offset 0x3ff_0000_0000 (incl. cfx0,
-+         * whose window is carved out of the memory-window VA range). */
-+        pa = DADAO_SRAM_HOST_BASE(cfxha) + (off - DADAO_SRAM_CFX_OFFSET);
-+    } else if (cfxha == DADAO_CFXHA_MEM) {
-+        DADAOTlbEntry *e;
-+
-+        if (!prof->ptw_supported || !(env->ptw_enable & 1)) {
-+            return false;
-+        }
-+        e = dadao_tlb_lookup(env, pc);
-+        if (e == NULL) {
-+            return false;
-+        }
-+        pa = e->pa | (pc & ((1ULL << e->size_log2) - 1));
-+    } else if (pc >= prof->ram_base && pc - prof->ram_base < prof->ram_size) {
-+        pa = pc;
-+    } else if (pc >= prof->rom_base && pc - prof->rom_base < prof->rom_size) {
-+        pa = pc;
-+    } else {
-+        return false;
-+    }
-+    *word = address_space_ldl_be(&address_space_memory, pa,
-+                                 MEMTXATTRS_UNSPECIFIED, &res);
-+    return res == MEMTX_OK;
-+}
-+
 +/* Map a direct machine fault to its exit code (spec/Kaiwu §7.1).
 + *
 + * Used only as the *machine-fault* fallback: when a synchronous exception
@@ -267,22 +211,6 @@ index 0000000..233c866
 +    default:
 +        *cause = DADAO_CAUSE_ILLI;
 +        *info = env->sync_fault_info;
-+        if (*info == DADAO_INFO_UNSET) {
-+            /* Raised where the encoding is not at hand (read-only-ROM store,
-+             * dadao_cpu_tlb_fill): read it back from the faulting IP, which
-+             * this point has already restored (DADAO-12 §4.1 requires the
-+             * instruction encoding as `ILLI`'s cause_info).  A failed read is
-+             * reported, never recorded as an invented value. */
-+            uint32_t word;
-+
-+            if (!dadao_insn_word(env, env->pc, &word)) {
-+                error_report("dadao: ILLI at IP 0x%016" PRIx64 " — the "
-+                             "instruction word for cause_info cannot be read "
-+                             "(DADAO-12 §4.1)", env->pc);
-+                exit(1);
-+            }
-+            *info = word;
-+        }
 +        break;
 +    }
 +}
@@ -1369,17 +1297,18 @@ index 0000000..233c866
 +    }
 +
 +    if (addr >= prof->rom_base && addr < prof->rom_base + prof->rom_size) {
-+        /* ROM: read+exec allowed. Store to ROM triggers ILLI (ADR-0004 D5.6).
-+         * The ROM MemoryRegion is readonly, so stores should not succeed.
-+         * However, TCG fast-path stores may not check write permission.
-+         * Catch stores here in the TLB fill path to raise ILLI. */
++        /* ROM: read+exec allowed.  A store is an illegal access to the
++         * core-internal read-only block -- BootROM belongs to cfx_power
++         * (DADAO-12 §2.1) -- so it is CFXMEM with cause_info = the accessed
++         * address (DADAO-12 §5), never ILLI.  The ROM MemoryRegion is
++         * readonly, but TCG fast-path stores may not check write permission,
++         * so the fault is raised here in the TLB fill path. */
 +        if (access_type == MMU_DATA_STORE) {
-+            /* `ILLI` with cause_info = the instruction encoding (DADAO-12
-+             * §4.1).  This path cannot see the instruction, so it leaves the
-+             * "not supplied" sentinel and dadao_sync_cause reads the word back
-+             * from the faulting IP. */
-+            env->sync_fault_info = DADAO_INFO_UNSET;
-+            cs->exception_index = DADAO_EXCP_ILLI;
++            if (probe) {
++                return false;
++            }
++            env->sync_fault_info = addr;   /* cause_info = 访存地址 */
++            cs->exception_index = DADAO_EXCP_CFXMEM;
 +            cpu_loop_exit_restore(cs, retaddr);
 +            /* not reached */
 +            return false;

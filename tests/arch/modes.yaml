@@ -93,7 +93,8 @@ cases:
   # 内容固定，构造不出该向量 —— 实测）。`arch-ptw-014` 与 007 的 ADWBFAIL
   # 子项已删除（用户 2026-11-25：页表必须放内存、不构建 ADWBFAIL 用例，`DIV-04`）。
   # cfx_access：body 访问 cfx_ptw（PTBR/ptw_enable/TLB 命令）、cfx_pmem
-  # （013 的 SRAM 旁路窗口）、cfx_power（ROM 取指与 015 的 ROM store）；
+  # （013 的 SRAM 旁路窗口）、cfx_power（固件 BootROM 取指；015 的 stub 走
+  # PTW 映射的内存窗口页，不再 store ROM）；
   # smon/umon 下处理程序在**当前模式监视器**名下运行，还要写它的异常向量并读
   # 它的 cg5 帧 ⇒ 再声明 smon(2)/umon(0)。三种模式共用同一份声明。
   arch-ptw-001:
