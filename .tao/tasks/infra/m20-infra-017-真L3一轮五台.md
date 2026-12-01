@@ -67,7 +67,7 @@
 1. `git status --porcelain -uall` ⇒ 恰 2 行（`tools/testcases/l3_run.py`、本任务书）；`git diff --name-only -- components spec contracts .tao/contracts` ⇒ 空。
 2. 三轮 meta/manifest/coverage 现场解析：r1 `…T014840Z` 01:48:40→02:06:12Z seed=014840Z wall=1052.2；A `…T031224Z` 03:12:24→03:29:59Z **同 seed** wall=1054.6；B `…T033146Z` 03:31:46→03:49:27Z 新 seed wall=1060.6；三者 hosts=5、`[exit marker] rc=1`、manifest 20 行、coverage 16 行。
 3. r1 vs A 抽查：manifest **20/20 相同**（`arch:qemu-system=1`、`unit:full=0`、`linux:k2=2`）；coverage **16/16 相同**（ran：inst.qemu 274、arch.qemu 45、gem5 20/6/6、chipyard 20/6）；每台 `ics150 8 job/91 case/89 ran`、`tao-clab 5/99/97`，墙钟 277.3→284.3、139.6→136.2（≤3%）；失败 id 集合逐个相同（qemu 6 / atomic 2 / timing 3 / vast 1）。
-4. `l3_run.py --self-test` ⇒ **rc=0，16/16 PASS**；`check_l3_report.py --self-test` ⇒ **rc=0，13/13 PASS**；`bash .work/evidence/m20-infra-017/run.sh` ⇒ **rc=0，22 PASS / 0 FAIL**（含 bootrom 注入 rc=1、还原 md5 相等、失联 ics199 rc=1）。
+4. `l3_run.py --self-test` ⇒ **rc=0，16/16 PASS**；`check_l3_report.py --self-test` ⇒ **rc=0，13/13 PASS**；`bash <运行期证据目录>/run.sh` ⇒ **rc=0，22 PASS / 0 FAIL**（含 bootrom 注入 rc=1、还原 md5 相等、失联 ics199 rc=1）。
 5. ①注入：把 r1 报告 manifest 全改 rc=0 + marker=0 ⇒ gate **rc=1**，唯一 FAIL = `meta.command 不指向 check-full`；对照把 command 改 `make check-full` ⇒ **rc=0**。
 6. ③ `make check-linux-k2` ⇒ **rc=2**，`[STAT] check-linux-k0: rc=1 143/146 项通过`；`make check-linux-k0` ⇒ **rc=0 PASS**。
 7. ②三轮 balance = 1.9868 / 2.0869 / 1.6643（均 >1.50 ⇒ run.log 各有 `load balance FAIL`）；arch 三格 61 例三轮全压 ics150(23+4+4)/ics160(22+4+4)。
@@ -76,7 +76,7 @@
 10. ⑥ `git show HEAD:…/l3_run.py` 的 `dispatch` = `for host in hosts` + 阻塞 `_ssh` ⇒ 串行，属实。
 11. `make check-l3-report L3_STAMP=20261201T033146Z` ⇒ **rc=2**（command 结构性 FAIL + 5 成员红）。
 
-**约束核验**：`components/**`/`spec`/`contracts` 零改动 ✅；`git status` 仅 2 个预期文件、无散落产物 ✅（**未提交**属提交前态，故三轮 `--allow-nonmaster`：`l3_run.py:816-834` 该开关只提前 return + WARNING，不碰覆盖/阈值/守卫 ✅）；日志在 `.work/` ✅；不改判据/seed/cap ✅；不提交 git ✅。（疏漏自查：我方评审日志曾落 `/tmp/opencode/`，已 cp 回 `.work/m20-infra-017/review/` 并删源。）
+**约束核验**：`components/**`/`spec`/`contracts` 零改动 ✅；`git status` 仅 2 个预期文件、无散落产物 ✅（**未提交**属提交前态，故三轮 `--allow-nonmaster`：`l3_run.py:816-834` 该开关只提前 return + WARNING，不碰覆盖/阈值/守卫 ✅）；日志在 `.work/` ✅；不改判据/seed/cap ✅；不提交 git ✅。（疏漏自查：我方评审日志曾落临时根，已 cp 回运行期证据目录并删源。）
 
 **判决：Needs Revision**（数据与代码均自洽，卡在验收 1 结构上不可达成）
 - **阻断（交架构师定）验收 1**：`check-l3-report rc=0` 我重跑 rc=2，两因：(a) `meta.command` 结构性不含 `check-full`（注入已证：**全绿也红**）；(b) 5 成员红 = 4 arch 格（已知缺口 150–157/061）+ `linux:k2`（③）。**(b) 在本件内不可能绿**，与目标 4「已知缺口不算失败」直接冲突 ⇒ 须二选一：改验收 1 为「三件套齐全 + 红行与 KNOWN-RED 基线逐 id 对账、gate 绿并入 `m20-infra-018`」，或把 150–157/k2 收口列为本件前置。(a) 修法二选一（`l3_run` 记 `command="make check-full"` / `check_l3_report` 接受 `l3_run.py`）——**属判据口径，须用户确认**。
