@@ -20,11 +20,16 @@
 3. **日志与汇总分离**：收尾把 `logs/<scope>-<suite>.log` 覆盖成一行（`unit-full.log` 211 KB→48 B），导致红因不可诊断。改为：成员日志**永不截断**，汇总写 `summary.tsv`/`manifest.tsv`；`check-l3-report` 读前者。
 4. **`meta.command` 与门控一致**：现记 argv，`check_l3_report` 要求含 `check-full` ⇒ **全绿也红**。二选一并写清：① `meta` 增 `entrypoint: check-full`（argv 保留）；② 门控接受 `l3_run.py` 直调形态并校验参数等价。
 5. **`linux:k2` 状态污染**：嵌套重跑 k0 得 143/146，单独 `make check-linux-k0` rc=0。先与 `ISS-m20-046` 查重；同因归并，不同因则修（例如 k2 的嵌套调用需独立 env/token 或隔离构建目录），**不许用豁免掩盖**。
-6. **`--seed` 可从 `make check-full` 透传**：加 `L3_SEED` 环境变量，便于复现（017 证明同 seed 逐项一致）。
+6. **长尾隔离（用户 2026-12-01 追加）**：L3 **不得被一两个慢例拖长**。按 `tests/data/cost-model.yaml` 的单例中位：
+   - **隔离阈值**：单例中位 **> 90 s** 的例不进 L3（归夜跑），L3 报告标 `deferred-longtail` 并给名单；
+   - **单例硬超时**：`min(max(60 s, 3×中位), 120 s)`——180 s 的 hang（如 power-001/002）在 120 s 被切断并记 `timeout`，不拖整轮；
+   - **按例成本分片**（与第 2 条合并）：最慢的例先派，避免末尾出现「一台还在跑 72 s 例、其余空转」；
+   - 报告打印「本轮最长单例耗时 / 因超时被切断的例」。
+7. **`--seed` 可从 `make check-full` 透传**：加 `L3_SEED` 环境变量，便于复现（017 证明同 seed 逐项一致）。
 
 ## 验收
 
-1. 5 台跑一轮：balance ratio ≤1.5（贴三轮/两轮数据）；每台 wall 差 ≤30%；`skipped-subset` 仅为未纳入型号。
+1. 5 台跑一轮：balance ratio ≤1.5（贴两轮数据）；每台 wall 差 ≤30%；`skipped-subset` 仅为未纳入型号；**最长单例 ≤120 s**、无「个别例拖整轮」现象（贴最长例与其所在节点）。
 2. 同 seed 两次：成员 rc、coverage 逐格 ran、每台 cases **逐项相同**（脚本化 diff，不靠肉眼）。
 3. 日志：跑完 `<member>.log` 大小 > 汇总；注入一个成员红 ⇒ 其日志保留完整现场（可 `grep` 到失败行）。
 4. `make check-l3-report` 在全绿报告上 rc=0；有红成员时 rc=1（可达两态都验）。
