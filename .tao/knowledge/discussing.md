@@ -141,12 +141,12 @@
 
 - **已定（用户 2026-12-01）**：
   - 选 **A = SRAM mailbox**：host 经 TSI 写 SRAM 握手字，power 轮询；不新增 TL 从口/CSR 窗口。
-  - **magic = `0xDADA_0000_0000_DADA`**（64 位，写满 `MAILBOX` 8 B）。**刻意不用对称值**：两个 32 位半字不同（高半 `0xDADA0000`、低半 `0x0000DADA`），端序或 32 位 chunk 写序错误会直接导致不匹配、停在轮询，从而**提早暴露**；内存字节序（大端）= `DA DA 00 00 00 00 DA DA`。
+  - **magic = `0xDADA_0000_0000_ADAD`**（64 位，写满 `MAILBOX` 8 B；用户 2026-12-01 最终值）。**刻意不用对称值**：高半 `0xDADA0000`、低半 `0x0000ADAD`：字序写反、字内字节序反、乃至逐字节全反转都会得到不同值，从而**提早暴露**、停在轮询；内存字节序（大端）= `DA DA 00 00 00 00 AD AD`。
   - **`VERSION` 宽度 = 8 B**（用户 2026-12-01 确认，spec 原「推定」转正）。
   - **轮询不到时无限等待**（不设超时、不 park 标记）。
   - **Kaiwu-Tiny 下 TSI 只允许读写 `cfx_power` 的 SRAM**；BootROM / hmon SRAM / 其它 cfx 一律拒绝（host 不得改固件）。
 - **推荐写入顺序**：payload → `VERSION=1` → `MAILBOX` 两半（先低后高，或反过来；因 magic 两半对称，顺序不影响最终值）；power 必须同时满足 `VERSION==1` 与 `MAILBOX==magic` 才放核；未满足则停在轮询，不复制 hmon、不跳应用。
-- **已定**：magic 64 位 `0xDADA00000000DADA`、`VERSION` 8 B、无限等待。
+- **已定**：magic 64 位 `0xDADA00000000ADAD`、`VERSION` 8 B、无限等待。
 - **约束**：TSI 是 TL master，不能直接写 cfx cg/rc；Tiny 无 MMIO 窗口；TSI 无中断线，power 只能轮询。
 
 ## N45. tohost/fromhost 与测试结果协议（**待裁**）
