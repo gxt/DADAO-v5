@@ -145,8 +145,7 @@
   - **`VERSION` 宽度 = 8 B**（用户 2026-12-01 确认，spec 原「推定」转正）。
   - **轮询不到时无限等待**（不设超时、不 park 标记）。
   - **Kaiwu-Tiny 下 TSI 只允许读写 `cfx_power` 的 SRAM**；BootROM / hmon SRAM / 其它 cfx 一律拒绝（host 不得改固件）。
-- **推荐写入顺序**：payload → `VERSION=1` → `MAILBOX` 两半（先低后高，或反过来；因 magic 两半对称，顺序不影响最终值）；power 必须同时满足 `VERSION==1` 与 `MAILBOX==magic` 才放核；未满足则停在轮询，不复制 hmon、不跳应用。
-- **已定**：magic 64 位 `0xDADA00000000ADAD`、`VERSION` 8 B、无限等待。
+- **写入顺序（spec 已写死）**：payload → `VERSION=1` → `MAILBOX` 低半 `0x0000ADAD` → 高半 `0xDADA0000`；`MAILBOX` 是最后提交字，power 只比较完整 8 B；未满足则停在轮询，不复制 hmon、不跳应用。
 - **约束**：TSI 是 TL master，不能直接写 cfx cg/rc；Tiny 无 MMIO 窗口；TSI 无中断线，power 只能轮询。
 
 ## N45. tohost/fromhost 与测试结果协议（**待裁**）
