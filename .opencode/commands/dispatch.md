@@ -62,6 +62,8 @@ agent: build
 
 ### 4. 调起实现子代理
 
+> **先提交任务书与台账，再从该 commit 建 worktree**：否则 worktree 内没有任务书，`check-milestones-fresh` 的 R2 会报红（`m20-gem5-012`/`m20-spec-007` 都踩过）。
+
 **本地任务先建 worktree（分支 = 任务号）并把 `.work`/`.dadao` 软链到主工作树**（`ISS-389`）：
 
 ```bash
