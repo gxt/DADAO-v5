@@ -38,7 +38,6 @@
 | m20-testcases-042 | 2026-12-01 15:44 | 3–5 h | arch `-d cpu` dump 超限（umon-012/013 + power） |
 | m20-gem5-011 | 2026-12-01 15:44 | 1–2 天 | gem5 timing 系统性失败 + umon-011 承载 |
 | m20-linux-008 | 2026-12-01 14:58 | 2–4 天 | 内核 wedge 组（die 0x82 / 页故障风暴 / 0x100） |
-| m20-chipyard-007 | 2026-12-01 14:58 | 2–3 h | Vast 固件窗口内 80 B 漂移 + testchipip 子模块 |
 | m20-qemu-005 | 2026-12-01 14:58 | 3–4 h | semihosting SYS_WRITE 不落 chardev |
 | m20-infra-018 | 2026-12-01 12:14 | 1–2 天 | L3 工具六项修复 + 长尾隔离（并发扇出已随 017 合入） |
 | m20-spec-005 | 2026-12-01 10:25 | 1–2 天 | BootROM store 归 CFXMEM（三方一致；ISS-m20-040 B） |
@@ -47,6 +46,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-chipyard-007 | 2026-12-01 15:45 | 节点缓存补丁集 gitlink 校验（ISS-m20-201）；200 待 chipyard 释放 |
 | m20-testcases-041 | 2026-12-01 15:42 | arch-cache 签名错位（载体读 rc4/rc5；期望未改） |
 | m20-testcases-045 | 2026-12-01 15:22 | 语料判读结论落档（coremark/hint 关闭；malloc-brk-fail KNOWN-RED） |
 | m20-spec-004 | 2026-12-01 14:18 | semihosting `SYS_ELAPSED`/`TICKFREQ` 时基口径（ISS-545 A；版本不升） |

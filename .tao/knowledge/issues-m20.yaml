@@ -1482,3 +1482,30 @@
     对槽变成「prev ip, cause id」，却长期无门控兜底。落点：把 cfx5 的 hmon 代表例（至少 003/004）
     纳入 L2 smoke 或定期检查；并在 `tests/arch/run_arch.py --self-test` 加一条静态核对——
     `cache.body.S` 对 `cg4` 的读取必须是 `rc4`/`rc5`（读 `rc2` 等于把 prev ip 当 cause id）。'
+- id: ISS-m20-270
+  scope:
+  - chipyard
+  - infra
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】子模块补丁集的本地 commit 不可复现：`apply_series.py` 用本机 git 身份 + 当前时间
+    commit（同一 tree `f25ad0b7…` 在 11-30 19:46 得到 `ca4f585`、12-01 12:05 得到 `d445193`），故
+    「全新私有树」的 gitlink 哈希与共享树记录不同（内容 tree 逐项相同）。m20-chipyard-007 已让
+    `sync_cache.py` 把记录的 gitlink 导出进镜像并校验节点可取（节点可 cat-file/checkout 到记录提交），
+    但节点 `private_source.sh` 仍会新建一个不同哈希的提交 ⇒ 任务书原句「0 差 gitlink」尚未成立。
+    落点：在 `apply_series.py` 固化 author/committer 身份与日期（或让 apply 复用已存在的同 tree 提交），
+    属口径变更，需用户裁定后实施。'
+- id: ISS-m20-271
+  scope:
+  - chipyard
+  - infra
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】`docs/Process-01` §14（第 242 行）仍写「子模块补丁集的本地 commit 不进镜像……节点由
+    `make apply-series` 自行生成」，与 m20-chipyard-007 新增的 `sync_cache.py` 口径冲突（导出并校验
+    `refs/dadao/patched/<mirror>/<commit>`，节点不再只核 lock pin）。落点：给 §14 补一条 rev 条目并
+    改写该句（语义变更属用户已授范围，文档随本件合入时一并更新）。'

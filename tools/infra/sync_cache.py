@@ -25,6 +25,16 @@ This tool fixes that in one command:
    ``dadao_extra = true``) the node must hold
    ``<cache>/submodules/<sanitized-path>.git`` with the pinned commit, because
    ``fetch.py`` refuses to clone those from GitHub on a build node.
+3. **patch-set gitlink export + verification** -- ``apply_series.py`` commits
+   the submodule patch set *locally*, so the component's applied tree (the
+   shared ``<work_root>/source/<component>``) records a submodule gitlink that
+   exists nowhere upstream.  Before rsyncing, each such recorded gitlink is
+   exported from the submodule worktree into the local mirror
+   (``refs/dadao/patched/<mirror>/<commit>``); the node-side check then also
+   requires every recorded gitlink, so a node can ``git cat-file``/checkout the
+   exact commit the patch set records instead of only the lock pin.  When the
+   shared applied tree is absent the requirement is skipped with a printed note
+   (a controller without ``make apply-series`` has nothing to export).
 
 Node inventory
 --------------
@@ -69,6 +79,10 @@ LOCAL_CACHE = REPO_ROOT / ".cache"
 SSH_OPTS = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=10")
 RSYNC_SSH = "ssh " + " ".join(SSH_OPTS)
 TRANSFERRED_RE = re.compile(r"Total transferred:\s*([\d,]+)\s+bytes")
+# Namespace for the patch-set commits exported into a submodule mirror; one ref
+# per commit keeps every historical record reachable (so ``git gc`` in the
+# mirror never prunes a gitlink a node may still be asked for).
+PATCHSET_REF_PREFIX = "refs/dadao/patched/"
 # A dry run sends no file data, so rsync prints only the planned file size.
 PLANNED_RE = re.compile(r"Total transferred file size:\s*([\d,]+)\s+bytes")
 PARTIAL_RSYNC_CODES = {23, 24}  # partial transfer / vanished source files
@@ -154,6 +168,122 @@ def load_submodules() -> list[tuple[str, str, str]]:
                 fail(f"{lock}: required submodule {path!r} has no path/commit")
             found.append((path, submodule_mirror_name(path), commit))
     return found
+
+
+def git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", "-C", str(cwd), *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
+def load_patchset_gitlinks() -> tuple[list[tuple[str, str, str, Path]], list[str]]:
+    """``(path, mirror-name, commit, worktree)`` for every submodule patch set.
+
+    The commit is the **recorded** gitlink of the shared applied tree
+    (``<work_root>/source/<component>`` -- by Process-01 §14 that tree is the
+    master patch set, and its component commit records each patched submodule
+    HEAD).  Entries are only returned when the recorded object is really a
+    commit in the submodule worktree; a missing shared tree or worktree yields
+    a note instead of a requirement (nothing to export on a fresh controller).
+    """
+    manifest = REPO_ROOT / "manifests" / "components.lock.toml"
+    try:
+        data = tomllib.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        fail(f"cannot read {manifest}: {exc}")
+    work_root = data.get("work_root", ".work")
+    found: list[tuple[str, str, str, Path]] = []
+    notes: list[str] = []
+    for comp in data.get("component", []):
+        sets = comp.get("submodule_patch") or []
+        if not comp.get("enabled") or not sets:
+            continue
+        name = comp.get("name", "")
+        source = REPO_ROOT / work_root / "source" / name
+        if not (source / ".git").exists():
+            notes.append(
+                f"patch-set: {name}: applied tree {work_root}/source/{name} "
+                "absent; recorded gitlink requirements skipped"
+            )
+            continue
+        for entry in sets:
+            path = entry.get("path", "")
+            if not path:
+                fail(f"{manifest}: component {name!r} submodule_patch has no path")
+            worktree = source / path
+            if not (worktree / ".git").exists():
+                notes.append(
+                    f"patch-set: {name}/{path}: submodule worktree absent; "
+                    "recorded gitlink requirement skipped"
+                )
+                continue
+            head = git(source, "rev-parse", "--verify", "--quiet", f"HEAD:{path}")
+            commit = head.stdout.strip()
+            if head.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}", commit):
+                notes.append(
+                    f"patch-set: {name}/{path}: component HEAD records no "
+                    "gitlink; requirement skipped"
+                )
+                continue
+            if git(worktree, "cat-file", "-e", f"{commit}^{{commit}}").returncode != 0:
+                fail(
+                    f"{worktree}: recorded gitlink {commit} is not a commit in "
+                    "the submodule worktree; run `make apply-series` first"
+                )
+            worktree_head = git(worktree, "rev-parse", "HEAD").stdout.strip()
+            if worktree_head != commit:
+                notes.append(
+                    f"patch-set: {name}/{path}: submodule worktree HEAD "
+                    f"{worktree_head[:12]} != recorded gitlink {commit[:12]} "
+                    "(shared tree not clean; exporting the recorded commit anyway)"
+                )
+            found.append((path, submodule_mirror_name(path), commit, worktree))
+    return found, notes
+
+
+def export_patchset_gitlinks(
+    entries: list[tuple[str, str, str, Path]],
+    dry_run: bool = False,
+    cache: Path | None = None,
+) -> list[str]:
+    """Export every recorded patch-set gitlink into the local submodule mirror."""
+    cache = LOCAL_CACHE if cache is None else Path(cache)
+    lines: list[str] = []
+    for path, mirror_name, commit, worktree in entries:
+        mirror = cache / "submodules" / f"{mirror_name}.git"
+        if not mirror.is_dir():
+            fail(
+                f"missing submodule mirror {mirror}; run `make fetch` with "
+                "submodules first"
+            )
+        ref = f"{PATCHSET_REF_PREFIX}{mirror_name}/{commit}"
+        have = git(mirror, "cat-file", "-e", f"{commit}^{{commit}}")
+        if have.returncode == 0:
+            lines.append(
+                f"patch-set {path} {commit}: already in submodules/{mirror_name}.git"
+            )
+            continue
+        if dry_run:
+            lines.append(f"dry-run: would export patch-set {path} {commit} -> {ref}")
+            continue
+        push = git(worktree, "push", "--quiet", str(mirror), f"{commit}:{ref}")
+        if push.returncode != 0:
+            fail(
+                f"cannot export patch-set commit {commit} ({path}) to {mirror}: "
+                f"{push.stderr.strip() or 'git push failed'}"
+            )
+        if git(mirror, "cat-file", "-e", f"{commit}^{{commit}}").returncode != 0:
+            fail(
+                f"{ref} exists in {mirror} but object {commit} is missing (the "
+                "mirror is corrupt): re-run the sync so rsync restores the "
+                "object files, or delete the stale ref and re-run"
+            )
+        lines.append(f"exported patch-set {path} {commit} -> {ref}")
+    return lines
 
 
 def load_components() -> list[tuple[str, str]]:
@@ -254,8 +384,9 @@ def verify_script(
     dest: str,
     components: list[tuple[str, str]],
     submodules: list[tuple[str, str, str]],
+    gitlinks: list[tuple[str, str, str]] | None = None,
 ) -> str:
-    """Build the node-side check: one ``cat-file -e`` per pinned commit."""
+    """Build the node-side check: one ``cat-file -e`` per required commit."""
     lines = [
         "set -u",
         f"cache={shlex.quote(dest)}",
@@ -294,6 +425,22 @@ def verify_script(
             "  fail=1",
             "fi",
         ]
+    for path, mirror_name, commit in gitlinks or []:
+        repo = f'"$cache"/submodules/{mirror_name}.git'
+        lines += [
+            f'if [ ! -d {repo} ]; then',
+            f'  printf "FAIL patch-set {path}: missing bare mirror '
+            f'.cache/submodules/{mirror_name}.git\\n"',
+            "  fail=1",
+            f'elif git -C {repo} cat-file -e '
+            f"{shlex.quote(commit + '^{commit}')} 2>/dev/null; then",
+            f'  printf "PASS patch-set {path} {commit}\\n"',
+            "else",
+            f'  printf "FAIL patch-set {path} {commit}: 补丁集记录的 gitlink '
+            f'不在节点镜像（cache stale, re-run sync）\\n"',
+            "  fail=1",
+            "fi",
+        ]
     lines.append('exit "$fail"')
     return "\n".join(lines) + "\n"
 
@@ -304,8 +451,9 @@ def run_verify(
     components: list[tuple[str, str]],
     submodules: list[tuple[str, str, str]],
     local: bool,
+    gitlinks: list[tuple[str, str, str]] | None = None,
 ) -> subprocess.CompletedProcess:
-    script = verify_script(dest, components, submodules)
+    script = verify_script(dest, components, submodules, gitlinks)
     argv = ["bash", "-c", script] if local else ssh_argv(host, script)
     return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
@@ -315,27 +463,32 @@ def process_host(
     host: str,
     components: list[tuple[str, str]],
     submodules: list[tuple[str, str, str]],
+    gitlinks: list[tuple[str, str, str]] | None = None,
 ) -> tuple[int, list[str]]:
+    gitlinks = gitlinks or []
     lines: list[str] = []
     try:
         dest = cache_path(host, args.repo, args.local)
         lines.append(f"cache: {dest}")
-        if not args.dry_run:
-            ensure_dir(host, dest, args.local)
-        sync = run_sync(host, dest, args.dry_run, args.local)
-        size = transferred_bytes(sync.stdout)
-        size_text = f"{size}" if size is not None else "unknown"
-        lines.append(f"rsync rc={sync.returncode} total_transferred={size_text} bytes")
-        if sync.stderr.strip():
-            lines += [f"rsync stderr: {line}" for line in sync.stderr.strip().splitlines()]
-        if sync.returncode != 0:
-            if sync.returncode in PARTIAL_RSYNC_CODES:
-                lines.append(
-                    "partial transfer: sources changed while copying; "
-                    "re-run once `make fetch` is idle (no --delete fallback)"
-                )
-            lines.append("sync failed; verification skipped")
-            return sync.returncode, lines
+        if args.verify_only:
+            lines.append("verify-only: rsync skipped")
+        else:
+            if not args.dry_run:
+                ensure_dir(host, dest, args.local)
+            sync = run_sync(host, dest, args.dry_run, args.local)
+            size = transferred_bytes(sync.stdout)
+            size_text = f"{size}" if size is not None else "unknown"
+            lines.append(f"rsync rc={sync.returncode} total_transferred={size_text} bytes")
+            if sync.stderr.strip():
+                lines += [f"rsync stderr: {line}" for line in sync.stderr.strip().splitlines()]
+            if sync.returncode != 0:
+                if sync.returncode in PARTIAL_RSYNC_CODES:
+                    lines.append(
+                        "partial transfer: sources changed while copying; "
+                        "re-run once `make fetch` is idle (no --delete fallback)"
+                    )
+                lines.append("sync failed; verification skipped")
+                return sync.returncode, lines
         if args.dry_run:
             lines.append(f"dry-run: would verify {len(components)} component(s):")
             lines += [f"  {name} {commit}" for name, commit in components]
@@ -343,8 +496,12 @@ def process_host(
                 f"dry-run: would verify {len(submodules)} required submodule(s):"
             )
             lines += [f"  {path} {commit}" for path, _mirror, commit in submodules]
+            lines.append(
+                f"dry-run: would verify {len(gitlinks)} patch-set gitlink(s):"
+            )
+            lines += [f"  {path} {commit}" for path, _mirror, commit in gitlinks]
             return 0, lines
-        verify = run_verify(host, dest, components, submodules, args.local)
+        verify = run_verify(host, dest, components, submodules, args.local, gitlinks)
         lines += [line for line in verify.stdout.splitlines() if line.strip()]
         if verify.stderr.strip():
             lines += [f"verify stderr: {line}" for line in verify.stderr.strip().splitlines()]
@@ -363,13 +520,14 @@ def parallel(
     args: argparse.Namespace,
     components: list[tuple[str, str]],
     submodules: list[tuple[str, str, str]],
+    gitlinks: list[tuple[str, str, str]] | None = None,
 ):
     hosts = args.resolved_hosts
     workers = max(1, min(args.jobs, len(hosts)))
     results: dict[str, tuple[int, list[str]]] = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         futures = {
-            pool.submit(process_host, args, host, components, submodules): host
+            pool.submit(process_host, args, host, components, submodules, gitlinks): host
             for host in hosts
         }
         for future in concurrent.futures.as_completed(futures):
@@ -386,6 +544,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--hosts", help="comma/space separated node list (default: $DADAO_NODES)")
     parser.add_argument("--repo", default="", help="node-side repository root (required; absolute or ~/...)")
     parser.add_argument("--dry-run", action="store_true", help="print the rsync plan and the components to verify; write nothing")
+    parser.add_argument("--verify-only", action="store_true", help="skip rsync and only run the node-side verification")
     parser.add_argument("--jobs", type=int, default=8, help="parallel nodes (default: 8)")
     parser.add_argument("--local", action="store_true", help="treat --repo as a local directory instead of ssh (self-test only)")
     return parser
@@ -401,8 +560,14 @@ def main(argv: list[str] | None = None) -> int:
         fail(f"local cache not found: {LOCAL_CACHE} (run `make fetch` first)")
     components = load_components()
     submodules = load_submodules()
+    patchset_entries, notes = load_patchset_gitlinks()
+    for note in notes:
+        print(f"note: {note}")
+    for line in export_patchset_gitlinks(patchset_entries, dry_run=args.dry_run):
+        print(f"patch-set: {line}")
+    gitlinks = [(path, mirror, commit) for path, mirror, commit, _wt in patchset_entries]
 
-    rows = parallel(args, components, submodules)
+    rows = parallel(args, components, submodules, gitlinks)
     worst = 0
     for host, rc, lines in rows:
         print(f"=== {host} rc={rc} ===")
