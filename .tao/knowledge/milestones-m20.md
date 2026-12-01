@@ -27,6 +27,7 @@
 | m20-chipyard-008 | 4–6 h | chipyard Vast power 超时与孤儿进程｜**等 007** |
 | m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |
 | m20-testcases-026 | 3–4 h | S3 `lr` 后异步中断进入 ⇒ `sc` 必败 |
+| m20-spec-006 | 2–3 天 | 架构册机型几何收敛 + power SRAM 三方一致（302/320）｜**等 spec-005 合入** |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
