@@ -6,7 +6,7 @@
 @@   条件寄存器 rdHA 为 rd0 合法（读出 0 ⇒ 条件不成立）
 @@ 数据块：`tests/inst/macros/inst_test.inc` 的 RDATA（rf 初值经 `ld.o` 装载）/ SCRATCH（落点，rb29 指）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
-@@ 用例：encoding 2 / semantic 4 / legality 1 / boundary 6 / overlap 1（链例 14 + 故障例 1）
+@@ 用例：encoding 2 / semantic 4 / legality 2 / boundary 6 / overlap 1（链例 15 + 故障例 1）
 @@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 注：① rf0 作目的时只写 FCSR 的 [33:32]/[4:0] ⇒ 其写内容不断言，只断言「不触发 ILLI」；
@@ -69,11 +69,20 @@
 	__VERIFY_MEM       14, SCRATCH, 0, 0x5555555555555555
 	st.o	rf10, [rb29, 0]
 	__CHECK_MEM        14, SCRATCH, 0, 0x0123456789ABCDEF
+	@@ 源 rf0 合法（读出 FCSR，值不确定）：只断言目的 == 当前 rf0，且未选中侧不被改写
+	set.rd	rd1, 1
+	__PREP_MEM2	rf5, 0x00, rf6, 0x10
+	cs.p	{rd1}?, rf5, rf0, rf6
+	rf2rd	{rd24}, {rf5}
+	rf2rd	{rd25}, {rf0}
+	__VERIFY_EQ_RD    15, rd24, rd25
+	st.o	rf6, [rb29, 0]
+	__CHECK_MEM        15, SCRATCH, 0, 0x3333333333333333
 
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 	@@ 目的 rf0 ⇒ ILLI（dst_rf0；汇编器拒绝该编码，故用原始字：rdHA=1, rfHB=0, rfHC=3, rfHD=4）
-	TEST_FAULT_ENC        15, ILLI, 0x650400C4, rb3, TEST_DATA, rd19, 0x000
+	TEST_FAULT_ENC        16, ILLI, 0x650400C4, rb3, TEST_DATA, rd19, 0x000
 
 	__TEST_SECTIONS
