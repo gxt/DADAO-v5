@@ -137,12 +137,15 @@
 - UART：实例号/索引语义未定义（Linux 阶段暂缓）。
 - 下一步：确认哪些进入 Linux 前任务；不恢复已删除的审计文件。
 
-## N44. TSI ↔ cfx_power 的交互（**待裁**）
+## N44. TSI ↔ cfx_power 的交互（**已定 2026-12-01**）
 
-- **背景（未定）**：用户已提出用 TSI 装载测试程序并输出结果；TSI 是否/如何与 power 交互（boot wait）尚未裁定。
-- **候选**：A = **SRAM mailbox**（host 经 TSI 写、power/hmon 轮询；不动 ISA spec，但 mailbox 地址需在 runtime/契约里定义；推荐）；B = 新增 TL 从口/CSR 窗口（把总线写翻译成 cfx 访问，类似 DM，需 spec/地址图）。
+- **已定（用户 2026-12-01）**：
+  - 选 **A = SRAM mailbox**：host 经 TSI 写 SRAM 握手字，power 轮询；不新增 TL 从口/CSR 窗口。
+  - **magic = `0xDADA_DADA_DADA_DADA`**（64 位，写满 `MAILBOX` 8 B；两半对称，规避端序歧义）。宽度建议 64 位（高 32 位非零可降低误匹配；32 位需把高半明确写 0，待用户最终确认）。
+  - **Kaiwu-Tiny 下 TSI 只允许读写 `cfx_power` 的 SRAM**；BootROM / hmon SRAM / 其它 cfx 一律拒绝（host 不得改固件）。
+- **推荐写入顺序**：payload → `VERSION=1` → `MAILBOX` 两半（先低后高，或反过来；因 magic 两半对称，顺序不影响最终值）；power 必须同时满足 `VERSION==1` 与 `MAILBOX==magic` 才放核；未满足则停在轮询，不复制 hmon、不跳应用。
+- **仍待确定**：`VERSION` 宽度是否 8 B（spec 标「推定」）；轮询是否设超时/失败 park 标记；32 位 vs 64 位 magic 的最终确认。
 - **约束**：TSI 是 TL master，不能直接写 cfx cg/rc；Tiny 无 MMIO 窗口；TSI 无中断线，power 只能轮询。
-- **待定**：boot wait / "load done" 握手、TSI 地址过滤（只允许 SRAM/mailbox，禁止 BootROM/ITCM/hmon）。**`MAILBOX` 的 magic 取值与写入顺序仍 `[OPEN]`**，spec 已写「power 必须同时检查 `VERSION==1` 与 `MAILBOX==magic`」，实现无法冻结。
 
 ## N45. tohost/fromhost 与测试结果协议（**待裁**）
 
