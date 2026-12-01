@@ -11,6 +11,9 @@ Rules:
         `-<后缀>`，如 `<任务号>-work`）。
   R1.2  **在用任务豁免**：`.tao/tasks/**/<任务号>[-*].md` 的 `**状态**` ∈
         {`待开始`,`待验收`,`待返工`} ⇒ 视为在用，不判红（不限时龄）。
+  R1.2b **被运行中进程占用豁免**：有进程以 cwd/exe/fd 引用该目录（扫 `/proc`）
+        ⇒ 不判陈旧（不是「可删的残留」；典型场景是另一个在跑任务复用已验证任务的
+        私有构建产物）。
   R1.3  其余目录 **mtime > `--max-age-hours`（默认 2 h）⇒ FAIL**：非任务号名、
         任务号无任务书、任务已 `已验证`（或任何非在用状态）均按此判红，按
         `du` 体积降序列出**前 `--top`（默认 5）大**并打印陈旧总数/总体积。
@@ -97,6 +100,45 @@ def task_book_status(repo: Path, dir_name: str) -> tuple[str | None, str | None]
 # scan
 # ---------------------------------------------------------------------------
 
+def proc_refs() -> set[str]:
+    """现场采集所有进程的 cwd/exe/fd 目标路径（用于 R1.2b 在用豁免）。"""
+    refs: set[str] = set()
+    try:
+        pids = os.listdir("/proc")
+    except OSError:
+        return refs
+    for pid in pids:
+        if not pid.isdigit():
+            continue
+        for name in ("cwd", "exe"):
+            try:
+                refs.add(os.readlink(f"/proc/{pid}/{name}"))
+            except OSError:
+                pass
+        fd_dir = f"/proc/{pid}/fd"
+        try:
+            fds = os.listdir(fd_dir)
+        except OSError:
+            continue
+        for fd in fds:
+            try:
+                refs.add(os.readlink(os.path.join(fd_dir, fd)))
+            except OSError:
+                pass
+    return refs
+
+
+def _proc_user(path: Path, refs: set[str]) -> str | None:
+    """返回占用该目录的 PID（字符串），没有则 None。"""
+    prefix = str(path) + os.sep
+    stem = str(path)
+    for ref in refs:
+        if ref == stem or ref.startswith(prefix):
+            m = re.match(r"/proc/(\d+)/", ref)
+            return m.group(1) if m else "?"
+    return None
+
+
 @dataclass
 class Stale:
     path: Path
@@ -117,11 +159,13 @@ def dir_size(path: Path) -> int:
 
 
 def scan_root(root: Path, max_age_h: float,
-              repo: Path) -> tuple[list[Stale], list[tuple[Path, str]]]:
+              repo: Path,
+              refs: set[str] | None = None) -> tuple[list[Stale], list[tuple[Path, str]]]:
     """扫描根的直接子目录；返回（陈旧项, 在用豁免项），陈旧项体积降序。"""
     now = time.time()
     stale: list[Stale] = []
     exempt: list[tuple[Path, str]] = []
+    refs = proc_refs() if refs is None else refs
     for entry in os.scandir(root):
         if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
             continue
@@ -132,6 +176,10 @@ def scan_root(root: Path, max_age_h: float,
         tid, status = task_book_status(repo, p.name)
         if status in IN_USE_STATUS:
             exempt.append((p, status))
+            continue
+        pid = _proc_user(p, refs)
+        if pid is not None:
+            exempt.append((p, f"被 PID {pid} 使用"))
             continue
         if tid is None:
             reason = "目录名非现行任务号"
@@ -168,11 +216,12 @@ def audit(roots: list[Path], max_age_h: float, top: int,
         return 0
 
     errors: list[str] = []
+    refs = proc_refs()
     for root in present:
         print("-" * 72)
         print(f"  扫描根: {root}")
         try:
-            stale, exempt = scan_root(root, max_age_h, repo)
+            stale, exempt = scan_root(root, max_age_h, repo, refs)
             total_n = sum(1 for e in os.scandir(root)
                           if e.is_dir(follow_symlinks=False))
         except OSError as exc:
@@ -184,7 +233,10 @@ def audit(roots: list[Path], max_age_h: float, top: int,
             print(f"    在用任务目录（{'/'.join(sorted(IN_USE_STATUS))}）豁免: "
                   f"{len(exempt)} 个")
             for p, status in exempt[:top]:
-                print(f"      E {p.name}: 状态 {status} ⇒ 视为在用")
+                if status in IN_USE_STATUS:
+                    print(f"      E {p.name}: 状态 {status} ⇒ 视为在用")
+                else:
+                    print(f"      E {p.name}: {status} ⇒ 视为在用")
         if stale:
             total_b = sum(s.size_b for s in stale)
             print(f"    陈旧（mtime > {max_age_h:g} h）: {len(stale)} 个 / {_human(total_b)}"
@@ -292,6 +344,19 @@ def self_test() -> int:
         rc, out = run([stale_dir("r-start", "m20-infra-912-work")], repo)
         case("注入⑥ 待开始任务 + `-work` 后缀 ⇒ 豁免 PASS", rc, out, 0,
              "状态 待开始 ⇒ 视为在用")
+
+        # R1.2b：已验证任务目录被运行中进程占用 ⇒ 豁免；进程退出后 ⇒ 回红。
+        busy_root = stale_dir("r-busy", "m20-infra-913")
+        child = subprocess.Popen(["sleep", "60"],
+                                 cwd=str(busy_root / "m20-infra-913"))
+        try:
+            rc, out = run([busy_root], repo)
+            case("注入⑥b 已验证目录被活进程占用 ⇒ 豁免 PASS", rc, out, 0, "被 PID")
+        finally:
+            child.terminate()
+            child.wait(timeout=10)
+        rc, out = run([busy_root], repo)
+        case("注入⑥c 进程退出后同一目录 ⇒ 回红 FAIL", rc, out, 1, "m20-infra-913")
 
         # 阈值注入：同一新鲜目录，max-age 降到 -1 h ⇒ 必须判红。
         rc, out = run([fresh_root], repo, max_age_h=-1.0)
