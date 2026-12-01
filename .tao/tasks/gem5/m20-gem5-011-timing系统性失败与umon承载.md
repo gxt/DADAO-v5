@@ -29,6 +29,17 @@ gem5 **timing** 在 arch 上系统性失败（atomic 同用例通过），且 `a
 
 独立 worktree（分支 `m20-gem5-011`）；不提交 git；不改 `spec/`/契约/其它引擎/RTL；还原 `cp`+md5；完成区 ≤30 行、无运行期路径；证据脚本 = 运行期证据目录内固定名 `run.sh`；新 issue 用预留号段 `ISS-m20-113`–`119`；节点重跑前查 `make check-disk` 与负载。
 
+## 阻塞记录（2026-12-01 15:33，未开工）
+
+按派单要求先查并行 gem5 写者，**发现 2 个未合入的并行写者**，停手上报：
+
+- `m20-qemu-005`：`components/gem5/patches/src/arch/dadao/semihosting.cc.patch` 工作树改动（mtime 12-01 15:21，md5 `a93757bc…` ≠ master `584a29d5…`），任务书状态 `待开始` ⇒ 在跑。
+- `m20-spec-005`：`components/gem5/patches/src/arch/dadao/{fs_tlb.cc,node_tlb.cc}.patch` + `components/gem5/changelog.md` 工作树改动（mtime 12-01 09:48，md5 均 ≠ master），任务书状态 `待开始`。
+
+两者均未合入 `master`（master `2b03d9f51`），且当前无 gem5 `scons`/`install-host` 进程。按「同一组件同一时刻一个写者」，未做任何写/构建/装/跑。待两者合入或明确串行口径后再开工。
+
+只读初判（未运行）：`0xbad00002` 是 arch 用例自身的自检失败码（`tests/arch/hart/cfx15.S:740` 等 `set.rd rd5, 0xBAD00002`），不是签名期望口径问题；`time/cache` 的 `rc=125 + 运行模式未观测到` 属早期中止，倾向 timing 模型承载缺口，仍需逐槽复现确认。
+
 ## 完成区
 
 **测试结果**：
