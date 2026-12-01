@@ -34,6 +34,7 @@ for _sub in (("tests", "shared"), ("tests", "arch"), ("tools", "infra")):
         sys.path.insert(0, _p)
 
 import paths as _paths                     # noqa: E402
+import chipyard_libs                       # noqa: E402
 import check_cfx15 as oracle               # noqa: E402
 
 CASES = {"arch-hart-001": ("hmon",), "arch-hart-002": ("smon", "umon")}
@@ -72,11 +73,11 @@ def _toolchain():
     return tools
 
 
-def _run(cmd, timeout, cwd=None):
+def _run(cmd, timeout, cwd=None, env=None):
     try:
         proc = subprocess.run(cmd, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, timeout=timeout,
-                              stdin=subprocess.DEVNULL, cwd=cwd)
+                              stdin=subprocess.DEVNULL, cwd=cwd, env=env)
         return proc.returncode, proc.stdout
     except subprocess.TimeoutExpired as exc:
         return -2, exc.stdout or b""
@@ -110,7 +111,11 @@ def run_case(case_id, mode, args, tools, work):
     cmd = [str(Path(args.sim).resolve()), "+permissive", "+verbose",
            "+loadmem=" + str(elf), "+semiout=" + str(console),
            "+max-cycles=8000000", "+permissive-off", "none"]
-    rc, out = _run(cmd, args.timeout, cwd=str(work))
+    # The harness carries the build machine's absolute RPATH; on a node the
+    # conda libs live under the node checkout, so export LD_LIBRARY_PATH
+    # (without it the sim exits 127 and the signature stream is empty).
+    rc, out = _run(cmd, args.timeout, cwd=str(work),
+                   env=chipyard_libs.env(_REPO))
     problems = []
     if rc == -2:
         problems.append("RTL 超时（%ds）" % args.timeout)
@@ -229,7 +234,10 @@ def main():
         return 2
     if args.work_dir:
         # 调用方管理的目录：不清理（只清本脚本 mkdtemp 自建的目录）。
-        work = Path(args.work_dir)
+        # 仿真器以 work 为 cwd 启动 ⇒ 相对 --work-dir 会把 `+loadmem` 的
+        # ELF 路径再拼一层，仿真器找不到镜像、秒退 rc=1（m20-infra-020：
+        # 串行测量的相对 work-dir 就这样把 hart 两例测成 2–7 s）。统一绝对。
+        work = Path(args.work_dir).resolve()
         work.mkdir(parents=True, exist_ok=True)
         return run_case(args.only, mode, args, tools, work)
     work = Path(tempfile.mkdtemp(prefix="hart-rtl-run-"))

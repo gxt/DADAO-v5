@@ -41,6 +41,7 @@ if str(_HERE.parent) not in sys.path:
     sys.path.insert(0, str(_HERE.parent))
 
 import paths as _paths                     # noqa: E402
+import chipyard_libs                       # noqa: E402
 import pmem_oracle as oracle               # noqa: E402
 
 CASES = {"arch-pmem-001": ("hmon",), "arch-pmem-002": ("smon", "umon")}
@@ -81,11 +82,11 @@ def _toolchain():
     return tools
 
 
-def _run(cmd, timeout, cwd=None):
+def _run(cmd, timeout, cwd=None, env=None):
     try:
         proc = subprocess.run(cmd, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, timeout=timeout,
-                              stdin=subprocess.DEVNULL, cwd=cwd)
+                              stdin=subprocess.DEVNULL, cwd=cwd, env=env)
         return proc.returncode, proc.stdout
     except subprocess.TimeoutExpired as exc:
         return -2, exc.stdout or b""
@@ -120,7 +121,8 @@ def run_case(case_id, mode, args, tools, work):
     cmd = [str(Path(args.sim).resolve()), "+permissive", "+verbose",
            "+loadmem=" + str(elf), "+semiout=" + str(console),
            "+max-cycles=%d" % MAX_CYCLES, "+permissive-off", "none"]
-    rc, out = _run(cmd, args.timeout, cwd=str(work))
+    rc, out = _run(cmd, args.timeout, cwd=str(work),
+                   env=chipyard_libs.env(_REPO))
     problems = []
     if rc == -2:
         problems.append("RTL 超时（%ds）" % args.timeout)

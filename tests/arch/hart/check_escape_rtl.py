@@ -32,6 +32,7 @@ for _sub in (("tests", "shared"), ("tools", "infra")):
         sys.path.insert(0, _p)
 
 import paths as _paths  # noqa: E402
+import chipyard_libs  # noqa: E402
 
 SRC = _HERE.with_name("escape_escalation.S")
 LDS = _HERE.with_name("cfx15.lds")
@@ -66,10 +67,10 @@ def _toolchain():
     return tools
 
 
-def _run(cmd, timeout, cwd=None):
+def _run(cmd, timeout, cwd=None, env=None):
     proc = subprocess.run(cmd, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, timeout=timeout,
-                          stdin=subprocess.DEVNULL, cwd=cwd)
+                          stdin=subprocess.DEVNULL, cwd=cwd, env=env)
     return proc.returncode, proc.stdout
 
 
@@ -129,7 +130,8 @@ def run_case(args, tools, work):
            "+loadmem=" + str(elf), "+semiout=" + str(console),
            "+max-cycles=2000000", "+permissive-off", "none"]
     try:
-        rc, out = _run(cmd, args.timeout, cwd=str(work))
+        rc, out = _run(cmd, args.timeout, cwd=str(work),
+                       env=chipyard_libs.env(_REPO))
     except subprocess.TimeoutExpired as exc:
         print("check_escape_rtl: RTL 超时（%ds）" % args.timeout,
               file=sys.stderr)
@@ -163,7 +165,9 @@ def main():
         return 2
     if args.work_dir:
         # 调用方管理的目录：不清理（只清本脚本 mkdtemp 自建的目录）。
-        work = Path(args.work_dir)
+        # 相对 work-dir 会让 `+loadmem` 的 ELF 路径相对仿真器的 cwd 再拼一次
+        # （同 check_hart_rtl / check_pmem_rtl）：统一绝对路径。
+        work = Path(args.work_dir).resolve()
         work.mkdir(parents=True, exist_ok=True)
         return run_case(args, tools, work)
     work = Path(tempfile.mkdtemp(prefix="escape-rtl-run-"))

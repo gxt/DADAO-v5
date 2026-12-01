@@ -82,6 +82,13 @@ _BOOTROM_NOTES = set()
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 
+# Single source of truth for the harness runtime library path (m20-infra-020):
+# the controller layout and the node (conda-pack) layout both live there.
+_SHARED = os.path.join(_REPO, "tests", "shared")
+if _SHARED not in sys.path:
+    sys.path.insert(0, _SHARED)
+import chipyard_libs  # noqa: E402
+
 DEFAULT_SIM = ("sims/verilator/simulator-chipyard.harness-WumingTinyConfig")
 DEFAULT_CHIPYARD_ROOT = ".work/source/chipyard"
 DEFAULT_MAX_CYCLES = 2_000_000_000
@@ -129,15 +136,13 @@ def default_sim(repo_root):
 
 
 def default_env(repo_root):
-    """``LD_LIBRARY_PATH`` the harness binary was linked against."""
-    root = abspath(repo_root, DEFAULT_CHIPYARD_ROOT)
-    libdirs = [os.path.join(root, ".conda-env", "riscv-tools", "lib"),
-               os.path.join(root, ".conda-env", "lib")]
-    libdirs = [d for d in libdirs if os.path.isdir(d)]
-    old = os.environ.get("LD_LIBRARY_PATH", "")
-    if old:
-        libdirs.append(old)
-    return {"LD_LIBRARY_PATH": ":".join(libdirs)}
+    """``LD_LIBRARY_PATH`` the harness binary was linked against.
+
+    The Verilator binary embeds the *build* machine's absolute RPATH, so a node
+    that received it through ``sync_node_artifacts.sh`` must point the loader at
+    its own checkout's conda libs (``tests/shared/chipyard_libs.py``).
+    """
+    return chipyard_libs.env(repo_root)
 
 
 def _shared_guard_available():

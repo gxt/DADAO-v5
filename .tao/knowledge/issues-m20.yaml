@@ -1612,3 +1612,21 @@
   closed_in: null
   resolved_by: null
   title: '【P3】gem5 `arch-power-001` 签名槽 15（`cfx_power_ctrl` 写 0 面）期望 0x0 实测 0x3：用改动前 `platform.py`（md5 51e8b976…）原样复现，属既有红、非 m20-testcases-043 引入。落点：gem5 的 `cfx_power_ctrl`（cg8 rc1）写 0 被接受/不产生 CFXREG 的路径，按 m20-testcases-042 把探针迁到 cg6/cg7 后的读法复核。'
+- id: ISS-m20-340
+  scope:
+  - infra
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P2】共享 `.dadao/cross-toolchain` 安装根在**批次运行期间**被并行会话改写，造成跨机二进制漂移且报告不可审计。
+  实测（m20-infra-020，2026-12-01）：控制器 qemu-system-dadao 在 16:25 / 18:27 两次被别的会话安装
+  （34ce3010→53ee49ac→28cd90eb），同期 7 台节点仍是 34ce3010；同一轮 L3 的 5 台会跑不同 qemu。
+  本任务用 `scp`+md5 把 4 台 ics 的 qemu 对齐到控制器 28cd90eb 并做 4 例功能冒烟（判定一致）后才跑 3 seed。
+  风险：L3/标定在安装中途开跑会让「同一次运行」混入两个 qemu 版本；`l3_run` 的 meta 只记录**控制器**
+  toolchain md5，节点侧二进制不记录/不校验 ⇒ 报告无法证明跨机同质。
+  落点：① 共享安装根安装（`make install-host`）与在跑 L3/长跑互斥（复用 `.dadao/gate.lock` 或 manifest 声明）；
+  ② `l3_run.preflight` 收集并比对各 host 的 qemu/gem5/chipyard 仿真器 md5，写入 meta（不一致即 fail-closed 或显式 WARNING）。
+  同族已关 **ISS-373**（单机安装根互撞，已由 writer_guard/private_install 收口）：本条与其**互补不重复**——373 是单机读/写互斥，
+  340 是**跨机漂移**（控制器 vs 节点二进制版本）+ L3 meta 只记控制器 md5、不记节点 md5 的可审计缺口。'

@@ -23,11 +23,13 @@ Coverage contract (user 2026-11-30 ruling, ``m20-infra-012``)
   its host.  Capacity = 3/4 cores (48/48/48/30/30/30/30/12).  ``--no-case-shard``
   assigns a whole member to one host on purpose; the balance guard then fails.
   **Balance is advisory** (user ruling 2026-12-01 B): ``>1.2`` prints a
-  WARNING and ``>2.0`` fails.  The id-level wall table is measured on the
-  controller at 8-way concurrency, so predicting node-serial walls carries a
-  -61%..+61% error (``tests/data/cost-model-cases.yaml`` header); the actual
-  guarantee against a long case dragging the round is the long-tail deferral
-  plus the per-case hard timeout, not this ratio.
+  WARNING and ``>2.0`` fails.  Arch cases are priced **per host class**
+  (``local64``/``ssh40``) from ``tests/data/cost-model-cases.node.yaml``,
+  measured serially on each class (``tools/testcases/measure_case_walls.py``);
+  the legacy ``cost-model-cases.yaml`` (controller, 8-way) is only a fallback
+  for a class the table does not know.  The actual guarantee against a long
+  case dragging the round is the long-tail deferral plus the per-case hard
+  timeout, not this ratio.
 * **Long-tail isolation**: a cell whose single-case median exceeds
   ``LONGTAIL_MEDIAN_S`` (90 s) is *deferred* to the night run and reported as
   ``deferred-longtail``; a single case's hard timeout is
@@ -459,12 +461,31 @@ def _reset_hosts(hosts: list[dict]) -> None:
         host["job_cost"] = {}
 
 
-def _place(hosts: list[dict], key: tuple[str, str, str], case_cost: float
+def host_class(host: dict) -> str:
+    """Cost-table class of a host: ``<transport><cores>`` (``local64``/``ssh40``)."""
+    return "%s%d" % (host["transport"], host["cores"])
+
+
+def _class_case_costs(case_costs_by_class: dict | None, host: dict):
+    """The per-case table measured for this host's class (``default`` fallback)."""
+    if not case_costs_by_class:
+        return None
+    return (case_costs_by_class.get(host_class(host))
+            or case_costs_by_class.get("default"))
+
+
+def _place(hosts: list[dict], key: tuple[str, str, str], price
            ) -> tuple[tuple, dict, float, float]:
-    """Host with the smallest projected wall after taking one more case."""
+    """Host with the smallest projected wall after taking one more case.
+
+    ``price(host)`` is the case's measured wall *on that host*: the node table
+    is per host class, so the same case can cost 84 s on a ``local64`` and
+    111 s on an ``ssh40`` (m20-infra-020).
+    """
     best = None
     corpus = key[0]
     for host in hosts:
+        case_cost = float(price(host))
         total, max_case = host["job_cost"].get(key, (0.0, 0.0))
         old = _job_wall(total, max_case, host["weight"], corpus)
         new = _job_wall(total + case_cost, max(max_case, case_cost),
@@ -488,11 +509,16 @@ def _commit(host: dict, key: tuple[str, str, str], case_cost: float,
 
 def assign_cases(cell_key, ids: list[str], hosts: list[dict], cost: dict,
                  case_shard: bool = True,
-                 case_costs: dict | None = None) -> dict[str, list[str]]:
+                 case_costs: dict | None = None,
+                 case_costs_by_class: dict | None = None) -> dict[str, list[str]]:
     """Assign one cell's cases across hosts (LPT on projected wall)."""
     median = _cost_for(cost, *cell_key)
 
-    def price(cid: str) -> float:
+    def price(host: dict, cid: str) -> float:
+        value = sampling.case_wall(_class_case_costs(case_costs_by_class, host)
+                                   or {}, *cell_key, cid)
+        if value is not None:
+            return value
         return (case_costs or {}).get(cid, median)
 
     buckets: dict[str, list[str]] = {h["name"]: [] for h in hosts}
@@ -503,21 +529,27 @@ def assign_cases(cell_key, ids: list[str], hosts: list[dict], cost: dict,
         buckets[hosts[0]["name"]] = list(ids)
         return buckets
     for cid in sorted(ids):
-        _score, host, old, new = _place(hosts, cell_key, price(cid))
+        _score, host, old, new = _place(hosts, cell_key,
+                                        lambda h, c=cid: price(h, c))
         buckets[host["name"]].append(cid)
-        _commit(host, cell_key, price(cid), old, new)
+        _commit(host, cell_key, price(host, cid), old, new)
     return buckets
 
 
 def assign_all(cells: dict, hosts: list[dict], cost: dict,
-               case_shard: bool = True) -> dict[tuple[str, str], list[str]]:
+               case_shard: bool = True,
+               case_costs_by_class: dict | None = None
+               ) -> dict[tuple[str, str], list[str]]:
     """Global LPT: slowest cases first, least projected host wall next.
+
+    A case is priced on the host it is placed on (host-class table); the global
+    sort uses its **worst** class so slow cases go first everywhere.
 
     Returns ``{(host_name, cell_key): [ids]}``.  ``hosts`` carry the projected
     wall after the assignment (printed by ``--plan-only``).
     """
     _reset_hosts(hosts)
-    items: list[tuple[float, tuple[str, str, str], str]] = []
+    items: list[tuple[float, tuple[str, str, str], str, object]] = []
     for key, cell in cells.items():
         if not cell.get("applies", True) or cell.get("deferred"):
             continue
@@ -526,17 +558,25 @@ def assign_all(cells: dict, hosts: list[dict], cost: dict,
         median = _cost_for(cost, *key)
         prices = cell.get("case_costs") or {}
         for cid in cell["ids"]:
-            items.append((float(prices.get(cid, median)), key, cid))
+            def price(host, c=cid, k=key, med=median,
+                      p=prices) -> float:
+                value = sampling.case_wall(
+                    _class_case_costs(case_costs_by_class, host) or {}, *k, c)
+                if value is not None:
+                    return value
+                return float(p.get(c, med))
+            worst = max(price(h) for h in hosts)
+            items.append((worst, key, cid, price))
     items.sort(key=lambda item: (-item[0], item[1], item[2]))
     buckets: dict[tuple[str, str], list[str]] = {}
     if not case_shard:
-        for _cost, key, cid in items:
+        for _cost, key, cid, _price in items:
             buckets.setdefault((hosts[0]["name"], key), []).append(cid)
         return buckets
-    for case_cost, key, cid in items:
-        _score, host, old, new = _place(hosts, key, case_cost)
+    for _cost, key, cid, price in items:
+        _score, host, old, new = _place(hosts, key, price)
         buckets.setdefault((host["name"], key), []).append(cid)
-        _commit(host, key, case_cost, old, new)
+        _commit(host, key, price(host), old, new)
     return buckets
 
 
@@ -600,10 +640,12 @@ def _chipyard_bin(config: str) -> str:
 
 def build_jobs(cells: dict, hosts: list[dict], cost: dict, seed: str,
                jobs_per_host: int, cell_shard: bool = True,
-               run_id: str | None = None) -> list[dict]:
+               run_id: str | None = None,
+               case_costs_by_class: dict | None = None) -> list[dict]:
     """Build every host's job list from one global LPT assignment."""
     jobs: list[dict] = []
-    assigned = assign_all(cells, hosts, cost, case_shard=cell_shard)
+    assigned = assign_all(cells, hosts, cost, case_shard=cell_shard,
+                          case_costs_by_class=case_costs_by_class)
     for key, cell in cells.items():
         if not cell.get("applies", True) or cell.get("deferred") or not cell["ids"]:
             continue
@@ -640,8 +682,12 @@ def build_jobs(cells: dict, hosts: list[dict], cost: dict, seed: str,
                         {"DADAO_TEST_PROFILE": "tiny"}))
             else:  # arch: one process per case (run_arch --case takes one id)
                 for cid in ids:
-                    case_t = per_case_timeout(cost, key, cid,
-                                              cell.get("case_costs"))
+                    host_costs = (_class_case_costs(case_costs_by_class, host)
+                                  or {})
+                    case_t = per_case_timeout(
+                        cost, key, cid,
+                        host_costs.get("arch", {}).get(engine, {})
+                        .get(variant) or cell.get("case_costs"))
                     if engine == "qemu":
                         commands.append(_arch_cmd(
                             cid, "qemu", base + "/" + cid,
@@ -1204,22 +1250,35 @@ def run_distributed(args) -> int:
         return 2
     report = Path(args.root) / "l3" / stamp
     cost = sampling.load_cost_model(args.cost_model)
-    case_costs = sampling.load_case_costs(args.case_costs)
+    case_costs_by_class = sampling.load_case_costs_by_class(args.case_costs)
+    default_costs = (case_costs_by_class.get("local64")
+                     or case_costs_by_class.get("default")
+                     or (case_costs_by_class[sorted(case_costs_by_class)[0]]
+                         if case_costs_by_class else {}))
     measure = sampling.read_measure(args.measure)
     seed = args.seed or stamp
     hosts = parse_hosts(args.hosts)
+    classes_used = sorted({host_class(h) for h in hosts})
+    classes_missing = [c for c in classes_used if c not in case_costs_by_class]
     cells = build_cells(seed, measure, cost, cap_cases=args.cap_cases,
                         full_qemu=args.full_qemu, qemu_only=args.qemu_only,
-                        corpus_filter=args.corpus, case_costs=case_costs)
+                        corpus_filter=args.corpus, case_costs=default_costs)
     deferred = {key: cell for key, cell in cells.items() if cell.get("deferred")}
     priced = sum(len(c.get("case_costs") or {}) for c in cells.values())
-    print("check-full: per-case costs: %d id(s) from %s"
-          % (priced, "tests/data/cost-model-cases.yaml" if case_costs
-             else "cell medians (no case-costs file)"))
+    costs_source = (args.case_costs
+                    or ("tests/data/cost-model-cases.node.yaml"
+                        if sampling.CASE_COSTS_NODE.is_file()
+                        else "tests/data/cost-model-cases.yaml"))
+    print("check-full: per-case costs: %d id(s) from %s; host classes=%s%s"
+          % (priced, costs_source if case_costs_by_class
+             else "cell medians (no case-costs file)", classes_used,
+             (" MISSING=%s (fallback)" % classes_missing)
+             if classes_missing else ""))
     if args.plan_only:
         pre_errors = preflight(hosts)
         jobs = build_jobs(cells, hosts, cost, seed, args.jobs,
-                          cell_shard=not args.no_case_shard, run_id=stamp)
+                          cell_shard=not args.no_case_shard, run_id=stamp,
+                          case_costs_by_class=case_costs_by_class)
         counts = {h["name"]: 0 for h in hosts}
         for job in jobs:
             counts[job["host"]] += len(job["case_ids"])
@@ -1281,7 +1340,8 @@ def run_distributed(args) -> int:
         for err in pre_errors:
             print("check-full: PREFLIGHT FAIL: %s" % err)
     jobs = build_jobs(cells, hosts, cost, seed, args.jobs,
-                      cell_shard=not args.no_case_shard, run_id=stamp)
+                      cell_shard=not args.no_case_shard, run_id=stamp,
+                      case_costs_by_class=case_costs_by_class)
     results, dispatch_errors = dispatch(hosts, jobs, stamp, Path(args.log_dir))
     filtered = args.qemu_only or args.corpus != "all"
     active_members = ({("%s" % k[0], SUITE[k]) for k in cells}
@@ -1441,17 +1501,19 @@ def run_distributed(args) -> int:
         "members": [{"scope": s, "suite": u, "cmd": c}
                     for s, u, c in DEFAULT_MEMBERS],
         "seed": seed, "hosts": [h["name"] for h in hosts], "plan": plan,
-        "case_costs": {"source": "tests/data/cost-model-cases.yaml"
-                       if case_costs else "cell-medians",
-                       "priced_cases": priced},
+        "case_costs": {"source": costs_source if case_costs_by_class
+                       else "cell-medians",
+                       "priced_cases": priced,
+                       "host_classes": classes_used,
+                       "missing_classes": classes_missing},
         "host_stats": host_stats, "balance_ratio": ratio,
         "balance_status": balance_status,
         "balance_thresholds": {"warn": BALANCE_WARN, "fail": BALANCE_FAIL},
         "balance_advisory": True,
-        "balance_note": ("advisory: cost-model-cases.yaml is measured at 8-way "
-                         "concurrency on the controller; node-serial arch walls "
-                         "are -61%..+61% off, so a paper-balanced plan can measure "
-                         "1.4-1.7. Long-case protection = deferred-longtail + "
+        "balance_note": ("advisory: arch cases are priced per host class "
+                         "(local64/ssh40) from the serially measured table; "
+                         "a missing class falls back to the default column. "
+                         "Long-case protection = deferred-longtail + "
                          "per-case hard timeout."),
         "balance_warning": balance_warning,
         "deferred_longtail": ["%s.%s.%s" % k for k in sorted(deferred)],
@@ -1693,6 +1755,29 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
     checks.append(("without per-case costs the cell median is used",
                    toy_walls == [72.5, 72.5, 72.5], str(toy_walls)))
 
+    # Host-class pricing (m20-infra-020): the same case is priced on the host
+    # it lands on, so a case that is cheap only on a node goes to the node.
+    hc_hosts = parse_hosts("h1:local@64,h2:ssh@40")
+    hc_cells = {("arch", "chipyard", "vast"): {
+        "applies": True, "ids": ["fast_local", "fast_node"],
+        "case_costs": {"fast_local": 50.0, "fast_node": 50.0}}}
+    hc_by_class = {
+        "local64": {"arch": {"chipyard": {"vast": {
+            "fast_local": 10.0, "fast_node": 100.0}}}},
+        "ssh40": {"arch": {"chipyard": {"vast": {
+            "fast_local": 100.0, "fast_node": 10.0}}}},
+    }
+    hc_assigned = assign_all(hc_cells, hc_hosts, cost,
+                             case_costs_by_class=hc_by_class)
+    local_ids = hc_assigned.get(("h1", ("arch", "chipyard", "vast")), [])
+    ssh_ids = hc_assigned.get(("h2", ("arch", "chipyard", "vast")), [])
+    checks.append(("host-class cost prices a case on its target host",
+                   local_ids == ["fast_local"] and ssh_ids == ["fast_node"],
+                   "local=%s ssh=%s" % (local_ids, ssh_ids)))
+    checks.append(("host class is transport+cores",
+                   [host_class(h) for h in hc_hosts] == ["local64", "ssh40"],
+                   str([host_class(h) for h in hc_hosts])))
+
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:
         print(f"  [{'PASS' if ok else 'FAIL'}] {name} ({detail})")
@@ -1722,7 +1807,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="cost model yaml (default: tests/data/cost-model.yaml)")
     ap.add_argument("--case-costs", default=None,
                     help="per-case measured wall yaml (default: "
-                         "tests/data/cost-model-cases.yaml when present)")
+                         "tests/data/cost-model-cases.node.yaml when present, "
+                         "else tests/data/cost-model-cases.yaml)")
     ap.add_argument("--measure", default=None, help="per-case measurement JSON")
     ap.add_argument("--jobs", type=int, default=0,
                     help="per-host runner jobs (0 = host weight, i.e. cores*3/4)")

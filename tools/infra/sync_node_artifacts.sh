@@ -142,6 +142,20 @@ for host in "${ARR[@]}"; do
             [ -n "$a" ] && [ "$a" != "$b" ] && { echo "  verify FAIL: $dst"; ok=0; }
         done
         [ "$ok" = "1" ] && echo "  verify: OK" || fail=1
+        # 运行时库判据（m20-infra-020）：仿真器内嵌的是**构建机**的绝对 RPATH，
+        # 节点上必须用本机 env 目录的 LD_LIBRARY_PATH 才能解析。ldd 仍报
+        # `not found` ⇒ chipyard 在 guest 跑起来前就以 rc=127 退出，arch 驱动读
+        # 到空签名流（`stream truncated: got 0 slots`）。md5 相同不等于能跑。
+        for sim in "$CY/sims/verilator/simulator-chipyard.harness-WumingTinyConfig" \
+                   "$CY/sims/verilator/simulator-chipyard.harness-WumingVastConfig"; do
+            miss=$(ssh -o BatchMode=yes "$host" \
+                "LD_LIBRARY_PATH='$REMOTE_REPO/$env_rel/riscv-tools/lib:$REMOTE_REPO/$env_rel/lib' ldd '$REMOTE_REPO/$sim' 2>&1 | grep -E 'not found|No such file'" || true)
+            if [ -n "$miss" ]; then
+                echo "  runtime libs FAIL: $(basename "$sim"): $miss"; fail=1
+            else
+                echo "  runtime libs OK: $(basename "$sim")"
+            fi
+        done
     fi
 done
 

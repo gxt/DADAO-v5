@@ -59,6 +59,7 @@ if str(_HERE.parent) not in sys.path:
     sys.path.insert(0, str(_HERE.parent))
 
 import signature as _signature             # noqa: E402  真源
+import chipyard_libs                       # noqa: E402
 import time_oracle as oracle               # noqa: E402
 
 PROBE = _HERE.with_name("time_rtl.S")
@@ -79,11 +80,11 @@ class SetupError(RuntimeError):
     """缺件/配置错误（退出码 2）。"""
 
 
-def _run(cmd, timeout, cwd=None):
+def _run(cmd, timeout, cwd=None, env=None):
     try:
         proc = subprocess.run(cmd, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, timeout=timeout,
-                              stdin=subprocess.DEVNULL, cwd=cwd)
+                              stdin=subprocess.DEVNULL, cwd=cwd, env=env)
         return proc.returncode, proc.stdout
     except subprocess.TimeoutExpired as exc:
         return -2, exc.stdout or b""
@@ -135,7 +136,8 @@ def run_sim(sim, elf, work, timeout):
     cmd = [str(sim), "+permissive", "+verbose", "+loadmem=" + str(elf),
            "+semiout=" + str(out), "+max-cycles=%d" % MAX_CYCLES,
            "+permissive-off", "none"]
-    rc, text = _run(cmd, timeout, cwd=str(work))
+    rc, text = _run(cmd, timeout, cwd=str(work),
+                    env=chipyard_libs.env(_REPO))
     log.write_bytes(text)
     return rc, out, log
 
