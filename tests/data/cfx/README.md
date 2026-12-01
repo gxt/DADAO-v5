@@ -13,7 +13,7 @@
   `cg0–63 × rc0–63` 被**恰好一行**覆盖；行可以覆盖 rc/cg 区间或数组（`[i]`）。
 - `cfx-platform-applicability.tsv`：cfx 级平台适用性（Tiny / Vast / QEMU user），
   以及 reserved cfxha 段（6–14、16–31、33–34、35–60）。
-- 检查器：`tools/integ/check_cfx_coverage.py`（只读上表 + spec/契约，退出码 0/1）。
+- 检查器：`tools/testcases/integ/check_cfx_coverage.py`（只读上表 + spec/契约，退出码 0/1）。
 - `three-way-report.md`：`m20-integ-002` 初版、`m20-integ-005` 随 Vast 新几何
   复核的 QEMU/gem5/RTL × Vast/Tiny 实测报告（覆盖统计、差异清单、不可断言
   复位项的逐类依据）。
@@ -111,7 +111,7 @@
 ## 用法
 
 ```sh
-python3 tools/integ/check_cfx_coverage.py   # rc=0 全过；rc=1 有 FAIL；rc=2 输入不可读
+python3 tools/testcases/integ/check_cfx_coverage.py   # rc=0 全过；rc=1 有 FAIL；rc=2 输入不可读
 ```
 
 检查器只打印 `PASS/FAIL <check>: <说明>` 与现场派生的 `INFO` 计数，

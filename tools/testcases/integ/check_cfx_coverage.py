@@ -33,7 +33,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 MATRIX = ROOT / "tests/data/cfx/cfx-register-matrix.tsv"
 APPLIC = ROOT / "tests/data/cfx/cfx-platform-applicability.tsv"
 ALIASES = ROOT / "contracts/cfx-aliases.txt"

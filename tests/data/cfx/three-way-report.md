@@ -1,6 +1,11 @@
 # cfx/cg/rc 三方一致性实测报告（m20-integ-002 初版；m20-integ-005 新几何复核）
 
-期望源：`tests/data/cfx/cfx-register-matrix.tsv`（md5 `fd54f3a580ae0dcd97a79f7af8ff51dd`）。探针由 `tools/integ/cfx3/gen_probe.py`从矩阵生成，同一份源在 QEMU / gem5 / chipyard 上运行。
+> **口径变更（m20-integ-010）**：探针改为「每 cfxha 一组 + 按 action 派生槽位 +
+> 每子批 ≤240 槽 + reserved 不占槽 + 三腿签名统一落 `SIGNATURE`(base+0x1000)」。
+> 本文的**分组/槽数/行数**是 m20-integ-005 状态的快照，尚未按新口径重生成；
+> 新口径的现场统计以 `m20-integ-010` 的运行期证据与 `run_probe` 报告为准。
+
+期望源：`tests/data/cfx/cfx-register-matrix.tsv`（md5 `fd54f3a580ae0dcd97a79f7af8ff51dd`）。探针由 `tools/testcases/integ/cfx3/gen_probe.py`从矩阵生成，同一份源在 QEMU / gem5 / chipyard 上运行。
 
 ## 覆盖统计
 

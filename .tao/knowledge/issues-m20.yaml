@@ -1377,3 +1377,16 @@
   closed_in: M20
   resolved_by: 主会话 2026-12-01（sync_node_artifacts FILES 增补 bootrom 五件 + Vast 仿真器）
   title: 【P2】`sync_node_artifacts.sh` 的 `FILES` 不含 BootROM 生成物（`.dadao/tests/bootrom/**/*.bin`）⇒ 节点在仓库同步后仍用旧几何固件（实测 ics 为 11-12 的 step5 4 MiB / tiny 64 KiB）；`.dadao/` 被 gitignore，仓库同步救不了。处置：把 tiny/step5/vast/power 五件与 `WumingVastConfig` 加入同步清单（已修）；新节点/里程碑前必须跑一次该脚本。
+- id: ISS-m20-190
+  scope:
+  - qemu
+  - gem5
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】semihosting `SYS_WRITE(handle 1)` 在 `qemu-system-dadao` 与 gem5 不落 chardev
+    （`SYS_WRITEC` 正常、chipyard RTL 正常）：`tools/testcases/integ/cfx3` 探针的签名/console 输出不得不走逐字节回落（`PUTBUF`
+    先试 `SYS_WRITE` 再回落 `SYS_WRITEC`，签名 dump 同形）。对照：同一 reserved 探针去掉逐字节回落后，QEMU Vast console
+    0 B、gem5 0 B、chipyard RTL 18 B（`RESERVED OK n=48`）。落点：核对 qemu/gem5 的 semihosting
+    `SYS_WRITE` 实现（句柄 1 应写 stdout/chardev）或判定为平台行为差异并在探针保留回落；`m20-integ-010` 记录。
