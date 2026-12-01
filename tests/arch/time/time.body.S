@@ -14,7 +14,7 @@
 @@   槽 4 增量有界：两次读数的高 32 位差 ∈ {0,1} ⇒ delta < 2^33 ⇒ 1
 @@        （真实间隔是数百~数万 count；该界只拦「跳到完全不同的量级」）
 @@   槽 5 epoch 合理：`t0` 高位置 0 ⇒ 1（`contract-see §3`：复位后从 0 起算）
-@@   槽 6 同基准：`cfx_hart cg8 rc2 cycle` 不早于紧邻的 `time_value` 读数 `t2`
+@@   槽 6 同基准：`cfx_hart cg8 rc4 cycle` 不早于紧邻的 `time_value` 读数 `t2`
 @@        且同一 2^32 窗口 ⇒ 1（`contract-see §3`：两者同基准、1 count = 1 ns；
 @@        单 hart 下读数相等，因此本用例只能判「同基准」，不能判两者不等）
 @@
@@ -56,7 +56,7 @@ t_gap:
 	@@ 第二次读数 t1（rd10），紧邻的 t2（rd11）与 cfx_hart cycle（rd12）
 	cfx2rd	cfx_time, cg10, rc1, rd10
 	cfx2rd	cfx_time, cg10, rc1, rd11
-	cfx2rd	cfx_hart, cg8, rc2, rd12
+	cfx2rd	cfx_hart, cg8, rc4, rd12
 
 	@@ 槽 2：单调（t1 >= t0；cmp.uo 给 -1/0/1）
 	cmp.uo	rd13, rd10, rd9

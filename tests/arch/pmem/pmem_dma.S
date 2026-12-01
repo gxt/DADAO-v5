@@ -2,14 +2,14 @@
 @@
 @@ 目的：在 **Kaiwu-Vast** 的三承载（QEMU / gem5 / chipyard `WumingVastConfig`）上
 @@ 验证 `spec/DADAO-12 §4.9`（DMA 与 D-cache 的一致性 = 软件负责）与
-@@ `§4.7`/`§5.4`（`ADR-0064`：`cfx_hart cg15` 是进入瞬间的捕获缓冲 / `cg5 rc8–rc11` 出口意图）的 **PMEM_DMA** 面：
+@@ `§4.7`/`§5.4`（`ADR-0064`/`ADR-0065`：`cfx_hart cg15` 是进入瞬间的捕获缓冲 / `cg5 rc0–rc3` 出口意图）的 **PMEM_DMA** 面：
 @@
 @@   * `cg15` DMA：配置/搬运/完成状态；8 B 往返与 3 B 部分拍（邻居字节保留）；
 @@     `DONE` / `ERROR` + `ERR_CODE`（SIZE / PA_FAULT；BootROM 可读不可写）。
 @@   * **DMA 与 D-cache 一致性（A）**：CPU 先写过 PA 页 ⇒ 按 A 在 `START` 前
 @@     对 PA 源区间 `clean`、在 `DONE && BUSY=0` 后对 PA 目标区间 `invalidate`；
 @@     断言 CPU 读到 DMA 写入的新值 / DMA 读到 CPU `clean` 过的值（不依赖硬件一致）。
-@@   * 放行位：mask = **当前运行模式 monitor** 的 `cg15 rc3`，bit32 = 源 cfxha 32；
+@@   * 放行位：mask = **当前运行模式 monitor** 的 `cg15 rc2`，bit32 = 源 cfxha 32；
 @@     源自己的 `cfx_pmem cg16 rc16` 也必须放开（复位全 1）；屏蔽期只置
 @@     `cfx_pmem cg16 rc17` bit0 / 汇总 `cfx_hart cg15 rc5` bit32，放行后异步进入。
 @@   * 捕获：`src_frame = 1 << 32`、`src_pending` 汇总在进入后仍置位（ack 才清）；
@@ -20,8 +20,8 @@
 @@   * 源 ack：`cfx_pmem cg16 rc18` W1C 只清中断 pending；`dma_status` 仍走自己的
 @@     W1C；解除屏蔽不产生遗留投递。
 @@   * **覆盖语义**：不搬走再到期 ⇒ 每次进入整体覆盖 `cg15`（不是只置 pending）。
-@@   * **正常异步返回**：`escape cfx_hart`（rc8/rc9 保持进入前模式/cfx、rc10 可改、
-@@     `rc11` 整字写目标 monitor 的 `cg15 rc3`）；`imms18 = 3` / `[17:2] != 0` ⇒ `ILLI`。
+@@   * **正常异步返回**：`escape cfx_hart`（rc0/rc1 保持进入前模式/cfx、rc3 可改、
+@@     `rc2` 整字写目标 monitor 的 `cg15 rc2`）；`imms18 = 3` / `[17:2] != 0` ⇒ `ILLI`。
 @@   * H/S/U 三模式各跑一次（`--defsym TMODE=3/2/0`），各写**自己** monitor 的
 @@     掩码行；投递目标都是 `cfx_hart` 的 supv 单向量。
 @@
@@ -299,14 +299,14 @@ h_trap_ok:
 	jump	[rb0, h_body]
 
 h_fault:
-	@@ 记录 cause_id / cause_info，再写 rc10 = prev ip + 4 后 escape
+	@@ 记录 cause_id / cause_info，再写 escape ip（cg5 rc3）= cause ip + 4 后 escape
 	cfx2rd	cfx_hmon, cg4, rc4, rd5
 	REC	rd5
 	cfx2rd	cfx_hmon, cg4, rc5, rd5
 	REC	rd5
-	cfx2rd	cfx_hmon, cg4, rc2, rd6
+	cfx2rd	cfx_hmon, cg4, rc3, rd6
 	add.si	rd6, 4
-	cfx2rc	cfx_hmon, cg5, rc2, rd6
+	cfx2rc	cfx_hmon, cg5, rc3, rd6
 	escape	cfx_hmon
 	swym	0
 
@@ -421,7 +421,7 @@ h_body:
 	@@ H 体在 hypv 下取异步进入 ⇒ 运行模式上限抬到 hypv（m18-spec-009）；
 	@@ handler 首帧 ack 后恢复默认 2，后续阶段在 supv 下进入。
 	WCFX_IMM cfx_hart, cg15, rc14, 3
-	WCFX_IMM cfx_hmon, cg15, rc3, MASK_ALL
+	WCFX_IMM cfx_hmon, cg15, rc2, MASK_ALL
 	PMW	4, (ST_DONE | ST_ERROR)
 	DMA_SETUP_CFX 0x100, (PA_T + 0x200), 8
 	DMA_GO CTRL_START
@@ -432,7 +432,7 @@ h_body:
 	REC	rd5				@@ 17 = 0（捕获缓冲尚未覆盖）
 	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5				@@ 18 = 0（还没有异步进入）
-	WCFX_IMM cfx_hmon, cg15, rc3, MASK_ALLOW_PMEM
+	WCFX_IMM cfx_hmon, cg15, rc2, MASK_ALLOW_PMEM
 capture_fallback:
 	set.rd	rd5, 0xDEAD0004
 	REC	rd5				@@ 投递未发生时才会执行
@@ -447,7 +447,7 @@ async_entry:
 	REC	rd5
 	cfx2rd	cfx_hart, cg15, rc1, rd5
 	REC	rd5
-	cfx2rd	cfx_hart, cg15, rc2, rd5
+	cfx2rd	cfx_hart, cg15, rc3, rd5
 	REC	rd5
 	cfx2rd	cfx_hart, cg15, rc4, rd5
 	REC	rd5
@@ -475,8 +475,8 @@ async_phase1:
 	REC	rd5				@@ 19
 	cfx2rd	cfx_hart, cg15, rc1, rd5
 	REC	rd5				@@ 20
-	cfx2rd	cfx_hart, cg15, rc2, rd5
-	REC	rd5				@@ 21
+	cfx2rd	cfx_hart, cg15, rc3, rd5
+	REC	rd5				@@ cause ip
 	cfx2rd	cfx_hart, cg15, rc4, rd5
 	REC	rd5				@@ 22 = 1<<32
 	cfx2rd	cfx_hart, cg15, rc5, rd5
@@ -491,21 +491,21 @@ async_phase1:
 	@@ 首帧后恢复默认运行模式上限 2（后续阶段在 supv 下进入）
 	WCFX_IMM cfx_hart, cg15, rc14, 2
 
-	@@ ---- 正常异步返回：rc8/rc9 = 进入前 (supv, cfx_hart)、rc10 = after_escape、
-	@@   rc11 = P1（整字写 smon cg15 rc3；bit15/32=1 ⇒ 后续事件先置 pending） ----
+	@@ ---- 正常异步返回：rc0/rc1 = 进入前 (supv, cfx_hart)、rc3 = after_escape、
+	@@   rc2 = P1（整字写 smon cg15 rc2；bit15/32=1 ⇒ 后续事件先置 pending） ----
 	set.rd	rd5, 2
 	cfx2rc	cfx_hart, cg5, rc0, rd5
 	set.rd	rd5, 15
 	cfx2rc	cfx_hart, cg5, rc1, rd5
-	set.rd	rd5, after_escape
-	cfx2rc	cfx_hart, cg5, rc2, rd5
 	set.rd	rd5, P1
-	cfx2rc	cfx_hart, cg5, rc3, rd5
+	cfx2rc	cfx_hart, cg5, rc2, rd5	@@ rc2 = escape intr mask（整字）
+	set.rd	rd5, after_escape
+	cfx2rc	cfx_hart, cg5, rc3, rd5	@@ rc3 = escape ip
 	escape	cfx_hart
 	swym	0
 after_escape:
-	cfx2rd	cfx_smon, cg15, rc3, rd5
-	REC	rd5				@@ 26 = P1（rc11 整字，返回第一条指令即生效）
+	cfx2rd	cfx_smon, cg15, rc2, rd5
+	REC	rd5				@@ 26 = P1（cg5 rc2 整字，返回第一条指令即生效）
 
 	@@ ---- 源 ack + 同界多源（TIMER 15 + DMA 32） ----
 	WCFX_IMM cfx_pmem, cg16, rc18, 1
@@ -513,9 +513,9 @@ after_escape:
 	REC	rd5				@@ 27 = 0（ack 后 pending 落）
 	cfx2rd	cfx_hart, cg15, rc4, rd5
 	REC	rd5				@@ 28 = 1<<32（捕获快照仍在）
-	WCFX_IMM cfx_smon, cg15, rc3, MASK_ALL
+	WCFX_IMM cfx_smon, cg15, rc2, MASK_ALL
 	WCFX_IMM cfx_hart, cg16, rc0, 0
-	cfx2rd	cfx_hart, cg8, rc2, rd5
+	cfx2rd	cfx_hart, cg8, rc4, rd5
 	add.si	rd5, 150
 	cfx2rc	cfx_hart, cg16, rc1, rd5
 	WCFX_IMM cfx_hart, cg16, rc0, 1
@@ -529,7 +529,7 @@ after_escape:
 	REC	rd5				@@ 30 = 1<<32（捕获未被覆盖）
 	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5				@@ 31 = 1
-	WCFX_IMM cfx_smon, cg15, rc3, MASK_ALLOW_BOTH
+	WCFX_IMM cfx_smon, cg15, rc2, MASK_ALLOW_BOTH
 multi_fallback:
 	set.rd	rd5, 0xDEAD0005
 	REC	rd5
@@ -541,8 +541,8 @@ async_phase2:
 	REC	rd5				@@ 32 supv
 	cfx2rd	cfx_hart, cg15, rc1, rd5
 	REC	rd5				@@ 33 cfx_hart
-	cfx2rd	cfx_hart, cg15, rc2, rd5
-	REC	rd5				@@ 34 multi_fallback
+	cfx2rd	cfx_hart, cg15, rc3, rd5
+	REC	rd5				@@ cause ip
 	cfx2rd	cfx_hart, cg15, rc4, rd5
 	REC	rd5				@@ 35 位图并集
 	cfx2rd	cfx_hart, cg15, rc5, rd5
@@ -556,7 +556,7 @@ async_phase2:
 	REC	rd5				@@ 38 = 0
 
 	@@ ---- 屏蔽 → pending → W1C ack → pending 落 → 放行无遗留投递 ----
-	WCFX_IMM cfx_smon, cg15, rc3, MASK_ALL
+	WCFX_IMM cfx_smon, cg15, rc2, MASK_ALL
 	DMA_SETUP_CFX 0x100, (PA_T + 0x400), 8
 	DMA_GO CTRL_START
 	POLL_BUSY
@@ -565,17 +565,17 @@ async_phase2:
 	WCFX_IMM cfx_pmem, cg16, rc18, 1
 	cfx2rd	cfx_hart, cg15, rc5, rd5
 	REC	rd5				@@ 40 = 0
-	WCFX_IMM cfx_smon, cg15, rc3, MASK_ALLOW_PMEM
+	WCFX_IMM cfx_smon, cg15, rc2, MASK_ALLOW_PMEM
 	BURN_SHORT	rd21, rb3
 	set.rd	rd5, 0xDEAD0006
 	REC	rd5				@@ 41 = 无遗留投递的见证
 
 	@@ ---- 覆盖语义：不搬走再到期 ⇒ 第二次进入整体覆盖 cg15 ----
-	WCFX_IMM cfx_smon, cg15, rc3, MASK_ALL
+	WCFX_IMM cfx_smon, cg15, rc2, MASK_ALL
 	DMA_SETUP_CFX 0x100, (PA_T + 0x500), 8
 	DMA_GO CTRL_START
 	POLL_BUSY
-	WCFX_IMM cfx_smon, cg15, rc3, MASK_ALLOW_PMEM
+	WCFX_IMM cfx_smon, cg15, rc2, MASK_ALLOW_PMEM
 overwrite_fallback:
 	set.rd	rd5, 0xDEAD0007
 	REC	rd5
@@ -587,8 +587,8 @@ async_phase3:
 	REC	rd5				@@ 42
 	cfx2rd	cfx_hart, cg15, rc1, rd5
 	REC	rd5				@@ 43
-	cfx2rd	cfx_hart, cg15, rc2, rd5
-	REC	rd5				@@ 44 overwrite_fallback
+	cfx2rd	cfx_hart, cg15, rc3, rd5
+	REC	rd5				@@ cause ip
 	cfx2rd	cfx_hart, cg15, rc4, rd5
 	REC	rd5				@@ 45 = 1<<32
 	cfx2rd	cfx_hart, cg15, rc5, rd5
@@ -612,8 +612,8 @@ setup_u:
 	st.o	rd6, [rb2, 0]
 	set.rd	rd6, 2
 	cfx2rc	cfx_ptw, cg12, rc0, rd6
-	WCFX_IMM cfx_hmon, cg15, rc3, MASK_ALL		@@ DMA 完成不得在 hypv 投递
-	WCFX_IMM cfx_umon, cg15, rc3, MASK_ALL
+	WCFX_IMM cfx_hmon, cg15, rc2, MASK_ALL		@@ DMA 完成不得在 hypv 投递
+	WCFX_IMM cfx_umon, cg15, rc2, MASK_ALL
 	WCFX_LABEL cfx_umon, cg3, rc15, u_entry
 	WCFX_IMM cfx_umon, cg3, rc14, 0
 	PMW	4, (ST_DONE | ST_ERROR)
@@ -629,8 +629,8 @@ setup_s:
 	set.rb	rb1, sig_bytes
 	set.rd	rd6, SIG_SLOTS*8
 	st.o	rd6, [rb1, 0]
-	WCFX_IMM cfx_hmon, cg15, rc3, MASK_ALL
-	WCFX_IMM cfx_smon, cg15, rc3, MASK_ALL
+	WCFX_IMM cfx_hmon, cg15, rc2, MASK_ALL
+	WCFX_IMM cfx_smon, cg15, rc2, MASK_ALL
 	WCFX_LABEL cfx_smon, cg3, rc15, s_entry
 	WCFX_IMM cfx_smon, cg3, rc14, 2
 	PMW	4, (ST_DONE | ST_ERROR)
@@ -646,10 +646,10 @@ s_entry:
 @@ 放行 ⇒ 同一界投递（进入 async_entry 的 S/U 分支）
 mode_body:
 	.if TMODE == 0
-	cfx2rd	cfx_umon, cg15, rc3, rd5
+	cfx2rd	cfx_umon, cg15, rc2, rd5
 	REC	rd5				@@ 0 本模式掩码行 = 全 1
 	.else
-	cfx2rd	cfx_smon, cg15, rc3, rd5
+	cfx2rd	cfx_smon, cg15, rc2, rd5
 	REC	rd5				@@ 0 本模式掩码行 = 全 1
 	.endif
 	POLL_PENDING PMEM_BIT
@@ -660,9 +660,9 @@ mode_body:
 	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5				@@ 3 = 0
 	.if TMODE == 0
-	WCFX_IMM cfx_umon, cg15, rc3, MASK_ALLOW_PMEM
+	WCFX_IMM cfx_umon, cg15, rc2, MASK_ALLOW_PMEM
 	.else
-	WCFX_IMM cfx_smon, cg15, rc3, MASK_ALLOW_PMEM
+	WCFX_IMM cfx_smon, cg15, rc2, MASK_ALLOW_PMEM
 	.endif
 umode_wait_begin:
 	set.rd	rd5, 0xDEAD0033

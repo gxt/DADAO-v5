@@ -130,7 +130,7 @@ _start:
 	@@ 当前运行模式掩码（umon）先**全屏蔽**：pending 可置位但不进入；body 在
 	@@ lr 之后放行 ⇒ 进入点钉死在放行后的第一条指令边界（entry_point）。
 	@@ smon/hmon 行保持复位全 1 ⇒ supv handler 执行时不会再嵌套进入。
-	WCFX_IMM   cfx_umon, cg15, rc3, MASK_ALL
+	WCFX_IMM   cfx_umon, cg15, rc2, MASK_ALL
 	@@ timer：源 mask 放开（复位全 1 ⇒ 显式清）；ctrl 关；cmp 全 1
 	WCFX_IMM   cfx_hart, cg16, rc16, 0
 	WCFX_IMM   cfx_hart, cg16, rc0, 0
@@ -163,11 +163,11 @@ u_entry:
 @@ ---------------------------------------------------------------------------
 u_body:
 	@@ 0 初始：user 掩码全屏蔽（TIMER 不放行）
-	cfx2rd	cfx_umon, cg15, rc3, rd5
+	cfx2rd	cfx_umon, cg15, rc2, rd5
 	REC	rd5
 
 	@@ 武装 TIMER：cmp = cycle + 150、ENABLE=1；掩码仍全屏蔽 ⇒ 只置 pending
-	cfx2rd	cfx_hart, cg8, rc2, rd5
+	cfx2rd	cfx_hart, cg8, rc4, rd5
 	add.si	rd5, 150
 	cfx2rc	cfx_hart, cg16, rc1, rd5
 	WCFX_IMM   cfx_hart, cg16, rc0, 1
@@ -190,7 +190,7 @@ u_body:
 	set.rd	rd4, SRC_DATA			@@ sc 源（≠ 初值）
 
 	@@ 放行 user 掩码 ⇒ 下一个指令边界（= sc 本身）进入
-	WCFX_IMM   cfx_umon, cg15, rc3, MASK_ALLOW_TIMER
+	WCFX_IMM   cfx_umon, cg15, rc2, MASK_ALLOW_TIMER
 entry_point:
 	sc.o.nn	rd5, rd4, [rb3]		@@ 中断进入已清标记 ⇒ 必败、不写
 	REC	rd5				@@ 20 sc 结果 rdHB = 1（失败）
@@ -200,8 +200,8 @@ entry_point:
 	REC	rd5				@@ 22 excp_async_num = 1
 	cfx2rd	cfx_hart, cg7, rc5, rd5
 	REC	rd5				@@ 23 escape_num = 1
-	cfx2rd	cfx_umon, cg15, rc3, rd5
-	REC	rd5				@@ 24 掩码按 rc11 整字恢复 = allow
+	cfx2rd	cfx_umon, cg15, rc2, rd5
+	REC	rd5				@@ 24 掩码按 cg5 rc2 整字恢复 = allow
 	jump	[rb0, done_ok]
 
 @@ ---------------------------------------------------------------------------

@@ -8,11 +8,11 @@
     `ERR_CODE` one-hot：`spec/DADAO-12 §4.9`、`spec/Kaiwu §1.1/§3`；
   * DMA 与 D-cache 的一致性（软件 `clean`/`invalidate` 的顺序与粒度）：
     `spec/DADAO-12 §4.9`「DMA 与 D-cache 的一致性（软件负责）」+ `§4.6`；
-  * 源身份 = 源 cfxha（`TIMER` = 15、`PMEM_DMA` = 32）、monitor `cg15 rc3`
+  * 源身份 = 源 cfxha（`TIMER` = 15、`PMEM_DMA` = 32）、monitor `cg15 rc2`
     掩码、源 `cg16` mask/pending/ack、`cg15` 捕获缓冲 / 每次进入整体覆盖 /
     同一界多源一次进入：`spec/DADAO-12 §4.7`、`§4.9`、`§5.4`、`ADR-0064`、
     `contract-see §3`；
-  * `escape cfxHA` 的 `imms18` SBZ、`cg5 rc8`–`rc11` 出口意图与三类拒绝：`§5.1`/`§5.3`；
+  * `escape cfxHA` 的 `imms18` SBZ、`cg5 rc0`–`rc3` 出口意图与三类拒绝：`§5.1`/`§5.3`；
   * `CFXREG`/`CFXESC`/`ILLI` 位号：`contract-see §6.1`；
   * `cfx2rd`/`cfx2rc`/`escape` 编码：`contracts/opcodes.yaml`；
   * `cause_ip`：ELF 符号（投递发生在“下一条指令的边界”，该指令未执行）。
@@ -172,8 +172,8 @@ def expected(root, mode, syms):
         ("capture src_pending after entry (not cleared, ack pending)", pmem_bit),
         ("capture excp_async_num = 1 entry", 1),
         ("capture detail: dma_status = DONE", st_done),
-        # ---- 正常异步返回：rc11 整字写 smon cg15 rc3（返回到 after_escape） ----
-        ("escape rc11 whole word: smon mask = P1", P1),
+        # ---- 正常异步返回：cg5 rc2 整字写 smon cg15 rc2（返回到 after_escape） ----
+        ("escape cg5 rc2 whole word: smon mask = P1", P1),
         # ---- 源 ack ----
         ("ack: pending after W1C = 0", 0),
         ("ack: src_frame still the capture snapshot", pmem_bit),

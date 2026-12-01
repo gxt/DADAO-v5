@@ -10,7 +10,7 @@
     `PMEM_DMA`(32) 合并进入**同一次捕获**，`src_frame` = 位并集，
     `excp_async_num` 每次进入 +1（与源个数无关）。
   * **双掩码**（§5.4（一）（三））：源 `cg16 rc16` mask（1 = 屏蔽）与当前运行
-    模式 monitor（umon）`cg15 rc3` 的 bit15/bit32（0 = 允许）分别参与求值。
+    模式 monitor（umon）`cg15 rc2` 的 bit15/bit32（0 = 允许）分别参与求值。
   * **pending 跨模式、ack 才清**（§5.4（二）（七））：事件在 hypv 置位，模式
     切换不迁移/不清；异步进入不清 pending，只有源 `cg16 rc18` W1C 才清。
   * **进入-ack-返回跨模式**（§5.4（四）（七））：handler 在 cfx_hart/supv ack
@@ -74,7 +74,7 @@ def facts(root):
         raise OracleError("spec §5.4(四): 'interrupted instruction committed' missing")
     if not re.search(r"`async_cause_ip` = \*\*提交后的 `rb0`\*\*", spec):
         raise OracleError("spec §5.4(四): cause_ip = post-commit rb0 missing")
-    if not re.search(r"`rc2` = 已提交指令之后的 `rb0`，\*\*不重放\*\*", spec):
+    if not re.search(r"`rc3` = 已提交指令之后的 `rb0`，\*\*不重放\*\*", spec):
         raise OracleError("spec §5.4(七): 'return point, no replay' missing")
     if not re.search(r"cfx_hart_excp_escape_ip\s*<=\s*rb0", spec):
         raise OracleError("spec §5.4(五): hardware escape intent copy missing")
@@ -121,8 +121,8 @@ def expected(root, mode, syms):
         # ---- 同界多源一次进入（user → cfx_hart/supv）----
         ("entry prev_run_mode = user", M["user"]),
         ("entry prev_cfx_code = cfx_umon", umon),
-        ("entry cause_ip = delivery boundary", sym("multi_wait")),
-        ("entry prev_intr_mask = current-mode mask", mask_allow),
+        ("entry prev_intr_mask = current-mode mask (cg15 rc2)", mask_allow),
+        ("entry cause_ip = delivery boundary (cg15 rc3)", sym("multi_wait")),
         ("entry src_frame = TIMER | PMEM union", union),
         ("entry src_pending = union (not cleared)", union),
         ("entry TIMER cg16 rc17 still set", 1),

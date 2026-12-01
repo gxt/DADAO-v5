@@ -2,8 +2,8 @@
 """check_cfx15.py — `tests/arch/hart/cfx15.S` 的独立判据
 （`m16-chipyard-021` 起，`m18-testcases-004` 改到 R3）。
 
-0.8.1（`spec/DADAO-12 §3.6/§5.1/§5.3/§5.4`）：`cg15` rc0–rc5 是入口记录/捕获缓冲
-（每次进入整体覆盖，无 `frame_valid`）；`cg5 rc8`–`rc11` 是出口意图，异步返回与
+0.8.2 / ADR-0065（`spec/DADAO-12 §3.5/§3.6/§4.7/§5.1/§5.3/§5.4`）：`cg15` rc0–rc5 是入口记录/捕获缓冲
+（每次进入整体覆盖，无 `frame_valid`）；`cg5 rc0`–`rc3` 是出口意图，异步返回与
 同步共用 `escape cfxHA`；`imms18` 必须为 0（非 0 ⇒ `ILLI`），升权/目标未实现/
 `cfxha` 不符 ⇒ 当前 cfx 的 `CFXESC`。
 
@@ -14,9 +14,10 @@
     `spec/DADAO-12` §4.7 与 §5.4（一）；
   * `cg15` 入口记录/捕获槽的行号 / 访问属性 / 位宽、位图“软件只读（写忽略）”与
     “每次进入整体覆盖 / 无 `frame_valid`”：`spec/DADAO-12` §4.7 与 §5.4（二）(三)；
-  * 来源掩码在 `cfx0`–`cfx3 cg15 rc3`、复位全 1、`0=允许/1=屏蔽`：
+  * 来源掩码在 `cfx0`–`cfx3 cg15 rc2`、复位全 1、`0=允许/1=屏蔽`（`cg15 rc3`
+    保留读 0）：
     `spec/DADAO-12` §4.1–§4.4 与 §5.4（一）；
-  * `escape` 的 `imms18` SBZ、`rc8`–`rc11` 出口意图与三类拒绝（升权/目标未实现/`cfxha` 不符）：
+  * `escape` 的 `imms18` SBZ、`cg5 rc0`–`rc3` 出口意图与三类拒绝（升权/目标未实现/`cfxha` 不符）：
     `spec/DADAO-12` §5.1/§5.4（七）；
   * `CFXREG` / `ILLI` / `CFXESC` 位号：`contract-see` §6.1；
   * `cfx2rd`/`cfx2rc`/`escape` 编码：`contracts/opcodes.yaml`；
@@ -133,8 +134,8 @@ def facts(root):
     expect_rows = {
         "cfx_hart_async_prev_run_mode": (0, "HW/RO"),
         "cfx_hart_async_prev_cfx_code": (1, "HW/RO"),
-        "cfx_hart_async_cause_ip": (2, "HW/RO"),
-        "cfx_hart_async_prev_intr_mask": (3, "HW/RO"),
+        "cfx_hart_async_prev_intr_mask": (2, "HW/RO"),
+        "cfx_hart_async_cause_ip": (3, "HW/RO"),
         "cfx_hart_async_src_frame": (4, "HW/RO"),
         "cfx_hart_async_src_pending": (5, "HW/RO"),
         "cfx_hart_async_switch_run_mode": (14, "RW"),
@@ -177,7 +178,7 @@ def facts(root):
             spec, re.M):
         cg4[suffix] = (int(rc), access.strip())
     for rc, suffix in ((0, "prev_run_mode"), (1, "prev_cfx_code"),
-                       (2, "cause_ip"), (3, "prev_intr_mask")):
+                       (2, "prev_intr_mask"), (3, "cause_ip")):
         if cg4.get(suffix) != (rc, "HW/RO"):
             raise OracleError("spec §3.5: excp_%s must be rc%d HW/RO"
                               % (suffix, rc))
@@ -192,12 +193,12 @@ def facts(root):
             spec, re.M):
         cg5[suffix] = (int(rc), access.strip())
     for rc, suffix in ((0, "escape_run_mode"), (1, "escape_cfx_code"),
-                       (2, "escape_ip"), (3, "escape_intr_mask")):
+                       (2, "escape_intr_mask"), (3, "escape_ip")):
         if cg5.get(suffix) != (rc, "HW/RW"):
             raise OracleError("spec §3.6: excp_%s must be rc%d HW/RW"
                               % (suffix, rc))
-    if not re.search(r"`rc3`.*整字|整字.*`rc3`|复位全 1", spec):
-        raise OracleError("spec §3.6: rc3 reset all-ones not stated")
+    if not re.search(r"`rc2`.*整字|整字.*`rc2`|复位全 1", spec):
+        raise OracleError("spec §3.6: rc2 reset all-ones not stated")
     if not re.search(r"不得高于", spec):
         raise OracleError("spec §5.1: no privilege-escalation rule")
     if not re.search(r"整字", spec):
@@ -205,9 +206,10 @@ def facts(root):
     if not re.search(r"异步进入只写 `cfx_hart cg15`", spec):
         raise OracleError("spec §3.5/§3.6: async write set not stated")
 
-    # The async source mask row lives on cfx0-cfx3 (`cg15 rc3`, reset all ones).
+    # The async source mask row lives on cfx0-cfx3 (`cg15 rc2`, reset all ones);
+    # `cg15 rc3` is reserved and reads 0 (ADR-0065 D4).
     mask_rows = re.findall(
-        r"^\|\s*15\s*\|\s*3\s*\|\s*async intr mask\s*\|\s*"
+        r"^\|\s*15\s*\|\s*2\s*\|\s*async intr mask\s*\|\s*"
         r"cfx_(umon|jmon|smon|hmon)_async_intr_mask\s*\|\s*([^|]*)\|\s*"
         r"([^|]*)\|\s*([^|]*)\|", spec, re.M)
     if sorted(name for name, _, _, _ in mask_rows) != \
@@ -326,21 +328,21 @@ def expected(root, mode, syms):
         return [
             ("async prev_run_mode", prev_mode),
             ("async prev_cfx_code", prev_cfx),
-            ("async prev ip = delivery boundary", wait_label),
-            ("async prev intr mask = current-mode mask", MASK_PATTERN),
+            ("async prev intr mask = current-mode mask (cg15 rc2)", MASK_PATTERN),
+            ("async cause ip = delivery boundary (cg15 rc3)", wait_label),
             ("async src_frame = TIMER source bit", src_bit),
             ("async src_pending after entry (not cleared, ack pending)", src_bit),
             ("async switch read = cg15 rc14 (%d)" % entry_rc14, entry_rc14),
             ("async vector read = cg15 rc15", vec),
             ("cfx_hart excp_async_num = 1 frame", 1),
-            ("escape rc11 whole word: target monitor mask = ESC_RC11_PATTERN", 0x0123456789ABCDEF),
+            ("escape cg5 rc2 whole word: target monitor mask = ESC_RC2_PATTERN", 0x0123456789ABCDEF),
             ("escape_num = 1 after the async escape", 1),
             ("masked (all ones): pending = source bit", src_bit),
             ("masked: src_frame kept", src_bit),
             ("overwrite: prev_run_mode", phase2_mode),
             ("overwrite: prev_cfx_code", phase2_cfx),
-            ("overwrite: prev ip = rearm boundary", rearm_fb),
-            ("overwrite: prev intr mask", MASK_PATTERN),
+            ("overwrite: prev intr mask (cg15 rc2)", MASK_PATTERN),
+            ("overwrite: cause ip = rearm boundary (cg15 rc3)", rearm_fb),
             ("overwrite: src_frame = source bit", src_bit),
             ("overwrite: src_pending after entry (not cleared)", src_bit),
             ("overwrite: excp_async_num = 2 entries", 2),
@@ -349,15 +351,15 @@ def expected(root, mode, syms):
             ("ack (cg16 rc18 W1C): pending = 0", 0),
             ("re-armed while masked: pending = source bit", src_bit),
             ("third entry: prev_run_mode = supv", M["supv"]),
-            ("third entry: prev ip = unmask boundary", pend_fb),
-            ("third entry: prev intr mask", MASK_PATTERN),
+            ("third entry: prev intr mask (cg15 rc2)", MASK_PATTERN),
+            ("third entry: cause ip = unmask boundary (cg15 rc3)", pend_fb),
             ("third entry: src_frame = source bit", src_bit),
             ("third entry: excp_async_num = 3 entries", 3),
             ("final ack: pending = 0", 0),
-            ("jump target: prev ip = jump target", sym("jump_target")),
+            ("jump target: cause ip = jump target (cg15 rc3)", sym("jump_target")),
             ("jump target: prev_run_mode = supv", M["supv"]),
             ("jump target: prev_cfx_code = cfx_hart", ha),
-            ("jump target: prev intr mask", MASK_PATTERN),
+            ("jump target: prev intr mask (cg15 rc2)", MASK_PATTERN),
             ("jump target: src_frame = source bit", src_bit),
             ("jump target: converged", 1),
         ]
@@ -366,19 +368,19 @@ def expected(root, mode, syms):
         return [
             ("CFXESC escalation: cause", cfxesc),
             ("CFXESC escalation: info = escape cfx_hart", info1),
-            ("CFXESC escalation: prev ip", sym("esc_bad1")),
+            ("CFXESC escalation: cause ip", sym("esc_bad1")),
             ("CFXESC escalation: entry prev mode = supv", M["supv"]),
             ("CFXESC escalation: entry prev cfx = cfx_hart", ha),
             ("CFXESC escalation: monitor mask unchanged", MASK_PATTERN),
             ("CFXESC unimplemented target: cause", cfxesc),
             ("CFXESC unimplemented target: info = escape cfx_hart", info1),
-            ("CFXESC unimplemented target: prev ip", sym("esc_bad2")),
+            ("CFXESC unimplemented target: cause ip", sym("esc_bad2")),
             ("CFXESC unimplemented target: entry prev mode = supv", M["supv"]),
             ("CFXESC unimplemented target: entry prev cfx = cfx_hart", ha),
             ("CFXESC unimplemented target: monitor mask unchanged", MASK_PATTERN),
             ("CFXESC wrong cfxha: cause", cfxesc),
             ("CFXESC wrong cfxha: info = escape cfx_smon", info3),
-            ("CFXESC wrong cfxha: prev ip", sym("esc_bad3")),
+            ("CFXESC wrong cfxha: cause ip", sym("esc_bad3")),
             ("CFXESC wrong cfxha: entry prev mode = supv", M["supv"]),
             ("CFXESC wrong cfxha: entry prev cfx = cfx_hart", ha),
             ("CFXESC wrong cfxha: monitor mask unchanged", MASK_PATTERN),
@@ -388,14 +390,14 @@ def expected(root, mode, syms):
         head = [
             ("sync trap: prev_run_mode = hypv", M["hypv"]),
             ("sync trap: prev_cfx_code = cfx_hmon", C["hmon"]),
-            ("sync trap: prev ip = trap address", sym("h_trap")),
-            ("sync trap: prev intr mask = hmon cg15 rc3 reset", ALL1),
+            ("sync trap: prev intr mask = hmon cg15 rc2 reset", ALL1),
+            ("sync trap: cause ip = trap address (cg4 rc3)", sym("h_trap")),
             ("sync trap: cause id = CFXTRAP", 1 << f["cause"]["CFXTRAP"]),
             ("sync trap: cause info = trap encoding", 0x7F0C0000),
             ("sync trap: escape run mode = hypv", M["hypv"]),
             ("sync trap: escape cfx code = cfx_hmon", C["hmon"]),
-            ("sync trap: escape ip = trap address", sym("h_trap")),
-            ("sync trap: escape intr mask = hmon cg15 rc3 reset", ALL1),
+            ("sync trap: escape intr mask = hmon cg15 rc2 reset", ALL1),
+            ("sync trap: escape ip = trap address (cg5 rc3)", sym("h_trap")),
             ("hart_id", 0),
             ("cycle #1", (">", 0)),
             ("cycle #2 > #1", (">slot", 11)),
@@ -409,8 +411,8 @@ def expected(root, mode, syms):
             ("timer_ctrl <- 4 (bit2 RO, bits1:0 = 0)", 0),
             ("cg15 rc0 prev_run_mode reset", 0),
             ("cg15 rc1 prev_cfx_code reset", 0),
-            ("cg15 rc2 prev ip reset", 0),
-            ("cg15 rc3 prev intr mask reset", 0),
+            ("cg15 rc2 prev intr mask reset", 0),
+            ("cg15 rc3 cause ip reset", 0),
             ("cg15 rc4 src_frame reset", 0),
             ("cg15 rc5 src_pending reset", 0),
             ("cg15 rc0 write ignored (HW/RO)", 0),
@@ -450,7 +452,7 @@ def expected(root, mode, syms):
             ("ILLI: escape imms18=4 (info)",
              (0x7E << 24) | ((ha & 0x3F) << 18) | 4),
             ("ILLI: escape imms18=4 witness", 0xC0DE001B),
-            ("hmon cg15 rc3 async mask reset", ALL1),
+            ("hmon cg15 rc2 async mask reset", ALL1),
             ("masked timer pending = source bit", src_bit),
             ("masked timer src_frame = capture buffer (0)", 0),
         ]

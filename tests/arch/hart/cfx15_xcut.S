@@ -8,12 +8,12 @@
 @@      （`cfx_hart cg16 rc18` W1C），随后 **不写 `cg5 rc0`–`rc3`**，直接用硬件
 @@      捕获的出口意图 `escape cfx_hart` 返回 user 被中断现场。断言捕获的
 @@      `cg5 rc0`–`rc3`（模式/cfx/ip/掩码）与 `cg15 rc0`–`rc5` 一致。
-@@   2) **精确点 / 不重放**：在 `jump` 目标边界进入 ⇒ `cg15 rc2` = 目标；
-@@      返回点也是目标（`escape` 不改 `rc2`），目标处的首条指令**只执行一次**
+@@   2) **精确点 / 不重放**：在 `jump` 目标边界进入 ⇒ `cg15 rc3` = 目标；
+@@      返回点也是目标（`escape` 不改 `rc3`），目标处的首条指令**只执行一次**
 @@      （`rd9` 计数 = 1）：实现若把返回点报成已提交指令之前，目标会因为
 @@      重放而执行两次。搜索方式与 `cfx15.S` 相同（cycle 偏移逐次 +1）。
 @@   3) **双掩码 + pending 只由 ack 清**：源侧 `cfx_hart cg16 rc16` mask 与当前
-@@      运行模式 monitor（umon）`cg15 rc3` **分别**能单独阻断进入；异步进入
+@@      运行模式 monitor（umon）`cg15 rc2` **分别**能单独阻断进入；异步进入
 @@      **不清** pending（`cg16 rc17` / `cg15 rc5`），只有源 `cg16 rc18` W1C 才清。
 @@
 @@ 期望值见 `check_cfx15_xcut.py`（现场从 `spec/DADAO-12 §4.7/§5.4`、
@@ -134,7 +134,7 @@ _start:
 	WCFX_LABEL cfx_smon, cg2, rc15, smon_fault
 	@@ 当前运行模式掩码（umon）：bit15 = 0（允许 TIMER）；smon/hmon 行保持复位全 1
 	@@ ⇒ 若实现错取别的行，本 case 不会进入（可达 FAIL）。
-	WCFX_IMM   cfx_umon, cg15, rc3, MASK_ALLOW_TIMER
+	WCFX_IMM   cfx_umon, cg15, rc2, MASK_ALLOW_TIMER
 	@@ timer 关；源 mask 放开（复位全 1 ⇒ 显式清）
 	WCFX_IMM   cfx_hart, cg16, rc1, 0xFFFFFFFFFFFFFFFF
 	WCFX_IMM   cfx_hart, cg16, rc0, 0
@@ -167,7 +167,7 @@ u_entry:
 @@ ---------------------------------------------------------------------------
 u_body:
 	@@ 0/1 初始：monitor 掩码放行 TIMER；源 mask = 0（允许）
-	cfx2rd	cfx_umon, cg15, rc3, rd5
+	cfx2rd	cfx_umon, cg15, rc2, rd5
 	REC	rd5
 	cfx2rd	cfx_hart, cg16, rc16, rd5
 	REC	rd5
@@ -175,7 +175,7 @@ u_body:
 	@@ ---- A) 源 mask 阻断（monitor 放行）：只置 pending、不进入 ----
 	WCFX_IMM   cfx_hart, cg16, rc16, 1
 	WCFX_IMM   cfx_hart, cg16, rc0, 0
-	cfx2rd	cfx_hart, cg8, rc2, rd5
+	cfx2rd	cfx_hart, cg8, rc4, rd5
 	add.si	rd5, 150
 	cfx2rc	cfx_hart, cg16, rc1, rd5
 	WCFX_IMM   cfx_hart, cg16, rc0, 1
@@ -190,7 +190,7 @@ u_body:
 	REC	rd5				@@ 5 未进入
 
 	@@ ---- B) monitor mask 阻断（源放行）：先把当前模式掩码关掉，再放开源 ----
-	WCFX_IMM   cfx_umon, cg15, rc3, MASK_ALL
+	WCFX_IMM   cfx_umon, cg15, rc2, MASK_ALL
 	WCFX_IMM   cfx_hart, cg16, rc16, 0
 	BURN_SHORT	rd7, rb1
 	cfx2rd	cfx_hart, cg16, rc17, rd5
@@ -203,7 +203,7 @@ u_body:
 	REC	rd5				@@ 9 计数仍 0
 
 	@@ ---- C) 放行当前模式掩码 ⇒ 下一个指令边界进入（cause_ip = wait_begin） ----
-	WCFX_IMM   cfx_umon, cg15, rc3, MASK_ALLOW_TIMER
+	WCFX_IMM   cfx_umon, cg15, rc2, MASK_ALLOW_TIMER
 wait_begin:
 	set.rb	rb1, phase
 	ld.o	rd5, [rb1, 0]
@@ -220,8 +220,8 @@ wait_end:
 	jump	[rb0, fail_exit]
 
 after_entry:
-	@@ 24/25 返回后的证据：monitor 掩码按 rc11 整字恢复；进入计数 = 1
-	cfx2rd	cfx_umon, cg15, rc3, rd5
+	@@ 24/25 返回后的证据：monitor 掩码按 cg5 rc2 整字恢复；进入计数 = 1
+	cfx2rd	cfx_umon, cg15, rc2, rd5
 	REC	rd5
 	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5
@@ -287,7 +287,7 @@ jump_setup:
 	set.rd	rd12, 0			@@ cycle 偏移
 jump_arm:
 	set.rd	rd9, 0			@@ 目标到达计数（每次尝试清零）
-	cfx2rd	cfx_hart, cg8, rc2, rd3
+	cfx2rd	cfx_hart, cg8, rc4, rd3
 	add.uo	{rd0, rd5}, rd3, rd12
 	cfx2rc	cfx_hart, cg16, rc1, rd5
 	set.rb	rb2, jump_target
@@ -308,7 +308,7 @@ jump_retry:
 jump_done:
 	@@ 30/31 返回后：目标首条指令只执行一次；monitor 掩码整字恢复
 	REC	rd9
-	cfx2rd	cfx_umon, cg15, rc3, rd5
+	cfx2rd	cfx_umon, cg15, rc2, rd5
 	REC	rd5
 	jump	[rb0, done_ok]
 
@@ -318,7 +318,7 @@ jump_fail:
 	jump	[rb0, fail_exit]
 
 async_jump:
-	cfx2rd	cfx_hart, cg15, rc2, rd5
+	cfx2rd	cfx_hart, cg15, rc3, rd5
 	set.rb	rb2, jump_target
 	rb2rd	rd6, rb2, 1
 	cmp.uo	rd8, rd5, rd6
@@ -340,7 +340,7 @@ jump_miss:
 	@@ 未命中：ack 后把返回点改到 retry（软件出口意图），重新搜索
 	WCFX_IMM cfx_hart, cg16, rc18, 1
 	set.rd	rd6, jump_retry
-	cfx2rc	cfx_hart, cg5, rc2, rd6
+	cfx2rc	cfx_hart, cg5, rc3, rd6
 	escape	cfx_hart
 	swym	0
 

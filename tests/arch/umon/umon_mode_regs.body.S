@@ -37,8 +37,8 @@ test_body:
 	cfx2rd	cfx_umon, cg7, rc62, rd5
 	SIGUPD	rd5
 
-	@@ 槽 1：当前模式 monitor 的 async_intr_mask（cg15 rc3，初值全 1）
-	cfx2rd	cfx_umon, cg15, rc3, rd5
+	@@ 槽 1：当前模式 monitor 的 async_intr_mask（cg15 rc2，初值全 1；ADR-0065 D4）
+	cfx2rd	cfx_umon, cg15, rc2, rd5
 	SIGUPD	rd5
 
 	@@ 槽 2：cfx_id（cg4 rc0，= cfxha；`DADAO-12 §3.5`/§1 的 cfxha 表）

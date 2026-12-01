@@ -16,7 +16,7 @@ cases:
         note: >-
           hmon/hypv 124 槽：同步 trap 入口/出口意图、cg8 寄存器面、cfx_hart cg16 中断面、cg15 捕获布局
           （rc0–rc5 HW/RO 写忽略、rc6–rc13 reserved ⇒ CFXREG、rc14/rc15 RW）、
-          屏蔽→pending→放行、捕获/覆盖、正常异步 escape（rc11 整字、mask（cg15 rc3）在
+          屏蔽→pending→放行、捕获/覆盖、正常异步 escape（cg5 rc2 整字、mask（cg15 rc2）在
           第一条返回指令前生效）、jump 目标精确点、rc14 进入模式、以及
           escape 判据（升权 / 目标 cfx 未实现 / cfxha 不符 ⇒ CFXESC）；
           原始值由 check_cfx15.py 现场判
@@ -27,14 +27,14 @@ cases:
     checks:
       - label: hart-su
         note: >-
-          smon/supv 与 umon/user 38 槽：同一捕获/覆盖/正常异步 escape（rc11
+          smon/supv 与 umon/user 38 槽：同一捕获/覆盖/正常异步 escape（cg5 rc2
           整字 + 原子 mask）/jump 流程，掩码取当前模式 monitor（cfx_smon /
           cfx_umon）
         signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
 
   # S2 异步跨切面（m20-testcases-025）：进入-ack-返回跨模式（user → cfx_hart/supv →
   # user，handler 不写 cg5 rc0–rc3、用硬件捕获的出口意图）、精确点/不重放
-  # （jump 目标首条指令只执行一次）、源 cg16 rc16 与 umon cg15 rc3 双掩码、
+  # （jump 目标首条指令只执行一次）、源 cg16 rc16 与 umon cg15 rc2 双掩码、
   # pending 只由源 cg16 rc18 W1C 清。判据现场派生，见 check_cfx15_xcut.py。
   - id: arch-hart-003
     carrier: arch/hart/check_hart.py

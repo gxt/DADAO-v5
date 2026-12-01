@@ -24,7 +24,7 @@ step5 固件把 cause 写进 profile 的 `FAULT_RECORD` 并从 `cause_ip + 4` �
   2. **运行模式**：`+verbose` 的 `cfx2 …` trace 里，`ha = cfx_time` 的访问
      `mode=` 必须全部等于请求模式（`spec/Kaiwu §7.1` 的编码）——不由探针自述；
   3. **原始读数复核**：trace 里的 `ha=34 cg=10 rc=1` 读数据（`data=`）按出现
-     顺序取出 `t0/t1/t2`，`ha=15 cg=8 rc=2` 取出 `cycle`，交给
+     顺序取出 `t0/t1/t2`，`ha=15 cg=8 rc=4` 取出 `cycle`，交给
      `time_oracle.check_time_value` **重新判**单调 / 严格递增 / 增量有界 /
      epoch / 同基准（判据函数与 QEMU/gem5 侧共用）。这一条不依赖探针算出的
      谓词，是本平台对 `0 < t1-t0 < 2^32` 的**独立**复核。
@@ -161,7 +161,7 @@ def trace_facts(log: Path, time_ha: int, hart_ha: int) -> dict:
             modes.add(int(m.group("mode")))
             if cg == 10 and rc == 1:
                 times.append(data)
-        elif ha == hart_ha and cg == 8 and rc == 2:
+        elif ha == hart_ha and cg == 8 and rc == 4:
             cycles.append(data)
     return {"modes": sorted(modes), "times": times, "cycles": cycles}
 
@@ -288,7 +288,7 @@ def self_test() -> int:
         f = None
     if f:
         print("  PASS  判据现场派生（cfx_time=%d、freq=%d、CFXREG=%#x、"
-              "cycle 行 cg8 rc2）" % (f["time"], f["freq_hz"], f["cfxreg"]))
+              "cycle 行 cg8 rc4）" % (f["time"], f["freq_hz"], f["cfxreg"]))
 
     # 逐 case / 逐模式：槽数一致 + 每条断言可达 FAIL（mutation 必红）。
     for case_id in oracle.CASES:

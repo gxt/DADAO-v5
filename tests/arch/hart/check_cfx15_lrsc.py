@@ -123,7 +123,7 @@ def expected(root, mode, syms):
 
     return [
         # ---- user 预置：pending 已置位但被掩码挡住（未进入）----
-        ("initial umon cg15 rc3 = all ones (TIMER blocked)", ALL1),
+        ("initial umon cg15 rc2 = all ones (TIMER blocked)", ALL1),
         ("timer pending latched while masked = sub-event bit0",
          f["timer_subevent"]),
         ("cg15 rc5 aggregate = TIMER source bit", timer_bit),
@@ -134,8 +134,9 @@ def expected(root, mode, syms):
         # ---- 异步进入（user → cfx_hart/supv）：入口记录 ----
         ("entry prev_run_mode = user", M["user"]),
         ("entry prev_cfx_code = cfx_umon", umon),
-        ("entry cause_ip = post-commit rb0 = sc address", sym("entry_point")),
-        ("entry prev_intr_mask = current-mode mask", mask_allow),
+        ("entry prev_intr_mask = current-mode mask (cg15 rc2)", mask_allow),
+        ("entry cause_ip = post-commit rb0 = sc address (cg15 rc3)",
+         sym("entry_point")),
         ("entry src_frame = TIMER source bit", timer_bit),
         ("entry src_pending (not cleared by entry)", timer_bit),
         ("entry cg16 rc17 before ack = sub-event bit0", f["timer_subevent"]),
@@ -143,8 +144,9 @@ def expected(root, mode, syms):
         # ---- 出口意图由硬件捕获（handler 不写 rc0–rc3）----
         ("escape intent run_mode = user", M["user"]),
         ("escape intent cfx_code = cfx_umon", umon),
-        ("escape intent ip = interrupted sc boundary", sym("entry_point")),
-        ("escape intent mask = captured monitor mask", mask_allow),
+        ("escape intent mask = captured monitor mask (cg5 rc2)", mask_allow),
+        ("escape intent ip = interrupted sc boundary (cg5 rc3)",
+         sym("entry_point")),
         # ---- ack 才清 ----
         ("ack: cg15 rc5 = 0", 0),
         ("ack: cg16 rc17 = 0", 0),
@@ -153,7 +155,7 @@ def expected(root, mode, syms):
         ("sc failure does not write: data unit unchanged (not SRC)", init),
         ("excp_async_num = 1 after return", 1),
         ("escape_num = 1 after the async escape", 1),
-        ("umon cg15 rc3 restored whole-word = allow mask", mask_allow),
+        ("umon cg15 rc2 restored whole-word = allow mask", mask_allow),
     ]
 
 

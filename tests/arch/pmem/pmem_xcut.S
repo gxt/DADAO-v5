@@ -7,14 +7,14 @@
 @@      **同一次捕获**：`cg15 rc4 src_frame` = 两位并集、`excp_async_num` 只 +1、
 @@      不按 cfxha 拆成两次进入。
 @@   2) **双掩码**：两个源各自的 `cg16 rc16` mask（1 = 屏蔽）与当前运行模式
-@@      monitor（umon）`cg15 rc3` 的 bit15/bit32 **分别**能阻断进入；两源都放行
+@@      monitor（umon）`cg15 rc2` 的 bit15/bit32 **分别**能阻断进入；两源都放行
 @@      才合并进入。
 @@   3) **pending 跨模式、ack 才清**：事件在 hypv 就置位（monitor 掩码 + 运行模式
 @@      上限共同阻止进入），切换到 user 后仍置位（不迁移、不清）；异步进入**不清**
 @@      pending，只有源 `cg16 rc18` W1C 才清。
 @@   4) **进入-ack-返回跨模式**：handler 在 cfx_hart/supv 里 ack 两个源，随后
 @@      **不写 `cg5 rc0`–`rc3`**，用硬件捕获的出口意图 `escape cfx_hart` 返回
-@@      user 被中断现场（`rc2` = 已提交指令之后的 `rb0`，不重放）。
+@@      user 被中断现场（`cg15 rc3` = 已提交指令之后的 `rb0`，不重放）。
 @@
 @@ 期望值见 `pmem_xcut_oracle.py`（现场从 `spec/DADAO-12 §1/§4.7/§4.9/§5.4`、
 @@ `contract-see §3/§6.1`、`contracts/opcodes.yaml` 派生；`cause_ip` 用 ELF
@@ -157,8 +157,8 @@ _start:
 	WCFX_LABEL cfx_umon, cg0, rc15, smon_fault
 	WCFX_LABEL cfx_smon, cg2, rc15, smon_fault
 	@@ 当前运行模式掩码：hypv 与 user 都先全屏蔽（事件只置 pending）
-	WCFX_IMM cfx_hmon, cg15, rc3, MASK_ALL
-	WCFX_IMM cfx_umon, cg15, rc3, MASK_ALL
+	WCFX_IMM cfx_hmon, cg15, rc2, MASK_ALL
+	WCFX_IMM cfx_umon, cg15, rc2, MASK_ALL
 	@@ cfx_hart：user 行允许源 cfx_umon（body 在 user 读 cg16）；deleg 放开
 	@@ cg15/cg16/cg7（supv handler 以 cfx_hart 身份访问）
 	WCFX_IMM cfx_hart, cg0, rc2, 0xFFFFFFFFFFFFFFF8
@@ -177,7 +177,7 @@ _start:
 
 	@@ ---- 在 hypv 里让两个源都置 pending（hmon 全屏蔽 + rc14 默认 2 > hypv?）
 	@@   hypv = 3 > rc14(2) ⇒ 运行模式上限本身也阻止进入；只置 pending）----
-	cfx2rd	cfx_hart, cg8, rc2, rd5
+	cfx2rd	cfx_hart, cg8, rc4, rd5
 	add.si	rd5, 150
 	cfx2rc	cfx_hart, cg16, rc1, rd5
 	WCFX_IMM cfx_hart, cg16, rc0, 1
@@ -207,7 +207,7 @@ u_entry:
 @@ user 测试体
 @@ ---------------------------------------------------------------------------
 u_body:
-	cfx2rd	cfx_umon, cg15, rc3, rd5
+	cfx2rd	cfx_umon, cg15, rc2, rd5
 	REC	rd5				@@ 3 umon 行 = 全屏蔽（setup 写的）
 	cfx2rd	cfx_hart, cg15, rc5, rd5
 	REC	rd5				@@ 4 pending 跨模式仍为并集（不迁移/不清）
@@ -219,7 +219,7 @@ u_body:
 	@@ ---- 双掩码阻断：两源 rc16 mask = 1（monitor 放行 bit15/bit32）----
 	WCFX_IMM cfx_hart, cg16, rc16, 1
 	WCFX_IMM cfx_pmem, cg16, rc16, 1
-	WCFX_IMM cfx_umon, cg15, rc3, MASK_ALLOW_BOTH
+	WCFX_IMM cfx_umon, cg15, rc2, MASK_ALLOW_BOTH
 	BURN_SHORT	rd7, rb1
 	cfx2rd	cfx_hart, cg16, rc17, rd5
 	REC	rd5				@@ 7 源 mask 不阻止 pending 置位（TIMER bit0）
@@ -234,10 +234,10 @@ u_body:
 
 	@@ ---- 两源放行 ⇒ 同一指令边界合并进入 ----
 	@@ 先把当前模式掩码关掉，再放开两个源，最后放开掩码 ⇒ 只有一次进入
-	WCFX_IMM cfx_umon, cg15, rc3, MASK_ALL
+	WCFX_IMM cfx_umon, cg15, rc2, MASK_ALL
 	WCFX_IMM cfx_hart, cg16, rc16, 0
 	WCFX_IMM cfx_pmem, cg16, rc16, 0
-	WCFX_IMM cfx_umon, cg15, rc3, MASK_ALLOW_BOTH
+	WCFX_IMM cfx_umon, cg15, rc2, MASK_ALLOW_BOTH
 multi_wait:
 	set.rb	rb1, phase
 	ld.o	rd5, [rb1, 0]
@@ -254,7 +254,7 @@ wait_end:
 	jump	[rb0, fail_exit]
 
 after_entry:
-	cfx2rd	cfx_umon, cg15, rc3, rd5
+	cfx2rd	cfx_umon, cg15, rc2, rd5
 	REC	rd5				@@ 24 返回后整字恢复
 	cfx2rd	cfx_hart, cg7, rc4, rd5
 	REC	rd5				@@ 25 一次进入只 +1
@@ -272,9 +272,9 @@ async_entry:
 	cfx2rd	cfx_hart, cg15, rc1, rd5
 	REC	rd5				@@ 13 进入前 cfx = cfx_umon
 	cfx2rd	cfx_hart, cg15, rc2, rd5
-	REC	rd5				@@ 14 提交后的 rb0 = multi_wait
+	REC	rd5				@@ 14 进入前 monitor 掩码（cg15 rc2）
 	cfx2rd	cfx_hart, cg15, rc3, rd5
-	REC	rd5				@@ 15 进入前 monitor 掩码
+	REC	rd5				@@ 15 提交后的 rb0 = multi_wait（cg15 rc3）
 	cfx2rd	cfx_hart, cg15, rc4, rd5
 	REC	rd5				@@ 16 src_frame = 两位并集
 	cfx2rd	cfx_hart, cg15, rc5, rd5

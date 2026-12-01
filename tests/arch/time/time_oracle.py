@@ -6,7 +6,7 @@
 
   * `arch-time-001`（三模式 hmon/smon/umon，7 槽）：只读时间面 —— `time_freq`
     的读数与 RO 稳定性、`time_value` 的**单调 / 严格递增 / 增量有界**、
-    `time_value` 的高位（epoch 合理性）、与 `cfx_hart cg8 rc2 cycle` 的**同基准**
+    `time_value` 的高位（epoch 合理性）、与 `cfx_hart cg8 rc4 cycle` 的**同基准**
     关系（`DADAO-12 §4.9` / `contract-see §3`）。**cfx62 没有中断**，本 case
     不配置/不等待任何中断（探针注释写明）。
   * `arch-time-002`（只 hmon，6 槽）：寄存器面拒绝面 —— `cg10 rc2`/`rc63`
@@ -124,10 +124,10 @@ def facts(root=".") -> dict:
     if not re.search(r"与 `cfx_time_value` 同基准", contract):
         raise OracleError("contract-see §3: cycle/time same-base sentence "
                           "missing")
-    # cfx_hart 的同基准计数器：`cg8 rc0 = hart_id` 那一段里的 ``rc2 = cycle``。
-    m = re.search(r"`cg8 rc0 = hart_id = 0`.*?`rc2 = cycle`", contract, re.S)
+    # cfx_hart 的同基准计数器：ADR-0065 D5 布局里的 ``cg8 rc4 = cycle``。
+    m = re.search(r"`cg8 rc0 = current run mode`.*?`rc4 = cycle`", contract, re.S)
     if not m:
-        raise OracleError("contract-see §3: cfx_hart `rc2 = cycle` row missing")
+        raise OracleError("contract-see §3: cfx_hart `rc4 = cycle` row missing")
 
     # `CFXREG = 1 << 2`（`§3.6` / `§6.1`）。
     m = re.search(r"`1 << (\d+)`\s*\|\s*`CFXREG`", contract)

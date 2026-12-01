@@ -14,7 +14,7 @@ QEMU/gem5 驱动（`m16-testcases-014`）。
 
 用例：
   * `arch-pmem-001`（hmon/hypv，48 槽）：DMA / 状态 / 一致性 clean+invalidate /
-    ILLI / 捕获 / 正常异步 `escape`（rc11 整字）/ 同界多源一次进入 / ack / 覆盖；
+    ILLI / 捕获 / 正常异步 `escape`（cg5 rc2 整字）/ 同界多源一次进入 / ack / 覆盖；
   * `arch-pmem-002`（smon/supv、umon/user，10 槽）：DMA 在 hypv 启动、完成落在
     目标模式，各写自己 monitor 的掩码行 → pending → 放行 → 投递。
 

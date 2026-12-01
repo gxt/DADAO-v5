@@ -14,7 +14,7 @@
 #   * `cfx_time` 的 cfxha（34）、`cg = 10`、`rc0 = freq` / `rc1 = value`、两者 RO：
 #     `DADAO-12 §4.10`；
 #   * `time_freq = 1_000_000_000`（1 GHz ⇒ 1 count = 1 ns）、复位后从 0 起算、
-#     与 `cfx_hart cg8 rc2 cycle` 同基准：`contract-see §3`；
+#     与 `cfx_hart cg8 rc4 cycle` 同基准：`contract-see §3`；
 #   * `CFXREG = 1 << 2`：`DADAO-12 §3.6` / `contract-see §6.1`。
 schema: 1
 cases:
