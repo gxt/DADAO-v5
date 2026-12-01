@@ -60,8 +60,8 @@
 | `0x18` | `SYS_EXIT` | 报告退出 | 64 位：参数块〔原因码, 子码〕；不返回（见 §5） |
 | `0x19` | `SYS_SYNCCACHE` | 同步 Cache | 无参数；Cache 一致性同步 |
 | `0x20` | `SYS_EXIT_EXTENDED` | 报告退出（带退出码） | 参数块〔原因码, 退出码〕；不返回（见 §5） |
-| `0x30` | `SYS_ELAPSED` | 已流逝的 target ticks | 64 位：参数块〔64 位 ticks〕；返回 `0` / `−1` |
-| `0x31` | `SYS_TICKFREQ` | tick 频率 | 无参数；返回 ticks/秒 / `−1` |
+| `0x30` | `SYS_ELAPSED` | 已流逝的 target ticks（**tick 由实现定义**，允许返回宿主时钟；**不得**作性能/超时判据，改用 `cfx_time` 或指令数）[ADR-0058 D1] | 64 位：参数块〔64 位 ticks〕；返回 `0` / `−1` |
+| `0x31` | `SYS_TICKFREQ` | `SYS_ELAPSED` 的 tick 频率（ticks/秒，**描述该实现的 tick**）[ADR-0058 D1] | 无参数；返回 ticks/秒 / `−1` |
 
 - `SYS_SYNCCACHE (0x19)` 在 Arm Semihosting `Release 2.0` 中列为保留号；v5 沿用共享层既有号值并纳入服务集。[ADR-0020 D3]
 

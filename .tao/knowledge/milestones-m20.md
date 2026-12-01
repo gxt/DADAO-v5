@@ -31,12 +31,12 @@
 | --- | --- | --- | --- |
 | m20-infra-018 | 2026-12-01 12:14 | 1–2 天 | L3 工具六项修复 + 长尾隔离（并发扇出已随 017 合入） |
 | m20-spec-005 | 2026-12-01 10:25 | 1–2 天 | BootROM store 归 CFXMEM（三方一致；ISS-m20-040 B） |
-| m20-spec-004 | 2026-12-01 10:10 | 2–4 h | semihosting `SYS_ELAPSED`/`TICKFREQ` 时基口径（ISS-545 选 A） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-spec-004 | 2026-12-01 14:18 | semihosting `SYS_ELAPSED`/`TICKFREQ` 时基口径（ISS-545 A；版本不升） |
 | m20-testcases-040 | 2026-12-01 14:05 | llvm-test-suite 在 qemu-system 上分层跑通（214 例；static 201 PASS / dynamic 100 PASS） |
 | m20-infra-017 | 2026-12-01 12:12 | 首轮真 L3（5 台）+ 三轮一致性；并发扇出 |
 | m20-infra-016 | 2026-12-01 11:33 | 节点 chipyard 自建（JDK）+ TLROM 窗口守卫（ISS-m20-200/201） |

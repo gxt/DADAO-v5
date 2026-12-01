@@ -37,6 +37,12 @@ Tiny 装载窗口 image_window（0x2_0000 = 128 KiB）」的四个基准作为 p
 * ``text+data+bss <= image_window``（Tiny ``0x2_0000``，来自
   ``tests/ee-tiny/runtime.yaml``；上限现场从 machine_profile 读取）；
 * 计时数字 **只记录**，从不断言（见下）。
+* **时基**：coremark 语料的 ``>=10 s`` 运行时长自校验依赖宿主时基——QEMU 返回
+  宿主时钟，gem5/chipyard 返回仿真 tick（``contract-semihosting §3``/``ADR-0058
+  D1``：tick 由实现定义、允许宿主时钟）。同一迭代数在 gem5/chipyard（仿真 tick）
+  上可能打印 ``invalid``；这属**预期分类**（时基不可比），**不是移植失败**——本
+  驱动的判定口径只对 QEMU Tiny 成立，跨引擎跑结果时按此分类，不得据此改语料或
+  加时间阈值。
 
 clock() 口径（ADR-0058 D5；ISS-502 已由 m15-infra-010 闭合）
 -----------------------------------------------------------------
