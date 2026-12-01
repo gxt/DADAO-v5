@@ -296,6 +296,16 @@ cases:
     reasons:
       hmon: "hmon/hypv 的捕获流程（含寄存器面）由 arch-hart-001 覆盖；本 case 只出 S/U 两个镜像，避免同一 hmon 流程重复"
 
+  # S2 异步跨切面（m20-testcases-025）：事件在 user 产生、异步进入 cfx_hart 的
+  # supv 单向量、handler 只 ack 后用**硬件捕获**的出口意图返回 user；另测双掩码
+  # 与 jump 精确点/不重放。只定义 U 实例（S/U 的单源进入-ack-返回由 002 覆盖）。
+  arch-hart-003:
+    modes: [umon]
+    cfx_access: [hart]
+    reasons:
+      hmon: "本 case 的断言面是 user→supv→user 的跨模式返回（cg15 rc0 = user、cg5 rc0–rc3 硬件捕获）；hypv 单源流程由 arch-hart-001 覆盖"
+      smon: "supv 的单源进入-ack-返回由 arch-hart-002 覆盖；本 case 只补跨模式/双掩码/不重放"
+
   # cfx_pmem DMA 完成中断 + 同界多源（m16-testcases-014）。001 的槽序含
   # cfx_hart cg5/cg15 寄存器面与 escape 非法编码（ILLI 由当前模式 monitor 的
   # 处理程序记录，需要 hmon 的 h_fault）；S/U 的同一投递流程由 002 承担。
@@ -315,3 +325,14 @@ cases:
     cache_model: "on"
     reasons:
       hmon: "hmon/hypv 的 DMA/一致性/多源/覆盖全量由 arch-pmem-001 覆盖；本 case 只出 S/U 两个镜像"
+
+  # S2 异步跨切面（m20-testcases-025）：同界多源跨源 + 双掩码 + pending 跨模式，
+  # 事件在 hypv 置位、进入落到 cfx_hart 的 supv 单向量、返回 user 被中断现场。
+  arch-pmem-003:
+    modes: [umon]
+    cfx_access: [hart, pmem]
+    cache_model: "on"
+    reasons:
+      hmon: "hmon/hypv 的同界多源/覆盖由 arch-pmem-001 覆盖；本 case 补 hypv→user 的 pending 跨模式与双掩码，H 面重复"
+      smon: "supv 的单源 DMA 投递由 arch-pmem-002 覆盖；同界多源跨源的跨模式面只定义 U 实例"
+

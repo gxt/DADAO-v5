@@ -31,3 +31,18 @@ cases:
           整字 + 原子 mask）/jump 流程，掩码取当前模式 monitor（cfx_smon /
           cfx_umon）
         signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+
+  # S2 异步跨切面（m20-testcases-025）：进入-ack-返回跨模式（user → cfx_hart/supv →
+  # user，handler 不写 cg5 rc0–rc3、用硬件捕获的出口意图）、精确点/不重放
+  # （jump 目标首条指令只执行一次）、源 cg16 rc16 与 umon cg15 rc3 双掩码、
+  # pending 只由源 cg16 rc18 W1C 清。判据现场派生，见 check_cfx15_xcut.py。
+  - id: arch-hart-003
+    carrier: arch/hart/check_hart.py
+    checks:
+      - label: hart-xcut-umon
+        note: >-
+          umon/user 32 槽：源 mask 阻断（monitor 放行）→ monitor mask 阻断
+          （源放行）→ 放行后进入、cg15/cg5 入口记录与出口意图、ack 前 pending
+          保留/ack 后清零、纯硬件出口意图 escape 回 user、jump 目标精确点且
+          目标首条指令只执行一次
+        signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]

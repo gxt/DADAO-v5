@@ -45,3 +45,18 @@ cases:
           各写自己 monitor 的掩码行 → 只置 pending → 放行 → 同一界投递
           （src_frame=1<<32、pending 进入不清/ack 才清、excp_async_num=1）
         signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+
+  # S2 异步跨切面（m20-testcases-025）：同界多源跨源（TIMER 15 + PMEM_DMA 32
+  # 一次捕获、src_frame 位并集、excp_async_num 只 +1）、两源 cg16 rc16 mask
+  # 与 umon cg15 rc3 双掩码、pending 跨模式不迁移/进入不清/ack 才清、
+  # 纯硬件出口意图 escape 回 user（rc2 = 提交后的 rb0，不重放）。
+  - id: arch-pmem-003
+    carrier: arch/pmem/check_pmem_dma.py
+    checks:
+      - label: pmem-xcut-umon
+        note: >-
+          umon/user 26 槽：hypv 内两源置 pending（不进入）→ 切 user 后仍置位
+          → 两源 rc16 mask 阻断（monitor 放行）→ 两源放行后同一界合并进入、
+          src_frame/pending = 位并集、计数只 +1 → ack 两源后清零 → 硬件出口
+          意图返回 user 被中断现场
+        signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]

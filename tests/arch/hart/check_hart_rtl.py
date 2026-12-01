@@ -36,8 +36,13 @@ for _sub in (("tests", "shared"), ("tests", "arch"), ("tools", "infra")):
 import paths as _paths                     # noqa: E402
 import chipyard_libs                       # noqa: E402
 import check_cfx15 as oracle               # noqa: E402
+import check_cfx15_xcut as oracle_xcut     # noqa: E402
 
-CASES = {"arch-hart-001": ("hmon",), "arch-hart-002": ("smon", "umon")}
+CASES = {"arch-hart-001": ("hmon",), "arch-hart-002": ("smon", "umon"),
+         "arch-hart-003": ("umon",)}
+# 每个 case 的载体与 oracle；未列出的走 cfx15.S / check_cfx15.py。
+SOURCES = {"arch-hart-003": _HERE.with_name("cfx15_xcut.S")}
+ORACLES = {"arch-hart-003": oracle_xcut}
 MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}
 SRC = _HERE.with_name("cfx15.S")
 LDS = _HERE.with_name("cfx15.lds")
@@ -83,28 +88,39 @@ def _run(cmd, timeout, cwd=None, env=None):
         return -2, exc.stdout or b""
 
 
-def build(mode, tools, work):
+def _src(case_id):
+    return SOURCES.get(case_id, SRC)
+
+
+def _oracle(case_id):
+    return ORACLES.get(case_id, oracle)
+
+
+def build(case_id, mode, tools, work):
     code = MODE_CODE[mode]
-    obj = work / ("cfx15_%s.o" % mode)
+    src = _src(case_id)
+    oracle_ = _oracle(case_id)
+    obj = work / ("cfx15_%s_%s.o" % (case_id, mode))
     rc, out = _run([str(tools["llvm-mc"]), "--triple=dadao-unknown-elf",
                     "-filetype=obj", "-I", str(_REPO),
-                    "-defsym", "TMODE=%d" % code, str(SRC), "-o", str(obj)], 60)
+                    "-defsym", "TMODE=%d" % code, str(src), "-o", str(obj)], 60)
     if rc != 0:
         raise SetupError("llvm-mc %s 失败 rc=%d: %s"
                          % (mode, rc, out.decode("utf-8", "replace")[-500:]))
-    elf = work / ("cfx15_%s.elf" % mode)
+    elf = work / ("cfx15_%s_%s.elf" % (case_id, mode))
     rc, out = _run([str(tools["ld.lld"]), "-T", str(LDS), str(obj),
                     "-o", str(elf)], 60)
     if rc != 0:
         raise SetupError("ld.lld %s 失败 rc=%d: %s"
                          % (mode, rc, out.decode("utf-8", "replace")[-500:]))
-    syms = oracle.elf_symbols(str(tools["llvm-nm"]), str(elf))
-    exp = oracle.expected(str(_REPO), code, syms)
+    syms = oracle_.elf_symbols(str(tools["llvm-nm"]), str(elf))
+    exp = oracle_.expected(str(_REPO), code, syms)
     return elf, exp
 
 
 def run_case(case_id, mode, args, tools, work):
-    elf, exp = build(mode, tools, work)
+    elf, exp = build(case_id, mode, tools, work)
+    oracle_ = _oracle(case_id)
     console = work / ("%s_%s.out" % (case_id, mode))
     if console.exists():
         console.unlink()
@@ -124,11 +140,11 @@ def run_case(case_id, mode, args, tools, work):
     blob = console.read_bytes() if console.is_file() else b""
     got = None
     try:
-        got = oracle.unpack(blob)
-    except oracle.OracleError as exc:
+        got = oracle_.unpack(blob)
+    except oracle_.OracleError as exc:
         problems.append("签名流: %s" % exc)
     if got is not None:
-        problems += oracle.check(got, exp)
+        problems += oracle_.check(got, exp)
     result = {
         "case": case_id, "mode": mode, "platform": "chipyard",
         "sim": str(args.sim), "elf": str(elf),
@@ -182,7 +198,7 @@ def selfcheck():
     try:
         for case_id, modes in CASES.items():
             for mode in modes:
-                _, exp = build(mode, tools, work)
+                _, exp = build(case_id, mode, tools, work)
                 want = _registered_slots(case_id)
                 if want is None:
                     problems.append("%s: expected.yaml 未登记签名" % case_id)

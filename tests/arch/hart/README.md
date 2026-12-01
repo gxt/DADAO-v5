@@ -12,12 +12,14 @@
 | `cfx15.S` | **唯一** case 源：cg8（hart_id/cycle/insn/timer_cmp/timer_ctrl）读写与 RO/保留编码；cg15 捕获布局（`rc0`–`rc5` 入口记录 HW/RO、写忽略；`rc6`–`rc13` ⇒ `CFXREG`；`rc14` switch RW 复位 2、`rc15` vector RW 低 2 位写忽略）；`cg5 rc0`–`rc5` 入口记录写 ⇒ `CFXREG`、`rc8`–`rc11` 出口意图；屏蔽写在**当前运行模式 monitor** 的 `cg15 rc3`（bit15 = 源 cfxha 15）；TIMER 投 cfx_hart+supv、`src_frame`/`src_pending` 位 = `1 << 15`；屏蔽期只置 pending、解除后投递；源 ack 后 pending 落；**覆盖语义**；**正常异步返回** `escape cfx_hart`（`rc11` 整字写目标 monitor、在第一条返回指令前生效）；`imms18 = 3/4` ⇒ ILLI；**jump 目标精确点**；`rc14` 进入模式；**escape 判据**（升权 / 目标 cfx 未实现 / `cfxha` 不符 ⇒ CFXESC） |
 | `cfx15.lds` | RTL 布局：`ENTRY` = `0xffff_ff00_2000`、`.data` = `+0x4000`、签名区 = `SIGNATURE`（`MAIN_SRAM_BASE+0x1000`）、`SYS_EXIT` 块 = `EXIT_BLOCK`（`+0x0030`）；`--defsym TMODE=<0\|2\|3>` 在**汇编期**选运行模式 |
 | `cfx15_qemu.lds` | QEMU 布局：`ENTRY` = `0x0010_0000`、`.data` = `+0x4000`；同一份 `.S` 由驱动用 `--defsym ENTRY/SIG_BUF/EXITB/HMON_BASE` 覆盖地址 |
+| `cfx15_xcut.S` | S2 跨切面 case 源（`m20-testcases-025`）：user 事件 → `cfx_hart`/supv 进入 → handler ack → **不写 `cg5 rc0`–`rc3`**、用硬件捕获的出口意图 `escape cfx_hart` 回 user；`jump` 目标精确点且目标首条指令只执行一次（不重放）；源 `cg16 rc16` 与 umon `cg15 rc3` 双掩码；pending 只由 `cg16 rc18` W1C 清 |
+| `check_cfx15_xcut.py` | `cfx15_xcut.S` 的独立判据：复用 `check_cfx15.facts()` 的真源解析，补 §5.4（二）（三）（四）（七）的跨切面条目与 32 槽槽序 |
 | `check_cfx15.py` | 独立判据：期望值现场取自 `spec/DADAO-12` §1/§3/§4.1–§4.7/§5.1/§5.4、`ADR-0061`、`contract-see` §3/§6.1 与 `contracts/opcodes.yaml`；`cause_ip` 用 ELF 符号精确断言；`--self-test` 对每条记录做可达 FAIL 证明 |
 | `check_hart.py` | QEMU/gem5 驱动（`run_arch.py` 的 `kind: driver`）：flat bin 从 `ENTRY` 装入，跑 QEMU（`-icount` 使 cycle 搜索确定）/gem5 shim；过 oracle 后写**归一化**签名（每槽 1） |
 | `check_hart_rtl.py` | RTL 驱动（`run_arch.py` 的 chipyard 后端按 `check_<cfx_dir>_rtl.py` 发现）：`+loadmem` 同一 ELF，过同一 oracle 后写归一化签名 |
-| `expected.yaml` | 归一化签名登记（**不是判据**）：001 = 124 槽、002 = 38 槽，全 1；原始值由 `check_cfx15.py` 现场判 |
+| `expected.yaml` | 归一化签名登记（**不是判据**）：001 = 124 槽、002 = 38 槽、003 = 32 槽，全 1；原始值由 `check_cfx15.py` / `check_cfx15_xcut.py` 现场判 |
 
-## 两条 case（`tests/arch.yaml`，`level: full`）
+## 三条 case（`tests/arch.yaml`，`level: full`）
 
 - **`arch-hart-001`**（hmon/hypv，124 槽）：cg8 寄存器面 + 保留/非法编码 +
   屏蔽→pending→放行 + 捕获/覆盖/RO/`escape` + jump 精确点。只 hmon：槽序含
@@ -26,6 +28,10 @@
 - **`arch-hart-002`**（smon/supv、umon/user，38 槽）：同一 `cfx15.S` 的
   `TMODE=2/0`；掩码分别取 `cfx_smon` / `cfx_umon` 的 `cg15 rc3`。hmon 由 001
   覆盖。
+- **`arch-hart-003`**（umon/user，32 槽，S2 跨切面）：`cfx15_xcut.S`。只补
+  001/002 单源矩阵之外的跨模式进入-ack-返回（硬件捕获的 `cg5 rc0`–`rc3`）、
+  jump 精确点/不重放、源/监视器双掩码与 pending 只由 ack 清；S/U 的单源流程
+  仍由 002 承担。
 
 `cfx15.S` 的槽序（原始）：
 - H：同步入口 10 + 寄存器面/屏蔽槽（含 rc14 复位 + 写 0/1/3 读回）+ 异步捕获/覆盖/返回 + jump + rc14 进入

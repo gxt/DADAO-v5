@@ -245,7 +245,11 @@ def check(recs, expected_slots):
 
 
 def self_test(root, mode, syms):
-    exp = expected(root, mode, syms)
+    return self_test_slots(expected(root, mode, syms))
+
+
+def self_test_slots(exp):
+    """控制流 + 逐槽变异 + 截断/多槽；`m20-testcases-025` 的跨切面 oracle 复用。"""
     ctl = []
     for _, v in exp:
         if isinstance(v, tuple):

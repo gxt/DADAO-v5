@@ -479,6 +479,20 @@
   level: full
   requires:
   - qemu
+# S2 异步跨切面（m20-testcases-025）：进入-ack-返回跨模式（user → cfx_hart/supv →
+# user，handler 不写 cg5 rc0–rc3、直接用硬件捕获的出口意图）、精确点/不重放
+# （jump 目标首条指令只执行一次）、源 cg16 rc16 与 umon cg15 rc3 双掩码、
+# pending 只由源 cg16 rc18 W1C 清。载体 `arch/hart/cfx15_xcut.S`，判据
+# `arch/hart/check_cfx15_xcut.py`（32 槽）；只出 user（UMON）实例。
+- id: arch-hart-003
+  file: arch/hart/check_hart.py
+  kind: driver
+  machine: vast
+  platforms:
+  - system
+  level: full
+  requires:
+  - qemu
 
 # cfx_pmem（cfxha 32）DMA 完成中断 + 同界多源（m16-testcases-014）。
 # 载体 `arch/pmem/pmem_dma.S` 与 RTL 共用同一份 case 源；QEMU/gem5 用 flat bin
@@ -497,6 +511,19 @@
   requires:
   - qemu
 - id: arch-pmem-002
+  file: arch/pmem/check_pmem_dma.py
+  kind: driver
+  machine: vast
+  platforms:
+  - system
+  level: full
+  requires:
+  - qemu
+# S2 异步跨切面（m20-testcases-025）：TIMER + PMEM_DMA 同界多源跨源一次捕获
+# （位图并集、excp_async_num 只 +1）、两源 cg16 rc16 mask 与 umon cg15 rc3
+# 双掩码、pending 跨模式不迁移/进入不清/ack 才清、纯硬件出口意图返回 user。
+# 载体 `arch/pmem/pmem_xcut.S`，判据 `arch/pmem/pmem_xcut_oracle.py`（26 槽）。
+- id: arch-pmem-003
   file: arch/pmem/check_pmem_dma.py
   kind: driver
   machine: vast

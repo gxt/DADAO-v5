@@ -43,10 +43,14 @@ if str(_HERE.parent) not in sys.path:
 import paths as _paths                     # noqa: E402
 import chipyard_libs                       # noqa: E402
 import pmem_oracle as oracle               # noqa: E402
+import pmem_xcut_oracle as oracle_xcut     # noqa: E402
 
-CASES = {"arch-pmem-001": ("hmon",), "arch-pmem-002": ("smon", "umon")}
+CASES = {"arch-pmem-001": ("hmon",), "arch-pmem-002": ("smon", "umon"),
+         "arch-pmem-003": ("umon",)}
+SOURCES = {"arch-pmem-003": _HERE.with_name("pmem_xcut.S")}
+ORACLES = {"arch-pmem-003": oracle_xcut}
 MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}
-SLOTS = {"arch-pmem-001": 48, "arch-pmem-002": 10}
+SLOTS = {"arch-pmem-001": 48, "arch-pmem-002": 10, "arch-pmem-003": 26}
 SRC = _HERE.with_name("pmem_dma.S")
 LDS = _HERE.with_name("pmem_dma.lds")
 MAX_CYCLES = 20000000
@@ -92,29 +96,40 @@ def _run(cmd, timeout, cwd=None, env=None):
         return -2, exc.stdout or b""
 
 
-def build(mode, tools, work):
+def _src(case_id):
+    return SOURCES.get(case_id, SRC)
+
+
+def _oracle(case_id):
+    return ORACLES.get(case_id, oracle)
+
+
+def build(case_id, mode, tools, work):
     code = MODE_CODE[mode]
-    obj = work / ("pmem_dma_%s.o" % mode)
+    src = _src(case_id)
+    oracle_ = _oracle(case_id)
+    obj = work / ("pmem_dma_%s_%s.o" % (case_id, mode))
     rc, out = _run([str(tools["llvm-mc"]), "--triple=dadao-unknown-elf",
                     "-filetype=obj", "-I", str(_REPO),
                     "-defsym", "TMODE=%d" % code,
-                    "-defsym", "RTL_PTW_TABLE=1", str(SRC), "-o", str(obj)], 60)
+                    "-defsym", "RTL_PTW_TABLE=1", str(src), "-o", str(obj)], 60)
     if rc != 0:
         raise SetupError("llvm-mc %s 失败 rc=%d: %s"
                          % (mode, rc, out.decode("utf-8", "replace")[-800:]))
-    elf = work / ("pmem_dma_%s.elf" % mode)
+    elf = work / ("pmem_dma_%s_%s.elf" % (case_id, mode))
     rc, out = _run([str(tools["ld.lld"]), "-T", str(LDS), str(obj),
                     "-o", str(elf)], 60)
     if rc != 0:
         raise SetupError("ld.lld %s 失败 rc=%d: %s"
                          % (mode, rc, out.decode("utf-8", "replace")[-800:]))
-    syms = oracle.elf_symbols(str(tools["llvm-nm"]), str(elf))
-    exp = oracle.expected(str(_REPO), code, syms)
+    syms = oracle_.elf_symbols(str(tools["llvm-nm"]), str(elf))
+    exp = oracle_.expected(str(_REPO), code, syms)
     return elf, exp
 
 
 def run_case(case_id, mode, args, tools, work):
-    elf, exp = build(mode, tools, work)
+    elf, exp = build(case_id, mode, tools, work)
+    oracle_ = _oracle(case_id)
     console = work / ("%s_%s.out" % (case_id, mode))
     if console.exists():
         console.unlink()
@@ -131,11 +146,11 @@ def run_case(case_id, mode, args, tools, work):
     blob = console.read_bytes() if console.is_file() else b""
     got = None
     try:
-        got = oracle.unpack(blob)
-    except oracle.OracleError as exc:
+        got = oracle_.unpack(blob)
+    except oracle_.OracleError as exc:
         problems.append("签名流: %s" % exc)
     if got is not None:
-        problems += oracle.check(got, exp)
+        problems += oracle_.check(got, exp)
     result = {
         "case": case_id, "mode": mode, "platform": "chipyard",
         "sim": str(args.sim), "elf": str(elf),
@@ -154,6 +169,20 @@ def run_case(case_id, mode, args, tools, work):
         out_path.write_bytes(b"".join((1).to_bytes(8, "big") for _ in exp))
     print("  PASS %s/%s（%d 槽）" % (case_id, mode, len(exp)))
     return 0
+
+
+def _registered_slots(case_id):
+    """`expected.yaml` 登记的归一化槽数（登记文件是唯一真源，不写死）。"""
+    try:
+        import yaml
+        data = yaml.safe_load((_HERE.with_name("expected.yaml")).read_text(
+            encoding="utf-8"))
+    except Exception:
+        return None
+    for case in data.get("cases", []):
+        if case.get("id") == case_id:
+            return sum(len(c.get("signature") or []) for c in case["checks"])
+    return None
 
 
 def selfcheck():
@@ -175,13 +204,17 @@ def selfcheck():
     try:
         for case_id, modes in CASES.items():
             for mode in modes:
-                _, exp = build(mode, tools, work)
-                want = SLOTS[case_id]
-                if len(exp) != want:
-                    problems.append("%s/%s: 期望 %d 槽 ≠ %d"
-                                    % (case_id, mode, len(exp), want))
+                _, exp = build(case_id, mode, tools, work)
+                want = _registered_slots(case_id)
+                if want is None:
+                    problems.append("%s: expected.yaml 未登记签名" % case_id)
+                elif len(exp) != want or len(exp) != SLOTS[case_id]:
+                    problems.append("%s/%s: 现场派生 %d 槽 ≠ expected.yaml %d / "
+                                    "SLOTS %d"
+                                    % (case_id, mode, len(exp), want,
+                                       SLOTS[case_id]))
                 else:
-                    print("  PASS  %s/%s 期望 %d 槽（现场派生）"
+                    print("  PASS  %s/%s 期望 %d 槽（现场派生 == expected.yaml）"
                           % (case_id, mode, len(exp)))
     except SetupError as exc:
         problems.append(str(exc))
