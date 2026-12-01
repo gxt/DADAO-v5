@@ -104,4 +104,5 @@ src/base/loader/object_file.cc.patch
 src/base/loader/object_file.hh.patch
 src/cpu/simple/AtomicSimpleCPU.py.patch
 src/cpu/simple/timing.cc.patch
+src/cpu/simple/timing.hh.patch
 src/sim/process.cc.patch

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_tlb.cc b/src/arch/dadao/node_tlb.cc
 new file mode 100644
-index 0000000..7e1cd50
+index 0000000..c004d6e
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.cc
-@@ -0,0 +1,564 @@
+@@ -0,0 +1,586 @@
 +// DADAO Node TLB/PTW implementation.
 +#include "arch/dadao/node_tlb.hh"
 +
@@ -14,7 +14,10 @@ index 0000000..7e1cd50
 +#include "arch/dadao/node_cfx.hh"
 +#include "base/cprintf.hh"
 +#include "base/logging.hh"
++#include "cpu/base.hh"
 +#include "cpu/thread_context.hh"
++#include "mem/packet.hh"
++#include "mem/port.hh"
 +#include "mem/request.hh"
 +#include "sim/system.hh"
 +
@@ -126,10 +129,29 @@ index 0000000..7e1cd50
 +}
 +
 +uint64_t
-+readPte(System *system, Addr pa)
++readPte(System *system, ThreadContext *tc, Addr pa)
 +{
 +    uint8_t bytes[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-+    system->physProxy.readBlobPhys(pa, 0, bytes, 8);
++    auto *isa = dynamic_cast<ISA *>(tc->getIsaPtr());
++    if (isa != nullptr && isa->cfxDtags() != nullptr) {
++        // With --caches a software PTE store lands in the D cache (see
++        // inst.cc), so a functional physProxy read would see the stale memory
++        // word and the walk would fault on a PTE software just wrote.  A
++        // functional read through the CPU data port sees the dirty line.
++        BaseCPU *cpu = tc->getCpuPtr();
++        RequestPtr req = std::make_shared<Request>(
++                pa, 8, 0, cpu->dataRequestorId(), 0, tc->contextId());
++        req->setPaddr(pa);
++        Packet pkt(req, MemCmd::ReadReq);
++        pkt.dataStatic(bytes);
++        auto *port = dynamic_cast<RequestPort *>(&cpu->getDataPort());
++        panic_if(port == nullptr, "DADAO Node PTW: no data RequestPort");
++        port->sendFunctional(&pkt);
++        panic_if(pkt.isError(), "DADAO Node PTW functional PTE read at %#x "
++                 "failed: %s", pa, pkt.print());
++    } else {
++        system->physProxy.readBlobPhys(pa, 0, bytes, 8);
++    }
 +    uint64_t pte = 0;
 +    for (uint8_t b : bytes)
 +        pte = (pte << 8) | b;
@@ -137,9 +159,9 @@ index 0000000..7e1cd50
 +}
 +
 +void
-+writePteOr(System *system, Addr pa, uint64_t bits)
++writePteOr(System *system, ThreadContext *tc, Addr pa, uint64_t bits)
 +{
-+    uint64_t pte = readPte(system, pa) | bits;
++    uint64_t pte = readPte(system, tc, pa) | bits;
 +    uint8_t bytes[8];
 +    for (unsigned i = 0; i < 8; ++i)
 +        bytes[i] = (pte >> (56 - 8 * i)) & 0xFF;
@@ -320,7 +342,7 @@ index 0000000..7e1cd50
 +                PtwAccErr, victim->ptePa, faultPc);
 +        }
 +        // Atomic OR keeps any bits another table already wrote back.
-+        writePteOr(s.tc->getSystemPtr(), victim->ptePa,
++        writePteOr(s.tc->getSystemPtr(), s.tc, victim->ptePa,
 +                   nodeTlbDirtyBits(*victim));
 +    }
 +
@@ -432,7 +454,7 @@ index 0000000..7e1cd50
 +            fatal("DADAO Node: page-table access outside physical memory "
 +                  "(VA=%#llx, PTBR=%#llx)", va, s.ptbr);
 +        }
-+        uint64_t pte = readPte(system, l1pa);
++        uint64_t pte = readPte(system, tc, l1pa);
 +        uint64_t leafPa = l1pa;
 +        bool superpage = false;
 +
@@ -457,7 +479,7 @@ index 0000000..7e1cd50
 +                fatal("DADAO Node: page-table access outside physical memory "
 +                      "(VA=%#llx, PTBR=%#llx)", va, s.ptbr);
 +            }
-+            pte = readPte(system, l2pa);
++            pte = readPte(system, tc, l2pa);
 +            leafPa = l2pa;
 +            if (!(pte & PteP)) {
 +                return std::make_shared<NodePtwFault>(

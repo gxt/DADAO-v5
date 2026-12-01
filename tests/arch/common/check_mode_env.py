@@ -165,8 +165,10 @@ def expected_signature(root: Path) -> list:
     if str(_ARCH) not in _sys.path:
         _sys.path.insert(0, str(_ARCH))
     from common import sram as _sram
+    # 槽 4..7：cfx0 没有内部空间（spec/Kaiwu §1）；QEMU 与 gem5 的 cfx0
+    # cg6 都读 0（m20-gem5-011 按同一口径修 gem5）。
     return [SCRATCH_PATTERN, 0xFFFFFFFFFFFFFFFF, cfx_umon_code(root),
-            SCRATCH_PATTERN2, 0, 0, 0, 0]  # QEMU 的 cfx0 cg6 尚未接线（follow-up）
+            SCRATCH_PATTERN2, 0, 0, 0, 0]
 
 
 def body_window(mode: str) -> tuple:
@@ -273,6 +275,17 @@ def build_image(mode, tools, work):
     return image
 
 
+def _engine_cmd(engine):
+    """`--qemu` 可以是 qemu-system-dadao，也可以是 `qemu_gem5_shim.py`。
+
+    gem5 经 shim 承载（`run_arch` 的 gem5 后端）：shim 是可执行 Python 脚本，
+    需显式用解释器启动；其余参数与 QEMU 命令行的子集完全一致（`-machine` /
+    `-kernel` / `-d cpu -D` / `-dfilter` 都由 shim 映射）。
+    """
+    return ([sys.executable, str(engine)] if str(engine).endswith(".py")
+            else [str(engine)])
+
+
 def parse_cpu_log(text):
     """`(pc, mode)` 列表（QEMU `-d cpu` 的 `PC:` / `MODE:` 行）。"""
     blocks = []
@@ -301,7 +314,7 @@ def run_mode(mode, args, tools, work):
     machine = "kaiwu-vast,bootrom-image=" + str(tools["bootrom"])
     if getattr(args, "cache_model", "off") == "on":
         machine += ",cache-model=on"
-    cmd = [args.qemu,
+    cmd = _engine_cmd(args.qemu) + [
            "-machine", machine,
            "-kernel", str(image),
            "-semihosting-config", "enable=on,target=native,chardev=semi",
@@ -488,11 +501,6 @@ def main() -> int:
     if not args.qemu:
         print("check_mode_env: --qemu 必填", file=sys.stderr)
         return 2
-    if args.qemu.endswith(".py"):
-        print("check_mode_env: gem5 shim 尚未承载本用例（只接 QEMU）; "
-              "fail-closed", file=sys.stderr)
-        return 2
-
     global CFX_ACCESS
     if args.cfx_access:
         try:

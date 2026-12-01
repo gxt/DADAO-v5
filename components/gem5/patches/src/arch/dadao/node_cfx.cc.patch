@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_cfx.cc b/src/arch/dadao/node_cfx.cc
 new file mode 100644
-index 0000000..80e34e0
+index 0000000..e218274
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.cc
-@@ -0,0 +1,2012 @@
+@@ -0,0 +1,2017 @@
 +// DADAO Node machine model -- cfx register file, monitor flow, DMA, counters.
 +#include "arch/dadao/node_cfx.hh"
 +
@@ -624,7 +624,12 @@ index 0000000..80e34e0
 +{
 +    attr = 0x7;
 +    switch (cfxha) {
-+      case 0:  // umon
++      // cfx0 (umon) has **no internal space** (spec/Kaiwu §1: "cfx0 没有内部
++      // 空间"): its 64 KiB SRAM is a host-loader window, not a cg6-described
++      // block.  QEMU returns 0 for cfx0 cg6 and the arch oracle
++      // (`check_mode_env.expected_signature`) expects 0 (`arch-umon-011` slots
++      // 4..7), so describing it here breaks the cross-platform slot parity.
++      case 0:  return false;
 +      case 2:  // smon
 +      case 3: size = 0x10000; return true;   // hmon
 +      case 4:  // ptw

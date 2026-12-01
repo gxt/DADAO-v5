@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..f8fcef7
+index 0000000..46e4570
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1038 @@
+@@ -0,0 +1,1075 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -29,6 +29,8 @@ index 0000000..f8fcef7
 +#include "cpu/exec_context.hh"
 +#include "cpu/simple/exec_context.hh"
 +#include "cpu/thread_context.hh"
++#include "mem/packet.hh"
++#include "mem/port.hh"
 +#include "mem/port_proxy.hh"
 +#include "mem/request.hh"
 +#include "mem/se_translating_port_proxy.hh"
@@ -439,12 +441,47 @@ index 0000000..f8fcef7
 +            memFault = fault;
 +            return false;
 +        }
-+        PortProxy &phys = tc->getSystemPtr()->physProxy;
-+        if (write)
-+            phys.writeBlobPhys(req->getPaddr(), flags, buf, bytes);
-+        else
-+            phys.readBlobPhys(req->getPaddr(), flags, buf, bytes);
-+        if (DadaoISA::ISA *isa = dadaoIsa(); isa != nullptr)
++        // With `--caches` the data accesses must stay synchronous (the exec
++        // cores read memory inside execute()) but must also update the D
++        // cache: cfx5 (CACHE-15..22) maintains exactly those lines.  A pure
++        // functional `physProxy` access bypasses the cache and makes
++        // invalidate/clean/flush unobservable (arch-cache-001/002 timing).
++        // Route PA-RAM accesses atomically through the CPU data port (the
++        // same synchronous path `cacheMaintainLine` uses); the latency stays
++        // unmodelled (wuming cycle model).  Core-internal SRAM/ROM writes
++        // stay functional: they are the boot/hand-off path and must be
++        // visible to the next instruction fetch without cache coherence.
++        DadaoISA::ISA *isa = dadaoIsa();
++        const Addr paddr = req->getPaddr();
++        bool throughCache = false;
++        if (isa != nullptr && isa->cfxDtags() != nullptr) {
++            const auto &node = isa->nodeState();
++            throughCache = node.active && paddr >= node.ramBase &&
++                           paddr + bytes <= node.ramBase + node.ramSize;
++        }
++        if (throughCache) {
++            BaseCPU *cpu = tc->getCpuPtr();
++            // `req` is already translated: its Packet carries `paddr` (the
++            // cache matches PA tags; no second translation).
++            Packet pkt(req, write ? Packet::makeWriteCmd(req)
++                                  : MemCmd::ReadReq);
++            pkt.dataStatic(buf);
++            auto *port = dynamic_cast<RequestPort *>(&cpu->getDataPort());
++            panic_if(port == nullptr,
++                     "DADAO timing cache data access: CPU %s has no data "
++                     "RequestPort", cpu->name());
++            port->sendAtomic(&pkt);
++            panic_if(pkt.isError(),
++                     "DADAO timing cache data %s of %u B at %#x failed: %s",
++                     write ? "write" : "read", bytes, paddr, pkt.print());
++        } else {
++            PortProxy &phys = tc->getSystemPtr()->physProxy;
++            if (write)
++                phys.writeBlobPhys(paddr, flags, buf, bytes);
++            else
++                phys.readBlobPhys(paddr, flags, buf, bytes);
++        }
++        if (isa != nullptr)
 +            isa->noteDataAccess(write);
 +        return true;
 +    }

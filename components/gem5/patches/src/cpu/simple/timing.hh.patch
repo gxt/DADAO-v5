@@ -1,0 +1,17 @@
+diff --git a/src/cpu/simple/timing.hh b/src/cpu/simple/timing.hh
+index 86ac7b9..e7f8014 100644
+--- a/src/cpu/simple/timing.hh
++++ b/src/cpu/simple/timing.hh
+@@ -232,6 +232,12 @@ class TimingSimpleCPU : public BaseSimpleCPU
+          */
+         virtual void recvTimingSnoopReq(PacketPtr pkt);
+         virtual void recvFunctionalSnoop(PacketPtr pkt);
++        /** DADAO FS timing data accesses are issued synchronously from
++         *  execute() through this port (arch/dadao/inst.cc); the coherent L1
++         *  reflects the write back as an atomic snoop.  A single-hart timing
++         *  CPU has no monitor/LLSC state to update here, so the snoop is a
++         *  no-op (the default TimingCPUPort panics). */
++        Tick recvAtomicSnoop(PacketPtr pkt) override { return 0; }
+ 
+         virtual bool recvTimingResp(PacketPtr pkt);
+ 
