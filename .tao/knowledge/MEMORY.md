@@ -12,9 +12,9 @@
   - **环境（2026-11-30 重放对齐，Vast 新几何后）**：qemu `34ce3010…`（`m20-qemu-004`）、gem5.opt `ac13173f…`（`m20-gem5-008`）、chipyard Vast `32e283ac…` / Tiny `20cabf1e…`（`m20-chipyard-004`）、linux 源树 `3c51cba8…`（`m20-linux-004`）、LLVM 12-01 00:45（clang `71143f9c…`、llc `58999e06…`；`m20-testcases-035` 重放+重建后）。组件补丁合入后必须「`replay_source.sh <c>`→重建→`install-host`」，否则 L2/L3 的绿红都不算证据（**这条 M20 期间被违反两次，均被 `check-patch-tree` 抓到**）。补丁集含 `defconfig.patch`/`Kconfig*` 时，重放后还须 `make linux-defconfig` 再重建（否则 `.config` 旧值 ⇒ 假重建；`m20-infra-010` 实测）。llvm 的构建目标是 **`build-mc`**（无 `build-llvm`）；`install-host` 会拉 `build-mc`，故「install rc=0」不能单独证明构建成功，须看 ninja 输出/产物 mtime。
   - **已知基线红（2026-11-30）**：L1 当前仅 `check-arch-self-test` 一项（`arch-power-001` 的 `expected.yaml` 随 Vast 几何漂移），由 `m20-testcases-029` 收口；其余（`check-patch-tree`/`check-idl` 274/274/`check-tests-index` 509/`check-interface` 89/`check-cfx-aliases`）已绿。
   - **issue 记账口径（用户 2026-11-29）**：`issues-left.yaml` **只放未解决项**；关闭项记到关闭它的里程碑册（M20 期间的 → `issues-m20.yaml`），归档时再冻结到 `archive/M*/issues-closed.md`。
-  - **队列（2026-12-01 21:05）**：**L1 rc=0**（`m20-infra-020` 合入后）。在跑：`linux-008`（第 3 轮 drop3 长跑）、`spec-005`（复核）、`qemu-006`（futex 丢唤醒）、`testcases-024`（S1 嵌套异常）；阻塞：`gem5-011`（等 spec-005）、`chipyard-008`（等 `m19-chipyard-015`）、`linux-009/010/011`（等 008）、`testcases-025/026`（等 024）、`spec-006`（架构册机型几何收敛，等 spec-005）。待裁：`ISS-m20-003`（gem5 72/72 预算/并发口径）。
+  - **队列（2026-12-01 22:15）**：L1 rc=2 仅因他会话 `m19-chipyard-016` 台账（有 worktree、台账仍「待开始」）。已合入：`020`、`019`（以 020 消除根因收口）、`044`、`spec-005`、`spec-007`、`infra-021`。在跑：`gem5-011`、`gem5-012`（四节点 71 例长尾 + raise-race 单列）、`qemu-006`（残余调查）、`testcases-024`（复核）、`linux-008`（三臂后返工）、`spec-006`（A–D 完成，E/F 等写者）。待用户：`linux-008` 方案 A/B/C、`ISS-544` 处置。
   - **Vast 新几何（`m20-spec-003`）要点**：PA RAM 1 GiB；BootROM 64 KiB；umon/smon/hmon 各 64 KiB SRAM、ptw/cache/hart/pmem/uart/time/power 各 8 KiB；测试载体按运行模式落 U→umon / S→smon / H→hmon；系统态栈 16 KiB 无 guard 无 MemRAS，U 态栈 16 MiB + MemRAS 64 KiB。
-  - **open issue**：87（left 30 / m19 8 / m20 49；closed 78）。
+  - **open issue**：85（left 29 / m19 8 / m20 48；closed 80）。
 
 ## 入口指针
 
