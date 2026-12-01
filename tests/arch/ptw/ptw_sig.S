@@ -141,6 +141,40 @@
 	cfx2rd	cfx_ptw, cg8, rc4, \rd
 .endm
 
+@@ 022/023（`m20-testcases-024`）：把当前同步帧（`cg4 rc0`–`rc5` +
+@@ `cg5 rc0`–`rc3`）抄到 `[rb]`。`DADAO-12 §3.5/§3.6`；嵌套时这是软件
+@@ 快照（`§5`「异常嵌套由软件解决」——硬件只有单帧）。
+.macro	FRAME_SAVE rb
+	cfx2rd	cfx_hmon, cg4, rc0, rd21
+	st.o	rd21, [\rb, 0x00]
+	cfx2rd	cfx_hmon, cg4, rc1, rd21
+	st.o	rd21, [\rb, 0x08]
+	cfx2rd	cfx_hmon, cg4, rc2, rd21
+	st.o	rd21, [\rb, 0x10]
+	cfx2rd	cfx_hmon, cg4, rc3, rd21
+	st.o	rd21, [\rb, 0x18]
+	cfx2rd	cfx_hmon, cg4, rc4, rd21
+	st.o	rd21, [\rb, 0x20]
+	cfx2rd	cfx_hmon, cg4, rc5, rd21
+	st.o	rd21, [\rb, 0x28]
+	cfx2rd	cfx_hmon, cg5, rc0, rd21
+	st.o	rd21, [\rb, 0x30]
+	cfx2rd	cfx_hmon, cg5, rc1, rd21
+	st.o	rd21, [\rb, 0x38]
+	cfx2rd	cfx_hmon, cg5, rc2, rd21
+	st.o	rd21, [\rb, 0x40]
+	cfx2rd	cfx_hmon, cg5, rc3, rd21
+	st.o	rd21, [\rb, 0x48]
+.endm
+
+@@ 022/023：monitor 异常帧的记录区（`FRAME_REC` = VA 0x2_0000，由生成器按
+@@ L2[2] → `FRAME_PA` 映射；与 QEMU/gem5 载体同址）与 `cg15 rc3` 的探针值。
+	.set	FRAME_MASK, 0x5A
+	@@ 交付时 body 的当前 cfx（`excp_prev_cfx_code` 的期望）：chipyard 的固定
+	@@ BootROM 以 **cfx_power(63)/hypv** 交付测试体（`tests/shared/asm/
+	@@ perm_hypv.inc` 头注释；`spec/Kaiwu §1` 的复位 cfx = cfx_power）。
+	.set	DELIVERY_CFX, 63
+
 __TEST_BEGIN
 	@@ 测试侧两轴放行（`DIV-07` 关闭后 hypv 也判权；body 以 cfx_power 交付）
 	PERM_MON_OPEN perm_mon
@@ -660,8 +694,142 @@ c21_ok:
 	__VERIFY_RD	3, rd6, VA_PF
 	__EXIT	0
 
+.elseif PTW_CASE == 22
+	@@ ---- 022：monitor 连续进入两次（MALIGN 后 ILLI）----
+	@@ 判据：`spec/DADAO-12 §5.2` 第 3/4 步（计数 + cg4/cg5 入口记录/出口意图）、
+	@@ `§5.3`（`escape` 取 cg5 rc2、cg7 rc5 递增）。自装 cfx_hmon 的 hypv 向量
+	@@ （当前 cfx = 3 ⇒ self 写），处理程序按 cause 选记录槽后 `escape` 回
+	@@ `cause_ip + 4`。记录区与 QEMU/gem5 载体同址（VA 0x2_0000 → PA 0x2700_0000）。
+	set.rb	rb7, FRAME_REC
+	@@ 基线：cfx_hmon cg7 rc2/rc3/rc5 与 cg15 rc3
+	cfx2rd	cfx_hmon, cg7, rc2, rd21
+	st.o	rd21, [rb7, 0x200]
+	cfx2rd	cfx_hmon, cg7, rc3, rd21
+	st.o	rd21, [rb7, 0x208]
+	cfx2rd	cfx_hmon, cg7, rc5, rd21
+	st.o	rd21, [rb7, 0x210]
+	cfx2rd	cfx_hmon, cg15, rc3, rd21
+	st.o	rd21, [rb7, 0x218]
+	set.rd	rd21, FRAME_MASK
+	cfx2rc	cfx_hmon, cg15, rc3, rd21
+	set.rb	rb8, frame_hnd22
+	rb2rd	rd21, rb8, 1
+	cfx2rc	cfx_hmon, cg3, rc15, rd21	@@ hypv 向量 = 本 case 的处理程序
+	@@ 第一次：8 字节读地址未自然对齐 ⇒ MALIGN（`SimRISC-01 §1`；不用
+	@@ CFXMEM：其 cause_ip 三平台不一致，`ISS-544`）
+	set.rb	rb8, FRAME_REC
+c22_fault1:
+	ld.o	rd5, [rb8, 1]
+	@@ 第二次：`trap` 到 reserved cfxha（6 = 保留集合最小值）⇒ ILLI（`§5.2`（一））
+c22_fault2:
+	trap	cfx6, 0x0123
+	set.rb	rb7, FRAME_REC			@@ 处理程序用过 rb7（槽），重新装载
+	@@ ---- 第一次帧（cg4 rc0–rc5 + cg5 rc0–rc3）----
+	__VERIFY_MEM	1, FRAME_REC, 0x00, 3
+	__VERIFY_MEM	2, FRAME_REC, 0x08, DELIVERY_CFX
+	__VERIFY_MEM	3, FRAME_REC, 0x10, c22_fault1
+	__VERIFY_MEM	4, FRAME_REC, 0x18, FRAME_MASK
+	__VERIFY_MEM	5, FRAME_REC, 0x20, CAUSE_MALIGN
+	__VERIFY_MEM	6, FRAME_REC, 0x28, FRAME_REC + 1
+	__VERIFY_MEM	7, FRAME_REC, 0x30, 3
+	__VERIFY_MEM	8, FRAME_REC, 0x38, DELIVERY_CFX
+	__VERIFY_MEM	9, FRAME_REC, 0x40, c22_fault1
+	__VERIFY_MEM	10, FRAME_REC, 0x48, FRAME_MASK
+	@@ ---- 第二次帧 ----
+	__VERIFY_MEM	11, FRAME_REC + 0x80, 0x00, 3
+	__VERIFY_MEM	12, FRAME_REC + 0x80, 0x08, DELIVERY_CFX
+	__VERIFY_MEM	13, FRAME_REC + 0x80, 0x10, c22_fault2
+	__VERIFY_MEM	14, FRAME_REC + 0x80, 0x18, FRAME_MASK
+	__VERIFY_MEM	15, FRAME_REC + 0x80, 0x20, CAUSE_ILLI
+	__VERIFY_MEM	16, FRAME_REC + 0x80, 0x30, 3
+	__VERIFY_MEM	17, FRAME_REC + 0x80, 0x38, DELIVERY_CFX
+	__VERIFY_MEM	18, FRAME_REC + 0x80, 0x40, c22_fault2
+	@@ ---- 计数：两次 cause 均 ≠ CFXTRAP（MALIGN；reserved trap 归 ILLI）⇒
+	@@ excp_sync_num +2；trap_num 不变；escape +2 ----
+	cfx2rd	cfx_hmon, cg7, rc3, rd21
+	ld.o	rd22, [rb7, 0x208]
+	add.si	rd22, 2
+	__VERIFY_EQ_RD	19, rd21, rd22
+	cfx2rd	cfx_hmon, cg7, rc2, rd21
+	ld.o	rd22, [rb7, 0x200]
+	__VERIFY_EQ_RD	20, rd21, rd22
+	cfx2rd	cfx_hmon, cg7, rc5, rd21
+	ld.o	rd22, [rb7, 0x210]
+	add.si	rd22, 2
+	__VERIFY_EQ_RD	21, rd21, rd22
+	@@ 还原 monitor 的 cg15 rc3 与固件入口向量
+	ld.o	rd21, [rb7, 0x218]
+	cfx2rc	cfx_hmon, cg15, rc3, rd21
+	set.rb	rb8, HMON_BASE
+	rb2rd	rd21, rb8, 1
+	cfx2rc	cfx_hmon, cg3, rc15, rd21
+	__EXIT	0
+
+.elseif PTW_CASE == 23
+	@@ ---- 023：嵌套进入（外层 PTWFAULT，处理程序中触发内层 CFXTRAP）----
+	@@ 判据：`§5.2` 单帧 + `§5`「异常嵌套由软件解决」（软件快照、LIFO 恢复）、
+	@@ `§5.3` 逐层 `escape`。处理程序可重入：按 cause_id 区分内外层。
+	set.rb	rb7, FRAME_REC
+	cfx2rd	cfx_hmon, cg7, rc2, rd21
+	st.o	rd21, [rb7, 0x200]
+	cfx2rd	cfx_hmon, cg7, rc3, rd21
+	st.o	rd21, [rb7, 0x208]
+	cfx2rd	cfx_hmon, cg7, rc5, rd21
+	st.o	rd21, [rb7, 0x210]
+	cfx2rd	cfx_hmon, cg15, rc3, rd21
+	st.o	rd21, [rb7, 0x218]
+	set.rd	rd21, FRAME_MASK
+	cfx2rc	cfx_hmon, cg15, rc3, rd21
+	set.rb	rb8, frame_hnd23
+	rb2rd	rd21, rb8, 1
+	cfx2rc	cfx_hmon, cg3, rc15, rd21
+	@@ 外层：未映射 VA1 的数据读 ⇒ PTWFAULT
+	set.rb	rb8, VA1
+c23_fault:
+	ld.o	rd5, [rb8, 0]
+	set.rb	rb7, FRAME_REC			@@ 处理程序用过 rb7，重新装载
+	@@ 回到 body 的见证（外层 `escape` 的落点 = c23_fault + 4）
+	set.rd	rd21, 1
+	st.o	rd21, [rb7, 0x300]
+	@@ ---- 外层快照（处理程序在触发内层前抄下）----
+	__VERIFY_MEM	1, FRAME_REC, 0x00, 3
+	__VERIFY_MEM	2, FRAME_REC, 0x08, DELIVERY_CFX
+	__VERIFY_MEM	3, FRAME_REC, 0x10, c23_fault
+	__VERIFY_MEM	4, FRAME_REC, 0x18, FRAME_MASK
+	__VERIFY_MEM	5, FRAME_REC, 0x20, CAUSE_PTWFAULT
+	__VERIFY_MEM	6, FRAME_REC, 0x28, VA1
+	__VERIFY_MEM	7, FRAME_REC, 0x30, 3
+	__VERIFY_MEM	8, FRAME_REC, 0x38, DELIVERY_CFX
+	__VERIFY_MEM	9, FRAME_REC, 0x40, c23_fault
+	@@ ---- 硬件只有单帧：body 看到的 cg4 是内层（CFXTRAP）的现场 ----
+	cfx2rd	cfx_hmon, cg4, rc4, rd21
+	__VERIFY_RD	10, rd21, CAUSE_CFXTRAP
+	cfx2rd	cfx_hmon, cg4, rc2, rd21
+	__VERIFY_RD	11, rd21, h23_trap
+	@@ ---- 计数：外层同步 +1、内层 trap +1、逐层 escape +2 ----
+	cfx2rd	cfx_hmon, cg7, rc3, rd21
+	ld.o	rd22, [rb7, 0x208]
+	add.si	rd22, 1
+	__VERIFY_EQ_RD	12, rd21, rd22
+	cfx2rd	cfx_hmon, cg7, rc2, rd21
+	ld.o	rd22, [rb7, 0x200]
+	add.si	rd22, 1
+	__VERIFY_EQ_RD	13, rd21, rd22
+	cfx2rd	cfx_hmon, cg7, rc5, rd21
+	ld.o	rd22, [rb7, 0x210]
+	add.si	rd22, 2
+	__VERIFY_EQ_RD	14, rd21, rd22
+	@@ ---- 无帧丢失：外层落点被真正执行 ----
+	__VERIFY_MEM	15, FRAME_REC, 0x300, 1
+	ld.o	rd21, [rb7, 0x218]
+	cfx2rc	cfx_hmon, cg15, rc3, rd21
+	set.rb	rb8, HMON_BASE
+	rb2rd	rd21, rb8, 1
+	cfx2rc	cfx_hmon, cg3, rc15, rd21
+	__EXIT	0
+
 .else
-	.error	"PTW_CASE must be 1..13, 15 or 16..21"
+	.error	"PTW_CASE must be 1..13, 15..23"
 .endif
 
 	@@ 015 的 stub：镜像装到 PA `STUB_PA`（`.ptstub` 段），经超页映射成
@@ -683,3 +851,71 @@ stub_ld:
 perm_mon:
 	PERM_OPEN	cfx_ptw
 	PERM_MON_CLOSE
+
+	@@ ------------------------------------------------------------------
+	@@ 022/023 的处理程序（自装在 cfx_hmon 的 hypv 向量上；只经异常进入）
+	@@ ------------------------------------------------------------------
+	.balign	4
+frame_hnd22:
+	cfx2rd	cfx_hmon, cg4, rc4, rd20	@@ cause_id
+	set.rd	rd21, CAUSE_ILLI
+	xor.o	rd22, rd20, rd21
+	set.rb	rb7, FRAME_REC			@@ MALIGN 槽
+	br.nz	{rd22}?, [rb0, 1f]
+	set.rb	rb7, FRAME_REC + 0x80		@@ ILLI 槽
+1:
+	FRAME_SAVE rb7
+	cfx2rd	cfx_hmon, cg4, rc2, rd21	@@ cause_ip
+	add.si	rd21, 4
+	cfx2rc	cfx_hmon, cg5, rc2, rd21
+	escape	cfx_hmon
+	swym	0
+
+	.balign	4
+frame_hnd23:
+	cfx2rd	cfx_hmon, cg4, rc4, rd20
+	set.rd	rd21, CAUSE_CFXTRAP
+	xor.o	rd22, rd20, rd21
+	br.z	{rd22}?, [rb0, h23_inner]	@@ 内层 = CFXTRAP
+	@@ 外层：先快照，再触发内层
+	set.rb	rb7, FRAME_REC
+	FRAME_SAVE rb7
+h23_trap:
+	trap	cfx_hmon, 0x0123		@@ 内层进入（CFXTRAP）
+	@@ 内层已逐层 `escape` 回到此处：证明返回精确 + escape 计数
+	cfx2rd	cfx_hmon, cg7, rc5, rd21
+	ld.o	rd22, [rb7, 0x210]
+	add.si	rd22, 1
+	__VERIFY_EQ_RD	1, rd21, rd22
+	@@ 恢复外层出口意图（rc2 = cause_ip + 4）并返回 body
+	ld.o	rd21, [rb7, 0x30]
+	cfx2rc	cfx_hmon, cg5, rc0, rd21
+	ld.o	rd21, [rb7, 0x38]
+	cfx2rc	cfx_hmon, cg5, rc1, rd21
+	ld.o	rd21, [rb7, 0x48]
+	cfx2rc	cfx_hmon, cg5, rc3, rd21
+	ld.o	rd21, [rb7, 0x40]
+	add.si	rd21, 4
+	cfx2rc	cfx_hmon, cg5, rc2, rd21
+	escape	cfx_hmon
+	swym	0
+h23_inner:
+	@@ 内层帧（第二次进入覆盖了 cg4/cg5）
+	cfx2rd	cfx_hmon, cg4, rc0, rd21
+	__VERIFY_RD	2, rd21, 3
+	cfx2rd	cfx_hmon, cg4, rc1, rd21
+	__VERIFY_RD	3, rd21, 3
+	cfx2rd	cfx_hmon, cg4, rc2, rd21
+	__VERIFY_RD	4, rd21, h23_trap
+	cfx2rd	cfx_hmon, cg4, rc3, rd21
+	__VERIFY_RD	5, rd21, FRAME_MASK
+	cfx2rd	cfx_hmon, cg5, rc2, rd21
+	__VERIFY_RD	6, rd21, h23_trap
+	@@ 内层返回只改 rc2：cg5 rc0/rc1/rc3 仍是入口复制值（prev mode/prev
+	@@ cfx/prev mask），保持当前 cfx = monitor。写外层 rc1 会让内层 `escape`
+	@@ 提前回到 body 的 cfx（cfx_power 交付时即 CFXESC）。
+	set.rb	rb8, h23_trap + 4
+	rb2rd	rd21, rb8, 1
+	cfx2rc	cfx_hmon, cg5, rc2, rd21
+	escape	cfx_hmon
+	swym	0

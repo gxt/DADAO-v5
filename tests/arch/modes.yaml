@@ -180,6 +180,23 @@ cases:
     modes: [hmon, smon, umon]
     cfx_access: [umon, smon, ptw, pmem, power]
 
+  # monitor 异常帧（m20-testcases-024）：连续进入 / 嵌套进入。判据读的是**当前
+  # 运行模式 monitor** 的 cg4/cg5 帧并靠 `escape` 逐层返回；本用例以 body 的
+  # 交付模式 hypv（cfx_hmon）为统一观测面，故只跑 hmon。S/U 下的帧在
+  # cfx_smon/cfx_umon，语义相同但会与 hmon 的向量/权限准备路径交叉，留待单独用例。
+  arch-ptw-022:
+    modes: [hmon]
+    reasons:
+      smon: "monitor 帧在 cfx_smon，本用例的向量安装/快照区按 cfx_hmon 布局；S 面另立用例"
+      umon: "monitor 帧在 cfx_umon，handler 住 U 页需单独授予执行权限；U 面另立用例"
+    cfx_access: [umon, smon, ptw, pmem, power]
+  arch-ptw-023:
+    modes: [hmon]
+    reasons:
+      smon: "monitor 帧在 cfx_smon，本用例的向量安装/快照区按 cfx_hmon 布局；S 面另立用例"
+      umon: "monitor 帧在 cfx_umon，handler 住 U 页需单独授予执行权限；U 面另立用例"
+    cfx_access: [umon, smon, ptw, pmem, power]
+
   arch-umon-011:
     modes: [hmon, smon, umon]
     cfx_access: [umon]

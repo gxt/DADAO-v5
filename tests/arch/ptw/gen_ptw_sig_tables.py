@@ -197,6 +197,11 @@ PT_L2B = 0x3FF6_0000         # L1B 的 L2（L1B[0] → L2B[0] = DB 叶 PTE）
 L1B_INIT = {0x0000: pte_table(PT_L2B)}
 L2B_INIT = {0x0000: PTE_DB_A0D0}
 
+# 022/023 的帧记录页（`m20-testcases-024`）：VA 0x2_0000（L2[2]）→ PA 0x2700_0000，
+# 与 QEMU/gem5 载体同址；记录区在页内偏移 0x000–0x3FF。
+FRAME_PA = 0x2700_0000
+FRAME_REC_VA = 0x2_0000
+
 # 每个 case 的初始 L2 表项（索引 = VA[28:16]）
 L2_INIT = {
     1: {0: PTE_DA_A0D0},                              # 001 fill + hit
@@ -221,6 +226,10 @@ L2_INIT = {
     19: {0: PTE_DA_A0D0},
     20: {0: PTE_DA_A0D0},
     21: {0: PTE_DA_GPF_MISS},
+    # 022/023（`m20-testcases-024`）：页 0 映射（VA0 = DA）；页 1 保持未映射
+    # （外层 PTWFAULT 用 VA1）；页 2 映射帧记录页 FRAME_REC → FRAME_PA。
+    22: {0: PTE_DA_A0D0, 2: pte_leaf(FRAME_PA)},
+    23: {0: PTE_DA_A0D0, 2: pte_leaf(FRAME_PA)},
 }
 
 CASES = tuple(sorted(L2_INIT))
@@ -413,6 +422,8 @@ def emit_inc() -> str:
         _equ("M4", M4),
         _equ("PMEM_SRAM", PMEM_SRAM),
         _equ("RESERVED_CFX", RESERVED_CFX),
+        _equ("FRAME_REC", FRAME_REC_VA),
+        _equ("FRAME_PA", FRAME_PA),
         _equ("PTE_DA_A0D0", PTE_DA_A0D0),
         _equ("PTE_DA_A1D1", PTE_DA_A1D1),
         _equ("PTE_DB_A1D1", pte_leaf(DB, a=True, d=True)),
@@ -445,7 +456,7 @@ def emit_inc() -> str:
         "@@ cause_id 期望（`contract-see §6.1` 大类）与 `cfx_ptw cg8 rc4` 细节位",
         "@@ （`§6.1.1` = `DADAO-12 §4.5`，0.8.1 扁平细节：cause 恒 PTWFAULT）",
     ]
-    for name in ("CFXMEM", "CFXPERM", "CFXREG", "PTWFAULT", "ILLI"):
+    for name in ("CFXTRAP", "CFXMEM", "CFXPERM", "CFXREG", "PTWFAULT", "ILLI", "MALIGN"):
         out.append(_equ("CAUSE_" + name, 1 << cls[name]))
     # PTW 细节位：只进 `cfx_ptw cg8 rc4`（不是 `excp_cause_id`）。旧名
     # `CAUSE_DGPTRAP`/`CAUSE_IGPTRAP`/`CAUSE_NONPTW` 随 0.8.1 删除 —— 不再发射。

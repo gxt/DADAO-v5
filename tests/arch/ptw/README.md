@@ -1,18 +1,19 @@
 # tests/arch/ptw — cfx4（TLB/PTW）用例与 RTL 承载
 
-本目录是 cfx4 的 arch scope：20 条 `arch-ptw-*`（`m16-testcases-010` 的 14 条 +
-`m20-testcases-022` 的超页/小页缺失 6 条；QEMU/gem5 期望在 `expected.yaml`），
-以及 cfx4 的 RTL 承载（`m16-chipyard-018`）。
+本目录是 cfx4 的 arch scope：22 条 `arch-ptw-*`（`m16-testcases-010` 的 14 条 +
+`m20-testcases-022` 的超页/小页缺失 6 条 + `m20-testcases-024` 的 monitor
+连续/嵌套进入 2 条；QEMU/gem5 期望在 `expected.yaml`），以及 cfx4 的 RTL 承载
+（`m16-chipyard-018`）。
 
 ## 文件
 
 | 文件 | 作用 |
 |------|------|
 | `ptw_carrier_tlb.py` / `check_tlb.py` | QEMU/gem5 的载体与驱动入口（`kind: driver`，`--only <case>`） |
-| `expected.yaml` | 20 条 case 的期望清单（大类/子原因/`cause_info` 语义/已接线签名槽/来源 §） |
+| `expected.yaml` | 22 条 case 的期望清单（大类/子原因/`cause_info` 语义/已接线签名槽/来源 §） |
 | `ptw_geometry.py` | 页表几何与缺失位名：从 `spec/DADAO-12 §2.2.3/§2.2.4/§2.2.6` 现场派生（`--selfcheck`） |
-| `ptw_sig.S` + `ptw_sig.lds` + `gen_ptw_sig_tables.py` | **RTL 承载**：同一组 case id/期望；`--defsym PTW_CASE=1..13、15 与 16..21` 选场景（015 的 stub 在 `.ptstub` 段，装到 PA RAM 后经超页映射取指） |
-| `check_ptw_rtl.py` + `rtl-coverage.yaml` | RTL 驱动与 20 条 case 的覆盖清单（`signature`/`guest`/`partial`/`gap`） |
+| `ptw_sig.S` + `ptw_sig.lds` + `gen_ptw_sig_tables.py` | **RTL 承载**：同一组 case id/期望；`--defsym PTW_CASE=1..13、15 与 16..23` 选场景（015 的 stub 在 `.ptstub` 段，装到 PA RAM 后经超页映射取指） |
+| `check_ptw_rtl.py` + `rtl-coverage.yaml` | RTL 驱动与 22 条 case 的覆盖清单（`signature`/`guest`/`partial`/`gap`） |
 | `ptw_regs.S` / `check_ptw_regs.py` | cfx4 寄存器面 + 地址路由（`m16-chipyard-006`；由原 `tools/chipyard/ptw/` 迁入） |
 | `ptw_walk.S` + `gen_ptw_walk_tables.py` / `check_ptw_walk.py` | 两级步查 + A/D + 故障（`m16-chipyard-007`；由原 `tools/chipyard/ptw/` 迁入） |
 | `ptw_tlb.S` + `gen_ptw_tlb_tables.py` / `check_ptw_tlb.py` | I/D TLB（`m16-chipyard-008`；由原 `tools/chipyard/tlb/` 迁入） |
@@ -45,8 +46,8 @@ guest 内断言（非零退出 = 该镜像内第 N 条断言失败）。
 
 `rtl-coverage.yaml` 是机器可读清单，`check_ptw_rtl.py --selfcheck` 与
 `tests/arch.yaml` 的全部 `arch-ptw-*` 双向核对。当前：`signature` 4 条
-（002/006/007/**013**）、`guest` 16 条（001/003/004/005/008/009/010/011/012、
-**015** 与 016–021）、`gap` **0** 条。`gap` 返回 77（`GAP`），不当作通过；
+（002/006/007/**013**）、`guest` 18 条（001/003/004/005/008/009/010/011/012、
+**015**、016–021 与 **022/023**）、`gap` **0** 条。`gap` 返回 77（`GAP`），不当作通过；
 `run_arch` 只对清单登记过的 gap 放行。
 
 **超页/小页缺失（`m20-testcases-022`）**：`arch-ptw-016`–`021` 逐位补齐
@@ -153,13 +154,20 @@ supv 行同样三条 `R/W/X` + `nsperm`（缺 `S`）+ 优先级 + `s_plus_u_allo
 （`contract-see §6.1`「`PTWFAULT` 与 `PTWACCERR` 不互换」+ `§6.1.1` bit15），按
 用户 2026-11-25 裁定不做用例（`DIV-04`）⇒ moot。
 
-**嵌套 fault**：不在本件（归 `m20-testcases-024` 的 S1 嵌套面），本目录不建嵌套
-用例。
+**monitor 异常帧的连续/嵌套进入（`m20-testcases-024`）**：`arch-ptw-022`（连续
+两次进入：`MALIGN` 后 `ILLI`）与 `arch-ptw-023`（嵌套：外层 `PTWFAULT`，处理程序
+内再触发 `CFXTRAP`）逐帧断言 `cg4 rc0`–`rc5`（prev run mode / prev cfx code /
+cause ip / prev intr mask / cause id / cause info）与 `cg5 rc0`–`rc3`（出口意图），
+以及 `cg7` 的 `excp_sync_num`/`trap_num`/`escape_num` 增量；嵌套用例按
+`§5`「异常嵌套由软件解决」先快照外层现场、LIFO 恢复后逐层 `escape`。判据来自
+`spec/DADAO-12 §5.2/§5.3`（不从平台输出反推）。两例只跑 hmon（帧在 cfx_hmon；
+S/U 的同一语义在 cfx_smon/cfx_umon，另立用例）。**不用 `CFXMEM` 断言
+`cause_ip`**：该值三平台不一致（`ISS-544`，待 spec 裁定）；用例改用 `MALIGN`。
 
 ## H/S/U（J 不测；`m16-testcases-019`）
 
-20 条 case 在 **hmon/smon/umon** 各跑一次（`modes.yaml` 的 `modes:
-[hmon, smon, umon]`）。镜像由「**step5 64 KiB BootROM**（`--bootrom`；power→hmon→
+20 条 case（001–013、015–021）在 **hmon/smon/umon** 各跑一次（`modes.yaml` 的
+`modes: [hmon, smon, umon]`）；022/023 见上（只 hmon，`reasons` 逐模式登记）。镜像由「**step5 64 KiB BootROM**（`--bootrom`；power→hmon→
 PTW on）+ `-kernel` 原始镜像」组成：镜像头是载体生成的拷贝 stub（step5 的 hmon
 跳到 profile ENTRY 后，把 env/body 四段拷进 **hmon mode SRAM** 并以绝对 `jump`
 交给共享环境），其后是 **共享** `common/env-<mode>/env.S` + 本 case 的 body；

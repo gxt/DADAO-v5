@@ -1,8 +1,8 @@
 # tests/arch/ptw/rtl-coverage.yaml — cfx4 的 RTL（chipyard `WumingVastConfig`）
 # 覆盖清单（`m16-chipyard-018`）
 #
-# 目的：把 `m16-testcases-010` 的 14 条与 `m20-testcases-022` 的 6 条
-# `arch-ptw-*` 与 RTL 承载**机械**对起来，
+# 目的：把 `m16-testcases-010` 的 14 条、`m20-testcases-022` 的 6 条与
+# `m20-testcases-024` 的 2 条 `arch-ptw-*` 与 RTL 承载**机械**对起来，
 # 让「没跑」不能冒充「通过」。每条的 `status`：
 #
 #   signature  RTL 产出与 QEMU/gem5 同一组签名槽（逐槽比较；登记差异见
@@ -119,3 +119,13 @@ cases:
     status: guest
     rtl_case: 21
     note: "取指普通页小页缺失（L2 GPF 选中位=0）⇒ PTWFAULT + MISSIGPF"
+
+  arch-ptw-022:
+    status: guest
+    rtl_case: 22
+    note: "monitor 连续进入两次（MALIGN 后 ILLI）：两帧 cg4/cg5 与计数各自正确；RTL 自装 hypv 向量处理"
+
+  arch-ptw-023:
+    status: guest
+    rtl_case: 23
+    note: "嵌套进入（外层 PTWFAULT + 处理程序内 CFXTRAP）：软件快照/LIFO 逐层 escape/无帧丢失"

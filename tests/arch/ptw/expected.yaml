@@ -1,8 +1,9 @@
 # tests/arch/ptw/expected.yaml — `arch-ptw-001`…`arch-ptw-013`、`arch-ptw-015`、
 #   `arch-ptw-016`…`arch-ptw-021`（TLB/PTW 探针清单；`arch-ptw-014` 已随
-#   PTWACCERR 用例删除，用户 2026-11-25；016–021 = 超页/小页缺失，m20-testcases-022）
+#   PTWACCERR 用例删除，用户 2026-11-25；016–021 = 超页/小页缺失，m20-testcases-022；
+#   022/023 = monitor 帧的连续/嵌套进入，m20-testcases-024）
 #
-# 载体：`tests/arch/ptw/ptw_carrier_tlb.py`（一个驱动、20 个 case、一 ROM 一检查；
+# 载体：`tests/arch/ptw/ptw_carrier_tlb.py`（一个驱动、22 个 case、一 ROM 一检查；
 #   `m16-testcases-010` 由 `tools/testcases/arch/min_rom_probe_tlb.py` 迁入），
 #   由 `tests/arch/run_arch.py --cfx 4` 经 `check_tlb.py` 逐条调用（`--only <case>`）。
 #   本文件不是第二套判据：**位号与 cause 值由驱动现场从合约解析**（见下「来源」列），
@@ -391,3 +392,28 @@ cases:
     subcause: MISSIGPF
     info: address
     source: [spec/DADAO-12 §2.2.2 第三步（GPF 位=0）, "spec/DADAO-12 §2.2.4（VA[15:13] 选位）", §2.2.6 第 5 级, contract-see §6.1.1]
+
+# monitor 异常帧：连续进入 / 嵌套进入（`m20-testcases-024`；S1「连续/嵌套进入」缺口）
+# 判据来源：`spec/DADAO-12 §5.2`（第 3/4 步的计数与 cg4/cg5）、`§5.3`（escape
+# 取 cg5 rc2、cg7 rc5 递增）、`§5`「异常嵌套由软件解决」（硬件单帧、软件快照）。
+# 每个 case 有多种进入原因，`checks[].cause` 记**第一次进入**的原因（判据本身在
+# guest 内逐帧断言；本清单只登记「这个检查以哪类异常开局」，由 `--selfcheck` 双向核对）。
+- id: arch-ptw-022
+  only: excp_frames_consecutive
+  title: monitor 连续进入两次（MALIGN 后 ILLI）：两次入口记录/出口意图/计数各自正确
+  checks:
+  - label: excp_frames_consecutive
+    cause: MALIGN
+    subcause: null
+    info: address
+    source: [spec/DADAO-12 §5.2 第 3/4/5/6 步, §5.3, §3.5, §3.6]
+
+- id: arch-ptw-023
+  only: excp_frames_nested
+  title: monitor 处理中再次进入（外层 PTWFAULT + 内层 CFXTRAP）：快照/逐层 escape/无帧丢失
+  checks:
+  - label: excp_frames_nested
+    cause: PTWFAULT
+    subcause: MISSDGP
+    info: address
+    source: [spec/DADAO-12 §5.2 第 3/4/5/6 步, §5.3, §5「异常嵌套由软件解决」, §3.5, §3.6]

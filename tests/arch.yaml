@@ -299,6 +299,28 @@
   requires:
   - qemu
 
+# monitor 异常帧：连续进入 / 嵌套进入（m20-testcases-024，S1「连续/嵌套进入」缺口）。
+# 同一驱动（check_tlb.py → ptw_carrier_tlb.py 的 case 22/23），判据见
+# tests/arch/ptw/expected.yaml 的 arch-ptw-022/023。
+- id: arch-ptw-022
+  file: arch/ptw/check_tlb.py
+  kind: driver
+  machine: vast
+  platforms:
+  - system
+  level: full
+  requires:
+  - qemu
+- id: arch-ptw-023
+  file: arch/ptw/check_tlb.py
+  kind: driver
+  machine: vast
+  platforms:
+  - system
+  level: full
+  requires:
+  - qemu
+
 # 运行模式环境代表用例（m16-testcases-015）：同一份 body
 # （`tests/arch/umon/umon_mode_regs.body.S`）在 hmon/smon/umon 三种模式下各跑一次；
 # 驱动 `arch/common/check_mode_env.py` 现场派生期望签名，并从 QEMU `-d cpu` 的

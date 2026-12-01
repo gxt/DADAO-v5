@@ -1771,6 +1771,277 @@ def _c021(no, cid):
 
 
 # ---------------------------------------------------------------------------
+# 022/023：monitor 异常帧的连续进入与嵌套进入（`m20-testcases-024`）
+#
+# 判据来源（不按平台输出反推）：
+#   * `spec/DADAO-12 §5.2` 第 3/4/5/6 步：计数（`trap_num` / `excp_sync_num`）、
+#     入口记录 `cg4 rc0`–`rc5`（prev run mode / prev cfx code / cause ip /
+#     prev intr mask / cause id / cause info）与出口意图 `cg5 rc0`–`rc3`；
+#   * `spec/DADAO-12 §5.3`：`escape` 取 `cg5 rc2` 返回、`cg7 rc5` 递增；
+#   * `spec/DADAO-12 §5`「异常嵌套由软件解决」：硬件只有单帧，同 cfx 再次进入
+#     会覆盖上一次的现场；软件须先快照再恢复（LIFO）。
+#
+# 两个 case 都在 hmon 模式（QEMU/gem5 的 step5 把 body 以 cfx_hmon / hypv 交付；
+# RTL 的 BootROM 以 cfx_power 交付，见 `ptw_sig.S` 的 `DELIVERY_CFX`）。smon/umon
+# 的排除原因见 `tests/arch/modes.yaml`。
+def mon():
+    """当前运行模式的 monitor cfx（`§5.2`；hmon→3、smon→2、umon→0）。"""
+    return monitor_cfx()
+
+
+FRAME_PA = 0x2700_0000           # 记录区的物理页（64 KiB 对齐，PA RAM 内）
+FRAME_REC = 0x2_0000             # 记录区的 VA（两个载体同址：L2[2] 指向 FRAME_PA）
+FRAME_STRIDE = 0x80              # 每层帧记录 10 个字（0x50）+ 余量
+FRAME_MASK = 0x0000_0000_0000_005A   # 探针写入 monitor `cg15 rc3` 的非复位值
+# 交付时 body 的当前 cfx（`excp_prev_cfx_code` 的期望）：step5 固件的 hmon
+# 阶段 `jump` 到 ENTRY 而不改 cfx ⇒ body 以 cfx_hmon 运行（`tests/ee-vast/
+# hmon_vast.S` §5）。RTL 的固定 BootROM 以 cfx_power 交付，见 `ptw_sig.S`。
+DELIVERY_CFX = 3
+# 帧记录内的槽偏移（`cg4 rc0`–`rc5` 然后 `cg5 rc0`–`rc3`）
+FRAME_OFF_CAUSE = 0x20
+FRAME_OFF_INFO = 0x28
+FRAME_OFF_ESC_IP = 0x40
+
+
+def reserved_cfxha() -> int:
+    """spec `§5.2` 的 reserved `cfxha` 最小值（判据现场派生）。
+
+    `spec/DADAO-12 §1/§5.2`：reserved = `6–14`、`16–31`、`33–34`、`35–60`。
+    只取区间集合的第一个值（最小的保留编号），不写死 7。
+    """
+    text = _read(SPEC_SEE)
+    values = []
+    for m in re.finditer(r"reserved[^（\n]{0,16}（([^）\n]*)）", text):
+        for lo, hi in re.findall(r"(\d+)\s*[-\u2013]\s*(\d+)", m.group(1)):
+            values.extend(range(int(lo), int(hi) + 1))
+    if not values:
+        raise SystemExit("ptw_carrier_tlb: spec 里找不到 reserved cfxha 区间")
+    return min(values)
+
+
+FRAME_RESERVED_HA = reserved_cfxha()
+
+
+def _frame_store(seq, rb):
+    """把当前同步帧（`cg4 rc0`–`rc5` + `cg5 rc0`–`rc3`）抄到 `[rb]`。
+
+    `DADAO-12 §3.5/§3.6`：`cg4` 是入口记录（HW/RO），`cg5` 是出口意图。
+    软件快照是嵌套返回的唯一依据（§5「异常嵌套由软件解决」）。
+    """
+    for rc, off in ((0, 0x00), (1, 0x08), (2, 0x10), (3, 0x18),
+                    (4, 0x20), (5, 0x28)):
+        seq.e(P.cfx2rd(mon(), 4, rc, 18))
+        seq.e(P.st_o(18, rb, off))
+    for rc, off in ((0, 0x30), (1, 0x38), (2, 0x40), (3, 0x48)):
+        seq.e(P.cfx2rd(mon(), 5, rc, 18))
+        seq.e(P.st_o(18, rb, off))
+
+
+def _frame_handler_consecutive():
+    """连续进入用处理程序：按 cause 选记录槽、抄帧、`escape` 回 `cause_ip + 4`。"""
+    h = P.Seq()
+    h.e(P.cfx2rd(mon(), 4, 4, 10))                 # cause_id
+    h.e(*load_rd(11, CAUSE["ILLI"]))
+    h.e(xor_o(12, 10, 11))
+    h.e(*load_rb(5, FRAME_REC + 1 * FRAME_STRIDE))   # ILLI 槽
+    h.b("z", 12, "rec")                          # cause == ILLI ⇒ 槽不变
+    h.e(P.add_si_rb(5, -FRAME_STRIDE))             # 非 ILLI（MALIGN）⇒ 槽 0
+    h.mark("rec")
+    _frame_store(h, 5)
+    h.e(P.cfx2rd(mon(), 4, 2, 20))                 # cause_ip
+    h.e(P.add_si(20, 4))
+    h.e(P.cfx2rc(mon(), 5, 2, 20))
+    h.e(P.escape(mon(), 0))
+    return h.resolve()
+
+
+def _frame_handler_nested(chk):
+    """嵌套进入用处理程序（可重入）：外层抄帧后触发内层；内层恢复后逐层返回。
+
+    返回 `(words, ip_inner)`；`ip_inner` 是内层触发指令 `trap cfxMON` 的绝对地址，
+    由处理程序在镜像里的落点（`BODY_BASE + HAND_OFF`）与字序号现场算出。
+    """
+    h = P.Seq()
+    h.e(P.cfx2rd(mon(), 4, 4, 10))                 # cause_id
+    h.e(*load_rd(11, CAUSE["CFXTRAP"]))
+    h.e(xor_o(12, 10, 11))
+    h.b("z", 12, "inner")                        # cause == CFXTRAP ⇒ 内层路径
+    # 外层路径：抄帧 → 触发内层
+    h.e(*load_rb(5, FRAME_REC))
+    _frame_store(h, 5)
+    trap_index = len(h.w)
+    h.e(P.trap(mon(), 0x0123))                     # CFXTRAP ⇒ 内层进入
+    ip_inner = BODY_BASE + HAND_OFF + 4 * trap_index
+    # 内层已 `escape` 回到此处：证明逐层返回且 `escape_num` 递增
+    h.e(P.cfx2rd(mon(), 7, 5, 12))
+    h.e(*load_rb(5, FRAME_REC))
+    h.e(P.ld_o(20, 5, 0x210))                    # esc0
+    h.e(P.add_si(20, 1))
+    a_same(chk, h, 12, 20, "inner escape advanced escape_num")
+    # 恢复外层出口意图并返回 body（`§5.3`：`escape` 只认 cg5）。
+    # rc2 取 cause_ip + 4（跳过触发指令）；入口记录里的 rc2 = cause_ip 本身。
+    for rc, off in ((0, 0x30), (1, 0x38), (3, 0x48)):
+        h.e(P.ld_o(20, 5, off))
+        h.e(P.cfx2rc(mon(), 5, rc, 20))
+    h.e(P.ld_o(20, 5, 0x40))
+    h.e(P.add_si(20, 4))
+    h.e(P.cfx2rc(mon(), 5, 2, 20))
+    h.e(P.escape(mon(), 0))
+    # 内层路径：断言第二次进入覆盖后的现场，再按外层快照逐层返回
+    h.mark("inner")
+    h.e(P.cfx2rd(mon(), 4, 4, 12))
+    a_eq(chk, h, 12, CAUSE["CFXTRAP"], "inner excp_cause_id")
+    h.e(P.cfx2rd(mon(), 4, 0, 12))
+    a_eq(chk, h, 12, MODE_CODE[MODE], "inner excp_prev_run_mode")
+    h.e(P.cfx2rd(mon(), 4, 1, 12))
+    a_eq(chk, h, 12, 3, "inner excp_prev_cfx_code")
+    h.e(P.cfx2rd(mon(), 4, 2, 12))
+    a_eq(chk, h, 12, ip_inner, "inner excp_cause_ip")
+    h.e(P.cfx2rd(mon(), 4, 3, 12))
+    a_eq(chk, h, 12, FRAME_MASK, "inner excp_prev_intr_mask")
+    h.e(P.cfx2rd(mon(), 5, 2, 12))
+    a_eq(chk, h, 12, ip_inner, "inner escape_ip")
+    # 内层返回只改 rc2：cg5 rc0/rc1/rc3 仍是入口复制值（prev mode/prev cfx/
+    # prev mask），保持当前 cfx = monitor。否则把外层的 rc1 写回去会让内层
+    # `escape` 提前回到 body 的 cfx（RTL 交付 cfx_power 时即 CFXESC）。
+    h.e(*load_rd(20, ip_inner + 4))              # 回到外层处理程序的下一句
+    h.e(P.cfx2rc(mon(), 5, 2, 20))
+    h.e(P.escape(mon(), 0))
+    return h.resolve(), ip_inner
+
+
+def _frame_baseline(chk):
+    """快照三个计数与 monitor 的 `cg15 rc3`，并写入探针掩码。"""
+    for rc, off in ((2, 0x200), (3, 0x208), (5, 0x210)):
+        chk.s.e(P.cfx2rd(mon(), 7, rc, 10))
+        chk.s.e(*load_rb(4, FRAME_REC))
+        chk.s.e(P.st_o(10, 4, off))
+    chk.s.e(P.cfx2rd(mon(), 15, 3, 10))
+    chk.s.e(*load_rb(4, FRAME_REC))
+    chk.s.e(P.st_o(10, 4, 0x218))
+    chk.s.e(*load_rd(10, FRAME_MASK))
+    chk.s.e(P.cfx2rc(mon(), 15, 3, 10))
+
+
+def _frame_restore(chk):
+    """还原 monitor 的 `cg15 rc3` 与 hmon 的固件入口向量（只用于 hmon-only 用例）。"""
+    chk.s.e(*load_rb(4, FRAME_REC))
+    chk.s.e(P.ld_o(10, 4, 0x218))
+    chk.s.e(P.cfx2rc(mon(), 15, 3, 10))
+    chk.s.e(*load_rd(10, sram.entry("hmon")))
+    chk.s.e(P.cfx2rc(3, 3, 15, 10))              # cfx_hmon 的 hypv 向量 = 固件入口
+
+
+def a_mem_eq(chk, addr, value, desc, rb=4, rd=6):
+    ld64(chk, addr, rd, rb)
+    a_eq(chk, chk.s, rd, value, desc)
+
+
+def a_counter_delta(chk, slot, rc, delta, desc):
+    """`cg7 rc<rc>` 的当前值 == 基线（FRAME_REC+slot）+ delta。"""
+    chk.s.e(P.cfx2rd(mon(), 7, rc, 10))
+    ld64(chk, FRAME_REC + slot, 11, rb=4)
+    chk.s.e(P.add_si(11, delta))
+    a_same(chk, chk.s, 10, 11, desc)
+
+
+@case(22, "arch-ptw-022", "excp_frames_consecutive",
+      "monitor 连续进入两次：MALIGN 后 ILLI，两次帧与计数各自正确")
+def _c022(no, cid):
+    c = _new(no, cid, "excp_frames_consecutive",
+             "MALIGN then ILLI: two entry records, no frame mixing")
+    c.expect = ("MALIGN", None)
+    _frame_baseline(c)
+    set_handler(c, _frame_handler_consecutive())
+    # 第一次进入：8 字节读的地址未自然对齐 ⇒ MALIGN（`SimRISC-01 §1`）。
+    # 不用 CFXMEM：其 `excp_cause_ip` 在三平台不一致（`ISS-544`，待 spec 裁定），
+    # 本用例只断言三方一致的部分。
+    c.s.e(*load_rb(2, FRAME_REC))
+    ip1 = BODY_BASE + 4 * len(c.s.w)          # 触发指令（`ld.o`）自身的地址
+    c.s.e(P.ld_o(5, 2, 1))
+    # 第二次进入：`trap` 到 reserved cfxha ⇒ ILLI（`§5.2`（一））
+    ip2 = BODY_BASE + 4 * len(c.s.w)
+    c.s.e(P.trap(FRAME_RESERVED_HA, 0x0123))
+    # ---- 第一次帧（`§5.2` 第 4 步：cg4 rc0–rc5 + cg5 rc0–rc3）----
+    a_mem_eq(c, FRAME_REC + 0x00, MODE_CODE[MODE], "1st frame prev_run_mode")
+    a_mem_eq(c, FRAME_REC + 0x08, DELIVERY_CFX, "1st frame prev_cfx_code")
+    a_mem_eq(c, FRAME_REC + 0x10, ip1, "1st frame cause_ip")
+    a_mem_eq(c, FRAME_REC + 0x18, FRAME_MASK, "1st frame prev_intr_mask")
+    a_mem_eq(c, FRAME_REC + FRAME_OFF_CAUSE, CAUSE["MALIGN"],
+             "1st frame cause_id = MALIGN")
+    a_mem_eq(c, FRAME_REC + FRAME_OFF_INFO, FRAME_REC + 1,
+             "1st frame cause_info = accessed address")
+    a_mem_eq(c, FRAME_REC + 0x30, MODE_CODE[MODE], "1st frame escape_run_mode")
+    a_mem_eq(c, FRAME_REC + 0x38, DELIVERY_CFX, "1st frame escape_cfx_code")
+    a_mem_eq(c, FRAME_REC + FRAME_OFF_ESC_IP, ip1, "1st frame escape_ip")
+    a_mem_eq(c, FRAME_REC + 0x48, FRAME_MASK, "1st frame escape_intr_mask")
+    # ---- 第二次帧 ----
+    rec = FRAME_REC + FRAME_STRIDE
+    a_mem_eq(c, rec + 0x00, MODE_CODE[MODE], "2nd frame prev_run_mode")
+    a_mem_eq(c, rec + 0x08, DELIVERY_CFX, "2nd frame prev_cfx_code")
+    a_mem_eq(c, rec + 0x10, ip2, "2nd frame cause_ip")
+    a_mem_eq(c, rec + 0x18, FRAME_MASK, "2nd frame prev_intr_mask")
+    a_mem_eq(c, rec + FRAME_OFF_CAUSE, CAUSE["ILLI"], "2nd frame cause_id = ILLI")
+    a_mem_eq(c, rec + 0x30, MODE_CODE[MODE], "2nd frame escape_run_mode")
+    a_mem_eq(c, rec + 0x38, DELIVERY_CFX, "2nd frame escape_cfx_code")
+    a_mem_eq(c, rec + FRAME_OFF_ESC_IP, ip2, "2nd frame escape_ip")
+    # ---- 计数（`§5.2` 第 3 步）：两次 cause 均 ≠ CFXTRAP（MALIGN；reserved
+    #      trap 归 ILLI，仍走 sync）⇒ excp_sync_num +2；trap_num 不变 ----
+    a_counter_delta(c, 0x208, 3, 2, "excp_sync_num advanced by 2")
+    a_counter_delta(c, 0x200, 2, 0, "trap_num unchanged (ILLI is not CFXTRAP)")
+    a_counter_delta(c, 0x210, 5, 2, "escape_num advanced by 2")
+    _frame_restore(c)
+    return [_finish(c)]
+
+
+@case(23, "arch-ptw-023", "excp_frames_nested",
+      "monitor 处理中再次进入（PTWFAULT 外层 + CFXTRAP 内层）：快照/逐层返回")
+def _c023(no, cid):
+    c = _new(no, cid, "excp_frames_nested",
+             "PTWFAULT in the body, CFXTRAP inside the handler: LIFO return")
+    c.expect = ("PTWFAULT", GEO.missing_symbol("page_miss", "data"))
+    # 先换表：VA1（L2[1]）不映射 ⇒ 外层 PTWFAULT；L2[2] 映射记录页（与 RTL 同址）。
+    # 基线必须在换表**之后**写：换表前 VA 0x2_0000 走 step5 的恒等超页（另一
+    # 物理页），换表后记录区才落到 FRAME_PA。
+    install_table(c, {0: pte_leaf(DA), 2: pte_leaf(FRAME_PA)})
+    _frame_baseline(c)
+    handler, ip_inner = _frame_handler_nested(c)
+    set_handler(c, handler)
+    # 外层进入：数据读未映射的 VA1 ⇒ PTWFAULT（`§5.2`（一））
+    c.s.e(*load_rb(3, VA1))
+    ip_outer = BODY_BASE + 4 * len(c.s.w)     # 触发指令（`ld.o`）自身的地址
+    c.s.e(P.ld_o(5, 3, 0))
+    # 回到 body 的见证：外层 `escape` 的落点必须是 ip_outer + 4
+    st64(c, FRAME_REC + 0x300, 1)
+    # ---- 外层帧（软件快照在 FRAME_REC）----
+    a_mem_eq(c, FRAME_REC + 0x00, MODE_CODE[MODE], "outer frame prev_run_mode")
+    a_mem_eq(c, FRAME_REC + 0x08, DELIVERY_CFX, "outer frame prev_cfx_code")
+    a_mem_eq(c, FRAME_REC + 0x10, ip_outer, "outer frame cause_ip")
+    a_mem_eq(c, FRAME_REC + 0x18, FRAME_MASK, "outer frame prev_intr_mask")
+    a_mem_eq(c, FRAME_REC + FRAME_OFF_CAUSE, CAUSE["PTWFAULT"],
+             "outer frame cause_id = PTWFAULT")
+    a_mem_eq(c, FRAME_REC + FRAME_OFF_INFO, VA1,
+             "outer frame cause_info = accessed VA")
+    a_mem_eq(c, FRAME_REC + 0x30, MODE_CODE[MODE], "outer frame escape_run_mode")
+    a_mem_eq(c, FRAME_REC + 0x38, DELIVERY_CFX, "outer frame escape_cfx_code")
+    a_mem_eq(c, FRAME_REC + FRAME_OFF_ESC_IP, ip_outer, "outer frame escape_ip")
+    # ---- 硬件只有单帧：回到 body 后 cg4 仍是内层（CFXTRAP）的现场 ----
+    c.s.e(P.cfx2rd(mon(), 4, 4, 10))
+    a_eq(c, c.s, 10, CAUSE["CFXTRAP"],
+         "hardware frame is the inner one (single frame, §5)")
+    c.s.e(P.cfx2rd(mon(), 4, 2, 10))
+    a_eq(c, c.s, 10, ip_inner, "hardware frame cause_ip = inner trap")
+    # ---- 计数：外层 PTWFAULT 走 excp_sync_num；内层 trap 走 trap_num ----
+    a_counter_delta(c, 0x208, 3, 1, "excp_sync_num advanced by 1 (outer PTWFAULT)")
+    a_counter_delta(c, 0x200, 2, 1, "trap_num advanced by 1 (inner CFXTRAP)")
+    a_counter_delta(c, 0x210, 5, 2, "escape_num advanced by 2 (layer by layer)")
+    # ---- 无帧丢失：外层落点被真正执行 ----
+    a_mem_eq(c, FRAME_REC + 0x300, 1, "outer resume executed (no frame lost)")
+    _frame_restore(c)
+    return [_finish(c)]
+
+
+# ---------------------------------------------------------------------------
 # Driver
 # ---------------------------------------------------------------------------
 
