@@ -654,11 +654,9 @@ def _mode_prelude():
       要读写 RAM 数据页（`DA..DD` 在 L1[1]）、页表（`L1B/L2A/…`、`EXIT_BLOCK`
       也在 L1[1]）⇒ 把 L1[1..3] 的 HSJU 改成 0xF（其余字段不变）。L1[0] 由
       env-umon 自己改成 U 允许。
-    * **S/U 共有**：body 与故障处理程序都住在 cfx_hmon SRAM；同步异常进入
-      cfx_umon/cfx_smon 后当前 cfx 变成 0/2，取指/写签名区/读 hmon cg4 会按
-      cfx_hmon 的**对应模式行**判权 ⇒ 不放开时 `CFXPERM`，失败路径自身死循环
-      （实测 TIMEOUT 而非文档里的 0xE0/0xE1）。这里按模式清掉源 cfx 位
-      （umon=0；smon=2，另含 0 供 env_supv_fault 的 cfx_umon 回落）。
+    * **cfx_hmon 掩码**：不在这里做——同步异常进入 cfx_smon/cfx_umon 后 body 与
+      故障处理程序的取指/读写要按 cfx_hmon 的对应模式行判权，放行统一由
+      `common/env-{smon,umon}/env.S` 在 hmon 阶段完成（`m20-testcases-044`）。
     """
     seq = []
     if MODE == "umon":
@@ -667,15 +665,6 @@ def _mode_prelude():
             seq += load_rd(3, pte_super(idx * 0x2000_0000, hsju=0xF)
                            | PTE_D | PTE_A | PTE_G)
             seq.append(P.st_o(3, 2, idx * 8))
-    hmon_reset = 0x7FFF_FFFF_FFFF_FFF7
-    if MODE == "umon":
-        rows, src_bits = (0, 3), 1 << 0
-    else:                                   # smon：body 在 supv 行，回落经 cfx_umon
-        rows, src_bits = (2, 3), (1 << 0) | (1 << 2)
-    seq += load_rd(5, hmon_reset & ~src_bits)
-    for cg in rows:
-        for rc in (1, 2, 3):                # cfxmem / cfxreg / cfxexe
-            seq.append(P.cfx2rc(3, cg, rc, 5))
     return seq
 
 

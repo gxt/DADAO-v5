@@ -98,6 +98,27 @@ supv 全拒）；self 只绕过 cfx 轴，不绕过模式轴。
 `ENV_PERM_RESTORE_PREP <row>, <deleg>`）。`run_arch --self-test` 机械校验
 「三份 env 都 include、无人再内联」。
 
+### 故障处理程序取指（S/U，`m20-testcases-044`）
+
+`cfx_access` 打开的是**目标 cfx** 的掩码；body 与故障处理程序本身住在
+**cfx_hmon**（源 cfx 3）时是另一件事：同步异常进入 cfx_smon/cfx_umon 后
+当前 cfx 变 2/0，取指/读 cfx_hmon 现场要按 **cfx_hmon** 的对应模式行判权，
+不放行即 `CFXPERM`、失败路径自身死循环。因此 `env-{smon,umon}` 在降模式前
+（仍 hypv）各清一次这些行的源位（`ENV_OPEN_SRC_ROW`）：
+
+| 环境 | 目标 cfx | 行 | 放行源位 | 覆盖 |
+|---|---|---|---|---|
+| `env-smon` | `cfx_hmon` | 2（supv）、3（hypv） | `cfx_umon(0)` + `cfx_smon(2)` | 故障处理程序在 supv 触发模式跑；env 的 fail-closed 处理程序回 hypv 跑 |
+| `env-smon` | `cfx_smon` | 3（hypv） | `cfx_umon(0)` | fail-closed 处理程序在 hypv（当前 cfx = 0）写签名区（cfx_smon SRAM）并 dump |
+| `env-umon` | `cfx_hmon` | 0（user）、3（hypv） | `cfx_umon(0)` | 故障处理程序在 user 触发模式跑；env 的 fail-closed 处理程序回 hypv 跑 |
+
+只放开 `cfxmem`/`cfxreg`/`cfxexe`（`cg<row> rc1`–`rc3`），**不放 `cfxtrap`**
+（`rc0`）：收尾与回落都是 self/当前 cfx，不需要放宽来源 trap 位。写后逐类回读
+校验，不符 ⇒ `0xE2` fail-closed（与权限准备同一失败通道）。该放行不还原
+（镜像随后 `SYS_EXIT`，掩码不跨镜像持久）。注入验证：把 env.S 的
+`ENV_HMON_SRC_OPEN` / `ENV_SMON_HV_MASK` 的清位去掉 ⇒ 对应故障例
+`CFXPERM`/死循环红。
+
 ## 按需开关（缺省不变；`m16-testcases-019`）
 
 有的载体不能把 body 放在 `ENTRY + 0x1000` 的 RAM 镜像里（cfx4 的 `tests/arch/ptw/`

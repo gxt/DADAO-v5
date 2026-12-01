@@ -24,6 +24,12 @@
 @@ `CFXPERM`）。`cg_reg_deleg` 只约束 supv，且 user 下访问 cg3 按寄存器组合规则
 @@ 报 `CFXREG` ⇒ `<deleg>` 传 0（不产码）。
 @@
+@@ 故障处理程序取指（`m20-testcases-044`）：body/故障处理程序住在 cfx_hmon
+@@ SRAM 时（ptw 载体两者都在；其它载体至少有 env 的 fail-closed 处理程序），
+@@ 同步异常进入 cfx_umon 后当前 cfx 变 0，取指/读常量要按 cfx_hmon 的
+@@ user/hypv 行判权 ⇒ 降模式前按模式清源 cfx 位（`_start` 的
+@@ `ENV_OPEN_SRC_ROW`）。载体不再各自预置这些掩码。
+@@
 @@ 收尾：body 跳到 `rb6`（被拷到 U 页的 `.envtail`）⇒ 用 **cfx_hmon 的 user 行**
 @@ 回到 hypv 的 `env_hypv_return` 做还原（user 下 cg3 不可写，还原统一在 hypv），
 @@ 再输出签名并退出。
@@ -69,10 +75,45 @@
 	@@ 权限准备 / 收窄的宏与失败处理（依赖上面的 ENV_SIG_* 与 `-I` 传的 env 目录）
 	.include "cfx_perm.inc"
 
+	@@ cfx_hmon 的同步来源掩码复位值（hmon 自身：bit63 也为 0）
+	.equ	ENV_HMON_MASK_RESET, 0x7FFFFFFFFFFFFFF7
+	@@ 放行哪些源 cfx 位（0 = 允许；位索引 = 源 cfx）：user 行/回落 = cfx_umon(0)。
+	@@ 撤掉放行（改 0）⇒ 故障处理程序取指被拒（CFXPERM/死循环），注入验证用它。
+	.equ	ENV_HMON_SRC_OPEN, 0x1
+	.equ	ENV_HMON_MASK, (ENV_HMON_MASK_RESET & ~ENV_HMON_SRC_OPEN)
+
+	@@ 清 <name> 的 cg<row> rc1–rc3 源位（cfxmem/cfxreg/cfxexe，`contract-see §3`；
+	@@ `CFXPERM` 的 info 语义见 `§6.1`）并逐类回读校验。只在 hypv 执行（降模式
+	@@ 之前）；失败复用 cfx_perm.inc 的 0xE2 fail-closed（rd11 = cfxha、rd12 = row/rc）。
+.macro	ENV_OPEN_SRC_RC name, ha, row, idx, rc
+	cfx2rd	\name, cg\row, \rc, rd6
+	cmp.uo	rd10, rd6, rd5
+	br.z	{rd10}?, [rb0, __src_ok_\@]
+	set.rd	rd11, \ha
+	set.rd	rd12, ((\row << 8) | \idx)
+	jump	[rb0, env_perm_fail]
+__src_ok_\@:
+.endm
+
+.macro	ENV_OPEN_SRC_ROW name, ha, row, mask
+	set.rd	rd5, \mask
+	cfx2rc	\name, cg\row, rc1, rd5
+	cfx2rc	\name, cg\row, rc2, rd5
+	cfx2rc	\name, cg\row, rc3, rd5
+	ENV_OPEN_SRC_RC \name, \ha, \row, 1, rc1
+	ENV_OPEN_SRC_RC \name, \ha, \row, 2, rc2
+	ENV_OPEN_SRC_RC \name, \ha, \row, 3, rc3
+.endm
+
 	.section .envcode,"ax",@progbits
 	.globl	_start
 _start:
 	set.rb	rb1, ENV_STACK
+
+	@@ 故障处理程序取指/读常量：按模式清 cfx_hmon 的源位（行 0 = 处理程序在
+	@@ user 跑；行 3 = env 的 fail-closed 处理程序在 hypv 跑、源 cfx = cfx_umon）
+	ENV_OPEN_SRC_ROW cfx_hmon, 3, 0, ENV_HMON_MASK
+	ENV_OPEN_SRC_ROW cfx_hmon, 3, 3, ENV_HMON_MASK
 
 	@@ 打开 L1[0] 的 U 位：写该表 L1[0] 处（缺省 PA 0，即 PTBR=0 的表）
 	set.rb	rb4, ENV_UPAGE_PTE_PA - 24

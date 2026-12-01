@@ -22,6 +22,15 @@
 @@ cfx 的 **supv 行**四类来源掩码与 `cg_reg_deleg`；未声明的 arch cfx 一律
 @@ **收窄**（未声明访问 ⇒ `CFXPERM`）。回读不符 ⇒ `0xE2` fail-closed。
 @@
+@@ 故障处理程序取指（`m20-testcases-044`）：body/故障处理程序住在 cfx_hmon
+@@ SRAM 时（ptw 载体两者都在；其它载体至少有 env 的 fail-closed 处理程序），
+@@ 同步异常进入 cfx_smon（或 body 显式 `trap cfx_umon` 的回落）后当前 cfx 变
+@@ 2/0，对 cfx_hmon 的取指/常量读（以及读它的 cg4 现场）要按 cfx_hmon 的
+@@ supv/hypv 行判权 ⇒ 降模式前按模式清源 cfx 位（`_start` 的
+@@ `ENV_OPEN_SRC_ROW`）。另外 fail-closed 处理程序在 hypv（当前 cfx = 0）写
+@@ cfx_smon SRAM 的签名区 ⇒ 同时清 cfx_smon hypv 行的源位 0（`ENV_SMON_HV_MASK`）。
+@@ 载体不再各自预置这些掩码。
+@@
 @@ 与 body 的契约：`rb1` = 栈指针，`rb6` = 退出例程地址。
 
 	.include "machine-vast.inc"
@@ -54,10 +63,52 @@
 	@@ 权限准备 / 收窄的宏与失败处理（依赖上面的 ENV_SIG_* 与 `-I` 传的 env 目录）
 	.include "cfx_perm.inc"
 
+	@@ cfx_hmon 的同步来源掩码复位值（hmon 自身：bit63 也为 0）
+	.equ	ENV_HMON_MASK_RESET, 0x7FFFFFFFFFFFFFF7
+	@@ 放行哪些源 cfx 位（0 = 允许；位索引 = 源 cfx）：supv 行/回落 = cfx_umon(0)
+	@@ + cfx_smon(2)。撤掉放行（改 0）⇒ 故障处理程序取指被拒（CFXPERM/死循环），
+	@@ 注入验证用它；驱动不传此符号。
+	.equ	ENV_HMON_SRC_OPEN, 0x5
+	.equ	ENV_HMON_MASK, (ENV_HMON_MASK_RESET & ~ENV_HMON_SRC_OPEN)
+	@@ cfx_smon 的 hypv 行（cg3）复位值（普通 cfx：bit63 也是 1）；清源
+	@@ cfx_umon(0)：env_supv_fault 在 hypv 跑（当前 cfx = 0）时要能写本 cfx 的
+	@@ 签名区（cfx_smon SRAM，0x0bff_…）并 dump，否则 0xE1 路径自身死循环。
+	.equ	ENV_SMON_HV_MASK, (0xFFFFFFFFFFFFFFF7 & ~0x1)
+
+	@@ 清 <name> 的 cg<row> rc1–rc3 源位（cfxmem/cfxreg/cfxexe，`contract-see §3`；
+	@@ `CFXPERM` 的 info 语义见 `§6.1`）并逐类回读校验。只在 hypv 执行（降模式
+	@@ 之前）；失败复用 cfx_perm.inc 的 0xE2 fail-closed（rd11 = cfxha、rd12 = row/rc）。
+.macro	ENV_OPEN_SRC_RC name, ha, row, idx, rc
+	cfx2rd	\name, cg\row, \rc, rd6
+	cmp.uo	rd10, rd6, rd5
+	br.z	{rd10}?, [rb0, __src_ok_\@]
+	set.rd	rd11, \ha
+	set.rd	rd12, ((\row << 8) | \idx)
+	jump	[rb0, env_perm_fail]
+__src_ok_\@:
+.endm
+
+.macro	ENV_OPEN_SRC_ROW name, ha, row, mask
+	set.rd	rd5, \mask
+	cfx2rc	\name, cg\row, rc1, rd5
+	cfx2rc	\name, cg\row, rc2, rd5
+	cfx2rc	\name, cg\row, rc3, rd5
+	ENV_OPEN_SRC_RC \name, \ha, \row, 1, rc1
+	ENV_OPEN_SRC_RC \name, \ha, \row, 2, rc2
+	ENV_OPEN_SRC_RC \name, \ha, \row, 3, rc3
+.endm
+
 	.section .envcode,"ax",@progbits
 	.globl	_start
 _start:
 	set.rb	rb1, ENV_STACK
+
+	@@ 故障处理程序取指/读常量：按模式清 cfx_hmon 的源位（行 2 = 处理程序在
+	@@ supv 跑；行 3 = env 的 fail-closed 处理程序在 hypv 跑、源 cfx = cfx_umon）
+	ENV_OPEN_SRC_ROW cfx_hmon, 3, 2, ENV_HMON_MASK
+	ENV_OPEN_SRC_ROW cfx_hmon, 3, 3, ENV_HMON_MASK
+	@@ fail-closed 处理程序写签名区/dump：目标 = cfx_smon，行 3、源 cfx = 0
+	ENV_OPEN_SRC_ROW cfx_smon, 2, 3, ENV_SMON_HV_MASK
 
 	@@ 保存固件的 cfx_hmon.hypv 向量：降模式会临时改成 env_supv_entry
 	cfx2rd	cfx_hmon, cg3, rc15, rd5

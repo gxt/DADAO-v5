@@ -193,8 +193,10 @@ envtail、`+0x5000` envperm，止于 STACK `+0xC000` 之前），**不再内嵌 
   `m20-testcases-034` 收口（原 `m20-testcases-031` 待裁定）：body 从 cfx3
   （hmon SRAM）取指在 user/supv 下走 **self 绕过**（`trap cfx_hmon` 后当前 cfx
   仍是 3）；同步异常进入 cfx_umon/cfx_smon 后当前 cfx 变成 0/2，故障处理程序
-  的取指与写签名区改由 `_mode_prelude`（hmon 阶段）放开 cfx_hmon 对应模式行的
-  `cfxmem`/`cfxreg`/`cfxexe` 源位。**umon 不把 body 拷到 U 页**（`ENV_COPY_OCTAS=0`，
+  的取指与读 cfx_hmon 现场要按 cfx_hmon 对应模式行判权 ⇒ 由
+  `common/env-{smon,umon}/env.S` 在 hmon 阶段放开该行的
+  `cfxmem`/`cfxreg`/`cfxexe` 源位（`m20-testcases-044` 把原来只在本载体
+  `_mode_prelude` 里的放行下沉到公共 env）。**umon 不把 body 拷到 U 页**（`ENV_COPY_OCTAS=0`，
   body 留在 hmon SRAM）：009/013 要求代码不依赖 PTW；同时把 L1[1..3] 恒等超页
   的 HSJU 改成 `0xF`（数据页/页表/EXIT_BLOCK 都在 L1[1]）。
 - 环境的按需开关（缺省不变）：`ENV_PERM_ALLOW`（打开时同时清监视器 cfx 的
