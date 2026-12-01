@@ -3,12 +3,12 @@
   "add": 1,
   "foadd": 7,
   "fodiv": 57,
-  "fofma": 10,
+  "fofma": 11,
   "fomul": 7,
   "fosub": 7,
   "ftadd": 7,
   "ftdiv": 28,
-  "ftfma": 10,
+  "ftfma": 11,
   "ftmul": 7,
   "ftsub": 7
  },
@@ -41,8 +41,8 @@
  "sim_md5": "0aeebfb38543f5a84d85ed14da52931e",
  "trace": {
   "fodiv": 57,
-  "fofma": 8,
+  "fofma": 11,
   "ftdiv": 28,
-  "ftfma": 8
+  "ftfma": 11
  }
 }

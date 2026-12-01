@@ -4,7 +4,7 @@ classify / scaleB family (m19-chipyard-010).
 
 One image per instruction: 16 identical instructions in a row; the cost of one
 is `(cycles(test) - cycles(reference)) / 16 + 1`, where the reference image is
-the same harness with `add.uo` (a single-cycle instruction) in the same slot.
+the same harness with `add.si` (a single-cycle instruction; `add.uo` is now 2 cycles because both destinations are real) in the same slot.
 
 `--pin` records the pre-change measurement (run it against a binary built from
 the pre-change patch set); the design value is this task's stated latency.
@@ -78,7 +78,7 @@ IMAGES = {
 
 
 def emit(name, path, reps):
-    insn = "\tadd.uo\t{rd5, rd8}, rd6, rd7" if name == "add" else IMAGES[name]
+    insn = "\tadd.si\trd5, 0" if name == "add" else IMAGES[name]
     body = list(SETUP) + [insn] * reps
     P.emit_image(path, ["@@ cycle probe %s (%d reps) - m19-chipyard-010"
                         % (name, reps)], 0, body)

@@ -5,7 +5,7 @@ Two independent measurements of the same images:
 
   * `retired`: 16 identical instructions in a row; the cost of one is
     `(cycles(test) - cycles(reference)) / 16 + 1`, where the reference image is
-    the *same* harness with `add.uo` (a single-cycle instruction) in the same
+    the *same* harness with `add.si` (a single-cycle instruction; `add.uo` is now 2 cycles because both destinations are real) in the same
     slot.  This nets out fetch/exit overhead without assuming any number.
   * `trace`: the core's own `fma` / `fma-done` (and `fpslow` / `fpslow-done`)
     trace lines, which report the start and the write-back cycle of one
@@ -38,8 +38,8 @@ import tiny_probe as P  # noqa: E402
 
 ORACLE = HERE / "cycles_expect.json"
 REPS = 16
-LATENCY = 7              # WumingMulAddRecFN.Latency (pipeline stages)
-FMA_COST = LATENCY + 1   # + the EXEC start cycle
+LATENCY = 9              # WumingMulAddRecFN.Latency (pipeline stages)
+FMA_COST = LATENCY + 2   # EXEC + sFmaSrc + the pipeline (m19-chipyard-013)
 
 # Every image shares byte-identical setup code, so `cycles(test) - cycles(ref)`
 # isolates the instruction itself: the immediate-load expansions (`set.rd` /
@@ -56,7 +56,7 @@ SETUP = [
 
 # name -> the repeated instruction
 IMAGES = {
-    "add": "\tadd.uo\t{rd5, rd8}, rd6, rd7",
+    "add": "\tadd.si\trd5, 0",
     "mul.uo": "\tmul.uo\t{rd5, rd8}, rd6, rd7",
     "mul.uw": "\tmul.uw\trd5, rd6, rd7",
     "ftfma": "\tftfma\trf5, rf6, rf7, rf8",
@@ -187,8 +187,8 @@ def check(args):
 
 
 def self_test():
-    good = {"cost": dict((k, 1) for k in IMAGES), "trace": {"ftfma": 8},
-            "exit": {}}
+    good = {"cost": dict((k, 1) for k in IMAGES),
+            "trace": {"ftfma": FMA_COST, "fofma": FMA_COST}, "exit": {}}
     good["cost"].update({"ftfma": FMA_COST, "fofma": FMA_COST, "ftdiv": 27,
                          "fodiv": 56})
     bad = 0

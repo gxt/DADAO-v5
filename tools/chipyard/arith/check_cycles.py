@@ -6,7 +6,7 @@ Two independent measurements of the same images:
 
   * `retired`: 16 identical instructions in a row; the cost of one is
     `(cycles(test) - cycles(reference)) / 16 + 1`, where the reference image is
-    the *same* harness with `add.uo` (a single-cycle instruction) in the same
+    the *same* harness with `add.si` (a single-cycle instruction; `add.uo` is now 2 cycles because both destinations are real) in the same
     slot.
   * `trace`: the core's own `fpadd` / `fpmul` / `fma` start and `*-done` lines,
     which report the write-back cycle of one instruction.
@@ -45,7 +45,7 @@ MUL_LATENCY = 6          # WumingMulRecFN.Latency
 FMA_LATENCY = 9          # WumingMulAddRecFN.Latency (rounding split in three)
 ADD_COST = ADD_LATENCY + 1
 MUL_COST = MUL_LATENCY + 1
-FMA_COST = FMA_LATENCY + 1
+FMA_COST = FMA_LATENCY + 2  # EXEC + sFmaSrc + the pipeline (m19-chipyard-013)
 
 SETUP = [
     "\tset.rd\trd6, 0x0123456789ABCDEF",
@@ -57,7 +57,7 @@ SETUP = [
 ]
 
 IMAGES = {
-    "add": "\tadd.uo\t{rd5, rd8}, rd6, rd7",
+    "add": "\tadd.si\trd5, 0",
     "ftadd": "\tftadd\trf5, rf6, rf7",
     "ftsub": "\tftsub\trf5, rf6, rf7",
     "foadd": "\tfoadd\trf5, rf6, rf7",

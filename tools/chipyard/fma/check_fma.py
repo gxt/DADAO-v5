@@ -181,22 +181,24 @@ def atomicity(tally, path=None):
     """
     text = rtl_text(path or RTL_PATCH)
     keep, tally.verbose = tally.verbose, True
-    i = text.find("is(sFma) {")
-    j = text.find("is(sFpSlow) {", i)
-    tally.check(i > 0 and j > i, "atomicity: sFma state block present")
+    # m19-chipyard-013: the FMA reads its third rf source in `sFmaSrc`, so the
+    # pipeline starts there (one cycle after EXEC); the state itself must stay
+    # atomic, i.e. it never samples the interrupt interface.
+    i = text.find("is(sFmaSrc) {")
+    j = text.find("is(sFma) {", i)
+    tally.check(i > 0 and j > i, "atomicity: sFmaSrc state block present")
     block = text[i:j] if i > 0 and j > i else ""
     body = "\n".join(l for l in block.splitlines()
                      if not l.strip().startswith("//"))
     for bad in ("gewu.io.intr", "asyncTake", "intrAck"):
         tally.check(bad not in body,
-                    "atomicity: sFma must not reference %s" % bad)
+                    "atomicity: sFmaSrc must not reference %s" % bad)
     tally.check("val asyncTake = state === sExec && gewu.io.intr.valid" in text,
                 "atomicity: asyncTake is sampled in sExec only")
-    start = text.find("fma.io.start := state === sExec && queueHit && fmaOp")
-    tally.check(start > 0, "atomicity: fma.io.start is gated by the EXEC cycle")
-    gate = text[start:start + 200] if start > 0 else ""
-    tally.check("!gewu.io.intr.valid" in gate,
-                "atomicity: fma.io.start suppressed when an interrupt is pending")
+    start = text.find("fma.io.start := state === sFmaSrc")
+    tally.check(start > 0, "atomicity: fma.io.start is gated by sFmaSrc")
+    tally.check("state := sFmaSrc" in text,
+                "atomicity: EXEC enters sFmaSrc before the pipeline starts")
     take = text.find("when(asyncTake) {", text.find("is(sExec) {"))
     branch = text.find(".elsewhen(fmaOp) {", take)
     tally.check(take > 0 and branch > take,

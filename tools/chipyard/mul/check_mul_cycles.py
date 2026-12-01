@@ -50,7 +50,10 @@ import tiny_probe as P  # noqa: E402
 ORACLE = HERE / "mul_cycles_expect.json"
 REPS = 16
 MUL_LATENCY = 5          # WumingMul stage registers (m19-chipyard-014)
-MUL_COST = MUL_LATENCY + 1
+MUL_COST = MUL_LATENCY + 1       # single-destination forms
+MUL_DUAL_COST = MUL_LATENCY + 2  # two real destinations: + sDual (013)
+DESIGN = {k: MUL_COST for k in ("mul.uw", "mul.sw", "mul.ut", "mul.st", "mul.ub", "mul.sb")}
+DESIGN.update({"mul.uo": MUL_DUAL_COST, "mul.so": MUL_DUAL_COST})
 
 SETUP = [
     "\tset.rd\trd6, 0x0123456789ABCDEF",
@@ -59,7 +62,7 @@ SETUP = [
     "\tset.rd\trd8, 0x0",
 ]
 
-REFERENCE = "\tadd.uo\t{rd5, rd8}, rd6, rd7"
+REFERENCE = "\tadd.si\trd5, 0"
 
 IMAGES = {
     "mul.uo": "\tmul.uo\t{rd5, rd8}, rd6, rd7",
@@ -166,7 +169,7 @@ def pin(args):
     work = pathlib.Path(args.work or (HERE / ".work-pin"))
     costs, _traces, blocks = collect(sim, llvm, work, pinning=True)
     data = {"sim_md5": P.md5(sim), "prechange": costs,
-            "cost": {k: MUL_COST for k in IMAGES}, "latency": MUL_LATENCY,
+            "cost": dict(DESIGN), "latency": MUL_LATENCY,
             "reps": REPS, "exit": {k: v[0] for k, v in blocks.items()}}
     P.save_oracle(args.oracle, data)
     print("pinned mul cycles: %s (sim md5 %s)" % (args.oracle, data["sim_md5"]))
@@ -194,11 +197,14 @@ def check(args):
     for name in sorted(IMAGES):
         chk("%s cycles" % name, costs[name] == oracle["cost"][name],
             oracle["cost"][name], costs[name])
-        chk("%s trace == block cadence" % name, traces.get(name) == costs[name],
-            costs[name], traces.get(name))
-        chk("%s pipeline depth" % name, costs[name] == MUL_COST, MUL_COST,
+        # The `mul` trace covers the pipeline through `done`; a dual form's
+        # second half is the extra `sDual` cycle after `done` (m19-chipyard-013).
+        want_trace = costs[name] - (1 if name in ("mul.uo", "mul.so") else 0)
+        chk("%s trace == block cadence" % name, traces.get(name) == want_trace,
+            want_trace, traces.get(name))
+        chk("%s pipeline depth" % name, costs[name] == DESIGN[name], DESIGN[name],
             costs[name])
-    chk("ref image (add.uo) unchanged", costs["ref"] == oracle["prechange"]["ref"],
+    chk("ref image (add.si) unchanged", costs["ref"] == oracle["prechange"]["ref"],
         oracle["prechange"]["ref"], costs["ref"])
     print("check_mul_cycles: %d FAIL (pre-change %s; now %s)"
           % (bad, ", ".join("%s=%d" % (k, oracle["prechange"][k])
@@ -208,7 +214,7 @@ def check(args):
 
 
 def self_test():
-    good = {k: MUL_COST for k in IMAGES}
+    good = dict(DESIGN)
     good["ref"] = 1
     bad = 0
 
@@ -216,7 +222,7 @@ def self_test():
         nonlocal bad
         n = 0
         for k in sorted(IMAGES):
-            n += costs[k] != MUL_COST
+            n += costs[k] != DESIGN[k]
             n += traces.get(k) != costs[k]
         n += costs["ref"] != 1
         print("  self-test: %-30s -> %d FAIL" % (label, n))
@@ -225,9 +231,9 @@ def self_test():
             bad += 1
 
     one("clean copy", dict(good), dict(good), 0)
-    one("one stage less", dict(good, **{"mul.so": MUL_COST - 1}),
+    one("one stage less", dict(good, **{"mul.so": DESIGN["mul.so"] - 1}),
         dict(good), 2)
-    one("trace regression", dict(good), dict(good, **{"mul.ub": MUL_COST + 1}), 1)
+    one("trace regression", dict(good), dict(good, **{"mul.ub": DESIGN["mul.ub"] + 1}), 1)
     one("add.uo moved", dict(good, ref=2), dict(good), 1)
     print("SELF-TEST %s" % ("PASS" if bad == 0 else "FAIL"))
     return 0 if bad == 0 else 1

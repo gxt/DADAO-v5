@@ -1,40 +1,28 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
 new file mode 100644
-index 0000000..6290d1c
+index 0000000..63d51b1
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
-@@ -0,0 +1,288 @@
+@@ -0,0 +1,260 @@
 +// See LICENSE for license details.
 +//
-+// DADAO register file banks (spec/SimRISC-00 §2, spec/DADAO-21 ABI):
++// DADAO register file: four *independent* banks, each a pure 64x64 array with
++// its own dedicated ports (m19-chipyard-013).
 +//
-+//   rd  data registers      rd0 reads 0, writes are dropped
-+//   rb  base registers      rb0 reads the *current instruction address* (IP,
-+//                           not PC+4) and is read-only
-+//   rf  floating-point registers 0..63 (spec/SimRISC-00 §2.3).  rf0 is the
-+//       FCSR (`WumingFcsr`): its quiet-NaN bits are read-only, a write only
-+//       updates `[33:32]` (rounding mode) and `[4:0]` (accrued flags), and the
-+//       flags raised by FP operations accumulate (sticky).  A single-precision
-+//       (`ft`) result write only replaces `[31:0]` and keeps `[63:32]`
-+//       (spec/SimRISC-07 §1.3; m13-chipyard-001), so an ft write to rf0 only
-+//       takes `[4:0]` and leaves the rounding mode alone.  m12-chipyard-011
-+//       adds the bank together with the FP infrastructure.
-+//   ra  return address stack (spec/SimRISC-00 §2.4): ra1..ra63 are the 63
-+//       RegRAS slots (ra63 = top, `[63:48]` = recursion count, `[47:0]` =
-+//       return address) and ra0 is the pointer register
-+//       (`[53:48]` = RACNT, `[47:0]` = MRPTR, `[63:54]` = SBZ/read zero).
-+//       m12-chipyard-008 added the bank as plain registers for the
-+//       `ld.o`/`st.o`/`ldm.o`/`stm.o` RA forms; m12-chipyard-009 layers the
-+//       RAS push/pop semantics on top (see `WumingRasOp`).  m16-chipyard-033
-+//       stores the 63 data slots as a ring: physical slot 0 is the `ra0`
-+//       metadata, slot `1 + ((rasBase + i) % 63)` holds logical `ra_i`, and
-+//       push/pop move the hidden `rasBase` instead of the data slots
-+//       (ADR-0012 D7.5, same layout as QEMU `ra_phys()`).
++//   rd  data registers      2 read ports, 1 write port
++//   rb  base registers      2 read ports, 1 write port
++//   rf  floating registers  2 read ports, 1 write port (per-byte mask)
++//   ra  return stack        1 operand read port (+ two control taps), 1 write
 +//
-+// Read ports are asynchronous (combinational), so a single cycle can read an
-+// element source register for the `ldm`/`stm` beat loop.  Every port carries a
-+// 2-bit bank select (`WumingBank`).
-+
++// The module is deliberately free of architectural special cases.  It does not
++// know that `rd0` is zero, that `rb0` is the IP, that `ra0` is the RAS pointer
++// or that `rf0` is the FCSR: it reads and writes array elements only.  The
++// operand-selection layer in `WumingCore` applies those rules, the write-back
++// layer drops the non-storable destinations, `WumingFcsr` owns `rf0` and
++// `WumingRas` owns `ra0` plus the RAS state.
++//
++// The two extra `ra` reads are control taps for the RAS (top and oldest entry)
++// and are not operand ports; they keep `call`/`ret` single-cycle as specified.
 +package wuming.common
 +
 +import chisel3._
@@ -43,10 +31,10 @@ index 0000000..6290d1c
 +/** Single-cycle RAS operations (spec/SimRISC-00 §2.4.1 / §2.4.2).
 +  *
 +  * The core decides *which* case applies (C1/C2/C3a / D1-D3 / D4b) and asks
-+  * for exactly one operation per cycle; the register file owns the RegRAS
-+  * array, `RACNT` and `MRPTR`, so the architectural view (`ra_i`, `ra0`) is
-+  * always consistent.  MemRAS traffic (C3b spill, D4b refill) is done by the
-+  * core through the data port and only committed when it succeeds.
++  * for exactly one operation per cycle; `WumingRas` owns `RACNT`, `MRPTR`, the
++  * hidden ring base and the RA-array write of the operation.  MemRAS traffic
++  * (C3b spill, D4b refill) is done by the core through the data port and only
++  * committed when it succeeds.
 +  */
 +object WumingRasOp {
 +  val NONE    = 0.U(3.W)
@@ -60,151 +48,119 @@ index 0000000..6290d1c
 +  val CONSUME = 7.U(3.W) // D4b (count == 1): MRPTR += 8 only
 +}
 +
-+class WumingRegFile extends Module {
++/** RAS state, RA-ring addressing and the architectural `ra0` value.
++  *
++  * `racnt`/`mrptr` live here (they used to live in `WumingRegFile`).  The RA
++  * data array itself stays a pure array in `WumingRegFile`; this module only
++  * produces the physical read/write addresses of the hidden ring layout
++  * (ADR-0012 D7.5, same as QEMU `ra_phys()`), the operation's write, and the
++  * two control-tap addresses.  Software writes to `ra0` arrive on
++  * `swWriteEn`/`swWriteData` (`[53:48]` = RACNT, `[47:0]` = MRPTR, `[63:54]`
++  * = SBZ); every other `ra` write goes straight to the array in the core's
++  * write-back layer.
++  */
++class WumingRas extends Module {
 +  val io = IO(new Bundle {
-+    // rb0's architectural value = the address of the instruction being
-+    // executed (spec/SimRISC-00 §2.2: rb0 = IP, not PC+4).
-+    val ip = Input(UInt(64.W))
-+
-+    // Three read ports: two operand sources (A/B) plus a side port used by the
-+    // memory beat loop (element source), the cfx writes and semihosting.
-+    val r0Idx = Input(UInt(6.W)); val r0Bank = Input(UInt(2.W))
-+    val r1Idx = Input(UInt(6.W)); val r1Bank = Input(UInt(2.W))
-+    val r2Idx = Input(UInt(6.W)); val r2Bank = Input(UInt(2.W))
-+    val r0Data = Output(UInt(64.W))
-+    val r1Data = Output(UInt(64.W))
-+    val r2Data = Output(UInt(64.W))
-+
-+    // Two write ports (rrrr writes a 128-bit dual result back to two rd's;
-+    // `ldm` writes one element per cycle; `ld.o ra` writes the RA bank).
-+    val w0En   = Input(Bool())
-+    val w0Idx  = Input(UInt(6.W))
-+    val w0Bank = Input(UInt(2.W))
-+    val w0Data = Input(UInt(64.W))
-+    // 1 = the write is a single-precision (`ft`) result: only the low 32 bits
-+    // of an rf destination change, `[63:32]` keeps its value (spec/SimRISC-07
-+    // §1.3; `ld.t`/`ldm.t` in SimRISC-01 §4).  `rf0` then only takes `[4:0]`
-+    // (the rounding mode `[33:32]` is outside the 32-bit write window).
-+    val w0Ft   = Input(Bool())
-+    val w1En   = Input(Bool())
-+    val w1Idx  = Input(UInt(6.W))
-+    val w1Bank = Input(UInt(2.W))
-+    val w1Data = Input(UInt(64.W))
-+
-+    // Exception flags raised by this cycle's FP operation (rf0[4:0] order);
-+    // they accumulate into the FCSR until software writes rf0.
-+    val fflags = Input(UInt(5.W))
-+    // `rf0[33:32]`: the rounding mode the dynamic (`immu6 = 0x20`) conversions
-+    // and round-to-integral follow (spec/SimRISC-07 §1.1).
-+    val fcsrMode = Output(UInt(2.W))
-+
-+    // RAS operation and the operands it needs (m12-chipyard-009).
 +    val rasOp        = Input(UInt(3.W))
-+    val rasPushAddr  = Input(UInt(48.W)) // PUSH/SPILL: the `call` return address
-+    val rasPushCount = Input(UInt(16.W)) // REFILL: the MemRAS entry count - 1
-+    val rasMemAddr   = Input(UInt(48.W)) // REFILL: the MemRAS entry address
++    val rasPushAddr  = Input(UInt(48.W))
++    val rasPushCount = Input(UInt(16.W))
++    val rasMemAddr   = Input(UInt(48.W))
 +
-+    // RAS status, read combinationally by the core's push/pop decision logic.
-+    val rasRacnt    = Output(UInt(6.W))
-+    val rasMrptr    = Output(UInt(48.W))
-+    val rasTopCount = Output(UInt(16.W)) // ra63[63:48]
-+    val rasTopAddr  = Output(UInt(48.W)) // ra63[47:0]
-+    val rasOldest   = Output(UInt(64.W)) // ra[64 - RACNT] (C3b spill source)
++    // Raw RA-array entries at the two control-tap addresses.
++    val topData    = Input(UInt(64.W))
++    val oldestData = Input(UInt(64.W))
++    val topIdx     = Output(UInt(6.W))
++    val oldestIdx  = Output(UInt(6.W))
++
++    // RAS operation write into the RA array.
++    val raWEn   = Output(Bool())
++    val raWIdx  = Output(UInt(6.W))
++    val raWData = Output(UInt(64.W))
++
++    // Software write to `ra0`.
++    val swWriteEn   = Input(Bool())
++    val swWriteData = Input(UInt(64.W))
++
++    // Combinational logical -> physical translation for the RA array operand
++    // read and software-write ports (the ring layout is RAS-internal).
++    val physRdIn  = Input(UInt(6.W))
++    val physRdOut = Output(UInt(6.W))
++    val physWrIn  = Input(UInt(6.W))
++    val physWrOut = Output(UInt(6.W))
++
++    val racnt    = Output(UInt(6.W))
++    val mrptr    = Output(UInt(48.W))
++    val ra0      = Output(UInt(64.W))
++    val topCount = Output(UInt(16.W))
++    val topAddr  = Output(UInt(48.W))
++    val oldest   = Output(UInt(64.W))
 +  })
 +
-+  val rd = RegInit(VecInit(Seq.fill(64)(0.U(64.W))))
-+  val rb = RegInit(VecInit(Seq.fill(64)(0.U(64.W))))
-+  // ra(0) is not stored: the ra0 pointer register is `{RACNT, MRPTR}` below.
-+  val ra = RegInit(VecInit(Seq.fill(64)(0.U(64.W))))
-+  // rf(0) is the FCSR and lives in its own module; sf holds rf1..rf63.
-+  val fcsr = Module(new WumingFcsr)
-+  val sf = RegInit(VecInit(Seq.fill(64)(0.U(64.W))))
-+
-+  // ---- RAS state (spec/SimRISC-00 §2.4) -----------------------------------
-+  val racnt = RegInit(0.U(6.W)) // valid entries, 0..63
-+  val mrptr = RegInit(0.U(48.W)) // MemRAS next-pop slot, 0 = disabled
-+  // Hidden ring-buffer base (ADR-0012 D7.5): physical slot 0 holds the `ra0`
-+  // metadata and slots 1..63 form the data ring.  Logical `ra_i` lives in
-+  // `1 + ((rasBase + i) % 63)`; `rasBase` resets to 0 and is not part of the
-+  // architectural register file.
++  val racnt = RegInit(0.U(6.W))   // valid entries, 0..63
++  val mrptr = RegInit(0.U(48.W))  // MemRAS next-pop slot, 0 = disabled
++  // Hidden ring-buffer base: physical slot 0 is unused metadata; logical
++  // `ra_i` lives in `1 + ((rasBase + i) % 63)`.
 +  val rasBase = RegInit(0.U(6.W)) // 0..62
 +
-+  /** Physical slot of logical RA register `idx` under ring base `b`.
-+    *
-+    * `idx` is 1..63 (logical 0 is the metadata slot and handled separately).
-+    * `b <= 62` and `idx <= 63` keep `b + idx < 126`, so one conditional
-+    * subtraction implements `(b + idx) % 63` without a divider.
-+    */
++  /** Physical slot of logical RA register `idx` under ring base `b`. */
 +  def raPhysOf(b: UInt, idx: UInt): UInt = {
 +    val sum = (b +& idx)(6, 0)
 +    val folded = Mux(sum >= 63.U, (sum - 63.U)(6, 0), sum)
 +    (folded(5, 0) + 1.U)(5, 0)
 +  }
 +
-+  /** Physical slot of logical RA register `idx` under the current base. */
 +  def raPhys(idx: UInt): UInt = raPhysOf(rasBase, idx)
 +
-+  // Advance/retreat the hidden base modulo 63 (`call`/`ret`, QEMU `ra_phys()`).
++  io.physRdOut := raPhys(io.physRdIn)
++  io.physWrOut := raPhys(io.physWrIn)
++
 +  val rasBaseInc = Mux(rasBase === 62.U, 0.U(6.W), (rasBase + 1.U)(5, 0))
 +  val rasBaseDec = Mux(rasBase === 0.U, 62.U(6.W), (rasBase - 1.U)(5, 0))
 +
-+  /** Architectural read of the RA bank; ra0 = {SBZ, RACNT, MRPTR}. */
-+  def raRead(idx: UInt): UInt =
-+    Mux(idx === 0.U, Cat(0.U(10.W), racnt, mrptr), ra(raPhys(idx)))
++  io.topIdx := raPhys(63.U)
++  io.oldestIdx := Mux(racnt === 0.U, 0.U(6.W),
++    raPhys((64.U - racnt)(5, 0)))
 +
-+  io.rasRacnt := racnt
-+  io.rasMrptr := mrptr
-+  io.rasTopCount := ra(raPhys(63.U))(63, 48)
-+  io.rasTopAddr := ra(raPhys(63.U))(47, 0)
-+  // racnt == 0 leaves the stack empty; the value is then unused (the core only
-+  // asks for the oldest entry on the C3b path, which requires RACNT == 63).
-+  io.rasOldest := Mux(racnt === 0.U, 0.U(64.W),
-+    ra(raPhys((64.U - racnt)(5, 0))))
-+
-+  def rfRead(idx: UInt): UInt = Mux(idx === 0.U, fcsr.io.read, sf(idx))
-+
-+  def read(idx: UInt, bank: UInt): UInt =
-+    Mux(bank === WumingBank.RB, Mux(idx === 0.U, io.ip, rb(idx)),
-+      Mux(bank === WumingBank.RA, raRead(idx),
-+        Mux(bank === WumingBank.RF, rfRead(idx),
-+          Mux(idx === 0.U, 0.U(64.W), rd(idx)))))
-+
-+  io.r0Data := read(io.r0Idx, io.r0Bank)
-+  io.r1Data := read(io.r1Idx, io.r1Bank)
-+  io.r2Data := read(io.r2Idx, io.r2Bank)
++  io.racnt := racnt
++  io.mrptr := mrptr
++  io.ra0 := Cat(0.U(10.W), racnt, mrptr)
++  io.topCount := io.topData(63, 48)
++  io.topAddr := io.topData(47, 0)
++  io.oldest := Mux(racnt === 0.U, 0.U(64.W), io.oldestData)
 +
 +  // ---- RAS operation ------------------------------------------------------
-+  // One operation per cycle.  Logical `ra63` is the top; instead of moving the
-+  // 63 data slots, a push advances the hidden ring base and writes the new top
-+  // slot, a pop retreats the base (`ra_phys(base, i)`, same as QEMU).  Every
-+  // read/write goes through `raPhys()`, so the architectural view is unchanged.
-+  // The slots outside the `RACNT` window are architecturally undefined.
-+  // MemRAS traffic is not touched here.
-+  val raNext = WireDefault(ra)
++  val raWEn   = WireDefault(false.B)
++  val raWIdx  = WireDefault(0.U(6.W))
++  val raWData = WireDefault(0.U(64.W))
 +  val racntNext = WireDefault(racnt)
 +  val mrptrNext = WireDefault(mrptr)
 +  val rasBaseNext = WireDefault(rasBase)
 +
 +  switch(io.rasOp) {
 +    is(WumingRasOp.PUSH) {
-+      // C1 (empty stack) writes the current top slot without moving the base;
-+      // C3a advances the base and then writes the new top (QEMU `ra_phys()`).
 +      when(racnt === 0.U) {
-+        raNext(raPhys(63.U)) := Cat(1.U(16.W), io.rasPushAddr)
++        raWEn := true.B
++        raWIdx := raPhys(63.U)
++        raWData := Cat(1.U(16.W), io.rasPushAddr)
 +        racntNext := 1.U
 +      }.otherwise {
 +        rasBaseNext := rasBaseInc
-+        raNext(raPhysOf(rasBaseInc, 63.U)) := Cat(1.U(16.W), io.rasPushAddr)
++        raWEn := true.B
++        raWIdx := raPhysOf(rasBaseInc, 63.U)
++        raWData := Cat(1.U(16.W), io.rasPushAddr)
 +        racntNext := racnt + 1.U
 +      }
 +    }
 +    is(WumingRasOp.FOLD) {
-+      raNext(raPhys(63.U)) := Cat(ra(raPhys(63.U))(63, 48) + 1.U,
-+        ra(raPhys(63.U))(47, 0))
++      raWEn := true.B
++      raWIdx := raPhys(63.U)
++      raWData := Cat(io.topCount + 1.U, io.topAddr)
 +    }
 +    is(WumingRasOp.SPILL) {
 +      rasBaseNext := rasBaseInc
-+      raNext(raPhysOf(rasBaseInc, 63.U)) := Cat(1.U(16.W), io.rasPushAddr)
++      raWEn := true.B
++      raWIdx := raPhysOf(rasBaseInc, 63.U)
++      raWData := Cat(1.U(16.W), io.rasPushAddr)
 +      mrptrNext := mrptr - 8.U
 +    }
 +    is(WumingRasOp.POP) {
@@ -212,13 +168,14 @@ index 0000000..6290d1c
 +      racntNext := racnt - 1.U
 +    }
 +    is(WumingRasOp.DEC) {
-+      raNext(raPhys(63.U)) := Cat(ra(raPhys(63.U))(63, 48) - 1.U,
-+        ra(raPhys(63.U))(47, 0))
++      raWEn := true.B
++      raWIdx := raPhys(63.U)
++      raWData := Cat(io.topCount - 1.U, io.topAddr)
 +    }
 +    is(WumingRasOp.REFILL) {
-+      // RACNT == 0 when this happens, so the refilled entry becomes the top;
-+      // QEMU D4b does not move `ras_base`.
-+      raNext(raPhys(63.U)) := Cat(io.rasPushCount, io.rasMemAddr)
++      raWEn := true.B
++      raWIdx := raPhys(63.U)
++      raWData := Cat(io.rasPushCount, io.rasMemAddr)
 +      racntNext := 1.U
 +      mrptrNext := mrptr + 8.U
 +    }
@@ -227,68 +184,83 @@ index 0000000..6290d1c
 +    }
 +  }
 +
-+  ra := raNext
++  // Software writes to `ra0` update the pointer pair.  They never coincide
++  // with a RAS operation (the instructions that write `ra0` are not call/ret);
++  // the core asserts that.
++  when(io.swWriteEn) {
++    racntNext := io.swWriteData(53, 48)
++    mrptrNext := io.swWriteData(47, 0)
++  }
++
++  io.raWEn := raWEn
++  io.raWIdx := raWIdx
++  io.raWData := raWData
 +  racnt := racntNext
 +  mrptr := mrptrNext
 +  rasBase := rasBaseNext
++}
 +
-+  // ---- software writes (they never coincide with a RAS operation) ---------
-+  // rd0 reads 0 and rb0 reads IP (both handled above); writes to either are
-+  // dropped here as the belt-and-braces form (the decoder already raises ILLI
-+  // for the shapes that may not write them).
-+  def writable(idx: UInt, bank: UInt): Bool =
-+    !(idx === 0.U && (bank === WumingBank.RD || bank === WumingBank.RB))
++/** Four independent, architecturally neutral 64x64 register arrays. */
++class WumingRegFile extends Module {
++  val io = IO(new Bundle {
++    // rd: 2 read, 1 write
++    val rdR0Idx = Input(UInt(6.W)); val rdR0Data = Output(UInt(64.W))
++    val rdR1Idx = Input(UInt(6.W)); val rdR1Data = Output(UInt(64.W))
++    val rdWEn = Input(Bool()); val rdWIdx = Input(UInt(6.W))
++    val rdWData = Input(UInt(64.W))
 +
-+  // ra0 write: `[53:48]` = RACNT, `[47:0]` = MRPTR, `[63:54]` = SBZ (dropped).
-+  def writeRa(idx: UInt, data: UInt): Unit = {
-+    when(idx === 0.U) {
-+      racnt := data(53, 48)
-+      mrptr := data(47, 0)
-+    }.otherwise {
-+      ra(raPhys(idx)) := data
++    // rb: 2 read, 1 write
++    val rbR0Idx = Input(UInt(6.W)); val rbR0Data = Output(UInt(64.W))
++    val rbR1Idx = Input(UInt(6.W)); val rbR1Data = Output(UInt(64.W))
++    val rbWEn = Input(Bool()); val rbWIdx = Input(UInt(6.W))
++    val rbWData = Input(UInt(64.W))
++
++    // rf: 2 read, 1 write with a per-byte mask (single-precision writes keep
++    // the upper 32 bits).  `rf0` is not stored here; the core routes it to the
++    // FCSR and never enables the array write.
++    val rfR0Idx = Input(UInt(6.W)); val rfR0Data = Output(UInt(64.W))
++    val rfR1Idx = Input(UInt(6.W)); val rfR1Data = Output(UInt(64.W))
++    val rfWEn = Input(Bool()); val rfWIdx = Input(UInt(6.W))
++    val rfWData = Input(UInt(64.W)); val rfWMask = Input(UInt(8.W))
++
++    // ra: 1 operand read, 1 write.  The two control taps below are read-only
++    // ports for `WumingRas` (top/oldest), not operand ports.
++    val raRIdx = Input(UInt(6.W)); val raRData = Output(UInt(64.W))
++    val raTopIdx = Input(UInt(6.W)); val raTopData = Output(UInt(64.W))
++    val raOldestIdx = Input(UInt(6.W)); val raOldestData = Output(UInt(64.W))
++    val raWEn = Input(Bool()); val raWIdx = Input(UInt(6.W))
++    val raWData = Input(UInt(64.W))
++  })
++
++  val rd = RegInit(VecInit(Seq.fill(64)(0.U(64.W))))
++  val rb = RegInit(VecInit(Seq.fill(64)(0.U(64.W))))
++  // `rf` is byte-addressed so a single-precision write can replace only the
++  // low four bytes; it is still one plain 64x64 register array.
++  val rf = RegInit(VecInit(Seq.fill(64)(
++    VecInit(Seq.fill(8)(0.U(8.W))))))
++  val ra = RegInit(VecInit(Seq.fill(64)(0.U(64.W))))
++
++  def rfWord(idx: UInt): UInt =
++    Cat((0 until 8).reverse.map(i => rf(idx)(i)))
++
++  io.rdR0Data := rd(io.rdR0Idx)
++  io.rdR1Data := rd(io.rdR1Idx)
++  io.rbR0Data := rb(io.rbR0Idx)
++  io.rbR1Data := rb(io.rbR1Idx)
++  io.rfR0Data := rfWord(io.rfR0Idx)
++  io.rfR1Data := rfWord(io.rfR1Idx)
++  io.raRData := ra(io.raRIdx)
++  io.raTopData := ra(io.raTopIdx)
++  io.raOldestData := ra(io.raOldestIdx)
++
++  when(io.rdWEn) { rd(io.rdWIdx) := io.rdWData }
++  when(io.rbWEn) { rb(io.rbWIdx) := io.rbWData }
++  when(io.rfWEn) {
++    for (i <- 0 until 8) {
++      when(io.rfWMask(i)) {
++        rf(io.rfWIdx)(i) := io.rfWData(8 * i + 7, 8 * i)
++      }
 +    }
 +  }
-+
-+  // rf0 writes are handed to the FCSR (which applies the [33:32]/[4:0] mask,
-+  // so the quiet-NaN bits and the SBZ columns keep their value); every other rf
-+  // register is a plain 64-bit register.  A single-precision write (`w0Ft`)
-+  // touches only `[31:0]`: the destination keeps `[63:32]`, and on rf0 the
-+  // rounding mode stays while `[4:0]` is taken from the written word.  One
-+  // instruction has one destination, so the two write ports can never touch
-+  // rf0 in the same cycle.
-+  def writeRf(idx: UInt, data: UInt, ft: Bool): Unit = {
-+    when(idx =/= 0.U) {
-+      when(ft) { sf(idx) := Cat(sf(idx)(63, 32), data(31, 0)) }
-+        .otherwise { sf(idx) := data }
-+    }
-+  }
-+
-+  val w0Fcsr = io.w0En && io.w0Bank === WumingBank.RF && io.w0Idx === 0.U
-+  val w1Fcsr = io.w1En && io.w1Bank === WumingBank.RF && io.w1Idx === 0.U
-+  fcsr.io.writeEn := w0Fcsr || w1Fcsr
-+  fcsr.io.writeData := Mux(w1Fcsr, io.w1Data, io.w0Data)
-+  // Only the w0 port carries ft results (the w1 port is the integer dual /
-+  // slow result path), so the half-width flag comes from w0 alone.
-+  fcsr.io.writeFlagsOnly := w0Fcsr && io.w0Ft
-+  fcsr.io.fflags := io.fflags
-+  io.fcsrMode := fcsr.io.mode
-+
-+  when(io.w0En && writable(io.w0Idx, io.w0Bank)) {
-+    when(io.w0Bank === WumingBank.RB) { rb(io.w0Idx) := io.w0Data }
-+      .elsewhen(io.w0Bank === WumingBank.RA) { writeRa(io.w0Idx, io.w0Data) }
-+      .elsewhen(io.w0Bank === WumingBank.RF) {
-+        writeRf(io.w0Idx, io.w0Data, io.w0Ft)
-+      }
-+      .otherwise { rd(io.w0Idx) := io.w0Data }
-+  }
-+  when(io.w1En && writable(io.w1Idx, io.w1Bank)) {
-+    when(io.w1Bank === WumingBank.RB) { rb(io.w1Idx) := io.w1Data }
-+      .elsewhen(io.w1Bank === WumingBank.RA) { writeRa(io.w1Idx, io.w1Data) }
-+      .elsewhen(io.w1Bank === WumingBank.RF) {
-+        writeRf(io.w1Idx, io.w1Data, false.B)
-+      }
-+      .otherwise { rd(io.w1Idx) := io.w1Data }
-+  }
-+
-+
++  when(io.raWEn) { ra(io.raWIdx) := io.raWData }
 +}

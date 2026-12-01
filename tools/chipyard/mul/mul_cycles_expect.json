@@ -1,11 +1,11 @@
 {
  "cost": {
   "mul.sb": 6,
-  "mul.so": 6,
+  "mul.so": 7,
   "mul.st": 6,
   "mul.sw": 6,
   "mul.ub": 6,
-  "mul.uo": 6,
+  "mul.uo": 7,
   "mul.ut": 6,
   "mul.uw": 6
  },

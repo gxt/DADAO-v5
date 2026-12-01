@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..c2db37b
+index 0000000..8772b84
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,2711 @@
+@@ -0,0 +1,2942 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -412,11 +412,17 @@ index 0000000..c2db37b
 +    (ha >= 6.U && ha <= 14.U) || (ha >= 16.U && ha <= 31.U) ||
 +      (ha >= 33.U && ha <= 60.U)
 +
-+  val sIdle :: sFreq :: sFwait :: sExec :: sTrap :: sSemi :: sExc :: sMreq :: sMwait :: sSlow :: sCopy :: sCls :: sFpSlow :: sXlate :: sFault :: sHalt :: sSwym :: sDiv :: sFma :: sFpAdd :: sFpMul :: sFpCvt :: Nil = Enum(22)
-+  // `m19-chipyard-014`: the integer-multiply wait state.  A `::` pattern stops
-+  // at 22 alternatives (scalac), so the 23rd state is declared on its own; the
-+  // literal is 5 bits wide like the ones `Enum(22)` returned.
-+  val sMul = 22.U(5.W)
++  // m19-chipyard-014 adds `sMul`; m19-chipyard-013 adds `sCs`/`sFmaSrc`/`sDual`.
++  private val states = Enum(26)
++  val sIdle = states(0); val sFreq = states(1); val sFwait = states(2)
++  val sExec = states(3); val sTrap = states(4); val sSemi = states(5)
++  val sExc = states(6); val sMreq = states(7); val sMwait = states(8)
++  val sSlow = states(9); val sCopy = states(10); val sCls = states(11)
++  val sFpSlow = states(12); val sXlate = states(13); val sFault = states(14)
++  val sHalt = states(15); val sSwym = states(16); val sDiv = states(17)
++  val sFma = states(18); val sFpAdd = states(19); val sFpMul = states(20)
++  val sFpCvt = states(21); val sMul = states(22); val sCs = states(23)
++  val sFmaSrc = states(24); val sDual = states(25)
 +  val state = RegInit(sIdle)
 +
 +  // `swym N` multi-cycle wait (`m19-chipyard-003`, spec/SimRISC-12 §2):
@@ -452,8 +458,28 @@ index 0000000..c2db37b
 +  val semiPc = RegInit(0.U(64.W))
 +  val semiIsHost = RegInit(false.B)
 +
++  // m19-chipyard-013: the register file is four pure arrays; the special
++  // `*0` values live here (read selection / write-back), in `WumingFcsr`
++  // (`rf0`) and in `WumingRas` (`ra0` + RACNT/MRPTR).
 +  val rf = Module(new WumingRegFile)
-+  rf.io.ip := ip
++  val fcsr = Module(new WumingFcsr)
++  val ras = Module(new WumingRas)
++
++  // RAS operation wires: driven by the control-flow paths in `EXEC`/`sMwait`,
++  // consumed by `WumingRas`.
++  val rasOp = WireDefault(WumingRasOp.NONE)
++  val rasPushAddr = WireDefault(0.U(48.W))
++  val rasPushCount = WireDefault(0.U(16.W))
++  val rasMemAddr = WireDefault(0.U(48.W))
++  ras.io.rasOp := rasOp
++  ras.io.rasPushAddr := rasPushAddr
++  ras.io.rasPushCount := rasPushCount
++  ras.io.rasMemAddr := rasMemAddr
++  ras.io.topData := rf.io.raTopData
++  ras.io.oldestData := rf.io.raOldestData
++  rf.io.raTopIdx := ras.io.topIdx
++  rf.io.raOldestIdx := ras.io.oldestIdx
++  fcsr.io.fflags := 0.U(5.W)
 +
 +  // ---- fetch queue (fetchDepth consecutive beats) -------------------------
 +  val qBeat = Reg(Vec(fetchDepth, UInt(beatBits.W))) // beat index (address >> 3)
@@ -552,26 +578,105 @@ index 0000000..c2db37b
 +  val clsFo       = RegInit(false.B)
 +
 +  // ---- operands / ALU ----------------------------------------------------
-+  // The block-copy and block-classify loops read their source register through
-+  // the r0 port (the classify source is always in the rf bank).
++  // Three logical read slots (A, B, C) are routed onto the bank-dedicated
++  // ports.  Each bank owns two ports (ra one), so a bank can serve at most
++  // two slots per cycle.  The over-budget cases (`cs.*` three rd reads,
++  // `ftfma/fofma` three rf reads) are serialized by `sCs`/`sFmaSrc`, and no
++  // other instruction presents three slots of one bank.  The `*0` read values
++  // are substituted here, after the array read.
 +  val inCopy = state === sCopy
 +  val inCls  = state === sCls
-+  rf.io.r0Idx := Mux(inCls, (clsSrcStart + clsIdx)(5, 0),
-+    Mux(inCopy, (copySrcStart + copyIdx)(5, 0), d.srcAIdx))
-+  rf.io.r0Bank := Mux(inCls, WumingBank.RF,
-+    Mux(inCopy, copySrcBankL, d.srcABank))
-+  rf.io.r1Idx := d.srcBIdx; rf.io.r1Bank := d.srcBBank
 +
-+  // Exception flags of this cycle's FP operation.  m12-011 had no
-+  // flag-raising operation (classification and sign injection raise none);
-+  // m12-012 drives this port from the conversion units, so `NV` (NaN / Inf /
-+  // out-of-range for f2i, sNaN for the format conversions), `OF`/`UF`/`NX`
-+  // (format narrowing) and the FCSR's sticky accumulation are live hardware
-+  // paths.  The flags of an instruction that faults are never raised.
-+  rf.io.fflags := 0.U(5.W)
++  // The memory element read lives in `sMreq`/`sMwait`; it is declared as a
++  // wire so the operand router can see it before the memory unit's signals.
++  val r2ElemReq = WireDefault(false.B)
++  val r2ElemIdx = WireDefault(0.U(6.W))
++  val r2ElemBank = WireDefault(WumingBank.RD)
 +
-+  val srcA = Mux(d.srcAIsIp, ip, rf.io.r0Data)
-+  val srcB = rf.io.r1Data
++  // `sFpCvt` keeps the decode stable and re-computes the one-shot conversion
++  // from the live operands in its second cycle, `WumingDiv` reads the live
++  // `a`/`b` in its `done` cycle (divide-by-zero/width mask), and the remainder
++  // unit reads the live exponent/sign bits in its `done` cycle; the A/B slots
++  // therefore stay enabled in those states.
++  val rEn = VecInit(Seq(
++    inCopy || inCls || state === sExec || state === sFpCvt || state === sDiv ||
++      state === sFpSlow,
++    state === sExec || state === sFpCvt || state === sDiv || state === sFpSlow,
++    (state === sExec && d.isSemi) || state === sCs || state === sFmaSrc ||
++      r2ElemReq))
++  val rIdx = VecInit(Seq(
++    Mux(inCls, (clsSrcStart + clsIdx)(5, 0),
++      Mux(inCopy, (copySrcStart + copyIdx)(5, 0), d.srcAIdx)),
++    d.srcBIdx,
++    Mux(r2ElemReq, r2ElemIdx, d.srcCIdx)))
++  val rBank = VecInit(Seq(
++    Mux(inCls, WumingBank.RF,
++      Mux(inCopy, copySrcBankL, d.srcABank)),
++    d.srcBBank,
++    Mux(r2ElemReq, r2ElemBank, d.srcCBank)))
++
++  // Assign each bank's ports in slot order (A -> B -> C) and return the data
++  // each slot sees.  `ord` is the slot's position among the enabled requests
++  // of that bank.
++  def bankRoute(bank: UInt, nPorts: Int): (Seq[UInt], Seq[UInt]) = {
++    val m = (0 until 3).map(s => rEn(s) && rBank(s) === bank)
++    val ord = (0 until 3).map { s =>
++      if (s == 0) 0.U else PopCount((0 until s).map(t => m(t)))
++    }
++    val portIdx = (0 until nPorts).map { p =>
++      val sel = (0 until 3).map(s => (m(s) && ord(s) === p.U) -> rIdx(s))
++      Mux(sel.map(_._1).reduce(_ || _), Mux1H(sel), 0.U(6.W))
++    }
++    (portIdx, ord)
++  }
++
++  val (rdPortIdx, rdOrd) = bankRoute(WumingBank.RD, 2)
++  val (rbPortIdx, rbOrd) = bankRoute(WumingBank.RB, 2)
++  val (raPortIdx, raOrd) = bankRoute(WumingBank.RA, 1)
++  val (rfPortIdx, rfOrd) = bankRoute(WumingBank.RF, 2)
++  rf.io.rdR0Idx := rdPortIdx(0); rf.io.rdR1Idx := rdPortIdx(1)
++  rf.io.rbR0Idx := rbPortIdx(0); rf.io.rbR1Idx := rbPortIdx(1)
++  ras.io.physRdIn := raPortIdx(0)
++  rf.io.raRIdx := Mux(raPortIdx(0) === 0.U, 0.U(6.W), ras.io.physRdOut)
++  rf.io.rfR0Idx := rfPortIdx(0); rf.io.rfR1Idx := rfPortIdx(1)
++
++  def bankSlot(ord: Seq[UInt], data0: UInt, data1: UInt): Seq[UInt] =
++    (0 until 3).map(s => Mux(ord(s) === 0.U, data0, data1))
++  val rdSlot = bankSlot(rdOrd, rf.io.rdR0Data, rf.io.rdR1Data)
++  val rbSlot = bankSlot(rbOrd, rf.io.rbR0Data, rf.io.rbR1Data)
++  val raSlot = (0 until 3).map(_ => rf.io.raRData)
++  val rfSlot = bankSlot(rfOrd, rf.io.rfR0Data, rf.io.rfR1Data)
++
++  // A bank can never be asked for more reads than it owns.  `cs.*`/FMA are
++  // serialized precisely because they would otherwise violate the rd/rf limit.
++  for (b <- 0 until 4) {
++    val n = if (b == 2) 1 else 2 // bank 2 = ra (one operand read port)
++    val cnt = PopCount((0 until 3).map(s => rEn(s) && rBank(s) === b.U))
++    assert(cnt <= n.U, "WumingCore: register-bank read budget exceeded")
++  }
++
++  def rawRead(s: Int): UInt = Mux1H(Seq(
++    (rBank(s) === WumingBank.RD) -> rdSlot(s),
++    (rBank(s) === WumingBank.RB) -> rbSlot(s),
++    (rBank(s) === WumingBank.RA) -> raSlot(s),
++    (rBank(s) === WumingBank.RF) -> rfSlot(s)))
++
++  def slotValue(s: Int): UInt = {
++    val idx = rIdx(s)
++    val raw = rawRead(s)
++    val v = MuxLookup(rBank(s), raw)(Seq(
++      WumingBank.RD -> Mux(idx === 0.U, 0.U(64.W), raw),
++      WumingBank.RB -> Mux(idx === 0.U, ip, raw),
++      WumingBank.RA -> Mux(idx === 0.U, ras.io.ra0, raw),
++      WumingBank.RF -> Mux(idx === 0.U, fcsr.io.read, raw)))
++    Mux(rEn(s), v, 0.U(64.W))
++  }
++
++  val readA = slotValue(0)
++  val readB = slotValue(1)
++  val readC = slotValue(2)
++  val srcA = Mux(d.srcAIsIp, ip, readA)
++  val srcB = readB
 +
 +  // `SLOW` latches the operands in `EXEC` and re-uses the same ALU, so the
 +  // shift/bit-field result is not on the `EXEC` critical path (R1 = C).
@@ -588,6 +693,21 @@ index 0000000..c2db37b
 +  val slowW1En = RegInit(false.B)
 +  val slowW1Idx = RegInit(0.U(6.W))
 +  val slowW1Bank = RegInit(WumingBank.RD)
++
++  // m19-chipyard-013 serialization state.
++  // `cs.*` reads its condition and one value in EXEC, then the third operand in
++  // `sCs` (all `cs.*` cost 2 cycles).  FMA reads two rf sources in EXEC and the
++  // third in `sFmaSrc` before starting the pipeline.  A dual `rrrr` write with
++  // two real destinations writes one half in the producing cycle and the other
++  // in `sDual`; a `rd0` destination is dropped and costs no extra cycle.
++  val csTrueLat = RegInit(false.B)
++  val csThenLat = RegInit(0.U(64.W))
++  val fmaA = RegInit(0.U(64.W))
++  val fmaB = RegInit(0.U(64.W))
++  val dualW1En = RegInit(false.B)
++  val dualW1Idx = RegInit(0.U(6.W))
++  val dualW1Bank = RegInit(WumingBank.RD)
++  val dualW1Data = RegInit(0.U(64.W))
 +
 +  // ---- iterative divide/remainder (m19-chipyard-005) ----------------------
 +  // `div.*`/`rem.*` start the `WumingDiv` restoring loop in `EXEC` and wait in
@@ -626,13 +746,14 @@ index 0000000..c2db37b
 +  // source is sampled in `sFma`, so the instruction is atomic like `sSwym`.
 +  val fma = Module(new WumingFma)
 +  val fmaOp = d.isFpArith && d.fpKind === WumingFPArithOp.FMA
-+  fma.io.start := state === sExec && queueHit && fmaOp &&
-+    !(d.ill || d.undi) && !cfxFault && !gewu.io.intr.valid
++  // `m19-chipyard-013`: the third rf source is read in `sFmaSrc` (rf has two
++  // operand read ports), so the pipeline starts one cycle after `EXEC`.
++  fma.io.start := state === sFmaSrc
 +  fma.io.isFo := d.fpFo
-+  fma.io.mode := WumingRoundMode.fromFcsr(rf.io.fcsrMode)
-+  fma.io.a := srcA
-+  fma.io.b := srcB
-+  fma.io.c := rf.io.r2Data
++  fma.io.mode := WumingRoundMode.fromFcsr(fcsr.io.mode)
++  fma.io.a := fmaA
++  fma.io.b := fmaB
++  fma.io.c := readC
 +
 +  val fmaW0Idx = RegInit(0.U(6.W))
 +  val fmaW0Bank = RegInit(WumingBank.RF)
@@ -649,7 +770,7 @@ index 0000000..c2db37b
 +    !(d.ill || d.undi) && !cfxFault && !gewu.io.intr.valid
 +  fpa.io.isFo := d.fpFo
 +  fpa.io.subOp := d.fpKind === WumingFPArithOp.SUB
-+  fpa.io.mode := WumingRoundMode.fromFcsr(rf.io.fcsrMode)
++  fpa.io.mode := WumingRoundMode.fromFcsr(fcsr.io.mode)
 +  fpa.io.a := srcA
 +  fpa.io.b := srcB
 +
@@ -662,7 +783,7 @@ index 0000000..c2db37b
 +  fpm.io.start := state === sExec && queueHit && mulOp &&
 +    !(d.ill || d.undi) && !cfxFault && !gewu.io.intr.valid
 +  fpm.io.isFo := d.fpFo
-+  fpm.io.mode := WumingRoundMode.fromFcsr(rf.io.fcsrMode)
++  fpm.io.mode := WumingRoundMode.fromFcsr(fcsr.io.mode)
 +  fpm.io.a := srcA
 +  fpm.io.b := srcB
 +
@@ -921,19 +1042,10 @@ index 0000000..c2db37b
 +  // single 8-byte store (C3b spill) or load (D4b refill) through the data port.
 +  // Every decision is taken before any RA register or memory is modified, so
 +  // RASOF/RASUF and a denied MemRAS access are precise (§2.4 "精确异常").
-+  val rasOp = WireDefault(WumingRasOp.NONE)
-+  val rasPushAddr = WireDefault(0.U(48.W))
-+  val rasPushCount = WireDefault(0.U(16.W))
-+  val rasMemAddr = WireDefault(0.U(48.W))
-+  rf.io.rasOp := rasOp
-+  rf.io.rasPushAddr := rasPushAddr
-+  rf.io.rasPushCount := rasPushCount
-+  rf.io.rasMemAddr := rasMemAddr
-+
-+  val racnt = rf.io.rasRacnt
-+  val mrptr = rf.io.rasMrptr
-+  val topCount = rf.io.rasTopCount
-+  val topAddr = rf.io.rasTopAddr
++  val racnt = ras.io.racnt
++  val mrptr = ras.io.mrptr
++  val topCount = ras.io.topCount
++  val topAddr = ras.io.topAddr
 +
 +  def beatOf48(x: UInt): UInt = beatOf(x(47, 0).pad(64))
 +
@@ -1085,16 +1197,17 @@ index 0000000..c2db37b
 +  // 64-bit write.
 +  val lrNarrowW0 = memElemWrite && memAux === 1.U && memWidthLat =/= 3.U
 +  val memLdElemNarrow =
-+    (rf.io.r2Data & ~memElemValueMask) | (memLdElem & memElemValueMask)
-+  rf.io.r2Idx := Mux(memElemRead || lrNarrowW0, (memStart + memElem)(5, 0), d.srcCIdx)
-+  rf.io.r2Bank := Mux(memElemRead || lrNarrowW0, memBank, d.srcCBank)
++    (readC & ~memElemValueMask) | (memLdElem & memElemValueMask)
++  r2ElemReq := memElemRead || lrNarrowW0
++  r2ElemIdx := (memStart + memElem)(5, 0)
++  r2ElemBank := memBank
 +
 +  // ---- block classify (m12-chipyard-011) ---------------------------------
 +  // One element per cycle, exactly like the register-block copy: the source is
 +  // read on the r0 port and the class bits are written through w0.
 +  val fpClassify = Module(new WumingClassify)
 +  fpClassify.io.isFo := Mux(state === sCls, clsFo, d.clsFo)
-+  fpClassify.io.in := rf.io.r0Data
++  fpClassify.io.in := readA
 +
 +  // ---- format conversions (m12-chipyard-012) ------------------------------
 +  // One cycle, like the plain arithmetic path: the decoder has already checked
@@ -1104,7 +1217,7 @@ index 0000000..c2db37b
 +  // three SBZ conversions are exact and always use RNE.
 +  val fpConvert = Module(new WumingFPConvert)
 +  val (cvtLegal, cvtDirection) =
-+    WumingRoundMode.fromOneHot(d.cvtImm6, rf.io.fcsrMode)
++    WumingRoundMode.fromOneHot(d.cvtImm6, fcsr.io.mode)
 +  fpConvert.io.kind := d.cvtKind
 +  fpConvert.io.mode :=
 +    Mux(d.cvtExact, WumingRoundMode.RNE,
@@ -1119,10 +1232,10 @@ index 0000000..c2db37b
 +  val fpArith = Module(new WumingFPArith)
 +  fpArith.io.kind := d.fpKind
 +  fpArith.io.isFo := d.fpFo
-+  fpArith.io.mode := WumingRoundMode.fromFcsr(rf.io.fcsrMode)
++  fpArith.io.mode := WumingRoundMode.fromFcsr(fcsr.io.mode)
 +  fpArith.io.a := srcA
 +  fpArith.io.b := srcB
-+  fpArith.io.c := rf.io.r2Data
++  fpArith.io.c := readC
 +
 +  // ---- divide / root / remainder (m12-chipyard-014) ----------------------
 +  // The three multi-cycle operations share one unit: `start` is asserted for
@@ -1132,7 +1245,7 @@ index 0000000..c2db37b
 +  val fpSlow = Module(new WumingFpSlow)
 +  fpSlow.io.kind := d.fpSlowKind
 +  fpSlow.io.isFo := d.fpFo
-+  fpSlow.io.mode := WumingRoundMode.fromFcsr(rf.io.fcsrMode)
++  fpSlow.io.mode := WumingRoundMode.fromFcsr(fcsr.io.mode)
 +  fpSlow.io.a := srcA
 +  fpSlow.io.b := srcB
 +  // `execFault` is defined with the write-back block below; the same decode
@@ -1147,10 +1260,10 @@ index 0000000..c2db37b
 +  // `rf0[33:32]`, and its integer exponent is the `rd` operand (`rd0` = 0).
 +  val fpMisc = Module(new WumingFpMisc)
 +  val (rndLegal, rndDirection) =
-+    WumingRoundMode.fromOneHot(d.fpRndCode, rf.io.fcsrMode)
++    WumingRoundMode.fromOneHot(d.fpRndCode, fcsr.io.mode)
 +  fpMisc.io.op := Mux(d.isFpSclb, WumingFpMiscOp.SCLB, WumingFpMiscOp.RND)
 +  fpMisc.io.isFo := d.fpFo
-+  fpMisc.io.mode := Mux(d.isFpSclb, WumingRoundMode.fromFcsr(rf.io.fcsrMode),
++  fpMisc.io.mode := Mux(d.isFpSclb, WumingRoundMode.fromFcsr(fcsr.io.mode),
 +    Mux(rndLegal, rndDirection, WumingRoundMode.RNE))
 +  fpMisc.io.exact := d.fpRndCode === 0x20.U
 +  fpMisc.io.a := srcA
@@ -1163,23 +1276,23 @@ index 0000000..c2db37b
 +  // cfx write strobe, FP flags, reservation flag).
 +  val asyncTake = state === sExec && gewu.io.intr.valid
 +
-+  // Flags of this cycle's FP conversion (see the `rf.io.fflags` comment
++  // Flags of this cycle's FP conversion (see the `fcsr.io.fflags` comment
 +  // above); a faulting instruction raises nothing.
 +  when(cvtLast && !execFault && d.isCvt) {
-+    rf.io.fflags := fpConvert.io.flags
++    fcsr.io.fflags := fpConvert.io.flags
 +  }.elsewhen(state === sExec && !execFault && !asyncTake && d.isFpArith &&
 +    !fpPipeOp) {
-+    rf.io.fflags := fpArith.io.flags
++    fcsr.io.fflags := fpArith.io.flags
 +  }.elsewhen(state === sFpSlow && fpSlow.io.done) {
-+    rf.io.fflags := fpSlow.io.flags
++    fcsr.io.fflags := fpSlow.io.flags
 +  }.elsewhen(state === sFma && fma.io.done) {
-+    rf.io.fflags := fma.io.flags
++    fcsr.io.fflags := fma.io.flags
 +  }.elsewhen(state === sFpAdd && fpa.io.done) {
-+    rf.io.fflags := fpa.io.flags
++    fcsr.io.fflags := fpa.io.flags
 +  }.elsewhen(state === sFpMul && fpm.io.done) {
-+    rf.io.fflags := fpm.io.flags
++    fcsr.io.fflags := fpm.io.flags
 +  }.elsewhen(cvtLast && !execFault && (d.isFpRnd || d.isFpSclb)) {
-+    rf.io.fflags := fpMisc.io.flags
++    fcsr.io.fflags := fpMisc.io.flags
 +  }
 +
 +  // R1 = C: shifts / bit-field ops take the two-cycle path.
@@ -1201,9 +1314,12 @@ index 0000000..c2db37b
 +  // Class 1 (`cs.n`/`cs.z`/`cs.p`, codes 0-2) always writes one of the two
 +  // source values (spec/SimRISC-02 §2: "if cond rdHB = rdHC; else rdHB =
 +  // rdHD"); only class 2 (`cs.eq`/`cs.ne`) is a conditional write.
-+  val csTaken = !d.isCs || d.csCond <= 2.U || csCondTrue
-+  val csData = Mux(d.csCond <= 2.U, Mux(csCondTrue, srcB, rf.io.r2Data),
-+    rf.io.r2Data)
++  // `m19-chipyard-013`: all `cs.*` run in EXEC + `sCs`.  EXEC reads the
++  // condition (A) and the "then"/comparand (B); `sCs` reads the third source
++  // (C) and commits.
++  val csClass1 = d.csCond <= 2.U
++  val csW0 = state === sCs && (csClass1 || csTrueLat)
++  val csSecondData = Mux(csClass1, Mux(csTrueLat, csThenLat, readC), readC)
 +
 +  // Block copy (spec/SimRISC-02 §1) writes one register per cycle in `sCopy`;
 +  // `sc` writes its flag / reservation result after the memory phases.
@@ -1214,7 +1330,7 @@ index 0000000..c2db37b
 +    memElem === memCount
 +
 +  val execW0 = state === sExec && !execFault && !cfxFault && !aluIsSlow && !divIsSlow &&
-+    d.w0En && !rasExecFault && !retDeferred && !d.isSc && !d.isCopy && csTaken &&
++    d.w0En && !rasExecFault && !retDeferred && !d.isSc && !d.isCopy && !d.isCs &&
 +    !d.isFpSlow && !fpPipeOp && !cvtOp && !imulOp && !asyncTake
 +  val slowW0 = state === sSlow && slowW0En
 +  val divW0  = state === sDiv && div.io.done
@@ -1225,87 +1341,155 @@ index 0000000..c2db37b
 +  val fmaW0 = state === sFma && fma.io.done
 +  val fpaW0 = state === sFpAdd && fpa.io.done
 +  val fpmW0 = state === sFpMul && fpm.io.done
-+  // The pipelined integer multiply writes both halves (`mul.uo`/`mul.so`) or
-+  // the narrowed low half in its `done` cycle (m19-chipyard-014).
++  // `m19-chipyard-014`: integer multiply done.
 +  val mulW0 = state === sMul && imul.io.done
 +  val mulW1 = mulW0 && mulW1En
 +  // `m19-chipyard-012`: the conversion family's last pipeline cycle.
 +  val cvtW0 = cvtLast
++  // `m19-chipyard-013`: second write of a dual `rrrr` destination.
++  val dualW0 = state === sDual
 +
 +  // `ret rdHA, imms18` on the D4b path writes rd only after the MemRAS entry
 +  // has been read and accepted (precise: a RASUF there leaves rd untouched).
 +  val rasRetW0 = state === sMwait && rasMemKind === 2.U && dataRespFire &&
 +    !dataRespError && dataRespBeat(63, 48) =/= 0.U
 +
-+  rf.io.w0En := execW0 || slowW0 || divW0 || memElemWrite || semiW0 || rasRetW0 ||
++  val w0EnLog = execW0 || slowW0 || divW0 || memElemWrite || semiW0 || rasRetW0 ||
 +    w0Copy || w0Cls || fpSlowW0 || fmaW0 || fpaW0 || fpmW0 || cvtW0 ||
-+    mulW0 || scFailExec || scStoreDone
++    mulW0 || scFailExec || scStoreDone || csW0 || dualW0
 +  // Write-back selection.  The block loops (`sCopy`, `sCls`) and the memory /
 +  // semihosting / reservation paths take priority over the decoder's w0 fields.
 +  val w0SelData = Mux(d.w0Sel === 1.U, alu.io.hi, alu.io.lo)
 +  val w0LoopData = Mux(slowW0, Mux(slowW0Sel === 1.U, alu.io.hi, alu.io.lo), w0SelData)
-+  rf.io.w0Idx := Mux(w0Cls, (clsDstStart + clsIdx)(5, 0),
-+    Mux(w0Copy, (copyDstStart + copyIdx)(5, 0),
-+      Mux(scFailExec || scStoreDone, d.ldDst,
-+        Mux(rasRetW0, retRdIdx,
-+          Mux(memElemWrite, (memStart + memElem)(5, 0),
-+            Mux(semiW0, semiRetReg,
-+              Mux(mulW0, mulW0Idx,
-+                Mux(divW0, divW0Idx,
-+                  Mux(fmaW0, fmaW0Idx,
-+                    Mux(fpaW0, fpaW0Idx,
-+                      Mux(fpmW0, fpmW0Idx,
-+                        Mux(slowW0, slowW0Idx, d.w0Idx))))))))))))
-+  rf.io.w0Bank := Mux(w0Cls, WumingBank.RD,
-+    Mux(w0Copy, copyDstBankL,
-+      Mux(scFailExec || scStoreDone, WumingBank.RD,
-+        Mux(rasRetW0, WumingBank.RD,
-+          Mux(memElemWrite, memBank,
-+            Mux(semiW0, WumingBank.RD,
-+              Mux(mulW0, mulW0Bank,
-+                Mux(divW0, divW0Bank,
-+                  Mux(fmaW0, fmaW0Bank,
-+                    Mux(fpaW0, fpaW0Bank,
-+                      Mux(fpmW0, fpmW0Bank,
-+                        Mux(slowW0, slowW0Bank, d.w0Bank))))))))))))
-+  rf.io.w0Data := Mux(w0Cls, fpClassify.io.out.pad(64),
-+    Mux(w0Copy, rf.io.r0Data,
-+      Mux(scFailExec, 1.U(64.W),              // reservation miss
-+        Mux(scStoreDone, 0.U(64.W),           // `sc` succeeded
-+          Mux(rasRetW0, retRdVal,
-+            Mux(memElemWrite, Mux(lrNarrowW0, memLdElemNarrow, memLdElem),
-+              Mux(semiW0, io.semi.resp.value,
-+                Mux(d.isCfx2, cfxRdata,
-+                  Mux(d.isCvt, fpConvert.io.out,
-+                    Mux(fmaW0, fma.io.out,
-+                      Mux(fpaW0, fpa.io.out,
-+                        Mux(fpmW0, fpm.io.out,
-+                          Mux(d.isFpArith && !fpPipeOp, fpArith.io.out,
-+                            Mux(d.isFpRnd || d.isFpSclb, fpMisc.io.out,
-+                              Mux(fpSlowW0, fpSlow.io.out,
-+                                Mux(mulW0, Mux(mulW0Sel === 1.U, imul.io.hi, imul.io.lo),
-+                                  Mux(divW0, div.io.result,
-+                                    Mux(d.isCs, csData,
-+                                      w0LoopData))))))))))))))))))
++  val w0IdxLog = Mux(dualW0, dualW1Idx,
++    Mux(w0Cls, (clsDstStart + clsIdx)(5, 0),
++      Mux(w0Copy, (copyDstStart + copyIdx)(5, 0),
++        Mux(scFailExec || scStoreDone, d.ldDst,
++          Mux(rasRetW0, retRdIdx,
++            Mux(memElemWrite, (memStart + memElem)(5, 0),
++              Mux(semiW0, semiRetReg,
++                Mux(mulW0, mulW0Idx,
++                  Mux(divW0, divW0Idx,
++                    Mux(fmaW0, fmaW0Idx,
++                      Mux(fpaW0, fpaW0Idx,
++                        Mux(fpmW0, fpmW0Idx,
++                          Mux(slowW0, slowW0Idx, d.w0Idx)))))))))))))
++  val w0BankLog = Mux(dualW0, dualW1Bank,
++    Mux(w0Cls, WumingBank.RD,
++      Mux(w0Copy, copyDstBankL,
++        Mux(scFailExec || scStoreDone, WumingBank.RD,
++          Mux(rasRetW0, WumingBank.RD,
++            Mux(memElemWrite, memBank,
++              Mux(semiW0, WumingBank.RD,
++                Mux(mulW0, mulW0Bank,
++                  Mux(divW0, divW0Bank,
++                    Mux(fmaW0, fmaW0Bank,
++                      Mux(fpaW0, fpaW0Bank,
++                        Mux(fpmW0, fpmW0Bank,
++                          Mux(slowW0, slowW0Bank, d.w0Bank)))))))))))))
++  val w0DataLog = Mux(dualW0, dualW1Data,
++    Mux(csW0, csSecondData,
++      Mux(w0Cls, fpClassify.io.out.pad(64),
++        Mux(w0Copy, readA,
++          Mux(scFailExec, 1.U(64.W),
++            Mux(scStoreDone, 0.U(64.W),
++              Mux(rasRetW0, retRdVal,
++                Mux(memElemWrite, Mux(lrNarrowW0, memLdElemNarrow, memLdElem),
++                  Mux(semiW0, io.semi.resp.value,
++                    Mux(d.isCfx2, cfxRdata,
++                      Mux(d.isCvt, fpConvert.io.out,
++                        Mux(fmaW0, fma.io.out,
++                          Mux(fpaW0, fpa.io.out,
++                            Mux(fpmW0, fpm.io.out,
++                              Mux(d.isFpArith && !fpPipeOp, fpArith.io.out,
++                                Mux(d.isFpRnd || d.isFpSclb, fpMisc.io.out,
++                                  Mux(fpSlowW0, fpSlow.io.out,
++                                    Mux(mulW0, Mux(mulW0Sel === 1.U, imul.io.hi, imul.io.lo),
++                                      Mux(divW0, div.io.result,
++                                        w0LoopData)))))))))))))))))))
 +
 +  // m13-chipyard-001: an ft result only writes the destination's low 32 bits
 +  // (spec/SimRISC-07 §1.3, `ld.t`/`ldm.t` per SimRISC-01 §4).  The decoder
-+  // marks every such write (`w0Ft`); the register file keeps `[63:32]` and,
-+  // on rf0, leaves the rounding mode alone.
-+  rf.io.w0Ft := Mux(mulW0, mulW0Ft,
++  // marks every such write (`w0Ft`); the write-back layer only merges the low
++  // 32 bits for a stored rf destination, and `rf0` (FCSR) keeps its mode.
++  val w0FtLog = !dualW0 && (Mux(mulW0, mulW0Ft,
 +    Mux(divW0, divW0Ft,
 +      Mux(fmaW0, fmaW0Ft,
-+        Mux(fpaW0, fpaW0Ft, Mux(fpmW0, fpmW0Ft, d.w0Ft)))))
++        Mux(fpaW0, fpaW0Ft, Mux(fpmW0, fpmW0Ft, d.w0Ft))))))
 +
-+  // rrrr: w0 = high half (w0Sel = 1), w1 = low half (m12-005 shape).
-+  rf.io.w1En := (state === sExec && !execFault && !cfxFault && !aluIsSlow &&
-+    !divIsSlow && !imulOp && d.w1En && !asyncTake) || (state === sSlow && slowW1En) ||
-+    mulW1
-+  rf.io.w1Idx := Mux(state === sSlow, slowW1Idx,
-+    Mux(state === sMul, mulW1Idx, d.w1Idx))
-+  rf.io.w1Bank := Mux(state === sSlow, slowW1Bank,
-+    Mux(state === sMul, mulW1Bank, d.w1Bank))
-+  rf.io.w1Data := Mux(state === sMul, imul.io.lo, alu.io.lo)
++  // rrrr: w0 = high half (w0Sel = 1), w1 = low half (m12-005 shape).  When
++  // both destinations are real the second write is deferred to `sDual`
++  // (rd has a single write port); a `rd0` destination is dropped and costs no
++  // extra cycle.  `m19-chipyard-014`'s integer multiply uses the same rule.
++  val dualBothExec = state === sExec && !execFault && !cfxFault && !aluIsSlow &&
++    !divIsSlow && !imulOp && !asyncTake && d.w1En && d.w0Idx =/= 0.U && d.w1Idx =/= 0.U
++  val slowDual = state === sSlow && slowW0En && slowW1En &&
++    slowW0Idx =/= 0.U && slowW1Idx =/= 0.U
++  val mulDual = mulW0 && mulW1En && mulW0Idx =/= 0.U && mulW1Idx =/= 0.U
++  val w1EnLog = (state === sExec && !execFault && !cfxFault && !aluIsSlow &&
++    !divIsSlow && !imulOp && d.w1En && !asyncTake && !dualBothExec) ||
++    (state === sSlow && slowW1En && !slowDual) ||
++    (mulW1 && !mulDual)
++  val w1IdxLog = Mux(state === sMul, mulW1Idx,
++    Mux(state === sSlow, slowW1Idx, d.w1Idx))
++  val w1BankLog = Mux(state === sMul, mulW1Bank,
++    Mux(state === sSlow, slowW1Bank, d.w1Bank))
++  val w1DataLog = Mux(state === sMul, imul.io.lo, alu.io.lo)
++
++  // ---- write-back -> bank-dedicated write ports --------------------------
++  // Priority is second write > first write > RAS operation.  The two software
++  // writes never target the same bank in one cycle (dual writes are
++  // serialized), and a RAS operation never coincides with a software RA write.
++  def storeRd(en: Bool, idx: UInt) = en && idx =/= 0.U
++  val rdW1 = storeRd(w1EnLog && w1BankLog === WumingBank.RD, w1IdxLog)
++  val rdW0 = storeRd(w0EnLog && w0BankLog === WumingBank.RD, w0IdxLog)
++  rf.io.rdWEn := rdW1 || rdW0
++  rf.io.rdWIdx := Mux(rdW1, w1IdxLog, w0IdxLog)
++  rf.io.rdWData := Mux(rdW1, w1DataLog, w0DataLog)
++
++  val rbW1 = storeRd(w1EnLog && w1BankLog === WumingBank.RB, w1IdxLog)
++  val rbW0 = storeRd(w0EnLog && w0BankLog === WumingBank.RB, w0IdxLog)
++  rf.io.rbWEn := rbW1 || rbW0
++  rf.io.rbWIdx := Mux(rbW1, w1IdxLog, w0IdxLog)
++  rf.io.rbWData := Mux(rbW1, w1DataLog, w0DataLog)
++
++  val rfW1 = storeRd(w1EnLog && w1BankLog === WumingBank.RF, w1IdxLog)
++  val rfW0 = storeRd(w0EnLog && w0BankLog === WumingBank.RF, w0IdxLog)
++  rf.io.rfWEn := rfW1 || rfW0
++  rf.io.rfWIdx := Mux(rfW1, w1IdxLog, w0IdxLog)
++  rf.io.rfWData := Mux(rfW1, w1DataLog, w0DataLog)
++  rf.io.rfWMask := Mux(rfW1, "hff".U(8.W),
++    Mux(w0FtLog, "h0f".U(8.W), "hff".U(8.W)))
++
++  // `rf0` is the FCSR, not an array element.  Only w0 carries a single-
++  // precision result, so `writeFlagsOnly` comes from w0 alone.
++  val rf0W1 = w1EnLog && w1BankLog === WumingBank.RF && w1IdxLog === 0.U
++  val rf0W0 = w0EnLog && w0BankLog === WumingBank.RF && w0IdxLog === 0.U
++  fcsr.io.writeEn := rf0W1 || rf0W0
++  fcsr.io.writeData := Mux(rf0W1, w1DataLog, w0DataLog)
++  fcsr.io.writeFlagsOnly := !rf0W1 && rf0W0 && w0FtLog
++
++  // `ra0` is the RAS pointer pair, not an array element.
++  val raArrW1 = storeRd(w1EnLog && w1BankLog === WumingBank.RA, w1IdxLog)
++  val raArrW0 = storeRd(w0EnLog && w0BankLog === WumingBank.RA, w0IdxLog)
++  val ra0W1 = w1EnLog && w1BankLog === WumingBank.RA && w1IdxLog === 0.U
++  val ra0W0 = w0EnLog && w0BankLog === WumingBank.RA && w0IdxLog === 0.U
++  val swRa0 = ra0W1 || ra0W0
++  ras.io.swWriteEn := swRa0
++  ras.io.swWriteData := Mux(ra0W1, w1DataLog, w0DataLog)
++  val raSwIdx = Mux(raArrW1, w1IdxLog, w0IdxLog)
++  ras.io.physWrIn := raSwIdx
++  rf.io.raWEn := raArrW1 || raArrW0 || ras.io.raWEn
++  rf.io.raWIdx := Mux(raArrW1 || raArrW0, ras.io.physWrOut, ras.io.raWIdx)
++  rf.io.raWData := Mux(raArrW1, w1DataLog,
++    Mux(raArrW0, w0DataLog, ras.io.raWData))
++
++  assert(!((rdW1 && rdW0) || (rbW1 && rbW0) || (rfW1 && rfW0) ||
++    (raArrW1 && raArrW0)),
++    "WumingCore: dual write to one bank must be serialized")
++  assert(!(rasOp =/= WumingRasOp.NONE && (raArrW1 || raArrW0 || swRa0)),
++    "WumingCore: RAS operation and software RA write overlap")
++  assert(!(rf0W1 && rf0W0), "WumingCore: both write ports target rf0")
 +
 +  // ---- fetch port (demand + prefetch) ------------------------------------
 +  // Demand beat address, latched at the A-channel handshake, and the
@@ -1797,8 +1981,8 @@ index 0000000..c2db37b
 +        // Service number = rd16 (scalar, contract-semihosting §2); the trap
 +        // immediate holds only the tag.  rd16 arrives on the r0 read port (see
 +        // WumingDecoder), the parameter pointer rb16 on r2.
-+        semiOp := rf.io.r0Data(7, 0)
-+        semiArg := rf.io.r2Data
++        semiOp := readA(7, 0)
++        semiArg := readC
 +        semiPc := ip
 +        semiIsHost := d.isSemi
 +        state := sTrap
@@ -1818,12 +2002,15 @@ index 0000000..c2db37b
 +        slowW1Bank := d.w1Bank
 +        state := sSlow
 +      }.elsewhen(fmaOp) {
-+        // Pipelined FMA: started this cycle; the core waits in `sFma` for its
-+        // fixed-latency `done`, which is also the write-back cycle.
++        // Pipelined FMA: EXEC reads the first two rf sources; `sFmaSrc` reads
++        // the third (rf owns two operand read ports) and starts the pipeline.
++        // The core then waits in `sFma` for its fixed-latency `done`.
++        fmaA := srcA
++        fmaB := srcB
 +        fmaW0Idx := d.w0Idx
 +        fmaW0Bank := d.w0Bank
 +        fmaW0Ft := d.w0Ft
-+        state := sFma
++        state := sFmaSrc
 +      }.elsewhen(addOp) {
 +        // Pipelined add/sub: same shape as `sFma`.
 +        fpaW0Idx := d.w0Idx
@@ -1864,6 +2051,12 @@ index 0000000..c2db37b
 +        divW0Bank := d.w0Bank
 +        divW0Ft := d.w0Ft
 +        state := sDiv
++      }.elsewhen(d.isCs) {
++        // `m19-chipyard-013`: EXEC read the condition and one source; `sCs`
++        // reads the third source (rd has two operand ports) and commits.
++        csTrueLat := csCondTrue
++        csThenLat := srcB
++        state := sCs
 +      }.elsewhen(d.isCall) {
 +        // Push the return address (ip + 4) and jump to the call target
 +        // (spec/SimRISC-06 §3, spec/SimRISC-00 §2.4.1).
@@ -1887,7 +2080,7 @@ index 0000000..c2db37b
 +            memStart := 0.U
 +            memElem := 0.U
 +            memBeat := spillBeat
-+            memData := rf.io.rasOldest
++            memData := ras.io.oldest
 +            memMask := "hff".U(8.W)
 +            memPacked := true.B
 +            memBeatValid := false.B
@@ -2172,6 +2365,14 @@ index 0000000..c2db37b
 +            }.otherwise { state := sMreq }
 +          } else { state := sMreq }
 +        }
++      }.elsewhen(dualBothExec) {
++        // `rrrr` with two real `rd` destinations: the high half was written
++        // this cycle; write the low half in `sDual` (one extra cycle).
++        dualW1En := true.B
++        dualW1Idx := d.w1Idx
++        dualW1Bank := d.w1Bank
++        dualW1Data := alu.io.lo
++        state := sDual
 +      }.otherwise {
 +        finish(Mux(d.isJump, jumpTarget, ip + 4.U))
 +      }
@@ -2243,7 +2444,7 @@ index 0000000..c2db37b
 +            // Pack one element of this beat: place the source register's
 +            // low bytes at the element's address offset (big-endian within
 +            // the 8-byte beat) and enable exactly those byte lanes.
-+            val elem = rf.io.r2Data & memElemValueMask
++            val elem = readC & memElemValueMask
 +            memData := memData | (elem << memElemShift)(63, 0)
 +            memMask := memMask | memElemMask
 +            memElem := memElem + 1.U
@@ -2448,6 +2649,27 @@ index 0000000..c2db37b
 +      }
 +    }
 +    is(sSlow) {
++      // `clmul.o` is a slow `rrrr`: when both destinations are real, write the
++      // low half in `sDual` (the high half went through w0 this cycle).
++      when(slowDual) {
++        dualW1En := true.B
++        dualW1Idx := slowW1Idx
++        dualW1Bank := slowW1Bank
++        dualW1Data := alu.io.lo
++        state := sDual
++      }.otherwise { finish(ip + 4.U) }
++    }
++    is(sCs) {
++      // Second `cs.*` cycle: the third source is on the read ports; the
++      // predicate and the "then" value were latched in EXEC.
++      finish(ip + 4.U)
++    }
++    is(sFmaSrc) {
++      // Third FMA source cycle; `fma.io.start` is asserted here.
++      state := sFma
++    }
++    is(sDual) {
++      // Second write of a dual `rrrr` destination (own w0 path).
 +      finish(ip + 4.U)
 +    }
 +    is(sDiv) {
@@ -2474,10 +2696,19 @@ index 0000000..c2db37b
 +    }
 +    is(sMul) {
 +      // Pipelined integer multiply (m19-chipyard-014): `done` is the last
-+      // stage, which is the write-back cycle of both halves.  Like
-+      // `sDiv`/`sFma`, `sMul` has no `gewu.io.intr` sampling and no `intrAck`:
-+      // a pending interrupt is only taken at the next instruction boundary.
-+      when(imul.io.done) { finish(ip + 4.U) }
++      // stage.  The high/low halves share the single rd write port, so a
++      // dual `mul.uo`/`mul.so` with two real destinations writes the first
++      // half here and the second in `sDual` (m19-chipyard-013).  Like
++      // `sDiv`/`sFma`, `sMul` has no `gewu.io.intr` sampling and no `intrAck`.
++      when(imul.io.done) {
++        when(mulDual) {
++          dualW1En := true.B
++          dualW1Idx := mulW1Idx
++          dualW1Bank := mulW1Bank
++          dualW1Data := imul.io.lo
++          state := sDual
++        }.otherwise { finish(ip + 4.U) }
++      }
 +    }
 +    is(sFpSlow) {
 +      // Multi-cycle FP: the result is written through w0 in the `done` cycle
@@ -2584,7 +2815,7 @@ index 0000000..c2db37b
 +    printf(p"WumingCore: exec ip=0x${Hexadecimal(ip(47, 0))} inst=0x${Hexadecimal(inst)} cycle=${cycles}\n")
 +  }
 +  when(state === sExec && d.isSemi) {
-+    printf(p"WumingCore: semihost ip=0x${Hexadecimal(ip(47, 0))} op=0x${Hexadecimal(rf.io.r0Data(7, 0))} arg=0x${Hexadecimal(rf.io.r2Data)} ret=rd${semiRetReg} cycle=${cycles}\n")
++    printf(p"WumingCore: semihost ip=0x${Hexadecimal(ip(47, 0))} op=0x${Hexadecimal(readA(7, 0))} arg=0x${Hexadecimal(readC)} ret=rd${semiRetReg} cycle=${cycles}\n")
 +  }
 +  when(state === sSemi && io.semi.resp.valid) {
 +    printf(p"WumingCore: semihost 0x${Hexadecimal(semiOp)} -> rd${semiRetReg}=0x${Hexadecimal(io.semi.resp.value)} cycle=${cycles}\n")
@@ -2645,8 +2876,8 @@ index 0000000..c2db37b
 +  when(state === sCopy) {
 +    printf(p"WumingCore: copy ip=0x${Hexadecimal(ip(47, 0))} dstbank=${copyDstBankL} dst=${(copyDstStart + copyIdx)(5, 0)} srcbank=${copySrcBankL} src=${(copySrcStart + copyIdx)(5, 0)} count=${copyCount} cycle=${cycles}\n")
 +  }
-+  when(state === sExec && d.isCs && !execFault) {
-+    printf(p"WumingCore: cs ip=0x${Hexadecimal(ip(47, 0))} cond=${d.csCond} taken=${csCondTrue} dst=${d.w0Idx} value=0x${Hexadecimal(csData)} cycle=${cycles}\n")
++  when(state === sCs) {
++    printf(p"WumingCore: cs ip=0x${Hexadecimal(ip(47, 0))} cond=${d.csCond} taken=${csW0} dst=${d.w0Idx} value=0x${Hexadecimal(csSecondData)} cycle=${cycles}\n")
 +  }
 +  // m12-014: the multi-cycle FP operations report their dispatch and their
 +  // completion, so the instruction's cost is measurable from the trace.
@@ -2656,7 +2887,7 @@ index 0000000..c2db37b
 +  // m19-chipyard-007: start/done of the pipelined FMA.  The instruction's cost
 +  // is `fma-done.cycle - fma.cycle + 1` (start cycle = the `EXEC` cycle).
 +  when(state === sExec && fmaOp && !execFault && !cfxFault && !asyncTake) {
-+    printf(p"WumingCore: fma ip=0x${Hexadecimal(ip(47, 0))} fo=${d.fpFo} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(srcB)} c=0x${Hexadecimal(rf.io.r2Data)} mode=${fma.io.mode} cycle=${cycles}\n")
++    printf(p"WumingCore: fma ip=0x${Hexadecimal(ip(47, 0))} fo=${d.fpFo} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(srcB)} c=0x${Hexadecimal(readC)} mode=${fma.io.mode} cycle=${cycles}\n")
 +  }
 +  when(fmaW0) {
 +    printf(p"WumingCore: fma-done ip=0x${Hexadecimal(ip(47, 0))} fo=${!fmaW0Ft} result=0x${Hexadecimal(fma.io.out)} flags=0x${Hexadecimal(fma.io.flags)} cycle=${cycles}\n")
