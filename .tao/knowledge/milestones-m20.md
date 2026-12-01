@@ -34,13 +34,13 @@
 | m20-spec-004 | 2026-12-01 10:10 | 2–4 h | semihosting `SYS_ELAPSED`/`TICKFREQ` 时基口径（ISS-545 选 A） |
 | m20-infra-016 | 2026-12-01 09:55 | 1–2 天 | 节点 chipyard 自建（JDK）+ TLROM 守卫（ISS-429 A+B） |
 | m20-integ-010 | 2026-12-01 09:07 | 1–2 天 | cfx3 探针按 cfx 分组 + 2 KiB 签名分箱（ISS-m20-052） |
-| m20-infra-015 | 2026-12-01 08:22 | 1–2 h | 节点 gem5 源重同步与重建（ISS-m20-133；Vivado 节点让路） |
 | m20-testcases-040 | 2026-12-01 07:36 | 2–4 天 | llvm-test-suite（214 例）在 qemu-system 上分层跑通并对齐 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-015 | 2026-12-01 10:13 | 节点 gem5 源重同步与重建（7/7 就绪；ISS-m20-133） |
 | m20-testcases-039 | 2026-12-01 07:23 | libc-test + ansibench + embench 在 qemu-system 上对齐（29 内核差异；镜像补 kill//dev/shm） |
 | m20-infra-012 | 2026-12-01 06:55 | L2/L3 纳入 gem5+chipyard（四引擎抽样 / L3 扇出与覆盖三态 / check-arch 去壳） |
 | m20-linux-007 | 2026-12-01 04:15 | `/dev/mem` 落地 + 后端窄原子零扩展 + supv 入口帧（mm-pfnmap PASS） |
