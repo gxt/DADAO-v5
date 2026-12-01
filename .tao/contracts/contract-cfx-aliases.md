@@ -66,14 +66,14 @@ Per ADR-0017 D4：寄存器别名查 spec 寄存器表的 `cg`/`rc` 列。
 | `cfx_⟨cfxname⟩_hypv_excp_vector` | 3 | 15 | — |
 | `cfx_⟨cfxname⟩_excp_prev_run_mode` | 4 | 0 | — |
 | `cfx_⟨cfxname⟩_excp_prev_cfx_code` | 4 | 1 | — |
-| `cfx_⟨cfxname⟩_excp_cause_ip` | 4 | 2 | — |
-| `cfx_⟨cfxname⟩_excp_prev_intr_mask` | 4 | 3 | — |
+| `cfx_⟨cfxname⟩_excp_prev_intr_mask` | 4 | 2 | — |
+| `cfx_⟨cfxname⟩_excp_cause_ip` | 4 | 3 | — |
 | `cfx_⟨cfxname⟩_excp_cause_id` | 4 | 4 | — |
 | `cfx_⟨cfxname⟩_excp_cause_info` | 4 | 5 | — |
 | `cfx_⟨cfxname⟩_excp_escape_run_mode` | 5 | 0 | — |
 | `cfx_⟨cfxname⟩_excp_escape_cfx_code` | 5 | 1 | — |
-| `cfx_⟨cfxname⟩_excp_escape_ip` | 5 | 2 | — |
-| `cfx_⟨cfxname⟩_excp_escape_intr_mask` | 5 | 3 | — |
+| `cfx_⟨cfxname⟩_excp_escape_intr_mask` | 5 | 2 | — |
+| `cfx_⟨cfxname⟩_excp_escape_ip` | 5 | 3 | — |
 | `cfx_⟨cfxname⟩_space_desc[i]` | 6 | 4i+0 | — |
 | `cfx_⟨cfxname⟩_space_start[i]` | 6 | 4i+1 | — |
 | `cfx_⟨cfxname⟩_space_size[i]` | 6 | 4i+2 | — |
@@ -92,63 +92,65 @@ Per ADR-0017 D4：寄存器别名查 spec 寄存器表的 `cg`/`rc` 列。
 
 | 别名 | cfxha | cg | rc | 来源 |
 |------|-------|----|----|------|
-| `cfx_umon_async_intr_mask` | 0 | 15 | 3 | DADAO-12:467 |
-| `cfx_jmon_async_intr_mask` | 1 | 15 | 3 | DADAO-12:494 |
-| `cfx_smon_async_intr_mask` | 2 | 15 | 3 | DADAO-12:506 |
-| `cfx_hmon_async_intr_mask` | 3 | 15 | 3 | DADAO-12:518 |
-| `cfx_ptw_enable` | 4 | 8 | 8 | DADAO-12:532 |
-| `cfx_ptw_ptbr` | 4 | 9 | 0 | DADAO-12:533 |
-| `cfx_ptw_tlb_control` | 4 | 12 | 0 | DADAO-12:534 |
-| `cfx_ptw_tlb_asid` | 4 | 12 | 1 | DADAO-12:535 |
-| `cfx_ptw_tlb_addr_start` | 4 | 12 | 2 | DADAO-12:536 |
-| `cfx_ptw_tlb_addr_size` | 4 | 12 | 3 | DADAO-12:537 |
-| `cfx_cache_exist` | 5 | 8 | 0 | DADAO-12:610 |
-| `cfx_cache_enable` | 5 | 8 | 8 | DADAO-12:611 |
-| `cfx_cache_ctrl` | 5 | 8 | 9 | DADAO-12:612 |
-| `cfx_cache_addr_start` | 5 | 8 | 10 | DADAO-12:613 |
-| `cfx_cache_addr_size` | 5 | 8 | 11 | DADAO-12:614 |
-| `cfx_hart_hart_id` | 15 | 8 | 0 | DADAO-12:656 |
-| `cfx_hart_cycle` | 15 | 8 | 2 | DADAO-12:658 |
-| `cfx_hart_insn` | 15 | 8 | 3 | DADAO-12:659 |
-| `cfx_hart_timer_ctrl` | 15 | 16 | 0 | DADAO-12:666 |
-| `cfx_hart_timer_cmp` | 15 | 16 | 1 | DADAO-12:667 |
-| `cfx_hart_timer_mask` | 15 | 16 | 16 | DADAO-12:668 |
-| `cfx_hart_timer_pending` | 15 | 16 | 17 | DADAO-12:669 |
-| `cfx_hart_timer_ack` | 15 | 16 | 18 | DADAO-12:670 |
-| `cfx_hart_async_prev_run_mode` | 15 | 15 | 0 | DADAO-12:680 |
-| `cfx_hart_async_prev_cfx_code` | 15 | 15 | 1 | DADAO-12:681 |
-| `cfx_hart_async_cause_ip` | 15 | 15 | 2 | DADAO-12:682 |
-| `cfx_hart_async_prev_intr_mask` | 15 | 15 | 3 | DADAO-12:683 |
-| `cfx_hart_async_src_frame` | 15 | 15 | 4 | DADAO-12:684 |
-| `cfx_hart_async_src_pending` | 15 | 15 | 5 | DADAO-12:685 |
-| `cfx_hart_async_switch_run_mode` | 15 | 15 | 14 | DADAO-12:687 |
-| `cfx_hart_async_excp_vector` | 15 | 15 | 15 | DADAO-12:688 |
-| `cfx_pmem_exist` | 32 | 8 | 0 | DADAO-12:748 |
-| `cfx_pmem_start[0..63]` | 32 | 12 | 0-63 | DADAO-12:749 |
-| `cfx_pmem_size[0..63]` | 32 | 13 | 0-63 | DADAO-12:750 |
-| `cfx_pmem_attr[0..63]` | 32 | 14 | 0-63 | DADAO-12:751 |
-| `cfx_pmem_dma_src` | 32 | 15 | 0 | DADAO-12:752 |
-| `cfx_pmem_dma_dst` | 32 | 15 | 1 | DADAO-12:753 |
-| `cfx_pmem_dma_size` | 32 | 15 | 2 | DADAO-12:754 |
-| `cfx_pmem_dma_ctrl` | 32 | 15 | 3 | DADAO-12:755 |
-| `cfx_pmem_dma_status` | 32 | 15 | 4 | DADAO-12:756 |
-| `cfx_pmem_dma_mask` | 32 | 16 | 16 | DADAO-12:757 |
-| `cfx_pmem_dma_pending` | 32 | 16 | 17 | DADAO-12:758 |
-| `cfx_pmem_dma_ack` | 32 | 16 | 18 | DADAO-12:759 |
-| `cfx_time_freq` | 62 | 10 | 0 | DADAO-12:798 |
-| `cfx_time_value` | 62 | 10 | 1 | DADAO-12:799 |
-| `cfx_uart_exist` | 61 | 8 | 1 | DADAO-12:820 |
-| `cfx_uart_uart32_regs[0..63]` | 61 | 32 | 0-63 | DADAO-12:821 |
-| `cfx_uart_uart33_regs[0..63]` | 61 | 33 | 0-63 | DADAO-12:822 |
-| `cfx_uart_irq_mask` | 61 | 16 | 16 | DADAO-12:823 |
-| `cfx_uart_irq_pending` | 61 | 16 | 17 | DADAO-12:824 |
-| `cfx_uart_irq_ack` | 61 | 16 | 18 | DADAO-12:825 |
-| `cfx_power_ctrl` | 63 | 8 | 1 | DADAO-12:847 |
+| `cfx_umon_async_intr_mask` | 0 | 15 | 2 | DADAO-12:467 |
+| `cfx_jmon_async_intr_mask` | 1 | 15 | 2 | DADAO-12:495 |
+| `cfx_smon_async_intr_mask` | 2 | 15 | 2 | DADAO-12:508 |
+| `cfx_hmon_async_intr_mask` | 3 | 15 | 2 | DADAO-12:521 |
+| `cfx_ptw_enable` | 4 | 8 | 8 | DADAO-12:536 |
+| `cfx_ptw_ptbr` | 4 | 9 | 0 | DADAO-12:537 |
+| `cfx_ptw_tlb_control` | 4 | 12 | 0 | DADAO-12:538 |
+| `cfx_ptw_tlb_asid` | 4 | 12 | 1 | DADAO-12:539 |
+| `cfx_ptw_tlb_addr_start` | 4 | 12 | 2 | DADAO-12:540 |
+| `cfx_ptw_tlb_addr_size` | 4 | 12 | 3 | DADAO-12:541 |
+| `cfx_cache_exist` | 5 | 8 | 0 | DADAO-12:614 |
+| `cfx_cache_enable` | 5 | 8 | 8 | DADAO-12:615 |
+| `cfx_cache_ctrl` | 5 | 8 | 9 | DADAO-12:616 |
+| `cfx_cache_addr_start` | 5 | 8 | 10 | DADAO-12:617 |
+| `cfx_cache_addr_size` | 5 | 8 | 11 | DADAO-12:618 |
+| `cfx_hart_current_run_mode` | 15 | 8 | 0 | DADAO-12:660 |
+| `cfx_hart_current_cfx_code` | 15 | 8 | 1 | DADAO-12:661 |
+| `cfx_hart_hart_id` | 15 | 8 | 3 | DADAO-12:663 |
+| `cfx_hart_cycle` | 15 | 8 | 4 | DADAO-12:664 |
+| `cfx_hart_insn` | 15 | 8 | 5 | DADAO-12:665 |
+| `cfx_hart_timer_ctrl` | 15 | 16 | 0 | DADAO-12:670 |
+| `cfx_hart_timer_cmp` | 15 | 16 | 1 | DADAO-12:671 |
+| `cfx_hart_timer_mask` | 15 | 16 | 16 | DADAO-12:672 |
+| `cfx_hart_timer_pending` | 15 | 16 | 17 | DADAO-12:673 |
+| `cfx_hart_timer_ack` | 15 | 16 | 18 | DADAO-12:674 |
+| `cfx_hart_async_prev_run_mode` | 15 | 15 | 0 | DADAO-12:684 |
+| `cfx_hart_async_prev_cfx_code` | 15 | 15 | 1 | DADAO-12:685 |
+| `cfx_hart_async_prev_intr_mask` | 15 | 15 | 2 | DADAO-12:686 |
+| `cfx_hart_async_cause_ip` | 15 | 15 | 3 | DADAO-12:687 |
+| `cfx_hart_async_src_frame` | 15 | 15 | 4 | DADAO-12:688 |
+| `cfx_hart_async_src_pending` | 15 | 15 | 5 | DADAO-12:689 |
+| `cfx_hart_async_switch_run_mode` | 15 | 15 | 14 | DADAO-12:691 |
+| `cfx_hart_async_excp_vector` | 15 | 15 | 15 | DADAO-12:692 |
+| `cfx_pmem_exist` | 32 | 8 | 0 | DADAO-12:752 |
+| `cfx_pmem_start[0..63]` | 32 | 12 | 0-63 | DADAO-12:753 |
+| `cfx_pmem_size[0..63]` | 32 | 13 | 0-63 | DADAO-12:754 |
+| `cfx_pmem_attr[0..63]` | 32 | 14 | 0-63 | DADAO-12:755 |
+| `cfx_pmem_dma_src` | 32 | 15 | 0 | DADAO-12:756 |
+| `cfx_pmem_dma_dst` | 32 | 15 | 1 | DADAO-12:757 |
+| `cfx_pmem_dma_size` | 32 | 15 | 2 | DADAO-12:758 |
+| `cfx_pmem_dma_ctrl` | 32 | 15 | 3 | DADAO-12:759 |
+| `cfx_pmem_dma_status` | 32 | 15 | 4 | DADAO-12:760 |
+| `cfx_pmem_dma_mask` | 32 | 16 | 16 | DADAO-12:761 |
+| `cfx_pmem_dma_pending` | 32 | 16 | 17 | DADAO-12:762 |
+| `cfx_pmem_dma_ack` | 32 | 16 | 18 | DADAO-12:763 |
+| `cfx_time_freq` | 62 | 10 | 0 | DADAO-12:802 |
+| `cfx_time_value` | 62 | 10 | 1 | DADAO-12:803 |
+| `cfx_uart_exist` | 61 | 8 | 1 | DADAO-12:824 |
+| `cfx_uart_uart32_regs[0..63]` | 61 | 32 | 0-63 | DADAO-12:825 |
+| `cfx_uart_uart33_regs[0..63]` | 61 | 33 | 0-63 | DADAO-12:826 |
+| `cfx_uart_irq_mask` | 61 | 16 | 16 | DADAO-12:827 |
+| `cfx_uart_irq_pending` | 61 | 16 | 17 | DADAO-12:828 |
+| `cfx_uart_irq_ack` | 61 | 16 | 18 | DADAO-12:829 |
+| `cfx_power_ctrl` | 63 | 8 | 1 | DADAO-12:851 |
 
 ## 3. 统计
 
 - 标量别名：11 条
-- 寄存器别名（展开后）：1218 条
+- 寄存器别名（展开后）：1220 条
   - 通用（cg0-7 展开）：1166 条（11 cfxname × 46 模板）
-  - 专有（cg8+）：52 条
+  - 专有（cg8+）：54 条
 

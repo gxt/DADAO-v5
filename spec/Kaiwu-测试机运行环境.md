@@ -1,6 +1,6 @@
 # Kaiwu：测试机运行环境（v5 自定）
 
-> **状态**：当前（0.4.7，2026-11-29 定稿；0.4.0 发布 2026-11-08，0.3.1 生效于 2026-10-16：正文术语 `PC` → `IP`；完整版本记录见文末「附录：版本与变更记录」）
+> **状态**：当前（0.4.8-rc，2026-12-02 修订；0.4.7 定稿 2026-11-29，0.4.0 发布 2026-11-08，0.3.1 生效于 2026-10-16：正文术语 `PC` → `IP`；完整版本记录见文末「附录：版本与变更记录」）
 >
 > **版本与变更记录细则**：版本号 `x.y.z`——**`x=0` 表示尚未正式发布；正式发布后 `x≥1`**；**大改动 `y+1`、有影响的小改 `z+1`**；当前版本见上行「状态」。
 >
@@ -156,7 +156,7 @@ DADAO 定义四种运行模式（两位编码）：`user`（`0b00`）、`jail`�
 - **运行模式范围（按 profile）**：`Kaiwu-Tiny` 不提供模式切换路径——复位后即在特权态（名义 `hypv`；复位时 cfxha 63 / `power`，移交后 cfxha 3 / `hmon`）执行，运行模式恒 `hypv`，**不能进入 `user`/`jail`/`supv`**，不实现 smon；`Kaiwu-Vast` 启用 `hypv`、`supv` 与 `user`，`jail` 不启用。
 - **`switch_run_mode`（按 profile）**：`Kaiwu-Vast` 取 `cfx_⟨cfxname⟩_<mode>_switch_run_mode` 的值作为异常进入后的运行模式（上段步骤 6）；`Kaiwu-Tiny`（**测试机约定**）该寄存器的**写入被忽略**（寄存器保存值保持 `3`，`hypv`），**读回为寄存器保存值**；异常进入一律强制 `hypv`（`inner_run_mode ← 3`），运行模式不变。[DADAO-12 §5.2 异常进入流程][DADAO-12 §3.4 cg3 - hypv mode 寄存器]
 - **异常承载（按 profile）**：`Kaiwu-Vast` 由 `hmon`（cfx3）承载 hypv 异常、`smon`（cfx2）承载 supv 异常；`Kaiwu-Tiny` 由 `hmon`（cfx3）承载唯一的 hypv 同步异常（无 smon），异常经 hmon 向量处理（见 `§4.4`）。
-- **启动链（按 profile）**：`Kaiwu-Tiny` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）：BootROM 内的 power stub 把编入同一镜像的 hmon 源段（镜像偏移 `0x0800`）复制到 hmon SRAM（`§6.2`），以 `trap cfx_hmon` 按 `DADAO-12 §5.2` 的 `CFXTRAP` 移交 hmon；hmon 入口校验 magic、按需配置权限后 `escape cfx_hmon` 返回 power stub（返回前把 `cg5 rc2` 写为 `excp_cause_ip + 4`），power 跳固定应用入口 `0xffff_ff00_2000`（`§6.2`）。hmon 异常向量初值即 hmon SRAM 起始（`DADAO-12 §3.4`），入口内显式写入同值属幂等、不是向量可用的前提。全程运行模式为 `hypv`，不做模式切换。`Kaiwu-Vast` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）；`power → hmon → smon`（supv/cfx2）路径保留：power 从 BootROM 装载 hmon 并 `trap` 移交；hmon 配置 smon 的 S-mode 向量/权限后 `trap` 移交；smon 建立第一张页表、开启 PTW 并接管运行期。M11 测试不覆盖 smon。
+- **启动链（按 profile）**：`Kaiwu-Tiny` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）：BootROM 内的 power stub 把编入同一镜像的 hmon 源段（镜像偏移 `0x0800`）复制到 hmon SRAM（`§6.2`），以 `trap cfx_hmon` 按 `DADAO-12 §5.2` 的 `CFXTRAP` 移交 hmon；hmon 入口校验 magic、按需配置权限后 `escape cfx_hmon` 返回 power stub（返回前把 `cfx_hmon_excp_escape_ip` 写为 `cfx_hmon_excp_cause_ip + 4`），power 跳固定应用入口 `0xffff_ff00_2000`（`§6.2`）。hmon 异常向量初值即 hmon SRAM 起始（`DADAO-12 §3.4`），入口内显式写入同值属幂等、不是向量可用的前提。全程运行模式为 `hypv`，不做模式切换。`Kaiwu-Vast` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）；`power → hmon → smon`（supv/cfx2）路径保留：power 从 BootROM 装载 hmon 并 `trap` 移交；hmon 配置 smon 的 S-mode 向量/权限后 `trap` 移交；smon 建立第一张页表、开启 PTW 并接管运行期。M11 测试不覆盖 smon。
 - **legacy `-bios` 路径**：按各 profile 的 BootROM 大小装载（Tiny 8 KiB、Vast 64 KiB），既有探针/e2e 语义不变。
 
 ---
@@ -165,7 +165,7 @@ DADAO 定义四种运行模式（两位编码）：`user`（`0b00`）、`jail`�
 
 每个核芯功能扩展提供 cg0–cg7 共有寄存器，规范相同；其中 cg0–cg3 为 `user`/`jail`/`supv`/`hypv` 各自的 12 个模式寄存器，cg4 为同步异常现场、cg5 为退出异常现场、cg6 为内部空间描述、cg7 为配置/计数与暂存寄存器。`cg6` 为内部空间描述寄存器（[DADAO-12 §3.7]）：每 4 个 rc 描述一个内部空间，字段按**数组** `space_{desc,start,size,attr}[i]`（`i = 0..15`）定义，未实现空间以 `exists=0` 表示，全部只读、写触发 `CFXREG`。[DADAO-12 §3. 共有寄存器设计规范]
 
-- 每个 cfx 的 `cfxtrap`/`cfxmem`/`cfxreg`/`cfxexe`（`rc0`–`rc3`）为四类 64 位同步来源 mask：**0=允许，1=屏蔽**，位索引=源 cfx；自身只绕过 cfx 轴。`rc4` **不定义（保留，访问 ⇒ `CFXREG`）**；异步来源掩码 = `cfx0`–`cfx3` 的 `cg15 rc3`（`cfx_<monitor>_async_intr_mask`，位 = 源 cfxha，0=允许、1=屏蔽，复位全 1）；源侧中断面在源 cfx 的 `cg16 rc16/17/18`（mask/pending/ack）。[DADAO-12 §3. 共有寄存器设计规范][DADAO-12 §4.7 cfx_hart - hart management][DADAO-12 §4.8 cfx_pmem - physical memory management]
+- 每个 cfx 的 `cfxtrap`/`cfxmem`/`cfxreg`/`cfxexe`（`rc0`–`rc3`）为四类 64 位同步来源 mask：**0=允许，1=屏蔽**，位索引=源 cfx；自身只绕过 cfx 轴。`rc4` **不定义（保留，访问 ⇒ `CFXREG`）**；异步来源掩码 = `cfx0`–`cfx3` 的 `cfx_<monitor>_async_intr_mask`（位 = 源 cfxha，0=允许、1=屏蔽，复位全 1；进入时先保存前模式值、再把进入后模式掩码全置 1，软件随后按策略开源）；源侧中断面在源 cfx 的 `cg16 rc16/17/18`（mask/pending/ack）。[DADAO-12 §3. 共有寄存器设计规范][DADAO-12 §4.7 cfx_hart - hart management][DADAO-12 §4.8 cfx_pmem - physical memory management]
 - `switch_run_mode` 为陷入时切换的运行模式。[DADAO-12 §3. 共有寄存器设计规范]
 - cfx 来源掩码拒绝触发 `CFXPERM`（`1<<7`，进入当前模式 monitor），escape 帧/目标错误触发 `CFXESC`（`1<<3`，进入当前 cfx）；reserved cfxha 的 `trap`/`escape`/`cfx2rd`/`cfx2rc` 见下条。[DADAO-12 §4. 专有寄存器设计规范]
 - **`trap`/`escape`/`cfx2rd`/`cfx2rc` 到不同 cfxha 的两条互斥口径**（`§1.2`/`§7.1` 与实现共同遵守）：
@@ -224,11 +224,11 @@ TLB 属 `cfx_ptw`，其匹配键、命中检查、填充条件、A/D 维护与�
 
 ### 4.2 `escape` → 异常退出流程
 
-`escape cfxHA` 完成异常退出：按当前 cfx 的 `cg5 rc0`–`rc3` 出口意图恢复运行模式/cfx、跳转 `rc2`，并按 `rc3` 整字恢复目标模式 monitor 的 `cg15 rc3`；`imms18` 必须为 0（非 0 ⇒ `ILLI`）。同步与异步**共用**该出口：异步进入把出口意图填进 `cfx_hart cg5 rc0`–`rc3`，handler 可执行 `escape cfx_hart` 返回被中断现场（`rc2` = 已提交指令之后的 `rb0`，**不重放**）。[DADAO-12 §5.1 指令行为说明][DADAO-12 §5.3 异常退出流程][DADAO-12 §5.4 异步中断进入与退出][SimRISC-11]
+`escape cfxHA` 完成异常退出：按当前 cfx 的出口意图 `cfx_<cfxname>_excp_escape_run_mode`/`cfx_<cfxname>_excp_escape_cfx_code`/`cfx_<cfxname>_excp_escape_ip` 恢复运行模式/cfx、跳转返回地址，并按 `cfx_<cfxname>_excp_escape_intr_mask` 整字恢复目标模式 monitor 的 `cfx_<monitor>_async_intr_mask`；`imms18` 必须为 0（非 0 ⇒ `ILLI`）。同步与异步**共用**该出口：异步进入把出口意图填进 `cfx_hart` 的同组寄存器，handler 可执行 `escape cfx_hart` 返回被中断现场（返回地址 = 已提交指令之后的 `rb0`，**不重放**）。[DADAO-12 §5.1 指令行为说明][DADAO-12 §5.3 异常退出流程][DADAO-12 §5.4 异步中断进入与退出][SimRISC-11]
 
-被调方执行 `escape cfxha` 返回（返回地址取 `cg5 rc2`）；返回 trap 指令的下一条指令前先把 `rc2` 写为 `excp_cause_ip + 4`。[DADAO-22 §1. 调用约定]
+被调方执行 `escape cfxha` 返回（返回地址取 `cfx_<cfxname>_excp_escape_ip`）；返回 trap 指令的下一条指令前先把 `cfx_<cfxname>_excp_escape_ip` 写为 `cfx_<cfxname>_excp_cause_ip + 4`。[DADAO-22 §1. 调用约定]
 
-- **`escape` 的目标 cfx 恒为当前 cfx；退出后当前 cfx 恢复为异常前的值**：`DADAO-12 §5.3` 原文为「`escape` 指令编码中指定了 `cfxha`，它必须是当前执行的核芯功能扩展（`inner_cfx_code`）；返回 cfx、运行模式与 IP 均取自当前 cfx 的异常帧」；其硬件语义（`§5.3` 步骤 0–3）在 `cfxha != inner_cfx_code` 时先报**当前 cfx** 的 `CFXESC`；通过后从出口意图恢复 `inner_run_mode ← cg5 rc0`、`inner_cfx_code ← cg5 rc1`、`IP ← cg5 rc2`，递增 `escape_num`，并按 `cg5 rc3` 整字恢复目标模式 monitor 的 `cg15 rc3`；`trap` 本身不改写该掩码（只把进入前值抄入 `cg5 rc3`）。故 `escape` 的**目标**恒为当前 cfx（即发起 `escape` 的 cfx），而**退出后的当前 cfx** 恢复为异常发生前的值。任何进入的异步事件会改写 `inner_cfx_code`，该恢复保证本帧后续 `escape` 仍能正确匹配目标。[DADAO-12 §5.3 异常退出流程]
+- **`escape` 的目标 cfx 恒为当前 cfx；退出后当前 cfx 恢复为异常前的值**：`DADAO-12 §5.3` 原文为「`escape` 指令编码中指定了 `cfxha`，它必须是当前执行的核芯功能扩展（`inner_cfx_code`）；返回 cfx、运行模式与 IP 均取自当前 cfx 的异常帧」；其硬件语义（`§5.3` 步骤 0–3）在 `cfxha != inner_cfx_code` 时先报**当前 cfx** 的 `CFXESC`；通过后从出口意图恢复 `inner_run_mode ← cfx_<cfxname>_excp_escape_run_mode`、`inner_cfx_code ← cfx_<cfxname>_excp_escape_cfx_code`、`IP ← cfx_<cfxname>_excp_escape_ip`，递增 `escape_num`，并按 `cfx_<cfxname>_excp_escape_intr_mask` 整字恢复目标模式 monitor 的 `cfx_<monitor>_async_intr_mask`；进入时硬件先保存前模式掩码、再把进入后模式掩码全置 1，软件保存现场后再按策略开源。故 `escape` 的**目标**恒为当前 cfx（即发起 `escape` 的 cfx），而**退出后的当前 cfx** 恢复为异常发生前的值。任何进入的异步事件会改写 `inner_cfx_code`，该恢复保证本帧后续 `escape` 仍能正确匹配目标。[DADAO-12 §5.3 异常退出流程]
 
 ### 4.3 两条路对照
 
@@ -241,7 +241,7 @@ TLB 属 `cfx_ptw`，其匹配键、命中检查、填充条件、A/D 维护与�
 
 ### 4.4 同步异常进入 hmon（`Kaiwu-Tiny`）
 
-`Kaiwu-Tiny` 运行模式恒为 `hypv`，故 `DADAO-12 §5.2` 的「当前运行模式 monitor」= `cfx3 hmon`：执行期同步异常不经 `trap` 指令、**直接进入 hmon 向量**，处理流程与现场寄存器（`excp_cause_id`/`excp_cause_ip`/`excp_cause_info`/`excp_prev_run_mode`）按 `DADAO-12 §5.2` 的异常进入流程。[DADAO-12 §5.2 异常进入流程]
+`Kaiwu-Tiny` 运行模式恒为 `hypv`，故 `DADAO-12 §5.2` 的「当前运行模式 monitor」= `cfx3 hmon`：执行期同步异常不经 `trap` 指令、**直接进入 hmon 向量**，处理流程与现场寄存器（`cfx_<mode>_excp_cause_id`/`cfx_<mode>_excp_cause_ip`/`cfx_<mode>_excp_cause_info`/`cfx_<mode>_excp_prev_run_mode`）按 `DADAO-12 §5.2` 的异常进入流程。[DADAO-12 §5.2 异常进入流程]
 
 - **五类同步异常与 `excp_cause`**（`excp_cause_id` = one-hot，位索引见 `§7.1`）：
 
@@ -254,9 +254,9 @@ TLB 属 `cfx_ptw`，其匹配键、命中检查、填充条件、A/D 维护与�
 | `IALIGN` | `1 << 13` | 取指前检测 `IP[1:0] ≠ 00` 时；`info` = `IP` 值 |
 
 - **`excp_cause_info` 的规定范围**：本册只规定上表 5 类（`CFXMEM`/`ILLI`/`UNDI`/`MALIGN`/`IALIGN`）的 `info`；其余异常原因（`CFXTRAP`/`CFXESC`/`CFXPERM`/`CFXREG`/`RASOF`/`RASUF`）的 `info` 按 `DADAO-12 §4.1`（`cfx_umon`/`jmon`/`smon`/`hmon` 同表），本册不另行规定；未规定者为 0。[DADAO-12 §4.1 cfx_umon - user monitor]
-- **IALIGN 的 IP 停留语义**：`IALIGN` 为精确异常——**IP 停留在非法地址**，`excp_cause_ip` 记录该非法 `IP`，硬件**不写回下一条指令地址**；处理方式由 hmon 决定（与 `DADAO-12 §5` 的精确异常定义一致）。[DADAO-12 §5. 异常进入与异常退出]
+- **IALIGN 的 IP 停留语义**：`IALIGN` 为精确异常——**IP 停留在非法地址**，`cfx_hmon_excp_cause_ip` 记录该非法 `IP`，硬件**不写回下一条指令地址**；处理方式由 hmon 决定（与 `DADAO-12 §5` 的精确异常定义一致）。[DADAO-12 §5. 异常进入与异常退出]
 - **进入目标**：目标 cfx = `cfx3 hmon`，`inner_inst_pointer <= cfx_hmon_hypv_excp_vector`；该向量初值 = hmon SRAM 起始 `0x0fff_0000_0000`（`§1.1`，`DADAO-12 §3.4` 规定有内部 SRAM 的 cfx 以该 SRAM 起始为初值）；hmon 入口显式写入同值属幂等，**不是**向量可用的前提；`excp_prev_run_mode` = `hypv`；模式切换**强制 `hypv`**（`cfx_hmon_hypv_switch_run_mode` 的写入被忽略、**寄存器保存值保持 `3`**，读回该保存值，见 `§2`）。[DADAO-12 §5.2 异常进入流程][DADAO-12 §3.4 cg3 - hypv mode 寄存器]
-- **返回**：hmon 用 `escape cfx_hmon` 返回（`§4.2`）；重试保持 `cg5 rc2` 的进入值，跳过前先把 `rc2` 写为 `excp_cause_ip + 4`；`IALIGN` 时 `excp_cause_ip` 即非法地址，是否重试/跳过由 hmon 软件决定。
+- **返回**：hmon 用 `escape cfx_hmon` 返回（`§4.2`）；重试保持 `cfx_hmon_excp_escape_ip` 的进入值，跳过前先把该寄存器写为 `cfx_hmon_excp_cause_ip + 4`；`IALIGN` 时 `cfx_hmon_excp_cause_ip` 即非法地址，是否重试/跳过由 hmon 软件决定。
 
 ---
 
@@ -403,7 +403,7 @@ BootROM 镜像的段表两 profile **同格式、大端**（DADAO 为大端）�
 5. 写 `cfx_hmon_hypv_excp_vector = 0x0fff_0000_0000`；该寄存器初值已等于 hmon SRAM 起始（`DADAO-12 §3.4`），此步幂等、可省；
 6. 写 `cfx_hmon_hypv_switch_run_mode`（Tiny 下写入被忽略、保存值保持 `3`，见 `§2`）；
 7. `trap cfx_hmon, <boot_magic>`（= 表头 `boot_magic`）按 `DADAO-12 §5.2` 的 `CFXTRAP` 进入 hmon 向量；
-8. hmon 入口校验 `CFXTRAP` 与 magic、按需配置权限，`escape cfx_hmon` 返回 power stub（`§4.2`；返回前把 `cg5 rc2` 写为 `excp_cause_ip + 4`；`escape` 退出后 `inner_cfx_code` 恢复为异常进入前的值，即 `cfx_power`）；
+8. hmon 入口校验 `CFXTRAP` 与 magic、按需配置权限，`escape cfx_hmon` 返回 power stub（`§4.2`；返回前把 `cfx_hmon_excp_escape_ip` 写为 `cfx_hmon_excp_cause_ip + 4`；`escape` 退出后 `inner_cfx_code` 恢复为异常进入前的值，即 `cfx_power`）；
 9. power 跳固定应用入口 `0xffff_ff00_2000`，不返回。
 
 **hmon SRAM 内部分区（8 KiB，`0x0fff_0000_0000`–`0x0fff_0000_1FFF`）**：代码 `0x0000`–`0x0BFF`（≤3 KiB，由 power 复制的源段占用，段首即入口）、数据 `0x0C00`–`0x0CFF`（256 B，初值 0，宿主与 power 都不装入）、栈 `0x0D00`–`0x1FFF`（`SP = 0x0fff_0000_2000`，向下增长；硬件进入异常不改通用寄存器，hmon 入口须在首次用栈前自行设置 `SP`）。数据区与栈不得被复制的源段覆盖（`size ≤ 0x0C00`）。
@@ -555,7 +555,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 | hart | 仅 `hart_id = 0` 在线；其它 hart 状态未定义（K0 不启动、不得依赖） |
 | cache / LLC | 不引入、不假设一致性 |
 
-- 启动链沿用 `§2`/`§6` 的 `power → hmon → smon`：smon 建立首张页表并开启 PTW 后，按 `DADAO-23` 的移交流程 `escape cfx_smon` 进入内核的 VA 入口（先把 `cg5 rc2` 写为 `rb16`）。[DADAO-23 §3 启动与引导移交约定]
+- 启动链沿用 `§2`/`§6` 的 `power → hmon → smon`：smon 建立首张页表并开启 PTW 后，按 `DADAO-23` 的移交流程 `escape cfx_smon` 进入内核的 VA 入口（先把 `cfx_smon_excp_escape_ip` 写为 `rb16`）。[DADAO-23 §3 启动与引导移交约定]
 - `rb17` 与 `DADAO-23` 的「设备树地址」**同位**，但本机**不引入 DTB**：`rb17` 承载 boot info 的 VA，内核**不得按 DTB 解析**。[DADAO-23 §3 启动与引导移交约定][spec-decision]
 - `rb1`（SP）未定义 ⇒ 内核 `head.S` 须在任何栈使用前自建 early stack（栈指针按 VA）；`rd15` 与其它通用寄存器不得依赖。[spec-decision]
 - **其它 hart**：K0 只有 `hart_id = 0` 在线，其余 hart 的状态**未定义**（实现可保持停止或不复位）；内核不得等待、唤醒或依赖它们，SMP 启动与停核协议不在本册。[spec-decision]
@@ -634,6 +634,10 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 ## 附录：版本与变更记录
 
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期，再于其上方新开空 `-rc` 段。
+
+### 0.4.8-rc（未发布）
+
+- **随 SEE 0.8.2 改用寄存器名并同步进入屏蔽口径（内容改）**：正文中受现场寄存器重排影响的引用一律改用寄存器名——`cfx_<monitor>_async_intr_mask`（原 `cg15 rc3` 掩码位置）、`cfx_<cfxname>_excp_escape_ip`（返回地址）、`cfx_<cfxname>_excp_escape_intr_mask`（恢复目标模式掩码）、`cfx_<cfxname>_excp_cause_ip`（异常指令地址）；不再用 `cgX rcY` 数字写法。同步「进入即屏蔽」：进入（同步异常、`trap`、异步）先保存前模式掩码，再把进入后模式 monitor 的 `cfx_<monitor>_async_intr_mask` 全置 1，软件保存现场后再按策略开源。**测试机地址/启动/退出语义不变**。
 
 ### 0.4.7（2026-11-29）
 

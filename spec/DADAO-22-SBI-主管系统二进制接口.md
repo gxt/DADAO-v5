@@ -1,6 +1,6 @@
 # SBI（主管系统二进制接口）
 
-> **版本：0.8.1**（与 SEE 版本号一致，同步更新）
+> **版本：0.8.2**（与 SEE 版本号一致，同步更新）
 
 SBI 定义不同核芯功能扩展之间的功能调用。大部分功能调用在同一运行模式（主管模式）进行，仅少数需要访问特权硬件资源的服务才会提升到 H-mode 执行。
 
@@ -8,7 +8,7 @@ SBI 定义不同核芯功能扩展之间的功能调用。大部分功能调用�
 
 ## 1. 调用约定
 
-**发起与返回**：调用方执行 `trap cfxha, immu18` 陷入目标核芯功能扩展；被调方执行 `escape cfxha` 返回（`cfxha` 必须是当前 cfx），返回地址取 `cg5 rc2`（进入时硬件填为 `trap` 指令地址）。需返回 `trap` 下一条指令时，被调方在 `escape` 前把 `rc2` 写为 `excp_cause_ip + 4`；需重试时保持 `rc2` 的进入值。本节及后续示例中的 `escape cfxha` 均假定已按本约定设置 `rc2`（示例省略该前置写入）。
+**发起与返回**：调用方执行 `trap cfxha, immu18` 陷入目标核芯功能扩展；被调方执行 `escape cfxha` 返回（`cfxha` 必须是当前 cfx），返回地址取 `cfx_⟨cfxname⟩_excp_escape_ip`（进入时硬件填为 `trap` 指令地址）。需返回 `trap` 下一条指令时，被调方在 `escape` 前把该寄存器写为 `cfx_⟨cfxname⟩_excp_cause_ip + 4`；需重试时保持其进入值。本节及后续示例中的 `escape cfxha` 均假定已按本约定设置该寄存器（示例省略该前置写入）。
 
 **参数传递**：与 ABI 传参规范一致（参见 ABI）。
 
@@ -306,8 +306,8 @@ cfx_hart_async_excp_handler:                     @@ 由 cfx_hart cg15 rc15（asy
     @@ TIMER：rd2 的 bit15 置位时读 cfx_hart cg16 rc17（pending）；处理后在 escape 前写 cfx_hart cg16 rc18（ack，W1C）
     @@ PMEM_DMA：rd2 的 bit32 置位时读 cfx_pmem cg16 rc17（pending）；处理后在 escape 前写 cfx_pmem cg16 rc18（ack）；并按需读 cg15 rc4（dma_status，含 ERR_CODE）
     @@ UART：rd2 的 bit61 置位时读 cfx_uart cg16 rc17（pending，bit32/33 = UART32/33）；处理后写 cfx_uart cg16 rc18（ack）
-    @@ 关中断窗口：把 cg15（prev_*/prev_ip/src_frame）与 cg5 rc0–rc3、GPR 搬到本任务现场（task_pt_regs）
-    @@ 也可不 handoff：用 hart 的 cg5 rc0–rc3 出口意图执行 escape cfx_hart 直接返回
+    @@ 关中断窗口：把 cfx_hart 的 cfx_hart_async_prev_run_mode/cfx_hart_async_prev_cfx_code/cfx_hart_async_prev_intr_mask/cfx_hart_async_cause_ip/cfx_hart_async_src_frame 与出口意图 cfx_hart_excp_escape_run_mode/cfx_hart_excp_escape_cfx_code/cfx_hart_excp_escape_intr_mask/cfx_hart_excp_escape_ip、GPR 搬到本任务现场（task_pt_regs）
+    @@ 也可不 handoff：用 hart 的 cfx_hart_excp_escape_run_mode/cfx_hart_excp_escape_cfx_code/cfx_hart_excp_escape_intr_mask/cfx_hart_excp_escape_ip 出口意图执行 escape cfx_hart 直接返回
     trap    cfx_smon, 0x0                        @@ handoff 到 smon；本处不返回，用户/内核返回走 smon/umon 正常路径
 
 cfx_hart_trap_dispatch:
@@ -725,6 +725,10 @@ syscall_handler、illi_handler 等具体处理函数由操作系统实现。
 ## 附录：版本与变更记录
 
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期；`-rc` 段只在确有未发布改动时新开。
+
+### 0.8.2（2026-12-02）
+
+- **随 SEE 0.8.2 同步版本与寄存器名引用，语义无变化**：本册头与版本号随 `SEE` 升至 **0.8.2**（互锁组要求）；`escape` 返回地址与入口现场引用改为寄存器名（`cfx_⟨cfxname⟩_excp_escape_ip` / `cfx_⟨cfxname⟩_excp_cause_ip` 等）。SBI 功能码、入参、返回值与调用约定不变。
 
 ### 0.8.1（2026-11-28）
 
