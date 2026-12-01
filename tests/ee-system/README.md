@@ -20,7 +20,8 @@ guest 侧监督器；它**不重新定义任何语料口径**：
 | `run_ansibench_linux.py` | ansibench 全部候选目录现场派生的 Linux/musl 构建；`stream/hint/nbench` 重试，`tripforce` 以 live 编译探针（OpenSSL 头）判结构排除 |
 | `run_system_probe.py` | 静态/动态 busybox 探针（`sh -c 'echo ok'` / `ls` / `ps`）+ 一条静态 libc-test canary；`--rename-loader` 做「动态失败、静态不受影响」注入 |
 | `run_hang_injection.py` | 单例死循环 + canary：证明 guest alarm 只终结该例、整批继续 |
-| `render_report.py` | 从运行期 JSON 现场生成 `docs/TestReports/` 对齐报告（计数不写死） |
+| `run_llvm_ts_system.py` | **`m20-testcases-040`**：llvm-test-suite 后端。import `tests/ee-user/run_llvm_ts_user.py` 的 `discover`/`prepare_cases`（枚举、RUN_OPTIONS、oracle 同源）；按 user-mode `run_seconds` 现场分 `default`/`night`；guest 捕获每例 stdout/stderr 的 SHA-256 与非空通道 `md5(通道+exit N)`（fpcmp/raw 全量回传），宿主用与 user 驱动相同的 oracle 判定；`--refs-root` 供注入 |
+| `render_llvm_ts_report.py` | 从 040 的运行期 JSON 现场生成 `docs/TestReports/M20-testcases-040-llvm-ts-qemu-system.md`（枚举/分层/差异/耗时/注入） |
 
 ## 判据与协议
 
@@ -43,5 +44,22 @@ python3 tests/ee-system/run_ansibench_linux.py --json-out <runtime>/ansibench.js
 ```
 
 运行期产物（镜像、内核、console、JSON）全部落 `M20_039_RUN`（默认
-`/tmp/opencode/m20-testcases-039/system`），不入库。本目录**不新增 make 门控**；
+`/tmp/opencode/m20-testcases-039/system`），不入库。共享运行期根也可用
+`M20_SYSTEM_RUN` 指定（`m20-testcases-040` 用后者）。
+
+llvm-test-suite（`m20-testcases-040`）分两步：先用 user 驱动生成基线与
+「run 前输入树」快照，再用 system 驱动跑同一条目的 ELF：
+
+```sh
+python3 tests/ee-user/run_llvm_ts_user.py --link-mode static --jobs 48 \
+    --work-dir <runtime>/work --snapshot-runs <runtime>/snapshot \
+    --json-out <runtime>/user-static.json
+python3 tests/ee-system/run_llvm_ts_system.py --link-mode static --tier default \
+    --baseline-json <runtime>/user-static.json \
+    --snapshot-root <runtime>/snapshot --json-out <runtime>/static-default-A.json
+```
+
+`--tier night` 跑 MultiSource 中 user-mode ≥ 60 s 的例；
+`--link-mode dynamic --only-tree SingleSource/Benchmarks` 跑 dynamic 档。
+完整跑法见运行期证据目录的 `run.sh`。本目录**不新增 make 门控**；
 交付报告见 `docs/TestReports/`。

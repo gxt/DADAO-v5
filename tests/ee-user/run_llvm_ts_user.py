@@ -2372,6 +2372,19 @@ def _build_and_run(case: Case, cfg, work_dir):
             return case
         case.notes.append(f"run inputs generated: {' '.join(command)} ({why})")
 
+    if cfg.get("snapshot_runs"):
+        # Execution-backend hand-off (m20-testcases-040): record the exact
+        # pre-run input tree.  This happens before the program runs, so the
+        # snapshot cannot contain files the case itself produced.
+        snap = os.path.join(cfg["snapshot_runs"], cfg["mode"], _slug(case.cid))
+        try:
+            shutil.rmtree(snap, ignore_errors=True)
+            shutil.copytree(run_dir, snap, symlinks=True)
+        except OSError as exc:
+            case.klass = "blocked"
+            case.reason = f"snapshot of the prepared run dir failed: {exc}"
+            return case
+
     inc_flags = []
     if case.cmake:
         for directory in case.cmake.include_dirs:
@@ -3321,6 +3334,14 @@ def main() -> int:
     ap.add_argument("--list", action="store_true",
                     help="print scope A/B/C census and per-unit derived "
                          "configuration, build nothing")
+    ap.add_argument("--snapshot-runs", default=None, metavar="DIR",
+                    help="opt-in: after a case's run directory is prepared "
+                         "(unit copy + llvm_test_data + test glue + generated "
+                         "inputs) and before it is executed, copy that tree to "
+                         "DIR/<mode>/<slug>/.  A second execution backend "
+                         "(qemu-system) runs the case in this exact input "
+                         "tree instead of re-deriving the preparation.  The "
+                         "default (no flag) is unchanged")
     ap.add_argument("--json-out", required=True,
                     help="per-case JSON result file (required; relative paths "
                          "resolve against the caller's CWD).  With "
@@ -3378,6 +3399,8 @@ def main() -> int:
         "musl_root": musl,
         "timeout": args.timeout,
         "work_dir": work_dir,
+        "snapshot_runs": (abspath(args.snapshot_runs)
+                          if args.snapshot_runs else None),
     }
     cfg["musl_incs"] = ["-nostdinc"]
     for d in MUSL_USER_INCLUDE_DIRS:

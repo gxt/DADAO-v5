@@ -39,8 +39,11 @@ for _sub in (("tools", "infra"), ("tools", "testcases"), ("tools", "linux")):
 
 #: Runtime root for every image / boot / result of this task.  Never inside the
 #: repository: the delivered artefacts are the report and the drivers.
-RUN_ROOT = Path(os.environ.get("M20_039_RUN",
-                               "/tmp/opencode/m20-testcases-039/system")).resolve()
+#: ``M20_SYSTEM_RUN`` is the shared name; ``M20_039_RUN`` stays honoured so the
+#: 039 evidence script keeps working unchanged.
+RUN_ROOT = Path(os.environ.get("M20_SYSTEM_RUN")
+                or os.environ.get("M20_039_RUN")
+                or "/tmp/opencode/m20-testcases-039/system").resolve()
 KERNEL_BUILD = RUN_ROOT / "kbuild"
 
 JOBS = int(os.environ.get("JOBS") or max(1, (os.cpu_count() or 4) * 3 // 4))
@@ -404,6 +407,34 @@ def add_case(entries: list[Entry], guest_id: str, elf: Path,
                                  h.read_bytes()))
 
 
+def add_tree(entries: list[Entry], guest_dir: str, host_dir: Path) -> int:
+    """Copy one prepared run directory into the image, byte for byte.
+
+    ``m20-testcases-040``'s prepared run tree is produced by the user driver's
+    own case preparation (unit copy + ``llvm_test_data`` + source glue +
+    generated inputs), so the guest sees exactly the inputs the qemu-user run
+    saw.  Symlinks are preserved as symlinks; nothing is regenerated here.
+    """
+    host_dir = Path(host_dir)
+    if not host_dir.is_dir():
+        raise SetupError(f"prepared run directory missing: {host_dir}")
+    count = 0
+    for path in sorted(host_dir.rglob("*")):
+        rel = path.relative_to(host_dir).as_posix()
+        name = f"{guest_dir}/{rel}"
+        if path.is_symlink():
+            entries.append(Entry(name, MODE_SYMLINK,
+                                 os.readlink(path).encode(), kind="symlink"))
+        elif path.is_dir():
+            entries.append(Entry(name, MODE_DIR, kind="dir"))
+        elif path.is_file():
+            entries.append(Entry(name, MODE_FILE, path.read_bytes()))
+        else:
+            raise SetupError(f"unsupported file type in prepared tree: {path}")
+        count += 1
+    return count
+
+
 def _quote(arg: str) -> str:
     if arg and not any(c in arg for c in " \t\n'\""):
         return arg
@@ -533,6 +564,7 @@ def boot_round(kernel: Path, tag: str, *, hard_timeout: float,
     hard_timeout = float(hard_timeout)
     started = _time.monotonic()
     timed_out = False
+    kernel_die = False
     with open(log, "wb") as fh:
         proc = run_group.start(cmd, stdout=fh, stderr=subprocess.STDOUT,
                                stdin=subprocess.DEVNULL)
@@ -543,6 +575,7 @@ def boot_round(kernel: Path, tag: str, *, hard_timeout: float,
         last_size = -1
         marker_count = 0
         read_pos = 0
+        carry = b""
         deadline = started + no_progress
         while proc.poll() is None:
             now = _time.monotonic()
@@ -557,8 +590,24 @@ def boot_round(kernel: Path, tag: str, *, hard_timeout: float,
             except OSError:
                 chunk = b""
             if chunk:
+                # A fatal kernel die means the boot cannot make progress; kill
+                # it immediately instead of waiting for the no-progress
+                # deadline (m20-testcases-040 sees this on compute-heavy
+                # cases, so the no-progress wait per event is pure overhead).
+                # ``carry`` keeps a marker split across two 0.5 s reads.
+                scan = carry + chunk
+                if (b"dadao: die mode=" in scan
+                        or b"is not a page-table cause" in scan):
+                    kernel_die = True
+                    run_group.kill_group(proc, 10.0)
+                    break
+                carry = scan[-64:]
+                # ``SYS ALIVE`` is the capture-mode heartbeat: case output is
+                # redirected to guest files, so a long case would otherwise
+                # look like a wedge between BEGIN and END.
                 marker_count += (chunk.count(b"SYS CASE ")
-                                 + chunk.count(b"SYS DONE"))
+                                 + chunk.count(b"SYS DONE")
+                                 + chunk.count(b"SYS ALIVE"))
                 last_size = read_pos
                 deadline = now + no_progress
             if now >= deadline or now - started >= hard_timeout:
@@ -569,11 +618,16 @@ def boot_round(kernel: Path, tag: str, *, hard_timeout: float,
         proc.wait()
     survivors = run_group.group_members(pgid) if pgid is not None else []
     text = log.read_text(encoding="utf-8", errors="replace")
+    # QEMU may exit on its own right after printing the fatal line, so the
+    # last read can miss it; the final file is authoritative.
+    if "dadao: die mode=" in text or "is not a page-table cause" in text:
+        kernel_die = True
     meta = {
         "cmd": cmd,
         "log": str(log),
         "rc": proc.returncode,
         "timed_out": timed_out,
+        "kernel_die": kernel_die,
         "survivors": survivors,
         "bytes": len(text),
         "seconds": round(_time.monotonic() - started, 1),
