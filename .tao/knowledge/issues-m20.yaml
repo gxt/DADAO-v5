@@ -787,9 +787,9 @@
   - testcases
   - arch
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-044
   title: '【P2】`tests/arch/ptw` 的 **smon/umon** 腿全件 TIMEOUT（`m20-testcases-022` 实测，master
     上 `arch-ptw-001` 同样 TIMEOUT ⇒ 非该任务引入）：hmon 腿正常。影响：PTW 只在 hmon 下有覆盖，`S/U` 模式的 PTW
     语义无观测。处置：先定位是环境（smon/umon 进入路径未适配 Vast）还是用例（载体在低权限模式无法访问页表区），再决定补用例或登记 GAP。 ——
@@ -1066,9 +1066,9 @@
   - spec
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-integ-010
   title: 【P2】**待裁**：mode SRAM 里 SIGNATURE 区只有 2 KiB，而三方探针 `vast-rtl` 单组签名要 **10 KiB**（`m20-integ-005`
     实测）⇒ 现实现把签名放到了 `+0xC000..+0xFFFF`（spec 定义的 STACK 区），回落槽放 `+0x0040`（保留全零区）。六组合实测绿、探针不用栈，但**落点与
     spec 布局冲突**。处置选项：A 把 SIGNATURE 扩到 12 KiB（layout 改：header 8K / SIGNATURE 12K /
@@ -1221,27 +1221,27 @@
   - qemu
   - gem5
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-042
   title: 【P2】arch 载体 `-d cpu` dump 超 128 MiB 上限使 `arch-umon-012/013` 无法完成签名（qemu 与 gem5 atomic/timing 均复现；dump 134,427,067~135,266,304 B > 134,217,728 B，签名 0 槽；现码 `tests/arch/common/runlimit.py` `DEFAULT_MAX_DUMP=128<<20` 超限即 `RC_DUMP_CAPPED`）。power-001/002 两条归既有 `ISS-m20-061`（本条目只记 umon 两条）。
 - id: ISS-m20-151
   scope:
   - testcases
   - arch
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-041
   title: 【P2】`arch-cache-003` 在 qemu 与 gem5 atomic 上签名错位：期望与实际按槽互换，实测自槽 1 起逐槽错位（如槽 8 期望 `0x7b148246` 实际 `0x4`、槽 9 期望 `0x4` 实际 `0x1010f8`）。复核单例重跑 run.log 与记录件 md5 完全相同，可复现；疑 `expected.yaml` 与当前 cache 行为漂移，未改期望，只登记。
 - id: ISS-m20-152
   scope:
   - testcases
   - arch
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-041
   title: 【P2】`arch-cache-004` 在 qemu 与 gem5 atomic 上签名错位，实测自槽 10 起（槽 10 期望 `0x4` 实际 `0x10118c`、槽 11 期望 `0x7b148246` 实际 `0x4`）。复核单例重跑 run.log 与记录件 md5 完全相同，可复现；与 `ISS-m20-151` 同源。
 - id: ISS-m20-153
   scope:
