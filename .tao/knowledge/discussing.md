@@ -95,22 +95,6 @@
 - 选项：**A** 实现 1:1 `/dev/mem` + `devmem_is_allowed` + mmap 路径，让该例真跑；**B** 定成永久 SKIP 并在 `triage.yaml` / `suite.yaml` 写明理由与复评条件（改动最小）。
 - 依据与行号见 `issues-left.yaml` 的 `ISS-left-027`（`triage.yaml:45-46`、`suite.yaml:42`）。
 
-## `contract-see §2` 的 Tiny 几何与 spec 不一致（**待裁**；2026-11-30 由 `m20-infra-009` 门控发现）
-
-- C1：`contract-see §2` 写 Tiny **SRAM 8 MiB**，而 `spec/Kaiwu §1.1` 与 `contracts/machine.yaml` 都是 **256 KiB**（`m19-spec-002` 已重定 Tiny 几何）。
-- C2：`contract-see §2` 写 Tiny **hmon SRAM 64 KiB**，而 `Kaiwu §1.1` 是 **8 KiB**（`m19-spec-002`）。
-- 证据指向 `contract-see` 陈旧；但按规矩**改契约语义需你确认**。处置选项：A 按 spec 订正 `contract-see §2`（一行两处数值）；B 反过来改 spec（不推荐，Tiny 几何已实测冻结）。
-- 未定前门控对这两条只报 C 类，不判红。
-
-## gem5 SE 长尾的「预算与并发」口径（**待裁**；`ISS-m20-003`，P1）
-
-- 现状：72/72 全量未重跑；最小时耗例 `clocale_mbfuncs` 单核 2514 s（修复后 1933 s）、`JM/lencod` 历史 18132 s@32 并发、`regression/raise-race` 未验证（48 h）。
-- 归档记录写的是 `--jobs 48 --gem5-timeout 3600`，而任务书曾写「32 并发 + 120 s」——两套口径并存，需要你定一套：
-  - 单例超时取多少（3600 s 会让 `lencod` 必超）；
-  - 并发数（48 还是 32，决定机器占用与总墙钟）；
-  - 超时用例的处置（单列诊断 / 排除并登记 / 放宽窗口重跑）。
-- 定完之后才派「按该口径跑 72/72」的任务；`raise-race` 与 `lencod` 单列诊断。
-
 ## K0 固件（hmon/smon）的链接入口：`base+0` 还是 `base+0x2000`（**待裁**；2026-11-30 由 `m20-testcases-030` 建册暴露）
 
 - 现状：K0/Linux 启动载体 `hmon_k0_vast.lds` / `smon_k0_vast.lds` 链在 mode SRAM **起始**（`base+0`）；而 `tests/arch` 的测试载体按新布局链在代码区 `base+0x2000`（`+0x0000..+0x1FFF` 是 VERSION/MAILBOX/DUMP/SIGNATURE 头区）。
