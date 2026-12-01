@@ -1,0 +1,128 @@
+# DADAO Tiny host tool (`dadao_tsi_host`)
+
+M19 `infra-003`：Kaiwu-Tiny 的宿主侧工具——经 TSI 装载镜像、放核，并按
+semihosting-over-tohost 协议服务 guest 的 `SYS_*` 请求。协议真源是
+`spec/Kaiwu-测试机运行环境.md`（§5、§6.2.1）与 `.tao/contracts/contract-semihosting.md`；
+本目录只做实现，不改 fesvr、不改组件补丁。
+
+## 构建
+
+```sh
+tools/host/build.sh
+```
+
+脚本自行定位（按候选逐个探测，可用环境变量覆盖）：
+
+- `$RISCV` / `RISCV=`：需含 `include/fesvr/memif.h` 与 `lib/libfesvr.a`；
+- chipyard 源码树 / `CHIPYARD_SRC=`：需含 testchipip 的
+  `uart_tsi/testchip_uart_tsi.cc` 与 `csrc/testchip_tsi.cc`、`testchip_htif.cc`；
+- `HOST_BUILD_DIR=`：产物目录，默认构建树下 `host/`。
+
+成功时打印 `dadao_tsi_host=<绝对路径>`，不写共享安装根、不改 `Makefile`。
+
+## 用法
+
+```
+dadao_tsi_host --transport=mock:<file> [options]
+dadao_tsi_host --transport=uart:<tty>:<baud> [options]
+
+  --load=<file>@<offset>   装载 payload 到 SRAM_BASE+offset（可重复；0x/十进制）
+  --trace=<file>           逐条记录 TSI 访存（`R/W <addr> <len>`）
+  --uart-timeout-ms=<n>    UART 每字读超时（默认 10000）
+  --allow-system           放开 SYS_SYSTEM（spec §5.6 已登记风险，默认拒绝）
+  --exit-after-release     完成装载+放核后退出（不再轮询）
+  -h, --help
+```
+
+`mock:<file>` 是一份 256 KiB 的平坦 SRAM 文件镜像（文件偏移 = TSI 地址 −
+`0xffff_ff00_0000`），供测试与无板验证。`uart:<tty>:<baud>` 是真实板上通道，
+本任务只要求编译、参数解析与打开失败时的明确 rc，未上板验证。
+
+## 端序（零 fesvr 补丁）
+
+`dadao_memif_t` 覆写 `chunked_memif_t::get_target_endianness()` 返回
+`endianness_big`。所有 64/32 位 guest 字都经本类的 `from_target()` /
+`to_target()`（内部走 fesvr `target_endian`），**不**对宿主整数直接
+`memcpy`。`elfloader` 未参与（只装平坦镜像），因此不需要
+`--enable-dual-endian`，也不碰 fesvr 源码。
+
+## tohost/fromhost 协议
+
+主 SRAM 固定偏移（Tiny）：
+
+| 偏移 | 内容 |
+| --- | --- |
+| `0x0000` | `VERSION`（8 B） |
+| `0x0030` | `EXIT_BLOCK`（`+0x30` 原因码、`+0x38` 退出码） |
+| `0x0100` | `MAILBOX`（8 B，magic `0xDADA_0000_0000_ADAD`） |
+| `0x0110` | `tohost`（8 B） |
+| `0x0118` | `fromhost`（8 B） |
+| `0x0140` | 参数块（8 × 64 位） |
+
+请求字：`device[63:56] = 0xFF`、`cmd[55:48] = 0`、`payload[47:0] = 参数块绝对地址`。
+宿主轮询 `tohost != 0` → 读参数块（word0 = 服务号，word1..7 = 参数）→ 执行 →
+把返回值写回 word0 → 清 `tohost` → 写 `fromhost`（回显 device/cmd，`payload = 1`）。
+guest 以 `fromhost != 0` 判断完成。
+
+`SYS_EXIT(0x18)` / `SYS_EXIT_EXTENDED(0x20)`：写 `EXIT_BLOCK` 后以该退出码结束
+宿主进程（忠实传播到 `$?`）；不走 HTIF 的 `payload&1` 退出。
+
+## semihosting 分派
+
+`dadao_semi.cc` 按 `contract-semihosting.md §3` 实现全部 25 个服务号
+（`0x01`–`0x31`）。几个本协议口径：
+
+- `SYS_WRITEC` / `SYS_WRITE0`：参数块 word1 作字符/字符串指针（PA）；
+  `SYS_WRITE0` 输出到第一个 NUL（逐字节）。
+- 文件句柄：`0/1/2` 分别映射 stdin/stdout/stderr；`SYS_OPEN` 返回 `>= 3`。
+- `SYS_EXIT`：只接受 `{0x20026, 子码}`；其它原因码 stderr 报错并退出 1。
+  `SYS_EXIT_EXTENDED` 第二字段即退出码。
+- `SYS_SYSTEM` 默认返回 `-1` + stderr，仅 `--allow-system` 放开。
+- `SYS_ELAPSED` 把宿主单调时钟 tick 写入参数块 word1（`SYS_TICKFREQ = 1e9`），
+  仅作实现定义值。
+- 未定义服务号：word0 写回 `-1`、stderr 报错、宿主以 rc=1 停止（不静默成功）。
+
+## 地址白名单
+
+`dadao_memif_t` 对**每一次** TSI 读写检查
+`[0xffff_ff00_0000, 0xffff_ff04_0000)`；BootROM、hmon SRAM、CLINT/PLIC 等一律
+抛错，工具 rc≠0，且不发起该次传输。`tohost` 的 payload 越界时在读参数块之前
+就失败（参数块本身也必须是 SRAM 内 8 字节对齐的 8 字块）。
+
+## 放核顺序
+
+`--load` 依次写 payload → `VERSION = 1` → `MAILBOX` 低半 `0x0000ADAD`
+（`+0x104`）→ 高半 `0xDADA0000`（`+0x100`）。写入顺序固定，`MAILBOX` 高半为
+最后提交字；`--trace` 可逐条核对。无 `--load` 时不写 `VERSION`/`MAILBOX`
+（纯 semihosting 调试不扰动镜像）。
+
+## 失败语义
+
+- 传输打开失败、未知 option、地址越界：stderr 明确报错，rc=2。
+- 未定义服务号：word0=`-1`，rc=1。
+- `SYS_EXIT`/`SYS_EXIT_EXTENDED`：rc = guest 退出码（低 8 位由 shell 截断）。
+
+## 测试
+
+```sh
+python3 tests/unit/host/check_dadao_tsi_host.py
+```
+
+只用 `mock:` 后端，覆盖：大端请求触发服务 / 同一逻辑值小端不触发（对照）、
+`SYS_WRITE0` 逐字节（非 ASCII + NUL）、`SYS_WRITE(fd=1)`、文件
+OPEN/WRITE/FLEN/SEEK/READ/CLOSE 往返、`SYS_EXIT` rc=0、`SYS_EXIT_EXTENDED`
+rc=3、非法服务、SRAM 外 payload、放核握手（VERSION/MAILBOX/字节一致/写序）。
+`--target-endian=little` 只用于端序注入对照；`--only=<case,...>` 可选子集。
+
+UART 后端的 termios 配置与 16-bit 半字帧格式取自 chipyard
+`generators/testchipip/uart_tsi/testchip_uart_tsi.cc` 与
+`generators/testchipip/src/main/resources/testchipip/csrc/testchip_tsi.cc`。
+上游 `testchip_tsi_t` 依赖 fesvr `htif_t` 的 host/target ucontext 协作循环，
+无法在自定义 semihosting 轮询循环里驱动，故按同一线协议重实现并保留出处；
+`build.sh` 会定位并校验这三个上游源文件存在。
+
+## 不做
+
+- 不启用 `--enable-dual-endian`，不装载 ELF（只接受平坦镜像 + 偏移）。
+- 不实现 device `0xFF` 以外的 HTIF 设备（显式报错）。
+- 不接板、不烧录；UART 通道未上板验证。
