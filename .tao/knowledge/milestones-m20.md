@@ -25,7 +25,6 @@
 | m20-linux-009 | 1–2 天 | mode-switch 首因（用户 IP 以 supv 运行） |
 | m20-linux-010 | 2–4 h | 内核 defconfig 缺 SYSVIPC/NET |
 | m20-chipyard-008 | 4–6 h | chipyard Vast power 超时与孤儿进程｜**等 007** |
-| m20-testcases-024 | 3–5 h | S1 异常连续/嵌套进入 |
 | m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |
 | m20-testcases-026 | 3–4 h | S3 `lr` 后异步中断进入 ⇒ `sc` 必败 |
 
@@ -33,6 +32,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-024 | 2026-12-01 20:41 | 3–5 h | S1 异常连续/嵌套进入专门用例 |
 | m20-qemu-006 | 2026-12-01 20:39 | 4–6 h | qemu-user futex REQUEUE/WAKE 丢唤醒 |
 | m20-infra-020 | 2026-12-01 18:02 | 1–2 天 | 节点 chipyard 零槽 + 节点侧成本标定 |
 | m20-infra-019 | 2026-12-01 16:45 | 2–4 h | L3 LPT 蛇形再平衡（确定性；balance 2.0 保持） |
