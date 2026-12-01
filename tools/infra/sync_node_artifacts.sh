@@ -67,7 +67,9 @@ for host in "${ARR[@]}"; do
     for d in "${DIRS[@]}"; do
         [ -d "$d" ] || { echo "  skip (missing dir): $d"; continue; }
         if [ "$DRY" = "1" ]; then echo "  [dry-run] rsync $d/ -> $host:$REMOTE_REPO/$d/"; continue; fi
-        if rsync -a --delete "$d/" "$host:$REMOTE_REPO/$d/" >/dev/null 2>&1; then
+        # 排除 atomic-install 的中断残留（`clang.tmp.<pid>` 之类，见过 2.4 GB）：
+        # 它们不是产物，同步过去只会拖慢节点（ISS-m20-180）。
+        if rsync -a --delete --exclude='*.tmp.*' "$d/" "$host:$REMOTE_REPO/$d/" >/dev/null 2>&1; then
             echo "  synced dir: $d"
         else
             echo "  rsync FAIL (dir): $d"; fail=1

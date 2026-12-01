@@ -1360,3 +1360,11 @@
   title: '【P3】ansibench `hint` 在 qemu-system 上超例内预算（rc=124，`--timeout 300` s）：hint 初始化阶段在
     TCG 模型速度下 300 s 跑不完（STOPTM 已从语料硬编码 240 s 改为运行期副本 10 s 仍不足）。判定：属模型速度限制，非移植失败、非结构排除（已构建
     并运行，`SYS CASE BEGIN/END ansibench__hint` 均打印）。落点：报告已按「用例本身不适用/模型速度」登记；要绿需提高例内预算或加速模型，非阻塞。'
+- id: ISS-m20-180
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: 主会话 2026-12-01 手动清理（clang.tmp.2851671，2.4 GB）
+  title: 【P3】主控 `cross-toolchain/bin` 残留 `clang.tmp.<pid>`（2.4 GB，2026-11-22 的 atomic-install 中断产物）——`sync_node_artifacts.sh` 会把它一并同步到节点（Vivado 节点每台多约 7 min）。处置：清理残留，并在 `sync_node_artifacts.sh` 里排除 `*.tmp.*`。
