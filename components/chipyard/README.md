@@ -37,6 +37,14 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   read-only 窗口重叠；`image_window` = 128 KiB，从 entry 起算
   `[0xffff_ff00_2000, 0xffff_ff02_2000)`（`spec/Kaiwu §6.2.1`）。
 
+## Tiny 无一致性 L2（`m19-chipyard-006`）
+
+- chipyard 的 `AbstractConfig` 无条件加 `WithInclusiveCache`（`AbstractConfig.scala:124`），原 Tiny 也带一个 4 bank / `nWays = 8` / 512 KiB 的 inclusive L2，综合占 **132 个 Block RAM tile**（`coh_wrapper`）。Tiny 无外存、单核、且没有任何 cache（用户 2026-11-28 裁定），这份存储没有用途。
+- `WumingTinyConfig` 混入 `WithDadaoIncoherentCoherence`（`DadaoConfigs.scala`）：把 `SubsystemBankedCoherenceKey.coherenceManager` 换成 `CoherenceManagerWrapper.incoherentManager`（`TLNameNode` 直通）。**总线拓扑不变**——TSI 仍 `FBUS → SBUS → MBUS`，SRAM 与 hmon SRAM 仍 `busWhere = MBUS`，`+loadmem` 仍走 tile 自己的装载器；只是 coherence 根不再有存储/缓冲/控制设备。
+- 后果：Tiny 的 `L2ControlAddress`（原 `0x0201_0000` 的 `cache-controller`）**不再映射**；elaboration 的 `Generated Address Map` 不再出现该行，两段 `memory` 的权限由 `RWXC` 变为 `RWX`（没有 coherence 管理器 ⇒ 不再声明 cacheable，核本身不缓存，行为不变）。软件侧无访问 `L2ControlAddress` 的路径，不改软件。
+- **`WumingVastConfig` 不受影响**：它有自己的 coherence manager，本 fragment 只混入 Tiny 链。
+- 判据：改前/改后的 `tests/inst` 代表例逐值相同；综合 `Block RAM Tile` **200 → 68**（64 主 SRAM + 2 hmon + 2 BootROM）。
+
 ## Kaiwu-Vast 地址图重定（`m20-chipyard-004`，几何 `m20-spec-003`）
 
 - **几何**：`WumingVastAddressMap` 全部显式拼出、不继承 Tiny——PA RAM `[0, 1 GiB)`；

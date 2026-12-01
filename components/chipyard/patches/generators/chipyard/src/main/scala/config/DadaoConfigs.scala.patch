@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..f8cae23
+index 0000000..c193e681d94238e9f825e53e48d5ddc8f645b946
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,414 @@
+@@ -0,0 +1,439 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -37,7 +37,7 @@ index 0000000..f8cae23
 +
 +import org.chipsalliance.cde.config.Config
 +import freechips.rocketchip.devices.tilelink.BootROMLocated
-+import freechips.rocketchip.subsystem.{ExtMem, MBUS, MasterPortParams, MemoryPortParams}
++import freechips.rocketchip.subsystem.{CoherenceManagerWrapper, ExtMem, MBUS, MasterPortParams, MemoryPortParams, SubsystemBankedCoherenceKey}
 +import freechips.rocketchip.devices.tilelink.{CLINTKey, PLICKey}
 +import testchipip.boot.TileResetCtrlKey
 +import chipyard.clocking.ChipyardPRCIControlKey
@@ -130,6 +130,28 @@ index 0000000..f8cae23
 +      dtsEnabled = false))
 +})
 +
++/**
++  * Kaiwu-Tiny coherence root (`m19-chipyard-006`).
++  *
++  * chipyard's `AbstractConfig` unconditionally adds `WithInclusiveCache`
++  * (`AbstractConfig.scala:124`), so a stock config pays for a 4-bank inclusive
++  * L2 (`nWays = 8`, 512 KiB) even though Tiny has no caches, no external memory
++  * and a single tile (user ruling 2026-11-28).  Replacing the coherence manager
++  * with `CoherenceManagerWrapper.incoherentManager` keeps the bus topology
++  * (`TSI -> FBUS -> SBUS -> MBUS -> SRAM`; the SRAM and hmon SRAM stay on the
++  * MBUS) but makes the coherence root a `TLNameNode` pass-through: no L2
++  * storage and no L2 control device.  `L2ControlAddress` is therefore unmapped
++  * on Tiny; no software in the project touches it
++  * (`components/chipyard/README.md`).
++  *
++  * This fragment is mixed into `WumingTinyConfig` only: `WumingVastConfig`
++  * keeps its own coherence manager untouched.
++  */
++class WithDadaoIncoherentCoherence extends Config((site, here, up) => {
++  case SubsystemBankedCoherenceKey => up(SubsystemBankedCoherenceKey, site).copy(
++    coherenceManager = CoherenceManagerWrapper.incoherentManager)
++})
++
 +class WumingTinyConfig extends Config(
 +  // BootROM geometry / reset vector / image name (`spec/Kaiwu §1.1`).
 +  new chipyard.config.WithBootROM(
@@ -144,6 +166,9 @@ index 0000000..f8cae23
 +  new chipyard.iobinders.WithWumingCeaseSuccess ++
 +  new chipyard.harness.WithTraceGenSuccess ++
 +  new WithDadaoTinyAddressMap ++
++  // m19-chipyard-006: no coherence L2 on Tiny (pass-through coherence root);
++  // the buses, the SRAM/hmon placement and the TSI path are unchanged.
++  new WithDadaoIncoherentCoherence ++
 +  // m12-003 / m20-chipyard-004: the `+loadmem=` loader takes a *window table*
 +  // (each window has its own fixed entry) plus the windows it must never
 +  // write.  Tiny has exactly one loadable window — its main SRAM, entry

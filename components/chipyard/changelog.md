@@ -234,6 +234,10 @@
 
 ## M19
 
+- **2026-12-01 `m19-chipyard-006`**
+  - 摘要：**Tiny 去掉一致性 L2**（用户 2026-11-28：Tiny 无外存/单核、不需要 cache）。chipyard `AbstractConfig` 无条件 `WithInclusiveCache`，原 Tiny 带 4 bank / `nWays=8` / 512 KiB 的 inclusive L2，综合占 **132 个 Block RAM tile**。新增 `WithDadaoIncoherentCoherence` fragment（`DadaoConfigs.scala`），把 `SubsystemBankedCoherenceKey.coherenceManager` 换成 `CoherenceManagerWrapper.incoherentManager`（`TLNameNode` 直通），**只混入 `WumingTinyConfig`**；总线拓扑、SRAM/hmon 的 `busWhere = MBUS` 与 TSI 路径不变，`WumingVastConfig` 的 coherence manager 不动。elaboration 地址图不再有 `cache-controller@2010000`（Tiny 的 `L2ControlAddress` 未映射），两段 `memory` 由 `RWXC` 变 `RWX`（核不缓存，行为不变）；口径记入 `components/chipyard/README.md`。验证：改前 RTL 钉 oracle，40 个 `tests/inst` 代表例 + 特殊 0 号探针签名流逐字节相同；`check_arith/fma/mul/fpcvt/div` 与各自周期检查 0 FAIL；周期 `cycles.json` 未改，但 `ldm.o`/`stm.o` 因 L2 往返消失各 −9 拍（27→18、28→19），其余 19 项逐值不变；注入「改回 L2」⇒ 地址图重现 `cache-controller@2010000`、synth Block RAM Tile 回到 ~200、资源断言红；「SRAM 挪到 SBUS」⇒ diplomacy 报 `mbus_xbar` 无 outward node（地址图红）+ MBUS 放置断言红；均 `cp`+md5+`touch` 还原重建后回绿。综合（Vivado 2025.1、`xc7k325tffg900-2`、`runtimeoptimized`）50/100 MHz 数字见任务书完成区。
+  - 执行者：engineer
+
 - **2026-11-27 `m19-chipyard-003`**
   - 摘要：**RTL 实现 `swym N`（12 位、1 + N 拍、原子）**（`spec/SimRISC-12 §2`、`m19-spec-001`）。`WumingDecoder`：`ha = 0x22` 的 `swym` 增加 `immu18[17:12] != 0 ⇒ ILLI`（`encode_sbz`），`N = immu18[11:0]`。`WumingCore`：新增第 17 个状态 `sSwym` 与 12 位 `swymN`/`swymLeft`；`swym 0` 仍在 `sExec` 一拍 `finish`，`swym N` 进 `sSwym` 数完 N 个额外拍后 `finish(ip+4)`（总 1 + N 拍）；`sSwym` 不采样 `gewu.io.intr`、不置 `intrAck`，`asyncTake` 仍只在 `sExec`/`sFreq` ⇒ 执行期间不取中断，pending 中断在完成后下一个指令边界才投递。trace 增 `n=` 字段与 `swym-done`（`done - start + 1` 即总拍数）。`docs/core-wuming-cycle-model.md` 与 `contracts/wuming-cycles.yaml` 由生成器重派生（`cycles: 1+N`、`dynamic: N`）。**验证**：Tiny `make verilog` + `make` rc=0、`%Error`=0；新载体 `tools/chipyard/swym/swym.S` + `check_swym.py` 在 `WumingTinyConfig` 上 N=0/1/4095 ⇒ 1/2/4096 拍，三个 `immu18[17:12] != 0` 编码 ⇒ `ILLI`（`cause_ip`/`cause_info` 与 ELF 符号/指令字逐条相等）；注入「计数器多一拍」「删高位 SBZ 判定」两路均真重建后红、`cp`+md5 还原重建回绿。
 
