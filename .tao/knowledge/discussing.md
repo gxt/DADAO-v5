@@ -154,11 +154,13 @@
 - **已定框架**：
   - 位置在主 SRAM（与 N44 的 TSI 只读写 SRAM 一致）；宽度 64 位；大端。
   - guest 用 8 B 对齐 store 写 `tohost`，host 轮询并写 `fromhost` 应答；8 B 写不得被 32 位 chunk 撕裂。
-- **已定（用户 2026-12-01，最新地址）**：
-  - **magic = `0x0100`、`tohost = 0x0110`、`fromhost = 0x0118`、参数块 = `0x0140` 起 8×64 位**
+- **已定（用户 2026-12-01，最新）**：
+  - **magic（= N44 的 `MAILBOX`，从 `0x20` 迁来）= `0x0100`**；`tohost = 0x0110`、`fromhost = 0x0118`、参数块 = `0x0140` 起 8×64 位；中间空洞全 0 保留；原 `0x20` 归保留
   - **Kaiwu-Tiny：以上都在主 SRAM**（`SRAM_BASE = 0xffff_ff00_0000`，绝对 `+0x100/+0x110/+0x118/+0x140`）
-  - **Kaiwu-Vast：以上在 hmon/smon/umon 的 SRAM 中**（具体基址与「哪一级用哪一块」待确认）
-  - 协议沿用 **fesvr 方式、大端**；**device 先实现 semihosting**，其它待定；完成/应答/退出参考 RISC-V 方式
+  - **Kaiwu-Vast：hmon/smon/umon 各一份**，基址分别为 `0x0fff_0000_0000` / `0x0bff_0000_0000` / `0x03ff_0000_0000`（偏移同上）
+  - 协议沿用 **fesvr 方式、大端**；**device = `0xff`**（先实现 semihosting，其它 device 待定）；参数块 8 字：word0 = semihosting 服务号（`SYS_*`），word1–7 = 参数
+  - 完成/应答/退出参考 RISC-V：guest 写 `tohost`，host 执行后清 `tohost` 并写 `fromhost`；退出走 `SYS_EXIT`/`SYS_EXIT_EXTENDED`
+  - 与现有 `EXIT_BLOCK`/`SIGNATURE` **并存**
   - 强调：不是 DDR/外部内存；与 N44 的「TSI 只读写 SRAM」一致
 - **仍待定（需用户裁）**：
   1. device/cmd 字段布局（沿用 fesvr 的高字节 device/cmd + 低 48 位 payload？）与端序（大端）
