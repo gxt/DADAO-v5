@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-testcases-043 | 2–3 h | run_arch 工具面（asm fail-closed + 单平台白名单） |
 | m20-testcases-044 | 3–5 h | S/U 故障处理程序不可取指（env 统一清源位） |
 | m20-linux-009 | 1–2 天 | mode-switch 首因（用户 IP 以 supv 运行） |
 | m20-linux-010 | 2–4 h | 内核 defconfig 缺 SYSVIPC/NET |
@@ -35,6 +34,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-043 | 2026-12-01 16:39 | 2–3 h | run_arch 工具面（asm fail-closed + 单平台白名单） |
 | m20-gem5-011 | 2026-12-01 15:44 | 1–2 天 | gem5 timing 系统性失败 + umon-011 承载 |
 | m20-linux-008 | 2026-12-01 14:58 | 2–4 天 | 内核 wedge 组（die 0x82 / 页故障风暴 / 0x100） |
 | m20-qemu-005 | 2026-12-01 14:58 | 3–4 h | semihosting SYS_WRITE 不落 chardev |
