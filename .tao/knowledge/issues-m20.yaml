@@ -1603,3 +1603,12 @@
     在 `+semiout=<file>`（cfx3 直连）时为 0；QEMU 自己 `SYS_OPEN(":tt")` 后的句柄走 `host_isatty`，
     管道/文件时也为 0。当前无用例触达（min_rom 的 `svc_istty` 先打开普通文件）。来源：
     m20-qemu-005 第 2 轮复核 finding F-b。
+- id: ISS-m20-320
+  scope:
+  - gem5
+  - arch
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】gem5 `arch-power-001` 签名槽 15（`cfx_power_ctrl` 写 0 面）期望 0x0 实测 0x3：用改动前 `platform.py`（md5 51e8b976…）原样复现，属既有红、非 m20-testcases-043 引入。落点：gem5 的 `cfx_power_ctrl`（cg8 rc1）写 0 被接受/不产生 CFXREG 的路径，按 m20-testcases-042 把探针迁到 cg6/cg7 后的读法复核。'

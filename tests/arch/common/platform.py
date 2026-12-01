@@ -26,9 +26,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path, PurePosixPath
 
 BACKENDS = ("qemu", "gem5", "chipyard")
@@ -111,19 +113,66 @@ def self_test_fail_closed() -> list:
     return problems
 
 
+def _case_runner(platform: str):
+    if platform == "qemu":
+        return _run_qemu
+    if platform == "gem5":
+        return _run_gem5
+    if platform == "chipyard":
+        return _run_chipyard
+    raise PlatformError("未知载体 %r（允许 %s）" % (platform, list(BACKENDS)))
+
+
+def _not_carried_result(platform: str, case, exc) -> dict:
+    """`kind=asm` 在 gem5/chipyard 未接线：该 case 记 GAP，不中止整平台。
+
+    `ISS-m20-153`：此前平台级 `PlatformError` 在首个 asm 处中止，35 个 driver
+    用例被连带漏跑。这里只把「asm 载体未接」降级为**该例**的 not-carried GAP
+    （`candidate divergence`：是否长期不适用由用户裁定，不写
+    `expected-divergences.yaml`）；其它 `PlatformError`（缺 RTL 承载/缺仿真器）
+    仍整平台 fail-closed。
+    """
+    return {
+        "case": case["id"],
+        "platform": platform,
+        "kind": case.get("kind", "asm"),
+        "carrier": "platform: %s" % platform,
+        "command": [],
+        "rc": None,
+        "log": "",
+        "signature": "",
+        "signature_count": None,
+        "signature_applicable": False,
+        "verdict": "GAP",
+        "not_carried": True,
+        "reason": "平台未接线（候选 divergence，待用户认可）: %s" % exc,
+    }
+
+
 def run(platform: str, cases, ctx):
-    """跑一个平台的全部 case；返回结果列表。未实现后端抛 `PlatformError`。"""
+    """跑一个平台的全部 case；返回结果列表。未实现后端抛 `PlatformError`。
+
+    **逐 case 隔离**（`ISS-m20-153`）：`kind=asm` 在 gem5/chipyard 未接线时只把
+    该例记 `GAP`（`not_carried`），继续跑其余用例；不得整平台中止。整平台级
+    前置（gem5 shim/二进制）仍在循环前检查，缺失即 fail-closed。
+    """
     ensure_implemented(platform)
     if not cases:
         return []
-    if platform == "qemu":
-        return [_run_qemu(case, ctx) for case in cases]
     if platform == "gem5":
         _ensure_gem5_ready(ctx)
-        return [_run_gem5(case, ctx) for case in cases]
-    if platform == "chipyard":
-        return [_run_chipyard(case, ctx) for case in cases]
-    raise PlatformError("未知载体 %r" % platform)
+    runner = _case_runner(platform)
+    results = []
+    for case in cases:
+        try:
+            results.append(runner(case, ctx))
+        except PlatformError as exc:
+            if platform in ("gem5", "chipyard") and \
+                    case.get("kind", "asm") == "asm":
+                results.append(_not_carried_result(platform, case, exc))
+            else:
+                raise
+    return results
 
 
 def _ensure_gem5_ready(ctx) -> None:
@@ -312,6 +361,72 @@ def _finish(case, ctx, case_dir, cmd, signature, note,
                     extra_env=extra_env, signature_note=signature_note)
 
 
+def _driver_slots(case_dir, not_before=None):
+    """读 driver 承载的 `run_*.json`：返回 `(raw signature_slots, problems)`。
+
+    RTL 承载在 **normalized** `signature.bin` 之外还把 raw 逐槽与 failures 写进
+    `driver/run_<id>_<mode>.json`（即使 rc != 0 也写），平台判分层据此在 raw
+    域套用 `expected-divergences.yaml` 的登记值（`ISS-m20-155`）。
+
+    **只认本次调用的产物**：`not_before` 是 `Popen` 前的 `time.time()`，旧一轮
+    残留的 `run_*.json` 不得参与判分（否则超时被杀也会被旧记录改判 PASS，
+    复核 F1）。缺件/格式不符/无本次产物 ⇒ `(None, [])`，由调用方按原
+    路径判红（不静默当成已命中）。
+    """
+    driver_dir = Path(case_dir) / "driver"
+    files = sorted(driver_dir.glob("run_*.json")) if driver_dir.is_dir() else []
+    if not_before is not None:
+        fresh = []
+        for path in files:
+            try:
+                if path.stat().st_mtime >= not_before:
+                    fresh.append(path)
+            except OSError:
+                continue
+        files = fresh
+    if len(files) != 1:
+        return None, []
+    try:
+        data = json.loads(files[0].read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, []
+    raw = data.get("signature_slots")
+    return (raw if isinstance(raw, list) else None,
+            [str(p) for p in (data.get("problems") or [])])
+
+
+def _registered_slots_check(raw, problems, exceptions, rc):
+    """登记差异按登记值判：返回 `(ok, hit, fail_lines)`。
+
+    * 每个登记槽的 raw 值必须等于登记值；不等 ⇒ fail（差异已变，需删登记）。
+    * `rc != 0` 时载体的 failures 必须**全部**落在已命中的登记槽上；出现任一条
+      未登记/非槽 failure ⇒ `ok=False`（未登记差异不得被白名单放过）。
+    """
+    hit = {}
+    fail = []
+    for idx, (div_id, declared) in sorted(exceptions.items()):
+        act = raw[idx] if idx < len(raw) else None
+        if act is None:
+            fail.append("槽 %d 未写（登记差异 %s）" % (idx, div_id))
+        elif act != declared:
+            fail.append(
+                "槽 %d 实测 %#x ≠ 登记差异 %s 的值 %#x"
+                "（差异已变：或已修好，需更新/删除登记）"
+                % (idx, act, div_id, declared))
+        else:
+            hit[idx] = {"id": div_id, "value": act}
+    ok = not fail
+    if rc != 0:
+        if not problems:
+            # 载体判红却没有任何 failure 记录 ⇒ 不可能是「已登记差异」。
+            ok = False
+        for problem in problems:
+            m = re.match(r"slot (\d+) ", problem)
+            if not m or int(m.group(1)) not in hit:
+                ok = False
+    return ok, hit, fail
+
+
 def _collect(case, ctx, case_dir, cmd, signature, note,
              signature_count=None, platform="qemu", extra_env=None,
              signature_note=None) -> dict:
@@ -324,6 +439,7 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
     # whole group; a bare subprocess.run() timeout used to leave the chipyard
     # binary alive after the gate moved on (m20-infra-018 measurement leaked
     # power-001/002 for 40+ minutes).
+    t0 = time.time()   # 本次调用的起点；承载 `run_*.json` 必须晚于它（复核 F1）
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT,
                             stdin=subprocess.DEVNULL, env=env,
@@ -404,7 +520,43 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
             # 预期槽数只来自期望文件（不从实测字节数反推）。
             result["signature_count"] = len(want)
             result["signature_applicable"] = True
-            if rc == 0:
+            exceptions = {}
+            wl_failed = False
+            if platform == "chipyard":
+                try:
+                    exceptions = arch_sig.load_divergence_slots(
+                        Path(ctx.arch_root) / "expected-divergences.yaml",
+                        case["id"], platform)
+                except ValueError as exc:
+                    result["verdict"] = "FAIL"
+                    result["reason"] = "差异登记: %s" % exc
+                    wl_failed = True
+            raw, raw_problems = ((None, []) if platform != "chipyard"
+                                 else _driver_slots(case_dir, t0))
+            normalized = bool(want) and all(v == 1 for v in want)
+            if exceptions and raw is not None:
+                ok, hit, fail = _registered_slots_check(
+                    raw, raw_problems, exceptions, rc)
+                if hit:
+                    print("  白名单命中 %-22s %s（raw 层按登记值判）"
+                          % (case["id"], ", ".join(
+                              "%s@槽%d" % (v["id"], i)
+                              for i, v in sorted(hit.items()))))
+                if fail:
+                    result["verdict"] = "FAIL"
+                    result["reason"] = "签名流: " + "; ".join(fail)
+                    wl_failed = True
+                elif rc == 1 and ok:
+                    # 载体**自判**红（rc=1）且失败全部是已登记的 raw 差异：
+                    # 该 case 按登记值改判 PASS，并写归一化签名流供多平台逐槽
+                    # 比较。rc=-2（超时被杀）/rc=2（setup）等一律不改判
+                    # （复核 F1：非槽失败必须红）。
+                    result.update(verdict="PASS", reason="",
+                                  signature_actual=raw,
+                                  diverged_slots=hit)
+                    signature.write_bytes(b"".join(
+                        (1).to_bytes(8, "big") for _ in want))
+            if rc == 0 and not wl_failed:
                 try:
                     # 驱动 rc=0 却没产出签名流文件：显式判红，不靠未捕获异常。
                     if not signature.is_file():
@@ -416,21 +568,14 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
                     result["verdict"] = "FAIL"
                     result["reason"] = "签名流: %s" % exc
                 else:
-                    try:
-                        exceptions = {}
-                        if platform == "chipyard":
-                            exceptions = arch_sig.load_divergence_slots(
-                                Path(ctx.arch_root)
-                                / "expected-divergences.yaml",
-                                case["id"], platform)
-                    except ValueError as exc:
-                        result["verdict"] = "FAIL"
-                        result["reason"] = "差异登记: %s" % exc
-                        exceptions = {}
                     problems = []
                     diverged = {}
+                    # 归一化签名（每槽 1 = 该槽已过**本平台** oracle，
+                    # 见 hart/check_hart_rtl.py）：登记差异已在 raw 域按登记
+                    # 值判过，这里只要求归一化槽 == 期望（1）；不能再拿 raw
+                    # 登记值（如 DIV-17 的 0x3f）去比归一化流，否则误报。
                     for idx, (g, w) in enumerate(zip(got, want)):
-                        if idx in exceptions:
+                        if idx in exceptions and not normalized:
                             div_id, declared = exceptions[idx]
                             if g is None:
                                 problems.append("槽 %d 未写（登记差异 %s）"
@@ -449,6 +594,11 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
                         elif g != w:
                             problems.append("槽 %d 期望 0x%016x 实际 0x%016x"
                                             % (idx, w, g))
+                        elif idx in exceptions:
+                            div_id, declared = exceptions[idx]
+                            diverged[idx] = {"id": div_id, "value": g,
+                                             "spec": w, "declared_raw": declared,
+                                             "normalized": True}
                     if problems:
                         result["verdict"] = "FAIL"
                         result["reason"] = "签名流: " + "; ".join(problems)
@@ -456,6 +606,12 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
                         result["signature_actual"] = got
                         if diverged:
                             result["diverged_slots"] = diverged
+            if exceptions and result["verdict"] != "PASS" and not wl_failed \
+                    and rc != 0:
+                print("  白名单未命中 %-22s 登记 %s 未覆盖载体失败"
+                      % (case["id"], ", ".join(
+                          "%s@槽%d" % (v[0], i)
+                          for i, v in sorted(exceptions.items()))))
     (case_dir / "run.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result

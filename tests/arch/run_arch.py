@@ -561,6 +561,33 @@ def run(args) -> int:
             # 反推（`st_size // 8` 会把截断流算成合法槽数，`ISS-m20-005` D 类）。
             nslots = res.get("signature_count")
             applicable = bool(res.get("signature_applicable"))
+            # 单平台也读取并套用 slots 白名单（与多平台同口径，
+            # `ISS-m20-155`）：只对已登记 (id, slot, platform) 生效；未登记
+            # 差异仍由后端/oracle 判红，不因本分支被放过。
+            registered = {}
+            hits = res.get("diverged_slots") or {}
+            if only == "chipyard":
+                try:
+                    registered = arch_sig.load_divergence_slots(
+                        div_path, case_id, only)
+                except ValueError as exc:
+                    print("  FAIL  白名单 %s: %s" % (case_id, exc))
+                    failures.append("白名单 %s: %s" % (case_id, exc))
+                if registered:
+                    if hits:
+                        print("  WL    %-22s 单平台 %s 白名单命中：%s"
+                              % (case_id, only,
+                                 ", ".join("%s@槽%d" % (v.get("id"), i)
+                                           for i, v in sorted(hits.items()))))
+                    else:
+                        print("  WL    %-22s 单平台 %s 白名单未命中："
+                              "登记 %d 槽未观测到"
+                              % (case_id, only, len(registered)))
+            if hits and not registered:
+                msg = ("白名单 %s: 观测到登记命中但清单无该 (case, slot) 条目"
+                       % case_id)
+                print("  FAIL  %s" % msg)
+                failures.append(msg)
             cross[case_id] = {
                 "platforms": [only], "single_platform": True,
                 "verdict": res["verdict"], "signature_slots": nslots,
@@ -568,11 +595,16 @@ def run(args) -> int:
                                            else "n/a"),
                 "signature_applicable": applicable,
                 "gap": res["verdict"] == "GAP",
+                "not_carried": bool(res.get("not_carried")),
                 "ok": res["verdict"] in ("PASS", "GAP"),
             }
             if res["verdict"] == "GAP":
-                print("  GAP   %-22s 单平台 %s：登记缺口（%s）"
-                      % (case_id, only, res.get("reason", "")))
+                if res.get("not_carried"):
+                    print("  GAP   %-22s 单平台 %s：%s"
+                          % (case_id, only, res.get("reason", "")))
+                else:
+                    print("  GAP   %-22s 单平台 %s：登记缺口（%s）"
+                          % (case_id, only, res.get("reason", "")))
             elif applicable:
                 print("  %-4s  %-22s 单平台 %s：仅对照 expected（%d 槽）"
                       % (res["verdict"], case_id, only, nslots))
@@ -609,10 +641,12 @@ def run(args) -> int:
                 ref_ok = True
             entry = {"platforms": sorted(per), "gap": True,
                      "gap_platforms": gaps, "ref_ok": ref_ok,
+                     "not_carried": all(per[name].get("not_carried")
+                                        for name in gaps),
                      "gap_reasons": {name: per[name].get("reason", "")
                                      for name in gaps}}
             cross[case_id] = entry
-            print("  GAP   %-22s %s（不参与 chipyard 签名比较；其余平台 %s）"
+            print("  GAP   %-22s %s（GAP 平台不参与签名比较；其余平台 %s）"
                   % (case_id, ", ".join(gaps),
                      "一致" if ref_ok else "**不一致**"))
             if not ref_ok:
@@ -665,13 +699,17 @@ def run(args) -> int:
                     [slot_errors.get(name, "签名流解析失败")]
                 if problems:
                     sig_ok = False
+            # 归一化签名（每槽 1 = 该槽已过本平台 oracle）：登记差异已在 raw
+            # 域按值判过，这里要求归一化槽 == 期望（1），不再拿 raw 登记值比。
+            normalized = bool(want) and all(v == 1 for v in want)
             if "chipyard" in per:
                 got = slots.get("chipyard")
                 if not isinstance(got, list):
                     sig_ok = False
                 else:
                     for idx, (g, w) in enumerate(zip(got, want)):
-                        if idx in exceptions.get("chipyard", {}):
+                        registered = idx in exceptions.get("chipyard", {})
+                        if registered and not normalized:
                             div_id, declared = exceptions["chipyard"][idx]
                             if g != declared:
                                 sig_ok = False
@@ -680,6 +718,12 @@ def run(args) -> int:
                                                  "spec": w}
                         elif g != w:
                             sig_ok = False
+                        elif registered:
+                            div_id, declared = exceptions["chipyard"][idx]
+                            diverged[idx] = {"id": div_id, "value": g,
+                                             "spec": w,
+                                             "declared_raw": declared,
+                                             "normalized": True}
         entry = {
             "platforms": sorted(per),
             "verdict_equal": len(verdicts) == 1,
@@ -733,9 +777,12 @@ def run(args) -> int:
         print("run_arch: FAIL（%d 项；见 %s）" % (len(failures), summary))
         return 1
     gap_n = sum(1 for e in cross.values() if e.get("gap"))
+    not_carried_n = sum(1 for e in cross.values()
+                        if e.get("gap") and e.get("not_carried"))
     if gap_n:
-        print("run_arch: PASS（%d case × %d 平台；%d 条 RTL 登记缺口记为 GAP；"
-              "见 %s）" % (len(cases), len(platforms), gap_n, summary))
+        print("run_arch: PASS（%d case × %d 平台；%d 条 GAP（其中 %d 条为平台"
+              "未接线 not-carried）；见 %s）"
+              % (len(cases), len(platforms), gap_n, not_carried_n, summary))
     else:
         print("run_arch: PASS（%d case × %d 平台；见 %s）"
               % (len(cases), len(platforms), summary))
