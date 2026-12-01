@@ -320,6 +320,22 @@
 - **踩坑**：`zzx` 上只有装好的树、**没有安装包**；那里的许可放在 `/root/.Xilinx/*.lic`（默认搜索位置）且 `/root/.flexlmrc` 记着目录 ⇒ 原机不设变量也能综合，照搬到新机却不成立（见上条）。
 - 用途：M19（Genesys2 shell + Vivado 流程）综合优先用 `server207`/`server208`，`zzx-NF5280` 保留为源副本。
 
+### 11.8 节点 JDK 与 chipyard 自建（`m20-infra-016`，2026-12-01）
+
+- **口径（用户 2026-12-01 裁定 `ISS-429` A+B 都要）**：**优先 A** —— 同步主控机已验证的 chipyard 仿真器/运行库（`tools/infra/sync_node_artifacts.sh`，逐件 md5 判据）；**只有 A 不可用**（要改 RTL、调试迭代、主控机产物与固件不符）时才走 **B 自建**。节点仍不做仓库修改（§10.1）。
+- **A 的同步清单**：`sims/verilator/simulator-chipyard.harness-{WumingTinyConfig,WumingVastConfig}`、`generated-src/chipyard.harness.TestHarness.<Config>/gen-collateral/{TLROM.sv,SparseTLROM.sv}`、`.dadao/tests/bootrom/{tiny/bootrom_tiny.bin,step5/bootrom_vast.bin}`、运行库 `libriscv.so`/`libdramsim.so`/`libatomic.so.1*`（`ISS-m20-140`）。节点 chipyard env 根可能是**树内** `.conda-env`（ics150–180/207/208/zzx 现状）或 `<repo>/.work/conda/<env>`（主控机，`<env>` = `chipyard`），脚本逐节点探测后落到该节点实际用的根。
+- **TLROM 守卫（`ISS-429`）**：`tests/ee-tiny/run_inst_tiny.py` 与 `tests/ee-tiny` 的 chipyard 驱动的共用入口 `chipyard_engine.evaluate()` 在开跑前解析 `gen-collateral` 内嵌镜像，**按 ROM 有效窗口**（`assign auto_in_d_bits_data` 的地址上下界；无上界 = 全长，如 Tiny）与 canonical `bootrom_*.bin` 比；窗口内不等即 rc=2 / 判 `FAIL` 并打印两侧窗口内 md5 与路径，仅窗口外不等（`SparseTLROM` 的稀疏填充，硬件不读）通过但打印差字节数。固件变更后必须重建仿真器（`rm -rf generated-src/<cfg> .classpath_cache/chipyard.jar` → `make verilog` → `make`）或重跑 A 同步。`chipyard_engine.run()` 保持原始观测，不自动守卫（Vast 的 RTL 探针走它）。
+- **JDK**：7 台均可用（`java -version` / `javac -version` 同为 **17.0.21.1**）。`ics150`–`ics180` 与 `server207`/`server208` 用 apt 装 `openjdk-17-jdk-headless`（ics 走内网镜像，207/208 走官方源；`dpkg -s` = `install ok installed`）；`zzx-NF5280` 原已装（`/usr/bin/java → /usr/lib/jvm/java-17-openjdk-amd64`），未重装。
+- **构建必须用 chipyard conda env 的 JDK/sbt，不是系统 JDK**：`sbt 1.8.2` 在 JDK 21 下报 `bad constant pool index`（§11 既有口径）；env 自带 `openjdk 20.0.2` + `sbt`，系统 17 只提供通用 `java/javac` 能力。
+- **B 自建流程**（节点单写者，**不碰共享树**）：
+  1. `tools/infra/private_source.sh chipyard <task-id>` 建出 `<repo>/.work/private/<task>/source/chipyard`（从 `.cache/chipyard.git` 的 base + manifest 补丁集）。
+  2. **把共享树的 `.sbt`（含 `boot/scala-*`、`sbt.boot.lock`）整份拷进私有树**：私有树是新目录，sbt 启动器要的 boot 目录不在，会去 maven 解析（无外网节点就此挂起）；`.ivy2` 近空即可，依赖走 `~/.cache/coursier`。
+  3. `export PATH=<共享树>/.conda-env/bin:$PATH; export RISCV=<共享树>/.conda-env/riscv-tools`，然后 `make -C sims/verilator verilog CONFIG=WumingTinyConfig -j32` + `make -C sims/verilator CONFIG=WumingTinyConfig -j32`（`JOBS=32`）。
+  4. 自建产物先用 TLROM 守卫核内嵌固件，再与主控机预构建做**行为**等价（同一 ELF 比 `+semiout` 字节 + 退出码；`ISS-453`：md5 只作记录）。
+- **坑（2026-12-01 实测）**：私有树的 `generators/testchipip` gitlink 与主控机差一版 —— 本机 `.cache/submodules/generators__testchipip.git` 没有补丁集记录的 `ca4f585`，`private_source.sh` 只能 checkout 到 `b7b2b72` ⇒ 构建前把主控机 checkout 该子模块 `rsync` 进私有树（构建读文件、不看 git），否则 RTL 不等价。
+- **耗时（ics150，40 核，私有树从零，2026-12-01 实测）**：`sbt assembly`（Scala 编译 chipyard.jar）**143 s** + elab（`make verilog`，含 firtool）**45 s** + Verilator（`make`，`-j32`）**35 s** ⇒ 合计约 **3.7 min**；构建机改用 `JOBS=32`、>30 min 的场景一律 `setsid nohup` 后台 + PID/日志（§2）。
+- **必须离线解析**：无外网节点首次 `sbt` 会卡在 maven 的 `SYN-SENT`（`repo1.maven.org:443`，实测 >15 min 零进展、CPU 近似空闲）；导出 `COURSIER_MODE=offline`（并带 `-Dsbt.offline=true`）后同一命令 **143 s 成功**。前提是 `~/.cache/coursier` / `~/.sbt` 与主控机一致（从主控机 `rsync` 一次即可）。
+
 ## 12. 主控机 `/tmp`（待切回磁盘，用户自理）
 
 - 现状：主控机 `/tmp` 由 `/etc/fstab` 配成 16G tmpfs；节点 `/tmp` 已在 ext4 磁盘上（无需改）。

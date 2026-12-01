@@ -40,7 +40,9 @@
 （`m15-testcases-006`；册目录内不再有 `.lds`），`--lds` 只用于覆盖它。
 `--vectors` 可重复（单/多目录），与 `--books-root` 可叠加。
 
-退出码：0 = 全部一致；1 = 有失败；2 = setup 错（缺工具/缺 BootROM/0 载体）。
+退出码：0 = 全部一致；1 = 有失败；2 = setup 错（缺工具/缺 BootROM/0 载体/
+chipyard 仿真器内嵌 BootROM 与 canonical 固件不符，见 `ISS-429` 与
+`tools/testcases/lib/bootrom_guard.py`）。
 """
 from __future__ import annotations
 
@@ -61,6 +63,7 @@ _REPO = _HERE.parents[2]
 sys.path.insert(0, str(_REPO / "tools" / "infra"))
 sys.path.insert(0, str(_REPO / "tools" / "testcases" / "lib"))
 sys.path.insert(0, str(_REPO / "tests" / "shared"))
+import bootrom_guard  # noqa: E402
 import paths  # noqa: E402
 import signature  # noqa: E402
 import writer_guard  # noqa: E402
@@ -429,6 +432,20 @@ def main() -> int:
             print("run_asm_suite: ERROR: %s 不存在: %s" % (what, path),
                   file=sys.stderr)
             return 2
+
+    # ISS-429：chipyard 仿真器把 BootROM 编进 `gen-collateral/TLROM.sv`，
+    # 固件变更后不重跑 elab/Verilator 就会**内嵌旧固件**，三平台跑批因此假红。
+    # 开跑前先断言「内嵌镜像 md5 == canonical 固件 md5」；不等即 rc=2 并打印
+    # 两侧 md5 与路径（fail-closed，不静默继续）。
+    if "chipyard" in plats and not args.scan_only:
+        rep = bootrom_guard.verify(
+            chipyard, Path(args.bootrom) if args.bootrom else None)
+        if not rep["ok"]:
+            print("run_asm_suite: ERROR: %s" % rep["message"], file=sys.stderr)
+            return 2
+        print("run_asm_suite: bootrom guard OK（%s 窗口 [0, %#x) 内 md5 %s == %s）%s"
+              % (rep["config"], rep["window_bytes"], rep["md5_embedded"],
+                 rep["bootrom"], ("；" + rep["note"]) if rep["note"] else ""))
 
     # ISS-373: refusing on an active writer and the start/finish md5 of every
     # binary used must happen before the first image is built/run.  **只登记

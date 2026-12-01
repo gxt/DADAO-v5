@@ -5,9 +5,16 @@
 # 本脚本只同步**必要的二进制/工具链**，并用 md5 逐件校验，使各节点与主控机一致。
 #
 # 同步对象（可重建，节点侧只读用）：
-#   .work/source/chipyard/sims/verilator/simulator-chipyard.harness-WumingTinyConfig
+#   .work/source/chipyard/sims/verilator/simulator-chipyard.harness-{WumingTinyConfig,WumingVastConfig}
+#   .work/source/chipyard/sims/verilator/generated-src/chipyard.harness.TestHarness.<Config>/
+#       gen-collateral/{TLROM.sv,SparseTLROM.sv}          （TLROM 守卫的判据源，ISS-429）
+#   .dadao/tests/bootrom/{tiny/bootrom_tiny.bin,step5/bootrom_vast.bin}
+#                                                           （同上：canonical 固件）
 #   .work/build/qemu/qemu-system-dadao
 #   .work/source/gem5/build/DADAO/gem5.opt
+#   chipyard 运行库（ISS-m20-140）：libriscv.so / libdramsim.so / libatomic.so.1*
+#     主控机在 .work/conda/chipyard/{riscv-tools/lib,lib}；节点可能在树内
+#     .conda-env/…（§11.6）⇒ 逐节点探测后落到该节点实际用的那个根。
 #   .dadao/cross-toolchain/{bin,lib}            （默认同步；TOOLCHAIN=0 可跳过）
 #
 # 用法:
@@ -32,9 +39,18 @@ if [ -z "$HOSTS" ]; then
     exit 2
 fi
 
+CY=".work/source/chipyard"
+# 同路径文件（主控机与节点用同一相对路径）
 FILES=(
-  ".work/source/chipyard/sims/verilator/simulator-chipyard.harness-WumingTinyConfig"
-  ".work/source/chipyard/sims/verilator/simulator-chipyard.harness-WumingVastConfig"
+  "$CY/sims/verilator/simulator-chipyard.harness-WumingTinyConfig"
+  "$CY/sims/verilator/simulator-chipyard.harness-WumingVastConfig"
+  "$CY/sims/verilator/generated-src/chipyard.harness.TestHarness.WumingTinyConfig/gen-collateral/TLROM.sv"
+  "$CY/sims/verilator/generated-src/chipyard.harness.TestHarness.WumingVastConfig/gen-collateral/SparseTLROM.sv"
+  ".dadao/tests/bootrom/tiny/bootrom_tiny.bin"
+  ".dadao/tests/bootrom/step5/bootrom_vast.bin"
+  ".dadao/tests/bootrom/step5/bootrom_step5.bin"
+  ".dadao/tests/bootrom/step5/bootrom_step5_inst.bin"
+  ".dadao/tests/bootrom/step5/power.bin"
   ".work/build/qemu/qemu-system-dadao"
   ".work/source/gem5/build/DADAO/gem5.opt"
   # BootROM 是**生成物**且 `.dadao/` 被 gitignore：仓库同步带不过去，
@@ -45,8 +61,29 @@ FILES=(
   ".dadao/tests/bootrom/step5/bootrom_vast.bin"
   ".dadao/tests/bootrom/step5/power.bin"
 )
+# chipyard 运行库（相对 env 根）：节点 env 根逐节点探测
+LIBS=(
+  "riscv-tools/lib/libriscv.so"
+  "riscv-tools/lib/libdramsim.so"
+  "lib/libatomic.so.1.2.0"   # 目标文件先于符号链接（md5sum 跟随链接）
+  "lib/libatomic.so.1"
+)
+# 主控机的 env 根（2026-11-28 起迁到 .work/conda/<env>；旧布局兜底）
+LOCAL_ENV=".work/conda/chipyard"
+[ -d "$LOCAL_ENV/riscv-tools/lib" ] || LOCAL_ENV="$CY/.conda-env"
 DIRS=()
 [ "$TOOLCHAIN" = "1" ] && DIRS=(".dadao/cross-toolchain/bin" ".dadao/cross-toolchain/lib")
+
+# 组装 "src|dst"（dst = 节点相对路径）；env_rel 由逐节点探测给出
+entries_for() {  # $1 = 节点 env 根
+    local env_rel="$1" f
+    for f in "${FILES[@]}"; do printf '%s|%s\n' "$f" "$f"; done
+    for f in "${LIBS[@]}"; do
+        printf '%s|%s\n' "$LOCAL_ENV/$f" "$env_rel/$f"
+    done
+}
+
+md5_local() { md5sum "$1" 2>/dev/null | cut -d' ' -f1 || true; }
 
 fail=0
 IFS=',' read -ra ARR <<< "$HOSTS"
@@ -55,19 +92,32 @@ for host in "${ARR[@]}"; do
     if ! ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" true 2>/dev/null; then
         echo "  ssh FAIL"; fail=1; continue
     fi
-    ssh -o BatchMode=yes "$host" "mkdir -p '$REMOTE_REPO/.work/source/gem5/build/DADAO' '$REMOTE_REPO/.work/build/qemu' '$REMOTE_REPO/.work/source/chipyard/sims/verilator'" </dev/null
-    for f in "${FILES[@]}"; do
-        src_md5=$(md5sum "$f" 2>/dev/null | cut -d' ' -f1 || true)
+    # 节点 chipyard env 根：优先 .work/conda/chipyard，否则树内 .conda-env
+    env_rel=$(ssh -o BatchMode=yes "$host" \
+        "if [ -d '$REMOTE_REPO/.work/conda/chipyard/riscv-tools/lib' ]; then echo .work/conda/chipyard; else echo $CY/.conda-env; fi" </dev/null) || env_rel=""
+    if [ -z "$env_rel" ]; then echo "  env probe FAIL"; fail=1; continue; fi
+    echo "  chipyard env: $env_rel"
+    mapfile -t ENTRIES < <(entries_for "$env_rel")
+    # 只建真正要写的目录（逐件 rsync 不会自建父目录）
+    dirs=()
+    for e in "${ENTRIES[@]}"; do
+        d="${e#*|}"; d="${d%/*}"
+        case " ${dirs[*]-} " in *" $d "*) ;; *) dirs+=("$d");; esac
+    done
+    ssh -o BatchMode=yes "$host" "mkdir -p $(printf "'$REMOTE_REPO/%s' " "${dirs[@]}")" </dev/null
+    for e in "${ENTRIES[@]}"; do
+        f="${e%%|*}"; dst="${e#*|}"
+        src_md5=$(md5_local "$f")
         if [ -z "$src_md5" ]; then echo "  skip (missing): $f"; continue; fi
-        dst_md5=$(ssh -o BatchMode=yes "$host" "md5sum '$REMOTE_REPO/$f' 2>/dev/null | cut -d' ' -f1" || true)
+        dst_md5=$(ssh -o BatchMode=yes "$host" "md5sum '$REMOTE_REPO/$dst' 2>/dev/null | cut -d' ' -f1" || true)
         if [ "$src_md5" = "$dst_md5" ]; then
-            echo "  same: $f"
+            echo "  same: $dst"
             continue
         fi
-        if [ "$DRY" = "1" ]; then echo "  [dry-run] rsync $f -> $host:$REMOTE_REPO/${f%/*}/"; continue; fi
-        if rsync -a "$f" "$host:$REMOTE_REPO/${f%/*}/" >/dev/null 2>&1; then
-            after=$(ssh -o BatchMode=yes "$host" "md5sum '$REMOTE_REPO/$f' | cut -d' ' -f1")
-            if [ "$after" = "$src_md5" ]; then echo "  synced+md5 OK: $f"; else echo "  md5 MISMATCH: $f"; fail=1; fi
+        if [ "$DRY" = "1" ]; then echo "  [dry-run] rsync $f -> $host:$REMOTE_REPO/${dst%/*}/"; continue; fi
+        if rsync -a "$f" "$host:$REMOTE_REPO/${dst%/*}/" >/dev/null 2>&1; then
+            after=$(ssh -o BatchMode=yes "$host" "md5sum '$REMOTE_REPO/$dst' | cut -d' ' -f1")
+            if [ "$after" = "$src_md5" ]; then echo "  synced+md5 OK: $dst"; else echo "  md5 MISMATCH: $dst"; fail=1; fi
         else
             echo "  rsync FAIL: $f"; fail=1
         fi
@@ -86,10 +136,10 @@ for host in "${ARR[@]}"; do
     # 逐件最终校验
     if [ "$DRY" != "1" ]; then
         ok=1
-        for f in "${FILES[@]}"; do
-            a=$(md5sum "$f" 2>/dev/null | cut -d' ' -f1 || true)
-            b=$(ssh -o BatchMode=yes "$host" "md5sum '$REMOTE_REPO/$f' 2>/dev/null | cut -d' ' -f1" || true)
-            [ -n "$a" ] && [ "$a" != "$b" ] && { echo "  verify FAIL: $f"; ok=0; }
+        for e in "${ENTRIES[@]}"; do
+            f="${e%%|*}"; dst="${e#*|}"
+            a=$(md5_local "$f"); b=$(ssh -o BatchMode=yes "$host" "md5sum '$REMOTE_REPO/$dst' 2>/dev/null | cut -d' ' -f1" || true)
+            [ -n "$a" ] && [ "$a" != "$b" ] && { echo "  verify FAIL: $dst"; ok=0; }
         done
         [ "$ok" = "1" ] && echo "  verify: OK" || fail=1
     fi

@@ -1390,3 +1390,21 @@
     先试 `SYS_WRITE` 再回落 `SYS_WRITEC`，签名 dump 同形）。对照：同一 reserved 探针去掉逐字节回落后，QEMU Vast console
     0 B、gem5 0 B、chipyard RTL 18 B（`RESERVED OK n=48`）。落点：核对 qemu/gem5 的 semihosting
     `SYS_WRITE` 实现（句柄 1 应写 stdout/chardev）或判定为平台行为差异并在探针保留回落；`m20-integ-010` 记录。
+- id: ISS-m20-200
+  scope:
+  - chipyard
+  - infra
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】chipyard Vast 仿真器内嵌 ROM 与 canonical bootrom_vast.bin 在有效窗口 [0,0xE048) 内差 80 B（hmon/smon ELF 元数据；两 ELF 的 PT_LOAD 段逐字节相同 ⇒ 行为等价、字节不等）；窗口外 7105 B 是 firtool 稀疏填充、硬件不读、重建不消失。处置：窗口内漂移才需回灌 hex 到 components/chipyard/patches/** 并重建两个 sim；窗口外不处理（m20-infra-016 的 TLROM 守卫已按 ROM 有效窗口比较，窗口外只打统计）。
+- id: ISS-m20-201
+  scope:
+  - infra
+  - chipyard
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】节点 .cache/submodules/generators__testchipip.git 缺补丁集记录的 ca4f585（主控镜像也缺），private_source.sh 只能 checkout 旧提交 ⇒ 私有树 tree 差该 1 个 gitlink（其余 632 项相同）；本轮用主控机 checkout 补齐后构建。落点：sync_cache.py 把该子模块镜像补到 ca4f585。

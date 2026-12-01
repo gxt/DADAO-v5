@@ -47,6 +47,15 @@ Fail-closed rules (anti-false-green)
    **BLOCKED** (platform-side stop), never the case's own verdict.
 4. A semihosting service the harness does not implement is **BLOCKED** with the
    service number, never a silent ``0``.
+5. The BootROM the harness **embeds** must equal the canonical firmware image
+   over the ROM's **effective window** (``ISS-429``): ``evaluate()`` asks
+   ``bootrom_guard`` and reports **FAIL** with both md5s/window/paths when the
+   simulator was elaborated before the firmware changed (a stale simulator
+   compares an old bootrom against the QEMU/gem5 legs' new one and yields false
+   reds).  Bytes **outside** the window are sparse-ROM fill the hardware never
+   returns; they are ignored but their count is printed once.  ``run()`` stays a
+   raw observation; callers that want the guard call
+   ``bootrom_guard.verify()`` themselves.
 
 Nothing here decides a case's expected value -- that stays with the corpus.
 """
@@ -57,7 +66,16 @@ import hashlib
 import os
 import re
 import subprocess
+import sys
 import time
+
+_LIB_DIR = os.path.dirname(os.path.abspath(__file__))
+if _LIB_DIR not in sys.path:
+    sys.path.insert(0, _LIB_DIR)
+import bootrom_guard  # noqa: E402  (同目录；ISS-429 内嵌 BootROM 守卫)
+
+# 「仅窗口外不同（稀疏填充，忽略）」的统计只打一次，避免每个用例刷屏。
+_BOOTROM_NOTES = set()
 
 # The module's own repo root (the harness libs are resolved relative to it, so a
 # node run does not depend on the caller's cwd).
@@ -235,7 +253,7 @@ def run(elf, outdir, *, sim, timeout, max_cycles=DEFAULT_MAX_CYCLES,
 
 def evaluate(elf, outdir, *, sim, timeout, sim_md5=None,
              max_cycles=DEFAULT_MAX_CYCLES, cmdline=None, env_extra=None,
-             cwd=None, verbose=False):
+             cwd=None, verbose=False, bootrom=None):
     """Run and normalise the outcome.
 
     Returned dict:
@@ -250,15 +268,34 @@ def evaluate(elf, outdir, *, sim, timeout, sim_md5=None,
     * ``gap`` ``(kind, evidence)`` for a BLOCKED case;
     * ``semiout`` the guest console bytes (markers);
     * ``md5`` the simulator binary's md5 (same before and after);
+    * ``bootrom`` the ``bootrom_guard.verify()`` report (``ISS-429``:
+      window-internal md5s, ``diff_in_window`` / ``diff_out_window``);
     * ``seconds`` wall clock.
 
     ``verbose=True`` forwards `+verbose` to the simulator (module docstring);
-    the returned ``cmd`` shows whether it was passed.
+    the returned ``cmd`` shows whether it was passed.  ``bootrom`` overrides the
+    canonical firmware image the embedded one is compared against (default:
+    derived from the configuration name).
     """
     result = {"status": None, "exit": None, "cycles": None, "reason": "",
               "gap": None, "semiout": b"", "md5": None, "seconds": 0.0,
               "cmd": [], "log": None, "max_cycles": int(max_cycles),
-              "cycles_exhausted": False}
+              "cycles_exhausted": False, "bootrom": None}
+    # ISS-429：先判「内嵌 BootROM == canonical 固件」（按 ROM 有效窗口），再做
+    # 任何运行。旧 elab 的仿真器会把旧固件和 QEMU/gem5 的新固件一起比，产出假红
+    # —— 属平台缺陷，判 FAIL 并把两侧 md5/窗口/路径写进 reason（不静默继续）。
+    boot = bootrom_guard.verify(sim, bootrom)
+    result["bootrom"] = boot
+    if not boot["ok"]:
+        result.update(status="FAIL", reason=boot["message"])
+        return result
+    if boot.get("note"):
+        # 仅窗口外不同（稀疏填充，硬件不读）：通过，但统计必须能看见（只打一次）。
+        key = (str(boot["sv"]), boot["window_bytes"], boot["diff_out_window"])
+        if key not in _BOOTROM_NOTES:
+            _BOOTROM_NOTES.add(key)
+            print("chipyard_engine: bootrom_guard: %s" % boot["note"],
+                  file=sys.stderr)
     if sim_md5 is not None and enforce_sim_md5() and md5_of(sim) != sim_md5:
         result.update(status="FAIL",
                       reason=("simulator binary changed before the run: md5 %s "
