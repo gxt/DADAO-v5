@@ -28,12 +28,12 @@
 | --- | --- | --- | --- |
 | m19-infra-003 | 2026-12-01 23:41 | 8–16 h | fesvr 大端宿主工具 + semihosting device 0xFF（零补丁） |
 | m19-chipyard-016 | 2026-12-01 21:43 | 8–16 h | 写回级寄存：rf 写数据/使能前插一拍，换布线余量 |
-| m19-chipyard-015 | 2026-12-01 19:30 | 4–8 h | Tiny 瘦身：去 TL 原子自动机 + CLINT + PLIC（Vast 不动） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-chipyard-015 | 2026-12-02 00:23 | Tiny 去 atomics/CLINT/PLIC：LUT −1201/−1363、FF −786；Vast 不动 |
 | m19-spec-005 | 2026-12-02 00:04 | 冻结 tohost/fromhost（0x110/0x118）+ 参数块 0x140、device 0xFF 大端协议；MAILBOX 迁 0x100 |
 | m19-spec-004 | 2026-12-01 22:50 | 冻结握手：magic `0xDADA00000000ADAD`、VERSION 8B、无限等待、TSI 只读写 SRAM |
 | m19-chipyard-006 | 2026-12-01 19:25 | 移除 Tiny L2：BRAM 200→68、LUT −7K；ldm/stm 各 −9 拍；WNS 不变 |
