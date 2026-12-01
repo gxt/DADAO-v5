@@ -1430,6 +1430,11 @@ check-test-reports:
 # 不要靠记忆，而是靠规则」。`--self-test` 覆盖：陈旧 ⇒ FAIL / 活动 worktree 豁免 /
 # 在用任务豁免 / 已验证任务 FAIL / 缺根 PASS / 占用阈值注入 / 大文件 FAIL /
 # 只列前 5 大 / 只报告不删除。
+# clean-stale-tmp（2026-12-01）：清理 >2h 且未被在跑任务引用的 /tmp/opencode 与
+# .work/private 目录。门控只报告不删除，收尾用它（默认 dry-run，--APPLY=1 才删）。
+clean-stale-tmp:
+	@$(PYTHON) tools/infra/clean_stale_tmp.py $(if $(filter 1,$(APPLY)),--apply,)
+
 check-temp-dirs:
 	@$(PYTHON) tools/infra/check_temp_dirs.py
 
