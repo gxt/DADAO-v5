@@ -300,6 +300,6 @@
   - 执行者：engineer
 
 - **2026-12-01 `m19-chipyard-016`**
-  - 摘要：**写回级寄存**：`WumingCore` 在「写回 mux → rf 写端口」之间插入一拍流水（`wb*` 触发器：四个 bank 的数据/写使能/索引 + `rf0`/`ra0`/RAS 操作），新增 `sWb` 提交态（状态数 22 → 23）。生产者拍锁存写回 beat，下一拍 `sWb` 应用并同时 retire/重定向取指；异步源只在该提交边界之后采样，异常进入的同拍丢弃未提交的 beat（`excpValid` 只做丢弃、不回馈 `finish`，避免 FIRRTL 组合环）。所有写寄存器指令 +1 拍；`fence`/`swym`/`st.*`/`stm.*` 等不写回指令不变。
-  - 摘要：**验证**：改前 RTL（私有基线树）钉 oracle；43 个 `tests/inst` 代表例 + 零号探针逐字节相同（44/44 PASS，含 FMA/cs/stm/LR-SC/dual/块传送），`arith` 11237 / `fma` 630 / `mul` 968 / `fpcvt` 31856 / `div` 784 全 PASS；21 类周期实测：写回类 +1、`fence`/`swym0`/`st.o`/`stm.o` +0。注入「去掉写回级直连」⇒ 写回结构与周期断言红、「写使能未寄存」⇒ 功能/提交断言红，`cp`+md5+`touch` 还原重建回绿。
+  - 摘要：**写回级寄存**：`WumingCore` 在「写回 mux → rf 写端口」之间插入一拍流水（`wb*` 触发器：四个 bank 的数据/写使能/索引 + `rf0`/`ra0`/RAS 操作），新增 `sWb` 提交态（状态数 26 → 27）。生产者拍锁存写回 beat，下一拍 `sWb` 应用并同时 retire/重定向取指；异步源只在该提交边界之后采样，异常进入的同拍丢弃未提交的 beat（`excpValid` 只做丢弃、不回馈 `finish`，避免 FIRRTL 组合环）。所有写寄存器指令 +1 拍；`fence`/`swym`/`st.*`/`stm.*` 等不写回指令不变。
+  - 摘要：**验证**：改前 RTL（私有基线树）钉 oracle；45 个 `tests/inst` 代表例 + 零号探针逐字节相同（46/46 PASS，含 FMA/cs/stm/LR-SC/dual/块传送），`arith` 11237 / `fma` 630 / `mul` 968 / `fpcvt` 31856 / `div` 784 全 PASS；21 类周期实测：写回类 +1、`fence`/`swym0`/`st.o`/`stm.o` +0。注入「去掉写回级直连」⇒ 写回结构与周期断言红、「写使能未寄存」⇒ 功能/提交断言红，`cp`+md5+`touch` 还原重建回绿。
   - 执行者：engineer
