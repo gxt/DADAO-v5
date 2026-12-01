@@ -12,9 +12,9 @@
   - **环境（2026-11-30 重放对齐，Vast 新几何后）**：qemu `34ce3010…`（`m20-qemu-004`）、gem5.opt `ac13173f…`（`m20-gem5-008`）、chipyard Vast `32e283ac…` / Tiny `20cabf1e…`（`m20-chipyard-004`）、linux 源树 `3c51cba8…`（`m20-linux-004`）、LLVM 12-01 00:45（clang `71143f9c…`、llc `58999e06…`；`m20-testcases-035` 重放+重建后）。组件补丁合入后必须「`replay_source.sh <c>`→重建→`install-host`」，否则 L2/L3 的绿红都不算证据（**这条 M20 期间被违反两次，均被 `check-patch-tree` 抓到**）。补丁集含 `defconfig.patch`/`Kconfig*` 时，重放后还须 `make linux-defconfig` 再重建（否则 `.config` 旧值 ⇒ 假重建；`m20-infra-010` 实测）。llvm 的构建目标是 **`build-mc`**（无 `build-llvm`）；`install-host` 会拉 `build-mc`，故「install rc=0」不能单独证明构建成功，须看 ninja 输出/产物 mtime。
   - **已知基线红（2026-11-30）**：L1 当前仅 `check-arch-self-test` 一项（`arch-power-001` 的 `expected.yaml` 随 Vast 几何漂移），由 `m20-testcases-029` 收口；其余（`check-patch-tree`/`check-idl` 274/274/`check-tests-index` 509/`check-interface` 89/`check-cfx-aliases`）已绿。
   - **issue 记账口径（用户 2026-11-29）**：`issues-left.yaml` **只放未解决项**；关闭项记到关闭它的里程碑册（M20 期间的 → `issues-m20.yaml`），归档时再冻结到 `archive/M*/issues-closed.md`。
-  - **队列（2026-12-01 14:22）**：**L1 rc=0、L2 rc=0**（含新门控 `check-semihosting-timebase`）。已合入 `010/011/013/014/015/016/017/018? /007/012/034/035/036/039/040/integ-010/spec-004`（018、spec-005 在跑或复核中）。待办：`018` 合入后 master 上不带 `--allow-nonmaster` 跑一轮真 L3，验 `check-l3-report` 绿/红两态；`spec-005`（ROM store→CFXMEM）；busybox 全 applet symlink（待用户定）；`tools/` 治理（待裁）。push 仅在 `/complete` 且用户确认后。
+  - **队列（2026-12-01 21:05）**：**L1 rc=0**（`m20-infra-020` 合入后）。在跑：`linux-008`（第 3 轮 drop3 长跑）、`spec-005`（复核）、`qemu-006`（futex 丢唤醒）、`testcases-024`（S1 嵌套异常）；阻塞：`gem5-011`（等 spec-005）、`chipyard-008`（等 `m19-chipyard-015`）、`linux-009/010/011`（等 008）、`testcases-025/026`（等 024）、`spec-006`（架构册机型几何收敛，等 spec-005）。待裁：`ISS-m20-003`（gem5 72/72 预算/并发口径）。
   - **Vast 新几何（`m20-spec-003`）要点**：PA RAM 1 GiB；BootROM 64 KiB；umon/smon/hmon 各 64 KiB SRAM、ptw/cache/hart/pmem/uart/time/power 各 8 KiB；测试载体按运行模式落 U→umon / S→smon / H→hmon；系统态栈 16 KiB 无 guard 无 MemRAS，U 态栈 16 MiB + MemRAS 64 KiB。
-  - **open issue**：53（left 32 / m19 10 / m20 11）。
+  - **open issue**：87（left 30 / m19 8 / m20 49；closed 78）。
 
 ## 入口指针
 
