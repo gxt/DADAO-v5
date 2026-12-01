@@ -30,7 +30,7 @@ v5 测试机使用的核内地址空间按 profile 划分如下（均为 48 位�
 | 区域 | 起始 | 大小 | cfxha / cfxname | 说明 |
 |------|------|------|-----------------|------|
 | **BootROM** | `0xffff_ffff_0000` | 8 KiB | 63 / `power` | 唯一非易失启动源；复位向量 = 起始 = `0xffff_ffff_0000`（镜像偏移 0）；内容是**固定启动固件镜像**（power stub + hmon 源段 + image index table，见 `§6.2`），**hmon 代码/数据编入该镜像**；`0xffff_ffff_2000`–`0xffff_ffff_ffff` 不映射 |
-| **SRAM** | `0xffff_ff00_0000` | 256 KiB | 63 / `power` | 可写主存；应用 `.text/.rodata/.data/.bss` 由宿主 loader 装入，**不塞 BootROM**；内部固定偏移（头区 / DUMP / signature / 入口 / guard / 栈 / MemRAS）见下表与 `§6.2.1` |
+| **SRAM** | `0xffff_ff00_0000` | 256 KiB | 63 / `power` | 可写主存；应用 `.text/.rodata/.data/.bss` 由宿主 loader 装入，**不塞 BootROM**；内部固定偏移（头区 / 结果通道 / DUMP / signature / 入口 / guard / 栈 / MemRAS）见下表与 `§6.2.1` |
 | **hmon SRAM** | `0x0fff_0000_0000` | 8 KiB | 3 / `hmon` | hmon 运行段目标；由 power 从 BootROM 复制（`§6.2`），宿主不下发；异常向量初值 = 起始地址（`DADAO-12 §3.4`）；内部偏移 `0x3ff_0000_0000`，偏移 `0x2000` 及以上不映射、越界 ⇒ `CFXMEM`；与 BootROM/SRAM 分属不同 cfxha 段，互不重叠 |
 
 **`Kaiwu-Tiny` 主 SRAM 固定偏移（测试机约定；`MAIN_SRAM_BASE = 0xffff_ff00_0000`）**
@@ -38,11 +38,16 @@ v5 测试机使用的核内地址空间按 profile 划分如下（均为 48 位�
 | 偏移 | 大小 | 名称 | 角色摘要（详规见 `§6.2.1`） |
 |------|------|------|------------------------------|
 | `0x0000` | 8 B | `VERSION` | loader 写 `1`；power 放核前检查 |
-| `0x0008`–`0x001F` | 24 B | 保留 | 全零 |
-| `0x0020` | 8 B | `MAILBOX` | 宿主 ↔ power 握手字；放核前校验 magic `0xDADA_0000_0000_ADAD` |
-| `0x0028`–`0x002F` | 8 B | 保留 | 全零 |
+| `0x0008`–`0x002F` | 40 B | 保留 | 全零（`MAILBOX` 已迁至 `0x0100`） |
 | `0x0030` | 16 B | `EXIT_BLOCK` | semihosting `SYS_EXIT` 参数块；退出码在 `+0x38` |
-| `0x0040`–`0x07FF` | 1984 B | 保留 | 全零 |
+| `0x0040`–`0x00FF` | 192 B | 保留 | 全零 |
+| `0x0100` | 8 B | `MAILBOX` | 宿主 ↔ power 握手字；放核前校验 magic `0xDADA_0000_0000_ADAD` |
+| `0x0108`–`0x010F` | 8 B | 保留 | 全零 |
+| `0x0110` | 8 B | `tohost` | guest → 宿主命令字（`§6.4`） |
+| `0x0118` | 8 B | `fromhost` | 宿主 → guest 完成回显（`§6.4`） |
+| `0x0120`–`0x013F` | 32 B | 保留 | 全零 |
+| `0x0140`–`0x017F` | 64 B | 参数块 | 8 × 64 位 semihosting 服务号与参数（`§6.4`） |
+| `0x0180`–`0x07FF` | 1664 B | 保留 | 全零 |
 | `0x0800` | 0x800 | `DUMP_BASE` | 寄存器现场转储（`pt_regs` 顺序） |
 | `0x1000` | 0x800 | `SIGNATURE` | 测试签名区 |
 | `0x1800`–`0x1FFF` | 0x800 | 保留 | 全零 |
@@ -79,17 +84,23 @@ v5 测试机使用的核内地址空间按 profile 划分如下（均为 48 位�
 | 偏移 | 大小 | 名称 / 用途 |
 |------|------|-------------|
 | `0x0000` | 8 B | `VERSION` |
-| `0x0008`–`0x001F` | 24 B | 保留（全零） |
-| `0x0020` | 8 B | `MAILBOX` |
-| `0x0028`–`0x002F` | 8 B | 保留（全零） |
+| `0x0008`–`0x002F` | 40 B | 保留（全零；`MAILBOX` 已迁至 `0x0100`） |
 | `0x0030` | 16 B | `EXIT_BLOCK`（退出码 `+0x38`） |
-| `0x0040`–`0x07FF` | 1984 B | 保留（全零） |
+| `0x0040`–`0x00FF` | 192 B | 保留（全零） |
+| `0x0100` | 8 B | `MAILBOX`（magic 同 Tiny） |
+| `0x0108`–`0x010F` | 8 B | 保留（全零） |
+| `0x0110` | 8 B | `tohost` |
+| `0x0118` | 8 B | `fromhost` |
+| `0x0120`–`0x013F` | 32 B | 保留（全零） |
+| `0x0140`–`0x017F` | 64 B | 参数块（8 × 64 位） |
+| `0x0180`–`0x07FF` | 1664 B | 保留（全零） |
 | `0x0800` | 2 KiB | `DUMP`（`..+0x0FFF`） |
 | `0x1000` | 2 KiB | `SIGNATURE`（`..+0x17FF`） |
 | `0x1800`–`0x1FFF` | 2 KiB | 保留（全零） |
 | `0x2000` | 40 KiB | `ENTRY` / 代码窗口（`..+0xBFFF`） |
 | `0xC000` | 16 KiB | `STACK`（`..+0xFFFF`；`SP = SRAM_BASE + 0x10000`） |
 
+- **三个 mode SRAM 各一份**：`umon`（`0x03ff_0000_0000`）、`smon`（`0x0bff_0000_0000`）、`hmon`（`0x0fff_0000_0000`）三个 64 KiB SRAM **各自独立**持有上表的同一套偏移布局（含 `MAILBOX`、`tohost`、`fromhost` 与参数块），三者不共享、不互相映射；`MAILBOX` magic 与 Tiny 同值，`tohost`/`fromhost` 协议见 `§6.4`。
 - **不设 guard**：系统态没有 page fault，栈向下溢出不设不映射的 guard 区间。
 - 各段是否再细分交给该 cfx 的实现/用例，本册只定上述偏移与容量。
 
@@ -382,7 +393,7 @@ BootROM 镜像的段表两 profile **同格式、大端**（DADAO 为大端）�
 **power 的装载与移交顺序**
 
 1. 校验表头与 hmon 表项（`§6.1` 失败语义），取 `offset`/`size`/`flags`；
-2. 检查主 SRAM 的放核条件：`VERSION == 1` **且** `MAILBOX == 0xDADA_0000_0000_ADAD`（`§6.2.1`）；未满足则停在检查循环，**不复制、不进入 hmon、不跳应用**；
+2. 检查主 SRAM 的放核条件：`VERSION`（`+0x0000`）`== 1` **且** `MAILBOX`（`+0x0100`）`== 0xDADA_0000_0000_ADAD`（`§6.2.1`）；未满足则停在检查循环，**不复制、不进入 hmon、不跳应用**；
 3. **逐 8 字节**把 hmon 源段从 BootROM 复制到 hmon SRAM：源 `0xffff_ffff_0800`、目标 `0x0fff_0000_0000`，长度 = `size`；`size` 8 字节对齐（构建器补零），复制使用 8 字节对齐的 `ld`/`st`（不做非对齐访问）；
 4. **写后取指的可见性（实现义务，不新增指令语义）**：power 须保证该批写入在 hmon 首次取指前对同一 hart 可见——Tiny 无 cache 时自然满足；有 I-cache 的实现须在跳转前自行处理（这是启动期一次性写入，不属自修改代码路径）；
 5. 写 `cfx_hmon_hypv_excp_vector = 0x0fff_0000_0000`；该寄存器初值已等于 hmon SRAM 起始（`DADAO-12 §3.4`），此步幂等、可省；
@@ -410,8 +421,10 @@ BootROM 镜像的段表两 profile **同格式、大端**（DADAO 为大端）�
 各区的固定偏移以 `§1.1` 的表为准；本节规定各区角色与启动握手（**测试机约定**）。所有多字节字段按机器端序（大端）、自然对齐；`MAIN_SRAM_BASE = 0xffff_ff00_0000`。
 
 - **`VERSION`（`MAIN_SRAM_BASE + 0x0000`，8 B）**：loader 在镜像与头区写完后写 `1`；power 仅在读回 `1` 时继续，其它值（含复位全零）一律视为「未就绪」。宽度**固定 8 B**（与 `MAILBOX`/`EXIT_BLOCK` 的 8 字节对齐一致），不随实现变化。
-- **`MAILBOX`（`+0x0020`，8 B）**：宿主 → power 的握手字；**magic 固定为 `0xDADA_0000_0000_ADAD`**，按大端写满 8 B 后的内存字节序列为 `DA DA 00 00 00 00 AD AD`——高半字 `0xDADA0000` 落在 `+0x20`–`+0x23`、低半字 `0x0000ADAD` 落在 `+0x24`–`+0x27`。该值对端序与写序敏感：两个 32 位半字不同（高半 `0xDADA0000`、低半 `0x0000ADAD`），把两半写序写反、把 32 位半字按小端写入、或把 8 B 逐字节全反转，得到的 8 B 值都不等于 magic，power 不放核、停在轮询，从而提前暴露。loader 的写入顺序固定为 **payload（应用镜像、头区等全部装载内容）→ `VERSION = 1` → `MAILBOX` 低半 `0x0000ADAD` → `MAILBOX` 高半 `0xDADA0000`**；`MAILBOX` 是**最后提交字**，其之前的全部写入须先对 power 可见。power 只比较完整 8 B 值，不因某一半先到而放核。
-- **`EXIT_BLOCK`（`+0x0030`，16 B）**：semihosting `SYS_EXIT`/`SYS_EXIT_EXTENDED` 的参数块——`+0x30` = 原因码（常规退出 `0x20026` = `ADP_Stopped_ApplicationExit`）、`+0x38` = 退出码；由应用 `crt` 在 `trap` 前写入，宿主在停机后读回。块末 `+0x40`，其后至 `DUMP_BASE` 为保留区。
+- **`MAILBOX`（`+0x0100`，8 B）**：宿主 → power 的握手字；**magic 固定为 `0xDADA_0000_0000_ADAD`**，按大端写满 8 B 后的内存字节序列为 `DA DA 00 00 00 00 AD AD`——高半字 `0xDADA0000` 落在 `+0x100`–`+0x103`、低半字 `0x0000ADAD` 落在 `+0x104`–`+0x107`。该值对端序与写序敏感：两个 32 位半字不同（高半 `0xDADA0000`、低半 `0x0000ADAD`），把两半写序写反、把 32 位半字按小端写入、或把 8 B 逐字节全反转，得到的 8 B 值都不等于 magic，power 不放核、停在轮询，从而提前暴露。loader 的写入顺序固定为 **payload（应用镜像、头区等全部装载内容）→ `VERSION = 1` → `MAILBOX` 低半 `0x0000ADAD`（`+0x104`–`+0x107`）→ `MAILBOX` 高半 `0xDADA0000`（`+0x100`–`+0x103`）**；`MAILBOX` 是**最后提交字**，其之前的全部写入须先对 power 可见。power 只比较完整 8 B 值，不因某一半先到而放核。
+- **`EXIT_BLOCK`（`+0x0030`，16 B）**：semihosting `SYS_EXIT`/`SYS_EXIT_EXTENDED` 的参数块——`+0x30` = 原因码（常规退出 `0x20026` = `ADP_Stopped_ApplicationExit`）、`+0x38` = 退出码；由应用 `crt` 在 `trap` 前写入，宿主在停机后读回。块末 `+0x40`。
+- **`tohost`（`+0x0110`，8 B）/ `fromhost`（`+0x0118`，8 B）/ 参数块（`+0x0140`–`+0x017F`，8 × 64 位）**：semihosting-over-tohost 结果通道；命令字位段、参数块字段与请求/完成流程见 `§6.4`。三者复位初值均为全零，`fromhost == 0` 表示无完成。
+- **保留区（`+0x0008`–`+0x002F`、`+0x0040`–`+0x00FF`、`+0x0108`–`+0x010F`、`+0x0120`–`+0x013F`、`+0x0180`–`+0x07FF`）**：全零，不承载数据；原 `MAILBOX` 所在的 `+0x0020`–`+0x002F` 自本版起只作保留，其内容不参与放核判据。
 - **`DUMP_BASE`（`+0x0800`，`DUMP_SIZE = 0x800`）**：寄存器现场转储区，按 `pt_regs` 的四组顺序与组内编号存放，每项 8 B：
 
 | 区段 | 区内偏移 | 内容 |
@@ -549,6 +562,26 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 - **TLB**：TLB 的匹配键、命中检查、填充条件、A/D 维护与失效接口**不在本节定义**，按 `DADAO-12 §2.2.1–§2.2.6`、`§4.5` 与 `§3.1` 执行；内核无需在本节的启动 ABI 之外另立 TLB 契约。[DADAO-12 §2.2.5 操作系统页管理][DADAO-12 §4.5 cfx_ptw - page table walker][spec-decision]
 
+### 6.4 tohost/fromhost 结果通道与参数块协议（两 profile 共用）
+
+`Kaiwu-Tiny` 的主 SRAM 与 `Kaiwu-Vast` 的 `umon`/`smon`/`hmon` 三个 mode SRAM **各有一份**同偏移的结果通道（`§1.1`）：`tohost@0x0110`、`fromhost@0x0118`、参数块 `0x0140`–`0x017F`（8 × 64 位）。三份互不共享、互不映射；使用哪一份由当前运行模式落在哪个 SRAM 决定。偏移相对各自 SRAM 基址：Tiny `0xffff_ff00_0000`；Vast `umon` `0x03ff_0000_0000`、`smon` `0x0bff_0000_0000`、`hmon` `0x0fff_0000_0000`。
+
+**命令字（64 位，大端）**
+
+| 位段 | 字段 | 规定 |
+|------|------|------|
+| `[63:56]` | `device` | 设备号；**`device = 0xFF`** 为 semihosting（本版唯一实现），其它值保留、本版不定义 |
+| `[55:48]` | `cmd` | 命令号；**`cmd = 0`** 为请求（本版唯一），其它值保留、本版不定义 |
+| `[47:0]` | `payload` | 请求时 = **参数块地址**：指向 `+0x0140` 起参数块的 **SRAM 绝对地址**（Tiny 为主 SRAM 地址，Vast 为对应 mode SRAM 地址），不经页表翻译 |
+
+- **参数块**：word0（`+0x0140`）= semihosting 服务号（`SYS_OPEN`…`SYS_EXIT`，号值与语义见 `§5.3`）；word1–word7（`+0x0148`–`+0x0178`）= 该服务的参数，顺序同 `§5.3` 各服务条目的「参数块〔…〕」。参数块字段均为 64 位、大端、8 字节对齐。
+- **请求与完成（宿主轮询）**：guest 填参数块 → 写 `tohost`（`device = 0xFF`、`cmd = 0`、`payload` = 参数块地址）→ 轮询 `fromhost != 0` 判完成；宿主轮询 `tohost != 0` → 执行服务 → 把返回值写回参数块 word0（`+0x0140`）→ 清 `tohost = 0` → 写 `fromhost`：**原样回显** `device`/`cmd`，`payload = 1`。guest 轮询 `fromhost != 0` 判完成。`fromhost` 只表示「该请求已完成」，不携带服务返回值。
+- **返回值**：服务返回值写参数块 word0（`+0x0140`），不另设返回寄存器。
+- **退出**：`SYS_EXIT(0x18)` / `SYS_EXIT_EXTENDED(0x20)` 仍由应用写 `EXIT_BLOCK`（`+0x0030`）后停机（`§5.5`）；tohost 通道只承载请求与完成，**不使用** payload 最低位携带退出标志的 HTIF 快捷退出码。
+- **与 trap 通道并存**：`trap cfx_hmon, 0x3FF00` 的 semihosting 调用（`§5`）语义不变；tohost/fromhost 是同一服务集的轮询式宿主接口，两者可并存，同一请求不得双发。
+- **单请求在途**：同一 SRAM 同一时刻至多一个未完成请求；guest 在 `fromhost != 0` 之前不得改写 `tohost` 或参数块。`tohost`/`fromhost`/参数块初值全零，`fromhost == 0` 表示无完成。
+- **与测试结果通道并存**：`EXIT_BLOCK` 与 `SIGNATURE`（`§6.2.1`）语义不变；tohost/fromhost 只服务 semihosting（及将来的同类宿主接口），测试结果仍可走 EXIT/signature。
+
 ---
 
 ## 7. 退出
@@ -600,11 +633,13 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 ### 0.4.7（2026-11-29）
 
+- **结果通道冻结与 `MAILBOX` 迁移（内容改，版本仍 0.4.7）**：`MAILBOX` 迁至 **`0x0100`**（magic 不变 `0xDADA_0000_0000_ADAD`；大端字节序列 `DA DA 00 00 00 00 AD AD`，高半 `0xDADA0000` 落 `+0x100`–`+0x103`、低半 `0x0000ADAD` 落 `+0x104`–`+0x107`；写序仍为 payload → `VERSION = 1` → 低半 → 高半）；原 `0x0020`–`0x002F` 改保留（全零）。主 SRAM 增 `tohost@0x0110`、`fromhost@0x0118` 与参数块 `0x0140`–`0x017F`（8 × 64 位），`0x0108`–`0x010F`、`0x0120`–`0x013F`、`0x0180`–`0x07FF` 保留全零。新增 `§6.4`：命令字大端 `device[63:56]` / `cmd[55:48]` / `payload[47:0]`，`device = 0xFF`（semihosting）、`cmd = 0`（请求）、`payload` = 参数块 SRAM 绝对地址；参数块 word0 = 服务号、word1–7 = 参数；宿主轮询 `tohost != 0` → 执行 → 返回值写回 word0 → 清 `tohost` → 写 `fromhost`（原样回显 `device`/`cmd`、`payload = 1`）；退出仅走 `SYS_EXIT`/`SYS_EXIT_EXTENDED` 写 `EXIT_BLOCK`，不用 payload 低位退出标志。`Kaiwu-Vast` 的 `umon`/`smon`/`hmon` 三个 SRAM 各一份同偏移布局。`§1.1`/`§6.2`/`§6.2.1` 同步；版本号不变。
+
 - **`Kaiwu-Tiny` 放核握手冻结（内容改）**：`MAILBOX` magic 定为 `0xDADA_0000_0000_ADAD`（大端字节序列 `DA DA 00 00 00 00 AD AD`；高半 `0xDADA0000`、低半 `0x0000ADAD`，半字写序写反 / 半字小端写入 / 8 B 全反转均不匹配）；loader 写入顺序固定为 payload → `VERSION = 1` → `MAILBOX` 低半 `0x0000ADAD` → 高半 `0xDADA0000`，`MAILBOX` 为最后提交字；power 仅在 `VERSION == 1` 且 `MAILBOX == magic` 时放核，否则无限轮询（不设超时、不写 park 标记）；`VERSION` 宽度 8 B 转正。新增 TSI 地址过滤：Tiny 下宿主只可读写 `cfx_power` 的 SRAM（`0xffff_ff00_0000`–`0xffff_ff03_ffff`），BootROM、hmon SRAM 与其它 cfx 内部空间一律拒绝。`§1.1`/`§6.2`/`§6.2.1` 同步；版本号不变（是否升版待定）。
 
 - **随 SEE 现场寄存器与 PTW 编码重排（内容改，版本仍 0.4.7-rc）**：共有寄存器改为 cg4 = 同步异常现场、cg5 = 出口异常现场（`rc0`–`rc3`）、cg6 = 内部空间描述、cg7 = 配置/计数与 scratch；PTW 缺失/权限/PTE 访问失败统一为 `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 细节；`cfx_time` = cfx62、`cfx_uart` = cfx61、`cfx_llc` 删除，Tiny 的「不实现 cfx」清单同步。**测试机地址/启动/退出语义不变**。
 
-- **`Kaiwu-Tiny` 硬件几何与启动 ABI 重定**（内容改，版本仍 0.4.7-rc）：BootROM **8 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_1fff`；power ≤2 KiB@`0x0000`、hmon 源 ≤3 KiB@`0x0800`、保留区 `0x1400`–`0x1EFF`、表 48 B@`0x1F00`、保留尾 `0x1F30`–`0x1FFF`），hmon SRAM **8 KiB**（code ≤3 KiB@`0x0000`、data 256 B@`0x0C00`、stack@`0x0D00`–`0x1FFF`、`SP = 0x0fff_0000_2000`），主 SRAM **256 KiB**（`VERSION`@`0x0000`、`MAILBOX`@`0x0020`、`EXIT_BLOCK`@`0x0030`（退出码 `+0x38`）、`DUMP`@`0x0800`（`0x800`，四组 `rd/rb/ra/rf`，`rd0` = status、`rb0` = ip）、`SIGNATURE`@`0x1000`（`0x800`）、`ENTRY`/raw@`0x2000`、`guard_lo`@`0x38000`、`STACK`@`0x39000`（24 KiB，`SP = 0x3F000`）、`MemRAS`@`0x3F000`（4 KiB，`MRPTR = 0x40000`））。应用入口与 raw 基址由 `0xffff_ff01_0100`/`0xffff_ff01_0000` 改为 `0xffff_ff00_2000`（`kernel_reserved = 0`），`SP` 由 `0xffff_ff7e_ff00` 改为 `0xffff_ff03_f000`，`image_window = 0x2_0000`；power 放核前须同时检查 `VERSION == 1` 与 `MAILBOX` magic。`§1.1`/`§2`/`§3` 的 `cg7` BootROM 块/`§6`/`§6.2` 同步；Tiny 的 8 KiB ROM 与「复位点在 ROM 起始」偏离上游 `DADAO-12 §2.1` 的 ≥64 KiB 下限与末 64 KiB 复位点，属平台约定，偏离处置不在本册。
+- **`Kaiwu-Tiny` 硬件几何与启动 ABI 重定**（内容改，版本仍 0.4.7-rc）：BootROM **8 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_1fff`；power ≤2 KiB@`0x0000`、hmon 源 ≤3 KiB@`0x0800`、保留区 `0x1400`–`0x1EFF`、表 48 B@`0x1F00`、保留尾 `0x1F30`–`0x1FFF`），hmon SRAM **8 KiB**（code ≤3 KiB@`0x0000`、data 256 B@`0x0C00`、stack@`0x0D00`–`0x1FFF`、`SP = 0x0fff_0000_2000`），主 SRAM **256 KiB**（`VERSION`@`0x0000`、`MAILBOX`@`0x0100`、`EXIT_BLOCK`@`0x0030`（退出码 `+0x38`）、`DUMP`@`0x0800`（`0x800`，四组 `rd/rb/ra/rf`，`rd0` = status、`rb0` = ip）、`SIGNATURE`@`0x1000`（`0x800`）、`ENTRY`/raw@`0x2000`、`guard_lo`@`0x38000`、`STACK`@`0x39000`（24 KiB，`SP = 0x3F000`）、`MemRAS`@`0x3F000`（4 KiB，`MRPTR = 0x40000`））。应用入口与 raw 基址由 `0xffff_ff01_0100`/`0xffff_ff01_0000` 改为 `0xffff_ff00_2000`（`kernel_reserved = 0`），`SP` 由 `0xffff_ff7e_ff00` 改为 `0xffff_ff03_f000`，`image_window = 0x2_0000`；power 放核前须同时检查 `VERSION == 1` 与 `MAILBOX` magic。`§1.1`/`§2`/`§3` 的 `cg7` BootROM 块/`§6`/`§6.2` 同步；Tiny 的 8 KiB ROM 与「复位点在 ROM 起始」偏离上游 `DADAO-12 §2.1` 的 ≥64 KiB 下限与末 64 KiB 复位点，属平台约定，偏离处置不在本册。
 
 - **页表权限/缺失故障改为扁平位图**（内容改，版本仍 0.4.7-rc）：按 `DADAO-12 §3.6`，PTW 权限拒绝只置 `[32]`–`[38]` 之一、PTW 缺失只置 `[48]`–`[55]` 之一、A/D 回写失败只置 `[56]`，低位 cause = 0、`CFXPERM`/`CFXMEM` 均为 0；`cfx` 来源掩码拒绝仍只置 `CFXPERM`。`§1.2`/`§3`/`§3.1` 同步；`§7.1` 增「适用范围（PTW 故障）」——monitor 退出码按低位 cause 索引编码，不承载 PTW 故障，`Kaiwu-Vast` 直接读 `excp_cause_id` 判因，`Kaiwu-Tiny` 无 PTW 不受影响。
 
