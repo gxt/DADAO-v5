@@ -45,6 +45,7 @@ slice: a list of commands plus the case ids it must account for.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
 import os
 import re
@@ -606,37 +607,40 @@ def preflight(hosts: list[dict]) -> list[str]:
 
 def dispatch(hosts: list[dict], jobs: list[dict], stamp: str,
              log_dir: Path) -> tuple[dict, list[str]]:
-    """Run every host's slice; return {host: [records]} + errors."""
-    results: dict[str, list[dict]] = {}
-    errors: list[str] = []
+    """Run every host's slice **concurrently**; return {host: [records]} + errors.
+
+    One thread per host: the weighted-LPT plan only shortens the wall if every
+    host's slice is in flight simultaneously (a serial loop makes the wall the
+    *sum* of the slices, i.e. the same as one host doing all the work).
+    """
     local = REPO_ROOT / ".work" / "l3" / stamp
     local.mkdir(parents=True, exist_ok=True)
     worker = local / "worker.py"
     worker.write_text(WORKER_SRC)
-    for host in hosts:
+    rel = ".work/l3/%s" % stamp
+
+    def run_host(host: dict) -> tuple[str, list[dict], list[str]]:
+        errs: list[str] = []
         host_jobs = [j for j in jobs if j["host"] == host["name"]]
         if not host_jobs:
-            results[host["name"]] = []
-            continue
+            return host["name"], [], errs
         jobs_file = local / ("jobs-%s.json" % host["name"])
         jobs_file.write_text(json.dumps(host_jobs))
-        rel = ".work/l3/%s" % stamp
+        out = local / ("results-%s.jsonl" % host["name"])
         if host["transport"] == "local":
-            out = local / ("results-%s.jsonl" % host["name"])
             try:
                 res = subprocess.run(
                     [sys.executable, str(worker), str(jobs_file), str(out)],
                     cwd=REPO_ROOT, capture_output=True, text=True,
                     stdin=subprocess.DEVNULL, timeout=7200)
             except (subprocess.TimeoutExpired, OSError) as exc:
-                errors.append("%s: local worker failed: %s" % (host["name"], exc))
-                continue
+                errs.append("%s: local worker failed: %s" % (host["name"], exc))
+                return host["name"], [], errs
             if res.returncode != 0:
-                errors.append("%s: local worker rc=%d %s"
-                              % (host["name"], res.returncode,
-                                 res.stderr.strip()[:200]))
-            results[host["name"]] = _read_jsonl(out)
-            continue
+                errs.append("%s: local worker rc=%d %s"
+                            % (host["name"], res.returncode,
+                               res.stderr.strip()[:200]))
+            return host["name"], _read_jsonl(out), errs
         # remote: push worker/jobs, run, pull results.jsonl
         try:
             _ssh(host, "mkdir -p %s" % _remote_path(host, rel))
@@ -650,17 +654,25 @@ def dispatch(hosts: list[dict], jobs: list[dict], stamp: str,
                                    host["name"]))
             res = _ssh(host, run)
             if res.returncode != 0:
-                errors.append("%s: worker rc=%d %s"
-                              % (host["name"], res.returncode,
-                                 res.stderr.strip()[:200]))
+                errs.append("%s: worker rc=%d %s"
+                            % (host["name"], res.returncode,
+                               res.stderr.strip()[:200]))
             cat = _ssh(host, "cat %s/results-%s.jsonl 2>/dev/null"
                        % (_remote_path(host, rel), host["name"]))
-            out = local / ("results-%s.jsonl" % host["name"])
             out.write_text(cat.stdout)
-            results[host["name"]] = _read_jsonl(out)
+            return host["name"], _read_jsonl(out), errs
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired,
                 OSError) as exc:
-            errors.append("%s: dispatch failed: %s" % (host["name"], exc))
+            errs.append("%s: dispatch failed: %s" % (host["name"], exc))
+            return host["name"], [], errs
+
+    results: dict[str, list[dict]] = {}
+    errors: list[str] = []
+    with concurrent.futures.ThreadPoolExecutor(
+            max_workers=max(1, len(hosts))) as pool:
+        for name, records, errs in pool.map(run_host, hosts):
+            results[name] = records
+            errors.extend(errs)
     return results, errors
 
 
