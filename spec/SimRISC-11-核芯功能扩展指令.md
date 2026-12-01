@@ -59,7 +59,7 @@ if (cfx_is_reserved(cfxHA)) {                 # 保留核芯功能扩展 ⇒ 进
 escape  cfxHA
 ```
 
-其中，`cfxHA` 指定核芯功能扩展名称，必须是**当前执行的 cfx**。编码字段 `imms18` 必须为 **0**（SBZ），手工编码非 0 ⇒ ILLI；旧的 `+0`/`+4` 偏移与 `cg9` 帧选择位作废。返回的运行模式、cfx 与指令指针取自当前 cfx `cg5` 的出口意图 `rc0`–`rc3`，返回地址精确取 `rc2`；目标运行模式不得升权、目标 cfx 未实现或目标模式没有对应 monitor ⇒ 当前 cfx 的 `CFXESC`。不设“帧有效位”；`escape_num` 每次执行 +1。完整语义见 `DADAO-12 §5.1`/`§5.3`。
+其中，`cfxHA` 指定核芯功能扩展名称，必须是**当前执行的 cfx**。编码字段 `imms18` 必须为 **0**（SBZ），手工编码非 0 ⇒ ILLI；旧的 `+0`/`+4` 偏移与 `cg9` 帧选择位作废。返回的运行模式、cfx 与指令指针取自当前 cfx `cg5` 的出口意图 `rc0`–`rc3`，返回地址精确取 `rc3`；目标运行模式不得升权、目标 cfx 未实现或目标模式没有对应 monitor ⇒ 当前 cfx 的 `CFXESC`。不设“帧有效位”；`escape_num` 每次执行 +1。完整语义见 `DADAO-12 §5.1`/`§5.3`。
 
 ### 3.1 形式化语义（IDL）
 
@@ -83,7 +83,7 @@ if (cfxHA != inner_cfx_code()) {              # cfxha 必须是当前 cfx，否�
 }
 
 # 步骤 1–3：按当前 cfx 的出口意图 cg5 rc0–rc3 恢复运行模式与当前 cfx（rc0/rc1）、
-# escape_num++、跳转 rc2，并把 rc3 整字写入目标模式 monitor 的 cg15 rc3（与切模式/
+# escape_num++、跳转 rc3，并把 rc2 整字写入目标模式 monitor 的 cg15 rc2（与切模式/
 # 切 cfx/跳转原子完成）。目标模式不得升权、目标 cfx 必须已实现且目标模式有 monitor，
 # 否则在切换任何状态前报当前 cfx 的 CFXESC；这些检查与整字恢复由语义库函数按 SEE 完成。
 cfx_escape_enter(cfxHA);
@@ -117,7 +117,7 @@ cfx2rd  cfx_umon_excp_cause_ip, rd2    @@ 读取 cfx_umon 的 excp_cause_ip
 cfx2rc  cfx_power_ctrl, rd2             @@ 写入 cfx_power 的 power_ctrl
 
 @@ 等价的标准写法
-cfx2rd  cfx_umon, cg5, rc3, rd2
+cfx2rd  cfx_umon, cg4, rc3, rd2
 cfx2rc  cfx_power, cg8, rc1, rd2
 ```
 
