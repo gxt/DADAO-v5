@@ -1630,6 +1630,8 @@
   ② `l3_run.preflight` 收集并比对各 host 的 qemu/gem5/chipyard 仿真器 md5，写入 meta（不一致即 fail-closed 或显式 WARNING）。
   同族已关 **ISS-373**（单机安装根互撞，已由 writer_guard/private_install 收口）：本条与其**互补不重复**——373 是单机读/写互斥，
   340 是**跨机漂移**（控制器 vs 节点二进制版本）+ L3 meta 只记控制器 md5、不记节点 md5 的可审计缺口。'
+  note: 处置（用户 2026-12-01 裁定 C）：立 m20-infra-021——install-host 与 L3 互斥 + l3_run.preflight 比对节点 md5 并写入 meta。
+
 - id: ISS-m20-390
   scope:
   - linux
