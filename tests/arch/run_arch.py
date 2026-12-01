@@ -348,8 +348,9 @@ def self_test() -> int:
             print("  FAIL  后端接线/fail-closed: %s" % problem)
     else:
         print("  PASS  后端接线: gem5 driver 承载已接（qemu_gem5_shim）；"
-              "chipyard 的 cfx4/cfx34/cfx15/cfx32 已接（check_ptw_rtl.py / "
-              "check_time_rtl.py / check_hart_rtl.py / check_pmem_rtl.py）、"
+              "chipyard 的 cfx4/cfx5/cfx15/cfx32/cfx34/cfx63 已接"
+              "（check_ptw_rtl.py / check_cache_rtl.py / check_hart_rtl.py / "
+              "check_pmem_rtl.py / check_time_rtl.py / check_power_rtl.py）、"
               "其余 cfx fail-closed")
 
     print("-" * 72)

@@ -95,6 +95,31 @@ case、同一槽序**；期望值由 `cache_oracle.py` 现场从 `contract-cache
   的用例做一次 `D|flush|all`（`ENV_CFX_ACCESS_5` 门控），否则 `cache-model=on`
   时 user 取指读真实内存会看到未写回的 0 字（QEMU/gem5 的取指不经影子 cache）。
 
+## `arch-cache-003/004` 槽序与来源（`m20-testcases-041`）
+
+两条 case 的期望值**未改**：它们本来就从契约派生，`cache_oracle.py` 的现场派生
+不变。错的是 QEMU/gem5 载体 `cache.body.S` 的 `REC_CAUSE`——它按旧口径读
+`cg4 rc2`/`rc4`，而 `DADAO-12 §3.5` 的现行布局是 `rc0`–`rc3` 入口记录
+（**`rc2` = prev ip**）、`rc4` = `excp_cause_id`、`rc5` = `excp_cause_info`。
+于是每个 `CFXREG` 对槽变成「prev ip, cause id」⇒ 自槽 1 起逐槽错位
+（003 槽 1 实得 `0x101060` = 故障指令地址，契约为 `cause_id = 4`）。现载体读
+`rc4`/`rc5`，与 `ptw_carrier_tlb.py`（`rc4`/`rc5`）、`cfx15.S` 同口径。
+
+逐槽来源（值由 `cache_oracle.expected()` 现场派生，见 `SLOTS` 槽名）：
+
+- 003 槽 0 = `cache_exist` 读回（CACHE-03/27）；槽 1/2 = 读 WO `cache_ctrl`
+  的 `CFXREG` cause_id/`cause_info`（CACHE-03/14 + `contract-see §6.1`：
+  `cause_info` = 该指令 32 位编码，由 `contracts/opcodes.yaml` 的 `cfx2rd`
+  位域拼出）；槽 3/4 = 写 RO `cache_exist`（`cfx2rc`）；槽 5/6 = 保留 rc
+  （CACHE-04）；槽 7/8 = `[3:2]=11` 保留范围（CACHE-14，`cfx2rc` 编码）；
+  槽 9/10 = `PA 区间` 且 `size=0`（CACHE-14）；槽 11/12 = `enable=0` 不抑制
+  编码校验（CACHE-08）；槽 13/14 = 非法 clean 不写回、非法 invalidate 不丢弃
+  脏行（CACHE-14/25）；槽 15 = `cache_exist` 不变（CACHE-03/27）。
+- 004 槽 0–5 = off 分支寄存器面（CACHE-27：`exist=0`、`enable` 写 3 读 0、
+  `addr_start/size` 仍可读写）；槽 6–9 = 合法命令被接受且无维护效果
+  （CACHE-27）；槽 10/11、12/13 = 两条非法编码仍 ⇒ `CFXREG`（理由同 003 的
+  `cfx2rc` 编码，CACHE-14/27）；槽 14 = `cache_exist` 仍 0。
+
 ## 运行
 
 ```sh

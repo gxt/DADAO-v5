@@ -38,7 +38,6 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-linux-008 | 2026-12-01 14:58 | 2–4 天 | 内核 wedge 组（die 0x82 / 页故障风暴 / 0x100） |
-| m20-testcases-041 | 2026-12-01 14:58 | 3–4 h | arch-cache 签名错位（101/152 → 期望重派生） |
 | m20-chipyard-007 | 2026-12-01 14:58 | 2–3 h | Vast 固件窗口内 80 B 漂移 + testchipip 子模块 |
 | m20-qemu-005 | 2026-12-01 14:58 | 3–4 h | semihosting SYS_WRITE 不落 chardev |
 | m20-infra-018 | 2026-12-01 12:14 | 1–2 天 | L3 工具六项修复 + 长尾隔离（并发扇出已随 017 合入） |
@@ -48,6 +47,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-041 | 2026-12-01 15:42 | arch-cache 签名错位（载体读 rc4/rc5；期望未改） |
 | m20-testcases-045 | 2026-12-01 15:22 | 语料判读结论落档（coremark/hint 关闭；malloc-brk-fail KNOWN-RED） |
 | m20-spec-004 | 2026-12-01 14:18 | semihosting `SYS_ELAPSED`/`TICKFREQ` 时基口径（ISS-545 A；版本不升） |
 | m20-testcases-040 | 2026-12-01 14:05 | llvm-test-suite 在 qemu-system 上分层跑通（214 例；static 201 PASS / dynamic 100 PASS） |

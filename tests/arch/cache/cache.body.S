@@ -92,11 +92,13 @@
 	WCTRL	D_FLUSH_ALL
 .endm
 
-@@ 读故障现场（hmon 自身 cg5）：cause_id 与 cause_info 各一槽。
+@@ 读故障现场（hmon 自身 cg4）：cause_id 与 cause_info 各一槽。
+@@ `DADAO-12 §3.5`：cg4 rc0–rc3 = 入口记录（rc2 是 prev ip），
+@@ rc4 = excp_cause_id、rc5 = excp_cause_info。
 .macro REC_CAUSE
-	cfx2rd	cfx_hmon, cg4, rc2, rd5
+	cfx2rd	cfx_hmon, cg4, rc4, rd5		@@ cause id
 	SIGUPD	rd5
-	cfx2rd	cfx_hmon, cg4, rc4, rd5
+	cfx2rd	cfx_hmon, cg4, rc5, rd5		@@ cause info
 	SIGUPD	rd5
 .endm
 

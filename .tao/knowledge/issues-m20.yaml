@@ -1467,3 +1467,18 @@
     后停住（QEMU 自行退出 rc=192，或宿主 watchdog 杀组）。同例在另一轮可完整跑完并 PASS（fpcmp 6162 B
     stdout 一致），属偶发而非用例不适用；retry 一次可回绿。落点：内核查 `cause=0x100` 的 supv 通道裁决缺口；
     报告按「内核语义差异（偶发）」计。'
+- id: ISS-m20-260
+  scope:
+  - testcases
+  - arch
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】arch 的 cfx5 `cache-model=on` 用例（`arch-cache-001..004`）全部登记 `level: full`，不进
+    L2 `check-arch-smoke`，也没有按里程碑定期跑的固定门控；`m20-testcases-041` 查实 `arch-cache-003/004`
+    自 `cg4` 重排（`DADAO-12 §3.5`：`rc2` = prev ip、`rc4` = cause id、`rc5` = cause info）后一直红——
+    QEMU/gem5 载体 `tests/arch/cache/cache.body.S` 仍读旧编号 `rc2`/`rc4`，两例的每个 `CFXREG`
+    对槽变成「prev ip, cause id」，却长期无门控兜底。落点：把 cfx5 的 hmon 代表例（至少 003/004）
+    纳入 L2 smoke 或定期检查；并在 `tests/arch/run_arch.py --self-test` 加一条静态核对——
+    `cache.body.S` 对 `cg4` 的读取必须是 `rc4`/`rc5`（读 `rc2` 等于把 prev ip 当 cause id）。'
