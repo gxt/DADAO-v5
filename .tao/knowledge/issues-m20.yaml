@@ -1368,3 +1368,12 @@
   closed_in: M20
   resolved_by: 主会话 2026-12-01 手动清理（clang.tmp.2851671，2.4 GB）
   title: 【P3】主控 `cross-toolchain/bin` 残留 `clang.tmp.<pid>`（2.4 GB，2026-11-22 的 atomic-install 中断产物）——`sync_node_artifacts.sh` 会把它一并同步到节点（Vivado 节点每台多约 7 min）。处置：清理残留，并在 `sync_node_artifacts.sh` 里排除 `*.tmp.*`。
+- id: ISS-m20-181
+  scope:
+  - infra
+  - chipyard
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: 主会话 2026-12-01（sync_node_artifacts FILES 增补 bootrom 五件 + Vast 仿真器）
+  title: 【P2】`sync_node_artifacts.sh` 的 `FILES` 不含 BootROM 生成物（`.dadao/tests/bootrom/**/*.bin`）⇒ 节点在仓库同步后仍用旧几何固件（实测 ics 为 11-12 的 step5 4 MiB / tiny 64 KiB）；`.dadao/` 被 gitignore，仓库同步救不了。处置：把 tiny/step5/vast/power 五件与 `WumingVastConfig` 加入同步清单（已修）；新节点/里程碑前必须跑一次该脚本。

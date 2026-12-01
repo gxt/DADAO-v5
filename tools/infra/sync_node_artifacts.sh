@@ -34,8 +34,16 @@ fi
 
 FILES=(
   ".work/source/chipyard/sims/verilator/simulator-chipyard.harness-WumingTinyConfig"
+  ".work/source/chipyard/sims/verilator/simulator-chipyard.harness-WumingVastConfig"
   ".work/build/qemu/qemu-system-dadao"
   ".work/source/gem5/build/DADAO/gem5.opt"
+  # BootROM 是**生成物**且 `.dadao/` 被 gitignore：仓库同步带不过去，
+  # 不同步就会让节点用旧几何固件（ISS-m20-181）。
+  ".dadao/tests/bootrom/tiny/bootrom_tiny.bin"
+  ".dadao/tests/bootrom/step5/bootrom_step5.bin"
+  ".dadao/tests/bootrom/step5/bootrom_step5_inst.bin"
+  ".dadao/tests/bootrom/step5/bootrom_vast.bin"
+  ".dadao/tests/bootrom/step5/power.bin"
 )
 DIRS=()
 [ "$TOOLCHAIN" = "1" ] && DIRS=(".dadao/cross-toolchain/bin" ".dadao/cross-toolchain/lib")
