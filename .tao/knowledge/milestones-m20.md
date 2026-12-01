@@ -21,6 +21,14 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-042 | 3–5 h | arch `-d cpu` dump 超限（umon-012/013 + power） |
+| m20-testcases-043 | 2–3 h | run_arch 工具面（asm fail-closed + 单平台白名单） |
+| m20-testcases-044 | 3–5 h | S/U 故障处理程序不可取指（env 统一清源位） |
+| m20-linux-009 | 1–2 天 | mode-switch 首因（用户 IP 以 supv 运行） |
+| m20-linux-010 | 2–4 h | 内核 defconfig 缺 SYSVIPC/NET |
+| m20-qemu-006 | 4–6 h | qemu-user futex REQUEUE/WAKE 丢唤醒 |
+| m20-gem5-011 | 1–2 天 | gem5 timing 系统性失败 + umon-011 承载｜**等 041** |
+| m20-chipyard-008 | 4–6 h | chipyard Vast power 超时与孤儿进程｜**等 007** |
 | m20-testcases-024 | 3–5 h | S1 异常连续/嵌套进入 |
 | m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |
 | m20-testcases-026 | 3–4 h | S3 `lr` 后异步中断进入 ⇒ `sc` 必败 |
@@ -29,6 +37,11 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-linux-008 | 2026-12-01 14:58 | 2–4 天 | 内核 wedge 组（die 0x82 / 页故障风暴 / 0x100） |
+| m20-testcases-041 | 2026-12-01 14:58 | 3–4 h | arch-cache 签名错位（101/152 → 期望重派生） |
+| m20-chipyard-007 | 2026-12-01 14:58 | 2–3 h | Vast 固件窗口内 80 B 漂移 + testchipip 子模块 |
+| m20-qemu-005 | 2026-12-01 14:58 | 3–4 h | semihosting SYS_WRITE 不落 chardev |
+| m20-testcases-045 | 2026-12-01 14:58 | 1–2 h | 语料判读结论落档（coremark/hint/malloc-brk-fail） |
 | m20-infra-018 | 2026-12-01 12:14 | 1–2 天 | L3 工具六项修复 + 长尾隔离（并发扇出已随 017 合入） |
 | m20-spec-005 | 2026-12-01 10:25 | 1–2 天 | BootROM store 归 CFXMEM（三方一致；ISS-m20-040 B） |
 
