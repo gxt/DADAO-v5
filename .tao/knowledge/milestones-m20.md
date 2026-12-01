@@ -35,7 +35,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-testcases-042 | 2026-12-01 15:44 | 3–5 h | arch `-d cpu` dump 超限（umon-012/013 + power） |
 | m20-gem5-011 | 2026-12-01 15:44 | 1–2 天 | gem5 timing 系统性失败 + umon-011 承载 |
 | m20-linux-008 | 2026-12-01 14:58 | 2–4 天 | 内核 wedge 组（die 0x82 / 页故障风暴 / 0x100） |
 | m20-qemu-005 | 2026-12-01 14:58 | 3–4 h | semihosting SYS_WRITE 不落 chardev |
@@ -45,6 +44,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-042 | 2026-12-01 16:36 | arch dump 超限（载体寄存器图重排；阈值未动） |
 | m20-infra-018 | 2026-12-01 16:13 | L3 工具修复（balance 2.0 / 长尾 120s / 日志 / entrypoint / self-test 清理 / k2） |
 | m20-chipyard-007 | 2026-12-01 15:45 | 节点缓存补丁集 gitlink 校验（ISS-m20-201）；200 待 chipyard 释放 |
 | m20-testcases-041 | 2026-12-01 15:42 | arch-cache 签名错位（载体读 rc4/rc5；期望未改） |

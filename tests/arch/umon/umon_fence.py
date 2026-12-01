@@ -98,6 +98,12 @@ SAVE_SLOT = 0x3ffb_0100
 
 ROM_BASE = P.ROM_BASE
 TIMEOUT = runlimit.DEFAULT_TIMEOUT   # 失败路径短时限（ISS-522）
+
+# `spec/DADAO-12 §3.4`（R3）：`cg0`–`cg3` 的 `rc14`/`rc15` 是
+# `<mode>_switch_run_mode` / `<mode>_excp_vector`；原 `rc8`/`rc10` 归 reserved
+# （访问 ⇒ `CFXREG`）。写 reserved 槽会让每条 probe 都自陷一次。
+RC_SWITCH = 14
+RC_VECTOR = 15
 SIG = _signature.Emitter(P)     # word-builder 形态的签名机制（单一实现）
 
 # `fence` 编码（`contracts/opcodes.yaml`：opc 0x79、mask 0xFF000000、
@@ -348,11 +354,18 @@ class _AddrSites:
 
 
 def _fault_handler():
-    """hmon 同步异常：记 cause_id 到故障槽，回到 `cause_ip + 4`。"""
+    """hmon 同步异常：记 cause_id 到故障槽，回到 `cause_ip + 4`。
+
+    cause 在 `cg4`（`§3.5`：rc4 = cause_id、rc2 = cause_ip），`escape` 只认
+    `cg5 rc0`–`rc3` 出口意图（`§3.6`），且 `imms18` 必须为 0（非 0 ⇒ `ILLI`）。
+    """
     seq = P.Seq()
-    seq.e(P.cfx2rd(3, 5, 2, 5))         # cfx_hmon cg5 rc2 = excp_cause_id
-    seq.e(P.st_o(5, 7, 0))              # [FAULT_SLOT] = cause
-    seq.e(P.escape(3, 1))               # escape cfx_hmon, [cause_ip, +4]
+    seq.e(P.cfx2rd(3, 4, 4, 9))         # cfx_hmon cg4 rc4 = excp_cause_id
+    seq.e(P.st_o(9, 7, 0))              # [FAULT_SLOT] = cause
+    seq.e(P.cfx2rd(3, 5, 2, 9))         # cg5 rc2 = 出口 ip（进入时 = cause_ip）
+    seq.e(P.add_si(9, 4))               # 跳过触发指令
+    seq.e(P.cfx2rc(3, 5, 2, 9))         # 出口意图 rc2 = cause_ip + 4
+    seq.e(P.escape(3, 0))               # escape cfx_hmon（imms18 SBZ）
     return seq.resolve()
 
 
@@ -371,24 +384,25 @@ def build_program(case_id, mode):
     if hmon_observe:
         # 故障处理程序放在 body 之后的固定偏移；地址先占位，body 定长后回填
         addr.emit(seq, 22, "HANDLER")
-        seq.e(P.cfx2rc(3, 3, 10, 22))   # cfx_hmon.hypv.excp_vector
+        seq.e(P.cfx2rc(3, 3, RC_VECTOR, 22))    # cfx_hmon.hypv.excp_vector
         seq.e(*P.load_rb(7, FAULT_SLOT))
 
     if mode != "hmon":
         # 保存 cfx_hmon 的 hypv 行（向量 + switch_run_mode），收尾还原
-        seq.e(P.cfx2rd(3, 3, 10, 5))
+        seq.e(P.cfx2rd(3, 3, RC_VECTOR, 5))
         seq.e(*P.load_rb(7, SAVE_SLOT), P.st_o(5, 7, 0))
-        seq.e(P.cfx2rd(3, 3, 8, 5))
+        seq.e(P.cfx2rd(3, 3, RC_SWITCH, 5))
         seq.e(P.st_o(5, 7, 8))
         row = 2 if mode == "smon" else 0     # supv / user 行
         # 该模式行的收尾向量：trap cfx_hmon 回到 hypv 的 HYPV_RET
         addr.emit(seq, 6, "HYPV_RET")
-        seq.e(P.cfx2rc(3, row, 10, 6))
-        seq.e(*_load_rd4(6, mode_codes()["hmon"]), P.cfx2rc(3, row, 8, 6))
+        seq.e(P.cfx2rc(3, row, RC_VECTOR, 6))
+        seq.e(*_load_rd4(6, mode_codes()["hmon"]),
+              P.cfx2rc(3, row, RC_SWITCH, 6))
         # hypv 行：进入目标模式
         addr.emit(seq, 6, "MODE_ENTRY")
-        seq.e(P.cfx2rc(3, 3, 10, 6))
-        seq.e(*_load_rd4(6, mode_codes()[mode]), P.cfx2rc(3, 3, 8, 6))
+        seq.e(P.cfx2rc(3, 3, RC_VECTOR, 6))
+        seq.e(*_load_rd4(6, mode_codes()[mode]), P.cfx2rc(3, 3, RC_SWITCH, 6))
         seq.e(P.trap(3, 0), P.swym())
         seq.mark("MODE_ENTRY")
 
@@ -407,8 +421,8 @@ def build_program(case_id, mode):
         seq.e(P.trap(3, 0), P.swym())    # 回到 hypv（经该模式行）
         seq.mark("HYPV_RET")
         seq.e(*P.load_rb(7, SAVE_SLOT))
-        seq.e(P.ld_o(5, 7, 0), P.cfx2rc(3, 3, 10, 5))
-        seq.e(P.ld_o(5, 7, 8), P.cfx2rc(3, 3, 8, 5))
+        seq.e(P.ld_o(5, 7, 0), P.cfx2rc(3, 3, RC_VECTOR, 5))
+        seq.e(P.ld_o(5, 7, 8), P.cfx2rc(3, 3, RC_SWITCH, 5))
 
     SIG.dump(seq, SIG_BUF, len(probes))
     seq.e(*P.exit_seq(0))

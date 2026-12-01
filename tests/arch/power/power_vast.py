@@ -10,21 +10,21 @@
 
   * cfx 编号（`cfx_power = 63`、`cfx_hmon = 3`）：`.tao/contracts/contract-cfx-aliases.md`
     §1 标量别名表；
-  * `cg7` 块 0（BootROM）的 `desc`/`attr` 位号（`exists`/`ROM`/`R`/`X`）：
+  * `cg6` 块 0（BootROM）的 `desc`/`attr` 位号（`exists`/`ROM`/`R`/`X`）：
     `spec/DADAO-12-SEE-主管系统运行环境.md §3.7`；`desc = exists|ROM`、
     `attr = R|X`、`start = BootROM 起始地址 − (63 << 42)`、`size` = BootROM
     字节数：`spec/Kaiwu-测试机运行环境.md §3`（Vast 显式值 `0x3ff_ffc0_0000`
     / `0x40_0000`）；起始地址/字节数另与 `contracts/machine.yaml` 的 vast
     profile 双向核对；
   * 复位 `inner_cfx_code = 63`：`spec/Kaiwu §1`（复位向量 = `cfx_power` 的
-    hypv 入口）＋ `DADAO-12 §5.2` 第 5/6 步（`trap` 进入时把**改写前**的
-    `inner_cfx_code` 存进目标 cfx 的 `cg5 rc1`）⇒ 它的可观测形式就是
-    power→hmon 帧里的 `excp_prev_cfx_code`；
+    hypv 入口）＋ `DADAO-12 §5.2`（`trap` 进入时把**改写前**的
+    `inner_cfx_code` 抄进目标 cfx 的 `cg5 rc1` 出口意图；原因字段在 `cg4`）
+    ⇒ 它的可观测形式就是 power→hmon 帧里的 `cg5 rc1`/`cg4 rc4`/`cg4 rc2`；
   * 运行模式编码（user/jail/supv/hypv = 0/1/2/3）：`spec/Kaiwu §7.1`；
   * `CFXTRAP = 1 << 0`、`CFXREG = 1 << 2`：`.tao/contracts/contract-see.md
     §6.1`（monitor 视角同步原因表）；
-  * `cg7` 全部只读、写任意 rc ⇒ `CFXREG`；`cfx_power_ctrl`（`cg8 rc1`，WO）
-    读 ⇒ 读写属性不匹配 ⇒ `CFXREG`：`DADAO-12 §3.8`/`§4.12`、`SimRISC-11
+  * `cg6` 全部只读、写任意 rc ⇒ `CFXREG`；`cfx_power_ctrl`（`cg8 rc1`，WO）
+    读 ⇒ 读写属性不匹配 ⇒ `CFXREG`：`DADAO-12 §3.7`/`§4.11`、`SimRISC-11
     特权指令`（WO 只写）、`spec/Kaiwu §3`（Vast 实现该寄存器）。
 
 期望值的唯一真源是上述派生函数；`tests/arch/power/expected.yaml` 的
@@ -35,8 +35,8 @@
 复用 `tools/testcases/arch/node_probe_prelude.py` 的启动链：power 段
 （`RESET_PC+0`，cfx63/hypv）装 `cfx_hmon.hypv.excp_vector` 后
 `trap cfx_hmon, 0`；hmon 段（`RESET_PC+0x200`）按 step5 同序建页表/开 PTW 后
-跳到 body（`RESET_PC+0x1000`）。body 进入时仍在 **hmon/hypv**，`cfx_hmon cg5`
-里留着 power 的移交帧；body 先把移交值抄进签名槽，再按
+跳到 body（`RESET_PC+0x1000`）。body 进入时仍在 **hmon/hypv**，`cfx_hmon`
+的 `cg4`/`cg5` 里留着 power 的移交帧；body 先把移交值抄进签名槽，再按
 `tests/arch/common/env-README.md` 的同一协议切到 `smon`/`umon` 跑寄存器面
 （`cfx_hmon` 的 `<mode>` 行 `switch_run_mode` + `excp_vector` + `trap
 cfx_hmon`），收尾回 hypv。
@@ -44,8 +44,8 @@ cfx_hmon`），收尾回 hypv。
 ## 观测（签名流，槽 = 一个观测点）
 
 `arch-power-001`（36 槽）：移交 4 槽（`prev_cfx` = 63、`prev_mode` = hypv、
-`cause_id` = `CFXTRAP`、`cause_ip` 落在 BootROM 窗口的归一化标志）；`cg7`
-块 0 四字段 + 块 1–15 的 `desc` + 块 15 的 `start/size/attr`（22 槽）；`cg4`/`cg6`
+`cause_id` = `CFXTRAP`、`cause_ip` 落在 BootROM 窗口的归一化标志）；`cg6`
+块 0 四字段 + 块 1–15 的 `desc` + 块 15 的 `start/size/attr`（22 槽）；`cg7`/`cg6`
 配置面 7 槽；`cfx_power_ctrl`（`cg8 rc1`，WO）**写 0 被接受** 1 槽（`m16-chipyard-031`，
 原因槽仍 0）；收尾在 hypv 做 `cg5 rc1` 的 RW 回读（写哨兵、还原 cfxha，2 槽）。
 
@@ -63,9 +63,9 @@ cfx_hmon`），收尾回 hypv。
     （QEMU `m16-qemu-006`、gem5 `m16-gem5-025`、RTL `m16-chipyard-031`）；bit0/1/2
     的副作用（结束仿真，复位约定为「结束 + harness 重启」）只由 RTL 写侧探针
     断言，不进签名流；
-  * `cfx_power` 的 `cg4 rc1`（`version`）是 HW 值，spec 不规定、测试机约定
-    也不在合约里 ⇒ 不写进逐槽判据（`cg4` 的 `cfx_id` 与四个计数器、`cg6`
-    的 rc0/rc1 RW 已纳入，见 `_config_slots`）；
+  * `cfx_power` 的 `cg7 rc1`（`version`）是 HW 值，spec 不规定、测试机约定
+    也不在合约里 ⇒ 不写进逐槽判据（`cg7` 的 `cfx_id` 与四个计数器、`cg7`
+    `rc63`/`rc62` 的 RW 已纳入，见 `_config_slots`）；
   * 电源语义本身（`bit0/1/2` = 关机/硬复位/软复位）不做板级断电/重启验证：
     测试机约定只到「结束仿真」（任务书「不做」第 1 条）。
 
@@ -119,6 +119,12 @@ ROM_BASE = P.ROM_BASE
 # （默认 10 s，`DADAO_ARCH_TIMEOUT` 放宽；`-d cpu` dump 运行中即按上限截断）。
 TIMEOUT = runlimit.DEFAULT_TIMEOUT
 SIG = _signature.Emitter(P)
+
+# `spec/DADAO-12 §3.4`（R3）：`cg0`–`cg3` 的 `rc14`/`rc15` 是
+# `<mode>_switch_run_mode` / `<mode>_excp_vector`；原 `rc8`/`rc10` 归 reserved
+# （访问 ⇒ `CFXREG`）。
+RC_SWITCH = 14
+RC_VECTOR = 15
 
 # `cg5 rc1` 的 RW 回读哨兵（`DADAO-12 §3.6`：该字段 RW）。
 RW_SENTINEL = 0x25
@@ -269,34 +275,37 @@ def opcode_value(entry_id: str) -> int:
 # ---------------------------------------------------------------------------
 # 探针表（覆盖点见模块 docstring）
 # ---------------------------------------------------------------------------
-# `cg6` scratch 的 RW 哨兵（`DADAO-12 §3.7`：软件可用的 RW 寄存器）。
+# `cg7` scratch 的 RW 哨兵（`DADAO-12 §3.8`：`rc63` 向下连续分配，N ≥ 2）。
 SCRATCH0 = 0x5A5A_5A5A_5A5A_5A5A
 SCRATCH1 = 0xA5A5_A5A5_A5A5_A5A5
 
 
 def _config_slots(power: int):
-    """`cg4`/`cg6`（`DADAO-12 §3.5`/§3.7）的 7 个槽（`ISS-524`/DIV-13）。
+    """`cg7` 的配置/计数槽与 scratch RW 槽（`DADAO-12 §3.8`；`ISS-524`/DIV-13）。
 
-    `cfx_id` 取自 `contract-cfx-aliases §1`；四个计数器为 0：本探针没有任何
-    `trap`/异常/`escape` 以 `cfx_power` 为目标（移交的 `trap` 目标是
-    `cfx_hmon`），`DADAO-12 §3.5` 定义它们按**进入该 cfx** 计数。`cg6` 只
-    测试 rc0/rc1 的 RW 往返：`§3.7` 保证至少 2 个 scratch，数量本身是 HW
-    值（`cg4 rc6`），不在本槽面里写死实现值。
+    `cfx_id` 与四个计数器在 `cg7 rc0`/`rc2`–`rc5`（原 `cg4`，`§3.8` 重排）；
+    计数器为 0：本探针没有任何 `trap`/异常/`escape` 以 `cfx_power` 为目标
+    （移交的 `trap` 目标是 `cfx_hmon`），`§3.8` 定义它们按**进入该 cfx** 计数。
+    scratch 从 `rc63` 向下分配（`cg7 rc6` = N ≥ 2），本探针只用最高两个
+    `rc63`/`rc62`，N 本身是 HW 值，不写死。
     """
     out = [
-        ("power_cfx_id", ("reg", power, 4, 0, cfx_codes()["power"])),
-        ("power_trap_num", ("reg", power, 4, 2, 0)),
-        ("power_sync_num", ("reg", power, 4, 3, 0)),
-        ("power_async_num", ("reg", power, 4, 4, 0)),
-        ("power_escape_num", ("reg", power, 4, 5, 0)),
-        ("power_scratch0_rw", ("rw", power, 6, 0, SCRATCH0)),
-        ("power_scratch1_rw", ("rw", power, 6, 1, SCRATCH1)),
+        ("power_cfx_id", ("reg", power, 7, 0, cfx_codes()["power"])),
+        ("power_trap_num", ("reg", power, 7, 2, 0)),
+        ("power_sync_num", ("reg", power, 7, 3, 0)),
+        ("power_async_num", ("reg", power, 7, 4, 0)),
+        ("power_escape_num", ("reg", power, 7, 5, 0)),
+        ("power_scratch0_rw", ("rw", power, 7, 63, SCRATCH0)),
+        ("power_scratch1_rw", ("rw", power, 7, 62, SCRATCH1)),
     ]
     return [("mid", label, spec) for label, spec in out]
 
 
 def _space_slots(power: int):
-    """`arch-power-001` 的 22 个寄存器面槽（同一张表也给 RTL 生成器用）。"""
+    """`arch-power-001` 的 22 个寄存器面槽（同一张表也给 RTL 生成器用）。
+
+    `cg6` 是内部空间描述（`DADAO-12 §3.7`），全部只读。
+    """
     pw = power_space()
     out = [
         ("space0_desc", ("reg", power, 6, 0, pw["desc"])),
@@ -330,14 +339,15 @@ def slot_table(case_id):
     if case_id == "arch-power-001":
         out = [
             # 移交帧（power -> hmon）：进入 body 时仍在 hmon/hypv，
-            # `cfx_hmon cg5` 保留 power 段那次 `trap` 的现场。必须在降模式
-            # **之前**读（降模式自身的 `trap cfx_hmon` 会重写该帧）。
+            # `cfx_hmon cg4` 保留 power 段那次 `trap` 的现场（`§3.5`：rc4 =
+            # cause id、rc2 = cause ip），`cg5` 是出口意图（`§3.6`）。必须在
+            # 降模式**之前**读（降模式自身的 `trap cfx_hmon` 会重写该帧）。
             ("pre", "hmon_prev_cfx", ("reg", hmon, 5, 1, power)),
             ("pre", "hmon_prev_mode", ("reg", hmon, 5, 0,
                                       mode_codes()["hmon"])),
-            ("pre", "hmon_cause_id", ("reg", hmon, 5, 2,
+            ("pre", "hmon_cause_id", ("reg", hmon, 4, 4,
                                      causes["CFXTRAP"])),
-            ("pre", "hmon_cause_ip_in_rom", ("ip_in_rom", hmon, 5, 3, 1)),
+            ("pre", "hmon_cause_ip_in_rom", ("ip_in_rom", hmon, 4, 2, 1)),
         ]
         out.extend(_config_slots(power))
         out.extend(_space_slots(power))
@@ -558,12 +568,18 @@ def _fault_handler(hmon: int):
     """hmon 同步异常：记 cause_id 到故障槽，回到 `cause_ip + 4`。
 
     用 rd9（不是 rd5）：诊断探针的「读回值」槽也放在 rd5，处理程序不得改写它。
+    cause 在 `cg4`（§3.5：rc4 = cause_id、rc2 = cause_ip），`escape` 只认
+    `cg5 rc0`–`rc3` 出口意图（§3.6），且 `imms18` 必须为 0（非 0 ⇒ `ILLI`）——
+    跳过故障指令要把 `cg5 rc2` 写成 `cause_ip + 4` 再 `escape cfxHA`。
     """
     seq = P.Seq()
-    seq.e(P.cfx2rd(hmon, 5, 2, 9))
+    seq.e(P.cfx2rd(hmon, 4, 4, 9))      # cfx_hmon cg4 rc4 = excp_cause_id
     seq.e(*P.load_rb(7, FAULT_SLOT))
     seq.e(P.st_o(9, 7, 0))              # [FAULT_SLOT] = cause
-    seq.e(P.escape(hmon, 1))
+    seq.e(P.cfx2rd(hmon, 5, 2, 9))      # cg5 rc2 = 出口 ip（进入时 = cause_ip）
+    seq.e(P.add_si(9, 4))               # 跳过触发指令
+    seq.e(P.cfx2rc(hmon, 5, 2, 9))      # 出口意图 rc2 = cause_ip + 4
+    seq.e(P.escape(hmon, 0))            # escape cfxHA（imms18 SBZ）
     return seq.resolve()
 
 
@@ -585,7 +601,7 @@ def build_program(case_id, mode):
     # 故障处理程序放在 body 之后的固定偏移；地址先占位，body 定长后回填。
     if need_handler:
         addr.emit(seq, 22, "HANDLER")
-        seq.e(P.cfx2rc(hmon, 3, 10, 22))    # cfx_hmon.hypv.excp_vector
+        seq.e(P.cfx2rc(hmon, 3, RC_VECTOR, 22))   # cfx_hmon.hypv.excp_vector
 
     # 模式切换的权限准备：smon 访问 cfx_power 的任一 cg 要其 `cg3 rc12`
     # （deleg）对应位 = 0（`DADAO-12 §3.4`；缺省全 1 ⇒ supv 全拒）。降模式前
@@ -610,19 +626,19 @@ def build_program(case_id, mode):
     if mode != "hmon":
         seq.e(*P.load_rb(8, SAVE_SLOT))
         # 保存 cfx_hmon 的 hypv 行（向量 + switch_run_mode），收尾还原
-        seq.e(P.cfx2rd(hmon, 3, 10, 5))
+        seq.e(P.cfx2rd(hmon, 3, RC_VECTOR, 5))
         seq.e(P.st_o(5, 8, 0))
-        seq.e(P.cfx2rd(hmon, 3, 8, 5))
+        seq.e(P.cfx2rd(hmon, 3, RC_SWITCH, 5))
         seq.e(P.st_o(5, 8, 8))
         row = 2 if mode == "smon" else 0     # supv / user 行
         # 该模式行的收尾向量：`trap cfx_hmon` 回到 hypv 的 HYPV_RET
         addr.emit(seq, 6, "HYPV_RET")
-        seq.e(P.cfx2rc(hmon, row, 10, 6))
-        seq.e(*_load4(6, mods["hmon"]), P.cfx2rc(hmon, row, 8, 6))
+        seq.e(P.cfx2rc(hmon, row, RC_VECTOR, 6))
+        seq.e(*_load4(6, mods["hmon"]), P.cfx2rc(hmon, row, RC_SWITCH, 6))
         # hypv 行：进入目标模式
         addr.emit(seq, 6, "MODE_ENTRY")
-        seq.e(P.cfx2rc(hmon, 3, 10, 6))
-        seq.e(*_load4(6, mods[mode]), P.cfx2rc(hmon, 3, 8, 6))
+        seq.e(P.cfx2rc(hmon, 3, RC_VECTOR, 6))
+        seq.e(*_load4(6, mods[mode]), P.cfx2rc(hmon, 3, RC_SWITCH, 6))
         seq.e(P.trap(hmon, 0), P.swym())
         seq.mark("MODE_ENTRY")
 
@@ -634,8 +650,8 @@ def build_program(case_id, mode):
         seq.e(P.trap(hmon, 0), P.swym())    # 回到 hypv（经该模式行）
         seq.mark("HYPV_RET")
         seq.e(*P.load_rb(8, SAVE_SLOT))
-        seq.e(P.ld_o(5, 8, 0), P.cfx2rc(hmon, 3, 10, 5))
-        seq.e(P.ld_o(5, 8, 8), P.cfx2rc(hmon, 3, 8, 5))
+        seq.e(P.ld_o(5, 8, 0), P.cfx2rc(hmon, 3, RC_VECTOR, 5))
+        seq.e(P.ld_o(5, 8, 8), P.cfx2rc(hmon, 3, RC_SWITCH, 5))
 
     if save_deleg:
         seq.e(*P.load_rb(8, SAVE_SLOT))
@@ -781,8 +797,8 @@ def run_case(case_id, mode, engine, work, timeout=TIMEOUT):
 # ---------------------------------------------------------------------------
 DIAG_PROBES = (
     ("power_ctrl_write0", "wr", 8, 1),
-    ("power_id_cg4", "rd", 4, 0),
-    ("power_scratch_cg6", "rd", 6, 0),
+    ("power_id_cg7", "rd", 7, 0),
+    ("power_scratch_cg7", "rd", 7, 63),
 )
 
 
@@ -798,7 +814,7 @@ def build_diagnose_program():
     addr = _AddrSites()
     SIG.begin(seq, SIG_BUF, 2 * len(DIAG_PROBES))
     addr.emit(seq, 22, "HANDLER")
-    seq.e(P.cfx2rc(hmon, 3, 10, 22))
+    seq.e(P.cfx2rc(hmon, 3, RC_VECTOR, 22))
     for _, kind, cg, rc in DIAG_PROBES:
         seq.e(*P.load_rb(7, FAULT_SLOT))
         seq.e(P.st_o(0, 7, 0))              # 清 cause 槽
@@ -971,7 +987,7 @@ def main(argv=None) -> int:
     ap.add_argument("--selfcheck", action="store_true")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--diagnose", action="store_true",
-                    help="跑未纳入判据的差分探针（写 0/cg4/cg6），逐方报告")
+                    help="跑未纳入判据的差分探针（写 0/cg7 rc0/cg7 rc63），逐方报告")
     # `run_arch` 的多模式 driver 契约会附带这三个参数；本载体不需要。
     ap.add_argument("--bootrom", default=None)
     ap.add_argument("--cache-model", default=None)

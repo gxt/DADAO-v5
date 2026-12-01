@@ -102,7 +102,7 @@ def render(case_id: str) -> str:
 
 
 def render_diagnose() -> str:
-    """未纳入判据的差分探针（写 0 / 读 cg4 / 读 cg6）：每探针两槽（cause, 值）。
+    """未纳入判据的差分探针（写 0 / 读 cg7 rc0 / 读 cg7 rc63）：每探针两槽（cause, 值）。
 
     只作 `--diagnose` 的逐方报告（QEMU/gem5 与 RTL 的现状对照），不进
     `expected.yaml`（规范与实现不一致时，不拿实现现状当期望）。
@@ -244,7 +244,7 @@ def main(argv=None) -> int:
                     help="arch-power-001/002 或 write0 / poweroff / hard-reset "
                          "/ soft-reset")
     ap.add_argument("--diagnose", action="store_true",
-                    help="渲染未纳入判据的差分探针（写 0/cg4/cg6）")
+                    help="渲染未纳入判据的差分探针（写 0/cg7 rc0/cg7 rc63）")
     ap.add_argument("--out", default=None, help="输出 .S（缺省 stdout）")
     args = ap.parse_args(argv)
     carrier = load_carrier()

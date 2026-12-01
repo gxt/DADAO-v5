@@ -474,7 +474,7 @@ def main(argv=None) -> int:
     ap.add_argument("--toolchain-bin", default=None,
                     help="llvm-mc/ld.lld 所在目录（缺省 = 安装根 host 工具链）")
     ap.add_argument("--diagnose", action="store_true",
-                    help="跑未纳入判据的差分探针（写 0/cg4/cg6）")
+                    help="跑未纳入判据的差分探针（写 0/cg7 rc0/cg7 rc63）")
     ap.add_argument("--write-side", action="store_true",
                     help="跑 cfx_power ctrl 写侧探针（写 0 接受 + bit0/1/2 "
                          "结束仿真；m16-chipyard-031）")

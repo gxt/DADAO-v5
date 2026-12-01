@@ -1513,3 +1513,65 @@
     `make apply-series` 自行生成」，与 m20-chipyard-007 新增的 `sync_cache.py` 口径冲突（导出并校验
     `refs/dadao/patched/<mirror>/<commit>`，节点不再只核 lock pin）。落点：给 §14 补一条 rev 条目并
     改写该句（语义变更属用户已授范围，文档随本件合入时一并更新）。'
+- id: ISS-m20-300
+  scope:
+  - testcases
+  - arch
+  - gem5
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】与 `m20-testcases-042` 同根：`tools/gem5/check_node_escape_intr.py:101`
+  仍用合并前寄存器图写 `cfx2rc(3, 3, 10, 22)`（`cfx_hmon cg3 rc10` 向量）——`DADAO-12 §3.4`
+  的 R3 重排把 `<mode>_excp_vector` 从 `rc10` 迁到 `rc15`，`rc10` 归 reserved（访问 ⇒ `CFXREG`），
+  该 gem5 工具探针按 §3.4 应一进入就自陷（静态推断、未实跑；与 umon-012/013 的 135 MB dump 同一失效形态）。落点：改
+  `cfx2rc(3, 3, RC_VECTOR=15, 22)` 并按需同步 `cg4` cause / `escape imms18=0` 口径。'
+- id: ISS-m20-301
+  scope:
+  - testcases
+  - arch
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】`tests/arch/umon/check_cfx02_regs.py` 的期望表仍是合并前寄存器图：`cg4` 当
+  counters、`cg6` 当 scratch、`cg7` 当空间描述，向量用 `rc8`/`rc10`。`DADAO-12 §3.4`–§3.8
+  重排后（`cg4` 同步现场 / `cg5` 出口意图 / `cg6` 空间 / `cg7` 配置与 scratch；`rc14`/`rc15`
+  为 switch/vector），该辅助探针若被重新接成用例会逐条自陷。当前未登记进 `tests/arch/arch.yaml`
+  （无 case 引用），故不在任何门控内。落点：按 §3.4–§3.8 重写期望表（或改造为专门的 R3 面探针）。'
+- id: ISS-m20-302
+  scope:
+  - testcases
+  - arch
+  - qemu
+  - gem5
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P2】`cfx_power` 的 `cg6` 空间块在两处 spec 间冲突（待裁定），`arch-power-001` 的槽 15/16.. 期望
+   「块 1..15 desc = 0」与 `spec/Kaiwu §3`「`cfx_power` 的 `cg6` 其余空间块 `exists = 0`」一致：
+   `spec/DADAO-12 §2.1` 表又列 power 另有 8 KiB SRAM（`0xffff_0000_0000`，`spec/Kaiwu §4` Vast 表
+   同列为 `power SRAM`），且 `§2.1` 同时写「`cfx_power` 是否设 SRAM 由平台规范规定（不属本册架构约束）」。
+   实测（`m20-testcases-042`）：gem5 返回块 1 `desc=3`（= `§2.1` 的 SRAM 行），QEMU 返回 0（= Kaiwu §3
+   约定）⇒ `arch-power-001` 的 gem5 腿在 3 个模式下各红 1 槽（槽 15 期望 0 实际 3），其余 35 槽逐槽相同。
+   **待裁定**：是 QEMU 补 `cfx_power cg6` 块 1、还是 Kaiwu §3 的「其余块 exists=0」为 stale（变更日志
+   「power 在 Vast 设 SRAM；§3 的 cg6 块值同步」指向后者）；裁定后再定 `tests/arch/power/power_vast.py`
+   的 `_space_slots` 是否按 §2.1 表派生块 1。'
+- id: ISS-m20-303
+  scope:
+  - testcases
+  - chipyard
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】`arch-power-001` 的 chipyard（WumingVast）腿跑不完：默认 `--timeout 180` 与
+  900 s 复核均 `rc=-2`（超时被终止），`sim/semi.out` 0 B、`sim.log` 只有
+  `WumingSemi init…` 一行，没有签名流。标定：同驱动的 `arch-umon-013`（10 槽 / ~110 条）
+  在 RTL 上 62 s 完成（`m20-testcases-042` 实测），`arch-power-001` 36 槽 / ~620 条按此比例
+  约 5 min，15 min 仍未结束 ⇒ 疑为 RTL 侧 `cfx_power` 的 `cg7`/`cg6` 面（本任务把探针从
+  合并前寄存器图改到 `DADAO-12 §3.6`–§3.8 后首次真正读到这些槽）未实现/帧返回异常，或单纯
+  慢到不可用；未取证到具体 PC。落点：RTL 侧按 §3.7/§3.8 核对 `cfx_power cg6`/`cg7` 面，
+  并用 hmon 帧计数或 `+max_cycles` 定位停点；定位前该腿不计 PASS。'

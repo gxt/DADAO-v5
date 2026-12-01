@@ -2,7 +2,7 @@
 # （`m16-testcases-016`）。
 #
 # **登记，不是判据**：期望值的唯一真源是 `tests/arch/power/power_vast.py` 的
-# 派生函数（`contract-see` / `DADAO-12 §3.8` / `spec/Kaiwu §3` / `machine.yaml`），
+# 派生函数（`contract-see` / `DADAO-12 §3.6`–§3.8 / `spec/Kaiwu §3` / `machine.yaml`），
 # 本文件的 `signature` 由驱动 `--selfcheck` 与现场派生值**双向**核对；两者不符
 # 即红（不许单侧手改）。
 #
@@ -11,9 +11,9 @@
 #
 # 判据来源：
 #   * `cfx_power = 63` / `cfx_hmon = 3`：`.tao/contracts/contract-cfx-aliases.md §1`
-#   * `cg7` 块 0（BootROM）：`DADAO-12 §3.8` + `spec/Kaiwu §3` + `contracts/machine.yaml`
+#   * `cg6` 块 0（BootROM）：`DADAO-12 §3.7` + `spec/Kaiwu §3` + `contracts/machine.yaml`
 #   * `CFXTRAP = 1<<0` / `CFXREG = 1<<2`：`.tao/contracts/contract-see.md §6.1`
-#   * 寄存器的只读/只写属性：`DADAO-12 §3.8`（cg7 只读）、`§4.12`（power ctrl WO）
+#   * 寄存器的只读/只写属性：`DADAO-12 §3.7`（cg6 只读）、`§4.11`（power ctrl WO）
 schema: 1
 cases:
   - id: arch-power-001
@@ -24,17 +24,17 @@ cases:
         signature: [0x3f, 0x3, 0x1, 0x1]
       - label: config
         note: >-
-          cg4（cfx_id=63、四个计数器=0——探针没有以 cfx_power 为目标的进入）
-          与 cg6 rc0/rc1 的 RW 往返（DADAO-12 §3.5/§3.7）
+          cg7（cfx_id=63、四个计数器=0——探针没有以 cfx_power 为目标的进入）
+          与 cg7 rc63/rc62 的 RW 往返（DADAO-12 §3.8）
         signature: [0x3f, 0x0, 0x0, 0x0, 0x0,
                     0x5a5a5a5a5a5a5a5a, 0xa5a5a5a5a5a5a5a5]
       - label: space
-        note: cg7：块 0 = BootROM（desc/start/size/attr）、块 1–15 desc = 0、块 15 start/size/attr = 0
+        note: cg6：块 0 = BootROM（desc/start/size/attr）、块 1–15 desc = 0、块 15 start/size/attr = 0
         signature: [0x5, 0x3ffffff0000, 0x10000, 0x5, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0]
       - label: write0
         note: >-
           cfx_power_ctrl（cg8 rc1，WO）写 0 被接受：固件 hmon 的 cause 槽保持 0
-          （不产生 CFXREG）——DADAO-12 §4.12 + SimRISC-11「WO 只写」；读侧拒绝面
+          （不产生 CFXREG）——DADAO-12 §4.11 + SimRISC-11「WO 只写」；读侧拒绝面
           见 arch-power-002。bit0/1/2 的副作用会结束仿真，由 RTL 写侧探针断言。
         signature: [0x0]
       - label: rw
