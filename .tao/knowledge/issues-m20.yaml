@@ -836,7 +836,7 @@
   status: open
   closed_in: null
   resolved_by: null
-  title: '【P3】libc-test **dynamic** 档基线红：`regression/malloc-brk-fail` 在 static/dynamic
+  title: '【P3·KNOWN-RED 保留】libc-test **dynamic** 档基线红：`regression/malloc-brk-fail` 原文记 static/dynamic
     两档均 FAIL（`[292/340] FAIL`，exit 1），`m20-qemu-003` 已证为**基线子集**（未修 shared qemu 同样失败），与信号帧无关。归因指向
     libc.so 动态链接构建（`TESTCASES-104t` 记过同类）。处置：先定位是 brk 语义（qemu/user-mode 的 brk 上限）还是动态装载布局，再决定修或登记
     KNOWN-RED；在定位前 dynamic 档门控按「基线子集」口径读。
@@ -847,7 +847,14 @@
     【M20-11-30 复核 c（部分）：现场 --filter regression/malloc-brk-fail ⇒ static PASS、dynamic
     FAIL（run_libc_test_user.py 报 malloc-brk-fail.c:73 malloc(10000) succeeded after
     memory is filled）⇒ 原文「两档均 FAIL」已部分过时。建议落点：定位 dynamic 下 mallocng reclaim_gaps 捐赠与
-    TESTCASES-100t 补丁预算；预估 4 h】'
+    TESTCASES-100t 补丁预算；预估 4 h】
+
+    【M20-12-01 结论（m20-testcases-045）：现场订正为 **static PASS / dynamic FAIL**，dynamic 档按基线子集口径读
+    （qemu-user 同例同为 FAIL，非 qemu-system 引入）。判定 **KNOWN-RED**；依据 strace（`prlimit64(RLIMIT_DATA,{rlim_cur=0})`
+    后不再发 `brk`/`mmap`、直接 `write` 成功）与现行 prime 补丁记录，落在 `docs/TestReports/M20-语料判读结论.md` §3。
+    复评条件：qemu-user dynamic 基线转绿，或 mallocng 的 reclaim_gaps 捐赠/prime 预算重标定后 dynamic 稳定 PASS。
+    关闭方式：**保留 open、不修**（修需改 libc-test 语料或 mallocng prime，超出语料判读范围）；复评条件成立或用户书面裁定迁
+    divergence 清单时再关闭。】'
 - id: ISS-m20-039
   scope:
   - qemu
@@ -1340,26 +1347,32 @@
   scope:
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
-  title: '【P3】ansibench `coremark` 在 qemu-system 上 SIGSEGV（rc=139）：100000 次迭代按语料公式申请线性内存
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-045（语料判读结论落档：判定 coremark 为「用例本身不适用」，不改语料/内核，候选 divergence 待用户书面认可）
+  title: '【P3·用例本身不适用，已关闭】ansibench `coremark` 在 qemu-system 上 SIGSEGV（rc=139）：100000 次迭代按语料公式申请线性内存
     4 GiB，被内核 `__vm_enough_memory` 拒绝（console：`__vm_enough_memory: pid: 17, comm:
     ansibench__core, bytes: 4294967296 not enough memory for the allocation`）后语料未处理
     ENOMEM 即解引用 ⇒ SIGSEGV。判定：属「测试假定可用内存（≥4 GiB）与 Vast PA 1 GiB + overcommit 上限不符」的用例环境不适用，非
-    overcommit/brk 语义缺陷、非内核 bug；与 ISS-m20-080（窄原子）、ISS-left-027（devmem mmap）无直接关系，不硬关联。落点：本轮报告
-    已按「用例本身不适用」登记；要真跑 coremark 需降迭代次数（Tiny 轮 2000 次在 TCG 不足 10 s 又触发语料 invalid 自检）或提供 ≥4
-    GiB/放宽 overcommit——三者目前不可同时满足，是否投入由用户裁定。'
+    overcommit/brk 语义缺陷、非内核 bug；与 ISS-m20-080（窄原子）、ISS-left-027（devmem mmap）无直接关系，不硬关联。
+
+    【M20-12-01 结论（m20-testcases-045）：判定「用例本身不适用」，依据为上述 console 行（`bytes: 4294967296`）与 1 GiB guest 环境对比，
+    落在 `docs/TestReports/M20-语料判读结论.md` §1。复评条件：guest RAM ≥4 GiB 或 overcommit/RLIMIT 放宽到能容纳 4 GiB，且 coremark 仍过
+    10 s 有效性阈值。关闭方式：本册关闭，不改语料/内核、不写豁免；候选 divergence 待用户书面认可后另立任务落地。】'
 - id: ISS-m20-102
   scope:
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
-  title: '【P3】ansibench `hint` 在 qemu-system 上超例内预算（rc=124，`--timeout 300` s）：hint 初始化阶段在
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-045（语料判读结论落档：判定 hint 为「模型速度限制」，不改语料/不提高阈值，候选 divergence 待用户书面认可）
+  title: '【P3·模型速度限制，已关闭】ansibench `hint` 在 qemu-system 上超例内预算（rc=124，`--timeout 300` s）：hint 初始化阶段在
     TCG 模型速度下 300 s 跑不完（STOPTM 已从语料硬编码 240 s 改为运行期副本 10 s 仍不足）。判定：属模型速度限制，非移植失败、非结构排除（已构建
-    并运行，`SYS CASE BEGIN/END ansibench__hint` 均打印）。落点：报告已按「用例本身不适用/模型速度」登记；要绿需提高例内预算或加速模型，非阻塞。'
+    并运行，`SYS CASE BEGIN/END ansibench__hint` 均打印）。
+
+    【M20-12-01 结论（m20-testcases-045）：判定「模型速度限制」，依据为 039 的 300 s timeout 现场（`FAIL hint rc=124`）与 qemu 实测速率
+    131/200 采样@300 s、142/200@900 s（M9 `TESTCASES-055t`），落在 `docs/TestReports/M20-语料判读结论.md` §2。复评条件：例内预算提高到能跑满
+    200 个采样，或模型执行速度显著提升。关闭方式：本册关闭，不提高时间阈值、不改语料；候选 divergence 待用户书面认可后另立任务落地。】'
 - id: ISS-m20-180
   scope:
   - infra
