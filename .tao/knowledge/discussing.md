@@ -148,11 +148,18 @@
 - **写入顺序（spec 已写死）**：payload → `VERSION=1` → `MAILBOX` 低半 `0x0000ADAD` → 高半 `0xDADA0000`；`MAILBOX` 是最后提交字，power 只比较完整 8 B；未满足则停在轮询，不复制 hmon、不跳应用。
 - **约束**：TSI 是 TL master，不能直接写 cfx cg/rc；Tiny 无 MMIO 窗口；TSI 无中断线，power 只能轮询。
 
-## N45. tohost/fromhost 与测试结果协议（**待裁**）
+## N45. tohost/fromhost 与测试结果协议（**已选 C，细节待定**）
 
-- **现状**：RISC-V HTIF 的 `tohost/fromhost` 不能直接用于 DADAO；测试现在走 semihosting `SYS_EXIT` / signature，板上无响应者。
-- **待裁**：位置（SRAM 固定字 vs 其他）、宽度（64 位）、端序（大端）、原子性（8 字节写不能被 32 位 chunk 撕裂）、host 轮询/退出码、`BLOCKED`/超时语义。
-- **建议**：先做 `signature + done/exit` 字（改动最小），semihosting-over-TSI 后置。
+- **用户 2026-12-01 选 C**：实现 **HTIF 风格 `tohost/fromhost`**（8 B 命令字、host 轮询、syscall 代理），不采用「EXIT 原因码当完成标志」的最小方案。
+- **已定框架**：
+  - 位置在主 SRAM（与 N44 的 TSI 只读写 SRAM 一致）；宽度 64 位；大端。
+  - guest 用 8 B 对齐 store 写 `tohost`，host 轮询并写 `fromhost` 应答；8 B 写不得被 32 位 chunk 撕裂。
+- **仍待定（需用户裁）**：
+  1. `tohost/fromhost` 的固定地址（候选：`0x40`/`0x48`，或 `0x1800`/`0x1808` 保留区）
+  2. device 集合：只做 device 0（syscall 代理）还是加 device 1（console）；退出是否统一走 syscall `SYS_exit`
+  3. host 侧形态：先写一个 Python TSI 轮询器，还是直接移植 fesvr（与 N47 合并讨论）
+  4. `BLOCKED`/超时语义（host 侧超时，板上不超时）
+  5. 与现有 semihosting `SYS_EXIT`/signature 的关系（并存迁移，还是逐步替换）
 
 ## N46. cfx_uart 是否开启（**待裁**）
 
