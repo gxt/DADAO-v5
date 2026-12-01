@@ -25,13 +25,13 @@
 | m20-linux-009 | 1–2 天 | mode-switch 首因（用户 IP 以 supv 运行） |
 | m20-linux-010 | 2–4 h | 内核 defconfig 缺 SYSVIPC/NET |
 | m20-chipyard-008 | 4–6 h | chipyard Vast power 超时与孤儿进程｜**等 007** |
-| m20-testcases-025 | 3–5 h | S2 异步跨切面（进入-ack-返回、同界多源、mask/pending） |
 | m20-testcases-026 | 3–4 h | S3 `lr` 后异步中断进入 ⇒ `sc` 必败 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-025 | 2026-12-01 22:33 | 3–5 h | S2 异步跨切面（进入-ack-返回/同界多源/mask-pending） |
 | m20-gem5-012 | 2026-12-01 21:18 | 8–24 h | static 长尾 71 例四节点重跑 + raise-race 单列 |
 | m20-gem5-011 | 2026-12-01 21:25 | 1–2 天 | gem5 timing 系统性失败 + umon-011 承载 |
 | m20-spec-006 | 2026-12-01 21:22 | 2–3 天 | 架构册机型几何收敛 + power SRAM 三方一致（302/320） |
