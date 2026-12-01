@@ -45,6 +45,10 @@
 1. **K1 boot hmon/smon 链接地址**（`base+0x0000` vs `base+0x2000`）：mode SRAM 布局（头区 VERSION/MAILBOX/DUMP/SIGNATURE @`+0x0000..+0x1FFF`）是否约束固件自身装载入口，`spec/Kaiwu §6.3` 未明确则登记、由用户裁定，不自行拍。
 2. **共享 ROM 助词偏移**（`rom_validate_table`/`elf_loader` 是否仍为 `+0x2000`/`+0x2400`）取决于 028 `power_vast.S` 重排落定；据 028 产物现场核对，不写死。
 
+## 用户裁定（2026-12-01）
+
+**K0 固件不统一链接入口**：`hmon_k0_vast.lds`/`smon_k0_vast.lds` 保持 `base+0`；`tests/arch` 测试载体保持 `base+0x2000`。两条路径各自解释头区责任，不再作为待裁项。
+
 ## 完成区
 
 **测试结果**：运行期证据目录内 `run.sh --inject` 全 PASS（常规 20 项 + 注入 8 项，rc=0）；`check-tests-index` rc=0（509 条，旧几何残留 0）；`check-interface` 89/89 rc=0；`k0_boot_probe` 99/99 rc=0；`check_boot_contract` rc=0。

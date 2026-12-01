@@ -89,20 +89,6 @@
 - **用户裁定（原话）**：「这是个大问题，等我有时间了详细讨论」⇒ **暂不立 ADR**，改动本身照现状保留（已随 `m16-chipyard-007` 实施）。
 - **重启条件**：讨论后决定立 ⇒ 拟编号 0058（0057 为现有最大），D1–D3（PA RAM 接入方式 / 外设取舍 / `+loadmem` 双窗口契约）逐条确认后才 `Accepted`。
 
-## `ISS-left-027`：kselftest `mm-pfnmap` 要不要做（**待裁**）
-
-- 现状：套件镜像无 `/dev/mem` 节点，`mm-pfnmap` 只能永久 SKIP；`/proc/iomem` 的 RAM 窗口已由 `arch/dadao/kernel/setup.c` 导出。
-- 选项：**A** 实现 1:1 `/dev/mem` + `devmem_is_allowed` + mmap 路径，让该例真跑；**B** 定成永久 SKIP 并在 `triage.yaml` / `suite.yaml` 写明理由与复评条件（改动最小）。
-- 依据与行号见 `issues-left.yaml` 的 `ISS-left-027`（`triage.yaml:45-46`、`suite.yaml:42`）。
-
-## K0 固件（hmon/smon）的链接入口：`base+0` 还是 `base+0x2000`（**待裁**；2026-11-30 由 `m20-testcases-030` 建册暴露）
-
-- 现状：K0/Linux 启动载体 `hmon_k0_vast.lds` / `smon_k0_vast.lds` 链在 mode SRAM **起始**（`base+0`）；而 `tests/arch` 的测试载体按新布局链在代码区 `base+0x2000`（`+0x0000..+0x1FFF` 是 VERSION/MAILBOX/DUMP/SIGNATURE 头区）。
-- 问题：`spec/Kaiwu §6.3` 没写「固件自身的装载入口是否受该头区约束」。两条口径：
-  - A：固件也放 `base+0x2000`（与测试载体统一，代价是头区必须由别处初始化）；
-  - B：固件放 `base+0`（保持现状，头区与固件共存，需说明头区由谁写）。
-- 影响：`hmon_k0_vast.lds`/`smon_k0_vast.lds` 的 `. = ORIGIN(...)`，以及 K0 探针与 `check-linux-k0` 的期望。
-
 ## `cfx0`（umon）SRAM 的地址归属（**待裁**；2026-11-29 由 `m20-spec-003` 暴露）
 
 - 按 SRAM 通式 `(cfxha << 42) | 0x3FF_0000_0000`，umon 的 64 KiB SRAM 落在 `0x03ff_0000_0000`；但该地址的 `addr[47:42] = 0`，正是**内存窗口**（Vast 的 PA RAM 只能经 PTW 从 partition 0 的 VA 访问）。

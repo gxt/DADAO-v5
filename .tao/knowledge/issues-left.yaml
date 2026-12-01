@@ -489,20 +489,3 @@
     已有显式写法可照抄。建议落点：check_k6 增该行】
 
     【M20-11-30 复核 c：仍在——tests/unit/linux/check_k6.py:427 只应用 CONFIG_PINS + K6_SHELL_LINE，无 CONFIG_INITRAMFS_SOURCE；tools/linux/make_ldso_image.py:832-845 有可照抄写法。建议落点：check_k6 增该行；预估 15 min】
-- id: ISS-left-027
-  scope:
-  - linux
-  milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
-  title: 【P3】kselftest `mm-pfnmap` 在 DADAO 上只能 SKIP（`SUITE_ENV`）：套件镜像无 `/dev/mem`
-    节点；`/proc/iomem` 的 RAM 窗口已由 `arch/dadao/kernel/setup.c` 导出，但补 1:1 `/dev/mem` 节点后
-    guest 在用例 mmap 物理范围时卡死（无 console 进展，宿主 idle 超时）⇒ devmem mmap 路径（`devmem_is_allowed`/pfn
-    remap）尚不可用。复评条件：该路径落地并在镜像中加 `/dev/mem` 节点后，删除 `tests/unit/linux/suite/triage.yaml`
-    的 SUITE_ENV 行并把 `suite.yaml` 的 expect 改回 PASS（`check_suite` S3c 会抓 stale 行）。承接方：后续
-    linux devmem 任务。 【M20-11-29 复核：仍在——tests/unit/linux/suite/triage.yaml:45-46 仍
-    SUITE_ENV/SKIP、suite.yaml:42 expect=SKIP；devmem 路径未落地。**待裁**：是否投入实现 1:1 /dev/mem
-    节点与 devmem mmap（不投入则定永久 SKIP 口径）】
-
-    【M20-11-30 复核 d（待裁）：现码 evidence 同前（triage.yaml:45-46 SUITE_ENV/SKIP、suite.yaml:42 expect=SKIP，devmem 路径未落地）。选项：A 投入实现 1:1 /dev/mem 节点 + devmem mmap，随后删 SUITE_ENV 并把 expect 改回 PASS；B 定永久 SKIP 口径（明确 devmem 不实现，保留 SUITE_ENV 并在台账说明）】
