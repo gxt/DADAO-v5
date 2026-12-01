@@ -154,10 +154,12 @@
 - **已定框架**：
   - 位置在主 SRAM（与 N44 的 TSI 只读写 SRAM 一致）；宽度 64 位；大端。
   - guest 用 8 B 对齐 store 写 `tohost`，host 轮询并写 `fromhost` 应答；8 B 写不得被 32 位 chunk 撕裂。
-- **已定（用户 2026-12-01）**：
-  - `tohost` = 主 SRAM 偏移 **`0x0010`**、`fromhost` = **`0x0018`**（绝对地址 `SRAM_BASE + 0x10/0x18`）
-  - 参数块 = 主 SRAM 偏移 **`0x0100`** 起的 **8 个 64 位字**（`0x100`–`0x13F`）
-  - 强调：这些都在**主 SRAM 内**（不是 DDR/外部内存）；与 N44 的「TSI 只读写 SRAM」一致
+- **已定（用户 2026-12-01，最新地址）**：
+  - **magic = `0x0100`、`tohost = 0x0110`、`fromhost = 0x0118`、参数块 = `0x0140` 起 8×64 位**
+  - **Kaiwu-Tiny：以上都在主 SRAM**（`SRAM_BASE = 0xffff_ff00_0000`，绝对 `+0x100/+0x110/+0x118/+0x140`）
+  - **Kaiwu-Vast：以上在 hmon/smon/umon 的 SRAM 中**（具体基址与「哪一级用哪一块」待确认）
+  - 协议沿用 **fesvr 方式、大端**；**device 先实现 semihosting**，其它待定；完成/应答/退出参考 RISC-V 方式
+  - 强调：不是 DDR/外部内存；与 N44 的「TSI 只读写 SRAM」一致
 - **仍待定（需用户裁）**：
   1. device/cmd 字段布局（沿用 fesvr 的高字节 device/cmd + 低 48 位 payload？）与端序（大端）
   2. device 集合：只做 device 0（syscall 代理）还是加 device 1（console）；退出是否统一走 syscall `SYS_exit`
