@@ -11,6 +11,13 @@
 > 标记：**待裁** = 需用户拍板；**待办** = 方向已定、只差执行；**暂缓** = 用户明确要求以后再说。
 
 # 未决项
+## `tools/` 顶层目录治理（**待裁**；用户 2026-12-01「先不动，我想好了再说」）
+
+- 现状：`tools/` 9 个目录混三种职责——组件专属（chipyard/gem5/qemu/llvm/linux）、测试驱动（testcases 114 文件、integ）、仓库工具（infra/spec）。
+- 根因：① `check-dirs` 不校验 `tools/*` 顶层集合 ⇒ `integ` 在「已删除」后又被建回；② 按「谁建的」分类而非职责；③ `Process-09 §4` 的 P6 整理决定无机械约束。
+- 候选方案（未定）：加 `tools/infra/dir_registry.toml` + `check-dirs` 断言「未登记顶层目录 ⇒ rc=1」；四条归属规则入 `Process-09 §4`；`testcases/` 历史债列清单留 M20 后。
+- 已做：`tools/integ/cfx3` → `tools/testcases/integ/cfx3` 随 `m20-integ-010` 迁移（对齐既有文档）。
+
 
 ## N1. M12 spec 口径残留（`spec-003`/`spec-004` 未覆盖项，9 条，**待裁**）
 
