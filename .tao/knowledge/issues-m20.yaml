@@ -1617,9 +1617,9 @@
   - infra
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-021
   title: '【P2】共享 `.dadao/cross-toolchain` 安装根在**批次运行期间**被并行会话改写，造成跨机二进制漂移且报告不可审计。
   实测（m20-infra-020，2026-12-01）：控制器 qemu-system-dadao 在 16:25 / 18:27 两次被别的会话安装
   （34ce3010→53ee49ac→28cd90eb），同期 7 台节点仍是 34ce3010；同一轮 L3 的 5 台会跑不同 qemu。

@@ -43,6 +43,15 @@ Coverage contract (user 2026-11-30 ruling, ``m20-infra-012``)
   slow cases on one host and none on another (m20-infra-018).
 * **Fail-closed fan-out**: an unreachable node, a missing per-host result or a
   case-count mismatch makes the run rc!=0.  There is no silent partial pass.
+* **Cross-host toolchain identity** (``ISS-m20-340``): preflight compares every
+  host (controller included) against the controller baseline -- md5 of the
+  binaries its jobs consume (``qemu-system-dadao``/``qemu-dadao`` always,
+  ``gem5.opt``/the chipyard harness only where those jobs land) and the git
+  **tree ids** of the dispatched code (``tests``/``tools``/``Makefile``).  Any
+  difference is fail-closed; ``--allow-host-drift`` overrides it explicitly and
+  records the override in ``meta.json`` + ``run.log``.  A doc-only HEAD
+  divergence (same code trees) is recorded per host (``head_consistent=false``)
+  but is not a drift: it cannot change what a case executed.
 * **Merged-master only**: a real run refuses a dirty tree or HEAD != master
   (``--allow-nonmaster`` is for the evidence/self-test path only).
 
@@ -75,6 +84,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import copy
+import hashlib
 import json
 import os
 import re
@@ -883,39 +893,333 @@ def _kill_group(proc: subprocess.Popen) -> None:
             continue
 
 
-def preflight(hosts: list[dict]) -> list[str]:
-    """Fail-closed node check: reachable repo root + runner file present."""
-    errors = []
+# ---------------------------------------------------------------------------
+# preflight: reachability + cross-host toolchain identity (ISS-m20-340)
+# ---------------------------------------------------------------------------
+# What a host must carry to run *its* slice.  Both qemu binaries are on every
+# host because the two QEMU cells are full; gem5/chipyard only matter where
+# that engine's jobs land (checking a node for an engine it never runs would
+# only produce noise after a partial install).
+TOOLCHAIN_BINS = (
+    ".dadao/cross-toolchain/bin/qemu-system-dadao",
+    ".dadao/cross-toolchain/bin/qemu-dadao",
+)
+GEM5_OPT = ".work/source/gem5/build/DADAO/gem5.opt"
+_CHIPYARD_SIM = (".work/source/chipyard/sims/verilator/"
+                 "simulator-chipyard.harness-Wuming%sConfig")
+ENGINE_BINS = {
+    "gem5-fs-atomic": (GEM5_OPT,),
+    "gem5-fs-timing": (GEM5_OPT,),
+    "chipyard-tiny": (_CHIPYARD_SIM % "Tiny",),
+    "chipyard-vast": (_CHIPYARD_SIM % "Vast",),
+}
+# The dispatched *code* must be identical on every host; git **tree ids** make
+# that comparable even when a node's HEAD is not in the controller's object DB.
+# ``.tao/`` / ``docs/`` are deliberately excluded: a dispatch commit cannot
+# change what a case executed.
+CODE_PATHS = ("tests", "tools", "Makefile")
+# Existing preflight existence checks (runners + bootroms).
+NEED_PATHS = (
+    "tests/ee-tiny/run_inst_tiny.py",
+    "tests/arch/run_arch.py",
+    ".dadao/tests/bootrom/tiny/bootrom_tiny.bin",
+    ".dadao/tests/bootrom/step5/bootrom_step5.bin",
+)
+
+
+def _md5_file(path: Path) -> str | None:
+    """Streaming md5, ``None`` when absent (never silently an empty string)."""
+    if not path.is_file():
+        return None
+    digest = hashlib.md5()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _git_tree(commit: str | None, path: str) -> str | None:
+    if not commit:
+        return None
+    res = subprocess.run(["git", "rev-parse", "%s:%s" % (commit, path)],
+                         cwd=REPO_ROOT, capture_output=True, text=True)
+    return res.stdout.strip() if res.returncode == 0 else None
+
+
+def baseline_commit() -> str:
+    """The commit every host's *code* is compared against: ``master``.
+
+    L3 only runs merged master (``_require_master``), so on a real run this is
+    HEAD.  ``master`` is used explicitly so a plan/preflight probe from a task
+    worktree compares against what the nodes are supposed to carry instead of
+    silently comparing the worktree with itself.
+    """
+    res = subprocess.run(["git", "rev-parse", "master"], cwd=REPO_ROOT,
+                         capture_output=True, text=True)
+    return (res.stdout.strip() if res.returncode == 0 else "") or git_commit()
+
+
+def host_requirements(jobs: list[dict] | None) -> dict[str, list[str]]:
+    """Per-host binaries: qemu always, an engine's binaries iff it has jobs."""
+    suites: dict[str, set[str]] = {}
+    for job in jobs or []:
+        suites.setdefault(job["host"], set()).add(
+            job["member"].split(":", 1)[1])
+    out = {}
+    for name, suites_of_host in suites.items():
+        rels = list(TOOLCHAIN_BINS)
+        for suite in sorted(suites_of_host):
+            for rel in ENGINE_BINS.get(suite, ()):
+                if rel not in rels:
+                    rels.append(rel)
+        out[name] = rels
+    return out
+
+
+def _probe_script(rel_paths: list[str]) -> str:
+    """One ssh round trip: HEAD, code tree ids, md5 of the needed binaries.
+
+    ``PROBE DONE`` is the completion marker: a truncated / failed shell must be
+    recognised instead of silently yielding an empty toolchain row.
+    """
+    q = shlex.quote
+    lines = ["cd %s || { echo 'PROBE ERROR cd'; exit 3; }"
+             % REMOTE_REPO.rstrip("/"),
+             'echo "PROBE HEAD $(git rev-parse HEAD 2>/dev/null || echo -)"']
+    for rel in CODE_PATHS:
+        lines.append('echo "PROBE TREE %s $(git rev-parse HEAD:%s '
+                     '2>/dev/null || echo -)"' % (rel, rel))
+    for rel in list(rel_paths) + [p for p in NEED_PATHS if p not in rel_paths]:
+        lines.append('if [ -f %s ]; then echo "PROBE MD5 %s $(md5sum %s | '
+                     'cut -d" " -f1)"; [ -x %s ] || echo "PROBE NOEXEC %s"; '
+                     'else echo "PROBE MISSING %s"; fi'
+                     % (q(rel), rel, q(rel), q(rel), rel, rel))
+    lines.append("echo PROBE DONE")
+    return "\n".join(lines)
+
+
+def _new_probe(name: str, transport: str, rel_paths: list[str]) -> dict:
+    return {"name": name, "transport": transport, "head": None,
+            "trees": {}, "md5": {}, "missing": [], "noexec": [],
+            "error": None, "required": list(rel_paths)}
+
+
+def _probe_local(rel_paths: list[str]) -> dict:
+    probe = _new_probe("local", "local", rel_paths)
+    probe["head"] = git_commit()
+    for rel in CODE_PATHS:
+        probe["trees"][rel] = _git_tree(probe["head"], rel)
+    for rel in list(rel_paths) + [p for p in NEED_PATHS if p not in rel_paths]:
+        path = REPO_ROOT / rel
+        md5 = _md5_file(path)
+        if md5 is None:
+            probe["missing"].append(rel)
+        else:
+            probe["md5"][rel] = md5
+            if not os.access(path, os.X_OK):
+                probe["noexec"].append(rel)
+    return probe
+
+
+def _probe_remote(host: dict, rel_paths: list[str]) -> dict:
+    probe = _new_probe(host["name"], host["transport"], rel_paths)
+    try:
+        res = _ssh(host, _probe_script(rel_paths))
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        probe["error"] = "ssh failed: %s" % exc
+        return probe
+    if "PROBE DONE" not in res.stdout:
+        probe["error"] = ("probe truncated rc=%d %s"
+                          % (res.returncode,
+                             (res.stderr or res.stdout).strip()[:160]))
+        return probe
+    for line in res.stdout.splitlines():
+        parts = line.split()
+        if len(parts) < 2 or parts[0] != "PROBE":
+            continue
+        kind = parts[1]
+        if kind == "HEAD" and len(parts) >= 3:
+            probe["head"] = parts[2]
+        elif kind == "TREE" and len(parts) >= 4:
+            probe["trees"][parts[2]] = parts[3]
+        elif kind == "MD5" and len(parts) >= 4:
+            probe["md5"][parts[2]] = parts[3]
+        elif kind == "MISSING" and len(parts) >= 3:
+            probe["missing"].append(parts[2])
+        elif kind == "NOEXEC" and len(parts) >= 3:
+            probe["noexec"].append(parts[2])
+        elif kind == "ERROR":
+            probe["error"] = " ".join(parts[2:]) or "probe error"
+    return probe
+
+
+def _probe_host(host: dict, rel_paths: list[str]) -> dict:
+    if host["transport"] == "local":
+        probe = _probe_local(rel_paths)
+        probe["name"] = host["name"]
+        return probe
+    return _probe_remote(host, rel_paths)
+
+
+def baseline_snapshot(rel_paths: list[str] | None = None,
+                      cache: dict | None = None) -> dict:
+    """Controller baseline: commit (master), its code trees, the files' md5.
+
+    ``cache`` is the controller's own probe (same files); reusing it avoids
+    hashing a 700 MB ``gem5.opt`` twice per preflight on the controller.
+    """
+    commit = baseline_commit()
+    md5 = {}
+    cached = (cache or {}).get("md5") or {}
+    for rel in rel_paths or []:
+        value = cached.get(rel)
+        md5[rel] = value if value else _md5_file(REPO_ROOT / rel)
+    return {
+        "commit": commit,
+        "head": git_commit(),
+        "trees": {rel: _git_tree(commit, rel) for rel in CODE_PATHS},
+        "md5": md5,
+    }
+
+
+def compare_toolchain(probes: list[dict], baseline: dict,
+                      allow_drift: bool = False) -> tuple[list[str], dict]:
+    """Compare every host against the baseline; returns (errors, meta block).
+
+    Pure comparison (no file/host I/O; only the drift override is printed): the
+    self-test exercises the reachable FAIL paths here.
+    Drift = different md5 for a binary the host's jobs consume, a missing or
+    non-executable one, a failed probe, or a different code tree id.  ``total``
+    is recomputed from ``probes`` so the report can never claim "consistent
+    5/5" for 6 hosts.
+    """
+    errors: list[str] = []
+    rows: list[dict] = []
+    drift_all: list[str] = []
+    for probe in probes:
+        drift: list[str] = []
+        binaries = {}
+        failed = bool(probe["error"])
+        if failed:
+            # One cause, one message: an unreachable host would otherwise add
+            # a "missing <bin>" line per binary and bury the real reason.
+            drift.append("%s: probe failed: %s"
+                         % (probe["name"], probe["error"]))
+        for rel in probe["required"]:
+            got = probe["md5"].get(rel)
+            want = baseline["md5"].get(rel)
+            binaries[rel] = {"md5": got, "expected": want,
+                             "consistent": got is not None and got == want}
+            if failed:
+                continue
+            if got is None:
+                drift.append("%s: missing %s (needed for its jobs)"
+                             % (probe["name"], rel))
+            elif want is None:
+                drift.append("%s: controller baseline has no %s"
+                             % (probe["name"], rel))
+            elif got != want:
+                drift.append("%s: %s md5 %s != controller %s"
+                             % (probe["name"], rel, got, want))
+        for rel in probe["required"]:
+            if rel in probe.get("noexec", []) and not failed:
+                drift.append("%s: %s is not executable"
+                             % (probe["name"], rel))
+        code = {}
+        for rel in CODE_PATHS:
+            got = probe["trees"].get(rel)
+            code[rel] = {"tree": got, "expected": baseline["trees"].get(rel),
+                         "consistent": got is not None
+                         and got == baseline["trees"].get(rel)}
+        code_ok = all(v["consistent"] for v in code.values())
+        if not code_ok and not failed:
+            for rel, entry in code.items():
+                if not entry["consistent"]:
+                    drift.append("%s: code tree %s %s != controller %s"
+                                 % (probe["name"], rel, entry["tree"],
+                                    entry["expected"]))
+        head_ok = bool(probe["head"]) and probe["head"] == baseline["commit"]
+        if head_ok:
+            note = "same commit"
+        elif failed:
+            note = "probe failed"
+        elif code_ok and not drift:
+            note = "doc-only divergence (code trees identical)"
+        else:
+            note = "diverged"
+        rows.append({
+            "name": probe["name"], "transport": probe["transport"],
+            "head": probe["head"], "head_consistent": head_ok,
+            "head_note": note,
+            "code_trees": code, "binaries": binaries,
+            "consistent": not drift, "drift": drift,
+        })
+        drift_all.extend(drift)
+    if drift_all:
+        if allow_drift:
+            print("check-full: WARNING --allow-host-drift: %d toolchain "
+                  "drift(s) overridden (recorded in meta.json/run.log):"
+                  % len(drift_all))
+            for item in drift_all:
+                print("  OVERRIDDEN %s" % item)
+        else:
+            errors.extend(drift_all)
+    block = {"baseline": baseline, "hosts": rows,
+             "total": len(rows),
+             "consistent": not drift_all,
+             "consistent_hosts": sum(1 for r in rows if r["consistent"]),
+             "drift": drift_all, "allow_drift": bool(allow_drift)}
+    return errors, block
+
+
+def toolchain_line(block: dict) -> str:
+    """One console line: consistent, or the drift/override in host names."""
+    hosts = " ".join(r["name"] for r in block["hosts"])
+    doc_only = [r["name"] for r in block["hosts"]
+                if not r["head_consistent"] and r["consistent"]]
+    note = ("; doc-only HEAD divergence: " + " ".join(doc_only)
+            if doc_only else "")
+    if block["consistent"]:
+        return ("check-full: toolchain hosts: consistent %d/%d (baseline %s; "
+                "compare=md5+code-trees; hosts %s%s)"
+                % (block["consistent_hosts"], block["total"],
+                   (block["baseline"]["commit"] or "-")[:12], hosts, note))
+    names = []
+    for row in block["hosts"]:
+        if not row["consistent"]:
+            names.append(row["name"])
+    tag = "DRIFT overridden (--allow-host-drift)" if block["allow_drift"] \
+        else "DRIFT"
+    return ("check-full: toolchain hosts: %s %s/%d inconsistent (%s)"
+            % (tag, block["total"] - block["consistent_hosts"],
+               block["total"], " ".join(names)))
+
+
+def preflight(hosts: list[dict], jobs: list[dict] | None = None,
+              allow_drift: bool = False) -> tuple[list[str], dict]:
+    """Fail-closed host check: reachable, runners present, same toolchain+code.
+
+    Returns ``(errors, toolchain_block)``; the block goes into
+    ``meta.json`` as ``toolchain.hosts`` and one summary line into run.log.
+    """
+    reqs = host_requirements(jobs)
+    probes = []
     for host in hosts:
-        if host["transport"] == "local":
-            needed = [
-                "tests/ee-tiny/run_inst_tiny.py", "tests/arch/run_arch.py",
-                ".dadao/cross-toolchain/bin/qemu-system-dadao",
-                ".dadao/tests/bootrom/tiny/bootrom_tiny.bin",
-                ".dadao/tests/bootrom/step5/bootrom_step5.bin",
-            ]
-            missing = [p for p in needed if not (REPO_ROOT / p).exists()]
-            if missing:
-                errors.append("%s: missing %s" % (host["name"], ", ".join(missing)))
-            continue
-        cmd = ("cd %s && git rev-parse --show-toplevel >/dev/null 2>&1 && "
-               "test -f tests/ee-tiny/run_inst_tiny.py && "
-               "test -f tests/arch/run_arch.py && "
-               "test -x .dadao/cross-toolchain/bin/qemu-system-dadao && "
-               "test -f .dadao/tests/bootrom/tiny/bootrom_tiny.bin && "
-               "test -f .dadao/tests/bootrom/step5/bootrom_step5.bin && "
-               "echo L3_PREFLIGHT_OK"
-               % REMOTE_REPO)
-        try:
-            res = _ssh(host, cmd)
-        except (subprocess.TimeoutExpired, OSError) as exc:
-            errors.append("%s: ssh failed: %s" % (host["name"], exc))
-            continue
-        if res.returncode != 0 or "L3_PREFLIGHT_OK" not in res.stdout:
-            errors.append("%s: preflight failed rc=%d %s"
-                          % (host["name"], res.returncode,
-                             (res.stderr or res.stdout).strip()[:200]))
-    return errors
+        rels = reqs.get(host["name"], list(TOOLCHAIN_BINS))
+        probe = _probe_host(host, rels)
+        probe["name"] = host["name"]
+        probes.append(probe)
+    needed = sorted({rel for probe in probes for rel in probe["required"]})
+    local_probe = next((p for p in probes if p["transport"] == "local"), None)
+    baseline = baseline_snapshot(needed, cache=local_probe)
+    errors, block = compare_toolchain(probes, baseline, allow_drift)
+    for probe in probes:
+        missing = [p for p in NEED_PATHS if p in probe["missing"]]
+        if missing:
+            errors.append("%s: missing %s"
+                          % (probe["name"], ", ".join(missing)))
+    block["needed_binaries"] = needed
+    return errors, block
 
 
 def dispatch(hosts: list[dict], jobs: list[dict], stamp: str,
@@ -1171,7 +1475,8 @@ def run_monolithic(stamp: str, report: Path) -> tuple[list[dict], list[str]]:
 # serial legacy runner (self-test + single-host fallback)
 # ---------------------------------------------------------------------------
 def run_l3(root: Path, stamp: str, members: list[tuple[str, str, str]],
-           log_dir: Path, allow_overwrite: bool) -> int:
+           log_dir: Path, allow_overwrite: bool,
+           toolchain_hosts: dict | None = None) -> int:
     report = root / "l3" / stamp
     if report.exists() and any(report.iterdir()) and not allow_overwrite:
         sys.stderr.write(
@@ -1191,11 +1496,14 @@ def run_l3(root: Path, stamp: str, members: list[tuple[str, str, str]],
         rows.append((scope, suite, rc, _manifest_log_path(log)))
     finished = report_io.utc_now()
     report_io.write_manifest(report, rows)
+    toolchain = toolchain_summary()
+    if toolchain_hosts is not None:
+        toolchain["hosts"] = toolchain_hosts
     report_io.write_meta(report, {
         "entrypoint": "check-full",
         "command": "make check-full",
         "started_utc": started, "finished_utc": finished,
-        "commit": git_commit(), "toolchain": toolchain_summary(),
+        "commit": git_commit(), "toolchain": toolchain,
         "members": [{"scope": s, "suite": u, "cmd": c} for s, u, c in members],
     })
     failed = [f"{s}:{u}" for s, u, rc, _ in rows if rc != 0]
@@ -1275,10 +1583,11 @@ def run_distributed(args) -> int:
              (" MISSING=%s (fallback)" % classes_missing)
              if classes_missing else ""))
     if args.plan_only:
-        pre_errors = preflight(hosts)
         jobs = build_jobs(cells, hosts, cost, seed, args.jobs,
                           cell_shard=not args.no_case_shard, run_id=stamp,
                           case_costs_by_class=case_costs_by_class)
+        pre_errors, tc_block = preflight(hosts, jobs, args.allow_host_drift)
+        print(toolchain_line(tc_block))
         counts = {h["name"]: 0 for h in hosts}
         for job in jobs:
             counts[job["host"]] += len(job["case_ids"])
@@ -1316,6 +1625,7 @@ def run_distributed(args) -> int:
     if report.exists() and any(report.iterdir()) and not args.allow_overwrite:
         sys.stderr.write("check-full: FAIL — report dir exists: %s\n" % report)
         return 2
+    fresh_report = not report.exists()
     report.mkdir(parents=True, exist_ok=True)
     (report / "logs").mkdir(exist_ok=True)
 
@@ -1335,13 +1645,21 @@ def run_distributed(args) -> int:
             for cid in cell["ids"]:
                 print("    %s" % cid)
 
-    pre_errors = preflight(hosts)
-    if pre_errors:
-        for err in pre_errors:
-            print("check-full: PREFLIGHT FAIL: %s" % err)
     jobs = build_jobs(cells, hosts, cost, seed, args.jobs,
                       cell_shard=not args.no_case_shard, run_id=stamp,
                       case_costs_by_class=case_costs_by_class)
+    pre_errors, tc_block = preflight(hosts, jobs, args.allow_host_drift)
+    print(toolchain_line(tc_block))
+    if pre_errors:
+        for err in pre_errors:
+            print("check-full: PREFLIGHT FAIL: %s" % err)
+        print("check-full: REFUSED before dispatch (%d preflight error(s)); "
+              "nothing was executed (fix the hosts, or pass --allow-host-drift "
+              "to override a toolchain drift explicitly)" % len(pre_errors))
+        if fresh_report:
+            shutil.rmtree(report, ignore_errors=True)
+        print("[exit marker] rc=1")
+        return 1
     results, dispatch_errors = dispatch(hosts, jobs, stamp, Path(args.log_dir))
     filtered = args.qemu_only or args.corpus != "all"
     active_members = ({("%s" % k[0], SUITE[k]) for k in cells}
@@ -1487,6 +1805,10 @@ def run_distributed(args) -> int:
     finished = report_io.utc_now()
     plan = [{"host": h["name"], "cases": h["cases"],
              "wall_est_s": round(h["wall"], 1)} for h in hosts]
+    toolchain = toolchain_summary()
+    # ISS-m20-340: the controller summary stays where it was; ``hosts`` adds the
+    # per-host identity the round actually ran on (md5 + code tree ids).
+    toolchain["hosts"] = tc_block
     report_io.write_meta(report, {
         "entrypoint": "check-full",
         "command": " ".join([sys.executable] + sys.argv),
@@ -1497,7 +1819,7 @@ def run_distributed(args) -> int:
                    "cap_cases": args.cap_cases, "full_qemu": args.full_qemu},
         "coverage_status": ("incomplete-subset" if skipped else "complete"),
         "started_utc": started, "finished_utc": finished,
-        "commit": git_commit(), "toolchain": toolchain_summary(),
+        "commit": git_commit(), "toolchain": toolchain,
         "members": [{"scope": s, "suite": u, "cmd": c}
                     for s, u, c in DEFAULT_MEMBERS],
         "seed": seed, "hosts": [h["name"] for h in hosts], "plan": plan,
@@ -1542,6 +1864,15 @@ def run_distributed(args) -> int:
         % (BALANCE_WARN, BALANCE_FAIL),
         "balance_status=%s" % balance_status,
         *(["WARNING %s" % balance_warning] if balance_warning else []),
+        toolchain_line(tc_block),
+        *["toolchain host %-12s head=%s qemu-system=%s code=%s %s"
+          % (row["name"], (row["head"] or "-")[:12],
+             (row["binaries"].get(TOOLCHAIN_BINS[0], {}).get("md5") or "-")[:12],
+             "same" if all(v["consistent"] for v in row["code_trees"].values())
+             else "DIFF",
+             "consistent" if row["consistent"] else "DRIFT")
+          for row in tc_block["hosts"]],
+        *["toolchain drift %s" % item for item in tc_block["drift"]],
         "longest_case=%s" % (json.dumps(longest) if longest else "n/a"),
         "timeouts=%s" % (json.dumps(timeouts) if timeouts else "[]"),
         *["deferred-longtail %s.%s.%s (%s)" % (k[0], k[1], k[2], v["reason"])
@@ -1778,6 +2109,122 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
                    [host_class(h) for h in hc_hosts] == ["local64", "ssh40"],
                    str([host_class(h) for h in hc_hosts])))
 
+    # --- ISS-m20-340: cross-host toolchain identity (pure compare path) ---
+    tc_base = {"commit": "abc123", "head": "abc123",
+               "trees": {"tests": "t1", "tools": "t2", "Makefile": "t3"},
+               "md5": {rel: "m-" + rel for rel in TOOLCHAIN_BINS}}
+
+    def tc_probe(name, md5=None, trees=None, head="abc123", noexec=None):
+        return {"name": name, "transport": "ssh", "head": head,
+                "trees": dict(trees if trees is not None else tc_base["trees"]),
+                "md5": dict(md5 if md5 is not None else tc_base["md5"]),
+                "missing": [], "noexec": list(noexec or []),
+                "error": None,
+                "required": list(TOOLCHAIN_BINS)}
+
+    errs, blk = compare_toolchain([tc_probe("h1"), tc_probe("h2")], tc_base)
+    checks.append(("same md5+code trees => hosts consistent, no error",
+                   not errs and blk["consistent"] and blk["consistent_hosts"] == 2,
+                   "errs=%s consistent=%s" % (errs, blk["consistent_hosts"])))
+    bad_md5 = tc_probe("h2", md5={**tc_base["md5"], TOOLCHAIN_BINS[0]: "deadbeef"})
+    errs, blk = compare_toolchain([tc_probe("h1"), bad_md5], tc_base)
+    checks.append(("qemu md5 mismatch => fail-closed, host named",
+                   len(errs) == 1 and errs[0].startswith("h2:")
+                   and "qemu-system-dadao" in errs[0]
+                   and not blk["consistent"],
+                   str(errs)))
+    errs, blk = compare_toolchain([tc_probe("h1"), bad_md5], tc_base,
+                                  allow_drift=True)
+    checks.append(("--allow-host-drift => no error but drift recorded",
+                   not errs and blk["allow_drift"] and len(blk["drift"]) == 1
+                   and blk["consistent_hosts"] == 1, str(blk["drift"])))
+    other_tree = tc_probe("h3", trees={**tc_base["trees"], "tools": "tX"})
+    errs, blk = compare_toolchain([other_tree], tc_base)
+    checks.append(("code tree drift => FAIL even with equal binaries",
+                   len(errs) == 1 and "code tree tools" in errs[0],
+                   str(errs)))
+    errs, blk = compare_toolchain([tc_probe("h4", head="def456")], tc_base)
+    checks.append(("doc-only HEAD divergence recorded, not drift",
+                   not errs and blk["consistent"]
+                   and not blk["hosts"][0]["head_consistent"],
+                   "note=%s" % blk["hosts"][0]["head_note"]))
+    no_user = {k: v for k, v in tc_base["md5"].items()
+               if k != TOOLCHAIN_BINS[1]}
+    errs, _blk = compare_toolchain([tc_probe("h5", md5=no_user)], tc_base)
+    checks.append(("missing required binary => FAIL names file and host",
+                   len(errs) == 1 and "h5" in errs[0]
+                   and TOOLCHAIN_BINS[1] in errs[0], str(errs)))
+    errs, _blk = compare_toolchain(
+        [tc_probe("h6", noexec=[TOOLCHAIN_BINS[0]])], tc_base)
+    checks.append(("non-executable qemu => FAIL (old `test -x` kept)",
+                   len(errs) == 1 and "not executable" in errs[0]
+                   and TOOLCHAIN_BINS[0] in errs[0], str(errs)))
+    # a host that runs no gem5/chipyard job is not asked for those binaries
+    reqs = host_requirements([{"host": "h1", "member": "inst:qemu-system"},
+                              {"host": "h2", "member": "inst:gem5-fs-atomic"}])
+    checks.append(("engine binaries required only where its jobs land",
+                   reqs["h1"] == list(TOOLCHAIN_BINS)
+                   and GEM5_OPT in reqs["h2"], str(reqs)))
+
+    # --- ISS-m20-340: read-side mutual exclusion (the entry's own wiring) ---
+    gstate = base / "writers"
+    held = writer_guard.begin(gstate, ["qemu"], "l3-selftest-fake-writer")
+    refused = None
+    try:
+        writer_guard.ReadGuard(writer_guard.default_reader_paths(),
+                               state=gstate, label="l3_run").start()
+    except SystemExit as exc:
+        refused = exc.code
+    finally:
+        writer_guard.end(held)
+    checks.append(("live writer => L3 read guard refuses rc=75",
+                   refused == writer_guard.EXIT_BUSY, "rc=%s" % (refused,)))
+    guard = writer_guard.ReadGuard(writer_guard.default_reader_paths(),
+                                   state=gstate, label="l3_run").start()
+    checks.append(("writer record gone => L3 read guard starts and finishes",
+                   guard.finish() is True, "components=%s"
+                   % ",".join(guard.components)))
+    fake_bin = base / "fake-bin"
+    fake_bin.write_bytes(b"v1")
+    guard = writer_guard.ReadGuard([str(fake_bin)], state=gstate,
+                                  label="l3_run").start()
+    fake_bin.write_bytes(b"v2")
+    checks.append(("binary replaced mid-batch => guard finish FAIL",
+                   guard.finish() is False, "fake-bin v1 -> v2"))
+
+    # --- ISS-m20-340: toolchain.hosts really lands in meta.json ---
+    five = [tc_probe(name) for name in
+            ("tao-clab", "ics150", "ics160", "ics170", "ics180")]
+    _errs, blk5 = compare_toolchain(five, tc_base)
+    rc = run_l3(tests_root, "20261027T000002Z", [("unit", "full", "echo ok")],
+                log_dir, allow_overwrite=False, toolchain_hosts=blk5)
+    meta_p = tests_root / "l3" / "20261027T000002Z" / "meta.json"
+    meta = json.loads(meta_p.read_text()) if meta_p.is_file() else {}
+    tc = (meta.get("toolchain") or {})
+    hosts_meta = (tc.get("hosts") or {})
+    checks.append(("meta.json carries toolchain.hosts for all 5 hosts",
+                   rc == 0 and len(hosts_meta.get("hosts") or []) == 5
+                   and all(h["consistent"] for h in hosts_meta["hosts"])
+                   and hosts_meta.get("consistent") is True,
+                   "rc=%d hosts=%d" % (rc, len(hosts_meta.get("hosts") or []))))
+    checks.append(("controller toolchain block kept alongside hosts",
+                   bool((tc.get("qemu") or {}).get("id"))
+                   and bool((tc.get("clang") or {}).get("id")),
+                   "qemu=%s" % ((tc.get("qemu") or {}).get("id"))))
+    _errs, blk_drift = compare_toolchain([tc_probe("h1"), bad_md5], tc_base,
+                                         allow_drift=True)
+    run_l3(tests_root, "20261027T000003Z", [("unit", "full", "echo ok")],
+           log_dir, allow_overwrite=False, toolchain_hosts=blk_drift)
+    meta_p = tests_root / "l3" / "20261027T000003Z" / "meta.json"
+    hm = ((json.loads(meta_p.read_text()).get("toolchain") or {})
+          .get("hosts") or {})
+    checks.append(("overridden drift is recorded in meta (allow_drift+drift)",
+                   hm.get("allow_drift") is True and bool(hm.get("drift"))
+                   and hm.get("consistent") is False
+                   and len(hm.get("drift") or []) == 1,
+                   "allow=%s drift=%d" % (hm.get("allow_drift"),
+                                          len(hm.get("drift") or []))))
+
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:
         print(f"  [{'PASS' if ok else 'FAIL'}] {name} ({detail})")
@@ -1816,6 +2263,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-case-shard", action="store_true",
                     help="injection: assign whole members to one host")
     ap.add_argument("--allow-nonmaster", action="store_true")
+    ap.add_argument("--allow-host-drift", action="store_true",
+                    help="run even though a host's toolchain md5/code tree "
+                         "differs from the controller baseline; the override "
+                         "and every drift item are recorded in meta.json and "
+                         "run.log (ISS-m20-340)")
     ap.add_argument("--skip-monolithic", action="store_true",
                     help="evidence runs: skip unit/test-m6 on the controller")
     ap.add_argument("--cap-cases", type=int, default=None,
