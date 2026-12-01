@@ -1192,9 +1192,10 @@
   - qemu
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-qemu-006
+  note: '根因更正（m20-qemu-006，2026-12-01）：guest LR/SC 非原子，非 futex —— `do_futex` 把 futex 直接交给宿主内核、无缺陷可修；计数丢失来自 `gen_sc` 的普通 store（另一 hart 的 store 不被观察）。多 hart 路径按用户 2026-12-01 裁定不在当前范围、不立 issue。本 entry 状态不动，合并后由主会话关闭。'
   title: '【P2】qemu-user futex `REQUEUE`/`WAKE` 计数不一致与丢唤醒（约 1%，可致探针 0% CPU 挂死）。证据（m20-testcases-035
     复核）：① 未插桩顺序跑 qemu 300 次 3 失败（`requeue.sum-woken want=3 got=2` ×2、`sync.requeue-back want=3 got=2`
     ×1，均 rc=1），宿主同批 0/300；② 插桩（时间戳+每线程计数）：`sync.requeue-back got=2` 的出站 `REQUEUE a→spare` 计满

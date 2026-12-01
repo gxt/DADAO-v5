@@ -520,3 +520,7 @@
 - **2026-12-01 `m20-spec-005`**
   - 摘要：**BootROM 对齐 store 由 `ILLI` 改为 `CFXMEM`（`ISS-m20-040` 用户裁定 B，`ADR-0004 D5.6` rev. 2026-12-01）**。`target/dadao/helper.c` 的 `dadao_cpu_tlb_fill` 删除「`rom_base` + `MMU_DATA_STORE` ⇒ `ILLI`」特判：BootROM 属 `cfx_power` 核内地址空间，只读区写入按 `spec/DADAO-12 §5` 报 `CFXMEM`、`cause_info` = 被访问地址（`probe` 时返回 false，不产生副作用）；随之删除只为该路径服务的 `DADAO_INFO_UNSET` 哨兵与 `dadao_insn_word()` 回读函数（`ILLI` 的 `cause_info` 恒由翻译器随指令编码传入）。补丁 1 份改（`target/dadao/helper.c`），`series` 69 不变。
   - 执行者：engineer
+
+- **2026-12-01 `m20-qemu-006`**
+  - 摘要：**并行上下文的 `sc` 改为宽度精确的原子比较交换（`ISS-m20-160`：qemu-user futex 计数丢更新/丢唤醒）**。根因不在 futex：`do_futex` 把 futex 直接交给宿主内核，丢的是 guest 侧 LR/SC —— `gen_sc` 只用 per-hart `(addr,width)` 键 + 普通 store，两个 guest 线程可同时「成功」，后写覆盖先写 ⇒ 探针的 `__atomic_fetch_add` 计数（`woke`/`arrived`）偶发少 1（`*-woken got=2`、`sync.parked got=0`），`arrived` 丢失还会让 `wait_parked` 烧满 5 s 等待、与 waiter 的 50 ms 轮询同相，进而 `sync.requeue-back got=2`。`target/dadao/translate.c`：`gen_lr` 记 `lock_val`；`gen_sc` 在 `CF_PARALLEL`（多 hart 可并发：linux-user clone / SMP MTTCG）时改为 `tcg_gen_atomic_cmpxchg_i64`（宽度 + 字节序精确，期望值 = `lr` 读到的值），失败不写内存 ⇒ 另一 hart 同址同宽 store 令 `sc` 失败；单 hart 上下文（`CF_PARALLEL` 清零，如指令向量）保持原「精确键 + 普通 store」。同 hart 在 lr..sc 窗口内的写会令 `sc` 伪失败，`SimRISC-12 §1` 明确允许（软件重试），失败不写所以不会丢更新。`target/dadao/{cpu.h,cpu.c}`：`lock_val` 字段 + 复位清零。补丁 3 份改（`target/dadao/{cpu.c,cpu.h,translate.c}`），`series` 69 不变。
+  - 执行者：engineer

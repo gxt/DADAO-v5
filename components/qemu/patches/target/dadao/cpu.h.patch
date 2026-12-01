@@ -1,9 +1,9 @@
 diff --git a/target/dadao/cpu.h b/target/dadao/cpu.h
 new file mode 100644
-index 0000000..140e481
+index 0000000..8fec71c
 --- /dev/null
 +++ b/target/dadao/cpu.h
-@@ -0,0 +1,962 @@
+@@ -0,0 +1,967 @@
 +/*
 + * DADAO CPU header for QEMU
 + *
@@ -745,9 +745,14 @@ index 0000000..140e481
 +     * not part of the key (no whole-word comparison): a same-hart store, a
 +     * store to another byte of the same word, or a different-width access
 +     * neither clears nor invalidates the reservation.
++     * In a parallel context (CF_PARALLEL: another hart can store concurrently)
++     * `sc` additionally compare-and-swaps `lock_val`, the width-exact value
++     * `lr` observed, so another hart's store to the same key makes it fail
++     * instead of being silently overwritten -- see gen_sc().
 +     * Cleared by: another `lr`, every `sc` (success or failure), a new guest
 +     * thread, and exception/interrupt entry. */
 +    uint64_t lock_addr;   /* exact address observed by `lr` (iff valid) */
++    uint64_t lock_val;    /* value observed by `lr`, zero-extended (iff valid) */
 +    uint32_t lock_width;  /* access width in bytes: 1/2/4/8 (iff valid) */
 +    uint32_t lock_valid;  /* reservation held */
 +

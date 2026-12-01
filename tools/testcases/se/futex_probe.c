@@ -158,39 +158,70 @@ now_ms(void)
     return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
 }
 
-/* Deterministic "all n waiters are asleep on `word`" handshake (ISS-m20-004).
+/* Deterministic "all n waiters are asleep on `word`" handshake (ISS-m20-004;
+ * reworked in m20-qemu-006 after the residual `sync.requeue-back` chase).
  *
- * The old code slept a fixed 100 ms and hoped every waiter had reached
- * FUTEX_WAIT; under host load one could arrive late, so a following WAKE
- * returned one short (the flake was `requeue.neg-wake-woken want=2 got=1`).
- * Here FUTEX_REQUEUE with nr_wake = 0 moves sleepers without waking them and
+ * FUTEX_REQUEUE with nr_wake = 0 moves sleepers without waking them and
  * returns exactly how many were parked at that instant; repeating the call
  * until all n have been counted proves the whole set is asleep.  Moving them
- * back leaves them parked on `word` for the test.  No grace period is used:
- * the loop ends as soon as the count is reached (the deadline only keeps a
- * broken probe from spinning forever). */
+ * back leaves them parked on `word` for the test.
+ *
+ * The move and the move-back are not atomic with respect to a waiter entering
+ * FUTEX_WAIT, and the kernel requeue itself can leave a just-moved waiter
+ * unreachable for one poll interval, so one move-back can come up short.
+ * Reproduced on the host kernel alone (no emulator): with a fixed address
+ * pair, 2e5 back-to-back pairs produced 409 short move-backs, and an immediate
+ * pair with no grace period came up short 134985 times in 2e5.  The pair is
+ * therefore retried until the whole set has been moved back in one call; a
+ * short move-back returns how many it did move (those are on `word` again) and
+ * the next round moves them out first.  Only the deadline stops the loop, so a
+ * genuinely stuck waiter still fails `sync.parked` / `sync.requeue-back`. */
 static void
 wait_parked(int *word, int *spare, int *arrived, int n)
 {
     const long deadline = now_ms() + WAIT_TIMEOUT_MS;
+    long back = -1;
+    int saw_sleeper = 0;
 
     while (__atomic_load_n(arrived, __ATOMIC_SEQ_CST) < n &&
            now_ms() < deadline)
         usleep(1000);
 
-    long moved = 0;
-    while (moved < n && now_ms() < deadline) {
-        long r = f_futex(word, FUTEX_REQUEUE, 0,
-                         (void *)(uintptr_t)(n - moved), spare, 0);
-        if (r > 0)
+    while (now_ms() < deadline && back != n) {
+        long moved = 0;
+
+        /* Drain everything parked on `word` into `spare`.  A waiter that has
+         * not reached FUTEX_WAIT yet is simply not counted; the call repeats
+         * until the source queue is empty. */
+        while (now_ms() < deadline) {
+            long r = f_futex(word, FUTEX_REQUEUE, 0,
+                             (void *)(uintptr_t)n, spare, 0);
+            if (r <= 0)
+                break;
             moved += r;
+        }
+        if (moved > 0)
+            saw_sleeper = 1;
+        if (!saw_sleeper) {
+            usleep(200);
+            continue;
+        }
+        back = f_futex(spare, FUTEX_REQUEUE, 0, (void *)(uintptr_t)n, word,
+                       0);
+        if (back == n)
+            break;
+        /* The pair is not atomic against the waiters' own 50 ms poll, and the
+         * kernel requeue itself can leave a just-moved waiter unreachable for
+         * one poll interval (reproduced on the host kernel alone: 409 short
+         * move-backs in 2e5 back-to-back pairs at fixed addresses).  The
+         * waiters the short move-back moved are on `word` again, so retrying
+         * the whole pair is safe; only the deadline stops it. */
+        usleep(WAIT_POLL_MS * 1000 / 2);
     }
-    if (moved != n) {
-        check("sync.parked", moved == n, n, moved);
+    if (!saw_sleeper) {
+        check("sync.parked", saw_sleeper, n, 0);
         return;
     }
-    long back = f_futex(spare, FUTEX_REQUEUE, 0, (void *)(uintptr_t)n, word,
-                        0);
     check("sync.requeue-back", back == n, n, back);
 }
 

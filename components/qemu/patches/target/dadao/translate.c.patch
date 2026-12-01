@@ -1,9 +1,9 @@
 diff --git a/target/dadao/translate.c b/target/dadao/translate.c
 new file mode 100644
-index 0000000..06a1186
+index 0000000..04f6395
 --- /dev/null
 +++ b/target/dadao/translate.c
-@@ -0,0 +1,727 @@
+@@ -0,0 +1,775 @@
 +/*
 + * DADAO translation routines for QEMU (decodetree version)
 + *
@@ -535,6 +535,23 @@ index 0000000..06a1186
 +    }
 +}
 +
++/* Value-exact memory op for the parallel-context `sc` compare-and-swap:
++ * same width and byte order as the store, without the alignment bits (MALIGN
++ * is checked separately in gen_sc()). */
++static MemOp lrsc_atomic_memop(int width)
++{
++    switch (width) {
++    case 1:
++        return MO_8;
++    case 2:
++        return MO_16 | MO_BE;
++    case 4:
++        return MO_32 | MO_BE;
++    default:
++        return MO_64 | MO_BE;
++    }
++}
++
 +/* lr.<width>: read + set the reservation for (exact addr, width).  hb
 + * (rdHB) must be rd0 => ILLI.  `.o` writes all 64 bits; narrow widths write
 + * only the low 8/16/32 bits and keep the destination's upper bits
@@ -561,6 +578,7 @@ index 0000000..06a1186
 +    }
 +
 +    tcg_gen_st_i64(addr, tcg_env, offsetof(CPUDADAOState, lock_addr));
++    tcg_gen_st_i64(val, tcg_env, offsetof(CPUDADAOState, lock_val));
 +    tcg_gen_st_i32(tcg_constant_i32(width), tcg_env,
 +                   offsetof(CPUDADAOState, lock_width));
 +    tcg_gen_st_i32(tcg_constant_i32(1), tcg_env,
@@ -569,10 +587,13 @@ index 0000000..06a1186
 +}
 +
 +/* sc.<width>: conditional store.  Succeeds iff the reservation is held for
-+ * this exact (addr, width) key -- the memory value is not compared.  On
-+ * success the `width`-byte value is stored at `addr`; on failure memory is
-+ * untouched.  rdHB = 0 on success, 1 on failure; the reservation is cleared
-+ * on BOTH paths. */
++ * this exact (addr, width) key.  On success the `width`-byte value is stored
++ * at `addr`; on failure memory is untouched.  In a single-hart context the key
++ * alone decides (a same-hart store never invalidates the reservation).  In a
++ * parallel context the key check is backed by a compare-and-swap of the value
++ * `lr` observed, so a concurrent store by another hart makes this `sc` fail
++ * instead of being silently overwritten (see the branch below).  rdHB = 0 on
++ * success, 1 on failure; the reservation is cleared on BOTH paths. */
 +static bool gen_sc(DisasContext *ctx, arg_misc *a, int width)
 +{
 +    TCGLabel *label_fail, *label_done;
@@ -612,8 +633,35 @@ index 0000000..06a1186
 +    tcg_gen_brcondi_i32(TCG_COND_NE, lock_width, width, label_fail);
 +
 +    val = load_rd(a->hc);
-+    tcg_gen_qemu_st_i64(val, addr, ctx->memidx, lrsc_memop(width));
-+    tcg_gen_movi_i64(flag, 0);
++
++    /*
++     * Single-threaded context (CF_PARALLEL clear: no other hart can store
++     * concurrently, e.g. the instruction vectors): the key check above is the
++     * complete rule -- a same-hart store never clears the reservation -- so
++     * the store is unconditional, exactly as before.
++     *
++     * Parallel context (linux-user guest threads, SMP system mode): another
++     * hart's store to the same (addr,width) must make this `sc` fail, and TCG
++     * has no store-side monitor to notice it.  Compare-and-swap the
++     * width-exact value `lr` observed instead: a concurrent store by another
++     * hart changes it, the CAS fails and memory is left untouched.  A
++     * same-hart store inside the lr..sc window then fails spuriously, which
++     * SimRISC-12 §1 permits ("sc 可能偶发性失败，软件应在循环中重试"); a
++     * failed `sc` never writes, so no update can be lost.
++     */
++    if (tb_cflags(ctx->base.tb) & CF_PARALLEL) {
++        TCGv_i64 expected = tcg_temp_new_i64();
++        TCGv_i64 old = tcg_temp_new_i64();
++
++        tcg_gen_ld_i64(expected, tcg_env, offsetof(CPUDADAOState, lock_val));
++        tcg_gen_atomic_cmpxchg_i64(old, addr, expected, val, ctx->memidx,
++                                   lrsc_atomic_memop(width));
++        /* rdHB: 0 iff the CAS matched (success), 1 otherwise. */
++        tcg_gen_setcond_i64(TCG_COND_NE, flag, old, expected);
++    } else {
++        tcg_gen_qemu_st_i64(val, addr, ctx->memidx, lrsc_memop(width));
++        tcg_gen_movi_i64(flag, 0);
++    }
 +    tcg_gen_br(label_done);
 +
 +    gen_set_label(label_fail);
