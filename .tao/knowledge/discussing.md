@@ -154,8 +154,12 @@
 - **已定框架**：
   - 位置在主 SRAM（与 N44 的 TSI 只读写 SRAM 一致）；宽度 64 位；大端。
   - guest 用 8 B 对齐 store 写 `tohost`，host 轮询并写 `fromhost` 应答；8 B 写不得被 32 位 chunk 撕裂。
+- **已定（用户 2026-12-01）**：
+  - `tohost` = 主 SRAM 偏移 **`0x0010`**、`fromhost` = **`0x0018`**（绝对地址 `SRAM_BASE + 0x10/0x18`）
+  - 参数块 = 主 SRAM 偏移 **`0x0100`** 起的 **8 个 64 位字**（`0x100`–`0x13F`）
+  - 强调：这些都在**主 SRAM 内**（不是 DDR/外部内存）；与 N44 的「TSI 只读写 SRAM」一致
 - **仍待定（需用户裁）**：
-  1. `tohost/fromhost` 的固定地址（候选：`0x40`/`0x48`，或 `0x1800`/`0x1808` 保留区）
+  1. device/cmd 字段布局（沿用 fesvr 的高字节 device/cmd + 低 48 位 payload？）与端序（大端）
   2. device 集合：只做 device 0（syscall 代理）还是加 device 1（console）；退出是否统一走 syscall `SYS_exit`
   3. host 侧形态：先写一个 Python TSI 轮询器，还是直接移植 fesvr（与 N47 合并讨论）
   4. `BLOCKED`/超时语义（host 侧超时，板上不超时）
