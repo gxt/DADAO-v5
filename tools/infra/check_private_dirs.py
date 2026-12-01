@@ -100,9 +100,9 @@ def task_book_status(repo: Path, dir_name: str) -> tuple[str | None, str | None]
 # scan
 # ---------------------------------------------------------------------------
 
-def proc_refs() -> set[str]:
-    """现场采集所有进程的 cwd/exe/fd 目标路径（用于 R1.2b 在用豁免）。"""
-    refs: set[str] = set()
+def proc_refs() -> dict[str, str]:
+    """现场采集所有进程的 cwd/exe/fd 目标路径 ⇒ 占用它的 PID（R1.2b）。"""
+    refs: dict[str, str] = {}
     try:
         pids = os.listdir("/proc")
     except OSError:
@@ -112,7 +112,7 @@ def proc_refs() -> set[str]:
             continue
         for name in ("cwd", "exe"):
             try:
-                refs.add(os.readlink(f"/proc/{pid}/{name}"))
+                refs[os.readlink(f"/proc/{pid}/{name}")] = pid
             except OSError:
                 pass
         fd_dir = f"/proc/{pid}/fd"
@@ -122,20 +122,19 @@ def proc_refs() -> set[str]:
             continue
         for fd in fds:
             try:
-                refs.add(os.readlink(os.path.join(fd_dir, fd)))
+                refs[os.readlink(os.path.join(fd_dir, fd))] = pid
             except OSError:
                 pass
     return refs
 
 
-def _proc_user(path: Path, refs: set[str]) -> str | None:
+def _proc_user(path: Path, refs: dict[str, str]) -> str | None:
     """返回占用该目录的 PID（字符串），没有则 None。"""
     prefix = str(path) + os.sep
     stem = str(path)
-    for ref in refs:
+    for ref, pid in refs.items():
         if ref == stem or ref.startswith(prefix):
-            m = re.match(r"/proc/(\d+)/", ref)
-            return m.group(1) if m else "?"
+            return pid
     return None
 
 
@@ -160,7 +159,7 @@ def dir_size(path: Path) -> int:
 
 def scan_root(root: Path, max_age_h: float,
               repo: Path,
-              refs: set[str] | None = None) -> tuple[list[Stale], list[tuple[Path, str]]]:
+              refs: dict[str, str] | None = None) -> tuple[list[Stale], list[tuple[Path, str]]]:
     """扫描根的直接子目录；返回（陈旧项, 在用豁免项），陈旧项体积降序。"""
     now = time.time()
     stale: list[Stale] = []
