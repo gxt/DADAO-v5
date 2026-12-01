@@ -9,10 +9,11 @@
 | `asm/signature.inc` | 签名流机制（`m16-testcases-002`）：`SIG_BEGIN buf,count`（预填 `0xdeadbeef`）/ `SIGUPD reg`（8 字节槽 + 前进）/ `SIG_DUMP buf,count`（`SYS_WRITE` handle 1 块写，失败回退 `SYS_WRITEC`）/ `SIG_DUMP_CHARS`（逐字节） | `tests/inst/macros/inst_test.inc`（`__REC`/收尾）；host 侧解析 `tests/shared/signature.py`（arch 探针的 word-builder 发射器也在同一个 `.py` 里，机制只此一份） |
 | `signature.py` | 签名流机制 **host 侧（唯一实现）**（`m16-testcases-005` 由 `tools/testcases/lib/` 迁入）：`parse`/`compare`/`unwritten`（8 字节槽、大端、`0xdeadbeef` = 未写）+ `capture`（qemu / gem5 / chipyard / qemu-bootrom 取流）+ `Emitter`（arch word-builder 探针的 `SIG_BEGIN`/`SIGUPD`/`SIG_DUMP` 等价指令） | `tests/ee-tiny/run_inst_tiny.py`、`tools/testcases/arch/node_probe_prelude.py`、`tests/arch/ptw/carrier_tlb.py`、`tools/testcases/inst/check_inst_sig.py`、`idl/tools/idl_qemu_state.py`（仅按 `_capture_qemu` 参数口径取流） |
 
-> **平台差异（`m16-testcases-002` 复核实测）**：QEMU 与 gem5 的 `SYS_WRITE` handle 1 需先
-> `SYS_OPEN(":tt")`，未打开时块写会返回「整段未写」⇒ 这两个平台的签名流实际走 `SIG_DUMP_CHARS`
-> 式的 `SYS_WRITEC` 回退（逐字节）；chipyard 预置 handle 1，块写直接生效。两条路径**字节一致**
-> （三平台 224 B 同 md5 已验）。大签名块（M17 四方差分）要留意逐字节回退的开销。
+> **平台差异（`m16-testcases-002` 复核实测；`m20-qemu-005` 更新）**：chipyard 预置 handle 1；QEMU 自
+> `m20-qemu-005` 起把**未打开**的 handle 1/2 直接映射 semihosting console（`-semihosting-config
+> chardev=` 的 sink），两者块写直接生效；gem5 仍需宿主先 `SYS_OPEN(":tt")`，未打开时块写返回
+> 「整段未写」⇒ 只有 gem5 走 `SIG_DUMP_CHARS` 式的 `SYS_WRITEC` 回退（逐字节）。两条路径**字节一致**
+> （三平台 224 B 同 md5 已验）。大签名块（M17 四方差分）在 gem5 上仍要留意逐字节回退的开销。
 
 > **机器几何真源已迁出本目录**（`m15-infra-001`）：几何/能力在 `contracts/machine.yaml`，
 > 执行环境在 `contracts/exec-envs.yaml`，套件开关在 `contracts/tests-matrix.yaml`，

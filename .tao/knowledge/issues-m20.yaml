@@ -1575,3 +1575,31 @@
   合并前寄存器图改到 `DADAO-12 §3.6`–§3.8 后首次真正读到这些槽）未实现/帧返回异常，或单纯
   慢到不可用；未取证到具体 PC。落点：RTL 侧按 §3.7/§3.8 核对 `cfx_power cg6`/`cg7` 面，
   并用 hmon 帧计数或 `+max_cycles` 定位停点；定位前该腿不计 PASS。'
+- id: ISS-m20-280
+  scope:
+  - qemu
+  - gem5
+  - chipyard
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】标准句柄 `SYS_CLOSE(1/2)` 语义三引擎不一致：chipyard RTL 的 `step_close` 对 1/2
+    是 no-op（注释明写「Closing a standard stream is a no-op」），QEMU 的 `semihost_sys_close` 会
+    先返回 0 再 `dealloc_guestfd(1)`，随后 `SYS_WRITE(1)` 变 EBADF；gem5 同样会把 `files[1]` 释放。
+    契约 §3 只规定「关闭文件 → 0 / −1」，未规定标准句柄可否被关；建议三方统一为 no-op（关后仍可写）。
+    来源：m20-qemu-005 复核发现。
+- id: ISS-m20-281
+  scope:
+  - qemu
+  - gem5
+  - chipyard
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】semihosting 未打开句柄的 `SYS_ISTTY(1/2)` 三平台不一致（候选 divergence，契约
+    §3 未规定该值）：QEMU 对 `GuestFDConsole` 硬编码返回 1；chipyard RTL 用 `isatty(fileno(console))`，
+    在 `+semiout=<file>`（cfx3 直连）时为 0；QEMU 自己 `SYS_OPEN(":tt")` 后的句柄走 `host_isatty`，
+    管道/文件时也为 0。当前无用例触达（min_rom 的 `svc_istty` 先打开普通文件）。来源：
+    m20-qemu-005 第 2 轮复核 finding F-b。

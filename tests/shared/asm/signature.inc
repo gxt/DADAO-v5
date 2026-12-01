@@ -20,8 +20,9 @@
 @@ 收尾输出两条路（`SIG_DUMP` 优先块写、失败回退）：
 @@   1. `SYS_WRITE`（handle 1）一次块写整段——参数块 `{1, buf, 8*n}`；
 @@   2. 返回 `rd8`（未写字节数）非 0 ⇒ `SYS_WRITEC` 逐字节回退（既有镜像行为不变）。
-@@      **句柄语义**：handle 1 只在宿主先 `SYS_OPEN(":tt", w)` 后有效；QEMU/gem5 未打开
-@@      时返回「未写」⇒ 自动回退，host 收到的字节流与块写一致。
+@@      **句柄语义**：chipyard 预置 handle 1；QEMU（`m20-qemu-005` 起）把**未打开**的 handle 1/2
+@@      直接映射 semihosting console；gem5 仍只在宿主先 `SYS_OPEN(":tt", w)` 后有效，未打开
+@@      时返回「未写」⇒ 自动回退。回退与块写 host 收到的字节流一致。
 @@      `SIG_DUMP_CHARS` 直接走逐字节路径（`tests/inst` 用它保持指令流/周期基线不变）。
 
 	.equ	SIG_SLOT,      8
