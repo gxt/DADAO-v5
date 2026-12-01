@@ -4,7 +4,7 @@
 @@ 语义：约束本 hart 对所选 cfx 资源域的访问顺序；`cfx0` = all cfx（不是只作用 umon），
 @@   `cfx1`–`cfx63` = 指定 cfx；`immu18 = hb[17:12] | pred[11:6] | succ[5:0]`，
 @@   `pred = succ = 0` 是合法 no-op。异常规则：`hb ≠ 0` ⇒ ILLI；cfxha 为 reserved
-@@   （6–14、16–31、33–34、35–60）⇒ ILLI；正常屏障不产生异常（`spec/SimRISC-11 §5`）。
+@@   （6–14、16–31、33–60）⇒ ILLI；正常屏障不产生异常（`spec/SimRISC-11 §5`）。
 @@ 编码：ciii = opc[31:24] | cfxha[23:18] | immu18[17:0]；合法 immu18 ⇒ `hb = 0` ⇒ ≤ 0x0FFF
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 12（链例 14 + 故障例 7；boundary = immu18 上界与 reserved 集）

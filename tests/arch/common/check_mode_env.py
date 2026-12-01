@@ -159,8 +159,8 @@ def expected_signature(root: Path) -> list:
         encoding="utf-8")
     if "范围 **2..16**" not in spec:
         raise SetupError("DADAO-12 §3.8 缺「暂存寄存器范围 2..16」")
-    # 槽 4..7：umon 的 cg6 space[0]（`m20-spec-003`：cfx0 有 64 KiB SRAM）。
-    # desc = exists|SRAM = 0b11；start = 42 位内部偏移；attr = R|W|X。
+    # 槽 4..7：cfx0 无 42 位内部空间（`DADAO-12 §2.1`），cg6 块 0 四字段全 0；
+    # Kaiwu 的 umon 64 KiB 属内存窗口保留区，不是 cfx0 内部 SRAM。
     import sys as _sys
     if str(_ARCH) not in _sys.path:
         _sys.path.insert(0, str(_ARCH))
@@ -168,7 +168,7 @@ def expected_signature(root: Path) -> list:
     # 槽 4..7：cfx0 没有内部空间（spec/Kaiwu §1）；QEMU 与 gem5 的 cfx0
     # cg6 都读 0（m20-gem5-011 按同一口径修 gem5）。
     return [SCRATCH_PATTERN, 0xFFFFFFFFFFFFFFFF, cfx_umon_code(root),
-            SCRATCH_PATTERN2, 0, 0, 0, 0]
+            SCRATCH_PATTERN2, 0, 0, 0, 0]  # cfx0 cg6 全 0（无内部空间）
 
 
 def body_window(mode: str) -> tuple:

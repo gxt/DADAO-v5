@@ -21,6 +21,14 @@ profiles:
       umon: false
       cache: false
       llc: false
+    # 来源：spec/Kaiwu §1.1 / §3。SRAM 块 cg6 desc = exists|SRAM = 0x3，
+    # start = offset；完整核内地址 = (cfxha << 42) | offset。
+    # Tiny 只有 hmon SRAM；power 不设 SRAM（Kaiwu §3 块 1–15 exists=0）。
+    cfx_sram:
+      offset: 0x3FF_0000_0000
+      desc: 0x3
+      blocks:
+        hmon: {cfxha: 3, size: 0x2000, attr: "R|W|X"}
     run_modes: [hypv]
 
   vast:
@@ -39,6 +47,24 @@ profiles:
       umon: true
       cache: true
       llc: false
+    # 来源：spec/Kaiwu §1.1 / §3。SRAM 块 cg6 desc = exists|SRAM = 0x3，
+    # start = offset；完整核内地址 = (cfxha << 42) | offset。
+    # 块 0 = 该 cfx 自身 SRAM（power 的 SRAM 在块 1，块 0 是 BootROM）。
+    # cfx0（umon）无 42 位内部空间，cg6 16 块全 0；Kaiwu §1.1 的 umon
+    # 64 KiB 属内存窗口顶部保留区，不列在此表。
+    cfx_sram:
+      offset: 0x3FF_0000_0000
+      desc: 0x3
+      blocks:
+        smon:  {cfxha: 2,  size: 0x1_0000, attr: "R|W|X"}
+        hmon:  {cfxha: 3,  size: 0x1_0000, attr: "R|W|X"}
+        ptw:   {cfxha: 4,  size: 0x2000,   attr: "R|W|X"}
+        cache: {cfxha: 5,  size: 0x2000,   attr: "R|W|X"}
+        hart:  {cfxha: 15, size: 0x2000,   attr: "R|W|X"}
+        pmem:  {cfxha: 32, size: 0x2000,   attr: "R|W"}
+        uart:  {cfxha: 61, size: 0x2000,   attr: "R|W|X"}
+        time:  {cfxha: 62, size: 0x2000,   attr: "R|W|X"}
+        power: {cfxha: 63, size: 0x2000,   attr: "R|W|X"}
     run_modes: [user, supv, hypv]
 
   user:

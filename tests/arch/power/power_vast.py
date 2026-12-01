@@ -13,8 +13,8 @@
   * `cg6` 块 0（BootROM）的 `desc`/`attr` 位号（`exists`/`ROM`/`R`/`X`）：
     `spec/DADAO-12-SEE-主管系统运行环境.md §3.7`；`desc = exists|ROM`、
     `attr = R|X`、`start = BootROM 起始地址 − (63 << 42)`、`size` = BootROM
-    字节数：`spec/Kaiwu-测试机运行环境.md §3`（Vast 显式值 `0x3ff_ffc0_0000`
-    / `0x40_0000`）；起始地址/字节数另与 `contracts/machine.yaml` 的 vast
+    字节数：`spec/Kaiwu-测试机运行环境.md §3`（Vast 显式值 `0x3ff_ffff_0000`
+    / `0x1_0000`）；起始地址/字节数另与 `contracts/machine.yaml` 的 vast
     profile 双向核对；
   * 复位 `inner_cfx_code = 63`：`spec/Kaiwu §1`（复位向量 = `cfx_power` 的
     hypv 入口）＋ `DADAO-12 §5.2`（`trap` 进入时把**改写前**的
@@ -43,9 +43,9 @@ cfx_hmon`），收尾回 hypv。
 
 ## 观测（签名流，槽 = 一个观测点）
 
-`arch-power-001`（36 槽）：移交 4 槽（`prev_cfx` = 63、`prev_mode` = hypv、
+`arch-power-001`（39 槽）：移交 4 槽（`prev_cfx` = 63、`prev_mode` = hypv、
 `cause_id` = `CFXTRAP`、`cause_ip` 落在 BootROM 窗口的归一化标志）；`cg6`
-块 0 四字段 + 块 1–15 的 `desc` + 块 15 的 `start/size/attr`（22 槽）；`cg7`/`cg6`
+块 0 四字段 + 块 1 四字段 + 块 2–15 的 `desc` + 块 15 的 `start/size/attr`（25 槽）；`cg7`/`cg6`
 配置面 7 槽；`cfx_power_ctrl`（`cg8 rc1`，WO）**写 0 被接受** 1 槽（`m16-chipyard-031`，
 原因槽仍 0）；收尾在 hypv 做 `cg5 rc1` 的 RW 回读（写哨兵、还原 cfxha，2 槽）。
 
@@ -252,6 +252,53 @@ def power_space() -> dict:
             "attr": attr}
 
 
+def power_sram_space() -> dict:
+    """`cfx_power` 的 cg6 块 1（power SRAM）：从 `contracts/machine.yaml` 派生。
+
+    `desc = exists|SRAM`、`start = cfx_sram.offset`、`size`/`attr` 取 vast
+    profile 的 `blocks.power`；再与 `spec/Kaiwu §3` 的显式块 1 句双向核对。
+    """
+    import yaml
+
+    data = yaml.safe_load(_read(_REPO / "contracts" / "machine.yaml"))
+    try:
+        sram = data["profiles"]["vast"]["cfx_sram"]
+        entry = sram["blocks"]["power"]
+    except (KeyError, TypeError):
+        raise SetupError("machine.yaml vast.cfx_sram.blocks.power 缺失")
+    bits = space_bits()
+    code = cfx_codes()["power"]
+    if int(entry.get("cfxha", -1)) != code:
+        raise SetupError("machine.yaml power cfxha=%r != %d"
+                         % (entry.get("cfxha"), code))
+    start = int(sram["offset"])
+    size = int(entry["size"])
+    desc = (1 << bits["exists"]) | (1 << bits["SRAM"])
+    attr = 0
+    for name in str(entry.get("attr", "")).split("|"):
+        name = name.strip()
+        if name in ("R", "W", "X"):
+            attr |= 1 << bits[name]
+    if start + size > (1 << 42):
+        raise SetupError("cfx_power SRAM start+size > 2^42: %#x" % (start + size))
+
+    text = _read(_REPO / "spec" / "Kaiwu-测试机运行环境.md")
+    m = re.search(r"`desc = exists\|SRAM = (0x[0-9A-Fa-f]+)`、"
+                  r"`start = (0x[0-9A-Fa-f_]+)`、"
+                  r"`size = (0x[0-9A-Fa-f_]+)`、"
+                  r"`attr = ([R|WX]+) = (0x[0-9A-Fa-f]+)`", text)
+    if not m:
+        raise SetupError("spec/Kaiwu §3 的 power SRAM 块 1 句未找到")
+    spec = (int(m.group(1), 16), int(m.group(2).replace("_", ""), 16),
+            int(m.group(3).replace("_", ""), 16),
+            m.group(4), int(m.group(5), 16))
+    if spec != (desc, start, size, str(entry.get("attr")), attr):
+        raise SetupError("power SRAM 块 1 与 Kaiwu §3 不符: Kaiwu=%r "
+                         "machine.yaml=(%#x,%#x,%#x,%r,%#x)"
+                         % (spec, desc, start, size, entry.get("attr"), attr))
+    return {"desc": desc, "start": start, "size": size, "attr": attr}
+
+
 def opcode_value(entry_id: str) -> int:
     """`contracts/opcodes.yaml` 的 `value`（opc + 子操作位）。"""
     import yaml
@@ -302,18 +349,24 @@ def _config_slots(power: int):
 
 
 def _space_slots(power: int):
-    """`arch-power-001` 的 22 个寄存器面槽（同一张表也给 RTL 生成器用）。
+    """`arch-power-001` 的 25 个寄存器面槽（同一张表也给 RTL 生成器用）。
 
-    `cg6` 是内部空间描述（`DADAO-12 §3.7`），全部只读。
+    `cg6` 是内部空间描述（`DADAO-12 §3.7`），全部只读。块 0 = BootROM，
+    块 1 = power SRAM（`contracts/machine.yaml` 派生），块 2–15 为空。
     """
-    pw = power_space()
+    pw0 = power_space()
+    pw1 = power_sram_space()
     out = [
-        ("space0_desc", ("reg", power, 6, 0, pw["desc"])),
-        ("space0_start", ("reg", power, 6, 1, pw["start"])),
-        ("space0_size", ("reg", power, 6, 2, pw["size"])),
-        ("space0_attr", ("reg", power, 6, 3, pw["attr"])),
+        ("space0_desc", ("reg", power, 6, 0, pw0["desc"])),
+        ("space0_start", ("reg", power, 6, 1, pw0["start"])),
+        ("space0_size", ("reg", power, 6, 2, pw0["size"])),
+        ("space0_attr", ("reg", power, 6, 3, pw0["attr"])),
+        ("space1_desc", ("reg", power, 6, 4, pw1["desc"])),
+        ("space1_start", ("reg", power, 6, 5, pw1["start"])),
+        ("space1_size", ("reg", power, 6, 6, pw1["size"])),
+        ("space1_attr", ("reg", power, 6, 7, pw1["attr"])),
     ]
-    for idx in range(1, 16):
+    for idx in range(2, 16):
         out.append(("space%d_desc" % idx, ("reg", power, 6, 4 * idx, 0)))
     out.append(("space15_start", ("reg", power, 6, 61, 0)))
     out.append(("space15_size", ("reg", power, 6, 62, 0)))

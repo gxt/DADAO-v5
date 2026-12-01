@@ -29,8 +29,7 @@ DADAO定义了四种运行模式，用两位编码：
 | 15 | hart | Hart 管理、本地计数与异步中断进入（含异步现场） |
 | 16-31 | reserved | 保留（per-task 段，未分配） |
 | 32 | pmem | 物理存储器管理 |
-| 33-34 | reserved | 保留，未定义 |
-| 35-60 | reserved | 保留，未定义 |
+| 33-60 | reserved | 保留，未定义 |
 | 61 | uart | 串口控制器 |
 | 62 | time | 全局时间计数器 |
 | 63 | power | 电源管理 |
@@ -62,33 +61,16 @@ CPU 地址固定为 48 位。高 6 位 `addr[47:42]` 是地址空间分区键：
 
 ### 2.1 核内地址空间
 
-48 位核内地址的高 6 位（`addr[47:42]`）指定了核芯功能扩展编号（cfxha）。`addr[47:42] = 0` 的地址属于内存窗口（见 §2.2），不属于任何 cfx 的内部空间。`cfx1`–`cfx63` 的内部空间各为 42 位（`addr[41:0]`）；`cfx0`（umon）的 SRAM 按测试机约定位于内存窗口顶部的 `0x03ff_0000_0000`（见下表与 §3.4 的初值口径）。
+48 位核内地址的高 6 位（`addr[47:42]`）指定了核芯功能扩展编号（cfxha）。`addr[47:42] = 0` 的地址属于内存窗口（见 §2.2），不属于任何 cfx 的内部空间；`cfx0`（umon）没有 42 位内部空间。`cfx1`–`cfx63` 的内部空间各为 42 位（`addr[41:0]`）。
 
-已分配的核内地址空间如下：
-
-| cfx num | cfx name | 起始地址 | 地址大小 | 空间类型 |
-|:---:|------|------|------|------|
-| 0 | umon | `0x03ff_0000_0000` | 64 KiB | SRAM（测试机约定；位于内存窗口顶部） |
-| 2 | smon | `0x0bff_0000_0000` | 64 KiB | SRAM |
-| 3 | hmon | `0x0fff_0000_0000` | 64 KiB | SRAM |
-| 4 | ptw | `0x13ff_0000_0000` | 8 KiB | SRAM |
-| 5 | cache | `0x17ff_0000_0000` | 8 KiB | SRAM |
-| 15 | hart | `0x3fff_0000_0000` | 8 KiB | SRAM |
-| 32 | pmem | `0x83ff_0000_0000` | 8 KiB | SRAM |
-| 61 | uart | `0xf7ff_0000_0000` | 8 KiB | SRAM |
-| 62 | time | `0xfbff_0000_0000` | 8 KiB | SRAM |
-| 63 | power | 自 `2^48` 向下；末 64 KiB 起点 `0xffff_ffff_0000` | **≥64 KiB**（具体由平台规范规定） | BootROM |
-| 63 | power | `0xffff_0000_0000` | 8 KiB | SRAM |
+`cfx_power_hypv_excp_vector = 0xffff_ffff_0000` 为硬件复位后的启动地址，位于 BootROM 的**末 64 KiB 起点**（镜像内偏移 = BootROM 大小 − 64 KiB）；BootROM 为自 `2^48` 向下的连续非易失区，大小 **≥64 KiB**、由平台规范规定，可由 CPU 直接取指执行；复位向量不变。BootROM 所在空间块的 `attr` 必须含 `X=1`（复位向量位于该块内，CPU 直接取指执行）。
 
 说明：
 
-- `cfx_power_hypv_excp_vector = 0xffff_ffff_0000` 为硬件复位后的启动地址，位于 BootROM 的**末 64 KiB 起点**（镜像内偏移 = BootROM 大小 − 64 KiB）；BootROM 为自 `2^48` 向下的连续非易失区，大小 **≥64 KiB**、由平台规范规定，可由 CPU 直接取指执行；复位向量不变。`cfx_power` 的 BootROM 空间块 `attr` 必须含 `X=1`（复位向量位于该块内，CPU 直接取指执行）；smon/hmon/pmem 的 SRAM 块按各自异常向量取指需求给出 `X`。
-- `cfx0`（umon）、`cfx2`（smon）与 `cfx3`（hmon）的 SRAM 各 64 KiB；U/S/H-mode 异常向量默认等于各自的起始地址。`cfx_power` 是否设 SRAM 由平台规范规定（不属本册架构约束）。
-- 各 cfx 的内部空间（起始偏移、字节大小、空间类型）由该 cfx 自身的 cg6（§3.7）描述；本表每行必须与对应 cfx 的 cg6 某个空间块一致（`start = 起始地址 − (cfxha << 42)`、`size` 相等、空间类型对应）。校验示例：表中各 SRAM 行的 `start` 均为 `0x3ff_0000_0000`；power 的 BootROM `start = 2^42 − size`、`size ≥ 0x1_0000`，且 `start + size = 2^42` 边界合法（`size = 64 KiB` ⇒ `start = 0x3ff_ffff_0000`；`size = 4 MiB` ⇒ `start = 0x3ff_ffc0_0000`）。
+- 每个 cfx 的内部空间（起始偏移、字节大小、空间类型）由该 cfx 自身的 `cg6`（§3.7）描述；**具体值由平台规范规定**。`cg6` 的 16 块表是软件可见空间的唯一描述，平台须保证软件可见的每个空间都被某个块描述（`start + size ≤ 2^42`）；凡需 CPU 直接取指的空间块，其 `attr` 必须含 `X=1`。
 - 对核内地址空间进行非法访问时，会触发对应核芯功能扩展的 CFXMEM 异常。核芯功能扩展由地址高 6 位 `addr[47:42]`（即 cfxha）确定。
 - 保留 cfx（6–14、16–31、33–60）的普通 `ld/st` 触发 CFXMEM；`trap`/`escape` 到保留 cfx 触发 ILLI。
 - cfxha 5 为 `cfx_cache`；未实现的已分配 cfx 由实现约定其未实现行为（测试机按未实现 cfx 处理）。
-- cfx_pmem 的 8 KiB SRAM 固定在内部偏移 0x3ff_0000_0000（§4.8），CPU 用普通 `ld/st` 访问；SRAM 之外的核内偏移触发 CFXMEM。
 - 屏障指令 `fence cfxHA, immu18` 用 `cfxHA` 选择资源域：`cfx0` 与 `cfx_umon` 都表示 **all cfx**，`cfx1`–`cfx63` 表示指定 cfx；`immu18` 中的 `cr`/`cw`/`ci`/`co` 位作用于所选 cfx 的 memory/IO 访问，`mr`/`mw` 位作用于系统内存。屏障只约束本 hart 的访问顺序/可见性，不等待 DMA。
 - cfx1–cfx63 的访问权限按 §1 两轴模型与 §3/§5 的四类同步 mask、monitor 的异步来源掩码（`cg15 rc3`）判定；每个 cfx 的 `cg0`–`cg3` 按当前运行模式分别配置来源 cfx。
 
@@ -388,7 +370,7 @@ jail mode 为受限用户模式，MVP 阶段与 user mode 行为一致。受限�
 
 `rc15`（`hypv_excp_vector`）的初值与写入：
 
-- **初值**：该 cfx **内部 SRAM 的起始地址**（有内部 SRAM 的 cfx 见 §2.1 核内地址空间表）；**无内部 SRAM 的 cfx**（如 `cfx_power` 的 BootROM、`cfx_jmon`）由平台/实现定义。有内部 SRAM 的 cfx，其 HBI 初始化入口应位于该 SRAM 起始（即初值所指），据此满足 HBI §3「各 cfx 的 `hypv_excp_vector` 复位值应指向其 HBI 初始化入口」。
+- **初值**：该 cfx **内部 SRAM 的起始地址**（由平台规范规定，本测试机见 `Kaiwu`）；**无内部 SRAM 的 cfx**（如 `cfx_power` 的 BootROM、`cfx_jmon`）由平台/实现定义。有内部 SRAM 的 cfx，其 HBI 初始化入口应位于该 SRAM 起始（即初值所指），据此满足 HBI §3「各 cfx 的 `hypv_excp_vector` 复位值应指向其 HBI 初始化入口」。
 - **写入忽略低 2 位**：`value[1:0] ← 0`（4 字节对齐落盘），**不产生异常**；读回为落盘值（低 2 位为 0）。
 
 ### 3.5 cg4 - 同步异常现场寄存器
@@ -732,7 +714,7 @@ PTE 格式、两级页表步进、HSJU/R/W/X 页权限与异常优先级见 §2.
 
 cfx_pmem 管理物理存储器（Physical Memory, PM）区域，最多支持 64 个不连续 PM 区域。PM 仅指普通 DRAM 存储器，与 device 或 MMIO 无关——device 的存储空间由各设备核芯功能扩展自行管理。
 
-cfx_pmem 内含一段 **SRAM**（容量由平台规范规定，见 §2.1 核内地址空间表），固定在 cfx_pmem 内部偏移 0x3ff_0000_0000（核内地址 = cfxha 32、低 42 位偏移）。CPU 用普通 `ld/st` 同步访问该 SRAM；访问超出该 SRAM 的核内偏移触发 CFXMEM。cfx 访问权限不在本章定义。
+cfx_pmem 的 **SRAM 是否存在、容量与内部偏移由平台规范规定**，并由 `cg6` 描述。CPU 用普通 `ld/st` 同步访问该 SRAM；访问超出该 SRAM 的核内偏移触发 CFXMEM。cfx 访问权限不在本章定义。
 
 SRAM 与物理存储器（PA）之间的块搬运由 cfx_pmem 的 DMA 完成（不新增指令，不设 per-cfx DMA）：
 
@@ -894,7 +876,7 @@ UART 寄存器的读写操作通过 `cfx2rd`/`cfx2rc` 指令完成。若寄存�
 
 ### 5.1 指令行为说明
 
-trap/escape/cfx2rd/cfx2rc 指令可以在任意运行模式下执行。若 cfxha 为 reserved 核芯功能扩展（6-14、16-31、33-34、35-60），硬件触发 ILLI 异常。对于常见的操作系统而言，并不希望由 user/jail 直接陷入或访问 hmon 到 power 之间的核芯功能扩展，则需要在这些核芯功能扩展的初始化代码中，设置好 `cfxtrap`/`cfxreg`/`cfxmem`/`cfxexe` 的来源 mask（缺省只允许 hmon）。
+trap/escape/cfx2rd/cfx2rc 指令可以在任意运行模式下执行。若 cfxha 为 reserved 核芯功能扩展（6-14、16-31、33-60），硬件触发 ILLI 异常。对于常见的操作系统而言，并不希望由 user/jail 直接陷入或访问 hmon 到 power 之间的核芯功能扩展，则需要在这些核芯功能扩展的初始化代码中，设置好 `cfxtrap`/`cfxreg`/`cfxmem`/`cfxexe` 的来源 mask（缺省只允许 hmon）。
 
 `escape` 指令的唯一操作数是 `cfxHA`，它必须是**当前执行的 cfx**；返回的运行模式、cfx 与指令指针取自当前 cfx 的 `cg5` **出口意图** `rc0`–`rc3`（§3.6）。`escape cfxHA` 的编码字段 `imms18` 必须为 **0**（SBZ）：手工编码 `imms18 != 0` ⇒ `ILLI`；旧的 `+0`/`+4` 偏移与帧选择位作废。`cfxha` 非当前 cfx ⇒ `CFXESC`；`cfxha` 为 reserved ⇒ `ILLI`。同步与异步**共用**这一出口：同步进入的出口意图在目标 cfx 的 `cg5 rc0`–`rc3`，异步进入的在 `cfx_hart cg5 rc0`–`rc3`（§5.2、§5.4）。
 
@@ -980,7 +962,7 @@ case inner_run_mode of
     H-mode: temp_monitor_code <= 3
 
 if instruction ∈ {TRAP, CFX2RD, CFX2RC}:
-    if cfxha ∈ {6..14, 16..31, 33..34, 35..60}:
+    if cfxha ∈ {6..14, 16..31, 33..60}:
         cause          <= ILLI
         temp_cfx_code  <= temp_monitor_code         // reserved → 当前运行模式 monitor
     elif instruction == TRAP
@@ -1059,7 +1041,7 @@ if imms18 != 0:
     cause <= ILLI                            // imms18 必须为 0（SBZ）
     ; 进入当前模式 monitor
     goto check_nonmaskable
-if cfxha ∈ {6..14, 16..31, 33..34, 35..60}:
+if cfxha ∈ {6..14, 16..31, 33..60}:
     cause <= ILLI
     ; 进入当前模式 monitor
     goto check_nonmaskable

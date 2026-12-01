@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_ptw_regs — `tests/arch/ptw/ptw_regs.S` 的独立判据（`m16-chipyard-006`）。
 
-探针把 21 个 8 字节实测值（11 个寄存器/路由检查点 + 4 个故障用例 ×
+探针把 23 个 8 字节实测值（13 个寄存器/路由检查点 + 4 个故障用例 ×
 {cause_id, cause_info}，其中 2 个 PTW 故障另加 `cfx_ptw cg8 rc4`）写进结果缓冲。
 本脚本**不保存期望常量**，而是现场从：
 
@@ -15,7 +15,7 @@
 （PTBR 只存 `PPN[55:16]`、ASID 只存 `[15:0]`、addr_start 只存 `VA[41:0]`）。
 
 判据：
-  * 记录数 == 21、每条 8 字节；
+  * 记录数 == 23、每条 8 字节；
   * 每条记录逐位等于期望（不做掩码）；
   * 结构：PTW 故障的 cause 恰为 `PTWFAULT`、细节恰一位、`cause_info` = VA；
     `ptw_enable = 0` 记录只置 `CFXMEM`；`[31:16]`/`[63:32]` 恒 0；
@@ -44,6 +44,7 @@ import signature                      # noqa: E402  (签名流机制：单一实
 REGISTER_CHECKS = ["enable reset", "enable write 1", "enable write 0",
                    "ptbr mask", "asid mask", "addr_start mask",
                    "addr_size roundtrip", "cg6 desc", "cg6 start",
+                   "cg6 size", "cg6 attr",
                    "internal read enable=0", "internal read enable=1"]
 # 故障用例：(名字, 是否 PTW 故障, `cfx_ptw cg8 rc4` 细节名, VA)
 FAULT_CASES = [("data VA, enable=1", True, "MISSDGP", 0x1000),
@@ -139,6 +140,29 @@ def bit_table(root: pathlib.Path) -> dict:
 # ---------------------------------------------------------------------------
 # 期望值（`DADAO-12 §4.5` 的存储口径 + 合约位号）
 # ---------------------------------------------------------------------------
+def ptw_space() -> tuple:
+    """`cfx_ptw` 的 cg6 块 0：`machine.yaml` 的 ptw SRAM + §3.7 位号。"""
+    import yaml
+
+    doc = yaml.safe_load((_REPO / "contracts" / "machine.yaml").read_text(
+        encoding="utf-8"))
+    sram = doc["profiles"]["vast"]["cfx_sram"]
+    entry = sram["blocks"]["ptw"]
+    spec = (_REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md").read_text(
+        encoding="utf-8")
+    start = spec.find("### 3.7 cg6")
+    end = spec.find("## 4.", start)
+    bits = {name: int(n) for n, name in
+            re.findall(r"bit(\d) = ([A-Za-z]+)", spec[start:end])}
+    desc = (1 << bits["exists"]) | (1 << bits["SRAM"])
+    attr = 0
+    for name in str(entry.get("attr", "")).split("|"):
+        name = name.strip()
+        if name in ("R", "W", "X"):
+            attr |= 1 << bits[name]
+    return desc, int(sram["offset"]), int(entry["size"]), attr
+
+
 def expected_records(table: dict) -> list:
     cfxmem = 1 << table["class"]["CFXMEM"]
     ptwfault = 1 << table["class"]["PTWFAULT"]
@@ -149,7 +173,8 @@ def expected_records(table: dict) -> list:
             (1 << 16) - 1,              # 5 ASID keeps [15:0]
             (1 << 42) - 1,              # 6 addr_start keeps VA[41:0]
             0x123456789ABCDEF0,         # 7 addr_size 64-bit round trip
-            0, 0,                       # 8/9 cfx_ptw has no cg6 space block
+            ptw_space()[0], ptw_space()[1],  # 8/9 cfx_ptw cg6 block 0 desc/start
+            ptw_space()[2], ptw_space()[3],  # 10/11 cfx_ptw cg6 block 0 size/attr
             0x55, 0x55]                 # 10/11 internal marker, enable 0 / 1
     for _name, ptw, detail, va in FAULT_CASES:
         recs += [ptwfault if ptw else cfxmem, va]
@@ -242,7 +267,7 @@ def selftest(table: dict) -> int:
               % "; ".join(check(list(expected), expected, table)))
         fails += 1
     else:
-        print("  [PASS] control stream accepted (21 records)")
+        print("  [PASS] control stream accepted (23 records)")
 
     # 故障记录布局：11 base；data PTW 11/12/13、fetch PTW 14/15/16、
     # data(enable=0) 17/18、fetch(enable=0) 19/20。

@@ -4,7 +4,7 @@
 @@ 语义：把控制权转移到 cfxHA 的异常向量——按 `spec/DADAO-12 §5.2` 的 CFXTRAP 进入流程
 @@   （`trap_num += 1`，保存 `excp_prev_run_mode`/`excp_cause_ip`/`excp_cause_id`（= 1<<0）/
 @@   `excp_cause_info`（= 指令编码），跳到该 cfx 的 `<mode>_excp_vector`）。
-@@   reserved cfxha（6–14、16–31、33–34、35–60）⇒ ILLI；已分配但本 profile 未实现的 cfx
+@@   reserved cfxha（6–14、16–31、33–60）⇒ ILLI；已分配但本 profile 未实现的 cfx
 @@   （Tiny：cfx0/1/2/4/5/32…）⇒ ILLI（`spec/Kaiwu §3`）；`immu18[17:8] == 0x3FF`
 @@   （0x3FF00–0x3FFFF）为 semihosting 短路、**不进向量**（`spec/Kaiwu §5.1/§5.4`）。
 @@ 编码：ciii = opc[31:24] | cfxha[23:18] | immu18[17:0]

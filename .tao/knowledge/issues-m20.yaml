@@ -1548,9 +1548,9 @@
   - qemu
   - gem5
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-spec-006
   title: '【P2】`cfx_power` 的 `cg6` 空间块在两处 spec 间冲突（待裁定），`arch-power-001` 的槽 15/16.. 期望
    「块 1..15 desc = 0」与 `spec/Kaiwu §3`「`cfx_power` 的 `cg6` 其余空间块 `exists = 0`」一致：
    `spec/DADAO-12 §2.1` 表又列 power 另有 8 KiB SRAM（`0xffff_0000_0000`，`spec/Kaiwu §4` Vast 表
@@ -1609,9 +1609,9 @@
   - gem5
   - arch
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-spec-006
   title: '【P3】gem5 `arch-power-001` 签名槽 15（`cfx_power_ctrl` 写 0 面）期望 0x0 实测 0x3：用改动前 `platform.py`（md5 51e8b976…）原样复现，属既有红、非 m20-testcases-043 引入。落点：gem5 的 `cfx_power_ctrl`（cg8 rc1）写 0 被接受/不产生 CFXREG 的路径，按 m20-testcases-042 把探针迁到 cg6/cg7 后的读法复核。'
 - id: ISS-m20-340
   scope:

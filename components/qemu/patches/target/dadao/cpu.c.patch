@@ -63,12 +63,12 @@ index 0000000..a96b8af
 +                              (1ULL << 63))
 +#define DADAO_CFX_IMPL_TINY  ((1ULL << 3) | (1ULL << 63))
 +
-+/* Core-internal SRAM sets (spec/Kaiwu §1.1, m20-spec-003).  The three 64 KiB
-+ * mode SRAMs are host-loader windows whose entry is `base + 0x2000`; the seven
-+ * 8 KiB cfx SRAMs hold each cfx's exception vector and are read-only for the
-+ * host loader.  cfx_pmem's SRAM is data staging for the DMA engine and has no
-+ * X attribute (DADAO-12 §2.1/§4.8).  Kaiwu-Tiny keeps its single 8 KiB hmon
-+ * SRAM (m19-spec-002) — unchanged geometry. */
++/* SRAM windows (spec/Kaiwu §1.1, m20-spec-003).  The umon entry backs the
++ * memory-window reserved region at 0x03ff_0000_0000 (cfx0 has no 42-bit
++ * internal space; its cg6 is all zero).  The other two 64 KiB mode SRAMs are
++ * host-loader windows; the 8 KiB cfx SRAMs hold exception vectors (pmem is
++ * DMA staging, R|W without X: §4.8).  Kaiwu-Tiny keeps its single 8 KiB
++ * hmon SRAM (m19-spec-002). */
 +static const DadaoSram dadao_vast_sram[] = {
 +    { .cfxha = DADAO_CFXHA_UMON,  .loadable = true,  .executable = true,
 +      .size = 64 * 1024 },

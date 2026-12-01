@@ -10,7 +10,7 @@
 @@     4 `cg12 rc2`（`tlb_addr_start`）写全 1 ⇒ 读回 `VA[41:0]`（42 位）
 @@     5 `cg12 rc3`（`tlb_addr_size`）整 64 位往返
 @@     6 `cg12 rc0`（`tlb_control`，WO）写 `none` 与 `clean` 各一次**不报错**
-@@     7 `cfx_ptw` 无内部空间：`cg6 rc0/rc1`（desc/start）读 0（`DADAO-12 §3.7`）
+@@     7 `cfx_ptw` 块 0 = SRAM：`cg6 rc0..rc3`（desc/start/size/attr）= machine.yaml（`DADAO-12 §3.7`）
 @@
 @@   B 地址路由（`contract-tlb §10` TLB-40/TLB-41/TLB-42）
 @@     8 `ptw_enable = 0` 时核内地址（hmon SRAM）照常读写 ⇒ 只有 `addr[47:42] = 0`
@@ -103,24 +103,28 @@
 	set.rd	rd6, 1				@@ [1:0]=01 clean、[3:2]=00 all
 	cfx2rc	cfx_ptw, cg12, rc0, rd6
 
-	@@ cfx_ptw 无内部空间：cg6 块 0 的 desc 与 start 都读 0（`DADAO-12 §3.7`）
+	@@ cfx_ptw cg6 块 0 = SRAM：desc/start/size/attr 取 machine.yaml 的 ptw 几何
 	cfx2rd	cfx_ptw, cg6, rc0, rd5
-	__CHECK_RD	8, rd5, 0
+	__CHECK_RD	8, rd5, 0x3
 	cfx2rd	cfx_ptw, cg6, rc1, rd5
-	__CHECK_RD	9, rd5, 0
+	__CHECK_RD	9, rd5, 0x3FF00000000
+	cfx2rd	cfx_ptw, cg6, rc2, rd5
+	__CHECK_RD	10, rd5, 0x2000
+	cfx2rd	cfx_ptw, cg6, rc3, rd5
+	__CHECK_RD	11, rd5, 0x7
 
 	@@ ================= B 地址路由 =================
 	@@ 8：ptw_enable = 0 时核内地址（hmon SRAM）可读写 —— 写标记
 	set.rd	rd6, 0x55
 	st.o	rd6, [rb22, 0xB0]
 	ld.o	rd5, [rb22, 0xB0]
-	__CHECK_RD	10, rd5, 0x55
+	__CHECK_RD	12, rd5, 0x55
 
 	@@ 9：ptw_enable = 1 时同一核内访问仍可读写 ⇒ 核内地址不进 PTW/TLB（TLB-40）
 	set.rd	rd6, 1
 	cfx2rc	cfx_ptw, cg8, rc8, rd6
 	ld.o	rd5, [rb22, 0xB0]
-	__CHECK_RD	11, rd5, 0x55
+	__CHECK_RD	13, rd5, 0x55
 
 	@@ 10：ptw_enable = 1、VA[47:42] = 0 的数据读 ⇒ PTWFAULT + cg8 rc4 数据缺失类
 	set.rb rb4, 0x1000

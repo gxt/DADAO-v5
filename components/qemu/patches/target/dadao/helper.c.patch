@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000..5c19bef
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4221 @@
+@@ -0,0 +1,4228 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -2152,17 +2152,13 @@ index 0000000..5c19bef
 + * SRAM/ROM/MMIO/DRAM/OTHER (one-hot when exists); attr bit0 = R, bit1 = W,
 + * bit2 = X, bit3 = cacheable, bit4 = shareable, bit5 = volatile.  cg6 carries
 + * no per-cfx state and is read-only.
-+ * Test-machine blocks: smon/hmon/pmem describe their `DadaoProfile.sram`
-+ * entry (start 0x3ff_0000_0000, profile size, R|W|X; pmem is R|W only,
-+ * DADAO-12 §4.8); the power BootROM interval and its (possibly sub-64-KiB)
-+ * size are derived from the active profile (spec/Kaiwu §1.1: Vast 64 KiB whose
-+ * start is 2^42 - 64 KiB, Tiny 8 KiB, spec/Kaiwu §3 cg6).
-+ *
-+ * The remaining core-internal SRAMs added by m20-spec-003 (umon, ptw, cache,
-+ * hart, uart, time, and the power SRAM) still read 0 here: their cg6 block
-+ * layout is part of the spec §3 revision that `m20-spec-003` carries
-+ * (registered as a follow-up — this task's interface list covers the geometry
-+ * and the host-loader tables, not the §3 block values).
++ * Test-machine blocks (spec/Kaiwu §3, contracts/machine.yaml):
++ *   - cfx0 (umon) has no 42-bit internal space: all 16 blocks read 0.  The
++ *     Kaiwu umon 64 KiB region lives in the memory window, not in cfx0 cg6.
++ *   - smon/hmon (64 KiB) and ptw/cache/hart/uart/time (8 KiB) describe block
++ *     0 from the profile SRAM (start 0x3ff_0000_0000, R|W|X).
++ *   - pmem describes block 0 with R|W (no X; DADAO-12 §4.8).
++ *   - power: block 0 = BootROM (profile ROM, R|X), block 1 = 8 KiB SRAM.
 + */
 +static uint64_t dadao_cg6_space_reg(const DadaoProfile *prof, int cfxha,
 +                                    unsigned rc)
@@ -2180,25 +2176,36 @@ index 0000000..5c19bef
 +        prof->rom_size,                 /* size:  BootROM (profile) */
 +        0x5,                            /* attr: R | X */
 +    };
-+    const uint64_t *blk;
++    unsigned blk = rc / 4;
 +
-+    if (rc / 4 != 0) {
-+        return 0;               /* space[1..15]: exists = 0 => all fields 0 */
++    if (blk > 1) {
++        return 0;               /* space[2..15]: exists = 0 => all fields 0 */
++    }
++    if (cfxha == DADAO_CFXHA_UMON) {
++        return 0;               /* cfx0: no internal space => all blocks 0 */
++    }
++    if (cfxha == DADAO_CFXHA_POWER) {
++        if (blk == 0) {
++            return power[rc % 4];       /* block 0 = BootROM (all profiles) */
++        }
++        return sram ? sram_blk[rc % 4] : 0;  /* Tiny has no power SRAM */
++    }
++    if (!sram) {
++        return 0;               /* cfx without SRAM: all four fields 0 */
 +    }
 +    switch (cfxha) {
 +    case DADAO_CFXHA_SMON:      /* cfx2 */
 +    case DADAO_CFXHA_HMON:      /* cfx3 */
++    case DADAO_CFXHA_PTW:       /* cfx4 */
++    case DADAO_CFXHA_CACHE:     /* cfx5 */
++    case DADAO_CFXHA_HART:      /* cfx15 */
 +    case DADAO_CFXHA_PMEM:      /* cfx32 */
-+        blk = sram_blk;
-+        break;
-+    case DADAO_CFXHA_POWER:     /* cfx63: BootROM (block 0) */
-+        blk = power;
-+        break;
++    case DADAO_CFXHA_UART:      /* cfx61 */
++    case DADAO_CFXHA_TIME:      /* cfx62 */
++        return blk == 0 ? sram_blk[rc % 4] : 0;
 +    default:
-+        return 0;               /* cfx0/1/4/5/15/61/62: 16 blocks all empty
-+                                 * (cfx1 jmon is not implemented) */
++        return 0;               /* reserved/unimplemented => all empty */
 +    }
-+    return blk[rc % 4];
 +}
 +
 +/*

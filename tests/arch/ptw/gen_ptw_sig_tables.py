@@ -287,7 +287,7 @@ def opcode_word(ident: str, **fields) -> int:
 def _spec_reserved_ranges() -> set:
     """`spec/DADAO-12` 的 reserved cfxha 集合（三处出现必须同集合）。
 
-    形如 `reserved 核芯功能扩展（6-14、16-31、33-34、35-60）` 与
+    形如 `reserved 核芯功能扩展（6-14、16-31、33-60）` 与
     `reserved（`6–14`、…）`（连字符有 ASCII `-` 与 en dash `–` 两种写法）。
     """
     text = (_REPO / ptw_geometry.SPEC).read_text(encoding="utf-8")
@@ -338,7 +338,7 @@ def _legal_cfxha(op: dict) -> set:
 def reserved_cfxha() -> int:
     """reserved `cfxha` 的最小值；spec 与 `contracts/opcodes.yaml` 双向互校。
 
-    `spec/DADAO-12 §1/§5.2`：reserved = `6–14`、`16–31`、`33–34`、`35–60`；
+    `spec/DADAO-12 §1/§5.2`：reserved = `6–14`、`16–31`、`33–60`；
     `contracts/opcodes.yaml` 的 `trap_ciii_cfx.legality`：合法 = `cfxha <= 5 ||
     cfxha == 15 || cfxha == 32 || cfxha >= 61`。两份来源在 0..63 上必须给出同一个
     保留集合，否则现场失败。

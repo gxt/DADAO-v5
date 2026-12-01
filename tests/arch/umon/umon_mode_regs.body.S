@@ -51,7 +51,7 @@ test_body:
 	cfx2rd	cfx_umon, cg7, rc63, rd5
 	SIGUPD	rd5
 
-	@@ 槽 4..7：cg6 space[0]（umon 64 KiB SRAM；m20-spec-003）
+	@@ 槽 4..7：cfx0 无内部空间 ⇒ cg6 块 0 四字段全 0
 	cfx2rd	cfx_umon, cg6, rc0, rd5
 	SIGUPD	rd5
 	cfx2rd	cfx_umon, cg6, rc1, rd5

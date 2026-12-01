@@ -19,7 +19,7 @@ CPU 地址固定为 48 位；高 6 位 `addr[47:42]` 为分区键：`0` 为内�
 v5 测试机分 **`Kaiwu-Tiny`**（宿主装载的精简 FS 平台）与 **`Kaiwu-Vast`**（完整系统节点；当前单核，可扩展多核/NUMA）两个 **profile**，由机器属性选择。两 profile 的**复位地址相同**，均为 `cfx_power_hypv_excp_vector = 0xffff_ffff_0000`（cfxha 63 / `power`；`Kaiwu-Tiny` 位于其 8 KiB BootROM 的**起始**，`Kaiwu-Vast` 位于其 64 KiB BootROM 的**起始**），该地址可由 CPU 直接取指并执行。[DADAO-12 §2.1 核内地址空间]
 
 - **Tiny**：实现 **`cfx_power`（cfx63，启动移交）** 与 **`cfx3 hmon`（同步异常向量）**；`addr[47:42]` 由两个 cfxha 段构成——`0x3F`（cfxha 63：BootROM/SRAM）与 `0x03`（cfxha 3：hmon SRAM）。不设 PTW/页表、不实现 smon，**不能进入 `user`/`jail`/`supv`**，运行期固定在名义 `hypv`；只承担非 cfx 指令测试、Embench 与 picolibc 测试集。semihosting 的 `trap` 判定只依赖 `immu18`（见 `§5.1`），一般 `trap cfx_hmon` 进入 hmon 向量（见 `§4.4`）。
-- **Vast**：内存窗口 `addr[47:42] = 0` 由 PTW 按页表转换到 56 位 PA；核内空间含 umon/smon/hmon 各 64 KiB SRAM 与 ptw/cache/hart/pmem/uart/time/power 各 8 KiB SRAM；启动链 `power → hmon → 测试本体（hypv）`，`power → hmon → smon` 路径保留给内核/smon 测试。
+- **Vast**：内存窗口 `addr[47:42] = 0` 由 PTW 按页表转换到 56 位 PA；内存窗口顶部保留 umon 64 KiB 区（`0x03ff_0000_0000`，不属 cfx0 内部空间），核内空间含 smon/hmon 各 64 KiB SRAM 与 ptw/cache/hart/pmem/uart/time/power 各 8 KiB SRAM；启动链 `power → hmon → 测试本体（hypv）`，`power → hmon → smon` 路径保留给内核/smon 测试。
 
 ### 1.1 核内地址空间划分（测试机约定）
 
@@ -123,6 +123,7 @@ v5 测试机使用的核内地址空间按 profile 划分如下（均为 48 位�
 
 - **BootROM 尺寸**：上游 `DADAO-12` 只要求 `cfx_power` BootROM **≥64 KiB**，实际大小由本册按 profile 规定（Tiny 8 KiB、Vast 64 KiB）；复位向量两 profile 均为 `0xffff_ffff_0000`——Tiny 在其 BootROM 起始（镜像内偏移 0）、Vast 亦在其 BootROM 起始（64 KiB 镜像的全部即是末 64 KiB，镜像内偏移 0）。Tiny 的 8 KiB 低于上游下限，见 `§1.1` 的偏离说明。
 - **不做双映射**：Tiny 的 SRAM 只在 cfxha 63 段的 `0xffff_ff00_0000`、hmon SRAM 只在 cfxha 3 段的 `0x0fff_0000_0000`；Vast 的 PA RAM 只在 `[0, 1 GiB)` 并仅经页表 VA 映射。两 profile 都不设「同一存储的多地址别名」。
+- **umon 保留区不属 cfx0**：Vast 的 umon 64 KiB（`0x03ff_0000_0000`）位于内存窗口顶部，供 U-mode 异常向量/测试载体使用；`cfx0` 没有 42 位内部空间，其 `cg6` 16 块全 `exists=0`（§3）。
 - **`power` 的 SRAM**：`Kaiwu-Tiny` 的 `power` 分区不设 SRAM（**本机约定**，不构成对上游 `DADAO-12` 的架构限制）；`Kaiwu-Vast` 的 `power` 设 8 KiB SRAM（`0xffff_0000_0000`，见上表），与 BootROM 同属 cfxha 63 段的不同区间。
 - **legacy `-bios` 复位窗口**：`-bios` 路径按各 profile 的 BootROM 大小装载（Tiny 8 KiB、Vast 64 KiB），起点均为 `0xffff_ffff_0000`；既有探针/e2e 语义不变。
 
@@ -184,8 +185,11 @@ DADAO 定义四种运行模式（两位编码）：`user`（`0b00`）、`jail`�
 - 对**不存在**的核芯功能扩展（其 cfx 寄存器）的访问触发 **`CFXREG`**；reserved cfxha（集见 `§1.2`）的 `trap`/`escape`/`cfx2rd`/`cfx2rc` 仍按 `§1.2`/`§5` 触发当前运行模式 monitor 的 `ILLI`（口径见本节「两条互斥口径」）。[DADAO-22 §3. 系统信息（smon）][DADAO-12 §5. 异常进入与异常退出]
 
 - **`cfx_power`（cfx63）的 `cg6` 与 `cg8`/`rc1`（测试机约定）**：
-  - **`cg6` 空间块 0 = BootROM**：`desc` = `exists|ROM`（`0x5`）、`start = BootROM 起始地址 − (63 << 42)`、`size` = BootROM 字节数、`attr` = `R|X`（`0x5`）；其余空间块 `exists = 0`（`start`/`size`/`attr` 读 0）。按 profile：`Kaiwu-Tiny` ⇒ `start = 0x3ff_ffff_0000`、`size = 0x2000`（8 KiB）；`Kaiwu-Vast` ⇒ `start = 0x3ff_ffff_0000`、`size = 0x1_0000`（64 KiB）。Tiny 的 `start` = `2^42 − 64 KiB`（保持上游的复位窗口起点，而 ROM 只实现 8 KiB），故 `start + size = 2^42 − 56 KiB`，其上的 `0xffff_ffff_2000`–`0xffff_ffff_ffff` 不映射；Vast 的 `start` = `2^42 − 64 KiB`，`start + size = 2^42`（64 KiB 全映射）。[DADAO-12 §3.7 cg6][DADAO-12 §2.1 核内地址空间]
-  - **`cg8`/`rc1`（`cfx_power_ctrl`，WO；`bit0`=关机、`bit1`=硬复位、`bit2`=软复位）**：`Kaiwu-Tiny` **未实现**该寄存器，访问 ⇒ `CFXREG`（显式失败，不设静默成功的桩）。[DADAO-12 §4.12 cfx_power]
+  - **`cg6` 空间块 0 = BootROM**：`desc` = `exists|ROM`（`0x5`）、`start = BootROM 起始地址 − (63 << 42)`、`size` = BootROM 字节数、`attr` = `R|X`（`0x5`）。按 profile：
+    - `Kaiwu-Tiny` ⇒ `start = 0x3ff_ffff_0000`、`size = 0x2000`（8 KiB）、`attr = R|X`（块 0 = BootROM）；块 1–15 `exists = 0`（`start`/`size`/`attr` 读 0）。Tiny 的 `start` = `2^42 − 64 KiB`（保持上游的复位窗口起点，而 ROM 只实现 8 KiB），故 `start + size = 2^42 − 56 KiB`，其上的 `0xffff_ffff_2000`–`0xffff_ffff_ffff` 不映射。
+    - `Kaiwu-Vast` ⇒ `start = 0x3ff_ffff_0000`、`size = 0x1_0000`（64 KiB）、`attr = R|X`（块 0 = BootROM）；**块 1 = power SRAM**（`desc = exists|SRAM = 0x3`、`start = 0x3ff_0000_0000`、`size = 0x2000`、`attr = R|W|X = 0x7`）；块 2–15 `exists = 0`。`start + size = 2^42`（BootROM 64 KiB 全映射）。[DADAO-12 §3.7 cg6][DADAO-12 §2.1 核内地址空间]
+  - **机型 SRAM 内部偏移（本机固定）**：所有已实现 cfx 的 SRAM 块 `start` 均为 `0x3ff_0000_0000`（完整核内地址 = `(cfxha << 42) | start`，即 `§1.1` 表中各 SRAM 的起始地址），SRAM 块 `desc = exists|SRAM = 0x3`。容量与 `attr` 按 `§1.1` 与 `contracts/machine.yaml` 的 profile 表；其余 cfx 的 `cg6` 块 0 描述其自身 SRAM——`Kaiwu-Vast` 的 smon/hmon 为 `size = 0x1_0000`、ptw/cache/hart/uart/time 为 `size = 0x2000`，`attr = R|W|X`（pmem 为 `R|W`、`X=0`；power 见上，SRAM 在块 1）；`Kaiwu-Tiny` 的 hmon 为 `size = 0x2000`、`attr = R|W|X`，其余块 `exists = 0`。**`cfx0`（umon）没有 42 位内部空间，其 `cg6` 的 16 块全部 `exists = 0`；`§1.1` 的 umon 64 KiB（`0x03ff_0000_0000`）是内存窗口顶部的机型保留区，不是 `cfx0` 的核内 SRAM。**
+  - **`cg8`/`rc1`（`cfx_power_ctrl`，WO；`bit0`=关机、`bit1`=硬复位、`bit2`=软复位）**：`Kaiwu-Tiny` **未实现**该寄存器，访问 ⇒ `CFXREG`（显式失败，不设静默成功的桩）。[DADAO-12 §4.11 cfx_power]
 
 ### 3.1 TLB 的测试机约定
 

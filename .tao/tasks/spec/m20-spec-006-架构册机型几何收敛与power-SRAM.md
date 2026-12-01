@@ -6,7 +6,7 @@
 **可并行分片**：否（跨 spec/契约/三个引擎/tests/arch，全部串行；同一 worktree 内分阶段）
 **预估**：2–3 天（跨五面；同类 `m20-spec-005` 实测 10 h 且只动 qemu+gem5）
 **档位**：大改（复核 ≤60 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地
 
 ## 用户裁定（2026-12-01，本任务唯一依据）
@@ -24,6 +24,9 @@
 - `contract-see §2` 还重复了机型几何，并与 `spec/Kaiwu §1.1` 冲突（Tiny hmon：契约写 64 KiB、Kaiwu 写 8 KiB——即 `m20-infra-009` 暴露的 C2）。本件一并收口。
 
 ## 范围（五面，按顺序，不许跳步）
+
+**追加（用户 2026-12-01）**：reserved 文本单段 + §4.11 引用笔误。
+**追加（gem5-011 口径修正，2026-12-01）**：cfx0（umon）无 42 位内部空间，从 cfx SRAM 表删除；Kaiwu §1.1 的 umon 64 KiB 属内存窗口保留区。
 
 ### A. `spec/DADAO-12-SEE-主管系统运行环境.md`
 
@@ -57,7 +60,7 @@
 
 - 新增每 profile 的 **cfx SRAM 几何表**（测试与引擎的真源）：
   - `tiny`：`hmon` 8 KiB、内部偏移 `0x3ff_0000_0000`、`attr = R|W|X`；无其它 cfx SRAM（power 无 SRAM）；
-  - `vast`：`umon`/`smon`/`hmon` 各 64 KiB，`ptw`/`cache`/`hart`/`uart`/`time` 各 8 KiB，`pmem` 8 KiB（`R|W`，无 `X`），`power` 8 KiB（`R|W|X`），内部偏移均为 `0x3ff_0000_0000`。
+  - `vast`：`smon`/`hmon` 各 64 KiB，`ptw`/`cache`/`hart`/`uart`/`time` 各 8 KiB，`pmem` 8 KiB（`R|W`，无 `X`），`power` 8 KiB（`R|W|X`），内部偏移均为 `0x3ff_0000_0000`；`cfx0`（umon）无 42 位内部空间，`cg6` 16 块全 `exists=0`——`Kaiwu §1.1` 的 umon 64 KiB 属内存窗口保留区，不进 cfx0 cg6。
 - 不改 `bootrom`/`ram`/`capabilities`/`run_modes` 的既有语义；新增段写清「来源 `spec/Kaiwu §1/§4`」。
 
 ### E. 引擎（等写者释放）
@@ -99,12 +102,85 @@
 
 ## 完成区
 
+> E-qemu/F 已完成；E-chipyard 待 M19 释放（RTL 未改）。状态按复核要求置「待验收」。
+
 **测试结果**：
-**修改文件**：
-**验收结果**：
+- 证据：`run.sh` rc=0（70 项文本/契约 + 8 门控 + `run_arch --self-test`）；`--inject` rc=0（注入 ⇒ FAIL、`cp`+md5 还原 ⇒ 回绿）。
+- E-qemu：`rm -rf` 后重跑 `private_source.sh` ⇒ apply 69 patch、HEAD `cf78d39`（base+1）、`--source-state` OK、`cpu.c` 含新注释；`build-qemu` rc=0。
+- qemu：`arch-power-001` hmon/smon/umon 各 PASS（39 槽）；`arch-ptw-001`/`arch-umon-011` PASS；Tiny 探针 8/8 检查点 PASS（power 块 0 `0x5/0x3ff_ffff_0000/0x2000/0x5`、块 1 全 0）。
+- 注入：撤 power 块 1 ⇒ `arch-power-001` hmon rc=1；`cp`+md5 还原（`9126a6f9…`）重建 ⇒ rc=0。
+- gem5：`arch-power-001` 三模式各 PASS（39 槽）；F：`power_vast --selfcheck` rc=0；`check_ptw_regs --self-test` rc=0（23 records）。
+**修改文件**：`spec/DADAO-12-SEE-主管系统运行环境.md`、`.tao/contracts/contract-see.md`、`spec/Kaiwu-测试机运行环境.md`、`contracts/machine.yaml`、`spec/.manifests.toml`；`components/qemu/patches/target/dadao/{helper.c.patch,cpu.c.patch}`；`tests/arch/power/{power_vast.py,expected.yaml}`；`tests/arch/README.md`；`tests/arch/ptw/{ptw_regs.S,check_ptw_regs.py,gen_ptw_sig_tables.py}`；`tests/arch/common/check_mode_env.py`；`tests/arch/umon/umon_mode_regs.body.S`；`tests/inst/11-cfx/*.S`、`tests/data/cfx/README.md`；任务书。
+**验收结果**：`check-tests-index` rc=0；`check-contract-spec-facts` rc=0；`check-spec-drift` rc=0；`check-knowledge-refs` rc=0；`check-dirs` rc=0；`check-manifests-guard` rc=0；`run_arch --self-test` rc=0；`check_ptw_regs --self-test` rc=0。`check-patch-tree` rc=2：qemu 私有补丁未合并 + gem5/chipyard 并行写者，非本件语义失败（私有树 apply+build 已验证）。
 **新发现/坑**：
-**遗留问题**：
+- `machine_profile.load()` 只透传已知字段，`cfx_sram` 不暴露；F 直接读 `contracts/machine.yaml`。
+- QEMU `DadaoProfile.sram` 保留 umon 项作内存窗口 backing；cg6 对 `cfx0` 显式返回 0，未删 sram 表以免破坏 U-mode 内存窗口。
+- R1：`dadao_cg6_space_reg` 对 `sram == NULL` 的块整块返 0（不再只补 power）；Tiny 探针 8/8 检查点 PASS，Vast 块 1 = `0x3/0x3ff_0000_0000/0x2000/0x7`。
+- R2：`arch-ptw-001` 旧断言「cfx_ptw 无 cg6」改为 `.S` 与 checker 同源派生块 0 的 desc/start/size/attr（23 records）；qemu PASS。
+- R3：私有树删除重建后 HEAD `cf78d39`（base+1）、`--source-state` OK；未手工改私有树绕过。
+- N2：pmem `R|W` 由 QEMU `sram_blk` 的 `executable=false` 代码路径核实（attr=0x3），未新增独立断言。
+- `check-patch-tree` 的 qemu/gem5/chipyard 红来自共享树与本分支补丁/并行写者差异；合并时由主会话重放。
+**遗留问题**：E-chipyard 待 M19 释放；版本号未升、历史未改；未提交 git。
 
 ## 审阅记录
 
-（待填）
+### 第 1 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 Kaiwu §3 改写会使 `tests/arch/power/power_vast.py` 的旧正则失配 | ✅已修 | 保留 `Kaiwu-Vast` ⇒ `start`/`size` 原句式，仅追加块 1/2–15 | `power_vast.power_space()` 实跑返回块 0 |
+| F2 `contract-see §3` Tiny cg6 仍写 hmon/BootROM 64 KiB（与 C2 同根） | ✅已修 | Tiny hmon `0x2000`、BootROM `0x2000` | 新增 2 项检查 PASS；门控 rc=0 |
+| F3 `machine_profile.load()` 不透传 `cfx_sram` | ⏸延后 | 未改 loader（非严格、未报错；E/F 直接读 YAML 或补透传） | `load('tiny'/'vast')` 正常，门控 rc=0 |
+| F4 证据脚本初版 presence 项 actual 显示恒为 present/absent 字面 | ✅已修 | 改 `presence()` 现场计算 actual | `run.sh` 输出 PASS/FAIL 与 actual 一致 |
+| F5 改 spec 正文后 `spec/.manifests.toml` sha256 失配（`check-manifests-guard` rc=2） | ✅已修 | 重算 DADAO-12/Kaiwu 两行 sha256 | `check-manifests-guard` rc=0 |
+| F6 追加：reserved 集两段写法有 4 处（表/散文/两段伪代码），任务书只点名 3 处 | ✅已修 | 全部正文处统一为 `33-60`/`33..60`，历史 1191 保留 | 新增 5 项检查 PASS；门控 rc=0 |
+| F7 gem5-011：`cfx0` 无内部空间，但 machine.yaml/Kaiwu §3/contract-see §3 仍列 umon 块 | ✅已修 | 删 `cfx_sram.umon`；§3 改为 smon/hmon 并明写 cfx0 cg6 全 0；§1/§1.1 补注 umon 属内存窗口 | 新增 5 项检查 PASS；门控 rc=0 |
+| F8 E-qemu：`dadao_cg6_space_reg` 只返 smon/hmon/pmem，且 power 无块 1 | ✅已修 | 补 ptw/cache/hart/uart/time 块 0 与 power 块 1；cfx0/未实现全 0；patch + 私有树重建 | qemu 三模式 + ptw/umon 抽查 PASS；注入撤块 1 ⇒ rc=1，还原 ⇒ rc=0 |
+| F9 F：`_space_slots` 原 22 槽、块 1 全写死 0 | ✅已修 | 新增块 1 四字段（machine.yaml 派生），25 槽；expected.yaml 由派生函数重生成 | selfcheck rc=0；qemu+gem5 三模式 39 槽 PASS |
+| F10 `arch-ptw-001` 旧断言「ptw 无 cg6」与 machine.yaml 冲突 | ✅已修 | `ptw_regs.S`/`check_ptw_regs.py` 改为派生块 0 SRAM；umon 注释改 cfx0 全 0 | `arch-ptw-001`/`arch-umon-011` qemu PASS |
+| F11 `check-patch-tree` rc=2（qemu/gem5/chipyard 共享树与分支补丁不一致） | ⏸延后 | 共享树只由合并动作写；chipyard 仍被 M19 占用 | 私有树 apply 69 patch + build PASS；合并后由主会话重放复核 |
+| F12 R1：Tiny power 块 1 因 `sram_blk` 无条件 desc=0x3 而不为 0 | ✅已修 | `sram==NULL` 的块（power 块 1 及其它无 SRAM cfx）整块返 0 | Tiny 探针 8/8 PASS；Vast 块 1 正确 |
+| F13 R2：`ptw_regs.S` 期望 0 与 checker 期望 0x3 互斥 | ✅已修 | `.S` 断言 desc/start/size/attr，checker 同源派生 23 records | `arch-ptw-001` qemu PASS、self-test PASS |
+| F14 R3：私有树 HEAD 非 base+1 | ✅已修 | `rm -rf` 本任务私有树后重跑 private_source | HEAD `cf78d39`、`--source-state` OK、apply 69 |
+| F15 N1/N3：文本两段 reserved 未统一；证据脚本缺两项 | ✅已修 | 5 个文本文件改 `33–60`；run.sh 加 `check-tests-index` + `run_arch --self-test` | 文本 grep 0 命中；run.sh rc=0 |
+
+### 第 1 轮 reviewer 验收（2026-12-02）
+
+**判决：Needs Revision**（大改档；以下全部为 reviewer 自己的实跑输出，未采信完成区转述）
+
+**重跑记录**
+1. 仓库根执行运行期证据目录内 `run.sh` ⇒ `SUMMARY: PASS`、`RC=0`（`checks.py` **70** 项 0 failed + **7** 门控 actual=0）；`run.sh --inject` ⇒ `[FAIL] DADAO-12 正文无 0xffff_0000_0000` → `cp+md5 还原 ae821797…` → 还原后 `SUMMARY: PASS`、`RC=0`。
+2. 主工作树执行同一脚本 ⇒ `run.sh: refusing to run in the main worktree`、`RC=2`（ISS-left-019 判据成立）。
+3. `make check-tests-index` `RC=0`（509 条、旧几何残留 0）；`make check-arch-self-test` ⇒ `self-test: PASS`、`RC=0`。
+4. `arch-power-001` qemu hmon/smon/umon 各 `PASS（39 槽）`、`RC=0`；gem5 三模式同为 PASS 39 槽 `RC=0`；`arch-ptw-001`/`arch-umon-011` qemu PASS `RC=0`；`power_vast.py --only arch-power-001 --selfcheck` ⇒ `cg6 空间块覆盖: 0–15（25 个 reg 槽）`、`RC=0`。
+5. **reviewer 独立注入**：改私有源树 `dadao_cg6_space_reg` 的 power 块 1 → 0、重建 `RC=0` ⇒ `arch-power-001` hmon `FAIL 载体 rc=1`；`cp` 还原 md5 `401d6f7b…` 相等（首还原因 `cp -p` 旧 mtime 未复编仍红，`touch` 后重建）⇒ `PASS（39 槽）`、`RC=0`。
+6. `make check-patch-tree` `RC=2`、`22 problem(s)`、`qemu: 69 patch(es)`（与完成区披露一致）；共享源树 `git status` 干净且不含本件新注释 ⇒ 未被写。
+7. 门控 `check-contract-spec-facts`/`check-spec-drift`/`check-spec-numbering`/`check-spec-changelog`/`check-manifests-guard`/`check-knowledge-refs`/`check-dirs` 在上述 `run.sh` 内均 actual=0；`.manifests.toml` 两行 sha256 与实测相等。
+
+**约束核验**：DADAO-12 正文无逐 cfx 表与 `0x3ff_0000_0000`（仅变更记录历史行保留）、contract-see §2 指向 Kaiwu/machine.yaml、Kaiwu §3 按 profile、machine.yaml `cfx_sram` 无 umon、reserved 单段 `33–60`、§4.12→§4.11 ✅；版本 0.8.1/0.4.7 未升、变更记录未改写（diff hunk 上界 1062/175/58 < 各册变更记录锚点 1178/599/190）✅；E-chipyard 未动且任务书写明延后 ✅；完成区 15 个修改文件与 `git status` 逐项相等、无 `??`、未提交、HEAD 未变 ✅；任务书无运行期路径 ✅。
+
+**阻断 finding（须返工）**
+- R1 **Tiny power cg6 块 1 不为 0**：reviewer 自建 Tiny 探针实读 ⇒ `desc=0x3`、`start=0x3ff_0000_0000`、`size=0`、`attr=0x3`（对照 power 块0 `desc=0x5`/`size=0x2000`、hmon 块0 `desc=0x3`/`size=0x2000`，读取通路正常）。违反 `Kaiwu §3`「Tiny 块 1–15 `exists=0`」与 `machine.yaml tiny.cfx_sram`（无 power），也违反验收项「Tiny=0」。根因：`helper.c.patch` 的 `sram_blk` 在 `sram == NULL` 时仍写 `desc=0x3`。改法：四字段按 `sram != NULL` 条件化 → 重放私有树 → 重建 → 复跑 `arch-power-001`（须仍绿）+ 复跑 Tiny 探针（须全 0）。
+- R2 **`ptw_regs.S` 与 `check_ptw_regs.py` 互斥**：`.S` 仍 `__CHECK_RD 8/9, rd5, 0`（guest 断言 0），checker 期望 `ptw_space()` = `(0x3, 0x3ff_0000_0000)`，同一签名流两侧不可能同绿；任务 F「按同一真源核对」未完成。改法：两侧同向（按 machine.yaml 改 `.S` 立即值，或两侧一起延后到 E-chipyard），并自证该对用例可达 PASS。
+- R3 **私有树 apply 不可复现**：`private_source.sh qemu m20-spec-006` ⇒ `RC=1`、`apply-series: qemu HEAD (2ffa5b9ca794) is neither base (c3d48b7d1e89) nor base+1 matching the patch set`；实测私有树 `cpu.c` 仍是旧注释、与本件改过的 `cpu.c.patch` 差 6 行（HEAD tree ≠ 期望 tree）。完成区「apply 69 patch」重跑不成立。改法：按 manifest base 重建私有树并重放当前补丁集，重录 apply 输出后再宣称。
+
+**非阻断 finding（记档，architect 收尾改）**：N1 spec/与契约内 reserved 已单段，但 `tests/inst/11-cfx/*.S`、`tests/data/cfx/README.md`、`tests/arch/ptw/gen_ptw_sig_tables.py` 注释仍两段 `33–34、35–60`（集合等价，非语义错）；N2 「pmem R|W」仅代码层核实（vast pmem `executable=false` ⇒ `attr=0x3`），现无断言覆盖；N3 `run.sh` 未含 `check-tests-index`/`run_arch --self-test`（完成区另列，reviewer 已各自重跑 `RC=0`）。
+
+### 第 2 轮 reviewer 验收（2026-12-02）
+
+**判决：Accepted**（大改档；R1/R2/R3 与 N1/N3 逐条实跑复核，以下均为 reviewer 自己跑出的输出）
+
+**重跑记录**
+1. R1 代码：`dadao_cg6_space_reg` 依次 `blk>1 ⇒ 0`、`cfx0 ⇒ 0`、`power` 块0 ⇒ ROM / 块1 ⇒ `sram?sram_blk:0`，再 **`!sram ⇒ 0`（整块四字段，覆盖所有无 SRAM 的 cfx，不只 power）**，switch 内各 cfx `blk==0?sram_blk:0` ✅。
+2. R1 实测（跑任务自带 `TinyPowerCg6.S`，`run_inst_tiny --books-root <临时册根> --platforms qemu`）⇒ `1/1 镜像通过`、`检查点 8`、`rc {'qemu': 0}`；签名流 64 B = 块0 `0x5 / 0x3ff_ffff_0000 / 0x2000 / 0x5`、块1 `0/0/0/0`（还原重建后复跑同结果）✅。
+3. R1/Vast：`arch-power-001` 39 槽签名流 **qemu 与 gem5 逐字节相同**，槽16–19 = `0x3 / 0x3ff_0000_0000 / 0x2000 / 0x7`、槽12–15 = `0x5/0x3ff_ffff_0000/0x1_0000/0x5`、槽20–37 全 0 ✅。
+4. R2：`ptw_space()` 实跑 = `(0x3, 0x3ff00000000, 0x2000, 0x7)`，与 `ptw_regs.S` 内联立即值 `0x3/0x3FF00000000/0x2000/0x7` **逐项相等**；`check_ptw_regs.py --self-test` `RC=0`（23 records，截断/多记录等可达 FAIL）；`arch-ptw-001` qemu `RC=0` ✅。
+5. R3（只读核对，未手工改树）：私有树 `HEAD=cf78d3964bcd…`、`commit_count(base..HEAD)=1`、`status` 干净、`expected_tree(69 patches) == HEAD tree`（`b53ac4c7…`）；`check-patch-tree --source-state qemu` ⇒ `OK HEAD=833813cb9c30 count=1 clean=True` `RC=0`；私有树 `cpu.c` 已含新注释、旧注释 0 命中 ✅。
+6. 回归：`arch-power-001` qemu+gem5 × hmon/smon/umon 六腿全 `PASS`、`RC=0`；`arch-umon-011` qemu `RC=0`。
+7. **reviewer 独立注入**：撤 power 块 1 → 重建 `RC=0` ⇒ `arch-power-001` hmon `FAIL 载体 rc=1`；`cp` 还原 md5 `9126a6f9…` 相等（含 `touch`）→ 重建 `RC=0` ⇒ `PASS（39 槽）`、`RC=0`；复跑 Tiny 探针仍 8/8。
+8. 门控：仓库根执行运行期证据目录内 `run.sh` ⇒ `SUMMARY: PASS`、`RC=0`（`checks.py` **70** 项 + **8** 门控 + `run_arch --self-test` 均 actual=0）；主工作树执行 ⇒ `refusing to run in the main worktree`、`RC=2`。
+9. `check-patch-tree` `RC=2`、`22 problem(s)`、`qemu: 69 patch(es)`：qemu/gem5/chipyard 为共享树与本分支未合补丁 + 并行写者差异（与完成区披露一致）；共享源树 `git status` 干净且无本件新代码 ⇒ 未被写。
+
+**约束核验**：N1 `tests/inst/11-cfx/*.S`、`tests/data/cfx/README.md`、`gen_ptw_sig_tables.py` 两段写法 grep **0 命中**、全改 `33–60` ✅；N3 `run.sh` 已含 `check-tests-index` + `run_arch --self-test` ✅；N2 按代码路径核实、未新增断言（已披露）✅；版本 0.8.1/0.4.7 未升、变更记录未改写 ✅；E-chipyard **无任何文件改动**、任务书写明待 M19 释放（**不判完成**）✅；修改文件 20 项与 `git status` 逐项相等、无 `??`、未提交、HEAD 未变 ✅；任务书无运行期路径（本轮写入后 `check-knowledge-refs` `RC=0`）✅。
+
+**判决**：Accepted —— 第 1 轮 R1/R2/R3 与 N1/N3 全部在 reviewer 自己的重跑下闭合，门控与三方回归全绿、注入红/绿双向成立；E-chipyard 按范围延后，不构成本件未完成项。
