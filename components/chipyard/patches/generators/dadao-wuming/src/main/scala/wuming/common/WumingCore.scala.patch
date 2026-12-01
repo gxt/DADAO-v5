@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..8772b84
+index 0000000..08b73a3
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,2942 @@
+@@ -0,0 +1,3084 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -144,6 +144,16 @@ index 0000000..8772b84
 +// both halves (`mul.uo`/`mul.so`) or of the narrowed low half.  Every
 +// width/sign form costs `WumingMul.Latency + 1` cycles, and `sMul` samples no
 +// asynchronous source, so the instruction is atomic like `sDiv`/`sFma`.
++//
++// m19-chipyard-016 inserts a write-back stage between the write-back mux and
++// the register-file write port (data, per-bank write enable and index, plus
++// the `rf0`/`ra0`/RAS special writes).  The producing cycle latches the beat;
++// the new `sWb` state applies it and retires the instruction in the next cycle
++// (22 states -> 23), so every instruction that writes a register costs one
++// extra cycle while `swym` and the other non-writing instructions are
++// unchanged.  The commit cycle is a stall: an asynchronous source is only
++// sampled afterwards, so a delivered interrupt can never interrupt a
++// half-written instruction.
 +
 +package wuming.common
 +
@@ -412,8 +422,9 @@ index 0000000..8772b84
 +    (ha >= 6.U && ha <= 14.U) || (ha >= 16.U && ha <= 31.U) ||
 +      (ha >= 33.U && ha <= 60.U)
 +
-+  // m19-chipyard-014 adds `sMul`; m19-chipyard-013 adds `sCs`/`sFmaSrc`/`sDual`.
-+  private val states = Enum(26)
++  // m19-chipyard-014 adds `sMul`; m19-chipyard-013 adds `sCs`/`sFmaSrc`/`sDual`;
++  // m19-chipyard-016 adds `sWb` (the write-back commit cycle).
++  private val states = Enum(27)
 +  val sIdle = states(0); val sFreq = states(1); val sFwait = states(2)
 +  val sExec = states(3); val sTrap = states(4); val sSemi = states(5)
 +  val sExc = states(6); val sMreq = states(7); val sMwait = states(8)
@@ -422,7 +433,7 @@ index 0000000..8772b84
 +  val sHalt = states(15); val sSwym = states(16); val sDiv = states(17)
 +  val sFma = states(18); val sFpAdd = states(19); val sFpMul = states(20)
 +  val sFpCvt = states(21); val sMul = states(22); val sCs = states(23)
-+  val sFmaSrc = states(24); val sDual = states(25)
++  val sFmaSrc = states(24); val sDual = states(25); val sWb = states(26)
 +  val state = RegInit(sIdle)
 +
 +  // `swym N` multi-cycle wait (`m19-chipyard-003`, spec/SimRISC-12 §2):
@@ -471,10 +482,9 @@ index 0000000..8772b84
 +  val rasPushAddr = WireDefault(0.U(48.W))
 +  val rasPushCount = WireDefault(0.U(16.W))
 +  val rasMemAddr = WireDefault(0.U(48.W))
-+  ras.io.rasOp := rasOp
-+  ras.io.rasPushAddr := rasPushAddr
-+  ras.io.rasPushCount := rasPushCount
-+  ras.io.rasMemAddr := rasMemAddr
++  // `m19-chipyard-016`: the RAS operation is committed out of the write-back
++  // stage (see `wb` / `wbRasOp`), so the producer wires above are not wired
++  // straight to the module.
 +  ras.io.topData := rf.io.raTopData
 +  ras.io.oldestData := rf.io.raOldestData
 +  rf.io.raTopIdx := ras.io.topIdx
@@ -1437,59 +1447,157 @@ index 0000000..8772b84
 +  val w1DataLog = Mux(state === sMul, imul.io.lo, alu.io.lo)
 +
 +  // ---- write-back -> bank-dedicated write ports --------------------------
-+  // Priority is second write > first write > RAS operation.  The two software
-+  // writes never target the same bank in one cycle (dual writes are
-+  // serialized), and a RAS operation never coincides with a software RA write.
++  // `m19-chipyard-016`: the write-back mux and the register-file write port
++  // are separated by one pipeline stage.  Every write that reaches an
++  // architectural register goes through it: the four arrays (rd/rb/rf/ra), the
++  // two special registers `rf0` (FCSR) and `ra0` (RAS pointer pair), and the
++  // RAS operations of `call`/`ret` (which write the RA array and the RAS
++  // state).  `rf.io.*` is driven only by the stage registers, never by the
++  // producer mux, so the `fpSlow`/`remFo`/`rmagZ` cone stops at a flop instead
++  // of running to the array's D pins (the 006 routed worst path: 24.5 ns, 74 %
++  // route, `fpSlow/remFo/rmagZ_reg[7] -> rf/rd_30_reg[13]`).
++  //
++  // Producer side: one write beat per cycle, exactly as before (priority second
++  // write > first write > RAS operation).  `sWb` is the commit cycle: it
++  // applies the latched beat, retires the instruction and only then redirects
++  // the fetch; an asynchronous source is therefore only ever sampled after the
++  // write has committed (no half-written instruction can be interrupted).
 +  def storeRd(en: Bool, idx: UInt) = en && idx =/= 0.U
 +  val rdW1 = storeRd(w1EnLog && w1BankLog === WumingBank.RD, w1IdxLog)
 +  val rdW0 = storeRd(w0EnLog && w0BankLog === WumingBank.RD, w0IdxLog)
-+  rf.io.rdWEn := rdW1 || rdW0
-+  rf.io.rdWIdx := Mux(rdW1, w1IdxLog, w0IdxLog)
-+  rf.io.rdWData := Mux(rdW1, w1DataLog, w0DataLog)
++  val rdWEnNow = rdW1 || rdW0
++  val rdWIdxNow = Mux(rdW1, w1IdxLog, w0IdxLog)
++  val rdWDataNow = Mux(rdW1, w1DataLog, w0DataLog)
 +
 +  val rbW1 = storeRd(w1EnLog && w1BankLog === WumingBank.RB, w1IdxLog)
 +  val rbW0 = storeRd(w0EnLog && w0BankLog === WumingBank.RB, w0IdxLog)
-+  rf.io.rbWEn := rbW1 || rbW0
-+  rf.io.rbWIdx := Mux(rbW1, w1IdxLog, w0IdxLog)
-+  rf.io.rbWData := Mux(rbW1, w1DataLog, w0DataLog)
++  val rbWEnNow = rbW1 || rbW0
++  val rbWIdxNow = Mux(rbW1, w1IdxLog, w0IdxLog)
++  val rbWDataNow = Mux(rbW1, w1DataLog, w0DataLog)
 +
 +  val rfW1 = storeRd(w1EnLog && w1BankLog === WumingBank.RF, w1IdxLog)
 +  val rfW0 = storeRd(w0EnLog && w0BankLog === WumingBank.RF, w0IdxLog)
-+  rf.io.rfWEn := rfW1 || rfW0
-+  rf.io.rfWIdx := Mux(rfW1, w1IdxLog, w0IdxLog)
-+  rf.io.rfWData := Mux(rfW1, w1DataLog, w0DataLog)
-+  rf.io.rfWMask := Mux(rfW1, "hff".U(8.W),
++  val rfWEnNow = rfW1 || rfW0
++  val rfWIdxNow = Mux(rfW1, w1IdxLog, w0IdxLog)
++  val rfWDataNow = Mux(rfW1, w1DataLog, w0DataLog)
++  val rfWMaskNow = Mux(rfW1, "hff".U(8.W),
 +    Mux(w0FtLog, "h0f".U(8.W), "hff".U(8.W)))
++
++  val raArrW1 = storeRd(w1EnLog && w1BankLog === WumingBank.RA, w1IdxLog)
++  val raArrW0 = storeRd(w0EnLog && w0BankLog === WumingBank.RA, w0IdxLog)
++  val raArrEnNow = raArrW1 || raArrW0
++  val raArrIdxNow = Mux(raArrW1, w1IdxLog, w0IdxLog)
++  val raArrDataNow = Mux(raArrW1, w1DataLog, w0DataLog)
 +
 +  // `rf0` is the FCSR, not an array element.  Only w0 carries a single-
 +  // precision result, so `writeFlagsOnly` comes from w0 alone.
 +  val rf0W1 = w1EnLog && w1BankLog === WumingBank.RF && w1IdxLog === 0.U
 +  val rf0W0 = w0EnLog && w0BankLog === WumingBank.RF && w0IdxLog === 0.U
-+  fcsr.io.writeEn := rf0W1 || rf0W0
-+  fcsr.io.writeData := Mux(rf0W1, w1DataLog, w0DataLog)
-+  fcsr.io.writeFlagsOnly := !rf0W1 && rf0W0 && w0FtLog
++  val fcsrEnNow = rf0W1 || rf0W0
++  val fcsrDataNow = Mux(rf0W1, w1DataLog, w0DataLog)
++  val fcsrFlagsOnlyNow = !rf0W1 && rf0W0 && w0FtLog
 +
 +  // `ra0` is the RAS pointer pair, not an array element.
-+  val raArrW1 = storeRd(w1EnLog && w1BankLog === WumingBank.RA, w1IdxLog)
-+  val raArrW0 = storeRd(w0EnLog && w0BankLog === WumingBank.RA, w0IdxLog)
 +  val ra0W1 = w1EnLog && w1BankLog === WumingBank.RA && w1IdxLog === 0.U
 +  val ra0W0 = w0EnLog && w0BankLog === WumingBank.RA && w0IdxLog === 0.U
-+  val swRa0 = ra0W1 || ra0W0
-+  ras.io.swWriteEn := swRa0
-+  ras.io.swWriteData := Mux(ra0W1, w1DataLog, w0DataLog)
-+  val raSwIdx = Mux(raArrW1, w1IdxLog, w0IdxLog)
-+  ras.io.physWrIn := raSwIdx
-+  rf.io.raWEn := raArrW1 || raArrW0 || ras.io.raWEn
-+  rf.io.raWIdx := Mux(raArrW1 || raArrW0, ras.io.physWrOut, ras.io.raWIdx)
-+  rf.io.raWData := Mux(raArrW1, w1DataLog,
-+    Mux(raArrW0, w0DataLog, ras.io.raWData))
++  val ra0EnNow = ra0W1 || ra0W0
++  val ra0DataNow = Mux(ra0W1, w1DataLog, w0DataLog)
++
++  // One write beat per cycle.  A `rd0`/`rb0`/`rf0`/`ra0` bookkeeping write that
++  // stores nothing (`storeRd` drops index 0) is not a write and costs no
++  // cycle; `rf0`/`ra0` are writes to the special registers and do.
++  val wbAny =
++    rdWEnNow || rbWEnNow || rfWEnNow || raArrEnNow || fcsrEnNow ||
++      ra0EnNow || rasOp =/= WumingRasOp.NONE
++  val wbValid = RegInit(false.B)
++  val wbRdEn = RegInit(false.B)
++  val wbRdIdx = RegInit(0.U(6.W))
++  val wbRdData = RegInit(0.U(64.W))
++  val wbRbEn = RegInit(false.B)
++  val wbRbIdx = RegInit(0.U(6.W))
++  val wbRbData = RegInit(0.U(64.W))
++  val wbRfEn = RegInit(false.B)
++  val wbRfIdx = RegInit(0.U(6.W))
++  val wbRfData = RegInit(0.U(64.W))
++  val wbRfMask = RegInit("hff".U(8.W))
++  val wbRaEn = RegInit(false.B)
++  val wbRaIdx = RegInit(0.U(6.W))
++  val wbRaData = RegInit(0.U(64.W))
++  val wbFcsrEn = RegInit(false.B)
++  val wbFcsrData = RegInit(0.U(64.W))
++  val wbFcsrFlagsOnly = RegInit(false.B)
++  val wbRa0En = RegInit(false.B)
++  val wbRa0Data = RegInit(0.U(64.W))
++  val wbRasOp = RegInit(WumingRasOp.NONE)
++  val wbRasPushAddr = RegInit(0.U(48.W))
++  val wbRasPushCount = RegInit(0.U(16.W))
++  val wbRasMemAddr = RegInit(0.U(48.W))
++
++  when(wbAny) {
++    wbValid := true.B
++    wbRdEn := rdWEnNow; wbRdIdx := rdWIdxNow; wbRdData := rdWDataNow
++    wbRbEn := rbWEnNow; wbRbIdx := rbWIdxNow; wbRbData := rbWDataNow
++    wbRfEn := rfWEnNow; wbRfIdx := rfWIdxNow; wbRfData := rfWDataNow
++    wbRfMask := rfWMaskNow
++    wbRaEn := raArrEnNow; wbRaIdx := raArrIdxNow; wbRaData := raArrDataNow
++    wbFcsrEn := fcsrEnNow; wbFcsrData := fcsrDataNow
++    wbFcsrFlagsOnly := fcsrFlagsOnlyNow
++    wbRa0En := ra0EnNow; wbRa0Data := ra0DataNow
++    wbRasOp := rasOp
++    wbRasPushAddr := rasPushAddr
++    wbRasPushCount := rasPushCount
++    wbRasMemAddr := rasMemAddr
++  }.otherwise {
++    wbValid := false.B
++  }
++  // A synchronous exception taken in the producing cycle must not leave a half
++  // write: the parked beat is dropped instead of being applied during the
++  // handler.  `finish`'s IALIGN entry is *not* this case — it runs one cycle
++  // later in `sWb`, after the write has committed (`excpValid` is only looked
++  // at here, never fed back into `finish`'s choice, or the FIRRTL cycle would
++  // close through the guarded `enterHmon`).
++  when(excpValid) { wbValid := false.B }
++
++  rf.io.rdWEn := wbValid && wbRdEn
++  rf.io.rdWIdx := wbRdIdx
++  rf.io.rdWData := wbRdData
++  rf.io.rbWEn := wbValid && wbRbEn
++  rf.io.rbWIdx := wbRbIdx
++  rf.io.rbWData := wbRbData
++  rf.io.rfWEn := wbValid && wbRfEn
++  rf.io.rfWIdx := wbRfIdx
++  rf.io.rfWData := wbRfData
++  rf.io.rfWMask := wbRfMask
++
++  fcsr.io.writeEn := wbValid && wbFcsrEn
++  fcsr.io.writeData := wbFcsrData
++  fcsr.io.writeFlagsOnly := wbFcsrFlagsOnly
++
++  ras.io.swWriteEn := wbValid && wbRa0En
++  ras.io.swWriteData := wbRa0Data
++  ras.io.physWrIn := wbRaIdx
++  ras.io.rasOp := Mux(wbValid, wbRasOp, WumingRasOp.NONE)
++  ras.io.rasPushAddr := wbRasPushAddr
++  ras.io.rasPushCount := wbRasPushCount
++  ras.io.rasMemAddr := wbRasMemAddr
++
++  rf.io.raWEn := (wbValid && wbRaEn) || ras.io.raWEn
++  rf.io.raWIdx := Mux(wbValid && wbRaEn, ras.io.physWrOut, ras.io.raWIdx)
++  rf.io.raWData := Mux(wbValid && wbRaEn, wbRaData, ras.io.raWData)
 +
 +  assert(!((rdW1 && rdW0) || (rbW1 && rbW0) || (rfW1 && rfW0) ||
 +    (raArrW1 && raArrW0)),
 +    "WumingCore: dual write to one bank must be serialized")
-+  assert(!(rasOp =/= WumingRasOp.NONE && (raArrW1 || raArrW0 || swRa0)),
++  assert(!(rasOp =/= WumingRasOp.NONE && (raArrW1 || raArrW0 || ra0EnNow)),
 +    "WumingCore: RAS operation and software RA write overlap")
 +  assert(!(rf0W1 && rf0W0), "WumingCore: both write ports target rf0")
++  assert(state =/= sWb || wbValid,
++    "WumingCore: write-back stage must hold a write in the commit cycle")
++  assert(state =/= sWb || !wbAny,
++    "WumingCore: no producer write may start while the commit cycle runs")
++
++  val wbNextIp = RegInit(0.U(64.W))
++
 +
 +  // ---- fetch port (demand + prefetch) ------------------------------------
 +  // Demand beat address, latched at the A-channel handshake, and the
@@ -1839,7 +1947,16 @@ index 0000000..8772b84
 +    */
 +  def enterMemFault(addr: UInt): Unit = enterHmonMem(addr, addr)
 +
-+  def finish(nextIp: UInt): Unit = {
++  /** Retire the instruction currently being committed: publish the next IP,
++    * count the retirement and continue the fetch stream (or raise the IALIGN
++    * exception the target address asks for).
++    *
++    * `m19-chipyard-016`: this is the *commit* half of `finish`.  It runs in the
++    * write-back commit cycle (`sWb`) or directly in the producing cycle when
++    * the instruction writes no register, so a register write and the
++    * instruction's retirement always happen in the same cycle.
++    */
++  def commitAt(nextIp: UInt): Unit = {
 +    retirePulse := true.B
 +    ip := nextIp
 +    // The translated demand-fetch address belongs to the previous `ip`.
@@ -1850,6 +1967,18 @@ index 0000000..8772b84
 +      enterHmon(nextIp, (1.U << IALIGN_BIT).pad(64), nextIp)
 +    }.otherwise {
 +      continueAt(nextIp)
++    }
++  }
++
++  def finish(nextIp: UInt): Unit = {
++    // A cycle that produced an architectural write parks it in the write-back
++    // stage and retires one cycle later (`sWb`); every other instruction
++    // retires in place, exactly as before (`swym`, branches, fences, `jump`…).
++    when(wbAny) {
++      wbNextIp := nextIp
++      state := sWb
++    }.otherwise {
++      commitAt(nextIp)
 +    }
 +  }
 +
@@ -2672,6 +2801,13 @@ index 0000000..8772b84
 +      // Second write of a dual `rrrr` destination (own w0 path).
 +      finish(ip + 4.U)
 +    }
++    is(sWb) {
++      // `m19-chipyard-016`: write-back commit cycle.  The stage registers drive
++      // the register-file / FCSR / RAS ports this cycle; the instruction
++      // retires here, so an asynchronous source is only sampled at the next
++      // instruction boundary (`sExec`/`sFreq`) — never with a write in flight.
++      commitAt(wbNextIp)
++    }
 +    is(sDiv) {
 +      // Iterative divide/remainder: one quotient bit per cycle; the `done`
 +      // cycle is the write-back cycle (same shape as `sSlow`).  `sDiv` has no
@@ -2863,6 +2999,12 @@ index 0000000..8772b84
 +  }
 +  when(state === sSwym && swymLeft === 0.U) {
 +    printf(p"WumingCore: swym-done ip=0x${Hexadecimal(ip(47, 0))} n=${swymN} cycle=${cycles}\n")
++  }
++  // m19-chipyard-016: the write-back commit cycle (exactly one per instruction
++  // that writes a register).  `wb-apply` names the destination so the per-class
++  // cycle measurements can be taken from the same trace as the other markers.
++  when(state === sWb) {
++    printf(p"WumingCore: wb-apply ip=0x${Hexadecimal(ip(47, 0))} rd=${wbRdEn}/${wbRdIdx} rb=${wbRbEn}/${wbRbIdx} rf=${wbRfEn}/${wbRfIdx} ra=${wbRaEn}/${wbRaIdx} fcsr=${wbFcsrEn} ra0=${wbRa0En} rasop=${wbRasOp} cycle=${cycles}\n")
 +  }
 +  // m19-chipyard-005: start/done of the iterative divide/remainder.  The
 +  // instruction's cost is `div-done.cycle - div.cycle + 1` (the start cycle is

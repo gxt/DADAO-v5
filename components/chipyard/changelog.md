@@ -298,3 +298,8 @@
   - 摘要：**`bootrom.vast.hex` 以 canonical 生成器重出、与 `m20-testcases-028` 固件同步**。`generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.vast.hex` 改由 `tools/testcases/arch/build_step5_bootrom.py --hex-out`（RTL 变体：`power_vast.S -defsym POWER_RTL_BODY=1` + `cfx_hmon_tiny.S` + `smon_vast.S`）生成，替换 `m20-chipyard-004` 的一次性打包产物；字节差异仅 power 段 `set.rb rb1, SP` 的 rbsp 立即数（`0x7fff → 0x3fff`）与 smon ELF 的链接/载荷地址（`base → base+0x2000`），hmon/索引表及镜像布局（power@0 / hmon@0x2800 / smon@0x4420 / 表@0xE000）不变；`build.sbt` 解码尺寸 `64 * 1024` 与补丁 `index` 行随新 blob 更新。
   - 摘要：**验证**：入库 hex 解码后与 `--hex-out` 产物逐字节一致；Vast 重 elaborate 后最小 ELF 跑通（`SYS_EXIT 0`、签名回读一致），Tiny 不回归；`check-index-blobs`/私有 `check-patch-tree`（chipyard 段 0 problem）/`check-component-changelog` rc=0；换回旧 hex ⇒ 一致性断言与 sim 探针红，`cp`+md5 还原 ⇒ 回绿。
   - 执行者：engineer
+
+- **2026-12-01 `m19-chipyard-016`**
+  - 摘要：**写回级寄存**：`WumingCore` 在「写回 mux → rf 写端口」之间插入一拍流水（`wb*` 触发器：四个 bank 的数据/写使能/索引 + `rf0`/`ra0`/RAS 操作），新增 `sWb` 提交态（状态数 22 → 23）。生产者拍锁存写回 beat，下一拍 `sWb` 应用并同时 retire/重定向取指；异步源只在该提交边界之后采样，异常进入的同拍丢弃未提交的 beat（`excpValid` 只做丢弃、不回馈 `finish`，避免 FIRRTL 组合环）。所有写寄存器指令 +1 拍；`fence`/`swym`/`st.*`/`stm.*` 等不写回指令不变。
+  - 摘要：**验证**：改前 RTL（私有基线树）钉 oracle；43 个 `tests/inst` 代表例 + 零号探针逐字节相同（44/44 PASS，含 FMA/cs/stm/LR-SC/dual/块传送），`arith` 11237 / `fma` 630 / `mul` 968 / `fpcvt` 31856 / `div` 784 全 PASS；21 类周期实测：写回类 +1、`fence`/`swym0`/`st.o`/`stm.o` +0。注入「去掉写回级直连」⇒ 写回结构与周期断言红、「写使能未寄存」⇒ 功能/提交断言红，`cp`+md5+`touch` 还原重建回绿。
+  - 执行者：engineer
