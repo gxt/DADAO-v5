@@ -257,27 +257,39 @@ def case_write(host: Path, work: Path, big: bool) -> None:
 
 def case_file_roundtrip(host: Path, work: Path, big: bool) -> None:
     print("[case] SYS_OPEN/WRITE/FLEN/SEEK/READ/CLOSE round-trip")
-    case = Case(host, work / "file", big)
+    name_off = 0x300
+    data_off = 0x380
+    readback_off = 0x3C0
+    name_capacity = data_off - name_off
     host_file = work / "file" / "roundtrip.bin"
+    name = str(host_file).encode()
+    fits = len(name) <= name_capacity
+    check("SYS_OPEN filename fits its SRAM buffer", fits,
+          f"<= {name_capacity} bytes",
+          f"{len(name)} bytes: {name.decode('utf-8', 'replace')}")
+    if not fits:
+        print("  [info] filename and data buffers must not overlap; "
+              "use a shorter --work-dir")
+        return
     if host_file.exists():
         host_file.unlink()
-    name = str(host_file).encode()
+    case = Case(host, work / "file", big)
     data = b"hello\x00world\xff" * 3
-    case.guest.put_bytes(0x300, name)
-    case.guest.put_bytes(0x340, data)
+    case.guest.put_bytes(name_off, name)
+    case.guest.put_bytes(data_off, data)
     case.start()
-    handle = case.guest.request(0x01, [case.image.addr(0x300), 6, len(name)])
+    handle = case.guest.request(0x01, [case.image.addr(name_off), 6, len(name)])
     check("SYS_OPEN returns a handle >= 3", handle >= 3, ">= 3", handle)
-    written = case.guest.request(0x05, [handle, case.image.addr(0x340), len(data)])
+    written = case.guest.request(0x05, [handle, case.image.addr(data_off), len(data)])
     check("SYS_WRITE(file) result", written == 0, 0, written)
     length = case.guest.request(0x0C, [handle])
     check("SYS_FLEN", length == len(data), len(data), length)
     seek = case.guest.request(0x0A, [handle, 0])
     check("SYS_SEEK(0)", seek == 0, 0, seek)
-    read_back = case.guest.request(0x06, [handle, case.image.addr(0x380), len(data)])
+    read_back = case.guest.request(0x06, [handle, case.image.addr(readback_off), len(data)])
     check("SYS_READ result", read_back == 0, 0, read_back)
-    check("SYS_READ bytes in SRAM", case.image.read(0x380, len(data)) == data,
-          data, case.image.read(0x380, len(data)))
+    check("SYS_READ bytes in SRAM", case.image.read(readback_off, len(data)) == data,
+          data, case.image.read(readback_off, len(data)))
     closed = case.guest.request(0x02, [handle])
     check("SYS_CLOSE", closed == 0, 0, closed)
     case.guest.request(0x18, [ADP_STOPPED_APPLICATION_EXIT, 0])
