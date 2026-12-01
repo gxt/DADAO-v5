@@ -10,8 +10,10 @@
 1. **存在性**：``l3/`` 下至少一个 stamp 目录；``--stamp`` 指定时该目录必须存在。
    否则 ⇒ FAIL（提示「先跑 ``make check-full``」，**不是** SKIP）。
 2. **三件套**：``manifest.tsv`` / ``meta.json`` / ``run.log`` 存在且非空；
-   ``meta.json`` 的 ``command``（须指向 check-full）/ ``started_utc`` /
-   ``finished_utc`` / ``commit`` 非空，``toolchain.{clang,qemu}`` 有非空 id（libc/lld 记录但非必需）。
+   ``meta.json`` 的 ``entrypoint``（推荐，``l3_run`` 写 ``check-full``）或
+   ``command`` 须指向 check-full（argv 记命令原文，不再被当作入口判据）/
+   ``started_utc`` / ``finished_utc`` / ``commit`` 非空，
+   ``toolchain.{clang,qemu}`` 有非空 id（libc/lld 记录但非必需）。
 3. **结构**：``manifest.tsv`` 表头 = ``scope\tsuite\trc\tlog``，数据行 ≥1、四列、
    ``rc`` 为整数、``log`` 非空且**文件真实存在且非空**（防伪造全绿）。
 4. **覆盖**：至少覆盖 L3 成员表所列 scope 且 ``l3_run.DEFAULT_MEMBERS``
@@ -133,8 +135,15 @@ def check(root: Path, stamp: str | None, repo_root: Path = REPO_ROOT) -> Report:
             if not _nonempty_str(meta.get(key)):
                 rep.fail(f"meta.json 缺非空字段 {key!r}")
         command = meta.get("command")
-        if _nonempty_str(command) and "check-full" not in command:
-            rep.fail(f"meta.json command 不指向 check-full：{command!r}")
+        entrypoint = meta.get("entrypoint")
+        if _nonempty_str(entrypoint):
+            if entrypoint != "check-full":
+                rep.fail(f"meta.json entrypoint={entrypoint!r} != 'check-full'")
+            else:
+                rep.ok("meta.json entrypoint == check-full (argv kept separately)")
+        elif not (_nonempty_str(command) and "check-full" in command):
+            rep.fail(f"meta.json 既无 entrypoint=check-full，command 也不指向 "
+                     f"check-full：{command!r}")
         toolchain = meta.get("toolchain")
         if not isinstance(toolchain, dict):
             rep.fail("meta.json 缺 toolchain 摘要块")
@@ -219,7 +228,8 @@ def check(root: Path, stamp: str | None, repo_root: Path = REPO_ROOT) -> Report:
 
 def _write_report(dirp: Path, rows: list[tuple[str, str, int]], logs: Path, *,
                   meta: bool = True, write_logs: bool = True,
-                  marker: int | None = None) -> None:
+                  marker: int | None = None, command: str = "make check-full",
+                  entrypoint: str | None = None) -> None:
     dirp.mkdir(parents=True, exist_ok=True)
     logs.mkdir(parents=True, exist_ok=True)
     lines = ["\t".join(HEADER)]
@@ -232,8 +242,8 @@ def _write_report(dirp: Path, rows: list[tuple[str, str, int]], logs: Path, *,
     want = marker if marker is not None else (1 if any(rc for _s, _u, rc in rows) else 0)
     (dirp / "run.log").write_text(f"L3 summary\n[exit marker] rc={want}\n")
     if meta:
-        (dirp / "meta.json").write_text(json.dumps({
-            "command": "make check-full",
+        payload = {
+            "command": command,
             "started_utc": "2026-10-27T00:00:00Z",
             "finished_utc": "2026-10-27T02:00:00Z",
             "commit": "deadbeef",
@@ -242,15 +252,35 @@ def _write_report(dirp: Path, rows: list[tuple[str, str, int]], logs: Path, *,
                 "qemu": {"path": "/x/qemu", "id": "build-id:bb"},
                 "libc": {"path": "/x/libc.so", "id": "build-id:cc"},
             },
-        }) + "\n")
+        }
+        if entrypoint is not None:
+            payload["entrypoint"] = entrypoint
+        (dirp / "meta.json").write_text(json.dumps(payload) + "\n")
 
 
 GREEN_ROWS = [(scope, suite, 0) for scope, suite in expected_members()]
 
 
+def _selftest_workdir(args: argparse.Namespace, prefix: str) -> Path:
+    """Scratch dir under ``.work/selftest`` (no named leftover in /tmp)."""
+    parent = (Path(args.tmp_root) if args.tmp_root
+              else REPO_ROOT / ".work" / "selftest")
+    parent.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix=prefix, dir=parent))
+
+
 def cmd_selftest(args: argparse.Namespace) -> int:
-    base = Path(tempfile.mkdtemp(prefix="l3-report-selftest-",
-                                 dir=args.tmp_root or "/tmp/opencode"))
+    base = _selftest_workdir(args, "l3-report-selftest-")
+    try:
+        return _run_selftest(args, base)
+    finally:
+        if getattr(args, "keep", False):
+            print(f"  kept: {base}")
+        else:
+            shutil.rmtree(base, ignore_errors=True)
+
+
+def _run_selftest(args: argparse.Namespace, base: Path) -> int:
     checks: list[tuple[str, bool, str]] = []
 
     def expect(name: str, root: Path, want_ok: bool,
@@ -330,15 +360,28 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                   GREEN_ROWS + [("inst", "fp-clmul", 0)], r13 / "logs")
     expect("legacy report with retired inst:fp-clmul => PASS", r13, True)
 
+    # m20-infra-018: the entrypoint field separates "which gate" from argv.
+    r14 = base / "n"
+    _write_report(r14 / "l3" / "20261027T000000Z", GREEN_ROWS, r14 / "logs",
+                  command="/usr/bin/python3 tools/testcases/l3_run.py --root x",
+                  entrypoint="check-full")
+    expect("l3_run argv + entrypoint=check-full => PASS", r14, True)
+
+    r15 = base / "o"
+    _write_report(r15 / "l3" / "20261027T000000Z", GREEN_ROWS, r15 / "logs",
+                  command="/usr/bin/python3 tools/testcases/l3_run.py --root x")
+    expect("argv without entrypoint => FAIL", r15, False)
+
+    r16 = base / "p"
+    _write_report(r16 / "l3" / "20261027T000000Z", GREEN_ROWS, r16 / "logs",
+                  command="make something-else", entrypoint="check-unit")
+    expect("wrong entrypoint => FAIL", r16, False)
+
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:
         print(f"  [{'PASS' if ok else 'FAIL'}] {name} ({detail})")
     print(f"check_l3_report --self-test: {'PASS' if fails == 0 else 'FAIL'} "
           f"({len(checks) - fails}/{len(checks)})")
-    if not args.keep:
-        shutil.rmtree(base, ignore_errors=True)
-    else:
-        print(f"  kept: {base}")
     return 0 if fails == 0 else 1
 
 

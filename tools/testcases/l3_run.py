@@ -14,10 +14,31 @@ Coverage contract (user 2026-11-30 ruling, ``m20-infra-012``)
   reason + basis (never "too slow").  The report prints the live case count of
   every cell and reconciles it against the enumeration (missing *or* extra is
   an error).
-* **Case-level sharding + weighted LPT**: each cell's cases are assigned one by
-  one to the host with the lowest projected load / capacity, capacity =
-  3/4 cores (48/48/48/30/30/30/30/12 = 276 slots).  ``--no-case-shard``
+* **Case-level sharding + weighted LPT**: *all* cases of every cell are sorted
+  by their ``cost-model`` single-case wall (slowest first) and assigned to the
+  host with the lowest **projected wall** (remaining-load-max-first LPT).  The
+  projection distinguishes the two carrier shapes: ``inst`` cases share one
+  batched runner process per host (``--jobs = weight``) while ``arch`` cases
+  are one process each, so a case adds ``cost/weight`` or ``cost`` seconds to
+  its host.  Capacity = 3/4 cores (48/48/48/30/30/30/30/12).  ``--no-case-shard``
   assigns a whole member to one host on purpose; the balance guard then fails.
+  **Balance is advisory** (user ruling 2026-12-01 B): ``>1.2`` prints a
+  WARNING and ``>2.0`` fails.  The id-level wall table is measured on the
+  controller at 8-way concurrency, so predicting node-serial walls carries a
+  -61%..+61% error (``tests/data/cost-model-cases.yaml`` header); the actual
+  guarantee against a long case dragging the round is the long-tail deferral
+  plus the per-case hard timeout, not this ratio.
+* **Long-tail isolation**: a cell whose single-case median exceeds
+  ``LONGTAIL_MEDIAN_S`` (90 s) is *deferred* to the night run and reported as
+  ``deferred-longtail``; a single case's hard timeout is
+  ``min(max(60 s, 3 x median), 120 s)`` (the case's measured wall when
+  ``tests/data/cost-model-cases.yaml`` knows it) and a cut case is recorded as
+  ``timeout``.  ``tests/data/cost-model.yaml`` is the only model source.
+* **Per-case cost**: arch runs one process per case, so its cost table is
+  id-level (``tests/data/cost-model-cases.yaml``, measured by
+  ``tools/testcases/measure_case_walls.py``); ``inst`` keeps the cell median
+  (one batched runner per host).  Without id-level costs the LPT packs two
+  slow cases on one host and none on another (m20-infra-018).
 * **Fail-closed fan-out**: an unreachable node, a missing per-host result or a
   case-count mismatch makes the run rc!=0.  There is no silent partial pass.
 * **Merged-master only**: a real run refuses a dirty tree or HEAD != master
@@ -28,11 +49,16 @@ Report trio (``docs/Process-09 §4/§8``, consumed by ``check-l3-report``)
 ``<test-artifacts>/l3/<YYYYMMDDTHHMMSSZ>/``::
 
     manifest.tsv   scope<TAB>suite<TAB>rc<TAB>log
-    meta.json      command / started_utc / finished_utc / commit / ...
+    summary.tsv    per-member cases/pass/fail/expected/wall (human detail)
+    meta.json      entrypoint=check-full / command(argv) / timings / ...
     run.log        per-host case counts + wall + coverage + exit marker
     coverage.tsv   platform x model x corpus grid with live counts
-    seed.json      seed + every sampled id (replay)
+    seed.json      seed + every sampled id + deferred-longtail list (replay)
     logs/<scope>-<suite>.log
+
+``logs/<scope>-<suite>.log`` is the **member log**: every host slice's runner
+output appended under a host header, never truncated (the summary lives in
+``summary.tsv``/``manifest.tsv``).  ``check-l3-report`` reads these logs.
 
 Worker protocol
 ---------------
@@ -46,11 +72,13 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import copy
 import json
 import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -136,7 +164,20 @@ DEFAULT_HOSTS = [
 ]
 REMOTE_REPO = os.environ.get("L3_REMOTE_REPO", "~/DADAO-v5")
 BALANCE_WARN = 1.20
-BALANCE_FAIL = 1.50
+# User ruling 2026-12-01 (option B): balance is **advisory**.  The per-case
+# table is measured on the controller at 8-way concurrency while the nodes run
+# arch cases one process at a time, so a paper-balanced plan can measure out at
+# 1.4-1.7 (see the deviation note in tests/data/cost-model-cases.yaml).  The
+# real guard against "one case drags the round" is long-tail deferral + the
+# per-case hard timeout; >1.2 prints a WARNING, >2.0 fails.
+BALANCE_FAIL = 2.0
+# Long-tail isolation (user 2026-12-01 ruling): a cell whose single-case median
+# (cost model) is above the threshold is not run by L3 at all; a single case
+# gets a hard timeout of min(max(MIN, 3 * median), MAX) seconds.
+LONGTAIL_MEDIAN_S = 90.0
+TIMEOUT_FACTOR = 3
+TIMEOUT_MIN_S = 60
+TIMEOUT_MAX_S = 120
 
 
 def git_commit() -> str:
@@ -189,7 +230,8 @@ def parse_hosts(raw: str | None) -> list[dict]:
     text = (raw or "").replace(",", " ").split()
     if not text:
         return [{"name": n, "transport": t, "cores": c, "weight": c * 3 // 4,
-                 "load": 0.0, "cases": 0} for n, t, c in DEFAULT_HOSTS]
+                 "load": 0.0, "wall": 0.0, "cases": 0, "job_cases": {},
+                 "job_cost": {}} for n, t, c in DEFAULT_HOSTS]
     known = {n: (t, c) for n, t, c in DEFAULT_HOSTS}
     hosts = []
     for item in text:
@@ -201,7 +243,8 @@ def parse_hosts(raw: str | None) -> list[dict]:
             cores = str(known.get(name, ("ssh", 16))[1])
         hosts.append({"name": name, "transport": transport,
                       "cores": int(cores), "weight": max(1, int(cores) * 3 // 4),
-                      "load": 0.0, "cases": 0})
+                      "load": 0.0, "wall": 0.0, "cases": 0, "job_cases": {},
+                      "job_cost": {}})
     return hosts
 
 
@@ -212,6 +255,24 @@ def _cost_for(cost: dict, corpus: str, engine: str, variant: str) -> float:
     table = ((cost.get("per_case_s") or {}).get(corpus) or {}).get(engine) or {}
     value = table.get(variant)
     return float(value) if isinstance(value, (int, float)) else 1.0
+
+
+def case_timeout(cost: dict, corpus: str, engine: str, variant: str) -> int:
+    """Per-case hard timeout: ``min(max(60, 3 * median), 120)`` seconds."""
+    median = _cost_for(cost, corpus, engine, variant)
+    return int(min(max(TIMEOUT_MIN_S, TIMEOUT_FACTOR * median), TIMEOUT_MAX_S))
+
+
+def per_case_timeout(cost: dict, key: tuple[str, str, str], cid: str,
+                     case_costs: dict | None) -> int:
+    """Timeout of one case: its measured wall when known, else the cell median."""
+    median = (case_costs or {}).get(cid) or _cost_for(cost, *key)
+    return int(min(max(TIMEOUT_MIN_S, TIMEOUT_FACTOR * median), TIMEOUT_MAX_S))
+
+
+def is_longtail(cost: dict, corpus: str, engine: str, variant: str) -> bool:
+    """A cell whose single-case median exceeds 90 s is deferred to the night run."""
+    return _cost_for(cost, corpus, engine, variant) > LONGTAIL_MEDIAN_S
 
 
 def _applies(cost: dict, corpus: str, engine: str, variant: str):
@@ -226,7 +287,8 @@ def build_cells(seed: str, measure: dict | None, cost: dict,
                 cap_cases: int | None = None,
                 full_qemu: bool = False,
                 qemu_only: bool = False,
-                corpus_filter: str = "all") -> dict:
+                corpus_filter: str = "all",
+                case_costs: dict | None = None) -> dict:
     """Enumerate/sample every applicable cell; return cell -> dict(ids, ...)."""
     cells = {}
     for corpus, engine, variant, mode in CELLS:
@@ -245,7 +307,24 @@ def build_cells(seed: str, measure: dict | None, cost: dict,
             all_ids = sampling.enumerate_inst()
         else:
             all_ids = sampling.enumerate_arch(level="all")
+        median = _cost_for(cost, corpus, engine, variant)
+        if is_longtail(cost, corpus, engine, variant):
+            # Long-tail isolation (user 2026-12-01): never let one slow cell set
+            # the L3 wall; it is planned by the night run instead.  The case
+            # list is still recorded so the deferral is auditable.
+            cells[(corpus, engine, variant)] = {
+                "mode": mode, "applies": True, "deferred": True,
+                "reason": "single-case median %.1fs > %.0fs (deferred-longtail)"
+                          % (median, LONGTAIL_MEDIAN_S),
+                "basis": "tests/data/cost-model.yaml per_case_s %s.%s.%s"
+                         % (corpus, engine, variant),
+                "ids": [], "deferred_ids": list(all_ids),
+                "enumerated": len(all_ids), "sampled": 0,
+            }
+            continue
         if mode == "full":
+            pool = len(all_ids)
+            pool_kind = None
             if cap_cases is None or (full_qemu and engine == "qemu"):
                 ids = all_ids
             else:
@@ -259,10 +338,20 @@ def build_cells(seed: str, measure: dict | None, cost: dict,
             if n <= 0:
                 raise SystemExit("l3_run: ERROR: sampled quota must be > 0 for "
                                  "%s/%s/%s" % (corpus, engine, variant))
-            p = sampling.plan(corpus, n, seed, level="all", cost=cost,
-                              measure=measure)
+            # The gem5/chipyard arch backends refuse ``kind=asm`` cases
+            # ("asm 载体未实现", fail-closed), so sampling them makes the cell red
+            # by construction and poisons the LPT cost (an asm case is a 0.2 s
+            # skip, a driver case is seconds to minutes).  asm is still covered
+            # by the full qemu cell; the sampled carriers draw from the driver
+            # pool only.  Pool size is live from tests/arch.yaml (35/45 on
+            # 2026-12-01), never hard-coded.
+            kind = "driver" if (corpus == "arch" and engine != "qemu") else None
+            p = sampling.plan(corpus, n, seed, level="all", kind=kind,
+                              cost=cost, measure=measure)
             ids = p["selected"]
             sampled = len(ids)
+            pool = p["pool"]
+            pool_kind = kind
         if (cap_cases is not None and len(ids) > cap_cases
                 and not (full_qemu and engine == "qemu")):
             ids = ids[:max(1, cap_cases)]
@@ -270,6 +359,11 @@ def build_cells(seed: str, measure: dict | None, cost: dict,
         cells[(corpus, engine, variant)] = {
             "mode": mode, "applies": True, "reason": reason, "basis": basis,
             "ids": list(ids), "enumerated": len(all_ids), "sampled": sampled,
+            "pool": pool, "pool_kind": pool_kind,
+            "case_costs": {cid: (sampling.case_wall(case_costs or {}, corpus,
+                                                    engine, variant, cid)
+                                 or median)
+                           for cid in ids},
         }
     return cells
 
@@ -306,6 +400,16 @@ def coverage_rows(cost: dict, cells: dict, subset: str | None = None) -> list[di
                                  "sampled": 0, "assigned": 0, "ran": 0,
                                  "pass": 0, "fail": 0, "rc": "-"})
                     continue
+                if cell is not None and cell.get("deferred"):
+                    rows.append({"corpus": corpus, "engine": engine,
+                                 "variant": variant,
+                                 "status": "deferred-longtail",
+                                 "reason": cell["reason"],
+                                 "basis": cell["basis"],
+                                 "enumerated": cell["enumerated"],
+                                 "sampled": 0, "assigned": 0, "ran": 0,
+                                 "pass": 0, "fail": 0, "rc": "-"})
+                    continue
                 if cell is None:
                     rows.append({"corpus": corpus, "engine": engine,
                                  "variant": variant, "status": "skipped-subset",
@@ -330,10 +434,67 @@ def coverage_rows(cost: dict, cells: dict, subset: str | None = None) -> list[di
 # ---------------------------------------------------------------------------
 # weighted LPT case-level sharding
 # ---------------------------------------------------------------------------
+def _job_wall(total: float, max_case: float, weight: int, corpus: str) -> float:
+    """Projected wall of one host's slice for a cell.
+
+    ``inst`` cases share one batched runner process on the host (``--jobs =
+    weight``), so their cost is ``total / weight`` (bounded below by the
+    slowest single case).  ``arch`` cases are one process each and run back to
+    back, so they cost ``total``.  The distinction is what made the old
+    per-cell loop push every arch cell onto two hosts while the rest idled.
+    """
+    if total <= 0:
+        return 0.0
+    if corpus == "inst":
+        return max(max_case, total / max(1, weight))
+    return total
+
+
+def _reset_hosts(hosts: list[dict]) -> None:
+    for host in hosts:
+        host["load"] = 0.0
+        host["wall"] = 0.0
+        host["cases"] = 0
+        host["job_cases"] = {}
+        host["job_cost"] = {}
+
+
+def _place(hosts: list[dict], key: tuple[str, str, str], case_cost: float
+           ) -> tuple[tuple, dict, float, float]:
+    """Host with the smallest projected wall after taking one more case."""
+    best = None
+    corpus = key[0]
+    for host in hosts:
+        total, max_case = host["job_cost"].get(key, (0.0, 0.0))
+        old = _job_wall(total, max_case, host["weight"], corpus)
+        new = _job_wall(total + case_cost, max(max_case, case_cost),
+                        host["weight"], corpus)
+        projected = host["wall"] - old + new
+        score = (projected, host["cases"], host["name"])
+        if best is None or score < best[0]:
+            best = (score, host, old, new)
+    return best
+
+
+def _commit(host: dict, key: tuple[str, str, str], case_cost: float,
+            old: float, new: float) -> None:
+    total, max_case = host["job_cost"].get(key, (0.0, 0.0))
+    host["job_cost"][key] = (total + case_cost, max(max_case, case_cost))
+    host["wall"] += new - old
+    host["load"] += case_cost
+    host["cases"] += 1
+    host["job_cases"][key] = host["job_cases"].get(key, 0) + 1
+
+
 def assign_cases(cell_key, ids: list[str], hosts: list[dict], cost: dict,
-                 case_shard: bool = True) -> dict[str, list[str]]:
-    corpus, engine, variant = cell_key
-    per_case = _cost_for(cost, corpus, engine, variant)
+                 case_shard: bool = True,
+                 case_costs: dict | None = None) -> dict[str, list[str]]:
+    """Assign one cell's cases across hosts (LPT on projected wall)."""
+    median = _cost_for(cost, *cell_key)
+
+    def price(cid: str) -> float:
+        return (case_costs or {}).get(cid, median)
+
     buckets: dict[str, list[str]] = {h["name"]: [] for h in hosts}
     if not ids:
         return buckets
@@ -342,10 +503,40 @@ def assign_cases(cell_key, ids: list[str], hosts: list[dict], cost: dict,
         buckets[hosts[0]["name"]] = list(ids)
         return buckets
     for cid in sorted(ids):
-        host = min(hosts, key=lambda h: (h["load"] + per_case) / h["weight"])
+        _score, host, old, new = _place(hosts, cell_key, price(cid))
         buckets[host["name"]].append(cid)
-        host["load"] += per_case
-        host["cases"] += 1
+        _commit(host, cell_key, price(cid), old, new)
+    return buckets
+
+
+def assign_all(cells: dict, hosts: list[dict], cost: dict,
+               case_shard: bool = True) -> dict[tuple[str, str], list[str]]:
+    """Global LPT: slowest cases first, least projected host wall next.
+
+    Returns ``{(host_name, cell_key): [ids]}``.  ``hosts`` carry the projected
+    wall after the assignment (printed by ``--plan-only``).
+    """
+    _reset_hosts(hosts)
+    items: list[tuple[float, tuple[str, str, str], str]] = []
+    for key, cell in cells.items():
+        if not cell.get("applies", True) or cell.get("deferred"):
+            continue
+        if not cell["ids"]:
+            continue
+        median = _cost_for(cost, *key)
+        prices = cell.get("case_costs") or {}
+        for cid in cell["ids"]:
+            items.append((float(prices.get(cid, median)), key, cid))
+    items.sort(key=lambda item: (-item[0], item[1], item[2]))
+    buckets: dict[tuple[str, str], list[str]] = {}
+    if not case_shard:
+        for _cost, key, cid in items:
+            buckets.setdefault((hosts[0]["name"], key), []).append(cid)
+        return buckets
+    for case_cost, key, cid in items:
+        _score, host, old, new = _place(hosts, key, case_cost)
+        buckets.setdefault((host["name"], key), []).append(cid)
+        _commit(host, key, case_cost, old, new)
     return buckets
 
 
@@ -410,16 +601,17 @@ def _chipyard_bin(config: str) -> str:
 def build_jobs(cells: dict, hosts: list[dict], cost: dict, seed: str,
                jobs_per_host: int, cell_shard: bool = True,
                run_id: str | None = None) -> list[dict]:
+    """Build every host's job list from one global LPT assignment."""
     jobs: list[dict] = []
+    assigned = assign_all(cells, hosts, cost, case_shard=cell_shard)
     for key, cell in cells.items():
-        if not cell.get("applies", True) or not cell["ids"]:
+        if not cell.get("applies", True) or cell.get("deferred") or not cell["ids"]:
             continue
         corpus, engine, variant = key
         suite = SUITE[key]
-        buckets = assign_cases(key, cell["ids"], hosts, cost,
-                               case_shard=cell_shard)
+        timeout_s = case_timeout(cost, corpus, engine, variant)
         for host in hosts:
-            ids = buckets.get(host["name"]) or []
+            ids = assigned.get((host["name"], key)) or []
             if not ids:
                 continue
             jobs_h = (host["weight"] if jobs_per_host <= 0
@@ -429,37 +621,46 @@ def build_jobs(cells: dict, hosts: list[dict], cost: dict, seed: str,
             if corpus == "inst":
                 if engine == "qemu":
                     commands.append(_inst_cmd(ids, "qemu", base, jobs_h,
-                                              [], {"DADAO_TEST_PROFILE": "tiny"}))
+                                              ["--timeout-qemu", str(timeout_s)],
+                                              {"DADAO_TEST_PROFILE": "tiny"}))
                 elif engine == "gem5":
                     cpu = "atomic" if variant == "fs-atomic" else "timing"
                     commands.append(_inst_cmd(
                         ids, "gem5", base, jobs_h,
                         ["--gem5", _abs(".work/source/gem5/build/DADAO/gem5.opt"),
                          "--gem5-config", _abs(".work/source/gem5/configs/dadao/fs.py"),
-                         "--gem5-args", "--cpu-type " + cpu],
+                         "--gem5-args", "--cpu-type " + cpu,
+                         "--timeout-gem5", str(timeout_s)],
                         {"DADAO_TEST_PROFILE": "tiny"}))
                 else:  # chipyard Tiny
                     commands.append(_inst_cmd(
                         ids, "chipyard", base, jobs_h,
-                        ["--chipyard", _chipyard_bin("Tiny")],
+                        ["--chipyard", _chipyard_bin("Tiny"),
+                         "--timeout-chipyard", str(timeout_s)],
                         {"DADAO_TEST_PROFILE": "tiny"}))
             else:  # arch: one process per case (run_arch --case takes one id)
                 for cid in ids:
+                    case_t = per_case_timeout(cost, key, cid,
+                                              cell.get("case_costs"))
                     if engine == "qemu":
-                        commands.append(_arch_cmd(cid, "qemu", base + "/" + cid,
-                                                  [], {"DADAO_TEST_PROFILE": "vast"}))
+                        commands.append(_arch_cmd(
+                            cid, "qemu", base + "/" + cid,
+                            ["--timeout", str(case_t)],
+                            {"DADAO_TEST_PROFILE": "vast"}))
                     elif engine == "gem5":
                         cpu = "atomic" if variant == "fs-atomic" else "timing"
                         commands.append(_arch_cmd(
                             cid, "gem5", base + "/" + cid,
                             ["--gem5", _abs(".work/source/gem5/build/DADAO/gem5.opt"),
-                             "--gem5-config", _abs(".work/source/gem5/configs/dadao/fs.py")],
+                             "--gem5-config", _abs(".work/source/gem5/configs/dadao/fs.py"),
+                             "--timeout", str(case_t)],
                             {"DADAO_TEST_PROFILE": "vast",
                              "PARITY_GEM5_ARGS": "--cpu-type " + cpu}))
                     else:
                         commands.append(_arch_cmd(
                             cid, "chipyard", base + "/" + cid,
-                            ["--chipyard-sim", _chipyard_bin("Vast")],
+                            ["--chipyard-sim", _chipyard_bin("Vast"),
+                             "--timeout", str(case_t)],
                             {"DADAO_TEST_PROFILE": "vast"}))
             jobs.append({"job_id": "%s-%s-%s-%s" % (corpus, engine, variant,
                                                     host["name"]),
@@ -473,9 +674,17 @@ def build_jobs(cells: dict, hosts: list[dict], cost: dict, seed: str,
 # worker (runs on every host; source embedded so nodes need no new checkout)
 # ---------------------------------------------------------------------------
 WORKER_SRC = r'''#!/usr/bin/env python3
-"""L3 worker: run job commands, write results.jsonl (no /tmp anywhere)."""
+"""L3 worker: run job commands, write one untruncated member log + results.jsonl.
+
+The member log is what the report keeps (``logs/<scope>-<suite>.log``): the
+runner's stdout/stderr is appended per command under a header, so a red member
+keeps its full failure context.  Every child runs in its own session; a timeout
+kills that session (never ``pkill -f``), and a cut case is recorded as
+``timeout``.
+"""
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -484,7 +693,7 @@ from pathlib import Path
 REPO = Path(os.environ.get("L3_REPO", ".")).resolve()
 
 
-def parse(kind, path, ids):
+def parse(kind, path, ids, cmd_wall=0.0):
     """Per-case outcome from a runner artifact; returns list of dicts."""
     p = Path(path)
     if not p.is_file():
@@ -497,15 +706,59 @@ def parse(kind, path, ids):
     if kind == "inst":
         for rec in data.get("records", []):
             cid = Path(rec.get("file", "")).stem
+            plats = (rec.get("platforms") or {}).values()
+            rcs = [v.get("rc", 0) for v in plats]
+            walls = [v.get("wall_s", 0.0) for v in plats]
             out.append({"id": cid, "ok": bool(rec.get("ok")),
-                        "rc": max([v.get("rc", 0) for v in
-                                   (rec.get("platforms") or {}).values()] or [0])})
+                        "rc": max(rcs or [0]),
+                        "wall_s": round(max(walls or [0.0]), 2),
+                        "timeout": any(r == -2 for r in rcs)})
     else:
         for rec in data.get("results", []):
             out.append({"id": rec.get("case"), "ok": rec.get("verdict") in ("PASS", "GAP"),
-                        "rc": rec.get("rc", 0), "verdict": rec.get("verdict")})
+                        "rc": rec.get("rc", 0), "verdict": rec.get("verdict"),
+                        "wall_s": round(float(rec.get("wall_s") or cmd_wall), 2),
+                        "timeout": rec.get("rc") == -2})
     want = set(ids)
     return [r for r in out if r["id"] in want or not want]
+
+
+def kill_group(proc):
+    """Terminate the child's *own* process group (SIGTERM, then SIGKILL)."""
+    try:
+        pgid = os.getpgid(proc.pid)
+    except ProcessLookupError:
+        return
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(pgid, sig)
+        except ProcessLookupError:
+            return
+        try:
+            proc.wait(timeout=5)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def run_cmd(argv, cwd, env, log_fh, timeout):
+    """Run one command, stream into the member log; return (rc, wall, cut)."""
+    started = time.time()
+    try:
+        proc = subprocess.Popen(argv, cwd=cwd, env=env,
+                                stdin=subprocess.DEVNULL, stdout=log_fh,
+                                stderr=subprocess.STDOUT,
+                                start_new_session=True)
+    except Exception as exc:  # missing binary / bad argv
+        log_fh.write("worker: %s: %s\n" % (type(exc).__name__, exc))
+        return 127, time.time() - started, False
+    try:
+        rc = proc.wait(timeout=timeout)
+        return rc, time.time() - started, False
+    except subprocess.TimeoutExpired:
+        kill_group(proc)
+        log_fh.write("\nworker: TIMEOUT after %ss (process group killed)\n" % timeout)
+        return 124, time.time() - started, True
 
 
 def main(argv):
@@ -517,34 +770,30 @@ def main(argv):
             started = time.time()
             cases = []
             rc_all = 0
-            logs = []
-            for cmd in job["commands"]:
-                env = dict(os.environ)
-                env.update(cmd.get("env") or {})
-                repo = str(REPO)
-                argv = [str(a).replace("@REPO@", repo) for a in cmd["argv"]]
-                json_out = str(cmd.get("json_out", "")).replace("@REPO@", repo)
-                log = Path(json_out).with_suffix(".log")
-                log.parent.mkdir(parents=True, exist_ok=True)
-                try:
-                    with log.open("w") as lf:
-                        rc = subprocess.call(argv, cwd=REPO, env=env,
-                                             stdin=subprocess.DEVNULL,
-                                             stdout=lf, stderr=subprocess.STDOUT,
-                                             timeout=cmd.get("timeout", 1800))
-                except subprocess.TimeoutExpired:
-                    rc = 124
-                except Exception as exc:  # missing binary / bad argv
-                    log.write_text("worker: %s: %s\n" % (type(exc).__name__, exc))
-                    rc = 127
-                rc_all = rc_all or rc
-                logs.append(str(log))
-                cases.extend(parse(cmd.get("kind"), json_out,
-                                   cmd.get("case_ids") or []))
+            member_log = (out_path.parent / ("member-%s.log" % job["job_id"])).resolve()
+            member_log.parent.mkdir(parents=True, exist_ok=True)
+            with member_log.open("w") as lf:
+                for n, cmd in enumerate(job["commands"], 1):
+                    env = dict(os.environ)
+                    env.update(cmd.get("env") or {})
+                    repo = str(REPO)
+                    cargv = [str(a).replace("@REPO@", repo) for a in cmd["argv"]]
+                    json_out = str(cmd.get("json_out", "")).replace("@REPO@", repo)
+                    lf.write("==== %s cmd %d/%d: %s\n"
+                             % (job["job_id"], n, len(job["commands"]),
+                                " ".join(cargv)))
+                    lf.flush()
+                    rc, _wall, _cut = run_cmd(cargv, REPO, env, lf,
+                                              cmd.get("timeout", 1800))
+                    lf.flush()
+                    rc_all = rc_all or rc
+                    cases.extend(parse(cmd.get("kind"), json_out,
+                                       cmd.get("case_ids") or [], _wall))
             rec = {"job_id": job["job_id"], "member": job["member"],
                    "host": job["host"], "case_ids": job["case_ids"],
                    "rc": rc_all, "wall_s": round(time.time() - started, 2),
-                   "cases": cases, "logs": logs}
+                   "cases": cases, "log": str(member_log),
+                   "logs": [str(member_log)]}
             fh.write(json.dumps(rec) + "\n")
             fh.flush()
     return 0
@@ -568,6 +817,24 @@ def _ssh(host: dict, script: str) -> subprocess.CompletedProcess:
 
 def _remote_path(host: dict, rel: str) -> str:
     return REMOTE_REPO.rstrip("/") + "/" + rel
+
+
+def _kill_group(proc: subprocess.Popen) -> None:
+    """Kill *our own* child process group (never a name-based ``pkill``)."""
+    try:
+        pgid = os.getpgid(proc.pid)
+    except ProcessLookupError:
+        return
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(pgid, sig)
+        except ProcessLookupError:
+            return
+        try:
+            proc.wait(timeout=5)
+            return
+        except subprocess.TimeoutExpired:
+            continue
 
 
 def preflight(hosts: list[dict]) -> list[str]:
@@ -628,18 +895,27 @@ def dispatch(hosts: list[dict], jobs: list[dict], stamp: str,
         jobs_file.write_text(json.dumps(host_jobs))
         out = local / ("results-%s.jsonl" % host["name"])
         if host["transport"] == "local":
+            proc = None
             try:
-                res = subprocess.run(
+                proc = subprocess.Popen(
                     [sys.executable, str(worker), str(jobs_file), str(out)],
-                    cwd=REPO_ROOT, capture_output=True, text=True,
-                    stdin=subprocess.DEVNULL, timeout=7200)
-            except (subprocess.TimeoutExpired, OSError) as exc:
+                    cwd=REPO_ROOT, stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    start_new_session=True)
+                _stdout, stderr = proc.communicate(timeout=7200)
+            except subprocess.TimeoutExpired:
+                if proc is not None:
+                    _kill_group(proc)
+                errs.append("%s: local worker timed out; process group killed"
+                            % host["name"])
+                return host["name"], [], errs
+            except OSError as exc:
                 errs.append("%s: local worker failed: %s" % (host["name"], exc))
                 return host["name"], [], errs
-            if res.returncode != 0:
+            if proc.returncode != 0:
                 errs.append("%s: local worker rc=%d %s"
-                            % (host["name"], res.returncode,
-                               res.stderr.strip()[:200]))
+                            % (host["name"], proc.returncode,
+                               stderr.decode("utf-8", "replace").strip()[:200]))
             return host["name"], _read_jsonl(out), errs
         # remote: push worker/jobs, run, pull results.jsonl
         try:
@@ -649,9 +925,9 @@ def dispatch(hosts: list[dict], jobs: list[dict], stamp: str,
                     ["scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
                      str(src), "%s:%s/" % (host["name"], _remote_path(host, rel))],
                     check=True, capture_output=True, timeout=120)
-            run = ("cd %s && python3 %s/worker.py %s/jobs-%s.json %s/results-%s.jsonl "
-                   "</dev/null" % (REMOTE_REPO, rel, rel, host["name"], rel,
-                                   host["name"]))
+            run = ("cd %s && timeout -k 10 7200 python3 %s/worker.py "
+                   "%s/jobs-%s.json %s/results-%s.jsonl </dev/null"
+                   % (REMOTE_REPO, rel, rel, host["name"], rel, host["name"]))
             res = _ssh(host, run)
             if res.returncode != 0:
                 errs.append("%s: worker rc=%d %s"
@@ -722,6 +998,11 @@ def aggregate(cells: dict, jobs: list[dict], results: dict[str, list[dict]],
             continue
         key = next((k for k, v in SUITE.items() if v == suite and k[0] == scope), None)
         cell = cells.get(key, {}) if key else {}
+        if cell.get("deferred"):
+            rows.append({"scope": scope, "suite": suite, "rc": 0,
+                         "cases": 0, "pass": 0, "fail": 0, "expected": 0,
+                         "deferred": True, "reason": cell.get("reason", "")})
+            continue
         want = set(cell.get("ids") or [])
         got = {k.split("|", 1)[1] for k in seen if k.startswith("%s:%s|" % (scope, suite))}
         missing = sorted(want - got)
@@ -740,6 +1021,84 @@ def aggregate(cells: dict, jobs: list[dict], results: dict[str, list[dict]],
                      "fail": len(fails), "expected": len(want)})
     # Monolithic members are executed separately (run_monolithic).
     return rows, errors, host_stats
+
+
+def case_extremes(results: dict[str, list[dict]]) -> tuple[dict | None, list[dict]]:
+    """Longest single case (wall, member, host) and every timed-out case."""
+    longest = None
+    timeouts: list[dict] = []
+    for host, records in results.items():
+        for rec in records:
+            for case in rec.get("cases") or []:
+                wall = float(case.get("wall_s") or 0.0)
+                if longest is None or wall > longest["wall_s"]:
+                    longest = {"id": case.get("id"), "member": rec["member"],
+                               "host": host, "wall_s": round(wall, 2)}
+                if case.get("timeout"):
+                    timeouts.append({"id": case.get("id"),
+                                     "member": rec["member"], "host": host})
+    return longest, timeouts
+
+
+def _read_host_file(host: dict, path: str | None) -> str | None:
+    """Read a file from a host (local read or ``ssh cat``); None when missing."""
+    if not path:
+        return None
+    if host["transport"] == "local":
+        p = Path(path)
+        return p.read_text(errors="replace") if p.is_file() else None
+    try:
+        res = _ssh(host, "cat %s" % shlex.quote(path))
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    return res.stdout if res.returncode == 0 else None
+
+
+def collect_member_logs(report: Path, hosts: list[dict], results: dict,
+                        all_rows: list[dict]) -> list[str]:
+    """Write ``logs/<scope>-<suite>.log`` = every host slice, untruncated.
+
+    Monolithic members already wrote their log (``run_monolithic``), so they
+    are left alone.  A dispatched member's log is assembled from each host's
+    worker member log; a missing one is a hard error (fail-closed).
+    """
+    errors: list[str] = []
+    by_name = {h["name"]: h for h in hosts}
+    grouped: dict[str, list[tuple[str, dict]]] = {}
+    for host, records in results.items():
+        for rec in records:
+            grouped.setdefault(rec["member"], []).append((host, rec))
+    for row in all_rows:
+        log = report / "logs" / ("%s-%s.log" % (row["scope"], row["suite"]))
+        if log.is_file() and log.stat().st_size > 0:
+            continue
+        member = "%s:%s" % (row["scope"], row["suite"])
+        chunks: list[str] = []
+        for host, rec in grouped.get(member, []):
+            content = _read_host_file(by_name.get(host, {"transport": "ssh"}),
+                                      rec.get("log"))
+            if content is None:
+                content = "<member log missing on this host>\n"
+                errors.append("%s: member log missing on %s (%s)"
+                              % (member, host, rec.get("log")))
+            chunks.append("==== host=%s job=%s rc=%d wall=%.1fs\n%s\n"
+                          % (host, rec.get("job_id", "?"), rec.get("rc", 0),
+                             float(rec.get("wall_s", 0.0)), content))
+        if not chunks:
+            if row.get("deferred"):
+                chunks.append("deferred-longtail: %s\n"
+                              % (row.get("reason") or "single-case median > 90s"))
+            elif row.get("wall_s") is not None:
+                # Monolithic gate that produced no stdout: keep a summary line
+                # instead of failing (the rc is in manifest.tsv).
+                chunks.append("%s:%s rc=%d wall=%.1fs (no stdout)\n"
+                              % (row["scope"], row["suite"], row["rc"],
+                                 float(row["wall_s"])))
+            else:
+                chunks.append("(no runner output recorded for %s)\n" % member)
+                errors.append("%s: no member log content" % member)
+        log.write_text("".join(chunks))
+    return errors
 
 
 def run_monolithic(stamp: str, report: Path) -> tuple[list[dict], list[str]]:
@@ -787,6 +1146,7 @@ def run_l3(root: Path, stamp: str, members: list[tuple[str, str, str]],
     finished = report_io.utc_now()
     report_io.write_manifest(report, rows)
     report_io.write_meta(report, {
+        "entrypoint": "check-full",
         "command": "make check-full",
         "started_utc": started, "finished_utc": finished,
         "commit": git_commit(), "toolchain": toolchain_summary(),
@@ -843,13 +1203,19 @@ def run_distributed(args) -> int:
         sys.stderr.write("ERROR: --stamp must be YYYYMMDDTHHMMSSZ\n")
         return 2
     report = Path(args.root) / "l3" / stamp
-    cost = sampling.load_cost_model()
+    cost = sampling.load_cost_model(args.cost_model)
+    case_costs = sampling.load_case_costs(args.case_costs)
     measure = sampling.read_measure(args.measure)
     seed = args.seed or stamp
     hosts = parse_hosts(args.hosts)
     cells = build_cells(seed, measure, cost, cap_cases=args.cap_cases,
                         full_qemu=args.full_qemu, qemu_only=args.qemu_only,
-                        corpus_filter=args.corpus)
+                        corpus_filter=args.corpus, case_costs=case_costs)
+    deferred = {key: cell for key, cell in cells.items() if cell.get("deferred")}
+    priced = sum(len(c.get("case_costs") or {}) for c in cells.values())
+    print("check-full: per-case costs: %d id(s) from %s"
+          % (priced, "tests/data/cost-model-cases.yaml" if case_costs
+             else "cell medians (no case-costs file)"))
     if args.plan_only:
         pre_errors = preflight(hosts)
         jobs = build_jobs(cells, hosts, cost, seed, args.jobs,
@@ -858,8 +1224,19 @@ def run_distributed(args) -> int:
         for job in jobs:
             counts[job["host"]] += len(job["case_ids"])
         for host in hosts:
-            print("  plan %-12s cases=%d" % (host["name"], counts[host["name"]]))
+            print("  plan %-12s cases=%-4d wall_est=%.1fs"
+                  % (host["name"], counts[host["name"]], host["wall"]))
+        for key in sorted(deferred):
+            cell = deferred[key]
+            print("  deferred-longtail %-24s %s (%d case(s))"
+                  % ("%s.%s.%s" % key, cell["reason"],
+                     len(cell.get("deferred_ids") or [])))
         idle = [h["name"] for h in hosts if counts[h["name"]] == 0]
+        walls = [h["wall"] for h in hosts if h["wall"] > 0]
+        ratio = max(walls) / min(walls) if len(walls) >= 2 else None
+        print("  plan balance wall_est ratio=%s (warn>%.2f, fail>%.2f)"
+              % ("n/a" if ratio is None else "%.2f" % ratio,
+                 BALANCE_WARN, BALANCE_FAIL))
         if pre_errors:
             for err in pre_errors:
                 print("check-full: PLAN FAIL: %s" % err)
@@ -868,6 +1245,11 @@ def run_distributed(args) -> int:
         if idle and not args.allow_idle_hosts:
             print("check-full: PLAN FAIL: host(s) received no work: %s"
                   % " ".join(idle))
+            print("[exit marker] rc=1")
+            return 1
+        if ratio is not None and ratio > BALANCE_FAIL:
+            print("check-full: PLAN FAIL: projected wall balance %.2f > %.2f"
+                  % (ratio, BALANCE_FAIL))
             print("[exit marker] rc=1")
             return 1
         print("[exit marker] rc=0")
@@ -887,8 +1269,10 @@ def run_distributed(args) -> int:
                                                        args.budget_s))
     for key, cell in sorted(cells.items()):
         if cell.get("applies"):
-            print("  sample %-24s n=%-4d enumerated=%d" %
-                  ("%s.%s.%s" % key, cell["sampled"], cell["enumerated"]))
+            print("  sample %-24s n=%-4d enumerated=%d pool=%s%s" %
+                  ("%s.%s.%s" % key, cell["sampled"], cell["enumerated"],
+                   cell.get("pool"), (" (%s)" % cell["pool_kind"])
+                   if cell.get("pool_kind") else ""))
             for cid in cell["ids"]:
                 print("    %s" % cid)
 
@@ -904,6 +1288,8 @@ def run_distributed(args) -> int:
                       if filtered else None)
     rows, agg_errors, host_stats = aggregate(cells, jobs, results, hosts,
                                              active_members=active_members)
+    for host in hosts:
+        host_stats.setdefault(host["name"], {})["wall_est"] = round(host["wall"], 1)
     if args.cap_cases is not None:
         print("check-full: EVIDENCE MODE --cap-cases=%d (full cells capped; "
               "not a coverage run)" % args.cap_cases)
@@ -919,17 +1305,26 @@ def run_distributed(args) -> int:
     errors = pre_errors + dispatch_errors + agg_errors + mono_errors
     all_rows = rows + mono_rows
 
-    # manifest / per-member logs
+    # Member logs: never truncate.  A dispatched member's log is its host
+    # slices' runner output appended under a host header (read back from the
+    # node); a monolithic member already wrote its own log.  The summary goes
+    # to summary.tsv, NOT over the log (m20-infra-018; `unit-full.log` was
+    # 211 KB -> 48 B).
+    log_errors = collect_member_logs(report, hosts, results, all_rows)
+    errors.extend(log_errors)
     manifest_rows = []
+    summary = ["scope\tsuite\trc\tcases\tpass\tfail\texpected\twall_s\tdeferred\tlog"]
     for row in all_rows:
         log = report / "logs" / ("%s-%s.log" % (row["scope"], row["suite"]))
-        log.write_text(
-            "%s:%s rc=%d cases=%d pass=%d fail=%d expected=%d\n"
-            % (row["scope"], row["suite"], row["rc"], row.get("cases", 0),
-               row.get("pass", 0), row.get("fail", 0), row.get("expected", 0)))
         manifest_rows.append((row["scope"], row["suite"], row["rc"],
                               _manifest_log_path(log)))
+        summary.append("\t".join(str(v) for v in (
+            row["scope"], row["suite"], row["rc"], row.get("cases", 0),
+            row.get("pass", 0), row.get("fail", 0), row.get("expected", 0),
+            row.get("wall_s", ""), int(bool(row.get("deferred"))),
+            _manifest_log_path(log))))
     report_io.write_manifest(report, manifest_rows)
+    (report / "summary.tsv").write_text("\n".join(summary) + "\n")
 
     # coverage.tsv with live counts (three states: ran / skipped-subset / n-a)
     subset_desc = ("--qemu-only" if args.qemu_only else "") + (
@@ -978,24 +1373,30 @@ def run_distributed(args) -> int:
     walls = {n: s["wall_s"] for n, s in active.items() if s["wall_s"] > 0}
     ratio = None
     balance_warning = None
+    balance_status = "n/a"
     if len(walls) >= 2:
         ratio = max(walls.values()) / max(1e-9, min(walls.values()))
         if ratio > BALANCE_FAIL:
+            balance_status = "fail"
             errors.append("load balance FAIL: slowest/fastest = %.2f > %.2f"
                           % (ratio, BALANCE_FAIL))
         elif ratio > BALANCE_WARN:
+            balance_status = "warn"
             balance_warning = ("slowest/fastest = %.2f > %.2f (heterogeneous "
                                "per-core speed; warning only, FAIL > %.2f)"
                                % (ratio, BALANCE_WARN, BALANCE_FAIL))
             print("check-full: WARNING load balance %s" % balance_warning)
+        else:
+            balance_status = "ok"
     else:
         print("check-full: load balance n/a (single active host)")
     print("\nper-host stats:")
     for host in hosts:
         s = host_stats[host["name"]]
-        print("  %-12s jobs=%-3d cases=%-4d ran=%-4d pass=%-4d fail=%-3d wall=%.1fs"
+        print("  %-12s jobs=%-3d cases=%-4d ran=%-4d pass=%-4d fail=%-3d "
+              "wall=%.1fs plan=%.1fs"
               % (host["name"], s["jobs"], s["cases"], s["ran"], s["pass"],
-                 s["fail"], s["wall_s"]))
+                 s["fail"], s["wall_s"], s.get("wall_est", 0.0)))
 
     failed_members = [r for r in all_rows if r["rc"] != 0]
     if failed_members:
@@ -1003,6 +1404,18 @@ def run_distributed(args) -> int:
             print("check-full: FAIL member %s:%s cases=%d pass=%d fail=%d"
                   % (r["scope"], r["suite"], r.get("cases", 0),
                      r.get("pass", 0), r.get("fail", 0)))
+    longest, timeouts = case_extremes(results)
+    if longest:
+        print("check-full: longest single case %s (%s on %s) %.1fs"
+              % (longest["id"], longest["member"], longest["host"],
+                 longest["wall_s"]))
+    if timeouts:
+        print("check-full: TIMEOUT cut %d case(s): %s"
+              % (len(timeouts), " ".join(t["id"] for t in timeouts)))
+    for key in sorted(deferred):
+        cell = deferred[key]
+        print("check-full: deferred-longtail %s.%s.%s (%s)"
+              % (key[0], key[1], key[2], cell["reason"]))
     for err in errors:
         print("check-full: ERROR %s" % err)
     overall = 1 if (failed_members or errors) else 0
@@ -1012,7 +1425,10 @@ def run_distributed(args) -> int:
               "(target is not a coverage cut; add hosts/concurrency)"
               % (elapsed, args.budget_s))
     finished = report_io.utc_now()
+    plan = [{"host": h["name"], "cases": h["cases"],
+             "wall_est_s": round(h["wall"], 1)} for h in hosts]
     report_io.write_meta(report, {
+        "entrypoint": "check-full",
         "command": " ".join([sys.executable] + sys.argv),
         "argv": list(sys.argv),
         "args": {k: str(v) for k, v in vars(args).items()},
@@ -1024,24 +1440,50 @@ def run_distributed(args) -> int:
         "commit": git_commit(), "toolchain": toolchain_summary(),
         "members": [{"scope": s, "suite": u, "cmd": c}
                     for s, u, c in DEFAULT_MEMBERS],
-        "seed": seed, "hosts": [h["name"] for h in hosts],
+        "seed": seed, "hosts": [h["name"] for h in hosts], "plan": plan,
+        "case_costs": {"source": "tests/data/cost-model-cases.yaml"
+                       if case_costs else "cell-medians",
+                       "priced_cases": priced},
         "host_stats": host_stats, "balance_ratio": ratio,
+        "balance_status": balance_status,
+        "balance_thresholds": {"warn": BALANCE_WARN, "fail": BALANCE_FAIL},
+        "balance_advisory": True,
+        "balance_note": ("advisory: cost-model-cases.yaml is measured at 8-way "
+                         "concurrency on the controller; node-serial arch walls "
+                         "are -61%..+61% off, so a paper-balanced plan can measure "
+                         "1.4-1.7. Long-case protection = deferred-longtail + "
+                         "per-case hard timeout."),
         "balance_warning": balance_warning,
+        "deferred_longtail": ["%s.%s.%s" % k for k in sorted(deferred)],
+        "deferred_detail": {"%s.%s.%s" % k: {"reason": v["reason"],
+                                            "cases": len(v.get("deferred_ids")
+                                                          or [])}
+                            for k, v in sorted(deferred.items())},
+        "longest_case": longest, "timeouts": timeouts,
         "wall_s": round(elapsed, 1), "budget_s": args.budget_s,
         "errors": errors,
     })
     (report / "run.log").write_text("\n".join([
         "check-full %s  (%s .. %s)" % (stamp, started, finished),
+        "entrypoint=check-full",
         "command=%s" % " ".join([sys.executable] + sys.argv),
         "subset=%s coverage_status=%s" % (
             "qemu-only" if args.qemu_only else "corpus=" + args.corpus,
             "incomplete-subset" if skipped else "complete"),
         "seed=%s hosts=%d wall=%.1fs" % (seed, len(hosts), elapsed),
-        *["host %-12s ran=%-4d pass=%-4d fail=%-3d wall=%.1fs"
-          % (n, s["ran"], s["pass"], s["fail"], s["wall_s"])
+        *["host %-12s ran=%-4d pass=%-4d fail=%-3d wall=%.1fs wall_est=%.1fs"
+          % (n, s["ran"], s["pass"], s["fail"], s["wall_s"],
+             host_stats[n].get("wall_est", 0.0))
           for n, s in host_stats.items()],
         "balance_ratio=%s" % ratio,
+        "balance_thresholds warn=%.2f fail=%.2f (advisory; >warn prints WARNING)"
+        % (BALANCE_WARN, BALANCE_FAIL),
+        "balance_status=%s" % balance_status,
         *(["WARNING %s" % balance_warning] if balance_warning else []),
+        "longest_case=%s" % (json.dumps(longest) if longest else "n/a"),
+        "timeouts=%s" % (json.dumps(timeouts) if timeouts else "[]"),
+        *["deferred-longtail %s.%s.%s (%s)" % (k[0], k[1], k[2], v["reason"])
+          for k, v in sorted(deferred.items())],
         *["%s:%s\trc=%d\tcases=%d" % (r["scope"], r["suite"], r["rc"],
                                       r.get("cases", 0)) for r in all_rows],
         *["ERROR %s" % e for e in errors],
@@ -1055,12 +1497,36 @@ def run_distributed(args) -> int:
 # ---------------------------------------------------------------------------
 # self-test (legacy serial path)
 # ---------------------------------------------------------------------------
+def _selftest_workdir(args: argparse.Namespace, prefix: str) -> Path:
+    """Scratch dir for ``--self-test`` under ``.work/selftest`` (never /tmp top).
+
+    ``cmd_selftest`` deletes it in a ``finally`` so an exception (or a failed
+    assertion) cannot leave a stale dir behind; a leftover
+    ``/tmp/opencode/l3-run-selftest-*`` used to turn ``check-temp-dirs`` red two
+    hours later (m20-infra-018 follow-up).  ``--keep`` is the explicit
+    diagnostic mode and keeps the dir under ``.work/`` with its task prefix.
+    """
+    parent = (Path(args.tmp_root) if args.tmp_root
+              else REPO_ROOT / ".work" / "selftest")
+    parent.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix=prefix, dir=parent))
+
+
 def cmd_selftest(args: argparse.Namespace) -> int:
+    base = _selftest_workdir(args, "l3-run-selftest-")
+    try:
+        return _run_selftest(args, base)
+    finally:
+        if getattr(args, "keep", False):
+            print(f"  kept: {base}")
+        else:
+            shutil.rmtree(base, ignore_errors=True)
+
+
+def _run_selftest(args: argparse.Namespace, base: Path) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import check_l3_report as report_gate  # noqa: E402
 
-    base = Path(tempfile.mkdtemp(prefix="l3-run-selftest-",
-                                 dir=args.tmp_root or "/tmp/opencode"))
     log_dir = base / "logs"
     tests_root = base / "tests"
     checks: list[tuple[str, bool, str]] = []
@@ -1135,15 +1601,103 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     checks.append(("L3 is the L2 union (idl+tset smokes+linux+carrier)",
                    need <= members, str(sorted(need - members))))
 
+    # Global LPT on the real cost model (m20-infra-018): every case once, every
+    # host loaded, projected wall ratio within the balance bound.
+    five = parse_hosts("tao-clab:local@64,ics150:local@40,ics160:local@40,"
+                       "ics170:local@40,ics180:local@40")
+    cells = build_cells("seed-lpt", None, cost)
+    assigned = assign_all(cells, five, cost)
+    landed = sorted(cid for ids in assigned.values() for cid in ids)
+    want_ids = sorted(cid for cell in cells.values()
+                      if cell.get("applies") and not cell.get("deferred")
+                      for cid in cell["ids"])
+    checks.append(("global LPT assigns every planned case once",
+                   landed == want_ids, "%d vs %d" % (len(landed), len(want_ids))))
+    checks.append(("global LPT loads every host", all(h["wall"] > 0 for h in five),
+                   str({h["name"]: round(h["wall"], 1) for h in five})))
+    walls = [h["wall"] for h in five]
+    lpt_ratio = max(walls) / max(1e-9, min(walls))
+    checks.append(("global LPT projected wall ratio <= %.2f" % BALANCE_FAIL,
+                   lpt_ratio <= BALANCE_FAIL, "ratio=%.2f" % lpt_ratio))
+    checks.append(("global LPT spreads arch work beyond two hosts",
+                   len({name for name, key in assigned if key[0] == "arch"}) >= 4,
+                   str({name for name, key in assigned if key[0] == "arch"})))
+
+    # Long-tail isolation: a cell median > 90 s is deferred, never run.
+    hi_cost = copy.deepcopy(cost)
+    hi_cost["per_case_s"]["arch"]["chipyard"]["vast"] = 95.0
+    hi_cells = build_cells("seed-longtail", None, hi_cost)
+    vast = hi_cells[("arch", "chipyard", "vast")]
+    checks.append(("median > 90s => deferred-longtail (no ids planned)",
+                   vast.get("deferred") is True and vast["ids"] == []
+                   and len(vast.get("deferred_ids") or []) > 0,
+                   str({"deferred": vast.get("deferred"),
+                        "ids": len(vast["ids"])})))
+    cov = {(r["corpus"], r["engine"], r["variant"]): r
+           for r in coverage_rows(hi_cost, hi_cells)}
+    checks.append(("coverage marks the deferred cell deferred-longtail",
+                   cov[("arch", "chipyard", "vast")]["status"]
+                   == "deferred-longtail",
+                   cov[("arch", "chipyard", "vast")]["status"]))
+    checks.append(("median <= 90s is still planned",
+                   not cells[("arch", "chipyard", "vast")].get("deferred"),
+                   str(cells[("arch", "chipyard", "vast")].get("sampled"))))
+
+    # Hard timeout formula min(max(60, 3*median), 120).
+    wanted = {("arch", "qemu", "system"): 60, ("inst", "chipyard", "tiny"): 84,
+              ("arch", "chipyard", "vast"): 120}
+    got = {key: case_timeout(cost, *key) for key in wanted}
+    checks.append(("per-case timeout = min(max(60, 3*median), 120)",
+                   got == wanted, str(got)))
+    checks.append(("deferred long-tail cell timeout caps at 120s",
+                   case_timeout(hi_cost, "arch", "chipyard", "vast") == 120,
+                   str(case_timeout(hi_cost, "arch", "chipyard", "vast"))))
+    checks.append(("per-case measured wall sets the hard timeout (hang => 120s)",
+                   per_case_timeout(cost, ("arch", "qemu", "system"),
+                                    "arch-power-001", {"arch-power-001": 120.0})
+                   == 120
+                   and per_case_timeout(cost, ("arch", "qemu", "system"),
+                                        "arch-cache-001", {"arch-cache-001": 6.8})
+                   == 60, "power=120 cache=60"))
+
+    # arch gem5/chipyard carry driver cases only (asm is qemu-only); sampling
+    # an asm case there is a guaranteed SKIP->FAIL and a 0.2 s cost outlier.
+    driver_ids = set(sampling.enumerate_arch(kind="driver"))
+    asm_ids = set(sampling.enumerate_arch()) - driver_ids
+    carrier_keys = (("arch", "gem5", "fs-atomic"),
+                    ("arch", "gem5", "fs-timing"),
+                    ("arch", "chipyard", "vast"))
+    bad = sorted(cid for key in carrier_keys for cid in cells[key]["ids"]
+                 if cid not in driver_ids)
+    checks.append(("arch sampled carriers draw only driver cases", not bad,
+                   "bad=" + (" ".join(bad) if bad else "-")))
+    checks.append(("every arch asm case stays in the full qemu cell",
+                   asm_ids <= set(cells[("arch", "qemu", "system")]["ids"]),
+                   str(sorted(asm_ids - set(cells[("arch", "qemu", "system")]["ids"])))))
+
+    # Per-case costs (measured) override the cell median when present; a slow
+    # case is placed before the fast ones, so it ends up with company only when
+    # it is cheap enough to share.
+    toy_hosts = parse_hosts("h1:local@40,h2:local@40,h3:local@40")
+    toy = {("arch", "chipyard", "vast"): {
+        "applies": True, "ids": ["a", "b", "c"],
+        "case_costs": {"a": 96.0, "b": 0.4, "c": 0.4}}}
+    assign_all(toy, toy_hosts, cost)
+    toy_walls = sorted(round(h["wall"], 1) for h in toy_hosts)
+    checks.append(("per-case cost spreads one 96s case alone", toy_walls == [0.4, 0.4, 96.0],
+                   str(toy_walls)))
+    toy_hosts = parse_hosts("h1:local@40,h2:local@40,h3:local@40")
+    toy = {("arch", "chipyard", "vast"): {"applies": True, "ids": ["a", "b", "c"]}}
+    assign_all(toy, toy_hosts, cost)
+    toy_walls = sorted(round(h["wall"], 1) for h in toy_hosts)
+    checks.append(("without per-case costs the cell median is used",
+                   toy_walls == [72.5, 72.5, 72.5], str(toy_walls)))
+
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:
         print(f"  [{'PASS' if ok else 'FAIL'}] {name} ({detail})")
     print(f"l3_run --self-test: {'PASS' if fails == 0 else 'FAIL'} "
           f"({len(checks) - fails}/{len(checks)})")
-    if not args.keep:
-        shutil.rmtree(base, ignore_errors=True)
-    else:
-        print(f"  kept: {base}")
     return 0 if fails == 0 else 1
 
 
@@ -1164,6 +1718,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--hosts", default=os.environ.get("L3_HOSTS", ""),
                     help="name[:local|ssh][@cores],... (default: the eight known hosts)")
     ap.add_argument("--seed", default=None, help="sampling seed (default: stamp)")
+    ap.add_argument("--cost-model", default=None,
+                    help="cost model yaml (default: tests/data/cost-model.yaml)")
+    ap.add_argument("--case-costs", default=None,
+                    help="per-case measured wall yaml (default: "
+                         "tests/data/cost-model-cases.yaml when present)")
     ap.add_argument("--measure", default=None, help="per-case measurement JSON")
     ap.add_argument("--jobs", type=int, default=0,
                     help="per-host runner jobs (0 = host weight, i.e. cores*3/4)")
@@ -1210,11 +1769,12 @@ def main(argv: list[str] | None = None) -> int:
         print("check-full: --serial => single-host fan-out (tao-clab:local@64)")
     if args.dry_run:
         seed = args.seed or "DRYRUN"
-        cost = sampling.load_cost_model()
+        cost = sampling.load_cost_model(args.cost_model)
         cells = build_cells(seed, None, cost)
         for key, cell in sorted(cells.items()):
-            print("  %-24s applies=%s n=%d" % ("%s.%s.%s" % key,
-                                               cell.get("applies"), cell["sampled"]))
+            print("  %-24s applies=%s deferred=%s n=%d"
+                  % ("%s.%s.%s" % key, cell.get("applies"),
+                     bool(cell.get("deferred")), cell["sampled"]))
         return 0
     if args.plan_only:
         return run_distributed(args)

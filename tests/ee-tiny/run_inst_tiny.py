@@ -56,6 +56,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 _HERE = Path(__file__).resolve()
@@ -311,6 +312,10 @@ def check_variant(task, cfg) -> dict:
         ldir.mkdir(parents=True, exist_ok=True)
         log = ldir / (stem + "." + plat + ".log")
         out = outdir / (stem + "." + plat + ".out")
+        # Per-case wall (m20-infra-018): L3 reports the longest single case and
+        # the cases cut by the hard timeout; rc == -2 is the timeout convention
+        # of tools/testcases/run_group.py.
+        started = time.time()
         if plat == "qemu":
             rc, data, _ = signature.capture(
                 "qemu", image=elf, bootrom=cfg["bootrom"], out=out, log=log,
@@ -328,7 +333,8 @@ def check_variant(task, cfg) -> dict:
                 timeout=cfg["timeouts"]["chipyard"],
                 env=cfg["chipyard_env"], max_cycles=MAX_CYCLES,
                 sim=cfg["chipyard"])
-        rec["platforms"][plat] = {"rc": rc, "bytes": len(data)}
+        rec["platforms"][plat] = {"rc": rc, "bytes": len(data),
+                                  "wall_s": round(time.time() - started, 2)}
 
     # 判据：三方退出码同为 0 + 签名流（8 字节/槽，大端）逐槽一致 + 长度 = 链例检查点数。
     # 解析/比对统一走 `signature.py`（长度断言、0xdeadbeef 未写槽都在那里判）。

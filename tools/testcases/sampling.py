@@ -37,6 +37,7 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COST_MODEL = REPO_ROOT / "tests" / "data" / "cost-model.yaml"
+CASE_COSTS = REPO_ROOT / "tests" / "data" / "cost-model-cases.yaml"
 ARCH_INDEX = REPO_ROOT / "tests" / "arch.yaml"
 ARCH_MODES = REPO_ROOT / "tests" / "arch" / "modes.yaml"
 INST_ROOT = REPO_ROOT / "tests" / "inst"
@@ -122,6 +123,32 @@ def load_cost_model(path: Path | None = None) -> dict:
         return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError) as exc:
         raise SamplingError("cannot read cost model %s: %s" % (path, exc))
+
+
+def load_case_costs(path: Path | None = None) -> dict:
+    """Per-case measured wall (id level), ``{}`` when the file is absent.
+
+    The cell-level medians cannot represent an arch corpus whose per-case wall
+    spans 0.4 s (a case that fails fast) to 120 s (a hang); LPT would then
+    pack two slow cases onto one host and none onto another.  When the
+    measurement file exists it is the cost input; otherwise the cell median
+    is used (``m20-infra-018``).
+    """
+    path = Path(path) if path else CASE_COSTS
+    if not path.is_file():
+        return {}
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError) as exc:
+        raise SamplingError("cannot read case costs %s: %s" % (path, exc))
+    return (data.get("case_wall_s") or {}) if isinstance(data, dict) else {}
+
+
+def case_wall(case_costs: dict, corpus: str, engine: str, variant: str,
+              cid: str) -> float | None:
+    table = ((case_costs.get(corpus) or {}).get(engine) or {}).get(variant) or {}
+    value = table.get(cid)
+    return float(value) if isinstance(value, (int, float)) else None
 
 
 def measured_exclusions(cost: dict, measure: dict | None) -> list[str]:

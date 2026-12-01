@@ -975,9 +975,13 @@
   - infra
   - linux
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: 'm20-infra-018（2026-12-01）：`check_k0.phase_series()` 自带
+    `DADAO_SHARED_SOURCE_OWNER=gate-sole-writer`（`setdefault`，不覆盖已有 token），
+    `check-linux-k2` 把 K0 当子进程重跑时不再被单写者护栏拒 ⇒ K12 三项回绿（k2 170/170、
+    单独 k0 146/146）；`docs/Process-07 §2` 已写明 token 的用途与边界（仅 `gate.lock` 串行化下
+    幂等 apply-series 的自证；任务/节点仍须 `private_source.sh`，不得借它绕过锁或 writer_guard）。'
   title: '【P3】`make check-modules`（L2）需要 `DADAO_SHARED_SOURCE_OWNER` 才能过 `check-linux-k0`
     的 K12：`apply-series --component linux` 被单写者护栏拒绝（`a task may not write it`），不带环境变量时
     K12 三条必红，易被误判为实现回归（`m20-testcases-030`、`m20-linux-004` 的复核都撞到过）。处置：让门控自身携带单写者凭证（例如

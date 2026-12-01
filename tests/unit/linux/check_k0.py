@@ -960,13 +960,18 @@ def phase_series(env: Env, rep: Report) -> int:
         rep.info("下一步: `make fetch`")
         return len(rep.fails) - before
 
+    # The gate itself is the sole writer while it runs (the Makefile export is
+    # not inherited when check_k2.py re-runs this gate as a subprocess, which
+    # used to make K12 red only in the nested run -- ISS-m20-046 / m20-infra-018).
+    series_env = dict(os.environ)
+    series_env.setdefault("DADAO_SHARED_SOURCE_OWNER", "gate-sole-writer")
     pre = source_head_state(env.source, env.base_commit)
     rc1, out1 = run_script(APPLY_SERIES_SCRIPT_REL, ["--component", "linux"],
-                           timeout=TIMEOUT_SERIES)
+                           timeout=TIMEOUT_SERIES, env=series_env)
     rep.check("K12", "apply-series --component linux（第 1 次）", 0, rc1)
     post_first = source_head_state(env.source, env.base_commit)
     rc2, out2 = run_script(APPLY_SERIES_SCRIPT_REL, ["--component", "linux"],
-                           timeout=TIMEOUT_SERIES)
+                           timeout=TIMEOUT_SERIES, env=series_env)
     rep.check("K12", "apply-series --component linux（第 2 次）", 0, rc2)
     post = source_head_state(env.source, env.base_commit)
 

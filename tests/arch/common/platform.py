@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
@@ -319,13 +320,34 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
     env = dict(os.environ)
     if extra_env:
         env.update(extra_env)
+    # The simulator runs in its own session so a per-case timeout cuts the
+    # whole group; a bare subprocess.run() timeout used to leave the chipyard
+    # binary alive after the gate moved on (m20-infra-018 measurement leaked
+    # power-001/002 for 40+ minutes).
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT,
+                            stdin=subprocess.DEVNULL, env=env,
+                            start_new_session=True)
     try:
-        proc = subprocess.run(cmd, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, timeout=ctx.timeout,
-                              stdin=subprocess.DEVNULL, env=env)
-        rc, output = proc.returncode, proc.stdout
-    except subprocess.TimeoutExpired as exc:
-        rc, output = -2, exc.stdout or b""
+        output = proc.communicate(timeout=ctx.timeout)[0]
+        rc = proc.returncode
+    except subprocess.TimeoutExpired:
+        try:
+            pgid = os.getpgid(proc.pid)
+        except ProcessLookupError:
+            pgid = None
+        if pgid is not None:
+            for sig in (signal.SIGTERM, signal.SIGKILL):
+                try:
+                    os.killpg(pgid, sig)
+                except ProcessLookupError:
+                    break
+                try:
+                    proc.communicate(timeout=5)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+        rc, output = -2, b""
     log.write_bytes(output)
     result = {
         "case": case["id"],

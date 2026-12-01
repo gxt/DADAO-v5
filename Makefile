@@ -1246,8 +1246,10 @@ _locked-clean-work:
 #   gem5-FS / chipyard）按 seed 抽样；Linux K/差分/全量在 L3；
 #   总量护栏 300 s（48 jobs），超时 rc≠0（`tools/testcases/l2_run.py`）。
 # L3 `make check-full`（m20-infra-012）= **QEMU 全量（inst+arch）+ gem5/chipyard 按
-#   seed 抽样 + check-unit-full + test-m6**，加权 LPT + 用例级分片扇出到 8 台
-#   （`tools/testcases/l3_run.py`；只在合并后 master 上跑）。
+#   seed 抽样 + check-unit-full + test-m6**，全用例按单例成本降序做加权 LPT 扇出到 8 台
+#   （`tools/testcases/l3_run.py`；只在合并后 master 上跑）。`L3_SEED=<seed>` 透传
+#   seed（可复现）；单例中位 > 90 s 的格归夜跑（报告 `deferred-longtail`），单例硬超时
+#   `min(max(60,3×中位),120)` s（m20-infra-018）。
 # 回归运行 `make night-run`（小时级）     = tset full×3 + 长 arch + gem5 SE×3 + gem5 FS；报告 `.dadao/tests/night/<date>/`
 # tset（TESTCASES-082t）：smoke 只在 L2（`check-modules`），full 只在回归运行（`night-run`）；
 # L3 不直接列 tset smoke；`test-m6` 的 Embench E2E 属集成步骤（docs/Process-07 §4）。
@@ -1316,12 +1318,14 @@ _locked-check-modules:
 L3_HOSTS ?=
 L3_SERIAL ?= 0
 L3_ALLOW_NONMASTER ?= 0
+L3_SEED ?=
 _locked-check-full:
 	@if [ "$(L3_SERIAL)" = "1" ]; then \
 	  $(PYTHON) tools/testcases/l3_run.py --serial --root "$(TESTS_ROOT)"; \
 	else \
 	  $(PYTHON) tools/testcases/l3_run.py --root "$(TESTS_ROOT)" \
 	    $(if $(L3_HOSTS),--hosts "$(L3_HOSTS)") \
+	    $(if $(L3_SEED),--seed "$(L3_SEED)") \
 	    --budget-s 1800 $(if $(filter 1,$(L3_ALLOW_NONMASTER)),--allow-nonmaster); \
 	fi
 
