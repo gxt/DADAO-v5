@@ -25,6 +25,7 @@
 | m20-linux-009 | 1–2 天 | mode-switch 首因（用户 IP 以 supv 运行） |
 | m20-linux-010 | 2–4 h | 内核 defconfig 缺 SYSVIPC/NET |
 | m20-chipyard-008 | 4–6 h | chipyard Vast power 超时与孤儿进程｜**等 007** |
+| m20-chipyard-009 | 2–4 h | Vast RTL 的 cfx_power cg6 块 1（SRAM）｜**等 m19-chipyard-016** |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
