@@ -2,7 +2,7 @@
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t.o | %FileCheck %s --check-prefix=DEFAULT
 @@ RUN: echo '# format=1' > %t.table
 @@ RUN: echo 'scalar cfx_umon 0 canonical' >> %t.table
-@@ RUN: echo 'reg cfx_renamed_hart_cycle 15 8 2 1 canonical' >> %t.table
+@@ RUN: echo 'reg cfx_renamed_hart_cycle 15 8 4 1 canonical' >> %t.table
 @@ RUN: env DADAO_CFX_ALIAS_FILE=%t.table %llvm_objdump -d --triple=dadao-unknown-elf %t.o | %FileCheck %s --check-prefix=RENAMED
 @@ RUN: echo 'cfx2rd cfx_renamed_hart_cycle, rd7' | env DADAO_CFX_ALIAS_FILE=%t.table %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o %t.renamed.o
 @@ RUN: env DADAO_CFX_ALIAS_FILE=%t.table %llvm_objdump -d --triple=dadao-unknown-elf %t.renamed.o | %FileCheck %s --check-prefix=RENAMED-ASM
