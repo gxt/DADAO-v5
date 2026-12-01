@@ -163,6 +163,9 @@ def run(repo: Path, ledger: Path) -> int:
         print(f"[FAIL] 清单多出（未重新生成?）: {row}", file=sys.stderr)
     print(f"check-case-ledger: FAIL — 清单与现场不一致（缺 {len(missing)} 行 / "
           f"多 {len(extra)} 行）", file=sys.stderr)
+    print("修复：确认改动合法后运行 "
+          "`python3 tools/infra/check_case_ledger.py --write` 重生成并入提交。",
+          file=sys.stderr)
     return 1
 
 
