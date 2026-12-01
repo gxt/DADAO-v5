@@ -45,6 +45,16 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **`WumingVastConfig` 不受影响**：它有自己的 coherence manager，本 fragment 只混入 Tiny 链。
 - 判据：改前/改后的 `tests/inst` 代表例逐值相同；综合 `Block RAM Tile` **200 → 68**（64 主 SRAM + 2 hmon + 2 BootROM）。
 
+## Tiny 无 TL 原子 / CLINT / PLIC（`m19-chipyard-015`）
+
+- 用户 2026-12-01 裁定：Tiny 去掉三块「无用户」的默认件，**Vast 保持默认**。`WumingTinyConfig` 混入 `WithDadaoNoAtomicNoInterrupts`（`DadaoConfigs.scala`）：`PeripheryBusKey`/`ControlBusKey` 的 `atomics = None`（删 cbus/pbus 的 `TLAtomicAutomata`），`CLINTKey`/`PLICKey = None`。
+- **为什么没有用户**：DADAO 没有 AMO 指令——`lr`/`sc` 是核内保留（精确地址 + 宽度）加普通 `Get`/`Put`，不走 TileLink 原子；Tiny 的定时器是 `cfx_hart cg16`，异步源走 `cfx_uart`/`cfx_pmem`/`cfx_hart` 的 `cg16` 与 `cfx_hart cg15` 入口，从不经过 RISC-V CLINT/PLIC。`cfx_uart` 的中断路径因此**不依赖 PLIC**（本任务不实现 `cfx_uart` RTL，只锁这条结论）。
+- **悬空中断源显式 tie-off**：chipyard 的 `TLUART` 仍保留（上板控制台候选），但 `UARTAttachParams` 把它经 `ibus.fromSync` 挂到子系统中断总线；没有 PLIC 时 `ibus.toPLIC` 无人消费。`Subsystem.scala` 在「有 tile 且 `PLICKey = None`」时给中断总线加 `IntSinkNode` 终止（显式 tie-off），`WithNMITiedOff` 同时把 PLIC-less 根上下文暴露的 `meip`/`seip` 输入接 0。⇒ **Tiny 无 PLIC，TLUART 中断不可用，控制台按轮询**（软件不得依赖 UART 中断）。CLINT 的 `msip` 写路径在 `testchipip` 的 custom-boot-pin 里，故 Tiny 同时 `WithNoCustomBootPin`（启动走固定 BootROM 入口）。
+- **eager 时钟域**：没有 CLINT/PLIC 时 `CanAttachTile.connectInterrupts` 的 `msipDomain`/`meipDomain` 会回落到没有隐式时钟的根子系统；`WumingTileAttachParams` 在「CLINT 与 PLIC 都为空」时把这几组（常量）同步器放进 tile 自己的时钟域，Vast 仍走原路径。
+- 后果：原 CLINT（`0x0200_0000`）与 PLIC（`0x0C00_0000`）地址**不再映射**，核访问它们按 `CFXMEM` 报错（`cause_info` = 地址），不会静默别名到 SRAM/UART；UART（`0x1002_0000`）仍映射但 manager 不支持原子（`a=false`），且总线上已无原子自动机。Tiny `2^42` 以下的地址本来就被核判 `CFXMEM`（`addr[47:42]=0`），本条保证的是 SoC 端也不再存在这两块设备。
+- **`WumingVastConfig` 不受影响**：fragment 只混入 Tiny；Vast 的 `CLINT`/`TLPLIC`/`TLAtomicAutomata_cbus` 仍在层级里、地址图仍有 `clint@ff0000000000` 与 `plic@ff0100000000`。
+- 判据：改前 RTL 钉 oracle，49 个 `tests/inst`（含 8 个 `lr`/`sc`）+ 特殊 0 号探针签名流逐字节相同；`ldm.o`/`stm.o` 仍 18/19 拍；综合 Tiny 层级 0 处 `TLAtomicAutomata`/`CLINT`/`TLPLIC`。
+
 ## Kaiwu-Vast 地址图重定（`m20-chipyard-004`，几何 `m20-spec-003`）
 
 - **几何**：`WumingVastAddressMap` 全部显式拼出、不继承 Tiny——PA RAM `[0, 1 GiB)`；

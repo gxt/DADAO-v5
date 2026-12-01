@@ -234,6 +234,10 @@
 
 ## M19
 
+- **2026-12-01 `m19-chipyard-015`**
+  - 摘要：**Tiny 去掉 TL 原子自动机 + CLINT + PLIC**（用户 2026-12-01 裁定；Vast 不动）。`WumingTinyConfig` 混入 `WithDadaoNoAtomicNoInterrupts`：`PeripheryBusKey`/`ControlBusKey` 的 `atomics = None`、`CLINTKey`/`PLICKey = None`；DADAO 无 AMO（`lr`/`sc` 是核内保留 + 普通 Get/Put），Tiny 定时器/异步源走 `cfx_hart cg16`/`cg15` 与 `cfx_* cg16`，不经 CLINT/PLIC。悬空源显式终止：`Subsystem.scala` 在「有 tile 且无 PLIC」时给 `ibus.toPLIC` 加 `IntSinkNode`，`WithNMITiedOff` 把 PLIC-less 根上下文的 `meip`/`seip` 接 0（**Tiny 无 PLIC，TLUART 中断不可用，控制台按轮询**；TLUART 本身保留）；custom-boot-pin 依赖 CLINT `msip`，Tiny 改 `WithNoCustomBootPin`；`WumingTileAttachParams` 在 CLINT/PLIC 都为空时把（常量）中断同步器放进 tile 时钟域（Vast 走原路径）。验证：改前 RTL（`m19-chipyard-006` 后 master）钉 oracle，49 个 `tests/inst`（含 8 个 `lr`/`sc`）+ 特殊 0 号探针逐字节相同；`check_arith/fma/mul/fpcvt/div` 与各自周期检查 0 FAIL；`ldm.o`/`stm.o` 仍 18/19；负例：原 CLINT/PLIC/UART 地址的 `ld.o` 均 `CFXMEM`（`cause_info` = 地址、目的不写），Tiny 地址图无 CLINT/PLIC 段、UART `a=false`；注入「加回 atomics」「加回 PLIC」⇒ 层级断言红，`cp`+md5 还原后回绿；综合 50/100 MHz 见任务书完成区。
+  - 执行者：engineer
+
 - **2026-12-01 `m19-chipyard-006`**
   - 摘要：**Tiny 去掉一致性 L2**（用户 2026-11-28：Tiny 无外存/单核、不需要 cache）。chipyard `AbstractConfig` 无条件 `WithInclusiveCache`，原 Tiny 带 4 bank / `nWays=8` / 512 KiB 的 inclusive L2，综合占 **132 个 Block RAM tile**。新增 `WithDadaoIncoherentCoherence` fragment（`DadaoConfigs.scala`），把 `SubsystemBankedCoherenceKey.coherenceManager` 换成 `CoherenceManagerWrapper.incoherentManager`（`TLNameNode` 直通），**只混入 `WumingTinyConfig`**；总线拓扑、SRAM/hmon 的 `busWhere = MBUS` 与 TSI 路径不变，`WumingVastConfig` 的 coherence manager 不动。elaboration 地址图不再有 `cache-controller@2010000`（Tiny 的 `L2ControlAddress` 未映射），两段 `memory` 由 `RWXC` 变 `RWX`（核不缓存，行为不变）；口径记入 `components/chipyard/README.md`。验证：改前 RTL 钉 oracle，40 个 `tests/inst` 代表例 + 特殊 0 号探针签名流逐字节相同；`check_arith/fma/mul/fpcvt/div` 与各自周期检查 0 FAIL；周期 `cycles.json` 未改，但 `ldm.o`/`stm.o` 因 L2 往返消失各 −9 拍（27→18、28→19），其余 19 项逐值不变；注入「改回 L2」⇒ 地址图重现 `cache-controller@2010000`、synth Block RAM Tile 回到 ~200、资源断言红；「SRAM 挪到 SBUS」⇒ diplomacy 报 `mbus_xbar` 无 outward node（地址图红）+ MBUS 放置断言红；均 `cp`+md5+`touch` 还原重建后回绿。综合（Vivado 2025.1、`xc7k325tffg900-2`、`runtimeoptimized`）50/100 MHz 数字见任务书完成区。
   - 执行者：engineer

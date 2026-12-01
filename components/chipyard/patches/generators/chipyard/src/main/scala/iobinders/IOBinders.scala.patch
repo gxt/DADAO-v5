@@ -1,5 +1,5 @@
 diff --git a/generators/chipyard/src/main/scala/iobinders/IOBinders.scala b/generators/chipyard/src/main/scala/iobinders/IOBinders.scala
-index 8cfa1f5..586d791 100644
+index 8cfa1f5..95b1347 100644
 --- a/generators/chipyard/src/main/scala/iobinders/IOBinders.scala
 +++ b/generators/chipyard/src/main/scala/iobinders/IOBinders.scala
 @@ -507,7 +507,10 @@ class WithTraceIOPunchthrough extends OverrideLazyIOBinder({
@@ -14,3 +14,17 @@ index 8cfa1f5..586d791 100644
          has_dtm = useSimDTM,
          mems = mems,
          // Connect using the legacy API for firesim only
+@@ -552,6 +555,13 @@ class WithDontTouchPorts extends OverrideIOBinder({
+ 
+ class WithNMITiedOff extends ComposeIOBinder({
+   (system: HasHierarchicalElementsRootContextModuleImp) => {
++    // m19-chipyard-015: a PLIC-less root context exposes direct `meip`/`seip`
++    // inputs for its tiles (`HasHierarchicalElements`), but chipyard's ChipTop
++    // has no consumer for them.  Kaiwu-Tiny drops the PLIC and has no external
++    // interrupt pins, so terminate them explicitly (tile interrupts are
++    // generated inside the core; `nExtInterrupts` is 0).
++    system.meip.foreach(_.foreach(_ := false.B))
++    system.seip.foreach(_.foreach(_ := false.B))
+     system.nmi.foreach { nmi =>
+       nmi.rnmi := false.B
+       nmi.rnmi_interrupt_vector := 0.U

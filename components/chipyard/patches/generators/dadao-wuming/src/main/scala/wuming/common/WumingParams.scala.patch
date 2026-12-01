@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..a94b331
+index 0000000..185365d
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
-@@ -0,0 +1,579 @@
+@@ -0,0 +1,631 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile parameters (m12-chipyard-001).
@@ -27,6 +27,9 @@ index 0000000..a94b331
 +import freechips.rocketchip.tile._
 +import freechips.rocketchip.rocket.{ICacheParams, DCacheParams, BTBParams, MulDivParams}
 +import freechips.rocketchip.prci.ClockSinkParameters
++import freechips.rocketchip.devices.tilelink.{CLINTKey, PLICKey}
++import freechips.rocketchip.interrupts.IntSyncAsyncCrossingSink
++import freechips.rocketchip.diplomacy._
 +import gewu.{GewuCacheParams, GewuCfxParams, GewuHartParams, GewuParams, GewuPmemParams, GewuPtwParams, GewuTimeParams, GewuUartParams}
 +
 +/** DADAO core parameters: no RISC-V semantics. */
@@ -566,6 +569,55 @@ index 0000000..a94b331
 +  crossingParams: HierarchicalElementCrossingParamsLike = RocketCrossingParams()
 +) extends CanAttachTile {
 +  type TileType = WumingTile
++
++  /** m19-chipyard-015: a machine may drop the CLINT and PLIC (Kaiwu-Tiny).
++    *
++    * `CanAttachTile.connectInterrupts` places the tile's `msip`/`meip`/`seip`
++    * synchronisers inside the CLINT/PLIC clock domains; with both devices gone
++    * it falls back to the root subsystem, which has no implicit clock, and
++    * elaboration fails.  The DADAO tile consumes none of these interrupts (its
++    * own interrupt crossbar ends in a sink), so on a CLINT-less/PLIC-less
++    * machine the same (constant) synchronisers are placed in the tile's own
++    * clock domain instead.  A machine that keeps the CLINT/PLIC (Kaiwu-Vast)
++    * takes the stock path and is unchanged.
++    */
++  override def connectInterrupts(domain: TilePRCIDomain[TileType],
++                                 context: TileContextType): Unit = {
++    implicit val p: Parameters = context.p
++    val msipScope: LazyScope = if (p(CLINTKey).isEmpty) domain else context.msipDomain
++    val meipScope: LazyScope = if (p(PLICKey).isEmpty) domain else context.meipDomain
++    val seipScope: LazyScope = if (p(PLICKey).isEmpty) domain else context.seipDomain
++
++    // 1. Debug interrupt is definitely asynchronous in all cases.
++    domain.element.intInwardNode := domain { IntSyncAsyncCrossingSink(3) } :=
++      context.debugNodes(domain.element.tileId)
++
++    // 2. CLINT/PLIC output interrupts (constant sources on a device-less SoC).
++    msipScope {
++      domain.crossIntIn(crossingParams.crossingType, domain.element.intInwardNode) :=
++        context.msipNodes(domain.element.tileId)
++    }
++    meipScope {
++      domain.crossIntIn(crossingParams.crossingType, domain.element.intInwardNode) :=
++        context.meipNodes(domain.element.tileId)
++    }
++    if (domain.element.tileParams.core.hasSupervisorMode) {
++      seipScope {
++        domain.crossIntIn(crossingParams.crossingType, domain.element.intInwardNode) :=
++          context.seipNodes(domain.element.tileId)
++      }
++    }
++
++    // 4. Interrupts coming out of the tile (none on the DADAO core).
++    context.tileToPlicNodes.get(domain.element.tileId).foreach { node =>
++      FlipRendering { implicit p => domain.element.intOutwardNode.foreach { out =>
++        context.toPlicDomain { node := domain.crossIntOut(crossingParams.crossingType, out) }
++      }}
++    }
++
++    // 5. NMI inputs (none on the DADAO core).
++    domain.element.nmiNode.foreach(_ := context.nmiNodes(domain.element.tileId))
++  }
 +}
 +
 +/** Attach `n` wuming tiles to the subsystem (single-core for now). */

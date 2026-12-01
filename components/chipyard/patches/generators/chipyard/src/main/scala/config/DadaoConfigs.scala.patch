@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..c193e681d94238e9f825e53e48d5ddc8f645b946
+index 0000000..2734561
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,439 @@
+@@ -0,0 +1,468 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -37,7 +37,7 @@ index 0000000..c193e681d94238e9f825e53e48d5ddc8f645b946
 +
 +import org.chipsalliance.cde.config.Config
 +import freechips.rocketchip.devices.tilelink.BootROMLocated
-+import freechips.rocketchip.subsystem.{CoherenceManagerWrapper, ExtMem, MBUS, MasterPortParams, MemoryPortParams, SubsystemBankedCoherenceKey}
++import freechips.rocketchip.subsystem.{CoherenceManagerWrapper, ControlBusKey, ExtMem, MBUS, MasterPortParams, MemoryPortParams, PeripheryBusKey, SubsystemBankedCoherenceKey}
 +import freechips.rocketchip.devices.tilelink.{CLINTKey, PLICKey}
 +import testchipip.boot.TileResetCtrlKey
 +import chipyard.clocking.ChipyardPRCIControlKey
@@ -152,6 +152,30 @@ index 0000000..c193e681d94238e9f825e53e48d5ddc8f645b946
 +    coherenceManager = CoherenceManagerWrapper.incoherentManager)
 +})
 +
++/**
++  * Kaiwu-Tiny drops the default TileLink atomics automata, the RISC-V CLINT
++  * and the PLIC (`m19-chipyard-015`, user ruling 2026-12-01).
++  *
++  * The DADAO ISA has no AMO: `lr`/`sc` are core-internal reservations over
++  * ordinary loads/stores, so nothing ever issues a TL atomic opcode.  Timers
++  * are `cfx_hart cg16` and the asynchronous sources are the `cfx_uart`/
++  * `cfx_pmem`/`cfx_hart` entry points — never the RISC-V CLINT/PLIC.
++  *
++  * `atomics = None` removes `TLAtomicAutomata` from both the cbus (control)
++  * and pbus (periphery); `CLINTKey`/`PLICKey = None` remove the two RISC-V
++  * interrupt devices.  `WumingVastConfig` does not mix this fragment in.
++  *
++  * The PLIC-less interrupt bus is terminated explicitly (see `Subsystem.scala`):
++  * the chipyard `TLUART` still exposes its `intout`, but Tiny has no PLIC, so
++  * its interrupt is tied off and the console is polled.
++  */
++class WithDadaoNoAtomicNoInterrupts extends Config((site, here, up) => {
++  case PeripheryBusKey => up(PeripheryBusKey, site).copy(atomics = None)
++  case ControlBusKey => up(ControlBusKey, site).copy(atomics = None)
++  case CLINTKey => None
++  case PLICKey => None
++})
++
 +class WumingTinyConfig extends Config(
 +  // BootROM geometry / reset vector / image name (`spec/Kaiwu §1.1`).
 +  new chipyard.config.WithBootROM(
@@ -169,6 +193,11 @@ index 0000000..c193e681d94238e9f825e53e48d5ddc8f645b946
 +  // m19-chipyard-006: no coherence L2 on Tiny (pass-through coherence root);
 +  // the buses, the SRAM/hmon placement and the TSI path are unchanged.
 +  new WithDadaoIncoherentCoherence ++
++  // m19-chipyard-015: no TL atomics, no CLINT, no PLIC.  chipyard's custom
++  // boot pin writes CLINT `msip` on its boot handshake, so it goes with the
++  // CLINT; the tile boots from the fixed BootROM instead.
++  new WithDadaoNoAtomicNoInterrupts ++
++  new testchipip.boot.WithNoCustomBootPin ++
 +  // m12-003 / m20-chipyard-004: the `+loadmem=` loader takes a *window table*
 +  // (each window has its own fixed entry) plus the windows it must never
 +  // write.  Tiny has exactly one loadable window — its main SRAM, entry
