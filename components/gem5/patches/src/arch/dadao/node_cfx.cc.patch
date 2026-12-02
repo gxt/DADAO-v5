@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_cfx.cc b/src/arch/dadao/node_cfx.cc
 new file mode 100644
-index 0000000..9a79324
+index 0000000..5a48ccc
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.cc
-@@ -0,0 +1,2042 @@
+@@ -0,0 +1,2039 @@
 +// DADAO Node machine model -- cfx register file, monitor flow, DMA, counters.
 +#include "arch/dadao/node_cfx.hh"
 +
@@ -785,9 +785,10 @@ index 0000000..9a79324
 +      case 14:
 +        return (cfxha == CfxhaPmem && rc < 64) ? &s.pmemAttr[rc] : nullptr;
 +      case 15:
-+        // cfx0-cfx3 only: cg15 rc2 async_intr_mask (ADR-0065 D4; rc3 reserved
-+        // and read as 0).  cfx_hart's cg15 is the capture buffer and cfx_pmem's
-+        // is the DMA face; both are dispatched before this generic resolver.
++        // cfx0-cfx3 only: cg15 rc2 async_intr_mask (ADR-0065 D4; rc3 reserved,
++        // any access => CFXREG, m20-spec-010).  cfx_hart's cg15 is the capture
++        // buffer and cfx_pmem's is the DMA face; both are dispatched before
++        // this generic resolver.
 +        if (cfxha < 4 && rc == 2)
 +            return &r.asyncIntrMask;
 +        return nullptr;
@@ -969,16 +970,15 @@ index 0000000..9a79324
 +}
 +
 +/** cfx_hart `cg8` read-only views (spec/DADAO-12 §4.7, ADR-0065 D5):
-+ *  rc0 = current run mode, rc1 = current cfx code, rc2 reserved (reads 0,
-+ *  write => CFXREG), rc3 = hart id, rc4 = cycle, rc5 = retired insn count.
-+ *  All RO: a write to any of rc0-rc5 takes the caller's CFXREG path. */
++ *  rc0 = current run mode, rc1 = current cfx code, rc2 reserved (any access
++ *  => CFXREG, m20-spec-010), rc3 = hart id, rc4 = cycle, rc5 = retired insn
++ *  count.  All RO: a write to any of rc0-rc5 takes the caller's CFXREG path. */
 +bool
 +hartRegRead(const NodeState &s, unsigned rc, uint64_t *val)
 +{
 +    switch (rc) {
 +      case 0: *val = s.runMode & 0x3; return true;
 +      case 1: *val = s.cfxCode & 0x3F; return true;
-+      case 2: *val = 0; return true;   // reserved slot
 +      case 3: *val = 0; return true;   // hart id (single hart)
 +      case 4: *val = nodeTimeValue(s); return true;  // cycle == ns at 1 GHz
 +      case 5: *val = s.insnCount; return true;
@@ -1867,12 +1867,9 @@ index 0000000..9a79324
 +        out = cg6SpaceReg(s, cfxha, rc);
 +        return true;
 +    }
-+    // cfx0-cfx3 `cg15 rc3` is reserved and reads 0 (ADR-0065 D4); rc2 (the
-+    // async source mask) resolves through the generic row below.
-+    if (cfxha < 4 && cg == 15 && rc == 3) {
-+        out = 0;
-+        return true;
-+    }
++    // cfx0-cfx3 `cg15 rc3` is reserved: reads and writes both take CFXREG
++    // through the generic resolver below (m20-spec-010); rc2 (the async source
++    // mask) resolves through the generic row below.
 +
 +    uint64_t *p = cfxRegPtr(s, ci, cg, rc, false);
 +    if (p == nullptr) {

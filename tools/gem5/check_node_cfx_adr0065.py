@@ -15,19 +15,21 @@ Cases (one BootROM image each, semihosting exit code 0 = pass):
                      non-``trap`` synchronous exception.
   ``async``       -- one TIMER entry: ``cfx_hart cg15 rc2`` = entering-mode
                      monitor mask, ``rc3`` = async cause ip; hart cg5 rc2/rc3
-                     copied; ``cfx_hart cg8`` rc0/rc1 = entry mode/cfx, rc2
-                     reads 0; the post-entry (hypv) monitor is all ones; the
+                     copied; ``cfx_hart cg8`` rc0/rc1 = entry mode/cfx, rc3 =
+                     hart id; the post-entry (hypv) monitor is all ones; the
                      handler acks, then ``escape cfx_hart`` restores the mask
                      and returns to cg5 rc3.
-  ``ro``          -- ``cfx_hart cg8`` rc0..rc5 layout (rc2 = 0), writes to
-                     RO slots (cg8 rc0/rc2, monitor cg15 rc3, cg4 rc0) =>
-                     ``CFXREG``; cg5 rc2/rc3 are writable (rc3 aligned), and
-                     monitor ``cg15 rc3`` reads 0.
+  ``ro``          -- ``cfx_hart cg8`` rc0..rc5 layout (rc2 reserved: any
+                     access => ``CFXREG``), writes to RO slots (cg8 rc0/rc2,
+                     monitor cg15 rc3, cg4 rc0) => ``CFXREG``; reads of the
+                     reserved slots (cg8 rc2, monitor cg15 rc3) => ``CFXREG``;
+                     cg5 rc2/rc3 are writable (rc3 aligned).
 
 The probe uses the shared Vast prelude (``node_probe_prelude.py``); gem5 FS is
 driven through the QEMU-compatibility shim, so the loader/BootROM path is the
-same one the arch tests use.  A source injection that removes the entry mask
-or swaps cg5 rc2/rc3 makes a case exit non-zero (``run.sh`` exercises both).
+same one the arch tests use.  A source injection that puts ``cfx_hart cg8 rc2``
+back to "reads 0" makes the ``ro`` case exit non-zero (the m20-spec-010
+evidence ``run.sh`` exercises it).
 
 Usage:
   check_node_cfx_adr0065.py [--gem5 PATH] [--gem5-config PATH]
@@ -229,7 +231,7 @@ def _async_case():
     handler.expect([P.cfx2rd(HART, 15, 2, 10)], PATTERN, "h_prev_mask")
     handler.expect([P.cfx2rd(HART, 8, 0, 10)], HMON, "h_entry_mode")
     handler.expect([P.cfx2rd(HART, 8, 1, 10)], HART, "h_entry_cfx")
-    handler.expect([P.cfx2rd(HART, 8, 2, 10)], 0, "h_hart_rc2")
+    handler.expect([P.cfx2rd(HART, 8, 3, 10)], 0, "h_hart_rc3")
     # async cause ip: nonzero and 4-byte aligned (rc2 is the mask, not the ip).
     handler.e(P.cfx2rd(HART, 15, 3, 10))
     handler.s.b("z", 10, "h_ip_zero")
@@ -247,7 +249,7 @@ def _async_case():
     handler.e(*P.load_rd(6, resume_ip), P.cfx2rc(HART, 5, 3, 6),
               P.escape(HART, 0), P.jump_rel(0))
     for i, label in enumerate(("h_prev_mode", "h_prev_cfx", "h_prev_mask",
-                               "h_entry_mode", "h_entry_cfx", "h_hart_rc2",
+                               "h_entry_mode", "h_entry_cfx", "h_hart_rc3",
                                "h_ip_zero", "h_ip_align", "h_esc_mask",
                                "h_esc_ip", "h_post_mask")):
         handler.fail(label, 0xE8 + i)
@@ -265,13 +267,18 @@ def _ro_case():
 
     body.expect([P.cfx2rd(HART, 8, 0, 10)], HMON, "f_rc0")
     body.expect([P.cfx2rd(HART, 8, 1, 10)], HMON, "f_rc1")
-    body.expect([P.cfx2rd(HART, 8, 2, 10)], 0, "f_rc2")
+    # cg8 rc2 is reserved: a read takes CFXREG.  The handler leaves rd10 =
+    # CFXREG, so a wrong "reads 0" implementation (rd10 = 0) fails.
+    body.e(*P.load_rd(10, 0))
+    body.expect([P.cfx2rd(HART, 8, 2, 10)], 1 << 2, "f_rc2_reserved")
     body.expect([P.cfx2rd(HART, 8, 3, 10)], 0, "f_rc3")
     body.e(P.cfx2rd(HART, 8, 4, 10))
     body.s.b("z", 10, "f_rc4")
     body.e(P.cfx2rd(HART, 8, 5, 10))
     body.s.b("z", 10, "f_rc5")
-    body.expect([P.cfx2rd(HMON, 15, 3, 10)], 0, "f_mon_rc3")
+    # monitor cg15 rc3 is reserved: a read takes CFXREG (same marker).
+    body.e(*P.load_rd(10, 0))
+    body.expect([P.cfx2rd(HMON, 15, 3, 10)], 1 << 2, "f_mon_rc3_reserved")
 
     # Writes to RO slots: each must take CFXREG (the handler returns to ip+4).
     body.e(P.cfx2rc(HART, 8, 2, 6))
@@ -286,15 +293,17 @@ def _ro_case():
     body.expect([P.cfx2rd(HMON, 5, 3, 10)], 0x1234_5678, "f_w_rc3")
 
     body.e(*P.exit_seq(0), P.jump_rel(0))
-    for i, label in enumerate(("f_seed_mask", "f_rc0", "f_rc1", "f_rc2",
-                               "f_rc3", "f_rc4", "f_rc5", "f_mon_rc3",
-                               "f_w_rc2", "f_w_rc3")):
+    for i, label in enumerate(("f_seed_mask", "f_rc0", "f_rc1",
+                               "f_rc2_reserved", "f_rc3", "f_rc4", "f_rc5",
+                               "f_mon_rc3_reserved", "f_w_rc2", "f_w_rc3")):
         body.fail(label, 0xE1 + i)
 
-    # Every write fault is CFXREG; return to cause_ip + 4 so the body proceeds.
+    # Every fault (read or write) is CFXREG; return to cause_ip + 4 so the
+    # body proceeds with the next check.
     handler.expect([P.cfx2rd(HMON, 4, 4, 10)], 1 << 2, "h_cause")
     handler.e(P.cfx2rd(HMON, 4, 3, 10), P.add_si(10, 4),
-              P.cfx2rc(HMON, 5, 3, 10), P.escape(HMON, 0), P.jump_rel(0))
+              P.cfx2rc(HMON, 5, 3, 10), *P.load_rd(10, 1 << 2),
+              P.escape(HMON, 0), P.jump_rel(0))
     handler.fail("h_cause", 0xE9)
 
     return P.build_rom(body.resolve(), handlers={HANDLER_OFF: handler.resolve()})

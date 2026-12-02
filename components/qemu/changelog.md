@@ -528,3 +528,7 @@
 - **2026-12-02 `m20-qemu-007`**
   - 摘要：**按 `ADR-0065` 重排 cfx 现场寄存器并实现「进入即屏蔽」**。`target/dadao/{cpu.h,cpu.c,helper.c}`：`cg4` 改为 `rc2` = prev intr mask / `rc3` = excp cause ip，`cg5` 改为 `rc2` = escape intr mask / `rc3` = escape ip（`cfx_reg_ptr`、`cfx2rc` 写掩码、复位与注释同步）；monitor `cg15` 的 async mask 由 `rc3` 迁到 **`rc2`**、`rc3` 保留读 0（写 ⇒ `CFXREG`）；`cfx_hart cg15` 入口记录改为 `rc2` = prev intr mask / `rc3` = async cause ip；`cfx_hart cg8` 重排为全 RO 的 `rc0` current run mode / `rc1` current cfx / `rc2` 保留读 0 / `rc3` hart id / `rc4` cycle / `rc5` insn（任一写 ⇒ `CFXREG`）。同步异常、`trap`、异步进入在保存进入前 mask 后把**进入后运行模式 monitor 的 `cg15 rc2` 全置 1**；`escape` 按 `cg5 rc2` 整字恢复目标 monitor mask、返回 IP 取 `cg5 rc3`。补丁 4 份改（`target/dadao/{cpu.c,cpu.h,helper.c,translate.c}`），`series` 69 不变。
   - 执行者：engineer
+
+- **2026-12-02 `m20-spec-010`**
+  - 摘要：**保留寄存器访问口径随 SEE 0.8.2 内容订正收紧（不升版本号）**：`cfx_hart cg8 rc2` 与 monitor `cg15 rc3` 从「读 0 / 写 ⇒ `CFXREG`」改为**任何访问（读/写）⇒ `CFXREG`**。`target/dadao/helper.c` 删除 `dadao_hart_reg_read` 的 `rc2` 读 0 分支（落 `default`）与 `cfx2rd` 中 `cfx0-cfx3 cg15 rc3` 的读 0 特判（落通用解析器 ⇒ `CFXREG`），注释同步；`target/dadao/cpu.h` 注释同步。`cg8` 其余字段（`rc0/rc1/rc3/rc4/rc5`）与 monitor `cg15 rc2` 语义不变。补丁 2 份改（`target/dadao/{cpu.h,helper.c}`），`series` 69 不变。
+  - 执行者：engineer

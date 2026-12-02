@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/tiny_cfx.cc b/src/arch/dadao/tiny_cfx.cc
 new file mode 100644
-index 0000000..c319e92
+index 0000000..d7fdb91
 --- /dev/null
 +++ b/src/arch/dadao/tiny_cfx.cc
-@@ -0,0 +1,577 @@
+@@ -0,0 +1,574 @@
 +// DADAO Tiny machine model: cfx_power (cfx63) + cfx3 hmon.
 +#include "arch/dadao/tiny_cfx.hh"
 +
@@ -156,8 +156,8 @@ index 0000000..c319e92
 +        // CFXREG is the explicit failure, never a silent stub.
 +        return nullptr;
 +      case 15:
-+        // cfx0-cfx3 only: cg15 rc2 async_intr_mask (ADR-0065 D4; rc3 reserved
-+        // and reads 0 in tinyCfxRead).
++        // cfx0-cfx3 only: cg15 rc2 async_intr_mask (ADR-0065 D4; rc3 reserved,
++        // any access => CFXREG, m20-spec-010).
 +        if (cfxha == TinyCfxhaHmon && rc == 2)
 +            return &r.asyncIntrMask;
 +        return nullptr;
@@ -503,12 +503,9 @@ index 0000000..c319e92
 +        out = cg6Value(s, ci, rc & 0x3F);
 +        return true;
 +    }
-+    // cg8 rc1 is reserved, cg15 rc2 is the monitor async mask and rc3 reads 0
-+    // (ADR-0065 D4); every other row is decided by regPtr (nullptr => CFXREG).
-+    if (cfxha == TinyCfxhaHmon && cg == 15 && rc == 3) {
-+        out = 0;
-+        return true;
-+    }
++    // cg8 rc1 is reserved; cg15 rc2 is the monitor async mask and rc3 is
++    // reserved -- any cg15 rc3 access => CFXREG (m20-spec-010); every other row
++    // is decided by regPtr (nullptr => CFXREG).
 +    uint64_t *p = regPtr(s, ci, cfxha, cg, rc, false);
 +    if (p == nullptr) {
 +        tinyCfxRaise(tc, s, TinyCauseCfxReg, -1, pc, info);

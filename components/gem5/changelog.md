@@ -366,3 +366,7 @@
 - **2026-12-02 m20-gem5-013**
   - 摘要：**Vast（node）与 Tiny（power/hmon）按 ADR-0065 重排 cfx 现场寄存器并实现进入即屏蔽**。`node_cfx`/`tiny_cfx`：`cg4 rc2/rc3` 互换为 prev intr mask / excp cause ip，`cg5 rc2/rc3` 为 escape intr mask / escape ip（写 rc3 落 48 位对齐）；monitor `cg15 rc2` 承接 async mask、`rc3` 保留读 0；`cfx_hart cg8` 改为 current mode/current cfx/rc2 保留读 0/hart id/cycle/insn（全 RO），`cfx_hart cg15 rc2` 为 async prev intr mask、`rc3` 为 async cause ip；`isa.cc` DUMP 字段序同步。同步异常、`trap`、异步进入在保存入口快照后把进入后运行模式 monitor 的 `cg15 rc2` 全置 1；`escape` 按 cg5 rc2 整字恢复、IP 取 cg5 rc3。新增 `tools/gem5/check_node_cfx_adr0065.py`（trap/sync_fault/async/ro 四例数值探针）；Tiny 共享固件与单测同步新槽位，并在 hmon 数据页 +0x30 保存进入后掩码、断言全 1 与 escape 恢复；`check_swym_atomic.py` 同步 cycle/entry-IP 偏移。`tiny_cfx` 不实现 `cfx_hart`（cg8/cg15）。
   - 执行者：engineer
+
+- **2026-12-02 m20-spec-010**
+  - 摘要：**保留寄存器访问口径随 SEE 0.8.2 内容订正收紧（不升版本号）**：`cfx_hart cg8 rc2` 与 monitor `cg15 rc3` 从「读 0 / 写 ⇒ `CFXREG`」改为**任何访问（读/写）⇒ `CFXREG`**。`node_cfx.cc` 删除 `hartRegRead` 的 `rc2` 读 0 分支与 `nodeCfxRead` 中 `cfx0-cfx3 cg15 rc3` 的读 0 特判（落通用 `cfxRegPtr` ⇒ `CFXREG`），`cfxRegPtr` 注释同步；`tiny_cfx.cc` 删除 `tinyCfxRead` 的 hmon `cg15 rc3` 读 0 特判（`regPtr` ⇒ `CFXREG`），`regPtr` 注释同步。`cg8` 其余字段与 monitor `cg15 rc2` 语义不变。补丁 2 份改（`src/arch/dadao/{node_cfx.cc,tiny_cfx.cc}`），`series` 107 不变。
+  - 执行者：engineer

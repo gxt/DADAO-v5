@@ -135,7 +135,8 @@ main:
 	call	[rb20, rd0, 0]
 
 	@@ cg15 rc2 `cfx_hmon_async_intr_mask` is RW (DADAO-12 §4.1/§5.4;
-	@@ ADR-0065 D4: the mask moved to rc2, rc3 is reserved and reads 0).
+	@@ ADR-0065 D4: the mask moved to rc2; rc3 is reserved (any access =>
+	@@ CFXREG, m20-spec-010).
 	set.rd rd11, 0x0000000000000F0F
 	cfx2rc	cfx_hmon, cg15, rc2, rd11
 	cfx2rd	cfx_hmon, cg15, rc2, rd10

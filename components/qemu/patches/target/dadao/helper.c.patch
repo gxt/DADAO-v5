@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..821f366
+index 0000000..08f44ea
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4268 @@
+@@ -0,0 +1,4261 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -2322,9 +2322,10 @@ index 0000000..821f366
 +#endif
 +    case 15:
 +        /* cfx0-cfx3 only: cg15 rc2 async_intr_mask (ADR-0065 D4).  cg15 rc3
-+         * is reserved (reads 0; a write is CFXREG).  cfx_hart's cg15 is the
-+         * async entry record and is dispatched earlier; cfx_pmem's cg15 is the
-+         * DMA engine face and is dispatched earlier. */
++         * is reserved: any access (read or write) => CFXREG (spec/DADAO-12
++         * §4.1-§4.4; m20-spec-010).  cfx_hart's cg15 is the async entry
++         * record and is dispatched earlier; cfx_pmem's cg15 is the DMA engine
++         * face and is dispatched earlier. */
 +        if (ci >= 0 && dadao_cfxha_map[ci] < 4 && rc == 2) {
 +            return &r->async_intr_mask;
 +        }
@@ -2893,9 +2894,6 @@ index 0000000..821f366
 +    case 1:                             /* cg8 rc1: current cfx code (RO) */
 +        *val = env->inner_cfx_code & 0x3F;
 +        return true;
-+    case 2:                             /* cg8 rc2: reserved, reads 0 */
-+        *val = 0;
-+        return true;
 +    case 3:                             /* cg8 rc3: hart_id (single hart) */
 +        *val = 0;
 +        return true;
@@ -2905,7 +2903,9 @@ index 0000000..821f366
 +    case 5:                             /* cg8 rc5: insn (64-bit) */
 +        *val = env->hart_insn;
 +        return true;
-+    default:                            /* rc6+: reserved */
++    default:                            /* rc2 and rc6+: reserved (any access
++                                         * => CFXREG; spec/DADAO-12 §4.7,
++                                         * m20-spec-010) */
 +        return false;
 +    }
 +}
@@ -3966,16 +3966,9 @@ index 0000000..821f366
 +        env->rb[0] = pc + 4;
 +        return;
 +    }
-+    /* cfx0-cfx3 cg15 rc3 is reserved and reads 0 (ADR-0065 D4); a write is
-+     * CFXREG and stays on the generic path below. */
-+    if (cg == 15 && dadao_cfxha_map[ci] < 4 && rc == 3) {
-+        if (rd != 0) {
-+            env->rd[rd] = 0;
-+        }
-+        env->pc = pc + 4;
-+        env->rb[0] = pc + 4;
-+        return;
-+    }
++    /* cfx0-cfx3 cg15 rc3 is reserved: reads and writes both take CFXREG
++     * through the generic resolver below (spec/DADAO-12 §4.1-§4.4;
++     * m20-spec-010). */
 +    if (cg == 6) {                       /* cg6 internal space description
 +                                          * (read-only, DADAO-12 §3.7) */
 +        if (rd != 0) {
