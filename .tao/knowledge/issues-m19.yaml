@@ -120,7 +120,7 @@
   - chipyard
   - testcases
   milestone: M19
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M19
+  resolved_by: m19-testcases-008
   title: 【P3】`m19-chipyard-017` 把异常判定拆成两段（ILLI/UNDI 与 cfx 地址/权限在 `sDec`，RAS/MALIGN/CFXESC/TLB 在 `sExec`），但 45 张 oracle 图不含 `tests/inst/11-cfx/*` 与 ILLI/UNDI，该语义改动只有源码核对 + `static` 断言覆盖、无功能回归。处置：补 `tests/inst` 异常类用例（非法指令、未定义指令、cfx 越权/地址异常各一条）进代表集，并在后续时序任务中作为固定回归。

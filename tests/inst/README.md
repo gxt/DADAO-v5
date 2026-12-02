@@ -29,6 +29,7 @@ C/IR 探针已**全部退役**、目录已删：`atomics` 五探针 `m13-testcas
 | `base/`（已删） | 原 YAML 向量目录（`TESTCASES-003t`~`007t` 生成；**YAML 已全退役**，`m13-testcases-043`） |
 | `MIGRATION.md` | YAML → 汇编+宏 的迁移台账（大类/小类/用例模板/任务拆分/删除规则） |
 | `macros/inst_test.inc` | **跨册**共享宏层（`__EXIT`/`__CHECK_*`/`__FAULT_GUARD`/`TEST_FAULT_ENC`/`TEST_AR_ORRR` 等，期望值内联）；只放 **≥2 个册**用到的宏（`m15-testcases-002`） |
+| `representative.txt` | **时序任务 oracle 图代表集**：chipyard 时序回归（`func`）跑的镜像清单，一行一个 `tests/inst/**/*.S`；运行时另加零号探针，故镜像数 = 行数 + 1。由 `tools/testcases/inst_representative.py --check` 校验（`m19-testcases-008`；ISS-547 补 4 张异常类图） |
 | `<册>/<册>.inc` | **册专用**宏层（`01-load-store`…`07-floating-point`、`12-misc` 各一份）；只放本册用的宏与数据区布局，由该册各 `.S` 在共享层之后 `.include`（`12-misc` 的数据区与 `lr/sc` 准备段见 `m15-testcases-003`） |
 | `01-load-store/*.S` | 已迁移的汇编载体：一个 opcode id 一个文件（单元素 `ld.*`/`st.*`，19 个；含 `st.o rb0`（IP 作源/作基址）与 `ld.o ra0`（RAS 窗口读写）补测） |
 | `02-reg-copy/*.S` | 已迁移的汇编载体：一个 opcode id 一个文件（块复制 9 + `cs.*` 8，共 17 个） |
@@ -161,6 +162,24 @@ imm=0` 只有 `rd2rf`」）guest 观察不到 ⇒ 由 `m13-testcases-048` 的证
   后 `ra2rd` 拷出；写用 `ld.o ra0, …` 装入含 SBZ 置位的值再读回，`[63:54]` 必须仍为 0。
   **该写语义 QEMU/gem5 与 RTL 不一致**（前者保留写入的 SBZ 位）⇒ `ld.o_rrii_ra` 链例在
   QEMU/gem5 红、chipyard 绿（issue 候选号见 `m13-testcases-031` 任务书「遗留问题」；期望**不放宽**）。
+
+## 时序任务 oracle 图代表集（`representative.txt`）
+
+chipyard 时序任务（`m19-chipyard-015` 起的 `func` 判据）不跑全部 `.S`，而是用一份
+**代表集**做「改前 RTL 钉 oracle → 改后逐字节相同」的功能回归。代表集清单的单一真源
+是 `tests/inst/representative.txt`（纯文本、一行一个镜像），运行时另加一个由证据脚本
+生成的零号寄存器探针 ⇒ `func` 镜像数 = 清单行数 + 1。
+
+- 校验：`python3 tools/testcases/inst_representative.py --check`（空清单 / 重复 /
+  缺文件 / 越界路径均非零退出；`--self-test` 用四类注入反例证明可达 FAIL）。
+- 读取：`--list`；或在 Python 里把 `tools/testcases/` 加入 `sys.path` 后
+  `from inst_representative import load`。
+- 清单只决定「跑哪些镜像」，不携带期望值；每个镜像的期望仍内联在 `.S`，由 `spec/`
+  独立派生（见上「汇编载体」）。
+- `m19-testcases-008`（ISS-547）在既有 45 张后补 4 张异常类图，使 `m19-chipyard-017`
+  的 `sDec` 两段异常判定（ILLI/UNDI/CFXREG/CFXPERM）进入固定回归：
+  `fence_ciii_cfx.S`（ILLI）、`undi_reserved.S`（UNDI）、`cfx2rc_crrr_cfx.S`
+  （CFXREG）、`cfxreg_deny_cfxperm.S`（CFXPERM）。
 
 ## 校验
 
