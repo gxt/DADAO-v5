@@ -21,11 +21,13 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m19-chipyard-019 | 2–4 h | Tiny FPGA config 带出 `uart_tsi` 端口（等 M20 chipyard 完成） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-fpga-002 | 2026-12-02 20:20 | 6–10 h | Genesys2 板级构建：`fpga/` 目录 + 时钟/复位/XDC + bitstream |
 | m19-chipyard-018 | 2026-12-02 08:25 | 8–16 h | fpSlow rounder split=0→2 切段（div/rem/sqrt 输出锥） |
 
 ## 已验证
