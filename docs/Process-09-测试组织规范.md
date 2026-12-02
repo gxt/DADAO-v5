@@ -22,6 +22,7 @@
 - **boot**（Linux/busybox）**预留**：整系统启动到用户态；下一里程碑再建，本册不排。原顶层 `e2e/` 已归 **unit**（`tests/unit/llvm/e2e/`，工具链编译/链接/运行用例），不构成 `boot` scope。
 - 判据：**上游/组件自己的测试套件 → `unit/<组件>`**；**跑在成品系统上的外部套件 → `tset`**。
 - 本册只定**组织与门控**；运行目录/日志细节仍按 `Process-08`。
+- **注释引用**：`components/`、`tests/`、`tools/`、`docs/` 的代码/测试/工具/文档注释**不写数字章节引用**（`§N` 形）；要指规范写**章节标题**或稳定锚点（盘查用 `make check-comment-refs`，报告式；阶段 B 收尾用其 `--check`；`spec/`、契约、`idl/`、ADR、任务书、`archive/` 豁免）。
 - **arch 的 cfx 范围与机型**（2026-11-22，`m16-testcases-004`）：只测 Kaiwu-Vast 的 cfx0/2/3/4/5/15/32/34/63；UART / J / 多核不在本 scope，具体落点见 `tests/arch/PLAN.md`。
 
 ---

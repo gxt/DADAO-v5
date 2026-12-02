@@ -81,7 +81,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         check-linux-k0 check-linux-k1 \
         check-linux-k2 check-linux-k5 check-linux-k6 \
         check-picolibc-tests check-picolibc-tests-full \
-        check-modules check-full check-components check-knowledge-refs \
+        check-modules check-full check-components check-knowledge-refs check-comment-refs \
         check-inst-asm inst-signature-data check-tests-index check-inst-macro-scope check-arch check-arch-smoke check-arch-self-test \
         check-unit check-unit-full check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke \
         check-tset-libc-full check-tset-llvm-full check-tset-embench-full \
@@ -315,6 +315,7 @@ help:
 	@echo "  make inst-signature-data  Regenerate tests/data/inst-signature/ from tests/inst/**/*.S (generator only; slot criteria are in check-idl)"
 	@echo "  make check-inst-macro-scope  Assembly macro scope: shared=跨册 / 册 .inc=本册 / .S 内=本文件 / 死宏 0 (L1; m15-testcases-002)"
 	@echo "  make check-knowledge-refs  Dangling .work/** reference gate (L1; INFRA-058t)"
+	@echo "  make check-comment-refs  Report numeric section refs (§N) in code/tests/tools/docs (report-only; --check for phase B; m20-infra-022)"
 	@echo "  make check-run-artifacts  Run-directory three-piece set + .work/log new-name gate (L1; INFRA-093t)"
 	@echo "  make check-test-reports  docs/TestReports/ naming/layout + no runtime paths + snapshot marker + header four items gate (L1; m13-testcases-004)"
 	@echo "  make check-temp-dirs  Stale task temp dirs (non-active worktree, in-use task exempt, mtime > 2 h) + stale large files (> 100 MiB) + /tmp usage > 70% gate; report only, never delete (L1; INFRA-145t/146t)"
@@ -1512,6 +1513,15 @@ check-spec-refs:
 # `.work/build`/`.work/source` 豁免；删除语境引用不校验；其余具体路径要求存在。
 check-knowledge-refs:
 	@$(PYTHON) tools/infra/check_knowledge_refs.py
+
+# 注释交叉引用盘查 (m20-infra-022, **报告式，不入 L1**): `components/**` / `tests/**` /
+# `tools/**` / `docs/**` 的数字章节引用（`§N`）会随规范换序全仓失效；本目标只打印分目录
+# 统计与命中，退出 0。阶段 B 收尾用 `python3 tools/infra/check_comment_refs.py --check`
+# 按阈值返回 1。`spec/`、契约、`idl/`、ADR、任务书与 `archive/` 与规范同源或属历史事实 ⇒
+# 豁免。`--self-test` 注入一处数字引用 ⇒ `--check` rc=1、删除 ⇒ rc=0（双向可达）。
+# 规则见 docs/Process-09 第 1 节。
+check-comment-refs:
+	@$(PYTHON) tools/infra/check_comment_refs.py
 
 # 目录清单门控 (m15-infra-005, **L1 成员**): 按必需清单注册表
 # `manifests/dir-guard-roots.toml` 逐个校验——目录的**直接子文件**（清单自身不计）== `files`
