@@ -58,11 +58,13 @@
 
 **现状订正（2026-11-29）**：`m18-spec-007`（0.8.0）起 `escape` 的 `imms18` 必须为 0，五个实现均已对齐；「`imms18[1]` 帧选择位」的说法已失效。本提案仍挂起。
 
-## N49. 用户态 `ra0`/MemRAS 的初始化，与 hmon/smon 下的 RAS 溢出（**待裁**；用户 2026-11-28）
+## N49. 用户态 `ra0`/MemRAS 的初始化，与 hmon/smon 下的 RAS 溢出（**Vast 已裁 2026-12-02；Tiny 仍待裁**；用户 2026-11-28）
 
 > **2026-11-29 澄清（用户，仅澄清、未裁定 profile 级）**：**只有 `tests/arch` 的测试不设 MemRAS**；正常运行的程序按各自情况处理。**不要把这条记进 Vast profile**，也不要写进 `DADAO-12`/`Kaiwu`/`SimRISC-00` 任何 spec 正文。
 
 **问题（用户原话）**：`user` 下的 `ra0` 是怎么设置的？换言之，MEMRAS 是否正确设置了。`hmon`/`smon` 下如果出现 RAS 溢出怎么办？
+
+> **2026-12-02 用户裁定（Kaiwu-Vast）**：用户态 SP 由内核设置；在 `start_thread` 里把 SP 下移 **64 KiB**，`[sp-64K, sp)` 留给 MemRAS；同时设置用户 `ra0`（`RACNT=0`、`MRPTR=sp`）。**Kaiwu-Vast 的所有用户态程序按此做**。Tiny 与 `tests/arch` 的“不设 MemRAS”口径不变；实现任务 `m20-linux-015`。
 
 **规范现状**（`spec/SimRISC-00 §2.4`）：
 
