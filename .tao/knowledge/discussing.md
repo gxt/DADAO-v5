@@ -58,35 +58,6 @@
 
 **现状订正（2026-11-29）**：`m18-spec-007`（0.8.0）起 `escape` 的 `imms18` 必须为 0，五个实现均已对齐；「`imms18[1]` 帧选择位」的说法已失效。本提案仍挂起。
 
-## N49. 用户态 `ra0`/MemRAS 的初始化，与 hmon/smon 下的 RAS 溢出（**已裁 2026-12-02（Vast/Tiny）；已关闭**；用户 2026-11-28）
-
-> **2026-11-29 澄清（用户，仅澄清、未裁定 profile 级）**：**只有 `tests/arch` 的测试不设 MemRAS**；正常运行的程序按各自情况处理。**不要把这条记进 Vast profile**，也不要写进 `DADAO-12`/`Kaiwu`/`SimRISC-00` 任何 spec 正文。
-
-**问题（用户原话）**：`user` 下的 `ra0` 是怎么设置的？换言之，MEMRAS 是否正确设置了。`hmon`/`smon` 下如果出现 RAS 溢出怎么办？
-
-> **2026-12-02 用户裁定（Kaiwu-Vast）**：用户态 SP 由内核设置；在 `start_thread` 里把 SP 下移 **64 KiB**，`[sp-64K, sp)` 留给 MemRAS；同时设置用户 `ra0`（`RACNT=0`、`MRPTR=sp-8`，`sp-8` 槽写 0 作为无效条目）。**Kaiwu-Vast 的所有用户态程序按此做**；实现任务 `m20-linux-015`。
->
-> **2026-12-02 用户裁定（Kaiwu-Tiny）**：Tiny 中**除非专门测试 RAS，否则不设 MemRAS**。本条（N49）就此关闭。
-
-**规范现状**（`spec/SimRISC-00 §2.4`）：
-
-- `ra0` = `[63:54]` SBZ / `[53:48]` `RACNT`（有效条目数，初值 0）/ `[47:0]` `MRPTR`（MemRAS 下一个待弹出条目的字节地址，8 B 对齐；**0 = 未启用 MemRAS**）；有效性只看 `RACNT`。
-- `MRPTR == 0` ⇒ 只有 RegRAS（≤63 条），调用深度超 63 ⇒ **RASOF**；`MRPTR != 0` ⇒ 同时启用 MemRAS。
-- **MemRAS 越界（容量耗尽）硬件不检测，交 OS**；MemRAS 访存遵循地址转换与访存规则、精确异常。
-
-**实现现状（已核）**：
-
-- `spec/Kaiwu §1.1`：MemRAS 区 = SRAM `+0x3F000`（4 KiB = 512 条），`MRPTR` 初值 0，**由 `crt`/测试框架按需置位**；
-- QEMU linux-user 补丁**自己 `target_mmap` 一块并把 `MRPTR` 指到顶端**（注释明言 "Nothing else initialises MRPTR on the kernel"），并用 `RACNT == 0` 兜住越界读 ⇒ 属**模拟器侧特例**；
-- 内核 `arch/dadao/**` 只把 `ra0` 当**任务状态保存/恢复**（`ptrace`/`processor.h`/`entry.h` 的 `ldm.o {ra0:ra62}`），**没有**在 exec / 首次进用户态时设置 `MRPTR` 的代码；
-- `tests/ee-tiny`（hmon/smon 固件）内 grep 不到 `MRPTR`/MemRAS 相关处理。
-
-**待裁定**：
-
-1. **用户态 `ra0` 由谁设（仅 Tiny / Linux 路径）**：内核 `exec`、`crt`（musl / picolibc）、还是动态 loader？若不设，则任何调用深度 >63 的程序都会吃 `RASOF`——这是有意的"兜底"还是缺口？若设，需要约定"何时设、指向哪段、多大、8 B 对齐与区界"。（Vast profile 是否设 MemRAS 仍未定，见上方 2026-11-29 澄清。）
-2. **"MemRAS 设置正确"的判据**：怎么验证（例如 >63 深度调用链不触发 `RASOF`、`MRPTR` 对齐与区界、越界后 OS 的处理路径）？目前没有对应用例与门控。
-3. **hmon/smon 下 RAS 溢出**：固件自身调用深度若超 63 且 `MRPTR == 0` ⇒ `RASOF` 发生时异常投到哪里、现场如何保存（`cg5` 帧是否含 RAS 现场，待核）；固件是否必须启用 MemRAS 或保证深度 ≤63；嵌套异常时 RAS 的保存/恢复责任（内核 `entry.h` 已存 `{ra0:ra62}`，固件是否有对应动作）。
-
 ## N28. Vast 地址图改造是否立 ADR（**暂缓**；用户 2026-11-20）
 
 - **内容**：Vast 的 PA RAM `[0,2 GiB)` 由 AXI4+SimDRAM 改为 **TileLink 从端口**（理由：`+loadmem` 同时喂 fesvr；TL→AXI 单拍写触发 ToAXI4 计数断言）；RISC-V 外设移出/去掉（**Vast 侧已无 debug/UART**）；`+loadmem` 改双窗口装载（实测 9 段、7925/7925 字回读一致）。
