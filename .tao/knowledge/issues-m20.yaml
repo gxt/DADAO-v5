@@ -1733,6 +1733,22 @@
     来源：m20-linux-012 旧/新对照（16:50）。落点：并入 `m20-linux-011`（111 页故障风暴）一起定位；
     唤醒链（`wait_chldexit`/`do_notify_parent`）与 111 风暴是同一现场还是两因，需在 011 里先分开。'
 
+- id: ISS-m20-513
+  scope:
+  - linux
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P2】内核未设置/隔离 MemRAS：`thread_struct.ras` 对新任务清零（`ra0=0`，`MRPTR=0`），
+    `start_thread`/exec 也不分配 MemRAS；而 trap 入口只把用户 `ra0` 原样存进 `pt_regs.ra[0]`、
+    不把内核上下文的 `RACNT/MRPTR` 清零。于是：① 用户态调用深度 >63 直接 RASOF（spec 要求 OS
+    分配 MemRAS 并设置 `ra0`，当前未做）；② 用户可用 `rd2ra` 把 `MRPTR` 指到自己的缓冲区，内核
+    在该上下文跑 `call/ret` 时若溢出会写用户内存（spec 只说 MemRAS 访存走地址转换/精确异常）。
+    来源：2026-12-02 对照 `entry.h`/`entry.S`/`k5_signal_selftest`（F6 只证明 `ra0` 逐位往返，
+    未证明内核运行期隔离）。落点：入口保存用户 `ra0` 后把内核 `ra0` 置 0（或按任务分配 MemRAS），
+    并加“用户设 MRPTR + 深内核调用”回归；与 RISCV 的 `tp` 隔离同理。'
+
 - id: ISS-m20-511
   scope:
   - infra
