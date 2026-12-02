@@ -374,3 +374,8 @@
 - **2026-12-03 m20-gem5-014**
   - 摘要：**SE 栈顶 64 KiB MemRAS + `ra0`/`sp_top` 随机化（DADAO-21 §3.5 Vast ABI）**。删除 `process.cc` 单独的 1 MiB `MemRasBase`/`MemRasSize` 映射，改为按 SE 栈布局：`sp_top` 顶端 64 KiB 为专用 MemRAS VMA（`[sp_top-0x10000, sp_top)`，与栈 VMA 不相交、零填充），`ra0 = (ra0 & 0x003F000000000000) | (sp_top-8)`（`RACNT` 在 `[53:48]`、`[63:54]` SBZ），`sp_top-8` 槽写 0（无效条目 ⇒ `RACNT=0` 的 `ret` 得 `RASUF`），`SP` 指向 argc、初始栈数据在 MemRAS 之下、不复制初始向量。新增可控栈随机化 `--stack-randomize`/`--stack-random-seed`（默认关）与 `Process` 两个参数（`se_workload.cc` fork/exec 子进程复制该配置），MemRAS 随 `sp_top` 移动而非固定 `TASK_SIZE`。补丁 5 份（4 改 + 1 新增 `src/sim/Process.py.patch`）。验收：`run.sh --full` 53 checks/0 failed（ASLR off/seed1/seed2 三态 depth-80 无 RASOF，探针 22/22、23/23，`check_se_futex.py --skip-leak` 20/20）；注入 `ra0=0` ⇒ depth 红（`RASOF`）、`stack_base=TaskSize`（ASLR on）⇒ 探针 `stack-data-below-memras`/`argv0-in-stack-data` 两条 FAIL（21/23），`cp`+md5 还原回绿。
   - 执行者：engineer
+
+- **2026-12-03 m19-gem5-005**
+  - 摘要：**`swym` 行为层周期同步 2+N**（契约 `m19-spec-006` 定稿：017 全族 +1 叠加 016 的 1+N）。`wuming_latency.hh` 的 `swymCycles` 由 `1u + (immu18 & 0xFFF)` 改为 `2u + (immu18 & 0xFFF)`，注释/文档串同步为 `total = 2 + N`、`longest 4097 cycles`；生成表 `wuming_cycles.{hh,cc}` 未动（仍由 `m19-spec-006` 生成）。补丁 1 份改（`src/arch/dadao/wuming_latency.hh`），`series` 108 不变。
+  - 摘要：**验证**：g++ 编译真实 header + 生成表做策略探针，`N=0/1/0x7FF/4095 ⇒ total=2/3/2049/4097`、`extra=total-1`（1+N，与 gem5 `execute()` 已花 1 拍一致）；`immu18[17:12]` 置位仍 4097。注入回 `1u +` ⇒ 静态断言与探针双红，`cp`+md5 还原回绿；`check-wuming-cycles` / 私有树 `check-patch-tree`（474 patches）/ `check-component-changelog` rc=0。未跑全量 gem5 构建（改动仅 header 常量）。
+  - 执行者：engineer

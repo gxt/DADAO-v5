@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/wuming_latency.hh b/src/arch/dadao/wuming_latency.hh
 new file mode 100644
-index 0000000..278d744
+index 0000000..380703d
 --- /dev/null
 +++ b/src/arch/dadao/wuming_latency.hh
-@@ -0,0 +1,312 @@
+@@ -0,0 +1,317 @@
 +// Wuming per-instruction latency policy (M16).
 +//
 +// The table itself (``wuming_cycles.hh``) is generated from
@@ -33,6 +33,9 @@ index 0000000..278d744
 +//   m19-gem5-001  ``swym N`` total = 1 + N with N = immu18[11:0] (12 bits, no
 +//                 cap); the figure comes from the ISA contract, not from the
 +//                 generated row (see |swymCycles|)
++//   m19-gem5-005  the total became 2 + N (the M19 decode stage costs one cycle
++//                 on top of ``1 + N``); still produced here, still not from the
++//                 generated row
 +//
 +// Every other figure used here comes from a field of the generated row; there
 +// is no hand-copied cycle count in this file.
@@ -273,20 +276,22 @@ index 0000000..278d744
 +    return 0;
 +}
 +
-+/** ``swym N``: total = 1 + N cycles, N = ``immu18[11:0]`` (12 bits, no cap;
-+ *  0 <= N <= 4095, longest 4096 cycles).  ``spec/SimRISC-12 §2`` /
-+ *  ``.tao/contracts/contract-isa §13.1`` fix the figure (m19-spec-001); the
-+ *  high 6 bits are SBZ and B6 already rejected them as ILLI, so the mask here
-+ *  only keeps a malformed hint from widening the figure.  The generated row is
-+ *  the contract's dynamic ``N`` row (``cycles = -1``, ``dynamic = "N"``; the
-+ *  table marks it as computed here), so this function is the single place
-+ *  where the contract's ``1 + N`` figure is produced. */
++/** ``swym N``: total = 2 + N cycles, N = ``immu18[11:0]`` (12 bits, no cap;
++ *  0 <= N <= 4095, longest 4097 cycles).  ``docs/core-wuming-cycle-model.md
++ *  §3`` (R10) fixes the M19 figure: the ``1 + N`` of ``spec/SimRISC-12 §2`` /
++ *  ``.tao/contracts/contract-isa §13.1`` plus one decode-stage cycle, measured
++ *  2 / 3 / 4097 for N = 0 / 1 / 4095 (m19-gem5-005).  The high 6 bits are SBZ
++ *  and B6 already rejected them as ILLI, so the mask here only keeps a
++ *  malformed hint from widening the figure.  The generated row is the cycle
++ *  model's dynamic ``N`` row (``cycles = -1``, ``dynamic = "N"``; the table
++ *  marks it as computed here), so this function is the single place where the
++ *  ``2 + N`` figure is produced. */
 +inline unsigned
 +swymCycles(const CycleRow &row, uint64_t immu18)
 +{
 +    if (provisional(row))
 +        return 0;
-+    return 1u + static_cast<unsigned>(immu18 & 0xFFFu);
++    return 2u + static_cast<unsigned>(immu18 & 0xFFFu);
 +}
 +
 +/** Extra cycles after the instruction: the document counts EXEC-to-writeback,
