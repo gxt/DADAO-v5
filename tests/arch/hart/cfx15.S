@@ -683,6 +683,9 @@ async_phase3:
 @@ 处理器在每次进入先 ack timer（电平源不会在读 cg15 期间重入）。
 @@ ---------------------------------------------------------------------------
 jump_setup:
+	@@ 第三次进入后模型按「进入即屏蔽」（ADR-0065 D1）把当前（supv）行
+	@@ `cfx_smon cg15 rc2` 置全 1；精确点的 timer 投递必须先放开本行。
+	WCFX_IMM cfx_smon, cg15, rc2, MASK_PATTERN
 	set.rd	rd20, 1
 	set.rd	rd9, 0			@@ delta（cycle 偏移）
 	set.rd	rd13, 0			@@ 尝试次数
@@ -701,6 +704,9 @@ jump_target:
 async_jump:
 	@@ 先 ack（`cg16 rc18` W1C 落 pending），再读捕获；电平源不会在读期间重入
 	WCFX_IMM cfx_hart, cg16, rc18, 1
+	@@ ack 之后再放开当前（supv）行：本次进入已按「进入即屏蔽」置全 1；
+	@@ 精确点每次重试都要重新放开，否则重试不再投递（先放开会在 ack 前重入）。
+	WCFX_IMM cfx_smon, cg15, rc2, MASK_PATTERN
 	cfx2rd	cfx_hart, cg15, rc3, rd5
 	set.rb	rb2, jump_target
 	rb2rd	rd6, rb2, 1
@@ -792,6 +798,8 @@ rc14_s_entry:
 	cfx2rd	cfx_hart, cg15, rc14, rd5
 	REC	rd5
 	WCFX_IMM   cfx_hart, cg16, rc18, 1	@@ ack before re-arming
+	@@ 本次进入已把当前（supv）行 `cfx_smon cg15 rc2` 置全 1；再投递前放开
+	WCFX_IMM   cfx_smon, cg15, rc2, MASK_PATTERN
 	@@ 从 supv 再投递一次（rc14 仍 2）：下一次进入的 prev = supv
 	WCFX_IMM   cfx_hart, cg16, rc0, 0
 	WCFX_IMM   cfx_hart, cg16, rc1, 0xFFFFFFFFFFFFFFFF

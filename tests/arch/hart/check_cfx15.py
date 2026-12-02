@@ -385,19 +385,22 @@ def expected(root, mode, syms):
             ("CFXESC escalation: cause ip", sym("esc_bad1")),
             ("CFXESC escalation: entry prev mode = supv", M["supv"]),
             ("CFXESC escalation: entry prev cfx = cfx_hart", ha),
-            ("CFXESC escalation: monitor mask unchanged", MASK_PATTERN),
+            # ADR-0065 D1: the sync CFXESC entry masks the post-entry (supv)
+            # monitor before the vector, so the handler always sees all ones;
+            # the rejected escape itself must not restore the target mask.
+            ("CFXESC escalation: monitor mask after sync entry (masked)", 0xFFFFFFFFFFFFFFFF),
             ("CFXESC unimplemented target: cause", cfxesc),
             ("CFXESC unimplemented target: info = escape cfx_hart", info1),
             ("CFXESC unimplemented target: cause ip", sym("esc_bad2")),
             ("CFXESC unimplemented target: entry prev mode = supv", M["supv"]),
             ("CFXESC unimplemented target: entry prev cfx = cfx_hart", ha),
-            ("CFXESC unimplemented target: monitor mask unchanged", MASK_PATTERN),
+            ("CFXESC unimplemented target: monitor mask after sync entry (masked)", 0xFFFFFFFFFFFFFFFF),
             ("CFXESC wrong cfxha: cause", cfxesc),
             ("CFXESC wrong cfxha: info = escape cfx_smon", info3),
             ("CFXESC wrong cfxha: cause ip", sym("esc_bad3")),
             ("CFXESC wrong cfxha: entry prev mode = supv", M["supv"]),
             ("CFXESC wrong cfxha: entry prev cfx = cfx_hart", ha),
-            ("CFXESC wrong cfxha: monitor mask unchanged", MASK_PATTERN),
+            ("CFXESC wrong cfxha: monitor mask after sync entry (masked)", 0xFFFFFFFFFFFFFFFF),
         ]
 
     if mode == M["hypv"]:
