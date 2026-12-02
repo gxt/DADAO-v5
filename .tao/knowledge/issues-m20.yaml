@@ -1285,9 +1285,9 @@
   - chipyard
   - arch
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-008
   title: 【P2】chipyard Vast `arch-power-001/002` 180 s 超时（rc=-2），`sim.log` 仅 `[WumingSemi] init` 一行；全量 arch 的 2396 s 中 360 s 是这两例。复核期间发现这 2 例超时后 verilator 子进程未被杀净（2 个孤儿 sim 99.9% CPU 常驻 >1 h，主会话已清理）；建议缩小 power 载体窗口/提高超时，并确认 runner 超时能杀净子进程。
 - id: ISS-m20-140
   scope:
@@ -1565,9 +1565,9 @@
   - testcases
   - chipyard
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-008
   title: '【P3】`arch-power-001` 的 chipyard（WumingVast）腿跑不完：默认 `--timeout 180` 与
   900 s 复核均 `rc=-2`（超时被终止），`sim/semi.out` 0 B、`sim.log` 只有
   `WumingSemi init…` 一行，没有签名流。标定：同驱动的 `arch-umon-013`（10 槽 / ~110 条）

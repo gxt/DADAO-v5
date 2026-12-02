@@ -21,6 +21,9 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-chipyard-011 | 4–8 h | RTL CFXMEM cause_ip 记取指地址（ISS-544） |
+| m20-chipyard-012 | 2–4 h | canonical build-bootrom strip/window（ISS-480） |
+| m20-gem5-015 | 1–2 天 | gem5 timing arch 系统性失败（ISS-154） |
 | m20-infra-023 | 2–4 h | musl crt1 新鲜度根因修复（ISS-511；等测试空窗） |
 | m20-linux-015 | 4–6 h | Vast 用户 SP 下移 64 KiB + MemRAS/ra0（等 046） |
 | m20-testcases-047 | 3–5 天 | 测试程序注释审查：删错误/无用注释，去非必要交叉引用 |
