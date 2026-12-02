@@ -37,6 +37,11 @@
 - 触发一次足够深的内核调用（若普通 syscall 深度不足 63，用本件 B 的 test-only 深递归入口）；
 - 返回用户后断言：① syscall 结果正确；② 用户缓冲区 pattern **逐字节未变**；③ 入口保存用户 `ra0` 后，内核 live `ra0 == 0`（在 C 之前/最早 handler 记录一次）。
 
+### A2. 用户 rd2/rd3 逐位往返（linux-013 复核缺口）
+
+- 复核独立反例：删掉 `entry.h` 里用户 `st.o rd2` 的存帧，`check_k5 --only G` 仍 31/31 ⇒ 当前没有可达断言证明用户 `rd2/rd3` 跨异常/切换逐位往返。
+- 在本件的 K4/M46 相位里加一条：用户脚本把 `rd2/rd3` 设成 sentinel → 触发一次 trap/切换 → 返回后读回仍相等；去掉存帧注入 ⇒ 该断言红、还原 ⇒ 绿。
+
 ### B. 内核深度 >63 ⇒ RASOF
 
 - 在 `CONFIG_DADAO_K4_SWITCH_SELFTEST` 镜像的末端相位里加 test-only 深递归（不进生产路径），递归到 64；
