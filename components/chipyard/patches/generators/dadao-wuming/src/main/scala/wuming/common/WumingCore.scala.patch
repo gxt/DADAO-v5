@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..105a67a
+index 0000000..bff39f7
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 @@ -0,0 +1,3159 @@
@@ -233,9 +233,9 @@ index 0000000..105a67a
 +  //   cg3 rc14     switch_run_mode — Tiny: writes ignored, reads 3
 +  //   cg3 rc15     excp_vector — reset = the cfx's own base; writes drop the
 +  //                low 2 bits (DADAO-13 §1)
-+  //   cg4 rc0-rc3  prev run mode / cfx code / ip / intr mask (entry record, RO)
++  //   cg4 rc0-rc3  prev run mode / cfx code / intr mask / excp cause ip (RO)
 +  //   cg4 rc4/rc5  excp_cause_id / excp_cause_info (hardware-written)
-+  //   cg5 rc0-rc3  escape run mode / cfx code / ip / intr mask (exit intent,
++  //   cg5 rc0-rc3  escape run mode / cfx code / intr mask / ip (exit intent,
 +  //                HW-copied at entry, software writable; `escape` reads these)
 +  //   cg6 rc0-63   internal space descriptors (read-only; writes are CFXREG)
 +  //   cg7 rc0-6    configuration/counters; rc48-63 scratch window (N = rc6)
@@ -447,12 +447,12 @@ index 0000000..105a67a
 +  val swymLeft = RegInit(0.U(12.W))
 +
 +  // Simulation-time cycle stamp for the timing evidence (`+verbose`).  It is
-+  // also the `cfx_hart cg8 rc2 cycle` / `cfx_time_value` time base
++  // also the `cfx_hart cg8 rc4 cycle` / `cfx_time_value` time base
 +  // (`DADAO-12` §4.7/§4.10: 1 count = 1 ns on the test machine).
 +  val cycles = RegInit(0.U(64.W))
 +  cycles := cycles + 1.U
 +
-+  // `cfx_hart cg8 rc3 insn`: one pulse per retired instruction (`§4.7`).
++  // `cfx_hart cg8 rc5 insn`: one pulse per retired instruction (`§4.7`).
 +  private val retirePulse = WireDefault(false.B)
 +  gewu.io.hart.foreach { h =>
 +    h.timeValue := cycles
@@ -2377,8 +2377,8 @@ index 0000000..105a67a
 +        // the target mode may not escalate, and the target cfx / its monitor
 +        // must be implemented; otherwise CFXESC enters the current cfx without
 +        // switching anything.  A legal escape restores mode/cfx, jumps to the
-+        // current cfx's `cg5 rc2` and writes `rc3` whole-word into the target
-+        // monitor's `cg15 rc3`.  All checks and the restore live in `gewu`.
++        // current cfx's `cg5 rc3` and writes `rc2` whole-word into the target
++        // monitor's `cg15 rc2`.  All checks and the restore live in `gewu`.
 +        gewu.io.escape.valid := true.B
 +        when(!gewu.io.escapeOk) {
 +          // CFXESC lands in the *current* cfx (§5.3 step 0), not in the
