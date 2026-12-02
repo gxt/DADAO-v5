@@ -57,7 +57,7 @@
 |----|------|------|
 | 0 | current run mode | 只读视图 |
 | 1 | current cfx code | 只读视图 |
-| 2 | **删除/保留** | 读 0；写 ⇒ `CFXREG` |
+| 2 | **保留** | 读/写都 ⇒ `CFXREG`（用户 2026-12-02 订正） |
 | 3 | hart id | 原 rc0 |
 | 4 | cycle | 原 rc2 |
 | 5 | insn | 原 rc3 |
