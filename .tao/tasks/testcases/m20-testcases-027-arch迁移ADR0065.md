@@ -50,6 +50,8 @@
 **新发现/坑**：① [ISS-m20-470] 本会话的 edit 工具按**会话 cwd（主工作树）**解析相对路径，首轮改动误落 `master`；已用 `cp` 从任务 worktree 逐文件还原（主工作树现干净），后续一律用绝对路径——子代理必须确认写入落在任务 worktree。② [ISS-m20-471] 注入/还原若同尺寸且 mtime 同秒，Python 会命中旧 `.pyc` 导致还原后仍红；证据脚本须 `PYTHONDONTWRITEBYTECODE=1` 并清 `*.pyc`。
 **遗留问题**：阶段 B（`tests/arch.yaml`/carriers、`modes.yaml`、`ptw/*`、`escape_escalation.S` 等旧布局、三平台代表集、`tests/inst`）未动，按任务书等引擎合入后续派；`expected.yaml` 签名数值未重生成（阶段 B）。无未修 finding。
 
+**追加（2026-12-02，spec-010 B 复核转入）**：`tests/arch/ptw/ptw_carrier_tlb.py` 仍按 ADR-0065 前槽位读写 monitor `cg15 rc3` 与 cg4/cg5 现场位，导致 `arch-ptw-022/023` 在 QEMU 上**既有 TIMEOUT**（把 spec-010 B 的两处行为回退重编后同样 TIMEOUT，非本件引入）；阶段 B 必须把这些 carrier 迁到新布局并重跑，不能以“既有红”豁免。
+
 ## 审阅记录
 
 ### 第 1 轮 engineer 自审
