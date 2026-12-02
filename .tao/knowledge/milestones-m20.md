@@ -32,7 +32,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-chipyard-012 | 2026-12-03 05:41 | 2–4 h | canonical build-bootrom strip/window（ISS-480） |
 | m20-testcases-046 | 2026-12-02 22:22 | 2–3 天 | K0–K6 裁剪：删 S6/K2-K5 supv mask 例外，通用迁 kselftest |
 | m20-infra-022 | 2026-12-02 11:00 | 2–3 天 | 削减交叉引用与重复注释（阶段 A 门控+盘点） |
 | m20-testcases-027 | 2026-12-02 07:22 | 2–4 天 | tests/arch + tests/inst 迁移到 ADR-0065（阶段 A 先行） |
@@ -42,6 +41,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-chipyard-012 | 2026-12-03 06:11 | canonical build-bootrom strip/window（ISS-480） |
 | m20-chipyard-011 | 2026-12-03 05:40 | RTL CFXMEM cause_ip 取指地址（ISS-544） |
 | m20-spec-010 | 2026-12-03 03:59 | 保留口径统一；三引擎 cg8 rc2/cg15 rc3 ⇒ CFXREG |
 | m20-gem5-015 | 2026-12-03 03:58 | timing arch 修探针/BootROM 与 ADR-0065 D1 同步 |
