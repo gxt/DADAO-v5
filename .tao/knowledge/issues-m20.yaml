@@ -1749,6 +1749,19 @@
     未证明内核运行期隔离）。落点：入口保存用户 `ra0` 后把内核 `ra0` 置 0（或按任务分配 MemRAS），
     并加“用户设 MRPTR + 深内核调用”回归；与 RISCV 的 `tp` 隔离同理。'
 
+- id: ISS-m20-521
+  scope:
+  - linux
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】用户 `rd2/rd3` 跨异常/切换的逐位往返目前没有可达 FAIL 断言：m20-linux-013 复核反例
+    删掉 `entry.h` 的用户 `st.o rd2` 存帧后，`check_k5 --only G` 仍 31/31。当前只靠 `grep`
+    与人工审计；需在 m20-linux-014 的 K4/M46 相位里加“用户 sentinel → trap/切换 → 读回相等”
+    断言，并用去存帧注入证明红。来源：m20-linux-013 第 1 轮复核独立反例。'
+
 - id: ISS-m20-511
   scope:
   - infra
