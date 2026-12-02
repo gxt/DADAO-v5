@@ -19,7 +19,7 @@
   * 复位 `inner_cfx_code = 63`：`spec/Kaiwu §1`（复位向量 = `cfx_power` 的
     hypv 入口）＋ `DADAO-12 §5.2`（`trap` 进入时把**改写前**的
     `inner_cfx_code` 抄进目标 cfx 的 `cg5 rc1` 出口意图；原因字段在 `cg4`）
-    ⇒ 它的可观测形式就是 power→hmon 帧里的 `cg5 rc1`/`cg4 rc4`/`cg4 rc2`；
+    ⇒ 它的可观测形式就是 power→hmon 帧里的 `cg5 rc1`/`cg4 rc4`/`cg4 rc3`；
   * 运行模式编码（user/jail/supv/hypv = 0/1/2/3）：`spec/Kaiwu §7.1`；
   * `CFXTRAP = 1 << 0`、`CFXREG = 1 << 2`：`.tao/contracts/contract-see.md
     §6.1`（monitor 视角同步原因表）；
@@ -393,14 +393,14 @@ def slot_table(case_id):
         out = [
             # 移交帧（power -> hmon）：进入 body 时仍在 hmon/hypv，
             # `cfx_hmon cg4` 保留 power 段那次 `trap` 的现场（`§3.5`：rc4 =
-            # cause id、rc2 = cause ip），`cg5` 是出口意图（`§3.6`）。必须在
+            # cause id、rc3 = cause ip），`cg5` 是出口意图（`§3.6`）。必须在
             # 降模式**之前**读（降模式自身的 `trap cfx_hmon` 会重写该帧）。
             ("pre", "hmon_prev_cfx", ("reg", hmon, 5, 1, power)),
             ("pre", "hmon_prev_mode", ("reg", hmon, 5, 0,
                                       mode_codes()["hmon"])),
             ("pre", "hmon_cause_id", ("reg", hmon, 4, 4,
                                      causes["CFXTRAP"])),
-            ("pre", "hmon_cause_ip_in_rom", ("ip_in_rom", hmon, 4, 2, 1)),
+            ("pre", "hmon_cause_ip_in_rom", ("ip_in_rom", hmon, 4, 3, 1)),
         ]
         out.extend(_config_slots(power))
         out.extend(_space_slots(power))
@@ -621,17 +621,17 @@ def _fault_handler(hmon: int):
     """hmon 同步异常：记 cause_id 到故障槽，回到 `cause_ip + 4`。
 
     用 rd9（不是 rd5）：诊断探针的「读回值」槽也放在 rd5，处理程序不得改写它。
-    cause 在 `cg4`（§3.5：rc4 = cause_id、rc2 = cause_ip），`escape` 只认
+    cause 在 `cg4`（§3.5：rc4 = cause_id、rc3 = cause_ip），`escape` 只认
     `cg5 rc0`–`rc3` 出口意图（§3.6），且 `imms18` 必须为 0（非 0 ⇒ `ILLI`）——
-    跳过故障指令要把 `cg5 rc2` 写成 `cause_ip + 4` 再 `escape cfxHA`。
+    跳过故障指令要把 `cg5 rc3` 写成 `cause_ip + 4` 再 `escape cfxHA`。
     """
     seq = P.Seq()
     seq.e(P.cfx2rd(hmon, 4, 4, 9))      # cfx_hmon cg4 rc4 = excp_cause_id
     seq.e(*P.load_rb(7, FAULT_SLOT))
     seq.e(P.st_o(9, 7, 0))              # [FAULT_SLOT] = cause
-    seq.e(P.cfx2rd(hmon, 5, 2, 9))      # cg5 rc2 = 出口 ip（进入时 = cause_ip）
+    seq.e(P.cfx2rd(hmon, 5, 3, 9))      # cg5 rc3 = 出口 ip（进入时 = cause_ip）
     seq.e(P.add_si(9, 4))               # 跳过触发指令
-    seq.e(P.cfx2rc(hmon, 5, 2, 9))      # 出口意图 rc2 = cause_ip + 4
+    seq.e(P.cfx2rc(hmon, 5, 3, 9))      # 出口意图 rc3 = cause_ip + 4
     seq.e(P.escape(hmon, 0))            # escape cfxHA（imms18 SBZ）
     return seq.resolve()
 

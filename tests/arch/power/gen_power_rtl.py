@@ -53,6 +53,27 @@ POWER_ACTIONS = (
 )
 
 
+def _rtl_vast_layout() -> list:
+    """RTL（`WumingVastConfig`）的测试体固定地址覆盖（`ISS-m20-157`）。
+
+    `inst_test.inc` 从共享的 `machine-tiny.inc` 取 `TEST_BUF`/`TEST_EXITB`
+    （`RAM_BASE = 0xffffff_0000_0000`，Tiny 的 RAM 别名）；但 RTL 把测试体交付
+    在核内 SRAM（`0x0fff_0000_2000`，`addr[47:42] ≠ 0` 不经翻译），Vast 的
+    签名区/退出块因此必须落在 `HMON_BASE + 0x1000` / `+0x30`——与
+    `cache_rtl.S` / `cfx5_regs.S` 同一份布局（`m20-spec-003`）。不覆盖的话，
+    每次 `__REC` 都写到 `0xffffff_xxx`（cfx 内部空间）⇒ CFXMEM，固件 hmon
+    把 IP 弹回同一故障点 ⇒ 死循环到 host 超时（RTL 实测：140k cycle / 60 s
+    仍在 exception 循环，`sim.log` 无签名）。
+    """
+    return [
+        "\t@@ Vast RTL 固定地址（覆盖 inst_test.inc 的 Tiny 地址）：签名区在",
+        "\t@@ 核内 SRAM `HMON_BASE + 0x1000`、SYS_EXIT 参数块在 `+0x30`。",
+        "\t.set\tTEST_BUF,   HMON_BASE + 0x1000",
+        "\t.set\tTEST_EXITB, HMON_BASE + 0x0030",
+        "",
+    ]
+
+
 def load_carrier():
     spec = importlib.util.spec_from_file_location("_arch_power_vast_gen",
                                                   CARRIER)
@@ -80,6 +101,7 @@ def render(case_id: str) -> str:
         "",
         "\t.include \"tests/inst/macros/inst_test.inc\"",
         "",
+    ] + _rtl_vast_layout() + [
         "\t__TEST_BEGIN",
         "\tset.rb rb20, HMON_DATA_BASE\t@@ 测试链固件 hmon 的异常帧槽",
         "\tset.rb rb21, abort",
@@ -117,6 +139,7 @@ def render_diagnose() -> str:
         "",
         "\t.include \"tests/inst/macros/inst_test.inc\"",
         "",
+    ] + _rtl_vast_layout() + [
         "\t__TEST_BEGIN",
         "\tset.rb rb20, HMON_DATA_BASE",
         "\tset.rb rb21, abort",
@@ -164,6 +187,7 @@ def _probe_head(reason: str) -> list:
         "",
         "\t.include \"tests/inst/macros/inst_test.inc\"",
         "",
+    ] + _rtl_vast_layout() + [
         "\t__TEST_BEGIN",
         "\tset.rb rb20, HMON_DATA_BASE",
         "\tset.rb rb21, abort",
