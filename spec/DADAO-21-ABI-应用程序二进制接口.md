@@ -382,15 +382,14 @@ void make_big(struct Big* sret_ptr, int a)
 
 ### 3.5 进程初始上下文（Kaiwu-Vast Linux）
 
-Kaiwu-Vast 上，由内核/加载器在 exec 时建立的初始用户上下文（fork 子进程继承父帧）：
+Kaiwu-Vast 的用户地址空间顶为 `TASK_SIZE`；初始用户上下文（exec；fork 子进程继承父帧）按**地址从高到低**布局：
 
-- 记 `sp0` 为内核/加载器给出的初始栈指针（指向 `argc`；`sp0` 16 字节对齐）。
-- 用户 `SP = sp0 - 0x10000`（64 KiB）；栈从 `SP` 向下增长；`[sp0 - 0x10000, sp0)` 保留给 **MemRAS**。
-- `ra0`：`RACNT = 0`，`MRPTR = sp0 - 8`（8 字节对齐，MemRAS 栈顶槽），`ra0[63:54] = 0`。
-- `sp0 - 8` 处的 8 字节槽写 0（无效条目），使 `RACNT == 0` 的 `ret` 读该槽时按 `RASUF` 处理。
+- **MemRAS**：`[TASK_SIZE - 0x10000, TASK_SIZE)`（顶端 64 KiB）；`ra0`：`RACNT = 0`，`MRPTR = TASK_SIZE - 8`（8 字节对齐，MemRAS 栈顶槽），`ra0[63:54] = 0`；`TASK_SIZE - 8` 槽写 0（无效条目），使 `RACNT == 0` 的 `ret` 读该槽时按 `RASUF` 处理。
+- **初始栈数据**：`argc/argv/envp/auxv/字符串` 全部放在 MemRAS **之下**（最高地址不超过 `TASK_SIZE - 0x10000`）；`SP` 指向 `argc`，栈继续向下增长。**不需要复制**已有的初始向量。
+- **映射**：MemRAS 必须可读写（专用映射或由 stack VMA 覆盖）；顶端 64 KiB 与栈数据不重叠。
 - 内核异常入口把用户 `ra0` 保存到 `pt_regs.ra[0]`，内核上下文 `ra0 = 0`；`escape` 时恢复用户值。
-- **Tiny 默认不设 MemRAS**（`MRPTR=0`）；只有**专门测试 RAS** 的用例可以显式设 MemRAS。`tests/arch` 的既有“不设 MemRAS”口径不变。
-- qemu-user 与 gem5-se 的用户态执行器必须按同一约定设置初始 `SP`、MemRAS 区与 `ra0`。
+- **Tiny 默认不设 MemRAS**（`MRPTR=0`），只有**专门测试 RAS** 的用例可以显式设 MemRAS；`tests/arch` 维持不设。
+- qemu-user 与 gem5-se 的用户态执行器必须按同一约定：栈数据放在 `TASK_SIZE-0x10000` 以下，顶端 64 KiB 作 MemRAS，`ra0.MRPTR = TASK_SIZE-8`。
 
 ## 4. 系统调用规范
 
@@ -413,7 +412,7 @@ Kaiwu-Vast 上，由内核/加载器在 exec 时建立的初始用户上下文�
 ### 0.9.4-rc（未发布）
 
 - 与 AEE 同步版本号（互锁组一致）；本册正文不变。
-- 新增 §3.5「进程初始上下文（Kaiwu-Vast Linux）」：初始 `SP = sp0-0x10000`、`[sp0-0x10000, sp0)` 为 MemRAS、`ra0.MRPTR=sp0-8`/`RACNT=0`，供内核/模拟器统一实现（2026-12-02 用户裁定）。
+- 新增 §3.5「进程初始上下文（Kaiwu-Vast Linux）」：顶端 64 KiB `[TASK_SIZE-0x10000, TASK_SIZE)` 为 MemRAS、`ra0.MRPTR=TASK_SIZE-8`/`RACNT=0`，初始栈数据放在 MemRAS 之下；供内核/模拟器统一实现（2026-12-02 用户裁定）。
 
 ### 0.9.3（2026-10-26）
 

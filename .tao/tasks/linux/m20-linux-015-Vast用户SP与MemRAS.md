@@ -1,4 +1,4 @@
-# m20-linux-015: Vast 用户态 SP 下移 64 KiB 并设置 MemRAS/ra0
+# m20-linux-015: Vast 用户栈顶端 64 KiB MemRAS 与 ra0
 
 **模块**：linux
 **项目里程碑**：M20
@@ -17,21 +17,18 @@
 
 ## 设计
 
-1. **SP 由内核最终设定**：exec 路径在 `arch/dadao/kernel/setup.c:start_thread(regs, pc, sp)` 写 `regs->rb[1]`；`fork` 子进程继承父帧。Vast 上改为：
-   - `sp0 = sp`（内核/加载器给的初始栈指针，指向 `argc`，16 B 对齐）；
-   - `regs->ra[0] = (sp0 - 8)`（`RACNT=0`、`MRPTR=sp0-8`，8 B 对齐；MemRAS 栈顶槽），并把 `sp0-8` 的 8 字节槽写 0（无效条目，供 `RACNT==0` 的 `ret` 判 `RASUF`）；
-   - `regs->rb[1] = sp0 - 0x10000`（64 KiB）；
-   - 新增常量（如 `DADAO_USER_MEMRAS_SIZE 0x10000UL`），注释写清“`[sp0-64K, sp0)` 是 MemRAS 区，栈从 `sp0-64K` 向下长”。
-2. **映射**：确认 `setup_arg_pages`/ELF 的 stack VMA 覆盖 `[sp-64K, sp)`（当前 VMA 顶到 `STACK_TOP`，`sp <= STACK_TOP`，应已覆盖）；若 `sp` 低于 VMA 顶，需扩 VMA 或选择 `STACK_TOP` 为基准，**不得**让 MemRAS 落在未映射页。
-3. **入口/出口**：用户 `ra0` 已在 `pt_regs.ra[0]`，trap 保存/恢复；内核入口仍 `ra0=0`（013/046），互不冲突。
-4. **fork/exec**：fork 复制父 `pt_regs`（含 SP/ra0），exec 走 `start_thread` 重新设置；两者都符合“每个用户程序一套 MemRAS”。
-5. **Tiny**：不按此改（`tests/arch` 不设 MemRAS 的既有澄清继续有效）；若代码无机器类型分支，写清“Linux 端口只服务 Vast；Tiny 的 Linux 不在本件范围”。
+1. **SP/栈数据**：用户 VA 顶 `TASK_SIZE`；初始栈数据（argc/argv/envp/auxv/字符串）放在 `TASK_SIZE - 0x10000` **之下**（最高地址 ≤ `TASK_SIZE-0x10000`），`SP` 指向 `argc`；`setup_arg_pages`/`STACK_TOP` 需保证不把数据放进顶端 64 KiB。**不复制**初始向量。
+2. **MemRAS**：`[TASK_SIZE-0x10000, TASK_SIZE)`，可读写；由专用 VMA 映射或由 stack VMA 覆盖（顶端 64 KiB 必须 mapped 且不与栈数据重叠）。
+3. **ra0**：`start_thread` 设 `regs->ra[0] = TASK_SIZE - 8`（`RACNT=0`、`MRPTR=TASK_SIZE-8`、`[63:54]=0`）；`TASK_SIZE-8` 槽写 0（无效条目，供 `RACNT==0` 的 `ret` 判 `RASUF`）；`regs->rb[1]` 保持传入的 `sp`（argc）。
+4. **fork/exec**：fork 继承父帧；exec 由 `start_thread` 重设；入口保存用户 `ra0`、清内核 `ra0`、出口恢复（013/046 已有）。
+5. **Tiny**：不按此改（`tests/arch` 不设 MemRAS 的既有口径不变）；Linux 端口只服务 Vast。
+6. **模拟器**：qemu-008/gem5-014 按同一布局改（栈数据在 `TASK_SIZE-64K` 以下，顶端 64K MemRAS，`MRPTR=TASK_SIZE-8`），不复制向量。
 
 ## 验收
 
-- `start_thread` 设置后：新 exec 的用户 `SP = 原 sp - 0x10000`、`ra0.MRPTR = 原 sp - 8`（`RACNT=0`，槽 0）；`/proc/<pid>/stat`/`ptrace` 或探针可读到 frame 的 SP/ra0；
-- **深度 >63 的用户调用链不触发 RASOF**，且 MemRAS 条目写入 `[sp0-64K, sp0)`，不覆盖 argv/env/stack 数据；深度回到 ≤63 时 RegRAS/MemRAS 弹栈正确；
-- 注入：把 `ra0` 设 0（不启用 MemRAS）⇒ 深度 >63 用例 RASOF；把 SP 减 64K 去掉 ⇒ MemRAS 区与栈冲突/用例红；`cp`+md5 还原 ⇒ 绿；
+- `start_thread` 设置后：新 exec 的用户 `SP` 指向 argc（数据 ≤ `TASK_SIZE-0x10000`）、`ra0.MRPTR = TASK_SIZE-8`（`RACNT=0`，槽 0）；`/proc/<pid>/stat`/`ptrace` 或探针可读到 frame 的 SP/ra0；
+- **深度 >63 的用户调用链不触发 RASOF**，且 MemRAS 条目写入 `[TASK_SIZE-64K, TASK_SIZE)`，不覆盖 argv/env/stack 数据；深度回到 ≤63 时 RegRAS/MemRAS 弹栈正确；
+- 注入：把 `ra0` 设 0（不启用 MemRAS）⇒ 深度 >63 用例 RASOF；把初始栈顶放回 `TASK_SIZE`（与顶端 64K MemRAS 重叠）⇒ 用例红；`cp`+md5 还原 ⇒ 绿；
 - K0/K2/K5/K6、`check-linux-ra0`（若存在）、`check-linux-switch-last`、`check-modules`（本轮）不回归；
 - 证据 `run.sh`；不改 spec/契约/引擎/RTL；若需改 `spec/Kaiwu` 的 MemRAS 区描述，先停「待裁定」。
 

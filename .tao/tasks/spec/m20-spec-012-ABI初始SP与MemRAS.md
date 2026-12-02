@@ -13,7 +13,7 @@
 
 > 落 ABI 文档；此外，qemu-user 和 gem5-se 应该提供相应的支持。
 
-`discussing.md` N49（2026-12-02）：Vast 用户 SP 由内核设置；`sp0` 为初始栈指针（指向 `argc`），`SP = sp0 - 0x10000`，`[sp0-0x10000, sp0)` 给 MemRAS；`ra0`：`RACNT=0`、`MRPTR=sp0-8`、`[63:54]=0`，`sp0-8` 槽写 0（无效条目）；Tiny/`tests/arch` 不适用。
+`discussing.md` N49（2026-12-02）：Vast 用户 VA 顶 `TASK_SIZE`；顶端 64 KiB `[TASK_SIZE-0x10000, TASK_SIZE)` 给 MemRAS；`ra0`：`RACNT=0`、`MRPTR=TASK_SIZE-8`、`[63:54]=0`，`TASK_SIZE-8` 槽写 0（无效条目）；初始栈数据放在 MemRAS 之下，`SP` 指向 argc；**不复制**初始向量；Tiny 默认不设（仅 RAS 专项例外）。
 
 ## 落点
 
@@ -25,7 +25,7 @@
 ## 验收
 
 - `check-spec-numbering`、`check-spec-drift`、`check-spec-changelog`、`check-manifests-guard`、`check-contract-spec-facts` 全 rc=0；
-- `§3.5`/`§2.4` 的数字（64 KiB、`sp0-8`、`RACNT=0`、无效条目）逐字一致；
+- `§3.5`/`§2.4` 的数字（`TASK_SIZE`、64 KiB、`TASK_SIZE-8`、`RACNT=0`、无效条目）逐字一致；
 - 不改其它 spec/契约；版本保持 0.9.4-rc/0.9.2；
 - 证据：门控输出；复核由独立 reviewer 做。
 
