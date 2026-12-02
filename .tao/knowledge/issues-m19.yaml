@@ -115,3 +115,12 @@
   closed_in: null
   resolved_by: null
   title: 【P2】周期契约与 RTL 暂不一致：`m19-chipyard-005` 已把 `div/rem` 从 1 拍改成 **9/17/33/65 拍**（按 8/16/32/64 位），但 `docs/core-wuming-cycle-model.md` 与 `contracts/wuming-cycles.yaml` 仍记 1 拍，gem5 的周期模型也未同步。原因：`m19-chipyard-007`（FP FMA/整数乘流水）会再次改周期，计划一次批量更新；期间以 RTL 实测为准。处置：007 定稿后由主会话统一改文档→重生成契约→重导出 gem5 表，并跑 `check-wuming-cycles`。
+- id: ISS-547
+  scope:
+  - chipyard
+  - testcases
+  milestone: M19
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】`m19-chipyard-017` 把异常判定拆成两段（ILLI/UNDI 与 cfx 地址/权限在 `sDec`，RAS/MALIGN/CFXESC/TLB 在 `sExec`），但 45 张 oracle 图不含 `tests/inst/11-cfx/*` 与 ILLI/UNDI，该语义改动只有源码核对 + `static` 断言覆盖、无功能回归。处置：补 `tests/inst` 异常类用例（非法指令、未定义指令、cfx 越权/地址异常各一条）进代表集，并在后续时序任务中作为固定回归。
