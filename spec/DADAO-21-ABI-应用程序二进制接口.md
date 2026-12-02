@@ -382,15 +382,14 @@ void make_big(struct Big* sret_ptr, int a)
 
 ### 3.5 进程初始上下文（Kaiwu-Vast Linux）
 
-Kaiwu-Vast 的用户地址空间顶为 `TASK_SIZE`；初始用户上下文（exec；fork 子进程继承父帧）按**地址从高到低**布局：
+Kaiwu-Vast 的用户地址空间顶为 `TASK_SIZE`；记 `sp_top` 为内核/加载器给出的**初始栈顶**（`randomize_stack_top(STACK_TOP)` 的结果，含栈随机化；ASLR 关闭时 `sp_top = TASK_SIZE`）。初始用户上下文（exec；fork 子进程继承父帧）按**地址从高到低**布局：
 
-- **MemRAS**：`[TASK_SIZE - 0x10000, TASK_SIZE)`（顶端 64 KiB）；`ra0`：`RACNT = 0`，`MRPTR = TASK_SIZE - 8`（8 字节对齐，MemRAS 栈顶槽），`ra0[63:54] = 0`；`TASK_SIZE - 8` 槽写 0（无效条目），使 `RACNT == 0` 的 `ret` 读该槽时按 `RASUF` 处理。
-- **初始栈数据**：`argc/argv/envp/auxv/字符串` 全部放在 MemRAS **之下**（最高地址不超过 `TASK_SIZE - 0x10000`）；`SP` 指向 `argc`，栈继续向下增长。**不需要复制**已有的初始向量。
+- **MemRAS**：`[sp_top - 0x10000, sp_top)`（栈顶下方 64 KiB，**随 `sp_top` 随机化**，不是固定在 `TASK_SIZE`）；`ra0`：`RACNT = 0`，`MRPTR = sp_top - 8`（8 字节对齐，MemRAS 栈顶槽），`ra0[63:54] = 0`；`sp_top - 8` 槽写 0（无效条目），使 `RACNT == 0` 的 `ret` 读该槽时按 `RASUF` 处理。
+- **初始栈数据**：`argc/argv/envp/auxv/字符串` 全部放在 MemRAS **之下**（最高地址不超过 `sp_top - 0x10000`）；`SP` 指向 `argc`，栈继续向下增长。**不需要复制**已有的初始向量。
 - **映射**：MemRAS 必须可读写（专用映射或由 stack VMA 覆盖）；顶端 64 KiB 与栈数据不重叠。
-- 该布局与用户态 **stack protector** 无关：无论 `-fstack-protector*` 是否启用，顶端 64 KiB 始终保留给 MemRAS，栈数据（含 canary/相关 TLS）都在 MemRAS 之下。
 - 内核异常入口把用户 `ra0` 保存到 `pt_regs.ra[0]`，内核上下文 `ra0 = 0`；`escape` 时恢复用户值。
 - **Tiny 默认不设 MemRAS**（`MRPTR=0`），只有**专门测试 RAS** 的用例可以显式设 MemRAS；`tests/arch` 维持不设。
-- qemu-user 与 gem5-se 的用户态执行器必须按同一约定：栈数据放在 `TASK_SIZE-0x10000` 以下，顶端 64 KiB 作 MemRAS，`ra0.MRPTR = TASK_SIZE-8`。
+- qemu-user 与 gem5-se 的用户态执行器必须按同一约定：以各自的初始栈顶为 `sp_top`，栈数据放在 `sp_top-0x10000` 以下，顶端 64 KiB 作 MemRAS，`ra0.MRPTR = sp_top-8`；栈随机化开启时 MemRAS 同步移动。
 
 ## 4. 系统调用规范
 
@@ -413,7 +412,7 @@ Kaiwu-Vast 的用户地址空间顶为 `TASK_SIZE`；初始用户上下文（exe
 ### 0.9.4-rc（未发布）
 
 - 与 AEE 同步版本号（互锁组一致）；本册正文不变。
-- 新增 §3.5「进程初始上下文（Kaiwu-Vast Linux）」：顶端 64 KiB `[TASK_SIZE-0x10000, TASK_SIZE)` 为 MemRAS、`ra0.MRPTR=TASK_SIZE-8`/`RACNT=0`，初始栈数据放在 MemRAS 之下；供内核/模拟器统一实现（2026-12-02 用户裁定）。
+- 新增 §3.5「进程初始上下文（Kaiwu-Vast Linux）」：以初始栈顶 `sp_top` 为基准，`[sp_top-0x10000, sp_top)` 为 MemRAS、`ra0.MRPTR=sp_top-8`/`RACNT=0`，初始栈数据放在 MemRAS 之下；`sp_top` 随栈随机化移动；供内核/模拟器统一实现（2026-12-02 用户裁定）。
 
 ### 0.9.3（2026-10-26）
 
