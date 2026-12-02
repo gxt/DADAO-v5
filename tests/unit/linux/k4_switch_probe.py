@@ -85,6 +85,8 @@ CONTRACT_ABI = _REPO / ".tao" / "contracts" / "contract-abi.md"
 #: (`make check-config-pins`, ISS-470; an int pinned ``"n"`` is "left unset"
 #: because its `depends on` is not met).
 CONFIG_PINS = {
+    # Production symbol (arch/dadao/Kconfig), not a milestone boundary: pin it
+    # off so a shared build tree cannot hand this image the K6 shell.
     "CONFIG_DADAO_K6_SHELL": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_EARLY_STOP": "n",
@@ -702,6 +704,123 @@ def judge_s2_only(rep: Report, text: str, rc: int) -> None:
     rep.check("S2", "内核无自报 FAIL 行", [], fail_lines)
 
 
+# ---------------------------------------------------------------------------
+# m20-linux-014: the RA0 end phase (user MRPTR / rd2-rd3 / RASOF)
+# ---------------------------------------------------------------------------
+
+RA0_LINE = re.compile(
+    r"^K4 ra0: live_ra0=(\S+) depth=(\d+) ret=(\d+) rd2=(\S+) rd3=(\S+) "
+    r"pattern_bad=(\d+)$", re.MULTILINE)
+RA0_RASOF = re.compile(
+    r"^dadao: unrecoverable supv exception cause=RASOF\(0x400\) "
+    r"ip=(0x[0-9a-f]+) ", re.MULTILINE)
+RA0_DIE = re.compile(r"^dadao: die mode=2 code=0x([0-9a-f]+)$", re.MULTILINE)
+RA0_CHECKS = ("ra0-live-cleared", "ra0-user-rd2", "ra0-user-rd3",
+              "ra0-deep-ret", "ra0-pattern", "ra0-reported", "ra0-phase-ok")
+RA0_RD2 = "0x6d6d000000000002"
+RA0_RD3 = "0x6e6e000000000003"
+
+RA0_INJECTIONS = {
+    # ① the umon capture keeps the user's ra0: the inherited RACNT (62) makes
+    # the kernel spill RAS entries into the user page, so the *pattern* is the
+    # red check (the live value is red too, but the gate names the damage).
+    "no-ra0-clear": (
+        "arch/dadao/include/asm/entry.h",
+        "\trd2ra\tra0, rd0, 1\t\t\t/* kernel RAS empty: RACNT=MRPTR=0 */\n",
+        "\t/* injected: kernel ra0 is not cleared */\n",
+        "ra0-pattern"),
+    # ② the entry does not store the user's rd2 into the frame.
+    "no-rd2-save": (
+        "arch/dadao/include/asm/entry.h",
+        "\tst.o\trd2, [rb3, PT_RD_BASE + 2 * 8]\t/* user rd2/rd3, not staged */\n",
+        "",
+        "ra0-user-rd2"),
+}
+
+
+def judge_ra0(rep: Report, text: str, rc: int) -> None:
+    """The RA0 end phase: A/A2 pass, S1-S7 still pass, then B dies as RASOF."""
+    line = RA0_LINE.search(text)
+    rep.check("RA0", "RA0 摘要行存在", True, line is not None)
+    if line:
+        live, depth, ret, rd2, rd3, bad = line.groups()
+        rep.check("RA0", "入口 live ra0 == 0", "0x0", live)
+        rep.check("RA0", "深调用返回值 == 深度", depth, ret)
+        rep.check("RA0", "深调用足够深（>= 40）", True, int(depth) >= 40)
+        rep.check("RA0", "用户 rd2 往返", RA0_RD2, rd2)
+        rep.check("RA0", "用户 rd3 往返", RA0_RD3, rd3)
+        rep.check("RA0", "数据页 pattern 逐字未变", "0", bad)
+
+    rows = {name: row for name, row in check_lines(text)}
+    for name in RA0_CHECKS:
+        rep.check("RA0", f"{name} ok", "ok",
+                  rows.get(name, {}).get("verdict", "missing"))
+
+    rep.check("RA0", "内核无自报 FAIL 行", [],
+              [ln.strip() for ln in text.splitlines()
+               if ln.startswith("K4 switch FAIL")
+               or (ln.startswith("K4 check ") and ln.rstrip().endswith("FAIL"))])
+
+    # The new phase must not have displaced S1-S7: sample their strongest rows.
+    rep.check("RA0", "S2 双任务行仍在", True, "K4 switch s2: c0=" in text)
+    rep.check("RA0", "S6 tick 仍 ok", "ok",
+              rows.get("s6-ticks", {}).get("verdict", "missing"))
+    rep.check("RA0", "S7 init 仍跑到 exit_group", True,
+              "K4 switch done: initramfs /init ran" in text)
+
+    rasof = RA0_RASOF.search(text)
+    rep.check("RA0", "B 深递归进 cfx_smon：RASOF(cause 0x400)", True,
+              rasof is not None)
+    rep.check("RA0", "B cause_ip 非 0", True,
+              bool(rasof and int(rasof.group(1), 16) != 0))
+    die = RA0_DIE.search(text)
+    rep.check("RA0", "B prev_mode=2 + 退出码 0xea", "0xea",
+              f"0x{die.group(1)}" if die else "missing")
+    rep.check("RA0", "B 没有静默返回", False,
+              "K4 ra0: overflow returned" in text)
+    rep.check("RA0", "guest rc == 0xea", 0xEA, rc)
+
+
+def run_ra0_injection(rep: Report, name: str, rom: str) -> None:
+    """inject -> rebuild -> the targeted RA0 check red -> cp/md5 restore -> green."""
+    rel, needle, repl, check = RA0_INJECTIONS[name]
+    path = SOURCE / rel
+    original = path.read_bytes()
+    before = md5(path)
+    text = original.decode()
+    if text.count(needle) != 1:
+        rep.check(f"INJECT {name}", "注入点唯一", 1, text.count(needle))
+        return
+    path.write_text(text.replace(needle, repl, 1), encoding="utf-8")
+    if md5(path) == before:
+        rep.check(f"INJECT {name}", "注入非空操作", False, True)
+        path.write_bytes(original)
+        return
+    try:
+        rc, snap = build_image(f"ra0-injected:{name}")
+        if snap is None:
+            rep.check(f"INJECT {name}", "注入后镜像可构建", 0, rc)
+            return
+        rc, out = boot(f"ra0-inject-{name}", rom)
+        red = Report()
+        judge_ra0(red, out, rc)
+        # `judge_ra0` records "<what> ok"/"<what> == ..." names, so match the
+        # row prefix rather than a whole list element (a bare membership test
+        # never matched and made every injection look unproven).
+        rep.check(f"INJECT {name}", f"{check} 变红", True,
+                  any(f"RA0: {check}" in line for line in red.failed))
+    finally:
+        path.write_bytes(original)
+        rep.check(f"INJECT {name}", "还原（cp + md5）", before, md5(path))
+        rc, snap = build_image(f"ra0-restored:{name}")
+        rep.check(f"INJECT {name}", "还原后可构建", 0, rc)
+        if snap is not None:
+            rc, out = boot(f"ra0-restored-{name}", rom)
+            green = Report()
+            judge_ra0(green, out, rc)
+            rep.check(f"INJECT {name}", "还原后 RA0 回绿", [], green.failed)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="M14 K4 context-switch probe")
     parser.add_argument("--selfcheck", action="store_true",
@@ -710,8 +829,9 @@ def main() -> int:
                         help=f"one of: {', '.join(sorted(INJECTIONS))}")
     parser.add_argument("--no-inject", action="store_true",
                         help="only the cases (no injection rounds)")
-    parser.add_argument("--case", choices=("S2",),
-                        help="only judge this case (check-linux-switch-last)")
+    parser.add_argument("--case", choices=("S2", "RA0"),
+                        help="only judge this case (check-linux-switch-last / "
+                             "check-linux-ra0)")
     args = parser.parse_args()
 
     if args.selfcheck:
@@ -719,7 +839,7 @@ def main() -> int:
 
     rep = Report()
     rc, snap = build_image()
-    if args.case != "S2":
+    if args.case not in ("S2", "RA0"):
         static_recon(rep, snap)
     if snap is None:
         print("k4_switch_probe: no image; judging stops here", file=sys.stderr)
@@ -728,10 +848,19 @@ def main() -> int:
     rc, out = boot("switch", rom)
     if args.case == "S2":
         judge_s2_only(rep, out, rc)
+    elif args.case == "RA0":
+        judge_ra0(rep, out, rc)
+        if not args.no_inject:
+            names = args.inject or sorted(RA0_INJECTIONS)
+            for name in names:
+                if name not in RA0_INJECTIONS:
+                    raise SystemExit(
+                        f"k4_switch_probe: unknown RA0 injection {name!r}")
+                run_ra0_injection(rep, name, rom)
     else:
         judge(rep, out, rc)
 
-    if args.case != "S2" and not args.no_inject:
+    if args.case not in ("S2", "RA0") and not args.no_inject:
         names = args.inject or sorted(INJECTIONS)
         for name in names:
             if name not in INJECTIONS:

@@ -79,7 +79,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         linux-defconfig linux-vmlinux linux-initramfs \
         check-linux-toolchain check-linux-boot-contract check-config-pins \
         check-linux-k0 check-linux-k1 \
-        check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last \
+        check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 \
         check-picolibc-tests check-picolibc-tests-full \
         check-modules check-full check-components check-knowledge-refs check-comment-refs \
         check-inst-asm inst-signature-data check-tests-index check-inst-macro-scope check-arch check-arch-smoke check-arch-self-test \
@@ -192,7 +192,7 @@ GATE_LOCKED_TARGETS = install-host install-cfx-aliases clean-work \
                       build-builtins build-bootrom build-picolibc build-musl build-musl-shared \
                       build-busybox \
                       linux-defconfig linux-vmlinux linux-initramfs \
-                      check-linux-k0 check-linux-k1 check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last \
+                      check-linux-k0 check-linux-k1 check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 \
                       test-codegen test-elf test-m6 test-picolibc-smoke \
                       check-lit check-lit-full \
                       check-inst-asm check-idl check-arch check-arch-smoke \
@@ -1221,6 +1221,11 @@ _locked-check-linux-k6:
 
 _locked-check-linux-switch-last:
 	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/k4_switch_probe.py --case S2 --no-inject
+
+# L2 (not L1): m20-linux-014's RA0 end phase in the same switch image.  The
+# probe expects the test-only depth-64 overflow to end the boot as RASOF.
+_locked-check-linux-ra0:
+	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/k4_switch_probe.py --case RA0 --no-inject
 
 check-linux-toolchain:
 	@$(PYTHON) tests/unit/linux/check_toolchain.py

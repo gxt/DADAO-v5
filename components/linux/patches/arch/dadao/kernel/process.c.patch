@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/process.c b/arch/dadao/kernel/process.c
 new file mode 100644
-index 000000000..8ea0ca087
+index 000000000..30551a6e7
 --- /dev/null
 +++ b/arch/dadao/kernel/process.c
-@@ -0,0 +1,853 @@
+@@ -0,0 +1,873 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO process model (K4, m14-linux-016).
@@ -161,6 +161,9 @@ index 000000000..8ea0ca087
 +/* The context-switch probe's S5 hook (kernel/k4_switch_selftest.c). */
 +int dadao_k4_s5_syscall(struct pt_regs *regs, unsigned long nr,
 +			unsigned long *policy);
++/* The same probe's RA0 end phase (m20-linux-014): two probe-only umon traps. */
++int dadao_k4_ra0_trap(struct pt_regs *regs, unsigned long immu18,
++		      unsigned long *policy);
 +
 +/* The entry/exit probe's trap hook (kernel/m45_entry_selftest.c, m14-linux-045):
 + * counts the loop's syscalls and pokes the scheduler; never claims a trap. */
@@ -699,6 +702,23 @@ index 000000000..8ea0ca087
 +	 * value.
 +	 */
 +	immu18 = info & DADAO_IMMU18_MASK;
++
++#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST
++	{
++		unsigned long policy;
++
++		/*
++		 * The RA0 end phase (m20-linux-014) claims only its own two
++		 * probe-only umon immediates; every other trap continues to the
++		 * normal syscall path.
++		 */
++		if (dadao_k4_ra0_trap(regs, immu18, &policy)) {
++			dadao_umon_busy = 0;
++			dadao_in_frame = 0;
++			return policy;
++		}
++	}
++#endif
 +
 +#if defined(CONFIG_DADAO_K5_SYSCALL_SELFTEST)
 +	{

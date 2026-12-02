@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/k4_switch_asm.S b/arch/dadao/kernel/k4_switch_asm.S
 new file mode 100644
-index 000000000..23e22296a
+index 000000000..795c6288b
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_switch_asm.S
-@@ -0,0 +1,315 @@
+@@ -0,0 +1,356 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * K4 context-switch probe: register half (CONFIG_DADAO_K4_SWITCH_SELFTEST).
@@ -151,6 +151,47 @@ index 000000000..23e22296a
 +	.globl	dadao_k4_ras_racnt
 +dadao_k4_ras_racnt:
 +	ra2rd	rd8, ra0, 1			/* return value: ra0 */
++	ret	rd0, 0
++
++	.p2align 2
++/*
++ * unsigned long dadao_k4_ra0_deep(unsigned long depth)   (m20-linux-014)
++ *
++ * A *test-only* deep call for the RA0 phase: `depth` nested real `call`s
++ * (plus the caller's own call) so the RAS depth grows by exactly depth+1.
++ * Written in assembly because the compiler is free to fold an equivalent C
++ * recursion into a loop or a tail call, which would push nothing.
++ *
++ * Two mutually recursive entry points, not one self-call: SimRISC-00 §2.4.1
++ * C2 folds a push whose return address equals the current top (a recursion
++ * count on that entry).  A single call site would therefore only ever use two
++ * RAS entries no matter how deep (measured: 64-deep self-call returned
++ * normally, "overflow returned").  A -> B -> A ... alternates two distinct
++ * return addresses, so neither push ever matches the top.
++ *
++ * Caller-saved registers only: rd16 is the argument per contract-abi §4.1 and
++ * rd8 the return per §4.4; rb20 is scratch.
++ */
++	.globl	dadao_k4_ra0_deep
++dadao_k4_ra0_deep:
++	br.z	{rd16}?, [rb0, .Lra0_deep_a_zero]
++	add.si	rd16, -1
++	set.rb	rb20, .Lra0_deep_b
++	call	[rb20, rd0, 0]
++	add.si	rd8, 1
++	ret	rd0, 0
++.Lra0_deep_a_zero:
++	set.rd	rd8, 0
++	ret	rd0, 0
++.Lra0_deep_b:
++	br.z	{rd16}?, [rb0, .Lra0_deep_b_zero]
++	add.si	rd16, -1
++	set.rb	rb20, dadao_k4_ra0_deep
++	call	[rb20, rd0, 0]
++	add.si	rd8, 1
++	ret	rd0, 0
++.Lra0_deep_b_zero:
++	set.rd	rd8, 0
 +	ret	rd0, 0
 +
 +	.p2align 2

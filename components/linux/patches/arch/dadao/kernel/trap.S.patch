@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/trap.S b/arch/dadao/kernel/trap.S
 new file mode 100644
-index 000000000..4b10b6723
+index 000000000..fecf2433c
 --- /dev/null
 +++ b/arch/dadao/kernel/trap.S
-@@ -0,0 +1,1917 @@
+@@ -0,0 +1,1971 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO supv synchronous-exception vector (K2).
@@ -396,6 +396,18 @@ index 000000000..4b10b6723
 +dadao_umon_excp:
 +	/* 1.-3. Capture the user's register file (asm/entry.h, cfx_umon's scratch). */
 +	DADAO_GPR_SAVE cfx_umon, dadao_umon_save
++#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST
++	/*
++	 * m20-linux-014 RA0 phase: the capture just cleared the kernel's ra0
++	 * (`rd2ra ra0, rd0, 1`).  Record that value before any C code runs, so
++	 * the probe can prove the user's MRPTR never became the kernel's.  It is
++	 * exactly 0 on a correct entry; removing the clear leaves the user's
++	 * MRPTR here.  Test-only: production images do not compile this.
++	 */
++	set.rb	rb4, dadao_k4_ra0_live
++	ra2rd	rd20, ra0, 1
++	st.o	rd20, [rb4, 0]
++#endif
 +	set.rb	rb4, dadao_supv_saved_mask
 +	cfx2rd	cfx_smon, cg15, rc2, rd20
 +	st.o	rd20, [rb4, 0]
@@ -1899,6 +1911,36 @@ index 000000000..4b10b6723
 +	trap	cfx_umon, 1
 +dadao_k4_user_park:
 +	jump	[rb0, 0]
++
++#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST
++	/*
++	 * ---- m20-linux-014 RA0 phase --------------------------------------
++	 *
++	 * Entered at `dadao_k4_ra0_stub` (the C phase copies the whole block
++	 * and computes the offset).  `rb10` is the user VA the hardware must
++	 * spill RAS entries to (the data page's end); the user sets
++	 * `RACNT = 62` and `MRPTR = rb10` in one `rd2ra`, then traps.  The
++	 * 62 is what makes the pattern assertion attackable: the kernel entry
++	 * clears ra0 (`rd2ra ra0, rd0, 1`) and starts from an empty RAS, but
++	 * an entry that fails to clear inherits the user's depth and overflows
++	 * into the page within a couple of calls.  The first trap runs the
++	 * deep kernel call and records the live kernel ra0; the second reports
++	 * the user rd2/rd3 round trip and the unchanged pattern.  Both use
++	 * probe-only umon immediates (0x4a00/0x4a01).  Test-only: production
++	 * images do not compile this.
++	 */
++	.p2align 2
++	.globl	dadao_k4_ra0_stub
++dadao_k4_ra0_stub:
++	rb2rd	rd4, rb10, 1			/* rd4 = MRPTR = data page end */
++	set.rd	rd5, 0x3e000000000000		/* RACNT = 62 (bits [53:48]) */
++	or.o	rd4, rd4, rd5
++	rd2ra	ra0, rd4, 1			/* user RAS: depth 62, MemRAS on */
++	trap	cfx_umon, 0x4a00		/* A: deep supv call + live ra0 */
++	trap	cfx_umon, 0x4a01		/* A2: report rd2/rd3 + pattern */
++dadao_k4_ra0_park:
++	jump	[rb0, 0]
++#endif /* CONFIG_DADAO_K4_SWITCH_SELFTEST */
 +dadao_k4_user_stub_end:
 +
 +	.section .bss,"aw",%nobits
@@ -1921,3 +1963,15 @@ index 000000000..4b10b6723
 +	.globl	dadao_umon_save
 +dadao_umon_save:
 +	.zero	PT_REGS_SIZE
++
++#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST
++	/*
++	 * m20-linux-014: the live kernel ra0 read immediately after the umon
++	 * capture cleared it (kernel/trap.S `dadao_umon_excp`).  Zero on a
++	 * correct entry; the RA0 probe reads it from C.
++	 */
++	.p2align 3
++	.globl	dadao_k4_ra0_live
++dadao_k4_ra0_live:
++	.zero	8
++#endif

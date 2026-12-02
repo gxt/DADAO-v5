@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/k4_switch_selftest.c b/arch/dadao/kernel/k4_switch_selftest.c
 new file mode 100644
-index 000000000..3a9bb7f2a
+index 000000000..d3d885300
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_switch_selftest.c
-@@ -0,0 +1,1034 @@
+@@ -0,0 +1,1288 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * K4 context-switch self-test (CONFIG_DADAO_K4_SWITCH_SELFTEST, m14-linux-017).
@@ -85,6 +85,7 @@ index 000000000..3a9bb7f2a
 +#define K4S_FAIL_S6		0x44	/* no tick / no jiffies advance */
 +#define K4S_FAIL_INIT		0x45	/* the init run failed in user mode */
 +#define K4S_FAIL_HOOK		0x46	/* a probe syscall hook was misused */
++#define K4S_FAIL_RA0		0x48	/* user MRPTR leaked / rd2-rd3 / pattern */
 +
 +/* The second address space's own page: user space, unused by the probes. */
 +#define K4S_S3_VA		(1UL << 38)
@@ -126,6 +127,18 @@ index 000000000..3a9bb7f2a
 +	if (expected != actual)
 +		k4s_fail(code, what, actual);
 +}
++
++/*
++ * m20-linux-014 RA0 phase state: shared between the user traps (defined with
++ * the phase below) and the exit_group path that triggers B last.
++ */
++static struct mm_struct *k4s_ra0_mm;
++static struct page *k4s_ra0_page;
++static struct completion k4s_ra0_reported;
++static struct completion k4s_ra0_park;
++static unsigned long k4s_ra0_live, k4s_ra0_depth, k4s_ra0_ret;
++static int k4s_ra0_ok;
++unsigned long dadao_k4_ra0_deep(unsigned long depth);
 +
 +/* -------------------------------------------------------------------------
 + * S1 / S4: the register half of the switch
@@ -634,7 +647,21 @@ index 000000000..3a9bb7f2a
 +				   regs->rd[16], K4S_INIT_BANNER);
 +		dadao_early_printf("K4 switch done: initramfs /init ran under "
 +				   "kernel_init, exit=%lu\n", regs->rd[16]);
-+		dadao_early_exit(0);
++		/*
++		 * m20-linux-014 B: the last phase, after S1-S7 have all run and
++		 * printed.  A test-only recursion with `MRPTR` still zero in the
++		 * kernel overflows the 63-entry RegRAS and must enter cfx_smon
++		 * as RASOF (prev_mode=2) with cause_ip, not return silently.
++		 * The diagnostic is the existing dadao_die() dump.  If the
++		 * recursion ever returns, the image reports that as a failure
++		 * instead of pretending the overflow happened.
++		 */
++		k4s_expect("ra0-before-overflow", 1,
++			   (unsigned long)k4s_ra0_ok, K4S_FAIL_RA0);
++		dadao_early_printf("K4 ra0: overflow begin depth=64\n");
++		dadao_k4_ra0_deep(64);
++		dadao_early_printf("K4 ra0: overflow returned (BUG)\n");
++		dadao_early_exit(K4S_FAIL_RA0);
 +		break;
 +
 +	default:
@@ -657,9 +684,34 @@ index 000000000..3a9bb7f2a
 +#define K4S_S5_RD32		0x5b5b000000000000UL
 +#define K4S_S5_RB32		0x5c5c000000000000UL
 +
++/*
++ * m20-linux-014 RA0 phase: a user task with its own mm, data page and stack.
++ * The page is filled with a pattern before entry; the user sets `RACNT = 62`
++ * and `MRPTR` to the page's end, then the deep kernel call must leave the page
++ * byte-identical.  Kept after S5 so S1-S7 keep their order and semantics.
++ *
++ * The pre-set depth is the point of the assertion: a correct entry clears the
++ * user's ra0 and the kernel's own RAS starts empty, while an entry that leaks
++ * the user's MRPTR also inherits depth 62 and spills into the page on the
++ * first couple of calls (SimRISC-00 §2.4 C3b).  MRPTR is the *end* of the
++ * buffer because the hardware writes at MRPTR - 8 and downwards.
++ */
++#define K4S_RA0_CODE_VA		(K4S_S3_VA + 80 * PAGE_SIZE)
++#define K4S_RA0_DATA_VA		(K4S_S3_VA + 81 * PAGE_SIZE)
++#define K4S_RA0_STACK_VA	(K4S_S3_VA + 82 * PAGE_SIZE)
++#define K4S_RA0_MRPTR		(K4S_RA0_DATA_VA + PAGE_SIZE)
++#define K4S_RA0_RD2		0x6d6d000000000002UL
++#define K4S_RA0_RD3		0x6e6e000000000003UL
++#define K4S_RA0_PATTERN		0x7a7a000000000000UL
++#define K4S_RA0_TRAP		0x4a00UL
++#define K4S_RA0_REPORT		0x4a01UL
++
 +/* The probe user stub (kernel/trap.S, `.rodata`). */
 +extern const char dadao_k4_user_stub[];
 +extern const char dadao_k4_user_stub_end[];
++extern const char dadao_k4_ra0_stub[];
++/* The live kernel ra0 recorded by the umon entry (kernel/trap.S). */
++extern unsigned long dadao_k4_ra0_live;
 +
 +static struct mm_struct *k4s_s5_mm[2];
 +static int k4s_s5_pid[2];
@@ -802,8 +854,11 @@ index 000000000..3a9bb7f2a
 +	}
 +}
 +
-+static void k4s_s5_build_mm(int who, unsigned long stack_va,
-+			    struct page *code_page)
++static struct mm_struct *k4s_build_user_mm(unsigned long code_va,
++					   unsigned long data_va,
++					   unsigned long stack_va,
++					   struct page *code_page,
++					   struct page *data_page)
 +{
 +	struct mm_struct *mm = mm_alloc();
 +	struct vm_area_struct *vma;
@@ -811,38 +866,66 @@ index 000000000..3a9bb7f2a
 +	unsigned long addr;
 +
 +	if (!mm)
-+		k4s_fail(K4S_FAIL_S3, "s5 mm_alloc", 0);
++		k4s_fail(K4S_FAIL_S3, "user mm_alloc", 0);
 +	current->mm = mm;
-+	addr = vm_mmap(NULL, K4S_S5_CODE_VA, PAGE_SIZE, PROT_READ | PROT_EXEC,
++	addr = vm_mmap(NULL, code_va, PAGE_SIZE, PROT_READ | PROT_EXEC,
 +		       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, 0);
-+	if (addr != K4S_S5_CODE_VA)
-+		k4s_fail(K4S_FAIL_S3, "s5 code vma", addr);
-+	addr = vm_mmap(NULL, K4S_S5_DATA_VA, PAGE_SIZE,
++	if (addr != code_va)
++		k4s_fail(K4S_FAIL_S3, "user code vma", addr);
++	addr = vm_mmap(NULL, data_va, PAGE_SIZE,
 +		       PROT_READ | PROT_WRITE,
 +		       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, 0);
-+	if (addr != K4S_S5_DATA_VA)
-+		k4s_fail(K4S_FAIL_S3, "s5 data vma", addr);
++	if (addr != data_va)
++		k4s_fail(K4S_FAIL_S3, "user data vma", addr);
 +	addr = vm_mmap(NULL, stack_va, PAGE_SIZE, PROT_READ | PROT_WRITE,
 +		       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, 0);
 +	if (addr != stack_va)
-+		k4s_fail(K4S_FAIL_S3, "s5 stack vma", addr);
++		k4s_fail(K4S_FAIL_S3, "user stack vma", addr);
 +	current->mm = saved;
 +
 +	/* `vm_insert_page()`: the code page is the probe's, the PTE is generic
 +	 * code's (m14-linux-035 — a task's mappings no longer use the fault
 +	 * channel's `vm_private_data` PA hand-off). */
 +	mmap_write_lock(mm);
-+	vma = find_vma(mm, K4S_S5_CODE_VA);
++	vma = find_vma(mm, code_va);
 +	if (!vma)
-+		k4s_fail(K4S_FAIL_S3, "s5 find_vma", 0);
++		k4s_fail(K4S_FAIL_S3, "user find_vma", 0);
 +	/* vm_insert_page() wants VM_MIXEDMAP set by the caller and the mmap lock
 +	 * already held (it BUGs on a lock it had to take itself). */
 +	vm_flags_set(vma, VM_MIXEDMAP);
-+	if (vm_insert_page(vma, K4S_S5_CODE_VA, code_page))
-+		k4s_fail(K4S_FAIL_S3, "s5 vm_insert_page", K4S_S5_CODE_VA);
++	if (vm_insert_page(vma, code_va, code_page))
++		k4s_fail(K4S_FAIL_S3, "user vm_insert_page", code_va);
++	if (data_page) {
++		vma = find_vma(mm, data_va);
++		if (!vma)
++			k4s_fail(K4S_FAIL_S3, "user data find_vma", 0);
++		vm_flags_set(vma, VM_MIXEDMAP);
++		/*
++		 * `vm_insert_page()` installs the PTE from `vma->vm_page_prot`,
++		 * which for a private writable mapping is the read-only COW
++		 * template (mm/init.c `__P010`); this port's fault path builds
++		 * its own writable PTE instead (mm/fault.c `dadao_pf_pte`).
++		 * Without the shared writable template the RA0 data page would be
++		 * read-only, and the hardware's MemRAS spill (a supervisor store
++		 * at MRPTR, SimRISC-00 §2.4 C3b) dies with PTWFAULT — measured
++		 * exactly that before this line.  The page is the probe's own;
++		 * no COW is involved.
++		 */
++		vma->vm_page_prot = vm_get_page_prot(VM_SHARED | VM_READ | VM_WRITE);
++		if (vm_insert_page(vma, data_va, data_page))
++			k4s_fail(K4S_FAIL_S3, "user data vm_insert_page",
++				 data_va);
++	}
 +	mmap_write_unlock(mm);
 +
-+	k4s_s5_mm[who] = mm;
++	return mm;
++}
++
++static void k4s_s5_build_mm(int who, unsigned long stack_va,
++			    struct page *code_page)
++{
++	k4s_s5_mm[who] = k4s_build_user_mm(K4S_S5_CODE_VA, K4S_S5_DATA_VA,
++					   stack_va, code_page, NULL);
 +}
 +
 +static noinline void k4s_case_s5(void)
@@ -916,6 +999,176 @@ index 000000000..3a9bb7f2a
 +			   (unsigned long)atomic_read(&init_mm.mm_count),
 +			   K4S_FAIL_S3);
 +	}
++}
++
++/* -------------------------------------------------------------------------
++ * RA0 phase (m20-linux-014): user MRPTR isolation, rd2/rd3 round trip
++ * ------------------------------------------------------------------------- */
++
++/*
++ * Test-only deep call (kernel/k4_switch_asm.S): every level is a real `call`
++ * on the RAS.  A uses a depth that fills the register stack without
++ * overflowing; the exit path uses 64 to force RASOF (the B half).
++ */
++
++static void k4s_ra0_fill(void)
++{
++	unsigned long *p = page_address(k4s_ra0_page);
++	int i;
++
++	for (i = 0; i < PAGE_SIZE / sizeof(*p); i++)
++		p[i] = K4S_RA0_PATTERN + i;
++}
++
++static unsigned long k4s_ra0_pattern_bad(void)
++{
++	const unsigned long *p = page_address(k4s_ra0_page);
++	unsigned long bad = 0;
++	int i;
++
++	for (i = 0; i < PAGE_SIZE / sizeof(*p); i++)
++		if (p[i] != K4S_RA0_PATTERN + i)
++			bad++;
++	return bad;
++}
++
++/*
++ * The user task.  Same mm/borrowed-reference shape as S5 (m14-linux-047); the
++ * user stub writes `ra0` itself (`rd2ra ra0, {RACNT = 62, MRPTR = end}, 1`)
++ * so both the depth and the spill pointer the kernel sees are the *user's*.
++ */
++static int k4s_ra0_task(void *arg)
++{
++	struct pt_regs frame;
++	unsigned long off = (unsigned long)(dadao_k4_ra0_stub -
++					    dadao_k4_user_stub);
++
++	(void)arg;
++	mmgrab_lazy_tlb(k4s_ra0_mm);
++	if (current->active_mm)
++		mmdrop_lazy_tlb(current->active_mm);
++	current->mm = k4s_ra0_mm;
++	current->active_mm = k4s_ra0_mm;
++	dadao_switch_mm(NULL, k4s_ra0_mm, current);
++
++	memset(&frame, 0, sizeof(frame));
++	frame.ip = K4S_RA0_CODE_VA + off;
++	frame.rb[1] = K4S_RA0_STACK_VA + PAGE_SIZE;
++	frame.rb[10] = K4S_RA0_MRPTR;		/* the stub turns this into MRPTR */
++	frame.rd[2] = K4S_RA0_RD2;
++	frame.rd[3] = K4S_RA0_RD3;
++	frame.status = DADAO_STATUS_USER;
++	dadao_enter_user(&frame);		/* never returns */
++}
++
++/*
++ * The two probe-only umon traps (0x4a00/0x4a01).  The first one runs the deep
++ * supv call and records the live kernel ra0 captured by the entry; the second
++ * checks the user rd2/rd3 round trip and that the data page is untouched.
++ */
++int dadao_k4_ra0_trap(struct pt_regs *regs, unsigned long immu18,
++		      unsigned long *policy)
++{
++	if (immu18 == K4S_RA0_TRAP) {
++		/*
++		 * `dadao_k4_ras_racnt()` counts the call it is itself entered
++		 * through, so the caller's depth is racnt-1.  Stop one below
++		 * the 63-entry RegRAS limit (the deepest frame reaches RACNT
++		 * 62): deep enough to exercise the stack, with one spare entry
++		 * for any compiler-emitted call, and still returning so the
++		 * user can check the page.
++		 */
++		unsigned long racnt = (dadao_k4_ras_racnt() >> 48) & 0x3f;
++		unsigned long depth = racnt < 62 ? 62 - racnt : 0;
++
++		k4s_ra0_live = dadao_k4_ra0_live;
++		k4s_ra0_depth = depth;
++		k4s_ra0_ret = dadao_k4_ra0_deep(depth);
++		regs->rd[8] = k4s_ra0_ret;
++		*policy = DADAO_TRAP_RESUME_SKIP;
++		return 1;
++	}
++	if (immu18 == K4S_RA0_REPORT) {
++		unsigned long bad = k4s_ra0_pattern_bad();
++
++		dadao_early_printf("K4 ra0: live_ra0=%#lx depth=%lu ret=%lu "
++				   "rd2=%#lx rd3=%#lx pattern_bad=%lu\n",
++				   k4s_ra0_live, k4s_ra0_depth,
++				   (unsigned long)regs->rd[8], regs->rd[2],
++				   regs->rd[3], bad);
++		/*
++		 * Pattern first: it is the assertion the "entry did not clear
++		 * ra0" injection is expected to break (the inherited depth 62
++		 * spills into the page).  Reporting it before the live value
++		 * makes that FAIL the one the gate names, instead of stopping
++		 * at the (equally red) live check.
++		 */
++		k4s_expect("ra0-pattern", 0, bad, K4S_FAIL_RA0);
++		k4s_expect("ra0-live-cleared", 0, k4s_ra0_live, K4S_FAIL_RA0);
++		k4s_expect("ra0-user-rd2", K4S_RA0_RD2, regs->rd[2],
++			   K4S_FAIL_RA0);
++		k4s_expect("ra0-user-rd3", K4S_RA0_RD3, regs->rd[3],
++			   K4S_FAIL_RA0);
++		k4s_expect("ra0-deep-ret", k4s_ra0_depth, regs->rd[8],
++			   K4S_FAIL_RA0);
++		k4s_ra0_ok = 1;
++		complete(&k4s_ra0_reported);
++		/*
++		 * Block in the kernel instead of parking in user mode: the tick
++		 * is not the scheduler yet at the K4 boundary, so a spinning
++		 * user task would never yield back to the boot task waiting
++		 * above (measured: the boot stopped right after this line).
++		 * Same hand-back as S5: leave the probe's table, take init_mm's
++		 * lazy reference, give this task's own back.
++		 */
++		dadao_umon_busy = 0;
++		dadao_in_frame = 0;
++		dadao_switch_mm(current->mm, &init_mm, current);
++		mmgrab_lazy_tlb(&init_mm);
++		current->mm = NULL;
++		current->active_mm = &init_mm;
++		mmdrop_lazy_tlb(k4s_ra0_mm);
++		wait_for_completion(&k4s_ra0_park);	/* never completed */
++		*policy = DADAO_TRAP_RESUME_SKIP;
++		return 1;
++	}
++	return 0;
++}
++
++static noinline void k4s_case_ra0(void)
++{
++	struct kernel_clone_args args = { .flags = 0, .exit_signal = SIGCHLD };
++	struct page *code;
++	unsigned long left;
++	int pid;
++
++	dadao_early_printf("K4 switch ra0: begin\n");
++	code = alloc_page(GFP_KERNEL | __GFP_ZERO);
++	if (!code)
++		k4s_fail(K4S_FAIL_RA0, "ra0 code page", 0);
++	memcpy(page_address(code), dadao_k4_user_stub,
++	       (unsigned long)(dadao_k4_user_stub_end - dadao_k4_user_stub));
++	k4s_ra0_page = alloc_page(GFP_KERNEL | __GFP_ZERO);
++	if (!k4s_ra0_page)
++		k4s_fail(K4S_FAIL_RA0, "ra0 data page", 0);
++	k4s_ra0_fill();
++	k4s_ra0_mm = k4s_build_user_mm(K4S_RA0_CODE_VA, K4S_RA0_DATA_VA,
++				       K4S_RA0_STACK_VA, code, k4s_ra0_page);
++	init_completion(&k4s_ra0_reported);
++	init_completion(&k4s_ra0_park);
++
++	args.fn = k4s_ra0_task;
++	args.fn_arg = NULL;
++	pid = kernel_clone(&args);
++	if (pid <= 0)
++		k4s_fail(K4S_FAIL_RA0, "ra0 clone", 0);
++
++	left = wait_for_completion_timeout(&k4s_ra0_reported, 5 * HZ);
++	k4s_expect("ra0-reported", 1, left ? 1 : 0, K4S_FAIL_RA0);
++	k4s_expect("ra0-phase-ok", 1, (unsigned long)k4s_ra0_ok,
++		   K4S_FAIL_RA0);
++	dadao_early_printf("K4 switch ra0: done live=%#lx depth=%lu ret=%lu\n",
++			   k4s_ra0_live, k4s_ra0_depth, k4s_ra0_ret);
 +}
 +
 +/* -------------------------------------------------------------------------
@@ -1029,6 +1282,7 @@ index 000000000..3a9bb7f2a
 +	k4s_case_s6();
 +	k4s_case_s1();
 +	k4s_case_s5();
++	k4s_case_ra0();
 +	/*
 +	 * From here on the tick runs for real: the boot continues into
 +	 * `rest_init()` -> `kernel_init()` -> `execve("/init")`, and the minimal
