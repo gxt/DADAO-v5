@@ -1686,6 +1686,40 @@
     私有构建只能绕过 Makefile 直接调用脚本。落点：对 `source` 先 `Path.resolve()` 并用
     `os.path.relpath`（或仅打印绝对路径），与 `link_build_dir` 的 ISS-355 同类修法。来源：m20-gem5-013 证据。'
 
+- id: ISS-m20-480
+  scope:
+  - chipyard
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】`make build-bootrom` 的 canonical RTL 腿在 `m20-gem5-013` 后仍红：未 strip 的 hmon ELF
+    为 7248 B，越过 `0x2800`–`0x4420` 的可用窗口而失败（基线红，非 m20-chipyard-010 引入）。
+    m20-chipyard-010 以入库的 `llvm-strip --strip-all` 后 hex 绕过并取证。来源：m20-chipyard-010 完成区。
+    落点：让 bootrom 构建对 RTL 腿统一 strip，或放宽/重排窗口并同步 tests。'
+- id: ISS-m20-481
+  scope:
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P2】`tools/chipyard/cfx/{moderows.S,check_moderows.py}` 仍按 ADR-0065 之前的 cg4/cg5
+    现场布局读写（escape/返回点用 rc2），与 RTL/spec 已迁移的新布局不一致；`tests/shared/asm/perm_hypv.inc`
+    的同一迁移已由 m20-linux-012 承接。来源：m20-chipyard-010 完成区（本件未改 tests/tools）。
+    落点：随 m20-testcases-027 阶段 B 一起迁 rc2/rc3 并重跑 cfx 探针。'
+- id: ISS-m20-482
+  scope:
+  - testcases
+  - chipyard
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】`check_hart_rtl arch-hart-001` 在本机 600 s 超时：Vast Verilator 约 2.4k cycles/s，
+    8M cycle 上限约需 55 min，超出门控时限。来源：m20-chipyard-010 证据（未纳入该件）。
+    落点：评估缩小 hart 用例的 cycle 上限或把该腿移到节点/长跑档，并给出新时限依据。'
+
 - id: ISS-m20-511
   scope:
   - infra
