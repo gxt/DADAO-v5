@@ -82,10 +82,8 @@ BLOCK_WIDTH: dict[str, int] = {
     "o": 8,
 }
 
-# §2 A 档拆两档的依据（文档行 12「移位/位操作 2 拍、简单算术 1 拍」；§5 行 117
-# 「位操作 ctpop/ctlz/cttz/rev/rol/clmul 实测 2」）：这两种 kind 走 2 拍，其余
-# （算术/逻辑/比较/符号）走 1 拍。
-TIER2_KINDS = ("移位", "轮转", "扩展", "位操作")
+# §2 A 档的拍数由 `a_tier_value` 现场解析（`算术/逻辑/比较 3；移位/轮转/位操作
+# 4`），这里不再保留手抄的档位常量。
 
 # 文档把 `rd0`/`rb0` 当寄存器名写进反引号（不是助记符）。
 NON_INSN_TOKENS = {"rd0", "rb0"}
@@ -460,7 +458,8 @@ def classify_value(text: str, raw: str):
 
 # ── block transfer: D (multi-element memory) and D′ (register copy) ────────
 # The document gives one measured figure per multi-element memory family at a
-# fixed element count ("`ldm.ub` N=8: 16；`ldm.o` N=8: 72；…").  Both classes are
+# fixed element count ("`ldm.ub` N=8: 13；`ldm.o` N=8: 48；…", the model body
+# before the per-instruction n_base).  Both classes are
 # modelled from those figures, never from a number written here:
 #
 #   D   per_element*N + per_beat*ceil(N*width/8)      (§2 D «beats × 3–4» is
@@ -549,13 +548,14 @@ def block_model(rows) -> dict:
 
 
 def block_n_base(lines: list[str], block: dict) -> dict:
-    """§5「块传送（D）实测表」里的每指令固定偏置（`stm` 的 +1）。
+    """§5「块传送（D）实测表」里的每指令固定偏置。
 
-    每个具体样本（``N=8 ⇒ 73``）给出 ``figure = per_element*N +
+    每个具体样本（``N=3 ⇒ 20``）给出 ``figure = per_element*N +
     per_beat*beats + n_base``，因此 ``n_base`` 是样本的残差。按指令族
     （助记符前缀 ``ldm`` / ``stm``）取残差：同一族的每个样本必须给出同一个
-    值，否则报错——不取整、不平均、不回落。``ldm`` 的残差必须为 0（装载没有
-    写完成拍），``stm`` 的残差就是 §5 那句「同一模型 +1」。
+    值，否则报错——不取整、不平均、不回落。``n_base`` 由文档自己的实测
+    样本解出，不预设某族为 0：M19 在写回级/译码级各加一拍后，`ldm` 也带上了
+    固定拍数（与 `stm` 各自实测，见 §5）。
     """
     start, end = section_bounds(lines, "## 5.", "## 6.")
     base: dict[str, int] = {}
@@ -584,9 +584,6 @@ def block_n_base(lines: list[str], block: dict) -> dict:
             samples += 1
     if samples < 2 or not {"ldm", "stm"} <= set(base):
         raise SystemExit(f"{DOC.name}: §5 块传送实测表缺 ldm/stm 的具体 N=… 样本")
-    if base["ldm"] != 0:
-        raise SystemExit(f"{DOC.name}: §5 块传送实测表的 ldm 残差为 {base['ldm']}"
-                         "（装载没有写完成拍，应为 0）")
     return {"roles": base, "samples": samples}
 
 
@@ -613,8 +610,34 @@ def pick_segment(row: Row, inst: Inst):
 
 
 def a_tier_value(inst: Inst) -> int:
-    """§2 A 档两档：移位/位域类 2 拍，其余（算术/逻辑/比较/符号）1 拍。"""
-    return 2 if any(stem_matches(inst.stem, k) for k in TIER2_KINDS) else 1
+    """§2 A 档两档的拍数，现场从 §2 A 行解析（不写死）。
+
+    §2 A 的周期单元形如 ``算术/逻辑/比较 3；移位/轮转/位操作 4``；每个操作词
+    复用 ``KIND_STEMS`` 的词表，拍数一律取文档原文。匹配不到操作词时回落到
+    「算术」档（A 类写寄存器指令的默认）；文档格式不合法则显式失败。
+    """
+    tiers = getattr(a_tier_value, "_tiers", None)
+    if tiers is None:
+        classes = parse_classes(doc_lines())
+        text = strip_code(classes["A"].cycles)
+        tiers = []
+        for part in text.split("；"):
+            m = re.match(r"^(.*?)\s*(\d+)$", part.strip())
+            if not m:
+                raise SystemExit(f"{DOC.name}: §2 A 周期单元 {part!r} 不是"
+                                 "「操作词 + 拍数」")
+            words = tuple(w.strip() for w in re.split(r"[/、]", m.group(1))
+                          if w.strip())
+            tiers.append((words, int(m.group(2))))
+        a_tier_value._tiers = tiers  # type: ignore[attr-defined]
+    for words, value in tiers:
+        for word in words:
+            if word in KIND_STEMS and stem_matches(inst.stem, word):
+                return value
+    for words, value in tiers:
+        if "算术" in words:
+            return value
+    raise SystemExit(f"{DOC.name}: §2 A 未找到 {inst.stem!r} 的档位")
 
 
 def wide_class(row: Row, inst: Inst):
@@ -867,7 +890,7 @@ def memory_model(lines: list[str], classes: dict[str, ClassInfo]) -> dict:
     parsed out of the doc here and only the *derived* two are computed.  The
     derivation, with the doc lines it reads:
 
-      bus_round_trip   §2 C 类「单次访存 `ld`/`st` 各宽度 | 9–10」: the measured
+      bus_round_trip   §2 C 类「单次访存 `ld`/`st` 各宽度 | 8–8」: the measured
                        **instruction-level** round trip of one access (EXEC +
                        memory + write-back; m16-chipyard-001 复测)
       sram_round_trip  §5 `ldm.o` N=8 一行「8 beat，SRAM 往返 ≈7 拍主导」
@@ -946,7 +969,7 @@ def emit_yaml(table, classes, doc_sha, rows, block, mem) -> str:
         "class_set: [" + ", ".join(q(c) for c in classes) + "]",
         "by_class: {" + ", ".join(f"{q(k)}: {v}" for k, v in sorted(by_class.items())) + "}",
         "# block_model: 多元素传送的模型系数，由 §3 的 N=… 实测图解出（不是手抄）；",
-        "# 每指令固定偏置 n_base 由 §5 块传送实测表的 N=… 样本解出（`stm` = 1）。",
+        "# 每指令固定偏置 n_base 由 §5 块传送实测表的 N=… 样本逐族解出。",
         "block_model:",
         f"  per_element: {block['per_element']}",
         f"  per_beat: {block['per_beat']}",
@@ -1090,7 +1113,7 @@ constexpr unsigned kNumInstructionRows = {count};
  *   semihostValue  (0/0 when the row has no semihosting variant)
  *   perElement     D 类每个元素的拍数（= 每个元素一条微操作）
  *   perBeat        D 类每条 8 B 总线 beat 的拍数
- *   nBase          D 类每指令固定偏置（§5 实测：`stm` = 1、`ldm` 无 ⇒ -1）；
+ *   nBase          D 类每指令固定偏置（§5 实测逐族解出，无常数项 ⇒ -1）；
  *                  D′ 类块复制的常数项 "base + step*N"
  *   nStep          D′ 类块复制的 "base + step*N"（`1+N` / `N`）
  *   elemWidth      D 类的元素宽度（字节；0 = 非多元素访存）
@@ -1222,8 +1245,8 @@ def policy_fields(entry, block: "dict | None" = None) -> dict:
             out["per_element"] = block["per_element"]
             out["per_beat"] = block["per_beat"]
             out["elem_width"] = block_width(entry["mnemonic"])
-            # 每指令固定偏置：§5 实测表按助记符族解出的残差（`stm` = +1、
-            # `ldm` = 0）。0 表示该族没有常数项，按本字段的约定写 -1
+            # 每指令固定偏置：§5 实测表按助记符族解出的残差（`ldm`/`stm`
+            # 各自实测）。0 表示该族没有常数项，按本字段的约定写 -1
             # （「不适用」），不写 0 以免看起来像「常数项被模型用到」。
             role = entry["mnemonic"].split(".")[0]
             n_base = (block.get("n_base") or {}).get(role, 0)
@@ -1248,7 +1271,7 @@ def emit_cc(table, order, block) -> str:
             # function of the immediate, and |swymCycles| owns it.  Annotate
             # the row so a reader of the table does not take `cycles = -1` (or
             # the class mask) for the latency.
-            lines.append('    // swym: dynamic "N"; total = 1 + N is computed by '
+            lines.append('    // swym: dynamic "N"; total is computed by '
                          'wuming::swymCycles(row, immu18).')
         lines.append(f'    {{"{entry["id"]}", "{entry["mnemonic"]}", '
                      f'{class_mask(entry["klass"], order)}u, {cycles}, '

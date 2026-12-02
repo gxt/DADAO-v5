@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/wuming_cycles.hh b/src/arch/dadao/wuming_cycles.hh
 new file mode 100644
-index 0000000..f24efa9
+index 0000000..b8e6649
 --- /dev/null
 +++ b/src/arch/dadao/wuming_cycles.hh
 @@ -0,0 +1,120 @@
@@ -71,7 +71,7 @@ index 0000000..f24efa9
 + *   semihostValue  (0/0 when the row has no semihosting variant)
 + *   perElement     D 类每个元素的拍数（= 每个元素一条微操作）
 + *   perBeat        D 类每条 8 B 总线 beat 的拍数
-+ *   nBase          D 类每指令固定偏置（§5 实测：`stm` = 1、`ldm` 无 ⇒ -1）；
++ *   nBase          D 类每指令固定偏置（§5 实测逐族解出，无常数项 ⇒ -1）；
 + *                  D′ 类块复制的常数项 "base + step*N"
 + *   nStep          D′ 类块复制的 "base + step*N"（`1+N` / `N`）
 + *   elemWidth      D 类的元素宽度（字节；0 = 非多元素访存）

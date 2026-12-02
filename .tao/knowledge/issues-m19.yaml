@@ -111,10 +111,10 @@
   - gem5
   - spec
   milestone: M19
-  status: open
-  closed_in: null
-  resolved_by: null
-  title: 【P2】周期契约与 RTL 暂不一致：`m19-chipyard-005` 已把 `div/rem` 从 1 拍改成 **9/17/33/65 拍**（按 8/16/32/64 位），但 `docs/core-wuming-cycle-model.md` 与 `contracts/wuming-cycles.yaml` 仍记 1 拍，gem5 的周期模型也未同步。原因：`m19-chipyard-007`（FP FMA/整数乘流水）会再次改周期，计划一次批量更新；期间以 RTL 实测为准。处置：007 定稿后由主会话统一改文档→重生成契约→重导出 gem5 表，并跑 `check-wuming-cycles`。
+  status: closed
+  closed_in: M19
+  resolved_by: m19-spec-006
+  title: 【P2】周期契约与 RTL 暂不一致：`m19-chipyard-005` 已把 `div/rem` 从 1 拍改成 **9/17/33/65 拍**（按 8/16/32/64 位），但 `docs/core-wuming-cycle-model.md` 与 `contracts/wuming-cycles.yaml` 仍记 1 拍，gem5 的周期模型也未同步。原因：`m19-chipyard-007`（FP FMA/整数乘流水）会再次改周期，计划一次批量更新；期间以 RTL 实测为准。处置：007 定稿后由主会话统一改文档→重生成契约→重导出 gem5 表，并跑 `check-wuming-cycles`。（2026-12-03 `m19-spec-006` 收口：文档→契约→gem5 两步生成物同源重生成，`check-wuming-cycles` rc=0。）
 - id: ISS-547
   scope:
   - chipyard
