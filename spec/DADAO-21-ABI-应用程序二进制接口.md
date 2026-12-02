@@ -389,7 +389,7 @@ Kaiwu-Vast 上，由内核/加载器在 exec 时建立的初始用户上下文�
 - `ra0`：`RACNT = 0`，`MRPTR = sp0 - 8`（8 字节对齐，MemRAS 栈顶槽），`ra0[63:54] = 0`。
 - `sp0 - 8` 处的 8 字节槽写 0（无效条目），使 `RACNT == 0` 的 `ret` 读该槽时按 `RASUF` 处理。
 - 内核异常入口把用户 `ra0` 保存到 `pt_regs.ra[0]`，内核上下文 `ra0 = 0`；`escape` 时恢复用户值。
-- **Tiny 与 `tests/arch` 不适用本条**（不设 MemRAS，维持既有口径）。
+- **Tiny 默认不设 MemRAS**（`MRPTR=0`）；只有**专门测试 RAS** 的用例可以显式设 MemRAS。`tests/arch` 的既有“不设 MemRAS”口径不变。
 - qemu-user 与 gem5-se 的用户态执行器必须按同一约定设置初始 `SP`、MemRAS 区与 `ra0`。
 
 ## 4. 系统调用规范
