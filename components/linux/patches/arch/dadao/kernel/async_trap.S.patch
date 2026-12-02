@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/async_trap.S b/arch/dadao/kernel/async_trap.S
 new file mode 100644
-index 000000000..30bb6ffd9
+index 000000000..4dcddcc52
 --- /dev/null
 +++ b/arch/dadao/kernel/async_trap.S
 @@ -0,0 +1,252 @@
@@ -30,7 +30,7 @@ index 000000000..30bb6ffd9
 + * they are software-writable, so they are the async frame's exit intent.
 + *
 + * Upper half (this stub, in cfx_hart):
-+ *   - freeze the capture, stage rd2/rd3, capture the whole register file;
++ *   - freeze the capture, stage rd20/rd21, capture the whole register file;
 + *   - copy the entrance record and the exit intent to globals;
 + *   - kernel context: run the short ack/tick handler in place, make the
 + *     reschedule request, rewrite the exit intent and `escape cfx_hart` back to
@@ -72,13 +72,13 @@ index 000000000..30bb6ffd9
 +	 *    hardware enter-mask has already closed the supv row, so these
 +	 *    writes cannot be interleaved by another entry.
 +	 */
-+	cfx2rc	cfx_hart, cg7, rc63, rd2		/* scratch[0] = interrupted rd2 */
-+	cfx2rc	cfx_hart, cg7, rc62, rd3		/* scratch[1] = interrupted rd3 */
-+	rb2rd	rd2, rb3, 1			/* rd2 = interrupted rbtp */
++	cfx2rc	cfx_hart, cg7, rc63, rd20		/* scratch[0] = interrupted rd20 */
++	cfx2rc	cfx_hart, cg7, rc62, rd21		/* scratch[1] = interrupted rd21 */
++	rb2rd	rd20, rb3, 1			/* rd20 = interrupted rbtp */
 +	set.rb	rb3, dadao_async_save		/* base: the frame */
-+	st.o	rd2, [rb3, PT_RB_BASE + 3 * 8]	/* frame.rb[3] = the real rbtp */
++	st.o	rd20, [rb3, PT_RB_BASE + 3 * 8]	/* frame.rb[3] = the real rbtp */
 +
-+	/* 2. Capture the complete register file (rd2/rd3/rbtp already staged). */
++	/* 2. Capture the complete register file (rd20/rd21/rbtp already staged). */
 +	DADAO_GPR_SAVE_FROM_STAGE cfx_hart
 +
 +	/*
@@ -89,49 +89,49 @@ index 000000000..30bb6ffd9
 +	 *    (ISS-m20-015).  The mask is closed, so nothing can interleave.
 +	 */
 +	set.rb	rb4, dadao_async_prev_mode
-+	cfx2rd	cfx_hart, cg15, rc0, rd2
-+	st.o	rd2, [rb4, 0]
++	cfx2rd	cfx_hart, cg15, rc0, rd20
++	st.o	rd20, [rb4, 0]
 +	set.rb	rb4, dadao_async_prev_cfx
-+	cfx2rd	cfx_hart, cg15, rc1, rd2
-+	st.o	rd2, [rb4, 0]
++	cfx2rd	cfx_hart, cg15, rc1, rd20
++	st.o	rd20, [rb4, 0]
 +	set.rb	rb4, dadao_async_cause_ip
-+	cfx2rd	cfx_hart, cg15, rc3, rd2	/* rc2 is prev mask, rc3 cause ip */
-+	st.o	rd2, [rb4, 0]
++	cfx2rd	cfx_hart, cg15, rc3, rd20	/* rc2 is prev mask, rc3 cause ip */
++	st.o	rd20, [rb4, 0]
 +	set.rb	rb4, dadao_async_src_frame
-+	cfx2rd	cfx_hart, cg15, rc4, rd2		/* the captured source set */
-+	st.o	rd2, [rb4, 0]
++	cfx2rd	cfx_hart, cg15, rc4, rd20		/* the captured source set */
++	st.o	rd20, [rb4, 0]
 +
 +	set.rb	rb4, dadao_async_esc_mode
-+	cfx2rd	cfx_hart, cg5, rc0, rd2
-+	st.o	rd2, [rb4, 0]
++	cfx2rd	cfx_hart, cg5, rc0, rd20
++	st.o	rd20, [rb4, 0]
 +	set.rb	rb4, dadao_async_esc_cfx
-+	cfx2rd	cfx_hart, cg5, rc1, rd2
-+	st.o	rd2, [rb4, 0]
++	cfx2rd	cfx_hart, cg5, rc1, rd20
++	st.o	rd20, [rb4, 0]
 +	set.rb	rb4, dadao_async_esc_mask
-+	cfx2rd	cfx_hart, cg5, rc2, rd2
-+	st.o	rd2, [rb4, 0]
++	cfx2rd	cfx_hart, cg5, rc2, rd20
++	st.o	rd20, [rb4, 0]
 +	set.rb	rb4, dadao_async_esc_ip
-+	cfx2rd	cfx_hart, cg5, rc3, rd2
-+	st.o	rd2, [rb4, 0]
++	cfx2rd	cfx_hart, cg5, rc3, rd20
++	st.o	rd20, [rb4, 0]
 +
 +	/* frame.ip = this entry's cause_ip, frame.status = prev_run_mode == user */
 +	set.rb	rb4, dadao_async_cause_ip
-+	ld.o	rd2, [rb4, 0]
-+	st.o	rd2, [rb3, PT_IP]
++	ld.o	rd20, [rb4, 0]
++	st.o	rd20, [rb3, PT_IP]
 +	set.rb	rb4, dadao_async_prev_mode
-+	ld.o	rd2, [rb4, 0]
-+	set.rd	rd3, DADAO_STATUS_USER
-+	br.z	{rd2}?, [rb0, .Lasync_status_done]
-+	set.rd	rd3, 0
++	ld.o	rd20, [rb4, 0]
++	set.rd	rd21, DADAO_STATUS_USER
++	br.z	{rd20}?, [rb0, .Lasync_status_done]
++	set.rd	rd21, 0
 +.Lasync_status_done:
-+	st.o	rd3, [rb3, PT_STATUS]
++	st.o	rd21, [rb3, PT_STATUS]
 +
 +	/* 4. The frame address survives the C half in rb32 (callee-saved). */
 +	rb2rb	{rb32}, {rb3}
 +
 +	set.rb	rb4, dadao_async_prev_mode
-+	ld.o	rd2, [rb4, 0]			/* 0 = user context */
-+	br.z	{rd2}?, [rb0, .Lasync_from_user]
++	ld.o	rd20, [rb4, 0]			/* 0 = user context */
++	br.z	{rd20}?, [rb0, .Lasync_from_user]
 +
 +	/*
 +	 * 5. Kernel context: handle here, then return through the hart's own
@@ -169,15 +169,15 @@ index 000000000..30bb6ffd9
 +	 *    The GPR file is *not* restored: the continuation runs in kernel
 +	 *    context and reloads the user frame from task_pt_regs() at the end.
 +	 */
-+	set.rd	rd2, DADAO_MODE_SUPV
-+	cfx2rc	cfx_hart, cg5, rc0, rd2
-+	set.rd	rd2, DADAO_CFX_UMON
-+	cfx2rc	cfx_hart, cg5, rc1, rd2
-+	set.rd	rd2, -1			/* fail-safe supv mask */
-+	cfx2rc	cfx_hart, cg5, rc2, rd2
++	set.rd	rd20, DADAO_MODE_SUPV
++	cfx2rc	cfx_hart, cg5, rc0, rd20
++	set.rd	rd20, DADAO_CFX_UMON
++	cfx2rc	cfx_hart, cg5, rc1, rd20
++	set.rd	rd20, -1			/* fail-safe supv mask */
++	cfx2rc	cfx_hart, cg5, rc2, rd20
 +	set.rb	rb4, .Lasync_umon_lower
-+	rb2rd	rd2, rb4, 1
-+	cfx2rc	cfx_hart, cg5, rc3, rd2
++	rb2rd	rd20, rb4, 1
++	cfx2rc	cfx_hart, cg5, rc3, rd20
 +	escape	cfx_hart
 +	jump	[rb0, .Lstuck]			/* escape never returns */
 +
@@ -196,17 +196,17 @@ index 000000000..30bb6ffd9
 + */
 +.Lasync_restore_escape:
 +	set.rb	rb4, dadao_async_esc_mode
-+	ld.o	rd2, [rb4, 0]
-+	cfx2rc	cfx_hart, cg5, rc0, rd2
++	ld.o	rd20, [rb4, 0]
++	cfx2rc	cfx_hart, cg5, rc0, rd20
 +	set.rb	rb4, dadao_async_esc_cfx
-+	ld.o	rd2, [rb4, 0]
-+	cfx2rc	cfx_hart, cg5, rc1, rd2
++	ld.o	rd20, [rb4, 0]
++	cfx2rc	cfx_hart, cg5, rc1, rd20
 +	set.rb	rb4, dadao_async_esc_mask
-+	ld.o	rd2, [rb4, 0]
-+	cfx2rc	cfx_hart, cg5, rc2, rd2
++	ld.o	rd20, [rb4, 0]
++	cfx2rc	cfx_hart, cg5, rc2, rd20
 +	set.rb	rb4, dadao_async_esc_ip
-+	ld.o	rd2, [rb4, 0]
-+	cfx2rc	cfx_hart, cg5, rc3, rd2
++	ld.o	rd20, [rb4, 0]
++	cfx2rc	cfx_hart, cg5, rc3, rd20
 +	DADAO_GPR_RESTORE dadao_async_save
 +	escape	cfx_hart
 +	jump	[rb0, .Lstuck]			/* escape never returns */

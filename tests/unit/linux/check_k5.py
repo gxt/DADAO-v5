@@ -1033,6 +1033,14 @@ def judge_g(rep: Report, text: str, rc: int, config: str | None) -> None:
     rep.check(g, "用户 SEGV 在 cfx_umon 内直接投递（返回 RETRY，不具名退出）", True,
               "if (policy == DADAO_PF_RETRY || policy == DADAO_PF_SEGV)" in traps
               and "return DADAO_TRAP_RESUME_RETRY;" in traps)
+    trap_s = kernel_text("arch/dadao/kernel/trap.S")
+    rep.check(g, "⑤ 用户异常不再经 trap cfx_smon 下沉", True,
+              "trap\tcfx_smon" not in trap_s
+              and "DADAO_SMON_FROM_USER" not in trap_s)
+    rep.check(g, "⑤ 用户返回走 escape cfx_umon 的出口意图", True,
+              "escape\tcfx_umon" in trap_s
+              and "dadao_umon_enter_user" in trap_s)
+
     sig_c = kernel_text("arch/dadao/kernel/signal.c")
     rep.check(g, "信号帧一次 copy 整个 2048 B 寄存器文件", True,
               "copy_to_user(sc, regs, sizeof(*regs))" in sig_c

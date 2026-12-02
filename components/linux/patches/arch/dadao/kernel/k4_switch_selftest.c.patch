@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/k4_switch_selftest.c b/arch/dadao/kernel/k4_switch_selftest.c
 new file mode 100644
-index 000000000..0c6ef1edf
+index 000000000..3a9bb7f2a
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_switch_selftest.c
-@@ -0,0 +1,1011 @@
+@@ -0,0 +1,1034 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * K4 context-switch self-test (CONFIG_DADAO_K4_SWITCH_SELFTEST, m14-linux-017).
@@ -471,6 +471,7 @@ index 000000000..0c6ef1edf
 +	unsigned long freq = dadao_time_freq();
 +	unsigned long period = freq / HZ;
 +	unsigned long t0, ticks0, j0, window, spin = 0;
++	unsigned long smon_mask, smon_open;
 +
 +	if (!freq || !period)
 +		k4s_fail(K4S_FAIL_S6, "geometry", freq);
@@ -485,10 +486,26 @@ index 000000000..0c6ef1edf
 +			   ticks0);
 +
 +	/*
++	 * Test-only exception to ADR-0066 D5.  This image runs entirely in
++	 * supv, where the production rule keeps `cfx_smon cg15 rc2` all ones
++	 * so a source that fires stays pending until the task returns to user
++	 * mode.  S6 is the one case that must observe a real TIMER delivery in
++	 * supv, so open *only* the TIMER source bit (cfxha 15) for this case
++	 * and put the row back exactly as it was (all ones) before returning;
++	 * S1-S5/S7 and every production image keep the closed row.
++	 */
++	smon_mask = dadao_irq_mask_row_smon();
++	k4s_expect("s6-smon-mask-closed", ~0UL, smon_mask, K4S_FAIL_S6);
++	smon_open = smon_mask & ~(1UL << 15);
++	dadao_irq_mask_row_write(smon_open);
++	dadao_early_printf("K4 switch s6: smon_mask=%#lx open=%#lx\n",
++			   smon_mask, smon_open);
++
++	/*
 +	 * Arm the one-shot compare with one period and let the *hardware* raise
-+	 * TIMER; the handler re-arms from each delivery.  No generic clockevent
-+	 * device is registered (K5 owns that upgrade): what ticks here is
-+	 * cfx_hart's compare register alone (contract-see §3).
++	 * TIMER; the handler re-arms from each delivery.  In this image the
++	 * generic clock_event_device registered by `time_init()` owns the
++	 * compare register (contract-see §3).
 +	 */
 +	dadao_clockevent_start();
 +
@@ -496,6 +513,12 @@ index 000000000..0c6ef1edf
 +		spin = dadao_read_time() - t0;
 +	}
 +	dadao_clockevent_stop();
++
++	dadao_irq_mask_row_write(smon_mask);
++	dadao_early_printf("K4 switch s6: smon_mask restored=%#lx\n",
++			   dadao_irq_mask_row_smon());
++	k4s_expect("s6-smon-mask-restored", smon_mask,
++		   dadao_irq_mask_row_smon(), K4S_FAIL_S6);
 +
 +	dadao_early_printf("K4 switch s6: ticks=%lu jiffies_delta=%lu "
 +			   "window=%lu elapsed=%lu\n",

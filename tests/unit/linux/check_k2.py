@@ -1284,12 +1284,13 @@ INJECTIONS = {
     #    transfer itself, not the test: the test keeps asking the same question.
     "no-ra-save": (
         "trap", "arch/dadao/include/asm/entry.h",
-        "\t/* The RA bank: ra0 ({RACNT, MRPTR}) with entries, then the top slot. */\n"
-        "\tset.rd\trd2, PT_RA_BASE\t\t\t/* &frame.ra[0] */\n"
-        "\tstm.o\t{ra0:ra62}, [rb3, rd2]\n"
-        "\tset.rd\trd2, PT_RA_LAST\t\t\t/* &frame.ra[63] */\n"
-        "\tstm.o\t{ra63:ra63}, [rb3, rd2]\n",
-        "\t/* injected: the RA bank is not captured */\n",
+        "\tset.rd\trd20, PT_RA_BASE\n"
+        "\tstm.o\t{ra0:ra62}, [rb3, rd20]\n"
+        "\trd2ra\tra0, rd0, 1\t\t\t/* kernel RAS empty: RACNT=MRPTR=0 */\n"
+        "\tset.rd\trd20, PT_RA_LAST\n"
+        "\tstm.o\t{ra63:ra63}, [rb3, rd20]\n",
+        "\t/* injected: the RA bank is not captured */\n"
+        "\trd2ra\tra0, rd0, 1\t\t\t/* kernel RAS empty: RACNT=MRPTR=0 */\n",
         ("G",),
         lambda rc, text, d: [
             # Any exception before P12 already exposes it: the stale frame is
@@ -1304,11 +1305,10 @@ INJECTIONS = {
     ),
     "no-rf-save": (
         "trap", "arch/dadao/include/asm/entry.h",
-        "\t/* The RF bank, rf0 = FCSR first. */\n"
-        "\tset.rd\trd2, PT_RF_BASE\t\t\t/* &frame.rf[0] */\n"
-        "\tstm.o\t{rf0:rf62}, [rb3, rd2]\n"
-        "\tset.rd\trd2, PT_RF_LAST\t\t\t/* &frame.rf[63] */\n"
-        "\tstm.o\t{rf63:rf63}, [rb3, rd2]\n",
+        "\tset.rd\trd20, PT_RF_BASE\n"
+        "\tstm.o\t{rf0:rf62}, [rb3, rd20]\n"
+        "\tset.rd\trd20, PT_RF_LAST\n"
+        "\tstm.o\t{rf63:rf63}, [rb3, rd20]\n",
         "\t/* injected: the RF bank is not captured */\n",
         ("G",),
         lambda rc, text, d: [
@@ -1324,11 +1324,10 @@ INJECTIONS = {
     # runs the same macro, and the async half of the G group has to see it.
     "no-rf-save-irq": (
         "irq", "arch/dadao/include/asm/entry.h",
-        "\t/* The RF bank, rf0 = FCSR first. */\n"
-        "\tset.rd\trd2, PT_RF_BASE\t\t\t/* &frame.rf[0] */\n"
-        "\tstm.o\t{rf0:rf62}, [rb3, rd2]\n"
-        "\tset.rd\trd2, PT_RF_LAST\t\t\t/* &frame.rf[63] */\n"
-        "\tstm.o\t{rf63:rf63}, [rb3, rd2]\n",
+        "\tset.rd\trd20, PT_RF_BASE\n"
+        "\tstm.o\t{rf0:rf62}, [rb3, rd20]\n"
+        "\tset.rd\trd20, PT_RF_LAST\n"
+        "\tstm.o\t{rf63:rf63}, [rb3, rd20]\n",
         "\t/* injected: the RF bank is not captured */\n",
         ("G",),
         lambda rc, text, d: [
@@ -1347,10 +1346,10 @@ INJECTIONS = {
     # give this injection nothing to observe).
     "no-rf-restore": (
         "trap", "arch/dadao/include/asm/entry.h",
-        "\tset.rd\trd2, PT_RF_BASE\n"
-        "\tldm.o\t{rf0:rf62}, [rb3, rd2]\n"
-        "\tset.rd\trd2, PT_RF_LAST\n"
-        "\tldm.o\t{rf63:rf63}, [rb3, rd2]\n",
+        "\tset.rd\trd20, PT_RF_BASE\n"
+        "\tldm.o\t{rf0:rf62}, [rb3, rd20]\n"
+        "\tset.rd\trd20, PT_RF_LAST\n"
+        "\tldm.o\t{rf63:rf63}, [rb3, rd20]\n",
         "\t/* injected: the RF bank is not restored */\n",
         ("G",),
         lambda rc, text, d: [
@@ -1364,25 +1363,29 @@ INJECTIONS = {
     ),
     "no-ra-restore": (
         "trap", "arch/dadao/include/asm/entry.h",
-        "\tset.rd\trd2, PT_RA_BASE\n"
-        "\tldm.o\t{ra0:ra62}, [rb3, rd2]\t\t/* ra0 = {RACNT, MRPTR} */\n"
-        "\tset.rd\trd2, PT_RA_LAST\n"
-        "\tldm.o\t{ra63:ra63}, [rb3, rd2]\n",
+        "\tset.rd\trd20, PT_RA_BASE\n"
+        "\tldm.o\t{ra0:ra62}, [rb3, rd20]\t\t/* ra0 = {RACNT, MRPTR} */\n"
+        "\tset.rd\trd20, PT_RA_LAST\n"
+        "\tldm.o\t{ra63:ra63}, [rb3, rd20]\n",
         "\t/* injected: the RA bank is not restored */\n",
         ("G",),
         lambda rc, text, d: [
-            ("出口漏恢复 ra：P12 报「出口后」差异明细",
+            # The stale RAS frame usually surfaces before P12: the next `ret`
+            # after the escape underflows/overflows.  Either observation is the
+            # same defect (the handler's RA bank reached the interrupted code).
+            ("出口漏恢复 ra：P12 报「出口后」差异明细，或更早的异常即因 RAS 被破坏而具名终止",
              bool(re.search(r"^K2 probe P12: pass=\d+ after_first=", text,
-                            re.MULTILINE)),
-             "P12 after_first= 行", "无（出口污染未被发现）"),
+                            re.MULTILINE))
+             or (rc != 0 and bool(re.search(r"cause=RAS(U|O)F\(", text))),
+             "P12 after_first= 行 或 RASUF/RASOF 具名终止", _ras_state(text)),
         ],
     ),
     "ra-last-slot-off-by-one": (
         "trap", "arch/dadao/include/asm/entry.h",
-        "\tset.rd\trd2, PT_RA_LAST\t\t\t/* &frame.ra[63] */\n"
-        "\tstm.o\t{ra63:ra63}, [rb3, rd2]\n",
-        "\tset.rd\trd2, PT_RA_LAST - 8\t\t/* injected: ra62's slot */\n"
-        "\tstm.o\t{ra63:ra63}, [rb3, rd2]\n",
+        "\tset.rd\trd20, PT_RA_LAST\n"
+        "\tstm.o\t{ra63:ra63}, [rb3, rd20]\n",
+        "\tset.rd\trd20, PT_RA_LAST - 8\n"
+        "\tstm.o\t{ra63:ra63}, [rb3, rd20]\n",
         ("G",),
         lambda rc, text, d: [
             ("帧偏移错一位：P12 报帧差异，或更早的异常即因 RAS 被破坏而具名终止",

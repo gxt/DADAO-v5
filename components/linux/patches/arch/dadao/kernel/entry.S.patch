@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/entry.S b/arch/dadao/kernel/entry.S
 new file mode 100644
-index 000000000..cb7dad0c7
+index 000000000..99e4edf7e
 --- /dev/null
 +++ b/arch/dadao/kernel/entry.S
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,136 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO context switch (m14-linux-017).
@@ -42,14 +42,14 @@ index 000000000..cb7dad0c7
 + *                  task already has it saved and a switch must not touch it.
 + *   caller-saved — `rd4-rd31`/`rb4-rb31` are the caller's to lose; the switch
 + *                  is called from C and may clobber them (contract-abi §4.6).
-+ *                  The staging registers used below are `rd2` (reserved for
++ *                  The staging registers used below are `rd19` (reserved for
 + *                  exactly this kind of use, ADR-0018 C6) and `rb2` (frame
 + *                  pointer, only touched on the branch that never returns).
 + *
 + * Block-transfer bases: `stm`/`ldm` must not have their base register inside the
 + * transfer range (spec/SimRISC-01 §1/§2) — `rb16`/`rb17` are the ABI's first two
 + * address arguments (contract-abi §4.1) and belong to neither bank; the index
-+ * register is `rd2`, restored by the RD block on the way in.
++ * register is `rd19`, restored by the RD block on the way in.
 + *
 + * Resuming: a task that was switched out returns through its own `call
 + * __switch_to` entry — that entry is the top of the restored RAS, so a plain
@@ -74,26 +74,26 @@ index 000000000..cb7dad0c7
 +	st.o	rb1, [rb16, THREAD_SP]
 +	st.o	rb2, [rb16, THREAD_FP]
 +
-+	set.rd	rd2, THREAD_RD
-+	stm.o	{rd32:rd63}, [rb16, rd2]
-+	set.rd	rd2, THREAD_RB
-+	stm.o	{rb32:rb63}, [rb16, rd2]
++	set.rd	rd19, THREAD_RD
++	stm.o	{rd32:rd63}, [rb16, rd19]
++	set.rd	rd19, THREAD_RB
++	stm.o	{rb32:rb63}, [rb16, rd19]
 +
-+	set.rd	rd2, THREAD_RAS
-+	stm.o	{ra0:ra62}, [rb16, rd2]		/* ra0 = {RACNT, MRPTR} */
-+	set.rd	rd2, THREAD_RAS_LAST
-+	stm.o	{ra63:ra63}, [rb16, rd2]
++	set.rd	rd19, THREAD_RAS
++	stm.o	{ra0:ra62}, [rb16, rd19]		/* ra0 = {RACNT, MRPTR} */
++	set.rd	rd19, THREAD_RAS_LAST
++	stm.o	{ra63:ra63}, [rb16, rd19]
 +
 +	/* ---- load @next (rb17) ---- */
-+	set.rd	rd2, THREAD_RD
-+	ldm.o	{rd32:rd63}, [rb17, rd2]
-+	set.rd	rd2, THREAD_RB
-+	ldm.o	{rb32:rb63}, [rb17, rd2]
++	set.rd	rd19, THREAD_RD
++	ldm.o	{rd32:rd63}, [rb17, rd19]
++	set.rd	rd19, THREAD_RB
++	ldm.o	{rb32:rb63}, [rb17, rd19]
 +
-+	set.rd	rd2, THREAD_RAS
-+	ldm.o	{ra0:ra62}, [rb17, rd2]
-+	set.rd	rd2, THREAD_RAS_LAST
-+	ldm.o	{ra63:ra63}, [rb17, rd2]
++	set.rd	rd19, THREAD_RAS
++	ldm.o	{ra0:ra62}, [rb17, rd19]
++	set.rd	rd19, THREAD_RAS_LAST
++	ldm.o	{ra63:ra63}, [rb17, rd19]
 +
 +	/*
 +	 * The stack last: from here on this frame's own stack is gone, so the
@@ -111,12 +111,32 @@ index 000000000..cb7dad0c7
 +	 * pop — the same `call`/`ret` pairing the task had before the switch
 +	 * (contract-abi §2.3).
 +	 */
-+	ld.o	rd2, [rb17, THREAD_RA]
-+	br.z	{rd2}?, [rb0, .Lresume_old]
-+	set.rb	rb16, 0
-+	jump	[rb16, rd2, 0]			/* fresh task: never returns here */
++	ld.o	rd19, [rb17, THREAD_RA]
++	br.z	{rd19}?, [rb0, .Lresume_old]
++	/* fresh task: arg0 = the task we switched away from, zero-base jump */
++	rb2rb	{rb16}, {rb18}
++	set.rb	rb5, 0
++	jump	[rb5, rd19, 0]			/* fresh task: never returns here */
 +.Lresume_old:
 +	ret	rd0, 0				/* back into @next's schedule() */
++
++/*
++ * struct task_struct *dadao_switch_to(struct task_struct *prev,
++ *                                     struct task_struct *next)
++ *   rb16 = prev task, rb17 = next task; rb8 = prev task (pointer return).
++ * The register half still takes thread_struct pointers; the wrapper only
++ * converts and keeps the outgoing task for switch_to()'s `last`.
++ */
++	.globl	dadao_switch_to
++	.p2align 2
++dadao_switch_to:
++	rb2rb	{rb18}, {rb16}
++	add.si	rb16, TASK_THREAD
++	add.si	rb17, TASK_THREAD
++	set.rb	rb5, dadao_switch_to_asm
++	call	[rb5, rd0, 0]
++	rb2rb	{rb8}, {rb18}
++	ret	rd0, 0
 +
 +.Lstuck:
 +	jump	[rb0, .Lstuck]

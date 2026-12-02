@@ -85,6 +85,7 @@ CONTRACT_ABI = _REPO / ".tao" / "contracts" / "contract-abi.md"
 #: (`make check-config-pins`, ISS-470; an int pinned ``"n"`` is "left unset"
 #: because its `depends on` is not met).
 CONFIG_PINS = {
+    "CONFIG_DADAO_K6_SHELL": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_TIME_STOP": "n",
@@ -568,13 +569,13 @@ def static_recon(rep: Report, snap: dict | None) -> None:
 INJECTIONS = {
     "no-rd32-save": (
         "arch/dadao/kernel/entry.S",
-        "\tset.rd\trd2, THREAD_RD\n\tstm.o\t{rd32:rd63}, [rb16, rd2]\n",
+        "\tset.rd\trd19, THREAD_RD\n\tstm.o\t{rd32:rd63}, [rb16, rd19]\n",
         "",
         "S1", "__switch_to 不保存 rd32-63 ⇒ A 的库留在寄存器里，S1 红"),
     "restore-wrong-order": (
         "arch/dadao/kernel/entry.S",
-        "\tset.rd\trd2, THREAD_RB\n\tldm.o\t{rb32:rb63}, [rb17, rd2]\n",
-        "\tset.rd\trd2, THREAD_RAS\n\tldm.o\t{rb32:rb63}, [rb17, rd2]\n",
+        "\tset.rd\trd19, THREAD_RB\n\tldm.o\t{rb32:rb63}, [rb17, rd19]\n",
+        "\tset.rd\trd19, THREAD_RAS\n\tldm.o\t{rb32:rb63}, [rb17, rd19]\n",
         "S1", "恢复用了错的偏移 ⇒ B 的库搬到 RAS 区，S1 红"),
     "no-asid-write": (
         "arch/dadao/mm/mmu.c",
@@ -588,7 +589,7 @@ INJECTIONS = {
         "S4", "切换碰 rb3（rbtp）⇒ S4 红"),
     "no-rbtp-save": (
         "arch/dadao/include/asm/entry.h",
-        "\tst.o\trd2, [rb3, PT_RB_BASE + 3 * 8]\t/* frame.rb[3] = the real rbtp */\n",
+        "\tst.o\trd20, [rb3, PT_RB_BASE + 3 * 8]\t/* frame.rb[3] = the real rbtp */\n",
         "",
         "S5", "用户态帧不保存 rb3(rbtp) ⇒ A/B 往返后帧校验红"),
     "no-timer-arm": (
@@ -679,6 +680,28 @@ def selfcheck() -> int:
     return 0
 
 
+def judge_s2_only(rep: Report, text: str, rc: int) -> None:
+    """Only the switch_to() `last` contract: two kernel threads, both advance,
+    no task resumes as somebody else.  Used by check-linux-switch-last.
+
+    The gate judges S2 itself *and* the image's self-report: a kernel that
+    says `K4 switch FAIL` (or `K4 check ... FAIL`) has a failed case in the
+    same boot, and ignoring that line would turn a red image green.
+    """
+    s2 = one(text, "K4 switch s2: c0=")
+    rep.check("S2", "S2 双任务行存在", True, s2 is not None)
+    if s2:
+        rep.check("S2", "S2 两个任务都推进", "4/4",
+                  f"{s2.get('c0')}/{s2.get('c1')}")
+        rep.check("S2", "S2 切换后 current == 自己（back_bad）", "0",
+                  s2.get("back_bad"))
+    fail_lines = [line.strip() for line in text.splitlines()
+                  if line.startswith("K4 switch FAIL")
+                  or (line.startswith("K4 check ")
+                      and line.rstrip().endswith("FAIL"))]
+    rep.check("S2", "内核无自报 FAIL 行", [], fail_lines)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="M14 K4 context-switch probe")
     parser.add_argument("--selfcheck", action="store_true",
@@ -687,6 +710,8 @@ def main() -> int:
                         help=f"one of: {', '.join(sorted(INJECTIONS))}")
     parser.add_argument("--no-inject", action="store_true",
                         help="only the cases (no injection rounds)")
+    parser.add_argument("--case", choices=("S2",),
+                        help="only judge this case (check-linux-switch-last)")
     args = parser.parse_args()
 
     if args.selfcheck:
@@ -694,15 +719,19 @@ def main() -> int:
 
     rep = Report()
     rc, snap = build_image()
-    static_recon(rep, snap)
+    if args.case != "S2":
+        static_recon(rep, snap)
     if snap is None:
         print("k4_switch_probe: no image; judging stops here", file=sys.stderr)
         return 1
     rom = firmware()
     rc, out = boot("switch", rom)
-    judge(rep, out, rc)
+    if args.case == "S2":
+        judge_s2_only(rep, out, rc)
+    else:
+        judge(rep, out, rc)
 
-    if not args.no_inject:
+    if args.case != "S2" and not args.no_inject:
         names = args.inject or sorted(INJECTIONS)
         for name in names:
             if name not in INJECTIONS:

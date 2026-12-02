@@ -79,7 +79,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         linux-defconfig linux-vmlinux linux-initramfs \
         check-linux-toolchain check-linux-boot-contract check-config-pins \
         check-linux-k0 check-linux-k1 \
-        check-linux-k2 check-linux-k5 check-linux-k6 \
+        check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last \
         check-picolibc-tests check-picolibc-tests-full \
         check-modules check-full check-components check-knowledge-refs check-comment-refs \
         check-inst-asm inst-signature-data check-tests-index check-inst-macro-scope check-arch check-arch-smoke check-arch-self-test \
@@ -192,7 +192,7 @@ GATE_LOCKED_TARGETS = install-host install-cfx-aliases clean-work \
                       build-builtins build-bootrom build-picolibc build-musl build-musl-shared \
                       build-busybox \
                       linux-defconfig linux-vmlinux linux-initramfs \
-                      check-linux-k0 check-linux-k1 check-linux-k2 check-linux-k5 check-linux-k6 \
+                      check-linux-k0 check-linux-k1 check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last \
                       test-codegen test-elf test-m6 test-picolibc-smoke \
                       check-lit check-lit-full \
                       check-inst-asm check-idl check-arch check-arch-smoke \
@@ -1218,6 +1218,9 @@ _locked-check-linux-k5:
 
 _locked-check-linux-k6:
 	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/check_k6.py
+
+_locked-check-linux-switch-last:
+	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/k4_switch_probe.py --case S2 --no-inject
 
 check-linux-toolchain:
 	@$(PYTHON) tests/unit/linux/check_toolchain.py

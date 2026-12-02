@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/head.S b/arch/dadao/kernel/head.S
 new file mode 100644
-index 000000000..6bff7bd65
+index 000000000..85143b531
 --- /dev/null
 +++ b/arch/dadao/kernel/head.S
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,150 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO kernel entry — K1: own stack, boot info validation, start_kernel().
@@ -46,6 +46,9 @@ index 000000000..6bff7bd65
 +	.globl _start
 +	.p2align 4
 +_start:
++	/* 0. Kernel RAS: RACNT=0, MRPTR=0; never use MemRAS. */
++	rd2ra	ra0, rd0, 1
++
 +	/* 1. Early stack: rb1 (SP) is undefined on entry. */
 +	set.rb rb1, early_stack_top
 +
@@ -57,17 +60,17 @@ index 000000000..6bff7bd65
 +
 +	/*
 +	 * 3. Clear .bss.  br.eq compares two *rd* registers (SimRISC-06 §1),
-+	 * so mirror the cursor and the bound into rd2/rd3 and advance both.
++	 * so mirror the cursor and the bound into rd20/rd21 and advance both.
 +	 */
 +	set.rb rb2, __bss_start
 +	set.rb rb3, __bss_stop
-+	set.rd rd2, rb2
-+	set.rd rd3, rb3
++	set.rd rd20, rb2
++	set.rd rd21, rb3
 +.Lbss_loop:
-+	br.eq {rd2, rd3}?, [rb0, .Lbss_done]
++	br.eq {rd20, rd21}?, [rb0, .Lbss_done]
 +	st.o rd0, [rb2, 0]
 +	add.si rb2, 8
-+	add.si rd2, 8
++	add.si rd20, 8
 +	jump [rb0, .Lbss_loop]
 +.Lbss_done:
 +

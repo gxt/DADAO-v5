@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/ptrace.h b/arch/dadao/include/asm/ptrace.h
 new file mode 100644
-index 000000000..8a7d58153
+index 000000000..83f82c244
 --- /dev/null
 +++ b/arch/dadao/include/asm/ptrace.h
-@@ -0,0 +1,202 @@
+@@ -0,0 +1,203 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef __ASM_PTRACE_H
 +#define __ASM_PTRACE_H
@@ -49,9 +49,10 @@ index 000000000..8a7d58153
 + * `PT_STATUS == 0 == PT_RD_BASE`.
 + *
 + * Neither slot is ever *loaded back into a register*: `DADAO_GPR_RESTORE`
-+ * (asm/entry.h) writes rb1/rb2, rb4-rb63, rb3, rd1, rd4-rd63, rd2 and rd3 and
-+ * stops there — writing `rd0`/`rb0` would be `ILLI` (they are the read-only
-+ * ones).  So the two words are pure software state inside the frame.
++ * (asm/entry.h) writes rb1/rb2, rb4-rb63, rb3, rd1, rd4-rd19, rd20, rd21,
++ * rd22-rd63, rd2 and rd3 and stops there — writing `rd0`/`rb0` would be `ILLI`
++ * (they are the read-only ones).  So the two words are pure software state
++ * inside the frame.
 + *
 + * `ip` is `excp_cause_ip` (spec/DADAO-12 §3.6, the entry record's `cg5 rc2`)
 + * and is the software copy.  Since m14-linux-046 it is the frame's **resume

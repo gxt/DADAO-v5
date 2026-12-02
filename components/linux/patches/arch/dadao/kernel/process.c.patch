@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/process.c b/arch/dadao/kernel/process.c
 new file mode 100644
-index 000000000..3ec6e3317
+index 000000000..8ea0ca087
 --- /dev/null
 +++ b/arch/dadao/kernel/process.c
-@@ -0,0 +1,866 @@
+@@ -0,0 +1,853 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO process model (K4, m14-linux-016).
@@ -301,9 +301,8 @@ index 000000000..3ec6e3317
 + */
 +
 +/* The register half: kernel/entry.S (why each part moves is documented there). */
-+void dadao_switch_to_asm(struct thread_struct *prev, struct thread_struct *next);
++struct task_struct *dadao_switch_to(struct task_struct *prev, struct task_struct *next);
 +
-+static noinline struct task_struct *dadao_current_after_switch(void);
 +
 +__visible struct task_struct *__switch_to(struct task_struct *prev,
 +					  struct task_struct *next)
@@ -325,9 +324,7 @@ index 000000000..3ec6e3317
 +	 */
 +	prev->thread.irq_flags = dadao_soft_irq_flags;
 +	dadao_soft_irq_flags = next->thread.irq_flags;
-+	next->thread.last = prev;
-+	dadao_switch_to_asm(&prev->thread, &next->thread);
-+	return dadao_current_after_switch()->thread.last;
++	return dadao_switch_to(prev, next);
 +}
 +
 +/*
@@ -339,17 +336,7 @@ index 000000000..3ec6e3317
 + * the parent built, and entering user mode is the same `trap cfx_umon` the boot
 + * path uses; for a kernel thread it is `fn(arg)`.
 + */
-+/*
-+ * Force a fresh `current` read after the register switch.  `current` is
-+ * derived from SP; the compiler must not hoist that computation above the
-+ * switch call (it would keep the outgoing task's stack pointer).
-+ */
-+static noinline struct task_struct *dadao_current_after_switch(void)
-+{
-+	return current;
-+}
-+
-+void __noreturn dadao_ret_from_fork(void)
++void __noreturn dadao_ret_from_fork(struct task_struct *prev)
 +{
 +	struct pt_regs *regs = current_pt_regs();
 +
@@ -365,7 +352,7 @@ index 000000000..3ec6e3317
 +	 */
 +	current->thread.ra = 0;
 +
-+	schedule_tail(dadao_current_after_switch()->thread.last);
++	schedule_tail(prev);
 +	if (regs->rb[3] == 0 && regs->ip == (unsigned long)dadao_ret_from_fork) {
 +		/* kernel thread: rd16 = fn, rd17 = arg */
 +		int (*fn)(void *) = (int (*)(void *))regs->rd[16];

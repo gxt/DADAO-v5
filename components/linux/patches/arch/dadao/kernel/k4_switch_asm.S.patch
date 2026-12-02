@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k4_switch_asm.S b/arch/dadao/kernel/k4_switch_asm.S
 new file mode 100644
-index 000000000..2c37739d3
+index 000000000..23e22296a
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_switch_asm.S
 @@ -0,0 +1,315 @@
@@ -25,7 +25,7 @@ index 000000000..2c37739d3
 + *
 + * Register discipline: `rb16-rb19` are the ABI's address arguments (contract-abi
 + * §4.1) and the switch's own arguments — the call is allowed to consume them;
-+ * `rd2` is the reserved staging register (ADR-0018 C6) used as the block index,
++ * `rd16` is the reserved staging register (ADR-0018 C6) used as the block index,
 + * and `rd8` receives `__switch_to`'s return value.  The sentinels therefore sit
 + * in `rd9-rd15`/`rd20-rd31`/`rb8-rb15`/`rb20-rb31` plus `rb2` (the reserved
 + * frame pointer) and `rb3` (rbtp) — the two registers a switch must never touch.
@@ -73,10 +73,10 @@ index 000000000..2c37739d3
 + * Read-only: no load back, so the caller's RAS is untouched.
 + */
 +dadao_k4_ras_dump:
-+	set.rd	rd2, 0
-+	stm.o	{ra0:ra62}, [rb16, rd2]
-+	set.rd	rd2, 504
-+	stm.o	{ra63:ra63}, [rb16, rd2]
++	set.rd	rd16, 0
++	stm.o	{ra0:ra62}, [rb16, rd16]
++	set.rd	rd16, 504
++	stm.o	{ra63:ra63}, [rb16, rd16]
 +	ret	rd0, 0
 +
 +	.p2align 2
@@ -133,18 +133,18 @@ index 000000000..2c37739d3
 + * two buffers would differ).
 + */
 +dadao_k4_ras_idem:
-+	set.rd	rd2, 0
-+	stm.o	{ra0:ra62}, [rb16, rd2]
-+	set.rd	rd2, 504
-+	stm.o	{ra63:ra63}, [rb16, rd2]
-+	set.rd	rd2, 0
-+	ldm.o	{ra0:ra62}, [rb16, rd2]
-+	set.rd	rd2, 504
-+	ldm.o	{ra63:ra63}, [rb16, rd2]
-+	set.rd	rd2, 0
-+	stm.o	{ra0:ra62}, [rb17, rd2]
-+	set.rd	rd2, 504
-+	stm.o	{ra63:ra63}, [rb17, rd2]
++	set.rd	rd16, 0
++	stm.o	{ra0:ra62}, [rb16, rd16]
++	set.rd	rd16, 504
++	stm.o	{ra63:ra63}, [rb16, rd16]
++	set.rd	rd16, 0
++	ldm.o	{ra0:ra62}, [rb16, rd16]
++	set.rd	rd16, 504
++	ldm.o	{ra63:ra63}, [rb16, rd16]
++	set.rd	rd16, 0
++	stm.o	{ra0:ra62}, [rb17, rd16]
++	set.rd	rd16, 504
++	stm.o	{ra63:ra63}, [rb17, rd16]
 +	ret	rd0, 0
 +
 +	.p2align 2
@@ -175,16 +175,16 @@ index 000000000..2c37739d3
 +
 +	/* 0b. keep the caller's callee-saved banks (see .bss note). */
 +	set.rb	rb5, dadao_k4_s1_caller_banks
-+	set.rd	rd2, 0
-+	stm.o	{rd32:rd63}, [rb5, rd2]
-+	set.rd	rd2, 256
-+	stm.o	{rb32:rb63}, [rb5, rd2]
++	set.rd	rd16, 0
++	stm.o	{rd32:rd63}, [rb5, rd16]
++	set.rd	rd16, 256
++	stm.o	{rb32:rb63}, [rb5, rd16]
 +
 +	/* 1. context A: the two banks from `in`. */
-+	set.rd	rd2, 0
-+	ldm.o	{rd32:rd63}, [rb18, rd2]
-+	set.rd	rd2, 256
-+	ldm.o	{rb32:rb63}, [rb18, rd2]
++	set.rd	rd16, 0
++	ldm.o	{rd32:rd63}, [rb18, rd16]
++	set.rd	rd16, 256
++	ldm.o	{rb32:rb63}, [rb18, rd16]
 +
 +	/* ... and the sentinels C cannot pin: caller-saved blocks + FP + rbtp. */
 +	set.rd	rd9, 0x1009
@@ -242,10 +242,10 @@ index 000000000..2c37739d3
 +	call	[rb5, rd0, 0]
 +
 +	/* 4. back in A: record the register file for C to compare. */
-+	set.rd	rd2, S1_RES_RD
-+	stm.o	{rd32:rd63}, [rb19, rd2]
-+	set.rd	rd2, S1_RES_RB
-+	stm.o	{rb32:rb63}, [rb19, rd2]
++	set.rd	rd16, S1_RES_RD
++	stm.o	{rd32:rd63}, [rb19, rd16]
++	set.rd	rd16, S1_RES_RB
++	stm.o	{rb32:rb63}, [rb19, rd16]
 +	st.o	rd9,  [rb19, S1_RES_CALLER + 0 * 8]
 +	st.o	rd10, [rb19, S1_RES_CALLER + 1 * 8]
 +	st.o	rd11, [rb19, S1_RES_CALLER + 2 * 8]
@@ -266,10 +266,10 @@ index 000000000..2c37739d3
 +	st.o	rb15, [rb19, S1_RES_CALLER_RB + 7 * 8]
 +	st.o	rb20, [rb19, S1_RES_CALLER_RB + 8 * 8]
 +	set.rb	rb5, dadao_k4_s1_caller_banks
-+	set.rd	rd2, 0
-+	ldm.o	{rd32:rd63}, [rb5, rd2]
-+	set.rd	rd2, 256
-+	ldm.o	{rb32:rb63}, [rb5, rd2]
++	set.rd	rd16, 0
++	ldm.o	{rd32:rd63}, [rb5, rd16]
++	set.rd	rd16, 256
++	ldm.o	{rb32:rb63}, [rb5, rd16]
 +	ld.o	rb2, [rb19, S1_RES_FP_SAVE]
 +	ret	rd0, 0
 +
@@ -282,10 +282,10 @@ index 000000000..2c37739d3
 +	.globl	dadao_k4_s1_stub
 +dadao_k4_s1_stub:
 +	set.rb	rb18, dadao_k4_s1_seen		/* not rb19: A keeps its result */
-+	set.rd	rd2, 0
-+	stm.o	{rd32:rd63}, [rb18, rd2]
-+	set.rd	rd2, 256
-+	stm.o	{rb32:rb63}, [rb18, rd2]
++	set.rd	rd16, 0
++	stm.o	{rd32:rd63}, [rb18, rd16]
++	set.rd	rd16, 256
++	stm.o	{rb32:rb63}, [rb18, rd16]
 +
 +	/* prev = B (this context), next = A (the one to resume). */
 +	set.rb	rb5, dadao_k4_s1_b_thread	/* &pointer variable */
