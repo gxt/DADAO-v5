@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..cb0311f
+index 0000000..221d23b
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2398 @@
+@@ -0,0 +1,2433 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -268,6 +268,16 @@ index 0000000..cb0311f
 +}
 +
 +/**
++  * A second `cg6` internal-space block of one cfx (`DADAO-12` §3.7).
++  *
++  * `base` is the block's core address; the `start` word is
++  * `base - (cfxha << 42)`, the same normalisation block 0 uses.  Only
++  * `cfx_power` has one: block 0 is its BootROM and block 1 its 8 KiB SRAM
++  * (`spec/Kaiwu §3`, `m20-chipyard-009`).
++  */
++case class GewuCfxSpace(base: BigInt, desc: BigInt, size: BigInt, attr: BigInt)
++
++/**
 +  * One implemented cfx (`cfxha` value + its per-cfx constants).
 +  *
 +  * `id` is the `cfxha` field value (`DADAO-12` §3.8).  `vectorBase` is both the
@@ -307,7 +317,13 @@ index 0000000..cb0311f
 +    * `power_ctrl` unimplemented (access ⇒ CFXREG), so this flag stays off
 +    * there (`m16-chipyard-031`).
 +    */
-+  powerCtrl: Boolean = false
++  powerCtrl: Boolean = false,
++  /**
++    * Optional `cg6` block 1 (`GewuCfxSpace`).  `None` (the default) leaves
++    * block 1 reading 0, i.e. `exists = 0`; `cfx_power` sets it to its 8 KiB
++    * SRAM so the BootROM stays block 0 (`spec/Kaiwu §3`, `m20-chipyard-009`).
++    */
++  space1: Option[GewuCfxSpace] = None
 +)
 +
 +/**
@@ -1500,19 +1516,38 @@ index 0000000..cb0311f
 +    1.U -> perCfx(spaceStart),
 +    2.U -> perCfx(_.spaceSize),
 +    3.U -> perCfx(_.spaceAttr)))
-+  // cg6 is 16 blocks of 4 words (desc/start/size/attr); only block 0 exists.
++  // `m20-chipyard-009`: `cfx_power`'s block 1 is its 8 KiB SRAM (block 0 stays
++  // the BootROM, `spec/Kaiwu §3`).  Every other cfx has no second block, so its
++  // block 1 reads 0 (`exists = 0`), and blocks 2-15 are still hard-wired 0.
++  private def space1(c: GewuCfxParams, f: GewuCfxSpace => BigInt): BigInt =
++    c.space1 match {
++      case Some(s) if (s.desc & 1) != 0 => f(s)
++      case _ => BigInt(0)
++    }
++  private val cg6Data1 = MuxLookup(io.addr.rc(1, 0), 0.U(gp.dataBits.W))(Seq(
++    0.U -> perCfx(c => space1(c, _.desc)),
++    1.U -> perCfx(c => space1(c, s => s.base - (BigInt(c.id) << 42))),
++    2.U -> perCfx(c => space1(c, _.size)),
++    3.U -> perCfx(c => space1(c, _.attr))))
 +  // `exists = 0` (desc bit0) ⇒ start/size/attr read 0 (`DADAO-12` §3.7), which is
 +  // the path cfx_ptw (no internal space) reads through.  Only a machine with a
 +  // spaceless cfx needs that gate: when every implemented cfx has block 0 the
 +  // original expression is kept, so a profile without such a cfx gains no muxing.
 +  private val anySpaceMissing = gp.cfx.exists(c => (c.spaceDesc & 1) == 0)
-+  private val cg6Rdata =
++  private val anySecondSpace = gp.cfx.exists(_.space1.isDefined)
++  private val cg6Block0 =
 +    if (anySpaceMissing) {
-+      Mux(io.addr.rc(5, 2) =/= 0.U, 0.U(gp.dataBits.W),
-+        Mux(io.addr.rc(1, 0) === 0.U || perCfx(_.spaceDesc)(0),
-+          cg6Data, 0.U(gp.dataBits.W)))
++      Mux(io.addr.rc(1, 0) === 0.U || perCfx(_.spaceDesc)(0),
++        cg6Data, 0.U(gp.dataBits.W))
 +    } else {
-+      Mux(io.addr.rc(5, 2) === 0.U, cg6Data, 0.U(gp.dataBits.W))
++      cg6Data
++    }
++  private val cg6Rdata =
++    if (anySecondSpace) {
++      Mux(io.addr.rc(5, 2) === 1.U, cg6Data1,
++        Mux(io.addr.rc(5, 2) === 0.U, cg6Block0, 0.U(gp.dataBits.W)))
++    } else {
++      Mux(io.addr.rc(5, 2) === 0.U, cg6Block0, 0.U(gp.dataBits.W))
 +    }
 +
 +  // The read data is defined for every address (the permission outputs say

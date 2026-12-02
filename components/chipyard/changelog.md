@@ -271,6 +271,10 @@
 
 ## M20
 
+- **2026-12-02 `m20-chipyard-009`**
+  - 摘要：**`cfx_power` `cg6` 块 1 = 8 KiB SRAM（`m20-spec-006` 裁定，`spec/Kaiwu §3`）**。`GewuCfxParams` 增可选 `space1: Option[GewuCfxSpace]`（`GewuCfxSpace(base, desc, size, attr)`，`start = base − (cfxha<<42)`）；`GewuFile` 的 `cg6` 读取按块号选块 0/1，块 2–15 仍读 0；`WumingGewuParams` 给 Vast 的 `cfx_power` 填 `space1 = powerBase`（`desc=0x3`、`size=0x2000`、`attr=0x7`），块 0 保持 BootROM（`desc=0x5`、`start=0x3ff_ffff_0000`、`size=0x1_0000`、`attr=0x5`）；Tiny 无 `powerBase` ⇒ 块 1–15 全 0。**验证**：Vast/Tiny 私有树 elab+Verilator rc=0、`%Error`=0；最小探针经 `+loadmem` dump `cfx_power cg6` 10 槽（块 0 四字段 + 块 1 四字段 + 块 2/15 desc），与 `contracts/machine.yaml`/`spec/Kaiwu §3` 现场派生值逐槽一致；注入 `space1 = None` ⇒ 块 1 槽红，`cp`+md5 还原重建 ⇒ 回绿；私有 `check-patch-tree` chipyard 段 0 problem、`check-knowledge-refs` rc=0。
+  - 执行者：engineer
+
 - **2026-11-30 `m20-chipyard-006`**
   - 摘要：**Tiny 单模式 `switch_run_mode` 写忽略 + 入口 mask 快照取真实寄存器**（`spec/Kaiwu §2`、`DADAO-12 §4.1`–§4.4/§5.2）。`m20-chipyard-003` 给 Tiny 的 `cfx_hmon`/`cfx_power` 打开 `commonRows` 后暴露两处偏差：① `cg3 rc14`（hypv `switch_run_mode`）的 per-cfx 写分支直接落 `switchMode(3)`，而 Kaiwu-Tiny 的约定是**写被接受并忽略、保存值保持 3**；改为 `when(gp.modeEntry)` 才落盘（Vast 仍为真寄存器）。② `excp_prev_intr_mask` 走 `asyncMaskByMode`，其在 `!asyncModel` 时返回全 1，但 §5.2 第 4 步要求快照**当前运行模式 monitor 的 `cg15 rc3`**（Tiny 的该行是真实存储，只是不参与异步进入判定）；改为永远按运行模式从 cfx 序列取寄存器值（无对应 monitor 的模式仍回退全 1）。**验证**：`tests/inst/11-cfx` 的 `cfx2rc_crrr_cfx` 槽 7 与 `escape_ciii_cfx` 槽 4/10/23/28 回到规范值，`tests/arch/expected-divergences.yaml` 删除已闭合的 `DIV-18`。注入（还原两处写法）⇒ 两类槽重新红，`cp`+md5 还原重建后回绿。**全四方 273/274**：唯一红为 `fence_ciii_cfx` 的 gem5 腿（gem5 `cfxReserved` 仍 `35–61`，把 `cfx61`(uart) 误判 ILLI；chipyard 112 B 与 IDL/QEMU 全等），登记 `ISS-m20-048`；L2 `check-idl` 274/274。
   - 执行者：engineer

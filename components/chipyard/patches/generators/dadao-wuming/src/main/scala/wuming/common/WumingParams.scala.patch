@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..185365d
+index 0000000..96d3991
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
-@@ -0,0 +1,631 @@
+@@ -0,0 +1,636 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile parameters (m12-chipyard-001).
@@ -30,7 +30,7 @@ index 0000000..185365d
 +import freechips.rocketchip.devices.tilelink.{CLINTKey, PLICKey}
 +import freechips.rocketchip.interrupts.IntSyncAsyncCrossingSink
 +import freechips.rocketchip.diplomacy._
-+import gewu.{GewuCacheParams, GewuCfxParams, GewuHartParams, GewuParams, GewuPmemParams, GewuPtwParams, GewuTimeParams, GewuUartParams}
++import gewu.{GewuCacheParams, GewuCfxParams, GewuCfxSpace, GewuHartParams, GewuParams, GewuPmemParams, GewuPtwParams, GewuTimeParams, GewuUartParams}
 +
 +/** DADAO core parameters: no RISC-V semantics. */
 +case class WumingCoreParams(
@@ -111,8 +111,9 @@ index 0000000..185365d
 +  timeBase: Option[BigInt] = None,
 +  timeSize: Option[BigInt] = None,
 +  // cfx_power's 8 KiB SRAM (`m20-spec-003`).  The BootROM stays the reset
-+  // vector / `cg6` ROM block; see `WumingGewuParams` for the pending ruling on
-+  // describing both windows of cfx63.
++  // vector / `cg6` ROM block.  `m20-chipyard-009` makes `cfx_power` a two-block
++  // cfx on Vast: block 0 = BootROM (reset vector), block 1 = this 8 KiB SRAM
++  // (`spec/Kaiwu §3`).  Tiny leaves both None ⇒ no second block.
 +  powerBase: Option[BigInt] = None,
 +  powerSize: Option[BigInt] = None
 +)
@@ -189,11 +190,10 @@ index 0000000..185365d
 +    * the current mode's monitor, never into `cfx_ptw` (`contract-tlb` TLB-31).
 +    * `cfx_cache`'s `cache_exist` value is `0b11` on Vast (CACHE-27).
 +    *
-+    * `cfx_power` keeps the BootROM as its `cg6` block and `vectorBase` (the
-+    * reset vector must be the ROM start, `spec/Kaiwu §1.1`) even though it also
-+    * owns an 8 KiB SRAM: `DADAO-12 §3.7` gives one `cg6` block 0 per cfx, and
-+    * how to describe both windows awaits the spec ruling on power's dual area
-+    * (task "待裁定" 2).
++    * `cfx_power` keeps the BootROM as its `cg6` block 0 and `vectorBase` (the
++    * reset vector must be the ROM start, `spec/Kaiwu §1.1`); its 8 KiB SRAM is
++    * `cg6` block 1 (`GewuCfxSpace`, `m20-chipyard-009`), so blocks 2-15 stay
++    * `exists = 0`.  Tiny has no power SRAM ⇒ `space1 = None` (1-15 all 0).
 +    */
 +  def apply(p: WumingCoreParams): GewuParams = GewuParams(
 +    cfx = Seq(
@@ -223,7 +223,12 @@ index 0000000..185365d
 +        spaceAttr = 0x5,
 +        sourceMaskReset = maskInitCfx,
 +        commonRows = true,
-+        powerCtrl = p.useVM)) ++
++        powerCtrl = p.useVM,
++        space1 = p.powerBase.map(b => GewuCfxSpace(
++          base = b,
++          desc = 0x3, // exists | SRAM
++          size = required(p.powerSize, "powerSize"),
++          attr = 0x7)))) ++ // R | W | X
 +      (if (p.useVM) Seq(
 +        // cfx0 umon (`m16-chipyard-019`): 64 KiB SRAM since `m20-spec-003`,
 +        // so its cg6 block 0 is `exists|SRAM`, start = internal offset
