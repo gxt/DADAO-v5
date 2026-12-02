@@ -25,9 +25,9 @@
 
 `m20-linux-013` 按用户“代码先做、测试另立任务”的裁定把这两项移交本件。
 
-## 用户待确认（先问再动）
+## 用户裁定（2026-12-02）
 
-新增 `CONFIG_DADAO_RA0_SELFTEST`（默认 `n`，仅测试镜像 `y`）会进入 `check-config-pins` 的全量 `CONFIG_DADAO_*` 扫描，需要同步 `tools/linux/config_pins.py` 与门控切片。**未经用户确认不得新增 CONFIG 符号**。若用户不同意，退化为“在现有 `CONFIG_DADAO_K4_SWITCH_SELFTEST` 镜像里加一个不改变既有断言的末端相位”，并在任务书写明。
+**不加新 CONFIG**：在现有 `CONFIG_DADAO_K4_SWITCH_SELFTEST` 镜像里加一个**末端相位**（不改变既有 S1–S7 断言的语义/顺序；新增断言单独编号/单独 `check-*`），把 ra0 A/B 回归放进该相位；不新增 `CONFIG_DADAO_*` 符号、不改 `config_pins.py` 的符号面。
 
 ## 目标
 
@@ -39,9 +39,9 @@
 
 ### B. 内核深度 >63 ⇒ RASOF
 
-- 加 test-only 深递归（`CONFIG_DADAO_RA0_SELFTEST` 门控，不进生产路径），递归到 64；
+- 在 `CONFIG_DADAO_K4_SWITCH_SELFTEST` 镜像的末端相位里加 test-only 深递归（不进生产路径），递归到 64；
 - 断言：进入 `cfx_smon`（`prev_mode=2` 或等价）；诊断含 `RASOF`（1<<10）与 `cause_ip`；不静默、不写用户缓冲区；
-- 若现有 `dadao_die` 输出足够，就解析该行；不足则加最小专门诊断（仍只在 selftest 配置下编译）。
+- 若现有 `dadao_die` 输出足够，就解析该行；不足则加最小专门诊断（仍只在 K4 selftest 配置下编译）。
 
 ## 验收
 
@@ -53,4 +53,4 @@
 ## 约束
 
 - 独立 worktree（分支 `m20-linux-014`）；不提交 git；私有 linux 源树 + `make_patch` 导出；还原 `cp`+md5；完成区 ≤30 行、无运行期路径。
-- 新增 CONFIG 符号/`config_pins.py` 改动须用户先确认；号段 `ISS-m20-520`–`529`。
+- 号段 `ISS-m20-520`–`529`。
