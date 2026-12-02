@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/isa.cc b/src/arch/dadao/isa.cc
 new file mode 100644
-index 0000000..19676bc
+index 0000000..aa61fbf
 --- /dev/null
 +++ b/src/arch/dadao/isa.cc
 @@ -0,0 +1,549 @@
@@ -442,12 +442,12 @@ index 0000000..19676bc
 +                     static_cast<unsigned long long>(r.scratchRegsNum),
 +                     static_cast<unsigned long long>(r.asyncIntrMask));
 +        std::fprintf(f, "CFX%02d PREVM:%016llx PREVCFX:%016llx "
-+                     "CIP:%016llx PREVIM:%016llx CID:%016llx "
++                     "PREVIM:%016llx CIP:%016llx CID:%016llx "
 +                     "CINFO:%016llx\n", ha,
 +                     static_cast<unsigned long long>(r.prevRunMode),
 +                     static_cast<unsigned long long>(r.prevCfxCode),
-+                     static_cast<unsigned long long>(r.prevIp),
 +                     static_cast<unsigned long long>(r.prevIntrMask),
++                     static_cast<unsigned long long>(r.prevIp),
 +                     static_cast<unsigned long long>(r.causeId),
 +                     static_cast<unsigned long long>(r.causeInfo));
 +        std::fprintf(f, "CFX%02d ESCRM:%016llx ESCCFX:%016llx "
@@ -475,13 +475,13 @@ index 0000000..19676bc
 +        }
 +    }
 +    // cfx_hart cg15 async capture buffer (spec/DADAO-12 §4.7).
-+    std::fprintf(f, "ASYNC PREVM:%016llx PREVCFX:%016llx CIP:%016llx "
-+                 "PREVIM:%016llx FRAME:%016llx PEND:%016llx VEC:%016llx "
++    std::fprintf(f, "ASYNC PREVM:%016llx PREVCFX:%016llx PREVIM:%016llx "
++                 "CIP:%016llx FRAME:%016llx PEND:%016llx VEC:%016llx "
 +                 "SWM:%016llx\n",
 +                 static_cast<unsigned long long>(node.asyncPrevRunMode),
 +                 static_cast<unsigned long long>(node.asyncPrevCfxCode),
-+                 static_cast<unsigned long long>(node.asyncPrevIp),
 +                 static_cast<unsigned long long>(node.asyncPrevIntrMask),
++                 static_cast<unsigned long long>(node.asyncPrevIp),
 +                 static_cast<unsigned long long>(node.asyncSrcFrame),
 +                 static_cast<unsigned long long>(nodeAsyncPendingSummary(node)),
 +                 static_cast<unsigned long long>(node.asyncExcpVector),

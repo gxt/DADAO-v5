@@ -362,3 +362,7 @@
 - **2026-12-01 m20-spec-005**
   - 摘要：**BootROM 对齐 store 由 `ILLI` 改为 `CFXMEM`（`ISS-m20-040` 用户裁定 B，`ADR-0004 D5.6` rev. 2026-12-01）**。`src/arch/dadao/fs_tlb.cc`（Tiny）与 `node_tlb.cc`（Vast）的「store to BootROM ⇒ ILLI」改为 `machineFaultAt(FaultCFXMEM, pc, va)`：BootROM 属 `cfx_power` 核内地址空间，只读区写入按 `spec/DADAO-12 §5` 报 `CFXMEM`、`cause_info` = 被访问地址。补丁 2 份改（`fs_tlb.cc`/`node_tlb.cc`），`series` 107 不变。
   - 执行者：engineer
+
+- **2026-12-02 m20-gem5-013**
+  - 摘要：**Vast（node）与 Tiny（power/hmon）按 ADR-0065 重排 cfx 现场寄存器并实现进入即屏蔽**。`node_cfx`/`tiny_cfx`：`cg4 rc2/rc3` 互换为 prev intr mask / excp cause ip，`cg5 rc2/rc3` 为 escape intr mask / escape ip（写 rc3 落 48 位对齐）；monitor `cg15 rc2` 承接 async mask、`rc3` 保留读 0；`cfx_hart cg8` 改为 current mode/current cfx/rc2 保留读 0/hart id/cycle/insn（全 RO），`cfx_hart cg15 rc2` 为 async prev intr mask、`rc3` 为 async cause ip；`isa.cc` DUMP 字段序同步。同步异常、`trap`、异步进入在保存入口快照后把进入后运行模式 monitor 的 `cg15 rc2` 全置 1；`escape` 按 cg5 rc2 整字恢复、IP 取 cg5 rc3。新增 `tools/gem5/check_node_cfx_adr0065.py`（trap/sync_fault/async/ro 四例数值探针）；Tiny 共享固件与单测同步新槽位，并在 hmon 数据页 +0x30 保存进入后掩码、断言全 1 与 escape 恢复；`check_swym_atomic.py` 同步 cycle/entry-IP 偏移。`tiny_cfx` 不实现 `cfx_hart`（cg8/cg15）。
+  - 执行者：engineer

@@ -13,6 +13,7 @@
 @@   +0x18 return        异常返回地址（power 写默认值，框架可覆盖；hmon 读）
 @@   +0x20 saved rd63    hmon 保存/恢复
 @@   +0x28 saved rb63    hmon 保存/恢复
+@@   +0x30 entry mask    进入后 monitor cg15 rc2（ADR-0065 D1；hmon 写，应用读）
 @@
 @@ 应用数据区（DATA_BASE = ENTRY + 0x3100）内的字节偏移：
 @@   +0x00 slot_ptr  结果槽指针（应用自建，记录例程追加）
@@ -30,6 +31,7 @@
 	.equ	HMON_SLOT_RETURN,     0x18
 	.equ	HMON_SLOT_RD63,       0x20
 	.equ	HMON_SLOT_RB63,       0x28
+	.equ	HMON_SLOT_ENTRY_MASK, 0x30
 
 	.equ	RECORD_CHECK, ENTRY + 0x2000
 	.equ	DATA_BASE, ENTRY + 0x3100

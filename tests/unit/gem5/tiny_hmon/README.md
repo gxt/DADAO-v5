@@ -34,8 +34,10 @@ old gem5-only dispatch handler (`tiny_hmon_handler.{S,lds}`, 18 instructions /
    four slots read by the application.
 2. `cfx2rd`/`cfx2rc` register file: hmon/power ids, vector, `switch_run_mode`,
    `excp_prev_run_mode`, counters, scratch (cg7 rc62/rc63, N = 2), the
-   `cg15 rc3` mask and both cg6 space descriptors (records 1–16, plus 41 for
-   the cg3 `rc15` low-bit masking).
+   `cg15 rc2` mask and both cg6 space descriptors (records 1–16, plus 41 for
+   the cg3 `rc15` low-bit masking).  After the first monitor entry, checks
+   63/64 assert the ADR-0065 D1 entry mask (handler-saved +0x30 == all ones)
+   and that `escape` restored the pre-entry cg5 rc2 mask (0x0F0F).
 3. Five synchronous fault classes × 3 cases each (records 17–31): `CFXMEM`,
    `ILLI`, `UNDI`, `MALIGN`, `IALIGN`.  The handler only saves the cause
    registers; the application-supplied return slot picks the landing, so a

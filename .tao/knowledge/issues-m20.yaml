@@ -1674,3 +1674,14 @@
     pending。当前被「进入后 mask 全 1」封住、不触发重入，不影响本任务断言，但属待定位的模型/交付状态残留。
     来源：m20-qemu-007 完成区新发现③ + 第 1 轮 reviewer 验收。落点：定位 bootrom 为何遗留 PMEM_DMA pending，
     并在 `dadao_async_pending_summary` / `src_pending` 里明确 ack 语义后收口。'
+- id: ISS-m20-461
+  scope:
+  - gem5
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】`tools/gem5/build_gem5.py` 在日志里用 `source.relative_to(ROOT)`，当 `--source`
+    是私有树且位于主仓库 `.work/private/<task>/source/gem5`（工作树外）时抛 ValueError（rc=1），
+    私有构建只能绕过 Makefile 直接调用脚本。落点：对 `source` 先 `Path.resolve()` 并用
+    `os.path.relpath`（或仅打印绝对路径），与 `link_build_dir` 的 ISS-355 同类修法。来源：m20-gem5-013 证据。'

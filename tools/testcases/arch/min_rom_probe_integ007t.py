@@ -102,7 +102,8 @@ def layout_inc_slots(bld):
             "HMON_SLOT_CAUSE_INFO": bld.HMON_SLOT_CAUSE_INFO,
             "HMON_SLOT_RETURN": bld.HMON_SLOT_RETURN,
             "HMON_SLOT_RD63": bld.HMON_SLOT_RD63,
-            "HMON_SLOT_RB63": bld.HMON_SLOT_RB63}
+            "HMON_SLOT_RB63": bld.HMON_SLOT_RB63,
+            "HMON_SLOT_ENTRY_MASK": bld.HMON_SLOT_ENTRY_MASK}
     have = {}
     with open(LAYOUT_INC, encoding="utf-8") as stream:
         for line in stream:
@@ -128,9 +129,10 @@ def hmon_layout_words(bld):
         HMON_BODY + 0x14: _ldst(ST_O_RD, rd63, rb63, bld.HMON_SLOT_CAUSE_ID),
         HMON_BODY + 0x1C: _ldst(ST_O_RD, rd63, rb63, bld.HMON_SLOT_CAUSE_IP),
         HMON_BODY + 0x24: _ldst(ST_O_RD, rd63, rb63, bld.HMON_SLOT_CAUSE_INFO),
-        HMON_BODY + 0x28: _ldst(LD_O_RD, rd63, rb63, bld.HMON_SLOT_RETURN),
-        HMON_BODY + 0x30: _ldst(LD_O_RD, rd63, rb63, bld.HMON_SLOT_RD63),
-        HMON_BODY + 0x34: _ldst(LD_O_RB, rb63, rb63, bld.HMON_SLOT_RB63),
+        HMON_BODY + 0x2C: _ldst(ST_O_RD, rd63, rb63, bld.HMON_SLOT_ENTRY_MASK),
+        HMON_BODY + 0x30: _ldst(LD_O_RD, rd63, rb63, bld.HMON_SLOT_RETURN),
+        HMON_BODY + 0x38: _ldst(LD_O_RD, rd63, rb63, bld.HMON_SLOT_RD63),
+        HMON_BODY + 0x3C: _ldst(LD_O_RB, rb63, rb63, bld.HMON_SLOT_RB63),
     }
 PASS_EXIT = 0x21
 # spec/Kaiwu §1.1 / DADAO-13 §1: hmon SRAM base == initial exception

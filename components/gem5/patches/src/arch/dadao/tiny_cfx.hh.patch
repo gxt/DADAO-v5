@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/tiny_cfx.hh b/src/arch/dadao/tiny_cfx.hh
 new file mode 100644
-index 0000000..319dad6
+index 0000000..47b6285
 --- /dev/null
 +++ b/src/arch/dadao/tiny_cfx.hh
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,164 @@
 +// DADAO Tiny machine model: cfx_power (cfx63) + cfx3 hmon.
 +//
 +// Source of truth: spec/Kaiwu §1.1/§2/§3/§4.1/§4.4/§5/§6/§7.1 and
@@ -64,25 +64,27 @@ index 0000000..319dad6
 +    uint64_t cgRegDeleg = 0;
 +};
 +
-+/** One implemented Tiny cfx (power or hmon).  Field layout follows the 0.8.1
++/** One implemented Tiny cfx (power or hmon).  Field layout follows the 0.8.2
 + *  contract: cg4 = synchronous exception frame, cg5 = escape intent,
 + *  cg6 = internal space description (computed), cg7 = config/counters +
 + *  scratch (spec/DADAO-12 §3.5-§3.8). */
 +struct TinyCfxRegs
 +{
 +    TinyCfxMode mode[4];
-+    /* cg4 rc0-rc5 entry record + cause fields (HW; software write => CFXREG). */
++    /* cg4 rc0-rc5 entry record + cause fields (HW; software write => CFXREG):
++     * rc2 = prev intr mask, rc3 = excp cause ip (ADR-0065 D2). */
 +    uint64_t prevRunMode = 0;
 +    uint64_t prevCfxCode = 0;
-+    uint64_t prevIp = 0;
 +    uint64_t prevIntrMask = 0;
++    uint64_t prevIp = 0;
 +    uint64_t causeId = 0;
 +    uint64_t causeInfo = 0;
-+    /* cg5 rc0-rc3 export intent (HW/RW); rc3 resets to all ones. */
++    /* cg5 rc0-rc3 export intent (HW/RW): rc2 = escape intr mask (reset all
++     * ones), rc3 = escape ip (ADR-0065 D3). */
 +    uint64_t escapeRunMode = 0;
 +    uint64_t escapeCfxCode = 0;
-+    uint64_t escapeIp = 0;
 +    uint64_t escapeIntrMask = ~0ULL;
++    uint64_t escapeIp = 0;
 +    /* cg7 rc0-rc6 config/counters (HW/RO). */
 +    uint64_t cfxId = 0;
 +    uint64_t version = 0;
@@ -92,8 +94,8 @@ index 0000000..319dad6
 +    uint64_t escapeNum = 0;
 +    uint64_t scratchRegsNum = 0;
 +    uint64_t scratch[16] = {};
-+    /* cg15 rc3 async source mask (cfx0-3 only): bit = source cfxha,
-+     * 0 = allow, 1 = mask, reset all ones (ADR-0064 D6). */
++    /* cg15 rc2 async source mask (cfx0-3 only): bit = source cfxha,
++     * 0 = allow, 1 = mask, reset all ones (ADR-0065 D4; rc3 reads 0). */
 +    uint64_t asyncIntrMask = 0;
 +};
 +

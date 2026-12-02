@@ -55,8 +55,9 @@ profile:
 # record would not match the ELF symbols.  The hand-over record (0) reads the
 # same slots: power's default return address is `boot_magic_trap + 4`.
 # m20-gem5-005: the shared handler now reads the 0.8.1 slots
-# (cg4 rc4/rc2/rc5, cg5 rc2), so the shared BootROM digest moved.
-shared_bootrom_md5: 4d13ab54bb4f351cd7269ec8afb06cb5
+# (cg4 rc4/rc3/rc5, cg5 rc3); m20-gem5-013 moved rc3 to excp cause ip and
+# cg5 rc3 to escape ip under ADR-0065, so the shared BootROM digest moved.
+shared_bootrom_md5: cabdd2901de795e74df844e2c001a9a6
 
 # Not yet executable in this task:
 #   * chipyard: regenerate resources/dadao/bootrom/bootrom.tiny.hex from the
@@ -77,7 +78,7 @@ records:
     info: (0x7F << 24) | (3 << 18) | 0x30001
     return_slot: boot_magic_trap + 4
 
-  # 1..16: cfx2rd/cfx2rc register checks (0.8.1 slot map: cg4 = sync
+  # 1..16: cfx2rd/cfx2rc register checks (0.8.2 slot map, ADR-0065: cg4 = sync
   # exception frame, cg5 = escape intent, cg6 = space description,
   # cg7 rc0-rc6 = config/counters + scratch window rc62/rc63).
   - {kind: check, id: 1, expect: 3}                       # hmon cfx_id (cg7 rc0)
@@ -87,7 +88,7 @@ records:
   - {kind: check, id: 5, expect: 3}                       # hmon excp_prev_run_mode (cg4 rc0)
   - {kind: check, id: 6, expect: 1}                       # hmon trap_num (cg7 rc2)
   - {kind: check, id: 7, expect: 0x1122334455667788}      # scratch round trip (cg7 rc63, N=2)
-  - {kind: check, id: 8, expect: 0x0F0F}                  # cg15 rc3 async intr mask RW
+  - {kind: check, id: 8, expect: 0x0F0F}                  # cg15 rc2 async intr mask RW
   - {kind: check, id: 9, expect: 0x3}                     # hmon cg6 desc: exists|SRAM
   - {kind: check, id: 10, expect: hmon_base - (3 << 42)}  # hmon cg6 start
   - {kind: check, id: 11, expect: hmon_size}              # hmon cg6 size
@@ -118,6 +119,11 @@ records:
   # 17..19: CFXMEM (1 << 1).  info = the illegal access address; the return
   # slot is the application's landing address read back from +0x18.
   - {kind: cause, cause: CFXMEM, cause_id: 0x2, ip: f_mem0, info: 0x10_0000_0000, return_slot: land_mem0}
+  # ADR-0065 D1: the first monitor entry after check 8 saved the post-entry
+  # hmon mask (all ones) to hmon data page +0x30; `escape` then restored the
+  # pre-entry mask from cg5 rc2 (0x0F0F) -- both directions asserted.
+  - {kind: check, id: 63, expect: 0xFFFF_FFFF_FFFF_FFFF}  # entry-time monitor cg15 rc2 (all ones)
+  - {kind: check, id: 64, expect: 0x0F0F}                  # escape restored cg5 rc2 mask
   - {kind: cause, cause: CFXMEM, cause_id: 0x2, ip: f_mem1, info: 0xFFFF_FF80_0000, return_slot: land_mem1}
   - {kind: cause, cause: CFXMEM, cause_id: 0x2, ip: f_mem2, info: hmon_base + 0x1_0000, return_slot: land_mem2}
 

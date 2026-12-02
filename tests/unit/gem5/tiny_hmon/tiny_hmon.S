@@ -134,11 +134,11 @@ main:
 	set.zw	rd12, wp0, 7
 	call	[rb20, rd0, 0]
 
-	@@ cg15 rc3 `cfx_hmon_async_intr_mask` is RW (DADAO-12 §4.1/§5.4;
-	@@ ADR-0064 D6: the mask moved here, cg8 rc1 is reserved).
+	@@ cg15 rc2 `cfx_hmon_async_intr_mask` is RW (DADAO-12 §4.1/§5.4;
+	@@ ADR-0065 D4: the mask moved to rc2, rc3 is reserved and reads 0).
 	set.rd rd11, 0x0000000000000F0F
-	cfx2rc	cfx_hmon, cg15, rc3, rd11
-	cfx2rd	cfx_hmon, cg15, rc3, rd10
+	cfx2rc	cfx_hmon, cg15, rc2, rd11
+	cfx2rd	cfx_hmon, cg15, rc2, rd10
 	set.zw	rd12, wp0, 8
 	call	[rb20, rd0, 0]
 
@@ -270,6 +270,17 @@ f_mem0:
 	.globl	land_mem0
 land_mem0:
 	call	[rb21, rd0, 0]
+	@@ ADR-0065 D1/D3: the handler saved the post-entry hmon mask (all ones)
+	@@ to +0x30; `escape` restored the pre-entry mask from cg5 rc2 (0x0F0F,
+	@@ written by check 8).  Both directions are asserted here.
+	ld.o	rd10, [rb22, HMON_SLOT_ENTRY_MASK]
+	set.rd rd11, 0xFFFFFFFFFFFFFFFF
+	set.zw	rd12, wp0, 63
+	call	[rb20, rd0, 0]
+	cfx2rd	cfx_hmon, cg15, rc2, rd10
+	set.rd rd11, 0x0000000000000F0F
+	set.zw	rd12, wp0, 64
+	call	[rb20, rd0, 0]
 
 	LOAD_ABS rb5, land_mem1
 	st.o	rb5, [rb22, HMON_SLOT_RETURN]
@@ -669,7 +680,7 @@ record_esc_frame:
 	set.rb rb4, SLOT_PTR
 	ld.o	rb5, [rb4, 0]
 	cfx2rd	cfx_power, cg4, rc4, rd10	@@ excp_cause_id (CFXESC = 1<<3)
-	cfx2rd	cfx_power, cg4, rc2, rd11	@@ excp_cause_ip (f_esc)
+	cfx2rd	cfx_power, cg4, rc3, rd11	@@ excp_cause_ip (f_esc; rc3, ADR-0065 D2)
 	cfx2rd	cfx_power, cg4, rc5, rd12	@@ excp_cause_info (escape encoding)
 	cfx2rd	cfx_power, cg4, rc1, rd13	@@ excp_prev_cfx_code (63)
 	st.o	rd10, [rb5, 0]
@@ -684,8 +695,8 @@ record_esc_frame:
 @@ esc_land: cfx63's hypv exception vector (cg3 rc15), installed by the body
 @@ before `f_esc`.  A CFXESC frame enters the current cfx (§5.2(一)), so the
 @@ frame is observed here -- not in the monitor.  `escape` now takes only
-@@ cfxHA and returns through `cg5 rc2`; the entry copied `excp_cause_ip`
-@@ (f_esc) into rc2, so write rc2 = excp_cause_ip + 4 to resume at
+@@ cfxHA and returns through `cg5 rc3`; the entry copied `excp_cause_ip`
+@@ (f_esc) into rc3, so write rc3 = excp_cause_ip + 4 to resume at
 @@ `land_esc` (§5.1 "跳过触发指令").
 @@ ---------------------------------------------------------------------------
 	.globl	esc_land
@@ -695,9 +706,9 @@ esc_land:
 	@@ Reverse assertion: the monitor's data slots still hold the previous
 	@@ monitor entry (the CFXESC entry did not run the hmon handler).
 	call	[rb21, rd0, 0]
-	cfx2rd	cfx_power, cg4, rc2, rd10	@@ excp_cause_ip (f_esc)
+	cfx2rd	cfx_power, cg4, rc3, rd10	@@ excp_cause_ip (f_esc; rc3)
 	add.si	rd10, 4
-	cfx2rc	cfx_power, cg5, rc2, rd10	@@ exit ip <- f_esc + 4
+	cfx2rc	cfx_power, cg5, rc3, rd10	@@ exit ip <- f_esc + 4
 	escape	cfx_power
 
 @@ ---------------------------------------------------------------------------

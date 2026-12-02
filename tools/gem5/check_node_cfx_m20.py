@@ -198,8 +198,8 @@ def _fault_handler(record_detail=False):
     h = [P.cfx2rd(HMON, 4, 4, 9)]
     if record_detail:
         h += [P.cfx2rd(PTW, 8, 4, 11), P.cfx2rd(HMON, 4, 5, 12)]
-    h += [P.cfx2rd(HMON, 4, 2, 10), P.add_si(10, 4),
-          P.cfx2rc(HMON, 5, 2, 10), P.escape(HMON, 0), P.jump_rel(0)]
+    h += [P.cfx2rd(HMON, 4, 3, 10), P.add_si(10, 4),
+          P.cfx2rc(HMON, 5, 3, 10), P.escape(HMON, 0), P.jump_rel(0)]
     return h
 
 

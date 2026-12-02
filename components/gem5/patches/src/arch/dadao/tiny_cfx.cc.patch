@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/tiny_cfx.cc b/src/arch/dadao/tiny_cfx.cc
 new file mode 100644
-index 0000000..28bc2c9
+index 0000000..c319e92
 --- /dev/null
 +++ b/src/arch/dadao/tiny_cfx.cc
-@@ -0,0 +1,563 @@
+@@ -0,0 +1,577 @@
 +// DADAO Tiny machine model: cfx_power (cfx63) + cfx3 hmon.
 +#include "arch/dadao/tiny_cfx.hh"
 +
@@ -103,26 +103,27 @@ index 0000000..28bc2c9
 +
 +    switch (cg) {
 +      case 4:
-+        // cg4 synchronous exception frame (spec/DADAO-12 §3.5): HW-written,
-+        // software write => CFXREG; rc6+ reserved.
++        // cg4 synchronous exception frame (spec/DADAO-12 §3.5, ADR-0065 D2):
++        // HW-written, software write => CFXREG; rc6+ reserved.
 +        if (write)
 +            return nullptr;
 +        switch (rc) {
 +          case 0: return &r.prevRunMode;
 +          case 1: return &r.prevCfxCode;
-+          case 2: return &r.prevIp;
-+          case 3: return &r.prevIntrMask;
++          case 2: return &r.prevIntrMask;
++          case 3: return &r.prevIp;
 +          case 4: return &r.causeId;
 +          case 5: return &r.causeInfo;
 +          default: return nullptr;
 +        }
 +      case 5:
-+        // cg5 escape intent (HW/RW, §3.6): rc0-rc3 writable, rc4+ reserved.
++        // cg5 escape intent (HW/RW, §3.6, ADR-0065 D3): rc2 mask, rc3 ip;
++        // rc4+ reserved.
 +        switch (rc) {
 +          case 0: return &r.escapeRunMode;
 +          case 1: return &r.escapeCfxCode;
-+          case 2: return &r.escapeIp;
-+          case 3: return &r.escapeIntrMask;
++          case 2: return &r.escapeIntrMask;
++          case 3: return &r.escapeIp;
 +          default: return nullptr;
 +        }
 +      case 6:
@@ -155,8 +156,9 @@ index 0000000..28bc2c9
 +        // CFXREG is the explicit failure, never a silent stub.
 +        return nullptr;
 +      case 15:
-+        // cfx0-cfx3 only: cg15 rc3 async_intr_mask (ADR-0064 D6).
-+        if (cfxha == TinyCfxhaHmon && rc == 3)
++        // cfx0-cfx3 only: cg15 rc2 async_intr_mask (ADR-0065 D4; rc3 reserved
++        // and reads 0 in tinyCfxRead).
++        if (cfxha == TinyCfxhaHmon && rc == 2)
 +            return &r.asyncIntrMask;
 +        return nullptr;
 +      default:
@@ -212,9 +214,9 @@ index 0000000..28bc2c9
 +
 +    // Step 5: save the entry record (cg4 rc0-rc3) and the cause fields
 +    // (cg4 rc4/rc5), then copy rc0-rc3 into the cg5 escape intent
-+    // (spec/DADAO-12 §3.5/§3.6/§5.2).
++    // (spec/DADAO-12 §3.5/§3.6/§5.2, ADR-0065 D2/D3: rc2 = mask, rc3 = ip).
 +    // `prevCfxCode` is sampled before step 6 rewrites `cfxCode`; the prev intr
-+    // mask is the entry run-mode monitor's `cg15 rc3` snapshot (no such monitor
++    // mask is the entry run-mode monitor's `cg15 rc2` snapshot (no such monitor
 +    // row on Tiny except hypv/hmon => all ones fail-safe).
 +    const int mon = tinyCfxIndex(entryMode & 0x3);
 +    const uint64_t prevMask =
@@ -222,23 +224,29 @@ index 0000000..28bc2c9
 +    TinyCfxRegs &r = s.cfx[ci];
 +    r.prevRunMode = entryMode & 0x3;
 +    r.prevCfxCode = s.cfxCode & 0x3F;
-+    r.prevIp = causeIp;
 +    r.prevIntrMask = prevMask;
++    r.prevIp = causeIp;
 +    r.causeId = cause;
 +    r.causeInfo = causeInfo;
 +    r.escapeRunMode = r.prevRunMode;
 +    r.escapeCfxCode = r.prevCfxCode;
-+    r.escapeIp = r.prevIp;
 +    r.escapeIntrMask = r.prevIntrMask;
++    r.escapeIp = r.prevIp;
 +
 +    // Step 6: the run mode is fixed at hypv on the Tiny profile -- the machine
 +    // provides no mode-switch path (spec/Kaiwu §2), so a guest-written
 +    // switch_run_mode value cannot leave hypv.  QEMU applies the same
 +    // profile-level override (non-user profile => DADAO_MODE_HYPV).
++    // Entering masks the post-entry (hypv/hmon) monitor `cg15 rc2` all ones,
++    // atomically with the switch and jump (ADR-0065 D1; Tiny has no async
++    // sources, so this is the same common-register rule `trap` follows).
 +    // Step 7 value = the target vector.
 +    const uint64_t vec = s.cfx[ci].mode[entryMode & 0x3].excpVector;
 +    s.runMode = 3;  // hypv (spec/Kaiwu §2; DADAO-13 §1)
 +    s.cfxCode = static_cast<uint8_t>(target);
++    const int postMon = tinyCfxIndex(s.runMode & 0x3);
++    if (postMon >= 0)
++        s.cfx[postMon].asyncIntrMask = ~0ULL;
 +    return vec;
 +}
 +
@@ -495,8 +503,12 @@ index 0000000..28bc2c9
 +        out = cg6Value(s, ci, rc & 0x3F);
 +        return true;
 +    }
-+    // cg8 rc1 is reserved, cg15 rc3 is the monitor async mask; every other
-+    // row is decided by regPtr (nullptr => CFXREG).
++    // cg8 rc1 is reserved, cg15 rc2 is the monitor async mask and rc3 reads 0
++    // (ADR-0065 D4); every other row is decided by regPtr (nullptr => CFXREG).
++    if (cfxha == TinyCfxhaHmon && cg == 15 && rc == 3) {
++        out = 0;
++        return true;
++    }
 +    uint64_t *p = regPtr(s, ci, cfxha, cg, rc, false);
 +    if (p == nullptr) {
 +        tinyCfxRaise(tc, s, TinyCauseCfxReg, -1, pc, info);
@@ -558,7 +570,9 @@ index 0000000..28bc2c9
 +    } else if (cg == 5 && rc == 1) {
 +        *p = val & 0x3FULL;
 +    } else if (cg == 5 && rc == 2) {
-+        *p = val & ~0x3ULL;
++        *p = val;                      // escape intr mask: whole word
++    } else if (cg == 5 && rc == 3) {
++        *p = val & ~0x3ULL;            // escape ip: 4-byte aligned
 +    } else {
 +        *p = val;
 +    }

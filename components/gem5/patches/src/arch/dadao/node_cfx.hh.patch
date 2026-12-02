@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_cfx.hh b/src/arch/dadao/node_cfx.hh
 new file mode 100644
-index 0000000..4aa5e66
+index 0000000..ab9d3de
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.hh
-@@ -0,0 +1,553 @@
+@@ -0,0 +1,556 @@
 +// DADAO Node machine model: cfx register file, run modes, monitor entry/exit,
 +// the cfx_pmem DMA engine, cfx_time/cfx_hart counters and async arbitration.
 +//
@@ -144,7 +144,7 @@ index 0000000..4aa5e66
 +
 +/** One cfx mode row (cg0-cg3, spec/DADAO-12 §3; DADAO-13 §1 for cg3).
 + *  rc4 (the pre-`ADR-0061` `cfx_intr_mask`) is **not defined** any more:
-+ *  async source masks live in `cg15 rc3` of cfx0-cfx3, so rc4 keeps no state
++ *  async source masks live in `cg15 rc2` of cfx0-cfx3, so rc4 keeps no state
 + *  and an access raises CFXREG (spec/DADAO-12 §3, ADR-0064 D6).  `rc14`/`rc15`
 + *  are the switch/vector slots (m18-spec-007); `rc8`/`rc10` and `rc9`/`rc11`
 + *  are reserved holes. */
@@ -166,23 +166,26 @@ index 0000000..4aa5e66
 +struct NodeCfxRegs
 +{
 +    NodeCfxMode mode[4];
-+    /* cg4 rc0-rc5 synchronous exception frame (HW, spec/DADAO-12 §3.5):
-+     * entry record (prev run mode / prev cfx code / prev ip / prev run-mode
-+     * monitor `cg15 rc3` snapshot) and cause id/info.  Software writes raise
-+     * CFXREG; `rc6`+ is reserved. */
++    /* cg4 rc0-rc5 synchronous exception frame (HW, spec/DADAO-12 §3.5,
++     * ADR-0065 D2): rc0/rc1 = prev run mode / cfx code, rc2 = prev intr mask
++     * (entering mode monitor `cg15 rc2` snapshot), rc3 = excp cause ip,
++     * rc4/rc5 = cause id/info.  Software writes raise CFXREG; `rc6`+ is
++     * reserved. */
 +    uint64_t prevRunMode = 0;
 +    uint64_t prevCfxCode = 0;
-+    uint64_t prevIp = 0;
 +    uint64_t prevIntrMask = 0;
++    uint64_t prevIp = 0;
 +    uint64_t causeId = 0;
 +    uint64_t causeInfo = 0;
-+    /* cg5 rc0-rc3 escape intent (HW/RW, spec/DADAO-12 §3.6): copied from the
-+     * cg4 entry record at entry, writable by software, and the only source
-+     * `escape` consults.  `rc3` resets to all ones (fail-safe). */
++    /* cg5 rc0-rc3 escape intent (HW/RW, spec/DADAO-12 §3.6, ADR-0065 D3):
++     * rc0/rc1 = target run mode / cfx code, rc2 = target mode monitor
++     * `cg15 rc2` snapshot, rc3 = return ip.  Copied from the cg4 entry record
++     * at entry, writable by software, and the only source `escape` consults.
++     * `rc2` resets to all ones (fail-safe). */
 +    uint64_t escapeRunMode = 0;
 +    uint64_t escapeCfxCode = 0;
-+    uint64_t escapeIp = 0;
 +    uint64_t escapeIntrMask = ~0ULL;
++    uint64_t escapeIp = 0;
 +    /* cg7 rc0-rc6 config/counters (HW/RO, spec/DADAO-12 §3.8). */
 +    uint64_t cfxId = 0;
 +    uint64_t version = 0;
@@ -194,7 +197,7 @@ index 0000000..4aa5e66
 +    uint64_t scratchRegsNum = 0;
 +    /** cg7 scratch window (rc48-rc63; only 64-N..63 allocated). */
 +    uint64_t scratch[16] = {};
-+    /* cfx0-cfx3 cg15 rc3 `cfx_<monitor>_async_intr_mask`: bit = source cfxha,
++    /* cfx0-cfx3 cg15 rc2 `cfx_<monitor>_async_intr_mask`: bit = source cfxha,
 +     * 0 = allow, 1 = mask, reset all ones (ADR-0064 D6). */
 +    uint64_t asyncIntrMask = 0;
 +};
@@ -434,8 +437,8 @@ index 0000000..4aa5e66
 +     * live summary of the source pending bits. */
 +    uint64_t asyncPrevRunMode = 0;    /* cg15 rc0 (2 bits)   */
 +    uint64_t asyncPrevCfxCode = 0;    /* cg15 rc1 (6 bits)   */
-+    uint64_t asyncPrevIp = 0;         /* cg15 rc2 (48 bits)  */
-+    uint64_t asyncPrevIntrMask = 0;   /* cg15 rc3 (64 bits)  */
++    uint64_t asyncPrevIntrMask = 0;   /* cg15 rc2 (64 bits)  */
++    uint64_t asyncPrevIp = 0;         /* cg15 rc3 (48 bits)  */
 +    uint64_t asyncSrcFrame = 0;       /* cg15 rc4 (HW/RO)    */
 +    /* cg15 rc14 `async_switch_run_mode`: RW, reset 2 (supv); it is both the
 +     * target run mode and the run-mode upper bound of an async entry
@@ -533,7 +536,7 @@ index 0000000..4aa5e66
 +                uint32_t byteOffset);
 +
 +/** Deliver every pending asynchronous source that the source mask and the
-+ *  *current run mode's* monitor `cg15 rc3` let through, at one instruction
++ *  *current run mode's* monitor `cg15 rc2` let through, at one instruction
 + *  boundary (spec/DADAO-12 §5.4(三), ADR-0064 D4): one capture, bitmap
 + *  union, source pending **not** cleared, `excp_async_num` +1 regardless of
 + *  how many sources.  The entry requires the current run mode <=

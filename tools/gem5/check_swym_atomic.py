@@ -8,13 +8,13 @@ Contract checked (``spec/SimRISC-12 §2`` / ``.tao/contracts/contract-isa
 §13.1``, user ruling 2026-11-27):
 
   * total cycles = ``1 + N`` with ``N = immu18[11:0]``.  Measured from
-    ``cfx_hart cg8 rc2`` (cycle == ns, 1 GHz) around ``swym 0``/``swym 1``/
+    ``cfx_hart cg8 rc4`` (cycle == ns, 1 GHz) around ``swym 0``/``swym 1``/
     ``swym 4095`` in the same run: the ``swym 0`` delta is the per-instruction
     baseline, so ``d(1) - d(0)`` must be 1 and ``d(4095) - d(0)`` must be 4095
     (self-calibrating: no hand-written absolute cycle count);
   * atomic: a TIMER that expires *inside* the ``swym 4095`` window is not
     taken mid-instruction.  The async entry must land on the instruction
-    boundary after the ``swym`` (``cfx_hart cg15 rc2`` == the address right
+    boundary after the ``swym`` (``cfx_hart cg15 rc3`` == the address right
     after it) and no earlier than ``t0 + 4095``; the handler acks the source,
     records the capture and returns with ``escape cfx_hart``.
 
@@ -52,7 +52,7 @@ GEM5_CONFIG_DEFAULT = _REPO / ".work/source/gem5/configs/dadao/fs.py"
 SHIM = _REPO / "tools/testcases/parity/qemu_gem5_shim.py"
 WORK_DEFAULT = _REPO / ".dadao/tests/arch/probes/swym_atomic"
 
-SCRATCH = 0x7FF0_2000      # RAM, inside the prelude's identity map
+SCRATCH = 0x3F00_2000      # RAM (1 GiB window), inside the prelude's identity map
 HANDLER_OFF = 0x800        # body-relative; the body must end before this
 HANDLER_ADDR = P.ROM_BASE + HANDLER_OFF
 
@@ -118,13 +118,13 @@ def build_rom(mutate: str = "none", skip_cycles: bool = False) -> bytes:
 
     if not skip_cycles:
         # ---- phase 1: total = 1 + N, measured around three swym forms ---
-        seq.e(P.cfx2rd(15, 8, 2, 10))       # c0
+        seq.e(P.cfx2rd(15, 8, 4, 10))       # c0
         seq.e(swym_n(0))
-        seq.e(P.cfx2rd(15, 8, 2, 11))       # c1
+        seq.e(P.cfx2rd(15, 8, 4, 11))       # c1
         seq.e(swym_n(1))
-        seq.e(P.cfx2rd(15, 8, 2, 12))       # c2
+        seq.e(P.cfx2rd(15, 8, 4, 12))       # c2
         seq.e(swym_n(4095))
-        seq.e(P.cfx2rd(15, 8, 2, 13))       # c3
+        seq.e(P.cfx2rd(15, 8, 4, 13))       # c3
 
         # Copy the counters into rb (add.o rb, rb20=0, rd), then take the
         # differences with sub.o's rd-destination form.
@@ -148,7 +148,7 @@ def build_rom(mutate: str = "none", skip_cycles: bool = False) -> bytes:
         seq.b("ne", 10, "fail_d2", 12)
 
     # ---- phase 2: a TIMER expiring inside swym 4095 ---------------------
-    seq.e(P.cfx2rd(15, 8, 2, 5))        # t0
+    seq.e(P.cfx2rd(15, 8, 4, 5))        # t0
     seq.e(*P.load_rd(6, 3))
     seq.e(P.cfx2rc(15, 15, 14, 6))      # entry run mode = hypv
     seq.e(*P.load_rd(7, HANDLER_ADDR))
@@ -164,7 +164,7 @@ def build_rom(mutate: str = "none", skip_cycles: bool = False) -> bytes:
     seq.e(*P.load_rd(11, 1))
     seq.e(P.cfx2rc(15, 16, 0, 11))      # timer_ctrl ENABLE
     seq.e(*P.load_rd(12, 0))
-    seq.e(P.cfx2rc(3, 15, 3, 12))       # hmon monitor mask: allow
+    seq.e(P.cfx2rc(3, 15, 2, 12))       # hmon monitor mask: allow
     seq.e(swym_n(4095))
     seq.mark("after_swym")
     after_swym = P.ROM_BASE + seq.lab["after_swym"] * 4
@@ -199,8 +199,8 @@ def build_rom(mutate: str = "none", skip_cycles: bool = False) -> bytes:
     # Async handler: record the capture, ack the source, return to the
     # instruction boundary after the swym.  It must not touch rd5 (t0).
     handler = []
-    handler += [P.cfx2rd(15, 15, 2, 20)]      # prev IP (capture)
-    handler += [P.cfx2rd(15, 8, 2, 21)]       # cycle at entry
+    handler += [P.cfx2rd(15, 15, 3, 20)]      # prev IP (capture)
+    handler += [P.cfx2rd(15, 8, 4, 21)]       # cycle at entry
     handler += P.load_rb(22, SCRATCH)
     handler += [P.st_o(20, 22, 0), P.st_o(21, 22, 8)]
     handler += [P.ld_o(23, 22, 16), P.add_si(23, 1), P.st_o(23, 22, 16)]

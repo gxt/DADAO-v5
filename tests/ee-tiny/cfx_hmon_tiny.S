@@ -38,8 +38,9 @@
 @@
 @@ 主处理代码（无任何策略判断）：
 @@   存 rb63 原值 → `rb63 = 数据页基址` → 存 rd63 原值；
-@@   读 cg4 rc4/rc2/rc5（cause_id / prev_ip / cause_info）存 +0x00/+0x08/+0x10；
-@@   从 +0x18 取返回地址写入 **`cg5 rc2`**（出口意图 escape ip）；
+@@   读 cg4 rc4/rc3/rc5（cause_id / excp cause ip / cause_info）存 +0x00/+0x08/+0x10；
+@@   读 cg15 rc2（进入后 monitor 异步掩码，全 1）存 +0x30；
+@@   从 +0x18 取返回地址写入 **`cg5 rc3`**（出口意图 escape ip）；
 @@   从 +0x20/+0x28 恢复 rd63/rb63（`rb63` 最后恢复，之后不再用基址）；
 @@   `escape cfx_hmon`（m18-spec-007 / ADR-0061 R3：只提供 cfxHA，返回点取 `cg5 rc2`）。
 @@ 退出码与旧的分派策略都不在这里——它们是测试框架（应用）的职责。
@@ -53,6 +54,7 @@
 	.equ	HMON_SLOT_RETURN,     0x18
 	.equ	HMON_SLOT_RD63,       0x20
 	.equ	HMON_SLOT_RB63,       0x28
+	.equ	HMON_SLOT_ENTRY_MASK, 0x30	@@ 进入后 monitor cg15 rc2（ADR-0065 D1）
 	.equ	HMON_BODY,            0x500	@@ 处理体起始（见「代码布局」）
 
 	.text
@@ -69,12 +71,14 @@ hmon_body:
 	st.o	rd63, [rb63, HMON_SLOT_RD63]	@@ 0xC20 存 rd63 原值
 	cfx2rd	cfx_hmon, cg4, rc4, rd63	@@ cause_id（rc4）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_ID]	@@ 0xC00
-	cfx2rd	cfx_hmon, cg4, rc2, rd63	@@ prev ip（rc2）
+	cfx2rd	cfx_hmon, cg4, rc3, rd63	@@ excp cause ip（rc3，ADR-0065 D2）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_IP]	@@ 0xC08
 	cfx2rd	cfx_hmon, cg4, rc5, rd63	@@ cause_info（rc5）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_INFO]	@@ 0xC10
+	cfx2rd	cfx_hmon, cg15, rc2, rd63	@@ 进入后 monitor 异步掩码（ADR-0065 D1）
+	st.o	rd63, [rb63, HMON_SLOT_ENTRY_MASK]	@@ 0xC30
 	ld.o	rd63, [rb63, HMON_SLOT_RETURN]	@@ 0xC18 返回地址
-	cfx2rc	cfx_hmon, cg5, rc2, rd63	@@ escape ip <- 返回地址
+	cfx2rc	cfx_hmon, cg5, rc3, rd63	@@ escape ip <- 返回地址（rc3）
 	ld.o	rd63, [rb63, HMON_SLOT_RD63]	@@ 0xC20 恢复 rd63
 	ld.o	rb63, [rb63, HMON_SLOT_RB63]	@@ 0xC28 恢复 rb63（此后不再用基址）
 	escape	cfx_hmon

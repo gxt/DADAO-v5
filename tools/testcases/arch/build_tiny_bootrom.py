@@ -96,6 +96,7 @@ HMON_SLOT_CAUSE_INFO = 0x10
 HMON_SLOT_RETURN = 0x18
 HMON_SLOT_RD63 = 0x20
 HMON_SLOT_RB63 = 0x28
+HMON_SLOT_ENTRY_MASK = 0x30
 # entry `jump` + 15-instruction body (0x500-0x53C).
 HMON_CODE_MIN = 0x40
 
@@ -226,6 +227,7 @@ def hmon_layout_problems(hmon):
         (STO_RD, HMON_SLOT_CAUSE_ID),
         (STO_RD, HMON_SLOT_CAUSE_IP),
         (STO_RD, HMON_SLOT_CAUSE_INFO),
+        (STO_RD, HMON_SLOT_ENTRY_MASK),  # post-entry monitor cg15 rc2
         (LDO_RD, HMON_SLOT_RETURN),      # escape ip <- return address
         (LDO_RD, HMON_SLOT_RD63),        # restore rd63
         (LDO_RB, HMON_SLOT_RB63),        # restore rb63 (must be last)
@@ -375,7 +377,8 @@ def build(args, max_segment, boot_magic, hmon_flags, out_name):
                             ("cause_info", HMON_SLOT_CAUSE_INFO),
                             ("return", HMON_SLOT_RETURN),
                             ("rd63", HMON_SLOT_RD63),
-                            ("rb63", HMON_SLOT_RB63)):
+                            ("rb63", HMON_SLOT_RB63),
+                            ("entry_mask", HMON_SLOT_ENTRY_MASK)):
         if slot % 8 or slot + 8 > HMON_DATA_SIZE:
             raise BuildError("internal: data-page slot %s at +%#04x is not an "
                              "8-byte slot inside the %#x-byte page"
