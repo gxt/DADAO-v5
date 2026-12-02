@@ -23,7 +23,6 @@
 | --- | --- | --- |
 | m20-infra-023 | 2–4 h | musl crt1 新鲜度根因修复（ISS-511；等测试空窗） |
 | m20-linux-015 | 4–6 h | Vast 用户 SP 下移 64 KiB + MemRAS/ra0（等 046） |
-| m20-testcases-047 | 3–5 天 | 测试程序注释审查：删错误/无用注释，去非必要交叉引用 |
 | m20-linux-011 | 1–2 天 | 用户态页故障风暴卡死内核（ISS-m20-111，从 008 拆出）｜**等 008** |
 | m20-linux-009 | 1–2 天 | mode-switch 首因（用户 IP 以 supv 运行） |
 | m20-linux-010 | 2–4 h | 内核 defconfig 缺 SYSVIPC/NET |
@@ -32,6 +31,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-047 | 2026-12-03 07:02 | 3–5 天 | 测试注释审查；首批 tests/ee-*/unit/shared（inst 等 027B） |
 | m20-testcases-046 | 2026-12-02 22:22 | 2–3 天 | K0–K6 裁剪：删 S6/K2-K5 supv mask 例外，通用迁 kselftest |
 | m20-infra-022 | 2026-12-02 11:00 | 2–3 天 | 削减交叉引用；阶段 B docs 批在跑（tests 归 047，components/tools 后续） |
 | m20-testcases-027 | 2026-12-02 07:22 | 2–4 天 | ADR-0065 arch/inst 迁移；阶段 B 在跑（三平台签名/045/043/044/482） |
