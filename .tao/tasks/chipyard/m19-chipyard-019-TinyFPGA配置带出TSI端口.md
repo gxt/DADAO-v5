@@ -6,7 +6,7 @@
 **可并行分片**：否
 **预估**：2–4 h
 **档位**：小改
-**状态**：待验收
+**状态**：已验证
 **派发条件**：已解除（用户 2026-12-03「两件都解开」）
 
 ## 背景
@@ -60,7 +60,7 @@ TSI-over-UART 的物理层在 chipyard **纯 RTL**（testchipip `UARTToSerial`�
 ⑤ 可达 FAIL：见测试结果（脚本 `--inject`；`cp`+md5 还原、`touch` 后真重建）。
 ⑥ 私有树门控真实 rc：`check-patch-tree` **0**（474 patches、chipyard 35 段 0 problem）、`--source-state` **0**（chipyard OK、base+1、clean=True）、`check-index-blobs` **0**（362 new-file OK）、`check-component-changelog` **0**（PASS）。
 
-**新发现/坑**：① `UARTToSerial` 的分频取 **FBUS `dtsFrequency`**（`PeripheryUARTTSI.scala:39`），不是 tile 时钟；只加 `WithUARTTSIClient` 会得 4340（500 MHz 名义值）。② `make verilog` 在 `sims/verilator/`（chipyard 根无该 target）；改源后必须删 `.classpath_cache/chipyard.jar` + 该 CONFIG 的 `generated-src` 才真重建。③ `TSIToTileLink.sv` 在 Tiny payload 里也存在（harness 共享文件），"新增"判据要看**可达模块**差而非文件差。④ 207/208 反向隧道自 01:46 起不通（本轮 6 次/机 `Connection refused`），主控机无 Vivado。
+**新发现/坑**：① `UARTToSerial` 的分频取 **FBUS `dtsFrequency`**（`PeripheryUARTTSI.scala:39`），不是 tile 时钟；只加 `WithUARTTSIClient` 会得 4340（500 MHz 名义值）。② `make verilog` 在 `sims/verilator/`（chipyard 根无该 target）；改源后必须删 `.classpath_cache/chipyard.jar` + 该 CONFIG 的 `generated-src` 才真重建。③ `TSIToTileLink.sv` 在 Tiny payload 里也存在（harness 共享文件），"新增"判据要看**可达模块**差而非文件差。④ 207/208 反向隧道自 01:46 起不通（本轮合计 6 次（每机 3 次）`Connection refused`），主控机无 Vivado。
 
 **遗留问题**：**LUT/FF/BRAM 的综合增量未取**——只有结构计数（FF +328 位上限、BRAM 0）；两配置同流程 Vivado synth 需等 207/208 隧道恢复（`m19-fpga-002` 的基线是 018 前 RTL，29 个文件不同，不可混用）。建议转 `m19-fpga-003` 或节点恢复后补一次 synth-only。其余：`m19-fpga-004` 把 `uart_tsi_io_uart_txd/rxd` 接到 Y23/Y20。
 
