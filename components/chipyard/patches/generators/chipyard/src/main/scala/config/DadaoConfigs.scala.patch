@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..2734561
+index 0000000..a8ba8f7
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,468 @@
+@@ -0,0 +1,498 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -218,6 +218,36 @@ index 0000000..2734561
 +    bootromBase = Some(WumingTinyAddressMap.bootROMBase),
 +    bootromSize = Some(BigInt(WumingTinyAddressMap.bootROMSize)))) ++
 +  new chipyard.config.AbstractConfig)
++
++// ---------------------------------------------------------------------------
++// m19-chipyard-019: Kaiwu-Tiny for the Genesys2 board (TSI-over-UART)
++// ---------------------------------------------------------------------------
++//
++// The board shell (`fpga/genesys2`) drives the whole `DigitalTop` from one
++// MMCM output, 50 MHz by default, so the design's advertised bus frequency must
++// be that clock.  `UARTToSerial` derives its 8N1 divider from the front bus
++// frequency (`testchipip/uart/UARTToSerial.scala`: `freqHz / initBaudRate`);
++// chipyard's nominal 500 MHz would divide by 4340 instead of 434.
++//
++// `WithUARTTSIClient` adds the TSI-over-UART client (`UARTToSerial` +
++// `SerialWidthAdapter` + `TSIToTileLink`) to the front bus.  `AbstractConfig`
++// already carries `WithUARTTSIPunchthrough`, so the port is punched out to
++// `DigitalTop` without a new IOBinder.  `WumingTinyConfig` itself is untouched:
++// the Verilator harness and its regression vectors keep byte-identical RTL (no
++// `uart_tsi` port, 500 MHz nominal buses).
++
++/** Every bus at the Genesys2 core clock (`fpga/genesys2/top_genesys2.v`,
++  * `FREQ_MHZ = 50`).  Setting all six together keeps the clock graph the same
++  * uniform-frequency shape as `WumingTinyConfig`; only the advertised frequency
++  * (and the DTS timebase) changes. */
++class WithDadaoFPGA50MHz extends Config(
++  new chipyard.config.WithUniformBusFrequencies(50.0))
++
++/** Kaiwu-Tiny + UART-TSI host transport, clocked at the board's 50 MHz. */
++class WumingTinyFPGAConfig extends Config(
++  new WithDadaoFPGA50MHz ++
++  new testchipip.tsi.WithUARTTSIClient(initBaudRate = BigInt(115200)) ++
++  new WumingTinyConfig)
 +
 +// ---------------------------------------------------------------------------
 +// m16-chipyard-006: Kaiwu-Vast

@@ -269,6 +269,10 @@
 - **2026-11-30 `m19-chipyard-012`**
   - 摘要：**转换/取整/scaleB 族由 010 的 2 拍 MCP 改为 4 级流水（3 个内部分界 + 族输出寄存器；`sFpCvt` 等 4 拍）**。`WumingINToRecFN` 增加「幅值/前导零计数」级，`WumingFpScale` 增加「指数和/钳位」级，`WumingFpRound` 把 `place`/round/encode 拆成三级，F2I/F2F 补输出级；`WumingFPConvert`/`WumingFpMisc` 的族输出寄存；`WumingFpCvtPipe.Stall=4`（`WumingCore` 的 `sFpCvt` 计数等待，末拍写回/置标志）。算术与舍入语义逐位不变。**验证**：`check_fpcvt` **31856 PASS / 0 FAIL**（独立模型 + 改前 RTL `fpcvt_oracle.json`）；周期转换族 **2 → 5**（`check_cycles` 的 N1/N2 由 64/128 提到 256/512 以消掉 5 拍下的 6 拍填充偏移，现场 5.000），比较/最小最大 1、classify 2 不变，add/sub/mul **7**、fma **10**、div **28/57** 不回归；独立单元综合（10 ns、routed）：`WumingFPConvert` 15.10 → **8.00**、`WumingFpMisc` 18.49 → **8.16**、`FpScale fo` 17.71 → 8.16，其余 ≤7.64；注入「少一级」⇒ 周期+功能红、`RecFNToIN` RUP 改错 ⇒ 功能红周期绿，均 `cp`+md5+`touch` 还原重建回绿（sim md5 `0feaa987…` 复原）。综合 50/100 MHz **routed**（两档 EXIT=0/FLOW_OK）：50 WNS **−13.435**/LUT 96172，100 WNS **−20.965**/LUT 97647；100 MHz 未达，剩余为整数 ALU 乘法写回（`qBeat→rf/ra` 30.751 ns、4×DSP48E1），转换族已不在 top 路径。  - 执行者：engineer
 
+- **2026-12-03 `m19-chipyard-019`**
+  - 摘要：**Tiny FPGA 配置带出 UART-TSI 端口**。`DadaoConfigs.scala` 新增 `WithDadaoFPGA50MHz`（`WithUniformBusFrequencies(50.0)`，Genesys2 单核时钟）与 `WumingTinyFPGAConfig`（在 `WumingTinyConfig` 上叠加 `testchipip.tsi.WithUARTTSIClient(115200)`）；`AbstractConfig` 已有的 `WithUARTTSIPunchthrough` 把 `uart_tsi` 打到 `DigitalTop`。`make verilog CONFIG=WumingTinyFPGAConfig` rc=0，顶层端口 `uart_tsi_io_uart_txd`/`uart_tsi_io_uart_rxd`，`FrontBus.sv` 内 `UARTToSerial` 实例 `div = 16'h1B2 = 434`（50 MHz / 115200，`50_000_000 / 115200 = 434.03` 截断）；`WumingTinyConfig`/`WumingVastConfig` 生成物 358/318 文件 md5 逐字节不变（`diff -r` 空）。注入 `initBaudRate = 9600` ⇒ `div = 16'h1458 = 5208` 判据红，`cp`+md5 还原重建后回 434。资源增量见任务书完成区。
+  - 执行者：engineer
+
 ## M20
 
 - **2026-12-03 `m20-chipyard-011`**
