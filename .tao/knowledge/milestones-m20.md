@@ -26,12 +26,12 @@
 | m20-linux-011 | 1–2 天 | 用户态页故障风暴卡死内核（ISS-m20-111，从 008 拆出）｜**等 008** |
 | m20-linux-009 | 1–2 天 | mode-switch 首因（用户 IP 以 supv 运行） |
 | m20-linux-010 | 2–4 h | 内核 defconfig 缺 SYSVIPC/NET |
-| m20-chipyard-008 | 4–6 h | chipyard Vast power 超时与孤儿进程｜**等 007** |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-chipyard-008 | 2026-12-02 21:02 | 4–6 h | chipyard Vast power 超时与 verilator 孤儿进程 |
 | m20-infra-022 | 2026-12-02 11:00 | 2–3 天 | 削减交叉引用与重复注释（阶段 A 门控+盘点） |
 | m20-spec-010 | 2026-12-02 10:50 | 4–8 h | 保留口径 A 已合；B qemu/gem5 已合，chipyard 腿等 018 |
 | m20-testcases-027 | 2026-12-02 07:22 | 2–4 天 | tests/arch + tests/inst 迁移到 ADR-0065（阶段 A 先行） |
