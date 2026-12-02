@@ -21,16 +21,16 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m19-gem5-005 | 1–2 h | gem5 行为层 `swymCycles` 同步 2+N（承接 spec-006 遗留）｜**等 spec-006 合入** |
 | m19-fpga-004 | 4–8 h | UART 引脚接线 + 宿主工具真机往返（读 VERSION/写 SRAM/白名单）｜**等 chipyard-019** |
 | m19-fpga-005 | 8–16 h | power 握手固件 + 端到端放核与结果回传｜**等 fpga-004** |
 | m19-fpga-003 | 1–2 h | 018 合入后重测 FPGA 50 MHz 单档 + 固定 place 策略｜**等 018 合入** |
-| m19-chipyard-020 | 8–12 h | 写回 mux 重组（不加拍，50 MHz 余量/100 MHz 储备）｜**等 fpga-003 结论** |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-gem5-005 | 2026-12-03 07:06 | 1–2 h | gem5 行为层 `swymCycles` 同步 2+N |
+| m19-chipyard-020 | 2026-12-03 07:06 | 8–12 h | 写回 mux 重组（不加拍，50 MHz 余量/100 MHz 储备）｜stacked on 019 |
 | m19-chipyard-019 | 2026-12-03 06:35 | 2–4 h | Tiny FPGA config 带出 `uart_tsi` 端口（`WithUARTTSIClient`） |
 
 ## 已验证
