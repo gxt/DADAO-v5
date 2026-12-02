@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/process.c b/arch/dadao/kernel/process.c
 new file mode 100644
-index 000000000..32540f59f
+index 000000000..171800fb3
 --- /dev/null
 +++ b/arch/dadao/kernel/process.c
-@@ -0,0 +1,835 @@
+@@ -0,0 +1,866 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO process model (K4, m14-linux-016).
@@ -30,9 +30,9 @@ index 000000000..32540f59f
 + *
 + *  - the user-mode entry (`dadao_user_entry_install()`,
 + *    `dadao_enter_user()`, `dadao_user_excp_handler()`): the two cfx_umon rows
-+ *    of contract-syscall §8.  Entering user mode is a `trap cfx_umon` from
-+ *    supv, whose target comes from `cfx_umon_supv_excp_vector` and whose new run
-+ *    mode comes from `cfx_umon_supv_switch_run_mode` (0 = user); coming back is
++ *    of contract-syscall §8.  Entering user mode is `escape cfx_umon` from the
++ *    kernel's umon context (ADR-0066 D1): `dadao_umon_enter_user()` writes the
++ *    exit intent (user / cfx_umon / user mask / ip) and escapes; coming back is
 + *    the user's own `trap cfx_umon, 0`, whose vector is
 + *    `cfx_umon_user_excp_vector` (this file's entry stub) and whose new run mode
 + *    is `cfx_umon_user_switch_run_mode` (2 = supv).
@@ -74,9 +74,11 @@ index 000000000..32540f59f
 +
 +/* The user-mode entry stub and the frame it saves (kernel/trap.S). */
 +void dadao_umon_excp(void);
-+
-+/* The frame `dadao_enter_user()` loads into the register file (kernel/trap.S). */
-+extern struct pt_regs dadao_user_frame;
++/* Enter user mode from the umon context: rewrite the exit intent, restore the
++ * frame, `escape cfx_umon` (kernel/trap.S, ADR-0066 D1). */
++void __noreturn dadao_umon_enter_user(struct pt_regs *regs);
++/* The one-time smon->umon context transition at the K4 boundary. */
++void dadao_umon_bootstrap(void);
 +
 +/* The kernel entry stack the user entry switches to (kernel/trap.S). */
 +extern char dadao_umon_stack[];
@@ -100,6 +102,14 @@ index 000000000..32540f59f
 + * without a switch, and the entry reads it with SP still unknown.
 + */
 +unsigned long dadao_user_stack_top;
++
++/*
++ * The production kernel's software interrupt-enable word (ADR-0066 D5).
++ * `cfx_smon cg15 rc2` stays all ones, so `arch_local_*` cannot use the
++ * physical row as its state; this word carries it and `__switch_to()` swaps it
++ * per task (`thread_struct.irq_flags`).
++ */
++unsigned long dadao_soft_irq_flags;
 +
 +/* The staging frame the umon entry captures into (kernel/trap.S). */
 +extern struct pt_regs dadao_umon_save;
@@ -293,6 +303,8 @@ index 000000000..32540f59f
 +/* The register half: kernel/entry.S (why each part moves is documented there). */
 +void dadao_switch_to_asm(struct thread_struct *prev, struct thread_struct *next);
 +
++static noinline struct task_struct *dadao_current_after_switch(void);
++
 +__visible struct task_struct *__switch_to(struct task_struct *prev,
 +					  struct task_struct *next)
 +{
@@ -305,8 +317,17 @@ index 000000000..32540f59f
 +	 * stack.
 +	 */
 +	dadao_user_stack_top = (unsigned long)task_stack_page(next) + THREAD_SIZE;
++	/*
++	 * ADR-0066 D5: the software IE word is the task's own state; carry it
++	 * across the switch (the physical supv mask is never the knob any
++	 * more).  `__switch_to` runs on the previous stack, so the previous
++	 * task's `thread_info` is still the current one here.
++	 */
++	prev->thread.irq_flags = dadao_soft_irq_flags;
++	dadao_soft_irq_flags = next->thread.irq_flags;
++	next->thread.last = prev;
 +	dadao_switch_to_asm(&prev->thread, &next->thread);
-+	return prev;
++	return dadao_current_after_switch()->thread.last;
 +}
 +
 +/*
@@ -318,6 +339,16 @@ index 000000000..32540f59f
 + * the parent built, and entering user mode is the same `trap cfx_umon` the boot
 + * path uses; for a kernel thread it is `fn(arg)`.
 + */
++/*
++ * Force a fresh `current` read after the register switch.  `current` is
++ * derived from SP; the compiler must not hoist that computation above the
++ * switch call (it would keep the outgoing task's stack pointer).
++ */
++static noinline struct task_struct *dadao_current_after_switch(void)
++{
++	return current;
++}
++
 +void __noreturn dadao_ret_from_fork(void)
 +{
 +	struct pt_regs *regs = current_pt_regs();
@@ -334,7 +365,7 @@ index 000000000..32540f59f
 +	 */
 +	current->thread.ra = 0;
 +
-+	schedule_tail(current);
++	schedule_tail(dadao_current_after_switch()->thread.last);
 +	if (regs->rb[3] == 0 && regs->ip == (unsigned long)dadao_ret_from_fork) {
 +		/* kernel thread: rd16 = fn, rd17 = arg */
 +		int (*fn)(void *) = (int (*)(void *))regs->rd[16];
@@ -435,19 +466,17 @@ index 000000000..32540f59f
 +	/*
 +	 * The kernel's own source bit in cfx_smon's supv row.
 +	 *
-+	 * Once a task is running in user mode the hardware's current cfx is
-+	 * `cfx_umon` (spec/DADAO-12 §5.2 step 6 sets it on entry and `escape`
-+	 * does not restore it, contract-syscall §8 嵌套 / ISS-454).  The U-mode
-+	 * page-fault hand-over (`trap cfx_smon, DADAO_SMON_FROM_USER`) therefore
-+	 * arrives with source cfx = 0, and the entry has to allow it: the
-+	 * firmware opens source bits {2,15} only, and contract-syscall §8 puts
-+	 * the "open what the kernel itself needs" half on the kernel ("不得依赖
-+	 * 固件默认掩码长期放行宽于需要的来源").
++	 * ADR-0066 D2: the kernel body runs in `cfx_umon`, so an S-mode fault
++	 * enters `cfx_smon` with the *previous* cfx = umon (saved in cg4 rc1 and
++	 * restored by `escape cfx_smon`).  The supv row therefore has to allow
++	 * source 0 for the axes the fault path uses: `cfxtrap` (the trap that
++	 * takes the kernel into its own monitor) and `cfxreg` (the handler's
++	 * accesses once it runs under the smon frame).  The firmware opens
++	 * source bits {2,15} only, and contract-syscall §8 puts the "open what
++	 * the kernel itself needs" half on the kernel.
 +	 *
-+	 * Only the two axes the hand-over actually uses are opened: `cfxtrap`
-+	 * (the trampoline itself) and `cfxreg` (the supv channel reads its own
-+	 * cg5 frame and the exit-code segmentation).  cfxmem/cfxexe stay masked:
-+	 * the kernel never touches cfx_smon's SRAM or fetches into it.
++	 * cfxmem/cfxexe stay masked: the kernel never touches cfx_smon's SRAM
++	 * or fetches into it.
 +	 */
 +	smon_trap = DADAO_CFX_READ(cfx_smon, UMON_CG_SUPV, UMON_RC_TRAP_MASK);
 +	smon_reg = DADAO_CFX_READ(cfx_smon, UMON_CG_SUPV, UMON_RC_REG_MASK);
@@ -534,65 +563,63 @@ index 000000000..32540f59f
 +	     DADAO_CFX_READ(cfx_smon, UMON_CG_SUPV, UMON_RC_REG_MASK)) &
 +	    (1UL << DADAO_CFX_UMON))
 +		dadao_early_exit(K4_FAIL_UMON_SWITCH);
++
++	/*
++	 * ADR-0066 D1: the kernel body runs in cfx_umon, and `escape` can only
++	 * leave the current cfx.  The SEE handed the kernel over in
++	 * cfx_smon/supv (contract-linux-boot §5), so move into the umon context
++	 * once, here, with a supv->supv escape whose target cfx is umon.  There
++	 * is no `trap` on this path; from now on every user return is
++	 * `escape cfx_umon`, and a kernel fault still enters cfx_smon (the run
++	 * mode decides) and escapes back into this context.
++	 */
++	dadao_umon_bootstrap();
++	dadao_early_printf("K4 umon ctx: current mode=%#lx cfx=%#lx\n",
++			   DADAO_CFX_READ(cfx_hart, CFX_HART_CG_STATE,
++					  CFX_HART_RC_STATE_CURRENT_RUN_MODE) & 0x3,
++			   DADAO_CFX_READ(cfx_hart, CFX_HART_CG_STATE,
++					  CFX_HART_RC_STATE_CURRENT_CFX) & 0x3f);
 +}
 +
 +/*
-+ * Enter user mode at @regs: fill the static frame `dadao_enter_user()` restores
-+ * and point the supv row at the user IP.  Never returns: the user program either
-+ * traps back into `dadao_user_excp_handler()` or dies.
++ * Enter user mode at @regs from the cfx_umon context (ADR-0066 D1).
++ *
++ * The frame is the task's own saved context (`task_pt_regs(current)`); the
++ * asm helper rewrites cfx_umon's exit intent from it (user / cfx_umon / the
++ * live user mask / the frame ip), restores the register file and
++ * `escape cfx_umon`s.  There is no `trap cfx_umon` here: `trap` is the way
++ * *into* umon, `escape` the way back down.  Never returns: the user program
++ * either traps back into `dadao_user_excp_handler()` or dies.
++ *
++ * The kernel establishes the umon context once, at the K4 boundary
++ * (`dadao_umon_bootstrap()`), so this helper always runs with the current cfx
++ * already umon.
 + */
 +void __noreturn dadao_enter_user(struct pt_regs *regs)
 +{
 +	/*
-+	 * The user entry's C half runs on the per-hart entry stack, and this port
-+	 * derives `current` from SP — so that stack's `thread_info.task` must name
-+	 * the task that is about to be in user mode, on *every* entry (F28).  016's
-+	 * F5 ran in the boot task; from 017 the user task is `kernel_init` or any
-+	 * task after execve, and a stale cell makes `current->mm` NULL inside the
-+	 * fault handler (measured).
++	 * The user entry's early C half runs on the per-hart entry stack, and
++	 * this port derives `current` from SP — so that stack's
++	 * `thread_info.task` must name the task that is about to be in user mode,
++	 * on *every* entry (F28).  016's F5 ran in the boot task; from 017 the
++	 * user task is `kernel_init` or any task after execve, and a stale cell
++	 * makes `current->mm` NULL inside the fault handler (measured).
 +	 */
 +	((struct thread_info *)dadao_umon_stack)->task = current;
 +	dadao_user_stack_top = (unsigned long)task_stack_page(current) +
 +			       THREAD_SIZE;
 +	/*
-+	 * The whole frame is the register file.  `rd[0]`/`rb[0]` are the two
-+	 * words with no hardware register behind them (`status` and `ip`, the
-+	 * union layout of asm/ptrace.h since m14-linux-046) — and they are *not*
-+	 * zeroed here any more: `ip` is this task's entry address, and `status`
-+	 * is the mode the frame describes, both of which the caller set.
-+	 */
-+	dadao_user_frame = *regs;
-+	DADAO_CFX_WRITE(cfx_umon, UMON_CG_SUPV, UMON_RC_EXCP_VECTOR,
-+			regs->ip);
-+	/*
-+	 * Mask the async source across the mode switch (m18-linux-004, ISS-498).
-+	 *
-+	 * `dadao_umon_enter()` restores the user's register file — including SP —
-+	 * and only then executes the `trap`, so the last few instructions of the
-+	 * entry run *in supv mode on the user's stack*.  A delivery taken there is
-+	 * not survivable: the supv-mode arm of kernel/async_trap.S keeps the
-+	 * interrupted SP (switching stacks is the user-mode arm's job), so the
-+	 * handler, its console output and its `escape` all run on a user stack
-+	 * (measured: `die-no-vma` from a garbled `dadao_async_die()`, and boots
-+	 * that stop right after `K4 fork: kernel thread exec'd`).
-+	 *
-+	 * Both rows have to be closed, because they gate different deliveries:
-+	 * the supv one (`cfx_smon` cg2 rc4) filters what is taken in the window
-+	 * above, and `cfx_umon`'s own (cg0 rc4) filters what is taken *while the
-+	 * task is in user mode* — also unsurvivable here (measured: 6/200 boots
-+	 * lost with only the supv row masked, 0/200 with both).
-+	 *
-+	 * Nothing is lost: an event that arrives while masked stays pending in
-+	 * its source and the hardware re-kicks it as soon as a kernel entry opens
-+	 * the supv row (`dadao_syscall_enter()`, `dadao_trap_enter()`,
-+	 * `dadao_user_fault_return()`, `dadao_async_handler()` all re-open it).
-+	 * That is the preemption model kernel/entry_common.c's header already
-+	 * states — a user-mode context is preempted at its next trap, never by
-+	 * the tick itself.
++	 * Mask the supv async row across the restore->escape window
++	 * (m18-linux-004, ISS-498).  The register restore writes the user's SP
++	 * while the run mode is still supv; a delivery taken there would run the
++	 * kernel-context async handler on an unmapped user stack.  The user row
++	 * stays as the policy set it (the escape restores it atomically); an
++	 * event that arrives while masked stays pending and is re-kicked when the
++	 * next kernel entry opens the supv row.
 +	 */
 +	arch_local_irq_disable();
 +	dadao_umon_busy = 0;
-+	dadao_umon_enter();
++	dadao_umon_enter_user(regs);
 +}
 +
 +/*
@@ -617,14 +644,18 @@ index 000000000..32540f59f
 +
 +	if (cls != DADAO_CAUSE_CFXTRAP) {
 +		/*
-+		 * The entry stub hands every non-trap U-mode exception to the
-+		 * supv channel (kernel/trap.S `.Lumon_delegate`), so reaching
-+		 * this point with one of them means the stub's decision and this
-+		 * handler disagree.  Name it instead of guessing a resume.
++		 * ADR-0066 D1/D2: a user page fault / illegal instruction /
++		 * alignment fault is handled here, in cfx_umon, on this task's
++		 * frame.  There is no `trap cfx_smon` hand-over any more;
++		 * cfx_smon only serves S-mode exceptions.
++		 *
++		 * The dispatch guard only covers the not-yet-adopted state.  By
++		 * here the frame is this task's own, so the channel may sleep
++		 * (the page-fault path takes mmap_read_lock() and allocates)
++		 * exactly like the syscall path does.
 +		 */
-+		dadao_early_printf("K4 user excp: cause=%#lx reached the syscall "
-+				   "handler instead of the supv channel\n", cause);
-+		dadao_early_exit(0xc0UL | ((DADAO_MODE_USER & 0x3) << 4) | 0x2);
++		dadao_umon_busy = 0;
++		return dadao_user_fault_umon(regs, cause, info);
 +	}
 +
 +#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST

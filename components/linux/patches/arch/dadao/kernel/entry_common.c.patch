@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/entry_common.c b/arch/dadao/kernel/entry_common.c
 new file mode 100644
-index 000000000..7c28d0c643307c75cac28db1411e9f4078efadaa
+index 000000000..1fe64ed5e
 --- /dev/null
 +++ b/arch/dadao/kernel/entry_common.c
-@@ -0,0 +1,389 @@
+@@ -0,0 +1,354 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * The generic entry/exit hooks this port owns (m14-linux-045).
@@ -82,11 +82,11 @@ index 000000000..7c28d0c643307c75cac28db1411e9f4078efadaa
 + * tick its own switch-safe frame is the per-task frame work (m14-linux-046 and
 + * the follow-up that moves the async frame off the static `.bss`).
 + *
-+ *  4. The exit half of the *hand-over* path (`dadao_user_fault_return`).  A
-+ *     user page fault goes umon stub -> supv channel -> back to the umon stub,
-+ *     which re-enters user mode directly; that path never reaches
-+ *     `dadao_user_excp_handler()`, so it needs the work loop on its own — it is
-+ *     where a fault-verdict SIGSEGV is delivered (m14-linux-027).
++ *  4. The asynchronous entry's two halves (ADR-0066 D4).  The short upper
++ *     half (`dadao_async_user_upper`) runs the ack/tick handler and decides
++ *     whether the lower half is needed; it must not sleep.  The lower half
++ *     (`dadao_async_lower`) runs the return-to-user work loop and `schedule()`
++ *     after the hart frame was retired into cfx_umon, then escapes to user.
 + */
 +#include <linux/irq-entry-common.h>
 +#include <linux/kernel.h>
@@ -95,14 +95,17 @@ index 000000000..7c28d0c643307c75cac28db1411e9f4078efadaa
 +
 +#include <asm/cfx.h>
 +#include <asm/irqflags.h>
++#include <asm/processor.h>
 +#include <asm/ptrace.h>
++#include <asm/thread_info.h>
 +#include <asm/setup.h>
 +#include <asm/syscall.h>
 +#include <asm/trap.h>
 +
-+/* Async-entry capture (kernel/async_trap.S; ADR-0061 R2). */
-+extern unsigned long dadao_async_saved_mask;
++/* Async-entry capture (kernel/async_trap.S; ADR-0066 D4). */
++extern int dadao_in_frame;
 +void __noreturn dadao_enter_user(struct pt_regs *regs);
++void __noreturn dadao_umon_enter_user(struct pt_regs *regs);
 +
 +#ifdef CONFIG_DADAO_M45_ENTRY_SELFTEST
 +/* Probe-image hooks (kernel/m45_entry_selftest.c); never in a milestone image. */
@@ -222,79 +225,28 @@ index 000000000..7c28d0c643307c75cac28db1411e9f4078efadaa
 +}
 +
 +/*
-+ * The return-to-user tail of the *hand-over* path (m14-linux-027).
++ * The asynchronous entry's upper half when it interrupted *user* mode
++ * (ADR-0066 D4, kernel/async_trap.S).
 + *
-+ * A user's synchronous exception (a page fault) is handed from the cfx_umon
-+ * stub to the supv channel — and comes back to the umon stub, which re-enters
-+ * user mode directly.  It never goes through `dadao_user_excp_handler()`, so
-+ * neither the entry half (`enter_from_user_mode()`) nor the exit half
-+ * (`_TIF_WORK_MASK`) of the generic loop ran for that trap.
++ * It runs on the task's kernel stack with the capture already adopted into
++ * `task_pt_regs(current)`, and it must not sleep: it acks the captured
++ * sources, runs the short per-source handlers (the tick included) and returns
++ * whether the return-to-user work (`_TIF_WORK_MASK`) has to run.
 + *
-+ * The exit half is what m14-linux-027 needs: the channel's verdict for a user
-+ * fault it cannot serve is a SIGSEGV (mm/fault.c), i.e. `TIF_SIGPENDING` with
-+ * a fatal signal, and `arch_do_signal_or_restart()` has to run before the
-+ * instruction is retried — otherwise the process would fault for ever.  This
-+ * is also the *only* place a fatal signal may be delivered from this path: the
-+ * supv channel's frame is static and may not be live across a sleep, while
-+ * this frame is the umon/task frame the port may sleep in (kernel/trap.S
-+ * `.Lumon_retry`).
-+ *
-+ * A handler leaves `regs` rewound onto itself (that is what `dadao_handle_signal()`
-+ * writes), a fatal action does not return; either way the resume address is the
-+ * frame's `ip`, published into cfx_umon's supv row — the row
-+ * `trap cfx_umon, 0` takes its target from.
++ * `0` means the stub rewrites the hart exit intent and `escape cfx_hart`s
++ * straight back to the interrupted user instruction.  Non-zero means the stub
++ * hands the task over to `dadao_async_lower()` through cfx_umon.
 + */
-+void dadao_user_fault_return(struct pt_regs *regs)
-+{
-+	unsigned long flags;
-+
-+	/*
-+	 * Re-open this kernel's async source first: the user entry masked it
-+	 * across the mode switch (m18-linux-004, ISS-498) and this is one of
-+	 * the kernel entries a user fault can take.  Before `flags` is read, so
-+	 * the exit tail restores the enabled row it inherited.
-+	 */
-+	local_irq_enable();
-+	flags = arch_local_save_flags();
-+
-+	enter_from_user_mode(regs);
-+	local_irq_disable();
-+	irqentry_exit_to_user_mode_prepare(regs);
-+	exit_to_user_mode();
-+	arch_local_irq_restore(flags);
-+
-+	DADAO_CFX_WRITE(cfx_umon, UMON_CG_SUPV, UMON_RC_EXCP_VECTOR, regs->ip);
-+}
-+
-+/*
-+ * User-context asynchronous return (ADR-0061 R2, kernel/async_trap.S).
-+ *
-+ * kernel/async_trap.S adopts the capture into `task_pt_regs(current)` and
-+ * retires the hart frame with `escape cfx_hart` straight into supv, with
-+ * `inner_cfx_code` restored to the captured `prev_cfx` (cfx_umon) and rc3
-+ * restoring the inherited smon mask word.  `dadao_async_user_finish()` is the
-+ * escape's continuation: it acks the captured sources on the task's kernel
-+ * stack and runs the return-to-user work loop (signals / `_TIF_NEED_RESCHED` /
-+ * task_work) before entering user mode through the normal umon path.
-+ *
-+ * Retiring the hart frame before the work loop is the ISS-m18-009 fix: the
-+ * loop may `schedule()`, and it must not run while `inner_cfx_code` is a
-+ * monitor other than the task's own, or a task resuming its umon frame takes
-+ * CFXESC at `escape cfx_umon` (spec/DADAO-12 §5.3 step 0).  Never returns.
-+ */
-+extern void dadao_async_ack_sources(struct pt_regs *regs);
-+extern unsigned long dadao_async_cause_ip;
-+void __noreturn dadao_async_user_return(struct pt_regs *regs);
-+
-+void __noreturn dadao_async_user_finish(struct pt_regs *regs)
++int dadao_async_user_upper(struct pt_regs *regs)
 +{
 +	struct pt_regs *old_regs;
 +
-+	dadao_early_printf("K2 async user: frame_ip=%#lx cause_ip=%#lx sp=%#lx\n",
-+			   (unsigned long)regs->ip,
-+			   (unsigned long)dadao_async_cause_ip,
-+			   (unsigned long)regs->rb[1]);
-+	arch_local_irq_disable();
++	/*
++	 * ADR-0066 D5: no asynchronous source is enabled in supv, so there is
++	 * nothing to close here; touching the software IE word would only leak
++	 * a disabled state into the interrupted kernel context.
++	 */
++	dadao_in_frame = 1;
 +	irq_enter_rcu();
 +	old_regs = set_irq_regs(regs);
 +#ifdef CONFIG_DADAO_M45_ENTRY_SELFTEST
@@ -303,26 +255,39 @@ index 000000000..7c28d0c643307c75cac28db1411e9f4078efadaa
 +	dadao_async_ack_sources(regs);
 +	set_irq_regs(old_regs);
 +	irq_exit_rcu();
++	dadao_in_frame = 0;
 +
-+	dadao_async_user_return(regs);
++	return (current_thread_info()->flags & _TIF_WORK_MASK) != 0;
 +}
 +
-+void __noreturn dadao_async_user_return(struct pt_regs *regs)
++/*
++ * The asynchronous entry's lower half: the hart frame was retired by
++ * `escape cfx_hart` into cfx_umon, so this runs in supv mode on the task's own
++ * kernel stack with the current cfx already umon.  It consumes the
++ * return-to-user work (`schedule()` included) and escapes to user mode with
++ * the ordinary umon return path.  Never returns.
++ *
++ * `regs` is re-derived here because the work loop may schedule: the task keeps
++ * its frame in `task_pt_regs(current)` across the switch.
++ */
++void __noreturn dadao_async_lower(void)
 +{
-+	unsigned long flags;
++	struct pt_regs *regs = task_pt_regs(current);
 +
-+	/* The async stub masked sources before reading cg15; restore the word the
-+	 * entry inherited so the user-mode mask row (already open) governs. */
-+	arch_local_irq_restore(dadao_async_saved_mask);
-+	local_irq_enable();
-+	flags = arch_local_save_flags();
++	/*
++	 * ADR-0066 D5: supv never enables asynchronous sources, so the lower
++	 * half runs with `cfx_smon cg15 rc2` left all ones by the entry.  The
++	 * work loop's `local_irq_enable()` is a no-op in a production build; a
++	 * tick that fires while this task is off the hart stays pending until
++	 * the final `escape cfx_umon` restores the user row.
++	 */
++	local_irq_disable();
 +
 +	enter_from_user_mode(regs);
-+	local_irq_disable();
 +	irqentry_exit_to_user_mode_prepare(regs);
 +	exit_to_user_mode();
-+	arch_local_irq_restore(flags);
-+	dadao_enter_user(regs);
++
++	dadao_umon_enter_user(regs);
 +}
 +
 +/*

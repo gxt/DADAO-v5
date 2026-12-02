@@ -706,25 +706,52 @@ def check_f5(rep: Report, rc: int, text: str, d: dict) -> None:
         rep.check("F5", "U-mode 缺页恰好 1 次且经通道处理", 1,
                   num(trip.get("pf_entries_delta")))
 
-    # The hand-over: the supv channel (cfx_smon) took the fault, on its own
-    # frame, and the page-fault channel filled the user page.
-    deleg = line_with(text, "K4 umon->smon: ")
-    rep.check("F5", "U-mode 同步异常经 cfx_smon 的 supv 通道（vacuous ⇒ FAIL）",
-              True, deleg is not None)
-    if deleg:
-        cause = num(deleg.get("cause"))
-        bitmap = cause & (d["sub_masks"]["DADAO_SUB_PERM_MASK"] |
-                          d["sub_masks"]["DADAO_SUB_MEM_MASK"])
-        rep.check("F5", "两个帧不共用（不串 umon 帧）", True,
-                  num(deleg.get("frame_umon")) != num(deleg.get("frame_smon")))
-        # ADR-0062 D1/D2: a walk fault is exactly one bitmap bit with [15:0]
-        # zero; the pre-flat-bitmap `1 << CFXMEM` shape is gone.
-        rep.check("F5", "移交的 cause 是页表类位图（PTW，ADR-0062 D1）", True,
-                  (cause & d["cause_mask"]) == 0 and bitmap != 0
-                  and (bitmap & (bitmap - 1)) == 0)
-        rep.check("F5", "移交的 ip 是用户的取数指令", base + 4, num(deleg.get("ip")))
-        rep.check("F5", "移交的 info 是用户访问的地址",
-                  num(enter.get("data_va")) if enter else -1, num(deleg.get("info")))
+    # ADR-0066 D1/D2: the user fault is handled in cfx_umon on the task's own
+    # frame; there is no `trap cfx_smon` hand-over and cfx_smon is not entered.
+    fault = line_with(text, "K4 umon fault: ")
+    rep.check("F5", "U-mode 同步异常在 cfx_umon 内处理（vacuous ⇒ FAIL）",
+              True, fault is not None)
+    rep.check("F5", "没有用户异常的 cfx_smon hand-over", 0,
+              text.count("K4 umon->smon"))
+    if fault:
+        rep.check("F5", "cause == PTWFAULT（页表类异常）",
+                  1 << d["cause_ptwfault"], num(fault.get("cause")))
+        rep.check("F5", "处理的 ip 是用户的取数指令", base + 4,
+                  num(fault.get("ip")))
+        rep.check("F5", "处理的 info 是用户访问的地址",
+                  num(enter.get("data_va")) if enter else -1,
+                  num(fault.get("info")))
+        # The two syscall frames above are this same task_pt_regs slot: the
+        # direct path must use it, not a second (smon) frame.
+        if all(frames):
+            rep.check("F5", "处理帧 == 任务自己的 pt_regs（不串帧）",
+                      num(frames[0].get("frame")), num(fault.get("frame")))
+
+    # ADR-0066 D2/D5: an S-mode fault taken in the umon context nests into
+    # cfx_smon and escapes back to cfx_umon; the supv async row stays all ones
+    # and the pending TIMER is not delivered in supv.
+    f6 = line_with(text, "K4 f6 smon: ")
+    rep.check("F6", "S-mode 故障进 cfx_smon（vacuous ⇒ FAIL）", True,
+              f6 is not None)
+    if f6:
+        rep.check("F6", "smon 入口 prev_mode == supv(2)", d["mode_supv"],
+                  num(f6.get("prev_mode")))
+        rep.check("F6", "smon 入口 prev_cfx == cfx_umon", d["cfx_umon"],
+                  num(f6.get("prev_cfx")))
+        rep.check("F6", "smon cg15 rc2 全 1（supv 不开异步）", (1 << 64) - 1,
+                  num(f6.get("mask")))
+        rep.check("F6", "TIMER pending 在 supv 期间已置位", 1,
+                  num(f6.get("pending")) & 1)
+    f6d = line_with(text, "K4 f6 done: ")
+    rep.check("F6", "S-mode 故障返回行存在", True, f6d is not None)
+    if f6d:
+        rep.check("F6", "escape cfx_smon 回到 cfx_umon", d["cfx_umon"],
+                  num(f6d.get("cur_cfx")))
+        rep.check("F6", "返回后 smon 掩码仍全 1", (1 << 64) - 1,
+                  num(f6d.get("mask")))
+        rep.check("F6", "待处理 TIMER 在 supv 未被投递（仍是 pending）", 1,
+                  num(f6d.get("pending")) & 1)
+        rep.check("F6", "故障探针恰好命中一次", 1, num(f6d.get("hits")))
 
     fill = line_with(text, "K3 pf: ")
     rep.check("F5", "页故障通道在用户态 ip 上填了页", True, fill is not None)
@@ -1061,6 +1088,10 @@ def derivations(snap: dict) -> dict:
                                        kernel_text("arch/dadao/include/asm/trap.h")).group(1), -1),
         "cause_cfxmem": num(re.search(r"#define DADAO_CAUSE_CFXMEM\s+\(1UL << (\d+)\)",
                                       kernel_text("arch/dadao/include/asm/trap.h")).group(1), -1),
+        "cause_ptwfault": num(re.search(r"#define DADAO_CAUSE_PTWFAULT\s+\(1UL << (\d+)\)",
+                                        kernel_text("arch/dadao/include/asm/trap.h")).group(1), -1),
+        "cfx_umon": num(re.search(r"#define DADAO_CFX_UMON\s+(\d+)",
+                                  kernel_text("arch/dadao/include/asm/cfx.h")).group(1), -1),
         "cause_mask": num(re.search(r"#define DADAO_CAUSE_MASK\s+(0x[0-9a-fA-F]+)UL",
                                     kernel_text("arch/dadao/include/asm/trap.h")).group(1), -1),
         "sub_masks": cause_sub_masks(),

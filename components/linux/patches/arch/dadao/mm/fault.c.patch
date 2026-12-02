@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/mm/fault.c b/arch/dadao/mm/fault.c
 new file mode 100644
-index 000000000..898297ab9
+index 000000000..b97443fca
 --- /dev/null
 +++ b/arch/dadao/mm/fault.c
-@@ -0,0 +1,1131 @@
+@@ -0,0 +1,1132 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO demand paging: the page-table fault channel (K3, m14-linux-012).
@@ -1011,8 +1011,9 @@ index 000000000..898297ab9
 +	 * address is not mapped" (SEGV_MAPERR) versus "the mapping does not
 +	 * permit this access" (SEGV_ACCERR), with the faulting address in
 +	 * `si_addr`.  The signal itself is delivered on the way back to user
-+	 * mode (kernel/entry_common.c: `dadao_user_fault_return()`), which is
-+	 * the only place in this port that may sleep in `do_exit()`.
++	 * mode (kernel/entry_common.c: `dadao_user_excp_handler()`'s trap
++	 * tail), which is the only place in this port that may sleep in
++	 * `do_exit()`.
 +	 */
 +	if (policy == DADAO_PF_FATAL && from_user) {
 +		force_sig_fault(SIGSEGV,

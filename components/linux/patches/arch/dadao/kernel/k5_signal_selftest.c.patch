@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/k5_signal_selftest.c b/arch/dadao/kernel/k5_signal_selftest.c
 new file mode 100644
-index 000000000..7aba2ca8d
+index 000000000..418dc9e59
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_signal_selftest.c
-@@ -0,0 +1,988 @@
+@@ -0,0 +1,1001 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Signal-frame probe (CONFIG_DADAO_K5_SIGNAL_SELFTEST, m14-linux-046).
@@ -714,23 +714,23 @@ index 000000000..7aba2ca8d
 +
 +static void m46_wait_child(unsigned long *exit_code, unsigned int *state)
 +{
-+	int i;
++	int status = 0;
++	int pid;
 +
-+	for (i = 0; i < M46_WAIT_ROUNDS; i++) {
-+		struct pid *pid = find_get_pid(m46_child_pid);
-+		struct task_struct *child = pid ? get_pid_task(pid, PIDTYPE_PID)
-+						: NULL;
-+
-+		if (child) {
-+			*exit_code = (unsigned long)child->exit_code;
-+			*state = child->exit_state;
-+			put_task_struct(child);
-+		}
-+		put_pid(pid);
-+		if (*state == EXIT_ZOMBIE)
-+			break;
-+		schedule();
-+	}
++	/*
++	 * Real blocking wait, not a `schedule()` poll: this harness runs in the
++	 * swapper/0 CFS context with supv async masked (ADR-0066 D5), so a
++	 * poll loop has no tick to advance its vruntime and can starve the
++	 * child.  `kernel_wait()` sleeps on the parent's wait_chldexit, which
++	 * `do_exit()`/`do_notify_parent()` wakes when the child becomes a
++	 * zombie.  `status` is the same wait-status word the old
++	 * `child->exit_code` carried: signal in [6:0], exit code in [15:8].
++	 */
++	pid = kernel_wait(m46_child_pid, &status);
++	if (pid <= 0)
++		m46_fail(M46_FAIL_SETUP, "kernel_wait", (unsigned long)pid);
++	*state = EXIT_ZOMBIE;
++	*exit_code = (unsigned long)status;
 +}
 +
 +static int m46_run_phase(unsigned int script, unsigned long *exit_code,
@@ -798,6 +798,19 @@ index 000000000..7aba2ca8d
 +	 */
 +	m46_map(NULL, M46_STACK2_VA, PROT_READ | PROT_WRITE, false, true);
 +	m46_map(NULL, M46_SIB_STACK_VA, PROT_READ | PROT_WRITE, false, false);
++
++	/*
++	 * The judge reads the report page with `__get_user`, i.e. through the
++	 * *current* address space.  Give the parent task the probe's mm as
++	 * well: the s6 phase forks a user child, and when that mm goes away the
++	 * lazy-TLB switch has to come back to a real mm here.  Without this the
++	 * judge's own `__get_user` reports `die-no-vma` and every s6 value reads
++	 * as 0.
++	 */
++	mmget(m46_mm);
++	current->mm = m46_mm;
++	current->active_mm = m46_mm;
++	dadao_switch_mm(NULL, m46_mm, current);
 +
 +	/* S2: the handled round trip. */
 +	m46_run_phase(M46_SCRIPT_RT, &exit_code, &state);

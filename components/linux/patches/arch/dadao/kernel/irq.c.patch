@@ -1,15 +1,15 @@
 diff --git a/arch/dadao/kernel/irq.c b/arch/dadao/kernel/irq.c
 new file mode 100644
-index 000000000..1774eaac6
+index 000000000..a5dcf4c97
 --- /dev/null
 +++ b/arch/dadao/kernel/irq.c
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,176 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO async vector installation and the per-mode source masks
 + * (ADR-0064; DADAO-12 §4.7/§5.4).
 + *
-+ * Two independent gates exist: the running mode monitor's `cg15 rc3`
++ * Two independent gates exist: the running mode monitor's `cg15 rc2`
 + * (`cfx_<monitor>_async_intr_mask`, bit = source cfxha, 0 = allow, reset all
 + * ones) and each source's own `cg16 rc16` mask.  The async entry target is
 + * always `cfx_hart`; its supv vector lives in
@@ -17,8 +17,8 @@ index 000000000..1774eaac6
 + * written and read back before any source is opened: a delivery that landed on
 + * the reset value 0 would execute at address 0 (DADAO-12 §5.4).
 + *
-+ * The kernel runs in supv, so `cfx_smon cg15 rc3` is its own gate.  A user task
-+ * runs against `cfx_umon cg15 rc3`; the kernel opens the same source bits there
++ * The kernel runs in supv, so `cfx_smon cg15 rc2` is its own gate.  A user task
++ * runs against `cfx_umon cg15 rc2`; the kernel opens the same source bits there
 + * so that a user-only spin loop is preemptible (the mode switch itself is
 + * covered by the supv row, kernel/process.c).  Nothing else is written:
 + * source masks (`cg16 rc16`) are opened once for TIMER and PMEM_DMA, then
@@ -41,7 +41,7 @@ index 000000000..1774eaac6
 +#define CFX_HART_RC_ASYNC_SWITCH_MODE	14
 +
 +#define CFX_MON_CG_ASYNC_MASK		15
-+#define CFX_MON_RC_ASYNC_MASK		3
++#define CFX_MON_RC_ASYNC_MASK		2
 +
 +/*
 + * The supv row (`cg2`) of a monitor is no longer touched by this file: the
@@ -147,7 +147,7 @@ index 000000000..1774eaac6
 +	 * ack any event left over from the firmware/boot staging, then open
 +	 * the two per-source masks (`cg16 rc16`, 1 = mask, reset all ones;
 +	 * only bit0 exists, reserved write bits are ignored).  The monitor
-+	 * rows (`cg15 rc3`) are opened last: until then no async entry can
++	 * rows (`cg15 rc2`) are opened last: until then no async entry can
 +	 * happen while init_IRQ is still writing its own gates.
 +	 */
 +	cfxha = DADAO_CFX_READ(cfx_hart, CFX_CG_ID, CFX_RC_ID) & 0x3f;
@@ -159,10 +159,19 @@ index 000000000..1774eaac6
 +	DADAO_CFX_WRITE(cfx_hart, DADAO_SRC_CG, DADAO_SRC_RC_MASK, 0);
 +	DADAO_CFX_WRITE(cfx_pmem, DADAO_SRC_CG, DADAO_SRC_RC_MASK, 0);
 +
-+	/* Open both monitor rows last (supv = kernel gate, umon = user
-+	 * preemption policy); probes close one again at run time. */
++	/*
++	 * Open the user-mode row last: it is the preemption policy a task runs
++	 * under (ADR-0066 D5).  The supv row stays all ones in every production
++	 * image — supv never receives asynchronous events, so a source that
++	 * fires while the kernel runs stays pending until the task returns to
++	 * user mode.  Only the K2 interrupt-mask self-test image exercises the
++	 * physical supv knob, so only that image opens it here.
++	 */
++#if defined(CONFIG_DADAO_K2_IRQ_TEST) || defined(CONFIG_DADAO_K2_TIME_STOP) || \
++	defined(CONFIG_DADAO_K5_CLOCK_SELFTEST)
 +	DADAO_CFX_WRITE(cfx_smon, CFX_MON_CG_ASYNC_MASK,
 +			CFX_MON_RC_ASYNC_MASK, smon_mask() & ~bits);
++#endif
 +	DADAO_CFX_WRITE(cfx_umon, CFX_MON_CG_ASYNC_MASK,
 +			CFX_MON_RC_ASYNC_MASK, umon_mask() & ~bits);
 +

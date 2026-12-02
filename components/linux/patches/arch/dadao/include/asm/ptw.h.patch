@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/ptw.h b/arch/dadao/include/asm/ptw.h
 new file mode 100644
-index 000000000..951ba93d7
+index 000000000..fdc21f477
 --- /dev/null
 +++ b/arch/dadao/include/asm/ptw.h
 @@ -0,0 +1,243 @@
@@ -74,7 +74,7 @@ index 000000000..951ba93d7
 +#define SMON_CG_ENTRY		4
 +#define SMON_RC_ENTRY_PREV_MODE	0
 +#define SMON_CG_EXIT		5
-+#define SMON_RC_EXIT_IP		2	/* the only writable return address */
++#define SMON_RC_EXIT_IP		3	/* the only writable return address */
 +
 +/* PTBR stores PPN[55:16] only: [15:0] is forced to 0 (64 KiB alignment) and
 + * [63:56] is reserved, so the write value is the table's physical address. */
@@ -237,7 +237,7 @@ index 000000000..951ba93d7
 + * `cause_info` equals `dadao_k1_fault_expect` is a *deliberate* probe (does
 + * this VA resolve yet?), so the supv fault handler records
 + * `dadao_k1_fault_taken` and resumes after the faulting instruction (§5.3:
-+ * exit intent `cg5 rc2 = excp_cause_ip + 4`, then `escape cfx_smon`).  Any
++ * exit intent `cg5 rc3 = excp_cause_ip + 4`, then `escape cfx_smon`).  Any
 + * other exception is fatal and
 + * named.  0 means "no probe in flight" — address 0 is never a valid probe.
 + */

@@ -19,9 +19,9 @@
 @@   4. read the PTE back through the DMA, invalidate the TLB, set PTBR = 0 and
 @@      ptw_enable = 1, then read both back;
 @@   5. load rb16 = kernel_base (VA), rb17 = boot info VA, rb3 = 0;
-@@   6. write cfx_smon's escape intent rc0-rc3 = (supv, smon, kernel_base,
-@@      all-ones fail-safe mask), then `escape cfx_smon` — the only entry jump
-@@      (DADAO-23 §3: rc2 = rb16, no +0 offset any more).
+@@   6. write cfx_smon's escape intent rc0-rc3 = (supv, smon,
+@@      all-ones fail-safe mask, kernel_base), then `escape cfx_smon` — the
+@@      only entry jump (ADR-0065: rc2 = mask, rc3 = ip).
 @@
 @@ Why DMA: with `ptw_enable = 0` every access to the memory window
 @@ (`addr[47:42] = 0`) is CFXMEM, so PA memory (boot info, page table target)
@@ -326,9 +326,9 @@ smon_pt_chunk:
 	set.rd	rd9, 0x2			@@ cfx_smon
 	cfx2rc	cfx_smon, cg5, rc1, rd9		@@ escape cfx code
 	rb2rd	rd20, rb7, 1
-	cfx2rc	cfx_smon, cg5, rc2, rd20	@@ escape ip = entry VA
+	cfx2rc	cfx_smon, cg5, rc3, rd20	@@ escape ip = entry VA（ADR-0065: rc3）
 	set.rd	rd9, 0xFFFFFFFFFFFFFFFF
-	cfx2rc	cfx_smon, cg5, rc3, rd9	@@ escape intr mask = 全 1（fail-safe）
+	cfx2rc	cfx_smon, cg5, rc2, rd9	@@ escape intr mask = 全 1（fail-safe, rc2）
 	escape	cfx_smon			@@ the only entry jump
 	swym	0
 	jump	[rb0, smon_exit_b8]		@@ unreachable: escape never returns

@@ -31,7 +31,7 @@
 @@       slot (FAULT_RECORD: +0 cause, +8 prev ip) so the test body can
 @@       read the cause instead of relying on cross-cfx register reads;
 @@     * HMON_FAULT_POLICY=0 (resume, bootrom_step5.bin): software writes
-@@       `cg5 rc2` = prev ip + 4 and `escape cfx_hmon` returns through it
+@@       `cg5 rc3` = prev ip + 4 and `escape cfx_hmon` returns through it
 @@       (m18-spec-007 / ADR-0061 R3: imms18 is SBZ, no +4 offset);
 @@     * HMON_FAULT_POLICY=1 (exit, bootrom_step5_inst.bin): exit code =
 @@       monitor segment 0xC0 | (run_mode << 4) | cause_bit_index
@@ -117,14 +117,14 @@ hmon_dma_poll:
 hmon_fault:
 	set.rb rb4, FAULT_RECORD
 	st.o	rd6, [rb4, 0]			@@ fault-record[0] = cause
-	cfx2rd	cfx_hmon, cg4, rc2, rd7		@@ prev ip（新布局 cg4 rc2）
+	cfx2rd	cfx_hmon, cg4, rc3, rd7		@@ cause ip（ADR-0065: cg4 rc3）
 	st.o	rd7, [rb4, 8]			@@ fault-record[1] = cause ip
 	.if HMON_FAULT_POLICY == 0
 	@@ resume: back to the instruction after the faulting one.  New escape
-	@@ takes the return point from `cg5 rc2`; software writes cause_ip + 4.
+	@@ takes the return point from `cg5 rc3`; software writes cause_ip + 4.
 	add.si	rd7, 4
-	cfx2rc	cfx_hmon, cg5, rc2, rd7
-	escape	cfx_hmon				@@ 返回点 = cg5 rc2（imms18 = 0）
+	cfx2rc	cfx_hmon, cg5, rc3, rd7
+	escape	cfx_hmon				@@ 返回点 = cg5 rc3（imms18 = 0）
 	swym	0
 	.else
 	@@ exit: explicit cause -> spec/Kaiwu §7.1 monitor code.

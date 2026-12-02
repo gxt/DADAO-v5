@@ -471,23 +471,21 @@ def static_recon(rep: Report, snap: dict | None) -> None:
               kernel_text("arch/dadao/include/asm/ptrace.h")
               and "policy == DADAO_PF_FATAL && from_user" in fault_c)
     traps_c = kernel_text("arch/dadao/kernel/traps.c")
-    segv_arm = traps_c.split("if (policy == DADAO_PF_SEGV) {", 1)
-    segv_body = segv_arm[1].split("\n\t}", 1)[0] if len(segv_arm) == 2 else ""
-    rep.check("B", "traps.c 的 SEGV 分支只把控制交回 stub（不具名退出）", True,
-              "policy == DADAO_PF_SEGV" in traps_c
-              and "return DADAO_TRAP_RESUME_SKIP;" in segv_body
-              and "dadao_early_exit" not in segv_body
-              # ... and the non-SEGV arm still names the boot-ending verdict.
-              and "policy != DADAO_PF_RETRY" in traps_c)
+    umon_fault = traps_c.split("unsigned long dadao_user_fault_umon", 1)[-1]
+    rep.check("B", "用户 SEGV 在 cfx_umon 内直接投递（返回 RETRY）", True,
+              "policy == DADAO_PF_SEGV" in umon_fault
+              and "return DADAO_TRAP_RESUME_RETRY;" in umon_fault)
+    trap_s = kernel_text("arch/dadao/kernel/trap.S")
     common_c = kernel_text("arch/dadao/kernel/entry_common.c")
-    rep.check("B", "交接路径有回用户态的工作循环收尾", True,
-              "void dadao_user_fault_return(struct pt_regs *regs)" in common_c
-              and "enter_from_user_mode(regs);" in common_c
+    rep.check("B", "用户异常不再经 trap cfx_smon 下沉", True,
+              "trap\tcfx_smon" not in trap_s
+              and "DADAO_SMON_FROM_USER" not in trap_s)
+    rep.check("B", "umon 返回路径走 escape cfx_umon 的出口意图", True,
+              "escape\tcfx_umon" in trap_s
+              and "dadao_umon_enter_user" in trap_s)
+    rep.check("B", "返回用户态的工作循环收尾仍在（umon 入口的 trap 尾）", True,
+              "void dadao_user_excp_handler(struct pt_regs *regs" in common_c
               and "irqentry_exit_to_user_mode_prepare(regs);" in common_c)
-    rep.check("B", "umon stub 在交接返回处调用该收尾且用帧里的 ip 作向量", True,
-              "dadao_user_fault_return" in
-              kernel_text("arch/dadao/kernel/trap.S")
-              and "UMON_RC_EXCP_VECTOR, regs->ip" in common_c)
     sel_c = kernel_text("arch/dadao/kernel/k5_signal_selftest.c")
     rep.check("B", "s6 的扩栈窗口按 MAP_GROWSDOWN 建立", True,
               "MAP_GROWSDOWN" in sel_c and "M46_STACK2_VA" in sel_c)

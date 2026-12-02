@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/trap.S b/arch/dadao/kernel/trap.S
 new file mode 100644
-index 000000000..7cd842198
+index 000000000..e226e6bec
 --- /dev/null
 +++ b/arch/dadao/kernel/trap.S
-@@ -0,0 +1,1938 @@
+@@ -0,0 +1,1920 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO supv synchronous-exception vector (K2).
@@ -56,29 +56,26 @@ index 000000000..7cd842198
 + * handler (and, if its own stack use faults, the supv synchronous handler) on
 + * an unmapped user stack.  `escape cfx_umon` restores the *target* mode row
 + * atomically; this closes the *current* (supv) row, which the next kernel
-+ * entry re-opens (`dadao_syscall_enter`/`dadao_trap_enter`/
-+ * `dadao_user_fault_return`), exactly like `dadao_enter_user()` does before
-+ * `dadao_umon_enter`.
++ * entry re-opens (`dadao_syscall_enter`/`dadao_trap_enter`), exactly like
++ * `dadao_enter_user()` does before `dadao_umon_enter_user`.
 + */
 +	.macro	DADAO_CLOSE_SUPV_ASYNC
 +	set.rd	rd2, (1 << 15) | (1 << 32)
-+	cfx2rd	cfx_smon, cg15, rc3, rd3
++	cfx2rd	cfx_smon, cg15, rc2, rd3
 +	or.o	rd2, rd2, rd3
-+	cfx2rc	cfx_smon, cg15, rc3, rd2
++	cfx2rc	cfx_smon, cg15, rc2, rd2
 +	.endm
 +
 +/*
 + * Rewrite the *whole* user-mode exit intent of a cfx_umon return, not just
-+ * `rc2`.  `cfx_umon cg5` holds one frame; a task that slept in the C half
++ * `rc3`.  `cfx_umon cg5` holds one frame; a task that slept in the C half
 + * (a blocking syscall, a fault that allocated) can find it overwritten by the
-+ * next entry — in particular by `dadao_enter_user()`'s supv->user `trap`,
-+ * whose entry record puts `rc0 = supv`, `rc1 = smon` and `rc3 = smon mask`
-+ * into the same frame.  Escaping with that stale intent returns the task to
-+ * *supv* at a user IP: it then runs user code with kernel privileges and the
-+ * next `trap cfx_umon` uses the (stale) supv vector, resuming the task in the
-+ * middle of another function (ISS-m18-011).  This stub only ever returns a
-+ * *user* exception to user mode, so the intent is fixed here:
-+ *   rc0 = user, rc1 = cfx_umon, rc2 = @ipreg, rc3 = the live umon mask.
++ * next entry — in particular by another task's `dadao_umon_enter_user()`
++ * `escape cfx_umon`, whose exit intent is `rc0 = user`, `rc1 = cfx_umon`,
++ * `rc2 = user mask`, `rc3 = user ip`.  Escaping with that stale intent resumes
++ * this task at the other task's user IP.  This stub only ever returns a *user*
++ * exception to user mode, so the intent is fixed here:
++ *   rc0 = user, rc1 = cfx_umon, rc3 = @ipreg, rc2 = the live umon mask.
 + * The live mask is the running-mode gate the user context runs against and
 + * the handler never changes it, so reading it back is exact.
 + */
@@ -87,15 +84,15 @@ index 000000000..7cd842198
 +	cfx2rc	cfx_umon, cg5, rc0, rd2
 +	set.rd	rd2, DADAO_CFX_UMON
 +	cfx2rc	cfx_umon, cg5, rc1, rd2
-+	cfx2rc	cfx_umon, cg5, rc2, \ipreg
-+	cfx2rd	cfx_umon, cg15, rc3, rd2
-+	cfx2rc	cfx_umon, cg5, rc3, rd2
++	cfx2rc	cfx_umon, cg5, rc3, \ipreg
++	cfx2rd	cfx_umon, cg15, rc2, rd3
++	cfx2rc	cfx_umon, cg5, rc2, rd3
 +	.endm
 +
 +/*
 + * Restore the whole register file from the frame the entry captured into and
 + * escape to the handler's chosen return address.  @skip is 0 (retry the
-+ * faulting instruction) or 1 (continue after it): the exit intent `cg5 rc2`
++ * faulting instruction) or 1 (continue after it): the exit intent `cg5 rc3`
 + * is the only return address `escape cfxHA` consumes, so it is written here
 + * before the register restore (the restore itself needs no register
 + * afterwards).
@@ -118,7 +115,7 @@ index 000000000..7cd842198
 +	cfx2rd	cfx_smon, cg4, rc4, rd30
 +	set.rb	rb31, dadao_supv_diag
 +	st.o	rd30, [rb31, 0]
-+	cfx2rd	cfx_smon, cg4, rc2, rd30
++	cfx2rd	cfx_smon, cg4, rc3, rd30
 +	st.o	rd30, [rb31, 8]
 +	cfx2rd	cfx_smon, cg4, rc0, rd30
 +	st.o	rd30, [rb31, 16]
@@ -127,44 +124,43 @@ index 000000000..7cd842198
 +	st.o	rd30, [rb31, 24]
 +#endif
 +	/*
-+	 * Exit intent: the return address is `cg5 rc2` (§3.6/§5.3), and
++	 * Exit intent: the return address is `cg5 rc3` (§3.6/§5.3), and
 +	 * `cfx_smon cg5` is a **single** frame.  This task may have slept in
-+	 * the C half (the user-fault hand-over takes `mmap_read_lock()` and
++	 * the C half (the page-fault channel takes `mmap_read_lock()` and
 +	 * allocates with `GFP_KERNEL`) while another task took its own supv
-+	 * entry — a kernel fault or `trap cfx_smon, DADAO_SMON_FROM_USER` —
-+	 * and overwrote all four intent words with *its* return address, mode,
-+	 * cfx and mask.  Escaping with that stale intent resumes this task at
-+	 * the other task's IP (ISS-m18-014).  The stub's only exit is supv, so
-+	 * the whole intent is rewritten here, from this task's frame, the
-+	 * entry's own prev cfx (`rb33`) and the live mask:
-+	 *   rc0 = supv, rc1 = entry's prev cfx, rc2 = frame ip (+4 on SKIP),
-+	 *   rc3 = the live smon mask.
++	 * entry — a kernel fault — and overwrote all four intent words with
++	 * *its* return address, mode, cfx and mask.  Escaping with that stale
++	 * intent resumes this task at the other task's IP (ISS-m18-014).  The
++	 * stub's only exit is supv, so the whole intent is rewritten here, from
++	 * this task's frame, the entry's own prev cfx (`rb33`) and the live
++	 * mask:
++	 *   rc0 = supv, rc1 = entry's prev cfx, rc2 = the live smon mask,
++	 *   rc3 = frame ip (+4 on SKIP).
 +	 *
-+	 * rc2 is the frame's `ip`: a handler that wants to resume elsewhere
++	 * rc3 is the frame's `ip`: a handler that wants to resume elsewhere
 +	 * has already written both the frame (traps.c redirect/fixup) and the
 +	 * exit intent, and returns RETRY; taking it from the frame keeps that
 +	 * case and makes it independent of the shared cg5.  The mask is read
 +	 * back because the escape whole-word writes it into the *target*
-+	 * (supv) monitor's `cg15 rc3`; the handler never changes that row, so
++	 * (supv) monitor's `cg15 rc2`; the handler never changes that row, so
 +	 * reading it is exact and cannot widen the shield.
 +	 *
 +	 * rc1 is **not** always cfx_smon: the kernel can fault while its
-+	 * current cfx is cfx_umon (post-syscall code) and the U-mode
-+	 * page-fault hand-over traps from cfx_umon.  The entry saved that
++	 * current cfx is cfx_umon (post-syscall code).  The entry saved that
 +	 * value in `rb33`; hardcoding cfx_smon would change current cfx on
-+	 * return and the next `trap cfx_umon` would be refused.
++	 * return and the next `escape cfx_umon` would be refused.
 +	 */
 +	set.rd	rd2, DADAO_MODE_SUPV
 +	cfx2rc	cfx_smon, cg5, rc0, rd2
 +	rb2rd	rd2, rb33, 1			/* the entry's prev cfx code */
 +	cfx2rc	cfx_smon, cg5, rc1, rd2
-+	cfx2rd	cfx_smon, cg15, rc3, rd2
-+	cfx2rc	cfx_smon, cg5, rc3, rd2
++	cfx2rd	cfx_smon, cg15, rc2, rd2
++	cfx2rc	cfx_smon, cg5, rc2, rd2
 +	ld.o	rd2, [rb3, PT_IP]		/* this task's resume address */
 +	.if \skip
 +	add.si	rd2, DADAO_INSN_BYTES
 +	.endif
-+	cfx2rc	cfx_smon, cg5, rc2, rd2
++	cfx2rc	cfx_smon, cg5, rc3, rd2
 +	/*
 +	 * No register is live across the escape: restore the whole file (the
 +	 * base register included) and leave through the exit intent.  The
@@ -214,7 +210,7 @@ index 000000000..7cd842198
 +	 *    "Below the interrupted SP" is only sound while the interrupted SP is
 +	 *    on *this task's* kernel stack.  A supv exception can also be taken
 +	 *    with a **user** SP: the register file is restored before
-+	 *    `escape cfx_umon` (and before `dadao_umon_enter`'s `trap`), so the
++	 *    `escape cfx_umon` (kernel/trap.S' return tail), so the
 +	 *    user's SP is live for a few instructions while the run mode is still
 +	 *    supv (kernel/trap.S' restore tail).  A user stack page, and always
 +	 *    the page below it, need not be mapped; writing the frame there
@@ -273,7 +269,7 @@ index 000000000..7cd842198
 +	/* 1.-3. Capture the register file (asm/entry.h, cfx_smon's scratch). */
 +	DADAO_GPR_SAVE_STAGED_AT cfx_smon
 +	set.rb	rb4, dadao_supv_saved_mask
-+	cfx2rd	cfx_smon, cg15, rc3, rd2
++	cfx2rd	cfx_smon, cg15, rc2, rd2
 +	st.o	rd2, [rb4, 0]
 +
 +	/*
@@ -283,7 +279,7 @@ index 000000000..7cd842198
 +	 *    from rd16 in declaration order).
 +	 */
 +	cfx2rd	cfx_smon, cg4, rc4, rd16	/* cause id */
-+	cfx2rd	cfx_smon, cg4, rc2, rd17	/* prev ip = cause ip */
++	cfx2rd	cfx_smon, cg4, rc3, rd17	/* cause ip */
 +	st.o	rd17, [rb3, PT_IP]		/* frame.ip = cause_ip */
 +	DADAO_SAVE_STATUS cfx_smon, rb3, .Lstatus_supv	/* frame.status = mode */
 +	cfx2rd	cfx_smon, cg4, rc5, rd17	/* info -> 2nd argument */
@@ -384,16 +380,15 @@ index 000000000..7cd842198
 +/*
 + * ---- K4: the user-mode entry (m14-linux-016, contract-syscall §8) ----------
 + *
-+ * Entering user mode is a `trap cfx_umon` from supv: the hardware takes the
-+ * target and the new run mode from cfx_umon's *supv* row (cg2) and jumps to
-+ * `cfx_umon_supv_excp_vector`, which `dadao_enter_user()` points at the user
-+ * IP.  Coming back is the user's own `trap cfx_umon, 0`, which lands here with
-+ * the run mode already switched to supv (cfx_umon's *user* row, cg0).
++ * Entering user mode is `escape cfx_umon` from the kernel's umon context
++ * (ADR-0066 D1): `dadao_umon_enter_user()` writes cfx_umon's exit intent from
++ * the task frame and escapes.  Coming back is the user's own
++ * `trap cfx_umon, 0`, which lands here with the run mode already switched to
++ * supv (cfx_umon's *user* row, cg0).
 + *
-+ * Single frame (user ruling 2026-11-17, option C): the user entry saves into
-+ * `dadao_umon_save` and the handler always escapes back to user; a nested umon
-+ * entry is refused by name in process.c, and the cg5->cg7 save that would make
-+ * it re-entrant is K5.
++ * The entry stages the register file in `dadao_umon_save`, moves to the task's
++ * own kernel stack and adopts the copy into `task_pt_regs(current)` before any
++ * C code runs; the per-task frame is what survives a sleeping handler.
 + */
 +	.section .text,"ax"
 +	.globl	dadao_umon_excp
@@ -402,7 +397,7 @@ index 000000000..7cd842198
 +	/* 1.-3. Capture the user's register file (asm/entry.h, cfx_umon's scratch). */
 +	DADAO_GPR_SAVE cfx_umon, dadao_umon_save
 +	set.rb	rb4, dadao_supv_saved_mask
-+	cfx2rd	cfx_smon, cg15, rc3, rd2
++	cfx2rd	cfx_smon, cg15, rc2, rd2
 +	st.o	rd2, [rb4, 0]
 +
 +	/*
@@ -457,19 +452,18 @@ index 000000000..7cd842198
 +	 *    lands in the frame's `ip`).
 +	 */
 +	cfx2rd	cfx_umon, cg4, rc4, rd16	/* cause id */
-+	cfx2rd	cfx_umon, cg4, rc2, rd17	/* prev ip = cause ip */
++	cfx2rd	cfx_umon, cg4, rc3, rd17	/* cause ip (ADR-0065: rc3) */
 +	st.o	rd17, [rb16, PT_IP]		/* into the *task's* frame (rb16) */
 +	DADAO_SAVE_STATUS cfx_umon, rb16, .Lstatus_umon	/* frame.status = mode */
 +
 +	/*
-+	 * 4a. A user *syscall* (`trap cfx_umon, 0`) is handled here, in the umon
-+	 *     context: the C half dispatches it and the escape offsets are the
-+	 *     contract's (+4 continues after the trap, contract-syscall §8).
++	 * 4. Every U-mode synchronous exception — `trap cfx_umon` (syscall and
++	 *    the SBI functions) and the non-trap causes (page fault, illegal
++	 *    instruction, alignment…) — is handled here, in cfx_umon, on this
++	 *    task's frame (ADR-0066 D1/D2).  There is no `trap cfx_smon` hand-over
++	 *    any more: cfx_smon only serves S-mode exceptions.
 +	 */
-+	set.rd	rd4, DADAO_CAUSE_CFXTRAP
-+	br.ne	{rd16, rd4}?, [rb0, .Lumon_delegate]
-+
-+	cfx2rd	cfx_umon, cg4, rc5, rd17	/* info -> 3rd argument */
++	cfx2rd	cfx_umon, cg4, rc5, rd17	/* cause info -> 3rd argument */
 +	set.rb	rb5, dadao_user_excp_handler
 +	call	[rb5, rd0, 0]			/* policy -> rd8 */
 +
@@ -477,104 +471,91 @@ index 000000000..7cd842198
 +	 * 5. Resume: retry the trapping instruction, or continue after it.
 +	 *
 +	 * cfx_umon's cg5 holds **one** frame, and it is the last entry's — this
-+	 * task may have slept in the C half (a blocking syscall, the clone
-+	 * probe's wait) while another task took its own umon entry and
-+	 * overwrote the exit intent.  `escape cfxHA` takes the return address
-+	 * from `cg5 rc2`, so it is rewritten from *this* task's frame first:
-+	 * the frame's `ip` is the address this task resumes at (the stub wrote
-+	 * it before any C code ran, and it is per-task because the frame lives
-+	 * on this task's kernel stack).  `rc0`-`rc3` are all rewritten below
-+	 * (`DADAO_UMON_USER_EXIT_INTENT`): the exit intent is one shared frame,
-+	 * so a task that slept in the C half must not inherit another task's
-+	 * `enter_user` snapshot (supv/smon mode and its mask).
++	 * task may have slept in the C half (a blocking syscall, a page fault
++	 * that allocated) while another task took its own umon entry.  `escape
++	 * cfxHA` takes the return address from `cg5 rc3`, so it is rewritten
++	 * from *this* task's frame first (the frame's `ip` is per-task because
++	 * the frame lives on this task's kernel stack).  `rc0`-`rc3` are all
++	 * rewritten by `dadao_umon_enter_user`: the exit intent is one shared
++	 * frame, so a task that slept must not inherit another task's snapshot.
 +	 */
 +	br.z	{rd8}?, [rb0, .Lumon_retry]
 +	set.rb	rb5, dadao_umon_frame
 +	call	[rb5, rd0, 0]			/* rb8 = &task_pt_regs(current) */
-+	rb2rb	{rb3}, {rb8}
-+	ld.o	rd4, [rb3, PT_IP]		/* this task's resume address */
++	rb2rb	{rb16}, {rb8}
++	ld.o	rd4, [rb16, PT_IP]		/* this task's resume address */
 +	add.si	rd4, DADAO_INSN_BYTES
-+	DADAO_UMON_USER_EXIT_INTENT rd4
-+	DADAO_CLOSE_SUPV_ASYNC
-+	DADAO_GPR_RESTORE_AT
-+	escape	cfx_umon
++	st.o	rd4, [rb16, PT_IP]
 +.Lumon_retry:
 +	set.rb	rb5, dadao_umon_frame
 +	call	[rb5, rd0, 0]
-+	rb2rb	{rb3}, {rb8}
-+	ld.o	rd4, [rb3, PT_IP]
++	rb2rb	{rb16}, {rb8}
++	set.rb	rb5, dadao_umon_enter_user
++	jump	[rb5, rd0, 0]			/* never returns */
++
++	/*
++	 * Return to user mode from a cfx_umon context (ADR-0066 D1/D5).
++	 *
++	 * void __noreturn dadao_umon_enter_user(struct pt_regs *frame)
++	 *
++	 * @frame is the task's own saved context (`task_pt_regs(current)`).
++	 * The exit intent is rewritten from it — user / cfx_umon / the live
++	 * user-mode mask / the frame's ip — and the whole register file is
++	 * restored before `escape cfx_umon` hands control to user mode.  There
++	 * is no `trap cfx_umon` on this path: `trap` is the way *into* umon,
++	 * `escape` is the way back down (ADR-0066 D1).
++	 *
++	 * The supv async row is closed across the restore->escape window: the
++	 * restore writes the user's SP while the run mode is still supv, so an
++	 * asynchronous entry there would run the kernel-context handler on an
++	 * unmapped user stack (ISS-498).  The escape restores the target user
++	 * mask atomically; the next kernel entry re-opens the supv row.
++	 */
++	.globl	dadao_umon_enter_user
++	.p2align 2
++dadao_umon_enter_user:
++	rb2rb	{rb3}, {rb16}
++	ld.o	rd4, [rb3, PT_IP]		/* keep ip out of the macro's scratch */
 +	DADAO_UMON_USER_EXIT_INTENT rd4
 +	DADAO_CLOSE_SUPV_ASYNC
 +	DADAO_GPR_RESTORE_AT
 +	escape	cfx_umon
-+
-+	/*
-+	 * 4b. Any *other* U-mode synchronous exception (page table, alignment,
-+	 *     illegal instruction…) is a kernel matter and belongs to the supv
-+	 *     channel (contract-syscall §8).  The hardware routes it here
-+	 *     (spec/DADAO-12 §3.1: non-trap U-mode exceptions enter cfx_umon),
-+	 *     so the entry hands it over explicitly:
-+	 *
-+	 *       trap cfx_smon, DADAO_SMON_FROM_USER  with
-+	 *         rb16 = &umon frame, rd16 = cause id, rd17 = cause ip,
-+	 *         rd18 = cause info
-+	 *
-+	 *     The supv vector saves *its own* frame (the two frames never
-+	 *     alias), its C half recognises the selector, handles the cause
-+	 *     through the page-fault channel with the umon frame as the task's
-+	 *     context, and returns RESUME_SKIP, which lands back here.
-+	 */
-+.Lumon_delegate:
-+	cfx2rd	cfx_umon, cg4, rc5, rd18	/* cause info */
-+	set.rb	rb5, dadao_umon_frame
-+	call	[rb5, rd0, 0]
-+	rb2rb	{rb16}, {rb8}			/* rb16 = &umon frame */
-+	trap	cfx_smon, DADAO_SMON_FROM_USER
-+	/*
-+	 * Back from the supv channel: either the mapping is installed and
-+	 * `cfx_umon`'s supv row points at the instruction to resume, or the
-+	 * channel raised SIGSEGV on this process and the frame now says where
-+	 * to go (m14-linux-027).  Both cases need the return-to-user work loop
-+	 * *before* the registers are restored — it is where a fatal signal ends
-+	 * the task and where a handler rewinds this frame — and this hand-over
-+	 * path has no other tail (kernel/entry_common.c:
-+	 * `dadao_user_fault_return()`).
-+	 */
-+	set.rb	rb5, dadao_umon_frame
-+	call	[rb5, rd0, 0]
-+	rb2rb	{rb3}, {rb8}
-+	set.rb	rb5, dadao_user_fault_return
-+	rb2rb	{rb16}, {rb3}
-+	call	[rb5, rd0, 0]
-+	/* The work loop may have scheduled: reload the task frame, and mask the
-+	 * supv source across the restore (the mode switch below leaves it masked;
-+	 * the next kernel entry re-enables it). */
-+	set.rb	rb5, dadao_umon_frame
-+	call	[rb5, rd0, 0]
-+	rb2rb	{rb3}, {rb8}
-+	set.rd	rd2, (1 << 15) | (1 << 32)
-+	cfx2rd	cfx_smon, cg15, rc3, rd3
-+	or.o	rd2, rd2, rd3
-+	cfx2rc	cfx_smon, cg15, rc3, rd2
-+	DADAO_GPR_RESTORE_AT
-+	trap	cfx_umon, 0
-+	jump	[rb0, .Lumon_stuck]
-+
-+	/*
-+	 * Load the static frame `dadao_enter_user()` filled and hand control to
-+	 * user mode.  `trap cfx_umon, 0` is the only instruction after the
-+	 * restore, so every register the restore wrote is the user's.
-+	 */
-+	.globl	dadao_umon_enter
-+	.p2align 2
-+dadao_umon_enter:
-+	DADAO_GPR_RESTORE dadao_user_frame
-+	trap	cfx_umon, 0
-+	/* The trap returns here only if the user row's switch value is not a
-+	 * lower mode; the kernel must not silently continue in supv. */
-+	jump	[rb0, .Lumon_stuck]
++	jump	[rb0, .Lumon_stuck]		/* escape never returns */
 +.Lumon_stuck:
-+	jump	[rb0, .Lumon_stuck]		/* park: the trap must not return */
++	jump	[rb0, .Lumon_stuck]		/* park: a return path must not */
++
++	/*
++	 * ---- the first user entry: establish the umon context ----------------
++	 *
++	 * The SEE hands the kernel over in cfx_smon/supv (contract-linux-boot
++	 * §5).  ADR-0066 keeps the kernel body in cfx_umon, and an `escape`
++	 * can only leave the *current* cfx, so the kernel moves itself into the
++	 * umon context once, at the K4 boundary, with a supv->supv escape whose
++	 * target cfx is cfx_umon.  This is not a `trap`: it is the same exit
++	 * instruction the rest of the kernel uses, with an intent that names
++	 * umon.  From here on every user return is `escape cfx_umon`, and every
++	 * S-mode fault still enters cfx_smon (the run mode decides) and escapes
++	 * back to the umon context it interrupted.
++	 *
++	 * No frame is live at this point, so the RAS and the register file are
++	 * untouched: the escape jumps to the continuation and `ret` returns to
++	 * the C caller.
++	 */
++	.globl	dadao_umon_bootstrap
++	.p2align 2
++dadao_umon_bootstrap:
++	set.rd	rd2, DADAO_MODE_SUPV
++	cfx2rc	cfx_smon, cg5, rc0, rd2
++	set.rd	rd2, DADAO_CFX_UMON
++	cfx2rc	cfx_smon, cg5, rc1, rd2
++	cfx2rd	cfx_smon, cg15, rc2, rd2
++	cfx2rc	cfx_smon, cg5, rc2, rd2
++	set.rb	rb4, .Lumon_bootstrap_done
++	rb2rd	rd2, rb4, 1
++	cfx2rc	cfx_smon, cg5, rc3, rd2
++	escape	cfx_smon
++.Lumon_bootstrap_done:
++	ret	rd0, 0
 +
 +	/*
 +	 * ---- the syscall body of the umon entry (m14-linux-023) --------------
@@ -1933,12 +1914,10 @@ index 000000000..7cd842198
 +	.globl	dadao_umon_stack_top
 +dadao_umon_stack_top:
 +	.p2align 3
-+	/* The frame the user entry saved (single, non-reentrant: see above). */
++	/* The staging frame the umon entry captures into before it switches to
++	 * the task's kernel stack (single, non-reentrant: the mask is still
++	 * closed and no C code runs in that window; the adopted copy lives in
++	 * `task_pt_regs(current)`). */
 +	.globl	dadao_umon_save
 +dadao_umon_save:
-+	.zero	PT_REGS_SIZE
-+	.p2align 3
-+	/* The frame `dadao_umon_enter` loads: the user's register file. */
-+	.globl	dadao_user_frame
-+dadao_user_frame:
 +	.zero	PT_REGS_SIZE

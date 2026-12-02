@@ -1030,11 +1030,9 @@ def judge_g(rep: Report, text: str, rc: int, config: str | None) -> None:
     rep.check(g, "内核态页故障仍是 DADAO_PF_FATAL", True,
               "policy == DADAO_PF_FATAL && from_user" in fault)
     traps = kernel_text("arch/dadao/kernel/traps.c")
-    segv_arm = traps.split("if (policy == DADAO_PF_SEGV) {", 1)
-    segv_body = segv_arm[1].split("\n\t}", 1)[0] if len(segv_arm) == 2 else ""
-    rep.check(g, "traps.c 的 SEGV 分支只交回 stub（不具名退出）", True,
-              "return DADAO_TRAP_RESUME_SKIP;" in segv_body
-              and "dadao_early_exit" not in segv_body)
+    rep.check(g, "用户 SEGV 在 cfx_umon 内直接投递（返回 RETRY，不具名退出）", True,
+              "if (policy == DADAO_PF_RETRY || policy == DADAO_PF_SEGV)" in traps
+              and "return DADAO_TRAP_RESUME_RETRY;" in traps)
     sig_c = kernel_text("arch/dadao/kernel/signal.c")
     rep.check(g, "信号帧一次 copy 整个 2048 B 寄存器文件", True,
               "copy_to_user(sc, regs, sizeof(*regs))" in sig_c

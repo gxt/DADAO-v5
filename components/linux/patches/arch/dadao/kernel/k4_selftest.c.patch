@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/k4_selftest.c b/arch/dadao/kernel/k4_selftest.c
 new file mode 100644
-index 000000000..7b69ea888
+index 000000000..e1a52a2f7
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_selftest.c
-@@ -0,0 +1,655 @@
+@@ -0,0 +1,771 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * K4 process-model self-test (CONFIG_DADAO_K4_SELFTEST, m14-linux-016).
@@ -57,6 +57,7 @@ index 000000000..7b69ea888
 +#include <linux/types.h>
 +
 +#include <asm/cfx.h>
++#include <asm/irqflags.h>
 +#include <asm/mmu_context.h>
 +#include <asm/page.h>
 +#include <asm/pgalloc.h>
@@ -65,6 +66,8 @@ index 000000000..7b69ea888
 +#include <asm/ptrace.h>
 +#include <asm/ptw.h>
 +#include <asm/setup.h>
++#include <asm/time.h>
++#include <asm/trap.h>
 +
 +/* Guest FAIL segment (spec/Kaiwu §7.1): process.c owns 0x30-0x32. */
 +#define K4_FAIL_ALLOC		0x33	/* alloc_page() did not hand out pages */
@@ -75,6 +78,7 @@ index 000000000..7b69ea888
 +#define K4_FAIL_CHILD		0x38	/* the child task is missing/soon gone */
 +#define K4_FAIL_REGS		0x39	/* the child's context is not the parent's */
 +#define K4_FAIL_ASID		0x3a	/* the child reused the parent's ASID */
++#define K4_FAIL_NESTED		0x3b	/* S-mode fault did not nest/return */
 +
 +/* The magic the parent writes into its private page; the child must inherit it
 + * by *content*, not by sharing the page. */
@@ -213,13 +217,15 @@ index 000000000..7b69ea888
 +	/* cg5, straight from the cfx (self access bypasses the cfx axis). */
 +	mode = DADAO_CFX_READ(cfx_umon, CFX_CG_ENTRY, CFX_RC_ENTRY_PREV_RUN_MODE);
 +	cause = DADAO_CFX_READ(cfx_umon, CFX_CG_ENTRY, CFX_RC_ENTRY_CAUSE_ID);
-+	ip = DADAO_CFX_READ(cfx_umon, CFX_CG_ENTRY, CFX_RC_ENTRY_PREV_IP);
++	ip = DADAO_CFX_READ(cfx_umon, CFX_CG_ENTRY, CFX_RC_ENTRY_CAUSE_IP);
 +	info = DADAO_CFX_READ(cfx_umon, CFX_CG_ENTRY, CFX_RC_ENTRY_CAUSE_INFO);
 +	vec = DADAO_CFX_READ(cfx_umon, UMON_CG_USER, UMON_RC_EXCP_VECTOR);
 +
-+	dadao_early_printf("K4 f5 sys%lu: nr=%lu prev_mode=%lu cause=%#lx ip=%#lx "
++	dadao_early_printf("K4 f5 sys%lu: frame=%#lx nr=%lu prev_mode=%lu "
++			   "cause=%#lx ip=%#lx "
 +			   "info=%#lx immu18=%#lx vec=%#lx umon_switch=%#lx "
-+			   "smon_switch=%#lx\n", (unsigned long)k4_f5_n, nr,
++			   "smon_switch=%#lx\n", (unsigned long)k4_f5_n,
++			   (unsigned long)regs, nr,
 +			   mode & 0x3, cause, ip, info, info & 0x3ffffUL, vec,
 +			   DADAO_CFX_READ(cfx_umon, UMON_CG_USER,
 +					  UMON_RC_SWITCH_RUN_MODE) & 0x3,
@@ -348,6 +354,108 @@ index 000000000..7b69ea888
 +		set_current_state(TASK_INTERRUPTIBLE);
 +		schedule();
 +	}
++}
++
++/*
++ * ---- F6: a supv S-mode fault nested out of the umon context ------------
++ *
++ * ADR-0066 D2: the kernel body runs in cfx_umon/supv; an S-mode fault enters
++ * cfx_smon, whose exit intent restores the *previous* cfx (umon) when it
++ * escapes.  This probe forces such a fault with an unmapped user address from
++ * kernel mode and reads the smon entrance record while the handler is live.
++ *
++ * The timer is armed first and its pending bit is allowed to set, so the same
++ * window also proves ADR-0066 D5: `cfx_smon cg15 rc2` stays all ones and the
++ * pending TIMER is *not* delivered while the kernel runs in supv.
++ */
++static struct dadao_fault_probe k4_f6_probe;
++static unsigned long k4_f6_mask, k4_f6_prev_mode, k4_f6_prev_cfx;
++static unsigned long k4_f6_pending, k4_f6_arm_pending;
++
++static void k4_f6_report(struct dadao_fault_probe *probe, struct pt_regs *regs,
++			 unsigned long info)
++{
++	k4_f6_prev_mode = DADAO_CFX_READ(cfx_smon, CFX_CG_ENTRY,
++					 CFX_RC_ENTRY_PREV_RUN_MODE);
++	k4_f6_prev_cfx = DADAO_CFX_READ(cfx_smon, CFX_CG_ENTRY,
++					CFX_RC_ENTRY_PREV_CFX_CODE);
++	k4_f6_mask = DADAO_CFX_READ(cfx_smon, DADAO_IRQ_CG_SUPV,
++				    DADAO_IRQ_RC_SUPV_CFX_INTR_MASK);
++	k4_f6_pending = DADAO_CFX_READ(cfx_hart, DADAO_SRC_CG,
++				       DADAO_SRC_RC_PENDING);
++	dadao_early_printf("K4 f6 smon: prev_mode=%lu prev_cfx=%lu mask=%#lx "
++			   "pending=%#lx ip=%#lx info=%#lx\n",
++			   k4_f6_prev_mode, k4_f6_prev_cfx, k4_f6_mask,
++			   k4_f6_pending, (unsigned long)regs->ip, info);
++}
++
++static void k4_f6_nested(void)
++{
++	unsigned long now, cur_cfx, mask;
++	unsigned int i;
++
++	memset(&k4_f6_probe, 0, sizeof(k4_f6_probe));
++	k4_f6_probe.cause = DADAO_CAUSE_PTWFAULT;
++	k4_f6_probe.info = K4_F5_DATA_VA;
++	k4_f6_probe.max_hits = 1;
++	k4_f6_probe.report = k4_f6_report;
++	if (dadao_trap_probe_register(&k4_f6_probe))
++		k4_fail(K4_FAIL_NESTED, "f6 probe register", 0);
++
++	/* An already expired timer: pending sets at the next instruction. */
++	now = dadao_read_time();
++	DADAO_CFX_WRITE(cfx_hart, CFX_HART_CG_TIMER, CFX_HART_RC_TIMER_CMP,
++			now);
++	DADAO_CFX_WRITE(cfx_hart, CFX_HART_CG_TIMER, CFX_HART_RC_TIMER_CTRL,
++			DADAO_TIMER_ENABLE);
++	k4_f6_arm_pending = 0;
++	for (i = 0; i < 1000000; i++) {
++		if (dadao_timer_pending() & DADAO_SRC_EVENT_BIT0) {
++			k4_f6_arm_pending = 1;
++			break;
++		}
++		cpu_relax();
++	}
++	dadao_early_printf("K4 f6 arm: pending=%lu\n", k4_f6_arm_pending);
++
++	/*
++	 * The fault must resume after the load (SKIP): the probe serves it and
++	 * `escape cfx_smon` lands on the next instruction.  rd20 is a clobber
++	 * only; no C value depends on it.  The address lives in an rb register
++	 * (the only address bank), as in k2_selftest.c's block transfers.
++	 */
++	{
++		register unsigned long base __asm__("rb18") = K4_F5_DATA_VA;
++
++		asm volatile("ld.o rd20, [rb18, 0]" :: "r"(base) :
++			     "rd20", "memory");
++	}
++
++	dadao_trap_probe_unregister(&k4_f6_probe);
++	/* Drop the test event; it was ours, and it was never delivered. */
++	DADAO_CFX_WRITE(cfx_hart, CFX_HART_CG_TIMER, DADAO_SRC_RC_ACK,
++			DADAO_SRC_EVENT_BIT0);
++	DADAO_CFX_WRITE(cfx_hart, CFX_HART_CG_TIMER, CFX_HART_RC_TIMER_CTRL, 0);
++
++	cur_cfx = DADAO_CFX_READ(cfx_hart, CFX_HART_CG_STATE,
++				 CFX_HART_RC_STATE_CURRENT_CFX) & 0x3f;
++	mask = DADAO_CFX_READ(cfx_smon, DADAO_IRQ_CG_SUPV,
++			      DADAO_IRQ_RC_SUPV_CFX_INTR_MASK);
++	dadao_early_printf("K4 f6 done: hits=%lu cur_cfx=%lu mask=%#lx "
++			   "pending=%#lx arm_pending=%lu\n", k4_f6_probe.hits,
++			   cur_cfx, mask, k4_f6_pending, k4_f6_arm_pending);
++
++	k4_expect("f6-hit", 1, k4_f6_probe.hits, K4_FAIL_NESTED);
++	k4_expect("f6-prev-mode-supv", DADAO_MODE_SUPV, k4_f6_prev_mode,
++		  K4_FAIL_NESTED);
++	k4_expect("f6-prev-cfx-umon", DADAO_CFX_UMON, k4_f6_prev_cfx & 0x3f,
++		  K4_FAIL_NESTED);
++	k4_expect("f6-smon-mask-all-ones", ~0UL, k4_f6_mask, K4_FAIL_NESTED);
++	k4_expect("f6-timer-pending", 1, k4_f6_pending & DADAO_SRC_EVENT_BIT0,
++		  K4_FAIL_NESTED);
++	k4_expect("f6-escape-cfx-umon", DADAO_CFX_UMON, cur_cfx,
++		  K4_FAIL_NESTED);
++	k4_expect("f6-mask-still-all-ones", ~0UL, mask, K4_FAIL_NESTED);
 +}
 +
 +void __init dadao_k4_selftest(void)
@@ -626,6 +734,14 @@ index 000000000..7b69ea888
 +				   k4_pte(k4_mm, K4_F5_DATA_VA),
 +				   dadao_ptbr_read(), n);
 +	}
++
++	/*
++	 * ADR-0066 D2/D5: exercise the S-mode (smon) nested entry and the
++	 * masked supv async row before F5 enters user mode.  The current cfx is
++	 * cfx_umon here (dadao_user_entry_install() bootstrapped it at the K4
++	 * boundary), which is exactly the "nested out of umon" case.
++	 */
++	k4_f6_nested();
 +
 +	k4_f5_pf_before = dadao_pf_entry_count();
 +	memset(&k4_f5_frame[0], 0, sizeof(k4_f5_frame));

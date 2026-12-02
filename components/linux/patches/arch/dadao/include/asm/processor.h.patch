@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/processor.h b/arch/dadao/include/asm/processor.h
 new file mode 100644
-index 000000000..dc85f2b40
+index 000000000..c5b37d91d
 --- /dev/null
 +++ b/arch/dadao/include/asm/processor.h
-@@ -0,0 +1,125 @@
+@@ -0,0 +1,138 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef __ASM_PROCESSOR_H
 +#define __ASM_PROCESSOR_H
@@ -85,6 +85,19 @@ index 000000000..dc85f2b40
 +	 * `copy_thread()` for every new task.
 +	 */
 +	unsigned long trap_depth;
++	/*
++	 * The task's software interrupt-enable word (ADR-0066 D5).  The
++	 * physical supv mask stays all ones in production, so
++	 * `arch_local_save_flags()` is bookkeeping only; `__switch_to()`
++	 * carries it across tasks.
++	 */
++	unsigned long irq_flags;
++	/*
++	 * `switch_to()`'s `last`: the task that switched *to* this one.  Set on
++	 * the incoming task before the register switch; read in that task's
++	 * resumed context, never from the stale `prev` local.
++	 */
++	struct task_struct *last;
 +};
 +
 +#define INIT_THREAD  { }

@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/irqflags.h b/arch/dadao/include/asm/irqflags.h
 new file mode 100644
-index 000000000..c7a29f236
+index 000000000..37ea3b8b6
 --- /dev/null
 +++ b/arch/dadao/include/asm/irqflags.h
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,160 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef __ASM_IRQFLAGS_H
 +#define __ASM_IRQFLAGS_H
@@ -13,14 +13,14 @@ index 000000000..c7a29f236
 +#include <asm/cfx.h>
 +
 +/*
-+ * DADAO has no interrupt-enable state bit.  ADR-0064 leaves the per-mode gate
-+ * in the **running mode monitor's** `cg15 rc3`
++ * DADAO has no interrupt-enable state bit.  ADR-0065 D4 leaves the per-mode
++ * gate in the **running mode monitor's** `cg15 rc2`
 + * (`cfx_<monitor>_async_intr_mask`, DADAO-12 §4.1-§4.4/§5.4).  The bit index is
 + * the *source cfxha* (`TIMER` = 15, `PMEM_DMA` = 32), `0 = allow`, `1 = mask`,
 + * and the reset value is all ones.
 + *
 + * The kernel runs in `supv`, so its software IE knob is `cfx_smon`'s
-+ * `cg15 rc3`.  A user task runs against `cfx_umon`'s same row; whether a user
++ * `cg15 rc2`.  A user task runs against `cfx_umon`'s same row; whether a user
 + * context may be preempted is a scheduling policy, set at init and around the
 + * mode switch (kernel/process.c).  This header owns only the kernel row.
 + *
@@ -29,9 +29,9 @@ index 000000000..c7a29f236
 + * bit-identical.  Nesting is plain value passing.
 + */
 +#define DADAO_IRQ_CG_SUPV		15	/* cfx_smon_async_intr_mask */
-+#define DADAO_IRQ_RC_SUPV_CFX_INTR_MASK	3
++#define DADAO_IRQ_RC_SUPV_CFX_INTR_MASK	2
 +#define DADAO_IRQ_CG_USER		15	/* cfx_umon_async_intr_mask */
-+#define DADAO_IRQ_RC_USER_CFX_INTR_MASK	3
++#define DADAO_IRQ_RC_USER_CFX_INTR_MASK	2
 +
 +/*
 + * The sources this kernel owns: one mask bit per *source cfxha* (ADR-0061 D2).
@@ -59,6 +59,20 @@ index 000000000..c7a29f236
 +			DADAO_IRQ_RC_SUPV_CFX_INTR_MASK, value);
 +}
 +
++/*
++ * K2 stop-at-boundary probe images (`CONFIG_DADAO_K2_TIME_STOP` /
++ * `CONFIG_DADAO_K2_IRQ_TEST`) and the K5 clock probe
++ * (`CONFIG_DADAO_K5_CLOCK_SELFTEST`, which measures tick delivery in supv)
++ * exercise the physical mask knob itself, so they keep the historical "flags
++ * is the whole cg15 rc2 word" shape.  Production images keep the supv row all
++ * ones (ADR-0066 D5) and carry the generic
++ * `local_irq_*` state in software instead: a physical row that never opens
++ * cannot answer `arch_irqs_disabled()`, and the generic kernel checks that
++ * state (initcall returns, irqentry, scheduler).
++ */
++#if defined(CONFIG_DADAO_K2_IRQ_TEST) || defined(CONFIG_DADAO_K2_TIME_STOP) || \
++	defined(CONFIG_DADAO_K5_CLOCK_SELFTEST)
++
 +static inline unsigned long arch_local_save_flags(void)
 +{
 +	return dadao_irq_mask_row_smon();
@@ -82,11 +96,6 @@ index 000000000..c7a29f236
 +	(void)arch_local_irq_save();
 +}
 +
-+/*
-+ * Enable: clear the kernel's source bits only, keeping every other bit the row
-+ * already carried.  The row is a physical read-modify-write, so the result
-+ * stays observable with `cfx2rd`.
-+ */
 +static inline void arch_local_irq_enable(void)
 +{
 +	DADAO_CFX_WRITE(cfx_smon, DADAO_IRQ_CG_SUPV,
@@ -98,6 +107,47 @@ index 000000000..c7a29f236
 +{
 +	return (flags & DADAO_IRQ_SOURCE_BITS) != 0;
 +}
++
++#else /* production: software state, `cfx_smon cg15 rc2` stays all ones */
++
++extern unsigned long dadao_soft_irq_flags;
++
++#define DADAO_SOFT_IRQ_DISABLED	1UL
++
++static inline unsigned long arch_local_save_flags(void)
++{
++	return dadao_soft_irq_flags;
++}
++
++static inline unsigned long arch_local_irq_save(void)
++{
++	unsigned long flags = dadao_soft_irq_flags;
++
++	dadao_soft_irq_flags = flags | DADAO_SOFT_IRQ_DISABLED;
++	return flags;
++}
++
++static inline void arch_local_irq_restore(unsigned long flags)
++{
++	dadao_soft_irq_flags = flags;
++}
++
++static inline void arch_local_irq_disable(void)
++{
++	dadao_soft_irq_flags |= DADAO_SOFT_IRQ_DISABLED;
++}
++
++static inline void arch_local_irq_enable(void)
++{
++	dadao_soft_irq_flags &= ~DADAO_SOFT_IRQ_DISABLED;
++}
++
++static inline int arch_irqs_disabled_flags(unsigned long flags)
++{
++	return (flags & DADAO_SOFT_IRQ_DISABLED) != 0;
++}
++
++#endif
 +
 +static inline int arch_irqs_disabled(void)
 +{

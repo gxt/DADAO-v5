@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/trap.h b/arch/dadao/include/asm/trap.h
 new file mode 100644
-index 000000000..055e26151
+index 000000000..e98fd59d3
 --- /dev/null
 +++ b/arch/dadao/include/asm/trap.h
-@@ -0,0 +1,156 @@
+@@ -0,0 +1,131 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO supv synchronous-exception entry: the contract between the assembly
@@ -33,31 +33,6 @@ index 000000000..055e26151
 + * point; the numbering lives in kernel/traps.c).
 + */
 +#define DADAO_TRAP_BAD_POLICY	0x0d
-+
-+/*
-+ * K4 (m14-linux-016): the `immu18` the user-mode entry stub uses to hand a
-+ * U-mode synchronous exception to the supv channel.  The hardware routes such an
-+ * exception into `cfx_umon` (spec/DADAO-12 §3.1: "非 trap 的 U-mode 异常固定进入
-+ * cfx_umon"), so the *cause* is lost on the way to `cfx_smon`; the stub therefore
-+ * passes it in registers and selects the delegated path with this immediate
-+ * (contract-syscall §8: the smon channel is the one that owns page-table
-+ * causes).  It is a kernel-private selector, not a syscall number.
-+ */
-+#define DADAO_SMON_FROM_USER	0x2f5
-+
-+/*
-+ * ADR-0061 R2: the asynchronous stub's user-context handoff selector.
-+ *
-+ * FROM_ASYNC: the user-context capture.  It is already in
-+ * `task_pt_regs(current)`; this immediate tells the smon dispatcher to ack
-+ * `async_src_frame`, run the return-to-user loop and leave through
-+ * `dadao_enter_user()`.
-+ *
-+ * The kernel-context return does not use smon: kernel/async_trap.S writes the
-+ * saved `cfx_hart cg5 rc0`-`rc3` exit intent back and executes
-+ * `escape cfx_hart` (ADR-0061 R3), so no second monitor is involved.
-+ */
-+#define DADAO_SMON_FROM_ASYNC	0x2f6
 +
 +/*
 + * `struct pt_regs.status` low 4 bits: the exception's *pre-entry* run mode as

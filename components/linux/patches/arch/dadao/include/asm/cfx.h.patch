@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/cfx.h b/arch/dadao/include/asm/cfx.h
 new file mode 100644
-index 000000000..ed7539ead
+index 000000000..55e97aea7
 --- /dev/null
 +++ b/arch/dadao/include/asm/cfx.h
-@@ -0,0 +1,127 @@
+@@ -0,0 +1,140 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO cfx register access (spec/DADAO-12 §3, §4): `cfx2rd` / `cfx2rc`.
@@ -51,31 +51,33 @@ index 000000000..ed7539ead
 +#define UMON_RC_TRAP_MASK		0	/* supv cfxtrap source mask */
 +#define UMON_RC_REG_MASK		2	/* supv cfxreg source mask */
 +/*
-+ * cg4 = the synchronous entry record (spec/DADAO-12 §3.5), same layout in
-+ * every cfx: `rc0`-`rc3` are the hardware-written previous mode / cfx / ip /
-+ * interrupt mask, `rc4`/`rc5` are cause id/info; software reads them only
-+ * (a write is CFXREG).  cg5 = the exit intent (§3.6): the hardware copies the
-+ * entry record into `rc0`-`rc3` on every entry and software may rewrite those
-+ * four before `escape`, which returns exactly to `rc2` (`escape ip`) and
-+ * whole-word restores `rc3` into the target mode monitor's `cg15 rc3`
-+ * (ADR-0064 D6/D7).  The umon return path owns `rc2`: a task that slept inside
-+ * the handler must put its *own* return address back before escaping — a cfx's
-+ * cg5 holds only the last entry, which may have been another task's
-+ * (m14-linux-024, kernel/trap.S).
++ * cg4 = the synchronous entry record (spec/DADAO-12 §3.5, ADR-0065 D2), same
++ * layout in every cfx: `rc0`-`rc3` are the hardware-written previous mode /
++ * cfx / interrupt mask / cause ip, `rc4`/`rc5` are cause id/info; software
++ * reads them only (a write is CFXREG).
++ *
++ * cg5 = the exit intent (§3.6, ADR-0065 D3): the hardware copies the entry
++ * record into `rc0`-`rc3` on every entry and software may rewrite those four
++ * before `escape`, which returns exactly to `rc3` (`escape ip`) and whole-word
++ * restores `rc2` into the target mode monitor's `cg15 rc2` (ADR-0065 D1/D5).
++ * The umon return path owns `rc3`: a task that slept inside the handler must
++ * put its *own* return address back before escaping — a cfx's cg5 holds only
++ * the last entry, which may have been another task's (m14-linux-024,
++ * kernel/trap.S).
 + */
 +#define CFX_CG_ENTRY			4
 +#define CFX_RC_ENTRY_PREV_RUN_MODE	0
 +#define CFX_RC_ENTRY_PREV_CFX_CODE	1
-+#define CFX_RC_ENTRY_PREV_IP		2
-+#define CFX_RC_ENTRY_PREV_INTR_MASK	3
++#define CFX_RC_ENTRY_PREV_INTR_MASK	2
++#define CFX_RC_ENTRY_CAUSE_IP		3
 +#define CFX_RC_ENTRY_CAUSE_ID		4
 +#define CFX_RC_ENTRY_CAUSE_INFO		5
 +
 +#define CFX_CG_EXIT			5
 +#define CFX_RC_EXIT_RUN_MODE		0
 +#define CFX_RC_EXIT_CFX_CODE		1
-+#define CFX_RC_EXIT_IP			2
-+#define CFX_RC_EXIT_INTR_MASK		3
++#define CFX_RC_EXIT_INTR_MASK		2
++#define CFX_RC_EXIT_IP			3
 +
 +/*
 + * cg7 = the per-cfx configuration/counter row plus the scratch registers
@@ -108,6 +110,17 @@ index 000000000..ed7539ead
 +#define DADAO_CFX_UMON			0
 +#define DADAO_CFX_SMON			2
 +#define DADAO_CFX_HMON			3
++
++/*
++ * `cfx_hart cg8` is the read-only current-state view (ADR-0065 D5):
++ * rc0 current run mode, rc1 current cfx code, rc2 reserved (reads 0, a write
++ * is CFXREG), rc3 hart id, rc4 cycle, rc5 insn.  It is how software asks "which
++ * cfx/mode am I in" without keeping a shadow copy.
++ */
++#define CFX_HART_CG_STATE			8
++#define CFX_HART_RC_STATE_CURRENT_RUN_MODE	0
++#define CFX_HART_RC_STATE_CURRENT_CFX		1
++#define CFX_HART_RC_STATE_HART_ID		3
 +
 +/* Two-level stringification: expand the constant, then quote it. */
 +#define _DADAO_STRINGIFY(x)	#x

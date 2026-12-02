@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/setup.h b/arch/dadao/include/asm/setup.h
 new file mode 100644
-index 000000000..12ff45f90
+index 000000000..72245aeaf
 --- /dev/null
 +++ b/arch/dadao/include/asm/setup.h
-@@ -0,0 +1,268 @@
+@@ -0,0 +1,272 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef __ASM_SETUP_H
 +#define __ASM_SETUP_H
@@ -96,8 +96,12 @@ index 000000000..12ff45f90
 +void __init dadao_user_entry_install(void);
 +/* Enter user mode at @regs (never returns). */
 +void __noreturn dadao_enter_user(struct pt_regs *regs);
-+/* Loads the static frame and `trap cfx_umon` (kernel/trap.S). */
-+void __noreturn dadao_umon_enter(void);
++/* Rewrites cfx_umon's exit intent from @regs and `escape cfx_umon`
++ * (kernel/trap.S, ADR-0066 D1; never returns). */
++void __noreturn dadao_umon_enter_user(struct pt_regs *regs);
++/* A U-mode synchronous exception handled in cfx_umon (kernel/traps.c). */
++unsigned long dadao_user_fault_umon(struct pt_regs *regs, unsigned long cause,
++				    unsigned long info);
 +/*
 + * The return-to-user tail of the umon entry (m14-linux-045,
 + * kernel/entry_common.c): the C half of the stub, which runs the dispatch and

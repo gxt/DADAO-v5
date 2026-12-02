@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/time.c b/arch/dadao/kernel/time.c
 new file mode 100644
-index 000000000..d3bbc4895
+index 000000000..d80cdda87
 --- /dev/null
 +++ b/arch/dadao/kernel/time.c
-@@ -0,0 +1,921 @@
+@@ -0,0 +1,919 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO time base and single-hart timer.
@@ -81,10 +81,10 @@ index 000000000..d3bbc4895
 +
 +#define K2_TIME_SLOTS		8	/* samples kept for the report; >= ticks */
 +
-+/* cfx_hart cg15: the entrance record (prev mode / prev ip); §4.7. */
++/* cfx_hart cg15: the entrance record (prev mode / cause ip); §4.7. */
 +#define CFX_HART_CG_ASYNC		15
 +#define CFX_HART_RC_ASYNC_PREV_MODE	0
-+#define CFX_HART_RC_ASYNC_CAUSE_IP	2
++#define CFX_HART_RC_ASYNC_CAUSE_IP	3
 +
 +#if CONFIG_DADAO_K2_IRQ_TEST
 +/*
@@ -544,7 +544,8 @@ index 000000000..d3bbc4895
 +/*
 + * The C half of the asynchronous entry (kernel/async_trap.S, ADR-0061 R2).
 + *
-+ * The stub closed `cfx_smon cg15 rc3` before reading `cg15`; the capture fields
++ * The entrance record (`cg15`) is frozen by the hardware's enter-mask; the
++ * capture fields
 + * are in the globals below, the register file is in @regs (the task frame for a
 + * user delivery, the static async frame for a kernel one).  One capture may
 + * carry several sources; the bit index is the source cfxha (TIMER 15,
@@ -554,7 +555,6 @@ index 000000000..d3bbc4895
 +extern unsigned long dadao_async_prev_cfx;
 +extern unsigned long dadao_async_cause_ip;
 +extern unsigned long dadao_async_src_frame;
-+extern unsigned long dadao_async_saved_mask;
 +
 +#define DADAO_ASYNC_SRC_TIMER		(1UL << 15)
 +#define DADAO_ASYNC_SRC_PMEM		(1UL << 32)
@@ -615,12 +615,10 @@ index 000000000..d3bbc4895
 +	struct pt_regs *old_regs;
 +
 +	/*
-+	 * The stub masked the sources before reading cg15.  They stay masked
-+	 * through the ack and through the register restore; the asm tail
-+	 * `escape`s with the saved word, so a source that arrives in that
-+	 * window cannot nest in this frame.
++	 * ADR-0066 D5: supv carries no enabled source in production, so the
++	 * handler neither closes nor reopens the physical row; the software IE
++	 * word is the interrupted task's and must be left untouched.
 +	 */
-+	arch_local_irq_disable();
 +	dadao_in_frame = 1;
 +	irq_enter_rcu();
 +	old_regs = set_irq_regs(regs);
