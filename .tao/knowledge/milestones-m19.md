@@ -31,13 +31,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m19-spec-006 | 2026-12-03 06:38 | 4–8 h | 周期契约批量更新（ISS-546）：docs→契约→gem5 |
 | m19-chipyard-019 | 2026-12-03 06:35 | 2–4 h | Tiny FPGA config 带出 `uart_tsi` 端口（`WithUARTTSIClient`） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-spec-006 | 2026-12-03 07:04 | 周期契约定稿：写回 +2/非写回 +1/fpSlow +4；契约与 gem5 表重生成；ISS-546 关闭 |
 | m19-testcases-008 | 2026-12-03 04:53 | 异常类 4 例进代表集（45→49 图）、双平台逐字节；ISS-547 关闭 |
 | m19-fpga-002 | 2026-12-03 03:27 | Genesys2 板级构建：`fpga/` 落地、50 MHz Explore +0.024/0 failing、bitstream 5.23 MB、DRC 0 error |
 | m19-chipyard-018 | 2026-12-03 01:05 | fpSlow rounder split=2：50 MHz +0.147（TNS 0）、100 MHz −7.702；fpSlow 锥离开 top-100 |
