@@ -1690,9 +1690,9 @@
   scope:
   - chipyard
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-012
   title: '【P3】`make build-bootrom` 的 canonical RTL 腿在 `m20-gem5-013` 后仍红：未 strip 的 hmon ELF
     为 7248 B，越过 `0x2800`–`0x4420` 的可用窗口而失败（基线红，非 m20-chipyard-010 引入）。
     m20-chipyard-010 以入库的 `llvm-strip --strip-all` 后 hex 绕过并取证。来源：m20-chipyard-010 完成区。

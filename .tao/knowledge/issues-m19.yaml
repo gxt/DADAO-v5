@@ -89,9 +89,9 @@
   - chipyard
   - spec
   milestone: M19
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-011
   title: 【P1】CFXMEM 的 `excp_cause_ip` 三平台不一致：QEMU/gem5 记录**指令地址**（如 `0xffffff00201c`），chipyard RTL 记录**出错的有效地址 EA**（`0x1000`）——`WumingCore.enterMemFault(addr) → enterHmonMem(addr, addr)`。`cause_id`/`cause_info` 三方相同，所以既有故障链未暴露。发现于 `m19-integ-001`（DUMP/CFXMEM 帧比对）；未改 RTL（该任务约束）。处置：先由 `spec` 明确 `cause_ip` 对 CFXMEM 的口径（触发指令 vs EA），再定 chipyard 改 RTL 还是 qemu/gem5 改模型；需单立任务。
 - id: ISS-545
   scope:
