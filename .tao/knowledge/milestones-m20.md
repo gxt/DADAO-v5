@@ -32,7 +32,6 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-testcases-047 | 2026-12-03 07:02 | 3–5 天 | 测试注释审查；首批 tests/ee-*/unit/shared（inst 等 027B） |
-| m20-testcases-046 | 2026-12-02 22:22 | 2–3 天 | K0–K6 裁剪：删 S6/K2-K5 supv mask 例外，通用迁 kselftest |
 | m20-infra-022 | 2026-12-02 11:00 | 2–3 天 | 削减交叉引用；阶段 B docs 批在跑（tests 归 047，components/tools 后续） |
 | m20-testcases-027 | 2026-12-02 07:22 | 2–4 天 | ADR-0065 arch/inst 迁移；阶段 B 在跑（三平台签名/045/043/044/482） |
 | m20-gem5-012 | 2026-12-01 21:18 | 8–24 h | static 长尾 71 例四节点重跑 + raise-race 单列 |
@@ -41,6 +40,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-046 | 2026-12-03 07:52 | K0–K6 裁剪与 kselftest 复用（3 known-red 转 linux-011） |
 | m20-chipyard-012 | 2026-12-03 06:11 | canonical build-bootrom strip/window（ISS-480） |
 | m20-chipyard-011 | 2026-12-03 05:40 | RTL CFXMEM cause_ip 取指地址（ISS-544） |
 | m20-spec-010 | 2026-12-03 03:59 | 保留口径统一；三引擎 cg8 rc2/cg15 rc3 ⇒ CFXREG |
