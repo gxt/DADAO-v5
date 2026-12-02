@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-linux-014 | 1–2 天 | ra0/MemRAS 运行时回归（专用 selftest 镜像；待用户确认新 CONFIG） |
 | m20-linux-011 | 1–2 天 | 用户态页故障风暴卡死内核（ISS-m20-111，从 008 拆出）｜**等 008** |
 | m20-linux-009 | 1–2 天 | mode-switch 首因（用户 IP 以 supv 运行） |
 | m20-linux-010 | 2–4 h | 内核 defconfig 缺 SYSVIPC/NET |
