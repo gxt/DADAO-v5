@@ -6,7 +6,7 @@
 **可并行分片**：否（与 016/017 同改 `WumingCore` 状态机族，本刀改 `WumingFP`，串行）
 **预估**：12–20 h
 **档位**：中改
-**状态**：待开始
+**状态**：待验收
 
 ## 背景（017 落地后的 routed 实测）
 
@@ -86,16 +86,99 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：自检/静态/功能/周期/回归/补丁 6 组全绿；综合 2/2 `EXIT=0`+`FLOW_OK`，判据 100 MHz WNS≥0 未达（真实 −7.702）；注入 3/3 可达 FAIL。
+**修改文件**：`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala.patch`、`components/chipyard/changelog.md`、本任务书。
 **验收结果**：
-**新发现/坑**：
-**遗留问题**：
+- 切段（static 9/9）：两个 fpSlow rounder `split = 2`；`io.done := ShiftRegister(doneReg, 2)` ×2；无 `io.done := doneReg`；`WumingCore` 补丁 / spec / contracts 未改。
+- 功能（oracle 由 017 私有树 sim md5 `4d11c1d3…` 重钉，与旧 oracle 仅 `sim_md5` 不同）：45 例 + 零号探针 **46/46 逐字节相同**；`arith` 11237 / `fma` 630 / `mul` 968 / `fpcvt` 31856 / `div` 784 全 PASS。
+- 周期（21 类）：fpSlow 族 **+2**（ftdiv 30→32、fodiv 59→61、ftrem 29→31、forem 57→59、ftroot 30→32、foroot 59→61、特殊早退 4→6）；非 fpSlow 12 类 +0。
+- 综合（私有树载荷 / `md5sum -c` / 用完即清）：50 MHz **WNS +0.147**（TNS 0）PASS，LUT 70961、FF 37171、BRAM36 64、DSP 38。100 MHz 默认布局布线 5h14m 后因 **262 node overlaps**（高扇出 reset-synchronizer 网与 rf 网局部冲突）未合法布通；同 netlist 用 `place_design -directive AltSpreadLogic_high` 合法布通：**WNS −7.702**（TNS −74096.461），LUT 72806、FF 37177、BRAM 64、DSP 38。
+- fpSlow 锥：两档 top-100 **0 条 fpSlow**。100 MHz 三段 `DATAPATH_DELAY`：A **9.770**（slack +0.214）、B **9.430**（+0.553）、C **11.107**（−1.776）；总 WNS 由 017 的 live 译码/操作数锥 `qHead_reg[1] → wbRbData_reg[8]/D`（17.294 ns、46 级）主导。
+- 注入（`cp`+md5+`touch`）：① `split=2→0` ⇒ 100 MHz **−10.572**、`FP_SLOW_ROUNDER=0`、top-100 100/100 回 `fpSlow→wb`，还原 static 回绿；② 周期期望 +2→+0 ⇒ **9/21 FAIL**，还原 21/21；③ 只切 rounder、`io.done` 不延 ⇒ `ftdiv` 首点 `SYS_EXIT=1`，还原重建 sim md5 回 `5f4b7ca4…`、功能回 46/46。
+- 门控：`check-patch-tree`（`DADAO_SOURCE_ROOT=私有树`）472 patches OK / chipyard 35 段 0；`--source-state chipyard` HEAD=6d3e57a count=1 clean；`check-index-blobs`/`check-component-changelog`/`check-no-residue`/`check-knowledge-refs` rc=0；未改 spec/契约、未升版本、不接板、未提交 git；节点目录已清、无残留 Vivado。
+- 合并处置：018 基于 015+016+017 的 `79271844c`，仅动 `WumingFP.scala`（016/017 动 `WumingCore.scala`），文件面不相交，合并取并集、以本刀为准。
+**新发现/坑**：① 切段后 100 MHz 真瓶颈不再是 fpSlow：017 的 live 译码/操作数锥 `qHead → wb*Data`（17.294 ns、46 级）浮出；它经 `dLive` 进入 016 写回寄存器的 D 端，`sDec` 的 `wbAny=0`（CE 关断）但静态时序仍计。② fpSlow 段 C（`midR → fNFromRecFN → fpSlow mux → wb mux`）11.107 ns，仍超 1.78 ns；修它需 rounder 输出加一拍（fpSlow +3）或并刀 wb mux，本刀按用户口径未做。③ 100 MHz 默认 place/route 的 262 overlaps 是 reset-synchronizer 高扇出网与 rf 网的局部布线冲突；`AltSpreadLogic_high` 放置可合法布通，链/周期语义不变。④ `io.done` 的 2 拍必须与 `split=2` 同时改（注入③：只切不延 ⇒ 首条 ftdiv 读 stale）。
+**遗留问题**：100 MHz WNS≥0 未达成（−7.702，缺口 7.70 ns）：主因 017 live 译码/操作数锥，次因 fpSlow 段 C（−1.776）；建议后续立「sDec 关断/寄存 wb D 路径」与「rounder 输出加拍或 wb mux 重组（候选 A）」两刀。100 MHz 采用 `AltSpreadLogic_high` 放置（默认放置 262 overlaps），50 MHz 用默认放置；逻辑/载荷相同。周期契约终值（叠加后 fpSlow 族 +4）由主会话批量更新。
+**返工记录（F-R1）**：提交态 `run.sh static` 9/9 rc=0（范围断言改用 `git diff --name-only 79271844c..HEAD -- <path>`，第 9 条为全集差集、`core.quotepath=false`）：
+STATIC divide/root rounder is split = 2 PASS
+STATIC remainder rounder is split = 2 PASS
+STATIC no combinational fpSlow rounder is left PASS
+STATIC divide/root done is the two-register shift PASS
+STATIC remainder done is the two-register shift PASS
+STATIC no direct done assignment is left PASS
+STATIC core patch untouched PASS
+STATIC spec/contracts untouched PASS
+STATIC only allowed files changed PASS
+**返工记录（F-R2，并集判据）**：范围断言 = `git diff <BASE>..HEAD` ∪ `git status --porcelain -uall`（剥 3 字符前缀/引号，`core.quotepath=false`，未跟踪计入）。
+干净态（临时 worktree `d1a630179`）：`run.sh static` 9/9 rc=0。
+未提交改 `WumingCore.scala.patch`：`STATIC core patch untouched FAIL` + `STATIC only allowed files changed FAIL`（7 PASS、2 FAIL、rc=1）；`cp`+md5 还原回 9/9。
+未跟踪 `components/chipyard/scope-untracked-test`：`STATIC only allowed files changed FAIL`（8 PASS、1 FAIL、rc=1）；删除后回 9/9。
+
 
 ## 审阅记录
 
-#### 第 1 轮 engineer 自审
-（待填）
+### 第 1 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| F1 `split=2` 的两级寄存在 `io.done` 前生效，done 若只延 1 拍会错位 | ✅已修 | `ShiftRegister(doneReg, 2)` ×2，与 midAR/midR 两级严格对齐 | 功能 46/46；注入③ done 不延 ⇒ ftdiv 首点红、还原回绿 |
+| F2 切段后 `sigZ`/`remZ`/`qExpZ` 与 `io.mode` 是否在 2 拍窗口内保持 | ✅已验证 | 未改结果寄存器；仅 rounder 输入打拍，`sFpSlow` 内无新写 | 功能 46/46；`div` 784/784；周期 +2 与 done 对齐 |
+| F3 周期断言是否真的只对 fpSlow 族 +2 | ✅已验证 | `check_cycles.py` 按 slow 标志区分期望（+2/0） | 21/21 PASS；注入② 9/21 FAIL |
+| F4 100 MHz 最坏路径是否离开 fpSlow→wb 锥 | ✅已验证 | — | 两档 top-100 `fpSlow` 命中 0；注入① 回到 100/100 |
+| F5 100 MHz 默认布通失败是否被误报为时序结果 | ✅已处置 | 保留失败现场；同 netlist 换 `AltSpreadLogic_high` 合法布通并分列 | 默认 EXIT=1/262 overlaps；AltSpread EXIT=0/FLOW_OK/WNS −7.702 |
+| F6 第一段是否超 10 ns（触发「待裁定 3」加 normalise 寄存） | ✅不需加 | 实测 A=9.770 < 10，按用户口径不追加 +3 | 100 MHz STAGE A 9.770 / slack +0.214 |
+
+**判决**：实现与证据一致；100 MHz WNS 未达是真实测量缺口（主因 017 遗留锥），非本刀实现缺陷；状态置 `待验收`。
 
 #### 第 1 轮 reviewer 验收
-（待填）
+
+**判决：Needs Revision**（唯一阻断项 F-R1：证据脚本 `static` 的范围断言在提交态恒红；其余全部由本 reviewer 重跑实测通过）
+
+**重跑记录**（仓库根执行运行期证据目录内的 `run.sh`；不重跑 Vivado，综合按原始 rpt + `EXIT=0`/`FLOW_OK` + 载荷 md5 判）
+- `func` → `check: 0 FAIL (45 images + zero probe)` rc=0（46/46 逐字节；oracle 钉自 017 sim `4d11c1d3…`）
+- `cyc` → `cycle classes: 21/21 PASS` rc=0：ftdiv 30→32、fodiv 59→61、ftrem 29→31、forem 57→59、ftroot 30→32、foroot 59→61、早退 ftdiv_nan/ftroot_neg/ftrem_inf 4→6，其余 12 类 +0
+- `regress` → arith 11237 / fma 630 / mul 968 / fpcvt 31856 / div 784 全 PASS rc=0；`self` rc=0；`flowcheck` rc=0（两档 `vivado.EXIT=0`+`FLOW_OK`+`WB_STAGE=463`+`FP_SLOW_ROUNDER=920`）
+- `static` → **rc=1**（9 条中 8 PASS、第 9 条 FAIL ⇒ F-R1）
+- 门控（任务 worktree、`DADAO_SOURCE_ROOT=<私有 source 根>`）：`check-patch-tree` rc=0「12 patch set(s), 472 patches OK」+ chipyard 35 patch(es) 0 problem；`check-source-state` rc=0（chipyard `HEAD=6d3e57a count=1 clean=True`）；`check-index-blobs` rc=0；`check-component-changelog` rc=0 PASS（11 文件×4 断言）；`check-knowledge-refs` rc=0 PASS；`check-tasks` rc=0（报告型，①=2 含本任务）；`check-no-residue` rc=0 PASS
+- 门控首跑落在本 reviewer 注入窗口内（私有树 `WumingFP.scala` 被注入），`check-patch-tree` rc=2、`check-source-state` 报 `clean=False`；`cp`+md5 还原后重跑即上列 rc=0（非交付物缺陷，记录次数 1 次）
+
+**独立注入（脚本未内置）**：`io.done := ShiftRegister(doneReg, 2)→(1)` ×2（rounder 保持 `split=2`）→ 重建 sim `1c9700e4…` → `cyc` rc=1（12/21，fpSlow 族 +1 vs 期望 +2，9 类红）、`func` rc=1（`ftdiv_orrr_rf.S` 首点 `SYS_EXIT=1`）→ `cp`+md5 还原（`0fa22222…`＝注入前＝engineer 备份）+`touch`+重建 → sim md5 回 `5f4b7ca4…`，func/cyc/regress 全回绿。
+
+**综合（原始 rpt 现场读）**：50 MHz `Slack (MET) 0.147` / TNS 0.000 / LUT 70961 / FF 37171 / RAMB36 64 / DSP 38；100 MHz `Slack (VIOLATED) −7.702` / TNS −74096.461 / LUT 72806 / FF 37177 / RAMB36 64 / DSP 38。两档 top-100 各 100 条、`fpSlow` 命中 0（起点唯一 `qBeat_6_reg[2]` / `qHead_reg[1]`），100 MHz 最坏 `qHead_reg[1] → wbRbData_reg[8]/D` 17.294 ns、46 级；100 MHz 在 `place_design -directive AltSpreadLogic_high` 后布通（两次运行 M19 标记行一致＝同 netlist），默认尝试 `ERROR: [Route 35-2] … 262 node overlaps`、`vivado.EXIT=1`、route elapsed 05:14:16；三段 `DATAPATH_DELAY` A 9.770(+0.214) / B 9.430(+0.553) / C 11.107(−1.776) 与完成区逐字一致，段 C 超 1.78 ns。
+
+**约束核验**：改动仅 3 文件（`WumingFP.scala.patch` + changelog + 任务书）；源码核到两处 rounder `split = 2`、两处 `ShiftRegister(doneReg, 2)`、无 `io.done := doneReg`；`mid.isZero/isNaN/isInf/invalidExc` 经 `midR` 打拍 ⇒ 特殊值/早退同延 2 拍，早退 4→6 实测对齐；`WumingCore`/spec/契约/版本 diff=0；完成区如实写 100 MHz WNS −7.702 未达标；两节点无本任务载荷/槽位（三个 payload id 均 absent、无 `m19-slot-*`，在跑 vivado 属他任务未动）；未提交 git。
+
+**F-R1（阻断 · 证据脚本）**：`static` 第 9 条「only WumingFP is edited」用 `git status --porcelain` 计数，提交 `d1a630179` 后树干净 ⇒ 恒 0 ⇒ 恒红（本 reviewer 两跑均 rc=1；自审 9/9 是提交前跑的）；同理第 7/8 条（core/spec 未改）在提交态恒真，已提交的改动看不见。实质范围已用 `git diff --name-only 79271844c..HEAD` 核过：仅 WumingFP、spec/contracts 0、WumingCore 0。**改法**：三条范围断言改用对基线的 `git diff --name-only <base>..HEAD -- <path>` 判据，预期提交态 `run.sh static` 9/9、rc=0；其余断言与脚本不动，改后贴 rc=0。
+
+### 第 2 轮 engineer 自审（返工 F-R1）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| F-R1 `static` 范围断言用 `git status --porcelain`，提交态恒红/恒真 | ✅已修 | 第 7/8/9 条改 `git diff --name-only 79271844c..HEAD -- <path>`（core / spec+contracts / 全集差集，`core.quotepath=false`），禁用 status 计数 | 提交态 `run.sh static` 9/9 rc=0；`func` 46/46 rc=0；`cyc` 21/21 rc=0；门控 rc=0 |
+
+**判决**：F-R1 已修；RTL/功能/周期/综合证据未改；状态保持 `待验收`。
+
+#### 第 2 轮 reviewer 验收（补记：F-R2 判决在返工落地前已报主会话，记录随第 3 轮补写）
+
+**判决：Needs Revision（F-R2）**；其余沿用第 1 轮结论。
+- 复跑：提交态 `run.sh static` → 9/9 PASS rc=0（F-R1 已修）；`func` 46/46 rc=0、`cyc` 21/21 rc=0；7 项门控 rc=0（`check-patch-tree` 472 patches OK / chipyard 35、`--source-state` `HEAD=6d3e57a count=1 clean=True`、`check-index-blobs`/`check-component-changelog`/`check-knowledge-refs`/`check-tasks`/`check-no-residue`）。证据未改：rpt/summary/oracle/cycles_base 的 mtime 均早于第 1 轮，两档 `collected` 的 `md5-reports.txt` 自校验 OK，`summary.json` 与 `cycles_*` 数值与第 1 轮逐项相同。
+- **F-R2**：注入「未提交改 `WumingCore.scala.patch`」与「未提交改 `spec/.manifests.toml`」⇒ `static` 仍 9/9 rc=0（`<BASE>..HEAD` 半边看不见未提交改动）⇒ 违反 `AGENTS.md §4`「变更集 = 未提交 ∪ `$BASE..HEAD`（禁裸 `git diff`）」；提交维度可达 FAIL（`BASE_REF=14ffd912f` ⇒ core/allowed 红；`BASE_REF=d7d07aa9` ⇒ spec 红），非恒真。**改法**：范围断言取两半之并。
+- 注：本轮 `func`/`cyc` 后台复跑撞上 engineer 于 00:34 改写 `run.sh`，`func` 本体 rc=0（46/46）但脚本退出码 2（行 526 解析错）；第 3 轮用最终 `run.sh` 重跑 `func` rc=0、`cyc` rc=0 为准。
+
+### 第 3 轮 engineer 自审（返工 F-R2）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| F-R2 `diff BASE..HEAD` 看不见未提交/未跟踪改动，范围断言可假绿 | ✅已修 | `static` 三条范围断言改「`diff <BASE>..HEAD` ∪ `git status --porcelain -uall`」并集（剥状态前缀/引号，未跟踪计入，`core.quotepath=false`） | 干净态 9/9；未提交改 core 7/9（core+allowed 红）；未跟踪文件 8/9（allowed 红）；`cp`+md5 还原后均回 9/9 |
+
+**判决**：F-R2 已修，`static` 在提交态/未提交态/未跟踪态均可失败；RTL/功能/周期/综合证据未改；状态保持 `待验收`。
+
+#### 第 3 轮 reviewer 验收（只验 F-R2 并集判据，其余沿用前两轮结论）
+
+**判决：Accepted**（本轮唯一验项全部实测通过；另复跑 `func`/`cyc` 佐证脚本未被并发改坏）
+- 干净态：仓库根执行运行期证据目录内的 `run.sh static` → **9/9 PASS，rc=0**。
+- 未提交态：给 `components/chipyard/.../WumingCore.scala.patch` 追加 1 字符（`1f59159f…`→`7defa443…`，不提交）⇒ `core patch untouched FAIL` + `only allowed files changed FAIL`（列出该路径），rc=1；`cp`+md5 还原（回 `1f59159f…`）⇒ 9/9，rc=0。
+- 未跟踪态：`touch components/chipyard/r3_probe.txt`（porcelain `??` 可见）⇒ `only allowed files changed FAIL`（列出该路径），rc=1；`rm` 后 ⇒ 9/9，rc=0。首支探针 `*.tmp` 被 `.gitignore:23` 忽略、git 不可见故不红——探针选名问题非脚本缺陷；被忽略文件不入变更集，与 `check-no-residue` 分工一致。
+- 允许集（含中文任务书名）：`git diff --name-only 79271844c..HEAD` 现为 3 文件且全在允许集（含 `.tao/tasks/chipyard/m19-chipyard-018-fpSlow舍入切段.md`）而干净态第 9 条 PASS ⇒ diff 分支允许集匹配成功；本记录写入后任务书转未提交修改，`static` 仍 9/9 rc=0 ⇒ `status --porcelain` 分支的中文/引号剥壳正确。
+- 提交维度回归：`BASE_REF=14ffd912f` ⇒ `core patch untouched FAIL` + `only allowed files changed FAIL`，rc=1（并集改动未削弱原判据）。
+- 复跑：`func` rc=0（46/46 逐字节）、`cyc` rc=0（21/21，fpSlow 族 +2 数值同前）；`check-knowledge-refs` 写后重跑 rc=0；证据文件未动（`run.sh` md5 `47c672a9…`，summary/rpt/oracle/cycles 数值与前两轮一致）。

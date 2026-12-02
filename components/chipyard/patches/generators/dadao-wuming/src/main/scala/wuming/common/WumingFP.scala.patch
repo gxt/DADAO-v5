@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
 new file mode 100644
-index 0000000..92a048f
+index 0000000..5d8adc0
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
-@@ -0,0 +1,2631 @@
+@@ -0,0 +1,2645 @@
 +// See LICENSE for license details.
 +//
 +// DADAO floating-point infrastructure (m12-chipyard-011).
@@ -1825,7 +1825,12 @@ index 0000000..92a048f
 +  // A special-value operation has no iteration: its result is ready one cycle
 +  // after `start` (the same `done` shape as the remainder's no-loop path).
 +  doneReg := (busy && lastStep) || (startNow && !normal)
-+  io.done := doneReg
++  // `m19-chipyard-018`: the rounder below is `split = 2`, so `io.out`/`io.flags`
++  // are valid two cycles after `doneReg` rises; `io.done` follows the same two
++  // registers.  The result registers (`sigZ`/`qExpZ`/`remZ`/...) and `io.mode`
++  // do not change while the core waits in `sFpSlow`, so the inputs stay stable
++  // across the added latency.
++  io.done := ShiftRegister(doneReg, 2)
 +  io.busy := busy
 +
 +  // ---- result ------------------------------------------------------------
@@ -1834,7 +1839,11 @@ index 0000000..92a048f
 +  val (sigNorm, sExpNorm) = WumingFPAlu.normalise(sigZ, qExpZ, ew, sw)
 +  val sigOut = sigNorm | remZ.orR
 +
-+  val rounder = Module(new WumingRoundAnyRawFNToRecFN(ew, sw + 2, ew, sw))
++  // `split = 2` (`m19-chipyard-018`): the normalise + align segment and the
++  // round + pack segment are separated by the primitive's own registers (the
++  // same cut the add/mul/FMA pipelines use).  It costs two cycles per
++  // divide/root, paid for by `io.done` above.
++  val rounder = Module(new WumingRoundAnyRawFNToRecFN(ew, sw + 2, ew, sw, split = 2))
 +  rounder.io.in.isNaN := nanInZ
 +  rounder.io.in.isInf := infZ
 +  rounder.io.in.isZero := zeroZ
@@ -1978,7 +1987,10 @@ index 0000000..92a048f
 +  // The negative-distance path has no loop: its result is ready one cycle
 +  // after `start`.
 +  when(startNow && !runLoop) { doneReg := true.B }
-+  io.done := doneReg
++  // `m19-chipyard-018`: the rounder below is `split = 2`; align `io.done` with
++  // its two register boundaries (the result registers hold until the core
++  // consumes them in `sFpSlow`).
++  io.done := ShiftRegister(doneReg, 2)
 +  io.busy := busy
 +
 +  // ---- result ------------------------------------------------------------
@@ -1988,7 +2000,9 @@ index 0000000..92a048f
 +  val (sigNorm, sExpNorm) =
 +    WumingFPAlu.normalise(rmagZ.pad(sw + 2), rexpZ, ew, sw)
 +
-+  val rounder = Module(new WumingRoundAnyRawFNToRecFN(ew, sw + 2, ew, sw))
++  // `split = 2` (`m19-chipyard-018`): same cut as the divide/root lane; the
++  // two extra cycles are paid for by `io.done` above.
++  val rounder = Module(new WumingRoundAnyRawFNToRecFN(ew, sw + 2, ew, sw, split = 2))
 +  rounder.io.in.isNaN := nanInZ
 +  rounder.io.in.isInf := false.B
 +  rounder.io.in.isZero := isZeroOut
