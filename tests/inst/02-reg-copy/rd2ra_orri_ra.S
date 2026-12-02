@@ -76,7 +76,7 @@
 	st.o	ra0, [rb29, 0]
 	__CHECK_MEM         8, SCRATCH, 0, 0x000A000000001234
 	rd2ra	{ra0}, {rd0}
-	@@ ra0 作目的、immu6=2（rf0 之外的 0 号寄存器同样合法），后续元素照常赋值
+	@@ rd0（硬连零）作源合法；下一条 ra0 作目的、immu6=2，源 rd5 的值 0 也照常写入，ra1 照常赋值
 	set.rd	rd5, 0x0000000000000000
 	set.rd	rd6, 0x0123456789ABCDEF
 	rd2ra	{ra0:ra1}, {rd5:rd6}
