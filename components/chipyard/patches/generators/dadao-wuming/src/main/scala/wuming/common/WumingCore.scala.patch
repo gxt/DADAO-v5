@@ -2755,7 +2755,8 @@ index 0000000..e49da08
 +          // completes only after every selected side has run the command
 +          // (`contract-cache` CACHE-24).  The registered `control` pulse from
 +          // `gewu` is consumed in phase 0, so an encoding that failed
-+          // `writeOk` (CFXREG, taken in `sExec`) never produces a command.
++          // `writeOk` (CFXREG, decided in `sDec` since m19-chipyard-017) never
++          // produces a command.
 +          val c = cm.get
 +          val cs = gewu.io.cache.get
 +          when(c.phase === 0.U) {
