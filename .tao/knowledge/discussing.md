@@ -64,7 +64,7 @@
 
 **问题（用户原话）**：`user` 下的 `ra0` 是怎么设置的？换言之，MEMRAS 是否正确设置了。`hmon`/`smon` 下如果出现 RAS 溢出怎么办？
 
-> **2026-12-02 用户裁定（Kaiwu-Vast）**：用户态 SP 由内核设置；在 `start_thread` 里把 SP 下移 **64 KiB**，`[sp-64K, sp)` 留给 MemRAS；同时设置用户 `ra0`（`RACNT=0`、`MRPTR=sp`）。**Kaiwu-Vast 的所有用户态程序按此做**。Tiny 与 `tests/arch` 的“不设 MemRAS”口径不变；实现任务 `m20-linux-015`。
+> **2026-12-02 用户裁定（Kaiwu-Vast）**：用户态 SP 由内核设置；在 `start_thread` 里把 SP 下移 **64 KiB**，`[sp-64K, sp)` 留给 MemRAS；同时设置用户 `ra0`（`RACNT=0`、`MRPTR=sp-8`，`sp-8` 槽写 0 作为无效条目）。**Kaiwu-Vast 的所有用户态程序按此做**；实现任务 `m20-linux-015`。
 >
 > **2026-12-02 用户裁定（Kaiwu-Tiny）**：Tiny 中**除非专门测试 RAS，否则不设 MemRAS**。本条（N49）就此关闭。
 
