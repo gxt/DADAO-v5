@@ -36,3 +36,17 @@
 ## 约束
 
 独立 worktree（分支 = `m20-linux-011`）；不提交 git；组件补丁走私有源树 + 导出；还原 `cp`+md5；完成区 ≤30 行、无运行期路径；新 issue `ISS-m20-330`–`339`。
+
+## 追加（2026-12-02，来自 m20-testcases-046）
+
+046 在迁移 K5 timer/futex 测试到 kselftest 时命中三条 `HOST_TIMEOUT`，与 `ISS-m20-111`/`ISS-m20-512`（用户态 wait/wake/页故障风暴）同现场，046 不改内核定时器/futex，移交本件：
+
+- 命令（私有树，`SUITE_HOST_TIMEOUT=90`）：
+  - `python3 tools/linux/suite/run_suite.py --suite kselftest --only futex-wait-timeout`
+  - `python3 tools/linux/suite/run_suite.py --suite kselftest --only timers-nanosleep`
+  - `python3 tools/linux/suite/run_suite.py --suite kselftest --only timers-nsleep-lat`
+- 结果：三者均 `verdict=HOST_TIMEOUT status=not-finished`，`run_suite` rc=1（`suite.yaml` 基线仍为 PASS）；详见 `triage.yaml` 三行（KERNEL_BUG，issue 指向本件）。
+- 现场：
+  - futex：`global.waitv_abi` 在 `va=0xaaaaaffff8`/`ip=0x25ccc` 反复 `PTWFAULT MISSDGP fill-zero → NWPERM replace-zero`，无 `SUITE CASE END`。
+  - nanosleep/nsleep-lat：TAP `1..12` 后无 `SUITE CASE END`，`clock_nanosleep` 永不唤醒。
+- 046 侧另证：`signal-mangle-uc-sigmask` 与 `mm-pfnmap` 同一 suite 镜像 PASS；K5 S/T/P、K2、K6、S2、ra0 全绿，故不是测试架子/入口帧问题。

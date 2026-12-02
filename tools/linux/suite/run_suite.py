@@ -346,7 +346,7 @@ def verdict_of(record: dict, kind: str = "kselftest") -> str:
 # main
 # ---------------------------------------------------------------------------
 
-def _run_boots(args, groups, run_dir: Path) -> tuple[list[dict], list[dict]]:
+def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], list[dict]]:
     """Build + boot every group; return (case records, boot records)."""
     records: list[dict] = []
     boots: list[dict] = []
@@ -375,6 +375,10 @@ def _run_boots(args, groups, run_dir: Path) -> tuple[list[dict], list[dict]]:
         rc = build_kernel(cpio_sha)
         if rc != 0:
             raise SetupError(f"kernel build failed (rc={rc})")
+        if guard is not None:
+            # The kernel build above is this run's own write; make it the new
+            # baseline so finish() only catches a *foreign* mid-run change.
+            guard.refresh()
 
         host_timeout = HOST_TIMEOUT_BASE + sum(case.timeout for case in group)
         print(f"[INFO] boot: host liveness timeout {host_timeout} s", flush=True)
@@ -421,7 +425,7 @@ def main() -> int:
     args = parser.parse_args()
 
     guard = writer_guard.start_guard(args, [str(VMLINUX)], label="run_suite")
-    rc = _run(args)
+    rc = _run(args, guard)
     if not writer_guard.finish_guard(guard):
         print("run_suite: FAIL: the kernel image changed while the suite ran "
               "(writer-guard); re-run when no writer is active", file=sys.stderr)
@@ -429,7 +433,7 @@ def main() -> int:
     return rc
 
 
-def _run(args) -> int:
+def _run(args, guard=None) -> int:
     try:
         suite_path = Path(args.expect) if args.expect else \
             suite_cases.suite_yaml(args.suite)
@@ -454,7 +458,7 @@ def _run(args) -> int:
         groups += [[case] for case in cases if case.stall]
 
         try:
-            records, boots = _run_boots(args, groups, run_dir)
+            records, boots = _run_boots(args, groups, run_dir, guard)
         finally:
             # Never leave the shared build tree pointing at the suite image.
             restore_default_initramfs()

@@ -618,6 +618,20 @@ class ReadGuard:
         _register_atexit(self)
         return self
 
+    def refresh(self) -> None:
+        """Re-baseline after this run's own build writes the guarded binaries.
+
+        A batch entry (``run_suite``) builds the kernel *after* ``start()``;
+        without this the guard would report its own build as a foreign
+        replacement.  The guard still covers the boot window: anything that
+        changes after this call is a real mid-run replacement.
+        """
+        if not self._started or self._finished:
+            return
+        self.before = snapshot(self.paths)
+        _say(f"refresh {self.label}: "
+             + " ".join(f"{p}={h}" for p, h in self.before.items()))
+
     def finish(self) -> bool:
         if not self._started or self._finished:
             return True

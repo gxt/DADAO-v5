@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/entry.S b/arch/dadao/kernel/entry.S
 new file mode 100644
-index 000000000..99e4edf7e
+index 000000000..80e03c85b
 --- /dev/null
 +++ b/arch/dadao/kernel/entry.S
-@@ -0,0 +1,136 @@
+@@ -0,0 +1,134 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO context switch (m14-linux-017).
@@ -28,7 +28,7 @@ index 000000000..99e4edf7e
 + *               chain: `ret` on resume has to pop the address *this* task's
 + *               `schedule()` pushed, so the RAS (`ra0` = {RACNT, MRPTR}, then
 + *               the 63 entries, spec/SimRISC-00 §2.4) travels with the task.
-+ *               Two transfers: {ra0:ra62} + {ra63:ra63}, because a block move
++ *               ra0 alone + {ra1:ra63} (63 entries: one block move)
 + *               takes at most 63 registers.
 + *
 + * What deliberately does *not* move:
@@ -79,10 +79,9 @@ index 000000000..99e4edf7e
 +	set.rd	rd19, THREAD_RB
 +	stm.o	{rb32:rb63}, [rb16, rd19]
 +
-+	set.rd	rd19, THREAD_RAS
-+	stm.o	{ra0:ra62}, [rb16, rd19]		/* ra0 = {RACNT, MRPTR} */
-+	set.rd	rd19, THREAD_RAS_LAST
-+	stm.o	{ra63:ra63}, [rb16, rd19]
++	st.o	ra0, [rb16, THREAD_RAS]		/* ra0 = {RACNT, MRPTR} */
++	set.rd	rd19, THREAD_RAS + 8
++	stm.o	{ra1:ra63}, [rb16, rd19]
 +
 +	/* ---- load @next (rb17) ---- */
 +	set.rd	rd19, THREAD_RD
@@ -90,10 +89,9 @@ index 000000000..99e4edf7e
 +	set.rd	rd19, THREAD_RB
 +	ldm.o	{rb32:rb63}, [rb17, rd19]
 +
-+	set.rd	rd19, THREAD_RAS
-+	ldm.o	{ra0:ra62}, [rb17, rd19]
-+	set.rd	rd19, THREAD_RAS_LAST
-+	ldm.o	{ra63:ra63}, [rb17, rd19]
++	ld.o	ra0, [rb17, THREAD_RAS]
++	set.rd	rd19, THREAD_RAS + 8
++	ldm.o	{ra1:ra63}, [rb17, rd19]
 +
 +	/*
 +	 * The stack last: from here on this frame's own stack is gone, so the
@@ -111,12 +109,12 @@ index 000000000..99e4edf7e
 +	 * pop — the same `call`/`ret` pairing the task had before the switch
 +	 * (contract-abi §2.3).
 +	 */
-+	ld.o	rd19, [rb17, THREAD_RA]
-+	br.z	{rd19}?, [rb0, .Lresume_old]
-+	/* fresh task: arg0 = the task we switched away from, zero-base jump */
++	ld.o	rb5, [rb17, THREAD_RA]
++	br.z	{rb5}?, [rb0, .Lresume_old]
++	/* fresh task: arg0 = the task we switched away from; base = &thread.ra,
++	 * offset = rd0 (hard-wired zero).  rd19 stays the block index only. */
 +	rb2rb	{rb16}, {rb18}
-+	set.rb	rb5, 0
-+	jump	[rb5, rd19, 0]			/* fresh task: never returns here */
++	jump	[rb5, rd0, 0]			/* fresh task: never returns here */
 +.Lresume_old:
 +	ret	rd0, 0				/* back into @next's schedule() */
 +

@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/irq.c b/arch/dadao/kernel/irq.c
 new file mode 100644
-index 000000000..a5dcf4c97
+index 000000000..5c4edad09
 --- /dev/null
 +++ b/arch/dadao/kernel/irq.c
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,171 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO async vector installation and the per-mode source masks
@@ -146,8 +146,8 @@ index 000000000..a5dcf4c97
 +	 * The bit index is the *source cfxha* (TIMER 15, PMEM_DMA 32).  First
 +	 * ack any event left over from the firmware/boot staging, then open
 +	 * the two per-source masks (`cg16 rc16`, 1 = mask, reset all ones;
-+	 * only bit0 exists, reserved write bits are ignored).  The monitor
-+	 * rows (`cg15 rc2`) are opened last: until then no async entry can
++	 * only bit0 exists, reserved write bits are ignored).  The user monitor
++	 * row (`cg15 rc2`) is opened last: until then no async entry can
 +	 * happen while init_IRQ is still writing its own gates.
 +	 */
 +	cfxha = DADAO_CFX_READ(cfx_hart, CFX_CG_ID, CFX_RC_ID) & 0x3f;
@@ -161,17 +161,12 @@ index 000000000..a5dcf4c97
 +
 +	/*
 +	 * Open the user-mode row last: it is the preemption policy a task runs
-+	 * under (ADR-0066 D5).  The supv row stays all ones in every production
-+	 * image — supv never receives asynchronous events, so a source that
-+	 * fires while the kernel runs stays pending until the task returns to
-+	 * user mode.  Only the K2 interrupt-mask self-test image exercises the
-+	 * physical supv knob, so only that image opens it here.
++	 * under (ADR-0066 D5).  The supv row stays all ones in every image —
++	 * supv never receives asynchronous events, so a source that fires while
++	 * the kernel runs stays pending until the task returns to user mode.
++	 * There is no test-only exception: a physical row that opens only for a
++	 * probe would change the semantics the probe claims to measure.
 +	 */
-+#if defined(CONFIG_DADAO_K2_IRQ_TEST) || defined(CONFIG_DADAO_K2_TIME_STOP) || \
-+	defined(CONFIG_DADAO_K5_CLOCK_SELFTEST)
-+	DADAO_CFX_WRITE(cfx_smon, CFX_MON_CG_ASYNC_MASK,
-+			CFX_MON_RC_ASYNC_MASK, smon_mask() & ~bits);
-+#endif
 +	DADAO_CFX_WRITE(cfx_umon, CFX_MON_CG_ASYNC_MASK,
 +			CFX_MON_RC_ASYNC_MASK, umon_mask() & ~bits);
 +

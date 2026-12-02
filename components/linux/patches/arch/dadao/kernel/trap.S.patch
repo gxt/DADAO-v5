@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/trap.S b/arch/dadao/kernel/trap.S
 new file mode 100644
-index 000000000..fecf2433c
+index 000000000..6a8baea18
 --- /dev/null
 +++ b/arch/dadao/kernel/trap.S
 @@ -0,0 +1,1971 @@
@@ -36,7 +36,7 @@ index 000000000..fecf2433c
 + * (§2.3).
 + *
 + * The capture/restore sequence itself — where the frame lives and why it cannot
-+ * be the faulting stack, the `rb3`/`rd20`/`rd21` bootstrap through the cfx_smon
++ * be the faulting stack, the `rb3`/`rd4`/`rd5` bootstrap through the cfx_smon
 + * cg7 scratch registers (§3.7) and the `stm.o`/`ldm.o` block layout
 + * (spec/SimRISC-01 §1/§2) — is `DADAO_GPR_SAVE`/`DADAO_GPR_RESTORE` in
 + * asm/entry.h, shared with the cfx_hart asynchronous stub (kernel/async_trap.S)
@@ -177,16 +177,16 @@ index 000000000..fecf2433c
 +dadao_supv_excp:
 +	/*
 +	 * Stage the bootstrap registers first (the same parking
-+	 * `DADAO_GPR_SAVE` does), so the capture below can use rd20/rd21 without
++	 * `DADAO_GPR_SAVE` does), so the capture below can use rd4/rd5 without
 +	 * losing the interrupted file.  DADAO-12 §3.8 guarantees only two
-+	 * scratch slots (cg7 rc63/rc62); rbtp is carried in rd20 until the frame
-+	 * base exists and then stored straight into `frame.rb[3]`.
++	 * scratch slots (cg7 rc63/rc62); rd4 carries the interrupted rbtp until
++	 * the frame base exists, and rd5 carries the selected base.
 +	 */
-+	cfx2rc	cfx_smon, cg7, rc63, rd20		/* scratch[0] = interrupted rd20 */
-+	cfx2rc	cfx_smon, cg7, rc62, rd21		/* scratch[1] = interrupted rd21 */
-+	rb2rd	rd20, rb3, 1			/* rd20 = interrupted rbtp */
++	cfx2rc	cfx_smon, cg7, rc63, rd4		/* scratch[0] = interrupted rd4 */
++	cfx2rc	cfx_smon, cg7, rc62, rd5		/* scratch[1] = interrupted rd5 */
++	rb2rd	rd4, rb3, 1			/* rd4 = interrupted rbtp */
 +	set.rb	rb3, dadao_supv_entry_rbtp
-+	st.o	rd20, [rb3, 0]			/* park it: rb3 becomes the frame base */
++	st.o	rd4, [rb3, 0]			/* park it: rb3 becomes the frame base */
 +
 +	/*
 +	 * 0. Where the frame goes (ISS-m18-012).  From the first task switch on,
@@ -200,7 +200,7 @@ index 000000000..fecf2433c
 +	 *    and the static `dadao_excp_save` is both sufficient and safe — that
 +	 *    is the only hart-wide frame left.
 +	 *
-+	 *    Only the staged registers may be touched here (`rd20`/`rd21`; their
++	 *    Only the staged registers may be touched here (`rd4`/`rd5`; their
 +	 *    interrupted values are in cg7 rc63/rc62 and the capture re-reads
 +	 *    them) plus `rb3`, whose value was just parked: every other GPR still
 +	 *    has to be captured as it is.  The stack-frame bit is re-derived from
@@ -237,34 +237,34 @@ index 000000000..fecf2433c
 +	 *    interrupted SP itself is only guaranteed aligned at *its* call sites.
 +	 */
 +	set.rb	rb3, dadao_user_stack_top
-+	ld.o	rd21, [rb3, 0]			/* 0 = no switch has run yet */
-+	br.z	{rd21}?, [rb0, .Lsupv_boot_frame]
-+	rb2rd	rd20, rb1, 1			/* rd20 = interrupted SP */
-+	andn.w	rd20, wp0, 15			/* align_down(SP, 16) */
-+	add.si	rd20, -PT_REGS_SIZE		/* the frame lives below it */
-+	shr.uo	rd20, rd20, THREAD_SHIFT_ASM	/* its THREAD_SIZE block ... */
-+	add.si	rd21, -1				/* ... and the stack's own: */
-+	shr.uo	rd21, rd21, THREAD_SHIFT_ASM	/* `top` starts the *next* one */
-+	br.ne	{rd20, rd21}?, [rb0, .Lsupv_emergency_frame]
-+	rb2rd	rd20, rb1, 1			/* the SP-relative base, again */
-+	andn.w	rd20, wp0, 15
-+	add.si	rd20, -PT_REGS_SIZE
-+	rd2rb	rb3, rd20, 1			/* base = the per-task frame */
++	ld.o	rd5, [rb3, 0]			/* 0 = no switch has run yet */
++	br.z	{rd5}?, [rb0, .Lsupv_boot_frame]
++	rb2rd	rd4, rb1, 1			/* rd4 = interrupted SP */
++	andn.w	rd4, wp0, 15			/* align_down(SP, 16) */
++	add.si	rd4, -PT_REGS_SIZE		/* the frame lives below it */
++	shr.uo	rd4, rd4, THREAD_SHIFT_ASM	/* its THREAD_SIZE block ... */
++	add.si	rd5, -1				/* ... and the stack's own: */
++	shr.uo	rd5, rd5, THREAD_SHIFT_ASM	/* `top` starts the *next* one */
++	br.ne	{rd4, rd5}?, [rb0, .Lsupv_emergency_frame]
++	rb2rd	rd4, rb1, 1			/* the SP-relative base, again */
++	andn.w	rd4, wp0, 15
++	add.si	rd4, -PT_REGS_SIZE
++	rd2rb	rb3, rd4, 1			/* base = the per-task frame */
 +	jump	[rb0, .Lsupv_frame_ready]
 +.Lsupv_emergency_frame:
 +	set.rb	rb3, dadao_user_stack_top
-+	ld.o	rd21, [rb3, 0]			/* the stack top (THREAD_SIZE aligned) */
-+	add.si	rd21, -PT_REGS_EMERGENCY_OFF	/* below the user entry's frame */
-+	rd2rb	rb3, rd21, 1
++	ld.o	rd5, [rb3, 0]			/* the stack top (THREAD_SIZE aligned) */
++	add.si	rd5, -PT_REGS_EMERGENCY_OFF	/* below the user entry's frame */
++	rd2rb	rb3, rd5, 1
 +	jump	[rb0, .Lsupv_frame_ready]
 +.Lsupv_boot_frame:
 +	set.rb	rb3, dadao_excp_save
 +.Lsupv_frame_ready:
-+	rb2rd	rd21, rb3, 1			/* rd21 = the frame base it chose */
++	rb2rd	rd5, rb3, 1			/* rd5 = the frame base it chose */
 +	set.rb	rb3, dadao_supv_entry_rbtp
-+	ld.o	rd20, [rb3, 0]			/* rd20 = the interrupted rbtp */
-+	rd2rb	rb3, rd21, 1
-+	st.o	rd20, [rb3, PT_RB_BASE + 3 * 8]	/* frame.rb[3] = the real rbtp */
++	ld.o	rd4, [rb3, 0]			/* rd4 = the interrupted rbtp */
++	rd2rb	rb3, rd5, 1
++	st.o	rd4, [rb3, PT_RB_BASE + 3 * 8]	/* frame.rb[3] = the real rbtp */
 +
 +	/* 1.-3. Capture the register file (asm/entry.h, cfx_smon's scratch). */
 +	DADAO_GPR_SAVE_STAGED_AT cfx_smon
@@ -430,13 +430,13 @@ index 000000000..fecf2433c
 +	 * The stack this task's handler runs on: the top of its own kernel stack,
 +	 * parked in `dadao_user_stack_top` by `__switch_to()` (and again by
 +	 * `dadao_enter_user()`).  A cfx scratch slot cannot carry it — the
-+	 * capture below stages `rd20`/`rd21` through cg7 rc63/rc62 and would
++	 * capture below stages `rd4`/`rd5` through cg7 rc63/rc62 and would
 +	 * overwrite it (m14-linux-024).  A zero means no switch has run yet
 +	 * (early boot): fall back to the static entry stack, which is what the
 +	 * boot path used before K4 had tasks.
 +	 *
-+	 * rd20/rd21 are the reserved debug registers (contract-abi §4.5: the
-+	 * compiler never allocates them), so they are safe as the transition.
++	 * rd20/rd21 are ordinary caller-saved registers here: the capture above
++	 * has already put their interrupted values in the frame.
 +	 */
 +	rb2rd	rd20, rb1, 1			/* rd20 = user SP */
 +	set.rb	rb3, dadao_user_stack_top	/* rb3 = &the parked value */

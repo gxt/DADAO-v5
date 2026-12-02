@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/asm-offsets.c b/arch/dadao/kernel/asm-offsets.c
 new file mode 100644
-index 000000000..708dbda85
+index 000000000..dd180b423
 --- /dev/null
 +++ b/arch/dadao/kernel/asm-offsets.c
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,61 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Generate the assembler offsets used by head.S / entry code.
@@ -62,8 +62,6 @@ index 000000000..708dbda85
 +	DEFINE(THREAD_RD, offsetof(struct thread_struct, rd));
 +	DEFINE(THREAD_RB, offsetof(struct thread_struct, rb));
 +	DEFINE(THREAD_RAS, offsetof(struct thread_struct, ras));
-+	DEFINE(THREAD_RAS_LAST,
-+	       offsetof(struct thread_struct, ras) + 63 * sizeof(unsigned long));
 +	BLANK();
 +	return 0;
 +}

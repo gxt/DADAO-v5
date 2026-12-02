@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/k4_switch_selftest.c b/arch/dadao/kernel/k4_switch_selftest.c
 new file mode 100644
-index 000000000..d3d885300
+index 000000000..7b2b4d5bb
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_switch_selftest.c
-@@ -0,0 +1,1288 @@
+@@ -0,0 +1,1214 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * K4 context-switch self-test (CONFIG_DADAO_K4_SWITCH_SELFTEST, m14-linux-017).
@@ -35,10 +35,10 @@ index 000000000..d3d885300
 + *       keeps running *on that table*, which is what proves `pgd_alloc()`
 + *       carried the kernel's G = 1 slots into it.
 + *
-+ *   S6  minimal clockevent: the cfx_hart timer is armed with `freq / HZ` and
-+ *       a real TIMER delivery is waited for; `jiffies` advances by exactly the
-+ *       number of ticks, and no generic clockevent/clocksource framework is
-+ *       registered (that upgrade is K5's m14-linux-021).
++ * (The clock boundary is not a case here: ADR-0066 D5 keeps the supv row
++ * closed, so no TIMER is delivered while the kernel runs.  Timer coverage
++ * lives in the user-mode kselftest `timers` suite and in K5's clocksource
++ * probe.)
 + *
 + * F3 (the initramfs `/init` run) is not a case here: the probe image returns
 + * from the boundary, so the boot continues into `rest_init()` ->
@@ -82,16 +82,12 @@ index 000000000..d3d885300
 +#define K4S_FAIL_S4		0x41	/* the switch wrote a register it must not */
 +#define K4S_FAIL_S2		0x42	/* the two tasks did not both run */
 +#define K4S_FAIL_S3		0x43	/* switch_mm did not take effect */
-+#define K4S_FAIL_S6		0x44	/* no tick / no jiffies advance */
 +#define K4S_FAIL_INIT		0x45	/* the init run failed in user mode */
 +#define K4S_FAIL_HOOK		0x46	/* a probe syscall hook was misused */
 +#define K4S_FAIL_RA0		0x48	/* user MRPTR leaked / rd2-rd3 / pattern */
 +
 +/* The second address space's own page: user space, unused by the probes. */
 +#define K4S_S3_VA		(1UL << 38)
-+/* How many TIMER deliveries S6 waits for (>= 2: one tick could be a leftover). */
-+#define K4S_TICKS		3
-+
 +/* The register block of kernel/k4_switch_asm.S (S1_RES_* there). */
 +#define K4S_RES_CALLER		512
 +#define K4S_RES_FP		576
@@ -473,75 +469,6 @@ index 000000000..d3d885300
 +			   dadao_ptbr_read(), __pa(init_mm.pgd));
 +	k4s_expect("s3-back-ptbr", __pa(init_mm.pgd), dadao_ptbr_read(),
 +		   K4S_FAIL_S3);
-+}
-+
-+/* -------------------------------------------------------------------------
-+ * S6: the minimal clockevent
-+ * ------------------------------------------------------------------------- */
-+
-+static noinline void k4s_case_s6(void)
-+{
-+	unsigned long freq = dadao_time_freq();
-+	unsigned long period = freq / HZ;
-+	unsigned long t0, ticks0, j0, window, spin = 0;
-+	unsigned long smon_mask, smon_open;
-+
-+	if (!freq || !period)
-+		k4s_fail(K4S_FAIL_S6, "geometry", freq);
-+
-+	t0 = dadao_read_time();
-+	ticks0 = dadao_tick_count();
-+	j0 = jiffies_64;
-+	window = 4 * period;
-+
-+	dadao_early_printf("K4 switch s6: freq=%lu hz=%u period=%lu t0=%lu "
-+			   "ticks0=%lu\n", freq, (unsigned int)HZ, period, t0,
-+			   ticks0);
-+
-+	/*
-+	 * Test-only exception to ADR-0066 D5.  This image runs entirely in
-+	 * supv, where the production rule keeps `cfx_smon cg15 rc2` all ones
-+	 * so a source that fires stays pending until the task returns to user
-+	 * mode.  S6 is the one case that must observe a real TIMER delivery in
-+	 * supv, so open *only* the TIMER source bit (cfxha 15) for this case
-+	 * and put the row back exactly as it was (all ones) before returning;
-+	 * S1-S5/S7 and every production image keep the closed row.
-+	 */
-+	smon_mask = dadao_irq_mask_row_smon();
-+	k4s_expect("s6-smon-mask-closed", ~0UL, smon_mask, K4S_FAIL_S6);
-+	smon_open = smon_mask & ~(1UL << 15);
-+	dadao_irq_mask_row_write(smon_open);
-+	dadao_early_printf("K4 switch s6: smon_mask=%#lx open=%#lx\n",
-+			   smon_mask, smon_open);
-+
-+	/*
-+	 * Arm the one-shot compare with one period and let the *hardware* raise
-+	 * TIMER; the handler re-arms from each delivery.  In this image the
-+	 * generic clock_event_device registered by `time_init()` owns the
-+	 * compare register (contract-see §3).
-+	 */
-+	dadao_clockevent_start();
-+
-+	while (dadao_tick_count() < ticks0 + K4S_TICKS && spin < window) {
-+		spin = dadao_read_time() - t0;
-+	}
-+	dadao_clockevent_stop();
-+
-+	dadao_irq_mask_row_write(smon_mask);
-+	dadao_early_printf("K4 switch s6: smon_mask restored=%#lx\n",
-+			   dadao_irq_mask_row_smon());
-+	k4s_expect("s6-smon-mask-restored", smon_mask,
-+		   dadao_irq_mask_row_smon(), K4S_FAIL_S6);
-+
-+	dadao_early_printf("K4 switch s6: ticks=%lu jiffies_delta=%lu "
-+			   "window=%lu elapsed=%lu\n",
-+			   dadao_tick_count() - ticks0,
-+			   (unsigned long)jiffies_64 - j0, window, spin);
-+
-+	k4s_expect("s6-ticks", K4S_TICKS, dadao_tick_count() - ticks0,
-+		   K4S_FAIL_S6);
-+	k4s_expect("s6-jiffies", K4S_TICKS, (unsigned long)jiffies_64 - j0,
-+		   K4S_FAIL_S6);
 +}
 +
 +/* -------------------------------------------------------------------------
@@ -1279,7 +1206,6 @@ index 000000000..d3d885300
 +	k4s_case_s2();
 +	k4s_case_s5_pgdcopy();
 +	k4s_case_s3();
-+	k4s_case_s6();
 +	k4s_case_s1();
 +	k4s_case_s5();
 +	k4s_case_ra0();

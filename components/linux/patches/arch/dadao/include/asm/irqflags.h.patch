@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/irqflags.h b/arch/dadao/include/asm/irqflags.h
 new file mode 100644
-index 000000000..37ea3b8b6
+index 000000000..5d1a6ed02
 --- /dev/null
 +++ b/arch/dadao/include/asm/irqflags.h
-@@ -0,0 +1,160 @@
+@@ -0,0 +1,112 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef __ASM_IRQFLAGS_H
 +#define __ASM_IRQFLAGS_H
@@ -19,14 +19,14 @@ index 000000000..37ea3b8b6
 + * the *source cfxha* (`TIMER` = 15, `PMEM_DMA` = 32), `0 = allow`, `1 = mask`,
 + * and the reset value is all ones.
 + *
-+ * The kernel runs in `supv`, so its software IE knob is `cfx_smon`'s
-+ * `cg15 rc2`.  A user task runs against `cfx_umon`'s same row; whether a user
-+ * context may be preempted is a scheduling policy, set at init and around the
-+ * mode switch (kernel/process.c).  This header owns only the kernel row.
-+ *
-+ * `flags` is the whole 64-bit mask word: the mask register *is* the state,
-+ * there is no separate IE bit to pack, and a whole-word save/restore is
-+ * bit-identical.  Nesting is plain value passing.
++ * The kernel runs in `supv`, and ADR-0066 D5 keeps `cfx_smon`'s row all ones:
++ * supv never receives asynchronous events, so a source that fires while the
++ * kernel runs stays pending until the task returns to user mode.  A user task
++ * runs against `cfx_umon`'s same row; whether a user context may be preempted
++ * is a scheduling policy, set at init and around the mode switch
++ * (kernel/process.c).  This header owns only the software IE state: a
++ * physical row that never opens cannot answer `arch_irqs_disabled()`, which
++ * the generic kernel checks (initcall returns, irqentry, scheduler).
 + */
 +#define DADAO_IRQ_CG_SUPV		15	/* cfx_smon_async_intr_mask */
 +#define DADAO_IRQ_RC_SUPV_CFX_INTR_MASK	2
@@ -60,56 +60,10 @@ index 000000000..37ea3b8b6
 +}
 +
 +/*
-+ * K2 stop-at-boundary probe images (`CONFIG_DADAO_K2_TIME_STOP` /
-+ * `CONFIG_DADAO_K2_IRQ_TEST`) and the K5 clock probe
-+ * (`CONFIG_DADAO_K5_CLOCK_SELFTEST`, which measures tick delivery in supv)
-+ * exercise the physical mask knob itself, so they keep the historical "flags
-+ * is the whole cg15 rc2 word" shape.  Production images keep the supv row all
-+ * ones (ADR-0066 D5) and carry the generic
-+ * `local_irq_*` state in software instead: a physical row that never opens
-+ * cannot answer `arch_irqs_disabled()`, and the generic kernel checks that
-+ * state (initcall returns, irqentry, scheduler).
++ * `flags` is the software IE word, not the mask register (ADR-0066 D5: the
++ * supv row stays all ones).  One bit says "disabled"; save/restore is plain
++ * value passing.
 + */
-+#if defined(CONFIG_DADAO_K2_IRQ_TEST) || defined(CONFIG_DADAO_K2_TIME_STOP) || \
-+	defined(CONFIG_DADAO_K5_CLOCK_SELFTEST)
-+
-+static inline unsigned long arch_local_save_flags(void)
-+{
-+	return dadao_irq_mask_row_smon();
-+}
-+
-+static inline unsigned long arch_local_irq_save(void)
-+{
-+	unsigned long flags = dadao_irq_mask_row_smon();
-+
-+	dadao_irq_mask_row_write(flags | DADAO_IRQ_SOURCE_BITS);
-+	return flags;
-+}
-+
-+static inline void arch_local_irq_restore(unsigned long flags)
-+{
-+	dadao_irq_mask_row_write(flags);
-+}
-+
-+static inline void arch_local_irq_disable(void)
-+{
-+	(void)arch_local_irq_save();
-+}
-+
-+static inline void arch_local_irq_enable(void)
-+{
-+	DADAO_CFX_WRITE(cfx_smon, DADAO_IRQ_CG_SUPV,
-+			DADAO_IRQ_RC_SUPV_CFX_INTR_MASK,
-+			dadao_irq_mask_row_smon() & ~DADAO_IRQ_SOURCE_BITS);
-+}
-+
-+static inline int arch_irqs_disabled_flags(unsigned long flags)
-+{
-+	return (flags & DADAO_IRQ_SOURCE_BITS) != 0;
-+}
-+
-+#else /* production: software state, `cfx_smon cg15 rc2` stays all ones */
-+
 +extern unsigned long dadao_soft_irq_flags;
 +
 +#define DADAO_SOFT_IRQ_DISABLED	1UL
@@ -146,8 +100,6 @@ index 000000000..37ea3b8b6
 +{
 +	return (flags & DADAO_SOFT_IRQ_DISABLED) != 0;
 +}
-+
-+#endif
 +
 +static inline int arch_irqs_disabled(void)
 +{

@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/async_trap.S b/arch/dadao/kernel/async_trap.S
 new file mode 100644
-index 000000000..4dcddcc52
+index 000000000..4db6b3e47
 --- /dev/null
 +++ b/arch/dadao/kernel/async_trap.S
-@@ -0,0 +1,252 @@
+@@ -0,0 +1,253 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO cfx_hart supv asynchronous-interrupt vector (ADR-0066 D4).
@@ -30,7 +30,7 @@ index 000000000..4dcddcc52
 + * they are software-writable, so they are the async frame's exit intent.
 + *
 + * Upper half (this stub, in cfx_hart):
-+ *   - freeze the capture, stage rd20/rd21, capture the whole register file;
++ *   - freeze the capture, stage rd4/rd5, capture the whole register file;
 + *   - copy the entrance record and the exit intent to globals;
 + *   - kernel context: run the short ack/tick handler in place, make the
 + *     reschedule request, rewrite the exit intent and `escape cfx_hart` back to
@@ -72,13 +72,14 @@ index 000000000..4dcddcc52
 +	 *    hardware enter-mask has already closed the supv row, so these
 +	 *    writes cannot be interleaved by another entry.
 +	 */
-+	cfx2rc	cfx_hart, cg7, rc63, rd20		/* scratch[0] = interrupted rd20 */
-+	cfx2rc	cfx_hart, cg7, rc62, rd21		/* scratch[1] = interrupted rd21 */
-+	rb2rd	rd20, rb3, 1			/* rd20 = interrupted rbtp */
++	cfx2rc	cfx_hart, cg7, rc63, rd4		/* scratch[0] = interrupted rd4 */
++	cfx2rc	cfx_hart, cg7, rc62, rd5		/* scratch[1] = interrupted rd5 */
++	rb2rd	rd4, rb3, 1			/* rd4 = interrupted rbtp */
 +	set.rb	rb3, dadao_async_save		/* base: the frame */
-+	st.o	rd20, [rb3, PT_RB_BASE + 3 * 8]	/* frame.rb[3] = the real rbtp */
++	rb2rd	rd5, rb3, 1			/* rd5 = the selected frame base */
++	st.o	rd4, [rb3, PT_RB_BASE + 3 * 8]	/* frame.rb[3] = the real rbtp */
 +
-+	/* 2. Capture the complete register file (rd20/rd21/rbtp already staged). */
++	/* 2. Capture the complete register file (rd4/rd5/rbtp already staged). */
 +	DADAO_GPR_SAVE_FROM_STAGE cfx_hart
 +
 +	/*

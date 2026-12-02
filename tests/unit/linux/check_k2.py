@@ -4,56 +4,46 @@
 K2 delivered three things on Kaiwu-Vast: the supv synchronous-exception channel,
 a clock/timer (cfx_time + the cfx_hart TIMER), and the software interrupt-enable
 knob.  K0 asks "can the boot chain hand over at all", K1 "does the kernel run and
-stop before any clock"; K2's exit criteria (2026-11-16 user ruling: six narrowed
-to four) are:
+stop before any clock"; the criteria this gate still judges are:
 
   1. E  synchronous exception channel: a *pre-declared* CFXMEM is classified
         (name + ip + info) and resumed; an *undeclared* one of the same class
         stops with a named cause and does not re-enter.
-  2. T  clock: ``cfx_time`` frequency == the contract value, ``time`` monotone,
-        the tick interval == freq/HZ with ``HZ`` parsed live out of the image's
-        ``.config``, and the margin has an upper bound.
-  3. M  masking: the tick count is frozen inside a masked window and the release
-        delivers exactly +1 (merged, neither lost nor doubled).
-  4. R  no regression: ``check-linux-k0`` and ``check-linux-k1`` still pass.
+  2. R  no regression: ``check-linux-k0`` and ``check-linux-k1`` still pass.
 
-Two assertions from the original criteria stay in the gate without being part of
-the four (they were folded, not dropped): **S** end-to-end stage order and **X**
-the A′ exit-code segmentation.  **B** asserts that the image under test is the
-K2 image the gate asked for (``defconfig`` as-is) and that its plain boot is
-clean.  **G** (``m14-linux-022``) judges the *frame* the two stubs build: all
-four register banks (rd/rb/ra/rf) are captured and restored on both entries, so
-a handler's own ``call``/``ret`` cannot leak into the interrupted context's
+The clock/timer half (T tick series, M masked window) and the asynchronous
+four-bank half (G13-G17, P4) used to run here, but they need a TIMER delivered
+while the kernel runs; ADR-0066 D5 keeps `cfx_smon cg15 rc2` all ones, so that
+delivery stays pending until a user task runs.  The test-only mask exception
+that used to open it locally is gone (`m20-testcases-046`, user ruling
+2026-12-02).  The clocksource itself is covered end-to-end by
+`check-linux-k5`'s clock group (T1/T4) and user-mode timers by the kselftest
+`timers` suite.
+
+**B** asserts the image is the one the gate asked for and that its boot is
+clean.  **X** keeps the A′ exit-code segmentation of the terminating run.
+**G** (``m14-linux-022``) judges the *frame* the two stubs build: all four
+register banks (rd/rb/ra/rf) are captured and restored on both entries, so a
+handler's own ``call``/``ret`` cannot leak into the interrupted context's
 ``ra0-ra63`` and ``rf0-rf63`` (spec/SimRISC-00 §2.3/§2.4).
 
 Expectations are derived live — this file restates none of them:
 
   * cause table / bit indices / exit-code segments -> ``spec/DADAO-12 §4.1`` and
     ``spec/Kaiwu §7.1`` (through the K2 exception gate's parsers);
-  * ``cfx_time_freq`` -> ``.tao/contracts/contract-see.md §3``;
-  * ``HZ`` -> the ``.config`` captured with the image under test;
-  * ``period`` -> freq / HZ; ``margin`` -> period / 2 (``spec/DADAO-12 §5``:
-    delivery is checked at instruction boundaries);
-  * the declared tick count -> ``arch/dadao/include/asm/time.h``;
   * ``probe_va`` -> boot info ``ram_base``/``ram_size`` + the contract superpage
     size (the first superpage past RAM, ``mm/k1_pt.c §2.2.1``);
   * the kernel text window -> the image's own program headers (``llvm-nm``);
-  * the firmware stage order -> the image ``build_firmware`` just produced and
-    the machine profile;
   * the self-check code space -> every ``*FAIL*`` constant the kernel sources
-    define (the same scan the K2 time gate uses);
-  * the four-bank frame -> ``k2_selftest.c``/``k2_irq_test.c`` (tag bases,
-    FCSR word, helper offsets), ``include/asm/ptrace.h`` (the layout
-    assertions) and ``spec/SimRISC-00``'s ``ra0–ra63`` for the bank width.
+    define;
+  * the four-bank frame -> ``k2_selftest.c`` (tag bases, FCSR word, helper
+    offsets), ``include/asm/ptrace.h`` (the layout assertions) and
+    ``spec/SimRISC-00``'s ``ra0–ra63`` for the bank width.
 
-Images (each one configured explicitly; the build tree is shared, so no image may
-inherit whichever gate configured it last):
+The only image is
 
-  k2    ``defconfig`` as-is: K2 time boundary on, no self-tests  -> SYS_EXIT(0)
   trap  ``CONFIG_DADAO_K2_TRAP_SELFTEST=y``: P1 (registered CFXMEM, resumed) and
         P3 (unregistered CFXMEM, named termination)              -> rc = supv+CFXMEM
-  irq   ``CONFIG_DADAO_K2_IRQ_TEST=y``: the masked window (P2) and the escaped
-        frame (P4), plus the whole boot chain                     -> SYS_EXIT(0)
 
 The gate runs the K0/K1 closure gates as subprocesses for R (their own counts are
 parsed out of their output, never restated here).
@@ -87,8 +77,6 @@ if str(_REPO) not in sys.path:
 from tools.linux import config_pins                    # noqa: E402  (pins)
 from tests.unit.linux import check_k1 as k1gate          # noqa: E402  (BootROM image)
 from tests.unit.linux import k1_boot_probe as k1boot     # noqa: E402  (symbols/ELF)
-from tests.unit.linux import k2_irq_probe as k2irq       # noqa: E402  (P2/P4 lines)
-from tests.unit.linux import k2_time_probe as k2time     # noqa: E402  (derivations)
 from tests.unit.linux import k2_trap_probe as k2trap     # noqa: E402  (§7.1 parsers)
 from tools.linux import make_defconfig as defconfig  # noqa: E402  (config slice)
 from tools.linux import paths as linux_paths        # noqa: E402
@@ -114,11 +102,11 @@ SCRATCH = (Path(os.environ.get("K2G_TMP")
 #: `IMAGE_PINS` holds the per-image overrides only.
 CONFIG_PINS = {
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
-    "CONFIG_DADAO_K2_EARLY_STOP": "n",
-    "CONFIG_DADAO_K2_TIME_STOP": "y",
-    "CONFIG_DADAO_K2_TIME_CASE": "0",
+    "CONFIG_DADAO_K2_EARLY_STOP": "y",
+    "CONFIG_DADAO_K2_TIME_STOP": "n",
+    "CONFIG_DADAO_K2_TIME_CASE": "n",
     "CONFIG_DADAO_K2_IRQ_TEST": "n",
-    "CONFIG_DADAO_K2_TRAP_SELFTEST": "n",
+    "CONFIG_DADAO_K2_TRAP_SELFTEST": "y",
     "CONFIG_DADAO_K2_SELFTEST_REENTRY": "n",
     "CONFIG_DADAO_K2_SELFTEST_CFXTRAP": "n",
     "CONFIG_DADAO_K2_SELFTEST_CFXESC": "n",
@@ -150,37 +138,23 @@ CONFIG_PINS = {
 #: `trap` stops at the early K2 boundary (no milestone probe may leak in from
 #: whichever image configured the shared build tree last);
 #: `irq` keeps the time boundary and adds the mask-knob self-test.
-IMAGE_PINS = {
-    "k2": {},
-    "trap": {
-        "CONFIG_DADAO_K2_EARLY_STOP": "y",
-        "CONFIG_DADAO_K2_TIME_STOP": "n",
-        "CONFIG_DADAO_K2_TIME_CASE": "n",
-        "CONFIG_DADAO_K2_TRAP_SELFTEST": "y",
-    },
-    "irq": {
-        "CONFIG_DADAO_K2_IRQ_TEST": "y",
-    },
-}
+#: The single image uses the base slice; the empty override names it for the
+#: expectation table below (C5).
+IMAGE_PINS = {"trap": {}}
 
 IMAGES = {name: config_pins.config_lines(CONFIG_PINS, IMAGE_PINS.get(name))
-          for name in ("k2", "trap", "irq")}
+          for name in ("trap",)}
 
 #: The boundary symbols each image must carry in its own ``.config``.
 IMAGE_CONFIG = {
-    "k2": {"CONFIG_DADAO_K2_TIME_STOP": "y"},
-    "trap": {"CONFIG_DADAO_K2_EARLY_STOP": "y", "CONFIG_DADAO_K2_TRAP_SELFTEST": "y"},
-    "irq": {"CONFIG_DADAO_K2_TIME_STOP": "y", "CONFIG_DADAO_K2_IRQ_TEST": "y"},
+    "trap": {"CONFIG_DADAO_K2_EARLY_STOP": "y",
+             "CONFIG_DADAO_K2_TRAP_SELFTEST": "y"},
 }
 
 #: Symbols that must be absent from an image's ``.config`` (the neighbouring
 #: milestone boundaries), asserted as "no ``CONFIG_X=`` line at all".
 IMAGE_UNSET = {
-    "k2": ("CONFIG_DADAO_K1_EARLY_STOP", "CONFIG_DADAO_K2_EARLY_STOP"),
     "trap": ("CONFIG_DADAO_K1_EARLY_STOP", "CONFIG_DADAO_K5_SYSCALL_SELFTEST"),
-    "irq": ("CONFIG_DADAO_K1_EARLY_STOP", "CONFIG_DADAO_K2_EARLY_STOP",
-            "CONFIG_DADAO_K2_TRAP_SELFTEST",
-            "CONFIG_DADAO_K5_SYSCALL_SELFTEST"),
 }
 
 KERNEL_BUILD = "vmlinux"
@@ -251,6 +225,49 @@ class Report:
 # derived expectation context
 # ---------------------------------------------------------------------------
 
+CFX_ALIASES = _REPO / "contracts" / "cfx-aliases.txt"
+
+
+def cfxha(name: str) -> int:
+    """`scalar <name> <ha> canonical` from the cfx alias projection."""
+    for line in CFX_ALIASES.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^scalar\s+(\w+)\s+(\d+)\s+canonical$", line.strip())
+        if m and m.group(1) == name:
+            return int(m.group(2))
+    raise SystemExit(f"check_k2: {CFX_ALIASES.name} has no scalar {name}")
+
+
+def monitor_code(specs: dict, mode: str, cause: str) -> int:
+    """``0xC0 | (mode << 4) | bit index`` — straight from §7.1."""
+    low, _high = specs["ranges"]["monitor"]
+    return low | (specs["modes"][mode] << 4) | specs["indices"][cause]
+
+
+def kernel_selfcheck_codes() -> dict[str, int]:
+    """Every boot-verdict constant the kernel sources define.
+
+    The guest segment (0x01-0x7f) is the kernel's own verdicts; scanning *all*
+    of them keeps a new check point from silently landing in the monitor
+    segment (where §7.1 would read it as an abnormal exception) or colliding
+    with an existing one.
+    """
+    pat = re.compile(r"^#define\s+((?:FAIL|K2_FAIL|DADAO_TRAP_BAD_POLICY)\w*)\s+"
+                     r"(0x[0-9a-fA-F]+|\d+)\s*(?:/\*|$)", re.MULTILINE)
+    files = ("arch/dadao/kernel/head.S", "arch/dadao/kernel/setup.c",
+             "arch/dadao/mm/k1_pt.c", "arch/dadao/kernel/traps.c",
+             "arch/dadao/include/asm/trap.h", "arch/dadao/kernel/time.c",
+             "arch/dadao/kernel/irq.c", "arch/dadao/kernel/k2_irq_test.c")
+    codes: dict[str, int] = {}
+    for rel in files:
+        path = linux_paths.linux_source_dir() / rel
+        if not path.is_file():
+            raise SystemExit(f"check_k2: {path} missing; "
+                             f"run `make fetch apply-series`")
+        for name, value in pat.findall(path.read_text(encoding="utf-8")):
+            codes[f"{rel}:{name}"] = int(value, 0)
+    return codes
+
+
 def contract() -> dict:
     """Boot ABI + boot info projection (the kernel window and the RAM window)."""
     k0.load_contract()
@@ -265,11 +282,6 @@ def derivations(snap: dict) -> dict:
     abi = ctx["abi"]
     bi = ctx["boot_info"]
     specs = k2trap.spec_exit_segments()
-    hz = k2time.config_hz(snap["config"])
-    freq = k2time.contract_freq()
-    period = freq // hz
-    if not period:
-        raise SystemExit("check_k2: freq / CONFIG_HZ is zero")
     superpage = abi["superpage_size"]
     ram_size = num(bi["ram_size"]["value"])
     ram_base_va = num(bi["ram_base"]["value"])
@@ -277,16 +289,12 @@ def derivations(snap: dict) -> dict:
     return {
         "specs": specs,
         "table": k2trap.spec_cause_table(),
-        "codes": k2time.kernel_selfcheck_codes(),
-        "freq": freq,
-        "hz": hz,
-        "period": period,
-        "ticks": k2time.declared_ticks(),
+        "codes": kernel_selfcheck_codes(),
         "entry_va": abi["entry_va"],
         "kernel_size": snap["kernel_size"],
         #: The first VA past the superpages the kernel maps (mm/k1_pt.c §2.2.1).
         "probe_va": ram_base_va + mapped * superpage,
-        "cfxha_smon": k2time.cfxha("cfx_smon"),
+        "cfxha_smon": cfxha("cfx_smon"),
     }
 
 
@@ -423,83 +431,27 @@ def check_build(rep: Report, image: str, rc_build: int, snap: dict,
              f"{hex(snap['kernel_size'])}")
 
 
-# ---------------------------------------------------------------------------
-# T: the clock (freq / monotone time / interval == freq/HZ / bounded margin)
-# ---------------------------------------------------------------------------
+def check_ras_paths(rep: Report) -> None:
+    """RASOF/RASUF: one supv die branch, both user-mode SIGSEGV/MAPERR.
 
-def check_clock(rep: Report, rc: int, text: str, snap: dict, d: dict) -> None:
-    freq, hz, period = d["freq"], d["hz"], d["period"]
-    m = k2time.TIME_INIT.search(text)
-    if not m:
-        rep.check("T1", "time_init 行存在", "存在", "缺失")
-        return
-    printed_freq, printed_hz, printed_period, declared, first = ints(m.groups())
-    rep.check("T1", "printed freq == 契约 cfx_time_freq（contract-see §3）",
-              freq, printed_freq)
-    rep.check("T2", "printed hz == 该镜像 .config 的 CONFIG_HZ（现场解析）",
-              hz, printed_hz)
-    rep.check("T3", "printed period == freq / hz（现场派生）", period,
-              printed_period)
-    rep.check("T4", "n_ticks == 内核声明 DADAO_K2_TIME_TICKS（asm/time.h）",
-              d["ticks"], declared)
+    The two causes are fatal in kernel context (an overflow and an underflow
+    both leave the kernel call chain unrecoverable) and both become
+    SIGSEGV/SEGV_MAPERR in user context.  Tested statically because a second
+    fatal runtime case cannot share the RA0 image's single RASOF end phase.
+    """
+    traps = _source("arch/dadao/kernel/traps.c")
+    rep.check("RAS", "supv RASOF/RASUF 命名在同一 dadao_die 路径", True,
+              re.search(r"Everything left is fatal.*?including RASOF/RASUF.*?"
+                        r"dadao_die\(regs, raw_cause, info\);", traps, re.S)
+              is not None
+              and "if (cause == DADAO_CAUSE_RASOF" not in traps)
+    rep.check("RAS", "用户态 RASOF 映射 SIGSEGV/SEGV_MAPERR", True,
+              re.search(r"case DADAO_CAUSE_RASOF:[^}]*sig = SIGSEGV;"
+                        r"[^}]*code = SEGV_MAPERR;", traps, re.S) is not None)
+    rep.check("RAS", "用户态 RASUF 映射 SIGSEGV/SEGV_MAPERR", True,
+              re.search(r"case DADAO_CAUSE_RASUF:[^}]*sig = SIGSEGV;"
+                        r"[^}]*code = SEGV_MAPERR;", traps, re.S) is not None)
 
-    ticks = [(int(i), int(t), int(j)) for i, t, j in k2time.TICK.findall(text)]
-    rep.check("T5", "tick 行数 == 声明的 n_ticks", declared, len(ticks))
-    rep.check("T6", "tick 序号 == 1..n", list(range(1, len(ticks) + 1)),
-              [index for index, _t, _j in ticks])
-    times = [value for _i, value, _j in ticks]
-    rep.check("T7", "time 严格单调递增", True,
-              all(left < right for left, right in zip(times, times[1:])))
-    jiffies = [value for _i, _t, value in ticks]
-    rep.check("T8", "相邻 tick 的 jiffies 前进 1", [1] * max(0, len(jiffies) - 1),
-              [right - left for left, right in zip(jiffies, jiffies[1:])])
-    rep.check("T9", "首个时间读数 > 0 且 < 1 秒（freq 个 count，现场派生）", True,
-              bool(period) and 0 < first < printed_freq)
-
-    margin = period // 2
-    if len(times) >= 2 and period:
-        deltas = [right - left for left, right in zip(times, times[1:])]
-        devs = [abs(delta - period) for delta in deltas]
-        rep.check("T10", f"每个 tick 间隔与 period 的偏差 <= margin（{margin}）",
-                  True, all(dev <= margin for dev in devs))
-        rep.check("T11", "margin 有上界：4×实测最大偏差 <= margin", True,
-                  4 * max(devs) <= margin)
-        rep.stat(f"tick deltas={deltas} deviations={devs} max={max(devs)} "
-                 f"margin={margin}")
-
-    m = k2time.SUMMARY.search(text)
-    if not m:
-        rep.check("T12", "tick 汇总行存在", "存在", "缺失")
-    else:
-        total, jdelta = ints(m.groups())
-        rep.check("T12", "汇总 tick 数 == 声明的 n_ticks", declared, total)
-        rep.check("T13", "汇总 jiffies 前进 == n_ticks", declared, jdelta)
-
-    m = k2time.AFTER_STOP.search(text)
-    if not m:
-        rep.check("T14", "停止后控制行存在", "存在", "缺失")
-    else:
-        after, window = ints(m.groups())
-        rep.check("T14", "定时器停止后不再有 tick", 0, after)
-        rep.check("T15", "停止后等待窗 >= 2 个 period（现场派生）", True,
-                  window >= 2 * period)
-
-    m = k2time.DONE.search(text)
-    rep.check("T16", "退出行的 tick 数 == 声明的 n_ticks", declared,
-              int(m.group(1)) if m else "<missing>")
-    rep.check("T17", "guest rc（SYS_EXIT 子码）", 0, rc)
-
-
-# ---------------------------------------------------------------------------
-# E: the synchronous exception channel (declared vs undeclared CFXMEM)
-# ---------------------------------------------------------------------------
-# §4a disposition (`m14-linux-015`, re-pointed by `m14-linux-029`): from the
-# page-fault channel on, an unregistered CFXMEM at an address the channel owns is
-# *handled* rather than terminated, so E8's expectation is only true for this
-# gate's own image — the trap image pins the later probes' symbols off, i.e. it
-# has no mm subsystem.  The criterion now lives in `check-linux-k5`'s S and G
-# groups (K3's closure gate was retired with the stage); the record is in
-# `docs/Process-07 §4a.2`.
 
 def check_exception(rep: Report, rc: int, text: str, d: dict) -> None:
     specs = d["specs"]
@@ -565,16 +517,14 @@ def check_exception(rep: Report, rc: int, text: str, d: dict) -> None:
 # ra0-ra63 unchanged while the handler is free to use call/ret — the handler's
 # pushes overwrite the contents of the entries it pushes, so only a save+restore
 # of the whole bank satisfies it.  §2.3 gives rf0 (FCSR) a write port that
-# accepts [33:32] and [4:0] only.  Both facts are measured from inside the
+# accepts [33:32] and [4:0] only.  The fact is measured from inside the
 # kernel by its own cases: k2_selftest.c's P12 (synchronous, four passes
-# A/B/A/B) and k2_irq_test.c's P6 (asynchronous, one tick).  This group judges
-# their prints.  Everything it compares against is parsed live: the tag bases,
+# A/B/A/B).  This group judges its prints.  Everything it compares against is parsed live: the tag bases,
 # FCSR word and helper offsets out of those two sources, the per-bank register
 # count out of spec/SimRISC-00's `ra0–ra63`, and the frame layout out of the
 # entry banner the kernel itself prints.
 
 SRC_SELFTEST = "arch/dadao/kernel/k2_selftest.c"
-SRC_IRQTEST = "arch/dadao/kernel/k2_irq_test.c"
 SRC_PTRACE = "arch/dadao/include/asm/ptrace.h"
 
 
@@ -714,194 +664,12 @@ def check_four_banks_sync(rep: Report, text: str, d: dict) -> None:
                if not any(needle in a for a in squeezed)])
 
 
-def check_four_banks_async(rep: Report, text: str, d: dict) -> None:
-    tags = _src_define(SRC_IRQTEST, "K2_P6_TAGS")
-    tag_base = _src_define(SRC_IRQTEST, "K2_P6_TAG_BASE")
-    fcsr = _src_int(r"k2_p6_tags\[K2_P6_TAGS\] = (0x[0-9a-fA-F]+)UL;",
-                    SRC_IRQTEST, "the P6 FCSR word")
-    regs = bank_registers()
-
-    m = re.search(r"^K2 irq P6: (.*)$", text, re.MULTILINE)
-    rep.check("G13", "异步：P6 行存在（时钟中断路径走了一遍）", "存在",
-              "缺失" if not m else "存在")
-    if not m:
-        return
-    row = _tokens(m.group(1))
-    rep.check("G13", "异步：P6 视野内恰有 >=1 次投递（ticks）", True,
-              num(row.get("ticks"), 0) >= 1)
-    rep.check("G14", "异步：入口捕获 RA/RF（frame_mm）", "0",
-              row.get("frame_mm", "<missing>"))
-    rep.check("G14", "异步：出口恢复（restore_mm）", "0",
-              row.get("restore_mm", "<missing>"))
-    racnt, mrptr = _ra0_decode(num(row.get("ra0"), 0))
-    rep.check("G15", "异步：特征值落在 RAS 未定义区"
-              f"（0 < RACNT <= {regs - tags}）", True, 0 < racnt <= regs - tags)
-    rep.check("G15", "异步：ra0 == RACNT<<48 | MRPTR(0)", 0, mrptr)
-    rep.check("G16", "异步：特征值进了 RA 组（ra1 == TAG_BASE）",
-              hex(tag_base), row.get("ra1", "<missing>"))
-    rep.check("G16", "异步：特征值进了 RF 组（rf1 == TAG_BASE）",
-              hex(tag_base), row.get("rf1", "<missing>"))
-    rf0 = num(row.get("rf0"), 0)
-    rep.check("G17", "异步：rf0[33:32] == P6 写入的舍入模式（spec §2.3）",
-              (fcsr >> 32) & 3, (rf0 >> 32) & 3)
-    rep.check("G17", "异步：rf0[4:0] == P6 写入的 sticky 标志", fcsr & 0x1f,
-              rf0 & 0x1f)
-
-
-# ---------------------------------------------------------------------------
-# M: the masked window and the +1 release
-# ---------------------------------------------------------------------------
-
-def check_mask(rep: Report, text: str, d: dict) -> None:
-    period = d["period"]
-    window = None
-    m = k2irq.P2_MASKED.search(text)
-    if not m:
-        rep.check("M1", "屏蔽窗口行存在", "存在", "缺失")
-    else:
-        ticks, ctrl, window = int(m.group(1)), int(m.group(2), 0), int(m.group(3))
-        rep.check("M1", "屏蔽窗内 tick 计数不前进（冻结）", 0, ticks)
-        rep.check("M2", "屏蔽窗内源 pending bit0 置位", 1, ctrl & 1)
-        rep.check("M3", "屏蔽窗 >= 3 个 period（现场派生）", True,
-                  window >= 3 * period)
-
-    m = k2irq.P2_RELEASED.search(text)
-    if not m:
-        rep.check("M4", "解除屏蔽行存在", "存在", "缺失")
-    else:
-        released, rel_window, elapsed = ints(m.groups())
-        rep.check("M4", "解除后计数恰增 1（合并补投，不丢不多）", 1, released)
-        rep.check("M5", "释放测量窗 == period/2（现场派生）", period // 2,
-                  rel_window)
-        rep.check("M6", "投递在半个 period 内完成（不是周期重挂的那一次）", True,
-                  elapsed < rel_window)
-        rep.stat(f"P2 masked window={window} released={released} "
-                 f"elapsed={elapsed} period={period}")
-
-    frame = k2irq.P4_FRAME.search(text)
-    after = k2irq.P4_AFTER.search(text)
-    if not frame or not after:
-        rep.check("M7", "帧内/帧后两行存在", "存在", "缺失")
-        return
-    tick, waited, ctrl, _seen, _window, _elapsed = ints(frame.groups())
-    delivered, gap, printed_period = ints(after.groups())
-    rep.check("M7", "帧内软件窗口屏蔽，不投递第二次 tick", 0, waited)
-    rep.check("M8", "帧内事件已到期（源 pending bit0 置位）", 1, ctrl & 1)
-    rep.check("M9", "软件窗口释放后补投恰 +1（每次进入覆盖 cg15）", tick + 1, delivered)
-    rep.check("M10", "补投紧跟帧结束（gap < period/2，不是周期重挂）", True,
-              gap < period // 2)
-    rep.check("M11", "帧内报告的 period == freq/HZ（现场派生）", period,
-              printed_period)
-    rep.stat(f"P4 frame tick={tick} after={delivered} gap={gap} "
-             f"period={printed_period}")
-
-
 # ---------------------------------------------------------------------------
 # S: the end-to-end stage order (reused assertion 原①)
 # ---------------------------------------------------------------------------
 
 #: One anchor per stage.  power/hmon/smon run before the kernel prints anything,
 #: so they are evidenced by the firmware image (S1) and by the kernel's handover
-#: lines (boot info block = hmon, pre-switch PTBR = smon); every stage after that
-#: has its own line.
-STAGE_ANCHORS = (
-    ("hmon", r"^K1 bootinfo magic="),
-    ("kernel-entry", r"^K1 stack sp="),
-    ("sync-vector", r"^K1 ptw vec  supv_excp_vector="),
-    ("smon", r"^K1 ptw pre  ptbr="),
-    ("table", r"^K1 ptw map  ram_pa="),
-    ("install", r"^K1 ptw post ptbr="),
-    ("switch", r"^K1 ptw new  va="),
-    ("table-done", r"^K1 ptw done: running on the kernel-built table$"),
-    ("start_kernel", r"^K2 setup_arch: memblock_add "),
-    ("time_init", r"^K2 time_init: freq="),
-    ("async-vector", r"^K2 irq: vec cfx_hart_async_excp_vector="),
-    ("mask-monitor", r"^K2 irq: mask cfx_smon_async_intr_mask="),
-    ("armed", r"^K2 irq: armed ticks period="),
-    ("first-tick", r"^K2 irq P1: "),
-    ("masked-window", r"^K2 irq P2: masked "),
-    ("exit", r"^K2 irq: done ticks="),
-)
-
-
-def check_order(rep: Report, text: str, rom: str) -> None:
-    """The chain power -> ... -> SYS_EXIT(0), each stage once and in order.
-
-    The firmware half (power/hmon/smon) is read out of the BootROM image the gate
-    just built: the individual stage fields are K1's business; the fact that
-    matters here is that the chain starts at power (reset vector inside the power
-    window, hmon before smon).
-    """
-    table = k1gate.bootrom_table(Path(rom))
-    stages = [k1gate.STAGE_TYPES.get(entry["type"]) for entry in table["entries"]]
-    profile = k1gate.machine_profile.load(PROFILE)
-    reset_offset = profile.reset_pc - profile["bootrom_base"]
-    power_window = table["image"][reset_offset:reset_offset
-                                  + k1gate.POWER_WINDOW]
-    rep.check("S1", "固件阶段顺序 power→hmon→smon（复位向量在 power 窗口内、"
-                    "索引表 hmon 先于 smon）", True,
-              stages == ["hmon", "smon"]
-              and profile.reset_pc == profile["bootrom_base"]
-              + profile["bootrom_size"] - k1gate.POWER_WINDOW
-              and any(power_window))
-
-    lines = text.splitlines()
-    order: list[tuple[str, int]] = []
-    for stage, pattern in STAGE_ANCHORS:
-        hits = [index for index, line in enumerate(lines)
-                if re.match(pattern, line)]
-        rep.check("S2", f"阶段 {stage} 出现 1 次", 1, len(hits))
-        if hits:
-            order.append((stage, hits[0]))
-    rep.check("S3", "阶段顺序 == 常量表顺序",
-              [stage for stage, _ in STAGE_ANCHORS],
-              [stage for stage, _ in order])
-    rep.check("S4", "阶段行号严格递增", True,
-              all(left[1] < right[1] for left, right in zip(order, order[1:])))
-    non_empty = [line for line in lines if line.strip()]
-    rep.check("S5", "退出标记（SYS_EXIT）是输出的最后一行", True,
-              bool(non_empty) and non_empty[-1].startswith("K2 irq: done"))
-    rep.stat(f"阶段锚点 {len(order)}/{len(STAGE_ANCHORS)}")
-
-
-# ---------------------------------------------------------------------------
-# X: the A′ exit-code segmentation (reused assertion 原⑤)
-# ---------------------------------------------------------------------------
-
-def check_exit_static(rep: Report, pass_rc: int, d: dict) -> None:
-    """PASS value, the segment table and the kernel's own verdict constants."""
-    specs = d["specs"]
-    ranges = specs["ranges"]
-    pass_low, pass_high = ranges["pass"]
-    guest_low, guest_high = ranges["guest"]
-    other_low, other_high = ranges["other"]
-    monitor_low, monitor_high = ranges["monitor"]
-
-    rep.check("X1", "四段区间互不重叠且 guest < other < monitor", True,
-              pass_low == pass_high == 0
-              and guest_low <= guest_high < other_low <= other_high
-              < monitor_low <= monitor_high)
-    rep.check("X2", "PASS 镜像 guest rc == §7.1 的 PASS 值", pass_low, pass_rc)
-
-    codes = d["codes"]
-    outside = {name: value for name, value in codes.items()
-               if not (guest_low <= value <= guest_high)}
-    rep.check("X3", f"自检码全在 guest 段（{hex(guest_low)}-{hex(guest_high)}）",
-              {}, outside)
-    in_monitor = {name: value for name, value in codes.items()
-                  if monitor_low <= value <= monitor_high
-                  or other_low <= value <= other_high}
-    rep.check("X4", "自检码无一落 monitor / 其它 cfx 段", {}, in_monitor)
-    values = list(codes.values())
-    rep.check("X5", "自检码互不重复（跨 head/setup/k1_pt/trap/time/irq）", True,
-              len(values) == len(set(values)))
-    rep.stat("自检码 " + " ".join(f"{name.split(':')[-1]}={hex(value)}"
-                                  for name, value in sorted(codes.items())))
-    rep.stat(f"segments pass={hex(pass_low)} guest={hex(guest_low)}-"
-             f"{hex(guest_high)} other={hex(other_low)}-{hex(other_high)} "
-             f"monitor={hex(monitor_low)}-{hex(monitor_high)}")
-
-
 def check_exit_trap(rep: Report, rc: int, text: str, d: dict) -> None:
     """The abnormal termination's code, and the four branches the kernel predicts."""
     specs = d["specs"]
@@ -928,8 +696,8 @@ def check_exit_trap(rep: Report, rc: int, text: str, d: dict) -> None:
     want_pred = {
         "trap": other,
         "esc": other,
-        "cfxmem": hex(k2time.monitor_code(specs, "supv", "CFXMEM")),
-        "illi": hex(k2time.monitor_code(specs, "supv", "ILLI")),
+        "cfxmem": hex(monitor_code(specs, "supv", "CFXMEM")),
+        "illi": hex(monitor_code(specs, "supv", "ILLI")),
     }
     rep.check("X8", "内核自报的四段退出码 == spec 派生（trap/esc/CFXMEM/ILLI）",
               want_pred, predicted)
@@ -986,45 +754,24 @@ def check_regression(rep: Report, k0_result=None, k1_result=None) -> None:
 # per-image check bundles
 # ---------------------------------------------------------------------------
 
-def check_k2_image(rep: Report, rc: int, text: str, cmd: list[str], snap: dict,
-                   rc_build: int, d: dict) -> None:
-    check_build(rep, "k2", rc_build, snap, cmd, text)
-    check_clock(rep, rc, text, snap, d)
-    check_exit_static(rep, rc, d)
-
-
 def check_trap_image(rep: Report, rc: int, text: str, cmd: list[str], snap: dict,
                      rc_build: int, d: dict) -> None:
     check_build(rep, "trap", rc_build, snap, cmd, text, terminating=True)
     check_exception(rep, rc, text, d)
     check_four_banks_sync(rep, text, d)
+    check_ras_paths(rep)
     check_exit_trap(rep, rc, text, d)
 
 
-def check_irq_image(rep: Report, rc: int, text: str, cmd: list[str], snap: dict,
-                    rc_build: int, d: dict, rom: str) -> None:
-    check_build(rep, "irq", rc_build, snap, cmd, text)
-    check_mask(rep, text, d)
-    check_four_banks_async(rep, text, d)
-    check_order(rep, text, rom)
-    rep.check("M12", "irq 镜像 guest rc（SYS_EXIT 子码）", 0, rc)
-
-
-BUNDLES = {"k2": check_k2_image, "trap": check_trap_image, "irq": check_irq_image}
+BUNDLES = {"trap": check_trap_image}
 
 
 def judge(rep: Report, result: dict) -> None:
     """Run every image's bundle on the captured runs (the judging half)."""
     for image in IMAGES:
         rc, text, cmd = result["runs"][image]
-        bundle = BUNDLES[image]
-        if image == "irq":
-            bundle(rep, rc, text, cmd, result["snaps"][image],
-                   result["builds"][image], result["derivs"][image],
-                   result["rom"])
-        else:
-            bundle(rep, rc, text, cmd, result["snaps"][image],
-                   result["builds"][image], result["derivs"][image])
+        BUNDLES[image](rep, rc, text, cmd, result["snaps"][image],
+                       result["builds"][image], result["derivs"][image])
 
 
 # ---------------------------------------------------------------------------
@@ -1032,7 +779,7 @@ def judge(rep: Report, result: dict) -> None:
 # ---------------------------------------------------------------------------
 
 def gate(rep: Report, qemu: str, regress: bool = True) -> dict:
-    """Build and boot the three images, judge them, then run the R sub-gates."""
+    """Build and boot the trap image, judge it, then run the R sub-gates."""
     rom = firmware()
     print(f"k2 gate: bootrom={Path(rom).name} qemu={Path(qemu).name} "
           f"md5={md5(Path(qemu))[:8]}", flush=True)
@@ -1062,19 +809,15 @@ def gate(rep: Report, qemu: str, regress: bool = True) -> dict:
 # ---------------------------------------------------------------------------
 
 def run_selfcheck(qemu: str) -> int:
-    """Mutate the captured runs / the captured .config and show every group flips."""
+    """Mutate the captured trap run and show every remaining group flips."""
     result = gate(Report(quiet=True), qemu, regress=False)
-    runs, snaps, builds, derivs = (result["runs"], result["snaps"],
-                                   result["builds"], result["derivs"])
-    rom = result["rom"]
-    krc, ktext, kcmd = runs["k2"]
+    runs, snaps, derivs = result["runs"], result["snaps"], result["derivs"]
     trc, ttext, tcmd = runs["trap"]
-    irc, itext, icmd = runs["irq"]
 
     base = Report(quiet=True)
     with contextlib.redirect_stdout(io.StringIO()):
         judge(base, result)
-    print(f"  [{'PASS' if not base.fails else 'FAIL'}] selfcheck 基准三镜像全绿 | "
+    print(f"  [{'PASS' if not base.fails else 'FAIL'}] selfcheck 基准镜像全绿 | "
           f"期望=0 失败 实际={len(base.fails)} 失败", flush=True)
 
     flipped: dict[str, bool] = {}
@@ -1089,23 +832,14 @@ def run_selfcheck(qemu: str) -> int:
               flush=True)
         flipped[group] = flipped.get(group, True) and bool(red)
 
-    # B: the captured .config loses the K2 boundary and gains a K1 stop.
-    broken_cfg = (snaps["k2"]["config"].replace(
-        "CONFIG_DADAO_K2_TIME_STOP=y", "# CONFIG_DADAO_K2_TIME_STOP is not set")
+    # B: the captured .config loses the early-stop boundary.
+    broken_cfg = (snaps["trap"]["config"].replace(
+        "CONFIG_DADAO_K2_EARLY_STOP=y",
+        "# CONFIG_DADAO_K2_EARLY_STOP is not set")
         + "CONFIG_DADAO_K1_EARLY_STOP=y\n")
     flip("B", "B 配置被改", lambda rep: check_build(
-        rep, "k2", 1, dict(snaps["k2"], config=broken_cfg), kcmd, ktext))
-
-    # T: a hardcoded HZ, a missing tick, a non-zero exit code.
-    flip("T", "T hz 被改", lambda rep: check_clock(
-        rep, krc, re.sub(r"(K2 time_init: freq=\d+ hz=)\d+",
-                         rf"\g<1>{derivs['k2']['hz'] + 1}", ktext),
-        snaps["k2"], derivs["k2"]))
-    flip("T", "T tick 行被删", lambda rep: check_clock(
-        rep, krc, re.sub(r"^K2 tick 2: .*\n", "", ktext, flags=re.MULTILINE),
-        snaps["k2"], derivs["k2"]))
-    flip("T", "T rc 非 0", lambda rep: check_clock(
-        rep, 1, ktext, snaps["k2"], derivs["k2"]))
+        rep, "trap", 1, dict(snaps["trap"], config=broken_cfg), tcmd, ttext,
+        terminating=True))
 
     # E: the resume disappears / the termination code moves into the guest segment.
     flip("E", "E 未续跑", lambda rep: check_exception(
@@ -1114,53 +848,32 @@ def run_selfcheck(qemu: str) -> int:
     flip("E", "E 终止码进 guest 段", lambda rep: check_exception(
         rep, 0x61, ttext, derivs["trap"]))
 
-    # M: the window is not frozen / the release delivers twice.
-    flip("M", "M 窗内投递", lambda rep: check_mask(
-        rep, itext.replace("K2 irq P2: masked ticks=0",
-                           "K2 irq P2: masked ticks=2"), derivs["irq"]))
-    flip("M", "M 释放补投两次", lambda rep: check_mask(
-        rep, itext.replace("K2 irq P2: released ticks=1",
-                           "K2 irq P2: released ticks=2"), derivs["irq"]))
-
-    # G: a frame mismatch / an asynchronous gap (m14-linux-022).
+    # G: a frame mismatch in the synchronous stub (m14-linux-022).
     flip("G", "G 同步帧差异", lambda rep: check_four_banks_sync(
         rep, ttext.replace("frame_mm=0", "frame_mm=1", 1), derivs["trap"]))
-    flip("G", "G 异步无投递", lambda rep: check_four_banks_async(
-        rep, re.sub(r"(K2 irq P6: .*?ticks=)\d+", r"\g<1>0", itext),
-        derivs["irq"]))
 
-    # S: an anchor disappears / the exit is no longer the last line.
-    flip("S", "S 缺 armed 锚点", lambda rep: check_order(
-        rep, re.sub(r"^K2 irq: armed .*\n", "", itext, flags=re.MULTILINE),
-        rom))
-    flip("S", "S 退出行不是最后一行", lambda rep: check_order(
-        rep, itext + "dadao: trailing\n", rom))
-
-    # X: PASS becomes a guest code / the predicted monitor code lands in guest.
-    flip("X", "X PASS 镜像 rc 非 PASS", lambda rep: check_exit_static(
-        rep, 0x13, derivs["k2"]))
+    # X: the predicted monitor code lands in guest / a code enters monitor.
     flip("X", "X 自报码落 guest 段", lambda rep: check_exit_trap(
         rep, trc, ttext.replace("cfxmem=0xe1", "cfxmem=0x61"), derivs["trap"]))
-
-    # X3/X4 read the source scan; flip one code into the monitor segment.
-    saved = k2time.kernel_selfcheck_codes
+    saved = kernel_selfcheck_codes
     try:
-        k2time.kernel_selfcheck_codes = lambda: {
+        kernel_selfcheck_codes = lambda: {
             **derivs["trap"]["codes"], "arch/dadao/kernel/head.S:FAIL_X": 0xE1}
-        flip("X", "X 自检码进 monitor 段", lambda rep: check_exit_static(
-            rep, krc, derivations(snaps["trap"])))
+        flip("X", "X 自检码进 monitor 段", lambda rep: check_exit_trap(
+            rep, trc, ttext, {**derivs["trap"],
+                              "codes": kernel_selfcheck_codes()}))
     finally:
-        k2time.kernel_selfcheck_codes = saved
+        kernel_selfcheck_codes = saved
 
     # R: a synthetic failing sub-gate result.
     flip("R", "R k0 失败", lambda rep: check_regression(
         rep, k0_result=(1, "118/119 项通过\n"),
         k1_result=(0, "check-linux-k1: PASS (10/10)\n")))
 
-    groups = [group for group in "BETMSXRG" if flipped.get(group)]
-    missing = [group for group in "BETMSXRG" if not flipped.get(group)]
+    groups = [group for group in "BEXGR" if flipped.get(group)]
+    missing = [group for group in "BEXGR" if not flipped.get(group)]
     print(f"check-k2 selfcheck: {'PASS' if not missing else 'FAIL'} "
-          f"({len(groups)}/8 组可翻转；未翻转 {missing})")
+          f"({len(groups)}/5 组可翻转；未翻转 {missing})")
     return 0 if not missing and not base.fails else 1
 
 
@@ -1168,19 +881,7 @@ def run_selfcheck(qemu: str) -> int:
 # --inject: real corruptions, rebuilt and restored (cp + md5)
 # ---------------------------------------------------------------------------
 
-IRQ_C = "arch/dadao/kernel/irq.c"
-TIME_C = "arch/dadao/kernel/time.c"
 TRAPS_C = "arch/dadao/kernel/traps.c"
-
-def _tick_state(text: str) -> str:
-    return "有 K2 tick" if re.search(r"^K2 tick ", text, re.MULTILINE) else "无 K2 tick"
-
-
-def _exit_state(text: str) -> str:
-    return ("有 K2 time: done"
-            if re.search(r"^K2 time: done", text, re.MULTILINE)
-            else "无 K2 time: done")
-
 
 def _ras_state(text: str) -> str:
     """What the injected RA corruption looked like, for the PASS/FAIL line."""
@@ -1200,61 +901,6 @@ def _in_guest(code: int, d: dict) -> str:
 #: name -> (image, relative source, exact text, replacement, groups that must go
 #:          red, verdict(rc, text, derivs) -> [(label, ok, expected, actual)])
 INJECTIONS = {
-    # ① The asynchronous vector is written one superpage past the image: the
-    #    read-back still passes (both sides use the corrupted value), so the very
-    #    first delivery leaves the kernel and no tick is ever accounted.
-    "async-vector-unmapped": (
-        "k2", IRQ_C,
-        "\tunsigned long vec = (unsigned long)dadao_async_excp;\n",
-        "\tunsigned long vec = (unsigned long)dadao_async_excp + 0x2000000UL;\n",
-        ("T", "X"),
-        lambda rc, text, d: [
-            ("首次 tick 不可恢复（rc != 0）", rc != 0, "!=0", hex(rc)),
-            ("未产生 tick 行", _tick_state(text) == "无 K2 tick", "无 K2 tick",
-             _tick_state(text)),
-            ("未走到退出行", _exit_state(text) == "无 K2 time: done",
-             "无 K2 time: done", _exit_state(text)),
-        ],
-    ),
-    # ② The handler re-arms with `cmp = now`: every escape is followed by the next
-    #    delivery, so the tick series never completes (no tick line, no exit
-    #    line) — the interval/count assertions cannot be satisfied.
-    "period-zero": (
-        "k2", TIME_C,
-        "\t\t\tnow + dadao_period);\n",
-        "\t\t\tnow + 0UL);\n",
-        ("T", "X"),
-        lambda rc, text, d: [
-            ("重挂后无 tick 行", _tick_state(text) == "无 K2 tick", "无 K2 tick",
-             _tick_state(text)),
-            ("未走到退出行", _exit_state(text) == "无 K2 time: done",
-             "无 K2 time: done", _exit_state(text)),
-            ("boot 未以 SYS_EXIT(0) 结束", rc != 0, "!=0", hex(rc)),
-        ],
-    ),
-    # ③ Only the source axis is opened: the global axis stays closed, so no
-    #    delivery happens at all and the masked-window case never runs.
-    "one-axis-only": (
-        "irq", IRQ_C,
-        "\tmask = smon_global_intr_mask() & ~bit;\n"
-        "\tDADAO_CFX_WRITE(cfx_smon, CFX_SMON_CG_GLOBAL,\n"
-        "\t\t\tCFX_SMON_RC_GLOBAL_CFX_INTR_MASK, mask);\n",
-        "\tmask = smon_global_intr_mask();\n",
-        ("M", "S"),
-        lambda rc, text, d: [
-            ("内核自报首个 tick 未到",
-             "K2 fail: irq test: first TIMER tick" in text,
-             "有「K2 fail: irq test: first TIMER tick」",
-             "有" if "first TIMER tick" in text else "无"),
-            ("自报失败码落 guest 段（§7.1）",
-             d["specs"]["ranges"]["guest"][0] <= rc
-             <= d["specs"]["ranges"]["guest"][1],
-             f"{hex(d['specs']['ranges']['guest'][0])}-"
-             f"{hex(d['specs']['ranges']['guest'][1])}", _in_guest(rc, d)),
-            ("无屏蔽窗行", "K2 irq P2: masked" not in text, "无 P2 masked",
-             "无 P2 masked" if "K2 irq P2: masked" not in text else "有 P2 masked"),
-        ],
-    ),
     # ④ The monitor segment's base moves into the guest segment: an unrecoverable
     #    CFXMEM becomes indistinguishable from a self-check point in `$?`.
     "die-code-guest": (
@@ -1284,11 +930,10 @@ INJECTIONS = {
     #    transfer itself, not the test: the test keeps asking the same question.
     "no-ra-save": (
         "trap", "arch/dadao/include/asm/entry.h",
-        "\tset.rd\trd20, PT_RA_BASE\n"
-        "\tstm.o\t{ra0:ra62}, [rb3, rd20]\n"
-        "\trd2ra\tra0, rd0, 1\t\t\t/* kernel RAS empty: RACNT=MRPTR=0 */\n"
-        "\tset.rd\trd20, PT_RA_LAST\n"
-        "\tstm.o\t{ra63:ra63}, [rb3, rd20]\n",
+        "\tst.o\tra0, [rb3, PT_RA_BASE]\t\t/* ra0 = {RACNT, MRPTR} alone */\n"
+        "\tset.rd\trd4, PT_RA_BASE + 8\t\t/* ra1..ra63: exactly 63 */\n"
+        "\tstm.o\t{ra1:ra63}, [rb3, rd4]\n"
+        "\trd2ra\tra0, rd0, 1\t\t\t/* kernel RAS empty: RACNT=MRPTR=0 */\n",
         "\t/* injected: the RA bank is not captured */\n"
         "\trd2ra\tra0, rd0, 1\t\t\t/* kernel RAS empty: RACNT=MRPTR=0 */\n",
         ("G",),
@@ -1305,10 +950,10 @@ INJECTIONS = {
     ),
     "no-rf-save": (
         "trap", "arch/dadao/include/asm/entry.h",
-        "\tset.rd\trd20, PT_RF_BASE\n"
-        "\tstm.o\t{rf0:rf62}, [rb3, rd20]\n"
-        "\tset.rd\trd20, PT_RF_LAST\n"
-        "\tstm.o\t{rf63:rf63}, [rb3, rd20]\n",
+        "\tset.rd\trd4, PT_RF_BASE\n"
+        "\tstm.o\t{rf0:rf62}, [rb3, rd4]\n"
+        "\tset.rd\trd4, PT_RF_LAST\n"
+        "\tstm.o\t{rf63:rf63}, [rb3, rd4]\n",
         "\t/* injected: the RF bank is not captured */\n",
         ("G",),
         lambda rc, text, d: [
@@ -1320,36 +965,16 @@ INJECTIONS = {
               if re.search(r"frame_first=(\d+)", text) else "无")),
         ],
     ),
-    # The same missing capture on the *asynchronous* image: the tick's entry
-    # runs the same macro, and the async half of the G group has to see it.
-    "no-rf-save-irq": (
-        "irq", "arch/dadao/include/asm/entry.h",
-        "\tset.rd\trd20, PT_RF_BASE\n"
-        "\tstm.o\t{rf0:rf62}, [rb3, rd20]\n"
-        "\tset.rd\trd20, PT_RF_LAST\n"
-        "\tstm.o\t{rf63:rf63}, [rb3, rd20]\n",
-        "\t/* injected: the RF bank is not captured */\n",
-        ("G",),
-        lambda rc, text, d: [
-            ("异步入口漏存 rf：P6 报帧差异且首差在 RF 组",
-             bool(re.search(r"^K2 irq P6: .*frame_mm=[1-9]\d* .*at=(6[4-9]|[7-9]\d|1[01]\d)\b",
-                            text, re.MULTILINE)),
-             "frame_mm>0 且 at>=64（RF 组）",
-             (re.search(r"^K2 irq P6: .*frame_mm=\d+ at=\d+", text,
-                        re.MULTILINE).group(0)
-              if re.search(r"^K2 irq P6: ", text, re.MULTILINE) else "无 P6 行")),
-        ],
-    ),
     # The reachable counter-example for the *RF* half of the restore: the P12
     # handler writes rf32, so a missing RF restore must leave that sentinel in
     # the interrupted context (a handler that never touched the FP bank would
     # give this injection nothing to observe).
     "no-rf-restore": (
         "trap", "arch/dadao/include/asm/entry.h",
-        "\tset.rd\trd20, PT_RF_BASE\n"
-        "\tldm.o\t{rf0:rf62}, [rb3, rd20]\n"
-        "\tset.rd\trd20, PT_RF_LAST\n"
-        "\tldm.o\t{rf63:rf63}, [rb3, rd20]\n",
+        "\tset.rd\trd4, PT_RF_BASE\n"
+        "\tldm.o\t{rf0:rf62}, [rb3, rd4]\n"
+        "\tset.rd\trd4, PT_RF_LAST\n"
+        "\tldm.o\t{rf63:rf63}, [rb3, rd4]\n",
         "\t/* injected: the RF bank is not restored */\n",
         ("G",),
         lambda rc, text, d: [
@@ -1363,10 +988,9 @@ INJECTIONS = {
     ),
     "no-ra-restore": (
         "trap", "arch/dadao/include/asm/entry.h",
-        "\tset.rd\trd20, PT_RA_BASE\n"
-        "\tldm.o\t{ra0:ra62}, [rb3, rd20]\t\t/* ra0 = {RACNT, MRPTR} */\n"
-        "\tset.rd\trd20, PT_RA_LAST\n"
-        "\tldm.o\t{ra63:ra63}, [rb3, rd20]\n",
+        "\tld.o\tra0, [rb3, PT_RA_BASE]\t\t/* ra0 = {RACNT, MRPTR} */\n"
+        "\tset.rd\trd4, PT_RA_BASE + 8\t\t/* ra1..ra63: exactly 63 */\n"
+        "\tldm.o\t{ra1:ra63}, [rb3, rd4]\n",
         "\t/* injected: the RA bank is not restored */\n",
         ("G",),
         lambda rc, text, d: [
@@ -1382,10 +1006,10 @@ INJECTIONS = {
     ),
     "ra-last-slot-off-by-one": (
         "trap", "arch/dadao/include/asm/entry.h",
-        "\tset.rd\trd20, PT_RA_LAST\n"
-        "\tstm.o\t{ra63:ra63}, [rb3, rd20]\n",
-        "\tset.rd\trd20, PT_RA_LAST - 8\n"
-        "\tstm.o\t{ra63:ra63}, [rb3, rd20]\n",
+        "\tset.rd\trd4, PT_RA_BASE + 8\n"
+        "\tstm.o\t{ra1:ra63}, [rb3, rd4]\n",
+        "\tset.rd\trd4, PT_RA_BASE\n"
+        "\tstm.o\t{ra1:ra63}, [rb3, rd4]\n",
         ("G",),
         lambda rc, text, d: [
             ("帧偏移错一位：P12 报帧差异，或更早的异常即因 RAS 被破坏而具名终止",
@@ -1432,10 +1056,7 @@ def run_inject(name: str, qemu: str, rom: str, problems: list[str]) -> None:
             print("-----------------------------------------------", flush=True)
             rep = Report(quiet=True)
             d = derivations(snap)
-            if image == "irq":
-                check_irq_image(rep, rc, out, cmd, snap, rc_build, d, rom)
-            else:
-                BUNDLES[image](rep, rc, out, cmd, snap, rc_build, d)
+            BUNDLES[image](rep, rc, out, cmd, snap, rc_build, d)
             for group in groups:
                 red = [msg for msg in rep.fails if msg.startswith(group)]
                 checks.append((f"断言组 {group} 变红", bool(red),
@@ -1465,10 +1086,7 @@ def run_inject(name: str, qemu: str, rom: str, problems: list[str]) -> None:
     rc, out, cmd = boot(f"restored-{name}", rom, qemu)
     rep = Report(quiet=True)
     d = derivations(snap)
-    if image == "irq":
-        check_irq_image(rep, rc, out, cmd, snap, rc_build, d, rom)
-    else:
-        BUNDLES[image](rep, rc, out, cmd, snap, rc_build, d)
+    BUNDLES[image](rep, rc, out, cmd, snap, rc_build, d)
     green = not rep.fails
     print(f"  [{'PASS' if green else 'FAIL'}] inject:{name} 还原后回绿 | "
           f"期望=0 失败 实际={len(rep.fails)} 失败", flush=True)
@@ -1487,7 +1105,7 @@ def main() -> int:
     ap.add_argument("--selfcheck", action="store_true",
                     help="mutate the captured runs / .config: every group must flip")
     ap.add_argument("--inject", action="store_true",
-                    help="four source injections: rebuild, assert FAIL, restore")
+                    help="source injections: rebuild, assert FAIL, restore")
     ap.add_argument("--no-regress", action="store_true",
                     help="skip the R (K0/K1) sub-gates; iteration only, the make "
                          "target never passes this")

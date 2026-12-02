@@ -45,4 +45,25 @@ format: 1
 #   root) and the kernel restricts the node to the machine's RAM window
 #   (asm/io.h ARCH_HAS_VALID_PHYS_ADDR_RANGE), so the case maps `System RAM`,
 #   sees the `pf` flag and reads both pages — suite.yaml's baseline is PASS.
-rows: []
+rows:
+  - id: futex-wait-timeout
+    class: KERNEL_BUG
+    issue: ISS-m20-111 / ISS-m20-512 (m20-linux-011)
+    verdict: HOST_TIMEOUT
+    case_output: "global.waitv_abi: fault at va=0xaaaaaffff8 ip=0x25ccc; PTWFAULT MISSDGP fill-zero then NWPERM replace-zero repeats, no SUITE CASE END"
+    evidence: "suite run 20261202T232914 console-1.log (no source change in 046 touches the futex wait path; same user ZERO_PAGE/COW loop)"
+    recheck: "run_suite.py --only futex-wait-timeout --skip-build; PASS removes this row and restores expect: PASS"
+  - id: timers-nanosleep
+    class: KERNEL_BUG
+    issue: ISS-m20-111 / ISS-m20-512 (m20-linux-011)
+    verdict: HOST_TIMEOUT
+    case_output: "TAP 1..12 printed, then no SUITE CASE END (clock_nanosleep never wakes)"
+    evidence: "suite run 20261202T232914 console-2.log; user-mode timer wake wedges in the current m20 kernel model (entry/frame changes do not touch the tick path; check-linux-k5 T1/T4 only read cfx_time)"
+    recheck: "run_suite.py --only timers-nanosleep --skip-build; PASS removes this row and restores expect: PASS"
+  - id: timers-nsleep-lat
+    class: KERNEL_BUG
+    issue: ISS-m20-111 / ISS-m20-512 (m20-linux-011)
+    verdict: HOST_TIMEOUT
+    case_output: "no SUITE CASE END (same clock_nanosleep wake wedge)"
+    evidence: "single-case run 20261202T235901: HOST_TIMEOUT status=not-finished; shared wake path with timers-nanosleep"
+    recheck: "run_suite.py --only timers-nsleep-lat; HOST_TIMEOUT on five consecutive runs removes this row after the kernel fix"

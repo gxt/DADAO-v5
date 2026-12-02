@@ -22,19 +22,10 @@ What each case proves, and where its expectation comes from:
       `pgd_alloc()` carried the kernel's G = 1 L1 slots into it, TLB-26).
   S4  footprint: the switch leaves the caller-saved blocks, `rb2` (frame
       pointer, ADR-0018 C6) and `rb3` (rbtp, contract-abi §4.5) untouched.
-  S6  the clock boundary: `cfx_hart`'s compare register raises `TIMER`
-      `freq / HZ` apart and `jiffies` advances by exactly the number of
-      delivered ticks.  Since m14-linux-026 the production image's
-      `time_init()` registers a clocksource/clockevent pair
-      (`clocksource_register_hz(&dadao_clocksource, …)` and
-      `clockevents_config_and_register(&dadao_clock_event_device, …)` — pinned
-      as **call forms on the comment-stripped source**, so a comment naming the
-      function cannot satisfy them, ISS-487 F-a) and the generic tick owns
-      jiffies, while the raw K2 tick stays compile-time isolated to
-      `CONFIG_DADAO_K2_TIME_STOP`.  The retired "no generic
-      clockevent/clocksource framework is registered" reading is recorded in
-      `docs/Process-07 §4a.4` (ISS-487 F-b); the registration is judged
-      end-to-end by `tests/unit/linux/k5_clocksource_probe.py` T1–T4.
+(The clock boundary is not a case here: ADR-0066 D5 keeps the supv row
+      closed, so no TIMER is delivered while the kernel runs.  Timer coverage
+      lives in the user-mode kselftest `timers` suite and in K5's clocksource
+      probe.)
   S5  two *user* processes A/B alternating; needs the per-task user-mode frame
       (the umon entry still saves into one static frame, kernel/trap.S).
   S7  F3: `kernel_init` brings up the initramfs and the probe's syscall hook
@@ -128,7 +119,7 @@ TIMEOUT_QEMU = int(os.environ.get("K4S_QEMU_TIMEOUT", "180"))
 JOBS = os.environ.get("JOBS", "32")
 
 #: The cases this image must report, with the check name that starts each one.
-CASES = ("S1", "S2", "S3", "S4", "S5", "S6")
+CASES = ("S1", "S2", "S3", "S4", "S5")
 #: Acceptance items the image cannot reach yet (they are FAIL, named).
 MISSING = {
     # S5 left this table when the A/B round trip went green (m14-linux-017
@@ -362,21 +353,6 @@ def judge(rep: Report, text: str, rc: int, suffix: str = "") -> None:
     rep.check(f"S3{s}", "S3 在新页表上继续执行", True,
               "alive_on_new_table=1" in text)
 
-    s6 = one(text, "K4 switch s6: ticks=")
-    rep.check(f"S6{s}", "S6 tick 行存在", True, s6 is not None)
-    if s6:
-        ticks = s6.get("ticks")
-        rep.check(f"S6{s}", "S6 jiffies 增量 == tick 数", ticks,
-                  s6.get("jiffies_delta"))
-        rep.check(f"S6{s}", "S6 收到了多个 tick（非一次残留）", True,
-                  ticks is not None and int(ticks, 0) >= 2)
-
-    # The generic framework is K5's, but its *config symbols* are upstream
-    # generic options that are always on; what matters is that this port never
-    # registers a device or a clocksource -- that is the static recon's S6
-    # negative, and it is the only place the claim can be made.
-    rep.info("S6 负例（通用框架未接线）见 static_recon 的 S6 两条静态断言")
-
     s5 = one(text, "K4 switch s5: a_bad=")
     rep.check(f"S5{s}", "S5 A/B 往返行存在", True, s5 is not None)
     if s5:
@@ -401,97 +377,18 @@ def judge(rep: Report, text: str, rc: int, suffix: str = "") -> None:
     # that the image is expected to stall, and `timeout` (124) is the shape of
     # that stall -- not a separate finding to double-count.
     if init is not None:
-        rep.check(f"D{s}", "启动以 SYS_EXIT(0) 收尾", 0, rc)
+        # The image carries the RA0 end phase (m20-linux-014) *after* S7: it
+        # ends the boot with the named RASOF verdict (0xea), which is the
+        # expected exit of that phase, not a failed init.  Either way the
+        # RA0 checks below must hold, so the end phase is judged too.
+        if rc == 0xEA:
+            rep.check(f"D{s}", "启动以 RA0 的 RASOF(0xea) 收尾", 0xEA, rc)
+            judge_ra0(rep, text, rc)
+        else:
+            rep.check(f"D{s}", "启动以 SYS_EXIT(0) 收尾", 0, rc)
 
 
 CUR_CONFIG: list[str] = [""]
-
-
-#: S6: the two registrations ``time_init()`` must actually *call* (ISS-487
-#: F-a).  Each row = (function, the call form the source must contain).  The
-#: form pins the callee *and* its device argument, so a comment naming the
-#: function, a call on some other device, or a definition without a call site
-#: cannot satisfy it.
-CLOCK_REGISTRATIONS = (
-    ("clockevents_config_and_register",
-     r"clockevents_config_and_register\s*\(\s*&dadao_clock_event_device\s*,"),
-    ("clocksource_register_hz",
-     r"clocksource_register_hz\s*\(\s*&dadao_clocksource\s*,"),
-)
-
-
-def code_only(text: str) -> str:
-    """@text with C comments blanked out; line breaks are preserved.
-
-    A comment that merely *names* a call must not satisfy "the code calls it":
-    the retired S6 check pinned the bare literal
-    ``clockevents_config_and_register``, which a comment satisfied **after the
-    registration line was deleted** (ISS-487 F-a).  Newlines survive, so a
-    diagnostic quoting ``code_only()`` still points at the real line.
-    """
-    out: list[str] = []
-    i, n = 0, len(text)
-    while i < n:
-        ch = text[i]
-        if text.startswith("/*", i):
-            end = text.find("*/", i + 2)
-            end = n if end < 0 else end + 2
-            out.append("\n" * text.count("\n", i, end))
-            i = end
-        elif text.startswith("//", i):
-            end = text.find("\n", i)
-            if end < 0:
-                i = n
-                continue
-            # A line comment continues when the line ends with a backslash.
-            while end > 0 and text[end - 1] == "\\" and end + 1 < n:
-                end = text.find("\n", end + 1)
-                if end < 0:
-                    end = n
-                    break
-            i = end
-        elif ch in ("'", '"'):
-            # A literal cannot contain a call: keep the quotes (so the shape
-            # stays readable) and blank everything between them.
-            j = i + 1
-            while j < n and text[j] != ch:
-                j += 2 if text[j] == "\\" else 1
-            body = text[i + 1:j]
-            out.append(ch + "".join("\n" if c == "\n" else " " for c in body)
-                       + (ch if j < n else ""))
-            i = j + 1
-        else:
-            out.append(ch)
-            i += 1
-    return "".join(out)
-
-
-def check_clock_static(rep: Report, time_src: str) -> None:
-    """S6's static half: what the image's clock code must (not) contain.
-
-    Split out of :func:`static_recon` so an evidence harness can drive it with
-    a mutated copy of the source: every assertion here has a reachable FAIL on
-    edited text, with no build and no boot (ISS-487 F-a).
-    """
-    code = code_only(time_src)
-    for function, call in CLOCK_REGISTRATIONS:
-        rep.check("S6", f"time_init 调用 {function}(&<device>, …)"
-                        f"（调用形态；注释命中不算）",
-                  True, re.search(call, code) is not None)
-    rep.check("S6", "最小 clockevent 只写 timer_cmp/timer_ctrl", True,
-              "dadao_timer_arm" in code and "dadao_tick_on" in code)
-    rep.check("S6", "tick 调用 sched_tick（调度记账）", True,
-              "sched_tick()" in code)
-    # m14-linux-026 upgraded this boundary; the retired opposite assertion is
-    # recorded in `docs/Process-07 §4a.4` (ISS-487 F-b).  `time_init()` now
-    # registers a clocksource/clockevent pair and the generic tick owns
-    # jiffies, while the raw K2 tick is compile-time isolated to
-    # CONFIG_DADAO_K2_TIME_STOP.  The registration is judged end-to-end by
-    # `tests/unit/linux/k5_clocksource_probe.py` (T1-T4).
-    rep.check("S6", "生产镜像走通用 clockevent；K2 裸 tick 只剩边界镜像",
-              True,
-              "#ifdef CONFIG_DADAO_K2_TIME_STOP" in code
-              and "#ifndef CONFIG_DADAO_K2_TIME_STOP" in code)
 
 
 def static_recon(rep: Report, snap: dict | None) -> None:
@@ -539,9 +436,9 @@ def static_recon(rep: Report, snap: dict | None) -> None:
     rep.check("S1", "__switch_to_asm 用块传送搬 rd32-63 与 rb32-63", True,
               "stm.o\t{rd32:rd63}" in switch_src and
               "stm.o\t{rb32:rb63}" in switch_src)
-    rep.check("S1", "__switch_to_asm 搬返回地址栈（ra0-62 + ra63）", True,
-              "stm.o\t{ra0:ra62}" in switch_src and
-              "stm.o\t{ra63:ra63}" in switch_src)
+    rep.check("S1", "__switch_to_asm 搬返回地址栈（ra0 单独 + ra1-63 一块）", True,
+              "st.o\tra0, [rb16, THREAD_RAS]" in switch_src and
+              "stm.o\t{ra1:ra63}" in switch_src)
     rep.check("S4", "切换路径不写 rb3（rbtp）", False,
               re.search(r"^\s*(set\.rb|ld\.o)\s+rb3,", switch_src, re.M) is not None)
     rep.check("S4", "切换路径不搬 rf32-63（帧所有）", False,
@@ -560,7 +457,20 @@ def static_recon(rep: Report, snap: dict | None) -> None:
     rep.check("S3", "switch_mm 保存/恢复 cg6 暂存（TLB-30 ④）", True,
               "PTW_CG_SCRATCH" in mmu)
 
-    check_clock_static(rep, kernel_text("arch/dadao/kernel/time.c"))
+    # RASOF/RASUF: one die branch in supv, both SIGSEGV/MAPERR in user mode.
+    traps = kernel_text("arch/dadao/kernel/traps.c")
+    rep.check("RAS", "supv 的 RASOF/RASUF 命名在同一 dadao_die 路径", True,
+              re.search(r"Everything left is fatal.*?including RASOF/RASUF.*?"
+                        r"dadao_die\(regs, raw_cause, info\);", traps, re.S)
+              is not None
+              and "if (cause == DADAO_CAUSE_RASOF" not in traps)
+    rep.check("RAS", "用户态 RASOF 映射 SIGSEGV/SEGV_MAPERR", True,
+              re.search(r"case DADAO_CAUSE_RASOF:[^}]*sig = SIGSEGV;"
+                        r"[^}]*code = SEGV_MAPERR;", traps, re.S) is not None)
+    rep.check("RAS", "用户态 RASUF 映射 SIGSEGV/SEGV_MAPERR", True,
+              re.search(r"case DADAO_CAUSE_RASUF:[^}]*sig = SIGSEGV;"
+                        r"[^}]*code = SEGV_MAPERR;", traps, re.S) is not None)
+
 
 
 # ---------------------------------------------------------------------------
@@ -591,23 +501,9 @@ INJECTIONS = {
         "S4", "切换碰 rb3（rbtp）⇒ S4 红"),
     "no-rbtp-save": (
         "arch/dadao/include/asm/entry.h",
-        "\tst.o\trd20, [rb3, PT_RB_BASE + 3 * 8]\t/* frame.rb[3] = the real rbtp */\n",
+        "\tst.o\trd4, [rb3, PT_RB_BASE + 3 * 8]\t/* frame.rb[3] = the real rbtp */\n",
         "",
         "S5", "用户态帧不保存 rb3(rbtp) ⇒ A/B 往返后帧校验红"),
-    "no-timer-arm": (
-        # Since m14-linux-026 this image's events come from the generic
-        # clockevent device (`time_init()`), so the injection targets its
-        # `set_next_event`: a deadline that is never written means no tick.
-        "arch/dadao/kernel/time.c",
-        "\tunsigned long deadline = dadao_read_time() + delta;\n"
-        "\n"
-        "\tDADAO_CFX_WRITE(cfx_hart, CFX_HART_CG_TIMER, CFX_HART_RC_TIMER_CMP,\n"
-        "\t\t\tdeadline);\n",
-        "\tunsigned long deadline = dadao_read_time() + delta;\n"
-        "\n"
-        "\t/* injected: the compare register is never written */\n"
-        "\t(void)deadline;\n",
-        "S6", "set_next_event 不写 timer_cmp ⇒ 没有 tick，S6 红"),
 }
 
 
@@ -666,7 +562,6 @@ def selfcheck() -> int:
         "K4 check s2-thread-1-ran want=0x4 got=0x0 FAIL\n"
         "K4 switch s3: asid=0 want_asid=1 ptbr=0x0 want_ptbr=0x10 "
         "ptw=0 invalid_cmd=0x0\n"
-        "K4 switch s6: ticks=0 jiffies_delta=0 window=1 elapsed=1\n"
         "K4 switch FAIL: s1-roundtrip=0x2 code=0x40\n"
     )
     CUR_CONFIG[0] = "CONFIG_GENERIC_CLOCKEVENTS=y\n"
@@ -763,8 +658,6 @@ def judge_ra0(rep: Report, text: str, rc: int) -> None:
 
     # The new phase must not have displaced S1-S7: sample their strongest rows.
     rep.check("RA0", "S2 双任务行仍在", True, "K4 switch s2: c0=" in text)
-    rep.check("RA0", "S6 tick 仍 ok", "ok",
-              rows.get("s6-ticks", {}).get("verdict", "missing"))
     rep.check("RA0", "S7 init 仍跑到 exit_group", True,
               "K4 switch done: initramfs /init ran" in text)
 

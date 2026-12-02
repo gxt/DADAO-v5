@@ -206,8 +206,8 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 
 | 位置 | 断言或文案（锚点） | 处置 | 新文案 / 替代判据 |
 |---|---|---|---|
-| `tests/unit/linux/k4_switch_probe.py` | S6「`no generic clockevent/clocksource framework is registered`（`that upgrade is K5's m14-linux-021`）」 | 删除（m14-linux-026 已翻转） | `time_init()` 注册 clocksource/clockevent 对；替代 = `k5_clocksource_probe` C1+T1–T4（先例 = k3 R4） |
-| `tests/unit/linux/k4_switch_probe.py` | S6「`clockevents_config_and_register` 字面量出现即算注册」（删掉注册行后仍被注释命中） | 删除 | `clock_static()` 在**注释剥离**后的源码上钉调用形态：`clockevents_config_and_register(&dadao_clock_event_device,` 与 `clocksource_register_hz(&dadao_clocksource,`；替代 = `k5_clocksource_probe` T1（clocksource 真的被选中） |
+| `tests/unit/linux/k4_switch_probe.py` | S6「`no generic clockevent/clocksource framework is registered`（`that upgrade is K5's m14-linux-021`）」 | 删除（m14-linux-026 翻转；`that upgrade is K5's m14-linux-021`；`m20-testcases-046` 整案删除 S6） | 替代 = `k5_clocksource_probe` C1+T1/T4 + 用户态 kselftest `timers`（先例 = k3 R4） |
+| `tests/unit/linux/k4_switch_probe.py` | S6「`clockevents_config_and_register` 字面量出现即算注册」（删掉注册行后仍被注释命中） | 删除（`m20-testcases-046` 随 S6 删除） | 替代 = `k5_clocksource_probe` C1+T1/T4 + 用户态 kselftest `timers`；S6 的 supv tick 例外已按 ADR-0066 D5 删除 |
 | `tests/unit/linux/k5_clocksource_probe.py` | WARNING 白名单按 `file:line`（`init/main.c:1110` / `fs/sysfs/group.c:137`）写死 | 删除 | `KNOWN_WARNINGS` 按告警自身判：`init/main.c` 认文本 `Interrupts were enabled early`；`fs/sysfs/group.c` 只认**无消息**的 `WARN_ON`（该站点任何消息行 ⇒ 新告警）；行号不参与判据 |
 
 **机械断言**：`check-linux-k6` 的 R 组按上表双向核对 —— 两处旧判据（字面量、`file:line`）在源码中 0 命中、

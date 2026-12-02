@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/ptrace.h b/arch/dadao/include/asm/ptrace.h
 new file mode 100644
-index 000000000..83f82c244
+index 000000000..a71a565a3
 --- /dev/null
 +++ b/arch/dadao/include/asm/ptrace.h
 @@ -0,0 +1,203 @@
@@ -49,8 +49,8 @@ index 000000000..83f82c244
 + * `PT_STATUS == 0 == PT_RD_BASE`.
 + *
 + * Neither slot is ever *loaded back into a register*: `DADAO_GPR_RESTORE`
-+ * (asm/entry.h) writes rb1/rb2, rb4-rb63, rb3, rd1, rd4-rd19, rd20, rd21,
-+ * rd22-rd63, rd2 and rd3 and stops there — writing `rd0`/`rb0` would be `ILLI`
++ * (asm/entry.h) writes rb1/rb2, rb4-rb63, rb3, rd1, rd2, rd3 and rd4-rd63 and
++ * stops there — writing `rd0`/`rb0` would be `ILLI`
 + * (they are the read-only ones).  So the two words are pure software state
 + * inside the frame.
 + *

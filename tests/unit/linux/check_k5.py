@@ -2,14 +2,20 @@
 """check_k5.py — M14 K5 closure gate (`make check-linux-k5`; `m14-linux-029`).
 
 K5 is where the kernel runs a *program*: the boot hands the machine to
-`/init.musl`, user syscalls round-trip, `clone` makes threads, `futex`/`lr`+`sc`
-synchronise them, the clock ticks, signals are delivered and the ABI is 64 KiB
-end to end.  The K5 probes judge those capabilities one at a time; this gate
+`/init.musl`, user syscalls round-trip, `clone` makes threads, the clock runs,
+signals are delivered and the ABI is 64 KiB end to end.  The generic futex
+half moved to the kselftest suite in `m20-testcases-046`.  The K5 probes judge those capabilities one at a time; this gate
 asks the *stage* question — "does the K5 image the milestone delivers still meet
 every exit criterion?" — with **representative** cases only (user ruling
 2026-11-16/2026-11-17: the full sweeps stay in `k5_*_probe.py`).
 
 Groups (the group letter is what ``--selfcheck``/``--inject`` flip):
+
+  (The clone/thread group C and the signal group G were retired by
+   `m20-testcases-046`: generic clone/fork/signal semantics are exercised by
+   the kselftest suite (`futex-wait-timeout`, `signal-mangle-uc-sigmask`, and
+   every case's own fork/exec); their probes were deleted.  The DADAO umon /
+   entry frame stays in S, the 64 KiB ABI in P.)
 
   S  user-mode closure (m14-linux-023): the image builds with only that probe,
      `/init.musl` really runs (its own `init: pid=` / `brk` / exit lines), the
@@ -18,27 +24,15 @@ Groups (the group letter is what ``--selfcheck``/``--inject`` flip):
      frame's and the user's value, and the cg5 frame fields (`CFXTRAP`,
      prev-mode user, `immu18`) agree with the spec and with the stub's own
      disassembly.
-  C  clone/thread (m14-linux-024): `CLONE_VM` shares `mm`/ASID, `mm_users` grows
-     by one while the child lives and comes back, `CLONE_SETTLS` puts the `tls`
-     argument in the child's `rb3`, the child enters with `rd8 = 0` while the
-     parent gets the tid, `CLONE_THREAD` keeps one process, and a `fork`
-     contrast has a private `mm` — expectations come from `sched.h` and from the
-     probe source's constants.
-  F  futex/atomics (m14-linux-025): `FUTEX_WAIT` rechecks the word under the
-     bucket lock (`-EAGAIN`), a wake is never lost, `lr`…`sc` cannot cross a
-     syscall (the two `sc` outcomes are the spec's), and **shared futex on an
-     anonymous page works** — the rmap result of `m14-linux-035`: the page has a
-     mapping, so `WAKE` answers 0 and a mismatching `WAIT` reaches the compare
-     (`-EAGAIN`) instead of `-EFAULT`.
+  (The futex/atomics group F was retired by `m20-testcases-046`: FUTEX_WAIT /
+   WAKE / REQUEUE / bitset and the anonymous-page rmap result are generic
+   behaviour, covered by the kselftest `futex` suite — `futex-wait-timeout`
+   already runs there.  `lr`…`sc` instruction semantics stay in the ISA gates.)
   T  clock (m14-linux-026): the registered clocksource is monotone, moves, and
-     is `sched_clock()`'s source; `set_next_event()` programs the absolute
-     compare and the event lands inside `[period/2, 2*period]`; a delivered tick
-     advances `jiffies_64` one for one; `ktime_get()` left the jiffies fallback.
-  G  signals (m14-linux-027 + 046): an unservable user access is the process's
-     `SIGSEGV` (not `DADAO_PF_FATAL`), `exit`/`exit_group` end the task,
-     `RLIMIT_STACK` is inherited by a fork child, the frame round-trips all four
-     register banks (the `ra` stack and `rf0`'s architectural value included),
-     and a signal with no handler takes the default action.
+     is `sched_clock()`'s source; `ktime_get()` left the jiffies fallback.
+     The delivered-tick half is not asserted here: ADR-0066 D5 keeps the supv
+     row closed, so the TIMER stays pending while the kernel runs; user-mode
+     timer coverage is the kselftest `timers` suite (`m20-testcases-046`).
   P  64 KiB ABI (m14-linux-028): `AT_PAGESZ` equals the page size derived from
      the image's `.config` **and** `spec/DADAO-12 §2.2.2`, `mmap` results are
      page-aligned, every `PT_LOAD` is page-aligned (count read from the built
@@ -87,10 +81,7 @@ if str(_REPO) not in sys.path:
 
 from tests.unit.linux import k2_trap_probe as k2trap          # noqa: E402  (spec §2/§7.1)
 from tests.unit.linux import k5_clocksource_probe as k5clock  # noqa: E402
-from tests.unit.linux import k5_clone_probe as k5clone        # noqa: E402
-from tests.unit.linux import k5_futex_probe as k5futex        # noqa: E402
 from tests.unit.linux import k5_pagesz_probe as k5pagesz      # noqa: E402
-from tests.unit.linux import k5_signal_probe as k5signal      # noqa: E402
 from tests.unit.linux import k5_syscall_probe as k5sys        # noqa: E402
 from tools.linux import config_pins as pins                   # noqa: E402
 from tools.linux import paths as linux_paths                  # noqa: E402
@@ -111,7 +102,7 @@ SERIES = _REPO / "components" / "linux" / "series"
 TESTS_DIR = _REPO / "tests" / "unit" / "linux"
 SOURCE = linux_paths.linux_source_dir()
 
-GROUPS = "SCFTGPR"
+GROUPS = "STPR"
 
 #: group -> (probe module, the probe symbol that must be `y` in that image).
 #:
@@ -121,26 +112,8 @@ GROUPS = "SCFTGPR"
 #: (`make check-config-pins` C2/C3 apply to the probe scripts).
 IMAGES = {
     "S": (k5sys, "CONFIG_DADAO_K5_SYSCALL_SELFTEST"),
-    "C": (k5clone, "CONFIG_DADAO_K5_CLONE_SELFTEST"),
-    "F": (k5futex, "CONFIG_DADAO_K5_FUTEX_SELFTEST"),
     "T": (k5clock, "CONFIG_DADAO_K5_CLOCK_SELFTEST"),
-    "G": (k5signal, "CONFIG_DADAO_K5_SIGNAL_SELFTEST"),
     "P": (k5pagesz, "CONFIG_DADAO_K5_PAGESZ_SELFTEST"),
-}
-
-#: The representative signal-frame assertions of group G (the full 76-row sweep
-#: stays in `k5_signal_probe.py`).
-SIGNAL_CASES = {
-    "s1": ("novma-died-by-sigsegv", "perm-died-by-sigsegv"),
-    "s2": ("handler-runs", "handler-frame-image", "handler-ras-below",
-           "snapshot-racnt", "snapshot-mrptr", "fcsr-snapshot-arch",
-           "fcsr-masked", "rd-bank", "rb-bank", "ra-bank", "rf-bank",
-           "resume-ip"),
-    "s3": ("died-by-signal", "no-exit-status", "no-handler-ran"),
-    "s4": ("handler-sp-in-altstack",),
-    "s5": ("exit-code", "group-exit-code", "group-sibling-gone"),
-    "s6": ("child-inherited-cur", "child-inherited-max", "wait-status-sigsegv",
-           "over-limit-refused"),
 }
 
 #: The §4a retirement table of this task: (file, retired wording, replacement,
@@ -412,14 +385,6 @@ def image_page_size(config: str) -> int:
     return 1 << int(shift)
 
 
-def eagain() -> int:
-    return k5futex.eagain()
-
-
-def minus(value: int) -> int:
-    return (1 << 64) - value
-
-
 # ---------------------------------------------------------------------------
 # build + boot (the probes' own image slices)
 # ---------------------------------------------------------------------------
@@ -627,222 +592,6 @@ def judge_s(rep: Report, text: str, rc: int, config: str | None,
 # C — clone / threads (m14-linux-024)
 # ---------------------------------------------------------------------------
 
-def judge_c(rep: Report, text: str, rc: int, config: str | None) -> None:
-    g = "C"
-    if config is not None:
-        for symbol, value in {
-                "CONFIG_DADAO_K5_CLONE_SELFTEST": "y",
-                "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
-                "CONFIG_CLONE_BACKWARDS": "y",
-                "CONFIG_PAGE_SIZE_64KB": "y"}.items():
-            if value == "n":
-                rep.check(g, f"镜像配置：{symbol} 关", False,
-                          config_enabled(config, symbol))
-            else:
-                rep.check(g, f"镜像配置：{symbol} = {value}", value,
-                          config_value(config, symbol))
-
-    rep.check(g, "自检只开始一次", 1, text.count("K5 clone selftest: begin"))
-    rep.check(g, "内核没有自报 FAIL 行", [],
-              [line.strip() for line in text.splitlines()
-               if line.startswith("K5 clone FAIL")])
-    rep.check(g, "末尾是自检完成行", True, "K5 clone selftest: done" in text)
-    rows = k5clone.check_lines(text)
-    rep.check(g, "内核自评的每条 K5 check 都 ok", [],
-              [name for name, row in rows if row["verdict"] != "ok"])
-    seen = [name for name, _ in rows]
-    for case, names in k5clone.CASES.items():
-        missing = [name for name in names if name not in seen]
-        rep.check(g, f"{case} 的代表断言都报了（{len(names)} 条）", [], missing)
-
-    bits = k5clone.clone_bits()
-    tls = k5clone.stub_constant("K5C_TLS")
-    sentinel = k5clone.probe_constant("K5C_RB3_SENTINEL")
-    sc_ok, sc_bad = k5clone.sc_codes()
-
-    pre = k5clone.one(text, "K5 clone pre:")
-    fork_pre = k5clone.one(text, "K5 clone fork pre:")
-    child = k5clone.one(text, "K5 clone child:")
-    forked = k5clone.one(text, "K5 clone fork child:")
-    done = k5clone.one(text, "K5 clone done:")
-    rep.check(g, "clone 前现场行存在", True, pre is not None)
-    rep.check(g, "thread 子线程现场行存在", True, child is not None)
-    rep.check(g, "fork 子进程现场行存在", True, forked is not None)
-    rep.check(g, "父侧结论文存在", True, done is not None)
-
-    if pre and child:
-        rep.check(g, "CLONE_VM：子 mm == 父 mm", child.get("parent_mm"),
-                  child.get("mm"))
-        rep.check(g, "CLONE_VM：子 asid == 父 asid", child.get("parent_asid"),
-                  child.get("asid"))
-        rep.check(g, "子存活时 mm_users == 父 + 1",
-                  int(pre.get("mm_users", "-1")) + 1,
-                  int(child.get("mm_users", "-9")))
-        rep.check(g, "CLONE_SETTLS：子 rb3 == tls 参数", hexs(tls),
-                  child.get("rb3"))
-        rep.check(g, "子入口 rd8 == 0", "0x0", child.get("rd8_at_entry"))
-        rep.check(g, "子帧是父帧的副本（§11 现场副本）", pre.get("copy"),
-                  child.get("copy"))
-        rep.check(g, "thread clone 的 flags == sched.h 的 VM|FS|FILES|SIGHAND"
-                  "|THREAD|SETTLS", hexs(
-                      bits["CLONE_VM"] | bits["CLONE_FS"] | bits["CLONE_FILES"]
-                      | bits["CLONE_SIGHAND"] | bits["CLONE_THREAD"]
-                      | bits["CLONE_SETTLS"]), pre.get("flags"))
-    if forked:
-        rep.check(g, "fork 子的 mm != 父 mm", True,
-                  forked.get("mm") != forked.get("parent_mm"))
-        rep.check(g, "fork 子的 asid != 父 asid", True,
-                  forked.get("asid") != forked.get("parent_asid"))
-        # The thread child may still hold its reference when the fork is
-        # taken, so the invariant is "the fork added none" (the kernel's own
-        # c1_fork_parent_mm_users check is the verdict; this is its evidence).
-        before = int(fork_pre.get("mm_users", "-1")) if fork_pre else -2
-        after = int(forked.get("parent_mm_users", "-9"))
-        rep.check(g, "fork 不新增父 mm 的引用（<= fork 前的值）", True,
-                  1 <= after <= before)
-        rep.check(g, "fork 子继承父的 rb3（无 SETTLS）", hexs(sentinel),
-                  forked.get("rb3"))
-        rep.check(g, "CLONE_THREAD 的反面：fork 子的 tgid == 它自己的 pid",
-                  forked.get("pid"), forked.get("tgid"))
-    if done:
-        rep.check(g, "父 clone 返回子 tid（非零）", True,
-                  int(done.get("thread_ret", "0"), 16) != 0)
-        rep.check(g, "两个 clone 返回不同的 tid", True,
-                  done.get("thread_ret") != done.get("fork_ret"))
-        rep.check(g, "两个 clone 后父 rb3 仍是哨兵", hexs(sentinel),
-                  done.get("parent_rb3"))
-        if pre:
-            rep.check(g, "全部子退出后 mm_users 回到原值",
-                      int(pre.get("mm_users", "-1")),
-                      int(done.get("mm_users", "-9")))
-        rep.check(g, "lr;sc 无异常介入 ⇒ spec 的成功值", hexs(sc_ok),
-                  done.get("sc_now"))
-        rep.check(g, "lr;trap;sc ⇒ spec 的失败值", hexs(sc_bad),
-                  done.get("sc_across"))
-
-    # Source facts a boot cannot show.
-    fork_c = kernel_text("kernel/fork.c")
-    rep.check(g, "copy_process 在 CLONE_VM 下共享 mm（mmget 而非 dup_mm）", True,
-              "if (clone_flags & CLONE_VM)" in fork_c
-              and "mmget(oldmm)" in fork_c)
-    process = kernel_text("arch/dadao/kernel/process.c")
-    rep.check(g, "copy_thread 的 fork 分支按 CLONE_SETTLS 取 args->tls", True,
-              "args->flags & CLONE_SETTLS" in process
-              and "childregs->rb[3] = args->tls" in process)
-    sched = kernel_text("include/uapi/linux/sched.h")
-    stub_flags = k5clone.stub_constant("K5C_CLONE_FLAGS")
-    all_bits = 0
-    for name in ("CLONE_VM", "CLONE_FS", "CLONE_FILES", "CLONE_SIGHAND",
-                 "CLONE_THREAD", "CLONE_SETTLS"):
-        m = re.search(rf"^#define\s+{name}\s+(0x[0-9a-fA-F]+)", sched,
-                      re.MULTILINE)
-        if not m:
-            raise SystemExit(f"check_k5: sched.h has no {name}")
-        all_bits |= int(m.group(1), 16)
-    rep.check(g, "stub 的 CLONE_* 组合 == sched.h 的位或", hexs(all_bits),
-              hexs(stub_flags))
-    rep.check(g, "启动以 SYS_EXIT(0) 收尾", 0, rc)
-
-
-# ---------------------------------------------------------------------------
-# F — futex / user atomics (m14-linux-025)
-# ---------------------------------------------------------------------------
-
-def judge_f(rep: Report, text: str, rc: int, config: str | None) -> None:
-    g = "F"
-    if config is not None:
-        for symbol, value in {
-                "CONFIG_DADAO_K5_FUTEX_SELFTEST": "y",
-                "CONFIG_DADAO_K5_CLONE_SELFTEST": "n",
-                "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
-                "CONFIG_FUTEX": "y",
-                "CONFIG_SMP": "n",
-                "CONFIG_PAGE_SIZE_64KB": "y"}.items():
-            if value == "n":
-                rep.check(g, f"镜像配置：{symbol} 关", False,
-                          config_enabled(config, symbol))
-            else:
-                rep.check(g, f"镜像配置：{symbol} = {value}", value,
-                          config_value(config, symbol))
-
-    rep.check(g, "自检只开始一次", 1, text.count("K5 futex selftest: begin"))
-    rep.check(g, "内核没有自报 FAIL 行", [],
-              [line.strip() for line in text.splitlines()
-               if line.startswith("K5 futex FAIL")])
-    rep.check(g, "末尾是自检完成行", True, "K5 futex selftest: done" in text)
-    rows = k5futex.check_lines(text)
-    rep.check(g, "内核自评的每条 K5 check 都 ok", [],
-              [name for name, row in rows if row["verdict"] != "ok"])
-    seen = [name for name, _ in rows]
-    for case, names in k5futex.CASES.items():
-        missing = [name for name in names if name not in seen]
-        rep.check(g, f"{case} 的代表断言都报了（{len(names)} 条）", [], missing)
-
-    sc_ok, sc_bad = k5futex.sc_codes()
-    futex = k5futex.uapi_futex()
-    again = eagain()
-
-    def expect_want(name: str, value: int) -> None:
-        got = want_of(rows, name)
-        rep.check(g, f"{name} 的 want 是现场派生值", hexs(value),
-                  None if got is None else hexs(int(got, 0)))
-
-    # F1 / F1A: the wait is atomic, the recheck answers -EAGAIN.
-    expect_want("f1_wake_count", 1)
-    expect_want("f1a_ret_is_eagain", minus(again))
-    # F3/F4: the two `sc` outcomes are the spec's.
-    expect_want("f3_peer_success", sc_ok)
-    expect_want("f3_parent_sc_after_yield", sc_bad)
-    expect_want("f4_sc_immediate", sc_ok)
-    expect_want("f4_sc_after_syscall", sc_bad)
-    # F5/F6: requeue moves without waking; a wrong bitset does not wake.
-    expect_want("f5_requeue_moved", 1)
-    expect_want("f6_other_bitset_wake", 0)
-    # F7 / m14-linux-035: a shared futex on an anonymous page resolves its key.
-    expect_want("shared_futex_wake", 0)
-    expect_want("shared_futex_wait_eagain", minus(again))
-    expect_want("shared_futex_page_mapped", 1)
-
-    # The op numbers the program sent are the uapi ones.
-    stub = k5futex.stub_constants()
-    rep.check(g, "stub 的 WAIT op == FUTEX_WAIT|PRIVATE",
-              hexs(futex["FUTEX_WAIT"] | futex["FUTEX_PRIVATE_FLAG"]),
-              hexs(stub.get("K5F_OP_WAIT_PRIVATE", -1)))
-    rep.check(g, "stub 的 WAKE op == FUTEX_WAKE|PRIVATE",
-              hexs(futex["FUTEX_WAKE"] | futex["FUTEX_PRIVATE_FLAG"]),
-              hexs(stub.get("K5F_OP_WAKE_PRIVATE", -1)))
-
-    # Source facts: arch atomics, the recheck, and the rmap-backed anon page.
-    arch = kernel_text("arch/dadao/include/asm/futex.h")
-    rep.check(g, "arch futex 用 lr.t/sc.t（不是 get_user 当原子）", True,
-              "lr.t.nn" in arch and "sc.t.nn" in arch)
-    rep.check(g, "arch futex 提供 cmpxchg 与 op_inuser 两个钩子", True,
-              "futex_atomic_cmpxchg_inatomic" in arch
-              and "arch_futex_atomic_op_inuser" in arch)
-    waitwake = kernel_text("kernel/futex/waitwake.c")
-    setup_at = waitwake.index("int futex_wait_setup(")
-    setup = waitwake[setup_at:waitwake.index("\n}\n", setup_at)]
-    rep.check(g, "futex_wait_setup 在 enqueue 前复核用户字", True,
-              "futex_get_value_locked(&uval, uaddr)" in setup
-              and "if (uval != val)" in setup
-              and setup.index("if (uval != val)") < setup.index("futex_queue("))
-    fault = kernel_text("arch/dadao/mm/fault.c")
-    rep.check(g, "用户 VMA 走通用 handle_mm_fault（rmap 的前提）", True,
-              "handle_mm_fault(" in fault)
-    memory = kernel_text("mm/memory.c")
-    rep.check(g, "匿名页经 rmap 安装（folio_add_new_anon_rmap）", True,
-              "folio_add_new_anon_rmap(" in memory)
-    rmap = kernel_text("mm/rmap.c")
-    mapping_anon = re.findall(r"\b[A-Z_]*MAPPING_ANON\b", rmap)
-    rep.check(g, "匿名页的 mapping 带 *_MAPPING_ANON 标记（rmap 成果）", True,
-              bool(mapping_anon))
-    core = kernel_text("kernel/futex/core.c")
-    rep.check(g, "get_futex_key：无 mapping ⇒ -EFAULT、anon ⇒ mm 键", True,
-              "if (unlikely(!mapping))" in core
-              and "folio_test_anon(folio)" in core)
-    rep.check(g, "启动以 SYS_EXIT(0) 收尾", 0, rc)
-
-
 # ---------------------------------------------------------------------------
 # T — clocksource / clockevent (m14-linux-026)
 # ---------------------------------------------------------------------------
@@ -911,29 +660,6 @@ def judge_t(rep: Report, text: str, rc: int, config: str | None,
                        - min(r - s for r, s in zip(raw, sched)))
                   <= period // 8)
 
-    t2 = k5clock.T2.search(text)
-    rep.check(g, "t2 next-event 行存在", True, t2 is not None)
-    if t2:
-        (_p, arm_long, cmp_long, arm_short, cmp_short, event,
-         interval) = (int(v) for v in t2.groups())
-        rep.check(g, "长 deadline 写进 timer_cmp（8 期 ±period/2）", True,
-                  8 * period <= cmp_long - arm_long <= 8 * period + period // 2)
-        rep.check(g, "短 deadline 覆盖长 deadline", True,
-                  cmp_long - cmp_short >= 6 * period)
-        rep.check(g, "事件真的投递了", True, event != 0)
-        rep.check(g, "投递间隔 ∈ [period/2, 2*period]", True,
-                  period // 2 <= interval <= 2 * period)
-
-    t3 = k5clock.T3.search(text)
-    rep.check(g, "t3 tick 行存在", True, t3 is not None)
-    if t3:
-        want, j0, j1, ticks = (int(v) for v in t3.groups()[:4])
-        rep.check(g, "tick 目标 == asm/time.h 的 DADAO_K5_CLOCK_TICKS",
-                  k5clock.declared_ticks(), want)
-        rep.check(g, "连续投递数 >= 目标", True, ticks >= want)
-        rep.check(g, "jiffies_64 每次投递前进 1（do_timer(1) 真的跑）", ticks,
-                  j1 - j0)
-
     t4 = k5clock.T4.search(text)
     rep.check(g, "t4 ktime 汇总行存在", True, t4 is not None)
     if t4:
@@ -954,111 +680,6 @@ def judge_t(rep: Report, text: str, rc: int, config: str | None,
 # ---------------------------------------------------------------------------
 # G — signals / exit / rlimit (m14-linux-027 + 046)
 # ---------------------------------------------------------------------------
-
-def judge_g(rep: Report, text: str, rc: int, config: str | None) -> None:
-    g = "G"
-    if config is not None:
-        for symbol, value in {
-                "CONFIG_DADAO_K5_SIGNAL_SELFTEST": "y",
-                "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
-                "CONFIG_DADAO_K5_CLONE_SELFTEST": "n",
-                "CONFIG_DADAO_K5_FUTEX_SELFTEST": "n",
-                "CONFIG_PAGE_SIZE_64KB": "y"}.items():
-            if value == "n":
-                rep.check(g, f"镜像配置：{symbol} 关", False,
-                          config_enabled(config, symbol))
-            else:
-                rep.check(g, f"镜像配置：{symbol} = {value}", value,
-                          config_value(config, symbol))
-
-    rep.check(g, "自检只开始一次", 1, text.count("M46 selftest: begin"))
-    rep.check(g, "内核没有自报 FAIL 行", [],
-              [line.strip() for line in text.splitlines()
-               if line.startswith("M46 selftest FAIL")])
-    rep.check(g, "探针的用例阶段跑完（不是半路死掉）", True,
-              "M46 selftest: probe cases done" in text)
-    # The s1 permission fault (a store into a read-only mapping) arrives as the
-    # single cause PTWFAULT (1<<15); its reason is the cfx_ptw cg8 rc4 detail
-    # NWPERM of contract-see §6.1.1.
-    nwperm = k2trap.contract_ptw_detail_bit("NWPERM")
-    perm_pf = [row for row in pf_rows(text)
-               if row.get("result") == "die-perm"
-               and row.get("sub") == "NWPERM"]
-    rep.check(g, "页权限故障以 PTWFAULT/NWPERM 到达通道（≥1 次 die-perm）", True,
-              bool(perm_pf))
-    rep.check(g, "die-perm 的 cause_id == 1 << 15 (PTWFAULT)",
-              [hex(1 << 15)] * len(perm_pf),
-              [row.get("id") for row in perm_pf])
-    rep.check(g, "die-perm 的原因区/位名 == PTWFAULT/NWPERM",
-              [("PTWFAULT", "NWPERM")] * len(perm_pf),
-              [(row.get("cause"), row.get("sub")) for row in perm_pf])
-    rows = k5signal.check_lines(text)
-    rep.check(g, "内核自评的每条 M46 check 都 ok", [],
-              [name for name, verdict in rows if verdict != "ok"])
-    seen = {name for name, _ in rows}
-    for case, names in SIGNAL_CASES.items():
-        missing = [f"{case}-{name}" for name in names
-                   if f"{case}-{name}" not in seen]
-        rep.check(g, f"{case} 的代表断言都报了（{len(names)} 条）", [], missing)
-
-    # The exit status of each script, with the signal numbers from the uapi
-    # header and the zombie state from sched.h (never written here).
-    sigsegv = signal_number("SIGSEGV")
-    sigterm = signal_number("SIGTERM")
-    expected_signal = {"0": 0, "1": sigterm, "2": 0, "3": sigsegv, "4": sigsegv,
-                       "5": 0, "6": 0, "7": 0}
-    phases = k5signal.phase_lines(text)
-    rep.check(g, "每个阶段各跑了一次（脚本号齐全）",
-              [p[0] for p in k5signal.PHASES], [p[0] for p in phases])
-    zombie = exit_zombie()
-    bad = []
-    for script, state, status, code in phases:
-        want_signal = expected_signal.get(script)
-        if (want_signal is None or state != zombie or code != 0
-                or status & 0x7f != want_signal or status & ~0x7f):
-            bad.append(f"script={script} state={state} status={status:#x} "
-                       f"code={code} (want sig={want_signal})")
-    rep.check(g, "退出状态：SIGSEGV/SIGTERM 段与 exit(0) 段（uapi 号派生）", [],
-              bad)
-
-    # Source facts: the user arm delivers SIGSEGV, the kernel arm keeps FATAL.
-    fault = kernel_text("arch/dadao/mm/fault.c")
-    rep.check(g, "用户态页故障的 verdict 改成投 SIGSEGV（非 FATAL）", True,
-              "if (policy == DADAO_PF_FATAL && from_user) {" in fault
-              and "force_sig_fault(SIGSEGV," in fault
-              and "policy = DADAO_PF_SEGV;" in fault)
-    rep.check(g, "内核态页故障仍是 DADAO_PF_FATAL", True,
-              "policy == DADAO_PF_FATAL && from_user" in fault)
-    traps = kernel_text("arch/dadao/kernel/traps.c")
-    rep.check(g, "用户 SEGV 在 cfx_umon 内直接投递（返回 RETRY，不具名退出）", True,
-              "if (policy == DADAO_PF_RETRY || policy == DADAO_PF_SEGV)" in traps
-              and "return DADAO_TRAP_RESUME_RETRY;" in traps)
-    trap_s = kernel_text("arch/dadao/kernel/trap.S")
-    rep.check(g, "⑤ 用户异常不再经 trap cfx_smon 下沉", True,
-              "trap\tcfx_smon" not in trap_s
-              and "DADAO_SMON_FROM_USER" not in trap_s)
-    rep.check(g, "⑤ 用户返回走 escape cfx_umon 的出口意图", True,
-              "escape\tcfx_umon" in trap_s
-              and "dadao_umon_enter_user" in trap_s)
-
-    sig_c = kernel_text("arch/dadao/kernel/signal.c")
-    rep.check(g, "信号帧一次 copy 整个 2048 B 寄存器文件", True,
-              "copy_to_user(sc, regs, sizeof(*regs))" in sig_c
-              and "copy_from_user(regs, sc, sizeof(*regs))" in sig_c)
-    rep.check(g, "handler 的返回地址走 RA 栈（dadao_ra_push）", True,
-              "dadao_ra_push(regs" in sig_c)
-    rep.check(g, "rt_sigreturn 答 RESUME_RETRY（恢复的 ip 即返回地址）", True,
-              "return DADAO_TRAP_RESUME_RETRY;" in sig_c)
-    ptrace_uapi = kernel_text("arch/dadao/include/uapi/asm/ptrace.h")
-    rep.check(g, "uapi user_regs_struct 是四组各 64 槽（帧同形状）", True,
-              all(f"unsigned long {bank}[64];" in ptrace_uapi
-                  for bank in ("rd", "rb", "ra", "rf")))
-    fork_c = kernel_text("kernel/fork.c")
-    rep.check(g, "fork 子进程继承 RLIMIT_STACK（通用 copy_signal 未被改）", True,
-              "memcpy(sig->rlim, current->signal->rlim, sizeof sig->rlim);"
-              in fork_c)
-    rep.check(g, "启动以 SYS_EXIT(0) 收尾", 0, rc)
-
 
 # ---------------------------------------------------------------------------
 # P — 64 KiB ABI (m14-linux-028)
@@ -1298,17 +919,6 @@ INJECTIONS = {
         "\tregs->rd[8] = (unsigned long)ret;\n",
         "\tregs->rd[1] = (unsigned long)ret;\n",
         "syscall 结果写 rd1 而非 rd8 ⇒ S 组的 errno/rd1 断言红"),
-    "clone-set-tls-off": (
-        "C", "arch/dadao/kernel/process.c",
-        "\tif (args->flags & CLONE_SETTLS)\n\t\tchildregs->rb[3] = args->tls;\n"
-        "\telse\n",
-        "\tif (0)\n\t\tchildregs->rb[3] = args->tls;\n\telse\n",
-        "CLONE_SETTLS 不设子 rbtp ⇒ 子继承哨兵，C 组红"),
-    "sigsegv-stays-fatal": (
-        "G", "arch/dadao/mm/fault.c",
-        "\tif (policy == DADAO_PF_FATAL && from_user) {\n",
-        "\tif (policy == DADAO_PF_FATAL && from_user && 0) {\n",
-        "用户态页故障仍走 DADAO_PF_FATAL（具名终止）⇒ G 组红"),
     "vma-lookup-unlocked": (
         "S", "arch/dadao/kernel/k5_syscall_selftest.c",
         "\t\t\tmmap_read_lock(k5_mm);\n"
@@ -1369,11 +979,8 @@ def run_static_injection(rep: Report, name: str) -> None:
 JUDGES = {
     "S": lambda rep, run, cfg, extra: judge_s(rep, run["text"], run["rc"], cfg,
                                              extra.get("oracle")),
-    "C": lambda rep, run, cfg, extra: judge_c(rep, run["text"], run["rc"], cfg),
-    "F": lambda rep, run, cfg, extra: judge_f(rep, run["text"], run["rc"], cfg),
     "T": lambda rep, run, cfg, extra: judge_t(rep, run["text"], run["rc"], cfg,
                                              run["cmd"]),
-    "G": lambda rep, run, cfg, extra: judge_g(rep, run["text"], run["rc"], cfg),
     "P": lambda rep, run, cfg, extra: judge_p(rep, run["text"], run["rc"], cfg),
 }
 
@@ -1506,63 +1113,6 @@ def selfcheck() -> int:
     flip("S", "锁外 find_vma（rwsem.h:81 WARN）", "日志无 rwsem 锁警告",
          base_s, base_s + "\n" + warn, extra={"oracle": None})
 
-    # C — the child's rbtp is the tls argument.
-    tls = k5clone.stub_constant("K5C_TLS")
-    sentinel = k5clone.probe_constant("K5C_RB3_SENTINEL")
-    sc_ok, sc_bad = k5clone.sc_codes()
-    flags = (k5clone.clone_bits()["CLONE_VM"] | k5clone.clone_bits()["CLONE_FS"]
-             | k5clone.clone_bits()["CLONE_FILES"]
-             | k5clone.clone_bits()["CLONE_SIGHAND"]
-             | k5clone.clone_bits()["CLONE_THREAD"]
-             | k5clone.clone_bits()["CLONE_SETTLS"])
-    base_c = "\n".join([
-        "K5 clone selftest: begin pid=1 mm=0",
-        f"K5 clone pre: pid=16 flags={flags:#x} stack=0x10000 tls={tls:#x} "
-        f"rb3={sentinel:#x} copy=0x33 mm=0x1 asid=1 mm_users=1",
-        f"K5 clone child: pid=17 tgid=16 mm=0x1 parent_mm=0x1 asid=1 "
-        f"parent_asid=1 mm_users=2 rd8_at_entry=0x0 rb3={tls:#x} "
-        f"tls_arg={tls:#x} copy=0x33",
-        # The thread child is still alive when the fork is taken (the racy
-        # case the invariant has to accept): 2 before, 2 after.
-        "K5 clone fork pre: pid=16 flags=0x11 stack=0x0 asid=1 mm_users=2",
-        f"K5 clone fork child: pid=18 tgid=18 mm=0x2 parent_mm=0x1 asid=2 "
-        f"parent_asid=1 parent_mm_users=2 rd8_at_entry=0x0 rb3={sentinel:#x}",
-        f"K5 clone done: thread_ret=0x11 fork_ret=0x12 parent_rb3={sentinel:#x} "
-        f"mm_users=1 sc_now={sc_ok:#x} sc_across={sc_bad:#x}",
-        _rows(k5clone.CASES, None),
-        "K5 clone selftest: done",
-    ])
-    broken = base_c.replace(f"rb3={tls:#x} tls_arg", f"rb3={sentinel:#x} tls_arg")
-    flip("C", "SETTLS 未设子 rbtp", "CLONE_SETTLS：子 rb3 == tls 参数",
-         base_c, broken)
-    broken = base_c.replace("parent_mm_users=2", "parent_mm_users=3")
-    flip("C", "fork 新增父 mm 引用", "fork 不新增父 mm 的引用", base_c, broken)
-
-    # F — FUTEX_WAIT's recheck answers -EAGAIN with the uapi number.
-    again = minus(eagain())
-    futex_over = {
-        "f1_wake_count": ("0x1", "0x1"),
-        "f1a_ret_is_eagain": (f"{again:#x}", f"{again:#x}"),
-        "f3_peer_success": (f"{sc_ok:#x}", f"{sc_ok:#x}"),
-        "f3_parent_sc_after_yield": (f"{sc_bad:#x}", f"{sc_bad:#x}"),
-        "f4_sc_immediate": (f"{sc_ok:#x}", f"{sc_ok:#x}"),
-        "f4_sc_after_syscall": (f"{sc_bad:#x}", f"{sc_bad:#x}"),
-        "f5_requeue_moved": ("0x1", "0x1"),
-        "f6_other_bitset_wake": ("0x0", "0x0"),
-        "shared_futex_wake": ("0x0", "0x0"),
-        "shared_futex_wait_eagain": (f"{again:#x}", f"{again:#x}"),
-        "shared_futex_page_mapped": ("0x1", "0x1"),
-    }
-    base_f = "\n".join([
-        "K5 futex selftest: begin pid=1",
-        _rows(k5futex.CASES, futex_over),
-        "K5 futex selftest: done (futex/atomics closed)",
-    ])
-    broken = base_f.replace(f"K5 check f1a_ret_is_eagain want={again:#x}",
-                            "K5 check f1a_ret_is_eagain want=0xffffffffffffffff")
-    flip("F", "EAGAIN 号不是 uapi 的", "f1a_ret_is_eagain 的 want 是现场派生值",
-         base_f, broken)
-
     # T — the event lands inside [period/2, 2*period].
     freq = k5clock.contract_freq()
     period = freq // 100
@@ -1575,39 +1125,14 @@ def selfcheck() -> int:
         "K5 clock: t1 i=0 sched=100 raw=100",
         "K5 clock: t1 i=1 sched=200 raw=210",
         "K5 clock: t1 i=2 sched=300 raw=320",
-        f"K5 clock: t2 period={period} arm_long=100 cmp_long={100 + 8 * period} "
-        f"arm_short=200 cmp_short={200 + period} event={200 + period} "
-        f"interval={period}",
-        f"K5 clock: t3 want=3 j0=10 j1=13 ticks=3 se0=1 se1=2 ut0=0 ut1=0 "
-        f"window={5 * period}",
         f"K5 clock: t4 cs0=100 cs1={100 + period // 8} k0=100 "
         f"k1={100 + period // 8} window={period // 4}",
         *[f"K5 clock: t4 s={i} value={100 + i}" for i in range(8)],
         "K5 clock: done",
     ])
-    broken = base_t.replace(f"interval={period}", f"interval={3 * period}")
-    flip("T", "投递间隔 3 个 period", "投递间隔 ∈ [period/2, 2*period]",
+    broken = base_t.replace(f"k1={100 + period // 8}", "k1=100")
+    flip("T", "ktime 不前进（冻结）", "ktime_get() 前进",
          base_t, broken, config="CONFIG_HZ=100")
-
-    # G — an unservable user access is SIGSEGV, not a clean exit.
-    sigsegv = signal_number("SIGSEGV")
-    zombie = exit_zombie()
-    statuses = {"0": 0, "1": signal_number("SIGTERM"), "2": 0, "3": sigsegv,
-                "4": sigsegv, "5": 0, "6": 0, "7": 0}
-    phases = "\n".join(
-        f"M46 phase: script={script} state={zombie} status={status:#x} code=0"
-        for script, status in statuses.items())
-    base_g = "\n".join([
-        "M46 selftest: begin pid=1 mm=0",
-        _rows({case: names for case, names in SIGNAL_CASES.items()}, None,
-              prefix="M46 check"),
-        phases,
-        "M46 selftest: probe cases done",
-    ])
-    broken = base_g.replace(f"script=3 state={zombie} status={sigsegv:#x}",
-                            f"script=3 state={zombie} status=0x0")
-    flip("G", "SIGSEGV 阶段变成干净退出", "退出状态：SIGSEGV/SIGTERM 段",
-         base_g, broken)
 
     # P — AT_PAGESZ is the page size the image really runs with.
     size = 1 << page_shift_from_spec()

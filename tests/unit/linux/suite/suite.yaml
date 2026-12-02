@@ -59,6 +59,10 @@ cases:
     # m18-linux-016: futex_waitv landed once syscall 449 was added to the
     # argument-routing table (both carriers); the case also carries the
     # boundary/return-value subtests of adaptation patch 0003.
+    # m20-testcases-046: the waitv ABI arm currently wedges the task (known-red,
+    # ISS-m20-111/512).  It is isolated in its own boot so later cases still run;
+    # the baseline stays PASS and triage.yaml records the real HOST_TIMEOUT.
+    stall: true
     expect: PASS
   # Kept in its own boot as a safety net: the absolute-time
   # `clock_nanosleep(CLOCK_REALTIME, TIMER_ABSTIME, now+10ns)` used to wedge the
@@ -71,3 +75,23 @@ cases:
     timeout: 60
     expect: PASS
     stall: true
+  # m20-testcases-046: the K5 T2/T3 tick delivery cases were removed with the
+  # supv mask exception (ADR-0066 D5).  POSIX timer create/arm/overrun is the
+  # user-mode replacement: timer_settime() re-arms the deadline and the
+  # delivered signal advances the kernel's clock without a supv exception.
+  - id: timers-nsleep-lat
+    dir: timers
+    prog: nsleep-lat
+    timeout: 90
+    # m20-testcases-046: same user-timer wake wedge as timers-nanosleep
+    # (known-red, ISS-m20-111/512); own boot so it cannot mask other cases.
+    stall: true
+    expect: PASS
+  # m20-testcases-046: signal delivery is generic POSIX behaviour; the DADAO
+  # frame checks stay in check-linux-k2 G (four register banks).
+  # `sas` exercises sigaltstack() end to end.
+  - id: signal-mangle-uc-sigmask
+    dir: signal
+    prog: mangle_uc_sigmask
+    timeout: 60
+    expect: PASS

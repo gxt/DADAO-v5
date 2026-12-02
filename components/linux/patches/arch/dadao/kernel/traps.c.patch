@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/traps.c b/arch/dadao/kernel/traps.c
 new file mode 100644
-index 000000000..46b24f0f7
+index 000000000..9eeef1aee
 --- /dev/null
 +++ b/arch/dadao/kernel/traps.c
-@@ -0,0 +1,804 @@
+@@ -0,0 +1,812 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO traps — the supv synchronous-exception channel (K2).
@@ -664,8 +664,16 @@ index 000000000..46b24f0f7
 +				   dadao_ptw_name(ptw_pos) ?: "unknown");
 +	}
 +
-+	/* Name the machine's own id: the diagnostic must print what the hardware
-+	 * actually raised (`raw_cause`). */
++	/*
++	 * Everything left is fatal and is named through this one dadao_die(),
++	 * including RASOF/RASUF: an overflow and an underflow of the
++	 * return-address stack both leave the kernel call chain unrecoverable,
++	 * so they share the same path (no special-case for RASOF alone).
++	 * User context maps both to SIGSEGV/SEGV_MAPERR in
++	 * dadao_user_fault_signal() — RASOF reports ip as si_addr, RASUF NULL
++	 * because there is no address.  The diagnostic prints the machine's own
++	 * cause id (`raw_cause`).
++	 */
 +	dadao_die(regs, raw_cause, info);
 +}
 +
