@@ -11,6 +11,14 @@
 
 ## 用户裁定（2026-12-02）
 
+> 对“测试镜像局部打开 supv mask”的例外：**建议删除**（2026-12-02 22:2x，逐项讨论第一项时确认）。
+
+因此本件必须：
+- **删除 K4 S6** 及其 `smon_open = mask & ~(1<<15)`、恢复断言、`s6-ticks`/`s6-jiffies` 全部 test-only 代码；
+- **删除 `irqflags.h` 的 `CONFIG_DADAO_K2_IRQ_TEST || K2_TIME_STOP || K5_CLOCK_SELFTEST` 物理 mask 分支**，生产 `#else` 保持不变（smon 全 1）；
+- 依赖这些分支的 K2/K5 时钟/tick 用例按“删或迁 kselftest timers”处理，不得保留“只为让测试过”的语义例外。
+
+
 > K0–K6 的测试，不合适的就删；类似的测试，如果能用 kselftest 的就用起来。
 
 落点：先审计、后删/迁；**不许为了保留一个测试而给生产语义开 test-only 例外**（例如 supv 收 tick）；通用行为优先走 `tests/unit/linux/suite/`（kselftest 白名单），DADAO 专有语义（cfx/PTW/umon/smon/`switch_to last`/ra0）才保留最小自定义探针。
