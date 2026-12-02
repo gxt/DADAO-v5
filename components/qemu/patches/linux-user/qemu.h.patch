@@ -1,8 +1,19 @@
 diff --git a/linux-user/qemu.h b/linux-user/qemu.h
-index ef7aed2..3a1afbd 100644
+index ef7aed2..84d4bfc 100644
 --- a/linux-user/qemu.h
 +++ b/linux-user/qemu.h
-@@ -123,6 +123,20 @@ struct TaskState {
+@@ -35,6 +35,10 @@ struct image_info {
+         abi_ulong       brk;
+         abi_ulong       start_stack;
+         abi_ulong       stack_limit;
++#ifdef TARGET_STACK_TOP
++        /* Top of the initial stack VMA (sp_top, randomize_stack_top result). */
++        abi_ulong       stack_top;
++#endif
+         abi_ulong       vdso;
+         abi_ulong       entry;
+         abi_ulong       code_offset;
+@@ -123,6 +127,20 @@ struct TaskState {
      target_ulong orig_ax;
  #endif
      abi_ulong child_tidptr;

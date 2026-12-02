@@ -1,0 +1,129 @@
+diff --git a/linux-user/elfload.c b/linux-user/elfload.c
+index e7c56af..a5c4122 100644
+--- a/linux-user/elfload.c
++++ b/linux-user/elfload.c
+@@ -33,6 +33,10 @@
+ #include "target/arm/cpu-features.h"
+ #endif
+ 
++#ifdef TARGET_STACK_TOP
++#include <sys/syscall.h>       /* SYS_personality (ASLR-off detection) */
++#endif
++
+ #ifndef TARGET_ARCH_HAS_SIGTRAMP_PAGE
+ #define TARGET_ARCH_HAS_SIGTRAMP_PAGE 0
+ #endif
+@@ -392,6 +396,57 @@ static abi_ulong copy_elf_strings(int argc, char **argv, char *scratch,
+  */
+ #define STACK_LOWER_LIMIT (32 * TARGET_PAGE_SIZE)
+ 
++#ifdef TARGET_STACK_TOP
++/* <sys/personality.h> cannot be included here: this file already declares the
++ * same personality flag names for the guest ("from personality.h" above), so
++ * the host persona is queried with the raw syscall. */
++
++/*
++ * Initial stack top (spec/DADAO-21 §3.5, contract-abi.md §2.4):
++ * sp_top = randomize_stack_top(STACK_TOP), mirroring Linux mm/util.c.  With
++ * ASLR enabled (ADDR_NO_RANDOMIZE clear, the PF_RANDOMIZE equivalent) it
++ * moves down by up to TARGET_STACK_RND_MASK pages; with ASLR disabled
++ * (personality ADDR_NO_RANDOMIZE, e.g. `setarch -R`) it is exactly
++ * TARGET_STACK_TOP = TASK_SIZE.  MemRAS follows sp_top.
++ */
++static abi_ulong dadao_initial_stack_top(abi_ulong need)
++{
++    abi_ulong top = TARGET_PAGE_ALIGN(TARGET_STACK_TOP);
++    long persona;
++
++    /*
++     * linux-user can cap the guest VA with -R (QEMU_RESERVED_VA); the ABI
++     * top then has to be the cap, or the whole initial context would fall
++     * outside the address space qemu accepts.  Without -R guest_addr_max is
++     * all-ones ("full guest space"), which must not be treated as a cap.
++     */
++    if (guest_addr_max != (abi_ulong)-1) {
++        abi_ulong va_top = (abi_ulong)guest_addr_max + 1;
++
++        if (va_top < top) {
++            top = QEMU_ALIGN_DOWN(va_top, TARGET_PAGE_SIZE);
++        }
++    }
++
++    persona = syscall(SYS_personality, 0xffffffffUL);
++
++    if (persona != -1 && !(persona & ADDR_NO_RANDOMIZE) && top > need) {
++        uint64_t rnd;
++        abi_ulong max_pages = (top - need) >> TARGET_PAGE_BITS;
++
++        /*
++         * The random range must leave `need` bytes below sp_top, otherwise
++         * the stack VMA would fall out of the guest VA (e.g. -R 4G is
++         * smaller than the full 16 GiB randomization window).
++         */
++        qemu_guest_getrandom_nofail(&rnd, sizeof(rnd));
++        top -= ((rnd & TARGET_STACK_RND_MASK) % (max_pages + 1))
++               << TARGET_PAGE_BITS;
++    }
++    return top;
++}
++#endif
++
+ static abi_ulong setup_arg_pages(struct linux_binprm *bprm,
+                                  struct image_info *info)
+ {
+@@ -402,6 +457,10 @@ static abi_ulong setup_arg_pages(struct linux_binprm *bprm,
+     if (size < STACK_LOWER_LIMIT) {
+         size = STACK_LOWER_LIMIT;
+     }
++#ifdef TARGET_STACK_TOP
++    /* The fixed-address placement below needs page-aligned arithmetic. */
++    size = TARGET_PAGE_ALIGN(size);
++#endif
+ 
+     if (STACK_GROWS_DOWN) {
+         guard = TARGET_PAGE_SIZE;
+@@ -417,8 +476,32 @@ static abi_ulong setup_arg_pages(struct linux_binprm *bprm,
+     if (info->exec_stack) {
+         prot |= PROT_EXEC;
+     }
++#ifdef TARGET_STACK_TOP
++    /*
++     * DADAO (spec/DADAO-21 §3.5, contract-abi.md §2.4): the initial stack
++     * data must stay below the top TARGET_MEMRAS_SIZE bytes, which are
++     * reserved for the MemRAS spill area at [sp_top-64K, sp_top), so pin the
++     * whole initial stack VMA to sp_top.  The top TARGET_MEMRAS_SIZE bytes
++     * belong to this VMA (they must be mapped and writable) but never hold
++     * stack data: the data top is sp_top - TARGET_MEMRAS_SIZE.  MAP_FIXED is
++     * safe here -- this is the loader's own process-start mapping.
++     */
++    abi_ulong need = (abi_ulong)size + guard + TARGET_MEMRAS_SIZE;
++    abi_ulong sp_top = dadao_initial_stack_top(need);
++
++    info->stack_top = sp_top;
++    if (need > sp_top) {
++        fprintf(stderr, "qemu: guest stack size %" PRIu64
++                " does not fit below sp_top\n", (uint64_t)size);
++        exit(-1);
++    }
++    error = target_mmap(sp_top - size - guard - TARGET_MEMRAS_SIZE,
++                        size + guard + TARGET_MEMRAS_SIZE, prot,
++                        MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
++#else
+     error = target_mmap(0, size + guard, prot,
+                         MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++#endif
+     if (error == -1) {
+         perror("mmap stack");
+         exit(-1);
+@@ -428,7 +511,11 @@ static abi_ulong setup_arg_pages(struct linux_binprm *bprm,
+     if (STACK_GROWS_DOWN) {
+         target_mprotect(error, guard, PROT_NONE);
+         info->stack_limit = error + guard;
++#ifdef TARGET_STACK_TOP
++        return sp_top - TARGET_MEMRAS_SIZE - sizeof(void *);
++#else
+         return info->stack_limit + size - sizeof(void *);
++#endif
+     } else {
+         info->stack_limit = error + size;
+         return error;

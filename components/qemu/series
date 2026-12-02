@@ -29,6 +29,7 @@ linux-user/dadao/target_signal.h.patch
 linux-user/dadao/target_structs.h.patch
 linux-user/dadao/target_syscall.h.patch
 linux-user/dadao/termbits.h.patch
+linux-user/elfload.c.patch
 linux-user/meson.build.patch
 linux-user/mmap.c.patch
 linux-user/qemu.h.patch

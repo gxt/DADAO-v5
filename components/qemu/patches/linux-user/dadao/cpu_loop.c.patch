@@ -1,9 +1,9 @@
 diff --git a/linux-user/dadao/cpu_loop.c b/linux-user/dadao/cpu_loop.c
 new file mode 100644
-index 0000000..ccb388b
+index 0000000..86d6034
 --- /dev/null
 +++ b/linux-user/dadao/cpu_loop.c
-@@ -0,0 +1,528 @@
+@@ -0,0 +1,547 @@
 +/*
 + * QEMU user-mode CPU loop for DADAO (P3, ADR-0025 D2/D6).
 + *
@@ -39,12 +39,6 @@ index 0000000..ccb388b
 +#include "accel/tcg/cpu-ldst.h"
 +
 +QEMU_BUILD_BUG_ON(AUDIT_ARCH_DADAO != (0x0DA0u | 0x80000000u));
-+
-+/* MemRAS spill area reserved for the initial thread (see init_main_thread).
-+ * 1 MiB / 8 B = 131072 spilled entries, far beyond any call depth reached by
-+ * the user-mode test corpus; MRPTR only descends, so the area is fully
-+ * available. */
-+#define DADAO_MEMRAS_SIZE (1024 * 1024)
 +
 +/* Bit i set <=> positional syscall argument i lives in the RB (address)
 + * bank; the banks are counted independently, so the n-th address
@@ -497,34 +491,59 @@ index 0000000..ccb388b
 +     */
 +    env->pc = info->entry;
 +    env->rb[0] = info->entry;
++    /*
++     * SP points at argc, and the initial stack data (argc/argv/envp/auxv and
++     * the strings) stays below the MemRAS window because setup_arg_pages()
++     * pinned the whole initial stack VMA to TARGET_STACK_TOP and returned its
++     * data top as TARGET_STACK_TOP - TARGET_MEMRAS_SIZE
++     * (spec/DADAO-21 §3.5, contract-abi.md §2.4).
++     */
 +    env->rb[1] = info->start_stack;
 +
 +    /*
-+     * Enable the MemRAS spill area (contract-isa.md §5.4-§5.6, contract-abi.md
-+     * §2.2): ra0[47:0] is MRPTR, the next free MemRAS slot; 0 keeps RegRAS
-+     * only.  RegRAS holds 63 entries, so without an MRPTR any call chain
-+     * deeper than 63 takes RASOF.  Nothing else initialises MRPTR on the
-+     * linux-user path -- a real Linux port would do it per thread in the
-+     * kernel -- so reserve a private guest mapping and point MRPTR at its top
-+     * (spill writes descend from MRPTR, pops ascend).  The slot at MRPTR is
-+     * pre-set to the "invalid entry" sentinel (hash == 0) so that a pop with
-+     * RACNT == 0 still reports RASUF instead of reading past the mapping
-+     * (contract-isa.md §5.6 D4b).
++     * Initial user context (spec/DADAO-21 §3.5, contract-abi.md §2.4): the
++     * top TARGET_MEMRAS_SIZE bytes below the initial stack top are the MemRAS
++     * spill area, so ra0 = {RACNT = 0, MRPTR = sp_top - 8}; sp_top is
++     * randomize_stack_top() and moves with stack ASLR, MemRAS follows it.
++     * Spill writes descend from MRPTR - 8, so the top slot is pre-set to the
++     * "invalid entry" sentinel (high 16 bits = 0) that makes a RACNT == 0 pop
++     * report RASUF instead of reading past the region (contract-isa.md §8.6
++     * D4b).
 +     */
 +    {
-+        abi_ulong memras = target_mmap(0, DADAO_MEMRAS_SIZE,
-+                                       PROT_READ | PROT_WRITE,
-+                                       MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++        abi_ulong sp_top = info->stack_top;
++        abi_ulong memras_lo;
++        abi_ulong mrptr;
 +
-+        if (memras != (abi_ulong)-1) {
-+            abi_ulong mrptr = (memras + DADAO_MEMRAS_SIZE - 8)
-+                              & 0x0000FFFFFFFFFFFFULL;
-+
-+            /* Big-endian zero: the MemRAS entry encoding keeps the count in
-+             * the high 16 bits, so 0 means "invalid entry" (RASUF). */
-+            cpu_stq_be_data(env, mrptr, 0);
-+            env->ra[0] = (env->ra[0] & 0x003F000000000000ULL) | mrptr;
++        if (sp_top == 0) {
++            fprintf(stderr, "qemu: no initial stack top for the MemRAS layout\n");
++            exit(EXIT_FAILURE);
 +        }
++        memras_lo = sp_top - TARGET_MEMRAS_SIZE;
++        mrptr = (sp_top - 8) & 0x0000FFFFFFFFFFFFULL;
++
++        /*
++         * The window is normally covered by the initial stack VMA (it is the
++         * top TARGET_MEMRAS_SIZE bytes of that mapping); map it explicitly if
++         * some other loader path ever hands us a stack that stops short, so
++         * the sentinel/spills never land in an unmapped page.
++         */
++        if (!page_check_range(memras_lo, sp_top - 1, PAGE_WRITE)) {
++            abi_ulong r = target_mmap(memras_lo, TARGET_MEMRAS_SIZE,
++                                      PROT_READ | PROT_WRITE,
++                                      MAP_FIXED | MAP_PRIVATE | MAP_ANONYMOUS,
++                                      -1, 0);
++
++            if (r == (abi_ulong)-1) {
++                perror("mmap MemRAS");
++                exit(EXIT_FAILURE);
++            }
++        }
++
++        /* Big-endian zero: the MemRAS entry encoding keeps the recursive
++         * count in the high 16 bits, so 0 means "invalid entry" (RASUF). */
++        cpu_stq_be_data(env, mrptr, 0);
++        env->ra[0] = (env->ra[0] & 0x003F000000000000ULL) | mrptr;
 +    }
 +
 +    /* User mode, umon segment: the run mode is part of the SEE model, and the
