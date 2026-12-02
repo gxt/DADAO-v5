@@ -23,11 +23,13 @@
 - **正常返回用户用 `escape cfx_umon`**（`cg5 rc0=user`、`rc1=cfx_umon`、`rc2=mask`、`rc3=ip`）；`escape` 恢复目标模式 mask，不存在“用户态无法开中断”。
 - **`trap cfx_umon` 不作为降权返回手段**；它只用于“从更高权限进入 umon”的入口。
 
-### D2 `cfx_smon` 只处理 S-mode 异常
+### D2 `cfx_smon` 只处理 S-mode 异常；supv 下的嵌套分流
 
-- 内核在 supv 执行时发生的 S-mode 异常（内核 fault）进入 `cfx_smon`；处理完 `escape cfx_smon` 回到 umon（supv）。
+- 内核在 supv 执行时发生的 **S-mode 异常（页故障等内核 fault）进入 `cfx_smon`**；处理完 `escape cfx_smon` 回到进入前的 cfx（通常是 umon，也可能是 hart 的 supv continuation）。
+- **supv 下的异步中断仍进入 `cfx_hart`**（与当前 cfx 无关），按 D4 的上下半部处理。
 - 用户异常**不再**经 `trap cfx_smon, FROM_USER` 下沉；用户异常全部在 umon 里处理。
 - smon 不承担日常 syscall/用户缺页等主体功能；其代码保持最小。
+- **smon 不开启异步中断**：`cfx_smon cg15 rc2` 保持全 1（不打开任何源），避免在 smon 内引入异步嵌套；supv 期间的异步保持 pending，回到用户后由 umon 的 user mask 放行。
 
 ### D3 入口保存、出口恢复
 
@@ -38,19 +40,21 @@
 ### D4 异步中断的上下半部
 
 - **上半部在 `cfx_hart`**：冻结捕获、保存必要现场、决定是否需要下半部/调度；不做长工作、不睡眠。
-- **不需要下半部/不切换进程**：直接 `escape cfx_hart` 回到被中断点（`cg5 rc3` 已提交指令之后）。
+- **`cfx_hart` 的出口恒为 `escape cfx_hart`**，只调整 `cg5` 的目标/IP；不得用其它方式离开 hart。
+- **不需要下半部/不切换进程**：`escape cfx_hart` 直接回到被中断点（`cg5 rc3` 已提交指令之后）。
 - **需要下半部/要切换进程**：
-  1. 改写 `cfx_hart cg5`：目标 `cfx_umon`、模式 supv、`ip`=umon continuation、`mask`=目标 supv 模式需要的 mask；
-  2. `escape cfx_hart` 到 umon；
+  1. 保存 hart 现场；改写 `cfx_hart cg5`：目标 `cfx_umon`、模式 supv、`ip`=umon continuation、`mask`=目标 supv 模式需要的 mask（smon 行保持全 1）；
+  2. `escape cfx_hart` 到 umon（仍是 hart 的 escape）；
   3. 在 umon 里跑下半部（softirq/tasklet/workqueue 等）与调度；
   4. 最后 `escape cfx_umon` 回到用户任务。
-- 下半部不得留在 hart 里执行。
+- 下半部不得留在 hart 里执行；上下半部之间必须保存/恢复上下文。
 
 ### D5 mask 语义
 
 - 硬件进入按 ADR-0065 把“进入后模式 monitor”的 `cg15 rc2` 置全 1；**`escape` 用 `cg5 rc2` 恢复目标模式 mask**。
 - 用户返回只走 `escape cfx_umon`，mask 自动恢复；不需要 `trap` 进用户。
 - 软件在保存现场后、确认可抢占时再按策略打开源；`cg4 rc2`/`cg5 rc2` 提供进入前快照。
+- **smon 的 `cg15 rc2` 保持全 1**：supv 期间不接收异步；异步只在用户模式由 umon 的 user mask 放行，回用户时由 `escape cfx_umon` 恢复。
 
 ### D6 其他 cfx 入口须用户同意
 

@@ -31,20 +31,24 @@
 ### B. 入口/出口模型
 
 - 用户 `trap cfx_umon` 进入后，**syscall、用户缺页/非法指令等都在 umon 处理**；删除 `trap cfx_smon, FROM_USER` 的用户异常下沉。
-- `cfx_smon` 只保留 S-mode 异常（内核 fault）；`escape cfx_smon` 回 umon（supv）。
+- `cfx_smon` 只保留 S-mode 异常（内核 fault）；`escape cfx_smon` 回进入前的 cfx（通常 umon，也可能是 hart 的 supv continuation）。
+- **supv 下的异步仍进 `cfx_hart`**（与当前 cfx 无关）；S-mode 页故障进 `cfx_smon`（嵌套）。
+- **smon 不开启异步**：`cfx_smon cg15 rc2` 保持全 1；supv 期间异步 pending，回到用户后由 umon 的 user mask 放行。
 - 正常用户返回改 **`escape cfx_umon`**（cg5 rc0=user、rc1=umon、rc2=user mask、rc3=ip）；**删除 `dadao_enter_user()` 的 `trap cfx_umon` 返回路径**（首次进入用户也由 umon 上下文 escape；若确有首次 trap，需写「待裁定」）。
 - 每次用户→umon/hart 入口保存任务帧；出口恢复；不依赖共享 `cg5` 单帧、不用静态 `dadao_user_frame`。
 
 ### C. 异步上下半部
 
 - 上半部（hart）：冻结捕获、保存现场、决定是否需要下半部/调度；不做长工作、不睡眠。
-- 不需要：直接 `escape cfx_hart` 回被中断点。
+- **hart 的出口恒为 `escape cfx_hart`**，只调 `cg5` 目标/IP；不得用其它方式离开 hart。
+- 不需要：`escape cfx_hart` 直接回被中断点。
 - 需要：
   1. 改写 `cfx_hart cg5` 为 `cfx_umon`/supv/continuation/目标 mask；
   2. `escape cfx_hart` 进 umon；
   3. 在 umon 跑下半部（softirq/tasklet/workqueue）与调度；
   4. `escape cfx_umon` 回用户。
-- 不再走“supv continuation + `dadao_enter_user`”。
+- 不再走“supv continuation + `dadao_enter_user`”；hart 的 escape 目标可以是 umon continuation，但仍是 `escape cfx_hart`。
+- 上下半部之间保存/恢复上下文；smon 内不跑下半部、不开启异步。
 
 ### D. 保留项
 
@@ -55,7 +59,7 @@
 
 1. **功能**：mandel-2 **5/5**；drop3 **≥20 轮**（`rc=0`，0 die、0 `rc=139`）；Fhourstones ≥2；lemon 如实记 111；`check-linux-k0/k2/k5/k6` rc=0。
 2. **用户返回**：确认所有返回路径都是 `escape cfx_umon`；`grep` 无 `trap cfx_umon` 作为用户返回；`escape` 后 `cg5 rc2` 恢复 umon mask。
-3. **异步**：不切换场景直接 `escape cfx_hart`；切换场景 hart→umon→schedule→escape umon；各用至少一个用例/探针。
+3. **异步**：不切换场景直接 `escape cfx_hart`；切换场景 hart→umon→schedule→escape umon；各用至少一个用例/探针。另验证 **supv 下 S-mode fault 嵌套进 smon**、以及 **smon 的 `cg15 rc2` 始终全 1（异步 pending 不投递）**。
 4. **迁移自检**：寄存器布局探针；`siaddr`、信号 frame；`check-modules`（本轮）rc=0。
 5. **注入**：把用户返回改回 `trap cfx_umon` 或把下半部留在 hart ⇒ 红；`cp`+md5 还原 ⇒ 绿。
 6. 不改 spec/契约/引擎/RTL/`tests/arch` 期望；若需进入其他 cfx，先停下写「待裁定」。
