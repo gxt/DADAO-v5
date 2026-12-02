@@ -1,0 +1,19 @@
+diff --git a/src/sim/Process.py b/src/sim/Process.py
+index d27a009..a2b25cf 100644
+--- a/src/sim/Process.py
++++ b/src/sim/Process.py
+@@ -52,6 +52,14 @@ class Process(SimObject):
+     )
+     kvmInSE = Param.Bool("false", "initialize the process for KvmCPU in SE")
+     maxStackSize = Param.MemorySize("64MiB", "maximum size of the stack")
++    stackRandomize = Param.Bool(
++        False,
++        "DADAO SE: randomize the initial stack top (sp_top); the top 64 KiB "
++        "below it is the MemRAS window and moves with it. Off by default.",
++    )
++    stackRandomSeed = Param.UInt64(
++        0, "DADAO SE: deterministic seed for stack-top randomization"
++    )
+     zeroPages = Param.Bool(
+         True,
+         "ensure all allocated pages are zero-filled. glibc malloc generally "

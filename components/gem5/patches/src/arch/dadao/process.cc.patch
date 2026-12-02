@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/process.cc b/src/arch/dadao/process.cc
 new file mode 100644
-index 0000000..51ad90a
+index 0000000..e9623ea
 --- /dev/null
 +++ b/src/arch/dadao/process.cc
-@@ -0,0 +1,784 @@
+@@ -0,0 +1,826 @@
 +// DADAO syscall-emulation process -- implementation.
 +#include "arch/dadao/process.hh"
 +
@@ -35,12 +35,38 @@ index 0000000..51ad90a
 +// SE address-space convention (48-bit guest VA, ADR-0048 D1).  Not a spec
 +// assertion and not shared with the FS memory window.  The mmap window top is
 +// shared with the syscall layer (DadaoISA::MmapWindowEnd).
-+constexpr Addr StackBase = 0x0000FFFFFFFF0000ULL;
++constexpr Addr TaskSize = 0x0001000000000000ULL;
 +
-+// MemRAS backing store: 1 MiB of guest-readable/writable pages.  Placed above
-+// the mmap region and well below the stack so it cannot collide with either.
-+constexpr Addr MemRasBase = 0x0000500000000000ULL;
-+constexpr Addr MemRasSize = 1ULL << 20;
++// Vast user ABI (DADAO-21 §3.5, contract-abi §2.4): the top 64 KiB of the
++// user address space is the MemRAS window; all initial stack data sits below
++// it and SP points at argc there.
++constexpr Addr UserMemRasSize = 0x10000ULL;
++constexpr Addr MemRasBase = TaskSize - UserMemRasSize;
++constexpr Addr StackBase = MemRasBase;
++
++// ra0[59:54] is RACNT; the remaining high bits are SBZ.
++constexpr uint64_t RaCntMask = 0x003F000000000000ULL;
++
++// Stack randomization range (DADAO-21 §3.5: sp_top is the loader's stack top,
++// normally randomize_stack_top()'s result; ASLR off means sp_top = TASK_SIZE).
++// 22 bits of entropy, aligned to the 64 KiB DADAO page, mirroring Linux: the
++// MemRAS window and the stack data move together with sp_top.
++constexpr Addr StackRandomRange = 1ULL << 22;
++constexpr Addr StackRandomAlign = 0xFFFF;  // DADAO page is 64 KiB
++
++Addr
++randomizedStackTop(uint64_t seed, int pid)
++{
++    // splitmix64 finaliser: deterministic per (seed, pid), so a test can
++    // reproduce a run while two seeds still land on different sp_top values.
++    uint64_t x = seed + 0x9E3779B97F4A7C15ULL * uint64_t(pid + 1);
++    x ^= x >> 30;
++    x *= 0xBF58476D1CE4E5B9ULL;
++    x ^= x >> 27;
++    x *= 0x94D049BB133111EBULL;
++    x ^= x >> 31;
++    return TaskSize - ((x & (StackRandomRange - 1)) & ~StackRandomAlign);
++}
 +
 +// FCSR reset value (rf0): read-only quiet-NaN payload plus reset rounding mode
 +// (ADR-0004 D2.1, contract-isa §1.3.3).
@@ -84,6 +110,9 @@ index 0000000..51ad90a
 +{
 +    fatal_if(params.useArchPT,
 +             "DADAO SE: architecture page tables are not supported");
++
++    stackRandomize = params.stackRandomize;
++    stackRandomSeed = params.stackRandomSeed;
 +
 +    // Tids are allocated after the pid so a thread's tid never collides with
 +    // the main thread's (Linux allocates both from one space).
@@ -316,15 +345,16 @@ index 0000000..51ad90a
 +    mainThread.cid = contextIds[0];
 +    mainThread.live = true;
 +
-+    // MemRAS: contract-isa §1.3.4 requires a user process to start with the
-+    // MemRAS allocated and ra0 set.  One MiB, zero-filled, with the top
-+    // entry (MRPTR) pre-set to the invalid entry 0.  The VMA must exist
-+    // before the physical pages are allocated.
-+    memState->mapRegion(MemRasBase, MemRasSize, "memras");
-+    setProtection(MemRasBase, MemRasBase + MemRasSize, ProtRead | ProtWrite);
-+    allocateMem(MemRasBase, MemRasSize);
-+    initVirtMem->memsetBlob(MemRasBase, 0, MemRasSize);
-+    const Addr mrptr = MemRasBase + MemRasSize - 8;
++    // MemRAS (DADAO-21 §3.5): the 64 KiB below the initial stack top
++    // (sp_top - 8 is the MRPTR slot).  It moves with the randomized sp_top
++    // and needs its own VMA and zero-filled pages: a `ret` with RACNT == 0
++    // reads the top slot before any guest store could fault a page in.  The
++    // top slot starts as the invalid entry 0, so that ret takes RASUF.
++    memState->mapRegion(memRasBase, UserMemRasSize, "memras");
++    setProtection(memRasBase, stackTop, ProtRead | ProtWrite);
++    allocateMem(memRasBase, UserMemRasSize);
++    initVirtMem->memsetBlob(memRasBase, 0, UserMemRasSize);
++    const Addr mrptr = stackTop - 8;
 +    const uint64_t invalidEntry = 0;
 +    initVirtMem->writeBlob(mrptr, &invalidEntry, sizeof(invalidEntry));
 +
@@ -346,8 +376,10 @@ index 0000000..51ad90a
 +        tc->pcState(getStartPC());
 +        // SP is rb1; rd0/rb0 keep their read-only semantics.
 +        tc->setReg(RegId(intRegClass, int_reg::RbBase + 1), initialSp);
-+        // ra0 = RACNT(0) | MRPTR; [63:54] SBZ.
-+        tc->setReg(RegId(intRegClass, int_reg::RaBase), mrptr);
++        // ra0 = RACNT(0) | MRPTR; keep any RACNT bits and zero [63:54].
++        const RegId ra0Id(intRegClass, int_reg::RaBase);
++        const uint64_t ra0 = (tc->getReg(ra0Id) & RaCntMask) | mrptr;
++        tc->setReg(ra0Id, ra0);
 +        // FCSR reset value; rf1-rf63 stay zero (register file reset).
 +        tc->setReg(RegId(floatRegClass, 0), FcsrReset);
 +    }
@@ -366,7 +398,15 @@ index 0000000..51ad90a
 +    // Layout from the stack base downwards: 16-byte AT_RANDOM block, then the
 +    // argument/environment strings, then the vector.  The vector is the lowest
 +    // part, so the initial SP points at argc (standard Linux initial stack).
-+    const Addr stack_base = memState->getStackBase();
++    // The top of the stack data is sp_top - 64 KiB; the MemRAS window occupies
++    // [sp_top - 64 KiB, sp_top) and moves with the randomized sp_top.
++    stackTop = stackRandomize
++                   ? randomizedStackTop(stackRandomSeed, pid())
++                   : TaskSize;
++    memRasBase = stackTop - UserMemRasSize;
++    memState->setStackBase(memRasBase);
++    memState->setNextThreadStackBase(memRasBase - memState->getMaxStackSize());
++    const Addr stack_base = memRasBase;
 +    const Addr randomAddr = stack_base - RandomBytes;
 +
 +    Addr str = randomAddr;
@@ -420,8 +460,8 @@ index 0000000..51ad90a
 +    const Addr sp = (str - vectorBytes) & (-2 * addrSize);
 +
 +    memState->setStackSize(stack_base - sp);
-+    memState->mapRegion(roundDown(sp, pageSize),
-+                        roundUp(memState->getStackSize(), pageSize), "stack");
++    const Addr stackLo = roundDown(sp, pageSize);
++    memState->mapRegion(stackLo, stack_base - stackLo, "stack");
 +    // The whole RLIMIT_STACK reservation is the guest-visible stack region
 +    // (Linux and QEMU report it that way; the unused part is faulted in
 +    // lazily by MemState::fixupFault).  Readable/writable, not executable.
@@ -458,6 +498,8 @@ index 0000000..51ad90a
 +    fatal_if(cursor > str,
 +             "DADAO SE: argv/envp/auxv vector overran the string area");
 +
++    // DADAO-21 §3.5: the initial stack data stays below the MemRAS window and
++    // SP points at argc; initState() fills the top 64 KiB with MemRAS.
 +    initialSp = sp;
 +    memState->setStackMin(roundDown(sp, pageSize));
 +}

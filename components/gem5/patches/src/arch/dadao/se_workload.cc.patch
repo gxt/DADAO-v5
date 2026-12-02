@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..9923bed
+index 0000000..93cde52
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,6457 @@
+@@ -0,0 +1,6461 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -5322,6 +5322,8 @@ index 0000000..9923bed
 +    pp->egid = process->egid();
 +    pp->release = process->release;
 +    pp->maxStackSize = process->memState->getMaxStackSize();
++    pp->stackRandomize = process->stackRandomizeEnabled();
++    pp->stackRandomSeed = process->stackRandomSeedValue();
 +    // SimObject parameters are not inherited by a C++-constructed child: a
 +    // default-constructed ProcessParams leaves every bool false, so a fork(2)
 +    // child (and the image execve(2) builds) used to run with zeroPages ==
@@ -5551,6 +5553,8 @@ index 0000000..9923bed
 +    pp->egid = process->egid();
 +    pp->release = process->release;
 +    pp->maxStackSize = process->memState->getMaxStackSize();
++    pp->stackRandomize = process->stackRandomizeEnabled();
++    pp->stackRandomSeed = process->stackRandomSeedValue();
 +    // SimObject parameters are not inherited by a C++-constructed child: a
 +    // default-constructed ProcessParams leaves every bool false, so a fork(2)
 +    // child (and the image execve(2) builds) used to run with zeroPages ==

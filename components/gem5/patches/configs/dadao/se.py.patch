@@ -1,9 +1,9 @@
 diff --git a/configs/dadao/se.py b/configs/dadao/se.py
 new file mode 100644
-index 0000000..65f11fc
+index 0000000..5e80138
 --- /dev/null
 +++ b/configs/dadao/se.py
-@@ -0,0 +1,372 @@
+@@ -0,0 +1,381 @@
 +#!/usr/bin/env python3
 +# DADAO syscall-emulation configuration.
 +#
@@ -134,6 +134,13 @@ index 0000000..65f11fc
 +                        help="size of the single physical memory range")
 +    parser.add_argument("--max-stack", default="8MiB",
 +                        help="maximum stack size handed to the process")
++    parser.add_argument("--stack-randomize", choices=("off", "on"),
++                        default="off",
++                        help="[DADAO] randomize the initial stack top (sp_top); "
++                             "the MemRAS window moves with it")
++    parser.add_argument("--stack-random-seed", type=lambda v: int(v, 0),
++                        default=0,
++                        help="[DADAO] deterministic seed for stack randomization")
 +    parser.add_argument("--guest-stdin", default="/dev/stdin",
 +                        help="host file backing guest fd 0")
 +    parser.add_argument("--guest-stdout", default="/dev/stdout",
@@ -316,6 +323,8 @@ index 0000000..65f11fc
 +    process.errout = args.guest_stderr
 +    process.cwd = args.cwd if args.cwd is not None else os.getcwd()
 +    process.maxStackSize = args.max_stack
++    process.stackRandomize = args.stack_randomize == "on"
++    process.stackRandomSeed = args.stack_random_seed
 +
 +    # Guest-root path redirection: every guest open() under APP is served from
 +    # HOST (the same mapping qemu-dadao gets from -L).
