@@ -1,6 +1,6 @@
 # DADAO Application Execution Environment
 
-> **版本：0.9.4-rc**（与 ABI 版本号一致，同步更新）
+> **版本：0.9.4**（与 ABI 版本号一致，同步更新）
 
 应用程序运行环境：Application Execution Environment
 
@@ -97,7 +97,7 @@ Dadao中的octa是64位，即8字节，而gas中的.octa定义的数据是16字�
 
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期；`-rc` 段只在确有未发布改动时新开。
 
-### 0.9.4-rc（未发布）
+### 0.9.4（2026-12-02）
 
 - §3 地址空间布局按单 PTBR + 16 位 ASID 收口：删除「32 个 PTBR / 按 PTBR 划分 TLB 集合」表述，进程切换示例改用 `cfx_ptw_tlb_asid` 与 `cfx_ptw_tlb_control`（`op`/地址范围/`ASID_ANY`）；全局页（PTE `G = 1`）跨 ASID 保留。
 
