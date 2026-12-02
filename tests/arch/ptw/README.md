@@ -84,8 +84,8 @@ RAM 的 `.ptstub` 段（`0x2e00_0000`），经 `L1[0x1001]` 的 512 MiB 超页�
 **取指**执行（`VA[47:42] = 0`、`ptw_enable = 1`）。guest 断言：`ptw_enable = 1`、
 `cause_id = ILLI`、`cause_info` = 该 `trap` 编码（非 0、非访存地址）、`cause_ip` =
 窗口内指令地址；**对比面**在同一次运行里对同一站点做 reserved cfx 的普通 `ld` ⇒
-`CFXMEM` + `cause_info` = 访存地址（`§5.2` + `ADR-0004 D5.6`），把「指令编码 vs
-访存地址」两种 info 语义区分开。**QEMU/gem5 的 015 用同一组触发方式**（`m20-spec-005`：
+`CFXMEM` + `cause_info` = 访存地址、`cause_ip` = 该 `ld` 的指令地址（不是 EA；
+`ISS-544`），把「指令编码 vs 访存地址」两种 info 语义区分开。**QEMU/gem5 的 015 用同一组触发方式**（`m20-spec-005`：
 `ptw_carrier_tlb.py` 的 stub 首指令 = reserved cfxha 的 `trap`；同一窗口页内
 reserved cfx 的普通 `ld` 为 `CFXMEM` 对比面）——不再用「store 到 BootROM ⇒ `ILLI`」
 载体：BootROM 属 `cfx_power` 核内地址空间，只读区 store 按 `spec/DADAO-12 §5`
@@ -161,8 +161,8 @@ cause ip / prev intr mask / cause id / cause info）与 `cg5 rc0`–`rc3`（出�
 以及 `cg7` 的 `excp_sync_num`/`trap_num`/`escape_num` 增量；嵌套用例按
 `§5`「异常嵌套由软件解决」先快照外层现场、LIFO 恢复后逐层 `escape`。判据来自
 `spec/DADAO-12 §5.2/§5.3`（不从平台输出反推）。两例只跑 hmon（帧在 cfx_hmon；
-S/U 的同一语义在 cfx_smon/cfx_umon，另立用例）。**不用 `CFXMEM` 断言
-`cause_ip`**：该值三平台不一致（`ISS-544`，待 spec 裁定）；用例改用 `MALIGN`。
+S/U 的同一语义在 cfx_smon/cfx_umon，另立用例）。022 的两次进入用 `MALIGN` +
+`ILLI`；`CFXMEM` 的 `cause_ip` 由 015(b) 的对比面单独断言（`ISS-544`）。
 
 ## H/S/U（J 不测；`m16-testcases-019`）
 

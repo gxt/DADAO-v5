@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..bff39f7
+index 0000000..4d73926
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3159 @@
+@@ -0,0 +1,3165 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -72,7 +72,9 @@ index 0000000..bff39f7
 +// `ptw_enable = 1` it enters the walker, whose faults raise `PTWFAULT`
 +// (`1<<15`) with the 16-bit detail in `cfx_ptw cg8 rc4` (`m16-chipyard-007`
 +// walk, `008` TLB; `DADAO-12` §4.5).
-+// `enterMemFault` is the single place that raises a non-PTW access fault.
++// `enterMemFault` is the single place that raises a non-PTW access fault; it
++// records the faulting instruction address in `excp_cause_ip` and the rejected
++// address in `excp_cause_info` (`DADAO-12` §4/§5.2, `ISS-544`).
 +//
 +// m12-chipyard-009 completes control flow and the return address stack
 +// (spec/SimRISC-06, spec/SimRISC-00 §2.4):
@@ -1985,8 +1987,12 @@ index 0000000..bff39f7
 +    * core-internal window, `ptw_enable = 0`, or a translated address this
 +    * machine does not back.  Every one of them is a non-PTW access fault, i.e.
 +    * plain `CFXMEM` (`ADR-0062` D3).
++    *
++    * `excp_cause_ip` is the **faulting instruction address** (`ip`), never the
++    * rejected address (`DADAO-12` §4/§5.2; `ISS-544`); the accessed address
++    * travels only in `cause_info` (`ADR-0062` D4).
 +    */
-+  def enterMemFault(addr: UInt): Unit = enterHmonMem(addr, addr)
++  def enterMemFault(addr: UInt): Unit = enterHmonMem(ip, addr)
 +
 +  /** Retire the instruction currently being committed: publish the next IP,
 +    * count the retirement and continue the fetch stream (or raise the IALIGN

@@ -1954,8 +1954,7 @@ def _c022(no, cid):
     _frame_baseline(c)
     set_handler(c, _frame_handler_consecutive())
     # 第一次进入：8 字节读的地址未自然对齐 ⇒ MALIGN（`SimRISC-01 §1`）。
-    # 不用 CFXMEM：其 `excp_cause_ip` 在三平台不一致（`ISS-544`，待 spec 裁定），
-    # 本用例只断言三方一致的部分。
+    # 第一次用 MALIGN（015(b) 的 CFXMEM 对比面已单独断言 `cause_ip`）。
     c.s.e(*load_rb(2, FRAME_REC))
     ip1 = BODY_BASE + 4 * len(c.s.w)          # 触发指令（`ld.o`）自身的地址
     c.s.e(P.ld_o(5, 2, 1))

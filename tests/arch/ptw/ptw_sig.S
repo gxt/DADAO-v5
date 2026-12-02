@@ -593,6 +593,9 @@ c15_mem_ok:
 	__VERIFY_RD	5, rd5, CAUSE_CFXMEM
 	READ_INFO	rd6
 	__VERIFY_RD	6, rd6, RESERVED_CFX
+	@@ `cause_ip` = 触发指令（stub 里的 `ld.o`）地址，不是 EA（`ISS-544`）
+	READ_IP		rd6
+	__VERIFY_RD	7, rd6, STUB_VA + STUB_LD_OFF
 	__EXIT	0
 
 .elseif PTW_CASE == 16
@@ -715,8 +718,8 @@ c21_ok:
 	set.rb	rb8, frame_hnd22
 	rb2rd	rd21, rb8, 1
 	cfx2rc	cfx_hmon, cg3, rc15, rd21	@@ hypv 向量 = 本 case 的处理程序
-	@@ 第一次：8 字节读地址未自然对齐 ⇒ MALIGN（`SimRISC-01 §1`；不用
-	@@ CFXMEM：其 cause_ip 三平台不一致，`ISS-544`）
+	@@ 第一次：8 字节读地址未自然对齐 ⇒ MALIGN（`SimRISC-01 §1`；CFXMEM 的
+	@@ cause_ip 已由本文件 015 的对比面断言）
 	set.rb	rb8, FRAME_REC
 c22_fault1:
 	ld.o	rd5, [rb8, 1]

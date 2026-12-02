@@ -271,6 +271,10 @@
 
 ## M20
 
+- **2026-12-03 `m20-chipyard-011`**
+  - 摘要：**`CFXMEM` 的 `excp_cause_ip` 改为触发指令地址（`ISS-544`）**。`WumingCore.enterMemFault(addr)` 由 `enterHmonMem(addr, addr)` 改为 `enterHmonMem(ip, addr)`：非 PTW 核内访存/取指故障的 cause_ip = 当前 `ip`，被访问地址只进 `cause_info`（`DADAO-12 §4/§5.2`、`ADR-0062 D4`）；PTW 路径的 `enterPtwFault(ip, …)` 不变。`tests/arch/ptw` 的 `arch-ptw-015` 对比面补 `cause_ip = stub_ld` 断言。**验证**：私有树 Vast elab+Verilator rc=0、`%Error`=0；RTL `arch-ptw-015` guest exit 0，sim 帧 `CFXMEM cause_ip=0x2002e000004`（非 EA `0x180000000040`）；QEMU/gem5 同例 2/2 PASS（ADR-0065 的 `cg4 rc3` 槽；carrier 的 rc2→rc3 迁移归 testcases-027 B，证据内只读包装）；注入 `enterMemFault(addr, addr)` ⇒ guest exit 7 红，`cp`+md5 还原重建 ⇒ 回绿；私有 `check-patch-tree` chipyard 段 0 problem。
+  - 执行者：engineer
+
 - **2026-12-03 `m20-spec-010`**
   - 摘要：**保留寄存器访问语义（阶段 B chipyard 腿）**：`GewuFile` 的 `cfx_hart cg8 rc2` 从读 0 改为**读/写任何访问都 ⇒ `CFXREG`**——删除 `isHartReserved` 行解码及其 read mux 分支（`anyRead` 不再含 rc2；`anyWrite` 原本就不含），`cg8 rc0/rc1/rc3/rc4/rc5` 的 RO 值不变；monitor `cfx0`–`cfx3 cg15 rc3` 同样从读 0 改为**任何访问 ⇒ `CFXREG`**——删除 `isAsyncReserved` 及其 `readBase`/`baseRdata` 分支，`cg15 rc2`（async source mask）仍 RW。与 QEMU/gem5 阶段 B 同口径（两引擎 `hart` 读路径无 rc2 case、monitor 只保留 rc2 寄存器）。
   - 摘要：**验证**：私有树 Vast/Tiny elab+Verilator rc=0、`%Error`=0（sim md5 `4ed0e3cc…` / `7f1bdc44…`）；`cfxresv` 探针 Vast 21 槽、Tiny 11 槽全 PASS：`cfx_hart cg8 rc2` 读/写 cause 均 `0x4` 且读故障不改 rd（哨兵 `0x0123…def` 保留），monitor `cg15 rc3` 读/写 cause `0x4`、`cg15 rc2` 写/读回 `0xfedc…3210` 仍 RW，邻居 `cg8 rc3/rc4/rc5` 与 `rc0/rc1` 值正常；注入「让 rc2 读成功（返回 0）」⇒ 探针红，`cp`+md5 还原重建 ⇒ 回绿；私有 `check-patch-tree`（chipyard 段 0 problem）/`check-component-changelog`/`check-index-blobs`/`check-arch-self-test` rc=0。不改 spec/契约/IDL/版本，不改 `WumingFP`，不综合。
