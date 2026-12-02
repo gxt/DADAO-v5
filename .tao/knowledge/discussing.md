@@ -193,6 +193,15 @@
 - **继续条件**：M20 `m20-chipyard-008`（Vast power 超时/孤儿进程）与 `m20-chipyard-009`（Vast cfx_power cg6 块 1，等 `m19-chipyard-016`——已于 2026-12-02 合入，依赖已解除）全部完成。
 - **期间可做（不新增 RTL 任务）**：契约批量更新（`ISS-546`，等 018 周期定稿）、docs/知识沉淀、issue 复核。
 
+## N49. Genesys2 上板：参考复用与目录（用户 2026-12-02）
+
+- **`.cache/refs/vivado-risc-v` 的代码允许复用**（用户明确放开；该仓库 MIT，保留版权声明）。借鉴其工程组织：`board/<板名>/` 放板级常量（part/board part/flash/时钟）+ 每版本的 Vivado Tcl + XDC；顶层用 Tcl 建工程。
+- **不照搬其 Block Design**：它是 BD + RocketChip IP + MIG/DDR + AXI SmartConnect；Tiny 无 DDR、无 PCIe，只需 `DigitalTop` + 时钟 + UART。
+- **时钟用原语不用 IP**：`IBUFDS` + `MMCME2_ADV`（chipyard `Series7MMCM` 同款），200 MHz 差分（AD12/AD11）→ 目标频率；避免 clk_wiz IP 与 BD。
+- **TSI over UART 不需要厂商 UART IP**：testchipip `UARTToSerial`（`UARTRx`/`UARTTx` + `div = clockFreq/baud`）+ `TSIToTileLink` + `SerialWidthAdapter` 均为纯 RTL；宿主 `uart_tsi` 按 8N1 直连。参考仓库的 `uart.v` 是 AXI4-Lite 控制台 UART，与 TSI 无关，Tiny 也不需要（`cfx_uart` 已自带 MMIO UART）。
+- **目录**：仓库根 `fpga/genesys2/`（板级常量、XDC、薄 wrapper、build/program tcl、README、NOTICE）；chipyard 侧只加 config fragment（`WithUARTTSIClient`）到 `DadaoConfigs.scala.patch`。
+- **板级事实（来自该仓库 `board/genesys2/`）**：器件 `xc7k325tffg900-2`、board part `digilentinc.com:genesys2:part0:1.1`、系统差分时钟 AD12/AD11 200 MHz（LVDS）、复位 R19、风扇 W19、USB-UART TXD=Y23/RXD=Y20（LVCMOS33）、Flash `s25fl256s` 32 MiB SPIx4。
+
 ## N48. 测试向量与三平台迁移（**待办**；用户 2026-11-24）
 
 - **已定方向**：M16/M17 收尾后统一调整 Tiny 配置与所有测试程序布局；不把 FPGA 与 Verilator 做成两套。存储后端是否必须同构未定（建议功能一致、实现可不同）。
