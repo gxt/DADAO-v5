@@ -38,6 +38,8 @@
 3. fresh task（`thread.ra != 0`）：asm 把 `prev` 放进 `rb16`（第一个地址参数）后跳到 `thread.ra`；`dadao_ret_from_fork(struct task_struct *prev)` 直接 `schedule_tail(prev)`。跳转基址用**非 rd2/rd3 的零基址寄存器**（如 `rb5`/`rb4`），不得用 `rb0`（它是 IP，不是零）。
 4. 删除 `thread_struct.last` 与 `dadao_current_after_switch()`；`__switch_to` 的 C 半只保留 `dadao_user_stack_top`/`irq_flags` 的 bookkeeping（或按需挪进 asm，但不得再引入 C 局部返回值）。
 5. 证明：K6 启动不再出现 `local_prev != outgoing`；K5/K6/K0/K2 全绿。
+6. **补门控覆盖（linux-012 复核缺口）**：`m20-linux-012` 的注入②（把 `last` 改回旧形态）在现有 `run.sh --kernel` 内**不可达**——唯一断言 S2 在 `k4_switch_probe.py`，未接任何 `check-*`。本件必须把“切换后 `last == 本次 outgoing`”做成**可达 FAIL** 的断言（把 `k4_switch_probe.py` 的 S2 或等价探针接进 `check-linux-k4`/`check_k6`），并注入旧形态证明红、还原回绿。
+7. **顺带收 ⑤**：`k5_signal_probe.py` 新增的两条静态断言（无 `trap cfx_smon` 下沉、返回走 `escape cfx_umon`）纳入 `check_k5` 的 `GROUPS`（或等价门控），否则它们只在独立运行时可达。④ 两个 m18 async 探针在删打印后行计数恒 0：接入门控或删掉死探针，二选一并说明。
 
 ### C. `ra0` 初始化、禁用 MemRAS、RASOF 处理
 
@@ -50,6 +52,8 @@
 
 - `grep` 证据：`rd2`/`rd3` 在内核汇编 0 处（豁免须写明并给 spec 依据）；
 - `switch_to` 汇编返回值：K6 启动 mismatch 0；新任务 `ret_from_fork(prev)` 正确；删除 `thread_struct.last` 后 K0/K2/K5/K6 全绿；
+- `last` 门控：旧形态注入（`schedule_tail(current)`/`return prev`）⇒ 门控红；还原 ⇒ 绿；
+- ⑤ 两条静态断言纳入 `check_k5` 组；④ m18 async 探针接门控或删除；
 - `ra0`: 启动/入口清零、出口恢复；用户 `MRPTR != 0` 不进内核；RASOF 用例进入 `cfx_smon` 有诊断；
 - `check-linux-k0/k2/k5/k6`、`check-modules`；注入（回退 `ra0` 清零 / 回退 `rb8` 返回）各红，`cp`+md5 还原回绿；
 - 证据 `run.sh`；不改 spec/契约/引擎/RTL；若要改 spec 语义/版本，先停「待裁定」。
