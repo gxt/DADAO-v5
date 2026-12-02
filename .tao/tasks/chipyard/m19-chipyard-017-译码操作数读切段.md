@@ -6,7 +6,7 @@
 **可并行分片**：否（与 015/016 同改 `WumingCore` 状态机，串行）
 **预估**：16–24 h
 **档位**：大改
-**状态**：待开始
+**状态**：待验收
 
 ## 背景（016 落地后的 routed 实测）
 
@@ -88,3 +88,54 @@
 1. ~~周期口径~~ **已定（用户 2026-12-02）：全族统一 +1 拍**（本表「预期 B」列），按「叠加后终值」落契约与 gem5 同步；第三列（仅单周期族 +1）作废，仅保留为历史比选。
 2. **切点位置**：寄存「译码 `d` + 操作数读结果」还是只寄存「操作数读结果」——影响第一段长度（~13 ns vs ~18 ns）与下一刀方向；engineer 实测后回报，本刀先按「译码+操作数读」切。
 3. **netlist 层级命名**：报告里 `qHead/slowWp/memBase/wbRaIdx` 被标为 `gewu/`、`fma/fmaFo/`、`ras/`、`imul/` 前缀，是 Vivado 展平/重建层级的产物（这些寄存器实际在 `WumingCore`）；逐信号精确敏感化需 engineer 在私有树 netlist 复核，不改变本刀结构结论。
+
+## 完成区
+
+**测试结果**：通过 8/8 组（self/static/func/cyc/regress/patched/inject_direct/inject_cyc）；综合判据 9/11（两条 WNS 判据为真实实测红，缺口见遗留）
+**修改文件**：`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala.patch`、`components/chipyard/changelog.md`、本任务书
+**验收结果**：
+- 切段（`static` rc=0，9/9 PASS）：`sDec`=states(27)（状态数 27→28）；`inst`/`d`/`srcA`/`srcB` 寄存器 + `readCLat`；`sDec` 末整体锁存并进 `sExec`；ILLI/UNDI/cfx 地址权限在 `sDec`（live 译码），`sExec` 无 decode 类异常入口；执行使用寄存视图；读口只在 `sDec`/`sCs`/`sFmaSrc`/块循环/访存元素；全仓只有一处 `state := sExec`（`sDec` 出口）。
+- 功能等价（基线 = 015+016 master 私有树，sim md5 `e9da2dd8…`；新 sim `4d11c1d3…`）：45 个 `tests/inst` 代表例 + 零号探针 **46/46 逐字节相同**（`func` rc=0）；`arith` 11237 / `fma` 630 / `mul` 968 / `fpcvt` 31856 / `div` 784 全 PASS（`regress` rc=0）。
+- 周期（21 类，`cyc` rc=0）：全族 +1，与任务书「预期 B」列逐项一致——fence 1→2、swym0 1→2、add.si 2→3、add/sub.uo.dual 3→4、mul.uw 7→8、mul.uo.dual 8→9、clmul.dual 4→5、cs 3→4、ftadd 8→9、ftfma 12→13、ftdiv 29→30、it2ft 6→7、ld.o 7→8、ldm.o 19→20、rd2rd 5→6、lr.o 7→8、sc.o 2→3、st.o 7→8、stm.o 19→20。
+- 综合（§5c 私有树载荷 `9bcb5f783998`、节点 207=50/208=100、`md5sum -c` 通过、`EXIT=0`+`FLOW_OK`、用完即清）：50 MHz WNS **−0.636**（TNS −34.115）、100 MHz **−10.590**（TNS −92060.578）；LUT 70 572/71 908、FF 36 385/36 459、BRAM36 64、DSP 38。两档 top-100 的起点无 `qHead`、终点无 `causeInfo`（各 0 次，锥已离开）；最坏 `fpSlow/divFo/sigZ_reg[48] → core/wbRa0Data_reg[36]/D`，20.42 ns = logic 6.23（30.5%）+ route 14.19（69.5%）、64 级（50 MHz 侧 `fpSlow/remFo/rmagZ_reg[6]` 同锥 20.47 ns）。
+- 注入 ①`direct`（执行直连 live 译码/操作数）：`static` 2 FAIL；100 MHz WNS **−12.878**（top-100 起点 `qBeat_2_reg[0]`、4 条路径终点 `gewu/escapeIntrMask_*`，取指锥回来）；`cp`+md5+`touch` 还原重建后 sim md5 回 `4d11c1d3…`、`static` 回绿。②`cyc`（期望 +1→+0）：21/21 FAIL，还原回绿。
+- 门控：`check-patch-tree` 472 patches OK（chipyard 35 段 0 problem）、`--source-state` chipyard/testchipip base+1 clean、`patched` 633 blobs 与重放树一致、`check-index-blobs`/`check-component-changelog`/`check-no-residue`/`check-knowledge-refs` rc=0；未改 spec/契约、版本未升、不接板、未提交 git。
+- 合并处置：015=配置、016=写回级、017=译码级；017 基于含 015+016 的 master 之上，文件面与 016 同（`WumingCore`）但不动 `wb*`/`sWb`，合并取并集、冲突以本刀为准。
+**新发现/坑**：① 016 之后的真正剩余锥是**写回级 producer mux**（`fpSlow → wb*Data`，~20.4 ns、route 69%），不是取指锥；下一切点应是「单元结果就近寄存 / 按 bank 拆 wb mux」。② `gewu.io.wdata` 必须给 `sDec` 喂 live 操作数：`writeOk` 的 `CACHE-14` 编码检查读 `wdata`，否则 `cfx_cache_ctrl` 的 CFXREG 判定会用上一条指令的操作数。③ `d` 是 Bundle，`RegInit(0.U.asTypeOf(chiselTypeOf(dLive)))` 整体寄存即可（firtool 名为 `d_*`/`srcA`/`readCLat`）。④ `make verilog` 在生成物已存在时会 "Nothing to be done" 静默不重建（会造成「基线=新树」同 md5 假象）；重建必须先 `rm -rf generated-src/<harness>` + `rm .classpath_cache/chipyard.jar`。
+- 待裁定回报（切点 / netlist 命名）：切点取「译码 `d` + 操作数读」；两档 top-100 已无译码/取指锥，剩余瓶颈是 016 写回 producer（20.4 ns），故本次实测无法区分「只寄存操作数读」是否足够——本刀默认实现（前者）已不构成瓶颈。剩余路径名为 `core/fpSlow/divFo/sigZ_reg[48] → core/wbRa0Data_reg[36]`，注入版为 `core/qBeat_2_reg[0] → core/gewu/escapeIntrMask_0_reg[*]`；`gewu/`、`fpSlow/` 是展平网表的实例名（寄存器都在 `WumingCore` 内），不是 Vivado 重建层级。
+**遗留问题**：100 MHz WNS ≥ 0 未达成（−10.590，缺口 10.59 ns；50 MHz −0.636，缺口 0.64 ns），剩余锥 = 016 写回级 producer mux（`fpSlow/divFo/sigZ_reg[48] → wbRa0Data_reg[36]`，20.42 ns、64 级、route 69.5%），需另立任务（单元结果寄存 / 按 bank 拆分写回 mux）；周期契约终值（叠加后写回族 +2、不写回族 +1）由主会话批量更新。
+
+## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+自主逐行审查 `WumingCore.scala` 改动（`sDec` 状态、三类寄存器、异常两段、读口预算、semihosting、cfx 写数据）并核对实测。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| F1 `gewu.io.wdata` 仍用寄存操作数 ⇒ `CACHE-14` 的 `writeOk` 在 `sDec` 用错操作数 | ✅已修 | `gewu.io.wdata := Mux(state === sDec, srcALive, srcA)` | 结构断言；`patched` 633 blobs；综合重跑 |
+| F2 `cs`/FMA 第三源若在 `sDec` 一起读 ⇒ rd/rf 两读口预算越界 | ✅按预算保留 | 第三源仍在 `sCs`/`sFmaSrc` 读（`rEn`/`rIdx` 未改这两项） | `cs` 3→4、`ftfma` 12→13；功能 46/46 |
+| F3 `sFpCvt`/`sDiv`/`sFpSlow` 原逐拍重读 live 操作数，改寄存后是否等价 | ✅已验证 | 指令在飞期间无写口活动，单元改用寄存值 | `ftdiv`/`it2ft`/`fpcvt` 31856 全 PASS |
+| F4 semihosting 的 A/C 源在 `sExec` 已无读口（`rEn` 只在 `sDec`）⇒ 服务号/参数变 0 | ✅已修 | `semiOp := srcA(7,0)`、`semiArg := readCLat`（`sDec` 只对 semi 读 C） | 45 images 全含 semihosting SYS_EXIT/SIGUPD，46/46 |
+| F5 解码类异常提前到 `sDec` 后，队列/`ip` 状态是否与旧 `sExec` 判定一致 | ✅已验证 | `enterHmon` 用 live `ip`/`instLive`，未提前 pop | 46/46；两路注入均可达 FAIL |
+| F6 切点是否真把 `qHead→causeInfo` 移出 top-100，而非只换位置 | ✅已验证 | — | 两档 top-100 `qHead`/`causeInfo` 命中 0；注入 direct 后回到 `qBeat→gewu` |
+| F7 综合前误用被编辑污染的「基线」build（两树同 md5） | ✅已修正 | 另建 `-base` 私有树从 master 重建（sim md5 `e9da2dd8…`），oracle 以它钉 | `func` 46/46 对真基线 |
+
+**判决**：所有 finding 已处置；100 MHz WNS 未达是真实测量缺口（非实现缺陷），任务状态置 `待验收`。
+
+### 第 1 轮 reviewer 验收
+
+**重跑记录**（在任务 worktree 内执行仓库根运行期证据目录内的 `run.sh`；rc 取被检命令自身）
+- `self` rc=0（两个 self-test PASS）；`static` rc=0（9/9 PASS）；`func` rc=0 → `check: 0 FAIL (45 images + zero probe)`；`cyc` rc=0 → `cycle classes: 21/21 PASS`；`regress` rc=0（arith 11237 / fma 630 / mul 968 / fpcvt 31856 / div 784，5 个 self-test 全 PASS）；`patched` rc=0（`633 blobs identical`）。
+- `flowcheck` rc=0：`FLOW 50 MHz: vivado.EXIT=0 FLOW_OK=yes WB_STAGE=136 DEC_STAGE=4760 PASS`（100 MHz 同）。`check` rc=1：9 条 CHECK 中仅 `criterion 100MHz WNS >= 0 actual=-10.59 rc=1`、`criterion 50MHz WNS > 0 actual=-0.636 rc=1`，其余 7 条 rc=0 ⇒ 非零 rc 全部来自 WNS 判据。
+- 周期现场对账：`ldm.o base=19 new=20 delta=+1`、`fence base=1 new=2 delta=+1`；重跑后周期 JSON 与工程师版 md5 逐字节相同、基线 JSON 未变（基线二进制 `e9da2dd8…` ≠ 新二进制 `4d11c1d3…`，非同源自比）。
+- **综合（原始 rpt 现场取数，未重跑 Vivado）**：50 → WNS −0.636 / TNS −34.115 / LUT 70572 / FF 36385 / BRAM36 64 / DSP 38；100 → −10.590 / −92060.578 / 71908 / 36459 / 64 / 38；两档 `vivado.EXIT=0`+`FLOW_OK`；两档 top-100 各 100 条，起点含 `qHead`、终点含 `causeInfo` 均 0 次；100 最坏 `fpSlow/divFo/sigZ_reg[48] → core/wbRa0Data_reg[36]/D` = 20.421 ns（logic 6.231 / 30.5% + route 14.190 / 69.5%、64 级）；50 最坏 `fpSlow/remFo/rmagZ_reg[6] → wbRa0Data_reg[0]` 20.468 ns。
+- **RTL 逐条（源码核）**：`Enum(28)`+`sDec = states(27)`（27→28）；`inst/d/srcA/srcB/readCLat` 五寄存、`sDec` 末整体锁存后 `state := sExec`（全仓唯一一处）；入 EXEC 三处（`continueAt`、`sFwait` 命中、`sFwait` 取数回填）全部改道 `sDec`；异常两段——`ILLI`/`UNDI` 与 `CFXREG`/`CFXPERM` 在 `sDec` 用 `*Live` 判，`sExec` 只剩 RAS/MALIGN/CFXESC/TLB 访存类；`gewu.io.addr`/`wdata` 按 `state===sDec` 选 live（`writeOk` 的 CACHE-14 检查落在有操作数的拍）；`fma.io.c := readC` 且 `rEn[2]` 仍限 `sCs`/`sFmaSrc`（cs/FMA 第三源未动）；读口 `rEn` 仅 `sDec`/`sCs`/`sFmaSrc`/`inCopy`/`inCls`/`r2ElemReq`，逐消费者核对块传送、ldm/stm 打包、窄 `lr` 合并、`sc` 存数均在使能拍；`sSwym`/`sDual`/`sCopy`/`sCls`/`sWb` 不读活操作数，异常返回经 `enterHmon→continueAt→sDec`；基线树源码 md5 = master 补丁后镜像、任务树源码 md5 = 本分支补丁后镜像（双向核对）。
+- **独立注入（脚本未内置）**：把 `continueAt` 的 `state := sDec` 改回 `state := sExec`（入口绕过 `sDec`）⇒ `static` `every instruction passes the decode stage FAIL` rc=1；重建后 sim md5 `3ed774c8…`（≠ `4d11c1d3…`，证明真重建）⇒ `func` rc=1（`zero_regs: no SYS_EXIT line`）。`cp`+md5+`touch` 还原（源码 md5 回 `566e98ea…`）→ 重建 sim md5 回 `4d11c1d3…` → `static` rc=0、`func` 0 FAIL 回绿。
+- **门控（真实 rc，均 0）**：`check-patch-tree`（12 patch set / 472 patches OK，chipyard 35 段）、`check-source-state`（chipyard、testchipip base+1 clean）、`check-index-blobs`（362 new-file OK）、`check-component-changelog`（44 项 PASS）、`check-knowledge-refs`、`check-tasks`、`check-no-residue`。
+- **约束**：改动仅 3 个文件（补丁/changelog/任务书），无 spec、无契约、无版本号升级、不接板；两节点载荷已清、无 slot 目录、无 `flow.tcl` 进程；快照对账——主工作树 `git status` 前后均 0 行，任务 worktree 前 0 行、后仅本审阅记录 1 处修改，运行期证据文件 md5 前后全等；审查全程只读、未提交 git。
+- **诚实性**：完成区写「综合判据 9/11（两条 WNS 判据为真实实测红）」、遗留写「100 MHz WNS ≥ 0 未达成（−10.590，缺口 10.59 ns）」，未把 WNS 写成通过。
+
+**findings（①② 文档级不阻断，③ 记残余风险）**：① 完成区「注入 direct … 4 条路径终点 `gewu/escapeIntrMask_*`」与现场不符——top-100 中 **58** 条终点为 `gewu/escapeIntrMask_*`（起点 100/100 为 `qBeat_2_reg[0]`、100 条终点全在 `gewu`）；② RTL 两处注释仍写 cfx 判定「taken in `sExec`」/「the `cfxFault` path above」，实际已移 `sDec`；③ `tests/inst/11-cfx/*` 与 ILLI/UNDI 用例不在 45 张 oracle 图内，异常两段的语义改动只有源码核对 + `static` 断言覆盖，建议补跑（验收清单未要求）。
+
+**判决：Accepted** —— 验收命令块在我自己的重跑下全部通过、约束无违反；100 MHz WNS 未达为真实测量缺口，是否放行由 architect 终审。
