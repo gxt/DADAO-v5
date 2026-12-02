@@ -25,12 +25,13 @@
 | m20-linux-009 | 1–2 天 | mode-switch 首因（用户 IP 以 supv 运行） |
 | m20-linux-010 | 2–4 h | 内核 defconfig 缺 SYSVIPC/NET |
 | m20-chipyard-008 | 4–6 h | chipyard Vast power 超时与孤儿进程｜**等 007** |
-| m20-chipyard-009 | 2–4 h | Vast RTL 的 cfx_power cg6 块 1（SRAM）｜**等 m19-chipyard-016** |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-chipyard-009 | 2026-12-02 10:20 | 2–4 h | Vast RTL power cg6 块 1（SRAM；私有树并行、不综合） |
+| m20-chipyard-010 | 2026-12-02 10:20 | 1–2 天 | RTL cfx 现场重排 + 进入屏蔽（ADR-0065；私有树并行、不综合） |
 | m20-testcases-027 | 2026-12-02 07:22 | 2–4 天 | tests/arch + tests/inst 迁移到 ADR-0065（阶段 A 先行） |
 | m20-gem5-012 | 2026-12-01 21:18 | 8–24 h | static 长尾 71 例四节点重跑 + raise-race 单列 |
 | m20-linux-008 | 2026-12-01 14:58 | 2–4 天 | 内核 wedge 组（die 0x82 / 页故障风暴 / 0x100） |
