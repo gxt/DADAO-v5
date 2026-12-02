@@ -1762,6 +1762,21 @@
     与人工审计；需在 m20-linux-014 的 K4/M46 相位里加“用户 sentinel → trap/切换 → 读回相等”
     断言，并用去存帧注入证明红。来源：m20-linux-013 第 1 轮复核独立反例。'
 
+- id: ISS-m20-113
+  scope:
+  - chipyard
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P2】`m20-testcases-042` 的 power 载体在 2026-12-01 留下两个 verilator 孤儿：
+    `simulator-chipyard.harness-WumingVastConfig +permissive +loadmem=/tmp/opencode/m20-testcases-042/cy-power001*`，
+    PPID=1、pcpu=99.9、约 30.7 h；cwd 指向已删除的 worktree（任务 042 已验证）。2026-12-02 22:34
+    已按显式 PID `kill -TERM` 清理（未用 pkill -f）。来源：m20-chipyard-008 证据。落点：确认
+    `check_power_rtl` 的组杀 guard 覆盖所有 driver 终止路径（包括外部 SIGTERM），并给 042 同类
+    runner 补组杀；否则超时/中断仍会留孤儿。'
+
 - id: ISS-m20-511
   scope:
   - infra
