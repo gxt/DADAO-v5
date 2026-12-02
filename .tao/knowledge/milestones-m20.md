@@ -37,7 +37,7 @@
 | m20-gem5-015 | 2026-12-03 01:31 | 1–2 天 | gem5 timing arch 系统性失败（ISS-154） |
 | m20-testcases-046 | 2026-12-02 22:22 | 2–3 天 | K0–K6 裁剪：删 S6/K2-K5 supv mask 例外，通用迁 kselftest |
 | m20-infra-022 | 2026-12-02 11:00 | 2–3 天 | 削减交叉引用与重复注释（阶段 A 门控+盘点） |
-| m20-spec-010 | 2026-12-02 10:50 | 4–8 h | 保留口径 A 已合；B qemu/gem5 已合，chipyard 腿等 018 |
+| m20-spec-010 | 2026-12-02 10:50 | 4–8 h | 保留口径 A 已合；B qemu/gem5 已合，chipyard 腿在跑 |
 | m20-testcases-027 | 2026-12-02 07:22 | 2–4 天 | tests/arch + tests/inst 迁移到 ADR-0065（阶段 A 先行） |
 | m20-gem5-012 | 2026-12-01 21:18 | 8–24 h | static 长尾 71 例四节点重跑 + raise-race 单列 |
 
