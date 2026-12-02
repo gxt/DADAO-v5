@@ -29,7 +29,11 @@ checks and failure codes is the task file
   10 KiB power image area.
 - `../build_step5_bootrom.py` (in `tools/testcases/arch/`) packs the table and
   the three images; it patches the `boot_magic_trap` immediate to the table's
-  `boot_magic` (default `0x30001`).
+  `boot_magic` (default `0x30001`).  The hmon window (`0x2800`-`0x4420`) limits
+  the ELF *file length*, so the canonical `make build-bootrom` passes
+  `--llvm-strip` and the builder packs a `--strip-all` copy: the symbol/string
+  tables are never referenced at run time but would otherwise overflow the
+  window (`ISS-m20-480`).
 
 ## Image layout (big-endian, 64 KiB)
 

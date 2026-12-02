@@ -909,6 +909,7 @@ _locked-build-bootrom:
 	@test -x $(LLD_BIN) || { echo "build-bootrom: ERROR: $(LLD_BIN) not found — run 'make install-host' first"; exit 1; }
 	@test -x $(LLVM_OBJCOPY_BIN) || { echo "build-bootrom: ERROR: $(LLVM_OBJCOPY_BIN) not found — run 'make install-host' first"; exit 1; }
 	@test -x $(LLVM_NM_BIN) || { echo "build-bootrom: ERROR: $(LLVM_NM_BIN) not found — run 'make install-host' first"; exit 1; }
+	@test -x $(LLVM_STRIP_BIN) || { echo "build-bootrom: ERROR: $(LLVM_STRIP_BIN) not found — run 'make install-host' first"; exit 1; }
 	@mkdir -p $(BOOTROM_DIR) $(STEP5_BOOTROM_DIR)
 	@# m12-chipyard-007: Tiny fixed BootROM — power stub (8 KiB segment at the
 	@# reset vector) + minimal hmon handler (8 KiB segment at hmon SRAM) packed
@@ -944,13 +945,15 @@ _locked-build-bootrom:
 	  --power-elf $(STEP5_BOOTROM_DIR)/power.elf \
 	  --hmon-elf $(STEP5_BOOTROM_DIR)/hmon.elf \
 	  --smon-elf $(STEP5_BOOTROM_DIR)/smon.elf \
-	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN)
+	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
+	  --llvm-strip $(LLVM_STRIP_BIN)
 	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
 	  --out-dir $(STEP5_BOOTROM_DIR) \
 	  --power-elf $(STEP5_BOOTROM_DIR)/power.elf \
 	  --hmon-elf $(STEP5_BOOTROM_DIR)/hmon_inst.elf \
 	  --smon-elf $(STEP5_BOOTROM_DIR)/smon.elf \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
+	  --llvm-strip $(LLVM_STRIP_BIN) \
 	  --out-name bootrom_step5_inst.bin
 	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
 	  --compare $(STEP5_BOOTROM_DIR)/bootrom_step5.bin \
@@ -969,6 +972,7 @@ _locked-build-bootrom:
 	  --hmon-elf $(TINY_BOOTROM_DIR)/hmon.elf \
 	  --smon-elf $(STEP5_BOOTROM_DIR)/smon.elf \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
+	  --llvm-strip $(LLVM_STRIP_BIN) \
 	  --out-name bootrom_vast.bin \
 	  --hex-out $(STEP5_BOOTROM_DIR)/bootrom.vast.hex
 	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
@@ -980,6 +984,7 @@ _locked-build-bootrom:
 	  --hmon-elf $(STEP5_BOOTROM_DIR)/hmon.elf \
 	  --smon-elf $(STEP5_BOOTROM_DIR)/smon.elf \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
+	  --llvm-strip $(LLVM_STRIP_BIN) \
 	  --self-test
 	@echo "build-bootrom: PASS (outputs under $(BOOTROM_DIR))"
 
@@ -1838,6 +1843,7 @@ LLC_BIN = $(HOST_TOOLCHAIN_BIN)/llc
 LLVM_MC_BIN = $(HOST_TOOLCHAIN_BIN)/llvm-mc
 LLVM_OBJCOPY_BIN = $(HOST_TOOLCHAIN_BIN)/llvm-objcopy
 LLVM_NM_BIN = $(HOST_TOOLCHAIN_BIN)/llvm-nm
+LLVM_STRIP_BIN = $(HOST_TOOLCHAIN_BIN)/llvm-strip
 QEMU_BIN = $(HOST_TOOLCHAIN_BIN)/qemu-system-dadao
 # Work dir under the SDK test-artifacts root (ADR-0016 D6), resolved via
 # paths.py (D7) — never the source tree.

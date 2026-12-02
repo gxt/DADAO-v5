@@ -27,10 +27,17 @@ sparse format as ``build_tiny_bootrom.py``: only the table, the two ELF
 payloads and the power flat segment are written; the 64 KiB zero regions cost
 one offset line.
 
+The hmon entry is a *file-length* window check (the firmware loads the ELF
+image as-is), so non-loadable sections (symbol/string/comment tables) count
+against `0x2800`-`0x4420` even though nothing references them at run time.
+Passing `--llvm-strip` packs a `--strip-all` copy of the hmon ELF; the
+canonical Makefile path always does (ISS-m20-480).  Text and data the loader
+needs stay in the PT_LOAD segments, so the image semantics are unchanged.
+
 Usage:
   build_step5_bootrom.py --out-dir DIR --power-elf P --hmon-elf H \
-      --smon-elf S --llvm-objcopy OBJCOPY --llvm-nm NM [--hex-out FILE] \
-      [--self-test]
+      --smon-elf S --llvm-objcopy OBJCOPY --llvm-nm NM [--llvm-strip STRIP] \
+      [--hex-out FILE] [--self-test]
   build_step5_bootrom.py ... --max-image-size N     # injection / evidence
   build_step5_bootrom.py ... --out-name bootrom_step5_inst.bin
   build_step5_bootrom.py --compare A.bin B.bin      # variant diff report
@@ -41,6 +48,7 @@ Exit code: 0 iff the image was produced and every check passed.
 
 import argparse
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -173,6 +181,19 @@ def flat_power(power_elf, objcopy, workdir):
         return f.read()
 
 
+def stripped_copy(elf_path, strip_tool, workdir, stem):
+    """Return a ``--strip-all`` copy of *elf_path* inside *workdir*.
+
+    The BootROM window limits the *file length* of the ELF image because the
+    firmware loads the file as-is; the symbol/string/comment tables are never
+    referenced at run time but would otherwise count against the window.
+    """
+    out = os.path.join(workdir, stem + ".elf")
+    shutil.copyfile(elf_path, out)
+    run([strip_tool, "--strip-all", out])
+    return out
+
+
 def nm_symbol(elf, nm, symbol):
     out = run([nm, elf])
     for line in out.splitlines():
@@ -196,7 +217,11 @@ def patch_power_magic(power_bin, symbol_off, boot_magic):
 
 
 def build(args, max_size, boot_magic, hmon_flags, smon_flags, out_name):
-    hmon = Elf(args.hmon_elf)
+    if args.llvm_strip:
+        with tempfile.TemporaryDirectory(prefix="step5-strip-") as td:
+            hmon = Elf(stripped_copy(args.hmon_elf, args.llvm_strip, td, "hmon"))
+    else:
+        hmon = Elf(args.hmon_elf)
     smon = Elf(args.smon_elf)
 
     for name, elf in (("hmon", hmon), ("smon", smon)):
@@ -505,6 +530,10 @@ def main():
     ap.add_argument("--smon-elf", default=None)
     ap.add_argument("--llvm-objcopy", default=None)
     ap.add_argument("--llvm-nm", default=None)
+    ap.add_argument("--llvm-strip", default=None,
+                    help="pack a `--strip-all` copy of the hmon ELF (the "
+                         "canonical build path passes llvm-strip); the file "
+                         "length, not the load footprint, is the window check")
     ap.add_argument("--boot-magic", default=hex(DEFAULT_BOOT_MAGIC))
     ap.add_argument("--hmon-flags", default=hex(FLAG_REQUIRED | FLAG_LOAD | FLAG_VERIFY))
     ap.add_argument("--smon-flags", default=hex(FLAG_REQUIRED | FLAG_LOAD | FLAG_VERIFY))
