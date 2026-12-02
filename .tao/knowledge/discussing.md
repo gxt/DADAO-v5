@@ -161,6 +161,13 @@
 - **传输**：UART（复用 testchipip `uart_tsi`）+ `mock` 文件镜像（测试/无板验证）。
 - **任务**：`m19-infra-003`（`tools/host/` + `tests/unit/host/`）。
 
+## M19 目标调整：50 MHz 优先，尽快打通 FPGA 上板通道（用户 2026-12-02）
+
+- **已定**：M19 的近期目标改为 **50 MHz 打通 Genesys2 上板测试通道**；100 MHz 收敛**暂缓**（数值保留，不作为当前判据）。
+- **依据**：018（fpSlow rounder `split=2`）落地后，无 shell 50 MHz 已 **+0.147**（TNS 0）；带 shell + Explore 在 017 RTL 上是 +0.024，018 合入后预计 ~+0.8 ns，足够支撑上板。
+- **优先级重排**：① 018 合入后的 50 MHz 单档重测；② `m19-fpga-002`（板级构建）收尾；③ TSI 端口配置（`m19-chipyard-019`）；④ UART 引脚接线 + 宿主工具真机往返（`m19-fpga-004`）；⑤ power 握手固件 + 端到端（`m19-fpga-005`）。
+- **100 MHz 相关的三刀（live 译码/写回锥、fpSlow 段 C、写回 mux 重组）登记为后续，不排进当前批次。**
+
 ## M19 时序收敛批次：暂停点（用户 2026-12-02）
 
 - **已定**：`m19-chipyard-018`（fpSlow rounder split=2）的 100 MHz 结果回来后，**不立刻派下一个时序任务**（019）；等 **M20 的 chipyard 任务完成**后再继续。
