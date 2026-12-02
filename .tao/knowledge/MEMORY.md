@@ -12,9 +12,9 @@
   - **环境（2026-11-30 重放对齐，Vast 新几何后）**：qemu `34ce3010…`（`m20-qemu-004`）、gem5.opt `ac13173f…`（`m20-gem5-008`）、chipyard Vast `32e283ac…` / Tiny `20cabf1e…`（`m20-chipyard-004`）、linux 源树 `3c51cba8…`（`m20-linux-004`）、LLVM 12-01 00:45（clang `71143f9c…`、llc `58999e06…`；`m20-testcases-035` 重放+重建后）。组件补丁合入后必须「`replay_source.sh <c>`→重建→`install-host`」，否则 L2/L3 的绿红都不算证据（**这条 M20 期间被违反两次，均被 `check-patch-tree` 抓到**）。补丁集含 `defconfig.patch`/`Kconfig*` 时，重放后还须 `make linux-defconfig` 再重建（否则 `.config` 旧值 ⇒ 假重建；`m20-infra-010` 实测）。llvm 的构建目标是 **`build-mc`**（无 `build-llvm`）；`install-host` 会拉 `build-mc`，故「install rc=0」不能单独证明构建成功，须看 ninja 输出/产物 mtime。
   - **已知基线红（2026-11-30）**：L1 当前仅 `check-arch-self-test` 一项（`arch-power-001` 的 `expected.yaml` 随 Vast 几何漂移），由 `m20-testcases-029` 收口；其余（`check-patch-tree`/`check-idl` 274/274/`check-tests-index` 509/`check-interface` 89/`check-cfx-aliases`）已绿。
   - **issue 记账口径（用户 2026-11-29）**：`issues-left.yaml` **只放未解决项**；关闭项记到关闭它的里程碑册（M20 期间的 → `issues-m20.yaml`），归档时再冻结到 `archive/M*/issues-closed.md`。
-  - **队列（2026-12-02 00:22）**：**L1 rc=0**（024/025/026、011 合入后）。已合入：`020`、`019`（020 消除根因）、`044`、`spec-005`、`spec-007`、`infra-021`、`gem5-011`、`testcases-024/025/026`。在跑：`gem5-012`（四节点 71 例长尾 + raise-race 单列）、`qemu-006`（独立复核：根因=guest `sc` 非原子；探针握手已修）。待用户：`linux-008` 方案 A/B/C（固定 stub / 回退 110 / 方案 1 新任务）、`ISS-544` 处置。
+  - **队列（2026-12-02 10:09）**：**ADR-0065 迁移期**。已合入 `spec-008/009`、`llvm-009`、`qemu-007`、`gem5-013`、`testcases-027 阶段 A`；**L1 rc=0**，但 L2/L3 暂停（RTL/Linux/tests 阶段 B 未迁）。在跑：`gem5-012` 的 4 个 48 h 长尾 + raise-race 单列。待用户：`linux-008` A/B（是否把旧布局补丁并入 `linux-012`）。阻塞：`chipyard-010`（等 `m19-chipyard-018`）、`linux-012`（008）、`testcases-027 B`（引擎）。
   - **Vast 新几何（`m20-spec-003`）要点**：PA RAM 1 GiB；BootROM 64 KiB；umon/smon/hmon 各 64 KiB SRAM、ptw/cache/hart/pmem/uart/time/power 各 8 KiB；测试载体按运行模式落 U→umon / S→smon / H→hmon；系统态栈 16 KiB 无 guard 无 MemRAS，U 态栈 16 MiB + MemRAS 64 KiB。
-  - **open issue**：86（left 29 / m19 8 / m20 49；closed 80）。
+  - **open issue**：86（left 29 / m19 9 / m20 48；closed 83）。
 
 ## 入口指针
 
