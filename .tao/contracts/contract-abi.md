@@ -148,6 +148,14 @@ DADAO 提供四组各 64 个、每个 64 位的用户寄存器，对运行中的
 
 ---
 
+
+### §2.4 进程初始上下文（Kaiwu-Vast Linux）
+
+- exec 的初始栈指针记为 `sp0`（指向 `argc`，16 B 对齐）；用户 `SP = sp0 - 0x10000`；`[sp0-0x10000, sp0)` 保留给 MemRAS。[DADAO-21 §3.5]
+- `ra0`：`RACNT=0`、`MRPTR=sp0-8`、`[63:54]=0`；`sp0-8` 槽写 0（无效条目，供 `RACNT==0` 的 `ret` 判 `RASUF`）。[DADAO-21 §3.5]
+- 内核入口保存用户 `ra0` 到 `pt_regs.ra[0]`，内核 `ra0=0`；`escape` 恢复。[DADAO-21 §3.5]
+- Tiny 与 `tests/arch` 不适用；qemu-user/gem5-se 必须镜像同一初始上下文。[DADAO-21 §3.5]
+
 ## §3 机器可读事实
 
 M1/M3 ABI 事实的机器可读形式见 `contracts/abi.yaml`（`version: "0.9.2"`），其字段与 §1 / §4 一致：
