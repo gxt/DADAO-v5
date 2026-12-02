@@ -1754,9 +1754,9 @@
   - linux
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-014
   title: '【P3】用户 `rd2/rd3` 跨异常/切换的逐位往返目前没有可达 FAIL 断言：m20-linux-013 复核反例
     删掉 `entry.h` 的用户 `st.o rd2` 存帧后，`check_k5 --only G` 仍 31/31。当前只靠 `grep`
     与人工审计；需在 m20-linux-014 的 K4/M46 相位里加“用户 sentinel → trap/切换 → 读回相等”
