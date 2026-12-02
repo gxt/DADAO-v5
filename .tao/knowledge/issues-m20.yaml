@@ -1720,6 +1720,19 @@
     8M cycle 上限约需 55 min，超出门控时限。来源：m20-chipyard-010 证据（未纳入该件）。
     落点：评估缩小 hart 用例的 cycle 上限或把该腿移到节点/长跑档，并给出新时限依据。'
 
+- id: ISS-m20-512
+  scope:
+  - linux
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P2】用户态 `wait4(-1)`（`sh -c ''true & wait''`）确定性挂死：父任务阻塞后子退出不唤醒/不返回，
+    随后 `K4 umon->smon` + `K3 pf` 页故障风暴，60 s 无 `wait-any-rc`。**旧布局内核同样挂**（同 initramfs/qemu,
+    timeout 124）⇒ 既有缺陷，非 ADR-0066 引入；`kernel_wait` 只修 K5 harness，不覆盖用户 syscall 路径。
+    来源：m20-linux-012 旧/新对照（16:50）。落点：并入 `m20-linux-011`（111 页故障风暴）一起定位；
+    唤醒链（`wait_chldexit`/`do_notify_parent`）与 111 风暴是同一现场还是两因，需在 011 里先分开。'
+
 - id: ISS-m20-511
   scope:
   - infra
