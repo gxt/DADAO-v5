@@ -1685,3 +1685,13 @@
     是私有树且位于主仓库 `.work/private/<task>/source/gem5`（工作树外）时抛 ValueError（rc=1），
     私有构建只能绕过 Makefile 直接调用脚本。落点：对 `source` 先 `Path.resolve()` 并用
     `os.path.relpath`（或仅打印绝对路径），与 `link_build_dir` 的 ISS-355 同类修法。来源：m20-gem5-013 证据。'
+
+- id: ISS-m20-511
+  scope:
+  - infra
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    `check-musl-freshness` 把生成的 `config.mak` 当成“源输入”，而 `build_musl.py` 在 `config.mak`/`version.h` 更新后不会重建 `lib/crt1.o`（musl Makefile 不把 config 当 crt 依赖）⇒ L1 可红在陈旧 `crt1.o`。实测：`build-musl-shared` 不产出 crt1；删 `lib/crt1.o` 后 `build-musl` 才重建。处置：build_musl 在 config/version 更新时强制重建 crt1.o/crti/crtn，或 gate 排除生成文件并注明。
