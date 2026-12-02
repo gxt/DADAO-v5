@@ -26,12 +26,12 @@
 | m19-fpga-003 | 1–2 h | 018 合入后重测 FPGA 50 MHz 单档 + 固定 place 策略｜**等 018 合入** |
 | m19-spec-006 | 4–8 h | 周期契约批量更新（ISS-546）：docs→契约→gem5｜**等 018 合入** |
 | m19-chipyard-020 | 8–12 h | 写回 mux 重组（不加拍，50 MHz 余量/100 MHz 储备）｜**等 fpga-003 结论** |
-| m19-chipyard-019 | 2–4 h | Tiny FPGA config 带出 `uart_tsi` 端口（等 M20 chipyard 完成） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-chipyard-019 | 2026-12-03 06:35 | 2–4 h | Tiny FPGA config 带出 `uart_tsi` 端口（`WithUARTTSIClient`） |
 
 ## 已验证
 
