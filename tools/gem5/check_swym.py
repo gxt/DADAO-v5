@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Compile and run the standalone ``swym N`` latency-policy harness.
 
-m19-gem5-001: ``swym N`` is total ``1 + N`` cycles with ``N = immu18[11:0]``
+m19-gem5-001/m19-gem5-006: ``swym N`` is total ``2 + N`` cycles with
+``N = immu18[11:0]``
 (12 bits, no cap).  The figure lives in ``arch/dadao/wuming_latency.hh``
 (``swymCycles`` / ``extraFromTotal``), which is plain C++ over the generated
 cycle table, so this check compiles it directly -- no gem5 build required.

@@ -8,8 +8,8 @@
  * Checked contract (``spec/SimRISC-12 §2`` / ``.tao/contracts/contract-isa
  * §13.1``, user ruling 2026-11-27):
  *   * N = immu18[11:0], 12 bits, no cap (0 <= N <= 4095);
- *   * total cycles = 1 + N; ``extraFromTotal`` therefore returns N, which is
- *     the single lump timing.cc reschedules the next fetch by;
+ *   * total cycles = 2 + N; ``extraFromTotal`` therefore returns 1 + N, which
+ *     is the single lump timing.cc reschedules the next fetch by;
  *   * the SBZ high bits never widen the figure (B6 rejects them as ILLI
  *     first; the mask here is defence in depth).
  *
@@ -58,23 +58,24 @@ main()
     check(!wuming::provisional(*row),
           "swym row is authoritative (provenance %s)", row->provenance);
 
-    const uint64_t values[] = {0, 1, 0x7FF, 4095};
+    const uint64_t values[] = {0, 1, 3, 0x7FF, 4095};
     for (uint64_t N : values) {
         const unsigned total = wuming::swymCycles(*row, N);
-        check(total == 1 + N,
-              "swym %llu: total cycles %u == 1 + N",
+        check(total == 2 + N,
+              "swym %llu: total cycles %u == 2 + N",
               static_cast<unsigned long long>(N), total);
         const unsigned extra = wuming::extraFromTotal(total);
-        check(extra == N, "swym %llu: extra (fetch reschedule) %u == N",
+        check(extra == 1 + N,
+              "swym %llu: extra (fetch reschedule) %u == 1 + N",
               static_cast<unsigned long long>(N), extra);
     }
 
     // The 12-bit field is the whole parameter: high (SBZ) bits never extend
     // the delay even if a caller hands them over.
-    check(wuming::swymCycles(*row, 0xFFF | 0x1000) == 4096,
+    check(wuming::swymCycles(*row, 0xFFF | 0x1000) == 4097,
           "swym: immu18[17:12] ignored, N = immu18[11:0]");
-    check(wuming::swymCycles(*row, 0x3FFFF) == 4096,
-          "swym: all-ones immu18 still 1 + 0xFFF");
+    check(wuming::swymCycles(*row, 0x3FFFF) == 4097,
+          "swym: all-ones immu18 still 2 + 0xFFF");
 
     std::printf("summary: %d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;

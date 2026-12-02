@@ -379,3 +379,8 @@
   - 摘要：**`swym` 行为层周期同步 2+N**（契约 `m19-spec-006` 定稿：017 全族 +1 叠加 016 的 1+N）。`wuming_latency.hh` 的 `swymCycles` 由 `1u + (immu18 & 0xFFF)` 改为 `2u + (immu18 & 0xFFF)`，注释/文档串同步为 `total = 2 + N`、`longest 4097 cycles`；生成表 `wuming_cycles.{hh,cc}` 未动（仍由 `m19-spec-006` 生成）。补丁 1 份改（`src/arch/dadao/wuming_latency.hh`），`series` 108 不变。
   - 摘要：**验证**：g++ 编译真实 header + 生成表做策略探针，`N=0/1/0x7FF/4095 ⇒ total=2/3/2049/4097`、`extra=total-1`（1+N，与 gem5 `execute()` 已花 1 拍一致）；`immu18[17:12]` 置位仍 4097。注入回 `1u +` ⇒ 静态断言与探针双红，`cp`+md5 还原回绿；`check-wuming-cycles` / 私有树 `check-patch-tree`（474 patches）/ `check-component-changelog` rc=0。未跑全量 gem5 构建（改动仅 header 常量）。
   - 执行者：engineer
+
+- **2026-12-03 m19-gem5-006**
+  - 摘要：**`swym` 域外引用同步 2+N（`isa.cc` 注释 + 三个工具）**。`src/arch/dadao/isa.cc` 的 swym 分支注释改为 `total = 2 + N`（`1 + N` 是 SimRISC-12 §2 的 M19 前口径，M19 解码加一拍，契约 `swym = 2 + N`；行为仍由 `wuming::swymCycles` 提供）；`tools/gem5/{check_swym.py,swym_policy_test.cc,check_swym_atomic.py}` 的期望同步为 `2 + N`（`extraFromTotal` = `1 + N`；策略探针加 N=3 样本；原子探针窗口下界 `t0 + 2 + N` = 4097）。补丁 1 份改（`isa.cc`），`make_patch.py` 重导出（1 written / 108 unchanged），`series` 109 不变。
+  - 摘要：**验证**：策略探针 `N=0/1/3/2047/4095 ⇒ total=2/3/5/2049/4097`、`extra=1+N`；`check_swym_atomic` rc=0（共享 `gem5.opt` 冒烟）；`check-wuming-cycles`、私有树 `check-patch-tree`（gem5 段 0 problem）、`check-component-changelog`、`check-knowledge-refs` rc=0。注入 `1 + N` ⇒ 探针红，`cp`+md5 还原回绿。
+  - 执行者：engineer

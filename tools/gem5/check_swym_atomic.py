@@ -7,7 +7,7 @@ and reports through the semihosting exit code (0 = pass).
 Contract checked (``spec/SimRISC-12 §2`` / ``.tao/contracts/contract-isa
 §13.1``, user ruling 2026-11-27):
 
-  * total cycles = ``1 + N`` with ``N = immu18[11:0]``.  Measured from
+  * total cycles = ``2 + N`` with ``N = immu18[11:0]``.  Measured from
     ``cfx_hart cg8 rc4`` (cycle == ns, 1 GHz) around ``swym 0``/``swym 1``/
     ``swym 4095`` in the same run: the ``swym 0`` delta is the per-instruction
     baseline, so ``d(1) - d(0)`` must be 1 and ``d(4095) - d(0)`` must be 4095
@@ -15,12 +15,13 @@ Contract checked (``spec/SimRISC-12 §2`` / ``.tao/contracts/contract-isa
   * atomic: a TIMER that expires *inside* the ``swym 4095`` window is not
     taken mid-instruction.  The async entry must land on the instruction
     boundary after the ``swym`` (``cfx_hart cg15 rc3`` == the address right
-    after it) and no earlier than ``t0 + 4095``; the handler acks the source,
+    after it) and no earlier than ``t0 + 2 + N`` (= ``t0 + 4097`` for
+    N = 4095); the handler acks the source,
     records the capture and returns with ``escape cfx_hart``.
 
 Exit codes: 0 pass; 0xD1/0xD2 cycle delta wrong (1 / 4095); 0xD3 the interrupt
 was never taken; 0xD4 entry IP is not the boundary after ``swym``; 0xD5 entry
-came before the 1 + N window ended; 0xD6 handler entered more than once.
+came before the 2 + N window ended; 0xD6 handler entered more than once.
 Non-guest gem5 stops (fault/timeout) are reported as failures.
 
 The image is built with the shared Vast probe prelude
@@ -117,7 +118,7 @@ def build_rom(mutate: str = "none", skip_cycles: bool = False) -> bytes:
     seq.e(P.set_zw_rb(20, 0, 0))
 
     if not skip_cycles:
-        # ---- phase 1: total = 1 + N, measured around three swym forms ---
+        # ---- phase 1: total = 2 + N, measured around three swym forms ---
         seq.e(P.cfx2rd(15, 8, 4, 10))       # c0
         seq.e(swym_n(0))
         seq.e(P.cfx2rd(15, 8, 4, 11))       # c1
@@ -179,10 +180,10 @@ def build_rom(mutate: str = "none", skip_cycles: bool = False) -> bytes:
     seq.b("ne", 16, "fail_ip", 17)
     seq.e(P.ld_o(18, 21, 8))            # cycle at entry
     seq.e(or_o(19, 5, 5))
-    seq.e(P.add_si(19, 4095 + (100000 if mutate == "window" else 0)))
+    seq.e(P.add_si(19, 4097 + (100000 if mutate == "window" else 0)))
     seq.e(cmp_uo_rd(20, 18, 19))
     seq.e(*P.load_rd(21, 0xFFFF_FFFF_FFFF_FFFF))
-    seq.e(cmp_uo_rd(22, 20, 21))        # 0 <=> entry < t0 + N
+    seq.e(cmp_uo_rd(22, 20, 21))        # 0 <=> entry < t0 + 2 + N
     seq.b("z", 22, "fail_early")
 
     seq.e(*P.exit_seq(RC_OK))
@@ -255,7 +256,7 @@ def main() -> int:
     ap.add_argument("--gem5-args", default="",
                     help="override the fs.py flags (default "
                          "'--cpu-type timing --wuming-cycles'; a negative "
-                         "control can drop them so the 1+N window vanishes)")
+                         "control can drop them so the 2+N window vanishes)")
     ap.add_argument("--dump-scratch", default=None,
                     help="dump the 48-byte scratch: cause_ip, cycle, count, "
                          "d0, d1, d2")
@@ -287,10 +288,11 @@ def main() -> int:
     if rc == RC_OK:
         if args.skip_cycles:
             print("[PASS] TIMER entry at the boundary after swym, no earlier "
-                  "than t0+N")
+                  "than t0+2+N")
         else:
-            print("[PASS] swym 0/1/4095 deltas are 1+N; TIMER entry at the "
-                  "boundary after swym, no earlier than t0+N")
+            print("[PASS] swym deltas track N (d(1)-d(0)=1, "
+                  "d(4095)-d(0)=4095); TIMER entry at the boundary after "
+                  "swym, no earlier than t0+2+N")
         print(f"gem5 tail:\n{tail}")
         return 0
     meaning = {
@@ -299,7 +301,7 @@ def main() -> int:
         RC_NO_ENTRY: "TIMER interrupt was never taken (or taken more than "
                      "once: entry count != 1)",
         RC_BAD_IP: "async entry IP is not the boundary after swym",
-        RC_EARLY: "async entry happened before the 1 + N window ended",
+        RC_EARLY: "async entry happened before the 2 + N window ended",
         None: "no guest exit (fault/timeout)",
     }.get(rc, f"unexpected guest exit 0x{rc:02x}")
     print(f"[FAIL] {meaning} (guest exit {rc if rc is None else hex(rc)})")
