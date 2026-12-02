@@ -153,6 +153,7 @@ DADAO 提供四组各 64 个、每个 64 位的用户寄存器，对运行中的
 
 - 用户 VA 顶 `TASK_SIZE`；MemRAS = `[TASK_SIZE-0x10000, TASK_SIZE)`；`ra0`：`RACNT=0`、`MRPTR=TASK_SIZE-8`、`[63:54]=0`；`TASK_SIZE-8` 槽写 0（无效条目，供 `RACNT==0` 的 `ret` 判 `RASUF`）。[DADAO-21 §3.5]
 - 初始栈数据（argc/argv/envp/auxv/字符串）全部位于 MemRAS 之下（最高地址 ≤ `TASK_SIZE-0x10000`）；`SP` 指向 argc，栈向下长；不复制初始向量。[DADAO-21 §3.5]
+- 该布局与用户态 stack protector 无关；`-fstack-protector*` 启用时仍保留顶端 64 KiB MemRAS，栈数据在其下。[DADAO-21 §3.5]
 - 内核入口保存用户 `ra0` 到 `pt_regs.ra[0]`，内核 `ra0=0`；`escape` 恢复。[DADAO-21 §3.5]
 - Tiny 默认不设 MemRAS（仅 RAS 专项测试例外）；qemu-user/gem5-se 镜像同一布局。[DADAO-21 §3.5]
 

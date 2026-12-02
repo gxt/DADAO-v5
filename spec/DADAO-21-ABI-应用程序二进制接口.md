@@ -387,6 +387,7 @@ Kaiwu-Vast 的用户地址空间顶为 `TASK_SIZE`；初始用户上下文（exe
 - **MemRAS**：`[TASK_SIZE - 0x10000, TASK_SIZE)`（顶端 64 KiB）；`ra0`：`RACNT = 0`，`MRPTR = TASK_SIZE - 8`（8 字节对齐，MemRAS 栈顶槽），`ra0[63:54] = 0`；`TASK_SIZE - 8` 槽写 0（无效条目），使 `RACNT == 0` 的 `ret` 读该槽时按 `RASUF` 处理。
 - **初始栈数据**：`argc/argv/envp/auxv/字符串` 全部放在 MemRAS **之下**（最高地址不超过 `TASK_SIZE - 0x10000`）；`SP` 指向 `argc`，栈继续向下增长。**不需要复制**已有的初始向量。
 - **映射**：MemRAS 必须可读写（专用映射或由 stack VMA 覆盖）；顶端 64 KiB 与栈数据不重叠。
+- 该布局与用户态 **stack protector** 无关：无论 `-fstack-protector*` 是否启用，顶端 64 KiB 始终保留给 MemRAS，栈数据（含 canary/相关 TLS）都在 MemRAS 之下。
 - 内核异常入口把用户 `ra0` 保存到 `pt_regs.ra[0]`，内核上下文 `ra0 = 0`；`escape` 时恢复用户值。
 - **Tiny 默认不设 MemRAS**（`MRPTR=0`），只有**专门测试 RAS** 的用例可以显式设 MemRAS；`tests/arch` 维持不设。
 - qemu-user 与 gem5-se 的用户态执行器必须按同一约定：栈数据放在 `TASK_SIZE-0x10000` 以下，顶端 64 KiB 作 MemRAS，`ra0.MRPTR = TASK_SIZE-8`。

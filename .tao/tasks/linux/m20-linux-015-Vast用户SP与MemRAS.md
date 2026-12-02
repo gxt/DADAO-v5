@@ -26,6 +26,8 @@
 
 ## 验收
 
+- **stack protector**：用 `-fstack-protector-strong` 重编深度 >63 用例，仍须保留顶端 64 KiB MemRAS、栈数据在其下、用例不 RASOF。
+
 - `start_thread` 设置后：新 exec 的用户 `SP` 指向 argc（数据 ≤ `TASK_SIZE-0x10000`）、`ra0.MRPTR = TASK_SIZE-8`（`RACNT=0`，槽 0）；`/proc/<pid>/stat`/`ptrace` 或探针可读到 frame 的 SP/ra0；
 - **深度 >63 的用户调用链不触发 RASOF**，且 MemRAS 条目写入 `[TASK_SIZE-64K, TASK_SIZE)`，不覆盖 argv/env/stack 数据；深度回到 ≤63 时 RegRAS/MemRAS 弹栈正确；
 - 注入：把 `ra0` 设 0（不启用 MemRAS）⇒ 深度 >63 用例 RASOF；把初始栈顶放回 `TASK_SIZE`（与顶端 64K MemRAS 重叠）⇒ 用例红；`cp`+md5 还原 ⇒ 绿；

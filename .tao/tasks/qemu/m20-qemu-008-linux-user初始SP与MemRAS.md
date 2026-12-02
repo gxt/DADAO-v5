@@ -29,6 +29,8 @@
 
 ## 验收
 
+- **stack protector**：用 `-fstack-protector-strong` 重编深度 >63 用例，仍须保留顶端 64 KiB MemRAS、栈数据在其下、用例不 RASOF。
+
 - `tests/ee-user`/相关 qemu-user 必跑；深度 >63 用例基线绿、注入红；
 - 现有 qemu-user 测试不回归（至少 `check-syscall-abi`、代表性用户态集）；
 - 私有树单 commit（base+1）、`make_patch` 导出；不提交 git；证据 `run.sh`；完成区 ≤30 行。
