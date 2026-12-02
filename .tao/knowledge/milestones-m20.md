@@ -31,7 +31,6 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-testcases-046 | 2026-12-02 22:22 | 2–3 天 | K0–K6 裁剪：删 S6/K2-K5 supv mask 例外，通用迁 kselftest |
-| m20-chipyard-008 | 2026-12-02 21:02 | 4–6 h | chipyard Vast power 超时与 verilator 孤儿进程 |
 | m20-infra-022 | 2026-12-02 11:00 | 2–3 天 | 削减交叉引用与重复注释（阶段 A 门控+盘点） |
 | m20-spec-010 | 2026-12-02 10:50 | 4–8 h | 保留口径 A 已合；B qemu/gem5 已合，chipyard 腿等 018 |
 | m20-testcases-027 | 2026-12-02 07:22 | 2–4 天 | tests/arch + tests/inst 迁移到 ADR-0065（阶段 A 先行） |
@@ -41,6 +40,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-chipyard-008 | 2026-12-02 22:55 | Vast power 超时与 verilator 孤儿（窗口/rc3/组杀） |
 | m20-linux-014 | 2026-12-02 20:27 | ra0/MemRAS 运行时回归 + 用户 rd2/rd3 往返（K4 镜像） |
 | m20-linux-013 | 2026-12-02 18:40 | rd2/rd3 退出内核、switch_to 汇编化、ra0 初始化（S2 门控） |
 | m20-linux-012 | 2026-12-02 15:33 | ADR-0066 内核模型迁移 + switch_to last 修复（K5 harness 改 kernel_wait） |
