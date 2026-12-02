@@ -271,6 +271,11 @@
 
 ## M20
 
+- **2026-12-03 `m20-spec-010`**
+  - 摘要：**保留寄存器访问语义（阶段 B chipyard 腿）**：`GewuFile` 的 `cfx_hart cg8 rc2` 从读 0 改为**读/写任何访问都 ⇒ `CFXREG`**——删除 `isHartReserved` 行解码及其 read mux 分支（`anyRead` 不再含 rc2；`anyWrite` 原本就不含），`cg8 rc0/rc1/rc3/rc4/rc5` 的 RO 值不变；monitor `cfx0`–`cfx3 cg15 rc3` 同样从读 0 改为**任何访问 ⇒ `CFXREG`**——删除 `isAsyncReserved` 及其 `readBase`/`baseRdata` 分支，`cg15 rc2`（async source mask）仍 RW。与 QEMU/gem5 阶段 B 同口径（两引擎 `hart` 读路径无 rc2 case、monitor 只保留 rc2 寄存器）。
+  - 摘要：**验证**：私有树 Vast/Tiny elab+Verilator rc=0、`%Error`=0（sim md5 `4ed0e3cc…` / `7f1bdc44…`）；`cfxresv` 探针 Vast 21 槽、Tiny 11 槽全 PASS：`cfx_hart cg8 rc2` 读/写 cause 均 `0x4` 且读故障不改 rd（哨兵 `0x0123…def` 保留），monitor `cg15 rc3` 读/写 cause `0x4`、`cg15 rc2` 写/读回 `0xfedc…3210` 仍 RW，邻居 `cg8 rc3/rc4/rc5` 与 `rc0/rc1` 值正常；注入「让 rc2 读成功（返回 0）」⇒ 探针红，`cp`+md5 还原重建 ⇒ 回绿；私有 `check-patch-tree`（chipyard 段 0 problem）/`check-component-changelog`/`check-index-blobs`/`check-arch-self-test` rc=0。不改 spec/契约/IDL/版本，不改 `WumingFP`，不综合。
+  - 执行者：engineer
+
 - **2026-12-02 `m20-chipyard-009`**
   - 摘要：**`cfx_power` `cg6` 块 1 = 8 KiB SRAM（`m20-spec-006` 裁定，`spec/Kaiwu §3`）**。`GewuCfxParams` 增可选 `space1: Option[GewuCfxSpace]`（`GewuCfxSpace(base, desc, size, attr)`，`start = base − (cfxha<<42)`）；`GewuFile` 的 `cg6` 读取按块号选块 0/1，块 2–15 仍读 0；`WumingGewuParams` 给 Vast 的 `cfx_power` 填 `space1 = powerBase`（`desc=0x3`、`size=0x2000`、`attr=0x7`），块 0 保持 BootROM（`desc=0x5`、`start=0x3ff_ffff_0000`、`size=0x1_0000`、`attr=0x5`）；Tiny 无 `powerBase` ⇒ 块 1–15 全 0。**验证**：Vast/Tiny 私有树 elab+Verilator rc=0、`%Error`=0；最小探针经 `+loadmem` dump `cfx_power cg6` 10 槽（块 0 四字段 + 块 1 四字段 + 块 2/15 desc），与 `contracts/machine.yaml`/`spec/Kaiwu §3` 现场派生值逐槽一致；注入 `space1 = None` ⇒ 块 1 槽红，`cp`+md5 还原重建 ⇒ 回绿；私有 `check-patch-tree` chipyard 段 0 problem、`check-knowledge-refs` rc=0。
   - 执行者：engineer
