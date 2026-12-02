@@ -15,7 +15,7 @@
   * `cg15` 入口记录/捕获槽的行号 / 访问属性 / 位宽、位图“软件只读（写忽略）”与
     “每次进入整体覆盖 / 无 `frame_valid`”：`spec/DADAO-12` §4.7 与 §5.4（二）(三)；
   * 来源掩码在 `cfx0`–`cfx3 cg15 rc2`、复位全 1、`0=允许/1=屏蔽`（`cg15 rc3`
-    保留读 0）：
+    保留，访问 ⇒ `CFXREG`）：
     `spec/DADAO-12` §4.1–§4.4 与 §5.4（一）；
   * `escape` 的 `imms18` SBZ、`cg5 rc0`–`rc3` 出口意图与三类拒绝（升权/目标未实现/`cfxha` 不符）：
     `spec/DADAO-12` §5.1/§5.4（七）；
@@ -124,7 +124,7 @@ def facts(root):
                           % (mask_bit, timer_ha))
 
     # cg15 table (spec §4.7, ADR-0064 D5): rc0-rc5 entry record (HW/RO),
-    # rc14/rc15 configuration (RW); rc6-rc13 reserved.  cg9 is reserved now.
+    # rc14/rc15 configuration (RW); rc6-rc13 reserved.  cg9 is deleted now.
     rows = {}
     for rc, _name, regname, _init, access, note in re.findall(
             r"^\|\s*15\s*\|\s*(\d+)\s*\|\s*([^|]+?)\s*\|\s*"
@@ -152,8 +152,20 @@ def facts(root):
                           % (len(expect_rows), len(rows)))
     if not re.search(r"^\|\s*15\s*\|\s*6–13\s*\|\s*reserved", spec, re.M):
         raise OracleError("spec §4.7: cg15 rc6-rc13 reserved row not found")
-    if not re.search(r"`cg9` 归 reserved|`cg9` 不再用于异步", spec):
-        raise OracleError("spec §4.7: cg9 reserved rule not found")
+    # cg9 is deleted from the cfx_hart table/prose (2026-12-02 口径):
+    # no cg9 row in §4.7 and no cg9 mention in the SEE body.
+    hart_section = spec.split("### 4.7 cfx_hart", 1)[1].split("\n### ", 1)[0]
+    if re.search(r"^\|\s*9\s*\|", hart_section, re.M):
+        raise OracleError("spec §4.7: cg9 row must be deleted")
+    spec_body = spec.split("\n## 附录：版本与变更记录", 1)[0]
+    if re.search(r"`cg9`", spec_body):
+        raise OracleError("spec body: cg9 must be deleted")
+    # cg8 rc2 is reserved; any access (read or write) ⇒ CFXREG (not read 0).
+    if not re.search(
+            r"^\|\s*8\s*\|\s*2\s*\|[^\n]*保留（访问 ⇒ `CFXREG`）", spec, re.M):
+        raise OracleError("spec §4.7: cg8 rc2 must be reserved (access ⇒ CFXREG)")
+    if re.search(r"^\|\s*8\s*\|\s*2\s*\|[^\n]*读\s*0", spec, re.M):
+        raise OracleError("spec §4.7: cg8 rc2 must not read 0")
     # rc0-rc5 are written by hardware only; a software write is ignored without
     # an exception (m18-spec-008 / ADR-0064 D5).
     for name, (_rc, _access, cell) in (
@@ -222,11 +234,13 @@ def facts(root):
         if "当前运行模式" not in note:
             raise OracleError("spec §4.%s: mask must follow the running mode"
                               % name)
-    if not re.search(r"`cg8 rc1` 归 reserved", spec):
+    if not re.search(r"`cg8 rc1` 保留（访问 ⇒ `CFXREG`）", spec):
         raise OracleError("spec §4.1-§4.4: cg8 rc1 must be reserved")
-    # `cg0`-`cg3 rc4` is not defined any more (`ADR-0061` D5).
-    if not re.search(r"`rc4`\s*不定义（保留，访问触发 `CFXREG`）", spec):
+    # `cg0`-`cg3 rc4` is reserved (access ⇒ `CFXREG`).
+    if not re.search(r"`rc4`–[^\n]*保留（访问 ⇒ `CFXREG`）", spec):
         raise OracleError("spec §3: rc4 must be reserved (CFXREG)")
+    if not re.search(r"`cg15 rc3` 保留（访问 ⇒ `CFXREG`）", spec):
+        raise OracleError("spec: cg15 rc3 must be reserved (CFXREG)")
 
     # ADR-0064 is the decision this probe implements.
     if not re.search(r"D5|cg15", adr):

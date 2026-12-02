@@ -7,7 +7,7 @@ recursive = false
 sha256 = "d3d05155cbffcf8ab1ce1f9cfcd867811ea028dad9f7f5f6774442c83b9f492d"
 
 [files."DADAO-12-SEE-主管系统运行环境.md"]
-sha256 = "b4d8e738ceeb72b6af84b80bb915dd12898b32a0b3f8235afca5ed0067688329"
+sha256 = "94375b8f47c4adfd9332c44f19e14f67b33ea0307675caa744fa56648ca667aa"
 
 [files."DADAO-13-HEE-超管系统运行环境.md"]
 sha256 = "17818082946ca309f33faf193b7b5cba294cb9466765569c9a34f81e47428684"

@@ -78,7 +78,7 @@ ASYNC_SRC_TIMER, ASYNC_SRC_PMEM = 1 << CFX_HART, 1 << CFX_PMEM
 # ——rc0–rc5 入口记录（HW/RO）、rc14/rc15 配置（RW），rc6–rc13 reserved（⇒ CFXREG）；
 # rc4 为本次源集合、rc5 为原始 pending 汇总（位 = 源 cfxha），无有效位/无 frame_valid。
 # `cfx0`–`cfx3`（monitor）只有 rc2 = 本运行模式异步来源掩码（位 = 源 cfxha，
-# 0 = 允许、1 = 屏蔽、复位全 1，按**当前运行模式**取行求值）；rc3 保留读 0。
+# 0 = 允许、1 = 屏蔽、复位全 1，按**当前运行模式**取行求值）；rc3 保留（访问 ⇒ `CFXREG`）。
 CG15_PREV_MODE, CG15_PREV_CFX, CG15_PREV_INTR_MASK, CG15_CAUSE_IP, \
     CG15_SRC_FRAME, CG15_SRC_PENDING = 0, 1, 2, 3, 4, 5
 CG15_ASYNC_INTR_MASK = 2
@@ -405,7 +405,7 @@ class Cfx:
         if cg == 15 and self.cg15 is not None:
             # cfx_hart：rc0–rc5 入口记录 HW/RO（软件写忽略、不产生异常），
             # rc14/rc15 软件可读写，其余保留（访问 ⇒ CFXREG）。cfx0–cfx3：
-            # 只有 rc2 = 异步来源掩码（RW，整 64 位）；rc3 保留读 0。
+            # 只有 rc2 = 异步来源掩码（RW，整 64 位）；rc3 保留（访问 ⇒ `CFXREG`）。
             if self.cfxha == CFX_HART and \
                     (0 <= rc <= 5 or rc in (CG15_SWITCH, CG15_VECTOR)):
                 if rc <= 5:
@@ -2462,7 +2462,7 @@ def _op_trap(m, insn):
 def _op_escape(m, insn):
     # spec/SimRISC-11 §3（编码层）：`escape cfxHA` 只提供 cfxha，`imms18` 必须为 0
     # （SBZ）——非 0 ⇒ ILLI；保留 cfxha ⇒ ILLI。两者都先于目标判定与任何状态切换
-    # （spec/DADAO-12 §5.1 步骤 0）。旧 `+0/+4` 偏移与 `cg9` 帧选择位作废。
+    # （spec/DADAO-12 §5.1 步骤 0）。旧 `+0/+4` 偏移与帧选择位作废。
     if insn["imms18"] != 0:
         raise Fault("Illegal")
     cfxha = insn["cfxha"]
@@ -3203,13 +3203,17 @@ def self_test():
        (ch.cg15[CG15_SWITCH], ch.cg15[CG15_VECTOR]),
        (MODE_JAIL, 0x0FFF_0000_1004))
 
-    # 旧 cg9 捕获组、旧 cg8 掩码/定时器面全部归 reserved（访问 ⇒ CFXREG）。
-    for cg, rc, name in ((9, 0, "cg9_reserved_0"),
-                         (9, 5, "cg9_reserved_5"),
-                         (9, 14, "cg9_reserved_14"),
-                         (8, 1, "cg8_rc1_reserved"),
-                         (8, 4, "cg8_rc4_reserved"),
-                         (8, 5, "cg8_rc5_reserved")):
+    # cfx_hart 的保留 rc 与既有无定义面：访问（读/写）⇒ CFXREG。
+    # cg8 rc2 为保留寄存器（spec/DADAO-12 §4.7）：读、写都触发 CFXREG（不是读 0）。
+    for write, name in ((False, "cg8_rc2_reserved_read"),
+                        (True, "cg8_rc2_reserved_write")):
+        try:
+            ch.access(8, 2, write, 0)
+            eq(name, "no-fault", "CfxReg")
+        except Fault as exc:
+            eq(name, exc.cause, "CfxReg")
+    for cg, rc, name in ((8, 6, "cg8_rc6_reserved"),
+                         (8, 63, "cg8_rc63_reserved")):
         try:
             ch.access(cg, rc, True, 0)
             eq(name, "no-fault", "CfxReg")
@@ -3276,7 +3280,7 @@ def self_test():
         except Fault as exc:
             eq("cg16_absent_%s" % name, exc.cause, "CfxReg")
 
-    # cg15 只由 cfx_hart（捕获组）与 monitor（rc3 掩码）实现；其它 cfx ⇒ CFXREG。
+    # cg15 只由 cfx_hart（捕获组）与 monitor（rc2 掩码）实现；其它 cfx ⇒ CFXREG。
     for obj, name in ((Cfx(63, 0, MODE_HYPV, MASK64), "power"),
                       (Cfx(CFX_PMEM, 0, MODE_SUPV, MASK64), "pmem")):
         try:

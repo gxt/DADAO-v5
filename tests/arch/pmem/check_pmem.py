@@ -202,8 +202,10 @@ def facts(root):
             raise OracleError("spec §1: cfx %s not found" % need)
 
     # ADR-0064: per-source cg16 face, pending is ack-only, cg15 captures.
-    if not re.search(r"`cg9` 不再用于异步|`cg9` 归 reserved", spec):
-        raise OracleError("spec §4.7: 'cg9 is not the async capture' missing")
+    # 2026-12-02 口径：cfx_hart cg9 已删除（正文/表格），不得再作为异步捕获组。
+    spec_body = spec.split("\n## 附录：版本与变更记录", 1)[0]
+    if re.search(r"`cg9`", spec_body):
+        raise OracleError("spec body: cg9 must be deleted")
     if not re.search(r"每次异步进入都整体覆盖|每次进入整体覆盖", spec):
         raise OracleError("spec: 'every entry overwrites cg15' missing")
     if not re.search(r"cg16.*rc16|rc16.*mask", spec):
