@@ -126,6 +126,27 @@ def _normalize_index(text: str) -> str:
     return re.sub(r"^index [0-9a-f]+\.\.[0-9a-f]+.*\n", "", text, flags=re.MULTILINE)
 
 
+def _index_new_hash(text: str) -> str | None:
+    m = re.search(r"^index [0-9a-f]+\.\.([0-9a-f]+)", text, flags=re.MULTILINE)
+    return m.group(1) if m else None
+
+
+def _same_patch_body(old: str, new: str) -> bool:
+    """True when the two patches describe the same change.
+
+    The body comparison ignores the ``index`` line (abbreviation length varies),
+    but the new-blob hash must still agree up to abbreviation: a hand-edited
+    patch body can leave a *stale* full hash that no longer matches its content,
+    and skipping the write would keep ``check-index-blobs`` red.
+    """
+    if _normalize_index(old) != _normalize_index(new):
+        return False
+    ho, hn = _index_new_hash(old), _index_new_hash(new)
+    if ho is None or hn is None:
+        return True
+    return ho.startswith(hn) or hn.startswith(ho)
+
+
 def changed_paths(source: Path, commit: str, skip_paths: frozenset[str]) -> list[str]:
     # E1 guarantees the worktree is clean and the changes are committed, so a
     # plain `git diff <base>` (against the worktree, which equals HEAD) already
@@ -175,7 +196,7 @@ def export(
         target = patches_dir / f"{rel}.patch"
         # §6.2 idempotent write: compare before writing
         # Normalize index line for comparison (core.abbrev varies).
-        if target.is_file() and _normalize_index(target.read_text()) == _normalize_index(body):
+        if target.is_file() and _same_patch_body(target.read_text(), body):
             skipped += 1
             continue
         target.parent.mkdir(parents=True, exist_ok=True)

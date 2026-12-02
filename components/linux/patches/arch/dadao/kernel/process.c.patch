@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/process.c b/arch/dadao/kernel/process.c
 new file mode 100644
-index 000000000..171800fb3
+index 000000000..3ec6e3317
 --- /dev/null
 +++ b/arch/dadao/kernel/process.c
 @@ -0,0 +1,866 @@
