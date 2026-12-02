@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-linux-013 | 2–4 天 | 内核汇编清理：rd2/rd3 退出、switch_to 汇编化、ra0 初始化与 RASOF 处理 |
 | m20-linux-011 | 1–2 天 | 用户态页故障风暴卡死内核（ISS-m20-111，从 008 拆出）｜**等 008** |
 | m20-linux-009 | 1–2 天 | mode-switch 首因（用户 IP 以 supv 运行） |
 | m20-linux-010 | 2–4 h | 内核 defconfig 缺 SYSVIPC/NET |
