@@ -262,6 +262,7 @@ def _value_problem(symbol: str, value: str, pins: dict[str, str],
 def audit_scripts(root: Path, rep: Report) -> tuple[int, int, int]:
     """Return (scripts with pins, images, symbols)."""
     symbols = config_pins.parse_kconfig(config_pins.kconfig_path(root))
+    known = config_pins.known_symbols(root)
     expected = set(symbols)
     pinned, images_seen = 0, 0
     script_paths = []
@@ -341,7 +342,7 @@ def audit_scripts(root: Path, rep: Report) -> tuple[int, int, int]:
             label = f"{path.name}{'[' + name + ']' if name else ''}"
             if not name:
                 missing = sorted(expected - set(pins))
-                extra_keys = sorted(set(pins) - expected)
+                extra_keys = sorted(set(pins) - set(known))
                 if missing:
                     problems.append(f"{label} 缺 " + "、".join(missing))
                 if extra_keys:
@@ -350,7 +351,7 @@ def audit_scripts(root: Path, rep: Report) -> tuple[int, int, int]:
                 changed = sorted(pins)
             else:
                 changed = sorted(overrides[name])
-                extra_keys = sorted(set(changed) - expected)
+                extra_keys = sorted(set(changed) - set(known))
                 undeclared = sorted(set(changed) - set(base))
                 if extra_keys:
                     problems.append(f"{label} 多出不存在符号 "
@@ -360,7 +361,7 @@ def audit_scripts(root: Path, rep: Report) -> tuple[int, int, int]:
                                     + "、".join(undeclared))
             for symbol in changed:
                 value = pins[symbol]
-                spec = symbols.get(symbol)
+                spec = known.get(symbol)
                 if spec is None:
                     continue  # already reported as an extra key
                 why = _value_problem(symbol, value, pins, spec)
@@ -432,6 +433,11 @@ def _self_test() -> int:
     try:
         (tmp / config_pins.KCONFIG_REL).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(config_pins.kconfig_path(REPO), tmp / config_pins.KCONFIG_REL)
+        extra = REPO / config_pins.KCONFIG_EXTRA_REL
+        if extra.exists():
+            dest = tmp / config_pins.KCONFIG_EXTRA_REL
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(extra, dest)
         for scripts_dir in SCRIPTS_DIRS:
             shutil.copytree(REPO / scripts_dir, tmp / scripts_dir,
                             ignore=shutil.ignore_patterns("__pycache__"))

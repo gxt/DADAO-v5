@@ -123,6 +123,27 @@ def kconfig_path(root: Path | str | None = None) -> Path:
     return (REPO if root is None else Path(root)) / KCONFIG_REL
 
 
+#: The production Kconfig fragment: symbols here are *not* milestone pins (the
+#: per-script base set must still cover :data:`KCONFIG_REL` exactly), but a
+#: script may pin them explicitly when a shared build tree would otherwise keep
+#: a stale value (e.g. ``CONFIG_DADAO_K6_SHELL`` for the K4 switch image).
+KCONFIG_EXTRA_REL = Path("components/linux/patches/arch/dadao/Kconfig.patch")
+
+
+def known_symbols(root: Path | str | None = None) -> dict[str, Symbol]:
+    """All DADAO config symbols: milestone set plus the production fragment.
+
+    The milestone set stays the *required* pin set; this union is only used to
+    validate that an extra pin names a real symbol.  A missing production
+    fragment (e.g. in the checker's self-test temp tree) leaves the union equal
+    to :func:`symbols`, preserving the old behaviour.
+    """
+    out = dict(symbols(root))
+    path = (REPO if root is None else Path(root)) / KCONFIG_EXTRA_REL
+    if path.exists():
+        out.update(parse_kconfig(path))
+    return out
+
 _CACHE: dict[Path, dict[str, Symbol]] = {}
 
 
