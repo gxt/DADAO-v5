@@ -25,6 +25,14 @@
 
 ## 范围
 
+### A0. 入口 staged 对改 rd4/rd5（2026-12-02 用户确认）
+
+- 把入口/出口的 staged 对从 `rd20/rd21` 改为 `rd4/rd5`：`rd4` 兼作块索引，RD 块用一次 `{rd6:rd63}`（不再拆 `{rd4:rd19}`+`{rd22:rd63}`）；`rd5` 单存；恢复时 `rd1/rd2/rd3/rd5/rd4` 最后、`rb3` 最终。
+- 最早入口仍用 `cg7 rc63/rc62` 暂存被打断的 `rd4/rd5`；`DADAO_SAVE_STATUS` 的 `rd4/rd5` 在 capture 后使用，安全。
+- 同步注释；`rd20/rd21` 只保留普通 caller-saved 临时用途（`DADAO_CLOSE_SUPV_ASYNC`/exit intent），不再承担 staged/索引。
+- 验证：K0/K2/K5/K6、S2、ra0（`RACNT=62` 用例）、config-pins；删除暂存或让块含索引的注入 ⇒ 红，还原 ⇒ 绿。
+
+
 ### A. 审计（先出清单再动手）
 
 对 `check_k0/k1/k2/k5/k6`、`k4_switch_probe`、`k5_signal_probe`、`check_suite` 的每个自定义相位/断言分类：
