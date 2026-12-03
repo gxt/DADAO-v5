@@ -21,6 +21,9 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-049 | 1 h | futex 证据脚本注入独立 phase 目录（ISS-161） |
+| m20-testcases-050 | 2–4 h | check_cfx02_regs 期望表按 ADR-0065 重派生（ISS-301） |
+| m20-spec-014 | 1–2 h | SYS_ISTTY(1/2) 口径判定 + 候选（ISS-281） |
 | m20-infra-027 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（sa_mask/scope_id/sockopt/MINSIGSTKSZ/shminfo） |
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 | m20-infra-026 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
