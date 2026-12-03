@@ -1,6 +1,6 @@
 # Kaiwu：测试机运行环境（v5 自定）
 
-> **状态**：当前（0.4.9，2026-12-03 修订；0.4.7 定稿 2026-11-29，0.4.0 发布 2026-11-08，0.3.1 生效于 2026-10-16：正文术语 `PC` → `IP`；完整版本记录见文末「附录：版本与变更记录」）
+> **状态**：当前（0.4.10，2026-12-03 修订；0.4.9 2026-12-03，0.4.7 定稿 2026-11-29，0.4.0 发布 2026-11-08，0.3.1 生效于 2026-10-16：正文术语 `PC` → `IP`；完整版本记录见文末「附录：版本与变更记录」）
 >
 > **版本与变更记录细则**：版本号 `x.y.z`——**`x=0` 表示尚未正式发布；正式发布后 `x≥1`**；**大改动 `y+1`、有影响的小改 `z+1`**；当前版本见上行「状态」。
 >
@@ -68,7 +68,6 @@ v5 测试机使用的核内地址空间按 profile 划分如下（均为 48 位�
 |------|------|------|-----------------|------|
 | **BootROM** | `0xffff_ffff_0000` | 64 KiB | 63 / `power` | 唯一非易失启动源；复位向量 = 起始 = `0xffff_ffff_0000`（镜像偏移 0） |
 | **PA RAM** | `0`（PA 空间） | 1 GiB | —（内存窗口） | 物理存储器 `[0, 1 GiB)`；CPU 只能经 PTW 从 VA 访问（§1.2），不设核内地址别名；内部分区（页表页 / boot info / 内核 / initramfs）见 `§6.3` |
-| **umon SRAM** | `0x03ff_0000_0000` | 64 KiB | 0 / `umon` | U-mode 异常向量默认等于起始地址；内部布局见下表；越界 ⇒ `CFXMEM` |
 | **smon SRAM** | `0x0bff_0000_0000` | 64 KiB | 2 / `smon` | S-mode 异常向量默认等于起始地址；内部布局见下表；越界 ⇒ `CFXMEM`；M11 保留不使用 |
 | **hmon SRAM** | `0x0fff_0000_0000` | 64 KiB | 3 / `hmon` | H-mode 异常向量默认等于起始地址；内部布局见下表；越界 ⇒ `CFXMEM` |
 | **ptw SRAM** | `0x13ff_0000_0000` | 8 KiB | 4 / `ptw` | 内部布局见 8 KiB cfx SRAM 表；越界 ⇒ `CFXMEM` |
@@ -79,7 +78,9 @@ v5 测试机使用的核内地址空间按 profile 划分如下（均为 48 位�
 | **time SRAM** | `0xfbff_0000_0000` | 8 KiB | 62 / `time` | 同上 |
 | **power SRAM** | `0xffff_0000_0000` | 8 KiB | 63 / `power` | 同上；与 BootROM 同属 cfxha 63 段的不同区间 |
 
-**`Kaiwu-Vast` 64 KiB mode SRAM 内部布局（`0x0000..0x10000`；umon/smon/hmon）**
+- **内存窗口顶部的 umon 保留区**：`0x03ff_0000_0000` 起的 **64 KiB** 是**内存窗口（`addr[47:42] = 0`）顶部的 umon 保留区**（VA，经 PTW 访问），供 U-mode 异常向量/测试载体使用；它**不属任何 cfx 的核内空间**——`cfx0` 没有 42 位内部空间，其 `cg6` 16 块全 `exists = 0`（见 `§3`）。内部偏移沿用下表。
+
+**`Kaiwu-Vast` 64 KiB mode SRAM / umon 保留区内部布局（`0x0000..0x10000`；smon/hmon SRAM 与 umon 保留区）**
 
 | 偏移 | 大小 | 名称 / 用途 |
 |------|------|-------------|
@@ -100,7 +101,7 @@ v5 测试机使用的核内地址空间按 profile 划分如下（均为 48 位�
 | `0x2000` | 40 KiB | `ENTRY` / 代码窗口（`..+0xBFFF`） |
 | `0xC000` | 16 KiB | `STACK`（`..+0xFFFF`；`SP = SRAM_BASE + 0x10000`） |
 
-- **三个 mode SRAM 各一份**：`umon`（`0x03ff_0000_0000`）、`smon`（`0x0bff_0000_0000`）、`hmon`（`0x0fff_0000_0000`）三个 64 KiB SRAM **各自独立**持有上表的同一套偏移布局（含 `MAILBOX`、`tohost`、`fromhost` 与参数块），三者不共享、不互相映射；`MAILBOX` magic 与 Tiny 同值，`tohost`/`fromhost` 协议见 `§6.4`。
+- **两个 mode SRAM 各一份，umon 保留区同一套偏移**：`smon`（`0x0bff_0000_0000`）、`hmon`（`0x0fff_0000_0000`）两个 64 KiB SRAM **各自独立**持有上表的同一套偏移布局（含 `MAILBOX`、`tohost`、`fromhost` 与参数块），三者不共享、不互相映射；`umon` 保留区（`0x03ff_0000_0000`，内存窗口顶部 **VA**，不是 SRAM）按同一套偏移使用；`MAILBOX` magic 与 Tiny 同值，`tohost`/`fromhost` 协议见 `§6.4`。
 - **不设 guard**：系统态没有 page fault，栈向下溢出不设不映射的 guard 区间。
 - 各段是否再细分交给该 cfx 的实现/用例，本册只定上述偏移与容量。
 
@@ -118,12 +119,12 @@ v5 测试机使用的核内地址空间按 profile 划分如下（均为 48 位�
 
 - **系统态测试（S/H）**：stack **16 KiB**，放各自 64 KiB mode SRAM 内（见上布局）；**不设 guard**（系统态无 page fault，guard 无用）；**不设 MemRAS**（`ra0.MRPTR` = 0）。
 - **用户态测试（U）**：stack **16 MiB**，放用户空间（PA RAM，经页表映射，向下增长）；**MemRAS 紧贴用户 stack 之上，缺省一页 = 64 KiB**，`ra0.MRPTR` 指向该区起点（8 B 对齐）、`ra0.RACNT` 由测试在启用时维护。
-- **测试载体落点按运行模式**：U 态测试 → umon SRAM；S 态测试 → smon SRAM；H 态测试 → hmon SRAM。
+- **测试载体落点按运行模式**：U 态测试 → umon 保留区（内存窗口顶部 VA）；S 态测试 → smon SRAM；H 态测试 → hmon SRAM。
 - 以上仅为 `tests/arch` 的测试约定；正常程序按各自情况处理，不构成 profile 级规定。
 
 - **BootROM 尺寸**：上游 `DADAO-12` 只要求 `cfx_power` BootROM **≥64 KiB**，实际大小由本册按 profile 规定（Tiny 8 KiB、Vast 64 KiB）；复位向量两 profile 均为 `0xffff_ffff_0000`——Tiny 在其 BootROM 起始（镜像内偏移 0）、Vast 亦在其 BootROM 起始（64 KiB 镜像的全部即是末 64 KiB，镜像内偏移 0）。Tiny 的 8 KiB 低于上游下限，见 `§1.1` 的偏离说明。
 - **不做双映射**：Tiny 的 SRAM 只在 cfxha 63 段的 `0xffff_ff00_0000`、hmon SRAM 只在 cfxha 3 段的 `0x0fff_0000_0000`；Vast 的 PA RAM 只在 `[0, 1 GiB)` 并仅经页表 VA 映射。两 profile 都不设「同一存储的多地址别名」。
-- **umon 保留区不属 cfx0**：Vast 的 umon 64 KiB（`0x03ff_0000_0000`）位于内存窗口顶部，供 U-mode 异常向量/测试载体使用；`cfx0` 没有 42 位内部空间，其 `cg6` 16 块全 `exists=0`（§3）。
+- **umon 保留区不属 cfx0**：Vast 的 umon 64 KiB（`0x03ff_0000_0000`）位于内存窗口顶部（VA，经 PTW），供 U-mode 异常向量/测试载体使用；`cfx0` 没有 42 位内部空间，其 `cg6` 16 块全 `exists=0`（§3）。
 - **`power` 的 SRAM**：`Kaiwu-Tiny` 的 `power` 分区不设 SRAM（**本机约定**，不构成对上游 `DADAO-12` 的架构限制）；`Kaiwu-Vast` 的 `power` 设 8 KiB SRAM（`0xffff_0000_0000`，见上表），与 BootROM 同属 cfxha 63 段的不同区间。
 - **legacy `-bios` 复位窗口**：`-bios` 路径按各 profile 的 BootROM 大小装载（Tiny 8 KiB、Vast 64 KiB），起点均为 `0xffff_ffff_0000`；既有探针/e2e 语义不变。
 
@@ -179,7 +180,7 @@ DADAO 定义四种运行模式（两位编码）：`user`（`0b00`）、`jail`�
 
 - **测试机 cfx 实现范围（按 profile）**：
   - **`Kaiwu-Tiny`**：实现 **`cfx_power`（cfx63，启动移交）** 与 **`cfx3`（`hmon`，同步异常向量）**，提供其 cg0–cg7 共有寄存器与异常向量；`cfx_power`（cfx63）用于启动移交（`power → hmon`）。**不实现 `cfx2`（smon）/`cfx32`（pmem）/`cfx4`（ptw）/`cfx5`（cache）/`cfx62`（time）等其它 cfx**。cfx 寄存器访问与 `cfx2rd`/`cfx2rc` 对未实现 cfx ⇒ `CFXREG`；非 semihosting 的 `trap cfx_hmon`（`cfxha=3`，`immu18 < 0x3FF00`）按 `DADAO-12 §5.2` 进入 hmon 向量（`CFXTRAP`）；`trap`/`escape` 到未实现 cfx ⇒ `ILLI`（进入 hmon 向量，见 `§4.4`）。**semihosting 判定只看 `immu18`（`§5.1`），与 `cfxha` 无关**。
-  - **`Kaiwu-Vast`**：实现 **`cfx0`/`cfx1`/`cfx2`/`cfx3`/`cfx63`**（`umon`/`jmon`/`smon`/`hmon`/`power`）以及 **`cfx4`（`ptw`）的 PTW/TLB 寄存器**（`cfx_ptw_ptbr`、`cfx_ptw_enable`、`cfx_ptw_tlb_*`）、**页表步进**、**TLB 命中/填充/失效**与 **A/D 回写**（`DADAO-12 §2.2`、`§4.5`）；并实现 **`cfx32`（`pmem`）的 8 KiB SRAM 与 `cg15` DMA**（`DADAO-12 §2.1`、`§4.8`）、**`cfx5`（`cache`）的寄存器与维护命令**（`DADAO-12 §4.6`；本机约定见 `§3.2`）、**`cfx15`（`hart`）的单 hart 定时器与 `cg16` 中断面**、**`cfx61`（`uart`）的 UART32/UART33 与 `cg16` 中断面**、**`cfx62`（`time`）的全局时钟**（`DADAO-12 §4.7`/`§4.9`/`§4.10`）。各已实现 cfx 的 SRAM 几何与内部布局按 `§1.1`。
+  - **`Kaiwu-Vast`**：实现 **`cfx0`/`cfx1`/`cfx2`/`cfx3`/`cfx63`**（`umon`/`jmon`/`smon`/`hmon`/`power`）以及 **`cfx4`（`ptw`）的 PTW/TLB 寄存器**（`cfx_ptw_ptbr`、`cfx_ptw_enable`、`cfx_ptw_tlb_*`）、**页表步进**、**TLB 命中/填充/失效**与 **A/D 回写**（`DADAO-12 §2.2`、`§4.5`）；并实现 **`cfx32`（`pmem`）的 8 KiB SRAM 与 `cg15` DMA**（`DADAO-12 §2.1`、`§4.8`）、**`cfx5`（`cache`）的寄存器与维护命令**（`DADAO-12 §4.6`；本机约定见 `§3.2`）、**`cfx15`（`hart`）的单 hart 定时器与 `cg16` 中断面**、**`cfx61`（`uart`）的 UART32/UART33 与 `cg16` 中断面**、**`cfx62`（`time`）的全局时钟**（`DADAO-12 §4.7`/`§4.9`/`§4.10`）。各已实现 cfx（`cfx0` 除外）的 SRAM 几何与内部布局按 `§1.1`。
   - 上述范围为**测试机约定**（控制首版成本），**不构成对上游 `DADAO-12`/`DADAO-13` 架构的 cfx 数量/编号限制**。[DADAO-12 §1. 运行模式与核芯功能扩展]
 - **测试机 `cfx_pmem` DMA 约定（仅 Vast）**：DMA 只在 `cfx_pmem` SRAM 与物理存储器之间搬运，异步完成（软件须轮询 `dma_status.BUSY`，或使用 `cg16 rc16` mask / `rc17` pending / `rc18` ack 中断面）；DMA 可读 RAM 与 boot ROM、只可写 RAM，其余 PA 属 `PA_FAULT`；`PMEM_DMA` 的源身份 = `cfx_pmem` 的 cfxha 32（**不占 `excp_cause_id`**），统一在本 hart 的 `cfx_hart`（cfxha 15，单 hart）执行异步进入。[DADAO-12 §4.8 cfx_pmem - physical memory management]
 - 对**不存在**的核芯功能扩展（其 cfx 寄存器）的访问触发 **`CFXREG`**；reserved cfxha（集见 `§1.2`）的 `trap`/`escape`/`cfx2rd`/`cfx2rc` 仍按 `§1.2`/`§5` 触发当前运行模式 monitor 的 `ILLI`（口径见本节「两条互斥口径」）。[DADAO-22 §3. 系统信息（smon）][DADAO-12 §5. 异常进入与异常退出]
@@ -188,7 +189,7 @@ DADAO 定义四种运行模式（两位编码）：`user`（`0b00`）、`jail`�
   - **`cg6` 空间块 0 = BootROM**：`desc` = `exists|ROM`（`0x5`）、`start = BootROM 起始地址 − (63 << 42)`、`size` = BootROM 字节数、`attr` = `R|X`（`0x5`）。按 profile：
     - `Kaiwu-Tiny` ⇒ `start = 0x3ff_ffff_0000`、`size = 0x2000`（8 KiB）、`attr = R|X`（块 0 = BootROM）；块 1–15 `exists = 0`（`start`/`size`/`attr` 读 0）。Tiny 的 `start` = `2^42 − 64 KiB`（保持上游的复位窗口起点，而 ROM 只实现 8 KiB），故 `start + size = 2^42 − 56 KiB`，其上的 `0xffff_ffff_2000`–`0xffff_ffff_ffff` 不映射。
     - `Kaiwu-Vast` ⇒ `start = 0x3ff_ffff_0000`、`size = 0x1_0000`（64 KiB）、`attr = R|X`（块 0 = BootROM）；**块 1 = power SRAM**（`desc = exists|SRAM = 0x3`、`start = 0x3ff_0000_0000`、`size = 0x2000`、`attr = R|W|X = 0x7`）；块 2–15 `exists = 0`。`start + size = 2^42`（BootROM 64 KiB 全映射）。[DADAO-12 §3.7 cg6][DADAO-12 §2.1 核内地址空间]
-  - **机型 SRAM 内部偏移（本机固定）**：所有已实现 cfx 的 SRAM 块 `start` 均为 `0x3ff_0000_0000`（完整核内地址 = `(cfxha << 42) | start`，即 `§1.1` 表中各 SRAM 的起始地址），SRAM 块 `desc = exists|SRAM = 0x3`。容量与 `attr` 按 `§1.1` 与 `contracts/machine.yaml` 的 profile 表；其余 cfx 的 `cg6` 块 0 描述其自身 SRAM——`Kaiwu-Vast` 的 smon/hmon 为 `size = 0x1_0000`、ptw/cache/hart/uart/time 为 `size = 0x2000`，`attr = R|W|X`（pmem 为 `R|W`、`X=0`；power 见上，SRAM 在块 1）；`Kaiwu-Tiny` 的 hmon 为 `size = 0x2000`、`attr = R|W|X`，其余块 `exists = 0`。**`cfx0`（umon）没有 42 位内部空间，其 `cg6` 的 16 块全部 `exists = 0`；`§1.1` 的 umon 64 KiB（`0x03ff_0000_0000`）是内存窗口顶部的机型保留区，不是 `cfx0` 的核内 SRAM。**
+  - **机型 SRAM 内部偏移（本机固定）**：除 `cfx0` 外的已实现 cfx 的 SRAM 块 `start` 均为 `0x3ff_0000_0000`（完整核内地址 = `(cfxha << 42) | start`，即 `§1.1` 表中各 SRAM 的起始地址），SRAM 块 `desc = exists|SRAM = 0x3`。容量与 `attr` 按 `§1.1` 与 `contracts/machine.yaml` 的 profile 表；其余 cfx 的 `cg6` 块 0 描述其自身 SRAM——`Kaiwu-Vast` 的 smon/hmon 为 `size = 0x1_0000`、ptw/cache/hart/uart/time 为 `size = 0x2000`，`attr = R|W|X`（pmem 为 `R|W`、`X=0`；power 见上，SRAM 在块 1）；`Kaiwu-Tiny` 的 hmon 为 `size = 0x2000`、`attr = R|W|X`，其余块 `exists = 0`。**`cfx0`（umon）没有 42 位内部空间，其 `cg6` 的 16 块全部 `exists = 0`；`§1.1` 的 umon 64 KiB（`0x03ff_0000_0000`）是内存窗口顶部的机型保留区，不是 `cfx0` 的核内 SRAM。**
   - **`cg8`/`rc1`（`cfx_power_ctrl`，WO；`bit0`=关机、`bit1`=硬复位、`bit2`=软复位）**：`Kaiwu-Tiny` **未实现**该寄存器，访问 ⇒ `CFXREG`（显式失败，不设静默成功的桩）。[DADAO-12 §4.11 cfx_power]
 
 ### 3.1 TLB 的测试机约定
@@ -569,7 +570,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 ### 6.4 tohost/fromhost 结果通道与参数块协议（两 profile 共用）
 
-`Kaiwu-Tiny` 的主 SRAM 与 `Kaiwu-Vast` 的 `umon`/`smon`/`hmon` 三个 mode SRAM **各有一份**同偏移的结果通道（`§1.1`）：`tohost@0x0110`、`fromhost@0x0118`、参数块 `0x0140`–`0x017F`（8 × 64 位）。三份互不共享、互不映射；使用哪一份由当前运行模式落在哪个 SRAM 决定。偏移相对各自 SRAM 基址：Tiny `0xffff_ff00_0000`；Vast `umon` `0x03ff_0000_0000`、`smon` `0x0bff_0000_0000`、`hmon` `0x0fff_0000_0000`。
+`Kaiwu-Tiny` 的主 SRAM 与 `Kaiwu-Vast` 的 `smon`/`hmon` 两个 mode SRAM、内存窗口顶部的 `umon` 保留区**各有一份**同偏移的结果通道（`§1.1`）：`tohost@0x0110`、`fromhost@0x0118`、参数块 `0x0140`–`0x017F`（8 × 64 位）。各份互不共享、互不映射；使用哪一份由当前运行模式落在哪个 SRAM（U 态为 umon 保留区）决定。偏移相对各自基址：Tiny `0xffff_ff00_0000`；Vast `smon` `0x0bff_0000_0000`、`hmon` `0x0fff_0000_0000`、umon 保留区 `0x03ff_0000_0000`（VA）。
 
 **命令字（64 位，大端）**
 
@@ -577,7 +578,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 |------|------|------|
 | `[63:56]` | `device` | 设备号；**`device = 0xFF`** 为 semihosting（本版唯一实现），其它值保留、本版不定义 |
 | `[55:48]` | `cmd` | 命令号；**`cmd = 0`** 为请求（本版唯一），其它值保留、本版不定义 |
-| `[47:0]` | `payload` | 请求时 = **参数块地址**：指向 `+0x0140` 起参数块的 **SRAM 绝对地址**（Tiny 为主 SRAM 地址，Vast 为对应 mode SRAM 地址），不经页表翻译 |
+| `[47:0]` | `payload` | 请求时 = **参数块地址**：指向 `+0x0140` 起参数块的 **SRAM 绝对地址**（Tiny 为主 SRAM 地址，Vast 为对应 mode SRAM 地址；U 态为 umon 保留区的 VA），不经页表翻译 |
 
 - **参数块**：word0（`+0x0140`）= semihosting 服务号（`SYS_OPEN`…`SYS_EXIT`，号值与语义见 `§5.3`）；word1–word7（`+0x0148`–`+0x0178`）= 该服务的参数，顺序同 `§5.3` 各服务条目的「参数块〔…〕」。参数块字段均为 64 位、大端、8 字节对齐。
 - **请求与完成（宿主轮询）**：guest 填参数块 → 写 `tohost`（`device = 0xFF`、`cmd = 0`、`payload` = 参数块地址）→ 轮询 `fromhost != 0` 判完成；宿主轮询 `tohost != 0` → 执行服务 → 把返回值写回参数块 word0（`+0x0140`）→ 清 `tohost = 0` → 写 `fromhost`：**原样回显** `device`/`cmd`，`payload = 1`。guest 轮询 `fromhost != 0` 判完成。`fromhost` 只表示「该请求已完成」，不携带服务返回值。
@@ -636,7 +637,11 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期，再于其上方新开空 `-rc` 段。
 
-### 0.4.9（未发布）
+### 0.4.10（未发布）
+
+- **umon 64 KiB 措辞更正（内容改，语义不变）**：`§1.1` 的 Vast 地址空间表删除 umon 64 KiB 的 SRAM 条目（它不属任何 cfx）；`0x03ff_0000_0000` 的 64 KiB 改记为**内存窗口顶部的 umon 保留区（VA，经 PTW）**，不再称 `cfx0` 的 SRAM——`cfx0` 没有 42 位内部空间，其 `cg6` 16 块全 `exists = 0`。`§1.1` 的「64 KiB mode SRAM 内部布局」与「三个 mode SRAM 各一份」、U 态测试落点、`§3` 的 SRAM 块与 `§6.4` 的结果通道表述同步改为「smon/hmon SRAM + umon 保留区（VA）」。
+
+### 0.4.9（未发布，被 0.4.10 取代）
 
 - **`SYS_ISTTY` 标准句柄改按底层 isatty（内容改）**：`§5.3` 明确已打开文件/设备返回真实 isatty（普通文件恒 `0`），未打开标准句柄 `0`/`1`/`2` 返回底层设备/宿主控制台的真实 isatty，不再硬编码 `1`；服务表其余条目与调用约定不变。
 

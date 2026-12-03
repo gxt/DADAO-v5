@@ -1,17 +1,18 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala
 new file mode 100644
-index 0000000..0b55471
+index 0000000..a04c669
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala
-@@ -0,0 +1,214 @@
+@@ -0,0 +1,215 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" loadmem boot loader (m12-chipyard-003).
 +//
 +// `+loadmem=<elf>` has to land the application in the machine's on-chip SRAM
 +// before the core starts: Kaiwu-Tiny's 256 KiB main SRAM or, on Kaiwu-Vast, the
-+// run mode's 64 KiB SRAM (umon/smon/hmon, `m20-chipyard-004`).  The windows and
-+// their fixed entries always come from the SoC configuration.
++// run mode's 64 KiB SRAM (smon/hmon, `m20-chipyard-004`; `m20-chipyard-013`
++// removed the cfx0/umon window — the umon 64 KiB is a memory-window VA).  The
++// windows and their fixed entries always come from the SoC configuration.
 +// chipyard's stock `+loadmem=` path cannot do that here:
 +//
 +//   * this SoC has **no `SimDRAM` instance**: main memory is the on-chip
@@ -47,16 +48,16 @@ index 0000000..0b55471
 +  *
 +  * `base`/`size` is the only range a `PT_LOAD` segment may target; `entry` is
 +  * the *fixed* entry of that window and `e_entry` must equal it exactly.  A
-+  * machine may have several (Kaiwu-Vast has one per run mode: umon/smon/hmon),
-+  * which is why the contract is a table rather than one triple.
++  * machine may have several (Kaiwu-Vast has one per run mode SRAM:
++  * smon/hmon), which is why the contract is a table rather than one triple.
 +  */
 +case class LoadWindow(base: BigInt, size: BigInt, entry: BigInt)
 +
 +object WumingLoadMemParams {
 +  /** Fixed table sizes of the blackbox/DPI-C signature.  The live counts travel
 +    * as `N_LOAD`/`N_RO`; unused slots are zero and ignored.  Four loadable
-+    * windows cover Kaiwu-Vast's umon/smon/hmon plus one spare; eight read-only
-+    * windows cover the BootROM plus the seven 8 KiB cfx windows. */
++    * windows cover Kaiwu-Vast's smon/hmon plus PA RAM and a spare; eight
++    * read-only windows cover the BootROM plus the seven 8 KiB cfx windows. */
 +  val MaxWindows: Int = 4
 +  val MaxReadOnly: Int = 8
 +}

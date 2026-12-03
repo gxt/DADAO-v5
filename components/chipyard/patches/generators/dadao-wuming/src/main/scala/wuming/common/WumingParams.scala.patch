@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..370089c710a502a52ff669f4dd671ee71a97b02f
+index 0000000..306fd4b
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
-@@ -0,0 +1,636 @@
+@@ -0,0 +1,648 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile parameters (m12-chipyard-001).
@@ -88,13 +88,12 @@ index 0000000..370089c710a502a52ff669f4dd671ee71a97b02f
 +  // nowhere.
 +  paRamBase: Option[BigInt] = None,
 +  paRamSize: Option[BigInt] = None,
-+  // m20-chipyard-004 (`m20-spec-003` geometry): every implemented cfx owns a
-+  // core-internal SRAM at `(cfxha << 42) | 0x3ff_0000_0000`.  umon/smon/hmon
-+  // are 64 KiB mode SRAMs; the seven below are 8 KiB vector/data windows.
++  // m20-chipyard-004 (`m20-spec-003` geometry): every implemented cfx with an
++  // SRAM owns it at `(cfxha << 42) | 0x3ff_0000_0000`.  smon/hmon are 64 KiB
++  // mode SRAMs; the seven below are 8 KiB vector/data windows.  `cfx0` has no
++  // internal space (`m20-chipyard-013`), so no umon window is declared here.
 +  // Vast-only: Tiny has neither these cfx nor any such window, so it leaves
 +  // them None.  hmon/smon/bootrom/pa/pmem are declared above.
-+  umonBase: Option[BigInt] = None,
-+  umonSize: Option[BigInt] = None,
 +  ptwBase: Option[BigInt] = None,
 +  ptwSize: Option[BigInt] = None,
 +  cacheBase: Option[BigInt] = None,
@@ -180,12 +179,24 @@ index 0000000..370089c710a502a52ff669f4dd671ee71a97b02f
 +  private val timeFreqHz = BigInt(1000000000)
 +
 +  /**
++    * `cg3 rc15` reset of `cfx0` (`spec/Kaiwu「核内地址空间划分（测试机约定）」`, `m20-chipyard-013`):
++    * `cfx0` has no internal SRAM (`cg6` is all `exists = 0`), so the
++    * `DADAO-12「cg3 - hypv mode 寄存器」` "SRAM start" anchor does not apply; DADAO-13 leaves the
++    * value to the platform.  The U-mode vector/carrier address is the
++    * memory-window-top **umon reserved area** (`0x03ff_0000_0000`, a VA, not a
++    * cfx SRAM); qemu keeps the same value for this row.
++    */
++  private val umonVectorBase = BigInt("03ff00000000", 16)
++
++  /**
 +    * The implemented cfx set: `cfx_hmon` (monitor), `cfx_power` (BootROM), plus
 +    * `cfx_umon`/`cfx_smon` (the two monitors added by `m16-chipyard-019`),
 +    * `cfx_ptw` and `cfx_cache` when the machine translates the memory window
-+    * (`useVM`, i.e. Kaiwu-Vast).  `m20-spec-003` gives every implemented cfx its
-+    * own core-internal SRAM, so each `cg6` block 0 is `exists|SRAM` at
-+    * `0x3ff_0000_0000`: umon/smon/hmon are 64 KiB, the other seven 8 KiB.
++    * (`useVM`, i.e. Kaiwu-Vast).  `m20-spec-003` gives every implemented cfx
++    * with an SRAM its own core-internal block, so each `cg6` block 0 is
++    * `exists|SRAM` at `0x3ff_0000_0000`: smon/hmon are 64 KiB, the other seven
++    * 8 KiB.  `cfx0` is the exception (`m20-chipyard-013`): it has no 42-bit
++    * internal space, so its `cg6` 16 blocks are all `exists = 0`.
 +    * `cfx_ptw`'s own vector is the SRAM start, but the walk still reports into
 +    * the current mode's monitor, never into `cfx_ptw` (`contract-tlb` TLB-31).
 +    * `cfx_cache`'s `cache_exist` value is `0b11` on Vast (CACHE-27).
@@ -230,17 +241,20 @@ index 0000000..370089c710a502a52ff669f4dd671ee71a97b02f
 +          size = required(p.powerSize, "powerSize"),
 +          attr = 0x7)))) ++ // R | W | X
 +      (if (p.useVM) Seq(
-+        // cfx0 umon (`m16-chipyard-019`): 64 KiB SRAM since `m20-spec-003`,
-+        // so its cg6 block 0 is `exists|SRAM`, start = internal offset
-+        // 0x3ff_0000_0000, size 64 KiB, R|W|X, and `hypv_excp_vector` resets to
-+        // the SRAM start (`DADAO-12「cg3 - hypv mode 寄存器」`).  The full common face is on: mode
-+        // rows cg0-cg2, cg4, cg5 rc5, cg7 scratch and cg8 rc1.
++        // cfx0 umon (`m16-chipyard-019`; `m20-chipyard-013`): **no internal
++        // SRAM**.  `addr[47:42] = 0` is the memory window, so `cfx0` has no
++        // 42-bit internal space and its `cg6` 16 blocks are all
++        // `exists = 0` (desc/start/size/attr read 0, `DADAO-12「cg6 - 内部空间描述寄存器」` and
++        // `spec/Kaiwu「cfx 与权限」`).  The 64 KiB at `0x03ff_0000_0000` is the
++        // memory-window-top umon reserved area, a VA, not a cfx SRAM.  The
++        // common face stays on: mode rows cg0-cg2, cg4, cg5 rc5, cg7 scratch
++        // and cg8 rc1.
 +        GewuCfxParams(
 +          id = WumingCfxHa.umon,
-+          vectorBase = required(p.umonBase, "umonBase"),
-+          spaceDesc = 0x3,
-+          spaceSize = required(p.umonSize, "umonSize"),
-+          spaceAttr = 0x7,
++          vectorBase = umonVectorBase,
++          spaceDesc = 0x0,
++          spaceSize = 0x0,
++          spaceAttr = 0x0,
 +          sourceMaskReset = maskInitCfx,
 +          commonRows = true),
 +        // cfx2 smon: 64 KiB SRAM (`contract-see「cfx 与权限」` test-machine block), so its
@@ -406,9 +420,12 @@ index 0000000..370089c710a502a52ff669f4dd671ee71a97b02f
 +  * `m20-chipyard-004` turns the loader contract into the window table the
 +  * machine actually has:
 +  *
-+  *   * the three 64 KiB **mode SRAMs** (umon/smon/hmon) are the loadable
-+  *     windows — U/S/H test carriers land in their own SRAM, entry
-+  *     `base + 0x2000` (`spec/Kaiwu「image index table（两 profile 共用格式）」` mode layout);
++  *   * the two 64 KiB **mode SRAMs** (smon/hmon) are the loadable windows —
++  *     S/H test carriers land in their own SRAM, entry `base + 0x2000`
++  *     (`spec/Kaiwu「image index table（两 profile 共用格式）」` mode layout).  U-mode
++  *     carriers use the umon reserved area, a memory-window VA that goes
++  *     through the page tables (`m20-chipyard-013`), so it is not a loadable
++  *     core-internal window;
 +  *   * the BootROM and the seven 8 KiB cfx windows are **read-only**: the
 +  *     firmware owns the ROM, and the 8 KiB windows are managed by their mode
 +  *     monitor / the core, so the host loader must not preset them;
@@ -420,8 +437,6 @@ index 0000000..370089c710a502a52ff669f4dd671ee71a97b02f
 +  private val ModeEntryOffset: BigInt = 0x2000
 +
 +  def apply(
-+    umonBase: BigInt,
-+    umonSize: BigInt,
 +    smonBase: BigInt,
 +    smonSize: BigInt,
 +    hmonBase: BigInt,
@@ -446,7 +461,6 @@ index 0000000..370089c710a502a52ff669f4dd671ee71a97b02f
 +    paRamSize: BigInt
 +  ): WumingCoreParams = WumingCoreParams(
 +    loadWindows = Some(Seq(
-+      LoadWindow(umonBase, umonSize, umonBase + ModeEntryOffset),
 +      LoadWindow(smonBase, smonSize, smonBase + ModeEntryOffset),
 +      LoadWindow(hmonBase, hmonSize, hmonBase + ModeEntryOffset))),
 +    loadReadOnly = Some(Seq(
@@ -467,8 +481,6 @@ index 0000000..370089c710a502a52ff669f4dd671ee71a97b02f
 +    useVM = true,
 +    paRamBase = Some(paRamBase),
 +    paRamSize = Some(paRamSize),
-+    umonBase = Some(umonBase),
-+    umonSize = Some(umonSize),
 +    ptwBase = Some(ptwBase),
 +    ptwSize = Some(ptwSize),
 +    cacheBase = Some(cacheBase),

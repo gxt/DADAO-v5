@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..84a6174
+index 0000000..0368a86
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,498 @@
+@@ -0,0 +1,499 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -276,11 +276,13 @@ index 0000000..84a6174
 +  val bootROMSize: Int = 0x10000
 +
 +  /** Core-internal SRAMs (`spec/Kaiwu「核内地址空间划分（测试机约定）」` Vast table, `m20-spec-003`): every
-+    * implemented cfx owns a window at `(cfxha << 42) | 0x3ff_0000_0000`.
-+    * umon/smon/hmon are the 64 KiB *mode* SRAMs (test carriers land there, see
-+    * `WumingGewuParams`); the other seven are 8 KiB vector/data windows. */
-+  val umonBase: BigInt = BigInt("03ff00000000", 16)
-+  val umonSize: BigInt = 0x10000
++    * implemented cfx **with an SRAM** owns a window at
++    * `(cfxha << 42) | 0x3ff_0000_0000`.  smon/hmon are the 64 KiB *mode*
++    * SRAMs (test carriers land there, see `WumingGewuParams`); the other seven
++    * are 8 KiB vector/data windows.  `cfx0` has no internal space
++    * (`m20-chipyard-013`): the 64 KiB at `0x03ff_0000_0000` is the
++    * memory-window-top umon reserved area (a VA, through the page tables), so
++    * it is not a core-internal SRAM and has no window here. */
 +  val smonBase: BigInt = BigInt("0bff00000000", 16)
 +  val smonSize: BigInt = 0x10000
 +  val hmonBase: BigInt = BigInt("0fff00000000", 16)
@@ -370,19 +372,18 @@ index 0000000..84a6174
 +  // sits at 0x0010_0000 as well; this profile does no clock gating.
 +  case ClockGateModelFile => None
 +
-+  // Every implemented cfx owns a core-internal SRAM (`m20-spec-003`, user
-+  // geometry ruling 2026-11-29): the three 64 KiB mode SRAMs plus the seven
-+  // 8 KiB vector/data windows, each at `(cfxha << 42) | 0x3ff_0000_0000`.
++  // Every implemented cfx **with an SRAM** owns a core-internal SRAM
++  // (`m20-spec-003`, user geometry ruling 2026-11-29): the two 64 KiB mode
++  // SRAMs plus the seven 8 KiB vector/data windows, each at
++  // `(cfxha << 42) | 0x3ff_0000_0000`.  `cfx0` has no SRAM
++  // (`m20-chipyard-013`), so there is no umon device — the memory-window-top
++  // umon reserved area is a VA reached through the page tables, not a
++  // core-internal scratchpad.
 +  // None is advertised in the DTS (`dtsEnabled = false`), the same rule
 +  // hmon/smon/pmem followed before: the machine's memory is described by the
 +  // runtime layout, not by a Linux DTS `memory` node.  The old 8 MiB
 +  // `kaiwu-vast-sram` regression window is gone (`m20-chipyard-004`).
 +  case BankedScratchpadKey => Seq(
-+    BankedScratchpadParams(
-+      base = WumingVastAddressMap.umonBase,
-+      size = WumingVastAddressMap.umonSize,
-+      busWhere = MBUS, banks = 1, subBanks = 1,
-+      name = "kaiwu-vast-umon-sram", dtsEnabled = false),
 +    BankedScratchpadParams(
 +      base = WumingVastAddressMap.smonBase,
 +      size = WumingVastAddressMap.smonSize,
@@ -471,14 +472,14 @@ index 0000000..84a6174
 +  // No host debug transport: the DADAO machine is loaded through the tile's own
 +  // loader (`+loadmem=`), and the stock TSI has no target on this machine.
 +  new chipyard.harness.WithSerialTLTiedOff ++
-+  // `WumingVastParams` takes all ten SRAM windows plus BootROM/PA RAM (no
++  // `WumingVastParams` takes the nine SRAM windows plus BootROM/PA RAM (no
 +  // defaults: an absent base is an elaboration error).  Its loader contract is
-+  // derived there: the three 64 KiB mode SRAMs are the loadable windows (entry
-+  // `base + 0x2000`, `spec/Kaiwu「image index table（两 profile 共用格式）」` mode layout) and the BootROM plus the
-+  // seven 8 KiB windows are read-only for the host loader.
++  // derived there: the two 64 KiB mode SRAMs (smon/hmon) are the loadable
++  // windows (entry `base + 0x2000`, `spec/Kaiwu「image index table（两 profile 共用格式）」` mode layout),
++  // U-mode carriers use the umon reserved area as a memory-window VA
++  // (`m20-chipyard-013`), and the BootROM plus the seven 8 KiB windows are
++  // read-only for the host loader.
 +  new wuming.common.WithNWumingTiles(1, wuming.common.WumingVastParams(
-+    umonBase = WumingVastAddressMap.umonBase,
-+    umonSize = WumingVastAddressMap.umonSize,
 +    smonBase = WumingVastAddressMap.smonBase,
 +    smonSize = WumingVastAddressMap.smonSize,
 +    hmonBase = WumingVastAddressMap.hmonBase,

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..7f332c9
+index 0000000..83f4d9d
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3165 @@
+@@ -0,0 +1,3167 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -935,16 +935,18 @@ index 0000000..7f332c9
 +  private val hmonSizeValue = requiredValue(params.hmonSize, "hmonSize")
 +  private val bootromBaseValue = requiredValue(params.bootromBase, "bootromBase")
 +  private val bootromSizeValue = requiredValue(params.bootromSize, "bootromSize")
-+  // m20-chipyard-004 (`m20-spec-003` geometry): every implemented cfx owns a
-+  // core-internal SRAM, and every loadable window (Tiny's main SRAM, Vast's
-+  // umon/smon/hmon mode SRAMs) is a real window too.  All of them must pass the
-+  // architectural window test below; the per-cfx split exists only on Vast.
++  // m20-chipyard-004 (`m20-spec-003` geometry): every implemented cfx with an
++  // SRAM owns a core-internal block, and every loadable window (Tiny's main
++  // SRAM, Vast's smon/hmon mode SRAMs) is a real window too.  All of them must
++  // pass the architectural window test below; the per-cfx split exists only on
++  // Vast.  `m20-chipyard-013`: `cfx0` has no internal space, so there is no umon
++  // window — `0x03ff_0000_0000` is a memory-window VA (`addr[47:42] = 0`) and
++  // goes through the page tables like the rest of the window.
 +  private val loadWindowValues = requiredValue(params.loadWindows, "loadWindows")
 +    .map(w => (w.base, w.size))
 +  private val vastSramValues: Seq[(BigInt, BigInt)] =
 +    if (params.useVM) Seq(
 +      ("smon", params.smonBase, params.smonSize),
-+      ("umon", params.umonBase, params.umonSize),
 +      ("ptw", params.ptwBase, params.ptwSize),
 +      ("cache", params.cacheBase, params.cacheSize),
 +      ("hart", params.hartBase, params.hartSize),

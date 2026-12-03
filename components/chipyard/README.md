@@ -59,16 +59,17 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 - **几何**：`WumingVastAddressMap` 全部显式拼出、不继承 Tiny——PA RAM `[0, 1 GiB)`；
   BootROM **64 KiB** `0xffff_ffff_0000`（复位向量 = 起始 = base，镜像偏移 0）；
-  10 个核内 SRAM（基址 `(cfxha << 42) | 0x3ff_0000_0000`）：umon/smon/hmon 各 64 KiB，
-  ptw/cache/hart/pmem/uart/time/power 各 8 KiB（见 `WumingVastAddressMap` 常量表）。
+  9 个核内 SRAM（基址 `(cfxha << 42) | 0x3ff_0000_0000`）：smon/hmon 各 64 KiB，
+  ptw/cache/hart/pmem/uart/time/power 各 8 KiB（见 `WumingVastAddressMap` 常量表；
+  `m20-chipyard-013` 删去 cfx0/umon 窗口，`0x03ff_0000_0000` 改按内存窗口 VA 处理）。
   **删除**了模型遗留的 8 MiB `kaiwu-vast-sram` 回归窗口与 `appEntry = 0xffffff010100`。
-- **`BankedScratchpadKey`**：10 个 SRAM + PA RAM（`kaiwu-vast-pa-ram`）共 11 个 TL 从端口，
+- **`BankedScratchpadKey`**：9 个 SRAM + PA RAM（`kaiwu-vast-pa-ram`）共 10 个 TL 从端口，
   全部 `dtsEnabled = false`（与旧 hmon/smon/pmem 口径一致；机器内存由测试侧运行布局描述，
   DTS 不再有 `memory` 节点）。
 - **`+loadmem` 多窗口多入口**：`WumingLoadMemParams(windows, readOnly, paBase, paSize)`，
   `LoadWindow(base, size, entry)` 每个窗口带自己的固定入口。
-  Vast 实参 = `windows [(umon, umon+0x2000), (smon, smon+0x2000), (hmon, hmon+0x2000)]`
-  （64 KiB mode SRAM 入口 `base + 0x2000`，`spec/Kaiwu「image index table（两 profile 共用格式）」` mode 布局）、
+  Vast 实参 = `windows [(smon, smon+0x2000), (hmon, hmon+0x2000)]`（`m20-chipyard-013` 起；
+  64 KiB mode SRAM 入口 `base + 0x2000`，`spec/Kaiwu「image index table（两 profile 共用格式）」` mode 布局）、
   `readOnly [BootROM, ptw, cache, hart, pmem, uart, time, power]`、PA `(0, 1 GiB)`。
   `parse_elf` 规则：`e_entry` 必须等于某个 `LoadWindow.entry`（报错列出全部允许入口，**不含
   机型名**）；每条 `PT_LOAD` 整段落在**一个**窗口或 PA RAM（禁跨窗口）；不得与任何
@@ -76,10 +77,10 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   read-only 与可装载窗口及 PA 不重叠。窗口表按定长展平（`N_LOAD` + 4×`{base,size,entry}`、
   `N_RO` + 8×`{base,size}`）传给 DPI-C，Verilator 合法、无默认窗口。
 - **核内窗口判定**（`WumingCore` 的 CFXMEM 检查）：Tiny = 主 SRAM + hmon + BootROM；
-  Vast = 10 个 SRAM + BootROM（`addr[47:42] != 0` 路径），PA RAM 只经 walker。
-  **semihosting 读取窗口**取可装载窗口的包围区间（三 mode SRAM）；实际能否访问仍由
-  TileLink 图判定。**延后**：`WumingSemi` 仍单窗口（包围区间 `[0x03ff_0000_0000,
-  0x0fff_0001_0000)`），未按三 mode SRAM 拆多窗口 DPI，待 spec 装载语义定稿。
+  Vast = 9 个 SRAM + BootROM（`addr[47:42] != 0` 路径），PA RAM 只经 walker。
+  **semihosting 读取窗口**取可装载窗口的包围区间（smon/hmon 两 mode SRAM）；实际能否访问仍由
+  TileLink 图判定。**延后**：`WumingSemi` 仍单窗口（`m20-chipyard-013` 起包围区间
+  `[0x0bff_0000_0000, 0x0fff_0001_0000)`），未按 mode SRAM 拆多窗口 DPI，待 spec 装载语义定稿。
 - **BootROM 镜像 64 KiB**：power flat 段在偏移 0（复位向量），hmon ELF `0x2800`、
   smon ELF（紧随其后，16 B 对齐）、image index table 固定在 `0xE000`（沿用 Tiny 的
   64 KiB 布局规则，Vast 的 `spec/Kaiwu「image index table（两 profile 共用格式）」` 定稿后按 spec 复核）。`build.sbt` 的
@@ -96,6 +97,21 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **回归面**：Tiny 的几何/镜像/入口不变，`+loadmem` 改为同一窗口表的单窗口实参（探测跑通
   并 `SYS_EXIT(0)`）；Vast 的 RTL 启动链从 `0xffff_ffff_0000` 起、按索引表把 hmon/smon
   装入各自 SRAM，测试体经 `+loadmem` 落 hmon mode SRAM `+0x2000`。
+
+## cfx0（umon）无 SRAM（`m20-chipyard-013`，用户裁定 N28 = C）
+
+- **口径**：`cfx0` 没有 42 位内部空间，`cg6` 16 块全 `exists = 0`（`spec/DADAO-12「cg6 - 内部空间描述寄存器」`、
+  `contract-see`、`spec/Kaiwu「cfx 与权限」`）。`0x03ff_0000_0000` 起的 64 KiB 是**内存窗口顶部的 umon
+  保留区（VA，经 PTW）**，不是 cfx0 的核内 SRAM。`m20-chipyard-004` 按候选 A 给 cfx0 配的
+  64 KiB SRAM（`spaceDesc = 0x3`）由本件撤销。
+- **RTL 改动**：`WumingParams` 的 cfx0 描述归零（`spaceDesc/spaceSize/spaceAttr = 0`）；
+  `WumingVastAddressMap` 删 `umonBase`/`umonSize`，`BankedScratchpadKey` 10 → 9；
+  `WumingLoadMem` 可装载窗口 3 → 2（smon/hmon），`WumingCore` 的 CFXMEM 窗口表与
+  `WumingSemi` 包围区间同步；`cfx0` 的 `cg3 rc15` 复位值取保留区地址 `0x03ff_0000_0000`
+  （`DADAO-13` 对无 SRAM cfx 由平台定义，与 qemu 同值）。
+- **验证**：Vast/Tiny 重建 `%Error` = 0，Vast 地址图 9 个 SRAM 且无 `03ff…` 设备；
+  `check_cfx02_regs` 179/179 通过（29–32 由红转绿）；注入「cfx0 空间复活」⇒ 失败集恰为
+  29–32，`cp`+md5 还原重建后回绿；`arch-ptw` chipyard 代表集 22/22 PASS。
 
 ## Kaiwu-Vast 的 4 MiB BootROM（`m16-chipyard-025`，历史）
 
@@ -384,7 +400,7 @@ make check-patch-tree
 - **A/D（本地 + 回写）**：每个访问侧一个直通槽（I/D 各一），槽里保存整条叶子 PTE。填充时 `A_local = PTE.A`、`D_local = PTE.D`、挂起位清零（**填充不产生回写**）；访问（命中与触发填充同样）在 `A_local = 0` 时置本地 A 与挂起位，store 另置 D。挂起位只在 **clean / flush / 槽替换**时以原子 OR 回写内存，`invalid` 不回写；回写被总线拒绝 ⇒ `CFXMEM [56] ADWBFAIL`，`cause_info` = **PTE 物理地址**，条目与挂起位保留。`cfx_ptw_tlb_control` 的编码校验在核里（scope=`11` 或 `range`+`size=0` ⇒ `CFXREG`，`TLB-24`），`none` 无条件 no-op（`TLB-22`）；命令在写指令上同步完成（`TLB-37`）。
 - **范围**：本任务只做到「走查 + 一个直通槽」，**不是** `008` 规定的 2×8 + 4 超页 I/D 表；每次访存仍是一次真实的两级走查（命中槽时省略），`008` 直接替换槽的组织。Vast 上**不发射投机预取**（投机取指不应触发走查），逐拍需求取指。
 - **地址图（Vast 物理半边）**：PA RAM `[0, 1 GiB)` 作为 **TileLink 从端口**挂在 MBUS（`BankedScratchpad`，`kaiwu-vast-pa-ram`）——不走 AXI4/`SimDRAM`：本机没有宿主 DRAM 装载路径（镜像由 tile 自己的装载器流入，fesvr 的 `load_elf` 也拒绝非 RISC-V ELF）。为把 `[0, 1 GiB)` 腾出来，RISC-V 的 CLINT/PLIC、inclusive LLC（换 `WithBroadcastManager`）、debug 模块、bus error device、UART、boot-addr 寄存器、PRCI/clock-gater、tile-reset 控制全部移出该窗口或按 profile 去掉（DADAO 核从不访问它们，只有自己的窗口能到总线）。**Tiny 的地址图一字未改**（同一份 `DadaoConfigs.scala` 里另立 `WithDadaoVastAddressMap`）。
-- **装载器**：`+loadmem=` 的 PT_LOAD 落在**可装载窗口表**中的某一个窗口（Tiny 主 SRAM；Vast 的 umon/smon/hmon mode SRAM）或 PA RAM，页表/映射目标因此能在核启动前由宿主装入；另有 `+wuming_loadmem=` 优先别名（给「`+loadmem` 同时会喂 stock SimDRAM」的机器用）。
+- **装载器**：`+loadmem=` 的 PT_LOAD 落在**可装载窗口表**中的某一个窗口（Tiny 主 SRAM；Vast 的 smon/hmon mode SRAM）或 PA RAM，页表/映射目标因此能在核启动前由宿主装入；另有 `+wuming_loadmem=` 优先别名（给「`+loadmem` 同时会喂 stock SimDRAM」的机器用）。
 - **验证**：`tests/arch/ptw/ptw_walk.S`（+ `ptw_walk.lds`；`m16-chipyard-018` 由 `tools/chipyard/ptw/` 迁入）把 L1/L2/超页/故障表放在 PA 的固定地址，`gen_ptw_walk_tables.py` 是**几何与期望 PTE 值的单一真源**，`check_ptw_walk.py` 现场从 `contract-see` / `ADR-0056` 解析位号并与 `spec/DADAO-12「cg5 - 退出异常现场寄存器」` 互校（`--self-test` 19 条可达 FAIL）。判据：31 条 8 字节记录逐位相等 + 同一 PTE 上**恰好两次** A/D 回写（clean 各一次，值 A=1/D=0 与 A=1/D=1）。实测（同一 ELF）：走查 `VA = PA + 2 TiB` 普通页、512 MiB 超页两片段、经翻译取指；故障 `DGPTRAP`/`DSPTRAP`/`DSPFTRAP`/`DGPFTRAP`、`NHPERM`/`NWPERM`/`NXPERM`、`CFXREG` 逐条与 spec 一致。**`ADWBFAIL` 机器级不可达**（本机 PA RAM 全可写，`contract-tlb「门控建议（13 条 tests/arch 探针；本节只设计，不含实现）」` ⑦），由实现层注入覆盖：强制回写失败 ⇒ 报 `CFXMEM [56]` 且 `cause_info` = PTE PA；同一注入再加「静默丢弃」⇒ 判据红。
 - **Tiny 零增益**：`WumingPtw` 只在 `useVM` 时实例化，Tiny 的 FIRRTL 里 `WumingPtw` 出现 **0** 次；首册 38 个镜像在改前/改后 Tiny 二进制上**逐字节相同**。
 

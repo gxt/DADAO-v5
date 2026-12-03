@@ -339,3 +339,8 @@
   - 摘要：**100 MHz 收敛两刀**。刀 A（0 拍）：`WumingCore` 的 cfx 权限/合法性判定由 `sDec` live 译码移到 `sExec`（用寄存 `d`），`gewu.io.addr`/`wdata` 恒用寄存值，`gewu.io.wEn` 加 `!cfxFault` 门控；同时把块复制/块分类的源元素与 `cs` 第三源提前一拍读进 `loopData`/`csCLat`（`sExec` 期间操作数端口空闲），窄 `lr` 的目寄存器旧值改在 `sDec` 的 B 口读进 `lrOld`（写回 mux 不再现读 `readC`）；写回 mux 的 `w0Copy`/`w0Cls`/`csW0`/窄 `lr` 合并分支只吃寄存器——关断 `qHead → 操作数读 → wb*Data` 的 live 锥（018 实测最坏路径经 `readA`+`w0Copy`/`fpClassify`，50 MHz 侧另有一条经 `readC`+窄 `lr` 合并的同族路径，均非 `gewu.rdata`）。刀 D（fpSlow 族 +1 拍）：`WumingFP` 的两个 fpSlow rounder 在 `split = 2` 上再对 packed 输出与 flags 各加一级 `RegNext`（`outPackedQ`），`io.done` 2 → 3 拍对齐。非法 cfx 访问进入 monitor 晚一拍、指令花 2 拍，但 monitor/判序/`cause_ip`/`cause_info` 不变。
   - 摘要：**验证**：pre-change（018 状态）RTL 钉 oracle；45 个 `tests/inst` + 7 个 `11-cfx` 代表例 + 零号探针 + 保留行 cfx 探针逐字节相同；`arith`/`fma`/`mul`/`fpcvt`/`div` 全 PASS；21 类周期 fpSlow 族 +1、其余 +0。综合 50/100 MHz routed（100 MHz 用 `AltSpreadLogic_high` + `Explore`）见任务书完成区。
   - 执行者：engineer
+
+- **2026-12-03 `m20-chipyard-013`**
+  - 摘要：**cfx0（umon）无 SRAM**（用户裁定 N28 = C，`ISS-m20-540`）：`WumingParams` 的 cfx0 `cg6` 描述归零（`spaceDesc/spaceSize/spaceAttr = 0`，16 块全 `exists = 0`）；`WumingVastAddressMap` 删 `umonBase`/`umonSize`，`BankedScratchpadKey` 10 → 9；`WumingLoadMem` 可装载窗口 3 → 2（smon/hmon），`WumingCore` 的 CFXMEM 窗口表与 `WumingSemi` 包围区间同步移除 umon；`0x03ff_0000_0000` 起的 64 KiB 是内存窗口顶部的 umon 保留区（VA，经 PTW），不再按 cfx0 内部空间解释。cfx0 的 `cg3 rc15` 复位值取保留区地址 `0x03ff_0000_0000`（`DADAO-13` 对无 SRAM cfx 由平台定义，与 qemu 实测同值）。
+  - 摘要：**验证**：Vast/Tiny `make verilog`+`make` rc=0、`%Error`=0；Vast 地址图 9 个 SRAM、无 `03ff…` 设备；`check_cfx02_regs` 179/179 通过（29–32 `umon cg6 block 0` 转绿）；注入「cfx0 空间复活」⇒ `--stream` 失败集恰为 29–32，`cp`+md5 还原重建（sim md5 回 `c84de1d9…`）⇒ 回绿；`arch-ptw` chipyard 代表集 22/22 PASS、`arch-umon` RTL 代表集见任务书。
+  - 执行者：engineer

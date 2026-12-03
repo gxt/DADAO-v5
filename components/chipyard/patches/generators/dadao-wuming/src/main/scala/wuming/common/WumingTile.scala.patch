@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
 new file mode 100644
-index 0000000..1763ef6
+index 0000000..61addd2
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
-@@ -0,0 +1,203 @@
+@@ -0,0 +1,204 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile skeleton (m12-chipyard-001).
@@ -112,10 +112,11 @@ index 0000000..1763ef6
 +  // memory over its own TL client port.  It shares the tile's port xbar with
 +  // the core and the loader; the core only sees request/response wires.
 +  //
-+  // m20-chipyard-004: with one window per run mode (umon/smon/hmon) the
-+  // responder keeps a single window, the bounding span of the loadable
-+  // windows; the TileLink map remains the authority on which addresses are
-+  // actually backed.  On Kaiwu-Tiny the span is exactly the main SRAM.
++  // m20-chipyard-004: with one window per run mode the responder keeps a
++  // single window, the bounding span of the loadable windows; the TileLink map
++  // remains the authority on which addresses are actually backed.  On
++  // Kaiwu-Tiny the span is exactly the main SRAM; on Vast it covers the
++  // smon/hmon mode SRAMs (`m20-chipyard-013` drops the cfx0/umon window).
 +  private val semiBase = loadWindows.map(_.base).min
 +  private val semiEnd = loadWindows.map(w => w.base + w.size).max
 +  val semi: WumingSemi = LazyModule(new WumingSemi(
