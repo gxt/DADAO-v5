@@ -30,7 +30,6 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-linux-011 | 2026-12-03 08:37 | 1–2 天 | 页故障风暴卡死 + wait4(-1) + 3 kselftest HOST_TIMEOUT（stacked 015） |
-| m20-linux-015 | 2026-12-03 07:49 | 4–6 h | Vast 用户 SP 下移 64 KiB + MemRAS/ra0（046 已合入） |
 | m20-testcases-047 | 2026-12-03 07:02 | 3–5 天 | 测试注释审查；首批 tests/ee-*/unit/shared（inst 等 027B） |
 | m20-infra-022 | 2026-12-02 11:00 | 2–3 天 | 削减交叉引用；阶段 B docs 批在跑（tests 归 047，components/tools 后续） |
 | m20-testcases-027 | 2026-12-02 07:22 | 2–4 天 | ADR-0065 arch/inst 迁移；阶段 B 在跑（三平台签名/045/043/044/482） |
@@ -40,6 +39,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-linux-015 | 2026-12-03 08:57 | Vast 用户栈 64 KiB MemRAS + ra0 + ASLR |
 | m20-testcases-046 | 2026-12-03 07:52 | K0–K6 裁剪与 kselftest 复用（3 known-red 转 linux-011） |
 | m20-chipyard-012 | 2026-12-03 06:11 | canonical build-bootrom strip/window（ISS-480） |
 | m20-chipyard-011 | 2026-12-03 05:40 | RTL CFXMEM cause_ip 取指地址（ISS-544） |
