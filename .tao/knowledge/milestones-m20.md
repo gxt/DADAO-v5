@@ -35,7 +35,6 @@
 | m20-gem5-018 | 2026-12-04 02:18 | 2–4 h | gem5 semihosting SYS_WRITE handle 1（ISS-m20-190） |
 | m20-infra-033 | 2026-12-04 00:45 | 8–10 h | 跑批/构建基础设施批（阶段 1：050/087/372/465/left-016） |
 | m20-testcases-055 | 2026-12-04 00:05 | 12–15 h | testcases 剩余工具批（阶段 1：407/left-003/058） |
-| m20-testcases-054 | 2026-12-04 00:01 | 1–2 h | chipyard TLROM 一致性校验（节点只同步主控机 sim，ISS-429） |
 | m20-infra-030 | 2026-12-03 23:21 | 2–3 h | semid_ds 公共 ABI 回 u16（IPC 转换），关 ISS-m20-541 |
 | m20-integ-012 | 2026-12-03 22:46 | 4–6 h | SYS_CLOSE=A(no-op)/SYS_ELAPSED=A(宿主时钟)；SEE/SBI 0.8.4（等 013） |
 | m20-chipyard-014 | 2026-12-03 22:21 | 4 h | 签名 dump flush 竞争（ISS-m20-005 RTL 面；等 013） |
@@ -46,6 +45,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-054 | 2026-12-04 03:26 | chipyard TLROM 一致性校验（ISS-429） |
 | m20-infra-032 | 2026-12-04 03:04 | linux 构建树写者登记（入口自登记 + 构建树粒度，ISS-462） |
 | m20-gem5-019 | 2026-12-04 02:14 | futex WAKE/REQUEUE 未映射返 EFAULT（ISS-m20-004） |
 | m20-infra-031 | 2026-12-04 00:42 | patch-tree 源结构自检（括号/文件尾，关 ISS-left-008） |

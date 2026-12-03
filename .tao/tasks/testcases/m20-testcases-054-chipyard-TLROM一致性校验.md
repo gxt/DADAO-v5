@@ -6,7 +6,7 @@
 **可并行分片**：否（单点：`tests/arch/common/platform.py` 加一个前置校验 + `nodes.md` 一段 + 证据 `run.sh`；`platform.py` 为单写面）
 **预估**：1–2 h
 **档位**：小改（复核 ≤20 min；一个前置函数 + 一段文档 + 证据脚本）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（跑批入口代码 + 文档 + 证据脚本；Tiny/Vast 两套 chipyard 配置的 PASS/注入/还原验证需主控机已就绪的 sim + `generated-src/.../gen-collateral/` + canonical bootrom）
 
 ## 背景（ISS-429，用户 2026-12-03 选 A）
