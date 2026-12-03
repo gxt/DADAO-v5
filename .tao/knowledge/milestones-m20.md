@@ -31,7 +31,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-testcases-051 | 2026-12-03 20:12 | 1–2 h | 寄存器复制 32 元素边界（rd2rd/rb2rb/rf2rf） |
 | m20-gem5-017 | 2026-12-03 20:04 | 2–4 h | gem5 FS boot info 交接（ISS-m20-121） |
 | m20-testcases-050 | 2026-12-03 19:14 | 2–4 h | check_cfx02_regs 期望表按 ADR-0065 重派生（ISS-301） |
 | m20-llvm-010 | 2026-12-03 17:57 | 2–4 h | va_arg 128 位（fp128/int128）+ SigAtomicType=int |
@@ -41,6 +40,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-051 | 2026-12-03 20:45 | 寄存器复制 32 元素边界（rd2rd/rb2rb/rf2rf） |
 | m20-spec-014 | 2026-12-03 20:05 | SYS_ISTTY 口径判定（缺口；用户选 B） |
 | m20-infra-024 | 2026-12-03 19:56 | SysV IPC ABI（musl/QEMU/gem5-SE；ipc64_perm 48B） |
 | m20-testcases-049 | 2026-12-03 19:46 | 注入独立 phase 目录（ISS-m20-161） |
