@@ -1298,12 +1298,12 @@ asm	tests/inst/02-reg-copy/ra2rd_orri_ra.S	__CHECK_RD          7, rd17, 0x000000
 asm	tests/inst/02-reg-copy/ra2rd_orri_ra.S	__CHECK_RD          8, rd61, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/ra2rd_orri_ra.S	__CHECK_RD          9, rd63, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/ra2rd_orri_ra.S	__CHECK_RD         11, rd63, 0x0F1E2D3C4B5A6978	1
-asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_FAULT_ENC        12, ILLI, 0x40D010C0, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_FAULT_ENC        13, ILLI, 0x40D3F042, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_FAULT_ENC        14, ILLI, 0x40D01FC2, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_FAULT_ENC        15, ILLI, 0x40D03082, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_FAULT_ENC        16, ILLI, 0x40D030C1, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_FAULT_MOV        11, rb2rb, {rb0}, ILLI, {rb1}	1
+asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_FAULT_ENC        13, ILLI, 0x40D010C0, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_FAULT_ENC        14, ILLI, 0x40D3F042, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_FAULT_ENC        15, ILLI, 0x40D01FC2, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_FAULT_ENC        16, ILLI, 0x40D03082, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_FAULT_ENC        17, ILLI, 0x40D030C1, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_FAULT_MOV        12, rb2rb, {rb0}, ILLI, {rb1}	1
 asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_MOV1           1, rb2rb, rb63, rb62, 0x0123456789ABCDEF	1
 asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	TEST_MOV1           3, rb2rb, rb10, rb5, 0x1111111111111111	1
 asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	__CHECK_MEM         2, SCRATCH, 0, 0x5555555555555555	1
@@ -1314,6 +1314,7 @@ asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	__CHECK_MEM         7, SCRATCH, 0, 0x
 asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	__CHECK_MEM         8, SCRATCH, 0, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	__CHECK_MEM         9, SCRATCH, 0, 0x000000000000FFFF	1
 asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	__CHECK_MEM        10, SCRATCH, 0, 0x0123456789ABCDEF	1
+asm	tests/inst/02-reg-copy/rb2rb_orri_rb.S	__CHECK_MEM        11, SCRATCH, 0, 0xC0DE0000000000BE	@@ rb63 ← rb31 ← MSTORE[30]	1
 asm	tests/inst/02-reg-copy/rb2rd_orri_rb.S	TEST_FAULT_ENC        13, ILLI, 0x40D810C0, rb3, TEST_DATA, rd19, 0x000	1
 asm	tests/inst/02-reg-copy/rb2rd_orri_rb.S	TEST_FAULT_ENC        14, ILLI, 0x40DBF042, rb3, TEST_DATA, rd19, 0x000	1
 asm	tests/inst/02-reg-copy/rb2rd_orri_rb.S	TEST_FAULT_ENC        15, ILLI, 0x40D81FC2, rb3, TEST_DATA, rd19, 0x000	1
@@ -1359,12 +1360,12 @@ asm	tests/inst/02-reg-copy/rd2rb_orri_rb.S	__CHECK_MEM         7, SCRATCH, 0, 0x
 asm	tests/inst/02-reg-copy/rd2rb_orri_rb.S	__CHECK_MEM         8, SCRATCH, 0, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/rd2rb_orri_rb.S	__CHECK_MEM         9, SCRATCH, 0, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/rd2rb_orri_rb.S	__CHECK_MEM        11, SCRATCH, 0, 0x0123456789ABCDEF	1
-asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_FAULT_ENC        13, ILLI, 0x40B010C0, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_FAULT_ENC        14, ILLI, 0x40B3F042, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_FAULT_ENC        15, ILLI, 0x40B01FC2, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_FAULT_ENC        16, ILLI, 0x40B03082, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_FAULT_ENC        17, ILLI, 0x40B030C1, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_FAULT_MOV        12, rd2rd, {rd0}, ILLI, {rd1}	1
+asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_FAULT_ENC        14, ILLI, 0x40B010C0, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_FAULT_ENC        15, ILLI, 0x40B3F042, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_FAULT_ENC        16, ILLI, 0x40B01FC2, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_FAULT_ENC        17, ILLI, 0x40B03082, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_FAULT_ENC        18, ILLI, 0x40B030C1, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_FAULT_MOV        13, rd2rd, {rd0}, ILLI, {rd1}	1
 asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_MOV1           1, rd2rd, rd63, rd62, 0x0123456789ABCDEF	1
 asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	TEST_MOV1           3, rd2rd, rd10, rd5, 0x1111111111111111	1
 asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	__CHECK_RD          2, rd5, 0x5555555555555555	1
@@ -1376,6 +1377,7 @@ asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	__CHECK_RD          8, rd63, 0xAAAAAA
 asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	__CHECK_RD          9, rd61, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	__CHECK_RD         10, rd6, 0x000000000000FFFF	1
 asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	__CHECK_RD         11, rd31, 0x0123456789ABCDEF	1
+asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	__CHECK_RD         12, rd63, 0xC0DE0000000000BE	1
 asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	TEST_FAULT_ENC        13, ILLI, 0x40F410C0, rb3, TEST_DATA, rd19, 0x000	1
 asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	TEST_FAULT_ENC        14, ILLI, 0x40F7F042, rb3, TEST_DATA, rd19, 0x000	1
 asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	TEST_FAULT_ENC        15, ILLI, 0x40F41FC2, rb3, TEST_DATA, rd19, 0x000	1
@@ -1406,22 +1408,23 @@ asm	tests/inst/02-reg-copy/rf2rd_orri_rf.S	__CHECK_RD          7, rd6, 0x0123456
 asm	tests/inst/02-reg-copy/rf2rd_orri_rf.S	__CHECK_RD          8, rd61, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/rf2rd_orri_rf.S	__CHECK_RD          9, rd63, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/rf2rd_orri_rf.S	__CHECK_RD         11, rd63, 0x0123456789ABCDEF	1
-asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_FAULT_ENC	12, ILLI, 0x40F00A01, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_FAULT_ENC	13, ILLI, 0x40F14A00, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_FAULT_ENC	14, ILLI, 0x40F3CA08, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_FAULT_ENC	15, ILLI, 0x40F14502, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_FAULT_ENC	16, ILLI, 0x40F15504, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_FAULT_ENC	17, ILLI, 0x40F01F08, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_FAULT_ENC	13, ILLI, 0x40F00A01, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_FAULT_ENC	14, ILLI, 0x40F14A00, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_FAULT_ENC	15, ILLI, 0x40F3CA08, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_FAULT_ENC	16, ILLI, 0x40F14502, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_FAULT_ENC	17, ILLI, 0x40F15504, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_FAULT_ENC	18, ILLI, 0x40F01F08, rb3, TEST_DATA, rd19, 0x000	1
 asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_MOV1	3, rf2rf, rf20, rf40, 0x7FF8000000123456	1
 asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_MOV1	8, rf2rf, rf63, rf40, 0xC002000000000000	1
-asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_MOV_RF0	11, rf2rf, rf20	1
+asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	TEST_MOV_RF0	12, rf2rf, rf20	1
 asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	__CHECK_MEM	1, SCRATCH, 0, 0x3FF0000000000000	1
-asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	__CHECK_MEM	10, SCRATCH, 0, 0x7FF8000000000000	1
+asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	__CHECK_MEM	11, SCRATCH, 0, 0x7FF8000000000000	1
 asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	__CHECK_MEM	2, SCRATCH, 0, 0x7FF8000000000000	1
 asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	__CHECK_MEM	4, SCRATCH, 0, 0x3FF0000000000000	1
 asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	__CHECK_MEM	5, SCRATCH, 0, 0x0000000000000000	1
 asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	__CHECK_MEM	6, SCRATCH, 0, 0x0123456789ABCDEF	1
 asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	__CHECK_MEM	7, SCRATCH, 0, 0x8000000000000000	1
+asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	__CHECK_MEM_RF	10, MSTORE, 240, rf63		@@ rf63 ← rf31 ← MSTORE[30]	1
 asm	tests/inst/02-reg-copy/rf2rf_orri_rf.S	__CHECK_MEM_RF	9, MSTORE, 0, rf1	1
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rb.S	TEST_FAULT_WI       15, andn.w, rb0, ILLI, wp0, 0x0001	1
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rb.S	TEST_WI_RB           3, andn.w, rb10, wp0, 0x00FF, 0x0123456789ABCDEF, 0x0123456789ABCD00	1
