@@ -162,6 +162,8 @@ def run(platform: str, cases, ctx):
         return []
     if platform == "gem5":
         _ensure_gem5_ready(ctx)
+    if platform == "chipyard":
+        _ensure_chipyard_ready(ctx)
     runner = _case_runner(platform)
     results = []
     for case in cases:
@@ -187,6 +189,43 @@ def _ensure_gem5_ready(ctx) -> None:
                 "不得静默跳过或降级）" % (what, path))
     if not os.access(str(ctx.gem5), os.X_OK):
         raise PlatformError("gem5: gem5.opt 不可执行: %s" % ctx.gem5)
+
+
+def _ensure_chipyard_ready(ctx) -> None:
+    """chipyard 承载前置：仿真器内嵌 BootROM == canonical 固件（`ISS-429`）。
+
+    在**逐 case 循环前只跑一次**（`bootrom_guard` 自带解析缓存，廉价），
+    校验 `gen-collateral/TLROM.sv`（Tiny）/`SparseTLROM.sv`（Vast）的有效窗口
+    镜像与 canonical 固件逐字节相等。不等即 fail-closed（不得静默按旧固件跑成
+    假红/假绿）。
+
+    canonical 固件必须由 `bootrom_guard.default_bootrom` 按配置名派生
+    （Vast → `bootrom/step5/bootrom_vast.bin`），**不得**用 `ctx.bootrom`：
+    后者是 `run_arch.py` 默认的 `bootrom/step5/bootrom_step5.bin`，属 QEMU/gem5
+    侧镜像，md5 与 chipyard RTL 内嵌镜像不同。
+    """
+    lib = Path(__file__).resolve().parents[3] / "tools" / "testcases" / "lib"
+    if str(lib) not in sys.path:
+        sys.path.insert(0, str(lib))
+    import bootrom_guard  # noqa: E402  (tools/testcases/lib/bootrom_guard.py)
+
+    sim = getattr(ctx, "chipyard_sim", None)
+    if sim is None or not Path(sim).is_file():
+        raise PlatformError("chipyard: 缺 RTL 仿真器 %r（--chipyard-sim 或 "
+                            "chipyard Vast 构建）" % sim)
+    # bootrom=None ⇒ verify() 内部按 default_bootrom(config, artifacts_root) 派生；
+    # 显式不用 ctx.bootrom（见 docstring）。
+    rep = bootrom_guard.verify(sim)
+    if not rep["ok"]:
+        raise PlatformError(
+            "chipyard: BootROM 一致性校验失败（配置 %s，仿真器 %s）：\n%s\n"
+            "  ⇒ 节点请重新 `tools/infra/sync_node_artifacts.sh <host>` 同步"
+            "主控机已验证的仿真器（含成对 generated-src/.../gen-collateral）；"
+            "不为跑批装 JDK、不自建/不 elab sim。"
+            % (rep["config"], sim, rep["message"]))
+    print("  chipyard bootrom guard OK（%s 窗口 [0, %#x) 内 md5 %s == %s）%s"
+          % (rep["config"], rep["window_bytes"], rep["md5_embedded"],
+             rep["bootrom"], ("；" + rep["note"]) if rep["note"] else ""))
 
 
 # ---------------------------------------------------------------------------
