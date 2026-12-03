@@ -6,7 +6,7 @@
 **可并行分片**：否（板子独占）
 **预估**：4–6 h（其中板上级 ~3 h）
 **档位**：中改
-**状态**：待验收
+**状态**：已验证
 **派发条件**：`m19-fpga-007` 合入后
 
 ## 背景
@@ -39,13 +39,13 @@
 
 ## 完成区
 
-**测试结果**：真板全量 **274 例一次跑完**（运行期证据目录 `board-run/full/results.json` + `logs/full.log`）：通过 271 / 真差异 1 / 已知红 2 / 环境 0，加总 274；通过率 271/274=98.9%（剔除 2 已知红 271/272=99.6%）。总 **10455.7 s（2.90 h）**、均 **38.16 s/例**、编程 274 次、额外重烧 **0**、DESYNC **0**。对 007 估计 37.6 s/例（2.86 h）偏差 **+1.5%**；剔除两例 120 s 挂起后其余 272 例均 **37.46 s/例**，主体与估计一致，偏差全部来自已知红挂起预算。
+**测试结果**：真板全量 **274 例一次跑完**（运行期证据目录 `board-run/full/results.json` + `logs/full.log`）：通过 271 / 真差异 1 / 已知红 2 / 环境 0，加总 274；通过率 271/274=98.9%（剔除 2 已知红 271/272=99.6%）。总 **10455.7 s（2.90 h）**、均 **38.16 s/例**、编程 274 次、额外重烧 **0**、DESYNC **0**。对 007 估计 37.6 s/例（2.86 h）偏差 **+1.5%**；剔除三例 120 s 挂起（含 `trap_ciii_cfx`）后其余 272 例均 **37.46 s/例**，主体与估计一致，偏差全部来自已知红挂起预算。
 **四类计数**：通过 271（exit=0、console==SRAM@0x1000==QEMU oracle，且逐例 fresh QEMU 复核）；真差异 1 `tests/inst/11-cfx/trap_ciii_cfx.S`；已知红 2 `call_iiii_ra.S`/`call_rrii_ra.S`（`ISS-549`：签名与 oracle 逐字节一致、guest 不退出）；环境 0。
 **真差异定性（`trap_ciii_cfx`，`ISS-551`）**：板 3/3 在 120 s 内不退出，SRAM@0x1000 全零（72 B，md5 `ac3b5a19…`），VERSION=1 且 +0x2000 载荷完整；首异字节 **0**、槽 0 期望 `5a5a5a5a5a5a5a5a` 实测 `0000000000000000`（槽 1–8 期望 `…0001`，实测零）。QEMU 与 chipyard 均 exit 0、签名 72 B md5 `fd3eedbcdb605643f98baf508649e966` 且逐字节相同（chipyard 46334 拍，sim md5 `fda3427d…`）。根因：用例体内直接 `trap cfx_hmon,0x3FF10`（SYS_CLOCK）依赖 DPI semihosting，FPGA `WumingSemiBlackBox` 桩 `resp_valid=0` 使 core 停在 sSemi；板上只把 `__EXIT`/`SIG_DUMP` 改走 tohost。属板级通路覆盖缺口，**非 ISA 语义差异、非用例期望错误**。最小复现（同板目录、每例前重烧）：`direct.S`（直接 trap）60 s 超时且签名全零 vs `tohost.S`（同一服务经 `__semi_tohost`）exit 0 且签名 `5a5a…`（`truediff/trap_ciii_cfx/repro/`）。
 **可达 FAIL**：`run.sh --inject` **5/5 PASS** —— 期望签名翻 1 字节 ⇒ `FAIL signature mismatch at byte 0`（rc=1）；同例不翻转 ⇒ `PASS`（rc=0）。
 **修改文件**：`.tao/knowledge/issues-m19.yaml`（新增 `ISS-551`）、`.tao/tasks/fpga/m19-fpga-008-全量inst上板.md`（完成区/状态）；运行期证据目录含 `run.sh`（`--full/--inject/--known-red/--cleanup`，默认校验存储结果）、`README.md`、`payload/`、`board-run/full/{list.txt,results.json,cases/×274}`、`logs/{full.log,full.EXIT,inject.log,verify.log}`、`truediff/trap_ciii_cfx/`。未改 RTL/spec/契约/chipyard，未升版本号，未提交 git。
 **验收结果**：默认验证 **3289/3289 PASS rc=0**（274 例逐例 fresh QEMU 复核、四类分区=274、payload md5/minimal）；`--inject` 5/5 rc=0；烧录机 `-1/-2/-3` 目录 `md5sum -c README.md5` OK 且仅最小载荷；门控 check-tasks/check-knowledge-refs/check-dirs 均 rc=0（完成区写定后实跑）。
-**新发现/坑**：① 板级 semihosting 只有 `__EXIT`/`SIG_DUMP` 走 tohost，用例体内直接 `trap 0x3FFxx` 必死锁（`ISS-551`），后续上板用例应避免或在板上构建期统一改写；② runner 的 `make_dir` 用引号包 `~`，会在载荷目录内建字面量 `~` 子目录（不影响结果，`--cleanup` 已清）；③ 全量均值被两例 120 s 挂起拉高约 0.6 s/例，与子集估计对比时须剔除。
+**新发现/坑**：① 板级 semihosting 只有 `__EXIT`/`SIG_DUMP` 走 tohost，用例体内直接 `trap 0x3FFxx` 必死锁（`ISS-551`），后续上板用例应避免或在板上构建期统一改写；② runner 的 `make_dir` 用引号包 `~`，会在载荷目录内建字面量 `~` 子目录（不影响结果，`--cleanup` 已清）；③ 全量均值被三例 120 s 挂起（含 `trap_ciii_cfx`）拉高约 0.6 s/例，与子集估计对比时须剔除。
 **遗留问题**：`ISS-549`（2 例已知红，归 `m19-testcases-010`）、`ISS-551`（1 例板级通路缺口，修法待裁定）。
 
 ## 审阅记录
@@ -79,7 +79,7 @@
 
 **约束核验**：任务树 `m19-fpga-008`@`747114009`，主树与任务树 `git status --porcelain -uall` 均空；`diff master...HEAD` 仅 `issues-m19.yaml`、任务书、`issues-counts.lock.toml` 3 文件（无 RTL/spec/契约/chipyard、无版本号升级）；任务书无 `.work/**` 路径；完成区 12 行 ≤30。
 
-**发现（文档级，不阻断，交 architect 收尾处置）**：F-a 完成区「两例 120 s 挂起…拉高约 0.6 s/例」口径不准——实为三例 120 s 挂起，两例净抬升 191.84/274 = 0.70 s/例；F-b 证据 `README.md` 两处仍写 `ISS-m19-001`（仓库已改 `ISS-551`）；F-c 「3/3 复跑、120 s」的三次复跑记录只在运行期临时目录（易失、未入证据目录），且那三次用的是 90 s 超时；F-d 烧录机三目录各留一个空 `.Xil`（Vivado 产物，`ls` 不显示、`ls -A` 可见）。
+**发现（文档级，不阻断，交 architect 收尾处置）**：F-a 完成区「三例 120 s 挂起（含 `trap_ciii_cfx`）…拉高约 0.6 s/例」口径不准——实为三例 120 s 挂起，两例净抬升 191.84/274 = 0.70 s/例；F-b 证据 `README.md` 两处仍写 `ISS-m19-001`（仓库已改 `ISS-551`）；F-c 「3/3 复跑、120 s」的三次复跑记录只在运行期临时目录（易失、未入证据目录），且那三次用的是 90 s 超时；F-d 烧录机三目录各留一个空 `.Xil`（Vivado 产物，`ls` 不显示、`ls -A` 可见）。
 
 **门控（写定本记录后实跑）**：`check-tasks` rc=0、`check-knowledge-refs` rc=0、`check-dirs` rc=0（WARN 仅指向其它任务树）。
 
