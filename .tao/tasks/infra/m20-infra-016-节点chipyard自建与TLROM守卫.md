@@ -23,7 +23,7 @@
 3. 注入：把节点 `TLROM.sv` 换成旧固件（或改 1 字节）⇒ 守卫必须红；同步后回绿。
 
 **B（能力建设，按节点执行）**
-4. 给 7 台节点安装 JDK（`ics*` 走内网 apt 镜像；`server207/208/zzx-NF5280` 按各自可用源），验证 `java -version` 与 `javac -version` 可用。
+4. 给 7 台节点安装 JDK（`ics*` 走内网 apt 镜像；`server207/208/zzx202` 按各自可用源），验证 `java -version` 与 `javac -version` 可用。
 5. **单台验证自建**：在一台非 Vivado 节点（建议 `ics150`）上按 `m19-chipyard-013` 的流程 elab + Verilator 构建 `WumingTinyConfig`，**与主控机预构建二进制做等价性验证**（md5 或 1 例冒烟逐字节），并记录**单台构建耗时**。
 6. 文档：`nodes.md` 补「节点 JDK 与 chipyard 自建流程/耗时」；写明「优先用 A 的同步二进制；只有不可用时才走 B 自建」。
 
@@ -47,7 +47,7 @@
 **修改文件**：`tools/infra/sync_node_artifacts.sh`（清单补 Vast 仿真器、两运行库、TLROM 源、两个 canonical 固件；逐节点探测 chipyard env 根；md5 逐件校验）· `tools/testcases/lib/bootrom_guard.py`（新增：解析内嵌镜像 + **按 ROM 有效窗口**比较，三态判定，fail-closed）· `tests/ee-tiny/run_inst_tiny.py`（chipyard 开跑前守卫，不等即 rc=2）· `tools/testcases/lib/chipyard_engine.py`（`evaluate()` 守卫判 FAIL、`bootrom=` 覆盖、窗口外统计只打一次；`run()` 保持原始观测）· `.tao/knowledge/nodes.md`（§11.8）
 
 **验收结果**：
-1. JDK 7 台可用：ics150/160/170/180 与 server207/208 装 `openjdk-17-jdk-headless`（ics 走内网镜像），zzx-NF5280 原已装；全部 `java/javac 17.0.21.1`。
+1. JDK 7 台可用：ics150/160/170/180 与 server207/208 装 `openjdk-17-jdk-headless`（ics 走内网镜像），zzx202 原已装；全部 `java/javac 17.0.21.1`。
 2. 同步 7 台 **PASS**：Tiny `cc197a0d…`、Vast `3e80e4b5…`、TLROM `f7b35dd6…`、SparseTLROM `ba69652f…`、两个 bootrom、`libriscv 398cfd3e…`、`libdramsim 3f7960fd…` 与主控机逐件相同（覆盖 `ISS-m20-140`）。
 3. 守卫（**按 ROM 有效窗口比较**）：Tiny 窗口 8192 B ⇒ rc=0；Vast 窗口 `0xE048` B、**窗口内真漂移 80 B ⇒ rc=2**，判词打印两侧窗口内 md5 + 窗口外 7105 B 统计；注入（主控临时树 1 字节 / ics150 副本）rc=2、还原 rc=0 且 md5 复原；7 个坏样本（改字节/删元素/改声明/缺声明/两处数组/>64 位/缺 `assign auto_in_d_bits_data`）全部 fail-closed。
 4. ics150 自建 Tiny：离线 `sbt assembly` **143 s** + elab **45 s** + Verilator **35 s**；自建 sim 守卫 rc=0；semiout 与主控预构建**逐字节相同**（`ad08a9f5…`）。
@@ -89,7 +89,7 @@
 - **解析正确性**：真实 `TLROM.sv` 解析 md5 `4d13ab54…` == `bootrom_tiny.bin`；另用 `bootrom.tiny.hex` **独立解码**交叉验证 0 差异。坏样本 6 例：改 1 字节 ⇒ `69adbb4a…`≠、rc=2；删元素 ⇒ `GuardError:声明 1024 实得 1023`；改声明 ⇒ `1023 vs 1024`；无 `_GEN` ⇒ `实得 0 处`；两处 ⇒ `实得 2 处`；**>64 位字面量 ⇒ `OverflowError`（非 docstring 承诺的 `GuardError`，仍 rc≠0）**。
 - **接线**：`run_inst_tiny` 正常 rc=0 + `guard OK` 行；注入 rc=2 且打印两侧 md5+路径；还原 rc=0，真实树 TLROM md5 仍 `f7b35dd6…`。`evaluate` 缺 generated-src ⇒ `FAIL`；`evaluate` Vast ⇒ `FAIL`（`392a88f7…` vs `f70f1552…`）；`run()` 同缺 generated-src ⇒ rc=0 **不拦**；`run()` Vast ⇒ 正常起跑（rc=1 系 ELF 入口不属 Vast 机，非守卫）。
 - **ics150 注入（用副本，节点产物未动）**：干净 rc=0 → 注入 rc=2（`eb4349ca…` vs `4d13ab54…`）→ 还原 rc=0；节点真实 TLROM 前后均 `f7b35dd6…`。
-- **同步**：清单含 2 sim + `TLROM.sv`/`SparseTLROM.sv` + 两 canonical bootrom + 3 库；抽 `server208`/`zzx-NF5280` ×3 件全 SAME（zzx bootrom 已 `a5d78816…`→`4d13ab54…`）。
+- **同步**：清单含 2 sim + `TLROM.sv`/`SparseTLROM.sv` + 两 canonical bootrom + 3 库；抽 `server208`/`zzx202` ×3 件全 SAME（zzx bootrom 已 `a5d78816…`→`4d13ab54…`）。
 - **B**：抽 `ics170`/`zzx` 的 `java`/`javac` 均 17.0.21.1；等价我自跑主控 `ad08a9f5…` == ics150 自建 `ad08a9f5…`（rc 0/0）；耗时原始件 `ELAB=45 VERILATOR=35 TOTAL=80`、`sbt-probe.log` `Total time: 143 s`（与 143+45+35 一致）。
 - **`COURSIER_MODE=offline` A/B**（ics150，同一条 assembly）：不带 ⇒ `SYN-SENT` 自 30 s 持续至 90 s 不结束；带 ⇒ 143 s `success`。`nodes.md` 该表述属实。
 - **L1**：`gate.lock` 释放后重试 1 次，`make check` rc=2；`make -k check` rc=2，唯一红 = `check-milestones-fresh` 3 条 R1（017/spec-004/spec-005）——我的基线 `7b518e847` 台账无这 3 行、master `3a546d05c` 已补（+5 行）、我方台账改动 0 ⇒ 外部并发，非本任务。

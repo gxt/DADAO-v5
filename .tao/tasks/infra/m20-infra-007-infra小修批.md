@@ -28,7 +28,7 @@ token 等价 ⇒ 不阻断，但归属判定应改对。建议改为 `source == 
 `Makefile:742` `_locked-build-builtins: manifest-check build-mc`，recipe `:747` 断言
 `test -f $(LLVM_BUILD)/bin/ld.lld` 存在，但前置无 `build-lld` ⇒ 冷树上 `make -jN install-host`
 （前置含 `build-builtins` 与 `build-lld`，`-jN` 下并发）会先跑 builtins 再报 `ld.lld not found`
-（`zzx-NF5280` 首次引导实测）。建议把 `build-lld` 加入该目标前置，或 recipe 里显式构建。
+（`zzx202` 首次引导实测）。建议把 `build-lld` 加入该目标前置，或 recipe 里显式构建。
 
 ### ④ ISS-355：`build_gem5.py` 在 `.work/build/gem5` 不存在时 ValueError（疑似已修，需现场核实）
 

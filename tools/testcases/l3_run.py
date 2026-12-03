@@ -172,7 +172,7 @@ DEFAULT_HOSTS = [
     ("ics160", "ssh", 40),
     ("ics170", "ssh", 40),
     ("ics180", "ssh", 40),
-    ("zzx-NF5280", "ssh", 16),
+    ("zzx202", "ssh", 16),
 ]
 REMOTE_REPO = os.environ.get("L3_REMOTE_REPO", "~/DADAO-v5")
 BALANCE_WARN = 1.20

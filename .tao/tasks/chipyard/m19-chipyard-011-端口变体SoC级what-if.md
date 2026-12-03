@@ -30,7 +30,7 @@
 2. 关键路径归属：每变体的 worst10 起点/终点/主要 cell；说明写数据锥是否缩短、是否转移到别处。
 3. **可达 FAIL ≥1 路**：把某变体的 `r2` 误接回真实端口 ⇒ 结果应回到接近 A 的资源/时序；用于证明变体改动真的生效。
 4. 不改 master 的 RTL/补丁；只在私有树与独立综合目录做；不接板；版本未升。
-5. 节点：010 占用 207/208 时用 `zzx-NF5280`；跑完清临时目录。
+5. 节点：010 占用 207/208 时用 `zzx202`；跑完清临时目录。
 
 ## 约束
 
@@ -88,7 +88,7 @@
 6. 五臂 `vivado.EXIT` 均 `0`；`route_design completed successfully` 与 `M19_CY011 FLOW_OK`：AR/B/C/D 在 `vivado.log` 各 1 处，**CF 只在轮转的 `vivado_311831.backup.log`**（`vivado.log` 是 01:06 中断残片，`stdout.log` 结尾 `Exiting Vivado at 03:45:56`、`routed.dcp` 03:45 一致）；`check.py` 按 `vivado*.log` 取 → `CF_flow_ok PASS (logs=2)`；各臂 `^ERROR:` 计数 0。
 7. 关键路径 cell 归类按 `parse.py` 规则在原始 `worst_route.rpt` 首条路径独立计数：A fcsr161/sclb137/gewu20、B 35/16、D 157/16+write_sel5、CF 169/122/20 —— 与 dominant_cells 一致；worst10 起点均 `qBeat_*`、终点均 `rf/*_reg/D`。
 8. **AR 有效性**：`design/AR` 的 `WumingCore.sv` md5 `5808a99c68c4…` = 参考目录 008 锁定值，AR 与 A 的 WNS/TNS/LUT/FF/Data Path **逐位全等**（报告字节不同）。**CF 有效性**：同一 md5（零改动、`byte-identical`）；CF 与 B/C/D 的 `md5-manifest.txt` diff **仅 `WumingCore.sv` 一行**（单变量成立）；AR↔CF 451 文件 50 处差异，去 `//` 注释后 **仅 `GewuFile.sv` 有逻辑差异**。接线真实：B/D `.io_w1En(1'b0)`、C/D `.io_r2Data(_rf_io_r2Data_unused)`+`assign …= _rf_io_r0Data`、CF 真端口。
-9. 节点：`ssh zzx-NF5280 'ls -d ~/m19-chipyard-011-*'` 无匹配（临时目录已清）；五臂 launch 日志 host 均 `zzx-NF5280`。**采信未重跑**：Vivado 综布本身（我核其产物：EXIT/FLOW_OK/Routed 报告/`routed.dcp`/seconds 一致）；AR collect 未带回 dcp（B/C/D/CF 有），不影响报告类证据。
+9. 节点：`ssh zzx202 'ls -d ~/m19-chipyard-011-*'` 无匹配（临时目录已清）；五臂 launch 日志 host 均 `zzx202`。**采信未重跑**：Vivado 综布本身（我核其产物：EXIT/FLOW_OK/Routed 报告/`routed.dcp`/seconds 一致）；AR collect 未带回 dcp（B/C/D/CF 有），不影响报告类证据。
 
 **约束核验**：主工作树 `git status --porcelain -uall` = **0 行**（无 RTL/补丁/spec/契约/版本改动、未接板）；本 worktree 仅任务书 1 个改动（我写入前后一致）；任务书/完成区/审阅记录无具体运行期路径；what-if 标注在任务书背景+目标4、`report.md` 首行、完成区首句，**结论未写成「已验证功能」**；未提交 git；`check.py` 可达 FAIL 由第 3 条独立注入证明（注入→FAIL→还原→回绿全为真实输出）。
 

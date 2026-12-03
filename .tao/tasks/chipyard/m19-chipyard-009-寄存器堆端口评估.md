@@ -40,7 +40,7 @@
 
 ## 约束
 
-独立 `git worktree`；**不提交 git**；RTL 读取用 `tools/infra/private_source.sh chipyard m19-chipyard-009` 的私有树，共享树只读；综合派 `server207/208`、`zzx-NF5280`，跑完清临时目录；完成区不写具体 `.work/**` 路径。
+独立 `git worktree`；**不提交 git**；RTL 读取用 `tools/infra/private_source.sh chipyard m19-chipyard-009` 的私有树，共享树只读；综合派 `server207/208`、`zzx202`，跑完清临时目录；完成区不写具体 `.work/**` 路径。
 
 ## 完成区
 

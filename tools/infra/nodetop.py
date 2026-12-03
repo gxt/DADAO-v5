@@ -7,7 +7,7 @@ test processes are running, ssh latency) followed by the **hottest processes**
 numbers, so one dead node never blanks the grid.
 
 ``clab`` is the controlling machine and is probed locally (no ssh); ``zzx`` is
-the reverse-tunnel evaluation node (ssh alias ``zzx-NF5280``).
+the reverse-tunnel evaluation node (ssh alias ``zzx202``).
 
 Usage
 -----
@@ -41,7 +41,7 @@ import time
 DEFAULT_HOSTS = ["clab", "zzx", "server207", "server208",
                  "ics150", "ics160", "ics170", "ics180"]
 # Display name -> ssh alias (``clab`` is the local controller, probed without ssh).
-HOST_ALIASES = {"zzx": "zzx-NF5280"}
+HOST_ALIASES = {"zzx": "zzx202"}
 LOCAL_HOSTS = {"clab", "localhost", "127.0.0.1"}
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4",
        "-o", "ServerAliveInterval=2", "-o", "ServerAliveCountMax=1"]

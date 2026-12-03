@@ -32,7 +32,7 @@
 
 ## 约束
 
-独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m19-chipyard-006` 的私有树，共享树只读；综合可派 `server207/208`、`zzx-NF5280`；完成区不写具体 `.work/**` 路径。
+独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m19-chipyard-006` 的私有树，共享树只读；综合可派 `server207/208`、`zzx202`；完成区不写具体 `.work/**` 路径。
 
 ## 完成区
 

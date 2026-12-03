@@ -15,9 +15,9 @@
 
 现码实测（2026-11-30，勿重复查证）：
 
-- 8 台 = 主控机 + 7 节点：`tao-clab` 64 核、`server207`/`server208` 64 核、`ics150/160/170/180` 各 40 核、`zzx-NF5280` 16 核；均 `loadavg < 1`、可用内存 61–123 G；
+- 8 台 = 主控机 + 7 节点：`tao-clab` 64 核、`server207`/`server208` 64 核、`ics150/160/170/180` 各 40 核、`zzx202` 16 核；均 `loadavg < 1`、可用内存 61–123 G；
 - 7 台仓库都停在 `913ec827`（落后 master）；**都已有 `gem5.opt`**；
-- chipyard 只有 `simulator-chipyard.harness-WumingTinyConfig`（11-09/11-14 旧构建），**没有 Vast**；`zzx-NF5280` 连 Tiny 都没有；
+- chipyard 只有 `simulator-chipyard.harness-WumingTinyConfig`（11-09/11-14 旧构建），**没有 Vast**；`zzx202` 连 Tiny 都没有；
 - 节点**无 JDK**、`ics*` 无外网；主控机有 JDK 且已产出 Tiny/Vast 两个二进制（约 11.6 MB / 12.9 MB）。
 
 ## 目标
@@ -56,7 +56,7 @@
 - ⑤ 注入（`server207`）：Vast 追加 1 字节 ⇒ md5 变红（`3e80…≠4846…`），`cp` 还原 ⇒ 回绿；截断节点 Tiny 输入 ⇒ 冒烟 diff 变红，还原 ⇒ 回绿。
 - ⑥ 主控机仓库/`components/**`/spec/契约零改动；日志与中转均落 `.work/` 与节点仓库内。
 - ⑦ 证据：`run.sh --sync|--prepare|--verify|--inject|--all`（主工作树执行 rc=2）。
-- 计时（单台 14 G 安装根+产物）：`ics150–180` 约 **8–9 min**；`server207/208` 约 **61 min**；`zzx-NF5280` 约 **65 min**（含 1 次 libatomic 符号链接顺序重试）；整体 22:25→23:33。
+- 计时（单台 14 G 安装根+产物）：`ics150–180` 约 **8–9 min**；`server207/208` 约 **61 min**；`zzx202` 约 **65 min**（含 1 次 libatomic 符号链接顺序重试）；整体 22:25→23:33。
 **新发现/坑**：① chipyard harness 的 RPATH 烧死主控机绝对路径，节点缺 `libriscv.so`/`libdramsim.so` 会 rc=127（`libatomic.so.1` 实测 server207/zzx/ics150 系统库均可解析，为一致性仍随 `.conda-env` 一并同步）——须把三库放 `<repo>/.work/source/chipyard/.conda-env/{riscv-tools/lib,lib}` 并由驱动设 `LD_LIBRARY_PATH`（现有 `chipyard_engine.default_env` 正读该路径，属**绕过**非修复），而 `sync_node_artifacts.sh` 不同步这三库、也不同步 Vast 二进制（已立 `ISS-m20-140`）；② 仿真器会读 stdin，`ssh 'bash -s' < 脚本` 时须给每条仿真命令 `</dev/null`，否则吞掉脚本后半段；③ `rsync` 逐件同步 `libatomic.so.1` 符号链接须在目标文件之后（已修）；④ 反向隧道节点约 4 MB/s、ics 内网约 27–70 MB/s，L3 同步窗口按此估；⑤ 任务期间 master 连续前进（4adbd7c7→ba4f807c→c064d752→6be6b216），已按「sync 时刻 master」钉住并在报告记录。
 **遗留问题**：① 复核期间（12-01 00:41/00:45）主控机 gem5/llvm 被并发会话重建（m20-linux-007 `build-mc` 与 llvm 重放），节点仍是 11-30 产物 ⇒ md5 表退化为 **21/77**、「77/77 可复用」结论已过期；**主会话合并后须重跑 `run.sh --all` 同步再刷新复用表**（不凑绿、不代同步）。② node 侧 `LD_LIBRARY_PATH` 与「把 3 个运行库（含 Vast）纳入 `sync_node_artifacts.sh`」交 `m20-infra-012`/后续 infra 任务，已立 `ISS-m20-140`。
 
@@ -80,7 +80,7 @@
 **重跑记录（全部为本人执行的命令与真实输出，不采信完成区）**
 1. 主工作树执行运行期证据 `run.sh --verify` ⇒ `run.sh: refusing to run in the main worktree`（报主工作树仓库根路径），`EXIT=2`（仓库根判据可达）。
 2. 任务 worktree `run.sh --verify`（00:32–00:41）⇒ `md5 aligned 77/77`、7 节点 `HEAD=6be6b216ac… dirty=0`、7×4 冒烟全 `SAME`、`VERIFY: PASS (18 checks)`、`EXIT=0`（real 9m10s）——完成区「77/77 + 逐节点 4 例一致」独立复现。
-3. 抽 3 台 ssh（server207 / ics150 / zzx-NF5280）：`git rev-parse HEAD` 全 `6be6b216accd70…`、`git status --porcelain -uall | wc -l` = 0；抽 2 台（server207 / ics160）× 5 件（qemu、gem5、Tiny、Vast、clang）md5 与主控机逐项相同（`34ce3010…`/`620924a4…`/`cc197a0d…`/`3e80e4b5…`/`c8822c4d…`）。
+3. 抽 3 台 ssh（server207 / ics150 / zzx202）：`git rev-parse HEAD` 全 `6be6b216accd70…`、`git status --porcelain -uall | wc -l` = 0；抽 2 台（server207 / ics160）× 5 件（qemu、gem5、Tiny、Vast、clang）md5 与主控机逐项相同（`34ce3010…`/`620924a4…`/`cc197a0d…`/`3e80e4b5…`/`c8822c4d…`）。
 4. 注入①（本人）：server207 Vast 追加 1 字节（`3e80e4b5…`→`48465574…`）⇒ 重跑同一 `run.sh --verify` ⇒ `MISMATCH vast …48465574…`、`[FAIL] md5 aligned 50/77`、`VERIFY: FAIL (1/18 checks)`、`EXIT=1`；`cp -a` 还原后 md5 回 `3e80e4b5…`，末轮重跑无 `MISMATCH vast` ⇒ 回绿（本人重跑 3 次：绿 → 注入红 → 还原，计数 1 次环境重试见第 6 条）。
 5. 注入②（本人，独立于脚本）：截断节点 Tiny 输入（`1a4535d5…`）⇒ `node_smoke.sh tiny` 打 `tiny rc=1`、`tiny.log` md5 `a26238b0…` ≠ 主控 `9eeb54b2…`（`run.sh` 的 `cmp` + `rc=[1-9]` 断言可达红）；`cp` 还原（`373a518e…`）后 `tiny rc=0`、`tiny.log` md5 = 主控 ⇒ 回绿。
 6. 环境干扰（并发、非交付物缺陷，记录不掩盖）：末轮 01:01–01:10 `EXIT=1`，唯一红是 `md5 aligned 21/77`——主控 `gem5.opt`（mtime 00:41:05）与工具链 8 件（mtime 00:45:47）被并发会话重建（主工作树 `git status` 仍 0 行，为未跟踪构建产物），节点仍是 11-30 12:45 的产物 ⇒ gem5×7 + llvm×7 = 56 格红；同轮 7 节点 4 例冒烟仍全 `SAME`、17/18 checks PASS。须主会话重跑同步后复用表才有效（不凑绿、不代同步）。

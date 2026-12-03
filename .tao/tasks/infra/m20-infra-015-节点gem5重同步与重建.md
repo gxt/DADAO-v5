@@ -11,7 +11,7 @@
 
 ## 背景（用户 2026-12-01 授权）
 
-`m20-infra-012` 的 L3 扇出在 server207 上实测 gem5 格 `rc=2`：节点 gem5 源树缺 `fs.py --cpu-type` 补丁（`ISS-m20-133`）。用户已授权「node sync/rebuild 该做就做」，但明确：**三台带 Vivado 的节点（`server207`、`server208`、`zzx-NF5280`）应优先满足 M19 需求**。
+`m20-infra-012` 的 L3 扇出在 server207 上实测 gem5 格 `rc=2`：节点 gem5 源树缺 `fs.py --cpu-type` 补丁（`ISS-m20-133`）。用户已授权「node sync/rebuild 该做就做」，但明确：**三台带 Vivado 的节点（`server207`、`server208`、`zzx202`）应优先满足 M19 需求**。
 
 ## 目标
 
@@ -47,8 +47,8 @@
 - **重跑（全部本机实跑，仓库根相对路径，rc 取被检命令自身）**：
   - 运行期证据目录内 `run.sh --verify` → `VERIFY: PASS (38 checks)` rc=0（wall 3 m 09 s；日志计 38 个 `[PASS]`、0 个 `[FAIL]`，逐台 HEAD=`4fdcf139…`、md5 `765491eb…`、FS/SE 一致、chipyard 快照相同）。
   - 在主工作树执行同一脚本 → rc=2 `refusing to run in the main worktree`（ISS-left-019 判据成立）；`bash -n run.sh` rc=0。
-- **抽 3 台 ssh 实测**（`ics150`/`server207`/`zzx-NF5280`）：`gem5.opt` md5 均 `765491ebdd3303bac2fb5dd4bff5adca`；`git -C .work/source/gem5 status --porcelain` 均 0 行；`fs.py` `--cpu-type` 均 10 处。
-- **chipyard 未改**：`server207=497e6d0`、`server208=ded3f4d`、`zzx-NF5280=c8b5f1e`，`status --porcelain` 均 0 行（与完成区所报逐台一致）；ics150=`128c5da`、ics160=`b6539ce`（最后提交 2026-11-11，本件未碰）。主控 `.work/source/gem5` 亦 0 行。
+- **抽 3 台 ssh 实测**（`ics150`/`server207`/`zzx202`）：`gem5.opt` md5 均 `765491ebdd3303bac2fb5dd4bff5adca`；`git -C .work/source/gem5 status --porcelain` 均 0 行；`fs.py` `--cpu-type` 均 10 处。
+- **chipyard 未改**：`server207=497e6d0`、`server208=ded3f4d`、`zzx202=c8b5f1e`，`status --porcelain` 均 0 行（与完成区所报逐台一致）；ics150=`128c5da`、ics160=`b6539ce`（最后提交 2026-11-11，本件未碰）。主控 `.work/source/gem5` 亦 0 行。
 - **冒烟等价（独立复现，不采信其 ref）**：我自跑主控 FS+SE → fs result 行 `add.uw_orrr_rd.S … 检查点 14 / 112 B`、`fs-result.json` md5 `33c02bbf…`、`se.log` md5 `189a23d3…`，与它 ref 的 `cmp` 完全相同；自跑 ics150 同两例 → `fs-result.json`/`se.log`/FS 结果行与我的主控输出 `cmp` 全部相同（`rc=0`/`rc=0`）。
 - **注入（我自做，server207，`cp` 备份 + md5）**：gem5.opt 追加 1 字节 ⇒ md5 `f77ed7f4…` ≠ `765491eb…` ⇒ `run.sh --verify server207` → `VERIFY: FAIL (1/6 checks)` rc=1（`md5 MISMATCH` 行真实）；`cp` 还原 md5 回 `765491eb…`、备份已删 ⇒ 复跑 rc=0。截断 `se_smoke.elf` 至 512 B ⇒ `se rc!=0` + `SE log DIFF` → FAIL rc=1；还原后 rc=0。我的两处备份均已删除。
 - **主控未污染**：主工作树 `git status --porcelain -uall` = 0 行；本件分支仅任务书 1 个文件改动（审阅记录前后 `git status` 均为该 1 项）；`components/`、`spec/` 自派单起零改动（`4fdcf139`→HEAD 的非文档改动只有主会话自己的 `sync_node_artifacts` 补丁与 issues 计数）。证据脚本内无 `/tmp`、无 `pkill`/`pgrep|xargs`。

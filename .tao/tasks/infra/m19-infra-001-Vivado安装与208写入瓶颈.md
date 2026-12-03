@@ -1,4 +1,4 @@
-# m19-infra-001: server207/208 装 Vivado 2025.1（自 zzx-NF5280 复制）+ 208 写入瓶颈定位
+# m19-infra-001: server207/208 装 Vivado 2025.1（自 zzx202 复制）+ 208 写入瓶颈定位
 
 **模块**：infra
 **项目里程碑**：M19
@@ -10,10 +10,10 @@
 
 ## 背景
 
-- 用户 2026-11-22 裁定：**完整安装**（不裁剪 Vendor/Vitis/器件族），装到 **`server207`/`server208`**（这两台有外网），**从 `zzx-NF5280` 的 `/tools/Xilinx` 同路径 rsync 复制**（133 G，同系统 Ubuntu 24.04），随后处理 license 并验证可用；另要求在 `server208` 上查明「顺序写只有约 39 MB/s」的原因。
-- 现场事实（2026-11-22 实测）：`server207` `/` 可用 **584 G**、`server208` **591 G**，均为单盘卷 `/dev/sda2`（ext4，`relatime`）；`zzx-NF5280` 的 `/tools/Xilinx` = **133 G**（`data` 50 / `SharedData` 39 / `tps` 18 / `Vivado` 7.0 / `lnx64` 6.4 / `Vitis` 5.5 / `gnu` 2.5 / `Model_Composer` 2.3 / `DocNav`+`xic` 1.1）。
+- 用户 2026-11-22 裁定：**完整安装**（不裁剪 Vendor/Vitis/器件族），装到 **`server207`/`server208`**（这两台有外网），**从 `zzx202` 的 `/tools/Xilinx` 同路径 rsync 复制**（133 G，同系统 Ubuntu 24.04），随后处理 license 并验证可用；另要求在 `server208` 上查明「顺序写只有约 39 MB/s」的原因。
+- 现场事实（2026-11-22 实测）：`server207` `/` 可用 **584 G**、`server208` **591 G**，均为单盘卷 `/dev/sda2`（ext4，`relatime`）；`zzx202` 的 `/tools/Xilinx` = **133 G**（`data` 50 / `SharedData` 39 / `tps` 18 / `Vivado` 7.0 / `lnx64` 6.4 / `Vitis` 5.5 / `gnu` 2.5 / `Model_Composer` 2.3 / `DocNav`+`xic` 1.1）。
 - 两节点控制器：`megaraid_sas`，**`iMR(0MB)`**（无缓存模块）；`/sys/block/sda/queue/write_cache = write through`、`max_hw_sectors_kb = 128`；盘阵 = 4×`ST3300657SS`（300 GB 15k SAS），卷 898 GB（RAID5），4 盘 SMART 均 OK（`grown defect` 59/37/0/0）。
-- 隧道实测：`zzx-NF5280 → 主控机` 约 **10 MB/s**、`主控机 → server207` 约 **10 MB/s**（500 MiB 各约 50 s）；`gzip -1` 压缩比约 **2.0×**（712 MB → 359 MB）。
+- 隧道实测：`zzx202 → 主控机` 约 **10 MB/s**、`主控机 → server207` 约 **10 MB/s**（500 MiB 各约 50 s）；`gzip -1` 压缩比约 **2.0×**（712 MB → 359 MB）。
 
 ## 目标
 
@@ -43,7 +43,7 @@
 3. **综合验证（两台）**：`vivado -version` ⇒ `vivado v2025.1 (64-bit)` rc=0；`synth_design -top blinky -part xc7k325tffg900-2` 两节点均 **rc=0 / `SYNTH_OK`**（207：综合 34 s、峰值内存 2.5 GB；`report_utilization` = `Device: xc7k325tffg900-2`、`Design State: Synthesized`）。证据：节点 `~/m19-infra-001/synth-{207,208}.log` + `synth/utilization.rpt`；验证件（`blinky.v`/`synth.tcl`/`run.sh`）在运行期证据目录内。
 4. **208 写瓶颈定位**：`dd oflag=direct conv=fdatasync` 4 GiB = **35.1 MB/s**；`iostat -x` 272 写/秒 × 128 KB、`%util 97–98 %`、`w_await 18.6 ms`、`aqu-sz ≈ 5`；`/sys/block/sda/queue/write_cache = write through`；控制器 `iMR(0MB)`（无缓存）；`max_hw_sectors_kb=128`（改 1024 → `EINVAL`）；盘阵 4×`ST3300657SS` 15k SAS RAID5/898 GB，4 盘 SMART 全 OK（`grown defect` 59/37/0/0）；顺序读 451 MB/s、207 写入 31.4 MB/s（同配置同表现）。
 5. **结论（非坏盘）**：瓶颈 = 写通 RAID5 的 IOPS 上限（每个 128 KB 逻辑写落 3 份物理写 + ext4 journal）。可行改进：加控制器 cache/BBU（唯一实质）；改 RAID10（重建阵列，破坏性，待用户确认）；OS 调参无效（已实测 `max_sectors_kb` 被硬件卡住）。
-6. **文档**：`nodes.md §11.7` 改写为「源 `zzx-NF5280` / 207+208 已装」，含 `XILINXD_LICENSE_FILE` 口径与综合证据；§1 清单 207/208 标注「Vivado 2025.1 已装」；§2 新增控制器/写通结论。
+6. **文档**：`nodes.md §11.7` 改写为「源 `zzx202` / 207+208 已装」，含 `XILINXD_LICENSE_FILE` 口径与综合证据；§1 清单 207/208 标注「Vivado 2025.1 已装」；§2 新增控制器/写通结论。
 7. **未做（明确遗留）**：不做「6 台全装」（用户本次只定 207/208）；未做实现/布线/bitstream（只验证到综合）；Vivado 版本入 `manifests/` 锁属 `m19-chipyard-001` 范围。
 8. 修改文件：`.tao/knowledge/nodes.md`、`.tao/knowledge/milestones-m19.md`、本任务书（节点侧只写 `/tools`，两节点仓库 `dirty=0`）。
 9. **reviewer 第 1 轮阻断项（license 口径）已修**：原写「必须带 D、不带 D 必失败」在已生成 `$HOME/.flexlmrc` 的机器上不可复现。补做**干净 `HOME` 三路对照**（207 与 208 各一次）：带 `XILINXD_LICENSE_FILE` ⇒ `rc=0`/`SYNTH_OK`；只设不带 D ⇒ `rc=1` + `17-345`；都不设 ⇒ `rc=1` + `17-345`；并把「成功一次后写 `.flexlmrc`、此后不设变量也通过」的缓存机制写进 `nodes.md §11.7` 与本条。
@@ -53,7 +53,7 @@
 
 ### 第 1 轮 reviewer 验收（2026-11-23，中改档 40 min；重跑均为本人执行，rc=被检命令自身）
 
-1. **复制对账 — PASS**：`ssh server207 'sudo -n du -sb /tools/Xilinx; sudo -n find /tools/Xilinx -type f | wc -l'` ⇒ `140641898105` / `455198`（rc=0）；`server208` 同命令同值；`zzx-NF5280` 同命令同值（rc=0）；`du -sh` = `133G` ✓。`df -h /` ⇒ 207 `452G` 可用（完成区 452 G ✓）、208 `458G`（✓），与验收起点无漂移。
+1. **复制对账 — PASS**：`ssh server207 'sudo -n du -sb /tools/Xilinx; sudo -n find /tools/Xilinx -type f | wc -l'` ⇒ `140641898105` / `455198`（rc=0）；`server208` 同命令同值；`zzx202` 同命令同值（rc=0）；`du -sh` = `133G` ✓。`df -h /` ⇒ 207 `452G` 可用（完成区 452 G ✓）、208 `458G`（✓），与验收起点无漂移。
 2. **license 正反两路 — ①PASS / ②FAIL（结论不可复现）**：① 只设带 D 变量跑同一 blinky ⇒ `RC1=0`、`INFO: [Common 17-349] Got license`、`SYNTH_OK`、无 17-345。② 只设 `XILINX_LICENSE_FILE=<同一 lic>`（unset 带 D）⇒ **`RC2=0`、`SYNTH_OK`、无 17-345**，与完成区第 2 条相反。旁证：全不设变量 ⇒ `RC3=0`；不带 D 指向不存在路径 ⇒ `RC4=0`；`HOME` 指向空目录（隐藏 `.flexlmrc`）⇒ `RC6=1` + `ERROR: [Common 17-345]`。根因：节点用户家目录 `.flexlmrc`（39 B，mtime 02:22:25，内容 `XILINXD_LICENSE_FILE=/tools/Xilinx_lic`）比 02:21 那次 17-345 失败晚 1 分钟 ⇒ 「不带 D 导致失败」无因果证据。
 3. **208 写瓶颈 — PASS**：`dd if=/dev/zero of=<家目录临时文件> bs=1M count=1024 oflag=direct conv=fdatasync` ⇒ `34.2 / 34.5 MB/s`（rc=0；完成区 35.1，差 ≤3%）。并发 `iostat -x 2 6`：`w/s 259–294`（272 ✓）、`wareq-sz 128` ✓、`%util 97.55–98.15` ✓、`w_await 18.56–24.15 ms`（含 18.6 ✓）、`aqu-sz 4.96–5.34`（≈5 ✓）。`write_cache=write through`、`max_hw_sectors_kb=128`、`dmesg: controller type : iMR(0MB)` ✓；`smartctl -d megaraid,{4,7,10,11}` ⇒ 4 盘 `SMART Health Status: OK`、`Elements in grown defect list: 59/37/0/0` ✓。我的测试文件与临时目录已删。
 4. **文档一致性 — PASS（第 2 条口径除外）**：`nodes.md` §1 两行标「Vivado 2025.1 已装，见 §11.7」✓；§2 两行控制器/写通数字与我实测逐项相符 ✓；§11.7 体积/文件数/133 G/452 G ✓；「综合 34 s」= 其日志 `Synthesis Optimization Runtime elapsed = 00:00:34` ✓；`utilization.rpt` 报 `Device: xc7k325tffg900-2`、`Design State: Synthesized` ✓。`git show --stat 2340c916` ⇒ 仅 3 文件（`nodes.md`、`milestones-m19.md`、本任务书），全在「修改文件」清单内 ✓。

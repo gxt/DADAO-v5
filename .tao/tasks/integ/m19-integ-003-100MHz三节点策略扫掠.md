@@ -14,7 +14,7 @@
 
 Vivado 的全局布局是迭代搜索，**没有用户可设的迭代上限**；能控制的是：① 选 directive（决定搜索策略）；② 外部 wall-clock 超时；③ 布局结束立刻写 `placed.dcp`（此后中断可续 route）。
 
-用户 2026-12-03：三台综合节点（`server207` 64 核 / `server208` 64 核 / `zzx-NF5280` 16 核）**分别跑不同策略**，一次拿到对比。
+用户 2026-12-03：三台综合节点（`server207` 64 核 / `server208` 64 核 / `zzx202` 16 核）**分别跑不同策略**，一次拿到对比。
 
 ## 目标
 
@@ -24,7 +24,7 @@ Vivado 的全局布局是迭代搜索，**没有用户可设的迭代上限**；
    |---|---|---|---|
    | S1 | server207 | `-directive AltSpreadLogic_high` | `-directive Explore` |
    | S2 | server208 | `-directive Explore` | `-directive Explore` |
-   | S3 | zzx-NF5280 | `-directive ExtraTimingOpt` | `-directive Explore` |
+   | S3 | zzx202 | `-directive ExtraTimingOpt` | `-directive Explore` |
 
 2. **控制手段（硬性）**：
    - 每臂加**分段上限**：`synth` 1 h、`place` **4 h**、`route` **2 h**（`timeout` 分开计时），任一阶段超时即记 `TIMEOUT(<阶段>)` 并保留日志，**不得**无限跑；
