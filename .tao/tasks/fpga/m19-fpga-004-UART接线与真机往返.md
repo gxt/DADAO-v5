@@ -7,7 +7,7 @@
 **预估**：4–8 h
 **档位**：中改
 **状态**：待开始
-**派发条件**：`m19-chipyard-019` 合入（`DigitalTop` 带 `uart_tsi` 端口）后
+**派发条件**：已解除（`m19-chipyard-019` 已合入，`DigitalTop` 带 `uart_tsi`）；板上步骤需用户在場
 
 ## 背景
 
