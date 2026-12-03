@@ -47,9 +47,9 @@
   - testcases
   - chipyard
   milestone: M19
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M19
+  resolved_by: 'm19-testcases-009：陈旧登记——m19-testcases-001（58f9867bf，2026-11-28）已把该例改为 4 条 `TEST_FAULT_ENC … ILLI` 故障链：触发前写 hmon 数据页 +0x18 = TEST_PAD，hmon 写 cg5 rc3 后 `escape cfx_hmon`，落点核 `cause_id` one-hot = 0x0100 后跳下一例（不再回 BootROM）。本任务在现 chipyard（sim md5 fda3427d…、bootrom cabdd290…）实测完整镜像 rc=0、88 B / 11 槽、wall≈11 s，与 QEMU 逐字节相同；注入期望退出码 0→1 ⇒ chipyard rc=1，ILLI one-hot 0x100→0x200 ⇒ rc=12，`cp`+md5 还原后均回绿。定性依据：`spec/SimRISC-12 §2`（immu18[17:12] SBZ 非 0 ⇒ ILLI）+ `spec/Kaiwu §4.4`（ILLI = 1<<8 进 hmon）/`§7.1`（monitor 退出码编码）。'
   title: 【P3】`tests/inst/12-misc/swym_oiii_imm.S` 在 chipyard 手跑 **超时**：RTL 下高位非零的 `swym` 现在按新语义进 `ILLI`，hmon 默认返回后回到 BootROM 重启，用例等不到 `SYS_EXIT`。`m19-chipyard-003` 已如实披露并归 `m19-testcases-001`，但后者任务书未写明归属；QEMU 侧同文件的功能缺口另见 `m19-qemu-002`。处置：明确该用例在 chipyard 的 ILLI 期望路径（进入 hmon 后由框架返回/终止，而非重启），或由 hmon 默认返回策略承担并登记。
 - id: ISS-543
   scope:
