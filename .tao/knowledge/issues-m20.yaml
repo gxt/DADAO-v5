@@ -1946,3 +1946,21 @@
     `llvm-mc` stderr `diff` 为空 ⇒ 非该任务引入。处置：testcases 侧按实际输出修正期望
     （不改 MC 输出），并在证据里给「修正前红 → 修正后绿」。
     来源：m20-llvm-010 完成区（2026-12-04）。
+
+- id: ISS-m20-554
+  scope:
+  - integ
+  - gem5
+  - spec
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P3】semihosting 标准句柄 1/2 的 **sink 归属未在契约中定义**：RTL 侧 `SYS_WRITE(handle 2)`
+    落宿主 stderr，而 qemu/gem5 把 handle 1/2 都写 `--console-out`（同 `SYS_WRITEC`）。
+    `contract-semihosting` §3 只定「写缓冲区到文件 / 返回未写字节数」，`spec/SimRISC-11 §5.3`
+    只定 ISTTY 的 isatty，均未规定 1/2 的 sink。`m20-gem5-018` 探针已按「1/2 同 sink」
+    实现 gem5 侧（与 qemu 一致），RTL 保持既有 stderr。处置：三引擎口径由用户裁定后写进
+    契约并统一 RTL/qemu/gem5；未定前测试不得把该差异判红，也不得静默当 PASS。
+    来源：m20-gem5-018 第 1 轮复核（2026-12-04）。
