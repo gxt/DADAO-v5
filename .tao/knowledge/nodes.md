@@ -359,5 +359,8 @@
   - 安装包已删（`~/vivado` 4.3 G 回收）；重装需重新获取 Lab Edition。
 - **cable 驱动与权限**：`.../2025.1.1/data/xicom/cable_drivers/lin64/install_script/install_drivers/install_drivers` 装好 `52-xilinx-{digilent-usb,ftdi-usb,pcusb}.rules`（Digilent / Xilinx / Xilinx-FTDI 三段 rc=0）；**装完必须拔插电缆**规则才生效。`ubuntu` 已加入 `dialout`（串口）+ `plugdev`（USB 编程器）。
 - **hw_server**：`connect_hw_server -url localhost:3121` 成功（`HW_SERVER_OK`）。
-- **当前缺口（2026-12-03 15:45 实测）**：`get_hw_targets` 为空。`lsusb` 只有 FT232R（`0403:6001`，`/dev/ttyUSB0`，UART）；**Digilent Adept 电缆（`0403:6010`，FT2232H，S/N `200300B18E35`）在 14:15:49 枚举成功后 1.1 s 自行 `USB disconnect`，此后未再出现**；15:45 的重新插拔**未在 `dmesg` 留下任何事件** ⇒ 先查 USB 端口/线缆，再查板上供电，最后才是驱动。
+- **JTAG 链路（2026-12-03 15:46 实测，已通）**：板子上电后 `lsusb` 出现 `0403:6010`（FT2232H，Digilent Adept，S/N `200300B18E35`），`get_hw_targets` = `localhost:3121/xilinx_tcf/Digilent/200300B18E35B`，`open_hw_target` 后读出 **`xc7k325t_0` / `PART=xc7k325t` / `IDCODE=0x43651093`**，与 Genesys2 的 XC7K325T 一致。
+- **坑（会误判成线缆/驱动故障）**：这根 Digilent 电缆的 JTAG 侧依赖**板子供电**。板子断电时表现为「枚举成功后约 1 s 自行 `USB disconnect`，且重插在 `dmesg` 里没有任何事件」；上电后会自行恢复，**无需重装驱动或换口**。排查顺序应为「先看板子是否上电」再看 USB。
+- **隧道保活**：`autossh` 已配置（用户 2026-12-03），断线自动重连；人工重连仍可用 `ssh -N -R 22001:localhost:22`。
+- **烧录职责**：烧录/复位/上下电归 **M19**（`m19-fpga-006` 上板联调），本机只提供环境与通道；本条不承担派单。
 - **`m19-fpga-006` 的派发条件②（烧录机 Lab Edition 就绪）已满足**，但需等上述电缆问题解决、且用户在场才可烧录。
