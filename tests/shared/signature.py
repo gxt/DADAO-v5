@@ -34,7 +34,6 @@ from __future__ import annotations
 
 import os
 import sys
-import uuid
 from pathlib import Path
 
 # ``/``: 模拟器进程组（setsid + kill-after + 遗留子进程校验）。
@@ -152,13 +151,13 @@ def is_short_or_empty(blob, count) -> bool:
 def staging_path(out) -> Path:
     """`out` 的同目录唯一临时名（原子 `os.replace` 的目标暂存，`ISS-m20-005`）。
 
-    同目录 ⇒ `os.replace` 不跨文件系统（原子）；名称含 pid + uuid ⇒ 同一路径的
+    同目录 ⇒ `os.replace` 不跨文件系统（原子）；名称含 pid + 12 位随机 hex ⇒ 同一路径的
     并发写者各写各的暂存，读方永远只看到「旧的完整流」或「新的完整流」，不会
     看到 `unlink` 后的缺失态 / 仿真器 `"wb"` 截断后的半写态。
     """
     path = Path(out)
     return path.with_name("%s.tmp.%d.%s"
-                          % (path.name, os.getpid(), uuid.uuid4().hex[:12]))
+                          % (path.name, os.getpid(), os.urandom(6).hex()))
 
 
 def run(cmd, *, out=None, log=None, timeout=120, env=None, staging=None):

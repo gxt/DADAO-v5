@@ -6,7 +6,7 @@
 **可并行分片**：是（单文件 `tests/shared/signature.py` 单写者；与其它并行任务文件集不相交）
 **预估**：15 min
 **档位**：小改（复核 ≤10 min）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地（主控机）
 
 ## 背景（回归根因，2026-12-04，`m20-idl-004` 引入）
@@ -94,18 +94,46 @@ driver（`tests/arch/time/check_time.py` 等）也 `import signature`（真源�
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：证据脚本 `run.sh` 48/48 PASS（rc=0）；注入后 11 项红、还原后全绿。
+**修改文件**：`tests/shared/signature.py`（删 `import uuid`；`staging_path` 改 `os.urandom(6).hex()`，docstring 同步）。证据脚本为运行期 `run.sh`，不入库。
+**验收结果**（真实输出摘录）：
+- `check_mode_env.py --selfcheck`：rc=0，`check_mode_env: selfcheck PASS`。
+- `run_arch.py --self-test`：rc=0，`self-test: PASS`；`make check-arch-self-test`：rc=0，`check-arch-self-test: PASS`。
+- 62 路冒烟（`idl_four_way` 4 例 qemu+chipyard + `run_inst_tiny` 1 例 + probe 4 线程×15）：两套件 rc=0、`4/4 例四方一致`、`1/1 镜像通过`；probe `runs=60 bad=0 zero=0 short=0 sizes=[216]`、`retry_count>0=0`、无 SIGBUS/暂存残留。
+- 注入（独立 phase，加回 `import uuid` + `uuid.uuid4().hex[:12]`）：`git diff --name-only` 非空，`--selfcheck` rc=1，traceback 含 `signature.py:37 import uuid` → `uuid.py:60 platform.system()` → `AttributeError: module 'platform' has no attribute 'system'`。
+- 还原（`cp`+md5 `a8151e89…`）⇒ 同一 `--selfcheck` rc=0。
+- `make check-patch-tree` rc=0（`480 patches OK`）；`check_issues.py` rc=0（15 open/178 closed）。
+- 同类排查（全仓 `find -name platform.py` 仅 `tests/arch/common/platform.py`）：`tools/infra/writer_guard.py:96 import uuid`（`tools/infra/` 无 `platform.py`，不在遮蔽区，不改）；`tests/ee-user/{gem5se_sample_insts_user,run_gem5se_ratio_user}.py` 与 `tools/gem5/compare_chipyard.py` 的 `import platform`（各自目录无 `platform.py`，不改）；`tests/arch/run_arch.py:42 from common import platform` 是 arch 适配器（既有设计，不改）。`tests/arch/common/platform.py` 不改名（既有设计、`common.platform` 广泛引用，本件只消除触发面）。
+**新发现/坑**：`uuid` 在 **import 时**即执行 `platform.system()`（`uuid.py:60`），故仅 `import uuid` 就会触发遮蔽，无需调用；`check_mode_env` 崩溃后 apport `excepthook` 会因同一遮蔽再打一份 traceback（日志中关键字出现 2 次，断言按 ≥1）。
+**遗留问题**：无。
+**复核**：第 1 轮 Accepted（2026-12-04；48/0、独立注入 ⇒ 11 FAIL/还原绿、同目录 platform 遮蔽 traceback 实测）。「注入后 5 项红」已订正为 11 项（原为 `run.sh` 注入段自审首跑时 5 条 `ge` 因 `eq=1` 误红的口径遗留，见 F3）。
 
 ## 审阅记录
 
 按轮次追加，每次返工新增一轮，避免多轮记录混杂。
 
 #### 第 1 轮 engineer 自审
-（工程师自审 subagent 的意见、问题、判决及 finding 处置）
 
-#### 第 1 轮 reviewer 验收
-（审查者独立验证的重跑记录、约束核验、判决；Needs Revision 返工后，下一轮标 `第 2 轮`）
+逐行审查 `signature.py` 改动与 `run.sh`；逻辑：无 uuid 残留、`os.urandom(6).hex()` 恰 12 hex、同目录/含 pid 不变；未改其它源码。证据脚本首跑 5 项红系断言写成「恰 1 次」而 apport 重复打印 traceback，已改为「≥1」并复跑 48/48 绿；注入用 `cp`+md5 还原，未用 git 还原命令。判决：可交付。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 `import uuid` 未清或残留引用 | ✅已修 | 删 :37 import，改 :161 为 `os.urandom(6).hex()` | A 段 grep=0、py_compile rc=0 |
+| F2 同类遮蔽风险点未核实 | ✅已修 | 全仓 `find platform.py` + grep `import uuid/platform` 逐条核实，结论入完成区 | 仅 `tests/arch/common/platform.py`，其余目录无同名文件 |
+| F3 证据脚本首跑 5 项误红（traceback 出现 2 次） | ✅已修 | 断言 `eq =1` → `ge >=1` | 复跑 `PASS=48 FAIL=0`，PIPE_RC=0 |
+| F4 注入后未证 diff 非空/未还原 | ✅已修 | 注入后断言 `git diff --name-only` 含 signature.py；还原 md5 对账 | C/D 段均 PASS |
+
+#### 第 1 轮 reviewer 验收（2026-12-04 07:29）
+
+**重跑记录**（均本人独立执行；证据脚本 = 仓库根执行运行期证据目录内的 `run.sh`）：
+1. 首跑：`PASS=48 FAIL=0`、`run.sh: PASS（48 checks）`、rc=0（含 `--selfcheck rc=0`、`run_arch.py --self-test rc=0`、`make check-arch-self-test rc=0`、`4/4 例四方一致`、`1/1 镜像通过`、probe `runs=60 bad=0 zero=0 short=0 sizes=[216]`、`retry_count>0=0`、`SIGBUS=0`、残留 `.tmp.*=0`、`480 patches OK`、`check_issues rc=0`）。
+2. 独立注入（本人 `cp` 备份 md5 `a8151e89…` → 加回 `import uuid`+`uuid.uuid4().hex[:12]`，md5 变 `e2d4f7c6…`）：直接跑 `python3 tests/arch/common/check_mode_env.py --selfcheck` ⇒ **rc=1**，traceback：`tests/shared/signature.py:37 import uuid` → `/usr/lib/python3.12/uuid.py:60 _platform_system = platform.system()` → `AttributeError: module 'platform' has no attribute 'system'`（apport excepthook 因同一遮蔽再打一份，关键字 ×2）。
+3. 注入态重跑同一脚本 ⇒ **rc=1、`PASS=37 FAIL=11`**（A 段 uuid×2、B 段 selfcheck/run_arch/make 共 5 项、C 段注入脚本 rc+md5、D 段还原后 2 项）。
+4. `cp`+md5 还原 ⇒ `a8151e8907ef7ee9abadfc51b192177f` 与注入前逐字节相同；第 3 次重跑同一脚本 ⇒ **rc=0、48/48 全绿**。
+5. 主工作树执行同一脚本 ⇒ `run.sh: refusing to run in the main worktree`、rc=2（ISS-left-019），主树 `git status` 无副作用。
+
+**约束核验**：`git diff --name-only` 实测仅 `tests/shared/signature.py` + 本任务书；`tests/arch/common/platform.py` 未动；`signature.py` 零 `uuid`/`platform` 残留、`os.urandom(6).hex()` 实测 12 hex、零新 import；同类排查本人独立复核一致（全仓 `platform.py` 仅 `tests/arch/common/platform.py`；`writer_guard.py:96`、`tests/ee-user`×2、`tools/gem5/compare_chipyard.py` 各自目录无 `platform.py`；`run_arch.py:42` 为 arch 适配器既有设计）；未动 spec/契约/`Makefile`/RTL；未提交 git；还原全程 `cp`+md5，未用 checkout/restore/stash、未用 `pkill -f`；完成区 12 行、任务书无运行期路径。
+
+**finding（不阻断）**：完成区「注入后 5 项红」实为 `run.sh` 注入段首跑时 5 条 `ge` 因写成 `eq=1` 误红的自审遗留（F3 口径），与本人注入态实测 11 项红不同，属完成区措辞/数字，交 architect 收尾改。
+
+**判决：Accepted**
