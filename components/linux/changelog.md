@@ -229,3 +229,7 @@
 - **2026-12-03 `m20-linux-010`**
   - 摘要：**defconfig 打开 SysV IPC 与网络（`ISS-100`）**。`arch/dadao/configs/defconfig` 新增 `CONFIG_SYSVIPC=y`/`CONFIG_SYSVIPC_SYSCTL=y`/`CONFIG_NET=y`/`CONFIG_NETDEVICES=y`/`CONFIG_INET=y`/`CONFIG_UNIX=y` 并删除 `CONFIG_NET=n`（libc-test `ipc_*`/`socket` 不再 `ENOSYS`）。内核保持 asm-generic 32 位 `ipc64_perm`；IPC 的 16 位解释差异由 `m20-infra-024` 在 musl/QEMU/gem5-SE 侧对齐（用户 2026-12-03 裁定方案 B），本件不再带 arch `ipcbuf.h`。`CONFIG_PINS` 不变（钉集只覆盖 `CONFIG_DADAO_*`）。
   - 执行者：engineer
+
+- **2026-12-03 `m20-linux-009`**
+  - 摘要：**用户返回前再建立 cfx 上下文（`ISS-m20-086`；同根消除 `ISS-m20-110` 的用户返回 `0x82`）**。`inner_cfx_code` 是 hart 属性、软件不可写：睡在 S-mode handler（页故障通道取 `mmap_read_lock`/`GFP_KERNEL`）的任务把 hart 留在 `cfx_smon`，下一个返回用户的任务在寄存器文件已是用户现场后才被 `escape cfx_umon` 以 CFXESC 拒绝，supv 入口只能具名停机（`die mode=2 code=0x82`，用户 SP）。`dadao_umon_enter_user` 在写出口意图前读 `cfx_hart cg8 rc1`；若为 `cfx_smon`/`cfx_hart`，先以 supv→supv `escape` 回到 `cfx_umon`（与一次性 `dadao_umon_bootstrap` 同一转移），再恢复现场并 `escape cfx_umon`；未知 cfx 交给原路径具名。新增 K4 stack S8 与 `mode_switch_probe.py`：把 hart 留在 `cfx_smon` 后进用户，要求用户态的 trap 回来说明 `prev_run_mode=user`；回退再建立 ⇒ `cause=CFXESC` + `die mode=2 code=0x82`，`cp`+md5 还原回绿。生产路径仍无 `trap` 返回，ADR-0066 D1/D2 不变。
+  - 执行者：engineer

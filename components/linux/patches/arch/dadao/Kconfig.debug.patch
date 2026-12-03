@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/Kconfig.debug b/arch/dadao/Kconfig.debug
 new file mode 100644
-index 000000000..d8f58bf1c
+index 000000000..618fd2ef9
 --- /dev/null
 +++ b/arch/dadao/Kconfig.debug
-@@ -0,0 +1,457 @@
+@@ -0,0 +1,461 @@
 +# SPDX-License-Identifier: GPL-2.0
 +# DADAO debug options.
 +#
@@ -148,12 +148,13 @@ index 000000000..d8f58bf1c
 +config DADAO_K4_STACK_SELFTEST
 +	int "K4 user-stack growth self-test case (0 = off)"
 +	default 0
-+	range 0 7
++	range 0 8
 +	help
 +	  Exercise the page-fault channel's stack-growth branch (see
 +	  mm/k4_stack_selftest.c): a missing-class fault below a VM_GROWSDOWN
 +	  VMA extends the VMA, and the generic rules (`stack_guard_gap`,
-+	  RLIMIT_STACK) decide how far.  This is m14-linux-019's S1-S6.
++	  RLIMIT_STACK) decide how far.  This is m14-linux-019's S1-S6, plus
++	  m20-linux-007's S7 and m20-linux-009's S8.
 +
 +	  Each value builds one image, because a case whose verdict is a named
 +	  termination ends the boot:
@@ -169,6 +170,9 @@ index 000000000..d8f58bf1c
 +	    7 S7: a supv exception taken with a SP off the kernel stack — the
 +	       entry must not fault again, and the C half must name it
 +	       (m20-linux-007, ISS-m20-081).
++	    8 S8: return to user with the hart left in cfx_smon — the return path
++	       must re-establish cfx_umon first, and the program must trap back
++	       from user mode (m20-linux-009, ISS-m20-086).
 +
 +	  The fault is raised in supv mode (a kernel load/store to a user VA).
 +	  A real user process pressing on its stack is the K5 closure's (s1/s6

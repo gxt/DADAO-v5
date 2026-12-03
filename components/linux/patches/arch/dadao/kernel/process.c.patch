@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/process.c b/arch/dadao/kernel/process.c
 new file mode 100644
-index 000000000..ba520bffd
+index 000000000..c343455fd
 --- /dev/null
 +++ b/arch/dadao/kernel/process.c
-@@ -0,0 +1,873 @@
+@@ -0,0 +1,894 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO process model (K4, m14-linux-016).
@@ -180,6 +180,13 @@ index 000000000..ba520bffd
 + * m14-linux-028): records every trap's immediate and claims its report trap. */
 +int dadao_k5p_user_trap(struct pt_regs *regs, unsigned long immu18,
 +			unsigned long *policy);
++
++#if CONFIG_DADAO_K4_STACK_SELFTEST == 8
++/* The mode-switch probe's trap hook (mm/k4_stack_selftest.c, S8,
++ * m20-linux-009): reports the entry's prev run mode and ends the boot. */
++int dadao_k4_modesw_trap(struct pt_regs *regs, unsigned long immu18,
++			 unsigned long *policy);
++#endif
 +
 +
 +/*
@@ -702,6 +709,20 @@ index 000000000..ba520bffd
 +	 * value.
 +	 */
 +	immu18 = info & DADAO_IMMU18_MASK;
++
++#if CONFIG_DADAO_K4_STACK_SELFTEST == 8
++	{
++		unsigned long policy;
++
++		/* The S8 mode-switch probe claims only its own report trap
++		 * (mm/k4_stack_selftest.c); every other trap is a real syscall. */
++		if (dadao_k4_modesw_trap(regs, immu18, &policy)) {
++			dadao_umon_busy = 0;
++			dadao_in_frame = 0;
++			return policy;
++		}
++	}
++#endif
 +
 +#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST
 +	{
