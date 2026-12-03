@@ -133,3 +133,12 @@
   closed_in: null
   resolved_by: null
   title: 【P3】TSI-over-UART 无重同步：一次失帧（如波特率失配、噪声）后 UART→TSI 接收 FSM 永久卡死，之后所有事务超时，只能重烧 bitstream。实测 2026-12-03：烧后 `uart_bringup.sh` 10/10 PASS，不重烧再跑 7/3 FAIL（失配负例锁死链路）。影响：板级测试必须「一板一次、负例收尾」；生产装载的鲁棒性依赖零误码。处置候选：① 接收超时后自动丢弃并重同步（RTL）；② 增加帧头/长度校验 + 丢弃策略；③ 宿主侧重试并要求重烧（最省）。
+- id: ISS-549
+  scope:
+  - testcases
+  - fpga
+  milestone: M19
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】上板 tohost semihosting 客户端用 `call`，在 RASOF 故障用例里无法退出：`call_iiii_ra`/`call_rrii_ra` 的故障链把 RAS 打满（RACNT=63、MRPTR=0），收尾 `signature.inc` 的 tohost 入口再用 `call` ⇒ 再次 RASOF，guest 永远不退出（签名 18/18、14/14 仍与 sim 完全一致，只是不退出）。仿真侧不暴露（DPI/trap 无此路径）。处置候选：① 故障链匹配 RASOF 后清 RAS（RTL 或 hmon）；② tohost 客户端收尾改用非 `call` 入口（直接跳转 + 手工保存返回点）；③ known-red 标注不修。发现于 `m19-fpga-007` 子集。
