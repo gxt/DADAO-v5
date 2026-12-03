@@ -21,6 +21,9 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m19-chipyard-021 | 2–4 h | `+loadmem` 写 SRAM 握手字（VERSION/MAILBOX） |
+| m19-qemu-003 | 2–4 h | QEMU Tiny 装载写握手字（含 0x20→0x100 常量订正）｜**等 qemu 写者空闲** |
+| m19-gem5-008 | 2–4 h | gem5 Tiny FS 装载写握手字｜**等 gem5 写者空闲** |
 | m19-fpga-004 | 4–8 h | UART 引脚接线 + 宿主工具真机往返（读 VERSION/写 SRAM/白名单）｜**等 chipyard-019** |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
