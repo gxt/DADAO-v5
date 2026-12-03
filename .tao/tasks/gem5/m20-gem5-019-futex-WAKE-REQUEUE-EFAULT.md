@@ -6,7 +6,7 @@
 **可并行分片**：否（`components/gem5` + `.work/source/gem5` 单写者；与 `m20-gem5-018` 串行/stacked）
 **预估**：3 h
 **档位**：中改（复核 ≤40 min；上游通用 futexFunc + 全 ISA 编译核对）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地（私有 gem5 树；DADAO 实跑 + 全 ISA 编译核对）
 
 ## 背景（ISS-m20-004）
@@ -39,10 +39,52 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：证据脚本 `all` 49/49 PASS、0 FAIL。跨引擎探针 35 条共享断言 host/gem5-SE/qemu-user 逐行一致（三侧 `SUMMARY fails=0`）；`fault.wake-uaddr`/`fault.requeue-uaddr`/`fault.requeue-uaddr2` 各 3 引擎 PASS；`requeue.neg-wake-woken` 空载 5/5、48 路 CPU 负载下 5/5；注入（DADAO fork 三处 key 触达短路）⇒ 三条 fault 断言 3/3 红、rc≠0，`cp`+md5 还原 ⇒ 3/3 绿、git 干净。
+**修改文件**：`components/gem5/patches/src/sim/syscall_emul.hh.patch`（新增）、`components/gem5/series`（109→110）、`components/gem5/changelog.md`（M20 一条）、`.tao/knowledge/issues-m20.yaml`（ISS-m20-004 关闭）、`manifests/issues-counts.lock.toml`（ISS-m20-004 关闭后 `--update` 刷新）。共享源树未写；私有树仅本任务。
+**验收结果**：上游通用改动 = 全树编译核对：`build/ALL/gem5.opt` rc=0，`build/ALL/arch` 下 10 个 `se_workload*.o`（含 riscv/arm/x86/power/mips/sparc + 各 linux 变体），静态核对 WAKE 先触达 uaddr、REQUEUE 先触达 uaddr+uaddr2 再比 CMP（与 `get_futex_key` 顺序一致；未声称其它 ISA 实跑）。`check-gem5-decode` harness 263/391/30/2 fail=0；`check-wuming-cycles`/`check-component-changelog`/`check-index-blobs`/`check_issues` rc=0；`arch-ptw-002/009/013` 各 1/1、2/2、3/3 rc=0；`check_tiny_hmon` 305/306（唯一 FAIL 为 master 既有 BootROM md5 漂移，与 `m20-gem5-017` 记录逐行相同）。
+**check-patch-tree 两套口径（如实记录）**：① 直跑 `make check-patch-tree`：合并前 rc=2（libc-test 2 problem，分支落后 35 提交）；首次合并后 rc=0，随后 master 又前进 1 提交（`m20-infra-030` 改 musl）使直跑再 rc=2（3 problem 全在 musl）；第二次合并（`5dd1e3bbe`）后**直跑 rc=0**（12 sets/480 patches，gem5 110）。② 证据脚本 gates 的私有 farm 口径 **rc=0**（仅 gem5 私有树，其它组件 patch 文件仍全量校验、worktree 段跳过，规避并行会话共享树漂移）。两套口径下的失败项均不在 gem5 段，gem5 段三时点皆 0 problem。
+**新发现/坑**：① 上游 `futexFunc` 并无「REQUEUE 负计数 EINVAL」校验（任务书所指 `:429` 只是注释），且 `if (OS::TGT_FUTEX_CMP_REQUEUE && …)` 为恒真表达式（普通 REQUEUE 也会比 val3）——均超出本件范围未改，建议另立；② 上游 WAIT 路径仍用恒真 `copyIn`（未映射 uaddr 会 fatal 而非 EFAULT），同样范围外；③ 证据脚本自测修掉三处缺陷：bash `local a=$1 b=$a` 在 `set -u` 下会展开失败（拆行）、tiny-hmon 须用 `fs.py` 非 `se.py`、decode/tiny-hmon 两条 master 基线红须按「与基线逐行相同」判；④ 运行中编辑脚本会因 bash 增量解析报偏移语法错（已重跑）；⑤ issue 台账关闭条目后必须 `check_issues.py --update`（否则 open/closed 计数基线不符）。
+**遗留问题**：无。KNOWN-RED 两条（`cfx_alloc.inc` stale、BootROM digest）为 master 基线，非本件引入。
+
+**第 1 轮返工处置（reviewer Needs Revision）**：
+- 阻断（`check_issues.py` rc=1）：合并 master（`f85574cf6`，35 提交；后因 master 再前进补合 `5dd1e3bbe`）后按新基线重放 ISS-m20-004 关闭改动，`--update` 刷新 `manifests/issues-counts.lock.toml`，复跑 `check_issues.py` **rc=0**（56 open / 132 closed，resolved_by/closed_in 约束 OK）。
+- 披露订正：`check-patch-tree` 按直跑 + 私有 farm 两套口径如实记录（直跑与 farm 均 rc=0；合并前 libc-test、首次合并后 musl 的 rc=2 均为分支落后 master 的基线，非 gem5 段）。
+- 合并后 `run.sh gates` 两次重跑全绿、`run.sh all` 49/49；代码/补丁/证据未因合并改动。
+
+**复核**：第 1 轮 Needs Revision（counts）→ 第 2 轮 Accepted（2026-12-04；480 patches、35 断言三侧 fail=0）
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+改动逐行审查：上游 WAKE/WAKE_BITSET 合并分支先 `tryReadBlob(uaddr)` 再分派；REQUEUE 用同一 proxy 依次触达 uaddr/uaddr2，CMP 比较 `(int)mem_val` 保持原原始字节语义；`[[maybe_unused]]` 防 `-Wunused`（ALL 构建 `-Wall -Wextra` rc=0）。注入脚本以 `assert count==1` 锁定三处唯一块，还原用 `cp`+md5（非 git）。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| 上游无负计数 EINVAL、CMP 条件恒真 | ❌不修 | 无（超出 EFAULT 范围，登记新发现） | 仅本件验收面为 EFAULT；未改语义 |
+| run.sh `local tag=$1 dir=…$tag` 在 set -u 下报 unbound | ✅已修 | 拆成两行 local | stress 5/5+5/5 PASS |
+| run.sh 把 se.py 传给 check_tiny_hmon | ✅已修 | 改用 fs.py | tiny-hmon 跑到 306 项 |
+| run.sh 未处理两条 master 基线红 | ✅已修 | decode 仅认 cfx_alloc.inc 单行+文件 md5 同 master；tiny-hmon 认 1/306 与逐字 digest 行 | gates 全 PASS |
+
+### 第 1 轮 reviewer 验收（2026-12-03 23:52，中改档）
+
+- **重跑**：仓库根执行运行期证据目录内的 `run.sh all` ⇒ **49 PASS / 0 FAIL、`RESULT: PASS`**，与 engineer 完成区原始输出逐行 diff 全等；同一脚本在主工作树执行 **rc=2**（仓库根守卫生效）。
+- **跨引擎**：host / gem5-SE / qemu-user 三侧各 `SUMMARY checks=35 fails=0`，35 条断言三侧 `diff` 全等（含 want/got）；`requeue.neg-wake-woken` 空载 5/5、`load=48` 5/5。
+- **独立注入（reviewer 自做，非脚本自带 inject 段）**：`cp` 备份 + md5 `e8b73fa4…`，自行短路 DADAO fork 三处 `readGuestWord` key 触达（3 insert/3 delete）→ 重建 rc=0 → `run.sh pre` **rc=1**，`FAIL fault.wake-uaddr / fault.requeue-uaddr / fault.requeue-uaddr2 want=-14 got=0`、`SUMMARY fails=3`；`cp` 还原 md5 相等、源树 `git status` 0 行 → 重建 rc=0 → `run.sh pre` **rc=0**、3 条回绿。
+- **语义**：新增补丁与私有源树已应用 hunk 逐字节相同；WAKE/WAKE_BITSET 先 `tryReadBlob(uaddr)` 再分派，REQUEUE/CMP_REQUEUE 依次触达 `uaddr`+`uaddr2` 再比 CMP；`tryReadBlob` 翻译失败返 `false`（不 fatal），`copyIn` 恒真 ⇒ 修复路径未用 copyIn 绕过（`futexFunc` 内残留 copyIn 仅 WAIT 路径，范围外已披露）。`series` 109→110（共 110 行）、changelog M20 条目在。
+- **编译面**：我的 `isa` 阶段 `build/ALL/gem5.opt` rc=0；`build/ALL/arch` 下 `se_workload*.o` 恰 10 个（riscv/arm/x86/power/mips/sparc 及 linux/freebsd 变体）。
+- **门控**：`check-index-blobs` rc=0（reviewer 直跑）；`check-component-changelog`、`check-wuming-cycles` rc=0；`check_tiny_hmon` 1/306 FAIL + 305 PASS，FAIL 行 `expected=cabdd2901de795e74df844e2c001a9a6 actual=1802010e6f6a5310fe62abea9e9b7280` 与 m20-gem5-017 记录逐字相同；decode KNOWN-RED 与 master 基线同为单行 `cfx_alloc.inc`，该文件两树 md5 相同（`035fd3e4…`）、主树直跑亦 rc=1 同一行 ⇒ 与基线逐行相同。
+- **阻断项（必须修）**：`python3 tools/infra/check_issues.py` **rc=1**：`issues-m20.yaml open expected=31 actual=30`、`closed expected=110 actual=111` —— 关闭 ISS-m20-004 后未按 ISS-left-010 跑 `--update` 同步 `manifests/issues-counts.lock.toml`（本件改动前该分支 31/110 与锁一致 ⇒ 红由本件引入）。修法：仓库根跑 `python3 tools/infra/check_issues.py --update`，再跑 `python3 tools/infra/check_issues.py` 须 rc=0。
+- **须披露（非本件引入）**：`make check-patch-tree` 在本任务 worktree 直跑 **rc=2**、2 problem 全在 libc-test `src/regression/malloc-brk-fail.c`（⑥⑨）——分支落后 master 35 提交、`m20-testcases-052` 已改该补丁而共享源树已到 master 级，分支未碰 `tests/tset/libc-test` ⇒ 基线红；证据脚本用仅含 gem5 的 source farm 得 `12 patch set(s), 480 patches OK`、gem5 110、0 problem（gem5 段全断言）。完成区「check-patch-tree rc=0」未披露直跑 rc=2，须补注。
+- **约束核验**：只动任务书范围 5 个文件（验收前后 `git status --porcelain -uall` 逐行相同、4 个交付文件 md5 前后一致）；HEAD 仍 `bc7bb9dff` 未提交；未用 `git checkout/restore/stash`、未 `pkill -f`；还原全程 `cp`+md5。
+- **判决：Needs Revision**（阻断：`check_issues` rc=1、counts 未同步；修后复验 `check_issues` rc=0 即可，其余验收项在我自己的重跑下全绿）。
+
+### 第 2 轮 reviewer 验收（2026-12-04 00:14，返工确认）
+
+- **重跑取 rc**：`python3 tools/infra/check_issues.py` **rc=0**（`56 open, 132 closed (188 entries in 3 ledgers)`，`resolved_by / closed_in 约束 OK`；M20 台账现场计数 29 open / 114 closed / 143 total，与 `manifests/issues-counts.lock.toml` 逐项相等；`ISS-m20-004` = `closed` / `closed_in: M20` / `resolved_by: m20-gem5-019`）；`make check-patch-tree` **rc=0**、`12 patch set(s), 480 patches OK`、`gem5: 110 patch(es)`、0 problem。
+- **实现未变**：`components/gem5/series` md5 `709ab185…`（blob `cc6e527d1…`）与第 1 轮逐字节相同；`syscall_emul.hh.patch` md5 `06cc262b…` 与第 1 轮相同；私有树已应用 hunk 与补丁文件 `diff` 为空、`futexFunc` 内 `tryReadBlob` 恰 3 处、私有树 `git status` 0 行。
+- **完成区口径**：已如实写「直跑 vs 私有 farm」两套 `check-patch-tree` 口径（直跑 rc=0 / farm rc=0，合并前 libc-test、首次合并后 musl 的 rc=2 均标注为分支落后 master 的基线且不在 gem5 段）。
+- **改动面**：`git status -uall` 6 项 = issues-m20.yaml / 本任务书 / changelog / series / `manifests/issues-counts.lock.toml` / 新增补丁；与完成区「修改文件」比对**缺 `manifests/issues-counts.lock.toml`**（第 1 轮返工新增，返工段已写明 `--update` 刷新该文件）⇒ **finding**：architect 收尾须一并显式 staging 并补进「修改文件」行。
+- **共享树**：共享 gem5 源树 `git status` 0 行、`src/sim/syscall_emul.hh` mtime 2026-11-27 且 0 处 `tryReadBlob` ⇒ 未写共享树；构建均在私有树。附加：仓库根执行运行期证据目录内的 `run.sh pre` **rc=0**（19 PASS、三侧 `SUMMARY checks=35 fails=0`）。
+- **判决：Accepted**（第 1 轮阻断项已消除、两门控我自跑 rc=0、实现与第 1 轮逐字节一致；仅余上述 staging 清单 finding，交 architect 收尾补正）。
+

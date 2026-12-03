@@ -229,9 +229,13 @@
   - gem5
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-gem5-019（2026-12-03：① 上游通用 `src/sim/syscall_emul.hh::futexFunc<>` 的
+    WAKE/WAKE_BITSET 先 `tryReadBlob(uaddr)`、REQUEUE/CMP_REQUEUE 触达 `uaddr`+`uaddr2`，未映射 ⇒
+    `-EFAULT`（新增 `syscall_emul.hh.patch`，全 ISA 以 build/ALL 编译核对）；DADAO fork 侧 ① 实由
+    m20-testcases-035 合入，本件实跑/注入复核确认。② 实由 m20-qemu-006 改为确定性停靠握手，本件空载/高负载
+    各 5/5 复核。来源三方共同关闭本 issue）
   title: '【P3】gem5 SE futex 剩余项（m20-gem5-002 复核）：① `FUTEX_WAKE`/`FUTEX_REQUEUE` 对未映射
     `uaddr`/`uaddr2` 不返回 `EFAULT`（Linux `get_futex_key` 会）；② 跨引擎探针 `requeue.neg-wake-woken`
     依赖 100 ms 停靠窗，高负载下偶发 `want=2 got=1`（空载 5/5 全绿，只假红不假绿）。处置：补 futex key 地址校验；探针改用确定性的唤醒/停靠同步，不复用时间窗。

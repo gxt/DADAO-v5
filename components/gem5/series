@@ -107,3 +107,4 @@ src/cpu/simple/timing.cc.patch
 src/cpu/simple/timing.hh.patch
 src/sim/Process.py.patch
 src/sim/process.cc.patch
+src/sim/syscall_emul.hh.patch

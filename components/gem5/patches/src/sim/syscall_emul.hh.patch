@@ -1,0 +1,55 @@
+diff --git a/src/sim/syscall_emul.hh b/src/sim/syscall_emul.hh
+index b7a7e45..cc9a056 100644
+--- a/src/sim/syscall_emul.hh
++++ b/src/sim/syscall_emul.hh
+@@ -419,22 +419,42 @@ futexFunc(SyscallDesc *desc, ThreadContext *tc,
+         }
+ 
+         return 0;
+-    } else if (OS::TGT_FUTEX_WAKE == op) {
+-        return futex_map.wakeup(uaddr, process->tgid(), val);
+-    } else if (OS::TGT_FUTEX_WAKE_BITSET == op) {
++    } else if (OS::TGT_FUTEX_WAKE == op ||
++               OS::TGT_FUTEX_WAKE_BITSET == op) {
++        /*
++         * Linux futex_wake() takes the futex key before it looks at the wait
++         * list (kernel/futex/waitwake.c): an unmapped uaddr faults with
++         * EFAULT even when nobody is waiting, instead of a silent zero.  The
++         * BufferArg::copyIn() path cannot report this (it always returns true
++         * and fatals on a translation failure), so probe explicitly.
++         */
++        [[maybe_unused]] uint32_t mem_val;
++        if (!SETranslatingPortProxy(tc).tryReadBlob(uaddr, &mem_val,
++                                                    sizeof(mem_val)))
++            return -EFAULT;
++        if (OS::TGT_FUTEX_WAKE == op)
++            return futex_map.wakeup(uaddr, process->tgid(), val);
+         return futex_map.wakeup_bitset(uaddr, process->tgid(), val3);
+     } else if (OS::TGT_FUTEX_REQUEUE == op ||
+                OS::TGT_FUTEX_CMP_REQUEUE == op) {
+ 
+-        // Ensure futex system call accessed atomically.
+-        BufferArg buf(uaddr, sizeof(int));
+-        buf.copyIn(SETranslatingPortProxy(tc));
+-        int mem_val = *(int*)buf.bufferPtr();
++        /*
++         * Linux futex_requeue() takes the key of *both* futex words before it
++         * compares the CMP value (kernel/futex/requeue.c), so an unmapped
++         * source or destination is EFAULT rather than a zero return.
++         */
++        SETranslatingPortProxy proxy(tc);
++        [[maybe_unused]] uint32_t mem_val;
++        [[maybe_unused]] uint32_t dst_val;
++        if (!proxy.tryReadBlob(uaddr, &mem_val, sizeof(mem_val)))
++            return -EFAULT;
++        if (!proxy.tryReadBlob(uaddr2, &dst_val, sizeof(dst_val)))
++            return -EFAULT;
+         /*
+          * For CMP_REQUEUE, the whole operation is only started only if
+          * val3 is still the value of the futex pointed to by uaddr.
+          */
+-        if (OS::TGT_FUTEX_CMP_REQUEUE && val3 != mem_val)
++        if (OS::TGT_FUTEX_CMP_REQUEUE && val3 != (int)mem_val)
+             return -OS::TGT_EWOULDBLOCK;
+         return futex_map.requeue(uaddr, process->tgid(), val, timeout, uaddr2);
+     } else if (OS::TGT_FUTEX_WAKE_OP == op) {
