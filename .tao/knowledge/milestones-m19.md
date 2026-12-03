@@ -29,7 +29,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m19-spec-007 | 2026-12-04 07:40 | 2–4 h | semihosting 限定 `trap cfx_hmon` + 交付机制（仿真短路/FPGA 经 hmon） |
 | m19-testcases-014 | 2026-12-04 07:40 | 2–4 h | 77 处 semihosting 调用点 `cfx0` → `cfx_hmon` |
 | m19-chipyard-024 | 2026-12-04 07:40 | 8–16 h | FPGA 形态 semihosting：RTL 开关 + hmon 转发 + hex |
 | m19-fpga-009 | 2026-12-04 07:00 | 4–5 h | 全量 274 复跑（`ISS-549` 修复后，预期 273/274） |
@@ -39,6 +38,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-spec-007 | 2026-12-04 07:50 | semihosting 限定 `cfxha==3`；交付机制两形态（仿真短路/FPGA 经 hmon 四步） |
 | m19-testcases-013 | 2026-12-04 07:31 | `trap_ciii_cfx` 删 semihosting 段（只测正常 trap）；四方 8 槽 PASS |
 | m19-testcases-010 | 2026-12-04 03:49 | tohost 客户端改非 `call` 入口：`call_iiii/rrii_ra` 板上 exit 0、签名一致；ISS-549 关闭 |
 | m19-integ-003 | 2026-12-04 02:09 | 四臂扫掠：**ExtraTimingOpt −6.385 最佳**（AltSpread −6.938；Explore/Default 2 h 超时） |
