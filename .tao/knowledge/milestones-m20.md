@@ -21,9 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-testcases-049 | 1 h | futex 证据脚本注入独立 phase 目录（ISS-161） |
-| m20-testcases-050 | 2–4 h | check_cfx02_regs 期望表按 ADR-0065 重派生（ISS-301） |
-| m20-spec-014 | 1–2 h | SYS_ISTTY(1/2) 口径判定 + 候选（ISS-281） |
 | m20-infra-027 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（sa_mask/scope_id/sockopt/MINSIGSTKSZ/shminfo） |
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 | m20-infra-026 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
@@ -34,6 +31,9 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-spec-014 | 2026-12-03 19:14 | 1–2 h | SYS_ISTTY(1/2) 口径判定 + 候选（ISS-281） |
+| m20-testcases-050 | 2026-12-03 19:14 | 2–4 h | check_cfx02_regs 期望表按 ADR-0065 重派生（ISS-301） |
+| m20-testcases-049 | 2026-12-03 19:14 | 1 h | futex 证据脚本注入独立 phase 目录（ISS-161） |
 | m20-llvm-010 | 2026-12-03 17:57 | 2–4 h | va_arg 128 位（fp128/int128）+ SigAtomicType=int |
 | m20-infra-025 | 2026-12-03 17:00 | 4–6 h | ABI 类型宽度审计（64 位优先；三组只读盘点，待用户逐项裁定） |
 | m20-infra-024 | 2026-12-03 16:57 | 1–2 天 | SysV IPC ABI：musl/QEMU/gem5-SE 对齐 asm-generic |
