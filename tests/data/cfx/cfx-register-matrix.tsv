@@ -661,21 +661,21 @@ cfxha	cfx	cg	rc	regname	access	class	reset	arch	tiny	vast	qemu_user	basis	source
 63	power	7	7-47	—	CFXREG	reserved	—	reserved	reserved	reserved	not-applicable	—	DADAO-12 §3.8	rc7
 63	power	7	48-61	—	CFXREG	reserved	—	reserved	reserved	reserved	not-applicable	—	DADAO-12 §3.8	未分配
 63	power	7	62-63	cfx_power_scratch[i]	RW	scratch	未定义	implemented	implemented	implemented	not-applicable	—	DADAO-12 §3.8	scratch
-0	umon	15	3	cfx_umon_async_intr_mask	RW	async-mask	全1	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.1	async_intr_mask
+0	umon	15	2	cfx_umon_async_intr_mask	RW	async-mask	全1	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.1	async_intr_mask
 0	umon	8-14	0-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	DADAO-12 §4.1	cg8 rc1
-0	umon	15	0-2,4-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	DADAO-12 §4.1	async_intr_mask
+0	umon	15	0-1,3-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	DADAO-12 §4.1	async_intr_mask
 0	umon	16-63	0-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	Kaiwu §3	未定义
-1	jmon	15	3	cfx_jmon_async_intr_mask	RW	async-mask	全1	implemented	not-applicable	not-applicable	not-applicable	—	DADAO-12 §4.2	async_intr_mask
+1	jmon	15	2	cfx_jmon_async_intr_mask	RW	async-mask	全1	implemented	not-applicable	not-applicable	not-applicable	—	DADAO-12 §4.2	async_intr_mask
 1	jmon	8-14	0-63	—	CFXREG	reserved	—	reserved	not-applicable	not-applicable	not-applicable	—	DADAO-12 §4.2	cg8 rc1
-1	jmon	15	0-2,4-63	—	CFXREG	reserved	—	reserved	not-applicable	not-applicable	not-applicable	—	DADAO-12 §4.2	async_intr_mask
+1	jmon	15	0-1,3-63	—	CFXREG	reserved	—	reserved	not-applicable	not-applicable	not-applicable	—	DADAO-12 §4.2	async_intr_mask
 1	jmon	16-63	0-63	—	CFXREG	reserved	—	reserved	not-applicable	not-applicable	not-applicable	—	Kaiwu §3	未定义
-2	smon	15	3	cfx_smon_async_intr_mask	RW	async-mask	全1	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.3	async_intr_mask
+2	smon	15	2	cfx_smon_async_intr_mask	RW	async-mask	全1	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.3	async_intr_mask
 2	smon	8-14	0-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	DADAO-12 §4.3	cg8 rc1
-2	smon	15	0-2,4-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	DADAO-12 §4.3	async_intr_mask
+2	smon	15	0-1,3-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	DADAO-12 §4.3	async_intr_mask
 2	smon	16-63	0-63	—	CFXREG	reserved	—	reserved	not-applicable	reserved	not-applicable	—	Kaiwu §3	未定义
-3	hmon	15	3	cfx_hmon_async_intr_mask	RW	async-mask	全1	implemented	implemented	implemented	not-applicable	—	DADAO-12 §4.4	async_intr_mask
+3	hmon	15	2	cfx_hmon_async_intr_mask	RW	async-mask	全1	implemented	implemented	implemented	not-applicable	—	DADAO-12 §4.4	async_intr_mask
 3	hmon	8-14	0-63	—	CFXREG	reserved	—	reserved	reserved	reserved	not-applicable	—	DADAO-12 §4.4	cg8 rc1
-3	hmon	15	0-2,4-63	—	CFXREG	reserved	—	reserved	reserved	reserved	not-applicable	—	DADAO-12 §4.4	async_intr_mask
+3	hmon	15	0-1,3-63	—	CFXREG	reserved	—	reserved	reserved	reserved	not-applicable	—	DADAO-12 §4.4	async_intr_mask
 3	hmon	16-63	0-63	—	CFXREG	reserved	—	reserved	reserved	reserved	not-applicable	—	Kaiwu §3	未定义
 4	ptw	8	4	—	HW	ptw-fault	0	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.5	ptw fault detail
 4	ptw	8	8	cfx_ptw_enable	RW	ptw-config	0	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §4.5	cfx_ptw_enable

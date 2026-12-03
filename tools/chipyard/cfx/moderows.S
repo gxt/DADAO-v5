@@ -2,7 +2,7 @@
 @@
 @@ 目的：在 Kaiwu-Vast 与 Kaiwu-Tiny RTL 上实测 `DADAO-12 §3.1`–`§3.4` 的
 @@ 共有 mode 行（`cg0`–`cg2 rc0`–`rc3`/`rc14`/`rc15`）、`cg3 rc12` 的
-@@ `hypv_cg_reg_deleg`，以及 `cfx0`–`cfx3` 的 `cg15 rc3`
+@@ `hypv_cg_reg_deleg`，以及 `cfx0`–`cfx3` 的 `cg15 rc2`
 @@ `cfx_<monitor>_async_intr_mask`。期望值全部由宿主 `check_moderows.py` 现场
 @@ 从 `tests/data/cfx/cfx-register-matrix.tsv` 派生（reset/access/平台列），
 @@ 本文件只提供探针输入（写入哨兵）。
@@ -19,7 +19,7 @@
 @@ 否则为 `CFXREG`/`CFXPERM` 等编码。这样缺行（CFXREG）时探针仍能跑完并逐槽
 @@ 报红，而不是陷入固件重试。
 @@
-@@ 槽序（81 槽）：每个 cfx 38 槽 ×2 + monitor `cg15 rc3` 5 槽。
+@@ 槽序（81 槽）：每个 cfx 38 槽 ×2 + monitor `cg15 rc2` 5 槽。
 @@   读 = 2 槽（cause、值）；写 = 1 槽（cause）。
 @@   每 cfx：12 个读（cg0 rc0-3、cg1/cg2 rc0、cg0-2 rc14、cg0-2 rc15）
 @@           + cg0 rc14 写 1 / 读回 + cg2 rc15 写 VEC_W / 读回
@@ -156,10 +156,10 @@ body:
 	PROBE_CFX	cfx4
 	.endif
 
-	@@ cfx_hmon cg15 rc3 async_intr_mask（复位全 1、RW）
-	OBS_READ	cfx3, cg15, rc3
+	@@ cfx_hmon cg15 rc2 async_intr_mask（复位全 1、RW）
+	OBS_READ	cfx3, cg15, rc2
 	set.rd	rd6, SENT_B
-	OBS_WRITE	cfx3, cg15, rc3, rd6
-	OBS_READ	cfx3, cg15, rc3
+	OBS_WRITE	cfx3, cg15, rc2, rd6
+	OBS_READ	cfx3, cg15, rc2
 
 	DUMP_AND_EXIT	0

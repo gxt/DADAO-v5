@@ -3,7 +3,7 @@
 @@ Capability: a general (non-semihosting) `trap cfx_umon, immu18` with
 @@ immu18 < 0x3FF00 records cause CFXTRAP (1<<0) and enters the target cfx
 @@ exception vector of the *current* run mode; the callee returns with
-@@ `escape cfx_umon` after writing `cg5 rc2` = prev ip + 4 (DADAO-12 §5.3;
+@@ `escape cfx_umon` after writing `cg5 rc3` = cause ip + 4 (DADAO-12 §5.3;
 @@ DADAO-22 §1).
 @@
 @@ TESTCASES-092t (§4): the body runs in hypv and the earlier boot stage (hmon)
@@ -12,7 +12,7 @@
 @@ therefore installs its own vector first: `cfx2rc cfx_umon, cg3, rc15, <stub>`.
 @@ cfx0 is the body's *own* cfx (self), so the write is legal; cfx_hmon's vector
 @@ is CFXPERM-denied from hypv and cannot be installed.  The stub is the stub sets
-@@ `cg5 rc2` = prev ip + 4 and executes `escape cfx_umon`, placed *immediately before*
+@@ `cg5 rc3` = cause ip + 4 and executes `escape cfx_umon`, placed *immediately before*
 @@ `main`; the installer builds its address as `rb0(main) - 4` (one word back),
 @@ so no absolute label is needed (DADAO has no PC-relative label relocation for
 @@ `add.si`).
@@ -36,10 +36,10 @@ _start:
 	jump	[rb0, main]			@@ word 0: skip the vector stub
 
 escape_stub:
-	@@ cfx_umon hypv exception vector: cg5 rc2 = prev ip + 4, then escape
-	cfx2rd	cfx_umon, cg4, rc2, rd22
+	@@ cfx_umon hypv exception vector: cg5 rc3 = cause ip + 4, then escape
+	cfx2rd	cfx_umon, cg4, rc3, rd22
 	add.si	rd22, 4
-	cfx2rc	cfx_umon, cg5, rc2, rd22
+	cfx2rc	cfx_umon, cg5, rc3, rd22
 	escape	cfx_umon
 
 main:

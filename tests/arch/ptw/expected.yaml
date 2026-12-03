@@ -15,7 +15,7 @@
 #   * 子原因位号：`.tao/contracts/contract-see.md` §6.1.1（与 `spec/DADAO-12 §4.5` 逐位核对）；
 #   * TLB 行为：`.tao/contracts/contract-tlb.md`（TLB-nn）与 `spec/DADAO-12 §2.2.x/§4.5/§5.2`。
 #
-# 观测通道：guest 内自检（`cfx2rd` 读 `cfx_hmon` `cg4 rc2/rc4`、`cfx_ptw cg8 rc4`、PTE 回读、数据标记），
+# 观测通道：guest 内自检（`cfx2rd` 读 `cfx_hmon` `cg4 rc3/rc4`、`cfx_ptw cg8 rc4`、PTE 回读、数据标记），
 #   退出码 = semihosting SYS_EXIT：`0x00` 通过，`0x01`–`0x7F` = 「该镜像内第 N 条断言失败」
 #   （每个检查是独立镜像，驱动按所跑检查解码；`ADR-0004 D5.8`）。
 #
@@ -395,7 +395,7 @@ cases:
 
 # monitor 异常帧：连续进入 / 嵌套进入（`m20-testcases-024`；S1「连续/嵌套进入」缺口）
 # 判据来源：`spec/DADAO-12 §5.2`（第 3/4 步的计数与 cg4/cg5）、`§5.3`（escape
-# 取 cg5 rc2、cg7 rc5 递增）、`§5`「异常嵌套由软件解决」（硬件单帧、软件快照）。
+# 取 cg5 rc3、cg7 rc5 递增）、`§5`「异常嵌套由软件解决」（硬件单帧、软件快照）。
 # 每个 case 有多种进入原因，`checks[].cause` 记**第一次进入**的原因（判据本身在
 # guest 内逐帧断言；本清单只登记「这个检查以哪类异常开局」，由 `--selfcheck` 双向核对）。
 - id: arch-ptw-022

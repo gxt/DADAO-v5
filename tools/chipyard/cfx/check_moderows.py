@@ -4,7 +4,7 @@
 
 探针在 `WumingVastConfig` 与 `WumingTinyConfig` 上按 `DADAO-12 §3.1`–`§3.4`
 读/写共有 mode 面（`cg0`–`cg2` 的 `rc0`–`rc3`/`rc14`/`rc15`）、`cg3 rc12`
-以及 `cfx_hmon cg15 rc3`，每次访问记「cause + 值」共 81 个 8 字节观测点，
+以及 `cfx_hmon cg15 rc2`，每次访问记「cause + 值」共 81 个 8 字节观测点，
 经 `SYS_WRITE` 输出。本脚本：
 
   1. 用仓库安装根的 `llvm-mc`/`ld.lld` 汇编+链接探针（机器由 `--machine` 选）；
@@ -33,7 +33,7 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[3]
-sys.path.insert(0, str(_REPO / "tools" / "integ" / "cfx3"))
+sys.path.insert(0, str(_REPO / "tools" / "testcases" / "integ" / "cfx3"))
 import gen_probe  # noqa: E402
 
 DEFAULT_TOOL = _REPO / ".dadao" / "cross-toolchain" / "bin"
@@ -122,10 +122,10 @@ def plan(machine: str) -> list[tuple[str, list[int]]]:
         read(3, 12)
         write(0, 0, SENT_A)
         read(0, 0)
-    # cfx_hmon cg15 rc3：复位全 1、RW（同一 cfx 的 mask 行）。
-    read_async = "%s_cg15_rc3" % monitor_name
+    # cfx_hmon cg15 rc2：复位全 1、RW（同一 cfx 的 mask 行）。
+    read_async = "%s_cg15_rc2" % monitor_name
     out.append((read_async + "_read.cause", [0]))
-    out.append((read_async + "_read", [reset_of(rows, machine, monitor_ha, 15, 3)]))
+    out.append((read_async + "_read", [reset_of(rows, machine, monitor_ha, 15, 2)]))
     out.append((read_async + "_write.cause", [0]))
     out.append((read_async + "_readback.cause", [0]))
     out.append((read_async + "_readback", [SENT_B]))

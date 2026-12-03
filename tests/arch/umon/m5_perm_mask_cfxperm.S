@@ -51,7 +51,7 @@ _start:
 	@@ ADR-0062 D4 / ISS-469: cause_info = the triggering instruction address,
 	@@ i.e. the same value as excp_cause_ip (both in this frame's cg5).
 	cfx2rd	cfx_hmon, cg4, rc5, rd14	@@ excp_cause_info（R4: cg4 rc5）
-	cfx2rd	cfx_hmon, cg4, rc2, rd15	@@ prev ip = 触发指令地址（R4: cg4 rc2）
+	cfx2rd	cfx_hmon, cg4, rc3, rd15	@@ cause ip = 触发指令地址（ADR-0065: cg4 rc3）
 	cmp.so	rd11, rd14, rd15
 	br.nz	{rd11}?, [rb0, fail]
 

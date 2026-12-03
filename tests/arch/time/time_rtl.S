@@ -10,7 +10,7 @@
 @@   `TCASE=1`（`arch-time-001`，7 槽，`TMODE=3/2/0` 各跑一次）：
 @@     cg10 rc0 的 `time_freq` 与再读（RO）；隔约 900 条指令读两次 `time_value`
 @@     并断言**单调 / 严格递增 / 增量有界**；`time_value` 高位置 0（epoch 合理）；
-@@     与 `cfx_hart cg8 rc2 cycle` **同基准**（`contract-see §3`：1 count = 1 ns、
+@@     与 `cfx_hart cg8 rc4 cycle` **同基准**（`contract-see §3`：1 count = 1 ns、
 @@     单 hart 下读数相等 ⇒ 只判同基准，不判两者不等）。
 @@   `TCASE=2`（`arch-time-002`，6 槽，只 `TMODE=3`）：
 @@     `cg10 rc2`/`rc63` 保留 rc 读、`rc0`/`rc1` 的 RO 写 ⇒ `CFXREG`（cause_id =
@@ -135,14 +135,14 @@ _start:
 	jump	[rb0, reject_entry]
 	.elseif	TMODE == 2
 	@@ S（smon + supv）
-	WCFX_LABEL cfx_smon, cg3, rc10, time_body
-	WCFX_IMM   cfx_smon, cg3, rc8, 2
+	WCFX_LABEL cfx_smon, cg3, rc15, time_body
+	WCFX_IMM   cfx_smon, cg3, rc14, 2
 	trap	cfx_smon, 0
 	swym	0
 	.elseif	TMODE == 0
 	@@ U（umon + user）
-	WCFX_LABEL cfx_umon, cg3, rc10, time_body
-	WCFX_IMM   cfx_umon, cg3, rc8, 0
+	WCFX_LABEL cfx_umon, cg3, rc15, time_body
+	WCFX_IMM   cfx_umon, cg3, rc14, 0
 	trap	cfx_umon, 0
 	swym	0
 	.else
@@ -177,7 +177,7 @@ t_gap:
 	@@ 第二次读数 t1（rd10），紧邻的 t2（rd11）与 cfx_hart cycle（rd12）
 	cfx2rd	cfx_time, cg10, rc1, rd10
 	cfx2rd	cfx_time, cg10, rc1, rd11
-	cfx2rd	cfx_hart, cg8, rc2, rd12
+	cfx2rd	cfx_hart, cg8, rc4, rd12
 
 	@@ 槽 2：单调（t1 >= t0）
 	cmp.uo	rd13, rd10, rd9

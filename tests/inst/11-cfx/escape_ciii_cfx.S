@@ -7,7 +7,7 @@
 @@   当前 cfx 的 `cg5` **出口意图** `rc0`–`rc3`（run mode / cfx code / ip / intr mask）；
 @@   目标模式（`rc0`）不得高于当前模式、目标 cfx（`rc1`）必须已实现、目标模式必须有
 @@   monitor，否则在切换任何状态前报当前 cfx 的 CFXESC；`escape_num` 每次 +1；
-@@   `rc3` **整字**写入目标模式 monitor 的 `cg15 rc3`（与切模式/切 cfx/跳转原子）。
+@@   `rc2` **整字**写入目标模式 monitor 的 `cg15 rc2`（与切模式/切 cfx/跳转原子）。
 @@   不设“帧有效位”：`cg4 rc4`（cause id）为 0 也可返回。
 @@ 编码：ciii = opc[31:24] | cfxha[23:18] | imms18[17:0]；`escape cfxHA` ⇒ imms18 = 0。
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
@@ -19,9 +19,9 @@
 @@   trap 与 CFXESC；handler 把 `cg4 rc0`–`rc5` 与 `cg5 rc0`–`rc3` 记到 RAM 槽（SSCR/PSCR），
 @@   落点逐项核。期望值全部由 `spec/DADAO-12 §3.5/§3.6/§5.1/§5.3` 与编码定义内联派生。
 @@ GAP（剩余差异见 `tests/arch/expected-divergences.yaml`；原 `DIV-18` 已闭合删除）：
-@@   ①（已闭合，保留说明）`m20-chipyard-003` 已实现 Tiny 的 `cfx0`–`cfx3 cg15 rc3`
+@@   ①（已闭合，保留说明）`m20-chipyard-003` 已实现 Tiny 的 `cfx0`–`cfx3 cg15 rc2`
 @@     与 `cg7 rc5`（escape_num）计数行，`m20-chipyard-006` 再修正入口 mask 快照按
-@@     当前运行模式 monitor 的 `cg15 rc3` 取真实值 ⇒ 点 4/10/11/17/23/28/12/18
+@@     当前运行模式 monitor 的 `cg15 rc2` 取真实值 ⇒ 点 4/10/11/17/23/28/12/18
 @@     全部回到规范值，`DIV-18` 删除。本文件仍保留受控能力探测（`PB_CAP15`、
 @@     `__CHECK_RD_OR_CAUSE*`）：缺该行的平台按 CFXREG 记签名、有能力平台
 @@     （IDL/QEMU/gem5/Vast，含现行 Tiny）按规范值逐条真查，运行时自适应。
@@ -35,15 +35,15 @@
 	.equ	SSCR, TEST_DATA + 0x1C00	@@ hmon handler 记录槽（RAM，power 可读）
 	.equ	PSCR, TEST_DATA + 0x1D00	@@ cfx_power handler 记录槽
 	.equ	P0, 0x0123456789ABCDEF		@@ trap 前 hmon 的 async mask
-	.equ	P1, 0x0000000000000001		@@ 第一次 escape 写的 rc3（整字反例）
-	.equ	P2, 0x8000000000000001		@@ 第二次 escape 写的 rc3（整字反例）
+	.equ	P1, 0x0000000000000001		@@ 第一次 escape 写的 rc2（整字反例）
+	.equ	P2, 0x8000000000000001		@@ 第二次 escape 写的 rc2（整字反例）
 	@@ 受控探测协议（SSCR 内的偏移；hmon handler ↔ 用例）：handler 把 cg4 rc4/rc5
 	@@   记到 PB_ID/PB_INFO，按 PB_RET 返回；PB_ARM = 1 表示下一次异常按探测处理（一次性）。
 	.equ	PB_ID,   0x60			@@ 实测 cause_id（0 = 访问成功）
 	.equ	PB_INFO, 0x68			@@ 实测 cause_info（指令字）
 	.equ	PB_RET,  0x70			@@ 命中后的返回落点
 	.equ	PB_ARM,  0x98			@@ 1 = 下一次异常按探测处理
-	.equ	PB_CAP15, 0xA0			@@ 1 = cg15 rc3 缺行（快照取复位值全 1）
+	.equ	PB_CAP15, 0xA0			@@ 1 = cg15 rc2 缺行（快照取复位值全 1）
 	.equ	CFXREG_ID, 0x0000000000000004	@@ `1 << 2`（`DADAO-12 §3.5`）
 
 @@ `cg4` 帧记录（rc0–rc5）与 `cg5` 出口意图（rc0–rc3）落到 `\base + \off`
@@ -53,9 +53,9 @@
 	cfx2rd	\cfx, cg4, rc1, rd5
 	st.o	rd5, [\base, \off + 0x08]
 	cfx2rd	\cfx, cg4, rc2, rd5
-	st.o	rd5, [\base, \off + 0x10]
-	cfx2rd	\cfx, cg4, rc3, rd5
 	st.o	rd5, [\base, \off + 0x18]
+	cfx2rd	\cfx, cg4, rc3, rd5
+	st.o	rd5, [\base, \off + 0x10]
 	cfx2rd	\cfx, cg4, rc4, rd5
 	st.o	rd5, [\base, \off + 0x20]
 	cfx2rd	\cfx, cg4, rc5, rd5
@@ -65,9 +65,9 @@
 	cfx2rd	\cfx, cg5, rc1, rd5
 	st.o	rd5, [\base, \off + 0x38]
 	cfx2rd	\cfx, cg5, rc2, rd5
-	st.o	rd5, [\base, \off + 0x40]
-	cfx2rd	\cfx, cg5, rc3, rd5
 	st.o	rd5, [\base, \off + 0x48]
+	cfx2rd	\cfx, cg5, rc3, rd5
+	st.o	rd5, [\base, \off + 0x40]
 .endm
 
 @@ 写当前 cfx 的出口意图：run mode = hypv、cfx = power、ip = \ip、mask = \mask
@@ -77,9 +77,9 @@
 	set.rd	rd5, 0x000000000000003F
 	cfx2rc	\cfx, cg5, rc1, rd5
 	set.rd	rd5, \ip
-	cfx2rc	\cfx, cg5, rc2, rd5
-	set.rd	rd5, \mask
 	cfx2rc	\cfx, cg5, rc3, rd5
+	set.rd	rd5, \mask
+	cfx2rc	\cfx, cg5, rc2, rd5
 .endm
 
 @@ 受控 CFXREG 记录：把 handler 记下的 cause_info（rd22）/cause_id（rd23）打包成签名槽值。
@@ -167,7 +167,7 @@ __rq_rec_\@:
 .endm
 
 @@ 内存检查点的运行期期望：与 `__CHECK_MEM` 相同判据，但期望在 `\expreg`
-@@   （点号 4/10 的入口 mask 快照：有能力平台 = P0，缺 cg15 rc3 的行 = 复位全 1）。
+@@   （点号 4/10 的入口 mask 快照：有能力平台 = P0，缺 cg15 rc2 的行 = 复位全 1）。
 .macro	__CHECK_MEM_RD pt, baseval, off, expreg
 	set.rb	rb21, (((\baseval) + (\off)) / 8) * 8
 	ld.o	rd21, [rb21, 0]
@@ -189,7 +189,7 @@ __cm_\@:
 	set.rd	rd5, hmon_entry
 	cfx2rc	cfx_hmon, cg3, rc15, rd5
 
-	@@ ---- 探测 1：写 hmon 的 cg15 rc3 = P0（缺行平台 ⇒ CFXREG，记录 cause）----
+	@@ ---- 探测 1：写 hmon 的 cg15 rc2 = P0（缺行平台 ⇒ CFXREG，记录 cause）----
 	set.rd	rd5, __p15
 	set.rb	rb20, SSCR
 	st.o	rd5, [rb20, PB_RET]
@@ -200,7 +200,7 @@ __cm_\@:
 	set.rd	rd5, 1
 	st.o	rd5, [rb20, PB_ARM]
 	set.rd	rd5, P0
-	cfx2rc	cfx_hmon, cg15, rc3, rd5
+	cfx2rc	cfx_hmon, cg15, rc2, rd5
 __p15:
 	set.rb	rb20, SSCR
 	set.rd	rd6, 0
@@ -253,11 +253,11 @@ case1_land:
 	set.rb	rb21, SSCR
 	ld.o	rd5, [rb21, 0x10]
 	ld.o	rd6, [rb21, 0x40]
-	__VERIFY_EQ_RD   3, rd5, rd6			@@ rc2 (prev ip) == cg5 rc2 (escape ip 副本)
+	__VERIFY_EQ_RD   3, rd5, rd6			@@ rc3 (cause ip) == cg5 rc3 (escape ip 副本)
 	set.rd	rd6, 1
 	__CHECK_RD   3, rd6, 1
-	@@ 4 入口 mask 快照 = 进入前运行模式 monitor 的 cg15 rc3（`DADAO-12 §4.1`）：
-	@@   有能力平台（含现行 Tiny，已实现 `cg15 rc3`）= P0；缺行平台 ⇒ 取复位值全 1
+	@@ 4 入口 mask 快照 = 进入前运行模式 monitor 的 cg15 rc2（`DADAO-12 §4.1`）：
+	@@   有能力平台（含现行 Tiny，已实现 `cg15 rc2`）= P0；缺行平台 ⇒ 取复位值全 1
 	set.rb	rb21, SSCR
 	ld.o	rd23, [rb21, PB_CAP15]
 	br.z	{rd23}?, [rb0, __e4]
@@ -275,10 +275,10 @@ __c4:
 	set.rb	rb21, SSCR
 	ld.o	rd5, [rb21, 0x48]
 	ld.o	rd6, [rb21, 0x18]
-	__VERIFY_EQ_RD   9, rd5, rd6			@@ rc3 (意图) == rc3 (入口 mask 副本)
+	__VERIFY_EQ_RD   9, rd5, rd6			@@ rc2 (意图) == rc2 (入口 mask 副本)
 	set.rd	rd6, 1
 	__CHECK_RD   9, rd6, 1
-	@@ 10 出口意图 rc3 = 入口 mask 快照（同点号 4 的能力条件）
+	@@ 10 出口意图 rc2 = 入口 mask 快照（同点号 4 的能力条件）
 	set.rb	rb21, SSCR
 	ld.o	rd23, [rb21, PB_CAP15]
 	br.z	{rd23}?, [rb0, __e10]
@@ -288,9 +288,9 @@ __e10:
 	set.rd	rd20, P0
 __c10:
 	__CHECK_MEM_RD 10, SSCR, 0x48, rd20
-	@@ 11 rc3 整字写入目标模式 monitor（hypv → hmon）：读回恰为 P1（增量写会残留 1）
+	@@ 11 rc2 整字写入目标模式 monitor（hypv → hmon）：读回恰为 P1（增量写会残留 1）
 	@@   缺行平台 ⇒ 真触发 CFXREG，槽值 = 打包 cause（见文件头 GAP ①）
-	__CHECK_RD_OR_CAUSE 11, cfx_hmon, cg15, rc3, rd5, P1
+	__CHECK_RD_OR_CAUSE 11, cfx_hmon, cg15, rc2, rd5, P1
 	@@ 12 escape_num = 基线 + 1
 	__CHECK_RD_OR_CAUSE_BASE 12, cfx_hmon, cg7, rc5, rd5, 0x58, 1
 	@@ 13-16 同步进入只写目标 cfx（hmon）的入口记录：power 的 cg4 保持复位 0
@@ -307,8 +307,8 @@ __c10:
 __case2:
 	escape	cfx_power
 case2_land:
-	@@ 17 目标模式 monitor（hypv → hmon）的 cg15 rc3 = P2 整字
-	__CHECK_RD_OR_CAUSE 17, cfx_hmon, cg15, rc3, rd5, P2
+	@@ 17 目标模式 monitor（hypv → hmon）的 cg15 rc2 = P2 整字
+	__CHECK_RD_OR_CAUSE 17, cfx_hmon, cg15, rc2, rd5, P2
 	@@ 18 cfx_power 的 escape_num = 0 + 1
 	__CHECK_RD_OR_CAUSE 18, cfx_power, cg7, rc5, rd5, 1
 	@@ 19 escape 不消费/不清 hmon 的入口记录（仍是 case 1 的 prev mode = hypv）
@@ -329,10 +329,10 @@ case3_land:
 	set.rb	rb21, PSCR
 	ld.o	rd5, [rb21, 0x10]
 	ld.o	rd6, [rb21, 0x40]
-	__VERIFY_EQ_RD  22, rd5, rd6			@@ prev ip == cg5 rc2（进入时复制）
+	__VERIFY_EQ_RD  22, rd5, rd6			@@ cause ip == cg5 rc3（进入时复制）
 	set.rd	rd6, 1
 	__CHECK_RD  22, rd6, 1
-	__CHECK_RD_OR_CAUSE 23, cfx_hmon, cg15, rc3, rd5, P2	@@ 切换任何状态前报错 ⇒ mask 不变
+	__CHECK_RD_OR_CAUSE 23, cfx_hmon, cg15, rc2, rd5, P2	@@ 切换任何状态前报错 ⇒ mask 不变
 	__CHECK_MEM  24, PSCR, 0x38, 0x000000000000003F	@@ CFXESC 进入 power 帧：prev cfx = power
 
 	@@ ==== case 4：目标 cfx 未实现（rc1 = 6）⇒ 当前 cfx 的 CFXESC，且不改任何状态 ====
@@ -351,13 +351,13 @@ case4_land:
 	set.rb	rb21, PSCR
 	ld.o	rd5, [rb21, 0x10]
 	ld.o	rd6, [rb21, 0x40]
-	__VERIFY_EQ_RD  27, rd5, rd6			@@ prev ip == cg5 rc2（进入时复制）
+	__VERIFY_EQ_RD  27, rd5, rd6			@@ cause ip == cg5 rc3（进入时复制）
 	set.rd	rd6, 1
 	__CHECK_RD  27, rd6, 1
-	__CHECK_RD_OR_CAUSE 28, cfx_hmon, cg15, rc3, rd5, P2	@@ 目标非法 ⇒ rc3 不落地
+	__CHECK_RD_OR_CAUSE 28, cfx_hmon, cg15, rc2, rd5, P2	@@ 目标非法 ⇒ rc2 不落地
 
 	@@ ---- 收尾：还原平台固件向量（故障链经固件路由）与 hmon mask ----
-	@@   缺 cg15 rc3 的平台 ⇒ mask 还原写也按受控探测（缺行即 CFXREG，不为致命）
+	@@   缺 cg15 rc2 的平台 ⇒ mask 还原写也按受控探测（缺行即 CFXREG，不为致命）
 	set.rd	rd5, __z15
 	set.rb	rb20, SSCR
 	st.o	rd5, [rb20, PB_RET]
@@ -366,7 +366,7 @@ case4_land:
 	set.rd	rd5, 1
 	st.o	rd5, [rb20, PB_ARM]
 	set.rd	rd5, 0x7FFFFFFFFFFFFFF7
-	cfx2rc	cfx_hmon, cg15, rc3, rd5
+	cfx2rc	cfx_hmon, cg15, rc2, rd5
 __z15:
 	set.rb	rb20, SSCR
 	set.rd	rd6, 0
@@ -378,7 +378,7 @@ __z15:
 	__TEST_END
 
 	@@ ---- 自建 hmon 入口 ----
-	@@   正常路径：记录同步 trap 的入口/出口字段，改 cg5 rc2/rc3 后返回 case1_land；
+	@@   正常路径：记录同步 trap 的入口/出口字段，改 cg5 rc2（mask）/rc3（ip）后返回 case1_land；
 	@@   探测路径（PB_ARM = 1）：只把 cg4 rc4/rc5（cause_id / cause_info）记到
 	@@   PB_ID/PB_INFO，按 PB_RET 返回访问的下一指令（不改 rc3，一次性）。
 	.balign	4
@@ -395,16 +395,16 @@ hmon_entry:
 	set.rd	rd20, 0
 	st.o	rd20, [rb20, PB_ARM]
 	ld.o	rd23, [rb20, PB_RET]
-	cfx2rc	cfx_hmon, cg5, rc2, rd23
+	cfx2rc	cfx_hmon, cg5, rc3, rd23
 	escape	cfx_hmon
 	swym	0
 __h_normal:
 	set.rb	rb2, SSCR
 	__REC_FRAME cfx_hmon, rb2, 0x00
 	set.rd	rd5, case1_land
-	cfx2rc	cfx_hmon, cg5, rc2, rd5
-	set.rd	rd5, P1
 	cfx2rc	cfx_hmon, cg5, rc3, rd5
+	set.rd	rd5, P1
+	cfx2rc	cfx_hmon, cg5, rc2, rd5
 	escape	cfx_hmon
 	swym	0
 
@@ -425,7 +425,7 @@ __p_land3:
 __p_land4:
 	set.rd	rd5, case4_land
 __p_escape:
-	cfx2rc	cfx_power, cg5, rc2, rd5
+	cfx2rc	cfx_power, cg5, rc3, rd5
 	escape	cfx_power
 	swym	0
 

@@ -9,13 +9,13 @@
 @@ 打开 cfx_time/cfx_uart/cfx_ptw 的 hypv 源掩码（`DIV-07`），再读/写代表行。
 @@
 @@ 故障观察：共享 Tiny hmon 把 `cg4 rc4/rc2/rc5` 存进数据页
-@@ `HMON_DATA_BASE + 0x00/0x08/0x10`，再从 `+0x18` 取回落点写 `cg5 rc2`。
+@@ `HMON_DATA_BASE + 0x00/0x08/0x10`，再从 `+0x18` 取回落点写 `cg5 rc3`。
 @@ 每个故障例先清 cause 槽、写回落点，再触发；回落点读 cause 槽原样入签名流。
 @@
 @@ 槽序（27 槽；期望见 check_m20cfx.py，位号/编号均现场解析）：
 @@   0 time_freq、1 time cfx_id、2 time version、3 scratch_regs_num、
 @@   4 rc63 scratch 回读、5 rc62 scratch 回读、6 cg6 rc0 desc、
-@@   7 cg6 rc4 desc、8 cg5 rc0 初值、9 cg5 rc0 写后回读、10 cg5 rc3 初值、
+@@   7 cg6 rc4 desc、8 cg5 rc0 初值、9 cg5 rc0 写后回读、10 cg5 rc3 初值（=0；mask 在 rc2）、
 @@   11 uart_exist、12 uart cfx_id、13 cg32 rc0 回读、14 cg33 rc63 回读、
 @@   15 cg16 rc16 mask、16 cg16 rc17 pending、17 cg16 rc18 ack 读、
 @@   18 ptw cfx_id、19 cg8 rc4 初值、20 cg8 rc8 初值、
@@ -69,9 +69,9 @@ perm_mon:
 	PERM_OPEN	cfx_time
 	PERM_OPEN	cfx_uart
 	PERM_OPEN	cfx_ptw
-	cfx2rd	cfx_hmon, cg5, rc2, rd29
+	cfx2rd	cfx_hmon, cg5, rc3, rd29
 	add.si	rd29, 4
-	cfx2rc	cfx_hmon, cg5, rc2, rd29
+	cfx2rc	cfx_hmon, cg5, rc3, rd29
 	escape	cfx_hmon
 	swym	0
 
@@ -105,7 +105,7 @@ body:
 	cfx2rd	cfx_time, cg6, rc4, rd5
 	REC	rd5
 
-	@@ 8-10：cg5 出口意图（rc0 初值 0、写后回读、rc3 初值全 1）
+	@@ 8-10：cg5 出口意图（rc0 初值 0、写后回读、rc3 初值 0；mask 在 rc2）
 	cfx2rd	cfx_time, cg5, rc0, rd5
 	REC	rd5
 	set.rd	rd6, 2

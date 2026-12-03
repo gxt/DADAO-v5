@@ -183,16 +183,16 @@ _start:
 	@@ `cfxtrap` 源位 2（保留其余位）
 	WCFX_IMM   cfx_umon, cg2, rc0, 0xFFFFFFFFFFFFFFFB
 	@@ 从 **hypv** 陷入 cfx_smon：用它的 hypv 行（cg3）选新运行模式
-	WCFX_LABEL cfx_smon, cg3, rc10, c_body
-	WCFX_IMM   cfx_smon, cg3, rc8, 2
+	WCFX_LABEL cfx_smon, cg3, rc15, c_body
+	WCFX_IMM   cfx_smon, cg3, rc14, 2
 	trap	cfx_smon, 0
 	swym	0
 	.elseif	TMODE == 0
 	@@ user：源 cfx = cfx_umon(0)。cfx5 的 `cg0 rc2` 只清源位 0；
 	@@ user 不查 `cg3 rc12`（`contract-see §3`）
 	WCFX_IMM   cfx_cache, cg0, rc2, 0xFFFFFFFFFFFFFFFE
-	WCFX_LABEL cfx_umon, cg3, rc10, c_body
-	WCFX_IMM   cfx_umon, cg3, rc8, 0
+	WCFX_LABEL cfx_umon, cg3, rc15, c_body
+	WCFX_IMM   cfx_umon, cg3, rc14, 0
 	trap	cfx_umon, 0
 	swym	0
 	.else

@@ -356,15 +356,15 @@ class _AddrSites:
 def _fault_handler():
     """hmon 同步异常：记 cause_id 到故障槽，回到 `cause_ip + 4`。
 
-    cause 在 `cg4`（`§3.5`：rc4 = cause_id、rc2 = cause_ip），`escape` 只认
+    cause 在 `cg4`（`§3.5`：rc4 = cause_id、rc3 = cause_ip），`escape` 只认
     `cg5 rc0`–`rc3` 出口意图（`§3.6`），且 `imms18` 必须为 0（非 0 ⇒ `ILLI`）。
     """
     seq = P.Seq()
     seq.e(P.cfx2rd(3, 4, 4, 9))         # cfx_hmon cg4 rc4 = excp_cause_id
     seq.e(P.st_o(9, 7, 0))              # [FAULT_SLOT] = cause
-    seq.e(P.cfx2rd(3, 5, 2, 9))         # cg5 rc2 = 出口 ip（进入时 = cause_ip）
+    seq.e(P.cfx2rd(3, 5, 3, 9))         # cg5 rc3 = 出口 ip（进入时 = cause_ip）
     seq.e(P.add_si(9, 4))               # 跳过触发指令
-    seq.e(P.cfx2rc(3, 5, 2, 9))         # 出口意图 rc2 = cause_ip + 4
+    seq.e(P.cfx2rc(3, 5, 3, 9))         # 出口意图 rc3 = cause_ip + 4
     seq.e(P.escape(3, 0))               # escape cfx_hmon（imms18 SBZ）
     return seq.resolve()
 

@@ -13,7 +13,7 @@
 @@ 探针：写入的读回用 `cfx2rd`（该 id 由同册独立文件单独覆盖，不借被测的写通路自证）；
 @@   期望值按 `spec/DADAO-12 §3.5/§3.8`、`spec/DADAO-13 §1` 与 `spec/Kaiwu §1.1/§2` 内联
 @@ GAP（不计入链例，见任务书完成区）：cg0–cg2、cg4 入口记录、cg5 rc4+、cg6 空间描述、
-@@   cg7 计数器/scratch、cg15 rc3（`cfx_<monitor>_async_intr_mask`，ADR-0064 D6）在 chipyard RTL 与 IDL 模型上
+@@   cg7 计数器/scratch、cg15 rc2（`cfx_<monitor>_async_intr_mask`，ADR-0065 D4）在 chipyard RTL 与 IDL 模型上
 @@   未实现 ⇒ 三平台不一致，待 chipyard / `m18-idl-002` 补齐；cg0–cg3 rc4 已被 ADR-0061 D5
 @@   删除（保留 ⇒ CFXREG），本文件不再覆盖该 rc
 
@@ -25,27 +25,27 @@
 	st.o	rb21, [rb20, HMON_FRAME_RETURN]              @@ 任何意外异常 ⇒ 故障落点（fail-fast）
 
 	@@ ---- encoding（规范编码字直接执行，钉 mask/value 与字段位域）----
-	@@ 0x7B0C5085 = cfx3 / cg5 rc2（escape ip，HW/RW）/ rd5
+	@@ 0x7B0C50C5 = cfx3 / cg5 rc3（escape ip，HW/RW）/ rd5
 	set.rd	rd5, 0x0000123456789ABC
-	.dd.t32	0x7B0C5085
-	cfx2rd	cfx_hmon, cg5, rc2, rd6
+	.dd.t32	0x7B0C50C5
+	cfx2rd	cfx_hmon, cg5, rc3, rd6
 	__CHECK_RD   1, rd6, 0x0000123456789ABC
 
-	@@ 0x7B0C50BF = cfx3 / cg5 rc2 / rd63（rd 字段最大号）
+	@@ 0x7B0C50FF = cfx3 / cg5 rc3 / rd63（rd 字段最大号）
 	set.rd	rd63, 0x0000DEADBEEFF00C
-	.dd.t32	0x7B0C50BF
-	cfx2rd	cfx_hmon, cg5, rc2, rd6
+	.dd.t32	0x7B0C50FF
+	cfx2rd	cfx_hmon, cg5, rc3, rd6
 	__CHECK_RD   2, rd6, 0x0000DEADBEEFF00C
 
-	@@ ---- semantic：可写寄存器的 64 位全宽写入（cg5 rc2 escape ip，HW/RW）----
+	@@ ---- semantic：可写寄存器的 64 位全宽写入（cg5 rc3 escape ip，HW/RW）----
 	set.rd	rd5, 0x0000FFFFFFFFFFFC
-	cfx2rc	cfx_hmon, cg5, rc2, rd5
-	cfx2rd	cfx_hmon, cg5, rc2, rd6
+	cfx2rc	cfx_hmon, cg5, rc3, rd5
+	cfx2rd	cfx_hmon, cg5, rc3, rd6
 	__CHECK_RD   3, rd6, 0x0000FFFFFFFFFFFC
 
 	set.rd	rd5, 0x0000000000000000
-	cfx2rc	cfx_hmon, cg5, rc2, rd5
-	cfx2rd	cfx_hmon, cg5, rc2, rd6
+	cfx2rc	cfx_hmon, cg5, rc3, rd5
+	cfx2rd	cfx_hmon, cg5, rc3, rd6
 	__CHECK_RD   4, rd6, 0x0000000000000000
 
 	@@ escape_run_mode（cg5 rc0，HW/RW）：写入 2（supv）后读回 2，随后恢复 3（hypv）
@@ -81,25 +81,25 @@
 	__CHECK_RD  10, rd6, BOOTROM_BASE
 
 	@@ ---- boundary：rd0 作源 ⇒ 写入 0（rd0 恒读出 0）----
-	cfx2rc	cfx_hmon, cg5, rc2, rd0
-	cfx2rd	cfx_hmon, cg5, rc2, rd6
+	cfx2rc	cfx_hmon, cg5, rc3, rd0
+	cfx2rd	cfx_hmon, cg5, rc3, rd6
 	__CHECK_RD  11, rd6, 0x0000000000000000
-	@@ 出口意图恢复：escape ip 写回本文件 .text 内的确定性地址
+	@@ 出口意图恢复：escape ip（cg5 rc3）写回本文件 .text 内的确定性地址
 	set.rd	rd5, (ENTRY + 4)
-	cfx2rc	cfx_hmon, cg5, rc2, rd5
-	cfx2rd	cfx_hmon, cg5, rc2, rd6
+	cfx2rc	cfx_hmon, cg5, rc3, rd5
+	cfx2rd	cfx_hmon, cg5, rc3, rd6
 	__CHECK_RD  12, rd6, (ENTRY + 4)
 
 	@@ ---- overlap：同一 cfx 寄存器连续写（后写覆盖前写；再写回旧值）----
 	set.rd	rd5, 0x0000111111111110
-	cfx2rc	cfx_hmon, cg5, rc2, rd5
+	cfx2rc	cfx_hmon, cg5, rc3, rd5
 	set.rd	rd5, 0x0000222222222220
-	cfx2rc	cfx_hmon, cg5, rc2, rd5
-	cfx2rd	cfx_hmon, cg5, rc2, rd6
+	cfx2rc	cfx_hmon, cg5, rc3, rd5
+	cfx2rd	cfx_hmon, cg5, rc3, rd6
 	__CHECK_RD  13, rd6, 0x0000222222222220
 	set.rd	rd5, 0x0000111111111110
-	cfx2rc	cfx_hmon, cg5, rc2, rd5
-	cfx2rd	cfx_hmon, cg5, rc2, rd6
+	cfx2rc	cfx_hmon, cg5, rc3, rd5
+	cfx2rd	cfx_hmon, cg5, rc3, rd6
 	__CHECK_RD  14, rd6, 0x0000111111111110
 
 	__TEST_END
@@ -113,7 +113,7 @@
 	TEST_FAULT_ENC  17, CFXREG, 0x7B143105, rb12, TEST_DATA, rd11, 0
 	TEST_FAULT_ENC  18, CFXREG, 0x7B803105, rb12, TEST_DATA, rd11, 0
 
-	@@ 只读/硬件写寄存器（cg4 rc2 prev ip、cg7 rc0 cfx_id）⇒ CFXREG
+	@@ 只读/硬件写寄存器（cg4 rc2 prev intr mask（HW/RO）、cg7 rc0 cfx_id）⇒ CFXREG
 	TEST_FAULT_ENC  19, CFXREG, 0x7B0C4085, rb12, TEST_DATA, rd11, 0
 	TEST_FAULT_ENC  20, CFXREG, 0x7B0C7005, rb12, TEST_DATA, rd11, 0
 

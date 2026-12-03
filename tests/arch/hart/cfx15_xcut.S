@@ -166,6 +166,9 @@ u_entry:
 @@ user 测试体
 @@ ---------------------------------------------------------------------------
 u_body:
+	@@ ADR-0065 D1（进入即屏蔽）：`trap` 进 user 已把 umon 掩码置全 1，
+	@@ 软件保存现场后按策略重新放行 TIMER。
+	WCFX_IMM   cfx_umon, cg15, rc2, MASK_ALLOW_TIMER
 	@@ 0/1 初始：monitor 掩码放行 TIMER；源 mask = 0（允许）
 	cfx2rd	cfx_umon, cg15, rc2, rd5
 	REC	rd5

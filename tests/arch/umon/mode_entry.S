@@ -139,12 +139,12 @@ setup_u:
 	set.rd	rd6, 112			@@ 14 槽（异步段移出后）
 	st.o	rd6, [rb1, 0]
 	@@ 误入 hmon 的检出器（若 U 异常被错误路由到 hmon，本向量会命中）
-	WCFX_LABEL cfx_hmon, cg3, rc10, wrong_monitor
+	WCFX_LABEL cfx_hmon, cg3, rc15, wrong_monitor
 	@@ cfx_umon：hypv 行向量 + 切换值 = 0（user）；user 行向量/处理器运行模式
-	WCFX_LABEL cfx_umon, cg3, rc10, u_entry
-	WCFX_IMM   cfx_umon, cg3, rc8,  0
-	WCFX_LABEL cfx_umon, cg0, rc10, u_fault
-	WCFX_IMM   cfx_umon, cg0, rc8,  3
+	WCFX_LABEL cfx_umon, cg3, rc15, u_entry
+	WCFX_IMM   cfx_umon, cg3, rc14,  0
+	WCFX_LABEL cfx_umon, cg0, rc15, u_fault
+	WCFX_IMM   cfx_umon, cg0, rc14,  3
 	@@ cfx_smon：允许源 cfx_umon(0) 的 trap / cfx2 访问（清 user 行 bit0）
 	cfx2rd	cfx_smon, cg0, rc0, rd6
 	set.rd	rd7, 0xFFFFFFFFFFFFFFFE
@@ -154,8 +154,8 @@ setup_u:
 	and.o	rd6, rd6, rd7
 	cfx2rc	cfx_smon, cg0, rc2, rd6
 	@@ U 下 trap 到 smon：user 行向量 + 切换值 = 2（supv）；deleg 放开 cg4/cg5
-	WCFX_LABEL cfx_smon, cg0, rc10, s_from_u
-	WCFX_IMM   cfx_smon, cg0, rc8,  2
+	WCFX_LABEL cfx_smon, cg0, rc15, s_from_u
+	WCFX_IMM   cfx_smon, cg0, rc14,  2
 	WCFX_IMM   cfx_smon, cg3, rc12, 8
 	trap	cfx_umon, 0
 	swym	0
@@ -167,11 +167,11 @@ setup_s:
 	set.rb	rb1, sig_bytes
 	set.rd	rd6, 56			@@ 7 槽（异步段移出后）
 	st.o	rd6, [rb1, 0]
-	WCFX_LABEL cfx_hmon, cg3, rc10, wrong_monitor
-	WCFX_LABEL cfx_smon, cg3, rc10, s_entry
-	WCFX_IMM   cfx_smon, cg3, rc8,  2
-	WCFX_LABEL cfx_smon, cg2, rc10, s_fault
-	WCFX_IMM   cfx_smon, cg2, rc8,  2
+	WCFX_LABEL cfx_hmon, cg3, rc15, wrong_monitor
+	WCFX_LABEL cfx_smon, cg3, rc15, s_entry
+	WCFX_IMM   cfx_smon, cg3, rc14,  2
+	WCFX_LABEL cfx_smon, cg2, rc15, s_fault
+	WCFX_IMM   cfx_smon, cg2, rc14,  2
 	@@ S 访问自身 cg4/cg5：deleg 只留恒 1 的 bit3（cg3 在 S 恒 CFXPERM）
 	WCFX_IMM   cfx_smon, cg3, rc12, 8
 	trap	cfx_smon, 0
@@ -184,11 +184,11 @@ setup_h:
 	set.rb	rb1, sig_bytes
 	set.rd	rd6, 112			@@ 14 槽
 	st.o	rd6, [rb1, 0]
-	WCFX_LABEL cfx_hmon, cg3, rc10, h_entry
-	WCFX_IMM   cfx_hmon, cg3, rc8,  3
+	WCFX_LABEL cfx_hmon, cg3, rc15, h_entry
+	WCFX_IMM   cfx_hmon, cg3, rc14,  3
 	@@ H 下 trap 到 cfx_umon：hypv 行向量 + 切换值 = 3
-	WCFX_LABEL cfx_umon, cg3, rc10, trap_umon_h
-	WCFX_IMM   cfx_umon, cg3, rc8,  3
+	WCFX_LABEL cfx_umon, cg3, rc15, trap_umon_h
+	WCFX_IMM   cfx_umon, cg3, rc14,  3
 	SET_PHASE 0
 	trap	cfx_hmon, 0
 	swym	0
@@ -208,12 +208,12 @@ h_entry:
 	set.rd	rd5, 1
 	st.o	rd5, [rb1, 0]
 	@@ 槽 0：hypv 行 switch_run_mode 复位/读值 = 3
-	cfx2rd	cfx_hmon, cg3, rc8, rd5
+	cfx2rd	cfx_hmon, cg3, rc14, rd5
 	REC	rd5
 	@@ 槽 1：写 0 被忽略（Tiny/legacy 语义不变），仍读 3
 	set.rd	rd6, 0
-	cfx2rc	cfx_hmon, cg3, rc8, rd6
-	cfx2rd	cfx_hmon, cg3, rc8, rd5
+	cfx2rc	cfx_hmon, cg3, rc14, rd6
+	cfx2rd	cfx_hmon, cg3, rc14, rd5
 	REC	rd5
 	@@ 槽 2/3：H 下访问 cfx0/cfx2 抽头（hypv 行不判权，见任务书口径）
 	cfx2rd	cfx_umon, cg4, rc0, rd5

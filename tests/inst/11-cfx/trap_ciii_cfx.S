@@ -15,8 +15,8 @@
 @@ 探针：一般 trap 经固件 hmon 的「保存-跳转」落到 `.org` 钉住的落点块
 @@   （`spec/Kaiwu §6.2`），用例读数据页 +0x00/+0x08/+0x10 三个槽逐字节核
 @@   （`spec/DADAO-13 §2`：cause_info = 指令编码）；trap 指令地址用 `aip.si` 运行期派生
-@@ GAP（不计入链例，见任务书完成区）：① `trap_num` 计数（chipyard RTL 无 cg4，
-@@   `cfx2rd cfx_hmon, cg4, rc2` 在 chipyard 报 CFXREG、QEMU/gem5 读成功）；
+@@ GAP（不计入链例，见任务书完成区）：① `trap_num` 计数（`cfx_hmon cg7 rc2`；早期 chipyard RTL 无该行 ⇒ CFXREG，
+@@   QEMU/gem5 读成功；本文件不据此构造链例）；
 @@   ② `trap cfx_power`（cfx63，`immu18 < 0x3FF00`）——spec 判「进 power 的异常向量」，
 @@   实测 QEMU/gem5 进入（把 power 的 `hypv_excp_vector` 改到落点即可观测），但
 @@   chipyard 报 ILLI（与 spec 不符）；且不改向量时该向量 = BootROM 复位入口 ⇒ 表现为重启。

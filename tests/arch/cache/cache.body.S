@@ -93,7 +93,7 @@
 .endm
 
 @@ 读故障现场（hmon 自身 cg4）：cause_id 与 cause_info 各一槽。
-@@ `DADAO-12 §3.5`：cg4 rc0–rc3 = 入口记录（rc2 是 prev ip），
+@@ `DADAO-12 §3.5`：cg4 rc0–rc3 = 入口记录（rc2 是 prev intr mask、rc3 是 cause ip），
 @@ rc4 = excp_cause_id、rc5 = excp_cause_info。
 .macro REC_CAUSE
 	cfx2rd	cfx_hmon, cg4, rc4, rd5		@@ cause id

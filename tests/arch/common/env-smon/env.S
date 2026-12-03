@@ -153,7 +153,7 @@ env_supv_entry:
 	@@ supv 下显式 trap 的回落（在 hypv 运行）：记 cause 并以 0xE1 fail-closed
 env_supv_fault:
 	SIG_BEGIN ENV_SIG_BUF, ENV_SIG_SLOTS
-	cfx2rd	cfx_hmon, cg4, rc2, rd5
+	cfx2rd	cfx_hmon, cg4, rc3, rd5
 	SIGUPD	rd5
 	SIG_DUMP_CHARS ENV_SIG_BUF, ENV_SIG_SLOTS
 	set.rd	rd9, 0xE1

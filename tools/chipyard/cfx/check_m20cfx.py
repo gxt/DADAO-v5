@@ -163,7 +163,7 @@ def expected(repo: Path) -> list[int]:
         0,                          # 7
         0,                          # 8
         2,                          # 9
-        0xFFFFFFFFFFFFFFFF,         # 10
+        0,                          # 10 (cg5 rc3 = escape ip, ADR-0065 D3)
         0b11,                       # 11 uart_exist (two instances)
         ids["cfx_uart"],            # 12
         SENT_A,                     # 13

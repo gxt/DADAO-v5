@@ -187,7 +187,7 @@ umon_vectors:
 	@@ user 同步异常（在 hypv 运行）：记 cause / info 并以 0xE0 fail-closed
 env_user_fault:
 	SIG_BEGIN ENV_SIG_BUF, ENV_SIG_SLOTS
-	cfx2rd	cfx_umon, cg4, rc2, rd5
+	cfx2rd	cfx_umon, cg4, rc3, rd5
 	SIGUPD	rd5
 	cfx2rd	cfx_umon, cg4, rc4, rd6
 	SIGUPD	rd6

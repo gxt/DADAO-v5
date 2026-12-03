@@ -4750,11 +4750,11 @@ asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD  16, rd5, 0	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD  19, rd5, 3	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD  22, rd6, 1	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD  27, rd6, 1	1
-asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 11, cfx_hmon, cg15, rc3, rd5, P1	1
-asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 17, cfx_hmon, cg15, rc3, rd5, P2	1
+asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 11, cfx_hmon, cg15, rc2, rd5, P1	1
+asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 17, cfx_hmon, cg15, rc2, rd5, P2	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 18, cfx_power, cg7, rc5, rd5, 1	1
-asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 23, cfx_hmon, cg15, rc3, rd5, P2	@@ 切换任何状态前报错 ⇒ mask 不变	1
-asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 28, cfx_hmon, cg15, rc3, rd5, P2	@@ 目标非法 ⇒ rc3 不落地	1
+asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 23, cfx_hmon, cg15, rc2, rd5, P2	@@ 切换任何状态前报错 ⇒ mask 不变	1
+asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE 28, cfx_hmon, cg15, rc2, rd5, P2	@@ 目标非法 ⇒ rc2 不落地	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	__CHECK_RD_OR_CAUSE_BASE 12, cfx_hmon, cg7, rc5, rd5, 0x58, 1	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  15, ILLI, 0x79001000, rb12, TEST_DATA, rd11, 0   @@ hb = 1	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  16, ILLI, 0x7903F000, rb12, TEST_DATA, rd11, 0   @@ hb = 63（上界）	1
