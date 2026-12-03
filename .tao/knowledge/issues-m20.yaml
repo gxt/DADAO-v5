@@ -1600,9 +1600,9 @@
   - gem5
   - chipyard
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-integ-012（gem5 callClose 未打开 1/2 返回 0（no-op）、chipyard step_close 本已 no-op、qemu 核验无残留释放路径；三引擎一致）
   title: 【P3】标准句柄 `SYS_CLOSE(1/2)` 语义三引擎不一致：chipyard RTL 的 `step_close` 对 1/2
     是 no-op（注释明写「Closing a standard stream is a no-op」），QEMU 的 `semihost_sys_close` 会
     先返回 0 再 `dealloc_guestfd(1)`，随后 `SYS_WRITE(1)` 变 EBADF；gem5 同样会把 `files[1]` 释放。
@@ -1672,9 +1672,9 @@
   scope:
   - gem5
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（node_tlb.cc 的 writePteOr 在 --caches 下改 CPU data port 原子写（physProxy 仅 cache-off 回退）；check-pte-writeback + timing+caches arch-ptw 22/22）
   title: '【P3】gem5 timing+caches 下 `node_tlb.cc` 的 `writePteOr` 写回仍走 `physProxy` 绕过
     D-cache，与新改的 cache-aware PTE 读不对称：PTW 更新的 A/D 位可能被同一脏行后续 write-back 覆盖。
     自愈（下次 walk 会重写 A/D）、当前用例（arch-hart/time/cache/umon）不可观测，暂不修复，登记遗留。

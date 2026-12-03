@@ -35,55 +35,55 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
-| m20-idl-005 | 2026-12-04 07:36 | signature 去 uuid 依赖，修 platform 遮蔽回归 |
-| m20-infra-030 | 2026-12-04 00:03 | semid_ds 公共 ABI 回 u16 + semctl 内部转换（ISS-m20-541） |
-| m20-chipyard-015 | 2026-12-04 09:10 | hex 同步 + 共享 Tiny/Vast 重建 + TLROM guard（ISS-m20-200） |
-| m20-chipyard-018 | 2026-12-04 08:30 | 剩余 RTL/工具批：433/448/420/450/060/201/270/271 等（450 部分→720） |
-| m20-idl-004 | 2026-12-04 08:05 | idl_four_way 工作目录隔离 + signature 原子落盘（ISS-m20-005） |
-| m20-chipyard-014 | 2026-12-04 07:18 | 签名 flush 竞争定位：RTL 无缺口，真因 runner 共享 work-dir（ISS-005 转 idl-004） |
-| m20-infra-033 | 2026-12-04 06:44 | 跑批与构建基础设施批（10 条关闭，left-017/018 无节点窗口保留） |
-| m20-integ-012 | 2026-12-04 06:36 | SYS_CLOSE no-op / SYS_ELAPSED 宿主时钟；SEE/SBI 0.8.4、Kaiwu 0.4.11 |
-| m20-llvm-011 | 2026-12-04 06:16 | symdiff lit 期望按现场 mc 输出修正（ISS-m20-553） |
-| m20-integ-013 | 2026-12-04 05:14 | 引擎与测试一致性批（506/800/left-002/left-014/545/425） |
-| m20-chipyard-013 | 2026-12-04 02:48 | cfx0 无 SRAM（N28=C）+ Kaiwu 0.4.10（ISS-m20-540） |
-| m20-gem5-018 | 2026-12-04 02:25 | semihosting SYS_WRITE(handle 1) 落 console（ISS-m20-190） |
+| m20-idl-005 | 2026-12-04 07:32 | signature 去 uuid 依赖，修 platform 遮蔽回归 |
+| m20-chipyard-015 | 2026-12-04 06:52 | hex 同步 + 共享 Tiny/Vast 重建 + TLROM guard（ISS-m20-200） |
+| m20-chipyard-018 | 2026-12-04 06:09 | 剩余 RTL/工具批：433/448/420/450/060/201/270/271 等（450 部分→720） |
+| m20-idl-004 | 2026-12-04 05:31 | idl_four_way 工作目录隔离 + signature 原子落盘（ISS-m20-005） |
+| m20-chipyard-014 | 2026-12-04 04:30 | 签名 flush 竞争定位：RTL 无缺口，真因 runner 共享 work-dir（ISS-005 转 idl-004） |
+| m20-infra-033 | 2026-12-04 03:31 | 跑批与构建基础设施批（10 条关闭，left-017/018 无节点窗口保留） |
+| m20-integ-012 | 2026-12-04 03:31 | SYS_CLOSE no-op / SYS_ELAPSED 宿主时钟；SEE/SBI 0.8.4、Kaiwu 0.4.11 |
+| m20-llvm-011 | 2026-12-04 03:22 | symdiff lit 期望按现场 mc 输出修正（ISS-m20-553） |
+| m20-integ-013 | 2026-12-04 03:00 | 引擎与测试一致性批（506/800/left-002/left-014/545/425） |
+| m20-chipyard-013 | 2026-12-04 02:09 | cfx0 无 SRAM（N28=C）+ Kaiwu 0.4.10（ISS-m20-540） |
+| m20-gem5-018 | 2026-12-04 01:54 | semihosting SYS_WRITE(handle 1) 落 console（ISS-m20-190） |
 | m20-testcases-055 | 2026-12-04 01:42 | testcases 剩余工具批（407/left-003/058/155/461/156） |
 | m20-llvm-010 | 2026-12-04 01:12 | va_arg 128 位（fp128/int128）+ SigAtomicType=int（ABI 0.9.5） |
 | m20-testcases-054 | 2026-12-04 00:41 | chipyard TLROM 一致性校验（ISS-429） |
 | m20-infra-032 | 2026-12-04 00:35 | linux 构建树写者登记（入口自登记 + 构建树粒度，ISS-462） |
 | m20-gem5-019 | 2026-12-04 00:18 | futex WAKE/REQUEUE 未映射返 EFAULT（ISS-m20-004） |
+| m20-infra-030 | 2026-12-04 00:03 | semid_ds 公共 ABI 回 u16 + semctl 内部转换（ISS-m20-541） |
 | m20-infra-031 | 2026-12-03 23:33 | patch-tree 源结构自检（括号/文件尾，关 ISS-left-008） |
 | m20-testcases-053 | 2026-12-03 23:28 | linux soak 复测：020/021/022 未复现并关闭 |
 | m20-testcases-052 | 2026-12-03 22:59 | dynamic malloc-brk-fail 根因修复（ISS-m20-038） |
 | m20-infra-029 | 2026-12-03 22:52 | 运行期证据保留 M19/M20，更早到期清理 |
 | m20-idl-003 | 2026-12-03 22:46 | 空/短签名流 3 次重试 |
-| m20-idl-002 | 2026-12-03 22:29 | idl trace cg4 引用修复（ISS-550） |
+| m20-idl-002 | 2026-12-03 22:03 | idl trace cg4 引用修复（ISS-550） |
 | m20-infra-025 | 2026-12-03 21:46 | ABI 类型宽度审计（三组盘点 + D01–D20 裁定） |
-| m20-testcases-050 | 2026-12-03 21:41 | check_cfx02_regs 按 ADR-0065 重派生（ISS-m20-301） |
-| m20-gem5-017 | 2026-12-03 21:31 | gem5 FS boot info 交接（ISS-m20-121） |
+| m20-testcases-050 | 2026-12-03 21:33 | check_cfx02_regs 按 ADR-0065 重派生（ISS-m20-301） |
+| m20-gem5-017 | 2026-12-03 21:25 | gem5 FS boot info 交接（ISS-m20-121） |
 | m20-integ-011 | 2026-12-03 21:11 | SYS_ISTTY 底层 isatty（方案 B；SEE/SBI 0.8.3） |
 | m20-testcases-051 | 2026-12-03 20:42 | 寄存器复制 32 元素边界（rd2rd/rb2rb/rf2rf） |
-| m20-spec-014 | 2026-12-03 20:05 | SYS_ISTTY 口径判定（缺口；用户选 B） |
+| m20-spec-014 | 2026-12-03 19:58 | SYS_ISTTY 口径判定（缺口；用户选 B） |
 | m20-infra-024 | 2026-12-03 19:53 | SysV IPC ABI（musl/QEMU/gem5-SE；ipc64_perm 48B） |
-| m20-testcases-049 | 2026-12-03 19:46 | 注入独立 phase 目录（ISS-m20-161） |
-| m20-spec-013 | 2026-12-03 18:45 | ABI 0.9.5：stat64/类型口径/__int128（ADR-0067 Accepted） |
-| m20-gem5-016 | 2026-12-03 18:09 | semihosting 服务指针按 PA（ISS-120） |
-| m20-linux-009 | 2026-12-03 17:52 | umon enter 前重建 cfx（ISS-086；110 用户返回实例消解） |
-| m20-linux-010 | 2026-12-03 17:06 | defconfig 补 SYSVIPC/NET（ISS-100） |
-| m20-testcases-048 | 2026-12-03 17:04 | libc smoke 代表集断言 + 关 ISS-034 |
-| m20-infra-023 | 2026-12-03 14:46 | musl crt1 新鲜度根因修复（ISS-511 关闭） |
-| m20-infra-022 | 2026-12-03 13:34 | 阶段 B：docs/components/tools/linux 去数字引用（487 文件） |
+| m20-testcases-049 | 2026-12-03 19:45 | 注入独立 phase 目录（ISS-m20-161） |
+| m20-spec-013 | 2026-12-03 18:27 | ABI 0.9.5：stat64/类型口径/__int128（ADR-0067 Accepted） |
+| m20-gem5-016 | 2026-12-03 18:07 | semihosting 服务指针按 PA（ISS-120） |
+| m20-linux-009 | 2026-12-03 17:53 | umon enter 前重建 cfx（ISS-086；110 用户返回实例消解） |
+| m20-linux-010 | 2026-12-03 17:05 | defconfig 补 SYSVIPC/NET（ISS-100） |
+| m20-testcases-048 | 2026-12-03 17:03 | libc smoke 代表集断言 + 关 ISS-034 |
+| m20-infra-023 | 2026-12-03 14:43 | musl crt1 新鲜度根因修复（ISS-511 关闭） |
+| m20-infra-022 | 2026-12-03 13:33 | 阶段 B：docs/components/tools/linux 去数字引用（487 文件） |
 | m20-gem5-012 | 2026-12-03 12:58 | 71 例三态 + nbench/XSBench 220×；raise-race livelock；lua/mafft aborted |
-| m20-linux-011 | 2026-12-03 12:33 | idle 轮询 pending timer + ash SIGCHLD（111/512 收口） |
-| m20-testcases-047 | 2026-12-03 11:24 | 测试程序注释审查（4 批，559+96 文件） |
+| m20-linux-011 | 2026-12-03 12:28 | idle 轮询 pending timer + ash SIGCHLD（111/512 收口） |
+| m20-testcases-047 | 2026-12-03 11:23 | 测试程序注释审查（4 批，559+96 文件） |
 | m20-testcases-027 | 2026-12-03 09:29 | ADR-0065 arch/inst 迁移；045/043/044/481/482 收口 |
-| m20-linux-015 | 2026-12-03 08:57 | Vast 用户栈 64 KiB MemRAS + ra0 + ASLR |
-| m20-testcases-046 | 2026-12-03 07:52 | K0–K6 裁剪与 kselftest 复用（3 known-red 转 linux-011） |
-| m20-chipyard-012 | 2026-12-03 06:11 | canonical build-bootrom strip/window（ISS-480） |
+| m20-linux-015 | 2026-12-03 08:54 | Vast 用户栈 64 KiB MemRAS + ra0 + ASLR |
+| m20-testcases-046 | 2026-12-03 07:49 | K0–K6 裁剪与 kselftest 复用（3 known-red 转 linux-011） |
+| m20-chipyard-012 | 2026-12-03 06:10 | canonical build-bootrom strip/window（ISS-480） |
 | m20-chipyard-011 | 2026-12-03 05:40 | RTL CFXMEM cause_ip 取指地址（ISS-544） |
 | m20-spec-010 | 2026-12-03 03:59 | 保留口径统一；三引擎 cg8 rc2/cg15 rc3 ⇒ CFXREG |
 | m20-gem5-015 | 2026-12-03 03:58 | timing arch 修探针/BootROM 与 ADR-0065 D1 同步 |
-| m20-gem5-014 | 2026-12-03 01:23 | SE 顶端 64K MemRAS + ASLR（sp_top） |
+| m20-gem5-014 | 2026-12-03 01:25 | SE 顶端 64K MemRAS + ASLR（sp_top） |
 | m20-spec-012 | 2026-12-03 00:57 | ABI 0.9.4：Vast 初始 SP/MemRAS/ra0（§3.5/§2.4） |
 | m20-qemu-008 | 2026-12-03 00:08 | linux-user 顶端 64K MemRAS + ASLR（sp_top） |
 | m20-chipyard-008 | 2026-12-02 22:55 | Vast power 超时与 verilator 孤儿（窗口/rc3/组杀） |
