@@ -1849,3 +1849,19 @@
   closed_in: null
   resolved_by: null
   title: 【P3】`idl/tools/idl_check_trace.py` 在 master 上 FAIL：`idl_exec_trace.py:59` 仍引用已被删除的 `idl_exec.CG4_PREV_IP`（`m20-spec-010` 0dbb8757d 改 cg4 布局时未跟改）⇒ `AttributeError`。发现于 `m19-idl-002` 复验（与该任务无关，master 基线即红）。处置：把 `idl_exec_trace.py` 的 cg4 取用改为新布局（或经 `idl_exec` 现有访问器），并跑 `idl_check_trace.py` 复验。
+
+- id: ISS-m20-540
+  scope:
+  - chipyard
+  - spec
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P2】Vast RTL 的 `cfx0 cg6` 块 0 读回非零（`desc=3`、`start=0x3ff_0000_0000`、
+    `size=0x1_0000`、`attr=7`），而 `spec/DADAO-12 §2.1/§3.7`、`contract-see`、
+    `spec/Kaiwu §3` 规定 `addr[47:42]=0` 属内存窗口、cfx0 无 42 位内部空间、16 块全 0。
+    根因是 `discussing.md` N28「cfx0 SRAM 地址归属」A/B/C 未裁：实现按 A（cfx0 SRAM 在
+    `0x3ff_0000_0000`），spec 未同步。来源：m20-testcases-050（179 条记录中 29–32 失败）。
+    处置：用户裁定 N28 后，按 A 改 spec/契约或按 B/C 改 RTL/基址；不得照引擎改期望。
