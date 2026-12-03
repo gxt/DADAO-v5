@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b6.hh b/src/arch/dadao/exec/b6.hh
 new file mode 100644
-index 0000000..1b47ed9
+index 0000000..e06f54e
 --- /dev/null
 +++ b/src/arch/dadao/exec/b6.hh
 @@ -0,0 +1,149 @@
@@ -130,7 +130,7 @@ index 0000000..1b47ed9
 +        return writeMem(addr, in, bytes);
 +    }
 +
-+    // swym delay hint: N = immu18[11:0] (total 1 + N cycles); architecturally
++    // swym delay hint: N = immu18[11:0] (total 2 + N cycles); architecturally
 +    // a no-op.  The SBZ high bits were already rejected as ILLI by executeB6.
 +    virtual void
 +    swymHint(uint32_t N)

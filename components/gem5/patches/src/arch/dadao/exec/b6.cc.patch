@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b6.cc b/src/arch/dadao/exec/b6.cc
 new file mode 100644
-index 0000000..ecb32ff
+index 0000000..721a7f7
 --- /dev/null
 +++ b/src/arch/dadao/exec/b6.cc
 @@ -0,0 +1,428 @@
@@ -357,7 +357,7 @@ index 0000000..ecb32ff
 +    switch (spec->op) {
 +      case B6Op::Swym: {
 +        // No architectural side effect.  N = immu18[11:0] is the delay
-+        // parameter (total 1 + N cycles, ISA-timing side); immu18[17:12] is
++        // parameter (total 2 + N cycles, ISA-timing side); immu18[17:12] is
 +        // SBZ and a non-zero value is a static ILLI before any side effect
 +        // (encode_sbz, spec/SimRISC-12 §2, m19-spec-001).
 +        const uint64_t immu18 = field(inst, spec->immField);

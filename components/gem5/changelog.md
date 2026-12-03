@@ -384,3 +384,8 @@
   - 摘要：**`swym` 域外引用同步 2+N（`isa.cc` 注释 + 三个工具）**。`src/arch/dadao/isa.cc` 的 swym 分支注释改为 `total = 2 + N`（`1 + N` 是 SimRISC-12 §2 的 M19 前口径，M19 解码加一拍，契约 `swym = 2 + N`；行为仍由 `wuming::swymCycles` 提供）；`tools/gem5/{check_swym.py,swym_policy_test.cc,check_swym_atomic.py}` 的期望同步为 `2 + N`（`extraFromTotal` = `1 + N`；策略探针加 N=3 样本；原子探针窗口下界 `t0 + 2 + N` = 4097）。补丁 1 份改（`isa.cc`），`make_patch.py` 重导出（1 written / 108 unchanged），`series` 109 不变。
   - 摘要：**验证**：策略探针 `N=0/1/3/2047/4095 ⇒ total=2/3/5/2049/4097`、`extra=1+N`；`check_swym_atomic` rc=0（共享 `gem5.opt` 冒烟）；`check-wuming-cycles`、私有树 `check-patch-tree`（gem5 段 0 problem）、`check-component-changelog`、`check-knowledge-refs` rc=0。注入 `1 + N` ⇒ 探针红，`cp`+md5 还原回绿。
   - 执行者：engineer
+
+- **2026-12-03 m19-gem5-007**
+  - 摘要：**`swym` 2+N 收口（`compare_chipyard` 代码 + b6 注释 + README）**。`tools/gem5/compare_chipyard.py::model_total_cycles` 的 swym 分支由 `return 1 + …` 改为 `2 + …`（`swymCycles` 口径；不改则「chipyard 实测 vs 模型」对 swym 例恒差 1 拍）；`src/arch/dadao/exec/b6.{hh,cc}` 的 swym 延迟注释 `total 1 + N cycles` 改为 `2 + N`；`components/gem5/README.md` 三处 `1 + N` 按 total 口径改 `2 + N`（B6 总时延、策略名、「期间不取中断」窗口）。补丁 2 份改（`b6.cc`/`b6.hh`），`make_patch.py` 重导出（2 written / 107 unchanged），`series` 109 不变；RTL/spec/契约未动。
+  - 摘要：**验证**：`model_total_cycles` 对 swym 例 N=0/1/3 ⇒ 2/3/5；注入回 `1 +` ⇒ 探针红，`cp`+md5 还原回绿；`check-wuming-cycles`、私有树 `check-patch-tree`（gem5 段 0 problem）、`check-component-changelog`、`check-index-blobs`、`check-knowledge-refs` rc=0。
+  - 执行者：engineer

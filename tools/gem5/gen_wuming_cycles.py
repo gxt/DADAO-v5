@@ -1267,7 +1267,7 @@ def emit_cc(table, order, block) -> str:
         dynamic = entry["dynamic"] or ""
         pol = policy_fields(entry, block)
         if entry["id"] == "swym_oiii_imm":
-            # The row cannot carry a fixed figure: the contract's 1 + N is a
+            # The row cannot carry a fixed figure: the contract's 2 + N is a
             # function of the immediate, and |swymCycles| owns it.  Annotate
             # the row so a reader of the table does not take `cycles = -1` (or
             # the class mask) for the latency.
