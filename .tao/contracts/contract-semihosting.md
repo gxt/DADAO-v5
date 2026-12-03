@@ -14,10 +14,12 @@
 
 ## §1 入口判定
 
-- `trap cfxHA, immu18` 中 **`immu18[17:8] == 0x3FF`**（即 `0x3FF00–0x3FFFF`）⇒ 该 `trap` 为 **semihosting 调用**（**与 `cfxha` 无关**）。[ADR-0038 D1][Machine-01 §5.1]
-- **调用形如 `trap <any cfxha>, 0x3FF00`**：`immu18[17:8] == 0x3FF` 是 **semihosting 的固定标记**，`immu18[7:0]` **不**携带服务号；**服务号由 `rd16` 给出**、参数块指针在 `rb16`、返回值在 `rd8`（见 `§2`）；semihosting 用哪个 `cfxha` **不指定**（**任意 `cfxha` 等效**），判定**只依赖 `immu18[17:8]`**，**与 `cfxha` 取值无关**。（用户 2026-10-11 裁定「**写成任意 cfxha**」）[ADR-0038 D1][Machine-01 §5.1]
+- **判定**：`trap cfxHA, immu18` 同时满足 **`cfxHA == 3`（`cfx_hmon`）** 与 **`immu18[17:8] == 0x3FF`**（即 `0x3FF00–0x3FFFF`）⇒ 该 `trap` 为 **semihosting 调用**；任一不满足即非 semihosting，按一般 trap 规则处理（Tiny 上 `cfxha != 3` 且未实现 ⇒ `ILLI`，Vast 上已实现 cfx ⇒ 进入该 cfx 向量）。[Machine-01 §5.1]
+- **统一写法 `trap cfx_hmon, 0x3FF00`**：`immu18[17:8] == 0x3FF` 是 **semihosting 的固定标记**，`immu18[7:0]` **不**携带服务号；**服务号由 `rd16` 给出**、参数块指针在 `rb16`、返回值在 `rd8`（见 `§2`）。（用户 2026-12-04 裁定收紧为 `cfx_hmon`）[Machine-01 §5.1]
+- **历史对照（已废止）**：旧口径「`immu18[17:8] == 0x3FF` 即 semihosting、**与 `cfxha` 无关**、任意 `cfxha` 等效」（用户 2026-10-11 裁定）不再生效；本合约不再把 `ADR-0038 D1` 的「与 `cfxha` 无关」作为现行依据。[Machine-01 §5.1]
+- **交付机制两形态（同一 ABI）**：**仿真**实现层译码短路、宿主应答者（DPI/共享层）直接应答、`IP += 4`（`§4`）；**FPGA** 正常执行 `trap` 进入 hmon 向量（`CFXTRAP`），`cfx_hmon` 判 `immu18[17:8] == 0x3FF`：是则按「hmon 转发四步」经 `tohost`/`fromhost` 与宿主通信，否则按正常 trap 流程处理。`cfx_hmon` 转发职责：从 `excp_cause_info` 取 `immu18`、服务号取 `rd16`、参数指针取 `rb16`、结果写 `rd8`、`escape cfx_hmon` 返回 `trap + 4`。[Machine-01 §5.1][Machine-01 §6.4]
 - 该 tag 判定**无上游 spec 依据、属架构自定义**：`DADAO-22` 只定义 `cfxha`=服务提供者、`immu18`=功能编号，`SimRISC-11 §陷入指令` 只定义 `immu18`=功能编号，二者均无 semihosting 语义。[ADR-0020 D1][DADAO-22 §1. 调用约定][SimRISC-11 §陷入指令]
-- **两条路**：`immu18[17:8] == 0x3FF`（`0x3FF00–0x3FFFF`）走 semihosting 短路；`immu18 < 0x3FF00` 走一般 trap 进入 cfx 向量。不得把 semihosting 混入向量路径。[ADR-0020 D10][Machine-01 §4]
+- **两条路**：semihosting（`cfxha == 3` 且 `immu18[17:8] == 0x3FF`）走本节；其余 `trap` 走一般 trap 进入 cfx 向量（Tiny 上为未实现 cfx ⇒ `ILLI`）。不得把非 semihosting 的 `trap` 短路。[Machine-01 §4]
 
 ## §2 调用约定
 
@@ -70,8 +72,10 @@
 
 ## §4 返回机制
 
-- semihosting **无 `escape` 指令**：服务完成后由实现层直接**前移 IP**（`IP += 4`）并写回返回寄存器 `rd8`；guest 侧不需 `escape`。[ADR-0020 D4][Machine-01 §5.4]
-- 该机制与一般 trap 的 `escape cfxha` 返回不同（后者先把 `cg5 rc3` 写为 `excp_cause_ip + 4`；semihosting 不进入向量）。[ADR-0020 D4][DADAO-22 §1. 调用约定]
+- **guest 侧返回统一为跳过 `trap` 到 `trap + 4`**，两交付形态实现不同：
+- **仿真形态**：semihosting **无 `escape` 指令**——服务完成后由实现层直接**前移 IP**（`IP += 4`）并写回返回寄存器 `rd8`；guest 侧不需 `escape`。[ADR-0020 D4][Machine-01 §5.4]
+- **FPGA 形态**：由 `cfx_hmon` 转发（`§1`），`escape cfx_hmon` 前把 `cfx_hmon_excp_escape_ip` 写为 `cfx_hmon_excp_cause_ip + 4`，返回效果同为 `trap + 4`；guest 侧仍不需 `escape`。[Machine-01 §5.4]
+- 与一般 trap 的 `escape cfxha` 返回不同（后者先把 `cg5 rc3` 写为 `excp_cause_ip + 4`；仿真形态不进入向量）。[DADAO-22 §1. 调用约定]
 
 ## §5 停机（`SYS_EXIT` 取代 exit port）
 
@@ -89,10 +93,10 @@
 
 | 本合约 § | 内容 | 来源 |
 |----------|------|------|
-| §1 | 入口 tag 判定（任意 `cfxha`）/ 架构自定义说明 / 两条路 | `ADR-0020 D1`/`D10`；`Machine-01 §5.1`/`§4`；`DADAO-22 §1. 调用约定`；`SimRISC-11 §陷入指令` |
+| §1 | 入口 tag 判定（`cfx_hmon` + `immu18` 窗口）/ 交付机制两形态 / 架构自定义说明 / 两条路 | `Machine-01 §5.1`/`§4`/`§6.4`；`DADAO-22 §1. 调用约定`；`SimRISC-11 §陷入指令`；用户裁定 2026-12-04 |
 | §2 | 传参/返回寄存器（rd16/rb16/rd8）、64 位大端、**指针 = PA（不经页表）** | `ADR-0020 D2`/`D6`/`D14`；`Machine-01 §5.2`；`DADAO-21 §参数寄存器：Parameter registers`；`DADAO-22 §1. 调用约定`；用户裁定 2026-11-15 |
 | §3 | 完整 25 服务表（号值 = Arm 号值） | `ADR-0020 D3`；`Machine-01 §5.3`；Arm Semihosting（Release 2.0） |
-| §4 | 无 `escape`、IP 步进返回 | `ADR-0020 D4`；`Machine-01 §5.4` |
+| §4 | 两形态返回（仿真无 `escape`、IP 步进；FPGA 经 hmon `escape` 回 `trap + 4`） | `ADR-0020 D4`；`Machine-01 §5.4` |
 | §5 | `SYS_EXIT` 取代 exit port | `ADR-0020 D8`；`ADR-0004 R2`；`Machine-01 §5.5` |
 | §6 | `SYS_SYSTEM` 已知风险 | `ADR-0020 D3`/`D7`；`Machine-01 §5.6` |
 
@@ -100,6 +104,7 @@
 
 ## 附录 B：变更记录（v5 扩展）
 
+- **2026-12-04**：semihosting 入口判定收紧为 **`cfxha == 3`（`cfx_hmon`）且 `immu18[17:8] == 0x3FF`**（用户 2026-12-04 裁定），旧「与 `cfxha` 无关」仅留历史对照；`§1` 增交付机制两形态（仿真译码短路 / FPGA 经 hmon 转发，含 hmon 转发四步），`§4` 补两形态返回；正文同步 `Kaiwu §4.1`/`§4.3`/`§5`/`§5.4`/`§6.4`。版本不变（用户未认可升号）。
 - **2026-12-04**：随 SEE/SBI 互锁组升至 0.8.4；`§3` 补 `SYS_CLOSE(1/2)` 未打开标准句柄 no-op（返回 `0`、句柄仍可写）与 `SYS_ELAPSED`/`SYS_TICKFREQ` 逐引擎时基口径（QEMU 宿主时钟 / gem5+chipyard 仿真 tick、不逐秒比对），正文同步 `Kaiwu §5.3`。
 - **2026-12-03**：随 SEE/SBI 互锁组升至 0.8.3；`§3` 补 `SYS_ISTTY` 标准句柄 `0`/`1`/`2` 与已打开文件的真实 isatty 语义（普通文件恒 `0`），正文同步 `Kaiwu §5.3`。
 - **2026-12-02**：随 SEE/SBI 版本升至 0.8.2（`ADR-0065` 现场寄存器重排）；semihosting 服务表与调用约定不变。
