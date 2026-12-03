@@ -201,3 +201,28 @@ board.
 - This directory must not acquire a version number or a board pin that is not
   in the reference XDC / board manual.  Unknown pins (for example LEDs) are
   left unconnected.
+
+## 烧录机约定（用户 2026-12-03）
+
+烧录机只做「下载 bitstream + 跑板上验证」，**磁盘有限**：
+
+1. **只传最小载荷**：`<name>.bit`、`program.tcl`、`uart_bringup.sh`、一个说明本次判据的 `README`。
+   不传仓库、源码树、`.dcp`、综合/实现报告、日志。
+2. **目录**：烧录机家目录固定 `~/fpga/`；每次烧录前新建子目录
+   **`<任务名>-<第几次尝试>-<日期>`**（例 `m19-fpga-004-1-2026-12-03`），把本次载荷拷进去，从该目录执行。
+3. 换 bitstream 必须新建 attempt 子目录，**不得覆盖**上一次；`bit` 与脚本的 md5 写进该子目录的 `README`。
+4. 烧录/复位/上下电须用户在場；`hw_server` 地址按烧录机实际填写，不入库。
+
+### 组装载荷（主控机侧）
+
+```bash
+TASK=m19-fpga-004; ATTEMPT=1; DATE=$(date +%F)
+STAGE=/tmp/opencode/$TASK/burn-$ATTEMPT        # 唯一允许的临时目录
+mkdir -p "$STAGE"
+cp <证据目录>/collected/50/out/top_genesys2_50mhz.bit "$STAGE"/
+cp fpga/genesys2/program.tcl fpga/genesys2/uart_bringup.sh "$STAGE"/
+( cd "$STAGE" && md5sum * > README.md5 && printf 'task=%s attempt=%s date=%s\n' \
+    "$TASK" "$ATTEMPT" "$DATE" > README )
+# 传输（示例；目标 = 烧录机）：
+# ssh <burner> "mkdir -p ~/fpga/$TASK-$ATTEMPT-$DATE" && scp "$STAGE"/* <burner>:~/fpga/$TASK-$ATTEMPT-$DATE/
+```
