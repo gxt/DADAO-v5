@@ -21,6 +21,10 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-gem5-016 | 1–2 h | semihosting 服务指针按 PA（ISS-120） |
+| m20-gem5-017 | 2–4 h | gem5 FS boot info 交接（ISS-121） |
+| m20-gem5-018 | 2–4 h | gem5 semihosting SYS_WRITE handle 1（ISS-190） |
+| m20-testcases-048 | ≤1 h | libc smoke 代表集核实 + 关 ISS-034 |
 | m20-linux-009 | 1–2 天 | mode-switch 首因（ISS-086）；M20 内修（等 010 释放 linux 写者） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）

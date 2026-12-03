@@ -1294,9 +1294,9 @@
   - infra
   - chipyard
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-016
   title: '【P2】`sync_node_artifacts.sh` 未同步 chipyard harness 运行库（`libriscv.so`/`libdramsim.so`/`libatomic.so.1`）与 Vast 二进制，且 harness `RPATH` 烧死主控机仓库绝对路径（`readelf -d` 实证，指向主控机 conda 库目录）⇒ 新节点无该路径时 `ldd` 报 `libriscv.so => not found`/`libdramsim.so => not found`，直接跑 harness rc=127。m20-infra-013 现状是把三库塞 `<chipyard>/.conda-env/{riscv-tools/lib,lib}` 并靠 `chipyard_engine.default_env` 的 `LD_LIBRARY_PATH` 绕过（属**绕过非修复**）；同步清单对三库 grep 0 命中、也不同步 Vast（`FILES` 仅 Tiny/qemu/gem5），新节点会再踩。建议落点：同步清单补三库 + Vast，或重链 harness `RPATH` 为 `$ORIGIN` 相对路径。'
 - id: ISS-m20-086
   scope:
@@ -1328,9 +1328,9 @@
   - infra
   - gem5
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-integ-009
   title: 【P2】节点 gem5 源树缺 `fs.py --cpu-type` 补丁 ⇒ L3 gem5 格 rc=2（server207 实测，inst/arch gem5 FS cell 均红）。须 `sync_node_repo --reset-components` + `replay_source gem5`（并随 `sync_node_artifacts.sh` 补 chipyard 运行库/Vast，见 ISS-m20-140）后才能跑真 8 台 L3 的 gem5 格。
 - id: ISS-m20-100
   scope:
