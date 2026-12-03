@@ -25,7 +25,8 @@
 2. 其它抽样例（含一条普通例与一条 swym 例）不回归。
 3. **可达 FAIL**：把进入方式改回 `call` ⇒ 这两例超时（贴现场），还原回绿。
 4. 门控：`check-tests-index`、`check-case-ledger`、`check-inst-macro-scope`、`check-knowledge-refs` rc=0。
-5. 关闭 `ISS-549`；不改 RTL/spec/契约；不升版本号；不提交 git；完成区 ≤30 行。
+5. **签名数据联动**：本任务改 `tests/shared/asm/signature.inc`（tohost 入口），改完必须跑一次 `make inst-signature-data` 并 `check_inst_sig.py --data-only` rc=0；**注意 `tests/inst` 正被 M20 任务（`m20-testcases-050/051`）改动**——合入前 rebase，若数据再过期由 `m19-testcases-012` 统一收口。
+6. 关闭 `ISS-549`；不改 RTL/spec/契约；不升版本号；不提交 git；完成区 ≤30 行。
 
 ## 约束
 
