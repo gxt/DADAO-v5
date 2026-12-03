@@ -6,7 +6,7 @@
 **可并行分片**：否（共享 chipyard 源树/共享 sim 单写者；重建 → 校验 → 节点同步须一个写者串行）
 **预估**：2–4 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地（主控机**共享** chipyard 源树 `.work/source/chipyard/` + 共享 sim `sims/verilator/`；`RISCV`/`firtool`/`openjdk-20` 环境见 `.tao/knowledge/nodes.md` §11）
 
 ## 背景（ISS-m20-200 / ISS-429）
@@ -98,10 +98,40 @@ python3 tools/testcases/lib/bootrom_guard.py --sim .work/source/chipyard/sims/ve
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：证据 `run.sh` 9/9 PASS、rc=0：hex-sync Tiny/Vast；guard Tiny/Vast rc=0 且窗口内 md5==canonical；`check-patch-tree` rc=0；注入自检（两套各改窗口内 1 字 ⇒ guard rc=2，`cp`+md5 还原 ⇒ rc=0）；Vast 冒烟 `arch-ptw-015` PASS、`arch-umon-001` rc=0（guard OK；该 case `kind=asm`、chipyard 未接线 ⇒ 记 GAP，非 39 B 红）。ics160 同步 rc=0，节点两 sim guard 均 rc=0。
+**修改文件**：`components/chipyard/patches/generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.vast.hex.patch`、同目录 `bootrom.tiny.hex.patch`、`.tao/knowledge/issues-m20.yaml`（ISS-m20-200 → closed）、`manifests/issues-counts.lock.toml`（`--update`）、本任务书；运行期证据目录内 `run.sh`（不入库）。
+**验收结果**：重建 Tiny `make verilog` 78 s / `make` 20 s，Vast 39 s / 227 s，两套 rc=0、`%Error`=0。`make build-bootrom` rc=0（self-test PASS），canonical hex Vast `8663921a…` / Tiny `a56b7b90…` 与共享树资源逐字节一致。guard Vast：窗口 [0,0xE048)=57416 B 两侧 md5 `5acbbc6434377479a371db0233e65bd4`、`diff_in_window=0`（窗口外 7105 B 稀疏填充不读）；Tiny：8192 B 两侧 `1802010e…`、0 差。`check-patch-tree` 35 patch(es) rc=0；`--source-state chipyard` OK（HEAD=5382fe7、count=1、clean）。节点 ics160：`sync_node_artifacts.sh` PASS（sim+gen-collateral+固件 md5 逐件 OK、runtime libs OK）。
+**新发现/坑**：canonical Vast 固件已被 `m20-chipyard-018` 于 12-04 03:24 随 RTL 批重出，本件 `make build-bootrom` 复现同值：窗口 md5 由任务书所记 `fd44fbfd…` 变为 `5acbbc64…`、canonical hex 由 `3ddbb052…` 变为 `8663921a…`；判据仍以 guard（==canonical）为准，未改窗口/口径。重建须在 `sims/verilator/` 下 `make verilog`（chipyard 根无 Makefile），`rm -rf` 目标是 `sims/verilator/generated-src/<cfg>` + 根 `.classpath_cache/chipyard.jar`（删一次 jar 即覆盖两套 hex）。Tiny 重建是为与 018 RTL 批一致，非 152 B 数据差（实测旧 tiny hex 数据与当前逐字节相同，仅 1 行 `#` 注释之差）；两套都必须重建，不能只重建 Vast。
+**遗留问题**：无。`arch-umon-*` 在 chipyard 为 `kind=asm` 未接线（既有 GAP，非本件范围）；`ISS-m20-200` 已按 `resolved_by: m20-chipyard-015` 关闭。
+**复核**：第 1 轮 Accepted（2026-12-04；9/9、独立注入改 SparseTLROM 1 字 ⇒ rc=1/还原绿、节点 6 件 md5 一致 + guard rc=0）
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+- 逐行审查 `run.sh`：`local ... out="$EVID/logs/guard-$cfg.json"` 在同一条 `local` 里引用尚未赋值的 `cfg`，`set -u` 下首跑即 `unbound variable`（实测 rc=1）⇒ 拆成两条 `local` 后复跑 9/9 PASS、rc=0。
+- 可达 FAIL 核对：hex-sync（md5 不等即红）、guard（rc≠0 或两侧 md5 不等即红）、patch-tree（rc≠0 或 chipyard 段缺失即红）、注入（要求「md5 变化 + 注入 rc≠0 + 还原 md5 相等 + 还原 rc=0」四项同时成立）、smoke（rc≠0 或日志含 `PlatformError`/`与固件不同 [1-9]` 即红），无恒真分支。
+- 注入段日志落独立 `inj/` 目录，不复用默认 `logs/` 目录（ISS-m20-161）；还原用 `cp` 备份 + md5 对账，无 `git checkout/restore/stash`。
+- 共享树只改 bootrom hex 资源并 `commit --amend` 保持 E1（clean + base+1）；`--source-state chipyard` OK、`check-patch-tree` rc=0。未改 RTL/spec/契约/版本号。
+- 判决：通过；全部 finding 已修，状态置 `待验收`。
+
+### 第 1 轮 reviewer 验收（2026-12-04）
+
+**重跑记录（reviewer 亲自执行，输出/退出码为实测）**
+- 运行期证据目录内 `run.sh`（任务 worktree）→ **rc=0，9/9 PASS**：hex-sync tiny `a56b7b90…` / vast `8663921a…`；guard tiny rc=0 win=8192 md5 `1802010e…`、vast rc=0 win=57416 md5 `5acbbc64…`；check-patch-tree rc=0；inject tiny/vast 注入 rc=2→还原 rc=0；smoke `arch-ptw-015`/`arch-umon-001` rc=0（umon 日志确为 `kind=asm` GAP + guard OK）。
+- 同一脚本在主工作树 cwd 下执行 → **rc=2** `refusing to run in the main worktree`。
+- **独立注入**（reviewer 自做）：改共享树 Vast `gen-collateral` 窗口内 1 字（md5 `b99c0595…`→`5d6ee825…`）后重跑同一 `run.sh` → **EXIT=1**：`FAIL guard-vast rc=2 md5e=b72780cc… ≠ 5acbbc64…`、`FAIL inject-vast 还原 rc=2`、两条 smoke FAIL；`cp`+md5 还原（`b99c0595…` 相等）→ 重跑 **rc=0 回绿**。全程无 checkout/restore/stash、无 pkill。
+- `check_patch_tree.py` → rc=0，`chipyard: 35 patch(es)`、`480 patches OK`、无 problem 行；`--source-state chipyard` → `OK HEAD=5382fe7 count=1 clean=True`（注入还原后复跑仍 OK）。
+- `make build-bootrom`（reviewer 现跑）→ **rc=0**、`self-test: PASS`；canonical hex `8663921a…`/`a56b7b90…` 与共享树资源 md5 逐字节相等，且与注入前备份逐件相同（可复现）。
+- `check_issues.py` → **rc=0**（15 open/178 closed，计数锁校验过）；`ISS-m20-200` status=closed、closed_in=M20、resolved_by=m20-chipyard-015 ✓。
+- 重建证据核：四份 verilog/make 日志 `%Error` 计数均 **0**，summary rc=0（Tiny 78 s/20 s、Vast 39 s/227 s）；两 sim mtime 06:19:50/06:24:16；Vast 由冒烟真实执行，Tiny sim 现跑启动正常（无参 rc=255 仅打印 usage，无崩溃）。
+- 节点 ics160（reviewer ssh 现跑）：sim×2、TLROM/SparseTLROM.sv、固件×2 共 6 件 md5 与主控机逐一相同；节点两 guard **rc=0**（Tiny `1802010e…`、Vast `5acbbc64…`），与同步日志 `sync_node_artifacts: PASS` 一致。
+
+**约束核验**：变更集 = 上述 5 文件，与完成区「修改文件」逐条对账一致；无 spec/契约/RTL/版本号改动；两枚 `.hex.patch` 为数据面重导出（vast 改动 = 39 B `.comment` LLVM 路径串，tiny 改动 = 1 行 `#` 注释）；任务书/审阅记录无运行期路径（共享源树为豁免形）；未提交 git；注入日志落独立 `inj/`（ISS-m20-161）。
+
+**根因核验（第 3 项）**：把 HEAD 旧 patch 内嵌 hex 解码——旧 Vast 窗口 md5 = `70aa1568…`（正是任务书所记内嵌值），与新 hex 窗口 `5acbbc64…` 恰差 **39 B**（0x589c–0x58c3，`.comment` 路径串）；guard 脚本不在变更集、窗口仍 57416 ⇒ canonical `fd44fbfd…`→`5acbbc64…`、hex `3ddbb052…`→`8663921a…` 确为 018 重出固件（LLVM `.comment`）所致，**非放宽口径**。
+
+**finding（文档级，不阻断）**：完成区「Tiny 也曾 152 B 红（固件同样重出）」证据不足——HEAD 旧 tiny hex 与当前资源**数据行逐字节相同**（仅 1 行 `#` 注释之差，数据 md5 `a22d7fbd` 相同），任务书背景亦记「shared Tiny 当前绿」；该句归因请 architect 收尾时修订（重建两套的结论本身仍正确）。
+
+**判决：Accepted**（验收 1–8 全部在 reviewer 独立重跑下通过；上述文档级 finding 不开新一轮）。
+

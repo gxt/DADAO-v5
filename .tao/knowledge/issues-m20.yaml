@@ -1427,9 +1427,9 @@
   - chipyard
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-015（2026-12-04：canonical hex 回灌共享树资源 + `make_patch` 重导出 `bootrom.{vast,tiny}.hex.patch`，共享 Tiny/Vast sim 重建后 `bootrom_guard.verify()` 两者 rc=0、窗口内 md5 == canonical（Vast `5acbbc64…`、Tiny `1802010e…`）；ics160 同步后 guard 同样绿）
   title: 【P2】chipyard Vast 仿真器内嵌 ROM 与 canonical bootrom_vast.bin 在有效窗口 [0,0xE048) 内差 80 B（hmon/smon ELF 元数据；两 ELF 的 PT_LOAD 段逐字节相同 ⇒ 行为等价、字节不等）；窗口外 7105 B 是 firtool 稀疏填充、硬件不读、重建不消失。处置：窗口内漂移才需回灌 hex 到 components/chipyard/patches/** 并重建两个 sim；窗口外不处理（m20-infra-016 的 TLROM 守卫已按 ROM 有效窗口比较，窗口外只打统计）。
     【2026-12-04 复核（m20-testcases-054）：shared Vast sim 内嵌 ROM 窗口内实测差 **39 B**，
     差异集中在 smon 的 LLVM `.comment` 路径串（``70aa1568…`` vs canonical ``fd44fbfd…``），
