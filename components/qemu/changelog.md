@@ -499,6 +499,10 @@
   - 摘要：**`swym` 的 SBZ/ILLI 功能语义（`spec/SimRISC-12 §2`、`contract-isa §13.1`、`encode_sbz`）**。`target/dadao/insn_trans/trans_ctrl.c.inc`：`trans_swym_oiii_imm` 由无条件 NOP 改为先判 `hb = immu18[17:12]`，非 0 ⇒ 译码期 `gen_exception_illegal`（静态 ILLI、无副作用，与 `fence`/`ret` 的静态判据同形）；合法 `swym N` 仍为 NOP（QEMU 不建模 1+N 时延）。`insn.decode`/`insn.decode.patch` 不变：SBZ 不是译码位模式，改由 `trans` 报 ILLI（若在 decodetree 里写死零位会落成 UNDI，与 spec 的 ILLI 不符）。补丁 1 份改（`target/dadao/insn_trans/trans_ctrl.c.inc`），`series` 69 不变。
   - 执行者：engineer
 
+- **2026-12-03 `m19-qemu-003`**
+  - 摘要：**Tiny 装载路径写放核握手字（`m19-fpga-005` 的 `VERSION`/`MAILBOX` 轮询，`spec/Kaiwu §6.2.1`）**。`hw/dadao/dadao-machine.c`：新增 `dadao_tiny_release_handshake(prof)`，在两个 Tiny 装载成功分支（`bootrom-image` 与 `-bios` 固件）返回前调用；payload 已装载完，先大端写 `SRAM+0x0000 = 1`，再按 spec 写序提交 `MAILBOX`（低半 `0x0000ADAD` @ `+0x104`、高半 `0xDADA0000` @ `+0x100`），写失败 `MEMTX_*` 即 `error_report` + exit。Vast/K0 路径不变。`target/dadao/cpu.h`：`DADAO_TINY_MAILBOX_OFF` 由旧 `0x0020` 订正为 `0x0100`，新增 `DADAO_TINY_MAILBOX_MAGIC`。补丁 2 份改（`hw/dadao/dadao-machine.c`、`target/dadao/cpu.h`），`series` 70 不变。
+  - 执行者：engineer
+
 ## M20
 
 - **2026-11-29 `m20-qemu-001`**

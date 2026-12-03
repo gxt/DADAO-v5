@@ -1,9 +1,9 @@
 diff --git a/target/dadao/cpu.h b/target/dadao/cpu.h
 new file mode 100644
-index 0000000..e250744
+index 0000000..75fd2cb
 --- /dev/null
 +++ b/target/dadao/cpu.h
-@@ -0,0 +1,968 @@
+@@ -0,0 +1,969 @@
 +/*
 + * DADAO CPU header for QEMU
 + *
@@ -293,7 +293,8 @@ index 0000000..e250744
 + * host loader address through these offsets. */
 +#define DADAO_TINY_HEADER_SIZE      0x2000ULL   /* VERSION .. ENTRY */
 +#define DADAO_TINY_VERSION_OFF      0x0000ULL
-+#define DADAO_TINY_MAILBOX_OFF      0x0020ULL
++#define DADAO_TINY_MAILBOX_OFF      0x0100ULL
++#define DADAO_TINY_MAILBOX_MAGIC    0xDADA00000000ADADULL
 +#define DADAO_TINY_EXIT_BLOCK_OFF   0x0030ULL
 +#define DADAO_TINY_EXIT_BLOCK_SIZE  0x10ULL
 +#define DADAO_TINY_DUMP_OFF         0x0800ULL

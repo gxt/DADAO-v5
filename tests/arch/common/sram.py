@@ -5,7 +5,7 @@
 umon `0x03ff_0000_0000` / smon `0x0bff_0000_0000` / hmon `0x0fff_0000_0000`，
 各 64 KiB；测试入口 = `base + 0x2000`。内部偏移（同节表）：
 
-    0x0000 VERSION / 0x0020 MAILBOX / 0x0030 EXIT_BLOCK
+    0x0000 VERSION / 0x0100 MAILBOX / 0x0030 EXIT_BLOCK
     0x0800 DUMP（2 KiB）
     0x1000 SIGNATURE（2 KiB）
     0x2000 ENTRY / 代码窗口（40 KiB）

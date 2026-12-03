@@ -1,9 +1,9 @@
 diff --git a/hw/dadao/dadao-machine.c b/hw/dadao/dadao-machine.c
 new file mode 100644
-index 0000000..6406b1d
+index 0000000..f716b39
 --- /dev/null
 +++ b/hw/dadao/dadao-machine.c
-@@ -0,0 +1,1533 @@
+@@ -0,0 +1,1580 @@
 +/*
 + * DADAO Kaiwu bare-metal test machines for QEMU
 + *
@@ -900,6 +900,51 @@ index 0000000..6406b1d
 +    dadao_wr_be32(p + 4, (uint32_t)v);
 +}
 +
++/* Host loader -> cfx_power release handshake (spec/Kaiwu §6.2.1, m19-qemu-003).
++ * The payload is already loaded when this runs; write VERSION = 1 first, then
++ * commit MAILBOX (low half 0x0000ADAD at +0x104, high half 0xDADA0000 at
++ * +0x100 -- the spec's payload -> VERSION -> low -> high order).  power polls
++ * the two 8-byte words and only releases the core when both read back whole;
++ * a wrong magic or reversed halves leave it polling forever. */
++static void dadao_tiny_release_handshake(const DadaoProfile *prof)
++{
++    uint64_t sram = prof->ram_base;
++    uint8_t word[8];
++    MemTxResult res;
++
++    dadao_wr_be64(word, 1);
++    res = address_space_write(&address_space_memory,
++                              sram + DADAO_TINY_VERSION_OFF,
++                              MEMTXATTRS_UNSPECIFIED, word, sizeof(word));
++    if (res != MEMTX_OK) {
++        error_report("dadao: Kaiwu-Tiny release handshake VERSION write at "
++                     "SRAM+%#" PRIx64 " failed", DADAO_TINY_VERSION_OFF);
++        exit(1);
++    }
++
++    dadao_wr_be32(word, (uint32_t)DADAO_TINY_MAILBOX_MAGIC);
++    res = address_space_write(&address_space_memory,
++                              sram + DADAO_TINY_MAILBOX_OFF + 4,
++                              MEMTXATTRS_UNSPECIFIED, word, 4);
++    if (res != MEMTX_OK) {
++        error_report("dadao: Kaiwu-Tiny release handshake MAILBOX low half "
++                     "write at SRAM+%#" PRIx64 " failed",
++                     DADAO_TINY_MAILBOX_OFF + 4);
++        exit(1);
++    }
++
++    dadao_wr_be32(word, (uint32_t)(DADAO_TINY_MAILBOX_MAGIC >> 32));
++    res = address_space_write(&address_space_memory,
++                              sram + DADAO_TINY_MAILBOX_OFF,
++                              MEMTXATTRS_UNSPECIFIED, word, 4);
++    if (res != MEMTX_OK) {
++        error_report("dadao: Kaiwu-Tiny release handshake MAILBOX high half "
++                     "write at SRAM+%#" PRIx64 " failed",
++                     DADAO_TINY_MAILBOX_OFF);
++        exit(1);
++    }
++}
++
 +/*
 + * Write the fixed boot info at VA 0x0200_0001_0000 (§6.3.3): 15 fields,
 + * `size = 0x60`, everything after `size` up to the page end stays zero (RAM is
@@ -1385,6 +1430,7 @@ index 0000000..6406b1d
 +            } else {
 +                dadao_load_raw_kernel(kernel, prof);
 +            }
++            dadao_tiny_release_handshake(prof);
 +            return;
 +        }
 +        if (machine->firmware) {
@@ -1401,6 +1447,7 @@ index 0000000..6406b1d
 +            } else {
 +                dadao_load_raw_kernel(kernel, prof);
 +            }
++            dadao_tiny_release_handshake(prof);
 +            return;
 +        }
 +        if (kernel) {
