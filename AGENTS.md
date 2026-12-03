@@ -49,7 +49,7 @@
 
 ## 4. 质量与门控
 
-- **门控三层**：L1 `make check`（静态+冒烟）/ L2 `check-modules`（按模块代表集）/ L3 `check-full`；**任务收尾跑 L2**，**里程碑 / `/complete` 跑 L3**；分层见 `docs/Process-07`。
+- **门控三层**：L1 `make check`（静态+冒烟）/ L2 `check-modules`（按模块代表集）/ L3 `check-full`；**任务收尾（`/complete`）跑 L2**，**里程碑收尾跑 L3**；分层见 `docs/Process-07`。
 - **门控串行**：`Makefile` 的 `GATE_LOCKED_TARGETS` 由 `.dadao/gate.lock` 的 `flock` 串行化；**`check-modules` 会装共享安装根**，并行任务窗口内**禁跑**。
 - **里程碑 TDD**：自 M4 起每里程碑先立测试向量/门控、再实现（`docs/Process-05`）；一能力一向量，规模 ∝ 能力。
 - **单指令用例上限 ≤127**：字段取 8/16/32/64 等特定值 + 3–5 个随机非特殊值（固定种子并注明），先保证边界与异常，不做全量扫描。
