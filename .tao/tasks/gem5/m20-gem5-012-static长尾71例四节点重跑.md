@@ -6,7 +6,7 @@
 **可并行分片**：是（4 台 ics 节点均分，18/18/18/17；raise-race 单独一例）
 **预估**：8–24 h（墙钟由 `JM/lencod` 历史 18132 s 决定约 5–6 h；raise-race 上限 48 h，单列、不阻塞 71 例结论）
 **档位**：中改（复核 ≤40 min；本件不改引擎/用例，只跑与收集）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：四台 ics 节点（ics150/160/170/180）
 
 ## 用户裁定（2026-12-01）
@@ -50,11 +50,11 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：四节点 71 例分片 `missing=[]`、每例都有三态与 `gem5_seconds`：gem5 **67 pass / 4 blocked(8h 预算)**；qemu **70 pass / 1 blocked(mafft)**。48 h 复测：`nbench` pass（gem5 38142.35 s / qemu 173.1 s，**220.3×**）、`XSBench` pass（72564.72 s / 330.72 s，**219.4×**）；`lua`/`mafft` 按用户 2026-12-03 12:47 裁定终止（各约 24.5 h，记 `aborted`）。`raise-race` 单列 **blocked**：5 次迭代探针 c1 卡 3/5、忙等 spins 递增 ⇒ livelock（gem5 SE fork-in-handler 丢信号），非"慢"。
+**修改文件**：无代码/用例改动；仅本任务书与运行期证据（`run.sh`、`collect.py`、`table.md`、四节点 `result.json/md`、`long/`、`raise-probe/`）。
+**验收结果**：最终三态表 **72 行**（71 分片 + raise-race）= **pass 69 / blocked 1 / aborted 2**；71 例 `missing=[]`；比值中位 **199.5×**（n=70，max 755.9×）。证据 `run.sh` 现场重生成 `table.md` 并断言 71 行/missing=0。
+**新发现/坑**：① gem5 SE 的 8 h 预算对 nbench/XSBench 不够（需 10.6 h / 20.2 h），48 h 档才拿到完整比值；② `raise-race` 是 livelock（信号丢失）而非慢，48 h 预算也拿不到比值；③ `mafft` 的 qemu 侧本身 blocked（934 s），无比值。
+**遗留问题**：`raise-race` 若需根因 issue，应把 5 次迭代探针（`raise-probe/`）登记并定位 gem5 SE 的 fork/RT-signal 路径；本件按用户裁定只出三态结论。
 
 ## 审阅记录
 

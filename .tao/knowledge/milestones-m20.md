@@ -30,12 +30,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-infra-022 | 2026-12-02 11:00 | 2–3 天 | 削减交叉引用；阶段 B docs 批在跑（tests 归 047，components/tools 后续） |
-| m20-gem5-012 | 2026-12-01 21:18 | 8–24 h | static 长尾 71 例四节点重跑 + raise-race 单列 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-gem5-012 | 2026-12-03 12:58 | 71 例三态 + nbench/XSBench 220×；raise-race livelock；lua/mafft aborted |
 | m20-linux-011 | 2026-12-03 12:33 | idle 轮询 pending timer + ash SIGCHLD（111/512 收口） |
 | m20-testcases-047 | 2026-12-03 11:24 | 测试程序注释审查（4 批，559+96 文件） |
 | m20-testcases-027 | 2026-12-03 09:29 | ADR-0065 arch/inst 迁移；045/043/044/481/482 收口 |
