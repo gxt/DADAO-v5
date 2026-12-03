@@ -30,7 +30,6 @@
 | --- | --- | --- | --- |
 | m19-chipyard-021 | 2026-12-03 11:18 | 2–4 h | `+loadmem` 写 SRAM 握手字（VERSION/MAILBOX） |
 | m19-qemu-003 | 2026-12-03 11:18 | 2–4 h | QEMU Tiny 装载写握手字（含 0x20→0x100 常量订正） |
-| m19-fpga-003 | 2026-12-03 08:19 | 1–2 h | 018 后重测 FPGA 50 MHz 单档 + 019 综合增量 + 确定性复跑 + place 策略固化 |
 | m19-fpga-005 | 2026-12-03 08:16 | 8–16 h | power 握手固件 + hmon 转发 semihosting（板上端到端等 fpga-004） |
 | m19-chipyard-020 | 2026-12-03 07:06 | 8–12 h | 写回 mux 重组（不加拍，50 MHz 余量/100 MHz 储备）｜stacked on 019 |
 
@@ -38,6 +37,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-fpga-003 | 2026-12-03 11:30 | 50 MHz **+0.550**（AltSpread+Explore，0 failing）；确定性闭环；019 增量 +873 LUT；place 策略固化 |
 | m19-gem5-007 | 2026-12-03 08:14 | swym 2+N 收口：compare_chipyard 代码、b6 注释、README 全部对齐 |
 | m19-chipyard-019 | 2026-12-03 07:59 | Tiny FPGA 配置带出 `uart_tsi`（div=434）；仿真配置逐字节不变；综合增量转 fpga-003 |
 | m19-gem5-006 | 2026-12-03 07:47 | swym 2+N 域外引用同步（isa.cc 注释 + 三个工具 45/45） |
