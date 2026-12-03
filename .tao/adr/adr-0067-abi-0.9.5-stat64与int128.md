@@ -56,7 +56,7 @@ DADAO 原生 64 位（LP64：`long`/指针/`size_t` 8B）。spec/契约现状存
 - **D5**：`spec/DADAO-21 §2.1` / `§3.2.3` / `§3.2.4` / `§3.3` / `§3.4.1` + `contract-abi §6.3`。
 - **D6**：`spec/DADAO-11` / `spec/DADAO-21` / `contract-abi` / `contract-syscall` / 根 `README.md` 版本表 → 0.9.5。
 
-> 本 ADR 状态保持 `Proposed`；用户逐条确认后由主会话改为 `Accepted`，并在 `ADR-0031 D6` 加「由 ADR-0067 反转」注记（不改其正文）。
+> 本 ADR 已于 2026-12-03 经用户逐条确认 D1–D6，状态 `Accepted`；已在 `ADR-0031 D6` 加「由 ADR-0067 反转」注记（不改其正文）。
 
 ## Consequences
 
