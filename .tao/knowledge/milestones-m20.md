@@ -21,6 +21,8 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-spec-013 | 2–4 h | ABI 0.9.5：stat64、类型口径、__int128（ADR-0067） |
+| m20-infra-026 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
 | m20-gem5-017 | 2–4 h | gem5 FS boot info 交接（ISS-121） |
 | m20-gem5-018 | 2–4 h | gem5 semihosting SYS_WRITE handle 1（ISS-190） |
 
