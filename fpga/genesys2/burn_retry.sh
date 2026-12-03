@@ -47,10 +47,20 @@ case "$ATTEMPTS" in ''|*[!0-9]*) echo "burn_retry: --attempts must be a positive
 LOGDIR=${LOGDIR:-logs}
 mkdir -p "$LOGDIR" || exit 2
 
-if command -v vivado_lab >/dev/null 2>&1; then VIVADO_LAB=vivado_lab
-elif [ -n "${XILINX_VIVADO_LAB:-}" ] && [ -x "$XILINX_VIVADO_LAB/bin/vivado_lab" ]; then VIVADO_LAB="$XILINX_VIVADO_LAB/bin/vivado_lab"
-else echo "burn_retry: vivado_lab not on PATH (source Vivado Lab settings64.sh first)" >&2; exit 2
+# Locate vivado_lab: PATH first, then the usual install roots (the burner keeps
+# Vivado Lab under /tools/Xilinx/<version>/Vivado_Lab).
+VIVADO_LAB=""
+if command -v vivado_lab >/dev/null 2>&1; then
+    VIVADO_LAB=$(command -v vivado_lab)
+elif [ -n "${XILINX_VIVADO_LAB:-}" ] && [ -x "$XILINX_VIVADO_LAB/bin/vivado_lab" ]; then
+    VIVADO_LAB="$XILINX_VIVADO_LAB/bin/vivado_lab"
+else
+    VIVADO_LAB=$(ls -d /tools/Xilinx/*/Vivado_Lab/bin/vivado_lab 2>/dev/null | sort -V | tail -1)
 fi
+[ -n "$VIVADO_LAB" ] && [ -x "$VIVADO_LAB" ] || {
+    echo "burn_retry: vivado_lab not found (PATH, \$XILINX_VIVADO_LAB, /tools/Xilinx/*/Vivado_Lab)" >&2
+    exit 2
+}
 
 stamp() { date '+%Y-%m-%d %H:%M:%S'; }
 
