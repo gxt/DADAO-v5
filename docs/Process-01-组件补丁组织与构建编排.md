@@ -166,6 +166,8 @@ components/<name>/
 
 - 断言 ①–⑨ 对**每个**补丁集各跑一次（组件顶层集与每个 `submodule_patch` 集，见「子模块（submodule）的获取、镜像与补丁集」）；子模块集在**子模块仓库**里判（base = `submodule_lock` 中该 `path` 的 commit），⑩ 是组件侧的补充断言。
 - 断言 ⑥ 与 ⑨ 分工不同：**⑥**＝补丁应用产物 vs **工作树**；**⑨**＝**HEAD commit** vs **补丁集**。
+- **断言 ⑥ 附带的廉价结构自检**（`ISS-left-008`，`m20-infra-031`）：对断言 ⑥ 已读出的**最终收敛 blob**（补丁集应用到 base 后的内容，非单份补丁文本、非工作树），按扩展名（C/C++/Obj-C 的 `.c/.cc/.cpp/.cxx/.c++/.h/.hh/.hpp/.hxx/.h++/.inc/.m/.mm`、`.scala`、`.java`）去除字符串/字符字面量/C++ 原始字符串与 `//`、`/* */` 注释后，校验 `{}`/`()`/`[]` 三对括号**计数相等**且**嵌套合法**（中途不得反向闭合、EOF 不得有未闭合项）；不满足 ⇒ 断言 ⑥ problem 行点名文件与计数（如 `<path>: unbalanced braces (544:543)`）。其余扩展名**跳过并打印一条 stdout 信息行**（非 problem、不改 rc）。只做静态计数/栈判定，不做语法解析；新增文件因此天然被覆盖。判据实现 = `check_patch_tree.py::code_structure_problems`，正/负用例见 `--self-test`。
+- 断言 ⑥ 的结构自检解决的是「补丁与**本来就坏**的源树一致」这一类：`m18-linux-016` 重导 gem5 补丁时源树缺 `} // namespace gem5`（括号 544:543），补丁如实导出、旧断言全绿，错误被固化到编译前不可见。
 - **空补丁集首态的口径**（「目录形态」；判定实现 = `check_patch_tree.py::expected_commit_count`，断言 ⑦⑧⑨ 与 `--source-state` 共用同一函数，不得两套判据）：期望条数 `expected = 1 if series 非空 else 0`；断言 ④⑥ 因无可应用内容而**明确打印跳过**（不是静默通过）。非空补丁集的口径**一字不放宽**：`base+1`、`patches/` 纯镜像、`.gitkeep` 即 FAIL。
 - 若 `.work/source/<name>` 缺失：沿用既有「跳过 apply 检查」的通知语义，**断言 ⑦⑧⑨ 亦随之明确打印跳过**（不得静默）。
 - 任一断言失败 **必须**以非零退出码终止。

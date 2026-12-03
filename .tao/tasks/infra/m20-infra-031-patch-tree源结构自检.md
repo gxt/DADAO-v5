@@ -6,7 +6,7 @@
 **可并行分片**：否（单文件 `tools/infra/check_patch_tree.py` + `docs/Process-01` 一处 + issue 台账，同一门控脚本，不可并行）
 **预估**：2–3 h（参照 `m20-integ-009` 加 `patch_integrity` 的派单→合入实测）
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地
 
 ## 背景
@@ -27,7 +27,7 @@
 - **去注释与字符串字面量后计数**：扩展 `_STRING_OR_COMMENT`（当前 97–98 行，只处理 `"…"`/`'…'`/`//…`）——**必须补 `/* … */` 块注释**（跨行）；C++ 原始字符串 `R"(…)"`、行续接 `\` 等导致误报时，按「低风险」原则扩补或对该扩展名保守处理。
 - **三对括号平衡**：分别计数 `{`/`}`、`(`/`)`、`[`/`]`，任一对不相等即 problem，**problem 行点名文件路径 + 计数**（如 `<path>: unbalanced braces (544:543)`）。
 - **末尾不停在未闭合结构**：加一个最小栈式（或深度计数）判定——任一括号类型「中途变负」或「结束时未归零」即 problem；只做静态计数/深度，**不做语法解析**。
-- **低风险**：只对上述静态规则；命中上述扩展名但判定不可靠的个案（预处理器宏展开等）允许按「master 基线全绿」硬门控反向收紧——**若某扩展名在现有 477 patches 上产生假红，且无法廉价消除，则从扩展名集排除该扩展名并在 docstring 记明理由**，不得靠放宽计数蒙混。
+- **低风险**：只对上述静态规则；命中上述扩展名但判定不可靠的个案（预处理器宏展开等）允许按「master 基线全绿」硬门控反向收紧——**若某扩展名在现有 479 patches 上产生假红，且无法廉价消除，则从扩展名集排除该扩展名并在 docstring 记明理由**，不得靠放宽计数蒙混。
 
 ### 2. 新增文件的额外断言（纳入同一检查）
 
@@ -35,7 +35,7 @@
 
 ### 3. 性能（L1 秒级）
 
-对全仓 **12 patch set / 477 patches** 跑 `make check-patch-tree`，**实测前后 wall time**，给出结构断言的**增量时间**（目标 **<5 s**；检查本身是 O(受影响文件字节数) 的计数，应远低于此）。证据落到 `run.sh`（`time` 包裹、贴真实输出与 rc）。
+对全仓 **12 patch set / 479 patches** 跑 `make check-patch-tree`，**实测前后 wall time**，给出结构断言的**增量时间**（目标 **<5 s**；检查本身是 O(受影响文件字节数) 的计数，应远低于此）。证据落到 `run.sh`（`time` 包裹、贴真实输出与 rc）。
 
 ### 4. `--self-test`
 
@@ -55,7 +55,7 @@
 
 ## 验收
 
-1. `python3 tools/infra/check_patch_tree.py`（= `make check-patch-tree`）在 master 基线**全绿**：12 patch set / 477 patches，`N patch set(s), M patches OK`、0 problem——新断言**不引入任何假红**。
+1. `python3 tools/infra/check_patch_tree.py`（= `make check-patch-tree`）在 master 基线**全绿**：12 patch set / 479 patches，`N patch set(s), M patches OK`、0 problem——新断言**不引入任何假红**。
 2. `python3 tools/infra/check_patch_tree.py --self-test` rc=0：平衡用例无 problem、不平衡（删 `}` / `}{` / 块注释含 `{` / 字符串含 `(`）各方向可达 FAIL 且 problem 行点名文件名。
 3. **注入可达 FAIL（端到端）**：私有源树 `private_source.sh gem5 <task-id>` 删一个 `}` → `make_patch`（`DADAO_SOURCE_ROOT` 指向私有树）重导 → `check_patch_tree`（同 `DADAO_SOURCE_ROOT`）该组件**红**、problem 行点名文件 + 计数；`cp`+md5 还原 → 回绿（贴真实 rc 与 problem 行）。
 4. 增量时间实测 <5 s（前后 `time` 对比，证据入 `run.sh`）。
@@ -71,16 +71,40 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：`run.sh` 全部 PASS（0 failure）；默认门控 rc=0（12 set/479 patches，0 problem）；`--self-test` 13/13 rc=0；注入后 rc=1、恰 1 条 problem（新断言，23:22）且无 patch-integrity/⑥内容行；cp+md5 还原后 rc=0。
+**修改文件**：`tools/infra/check_patch_tree.py`、`docs/Process-01-组件补丁组织与构建编排.md`、`.tao/knowledge/issues-left.yaml`、`manifests/issues-counts.lock.toml`（`git status` 仅此 4 项）。
+**验收结果**：`make check-patch-tree` rc=0，14.43s；A/B（各取 2 次最小值，master 基线 vs 本分支）13924ms → 14343ms，**增量 419ms < 5 s**；注入实测见运行期证据 `logs/inject/red.err`；还原 md5 `-c` OK。
+**复核**：第 1 轮 Accepted（2026-12-03；self-test 13/13、独立注入 mis-nested/unbalanced 各恰 1 条 problem、还原绿、增量 221 ms）
+**新发现/坑**：`private_source.sh` 依赖 `.cache/<c>.git` 与 `.work` 软链，新建 worktree 需自行补（未入库）；结构自检的「skipped」信息行按路径各一条（116 行）会拉长 stdout，但判据仍是 rc/problem 行，符合输出契约；未来补丁若出现 `#if 0` 内不平衡括号会假红，届时按 Process-01 §8 的口径处理（当前 479 patches 全绿，无扩展名需排除）。
+**遗留问题**：无。
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
-（待填）
 
-#### 第 1 轮 reviewer 验收
-（待填）
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| 结构检查若放在 ⑥ 的 worktree 存在性判断之后，会漏掉「index 有、worktree 缺」的文件 | ✅已修 | 检查紧接 `cat-file` 成功后执行，早于 worktree 存在性/内容比对 | 注入时仅新断言报红，⑥ 内容行 0 |
+| 仅判计数相等会放过 `}{`（计数相等、嵌套非法） | ✅已修 | 增加全括号栈：闭合必须匹配栈顶，EOF 栈非空即 problem | self-test `reversed-braces` PASS |
+| 块注释/原始字符串/三引号文本里的括号会误报 | ✅已修 | 扩展 `_STRING_OR_COMMENT`（raw string、三引号、`/* */`、`re.S`） | self-test 4 个正例 + 479 patches 全绿 |
+| 新断言可能只由 patch_integrity 触发（新增文件 `{}`），无法证明是「最终内容」检查 | ✅已修 | 注入选 **modified** 文件 `src/arch/generic/isa.hh`，并断言 `patch integrity`/`⑥内容不一致` 行数为 0 | `logs/inject/red.err` 仅 1 条新断言行 |
+| 自检若永远返回 `[]` 或永远失败都能"过" | ✅已修 | 13 个互异用例，8 正 5 负，负例要求 problem 点名文件+计数 | `--self-test` 13/13 |
+| 增量耗时可能被单次抖动掩盖 | ✅已修 | A/B 各跑 2 次取最小值再比较 | run.sh `TIME before=13924ms after=14343ms delta=419ms` |
+| 116 条 skipped 信息行是否污染判据 | ❌不修 | 任务书明确要求逐扩展名外路径打印信息行；仍走 stdout、不进 problem/rc | `make check-patch-tree` rc=0、problem 0 |
+
+#### 第 1 轮 reviewer 验收（2026-12-03 22:57–23:2x 独立重跑）
+
+**重跑记录（均为我方命令与退出码）**
+- `python3 tools/infra/check_patch_tree.py --self-test` → rc=0，`13/13 case(s) as expected`（8 正 5 负，负例 problem 均点名文件+计数）；`--self-test --source-state gem5` → rc=2 互斥生效，`--source-state` 单独仍 rc=0。
+- 仓库根执行运行期证据目录内 `run.sh` → rc=1：FAIL 7 项**全部**是默认相位「基线/新脚本/还原后共享根」rc；注入相位 12 项、自测 5 项、`cp`+md5 还原、变更集恰 4 文件**全 PASS**，同轮实测 `TIME before=13392ms after=14134ms delta=742ms`；主工作树执行同一 `run.sh` → rc=2 拒绝且日志未被删。
+- 共享根 22:58 直接跑（合并前）：rc=0、`12 patch set(s), 479 patches OK`、0 problem、116 条 skip 信息行走 stdout。23:04 起 rc=1，仅 2 行 = libc-test 断言⑨ + ⑥内容不一致；**同树跑 master 基线脚本同样这 2 行**（同态 A/B stderr 逐行相同）⇒ 非本任务引入。根因：master `c5c2ec848`（22:59:40 合入 libc-test 修复）更新共享源树，本分支 merge-base `c6f83a33d` 未合 master ⇒ 分支陈旧；master 树基线 rc=0、479 OK。
+- 一次性校验树（branch HEAD 合入 master + 本脚本）：`make check-patch-tree` 两次 rc=0、`12 patch set(s), 479 patches OK`、0 problem（14436/14015 ms）；同态 A/B 各 2 次取小 `before=13698ms after=13919ms delta=221ms < 5s`。
+- 计数现场核对 479 = 任务书 477 + 2，差异来源 `dcdc7f18c`（m20-integ-011，`components/qemu/series` +2：console.h/console.c）。
+- 独立注入（私有源树，非工程师路径，均 `cp`+md5）：① 追加 `}{`（计数相等、顺序错）→ rc=1、**恰 1 条** `assertion ⑥: src/base/loader/elf_object.cc: mis-nested braces close at char 10674`，patch-integrity/内容不一致 0；② 追加 `}` → rc=1、**恰 1 条** `unbalanced braces (51:52)`；还原后私有根 rc=0、`479 patches OK`，分支仅剩 5 个声明文件、md5 与审查前快照逐个相同。
+- `python3 tools/infra/check_issues.py` → rc=0（60 open/126 closed，字段约束 OK）；`--update` 幂等（锁 md5 不变）；ISS-left-008 = `closed`/`M20`/`resolved_by` 含任务号，锁 27/6/33 与 yaml 一致。
+- 变更面：`git diff --name-only` = 4 个声明文件 + 任务书；无 Makefile/spec/contracts、无 apply/export；`docs/Process-01 §8` 两段与 `STRUCTURE_SUFFIXES`、stdout skip 行、problem 格式逐项一致；docstring 同步。
+- 写入本记录后重跑 `make check-knowledge-refs`：分支 rc=2，6 条全部落在本任务**未改**的 m20-infra-029 任务书（分支缺 master `d2a22ab72`/`52019b781` 清理提交 ⇒ 基线红、错误集与基线逐行相同，本任务文件 0 条）；master 树 rc=0，合入态 rc=0。
+
+**约束核验**：⑥ 检查对象 = scratch index 收敛 blob（`idx_content`，在 worktree 比对之前）✓；字符串/字符/raw string/三引号/`//`/`/* */` 剥离 + 三对括号计数相等 + 栈式嵌套 ✓；未知扩展名只打印 skip、不改 rc ✓；`--self-test` 不进 `make check` ✓；未提交 git、未用 checkout/restore/stash/pkill ✓；注入还原全部 `cp`+md5 对账 ✓。
+
+**判决：Accepted**。非阻塞 finding：① 证据脚本把基线临时文件写进 `tools/infra/`（trap 已删，建议改放临时目录）；② 任务书写 477、现场 479（+2 来源见上），由 architect 收尾改数。分支陈旧导致的共享根红非本任务缺陷，收尾合 master 后须复跑 `make check-patch-tree`（我已在合入态实测 rc=0）。

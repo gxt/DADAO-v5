@@ -20,7 +20,11 @@ own top-level set *and* each [[component.submodule_patch]] set :
      via a scratch index, every affected path's blob must equal the
      corresponding file in ``.work/source/<name>`` (resp. the submodule
      worktree); mismatch means the patches do not reproduce the worktree (e.g.
-     hand-edited ``@@`` hunk headers)
+     hand-edited ``@@`` hunk headers).  As a sub-check, the same converged blob
+     of every C/C++/Obj-C/Scala/Java path is scanned (strings and comments
+     stripped) for ``{}``/``()``/``[]`` balance and nesting; this catches a
+     source tree that was already structurally broken, which cannot be seen
+     from the patch text or from "patch == worktree" (``ISS-left-008``).
   7. (E6) ``.work/source/<name>`` worktree is clean (``git status --porcelain``
      is empty)
   8. (E6) HEAD is the pinned base plus the **expected** number of commits
@@ -72,7 +76,10 @@ cleanliness and exits non-zero unless the E1 invariant holds.  It takes an
 optional component name (``--source-state <component>``, ``m20-infra-003``) so a
 merge replay can check just the component it touched.  ``DADAO_SOURCE_ROOT``
 overrides the source root (private-tree checks); without it the root is exactly
-``<work_root>/source``.
+``<work_root>/source``.  ``--self-test`` runs only the built-in balance /
+imbalance cases of the structural check (positive and negative, each with a
+reachable failure) and exits 0 iff every case matches its expectation; it is
+not part of ``_locked-check``.
 """
 from __future__ import annotations
 
@@ -92,10 +99,30 @@ DIFF_GIT = re.compile(r"^diff --git a/(.+?) b/(.+)$")
 #: ``@@ -<start>[,<count>] +<start>[,<count>] @@``; group 1/2 = the counts
 #: (absent count means 1, RFC 19).
 HUNK_HEADER = re.compile(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
-#: String/char literals and line comments: their braces are not code structure,
-#: so they are removed before the new-file brace balance count (ISS-left-008).
+#: String/char literals and comments: their braces are not code structure, so
+#: they are removed before any brace/paren/bracket count (ISS-left-008).
+#: Order matters: raw strings and blocked comments must be consumed before the
+#: plain quote/line-comment alternatives can see their delimiters.
 _STRING_OR_COMMENT = re.compile(
-    r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|//[^\n]*')
+    r'R"(?P<raw_delim>[^()\\\s]{0,16})\(.*?\)(?P=raw_delim)"'  # C++ raw string
+    r'|"""(?:\\.|[\s\S])*?"""'                                 # Python/Scala/Java text block
+    r'|"(?:\\.|[^"\\\n])*"'
+    r"|'(?:\\.|[^'\\\n])*'"
+    r'|//[^\n]*'
+    r'|/\*.*?\*/',                                              # C-style block comment
+    re.S,
+)
+#: Source extensions whose converged blob gets the cheap structural check.
+STRUCTURE_SUFFIXES = frozenset({
+    ".c", ".cc", ".cpp", ".cxx", ".c++",
+    ".h", ".hh", ".hpp", ".hxx", ".h++", ".inc",
+    ".m", ".mm",
+    ".scala", ".java",
+})
+_BRACKETS = re.compile(r"[{}()\[\]]")
+BRACKET_PAIRS = {")": "(", "]": "[", "}": "{"}
+BRACKET_NAMES = {"{": "braces", "(": "parens", "[": "brackets"}
+
 # Same normalization as tools/infra/make_patch.py::_normalize_index.
 INDEX_LINE = re.compile(r"^index [0-9a-f]+\.\.[0-9a-f]+.*$", re.MULTILINE)
 
@@ -211,6 +238,61 @@ def patch_integrity(patch: Path) -> list[str]:
                 f"{patch.name}: new-file patch has unbalanced braces "
                 f"({opens}:{closes}) -- a truncated definition?")
     return problems
+
+
+def code_structure_problems(path: str, content: str) -> list[str]:
+    """Cheap structure self-check of one *converged* source file (ISS-left-008).
+
+    ``content`` is the blob from the patch set's scratch index (not one patch's
+    text and not the worktree), so this catches a source tree that was already
+    broken when the patch was exported (``m18-linux-016``: a missing
+    ``} // namespace gem5``).  Strings, char literals, raw strings and
+    ``//``/``/* */`` comments are removed first; then
+
+    * each of ``{}``/``()``/``[]`` must have equal open/close counts, and
+    * the brackets must nest (a close must match the innermost open; nothing may
+      be left unclosed at EOF) -- a single stack pass, no parsing.
+
+    Returns problem strings (empty = OK); each names ``path`` and the counts.
+    """
+    code = _STRING_OR_COMMENT.sub("", content)
+    problems: list[str] = []
+    for opener, closer in (("{", "}"), ("(", ")"), ("[", "]")):
+        opens, closes = code.count(opener), code.count(closer)
+        if opens != closes:
+            problems.append(
+                f"{path}: unbalanced {BRACKET_NAMES[opener]} ({opens}:{closes})"
+            )
+    if problems:
+        return problems
+
+    stack: list[tuple[str, int]] = []
+    for match in _BRACKETS.finditer(code):
+        char = match.group()
+        if char in BRACKET_NAMES:
+            stack.append((char, match.start()))
+        elif stack and stack[-1][0] == BRACKET_PAIRS[char]:
+            stack.pop()
+        else:
+            problems.append(
+                f"{path}: mis-nested {BRACKET_NAMES[BRACKET_PAIRS[char]]} "
+                f"close at char {match.start()}"
+            )
+            return problems
+    if stack:
+        opener, offset = stack[-1]
+        problems.append(
+            f"{path}: {len(stack)} unclosed {BRACKET_NAMES[opener]}; "
+            f"last {opener} at char {offset}"
+        )
+    return problems
+
+
+def structure_skip_notice(label: str, path: str) -> None:
+    print(
+        f"check-patch-tree: {label}: structure check skipped for {path} "
+        "(unknown extension)"
+    )
 
 
 def git(*args: str, cwd: Path, env: dict | None = None, check: bool = True) -> subprocess.CompletedProcess:
@@ -524,6 +606,13 @@ def check_patch_set(
                 )
                 continue
             idx_content = idx_result.stdout
+            if Path(target_path).suffix in STRUCTURE_SUFFIXES:
+                # ISS-left-008: the *converged* blob must be structurally sound;
+                # "patch == worktree" cannot see a tail that was broken already.
+                for problem in code_structure_problems(target_path, idx_content):
+                    errors.append(f"{label}: assertion ⑥: {problem}")
+            else:
+                structure_skip_notice(label, target_path)
             work_content = work_file.read_text(encoding="utf-8", errors="replace")
             if idx_content != work_content:
                 errors.append(
@@ -645,11 +734,65 @@ def run_source_state(enabled: list[dict], root: Path) -> int:
     return 1 if failed else 0
 
 
+def run_self_test() -> int:
+    """Built-in positive/negative cases for :func:`code_structure_problems`.
+
+    Every negative case must produce a problem naming the file; every positive
+    case must stay silent.  Each case is a distinct input, so a checker that
+    always returns ``[]`` (or always fails) cannot pass all of them.
+    """
+    cases = [
+        ("balanced-cpp", "selftest.cc",
+         "namespace n {\nint f(int x) { return g(x, 1); }\n}\n", None),
+        ("balanced-scala", "selftest.scala",
+         'object A { def f(x: Int) = List(x) /* no braces here */ }\n', None),
+        ("balanced-java", "selftest.java",
+         "@Override\npublic void f() { if (x) { y(); } } // }\n", None),
+        ("balanced-objc", "selftest.m",
+         '@implementation A\n- (void)f { call(@"x"); }\n@end\n', None),
+        ("string-and-char", "selftest.cc",
+         'const char *s = "} ) ]"; char c = \'(\';\nint f() { return 0; }\n', None),
+        ("raw-string", "selftest.cc",
+         'auto s = R"({[)"; int f() { return 0; }\n', None),
+        ("block-comment", "selftest.cc",
+         "/* { ( [ */\nint f() { return 0; }\n", None),
+        ("scala-text-block", "selftest.scala",
+         'val s = """{ ( ["""\ndef f = 1\n', None),
+        ("missing-close-brace", "selftest.cc",
+         "namespace n {\nint f() { return 0; }\n", ["selftest.cc", "unbalanced braces"]),
+        ("reversed-braces", "selftest.cc", "}{", ["selftest.cc", "mis-nested"]),
+        ("extra-paren", "selftest.cc",
+         "int f() { return g(1)); }\n", ["selftest.cc", "unbalanced parens"]),
+        ("unclosed-bracket", "selftest.scala",
+         "val a = Array[Int](1)\nval b = a[0\n", ["selftest.scala", "unbalanced brackets"]),
+        ("truncated-definition", "selftest.java",
+         "class A {\n  void f() {\n", ["selftest.java", "unbalanced braces"]),
+    ]
+    failed = 0
+    for name, path, content, expected in cases:
+        problems = code_structure_problems(path, content)
+        if expected is None:
+            ok = not problems
+            detail = "no problem" if ok else f"unexpected: {problems[0]}"
+        else:
+            ok = bool(problems) and all(fragment in problems[0] for fragment in expected)
+            detail = problems[0] if problems else "no problem (expected a failure)"
+        print(f"check-patch-tree --self-test: {name}: {'PASS' if ok else 'FAIL'} ({detail})")
+        if not ok:
+            failed += 1
+    print(
+        f"check-patch-tree --self-test: {len(cases) - failed}/{len(cases)} "
+        "case(s) as expected"
+    )
+    return 1 if failed else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Check component patch sets against docs/Process-01."
     )
-    parser.add_argument(
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
         "--source-state",
         nargs="?",
         const="",
@@ -658,7 +801,15 @@ def main() -> int:
         help="only report the E1 invariant (clean + base+1) for each component; "
              "with COMPONENT, only that component (and its submodules)",
     )
+    modes.add_argument(
+        "--self-test",
+        action="store_true",
+        help="run only the built-in structural-check cases (balanced and broken)",
+    )
     args = parser.parse_args()
+
+    if args.self_test:
+        return run_self_test()
 
     manifest = load_manifest()
     enabled = [c for c in manifest.get("component", []) if c.get("enabled")]
