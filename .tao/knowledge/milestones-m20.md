@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-chipyard-013 | 4–8 h | cfx0 无 SRAM（RTL 归零 + Kaiwu 笔误更正，N28 C） |
 | m20-infra-027 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（sa_mask/scope_id/sockopt/MINSIGSTKSZ/shminfo） |
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 | m20-infra-026 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
