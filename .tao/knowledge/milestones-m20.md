@@ -32,12 +32,12 @@
 | m20-infra-024 | 2026-12-03 16:57 | 1–2 天 | SysV IPC ABI：musl/QEMU/gem5-SE 对齐 asm-generic |
 | m20-gem5-016 | 2026-12-03 16:50 | 1–2 天 | gem5 semihosting 服务指针 PA（ISS-120） |
 | m20-linux-009 | 2026-12-03 16:39 | 1–2 天 | mode-switch 首因（ISS-086；stacked 010） |
-| m20-linux-010 | 2026-12-03 15:50 | 2–4 h | 内核 defconfig 补 SYSVIPC/NET（ISS-100） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-linux-010 | 2026-12-03 17:06 | defconfig 补 SYSVIPC/NET（ISS-100） |
 | m20-testcases-048 | 2026-12-03 17:04 | libc smoke 代表集断言 + 关 ISS-034 |
 | m20-infra-023 | 2026-12-03 14:46 | musl crt1 新鲜度根因修复（ISS-511 关闭） |
 | m20-infra-022 | 2026-12-03 13:34 | 阶段 B：docs/components/tools/linux 去数字引用（487 文件） |
