@@ -28,6 +28,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-integ-003 | 2026-12-03 20:26 | 4–6 h | 100 MHz 三节点布局策略扫掠（AltSpread/Explore/ExtraTimingOpt，同一载荷） |
 | m19-testcases-009 | 2026-12-03 20:20 | 2–4 h | `swym` 高位非零的 ILLI 路径与 hmon 返回策略（ISS-542） |
 | m19-fpga-008 | 2026-12-03 20:08 | 4–6 h | 全量 `tests/inst` 274 例上板（板上级 ~2.9 h） |
 | m19-idl-002 | 2026-12-03 20:08 | 1–2 h | `idl_qemu_trace.py` BootROM 表偏移 0xE000→0x1F00（ISS-543） |
