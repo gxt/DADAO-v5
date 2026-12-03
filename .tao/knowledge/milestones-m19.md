@@ -27,13 +27,13 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m19-gem5-008 | 2026-12-03 12:38 | 2–4 h | gem5 Tiny FS 装载写握手字（VERSION/MAILBOX） |
-| m19-chipyard-021 | 2026-12-03 11:18 | 2–4 h | `+loadmem` 写 SRAM 握手字（VERSION/MAILBOX） |
 | m19-fpga-005 | 2026-12-03 08:16 | 8–16 h | power 握手固件 + hmon 转发 semihosting（板上端到端等 fpga-004） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-chipyard-021 | 2026-12-03 14:07 | `+loadmem` 写 VERSION/MAILBOX（payload→VERSION→MAILBOX）；Vast 317 文件不变 |
 | m19-fpga-004 | 2026-12-03 12:19 | UART 接线（Y23/Y20）+ bitstream WNS **+0.674**；真机脚本备好（板上待用户在場） |
 | m19-chipyard-020 | 2026-12-03 12:05 | **负结论·不合并**：写回 mux 压平无时序收益（50 MHz −0.058、100 MHz −0.372、LUT +374），瓶颈在扇出/布局 |
 | m19-qemu-003 | 2026-12-03 11:58 | QEMU Tiny 装载写 VERSION/MAILBOX（写序按 spec）；Vast/K0 不变 |
