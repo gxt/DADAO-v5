@@ -1888,3 +1888,21 @@
     F(unsigned short, sem_nsems)`）在 master 基线红。处置：公共结构回 `u16`，
     `semctl(IPC_SET/STAT)` 在 musl 内部用 `semid64_ds` 临时结构转换（高位清零/低 16 位写值），
     不改 kernel UAPI/契约。来源：m20-testcases-052 完成区。落点：m20-infra-030。
+
+- id: ISS-m20-551
+  scope:
+  - linux
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P2】M45 自检项 `e4-irq-from-kernel` 在 ADR-0066 D5 下**结构性不可满足**：
+    `m45_note_irq()` 只在 `entry_common.c:247` 的**用户态异步入口**调用
+    （`user_mode(regs)` 为真走 `m45_irq_user`），而 D5 规定 supv 不收硬件异步 ⇒
+    `m45_irq_kernel` 恒 0，`m45_expect_ge("e4-irq-from-kernel", 1, ...)` 必 FAIL。
+    `m20-testcases-053` soak 2000/2000 红即此原因，并使 soak 探针自评 rc=1。
+    处置：按 spec/ADR-0066 D5 重定 M45 探针期望（内核态 IRQ 计数改为
+    「不适用」/条件断言，或改由可满足的等价覆盖替代），不得放宽成恒真；
+    并在探针里显式注明该判定依据。来源：m20-testcases-053 完成区。
