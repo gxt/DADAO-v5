@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -295,8 +296,32 @@ def _rtl_driver(ctx, case) -> Path:
     return driver
 
 
+def _chipyard_short_stream(result) -> bool:
+    """chipyard 进程 rc==0 且签名流空/短（`< 期望槽数 × 8`）⇒ True。
+
+    只用于**并发偶发空/短流**的有界重试（`ISS-m20-005` 兜底）：
+    `rc != 0`（含超时 -2）、无期望槽数、签名文件缺失、长流/槽值不符均不重试
+    （后两者由既有判红路径处置）。
+    """
+    if result.get("rc") != 0 or not result.get("signature_count"):
+        return False
+    path = Path(result["signature"])
+    if not path.is_file():
+        return False
+    from . import signature as arch_sig
+
+    return arch_sig.is_short_or_empty(path.read_bytes(),
+                                      result["signature_count"])
+
+
 def _run_chipyard(case, ctx) -> dict:
-    """RTL 承载：同一 case id、同一签名流契约（`m16-chipyard-018`）。"""
+    """RTL 承载：同一 case id、同一签名流契约（`m16-chipyard-018`）。
+
+    并发下 chipyard 偶发 rc==0 + 0/短签名流（`ISS-m20-005`；根因由
+    `m20-chipyard-014` 修）：这里只对该已知形态做至多 `SIG_RETRY_LIMIT` 次
+    重试，每次尝试落独立 `attempt_N/`（`run.log` + `signature.bin`），采用
+    的那次再落回 `case_dir` 规范路径。
+    """
     if case.get("kind", "asm") != "driver":
         raise PlatformError(
             "chipyard: kind=asm 载体未实现（case=%s）；cfx4 的 RTL 承载是 "
@@ -307,23 +332,63 @@ def _run_chipyard(case, ctx) -> dict:
         raise PlatformError("chipyard: 缺 RTL 仿真器 %r（--chipyard-sim 或 "
                             "chipyard Vast 构建）" % sim)
     case_dir = Path(ctx.work) / case["id"] / "chipyard"
-    driver_dir = case_dir / "driver"
     case_dir.mkdir(parents=True, exist_ok=True)
-    signature = case_dir / "signature.bin"
-    cmd = [sys.executable, str(driver), "--only", case["id"],
-           "--sim", str(Path(sim).resolve()),
-           "--work-dir", str(driver_dir),
-           "--signature-out", str(signature),
-           "--timeout", str(ctx.timeout)]
-    # 运行模式（与 qemu/gem5 同一门槛）：只有**声明了多个允许模式**的 driver 才收
-    # `--mode`，单模式 RTL 承载的命令行因此不变。cfx4 的 RTL 承载收 `--mode` 但
-    # 只出 hmon（`DIV-09` ⇒ smon/umon 记 GAP），见 `check_ptw_rtl.py`
-    # （`m16-testcases-024`）。
-    modes = case.get("modes") or ["hmon"]
-    if len(modes) > 1:
-        cmd += ["--mode", getattr(ctx, "mode", "hmon")]
-    return _collect(case, ctx, case_dir, cmd, signature,
-                    "rtl: %s" % driver.name, platform="chipyard")
+    for stale in case_dir.glob("attempt_*"):
+        shutil.rmtree(stale, ignore_errors=True)
+    from . import signature as arch_sig
+
+    attempts = []
+    result = None
+    for idx in range(arch_sig.SIG_RETRY_LIMIT + 1):
+        attempt_dir = case_dir / ("attempt_%d" % idx)
+        attempt_dir.mkdir(parents=True, exist_ok=True)
+        signature = attempt_dir / "signature.bin"
+        cmd = [sys.executable, str(driver), "--only", case["id"],
+               "--sim", str(Path(sim).resolve()),
+               "--work-dir", str(attempt_dir / "driver"),
+               "--signature-out", str(signature),
+               "--timeout", str(ctx.timeout)]
+        # 运行模式（与 qemu/gem5 同一门槛）：只有**声明了多个允许模式**的 driver 才收
+        # `--mode`，单模式 RTL 承载的命令行因此不变。cfx4 的 RTL 承载收 `--mode` 但
+        # 只出 hmon（`DIV-09` ⇒ smon/umon 记 GAP），见 `check_ptw_rtl.py`
+        # （`m16-testcases-024`）。
+        modes = case.get("modes") or ["hmon"]
+        if len(modes) > 1:
+            cmd += ["--mode", getattr(ctx, "mode", "hmon")]
+        result = _collect(case, ctx, attempt_dir, cmd, signature,
+                          "rtl: %s" % driver.name, platform="chipyard")
+        attempts.append({
+            "attempt": idx, "rc": result["rc"],
+            "bytes": signature.stat().st_size if signature.is_file() else 0})
+        if idx < arch_sig.SIG_RETRY_LIMIT and _chipyard_short_stream(result):
+            continue
+        break
+    adopted = case_dir / ("attempt_%d" % (len(attempts) - 1))
+    for name in ("run.log", "signature.bin"):
+        src = adopted / name
+        dst = case_dir / name
+        if src.is_file():
+            shutil.copyfile(src, dst)
+        else:
+            dst.unlink(missing_ok=True)
+    result["log"] = str(case_dir / "run.log")
+    result["signature"] = str(case_dir / "signature.bin")
+    result["retry_count"] = len(attempts) - 1
+    result["retry_bytes"] = [a["bytes"] for a in attempts]
+    if len(attempts) > 1:
+        if result.get("verdict") == "PASS":
+            outcome = "命中第 %d 次" % (len(attempts) - 1)
+        elif _chipyard_short_stream(result):
+            outcome = "%d 次仍空/短" % len(attempts)
+        else:
+            outcome = "第 %d 次非空但判定 %s" % (len(attempts) - 1,
+                                                result.get("verdict"))
+        print("  重试 %-22s chipyard retry_count=%d 各次字节=%s %s"
+              % (case["id"], len(attempts) - 1,
+                 [a["bytes"] for a in attempts], outcome))
+    (case_dir / "run.json").write_text(
+        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    return result
 
 
 def _run_qemu_asm(case, ctx) -> dict:

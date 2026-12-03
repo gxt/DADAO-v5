@@ -34,6 +34,7 @@ _spec.loader.exec_module(_shared)
 parse = _shared.parse
 compare = _shared.compare
 unwritten = _shared.unwritten
+is_short_or_empty = _shared.is_short_or_empty
 Emitter = _shared.Emitter
 SignatureError = _shared.SignatureError
 
@@ -41,6 +42,7 @@ SignatureError = _shared.SignatureError
 SLOT = _shared.SLOT
 UNWRITTEN = _shared.UNWRITTEN
 MAX_SLOTS = _shared.MAX_SLOTS
+SIG_RETRY_LIMIT = _shared.SIG_RETRY_LIMIT
 
 
 def load_expected_signature(expected_yaml, case_id):

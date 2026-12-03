@@ -53,6 +53,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -316,25 +317,59 @@ def check_variant(task, cfg) -> dict:
         # the cases cut by the hard timeout; rc == -2 is the timeout convention
         # of tools/testcases/run_group.py.
         started = time.time()
-        if plat == "qemu":
-            rc, data, _ = signature.capture(
-                "qemu", image=elf, bootrom=cfg["bootrom"], out=out, log=log,
-                timeout=cfg["timeouts"]["qemu"], qemu=cfg["qemu"])
-        elif plat == "gem5":
-            m5dir = outdir / (stem + ".m5out")
-            rc, data, _ = signature.capture(
-                "gem5", image=elf, config=cfg["gem5_config"],
-                bootrom=cfg["bootrom"], out=out, log=log, outdir=m5dir,
-                timeout=cfg["timeouts"]["gem5"], extra=cfg["gem5_args"],
-                gem5=cfg["gem5"])
-        else:
-            rc, data, _ = signature.capture(
-                "chipyard", image=elf, out=out, log=log,
-                timeout=cfg["timeouts"]["chipyard"],
-                env=cfg["chipyard_env"], max_cycles=MAX_CYCLES,
-                sim=cfg["chipyard"])
-        rec["platforms"][plat] = {"rc": rc, "bytes": len(data),
-                                  "wall_s": round(time.time() - started, 2)}
+        # `ISS-m20-005` 兜底：chipyard 在并发下偶发 rc==0 + 0/短签名流
+        # （RTL dump flush 真因由 m20-chipyard-014 修）。只对这一已知形态做
+        # 有界重试；每次尝试写独立 phase 目录（attempt_0..attempt_3），保留
+        # 各自日志与签名流，最后采用的那次再落回规范路径。
+        attempts = []
+        if plat == "chipyard":
+            for stale in ldir.glob("attempt_*"):
+                shutil.rmtree(stale, ignore_errors=True)
+        while True:
+            idx = len(attempts)
+            if plat == "chipyard":
+                pdir = ldir / ("attempt_%d" % idx)
+                pdir.mkdir(parents=True, exist_ok=True)
+                plog = pdir / (stem + ".chipyard.log")
+                pout = pdir / (stem + ".chipyard.out")
+            else:
+                plog, pout = log, out
+            if plat == "qemu":
+                rc, data, _ = signature.capture(
+                    "qemu", image=elf, bootrom=cfg["bootrom"], out=pout,
+                    log=plog, timeout=cfg["timeouts"]["qemu"], qemu=cfg["qemu"])
+            elif plat == "gem5":
+                m5dir = outdir / (stem + ".m5out")
+                rc, data, _ = signature.capture(
+                    "gem5", image=elf, config=cfg["gem5_config"],
+                    bootrom=cfg["bootrom"], out=pout, log=plog, outdir=m5dir,
+                    timeout=cfg["timeouts"]["gem5"], extra=cfg["gem5_args"],
+                    gem5=cfg["gem5"])
+            else:
+                rc, data, _ = signature.capture(
+                    "chipyard", image=elf, out=pout, log=plog,
+                    timeout=cfg["timeouts"]["chipyard"],
+                    env=cfg["chipyard_env"], max_cycles=MAX_CYCLES,
+                    sim=cfg["chipyard"])
+            attempts.append({"attempt": idx, "rc": rc, "bytes": len(data)})
+            short = (plat == "chipyard" and rc == 0 and pout.is_file()
+                     and signature.is_short_or_empty(data, expected))
+            if not short or idx >= signature.SIG_RETRY_LIMIT:
+                break
+        if plat == "chipyard":
+            # 采用最后一次尝试：产物落回规范路径（`idl_four_way` 等既有消费方
+            # 按 `<cid>.<plat>.out` 读流），各次尝试仍留在 attempt_N 下。
+            for src_path, dst_path in ((plog, log), (pout, out)):
+                if src_path.is_file():
+                    shutil.copyfile(src_path, dst_path)
+                else:
+                    dst_path.unlink(missing_ok=True)
+        rec["platforms"][plat] = {
+            "rc": rc, "bytes": len(data),
+            "retry_count": len(attempts) - 1,
+            "retry_bytes": [a["bytes"] for a in attempts],
+            "retry_final_short": short,
+            "wall_s": round(time.time() - started, 2)}
 
     # 判据：三方退出码同为 0 + 签名流（8 字节/槽，大端）逐槽一致 + 长度 = 链例检查点数。
     # 解析/比对统一走 `signature.py`（长度断言、0xdeadbeef 未写槽都在那里判）。
@@ -364,6 +399,18 @@ def check_variant(task, cfg) -> dict:
                                               for p, b in blobs.items()))
     rec["bytes"] = {p: len(b) for p, b in blobs.items()}
     rec["ok"] = good
+    # 重试明细：第几次、各次字节数、命中哪次（成功以最终逐槽判定为准）。
+    for plat, entry in sorted(rec["platforms"].items()):
+        if entry["retry_count"]:
+            if entry["retry_final_short"]:
+                outcome = "%d 次仍空/短" % (entry["retry_count"] + 1)
+            elif good:
+                outcome = "命中第 %d 次（成功）" % entry["retry_count"]
+            else:
+                outcome = "第 %d 次非空/短（整体另有失败，见 notes）" % entry["retry_count"]
+            print("  RETRY %-22s %-8s retry_count=%d 各次字节=%s %s"
+                  % (stem, plat, entry["retry_count"],
+                     entry["retry_bytes"], outcome))
     return rec
 
 

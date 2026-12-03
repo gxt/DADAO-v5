@@ -18,6 +18,7 @@
   parse(blob, count)      -> list[int | None]（None = 未写哨兵）
   compare(got, want)      -> list[str]（每条 = 「槽 N 期望 0x… 实际 0x…」）
   unwritten(slots)        -> list[str]（只用「漏跑可见」的 scope 用）
+  is_short_or_empty(blob, count) -> bool（空/短流重试判定，`ISS-m20-005` 兜底）
   capture(platform, ...)  -> (rc, blob, log_path)
   run(cmd, ...)           -> (rc, blob, log_path)
   Emitter(asm)            -> begin/upd/dump（word-builder 形态）
@@ -42,6 +43,7 @@ SLOT = 8
 UNWRITTEN = 0xDEADBEEF
 ARG_TAIL = 0x7F8          # SIG_DUMP 参数块在签名区尾部（容量 0x800）
 MAX_SLOTS = 127           # inst 检查点上限（tests/inst/README.md）
+SIG_RETRY_LIMIT = 3       # 空/短流并发假红的**重试**上限（初始 1 次 + 至多 3 次）
 
 SEMIHOST_TAG = 0x3FF00
 SYS_WRITEC = 0x03
@@ -99,6 +101,17 @@ def compare(got, want) -> list:
 def unwritten(slots) -> list:
     """只检查「每个槽都被写过」（跨平台流的判定用它；`None` ⇒ 槽 N 未写）。"""
     return ["槽 %d 未写" % i for i, v in enumerate(slots) if v is None]
+
+
+def is_short_or_empty(blob, count) -> bool:
+    """空/短签名流判定：`count > 0` 且 `len(blob) < count × SLOT`。
+
+    只用于**并发偶发空/短流的有限重试**触发（`ISS-m20-005` 兜底），不替代
+    `parse` 的 fail-closed 长度断言：0 槽镜像（`count == 0`）的空流是合法
+    形态 ⇒ False（不重试）；满长流 ⇒ False；长流也不在此判据（由 `parse`
+    判红，不重试）。
+    """
+    return count > 0 and len(blob) < count * SLOT
 
 
 # ---------------------------------------------------------------------------
