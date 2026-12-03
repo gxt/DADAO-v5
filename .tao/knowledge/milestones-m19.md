@@ -32,12 +32,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m19-fpga-007 | 2026-12-03 18:10 | 4–8 h | 板级 `tests/inst` 批量 runner（先 10–20 例子集） |
-| m19-gem5-008 | 2026-12-03 12:38 | 2–4 h | gem5 Tiny FS 装载写握手字（VERSION/MAILBOX） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-gem5-008 | 2026-12-03 20:03 | gem5 Tiny FS 装载写 VERSION/MAILBOX（payload→VERSION→低半→高半）；Vast/K0 不变 |
 | m19-fpga-005 | 2026-12-03 18:05 | power 轮询 VERSION/MAILBOX 放核 + guest 侧 tohost semihosting（A）；BootROM 400 B |
 | m19-fpga-006 | 2026-12-03 18:05 | 上板端到端：链路 10/10；A `SYS_WRITE0`/B `SYS_EXIT(3)`/C `ld.o`+签名 224 B 逐字节一致 |
 | m19-chipyard-021 | 2026-12-03 14:07 | `+loadmem` 写 VERSION/MAILBOX（payload→VERSION→MAILBOX）；Vast 317 文件不变 |
