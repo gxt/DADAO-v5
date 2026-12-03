@@ -35,12 +35,12 @@
 | m20-testcases-050 | 2026-12-03 19:14 | 2–4 h | check_cfx02_regs 期望表按 ADR-0065 重派生（ISS-301） |
 | m20-llvm-010 | 2026-12-03 17:57 | 2–4 h | va_arg 128 位（fp128/int128）+ SigAtomicType=int |
 | m20-infra-025 | 2026-12-03 17:00 | 4–6 h | ABI 类型宽度审计（64 位优先；三组只读盘点，待用户逐项裁定） |
-| m20-infra-024 | 2026-12-03 16:57 | 1–2 天 | SysV IPC ABI：musl/QEMU/gem5-SE 对齐 asm-generic |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-024 | 2026-12-03 19:56 | SysV IPC ABI（musl/QEMU/gem5-SE；ipc64_perm 48B） |
 | m20-testcases-049 | 2026-12-03 19:46 | 注入独立 phase 目录（ISS-m20-161） |
 | m20-spec-013 | 2026-12-03 18:45 | ABI 0.9.5：stat64/类型口径/__int128（ADR-0067 Accepted） |
 | m20-gem5-016 | 2026-12-03 18:09 | semihosting 服务指针按 PA（ISS-120） |
