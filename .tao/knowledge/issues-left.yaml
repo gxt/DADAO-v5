@@ -460,9 +460,9 @@
   - linux
   - musl
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-023
   title: 【P2】共享 musl 静态产物在补丁集重放后未重建时无门控发现：`m18-integ-001` 在 master 上跑 kselftest 两次，`futex-wait-timeout`
     稳定 FAIL rc=1（`not ok 1 futex_waitv monotonic returned 22`）；根因是 `.work/source/musl/lib/{libc.a,crt1.o}`
     构建于 2026-11-24 11:13，早于 `m18-linux-016`（11-28 04:14 合入的 `__dadao_argmask` 449=0x09），`syscall()`
