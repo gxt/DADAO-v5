@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m19-testcases-015 | 2–4 h | 新增 `trap_semihosting` 用例（专测 semihosting 通路）｜**等 testcases-014** |
 | m19-testcases-012 | 1–2 h | inst 签名数据随 `tests/inst` 收口重生成｜**等共享目录静止** |
 | m19-chipyard-022 | 4–8 h | TSI-over-UART 失帧后重同步（ISS-548） |
 
