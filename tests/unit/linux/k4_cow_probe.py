@@ -84,6 +84,7 @@ CONTRACT_SEE = _REPO / ".tao" / "contracts" / "contract-see.md"
 #: milestone's self-test compiled in.  The slice is derived from this dict by
 #: `config_pins.config_lines()` -- never hand-written.
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_TIME_STOP": "n",

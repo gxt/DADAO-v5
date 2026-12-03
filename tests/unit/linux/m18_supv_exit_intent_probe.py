@@ -63,6 +63,7 @@ USER_LINE = "K2 probe P13: USER-MODE "
 
 #: The complete DADAO symbol set for this image (the K2 probe image).
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_EARLY_STOP": "y",
     "CONFIG_DADAO_K2_TIME_STOP": "n",

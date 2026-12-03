@@ -76,6 +76,7 @@ TIME_C = "arch/dadao/kernel/time.c"
 #: Every milestone symbol pinned, only this probe compiled in
 #: (`make check-config-pins`; an int pinned "n" is "left unset").
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_TIME_STOP": "n",

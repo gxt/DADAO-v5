@@ -94,6 +94,7 @@ GROUPS = "SCER"
 #: C3 requires the key set to equal the Kconfig set).  The K6 image is the
 #: production boot: every milestone probe off, the K6 continuation on.
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_TIME_STOP": "n",

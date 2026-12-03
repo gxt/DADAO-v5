@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/setup.c b/arch/dadao/kernel/setup.c
 new file mode 100644
-index 000000000..68220dbaf
+index 000000000..192661ae6
 --- /dev/null
 +++ b/arch/dadao/kernel/setup.c
-@@ -0,0 +1,598 @@
+@@ -0,0 +1,678 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO kernel setup — K1: parse the fixed boot info block and enter
@@ -27,9 +27,12 @@ index 000000000..68220dbaf
 +#include <linux/ioport.h>
 +#include <linux/memblock.h>
 +#include <linux/mm.h>
++#include <linux/mman.h>
 +#include <linux/sched.h>
++#include <linux/sched/signal.h>
 +#include <linux/sched/task.h>
 +#include <linux/sched/task_stack.h>
++#include <linux/uaccess.h>
 +#include <linux/start_kernel.h>
 +#include <linux/string.h>
 +#include <linux/console.h>
@@ -576,8 +579,40 @@ index 000000000..68220dbaf
 +	 */
 +}
 +
++/*
++ * fs/exec.c calls this after the generic stack relocation has settled the data
++ * VMA at `stack_top - DADAO_MEMRAS_SIZE` (asm/setup.h).  Record the real top
++ * for start_thread() and map the 64 KiB MemRAS above the data: the hardware's
++ * spill uses ordinary user stores, so the region has to be a writable VMA
++ * (DADAO-21 §3.5).  The mmap lock is already dropped here, so the mapping is
++ * made through the ordinary `vm_mmap()` path (which also keeps the VMA tree
++ * and the accounting consistent).
++ */
++int arch_setup_arg_pages(struct mm_struct *mm, unsigned long stack_top)
++{
++	unsigned long base = stack_top - DADAO_MEMRAS_SIZE;
++	unsigned long addr;
++
++	if (WARN_ON_ONCE(!mm || stack_top <= DADAO_MEMRAS_SIZE))
++		return -EINVAL;
++
++	current->thread.stack_top = stack_top;
++	addr = vm_mmap(NULL, base, DADAO_MEMRAS_SIZE,
++		       PROT_READ | PROT_WRITE,
++		       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, 0);
++	if (addr != base) {
++		current->thread.stack_top = 0;
++		pr_err_ratelimited("dadao: cannot map the MemRAS at %#lx (ret=%#lx)\n",
++				   base, addr);
++		return (long)addr < 0 ? (int)(long)addr : -ENOMEM;
++	}
++	return 0;
++}
++
 +void start_thread(struct pt_regs *regs, unsigned long pc, unsigned long sp)
 +{
++	unsigned long sp_top = current->thread.stack_top;
++
 +	memset(regs, 0, sizeof(*regs));
 +	regs->ip = pc;
 +	regs->rb[1] = sp;
@@ -585,6 +620,29 @@ index 000000000..68220dbaf
 +	/* m14-linux-045: the frame describes a *user* context; the entry stubs
 +	 * refresh it from the hardware on every exception. */
 +	regs->status = DADAO_STATUS_USER;
++
++	/*
++	 * DADAO-21 §3.5 / contract-abi §2.4: the new image starts with
++	 * RACNT = 0 and MRPTR = stack_top - 8, the top slot of the MemRAS.  The
++	 * slot itself is zero (an invalid entry), so a `ret` taken at RACNT == 0
++	 * reads it and raises RASUF instead of returning through it.  The top
++	 * must come from setup_arg_pages(), never from TASK_SIZE: with stack
++	 * randomisation it moves with the stack.
++	 */
++	if (unlikely(!sp_top)) {
++		/* No exec path recorded a top: fail explicitly, do not guess one. */
++		pr_err_ratelimited("dadao: start_thread without a recorded stack top\n");
++		force_sig(SIGSEGV);
++		return;
++	}
++	regs->ra[0] = sp_top - 8;
++	if (unlikely(put_user(0UL, (unsigned long __user *)(sp_top - 8)))) {
++		pr_err_ratelimited("dadao: cannot seed the MemRAS sentinel at %#lx\n",
++				   sp_top - 8);
++		force_sig(SIGSEGV);
++		return;
++	}
++
 +	/*
 +	 * K6 (m18-linux-001): an exec from a kernel thread returns to user
 +	 * without a context switch, so the umon entry would otherwise pick the
@@ -593,6 +651,28 @@ index 000000000..68220dbaf
 +	 */
 +	dadao_user_stack_top = (unsigned long)task_stack_page(current) +
 +			       THREAD_SIZE;
++
++#ifdef CONFIG_DADAO_MEMRAS_SELFTEST
++	{
++		unsigned long slot = 0;
++
++		if (get_user(slot, (unsigned long __user *)(sp_top - 8)))
++			dadao_early_exit(DADAO_MEMRAS_FAIL_SLOT);
++		dadao_early_printf("K4 stack: sp_top=%#lx sp=%#lx ra0=%#lx "
++				   "slot=%#lx\n", sp_top, sp, regs->ra[0], slot);
++		/*
++		 * The ra0 value is judged by memras_probe.py rather than
++		 * ending the boot here, so the RA0 injection (ra0 = 0) still
++		 * reaches the user program and shows the depth-96 RASOF.
++		 */
++		if (slot)
++			dadao_early_exit(DADAO_MEMRAS_FAIL_SLOT);
++		if (sp > sp_top - DADAO_MEMRAS_SIZE - STACK_TOP_INIT_GAP)
++			dadao_early_exit(DADAO_MEMRAS_FAIL_SP);
++		if ((sp_top & (PAGE_SIZE - 1)) || sp_top > TASK_SIZE)
++			dadao_early_exit(DADAO_MEMRAS_FAIL_TOP);
++	}
++#endif
 +}
 +
 +void flush_thread(void)

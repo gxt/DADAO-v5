@@ -76,6 +76,7 @@ CONTRACT_ABI = _REPO / ".tao" / "contracts" / "contract-abi.md"
 #: (`make check-config-pins`, ISS-470; an int pinned ``"n"`` is "left unset"
 #: because its `depends on` is not met).
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     # Production symbol (arch/dadao/Kconfig), not a milestone boundary: pin it
     # off so a shared build tree cannot hand this image the K6 shell.
     "CONFIG_DADAO_K6_SHELL": "n",

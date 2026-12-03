@@ -55,6 +55,7 @@ from tools.linux.suite import suite_paths           # noqa: E402
 #: image is a production boot, so no milestone probe may run inside it
 #: (``check-config-pins`` C3 requires the key set to equal the Kconfig set).
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_TIME_STOP": "n",

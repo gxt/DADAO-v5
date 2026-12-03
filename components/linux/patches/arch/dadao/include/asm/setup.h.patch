@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/setup.h b/arch/dadao/include/asm/setup.h
 new file mode 100644
-index 000000000..aa6079edf
+index 000000000..15735f1ac
 --- /dev/null
 +++ b/arch/dadao/include/asm/setup.h
-@@ -0,0 +1,272 @@
+@@ -0,0 +1,297 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef __ASM_SETUP_H
 +#define __ASM_SETUP_H
@@ -12,7 +12,32 @@ index 000000000..aa6079edf
 +
 +#define COMMAND_LINE_SIZE	1024
 +
++/*
++ * DADAO-21 §3.5 / contract-abi §2.4: the 64 KiB below the initial user stack
++ * top is the MemRAS.  `setup_arg_pages()` places the initial stack data below
++ * it and `start_thread()` points `ra0.MRPTR` at its top slot.
++ */
++#define DADAO_MEMRAS_SIZE	(64UL * 1024UL)
++/* The generic executor asks for the data top this much below the real top. */
++#define arch_stack_data_top(top)	((top) - DADAO_MEMRAS_SIZE)
++
 +#ifndef __ASSEMBLY__
++struct mm_struct;
++
++/*
++ * Exec stack finalisation (fs/exec.c, setup_arg_pages), called after the
++ * generic code moved the data VMA to `stack_top - DADAO_MEMRAS_SIZE` and
++ * dropped the mmap lock.  The arch hook records the real top for
++ * `start_thread()` and maps the 64 KiB MemRAS `[stack_top - 64 KiB,
++ * stack_top)` read/write in the new address space.  Returns 0 or -errno.
++ */
++int arch_setup_arg_pages(struct mm_struct *mm, unsigned long stack_top);
++
++/* Guest FAIL points of the MemRAS self-test image (spec/Kaiwu §7.1). */
++#define DADAO_MEMRAS_FAIL_RA0		0x4b
++#define DADAO_MEMRAS_FAIL_SLOT		0x4c
++#define DADAO_MEMRAS_FAIL_SP		0x4d
++#define DADAO_MEMRAS_FAIL_TOP		0x4e
 +/* Fixed boot info block (contract-linux-boot §4). */
 +struct dadao_boot_info {
 +	u32	magic;

@@ -75,6 +75,7 @@ NTHREADS = 4
 #: C3 requires the key set to equal the Kconfig set).  This is the production
 #: boot the K6 gate uses: every probe off, the K6 continuation on.
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_TIME_STOP": "n",

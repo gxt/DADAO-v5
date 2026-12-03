@@ -90,6 +90,7 @@ SOURCE = linux_paths.linux_source_dir()
 #: Every boundary pinned (`make check-config-pins`, ISS-470): the K4 image has no
 #: stop inside setup_arch() and no other milestone's self-test compiled in.
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_TIME_STOP": "n",

@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/Kconfig.debug b/arch/dadao/Kconfig.debug
 new file mode 100644
-index 000000000..4fad47e39
+index 000000000..f0d51a85c
 --- /dev/null
 +++ b/arch/dadao/Kconfig.debug
-@@ -0,0 +1,445 @@
+@@ -0,0 +1,457 @@
 +# SPDX-License-Identifier: GPL-2.0
 +# DADAO debug options.
 +#
@@ -449,3 +449,15 @@ index 000000000..4fad47e39
 +	  It runs from a `late_initcall` and ends the boot.  This is test
 +	  scaffolding (the m14-linux-028 gate builds a probe image with it); it is
 +	  not part of the image the later milestones boot.
++
++config DADAO_MEMRAS_SELFTEST
++	bool "Report/verify the initial user stack top and MemRAS on every exec"
++	default n
++	depends on ARCH_SEMIHOSTING_CONSOLE
++	help
++	  M20 (m20-linux-015): make `start_thread()` report the initial user
++	  stack top it received from `setup_arg_pages()`, verify that
++	  `ra0.MRPTR == stack_top - 8` with the sentinel slot zero, and verify
++	  that the initial stack data (`SP` = argc) sits below the 64 KiB
++	  MemRAS.  It is a probe image switch: the normal images pin it off, so
++	  their boot stream is unchanged.

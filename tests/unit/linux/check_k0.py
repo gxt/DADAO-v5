@@ -124,6 +124,7 @@ CPIO_TRAILER = "TRAILER!!!"
 #: "left unset" -- its `depends on` is not met, so Kconfig drops it (see
 #: tools/linux/config_pins.py).
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "y",
     "CONFIG_DADAO_K2_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_TIME_STOP": "n",

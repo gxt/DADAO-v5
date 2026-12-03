@@ -109,6 +109,7 @@ KTHREAD_C = "kernel/kthread.c"
 #: one probe, after `kernel_init_freeable()`.  The other K4 probes stop at the
 #: boundary or need their own image, so all of them are pinned off.
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_TIME_STOP": "n",

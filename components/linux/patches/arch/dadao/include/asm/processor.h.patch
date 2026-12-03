@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/processor.h b/arch/dadao/include/asm/processor.h
 new file mode 100644
-index 000000000..7c5cd460c
+index 000000000..17c4c9af9
 --- /dev/null
 +++ b/arch/dadao/include/asm/processor.h
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,154 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef __ASM_PROCESSOR_H
 +#define __ASM_PROCESSOR_H
@@ -92,6 +92,16 @@ index 000000000..7c5cd460c
 +	 * carries it across tasks.
 +	 */
 +	unsigned long irq_flags;
++	/*
++	 * The initial user stack top `setup_arg_pages()` was given
++	 * (`randomize_stack_top(STACK_TOP)`), kept from exec to
++	 * `start_thread()`.  It is the top of the 64 KiB MemRAS
++	 * (`[stack_top - DADAO_MEMRAS_SIZE, stack_top)`, spec/DADAO-21 §3.5),
++	 * so it must follow stack randomisation rather than being re-derived
++	 * from `TASK_SIZE`.  Only an exec sets it; a forked task inherits its
++	 * parent's `ra0` in the copied frame instead.
++	 */
++	unsigned long stack_top;
 +};
 +
 +#define INIT_THREAD  { }
@@ -107,6 +117,18 @@ index 000000000..7c5cd460c
 +/* Stack grows down from the top of user space. */
 +#define STACK_TOP		TASK_SIZE
 +#define STACK_TOP_MAX		TASK_SIZE
++
++/*
++ * DADAO-21 §3.5: the top 64 KiB below the *initial* stack top is the MemRAS,
++ * and all initial stack data (argc/argv/envp/auxv/strings) lives below it.
++ *
++ * `STACK_TOP_INIT_GAP` is the extra slack `create_init_stack_vma()` leaves
++ * between that data and the MemRAS boundary: the first string is copied
++ * top-down from `vma_end - sizeof(void *) - STACK_TOP_INIT_GAP`, so its last
++ * byte is at `vma_end - 9 - STACK_TOP_INIT_GAP`, i.e. 16 bytes or more below
++ * the boundary once the VMA ends one MemRAS under `stack_top`.
++ */
++#define STACK_TOP_INIT_GAP	0x10UL
 +
 +/*
 + * mmap layout: user space [0, 2 TiB), no ASLR in K0.

@@ -144,6 +144,7 @@ SPEC_SRAM = {"hmon": 0x0FFF_0000_0000, "smon": 0x0BFF_0000_0000}
 #: complete set is what `make check-config-pins` enforces (`ISS-470`); an int
 #: pinned ``"n"`` is "left unset" because its `depends on` is not met.
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "y",
     "CONFIG_DADAO_K2_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_TIME_STOP": "n",

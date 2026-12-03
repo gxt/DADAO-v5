@@ -79,7 +79,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         linux-defconfig linux-vmlinux linux-initramfs \
         check-linux-toolchain check-linux-boot-contract check-config-pins \
         check-linux-k0 check-linux-k1 \
-        check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 \
+        check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 check-linux-memras \
         check-picolibc-tests check-picolibc-tests-full \
         check-modules check-full check-components check-knowledge-refs check-comment-refs \
         check-inst-asm inst-signature-data check-tests-index check-inst-macro-scope check-arch check-arch-smoke check-arch-self-test \
@@ -192,7 +192,7 @@ GATE_LOCKED_TARGETS = install-host install-cfx-aliases clean-work \
                       build-builtins build-bootrom build-picolibc build-musl build-musl-shared \
                       build-busybox \
                       linux-defconfig linux-vmlinux linux-initramfs \
-                      check-linux-k0 check-linux-k1 check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 \
+                      check-linux-k0 check-linux-k1 check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 check-linux-memras \
                       test-codegen test-elf test-m6 test-picolibc-smoke \
                       check-lit check-lit-full \
                       check-inst-asm check-idl check-arch check-arch-smoke \
@@ -1231,6 +1231,12 @@ _locked-check-linux-switch-last:
 # probe expects the test-only depth-64 overflow to end the boot as RASOF.
 _locked-check-linux-ra0:
 	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/k4_switch_probe.py --case RA0 --no-inject
+
+# L2 (not L1): m20-linux-015's initial stack top + 64 KiB MemRAS, judged on a
+# K6-style image (`CONFIG_DADAO_MEMRAS_SELFTEST=y`).  It builds its own image,
+# so it stays off the L1 path like the other end-to-end Linux gates.
+_locked-check-linux-memras:
+	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/memras_probe.py
 
 check-linux-toolchain:
 	@$(PYTHON) tests/unit/linux/check_toolchain.py

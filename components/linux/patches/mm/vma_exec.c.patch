@@ -1,0 +1,30 @@
+diff --git a/mm/vma_exec.c b/mm/vma_exec.c
+index 5cee8b7ef..423b7d9b3 100644
+--- a/mm/vma_exec.c
++++ b/mm/vma_exec.c
+@@ -8,6 +8,16 @@
+ #include "vma_internal.h"
+ #include "vma.h"
+ 
++/*
++ * DADAO-21 §3.5: leave the initial stack data strictly below the 64 KiB MemRAS
++ * boundary.  The generic code starts the first string at `vma_end - 8`; the
++ * arch may ask for extra slack there.  Other architectures keep the historical
++ * layout (0).
++ */
++#ifndef STACK_TOP_INIT_GAP
++#define STACK_TOP_INIT_GAP	0UL
++#endif
++
+ /*
+  * Relocate a VMA downwards by shift bytes. There cannot be any VMAs between
+  * this VMA and its relocated range, which will now reside at [vma->vm_start -
+@@ -151,7 +161,7 @@ int create_init_stack_vma(struct mm_struct *mm, struct vm_area_struct **vmap,
+ 	mm->stack_vm = mm->total_vm = 1;
+ 	mmap_write_unlock(mm);
+ 	*vmap = vma;
+-	*top_mem_p = vma->vm_end - sizeof(void *);
++	*top_mem_p = vma->vm_end - sizeof(void *) - STACK_TOP_INIT_GAP;
+ 	return 0;
+ 
+ err:

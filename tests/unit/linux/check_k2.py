@@ -101,6 +101,7 @@ SCRATCH = (Path(os.environ.get("K2G_TMP")
 #: complete set for the K2 image (enforced by `make check-config-pins`, ISS-470);
 #: `IMAGE_PINS` holds the per-image overrides only.
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_EARLY_STOP": "y",
     "CONFIG_DADAO_K2_TIME_STOP": "n",

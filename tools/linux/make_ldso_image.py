@@ -104,6 +104,7 @@ INJECT_TIMEOUT = int(os.environ.get("LDSO_INJECT_TIMEOUT", "60"))
 #: continuation).  ``check-config-pins`` C3 compares the key set with the
 #: Kconfig source, so a new symbol cannot be forgotten here.
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_TIME_STOP": "n",

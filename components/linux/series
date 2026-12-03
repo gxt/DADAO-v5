@@ -103,4 +103,5 @@ init/do_mounts.c.patch
 init/main.c.patch
 kernel/exit.c.patch
 kernel/workqueue.c.patch
+mm/vma_exec.c.patch
 usr/initramfs_data.S.patch

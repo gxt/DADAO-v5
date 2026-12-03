@@ -62,6 +62,7 @@ SOURCE = linux_paths.linux_source_dir()
 #: (`make check-config-pins`, ISS-470; an int pinned ``"n"`` is "left unset"
 #: because its `depends on` is not met).
 CONFIG_PINS = {
+    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
     "CONFIG_DADAO_K1_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_EARLY_STOP": "n",
     "CONFIG_DADAO_K2_TIME_STOP": "n",

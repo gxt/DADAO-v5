@@ -1,5 +1,5 @@
 diff --git a/fs/exec.c b/fs/exec.c
-index a598d48b5..976169e7d 100644
+index a598d48b5..7b1aec575 100644
 --- a/fs/exec.c
 +++ b/fs/exec.c
 @@ -47,6 +47,7 @@
@@ -10,7 +10,41 @@ index a598d48b5..976169e7d 100644
  #include <linux/utsname.h>
  #include <linux/pid_namespace.h>
  #include <linux/module.h>
-@@ -1747,6 +1748,10 @@ static int exec_binprm(struct linux_binprm *bprm)
+@@ -606,6 +607,7 @@ int setup_arg_pages(struct linux_binprm *bprm,
+ {
+ 	int ret;
+ 	unsigned long stack_shift;
++	unsigned long arch_stack_top = stack_top;
+ 	struct mm_struct *mm = current->mm;
+ 	struct vm_area_struct *vma = bprm->vma;
+ 	struct vm_area_struct *prev = NULL;
+@@ -639,6 +641,14 @@ int setup_arg_pages(struct linux_binprm *bprm,
+ #else
+ 	stack_top = arch_align_stack(stack_top);
+ 	stack_top = PAGE_ALIGN(stack_top);
++	/*
++	 * DADAO-21 §3.5: the top 64 KiB of the user stack is the MemRAS.  The
++	 * initial stack data lives below it; the arch hook records the real top
++	 * for `start_thread()` and extends the VMA back over the MemRAS once
++	 * the generic relocation has settled.
++	 */
++	arch_stack_top = stack_top;
++	stack_top = arch_stack_data_top(stack_top);
+ 
+ 	if (unlikely(stack_top < mmap_min_addr) ||
+ 	    unlikely(vma->vm_end - vma->vm_start >= stack_top - mmap_min_addr))
+@@ -722,6 +732,10 @@ int setup_arg_pages(struct linux_binprm *bprm,
+ 
+ out_unlock:
+ 	mmap_write_unlock(mm);
++#ifndef CONFIG_STACK_GROWSUP
++	if (!ret)
++		ret = arch_setup_arg_pages(mm, arch_stack_top);
++#endif
+ 	return ret;
+ }
+ EXPORT_SYMBOL(setup_arg_pages);
+@@ -1747,6 +1761,10 @@ static int exec_binprm(struct linux_binprm *bprm)
  			return -ELOOP;
  
  		ret = search_binary_handler(bprm);
@@ -21,7 +55,7 @@ index a598d48b5..976169e7d 100644
  		if (ret < 0)
  			return ret;
  		if (!bprm->interpreter)
-@@ -2049,4 +2054,5 @@ fs_initcall(init_fs_exec_sysctls);
+@@ -2049,4 +2067,5 @@ fs_initcall(init_fs_exec_sysctls);
  
  #ifdef CONFIG_EXEC_KUNIT_TEST
  #include "tests/exec_kunit.c"
