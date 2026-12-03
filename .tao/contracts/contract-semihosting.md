@@ -1,8 +1,8 @@
 # semihosting 合约（M5）
 
-> **版本：0.8.2** [DADAO-22 §1. 调用约定][DADAO-12 §1. 运行模式与核芯功能扩展]
+> **版本：0.8.3** [DADAO-22 §1. 调用约定][DADAO-12 §1. 运行模式与核芯功能扩展]
 >
-> **来源**：决策 `.tao/adr/adr-0020-see-semihosting.md`（`ADR-0020`，Accepted，`D1`–`D8`/`D14`）；规范正文 `spec/Kaiwu-测试机运行环境.md §5`（v5 自定）；调用约定引用 `spec/DADAO-22-SBI-主管系统二进制接口.md`（0.8.2）、`spec/DADAO-21-ABI-应用程序二进制接口.md`（0.9.2）；服务号值语义取自 Arm Semihosting（`Semihosting for AArch32 and AArch64`）。
+> **来源**：决策 `.tao/adr/adr-0020-see-semihosting.md`（`ADR-0020`，Accepted，`D1`–`D8`/`D14`）；规范正文 `spec/Kaiwu-测试机运行环境.md §5`（v5 自定）；调用约定引用 `spec/DADAO-22-SBI-主管系统二进制接口.md`（0.8.3）、`spec/DADAO-21-ABI-应用程序二进制接口.md`（0.9.2）；服务号值语义取自 Arm Semihosting（`Semihosting for AArch32 and AArch64`）。
 >
 > **范围**：v5 测试机 semihosting——入口判定（tag）、调用约定、完整 25 服务表、返回机制、停机（`SYS_EXIT`）、已知风险。SEE/HEE 运行环境见 `contract-see.md`。
 >
@@ -64,6 +64,7 @@
 | `0x31` | `SYS_TICKFREQ` | `SYS_ELAPSED` 的 tick 频率（ticks/秒，**描述该实现的 tick**）[ADR-0058 D1] | 无参数；返回 ticks/秒 / `−1` |
 
 - `SYS_SYNCCACHE (0x19)` 在 Arm Semihosting `Release 2.0` 中列为保留号；v5 沿用共享层既有号值并纳入服务集。[ADR-0020 D3]
+- `SYS_ISTTY (0x09)`：句柄指向**已打开**文件/设备时返回该文件/设备的**真实 isatty**（普通文件恒 `0`，终端设备 `1`）；**未打开的标准句柄 `0`/`1`/`2`** 返回底层设备（宿主控制台/console chardev）的真实 isatty，**不硬编码 `1`**。[Machine-01 §5.3]
 
 ## §4 返回机制
 
@@ -97,6 +98,7 @@
 
 ## 附录 B：变更记录（v5 扩展）
 
+- **2026-12-03**：随 SEE/SBI 互锁组升至 0.8.3；`§3` 补 `SYS_ISTTY` 标准句柄 `0`/`1`/`2` 与已打开文件的真实 isatty 语义（普通文件恒 `0`），正文同步 `Kaiwu §5.3`。
 - **2026-12-02**：随 SEE/SBI 版本升至 0.8.2（`ADR-0065` 现场寄存器重排）；semihosting 服务表与调用约定不变。
 
 - **2026-11-15**：§2 补「指针一律为物理地址（PA）、不经页表翻译」（参数块指针与 `SYS_WRITEC`/`SYS_WRITE0` 的指针），并写明它与内核启动 ABI 的「ABI 地址一律 VA」分属两条接口；附录 A 的 §2 行同步。**授权**：用户 2026-11-15 裁定「1：选1，PA」（渠道 = 经主会话问答）。**版本不变**（`0.7.1`）：`docs/Process-02` 规定合约版本号跟随 `spec/` 已发布版本，本次属 v5 扩展注记，不改上游 spec 版本；正文本体同步在 `spec/Kaiwu §5.2`（v5 自定册）。

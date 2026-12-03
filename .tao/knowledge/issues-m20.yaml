@@ -1596,9 +1596,9 @@
   - gem5
   - chipyard
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-integ-011
   title: 【P3】semihosting 未打开句柄的 `SYS_ISTTY(1/2)` 三平台不一致（候选 divergence，契约
     §3 未规定该值）：QEMU 对 `GuestFDConsole` 硬编码返回 1；chipyard RTL 用 `isatty(fileno(console))`，
     在 `+semiout=<file>`（cfx3 直连）时为 0；QEMU 自己 `SYS_OPEN(":tt")` 后的句柄走 `host_isatty`，

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/semihosting.hh b/src/arch/dadao/semihosting.hh
 new file mode 100644
-index 0000000..0e8e99a
+index 0000000..12d91a9
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.hh
-@@ -0,0 +1,247 @@
+@@ -0,0 +1,252 @@
 +// DADAO FS semihosting (Kaiwu-Tiny): the DADAO ISA adaptor over gem5's
 +// generic BaseSemihosting.
 +//
@@ -155,6 +155,11 @@ index 0000000..0e8e99a
 +    // Console services go through the configured sink (--console-out).
 +    RetErrno callConsoleWriteC(ThreadContext *tc, InPlaceArg arg);
 +    RetErrno callConsoleWrite0(ThreadContext *tc, InPlaceArg arg);
++
++    // SYS_ISTTY: an unopened standard handle 0/1/2 reports the host fd's real
++    // isatty (contract-semihosting §3, user ruling 2026-12-03).  A handle the
++    // guest opened always wins.
++    RetErrno callDadaoIsTTY(ThreadContext *tc, Handle handle);
 +
 +    // SYS_TICKFREQ and SYS_ELAPSED share ticksPerSecond.  BaseSemihosting
 +    // reports semiTick(sim_clock::Frequency) = 1e12 >> 8 for both, which is

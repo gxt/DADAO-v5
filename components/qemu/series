@@ -9,6 +9,7 @@ hw/dadao/meson.build.patch
 hw/meson.build.patch
 include/qemu/base-arch-defs.h.patch
 include/semihosting/common-semi.h.patch
+include/semihosting/console.h.patch
 include/system/memory.h.patch
 linux-user/dadao/cpu_loop.c.patch
 linux-user/dadao/elfload.c.patch
@@ -40,6 +41,7 @@ linux-user/user-mmap.h.patch
 qapi/machine.json.patch
 qemu-options.hx.patch
 semihosting/arm-compat-semi.c.patch
+semihosting/console.c.patch
 semihosting/syscalls.c.patch
 system/memory.c.patch
 target/Kconfig.patch

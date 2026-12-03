@@ -1,11 +1,13 @@
 diff --git a/src/arch/dadao/semihosting.cc b/src/arch/dadao/semihosting.cc
 new file mode 100644
-index 0000000..d2191d8
+index 0000000..393361b
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.cc
-@@ -0,0 +1,192 @@
+@@ -0,0 +1,207 @@
 +// DADAO FS semihosting implementation.
 +#include "arch/dadao/semihosting.hh"
++
++#include <unistd.h>
 +
 +#include <cerrno>
 +#include <cstdio>
@@ -39,7 +41,7 @@ index 0000000..d2191d8
 +        {SYS_READ, {"SYS_READ", &Semihosting::callRead}},
 +        {SYS_READC, {"SYS_READC", &Semihosting::callReadC}},
 +        {SYS_ISERROR, {"SYS_ISERROR", &Semihosting::callIsError}},
-+        {SYS_ISTTY, {"SYS_ISTTY", &Semihosting::callIsTTY}},
++        {SYS_ISTTY, {"SYS_ISTTY", &Semihosting::callDadaoIsTTY}},
 +        {SYS_SEEK, {"SYS_SEEK", &Semihosting::callSeek}},
 +        {SYS_FLEN, {"SYS_FLEN", &Semihosting::callFLen}},
 +        {SYS_TMPNAM, {"SYS_TMPNAM", &Semihosting::callTmpNam}},
@@ -127,6 +129,19 @@ index 0000000..d2191d8
 +    std::fflush(console);
 +    // No defined return value (spec): report QEMU's no-return marker.
 +    return retOK(noReturnMark);
++}
++
++Semihosting::RetErrno
++Semihosting::callDadaoIsTTY(ThreadContext *tc, Handle handle)
++{
++    // A handle the guest actually opened always wins.  Only an unopened
++    // standard handle falls through to the host fd's real terminal status
++    // (contract-semihosting §3, user ruling 2026-12-03).
++    if (handle < files.size() && files[handle])
++        return BaseSemihosting::callIsTTY(tc, handle);
++    if (handle <= 2)
++        return retOK(::isatty(static_cast<int>(handle)) ? 1 : 0);
++    return retError(EBADF);
 +}
 +
 +uint64_t

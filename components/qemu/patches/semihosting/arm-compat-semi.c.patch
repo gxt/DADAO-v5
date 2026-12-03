@@ -1,5 +1,5 @@
 diff --git a/semihosting/arm-compat-semi.c b/semihosting/arm-compat-semi.c
-index 5e5f181..1a95bae 100644
+index 5e5f181..fcf3713 100644
 --- a/semihosting/arm-compat-semi.c
 +++ b/semihosting/arm-compat-semi.c
 @@ -216,8 +216,61 @@ static LayoutInfo common_semi_find_bases(CPUState *cs)
@@ -240,21 +240,40 @@ index 5e5f181..1a95bae 100644
  
      case TARGET_SYS_ISERROR:
      {
-@@ -506,7 +642,12 @@ void do_common_semihosting(CPUState *cs)
+@@ -506,7 +642,31 @@ void do_common_semihosting(CPUState *cs)
      }
      case TARGET_SYS_ISTTY:
          GET_ARG(0);
 -        semihost_sys_isatty(cs, common_semi_istty_cb, arg0);
++        /*
++         * Standard handles 0/1/2 the guest has not opened report the real
++         * isatty of the console sink, not a constant (contract-semihosting
++         * §3, user ruling 2026-12-03).  A handle the guest opened always
++         * wins: common_semi_std_out() only matches *unopened* 1/2, and
++         * SYS_OPEN never hands out 0.  With target=gdb the console is a gdb
++         * channel, so keep its historical interactive answer.
++         */
++#ifndef CONFIG_USER_ONLY
 +        if (common_semi_std_out(arg0)) {
-+            /* A standard handle is an interactive device (RTL console_handle). */
-+            common_semi_cb(cs, 1, 0);
-+        } else {
++            /*
++             * Keep the historical interactive answer on the gdb console,
++             * whose transport is not a host terminal; every other console
++             * reports its chardev's real isatty.
++             */
++            common_semi_cb(cs, use_gdb_syscalls() ? 1 :
++                           (qemu_semihosting_console_isatty() ? 1 : 0), 0);
++        } else if (arg0 == 0 && !use_gdb_syscalls()) {
++            /* SYS_OPEN never hands out 0, so handle 0 is always standard. */
++            common_semi_cb(cs, qemu_semihosting_console_isatty() ? 1 : 0, 0);
++        } else
++#endif
++        {
 +            semihost_sys_isatty(cs, common_semi_istty_cb, arg0);
 +        }
          break;
  
      case TARGET_SYS_SEEK:
-@@ -516,10 +657,25 @@ void do_common_semihosting(CPUState *cs)
+@@ -516,10 +676,25 @@ void do_common_semihosting(CPUState *cs)
          break;
  
      case TARGET_SYS_FLEN:

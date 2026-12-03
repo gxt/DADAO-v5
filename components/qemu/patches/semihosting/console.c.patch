@@ -1,0 +1,56 @@
+diff --git a/semihosting/console.c b/semihosting/console.c
+index 91e5d50..0ff1db0 100644
+--- a/semihosting/console.c
++++ b/semihosting/console.c
+@@ -24,6 +24,10 @@
+ #include "qemu/log.h"
+ #include "chardev/char.h"
+ #include "chardev/char-fe.h"
++#ifndef _WIN32
++#include "chardev/char-fd.h"
++#include "io/channel-file.h"
++#endif
+ #include "qemu/main-loop.h"
+ #include "qapi/error.h"
+ #include "qemu/fifo8.h"
+@@ -118,6 +122,40 @@ int qemu_semihosting_console_write(void *buf, int len)
+     }
+ }
+ 
++bool qemu_semihosting_console_isatty(void)
++{
++#ifndef _WIN32
++    FDChardev *fd;
++    QIOChannel *ioc;
++    QIOChannelFile *fioc;
++
++    if (!console.chr) {
++        /* No chardev: output falls back to stderr (see ..._console_write). */
++        return isatty(STDERR_FILENO);
++    }
++    if (object_dynamic_cast(OBJECT(console.chr), TYPE_CHARDEV_PTY)) {
++        /*
++         * A pty chardev is a terminal even though its own end is the master
++         * side (isatty() is false there); report the pty as interactive.
++         */
++        return true;
++    }
++    fd = (FDChardev *)object_dynamic_cast(OBJECT(console.chr), TYPE_CHARDEV_FD);
++    if (fd) {
++        ioc = fd->ioc_out ? fd->ioc_out : fd->ioc_in;
++        fioc = ioc ? (QIOChannelFile *)object_dynamic_cast(
++                         OBJECT(ioc), TYPE_QIO_CHANNEL_FILE)
++                   : NULL;
++        if (fioc) {
++            return isatty(fioc->fd);
++        }
++    }
++    return false;
++#else
++    return false;
++#endif
++}
++
+ void qemu_semihosting_console_init(Chardev *chr)
+ {
+     console.chr = chr;

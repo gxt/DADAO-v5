@@ -1,8 +1,8 @@
 # Cache 维护接口合约（`cfx_cache` / cfx5）
 
-> **版本：0.8.2** [DADAO-12 §4.6 cfx_cache - cache organization]
+> **版本：0.8.3** [DADAO-12 §4.6 cfx_cache - cache organization]
 >
-> **来源**：`spec/DADAO-12-SEE-主管系统运行环境.md`（0.8.2）的 `§1`/`§3.7`/`§4.6`/`§5.2`；测试机运行环境正文 `spec/Kaiwu-测试机运行环境.md`（0.4.8-rc，`§3`/`§3.2`）；寄存器位定义、控制字编码、命令语义与本合约的测试机约定为用户 2026-11-20 与 2026-11-22 的问答结论（句末标 `[spec-decision]`）。版本取 `README.md` 版本表的 SEE / SBI 已发布版，与 `contract-see.md`/`contract-tlb.md` 同法。
+> **来源**：`spec/DADAO-12-SEE-主管系统运行环境.md`（0.8.3）的 `§1`/`§3.7`/`§4.6`/`§5.2`；测试机运行环境正文 `spec/Kaiwu-测试机运行环境.md`（0.4.9-rc，`§3`/`§3.2`）；寄存器位定义、控制字编码、命令语义与本合约的测试机约定为用户 2026-11-20 与 2026-11-22 的问答结论（句末标 `[spec-decision]`）。版本取 `README.md` 版本表的 SEE / SBI 已发布版，与 `contract-see.md`/`contract-tlb.md` 同法。
 >
 > **范围**：`cfx_cache` 的寄存器面（`cache_exist`/`cache_enable`/`cache_ctrl`/`cache_addr_start`/`cache_addr_size`）、存在与使能语义、控制字的选择/操作/范围三维与判序、三档范围匹配、I/D 两侧的 `clean`/`invalidate`/`flush` 作用、同步完成与失败语义、per-hart 与测试机实现范围（含 `cache-model=off|on` 的机器配置维度）；消费方 = 各实现的 `cfx5` 落地与 `tests/arch` 的 cache 探针。cache 组织（容量、行大小、组数、替换策略）由实现决定，不在本合约内。
 >
@@ -68,6 +68,7 @@
 
 ## §8 变更记录
 
+- **0.8.3（2026-12-03）**：随 SEE/SBI 互锁组升至 0.8.3；cache 寄存器面与命令语义不变（semihosting `SYS_ISTTY` 语义落 `Kaiwu §5.3`）。
 - **0.8.2（2026-12-02）**：随 SEE/SBI 版本升至 0.8.2（`ADR-0065` 现场寄存器重排）；寄存器面与命令语义不变，`cg6` 空间描述未变。
 - **0.7.1（2026-11-20）**：首版。收编 `DADAO-12 §4.6` 的 `cfx_cache` 寄存器面与语义（CACHE-01…CACHE-26）与 `Kaiwu §3.2` 的测试机约定（CACHE-27…CACHE-30）。旧的「bit0 = 无效 I-cache / bit1 = 无效 D-cache / bit2 = 刷新 D-cache」数值编码作废，改为选择/操作/范围三维控制字；`cache_exist`/`cache_enable` 位定义补为 bit0 = I、bit1 = D；`cache_addr_start` 承载**完整 56 位物理地址** `PA[55:0]`（`[63:56]` 读 0），范围匹配按 56 位 PA 比较。版本取 `README.md` 版本表的 SEE / SBI 已发布版（与 `contract-see.md`/`contract-tlb.md` 同法），上游正文为 0.7.3-rc 在研。
 - **2026-11-22（`m16-spec-002`，版本不变）**：CACHE-27 增补机器配置维度 `cache-model=off|on`——`off` = `cfx5` 存在但寄存器/命令无效果（`cache_exist` 读 0、合法命令不报异常且不生效，编码与 `addr_size` 校验不受该维度影响、非法仍 ⇒ `CFXREG`），`on` = `cache_exist=0b11` 且命令生效。授权：用户 2026-11-22 裁定「机器配置只决定 cfx5 有没有效果，不决定它是否存在」（渠道 = 经主会话问答）。版本号仍为 `0.7.1`（`docs/Process-02-合约编写规范.md` §版本管理：合约版本号与对应 `spec/` 文档一致；本次不改上游 `spec/` 正文）。

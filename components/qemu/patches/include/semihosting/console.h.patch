@@ -1,0 +1,21 @@
+diff --git a/include/semihosting/console.h b/include/semihosting/console.h
+index 1c12e17..67bea0f 100644
+--- a/include/semihosting/console.h
++++ b/include/semihosting/console.h
+@@ -38,6 +38,16 @@ int qemu_semihosting_console_read(CPUState *cs, void *buf, int len);
+  */
+ int qemu_semihosting_console_write(void *buf, int len);
+ 
++/**
++ * qemu_semihosting_console_isatty:
++ *
++ * Return the host terminal status of the semihosting console sink, for
++ * SYS_ISTTY on a standard handle (contract-semihosting §3).
++ *
++ * Returns: true if the console chardev is a terminal, false otherwise.
++ */
++bool qemu_semihosting_console_isatty(void);
++
+ /*
+  * qemu_semihosting_console_block_until_ready:
+  * @cs: CPUState
