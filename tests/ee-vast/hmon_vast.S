@@ -93,6 +93,15 @@ hmon_dma_poll:
 	and.o	rd9, rd9, rd10
 	br.nz	{rd9}?, [rb0, hmon_dma_poll]
 
+	@@ --- 3b. ack the PMEM_DMA interrupt pending bit0 ---
+	@@ The completion event sets `cfx_pmem cg16 rc17` bit0 and only the source
+	@@ `cg16 rc18` W1C clears it (`DADAO-12`, ADR-0064 D3); `dma_status` W1C is a
+	@@ different object.  The loader uses the DMA as a copy engine, not as an
+	@@ interrupt source, so it acks; otherwise every test body starts with
+	@@ `cfx_hart cg15 rc5` bit32 set (`ISS-m20-450`).
+	set.rd rd9, 0x0000000000000001
+	cfx2rc	cfx_pmem, cg16, rc18, rd9	@@ ack PMEM_DMA pending
+
 	@@ --- 4. invalidate TLB, PTBR=0, ptw_enable=1 ---
 	set.rd rd9, 0x0000000000000002	@@ tlb_control = invalid all
 	cfx2rc	cfx_ptw, cg12, rc0, rd9

@@ -1093,9 +1093,9 @@
   - chipyard
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（README sim 重建段补 nohup 被壳层回收说明）
   title: '【P3】`components/chipyard/README.md` 的 sim 重建段（:358）未写「`nohup … &` 起的构建会随工具壳层退出被回收：日志停在
     `[info] done compiling`、进程已无 ⇒ 须用 harness 后台任务」——`ISS-474` 正文的附注项，其余构建口径（.conda-env
     PATH/RISCV、java 21、`cp -p` mtime）已在同处。建议落点：README sim 重建段补一行；预估 10 min。
@@ -1106,9 +1106,9 @@
   - testcases
   - chipyard
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（time_space0_desc 按 spec 派生，27/27；注入回 0 红）
   title: 【P3】`tools/chipyard/cfx/check_m20cfx.py` 26/27：`time_space0_desc` 期望 0、实际
     `0x3`（`m20-testcases-033` 实测）。根因：`m20-chipyard-004` 给 `cfx_time` 加了 8 KiB SRAM
     ⇒ `cg6` 空间块描述从「无」变成「有」，而探针期望仍停在旧几何。处置：按 `spec/Kaiwu §1.1`/`contract-see §3` 重派生该期望（不是按
@@ -1117,9 +1117,9 @@
   scope:
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（check-dirs --strict-worktrees 只对「已验证」任务判红并接入 L1；/complete 增删 worktree 检查项）
   title: 【P3】`m19-chipyard-013` 任务 worktree 里 `.work` 是**真实目录**（2.3 GB，含 `evidence/`/`private/`/`source/`），不是指向主工作树的软链（`ISS-389`
     的现场）：`check-dirs --strict-worktrees` 在 2026-11-30 实测直接命中它。该目录属于已结束的任务、`/complete`
     未清（工作树仍在 `git worktree list` 里）。处置：确认无在用进程后 删该 worktree 的真实 `.work`（或整棵 worktree），并把「收尾删任务
@@ -1141,9 +1141,9 @@
   - testcases
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（fault_name 迁 tests/shared/signature.py；删 run_qemu_test/verify_harness_dump/test_harness_exit_path，门控 check-interface 改读 signature.py）
   title: 【P3】`tools/testcases/lib/run_qemu_test.py` 仍按 YAML 载体（`tests/inst/**/*.yaml`）组织用例，而
     YAML 载体已在 `TESTCASES-076t` 之后全退役（现只有 `.S`），该文件没有活调用方。`ISS-465` 的组杀已接进它，但真正跑 qemu
     的是 `tests/shared/signature.py`（`run_inst_tiny` 用它）。处置：确认无引用后删除 `run_qemu_test.py`（连同它的测试面）。
@@ -1152,9 +1152,9 @@
   - testcases
   - arch
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（2026-12-04：清源位已由 m20-testcases-044 下沉 env-{smon,umon}/env.S（`ENV_OPEN_SRC_ROW` 按模式清 cfx_hmon 源位）；复验 cache/time S/U 腿与 ptw smon 20/20 PASS。cache/time 的失败处理程序在主镜像而非 hmon SRAM ⇒ 该两载体上清源位注入不可观测，真实 hmon-SRAM 故障路径由 ptw 覆盖）
   title: 【P3】S/U 故障处理程序不可取指的同类隐患：ptw 的 body + 故障处理程序都住在 cfx_hmon SRAM，同步异常进入
     cfx_smon/cfx_umon 后当前 cfx 变 2/0，取指/写签名区/读 hmon cg4 按 cfx_hmon 的对应模式行判权 ⇒ 不放开时
     CFXPERM、失败路径自身死循环（现码 `tests/arch/ptw/ptw_carrier_tlb.py:_mode_prelude`）。`m20-testcases-034` 已按模式清
@@ -1166,9 +1166,9 @@
   - testcases
   - arch
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（power qemu dump 实测 140648 B/843888 B < 128 MiB，rc=0；根因随 RC_VECTOR/dfilter 修正消除）
   title: 【P3】power qemu 腿基线红：`-d cpu` dump 134,916,594 B > 128 MiB 上限（现码 `tests/arch/common/runlimit.py:51`
     `DEFAULT_MAX_DUMP=128<<20`、`:157-159` 超限即终止 ⇒ `RC_DUMP_CAPPED`），`m20-testcases-034` 实测未修。power 腿
     `tests/arch/power/power_vast.py:708` 已用 `-dfilter 0x…+body_len` 限定窗口，dump 仍超限。建议落点：定位 power 腿
@@ -1440,9 +1440,9 @@
   - infra
   - chipyard
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（2026-12-04：`sync_cache.py` 从共享已应用树导出记录的 gitlink 1f4332a 进 `.cache/submodules/generators__testchipip.git`，现场 `cat-file -t`=commit；`apply_series` 固定身份/日期后私有树重放得到确定 gitlink，不再依赖镜像里的旧 pin）
   title: 【P3】节点 .cache/submodules/generators__testchipip.git 缺补丁集记录的 ca4f585（主控镜像也缺），private_source.sh 只能 checkout 旧提交 ⇒ 私有树 tree 差该 1 个 gitlink（其余 632 项相同）；本轮用主控机 checkout 补齐后构建。落点：sync_cache.py 把该子模块镜像补到 ca4f585。
 - id: ISS-m20-110
   scope:
@@ -1495,9 +1495,9 @@
   - testcases
   - arch
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（arch-cache-003/004 进 L2 smoke；run_arch --self-test 静态核对 cache.body.S cg4 rc4/rc5）
   title: '【P3】arch 的 cfx5 `cache-model=on` 用例（`arch-cache-001..004`）全部登记 `level: full`，不进
     L2 `check-arch-smoke`，也没有按里程碑定期跑的固定门控；`m20-testcases-041` 查实 `arch-cache-003/004`
     自 `cg4` 重排（`DADAO-12 §3.5`：`rc2` = prev ip、`rc4` = cause id、`rc5` = cause info）后一直红——
@@ -1510,9 +1510,9 @@
   - chipyard
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（2026-12-04：`apply_series` 固定 `dadao <dadao@localhost>`、日期取 base commit 的 committer date；同一 tree 两次 apply 子模块 gitlink 均为 978f86e、父提交均为 1ace94305845。共享树需在合并后 replay 才收敛到同一哈希，已记遗留）
   title: '【P3】子模块补丁集的本地 commit 不可复现：`apply_series.py` 用本机 git 身份 + 当前时间
     commit（同一 tree `f25ad0b7…` 在 11-30 19:46 得到 `ca4f585`、12-01 12:05 得到 `d445193`），故
     「全新私有树」的 gitlink 哈希与共享树记录不同（内容 tree 逐项相同）。m20-chipyard-007 已让
@@ -1525,9 +1525,9 @@
   - chipyard
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（2026-12-04：Process-01 §14「一致性」改为 sync_cache 导出/校验 `refs/dadao/patched/<mirror>/<commit>` + apply_series 固定身份日期；§13 追加 rev 2026-12-04）
   title: '【P3】`docs/Process-01` §14（第 242 行）仍写「子模块补丁集的本地 commit 不进镜像……节点由
     `make apply-series` 自行生成」，与 m20-chipyard-007 新增的 `sync_cache.py` 口径冲突（导出并校验
     `refs/dadao/patched/<mirror>/<commit>`，节点不再只核 lock pin）。落点：给 §14 补一条 rev 条目并
@@ -1538,9 +1538,9 @@
   - arch
   - gem5
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（cg3 rc15 向量 + escape imms18=0/写 cg5 rc3；monitor 掩码改 cg15 rc2；gem5 --selfcheck rc=0）
   title: '【P3】与 `m20-testcases-042` 同根：`tools/gem5/check_node_escape_intr.py:101`
   仍用合并前寄存器图写 `cfx2rc(3, 3, 10, 22)`（`cfx_hmon cg3 rc10` 向量）——`DADAO-12 §3.4`
   的 R3 重排把 `<mode>_excp_vector` 从 `rc10` 迁到 `rc15`，`rc10` 归 reserved（访问 ⇒ `CFXREG`），
@@ -1684,9 +1684,9 @@
   scope:
   - qemu
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（2026-12-04，部分关闭：定位为改前 bootrom 只 `cfx2rd cg15 rc4` 轮询、未 W1C ack 源 pending；hmon_vast.S 与 node_probe_prelude 在 DMA 完成后写 `cfx_pmem cg16 rc18` 清 bit0 两处修复 + 静态注入红/绿；QEMU `dadao_async_pending_summary` 注释明确 `dma_status` W1C 不是 ack（ADR-0064 D3）。运行时 bit32 复测因共享 qemu 二进制现场行为与源不一致，明确转入 open 的 `ISS-m20-720`（标题点名 450 探针、落点写明重建后复测））
   title: '【P3】async `src_pending`（cfx_hart cg15 rc5）的 bit32（PMEM_DMA）在 ack / 进入后仍有残留：
     m20-qemu-007 探针 async 段读到 `src_pending` 带 bit32 且 `cg16 rc18` ack 后仍在，疑似 bootrom 遗留
     pending。当前被「进入后 mask 全 1」封住、不触发重入，不影响本任务断言，但属待定位的模型/交付状态残留。
@@ -1785,9 +1785,9 @@
   - chipyard
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（guard_process_group 下沉 chipyard_libs，全部 RTL 驱动接入（现场 git grep 计数）；按 /proc 后代+进程组双杀覆盖 fence setpgrp 脱组；umon/fence 真实 SIGTERM 均 0 孤儿）
   title: '【P2】`m20-testcases-042` 的 power 载体在 2026-12-01 留下两个 verilator 孤儿：
     `simulator-chipyard.harness-WumingVastConfig +permissive +loadmem=/tmp/opencode/m20-testcases-042/cy-power001*`，
     PPID=1、pcpu=99.9、约 30.7 h；cwd 指向已删除的 worktree（任务 042 已验证）。2026-12-02 22:34
@@ -1823,9 +1823,9 @@
   - testcases
   - chipyard
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（按 ADR-0065 重派生 cg4/cg5/cg15 行与 reserved 段；check_cfx_coverage 10/10 绿）
   title: >-
     `tests/data/cfx/cfx-register-matrix.tsv` 除阶段 B 迁移的 4 个 monitor `cg15 rc2` 与 reserved
     8 行外，仍有 cg4/cg5/hart cg8/cg15 旧行与 applicability reserved 区间未核对；
@@ -1989,3 +1989,11 @@
     `CLOCKS_PER_SEC`），并补一条 ELF 级断言；预估 1 h。
     来源：m20-integ-013 阶段 1（2026-12-04）。
     【m20-integ-013 闭合：4 处链接点均改 semihost-first；smoke clock stage 与 picolibc `semihost-times` 实测 1e6。】
+
+- id: ISS-m20-720
+  scope: ['qemu', 'infra']
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】主控机共享 qemu 二进制（`.work/build/qemu/qemu-system-dadao`，2026-12-03 21:12）对 `cfx_pmem cg16` 的现场行为与 `.work/source/qemu` 源不一致：源里 `dadao_pmem_dma_complete` 置 `pmem_dma_pending`、`cg16 rc17` 读回该字段（`helper.c:2561/2744`），但同一二进制上自建 DMA 完成后读 `cg16 rc17` 返回 0、`cg16 rc16/rc17` 读数像串到别的寄存器；`tests/arch/pmem` 的 ack 槽仍全绿（说明至少写路径/部分读路径可用）。调用方（`m20-chipyard-018` 的 ISS-450 探针）因此无法复现 bootrom 遗留 pending。落点：qemu 单写者按 manifest base `replay_source.sh qemu`→`build-qemu`→`install-host` 重建共享二进制后复测；若重建后仍不一致，按源/二进制对读定位。

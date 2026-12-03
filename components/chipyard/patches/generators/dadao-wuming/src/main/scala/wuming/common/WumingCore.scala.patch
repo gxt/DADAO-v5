@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..83f4d9d
+index 0000000..850201e
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3167 @@
+@@ -0,0 +1,3182 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -2610,6 +2610,13 @@ index 0000000..83f4d9d
 +        state := sSemi
 +      }.otherwise {
 +        if (!params.useVM) {
++          // m20-chipyard-018 (ISS-433): the m12-007 simplification ("Tiny only
++          // routes `trap cfx_hmon`; anything else is ILLI") predates the
++          // test-machine spec.  `spec/Kaiwu` requires `cfx_power` (cfx63) to
++          // enter its own platform-defined vector through the generic
++          // `DADAO-12 §5.2` path, exactly as qemu and gem5 do.  Keep the
++          // monitor hop, then follow the same allocated/unimplemented/trap-mask
++          // ladder the mode-routing profile uses; only the cfx set differs.
 +          when(d.cfxHa === gewu.io.monitorHa) {
 +            // The target's `<mode>_cfxtrap` source mask is enforced here too
 +            // (`m17-chipyard-001`; Kaiwu-Tiny runs as `cfx_power` in hypv).
@@ -2618,8 +2625,16 @@ index 0000000..83f4d9d
 +            }.otherwise {
 +              enterHmon(ip, (1.U << CFXTRAP_BIT).pad(64), inst.pad(64))
 +            }
-+          }.otherwise {
++          }.elsewhen(isReservedCfx(d.cfxHa) || !gewu.io.implemented) {
++            // Tiny keeps the Kaiwu spec rule for every cfx it does not
++            // implement (allocated-but-unimplemented included: cfx0/1/2/4/5/32)
++            // -- ILLI, exactly as qemu does.  Only an implemented cfx with an
++            // allocated vector reaches the generic trap path below.
 +            enterHmon(ip, (1.U << ILLI_BIT).pad(64), inst.pad(64))
++          }.elsewhen(gewu.io.trapDenied) {
++            enterHmon(ip, (1.U << CFXPERM_BIT).pad(64), ip)
++          }.otherwise {
++            enterTrapTo(d.cfxHa, ip, (1.U << CFXTRAP_BIT).pad(64), inst.pad(64))
 +          }
 +        } else {
 +          when(isReservedCfx(d.cfxHa)) {

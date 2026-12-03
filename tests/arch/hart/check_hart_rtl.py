@@ -221,6 +221,7 @@ def selfcheck():
 
 
 def main():
+    chipyard_libs.guard_process_group()
     ap = argparse.ArgumentParser()
     ap.add_argument("--only")
     ap.add_argument("--sim")

@@ -332,6 +332,11 @@ make check-source-state
 make check-patch-tree
 ```
 
+- **sim 重建（后台任务）**：`nohup … &` 起的构建会随工具壳层退出被回收——日志停在
+  `[info] done compiling`、进程已无 ⇒ 须用 harness 的后台任务/受管 shell 起构建；
+  构建环境（chipyard `.conda-env` 的 `PATH`/`RISCV`、`cp -p` 还原后 `touch`）见下文
+  各「sim 重建」条目。
+
 ## FP 取整 / 缩放 / 符号（`m12-chipyard-015`）
 
 - **单元**（`WumingFP.scala`）：`WumingFpRound`（`roundToIntegral`，`spec/SimRISC-07「取整（roundToIntegral）」` / IEEE 754-2019「一般运算」）与 `WumingFpScale`（`scaleB`，`「S2D1」` / IEEE 754-2019「推荐运算」），由 `WumingFpMisc` 按 `op`+`isFo` 选出，单拍完成。

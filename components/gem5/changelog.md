@@ -415,3 +415,8 @@
   - 摘要：**FS semihosting `SYS_WRITE` 的未打开标准输出句柄 1/2 回退到 console sink（ISS-m20-190）**。`src/arch/dadao/semihosting.cc` 新增 `callDadaoWrite` 并挂到 `SYS_WRITE`：guest 打开过的句柄（如 `SYS_OPEN(":tt")`）优先走共享层 `callWrite`；只有**未打开**的 handle 1/2 把缓冲区（PA，按 `contract-semihosting` §2 直读一次）整块写进 `--console-out`（与 `SYS_WRITEC`/`SYS_WRITE0` 同一 sink），返回「未写字节数」；handle 0 与其它未打开句柄仍 `EBADF`。这是**查找回退、不占号位**（`SYS_OPEN` 首个句柄仍从 1 分配），与 `m20-qemu-005` 的 qemu 口径一致；RTL/spec/契约零改动。补丁 2 份改（`semihosting.cc`/`.hh`），`make_patch.py` 重导出（2 written / 108 unchanged），`series` 110 不变。
   - 摘要：**验证**：同一 guest 探针（handle1 单写/三段写/2048 B 块写、handle2、SYS_WRITEC 循环、handle0 丢弃）在 qemu-system（Vast bootrom-image）、gem5 FS（私有树 `gem5.opt`）、chipyard RTL（WumingVastConfig oracle）三引擎实跑：qemu/gem5 console 均 2136 B 且逐字节等于独立期望；RTL console 2117 B 等于期望去掉 handle2（RTL 的 handle2 落宿主 stderr），拼接 RTL stderr 中同一条 handle2 消息后与 qemu 逐字节一致；handle0 未出现在任何 console。注入（关掉 handle1 回退）⇒ gem5 console 只剩 handle2+WRITEC 41 B（红），`cp`+md5 还原（`12aea5f9…`）后重建 ⇒ 2136 B 回绿、私有树 clean。`check-patch-tree`（gem5 段 110 patches，0 problem）、`check-tset-libc-smoke` rc=0。
   - 执行者：engineer
+
+- **2026-12-04 m20-chipyard-018**
+  - 摘要：**Node PTW 的 A/D 写回与 PTE 读对称走 CPU data port（ISS-m20-420）**。`node_tlb.cc` 的 `writePteOr()` 在 `cfxDtags() != nullptr`（`--caches`）时不再用 `physProxy.writeBlobPhys`（绕过 D-cache）：改为与 `readPte` 相同的数据口原子写（`Packet::makeWriteCmd` + `sendAtomic`），使软件写 PTE 留下的脏行在同一条线上完成 `A|D` 的 OR 回写，避免后续 write-back 用旧字覆盖 A/D；`cache-model=off` 仍走 `physProxy`，行为不变。新增 build-free 门控 `check-pte-writeback`（`tools/gem5/check_pte_writeback.py`）核对两侧路径存在且对称。
+  - 摘要：**验证**：私有树 scons 重建 `gem5.opt` rc=0；`arch-ptw` 22 个 case 在 gem5 timing+caches 下 rc=0（`run_arch --cfx 4 --platforms gem5 --cache-model on`）；门控对现状（写回走 physProxy）红、修复后绿。
+  - 执行者：engineer

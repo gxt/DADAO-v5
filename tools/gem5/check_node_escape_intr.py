@@ -7,25 +7,26 @@
 
   * 同步异常的进入**不保存任何来源掩码**（第 4 步）；
   * 同步帧的 `escape` **不恢复任何来源掩码**（第 3 步）——来源掩码是
-    当前运行模式 monitor 的 `cg8 rc1`（策略，不是异常现场）；
-  * 因此"同步异常 → `escape`"前后，monitor 的 `global_cfx_intr_mask`
-    （`cfx0`–`cfx3 cg8 rc1`）必须逐位不变。
+    当前运行模式 monitor 的 `cg15 rc2`（策略，不是异常现场）；
+  * 因此"同步异常 → `escape`"前后，monitor 的异步来源掩码
+    （`cfx0`–`cfx3 cg15 rc2`，`DADAO-12 §4.1–§4.4`）必须逐位不变。
 
 ISS-472 描述的 2026-11-25 前实现（m16-gem5-026 之前）在 `nodeEscape` 无条件写
-`s.cfx[savedIntrMonitor].globalCfxIntrMask = savedGlobalIntrMask`。本探针的同步
+`s.cfx[savedIntrMonitor].globalCfxIntrMask`（旧口径）。本探针的同步
 帧属于当前 monitor `cfx3`：本 ROM 的 power→hmon `trap cfx3` 已把
 `savedIntrMonitor` 置 3、`savedGlobalIntrMask` 置 cfx3 的复位掩码（全 1），故
-026 前的实现会把 `cfx3 cg8 rc1` 写成全 1（ISS-472 报告的“写旧值/0”同源）。
+026 前的实现会把 `cfx3 cg15 rc2` 写成全 1（ISS-472 报告的“写旧值/0”同源）。
 探针同时观测 `cfx0`（另一 monitor），把“改写限于帧 monitor”也钉住。
 
 探针形态（复用 `tools/testcases/arch/node_probe_prelude.py` 的 Vast ROM 装配）：
 
-  1. hmon（cfx3/hypv）把 `cfx3 cg8 rc1`（帧 monitor）与 `cfx0 cg8 rc1`（另一
+  1. hmon（cfx3/hypv）把 `cfx3 cg15 rc2`（帧 monitor）与 `cfx0 cg15 rc2`（另一
      monitor）写成非复位的已知图案，并读回确认写入生效（否则 0xE3）；
   2. 安装 hmon 的 hypv 异常向量，执行非法目标的 `escape cfx0, 0` ⇒ 当前 cfx
      （hmon）的 `CFXESC`，这是**同步异常帧**（非 `trap`）；
-  3. 向量里的 handler 对"进入次数"计数后 `escape cfx3, 1` 返回 `cause_ip + 4`；
-  4. 回到 hmon 后读两个 `cg8 rc1` 与第 1 步的图案比较。
+  3. 向量里的 handler 对"进入次数"计数后，把 `cg5 rc3`（出口 ip）写成
+     `cg4 rc3 + 4`，再 `escape cfx3`（`imms18 = 0`，`DADAO-12 §5.1`）；
+  4. 回到 hmon 后读两个 `cg15 rc2` 与第 1 步的图案比较。
 
 报告（`rd9` 计数 + SYS_EXIT 码）：`0` 通过；`0xE1` 帧 monitor 掩码被改写；
 `0xE2` 同步异常进入次数 ≠ 1；`0xE3` 初始写入未生效；`0xE4` 另一 monitor 被改写。
@@ -44,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -86,29 +88,29 @@ def _body(negative_control: bool):
     # 1. Seed the frame monitor (cfx3) and another monitor (cfx0); prove both
     #    writes landed, otherwise the post-escape comparison means nothing.
     seq.e(*P.load_rd(6, PATTERN_FRAME))
-    seq.e(P.cfx2rc(3, 8, 1, 6))
-    seq.e(P.cfx2rd(3, 8, 1, 7))
+    seq.e(P.cfx2rc(3, 15, 2, 6))
+    seq.e(P.cfx2rd(3, 15, 2, 7))
     seq.e(*P.load_rd(8, PATTERN_FRAME))
     seq.b("ne", 7, "fail_seed", 8)
     seq.e(*P.load_rd(6, PATTERN_OTHER))
-    seq.e(P.cfx2rc(0, 8, 1, 6))
-    seq.e(P.cfx2rd(0, 8, 1, 7))
+    seq.e(P.cfx2rc(0, 15, 2, 6))
+    seq.e(P.cfx2rd(0, 15, 2, 7))
     seq.e(*P.load_rd(8, PATTERN_OTHER))
     seq.b("ne", 7, "fail_seed", 8)
 
     # 2. hmon's own hypv vector, then a synchronous exception (CFXESC) into it.
     seq.e(*P.load_rd(22, HANDLER_ADDR))
-    seq.e(P.cfx2rc(3, 3, 10, 22))
+    seq.e(P.cfx2rc(3, 3, 15, 22))   # cg3 rc15 = hypv_excp_vector（§3.4；rc10 保留）
     seq.e(*P.load_rd(9, 0))
     seq.e(P.escape(0, 0))          # cfx0 != current cfx 3 => CFXESC -> hmon
 
     # 3. handler returns here (cause_ip + 4); compare both masks with the seed.
-    seq.e(P.cfx2rd(3, 8, 1, 7))
+    seq.e(P.cfx2rd(3, 15, 2, 7))
     seq.e(*P.load_rd(8, 1))
     seq.b("ne", 9, "fail_entry", 8)
     seq.e(*P.load_rd(8, PATTERN_FRAME))
     seq.b("ne", 7, "fail_mask", 8)
-    seq.e(P.cfx2rd(0, 8, 1, 7))
+    seq.e(P.cfx2rd(0, 15, 2, 7))
     seq.e(*P.load_rd(8, PATTERN_OTHER))
     seq.b("ne", 7, "fail_other", 8)
     seq.e(*P.exit_seq(RC_OK))
@@ -129,11 +131,15 @@ def _body(negative_control: bool):
     # instead of comparing a stale rd7 (no false pass).
     handler += [P.add_si(9, 1)]
     if negative_control:
-        # Negative control: the handler itself rewrites the frame monitor's
-        # mask, so the post-escape comparison must report 0xE1.
+        # Negative control: the handler rewrites the exit-intent mask
+        # (`cg5 rc2`), which `escape` restores into the frame monitor's
+        # `cg15 rc2`; the post-escape comparison must report 0xE1.
         handler += P.load_rd(10, 0)
-        handler += [P.cfx2rc(3, 8, 1, 10)]
-    handler += [P.escape(3, 1)]                   # return to cause_ip + 4
+        handler += [P.cfx2rc(3, 5, 2, 10)]
+    # `escape` 的 `imms18` 必须为 0（DADAO-12 §5.1）；跳过错条指令由软件把
+    # `cg5 rc3`（出口 ip）写成 `cg4 rc3`（入口 cause ip）+ 4。
+    handler += [P.cfx2rd(3, 4, 3, 10), P.add_si(10, 4)]
+    handler += [P.cfx2rc(3, 5, 3, 10), P.escape(3, 0)]
     handler += [P.jump_rel(0)]
 
     rom = P.build_rom(prog, handlers={HANDLER_OFF: handler})
@@ -164,16 +170,24 @@ def run_gem5(rom: bytes, work: Path, gem5: Path, config: Path, timeout: int):
     cmd = [sys.executable, str(SHIM),
            "-machine", "kaiwu-vast,bootrom-image=%s" % romp,
            "-nographic", "-semihosting-config", "enable=on,target=native"]
+    # `qemu_gem5_shim` 会再起 `gem5.opt`；超时只杀 shim 会把 gem5 留成孤儿
+    # （ISS-m20-113 同型）。整组启动，超时按组杀。
+    proc = subprocess.Popen(cmd, cwd=str(_REPO), env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, start_new_session=True)
     try:
-        res = subprocess.run(cmd, cwd=str(_REPO), env=env, timeout=timeout,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             text=True)
+        out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        proc.communicate()
         return None, "TIMEOUT"
-    log = (res.stdout or "") + (res.stderr or "")
-    if res.returncode < 0:
-        return None, "signal %d\n%s" % (-res.returncode, log)
-    return res.returncode & 0xFF, log
+    log = (out or "") + (err or "")
+    if proc.returncode < 0:
+        return None, "signal %d\n%s" % (-proc.returncode, log)
+    return proc.returncode & 0xFF, log
 
 
 def main() -> int:

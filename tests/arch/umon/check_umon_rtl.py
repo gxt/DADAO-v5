@@ -20,6 +20,7 @@ RTL 探针是既有的 `check_fence_rtl.py`（fence 放行/保留面），本文
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -27,6 +28,9 @@ from pathlib import Path
 _HERE = Path(__file__).resolve()
 _ARCH = _HERE.parents[1]
 _REPO = _HERE.parents[3]
+sys.path.insert(0, str(_REPO / "tests" / "shared"))
+
+import chipyard_libs  # noqa: E402
 
 GAP_RC = 77
 FENCE_RTL = _HERE.with_name("check_fence_rtl.py")
@@ -36,6 +40,7 @@ SUPPORTED = ("arch-umon-012", "arch-umon-013")
 
 
 def main(argv=None) -> int:
+    chipyard_libs.guard_process_group()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--only", required=True)
     ap.add_argument("--sim", default=str(DEFAULT_SIM))
@@ -45,9 +50,13 @@ def main(argv=None) -> int:
     ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--selfcheck", action="store_true")
     args = ap.parse_args(argv)
+    # 子 fence 会自己 `setpgrp()` 脱组；禁掉它，SIGTERM 由本驱动的组杀覆盖。
+    child_env = dict(os.environ)
+    child_env[chipyard_libs.KEEP_PG_ENV] = "1"
     if args.selfcheck:
         # `run_arch --self-test` 只调本文件：转发 fence RTL 的自检。
-        return subprocess.call([sys.executable, str(FENCE_RTL), "--selfcheck"])
+        return subprocess.call([sys.executable, str(FENCE_RTL), "--selfcheck"],
+                               env=child_env)
     if args.mode != "hmon":
         print("GAP  %s --mode %s: cfx0 的 S/U RTL 承载未接（DIV-09 同型）"
               % (args.only, args.mode))
@@ -62,7 +71,7 @@ def main(argv=None) -> int:
            "--timeout", str(args.timeout)]
     if args.signature_out:
         cmd += ["--signature-out", str(Path(args.signature_out).resolve())]
-    return subprocess.call(cmd)
+    return subprocess.call(cmd, env=child_env)
 
 
 if __name__ == "__main__":

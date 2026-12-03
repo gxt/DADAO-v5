@@ -550,10 +550,10 @@ def check_adr_alignment():
                    f"{rel} RAM {origin:#x}+{lval:#x} != profile "
                    f"{prow.ram_base:#x}+{prow['ram_size']:#x}")
 
-    # --- Harness fault code mapping (run_qemu_test.py) ---
-    # Source: spec/Kaiwu . The harness decodes the monitor segment
-    # by cause index (bit3:0); there is no per-cause exit constant anymore.
-    harness_run_content = load_file("tools/testcases/lib/run_qemu_test.py")
+    # --- Harness fault code mapping (tests/shared/signature.py) ---
+    # Source: spec/Kaiwu . The shared signature module decodes the monitor
+    # segment by cause index (bit3:0); no per-cause exit constants.
+    harness_run_content = load_file("tests/shared/signature.py")
     if harness_run_content:
         expected_monitor = {
             "CFXMEM": 1, "CFXREG": 2, "CFXPERM": 7, "ILLI": 8, "UNDI": 9,
@@ -569,16 +569,16 @@ def check_adr_alignment():
         for name, idx in expected_monitor.items():
             if harness_monitor.get(name) == idx:
                 record(cat, f"harness.monitor[{name}]={idx}", "PASS",
-                       f"run_qemu_test.py: {name} -> index {idx}")
+                       f"signature.py: {name} -> index {idx}")
             else:
                 record(cat, f"harness.monitor[{name}]={idx}", "FAIL",
-                       f"run_qemu_test.py MONITOR_FAULT_NAMES 未匹配 {name}")
+                       f"signature.py MONITOR_FAULT_NAMES 未匹配 {name}")
         if re.search(r'FAULT_NAMES\s*=\s*\{\s*0x8[0-9A-Fa-f]', harness_run_content):
             record(cat, "harness old per-cause map removed", "FAIL",
-                   "run_qemu_test.py 仍含旧 0x80|cause 码表")
+                   "signature.py 仍含旧 0x80|cause 码表")
         else:
             record(cat, "harness old per-cause map removed", "PASS",
-                   "run_qemu_test.py 旧 0x80|cause 码表已删除")
+                   "signature.py 旧 0x80|cause 码表已删除")
 
 
 # ---------------------------------------------------------------------------
@@ -590,7 +590,7 @@ def check_schema_harness():
 
     schema_content = load_file("tests/inst/schema.md")
     harness_build = load_file("tools/testcases/lib/build_test_binary.py")
-    harness_run = load_file("tools/testcases/lib/run_qemu_test.py")
+    harness_run = load_file("tests/shared/signature.py")
 
     if not schema_content:
         record(cat, "schema.md 存在", "FAIL", "tests/inst/schema.md 未找到")
@@ -657,18 +657,6 @@ def check_schema_harness():
         "expected_pc": (
             r'''(?:case|vector_case)\.get\(["']expected_pc["']''',
             harness_build, "build_test_binary.py: case.get(\"expected_pc\")"
-        ),
-        "status": (
-            r'''(?:case|vector_case)\.get\(["']status["']''',
-            harness_run, "run_qemu_test.py: case.get(\"status\")"
-        ),
-        "class": (
-            r'''(?:case|vector_case)\.get\(["']class["']''',
-            harness_run, "run_qemu_test.py: case.get(\"class\")"
-        ),
-        "id": (
-            r'''(?:case|vector_case)\.get\(["']id["']''',
-            harness_run, "run_qemu_test.py: case.get(\"id\")"
         ),
     }
     for field, (pattern, content, desc) in harness_fields.items():

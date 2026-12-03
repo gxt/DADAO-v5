@@ -116,7 +116,7 @@ python3 tests/arch/run_arch.py \
 | `tests/arch/hmon/{tiny_hmon.*,tiny_hmon_min.S,tiny_hmon_layout.inc,expected.yaml,README.md}` | `tests/unit/gem5/tiny_hmon/` | Tiny，见「Tiny hmon 迁出 arch」 |
 | `tools/gem5/check_tiny_hmon.py` | `tests/unit/gem5/check_tiny_hmon.py` | Tiny，见「Tiny hmon 迁出 arch」 |
 
-- **不迁**：`tools/testcases/lib/{chipyard_engine,gem5_se_engine,build_test_binary,run_qemu_test}.py`
+- **不迁**：`tools/testcases/lib/{chipyard_engine,gem5_se_engine,build_test_binary}.py`
   被 ≥2 scope 复用，留 `tools/testcases/lib/`。
 - `tools/testcases/arch/build_step5_bootrom.py`、`node_probe_prelude.py`、`gen_machine_inc.py`
   → `tests/arch/common/`（arch 专用构建）；`build_tiny_bootrom.py` → `tests/ee-tiny/`

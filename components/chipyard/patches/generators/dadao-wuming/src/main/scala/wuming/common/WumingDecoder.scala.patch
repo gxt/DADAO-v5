@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala
 new file mode 100644
-index 0000000..08491b8
+index 0000000..ca3172c
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala
 @@ -0,0 +1,1225 @@
@@ -825,7 +825,7 @@ index 0000000..08491b8
 +    val tetraRows = Seq(0x00, 0x10, 0x0F, 0x0F, 0x03, 0x0F, 0x03, 0x0F)
 +    // 0x4B in the first two rows of the rf table: the `ft2ft`/`fo2fo` cells
 +    // (000-010 / 001-010) are reserved slots since m13-spec-010 -> UNDI.
-+    val rfRows = Seq(0x4B, 0x4B, 0x7F, 0x7F, 0xC3, 0xC3, 0xFF, 0xFF)
++    val rfRows = Seq(0x4B, 0x4B, 0xFF, 0xFF, 0xC3, 0xC3, 0xFF, 0xFF)
 +    val miscRows = Seq(0xFF, 0x0F, 0xFF, 0x0F, 0xE4, 0x00, 0x00, 0x00)
 +    def cellDefined(rows: Seq[Int]): Bool =
 +      VecInit(rows.map(_.U(8.W)))(ha(5, 3))(ha(2, 0))

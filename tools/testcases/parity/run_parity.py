@@ -74,7 +74,6 @@ for _sub in (("tools", "testcases", "lib"), ("tools", "testcases"),
 
 import machine_profile  # noqa: E402
 import paths as _paths  # noqa: E402
-import run_qemu_test as harness  # noqa: E402
 
 SHIM = os.path.join(_HERE, "qemu_gem5_shim.py")
 SEMANTICS_GATE = os.path.join(_REPO_ROOT, "tools", "qemu", "semantics_gate.py")
@@ -1633,16 +1632,17 @@ def _run_gem5_direct(args, profile, extra, log_path, bootrom=None):
 
 
 def direct_check(args, rows):
-    """Run at least one inst/arch/embench case directly through gem5.opt.
+    """Run at least one arch/embench case directly through gem5.opt.
 
-    Uses the same artifacts the mapped run used (inst rebuild is deterministic;
-    arch/embench artifacts persist in the driver work dirs), so a mismatch with
-    the shim exit is a mapping-layer bug.
+    Uses the same artifacts the mapped run used (arch/embench artifacts persist
+    in the driver work dirs), so a mismatch with the shim exit is a
+    mapping-layer bug. `inst` 直跑随 YAML 载体退役（ISS-m20-059）删除：现载体
+    是 `.S`，由 L2 `check-inst-asm` 覆盖。
     """
     errs = []
     picked = {}
     for row in rows:
-        if row["scope"] not in ("inst", "arch", "embench"):
+        if row["scope"] not in ("arch", "embench"):
             continue
         if row["scope"] == "arch" and not row["case_id"].startswith(
                 "arch/umon/"):
@@ -1654,47 +1654,10 @@ def direct_check(args, rows):
         if row["gem5"]["status"] in ("PASS", "FAIL") \
                 and row["scope"] not in picked:
             picked[row["scope"]] = row
-    for scope in ("inst", "arch", "embench"):
+    for scope in ("arch", "embench"):
         if scope not in picked:
             errs.append(f"direct-check: no comparable {scope} row found "
                         f"(cannot prove the scope bypasses the shim)")
-    # inst: rebuild the exact case binary and run gem5 directly
-    row = picked.get("inst")
-    if row:
-        rel = row["case_id"].split("#", 1)[0][len("inst/"):]
-        ordinal = int(re.search(r"#(\d+):", row["case_id"]).group(1))
-        env = _engine_env(args, row["profile"])
-        old = os.environ.get("DADAO_TEST_PROFILE")
-        os.environ["DADAO_TEST_PROFILE"] = row["profile"]
-        try:
-            import shutil as _sh
-            from build_test_binary import set_profile as _set_profile
-            _set_profile(row["profile"])
-            bin_path, _case = harness.build_binary(
-                os.path.join(_REPO_ROOT, "tests", "inst", rel), ordinal - 1)
-            dest = os.path.join(args.work_dir, "direct", "inst.bin")
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            _sh.copyfile(bin_path, dest)
-            os.unlink(bin_path)
-        finally:
-            if old is None:
-                os.environ.pop("DADAO_TEST_PROFILE", None)
-            else:
-                os.environ["DADAO_TEST_PROFILE"] = old
-        extra = ["--kernel", dest]
-        if row["profile"] == "tiny":
-            direct_bootrom = os.path.abspath(args.bootrom_tiny)
-        else:
-            direct_bootrom = os.path.abspath(args.bootrom_vast_inst)
-        rc = _run_gem5_direct(args, row["profile"], extra,
-                              os.path.join(args.work_dir, "direct",
-                                           "inst.log"),
-                              bootrom=direct_bootrom)
-        if rc != row["gem5"]["exit"]:
-            errs.append(f"inst direct exit {rc} != matrix {row['gem5']['exit']}"
-                        f" ({row['case_id']})")
-        else:
-            print(f"direct-check inst {row['case_id']}: exit {rc} == matrix")
     # arch smoke: reuse the bin produced by the mapped gem5 run
     row = picked.get("arch")
     if row and row["case_id"].startswith("arch/umon/"):

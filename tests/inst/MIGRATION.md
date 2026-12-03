@@ -353,7 +353,7 @@ QEMU 实跑 3/3 通过。文件名**不是** opcode id ⇒ 在 `check_tests_inde
 - **quiet compare 遇 sNaN 置 `NV`**（`arith.yaml` 新增 4 例 sNaN 左/右 + 2 例 qNaN 对照）：
  两操作数经**各自** `ld.o` 装入**不同**寄存器（`rf7`/`rf9`，非重叠写序），并把两侧实际值
  `rf2rd` 到 `rd13`/`rd14` 一并断言 —— 直接防「左右两例机器状态相同」。
-- 三平台：QEMU（`run_qemu_test.py` 全册 + `make check-inst`）、chipyard（`inst_case_run.py` 同镜像）、
+- 三平台：QEMU（`run_qemu_test.py` 全册 + `make check-inst`；YAML 载体与 harness 已随 ISS-m20-059 退役）、chipyard（`inst_case_run.py` 同镜像）、
  gem5（B7 探针 `--vectors`）逐例同 16 B（目的寄存器 + FCSR）字节流一致。
 - 本任务不新增 `tests/inst.yaml` 条目；表行不变（07 浮点册 id 数不变）。
 

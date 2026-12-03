@@ -68,9 +68,6 @@ sys.path.insert(0, os.path.join(_REPO_ROOT, "tests", "ee-tiny"))   # m15-testcas
 sys.path.insert(0, os.path.join(_REPO_ROOT, "tools", "infra"))
 import writer_guard  # noqa: E402
 
-# 复用现有 harness（构建 + 运行 + 批量聚合），不另造轮子。
-import run_qemu_test as harness  # noqa: E402
-
 # 载体目录（相对 --vectors）。`base` = 全量现场派生；其余为非 base 载体。
 # `fp`（TESTCASES-090t）：`ftsclb`/`fosclb` 属 scope fp，validator 的 M1 身份
 # 约束使其不能进 `base/`，故单列载体目录（同 rol/atomics/clmul 口径）。
@@ -398,7 +395,8 @@ def main() -> int:
     ap.add_argument("--vectors", default=os.path.join(_REPO_ROOT, "tests", "inst"))
     ap.add_argument("--gate-dir", default=None,
                     help="gate 目录（--form-check 时可省）")
-    ap.add_argument("--qemu", default=harness.DEFAULT_QEMU)
+    ap.add_argument("--qemu", default=None,
+                    help="历史参数（YAML 执行模式已退役，保留仅为兼容旧命令行）")
     ap.add_argument("--bootrom", default=None,
                     help="启动固件镜像（Tiny = 固定 8 KiB 固件；Vast = "
                          "exit-policy BootROM）；作为 QEMU 的 `-bios`/"
@@ -421,7 +419,7 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.profile:
-        # machine_profile / build_test_binary / run_qemu_test all read this env
+        # machine_profile / build_test_binary both read this env
         # var at runtime, so setting it here is the single selection point.
         os.environ["DADAO_TEST_PROFILE"] = args.profile
     profile_name = os.environ.get("DADAO_TEST_PROFILE") or "tiny"
@@ -442,144 +440,6 @@ def main() -> int:
           "本脚本只保留 `--form-check`（L1 `check-qemu-forms`）。",
           file=sys.stderr)
     return 2
-
-    if not os.path.isfile(args.qemu):
-        print(f"semantics_gate: ERROR: qemu binary not found: {args.qemu} "
-              f"— run 'make install-host' first", file=sys.stderr)
-        return 1
-    args.bootrom = args.bootrom or harness.default_bootrom()
-    if not os.path.isfile(args.bootrom):
-        print(f"semantics_gate: ERROR: BootROM firmware not found: {args.bootrom} "
-              f"— run 'make build-bootrom' first", file=sys.stderr)
-        return 1
-
-    # ISS-373: refuse on an active writer, then hash what we read at both ends.
-    guard = writer_guard.start_guard(args, [args.qemu], label="check-inst")
-
-    # ── 1. 现场派生 + 结构断言 ────────────────────────────────────────
-    carriers = derive_carriers(args.vectors, errs)
-    tracked_verdict = check_tracked(carriers, args.vectors, errs) if carriers else "SKIP"
-
-    coverage_verdict = (check_inventory_coverage(args.vectors, carriers, errs)
-                        if carriers else "SKIP")
-
-    counts = {}
-    seen = {}
-    for rel in carriers:
-        base = os.path.basename(rel)
-        if base in seen:
-            _fail(errs, f"重复 basename: {base}（{seen[base]} 与 {rel}）")
-        seen[base] = rel
-        counts[rel] = len(load_cases(os.path.join(args.vectors, rel), errs))
-
-    if not errs:
-        prepare_gate_dir(args.gate_dir, args.vectors, carriers, errs)
-
-    total_cases = sum(counts.values())
-    previous_basenames = set(PREVIOUS_CARRIERS)
-    new_carriers = [c for c in carriers
-                    if os.path.basename(c) not in previous_basenames]
-    new_case_count = sum(counts[c] for c in new_carriers)
-
-    print("check-inst: L3 语义载体（现场派生；册名/册数不写死）")
-    print(f"  umon 接管形态（ISS-225）: {form_verdict}")
-    print(f"  载体目录: {', '.join(os.path.join(args.vectors, d) for d in CARRIER_DIRS)}")
-    print(f"  缺册断言（git 索引）: {tracked_verdict}")
-    print(f"  覆盖登记（inventory.md ↔ 现场）: {coverage_verdict}")
-    for rel in carriers:
-        base = os.path.basename(rel)
-        mark = "既有" if base in previous_basenames else "新增"
-        print(f"    {mark} {rel}: {counts[rel]} 例")
-    print(f"  载体册数: {len(carriers)}（现场统计）")
-    print(f"  用例总数: {total_cases}（现场统计）")
-    print(f"  改造前载体: {len(PREVIOUS_CARRIERS)} 册；本轮新增载体: "
-          f"{len(new_carriers)} 册 / {new_case_count} 例")
-    legacy3 = ("reg-shift-extend.yaml", "reg-compare.yaml", "aip-si.yaml")
-    legacy3_live = sum(counts[c] for c in carriers
-                       if os.path.basename(c) in legacy3)
-    print(f"  旧三册现场计数: {legacy3_live}（ISS-235 历史登记值 "
-          f"{ISS235_BASELINE_TOTAL}，差 {legacy3_live - ISS235_BASELINE_TOTAL:+d}）")
-
-    if errs:
-        for e in errs:
-            print(f"  FAIL: {e}")
-        print("check-inst: FAIL（结构断言）")
-        shutil.rmtree(args.gate_dir, ignore_errors=True)
-        return 1
-
-    if args.check_only:
-        shutil.rmtree(args.gate_dir, ignore_errors=True)
-        print("check-inst: 结构断言 PASS（--check-only，未执行用例）")
-        return 0
-
-    # ── 2. 执行（复用 harness 批量运行）────────────────────────────────
-    deferred_live = live_deferred(args.gate_dir)
-    deferred_extra = sorted(deferred_live - set(KNOWN_DEFERRED))
-    deferred_missing = sorted(set(KNOWN_DEFERRED) - deferred_live)
-    for key in deferred_extra:
-        _fail(errs, f"未登记的 deferred 用例（禁批量豁免）: {key[0]}[{key[1]}]")
-    for key in deferred_missing:
-        _fail(errs, f"已登记 deferred 但向量里未挂: {key[0]}[{key[1]}]")
-    print(f"  deferred 登记: {len(deferred_live)}/{len(KNOWN_DEFERRED)} 条"
-          f"（精确名单：既有 C-27 5；禁按类/正则豁免；"
-          f"{'一致' if not (deferred_extra or deferred_missing) else '不一致'}）")
-    print("  gate 目录: %s（symlink 校验通过）" % args.gate_dir)
-    print(f"  QEMU: {args.qemu}  jobs={args.jobs}")
-    try:
-        records = []
-        total, passed, failed, deferred, errors, fail_details, skipped = harness.run_batch(
-            args.qemu, args.bootrom, args.gate_dir, jobs=args.jobs,
-            only_profile_cases=args.only_profile_cases, records=records,
-        )
-    except Exception as exc:  # harness 异常也要清 gate 目录并显式失败
-        shutil.rmtree(args.gate_dir, ignore_errors=True)
-        print(f"  FAIL: harness 异常: {type(exc).__name__}: {exc}")
-        print("check-inst: FAIL (rc=1)")
-        return 1
-    if args.json_out:
-        try:
-            write_case_json(args.json_out, profile_name, carriers, records)
-        except OSError as exc:
-            print(f"  FAIL: --json-out 写入失败: {exc}")
-            shutil.rmtree(args.gate_dir, ignore_errors=True)
-            return 1
-    print(f"  Results: {total} total, {passed} passed, {failed} failed, "
-          f"{deferred} deferred, {errors} errors, skipped_profile={skipped}")
-    print(f"  基线差值: total {total} - ISS-235 旧值 {ISS235_BASELINE_TOTAL} = "
-          f"{total - ISS235_BASELINE_TOTAL:+d}（旧值为历史登记值，非判据）")
-
-    # 结构断言（TESTCASES-092t）：口径 = 实际运行数 + profile 跳过数。
-    if total + skipped != total_cases:
-        errs.append(f"运行 total {total} + skipped_profile {skipped} != "
-                    f"现场派生用例总数 {total_cases}")
-    if args.only_profile_cases and skipped == 0:
-        errs.append("--only-profile-cases 但 skipped_profile == 0"
-                    "（当前 profile 没有任何专属用例 ⇒ 该段是空跑）")
-    if total == 0:
-        errs.append("0 cases executed（total == 0）")
-    if failed or errors:
-        errs.extend(fail_details)
-        errs.append(f"非全绿: failed={failed} errors={errors}")
-    if deferred:
-        # deferred 只允许 KNOWN_DEFERRED 精确名单（上面已比对）；此处仅留 trace
-        print(f"  deferred（已登记，不执行）: "
-              f"{', '.join(f'{f}[{i}]' for f, i in sorted(deferred_live))}")
-    if total - deferred <= 0:
-        errs.append("0 cases executed（全 deferred）")
-
-    shutil.rmtree(args.gate_dir, ignore_errors=True)
-
-    print("-" * 72)
-    guard_ok = writer_guard.finish_guard(guard)
-    if errs:
-        for e in errs:
-            print(f"  FAIL: {e}")
-        print("check-inst: FAIL (rc=1)")
-        return 1
-    if not guard_ok:
-        return 1
-    print(f"check-inst: PASS（{passed}/{total}，载体 {len(carriers)} 册）")
-    return 0
 
 
 if __name__ == "__main__":

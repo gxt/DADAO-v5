@@ -290,6 +290,39 @@ def check_current_worktree_links(errors: list[str]) -> None:
                 f"{link}: points to {resolved}, expected {target}; fix with: "
                 f"ln -sfn {target} {link} (ISS-389)")
 
+def _branch_of(tree: Path) -> str | None:
+    """Worktree 的 HEAD 分支短名（detached 返回 None）。"""
+    res = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"],
+                         capture_output=True, text=True, cwd=tree)
+    if res.returncode != 0:
+        return None
+    name = res.stdout.strip()
+    return None if name in ("", "HEAD") else name
+
+
+def task_is_finished(tree: Path) -> bool:
+    """任务 worktree 是否已收尾（`.tao/tasks/**/<branch>.md` 状态 = 已验证）。
+
+    分支名即任务号（`AGENTS.md`「分支—提交—合并」）；找不到任务书或状态
+    非「已验证」⇒ 视为在用任务，不判 ERROR（live writer 的 `.work` 由它自己的
+    `/complete` 清）。刻意只认「已验证」：这是 `/complete` 必须清干净的状态。
+    """
+    branch = _branch_of(tree)
+    if not branch:
+        return False
+    patterns = (f".tao/tasks/**/{branch}.md", f".tao/tasks/**/{branch}-*.md",
+                f".tao/archive/**/{branch}*.md")
+    for pattern in patterns:
+        for task in Path(ROOT).glob(pattern):
+            try:
+                text = task.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            m = re.search(r"^\*\*状态\*\*：\s*(\S+)", text, re.MULTILINE)
+            if m and m.group(1) == "已验证":
+                return True
+    return False
+
 
 def check_task_worktree_links(errors: list[str], strict: bool = False) -> None:
     """ISS-389: a task worktree must symlink ``.work``/``.dadao`` to the main tree.
@@ -304,7 +337,10 @@ def check_task_worktree_links(errors: list[str], strict: bool = False) -> None:
     Default is a **warning** (``strict=False``): the listed worktrees may belong
     to another live session and cleaning them is that session's ``/complete``
     step, not a reason to turn L1 red for everyone.  ``--strict-worktrees``
-    makes it an ERROR (evidence runs / cleanup sweeps use it).
+    promotes only **finished** tasks (``状态：已验证`` in
+    ``.tao/tasks/**/<branch>.md``) to ERROR — those must have been cleaned by
+    ``/complete``; in-flight tasks stay warnings so L1 does not fight a live
+    writer (``ISS-m20-057`` / ``ISS-389``).
     """
     result = subprocess.run(["git", "worktree", "list", "--porcelain"],
                             capture_output=True, text=True, cwd=ROOT)
@@ -326,7 +362,9 @@ def check_task_worktree_links(errors: list[str], strict: bool = False) -> None:
             message = (f"{tree}: {name} exists but is not a symlink to the main "
                        f"worktree's {name} (a task tree must not build into its "
                        f"own .work -- ISS-389)")
-            if strict:
+            # Strict only for tasks whose work is done (状态：已验证): a live
+            # task's real .work is that session's to clean, not L1's to fail.
+            if strict and task_is_finished(tree):
                 errors.append(message)
             else:
                 print(f"check-dirs: WARN {message}", file=sys.stderr)

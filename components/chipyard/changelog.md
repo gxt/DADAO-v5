@@ -344,3 +344,8 @@
   - 摘要：**cfx0（umon）无 SRAM**（用户裁定 N28 = C，`ISS-m20-540`）：`WumingParams` 的 cfx0 `cg6` 描述归零（`spaceDesc/spaceSize/spaceAttr = 0`，16 块全 `exists = 0`）；`WumingVastAddressMap` 删 `umonBase`/`umonSize`，`BankedScratchpadKey` 10 → 9；`WumingLoadMem` 可装载窗口 3 → 2（smon/hmon），`WumingCore` 的 CFXMEM 窗口表与 `WumingSemi` 包围区间同步移除 umon；`0x03ff_0000_0000` 起的 64 KiB 是内存窗口顶部的 umon 保留区（VA，经 PTW），不再按 cfx0 内部空间解释。cfx0 的 `cg3 rc15` 复位值取保留区地址 `0x03ff_0000_0000`（`DADAO-13` 对无 SRAM cfx 由平台定义，与 qemu 实测同值）。
   - 摘要：**验证**：Vast/Tiny `make verilog`+`make` rc=0、`%Error`=0；Vast 地址图 9 个 SRAM、无 `03ff…` 设备；`check_cfx02_regs` 179/179 通过（29–32 `umon cg6 block 0` 转绿）；注入「cfx0 空间复活」⇒ `--stream` 失败集恰为 29–32，`cp`+md5 还原重建（sim md5 回 `c84de1d9…`）⇒ 回绿；`arch-ptw` chipyard 代表集 22/22 PASS、`arch-umon` RTL 代表集见任务书。
   - 执行者：engineer
+
+- **2026-12-04 `m20-chipyard-018`**
+  - 摘要：**Tiny `trap cfx_power` 走通用 CFXTRAP + `rfRows` 位图对齐契约（ISS-433/448）**。`WumingCore` 的 Tiny（`!useVM`）`sTrap` 分支不再把非 `cfx_hmon` 目标一律判 ILLI：保留 monitor 分支后按「reserved 或本 profile 未实现（ILLI）→ `trapDenied`（CFXPERM）→ `enterTrapTo`」阶梯（未实现含 cfx0/1/2/4/5/32，保持 Kaiwu 的 Tiny 口径；与 qemu 一致），使 `trap cfx_power` 进入 power 的 `<mode>_excp_vector`（`spec/Kaiwu`、`DADAO-12 §5.2`），与 QEMU/gem5 一致。`WumingDecoder` 的 `rfRows[2]/[3]` 由 `0x7F` 改 `0xFF`（`ftsgnj`/`fosgnj` 两格在 `contracts/opcodes.yaml` 已定义；行为原无差异，仅位图与契约不一致）。新增 L1 门控 `check-chipyard-decode`（`tools/chipyard/check_decode_bitmap.py`）：从 `contracts/opcodes.yaml` 逐 `ha` 派生 6 个 opc 行的 4 张子表位图并与补丁镜像对账，注入 `0x7F` ⇒ 红。
+  - 摘要：**验证**：私有树 Tiny/Vast sim 重建（`make verilog`+Verilator，`JOBS=32`）rc=0；Tiny `trap cfx_power` 探针（向量指向落点后 trap，链例 1 点）rc=0，回退 Tiny 分支为 ILLI 的注入重建后该探针红，`cp`+md5 还原重建回绿。`check-patch-tree` chipyard 段 0 problem。
+  - 执行者：engineer

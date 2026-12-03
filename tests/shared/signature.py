@@ -23,6 +23,7 @@
   run(cmd, ...)           -> (rc, blob, log_path)
   staging_path(out)       -> Path（同目录唯一暂存名；`run` 原子 rename 用）
   Emitter(asm)            -> begin/upd/dump（word-builder 形态）
+  fault_name(code)        -> str | None（monitor 段退出码 ⇒ cause 名）
 
 `capture` 的 platform：`qemu`（Tiny `-bios`/`-kernel`）、`gem5`（FS
 `--console-out`）、`chipyard`（Verilator harness `+semiout`）、`qemu-bootrom`
@@ -50,6 +51,35 @@ SIG_RETRY_LIMIT = 3       # 空/短流并发假红的**重试**上限（初始 1
 SEMIHOST_TAG = 0x3FF00
 SYS_WRITEC = 0x03
 SYS_WRITE = 0x05
+
+# 退出码的 monitor/fault 段（`spec/Kaiwu`，原 `run_qemu_test.py`；ISS-m20-059
+# 随 YAML 载体退役迁入本模块，供 ee-tiny 驱动解释 guest 退出码）。
+EXIT_FAULT_MIN = 0x80
+EXIT_FAULT_MAX = 0xFF
+EXIT_MONITOR_MIN = 0xC0
+MONITOR_FAULT_NAMES = {
+    0: "CFXTRAP",
+    1: "CFXMEM",
+    2: "CFXREG",
+    3: "CFXESC",
+    7: "CFXPERM",
+    8: "ILLI",
+    9: "UNDI",
+    10: "RASOF",
+    11: "RASUF",
+    12: "MALIGN",
+    13: "IALIGN",
+}
+
+
+def fault_name(code):
+    """DADAO cause name for a machine-fault exit code (spec/Kaiwu)."""
+    if EXIT_MONITOR_MIN <= code <= EXIT_FAULT_MAX:
+        return MONITOR_FAULT_NAMES.get(code & 0xF,
+                                       "MONITOR(%d)" % (code & 0xF))
+    if EXIT_FAULT_MIN <= code < EXIT_MONITOR_MIN:
+        return "CFX%d" % (code & 0x3F)
+    return None
 
 
 class SignatureError(Exception):

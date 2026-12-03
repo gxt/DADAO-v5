@@ -1,5 +1,5 @@
 diff --git a/build.sbt b/build.sbt
-index f56621c..68c0519 100644
+index f56621c..a97344a 100644
 --- a/build.sbt
 +++ b/build.sbt
 @@ -163,6 +163,76 @@ lazy val rocketchip = freshProject("rocketchip", rocketChipDir)

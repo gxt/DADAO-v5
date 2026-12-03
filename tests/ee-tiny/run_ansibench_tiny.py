@@ -92,8 +92,9 @@ sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
 import paths  # noqa: E402
 import writer_guard  # noqa: E402
 sys.path.insert(0, str(_REPO_ROOT / "tools" / "testcases" / "lib"))
+sys.path.insert(0, str(_REPO_ROOT / "tests" / "shared"))
 import machine_profile  # noqa: E402
-import run_qemu_test  # noqa: E402
+import signature  # noqa: E402
 
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN_BIN = paths.host_toolchain_bin()
@@ -445,7 +446,7 @@ def judge(case: Case, rc, out: str, symbols: set[str], size: int | None,
     if rc is None:
         return "TIMEOUT", ["主机超时：guest 没给出退出码"], evidence
     if rc != 0:
-        why = run_qemu_test.fault_name(rc) if rc > 0 else "signal %d" % -rc
+        why = signature.fault_name(rc) if rc > 0 else "signal %d" % -rc
         reasons.append("guest exit %s (%s)" % (rc, why))
     for line in expect:
         if line in out:

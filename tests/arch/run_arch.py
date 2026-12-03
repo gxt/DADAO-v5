@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
@@ -275,6 +276,30 @@ def _perm_sources():
     return problems
 
 
+CACHE_BODY = ARCH / "cache" / "cache.body.S"
+
+
+def _cache_body_cg4_reads():
+    """`cache.body.S` 对 `cg4` 的读取必须是 rc4/rc5（DADAO-12 §3.5）。
+
+    旧寄存器图把 `rc2` 当 cause ip；ADR-0065/§3.5 重排后 `rc2` = prev intr mask、
+    `rc4` = cause id、`rc5` = cause info。读 `rc2` 等于把 prev ip/mask 当 cause
+    id，且签名仍能「通过」——故在这里做静态核对（ISS-m20-260）。
+    """
+    problems = []
+    text = CACHE_BODY.read_text(encoding="utf-8")
+    reads = [int(m.group(1)) for m in re.finditer(
+        r"cfx2rd\s+cfx_hmon\s*,\s*cg4\s*,\s*rc(\d+)", text)]
+    if not reads:
+        problems.append("cache.body.S 未读 cfx_hmon cg4（无法观测 cause）")
+    for rc in sorted(set(reads)):
+        if rc not in (4, 5):
+            problems.append("cache.body.S 读 cg4 rc%d（只允许 rc4/rc5）" % rc)
+    if 4 not in reads:
+        problems.append("cache.body.S 未读 cg4 rc4（cause id）")
+    return problems
+
+
 def self_test() -> int:
     print("=" * 72)
     print("run_arch --self-test（不启动模拟器）")
@@ -297,6 +322,13 @@ def self_test() -> int:
              ", ".join("%s=%s" % (cid, [n for n, v in sorted(DIR_CFX.items())
                                         if v in acc])
                        for cid, acc in declared) or "无"))
+
+    cache_reads = _cache_body_cg4_reads()
+    if cache_reads:
+        problems.extend(cache_reads)
+        print("  FAIL  cache.body.S cg4 读取: %s" % "; ".join(cache_reads))
+    else:
+        print("  PASS  cache.body.S cg4 读取: rc4/rc5（§3.5 重排后）")
 
     perm_problems = _perm_sources()
     if perm_problems:

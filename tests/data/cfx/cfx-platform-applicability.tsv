@@ -18,5 +18,4 @@ cfxha	cfx	tiny	vast	qemu_user	effect	basis_tiny	basis_vast	basis_qemu_user	note
 63	power	implemented	implemented	not-applicable	CFXREG	—	—	machine#user;exec-envs#user	cfx_power_ctrl 行在 Tiny 为 reserved（Kaiwu §3）
 6-14	reserved	reserved	reserved	reserved	ILLI	DADAO-12 §1	DADAO-12 §1	DADAO-12 §1	无寄存器面
 16-31	reserved	reserved	reserved	reserved	ILLI	DADAO-12 §1	DADAO-12 §1	DADAO-12 §1	无寄存器面
-33-34	reserved	reserved	reserved	reserved	ILLI	DADAO-12 §1	DADAO-12 §1	DADAO-12 §1	无寄存器面
-35-60	reserved	reserved	reserved	reserved	ILLI	DADAO-12 §1	DADAO-12 §1	DADAO-12 §1	无寄存器面
+33-60	reserved	reserved	reserved	reserved	ILLI	DADAO-12 §1	DADAO-12 §1	DADAO-12 §1	无寄存器面

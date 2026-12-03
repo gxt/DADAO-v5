@@ -73,7 +73,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
 
 .PHONY: help manifest-check doctor status fetch fetch-refs apply-series prepare sync-node-repo \
         clean-work clean-evidence build-mc build-mc-lite build-mc-reconfig build-lld \
-        build-builtins build-qemu build-qemu-reconfig build-gem5 check-gem5-decode check-wuming-cycles check-tiny-hmon build-bootrom build-picolibc \
+        build-builtins build-qemu build-qemu-reconfig build-gem5 check-gem5-decode check-wuming-cycles check-chipyard-decode check-pte-writeback check-tiny-hmon build-bootrom build-picolibc \
         build-musl build-musl-shared test-picolibc-smoke install-host install-cfx-aliases \
         install-host-private check-module check-module-gates docker-image docker-shell check \
         linux-defconfig linux-vmlinux linux-initramfs \
@@ -105,7 +105,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         check-isa-coverage check-spec-numbering check-spec-changelog check-spec-archive \
         check-contracts-dir \
         check-spec-archive-verify check-milestone check-sync-nonmaskable \
-        check-component-changelog check-syscall-abi check-spec-purity check-spec-cite-targets \
+        check-component-changelog check-chipyard-decode check-pte-writeback check-syscall-abi check-spec-purity check-spec-cite-targets \
         check-width-sizes check-code-range check-runner-reap check-semihosting-timebase check-contract-spec-facts
 
 # ── 共享构建树/安装根写者护栏 (ISS-373) ────────────────────────────────────────
@@ -272,6 +272,8 @@ help:
 	@echo "  make build-gem5      Build gem5 with the DADAO arch skeleton (SCons; GEM5_SCONS=... if not on PATH; GEM5-004t)"
 	@echo "  make check-gem5-decode  Regenerate/compare the decode table and run the 264-row decode assertions (GEM5-004t)"
 	@echo "  make check-wuming-cycles Re-parse the cycle model doc and check the 264-id cycle table + generated C++ (m16-gem5-002; the timing model is consumed by 'gem5.opt configs/dadao/se.py --cpu-type timing --cycle-table contracts/wuming-cycles.yaml')"
+	@echo "  make check-chipyard-decode  Reconcile the WumingDecoder sub-table bitmaps with contracts/opcodes.yaml (ISS-448; build-free, in L1)"
+	@echo "  make check-pte-writeback   Check the Node PTW A/D write-back uses the same CPU data path as its read (ISS-420; build-free, in L1)"
 	@echo "  make check-tiny-hmon  Run the Tiny cfx_power + cfx3 hmon unit case on the gem5 FS profile (m19-gem5-003; needs build-gem5 + install-host; on-demand, not in L1-L3)"
 	@echo "  make build-bootrom   Assemble+link the SEE bootrom firmware and sample app (QEMU-047t; needs install-host)"
 	@echo "  make build-picolibc  Build picolibc for dadao-unknown-elf and install it into the target sysroot (INFRA-057t; needs install-host + fetch/apply-series)"
@@ -574,6 +576,19 @@ _locked-check-gem5-decode:
 # Read-only and build-free, so it stays outside $(GATE_LOCKED_TARGETS).
 check-wuming-cycles:
 	@$(PYTHON) tools/gem5/gen_wuming_cycles.py --check --source $(GEM5_SRC)
+
+# check-chipyard-decode (m20-chipyard-018, ISS-448): derive the WumingDecoder
+# sub-table bitmaps from contracts/opcodes.yaml and compare them with the RTL
+# patch mirror.  Build-free and read-only (like check-wuming-cycles), so it is
+# part of L1 but not of GATE_LOCKED_TARGETS.
+check-chipyard-decode:
+	@$(PYTHON) tools/chipyard/check_decode_bitmap.py
+
+# check-pte-writeback (m20-chipyard-018, ISS-420): the PTW A/D write-back must
+# go through the CPU data port when a cache model is present, symmetric with
+# readPte; the physProxy fallback stays for cache-model=off.  Build-free.
+check-pte-writeback:
+	@$(PYTHON) tools/gem5/check_pte_writeback.py --source $(GEM5_SRC)
 
 # check-tiny-hmon (m19-gem5-003): the Tiny cfx_power + cfx3 hmon unit case on
 # the gem5 FS profile.  It builds the 8 KiB BootROM and the SRAM-only app with
@@ -1294,7 +1309,7 @@ _locked-clean-work:
 # 两条排在 `check-temp-dirs` **之前**：它们在 `$DADAO_TMP`（`check_toolchain.py`
 # 默认建任务临时目录）下跑探针，先跑可让该目录 mtime 保持新鲜，避免陈旧临时
 # 目录误报；`check_k0.py`（L2）另行把 DADAO_TMP 指到自己的 scratch。
-_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-macro-scope check-arch-self-test check-decodetree-repro check-qemu-forms check-dirs check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
+_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-macro-scope check-arch-self-test check-decodetree-repro check-qemu-forms check-dirs check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-pte-writeback check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
 	@$(PYTHON) tools/infra/check_issues.py
 	@$(PYTHON) -m compileall -q tools
 	@echo "repository checks (L1): PASS"
@@ -1756,7 +1771,7 @@ check-cfx-vectors:
 # Install/product directory path guard (INFRA-019t): validates
 # manifests/install-dirs.lock.toml and scans for symlink prefix violations.
 check-dirs:
-	@$(PYTHON) tools/infra/check_dirs.py
+	@$(PYTHON) tools/infra/check_dirs.py --strict-worktrees
 
 # ISS-389: build/install precondition -- the current task worktree must share the
 # main tree's `.work`/`.dadao`; otherwise a from-zero LLVM build fills tmpfs.

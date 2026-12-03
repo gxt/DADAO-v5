@@ -148,6 +148,7 @@ def run_case(args, tools, work):
 
 
 def main():
+    chipyard_libs.guard_process_group()
     ap = argparse.ArgumentParser()
     ap.add_argument("--sim")
     ap.add_argument("--work-dir")

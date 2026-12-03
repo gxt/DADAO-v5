@@ -547,11 +547,25 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--verify-only", action="store_true", help="skip rsync and only run the node-side verification")
     parser.add_argument("--jobs", type=int, default=8, help="parallel nodes (default: 8)")
     parser.add_argument("--local", action="store_true", help="treat --repo as a local directory instead of ssh (self-test only)")
+    parser.add_argument(
+        "--export-only", action="store_true",
+        help="only export the recorded patch-set gitlinks of the applied tree "
+             "into the local submodule mirrors (no --hosts/--repo needed)")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.export_only:
+        if not LOCAL_CACHE.is_dir():
+            fail(f"local cache not found: {LOCAL_CACHE} (run `make fetch` first)")
+        entries, notes = load_patchset_gitlinks()
+        for note in notes:
+            print(f"note: {note}")
+        for line in export_patchset_gitlinks(entries, dry_run=args.dry_run):
+            print(f"patch-set: {line}")
+        print(f"export-only: {len(entries)} recorded gitlink(s); rc=0")
+        return 0
     args.resolved_hosts = resolve_hosts(args)
     require_repo(args)
     if args.local and len(args.resolved_hosts) > 1:

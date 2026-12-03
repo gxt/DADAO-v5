@@ -16,9 +16,11 @@ E5 (apply side):
 * accepting HEAD is relaxed to ``HEAD in {base, base+1 and that commit's content
   == patches}``; anything else is refused;
 * after applying the patch set the tool runs ``git add -A`` and
-  ``git commit -m "dadao: <component> patch series"``.  Identity comes from the
-  existing environment/repository -- no local ``user.name``/``user.email`` is
-  configured, and no ``GIT_AUTHOR_DATE``/``GIT_COMMITTER_DATE`` is set;
+  ``git commit -m "dadao: <component> patch series"``.  Identity and dates are
+  **fixed** so the same patched tree yields the same gitlink on every machine
+  (``m20-chipyard-018``): author/committer = ``dadao <dadao@localhost>`` and
+  both dates = the base commit's committer date.  Nothing is read from the
+  local ``user.name``/``user.email`` or from the wall clock;
 * re-running is idempotent: when HEAD is already ``base+1`` and its content
   matches the patch set, no second commit is produced;
 * the local commit exists only to keep the worktree clean; it is **never**
@@ -93,6 +95,13 @@ import submodule_patches
 
 ROOT = Path(__file__).resolve().parents[2]
 SHARED_OWNER_ENV = "DADAO_SHARED_SOURCE_OWNER"
+# Reproducible patch-set commit (m20-chipyard-018, ISS-m20-270): the same tree
+# must produce the same gitlink hash on the controller and on every node.  The
+# local git identity and the wall clock are host state, so freeze both.  The
+# date is derived from the base commit (not an arbitrary constant), which makes
+# the hash a pure function of ``(base, patch set)``.
+PATCHSET_AUTHOR_NAME = "dadao"
+PATCHSET_AUTHOR_EMAIL = "dadao@localhost"
 
 
 def load_manifest() -> dict:
@@ -168,6 +177,30 @@ def git(
         check=check,
         env=env,
     )
+
+
+def commit_env(source: Path, base: str) -> dict:
+    """Environment for the local patch-set commit (ISS-m20-270).
+
+    Name/email are the fixed project identity and both dates are the base
+    commit's committer date, so ``(base, tree)`` determines the hash.  Any
+    failure to read the base date is a hard error: falling back to the wall
+    clock would silently reintroduce the nondeterminism this exists to remove.
+    """
+    date = git("log", "-1", "--format=%cI", base, cwd=source).stdout.strip()
+    if not date:
+        raise SystemExit(
+            f"apply-series: cannot read the committer date of base {base[:12]}; "
+            "refusing to create a non-reproducible patch-set commit")
+    return {
+        **os.environ,
+        "GIT_AUTHOR_NAME": PATCHSET_AUTHOR_NAME,
+        "GIT_AUTHOR_EMAIL": PATCHSET_AUTHOR_EMAIL,
+        "GIT_AUTHOR_DATE": date,
+        "GIT_COMMITTER_NAME": PATCHSET_AUTHOR_NAME,
+        "GIT_COMMITTER_EMAIL": PATCHSET_AUTHOR_EMAIL,
+        "GIT_COMMITTER_DATE": date,
+    }
 
 
 def worktree_clean(source: Path) -> bool:
@@ -337,7 +370,8 @@ def apply_patch_set(
             f"apply-series: {label}: worktree after applying patches does not "
             "equal the patch set; refusing to commit"
         )
-    git("commit", "-q", "-m", f"dadao: {label} patch series", cwd=source)
+    git("commit", "-q", "-m", f"dadao: {label} patch series", cwd=source,
+        env=commit_env(source, base))
 
     print(
         f"apply-series: {label} {applied} applied, {skipped} skipped (already applied); "

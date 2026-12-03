@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_tlb.cc b/src/arch/dadao/node_tlb.cc
 new file mode 100644
-index 0000000..bcf20a0
+index 0000000..1a7c4ed
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.cc
-@@ -0,0 +1,586 @@
+@@ -0,0 +1,607 @@
 +// DADAO Node TLB/PTW implementation.
 +#include "arch/dadao/node_tlb.hh"
 +
@@ -165,7 +165,28 @@ index 0000000..bcf20a0
 +    uint8_t bytes[8];
 +    for (unsigned i = 0; i < 8; ++i)
 +        bytes[i] = (pte >> (56 - 8 * i)) & 0xFF;
-+    system->physProxy.writeBlobPhys(pa, 0, bytes, 8);
++    auto *isa = dynamic_cast<ISA *>(tc->getIsaPtr());
++    if (isa != nullptr && isa->cfxDtags() != nullptr) {
++        // Symmetric with readPte (ISS-m20-420): with --caches a software PTE
++        // store leaves the line dirty in the D cache.  A functional physProxy
++        // write would bypass that line, and the stale software word would be
++        // written back later over the A/D update.  An atomic write through the
++        // CPU data port hits (or allocates) the same line, so the eventual
++        // write-back carries A/D.
++        BaseCPU *cpu = tc->getCpuPtr();
++        RequestPtr req = std::make_shared<Request>(
++                pa, 8, 0, cpu->dataRequestorId(), 0, tc->contextId());
++        req->setPaddr(pa);
++        Packet pkt(req, Packet::makeWriteCmd(req));
++        pkt.dataStatic(bytes);
++        auto *port = dynamic_cast<RequestPort *>(&cpu->getDataPort());
++        panic_if(port == nullptr, "DADAO Node PTW: no data RequestPort");
++        port->sendAtomic(&pkt);
++        panic_if(pkt.isError(), "DADAO Node PTW atomic PTE write at %#x "
++                 "failed: %s", pa, pkt.print());
++    } else {
++        system->physProxy.writeBlobPhys(pa, 0, bytes, 8);
++    }
 +}
 +
 +bool

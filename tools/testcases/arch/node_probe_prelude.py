@@ -61,7 +61,7 @@ if not PROFILE.get("ptw") or not PROFILE.get("hmon"):
         "(contracts/machine.yaml)" % PROFILE.name)
 
 # 统一默认 profile（ISS-518）：下游 helper 的缺省是 tiny
-# （`machine_profile.load()` 无参、`run_qemu_test._selected_profile()`），而本
+# （`machine_profile.load()` 无参；已退役的 `run_qemu_test._selected_profile()` 同），而本
 # prelude 只支持带 PTW/hmon 的 profile（Vast）。把解析结果钉进 env，漏设
 # `DADAO_TEST_PROFILE` 时不会出现「几何/机器 = Vast、下游选 Tiny」的对称假红；
 # 显式设成不支持的 profile 时上面的 SystemExit 已给出具名错误。
@@ -386,12 +386,16 @@ def hmon_segment(hmon_extra=None, entry=None):
     ins += [jump_rel(0)]                 # self loop if SYS_EXIT did not exit
     after_fail = len(ins)
 
-    # 6. clear the PMEM staging (32 B) and W1C DONE, so a later probe that
-    #    asserts on the SRAM/DMA state (integ042t) sees a clean device.
+    # 6. clear the PMEM staging (32 B), W1C DONE, and **ack the source
+    #    pending** (`cfx_pmem cg16 rc18` bit0).  The DMA completion sets the
+    #    sticky source pending and only the source ack clears it (ADR-0064 D3;
+    #    `dma_status` W1C is a different object).  Without the ack every later
+    #    probe starts with `cfx_hart cg15 rc5` bit32 set (`ISS-m20-450`).
     ins += load_rd(20, 0)
     for off in (0, 8, 16, 24):
         ins += [st_o(20, 2, off)]
     ins += load_rd(9, 2) + [cfx2rc(32, 15, 4, 9)]
+    ins += load_rd(9, 1) + [cfx2rc(32, 16, 18, 9)]
 
     # 7. TLB invalidate (all), PTBR = PT_PA, ptw_enable = 1.
     ins += load_rd(9, 2) + [cfx2rc(4, 12, 0, 9)]

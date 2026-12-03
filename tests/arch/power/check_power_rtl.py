@@ -26,7 +26,6 @@ import argparse
 import importlib.util
 import os
 import re
-import signal
 import sys
 from pathlib import Path
 
@@ -41,6 +40,7 @@ for _sub in (("tools", "testcases", "arch"), ("tools", "testcases", "lib"),
         sys.path.insert(0, _p)
 
 import chipyard_engine                   # noqa: E402
+import chipyard_libs                     # noqa: E402
 import paths as _paths                   # noqa: E402
 import signature as _signature           # noqa: E402
 
@@ -483,41 +483,8 @@ def run_write_probes(sim: Path, work: Path, timeout: int,
     return 0
 
 
-def _guard_process_group():
-    """把驱动与它启动的仿真体绑在同一进程组，终止时整组杀净。
-
-    `chipyard_engine.run` 只在**自己的** timeout 上杀直接子进程；驱动被更外层
-    终止（手跑 `timeout`、复核脚本 SIGTERM）时，verilator 会变成孤儿（实测
-    PPID=1、99.9% CPU 常驻 >1 h）。这里让驱动自成一个进程组（已是会话/进程组
-    组长时 `setpgrp` 为 no-op），并在 SIGTERM/SIGINT/SIGHUP 上用 `killpg`
-    收掉本组——仿真器由同组继承，不会残留。平台侧 `platform._collect` 的
-    `start_new_session`+`killpg` 仍是外层兜底。
-    """
-    try:
-        if os.getpgrp() != os.getpid():
-            os.setpgrp()
-    except OSError:
-        pass
-    if os.getpgrp() != os.getpid():
-        # 无法自成一个进程组 ⇒ 不装整组杀戮处理（否则会误伤父进程/调用者的组）。
-        return
-
-    def _exit_group(signum, _frame):
-        try:
-            os.killpg(os.getpgrp(), signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass
-        os._exit(128 + signum)
-
-    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        try:
-            signal.signal(sig, _exit_group)
-        except (OSError, ValueError):
-            pass
-
-
 def main(argv=None) -> int:
-    _guard_process_group()
+    chipyard_libs.guard_process_group()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--only", default=None)
     ap.add_argument("--sim", default=str(DEFAULT_SIM))

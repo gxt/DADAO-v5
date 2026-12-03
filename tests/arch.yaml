@@ -445,7 +445,7 @@
   machine: vast
   platforms:
   - system
-  level: full
+  level: smoke
   requires:
   - qemu
 - id: arch-cache-004
@@ -454,7 +454,7 @@
   machine: vast
   platforms:
   - system
-  level: full
+  level: smoke
   requires:
   - qemu
 # cfx_hart（cfxha 15）TIMER 异步捕获（m16-testcases-013，R2）。

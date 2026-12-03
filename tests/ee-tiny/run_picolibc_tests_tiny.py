@@ -141,7 +141,7 @@ DEFAULT_TIMEOUT_SCALE = 4.0
 
 # Machine-fault exit codes (spec/Kaiwu): monitor 0xC0-0xFF (run
 # mode + cause index) and other cfx 0x80-0xBF (cfxHA); see
-# tools/testcases/lib/run_qemu_test.py fault_name.
+# tests/shared/signature.py fault_name.
 _MONITOR_FAULT_NAMES = {
     0: "CFXTRAP", 1: "CFXMEM", 2: "CFXREG", 3: "CFXESC", 7: "CFXPERM",
     8: "ILLI", 9: "UNDI", 10: "RASOF", 11: "RASUF", 12: "MALIGN",

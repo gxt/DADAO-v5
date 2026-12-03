@@ -33,6 +33,7 @@ for _sub in (("tools", "testcases", "arch"), ("tools", "testcases", "lib"),
         sys.path.insert(0, _p)
 
 import chipyard_engine                   # noqa: E402
+import chipyard_libs                     # noqa: E402
 import paths as _paths                   # noqa: E402
 import signature as _signature           # noqa: E402
 
@@ -190,6 +191,7 @@ def run_case(case_id: str, sim: Path, work: Path, timeout: int,
 
 
 def main(argv=None) -> int:
+    chipyard_libs.guard_process_group()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--only", default=None)
     ap.add_argument("--sim", default=str(DEFAULT_SIM))

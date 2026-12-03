@@ -6,9 +6,11 @@
 > **YAML 载体已全退役（`m13-testcases-043`，2026-11-14）**：`tests/inst/**/*.yaml` 已删除
 > ⇒ 本 harness 的「YAML 向量 → QEMU」入口**现场已无用例语料**。现行 inst 执行覆盖 =
 > `tests/ee-tiny/run_inst_tiny.py`（`.S` 载体，链例比结果字节流、故障例比 monitor
-> 退出码；L2 `check-inst-asm`）。本目录保留为 harness 实现与**自检**（dump 通道校验、
-> 退出码路径自检、`build_binary` 仍被 parity 驱动复用）——下文 Quick Start 的 YAML 示例
-> 是**历史用法**，不要据此重建 YAML。
+> 退出码；L2 `check-inst-asm`）。**运行器已删除（`ISS-m20-059`）**：
+> `run_qemu_test.py`（YAML 载体 runner）、其自检 `test_harness_exit_path.py` 与
+> `verify_harness_dump.py` 均随 YAML 退役删除；退出码→cause 名映射迁到
+> `tests/shared/signature.py` 的 `fault_name()`。本目录只剩 `build_test_binary.py`
+> （二进制布局的唯一真源，仍被门控消费）与 spec 精确算术原语。
 
 > **`fp_spec_*.py` 的定位（`m13-testcases-046`，2026-11-15）**：三探针退役（044）后，
 > 原 `tools/testcases/oracle_{fma,minmax,rnd}.py` 迁入本目录并改名 —— 它们已不是
@@ -19,7 +21,10 @@
 
 ## Overview
 
-This directory contains the QEMU-based ISA semantic test harness for `kaiwu-tiny`. The harness builds test binaries from vector YAML files, runs them in QEMU, and reports PASS/FAIL based on exit codes.
+This directory contains the binary builder and spec arithmetic primitives of the
+retired QEMU ISA semantic harness for `kaiwu-tiny`. `build_test_binary.py` still
+turns vector data into loadable images (binary layout is the single source that
+gates consume); the QEMU runner was removed with the YAML carriers (`ISS-m20-059`).
 
 **Key design principle (D1)**: No dependency on `llvm-mc`. All instruction words are generated directly via `struct.pack('>I', encoding_word)` from the vector YAML.
 
@@ -27,72 +32,16 @@ This directory contains the QEMU-based ISA semantic test harness for `kaiwu-tiny
 
 | File | Purpose |
 |------|---------|
-| `build_test_binary.py` | Builds test binary from vector YAML |
-| `run_qemu_test.py` | Main test runner |
-| `verify_harness_dump.py` | Harness dump channel verification (QMP protocol, byte layout, 10a `-device loader` channel) |
+| `build_test_binary.py` | Builds test binary from vector YAML (single source of the binary layout) |
 | `fp_spec_arith.py` / `fp_spec_minmax.py` / `fp_spec_rnd.py` | **spec 精确算术原语**（`spec/SimRISC-07`；fma / min·max / roundToIntegral），**不是测试判据**——判据是 `.S` 内联期望；被 `tools/gem5/b7_ref.py` 复用并作三实现互证 |
 | `README.md` | This file |
 
 ## Quick Start
 
-### BootROM firmware（`-bios` / `bootrom-image`）
-
-启动固件不再由本目录生成：Tiny 用**固定 8 KiB 固件**、Vast 用 step5 BootROM，
-两者都由 `make build-bootrom` 产出到测试产物根（`bootrom/{tiny,step5}/`）。
-`run_qemu_test.py` 的默认值经 `paths.py` 解析，也可显式 `--bootrom <bin>`
-（`m13-testcases-030` 起旧的 trampoline 生成器与 `trampoline.bin` 已退役）。
-
-### Run a single test
-
-```bash
-python3 tools/testcases/lib/run_qemu_test.py tests/inst/base/reg-arith.yaml --case 1
-```
-
-### Run all tests in a file
-
-```bash
-python3 tools/testcases/lib/run_qemu_test.py tests/inst/base/reg-arith.yaml
-```
-
-### Run all vector files (batch mode)
-
-```bash
-python3 tools/testcases/lib/run_qemu_test.py tests/inst/base/ --batch
-```
-
-Batch mode runs cases serially by default. `--jobs N` runs `N` cases in
-parallel (threads: each case spawns an I/O-bound QEMU subprocess, and the
-parsed vector YAML is cached so the main loop is not GIL-bound); when
-omitted, `N` is taken from `$JOBS`, falling back to `1` (serial):
-
-```bash
-python3 tools/testcases/lib/run_qemu_test.py tests/inst/base/ --batch --jobs 8
-```
-
-Parallel execution does not change the summary counts or the `fail_details`
-ordering: results are aggregated in `(file order, case order)`.
-
-### Run with diagnostics (dump mode)
-
-```bash
-python3 tools/testcases/lib/run_qemu_test.py tests/inst/base/reg-arith.yaml --dump
-```
-
-## QEMU Binary
-
-The harness resolves `qemu-system-dadao` from the **install root** (ADR-0016 D9)
-via `tools/infra/paths.py` (`host_toolchain_bin()/qemu-system-dadao`, i.e. the
-`.dadao/cross-toolchain/bin/` prefix — run `make install-host` to populate it).
-The install path is never hardcoded (D7). Lookup order in `find_qemu()` is:
-`$QEMU_SYSTEM_DADAO` → install-root default → `$PATH`. Override with:
-
-```bash
-# Environment variable
-export QEMU_SYSTEM_DADAO=/path/to/qemu-system-dadao
-
-# Or command-line flag
-python3 tools/testcases/lib/run_qemu_test.py --qemu /path/to/qemu-system-dadao ...
-```
+YAML 向量执行入口（`run_qemu_test.py` 及其 `--case/--batch/--dump`）已随 YAML 载体
+退役删除（`ISS-m20-059`）；现行 inst 执行 = `tests/ee-tiny/run_inst_tiny.py`（`.S`
+载体，L2 `check-inst-asm`）。本文件其余章节只描述 `build_test_binary.py` 产出的
+二进制布局、退出码协议与寄存器约定，**不是**可执行入口。
 
 ## Binary Layout
 
@@ -225,13 +174,8 @@ The dump file contains:
 
 ## Timeout
 
-Default timeout is 9 seconds (ADR-0004 D3). Override with:
-
-```bash
-python3 tools/testcases/lib/run_qemu_test.py --timeout 30 ...
-```
-
-Timeout is a harness safety net only; it does not affect guest pass/fail determination.
+运行器的超时（ADR-0004 D3，缺省 9 s）由各驱动自行设定（如
+`tests/arch/common/runlimit.py`）；超时只是主机安全网，不改变 guest 的判据。
 
 ## Schema Field Consumption (D6)
 
