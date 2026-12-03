@@ -6,7 +6,7 @@
 **可并行分片**：是（只动 `tests/unit/llvm/lit/MC/DADAO/symdiff-imm-err.s` 及可能的同类 lit 行 + `issues-m20.yaml`；与 LLVM 组件源码/补丁类任务不相交）
 **预估**：30 min
 **档位**：小改（复核 ≤20 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景（ISS-m20-553，P3）
