@@ -35,7 +35,6 @@
 | m20-integ-013 | 2026-12-04 02:40 | 12–14 h | 引擎与测试一致性批（阶段 1：506/left-002/left-014） |
 | m20-gem5-018 | 2026-12-04 02:18 | 2–4 h | gem5 semihosting SYS_WRITE handle 1（ISS-m20-190） |
 | m20-infra-033 | 2026-12-04 00:45 | 8–10 h | 跑批/构建基础设施批（阶段 1：050/087/372/465/left-016） |
-| m20-testcases-055 | 2026-12-04 00:05 | 12–15 h | testcases 剩余工具批（阶段 1：407/left-003/058） |
 | m20-infra-030 | 2026-12-03 23:21 | 2–3 h | semid_ds 公共 ABI 回 u16（IPC 转换），关 ISS-m20-541 |
 | m20-integ-012 | 2026-12-03 22:46 | 4–6 h | SYS_CLOSE=A(no-op)/SYS_ELAPSED=A(宿主时钟)；SEE/SBI 0.8.4（等 013） |
 | m20-chipyard-014 | 2026-12-03 22:21 | 4 h | 签名 dump flush 竞争（ISS-m20-005 RTL 面；等 013） |
@@ -45,6 +44,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-055 | 2026-12-04 01:43 | testcases 剩余工具批（407/left-003/058/155/461/156） |
 | m20-llvm-010 | 2026-12-04 04:32 | va_arg 128 位（fp128/int128）+ SigAtomicType=int（ABI 0.9.5） |
 | m20-testcases-054 | 2026-12-04 03:26 | chipyard TLROM 一致性校验（ISS-429） |
 | m20-infra-032 | 2026-12-04 03:04 | linux 构建树写者登记（入口自登记 + 构建树粒度，ISS-462） |
