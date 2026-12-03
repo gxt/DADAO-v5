@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-chipyard-015 | 2–5 h | 共享 sim 重建：同步 canonical bootrom hex + 重建 Tiny/Vast + TLROM guard 绿 |
 | m20-infra-027 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（sa_mask/scope_id/sockopt/MINSIGSTKSZ/shminfo） |
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 | m20-infra-026 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
@@ -30,6 +29,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-chipyard-015 | 2026-12-04 08:34 | 2–5 h | 共享 sim 重建：hex 同步 + Tiny/Vast 重建 + TLROM guard（关 ISS-m20-200） |
 | m20-linux-016 | 2026-12-04 03:14 | 12–15 h | linux 剩余内核与长尾批（阶段 1：551/left-009/011/012） |
 | m20-infra-030 | 2026-12-03 23:21 | 2–3 h | semid_ds 公共 ABI 回 u16（IPC 转换），关 ISS-m20-541 |
 
