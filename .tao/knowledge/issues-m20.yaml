@@ -1175,9 +1175,9 @@
   scope:
   - gem5
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-gem5-016
   title: 【P2】gem5 FS semihosting 把服务指针当 **VA** 走 `TranslatingPortProxy` 翻译，违反 `contract-semihosting §2`「指针一律为物理地址（PA）、实现不得经页表翻译」。现码：`src/arch/dadao/semihosting.hh:118` `portProxyImpl` 固定 `new TranslatingPortProxy(tc)`、`semihosting.cc:106` `portProxy(tc).read<char>(arg.addr)`。证据：guest `arch/dadao/kernel/early_console.c:74` 按契约传 `DADAO_SEMIHOST_PA`；faithful PA 镜像 + `--k0-bootinfo` 首条 `SYS_WRITEC` 即 `src/mem/port_proxy.hh:185` 报 `fatal readBlob(0x6c3f50, ...) failed`、console 0 B；同 vmlinux+BootROM 在 qemu 跑到 shell（oracle）⇒ 偏差在 gem5 侧。建议落点：FS workload 返回 `system->physProxy`（PA 不翻译）、SE 保留 `TranslatingPortProxy`（`suggestions/semihosting-pa.diff`）；SYS_READC 的 scratch 槽与 SYS_EXIT 参数块同路径需一并回归。
 - id: ISS-m20-121
   scope:
@@ -1249,9 +1249,9 @@
   - testcases
   - arch
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-043
   title: 【P2】`run_arch.py` 平台级 fail-closed：case 集合含任一 `kind=asm` 时，gem5/chipyard 在首个 asm（`arch-umon-001`）处整平台中止（WALL≈0.13 s、examples=1、0 条 driver 结果），35 个 driver 用例被连带漏跑；10 条 asm（umon-001..010）在 gem5/chipyard 均未接线。建议按 case 捕获平台级 SKIP 而非中止整平台。
 - id: ISS-m20-154
   scope:
@@ -1302,9 +1302,9 @@
   scope:
   - linux
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-009
   title: 【P2】006 定位的 R2 首因未修：用户 IP 以 supv 运行（`PREVM=2` + 用户 SP，退出意图类 mode-switch 缺陷）。m20-linux-007 只把「静默入口自陷」改成「具名停机」（trap.S `.Lsupv_emergency_frame` 应急帧 + traps.c `dadao_dump_and_exit("supv entry frame off the kernel stack")`，§7.1 die mode=2 code=0xef），mode-switch 本身未修。证据：k4_stack_probe S7 命中的正是「SP 在内核栈之外」分支（`K4 stack s7:` + `die mode=2 code=0xef`）。建议落点：定位恢复寄存器文件后 `escape cfx_umon` / `dadao_umon_enter` 的退出意图路径，修复用户态返回时的模式切换；修前该场景仍具名停机（不再复现原静默死锁），首因闭环由后续任务承接。
 - id: ISS-m20-087
   scope:
@@ -1336,9 +1336,9 @@
   scope:
   - linux
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-010
   title: '【P2】qemu-system 上 libc-test 的 SysV IPC（`msgget`/`semget`/`shmget`）与 `socket()`
     报 `Function not implemented`（ENOSYS）：私有内核 `.config` 现场 `# CONFIG_SYSVIPC is not
     set`、`# CONFIG_NET is not set`，仓库 `components/linux/patches/arch/dadao/configs/defconfig.patch:59`
@@ -1792,9 +1792,9 @@
   - testcases
   - chipyard
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-050
   title: >-
     `tests/arch/umon/cfx02_regs.S` 仍按 0.8.1 之前的 cg4 计数布局读写，未进入 `arch.yaml` 索引，
     因此阶段 B 未迁移；若后续把它纳入代表集会因字段错位读错计数。处置：按 ADR-0065 迁移 cg4 计数
