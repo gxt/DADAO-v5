@@ -1828,3 +1828,16 @@
     `c1` 卡在 3/5 且 spins 持续增长 ⇒ 不是慢而是丢信号/不前进（gem5 SE 的
     fork-in-signal-handler 路径）。来源：m20-gem5-012 收尾（`raise-probe/`）。
     落点：定位 gem5 SE DADAO 的 RT signal 投递与 fork 交互，修后重跑 100 次原例。 2026-12-03 以三态收口：71 例分片 missing=[]（gem5 67 pass + nbench/XSBench 48h 后 pass = 69，lua/mafft 按用户裁定 aborted）；raise-race 单列 blocked 并另立 ISS-m20-380；用户 2026-12-01 裁定不要求 72 例全 pass。
+- id: ISS-m20-114
+  scope:
+  - linux
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P2】mode-switch 同根的另一实例未修（m20-linux-009 登记）：睡在 `cfx_smon` 的任务在
+    hart 被移回 `cfx_umon` 后，恢复自身时仍执行 `escape cfx_smon`；其 SP 在内核栈、不会出现
+    `supv entry frame off the kernel stack`，与 `ISS-m20-110` 的现场可区分。本件只修了
+    `dadao_umon_enter_user` 的实例（S8 覆盖）。落点：在 smon 睡眠任务的恢复路径做同样的
+    cfx 再建立（或证明其不可达），并加探针。
