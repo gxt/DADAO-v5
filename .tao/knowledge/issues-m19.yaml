@@ -107,3 +107,12 @@
   closed_in: null
   resolved_by: null
   title: 【P3】上板 tohost semihosting 客户端用 `call`，在 RASOF 故障用例里无法退出：`call_iiii_ra`/`call_rrii_ra` 的故障链把 RAS 打满（RACNT=63、MRPTR=0），收尾 `signature.inc` 的 tohost 入口再用 `call` ⇒ 再次 RASOF，guest 永远不退出（签名 18/18、14/14 仍与 sim 完全一致，只是不退出）。仿真侧不暴露（DPI/trap 无此路径）。处置候选：① 故障链匹配 RASOF 后清 RAS（RTL 或 hmon）；② tohost 客户端收尾改用非 `call` 入口（直接跳转 + 手工保存返回点）；③ known-red 标注不修。发现于 `m19-fpga-007` 子集。
+- id: ISS-551
+  scope:
+  - fpga
+  - testcases
+  milestone: M19
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】板上 `tests/inst/11-cfx/trap_ciii_cfx.S` 死锁：用例体内直接 `trap cfx_hmon, 0x3FF10`（SYS_CLOCK）依赖 DPI semihosting 短路，而 FPGA 的 `WumingSemiBlackBox` 桩把 `resp_valid` 接 0（`fpga/genesys2/dpi_stubs.sv`），core 停在 sSemi 永不返回；板上构建只把 `__EXIT`/`SIG_DUMP` 改走 tohost（`tests/shared/asm/semihost_tohost.inc`），未覆盖用例体内的 semihosting trap。三方实测：QEMU exit 0、签名 72 B md5 `fd3eedbcdb605643f98baf508649e966`；chipyard（`simulator-chipyard.harness-WumingTinyConfig`，4.6 万拍）exit 0、semiout 逐字节同 md5；板 3/3 挂死（VERSION=1、载荷 0x2000 完整、SRAM@0x1000 全零；首异字节 0，槽 0 期望 `5a5a5a5a5a5a5a5a` 实测 `0000000000000000`）。最小复现（同一板目录、每例前重烧）：`set.zw rd16,wp0,0x10; trap cfx_hmon,0x3FF10` ⇒ 60 s 超时且签名全零；同服务改 `call [rb0,__semi_tohost]` ⇒ exit 0 且签名 `5a5a…`。属板级 semihosting 通路覆盖缺口，不是 ISA 语义差异、也不是用例期望错误。处置候选：① 板上构建把任意 semihosting trap 统一改走 `__semi_tohost`（汇编宏或镜像重写）；② 该例板上按「trap 路径不适用」记 known-red 并在用例头注明；③ 为 FPGA 加 semihosting 应答器（成本高）。
