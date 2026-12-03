@@ -1209,9 +1209,9 @@
   - testcases
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-049
   title: '【P3】futex 证据脚本 `run.sh` 的注入阶段复用 `runN` tag，覆盖默认阶段的 driver 日志 ⇒ 默认段一旦失败，现场被后续注入
     阶段覆盖、无从定位（m20-testcases-035 复核实测：默认段 `ISS-m20-004 runtime` 红一次，run2 现场即被覆盖）。处置：注入阶段用
     独立 phase 目录（如 `futex-inj/runN`）保留默认段日志；预估 10 min。'

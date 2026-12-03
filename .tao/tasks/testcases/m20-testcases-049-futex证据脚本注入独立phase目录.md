@@ -6,7 +6,7 @@
 **可并行分片**：否（单点规则 + 一份示例；独立 worktree 即可）
 **预估**：0.5–1 h
 **档位**：小改（复核 ≤20 min；规则两句 + 可达 FAIL 演示）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地（规则改动 + 最小示例脚本，无需引擎/构建）
 
 ## 背景（ISS-m20-161，P3）
@@ -31,10 +31,44 @@
 
 ## 完成区
 
-**测试结果**：
+**测试结果**：通过 6/6（默认段 3 项 + `--inject` 3 项）；失败原因：无
 **修改文件**：
+- `.opencode/agents/engineer.md`（新增「注入阶段独立 phase 目录」条）
+- `.opencode/agents/reviewer.md`（新增「注入阶段目录核验」条）
+- 本任务书；运行期证据目录内固定名 `run.sh`（非入库）
 **验收结果**：
-**新发现/坑**：
-**遗留问题**：
+- `bash <运行期证据目录>/run.sh` rc=0：engineer 4 短语 / reviewer 3 短语；两阶段 demo 默认段失败现场保留（futex/run2 rc=1 + `[FAIL]` 行，注入段写 futex-inj/run2）
+- `bash <运行期证据目录>/run.sh --inject` rc=0：规则删除注入 ⇒ red_rc=1、`cp`+md5 还原 ⇒ green_rc=0；反向注入把 `INJ_PHASE` 改回 `futex` ⇒ 默认段现场被覆盖（rc=0、fail_lines=0）⇒ red_rc=1，还原后 green_rc=0
+- 主工作树执行 ⇒ rc=2 拒绝
+- `make check-run-artifacts` / `make check-knowledge-refs` / `git diff --check` rc=0
+- `git status -uall` 仅两规则文件 + 本任务书
+**新发现/坑**：注入阶段复用默认 tag 的根因在规则层缺约束，非单脚本疏漏；证据脚本自注入 `run.sh` 时须 `cp` 备份 + md5 对账，并以 `bash <path>` 子进程运行（父进程 fd 指向旧 inode，`sed -i` 换 inode 不影响父进程）。
+**遗留问题**：无
+**复核**：第 1 轮 Accepted（2026-12-03；PASS=3/6、独立注入两路红/还原绿）
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+- 审查文件：`.opencode/agents/engineer.md`、`.opencode/agents/reviewer.md`、运行期证据脚本。
+- 逻辑：demo 两支结果可达且不同（分目录 ⇒ 现场在 rc=1/fail_lines=1；同 tag ⇒ 覆盖 ⇒ rc=0/fail_lines=0），非恒真。
+- 防造假：规则 grep、反向注入 changed=1、md5 还原均实跑，输出见完成区。
+- 设计：两条规则一行式，与既有条目同级；未触碰生产代码/`spec/`。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| 无 | — | — | — |
+
+### 第 1 轮 reviewer 验收
+
+- 分析文件：两规则文件 diff、任务书、运行期证据目录内 `run.sh`（144 行，逐条核断言均有可达 FAIL，无恒真/同源自比）。
+- 规则核验：`grep -n '注入阶段'` 两文件各命中 1 行（engineer L92「必须…独立 phase 目录或 tag…不得复用默认段」+ 反例 `futex-inj/runN`；reviewer L101「复用 ⇒ Needs Revision」），与既有条目同级一行式。
+- 重跑 `bash <运行期证据目录>/run.sh`：`PASS=3 FAIL=0 rc=0`；`--inject`：`PASS=6 FAIL=0 rc=0`（三项 `changed=1 red_rc=1 restored=1 green_rc=0`）。
+- 重跑证据（贴真实输出）：默认段 `rc=1 + [FAIL]` 行、注入段写 `futex-inj/run2`，`default scene after injection rc=1 fail_lines=1`；反向注入（`INJ_PHASE` 改回 `futex`）红日志 `rc=0 fail_lines=0 … phase-demo rc=1`；`cp`+md5 还原后 `phase-demo rc=0`。
+- 独立注入 1：`sed -i '/注入阶段独立 phase 目录/d' engineer.md` ⇒ `phrases=0`、`[FAIL]`、`inj_rc=1`；`cp` 还原 md5=`6593cb85…` 相等 ⇒ `rc=0`。
+- 独立注入 2：`sed -i 's/^INJ_PHASE="futex-inj"/INJ_PHASE="futex"/' run.sh` ⇒ `phase-demo rc=1`；`cp` 还原 md5=`dce4dff9…` 相等 ⇒ `rc=0`。
+- 主工作树执行 ⇒ `refusing to run in the main worktree` `rc=2`。
+- 门控：`make check-run-artifacts` `rc=0`（`PASS`，3399 行输出）；`make check-knowledge-refs` `rc=0`（`0 悬空`）；`git diff --check` `rc=0`。
+- 范围：`git status --porcelain -uall` 仅两规则文件 + 本任务书；无代码/测试/spec 改动；未用 `pkill`/`git checkout`/`restore`/`stash`；未提交 git。
+- 快照对账：验收前后三文件 md5 一致（`6593cb85…` / `599b99ba…` / `b749e205…`），无 `.preinject` 残留。
+- 判决：**Accepted**
