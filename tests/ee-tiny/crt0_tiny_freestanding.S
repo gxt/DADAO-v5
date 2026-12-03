@@ -22,6 +22,9 @@
 @@ MAIN_SRAM_BASE+0x3F000 with MRPTR = +0x40000, set only by a harness that wants
 @@ it).  No C program here depends on MemRAS spill.
 
+	.include "tests/shared/asm/machine-tiny.inc"
+	.include "tests/shared/asm/semihost_tohost.inc"
+
 	.section	.text.start,"ax"
 	.globl	_start
 _start:
@@ -54,7 +57,12 @@ bss_done:
 	@@    block[1] = @main return value (low byte = guest exit code).
 	st.o	rd8, [rb16, 8]
 
-	@@ 5. rd16 = 0x18 (SYS_EXIT); trap with the semihosting tag.
+	@@ 5. rd16 = 0x18 (SYS_EXIT)；板上（tohost 方案 A）写结果通道并等应答，
+	@@    仿真默认仍走 semihosting trap（逐字节不变）。
 	set.zw	rd16, wp0, 0x0018
+.ifdef	DADAO_SEMIHOST_TOHOST
+	call	[rb0, __semi_tohost]
+.else
 	trap	cfx0, 0x3FF00
+.endif
 	swym	0

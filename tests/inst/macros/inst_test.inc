@@ -157,6 +157,10 @@
 	.equ SYS_EXIT,     0x18
 	.equ ADP_STOPPED_APP_EXIT, 0x20026
 
+@@ 板上 semihosting 客户端（方案 A，M19）：仅在 `DADAO_SEMIHOST_TOHOST` 定义时
+@@ 产码；未定义时该文件不产生任何字节 ⇒ 仿真镜像逐字节不变。
+	.include "tests/shared/asm/semihost_tohost.inc"
+
 @@ 签名流机制（写槽 / 整段 dump）由共享层提供（`m16-testcases-002`）：
 @@ `SIGUPD` = 本文件旧 `__REC` 的写入口，`SIG_DUMP_CHARS` = 旧 `__PRINT` 的逐字节打印；
 @@ 两条展开逐字节相同 ⇒ 现有镜像的指令流与输出都不变。`tests/arch` 与 host 侧
@@ -204,8 +208,13 @@
 	set.rd	rd4, \code
 	st.o	rd4, [rb16, 8]
 	set.zw	rd16, wp0, SYS_EXIT
+.ifdef	DADAO_SEMIHOST_TOHOST
+	call	[rb0, __semi_tohost]
+	swym	0
+.else
 	trap	cfx0, (SEMIHOST_TAG + SYS_EXIT)
 	.dd.t32	0
+.endif
 .endif
 .endm
 
@@ -584,9 +593,13 @@ __pad_fail:
 	st.o	rd4, [rb16, 0]
 	st.o	rd23, [rb16, 8]
 	set.zw	rd16, wp0, SYS_EXIT
+.ifdef	DADAO_SEMIHOST_TOHOST
+	call	[rb0, __semi_tohost]
+	swym	0
+.else
 	trap	cfx0, (SEMIHOST_TAG + SYS_EXIT)
 	.dd.t32	0
-
+.endif
 	@@ 收尾：链例结果缓冲（8 × 检查点数）+ PASS。位置 = `.text` 末尾（本宏是文件里
 	@@ 最后一条），故障链的最后一例由落点的 0 槽跳到这里；无故障例的 `.S` 里
 	@@ `__fault_chain` 就定义在这里 ⇒ `__TEST_END` 顺落过去（打印 + 退出不变）。

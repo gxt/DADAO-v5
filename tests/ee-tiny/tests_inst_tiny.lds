@@ -42,6 +42,7 @@ SECTIONS
 
   .text : {
     *(.text)
+    *(.text.semihost_tohost)
   } : image
 
   ASSERT(SIZEOF(.text) <= 0x4000, "inst-tiny: .text 越过故障落点窗口（0x4000）")

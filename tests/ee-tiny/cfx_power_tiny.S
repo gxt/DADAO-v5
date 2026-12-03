@@ -10,14 +10,17 @@
 @@ 顺序（「power 的装载与移交顺序」）：
 @@   1. 校验表头与 hmon 表项（失败 ⇒ park：不进入 hmon、不静默继续）；
 @@      按 8 KiB 几何校验：offset == 0x800、size ≤ 0x0C00、offset + size ≤ 0x1400；
-@@   2. 放核握手（VERSION/MAILBOX）：**未实现** —— MAILBOX magic 仍是
-@@      `[OPEN]`，没有可比较的值；不猜值、不在此设假桩；
+@@   2. 放核握手（VERSION/MAILBOX，「主 SRAM 布局」）：宿主 loader 先写 payload，再写
+@@      `VERSION = 1`，最后提交 `MAILBOX`（低半 `0x0000ADAD` → 高半
+@@      `0xDADA0000`）；power 只在 `VERSION == 1` 且 8 B `MAILBOX ==
+@@      0xDADA_0000_0000_ADAD` 时才继续。任一不满足 ⇒ 原地轮询（无限等待：
+@@      不设超时、不写 park、不复制、不进入 hmon/应用）；
 @@   3. 逐 8 字节把 hmon 段（表项 size = 代码长度）复制到 hmon SRAM 起始；
 @@      数据区（0x0C00–0x0CFF）与栈不在镜像段内，保持 SRAM 初值 0；
 @@   4. 写 hmon 数据页 +0x18 的默认返回地址（= 本 trap 的下一条指令）；
 @@   5. （Tiny 无 cache ⇒ 该批写入对同一 hart 的后续取指自然可见）
 @@   6. （Tiny 的 switch_run_mode 写入被忽略、保存值保持 3，；异常向量初值
-@@      已等于 hmon SRAM 起始，⇒ 两者都不写）
+@@      已等于 hmon SRAM 起始，§4.4 ⇒ 两者都不写）
 @@   7. trap cfx_hmon, <boot_magic> 按 CFXTRAP 移交 hmon；
 @@   8. hmon 按本 stub 写入的默认返回地址 escape 回本 stub；
 @@   9. 跳固定应用入口 0xffff_ff00_2000（= ENTRY，第 9 步），不返回。
@@ -77,7 +80,7 @@ _start:
 	ld.o	rd6, [rb3, 24]			@@ offset
 	and.o	rd7, rd6, rd23			@@ offset 8 字节对齐
 	br.nz	{rd7}?, [rb0, power_park]
-	cmp.uo	rd9, rd6, rd28			@@ offset == 0x800（固定 hmon 源段）
+	cmp.uo	rd9, rd6, rd28			@@ offset == 0x800（§6.2 固定 hmon 源段）
 	br.nz	{rd9}?, [rb0, power_park]
 	ld.o	rd3, [rb3, 32]			@@ size
 	br.z	{rd3}?, [rb0, power_park]	@@ size != 0
@@ -97,7 +100,21 @@ _start:
 	cmp.uo	rd9, rb5, rb7
 	br.p	{rd9}?, [rb0, power_park]	@@ src_end > 窗口末
 
-	@@ ---- 逐 8 字节复制 hmon 段：dst = hmon SRAM 起始（第 3 步）
+	@@ ---- 放核握手（§6.2.1）：VERSION == 1 且 MAILBOX == magic 才放核。
+	@@ 写序由宿主 loader 保证（payload → VERSION=1 → MAILBOX 低半 → 高半）；
+	@@ power 只比较两个完整 8 B 值，且在复制/进入 hmon/跳应用之前完成检查。
+	@@ 未满足 ⇒ 原地轮询，无限等待：不设超时、不写 park 标记、不放核。
+	set.rb rb4, RAM_BASE			@@ 主 SRAM 基址（8 KiB 内可寻址）
+	set.rd rd25, 0xdada00000000adad		@@ MAILBOX magic（大端 8 B）
+power_wait:
+	ld.o	rd6, [rb4, 0x0000]		@@ VERSION（8 B）
+	cmp.uo	rd9, rd6, rd20			@@ == 1？
+	br.nz	{rd9}?, [rb0, power_wait]
+	ld.o	rd6, [rb4, 0x0100]		@@ MAILBOX（8 B）
+	cmp.uo	rd9, rd6, rd25			@@ == magic？
+	br.nz	{rd9}?, [rb0, power_wait]
+
+	@@ ---- 逐 8 字节复制 hmon 段：dst = hmon SRAM 起始（§6.2 第 3 步）
 	set.rb rb7, HMON_BASE			@@ dst = hmon SRAM 起始
 	shr.uo	rd5, rd3, 3			@@ 8 字节字数
 power_copy:
@@ -109,7 +126,7 @@ power_copy:
 	br.nz	{rd5}?, [rb0, power_copy]
 
 	@@ ---- hmon 默认返回地址（m13-integ-007）：hmon 数据页 +0x18 = 本 trap 的
-	@@ 下一条指令。数据页在 hmon SRAM 偏移 0x0C00，超出 rb0 相对的单条
+	@@ 下一条指令。数据页在 hmon SRAM 偏移 0x0C00（§6.2），超出 rb0 相对的单条
 	@@ ld/st 立即数范围（`imms12`，SimRISC-01）⇒ 用 set.rb 取数据页基址。
 	@@ 先把两个 scratch 寄存器设成已知值：hmon 必须把它们保存在数据页、退出前
 	@@ 恢复（cfx_hmon_tiny.S）；这些值同时是移交后自检的基准。
@@ -129,7 +146,7 @@ boot_magic_trap:
 	trap	cfx_hmon, 0x30001
 
 	@@ ---- hmon escape 回到这里：先自检两个 scratch 寄存器已复原（否则 park），
-	@@ 再跳固定应用入口（第 9 步）
+	@@ 再跳固定应用入口（§6.2 第 9 步）
 	set.rd	rd13, 0x0a0b000000000011
 	cmp.uo	rd9, rd63, rd13
 	br.nz	{rd9}?, [rb0, power_park]
@@ -140,5 +157,5 @@ boot_magic_trap:
 	jump	[rb2, rd0, 0]
 
 power_park:
-	@@失败语义：停在 BootROM 的 park 循环
+	@@ §6.1 失败语义：停在 BootROM 的 park 循环
 	jump	[rb0, rd0, 0]

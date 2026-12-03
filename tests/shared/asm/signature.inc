@@ -67,7 +67,11 @@
 	set.zw	rd16, wp0, SYS_WRITEC
 	set.zw	rd17, wp0, (SIG_SLOT * (\count))
 __sig_pc_\@:
+.ifdef	DADAO_SEMIHOST_TOHOST
+	call	[rb0, __semi_tohost]
+.else
 	trap	cfx0, (SEMIHOST_TAG + SYS_WRITEC)
+.endif
 	add.si	rb16, 1
 	add.si	rd17, -1
 	br.nz	{rd17}?, [rb0, __sig_pc_\@]
@@ -88,7 +92,11 @@ __sig_pc_\@:
 	set.rd	rd20, (SIG_SLOT * (\count))
 	st.o	rd20, [rb16, 16]		@@ 字节数
 	set.zw	rd16, wp0, SYS_WRITE
+.ifdef	DADAO_SEMIHOST_TOHOST
+	call	[rb0, __semi_tohost]
+.else
 	trap	cfx0, (SEMIHOST_TAG + SYS_WRITE)
+.endif
 	br.z	{rd8}?, [rb0, __sig_dn_\@]	@@ 全部写完
 	set.rd	rd20, (SIG_SLOT * (\count))
 	br.eq	{rd8, rd20}?, [rb0, __sig_fb_\@]	@@ 整段未写 ⇒ 回退
