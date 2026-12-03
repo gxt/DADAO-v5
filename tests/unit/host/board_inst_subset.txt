@@ -1,0 +1,24 @@
+# board_inst_run subset for m19-fpga-007 (one `.S` per line, `#` comments).
+# Coverage: load/store, ldm/stm, cs, mul/clmul, branch (br/ret), FP
+# (ftadd/ftdiv), exception (ILLI/UNDI), fence/swym, lr/sc.
+#
+# `call_iiii_ra.S` is deliberately NOT in this green subset: it is a known
+# board-level red (all 18 signature slots match the oracle, then the fault
+# chain's RASOF example leaves RAS full and the final tohost `call` re-raises
+# RASOF forever).  `run.sh --known-red` drives it explicitly.
+tests/inst/01-load-store/ld.o_rrii_ra.S
+tests/inst/01-load-store/st.o_rrii_ra.S
+tests/inst/01-load-store/ldm.o_rrri_ra.S
+tests/inst/01-load-store/stm.o_rrri_ra.S
+tests/inst/02-reg-copy/cs.n_rrrr_rd.S
+tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S
+tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S
+tests/inst/06-control-flow/br.eq_rrii_rd.S
+tests/inst/06-control-flow/ret_riii_ra.S
+tests/inst/07-floating-point/ftadd_orrr_rf.S
+tests/inst/07-floating-point/ftdiv_orrr_rf.S
+tests/inst/11-cfx/fence_ciii_cfx.S
+tests/inst/00-isa-design/undi_reserved.S
+tests/inst/12-misc/lr.o.nn_orrr_rd.S
+tests/inst/12-misc/sc.o.nn_orrr_rd.S
+tests/inst/12-misc/swym_oiii_imm.S
