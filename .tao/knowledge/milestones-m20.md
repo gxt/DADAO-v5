@@ -44,24 +44,24 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
-| m20-testcases-055 | 2026-12-04 01:43 | testcases 剩余工具批（407/left-003/058/155/461/156） |
-| m20-llvm-010 | 2026-12-04 04:32 | va_arg 128 位（fp128/int128）+ SigAtomicType=int（ABI 0.9.5） |
-| m20-testcases-054 | 2026-12-04 03:26 | chipyard TLROM 一致性校验（ISS-429） |
-| m20-infra-032 | 2026-12-04 03:04 | linux 构建树写者登记（入口自登记 + 构建树粒度，ISS-462） |
-| m20-gem5-019 | 2026-12-04 02:14 | futex WAKE/REQUEUE 未映射返 EFAULT（ISS-m20-004） |
-| m20-infra-031 | 2026-12-04 00:42 | patch-tree 源结构自检（括号/文件尾，关 ISS-left-008） |
-| m20-testcases-053 | 2026-12-04 00:26 | linux soak 复测：020/021/022 未复现并关闭 |
-| m20-testcases-052 | 2026-12-04 00:17 | dynamic malloc-brk-fail 根因修复（ISS-m20-038） |
-| m20-infra-029 | 2026-12-03 23:58 | 运行期证据保留 M19/M20，更早到期清理 |
-| m20-idl-003 | 2026-12-03 23:37 | 空/短签名流 3 次重试 |
+| m20-testcases-055 | 2026-12-04 01:42 | testcases 剩余工具批（407/left-003/058/155/461/156） |
+| m20-llvm-010 | 2026-12-04 01:12 | va_arg 128 位（fp128/int128）+ SigAtomicType=int（ABI 0.9.5） |
+| m20-testcases-054 | 2026-12-04 00:41 | chipyard TLROM 一致性校验（ISS-429） |
+| m20-infra-032 | 2026-12-04 00:35 | linux 构建树写者登记（入口自登记 + 构建树粒度，ISS-462） |
+| m20-gem5-019 | 2026-12-04 00:18 | futex WAKE/REQUEUE 未映射返 EFAULT（ISS-m20-004） |
+| m20-infra-031 | 2026-12-03 23:33 | patch-tree 源结构自检（括号/文件尾，关 ISS-left-008） |
+| m20-testcases-053 | 2026-12-03 23:28 | linux soak 复测：020/021/022 未复现并关闭 |
+| m20-testcases-052 | 2026-12-03 22:59 | dynamic malloc-brk-fail 根因修复（ISS-m20-038） |
+| m20-infra-029 | 2026-12-03 22:52 | 运行期证据保留 M19/M20，更早到期清理 |
+| m20-idl-003 | 2026-12-03 22:46 | 空/短签名流 3 次重试 |
 | m20-idl-002 | 2026-12-03 22:29 | idl trace cg4 引用修复（ISS-550） |
 | m20-infra-025 | 2026-12-03 21:46 | ABI 类型宽度审计（三组盘点 + D01–D20 裁定） |
 | m20-testcases-050 | 2026-12-03 21:41 | check_cfx02_regs 按 ADR-0065 重派生（ISS-m20-301） |
 | m20-gem5-017 | 2026-12-03 21:31 | gem5 FS boot info 交接（ISS-m20-121） |
-| m20-integ-011 | 2026-12-03 21:10 | SYS_ISTTY 底层 isatty（方案 B；SEE/SBI 0.8.3） |
-| m20-testcases-051 | 2026-12-03 20:45 | 寄存器复制 32 元素边界（rd2rd/rb2rb/rf2rf） |
+| m20-integ-011 | 2026-12-03 21:11 | SYS_ISTTY 底层 isatty（方案 B；SEE/SBI 0.8.3） |
+| m20-testcases-051 | 2026-12-03 20:42 | 寄存器复制 32 元素边界（rd2rd/rb2rb/rf2rf） |
 | m20-spec-014 | 2026-12-03 20:05 | SYS_ISTTY 口径判定（缺口；用户选 B） |
-| m20-infra-024 | 2026-12-03 19:56 | SysV IPC ABI（musl/QEMU/gem5-SE；ipc64_perm 48B） |
+| m20-infra-024 | 2026-12-03 19:53 | SysV IPC ABI（musl/QEMU/gem5-SE；ipc64_perm 48B） |
 | m20-testcases-049 | 2026-12-03 19:46 | 注入独立 phase 目录（ISS-m20-161） |
 | m20-spec-013 | 2026-12-03 18:45 | ABI 0.9.5：stat64/类型口径/__int128（ADR-0067 Accepted） |
 | m20-gem5-016 | 2026-12-03 18:09 | semihosting 服务指针按 PA（ISS-120） |
