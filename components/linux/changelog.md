@@ -225,3 +225,7 @@
 - **2026-12-03 `m20-linux-015`**
   - 摘要：**Vast 用户栈顶端 64 KiB MemRAS 与初始 ra0（DADAO-21 §3.5 / contract-abi §2.4）**。`setup_arg_pages()` 把初始栈数据放在 `sp_top - 64 KiB` 之下（`create_init_stack_vma()` 再留 16 B 间隙），记录 `randomize_stack_top()` 的真实 `sp_top` 到 `thread_struct.stack_top`，并在释放 mmap 锁后用 `vm_mmap()` 把 `[sp_top - 64 KiB, sp_top)` 映射为可写匿名 VMA；`start_thread()` 设 `regs->ra[0] = sp_top - 8`（RACNT=0、[63:54]=0）并向该槽写 0。ASLR 开时 MemRAS 随 `sp_top` 移动，关闭时 `sp_top=TASK_SIZE`；fork 继承父帧，exec 重设；入口保存用户 ra0、清内核 ra0、出口恢复（沿用 013）。新增 `CONFIG_DADAO_MEMRAS_SELFTEST` 只报告/校验 start_thread 的 top/ra0/slot/SP，不改变生产镜像；新增 `check-linux-memras`（L2）与 `/init.musl memras-test` 用户相位：96 层 A↔B 调用链不 RASOF，spill 落在 `[sp_top-64 KiB, sp_top)` 且 argv/env 不变；ASLR 开三启 top 不同、关闭恰为 `TASK_SIZE`。验收 136/136；两路注入（ra0=0 ⇒ 用户 RASOF `cause=0x400`；MemRAS 固定 `TASK_SIZE` ⇒ sentinel 无法落盘）均红、`cp`+md5 还原回绿；K0 146/146、K2 88/88、K5 149/149、K6 107/107、switch-last 4/4、ra0 22/22、config-pins 84/84。
   - 执行者：engineer
+
+- **2026-12-03 `m20-linux-010`**
+  - 摘要：**defconfig 打开 SysV IPC 与网络（`ISS-100`）**。`arch/dadao/configs/defconfig` 新增 `CONFIG_SYSVIPC=y`/`CONFIG_SYSVIPC_SYSCTL=y`/`CONFIG_NET=y`/`CONFIG_NETDEVICES=y`/`CONFIG_INET=y`/`CONFIG_UNIX=y` 并删除 `CONFIG_NET=n`（libc-test `ipc_*`/`socket` 不再 `ENOSYS`）。内核保持 asm-generic 32 位 `ipc64_perm`；IPC 的 16 位解释差异由 `m20-infra-024` 在 musl/QEMU/gem5-SE 侧对齐（用户 2026-12-03 裁定方案 B），本件不再带 arch `ipcbuf.h`。`CONFIG_PINS` 不变（钉集只覆盖 `CONFIG_DADAO_*`）。
+  - 执行者：engineer

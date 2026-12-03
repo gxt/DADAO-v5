@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/configs/defconfig b/arch/dadao/configs/defconfig
 new file mode 100644
-index 000000000..fcc1e9d31d4
+index 000000000..cc584d28fce8ded71e4abb511215975601c1ed6a
 --- /dev/null
 +++ b/arch/dadao/configs/defconfig
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,82 @@
 +# K0 minimal defconfig: single hart, big endian, 64 KiB pages, no SMP,
 +# no device tree, no UART/PCI, semihosting console stub.
 +CONFIG_DADAO=y
@@ -54,9 +54,23 @@ index 000000000..fcc1e9d31d4
 +CONFIG_BUG=y
 +CONFIG_EMBEDDED=y
 +CONFIG_EXPERT=y
-+# No storage, no networking, no drivers in K0.
++# No storage or drivers in K0.  SysV IPC and networking are on because the
++# libc-test ipc_*/socket cases are part of the M20 acceptance surface
++# (m20-linux-010, ISS-100).
 +CONFIG_BLOCK=n
-+CONFIG_NET=n
++# SysV IPC core (ipc_msg/ipc_sem/ipc_shm) plus its /proc/sys/kernel shm*
++# surface.
++CONFIG_SYSVIPC=y
++CONFIG_SYSVIPC_SYSCTL=y
++# Generic net core + IPv4 + Unix sockets: the libc-test socket case opens
++# AF_INET UDP/TCP sockets and sends to 127.0.0.1 (the loopback device is
++# built in with CONFIG_NET).
++CONFIG_NET=y
++# NETDEVICES is a menuconfig with no generic default; the loopback device
++# (drivers/net/loopback.c) is compiled with CONFIG_NET.
++CONFIG_NETDEVICES=y
++CONFIG_INET=y
++CONFIG_UNIX=y
 +CONFIG_PCI=n
 +CONFIG_OF=n
 +CONFIG_ACPI=n
