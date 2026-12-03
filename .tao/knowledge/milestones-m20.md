@@ -26,7 +26,6 @@
 | m20-infra-026 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
 | m20-gem5-018 | 2–4 h | gem5 semihosting SYS_WRITE handle 1（ISS-190） |
 | m20-chipyard-018 | 28–35 h | chipyard 剩余 RTL/工具批（24 条 issue） |
-| m20-testcases-055 | 12–15 h | testcases 剩余工具批（13 条 issue） |
 | m20-linux-016 | 12–15 h | linux 剩余内核与长尾批（6 条 issue，含 ISS-m20-551） |
 | m20-infra-033 | 8–10 h | 跑批与构建基础设施批（11 条 issue） |
 | m20-integ-013 | 12–14 h | 引擎与测试一致性批（5 条 issue，含 ISS-545 时基） |
@@ -35,6 +34,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-055 | 2026-12-04 00:05 | 12–15 h | testcases 剩余工具批（阶段 1：407/left-003/058） |
 | m20-infra-032 | 2026-12-04 00:20 | 2 h | linux 构建树写者登记（入口自登记 + 构建树粒度，ISS-462） |
 | m20-testcases-054 | 2026-12-04 00:01 | 1–2 h | chipyard TLROM 一致性校验（节点只同步主控机 sim，ISS-429） |
 | m20-testcases-053 | 2026-12-03 23:52 | 2–4 h | linux soak 复测 020/021/022（当前 master，2000 启） |
