@@ -22,13 +22,13 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m19-testcases-012 | 1–2 h | inst 签名数据随 `tests/inst` 收口重生成｜**等共享目录静止** |
-| m19-testcases-010 | 2–4 h | tohost 客户端收尾改非 `call` 入口（ISS-549） |
 | m19-chipyard-022 | 4–8 h | TSI-over-UART 失帧后重同步（ISS-548） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-testcases-010 | 2026-12-04 02:02 | 2–4 h | tohost 客户端收尾改非 `call` 入口（ISS-549） |
 | m19-chipyard-023 | 2026-12-03 20:44 | 16–24 h | 100 MHz 收敛两刀：关断 live 译码/写回锥（0 拍）+ fpSlow 段 C（+1 拍） |
 | m19-integ-003 | 2026-12-03 20:26 | 4–6 h | 100 MHz 三节点布局策略扫掠（AltSpread/Explore/ExtraTimingOpt，同一载荷） |
 
