@@ -28,7 +28,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m19-testcases-013 | 2026-12-04 07:26 | 2–4 h | `trap_ciii_cfx` 删 `__case1`（semihosting 段），只测正常 trap |
 | m19-fpga-009 | 2026-12-04 07:00 | 4–5 h | 全量 274 复跑（`ISS-549` 修复后，预期 273/274） |
 | m19-chipyard-023 | 2026-12-03 20:44 | 16–24 h | 100 MHz 收敛两刀：关断 live 译码/写回锥（0 拍）+ fpSlow 段 C（+1 拍） |
 
@@ -36,6 +35,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-testcases-013 | 2026-12-04 07:31 | `trap_ciii_cfx` 删 semihosting 段（只测正常 trap）；四方 8 槽 PASS |
 | m19-testcases-010 | 2026-12-04 03:49 | tohost 客户端改非 `call` 入口：`call_iiii/rrii_ra` 板上 exit 0、签名一致；ISS-549 关闭 |
 | m19-integ-003 | 2026-12-04 02:09 | 四臂扫掠：**ExtraTimingOpt −6.385 最佳**（AltSpread −6.938；Explore/Default 2 h 超时） |
 | m19-fpga-008 | 2026-12-03 23:58 | 全量 274 上板：271 通过 / 1 真差异（`ISS-551`）/ 2 已知红；2.90 h、DESYNC 0 |
