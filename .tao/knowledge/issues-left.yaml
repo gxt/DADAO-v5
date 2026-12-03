@@ -506,9 +506,9 @@
   - qemu
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: by-design：独立构建不保证逐字节相同（用户 2026-12-03）；md5 只用于复制产物一致性，跨构建按 commit+补丁集+工具链+冒烟判等价（AGENTS §3 已固化）
   title: 【P3】qemu 二进制 md5 依赖**源树 git 状态**：`scripts/qemu-version.sh` 用 `git describe --dirty`，源树脏时版本串带 `-dirty` ⇒ 同一源码重编得到不同 md5（实测：干净树三次全等 `72bc2b04…`；加一行注释变脏后两次均 `4091db00…`）。原先被误报为「链接非位可复现」，已订正。后果：以 md5 作基线/还原证据时必须确认源树干净，否则会出现假差异；处置：基线登记处注明「必须在干净树上取 md5」，或让安装根 md5 不参与判据（只用行为断言）。（M19→M20 移交 2026-12-03：M19 剩余工作集中在 FPGA 上板通道，该条归 M20）
 
     【M20-11-30 复核 c：仍在——qemu 源树 scripts/qemu-version.sh:12 仍用 git describe --dirty；.tao/knowledge/nodes.md 与 docs/Process-07 均无「基线 md5 须在干净树取」条款（grep 0）。建议落点：文档加一句 + 基线登记处注明；预估 15 min】
