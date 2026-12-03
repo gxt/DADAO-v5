@@ -12,15 +12,9 @@ agent: build
 - 任务已完成执行（工程师已填完成区，状态为 `待验收` 或 `待返工`）
 - 若任务尚未执行完成，先 `/dispatch` 下发执行
 - **逐任务收尾，禁止积压**：多个任务同时待收尾时，**逐个** `/complete`，不得合并为一次补做
+- **待验收前先对齐 master**（2026-12-04 `m20-integ-013` 实证）：engineer 置 `待验收` 前必须 `git merge master` 并重跑验收门控；工作树脏导致 merge 被拒时（禁 stash/checkout），用 `git archive master <未触碰组件目录> | tar -x -C <仓库根>` 同步共享树已前进的未触碰组件，并在完成区「修改文件」披露（squash 后 no-op）。否则 `check-patch-tree` 会因他人合入而红，白跑一轮复核。
 
 ## 执行步骤
-
-### -1. 待验收前先对齐 master（2026-12-04 实证）
-
-engineer 置 `待验收` **之前**必须：`git merge master` 并重跑验收门控；合并后 `check-patch-tree` 才可能 0 problem。
-
-- 若工作树有未提交改动导致 merge 被拒（禁 stash/checkout）：用 `git archive master <未触碰的组件目录> | tar -x -C <仓库根>` 同步共享源树已前进的**未触碰**组件，并在完成区「修改文件」披露（squash 后为 no-op）。
-- 反例：`m20-integ-013` 首轮验收因人已在 master 合入 gem5/chipyard 新补丁而 `check-patch-tree` 14 problem（本任务零改动），白跑一轮复核。
 
 ### 0. 定位交互目录
 
