@@ -28,11 +28,15 @@ import json
 import os
 import re
 import shutil
-import signal
-import subprocess
 import sys
 import time
 from pathlib import Path, PurePosixPath
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from tools.testcases import run_group             # noqa: E402
 
 BACKENDS = ("qemu", "gem5", "chipyard")
 
@@ -548,35 +552,17 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
     if extra_env:
         env.update(extra_env)
     # The simulator runs in its own session so a per-case timeout cuts the
-    # whole group; a bare subprocess.run() timeout used to leave the chipyard
-    # binary alive after the gate moved on (m20-infra-018 measurement leaked
-    # power-001/002 for 40+ minutes).
+    # whole group (ISS-465/ISS-m20-050).  The mechanism -- setsid, SIGTERM ->
+    # kill-after -> SIGKILL, `/proc` survivor re-scan -- lives in
+    # `tools/testcases/run_group.py`; a bare subprocess.run() timeout used to
+    # leave the chipyard binary alive after the gate moved on (m20-infra-018
+    # measurement leaked power-001/002 for 40+ minutes).
     t0 = time.time()   # 本次调用的起点；承载 `run_*.json` 必须晚于它（复核 F1）
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT,
-                            stdin=subprocess.DEVNULL, env=env,
-                            start_new_session=True)
-    try:
-        output = proc.communicate(timeout=ctx.timeout)[0]
-        rc = proc.returncode
-    except subprocess.TimeoutExpired:
-        try:
-            pgid = os.getpgid(proc.pid)
-        except ProcessLookupError:
-            pgid = None
-        if pgid is not None:
-            for sig in (signal.SIGTERM, signal.SIGKILL):
-                try:
-                    os.killpg(pgid, sig)
-                except ProcessLookupError:
-                    break
-                try:
-                    proc.communicate(timeout=5)
-                    break
-                except subprocess.TimeoutExpired:
-                    continue
-        rc, output = -2, b""
-    log.write_bytes(output)
+    res = run_group.run(cmd, timeout=ctx.timeout, log=log, env=env)
+    rc = res.rc
+    if res.survivors:
+        print("platform: LEAK leftover pid(s) %s after %s"
+              % (res.survivors, cmd[0]), file=sys.stderr)
     result = {
         "case": case["id"],
         "platform": platform,
@@ -592,10 +578,11 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
         "signature_applicable": bool(signature_count),
         "verdict": "PASS" if rc == 0 else "FAIL",
         "reason": "" if rc == 0 else "载体 rc=%d（见 run.log）" % rc,
+        "survivors": res.survivors,
     }
     if signature_note:
         result["signature_note"] = signature_note
-    if rc == GAP_RC:
+    if rc == GAP_RC and not res.survivors:
         # 已登记的 RTL 缺口（`rtl-coverage.yaml` 的 `gap`）：不是 PASS、不是
         # FAIL；`run_arch` 只在清单登记过时接受它。
         gap_reason = ""
@@ -724,6 +711,12 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
                       % (case["id"], ", ".join(
                           "%s@槽%d" % (v[0], i)
                           for i, v in sorted(exceptions.items()))))
+    if res.survivors:
+        # A live leftover is a *tooling* failure, not a test failure; it must be
+        # visible even when the carrier itself exited 0 (ISS-465/ISS-m20-050).
+        result["verdict"] = "FAIL"
+        result["reason"] = ("工具链缺陷：进程组收尾后仍有子进程 %s"
+                            "（ISS-m20-050）" % res.survivors)
     (case_dir / "run.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result

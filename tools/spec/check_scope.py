@@ -297,6 +297,10 @@ def self_test() -> int:
             ok = ok and good
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
+        try:  # ISS-449: do not leave an empty gate scratch root behind
+            tmp_root.rmdir()
+        except OSError:
+            pass
     print(f"self-test: {'PASS' if ok else 'FAIL'}")
     return 0 if ok else 1
 

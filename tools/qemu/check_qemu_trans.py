@@ -39,6 +39,14 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 
 
+def _rmdir_if_empty(path: str) -> None:
+    """ISS-449: leave no empty self-made scratch root behind (never recursive)."""
+    try:
+        os.rmdir(path)
+    except OSError:
+        pass
+
+
 def collect_trans_defs(src_dir):
     """从 patch 文件中收集所有 trans_* 函数定义名（精确匹配）。
 
@@ -192,6 +200,7 @@ def self_test() -> int:
         return 0 if ok else 1
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
+        _rmdir_if_empty(tmp_root)
 
 
 def main():

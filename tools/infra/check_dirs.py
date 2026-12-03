@@ -239,6 +239,58 @@ def check_residue(errors: list[str], root: Path | None = None) -> None:
                 break
 
 
+def _worktree_paths() -> list[Path]:
+    result = subprocess.run(["git", "worktree", "list", "--porcelain"],
+                            capture_output=True, text=True, cwd=ROOT)
+    if result.returncode != 0:
+        return []
+    return [Path(line.split(" ", 1)[1]) for line in result.stdout.splitlines()
+            if line.startswith("worktree ")]
+
+
+def check_current_worktree_links(errors: list[str]) -> None:
+    """ISS-389: refuse to build in a task worktree without the shared links.
+
+    The other-worktree scan above is a *warning* by default because a broken
+    tree may belong to another session.  This check is about **the tree make is
+    running in**: a task worktree whose ``.work``/``.dadao`` are missing or are
+    real directories would start a from-zero build (LLVM ~13 GB) into its own
+    tmpfs.  It is wired as a prerequisite of every build/install target.
+    """
+    result = subprocess.run(["git", "rev-parse", "--show-toplevel"],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        errors.append("not inside a git worktree: "
+                      + (result.stderr.strip() or "git rev-parse failed"))
+        return
+    current = Path(result.stdout.strip()).resolve()
+    paths = _worktree_paths()
+    if not paths:
+        return
+    main = paths[0].resolve()
+    if current == main:
+        return
+    for name in (".work", ".dadao"):
+        link = current / name
+        target = main / name
+        if not os.path.lexists(link):
+            errors.append(
+                f"{link}: missing shared link to the main worktree; fix with: "
+                f"ln -s {target} {link} (ISS-389)")
+            continue
+        if not link.is_symlink():
+            errors.append(
+                f"{link}: real path, not a symlink; a task tree must not build "
+                f"into its own copy -- move it aside and run: ln -s {target} {link} "
+                f"(ISS-389)")
+            continue
+        resolved = Path(os.path.realpath(link))
+        if resolved != Path(os.path.realpath(target)):
+            errors.append(
+                f"{link}: points to {resolved}, expected {target}; fix with: "
+                f"ln -sfn {target} {link} (ISS-389)")
+
+
 def check_task_worktree_links(errors: list[str], strict: bool = False) -> None:
     """ISS-389: a task worktree must symlink ``.work``/``.dadao`` to the main tree.
 
@@ -295,11 +347,19 @@ def main() -> int:
         help="task worktrees whose .work/.dadao is not a symlink are ERRORs "
              "(default: warning; the tree may belong to another session)",
     )
+    parser.add_argument(
+        "--require-current-links", action="store_true",
+        help="refuse (rc=1) when the *current* worktree is a task worktree "
+             "whose .work/.dadao are not symlinks to the main tree (ISS-389; "
+             "used as the build/install prerequisite)",
+    )
     args = parser.parse_args()
 
     errors: list[str] = []
 
-    if args.residue:
+    if args.require_current_links:
+        check_current_worktree_links(errors)
+    elif args.residue:
         root_override = Path(args.root).resolve() if args.root else None
         if root_override and not root_override.is_dir():
             print(f"ERROR: --root directory does not exist: {root_override}", file=sys.stderr)

@@ -15,6 +15,10 @@
     结束，不是等进程自己停；子进程另设 `RLIMIT_FSIZE`（= `ulimit -f`，略高于
     轮询上限）作内核硬上限：**证据脚本被外部强杀、模拟器成孤儿时仍被截住**
     （`m16-testcases-021` 并入）；
+  * **进程组**：执行/组杀/遗留子进程校验统一委托 `tools/testcases/run_group.py`
+    （`setsid` + SIGTERM → kill-after → SIGKILL + `/proc` 回扫，`ISS-465` /
+    `ISS-m20-050`）；`-d`/`-D` 调试 dump 缺窗口（`-dfilter` /
+    `--debug-start`+`--debug-end`）⇒ `RunLimitError`，不静默放行；
   * **失败即截断**：超时/超限/非零退出后把 dump 截断到头部 `HEAD_BYTES`
     （保留最小失败现场），通过时保留完整 dump 作证据。
 
@@ -39,20 +43,21 @@ from __future__ import annotations
 
 import os
 import resource
-import signal
-import subprocess
-import tempfile
-import time
-from dataclasses import dataclass
+import sys
+from dataclasses import dataclass, field
 from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from tools.testcases import run_group             # noqa: E402
 
 DEFAULT_TIMEOUT = 10            # s：失败路径不再等 60 s
 TIMEOUT_ENV = "DADAO_ARCH_TIMEOUT"
 DEFAULT_MAX_DUMP = 128 << 20    # B：`-d cpu` dump 上限
 DUMP_ENV = "DADAO_ARCH_DUMP_MAX"
 HEAD_BYTES = 1 << 20            # B：失败后保留的 dump 头部
-POLL_SECONDS = 0.05             # dump 大小/时限的检查间隔
-KILL_GRACE = 3.0                # SIGTERM 后等多久再 SIGKILL
 
 RC_TIMEOUT = -2
 RC_DUMP_CAPPED = -3
@@ -100,24 +105,7 @@ class RunResult:
     dump_capped: bool
     dump_bytes: int
     timeout: int
-
-
-def _terminate(proc):
-    """整组终止（shim 会再起 gem5；只杀直接子进程会留下孤儿继续写 dump）。"""
-    try:
-        pgid = os.getpgid(proc.pid)
-    except ProcessLookupError:
-        return
-    for sig, grace in ((signal.SIGTERM, KILL_GRACE), (signal.SIGKILL, 0.0)):
-        try:
-            os.killpg(pgid, sig)
-        except ProcessLookupError:
-            return
-        try:
-            proc.wait(timeout=grace)
-            return
-        except subprocess.TimeoutExpired:
-            continue
+    survivors: list = field(default_factory=list)
 
 
 def _set_fsize_limit(limit):
@@ -138,45 +126,22 @@ def run(cmd, *, timeout, dump=None, env=None, cwd=None):
     dump_path = Path(dump) if dump is not None else None
     if dump_path is not None:
         dump_path.parent.mkdir(parents=True, exist_ok=True)
-        if dump_path.exists():
-            dump_path.unlink()
     limit = max_dump_bytes()
-    timed_out = False
-    dump_capped = False
     # 内核上限略高于轮询上限：让轮询先命中，保留 FAIL 形态可判。
-    preexec = (_set_fsize_limit(limit + HEAD_BYTES)
-               if dump_path is not None else None)
-    with tempfile.TemporaryFile() as out_file:
-        proc = subprocess.Popen(cmd, stdout=out_file, stderr=subprocess.STDOUT,
-                                stdin=subprocess.DEVNULL, env=env, cwd=cwd,
-                                start_new_session=True, preexec_fn=preexec)
-        deadline = time.monotonic() + timeout
-        while True:
-            if proc.poll() is not None:
-                break
-            if (dump_path is not None and dump_path.is_file()
-                    and dump_path.stat().st_size > limit):
-                dump_capped = True
-                _terminate(proc)
-                break
-            if time.monotonic() >= deadline:
-                timed_out = True
-                _terminate(proc)
-                break
-            time.sleep(POLL_SECONDS)
-        proc.wait()
-        out_file.seek(0)
-        output = out_file.read()
-    rc = proc.returncode
-    dump_bytes = (dump_path.stat().st_size
-                  if dump_path is not None and dump_path.is_file() else 0)
-    if dump_capped:
-        rc = RC_DUMP_CAPPED
-    elif timed_out:
-        rc = RC_TIMEOUT
-    return RunResult(rc=rc, output=output, timed_out=timed_out,
-                     dump_capped=dump_capped, dump_bytes=dump_bytes,
-                     timeout=timeout)
+    preexec = _set_fsize_limit(limit + HEAD_BYTES) if dump_path is not None else None
+    try:
+        res = run_group.run(cmd, timeout=timeout, dump=dump_path, max_dump=limit,
+                            env=env, cwd=cwd, require_debug_window=True,
+                            preexec_fn=preexec)
+    except run_group.RunGroupError as exc:
+        # 无窗口的 `-d`/`-D` dump 是 usage 错误（也可由 max()/timeout() 抛出）。
+        raise RunLimitError(str(exc)) from exc
+    if res.survivors:
+        print("runlimit: LEAK leftover pid(s) %s after %s"
+              % (res.survivors, cmd[0]), file=sys.stderr)
+    return RunResult(rc=res.rc, output=res.output, timed_out=res.timed_out,
+                     dump_capped=res.dump_capped, dump_bytes=res.dump_bytes,
+                     timeout=int(res.timeout), survivors=res.survivors)
 
 
 def finish_dump(path, res, head=HEAD_BYTES):

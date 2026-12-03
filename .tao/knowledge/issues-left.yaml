@@ -17,9 +17,9 @@
   - testcases
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（m20-integ-008 已删 run_gem5se_pool_user.py；本件核实 tools/ tests/ Makefile 零引用）
   title: 【P2】`run_pool` 与派单流程 4 项缺陷（`m13-testcases-008` 现场发现）：① 队列键只有 `case`，同一 case
     的 static/dynamic 两档无法共存，`--resume` 会误跳另一档；② 逐例节点目录硬编码到 005 的 evidence 路径；③ `fingerprint.driver_md5`
     取主控机驱动 md5，与节点实际执行的不一致，跨节点不可比；④ 派单预检缺「目标节点实时已开始集」核对（本次 Y=0 前提过期即因此，208 白等 9 小时）。建议：键改
@@ -32,9 +32,9 @@
   scope:
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（check_dirs --require-current-links + build/install 前置 check-worktree-links：非软链当前任务树 rc=1 并给 ln -s 修复命令；dispatch/AGENTS 已固化）
   title: 【P2】**任务 worktree 的 `.work/` 未软链到主工作树时会从零编 LLVM（13 GB）并撑爆 tmpfs**（`m12-chipyard-012`
     实测）。主工作树已有 `.work/build`/`.work/source`，任务 worktree 里跑 `make check-*` 会解析到自己的空
     `.work`，触发全量 LLVM 构建。建议：① 建 worktree 后立即 `ln -s <主树>/.work /tmp/opencode/<task>/.work`（或在
@@ -50,9 +50,9 @@
   - testcases
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（核实 m20-integ-009 已按 DADAO_TASK_ID/pid 派生 work-dir；两批并发目录不同，注入共享路径复现同目录后回绿）
   title: 【P2】`run_asm_suite.py` 默认共享 work-dir（`harness/inst-asm`）在**两批 suite 并发**时会互相覆盖产物，产生**假红**（`m13-testcases-021`
     首轮 20 个故障例读回 rc=点号，同参空闲重跑 38/38 全绿、独立 work-dir 三轮全绿；sim/bootrom md5 未变 ⇒ 非 `ISS-429`）。建议：按
     `<task-id>`/pid 派生 work-dir，或加文件锁；至少在启动时检测 work-dir 已被占用则报错退出。 【M20-11-29 复核：原
@@ -64,9 +64,9 @@
   scope:
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（8 个门控收尾 rmdir 空 scratch 根，非空/任务目录不删；重跑后 5 个根均不存在，check-temp-dirs rc=0）
   title: 【P3】L1 门控自己在 `/tmp/opencode/<门控ID>/` 建空 scratch 目录却不清，命名又与任务 ID 同形：`check-code-range`(INFRA-106t)、`check-width-sizes`(LLVM-130t)、`check_qemu_trans`/`check_decodetree_repro`(INFRA-102t)、`check_runner_reap`(TESTCASES-085t)、`check_toolchain`(m14-infra-001)
     跑完各留一个 0 B 空目录；2 h 后 `check-temp-dirs` 把它们判成「非活动临时目录」变红（2026-11-15 晚 `make check`
     两次因此红、需手工删，曾误以为是历史残留）。处置：门控收尾 `rmdir` 自己的 scratch（或 `check-temp-dirs` 白名单登记门控自有目录），并在命名上区分「门控
@@ -111,9 +111,9 @@
   scope:
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（runlimit/platform 接 setsid+组杀 kill-after；-d/-D 缺窗口拒绝；实跑 qemu 超时 0 残留）
   title: 【P2】探针超时后遗留的 **`gem5.opt` 进程 + 巨大 `-D cpu` trace** 把工作盘写满（`m16-gem5-010`
     实测，与 `ISS-464` 同夜的第二次 ENOSPC）：超时只杀 driver，`gem5.opt` 子进程继续跑并持续写 trace ⇒ 几分钟内写满盘。处置：①
     证据脚本/门控一律加 `EXIT` trap 杀进程组（该任务已就地加）；② 跑批入口统一 `timeout --kill-after` 或 `setsid`
@@ -342,9 +342,9 @@
   - linux
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（m20-integ-009 已接 writer_guard.start_guard；本件实测有活跃 linux 写者 rc=75、无写者 rc=2）
   title: '[原 ISS-538] 【P2】`run_suite.py` 跑内核套件时**不取写者锁**：内核写者（如 `m18-linux-023` 重放/重建共享
     `.work/source/linux`）与套件跑批可并发 ⇒ 跑批落在半改写内核上产生**假红**（`m18-linux-006` 实测：`cause=CFXMEM(0x10000000000002)`、随机
     `die 0xe1/0xec`、`MALIGN`）。临时绕行 = 私人重放树 + `DADAO_LINUX_SOURCE`/`DADAO_LINUX_BUILD`
@@ -370,7 +370,7 @@
     重置，需重建），或至少在文档里固化该处置。 【M20-11-29 复核：仍在——tools/infra/sync_node_repo.sh 只 reset
     --hard 仓库、无 --reset-components，也不按 manifest base 重置组件源树。建议落点：加该选项或按原文把手工处置固化进文档】
 
-    【M20-11-30 复核 c：仍在——tools/infra/sync_node_repo.sh 无 --reset-components，也不按 manifest base 重置组件源树。建议落点：加该选项，或把节点手工处置固化进 nodes.md；预估 1 h】'
+    【M20-11-30 复核 c：仍在——tools/infra/sync_node_repo.sh 无 --reset-components，也不按 manifest base 重置组件源树。建议落点：加该选项，或把节点手工处置固化进 nodes.md；预估 1 h】 【m20-infra-033 阶段2：--reset-components 已实现（replay_source.sh 重放）并有 --help/无节点报错/注入复核；无节点窗口，保留 open 待实机重放。】'
 - id: ISS-left-018
   scope:
   - qemu
@@ -387,15 +387,15 @@
     §3.1：8 步 rc=0、make check rc=0、树 clean），此后未复跑该探针，现无节点侧证据。建议落点：节点上重跑 k0_boot_probe
     正例并保留 stderr，绿则关】
 
-    【M20-11-30 复核 c：无节点侧新证据——nodes.md §3.1 记 2026-11-13 重装 8 步 rc=0、make check rc=0，此后未复跑该探针。建议落点：节点窗口重跑 k0_boot_probe 正例并保留 stderr；预估 1 h（需节点）】'
+    【M20-11-30 复核 c：无节点侧新证据——nodes.md §3.1 记 2026-11-13 重装 8 步 rc=0、make check rc=0，此后未复跑该探针。建议落点：节点窗口重跑 k0_boot_probe 正例并保留 stderr；预估 1 h（需节点）】 【m20-infra-033 阶段2：正例已保留 QEMU stderr；主控机复跑 99 passed/0 failed；无节点窗口，保留 open 待节点复跑。】'
 - id: ISS-left-019
   scope:
   - infra
   - linux
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（engineer/reviewer/Process-07 已有 cwd 推根+主树拒跑规则；证据脚本 --guard-only 实测任务树 rc=0、主树 rc=2，注入删守卫后主树 rc=0 复现）
   title: '[原 ISS-456] 【P2】证据脚本按**脚本自身路径**推仓库根，在任务 worktree 里会经 `.work` 软链解析到**主工作树**，从而把产物误写进
     `master`：`m14-linux-008` 的 `run.sh` 初版实测误写 6 个文件（已按 HEAD blob 逐文件复原、`git status`
     干净、md5 与 HEAD 一致）。与 `ISS-389`（worktree `.work` 未软链导致从零编）是同一软链机制的两个反向踩坑。处置：证据脚本一律**按
@@ -495,9 +495,9 @@
   - linux
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（核实 check_k6.build_kernel 已显式钉 CONFIG_INITRAMFS_SOURCE=K6 cpio；--selfcheck 与静态探针绿，注入删表达式红）
   title: 【P3】`check-linux-k6` 不派生 `CONFIG_INITRAMFS_SOURCE`：它重建 K6 initramfs 后只应用
     `CONFIG_PINS + CONFIG_DADAO_K6_SHELL=y`，镜像选择依赖构建树里的环境值；若 `.config` 仍指向别的 cpio（实测：切成
     `/proc` 探针镜像后），门控会静默启动**错误的 /init**，表现为 4 条 S/C/E 失败（启动行/提示符/exit 缺失）而镜像与 busybox

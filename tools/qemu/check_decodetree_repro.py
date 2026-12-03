@@ -36,6 +36,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MAKEFILE = ROOT / "Makefile"
+
+
+def _rmdir_if_empty(path: Path) -> None:
+    """ISS-449: leave no empty self-made scratch root behind (never recursive)."""
+    try:
+        path.rmdir()
+    except OSError:
+        pass
 # 产出 decodetree C 的构建目标（recipe 内的 make/ninja 必须继承固定 seed）。
 BUILD_TARGETS = ("_locked-build-qemu", "_locked-build-qemu-reconfig")
 SEED_ENV = "PYTHONHASHSEED=0"
@@ -145,6 +153,7 @@ def run(makefile_path: Path = MAKEFILE) -> int:
             print(f"[FAIL] {msg}", file=sys.stderr)
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
+        _rmdir_if_empty(tmp_root)
 
     if bad or repro_bad:
         print(f"check-decodetree-repro: FAIL（{len(bad) + len(repro_bad)} 项）",
@@ -182,6 +191,7 @@ def self_test() -> int:
         return 0 if ok else 1
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
+        _rmdir_if_empty(tmp_root)
 
 
 def main() -> int:

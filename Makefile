@@ -154,6 +154,11 @@ export DADAO_WRITER_STATE_DIR := $(WRITER_STATE_DIR)
 WRITER_TARGET_NAMES  = $(foreach e,$(WRITER_TARGET_COMPONENTS),$(firstword $(subst :, ,$(e))))
 DISK_PREFLIGHT_TARGETS = $(filter build-% install-% linux-%,$(WRITER_TARGET_NAMES))
 $(DISK_PREFLIGHT_TARGETS): check-disk
+# ISS-389: a task worktree that has its own (real) `.work` would start a from-zero
+# build into tmpfs.  Refuse *before* any build/install target runs; only the
+# current worktree is judged, so another session's broken tree never turns this
+# make red.
+$(DISK_PREFLIGHT_TARGETS): check-worktree-links
 
 # $(call writer-entry,<target>)      -> `<target>:<components>` 或空
 # $(call writer-components,<target>) -> `llvm,qemu` / 空（逗号分隔）
@@ -1752,6 +1757,12 @@ check-cfx-vectors:
 # manifests/install-dirs.lock.toml and scans for symlink prefix violations.
 check-dirs:
 	@$(PYTHON) tools/infra/check_dirs.py
+
+# ISS-389: build/install precondition -- the current task worktree must share the
+# main tree's `.work`/`.dadao`; otherwise a from-zero LLVM build fills tmpfs.
+.PHONY: check-worktree-links
+check-worktree-links:
+	@$(PYTHON) tools/infra/check_dirs.py --require-current-links
 
 # Residue gate (INFRA-025t): detect unexpected untracked temp files.
 check-no-residue:

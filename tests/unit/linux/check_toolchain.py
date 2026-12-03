@@ -159,6 +159,15 @@ def tmp_root() -> Path:
     return base
 
 
+def _prune_tmp_root() -> None:
+    """ISS-449: remove the empty self-made scratch root (never recursive)."""
+    base = Path(os.environ.get("DADAO_TMP", "/tmp/opencode/m14-infra-001"))
+    try:
+        base.rmdir()
+    except OSError:
+        pass
+
+
 def md5(path: Path) -> str:
     digest = hashlib.md5()
     with path.open("rb") as stream:
@@ -515,6 +524,7 @@ def measure() -> dict:
         live["_host_contrast"] = host_contrast()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        _prune_tmp_root()
     return live
 
 
@@ -537,6 +547,7 @@ def host_contrast() -> dict:
                 "detail": ""}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        _prune_tmp_root()
 
 
 # ---------------------------------------------------------------------------
@@ -1038,6 +1049,7 @@ def inject() -> int:
             print("[INJECT] R6: 报告缺失，无法做漂移用例")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        _prune_tmp_root()
 
     if md5(matrix_path) != pristine_md5:
         ok = False

@@ -39,6 +39,14 @@ from pathlib import Path
 
 WORK_ROOT = Path("/tmp/opencode/INFRA-106t")
 
+
+def _rmdir_if_empty(path: Path) -> None:
+    """ISS-449: leave no empty self-made scratch root behind (never recursive)."""
+    try:
+        path.rmdir()
+    except OSError:
+        pass
+
 MIB = 1024 * 1024
 
 # ── 判据阈值（单一真源；ADR-0036 D4/D7）───────────────────────────────────────
@@ -552,6 +560,7 @@ def self_test(keep: bool = False) -> int:
         print(f"self-test: fixtures kept at {root}")
     else:
         shutil.rmtree(root, ignore_errors=True)
+        _rmdir_if_empty(WORK_ROOT)
 
     print("-" * 72)
     if failures:

@@ -598,9 +598,17 @@ def main(argv=None):
                                     chk.failures), flush=True)
     if ok and not args.keep:
         _rmtree(run_dir)
+        _rmdir_if_empty(TMP_ROOT)  # ISS-449: no empty scratch root left
     else:
         print("[INFO] kept: %s" % run_dir, flush=True)
     return 0 if ok else 1
+
+
+def _rmdir_if_empty(path):
+    try:  # ISS-449: never recursive; only an empty scratch root goes
+        os.rmdir(path)
+    except OSError:
+        pass
 
 
 def _rmtree(path):

@@ -228,11 +228,14 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
         max_dump: int | None = None, env: dict | None = None,
         cwd: str | os.PathLike | None = None,
         require_debug_window: bool = True,
-        log: str | os.PathLike | None = None) -> GroupResult:
+        log: str | os.PathLike | None = None,
+        preexec_fn=None) -> GroupResult:
     """Run *cmd* in its own group with a hard deadline and a survivor check.
 
     ``log`` (when given) receives stdout+stderr; ``output`` is then empty and the
     caller reads the file.  Without ``log`` the combined output is returned.
+    ``preexec_fn`` is forwarded to ``Popen`` (``runlimit`` uses it for the
+    ``RLIMIT_FSIZE`` hard cap that survives an externally killed driver).
     """
     timeout = float(timeout)
     if timeout <= 0:
@@ -257,7 +260,8 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
         out_file = tempfile.TemporaryFile()
     try:
         proc = start(cmd, stdout=out_file, stderr=subprocess.STDOUT,
-                     stdin=subprocess.DEVNULL, env=env, cwd=cwd)
+                     stdin=subprocess.DEVNULL, env=env, cwd=cwd,
+                     preexec_fn=preexec_fn)
         try:
             pgid = os.getpgid(proc.pid)
         except ProcessLookupError:
@@ -288,6 +292,11 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
         else:
             log_file.close()
     survivors = group_members(pgid) if pgid is not None else []
+    if survivors:
+        # A carrier that exits while its simulator tree is still alive would
+        # keep writing its dump; report the pids but do not leave them running
+        # (ISS-465/ISS-m20-050).  The caller sees the pre-clean list.
+        kill_pgid(pgid)
     rc = proc.returncode
     if dump_capped:
         rc = RC_DUMP_CAPPED
@@ -382,6 +391,14 @@ def _self_test() -> int:
         ok_bounded = False
         print(f"  unexpected: {exc}")
     verdict("bounded dump accepted", ok_bounded, "-dfilter present")
+    # 6: a carrier that exits while a child is still alive reports the leak and
+    #    cleans the group up (a leftover keeps writing its dump).
+    res = run(["bash", "-c", "sleep 300 & exit 0"], timeout=2,
+              require_debug_window=False)
+    verdict("normal exit with a live child: leak reported and cleaned",
+            bool(res.survivors) and group_members(res.pgid) == [],
+            f"reported={res.survivors} live={group_members(res.pgid)}")
+
     print(f"run-group: --self-test {'PASS' if bad == 0 else 'FAIL'} "
           f"({bad} unexpected outcome(s))")
     return 0 if bad == 0 else 1

@@ -117,6 +117,11 @@
   3. **`/tmp/opencode` 归属**：旧 `gxt` 账号留下的 `/tmp/opencode` 为 `gxt:gxt 775`，`ubuntu` 不可写 ⇒ `check-decodetree-repro` `PermissionError`；清空重建为 `ubuntu:ubuntu` 即可。
 - **尚未建**：chipyard 的 conda 评测环境（`§11`：环境 6.1 G + firtool 759 MB + fesvr + 子模块镜像），**不能**跑 chipyard 评测；等派评测任务前再建。
 
+### 3.4 组件源树重置与 k0 探针复跑（ISS-left-017 / ISS-left-018，待节点窗口）
+
+- **组件树重置（left-017）**：`tools/infra/sync_node_repo.sh --reset-components <host>`。仓库同步后对每个 enabled 且非 patchless 组件跑 `replay_source.sh <c>`（按 `components.lock.toml` base 重置 + 重放 master 补丁集 + 自检）。判据：远端打印 `[reset] <c>` 且整体 rc=0，随后 `apply_series --component <c>` 不再报 `HEAD is neither base nor base+1`。需重建时加 `REBUILD=1`（chipyard Verilator 只提示手工跑）。
+- **k0 探针复跑（left-018）**：`ssh <node> 'cd ~/DADAO-v5 && python3 tools/qemu/k0_boot_probe.py'`，判据 = `result: <N> passed, 0 failed` 且非绿时打印的 `*.stderr.log`（正例已保留 QEMU stderr）。主控机同探针当前 **99 passed / 0 failed**（2026-12-04 实跑 49 s）。节点若仍失败，抓 `*.stderr.log` 与 `-d cpu` dump 的首末行，对比 `bootrom-image` / `-kernel` 路径与 semihosting 退出。
+
 ## 4. 软件包安装情况
 
 ### 4.1 基础镜像已带（未动）

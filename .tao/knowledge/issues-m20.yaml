@@ -1060,9 +1060,9 @@
   - infra
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（platform._collect/runlimit 统一走 run_group：setsid+kill-after+组杀+/proc 回扫；超时与正常退出均报 survivors）
   title: '【P2】探针/跑批超时只杀 driver，**子进程继续跑**并可能长时间占核（`ISS-465` 同类复现）：2026-11-30 发现 `m20-testcases-032`
     的 5 个 `qemu-system-dadao -d cpu -dfilter …` 在任务合入 5 小时后仍运行（约 14900 s），输出目录早已被删、`/proc/<pid>/fd`
     各有 4 个 deleted 文件，属于往已删除文件写 trace。附带后果：会话一直显示“运行中”，主会话据此误判任务状态。处置：① `run_probe`/`run_arch`/`run_inst_*`
@@ -1323,9 +1323,9 @@
   - infra
   - linux
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（guard.refresh() 在 build_kernel 之后、boot 之前；注入删 refresh 则 ordering 判红，还原回绿）
   title: 【P3】`run_suite` 读守卫快照在构建之前：只要该轮还要重建内核（stall 用例强制第二张镜像、记录只能留一张）就必判 `binary replaced`，全量 `run_suite` 因此拿不到 rc=0；每 boot 的 `cpio_sha256` 都在 `results.json` 里、判词与 `suite_checks` 不受影响（m20-linux-007 证据脚本 `suite()` 段据此归因）。建议落点：把守卫快照移到构建之后（或按 boot 组分别快照），并在守卫判词里豁免「本轮本组确有重建」的 boot。
 - id: ISS-m20-130
   scope:

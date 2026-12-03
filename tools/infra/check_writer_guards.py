@@ -29,7 +29,9 @@ FAIL path:
 Plus the wiring that keeps the above from rotting (mechanical, reachable FAIL):
 
   S1  every declared batch/evidence entry still calls
-      ``writer_guard.start_guard`` *and* ``writer_guard.finish_guard``;
+      ``writer_guard.start_guard`` *and* ``writer_guard.finish_guard``; the
+      kernel suite also re-baselines *after* its own kernel build (ISS-m20-087:
+      the snapshot must not predate the build);
   S2  ``Makefile``'s ``WRITER_TARGET_COMPONENTS`` covers every gate-locked
       target that writes the shared trees (``build-*`` / ``install-*``), names
       only known components, and every guarded target is gate-locked;
@@ -216,6 +218,20 @@ def static_checks(rep: Report) -> None:
             missing.append(rel)
     rep.check("S1 guarded-reader-wiring", not missing,
               f"entries={len(READER_ENTRIES)} (live count), missing={missing or 0}")
+
+    # ISS-m20-087: the kernel suite builds its own vmlinux *after* start(), so
+    # the read-guard baseline must be refreshed between that build and the boot;
+    # otherwise every rebuild round reports "binary replaced".
+    suite = _read(REPO / "tools/linux/suite/run_suite.py").splitlines()
+    build = next((n for n, line in enumerate(suite)
+                  if "rc = build_kernel(cpio_sha)" in line), None)
+    refresh = next((n for n, line in enumerate(suite)
+                    if line.strip() == "guard.refresh()"), None)
+    boot = next((n for n, line in enumerate(suite)
+                 if "stop_reason = boot(host_timeout)" in line), None)
+    ordered = None not in (build, refresh, boot) and build < refresh < boot
+    rep.check("S1b run_suite refresh after own build", ordered,
+              f"build={build} refresh={refresh} boot={boot}")
 
     print("S2 Makefile writer table covers the shared-tree writers", flush=True)
     text = _read(MAKEFILE)
