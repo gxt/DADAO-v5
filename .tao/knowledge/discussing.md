@@ -330,3 +330,9 @@
 
 已有任务书但未派：`m20-gem5-017/018`、`m20-infra-026`、`m20-llvm-010`。
 
+### N52. 语义裁定（2026-12-03，用户）
+
+- **`SYS_CLOSE(1/2)`：A = no-op**——关闭标准句柄返回 0，句柄仍可写；qemu/gem5 改为不释放，chipyard 现状即 no-op。落 `contract-semihosting §3`。
+- **`SYS_ELAPSED`/`TICKFREQ`：A = 允许宿主时钟**——契约明确 QEMU 可返回宿主时钟、gem5/chipyard 返回仿真 tick；测试侧改按指令数/周期自检，不逐秒比对。
+- 两者并入 `m20-integ-012`，SEE/SBI 组 **0.8.3 → 0.8.4**（Kaiwu 随 chipyard-013 的 0.4.10-rc 后再升 0.4.11-rc）。
+
