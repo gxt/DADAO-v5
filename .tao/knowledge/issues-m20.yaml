@@ -1882,9 +1882,9 @@
   - infra
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-030
   title: >-
     【P2】`m20-infra-024` 把 musl `struct semid_ds.sem_nsems` 从 `unsigned short`
     （POSIX/musl 公共 ABI）改成 `unsigned long`（内核 `semid64_ds` 布局），导致

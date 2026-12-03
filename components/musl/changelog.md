@@ -120,3 +120,7 @@
 - **2026-12-03 `m20-infra-024`**
   - 摘要：**撤销大端 `ipc_perm.mode` 补偿（删 `SYSCALL_IPC_BROKEN_MODE`，方案 B）+ D03 结构对齐**。`arch/dadao/syscall_arch.h` 删除该宏及「16 位 mode + pad」说明，改为注明 DADAO 内核保持 asm-generic `ipc64_perm`（`__kernel_mode_t` = 32 位 `unsigned int`、`mode` 在偏移 20）、musl `arch/generic/bits/ipc.h` 的 `mode_t` 同为 32 位且布局一致，无需位移补偿；`src/ipc/*ctl.c` 的 `>>16`/`<<16` 分支随之关闭。新增 DADAO 专用 `arch/dadao/bits/ipc.h`（`__ipc_perm_seq` 为 u16@24 + u16 pad，总 48 B，替换 generic 的 `int` seq）与 `arch/dadao/bits/sem.h`（`sem_nsems` 为 64 位 `unsigned long`@64，总 88 B，替换 generic 的 u16@70；`IPC_SET` 的 64..69 高位为零）；`msqid_ds`/`shmid_ds` 经 `struct ipc_perm` 自动同步为 120/112 B。补丁 3 份改/增（`series` 26→28）。
   - 执行者：engineer
+
+- **2026-12-03 `m20-infra-030`（`ISS-m20-541`）**
+  - 摘要：**撤销 `sem_nsems` 的 u64 改动（公共 ABI 回 POSIX `unsigned short`）+ `semctl` 内部宽度转换**。删除 DADAO 专用 `arch/dadao/bits/sem.h`（回 generic 布局：BE 下 6 字节 pad + `unsigned short sem_nsems`@70，总 88 B），`arch/dadao/bits/ipc.h`（`seq` u16）保留；新增 `src/ipc/semctl.c` 补丁：`IPC_SET` 把公共 u16 零扩展写进局部内核布局 `ksemid64_ds`（`unsigned long sem_nsems`@64）后交内核，`IPC_STAT`/`SEM_STAT`/`SEM_STAT_ANY` 取内核 64 位槽低 16 位回填公共结构并清零 pad；`msg_qbytes`（`msglen_t` = unsigned long）/`shm_segsz`（`size_t`）两侧同宽，不动。补丁 2 份改/增（删 1 增 1，`series` 28 不变）；libc-test `api/main` 的 `F(unsigned short, sem_nsems)` 恢复 PASS。
+  - 执行者：engineer

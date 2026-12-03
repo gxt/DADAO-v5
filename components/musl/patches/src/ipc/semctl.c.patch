@@ -1,0 +1,78 @@
+diff --git a/src/ipc/semctl.c b/src/ipc/semctl.c
+index bbb97d7..cf26a8b 100644
+--- a/src/ipc/semctl.c
++++ b/src/ipc/semctl.c
+@@ -1,6 +1,7 @@
+ #include <sys/sem.h>
+ #include <stdarg.h>
+ #include <endian.h>
++#include <string.h>
+ #include "syscall.h"
+ #include "ipc.h"
+ 
+@@ -14,6 +15,26 @@ union semun {
+ 	unsigned short *array;
+ };
+ 
++/*
++ * The kernel's semid64_ds keeps sem_nsems as an unsigned long in the 8-byte
++ * slot after sem_ctime.  POSIX -- and therefore the public struct semid_ds --
++ * keeps it an unsigned short inside that same slot (on this big-endian
++ * target: six bytes of padding, then the u16).  IPC_SET hands the whole
++ * object to the kernel, which reads all 64 bits, and IPC_STAT writes all 64
++ * bits back, so neither direction can pass the public object through
++ * unchanged.  Translate through a local copy in the kernel layout; only
++ * sem_nsems has a different width (msg_qbytes/shm_segsz are unsigned long /
++ * size_t on both sides).
++ */
++struct ksemid64_ds {
++	struct ipc_perm sem_perm;
++	time_t sem_otime;
++	time_t sem_ctime;
++	unsigned long sem_nsems;
++	long __unused3;
++	long __unused4;
++};
++
+ int semctl(int id, int num, int cmd, ...)
+ {
+ 	union semun arg = {0};
+@@ -44,11 +65,38 @@ int semctl(int id, int num, int cmd, ...)
+ 		arg.buf = &tmp;
+ 	}
+ #endif
++	/* sem_nsems width conversion (see struct ksemid64_ds above). */
++	struct semid_ds *pub = arg.buf;
++	struct ksemid64_ds kbuf;
++	int nsems_cmd = cmd & ~IPC_TIME64;
++	switch (nsems_cmd) {
++	case IPC_SET:
++	case IPC_STAT & ~IPC_TIME64:
++	case SEM_STAT & ~IPC_TIME64:
++	case SEM_STAT_ANY & ~IPC_TIME64:
++		/* Both objects are 88 bytes on this target. */
++		memcpy(&kbuf, pub, sizeof kbuf);
++		if (nsems_cmd == IPC_SET)
++			kbuf.sem_nsems = pub->sem_nsems;
++		arg.buf = (struct semid_ds *)&kbuf;
++	}
+ #ifndef SYS_ipc
+ 	int r = __syscall(SYS_semctl, id, num, IPC_CMD(cmd), arg.buf);
+ #else
+ 	int r = __syscall(SYS_ipc, IPCOP_semctl, id, num, IPC_CMD(cmd), &arg.buf);
+ #endif
++	switch (nsems_cmd) {
++	case IPC_STAT & ~IPC_TIME64:
++	case SEM_STAT & ~IPC_TIME64:
++	case SEM_STAT_ANY & ~IPC_TIME64:
++		if (r >= 0) {
++			/* Truncate to the POSIX width; zero-extending the u64
++			 * also clears the public struct's padding bytes. */
++			kbuf.sem_nsems = (unsigned short)kbuf.sem_nsems;
++			memcpy(pub, &kbuf, sizeof kbuf);
++		}
++		arg.buf = pub;
++	}
+ #ifdef SYSCALL_IPC_BROKEN_MODE
+ 	if (r >= 0) switch (cmd | IPC_TIME64) {
+ 	case IPC_STAT:
