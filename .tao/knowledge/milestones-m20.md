@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-llvm-011 | 30 min | symdiff lit 期望修正（4 处逗号后空格，关 ISS-m20-553） |
 | m20-chipyard-015 | 2–5 h | 共享 sim 重建：同步 canonical bootrom hex + 重建 Tiny/Vast + TLROM guard 绿 |
 | m20-infra-027 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（sa_mask/scope_id/sockopt/MINSIGSTKSZ/shminfo） |
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
@@ -31,6 +30,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-llvm-011 | 2026-12-04 05:02 | 30 min | symdiff lit 期望修正（关 ISS-m20-553） |
 | m20-linux-016 | 2026-12-04 03:14 | 12–15 h | linux 剩余内核与长尾批（阶段 1：551/left-009/011/012） |
 | m20-chipyard-018 | 2026-12-04 03:20 | 28–35 h | chipyard 剩余 RTL/工具批（阶段 1：非 RTL 9 条） |
 | m20-integ-013 | 2026-12-04 02:40 | 12–14 h | 引擎与测试一致性批（阶段 1：506/left-002/left-014） |
