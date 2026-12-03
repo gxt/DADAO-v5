@@ -9,8 +9,8 @@ per-test ``pass`` / ``fail`` / ``excluded`` / ``blocked`` classification.
 Design
 ------
 * **Inventory is authoritative, not transcribed.**  The harness configures the
-  upstream Meson build once (``--tests=true --crt0-test=semihost
-  --oslib-test=semihost``) purely to obtain the *exact* set of registered test
+ upstream Meson build once (--tests=true --crt0-test=semihost
+ --oslib-test=semihost``) purely to obtain the *exact* set of registered test
   executables together with their per-test compile/link arguments and source
   lists (``meson-info/intro-tests.json`` + ``intro-targets.json``).  No test
   list is duplicated here, so the harness follows picolibc as upstream defines
@@ -27,7 +27,7 @@ Design
 * **Run path.**  Two engines run the same built ELF (``--engine``):
   ``qemu`` (default) boots the fixed 8 KiB Kaiwu-Tiny BootROM firmware
   (``-machine kaiwu-tiny,bootrom-image=...``) and loads the test ELF into SRAM
-  (spec/Kaiwu §6: power -> hmon -> fixed entry 0xffff_ff00_2000).
+  (spec/Kaiwu: power -> hmon -> fixed entry 0xffff_ff00_2000).
   picolibc's own
   ``crt0-semihost.o`` assumes the architecture start-up code already set the
   stack, so the harness links it with ``--redefine-sym _start=_picolibc_start``
@@ -139,9 +139,9 @@ DEFAULT_MAX_CYCLES = 2_000_000_000
 # budget instead of raising every individual number.
 DEFAULT_TIMEOUT_SCALE = 4.0
 
-# Machine-fault exit codes (spec/Kaiwu §7.1): monitor 0xC0-0xFF (run
+# Machine-fault exit codes (spec/Kaiwu): monitor 0xC0-0xFF (run
 # mode + cause index) and other cfx 0x80-0xBF (cfxHA); see
-# tools/testcases/lib/run_qemu_test.py fault_name().
+# tools/testcases/lib/run_qemu_test.py fault_name.
 _MONITOR_FAULT_NAMES = {
     0: "CFXTRAP", 1: "CFXMEM", 2: "CFXREG", 3: "CFXESC", 7: "CFXPERM",
     8: "ILLI", 9: "UNDI", 10: "RASOF", 11: "RASUF", 12: "MALIGN",
@@ -183,7 +183,7 @@ EXCLUDED = {
     "test-tls-no-flash": "thread-local storage is a threading feature (task exclusion: threads)",
     "semihost-system": "SYS_SYSTEM executes a host command (hosted/pk-like; task exclusion)",
     "semihost-system-failure": "SYS_SYSTEM executes a host command (hosted/pk-like; task exclusion)",
-    # ISS-m20-020 / m20-testcases-019: structural, not a backend gap.  The
+    #/ m20-testcases-019: structural, not a backend gap.  The
     # single Meson image is ~1.5 MiB of `.text`+`.rodata`; Kaiwu-Tiny has
     # 244 KiB of main SRAM (picolibc_noflash.ld `ram` LENGTH 0x3d000), so it
     # cannot be loaded at all.  Upstream `-Dsplit-large-tests=true` splits
@@ -223,26 +223,26 @@ SLOW_TESTS = {"test-memmem": 1200}
 # Signature -> (pointers string).
 _BLOCK_SIGS = [
     (re.compile(r"unsupported floating-point (branch|select/setcc) condition"),
-     "ISS-193 (a) FP predicate lowering (SETO/SETUO/SETUNO) not implemented"),
+     "FP predicate lowering (SETO/SETUO/SETUNO) not implemented"),
     (re.compile(r"no libcall available for \w+"),
-     "ISS-193 (b) f32 libcall missing"),
+     "f32 libcall missing"),
     (re.compile(r"unable to lower stackguard"),
-     "ISS-193 (f)-family: stack-guard lowering unsupported"),
+     "stack-guard lowering unsupported"),
     (re.compile(r"unsupported library call operation"),
-     "ISS-193 (f) unsupported library call (long double / stack guard)"),
+     "unsupported library call (long double / stack guard)"),
     (re.compile(r"Cannot select: .*bswap"),
-     "ISS-193 (c) backend ISel gap (i64 bswap)"),
+     "backend ISel gap (i64 bswap)"),
     (re.compile(r"Cannot select"),
-     "backend ISel gap (ISS-188 backlog)"),
+     "backend ISel gap (i64 bswap backlog)"),
     (re.compile(r"relocation R_DADAO_REL26 out of range"),
      "linker: R_DADAO_REL26 to an undefined weak function is out of range "
      "(relative-only call needs a veneer/weak stub)"),
     (re.compile(r"undefined symbol: memset_explicit|undefined symbol: memset_s"),
-     "ISS-193 (e) 'r' inline-asm constraint rejects pointer (memset_s/memset_explicit)"),
+     "'r' inline-asm constraint rejects pointer (memset_s/memset_explicit)"),
     (re.compile(r"undefined symbol: (?:sf_)?(acos|acosh|asin|asinh|hypot|pow|j0|j1|jn)f?\b"),
-     "ISS-193 (a) FP predicate lowering: {sym} from a source excluded by the backend-gap filter"),
+     "FP predicate lowering: {sym} from a source excluded by the backend-gap filter"),
     (re.compile(r"undefined symbol: \w+"),
-     "{sym} (source excluded by the backend-gap filter; see meson.build / ISS-193)"),
+     "{sym} (source excluded by the backend-gap filter; see meson.build)"),
 ]
 
 
@@ -319,7 +319,7 @@ _BUILTINS_ARCHIVE: Path | None = None
 
 
 def builtins_archive() -> Path:
-    """The independent DADAO compiler-rt builtins archive (ADR-0027 D5).
+    """The independent DADAO compiler-rt builtins archive.
 
     ``libc.a`` no longer vendors ``__muldc3``/``__mulsc3`` (INFRA-079t), and
     this harness links with ``ld.lld`` directly instead of the clang driver, so
@@ -378,7 +378,7 @@ def input_fingerprint(engine, sim_md5, guard=None):
     """Content fingerprint of every input that can change a test verdict.
 
     The ``.done`` reuse key is this digest -- *not* the simulator md5 alone
-    (ISS-504: under ``qemu`` the simulator md5 was always ``None``, so a
+    (under ``qemu`` the simulator md5 was always ``None``, so a
     changed ``libc.a`` / installed ``picolibc_noflash.ld`` still reused the old
     verdict).  Both engines call this same function; an unreadable field keeps
     the stable ``writer_guard.md5_of`` placeholder (``missing`` /
@@ -421,7 +421,7 @@ def claim_case(out_dir, name, fingerprint, force=False):
 
     * a ``.done`` written for the *same input fingerprint* ⇒ **reuse** the
       stored verdict instead of re-running.  A ``.done`` without a fingerprint
-      (written before ISS-504) or with a different one is stale, never reused;
+      (written before) or with a different one is stale, never reused;
     * ``--force`` ignores ``.done`` and a stale ``.claim``, so the case is
       re-run even when its inputs are unchanged (a *live* simulator is still
       rejected below -- two writers must not share one ``+semiout``);
@@ -523,7 +523,7 @@ def resolve_skipped(out_dir, results, fingerprint):
     pool claimed it, or its ``sim.log`` already showed SYS_EXIT).  The old
     code counted it separately and still returned PASS, so a case that the
     other pool judged ``blocked``/``fail`` could be masked by an in-flight
-    skip (ISS-m20-020).  Here the other pool's ``.done`` is honoured only
+    skip.  Here the other pool's ``.done`` is honoured only
     when its fingerprint matches; a skip that cannot be resolved stays
     ``skipped`` and makes the run fail-closed below -- never a silent PASS.
     """
@@ -767,7 +767,7 @@ def main() -> int:
               file=sys.stderr)
         return 2
 
-    # ISS-373: refuse on an active writer, then hash what we read at both ends.
+    #refuse on an active writer, then hash what we read at both ends.
     sim_md5 = chipyard_engine.md5_of(sim) if args.engine == "chipyard" else None
     if args.engine == "chipyard" and sim_md5 is None:
         print(f"picolibc-tests: ERROR: cannot read the chipyard simulator: {sim}",
@@ -781,7 +781,7 @@ def main() -> int:
                str(SYSROOT / "lib" / "crt0-semihost.o"),
                str(SYSROOT / "lib" / "crt0-minimal.o")],
         label="picolibc_tests")
-    # ISS-504: the `.done` reuse key is the input fingerprint, identical for
+    #the `.done` reuse key is the input fingerprint, identical for
     # both engines; reuse the read guard's hashes (clang is 4 GiB).
     fingerprint = input_fingerprint(args.engine, sim_md5, guard)
 
@@ -886,7 +886,7 @@ def main() -> int:
     if counts["fail"] > 0:
         print(f"picolibc-tests: FAIL ({counts['fail']} test(s) failed)", file=sys.stderr)
         return 1
-    # ISS-248: a `blocked` case is a *gap*, not a skip -- the gate must not
+    #a `blocked` case is a *gap*, not a skip -- the gate must not
     # report PASS while the feature it claims to cover was never exercised.
     # Structurally out-of-scope cases belong in EXCLUDED with a stated reason
     # (never a relabel of a live gap).

@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-119t / ISS-197 / ISS-222(2): inline-asm *memory* operands.
+; LLVM-119t //(2): inline-asm *memory* operands.
 ;
 ; Before this change the target had no `SelectInlineAsmMemoryOperand` override,
 ; so SelectionDAGISel::SelectInlineAsmMemoryOperands hit
@@ -11,7 +11,7 @@
 ; printer side had the mirror problem: AsmPrinter::PrintAsmMemoryOperand's
 ; default returns "unsupported", which turns `$0` into an empty string.
 ;
-; The address form is the ISA one (contract-isa.md §3.1.1, C13/C14):
+; The address form is the ISA one (contract-isa.md, C13/C14):
 ;   ld.*/st.*  rd, [rb, imms12]        -- base in the RB (address) bank
 ; so a memory operand must select to (GPRB base, simm12 offset) and print as
 ; `[rb, off]`.  The checks below pin that text; the operand is derived from the

@@ -6,7 +6,7 @@
 # tests/unit/llvm/codegen/expected.yaml and never recurses into m4/) cannot pick these
 # programs up.  INTEG-016t will consume this manifest explicitly.
 #
-# Entry / exit channel (frozen by the M3 gate and ADR-0004 D3):
+# Entry / exit channel (frozen by the M3 gate):
 #   * every program defines `define i64 @main()`;
 #   * crt0 `_start` (linked in by ld.lld) calls it and writes the returned value
 #     through the semihosting SYS_EXIT service, then halts;
@@ -16,7 +16,7 @@
 # Independent oracle (project hard rule):
 #   `expected_exit_code` is derived on the host by a small interpreter of the
 #   LLVM IR semantics (64-bit two's-complement integer arithmetic, big-endian
-#   memory per contract-abi.md §1.7, 8-byte pointers, 48-bit effective
+#   memory per contract-abi.md, 8-byte pointers, 48-bit effective
 #   addresses).  It is NOT produced by llc / ld.lld / QEMU.
 #   tools/testcases/validate_elf_vectors.py re-derives every value from the
 #   actual `*.ll` sources and rejects mismatches; it never invokes a tool.

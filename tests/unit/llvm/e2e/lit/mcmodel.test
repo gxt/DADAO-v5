@@ -1,15 +1,15 @@
-# Code model `default` / `large` (LLVM-131t; ADR-0036 D1/D2/D3/D5/D6).
+# Code model `default` / `large` (LLVM-131t).
 #
 # Three properties:
 #   1. the driver accepts `-mcmodel=default|large` and treats `small` as an
 #      alias of `default`, while `medium`/`kernel`/`tiny` are rejected with a
-#      message that names the target and the allowed values (D3);
+#      message that names the target and the allowed values ;
 #   2. under `large` a direct call/jump becomes the ABS48 materialization of
 #      the 48-bit target address plus the indirect form `call [rb, rd0, 0]` /
-#      `jump [rb, rd0, 0]`; under `default` the PC-relative form is kept (D5);
+#      `jump [rb, rd0, 0]`; under `default` the PC-relative form is kept ;
 #   3. a >32 MiB layout links under `large` and fails with the REL26 range
 #      error under `default`, and the same small image runs with the same
-#      result in both models (D1: `large` changes the call form only).
+#      result in both models (`large` changes the call form only).
 #
 # 1) Driver: accepted spellings, `small` alias of `default`.
 # RUN: %clang -target dadao-unknown-elf -mcmodel=large -O2 -S %e2e_dir/mcmodel_e2e.c -o %t.large.s
@@ -69,7 +69,7 @@
 # DEFAULT: jump [rb0, add3]
 
 # PIC: aip.si rb{{[0-9]+}}, .Lgot.
-# PIC: ld.o rb{{[0-9]+}}, [rb{{[0-9]+}}, %pcrel_lo(
+# PIC: ld.o rb{{[0-9]+}}, [rb{{[0-9]+}}, %pcrel_lo
 # PIC: call [rb{{[0-9]+}}, rd0, 0]
 
 # REJECT-MEDIUM: error: unsupported code model 'medium' for option '-mcmodel=' on target 'dadao-{{.*}}'; DADAO supports 'default' ('small' is an alias) and 'large'

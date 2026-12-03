@@ -1,5 +1,5 @@
 @@ shl.o_orrr_rd.S — shl.o rdHB, rdHC, rdHD（orrr, opc 0x40／ha 0x10）
-@@ 大类：04-arith-logic-octa（64 位数据运算，`spec/SimRISC-04 §2.2`）；册目录 `tests/inst/04-arith-logic-octa/`
+@@ 大类：04-arith-logic-octa（64 位数据运算，`spec/SimRISC-04`）；册目录 `tests/inst/04-arith-logic-octa/`
 @@ id：shl.o_orrr_rd　形式：orrr　opc：0x40／ha 0x10　mask：0xFFFC0000　value：0x40400000　目的银行：RD
 @@ 语义：rdHB ← rdHC << shamt（左移，低位补零）；shamt = rdHD[5:0]（0..63）
 @@ 合法性：目的 rdhb 为 rd0 ⇒ ILLI（`dst_rd0`）；源可为 rd0（读出 0）；shamt ≤ N=63（6 位域，天然满足）
@@ -7,7 +7,7 @@
 @@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rd` 拼初值；本册无需内存期望表）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 6 / boundary 5 / overlap 3 + 迁移 4（m13-testcases-045）（链例 19 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 @@ 移位量边界：0（不动）/ 63（最大值）/ 64 与更大值只取低 6 位（⇒ 0 / 63），不触发 ILLI
@@ -82,7 +82,7 @@
 	TEST_AR_ORRR        17, shl.o, rd5, 0x0000000000000000, rd6, 0x0000000021212121, rd7, 0x000000000000001F, 0x1090909080000000
 
 	@@ [18] 迁移：移位量取 rdHD[5:0]（DADAO 掩码语义，非 ILLI）——0xFFFF..FFC7 的低 6 位 = 7
-	@@   手算：0xFFFFFFFFFFFFFFC7 & 0x3F = 0x07 ⇒ 结果同 [16]（SimRISC-04 §2.2「shamt 位域 hd[5:0]」）
+	@@   手算：0xFFFFFFFFFFFFFFC7 & 0x3F = 0x07 ⇒ 结果同 [16]（SimRISC-04「shamt 位域 hd[5:0]」）
 	TEST_AR_ORRR        18, shl.o, rd5, 0x0000000000000000, rd6, 0x0000000021212121, rd7, 0xFFFFFFFFFFFFFFC7, 0x0000001090909080
 
 	@@ 全 1 << 63：仅 bit0 存活（shamt=63 上界 + 全位置 1 源）⇒ 0x8000..0

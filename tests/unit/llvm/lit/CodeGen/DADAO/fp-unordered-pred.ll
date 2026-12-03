@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-084t (ISS-193 (a)): the FP unordered-family predicates.  Before this the
+; LLVM-084t ((a)): the FP unordered-family predicates.  Before this the
 ; DADAO FP branch/select lowering rejected every predicate outside the plain
 ; 4-way sign test (unordered / ordered / ordered-not-equal / unordered-or-equal)
 ; with `report_fatal_error`, which is why `isnan`/`isfinite` and the 30 picolibc
@@ -10,13 +10,13 @@
 ; Contract basis (all expected instructions are existing ISA instructions):
 ;   * the FP compare is the quiet compare `foqcmp` (f64) / `ftqcmp` (f32); it
 ;     writes -1/0/1 for ordered results and a *positive* qNaN for unordered
-;     (contract-fp.md §8 "compare");
+;     (contract-fp.md"compare");
 ;   * the qNaN the compare writes for a NaN operand, read as an integer, is
 ;     larger than the ordered results -1/0/1, so `cmp.si rd, rd, 1`
-;     (contract-isa.md §6.2) separates ordered (rd <= 1) from unordered (rd > 1);
+;     (contract-isa.md) separates ordered (rd <= 1) from unordered (rd > 1);
 ;   * ordered-not-equal / unordered-or-equal combine that ordered flag with the
-;     equal/not-equal flag through cs.n/z/p (contract-fp.md §10, contract-isa.md
-;     §6.5) and and.o / or.o (contract-isa.md §6.1).
+;     equal/not-equal flag through cs.n/z/p (contract-fp.md, contract-isa.md
+;and and.o / or.o (contract-isa.md).
 
 ; isnan(x, y) = fcmp uno (SETUO): unordered => the compare value > 1 => cs.p.
 ; CHECK-LABEL: fp_uno_v:
@@ -69,7 +69,7 @@ define i64 @fp_ueq_v(double %a, double %b) {
   ret i64 %z
 }
 
-; f32 uses the ft compare (contract-fp.md §8: ftqcmp).
+; f32 uses the ft compare (contract-fp.md: ftqcmp).
 ; CHECK-LABEL: fp_uno_f32:
 ; CHECK:         ftqcmp
 ; CHECK:         cmp.si

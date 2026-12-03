@@ -9,7 +9,7 @@ picolibc 自测**仍在 picolibc 自己的 Meson 构建下运行**（`TESTCASES-
 - `clock()` 口径探针：`tests/ee-tiny/run_picolibc_clock_probe.py`
   （`m16-testcases-011` 从 ansibench 驱动归位，探针源 `picolibc_clock_probe.c`）——
   同一段忙等里比较 `clock()/CLOCKS_PER_SEC` 与 `gettimeofday`，相对差 ≤5%
-  （ADR-0058 D5 ①）；与 ansibench 四件无依赖。
+  （①）；与 ansibench 四件无依赖。
 - 构建/运行树：`.work/build/picolibc`（被测库）+ `.work/build/picolibc-tests-run`
   （自测构建，`--stage fast` 与 `full` 共用）。
 - 门控：

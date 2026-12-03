@@ -6,10 +6,10 @@
 ; expected instructions come from the contracts:
 ;
 ;   * the FP compare is the quiet compare `foqcmp` (f64) / `ftqcmp` (f32),
-;     writing -1/0/1 for ordered results (contract-fp.md §8 "compare");
+;     writing -1/0/1 for ordered results (contract-fp.md"compare");
 ;   * the 0/1 boolean is the `cs.z` conditional assignment (`cond == 0` picks
 ;     `true`), the same cs.n/z/p used by the integer setcc path
-;     (contract-isa.md §6.5, contract-fp.md §10).
+;     (contract-isa.md, contract-fp.md).
 ;
 ; `oeq` -> cond == 0 -> cs.z ; `<` -> cond < 0 -> cs.n ; `!=` -> cs.z with the
 ; arms swapped.
@@ -54,7 +54,7 @@ define i64 @setcc_ne_zero(double %a) {
   ret i64 %z
 }
 
-; f32 uses the ft compare (contract-fp.md §8: ftqcmp).
+; f32 uses the ft compare (contract-fp.md: ftqcmp).
 ; CHECK-LABEL: setcc_f32_ne:
 ; CHECK:         ftqcmp
 ; CHECK:         cs.z

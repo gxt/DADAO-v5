@@ -13,8 +13,8 @@
 @@ RUN: echo 'ldm.ub {rd0:rd63}, [rb1, rd0]' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-OVF
 @@ RUN: echo 'rd2rd {rd0:rd63}, {rd8:rd12}' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-OVF
 
-@@ Static legality rules for M1 multi-register groups (ISS-104 / ISS-106;
-@@ contract-isa.md §3.1.2 §3.3.2 §3.3.3; contracts/legality_rules.yaml):
+@@ Static legality rules for M1 multi-register groups
+@@ contract-isa.md; contracts/legality_rules.yaml):
 @@
 @@   mreg_range_overflow  — a `{start:end}` group names a register count stored
 @@     in the 6-bit immu6 field (valid 1..63).  A count-64 group such as

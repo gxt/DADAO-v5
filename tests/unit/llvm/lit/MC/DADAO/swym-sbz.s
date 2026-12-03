@@ -3,7 +3,7 @@
 @@ RUN: echo 'swym 4096'   | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=SBZ
 @@ RUN: echo 'swym 262143' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=SBZ
 
-@@ `swym` immu18 SBZ (SimRISC-12 §2; contracts/opcodes.yaml `swym_oiii_imm`):
+@@ `swym` immu18 SBZ (SimRISC-12; contracts/opcodes.yaml `swym_oiii_imm`):
 @@   word = (0x47 << 24) | (0x22 << 18) | immu18
 @@   immu18[11:0] = N (idle delay, 0..4095); immu18[17:12] is SBZ.
 @@ A value above 4095 therefore sets SBZ bits and encodes an architectural

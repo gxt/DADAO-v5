@@ -1,8 +1,8 @@
 @@ A PC-relative reference to a *linker-visible* symbol defined in the same
 @@ section must still be recorded as a relocation: the definition is
 @@ interposable at link time (a strong definition in another object overrides a
-@@ weak one), so the displacement must not be folded in place (ISS-482,
-@@ contract-elf.md §3.3).
+@@ weak one), so the displacement must not be folded in place
+@@ contract-elf.md).
 @@
 @@ This is the assembler-level root cause of the clang reproduction: without
 @@ `-ffunction-sections` a weak definition and its caller land in the same

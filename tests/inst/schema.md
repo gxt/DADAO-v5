@@ -2,7 +2,7 @@
 
 > **历史状态（`m13-testcases-043`，2026-11-14）**：`tests/inst/**/*.yaml` 已全部删除，
 > 现行载体是 `tests/inst/<册>/<id>.S`（一行一用例、期望内联；命中判据见
-> `tests/inst/MIGRATION.md §5.5` 与 `tests/README.md`）。本册**保留**两个用途：
+> `tests/inst/MIGRATION.md` 与 `tests/README.md`）。本册**保留**两个用途：
 > ① 记录当时的字段/类别词表（`class` ∈ encoding/legality/semantic/boundary/overlap、
 > `expected_fault` 取值集），这些词表仍被 `check-interface` 与 `inventory.md` 引用；
 > ② 保留期望值**独立派生**的规则（不从 LLVM/QEMU 反推）—— 该规则同样适用于 `.S`
@@ -27,7 +27,7 @@
 | `class` | string | 向量类别：`encoding` / `legality` / `semantic` / `boundary` / `overlap` |
 | `encoding` | object | 见下「`encoding` 子结构」 |
 | `input_state` | object | 执行前的寄存器/内存状态（仅列相关字段；可为空对象 `{}`） |
-| `spec_cite` | string | 语义/合法性来源：`<手册>: <助记符>`（指令类）或 `<手册>: <小节标题>`（非指令类，不带 `§`/节号）；测试机约定引用 ADR-0004 章节。**非空字符串** |
+| `spec_cite` | string | 语义/合法性来源：`<手册>: <助记符>`（指令类）或 `<手册>: <小节标题>`（非指令类，不带 `§`/节号）；测试机约定引用设计决策章节。**非空字符串** |
 
 ### 可选 / 条件字段
 
@@ -77,9 +77,9 @@
 | 约束 | 说明 |
 |------|------|
 | `class` 必须为 `legality` | 保留编码 case 只能是 fault 期望 |
-| `expected_fault` 必须为 `UNDI` | 保留编码触发 UNDI（§8.2），**不是** ILLI |
+| `expected_fault` 必须为 `UNDI` | 保留编码触发 UNDI，**不是** ILLI |
 | `status` 必须为 `active` | 保留编码 case 不可 deferred |
-| `word` 不得为 `0x00000000` | 全零字 = 保留编码（op=0x00）→ UNDI（§2.9），非 ILLI 语义 |
+| `word` 不得为 `0x00000000` | 全零字 = 保留编码（op=0x00）→ UNDI，非 ILLI 语义 |
 | `mnemonic` / `id` 为 `null` | 无已定义身份 |
 | `format` 可为 `null` 或字符串 | 可选，用于定位子表 |
 | `notes` 非空 | 须给出该 word 在 QFC/子表中的具体位置作为 reserved 依据 |
@@ -89,10 +89,10 @@
 
 | 场景 | fault | 依据 |
 |------|-------|------|
-| QFC/子表空白单元格（reserved 编码） | **UNDI** | §2.9/§8.2 |
-| 全零字 `0x00000000`（保留编码） | **UNDI** | §2.9（OPC-MISC 编码变更后，op=0x00 为保留编码） |
-| 已定义编码 + 非法操作数/SBZ 违规 | **ILLI** | §9.1 |
-| M1 排除但已定义的编码（RF/cfx/LR-SC） | **ILLI** | ADR-0004 D5.1 |
+| QFC/子表空白单元格（reserved 编码） | **UNDI** | 条款 |
+| 全零字 `0x00000000`（保留编码） | **UNDI** | 条款（OPC-MISC 编码变更后，op=0x00 为保留编码） |
+| 已定义编码 + 非法操作数/SBZ 违规 | **ILLI** | 条款 |
+| M1 排除但已定义的编码（RF/cfx/LR-SC） | **ILLI** | 设计决策 |
 
 ## 状态字段约定
 
@@ -100,11 +100,11 @@
 
 - `rd` / `rb` / `ra`：键为架构寄存器名（`rd1`…`rd63` / `rb1`…`rb63` / `ra0`…`ra63`），
   值为 64 位 hex 字符串。
-- **不得出现 `rd0` / `rb0` 条目**：`rd0` 恒零、`rb0` 为 PC（ADR-0004 D6.5），
+- **不得出现 `rd0` / `rb0` 条目**：`rd0` 恒零、`rb0` 为 PC（设计决策），
   预置无意义且会误触发 ILLI。
 - `memory`：元素为 `{address, value}`；`address` 为 48-bit 有效地址
   （`≤ 0xffff_ffff_ffff`，即 `bits[63:48]=0`）。
-- **`input_state.memory[].value` 契约**（ADR-0009 补注续二）：`value` 表示
+- **`input_state.memory[].value` 契约**（设计决策 补注续二）：`value` 表示
   「`address` 处存放的 **N 字节值**」，N = 被测向量的**访存宽度**（由 mnemonic
   推导：`b`→1、`w`→2、`t`→4、`o`→8；`stm.*`/`ldm.*` 按元素宽度）。
   harness 以宽度 N 的 store（`st.b`/`st.w`/`st.t`/`st.o`）将 `value` 的低 N
@@ -155,8 +155,8 @@
 - `semantic` 类的 `memory` 地址**必须**落在所选 profile RAM 窗口内（validator 阻断校验）。
 - 仅当某 case 语义只对一个 profile 成立时，才可写可选字段 `profiles: [tiny]`
   （或 `[vast]`）；**禁止**把一个 case 拆成两册/两 ID。
-- `legality` 类可表达越界地址（`expected_fault: CFXMEM` = 越界/未映射（§7.1 全部归当前运行模式 monitor 的 `CFXMEM`）），不受此限。
-- 非 RAM 地址（ROM `0xffff_ffff_0000`–`0xffff_ffff_ffff`）须显式引用 ADR-0004 章节。
+- `legality` 类可表达越界地址（`expected_fault: CFXMEM` = 越界/未映射（全部归当前运行模式 monitor 的 `CFXMEM`）），不受此限。
+- 非 RAM 地址（ROM `0xffff_ffff_0000`–`0xffff_ffff_ffff`）须显式引用设计决策章节。
   （旧 exit-port MMIO 停机端口已随 C1 step2 删除；停机协议为 semihosting `SYS_EXIT`。）
 
 #### 复合计数 token `<count>:@TOKEN`（TESTCASES-092t）
@@ -176,7 +176,7 @@
 - 语义：**该指令 retire 后 `rb0` 的期望值**（48-bit 有效地址 hex；`null`/缺省表示不断言 PC）。
 - 与 `expected_state` **正交**：寄存器/内存效果用 `expected_state` 表达，PC 效果用
   `expected_pc` 表达（`expected_state` 不预置 `rb0`，见上）。
-- `rb0` 在执行时等于**当前指令地址**（ADR-0004 D6.5），故相对跳转目标 = 当前地址 +
+- `rb0` 在执行时等于**当前指令地址**（设计决策），故相对跳转目标 = 当前地址 +
   `(imm<<2)`，PC 效果可计算、非自由变量。
 - 规则：
   - `class: semantic` / `boundary` / `overlap` 且指令改变 PC（`br.*` taken、`jump`、
@@ -202,7 +202,7 @@
 `encoding` 类的定义是「**可解码执行无 fault**」，因此**恒 fault 指令无法构造
 `encoding` case**。
 
-- 原专门非法指令（原 `oiii`，恒 ILLI）已于 `ADR-0012 D3.5` 删除；`ILLI` 异常保留，
+- 原专门非法指令（原 `oiii`，恒 ILLI）已于 `设计决策` 删除；`ILLI` 异常保留，
   由非法操作数/条件/已定义未实现编码触发。故 M1 范围内**当前无**恒 fault 指令，
   F6 豁免暂无适用对象；`fence`（`scope: m9`，已实现）不属 M1，不在此列。
 
@@ -220,18 +220,18 @@
 
 | Fault | 含义 | 来源 |
 |-------|------|------|
-| `ILLI` | 非法指令 | `contract-isa.md` §9.1 |
-| `UNDI` | 保留编码 | §8.2 |
-| `MALIGN` | 内存访问非对齐 | §9 |
-| `IALIGN` | 取指非对齐 | §9 |
-| `RASOF` | RegRAS 溢出 | §9.2 |
-| `RASUF` | RegRAS 下溢 | §9.2 |
-| `CFXMEM` | 非法核内地址访问；未映射地址也归此项（当前运行模式 monitor） | `spec/Kaiwu §7.1` |
+| `ILLI` | 非法指令 | `contract-isa.md` |
+| `UNDI` | 保留编码 | 条款 |
+| `MALIGN` | 内存访问非对齐 | 条款 |
+| `IALIGN` | 取指非对齐 | 条款 |
+| `RASOF` | RegRAS 溢出 | 条款 |
+| `RASUF` | RegRAS 下溢 | 条款 |
+| `CFXMEM` | 非法核内地址访问；未映射地址也归此项（当前运行模式 monitor） | `spec/Kaiwu` |
 
 ## 覆盖率要求
 
 - **M1 scope**：`contracts/opcodes.yaml` 中 `scope == "m1"` 的 **151 条**。
-  不得排除 RA 存取/块赋值或 `swym`；`fence` 属 `scope: m9`（ADR-0044 起为 `ciii`）；原专门非法指令已删除（ADR-0012 D3.5）。
+  不得排除 RA 存取/块赋值或 `swym`；`fence` 属 `scope: m9`（设计决策 起为 `ciii`）；原专门非法指令已删除（设计决策）。
 - **主键 `id`**（对应 `contracts/opcodes.yaml` 的 `id`，**唯一**）。
   `format` 保留为普通字段，不入覆盖率主键。
 - 每个 M1 身份 `id` 至少 1 条对应 class 的 case；算术/移位类还需

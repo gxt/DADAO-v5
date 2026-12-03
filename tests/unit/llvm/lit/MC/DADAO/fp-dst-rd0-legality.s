@@ -65,5 +65,5 @@ ft2it rd1, rf0, 4
 
 @@ Negative cases (checked independently via the echo-piped RUN lines above).
 @@ dst_rd0: rd0 as the destination of any of the 15 FP rd-destination forms,
-@@ (the f2i conversions are single-register forms after ADR-0050).
+@@ (the f2i conversions are single-register forms after).
 @@ ERR-RD0: error: invalid '{{[a-z0-9.]+}}': rd0 is the hard-wired zero register and cannot be a destination (dst_rd0)

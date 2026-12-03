@@ -1,6 +1,6 @@
 @@ RUN: %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj %s -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR
 
-@@ m14-llvm-005 (`ISS-424`) companion: an ABS48 fixup that the assembler itself
+@@ m14-llvm-005  companion: an ABS48 fixup that the assembler itself
 @@ resolves must patch the 16-bit wyde selected by the instruction's
 @@ wyde-position (never leave the 0 placeholder, never truncate).
 @@ A resolved value that does not fit the 48-bit DADAO address space is an

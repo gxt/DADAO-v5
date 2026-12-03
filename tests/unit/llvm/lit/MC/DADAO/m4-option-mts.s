@@ -4,10 +4,10 @@
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t.opt | %FileCheck %s --check-prefix=OPT
 
 @@ M4 L1 向量：`-multiple-to-single` 选项开/关对照（TESTCASES-029t）。
-@@ `spec/Toolchain-01 §8`（DADAO-11 §汇编器选项）：多寄存器指令转换为一系列
+@@ `spec/Toolchain-01`（DADAO-11 §汇编器选项）：多寄存器指令转换为一系列
 @@ 单寄存器指令，**助记符不变**；关闭时（默认）保持多寄存器形态。
 @@ 期望值：默认形态的编码由 opcodes.yaml 独立派生（count = 组内元素数）；
-@@ 展开形态由 spec §8 + §4.2 独立派生（每元素一条、偏移随元素宽度步进并复原）。
+@@ 展开形态由 spec+独立派生（每元素一条、偏移随元素宽度步进并复原）。
 @@ oracle 对 `@enc` 独立重算编码，对 `@mts` 独立重算展开序列。
 @@
 @@ @category option

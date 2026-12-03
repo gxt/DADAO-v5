@@ -38,29 +38,28 @@ Tiny 装载窗口 image_window（0x2_0000 = 128 KiB）」的四个基准作为 p
   ``tests/ee-tiny/runtime.yaml``；上限现场从 machine_profile 读取）；
 * 计时数字 **只记录**，从不断言（见下）。
 * **时基**：coremark 语料的 ``>=10 s`` 运行时长自校验依赖宿主时基——QEMU 返回
-  宿主时钟，gem5/chipyard 返回仿真 tick（``contract-semihosting §3``/``ADR-0058
-  D1``：tick 由实现定义、允许宿主时钟）。同一迭代数在 gem5/chipyard（仿真 tick）
+ 宿主时钟，gem5/chipyard 返回仿真 tick（``contract-semihosting``/
   上可能打印 ``invalid``；这属**预期分类**（时基不可比），**不是移植失败**——本
   驱动的判定口径只对 QEMU Tiny 成立，跨引擎跑结果时按此分类，不得据此改语料或
   加时间阈值。
 
-clock() 口径（ADR-0058 D5；ISS-502 已由 m15-infra-010 闭合）
+clock 口径（已由 m15-infra-010 闭合）
 -----------------------------------------------------------------
-picolibc 的 ``clock()`` 经 ``times()`` 返回 SYS_ELAPSED 的 tick；``times()``
-现在按 ``sys_semihost_tickfreq()/CLOCKS_PER_SEC`` 缩放（m15-infra-010），所以
-``clock()/CLOCKS_PER_SEC`` 与 ``gettimeofday`` 一致。修前它曾大 1000×
-（ISS-502；当时基线日志 raw≈94.7 s vs wall≈0.095 s，仅作历史对照，不作断言）。
+picolibc 的 ``clock`` 经 ``times`` 返回 SYS_ELAPSED 的 tick；``times``
+现在按 ``sys_semihost_tickfreq/CLOCKS_PER_SEC`` 缩放（m15-infra-010），所以
+``clock/CLOCKS_PER_SEC`` 与 ``gettimeofday`` 一致。修前它曾大 1000×
+（当时基线日志 raw≈94.7 s vs wall≈0.095 s，仅作历史对照，不作断言）。
 
-* clock() 一致性的**判定**由 picolibc 驱动
+* clock 一致性的**判定**由 picolibc 驱动
   ``tests/ee-tiny/run_picolibc_clock_probe.py`` 承担（同一段忙等里比较
-  ``clock()/CLOCKS_PER_SEC`` 与 ``gettimeofday``，要求 ≤5%，D5 ①）。本驱动
+  ``clock/CLOCKS_PER_SEC`` 与 ``gettimeofday``，要求 ≤5%）。本驱动
   不做该比较（``m16-testcases-011``：探针与 ansibench 四件无依赖）；
-* 基准自身依赖 clock() 的输出（CoreMark iterations/sec、Dhrystone 速率、
+* 基准自身依赖 clock 的输出（CoreMark iterations/sec、Dhrystone 速率、
   Linpack 的 Time(s)/KFLOPS、Whetstone Duration）**只记录、不断言**；
-* 本驱动不再用任何 clock() shim：linpack 的 ``while (linpack() < 10.)``
+* 本驱动不再用任何 clock shim：linpack 的 ``while (linpack < 10.)``
   按真实秒自停（修后语义正确）。
 
-缓存（ISS-504 提醒）：本驱动 **不落地判定缓存**——每次运行都 ``rm -rf``
+缓存（提醒）：本驱动 **不落地判定缓存**——每次运行都 ``rm -rf``
 单件的对象目录、重新编译/链接/执行，判定只用本次进程内的输出；所以没有
 ``.done`` 之类的复用键，也不受 picolibc 库指纹变化影响。
 
@@ -386,7 +385,7 @@ def judge(case: Case, rc, out: str, symbols: set[str], size: int | None,
 
 
 def record_lines(case: Case, out: str) -> list[str]:
-    """只记录不断言的计时行（ADR-0058 D4：耗时数字不设阈值）。"""
+    """只记录不断言的计时行（耗时数字不设阈值）。"""
     got = []
     for pat in case.records:
         found = re.findall(pat, out)

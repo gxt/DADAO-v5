@@ -8,7 +8,7 @@
 @@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rd` 拼初值；本册无需内存期望表）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 3 / legality 3 / semantic 7 / boundary 5 / overlap 3（链例 19 + 故障例 2）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 
@@ -60,7 +60,7 @@
 	.dd.t32	0x42E7F042
 	__CHECK_RD   7, rd63, 0xFFFFFFFFFFFFFFF2
 
-	@@ [8] −100 ÷ 7 = −14（向零截断，`spec/SimRISC-09 §1.3`）
+	@@ [8] −100 ÷ 7 = −14（向零截断，`spec/SimRISC-09`）
 	TEST_AR_ORRR     8, div.sw, rd5, 0x0000000000000000, rd6, 0x000000000000FF9C, rd7, 0x0000000000000007, 0xFFFFFFFFFFFFFFF2
 
 	@@ [9] 100 ÷ −7 = −14

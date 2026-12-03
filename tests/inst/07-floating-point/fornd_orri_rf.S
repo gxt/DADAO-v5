@@ -1,8 +1,8 @@
 @@ fornd_orri_rf — fornd（orri, opc 0x44 / ha 0x0B）
 @@ 大类：07-floating-point（`spec/SimRISC-07`）；册目录 `tests/inst/07-floating-point/`
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 取整（roundToIntegral，`spec/SimRISC-07 §2.3`）：fornd rfHB, rfHC, immu6
+@@ 取整（roundToIntegral，`spec/SimRISC-07`）：fornd rfHB, rfHC, immu6
 @@ 六档 one-hot：0x01 RNE / 0x02 RNA / 0x04 RTZ / 0x08 RUP / 0x10 RDN / 0x20 动态（读 rf0[33:32]）
 @@ 只有 0x20 置 NX（且仅当结果 ≠ 输入）；±0 符号保留；Inf/NaN(|x|≥2^p) 原样或 canonical 化
 @@ 写宽：`fo` 形式按整 64 位写入
@@ -72,7 +72,7 @@
 	TEST_FPRND	24, fornd, rf9, rf0, 0x7FF8000000000000, 0x01, 0, 0x7FF8000000000000, 0x00
 
 	@@ ---- 收窄补点（m13-testcases-044；原 C 探针覆盖、本载体缺的负平局/动态方向）----
-	@@ −2.5 RNA（平局远离 0）⇒ −3.0；静态档不置 NX（`spec/SimRISC-07 §2.3`）
+	@@ −2.5 RNA（平局远离 0）⇒ −3.0；静态档不置 NX（`spec/SimRISC-07`）
 	TEST_FPRND	25, fornd, rf5, rf6, 0xC004000000000000, 0x02, 0, 0xC008000000000000, 0x00
 	@@ −2.5 RNE（平局取偶）⇒ −2.0；静态档不置 NX
 	TEST_FPRND	26, fornd, rf5, rf6, 0xC004000000000000, 0x01, 0, 0xC000000000000000, 0x00
@@ -80,7 +80,7 @@
 	TEST_FPRND	27, fornd, rf5, rf6, 0x4004000000000000, 0x20, 2, 0x4000000000000000, 0x10
 	@@ −2.5 动态 0x20 读 rf0=RUP（11）⇒ −2.0 + NX
 	TEST_FPRND	28, fornd, rf5, rf6, 0xC004000000000000, 0x20, 3, 0xC000000000000000, 0x10
-	@@ 动态档 0x20 输入 qNaN ⇒ canonical qNaN；NaN 只做 canonical 化 ⇒ 不置 NX（§2.3）
+	@@ 动态档 0x20 输入 qNaN ⇒ canonical qNaN；NaN 只做 canonical 化 ⇒ 不置 NX
 	TEST_FPRND	29, fornd, rf5, rf6, 0x7FF8000000000123, 0x20, 0, 0x7FF8000000000000, 0x00
 	@@ 动态档 0x20 输入 sNaN ⇒ canonical qNaN + NV（canonical 化仍不置 NX）
 	TEST_FPRND	30, fornd, rf5, rf6, 0x7FF0000000000001, 0x20, 0, 0x7FF8000000000000, 0x01

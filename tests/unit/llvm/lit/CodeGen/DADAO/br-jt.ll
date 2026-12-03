@@ -1,20 +1,20 @@
 ;
 ; RUN: %llc -march=dadao -O0 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-072t (M6, ISS-177 / G3): a dense `switch` is lowered to a jump table.
+; LLVM-072t (M6,/ G3): a dense `switch` is lowered to a jump table.
 ; Before this task the backend had no ISD::BR_JT lowering, so any program with a
 ; dense switch failed to compile ("Cannot select: ... br_jt ...").
 ;
 ; The DADAO jump table lives in a read-only data section and holds one 8-byte
 ; absolute case address per entry (EK_BlockAddress; each `.dd.o64 LBB` becomes an
-; R_DADAO_ABS48 field, contract-elf.md §2-§4).  The dispatch
+; R_DADAO_ABS48 field, contract-elf.md-).  The dispatch
 ;   * materializes the table base into an address register (GPRB) with the fixed
 ;     3-slice set.zw/or.w/or.w sequence (same mechanism as GLOBAL_ADDR, ABS48),
 ;   * scales the (x - mincase) index by the 8-byte entry size,
 ;   * adds it to the table base, loads the 8-byte case address, and
 ;   * jumps through it with the rrii indirect jump
 ;       `jump rb, rd, imm12`  (Addr = rb + rd + (imm << 2); rd0 = 0)
-;     (contract-isa.md §8.3).
+;     (contract-isa.md).
 ;
 target triple = "dadao-unknown-elf"
 
@@ -71,7 +71,7 @@ default: ret i64 0
 
 ; The table is emitted in the read-only data section (not .text), 8-byte aligned,
 ; one `.dd.o64 LBB` absolute case address per entry (the DADAO 8-byte
-; data directive; contract-asm.md §7.1).
+; data directive; contract-asm.md).
 ; CHECK: .section .rodata
 ; CHECK: .p2align 3
 ; CHECK: [[JTI]]:

@@ -51,7 +51,7 @@ def specs() -> dict:
     The four Tiny items keep their corpus-declared sources/defines/argv/expect
     verbatim (only the link target changes: static musl instead of picolibc).
     The retried items declare their own argv and the corpus' own completion
-    strings; the timing numbers are recorded, never asserted (ADR-0058 D5).
+    strings; the timing numbers are recorded, never asserted.
     """
     out = {}
     for name in ("coremark", "dhrystone", "linpack", "whetstone"):
@@ -63,9 +63,9 @@ def specs() -> dict:
                          defines=defines, argv=c.argv[1:], expect=c.expect,
                          patterns=c.patterns, records=c.records,
                          source="Tiny driver CASES (same sources/argv/checks)")
-    # dhrystone's `MSC_CLOCK` path measures with clock() and converts through
+    # dhrystone's `MSC_CLOCK` path measures with clock and converts through
     # HZ == CLK_TCK.  musl does not expose CLK_TCK (only _SC_CLK_TCK), so the
-    # conversion unit is supplied on the command line: clock() counts
+    # conversion unit is supplied on the command line: clock counts
     # CLOCKS_PER_SEC ticks, which is the same quantity HZ must carry.
     out["dhrystone"]["defines"] += ("-DCLK_TCK=CLOCKS_PER_SEC",)
     # CoreMark/Dhrystone reject their own run as invalid when it is too short
@@ -326,7 +326,7 @@ def main() -> int:
             "tiny_baseline": ("PASS (Tiny driver CASES)" if name in
                               ("coremark", "dhrystone", "linpack", "whetstone")
                               else "not run on Tiny (excluded there)"),
-            # timing lines: recorded, never asserted (ADR-0058 D5)
+            # timing lines: recorded, never asserted
             "records": [ln for ln in got.get("output", "").splitlines()
                         if any(re.search(p, ln)
                                for p in info["spec"].get("records", ()))][-8:],

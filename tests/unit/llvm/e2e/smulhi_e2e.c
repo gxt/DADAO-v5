@@ -1,11 +1,11 @@
-/* smulhi_e2e.c — LLVM-076t (M6, ISS-185) end-to-end vector.
+/* smulhi_e2e.c — LLVM-076t (M6) end-to-end vector.
  *
  * Freestanding (no libc): crt0 reports `main`'s return value as the guest exit
- * code (low byte; tests/shared/crt0/minimal_crt0.s, contract-semihosting.md §3).
+ * code (low byte; tests/shared/crt0/minimal_crt0.s, contract-semihosting.md).
  *
- * Exercises the 64x64 *signed* high-half multiply that ISS-185 was about.  The
+ * Exercises the 64x64 *signed* high-half multiply that was about.  The
  * DADAO `mul.so` instruction produces the full 128-bit signed product
- * (contract-isa.md §6.1.4: rdha:rdhb = rdhc x rdhd), so both the high half
+ * (contract-isa.md: rdha:rdhb = rdhc x rdhd), so both the high half
  * (`mulhs`) and the whole signed product (`smul_lohi`) are selectable natively.
  * Because the exit code is only the low byte, this one source is compiled once
  * per BYTE (0..7) and the harness reconstructs the full 64-bit result.  Expected
@@ -23,7 +23,7 @@
  *                            multiply, i.e. mulhs of the 64-bit product)
  *         3 = hi - lo       (uses both halves -> keeps the 128-bit product;
  *                            NON-COMMUTATIVE, so a high/low half swap changes
- *                            the result — lessons §2.26)
+ *                            the result — lessons)
  *   CASE  index into the boundary input table
  *   BYTE  which byte of the 64-bit result to return (0 = least significant)
  */
@@ -86,7 +86,7 @@ long main(void) {
     signed __int128 p = (signed __int128)a * b;
     unsigned long lo = (unsigned long)p;
     unsigned long hi = (unsigned long)(p >> 64);
-    r = hi - lo; /* NON-COMMUTATIVE (lessons §2.26) */
+    r = hi - lo; /* NON-COMMUTATIVE (lessons) */
   }
 #endif
 

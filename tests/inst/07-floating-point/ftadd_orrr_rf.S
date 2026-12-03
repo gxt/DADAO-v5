@@ -1,6 +1,6 @@
 @@ ftadd_orrr_rf — ftadd rfHB, rfHC, rfHD（orrr, opc 0x44 / ha 0x10，单精加法）
 @@ 大类：07-floating-point（浮点运算，`spec/SimRISC-07`）；册目录 `tests/inst/07-floating-point/`
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 每个用例：清 rf0[4:0] → 设 rf0[33:32] → 执行 → 断言 rf0[4:0]（NV=1/DZ=2/OF=4/UF=8/NX=16）
 @@   → 比对结果（二者共用点号）；ft 只比低 32 位（高 32 位不作规定）
@@ -56,7 +56,7 @@
 	@@ 两源同名（rf9 = rf6 + rf6）
 	TEST_FP3	18, ft, ftadd, rf9, rf6, 0x000000003FC00000, rf6, 0x000000003FC00000, 0, 0x0000000040400000, 0x00
 
-	@@ ---- 边界补齐（m20-testcases-009；NaN 优先 / 次正规 / 溢出四象限，`SimRISC-07 §2.1/§1.3`）----
+	@@ ---- 边界补齐（m20-testcases-009；NaN 优先 / 次正规 / 溢出四象限，`SimRISC-07/`）----
 	@@ qNaN + sNaN ⇒ canonical qNaN + NV（sNaN 优先置 NV，qNaN 不掩盖）
 	TEST_FP3	19, ft, ftadd, rf5, rf6, 0x000000007FC00000, rf7, 0x000000007F800001, 0, 0x000000007FC00000, 0x01
 	@@ 负号 qNaN（含 payload）+ 1.0 ⇒ canonical 正 qNaN，不置标志（payload/符号归零）

@@ -1,5 +1,5 @@
 @@ DWARF64 default for DADAO on the paths that do not go through the C/C++
-@@ compilation driver (LLVM-130t leftover, closed by LLVM-134t; ADR-0036 D1).
+@@ compilation driver (LLVM-130t leftover, closed by LLVM-134t).
 @@
 @@ DADAO is a native 64-bit target whose ABI has no 32-bit address relocation
 @@ channel, so DWARF32's 4-byte offset fields cannot carry the ABS48 relocations

@@ -3,7 +3,7 @@
 ; LLVM-127t (M9): narrow (i32/i16/i8) bit counts are ONE instruction.
 ;
 ; The `immu6 hd` operand of ctlz/cttz/ctpop is the *valid-bit upper bound*
-; (contract-isa.md §6.4.4), so `hd = 7/15/31` makes the instruction operate
+; (contract-isa.md), so `hd = 7/15/31` makes the instruction operate
 ; exactly on an i8/i16/i32 -- including the defined all-zero result W for
 ; ctlz/cttz and 0 for ctpop.  Since LLVM-127t the narrow integer types are
 ; legal, so the nodes reach ISel at their own width and select these patterns
@@ -12,7 +12,7 @@
 ;
 ; LLVM-128t implemented the i64 forms (hd = 63) and promoted the narrow types
 ; (3-6 instructions); this file used to describe that promotion and now pins
-; the 1-instruction narrow forms (the `hd = 31/15/7` half of ISS-187).
+; the 1-instruction narrow forms (the `hd = 31/15/7` half of).
 
 target triple = "dadao-unknown-elf"
 

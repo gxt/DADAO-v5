@@ -1,6 +1,6 @@
 # inst scope — 指令级测试用例（`tests/inst/`）
 
-本目录是 **inst scope**（`docs/Process-09` §3）：单指令/短序列执行语义的**源码用例**。
+本目录是 **inst scope**（`docs/Process-09`）：单指令/短序列执行语义的**源码用例**。
 C/IR 探针已**全部退役**、目录已删：`atomics` 五探针 `m13-testcases-050`、`fma`/`minmax`/`roundint`
 三探针 `m13-testcases-044`（边界点已抽进 `07-floating-point` 的 `.S` 载体）、`clmul` 四文件 + 驱动/oracle
 `m15-testcases-008`（ISA 语义由 `04-arith-logic-octa/clmul.o_rrrr_rd.S` 承担，编译器侧由
@@ -29,7 +29,7 @@ C/IR 探针已**全部退役**、目录已删：`atomics` 五探针 `m13-testcas
 | `base/`（已删） | 原 YAML 向量目录（`TESTCASES-003t`~`007t` 生成；**YAML 已全退役**，`m13-testcases-043`） |
 | `MIGRATION.md` | YAML → 汇编+宏 的迁移台账（大类/小类/用例模板/任务拆分/删除规则） |
 | `macros/inst_test.inc` | **跨册**共享宏层（`__EXIT`/`__CHECK_*`/`__FAULT_GUARD`/`TEST_FAULT_ENC`/`TEST_AR_ORRR` 等，期望值内联）；只放 **≥2 个册**用到的宏（`m15-testcases-002`） |
-| `representative.txt` | **时序任务 oracle 图代表集**：chipyard 时序回归（`func`）跑的镜像清单，一行一个 `tests/inst/**/*.S`；运行时另加零号探针，故镜像数 = 行数 + 1。由 `tools/testcases/inst_representative.py --check` 校验（`m19-testcases-008`；ISS-547 补 4 张异常类图） |
+| `representative.txt` | **时序任务 oracle 图代表集**：chipyard 时序回归（`func`）跑的镜像清单，一行一个 `tests/inst/**/*.S`；运行时另加零号探针，故镜像数 = 行数 + 1。由 `tools/testcases/inst_representative.py --check` 校验（`m19-testcases-008`；补 4 张异常类图） |
 | `<册>/<册>.inc` | **册专用**宏层（`01-load-store`…`07-floating-point`、`12-misc` 各一份）；只放本册用的宏与数据区布局，由该册各 `.S` 在共享层之后 `.include`（`12-misc` 的数据区与 `lr/sc` 准备段见 `m15-testcases-003`） |
 | `01-load-store/*.S` | 已迁移的汇编载体：一个 opcode id 一个文件（单元素 `ld.*`/`st.*`，19 个；含 `st.o rb0`（IP 作源/作基址）与 `ld.o ra0`（RAS 窗口读写）补测） |
 | `02-reg-copy/*.S` | 已迁移的汇编载体：一个 opcode id 一个文件（块复制 9 + `cs.*` 8，共 17 个） |
@@ -95,7 +95,7 @@ C/IR 探针已**全部退役**、目录已删：`atomics` 五探针 `m13-testcas
 `set.rb rb, imm64`（rb）、`set.fo rf, imm64`（rf，整 64 位）。测试层**不再另造装载宏**
 （`m15-testcases-006` 删除了 `__LI`/`__LI_RB`/`__LI_RF` 三个宏）：**1389 行**装载调用
 （`__LI` 1173 / `__LI_RB` 95 / `__LI_RF` 121，基线现场统计）改后全部落在**规范伪指令**上，
-测试层与规范（`spec/Toolchain-01 §6`）单一真源。
+测试层与规范（`spec/Toolchain-01`）单一真源。
 
 - **`set.ft rf, imm32` 只用于被测指令本身的窄写场景**（写宽对照见
   `00-isa-design/pseudo_set.ft_imm32.S` / `pseudo_set.rf_reg.S`）。它是**窄写**（只写低
@@ -131,7 +131,7 @@ python3 tests/ee-tiny/run_inst_tiny.py --books-root tests/inst   # 全部册全�
 
 ### 伪指令载体（`00-isa-design/pseudo_set.*`，`m13-testcases-048`）
 
-伪指令**不是硬件指令**（`spec/SimRISC-00 §5`）：汇编器前端展开为一条或多条真实指令，
+伪指令**不是硬件指令**（`spec/SimRISC-00`）：汇编器前端展开为一条或多条真实指令，
 反汇编器只输出真实指令 ⇒ 载体名字不是 opcode id，按**非 id 载体**逐文件登记
 （两处 `NON_ID_CARRIERS` + `tests/inst.yaml` 索引）。7 个载体按**展开形态**分（失败归因
 可定位到具体形态），期望的**可观察结果只有一个**：目的寄存器的最终位型（由 spec 的立即数
@@ -154,7 +154,7 @@ imm=0` 只有 `rd2rf`」）guest 观察不到 ⇒ 由 `m13-testcases-048` 的证
 ### 特殊寄存器取值的期望怎么给（补测）
 
 - **`rb0`（当前指令地址）**：期望值随链接布局变化，而 `llvm-mc` 只折装绝对常量（标签差
-  被静默折 0，`ISS-424`）⇒ 三种写法：①`aip.si rbX, 0` + `add.si rbX, <delta>`；
+ 被静默折 0，）⇒ 三种写法：①`aip.si rbX, 0` + `add.si rbX, <delta>`；
   ②`rb2rb rbX, rb0, 1` + `add.si rbX, <delta>`（`delta` = 被测指令与取指指令的**字节差**，
   相邻两条即 4）；③`.org` 钉住被测指令后写 `ENTRY + <字面偏移>`（钉真实地址，防「两条
   IP 通路同错也自洽」）。实测经 `__CHECK_MEM_RB`（期望在 RB 时先 `rb2rd` 再比）。
@@ -176,7 +176,7 @@ chipyard 时序任务（`m19-chipyard-015` 起的 `func` 判据）不跑全部 `
   `from inst_representative import load`。
 - 清单只决定「跑哪些镜像」，不携带期望值；每个镜像的期望仍内联在 `.S`，由 `spec/`
   独立派生（见上「汇编载体」）。
-- `m19-testcases-008`（ISS-547）在既有 45 张后补 4 张异常类图，使 `m19-chipyard-017`
+- `m19-testcases-008`在既有 45 张后补 4 张异常类图，使 `m19-chipyard-017`
   的 `sDec` 两段异常判定（ILLI/UNDI/CFXREG/CFXPERM）进入固定回归：
   `fence_ciii_cfx.S`（ILLI）、`undi_reserved.S`（UNDI）、`cfx2rc_crrr_cfx.S`
   （CFXREG）、`cfxreg_deny_cfxperm.S`（CFXPERM）。

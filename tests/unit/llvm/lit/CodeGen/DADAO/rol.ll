@@ -1,6 +1,6 @@
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-116t (M9; ADR-0032 D4 as amended 2026-10-19): the ISA has one
+; LLVM-116t (M9;as amended 2026-10-19): the ISA has one
 ; single-direction rotate, `rol.o` (010-001 orrr / 011-001 orri).
 ;   * ISD::ROTL is selected directly: constant amount -> one `rol.o` (orri),
 ;     variable amount -> one `rol.o` (orrr);

@@ -1,13 +1,13 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-088t (ISS-193 (d)): storing a truncated `double` as a `float` (C
+; LLVM-088t ((d)): storing a truncated `double` as a `float` (C
 ; `*p = (float)x` / `*(float *)&out = d`).  The expected lowering is derived
 ; from the contracts, not from the backend:
 ;
 ;   * `fptrunc f64 -> f32` is the hardware format conversion `fo2ft`
-;     (contract-fp.md §2 "convert_ff");
-;   * a 4-byte float store uses the RF 4-byte store `st.t` (contract-fp.md §11
+;     (contract-fp.md"convert_ff");
+;   * a 4-byte float store uses the RF 4-byte store `st.t` (contract-fp.md
 ;     "rf_mem": `ld.t`/`st.t` ... `ld.o`/`st.o` 4B/8B).
 ;
 ; Regression guard: the (f32<-f64) TRUNCSTORE action is legal by default, so

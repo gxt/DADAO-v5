@@ -3,7 +3,7 @@
 
 @@ A symbol *difference* (`A - B`) used as an instruction immediate has no
 @@ relocation form: an ELF relocation carries one symbol plus a constant
-@@ addend, so the value can never be recovered at link time.  ISS-424: the
+@@ addend, so the value can never be recovered at link time.: the
 @@ assembler used to fold the difference (same-section labels) and then drop
 @@ the folded value in the ABS48 applyFixup, i.e. it wrote a *silent* 0 with
 @@ no diagnostic; a difference on an instruction with no symbol-operand design
@@ -14,17 +14,17 @@
 @@ inline assembly must report it identically (CLANG prefix).
 @@
 @@ ERR: error: cannot use a symbol difference ('A - B') as an instruction immediate: there is no relocation form for it; use an absolute constant, or compute the IP at run time (aip.si / rb2rb)
-@@ ERR-NEXT: {{.*}}aip.si{{.*}}rb1, . - _start
+@@ ERR-NEXT: {{.*}}aip.si{{.*}}rb1,. - _start
 @@ ERR: error: cannot use a symbol difference ('A - B') as an instruction immediate
 @@ ERR-NEXT: {{.*}}set.zw{{.*}}rb1, L1 - L0
 @@ ERR: error: cannot use a symbol difference ('A - B') as an instruction immediate
 @@ ERR-NEXT: {{.*}}set.zw{{.*}}rb2, wp0, L1 - L0
 @@ ERR: error: cannot use a symbol difference ('A - B') as an instruction immediate
-@@ ERR-NEXT: {{.*}}add.si{{.*}}rb3, . - _start
+@@ ERR-NEXT: {{.*}}add.si{{.*}}rb3,. - _start
 @@ ERR: error: cannot use a symbol difference ('A - B') as an instruction immediate
-@@ ERR-NEXT: {{.*}}add.si{{.*}}rb4, rb4, . - _start
+@@ ERR-NEXT: {{.*}}add.si{{.*}}rb4, rb4,. - _start
 @@ ERR: error: cannot use a symbol difference ('A - B') as an instruction immediate
-@@ ERR-NEXT: {{.*}}set.zw{{.*}}rb6, wp0, . - other
+@@ ERR-NEXT: {{.*}}set.zw{{.*}}rb6, wp0,. - other
 @@
 @@ CLANG: error: cannot use a symbol difference ('A - B') as an instruction immediate
 @@ CLANG: compute the IP at run time (aip.si / rb2rb)

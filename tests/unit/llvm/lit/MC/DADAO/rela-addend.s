@@ -2,8 +2,8 @@
 @@ RUN: %llvm_readobj -r --expand-relocs %t.o | %FileCheck %s
 
 @@ r_addend carries the source-level addend A explicitly (SHT_RELA).
-@@   ABS48: value = S + A        (contract-elf.md §3.1, ADR-0019 §D3)
-@@   REL*:  field = (S + A - P) >> 2  (no -4, contract-elf.md §3.1)
+@@   ABS48: value = S + A        (contract-elf.md,§)
+@@   REL*:  field = (S + A - P) >> 2  (no -4, contract-elf.md)
 @@ A = 0x15/0x16 for the two ABS48 slices, 0x4/0x8/0xC for the REL* records.
 
 @@ CHECK: Type: R_DADAO_ABS48 (6)

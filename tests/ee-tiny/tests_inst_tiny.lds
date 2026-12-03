@@ -16,17 +16,17 @@
  *                                   （TEST_DATA = +0x5800；恒 0x2000 B）
  *
  * 结果缓冲与 SYS_EXIT 参数块**不在镜像窗口内**（`m19-testcases-002`，spec/Kaiwu
- * §6.2.1 的固定主 SRAM 布局）：结果缓冲 = `SIGNATURE`（`MAIN_SRAM_BASE + 0x1000`，
+ *的固定主 SRAM 布局）：结果缓冲 = `SIGNATURE`（`MAIN_SRAM_BASE + 0x1000`，
  * 0x800）、SYS_EXIT 参数块 = `EXIT_BLOCK`（`+0x0030`，16 B），二者都在运行期写、
  * 不进镜像。旧布局的 `ENTRY+0x7000`/`ENTRY+0x7800` 已删除。
  *
- * `ENTRY` = `0xffff_ff00_2000`（`MAIN_SRAM_BASE + 0x2000`；spec/Kaiwu §6.2，
+ * `ENTRY` = `0xffff_ff00_2000`（`MAIN_SRAM_BASE + 0x2000`；spec/Kaiwu，
  * `kernel_reserved = 0`）。本脚本的地址**写成字面量**：生成侧
  * `tools/testcases/lib/inst_expected.py::_lds_section_base` 按
  * `. = 0x… [+ 0x…];` 形式取段址，符号形式会让数据派生 fail-closed。
  *
  * 单 PT_LOAD、RWX：chipyard `+loadmem=`、QEMU `-kernel <ELF>`、gem5 FS
- * `--kernel <ELF>` 三方装载同一份镜像（`spec/Kaiwu §6`）。
+ * `--kernel <ELF>` 三方装载同一份镜像（`spec/Kaiwu`）。
  */
 
 ENTRY(_start)
@@ -67,7 +67,7 @@ SECTIONS
   } : image
 
   ASSERT(SIZEOF(.testdata) == 0x2000, "inst-tiny: 数据块必须恰为 0x2000 B")
-  /* 镜像窗口（spec/Kaiwu §6.2.1：entry 起 0x2_0000）上界；`.` = 镜像末地址 */
+  /* 镜像窗口（spec/Kaiwu：entry 起 0x2_0000）上界；`.` = 镜像末地址 */
   ASSERT(. <= 0xffffff002000 + 0x20000, "inst-tiny: 镜像越过 image_window")
 
   /DISCARD/ : {

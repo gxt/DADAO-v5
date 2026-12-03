@@ -6,8 +6,8 @@
 > 驱动同步迁到 `tests/unit/gem5/check_tiny_hmon.py`；判据未改。
 `TESTCASES`-style execution case for the Tiny machine's cfx set
 (`m13-gem5-001`): `cfx_power` (cfx63, boot handover) and `cfx3 hmon` (the hypv
-monitor).  Source: `spec/Kaiwu §1.1/§2/§3/§4.4/§5`, `spec/DADAO-12 §5`,
-`spec/DADAO-13 §1`.
+monitor).  Source: `spec/Kaiwu`, `spec/DADAO-12`,
+`spec/DADAO-13`.
 
 ## Files
 
@@ -36,7 +36,7 @@ old gem5-only dispatch handler (`tiny_hmon_handler.{S,lds}`, 18 instructions /
    `excp_prev_run_mode`, counters, scratch (cg7 rc62/rc63, N = 2), the
    `cg15 rc2` mask and both cg6 space descriptors (records 1–16, plus 41 for
    the cg3 `rc15` low-bit masking).  After the first monitor entry, checks
-   63/64 assert the ADR-0065 D1 entry mask (handler-saved +0x30 == all ones)
+   63/64 assert the entry mask (handler-saved +0x30 == all ones)
    and that `escape` restored the pre-entry cg5 rc2 mask (0x0F0F).
 3. Five synchronous fault classes × 3 cases each (records 17–31): `CFXMEM`,
    `ILLI`, `UNDI`, `MALIGN`, `IALIGN`.  The handler only saves the cause
@@ -47,7 +47,7 @@ old gem5-only dispatch handler (`tiny_hmon_handler.{S,lds}`, 18 instructions /
 4. `CFXTRAP` (general trap), `CFXPERM` (cfxtrap mask denial) and `CFXREG`
    (unimplemented cfx5 register) enter the current run-mode monitor hmon.
    `CFXESC` (escape frame error) is the exception (`m18-gem5-003`):
-   `DADAO-12 §5.1/§5.2(一)` delivers it to the **current cfx** — cfx63 in
+   `DADAO-12/(一)` delivers it to the **current cfx** — cfx63 in
    this body — so the case installs cfx63's hypv vector (`cg3 rc15`) at
    `esc_land`, records cfx63's own `cg4` frame there (cause_id / cause_ip /
    cause_info / prev_cfx_code), and asserts the monitor was **not** written:
@@ -56,9 +56,9 @@ old gem5-only dispatch handler (`tiny_hmon_handler.{S,lds}`, 18 instructions /
    (stays `15` = 5 classes × 3 cases).
 5. Semihosting is cfxha-agnostic: the case calls `SYS_WRITE0` through
    `trap cfx_power, 0x3FF00` and the rest through `trap cfx_hmon, 0x3FF00`.
-6. The run mode stays `hypv` on Tiny (`Kaiwu §2`): the body writes
+6. The run mode stays `hypv` on Tiny (`Kaiwu`): the body writes
    `switch_run_mode = user(0)`, takes a `CFXMEM`, and after the fault reads a
-   cg3 (hypv-only, `DADAO-13 §1`) register successfully while
+   cg3 (hypv-only, `DADAO-13`) register successfully while
    `excp_prev_run_mode` records `3` (records 36, 42, 38–40).  The old
    in-handler cg3 probe (check 37) belonged to the dispatch fixture and is
    gone with it.

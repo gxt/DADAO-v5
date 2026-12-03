@@ -1,4 +1,4 @@
-/* mcmodel_e2e.c -- code-model end-to-end test (LLVM-131t; ADR-0036 D1/D5/D6).
+/* mcmodel_e2e.c -- code-model end-to-end test (LLVM-131t).
  *
  * Built twice by tests/unit/llvm/e2e/lit/mcmodel.test: once with `-mcmodel=default` and
  * once with `-mcmodel=large`.  The input is volatile, so the computation

@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-113t (ISS-283): the four 128-bit integer <-> binary128 conversions are
+; LLVM-113t: the four 128-bit integer <-> binary128 conversions are
 ; out-of-line compiler-rt TF libcalls.  LLVM-106t registered the i32/i64 forms
 ; only; picolibc's strtold.c reaches `uitofp i128 -> fp128` and aborts with
 ; "unsupported library call operation".  The entry points checked here are the
@@ -11,7 +11,7 @@
 ;   RTLIB::FPTOSINT_F128_I128 -> __fixtfti
 ;   RTLIB::FPTOUINT_F128_I128 -> __fixunstfti
 ;
-; The i128 value travels as two 64-bit halves (ADR-0030/ADR-0031); each
+; The i128 value travels as two 64-bit halves ; each
 ; conversion is therefore one call taking/returning the pair.
 
 define fp128 @i128_to_f128(i128 %i) {

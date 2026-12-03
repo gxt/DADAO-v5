@@ -2,7 +2,7 @@
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=OBJ
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=asm %s | %FileCheck %s --check-prefix=ASM
 
-@@ `set.rd rd, rs` register move (ADR-0013 D11; spec/SimRISC-03 §set.rd).
+@@ `set.rd rd, rs` register move (spec/SimRISC-03 §set.rd).
 @@ Expands to a single block move selected from the source register bank:
 @@   rs in rb -> rb2rd ; rs in rf -> rf2rd ; rs in ra -> ra2rd ; rs in rd -> rd2rd
 @@

@@ -40,7 +40,7 @@ for _sub in (("tools", "testcases", "arch"), ("tools", "testcases", "lib"),
 
 CARRIER = _HERE.with_name("power_vast.py")
 
-# `cfx_power cg8 rc1`（`DADAO-12 §4.12`，WO）的 bit0/1/2 写侧探针
+# `cfx_power cg8 rc1`（`DADAO-12`，WO）的 bit0/1/2 写侧探针
 # （`m16-chipyard-031`）：(名字, 写入值, RTL `io.power.action` 编码)。
 # 动作编码是本实现**文档化的内部约定**（`GewuFile` 的 `power` 端口注释：
 # 0 = POWEROFF、1 = HARD_RESET、2 = SOFT_RESET，bit0 优先，与 QEMU/gem5 同序），
@@ -54,7 +54,7 @@ POWER_ACTIONS = (
 
 
 def _rtl_vast_layout() -> list:
-    """RTL（`WumingVastConfig`）的测试体固定地址覆盖（`ISS-m20-157`）。
+    """RTL（`WumingVastConfig`）的测试体固定地址覆盖。
 
     `inst_test.inc` 从共享的 `machine-tiny.inc` 取 `TEST_BUF`/`TEST_EXITB`
     （`RAM_BASE = 0xffffff_0000_0000`，Tiny 的 RAM 别名）；但 RTL 把测试体交付
@@ -172,7 +172,7 @@ def render_diagnose() -> str:
 
 
 # ---------------------------------------------------------------------------
-# 写侧探针（`m16-chipyard-031`）：`cfx_power cg8 rc1`（WO，`DADAO-12 §4.12`）
+# 写侧探针（`m16-chipyard-031`）：`cfx_power cg8 rc1`（WO，`DADAO-12`）
 #
 # 与 QEMU/gem5 的同一场景（`power_vast.py` 的 `wr_ok` 槽 = 写 0 被接受；
 # `poweroff.S` 式的「写位 ⇒ 结束仿真」）：bit0/1/2 在测试机上的约定是

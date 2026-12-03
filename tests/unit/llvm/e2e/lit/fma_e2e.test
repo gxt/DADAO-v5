@@ -1,7 +1,7 @@
 # LLVM-123t: single-rounding fused multiply-add end-to-end.
 #
 # `llvm.fma` / C `fma`/`fmaf` must lower to ONE `fofma`/`ftfma`
-# (contract-fp.md §fma = SimRISC-07 §2.5: rfHA <- rfHB * rfHC + rfHD, single
+# (contract-fp.md §fma = SimRISC-07: rfHA <- rfHB * rfHC + rfHD, single
 # rounding) -- never to the two-step `fomul` + `foadd`.  The guest program
 # tests inputs whose exact a*b+c is representable, so the fused and two-step
 # results provably differ:

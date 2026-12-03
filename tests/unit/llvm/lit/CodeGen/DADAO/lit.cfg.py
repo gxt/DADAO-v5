@@ -6,7 +6,7 @@
 # kinds are LLVM IR (`.ll`) and post-RA MIR (`.mir`).  Mirrors
 # tests/unit/llvm/lit/MC/DADAO/lit.cfg.py.
 #
-# It is wired into `make check-lit` by INTEG-016t (this also resolves ISS-152).
+# It is wired into `make check-lit` by INTEG-016t (this also resolves).
 
 import os
 import sys
@@ -26,7 +26,7 @@ config.suffixes = [".ll", ".mir"]
 config.test_format = lit.formats.ShTest(False)
 
 # Resolve the repo root (the dir holding the install-dirs manifest) and the
-# single-source-of-truth path module (ADR-0016 D7), used both to locate the
+# single-source-of-truth path module, used both to locate the
 # tools and to place lit's scratch output.
 here = os.path.dirname(os.path.abspath(__file__))
 root = here
@@ -37,7 +37,7 @@ while (root != os.path.dirname(root)
 sys.path.insert(0, os.path.join(root, 'tools', 'infra'))
 import paths as dadao_paths
 
-# Toolchain selection (ADR-0016 D9 / ISS-300).  The install root is the single
+# Toolchain selection.  The install root is the single
 # source of truth for the DADAO toolchain: `make install-host` refreshes it and
 # the gates are meant to read it.  Precedence:
 #
@@ -52,7 +52,7 @@ import paths as dadao_paths
 # A bare `LLVM_TOOLS_DIR` is rejected loudly.  Silently preferring it is what
 # lets a stale or foreign toolchain look green while `make install-host` was
 # never run (LLVM-125t used the overlay for exactly that reason and had to
-# remember it; ISS-300 records the class of mistake).
+# remember it;records the class of mistake).
 site_tools_dir = getattr(config, 'llvm_tools_dir', None)
 env_tools_dir = os.environ.get('LLVM_TOOLS_DIR', '')
 allow_override = os.environ.get('DADAO_LIT_ALLOW_TOOLS_OVERRIDE', '') == '1'
@@ -61,7 +61,7 @@ install_root = str(dadao_paths.host_toolchain_bin())
 if env_tools_dir and not allow_override:
     sys.exit(
         'lit.cfg.py: LLVM_TOOLS_DIR is not a silent override any more '
-        '(ADR-0016 D9 / ISS-300).\n'
+        '.\n'
         '  LLVM_TOOLS_DIR=' + env_tools_dir + '\n'
         "  Run 'make install-host' and drop the override, or set "
         'DADAO_LIT_ALLOW_TOOLS_OVERRIDE=1 to deliberately test a different '
@@ -132,7 +132,7 @@ config.substitutions.append(("%FileCheck", file_check))
 config.substitutions.append(("%not", not_tool))
 
 # test_exec_root: lit's scratch output goes under the SDK test-artifacts root
-# (.dadao/tests/lit-output/<name>, ADR-0016 D6), resolved through
-# tools/infra/paths.py (D7), so tests never pollute the source tree.
+# (.dadao/tests/lit-output/<name>), resolved through
+# tools/infra/paths.py, so tests never pollute the source tree.
 config.test_exec_root = str(dadao_paths.test_artifacts_dir() / "lit-output" / config.name)
 os.makedirs(config.test_exec_root, exist_ok=True)

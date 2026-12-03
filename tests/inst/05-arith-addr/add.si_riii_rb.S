@@ -1,5 +1,5 @@
 @@ add.si_riii_rb.S — add.si rbHA, imms18（riii/rb, opc 0x5B）
-@@ 大类：05-arith-addr（64 位地址运算，`spec/SimRISC-05 §2`）；册目录 `tests/inst/05-arith-addr/`
+@@ 大类：05-arith-addr（64 位地址运算，`spec/SimRISC-05`）；册目录 `tests/inst/05-arith-addr/`
 @@ id：add.si_riii_rb　形式：riii（rb）　opc：0x5B　mask：0xFF000000　value：0x5B000000　目的银行：RB
 @@ 语义：rbHA ← rbHA + SX(imms18)（二进制补码 64 位加法，目的兼源；全 64 位参与、结果完整保留）
 @@   加法本身**不做地址截断**；仅当以结果访存时取 rbHA[47:0] 为有效地址，
@@ -10,7 +10,7 @@
 @@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rb` 拼初值；本册复用 04 的数据块）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 3 / boundary 5 / overlap 2（链例 12 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：初值用 `set.rb` 拼常量（被测指令不参与造初值）、期望内联；
 @@   目的在 RB ⇒ 实测经同组 `st.o` 落到 SCRATCH（rb29 指）再 `__CHECK_MEM`

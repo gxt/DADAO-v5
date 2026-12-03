@@ -7,9 +7,9 @@ like `../m4/` and `../m5/` — so the M3 driver
 `tests/unit/llvm/codegen/expected.yaml`) never picks them up.
 
 Task: `TESTCASES-036t`（M6 新能力向量：L1 编码 + L3 执行）.
-Specs: `docs/Process-05-里程碑TDD规范.md §2`（L1/L2/L3）、`§3`（一能力一向量）、
-`§4`（期望值独立派生）、`§5`（反例门控）.
-Contracts: `.tao/contracts/contract-abi.md §6`（调用约定）、`contract-elf.md §2–§4`
+Specs: `docs/Process-05-里程碑TDD规范.md`（L1/L2/L3）、（一能力一向量）、
+``（期望值独立派生）、``（反例门控）.
+Contracts: `.tao/contracts/contract-abi.md`（调用约定）、`contract-elf.md–`
 （reloc）、`contract-fp.md`（FP/RF）.
 
 ## Two manifests (raw-bin vs ELF)
@@ -39,17 +39,17 @@ Contracts: `.tao/contracts/contract-abi.md §6`（调用约定）、`contract-el
 
 `tools/testcases/validate_m6_vectors.py` re-derives every expected value on the
 host from the LLVM IR semantics (64-bit two's-complement integer arithmetic,
-IEEE-754 double arithmetic, big-endian memory per `contract-abi.md §1.7`).  It
+IEEE-754 double arithmetic, big-endian memory per `contract-abi.md`).  It
 **never** invokes `llc` / `ld.lld` / QEMU.  It also validates the L1 MC vectors
 in `tests/unit/llvm/lit/MC/DADAO/m6-callconv.s` / `m6-ldst-symbol.s` by re-deriving
 the instruction encodings from `contracts/opcodes.yaml` and the relocation types
-from `contract-elf.md §2.2`.
+from `contract-elf.md`.
 
 ## Program ↔ coverage table
 
 | Program | Manifest | Category | Exit | Exercises |
 |---------|----------|----------|------|-----------|
-| `m6_multi_return.ll` | raw-bin | call | 16 | `{i64,i64}` return in rd8/rd9 (contract-abi §6.1) |
+| `m6_multi_return.ll` | raw-bin | call | 16 | `{i64,i64}` return in rd8/rd9 (contract-abi) |
 | `m6_sret.ll` | raw-bin | call | 3 | `>64 B` aggregate return via hidden sret pointer (rb16) |
 | `m6_aggregate_arg.ll` | raw-bin | call | 51 | `≤64 B` aggregate in rd16/rd17; `>64 B` byval pointer in rb16 |
 | `m6_varargs.ll` | raw-bin | call | 42 | variadic call + `va_start` save area |

@@ -136,7 +136,7 @@
 - **命令与副作用**：有。`tlb_control` 写即执行（`components/qemu/patches/target/dadao/helper.c.patch:707`、`components/qemu/patches/target/dadao/helper.c.patch:3125`）；两级步查 `dadao_ptw_walk`（`components/qemu/patches/target/dadao/helper.c.patch:771`）；TLB 命中/填充（`components/qemu/patches/target/dadao/helper.c.patch:536`、`components/qemu/patches/target/dadao/helper.c.patch:633`）。
 - **异常与子原因**（0.8.1 口径）：有。PTW 缺失/小页缺失/权限拒绝/PTE 回写失败统一为同步 cause `PTWFAULT`（`1<<15`），细节写 `cfx_ptw cg8 rc4` 的 16 位 one-hot（`MISSIGP/MISSISP/MISSIGPF/MISSISPF/MISSDGP/MISSDSP/MISSDGPF/MISSDSPF/NUPERM/NJPERM/NSPERM/NHPERM/NRPERM/NWPERM/NXPERM/PTWACCERR`），父 `CFXPERM`/`CFXMEM` = 0，`cause_info` = 访问 VA（`PTWACCERR` = PTE 物理地址）；`CFXPERM` 只表示 cfx 来源掩码拒绝、`CFXMEM` 只表示非 PTW 核内访存（`components/qemu/patches/target/dadao/helper.c.patch` 的 `dadao_sync_cause`/`dadao_tlb_check`/`dadao_ptw_walk`、`components/qemu/patches/target/dadao/cpu.h.patch`）。
 - **现有测试载体**：QEMU bootrom 探针。`tests/arch/ptw/ptw_carrier_tlb.py:1`（14 条 `arch-ptw-001..013`/`015`，期望清单 `tests/arch/ptw/expected.yaml:1`，驱动 `tests/arch/ptw/check_tlb.py`）；`m16-testcases-010` 由 `tools/testcases/arch/min_rom_probe_tlb.py` 迁入。另有 `tools/testcases/arch/min_rom_probe_integ039t.py`、`tools/testcases/arch/min_rom_probe_integ040t.py`（RAM/页表场景，未迁）。
-- **检查点 → `contract-tlb` 条款**：`001` 填充/命中（TLB-08/10）；`002` 命中不重读 PTE（TLB-07）；`003` invalid+VA（TLB-23）；`004` range/size=0/保留 scope/scope=all（TLB-22/23/24）；`005` ASID_ANY/G（TLB-05/25/26）；`006` clean A/D 回写/保留（TLB-14/15/17）；`007` flush 回写+删除（TLB-17/15）；`008` 写 PTBR/ASID/`ptw_enable` 不隐含失效（TLB-29）；`009` `ptw_enable=0` bypass（TLB-41/43）；`010` 未映射 `PTWFAULT` + `MISSDGP`/`MISSIGP`（TLB-35）；`011` 权限子原因（TLB-32/34）；`012` 改 PTE 需显式失效（TLB-07/18）；`013` `VA[47:42]≠0` bypass（TLB-40/41）；`015` 内存窗口 ILLI `cause_info`（ADR-0004 D5.6 + `contract-see §6.1`）。**`PTWACCERR`（原 ADWBFAIL）不做用例**（用户 2026-11-25 裁定：页表必须放内存 + 不构建 ADWBFAIL 用例；`DIV-04`）。
+- **检查点 → `contract-tlb` 条款**：`001` 填充/命中（TLB-08/10）；`002` 命中不重读 PTE（TLB-07）；`003` invalid+VA（TLB-23）；`004` range/size=0/保留 scope/scope=all（TLB-22/23/24）；`005` ASID_ANY/G（TLB-05/25/26）；`006` clean A/D 回写/保留（TLB-14/15/17）；`007` flush 回写+删除（TLB-17/15）；`008` 写 PTBR/ASID/`ptw_enable` 不隐含失效（TLB-29）；`009` `ptw_enable=0` bypass（TLB-41/43）；`010` 未映射 `PTWFAULT` + `MISSDGP`/`MISSIGP`（TLB-35）；`011` 权限子原因（TLB-32/34）；`012` 改 PTE 需显式失效（TLB-07/18）；`013` `VA[47:42]≠0` bypass（TLB-40/41）；`015` 内存窗口 ILLI `cause_info`（设计决策 + 契约条款）。**`PTWACCERR`（原 ADWBFAIL）不做用例**（用户 2026-11-25 裁定：页表必须放内存 + 不构建 ADWBFAIL 用例；`DIV-04`）。
 - **现有门控**：`check-arch`（L3；`integr039t`/`integr040t` 在 `ARCH_CFX_PROBES`；`tests/arch/ptw/ptw_carrier_tlb.py` 由 `ARCH_PTW_CARRIER` 单独调起）。
 
 ### cfx4 ptw — gem5
@@ -264,7 +264,7 @@ RTL（`m16-chipyard-016/017`）均已实现 cfx5；`run_arch.py --cfx 5` 的三�
 
 ### cfx15 hart — RTL
 
-> `m18-chipyard-002/003` 已迁到 `ADR-0061` R3 出口帧 + `ADR-0064` 0.8.1-rc
+> `m18-chipyard-002/003` 已迁到 `设计决策` R3 出口帧 + `设计决策` 0.8.1-rc
 > 源接口（`cg15` 捕获、`cg15 rc3` monitor 掩码、`cg16 rc16/17/18`）。
 
 - **寄存器面**：有。`cg8 rc0/2/3` hart_id/cycle/insn（`rc1`/`rc4`/`rc5` 归 reserved ⇒ `CFXREG`）；`cg15` 捕获组 `rc0`–`rc5` HW/RO、`rc14` switch（复位 2，兼运行模式上限）、`rc15` vector、`rc6`–`rc13` ⇒ `CFXREG`；`cg16` TIMER 源接口 `rc0` ctrl（仅 ENABLE）/`rc1` cmp/`rc16` mask/`rc17` pending（RO）/`rc18` ack（W1C）；`cg9` 归 reserved。

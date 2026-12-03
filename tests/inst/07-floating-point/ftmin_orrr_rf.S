@@ -1,6 +1,6 @@
 @@ ftmin_orrr_rf — ftmin rfHB, rfHC, rfHD（orrr, opc 0x44 / ha 0x26，单精 minimumNumber）
 @@ 大类：07-floating-point（浮点运算，`spec/SimRISC-07`）；册目录 `tests/inst/07-floating-point/`
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 每个用例：清 rf0[4:0] → 设 rf0[33:32] → 执行 → 断言 rf0[4:0]（NV=1/DZ=2/OF=4/UF=8/NX=16）
 @@   → 比对结果（二者共用点号）；ft 只比低 32 位（高 32 位不作规定）
@@ -52,7 +52,7 @@
 	@@ 目的 = 源D（rf9 = min(2.5, rf9)）
 	TEST_FP3	16, ft, ftmin, rf9, rf6, 0x0000000040200000, rf9, 0x000000003FC00000, 0, 0x000000003FC00000, 0x00
 
-	@@ ---- 收窄补点（m13-testcases-044；原 C 探针覆盖、本载体缺的边界，依据 `spec/SimRISC-07 §2.4`）----
+	@@ ---- 收窄补点（m13-testcases-044；原 C 探针覆盖、本载体缺的边界，依据 `spec/SimRISC-07`）----
 	@@ 单 NaN 的第 4 条对「带符号位的 qNaN」同样成立：min(−qNaN, 1.0) = 1.0，qNaN 不置标志
 	TEST_FP3	17, ft, ftmin, rf5, rf6, 0x00000000FFC00000, rf7, 0x000000003F800000, 0, 0x000000003F800000, 0x00
 	@@ 第 1 条按数值序含次正规：min(minsub, maxsub) = minsub（ft；高 32 位不比较）

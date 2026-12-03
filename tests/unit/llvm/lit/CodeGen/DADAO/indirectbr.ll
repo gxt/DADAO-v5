@@ -1,12 +1,12 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-102t (ISS-267 ②): indirect branch (`indirectbr`, C `goto *p`).
+; LLVM-102t (②): indirect branch (`indirectbr`, C `goto *p`).
 ; SelectionDAGBuilder turns `indirectbr` into ISD::BRIND; the backend had no
 ; action, no pattern and no selector case, so any computed goto died with
 ; "Cannot select: ... brind" (llvm-test-suite SingleSource/Benchmarks/Misc/
 ; evalloop).  DADAO has no absolute jump other than the rrii form
-;   Addr = rbha + rdhb + (imms12 << 2)          (contract-isa.md §8.3)
+;   Addr = rbha + rdhb + (imms12 << 2)          (contract-isa.md)
 ; whose base must be an RB register (rb0 is the IP and cannot be the base), so
 ; LowerBRIND copies the target -- a C data value, i.e. RD bank -- into a GPRB
 ; virtual register (CopyToReg -> rd2rb) and the selector emits

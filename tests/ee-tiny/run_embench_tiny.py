@@ -51,7 +51,7 @@ Judgement (fail-closed):
 Status vocabulary (user ruling 2026-11-15: "blocked 容易让人误解"):
 
   PASS / FAIL / TIMEOUT / BLOCKED / GUARD / ERROR.  ``blocked`` means a
-  **build/environment gap** only (ISS-193 long-double, a missing CFX6 carrier,
+  **build/environment gap** only (long-double, a missing CFX6 carrier,
   an unimplemented harness service); a **budget** outcome is ``timeout(<预算>)``
   and its machine value in ``--json-out`` is ``TIMEOUT``.  The budget label is
   derived live from ``--timeout`` (``43200 -> 12h``, ``3600 -> 1h``,
@@ -91,7 +91,7 @@ REPO_ROOT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 )
 
-# Install root (ADR-0016 D7/D9): resolve tools from the single source of truth
+# Install root: resolve tools from the single source of truth
 # (tools/infra/paths.py) instead of hardcoding .dadao/.
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
 import paths as _dadao_paths  # noqa: E402
@@ -118,8 +118,8 @@ DEFAULT_LDS = "tests/ee-tiny/tests_freestanding_tiny.lds"
 DEFAULT_BOOTROM = str(_dadao_paths.test_artifacts_dir()
                       / "bootrom" / "tiny" / "bootrom_tiny.bin")
 DEFAULT_BOARDSUPPORT = "examples/dadao/boardsupport.c"
-# Work dir under the SDK test-artifacts root (ADR-0016 D6 / Process-05 §6),
-# resolved through paths.py (D7); never hardcoded.
+# Work dir under the SDK test-artifacts root (Process-05),
+# resolved through paths.py ; never hardcoded.
 DEFAULT_WORK_DIR = str(_dadao_paths.test_artifacts_dir() / "m6-embench")
 DEFAULT_OPTS = "O0,O2"
 DEFAULT_TIMEOUT = 60
@@ -128,7 +128,7 @@ DEFAULT_ENGINE = "qemu"
 # `+loadmem=`; the runner only swaps the run step.
 MARKERS = ("[board:init]", "[board:start]", "[board:stop]")
 
-# Machine fault exit codes (spec/Kaiwu §7.1): monitor 0xC0-0xFF
+# Machine fault exit codes (spec/Kaiwu): monitor 0xC0-0xFF
 # (bit5:4 = run mode, bit3:0 = cause index) and other cfx 0x80-0xBF
 # (bit5:0 = cfxHA).
 _MONITOR_FAULT_NAMES = {
@@ -411,7 +411,7 @@ def case_status(res):
 
     ``TIMEOUT`` = the ``--timeout`` budget ran out and the guest gave no
     verdict (user ruling 2026-11-15); ``BLOCKED`` = a build/environment gap
-    only (ISS-193 long-double, a missing carrier, an unimplemented harness
+    only (long-double, a missing carrier, an unimplemented harness
     service).  A budget outcome is never ``BLOCKED``.
     """
     if res.passed:
@@ -501,7 +501,7 @@ def iso_utc():
 class JsonlSink:
     """Append-on-completion JSONL (``--jsonl-out``), flushed per case.
 
-    A long batch must be observable while it runs (``docs/Process-08 §1.9``);
+    A long batch must be observable while it runs (``docs/Process-08``);
     the final ``--json-out`` stays the authoritative record.  A write failure
     raises ``OSError`` -- it is never swallowed into a silent partial file.
     """
@@ -686,7 +686,7 @@ def main():
             sys.stderr.write(f"ERROR: {key} not found: {tools[key]}\n")
             sys.exit(2)
 
-    # ISS-373: refuse on an active writer, then hash what we read at both ends.
+    #refuse on an active writer, then hash what we read at both ends.
     guard = writer_guard.start_guard(
         args, [tools["clang"], tools["llc"], tools["llvm_mc"], tools["ldlld"],
                tools["qemu"], tools["bootrom"]], label="run_embench_e2e")
@@ -768,7 +768,7 @@ def main():
                              f"{exc}\n")
             return 2
 
-    # Structural closure (§2.21): executed set == discovered set (no silent skip).
+    # Structural closure: executed set == discovered set (no silent skip).
     executed = sorted({r.bench for r in results})
     if executed != sorted(benchmarks):
         sys.stdout.write(

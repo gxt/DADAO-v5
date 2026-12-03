@@ -1,5 +1,5 @@
 @@ xnor.o_orrr_rd.S — xnor.o rdHB, rdHC, rdHD（orrr, opc 0x40／ha 0x0B）
-@@ 大类：04-arith-logic-octa（64 位数据运算，`spec/SimRISC-04 §2.1`）；册目录 `tests/inst/04-arith-logic-octa/`
+@@ 大类：04-arith-logic-octa（64 位数据运算，`spec/SimRISC-04`）；册目录 `tests/inst/04-arith-logic-octa/`
 @@ id：xnor.o_orrr_rd　形式：orrr　opc：0x40／ha 0x0B　mask：0xFFFC0000　value：0x402C0000　目的银行：RD
 @@ 语义：rdHB ← ~(rdHC ^ rdHD)，全 64 位（相同为 1、相异为 0）；源 rd0 读出 0 ⇒ 对另一源取反
 @@ 合法性：目的 rdhb 为 rd0 ⇒ ILLI（`dst_rd0`）；源可为 rd0（读出 0）
@@ -7,7 +7,7 @@
 @@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rd` 拼初值；本册无需内存期望表）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 5 / boundary 4 / overlap 3（链例 14 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 
@@ -35,7 +35,7 @@
 	@@ 互补位模式同或 ⇒ 0
 	TEST_AR_ORRR         3, xnor.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xAAAAAAAAAAAAAAAA, rd7, 0x5555555555555555, 0x0000000000000000
 
-	@@ rd0 作源 C ⇒ 对源 D 按位取反（规范 §2.1 明确的无 not 指令用法）
+	@@ rd0 作源 C ⇒ 对源 D 按位取反（规范 明确的无 not 指令用法）
 	TEST_AR_ORRR         4, xnor.o, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0xAAAAAAAAAAAAAAAA, 0x5555555555555555
 
 	@@ 两个源都是 rd0（读出 0）⇒ 全 1

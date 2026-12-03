@@ -7,9 +7,9 @@
 @@ RUN: echo '.dd.t32 (1<<24)|7'    | %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null
 @@ RUN: echo '.dd.o64 ext'          | %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null
 
-@@ Data-directive unique set (spec/Toolchain-01 §7.1; ISS-189).
+@@ Data-directive unique set (spec/Toolchain-01).
 @@
-@@ §7.1 fixes the ONLY data directives of the DADAO assembly language to the
+@@fixes the ONLY data directives of the DADAO assembly language to the
 @@ Knuth/MMIX data-length names `.dd.b08` / `.dd.w16` / `.dd.t32` / `.dd.o64`;
 @@ "GAS 数据指示符一律禁用 … 亦 MUST NOT 被受理".  The set of *rejected* names
 @@ below is NOT hand-picked: it is every directive that LLVM's generic MC parser
@@ -22,7 +22,7 @@
 @@ The generic directive table is matched case-insensitively
 @@ (`DirectiveKindMap.find(IDVal.lower())`), so the rejection lower-cases too:
 @@ `.BYTE` / `.QUAD` / `.Octa` are NOT DADAO spellings (directives are
-@@ case-sensitive, §2.1) and MUST be rejected as well.
+@@ case-sensitive) and MUST be rejected as well.
 @@
 @@ 1-byte family
 @@ RUN: echo '.byte 1'     | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=REJ -DNAME=.byte
@@ -58,15 +58,15 @@
 @@ RUN: echo '.sleb128 1'  | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=REJ -DNAME=.sleb128
 @@ RUN: echo '.uleb128 1'  | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=REJ -DNAME=.uleb128
 @@ GAS `.octa` is a 16-byte octa while the DADAO octa is 8 bytes -> its semantics
-@@ MUST NOT be used (§7.1); it has its own diagnostic pointing at `.dd.o64`.
+@@ MUST NOT be used ; it has its own diagnostic pointing at `.dd.o64`.
 @@ RUN: echo '.octa 1'     | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=OCTA -DNAME=.octa
-@@ §7.1 also names `.word`; LLVM has no such built-in directive, so it is an
+@@also names `.word`; LLVM has no such built-in directive, so it is an
 @@ unknown directive (rc != 0), which is the same rejection outcome.
 @@ RUN: echo '.word 1'     | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=WORD
 @@ `.dc.x` / `.dcb.x` are rejected by the generic parser itself (unchanged).
 @@ RUN: echo '.dc.x 1'     | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=NOTSUP -DNAME=.dc.x
 @@ RUN: echo '.dcb.x 2, 1' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=NOTSUP -DNAME=.dcb.x
-@@ Case: the four accepted `.dd.*` spellings are lower-case only (§2.1), and the
+@@ Case: the four accepted `.dd.*` spellings are lower-case only, and the
 @@ generic table is matched case-insensitively -> upper/mixed case MUST NOT be
 @@ accepted by either path.
 @@ RUN: echo '.BYTE 1'     | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=REJ -DNAME=.BYTE
@@ -78,7 +78,7 @@
 @@ RUN: echo '.Dd.o64 1'   | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=UNKNOWN
 @@
 @@ Boundary of the closure: directives that only RESERVE space or emit a STRING
-@@ are not part of the §7.1 MMIX "data length" family and are used by generated
+@@ are not part of the MMIX "data length" family and are used by generated
 @@ code (llc emits `.asciz` / `.zero`), so they MUST stay accepted.
 @@ RUN: echo '.ascii "A"'      | %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null
 @@ RUN: echo '.asciz "A"'      | %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null

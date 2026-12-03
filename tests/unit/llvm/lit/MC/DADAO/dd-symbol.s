@@ -5,7 +5,7 @@
 
 @@ A relocatable 8-byte data item (.dd.o64 <sym>) is an absolute address, so it
 @@ carries R_DADAO_ABS48 (an absolute relocation, not instruction-specific;
-@@ ADR-0019 §D2).  The addend carries the source-level +A (SHT_RELA).
+@@§).  The addend carries the source-level +A (SHT_RELA).
 @@
 @@ SEC: Name: .rela.text
 @@ SEC: Type: SHT_RELA (0x4)

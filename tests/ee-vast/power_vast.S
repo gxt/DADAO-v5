@@ -1,5 +1,4 @@
 @@ power.S — DADAO-v5 step5 BootROM power stage + shared boot helpers
-@@ (INTEG-046t; ADR-0043 D1/D2/D3/D8/D14).
 @@
 @@ TESTCASES-091t: this is the Kaiwu-Vast power stage.  The 64 KiB BootROM
 @@ starts at RESET_PC (0xffff_ffff_0000 = BOOTROM_BASE); the power flat segment
@@ -24,8 +23,8 @@
 @@                       rd4 = flags
 @@                       -> rd8 = 0 / 0xB3 / 0xB4 / 0xB5, rd5 = e_entry
 @@
-@@ The image index table format is the task's interface spec (§1): big-endian
-@@ 16-byte header + 32-byte entries.  ELF checks are §2.  Failure codes are §5.
+@@ The image index table format is the task's interface spec: big-endian
+@@ 16-byte header + 32-byte entries.  ELF checks are Failure codes are
 
 	.include "tests/shared/asm/machine-vast.inc"
 
@@ -66,7 +65,7 @@ _start:
 
 	.if POWER_RTL_BODY
 	@@ RTL payload: load the smon ELF too (type 2 -> smon SRAM), then set the
-	@@ hmon handler's return slot to just past the handoff trap (spec/Kaiwu §6).
+	@@ hmon handler's return slot to just past the handoff trap (spec/Kaiwu).
 	set.rd	rd1, 0x0000000000000002	@@ smon entry
 	set.rb	rb9, RESET_PC + 0x2000	@@ rom_validate_table
 	call	[rb9, rd0, 0]
@@ -88,7 +87,7 @@ _start:
 	st.o	rd4, [rb7, 0x18]
 	.endif
 
-	@@ power -> hmon handoff (ADR-0043 D8).  The immediate is <boot_magic>;
+	@@ power -> hmon handoff.  The immediate is <boot_magic>;
 	@@ the builder keeps it equal to the image table's boot_magic field and
 	@@ patches this instruction when --boot-magic overrides it.
 	.globl	boot_magic_trap
@@ -103,7 +102,7 @@ boot_magic_trap:
 	.endif
 
 power_park:
-	@@ D14: power never resumes.
+	@@power never resumes.
 power_spin:
 	jump	[rb0, power_spin]
 
@@ -199,7 +198,7 @@ vt_b6:
 @@ elf_loader — validate and load one ELF image from the BootROM
 @@ (fixed ROM offset 0x2400; shared by power and hmon).
 @@
-@@ Inputs : rd2 file offset (relative to the 256 KiB ROM base)
+@@ Inputs: rd2 file offset (relative to the 256 KiB ROM base)
 @@          rd3 file size, rb2 target SRAM base, rd4 flags
 @@ Outputs: rd8 0 or 0xB3..0xB5, rd5 e_entry
 @@

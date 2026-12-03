@@ -1,10 +1,10 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-076t (M6, ISS-185): 64x64 signed multiply high half / full product.
+; LLVM-076t (M6): 64x64 signed multiply high half / full product.
 ;
 ; DADAO's `mul.so rdha, rdhb, rdhc, rdhd` produces the full 128-bit signed
-; product (contract-isa.md §6.1.4: rdha:rdhb = rdhc x rdhd, rdha = high 64,
+; product (contract-isa.md: rdha:rdhb = rdhc x rdhd, rdha = high 64,
 ; rdhb = low 64), so ISD::MULHS (one result: the high half) is
 ; `mul.so dst, rd0, a, b` -- the low half goes to the hardwired-zero rd0 -- and
 ; ISD::SMUL_LOHI (two results: low, high) is a plain `mul.so {high, low}, a, b`.
@@ -14,7 +14,7 @@
 ; which is rdhb) and from the ISD::SMUL_LOHI result order (low, high), not from
 ; the emitted text.  The *semantics* (which half really is the high half) are
 ; checked by the non-commutative oracle in .work/evidence/LLVM-076t/run.sh --
-; an even/odd or XOR merge would be insensitive to a half swap (lessons §2.26).
+; an even/odd or XOR merge would be insensitive to a half swap (lessons).
 
 ; --- MULHS with a register operand (the i128 -> i64 arithmetic-shift path) ----
 ; `((__int128)a * b) >> 64` selects the signed high half only.
@@ -41,7 +41,7 @@ define i64 @sdiv3(i64 %x) {
   ret i64 %d
 }
 
-; --- the ISS-185 minimal reproduction: (a*b)/3 (signed) ----------------------
+; --- the minimal reproduction: (a*b)/3 (signed) ----------------------
 ; The i64 product (low half, high discarded to rd0) feeds the magic-constant
 ; divide, which needs the signed high half again.  The low 64 bits of a signed
 ; product equal those of the unsigned one, so the 64-bit `mul` is `mul.uo`.
@@ -59,7 +59,7 @@ define i64 @muldiv3(i64 %a, i64 %b) {
 ; single `mul.so` with two real destinations (neither is rd0).  ISD::SMUL_LOHI's
 ; result order is (low, high) while mul.so's defs are (high, low), so the
 ; operand order is swapped by the pseudo expansion.
-; NOTE the merge is `hi - lo` (non-commutative, lessons §2.26): a `lo ^ hi`
+; NOTE the merge is `hi - lo` (non-commutative, lessons): a `lo ^ hi`
 ; would be insensitive to a high/low swap and could not detect the bug.
 ; CHECK-LABEL: smul128_delta:
 ; CHECK: mul.so {rd{{[1-9][0-9]*}}, rd{{[1-9][0-9]*}}}, rd{{[0-9]+}}, rd{{[0-9]+}}

@@ -3,9 +3,9 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=asm %s | %FileCheck %s --check-prefix=ASM
 
 @@ M4 L1 向量：伪指令展开（`set.rd`/`set.rb`/`set.rf`/`set.ft`/`set.fo`）（TESTCASES-029t）。
-@@ 权威源 = ``spec/Toolchain-01-汇编语言.md §6``（`ADR-0013 D11`）。
+@@ 权威源 = ``spec/Toolchain-01-汇编语言.md``。
 @@ 期望值（展开 + 各真实指令编码）由 `tools/testcases/validate_mc_vectors.py`
-@@ 从 `contracts/opcodes.yaml`（编码身份）与 `spec §6.1`（展开规则）独立派生。
+@@ 从 `contracts/opcodes.yaml`（编码身份）与 `spec`（展开规则）独立派生。
 @@ 下方 `CHECK`/`ASM` 检查行为 RUN 行所需的 FileCheck 模式，与之对应的期望为
 @@ 同行 `@exp` 的独立派生展开序列（INTEG-016t 接入门控）。
 @@
@@ -100,7 +100,7 @@ set.rf rf1, rf2                  @@ @exp rf2rf {rf1}, {rf2}
 
 @@ --- set.fo rf, imm64：`rd2rf rd0` 清零 + 只改非零 wyde（最小指令数）---
 @@ k = 非零 16 位 wyde 数（0–4）：k ≤ 3 ⇒ `rd2rf` + k 条 `set.w`（1 + k 条）；
-@@ k == 4 ⇒ 退回 4 条 `set.w`（rd0 方案要 5 条，属反向优化）。Toolchain-01 §6.1。
+@@ k == 4 ⇒ 退回 4 条 `set.w`（rd0 方案要 5 条，属反向优化）。Toolchain-01。
 @@ 本段的 `CHECK`/`CHECK-NEXT` 从 k=0 一直串到高半非零例的末条（objdump 输出无空行），
 @@ 因此每例的**条数**被钉死：k=4 若多出一条 `rd2rf`，下一句 `CHECK-NEXT` 即失败。
 set.fo rf1, 0                    @@ @exp rd2rf {rf1}, {rd0}

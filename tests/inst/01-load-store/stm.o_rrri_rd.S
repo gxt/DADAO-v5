@@ -1,11 +1,11 @@
 @@ stm.o_rrri_rd.S — stm.o {rdHA:rdHA+immu6-1}, [rbHB, rdHC]（rrri, opc 0x39）
-@@ 大类：01-load-store（取数存数，`spec/SimRISC-01 §1`）
+@@ 大类：01-load-store（取数存数，`spec/SimRISC-01`）
 @@ id：stm.o_rrri_rd　形式：rrri　opc：0x39　mask：0xFF000000
 @@ 语义：mem64[EA + 8i] ← 源 i；EA = rb[47:0] + rd[63:0]（immu6 = 元素个数 1..63；元素宽度整除 8 且起址按宽度对齐 ⇒ 元素不跨 8 字节数据单元）
 @@ 合法性：rd0 作源合法（读出 0）；允许索引 rdHC 落在源范围内（`stm` 只读，行为确定，不触发 ILLI）；immu6=0 ⇒ ILLI；rdHA+immu6>64 ⇒ ILLI（不环绕、不截断）；首址未按 8 B 对齐 ⇒ MALIGN
 @@ 数据块：`tests/inst/macros/inst_test.inc` 的多元素区（MDATA_B/W/T/O、MUNI、MDUMP、MSTORE；字面量见该文件）
 @@ 用例：boundary 3 / rb0 3（链例 30 + 故障例 7；镜像 = 每 `.S` 一个：链例 + 全部故障例顺序跑，`-defsym CASE_N=<点号>` = 调试用单例模式）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 
 	.include "tests/inst/macros/inst_test.inc"
@@ -80,8 +80,8 @@
 	TEST_STM  23, stm.o,   rd, {rd5:rd5}, rb4, MSTORE, rd19, 0x1D0, TEST_DATA + 0x088, 0xFFFFFFFFFFFFFFFF
 	@@   ^ 三条各在 MSTORE + 0x1C0/0x1C8/0x1D0 写一个数据单元（值 = TEST_DATA + 0x028/0x020/0x088 的 64 位分量）
 
-	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00 §2`：rb0 读出 = **当前指令地址**，非「下一条」）----
-	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0（ISS-424）⇒ imm 只能写字面常量；
+	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
+	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0⇒ imm 只能写字面常量；
 	@@   负档 EA = ENTRY+0x2000（死的预设数据槽）、零档 EA = 被测指令自身地址、正档 EA = ENTRY+0x2188。
 	set.rb rb28, TEST_DATA + 0x088
 	ldm.o    {rd5:rd5}, [rb28, rd0]		@@ 源组 = TEST_DATA + 0x088

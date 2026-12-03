@@ -1,7 +1,7 @@
 ; TESTCASES-026t / CodeGen vector: pointer difference (C14 sub.o_orrr_dbb, negative)
 ; Same as ptr_diff_pos but with the operand order swapped, so the raw result is
 ; the negative 64-bit two's-complement value -7 (0xFFFFFFFFFFFFFFF9).  It is
-; masked with 127 only to keep the guest exit code in 0x00..0x7F (ISS-147),
+; masked with 127 only to keep the guest exit code in 0x00..0x7F,
 ; clear of the machine-fault range 0x80..0xFF.
 ;
 ; IR semantics:

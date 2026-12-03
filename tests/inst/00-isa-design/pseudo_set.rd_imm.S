@@ -1,19 +1,19 @@
 @@ pseudo_set.rd_imm.S — 伪指令 `set.rd rdHA, imm64`（立即数源；无 opcode 身份，`00-isa-design` 册）
 @@ 大类：00-isa-design（伪指令的**前端展开**面）；册目录 `tests/inst/00-isa-design/`
-@@ 名字不是 opcode id：`set.*` 是伪指令、不是硬件指令（`spec/SimRISC-00 §5`：伪指令由汇编器
+@@ 名字不是 opcode id：`set.*` 是伪指令、不是硬件指令（`spec/SimRISC-00`：伪指令由汇编器
 @@   前端展开为一条或多条真实指令，反汇编器只输出真实指令）⇒ 无 id，在
 @@   `tests/inst.yaml` 以 `inst-00-isa-design-002` 登记（载体↔索引双向断言），并在
 @@   `tools/testcases/{check_tests_index,validate_vectors}.py` 的 `NON_ID_CARRIERS` 显式登记。
-@@ 语义（真源）：`spec/Toolchain-01 §6.1`（`set.rd rd, imm64` → **最少指令数**，`set.zw`/`set.ow`
-@@   + `or.w`/`andn.w`，≤4 条）+ `spec/SimRISC-03 §2`（wyde 级展开示例与「只能一条
-@@   `set.zw`/`set.ow`」约束）+ §1（`set.zw` 清零其余 48 位、`set.ow` 置 1）。
+@@ 语义（真源）：`spec/Toolchain-01`（`set.rd rd, imm64` → **最少指令数**，`set.zw`/`set.ow`
+@@   + `or.w`/`andn.w`，≤4 条）+ `spec/SimRISC-03`（wyde 级展开示例与「只能一条
+@@   `set.zw`/`set.ow`」约束）+（`set.zw` 清零其余 48 位、`set.ow` 置 1）。
 @@ 判据（本文件的检查点）：展开是**前端行为**，可观察结果只有一条 —— 目的寄存器最终等于
 @@   立即数的**完整 64 位位型**（不依赖旧值、不依赖展开细节）。期望一律内联自 spec 的立即数
 @@   位型，**不从 qemu/llvm 输出反推**。
 @@ 展开形状（「只能一条 `set.zw`/`set.ow`」「全 0/全 1 ≤1 条」）不能由 guest 观察 ⇒ 由证据脚本
 @@   对 `llvm-objdump` 的反汇编逐例静态断言（本文件头部声明，不在检查点里）。
 @@ 用例：encoding 0 / semantic 12 / boundary 6 / overlap 2（链例 20，故障例 0）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；链例逐检查点把实测 8 字节
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；链例逐检查点把实测 8 字节
 @@   写入结果缓冲并逐字节打印 ⇒ 三平台比较的是字节流。
 @@ 探针：目的在 rd ⇒ `__CHECK_RD` 直接比（不借任何 rwii 指令造期望）。
 
@@ -50,10 +50,10 @@
 	@@ wyde 交替掩码（高 wyde 全 1、低 wyde 全 0 交替）
 	set.rd	rd8, 0xFFFF0000FFFF0000
 	__CHECK_RD           9, rd8, 0xFFFF0000FFFF0000
-	@@ 高位全 1 + 低 16 位掩码 0xFFF0（spec §2 示例）
+	@@ 高位全 1 + 低 16 位掩码 0xFFF0（spec 示例）
 	set.rd	rd9, 0xFFFFFFFFFFFFFFF0
 	__CHECK_RD          10, rd9, 0xFFFFFFFFFFFFFFF0
-	@@ ~(1<<5)（spec §2 示例：展开为 set.ow wp0, 0xFFDF）
+	@@ ~(1<<5)（spec 示例：展开为 set.ow wp0, 0xFFDF）
 	set.rd	rd9, 0xFFFFFFFFFFFFFFDF
 	__CHECK_RD          11, rd9, 0xFFFFFFFFFFFFFFDF
 	@@ 只在 wp2 有值（其余 wyde 全 0）

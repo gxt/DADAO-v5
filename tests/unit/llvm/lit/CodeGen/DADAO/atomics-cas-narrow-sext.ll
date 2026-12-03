@@ -1,18 +1,17 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-121t rework (ISS-313): a 1/2/4-byte compare-exchange must compare the
+; LLVM-121t rework: a 1/2/4-byte compare-exchange must compare the
 ; W bytes of memory, not the whole 64-bit register.
 ;
 ; `lr.b/.w/.t` writes only the low 8/16/32 bits and keeps the rest
-; (SimRISC-12 §1.1), so *both* sides of the compare have to be normalised to
+; (SimRISC-12), so *both* sides of the compare have to be normalised to
 ; the width-width zero-extended form:
 ;
 ;   * the expected value, with `ext.uo cmp, src, 7/15/31`
 ;     (DADAOTargetLowering::LowerATOMIC_CMP_SWAP_WITH_SUCCESS), and
 ;   * the value the `lr` produced, with `ext.uo old, raw, 7/15/31` in the CAS
 ;     expansion (DADAOTargetLowering::EmitInstrWithCustomInserter,
-;     ISS-m20-085).
 ;
 ; The very same normalised pair then feeds both the `br.ne` inside the machine
 ; loop and the SETCC that computes the success flag, so the two comparisons

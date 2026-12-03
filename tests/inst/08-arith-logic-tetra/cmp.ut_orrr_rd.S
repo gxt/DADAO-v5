@@ -8,7 +8,7 @@
 @@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rd` 拼初值；本册无需内存期望表）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic+boundary+overlap 14（链例 16 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 
@@ -69,7 +69,7 @@
 	@@ [15] 两源同名：x vs x ⇒ 0
 	TEST_AR_ORRR       15, cmp.ut, rd12, 0x0000000000000000, rd11, 0x00000000FFFFFFFF, rd11, 0x00000000FFFFFFFF, 0x0000000000000000
 
-	@@ [16] （YAML semantic 并入）0xA vs 0x14 ⇒ −1（写满 64 位，ADR-0037 D1 的位型前提）
+	@@ [16] （YAML semantic 并入）0xA vs 0x14 ⇒ −1（写满 64 位，的位型前提）
 	TEST_AR_ORRR       16, cmp.ut, rd5, 0x0000000000000000, rd6, 0x000000000000000A, rd7, 0x0000000000000014, 0xFFFFFFFFFFFFFFFF
 
 	__TEST_END

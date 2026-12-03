@@ -4,7 +4,7 @@
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t.opt | %FileCheck %s --check-prefix=OPT
 
 @@ `-multiple-to-single` for the orri block moves / FP format conversions
-@@ (contract-asm.md §4.2; spec/DADAO-11 §汇编器选项).  Each `{start:end}` group
+@@ (contract-asm.md; spec/DADAO-11 §汇编器选项).  Each `{start:end}` group
 @@ is split into single-register instructions of the same mnemonic.  Without the
 @@ option the instructions are emitted unchanged (default).
 

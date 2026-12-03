@@ -1,15 +1,13 @@
 @@ cfx_hmon_tiny.S — Kaiwu-Tiny cfx3 hmon handler：最小「保存-跳转」算法
 @@ （由 cfx_power_tiny 装入 hmon SRAM；两者共同构成最初可用的执行环境）
-@@ （m13-integ-007；M19 数据槽迁到 spec §6.2 的 0x0C00 页：m19-testcases-005）
+@@ （m13-integ-007；M19 数据槽迁到 spec 的 0x0C00 页：m19-testcases-005）
 @@
-@@ 规范：spec/Kaiwu §1.1/§2/§4.4/§6.2；spec/DADAO-12 §3.5–§3.6/§5.1–§5.3；
-@@       spec/DADAO-13 §1–§2（cfx_hmon cg3/cg5）。
 @@
 @@ 位置：BootROM 镜像偏移 0x0800–0x13FF（上限 3 KiB；m19-testcases-005）；
 @@ 链接在 hmon SRAM 起始 0x0fff_0000_0000。段首即 hmon 入口 = 异常向量初值
-@@ （DADAO-13 §1），入口是一条跳往处理体的 `jump`（见下「代码布局」）。
+@@ （DADAO-13），入口是一条跳往处理体的 `jump`（见下「代码布局」）。
 @@
-@@ 数据页（hmon SRAM 内偏移，spec §6.2「数据 0x0C00–0x0CFF，初值 0」；页内偏移
+@@ 数据页（hmon SRAM 内偏移，spec「数据 0x0C00–0x0CFF，初值 0」；页内偏移
 @@ 是固件/框架契约，构建器 `build_tiny_bootrom.py` 机械校验）：
 @@   0xC00  +0x00  excp_cause_id   （hmon 写，测试框架读）
 @@   0xC08  +0x08  excp_cause_ip   （hmon 写，测试框架读）
@@ -42,19 +40,19 @@
 @@   读 cg15 rc2（进入后 monitor 异步掩码，全 1）存 +0x30；
 @@   从 +0x18 取返回地址写入 **`cg5 rc3`**（出口意图 escape ip）；
 @@   从 +0x20/+0x28 恢复 rd63/rb63（`rb63` 最后恢复，之后不再用基址）；
-@@   `escape cfx_hmon`（m18-spec-007 / ADR-0061 R3：只提供 cfxHA，返回点取 `cg5 rc2`）。
+@@   `escape cfx_hmon`（m18-spec-007 /R3：只提供 cfxHA，返回点取 `cg5 rc2`）。
 @@ 退出码与旧的分派策略都不在这里——它们是测试框架（应用）的职责。
 
 	.include "tests/shared/asm/machine-tiny.inc"
 
-	.equ	HMON_DATA,            0xC00	@@ 数据页起始（hmon SRAM 内偏移，§6.2）
+	.equ	HMON_DATA,            0xC00	@@ 数据页起始（hmon SRAM 内偏移）
 	.equ	HMON_SLOT_CAUSE_ID,   0x00
 	.equ	HMON_SLOT_CAUSE_IP,   0x08
 	.equ	HMON_SLOT_CAUSE_INFO, 0x10
 	.equ	HMON_SLOT_RETURN,     0x18
 	.equ	HMON_SLOT_RD63,       0x20
 	.equ	HMON_SLOT_RB63,       0x28
-	.equ	HMON_SLOT_ENTRY_MASK, 0x30	@@ 进入后 monitor cg15 rc2（ADR-0065 D1）
+	.equ	HMON_SLOT_ENTRY_MASK, 0x30	@@ 进入后 monitor cg15 rc2
 	.equ	HMON_BODY,            0x500	@@ 处理体起始（见「代码布局」）
 
 	.text
@@ -71,11 +69,11 @@ hmon_body:
 	st.o	rd63, [rb63, HMON_SLOT_RD63]	@@ 0xC20 存 rd63 原值
 	cfx2rd	cfx_hmon, cg4, rc4, rd63	@@ cause_id（rc4）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_ID]	@@ 0xC00
-	cfx2rd	cfx_hmon, cg4, rc3, rd63	@@ excp cause ip（rc3，ADR-0065 D2）
+	cfx2rd	cfx_hmon, cg4, rc3, rd63	@@ excp cause ip（rc3）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_IP]	@@ 0xC08
 	cfx2rd	cfx_hmon, cg4, rc5, rd63	@@ cause_info（rc5）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_INFO]	@@ 0xC10
-	cfx2rd	cfx_hmon, cg15, rc2, rd63	@@ 进入后 monitor 异步掩码（ADR-0065 D1）
+	cfx2rd	cfx_hmon, cg15, rc2, rd63	@@ 进入后 monitor 异步掩码
 	st.o	rd63, [rb63, HMON_SLOT_ENTRY_MASK]	@@ 0xC30
 	ld.o	rd63, [rb63, HMON_SLOT_RETURN]	@@ 0xC18 返回地址
 	cfx2rc	cfx_hmon, cg5, rc3, rd63	@@ escape ip <- 返回地址（rc3）

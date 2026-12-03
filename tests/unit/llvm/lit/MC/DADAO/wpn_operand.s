@@ -2,7 +2,7 @@
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=OBJ
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=asm %s | %FileCheck %s --check-prefix=ASM
 
-@@ Wyde-position operand tests (LLVM-013t; tightened by LLVM-045t / ISS-128):
+@@ Wyde-position operand tests (LLVM-013t; tightened by LLVM-045t):
 @@ wp0/wp1/wp2/wp3 tokens are the required syntax and are encoded verbatim.
 @@ Bare numeric 0-3 is rejected — see wpn_err_bare_num.s.
 @@ wp4 and other invalid tokens → error.

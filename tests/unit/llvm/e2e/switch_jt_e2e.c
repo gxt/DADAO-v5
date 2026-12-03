@@ -1,13 +1,13 @@
-/* switch_jt_e2e.c — LLVM-072t (M6, ISS-177 / G3) jump-table switch E2E vector.
+/* switch_jt_e2e.c — LLVM-072t (M6,/ G3) jump-table switch E2E vector.
  *
  * Freestanding (no libc): crt0 reports the `main` return value as the guest
- * exit code (tests/shared/crt0/minimal_crt0.s, contract-semihosting.md §3).
+ * exit code (tests/shared/crt0/minimal_crt0.s, contract-semihosting.md).
  *
  * A dense `switch` is lowered to a jump table (ISD::BR_JT): the table lives in
  * a read-only data section as one 8-byte absolute case address per entry
  * (EK_BlockAddress -> R_DADAO_ABS48) and the dispatch materializes the table
  * base, scales the index, loads the entry and jumps through it (contract-isa.md
- * §8.3 `jump rb, rd, imm12`).  Before LLVM-072t the backend could not select
+ *`jump rb, rd, imm12`).  Before LLVM-072t the backend could not select
  * `br_jt` at all, so this file did not even compile.
  *
  * Expected guest exit code is derived by hand from the C semantics (independent

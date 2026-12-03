@@ -1,5 +1,5 @@
 @@ sub.o_orrr_bbd.S — sub.o rbHB, rbHC, rdHD（orrr/bbd, opc 0x40, ha 0x31）
-@@ 大类：05-arith-addr（64 位地址运算，`spec/SimRISC-05 §1`）；册目录 `tests/inst/05-arith-addr/`
+@@ 大类：05-arith-addr（64 位地址运算，`spec/SimRISC-05`）；册目录 `tests/inst/05-arith-addr/`
 @@ id：sub.o_orrr_bbd　形式：orrr（bbd）　opc：0x40　ha：0x31　mask：0xFFFC0000　value：0x40C40000
 @@ 目的银行：RB（rbHB）；源 = rbHC（RB）+ rdHD（RD）
 @@ 语义：rbHB ← rbHC − rdHD（二进制补码 64 位减法，全 64 位参与、结果完整保留 64 位）
@@ -10,7 +10,7 @@
 @@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rb`/`set.rd` 拼初值；本册复用 04 的数据块）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 4 / boundary 5 / overlap 2（链例 13 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：初值用 `set.rb`（rb）/`set.rd`（rd）拼常量（被测指令不参与造初值）、期望内联；
 @@   目的在 RB ⇒ 实测经同组 `st.o` 落到 SCRATCH（rb29 指）再 `__CHECK_MEM`

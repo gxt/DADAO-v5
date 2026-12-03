@@ -1,14 +1,14 @@
 @@ smoke_arith: E2E smoke test — add.si arithmetic
 @@ Tests: set.zw (RD immediate), add.si (riii add-immediate), cmp.so (orrr compare)
-@@ Exit channel: semihosting SYS_EXIT (ADR-0020 D8; replaces the legacy MMIO halt device).
+@@ Exit channel: semihosting SYS_EXIT (replaces the legacy MMIO halt device).
 @@   rd16 = service number 0x18 (SYS_EXIT); rb16 = argument-block pointer.
 @@ Exit code: 0x00 = PASS, 0x01 = FAIL
 @@
 @@ NOTE: the wyde position must be written as a named token wp0/wp1/wp2/wp3.
 @@       Bare numeric 0/1/2/3 is rejected by the assembler (Error); wpN is
-@@       encoded verbatim (LLVM-045t / ISS-128, superseding the old LLVM-013t note).
+@@       encoded verbatim (LLVM-045t /, superseding the old LLVM-013t note).
 @@
-@@ Entry state (ADR-0004 D6.5):
+@@ Entry state:
 @@   rb0=ENTRY (PC), rb1=SP, rb2=ENTRY
 @@   rd0=0 (hardwired), all other rd/rb/ra = 0
 

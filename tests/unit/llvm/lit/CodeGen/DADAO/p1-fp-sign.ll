@@ -5,12 +5,12 @@
 ; copysign/fabs/fneg use the ISA sign-injection instructions, not the generic
 ; bit-manipulation expansion.
 ;
-; contract-fp.md §7 "sign": `sgnj` computes copySign(rfHC, rfHD) -- take every
+; contract-fp.md"sign": `sgnj` computes copySign(rfHC, rfHD) -- take every
 ; bit of rfHC except the sign and combine it with the sign bit of rfHD;
 ; `sgnn` does the same with the sign bit inverted.
 ; Therefore:
 ;   * copysign(a, b) = `sgnj(a, b)`;
-;   * fneg(x)        = `sgnn(x, x)`  (contract-fp.md §7: rfHC == rfHD);
+;   * fneg(x)        = `sgnn(x, x)`  (contract-fp.md: rfHC == rfHD);
 ;   * fabs(x)        = `sgnj(x, +0.0)` with the all-zero bit pattern moved
 ;     RD->RF by `rd2rf {rfN}, {rd0}` (rd0 is hardwired zero), i.e. exactly two
 ;     instructions (the zero sign source + the injection).

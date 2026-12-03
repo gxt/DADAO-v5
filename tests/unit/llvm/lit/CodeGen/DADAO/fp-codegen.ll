@@ -1,9 +1,9 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-066t (M6): FP/RF codegen.  Contracts: contract-abi.md §4/§6 (FP
+; LLVM-066t (M6): FP/RF codegen.  Contracts: contract-abi.md/(FP
 ; argument registers rf16..rf31, FP return registers rf8..rf15, HFA via RF),
-; contract-fp.md §2/§5/§8 (format conversion, S2D1 arithmetic, compare).
+; contract-fp.md//(format conversion, S2D1 arithmetic, compare).
 ;
 ;   * `double f(double, double)` -> args rf16/rf17, return rf8;
 ;     the f64 S2D1 ops select fo{add,sub,mul,div};
@@ -57,7 +57,7 @@ define { double, double } @mkpair(double %a, double %b) {
   ret { double, double } %2
 }
 
-; RF callee-saved registers (rf32..rf63, contract-abi.md §1.4) are used for
+; RF callee-saved registers (rf32..rf63, contract-abi.md) are used for
 ; values live across a call and must be spilled/restored (getCalleeSavedRegs
 ; agrees with the generated CSR_RegMask).
 ; CHECK-LABEL: csr_fp:

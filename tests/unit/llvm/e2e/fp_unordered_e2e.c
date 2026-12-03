@@ -1,9 +1,9 @@
 /*
- * FP unordered-family predicate end-to-end vector (LLVM-084t, ISS-193 (a)).
+ * FP unordered-family predicate end-to-end vector (LLVM-084t,(a)).
  *
  * Exercises the predicates the DADAO backend gained in LLVM-084t:
  *
- *   isnan(x)    -> fcmp uno (SETUO)              : foqcmp + cmp.si + cs.p
+ *   isnan(x)    -> fcmp uno (SETUO): foqcmp + cmp.si + cs.p
  *   isinf(x)    -> fcmp oeq (fabs x), +Inf (SETOEQ, already supported)
  *   isfinite(x) -> fcmp one (fabs x), +Inf (SETONE)
  *

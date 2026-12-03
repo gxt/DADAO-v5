@@ -5,7 +5,7 @@
 @@ -- i.e. the undefined-weak special case must not apply.
 @@
 @@ `ret rdha, imms18` returns the immediate in rdha, so this is a one-instruction
-@@ function returning 9 (contract-isa.md §8.5).
+@@ function returning 9 (contract-isa.md).
 	.text
 	.globl	weak_hook
 weak_hook:

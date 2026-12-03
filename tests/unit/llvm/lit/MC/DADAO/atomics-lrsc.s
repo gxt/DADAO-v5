@@ -6,8 +6,8 @@
 @@ RUN: echo 'lr.o.nn rd1, rd2, [rb2]' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=FORM
 @@ RUN: echo 'lr.o.nn rd1, [rd2]'      | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=BASE
 
-@@ lr/sc 24 条 MC 编码（ADR-0034 D3/D4/D5；LLVM-121t）。
-@@ 期望值独立派生自 ADR-0034 D5 落位表，**不从 llvm-mc 反填**：
+@@ lr/sc 24 条 MC 编码（LLVM-121t）。
+@@ 期望值独立派生自 落位表，**不从 llvm-mc 反填**：
 @@   word = (op<<24) | (ha<<18) | (hb<<12) | (hc<<6) | hd
 @@   lr.*: hb = 0（rd0 固定），hc = rd9 = 9，hd = rb1 = 1
 @@   sc.*: hb = rd8 = 8，hc = rd9 = 9，hd = rb1 = 1

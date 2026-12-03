@@ -1,15 +1,15 @@
 @@ st.o_rrii_rb.S — st.o rbHA, [rbHB, imms12]（rrii, opc 0x23）
-@@ 大类：01-load-store（取数存数，`spec/SimRISC-01 §1`）
+@@ 大类：01-load-store（取数存数，`spec/SimRISC-01`）
 @@ id：st.o_rrii_rb　形式：rrii　opc：0x23　mask：0xFF000000
 @@ 语义：mem[EA] ← 源寄存器整 64 位；EA = rb[47:0] + imms12（大端）；整 8 字节全部写入
 @@ 对齐：EA 需 8 B 自然对齐，未对齐 ⇒ MALIGN
 @@ 合法性：源 0 号寄存器：rb0 读出**当前指令地址**（合法，见下方 rb0 段）；无 dst_0 限制
 @@ 数据块：`tests/inst/macros/inst_test.inc` 的 TEST_DATA（24 个 8 字节数据单元，字面量见该文件）
 @@ 用例：encoding 2 / legality 2 / semantic 5 / boundary 8 / overlap 2 / rb0 6（链例 23 + 故障例 2；镜像 = 每 `.S` 一个：链例 + 全部故障例顺序跑，`-defsym CASE_N=<点号>` = 调试用单例模式）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ rb0 段（`spec/SimRISC-00 §2`：rb0 读出 = **当前正在执行的指令地址**，非 PC+4）：
-@@   期望值不能写链接期常量（llvm-mc 只折装绝对常量，标签差静默折 0，`ISS-424`）⇒
+@@ rb0 段（`spec/SimRISC-00`：rb0 读出 = **当前正在执行的指令地址**，非 PC+4）：
+@@ 期望值不能写链接期常量（llvm-mc 只折装绝对常量，标签差静默折 0，）⇒
 @@   方式一 `aip.si rbX, 0` 取自身 IP + `add.si` 补字节差（探针不借被测 st）；
 @@   方式二 `rb2rb rbX, rb0, 1` 直接拷出 IP；最后一例用 `.org` 钉住地址写绝对常量，
 @@   防止「两条 IP 通路同错也自洽」。
@@ -20,7 +20,7 @@
 @@ ---- 文件专用宏（m15-testcases-002 下沉；只被本文件使用）----
 @@ 内存实测 vs **运行期派生**的期望（RB 银行，如 `aip.si`/`rb2rb` 取出的 IP）：
 @@   期望先 `rb2rd` 搬到 rd22 再比 —— 探针不借被测的 `st` 指令，也不要求链接期常量
-@@   （`st.o rb0` 的期望值随链接布局变化，见 `tests/inst/MIGRATION.md §6`）。
+@@   （`st.o rb0` 的期望值随链接布局变化，见 `tests/inst/MIGRATION.md`）。
 .macro __CHECK_MEM_RB pt, baseval, off, rbsrc
 	rb2rd	{rd22:rd22}, {\rbsrc:\rbsrc}
 	set.rb rb21, (((\baseval) + (\off)) / 8) * 8
@@ -64,7 +64,7 @@ __ck_\@:
 	TEST_ST_RB        13, st.o,   rb5,   rb5,   TEST_DATA + 0x088,  0x000,    TEST_DATA + 0x088,  TEST_DATA + 0x088
 	TEST_ST_RB        14, st.o,   rb2,   rb6,   TEST_DATA,          0x060,    0xDEADBEEFCAFEF00D, 0xDEADBEEFCAFEF00D
 
-	@@ ---- rb0 作源：存入「当前指令地址」（`spec/SimRISC-00 §2`）----
+	@@ ---- rb0 作源：存入「当前指令地址」（`spec/SimRISC-00`）----
 	@@ 方式一：`aip.si rbX, 0`（imms30 = 0 合法）⇒ rbX = 该 aip.si **自身**地址；
 	@@   delta = 被测 st.o 地址 − aip.si 地址。本段布局 aip.si(A) / add.si(A+4) / st.o(A+8)
 	@@   ⇒ delta = 8（4 B × 2 条；注释与指令序列逐条对应，改序须同步改 delta）
@@ -100,8 +100,8 @@ __rb0_abs_ck:
 	TEST_ST_RB  20, st.o,    rb5,   rb6,   MSTORE + 0x1D0,   0x000,    0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF
 	@@   ^ 三条各在 MSTORE + 0x1C0/0x1C8/0x1D0 写一个数据单元（值 = TEST_DATA + 0x028/0x020/0x088 的 64 位分量）
 
-	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00 §2`：rb0 读出 = **当前指令地址**，非「下一条」）----
-	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0（ISS-424）⇒ imm 只能写字面常量；
+	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
+	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0⇒ imm 只能写字面常量；
 	@@   负档 EA = ENTRY+0x2000（死的预设数据槽）、零档 EA = 被测指令自身地址、正档 EA = ENTRY+0x2188。
 	set.rb	rb5, 0x1111111111111111
 	jump	[rb0, __rb0n]

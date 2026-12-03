@@ -4,7 +4,7 @@ The first user program the K1 kernel runs from the built-in initramfs
 (`.tao/tasks/infra/m14-infra-002-initramfs与semihosting闭环.md`).  It is a
 **static musl** program: `crt1.o` enters `main` through the Linux-shaped stack
 vector the kernel hands over, and the program only uses the four syscalls the
-K0 MVP is scoped to (`.tao/contracts/contract-syscall.md` §1.1/§3/§4):
+K0 MVP is scoped to (`.tao/contracts/contract-syscall.md`):
 
 | call | purpose | number source |
 |---|---|---|

@@ -2,8 +2,8 @@
 ;
 ; LLVM-128t (M9): bit scan / population count / whole-word reversal.
 ;
-; The ISA carries three bit-count instructions (ADR-0012 D11, contract-isa.md
-; §6.4.4) and four per-block reversal instructions (D10, §6.4.3).  Their
+; The ISA carries three bit-count instructions (contract-isa.md
+;and four per-block reversal instructions.  Their
 ; `immu6` operand is a *width parameter*, not an amount:
 ;
 ;   ctlz/cttz/ctpop rd, rs, hd   valid bits = rdHC[hd:0]; all-zero field gives
@@ -58,7 +58,7 @@ define i64 @ctpop64(i64 %x) {
 ; --- zero input is *defined* (64 / 64), not poison ---------------------------
 ; The volatile alloca keeps the 0 out of the DAG folder, so the instruction --
 ; and therefore its hd = 63 width -- is what decides the zero result at run
-; time (64 per §6.4.4).  With hd = 31 these checks fail.
+; time (64 per).  With hd = 31 these checks fail.
 ; CHECK-LABEL: ctlz64_zero:
 ; CHECK:         ctlz rd8, rd{{[0-9]+}}, 63
 ; CHECK-NOT:     ctlz rd
@@ -114,7 +114,7 @@ define i64 @bitreverse64(i64 %x) {
 }
 
 ; The zero-poison flavour (what `__builtin_clzll`/`ctzll` emit) selects the
-; same instruction: a poison result may be any value, and §6.4.4 defines 64.
+; same instruction: a poison result may be any value, and defines 64.
 ; CHECK-LABEL: ctlz64_zp:
 ; CHECK:         ctlz rd8, rd16, 63
 define i64 @ctlz64_zp(i64 %x) {

@@ -1,6 +1,6 @@
 @@ fofma_rrrr_rf — fofma rfHA, rfHB, rfHC, rfHD（rrrr, opc 0x5F，fused multiply-add，单次舍入）
 @@ 大类：07-floating-point（浮点运算，`spec/SimRISC-07`）；册目录 `tests/inst/07-floating-point/`
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 每个用例：清 rf0[4:0] → 设 rf0[33:32] → 执行 → 断言 rf0[4:0]（NV=1/DZ=2/OF=4/UF=8/NX=16）
 @@   → 比对结果（二者共用点号）；ft 只比低 32 位（高 32 位不作规定）
@@ -58,8 +58,8 @@
 	@@ 目的 = 加数（rf9 = 2 × 3 + rf9）
 	TEST_FP4	19, fo, fofma, rf9, rf6, 0x4000000000000000, rf7, 0x4008000000000000, rf9, 0x4010000000000000, 0, 0x4024000000000000, 0x00
 
-	@@ ---- 收窄补点（m13-testcases-044；原 C 探针覆盖、本载体缺的边界，依据 `spec/SimRISC-07 §2.5`）----
-	@@ 轻微溢出（`§2.5`「溢出」末段）：精确和 = fo_max + 2^969（1/4 ulp，ulp = 2^971）> max，
+	@@ ---- 收窄补点（m13-testcases-044；原 C 探针覆盖、本载体缺的边界，依据 `spec/SimRISC-07`）----
+	@@ 轻微溢出（「溢出」末段）：精确和 = fo_max + 2^969（1/4 ulp，ulp = 2^971）> max，
 	@@   但 RNE 的无限指数舍入结果仍为 fo_max ⇒ 不构成溢出 ⇒ 结果 fo_max、只置 NX
 	TEST_FP4	20, fo, fofma, rf5, rf6, 0x7FEFFFFFFFFFFFFF, rf7, 0x3FF0000000000000, rf8, 0x7C80000000000000, 0, 0x7FEFFFFFFFFFFFFF, 0x10
 	@@ 同一输入在 RUP 下舍到 2^1024 > max ⇒ 溢出 ⇒ +Inf + OF|NX
@@ -68,10 +68,10 @@
 	TEST_FP4	22, fo, fofma, rf5, rf6, 0x0000000000000001, rf7, 0x3FF4000000000000, rf8, 0x0000000000000000, 0, 0x0000000000000001, 0x18
 	@@ 同一输入在 RUP 下舍到 2 单位（2^-1073），UF|NX
 	TEST_FP4	23, fo, fofma, rf5, rf6, 0x0000000000000001, rf7, 0x3FF4000000000000, rf8, 0x0000000000000000, 3, 0x0000000000000002, 0x18
-	@@ Inf 作加数：1 × 2 + (−Inf) ⇒ −Inf，不置标志（`§2.5`「特例」第 3 条）
+	@@ Inf 作加数：1 × 2 + (−Inf) ⇒ −Inf，不置标志（「特例」第 3 条）
 	TEST_FP4	24, fo, fofma, rf5, rf6, 0x3FF0000000000000, rf7, 0x4000000000000000, rf8, 0xFFF0000000000000, 0, 0xFFF0000000000000, 0x00
 
-	@@ ---- 边界补齐（m20-testcases-010；0×±Inf / 加数 NaN / 次正规精确 / 负溢出，`SimRISC-07 §2.5/§1.3`）----
+	@@ ---- 边界补齐（m20-testcases-010；0×±Inf / 加数 NaN / 次正规精确 / 负溢出，`SimRISC-07/`）----
 	@@ 0 × (−Inf) + qNaN ⇒ canonical qNaN + NV（零乘无穷无效运算优先于 NaN 传播，符号无关）
 	TEST_FP4	25, fo, fofma, rf5, rf6, 0x0000000000000000, rf7, 0xFFF0000000000000, rf8, 0x7FF8000000000000, 0, 0x7FF8000000000000, 0x01
 	@@ 加数为 sNaN：1 × 1 + sNaN ⇒ canonical qNaN + NV

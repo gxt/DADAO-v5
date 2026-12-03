@@ -2,7 +2,7 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -stop-after=branch-folder %s -o - \
 ; RUN:   | %FileCheck %s
 ;
-; LLVM-059t / ISS-158: DADAOInstrInfo::{analyzeBranch,insertBranch,removeBranch}.
+; LLVM-059t /: DADAOInstrInfo::{analyzeBranch,insertBranch,removeBranch}.
 ;
 ; Shape under test: a signed loop (`icmp slt` -> `br.n`/`br.p`) whose body does a
 ; cross-TU call, followed by a post-loop equality guard (`br.eq`/`br.ne`).  The

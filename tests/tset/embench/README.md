@@ -1,7 +1,7 @@
 # `tests/tset/embench/` — Embench-IoT（外部套件，user 成品系统）
 
 上游语料 **不入库**：由 `manifests/components.lock.toml` 锁定，`make fetch` 后位于
-`.work/source/embench-iot/`。本目录放**套件独有 glue**（`Process-09 §6`）：
+`.work/source/embench-iot/`。本目录放**套件独有 glue**（`Process-09`）：
 
 - `embench_user_boardsupport.c` — user-mode 板级 shim（`initialise_board` /
   `start_trigger` / `stop_trigger` 打点；上游 semihosting shim 在 user 模式不可用）。
@@ -14,8 +14,8 @@
 ## 补丁集
 
 - 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），清单见 `series`；
-  规范见 `docs/Process-01-组件补丁组织与构建编排.md`；上位决策：`ADR-0002 D4`、`ADR-0022`。
-- 上游基线与补丁序列由 `manifests/components.lock.toml` 锁定（`ADR-0022`：上游
+  规范见 `docs/Process-01-组件补丁组织与构建编排.md`；上位决策：``、``。
+- 上游基线与补丁序列由 `manifests/components.lock.toml` 锁定（：上游
   `embench/embench-iot`，精确 commit）；`make fetch` + `make apply-series` 在
   `.work/source/embench-iot` 建档。
 - 现行补丁（`INFRA-051t` + `TESTCASES-039t`，`QEMU-076t` 重写）：**DADAO 板级接入** ——

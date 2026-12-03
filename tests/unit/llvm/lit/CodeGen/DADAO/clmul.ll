@@ -1,17 +1,17 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-122t (ADR-0035): `clmul.o {rdHA, rdHB}, rdHC, rdHD` (rrrr, op 0x56) is a
+; LLVM-122t: `clmul.o {rdHA, rdHB}, rdHC, rdHD` (rrrr, op 0x56) is a
 ; GF(2) carry-less 64x64 -> 128 multiply with rdHA = high 64 bits and
 ; rdHB = low 64 bits, exactly like mul.uo/mul.so.  Every compiler-visible shape
-; is one instruction (ADR-0035 D4: no separate clmulh/clmulr):
+; is one instruction (no separate clmulh/clmulr):
 ;
 ;   * low half only  -> `clmul.o {rd0, dst}, a, b`   (generic `llvm.clmul`)
 ;   * high half only -> `clmul.o {dst, rd0}, a, b`   (`llvm.dadao.clmul.hi`)
 ;   * both halves    -> `clmul.o {hi, lo}, a, b`     (`llvm.dadao.clmul`)
 ;
 ; Half binding is asserted *semantically*, not by pinning the pair text: a
-; single-i64 return always lands in rd8 (contract-abi.md §4.4), so the function
+; single-i64 return always lands in rd8 (contract-abi.md), so the function
 ; that returns only the low half must put rd8 in the rdhb (second) position,
 ; and the one returning only the high half must put rd8 in the rdha (first)
 ; position.  The both-halves form then has to agree with both.
@@ -77,7 +77,7 @@ define i64 @clmul_pair_hi(i64 %a, i64 %b) {
 ; --- i128 form (what __builtin_dadao_clmul emits) --------------------------
 ; The i128 result is split by the type legalizer into the instruction's two
 ; destinations (high half in rd8, low half in rd9 -- the multi-part return
-; order of contract-abi.md §4.4); nothing joins the halves again.
+; order of contract-abi.md); nothing joins the halves again.
 ; CHECK-LABEL: clmul_wide:
 ; CHECK: clmul.o {rd8, rd9}, rd16, rd17
 ; CHECK-NOT: clmul.o

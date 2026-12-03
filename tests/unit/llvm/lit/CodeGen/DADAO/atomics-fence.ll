@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-121t / ADR-0044 (SimRISC-11): ordering -> `fence cfxHA, immu18` lowering.
+; LLVM-121t /(SimRISC-11): ordering -> `fence cfxHA, immu18` lowering.
 ;
 ; DADAO has no atomic load/store instruction forms and no `__atomic_*`
 ; runtime, so AtomicExpandPass (enabled by the DADAO pass config) splits every
@@ -13,7 +13,7 @@
 ;   acq_rel / seq_cst -> pred mr|mw,   succ mr|mw       = 0xFFF (4095)
 ;   monotonic/unordered -> no fence at all
 ;
-; The expected immediates come from ADR-0044 D3/D4's bit table, not from the
+; The expected immediates come from's bit table, not from the
 ; compiler output.  The position of each fence (before a release store, after
 ; an acquire load) is the generic AtomicExpandPass scheme, asserted explicitly.
 ;

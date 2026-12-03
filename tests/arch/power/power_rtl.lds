@@ -4,7 +4,7 @@
  *
  * 与 `tests/inst` / `tests/arch/umon/fence_rtl.lds` 同一套固定地址：
  * `tests/inst/macros/inst_test.inc` 的 `ENTRY` / `TEST_BUF` / `TEST_EXITB`
- * 都按新 Tiny 几何（`spec/Kaiwu §6.2`：`ENTRY = MAIN_SRAM_BASE + 0x2000`、
+ * 都按新 Tiny 几何（`spec/Kaiwu`：`ENTRY = MAIN_SRAM_BASE + 0x2000`、
  * `TEST_BUF = SIGNATURE`、`TEST_EXITB = EXIT_BLOCK`）展开；`+loadmem` 只把
  * PT_LOAD 段装进 RAM 窗口。
  *

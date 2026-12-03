@@ -1,15 +1,15 @@
 @@ cs.ne_rrrr_rd.S — cs.ne {rdHA, rdHB}?, rdHC, rdHD（rrrr, opc 0x67）
-@@ 大类：02-reg-copy（条件赋值，`spec/SimRISC-02 §2`）
+@@ 大类：02-reg-copy（条件赋值，`spec/SimRISC-02`）
 @@ id：cs.ne_rrrr_rd　形式：rrrr　opc：0x67　mask：0xFF000000　value：0x67000000
 @@ 语义：rdHA != rdHB ⇒ rdHC = rdHD；否则 rdHC 不变（**目的在第三个操作数** rdHC）
 @@ 合法性：目的 rdHC 为 rd0 ⇒ ILLI（`dst_rd0`）；比较操作数可为 rd0 合法（读出 0）
 @@ 数据块：本文件只用立即数准备寄存器；`tests/inst/macros/inst_test.inc` 的 RDATA 供 rf 变体用
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 3 / boundary 8 / overlap 2（链例 15 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 注：**比较操作数与目的同名**的快照语义按 C-27 仍 deferred（`inventory.md`）⇒ 目的不与
-@@   比较操作数同名；**比较操作数之一与赋值源同名**由 overlap 点覆盖（spec §2
+@@   比较操作数同名；**比较操作数之一与赋值源同名**由 overlap 点覆盖（spec
 @@   「先比较、再赋值」⇒ 读后写序确定，不涉及 C-27 快照问题）
 
 	.include "tests/inst/macros/inst_test.inc"
@@ -69,7 +69,7 @@
 	cs.ne	{rd1, rd2}?, rd3, rd5
 	__VERIFY_RD        14, rd5, 0x000000000000BBBB
 	__CHECK_RD         14, rd3, 0x000000000000BBBB
-	@@ 条件 rdHB = 赋值源 rdHD 别名且不等（spec §2 先比较再赋值）：不等 ⇒ 目的 = 同一源，源不被改写
+	@@ 条件 rdHB = 赋值源 rdHD 别名且不等（spec 先比较再赋值）：不等 ⇒ 目的 = 同一源，源不被改写
 	set.rd	rd1, 0x2A
 	set.rd	rd3, 0x2B
 	set.rd	rd2, 0x1111222233334444

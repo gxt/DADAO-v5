@@ -1,8 +1,8 @@
 @@ smoke_add: E2E smoke test — RD arithmetic + XOR+ORR comparison
 @@ Tests: set.zw (RD immediate), add.si (riii add-immediate),
 @@        xor.o (orrr XOR — OPC-octa), or.o (orrr OR — OPC-octa)
-@@ Comparison pattern: XOR+ORR (ADR-0009 D2)
-@@ Exit channel: semihosting SYS_EXIT (ADR-0020 D8; replaces the legacy MMIO halt device).
+@@ Comparison pattern: XOR+ORR
+@@ Exit channel: semihosting SYS_EXIT (replaces the legacy MMIO halt device).
 @@   rd16 = service number 0x18 (SYS_EXIT); rb16 = argument-block pointer.
 @@ Exit code: 0x00 = PASS, 0x01 = FAIL
 @@
@@ -10,7 +10,7 @@
 @@       Bare numeric 0/1/2/3 is rejected by the assembler (Error), and wpN is
 @@       encoded verbatim (no longer silently ignored).
 @@
-@@ Entry state (ADR-0004 D6.5):
+@@ Entry state:
 @@   rb0=ENTRY (PC), rb1=SP, rb2=ENTRY
 @@   rd0=0 (hardwired), all other rd/rb/ra = 0
 
@@ -31,7 +31,7 @@ _start:
     @@ 2. RD arithmetic: rd1 = 100 + (-45) = 55
     add.si  rd1, -45
 
-    @@ 3. XOR+ORR comparison (ADR-0009 D2):
+    @@ 3. XOR+ORR comparison:
     @@    xor.o → rd3 = rd1 XOR rd2 = 0 if equal
     @@    or.o  → fold/accumulate (identity for rd0=0; multi-field: OR multiple XORs)
     xor.o   rd3, rd1, rd2

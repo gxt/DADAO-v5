@@ -13,7 +13,7 @@
 @@   +0x18 return        异常返回地址（power 写默认值，框架可覆盖；hmon 读）
 @@   +0x20 saved rd63    hmon 保存/恢复
 @@   +0x28 saved rb63    hmon 保存/恢复
-@@   +0x30 entry mask    进入后 monitor cg15 rc2（ADR-0065 D1；hmon 写，应用读）
+@@   +0x30 entry mask    进入后 monitor cg15 rc2（hmon 写，应用读）
 @@
 @@ 应用数据区（DATA_BASE = ENTRY + 0x3100）内的字节偏移：
 @@   +0x00 slot_ptr  结果槽指针（应用自建，记录例程追加）
@@ -22,7 +22,7 @@
 @@   +0x80 fname     导出文件名
 @@   +0xC0 msg       控制台消息
 @@
-@@ hmon 数据页（spec/Kaiwu §6.2：代码 0x0000–0x0BFF、数据 0x0C00–0x0CFF、
+@@ hmon 数据页（spec/Kaiwu：代码 0x0000–0x0BFF、数据 0x0C00–0x0CFF、
 @@ 栈 0x0D00–0x1FFF；数据页在表项 size 之外，保持 SRAM 初值 0）。
 	.equ	HMON_DATA,            0xC00
 	.equ	HMON_SLOT_CAUSE_ID,   0x00

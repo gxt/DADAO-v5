@@ -20,16 +20,16 @@
 ```text
 tests/arch/
   README.md                     # scope 说明（cfx 范围、载体、门控边界）
-  run_arch.py                   # 唯一驱动（见 §3）
+  run_arch.py                   # 唯一驱动（见下文）
   common/                       # arch 内共享薄壳（非用例）
-    signature.py                #   转调 tests/shared/signature.py（见 §6）
+    signature.py                #   转调 tests/shared/signature.py（见下文）
     bootrom.py                  #   step5 BootROM 构建/定位（现 tools/testcases/arch 迁入）
     platform.py                 #   qemu/gem5/chipyard 命令行与产物路径
   vast-arch-inventory.md        #   27 格盘点矩阵（本任务产出）
   expected-divergences.yaml     #   允许差异清单
   umon/                         # cfx0：执行向量 + expected.yaml
   smon/                         # cfx2
-  hmon/                         # cfx3（仅 Vast；Tiny 用例迁出，见 §7）
+  hmon/                         # cfx3（仅 Vast；Tiny 用例迁出，见「Tiny hmon 迁出 arch」）
   ptw/                          # cfx4：PTW + TLB（含 driver、tlb/、expected.yaml）
   cache/                        # cfx5：dcache/ icache/ 两组阵列探针 + cfx5 命令用例
   hart/                         # cfx15
@@ -112,16 +112,16 @@ python3 tests/arch/run_arch.py \
 | `tools/testcases/arch/min_rom_probe_integ048t.py` | `tests/arch/hmon/` | cg_reg_deleg |
 | `tools/testcases/arch/min_rom_probe_integ049t.py` | `tests/arch/power/` | cg7 空间描述 |
 | `tools/testcases/arch/run_m5_e2e.py` + `tests/arch/umon/*` | `tests/arch/run_arch.py --cfx 0` | 向量执行并入统一驱动 |
-| `tools/testcases/arch/min_rom_probe_integ007t.py` | `tests/unit/gem5/` | Tiny hmon，随 §7 迁出 |
-| `tests/arch/hmon/{tiny_hmon.*,tiny_hmon_min.S,tiny_hmon_layout.inc,expected.yaml,README.md}` | `tests/unit/gem5/tiny_hmon/` | Tiny，见 §7 |
-| `tools/gem5/check_tiny_hmon.py` | `tests/unit/gem5/check_tiny_hmon.py` | Tiny，见 §7 |
+| `tools/testcases/arch/min_rom_probe_integ007t.py` | `tests/unit/gem5/` | Tiny hmon，随「Tiny hmon 迁出 arch」迁出 |
+| `tests/arch/hmon/{tiny_hmon.*,tiny_hmon_min.S,tiny_hmon_layout.inc,expected.yaml,README.md}` | `tests/unit/gem5/tiny_hmon/` | Tiny，见「Tiny hmon 迁出 arch」 |
+| `tools/gem5/check_tiny_hmon.py` | `tests/unit/gem5/check_tiny_hmon.py` | Tiny，见「Tiny hmon 迁出 arch」 |
 
 - **不迁**：`tools/testcases/lib/{chipyard_engine,gem5_se_engine,build_test_binary,run_qemu_test}.py`
   被 ≥2 scope 复用，留 `tools/testcases/lib/`。
 - `tools/testcases/arch/build_step5_bootrom.py`、`node_probe_prelude.py`、`gen_machine_inc.py`
   → `tests/arch/common/`（arch 专用构建）；`build_tiny_bootrom.py` → `tests/ee-tiny/`
   （Tiny 执行环境资产，不属 arch）。
-- 迁移顺序：先 §6 签名（005），再 cfx4（ptw/tlb）→ cfx5（cache）→ 其余 cfx；
+- 迁移顺序：先「与 m16-testcases-005 的接口」签名（005），再 cfx4（ptw/tlb）→ cfx5（cache）→ 其余 cfx；
   **每步只搬文件 + 改路径，不改判据**；`check-arch`/`check-arch-smoke` 在迁移完成前保持现状。
 
 ## 6. 与 `m16-testcases-005` 的接口
@@ -165,13 +165,13 @@ python3 tests/arch/run_arch.py \
 
 > 本任务已按用户 2026-11-22 裁定**直接改正文**（`docs/Process-09-测试组织规范.md`）。
 > 下表逐条给「原文 → 新文」，供复核与后续任务引用。
-> 另在 §1 增一条 arch 范围注记（cfx 集合与「只 Vast」），消除 §1 仍列 UART 的歧义。
-> 说明：任务书所称「§7 目录结构」在本册现行编号中对应 **§3「源码目录」**（§7 是「平台」）；
-> 为避免重排全册编号，目录树改在 §3，另在 §7 增 `7.1` 记录 arch 的平台×目录对应。
+> 另在「目标与边界」增一条 arch 范围注记（cfx 集合与「只 Vast」），消除「目标与边界」仍列 UART 的歧义。
+> 说明：任务书所称「目录结构」在本册现行编号中对应 **「源码目录」**（原平台说明）。
+> 为避免重排全册编号，目录树改在「源码目录」，另在「平台」增 `7.1` 记录 arch 的平台×目录对应。
 
-### 8.1 §3 scope→目录映射
+### 8.1「源码目录」scope→目录映射
 
-- 原文（§3 目录树 `arch/` 两行）：
+- 原文（目录树 `arch/` 两行）：
 
   ```text
     arch/                     # cfx/权限
@@ -188,7 +188,7 @@ python3 tests/arch/run_arch.py \
       common/                 # arch 内共享薄壳（签名流等，转调 tests/shared/）
   ```
 
-  并在 §3 末追加三条：
+  并在「源码目录」末追加三条：
 
   ```text
   - **scope 专用脚本/数据随 scope**（2026-11-22，`m16-testcases-004`）：arch 的驱动
@@ -196,14 +196,14 @@ python3 tests/arch/run_arch.py \
     都在 `tests/arch/` 内；`tools/testcases/arch/` 只保留跨 scope 共享部分，arch 专属探针
     按 `tests/arch/PLAN.md` 的迁移清单**待迁**（迁移完成前门控不变）。
   - `tests/arch/` 下的盘点/矩阵文件（如 `vast-arch-inventory.md`、`expected-divergences.yaml`）
-    是 scope 内的入库数据，与 `tests/data/` 同性质：不被 `tests/arch.yaml` 当载体、不进 §5 的 case 清单。
+    是 scope 内的入库数据，与 `tests/data/` 同性质：不被 `tests/arch.yaml` 当载体、不进「迁移清单」的 case 清单。
   - `tests/arch` **只测 Kaiwu-Vast**；Tiny 的 hmon 用例移出 arch（`tests/unit/gem5/`，
     见 `tests/arch/PLAN.md`）。
   ```
 
-### 8.2 §5 根级清单（驱动型 case + `machine` 字段）
+### 8.2 根级清单（驱动型 case + `machine` 字段）
 
-- 原文（§5 示例块之后无驱动型说明；示例只有 `asm` 一种载体）：
+- 原文（示例块之后无驱动型说明；示例只有 `asm` 一种载体）：
 
   ```yaml
   # tests/inst.yaml
@@ -236,9 +236,9 @@ python3 tests/arch/run_arch.py \
     运行模式，不由机型推导。
   ```
 
-### 8.3 §6 落点（scope 专用脚本随 scope）
+### 8.3 落点（scope 专用脚本随 scope）
 
-- 原文（§6 开头 + `tools/testcases/arch/` 行）：
+- 原文（开头 + `tools/testcases/arch/` 行）：
 
   ```text
   目标：**runner/driver/generator 全部收拢到 `tools/testcases/`**，`tests/` 只放用例与 `shared/`：
@@ -256,7 +256,7 @@ python3 tests/arch/run_arch.py \
     arch/         # 【待迁】arch 专属探针原址；迁往 tests/arch/<cfx>/（m16-testcases-004 清单）
   ```
 
-  并在 §6 追加一条：
+  并追加一条：
 
   ```text
   - **scope 专用脚本随 scope**（2026-11-22，`m16-testcases-004`）：只服务一个 scope 的
@@ -265,15 +265,15 @@ python3 tests/arch/run_arch.py \
     套件驱动。判据：**第二个 scope 也开始用**才上移 `tools/`。
   ```
 
-### 8.4 §7 目录结构（arch）
+### 8.4 目录结构（arch）
 
-- 原文（§7「平台」末条之后无目录说明）：
+- 原文（「平台」末条之后无目录说明）：
 
   ```text
   - 将来硬件在环：`platforms` 增 `hw`，不改用例 ID。
   ```
 
-- 新文（其后追加 `7.1`；**不重排** §8 起的编号）：
+- 新文（其后追加 `7.1`；**不重排**「Process-09 修订」起的编号）：
 
   ````markdown
   ### 7.1 arch scope 的平台与目录（2026-11-22）

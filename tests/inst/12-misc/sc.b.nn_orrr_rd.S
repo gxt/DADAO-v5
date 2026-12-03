@@ -1,26 +1,26 @@
 @@ sc.b.nn_orrr_rd.S — sc.b.nn（orrr，opc 0x47，mask 0xFFFC0000）
-@@ 大类：12-misc（其它指令 · 原子 `spec/SimRISC-12 §1`）；册目录 `tests/inst/12-misc/`
+@@ 大类：12-misc（其它指令 · 原子 `spec/SimRISC-12`）；册目录 `tests/inst/12-misc/`
 @@ id：sc.b.nn_orrr_rd　形式：orrr　opc：0x47　mask：0xFFFC0000　value：0x474c0000
 @@ 语义：sc 的条件写宽度 = 1 B；地址须按 1 B 自然对齐（否则 MALIGN；.b 无对齐要求）
 @@ 合法性：sc 的 rdHB 是成功/失败结果（目的）⇒ rdHB = rd0 时 ILLI（dst_rd0）
 @@ 存储序：.nn（无）；单 hart 链例下只约束访存顺序，不改变数值结果
-@@ 保留机制（contract-isa §14.2）：粒度 = 精确地址 + 访问宽度；另一条 lr / 每次 sc（成败）/
+@@ 保留机制（contract-isa）：粒度 = 精确地址 + 访问宽度；另一条 lr / 每次 sc（成败）/
 @@   异常或中断进入 清本 hart 全部标记；sc 失败不写内存并返回 1、成功返回 0（本文件一律内联期望）
-@@ 保留粒度（点 17-21，`spec/SimRISC-12 §1`「保留机制」+ 用户裁定 2026-11-14「ISS-435 严格按 spec」）：
+@@ 保留粒度（点 17-21，`spec/SimRISC-12`「保留机制」+ 用户裁定 2026-11-14「严格按 spec」）：
 @@   键 = lr 的**精确地址 + 访问宽度**；同 hart 对同字另一字节 / 同址异宽 / 同址同宽的普通 store
 @@   **都不清标记**（清除侧只列「另一 hart 同址同宽 store」）⇒ 这些点上的 sc 必须成功（0）
 @@ 数据块：`tests/inst/macros/inst_test.inc` 的 TEST_DATA 零区；每例独立 8 字节数据单元（运行时置初值）
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 用例：encoding 2 / semantic 12 / boundary 5 / overlap 2 / exception 4 / 粒度 1
 @@   （链例 26 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
-@@ 期望来自 spec/SimRISC-12 §1 + contract-isa §14.2 + ADR-0034 D6（不从实现反推）
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
+@@ 期望来自 spec/SimRISC-12、contract-isa（不从实现反推）
 @@ 配对：链例里设置/消费标记用同宽度 nn 形式的 lr/sc（存储序提示不改变数值结果）
-@@ 异常进入（点 22-25，`spec/SimRISC-12 §1`「保留机制」）：`lr` 后分别经 MALIGN / CFXMEM /
+@@ 异常进入（点 22-25，`spec/SimRISC-12`「保留机制」）：`lr` 后分别经 MALIGN / CFXMEM /
 @@   ILLI / CFXTRAP 进入 hmon 向量，返回后 `sc` **必须失败（1）**；四条路径的期望全来自
-@@   spec（「异常或中断进入」是清除事件），不取任一平台输出（`ISS-443`）。
-@@ GAP（不可测，见 MIGRATION §6/028）：多 hart 同址写清标记 / 存储序强度 / sc 偶发失败
-@@   —— 均不写用例、不伪造；多 hart 清除事件见 `ISS-440`（上多 hart 前必须补）。
+@@   spec（「异常或中断进入」是清除事件），不取任一平台输出。
+@@ GAP（不可测，见 MIGRATION 028）：多 hart 同址写清标记 / 存储序强度 / sc 偶发失败
+@@ —— 均不写用例、不伪造；多 hart 清除事件暂未覆盖（上多 hart 前必须补）。
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/12-misc/12-misc.inc"
@@ -111,7 +111,7 @@
 	__PT_SC_LD	16, sc.b.nn, lr.b.nn, rd2, A13, 0xFEDCBA9876543210, 0xDEADBEEFCAFEF00D, 0x0000000000000000, 0xFE0DBA9876543210, 1
 
 	@@ ---- 保留粒度（用户裁定 2026-11-14）：键 = 精确地址 + 访问宽度 ----
-	@@ spec/SimRISC-12 §1「保留机制」：清除事件只列「另一 hart 对同一精确地址、相同访问宽度的
+	@@ spec/SimRISC-12「保留机制」：清除事件只列「另一 hart 对同一精确地址、相同访问宽度的
 	@@   store」「本 hart 另一条 lr」「异常或中断进入」「sc 自身」⇒ 同 hart 的普通 store 不清；
 	@@   不同地址 / 不同宽度不匹配。点 17-19 因此**必须成功（0）**。
 
@@ -142,7 +142,7 @@
 	@@ reload=0：rb3 仍指向该数据单元（中间是普通 store 例）
 	__PT_SC_2SC_SELF	21, sc.b.nn, lr.b.nn, rd2, B2, 0x0F1E2D3C4B5A6978, 0x5A5A5A5A5A5A5A5A, 0x9999999999999999, 0x5A1E2D3C4B5A6978
 
-	@@ ---- 异常进入（`ISS-443`）：四路径后 sc 必失败（spec/SimRISC-12 §1）----
+	@@ ---- 异常进入：四路径后 sc 必失败（spec/SimRISC-12）----
 	@@ 落点由 `.org` 钉在 .text 的 0x3000/0x3100/0x3200/0x3300；hmon 返回槽指向落点。
 	@@ 期望全为 1（清除事件），数据单元保持初值（失败不写内存）。
 

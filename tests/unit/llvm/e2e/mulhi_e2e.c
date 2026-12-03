@@ -1,10 +1,10 @@
-/* mulhi_e2e.c — LLVM-073t (M6, ISS-176 / G2) end-to-end vector.
+/* mulhi_e2e.c — LLVM-073t (M6,/ G2) end-to-end vector.
  *
  * Freestanding (no libc): crt0 reports `main`'s return value as the guest exit
- * code (low byte; tests/shared/crt0/minimal_crt0.s, contract-semihosting.md §3).
+ * code (low byte; tests/shared/crt0/minimal_crt0.s, contract-semihosting.md).
  *
  * Exercises the 64x64 high-half multiply that G2 was about.  The DADAO `mul.uo`
- * instruction produces the full 128-bit product (contract-isa.md §6.1.4:
+ * instruction produces the full 128-bit product (contract-isa.md:
  * rdha:rdhb = rdhc x rdhd), so both the high half (`mulhu`) and the whole
  * product (`umul_lohi`) are selectable natively.  Because the exit code is only
  * the low byte, this one source is compiled once per BYTE (0..7) and the

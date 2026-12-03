@@ -28,11 +28,11 @@
 > **P6 后清理（2026-10-28，`TESTCASES-084t`）**：顶层 `e2e/` → `tests/unit/llvm/e2e/`；
 > 旧 `llvm/` 迁移期符号链接与旧 `min_rom_probe_*` 薄 wrapper 已删除；
 > 5 个用例目录的 `.gitkeep` 与 `__pycache__` 已清。
-> **下文 §1/§2/§3/§8 的路径与计数是迁移前快照**（067t 口径）；**P6/084t 后的现场值**见本节末
+> **下文的路径与计数是迁移前快照**（067t 口径）；**P6/084t 后的现场值**见本节末
 > 「P6 现场复核」「084t 现场复核」；最新布局与入口见 `tests/README.md`。
 > **计数口径**：全部由命令现场统计（不含 `.git`、`.work`、`.cache`）；「文件数」= `find … -type f` 的**磁盘**文件（含被 `.gitignore` 忽略的 `__pycache__/*.pyc`）；「入库」另列 `git ls-files` 计数。
 > **机器可核**：文末「计数锚点」块由 `.work/evidence/TESTCASES-067t/run.sh` 现场重算逐项比对；测试一改，锚点必须同步，否则证据脚本红。
-> **层级**（本盘点用；正式定义见 `docs/Process-09-测试组织规范.md` §3.1）：**I** 指令级 · **S** 系统级 · **E** 端到端 · **U** 工具单测。
+> **层级**（本盘点用；正式定义见 `docs/Process-09-测试组织规范.md`）：**I** 指令级 · **S** 系统级 · **E** 端到端 · **U** 工具单测。
 > **事实/推测分离**：标「推测」的条目未经验证；其余均有本页所附命令或门控日志支撑。
 
 ---
@@ -53,7 +53,7 @@
 口径说明（易错点）：
 
 - `.dadao/` 被 `.gitignore:8` 整体忽略 ⇒ `.dadao/tests/` **全部是生成物**，不入库。
-- `tests/` 中 `__pycache__/` 被 `.gitignore:11` 忽略 ⇒ 9 个 `.pyc` 是**磁盘残留**而非资产（§7.5）。
+- `tests/` 中 `__pycache__/` 被 `.gitignore:11` 忽略 ⇒ 9 个 `.pyc` 是**磁盘残留**而非资产。
 
 ---
 
@@ -62,11 +62,11 @@
 | 顶层项 | 文件数（入库） | 用途 | 层级 | 门控 / 入口 | 自动? | 覆盖对象 |
 |---|---|---|---|---|---|---|
 | `vectors/` | 25（25） | 独立 ISA 向量：22 YAML / 1,456 例；`inventory.md` 覆盖矩阵、`schema.md` 字段规范 | I | `validate-vectors`(L1)、`check-qemu-smoke`(L2 子集)、`check-qemu-semantics`(L3 全量) | 自动 | M1 152/156、`m9` 34、`m8` 7 个身份 |
-| `llvm/` | 216（214） | LLVM 三档：lit MC 汇编、lit CodeGen 结构、CodeGen 执行程序 + ir-lli 差分清单 | I + E | `check-lit`(L2)、`check-lit-full`(L3)、`test-codegen`/`test-elf`(L2) | 自动（m6 除外，见 §7.3） | 汇编器编码、isel/帧/段结构、IR→运行 |
-| `unit/llvm/e2e/` | 45（44） | 14 个 lit E2E（`.test`）+ 29 个 C/asm 源（含 9 个无 runner 引用，§7.4）；084t 由顶层 `e2e/` 归入 | U | `check-lit`（跑 `lit/`） | 自动（9 个源已死，§7.4） | 编译→链接→运行整体链路 |
+| `llvm/` | 216（214） | LLVM 三档：lit MC 汇编、lit CodeGen 结构、CodeGen 执行程序 + ir-lli 差分清单 | I + E | `check-lit`(L2)、`check-lit-full`(L3)、`test-codegen`/`test-elf`(L2) | 自动（m6 除外，见） | 汇编器编码、isel/帧/段结构、IR→运行 |
+| `unit/llvm/e2e/` | 45（44） | 14 个 lit E2E（`.test`）+ 29 个 C/asm 源（含 9 个无 runner 引用）；084t 由顶层 `e2e/` 归入 | U | `check-lit`（跑 `lit/`） | 自动（9 个源已死） | 编译→链接→运行整体链路 |
 | `scripts/` | 30（24） | 共享 harness：向量→二进制构建、QEMU 单例/批量运行、冒烟驱动、bootrom/lds/crt0、dump 校验 | U（+I/S 载体） | 被 `check-qemu-*`、`test-codegen/elf/semihost`、`semantics_gate.py` 调用 | 自动（含手工 CLI） | harness 自身正确性、测试机约定 |
-| `atomics/` | 0（退役） | 5 个 C 探针已于 `m13-testcases-050` 退役（裁定 A）；编译器语义层 → `tests/unit/llvm/e2e/atomics_e2e.c`，争用/内存序 → `tests/inst/MIGRATION.md` GAP 节 | I | `check-lit`（e2e 真跑） | 自动 | 原子内建/子字宽 RMW/`ISS-312`/`ISS-313` |
-| `clmul/` | 0（退役） | 4 个 C/IR 探针（边界/GHASH/CRC-32C + IR）已于 `m15-testcases-008` 退役；ISA 语义 → `tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S`（`check-inst-asm`），编译器侧 → `lit/CodeGen/DADAO/clmul.ll` + `unit/llvm/e2e/lit/clmul_builtin.test`（`check-lit`）；i128 composite / GHASH / CRC-32C 运行期覆盖随之下线（§6） | I | 无（探针目标已删） | — | — |
+| `atomics/` | 0（退役） | 5 个 C 探针已于 `m13-testcases-050` 退役（裁定 A）；编译器语义层 → `tests/unit/llvm/e2e/atomics_e2e.c`，争用/内存序 → `tests/inst/MIGRATION.md` GAP 节 | I | `check-lit`（e2e 真跑） | 自动 | 原子内建/子字宽 RMW/``/`` |
+| `clmul/` | 0（退役） | 4 个 C/IR 探针（边界/GHASH/CRC-32C + IR）已于 `m15-testcases-008` 退役；ISA 语义 → `tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S`（`check-inst-asm`），编译器侧 → `lit/CodeGen/DADAO/clmul.ll` + `unit/llvm/e2e/lit/clmul_builtin.test`（`check-lit`）；i128 composite / GHASH / CRC-32C 运行期覆盖随之下线 | I | 无（探针目标已删） | — | — |
 | `qemu/` | 1（1） | 占位 README（QEMU 组件测试落点，暂无内容） | — | 无 | — | — |
 | `case-ledger.tsv` | 1（1） | 逐条身份清单（生成物，`--write` 重生成） | — | `check-case-ledger`(L1) | 自动 | 删用例/pattern 的哨兵 |
 
@@ -103,13 +103,13 @@
 | `codegen/`（M3） | 17 | 15 `.ll` + `expected.yaml`(15 程序) + README | `test-codegen`(L2) |
 | `codegen/m4/` | 12 | 10 `.ll`（5 程序，main+lib 成对）+ 清单 | `test-elf`(L2) |
 | `codegen/m5/` | 12 | 10 `.s`（semihost/CFX 权限）+ 清单 | `test-semihost`(L2) |
-| `codegen/m6/` | 11 | 8 `.ll`（7 raw-bin + 1 ELF）+ 2 清单 | **无 make 目标**（§7.3） |
+| `codegen/m6/` | 11 | 8 `.ll`（7 raw-bin + 1 ELF）+ 2 清单 | **无 make 目标** |
 | `ir-lli/` | 2 | `manifest.yaml`：include **20** / exclude **79**（含理由分类；084t 补齐 M10 分类） | `test-m6`(L3) |
 
 ### 3.3 `tests/unit/llvm/e2e/`（45；084t 由顶层 `e2e/` 归入）
 
 - `lit/`：14 个 `.test` / 96 条 RUN + `lit.cfg.py`；覆盖 smoke（add/arith/jump/fp）、FP p0/p1、FMA、clmul builtin、weak/undef、narrow-int、p2align、CM 模型、clang target。
-- 顶层 29 个源：`.c` 24 / `.s` 4 / `.lds` 1；其中 **20 个被 `.test` 引用**、**9 个无 runner 引用**（§7.4）。
+- 顶层 29 个源：`.c` 24 / `.s` 4 / `.lds` 1；其中 **20 个被 `.test` 引用**、**9 个无 runner 引用**。
 
 ### 3.4 `tests/scripts/`（**P6 已删除**；此处只留去向）
 
@@ -152,7 +152,7 @@
 | `elf-e2e/` | 16 | 88 K | `test-elf` | 是 | 每次 `rm -rf` |
 | `m5-e2e/` | 41 | 2.1 M | `test-semihost` | 是 | 每次 `rm -rf` |
 | `ir-lli-diff/` | 76 | 340 K | `test-m6` [2/3] → `diff_ir_lli.py` | 是 | — |
-| `lit-output/` | 143 | 680 K | `check-lit` / `check-lit-full`（4 个 lit suite 的 `test_exec_root`） | 部分（含 `.lit_test_times.txt` 时间戳 ⇒ **不可能逐字节**） | 见 §5.3 |
+| `lit-output/` | 143 | 680 K | `check-lit` / `check-lit-full`（4 个 lit suite 的 `test_exec_root`） | 部分（含 `.lit_test_times.txt` 时间戳 ⇒ **不可能逐字节**） | 见|
 | `harness/` | 4 | 64 K | `check-qemu-semantics`（`gate/`）、`check-qemu-smoke`（`smoke/`）、`verify_harness_dump.py`（`dumps/`） | 是 | 3 种来源共用一目录 |
 | `bootrom/` | 13 | 373 K | `build-bootrom`（legacy 5 + `step5/` 8 = 三 ELF/三对象/BootROM/平铺） | 是 | — |
 | `smoke/` | 2 | 48 K | `run_qemu_smoke.py` 的**默认** `--work-dir`（Makefile 传 `harness/smoke`） | 是 | 旧默认落点残留（2026-10-11） |
@@ -192,7 +192,7 @@
 | `check-arch` | L3 | `check-arch-smoke` + cfx min-ROM 探针 044/045/049 | 同上 | `.work/log/arch/check-arch*.log` |
 | `test-semihost` | 别名 | → `check-arch-smoke`（旧前置 `test-elf`/`test-codegen`/`check` 保留） | 同上 | 同上 |
 | `test-m6` | L3 | lit-full + ir-lli 19 + Embench 38 | `ir-lli-diff`、`m6-embench` | `.work/log/integ/test-m6-*.log` |
-| （`clmul` 探针目标） | — | **已退役**（`m15-testcases-008`；历史 627 例 × O0/O2）；承接方见 §6 | — | — |
+| （`clmul` 探针目标） | — | **已退役**（`m15-testcases-008`；历史 627 例 × O0/O2）；承接方见| — | — |
 | `check-picolibc-tests` | L2 | fast 档 20（18 pass / 2 excluded） | `.work/build/picolibc*` | stdout |
 | `check-picolibc-tests-full` | opt | full 档 235（209 pass / 1 fail / 22 excluded / 3 blocked，最近日志） | 同上 | stdout |
 | `test-picolibc-smoke` | opt | `printf("hi")` 端到端 | `.work/build/picolibc-smoke` | stdout |
@@ -228,12 +228,12 @@
 ## 7. 已知问题清单（供重组方案决策；本册不修）
 
 1. **职责重叠（已消解一部分）**：顶层 `atomics/`、`clmul/`（探针源）已分别于 `m13-testcases-050`、`m15-testcases-008` 退役删除 ⇒ 与 `vectors/atomics/`、`vectors/clmul/`（向量）的同名不同物问题不再存在；`tests/unit/llvm/codegen`（执行程序）与 `tests/unit/llvm/lit/CodeGen`（结构断言）仍易混。
-2. **无统一入口**：仓库没有「列出全部用例 / 按 ID 跑一个用例」的 runner；入口 = §5.2 的 21 个目标 + 手工 README 命令。
+2. **无统一入口**：仓库没有「列出全部用例 / 按 ID 跑一个用例」的 runner；入口 =的 21 个目标 + 手工 README 命令。
 3. **m6 执行向量无门控**：`tests/unit/llvm/codegen/m6` 8 程序只能手工跑；`codegen-m6/`、`elf-m6/` 为手工产物目录。
 4. **9 个 e2e 源无 runner**：`fp_codegen.c`、`fp_hfa.c`、`i1_load_e2e.c`、`large_const_cmp_e2e.c`、`mulhi_e2e.c`、`selectcc_e2e.c`、`setcc_e2e.c`、`smulhi_e2e.c`、`switch_jt_e2e.c`（仅归档任务书引用）。
 5. **`.pyc` 残留**（084t 已清理）：`tests/**/__pycache__/` 仅运行期垃圾、不入库。
 6. **孤儿生成物 1.2 G 中约 210 M 不可重生成**：`llvm-ts-user-050t/`（209 M，脚本已不存在）、`libc-argv-{static,dynamic}/`（1.2 M）、`smoke/`（48 K，旧默认落点）。
-7. **`rev.yaml` 与生成器漂移**：`generate_rev_vectors.py --check` **FAIL**（62 例 `spec_cite` 仍是旧小节名，生成器现派生 `SimRISC-04: rev.o`）；因 `rev` 不在任何门控，漂移未被发现（实测见 `docs/Process-09…` §5.3）。
+7. **`rev.yaml` 与生成器漂移**：`generate_rev_vectors.py --check` **FAIL**（62 例 `spec_cite` 仍是旧小节名，生成器现派生 `SimRISC-04: rev.o`）；因 `rev` 不在任何门控，漂移未被发现（实测见 `docs/Process-09…`）。
 8. **`.dadao/tests` 无清理目标**：`clean-work` 不含它；1.2 G 只增不减。
 9. **`lit-output` 含时间戳**（`.lit_test_times.txt`）⇒ 该目录**不可能**逐字节复现；确定性判据必须排除运行脚手架。
 

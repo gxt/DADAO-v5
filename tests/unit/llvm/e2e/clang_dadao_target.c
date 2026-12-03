@@ -12,7 +12,7 @@ struct pair {
 };
 
 /* <=64-byte aggregates are passed/returned by value: the return lands in
- * rd8/rd9, the argument in rd16/rd17 (contract-abi §6.1/§6.4). */
+ * rd8/rd9, the argument in rd16/rd17 (contract-abi). */
 struct pair clang_mkpair(long a, long b) {
   struct pair p;
   p.a = a;

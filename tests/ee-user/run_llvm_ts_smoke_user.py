@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """llvm-test-suite 用户态 smoke 代表集（L2；TESTCASES-075t）。
 
-`check-tset-llvm-smoke` 的载体。代表集**机械派生**，无手工清单（`Process-07 §3`）：
+`check-tset-llvm-smoke` 的载体。代表集**机械派生**，无手工清单（`Process-07`）：
 
-  1. 用真实驱动 `run_llvm_ts_user.py::discover()` 现场枚举用例；
+  1. 用真实驱动 `run_llvm_ts_user.py::discover` 现场枚举用例；
   2. **类别 = 上游套件的三棵树**（`MultiSource/Applications`、
      `MultiSource/Benchmarks`、`SingleSource/Benchmarks`，由驱动现场给出）；
   3. 每类取**源码字节数最小**的用例（ties 按 case id）——确定性规则，既保证

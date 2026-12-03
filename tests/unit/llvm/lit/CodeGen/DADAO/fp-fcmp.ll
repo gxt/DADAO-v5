@@ -1,13 +1,13 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-126t (ISS-188): all twelve `fcmp` conditions reach the hardware FP
+; LLVM-126t: all twelve `fcmp` conditions reach the hardware FP
 ; compare `foqcmp`/`ftqcmp` -- one compare instruction per condition, no
-; libcall.  contract-fp.md §8: the compare writes -1/0/1 for ordered results
+; libcall.  contract-fp.md: the compare writes -1/0/1 for ordered results
 ; and a *positive* qNaN for unordered, so the ordered/unordered predicates that
 ; are not a plain sign/zero test (UNO, ORD, ONE) add one integer `cmp.si`
 ; against 1; everything else is one compare + one `cs.*` conditional
-; assignment (contract-isa.md §6.5).
+; assignment (contract-isa.md).
 ;
 ; The predicates below are the complete LLVM set:
 ;   ordered:   oeq ogt oge olt ole one ord

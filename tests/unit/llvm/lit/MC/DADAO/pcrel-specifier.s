@@ -4,8 +4,8 @@
 @@ RUN: echo 'aip.si rb4, %%pcrel_hi(extg'      | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-NORPAREN
 @@ RUN: echo 'aip.si rb4, %%pcrel_hi extg'      | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-NOLPAREN
 
-@@ Relocation specifiers `%pcrel_hi(expr)` / `%pcrel_lo(expr)` (ADR-0029 D2;
-@@ contract-elf.md §3.1/§3.2): the assembler must PARSE the '(' ')' pair that
+@@ Relocation specifiers `%pcrel_hi(expr)` / `%pcrel_lo(expr)`
+@@ contract-elf.md): the assembler must PARSE the '(' ')' pair that
 @@ wraps the inner expression and keep it as the fixup's value -- the low half of
 @@ the IP-relative pair has no other spelling, so the printer's
 @@ `... [rbX, %pcrel_lo(<site>)]` form (what `clang -S` emits) has to read back.
@@ -21,14 +21,14 @@
 @@ show-encoding-fixup-bigendian.s.  The streamer used to trip its own
 @@ `assert(Bit == 0 && "Encoder wrote into fixed up bit!")` for a partially
 @@ covered byte on this big-endian target, because the 12-bit fixup's
-@@ TargetOffset was given in little-endian bit order; LLVM-132t (ISS-232) moved
+@@ TargetOffset was given in little-endian bit order; LLVM-132t  moved
 @@ it to the MSB-first offset (20).  Object emission was never affected -- that
 @@ is what RUN 1/2 pin.
 @@
 @@ The expectation values are the contract's, not the implementation's: the high
 @@ record lands on the `aip.si` imms18 (type 14) and the low record on the paired
 @@ `ld.o` imms12 (type 15) with the *site* as pairing information (section
-@@ symbol `.text` + addend = site address, contract-elf.md §3.1).
+@@ symbol `.text` + addend = site address, contract-elf.md).
 
 @@ CHECK:      Relocation {
 @@ CHECK-NEXT:   Offset: 0x0

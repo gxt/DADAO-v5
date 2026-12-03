@@ -3,16 +3,16 @@
  *
  * Purpose: the first user program the K1 kernel must be able to run from the
  * built-in initramfs.  It exercises exactly the four syscalls the K0 MVP is
- * scoped to (`.tao/contracts/contract-syscall.md` §1.1/§3/§4; syscall numbers
+ * scoped to (`.tao/contracts/contract-syscall.md`//; syscall numbers
  * come from the locked kernel `scripts/syscall.tbl`, never from a literal
  * here — the C code uses the musl headers' `SYS_*` macros):
  *
  *   getpid      (172)  pid must be > 0
- *   write       ( 64)  banner to fd 1 (partial writes are retried), errors
+ *   write       (64)  banner to fd 1 (partial writes are retried), errors
  *                      and diagnostics to fd 2 (best effort)
  *   brk         (214)  read the break, grow it by one DADAO page (64 KiB),
  *                      read it back to confirm
- *   exit_group  ( 94)  normal exit 0
+ *   exit_group  (94)  normal exit 0
  *
  * Exit codes (deliberately distinguishable so the kernel-side smoke can tell
  * which step failed):

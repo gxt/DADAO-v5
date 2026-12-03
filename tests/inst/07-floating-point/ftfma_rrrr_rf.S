@@ -1,6 +1,6 @@
 @@ ftfma_rrrr_rf — ftfma rfHA, rfHB, rfHC, rfHD（rrrr, opc 0x5E，fused multiply-add，单次舍入）
 @@ 大类：07-floating-point（浮点运算，`spec/SimRISC-07`）；册目录 `tests/inst/07-floating-point/`
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 每个用例：清 rf0[4:0] → 设 rf0[33:32] → 执行 → 断言 rf0[4:0]（NV=1/DZ=2/OF=4/UF=8/NX=16）
 @@   → 比对结果（二者共用点号）；ft 只比低 32 位（高 32 位不作规定）
@@ -58,7 +58,7 @@
 	@@ 目的 = 加数（rf9 = 2 × 3 + rf9）
 	TEST_FP4	19, ft, ftfma, rf9, rf6, 0x0000000040000000, rf7, 0x0000000040400000, rf9, 0x0000000040800000, 0, 0x0000000041200000, 0x00
 
-	@@ ---- 收窄补点（m13-testcases-044；原 C 探针覆盖、本载体缺的边界，依据 `spec/SimRISC-07 §2.5`）----
+	@@ ---- 收窄补点（m13-testcases-044；原 C 探针覆盖、本载体缺的边界，依据 `spec/SimRISC-07`）----
 	@@ 轻微溢出：精确和 = ft_max + 2^102（1/4 ulp，ulp = 2^104）> max，
 	@@   RNE 的无限指数舍入结果仍为 ft_max ⇒ 不构成溢出 ⇒ 结果 ft_max、只置 NX
 	TEST_FP4	20, ft, ftfma, rf5, rf6, 0x000000007F7FFFFF, rf7, 0x000000003F800000, rf8, 0x0000000072800000, 0, 0x000000007F7FFFFF, 0x10
@@ -68,7 +68,7 @@
 	TEST_FP4	22, ft, ftfma, rf5, rf6, 0x0000000000000001, rf7, 0x000000003FA00000, rf8, 0x0000000000000000, 0, 0x0000000000000001, 0x18
 	@@ 同一输入在 RUP 下舍到 2 单位（2^-148），UF|NX
 	TEST_FP4	23, ft, ftfma, rf5, rf6, 0x0000000000000001, rf7, 0x000000003FA00000, rf8, 0x0000000000000000, 3, 0x0000000000000002, 0x18
-	@@ Inf 作加数：1 × 2 + (−Inf) ⇒ −Inf，不置标志（`§2.5`「特例」第 3 条）
+	@@ Inf 作加数：1 × 2 + (−Inf) ⇒ −Inf，不置标志（「特例」第 3 条）
 	TEST_FP4	24, ft, ftfma, rf5, rf6, 0x000000003F800000, rf7, 0x0000000040000000, rf8, 0x00000000FF800000, 0, 0x00000000FF800000, 0x00
 
 	@@ ---- 边界补齐（m20-testcases-009；0×Inf 优先 / NaN 加法数 / tininess-after-rounding）----
@@ -81,7 +81,7 @@
 	@@ 加数为 sNaN ⇒ qNaN + NV（有限积不掩盖 sNaN）
 	TEST_FP4	28, ft, ftfma, rf5, rf6, 0x000000003F800000, rf7, 0x000000003F800000, rf8, 0x000000007F800001, 0, 0x000000007FC00000, 0x01
 	@@ tininess-after-rounding（RNE）：最大次正规 × (1+2^-23) 的精确积 = min_normal − 2^-172，
-	@@   舍入后等于最小正规 ⇒ 非 tiny ⇒ 只置 NX、不置 UF（`SimRISC-07 §1.3/§2.5`）
+	@@   舍入后等于最小正规 ⇒ 非 tiny ⇒ 只置 NX、不置 UF（`SimRISC-07/`）
 	TEST_FP4	29, ft, ftfma, rf5, rf6, 0x00000000007FFFFF, rf7, 0x000000003F800001, rf8, 0x0000000000000000, 0, 0x0000000000800000, 0x10
 	@@ 同一输入 RTZ 舍到最大次正规（舍入后仍 tiny 且 inexact）⇒ UF|NX
 	TEST_FP4	30, ft, ftfma, rf5, rf6, 0x00000000007FFFFF, rf7, 0x000000003F800001, rf8, 0x0000000000000000, 1, 0x00000000007FFFFF, 0x18

@@ -1,10 +1,10 @@
 ;
 ; RUN: %llc -march=dadao -O0 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-111t: ADR-0031 D7 stack alignment for 16-byte values.
+; LLVM-111t:stack alignment for 16-byte values.
 ; There are 16 RD and 16 RF slots.  With both banks filled by named arguments
 ; the following 8-byte value goes to [rb1, 0]; the f128 behind it must skip the
-; odd 8-byte slot and land at [rb1, 16]/[rb1, 24] (high half first, D6), and
+; odd 8-byte slot and land at [rb1, 16]/[rb1, 24] (high half first), and
 ; the next 8-byte value at [rb1, 32].  The callee reads the same offsets.
 ;
 ; CHECK-LABEL: caller_spill:

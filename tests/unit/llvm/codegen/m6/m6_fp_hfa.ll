@@ -2,7 +2,7 @@
 ; aggregate) argument/return ABI.
 ; A `{double, double}` aggregate is an HFA <= 64 bytes, so it travels entirely
 ; in the RF bank: the two fields are passed in rf16/rf17 and returned in
-; rf8/rf9 (contract-abi.md §6.1/§6.4, SPEC-127t/LLVM-066t).  Both callees are
+; rf8/rf9 (contract-abi.md/, SPEC-127t/LLVM-066t).  Both callees are
 ; noinline so the aggregate ABI is exercised instead of being folded away.
 ; The L2 register shape is asserted by tests/unit/llvm/lit/CodeGen/DADAO/fp-codegen.ll.
 ;

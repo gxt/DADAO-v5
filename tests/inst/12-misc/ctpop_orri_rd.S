@@ -1,5 +1,5 @@
 @@ ctpop_orri_rd.S — ctpop rdHB, rdHC, immu6（orri, opc 0x47／ha 0x25）
-@@ 大类：12-misc（其它指令 · 位扫描与位计数 `spec/SimRISC-12 §3`）；册目录 `tests/inst/12-misc/`
+@@ 大类：12-misc（其它指令 · 位扫描与位计数 `spec/SimRISC-12`）；册目录 `tests/inst/12-misc/`
 @@ id：ctpop_orri_rd　形式：orri　opc：0x47／ha 0x25　mask：0xFFFC0000　value：0x47940000　目的银行：RD
 @@ 语义：统计有效位 `rdHC[hd:0]`（hd = immu6 = 有效位上界，0..63）内 1 的个数；
 @@   `rdHC[63:hd+1]` 不参与运算；结果 ∈ 0..64 **写满 64 位**（高位置 0，值语义）
@@ -10,11 +10,11 @@
 @@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rd` 拼初值；本册无需内存期望表）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 6 / boundary 9 / legality 1（链例）/ overlap 1（链例 18）+ 故障例 1（dst_rd0）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联；
 @@   目的初值一律置全 1 ⇒ 若实现只写低位 / 不清高位，断言必红（fail-closed）
-@@ 期望来自 spec/SimRISC-12 §3 + contracts/opcodes.yaml + legality_rules.yaml::dst_rd0（不从实现反推）
+@@ 期望来自 spec/SimRISC-12、contracts/opcodes.yaml、legality_rules.yaml::dst_rd0（不从实现反推）
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/12-misc/12-misc.inc"

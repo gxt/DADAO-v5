@@ -2,14 +2,14 @@
 @@
 @@ Pipeline under test:
 @@   RD immediates -> rd2rf -> RF
-@@   ftadd  (f32 add, contract-fp.md §5)
-@@   ft2it  (f32 -> signed int32, contract-fp.md §3)
-@@   cmp.so (integer equality, contract-isa.md §6.2.2) -> br.nz -> SYS_EXIT
+@@   ftadd  (f32 add, contract-fp.md)
+@@   ft2it  (f32 -> signed int32, contract-fp.md)
+@@   cmp.so (integer equality, contract-isa.md) -> br.nz -> SYS_EXIT
 @@
 @@ Program: rf1 = 1.5, rf2 = 2.25; rf3 = ftadd(rf1, rf2); rd3 = ft2it(rf3);
 @@          PASS iff rd3 == 3.
 @@
-@@ Exit channel (ADR-0020 D8): semihosting SYS_EXIT replaces the legacy MMIO halt device.
+@@ Exit channel: semihosting SYS_EXIT replaces the legacy MMIO halt device.
 @@   rd16 = service number 0x18 (SYS_EXIT); rb16 = argument-block pointer;
 @@   block = {0x20026 (ADP_Stopped_ApplicationExit), code}.  0x00 = PASS,
 @@   non-zero = FAIL.
@@ -28,23 +28,23 @@
 @@                        -> 0_10000000_11100000000000000000000 = 0x40700000
 @@
 @@   ft2it (float->int, explicit RTZ 0x04): 3.75 -> 3.  Truncation is the
-@@   project-established f->i semantics (contract-fp.md §3; SimRISC-07
+@@   project-established f->i semantics (contract-fp.md; SimRISC-07
 @@   §格式转换指令; the task's own candidate scenario states
 @@   "ft2it 向零截断 -> 3"). Result is 3 = 0x00000003.
 @@
 @@ ── Bit-pattern construction ────────────────────────────────────────────────
 @@   set.zw rdN, wp1, immu16 sets wyde #1 = register bits[31:16]; bits[15:0]
-@@   stay 0 (all other rd/rb/ra = 0 at entry per ADR-0004 D6.5). Thus:
+@@   stay 0 (all other rd/rb/ra = 0 at entry per). Thus:
 @@     rd1 = 0x0000_0000_3FC0_0000  (f32 1.5 in the low 32 bits)
 @@     rd2 = 0x0000_0000_4010_0000  (f32 2.25)
-@@   rd2rf copies the full 64-bit word unchanged into RF (contract-fp.md §12);
-@@   the ft format uses only the low 32 bits (contract-fp.md §1).
+@@   rd2rf copies the full 64-bit word unchanged into RF (contract-fp.md);
+@@   the ft format uses only the low 32 bits (contract-fp.md).
 @@
 @@ NOTE (see smoke_add.s): the wyde position must be written as a named token
 @@   wp0/wp1/wp2/wp3. Bare numeric 0/1/2/3 is rejected by the assembler (Error);
-@@   wpN is encoded verbatim (LLVM-045t / ISS-128).
+@@   wpN is encoded verbatim (LLVM-045t).
 @@
-@@ Entry state (ADR-0004 D6.5):
+@@ Entry state:
 @@   rb0=ENTRY (PC), rb1=SP, rb2=ENTRY
 @@   rd0=0 (hardwired), all other rd/rb/ra = 0; rf0 = FCSR = 0
 

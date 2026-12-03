@@ -3,8 +3,8 @@
 ;
 ; LLVM-074t (M6): real tail call.  DADAO has no tail-call *instruction* -- every
 ; `call` computes a return address and pushes it on the RegRAS (`ra63`;
-; contract-abi.md §2.3, contract-isa.md §8.4) -- but it does have a plain
-; `jump`, which pushes *nothing* on the RegRAS (contract-isa.md §8.3).  A tail
+; contract-abi.md, contract-isa.md) -- but it does have a plain
+; `jump`, which pushes *nothing* on the RegRAS (contract-isa.md).  A tail
 ; call is therefore lowered to a tail-jump: the caller tears its frame down
 ; (the tail-jump pseudo is isReturn, so PEI emits the standard epilogue right
 ; before it) and JUMPS to the callee, so the callee's `ret` pops the *caller's*
@@ -12,7 +12,7 @@
 ; `call` followed by a `ret`.
 ;
 ; The return-value convention is unchanged: the callee returns in rd8 (integer)
-; / rb8 (pointer) (contract-abi.md §4.4), and the epilogue does not touch those
+; / rb8 (pointer) (contract-abi.md), and the epilogue does not touch those
 ; registers, so a returned value is forwarded implicitly by the jump.
 ;
 ; Only tail calls whose arguments all fit the register banks and that are

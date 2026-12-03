@@ -1,8 +1,8 @@
-@@ ABI probe for LLVM-127t / ISS-310.
+@@ ABI probe for LLVM-127t /.
 @@
 @@ `ext_reg` / `ext_reg_u` copy the *whole* 64-bit rd16 argument register to the
 @@ return register rd8 without any re-extension.  A C caller that follows
-@@ contract-abi.md §4.2 therefore hands over a canonical value: sign-extended
+@@ contract-abi.md therefore hands over a canonical value: sign-extended
 @@ for a signed `int` (0xFFFF_FFFF_FFFF_FFFF for -1), zero-extended for an
 @@ `unsigned int` (0x0000_0000_FFFF_FFFF for 0xFFFFFFFF).  Before the frontend
 @@ fix an `int` argument arrived zero-extended, which this probe observes as

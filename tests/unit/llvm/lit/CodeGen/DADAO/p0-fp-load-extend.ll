@@ -5,10 +5,10 @@
 ; where `x` is a `volatile float`).  The expected lowering is derived from the
 ; contracts, not from the old backend:
 ;
-;   * a 4-byte float load uses the RF 4-byte load `ld.t` (contract-fp.md §11
+;   * a 4-byte float load uses the RF 4-byte load `ld.t` (contract-fp.md
 ;     "rf_mem": `ld.t`/`st.t` ... `ld.o`/`st.o` 4B/8B);
 ;   * `fpext f32 -> f64` is the hardware format conversion `ft2fo`
-;     (contract-fp.md §2 "convert_ff").
+;     (contract-fp.md"convert_ff").
 ;
 ; Regression guard: DAGCombiner::visitFP_EXTEND folds `fpext (load f32)` into a
 ; *widening* any-extend load to f64 whenever the (f64<-f32) EXTLOAD action is

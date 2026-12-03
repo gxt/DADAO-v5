@@ -1,7 +1,7 @@
-/* Dynamic-loader probe (TESTCASES-046t dynamic round, ISS-258 follow-up).
+/* Dynamic-loader probe (TESTCASES-046t dynamic round, follow-up).
  *
  * Prints the auxv entries the loader must supply for a dynamically linked
- * DADAO executable (contract-dynlink.md §6.3) and the /proc/self/maps line
+ * DADAO executable (contract-dynlink.md) and the /proc/self/maps line
  * that carries the interpreter.  The evidence script compares these values
  * with the ELF headers it parses itself:
  *

@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-105t (ISS-267 ①): a vector load whose type must be widened.
+; LLVM-105t (①): a vector load whose type must be widened.
 ;
 ; clang's SROA rewrites a 24-byte aggregate copy (`struct S { int a..f; }`) into
 ; `load <6 x i32>` / `store <6 x i32>` even for a scalar-only target.  DADAO
@@ -14,7 +14,7 @@
 ;
 ; This is the minimal IR form of the crashers (lencod explicit_gop.c: v6i32,
 ; obsequi negamax.c: v3i32); the expected instructions follow the ISA
-; (`ld.ut` = unsigned tetra load, `st.t` = tetra store; contract-isa.md §3.1.1).
+; (`ld.ut` = unsigned tetra load, `st.t` = tetra store; contract-isa.md).
 
 ; CHECK-LABEL: copy6:
 ; CHECK-COUNT-6: ld.ut rd

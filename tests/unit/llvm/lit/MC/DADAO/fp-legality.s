@@ -112,7 +112,7 @@ cs.n {rd1}?, rf4, rf0, rf8
 @@ mreg_range_overflow: `{rf0:rf63}` (count 64) in a copy and an RF ldm.
 @@ ERR-OVF: error: invalid '{{[a-z0-9.]+}}': register range too long (mreg_range_overflow)
 @@
-@@ Braces are not part of the 18 single-register conversion forms (ADR-0050):
+@@ Braces are not part of the 18 single-register conversion forms:
 @@ both `{r}` and `{a:b}` are rejected instead of silently dropping the range,
 @@ and the low-6-bit third operand is mandatory.
 @@ ERR-BRACE: error: invalid '{{[a-z0-9.]+}}': this conversion takes single registers plus an explicit low-6-bit operand; brace/range notation is not accepted (ADR-0050)

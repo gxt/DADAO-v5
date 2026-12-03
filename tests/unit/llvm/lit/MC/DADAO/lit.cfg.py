@@ -25,7 +25,7 @@ config.suffixes = [".s"]
 config.test_format = lit.formats.ShTest(False)
 
 # Resolve the repo root (the dir holding the install-dirs manifest) and the
-# single-source-of-truth path module (ADR-0016 D7), used both to locate the
+# single-source-of-truth path module, used both to locate the
 # tools and to place lit's scratch output.
 here = os.path.dirname(os.path.abspath(__file__))
 root = here
@@ -38,7 +38,7 @@ import paths as dadao_paths
 
 # Locate tools: prefer config.llvm_tools_dir (set by a site config) and the
 # LLVM_TOOLS_DIR env override; otherwise default to the install root's host
-# toolchain bin (ADR-0016 D9).
+# toolchain bin.
 tools_dir = getattr(config, 'llvm_tools_dir', None)
 if not tools_dir:
     tools_dir = os.environ.get('LLVM_TOOLS_DIR', '')
@@ -71,7 +71,7 @@ config.substitutions.append(("%FileCheck", file_check))
 config.substitutions.append(("%not", not_tool))
 
 # test_exec_root: lit's scratch output goes under the SDK test-artifacts root
-# (.dadao/tests/lit-output/<name>, ADR-0016 D6), resolved through
-# tools/infra/paths.py (D7), so tests never pollute the source tree.
+# (.dadao/tests/lit-output/<name>), resolved through
+# tools/infra/paths.py, so tests never pollute the source tree.
 config.test_exec_root = str(dadao_paths.test_artifacts_dir() / "lit-output" / config.name)
 os.makedirs(config.test_exec_root, exist_ok=True)

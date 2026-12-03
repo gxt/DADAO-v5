@@ -1,10 +1,10 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-073t (M6, ISS-176 / G2): 64x64 multiply high half.
+; LLVM-073t (M6,/ G2): 64x64 multiply high half.
 ;
 ; DADAO's `mul.uo rdha, rdhb, rdhc, rdhd` produces the full 128-bit product
-; (contract-isa.md §6.1.4: rdha:rdhb = rdhc x rdhd, rdha = high, rdhb = low), so
+; (contract-isa.md: rdha:rdhb = rdhc x rdhd, rdha = high, rdhb = low), so
 ; ISD::MULHU (one result: the high half) is `mul.uo dst, rd0, a, b` -- the low
 ; half goes to the hardwired-zero rd0 -- and ISD::UMUL_LOHI (two results: low,
 ; high) is a plain `mul.uo {high, low}, a, b`.

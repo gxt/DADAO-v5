@@ -1,9 +1,9 @@
 @@ Local labels must keep the assembler's in-place resolution: they cannot be
 @@ interposed, so a PC-relative branch/call to a same-section STB_LOCAL /
 @@ temporary symbol is folded into the immediate and adds NO relocation
-@@ (ISS-482; the rule is "linker-visible" only -- forcing a relocation here
+@@ (the rule is "linker-visible" only -- forcing a relocation here
 @@ would bloat every local loop and break the raw-bin M1 pipeline,
-@@ contract-elf.md §6.1.1/§6.3).
+@@ contract-elf.md).
 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %s -o %t.o
 @@ RUN: %llvm_readobj --sections %t.o | %FileCheck %s --check-prefix=SEC

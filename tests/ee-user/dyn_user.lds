@@ -6,21 +6,21 @@
  * 为什么需要单独一份脚本（而不是 lld 默认布局）：
  *   `-fPIC` 的 CodeGen 用 `ld.o rb, [rb0, <slot>]`（`R_DADAO_REL12`，PC 相对、
  *   `imms12` 立即数）访问 `.got` 槽 —— 单指令可及范围只有 **±2 KiB**
- *   （`contract-dynlink.md §3` / `ADR-0026 D5`：不引入 GOT 基址寄存器，取 GOT 槽
+ * （`contract-dynlink.md` / ：不引入 GOT 基址寄存器，取 GOT 槽
  *   一律 PC 相对 + 链接期常量偏移）。而 lld 的默认布局按权限把 RO/RX/RW 分到
- *   不同 PT_LOAD、各自按 `max-page-size`（DADAO = 64 KiB，`DADAO-12 §2.2.2`）对齐
+ *   不同 PT_LOAD、各自按 `max-page-size`（DADAO = 64 KiB，`DADAO-12`）对齐
  *   ⇒ `.got` 落在 `.text` 之后整整一页（实测 65592 B）⇒ 越界。按
- *   `contract-dynlink.md §10④`，越界**必须**是链接期报错（lld 确实报错，不静默），
+ *   `contract-dynlink.md ④`，越界**必须**是链接期报错（lld 确实报错，不静默），
  *   但那样就产不出 ET_DYN。
  *
- * 本脚本的做法 = 沿用 M4 的单一 RAM 区域模型（`ADR-0004 R3`、`tests/ee-tiny/tests_freestanding_tiny.lds`
+ * 本脚本的做法 = 沿用 M4 的单一 RAM 区域模型（`R3`、`tests/ee-tiny/tests_freestanding_tiny.lds`
  * 的 `RAM (rwx)`）：把全部 allocatable 段放进**同一个 RWX PT_LOAD**，`.got` 紧随
  * `.text` ⇒ 槽落在 ±2 KiB 内。`.interp`/`.dynamic`/`.got`/`.got.plt` 另挂在
- * `PT_INTERP` / `PT_DYNAMIC` / `PT_GNU_RELRO`（eager ⇒ 装载后只读，`ADR-0026 D6`）。
+ * `PT_INTERP` / `PT_DYNAMIC` / `PT_GNU_RELRO`（eager ⇒ 装载后只读，）。
  * 全部段必须显式列出：脚本给了 PHDRS 命令后，未列出的段不会自动进任何程序头
  * （实测：漏列 `.dynsym` 等合成段会让 `PT_INTERP.p_filesz` 被撑大）。
  *
- * 边界：本脚本只解决「小模块」的可及性；**通用**解法是 `ADR-0026 D5` 的两段式路径
+ * 边界：本脚本只解决「小模块」的可及性；**通用**解法是 的两段式路径
  * （`ABS48` 序列 + `ldm.o_rrri_rb`，归 LLVM-094t 阶段 C）。
  */
 PHDRS

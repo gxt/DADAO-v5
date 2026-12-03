@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-123t: fused multiply-add (contract-fp.md §fma = SimRISC-07 §2.5).
+; LLVM-123t: fused multiply-add (contract-fp.md §fma = SimRISC-07).
 ;   `fofma rfHA, rfHB, rfHC, rfHD` = rfHA <- rfHB * rfHC + rfHD   (f64, op 0x5F)
 ;   `ftfma ...`                                                    (f32, op 0x5E)
 ; One destination + three sources, ONE rounding.  ISD::FMA is exactly that, so

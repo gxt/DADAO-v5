@@ -1,12 +1,12 @@
 @@ ld.ub_rrii_rd.S — ld.ub rdHA, [rbHB, imms12]（rrii, opc 0x10）
-@@ 大类：01-load-store（取数存数，`spec/SimRISC-01 §1`）
+@@ 大类：01-load-store（取数存数，`spec/SimRISC-01`）
 @@ id：ld.ub_rrii_rd　形式：rrii　opc：0x10　mask：0xFF000000
 @@ 语义：目的 ← zero_extend(mem[EA])；EA = rb[47:0] + imms12（大端；8 位零扩展）
 @@ 对齐：无要求（字节访问）
 @@ 合法性：目的为 0 号寄存器 ⇒ ILLI
 @@ 数据块：`tests/inst/macros/inst_test.inc` 的 TEST_DATA（24 个 8 字节数据单元，字面量见该文件）
 @@ 用例：encoding 2 / legality 3 / semantic 5 / boundary 9 / overlap 2 / rb0 3（链例 25 + 故障例 3；其中 m20 追补：大端字节 4；镜像 = 每 `.S` 一个：链例 + 全部故障例顺序跑，`-defsym CASE_N=<点号>` = 调试用单例模式）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 
 	.include "tests/inst/macros/inst_test.inc"
@@ -48,8 +48,8 @@
 	TEST_LD    17, ld.ub,   rd5,   rb6,   TEST_DATA,          0x020,    0x0000000000000080
 	TEST_LD    18, ld.ub,   rd5,   rb6,   TEST_DATA,          0x088,    0x00000000000000FF
 
-	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00 §2`：rb0 读出 = **当前指令地址**，非「下一条」）----
-	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0（ISS-424）⇒ imm 只能写字面常量；
+	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
+	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0⇒ imm 只能写字面常量；
 	@@   负档 EA = ENTRY+0x2000（死的预设数据槽）、零档 EA = 被测指令自身地址、正档 EA = ENTRY+0x2188。
 	jump	[rb0, __rb0n]
 	.org	0x2000

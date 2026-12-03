@@ -24,13 +24,13 @@
  * numbers are listed next to each block below and in `lit/atomics_e2e.test`.
  *
  * Two regressions that the retired C probes used to carry are kept here as
- * plain assertions (both fixed by LLVM-121t, `ISS-312` / `ISS-313`): the
+ * plain assertions (both fixed by LLVM-121t, `` / ``): the
  * 8-byte `__atomic_store_n` must store the VALUE, not the object address
  * (check 19), and a narrow `compare_exchange` whose compared value has the top
  * bit set must SUCCEED (check 20, `lr.b` zero-extends).
  *
- * Checks 21-24 carry ISS-m20-085: a narrow `lr` writes only the low 8/16/32
- * bits (SimRISC-12 §1.1), so the CAS expansion must zero-extend the value it
+ * Checks 21-24 carry: a narrow `lr` writes only the low 8/16/32
+ * bits (SimRISC-12), so the CAS expansion must zero-extend the value it
  * compares.  Before the fix the compare read the destination register's stale
  * high bits: the CAS never matched, never stored, and a caller that loops on
  * the success flag (`__atomic_exchange_n`, `__atomic_test_and_set`, every
@@ -62,7 +62,7 @@ static uint16_t p16;
 /*
  * Dirty every caller-saved data register with a code-shaped value, so the
  * register the CAS expansion picks for the `lr` destination starts out with
- * non-zero high bits (the shape ISS-m20-085 was measured in).  The registers
+ * non-zero high bits (the shape was measured in).  The registers
  * are clobbered, so the compiler treats them as dead at the atomic that
  * follows -- which is exactly the register it is free to give to `lr`.
  */
@@ -203,19 +203,19 @@ int main(void)
         return 18;                                      /* check 18 */
 
     /* ---- F. retired-probe regressions kept as plain assertions ------------- */
-    p64 = 0x1111111111111111ULL;          /* ISS-312: store the VALUE */
+    p64 = 0x1111111111111111ULL;          /*store the VALUE */
     __atomic_store_n(&p64, 0x5566778899AABBCCULL, __ATOMIC_SEQ_CST);
     if (p64 != 0x5566778899AABBCCULL)                   /* check 19 */
         return 19;
 
-    p8 = 0x80;                            /* ISS-313: top-bit-set narrow CAS */
+    p8 = 0x80;                            /*top-bit-set narrow CAS */
     e8 = 0x80;
     ok = __atomic_compare_exchange_n(&p8, &e8, 0x7F, 0, __ATOMIC_SEQ_CST,
                                      __ATOMIC_ACQUIRE);
     if (!ok || p8 != 0x7F || e8 != 0x80)                /* check 20 */
         return 20;
 
-    /* ---- G. ISS-m20-085: the `lr` destination register is dirty ----------- */
+    /* ---- G.: the `lr` destination register is dirty ----------- */
     p8 = 0;
     dirty_registers();
     r32 = __atomic_exchange_n(&p8, 0x11, __ATOMIC_SEQ_CST);

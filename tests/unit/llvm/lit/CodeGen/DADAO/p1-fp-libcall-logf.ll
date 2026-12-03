@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-089t (ISS-193 (b) residual): the f32 `log` libcall.  The DADAO ISA has no
+; LLVM-089t ((b) residual): the f32 `log` libcall.  The DADAO ISA has no
 ; `flog` instruction (`contracts/opcodes.yaml`, scope `fp` carries only
 ; convert/arith/root/sign/compare/classify), so the `flog` DAG node on f32 is
 ; `Expand`ed to an out-of-line call to the standard C `logf`

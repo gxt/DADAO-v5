@@ -3,7 +3,7 @@
 > **本页给「要跑/要找用例的人」**：目录地图、常用命令、产物落点、覆盖矩阵指针。
 > **现状盘点**（每个目录的文件数/门控/手工-自动/已知问题）：[`INVENTORY.md`](INVENTORY.md)。
 > **组织规范（**生效**，P6 定稿）**：[`../docs/Process-09-测试组织规范.md`](../docs/Process-09-测试组织规范.md)。
-> **分层口径**：门控层 L1/L2/L3 见 `docs/Process-07`；向量层 L1/L2/L3（编码/结构/执行）见 `docs/Process-05`；本页的 **I/S/E/U** 是**资产组织层**（指令级/系统级/端到端/工具单测），定义见 `Process-09 §3.1`。
+> **分层口径**：门控层 L1/L2/L3 见 `docs/Process-07`；向量层 L1/L2/L3（编码/结构/执行）见 `docs/Process-05`；本页的 **I/S/E/U** 是**资产组织层**（指令级/系统级/端到端/工具单测），定义见 `Process-09`。
 
 ---
 
@@ -49,7 +49,7 @@
 - 根级清单 `tests/{inst,arch,unit,tset}.yaml`：每条目**恰好**五项 `id` / `file` / `platforms` / `level`（`smoke|full`）/ `requires`；**空列表 `[]` 合法**。
 - `id` = `<scope>-<name>[-<name>...]-<nnn>`，四份索引内**全局唯一**；`file` 必须位于对应 `tests/<scope>/` 且存在。
 - 门控：`make check-tests-index`（L1，静态、不跑 guest；`tools/testcases/check_tests_index.py --self-test` 含注入反例）。
-- 生成物：`.dadao/tests/`；scope→目录映射表见 `Process-09 §4`（单一真源 `tools/testcases/manage_tests.py::SCOPE_MAP`），清理/复现走 `make clean-tests` / `make test-repro`（见下文 §3）。
+- 生成物：`.dadao/tests/`；scope→目录映射表见 `Process-09`（单一真源 `tools/testcases/manage_tests.py::SCOPE_MAP`），清理/复现走 `make clean-tests` / `make test-repro`（见下文）。
 
 ---
 
@@ -72,7 +72,7 @@
 | `tset/llvm-ts/` | T | llvm-test-suite 套件说明 + L2 代表集规则（语料在 `.work/source/`） | `make check-tset-llvm-smoke` |
 | `tset/embench/` | T | Embench 套件说明 + 套件独有 glue（runtime/boardsupport/头） | `make check-tset-embench-smoke` |
 | `unit/llvm/e2e/lit/*.test` | U | 工具链端到端 smoke/FP/clmul/weak/CM（14）；`TESTCASES-084t` 由顶层 `e2e/` 归入 | `make check-lit` |
-| `unit/llvm/e2e/*.c|*.s|*.lds` | U | 上述 `.test` 的源（9 个已无 runner，见 `INVENTORY §7.4`） | 经 `.test` |
+| `unit/llvm/e2e/*.c|*.s|*.lds` | U | 上述 `.test` 的源（9 个已无 runner，见 `INVENTORY`） | 经 `.test` |
 | `ee-tiny/` | S 载体 | Kaiwu-Tiny 执行环境资产（平铺，`m15-testcases-011`；`m15-testcases-015` 补齐）：5 个驱动（`run_inst_tiny.py` / `run_picolibc_tests_tiny.py` / `run_embench_tiny.py` / `run_ansibench_tiny.py` / `run_picolibc_clock_probe.py`）+ Tiny bootrom/lds/公共宏（`cfx_power_tiny/cfx_hmon_tiny.{S,lds}`、`crt0_tiny_freestanding.S`、`tests_freestanding_tiny.lds`） | `make build-bootrom`；`check-inst-asm` / `check-picolibc-tests` / `test-m6` |
 | `ee-user/` | T 执行环境 | qemu-user / gem5 SE 资产平铺（`m15-testcases-012`）：12 个脚本（三套件全量驱动 + 代表集 + gem5 SE 基线/池 + `tset_matrix_user`）与 `crt0_user.s`/`mem_runtime_user.ll`/`dyn_probe_user.c`/`dyn_user.lds` | `make check-tset-{libc,llvm,embench}-{smoke,full}`、`test-codegen`/`test-elf`/lit/e2e、`test-m6` |
 | `ee-vast/` | S 载体 | Vast 执行环境资产平铺（`m15-testcases-013`；`m15-testcases-015` 补 K1 boot 链）：step5 BootROM 固件 7 件（`power_vast/hmon_vast/smon_vast.{S,lds}` + `README.md`）+ `kernel_vast.lds` + K1 boot 链固件（`hmon_k0_vast`/`smon_k0_vast`/`probe_kernel_k0_vast` 的 `.S`/`.lds`） | `make build-bootrom` → `check-arch{,-smoke}`；`check-interface` / `run_parity`（vast）；`check-linux-k0{,-k1}` / `k0_boot_probe`（K1 链） |
@@ -106,7 +106,7 @@ make check-tset-libc-smoke / check-tset-llvm-smoke / check-tset-embench-smoke   
 
 ```sh
 make clean-tests SCOPE=inst DRY_RUN=1     # 列出将删的目录（不动盘）
-make clean-tests SCOPE=unit               # 真删（按 Process-09 §4 的 scope→目录映射表）
+make clean-tests SCOPE=unit               # 真删（按 Process-09 的 scope→目录映射表）
 make clean-tests SCOPE=l3                 # 删 L3 报告目录（SCOPE=night 删回归运行报告）
 make test-repro  SCOPE=unit               # 两次生产 + 构建产物逐字节比（运行记录排除）
 ```
@@ -142,7 +142,7 @@ python3 tests/ee-tiny/run_inst_tiny.py --books-root tests/inst --scan-only
 arch（`tests/arch/`）单跑：
 
 ```sh
-make build-bootrom                                   # SEE bootrom（源在 tests/ee-tiny/ + tests/ee-vast/）
+make build-bootrom                                   # SEE bootrom（源在 tests/ee-tiny/ + tests/ee-vast）
 python3 tools/testcases/arch/run_m5_e2e.py --only m5_semi_exit
 python3 tools/testcases/arch/run_m5_e2e.py --inject   # 反例自检（FAIL ⇒ 还原 ⇒ 回绿）
 python3 tools/testcases/arch/min_rom_probe_044t.py --list   # cfx min-ROM 场景探针
@@ -169,7 +169,7 @@ make check-lit-full                 # 生成档全量（L3）
 >   `inst/04-arith-logic-octa/clmul.o_rrrr_rd.S`（`check-inst-asm`）承担，编译器侧由
 >   `tests/unit/llvm/lit/CodeGen/DADAO/clmul.ll` + `unit/llvm/e2e/lit/clmul_builtin.test`
 >   （`make check-lit`）承担；**丢掉**的运行期覆盖：i128 composite、GHASH、CRC-32C
->   （见 `INVENTORY.md §6`）。
+>   （见 `INVENTORY.md`）。
 
 ### 2.5 上游套件（opt-in，慢）
 
@@ -198,13 +198,13 @@ make check-picolibc-tests-full     # 全量（235，最近 1 fail / 3 blocked）
 
 - **日志**在 `.work/log/`（`check-<name>.log` 或 `<任务号>-<用途>.log`）。
 - **清理**：`make clean-work` **只删 `.work/`**；`.dadao/tests/` 走 `make clean-tests SCOPE=...`
-  （`DRY_RUN=1` 先看清单；未知 scope / 未归属目录 ⇒ 非零退出）。逐目录来源与可重生成性见 `INVENTORY §4`。
+  （`DRY_RUN=1` 先看清单；未知 scope / 未归属目录 ⇒ 非零退出）。逐目录来源与可重生成性见 `INVENTORY`。
 - **重生成确定性**：`make test-repro SCOPE=...` = 清 → 跑 → 快照 → 清 → 再跑 → 构建产物逐字节比
   （运行记录排除；产物数 0 ⇒ FAIL）。`case-ledger.tsv` 已实测 byte-identical；其
   `asm` 行 = `.S` 载体逐用例身份（删任一用例行 ⇒ `check-case-ledger` 红）。
 
-> **已定（B 形状）**：生成物保留在 `.dadao/tests/`（`ADR-0016 D6`），由 `make clean-tests` 管理；
-> 统一改名到 `{inst,arch,unit,tset}/` 留到 `boot` 立项时一次性做（`Process-09 §4`）。
+> **已定（B 形状）**：生成物保留在 `.dadao/tests/`，由 `make clean-tests` 管理；
+> 统一改名到 `{inst,arch,unit,tset}/` 留到 `boot` 立项时一次性做（`Process-09`）。
 
 ---
 
@@ -218,7 +218,7 @@ make check-picolibc-tests-full     # 全量（235，最近 1 fail / 3 blocked）
 | IR 差分语料的准入/排除理由 | `tests/unit/llvm/ir-lli/manifest.yaml`（19 include / 72 exclude，按类登记） |
 | 哪些册进 L2/L3 | `tests/inst/inventory.md` 末尾「门控覆盖」表 |
 
-**已知缺口**（详见 `INVENTORY §6`）：`fp` 66 个身份无向量（语义靠 lit + 4 个 probe）；`m1` 4 个 cfx 身份 deferred；`rev`/`bitcnt` 476 例不在门控。
+**已知缺口**（详见 `INVENTORY`）：`fp` 66 个身份无向量（语义靠 lit + 4 个 probe）；`m1` 4 个 cfx 身份 deferred；`rev`/`bitcnt` 476 例不在门控。
 
 > `TESTCASES-072t` 只搬家/接线：向量、探针、harness 内容未改（生成器 `ctrl-jump/call/ret`、`ctrl-br`、`mem`、`isa`、`misc`、`bitcnt`、`rev` 的 `--check` 逐字节一致，由 `make check-generator-sync`（L2）与 `make check-rev-vectors`（L1）守护；`case-ledger` 仅路径前缀变化）。
 

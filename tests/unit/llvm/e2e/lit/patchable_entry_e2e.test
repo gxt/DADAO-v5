@@ -1,6 +1,6 @@
 # m14-llvm-003: end-to-end `-fpatchable-function-entry=2`.
 #
-# Pipeline (linked ELF, contract-elf.md §6.1.2):
+# Pipeline (linked ELF, contract-elf.md):
 #   llvm-mc tests/shared/crt0/minimal_crt0.s        -> crt0.o (_start calls @main)
 #   clang -fpatchable-function-entry=2 -c patchable_entry.c -> patched.o
 #       (patched/patched2 each start with two `swym 0` slots and carry a

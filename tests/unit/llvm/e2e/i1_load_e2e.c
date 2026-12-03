@@ -1,9 +1,9 @@
-/* i1_load_e2e.c — LLVM-077t (M6, ISS-186) end-to-end vector.
+/* i1_load_e2e.c — LLVM-077t (M6) end-to-end vector.
  *
  * Freestanding (no libc): crt0 reports `main`'s return value as the guest exit
- * code (low byte; tests/shared/crt0/minimal_crt0.s, contract-semihosting.md §3).
+ * code (low byte; tests/shared/crt0/minimal_crt0.s, contract-semihosting.md).
  *
- * Reproduces the ISS-186 shape end to end.  A static global with exactly two
+ * Reproduces the shape end to end.  A static global with exactly two
  * stored values (its zero initializer and one constant written by a `noinline`
  * setter) is shrunk to an `i1` by GlobalOpt at -O2 ("shrink-to-bool"), so the
  * read becomes `load i1` + select — the `zextloadi1` DAG node that had no DADAO
@@ -31,6 +31,6 @@ NOINLINE static void set_g(void) { g = 0x0549372187237fefUL; }
 
 long main(void) {
   set_g();
-  unsigned long a = g; /* -O2: load i1 @g + select (the ISS-186 shape) */
+  unsigned long a = g; /* -O2: load i1 @g + select (the shape) */
   return (long)((a >> (BYTE * 8)) & 0xff);
 }

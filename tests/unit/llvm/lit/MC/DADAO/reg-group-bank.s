@@ -9,9 +9,9 @@
 @@ RUN: echo 'rd2rd {rd0:rd63}, {rd8:rd12}' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-CNT
 @@ RUN: echo 'ldm.o {rd5:rd3}, [rb1, rd0]' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-ORDER
 
-@@ 汇编期的寄存器组 bank 判据（ISS-m20-001；m20-llvm-002）。
+@@ 汇编期的寄存器组 bank 判据（m20-llvm-002）。
 @@
-@@ contract-isa.md §15.1 / contract-fp.md §15 的 `mreg_range_overflow`：多寄存器组的
+@@ contract-isa.md/ contract-fp.md 的 `mreg_range_overflow`：多寄存器组的
 @@ `{start:end}` 必须是**同一寄存器组**内的连续寄存器，且 `起始 + 个数 > 64` 即
 @@ ILLI（不环绕、不截断）。汇编器的 `parseRegGroup` 旧实现用**寄存器枚举 id 差值**
 @@ 推个数：枚举里 RD 的 64 个寄存器之后紧跟 RF，`{rd63:rf61}` 因此被算成 63 个元素、

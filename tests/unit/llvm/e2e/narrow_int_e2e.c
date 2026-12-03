@@ -6,8 +6,8 @@
  * (add/sub/mul.{sb,sw,st}, div/rem.{ub,uw,ut,sb,sw,st},
  *  shl.{b,w,t}, shr.{ub,uw,ut,sb,sw,st}, cmp.{sb,sw,st,ub,uw,ut}).
  * Their results are always written canonical (`.s*` sign-extends, `.u*`
- * zero-extends, contract-isa.md §10/§11/§12), and every 64-bit consumer
- * extends explicitly (ext.so / ext.uo, contract-abi.md §4.2).
+ * zero-extends, contract-isa.md), and every 64-bit consumer
+ * extends explicitly (ext.so / ext.uo, contract-abi.md).
  *
  * The structural half of this contract is pinned by
  * tests/unit/llvm/lit/CodeGen/DADAO/narrow-int.ll and bitops-narrow.ll; this
@@ -22,11 +22,11 @@
 
 /* Assembly probes (tests/unit/llvm/e2e/narrow_int_e2e_abi.s): return the *full* 64-bit
  * rd16 argument register, so a caller-side canonical extension is observable
- * (ISS-310).  Declared with the signedness whose extension is under test. */
+ *.  Declared with the signedness whose extension is under test. */
 extern long ext_reg(int x);
 extern long ext_reg_u(unsigned int x);
 
-/* The ISS-310 repro shape: an `int` parameter (upper register half not known
+/* The repro shape: an `int` parameter (upper register half not known
  * to the backend) passed straight on.  The call site must canonicalise it. */
 long pass_s(int x)
 {
@@ -173,10 +173,10 @@ int main(void)
     if ((long)(unsigned char)255 != 255L)
         return 42;
 
-    /* --- ABI canonical extension (ISS-310) ------------------------------ */
+    /* --- ABI canonical extension  ------------------------------ */
     /* The callee returns the full rd16 register: a signed `int` argument must
      * arrive sign-extended (0xFFFF...FFFF for -1), an unsigned one
-     * zero-extended (contract-abi.md §4.2 "保持符号位不变"). */
+     * zero-extended (contract-abi.md"保持符号位不变"). */
     if (ext_reg(-1) != -1L)
         return 43;
     if (ext_reg(-2147483647 - 1) != -2147483648L)
@@ -193,7 +193,7 @@ int main(void)
         return 48;
     if (ext_reg_u(useed) != 0xdeadbeefL)
         return 49;
-    /* The same through a parameter (the ISS-310 `int f(int x){ ext(x,...); }`
+    /* The same through a parameter (the`int f(int x){ ext(x,...); }`
      * shape): the backend must extend the parameter at the call site. */
     if (pass_s(-1) != -1L)
         return 50;

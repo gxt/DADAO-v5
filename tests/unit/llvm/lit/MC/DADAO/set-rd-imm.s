@@ -3,7 +3,7 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=asm %s | %FileCheck %s --check-prefix=ASM
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=NOPSEUDO
 
-@@ `set.rd rd, imm64` constant expansion (ADR-0013 D11; spec/SimRISC-03
+@@ `set.rd rd, imm64` constant expansion (spec/SimRISC-03
 @@ §set.rd).  A constant is materialized with the minimal number of
 @@ set.zw/set.ow + or.w/andn.w instructions; only the real hardware
 @@ instructions are emitted (never `set.rd` text).
@@ -47,7 +47,7 @@ set.rd rd5, 42
 
 @@ set.rd rd6, 0x1234ABCD -> set.zw rd6, wp1, 0x1234 ; or.w rd6, wp0, 0xabcd
 @@ set.zw: 0x4C<<24|6<<18|1<<16|0x1234 = 0x4C191234
-@@ or.w  : 0x48<<24|6<<18|0<<16|0xabcd = 0x4818ABCD
+@@ or.w: 0x48<<24|6<<18|0<<16|0xabcd = 0x4818ABCD
 @@ OBJ: {{[0-9a-f]+:}} 4c 19 12 34{{.*}}set.zw{{.*}}rd6, wp1, 0x1234
 @@ OBJ-NEXT: {{[0-9a-f]+:}} 48 18 ab cd{{.*}}or.w{{.*}}rd6, wp0, 0xabcd
 @@ ASM: set.zw rd6, wp1, 0x1234

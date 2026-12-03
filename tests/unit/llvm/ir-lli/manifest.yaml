@@ -3,7 +3,7 @@
 #
 # Value channel (frozen; see ./README.md):
 #   process exit code == low byte of the `i64` returned by `@main`.
-#     * host  : `lli <ir>` runs `@main` natively; the OS truncates its return.
+#     * host: `lli <ir>` runs `@main` natively; the OS truncates its return.
 #     * target: `llc -march=dadao` -> `llvm-mc` -> crt0 (`_start` calls `@main`,
 #               reports `rd8` through the semihosting `SYS_EXIT` service) -> QEMU
 #               guest exit code.
@@ -12,10 +12,10 @@
 #
 # Judgement: host exit == dadao exit for every `include` case.
 #
-# Structural closure (lessons §2.21): `include` ∪ `exclude` MUST equal every
+# Structural closure (lessons): `include` ∪ `exclude` MUST equal every
 #   `*.ll` found on disk under `corpus_roots`, and the two sets MUST be disjoint.
 #   An unclassified `*.ll` => FAIL => a manifest entry cannot be deleted to
-#   silently shrink coverage.  The driver reports per-case hits (§2.20).
+#   silently shrink coverage.  The driver reports per-case hits.
 #
 # Boundary (hard constraint): VALUE-LEVEL only -- endianness / memory-layout
 #   class modules are excluded (classes `endianness` / `memory-layout`).  This
@@ -154,7 +154,7 @@ exclude:
   # (e) later M6 LLVM tasks (069t/071t/073t/074t/076t/077t/078t) added structural
   #     `llc | FileCheck` CodeGen tests under the corpus root without value
   #     channels; registered here so the structural-closure invariant stays green
-  #     (lessons §2.21).  Maintained during TESTCASES-040m milestone verification.
+  #     (lessons).  Maintained during TESTCASES-040m milestone verification.
   - ir: tests/unit/llvm/lit/CodeGen/DADAO/br-jt.ll
     class: no-value-entry
     reason: "FileCheck structural test (br_jt jump-table lowering, LLVM-072t); no `@main` value channel."
@@ -182,7 +182,7 @@ exclude:
   # (f) later M7 LLVM tasks (079t/080t/084t/086t/087t/088t/089t) added structural
   #     `llc | FileCheck` CodeGen tests under the corpus root without value
   #     channels; registered here so the structural-closure invariant stays green
-  #     (lessons §2.21).  Maintained during INTEG-034m milestone verification.
+  #     (lessons).  Maintained during INTEG-034m milestone verification.
   - ir: tests/unit/llvm/lit/CodeGen/DADAO/bitops.ll
     class: no-value-entry
     reason: "FileCheck structural test (ctlz/cttz/ctpop + rev.o/rev.t selection, LLVM-128t); no `@main` value channel."
@@ -225,7 +225,7 @@ exclude:
   # (g) later LLVM tasks (102t/103t/105t/106t/111t) added structural
   #     `llc | FileCheck` CodeGen tests under the corpus root without value
   #     channels; registered here so the structural-closure invariant stays green
-  #     (lessons §2.21).
+  #     (lessons).
   - ir: tests/unit/llvm/lit/CodeGen/DADAO/indirectbr.ll
     class: no-value-entry
     reason: "FileCheck structural test (indirectbr -> BRIND / rd2rb + jump lowering, LLVM-102t); no `@main` value channel."
@@ -243,14 +243,14 @@ exclude:
     reason: "FileCheck structural test (16-byte stack-slot alignment for varargs/fp128 spills, LLVM-111t); no `@main` value channel."
   # (h) LLVM-113t/114t added structural `llc | FileCheck` CodeGen tests under
   #     the corpus root without value channels; registered here so the
-  #     structural-closure invariant stays green (lessons §2.21).
+  #     structural-closure invariant stays green (lessons).
   - ir: tests/unit/llvm/lit/CodeGen/DADAO/m8-i128-f128-libcall.ll
     class: no-value-entry
     reason: "FileCheck structural test (128-bit int <-> binary128 conversions as compiler-rt TF libcalls, LLVM-113t); no `@main` value channel."
   - ir: tests/unit/llvm/lit/CodeGen/DADAO/m8-f128-math-libcall.ll
     class: no-value-entry
     reason: "FileCheck structural test (f128 math intrinsics -> libm libcalls, LLVM-114t); no `@main` value channel."
-  # (i) ISS-326: 11 structural `llc | FileCheck` tests that were present under
+  # (i): 11 structural `llc | FileCheck` tests that were present under
   #     the corpus roots but unclassified (and one dangling entry was deleted).
   #     All have no `@main` / value channel; every reason cites the owning task.
   - ir: tests/unit/llvm/lit/CodeGen/DADAO/atomics-cas-narrow-sext.ll
@@ -312,7 +312,7 @@ exclude:
     reason: "FileCheck structural test (llvm.dadao.remainder -> forem/ftrem; frem stays Expand, LLVM-126t); no `@main` value channel."
   # (g) LLVM-127t / LLVM-129t structural CodeGen tests added under the corpus
   #     root without value channels; registered here so the structural-closure
-  #     invariant stays green (lessons §2.21).  LLVM-129t review (Needs Revision):
+  #     invariant stays green (lessons).  LLVM-129t review (Needs Revision):
   #     the two earlier files were already unclassified before that task and are
   #     registered in the same place instead of being relabelled or deleted.
   - ir: tests/unit/llvm/lit/CodeGen/DADAO/abi-narrow-extend.ll
@@ -327,7 +327,7 @@ exclude:
   - ir: tests/unit/llvm/lit/CodeGen/DADAO/m9-ldst-opt.ll
     class: no-value-entry
     reason: "FileCheck structural test (post-RA `stm.o`/`ldm.o` merge, LLVM-129t); no `@main` value channel."
-  # (k) ISS-336: structural `llc | FileCheck` tests added by LLVM-131t/133t under
+  # (k): structural `llc | FileCheck` tests added by LLVM-131t/133t under
   #     the corpus root without value channels; registered here instead of being
   #     relabelled or dropped so the structural-closure invariant stays green.
   - ir: tests/unit/llvm/lit/CodeGen/DADAO/cmp-u-branch.ll

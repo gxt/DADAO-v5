@@ -5,7 +5,7 @@
 （`b7ec4679…`，`shallow = false`，完整裸镜像 `.cache/libc-test.git`）由 `make fetch` +
 `make apply-series` 建工作树。
 
-musl/Linux 用户态一致性测试语料（`TESTCASES-044t`，`ADR-0025 D6`）：判定 musl 移植
+musl/Linux 用户态一致性测试语料（`TESTCASES-044t`，）：判定 musl 移植
 （`P1` 静态 / `P2` 动态）是否成立的**独立**输入，不参与实现。
 
 ## 补丁集
@@ -60,4 +60,4 @@ musl/Linux 用户态一致性测试语料（`TESTCASES-044t`，`ADR-0025 D6`）�
 
 - 期望值来自语料自身（每个 case 返回自己的 `t_status`，通过即 exit 0）；
   分类器（`pass` / `fail` / `known-fail` / `blocked`）在驱动内，**未改**。
-- 子集跑（`--filter`）不写 `authoritative/`（`docs/Process-08 §1.2`）。
+- 子集跑（`--filter`）不写 `authoritative/`（`docs/Process-08`）。

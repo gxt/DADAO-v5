@@ -9,7 +9,7 @@
 ;   e = xor c, d  = -10          (xor keeps both add and sub alive)
 ;   r = and e, 127 = 118
 ; The mask is 127 (not 255) so the guest exit code stays in 0x00..0x7F, clear of
-; the machine-fault range 0x80..0xFF (ADR-0004 D5.7/D5.8; ISS-147).
+; the machine-fault range 0x80..0xFF.
 ; Expected guest exit code (i64 return of @main): 118  (in 0x00..0x7F)
 define i64 @main() {
 entry:

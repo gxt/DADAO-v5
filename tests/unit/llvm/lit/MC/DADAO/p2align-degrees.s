@@ -2,7 +2,7 @@
 @@ RUN: %llvm_objdump -h %t.o | %FileCheck %s --check-prefix=SIZE
 @@ RUN: %llvm_objdump -s --section=.text %t.o | %FileCheck %s --check-prefix=BYTES
 
-@@ ISS-182 regression, all four `.p2align` degrees inside `.text`, each preceded
+@@regression, all four `.p2align` degrees inside `.text`, each preceded
 @@ by a one-byte `.dd.b08` so every padding count is non-multiple-of-4.
 @@
 @@ Offset trace (all offsets are byte offsets in `.text`):

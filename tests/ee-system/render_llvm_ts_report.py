@@ -315,7 +315,7 @@ def main() -> int:
             f"）中 PASS {na.get('counts', {}).get('pass', 0)}、blocked "
             f"{na.get('counts', {}).get('blocked', 0)}；两轮差异 "
             f"{na.get('differences', 0)}/{nb.get('differences', 0) if nb else '?'}"
-            f"，硬差异 {len(hard)}。**在 ISS-m20-110/111 修复前，night 档还"
+            f"，硬差异 {len(hard)}。**night 档还"
             "不能作为绿色基线**；两轮差异是同一批内核签名。")
     if dyn is not None:
         concl.append(

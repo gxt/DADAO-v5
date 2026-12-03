@@ -2,7 +2,7 @@
 @@
 @@ Linked at HMON_BASE + 0x2000 (0x0fff_0000_2000; 64 KiB mode SRAM code
 @@ window) and entered by `trap cfx_hmon, <boot_magic>` from the Vast power
-@@ stage.  Per spec/Kaiwu §1.1: SIGNATURE at +0x1000, code +0x2000..+0xBFFF,
+@@ stage.  Per spec/Kaiwu: SIGNATURE at +0x1000, code +0x2000..+0xBFFF,
 @@ stack +0xC000..+0xFFFF (SP = base + 0x10000).  Scratch data (the page-table
 @@ template and the SYS_EXIT block) sits at +0xBE00 so it never clobbers the
 @@ header/DUMP/SIGNATURE regions.
@@ -15,14 +15,14 @@
 @@ 保持本固件入口，故 body 的同步异常仍由 `hmon_fault` 处理。smon 保留，本阶段
 @@ 不使用。
 @@
-@@ Page table PTE (spec/DADAO-12 §2.2.3, ADR-0043 D10):
+@@ Page table PTE (spec/DADAO-12):
 @@   HSJU=0xC (H=1, S=1, U=J=0), PPN[55:29]=i, SPF=0xFF,
 @@   flags P/SP/D/A/G/X/W/R = 0xEF
 @@   i = 0..3 -> PA i*512 MiB; L1 index VA[41:29] selects entry i.
 @@ PTBR = 0 (PA 0) and ptw_enable = 1.  The table template lives in hmon SRAM
 @@ and is copied to PA 0 through cfx_pmem DMA (PTW is off until the copy is done).
 @@
-@@ --- Fault policy (TESTCASES-092t §3) -------------------------------------
+@@ --- Fault policy (TESTCASES-092t) -------------------------------------
 @@ Entry split (cfx_hmon cg4 rc4 = cause id, cg4 rc5 = boot magic):
 @@   cause == CFXTRAP (1<<0) && magic == 0x30001 => power hand-off, unchanged;
 @@   cause == CFXTRAP && magic != 0x30001      => hmon_exit_b7 (firmware error);
@@ -32,10 +32,10 @@
 @@       read the cause instead of relying on cross-cfx register reads;
 @@     * HMON_FAULT_POLICY=0 (resume, bootrom_step5.bin): software writes
 @@       `cg5 rc3` = prev ip + 4 and `escape cfx_hmon` returns through it
-@@       (m18-spec-007 / ADR-0061 R3: imms18 is SBZ, no +4 offset);
+@@       (m18-spec-007 /R3: imms18 is SBZ, no +4 offset);
 @@     * HMON_FAULT_POLICY=1 (exit, bootrom_step5_inst.bin): exit code =
 @@       monitor segment 0xC0 | (run_mode << 4) | cause_bit_index
-@@       (spec/Kaiwu §7.1) so the inst harness observes the machine fault
+@@       (spec/Kaiwu) so the inst harness observes the machine fault
 @@       exactly as the vector expects it (no 0xB7 mask).  The policy runs in
 @@       hmon, i.e. hypv (bit5:4 = 11), hence the 0xF0 base.
 @@     * An unmatched cause stays on hmon_exit_b7 (unhandled fault).
@@ -117,7 +117,7 @@ hmon_dma_poll:
 hmon_fault:
 	set.rb rb4, FAULT_RECORD
 	st.o	rd6, [rb4, 0]			@@ fault-record[0] = cause
-	cfx2rd	cfx_hmon, cg4, rc3, rd7		@@ cause ip（ADR-0065: cg4 rc3）
+	cfx2rd	cfx_hmon, cg4, rc3, rd7		@@ cause ip（cg4 rc3）
 	st.o	rd7, [rb4, 8]			@@ fault-record[1] = cause ip
 	.if HMON_FAULT_POLICY == 0
 	@@ resume: back to the instruction after the faulting one.  New escape
@@ -127,7 +127,7 @@ hmon_fault:
 	escape	cfx_hmon				@@ 返回点 = cg5 rc3（imms18 = 0）
 	swym	0
 	.else
-	@@ exit: explicit cause -> spec/Kaiwu §7.1 monitor code.
+	@@ exit: explicit cause -> spec/Kaiwu monitor code.
 	@@ The policy runs in hmon (hypv, bit5:4 = 11): code = 0xF0 | index.
 	.macro	HMON_FAULT_CODE cause, code
 	set.rd rd7, \cause

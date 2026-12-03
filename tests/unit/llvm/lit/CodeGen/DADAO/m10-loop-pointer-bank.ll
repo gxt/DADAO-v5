@@ -6,7 +6,7 @@
 ; both adds start in GPRD because SelectionDAG types a `phi ptr` as i64, which
 ; puts a `rd2rb` bridge (and an `rd2rd` + `add.si` for the update) inside the
 ; loop.  After the rewrite the PHI, `%sum` and `%next` are GPRB and the two
-; updates are `add.o rb, rb, rd` (contract-isa.md §7.1, ADR-0018 C14), so the
+; updates are `add.o rb, rb, rd` (contract-isa.md,C14), so the
 ; loop body keeps no bank bridge.
 ;
 ; The metric here is assembly-level: it removes `rd2rb`/`rd2rd` bridges, it is

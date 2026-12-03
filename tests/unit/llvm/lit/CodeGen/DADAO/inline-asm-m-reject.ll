@@ -1,7 +1,7 @@
 ;
 ; RUN: not %llc -march=dadao -O2 -filetype=asm %s -o - 2>&1 | %FileCheck %s
 ;
-; LLVM-119t / ISS-197: unsupported memory constraints must *diagnose*, not crash.
+; LLVM-119t /: unsupported memory constraints must *diagnose*, not crash.
 ;
 ; `"V"` (non-offsettable memory) is classified as C_Memory by the generic
 ; TargetLowering::getConstraintType, but InlineAsm::ConstraintCode has no `V`

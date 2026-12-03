@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SE tset bidirectional parity report: gem5 SE vs QEMU user, static + dynamic.
 
-This is the G3 (``ADR-0048 D4/D5``) aggregation step.  It does **not** run a
+This is the G3  aggregation step.  It does **not** run a
 guest: the per-case evidence already lives in the two committed tset baselines
 
     * static  -- ``tests/data/GEM5-021t-baseline-summary.json``
@@ -17,11 +17,11 @@ two link modes, and forces an attribution on every non-``pass`` row:
                         report fails;
 * ``gem5_only_fail`` -- QEMU passed, gem5 SE did not; each case must be in the
                         explicit registry below (issue id + owner + why);
-* ``qemu_only_fail`` -- gem5 SE passed, QEMU did not; ``ADR-0048 D5`` forbids
+* ``qemu_only_fail`` -- gem5 SE passed, QEMU did not; this forbids
                         accepting this as a gem5 win, so the registry is the
                         **only** way such a row may exist (empty today);
 * ``both_non_pass``  -- both engines agree on the same non-pass verdict
-                        (e.g. the admitted ``ISS-251`` known-fail); differing
+                        (e.g. the admitted known-fail); differing
                         non-pass verdicts are a ``diff`` and fail the report.
 
 Nothing is trusted from the declared blocks: counts, cross tables, gap buckets
@@ -79,7 +79,7 @@ PASS = "pass"
 NON_PASS = ("fail", "known-fail", "blocked")
 TIMEOUT_CAPABILITY = "time budget"
 
-# Owner vocabulary: which layer has to change (ADR-0048 D2/D5 wording).
+# Owner vocabulary: which layer has to change (wording).
 OWNERS = ("spec", "implementation", "test asset", "environment", "budget")
 
 
@@ -104,9 +104,9 @@ CHANGE_SURFACE = BASELINE.CHANGE_SURFACE
 # attribution registries
 # ---------------------------------------------------------------------------
 
-#: ``gem5_only_fail`` cases.  Key = (suite, case); an entry may apply in both
-#: link modes.  ``owner`` is the layer that has to change, ``issue`` the ledger
-#: id (``None`` = environment gap, documented by ``detail``).
+# ``gem5_only_fail`` cases.  Key = (suite, case); an entry may apply in both
+# link modes.  ``owner`` is the layer that has to change, ``issue`` the ledger
+# id (``None`` = environment gap, documented by ``detail``).
 GEM5_ONLY_FAIL = {
     # QEMU user-mode executes ``/bin/echo`` through the **host**; the guest root
     # has no DADAO ``/bin/echo``, so gem5 SE fails the exec (ENOEXEC).  Same
@@ -126,29 +126,29 @@ GEM5_ONLY_FAIL = {
         issue=None, owner="environment",
         detail="execle('echo') -> ENOEXEC; same missing guest-root tool"),
     # SE driver concatenates fd1/fd2 after the fact, losing the 2>&1 order
-    # (ISS-357).  The guest output text itself is byte-identical.
+    #The guest output text itself is byte-identical.
     ("llvm-ts", "MultiSource/Benchmarks/FreeBench/analyzer"):
-        dict(issue="ISS-357", owner="test asset",
+        dict(issue="output-order", owner="test asset",
              detail="stderr+stdout+exit equals the reference byte-for-byte; "
                     "driver captures fd1/fd2 separately"),
     ("llvm-ts", "MultiSource/Benchmarks/FreeBench/distray"):
-        dict(issue="ISS-357", owner="test asset",
+        dict(issue="output-order", owner="test asset",
              detail="md5(stderr+stdout+exit 0) == reference md5"),
     ("llvm-ts", "MultiSource/Benchmarks/FreeBench/pifft"):
-        dict(issue="ISS-357", owner="test asset",
+        dict(issue="output-order", owner="test asset",
              detail="stderr+stdout+exit equals the reference byte-for-byte"),
     ("llvm-ts", "MultiSource/Benchmarks/FreeBench/mason"):
-        dict(issue="ISS-357", owner="test asset",
+        dict(issue="output-order", owner="test asset",
              detail="1200 s retest only; stderr+stdout+exit == reference"),
     ("llvm-ts", "MultiSource/Benchmarks/FreeBench/neural"):
-        dict(issue="ISS-357", owner="test asset",
+        dict(issue="output-order", owner="test asset",
              detail="1200 s retest only; stderr+stdout+exit == reference"),
     ("llvm-ts", "MultiSource/Benchmarks/Prolangs-C/bison"):
-        dict(issue="ISS-357", owner="test asset",
+        dict(issue="output-order", owner="test asset",
              detail="one stderr line sits mid-stream; any fd1/fd2 "
                     "concatenation order is wrong"),
     # unix-smail: the guest stdout is byte-identical to the reference line; the
-    # exit code differs (69 vs 0) because deliver() pipes the letter to
+    # exit code differs (69 vs 0) because deliver pipes the letter to
     # /bin/lmail, then /bin/smail (return_mail).  QEMU user executes the host
     # binaries (missing -> the LOCAL branch resets exitstat to 0); gem5 SE
     # cannot load a host x86 ELF.  The -d control run (no mailer) exits 0.
@@ -160,20 +160,20 @@ GEM5_ONLY_FAIL = {
                     "-d control run: exit 0, full output"),
 }
 
-#: ``qemu_only_fail`` is empty by construction: ADR-0048 D5 says a gem5 pass
-#: over a QEMU non-pass must be investigated, never accepted.  Any such row
-#: fails the report until it is located in spec/implementation/test asset.
+#``qemu_only_fail`` is empty by construction:says a gem5 pass
+#over a QEMU non-pass must be investigated, never accepted.  Any such row
+#fails the report until it is located in spec/implementation/test asset.
 QEMU_ONLY_FAIL = {}
 
-#: ``both_non_pass`` rows must have the **same** verdict on both engines.
+#``both_non_pass`` rows must have the **same** verdict on both engines.
 BOTH_NON_PASS = {
     ("libc-test", "functional/strptime"): dict(
-        issue="ISS-251", owner="spec",
+        issue="musl-percent-s", owner="spec",
         detail="musl strptime %s is parse-only; both engines report the same "
                "known-fail with the same basis"),
 }
 
-#: ``blocked`` evidence -> owner.  First match wins; no match is a failure.
+#``blocked`` evidence -> owner.  First match wins; no match is a failure.
 BLOCKED_RULES = (
     (re.compile(r"syscall (\d+) \((\w+)\) not implemented"),
      "implementation", "SE syscall table: {name} ({num})"),
@@ -598,7 +598,7 @@ def build_report(tracks, attributions, cross_rows, source_paths, errors):
         generated_utc=datetime.datetime.now(datetime.timezone.utc)
         .strftime("%Y-%m-%dT%H:%M:%SZ"),
         scope="libc-test / llvm-ts / embench, static + dynamic, gem5 SE vs "
-              "QEMU user (ADR-0048 D4/D5)",
+              "QEMU user",
         sources={},
         tracks={},
         cross_mode=dict(same=0, case_set=0, static_pass_dynamic_not=[],
@@ -661,7 +661,7 @@ def build_report(tracks, attributions, cross_rows, source_paths, errors):
             cases=sorted(
                 [f"{e['mode']}:{e['suite']}:{e['case']}"
                  for e in attributions["gem5_only_fail"]
-                 if e.get("issue") == "ISS-357"]
+                 if e.get("issue") == "output-order"]
                 + [f"static(retest):{suite}:{name}"
                    for suite, block in report["timeout_recheck"].items()
                    for name in block["other"]]),
@@ -697,7 +697,7 @@ def render_markdown(report):
     add("")
     add("> Generated by `tools/testcases/parity/se_tset_matrix.py` from the "
         "two committed tset baselines; every count is recomputed from the "
-        "per-case rows, never typed by hand (`ADR-0048 D2/D4/D5`).")
+        "per-case rows, never typed by hand.")
     add(f"> Generated: {report['generated_utc']}. Scope: {report['scope']}.")
     add("")
     add("## Sources")
@@ -761,7 +761,7 @@ def render_markdown(report):
     else:
         add("(none)")
     add("")
-    add("Per `ADR-0048 D5` this direction is never accepted as a gem5 win; any "
+    add("This direction is never accepted as a gem5 win; any "
         "row must name its owner (`spec` / `implementation` / `test asset`).")
     add("")
     add("## blocked (real capability gaps; timeout excluded)")
@@ -824,7 +824,7 @@ def render_markdown(report):
         if block["other"]:
             add("  - turned non-pass: "
                 + ", ".join(f"`{n}`" for n in block["other"])
-                + " (all `ISS-357` output-order cases, see above)")
+                + " (all output-order cases, see above)")
     add("")
     add("The retest is a separate budget experiment; it does not change the "
         "main counts above (`TESTCASES-103t`).")
@@ -842,10 +842,10 @@ def render_markdown(report):
     add("## Known items (recorded, never rewritten as PASS)")
     add("")
     ki = report["known_items"]
-    add(f"- `ISS-357` ({ki['ISS_357']['status']}): "
+    add(f"- output-order ({ki['ISS_357']['status']}): "
         f"{len(ki['ISS_357']['cases'])} case(s) — "
         + (", ".join(f"`{c}`" for c in ki["ISS_357"]["cases"]) or "—"))
-    add(f"- `ISS-343` ({ki['ISS_343']['status']}): no tset case attributed.")
+    add(f"- other tracked item ({ki['ISS_343']['status']}): no tset case attributed.")
     add(f"- environment gap: {len(ki['environment_gap']['cases'])} row(s) — "
         + (", ".join(f"`{c}`" for c in ki["environment_gap"]["cases"]) or "—"))
     add(f"- picolibc `math_test` B7 ({ki['picolibc_B7']['status']}): stays "
@@ -932,9 +932,9 @@ def render_matrix_section(report):
 # snapshot composition (FS matrix + picolibc block + SE section)
 # ---------------------------------------------------------------------------
 
-#: Legacy carry path: picolibc rows copied verbatim from the previous accepted
-#: snapshot.  Kept for snapshots whose B7 registration is still pending (the
-#: ruling is ``GEM5-033t``; live regeneration uses ``picolibc_json`` below).
+# Legacy carry path: picolibc rows copied verbatim from the previous accepted
+# snapshot.  Kept for snapshots whose B7 registration is still pending (the
+# ruling is ``GEM5-033t``; live regeneration uses ``picolibc_json`` below).
 CARRY_NOTE = (
     "> The current engine build reports `math_test` as 0 errors / exit 0",
     "> on gem5 (reproduced twice: see the SE parity report).  That",

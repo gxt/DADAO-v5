@@ -2,7 +2,7 @@
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=OBJ
 @@ RUN: echo 'fence cfx0, extsym' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=SYM
 
-@@ `fence` immu18[17:12] SBZ (ISS-m20-007; ADR-0044 D1/D3; SimRISC-11;
+@@ `fence` immu18[17:12] SBZ (SimRISC-11;
 @@ contracts/opcodes.yaml `fence_ciii_cfx` legality `immu18[17:12] == 0`).
 @@   word = (0x79 << 24) | (cfxha << 18) | (hb << 12) | (pred << 6) | succ
 @@ hb is the SBZ field.  The assembler already rejects a non-zero hb; a
@@ -16,7 +16,7 @@
 @@ 0x79FC0FFF: cfxha=63, hb=0, pred=succ=0x3F -> legal, immu18 = 4095
 @@
 @@ A symbolic immediate has no relocation form in the ciii format: it must be
-@@ a clean diagnostic, not the code emitter's report_fatal_error (ISS-m20-008).
+@@ a clean diagnostic, not the code emitter's report_fatal_error.
 
 @@ SYM: fence: symbolic operand is not supported
 @@ SYM-NOT: LLVM ERROR

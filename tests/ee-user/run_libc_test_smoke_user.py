@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """libc-test 用户态 smoke 代表集（L2；TESTCASES-075t）。
 
-`check-tset-libc-smoke` 的载体。代表集**机械派生**，无手工清单（`Process-07 §3`）：
+`check-tset-libc-smoke` 的载体。代表集**机械派生**，无手工清单（`Process-07`）：
 
-  1. 用真实驱动 `run_libc_test_user_suite.py::discover()` 现场枚举用例；
+  1. 用真实驱动 `run_libc_test_user_suite.py::discover` 现场枚举用例；
   2. **类别 = 语料顶层目录**（`api` / `functional` / `math` / `musl` /
      `regression`，由上游目录结构决定，不写死清单）；
   3. 每类取**源码字节数最小**的用例（ties 按 case id）——确定性规则，既保证

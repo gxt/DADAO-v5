@@ -7,7 +7,7 @@
 ;   p = &buf[0] + 20
 ;   p[0] = -85 = 0xAB ; load i8 -> 0xAB
 ;   r = zext(0xAB) = 171 ; r &= 127 = 43
-; The final mask is 127 so the guest exit code stays in 0x00..0x7F (ISS-147).
+; The final mask is 127 so the guest exit code stays in 0x00..0x7F.
 ; Expected guest exit code: 43
 define i64 @main() {
 entry:

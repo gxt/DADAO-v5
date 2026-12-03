@@ -1,12 +1,12 @@
 @@ st.w_rrii_rd.S — st.w rdHA, [rbHB, imms12]（rrii, opc 0x19）
-@@ 大类：01-load-store（取数存数，`spec/SimRISC-01 §1`）
+@@ 大类：01-load-store（取数存数，`spec/SimRISC-01`）
 @@ id：st.w_rrii_rd　形式：rrii　opc：0x19　mask：0xFF000000
 @@ 语义：mem[EA] ← 源寄存器低 16 位；EA = rb[47:0] + imms12（大端）；只改 2 个字节，其余 6 个字节保持
 @@ 对齐：EA 需 2 B 自然对齐，未对齐 ⇒ MALIGN
 @@ 合法性：源 0 号寄存器：rd0 读出 0（合法）；无 dst_0 限制
 @@ 数据块：`tests/inst/macros/inst_test.inc` 的 TEST_DATA（24 个 8 字节数据单元，字面量见该文件）
 @@ 用例：encoding 2 / legality 3 / semantic 5 / boundary 8 / overlap 2 / rb0 3（链例 25 + 故障例 3；其中 m20 追补：写后读 4 + MALIGN 不写存储器 1；镜像 = 每 `.S` 一个：链例 + 全部故障例顺序跑，`-defsym CASE_N=<点号>` = 调试用单例模式）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 
 	.include "tests/inst/macros/inst_test.inc"
@@ -50,8 +50,8 @@
 	TEST_ST    18, st.w,    rd5,   rb6,   MSTORE + 0x1D6,   0x000,    0x000000000000FFFF, 0xC0DE00000000FFFF
 	@@   ^ 三条各在 MSTORE + 0x1C0/0x1C8/0x1D0 写一个数据单元（值 = TEST_DATA + 0x028/0x020/0x088 的 16 位分量）
 
-	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00 §2`：rb0 读出 = **当前指令地址**，非「下一条」）----
-	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0（ISS-424）⇒ imm 只能写字面常量；
+	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
+	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0⇒ imm 只能写字面常量；
 	@@   负档 EA = ENTRY+0x2000（死的预设数据槽）、零档 EA = 被测指令自身地址、正档 EA = ENTRY+0x2188。
 	set.rd	rd5, 0x1111111111111111
 	jump	[rb0, __rb0n]
@@ -95,7 +95,7 @@ __rb0p_ck:
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 	TEST_FAULT        26, st.w,   rd1,   MALIGN, rb3,                TEST_DATA, 0x001  @@ EA 未按 2 B 自然对齐 ⇒ MALIGN
 	TEST_FAULT        27, st.w,   rd1,   CFXMEM, rb3,                0x0,      0x000  @@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM
-	@@ 未对齐存储不写目标数据单元（异常在写存储器之前 raise；`spec/SimRISC-01 §1`）
+	@@ 未对齐存储不写目标数据单元（异常在写存储器之前 raise；`spec/SimRISC-01`）
 	TEST_FAULT_ST_MALIGN_KEEPMEM 28, st.w, rd1, 0xDEADBEEFCAFEF00D, rb3, TEST_DATA, 0x0D1, 0x0D0, 0xA5A5A5A5A5A5A5A5
 
 	__TEST_SECTIONS

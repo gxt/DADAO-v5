@@ -3,7 +3,7 @@
 ; load/store immediate but fits the 18-bit `add.si` (form 2: rb2rb + add.si);
 ; `big2` has a ~200000-byte frame, whose offset exceeds the 18-bit `add.si`,
 ; so the constant is materialised with set.zw/or.w and folded with add.o
-; (form 3).  (ADR-0018 C7 D4 rev. 2026-10-08; ISS-138 closed by LLVM-064t.)
+; (form 3).  (C7  rev. 2026-10-08;closed by LLVM-064t.)
 ;
 ; The L2 structural shapes (form 1/2/3 selection) are asserted by
 ; tests/unit/llvm/lit/CodeGen/DADAO/m6-large-frame.ll; this program is the L3

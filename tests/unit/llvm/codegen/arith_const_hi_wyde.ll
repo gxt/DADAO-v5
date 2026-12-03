@@ -6,7 +6,7 @@
 ;   hi = lshr v, 56      = 0xFE = 254
 ;   lo = and v, 255      = 0x10 = 16
 ;   r  = and (xor hi, lo), 127 = 254 ^ 16 = 238 -> 238 & 127 = 0x6E = 110
-; The outer mask is 127 so the guest exit code stays in 0x00..0x7F (ISS-147).
+; The outer mask is 127 so the guest exit code stays in 0x00..0x7F.
 ; Expected guest exit code: 110  (in 0x00..0x7F)
 define i64 @main() {
 entry:

@@ -6,8 +6,8 @@
 > `make check-arch`（L3）；旧名 `test-semihost` 已于 P6 删除。
 
 > 任务：`TESTCASES-033t`（SEE/HEE + semihosting 向量：L1 MC 编码/往返 + L3 执行；独立 oracle）。
-> 规范：`docs/Process-05-里程碑TDD规范.md §2`（L1/L2/L3）、`§3`（一能力一向量）、
-> `§4`（期望值**独立派生**）、`§5`（反例门控）、`§6`（落点）。
+> 规范：`docs/Process-05-里程碑TDD规范.md`（L1/L2/L3）、（一能力一向量）、
+> （期望值**独立派生**）、``（反例门控）、``（落点）。
 > 契约：`contracts/opcodes.yaml`（L1 期望编码）、`.tao/contracts/contract-see.md`（cfx 权限）、
 > `.tao/contracts/contract-semihosting.md`（服务表/调用约定/停机）、
 > `spec/Kaiwu-测试机运行环境.md`。决策：`.tao/adr/adr-0020-see-semihosting.md`、
@@ -21,10 +21,10 @@ M5 的 L1 向量由**前置的 `LLVM-060t` 自带并已接入 `make check-lit`**
 | 向量文件 | 能力 | 期望值来源（独立派生） |
 |---|---|---|
 | `cfx2-trap-escape.s` | `trap` / `escape`（ciii）+ `cfx2rd` / `cfx2rc`（crrr）的编码与**往返**；`cfx_<name>`/`cfxHA` 等价；`cfx_<cfxname>_<regname>` 简写展开；数组寄存器单下标；`escape` 的 imms18≠0 手工字解码为 `<unknown>`（ILLI） | `contracts/opcodes.yaml`（`value`/`mask`/`fields`，行内 `; @enc` + `; OBJ:` 双写）+ `.tao/contracts/contract-cfx-aliases.md`（别名） |
-| `cfx2-trap-escape-err.s` | 反例：`escape` 旧第二操作数、`trap` 立即数越界、`cfx2rd` 裸数字/无下标/越界下标 → **硬报错（非零退出）** | `SimRISC-11 §3` + `contracts/opcodes.yaml` |
-| `cfx2-escape-frame.s` | `escape cfxHA`（m18-spec-007：只提供 cfxha，imms18=0 SBZ）在各已分配 cfx 上的编码/回显/往返；`cfx_<name>`/`cfxHA` 等价 | `contracts/opcodes.yaml`（`escape_ciii_cfx` legality `imms18 == 0`）+ `SimRISC-11 §3` |
-| `cfx2-escape-frame-err.s` | 反例：旧的第二操作数（`0/4/8`、`[excp_cause_ip, …]`、非常量）与尾随记号 → **硬报错（非零退出）**，提示改用 `escape cfxHA` + `cg5 rc10` | `SimRISC-11 §3` / `DADAO-12 §5.1` |
-| `cfx-alias-runtime.s` | cfx 别名**运行时表**（`contracts/cfx-aliases.txt`）：默认表名字汇编/反汇编；`DADAO_CFX_ALIAS_FILE` 改名表即时生效（不重建）；`--dadao-cfx-alias=` 优先；缺表 ⇒ 汇编名字硬报错 / 反汇编裸回退 | `contracts/cfx-aliases.txt` + `ADR-0017 D3/D4/D8`（表由 spec 投影）；`LLVM-135t` |
+| `cfx2-trap-escape-err.s` | 反例：`escape` 旧第二操作数、`trap` 立即数越界、`cfx2rd` 裸数字/无下标/越界下标 → **硬报错（非零退出）** | `SimRISC-11` + `contracts/opcodes.yaml` |
+| `cfx2-escape-frame.s` | `escape cfxHA`（m18-spec-007：只提供 cfxha，imms18=0 SBZ）在各已分配 cfx 上的编码/回显/往返；`cfx_<name>`/`cfxHA` 等价 | `contracts/opcodes.yaml`（`escape_ciii_cfx` legality `imms18 == 0`）+ `SimRISC-11` |
+| `cfx2-escape-frame-err.s` | 反例：旧的第二操作数（`0/4/8`、`[excp_cause_ip, …]`、非常量）与尾随记号 → **硬报错（非零退出）**，提示改用 `escape cfxHA` + `cg5 rc10` | `SimRISC-11` / `DADAO-12` |
+| `cfx-alias-runtime.s` | cfx 别名**运行时表**（`contracts/cfx-aliases.txt`）：默认表名字汇编/反汇编；`DADAO_CFX_ALIAS_FILE` 改名表即时生效（不重建）；`--dadao-cfx-alias=` 优先；缺表 ⇒ 汇编名字硬报错 / 反汇编裸回退 | `contracts/cfx-aliases.txt` + （表由 spec 投影）；`LLVM-135t` |
 | `cfx2-space-stride.s` | `format=2` **stride 数组**：cg7 `space_{desc,start,size,attr}[N]` 汇编/反汇编（`[5]`⇒rc20、`[15]`⇒rc60/…/63）；连续数组不回归；旧 `format=1` 表兼容；`format=2` 改名 `array` 表数据驱动生效 | `contracts/opcodes.yaml` + `.tao/contracts/contract-cfx-aliases.md`（`4i+K`，`rc = rc-base + N*stride`）+ `contracts/cfx-aliases.txt`；`LLVM-141t` |
 | `cfx2-space-stride-err.s` | 反例：cg7 stride 数组下标越界（`space_desc[16]` / `space_size[16]`）⇒ 非零 + `out of range`；无下标 ⇒ 非零 + `single subscript is required` | 同上（count=16、`i=0..15`）；`LLVM-141t` |
 
@@ -42,26 +42,26 @@ M5 的 L1 向量由**前置的 `LLVM-060t` 自带并已接入 `make check-lit`**
 ## 2. L3 执行向量（`tests/arch/umon/`）— 向量 ↔ 能力 ↔ 期望值来源
 
 承载形态 = **bin**（用户 2026-10-08 M5 范围简化裁定）：`llvm-mc` → `llvm-objcopy -O binary` →
-`-kernel` 载入RAM 基址 `the profile ENTRY`（`ADR-0004 D2.3` path B）→ **SEE bootrom**（`-bios`）
+`-kernel` 载入RAM 基址 `the profile ENTRY`（path B）→ **SEE bootrom**（`-bios`）
 在**复位 PC `0xffff_ffff_0000`** 启动、配置 cfx 向量/掩码后 **hypv→user** 跳应用
-（`QEMU-047t` / `Machine-01 §2`）。**不经** `ld.lld` 多 TU ELF（ELF 加载归 M6，`ISS-168`）。
+（`QEMU-047t` / `Machine-01`）。**不经** `ld.lld` 多 TU ELF（ELF 加载归 M6，）。
 
 | 向量文件 | 类别 | 能力 | 期望值来源（独立派生） |
 |---|---|---|---|
-| `m5_semi_writec.s` | semihosting | `SYS_WRITEC`(0x03)：写 rb16 处单字符到 semihosting 控制台 | `contract-semihosting §3`（服务表）+ 向量数据字节 `0x41` → 控制台 `"A"` |
-| `m5_semi_write0.s` | semihosting | `SYS_WRITE0`(0x04)：写 rb16 处 NUL 结尾串 | `contract-semihosting §3` + 数据字节 `4f 4b 0a 00` → 控制台 `"OK\n"` |
-| `m5_semi_write.s` | semihosting | `SYS_OPEN`(0x01, mode 4) + `SYS_WRITE`(0x05)：写宿主文件 | `contract-semihosting §3` + 缓冲字节 `57 58 59 5a` → 文件 `m5_write.txt="WXYZ"` |
-| `m5_semi_exit.s` | semihosting | `SYS_EXIT`(0x18)：`{0x20026, code}` 停机、码传 host `$?` | `contract-semihosting §5`（`ADR-0020 D8`）→ `$?=0x43` |
-| `m5_semi_exit_extended.s` | semihosting | `SYS_EXIT_EXTENDED`(0x20)：带显式退出码停机 | `contract-semihosting §3/§5` → `$?=0x44` |
-| `m5_perm_reserved_illi.s` | permission | 一般 `trap cfx7`（reserved cfxha）⇒ `ILLI` | `contract-see §3`（reserved 6–14/16–31/33–34/35–60 ⇒ ILLI；`DADAO-12 §5`）→ cause `ILLI`(1<<8)，pass token `0x50` |
-| `m5_perm_mask_cfxperm.s` | permission | 一般 `trap cfx_jmon`（目标 cfxtrap 源 mask 拒绝）⇒ `CFXPERM` | `contract-see §3` / `DADAO-12 §3/§5`；cfxtrap 权限拒绝 = `CFXPERM`，pass token `0x51` |
-| `m5_perm_unimpl_cfxreg.s` | permission | `trap` 到**已分配但本 profile 未实现**的 cfx ⇒ `CFXREG`（载体的编号/写法随 `m20-testcases-006` 迁移） | `contract-see §3`（未实现 cfx ⇒ CFXREG；`DADAO-22 §3`）→ `CFXREG`(1<<2)，pass token `0x52` |
-| `m5_perm_badcombo_cfxreg.s` | permission | `cfx2rd cfx_umon, cg6, rc63`（超数量寄存器组合）⇒ `CFXREG` | `contract-see §3`（不存在组合 ⇒ CFXREG；`DADAO-12 §3` `rc≥scratch_regs_num`）→ `CFXREG`，pass token `0x53` |
-| `m5_trap_escape.s` | trap | 一般 `trap cfx_umon, 0x0123` 进向量 + bootrom handler `escape` 返回 | `contract-see §4`（cause `CFXTRAP`；`DADAO-12 §5`）→ cause `CFXTRAP`(1)、`escape_num==1`，pass token `0x60` |
+| `m5_semi_writec.s` | semihosting | `SYS_WRITEC`(0x03)：写 rb16 处单字符到 semihosting 控制台 | `contract-semihosting`（服务表）+ 向量数据字节 `0x41` → 控制台 `"A"` |
+| `m5_semi_write0.s` | semihosting | `SYS_WRITE0`(0x04)：写 rb16 处 NUL 结尾串 | `contract-semihosting` + 数据字节 `4f 4b 0a 00` → 控制台 `"OK\n"` |
+| `m5_semi_write.s` | semihosting | `SYS_OPEN`(0x01, mode 4) + `SYS_WRITE`(0x05)：写宿主文件 | `contract-semihosting` + 缓冲字节 `57 58 59 5a` → 文件 `m5_write.txt="WXYZ"` |
+| `m5_semi_exit.s` | semihosting | `SYS_EXIT`(0x18)：`{0x20026, code}` 停机、码传 host `$?` | `contract-semihosting`→ `$?=0x43` |
+| `m5_semi_exit_extended.s` | semihosting | `SYS_EXIT_EXTENDED`(0x20)：带显式退出码停机 | `contract-semihosting/` → `$?=0x44` |
+| `m5_perm_reserved_illi.s` | permission | 一般 `trap cfx7`（reserved cfxha）⇒ `ILLI` | `contract-see`（reserved 6–14/16–31/33–34/35–60 ⇒ ILLI；`DADAO-12`）→ cause `ILLI`(1<<8)，pass token `0x50` |
+| `m5_perm_mask_cfxperm.s` | permission | 一般 `trap cfx_jmon`（目标 cfxtrap 源 mask 拒绝）⇒ `CFXPERM` | `contract-see` / `DADAO-12/`；cfxtrap 权限拒绝 = `CFXPERM`，pass token `0x51` |
+| `m5_perm_unimpl_cfxreg.s` | permission | `trap` 到**已分配但本 profile 未实现**的 cfx ⇒ `CFXREG`（载体的编号/写法随 `m20-testcases-006` 迁移） | `contract-see`（未实现 cfx ⇒ CFXREG；`DADAO-22`）→ `CFXREG`(1<<2)，pass token `0x52` |
+| `m5_perm_badcombo_cfxreg.s` | permission | `cfx2rd cfx_umon, cg6, rc63`（超数量寄存器组合）⇒ `CFXREG` | `contract-see`（不存在组合 ⇒ CFXREG；`DADAO-12` `rc≥scratch_regs_num`）→ `CFXREG`，pass token `0x53` |
+| `m5_trap_escape.s` | trap | 一般 `trap cfx_umon, 0x0123` 进向量 + bootrom handler `escape` 返回 | `contract-see`（cause `CFXTRAP`；`DADAO-12`）→ cause `CFXTRAP`(1)、`escape_num==1`，pass token `0x60` |
 
-**权限反例口径（`ADR-0020 D9`）**：M5 **无 PTBR 权限层** ⇒ `NUPERM/NJPERM/NSPERM/NHPERM`
-（`DADAO-12 §2.2`）**不在 M5**；本任务权限反例一律为 **cfx 级**（`ILLI`/`CFXREG`）。
-`ILLI`/`CFXREG`/`CFXTRAP` 为 `DADAO-12 §4` monitor 异常原因表的一位（`CID`）。
+**权限反例口径**：M5 **无 PTBR 权限层** ⇒ `NUPERM/NJPERM/NSPERM/NHPERM`
+（`DADAO-12`）**不在 M5**；本任务权限反例一律为 **cfx 级**（`ILLI`/`CFXREG`）。
+`ILLI`/`CFXREG`/`CFXTRAP` 为 `DADAO-12` monitor 异常原因表的一位（`CID`）。
 
 ### 2.1 L3 实际 qemu 命令行
 
@@ -89,12 +89,12 @@ M5 的 L1 向量由**前置的 `LLVM-060t` 自带并已接入 `make check-lit`**
 - `-d cpu -D <log>`：`run_m5_e2e.py` 用它核 **复位 PC**（首块 `PC: 0000ffffffff0000`）+
   **bootrom 生效**（`CFX00 M0 ... VEC:0000ffffffff0200`）+ **应用在 user 模式**（`MODE: 0`）。
 - **`-bios` 必需**：flat bin 无独立入口，复位 PC = ROM 基址；bootrom 完成模式/向量/栈初始化后
-  hypv→user 跳应用（`Machine-01 §2`）⇒ 无 `-bios` 则应用不执行。
+  hypv→user 跳应用（`Machine-01`）⇒ 无 `-bios` 则应用不执行。
 
 ### 2.2 独立 oracle 与驱动
 
-- 独立 oracle：`tools/testcases/validate_m5_vectors.py` —— 从 `.tao/contracts/contract-semihosting.md §3`
-  （服务表）与 `contract-see.md §3`（cfx 权限规则）**独立派生**每个向量的期望（服务号/名称、
+- 独立 oracle：`tools/testcases/validate_m5_vectors.py` —— 从 `.tao/contracts/contract-semihosting.md`
+  （服务表）与 `contract-see.md`（cfx 权限规则）**独立派生**每个向量的期望（服务号/名称、
   控制台字节、cause id、pass/fail token），并与 `expected.yaml`、向量 `; @m5` 头部、向量源文本
   **三方交叉核对**；**不调用** `llvm-mc`/`llvm-objcopy`/QEMU（无子进程导入）。
 - 驱动：`tools/testcases/arch/run_m5_e2e.py`（`make check-arch-smoke` / `check-arch` 调用；

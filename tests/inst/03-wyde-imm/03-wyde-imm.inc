@@ -7,7 +7,7 @@
 @@   .include "tests/inst/03-wyde-imm/03-wyde-imm.inc"
 @@
 @@ ---------------------------------------------------------------------------
-@@ 16 位立即数操作（rwii；`spec/SimRISC-03 §1`）：一行 = 一个检查点
+@@ 16 位立即数操作（rwii；`spec/SimRISC-03`）：一行 = 一个检查点
 @@   TEST_WI_RD(pt, 助记符, 目的 rd, wpN, immu16, 初值, 期望)
 @@   TEST_WI_RB(pt, 助记符, 目的 rb, wpN, immu16, 初值, 期望)
 @@   TEST_WI_RF(pt, 助记符, 目的 rf, wpN, immu16, 初值, 期望)
@@ -55,7 +55,7 @@ __wrm_\@:
 __wrm_\@:
 .endm
 
-@@ rf0（FCSR）的 `set.w` 写语义（`spec/SimRISC-03 §1` 注 + `spec/SimRISC-00` 写语义：
+@@ rf0（FCSR）的 `set.w` 写语义（`spec/SimRISC-03` 注 + `spec/SimRISC-00` 写语义：
 @@   只更新 [33:32]（舍入模式）与 [4:0]（异常状态），其余位写无效）
 @@   TEST_WI_RF0_NOOP(pt, wpN, immu16)：wp1/wp3 完全写无效 ⇒ 写前后 rf0 逐位相等。
 @@   TEST_WI_RF0_WRITE(pt, wpN, immu16)：wp2/wp0 只写各自可写域 —— 前置先把该域清 0，

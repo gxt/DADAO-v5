@@ -7,16 +7,16 @@
 @@ FP (scope: fp) encoding round-trip: all 57 instructions.
 @@ Bytes are hand-computed from contracts/opcodes.yaml:
 @@   32-bit big-endian word = (op<<24)|(ha<<18)|(hb<<12)|(hc<<6)|hd
-@@   rrii : ha=ra, hb=rb, [11:0]=imm12
-@@   rrri : ha=ra, hb=rb, hc=rc, hd=immu6
-@@   rwii : ha=ra, hb[5:4]=wp, [15:0]=immu16 (hb[3:0]:hc:hd)
-@@   rrrr : ha=ra, hb=rb, hc=rc, hd=rd
-@@   orrr : ha=opx, hb=rb, hc=rc, hd=rd
-@@   orri : ha=opx, hb=rb, hc=rc, hd=immu6
+@@   rrii: ha=ra, hb=rb, [11:0]=imm12
+@@   rrri: ha=ra, hb=rb, hc=rc, hd=immu6
+@@   rwii: ha=ra, hb[5:4]=wp, [15:0]=immu16 (hb[3:0]:hc:hd)
+@@   rrrr: ha=ra, hb=rb, hc=rc, hd=rd
+@@   orrr: ha=opx, hb=rb, hc=rc, hd=rd
+@@   orri: ha=opx, hb=rb, hc=rc, hd=immu6
 @@ Copy forms (rf2rf/rd2rf/rf2rd): {start:end} count = end-start+1,
-@@ encoded into the shared imm6 (ADR-0050 D4).
+@@ encoded into the shared imm6.
 @@ The 18 non-copy conversions are single-register forms whose low six bits are
-@@ an explicit third operand (ADR-0050 D2/D3): the 15 result-dependent ones take
+@@ an explicit third operand: the 15 result-dependent ones take
 @@ one one-hot rounding code 0x01/0x02/0x04/0x08/0x10/0x20, and
 @@ ft2fo/it2fo/ut2fo take SBZ 0.
 

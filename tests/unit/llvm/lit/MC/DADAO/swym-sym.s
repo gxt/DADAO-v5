@@ -10,7 +10,7 @@
 @@ RUN: echo ' swym L' >> %t.bwd.s
 @@ RUN: %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj %t.bwd.s -o /dev/null 2>&1 | %FileCheck %s --check-prefix=SYM
 
-@@ `swym` symbolic operand (ISS-m20-008; SimRISC-12 §2 / contracts/opcodes.yaml
+@@ `swym` symbolic operand (SimRISC-12/ contracts/opcodes.yaml
 @@ `swym_oiii_imm`): the oiii format has only a plain 18-bit immediate, so there
 @@ is no relocation form for a symbol -- neither an external symbol nor a
 @@ forward/backward local label can be encoded.  The operand must be rejected

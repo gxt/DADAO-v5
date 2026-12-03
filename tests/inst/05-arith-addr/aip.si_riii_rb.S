@@ -1,5 +1,5 @@
 @@ aip.si_riii_rb.S — aip.si rbHA, imms30（riii/rb, opc 0x5A）
-@@ 大类：05-arith-addr（64 位地址运算，`spec/SimRISC-05 §4`）；册目录 `tests/inst/05-arith-addr/`
+@@ 大类：05-arith-addr（64 位地址运算，`spec/SimRISC-05`）；册目录 `tests/inst/05-arith-addr/`
 @@ id：aip.si_riii_rb　形式：riii（rb）　opc：0x5A　mask：0xFF000000　value：0x5A000000　目的银行：RB
 @@ 语义：rbHA ← IP + (SX(imms18) << 12)；**IP = 该指令自身地址**（`rb0` 读出值，非下一条、
 @@   无 ±4 修正项、低位不清零）；立即数单位为 4 KiB 块、有符号 ⇒ 可达 ±512 MiB
@@ -10,12 +10,12 @@
 @@ 定位：本 id 的期望值含**链接期地址**（IP）⇒ aip.si 指令用 `.org` 钉在 ENTRY+0x200 起的
 @@   连续 4 字节槽（`jump` 跳过对齐填充的零字，零字不执行）；期望一律写成 `ENTRY + <字面偏移>`
 @@   —— llvm-mc 只折装**绝对常量**表达式，标签差（`. - _start`）在指令立即数里会被折成 0
-@@   （现场实测，见 `MIGRATION §6/019`），故本文件不用标签算术
+@@   （现场实测，见 `MIGRATION 019`），故本文件不用标签算术
 @@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rb` 拼初值；本册复用 04 的数据块）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；ENTRY 由 `machine-tiny.inc` 固定）
 @@ 用例：encoding 2 / semantic 4 / boundary 3 / overlap 2（链例 11 + 故障例 1；无「源=目」类
 @@   ——目的只写、基址 rb0 只读）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：目的在 RB ⇒ 实测经同组 `st.o` 落到 SCRATCH（rb29 指）再 `__CHECK_MEM`
 

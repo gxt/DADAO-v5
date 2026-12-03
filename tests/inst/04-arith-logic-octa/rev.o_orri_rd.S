@@ -1,5 +1,5 @@
 @@ rev.o_orri_rd.S — rev.o rdHB, rdHC, immu6（orri, opc 0x40／ha 0x0C）
-@@ 大类：04-arith-logic-octa（64 位数据运算，`spec/SimRISC-04 §2.2.1`）；册目录 `tests/inst/04-arith-logic-octa/`
+@@ 大类：04-arith-logic-octa（64 位数据运算，`spec/SimRISC-04`）；册目录 `tests/inst/04-arith-logic-octa/`
 @@ id：rev.o_orri_rd　形式：orri　opc：0x40／ha 0x0C　mask：0xFFFC0000　value：0x40300000　目的银行：RD
 @@ 语义：rdHB ← 把 64 位源切成 64/k 个 k 位单元后**倒序拼接**（单元内部位序不变）；
 @@   k=8 ⇒ bswap64、k=1 ⇒ 64 位整体位反序；全部 64 位都参与，不存在「高位保持」
@@ -9,7 +9,7 @@
 @@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rd` 拼初值；本册无需内存期望表）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 6 / boundary 6 / overlap 1（链例 15 + 故障例 5）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 

@@ -1,13 +1,13 @@
 @@ smoke_jump: E2E smoke test — jump-iiii skips error path
 @@ Tests: jump-iiii (iiii unconditional jump), set.zw, st.o
 @@ The jump must skip the error path; if it fails, error path reports 0x01.
-@@ Exit channel: semihosting SYS_EXIT (ADR-0020 D8; replaces the legacy MMIO halt device).
+@@ Exit channel: semihosting SYS_EXIT (replaces the legacy MMIO halt device).
 @@   rd16 = service number 0x18 (SYS_EXIT); rb16 = argument-block pointer.
 @@ Exit code: 0x00 = PASS (jump succeeded), 0x01 = FAIL (jump failed)
 @@
 @@ NOTE: the wyde position must be written as a named token wp0/wp1/wp2/wp3.
 @@       Bare numeric 0/1/2/3 is rejected by the assembler (Error), and wpN is
-@@       encoded verbatim (LLVM-045t / ISS-128).
+@@       encoded verbatim (LLVM-045t).
 @@
 @@ Layout:
 @@   [0x00] set.zw rb16, wp0, 0x0030   ; build SYS_EXIT block address (RAM)
@@ -30,7 +30,7 @@
 @@   The jump target is the `Lpass` label (the assembler computes the offset),
 @@   so it skips the three error-path instructions.
 @@
-@@ Entry state (ADR-0004 D6.5):
+@@ Entry state:
 @@   rb0=ENTRY (PC), rb1=SP, rb2=ENTRY
 @@   rd0=0 (hardwired), all other rd/rb/ra = 0
 

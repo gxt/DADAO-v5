@@ -3,7 +3,7 @@
 ;
 ; LLVM-062t / M6: return registers are rd8 (integer/scalar), rb8 (pointer) and
 ; rf8 (float), i.e. the low end of each bank's return range rd8..rd15 /
-; rb8..rb15 (contract-abi.md §6.1, spec DADAO-21 §返回值).  Multiple return
+; rb8..rb15 (contract-abi.md, spec DADAO-21 §返回值).  Multiple return
 ; values fill their own bank from index 8 upward (K = 8 per bank).
 ;
 ; CHECK-LABEL: name:{{ +}}iret

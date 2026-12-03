@@ -4,7 +4,7 @@
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t.opt | %FileCheck %s --check-prefix=OPT
 
 @@ `-multiple-to-single` for the rrri multi-register loads/stores
-@@ (spec/DADAO-11 §汇编器选项; contract-asm.md §8).  With the option each
+@@ (spec/DADAO-11 §汇编器选项; contract-asm.md).  With the option each
 @@ `{start:end}` group is expanded into single-register instructions that keep
 @@ the same mnemonic; the offset register is advanced by the element width
 @@ (o=8, b=1) with add.si and restored at the end.  Without the option the

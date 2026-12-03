@@ -1,6 +1,6 @@
 @@ foadd_orrr_rf — foadd rfHB, rfHC, rfHD（orrr, opc 0x44 / ha 0x18，双精加法）
 @@ 大类：07-floating-point（浮点运算，`spec/SimRISC-07`）；册目录 `tests/inst/07-floating-point/`
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 每个用例：清 rf0[4:0] → 设 rf0[33:32] → 执行 → 断言 rf0[4:0]（NV=1/DZ=2/OF=4/UF=8/NX=16）
 @@   → 比对结果（二者共用点号）；ft 只比低 32 位（高 32 位不作规定）
@@ -56,7 +56,7 @@
 	@@ 两源同名（rf9 = rf6 + rf6）
 	TEST_FP3	18, fo, foadd, rf9, rf6, 0x3FF8000000000000, rf6, 0x3FF8000000000000, 0, 0x4008000000000000, 0x00
 
-	@@ ---- 边界补齐（m20-testcases-010；次正规 / NaN canonical 化 / 溢出剩余象限，`SimRISC-07 §1.3/§2.1`）----
+	@@ ---- 边界补齐（m20-testcases-010；次正规 / NaN canonical 化 / 溢出剩余象限，`SimRISC-07/`）----
 	@@ 负号 qNaN（含 payload）+ 1.0 ⇒ canonical 正 qNaN，不置标志（payload/符号归零）
 	TEST_FP3	19, fo, foadd, rf5, rf6, 0xFFF8000000000123, rf7, 0x3FF0000000000000, 0, 0x7FF8000000000000, 0x00
 	@@ 最小次正规 + 最小次正规 = 2^-1073（精确次正规输出）⇒ 不置 UF/NX

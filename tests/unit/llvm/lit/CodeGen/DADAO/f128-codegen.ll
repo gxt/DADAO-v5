@@ -1,11 +1,11 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-106t: `long double` = IEEE binary128 (ADR-0030 D1).  The target has no
+; LLVM-106t: `long double` = IEEE binary128.  The target has no
 ; 128-bit floating-point register and no binary128 ALU, so:
 ;   * every value travels as two 64-bit halves in an EVEN/ODD RF slot pair with
 ;     the HIGH half in the even slot (rf16/rf17 for arguments, rf8/rf9 for
-;     returns, ADR-0030 D2 as revised by ADR-0031 D6);
+;     returns,as revised by);
 ;   * every arithmetic / comparison / conversion is lowered by the type
 ;     legalizer to the compiler-rt TF libcall named here.
 ;

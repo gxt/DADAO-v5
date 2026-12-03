@@ -1,15 +1,15 @@
 @@ ext.uo_orrr_rd.S — ext.uo rdHB, rdHC, rdHD（orrr, opc 0x40／ha 0x20）
-@@ 大类：04-arith-logic-octa（64 位数据运算，`spec/SimRISC-04 §2.2`）；册目录 `tests/inst/04-arith-logic-octa/`
+@@ 大类：04-arith-logic-octa（64 位数据运算，`spec/SimRISC-04`）；册目录 `tests/inst/04-arith-logic-octa/`
 @@ id：ext.uo_orrr_rd　形式：orrr　opc：0x40／ha 0x20　mask：0xFFFC0000　value：0x40800000　目的银行：RD
 @@ 语义：rdHB[hd:0] ← rdHC[hd:0]；rdHB[63:hd+1] ← 0（零扩展）；hd = rdHD[5:0]
 @@ 合法性：目的 rdhb 为 rd0 ⇒ ILLI（`dst_rd0`）；源可为 rd0（读出 0）；
-@@   hd 取 rdHD 低 6 位，**越界位忽略、不抛 ILLI**（用户裁定 2026-11-13；`spec/SimRISC-04 §2.2`
+@@   hd 取 rdHD 低 6 位，**越界位忽略、不抛 ILLI**（用户裁定 2026-11-13；`spec/SimRISC-04`
 @@   已定稿 `hd = rdHD[5:0]`；QEMU/gem5 已按此修（`m13-qemu-010`/`m13-gem5-012`））
 @@ 编码：字段位域见 `contracts/opcodes.yaml`：orrr = opc | ha[23:18] | rdhb[17:12] | rdhc[11:6] | rdhd[5:0]
 @@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rd` 拼初值；本册无需内存期望表）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 6 / boundary 11 / overlap 3（链例 22 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 @@ 起始位边界：0（只留 bit0）/ 31 / 63（等于 N ⇒ 整字复制）；**越界位忽略、不抛 ILLI**
@@ -79,9 +79,9 @@
 	TEST_AR_ORRR        16, ext.uo, rd9, 0xFFFFFFFFFFFFFFFF, rd11, 0x0000000000000007, rd11, 0x0000000000000007, 0x0000000000000007
 
 	@@ ---- 起始位越界（`rdHD > 63`）：`hd = rdHD[5:0]`、越界位忽略、**不抛 ILLI** ----
-	@@ 依据 `spec/SimRISC-04 §2.2`：「`orrr` 形式的 `hd` 取 `rdHD` 的低 6 位（`hd = rdHD[5:0]`），
+	@@ 依据 `spec/SimRISC-04`：「`orrr` 形式的 `hd` 取 `rdHD` 的低 6 位（`hd = rdHD[5:0]`），
 	@@   `rdHD` 的更高位被忽略、不触发异常」（`m13-spec-008` 定稿）。
-	@@ 用户裁定（2026-11-13，`ISS-422`）：「`ext.*` 的 orrr 形式，`rdHD` 取低 6 位作起始位 `hd`
+	@@ 用户裁定（2026-11-13，）：「`ext.*` 的 orrr 形式，`rdHD` 取低 6 位作起始位 `hd`
 	@@   后继续执行，不抛 ILLI」⇒ 以下 6 例期望按手算给（抄任一平台输出当期望 = 禁止）。
 
 	@@ 点 17 = 跨用例不变量基线（rdHD=0）：hd=0 ⇒ 只留 bit0

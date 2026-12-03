@@ -41,7 +41,7 @@
 `--vectors` 可重复（单/多目录），与 `--books-root` 可叠加。
 
 退出码：0 = 全部一致；1 = 有失败；2 = setup 错（缺工具/缺 BootROM/0 载体/
-chipyard 仿真器内嵌 BootROM 与 canonical 固件不符，见 `ISS-429` 与
+chipyard 仿真器内嵌 BootROM 与 canonical 固件不符，见 与
 `tools/testcases/lib/bootrom_guard.py`）。
 """
 from __future__ import annotations
@@ -71,7 +71,7 @@ import writer_guard  # noqa: E402
 
 FAULT_CODE = {"CFXMEM": 0xF1, "CFXREG": 0xF2, "ILLI": 0xF8,
               "MALIGN": 0xFC, "IALIGN": 0xFD,
-              # 控制流（06）额外用到：保留编码 UNDI、RAS 上溢/下溢（`spec/Kaiwu §7.1`）
+              # 控制流（06）额外用到：保留编码 UNDI、RAS 上溢/下溢（`spec/Kaiwu`）
               "UNDI": 0xF9, "RASOF": 0xFA, "RASUF": 0xFB}
 # ⚠ `m15-testcases-007` 起故障例链式合并进同一镜像，本文件**不再**按它判退出码
 # （失败 = 点号，见 `__EXIT \pt`）。保留为**monitor 段编码表**：三方差分工具
@@ -87,7 +87,7 @@ FAULT_CODE = {"CFXMEM": 0xF1, "CFXREG": 0xF2, "ILLI": 0xF8,
 # `iter_code_lines` 跳过，故宏内的 `__CHECK_*` 不进计数；「一行 = 一个检查点」由
 # `check_inst_macro_scope` 的 S6/S7/S8 静态判据保证（宏体恰 1 处断言、点号引用 `\pt`、
 # 正文不得留裸 `__CHECK_*`），本文件只负责按点号字面量校验连续性（`pts_ok`，语义不变）。
-# 行首前缀（ISS-461）：`llvm-mc` 接受**列 0** 的指令/宏调用，故用例行识别统一为
+# 行首前缀：`llvm-mc` 接受**列 0** 的指令/宏调用，故用例行识别统一为
 # 「允许 `\t` 缩进或列 0」（`^[ \t]*`）。只认 `^\t` 会让列 0 的用例行被静默漏计
 # ⇒ 检查点数偏小（签名流长度断言放松）、点号连续性失效。
 CHAIN_CASE_RE = re.compile(r"^[ \t]*(TEST_LD\w*|TEST_ST\w*|TEST_MOV\w*|TEST_CS\w*|"
@@ -105,7 +105,7 @@ FAULT_RE = re.compile(r"^[ \t]*TEST_FAULT(?:_MOV|_CS2|_CS|_M|_WI)?\s+(\d+),\s*(\
 # 01-load-store 的「副作用」故障宏：`TEST_FAULT_{LD,ST}_<故障名>[_<变体>](pt, …)`
 #   （`TEST_FAULT_LD_MALIGN_KEEPDST` / `TEST_FAULT_ST_MALIGN_KEEPMEM`；故障名嵌在
 #   宏名中，无独立故障名实参）。族识别 `TEST_FAULT_(LD|ST)_[A-Z0-9_]+`：漏识别会让
-#   整例不进 faults/case-ledger（ISS-m20-006 的删除哨兵盲区）。
+#   整例不进 faults/case-ledger（的删除哨兵盲区）。
 FAULT_LDST_RE = re.compile(r"^[ \t]*TEST_FAULT_(?:LD|ST)_([A-Z0-9]+)(?:_[A-Z0-9_]+)?"
                            r"\s+(\d+),")
 FAULT_ENC_RE = re.compile(r"^[ \t]*TEST_FAULT_ENC\s+(\d+),\s*"
@@ -163,7 +163,7 @@ DEFAULT_VECTORS = "tests/inst/01-load-store"
 
 
 def default_work_dir() -> Path:
-    """Per-run build directory under ``harness/inst-asm`` (ISS-431).
+    """Per-run build directory under ``harness/inst-asm``.
 
     The two concurrent suites used to share ``harness/inst-asm`` and overwrite
     each other's images/logs, which surfaced as false reds (``m13-testcases-021``:
@@ -191,7 +191,7 @@ def scan_source(path: Path) -> dict:
     点号不变式（任务书验收 2）：**链例点号 1..N、故障例续 N+1..N+M，无跳号/重号**；
     即「失败点号 = 用例序号」。链例点号取**行内写下的字面量**（而非计数器），
     字面量与序号不符 / 解析不出 ⇒ `pts_ok = False`（fail-closed）。
-    用例行允许 `\t` 缩进或列 0（`llvm-mc` 接受列 0；ISS-461）。
+    用例行允许 `\t` 缩进或列 0（`llvm-mc` 接受列 0）。
     """
     checks = 0
     faults = []
@@ -439,7 +439,7 @@ def main() -> int:
                   file=sys.stderr)
             return 2
 
-    # ISS-429：chipyard 仿真器把 BootROM 编进 `gen-collateral/TLROM.sv`，
+    #chipyard 仿真器把 BootROM 编进 `gen-collateral/TLROM.sv`，
     # 固件变更后不重跑 elab/Verilator 就会**内嵌旧固件**，三平台跑批因此假红。
     # 开跑前先断言「内嵌镜像 md5 == canonical 固件 md5」；不等即 rc=2 并打印
     # 两侧 md5 与路径（fail-closed，不静默继续）。
@@ -453,7 +453,7 @@ def main() -> int:
               % (rep["config"], rep["window_bytes"], rep["md5_embedded"],
                  rep["bootrom"], ("；" + rep["note"]) if rep["note"] else ""))
 
-    # ISS-373: refusing on an active writer and the start/finish md5 of every
+    #refusing on an active writer and the start/finish md5 of every
     # binary used must happen before the first image is built/run.  **只登记
     # 本平台集合真的会用的二进制**：`--platforms qemu` 的 L2 门控不该被并行
     # 的 gem5/chipyard 构建挡住（未参与比较的二进制不构成假红来源）。
@@ -508,7 +508,7 @@ def main() -> int:
     lds_of = {src: lds for src, lds in pairs}
 
     # 生成物落在 `harness/`（`manage_tests.SCOPE_MAP` 已登记的 inst 产物目录）：
-    # 新开顶层目录会被 `manage_tests` 的「未归属目录」判据打红。ISS-431：默认
+    # 新开顶层目录会被 `manage_tests` 的「未归属目录」判据打红。：默认
     # **按任务号/pid 派生**（`default_work_dir`），两批并发不再互覆。
     work = Path(args.work_dir) if args.work_dir else default_work_dir()
     logdir = Path(args.log_dir) if args.log_dir else work / "log"

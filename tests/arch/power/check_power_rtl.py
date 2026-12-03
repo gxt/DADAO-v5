@@ -229,7 +229,7 @@ def selfcheck() -> int:
         problems.append("write0: 缺 fail-closed 退出（__EXIT 126）")
     print("  PASS  write0: %d 槽，写 0 + 读 CFXREG 各一次，含 abort 126"
           % write0.count("__REC"))
-    # RTL 固定地址（`ISS-m20-157`）：签名区/退出块必须落在核内 SRAM
+    # RTL 固定地址：签名区/退出块必须落在核内 SRAM
     # （`HMON_BASE + 0x1000` / `+0x30`），不得沿用 `inst_test.inc` 的 Tiny
     # `RAM_BASE` 地址——那会写到 cfx 内部空间 ⇒ CFXMEM 死循环。
     layout = (".set\tTEST_BUF,   HMON_BASE + 0x1000",
@@ -484,7 +484,7 @@ def run_write_probes(sim: Path, work: Path, timeout: int,
 
 
 def _guard_process_group():
-    """把驱动与它启动的仿真体绑在同一进程组，终止时整组杀净（`ISS-m20-157`）。
+    """把驱动与它启动的仿真体绑在同一进程组，终止时整组杀净。
 
     `chipyard_engine.run` 只在**自己的** timeout 上杀直接子进程；驱动被更外层
     终止（手跑 `timeout`、复核脚本 SIGTERM）时，verilator 会变成孤儿（实测

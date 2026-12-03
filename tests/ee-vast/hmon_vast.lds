@@ -1,7 +1,7 @@
 /*
- * hmon.lds — INTEG-046t step5 hmon carrier (ADR-0043 D4)
+ * hmon.lds — INTEG-046t step5 hmon carrier
  * hmon SRAM: 0x0fff_0000_0000, 64 KiB.  m20-testcases-028 places the carrier in
- * the code window at `base + 0x2000` (spec/Kaiwu §1.1 Vast 64 KiB mode SRAM
+ * the code window at `base + 0x2000` (spec/Kaiwu Vast 64 KiB mode SRAM
  * layout); e_entry is the hmon H-mode vector set by power.
  *
  * Layout: +0x1000 SIGNATURE, +0x2000..+0xBFFF code, +0xC000..+0xFFFF stack

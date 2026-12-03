@@ -4,7 +4,7 @@
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=NOPSEUDO
 
 @@ `set.rf rf, rs` (register source) and `set.ft rf, imm32` / `set.fo rf, imm64`
-@@ (ADR-0013 D11; spec/Toolchain-01 §6.1/§6.2.3).
+@@ (spec/Toolchain-01).
 @@   set.ft imm32 -> 2x set.w (low tetra); it must NOT touch the high 32 bits,
 @@                   so even imm 0 uses 2x set.w (no rd2rf).
 @@   set.fo imm64 -> rd2rf rf, rd0 (rd0 is constant zero) zeroes the whole octa,

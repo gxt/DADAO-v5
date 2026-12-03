@@ -1,4 +1,4 @@
-/* mcmodel_far.c -- >32 MiB code-layout link test (LLVM-131t; ADR-0036 D1/D5).
+/* mcmodel_far.c -- >32 MiB code-layout link test (LLVM-131t).
  *
  * `far_fn` is emitted into `.far`, which tests/unit/llvm/e2e/mcmodel_far.lds places
  * 64 MiB above `.text`, i.e. beyond the +/-32 MiB reach of a direct

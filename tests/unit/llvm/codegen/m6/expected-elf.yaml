@@ -6,7 +6,7 @@
 # R_DADAO_ABS48 relocation (absolute; never resolved in place) and can only be
 # fixed up by the linker -- the flat-binary flow has no link step.  This
 # program therefore uses the M4 ELF mechanism (llc -> llvm-mc -> ld.lld ->
-# QEMU `-kernel image.elf`, contract-elf.md §6.1.2) and is run with:
+# QEMU `-kernel image.elf`, contract-elf.md) and is run with:
 #
 #   python3 tools/testcases/unit/run_elf_e2e.py \
 #       --vectors-dir tests/unit/llvm/codegen/m6 \

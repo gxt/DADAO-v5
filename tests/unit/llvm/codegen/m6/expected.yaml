@@ -20,18 +20,18 @@
 # flat-binary flow) lives in tests/unit/llvm/codegen/m6/expected-elf.yaml and is run
 # with tools/testcases/unit/run_elf_e2e.py against that manifest.
 #
-# Entry / exit channel (frozen by the M3 gate, ADR-0004 D3 superseded by
-# ADR-0020 D8): every program defines `define i64 @main()`; the crt0 `_start`
+# Entry / exit channel (frozen by the M3 gate):
+# every program defines `define i64 @main()`; the crt0 `_start`
 # stub (tests/shared/crt0/minimal_crt0.s) calls it, reports the returned value from
-# rd8 (contract-abi.md §6.1, SPEC-124t) through the semihosting SYS_EXIT
+# rd8 (contract-abi.md, SPEC-124t) through the semihosting SYS_EXIT
 # service, then halts.  The guest process exit code is the low byte of that
 # value, constrained to 0x00..0x7F so it can never collide with a machine-fault
-# code (0x80..0xFF; ADR-0004 D5.7/D5.8; ISS-147).
+# code (0x80..0xFF).
 #
 # Independent oracle (project hard rule): every `expected_exit_code` is derived
 # on the host from the LLVM IR semantics (64-bit two's-complement integer
 # arithmetic, IEEE-754 double arithmetic, big-endian memory per
-# contract-abi.md §1.7); it is NOT produced by llc / ld.lld / QEMU.
+# contract-abi.md); it is NOT produced by llc / ld.lld / QEMU.
 # tools/testcases/validate_m6_vectors.py re-derives every value from the actual
 # `*.ll` sources and rejects mismatches; it never invokes a tool.
 schema: m6-vectors-v1

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_tiny_hmon — Kaiwu-Tiny cfx_power + cfx3 hmon acceptance runner.
 
-Builds the §6.2 two-piece load (fixed 8 KiB BootROM image + SRAM-only app ELF)
+Builds the two-piece load (fixed 8 KiB BootROM image + SRAM-only app ELF)
 from `tests/unit/gem5/tiny_hmon/` and `tests/ee-tiny/`, runs the application
 on the gem5 Tiny FS profile, and compares the guest-exported result table
 against the independent oracle in `tests/unit/gem5/tiny_hmon/expected.yaml`
@@ -12,7 +12,7 @@ hmon handler of m13-integ-007); the gem5 case carries no dispatch handler of
 its own.  Cause records are the four hmon SRAM data slots the application
 reads at its landing address (page base 0xC00, page offsets
 +0x00/+0x08/+0x10/+0x18) -- except the CFXESC
-record, which `spec/DADAO-12 §5.2(一)` delivers to the *current* cfx (cfx63):
+record, which `spec/DADAO-12(一)` delivers to the *current* cfx (cfx63):
 that frame is read from cfx63's own cg4 (entry record) and the monitor's slots are asserted
 to be unchanged (`kind: monitor_unchanged`, the reverse assertion).  The
 BootROM digest is not hardcoded here: it is cross-checked against
@@ -298,7 +298,7 @@ def main() -> int:
     need_tool(tc, "llvm-nm")
     need_tool(tc, "llvm-objcopy")
 
-    # ISS-373: refuse on an active writer, then hash what we read at both ends.
+    #refuse on an active writer, then hash what we read at both ends.
     guard = writer_guard.start_guard(
         args, [str(gem5), str(config), str(tc / "llvm-mc"),
                str(tc / "ld.lld"), str(tc / "llvm-nm"),
@@ -350,7 +350,7 @@ def main() -> int:
           f"(code {len(hmon_code)} B), "
           f"power segment = {shared_meta['power_len']} B")
 
-    # ---- image layout (spec/Kaiwu §6.1/§6.2) ---------------------------
+    # ---- image layout (spec/Kaiwu) ---------------------------
     # Every size/offset below comes from the builder (the single source for
     # the 8 KiB geometry: bootrom size, table at 0x1F00, hmon at 0x800).
     img, meta, tag = shared_img, shared_meta, "shared"
@@ -528,7 +528,7 @@ def main() -> int:
             report(got[3] == ret, f"record {idx} return_slot", hex(ret),
                    hex(got[3]))
         elif kind == "cfx_cause":
-            # A cause frame read from the *current* cfx's own cg4 (§5.2(一):
+            # A cause frame read from the *current* cfx's own cg4 （一）:
             # CFXESC is delivered to the current cfx, not to the monitor).
             label = f"record {idx} cfx cause {want['cause']} ({want['cfx']})"
             report(got[0] == evaluate(want["cause_id"], ns), label,

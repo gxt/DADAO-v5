@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-103t (ISS-267 ④): the f64 `log` libcall, the counterpart of the
+; LLVM-103t (④): the f64 `log` libcall, the counterpart of the
 ; LLVM-089t f32 entry.  The DADAO ISA has no `flog` instruction
 ; (`contracts/opcodes.yaml`, scope `fp`), so the `flog` DAG node on f64 is
 ; `Expand`ed to an out-of-line call to the standard C `log`

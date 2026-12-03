@@ -1,8 +1,8 @@
 @@ tiny_hmon.S — Kaiwu-Tiny cfx_power + cfx3 hmon execution case
-@@ (m13-gem5-001; m13-gem5-005 moves it onto the §6.2 two-piece load contract;
+@@ (m13-gem5-001; m13-gem5-005 moves it onto the two-piece load contract;
 @@  m13-gem5-010 records the shared minimal handler's SRAM slots.)
 @@
-@@ Load contract (spec/Kaiwu §6.2): the host loader installs exactly two
+@@ Load contract (spec/Kaiwu): the host loader installs exactly two
 @@ artefacts — the fixed 8 KiB BootROM firmware (shared power stub + the shared
 @@ minimal hmon of tests/ee-tiny/cfx_hmon_tiny.S, built by
 @@ build_tiny_bootrom.py) and this application ELF, whose only PT_LOAD is in
@@ -36,7 +36,7 @@
 @@       the landing it records the four hmon data slots, so every cause record
 @@       is the handler's own saved state (no test-only dispatch path)
 @@     * CFXESC is the exception: it is delivered to the *current* cfx
-@@       (cfx63, DADAO-12 §5.2(一)), so the body installs cfx63's hypv
+@@       (cfx63, DADAO-12(一)), so the body installs cfx63's hypv
 @@       vector (cg3 rc15) at `esc_land`, records cfx63's own cg4 frame
 @@       there, and asserts the monitor's SRAM slots and `excp_sync_num`
 @@       were not written (reverse assertion)
@@ -134,8 +134,8 @@ main:
 	set.zw	rd12, wp0, 7
 	call	[rb20, rd0, 0]
 
-	@@ cg15 rc2 `cfx_hmon_async_intr_mask` is RW (DADAO-12 §4.1/§5.4;
-	@@ ADR-0065 D4: the mask moved to rc2; rc3 is reserved (any access =>
+	@@ cg15 rc2 `cfx_hmon_async_intr_mask` is RW (DADAO-12/;
+	@@the mask moved to rc2; rc3 is reserved (any access =>
 	@@ CFXREG, m20-spec-010).
 	set.rd rd11, 0x0000000000000F0F
 	cfx2rc	cfx_hmon, cg15, rc2, rd11
@@ -183,7 +183,7 @@ main:
 	set.zw	rd12, wp0, 16
 	call	[rb20, rd0, 0]
 
-	@@ ---- reset values of the user/jail/supv rows (DADAO-12 §3.1-§3.3) --
+	@@ ---- reset values of the user/jail/supv rows (DADAO-12-) --
 	@@ cfx_hmon (3) and cfx_power (63) cg0-cg2: switch_run_mode (rc14)
 	@@ resets to 2 (supv) and excp_vector (rc15) resets to 0.  These reads
 	@@ come before the first cg0-cg2 write in this program, so they observe
@@ -248,7 +248,7 @@ main:
 	set.zw	rd12, wp0, 62
 	call	[rb20, rd0, 0]
 
-	@@ ---- cg3 rc15 write ignores the low two bits (DADAO-13 §1) -----------
+	@@ ---- cg3 rc15 write ignores the low two bits (DADAO-13) -----------
 	@@ Writing HMON_BASE|3 must land as HMON_BASE: no fault, low bits cleared,
 	@@ read-back is the stored value.
 	set.rd rd11, HMON_BASE + 3
@@ -271,7 +271,7 @@ f_mem0:
 	.globl	land_mem0
 land_mem0:
 	call	[rb21, rd0, 0]
-	@@ ADR-0065 D1/D3: the handler saved the post-entry hmon mask (all ones)
+	@@the handler saved the post-entry hmon mask (all ones)
 	@@ to +0x30; `escape` restored the pre-entry mask from cg5 rc2 (0x0F0F,
 	@@ written by check 8).  Both directions are asserted here.
 	ld.o	rd10, [rb22, HMON_SLOT_ENTRY_MASK]
@@ -326,7 +326,7 @@ land_illi1:
 	st.o	rb5, [rb22, HMON_SLOT_RETURN]
 	.globl	f_illi2
 f_illi2:
-	@@ reserved target: `escape cfxHA` has imms18 = 0 (SBZ, §5.1) => ILLI.
+	@@ reserved target: `escape cfxHA` has imms18 = 0 (SBZ) => ILLI.
 	escape	cfx7
 	.globl	land_illi2
 land_illi2:
@@ -435,13 +435,13 @@ land_trap:
 	call	[rb21, rd0, 0]
 
 	@@ ---- escape frame error => CFXESC (33) ------------------------------
-	@@ DADAO-12 §5.1/§5.2(一): an escape target/frame error raises the
+	@@ DADAO-12/(一): an escape target/frame error raises the
 	@@ *current* cfx's CFXESC, never the current run mode monitor.  The body
 	@@ runs with current cfx = cfx_power (63): hmon's escape restored
-	@@ `excp_prev_cfx_code` = 63 (§5.3 step 1), and cfx63's cg4 was never
+	@@ `excp_prev_cfx_code` = 63 (step 1), and cfx63's cg4 was never
 	@@ written (no earlier exception targets cfx63), so `excp_cause_id` = 0
-	@@ and the cg4 frame is invalid (§5.1 "所选帧无效").
-	@@ The frame is delivered to cfx63's hypv vector (cg3 rc15, §3.4); point
+	@@ and the cg4 frame is invalid ("所选帧无效").
+	@@ The frame is delivered to cfx63's hypv vector (cg3 rc15); point
 	@@ it at `esc_land` first -- the platform initial value (BootROM base)
 	@@ would restart the machine from reset instead of recording the frame.
 	LOAD_ABS rb5, esc_land
@@ -454,19 +454,19 @@ f_esc:
 	escape	cfx_power
 	.globl	land_esc
 land_esc:
-	@@ Reverse assertion (§5.2(一) last row: CFXESC is not a monitor route):
+	@@ Reverse assertion（一）last row: CFXESC is not a monitor route):
 	@@ the monitor handled only the 5 x 3 synchronous faults above, so its
-	@@ `excp_sync_num` (cg7 rc3, §3.8) is 15 and must not have grown.
+	@@ `excp_sync_num` (cg7 rc3) is 15 and must not have grown.
 	cfx2rd	cfx_hmon, cg7, rc3, rd10
 	set.zw	rd11, wp0, 15
 	set.zw	rd12, wp0, 43
 	call	[rb20, rd0, 0]
 
 	@@ ---- cfxtrap mask denial => CFXPERM (34) ----------------------------
-	@@ DADAO-12 §5.2(一): a `trap` whose target cfx denies the source cfx in
+	@@ DADAO-12(一): a `trap` whose target cfx denies the source cfx in
 	@@ its `<mode>_cfxtrap` mask raises CFXPERM into the current run mode
-	@@ monitor (Tiny: cfx3 hmon, Kaiwu §2).  The source is the current cfx
-	@@ (63); the mask bit index is the source cfxha (§3.4 rc0), so deny bit
+	@@ monitor (Tiny: cfx3 hmon, Kaiwu).  The source is the current cfx
+	@@ (63); the mask bit index is the source cfxha (rc0), so deny bit
 	@@ 63 in hmon's hypv row.  A self-trap (`trap cfx_power` from cfx63)
 	@@ cannot produce CFXPERM: the cfx axis bypasses the source's own bit.
 	cfx2rd	cfx_hmon, cg3, rc0, rd20
@@ -493,7 +493,7 @@ land_reg:
 	call	[rb21, rd0, 0]
 
 	@@ ---- Tiny stays in hypv under a guest-written switch mode (36..40) --
-	@@ Kaiwu §2: Tiny has no mode-switch path; a guest write of
+	@@ Kaiwu: Tiny has no mode-switch path; a guest write of
 	@@ switch_run_mode = user(0) must not move the run mode on fault entry.
 	cfx2rd	cfx_hmon, cg3, rc14, rd10	@@ switch_run_mode (cg3 is hypv-only)
 	set.zw	rd11, wp0, 3
@@ -503,7 +503,7 @@ land_reg:
 	set.zw	rd13, wp0, 0			@@ guest asks for user mode
 	cfx2rc	cfx_hmon, cg3, rc14, rd13
 
-	@@ Kaiwu §2: the write is ignored -- the saved value stays 3 and a
+	@@ Kaiwu: the write is ignored -- the saved value stays 3 and a
 	@@ read returns the saved value.  Check it before the fault so the two
 	@@ checks (immediate read-back / read-back after the fault) are distinct.
 	cfx2rd	cfx_hmon, cg3, rc14, rd10
@@ -672,8 +672,8 @@ record_cause:
 
 @@ ---------------------------------------------------------------------------
 @@ record_esc_frame: append one cause record read from the *current* cfx's own
-@@ cg4 frame (DADAO-12 §3.5): {cause_id, cause_ip, cause_info, prev_cfx_code}.
-@@ Used at `esc_land`, where a CFXESC frame is delivered to cfx63 (§5.2(一)).
+@@ cg4 frame (DADAO-12): {cause_id, cause_ip, cause_info, prev_cfx_code}.
+@@ Used at `esc_land`, where a CFXESC frame is delivered to cfx63 （一）.
 @@ The monitor's SRAM slots are read separately: they must still hold the
 @@ previous monitor entry.
 @@ ---------------------------------------------------------------------------
@@ -681,7 +681,7 @@ record_esc_frame:
 	set.rb rb4, SLOT_PTR
 	ld.o	rb5, [rb4, 0]
 	cfx2rd	cfx_power, cg4, rc4, rd10	@@ excp_cause_id (CFXESC = 1<<3)
-	cfx2rd	cfx_power, cg4, rc3, rd11	@@ excp_cause_ip (f_esc; rc3, ADR-0065 D2)
+	cfx2rd	cfx_power, cg4, rc3, rd11	@@ excp_cause_ip (f_esc; rc3)
 	cfx2rd	cfx_power, cg4, rc5, rd12	@@ excp_cause_info (escape encoding)
 	cfx2rd	cfx_power, cg4, rc1, rd13	@@ excp_prev_cfx_code (63)
 	st.o	rd10, [rb5, 0]
@@ -694,11 +694,11 @@ record_esc_frame:
 
 @@ ---------------------------------------------------------------------------
 @@ esc_land: cfx63's hypv exception vector (cg3 rc15), installed by the body
-@@ before `f_esc`.  A CFXESC frame enters the current cfx (§5.2(一)), so the
+@@ before `f_esc`.  A CFXESC frame enters the current cfx （一）, so the
 @@ frame is observed here -- not in the monitor.  `escape` now takes only
 @@ cfxHA and returns through `cg5 rc3`; the entry copied `excp_cause_ip`
 @@ (f_esc) into rc3, so write rc3 = excp_cause_ip + 4 to resume at
-@@ `land_esc` (§5.1 "跳过触发指令").
+@@ `land_esc` ("跳过触发指令").
 @@ ---------------------------------------------------------------------------
 	.globl	esc_land
 esc_land:

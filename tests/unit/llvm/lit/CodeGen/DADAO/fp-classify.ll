@@ -1,10 +1,10 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-126t (ISS-188): `llvm.is.fpclass` / C `fpclassify` is the hardware
+; LLVM-126t: `llvm.is.fpclass` / C `fpclassify` is the hardware
 ; classification `focls`/`ftcls` plus a mask test -- no comparisons, no reorder.
 ;
-; contract-fp.md §9: the instruction writes a 10-bit one-hot class word in
+; contract-fp.md: the instruction writes a 10-bit one-hot class word in
 ; rd[9:0] with bit order
 ;   0 sNaN, 1 qNaN, 2 -Inf, 3 -Normal, 4 -Subnormal, 5 -Zero,
 ;   6 +Zero, 7 +Subnormal, 8 +Normal, 9 +Inf

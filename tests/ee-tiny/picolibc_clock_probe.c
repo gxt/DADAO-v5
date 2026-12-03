@@ -2,12 +2,12 @@
  * （m16-testcases-011 从 `ansibench_clock_probe.c` 改名归位：它只验证
  * picolibc 的 times()/clock() 口径，与 ansibench 四件无依赖）。
  *
- * 判据（ADR-0058 D5 ①）：同一段忙等里，clock()/CLOCKS_PER_SEC 与
+ * 判据（①）：同一段忙等里，clock/CLOCKS_PER_SEC 与
  * gettimeofday() 的秒数在 5% 内一致。semihosting 的 clock() 走
  * SYS_ELAPSED（tick 频率 SYS_TICKFREQ），gettimeofday() 也按同一 tick 频率
  * 缩放，所以二者应一致。
  *
- * 历史对照（只记录、不作断言）：修 ISS-502 之前 picolibc 的 times() 不按
+ * 历史对照（只记录、不作断言）：修 之前 picolibc 的 times 不按
  * SYS_TICKFREQ 缩放，clock()/CLOCKS_PER_SEC 报出的秒数比真实值大 1000×
  * （基线日志里 raw≈94.7 s vs wall≈0.095 s）。m15-infra-010 已更正 times()，
  * 本探针只按修后口径判定。

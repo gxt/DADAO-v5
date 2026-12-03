@@ -6,10 +6,10 @@
 @@ RUN: echo '#include <x>'            | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=HASH
 
 @@ M4 L1 向量：诊断（TESTCASES-029t）。
-@@ `spec/Toolchain-01 §9`（ADR-0013 D3/D9）：
+@@ `spec/Toolchain-01`：
 @@  - 立即数越界 MUST 报错（非静默环绕）：`imms18`/`immu12` 范围见
 @@    `contract-asm-list.md`「立即数范围速查」；
-@@  - 地址类立即数须 `%4==0`（§2.4，字节偏移右移 2 位写入编码）；
+@@  - 地址类立即数须 `%4==0`（字节偏移右移 2 位写入编码）；
 @@  - `ret rd0, 非0` 违规（opcodes.yaml `ret_riii_ra` legality）；
 @@  - `#` 为 C 预处理器指令符，纯汇编无条件非法（`AllowAdditionalComments=false`）。
 @@ oracle 独立校验「确实违反」再由向量标注 token；范围/对齐均从

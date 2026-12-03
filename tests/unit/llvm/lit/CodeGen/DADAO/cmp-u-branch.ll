@@ -1,21 +1,21 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-133t (M10) -- pin the *consumer* side of ADR-0037 D1.
+; LLVM-133t (M10) -- pin the *consumer* side of.
 ;
-; ADR-0037 D1: `cmp.{ut,uw,ub}` write -1 as 64-bit all-ones (0xFFFF_FFFF_FFFF_FFFF),
+;`cmp.{ut,uw,ub}` write -1 as 64-bit all-ones (0xFFFF_FFFF_FFFF_FFFF),
 ; 0 as 0 and +1 as 1 -- exactly the i64 {-1,0,1} value the backend already assumes
 ; (DADAOCodeGen.td: "The result is still the i64 {-1,0,1} value consumed by
 ; br.*/cs.*").  The ISA has no condition flags: `br.n`/`br.nn` test bit 63 and
 ; `cs.n`/`cs.p` test the sign / positivity of that value (contract-isa.md
-; §6.5/§8.4).  So an unsigned `<` must be branched on with the *sign* family
+;So an unsigned `<` must be branched on with the *sign* family
 ; (br.n when the true block is reached by the branch, br.nn when the false block
 ; is) -- never with the zero/equality family (br.z/br.nz/br.eq/br.ne), which
 ; cannot distinguish -1 from +1.
 ;
-; Before ADR-0037 the same text said the narrow `.u*` result was zero-extended by
+; Before the same text said the narrow `.u*` result was zero-extended by
 ; its width, i.e. "less" read as +0xFFFFFFFF, which would make `cmp.ut` followed
 ; by `br.n` take the wrong edge.  The backend used to compensate by
-; sign-extending the compare result from bit W-1 (`ext.so`).  ADR-0037 D1 makes
+; sign-extending the compare result from bit W-1 (`ext.so`).makes
 ; that compensation obsolete: `cmp.{ut,uw,ub}` already produce the 64-bit
 ; {-1,0,1}, so LLVM-134t removed the `ext.so` -- the checks below pin that no
 ; extension is emitted between the compare and its consumer.

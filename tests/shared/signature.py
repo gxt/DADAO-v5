@@ -2,12 +2,12 @@
 """signature.py — 签名流（signature）机制 host 侧：解析 / 比对 / 三平台取流。
 
 判据来源（真源，不写魔数）：
-  * 槽宽 8 字节、大端、64 位：`contract-see §2` / `ADR-0003 D1`（与
+ * 槽宽 8 字节、大端、64 位：`contract-see` / （与
     `tests/shared/asm/signature.inc` 的 `SIG_SLOT` 同一口径）；
   * 未写哨兵 `0xdeadbeef`：`tests/shared/asm/signature.inc` 的 `SIG_UNWRITTEN`
     （漏跑可见：报「槽 N 未写」，不静默当 0）；
   * 收尾输出通道 = semihosting `SYS_WRITE`（handle 1 块写）/ `SYS_WRITEC`
-    逐字节回退（`contract-semihosting §3`）。
+    逐字节回退（`contract-semihosting`）。
 
 两类使用者（**机制只此一份**）：
   * `tests/ee-tiny/run_inst_tiny.py`：三平台取流 + 跨平台比对（`capture`/`parse`）；
@@ -33,7 +33,7 @@ import os
 import sys
 from pathlib import Path
 
-# `ISS-465`/`ISS-m20-050`: 模拟器进程组（setsid + kill-after + 遗留子进程校验）。
+# ``/``: 模拟器进程组（setsid + kill-after + 遗留子进程校验）。
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.testcases import run_group  # noqa: E402
 
@@ -112,7 +112,7 @@ def run(cmd, *, out=None, log=None, timeout=120, env=None):
     否则读进程 stdout。`log` 收 stdout+stderr（交互式调试不截断）。
     超时 ⇒ `rc = -2`、blob 为空（区别于任何 guest 退出码）。
 
-    进程组（`ISS-465`/`ISS-m20-050`）：模拟器以 `setsid` 起在自己的会话里，超时
+    进程组（``/``）：模拟器以 `setsid` 起在自己的会话里，超时
     按「SIGTERM → kill-after → SIGKILL」**整组**终止，并回扫 `/proc` 确认无遗留
     子进程；有遗留 ⇒ 打印 `LEAK` 到 stderr（属工具链缺陷，必须可见）。
     `-d`/`-D` 调试 dump 没有 `-dfilter` 窗口 ⇒ `DebugWindowError`（不静默放行）。
@@ -141,9 +141,9 @@ def capture(platform, **kw):
     """按平台构造命令并取流；返回 `(rc, blob, log_path)`。
 
     platform 与必需参数：
-      * `qemu`        : image, bootrom, out, log, timeout
-      * `gem5`        : image, config, bootrom, out, log, outdir, timeout, extra
-      * `chipyard`    : image, out, log, timeout, env, max_cycles
+      * `qemu`: image, bootrom, out, log, timeout
+      * `gem5`: image, config, bootrom, out, log, outdir, timeout, extra
+      * `chipyard`: image, out, log, timeout, env, max_cycles
       * `qemu-bootrom`: rom, machine, out, log, timeout
     """
     if platform == "qemu":

@@ -1,5 +1,5 @@
 @@ clmul.o_rrrr_rd.S — clmul.o {rdHA, rdHB}, rdHC, rdHD（rrrr, opc 0x56）
-@@ 大类：04-arith-logic-octa（64 位数据运算，`spec/SimRISC-04 §1.5`）；册目录 `tests/inst/04-arith-logic-octa/`
+@@ 大类：04-arith-logic-octa（64 位数据运算，`spec/SimRISC-04`）；册目录 `tests/inst/04-arith-logic-octa/`
 @@ id：clmul.o_rrrr_rd　形式：rrrr　opc：0x56　mask：0xFF000000　value：0x56000000　目的银行：RD
 @@ 语义：{rdHA, rdHB} ← rdHC ⊗ rdHD（GF(2) 多项式无进位乘，128 位：rdHA 高 / rdHB 低）；
 @@   位间只有「与」和「异或」、无进位（与整数 mul.uo 不同，如 0b11 ⊗ 0b11 = 0b101）
@@ -9,7 +9,7 @@
 @@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rd` 拼初值；本册无需内存期望表）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 6 / boundary 9 / legality 2 / combo 3 / overlap 2（链例 24 + 故障例 2）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联；
 @@   双目的用例高半 `__VERIFY_RD` + 低半 `__CHECK_RD`（两条断言共用点号）。
@@ -88,7 +88,7 @@
 	@@ 低半=源 D（原地）：源先读后写 ⇒ 结果按原 rd2 值参与
 	TEST_AR_DUAL        19, clmul.o, rd1, rd2, 0xAAAAAAAAAAAAAAAA, 0xFEDCBA9876543210, rd3, 0x0123456789ABCDEF, rd2, 0xFEDCBA9876543210, 0x00E038D8688850B0, 0x40A0789828C810F0
 
-	@@ ---- combo：clmulr(a,b) ≡ rev64(clmull(rev64 a, rev64 b))（`SimRISC-04 §1.5`
+	@@ ---- combo：clmulr(a,b) ≡ rev64(clmull(rev64 a, rev64 b))（`SimRISC-04`
 	@@   「clmulr = rev(clmul(rev a, rev b))」按位序展开；高低半各自独立断言）----
 	set.rd	rd5, 0x0123456789ABCDEF
 	set.rd	rd6, 0xFEDCBA9876543210

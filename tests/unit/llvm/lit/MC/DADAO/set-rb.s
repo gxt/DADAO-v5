@@ -3,7 +3,7 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=asm %s | %FileCheck %s --check-prefix=ASM
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=NOPSEUDO
 
-@@ `set.rb rb, imm64` / `set.rb rb, rs` (ADR-0013 D11; spec/SimRISC-03
+@@ `set.rb rb, imm64` / `set.rb rb, rs` (spec/SimRISC-03
 @@ §set.rb).  rb has no set.ow variant, so constants always seed with
 @@ set.zw (fill 0) and correct the other wydes with or.w; all-ones therefore
 @@ needs set.zw + 3x or.w.  Register moves select rd2rb / rb2rb.
@@ -35,7 +35,7 @@ set.rb rb1, 0x123456789ABC
 
 @@ set.rb rb3, -1 -> set.zw wp3 ; or.w wp2 ; or.w wp1 ; or.w wp0 (all 0xffff)
 @@ set.zw: 0x4E<<24|3<<18|3<<16|0xffff = 0x4E0FFFFF
-@@ or.w  : 0x4A<<24|3<<18|{2,1,0}<<16|0xffff = 0x4A0EFFFF/0x4A0DFFFF/0x4A0CFFFF
+@@ or.w: 0x4A<<24|3<<18|{2,1,0}<<16|0xffff = 0x4A0EFFFF/0x4A0DFFFF/0x4A0CFFFF
 @@ OBJ: {{[0-9a-f]+:}} 4e 0f ff ff{{.*}}set.zw{{.*}}rb3, wp3, 0xffff
 @@ OBJ-NEXT: {{[0-9a-f]+:}} 4a 0e ff ff{{.*}}or.w{{.*}}rb3, wp2, 0xffff
 @@ OBJ-NEXT: {{[0-9a-f]+:}} 4a 0d ff ff{{.*}}or.w{{.*}}rb3, wp1, 0xffff

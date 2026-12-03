@@ -17,10 +17,10 @@
 @@   __start (picolibc): init .data/.bss, run constructors, call main, exit()
 @@
 @@ The stub is placed in .text.start at the fixed SRAM entry 0xffff_ff00_2000
-@@ (Tiny, spec/Kaiwu §6.2: crt and application are one SRAM image);
+@@ (Tiny, spec/Kaiwu: crt and application are one SRAM image);
 @@ picolibc __start clears BSS.
 @@ Entry/exit conventions follow tests/ee-user/crt0_user.s and
-@@ contract-semihosting.md §3/§5 (SYS_EXIT reaches the host $?).
+@@ contract-semihosting.md (SYS_EXIT reaches the host $?).
 
 	.include "tests/shared/asm/machine-tiny.inc"
 

@@ -20,11 +20,11 @@
 @@ RUN: echo 'br.eq {rd8, rd0}?, [rb0, 6]'  | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ALIGN
 
 @@ Assembly immediate field range validation (LLVM-054t;
-@@ contract-asm.md §2.4/§9/§11, ADR-0013 D3/D10, contract-asm-list.md
+@@ contract-asm.md//, contract-asm-list.md
 @@ 「立即数范围速查」).
 @@
 @@ Every immediate maps to a fixed-width encoding field; the code emitter masks
-@@ by width, so an out-of-range value would silently wrap (contract-asm §11:
+@@ by width, so an out-of-range value would silently wrap (contract-asm:
 @@ `add.si rd8, 131072` -> -131072; `cmp.ui …, 4096` -> 0).  The assembler MUST
 @@ hard-error instead (Error level, non-zero exit), and the diagnostic MUST
 @@ name the operand position and the expected range.
@@ -61,7 +61,7 @@ ext.uo rd8, rd0, 0
 set.zw rd8, wp0, 0xffff
 @@ OK: encoding: [0x47,0x88,0x00,0x00]
 swym 0
-@@ swym 的 immu18 高 6 位是 SBZ（SimRISC-12 §2），延迟上限 4095
+@@ swym 的 immu18 高 6 位是 SBZ（SimRISC-12），延迟上限 4095
 @@ OK: encoding: [0x47,0x88,0x0f,0xff]
 swym 4095
 

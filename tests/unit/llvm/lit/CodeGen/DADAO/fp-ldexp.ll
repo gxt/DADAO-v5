@@ -1,10 +1,10 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s --implicit-check-not=io2fo --implicit-check-not=it2ft
 ;
-; LLVM-126t (ISS-188): `ldexp`/`scalbn` reach the hardware scaleB instruction
+; LLVM-126t: `ldexp`/`scalbn` reach the hardware scaleB instruction
 ; `fosclb`/`ftsclb` -- no libcall, no exponent decomposition loop.
 ;
-; contract-fp.md §5: the instruction computes rfHC * 2^rdHD with rdHD taken as a
+; contract-fp.md: the instruction computes rfHC * 2^rdHD with rdHD taken as a
 ; *signed 64-bit integer in an RD register* (rd0 = exponent 0; LLVM-142t), so
 ; no FP->int/int->FP exponent conversion (io2fo/it2ft) is emitted.  An i32
 ; exponent is sign-extended into the RD register:

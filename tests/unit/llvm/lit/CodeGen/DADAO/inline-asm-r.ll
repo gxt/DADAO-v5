@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O0 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-086t / ISS-193(e): a lone "r" inline-asm constraint has to name a
+; LLVM-086t /(e): a lone "r" inline-asm constraint has to name a
 ; register class.  DADAO maps it to the data bank (GPRD RegClass, i.e. the rd
 ; registers), the canonical i64 class registered with
 ; `addRegisterClass(MVT::i64, GPRDRegClass)` (DADAOISelLowering.cpp).  Before
@@ -9,7 +9,7 @@
 ;   error: could not allocate output register for constraint 'r'
 ;   error: could not allocate input reg for constraint 'r'
 ; so the picolibc compiler-barrier idiom (libc/string/memset_s.c and
-; memset_explicit.c: `__asm__ __volatile__("" ::"r"(p) : "memory")`) could not
+; memset_explicit.c: `__asm__ __volatile__("" ::"r"(p): "memory")`) could not
 ; be compiled at all.
 ;
 ; The checks pin the *bank*, not just "it compiles": an i64 argument is already

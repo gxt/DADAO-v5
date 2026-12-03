@@ -12,7 +12,7 @@
 ;   store i16 -300 @2 ; n = sext(load i16 @2) = -300 ; nhi = (n >> 16) & 255 = 255 (ld.sw, offset 2)
 ;   store i32 -70000 @0 ; s = sext(load i32 @0) = -70000 ; shi = (s >> 32) & 255 = 255 (ld.st, offset 0)
 ;   r = (a + b + c + nhi + shi) & 127 = (17 + 136 + 85 + 255 + 255) & 127 = 748 & 127 = 108
-; The outer mask is 127 so the guest exit code stays in 0x00..0x7F (ISS-147);
+; The outer mask is 127 so the guest exit code stays in 0x00..0x7F ;
 ; the intermediate sign-bit extractions keep the 255 mask to expose all sign bits.
 ; Expected guest exit code: 108
 define i64 @main() {

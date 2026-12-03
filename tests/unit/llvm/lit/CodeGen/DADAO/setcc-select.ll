@@ -3,12 +3,12 @@
 ;
 ; LLVM-069t (M6): integer compare-as-value and select lowering.  A comparison
 ; whose result is *used as a value* (C `a == b`, `a < b`, `!x`, `?:`, `&&`/`||`)
-; must lower to a cmp* (`contract-isa.md` §6.2) followed by a cs.* conditional
-; assignment (§6.5), never a plain compare+branch.
+; must lower to a cmp* (`contract-isa.md`) followed by a cs.* conditional
+; assignment, never a plain compare+branch.
 ;
-;   cmp.so / cmp.si : signed compare  (result -1/0/1)
-;   cmp.uo / cmp.ui : unsigned compare
-;   cs.n / cs.z / cs.p : cond < 0 / == 0 / > 0 conditional assign
+;   cmp.so / cmp.si: signed compare  (result -1/0/1)
+;   cmp.uo / cmp.ui: unsigned compare
+;   cs.n / cs.z / cs.p: cond < 0 / == 0 / > 0 conditional assign
 ;
 ; The predicate -> test mapping is derived from the contract, not the
 ; implementation: `<` tests cond < 0 (cs.n), `>` cond > 0 (cs.p),

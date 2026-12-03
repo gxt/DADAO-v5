@@ -1,6 +1,6 @@
 /* DADAO clang target builtin `__builtin_dadao_clmul` (LLVM-122t).
  *
- * ADR-0035: `clmul.o {rdHA, rdHB}, rdHC, rdHD` is a GF(2) 64x64 -> 128
+ *: `clmul.o {rdHA, rdHB}, rdHC, rdHD` is a GF(2) 64x64 -> 128
  * carry-less multiply.  The builtin takes two `unsigned long long` and returns
  * `unsigned __int128`; the backend carries the i128 result as the instruction's
  * two destinations, so the emitted code is one `clmul.o` with no shift/or

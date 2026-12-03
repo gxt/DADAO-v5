@@ -1,4 +1,4 @@
-# weak_same_section (ISS-482): clang-level reproduction of the same-section
+# weak_same_section: clang-level reproduction of the same-section
 # weak call.  Without -ffunction-sections the weak definition and its caller
 # share `.text`; the call must still be a relocation, otherwise a strong
 # definition in another object can never take over.

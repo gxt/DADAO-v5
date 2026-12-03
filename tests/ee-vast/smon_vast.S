@@ -1,7 +1,7 @@
-@@ smon.S — DADAO-v5 step5 smon stage (INTEG-046t; ADR-0043 D5/D10/D11)
+@@ smon.S — DADAO-v5 step5 smon stage (INTEG-046t)
 @@
 @@ Linked at the smon SRAM code window 0x0bff_0000_2000 (64 KiB mode SRAM;
-@@ spec/Kaiwu §1.1: SIGNATURE +0x1000, code +0x2000..+0xBFFF, stack
+@@ spec/Kaiwu: SIGNATURE +0x1000, code +0x2000..+0xBFFF, stack
 @@ +0xC000..+0xFFFF with SP = base+0x10000) and entered by
 @@ `trap cfx_smon, <boot_magic>` from hmon.  This carrier is kept buildable but
 @@ is not entered by the step5 test path (user ruling 2026-11-02).  It:
@@ -9,7 +9,7 @@
 @@   2. builds the first page table in cfx_pmem SRAM (four PTEs at offset 0)
 @@      and copies it to PA 0 with the cg15 DMA: PTBR=0, four 512 MiB
 @@      superpages at L1 index 0-3 mapping VA [0, 2 GiB) -> PA [0, 2 GiB)
-@@      (ADR-0043 D10).  NOTE: the clear/copy still spans the pre-M20 64 KiB
+@@NOTE: the clear/copy still spans the pre-M20 64 KiB
 @@      pmem SRAM; the M20 geometry shrinks pmem SRAM to 8 KiB, so the K0/smon
 @@      route needs a chunked rewrite (out of this task's step5 scope);
 @@   3. enables PTW and checks VA->PA in both data directions with DMA;
@@ -79,7 +79,7 @@ smon_clear:
 
 	@@ --- 2b. four L1 PTEs at SRAM offset 0 (L1 index 0-3) ---
 	@@ HSJU=0xC (H=1, S=1, U=J=0), PPN[55:29]=i, SPF=0xFF,
-	@@ flags P/SP/D/A/G/X/W/R = 0xEF (spec/DADAO-12 §2.2.3, ADR-0043 D10).
+	@@ flags P/SP/D/A/G/X/W/R = 0xEF (spec/DADAO-12).
 	@@ The template starts at PMEM_BASE + 0 so the 2c copy lands the PTEs at
 	@@ PA 0..0x18; a non-zero offset here would put them at that PA instead.
 	set.rb rb3, 0x000083ff00000000

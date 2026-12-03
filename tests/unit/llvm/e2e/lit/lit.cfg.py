@@ -25,7 +25,7 @@ config.suffixes = [".test"]
 config.test_format = lit.formats.ShTest(False)
 
 # Resolve the repo root (the dir holding the install-dirs manifest) and the
-# single-source-of-truth path module (ADR-0016 D7), used both to locate the
+# single-source-of-truth path module, used both to locate the
 # tools and to place lit's scratch output.
 here = os.path.dirname(os.path.abspath(__file__))
 root = here
@@ -38,7 +38,7 @@ import paths as dadao_paths
 
 # Locate tools: prefer config.llvm_tools_dir (set by a site config) and the
 # LLVM_TOOLS_DIR env override; otherwise default to the install root's host
-# toolchain bin (ADR-0016 D9).
+# toolchain bin.
 tools_dir = getattr(config, 'llvm_tools_dir', None)
 if not tools_dir:
     tools_dir = os.environ.get('LLVM_TOOLS_DIR', '')
@@ -71,7 +71,7 @@ config.substitutions.append(("%not", not_tool))
 config.substitutions.append(("%llvm_objdump", llvm_objdump))
 
 # Locate qemu-system-dadao.  In the install root it sits in the same bin/ as the
-# other host tools (ADR-0016 D4); when tools_dir is an LLVM build tree's bin/ it
+# other host tools ; when tools_dir is an LLVM build tree's bin/ it
 # is the sibling qemu build tree instead.
 qemu_bin = os.path.join(tools_dir, "qemu-system-dadao")
 if not os.path.isfile(qemu_bin):
@@ -81,14 +81,14 @@ config.substitutions.append(("%qemu", os.path.abspath(qemu_bin)))
 
 # Locate the target linker (ld.lld) for the linked-ELF E2E pipeline
 # (llvm-mc -> ld.lld -T tests_freestanding_tiny.lds -> qemu -kernel <elf>).  It sits in the same
-# host toolchain bin as llvm-mc (ADR-0016 D9).
+# host toolchain bin as llvm-mc.
 config.substitutions.append(("%ld", os.path.abspath(os.path.join(tools_dir, "ld.lld"))
                              + " -L " + os.path.join(root, "tests", "ee-tiny")))
 
 # Locate the fixed 64 KiB Kaiwu-Tiny BootROM firmware produced by
 # `make build-bootrom` (m13-qemu-002): the contract ELF tests boot through the
 # real power -> hmon -> entry chain.  It is also the only image the Tiny `-bios`
-# option accepts (spec/Kaiwu §6; the legacy flat trampoline window is gone,
+# option accepts (spec/Kaiwu; the legacy flat trampoline window is gone,
 # m13-testcases-036).
 bootrom = str(dadao_paths.test_artifacts_dir() / "bootrom" / "tiny"
               / "bootrom_tiny.bin")
@@ -96,7 +96,7 @@ config.substitutions.append(("%bootrom", bootrom))
 
 # Locate the freestanding crt0 + linker script used by the linked-ELF E2E
 # pipeline.  The Tiny script is the contract layout (crt + program in SRAM,
-# e_entry = 0xffff_ff00_2000, spec/Kaiwu §6.2); `tests_freestanding_tiny.lds`
+# e_entry = 0xffff_ff00_2000, spec/Kaiwu); `tests_freestanding_tiny.lds`
 # is that single layout for the Tiny profile.
 # 资产归属（m15-testcases-011/012）：crt0 在 `tests/ee-user/`，Tiny lds 在
 # `tests/ee-tiny/`；公共段已内联进 lds，`%ld` 只需带 ee-tiny 的 `-L`。
@@ -109,7 +109,7 @@ e2e_dir = os.path.normpath(os.path.join(here, '..'))
 config.substitutions.append(("%e2e_dir", e2e_dir))
 
 # test_exec_root: lit's scratch output goes under the SDK test-artifacts root
-# (.dadao/tests/lit-output/<name>, ADR-0016 D6), resolved through
-# tools/infra/paths.py (D7), so tests never pollute the source tree.
+# (.dadao/tests/lit-output/<name>), resolved through
+# tools/infra/paths.py, so tests never pollute the source tree.
 config.test_exec_root = str(dadao_paths.test_artifacts_dir() / "lit-output" / config.name)
 os.makedirs(config.test_exec_root, exist_ok=True)

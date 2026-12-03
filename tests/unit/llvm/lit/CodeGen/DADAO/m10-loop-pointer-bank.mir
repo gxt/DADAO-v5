@@ -4,7 +4,7 @@
 #
 # A machine ADD_PSEUDO is a two-operand GPRD pseudo, so the loop pointer may be
 # either operand (the order follows the DAG).  The rebuilt add_o_bbd is
-# (GPRB base, GPRD offset) -- contract-isa.md §7.1 -- so a pointer in the
+# (GPRB base, GPRD offset), so a pointer in the
 # second position must be moved to the first, and the offset to the second.
 # Without that, the instruction's operand classes contradict its descriptor and
 # -verify-machineinstrs rejects the function.
@@ -94,15 +94,15 @@ body:             |
   bb.0:
     successors: %bb.1(0x80000000)
     liveins: $rb16, $rb17, $rd16
-  
+
     %6:gprd = COPY $rd16
     %5:gprb = COPY $rb17
     %4:gprb = COPY $rb16
     %7:gprd = CONST_WYDE 0
-  
+
   bb.1:
     successors: %bb.1(0x7c000000), %bb.2(0x04000000)
-  
+
     %0:gprd = PHI %7, %bb.0, %3, %bb.1
     %1:gprd = PHI %4, %bb.0, %2, %bb.1
     %9:gprb = COPY %1
@@ -115,7 +115,7 @@ body:             |
     %2:gprd = ADD_IMM_PSEUDO killed %11, 8
     br_n_rd killed %12, %bb.1
     jump_iiii %bb.2
-  
+
   bb.2:
     RET_PSEUDO
 ...
@@ -193,15 +193,15 @@ body:             |
   bb.0:
     successors: %bb.1(0x80000000)
     liveins: $rb16, $rb17, $rd16
-  
+
     %6:gprd = COPY $rd16
     %5:gprb = COPY $rb17
     %4:gprb = COPY $rb16
     %7:gprd = CONST_WYDE 0
-  
+
   bb.1:
     successors: %bb.1(0x7c000000), %bb.2(0x04000000)
-  
+
     %0:gprd = PHI %7, %bb.0, %3, %bb.1
     %1:gprd = PHI %4, %bb.0, %2, %bb.1
     %9:gprb = COPY %1
@@ -214,7 +214,7 @@ body:             |
     %2:gprd = ADD_IMM_PSEUDO killed %11, 8
     br_n_rd killed %12, %bb.1
     jump_iiii %bb.2
-  
+
   bb.2:
     RET_PSEUDO
 ...

@@ -5,7 +5,7 @@
 @@ Non-regression + `.set` half of m14-llvm-006.  The unified symbol-difference
 @@ judgement must keep the representable cases byte-for-byte unchanged and
 @@ must accept a single symbol whose equated value is a same-section label
-@@ difference (`ISS-430`): the assembler folds it to a constant.
+@@ difference : the assembler folds it to a constant.
 @@
 @@ `ld.o rb4, [rb2, L1 - L0]`: base-relative displacement `L1 - L0 = 4`
 @@ (non-regression from `m14-llvm-005`; imms12 holds the byte offset):

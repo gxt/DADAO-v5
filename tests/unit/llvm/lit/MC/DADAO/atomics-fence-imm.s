@@ -7,7 +7,7 @@
 @@ RUN: echo 'fence cfx0, 262144' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=RANGE
 @@ RUN: echo 'fence cfx0, -1'     | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=RANGE
 
-@@ fence ciii（ADR-0044 D1/D3/D4；SimRISC-11）。
+@@ fence ciii（SimRISC-11）。
 @@ 编码 word = (opc<<24) | (cfxha<<18) | (hb<<12) | (pred<<6) | succ。
 @@ hb = immu18[17:12] 必须为 0；pred/succ 位：cr=1<<0 cw=1<<1 ci=1<<2
 @@ co=1<<3 mr=1<<4 mw=1<<5。汇编常量 PRED_*/SUCC_* 按位或组合。

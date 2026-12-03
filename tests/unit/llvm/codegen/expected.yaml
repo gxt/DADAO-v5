@@ -4,18 +4,18 @@
 # Entry / exit channel (frozen by INTEG-012t; MMIO halt device -> SYS_EXIT by TESTCASES-034t):
 #   * every program defines `i64 @main()`;
 #   * crt0 `_start` calls it and reports the returned value (rd8) through the
-#     semihosting SYS_EXIT service (ADR-0020 D8: SYS_EXIT replaces the exit
-#     port, ADR-0004 D3 superseded), then halts;
+#     semihosting SYS_EXIT service (SYS_EXIT replaces the exit
+#     port,superseded), then halts;
 #   * the guest process exit code is the low byte of that value.
 #
 # Independent oracle (project hard rule):
 #   `expected_exit_code` is derived on the host from the LLVM IR semantics
 #   (64-bit two's-complement integer arithmetic, big-endian memory per
-#   contract-abi.md §1.7) -- it is NOT produced by llc or QEMU.
+#   contract-abi.md) -- it is NOT produced by llc or QEMU.
 #
 # All expected values are constrained to 0x00..0x7F so the process exit-code
-# comparison can never collide with a machine-fault code (0x80..0xFF; ADR-0004
-# D5.7/D5.8; ISS-147).  Every program masks its raw IR result with 127.
+# comparison can never collide with a machine-fault code (0x80..0xFF;
+#Every program masks its raw IR result with 127.
 schema: codegen-vectors-v1
 
 conventions:

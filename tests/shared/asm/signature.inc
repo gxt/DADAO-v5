@@ -3,7 +3,7 @@
 @@ 用途：把测试的**观测点实际值**写成一段固定宽度（8 字节/槽）的大端字节流，收尾时
 @@ 整段输出给 host；host 侧用 `tools/testcases/lib/signature.py` 解析、按槽比对。
 @@ 被 `tests/inst/macros/inst_test.inc`（`__REC` / 收尾打印）复用；判据 = 「被 ≥2 个
-@@ scope 复用」⇒ 放 `tests/shared/asm/`（`docs/Process-09 §3/§6`）。
+@@ scope 复用」⇒ 放 `tests/shared/asm/`（`docs/Process-09/`）。
 @@
 @@ 布局与常量（host 侧同一口径，见 `signature.py` 的 `SLOT`/`UNWRITTEN`/`ARG_TAIL`）：
 @@   * 槽宽 `SIG_SLOT` = 8 字节，大端；
@@ -15,7 +15,7 @@
 @@
 @@ 依赖：`set.rb`（汇编器伪指令，无需 include）；semihosting 常量
 @@ `SEMIHOST_TAG`/`SYS_WRITEC`/`SYS_WRITE` 可由调用方先 `.equ`（本文件只在未定义时补
-@@ 默认值，值取 `contract-semihosting §1/§3`）。
+@@ 默认值，值取 `contract-semihosting/`）。
 @@
 @@ 收尾输出两条路（`SIG_DUMP` 优先块写、失败回退）：
 @@   1. `SYS_WRITE`（handle 1）一次块写整段——参数块 `{1, buf, 8*n}`；
@@ -58,7 +58,7 @@
 	add.si	rb30, SIG_SLOT
 .endm
 
-@@ 逐字节输出 `count` 个槽（SYS_WRITEC；`contract-semihosting §3`）。
+@@ 逐字节输出 `count` 个槽（SYS_WRITEC；`contract-semihosting`）。
 @@   `count == 0` 直接不产码：循环是 do-while（先发一字节再减一），零长进循环会
 @@   把 `rd17` 减成负数并永久循环 ⇒ 在宏内判掉（任意调用点都安全）。
 .macro SIG_DUMP_CHARS buf, count

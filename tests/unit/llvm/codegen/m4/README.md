@@ -18,8 +18,8 @@ This directory is not yet wired into `make check` / `make test-elf` either —
   is what forces real link-time relocations.
 - Every program defines `define i64 @main()`.  `crt0` (`tests/ee-user/crt0_user.s`,
   linked by `ld.lld`) calls it and reports the returned value through the
-  semihosting `SYS_EXIT` service (`ADR-0020 D8`: `SYS_EXIT` replaces the exit
-  port, `ADR-0004 D3` superseded); the **guest exit code is the low byte** of
+ semihosting `SYS_EXIT` service (: `SYS_EXIT` replaces the exit
+ port, superseded); the **guest exit code is the low byte** of
   that value.  Every program returns `0x00..0x7F` (the guest partition; the
   `0x80..0xFF` range is reserved for machine faults).
 - Programs use only globals + registers: no `alloca`, no `phi`, no aggregates,
@@ -32,7 +32,7 @@ This directory is not yet wired into `make check` / `make test-elf` either —
 
 `expected.yaml`'s `expected_exit_code` values are re-derived on the host from
 the **LLVM IR semantics** — 64-bit two's-complement integer arithmetic,
-big-endian memory (`contract-abi.md` §1.7), 8-byte pointers, 48-bit effective
+big-endian memory (`contract-abi.md`), 8-byte pointers, 48-bit effective
 addresses.  `tools/testcases/validate_elf_vectors.py` implements a small
 interpreter of the IR subset actually used, runs `@main` over all TUs of a
 program, and rejects any mismatch.  It **never invokes** `llc`, `ld.lld` or
@@ -40,7 +40,7 @@ QEMU (no `subprocess`/`os.system`/`Popen` in the file).
 
 ## Relocation coverage
 
-`contract-elf.md` §2–§4 (`ADR-0019`) defines four relocation types.  From an L3
+`contract-elf.md`– defines four relocation types.  From an L3
 (execution) vector the relevant facts are:
 
 | Reloc | Where it comes from here | What the vector exercises |
@@ -76,7 +76,7 @@ per-section check is `INTEG-016t`'s `llvm-readobj` assertion.
 ## `not` / `neg` vectors (`TESTCASES-032t`)
 
 `notneg_not` and `notneg_neg` cover the **alternative functionality** of the
-pseudos deleted by `ADR-0013 D11`, expressed with the real instructions / IR:
+pseudos deleted by , expressed with the real instructions / IR:
 
 | Function | Real instruction (L1) | IR here | Widths |
 |----------|----------------------|---------|--------|

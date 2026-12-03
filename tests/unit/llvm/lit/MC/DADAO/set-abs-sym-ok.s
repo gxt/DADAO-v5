@@ -2,7 +2,7 @@
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=OBJ
 @@ RUN: %llvm_readobj -r %t | %FileCheck %s --check-prefix=REL
 
-@@ `ISS-430` (m20-llvm-003): a single symbol equated by `.set` to a
+@@ (m20-llvm-003): a single symbol equated by `.set` to a
 @@ same-section label difference is an Absolute symbol.  Once the layout is
 @@ final the assembler folds the equate to a plain number, so every value
 @@ operand must encode it exactly like the numeric literal with the same

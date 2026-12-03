@@ -2,7 +2,7 @@
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=OBJ
 @@ RUN: %llvm_readobj -r %t | %FileCheck %s --check-prefix=REL
 
-@@ Non-regression half of m14-llvm-005 (`ISS-424`): the symbol-difference
+@@ Non-regression half of m14-llvm-005 : the symbol-difference
 @@ rejection must not disturb the immediates that *are* representable.
 @@
 @@ Pure numeric immediate (immu16) encodes as before:
@@ -24,7 +24,7 @@
 @@ A plain symbol operand (no difference) still goes to a relocation:
 @@ OBJ: {{[0-9a-f]+:}} 5a 1c 00 00{{.*}}aip.si{{.*}}rb7, 0
 @@ OBJ: {{[0-9a-f]+:}} 4e 20 00 00{{.*}}set.zw{{.*}}rb8, wp0, 0x0
-@@ `ISS-430` (m14-llvm-006): a single symbol equated to a same-section label
+@@ (m14-llvm-006): a single symbol equated to a same-section label
 @@ difference (`.set VD, L1 - L0`, VD = 4) is an absolute value and encodable;
 @@ the old diagnostic wrongly called this single-symbol operand a difference:
 @@ OBJ: {{[0-9a-f]+:}} 4e 24 00 04{{.*}}set.zw{{.*}}rb9, wp0, 0x4

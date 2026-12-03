@@ -5,16 +5,16 @@
 @@ RUN: echo 'clmul.o {rd0, rd0}, rd2, rd3' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-ZERO
 @@ RUN: echo 'clmul.o rd8, rd9, rd10, rd11' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-SYNTAX
 
-@@ `clmul.o` (ADR-0035; LLVM-122t): rrrr, op 0x56, rdHA = high 64 bits,
+@@ `clmul.o` (LLVM-122t): rrrr, op 0x56, rdHA = high 64 bits,
 @@ rdHB = low 64 bits.  Word = (op<<24)|(ha<<18)|(hb<<12)|(hc<<6)|hd.
 @@
 @@ Legal forms (assembled below):
 @@   clmul.o {rd8, rd9}, rd10, rd11   -> 0x56_20_92_8B  (both halves)
-@@   clmul.o {rd0, rd9}, rd10, rd11   -> 0x56_00_92_8B  (low half only, D6)
-@@   clmul.o {rd8, rd0}, rd10, rd11   -> 0x56_20_02_8B  (high half only, D6)
+@@   clmul.o {rd0, rd9}, rd10, rd11   -> 0x56_00_92_8B  (low half only)
+@@   clmul.o {rd8, rd0}, rd10, rd11   -> 0x56_20_02_8B  (high half only)
 @@
 @@ Illegal forms (checked independently via echo-piped RUN lines above), rule
-@@ `dst_dual_same` (ADR-0035 D6; SimRISC-04 §1.1): the two destination fields
+@@ `dst_dual_same` (SimRISC-04): the two destination fields
 @@ may not name the same register and may not both be rd0.
 
 @@ OBJ: {{[0-9a-f]+:}} 56 20 92 8b{{.*}}clmul.o{{.*}}{rd8, rd9}, rd10, rd11

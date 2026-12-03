@@ -1,13 +1,13 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-114t (ISS-283 remainder): the f128 math intrinsics used by the 12
+; LLVM-114t (remainder): the f128 math intrinsics used by the 12
 ; remaining picolibc libm/ld TUs lower to out-of-line libm calls.  LLVM-106t
 ; registered the arithmetic/comparison/convert libcalls; the math face was
 ; missing, so makeLibCall aborted with "unsupported library call operation".
 ;
 ; The seven symbols below are libm entry points (musl/picolibc `libc.a`), NOT
-; compiler-rt builtins (ADR-0027 does not apply).  floor/rint/round/trunc/log
+; compiler-rt builtins (does not apply).  floor/rint/round/trunc/log
 ; are required by the observed TUs; sqrt/fma are latent (same unregistered
 ; RTLIB entries, proven with minimal IR).
 

@@ -1,4 +1,4 @@
-@@ Regression lock for ISS-232 (LLVM-132t): MCFixupKindInfo::TargetOffset is
+@@ Regression lock for (LLVM-132t): MCFixupKindInfo::TargetOffset is
 @@ expressed in the bit order the asm streamer uses for the --show-encoding
 @@ comment.  On this big-endian target that order is MSB-first inside the
 @@ 32-bit instruction word, so a field sitting in the low N bits starts at
@@ -9,7 +9,7 @@
 @@ rbN >= 4 (`rb4` is what `clang -S` emits for a low-half address).
 @@
 @@ The expected markers are the imms12 / imms18 fields themselves (contract-elf
-@@ §2.2 field widths; contract-isa.md §2.3 field placement), not values taken
+@@field widths; contract-isa.md field placement), not values taken
 @@ from the implementation: imms12 is the low nibble of byte 2 plus byte 3,
 @@ imms18 is the low two bits of byte 1 plus bytes 2-3, and whole-word fixups
 @@ keep the full-word marker.

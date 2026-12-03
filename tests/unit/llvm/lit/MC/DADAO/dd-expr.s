@@ -2,7 +2,7 @@
 @@ RUN: %llvm_objdump -s --section=.text %t.o | %FileCheck %s
 
 @@ .dd.* accept full constant expressions and comma-separated value lists
-@@ (contract-asm.md §2.4/§7).  Values are written big-endian at the fixed
+@@ (contract-asm.md).  Values are written big-endian at the fixed
 @@ directive width; negative values are sign-extended into the field.
 @@
 @@   .dd.t32 1+2*3, 0x10  -> 00 00 00 07 / 00 00 00 10

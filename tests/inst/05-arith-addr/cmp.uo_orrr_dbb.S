@@ -1,5 +1,5 @@
 @@ cmp.uo_orrr_dbb.S — cmp.uo rdHB, rbHC, rbHD（orrr/dbb, opc 0x40, ha 0x32）
-@@ 大类：05-arith-addr（64 位地址运算，`spec/SimRISC-05 §3`）；册目录 `tests/inst/05-arith-addr/`
+@@ 大类：05-arith-addr（64 位地址运算，`spec/SimRISC-05`）；册目录 `tests/inst/05-arith-addr/`
 @@ id：cmp.uo_orrr_dbb　形式：orrr（dbb）　opc：0x40　ha：0x32　mask：0xFFFC0000　value：0x40C80000
 @@ 目的银行：RD（rdHB）；两源都在 RB（rbHC、rbHD）
 @@ 语义：rdHB ← 无符号比较(rbHC, rbHD) 的 -1 / 0 / 1（小于 / 等于 / 大于）
@@ -9,7 +9,7 @@
 @@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rb` 拼初值；本册复用 04 的数据块）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 3 / boundary 6 / overlap 2（链例 13 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：初值用 `set.rb` 拼常量（被测指令不参与造初值）、期望内联；目的在 rd ⇒ `__CHECK_RD`
 

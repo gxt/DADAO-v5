@@ -180,9 +180,9 @@ __fpchk_\@:
 	__FAULT_BODY_END \pt
 .endm
 @@ ---------------------------------------------------------------------------
-@@ 格式转换 / 比较 / 分类（07-floating-point，`spec/SimRISC-07 §1/§4/§5`）
+@@ 格式转换 / 比较 / 分类（07-floating-point，`spec/SimRISC-07//`）
 @@
-@@ 一、转换（orri，单源单目的，`immu6` 语义分三套，见 §1.1/§1.2/§1.3）：
+@@ 一、转换（orri，单源单目的，`immu6` 语义分三套）：
 @@   TEST_FPCVT_F2I(pt, 助记符, 目的rd, 源rf, 源值, immu6, rf0[33:32], 期望, 期望标志)
 @@   TEST_FPCVT_I2F(pt, 宽度, 助记符, 目的rf, 源rd, 源值, immu6, rf0[33:32], 期望, 期望标志)
 @@   TEST_FPCVT_F2F(pt, 宽度, 助记符, 目的rf, 源rf, 源值, immu6, rf0[33:32], 期望, 期望标志)
@@ -193,7 +193,7 @@ __fpchk_\@:
 @@ 二、比较（orrr，目的 rd）：结果 −1/0/1 或 NaN 位型（写满 64 位）
 @@   TEST_FPCMP / TEST_FPCMP_ENC(pt, [编码字,] 助记符, 目的, 源C, C值, 源D, D值, 期望, 期望标志)
 @@     —— 无序（任一操作数 NaN）结果一律 canonical quiet NaN（ft `0x7FC0_0000` /
-@@        fo `0x7FF8_0000_0000_0000`），直接钉整 64 位、不传播 payload（`SimRISC-07 §4`）；
+@@        fo `0x7FF8_0000_0000_0000`），直接钉整 64 位、不传播 payload（`SimRISC-07`）；
 @@        标志：signaling 无序恒置 NV、quiet 仅含 sNaN 置 NV。
 @@ 三、分类（orri 块，目的 rd 窗口 ← 源 rf 窗口；结果 [9:0] 掩码，其余位清零）
 @@   TEST_FPCLS1/2/3/4(pt, 助记符, 源值0, 期望0, [源值1, 期望1, ...])

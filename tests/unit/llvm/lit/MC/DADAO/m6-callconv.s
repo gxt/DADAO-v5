@@ -3,12 +3,12 @@
 @@ The complete integer calling convention (LLVM-062t) does not add new
 @@ instruction encodings; its L1 surface is the *relocation* system the ABI
 @@ relies on: a direct call / tail jump to a function is an R_DADAO_REL26
-@@ (contract-elf.md §2.2), a function-pointer / absolute address is built with
-@@ set.zw + or.w (R_DADAO_ABS48, §3.1), and the conditional branches are the
+@@ (contract-elf.md), a function-pointer / absolute address is built with
+@@ set.zw + or.w (R_DADAO_ABS48), and the conditional branches are the
 @@ R_DADAO_REL20 (riii) / R_DADAO_REL14 (rrii) forms.
 @@
 @@ Every expectation below is annotated inline and re-derived from
-@@ contracts/opcodes.yaml (encoding) and contract-elf.md §2.2 (reloc type) by
+@@ contracts/opcodes.yaml (encoding) and contract-elf.md(reloc type) by
 @@ tools/testcases/validate_m6_vectors.py -- an independent oracle that never
 @@ invokes llvm-mc / llvm-readobj.
 @@

@@ -3,7 +3,7 @@
 @@
 @@ 加载契约：宿主只装本应用 ELF（crt + 本文件，SRAM-only，固定入口 ENTRY）；
 @@ 固定 8 KiB BootROM（共享 power stub + cfx_hmon_tiny.S）由 `bootrom-image` 提供
-@@ （`spec/Kaiwu §6.2`，M19 几何）。帧槽常量取 `machine-tiny.inc` 的
+@@ （`spec/Kaiwu`，M19 几何）。帧槽常量取 `machine-tiny.inc` 的
 @@ `HMON_DATA_BASE`/`HMON_FRAME_*`；与其一致的 `tiny_hmon_layout.inc`
 @@ 由 `min_rom_probe_integ007t.py` 逐值对账（不重复定义）。
 @@
@@ -42,7 +42,7 @@
 	.section .text.start, "ax"
 	.globl	_start
 _start:
-	set.rb rb1, SP			@@ crt：入口设 SP（Kaiwu §6）
+	set.rb rb1, SP			@@ crt：入口设 SP（Kaiwu）
 	@@ 顺序落入紧随其后的 .text（同段、4 字节对齐、无填充）
 
 	.text
@@ -65,7 +65,7 @@ hmon_min_main:
 	st.o	rd10, [rb3, 0]
 	ld.o	rd10, [rb5, HMON_FRAME_RD63]		@@ 移交时保存的 rd63
 	st.o	rd10, [rb3, 8]
-	cfx2rd	cfx_hmon, cg3, rc15, rd10	@@ 异常向量（power 不改；ADR-0061 D5：rc15 = hypv excp_vector，原 rc10）
+	cfx2rd	cfx_hmon, cg3, rc15, rd10	@@ 异常向量（power 不改；rc15 = hypv excp_vector，原 rc10）
 	st.o	rd10, [rb3, 16]
 	st.o	rd0, [rb3, 24]
 	add.si	rb3, 32

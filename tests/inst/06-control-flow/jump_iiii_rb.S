@@ -1,5 +1,5 @@
 @@ jump_iiii_rb.S — jump [rb0, imms26]（iiii/rb, opc 0x70）
-@@ 大类：06-control-flow（控制流，`spec/SimRISC-06 §2`）；册目录 `tests/inst/06-control-flow/`
+@@ 大类：06-control-flow（控制流，`spec/SimRISC-06`）；册目录 `tests/inst/06-control-flow/`
 @@ id：jump_iiii_rb　形式：iiii（rb）　opc：0x70　mask：0xFF000000　value：0x70000000
 @@ 语义：无条件跳转；目标 = rb0 + (SX(imms24) << 2)（64 位计算，结果写回 rb0，取低 48 位
 @@   为下一条地址）；iiii 形式的基址**必须**是 rb0（汇编期校验），故 `[rb0, off]` 即相对跳转
@@ -11,7 +11,7 @@
 @@ 数据块：`tests/inst/macros/inst_test.inc`（本文件不需要数据区）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；ENTRY 由 `machine-tiny.inc` 固定）
 @@ 用例：encoding 1 / semantic 1 / overlap 1 / boundary 5（链例 8 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：跳转**距离与落点地址**用 `.org` 钉住的槽位 + `__LAND_IP`（`aip.si` 取 IP）核，
 @@   期望写 `ENTRY + <字面偏移>`（llvm-mc 只折装绝对常量，标签差不进立即数）

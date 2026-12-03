@@ -1,16 +1,16 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-071t (M6, G1 / ISS-175): a compare against a constant that does NOT fit
-; the cmp* 12-bit immediate (contract-isa.md §6.2.1: cmp.si imms12 /
+; LLVM-071t (M6, G1): a compare against a constant that does NOT fit
+; the cmp* 12-bit immediate (contract-isa.md: cmp.si imms12 /
 ; cmp.ui immu12) must not be rejected; it is compiled by materialising the
 ; constant into a GPRD register (CONST_WYDE -> set.zw/or.w, C12) and comparing
-; with the register-register form cmp.so/cmp.uo (§6.2.2).  A constant that does
+; with the register-register form cmp.so/cmp.uo.  A constant that does
 ; fit still uses the immediate form, which must not regress.
 ;
 ; The predicates below are derived from the contract, not the implementation:
 ; signed -> cmp.so/cmp.si, unsigned -> cmp.uo/cmp.ui, large -> materialise + reg
-; form, small -> immediate form; setcc/select_cc -> cs.n/cs.p (§6.5).
+; form, small -> immediate form; setcc/select_cc -> cs.n/cs.p.
 
 ; --- select/setcc (i64 compare result) --------------------------------------
 

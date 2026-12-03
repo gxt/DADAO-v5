@@ -1,6 +1,6 @@
 @@ RUN: %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj %s -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR
 
-@@ `ISS-430` (m20-llvm-003) negative half: only a *resolved* Absolute symbol
+@@ (m20-llvm-003) negative half: only a *resolved* Absolute symbol
 @@ may be encoded as a value.  An equate that never resolves keeps its two
 @@ symbols, so it is a genuine symbol difference and must still be rejected,
 @@ and the operand is named with the diagnostic (not silently encoded as 0).

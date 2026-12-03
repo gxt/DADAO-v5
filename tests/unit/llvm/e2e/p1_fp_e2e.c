@@ -2,7 +2,7 @@
  * P1 FP sign-codegen end-to-end vector (LLVM-080t).
  *
  * Exercises the double-precision P1 class that lowers to an *inline* ISA
- * instruction -- `fabs`/`copysign` via `fosgnj` (contract-fp.md §7: sgnj(a, b)
+ * instruction -- `fabs`/`copysign` via `fosgnj` (contract-fp.md: sgnj(a, b)
  * = copySign(a, b)) -- and returns a distinct non-zero guest exit code per
  * failing case (0 = everything correct).
  *

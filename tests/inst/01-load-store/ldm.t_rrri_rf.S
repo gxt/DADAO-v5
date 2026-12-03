@@ -1,19 +1,19 @@
 @@ ldm.t_rrri_rf.S — ldm.t {rfHA:rfHA+immu6-1}, [rbHB, rdHC]（rrri, opc 0x2E）
-@@ 大类：01-load-store（取数存数，`spec/SimRISC-01 §1`）
+@@ 大类：01-load-store（取数存数，`spec/SimRISC-01`）
 @@ id：ldm.t_rrri_rf　形式：rrri　opc：0x2E　mask：0xFF000000
 @@ 语义：目的 i ← mem32[EA + 4i]（写 RF 低 32 位，高 32 位不变）；EA = rb[47:0] + rd[63:0]（immu6 = 元素个数 1..63；元素宽度整除 8 且起址按宽度对齐 ⇒ 元素不跨 8 字节数据单元）
 @@ 合法性：rf0 作目的合法（只写低 32 位 ⇒ rf0 内仅 [4:0] 可写，[31:5] 与 [63:32] 保持）；overlap 不适用（范围在 RF、基址在 RB、索引在 RD ⇒ 天然不相交）；immu6=0 ⇒ ILLI；rfHA+immu6>64 ⇒ ILLI（不环绕、不截断）；首址未按 4 B 对齐 ⇒ MALIGN
 @@ 数据块：`tests/inst/macros/inst_test.inc` 的多元素区（MDATA_B/W/T/O、MUNI、MDUMP、MSTORE；字面量见该文件）
 @@ 用例：boundary 3 / rb0 3 / 窄写 2 / rf0 作目的 1（链例 21 + 故障例 7；镜像 = 每 `.S` 一个：链例 + 全部故障例顺序跑，`-defsym CASE_N=<点号>` = 调试用单例模式）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/01-load-store/01-load-store.inc"
 
 	@@ ---- 文件专用宏（m15-testcases-017：窄写补测）----
-	@@ `ldm.t` 只写各目的 rf 低 32 位、高 32 位保持原值（`spec/SimRISC-01 §4` 写入宽度注；
-	@@   `spec/SimRISC-00 §2.3`）⇒ 先用 `ld.o` 把目的装成「高位已知非零」的 8 字节数据单元，装入后
+	@@ `ldm.t` 只写各目的 rf 低 32 位、高 32 位保持原值（`spec/SimRISC-01` 写入宽度注；
+	@@   `spec/SimRISC-00`）⇒ 先用 `ld.o` 把目的装成「高位已知非零」的 8 字节数据单元，装入后
 	@@   `rf2rd` 读回**完整 64 位**。期望两半都取自数据区字面量（独立 oracle，不从实现反推）；
 	@@   实现若零扩展（高半清 0）⇒ 用例必红。
 	@@ 两个元素（count=2）：两个目的各自预置高位，一次装入两个元素后**两个寄存器都比完整
@@ -92,8 +92,8 @@
 	TEST_LDM  14, ldm.t,   {rf5:rf5}, rb3, TEST_DATA + 0x020, rd19, 0x000, MDUMP + 0x1C8, 1, 0x8000000000000000
 	TEST_LDM  15, ldm.t,   {rf5:rf5}, rb3, TEST_DATA + 0x088, rd19, 0x000, MDUMP + 0x1D0, 1, 0xFFFFFFFF00000000
 
-	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00 §2`：rb0 读出 = **当前指令地址**，非「下一条」）----
-	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0（ISS-424）⇒ imm 只能写字面常量；
+	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
+	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0⇒ imm 只能写字面常量；
 	@@   负档 EA = ENTRY+0x2000（死的预设数据槽）、零档 EA = 被测指令自身地址、正档 EA = ENTRY+0x2188。
 	jump	[rb0, __rb0n_pre]
 	.org	0x2000
@@ -123,7 +123,7 @@ __rb0p:
 	rf2rd	{rd21:rd21}, {rf5:rf5}
 	__CHECK_RD 18, rd21, 0x00000000FFFFFFFF	@@ 全 1（正偏移 ⇒ 数据区）
 
-	@@ ==== m15-testcases-017：窄写补测（高 32 位保持，`spec/SimRISC-01 §4` 注）====
+	@@ ==== m15-testcases-017：窄写补测（高 32 位保持，`spec/SimRISC-01` 注）====
 	@@ MDATA_T 的元素是 0x80000000+i（i = 偏移/4）⇒ 字面量可现推：`ld.o` 一个数据单元 = 相邻两元素，
 	@@   高半 = 前一个元素 ⇒ 期望两半都取自数据区字面量，实现若零扩展（高半清 0）必红。
 	@@ 两元素组：高半分别预置 0x80000002（+0x008 数据单元 = 元素 2/3）/ 0x80000004（+0x010 数据单元 = 元素 4/5），
@@ -140,7 +140,7 @@ __rb0p:
 	rf2rd	{rd21:rd21}, {rf9:rf9}
 	__CHECK_RD 20, rd21, 0x8000000080000007
 
-	@@ ==== m17-testcases-002：rf0 作目的（`spec/SimRISC-01 §4` 注）====
+	@@ ==== m17-testcases-002：rf0 作目的（`spec/SimRISC-01` 注）====
 	@@ `ldm.t` 只写各目的低 32 位；`rf0` 在这个写入窗口内只有 [4:0] 可写
 	@@   ⇒ [63:32] 与 [31:5] 必须保持写前值。三条断言分离：
 	@@   ① [63:32] 与写前快照掩码等值 ② [31:5] 与写前快照掩码等值 ③ [4:0] = 写入值低 5 位。

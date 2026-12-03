@@ -16,8 +16,8 @@
 #   * lowering shape (one lr/sc pair per width, no libatomic/`__sync_*`
 #     out-of-line call, seq_cst fence present) -> the FileCheck/grep lines.
 #
-# NOT asserted here (registered as a GAP in tests/inst/MIGRATION.md, ISS-440 /
-# ISS-443): contention behaviour (ABA, mutual-exclusion counters, `a_barrier`
+# NOT asserted here (registered as a GAP in tests/inst/MIGRATION.md):
+# contention behaviour (ABA, mutual-exclusion counters, `a_barrier`
 # observables) and the *strength* of the emitted `fence` ordering.  Both need a
 # multi-hart machine; a single-hart guest cannot distinguish relaxed from
 # seq_cst.  The operand below is therefore pinned as "what the backend emits",

@@ -10,7 +10,7 @@ Mirror of ``run_libc_test_system.py`` for the Embench corpus:
 * a system PASS keeps the benchmark's own oracle: guest exit 0 **and** the
   three board markers (``[board:init/start/stop]``);
 * the benchmark's timing numbers are recorded from the console and never
-  asserted (ADR-0058 D5).
+  asserted.
 
 Exit status: 0 = every comparable case aligned; 1 = a difference/missing case;
 2 = setup error.
@@ -85,7 +85,7 @@ def compare(record: dict, parsed: dict, mapping: dict, mode: str) -> dict:
                "baseline": case.get("klass"), "system": sys_class,
                "system_status": status, "rc": (got or {}).get("rc"),
                "differs": differs,
-               # recorded, never asserted (ADR-0058 D5)
+               # recorded, never asserted
                "timing_lines": [ln for ln in out.splitlines()
                                 if "board:" not in ln][-6:]}
         rows.append(row)

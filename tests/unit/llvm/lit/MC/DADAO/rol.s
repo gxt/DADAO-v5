@@ -8,15 +8,15 @@
 @@ RUN: echo 'shl.uw rd8, rd9, 3' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-OLD
 @@ RUN: echo 'shl.ub rd8, rd9, 3' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-OLD
 
-@@ `rol.o/t/w/b` (ADR-0032 D4 as amended 2026-10-19: ror -> rol; encoding
+@@ `rol.o/t/w/b` (as amended 2026-10-19: ror -> rol; encoding
 @@ slots unchanged at 010-001 orrr / 011-001 orri): logical rotate left.
 @@ The register form takes rdHD[log2(W)-1:0] (amount modulo W); the immediate
 @@ form takes immu6, and amounts outside 0..W-1 are an execution-time ILLI
 @@ (SimRISC-04/08/09/10 附录 B), so the MC layer only enforces the generic immu6
 @@ field range [0, 63].
 @@
-@@ `shl.o/t/w/b` (ADR-0032 D2/D3) no longer accept the removed `shl.u*`
-@@ spelling (D3 rejected an alias), and `ror.*` is not kept as an alias of
+@@ `shl.o/t/w/b`  no longer accept the removed `shl.u*`
+@@ spelling (rejected an alias), and `ror.*` is not kept as an alias of
 @@ `rol.*`: the old mnemonics are unrecognized.
 
 @@ rol.o rd8, rd9, rd10

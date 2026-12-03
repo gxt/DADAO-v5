@@ -1,5 +1,5 @@
 @@ br.ne_rrii_rd.S — br.ne {rdHA, rdHB}?, [rb0, imms14]（rrii/rd, opc 0x6F）
-@@ 大类：06-control-flow（控制流，`spec/SimRISC-06 §1`）；册目录 `tests/inst/06-control-flow/`
+@@ 大类：06-control-flow（控制流，`spec/SimRISC-06`）；册目录 `tests/inst/06-control-flow/`
 @@ id：br.ne_rrii_rd　形式：rrii（rd）　opc：0x6F　mask：0xFF000000　value：0x6F000000
 @@ 语义：rdHA != rdHB（**整 64 位**不等）⇒ 跳转；目标 = rb0 + (SX(imms12) << 2)
 @@   （64 位计算，结果写回 rb0，取低 48 位为下一条地址）；不成立 ⇒ 顺序执行 rb0 + 4
@@ -11,7 +11,7 @@
 @@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rd`/`set.rb` 拼条件寄存器；**不使用数据区**）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；ENTRY 由 `machine-tiny.inc` 固定）
 @@ 用例：encoding 2 / semantic 5 / overlap 2 / boundary 4（链例 13 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：条件寄存器用 `set.rd` 拼常量（被测分支不参与造初值）、期望内联；跳转/不跳由
 @@   rd24 的 1/0 标记判（`TEST_BR2`）；跳转**距离与落点地址**用 `.org` 钉住的槽位 +

@@ -12,7 +12,7 @@
 # 新增/删除镜像时同步更新本文件；`python3 tools/testcases/inst_representative.py --check`
 # 校验每行都是 `tests/inst/` 下真实存在的 `.S` 且无重复。
 #
-# 2026-12-03 `m19-testcases-008`（ISS-547）：在 45 张既有图后补 4 张异常类图，
+# 2026-12-03 `m19-testcases-008`：在 45 张既有图后补 4 张异常类图，
 # 覆盖 `m19-chipyard-017` 的 `sDec` 两段异常判定：
 #   ILLI   → 11-cfx/fence_ciii_cfx.S（译码合法性：hb≠0 / 保留 cfxha）
 #   UNDI   → 00-isa-design/undi_reserved.S（保留编码 QFC 空格）
@@ -64,7 +64,7 @@ tests/inst/07-floating-point/ftcls_orri_rf.S
 tests/inst/12-misc/lr.o.nn_orrr_rd.S
 tests/inst/12-misc/sc.o.nn_orrr_rd.S
 tests/inst/12-misc/swym_oiii_imm.S
-# --- 异常类（m19-testcases-008 / ISS-547）---
+# --- 异常类（m19-testcases-008）---
 tests/inst/00-isa-design/undi_reserved.S
 tests/inst/11-cfx/fence_ciii_cfx.S
 tests/inst/11-cfx/cfx2rc_crrr_cfx.S

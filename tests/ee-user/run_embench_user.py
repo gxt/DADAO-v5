@@ -24,8 +24,8 @@ Pipeline per (benchmark, optimisation level)::
            -dynamic-linker /lib/ld-musl-dadao.so.1
     qemu-dadao -L <guest-root> <b>.elf
 
-Base address (ISS-247): the link line carries **no** ``-T``/linker script, so
-lld's default base is used.  ``tests/ee-tiny/tests_freestanding_tiny.lds`` (``RAM ORIGIN =
+Base address: the link line carries **no** ``-T``/linker script, so
+lld's default base is used. ``tests/ee-tiny/tests_freestanding_tiny.lds`` (``RAM ORIGIN =
 the old high RAM base``) cannot be loaded by ``qemu-user`` on this 47-bit host VA
 (``Unable to find a guest_base ...``).  The driver records the link command and
 the minimum ``PT_LOAD`` virtual address of every produced ELF and refuses an
@@ -36,7 +36,7 @@ Independent oracle (AGENTS.md "Independent oracle")
 The expectation is **never** derived from LLVM, QEMU or anything in this repo:
 
 * Embench's own ``support/main.c`` returns ``!correct``, where ``correct`` is
-  the benchmark's own ``verify_benchmark()`` verdict on its own computed
+  the benchmark's own ``verify_benchmark`` verdict on its own computed
   result.  So *guest exit status 0* is the benchmark's self-check passing --
   the expectation is the constant ``0`` fixed by the upstream source, not a
   value read back from the implementation.
@@ -56,9 +56,9 @@ Classification (counted live, never hard-coded)
 * ``fail``       built + ran, but the case's own verdict is non-zero (guest exit
                  != 0, including a machine fault exit ``0xC0|(mode<<4)|cause_index``) or the
                  markers are missing although the exit is 0.  A real defect.
-* ``known-fail`` the build/run failure is attributable to **ISS-246**
-                 (``__thread``: clang ``thread-local storage is not supported
-                 for the current target`` / backend ``GlobalTLSAddress``).  The
+* ``known-fail`` the build/run failure is attributable to ****
+ (``__thread``: clang ``thread-local storage is not supported
+ for the current target`` / backend ``GlobalTLSAddress``). The
                  record carries the issue id and the matching diagnostic line.
                  Nothing else may be relabelled this way.
 * ``excluded``   declared up front, structural: an immediate subdirectory of
@@ -67,7 +67,7 @@ Classification (counted live, never hard-coded)
 * ``blocked``    a backend / library / toolchain gap prevents building or
                  running: compile/link failure, missing symbol, qemu killed by a
                  host signal, or timeout (``blocked > 0 => rc = 1``, the
-                 ISS-248 gate rule: incomplete coverage must not look green).
+gate rule: incomplete coverage must not look green).
                  A guest that dies in the **loader** (musl ldso prints
                  ``Error relocating`` before ``support/main.c`` runs, so no
                  board marker appears) is the same kind of gap -- the
@@ -133,14 +133,14 @@ MUSL_INCLUDE_DIRS = ("arch/dadao", "arch/generic", "obj/src/internal",
 # returns !correct.  Injected (wrong) by the evidence script's counter-example.
 EXPECTED_GUEST_EXIT = 0
 
-# ISS-246 is the ONLY admitted known-fail cause for this suite.
+#is the ONLY admitted known-fail cause for this suite.
 ISS246_PATTERNS = (
     "thread-local storage is not supported",
     "GlobalTLSAddress",
 )
-ISS246_ID = "ISS-246"
+ISS246_ID = "compile-time TLS gap"
 
-# Machine fault exits (spec/Kaiwu §7.1): monitor 0xC0-0xFF (run mode +
+# Machine fault exits (spec/Kaiwu): monitor 0xC0-0xFF (run mode +
 # cause index) and other cfx 0x80-0xBF (cfxHA); a guest exited through a
 # machine fault, the case reached the benchmark and its own verdict failed ->
 # `fail`, not a harness `blocked`.
@@ -155,7 +155,7 @@ FAULT_NAMES = {0xC0 | (mode << 4) | idx: name
 FAULT_NAMES.update({code: "CFX%d" % (code & 0x3F)
                     for code in range(0x80, 0xC0)})
 
-# The scripted base of tests/ee-tiny/tests_freestanding_tiny.lds (ISS-247) -- an image linked
+# The scripted base of tests/ee-tiny/tests_freestanding_tiny.lds  -- an image linked
 # there cannot be loaded by qemu-user on this host and is rejected here.
 SCRIPTED_BASE = 0xFC0000000000
 
@@ -370,7 +370,7 @@ def build_and_run(bench, opt, cfg, work_dir):
         return res
     res.elf = elf
 
-    # Link-shape checks: lld default base (ISS-247) and the modality (ISS-*
+    # Link-shape checks: lld default base  and the modality (ISS-*
     # PT_INTERP absence/presence), read straight out of the file.
     try:
         res.min_pt_load = min_pt_load(elf)
@@ -382,7 +382,7 @@ def build_and_run(bench, opt, cfg, work_dir):
     if res.min_pt_load == SCRIPTED_BASE:
         res.klass = "blocked"
         res.reason = (f"ELF min PT_LOAD is the scripted tests_freestanding_tiny.lds base "
-                      f"0x{SCRIPTED_BASE:x} (ISS-247: qemu-user cannot load it)")
+                      f"0x{SCRIPTED_BASE:x} (qemu-user cannot load it)")
         return res
     if cfg["mode"] == "static" and res.interp:
         res.klass = "blocked"
@@ -646,7 +646,7 @@ def main() -> int:
             ldso = os.path.join(guest_root, "lib", "ld-musl-dadao.so.1")
             shutil.copyfile(cfg["libc"], ldso)
             cfg["guest_root"] = guest_root
-        # ISS-373: refuse on an active writer, then hash what we read at both ends.
+        #refuse on an active writer, then hash what we read at both ends.
         guard = writer_guard.start_guard(
             args, [cfg["clang"], cfg["ldlld"],
                    cfg["qemu"] if cfg["engine"] == "qemu" else cfg["gem5"],
@@ -681,7 +681,7 @@ def main() -> int:
     emit(f"  benchmarks: {', '.join(selected)}")
     emit(f"  oracle: expected guest exit {EXPECTED_GUEST_EXIT} "
          f"(support/main.c returns !correct; verify_benchmark is the case's own check)")
-    emit(f"  link base: lld default (no -T / no linker script; ISS-247)")
+    emit(f"  link base: lld default (no -T / no linker script)")
     emit(f"  work dir: {work_dir}")
 
     progress = {"n": 0, "total": len(selected) * len(opts)}

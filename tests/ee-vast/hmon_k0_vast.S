@@ -1,18 +1,18 @@
-@@ hmon.S — Kaiwu-Vast K1 boot hmon (spec/Kaiwu §6.3, ADR-0051 D6)
+@@ hmon.S — Kaiwu-Vast K1 boot hmon (spec/Kaiwu)
 @@
 @@ Linked at HMON_BASE (0x0fff_0000_0000, 64 KiB) and entered by
 @@ `trap cfx_hmon, 0x30001` from the reused step5 power stage.
 @@
-@@ K1 differs from the step5 hmon on purpose (task m14-qemu-001 §2):
+@@ K1 differs from the step5 hmon on purpose (task m14-qemu-001):
 @@   * it does NOT build a page table and does NOT write PA 0 — the first page
 @@     table belongs to smon alone (`PTBR = 0` is smon's write);
 @@   * it does NOT touch the boot info page — the host loader writes it and
-@@     power/hmon/smon only read it (spec/Kaiwu §6.3.3);
+@@     power/hmon/smon only read it (spec/Kaiwu);
 @@   * it loads the smon ELF (image index table type 2) into smon SRAM with the
 @@     shared ROM `elf_loader`, programs cfx_smon's hypv vector/switch mode and
 @@     opens exactly the supv permissions smon needs, then traps into smon.
 @@
-@@ Failure codes (task §7, unchanged step5 values): image index table 0xB1/0xB2/
+@@ Failure codes (task, unchanged step5 values): image index table 0xB1/0xB2/
 @@ 0xB6, smon ELF 0xB3-0xB5, trap cause / boot magic mismatch 0xB8.  Every
 @@ failure is a semihosting SYS_EXIT (block in hmon SRAM) and never traps into
 @@ smon: a half-initialised chain must not hand over.
@@ -70,12 +70,12 @@ _start:
 	@@ User ruling 2026-11-17 (m14-testcases-006): hmon hands *every* cfx
 	@@ over to smon, except hmon itself.  smon runs in supv with cfxcode 2,
 	@@ so for a target cfx C != cfx_hmon the firmware opens all four
-	@@ synchronous source masks of C's supv row (DADAO-12 §3.3, ADR-0045 D6):
+	@@ synchronous source masks of C's supv row (DADAO-12):
 	@@   C supv cfxtrap/cfxmem/cfxreg/cfxexe (cg2 rc0..rc3) bit2 = 0
 	@@     (source cfx 2 = smon may trap / ld-st / cfx2rd-cfx2rc / fetch
 	@@      into C)
 	@@   C hypv_cg_reg_deleg (cg3 rc12) = 0x8  (every cg row except the hypv
-	@@     row cg3, whose bit3 is hardware-fixed 1; DADAO-13 §1)
+	@@     row cg3, whose bit3 is hardware-fixed 1; DADAO-13)
 	@@ cfx_hmon is deliberately absent from the open list: the kernel may
 	@@ neither enter nor read/write the hypervisor monitor, so its masks keep
 	@@ the reset value (~0x8, i.e. bit2 still set = source smon denied).
@@ -83,7 +83,7 @@ _start:
 	@@
 	@@ The cleared source bits are {2, 15}: the kernel starts as cfx_smon (2),
 	@@ and async entries deliver to cfx_hart (15); escape restores run mode/cfx/ip
-	@@ from `cg5 rc0`-`rc3` (DADAO-12 §5.3), so the kernel that runs inside the
+	@@ from `cg5 rc0`-`rc3` (DADAO-12), so the kernel that runs inside the
 	@@ async handler is still cfx_hart when it issues cfx-register accesses.
 	@@ Both are the same kernel asking (tools/testcases/arch/min_rom_probe_integ051t.py
 	@@ records the same convention), so both source bits are opened.
@@ -125,7 +125,7 @@ _start:
 	@@ 实现范围（按 profile）」` fixes the Kaiwu-Vast set at
 	@@ cfx0/2/3/4/5/15/32/61/62/63; cfx33/34 are reserved and cfx5 is the
 	@@ cache.  cfx15 (hart) and cfx62 (time) are the K2 time sources this
-	@@ machine implements (`spec/DADAO-12 §4.7`/`§4.9`) and are opened below.
+	@@ machine implements (`spec/DADAO-12`/) and are opened below.
 	@@ cfx61 is the UART register face, but it is **not** opened here: the
 	@@ current engine routes every cfx_uart register access through its UART
 	@@ face and rejects the shared cg0–cg7 permission writes with CFXREG, so

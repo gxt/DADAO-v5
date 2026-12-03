@@ -1,6 +1,6 @@
 @@ ftrem_orrr_rf — ftrem rfHB, rfHC, rfHD（orrr, opc 0x44 / ha 0x14，单精 remainder）
 @@ 大类：07-floating-point（浮点运算，`spec/SimRISC-07`）；册目录 `tests/inst/07-floating-point/`
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 每个用例：清 rf0[4:0] → 设 rf0[33:32] → 执行 → 断言 rf0[4:0]（NV=1/DZ=2/OF=4/UF=8/NX=16）
 @@   → 比对结果（二者共用点号）；ft 只比低 32 位（高 32 位不作规定）
@@ -31,13 +31,13 @@
 	@@ ---- boundary ----
 	@@ 5 rem Inf = 5（商 0，原样返回）
 	TEST_FP3	7, ft, ftrem, rf5, rf6, 0x0000000040A00000, rf7, 0x000000007F800000, 0, 0x0000000040A00000, 0x00
-	@@ Inf rem 2 ⇒ qNaN + NV（§7.2f 被除数为无穷）
+	@@ Inf rem 2 ⇒ qNaN + NV（f 被除数为无穷）
 	TEST_FP3	8, ft, ftrem, rf5, rf6, 0x000000007F800000, rf7, 0x0000000040000000, 0, 0x000000007FC00000, 0x01
 	@@ 5 rem 0 ⇒ qNaN + NV（remainder 的除零是无效操作，不是 DZ）
 	TEST_FP3	9, ft, ftrem, rf5, rf6, 0x0000000040A00000, rf7, 0x0000000000000000, 0, 0x000000007FC00000, 0x01
-	@@ qNaN rem 0 ⇒ qNaN，不置 NV（NaN 优先于 §7.2f）
+	@@ qNaN rem 0 ⇒ qNaN，不置 NV（NaN 优先于 f）
 	TEST_FP3	10, ft, ftrem, rf5, rf6, 0x000000007FC00000, rf7, 0x0000000000000000, 0, 0x000000007FC00000, 0x00
-	@@ qNaN rem 2.0 ⇒ canonical qNaN（spec §1.4；不传播 payload）
+	@@ qNaN rem 2.0 ⇒ canonical qNaN（spec；不传播 payload）
 	TEST_FP3	11, ft, ftrem, rf5, rf6, 0x000000007FC00123, rf7, 0x0000000040000000, 0, 0x000000007FC00000, 0x00
 	@@ sNaN rem 0 ⇒ qNaN + NV（sNaN 与另一操作数无关）
 	TEST_FP3	12, ft, ftrem, rf5, rf6, 0x000000007F800001, rf7, 0x0000000000000000, 0, 0x000000007FC00000, 0x01
@@ -54,7 +54,7 @@
 	@@ 目的 = 源D（rf9 = 5 rem rf9）
 	TEST_FP3	17, ft, ftrem, rf9, rf6, 0x0000000040A00000, rf9, 0x0000000040000000, 0, 0x000000003F800000, 0x00
 
-	@@ ---- boundary：零余数取被除数符号（`SimRISC-07 §2.1` / IEEE 754-2019 §5.3.1）----
+	@@ ---- boundary：零余数取被除数符号（`SimRISC-07` / IEEE 754-2019）----
 	@@ 4 rem 2 = +0（除尽 ⇒ 零余数，符号取 rfHC 的「+」；注意不能用「+0 == -0」的数值比较判）
 	TEST_FP3	18, ft, ftrem, rf5, rf6, 0x0000000040800000, rf7, 0x0000000040000000, 0, 0x0000000000000000, 0x00
 	@@ -4 rem 2 = -0（零余数保留被除数的负号 ⇒ 结果位型 0x80000000，与被除数为正时逐字节不同）

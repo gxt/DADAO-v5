@@ -64,7 +64,7 @@ python3 tests/arch/run_arch.py --list
 | `common/` | — | arch 内共享薄壳：`signature.py` 转调 `tests/shared/signature.py`（含逐槽差异登记读取）；`platform.py` 的 qemu/gem5（driver 经 shim）/chipyard（RTL 承载 = 目录内 `check_<cfx>_rtl.py`；已接 cfx4 / cfx34 / cfx5 / cfx15 / cfx32，其余 cfx fail-closed）后端 |
 | `common/env-{hmon,smon,umon}/` | — | **运行模式环境**（每个模式一个目录，`env.S`；共享 `common/env.lds`）：进入模式、栈、异常向量、退出与签名区；body 与模式解耦（`m16-testcases-015`，见 `common/env-README.md` / `common/env-MIGRATION.md`） |
 | `umon/` | `cfx0`（user monitor） | SEE/semihosting 执行向量 + cfx 级权限反例（`m5_*.S`，10 条）+ `expected.yaml`；代表迁移用例 `umon_mode_regs.body.S` + 驱动 `common/check_mode_env.py`（`arch-umon-011`，三模式）；**fence 基础验证** `umon_fence.py`（载体）/ `check_fence.py`（驱动，`arch-umon-012` 放行面三模式、`arch-umon-013` 保留面 hmon）+ `gen_fence_rtl.py` / `check_fence_rtl.py`（按需 RTL 承载，`fence_rtl.lds`）；**cfx0+cfx2 寄存器面 RTL 探针** `cfx02_regs.S` + `check_cfx02_regs.py`（`m16-chipyard-019`，47 条记录）；**U/S/H 模式进入路由 RTL 探针** `mode_entry.S` + `check_mode_entry.py`（`m16-chipyard-020`，同一份 case 链接 TMODE=0/2/3，14/21/14 槽）；cfx0/cfx2 两个 RTL 探针暂未登记 `tests/arch.yaml`——chipyard 后端目前只接 cfx4（`check_ptw_rtl.py`），且 hmon 模式环境只在 QEMU/gem5 载体上可用 |
-| `ptw/` | `cfx4`（TLB/PTW） | 14 条 TLB/PTW 探针：载体/生成器 `ptw_carrier_tlb.py`（`m16-testcases-010` 由 `tools/testcases/arch/` 迁入）、期望清单 `expected.yaml`（大类 + 子原因符号 + `cause_info` 语义 + 已接线签名流期望 + 来源 §；`checks_by_mode` 承载 011 的 S/U 轴）、驱动型入口 `check_tlb.py`（`kind: driver`）；**H/S/U 三模式**（`m16-testcases-019`：镜像 = 载体固件段 + 共享 `common/env-<mode>` + body，`cfx_access: [umon, smon, ptw, pmem, power]`），QEMU 与 gem5（shim）逐条跑。**RTL 承载**（`m16-chipyard-018`）：`ptw_sig.S` + `gen_ptw_sig_tables.py` + `check_ptw_rtl.py`（全部 `arch-ptw-*` 的映射见 `rtl-coverage.yaml`；013 于 `m16-testcases-019` 提升为 signature；022/023 = monitor 连续/嵌套进入，`m20-testcases-024`）；`ptw_regs.S`/`ptw_walk.S`/`ptw_tlb.S`（及各自 `check_ptw_*.py`/`gen_ptw_*_tables.py`）由 `tools/chipyard/{ptw,tlb}/` 迁入，是 RTL 的额外检查点 |
+| `ptw/` | `cfx4`（TLB/PTW） | 14 条 TLB/PTW 探针：载体/生成器 `ptw_carrier_tlb.py`（`m16-testcases-010` 由 `tools/testcases/arch/` 迁入）、期望清单 `expected.yaml`（大类 + 子原因符号 + `cause_info` 语义 + 已接线签名流期望 + 来源；`checks_by_mode` 承载 011 的 S/U 轴）、驱动型入口 `check_tlb.py`（`kind: driver`）；**H/S/U 三模式**（`m16-testcases-019`：镜像 = 载体固件段 + 共享 `common/env-<mode>` + body，`cfx_access: [umon, smon, ptw, pmem, power]`），QEMU 与 gem5（shim）逐条跑。**RTL 承载**（`m16-chipyard-018`）：`ptw_sig.S` + `gen_ptw_sig_tables.py` + `check_ptw_rtl.py`（全部 `arch-ptw-*` 的映射见 `rtl-coverage.yaml`；013 于 `m16-testcases-019` 提升为 signature；022/023 = monitor 连续/嵌套进入，`m20-testcases-024`）；`ptw_regs.S`/`ptw_walk.S`/`ptw_tlb.S`（及各自 `check_ptw_*.py`/`gen_ptw_*_tables.py`）由 `tools/chipyard/{ptw,tlb}/` 迁入，是 RTL 的额外检查点 |
 | `cache/` | `cfx5`（cache） | **三方用例**（`m16-testcases-009`，`arch-cache-001` 于 `m16-testcases-020` 补 I+D 同选 21 槽）：`arch-cache-001/002/003` 由 `check_cache.py`（QEMU/gem5，env 三模式）与 `check_cache_rtl.py`（RTL，`cache_rtl.S`）跑同一槽序；`arch-cache-004` 是 `cache-model=off` 分支（QEMU/gem5；RTL 记 `rtl-coverage.yaml` 的 gap）。唯一期望源 `cache_oracle.py` + `expected.yaml`。另有 RTL 专项探针 `cfx5_regs.S`/`check_cfx5_regs.py`（`m16-chipyard-016`）与 `cfx5_maint.S`/`gen_cfx5_maint_tables.py`/`check_cfx5_maint.py`（`m16-chipyard-017`，缓存日志时序），不登记进索引 |
 | `hart/` | `cfx15`（cfx_hart） | cg8 管理寄存器 + `cg15` 捕获缓冲（每次进入整体覆盖）+ 源位图 / monitor `cg15 rc3` 掩码 / `cg16` timer 源接口 + 运行模式上限 + jump 目标精确点；`arch-hart-001`（hmon，124 槽；含 `cg15 rc14` 写 0/1/3 读回、rc14=0 不进入、rc14=2 进入、`cg15 rc15` 向量）/ `arch-hart-002`（smon/umon，38 槽），同一份 `cfx15.S`；`arch-hart-003`（umon，32 槽，`m20-testcases-025` 的 S2 跨切面：user→supv→user 进入-ack-返回用硬件捕获的 `cg5 rc0`–`rc3`、jump 目标不重放、源 `cg16 rc16` 与 umon `cg15 rc3` 双掩码）由 `cfx15_xcut.S` + `check_cfx15_xcut.py` 承载；`arch-hart-004`（umon，25 槽，`m20-testcases-026` 的 S3：`lr` 置标记后 TIMER 异步中断在 lr→sc 之间进入 `cfx_hart`/supv 清标记，handler 只 ack + `escape`，返回后 `sc` 必败且不写内存、返回点=提交后 `rb0` 不重放）由 `cfx15_lrsc.S` + `check_cfx15_lrsc.py` 承载；QEMU + gem5 + RTL 三方逐槽（归一化签名；gem5 的 0.8.1-rc 源接口由 `m18-gem5-005` 落地）；驱动 `check_hart.py` / `check_hart_rtl.py`（`m16-testcases-013`） |
 | `power/` | `cfx63`（power） | 寄存器面（`cg6` BootROM + power SRAM 块）+ power→hmon 移交：`arch-power-001`（hmon/smon/umon 各一次，39 槽；含 `cfx_power_ctrl` 写 0 被接受）+ `arch-power-002`（属性拒绝面，只 hmon，3 槽）；载体/驱动 `power_vast.py` / `check_power.py`，RTL 承载 `gen_power_rtl.py` / `check_power_rtl.py`（`power_rtl.lds`），另有 RTL 写侧探针（`check_power_rtl.py --write-side`：写 0 接受 + 读 `CFXREG`、bit0/1/2 ⇒ 结束仿真） |
@@ -79,7 +79,7 @@ python3 tests/arch/run_arch.py --list
 `fence cfxHA, immu18` 按 `cfxha` 选资源域（`cfx0` = all cfx），`immu18` 的
 `hb`（`[17:12]`）SBZ、`pred`（`[11:6]`）/`succ`（`[5:0]`）为六位访问类型掩码
 （`cr/cw/ci/co/mr/mw`）。保留 cfxha 或 `hb ≠ 0` ⇒ `ILLI`
-（`spec/SimRISC-11 §5`；合法集见 `contracts/opcodes.yaml` 的
+（`spec/SimRISC-11`；合法集见 `contracts/opcodes.yaml` 的
 `fence_ciii_cfx`）。
 
 | case | 内容 | 模式 | 尺寸 |
@@ -93,8 +93,8 @@ python3 tests/arch/run_arch.py --list
   `switch_run_mode` + `excp_vector` + `trap cfx_hmon`），并用 `-d cpu` 的 `MODE:`
   现场核对 body 实际运行模式（不由 body 自述）。
 - 签名槽 = 一个 probe：`0` = fence 正常执行；`ILLI` = 异常（精确值现场从
-  `contract-see §6.1` 派生）。放行面在 smon/umon 用「fence 之后写槽」作见证；
-  保留面需要当前模式监视器记录 cause（`DADAO-12 §5.2`），故只在 hmon。
+  `contract-see` 派生）。放行面在 smon/umon 用「fence 之后写槽」作见证；
+  保留面需要当前模式监视器记录 cause（`DADAO-12`），故只在 hmon。
 - **RTL 按需**：`gen_fence_rtl.py` 从同一张探针表生成 `.S`，
   `check_fence_rtl.py` 经 `tools/testcases/lib/chipyard_engine.py` 在
   `WumingVastConfig` 上跑并逐槽比对（RTL 测试体固定 hypv、同步异常固定进
@@ -109,7 +109,7 @@ python3 tests/arch/run_arch.py --list
   不做；只取每个资源域一位、`pred = succ`、以及零掩码/全掩码。
 - `pred ≠ succ` 的交叉组合、单侧掩码（只 `pred` 或只 `succ`）不做。
 - 资源域掩码的**顺序/可见性语义**不测：本实现（QEMU/gem5/RTL）均为「本 hart
-  已顺序执行」的 no-op 语义，DMA 不等待（`spec/SimRISC-11 §5`），无 Guest 侧
+  已顺序执行」的 no-op 语义，DMA 不等待（`spec/SimRISC-11`），无 Guest 侧
   可观测差异；只在「不产生异常」层面覆盖。
 - cfx1（jmon）在 arch 范围外（`tests/arch/README.md` 顶部 cfx 范围），只按其
   编码合法性间接落在允许集里（未单列 probe）。本机**未实现** cfx1（`m18-qemu-007`；
@@ -133,12 +133,12 @@ RTL（chipyard `WumingVastConfig`）接入 `m16-testcases-010` 的同一组 case
 | 缺口 | — | 当前**无** `gap`：`015` 由 `m20-testcases-023` 关闭（RTL 承载补 `PTW_CASE=15`，`rtl-coverage.yaml` 转 `guest`）；`013` 已由 `m16-chipyard-022` 的 SRAM 窗口 + `m16-testcases-019` 的 `PTW_CASE=13` 提升为 signature；`014`（ADWBFAIL「条目级遇错即停」）与 `007` 的 `flush_adwbfail` 子项按用户 2026-11-25 裁定删除（15→14 case，`DIV-04`） |
 
 - 判据来源：几何/PTE/数据 magic 与 QEMU 载体同一组值；cause 编码现场从
-  `contract-see §6.1/§6.1.1` 解析并与 `spec/DADAO-12 §3.6` 互校；
+  `contract-see` 解析并与 `spec/DADAO-12` 互校；
   `gen_ptw_sig_tables.py --selfcheck` 与 `expected.yaml` 逐槽双向核对。
 - 签名机制：汇编侧 `tests/shared/asm/signature.inc`（`SIG_BEGIN`/`SIGUPD`/
   `SIG_DUMP`），host 侧 `tests/shared/signature.py`（`parse`/`compare`）；
   `ptw_regs/walk/tlb` 的 `__REC` 即 `SIGUPD`，host 侧不再自带解析器。
-- **H/S/U**：RTL 固定 BootROM（`spec/Kaiwu §6.2`）把测试体交付为 `cfx_hmon` +
+- **H/S/U**：RTL 固定 BootROM（`spec/Kaiwu`）把测试体交付为 `cfx_hmon` +
   `hypv`；PTE 的 `H` 位在 `ptw_sig.S` 的 011 里覆盖（H=0 ⇒ `NHPERM`，H=1 放行），
   `S`/`U` 位不改变 hypv 的判定（与 QEMU/gem5 的 `pte_leaf(hsju=…)` 同口径）。
   `hmon`/`smon`/`umon` **三模式**由 `modes.yaml` 登记（`m16-testcases-019`）：
@@ -171,20 +171,20 @@ QEMU 与 gem5 跑**同一份 4 MiB BootROM 字节**。
 | `arch-power-001` | 移交帧（`prev_cfx` = 63、`prev_mode` = hypv、`cause_id` = `CFXTRAP`、`cause_ip` 落在 BootROM 窗口）+ `cg6` 块 0 四字段 + 块 1（power SRAM）四字段 + 块 2–15 `desc` + 块 15 `start/size/attr` + `cg7` 配置面 + **`cfx_power_ctrl`（`cg8 rc1`，WO）写 0 被接受** + 收尾 `cg5 rc1` 的 RW 回读 | hmon/smon/umon 各一次 | 39 槽 |
 | `arch-power-002` | 属性拒绝面：`cg7` 写 ⇒ `CFXREG`、`cfx_power_ctrl`（`cg8 rc1`，WO）读 ⇒ `CFXREG`、`cg8 rc2` 读 ⇒ `CFXREG` | hmon（原因见 `modes.yaml`） | 3 槽 |
 
-- 期望值全部现场派生：cfx 编号取 `contract-cfx-aliases.md §1`、`cg7` 位号取
-  `DADAO-12 §3.8`、`desc/start/size/attr` 取 `spec/Kaiwu §3` 并与
-  `contracts/machine.yaml`（vast）双向核对、cause 编号取 `contract-see §6.1`、
-  模式编码取 `spec/Kaiwu §7.1`。`expected.yaml` 只是登记，`--selfcheck` 双向核对。
+- 期望值全部现场派生：cfx 编号取 `contract-cfx-aliases.md`、`cg7` 位号取
+  `DADAO-12`、`desc/start/size/attr` 取 `spec/Kaiwu` 并与
+  `contracts/machine.yaml`（vast）双向核对、cause 编号取 `contract-see`、
+  模式编码取 `spec/Kaiwu`。`expected.yaml` 只是登记，`--selfcheck` 双向核对。
 - **复位 `inner_cfx_code = 63` 的可观测形式**是 power→hmon 帧里的
-  `excp_prev_cfx_code`（`DADAO-12 §5.2` 第 5/6 步）⇒ `hmon_prev_cfx` 槽。
+  `excp_prev_cfx_code`（`DADAO-12` 第 5/6 步）⇒ `hmon_prev_cfx` 槽。
 - smon 的 `cg` 授权：载体在 hypv 把 `cfx_power cg3 rc12`（`cg_reg_deleg`）写成
-  `0x8`（`§3.4` 的整组开放）并回读校验，收尾还原；回读不符 ⇒ `SYS_EXIT(0xE3)`
+  `0x8`（整组开放）并回读校验，收尾还原；回读不符 ⇒ `SYS_EXIT(0xE3)`
   （fail-closed，不是 PASS）。umon 不需要（`user` 不查 deleg）。
 - 运行模式由 QEMU/gem5 的 `-d cpu` 的 `MODE:` **现场观测**（不由 body 自述；
   窗口限定为 body 的 `-dfilter`）；失败路径统一走 `common/runlimit.py`：
   短超时（缺省 10 s，`DADAO_ARCH_TIMEOUT` 放宽）+ `-d cpu` dump 上限
   （缺省 128 MiB，`DADAO_ARCH_DUMP_MAX` 调整，运行中即终止）+ 失败后截断
-  （`ISS-522` 的教训：不复制「60 s + 全量 dump 写爆磁盘」的形态）。
+ （的教训：不复制「60 s + 全量 dump 写爆磁盘」的形态）。
 - **RTL 按需**：`gen_power_rtl.py` 从同一张探针表生成 `.S`，
   `check_power_rtl.py` 经 `chipyard_engine` 在 `WumingVastConfig` 上跑并逐槽比对
   （RTL 测试体固定 `cfx_power`/hypv ⇒ `arch-power-001` 只跑一次）。`run_arch.py`
@@ -197,12 +197,12 @@ QEMU 与 gem5 跑**同一份 4 MiB BootROM 字节**。
   `*** FAILED ***`、无 `SYS_EXIT`，`+verbose` 的 `WumingCore: power … action=<n>`
   指明动作）。测试机没有真复位：bit1/2 与 gem5 `DADAO_POWER_*` 同口径 =
   「结束仿真 + harness 重启」。`power_ctrl_tiny.S` 是同一行的 **Tiny profile
-  门控**探针：`spec/Kaiwu §3` 明写 Tiny 未实现 ⇒ 写 0 也走故障链判 `CFXREG`
+  门控**探针：`spec/Kaiwu` 明写 Tiny 未实现 ⇒ 写 0 也走故障链判 `CFXREG`
   （写被接受则 `SYS_EXIT(1)` 判红）。
 
 **三方差异（登记在 `expected-divergences.yaml`，不静默跳过）**：
 
-- RTL 的 `cfx_power cg7` 块 0 自 `m16-chipyard-025` 起按 `spec/Kaiwu §3`
+- RTL 的 `cfx_power cg7` 块 0 自 `m16-chipyard-025` 起按 `spec/Kaiwu`
   描述 **4 MiB** BootROM（`start = 0x3ff_ffc0_0000`、`size = 0x40_0000`）；
   原 **DIV-12**（RTL 64 KiB vs 规范 4 MiB）已删除，`arch-power-001` 的
   `space0_start`/`space0_size` 两槽三方逐槽一致。
@@ -214,8 +214,8 @@ QEMU 与 gem5 跑**同一份 4 MiB BootROM 字节**。
 **未覆盖项（显式登记，不假装全覆盖）**：
 
 1. `cfx_power_ctrl` 的**写侧**：规范为 WO（写 0 应被接受）。QEMU 已在
-   `m16-qemu-006` 实现（Vast 接受写、Tiny 按 `spec/Kaiwu §3` 仍 `CFXREG`）；
-   gem5 已在 `m16-gem5-025` 按 `§4.12` 落副作用（bit0/1/2 ⇒ 结束仿真，复位
+   `m16-qemu-006` 实现（Vast 接受写、Tiny 按 `spec/Kaiwu` 仍 `CFXREG`）；
+   gem5 已在 `m16-gem5-025` 按规范落副作用（bit0/1/2 ⇒ 结束仿真，复位
    约定为「结束 + harness 重启」；写 0 无动作）；RTL 已在 `m16-chipyard-031`
    补齐（`GewuFile` 的 `powerCtrl` 行只开在 Vast，Tiny 仍 `CFXREG`）。
    因此**写 0 被接受**已进 `arch-power-001` 的三方签名槽
@@ -226,9 +226,9 @@ QEMU 与 gem5 跑**同一份 4 MiB BootROM 字节**。
 2. 电源语义本身（`bit0/1/2` = 关机/硬复位/软复位）：测试机约定只到
    「结束仿真」+ harness 决定重启（复位 = 结束 + 重启，gem5 同口径），
    不做板级断电/上电验证（任务书「不做」第 1 条）。
-3. `cfx_power` 的 `cg3` 行（hypv 向量/switch 模式）不复位断言：`DADAO-12 §3.4`
+3. `cfx_power` 的 `cg3` 行（hypv 向量/switch 模式）不复位断言：`DADAO-12`
    把无 SRAM cfx 的 `hypv_excp_vector` 初值留给平台/实现。
-4. 移交后 **hmon 的 `escape` 回 power** 不测：`D14`（`ADR-0043`）声明 power
+4. 移交后 **hmon 的 `escape` 回 power** 不测：`D14`（`设计决策`）声明 power
    不恢复，无可观测语义。
 5. `cfx_power` 的 `cg6` 只读面采样块 0、块 1（power SRAM）四字段、块 2–15
    的 `desc` 与块 15 的 `start/size/attr`；块 2–14 的 `start/size/attr` 不逐个跑
@@ -236,7 +236,7 @@ QEMU 与 gem5 跑**同一份 4 MiB BootROM 字节**。
 
 ## 命名规范
 
-- 目录：`tests/arch/<cfx>/`，cfx 名用 `DADAO-12 §3`（`umon/smon/hmon/ptw/cache/hart/pmem/time/power`）；**不建** `data/` 子目录。
+- 目录：`tests/arch/<cfx>/`，cfx 名用 `DADAO-12`（`umon/smon/hmon/ptw/cache/hart/pmem/time/power`）；**不建** `data/` 子目录。
 - 汇编载体：`<prefix>_<name>.S`（统一大写 `.S`，即使不预处理）；历史 `m5_*` 前缀保留。
 - 链接脚本：`<prefix>_<name>.lds`。
 - 驱动：`check_<prefix>_<name>.py`；生成器：`gen_<prefix>_<name>.py`；载体：`<cfx>_<name>.py`。
@@ -264,7 +264,7 @@ QEMU 与 gem5 跑**同一份 4 MiB BootROM 字节**。
 - `cases.<id>.cfx_access`（可选，`m16-testcases-017`）：该用例在目标模式下需要
   访问的 cfx 列表（`umon`/`smon`/`hmon`/`ptw`/`cache`/`hart`/`pmem`/`time`/`power`）。
   环境据此在**降模式之前**（仍在 hypv、源 cfx = cfx_hmon）打开目标 cfx 的
-  `<mode>` 行来源掩码（`DADAO-12 §3`，只清源 cfx 位）与 `cg_reg_deleg`
+  `<mode>` 行来源掩码（`DADAO-12`，只清源 cfx 位）与 `cg_reg_deleg`
   （supv 侧前提），并把**未声明**的 cfx 收窄（源 cfx 位置 1 ⇒ 未声明访问
   `CFXPERM`），退出还原打开的项并回读校验；声明由 `common/platform.py` 的
   `--cfx-access` 交给驱动、驱动再落成逐 cfx 的 `--defsym ENV_CFX_ACCESS_<n>=1`。
@@ -312,5 +312,5 @@ make check-arch         # L3：与 check-arch-smoke 同一套检查（用户 202
 
 ## 前置
 
-`make install-host`（工具链 + QEMU 取自安装根，ADR-0016 D9）与
+`make install-host`（工具链 + QEMU 取自安装根，设计决策）与
 `make build-bootrom`（Vast step5 固件与 K1 boot 链在 `tests/ee-vast/`）。

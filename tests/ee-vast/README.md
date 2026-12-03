@@ -1,11 +1,11 @@
 # step5 BootROM firmware (INTEG-046t)
 
 64 KiB BootROM (`BOOTROM_BASE` = `0xffff_ffff_0000` – `0xffff_ffff_ffff`)
-implementing the ADR-0043 chain **power → hmon → test body (hypv)**.  The
+implementing the chain **power → hmon → test body (hypv)**.  The
 reset vector is the image start (offset 0).  The step5 **test** path does not
 enter `smon` (user ruling 2026-11-02); the **K1 kernel boot chain**
 (`power → hmon → smon → kernel`, `tools/qemu/k0_boot_probe.py`) does
-(`spec/Kaiwu §6.3`).  The interface truth for the image index table, ELF
+(`spec/Kaiwu`).  The interface truth for the image index table, ELF
 checks and failure codes is the task file
 `.tao/tasks/integ/INTEG-046t-Step5启动链落地.md` §接口规范 1/2/5.
 
@@ -33,7 +33,7 @@ checks and failure codes is the task file
   the ELF *file length*, so the canonical `make build-bootrom` passes
   `--llvm-strip` and the builder packs a `--strip-all` copy: the symbol/string
   tables are never referenced at run time but would otherwise overflow the
-  window (`ISS-m20-480`).
+  window .
 
 ## Image layout (big-endian, 64 KiB)
 

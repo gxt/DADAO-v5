@@ -1,12 +1,12 @@
 ;
 ; RUN: %llc -march=dadao -O0 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-064t / ADR-0018 C7 D4 (rev. 2026-10-08): large-frame addressing is
+; LLVM-064t /C7  (rev. 2026-10-08): large-frame addressing is
 ; cost-driven.  The compiler picks among
 ;   1. [sp, disp12]        -- |disp| <= 2047
 ;   2. rb2rb tmp, sp; add.si tmp, N -- |N| <= 128K
 ;   3. set.zw/or.w tmpRD, N; add.o tmpRB, sp, tmpRD -- any N
-; based on the instruction count, so ISS-138 (>128K frames) no longer
+; based on the instruction count, so(>128K frames) no longer
 ; explicitly fails.  (Form 4, the ldm/stm batch callee-saved save, is covered
 ; by m6-csr-batch.mir.)
 
@@ -41,7 +41,7 @@ entry:
 
 ; ~200 KB frame: the object offset exceeds the 18-bit add.si range, so the
 ; constant is materialized with set.zw/or.w and folded with add.o (form 3).
-; Before LLVM-064t this aborted with "scheme 1 not implemented" (ISS-138).
+; Before LLVM-064t this aborted with "scheme 1 not implemented".
 define i64 @large_frame() {
 ; CHECK-LABEL: large_frame:
 ; CHECK:       set.zw {{rd[0-9]+}}, {{wp[0-9]}}

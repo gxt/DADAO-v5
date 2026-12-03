@@ -14,14 +14,14 @@
 @@ RUN: echo '.dd.o64 1' | %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null
 @@ RUN: echo '.p2align 3' | %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null
 
-@@ Rejection/acceptance consistency (contract-asm.md §7/§9):
+@@ Rejection/acceptance consistency (contract-asm.md):
 @@  - GAS `.octa` is a 16-byte octa; DADAO's octa is 8 bytes, so GAS semantics
 @@    MUST NOT be used -> explicitly rejected (use .dd.o64).
 @@  - GAS `.byte`/`.short`/`.long`/`.quad` are explicitly rejected; the ONLY
-@@    data directives are `.dd.b08`/`.dd.w16`/`.dd.t32`/`.dd.o64` (§7.1).
+@@    data directives are `.dd.b08`/`.dd.w16`/`.dd.t32`/`.dd.o64`.
 @@  - `.word` is not a DADAO directive -> unknown directive (unchanged).
 @@  - `.align` uses byte-count semantics, conflicting with GAS's 2^N -> rejected;
-@@    the only alignment directive is `.p2align N` (§7.2).
+@@    the only alignment directive is `.p2align N`.
 @@  - a value that overflows the directive width is an error (no silent wrap).
 @@  - a relocatable operand of .dd.b08/.dd.w16/.dd.t32 is rejected: a DADAO
 @@    address needs the 8-byte .dd.o64 field.

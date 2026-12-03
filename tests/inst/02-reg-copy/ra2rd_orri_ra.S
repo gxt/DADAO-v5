@@ -1,5 +1,5 @@
 @@ ra2rd_orri_ra.S — ra2rd {rdHB:rdHB+immu6-1}, {raHC:raHC+immu6-1}（orri, opc 0x40, ha 0x2E）
-@@ 大类：02-reg-copy（寄存器复制，`spec/SimRISC-02 §1`）
+@@ 大类：02-reg-copy（寄存器复制，`spec/SimRISC-02`）
 @@ id：ra2rd_orri_ra　形式：orri　opc：0x40　mask：0xFFFC0000　value：0x40B80000
 @@ 语义：rd[HB..HB+n-1] ← ra[HC..HC+n-1]，逐元素 64 位二进制不变（含 RA 高 16 位的递归计数）
 @@ 合法性：目的起始为 rd0 ⇒ ILLI；immu6=0 ⇒ ILLI；起始+immu6>64 ⇒ ILLI（两侧）；
@@ -7,7 +7,7 @@
 @@ 数据块：`tests/inst/macros/inst_test.inc` 的 RDATA（ra 初值经 `ld.o` 装载）/ SCRATCH
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 5 / boundary 3 / overlap 1（链例 11 + 故障例 4）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 
 	.include "tests/inst/macros/inst_test.inc"

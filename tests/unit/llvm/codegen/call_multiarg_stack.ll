@@ -8,7 +8,7 @@
 ;   base = 1 ; x_i = base + i for i = 0..17
 ;   sum18 = x0 + x1 + ... + x17 = 18*base + (0+1+...+17) = 18 + 153 = 171
 ;   main masks the call result with 127 -> 171 & 127 = 43
-; The mask keeps the guest exit code in 0x00..0x7F (ISS-147).
+; The mask keeps the guest exit code in 0x00..0x7F.
 ; Expected guest exit code: 43
 define i64 @sum18(i64 %x0, i64 %x1, i64 %x2, i64 %x3, i64 %x4, i64 %x5, i64 %x6,
                   i64 %x7, i64 %x8, i64 %x9, i64 %x10, i64 %x11, i64 %x12, i64 %x13,

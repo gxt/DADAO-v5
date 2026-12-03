@@ -42,7 +42,7 @@
 	__CHECK_RD  \pt, \hi, \exphi
 	.endif
 .endm
-@@ 商余关系（`spec/SimRISC-04 §1.4`：a = q×b + r，r 符号 = 被除数符号 / truncate-toward-zero）：
+@@ 商余关系（`spec/SimRISC-04`：a = q×b + r，r 符号 = 被除数符号 / truncate-toward-zero）：
 @@   `divm`/`remm` 为被测的一对除余指令；q、r 先用内联期望单独钉住，再用
 @@   `mul.uo`+`add.uo` 现场重算 `q×b + r`（低 64 位在两种符号下逐位相同）与 a 比较。
 @@   `mul/add` 只作重算通路、不是本检查点的被测对象；全部断言共用点号 \pt。

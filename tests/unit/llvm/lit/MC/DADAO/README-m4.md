@@ -1,10 +1,10 @@
 # M4 L1 MC 向量（`tests/unit/llvm/lit/MC/DADAO/`）— 对照表
 
 > 任务：`TESTCASES-029t`（L1 向量 + 独立 oracle，**暂不接入门控**）。
-> 规范：`docs/Process-05-里程碑TDD规范.md §2`（L1 期望值来自 ISA 编码表）、
-> `§4`（期望值独立派生）、`§5`（反例门控）、`§6`（落点）。
-> 权威源：`spec/Toolchain-01-汇编语言.md §6–§10`、`.tao/contracts/contract-asm.md
-> §6–§10`、`contracts/opcodes.yaml`、`.tao/contracts/contract-elf.md §1.1/§2.2`。
+> 规范：`docs/Process-05-里程碑TDD规范.md`（L1 期望值来自 ISA 编码表）、
+> （期望值独立派生）、``（反例门控）、``（落点）。
+> 权威源：`spec/Toolchain-01-汇编语言.md–`、`.tao/contracts/contract-asm.md
+>–`、`contracts/opcodes.yaml`、`.tao/contracts/contract-elf.md/`。
 
 ## 门控时序（用户裁定 2026-10-06；INTEG-016t 接入）
 
@@ -28,14 +28,14 @@
 
 | 向量文件 | 类别 | 能力 | 期望值来源（独立派生） |
 |---|---|---|---|
-| `m4-pseudo-set.s` | pseudo | `set.rd`/`set.rb`/`set.rf`/`set.ft`/`set.fo` 的 imm/reg 展开（`set.rf` 承担寄存器源） | `spec/Toolchain-01 §6.1`（展开规则）+ `contracts/opcodes.yaml`（各真实指令编码身份） |
-| `m4-pseudo-removed.s` | pseudo | 被删伪指令 `nop`/`return`/`not.*`/`neg.*` → `unrecognized` | `spec/Toolchain-01 §6.2`（删除集）+ `contracts/opcodes.yaml`（不在表中） |
-| `m4-directive-dd.s` | directive | `.dd.b08/w16/t32/o64` 宽度/大端、表达式、符号 | `spec/Toolchain-01 §7` + `contract-elf §1.1`（大端）+ `contract-elf §2.2`（`ABS48`） |
-| `m4-directive-reject.s` | directive | GAS `.word`/`.octa`/`.byte`/`.short`/`.long`/`.quad`/`.align` 拒绝、超宽、窄字段重定位拒绝 | `spec/Toolchain-01 §7/§9` |
-| `m4-option-mts.s` | option | `-multiple-to-single` 开/关对照（助记符不变、单寄存器序列） | `spec/Toolchain-01 §8` + `§4.2` + `contracts/opcodes.yaml`（默认形态编码） |
-| `m4-diagnostic.s` | diagnostic | 越界立即数、`%4!=0`、`ret rd0, 非0`、`#` 非法 | `spec/Toolchain-01 §9/§2.4/§2.2` + `contracts/opcodes.yaml`（字段位宽/legality） |
-| `m4-roundtrip.s` | roundtrip | 汇编↔反汇编；等价书写规范化 | `spec/Toolchain-01 §10` + `contracts/opcodes.yaml` |
-| `m4-not-neg.s` | roundtrip | `not`/`neg` 功能的**底层真实指令**：`not`→`xnor.o rd, rc, rd0`（仅 64 位）、`neg`→`sub.sb/sw/st rd, rd0, rc`（8/16/32 位）与 `sub.so {rd0, rd}, rd0, rc`（64 位）的编码/往返 | `contracts/opcodes.yaml`（`xnor.o_orrr_rd`=0x402C0000 / `sub.sb_orrr_rd`=0x43A40000 / `sub.sw_orrr_rd`=0x42A40000 / `sub.st_orrr_rd`=0x41A40000 / `sub.so_rrrr_rd`=0x53000000）+ `contract-isa §6.3/§6.6/§10.6/§11.6/§12.6`（`ADR-0013 D11`） |
+| `m4-pseudo-set.s` | pseudo | `set.rd`/`set.rb`/`set.rf`/`set.ft`/`set.fo` 的 imm/reg 展开（`set.rf` 承担寄存器源） | `spec/Toolchain-01`（展开规则）+ `contracts/opcodes.yaml`（各真实指令编码身份） |
+| `m4-pseudo-removed.s` | pseudo | 被删伪指令 `nop`/`return`/`not.*`/`neg.*` → `unrecognized` | `spec/Toolchain-01`（删除集）+ `contracts/opcodes.yaml`（不在表中） |
+| `m4-directive-dd.s` | directive | `.dd.b08/w16/t32/o64` 宽度/大端、表达式、符号 | `spec/Toolchain-01` + `contract-elf`（大端）+ `contract-elf`（`ABS48`） |
+| `m4-directive-reject.s` | directive | GAS `.word`/`.octa`/`.byte`/`.short`/`.long`/`.quad`/`.align` 拒绝、超宽、窄字段重定位拒绝 | `spec/Toolchain-01/` |
+| `m4-option-mts.s` | option | `-multiple-to-single` 开/关对照（助记符不变、单寄存器序列） | `spec/Toolchain-01` + + `contracts/opcodes.yaml`（默认形态编码） |
+| `m4-diagnostic.s` | diagnostic | 越界立即数、`%4!=0`、`ret rd0, 非0`、`#` 非法 | `spec/Toolchain-01//` + `contracts/opcodes.yaml`（字段位宽/legality） |
+| `m4-roundtrip.s` | roundtrip | 汇编↔反汇编；等价书写规范化 | `spec/Toolchain-01` + `contracts/opcodes.yaml` |
+| `m4-not-neg.s` | roundtrip | `not`/`neg` 功能的**底层真实指令**：`not`→`xnor.o rd, rc, rd0`（仅 64 位）、`neg`→`sub.sb/sw/st rd, rd0, rc`（8/16/32 位）与 `sub.so {rd0, rd}, rd0, rc`（64 位）的编码/往返 | `contracts/opcodes.yaml`（`xnor.o_orrr_rd`=0x402C0000 / `sub.sb_orrr_rd`=0x43A40000 / `sub.sw_orrr_rd`=0x42A40000 / `sub.st_orrr_rd`=0x41A40000 / `sub.so_rrrr_rd`=0x53000000）+ `contract-isa////` |
 
 > `not` 仅 64 位：窄位宽逻辑指令 `xnor.b/w/t` 已随 `SPEC-069t` 删除，`not.b/w/t`
 > **无**等宽底层指令（本向量**不**测试已删助记符；其「unrecognized」反例见
@@ -58,12 +58,12 @@
 | kind | 含义 | 独立派生 |
 |---|---|---|
 | `enc` | 单条真实指令 → 4 字节大端 hex | `opcodes.yaml` `value`/`fields` 位域 |
-| `exp` | 伪指令 → 展开指令序列（` ; ` 分隔） | `spec §6.1` 展开规则 |
-| `dir` | 数据指导符常量/表达式 → 大端字节（符号 → `ABS48`/`reject:reloc-narrow`） | `spec §7` 宽度 + 大端 |
-| `dirrej` | 指导符拒绝（`unknown`/`unsupported`/`range`/`reloc-narrow`） | `spec §7` |
-| `rej` | 被删伪指令 → `unrecognized` | `spec §6.2` |
-| `err` | 诊断 token（`imms18`/`immu12`/`align4`/`rd0-nonzero`/`illegal-token`） | `opcodes.yaml` 字段位宽/legality + `spec §9` |
-| `mts` | `-multiple-to-single` 展开序列 | `spec §8` + `§4.2` |
+| `exp` | 伪指令 → 展开指令序列（` ; ` 分隔） | `spec` 展开规则 |
+| `dir` | 数据指导符常量/表达式 → 大端字节（符号 → `ABS48`/`reject:reloc-narrow`） | `spec` 宽度 + 大端 |
+| `dirrej` | 指导符拒绝（`unknown`/`unsupported`/`range`/`reloc-narrow`） | `spec` |
+| `rej` | 被删伪指令 → `unrecognized` | `spec` |
+| `err` | 诊断 token（`imms18`/`immu12`/`align4`/`rd0-nonzero`/`illegal-token`） | `opcodes.yaml` 字段位宽/legality + `spec` |
+| `mts` | `-multiple-to-single` 展开序列 | `spec` + |
 | `norm` | 两种等价书写 → 必须同编码（往返规范化） | `opcodes.yaml`（两次派生相等） |
 
 `; OBJ: {{[0-9a-f]+:}} <b0> <b1> <b2> <b3>{{.*}}<mnemonic>{{.*}}<operands>` 是 lit

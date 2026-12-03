@@ -40,7 +40,7 @@ The check is restricted to programs whose observable value is independent of
 memory byte order and object layout:
 
 - **endianness / memory-layout class modules are excluded** — the host is
-  little-endian, DADAO is big-endian (`contract-abi.md §1.7`), so any module
+  little-endian, DADAO is big-endian (`contract-abi.md`), so any module
   that observes a multi-byte value through narrower loads/stores (or otherwise
   depends on memory layout) is out of scope.
 - **Excluded (registered, not silently dropped)** — see `manifest.yaml`
@@ -69,11 +69,11 @@ The `lli` result must never be used as a substitute for those.
 
 ## Structural closure (AGENTS.md「验证脚本反例门控」)
 
-- **§2.21 (set/structural):** `include` ∪ `exclude` **MUST equal** every `*.ll`
+- **(set/structural):** `include` ∪ `exclude` **MUST equal** every `*.ll`
   found on disk under `corpus_roots`, and the two sets **MUST be disjoint**.
   Any unclassified `*.ll` ⇒ FAIL. ⇒ deleting a manifest entry cannot silently
   shrink coverage (the file becomes *unclassified* and the driver fails).
-- **§2.20 (hits must be proven):** the driver reports a **per-case hit**
+- **(hits must be proven):** the driver reports a **per-case hit**
   (`host=… dadao=…`, both captured) and asserts `hits == len(include)`; a run
   that only "did not error" is not accepted.
 
@@ -95,6 +95,6 @@ python3 tools/testcases/diff_ir_lli.py --inject --work-dir /tmp/opencode/TESTCAS
 ```
 
 Tools are resolved from the install root via `tools/infra/paths.py`
-(ADR-0016 D7/D9); override with `--lli/--llc/--llvm-mc/--llvm-objcopy/--qemu`.
+; override with `--lli/--llc/--llvm-mc/--llvm-objcopy/--qemu`.
 `--manifest` / `--corpus-root` allow running against a copy of the manifest
 (used by the evidence script to inject counter-examples in a temp tree).

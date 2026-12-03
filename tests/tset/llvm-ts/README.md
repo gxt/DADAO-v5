@@ -41,7 +41,7 @@
     独立核对（默认态 + 7 个种子 × 100 抽，逐字节相同）。
   - `le32_to_be32.py` → `8b10b`：`input.txt` 是**小端 u32 词流**
     （`testbench.c:59` 用 `fread(..., sizeof(unsigned int), ...)` 按主机序读），
-    目标为**大端**（ADR-0003 D1）；脚本把 run 副本按**逐词 4 字节交换**写成
+    目标为**大端**；脚本把 run 副本按**逐词 4 字节交换**写成
     同样词值的大端流（打印 sha256 前后 + 回读校验），驱动随后复读转换后文件、
     按 `calc.c` 的索引式对**全部 65536 词**校验在界内（worst index5=63<64、
     index3=15<16）。
@@ -79,12 +79,12 @@
   其它用例编译命令逐字节不变。
 - **逐例超时**（`CASE_TIMEOUTS`）：`mafft` 于 TESTCASES-077t 重测（旧 1620 s 已不足），
   其余维持实测值；`DEFAULT_TIMEOUT` 不放大。
-- 子集跑（`--only` / `--limit`）不写 `authoritative/`（`docs/Process-08 §1.2`）。
+- 子集跑（`--only` / `--limit`）不写 `authoritative/`（`docs/Process-08`）。
 
 ## 分通道参考（TESTCASES-006）
 
 上游 `RunSafely.sh` 把 stdout/stderr 指向**同一文件**，`*.reference_output` 因此是
-**单条交错流**；判据按通道比对（`docs/Process-09 §17`），**不拼接、不用 `2>&1`**：
+**单条交错流**；判据按通道比对（`docs/Process-09`），**不拼接、不用 `2>&1`**：
 
 - 拆分器：`tests/ee-user/gem5se_ref_split_user.py`。依据是**源码里的
   `fprintf(stderr, …)` 格式串**（`#define X stderr` 别名、`#define NAME "text"`
@@ -96,6 +96,6 @@
   `--write` 确定性重建。`--stats` 打印逐例两路大小。
 - **哈希型参考**（`HASH_PROGRAM_OUTPUT`，参考只有一个 md5）：摘要不含字节，
   **仅当一路为空**时该哈希才是合法的分通道判据（单流即该通道）；两路都非空 ⇒
-  `blocked`（交错顺序需 fd 写序日志才能拆；`ISS-357` 残留），不当内容差异判 `fail`。
+ `blocked`（交错顺序需 fd 写序日志才能拆； 残留），不当内容差异判 `fail`。
 - **拆不出的参考**显式声明在 `ref_split.UNSPLITTABLE`（例：`Prolangs-C/bison`，
   同一段文字既写 stdout 的 `-v` 报告又写 stderr）⇒ 该例 `blocked`，不猜、不跳过。

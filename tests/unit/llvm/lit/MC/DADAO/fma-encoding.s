@@ -1,4 +1,4 @@
-@@ Fused multiply-add MC layer (LLVM-123t; contract-fp.md §fma = SimRISC-07 §2.5)
+@@ Fused multiply-add MC layer (LLVM-123t; contract-fp.md §fma = SimRISC-07)
 @@
 @@ Encoding source of truth: contracts/opcodes.yaml
 @@   ftfma_rrrr_rf  op 0x5E  mask 0xFF000000  (rrrr, 1 dst + 3 src)

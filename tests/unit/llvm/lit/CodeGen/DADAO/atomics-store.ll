@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-121t rework (ISS-312): an atomic store must store the *value*, never the
+; LLVM-121t rework: an atomic store must store the *value*, never the
 ; address of the object.  `ATOMIC_STORE` operands are (chain, value, ptr), so
 ; the lowering must read `getVal()` (operand 1) and `getBasePtr()` (operand 2)
 ; -- reading operand 2 as the value stores the address instead.
@@ -50,7 +50,7 @@ define void @store_atomic_i16(i16 %v) {
   ret void
 }
 
-; 4-byte store: the same width the ISS-312 probe caught on a shared object.
+; 4-byte store: the same width the probe caught on a shared object.
 define void @store_atomic_i32(i32 %v) {
 ; CHECK-LABEL: store_atomic_i32:
 ; CHECK: add.st [[V:rd[0-9]+]], rd{{[0-9]+}}, rd{{[0-9]+}}

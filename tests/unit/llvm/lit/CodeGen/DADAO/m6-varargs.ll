@@ -1,10 +1,10 @@
 ;
 ; RUN: %llc -march=dadao -O0 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-102t (B) / ADR-0031: the seven-field three-cursor va_list.  A variadic
+; LLVM-102t (B) /: the seven-field three-cursor va_list.  A variadic
 ; callee snapshots the argument banks in its own frame with one stm.o per bank
-; (D2) and va_start initialises the cursors/counters/stack pointer; the caller
-; writes **no** save area (D2) and only the usual shared overflow stack area.
+;  and va_start initialises the cursors/counters/stack pointer; the caller
+; writes **no** save area  and only the usual shared overflow stack area.
 ;
 declare void @llvm.va_start.p0(ptr)
 

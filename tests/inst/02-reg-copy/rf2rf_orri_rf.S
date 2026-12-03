@@ -1,21 +1,21 @@
 @@ rf2rf_orri_rf.S — rf2rf {rfHB:rfHB+immu6-1}, {rfHC:rfHC+immu6-1}（orri, opc 0x40, ha 0x3C）
-@@ 大类：02-reg-copy（寄存器复制，`spec/SimRISC-02 §1`）
+@@ 大类：02-reg-copy（寄存器复制，`spec/SimRISC-02`）
 @@ id：rf2rf_orri_rf　形式：orri　opc：0x40　mask：0xFFFC0000　value：0x40F00000
 @@ 语义：rf[HB..HB+n-1] ← rf[HC..HC+n-1]（n = immu6，1..63）；**整 64 位逐位复制** ——
-@@   不做数值换算、不舍入、不置标志（`SimRISC-02 §1` 注）；源 `rf0` 读出完整 64 位。
-@@ 合法性（`SimRISC-02 §1`）：目的范围含 `rf0` ⇒ ILLI（`dst_rf0`；与 `rd2rf` 允许
+@@   不做数值换算、不舍入、不置标志（`SimRISC-02` 注）；源 `rf0` 读出完整 64 位。
+@@ 合法性（`SimRISC-02`）：目的范围含 `rf0` ⇒ ILLI（`dst_rf0`；与 `rd2rf` 允许
 @@   `rf0` 作目的的例外相对）；immu6=0 ⇒ ILLI（`mreg_zero`）；起始 + immu6 > 64 ⇒
 @@   ILLI（`mreg_range_overflow`，源/目的两侧）；源/目的有任何交集 ⇒ ILLI
 @@   （`mreg_range_overlap`，含完全重合）⇒ 同组复制最多 31 个元素。精确性：非法条件
 @@   在处理任何元素之前判定，目的寄存器未被修改。
-@@ 期望值来源：`SimRISC-02 §1`「块传输保持 64 位二进制不变」⇒ 逐元素「目的 == 源位型」，
+@@ 期望值来源：`SimRISC-02`「块传输保持 64 位二进制不变」⇒ 逐元素「目的 == 源位型」，
 @@   字面量直接取源常量，不经任何模型/实现反推。位型搬移与浮点宽度无关 ⇒ 本 id 是
 @@   `rf` 组唯一的同组块复制（`SimRISC-07` 侧不再有分宽度的同组复制载体）。
 @@ 数据块：`tests/inst/macros/inst_test.inc` 的 SCRATCH（rf 目的实测落点，rb29 指）/
 @@   MSTORE（最大个数例的源；判据「目的 == 源内存」，与宏层既有 31 元口径一致）
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 4 / boundary 3 / overlap 1 / rf0 1（链例 11 + 故障例 6）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：rf 目的单元素经 `st.o` 落 SCRATCH 再 `ld.o` 比（`st_*_rrii_rf`，与被测指令无关）；
 @@   多元素用 `__VERIFY_MEM_RF`/`__CHECK_MEM_RF`（`rf2rd` 跨组读回 + `ld.o`，见宏层）
@@ -121,7 +121,7 @@ __cmrf_\@:
 	__CHECK_MEM	6, SCRATCH, 0, 0x0123456789ABCDEF
 
 	@@ ---- boundary ----
-	@@ 寄存器窗口顶端：{rf60:rf63} ← {rf40:rf43}（起始 60 + 4 = 64，§1 上界）
+	@@ 寄存器窗口顶端：{rf60:rf63} ← {rf40:rf43}（起始 60 + 4 = 64，上界）
 	set.fo	rf40, 0x0F1E2D3C4B5A6978
 	set.fo	rf41, 0x8000000000000000
 	set.fo	rf42, 0x0000000000000001

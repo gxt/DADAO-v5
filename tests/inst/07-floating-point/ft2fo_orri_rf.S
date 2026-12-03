@@ -1,9 +1,9 @@
 @@ ft2fo_orri_rf — ft2fo（orri, opc 0x44）
 @@ 大类：07-floating-point（`spec/SimRISC-07`）；册目录 `tests/inst/07-floating-point/`
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐检查点把实测 8 字节写进结果缓冲并逐字节打印 ⇒ 三方比较的是字节流；标志与结果共用一个点号
 @@ 期望值由独立参考模型（精确有理数 + 手写 round-and-pack，见证据脚本）按 `SimRISC-07` 现算，不手写
-@@ 格式间转换（§1.4/§2）：fo2ft 六档 + 溢出按方向取 ±Inf/±ft_max、下溢按 tiny∧inexact 置 UF|NX、轻微溢出只置 NX；
+@@ 格式间转换：fo2ft 六档 + 溢出按方向取 ±Inf/±ft_max、下溢按 tiny∧inexact 置 UF|NX、轻微溢出只置 NX；
 @@ ft2fo 恒精确（SBZ、不置标志）；两者 NaN 结果一律 canonical qNaN、sNaN 入参置 NV。
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段址见宏层文件头）
 
@@ -29,7 +29,7 @@
 	TEST_FPCVT_F2F	8, fo, ft2fo, rf5, rf6, 0x000000007F800000, 0x0, 0, 0x7FF0000000000000, 0x00
 	@@ -Inf → -Inf
 	TEST_FPCVT_F2F	9, fo, ft2fo, rf5, rf6, 0x00000000FF800000, 0x0, 0, 0xFFF0000000000000, 0x00
-	@@ qNaN（带 payload）→ canonical qNaN，不置 NV（§1.4）
+	@@ qNaN（带 payload）→ canonical qNaN，不置 NV
 	TEST_FPCVT_F2F	10, fo, ft2fo, rf5, rf6, 0x000000007FC12345, 0x0, 0, 0x7FF8000000000000, 0x00
 	@@ sNaN → canonical qNaN + NV
 	TEST_FPCVT_F2F	11, fo, ft2fo, rf5, rf6, 0x000000007F800001, 0x0, 0, 0x7FF8000000000000, 0x01

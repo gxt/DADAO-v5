@@ -17,7 +17,7 @@
 @@ escape 只接受 `cfxHA` 一个操作数（m18-spec-007）：任何旧的偏移/基址写法
 @@ （`[excp_cause_ip, N]`、非常量、错基址）都落入「第二操作数」拒绝路径。
 @@ cfxha/cg/rc 只接受 `cfx<ha>`/`cfx_<name>`/`cg<N>`/`rc<N>` 记号，裸数字 MUST 拒绝；
-@@ 数组寄存器（ADR-0017 D10）MUST 带单下标且下标在别名表名称列范围内。
+@@ 数组寄存器MUST 带单下标且下标在别名表名称列范围内。
 
 @@ SECOND: escape takes no second operand; use 'escape cfxHA' and set the return point with 'cg5 rc10'
 @@ IMM: immediate out of range for 'trap'

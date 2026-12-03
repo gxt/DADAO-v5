@@ -4,8 +4,8 @@
 @@ RUN: %llvm_readobj -r %t | %FileCheck %s --check-prefix=NOSYM
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=OBJ
 
-@@ `set.rd`/`set.rb` symbol / relocatable operands (ADR-0013 D11;
-@@ ADR-0019 D4/D5).  A symbol is materialized as a fixed 3-wyde slice sequence
+@@ `set.rd`/`set.rb` symbol / relocatable operands
+@@A symbol is materialized as a fixed 3-wyde slice sequence
 @@ (wp2/wp1/wp0) carrying one R_DADAO_ABS48 relocation per instruction; an
 @@ assemble-time-constant expression (here a `.set` symbolic constant) takes
 @@ the minimal-instruction path and produces no relocation.

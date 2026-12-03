@@ -1,4 +1,4 @@
-# Undefined weak function references must link on DADAO (LLVM-085t / ISS-194).
+# Undefined weak function references must link on DADAO (LLVM-085t).
 #
 # ELF gives an undefined weak symbol the value 0; the DADAO code image lives at
 # the tiny profile ENTRY (0xFFFF_FF00_2000), so the PC-relative displacement to 0 cannot be encoded and a

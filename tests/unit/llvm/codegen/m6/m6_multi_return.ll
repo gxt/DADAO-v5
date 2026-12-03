@@ -1,5 +1,5 @@
 ; LLVM-062t / M6 CodeGen vector: multiple return values.
-; `pair` returns {i64, i64}; per contract-abi.md §6.1 the two values travel in
+; `pair` returns {i64, i64}; per contract-abi.md the two values travel in
 ; rd8 and rd9 (first value at index 8, next +1 in the same bank).  The callee is
 ; noinline so the aggregate return is not scalarized away.
 ;

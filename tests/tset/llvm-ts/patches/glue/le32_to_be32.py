@@ -5,7 +5,7 @@ Test glue for `MultiSource/Benchmarks/VersaBench/8b10b` (TESTCASES-080t).
 
 The corpus file ``input.txt`` is a **little-endian** u32 word stream (calc.c's
 own header describes the words it was generated from), while DADAO is a
-big-endian target (ADR-0003 D1).  ``testbench.c:59`` does
+big-endian target.  ``testbench.c:59`` does
 
     fread(theInputArray, numberOfWords, sizeof(unsigned int), inputFile);
 
@@ -14,7 +14,7 @@ same bytes decode as byte-swapped words.  ``calc.c:170-173`` then indexes
 ``lookupTable5B[index5]``/``lookupTable3B[index3]`` with
 ``index5 = ((w>>3)&0x1f)|(k<<5)``, ``index3 = (w&7)|(k<<3)``, ``k = w>>8``; for
 byte-swapped words ``k`` reaches 0x380000 and the access leaves the tables
-(guest SIGSEGV, ISS-266).
+(guest SIGSEGV).
 
 This script performs the *explicit, auditable* conversion the other way: it
 rewrites the per-case **run copy** of the file so that a big-endian ``fread``

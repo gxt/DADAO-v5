@@ -1,7 +1,7 @@
 /* fp_hfa.c — M6 HFA (homogeneous floating-point aggregate) end-to-end program.
  *
  * Exercises FP argument/return registers for a `{double,double}` aggregate
- * (contract-abi.md §6.4: HFA <= 64B travels in the RF bank).  `mkd` builds an
+ * (contract-abi.md: HFA <= 64B travels in the RF bank).  `mkd` builds an
  * aggregate whose fields are passed in rf16/rf17 and returned in rf8/rf9;
  * `ddsum` receives the aggregate the same way.  The comparison stays an
  * fcmp + branch (no FP setcc-as-value).

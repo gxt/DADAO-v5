@@ -34,9 +34,9 @@
 
 **问题**：语料 `input.txt` 是**小端 u32 词流**，`testbench.c:59` 用
 `fread(theInputArray, numberOfWords, sizeof(unsigned int), inputFile)` 按**主机序**
-读入；目标为**大端**（ADR-0003 D1）⇒ 每个词被字节交换，`calc.c:170-173` 的
+读入；目标为**大端**⇒ 每个词被字节交换，`calc.c:170-173` 的
 `index5 = ((w>>3)&0x1f)|(k<<5)`、`index3 = (w&7)|(k<<3)`（`k = w>>8`）越出
-`lookupTable5B[64]`/`lookupTable3B[16]`，guest `SIGSEGV`（原 ISS-266）。
+`lookupTable5B[64]`/`lookupTable3B[16]`，guest `SIGSEGV`（原）。
 
 **做法**：脚本对 run 副本按**逐词 4 字节交换**重写（词值不变），打印转换前后
 sha256，并回读校验。驱动随后复读转换后文件、用 `calc.c` 的索引式对**全部 65536
@@ -53,7 +53,7 @@ sha256，并回读校验。驱动随后复读转换后文件、用 `calc.c` 的�
 `symbol.h:112/176`）强转成 `BOOL (*)(POINTER,POINTER)` 交给 `list_Member`；经不兼容
 函数类型调用是 C11 6.5.2.2p9 未定义行为。bank 分离 ABI 下调用方把两个 `POINTER` 放
 `rb16/rb17`，out-of-line `symbol_Equal` 读 `rd16/rd17` ⇒ 自由变量过滤比较到陈旧值，
-SPASS 后续 `list_Top(NULL)` guest `SIGSEGV`（`ISS-338` / TESTCASES-069t）。
+SPASS 后续 `list_Top(NULL)` guest `SIGSEGV`（/ TESTCASES-069t）。
 
 **做法**：补丁在 `cnf.c` 增加比较器 `cnf_SymbolEqualPointer(POINTER,POINTER)`，
 把两个 `POINTER` 还原为它们承载的 `SYMBOL`（`(SYMBOL)(intptr_t)`）后调用**原**
@@ -66,7 +66,7 @@ SPASS 后续 `list_Top(NULL)` guest `SIGSEGV`（`ISS-338` / TESTCASES-069t）。
 **问题**：`lemon.c:334` 以空参数表声明 `Configtable_clear`（无原型），
 `lemon.c:1132` 调 `Configtable_clear(0)`，而定义（`lemon.c:4839-4840`）的参数是
 `int(*f)(struct config *)`。C11 6.5.2.2p6/p8：无原型时 `0` 只做默认实参提升、仍是
-`int`，不会形成指针 ⇒ UB；bank 分离 ABI 下 callee 读到陈旧指针（`ISS-277`）。
+`int`，不会形成指针 ⇒ UB；bank 分离 ABI 下 callee 读到陈旧指针。
 
 **做法**：把该声明恢复为源码注释里本就写明的原型
 `void Configtable_clear(int (*f)(struct config *));`，于是 `0` 按空指针常量转换。
@@ -77,7 +77,7 @@ SPASS 后续 `list_Top(NULL)` guest `SIGSEGV`（`ISS-338` / TESTCASES-069t）。
 **问题**：`ClamAV` 的上游参考是一份 interleaved stdout+stderr 文档；`cli_dbgmsg`
 （`libclamav_others.c:112-116`）用 `puts()` 写 **stdout**，数据库过期警告写 stderr。
 参考里 `Initializing the engine` 位于 4 行警告之后；musl 下它跑到第一行，字节数与
-行多重集完全相同（原 ISS-265 known-fail）。根因是 stdio 缓冲大小：glibc 按重定向
+行多重集完全相同（原 known-fail）。根因是 stdio 缓冲大小：glibc 按重定向
 文件的 `st_blksize`（4096）分配 stdout 缓冲、退出时 flush，musl 固定 `BUFSIZ`
 （1024）提前 flush。
 

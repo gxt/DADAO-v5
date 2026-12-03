@@ -1,15 +1,15 @@
-@@ probe_kernel.S — Kaiwu-Vast K1 minimal kernel probe (m14-qemu-001 §8)
+@@ probe_kernel.S — Kaiwu-Vast K1 minimal kernel probe (m14-qemu-001)
 @@
 @@ This is NOT Linux: it is the smallest possible kernel-shaped payload that
-@@ proves the K1 handover (spec/Kaiwu §6.3.4) on QEMU.  It is entered by
+@@ proves the K1 handover (spec/Kaiwu) on QEMU.  It is entered by
 @@ smon's `escape cfx_smon`（cg5 rc2 = kernel_base）at the VA kernel_base with
 @@   rb16 = entry VA, rb17 = boot info VA, rb3 = 0, run mode supv,
 @@   cfxcode smon (2), PTW on (PTBR = 0, prebuilt page table), async masked.
 @@
 @@ It never builds a page table and never writes the boot info page: it only
 @@ reads them through the prebuilt mapping and records what it saw in the
-@@ observation registers of the last `-d cpu` dump (task §8):
-@@   rd5..rd15   boot info fields 0x00..0x40 in §6.3.3 order
+@@ observation registers of the last `-d cpu` dump (task):
+@@   rd5..rd15   boot info fields 0x00..0x40 in order
 @@   rd17..rd20  ptbr / page_size_log2 / hart_id / flags
 @@   rd21..rd24  PTE[PTE_INDEX+0..3] read through VA (the page table page)
 @@   rd25..rd27  rb16 / rb17 / rb3 as saved at entry
@@ -55,7 +55,7 @@ _start:
 	rb2rd	rd26, rb17, 1			@@ rb17 = boot info VA
 	rb2rd	rd27, rb3, 1			@@ rb3 (rbtp) = 0
 
-	@@ --- boot info fields (§6.3.3 order) ---
+	@@ --- boot info fields (order) ---
 	set.rb rb4, BI_VA
 	ld.ut	rd5, [rb4, 0x00]		@@ magic
 	ld.uw	rd6, [rb4, 0x04]		@@ version

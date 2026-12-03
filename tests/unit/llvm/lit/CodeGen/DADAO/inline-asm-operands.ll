@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-118t / ISS-222 ①: `$N` (C source: `%N`) operand references.
+; LLVM-118t ①: `$N` (C source: `%N`) operand references.
 ;
 ; AsmPrinter's base PrintAsmOperand only knows the generic operand modifiers
 ; (`c`/`n`/`s`/`a`) and returns "unsupported" for a plain operand reference, so

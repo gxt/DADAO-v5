@@ -1,7 +1,7 @@
 ; M6 CodeGen vector (TESTCASES-036t): FP arithmetic (RF) end-to-end.
 ; The f64 S2D1 operations lower to the hardware FP instructions (fomul/fodiv/
 ; foadd), the FP compare lowers to foqcmp feeding a `br.*` (contract-fp.md
-; §2/§5; LLVM-066t).  This is the L3 execution vector: the computed double
+;/; LLVM-066t).  This is the L3 execution vector: the computed double
 ; must actually be produced and the branch taken.
 ;
 ; The inputs live in `alloca` slots read with volatile loads so llc cannot

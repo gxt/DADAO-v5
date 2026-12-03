@@ -3,15 +3,15 @@
 ; RUN: %llc -march=dadao -O2 -code-model=small -filetype=asm %s -o - | %FileCheck %s --check-prefix=SMALL
 ; RUN: %not --crash %llc -march=dadao -O2 -code-model=medium -filetype=asm %s -o /dev/null 2>&1 | %FileCheck %s --check-prefix=REJECT
 ;
-; LLVM-131t (ADR-0036 D1/D2/D5): code model `default` (CodeModel::Small) versus
+; LLVM-131t: code model `default` (CodeModel::Small) versus
 ; `large`.
 ;
 ; The direct call/jump form reaches its target through a 24-bit PC-relative
-; word offset (R_DADAO_REL26, contract-elf.md §3.1) => +/-32 MiB.  Under
+; word offset (R_DADAO_REL26, contract-elf.md) => +/-32 MiB.  Under
 ; `large`, a call/jump target that is not an import is therefore materialized
 ; as an absolute 48-bit address (the fixed 3-slice ABS48 sequence `set.zw` +
 ; 2x `or.w`) in an RB register and reached through the indirect forms
-; `call [rb, rd0, 0]` / `jump [rb, rd0, 0]` (contract-isa.md §8.3/§8.5).
+; `call [rb, rd0, 0]` / `jump [rb, rd0, 0]` (contract-isa.md).
 ; `small` (== the default) keeps the PC-relative forms.
 ;
 ; A tail-jump materializes into a *call-clobbered* RB register (GPRBTC): the
@@ -19,7 +19,7 @@
 ; callee-saved base would be clobbered by its restore.
 ;
 ; `medium` / `kernel` / `tiny` have no DADAO meaning and must fail loudly
-; rather than be lowered as one of the two real models (ADR-0036 D2).
+; rather than be lowered as one of the two real models.
 target triple = "dadao-unknown-elf"
 
 declare i64 @callee(i64)

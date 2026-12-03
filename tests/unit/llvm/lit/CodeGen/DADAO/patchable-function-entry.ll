@@ -9,7 +9,7 @@
 ;
 ; Contract (task m14-llvm-003 接口规范 1/2):
 ;   * a slot is exactly one 4-byte word `swym 0` (= 0x47880000, the same word
-;     DADAOAsmBackend::writeNopData pads with; contract-isa.md §13.1/§13.3);
+;     DADAOAsmBackend::writeNopData pads with; contract-isa.md);
 ;   * the N-M slots sit *after* the function symbol and before the first real
 ;     instruction (frame setup included);
 ;   * the M prefix slots sit *before* the function symbol, so `&f` still names

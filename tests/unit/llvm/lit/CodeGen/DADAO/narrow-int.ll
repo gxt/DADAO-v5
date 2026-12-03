@@ -1,7 +1,7 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
 ; LLVM-127t (M9): narrow integer types are legal, so the ISA's 8/16/32-bit
-; instructions are selected directly (contract-isa.md §10/§11/§12).
+; instructions are selected directly (contract-isa.md).
 ;
 ;   add/sub/mul.{sb,sw,st}      one destination, result sign-extended
 ;   div/rem.{ub,uw,ut,sb,sw,st} signedness from the node (udiv/sdiv...)
@@ -10,12 +10,12 @@
 ;   ext.uo / ext.so             explicit zero/sign extension, one instruction
 ;
 ; The narrow result has no defined upper half; every 64-bit consumer extends it
-; explicitly (contract-abi.md §4.2).  ADD/SUB/MUL are sign-agnostic in LLVM, so
+; explicitly (contract-abi.md).  ADD/SUB/MUL are sign-agnostic in LLVM, so
 ; they use the `.s*` form (low N bits are the result, high half canonical sign
 ; extension); UDIV/UREM use `.u*` and SDIV/SREM `.s*`.
 ;
-; Since ADR-0037 D1 an unsigned narrow compare writes -1 as 64-bit all-ones
-; (contract-isa.md §10.2/§11.2/§12.2), i.e. the same {-1,0,1} value as the
+; Since an unsigned narrow compare writes -1 as 64-bit all-ones
+; (contract-isa.md), i.e. the same {-1,0,1} value as the
 ; signed forms, so no `ext.so` normalisation is needed before the sign tests
 ; (LLVM-134t removed the redundant extension).  See cmp-u-branch.ll for the
 ; consumer-side assertions (sign-family branch, never a zero test).
@@ -166,7 +166,7 @@ define i32 @cmp_slt(i32 %a, i32 %b) {
   ret i32 %r
 }
 
-; Unsigned: since ADR-0037 D1 cmp.ut already writes -1 as 64-bit all-ones, the
+; Unsigned: since cmp.ut already writes -1 as 64-bit all-ones, the
 ; value cs.n tests directly; no `ext.so` normalisation is emitted (LLVM-134t).
 ; CHECK-LABEL: cmp_ult:
 ; CHECK:         cmp.ut rd{{[0-9]+}}, rd16, rd17

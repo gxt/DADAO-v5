@@ -5,7 +5,7 @@
 @@ RUN: cmp %t %t2
 
 @@ M4 L1 向量：汇编 ↔ 反汇编往返（TESTCASES-029t）。
-@@ `spec/Toolchain-01 §10`（ADR-0013 D3）：
+@@ `spec/Toolchain-01`：
 @@  - `汇编 → 反汇编` 得到**语义等价**文本（允许规范化：空白统一、大小写、
 @@    `{}` 内单寄存器不带冒号）；
 @@  - `反汇编 → 汇编` 产生**逐字节相同**编码。
@@ -22,7 +22,7 @@ ld.ub rd8, [rb2, 1]                @@ @enc 10202001
 ret rd8, 6                         @@ @enc 76200006
 jump [rb0, 8]                      @@ @enc 70000002
 
-@@ 等价书写的规范化（§10「允许规范化，如空白的统一」）
+@@ 等价书写的规范化（「允许规范化，如空白的统一」）
 add.uo {rd8, rd9}, rd10, rd11      @@ @norm add.uo {rd8,rd9},rd10,rd11
 ld.ub rd8, [rb2, 1]                @@ @norm ld.ub  rd8,[rb2,1]
 set.zw rd8, wp0, 0xffff            @@ @norm set.zw  rd8,wp0,0xffff

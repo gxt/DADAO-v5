@@ -1,7 +1,7 @@
 /*
  * probe_kernel.lds — m14-qemu-001 K1 minimal kernel probe
  *
- * One PT_LOAD at the §6.3 kernel image region base (VA
+ * One PT_LOAD at the kernel image region base (VA
  * 0x0200_0010_0000), 64 KiB aligned.  The loader re-writes p_paddr to
  * p_vaddr - 2 TiB (the K1 ELF-VA-TO-PA relation) before handing the image to
  * QEMU, so the link script only fixes the VA and the footprint.

@@ -1,9 +1,9 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %s -o %t
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=OBJ
 
-@@ rf 寄存器组（`{start:end}`）越界编码的 MC 解码判据（ISS-468）。
+@@ rf 寄存器组（`{start:end}`）越界编码的 MC 解码判据。
 @@
-@@ contract-isa.md §15.1 / contract-fp.md §15 的 `mreg_zero` 与
+@@ contract-isa.md/ contract-fp.md 的 `mreg_zero` 与
 @@ `mreg_range_overflow`：组内元素个数 `immu6 == 0`、或 `起始 + immu6 > 64`，都是
 @@ ILLI（不环绕、不截断，源与目的起始寄存器都查）。`immu6` 是 6 位字段，因此这两种
 @@ 就是全部可表达的非法组合。
@@ -33,7 +33,7 @@
 @@ OBJ: {{[0-9a-f]+:}} 3e 80 34 d0{{.*}}ldm.o{{.*}}{rf32:rf47}, [rb3, rd19]
 	ldm.o {rf32:rf47}, [rb3, rd19]
 
-@@ --- 非法：rf55 + 10 = 65 > 64（ISS-468 触发字；tests/inst/01-load-store/
+@@ --- 非法：rf55 + 10 = 65 > 64（触发字；tests/inst/01-load-store/
 @@     ldm.o_rrri_rf.S 第 116 行的 TEST_FAULT_ENC 原始字） ---
 @@ OBJ: {{[0-9a-f]+:}} 3e dc 30 4a{{.*}}<unknown>
 	.dd.t32	0x3EDC304A

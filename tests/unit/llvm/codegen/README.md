@@ -10,12 +10,12 @@ end-to-end test built by `INTEG-012t` (`make test-codegen`).
   `sret`, no indirect calls).
 - Each program defines `define i64 @main()`.
 - The crt0 stub `_start` calls `@main` and reports the returned value (`rd8`)
-  through the semihosting `SYS_EXIT` service (`ADR-0020 D8`: `SYS_EXIT` replaces
-  the legacy MMIO halt device, `ADR-0004 D3` superseded), then halts (`swym`).  The **guest
+ through the semihosting `SYS_EXIT` service (: `SYS_EXIT` replaces
+ the legacy MMIO halt device, superseded), then halts (`swym`). The **guest
   process exit code** is the low byte of that value.
 - To keep the exit-code comparison unambiguous, every program returns a value in
-  `0x00..0x7F`, clear of the machine-fault range `0x80..0xFF` (`ADR-0004`
-  D5.7/D5.8; `ISS-147`).  Programs that need masking do it explicitly in the IR
+ `0x00..0x7F`, clear of the machine-fault range `0x80..0xFF` (
+ D5.7/D5.8; ). Programs that need masking do it explicitly in the IR
   (mask `127`).
 - Inputs are read from `alloca` slots with `volatile` load/store so that `llc`'s
   default `-O2` cannot constant-fold a program down to a bare `ret`.
@@ -24,13 +24,13 @@ end-to-end test built by `INTEG-012t` (`make test-codegen`).
 
 `expected.yaml`'s `expected_exit_code` values are derived on the host from the
 LLVM IR semantics (64-bit two's-complement integer arithmetic, big-endian memory
-per `contract-abi.md` §1.7).  They are **not** produced by `llc` or QEMU.
+per `contract-abi.md`).  They are **not** produced by `llc` or QEMU.
 `tools/testcases/validate_codegen_vectors.py` re-derives every value with an
 embedded host-side model and rejects mismatches.
 
 ## Program ↔ coverage table
 
-Coverage points follow `SPEC-096k` §M3 / `ADR-0018` (C1/C4/C5/C12/C13/C14/C17).
+Coverage points follow `SPEC-096k` §M3 / (C1/C4/C5/C12/C13/C14/C17).
 
 | Program | Category | Coverage points | Exit | Exercises |
 |---------|----------|-----------------|------|-----------|

@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""run_picolibc_clock_probe.py — picolibc ``clock()`` 一致性探针（m16-testcases-011）。
+"""run_picolibc_clock_probe.py — picolibc ``clock`` 一致性探针（m16-testcases-011）。
 
 背景
 ----
 ``tests/ee-tiny/picolibc_clock_probe.c`` 只验证 picolibc 的时间口径：同一段
-忙等里 ``clock()/CLOCKS_PER_SEC`` 与 ``gettimeofday()`` 的秒数必须一致
-（ADR-0058 D5 ①）。picolibc 的 ``clock()`` 经 ``times()`` 返回 ``SYS_ELAPSED``
-的 tick；``times()`` 自 ``m15-infra-010`` 起按
-``sys_semihost_tickfreq()/CLOCKS_PER_SEC`` 缩放（ISS-502 已闭合），所以二者
-一致。修前 ``clock()`` 曾大 1000×（当时基线 raw≈94.7 s vs wall≈0.095 s，仅作
+忙等里 ``clock/CLOCKS_PER_SEC`` 与 ``gettimeofday`` 的秒数必须一致
+（①）。picolibc 的 ``clock`` 经 ``times`` 返回 ``SYS_ELAPSED``
+的 tick；``times`` 自 ``m15-infra-010`` 起按
+``sys_semihost_tickfreq/CLOCKS_PER_SEC`` 缩放（已闭合），所以二者
+一致。修前 ``clock`` 曾大 1000×（当时基线 raw≈94.7 s vs wall≈0.095 s，仅作
 历史对照，不作断言）。
 
 本探针与 ansibench 四件**无依赖**（``m16-testcases-011`` 归位前它被塞在
 ``run_ansibench_tiny.py`` 的 ``probe`` 子用例里）：ansibench 驱动的计时数字只
-记录不断言，本驱动才是 clock() 口径的唯一判定方。
+记录不断言，本驱动才是 clock 口径的唯一判定方。
 
 链接契约（与 picolibc 自测/ansibench 四件同一条）
 -----------------------------------------------
@@ -39,7 +39,7 @@ e_entry = Tiny 固定应用入口）。
 rc=2 并点名原因。
 
 本驱动不启用 ``writer_guard``：任务书要求退出码只有 0/1/2，而读守卫的拒绝码是
-75（``ISS-373``）。探针只读安装根，单次 < 2 min。
+75（）。探针只读安装根，单次 < 2 min。
 """
 from __future__ import annotations
 
@@ -78,11 +78,11 @@ QEMU = TOOLCHAIN_BIN / "qemu-system-dadao"
 
 DEFAULT_TIMEOUT = 120
 DEFAULT_WORK_DIR = REPO_ROOT / ".work" / "build" / "picolibc-clock-probe"
-#: 一致性容差（用户 2026-11-22 要求：5%）。
+#一致性容差（用户 2026-11-22 要求：5%）。
 PROBE_TOLERANCE = 0.05
-#: 最短忙等（秒）：低于它比较没有意义（gettimeofday 分辨率有限）。
+#最短忙等（秒）：低于它比较没有意义（gettimeofday 分辨率有限）。
 PROBE_MIN_WALL = 0.05
-#: 注入用容差：负值 ⇒ 任何 |rel| >= 0 都超限，必然翻红。
+#注入用容差：负值 ⇒ 任何 |rel| >= 0 都超限，必然翻红。
 INJECT_TOLERANCE = -1.0
 
 RESULT_RE = re.compile(

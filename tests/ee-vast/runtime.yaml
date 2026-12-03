@@ -9,7 +9,7 @@
 # `tools/testcases/lib/machine_profile.py` 与链接脚本交叉核对。
 #
 # Vast：`-kernel` 装 `kernel_base`（`kernel_reserved = 0`），hmon 把
-# `cfx_umon.hypv.excp_vector` 指向 `entry`（spec/Kaiwu §4.4）。
+# `cfx_umon.hypv.excp_vector` 指向 `entry`（spec/Kaiwu）。
 # PA RAM 为 `[0, 1 GiB)`（`m20-spec-003`）：退出/转储/fault 槽与测试栈沿用
 # 「RAM 顶部一簇」的相对布局，整体由 2 GiB 时代的地址下移到 1 GiB 内。
 entry: 0x0000_0000_0010_0000

@@ -29,7 +29,7 @@ hand):
                         pass/fail;
 * ``gem5_only_fail`` -- QEMU passed (or admitted a known-fail) and gem5 SE
                         reached a *non-pass* verdict;
-* ``qemu_only_fail`` -- gem5 SE passed and QEMU did not.  ADR-0048 D5: this
+* ``qemu_only_fail`` -- gem5 SE passed and QEMU did not.: this
                         direction is **not** accepted as a gem5 win; it is
                         listed separately for a QEMU/spec investigation.
 
@@ -480,9 +480,9 @@ def build_summary(suites, gap_list, args, stamp, recheck=None, build=None,
         generated_utc=stamp,
         link_mode=mode,
         scope=(("dynamic link mode (ET_EXEC + PT_INTERP through the guest "
-                "root; ADR-0048 D4 static first, dynamic fills in the same "
+                "root; static first, dynamic fills in the same "
                 "cases)") if mode == "dynamic" else
-               ("static link mode only (ADR-0048 D4 static first); dynamic "
+               ("static link mode only (static first); dynamic "
                 "linking/TLS/threads are outside this round")),
         engines=dict(
             qemu="qemu-user (qemu-dadao, same guest ELF)",
@@ -547,7 +547,7 @@ def markdown(summary):
         f"（其中 QEMU 通过 = {t['timeout_but_qemu_pass']}；"
         f"blocked_all 含 timeout = {t['blocked_all']}）")
     out(f"- gem5_only_fail（QEMU 通过、gem5 非通过且未 blocked）：{t['gem5_only_fail']}")
-    out(f"- qemu_only_fail（gem5 通过、QEMU 未通过，ADR-0048 D5 需定位）：{t['qemu_only_fail']}")
+    out(f"- qemu_only_fail（gem5 通过、QEMU 未通过，需定位）：{t['qemu_only_fail']}")
     recheck = summary.get("timeout_recheck") or {}
     if recheck:
         extra_pass = sum(len(d["passed"]) for d in recheck.values())
@@ -592,7 +592,7 @@ def markdown(summary):
     if not any_row:
         out("（无）")
     out()
-    out("## qemu_only_fail（gem5 通过、QEMU 未通过；ADR-0048 D5 单列）")
+    out("## qemu_only_fail（gem5 通过、QEMU 未通过；单列）")
     out()
     any_row = False
     for name, data in summary["suites"].items():

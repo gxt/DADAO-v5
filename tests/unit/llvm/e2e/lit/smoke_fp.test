@@ -1,6 +1,6 @@
 # Minimal FP end-to-end smoke (M2 gate ④).
 # Assemble smoke_fp.s, extract .text, run on qemu kaiwu-tiny; the guest reports
-# 0x00 through the semihosting SYS_EXIT service on PASS (ADR-0020 D8). qemu's
+# 0x00 through the semihosting SYS_EXIT service on PASS. qemu's
 # process exit code is the lit result.
 # RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %e2e_dir/smoke_fp.s -o %t.o
 # RUN: %llvm_objcopy -O binary --only-section=.text %t.o %t.code

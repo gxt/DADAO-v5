@@ -1,4 +1,4 @@
-@@ smon.S — Kaiwu-Vast K1 smon firmware (spec/Kaiwu §6.3, ADR-0051 D6)
+@@ smon.S — Kaiwu-Vast K1 smon firmware (spec/Kaiwu)
 @@
 @@ Linked at SMON_BASE (0x0bff_0000_0000, 64 KiB) and entered by
 @@ `trap cfx_smon, 0x30001` from the K1 boot hmon, which programs
@@ -6,7 +6,7 @@
 @@ cfx_smon.hypv_switch_run_mode = supv (2).  smon therefore runs in supv
 @@ (cfxcode 2) and hands the kernel over in the same mode.
 @@
-@@ What it does (task m14-qemu-001 §2, spec §6.3.4):
+@@ What it does (task m14-qemu-001, spec):
 @@   1. check the trap cause / boot magic (else semihosting exit 0xB8);
 @@   2. DMA-read the host-written boot info (PA 0x1_0000, 0x60 bytes) into the
 @@      cfx_pmem staging page and validate it read-only; a bad field exits with
@@ -15,13 +15,13 @@
 @@      mapping VA [0x0200_0000_0000, +512 MiB) -> PA [0, 512 MiB) at L1 index
 @@      VA[41:29] = 4096 (the kernel-window base segment; every other entry
 @@      stays zero) and DMA the page to PA 0 in 8 KiB chunks (cfx_pmem SRAM is
-@@      8 KiB, spec/Kaiwu §1.1; a 64 KiB transfer would be rejected);
+@@      8 KiB, spec/Kaiwu; a 64 KiB transfer would be rejected);
 @@   4. read the PTE back through the DMA, invalidate the TLB, set PTBR = 0 and
 @@      ptw_enable = 1, then read both back;
 @@   5. load rb16 = kernel_base (VA), rb17 = boot info VA, rb3 = 0;
 @@   6. write cfx_smon's escape intent rc0-rc3 = (supv, smon,
 @@      all-ones fail-safe mask, kernel_base), then `escape cfx_smon` — the
-@@      only entry jump (ADR-0065: rc2 = mask, rc3 = ip).
+@@      only entry jump (rc2 = mask, rc3 = ip).
 @@
 @@ Why DMA: with `ptw_enable = 0` every access to the memory window
 @@ (`addr[47:42] = 0`) is CFXMEM, so PA memory (boot info, page table target)
@@ -37,7 +37,7 @@
 @@ every DMA destination lies in the page table page [PA 0, PA 0x10000), so the
 @@ host-written page survives the handover (probe: tail non-zero count == 0).
 @@
-@@ Failure codes (task §7; identical in this source and
+@@ Failure codes (task; identical in this source and
 @@ tools/qemu/k0_boot_probe.py):
 @@   0xB8 trap cause / boot magic mismatch (step5 value, unchanged)
 @@   0xC1 boot info magic or version mismatch
@@ -179,7 +179,7 @@ _start:
 	@@ --- 3. clear the 8 KiB cfx_pmem staging page (page table = zeros) ---
 	@@ The store set is rd8-rd63, so every one of them must read as zero here
 	@@ (rd6/rd7 hold the clear counter and are outside the set).  18*448 +
-	@@ 16*8 = 8192 = the 8 KiB cfx_pmem SRAM (spec/Kaiwu §1.1); a 64 KiB
+	@@ 16*8 = 8192 = the 8 KiB cfx_pmem SRAM (spec/Kaiwu); a 64 KiB
 	@@ branch and 64 KiB DMA are illegal on this profile.
 	set.rd	rd8, 0
 	set.rd	rd9, 0
@@ -247,7 +247,7 @@ smon_clear:
 	stm.o	{rd8:rd23}, [rb3, rd0]
 
 	@@ --- 4. DMA the (zeroed) staging page to PA 0 in 8 KiB chunks ---
-	@@ cfx_pmem SRAM is 8 KiB (spec/Kaiwu §1.1), so the 64 KiB page table page
+	@@ cfx_pmem SRAM is 8 KiB (spec/Kaiwu), so the 64 KiB page table page
 	@@ is staged one chunk at a time; the staging page is zero, so every chunk
 	@@ writes zeros and the page table stays all-zero except the PTE below.
 	set.rb	rb5, PMEM_BASE
@@ -269,7 +269,7 @@ smon_pt_chunk:
 	br.nz	{rd12}?, [rb0, smon_pt_chunk]
 
 	@@ --- 5. one superpage PTE at L1 index PTE_INDEX, then read it back ---
-	@@ PTE bits (spec/DADAO-12 §2.2.3): HSJU = H|S (0xC), PPN[55:29] = PA(0)>>29,
+	@@ PTE bits (spec/DADAO-12): HSJU = H|S (0xC), PPN[55:29] = PA(0)>>29,
 	@@ SPF = 0xFF, R=W=X=G=A=D=SP=P = 0xEF.  The staging page holds zeros, so
 	@@ only the 8-byte PTE is written into PA at PTE_INDEX*8.
 	set.rb rb3, PMEM_BASE
@@ -315,18 +315,18 @@ smon_pt_chunk:
 	cmp.uo	rd2, rd7, rd9
 	br.nz	{rd2}?, [rb0, smon_exit_c6]
 
-	@@ --- 6. handover registers (spec §6.3.4) ---
+	@@ --- 6. handover registers (spec) ---
 	rb2rb	rb16, rb7, 1			@@ rb16 = kernel_base (entry VA)
 	set.rb rb17, BOOT_INFO_VA		@@ rb17 = boot info VA
 	set.zw	rb3, wp0, 0			@@ rb3 (rbtp) = 0
 
-	@@ --- 7. cfx_smon escape intent (DADAO-23 §3): supv / smon / entry VA / all 1 ---
+	@@ --- 7. cfx_smon escape intent (DADAO-23): supv / smon / entry VA / all 1 ---
 	set.rd	rd9, 0x2			@@ supv
 	cfx2rc	cfx_smon, cg5, rc0, rd9		@@ escape run mode
 	set.rd	rd9, 0x2			@@ cfx_smon
 	cfx2rc	cfx_smon, cg5, rc1, rd9		@@ escape cfx code
 	rb2rd	rd20, rb7, 1
-	cfx2rc	cfx_smon, cg5, rc3, rd20	@@ escape ip = entry VA（ADR-0065: rc3）
+	cfx2rc	cfx_smon, cg5, rc3, rd20	@@ escape ip = entry VA（rc3）
 	set.rd	rd9, 0xFFFFFFFFFFFFFFFF
 	cfx2rc	cfx_smon, cg5, rc2, rd9	@@ escape intr mask = 全 1（fail-safe, rc2）
 	escape	cfx_smon			@@ the only entry jump

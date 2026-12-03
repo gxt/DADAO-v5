@@ -15,7 +15,7 @@
 @@ RUN: echo 'cfx2rd cfx_foo_bar[5], rd1' | env DADAO_CFX_ALIAS_FILE=%t.v2 %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o %t.v2.o
 @@ RUN: env DADAO_CFX_ALIAS_FILE=%t.v2 %llvm_objdump -d --triple=dadao-unknown-elf %t.v2.o | %FileCheck %s --check-prefix=V2-OBJ
 
-@@ LLVM-141t：cfx 别名表 `format=2` 的 **stride 数组**（cg6 §3.7）：
+@@ LLVM-141t：cfx 别名表 `format=2` 的 **stride 数组**（cg6）：
 @@   `array <name-base> <cfxha> <cg> <rc-base> <count> <stride>`，
 @@   元素 N 的 rc = rc-base + N*stride。cg6 每 4 个 rc 一个空间块
 @@   （i = 0..15，rc = 4i + K，K = 0..3 -> desc/start/size/attr）。
@@ -33,35 +33,35 @@
 @@   crrr: cfxha[23:18] cghb[17:12] rchc[11:6] rdhd[5:0]。
 
 @@ --- cg6 stride 数组：desc/start/size/attr，N=0/5/15 ---
-@@ cfx2rd cfx_umon_space_desc[0] : (0, 6, 4*0+0), rd1 -> 7a 00 60 01
+@@ cfx2rd cfx_umon_space_desc[0]: (0, 6, 4*0+0), rd1 -> 7a 00 60 01
 @@ OBJ: {{[0-9a-f]+:}} 7a 00 60 01{{.*}}cfx2rd cfx_umon_space_desc[0], rd1
 @@ ASM: cfx2rd cfx_umon_space_desc[0], rd1
 cfx2rd cfx_umon_space_desc[0], rd1      @@ @enc 7a006001
 
-@@ cfx2rd cfx_umon_space_desc[5] : (0, 6, 4*5+0=20), rd1 -> 7a 00 65 01
+@@ cfx2rd cfx_umon_space_desc[5]: (0, 6, 4*5+0=20), rd1 -> 7a 00 65 01
 @@ OBJ: {{[0-9a-f]+:}} 7a 00 65 01{{.*}}cfx2rd cfx_umon_space_desc[5], rd1
 @@ ASM: cfx2rd cfx_umon_space_desc[5], rd1
 cfx2rd cfx_umon_space_desc[5], rd1      @@ @enc 7a006501
 
-@@ cfx2rd cfx_umon_space_size[15] : (0, 6, 4*15+2=62), rd1 -> 7a 00 6f 81
+@@ cfx2rd cfx_umon_space_size[15]: (0, 6, 4*15+2=62), rd1 -> 7a 00 6f 81
 @@ OBJ: {{[0-9a-f]+:}} 7a 00 6f 81{{.*}}cfx2rd cfx_umon_space_size[15], rd1
 @@ ASM: cfx2rd cfx_umon_space_size[15], rd1
 cfx2rd cfx_umon_space_size[15], rd1     @@ @enc 7a006f81
 
-@@ cfx2rd cfx_umon_space_attr[15] : (0, 6, 4*15+3=63), rd1 -> 7a 00 6f c1
+@@ cfx2rd cfx_umon_space_attr[15]: (0, 6, 4*15+3=63), rd1 -> 7a 00 6f c1
 @@ OBJ: {{[0-9a-f]+:}} 7a 00 6f c1{{.*}}cfx2rd cfx_umon_space_attr[15], rd1
 @@ ASM: cfx2rd cfx_umon_space_attr[15], rd1
 cfx2rd cfx_umon_space_attr[15], rd1     @@ @enc 7a006fc1
 
 @@ --- 无名字组合回退：cg7 rc63（scratch 最高槽，表未给逐槽别名）---
-@@ cfx2rd cfx_umon, cg7, rc63 : (0, 7, 63), rd1 -> 7a 00 7f c1
+@@ cfx2rd cfx_umon, cg7, rc63: (0, 7, 63), rd1 -> 7a 00 7f c1
 @@ 反汇编对**无别名**的 (cg,rc) 回退裸 `cfx<HA>`（此处 cfx0），不打印标量名
 @@ OBJ: {{[0-9a-f]+:}} 7a 00 7f c1{{.*}}cfx2rd cfx0, cg7, rc63, rd1
 @@ ASM: cfx2rd cfx0, cg7, rc63, rd1
 cfx2rd cfx_umon, cg7, rc63, rd1         @@ @enc 7a007fc1
 
 @@ --- 连续数组（`reg`，stride 1）不回归 ---
-@@ cfx_pmem_start[3] : cfxha=32, cg=12, rc=3 -> 7a 80 c0 c1
+@@ cfx_pmem_start[3]: cfxha=32, cg=12, rc=3 -> 7a 80 c0 c1
 @@ OBJ: {{[0-9a-f]+:}} 7a 80 c0 c1{{.*}}cfx2rd cfx_pmem_start[3], rd1
 @@ ASM: cfx2rd cfx_pmem_start[3], rd1
 cfx2rd cfx_pmem_start[3], rd1           @@ @enc 7a80c0c1

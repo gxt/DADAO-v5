@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-121t (ADR-0034 D3-D6; ISS-294): cmpxchg / atomicrmw -> lr/sc retry loop.
+; LLVM-121t (-): cmpxchg / atomicrmw -> lr/sc retry loop.
 ;
 ; The ISA has no AMO and no `__atomic_*` runtime, so every read-modify-write is
 ; a `lr`/`sc` loop built by DADAOTargetLowering::EmitInstrWithCustomInserter:
@@ -15,7 +15,7 @@
 ;
 ; The width follows the *memory* width of the cmpxchg (b/w/t/o = 1/2/4/8 B).
 ; That is the whole sub-word story on this ISA: lr.b/lr.w access exactly one
-; byte/wyde, and ADR-0034 D6 (as revised 2026-10-21) only requires alignment
+; byte/wyde, and(as revised 2026-10-21) only requires alignment
 ; to that width, so a byte CAS can never touch the neighbouring bytes of the
 ; containing word -- asserted below with CHECK-NOT for the wider forms.
 ;

@@ -1,5 +1,5 @@
 @@ Every PC-relative branch class against an *undefined weak* symbol
-@@ (LLVM-085t / ISS-194).  The linker must resolve the reference to the place
+@@ (LLVM-085t).  The linker must resolve the reference to the place
 @@ itself instead of reporting `R_DADAO_REL26/20/14 out of range`: a self-loop,
 @@ i.e. displacement 0.  REL26 sites that are `call` are additionally rewritten
 @@ to the non-calling `jump` opcode so no RegRAS entry is pushed for a callee

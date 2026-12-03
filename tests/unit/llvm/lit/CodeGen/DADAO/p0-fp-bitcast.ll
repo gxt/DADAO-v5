@@ -3,7 +3,7 @@
 ;
 ; LLVM-079t (P0 ISel gap 3): `bitcast double <-> i64` (C `union`/type punning,
 ; and the middle step of the generic fabs/copysign expansion).  The expected
-; instructions come from contract-fp.md §12 "rf_move":
+; instructions come from contract-fp.md"rf_move":
 ;
 ;   * `rd2rf` copies 64 bits RD -> RF unchanged (f64 from i64);
 ;   * `rf2rd` copies 64 bits RF -> RD unchanged (i64 from f64).

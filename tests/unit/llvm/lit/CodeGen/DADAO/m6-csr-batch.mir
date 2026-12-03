@@ -2,9 +2,9 @@
 # RUN: %llc -march=dadao -run-pass=prolog-epilog -verify-machineinstrs %s -o - \
 # RUN:   | %FileCheck %s
 #
-# LLVM-064t / ADR-0018 C7 D4 form 4: a contiguous same-bank run of callee-saved
+# C7 form 4: a contiguous same-bank run of callee-saved
 # registers is saved with ONE `stm.o` / restored with ONE `ldm.o`.  The ISA range
-# rule (contract-isa.md §15.1, mreg_range_overflow) is `start + immu6 <= 64`, so
+# rule (mreg_range_overflow) is `start + immu6 <= 64`, so
 # a range may end at rb63 but must never start above it.  Here rb32..rb35 are all
 # modified, so PEI saves them; the run is batched and rb63 is not involved.
 #

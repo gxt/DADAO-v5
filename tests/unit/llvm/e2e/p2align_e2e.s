@@ -1,4 +1,4 @@
-@@ p2align_e2e.s -- LLVM-075t (ISS-182) end-to-end vector.
+@@ p2align_e2e.s -- LLVM-075t  end-to-end vector.
 @@
 @@ A `.text`-internal `.p2align` is assembled and linked with the freestanding
 @@ crt0 (`tests/shared/crt0/minimal_crt0.s`) by ld.lld, then run on qemu-system-dadao.

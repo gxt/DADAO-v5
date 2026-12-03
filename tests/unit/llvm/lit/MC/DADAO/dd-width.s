@@ -3,8 +3,8 @@
 @@ RUN: %llvm_objdump -s --section=.text %t.o | %FileCheck %s --check-prefix=BE
 
 @@ DADAO data directives .dd.b08/.dd.w16/.dd.t32/.dd.o64 (DADAO-11 §汇编兼容性
-@@ §指导符; contract-asm.md §7).  Widths are 1/2/4/8 bytes and values are emitted
-@@ big-endian (contract-elf.md §1.1).  DADAO's octa is 8 bytes, NOT GAS's 16.
+@@ §指导符; contract-asm.md).  Widths are 1/2/4/8 bytes and values are emitted
+@@ big-endian (contract-elf.md).  DADAO's octa is 8 bytes, NOT GAS's 16.
 @@
 @@ Expected .text content, 15 bytes big-endian:
 @@   .dd.b08 0x12               -> 12

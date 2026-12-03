@@ -48,23 +48,22 @@ Pipeline per case::
            <builtins archive> -dynamic-linker /lib/ld-musl-dadao.so.1
     qemu-dadao -L <guest-root> <case>.elf
 
-``-fPIC`` is a **dynamic-round compile flag only** (TESTCASES-049t / ISS-259
+``-fPIC`` is a **dynamic-round compile flag only** (TESTCASES-049t /
 candidate (2)): a user TU that takes the *address* of a libc.so data object
 (``environ``, ``signgam``, ``stdin``/``stdout``) otherwise needs an
-``R_DADAO_COPY`` copy relocation, which lld refuses by design (ADR-0026 D7(2) /
-contract-dynlink §10(2)).  The image stays a non-PIE ``ET_EXEC`` (no ``-pie``);
+``R_DADAO_COPY`` copy relocation, which lld refuses by design (contract-dynlink).  The image stays a non-PIE ``ET_EXEC`` (no ``-pie``);
 the flag only changes how the data address is formed.  The static round is
 **not** touched, so its command line stays byte-identical; each case's compile
 command line is recorded in the JSON/report so the split is auditable per case
 (``compile_cmd``).
 
-Base address (ISS-247): the link line carries **no** ``-T``/linker script, so
+Base address: the link line carries **no** ``-T``/linker script, so
 lld's default base is used; ``tests/ee-tiny/tests_freestanding_tiny.lds`` (``RAM ORIGIN =
 the old high RAM base``) cannot be loaded by ``qemu-user`` on this 47-bit host VA.
 Every image's minimum ``PT_LOAD`` is read back from the file and an image at
 the scripted base is rejected.
 
-Static link modality: ``<musl>/lib/libc.a`` is named explicitly.  ``-L
+Static link modality: <musl>/lib/libc.a`` is named explicitly. ``-L
 <musl>/lib -lc`` would pick ``libc.so`` from the same directory (no
 ``PT_INTERP``, ``PT_DYNAMIC`` present) and ``qemu-user`` then segfaults --
 same finding as TESTCASES-046t / QEMU-062t.
@@ -84,7 +83,7 @@ Independent oracle (AGENTS.md "Independent oracle")
 --------------------------------------------------
 The expectation is **never** derived from LLVM, QEMU or anything in this repo:
 
-* a libc-test case reports through its own harness: ``t_error()`` (src/common/
+* a libc-test case reports through its own harness: ``t_error`` (src/common/
   print.c) sets ``t_status`` and ``main`` returns it, so *guest exit status 0*
   means the case's own checks passed.  The expected value is the constant ``0``
   fixed by the corpus source;
@@ -104,14 +103,14 @@ Classification (counted live, never hard-coded)
                   ``fail`` too (the program died); the signal number is kept.
 * ``known-fail``  the failure is explained by a row of the **per-case basis
                   table** (``KNOWN_FAIL_BASES``), with that row's evidence
-                  recomputed live: ``ISS-246`` (``__thread``: clang
-                  ``thread-local storage is not supported for the current
-                  target`` / backend ``GlobalTLSAddress``); ``ISS-251``
+                  recomputed live:  (``__thread``: clang
+ ``thread-local storage is not supported for the current
+ target`` / backend ``GlobalTLSAddress``);
                   (musl's ``%s`` is parse-only -- ``src/time/strptime.c`` --
                   while the corpus asserts glibc's fill-``tm`` behaviour at
                   ``src/functional/strptime.c:112``).  A failure without a
                   registered basis stays a ``fail``; nothing else may be
-                  relabelled (ISS-226).  The audit prints each row's basis and
+                  relabelled.  The audit prints each row's basis and
                   rejects an unattributed ``known-fail`` and any unclassified
                   ``fail``.
 * ``excluded``    declared up front, structural, with a per-entry reason and a
@@ -127,10 +126,10 @@ Classification (counted live, never hard-coded)
                   image, host-signal kill of qemu, timeout, or a declared
                   **library capability gap** (``GAP_SIGNATURES``).  The
                   pre-INFRA-095t blanket rule "thread-dependent case => no
-                  ``__clone`` => blocked" is gone (ISS-299): thread cases are
+                  ``__clone`` => blocked" is gone: thread cases are
                   judged on their actual result, and the ``__clone`` signature
                   survives only as a precise regression check.
-                  ``blocked > 0 => rc = 1`` (ISS-248 gate rule: incomplete
+                  ``blocked > 0 => rc = 1`` (gate rule: incomplete
                   coverage must not look green).
 
 Exit status: 0 = no ``fail`` and no ``blocked``; 1 = otherwise; 2 = setup error
@@ -179,7 +178,7 @@ DEFAULT_TIMEOUT = 60
 DEFAULT_GEM5_TIMEOUT = 120
 DYNAMIC_LINKER = "/lib/ld-musl-dadao.so.1"
 
-# qemu-user guest address-space reservation (TESTCASES-068t / ISS-255, ISS-257).
+# qemu-user guest address-space reservation (TESTCASES-068t).
 # Without ``-R`` qemu-user places guest memory into the *host* address space,
 # so a case that fills its own VA -- ``setenv-oom`` / ``pthread_create-oom``
 # call setrlimit(RLIMIT_AS) and then allocate until ENOMEM -- exhausts the host,
@@ -229,12 +228,12 @@ PER_CASE_CFLAGS = {
     "musl/pleval.c": ("-w", "-Wno-error=parentheses"),
 }
 
-# Dynamic round only (TESTCASES-049t / ISS-259 candidate (2)): the user TU is
+# Dynamic round only (TESTCASES-049t, candidate (2)): the user TU is
 # compiled position-independent.  Without it a data reference such as
 # ``environ`` (functional/env), ``signgam`` (math/lgamma*) or ``stdin``/
 # ``stdout`` (regression/fflush-exit, fgetwc-buffering, rewind-clear-error,
 # setvbuf-unget) needs an R_DADAO_COPY copy relocation, which lld refuses by
-# design (ADR-0026 D7(2) / contract-dynlink §10(2)) -- the case then never
+# design (contract-dynlink) -- the case then never
 # reaches its own verdict.  With -fPIC the data address is formed through the
 # GOT and the same executable links as a plain non-PIE ET_EXEC (no -pie).
 # The static round keeps its exact previous command line (this tuple is only
@@ -248,30 +247,30 @@ EXPECTED_GUEST_EXIT = 0
 # ---------------------------------------------------------------------------
 # known-fail admission: a per-case evidence table (INFRA-087t).
 #
-# The rule stays "no unattributed known-fail" (ISS-226); it is no longer
+# The rule stays "no unattributed known-fail" ; it is no longer
 # hard-bound to a single issue.  Each admitted cause names the evidence that
 # must hold for the specific case, and the audit recomputes it per row:
 #
-#   ISS-246  compile-time ``__thread`` gap: a live TLS source scan must hit the
+#compile-time ``__thread`` gap: a live TLS source scan must hit the
 #            case *and* clang's first diagnostic must be the TLS one.
-#   ISS-251  musl semantics: ``%s`` is parse-only (musl 1.2.6
+#musl semantics: ``%s`` is parse-only (musl 1.2.6
 #            ``src/time/strptime.c``; the DADAO patch series does not touch
 #            that file) while libc-test asserts glibc's fill-``tm`` behaviour
 #            (``src/functional/strptime.c:112``, under the corpus' own
 #            ``/* Glibc */`` heading).  Evidence: the musl parse-only comment,
 #            the corpus call site, and the case's own ``%s`` diagnostic.
-#   ISS-255  corpus alignment: ``regression/flockfile-list`` interposes malloc
+#corpus alignment: ``regression/flockfile-list`` interposes malloc
 #            as a byte-granular bump allocator, so an 8-byte store can be
 #            4 mod 8 and qemu-user dies on host SIGBUS -- the only admitted
 #            *blocked* row (the case never reaches its verdict).
 # ---------------------------------------------------------------------------
-ISS246_ID = "ISS-246"
+ISS246_ID = "compile-time TLS gap"
 ISS246_PATTERNS = (
     "thread-local storage is not supported",
     "GlobalTLSAddress",
 )
 
-ISS251_ID = "ISS-251"
+ISS251_ID = "musl %s parse-only"
 ISS251_MUSL_COMMENT = (
     "Parse only. Effect on tm is unspecified",
     "and presently no effect is implemented",
@@ -280,7 +279,7 @@ ISS251_CALL_SITE = re.compile(
     r'checkStrptime\("683078400",\s*"%s",\s*&tm2\)')
 ISS251_DIAGNOSTIC = '"%s": for "683078400"'
 
-# ISS-255: ``regression/flockfile-list`` dies on a *host* SIGBUS before it can
+#``regression/flockfile-list`` dies on a *host* SIGBUS before it can
 # report a verdict.  The corpus interposes malloc with a byte-granular bump
 # allocator over ``static unsigned char buf[1<<20]`` (it must check that freed
 # blocks are not clobbered, so it cannot reuse memory), and DADAO requires an
@@ -289,7 +288,7 @@ ISS251_DIAGNOSTIC = '"%s": for "683078400"'
 # the host.  This is a corpus property (the source is patchless), not a port
 # defect: the case is admitted as known-fail under the precise conditions
 # below, never by a blanket "host signal" rule.
-ISS255_ID = "ISS-255"
+ISS255_ID = "host SIGBUS alignment"
 ISS255_CASE = "regression/flockfile-list"
 ISS255_SIGNAL = "qemu killed by host signal 7"     # SIGBUS (alignment check)
 ISS255_SOURCE_MARKERS = (
@@ -321,13 +320,13 @@ TLS_RE = re.compile(r"__thread|_Thread_local|\bthread_local\b")
 # Declared library capability gaps: a run-time failure whose first reported
 # error line matches one of these is a *gap in the platform*, reported as
 # `blocked` with the pointer below -- never as `pass`, never as `known-fail`.
-# These are precise signatures on purpose (ISS-299): there is no blanket
+# These are precise signatures on purpose: there is no blanket
 # "this case uses threads" demotion any more -- that belonged to the
 # pre-INFRA-095t single-thread port and hid the real root cause of every
 # failing thread case once `__clone` existed.
 GAP_SIGNATURES = (
     # Regression check for the pre-INFRA-095t state: should the arch __clone
-    # ever disappear (generic src/thread/clone.c traps), pthread_create()
+    # ever disappear (generic src/thread/clone.c traps), pthread_create
     # translates the failure to EAGAIN and the case cannot reach a verdict.
     (re.compile(r"pthread_create\(.*failed: Resource temporarily unavailable"),
      "pthread_create -> EAGAIN: musl port has no __clone "
@@ -355,19 +354,18 @@ CASE_NOTES = {
         "set_robust_list/futex/getrandom/ioctl; msgctl/msgsnd/msgrcv get "
         "mask 0, so their pointer arguments are placed in the RD bank.",
     "functional/ipc_sem":
-        "root cause (ISS-256 ①, fixed by LLVM-101t; NOT the argmask table, "
-        "which ISS-249 closed): the 8-byte `union semun` is a *variadic* "
-        "argument.  DADAO passes <=64B aggregates by value (contract-abi §6.4, "
-        "and §5 keeps that split for varargs), but clang's DADAO ABI inherited "
+        "root cause (NOT the argmask table): the 8-byte `union semun` is a *variadic* "
+        "which closed): the 8-byte `union semun` is a *variadic* "
+        "and keeps that split for varargs), but clang's DADAO ABI inherited "
         "DefaultABIInfo::EmitVAArg, whose non-virtual classifyArgumentType "
         "calls every aggregate indirect -- so the callee dereferenced the "
         "save-area slot instead of reading it (arg.buf read as garbage => "
         "EFAULT).",
     "functional/ipc_shm":
-        "root cause (ISS-256 ②, fixed by LLVM-101t; NOT the argmask table): "
+        "root cause (NOT the argmask table): "
         "shmat() is `return (void *)syscall(...)`, so the tail-jump to "
         "__syscall_ret forwarded that call's i64 result in rd8 while the "
-        "caller of shmat() reads a *pointer* from rb8 (contract-abi §4.4) -- "
+        "caller of shmat() reads a *pointer* from rb8 (contract-abi) -- "
         "`p` was a stale stack/image address => shmdt EINVAL.  A tail call is "
         "now demoted to call+ret when the callee's return locations differ "
         "from the function's own.",
@@ -377,7 +375,7 @@ CASE_NOTES = {
         "EFAULT (a native reproducer shows bind+getsockname work, sendto "
         "fails under qemu with the same arguments).",
     "functional/strptime":
-        "known-fail basis ISS-251 (musl semantics, not a port defect): musl "
+        "known-fail basis (musl semantics, not a port defect): musl "
         "src/time/strptime.c:133-139 treats `%s` as parse-only -- \"Parse "
         "only. Effect on tm is unspecified and presently no effect is "
         "implemented.\" (upstream 1.2.6 verbatim; the DADAO patch series does "
@@ -399,14 +397,14 @@ CASE_NOTES = {
         "an array-initializer type mismatch (the same signed/unsigned "
         "disagreement also makes wcscmp/wcsncmp prototypes clash).",
     "regression/flockfile-list":
-        "known-fail basis ISS-255 (corpus, not a port defect): the case "
+        "known-fail basis (corpus, not a port defect): the case "
         "interposes malloc with a byte-granular bump allocator over `static "
         "unsigned char buf[1<<20]` (src/regression/flockfile-list.c:15,31,34), "
         "so an 8-byte block can land 4 mod 8; DADAO requires natural alignment "
         "for an 8-byte access (contracts/legality_rules.yaml MALIGN), and "
         "qemu-user's alignment check dies on host SIGBUS before the verdict.",
     "regression/setenv-oom":
-        "root cause (ISS-255/ISS-257, fixed by TESTCASES-068t): the case sets "
+        "root cause: the case sets "
         "RLIMIT_AS and then fills its address space; without `-R` that reached "
         "the host allocator (qemu's g_malloc failed -> QEMU internal SIGTRAP). "
         "The driver's default `-R 4G` caps guest VA at 4 GiB, so the case "
@@ -504,7 +502,7 @@ DYNAMIC_CASE_LDFLAGS = {
     "regression/tls_get_new-dtv": ("-rpath=$ORIGIN",),
 }
 
-# dlopen() paths that are spelled relative to the *source* tree by the case
+# dlopen paths that are spelled relative to the *source* tree by the case
 # itself (`dlopen("src/functional/tls_align_dso.so", ...)`).  The case is run
 # with its output directory as CWD, so the helper is placed under that same
 # subdirectory.
@@ -522,7 +520,7 @@ API_TU_GAPS = {
          "mismatch, not a target gap"),
 }
 
-# Machine-fault exits (spec/Kaiwu §7.1): monitor 0xC0-0xFF (run mode +
+# Machine-fault exits (spec/Kaiwu): monitor 0xC0-0xFF (run mode +
 # cause index) and other cfx 0x80-0xBF (cfxHA).
 _MONITOR_FAULT_NAMES = {
     0: "CFXTRAP", 1: "CFXMEM", 2: "CFXREG", 3: "CFXESC", 7: "CFXPERM",
@@ -535,7 +533,7 @@ FAULT_NAMES = {0xC0 | (mode << 4) | idx: name
 FAULT_NAMES.update({code: "CFX%d" % (code & 0x3F)
                     for code in range(0x80, 0xC0)})
 
-# The scripted base of tests/ee-tiny/tests_freestanding_tiny.lds (ISS-247).
+# The scripted base of tests/ee-tiny/tests_freestanding_tiny.lds.
 SCRIPTED_BASE = 0xFC0000000000
 
 PT_LOAD = 1
@@ -670,7 +668,7 @@ def find_line(path: str, needle: str):
 
 
 def iss251_evidence(case, musl_root: str):
-    """Recompute the ISS-251 basis for one case; return (ok, evidence).
+    """Recompute the basis for one case; return (ok, evidence).
 
     Three independent facts, none of them taken from the case's class:
     1. musl's ``%s`` branch carries the parse-only comment (the semantic
@@ -715,7 +713,7 @@ def iss251_evidence(case, musl_root: str):
 
 
 def iss255_evidence(case, musl_root: str):
-    """Recompute the ISS-255 basis for ``regression/flockfile-list``.
+    """Recompute the basis for ``regression/flockfile-list``.
 
     Three independent facts, none of them taken from the case's class:
     1. the case is exactly ``regression/flockfile-list``;
@@ -766,7 +764,7 @@ def attribute_known_fail_bases(case, musl_root: str):
     failure that no basis explains stays ``fail`` (the audit rejects any
     known-fail row whose basis does not hold, and any leftover ``fail`` row).
 
-    ISS-255 is the one basis that also admits a **blocked** row: qemu dies on
+is the one basis that also admits a **blocked** row: qemu dies on
     host SIGBUS before ``regression/flockfile-list`` can report a verdict, and
     the traceability requirement is met by the basis itself (exact case + host
     signal + corpus allocator).  Every other blocked row stays blocked -- the
@@ -816,7 +814,7 @@ class Case:
         self.outdir = ""
         self.stdout = ""
         self.notes = []
-        self.known_fail_basis = ""           # ISS-246 / ISS-251, else ""
+        self.known_fail_basis = ""           #/, else ""
         self.known_fail_evidence = ""        # live evidence for that basis
         # GEM5-021t: engine that produced this observation and, for gem5 SE,
         # the capability gap that stopped a BLOCKED case (None when the guest
@@ -990,7 +988,7 @@ def gen_api_options_h(cfg, work_dir):
 def build_common_lib(cfg, work_dir):
     """Archive the suite's harness TUs (src/common/*.c minus runtest.c).
 
-    runtest.c is the standalone fork/waitpid harness that embeds main() -- the
+    runtest.c is the standalone fork/waitpid harness that embeds main -- the
     cases are run directly under qemu instead, exactly as the task states.
     """
     src_common = os.path.join(cfg["src"], "src", "common")
@@ -1155,7 +1153,7 @@ def build_and_run(case, cfg, work_dir, api_inc=None):
         return case
     case.elf = elf
 
-    # Link-shape checks (ISS-247 base, static/dynamic modality) straight from
+    # Link-shape checks (base, static/dynamic modality) straight from
     # the file.
     try:
         case.min_pt_load = min_pt_load(elf)
@@ -1167,7 +1165,7 @@ def build_and_run(case, cfg, work_dir, api_inc=None):
     if case.min_pt_load == SCRIPTED_BASE:
         case.klass = "blocked"
         case.reason = (f"ELF min PT_LOAD is the scripted tests_freestanding_tiny.lds base "
-                       f"0x{SCRIPTED_BASE:x} (ISS-247)")
+                       f"0x{SCRIPTED_BASE:x}")
         return case
     if cfg["mode"] == "static" and case.interp:
         case.klass = "blocked"
@@ -1180,7 +1178,7 @@ def build_and_run(case, cfg, work_dir, api_inc=None):
         return case
 
     # Cases with DSO helpers run from their output directory (the helpers --
-    # and, for the source-relative dlopen() paths, the mirrored
+    # and, for the source-relative dlopen paths, the mirrored
     # `src/functional/` tree -- live there).  Every other case keeps its
     # previous working directory, so this cannot change another case's verdict.
     # The SE path uses the same cwd; its loader redirect rewrites only the
@@ -1218,8 +1216,8 @@ def build_and_run(case, cfg, work_dir, api_inc=None):
     if rc < 0:
         case.klass = "blocked"
         case.reason = f"qemu killed by host signal {-rc}"
-        # Persist the observation: a registered basis (ISS-255) must be able to
-        # re-check it, exactly as ISS-251 re-checks the case's own diagnostic.
+        # Persist the observation: a registered basis  must be able to
+        # re-check it, exactly as re-checks the case's own diagnostic.
         case.first_error = f"qemu killed by host signal {-rc}"
         return case
     return attribute_guest_exit(case, rc, stdout, stderr)
@@ -1245,7 +1243,7 @@ def attribute_guest_exit(case, rc, stdout, stderr):
     case.klass = "fail"
     if rc in FAULT_NAMES:
         case.reason = (f"guest exit 0x{rc:02X} (machine fault "
-                       f"{FAULT_NAMES[rc]}, ADR-0004 D5.8); first error: "
+                       f"{FAULT_NAMES[rc]}); first error: "
                        f"{case.first_error[:200]}")
     elif rc > 128:
         case.reason = (f"guest died from signal {rc - 128}; first error: "
@@ -1295,13 +1293,13 @@ def attribute_port_gaps(case, mode):
     ``GAP_SIGNATURES`` rule that ``classify_case`` already applied.  A `pass`
     and an attributed `known-fail` are never touched, and a `fail` is never
     demoted -- the pre-INFRA-095t ``uses_thread -> blocked`` fallback was
-    removed by TESTCASES-052t-rerun (ISS-299): threads exist since the musl
+    removed by TESTCASES-052t-rerun: threads exist since the musl
     ``__clone`` landed, so a failing thread case is a real failure, not a case
     that "cannot reach its verdict".  Demoting it would hide the root cause
     behind a stale "no __clone" sentence.
 
     A ``pass`` carries no note at all: these tables document why a case did
-    *not* pass.  Appending unconditionally was how ISS-270's stale
+    *not* pass.  Appending unconditionally was how's stale
     ``functional/setjmp`` sentence ("sigsetjmp is not implemented") kept
     printing after INFRA-089t made that case pass.
     """
@@ -1332,7 +1330,7 @@ def main() -> int:
                          "disables it).  The guest VA space is capped at this "
                          "size, so a guest that fills its own address space "
                          "(setenv-oom / pthread_create-oom) cannot exhaust the "
-                         "host and abort qemu itself (ISS-255 / ISS-257)")
+                         "host and abort qemu itself")
     ap.add_argument("--filter", default=None,
                     help="only cases whose id matches this regex (pilots)")
     ap.add_argument("--engine", choices=gem5_se_engine.ENGINES, default="qemu",
@@ -1389,7 +1387,7 @@ def main() -> int:
             f"ERROR: --reserved-va must be a positive size (e.g. 4G) or "
             f"'{RESERVED_VA_NONE}', got {args.reserved_va!r}\n")
         return 2
-    # docs/Process-08 §1.2: a subset run (--filter) must never land in
+    # docs/Process-08: a subset run (--filter) must never land in
     # authoritative/.  Reject before any directory is created.
     subset = f"--filter {args.filter!r}" if args.filter else None
     guard = _run_artifacts.subset_authoritative_error(subset, args.work_dir)
@@ -1467,7 +1465,7 @@ def main() -> int:
         require_file(builtins, "compiler-rt builtins archive")
         cfg["builtins"] = builtins
 
-        # ISS-373: refuse on an active writer, then hash what we read at both ends.
+        #refuse on an active writer, then hash what we read at both ends.
         guard = writer_guard.start_guard(
             args, [cfg["clang"], cfg["ldlld"],
                    cfg["qemu"] if cfg["engine"] == "qemu" else cfg["gem5"],
@@ -1526,15 +1524,15 @@ def main() -> int:
          f"(upstream api/main.exe shape; options.h defines={options_defines})")
     emit(f"  oracle: expected guest exit {EXPECTED_GUEST_EXIT} "
          f"(each case returns its own t_status)")
-    emit(f"  link base: lld default (no -T / no linker script; ISS-247)")
+    emit(f"  link base: lld default (no -T / no linker script)")
     if cfg["reserved_va"]:
         emit(f"  qemu guest VA: -R {cfg['reserved_va']} (guest address space "
              f"capped at {cfg['reserved_va']}; a guest that fills its VA "
-             f"cannot exhaust the host, ISS-255/257)")
+             f"cannot exhaust the host)")
     else:
         emit("  qemu guest VA: none (no -R; guest VA maps onto the host, so a "
              "guest that fills its VA can exhaust it and abort qemu -- "
-             "ISS-255/257)")
+             "capped guest VA)")
     if mode == "static":
         emit(f"  static link: --start-group {cfg['libc']} {cfg['builtins']} "
              f"--end-group (compiler-rt builtins from "
@@ -1622,11 +1620,11 @@ def main() -> int:
               for k in ("pass", "fail", "known-fail", "blocked")}
     total = len(results)
     # A `known-fail` row is admissible only if its registered basis holds *live*
-    # for this very case: ISS-246 = TLS scan hit + the TLS diagnostic; ISS-251 =
+    # for this very case:= TLS scan hit + the TLS diagnostic;=
     # musl's parse-only `%s` comment + the corpus call site + the case's own `%s`
-    # diagnostic; ISS-255 = the exact case + host SIGBUS + the corpus'
+    # diagnostic;= the exact case + host SIGBUS + the corpus'
     # byte-granular interpose malloc.  Nothing else may be relabelled into the
-    # table (ISS-226).
+    # table.
     bad_known = []
     for r in results:
         if r.klass != "known-fail":
@@ -1642,7 +1640,7 @@ def main() -> int:
             basis_ok = False
         if not basis_ok:
             bad_known.append(f"{r.cid} (basis={r.known_fail_basis or 'none'})")
-    # Reverse direction: a live ISS-251 failure may not silently stay a `fail`
+    # Reverse direction: a live failure may not silently stay a `fail`
     # (removing an admission would otherwise hide the basis), and no
     # unclassified `fail` may remain.
     missed_basis = [r.cid for r in results
@@ -1670,10 +1668,10 @@ def main() -> int:
     if bad_known:
         emit(f"[FAIL] known-fail without live basis evidence: {bad_known}")
     if missed_basis:
-        emit(f"[FAIL] live ISS-251 failure(s) not admitted as known-fail: "
+        emit(f"[FAIL] live musl parse-only failure(s) not admitted as known-fail: "
              f"{missed_basis}")
     if missed_iss255:
-        emit(f"[FAIL] live ISS-255 host-SIGBUS case(s) not admitted as "
+        emit(f"[FAIL] live host-SIGBUS case(s) not admitted as "
              f"known-fail: {missed_iss255}")
     if unexplained_fail:
         if cfg["engine"] == "gem5-se":

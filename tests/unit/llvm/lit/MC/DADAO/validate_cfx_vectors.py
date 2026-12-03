@@ -7,7 +7,7 @@
 
   - 编码来源：``contracts/opcodes.yaml``（``value``/``fields`` 位域）；
   - 别名来源：``.tao/contracts/contract-cfx-aliases.md``（标量 / 通用模板 /
-    专有寄存器，含单下标数组，ADR-0017 D3/D4/D10）。
+    专有寄存器，含单下标数组）。
 
 因此改一条期望字节、或改一条 ``.s`` 书写，本脚本都会**非零退出**。它测的是
 **向量期望值**（契约投影），与实现无关——实现（llvm-mc）侧的编码由 lit +
@@ -70,9 +70,9 @@ def _cells(line: str):
 def load_aliases():
     """Parse contract-cfx-aliases.md -> (scalar, generic, specific).
 
-    scalar   : {cfx_<name>: code}
-    generic  : [(tail, cg, rcLo, rcCount, stride)]
-    specific : [(alias, cfxha, cg, rcLo, rcCount, stride)]
+    scalar: {cfx_<name>: code}
+    generic: [(tail, cg, rcLo, rcCount, stride)]
+    specific: [(alias, cfxha, cg, rcLo, rcCount, stride)]
     # cfx_<cfxname>_<tail>; ``rc = rcLo + N*stride`` (stride 1 = 连续数组)
     """
     scalar, generic, specific = {}, [], []
@@ -250,7 +250,7 @@ def derive(code: str, opcodes, scalar, generic, specific) -> str:
         assigns = {"cfxha": resolve_scalar(ops[0], scalar),
                    "immu18": eval_expr(ops[1])}
     elif mnem == "escape":
-        # m18-spec-007 / SimRISC-11 §3: `escape cfxHA` has exactly one operand;
+        # m18-spec-007 / SimRISC-11: `escape cfxHA` has exactly one operand;
         # the encoded imms18 field is SBZ and must be 0.
         if len(ops) != 1:
             raise ValueError("escape arity (expected 'escape cfxHA'): %r" % code)
