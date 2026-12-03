@@ -28,6 +28,8 @@
 | m20-chipyard-018 | 28–35 h | chipyard 剩余 RTL/工具批（24 条 issue） |
 | m20-testcases-055 | 12–15 h | testcases 剩余工具批（13 条 issue） |
 | m20-linux-016 | 12–15 h | linux 剩余内核与长尾批（6 条 issue，含 ISS-m20-551） |
+| m20-infra-033 | 8–10 h | 跑批与构建基础设施批（11 条 issue） |
+| m20-integ-013 | 12–14 h | 引擎与测试一致性批（5 条 issue，含 ISS-545 时基） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 

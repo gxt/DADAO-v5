@@ -15,6 +15,12 @@
 
 ## 覆盖 issue（逐条）
 
+## 归属裁定（主会话 2026-12-04，跨书去重后生效）
+
+本批**只做**：`ISS-m20-155/156/058/087/461` + `ISS-407` + `ISS-left-003`。
+**不承接**：`ISS-372/431/465/050/left-016/left-024` → `m20-infra-033`。
+若正文对应小节仍在，按本节裁定跳过并在完成区记一行「归属他书」。
+
 ### ISS-m20-155 · 单平台模式未套用 `expected-divergences.yaml` slots 白名单
 - **范围**：`tests/arch/run_arch.py`（单平台模式按登记差异判）。
 - **现码**：单平台模式未套用 `expected-divergences.yaml` 的 `slots` 白名单：chipyard `arch-hart-001` 槽 1/7 期望 3、实测 63 正是 DIV-17 登记的 chipyard 值，单平台仍判 FAIL（误报）；多平台模式才套用。
