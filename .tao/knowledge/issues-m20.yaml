@@ -926,9 +926,9 @@
   - testcases
   - arch
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-027
   title: '【P2】`arch-hart-001` 在 chipyard 与 qemu 上仍红（`m20-testcases-029` 实测）：读 `cfx_hart
     cg7` 后 `cause=0x80` 跳到 0 向量。属 0.8.1 寄存器/异步面的遗留，非本件引入（待与 master 对照确认）。处置：先定位是 `cg7`
     读取触发的异常路由（向量未配）还是探针期望过期，再决定改探针或改引擎。
@@ -940,9 +940,9 @@
   - testcases
   - arch
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-027
   title: '【P2】`arch-pmem-001` 在 chipyard 与 qemu 上仍红（`m20-testcases-029` 实测）：`excp_async_num`
     / 多源捕获未达 expected。与 `ISS-m20-040`（BootROM store ⇒ CFXMEM）不同源；疑为 `m18-spec-008`
     每源 pending/mask/ack 迁移后的期望漂移。处置：先按 spec 重派生 expected，再判断是引擎缺口还是期望过期。
@@ -955,9 +955,9 @@
   - testcases
   - arch
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-027
   title: '【P1】arch 用例的 **smon/umon 模式在三平台全红**（`m20-testcases-029` 复核实测，master 同样 rc=183
     ⇒ 非该件引入）：qemu `cache-001`/`time-001`/`umon-011` rc=1、gem5 `cache-001` rc=183、chipyard
     `cache-001` rc=-2（400 s 超时）；`ptw-001` 在 `ld.lld` 报 `R_DADAO_ABS48 out of range`。`rc=183
@@ -1701,9 +1701,9 @@
   scope:
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-027
   title: '【P2】`tools/chipyard/cfx/{moderows.S,check_moderows.py}` 仍按 ADR-0065 之前的 cg4/cg5
     现场布局读写（escape/返回点用 rc2），与 RTL/spec 已迁移的新布局不一致；`tests/shared/asm/perm_hypv.inc`
     的同一迁移已由 m20-linux-012 承接。来源：m20-chipyard-010 完成区（本件未改 tests/tools）。
@@ -1713,9 +1713,9 @@
   - testcases
   - chipyard
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-027
   title: '【P3】`check_hart_rtl arch-hart-001` 在本机 600 s 超时：Vast Verilator 约 2.4k cycles/s，
     8M cycle 上限约需 55 min，超出门控时限。来源：m20-chipyard-010 证据（未纳入该件）。
     落点：评估缩小 hart 用例的 cycle 上限或把该腿移到节点/长跑档，并给出新时限依据。'
