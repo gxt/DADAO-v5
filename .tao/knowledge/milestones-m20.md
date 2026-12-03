@@ -21,16 +21,16 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-infra-024 | 1–1.5 天 | SysV IPC ABI：musl/QEMU/gem5-SE 对齐 asm-generic（方案 B） |
-| m20-gem5-016 | 1–2 h | semihosting 服务指针按 PA（ISS-120） |
 | m20-gem5-017 | 2–4 h | gem5 FS boot info 交接（ISS-121） |
 | m20-gem5-018 | 2–4 h | gem5 semihosting SYS_WRITE handle 1（ISS-190） |
-| m20-testcases-048 | 1 h | libc smoke 代表集核实 + 关 ISS-034 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-024 | 2026-12-03 16:57 | 1–2 天 | SysV IPC ABI：musl/QEMU/gem5-SE 对齐 asm-generic |
+| m20-testcases-048 | 2026-12-03 16:50 | 1–2 天 | libc smoke 代表集核实 + 关 ISS-034 |
+| m20-gem5-016 | 2026-12-03 16:50 | 1–2 天 | gem5 semihosting 服务指针 PA（ISS-120） |
 | m20-linux-009 | 2026-12-03 16:39 | 1–2 天 | mode-switch 首因（ISS-086；stacked 010） |
 | m20-linux-010 | 2026-12-03 15:50 | 2–4 h | 内核 defconfig 补 SYSVIPC/NET（ISS-100） |
 
