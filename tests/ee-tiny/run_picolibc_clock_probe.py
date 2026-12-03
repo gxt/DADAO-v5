@@ -3,9 +3,12 @@
 
 背景
 ----
-``tests/ee-tiny/picolibc_clock_probe.c`` 只验证 picolibc 的时间口径：同一段
-忙等里 ``clock/CLOCKS_PER_SEC`` 与 ``gettimeofday`` 的秒数必须一致
-（①）。picolibc 的 ``clock`` 经 ``times`` 返回 ``SYS_ELAPSED``
+``tests/ee-tiny/picolibc_clock_probe.c`` 只验证 picolibc 的时间口径：
+① 同一段忙等里 ``clock/CLOCKS_PER_SEC`` 与 ``gettimeofday`` 的秒数必须
+一致；② ``sysconf(_SC_CLK_TCK)`` 必须等于 ``CLOCKS_PER_SEC``（即 ``times()``
+的单位），且 ``times()/sysconf(_SC_CLK_TCK)`` 与墙钟秒数一致（ISS-506：
+修前 ``sysconf`` 返回 ``SYS_TICKFREQ``=1e9，``times()`` 已是 1e6 单位，
+二者差 1000×）。picolibc 的 ``clock`` 经 ``times`` 返回 ``SYS_ELAPSED``
 的 tick；``times`` 自 ``m15-infra-010`` 起按
 ``sys_semihost_tickfreq/CLOCKS_PER_SEC`` 缩放（已闭合），所以二者
 一致。修前 ``clock`` 曾大 1000×（当时基线 raw≈94.7 s vs wall≈0.095 s，仅作
@@ -21,7 +24,7 @@
   + ``tests/ee-tiny/crt0_tiny_picolibc.S``（栈桩：Tiny ``-kernel`` 路径不设 rb1）
   + ``lib/crt0-semihost.o``（``--redefine-sym _start=_picolibc_start``）
   + 探针目标文件
-  + ``libc.a`` / ``libm.a`` / ``libsemihost.a`` / compiler-rt builtins
+  + ``libsemihost.a`` / ``libc.a`` / ``libm.a`` / compiler-rt builtins
 
 ``crt0_tiny_picolibc.S`` 必须排在 ld.lld 输入第一个（``.text.start`` 决定
 e_entry = Tiny 固定应用入口）。
@@ -29,9 +32,12 @@ e_entry = Tiny 固定应用入口）。
 判定（fail-closed）
 ------------------
 * guest ``exit 0``；
-* 结果行 ``probe clock=<s> wall=<s> rel=<r>`` 命中；
+* 结果行 ``probe clock=… wall=… rel=… tck=… times=… …`` 命中；
 * ``wall >= PROBE_MIN_WALL``（忙等太短时比较没有意义，gettimeofday 分辨率有限）；
-* ``|rel| <= PROBE_TOLERANCE``（5%，用户 2026-11-22 要求）。
+* ``|rel| <= PROBE_TOLERANCE``（5%，用户 2026-11-22 要求）；
+* ``tck == CLOCKS_PER_SEC`` 且 ``|times/tck − wall| / wall <= tolerance``
+  （ISS-506：``sysconf(_SC_CLK_TCK)`` 与 ``times()`` 同一 tick 单位）；
+* ``times()`` 与 ``clock()`` 的增量在容差内一致。
 
 退出码：0 = PASS；1 = FAIL；2 = 环境/参数错误（含自检未按预期翻红）。
 ``--inject`` 把容差改坏后重新判定：注入后的判定**必须**为 FAIL，因此该模式
@@ -84,9 +90,13 @@ PROBE_TOLERANCE = 0.05
 PROBE_MIN_WALL = 0.05
 #注入用容差：负值 ⇒ 任何 |rel| >= 0 都超限，必然翻红。
 INJECT_TOLERANCE = -1.0
+# picolibc 的 CLOCKS_PER_SEC（libc/include/time.h）；sysconf(_SC_CLK_TCK) 必须是它。
+CLOCKS_PER_SEC = 1_000_000
 
 RESULT_RE = re.compile(
-    r"probe clock=([-0-9.]+) wall=([-0-9.]+) rel=([-+0-9.]+)")
+    r"probe clock=([-0-9.]+) wall=([-0-9.]+) rel=([-+0-9.]+) "
+    r"tck=(-?[0-9]+) times=([0-9]+) times_ok=([01]) "
+    r"clockticks=([0-9]+) clock_ok=([01])")
 
 BASE_CFLAGS = ("-target", "dadao-unknown-elf", "-O2", "-std=gnu99",
                "-fno-builtin")
@@ -167,11 +177,15 @@ def build_probe(work: Path, prelude: list[Path]) -> Path:
                          % (rc, out[-2000:]))
         raise SystemExit(2)
     elf = d / "probe.elf"
+    # libsemihost.a 必须排在 libc.a 之前：libc.a 的 sysconf/getpid/... 是
+    # `__weak_reference` 弱定义，先被提取后 libsemihost.a 的强定义成员就不再被
+    # 拉入（`ld.lld` 实测：libc-first ⇒ sysconf(_SC_CLK_TCK) 落 fallback 返回
+    # -1 EINVAL）。本探针测的是 semihost 的 times()/sysconf()，故 OS 层在前。
     cmd = [str(LLD), "-L", str(SYSROOT / "lib"), "-T", str(PICOLIBC_LDS),
            *map(str, prelude), str(obj),
+           str(SYSROOT / "lib" / "libsemihost.a"),
            str(SYSROOT / "lib" / "libc.a"),
            str(SYSROOT / "lib" / "libm.a"),
-           str(SYSROOT / "lib" / "libsemihost.a"),
            str(builtins_archive()), "-o", str(elf)]
     rc, out, timed = run(cmd)
     if timed or rc != 0:
@@ -209,7 +223,7 @@ def elf_symbols(elf: Path) -> list[str]:
     if rc != 0:
         return []
     defined = {line.split()[-1] for line in out.splitlines() if line.split()}
-    return [s for s in ("clock", "times", "gettimeofday", "printf")
+    return [s for s in ("clock", "times", "sysconf", "gettimeofday", "printf")
             if s in defined]
 
 
@@ -228,18 +242,41 @@ def judge(rc, out: str, tolerance: float = PROBE_TOLERANCE,
         reasons.append("guest exit %s (%s)" % (rc, why))
     m = RESULT_RE.search(out)
     if m is None:
-        reasons.append("结果行未命中（probe clock=… wall=… rel=…）：%r"
-                       % out[-300:])
+        reasons.append("结果行未命中（probe clock=… wall=… rel=… tck=… "
+                       "times=…）：%r" % out[-300:])
         return "FAIL", reasons, evidence
-    _clk, wall, rel = (float(v) for v in m.groups())
-    # clock 秒数已随结果行进 evidence；判定只用 wall（最短忙等）与 rel（相对差）。
+    (_clk, wall, rel, tck, times_delta, times_ok, clock_delta,
+     clock_ok) = (float(m.group(1)), float(m.group(2)), float(m.group(3)),
+                  int(m.group(4)), int(m.group(5)), int(m.group(6)),
+                  int(m.group(7)), int(m.group(8)))
     evidence.append(m.group(0).strip())
+    if times_ok == 0:
+        reasons.append("times() 返回 (clock_t)-1（SYS_TICKFREQ 缺失或失败）")
+    if clock_ok == 0:
+        reasons.append("clock() 返回 (clock_t)-1")
+    if tck != CLOCKS_PER_SEC:
+        reasons.append("sysconf(_SC_CLK_TCK)=%d ≠ CLOCKS_PER_SEC=%d"
+                       "（times() 的 tick 单位不一致，ISS-506）"
+                       % (tck, CLOCKS_PER_SEC))
     if wall < min_wall:
         reasons.append("忙等太短（%.6fs < %.2fs），比较无意义"
                        % (wall, min_wall))
     if abs(rel) > tolerance:
         reasons.append("clock()/CLOCKS_PER_SEC 与 gettimeofday 差 %+.2f%% > "
                        "%.0f%%" % (rel * 100.0, tolerance * 100.0))
+    if times_ok and tck > 0 and wall > 0.0:
+        times_sec = times_delta / tck
+        dev = abs(times_sec - wall) / wall
+        if dev > tolerance:
+            reasons.append("times()/sysconf(_SC_CLK_TCK)=%.6fs 与墙钟 %.6fs "
+                           "差 %+.2f%% > %.0f%%"
+                           % (times_sec, wall, dev * 100.0, tolerance * 100.0))
+    if times_ok and clock_ok and clock_delta > 0:
+        dev = abs(times_delta - clock_delta) / clock_delta
+        if dev > tolerance:
+            reasons.append("times() 增量 %d 与 clock() 增量 %d 差 %.2f%% > "
+                           "%.0f%%" % (times_delta, clock_delta, dev * 100.0,
+                                       tolerance * 100.0))
     return ("FAIL" if reasons else "PASS"), reasons, evidence
 
 

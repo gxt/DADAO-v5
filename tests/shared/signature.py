@@ -155,7 +155,8 @@ def capture(platform, **kw):
 
     platform 与必需参数：
       * `qemu`: image, bootrom, out, log, timeout
-      * `gem5`: image, config, bootrom, out, log, outdir, timeout, extra
+      * `gem5`: image, config, bootrom, out, log, outdir, timeout, extra,
+        gem5, semihost_args（guest argv）
       * `chipyard`: image, out, log, timeout, env, max_cycles
       * `qemu-bootrom`: rom, machine, out, log, timeout
     """
@@ -180,12 +181,15 @@ def _capture_qemu(image, bootrom, out, log, timeout, qemu="qemu-system-dadao"):
 
 
 def _capture_gem5(image, config, bootrom, out, log, outdir, timeout, extra=(),
-                  gem5="gem5.opt"):
+                  gem5="gem5.opt", semihost_args=()):
     cmd = [str(gem5), "--outdir=%s" % outdir, str(config),
            "--profile", "tiny", "--bootrom", str(bootrom),
            "--kernel", str(image), "--semihost", "on",
            "--console-out", str(out)]
     cmd += list(extra)
+    # guest argv（ansibench 等需要参数的应用）；每个元素一个 --semihost-arg。
+    for arg in semihost_args:
+        cmd += ["--semihost-arg", str(arg)]
     return run(cmd, out=out, log=log, timeout=timeout)
 
 

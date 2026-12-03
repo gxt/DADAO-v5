@@ -59,23 +59,25 @@ def specs() -> dict:
         defines = tuple(d for d in c.defines
                         if not d.startswith("-DFLAGS_STR"))
         defines += ('-DFLAGS_STR="-O2 musl Linux"',)
-        out[name] = dict(sources=c.sources, includes=c.includes,
+        out[name] = dict(name=name, sources=c.sources, includes=c.includes,
                          defines=defines, argv=c.argv[1:], expect=c.expect,
                          patterns=c.patterns, records=c.records,
+                         time_class=c.time_class,
                          source="Tiny driver CASES (same sources/argv/checks)")
     # dhrystone's `MSC_CLOCK` path measures with clock and converts through
     # HZ == CLK_TCK.  musl does not expose CLK_TCK (only _SC_CLK_TCK), so the
     # conversion unit is supplied on the command line: clock counts
     # CLOCKS_PER_SEC ticks, which is the same quantity HZ must carry.
     out["dhrystone"]["defines"] += ("-DCLK_TCK=CLOCKS_PER_SEC",)
-    # CoreMark/Dhrystone reject their own run as invalid when it is too short
-    # (CoreMark: "Must execute for at least 10 secs"; Dhrystone: HZ is
-    # CLOCKS_PER_SEC, so anything < 2 s prints "Measured time too small").
-    # The Tiny round's 2000/100000 counts met those windows on the (much
-    # slower) Tiny model; on qemu-system/TGC they do not, so the iteration
-    # counts are raised -- corpus sources and checks are unchanged.
-    out["coremark"]["argv"] = ("0x0", "0x0", "0x66", "300", "7", "1",
-                               "100000")
+    # CoreMark/Dhrystone's own time-validity messages ("Must execute for at
+    # least 10 secs" / "Measured time too small") are a **timebase class**
+    # (ISS-545), not a functional failure: the judge accepts `time-valid` or
+    # `time-short` and still requires the corpus' functional output
+    # (CoreMark algorithm CRCs / Dhrystone should-be lines).  Keep CoreMark's
+    # malloc size at 2000 (split over 3 algorithms => 666, known_id 3) so its
+    # known-CRC stays comparable with the Tiny round; dhrystone runs a bigger
+    # count for its perf lines.
+    out["coremark"]["argv"] = ("0x0", "0x0", "0x66", "300", "7", "1", "2000")
     out["dhrystone"]["argv"] = ("1000000",)
     out["stream"] = dict(
         sources=("stream/src/stream.c",), includes=(),
@@ -193,7 +195,17 @@ def judge(rc, status, output, spec) -> tuple[bool, str]:
     for label, pattern in spec["patterns"]:
         if not re.search(pattern, output):
             return False, f"missing pattern: {label}"
-    return True, "exit 0 + corpus markers"
+    # 时基门槛按分类（time-valid / sim-tick-short），不跨平台比秒值（ISS-545）；
+    # 同一运行内的相对量自洽由 Tiny 驱动的共享函数判定。
+    import run_ansibench_tiny as tiny
+    _label, tc_reasons, _ev = tiny.time_class_status(spec.get("time_class"),
+                                                     output)
+    if tc_reasons:
+        return False, "; ".join(tc_reasons)
+    rel_reasons = tiny.relative_reasons(spec.get("name"), output)
+    if rel_reasons:
+        return False, "; ".join(rel_reasons)
+    return True, "exit 0 + corpus markers (timeclass classified)"
 
 
 def main() -> int:

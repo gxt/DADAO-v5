@@ -343,10 +343,12 @@ def builtins_archive() -> Path:
 
 def link_target(name, objs, prelude, defsyms, out_dir):
     elf = out_dir / f"{name}.elf"
+    # libsemihost.a 在 libc.a 前：libc.a 的 sysconf 是弱兜底（返回 -1），
+    # libsemihost.a 的强 sysconf 后置时不会被拉入（ISS-m20-800）。
     res = run([str(LLD), "-L", str(SYSROOT / "lib"),
                "-L", str(PICOLIBC_LDS.parent), *defsyms, "-T", str(PICOLIBC_LDS),
                *[str(o) for o in prelude], *[str(o) for o in objs],
-               str(SYSROOT / "lib" / "libc.a"), str(SYSROOT / "lib" / "libsemihost.a"),
+               str(SYSROOT / "lib" / "libsemihost.a"), str(SYSROOT / "lib" / "libc.a"),
                str(builtins_archive()), "-o", str(elf)])
     if res.returncode != 0:
         return None, res.stdout
@@ -776,8 +778,8 @@ def main() -> int:
     guard = writer_guard.start_guard(
         args, [str(CLANG), str(CLANGXX), str(LLVM_MC), str(LLVM_OBJCOPY),
                str(LLD), str(QEMU), str(TINY_BOOTROM),
-               str(SYSROOT / "lib" / "libc.a"), str(PICOLIBC_LDS),
                str(SYSROOT / "lib" / "libsemihost.a"),
+               str(SYSROOT / "lib" / "libc.a"), str(PICOLIBC_LDS),
                str(SYSROOT / "lib" / "crt0-semihost.o"),
                str(SYSROOT / "lib" / "crt0-minimal.o")],
         label="picolibc_tests")

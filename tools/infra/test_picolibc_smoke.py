@@ -4,7 +4,7 @@
 Compiles C programs against the installed picolibc sysroot, links them with the
 project crt0 / linker script and runs them under ``qemu-system-dadao`` with
 semihosting, then checks the guest wrote the expected bytes and exited with
-status 0.  Two stages:
+status 0.  Three stages:
 
 1. ``printf`` stage (INFRA-057t): a ``printf("%d\\n", v)`` program must print
    ``42`` and exit 0.  The format string carries an argument (read from a
@@ -34,11 +34,20 @@ status 0.  Two stages:
    version 1.7 "), so the math definitions come from libc.a -- that is why
    ``nm`` on the sysroot archive, not on ``libm.a``, is the meaningful check.
 
-Both stages exercise the whole port path: the picolibc headers, ``libc.a``
-(stdio + the engine-based float conversions + the merged math library),
-``libsemihost.a`` (the ``write`` -> SYS_WRITE 0x05 and ``_exit`` -> SYS_EXIT 0x18
-stubs), the DADAO cross file / big-endian ``long double``=f64 config, and the
-``sys_semihost`` trap primitive.
+3. ``clock`` stage (ISS-m20-800): ``sysconf(_SC_CLK_TCK)`` must equal
+   ``CLOCKS_PER_SEC`` and ``times()`` must advance in that unit (the guest
+   prints ``clk 1000000 0 …`` and returns non-zero on mismatch).  This is the
+   real-product link line, so it also pins the archive order: ``libsemihost.a``
+   **before** ``libc.a`` (libc.a ships a weak ``sysconf`` fallback returning -1;
+   with libc-first that weak definition is extracted and the strong semihost
+   ``sysconf`` member never is).
+
+All stages exercise the whole port path: the picolibc headers, ``libsemihost.a``
+(the ``write`` -> SYS_WRITE 0x05 and ``_exit`` -> SYS_EXIT 0x18 stubs, plus the
+strong ``sysconf``/``times``/``gettimeofday``), ``libc.a`` (stdio + the
+engine-based float conversions + the merged math library), the DADAO cross file
+/ big-endian ``long double``=f64 config, and the ``sys_semihost`` trap
+primitive.
 
 Exit status: 0 = PASS, 1 = FAIL (output/exit-code mismatch or a failed step),
 2 = setup error.  ``--inject`` corrupts the expected marker so the checks must
@@ -147,17 +156,71 @@ int main(void)
 LIBM_MARKER = "libm 0"
 LIBM_SYMBOLS = ("floor", "ceil", "trunc", "round", "rint", "nearbyint", "fmin", "fmax")
 
+# clock stage (ISS-m20-800): sysconf(_SC_CLK_TCK) must be CLOCKS_PER_SEC and
+# times() must advance in that same unit.  ``volatile`` keeps the loop and the
+# library calls from being folded; the symbols are asserted as undefined below.
+PROG_CLOCK_C = """\
+#include <stdio.h>
+#include <sys/times.h>
+#include <time.h>
+#include <unistd.h>
+
+volatile unsigned long clk_sink;
+volatile long clk_tck;
+
+int main(void)
+{
+    struct tms tb, te;
+    clock_t ts0, ts1, ck0, ck1;
+    unsigned long i;
+    long dt, dc;
+    int bad = 0;
+
+    clk_tck = sysconf(_SC_CLK_TCK);
+    ts0 = times(&tb);
+    ck0 = clock();
+    for (i = 0; i < 4000000UL; i++)
+        clk_sink += i;
+    ck1 = clock();
+    ts1 = times(&te);
+
+    dt = (long)(ts1 - ts0);
+    dc = (long)(ck1 - ck0);
+    if (clk_tck != CLOCKS_PER_SEC) bad |= 1;
+    if (dt <= 0 || dc <= 0) bad |= 2;
+    printf("clk %ld %d %ld %ld\\n", (long)clk_tck, bad, dt, dc);
+    return bad;
+}
+"""
+
+CLOCK_MARKER = "clk 1000000 0 "
+CLOCK_SYMBOLS = ("sysconf", "times", "clock")
+
 STAGES = [
     {"tag": "printf", "source": PROG_C, "cflags": [], "required": ("printf",),
      "marker": EXPECTED_MARKER},
     {"tag": "libm", "source": PROG_LIBM_C, "cflags": ["-ffreestanding", "-fno-builtin"],
      "required": LIBM_SYMBOLS, "marker": LIBM_MARKER},
+    {"tag": "clock", "source": PROG_CLOCK_C,
+     "cflags": ["-ffreestanding", "-fno-builtin"],
+     "required": CLOCK_SYMBOLS, "marker": CLOCK_MARKER},
 ]
 
 
 def run(cmd: list[str], *, timeout: int | None = None, merge: bool = False) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge else subprocess.PIPE,
                           text=True, timeout=timeout)
+
+
+def builtins_archive() -> Path:
+    """compiler-rt builtins archive (times() needs ``__udivti3``)."""
+    res = run([str(TOOLCHAIN_BIN / "clang"), "-target", "dadao-unknown-elf",
+               "-rtlib=compiler-rt", "-print-libgcc-file-name"])
+    out = res.stdout.strip()
+    if res.returncode != 0 or not out or not Path(out).is_file():
+        raise RuntimeError("compiler-rt builtins archive not found "
+                           "(run 'make install-host'): %r" % out)
+    return Path(out)
 
 
 def undefined_symbols(nm: str, obj: Path) -> list[str]:
@@ -218,6 +281,12 @@ def main() -> int:
         print(f"test-picolibc-smoke: FAIL (rename picolibc crt0 rc={res.returncode})\n{res.stderr}", file=sys.stderr)
         return 1
 
+    try:
+        builtins = builtins_archive()
+    except RuntimeError as exc:
+        print(f"test-picolibc-smoke: ERROR: {exc}", file=sys.stderr)
+        return 2
+
     for stage in STAGES:
         tag = stage["tag"]
         (work / f"{tag}.c").write_text(stage["source"])
@@ -244,11 +313,14 @@ def main() -> int:
                   f"{missing}; undefined={sorted(undef)})", file=sys.stderr)
             return 1
 
+        # libsemihost.a 在 libc.a 前：libc.a 的 sysconf 是弱兜底（返回 -1），
+        # libsemihost.a 的强 sysconf 后置时不会被拉入（ISS-m20-800）。
         res = run([str(TOOLCHAIN_BIN / "ld.lld"), "-L", str(LDS.parent),
                    "-T", str(LDS),
                    str(work / "crt0.o"), str(work / "crt0-semihost.o"), str(obj),
+                   str(SYSROOT / "lib" / "libsemihost.a"),
                    str(SYSROOT / "lib" / "libc.a"), str(SYSROOT / "lib" / "libm.a"),
-                   str(SYSROOT / "lib" / "libsemihost.a"), "-o", str(elf)])
+                   str(builtins), "-o", str(elf)])
         if res.returncode != 0:
             print(f"test-picolibc-smoke: FAIL ({tag}: link rc={res.returncode})\n{res.stderr}", file=sys.stderr)
             return 1

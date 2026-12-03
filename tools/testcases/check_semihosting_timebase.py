@@ -17,6 +17,12 @@ liveness、看门狗与日志时间戳；**不得**进入性能/超时判据（�
   * ``CLOCKS_PER_SEC``（clock tick → 秒的换算）；
   * ``1e9`` 或 ≥9 位数字常数（``1000000000``，ns-per-s 换算）。
 
+另外做一条**跨平台分类**机械断言（ISS-545）：`run_ansibench_tiny.py` 必须声明
+`TIMEBASE_CLASSES = {host-clock, sim-tick}` 两个显式标签；带语料时间门槛的
+`coremark`/`dhrystone` 必须声明 `time_class`，且其硬判据 `expect` 不得含语料
+自带的「valid」标记（valid 只能作为分类）；驱动必须有 `relative_reasons`
+（同一运行内相对量自洽），Linux 驱动复用同一函数。
+
 **范围外的合法用途**（不在本门控范围，也无需白名单）：
   * 宿主侧 wall clock（``time.monotonic()``）的超时/预算判定；
   * semihosting 服务返回值/参数布局的功能断言（无时间阈值比较）；
@@ -34,6 +40,7 @@ grep 级代理，不是数据流分析）。白名单 `ALLOW` 只按「文件 + 
 """
 
 import argparse
+import ast
 import io
 import os
 import re
@@ -46,6 +53,14 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 
 SCAN_DIRS = ("tests", "tools/testcases")
+
+# 跨平台时基分类（ISS-545）：驱动必须声明 host-clock / sim-tick 两个标签，
+# 且带语料时间门槛的用例只能把「time-valid / time-short」当分类，不能把
+# 「valid」标记放进硬判据 expect（那等于跨平台按秒值判红）。
+CLASSIFICATION_DRIVER = "tests/ee-tiny/run_ansibench_tiny.py"
+CLASSIFICATION_LINUX = "tests/ee-system/run_ansibench_linux.py"
+TIME_CLASS_CASES = ("coremark-10s", "dhrystone-2s")
+CASE_NAMES = ("coremark", "dhrystone")
 SUFFIXES = (".c", ".h", ".S", ".py")
 
 # semihosting 时基 token（大小写不敏感；`\b` 防止拼进更长的标识符）。
@@ -201,6 +216,107 @@ def allowed(root, path, line, allow):
     return False
 
 
+def _assign(tree, name):
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == name:
+                    return node.value
+        if (isinstance(node, ast.AnnAssign)
+                and isinstance(node.target, ast.Name)
+                and node.target.id == name):
+            return node.value
+    return None
+
+
+def _dict_keys(node):
+    keys = set()
+    if isinstance(node, ast.Dict):
+        for key in node.keys:
+            if isinstance(key, ast.Constant) and isinstance(key.value, str):
+                keys.add(key.value)
+    return keys
+
+
+def check_classification(root):
+    """机械断言三平台共用的判据只依赖相对量/指令数（ISS-545）。
+
+    * 驱动声明 ``TIMEBASE_CLASSES`` = {host-clock, sim-tick} 两个显式标签；
+    * 带语料时间门槛的 case（coremark/dhrystone）声明 ``time_class``，且其
+      硬判据 ``expect`` 里**不含** ``valid`` 标记（valid 只能出现在
+      ``TIME_CLASSES`` 里做分类）；
+    * 存在 ``relative_reasons``（同一运行内相对量自洽）；
+    * Linux 驱动复用同一分类函数（``time_class_status`` / ``relative_reasons``），
+      不另立秒值判据。
+    """
+    path = os.path.join(root, *CLASSIFICATION_DRIVER.split("/"))
+    if not os.path.isfile(path):
+        if os.path.realpath(root) == os.path.realpath(REPO_ROOT):
+            return ["%s 缺失（时基分类门控 fail-closed）" % CLASSIFICATION_DRIVER]
+        return []  # 自检临时树不含驱动
+    problems = []
+    tree = ast.parse(open(path, encoding="utf-8").read())
+    labels = _dict_keys(_assign(tree, "TIMEBASE_CLASSES"))
+    for label in ("host-clock", "sim-tick"):
+        if label not in labels:
+            problems.append("TIMEBASE_CLASSES 缺显式标签 %r" % label)
+
+    time_classes = _assign(tree, "TIME_CLASSES")
+    class_keys = _dict_keys(time_classes)
+    valid_markers = set()
+    if isinstance(time_classes, ast.Dict):
+        for key, val in zip(time_classes.keys, time_classes.values):
+            if not isinstance(val, ast.Dict):
+                continue
+            for subkey, subval in zip(val.keys, val.values):
+                if (isinstance(subkey, ast.Constant) and subkey.value == "valid"
+                        and isinstance(subval, ast.Tuple)):
+                    for item in subval.elts:
+                        if isinstance(item, ast.Constant):
+                            valid_markers.add(item.value)
+    for key in TIME_CLASS_CASES:
+        if key not in class_keys:
+            problems.append("TIME_CLASSES 缺分类 %r" % key)
+
+    cases = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "Case":
+            kw = {k.arg: k.value for k in node.keywords if k.arg}
+            name = kw.get("name")
+            if isinstance(name, ast.Constant):
+                cases[name.value] = kw
+    for name in CASE_NAMES:
+        kw = cases.get(name)
+        if kw is None:
+            problems.append("CASES 缺用例 %r" % name)
+            continue
+        tc = kw.get("time_class")
+        if not (isinstance(tc, ast.Constant) and tc.value in class_keys):
+            problems.append("Case %r 未声明 time_class" % name)
+        expect = kw.get("expect")
+        if isinstance(expect, ast.Tuple):
+            for item in expect.elts:
+                if isinstance(item, ast.Constant) and item.value in valid_markers:
+                    problems.append(
+                        "Case %r 的硬判据 expect 仍含时间门槛标记 %r（应改为分类）"
+                        % (name, item.value))
+
+    funcs = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
+    if "relative_reasons" not in funcs:
+        problems.append("缺 relative_reasons（同一运行内相对量判据）")
+
+    linux = os.path.join(root, *CLASSIFICATION_LINUX.split("/"))
+    if not os.path.isfile(linux):
+        problems.append("%s 缺失（Linux 侧分类复用缺失）" % CLASSIFICATION_LINUX)
+    else:
+        text = open(linux, encoding="utf-8").read()
+        for need in ("time_class_status", "relative_reasons"):
+            if need not in text:
+                problems.append("%s 未复用 Tiny 的 %s" % (CLASSIFICATION_LINUX,
+                                                          need))
+    return problems
+
+
 def check(root, stream=sys.stdout, allow=None):
     """扫 ``root``；``allow`` 缺省用模块级 ``ALLOW``（自检会传临时白名单）。"""
     allow = ALLOW if allow is None else allow
@@ -212,6 +328,7 @@ def check(root, stream=sys.stdout, allow=None):
                 continue
             problems.append("%s:%d: %s" % (os.path.relpath(path, root),
                                            lineno, line))
+    problems.extend(check_classification(root))
     if problems:
         for p in problems:
             stream.write("[FAIL] %s\n" % p)

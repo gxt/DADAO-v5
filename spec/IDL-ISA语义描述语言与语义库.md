@@ -61,7 +61,6 @@
   | `br.eq`/`br.ne` 等 `rrii` | `imms14` | `imms12` | `imms14 = imms12 << 2` |
   | `br.*` 的 `riii` | `imms20` | `imms18` | `imms20 = imms18 << 2` |
   | `jump [rb0, imms26]` | `imms26` | `imms24` | `imms26 = imms24 << 2` |
-  | `escape` | `imms20` | `imms18` | `imms20 = imms18 << 2` |
   | `aip.si` | `imms30` | `imms18` | `imms30 = imms18 << 12`（4 KiB 页粒度） |
 
 - **`IP`** = **当前正在执行的指令的地址**（不是「下一条」，无 `±4` 偏移）；写成 `ip()`，不写 `PC`。

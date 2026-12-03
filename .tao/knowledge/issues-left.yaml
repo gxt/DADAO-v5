@@ -172,9 +172,9 @@
   scope:
   - picolibc
   milestone: M15
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: 'M20'
+  resolved_by: m20-integ-013
   title: 【P3】`m15-infra-010` 修好 `times()` 后，`sysconf(_SC_CLK_TCK)` 仍返回 `SYS_TICKFREQ`（1e9），与
     `times()` 的 `CLOCKS_PER_SEC`（1e6）单位不一致（ADR-0058 D2 第 2 条后半未落地）。处置：`sysconf(_SC_CLK_TCK)`
     改回 `CLOCKS_PER_SEC`，随下次触碰 picolibc semihost 时修。 【M20-11-29 复核：仍在——picolibc 上游
@@ -187,23 +187,23 @@
   scope:
   - llvm
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: 'M20'
+  resolved_by: m20-integ-013（CodeGen RA 已由 m20-testcases-035 统一为 ra63；本件补机械断言/真实用例/注入证据）
   title: 【P2】LLVM DADAO **CodeGen 侧** `DADAORegisterInfo.cpp` 仍以 `DADAO::RBSP`（= SP）作
     RA 寄存器，与 MC 侧（`ra63`，DWARF 255）不一致；当前无消费者（grep 证实），但形态上是同一口径两处真源。建议后续统一并补断言。 【M20-11-29
     复核：仍在——DADAORegisterInfo.cpp.patch:44 构造仍传 DADAO::RBSP，MCTargetDesc/DADAOMCTargetDesc.cpp.patch:87-95
     已用 ra63（DWARF 255）；无 getRARegister 消费者。建议落点：统一为 ra63 并加断言】
 
-    【M20-11-30 复核 c：仍在——DADAORegisterInfo.cpp.patch:44 仍传 DADAO::RBSP，MCTargetDesc/DADAOMCTargetDesc.cpp.patch:92 已用 ra63（DWARF 255），且无 getRARegister 消费者。建议落点：统一 ra63 并加断言；预估 1 h】
+    【M20-11-30 复核 c：仍在——DADAORegisterInfo.cpp.patch:44 仍传 DADAO::RBSP，MCTargetDesc/DADAOMCTargetDesc.cpp.patch:92 已用 ra63（DWARF 255），且无 getRARegister 消费者。建议落点：统一 ra63 并加断言；预估 1 h】    【m20-integ-013 闭合：`DADAORegisterInfo.cpp` 构造器 RA=ra63 且断言 MC==CodeGen；`check-instrinfo`/`check-cfx-alias-table`/`check-patch-tree` 绿，`check-module llvm` 唯一红为已知 `symdiff-imm-err.s`（ISS-m20-553）。】
 - id: ISS-left-002
   scope:
   - idl
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: 'M20'
+  resolved_by: m20-integ-013
   title: 【P3】`idl/docs/trace-format.md` 仍引用全仓不存在的 `check_trace_parity.py`（`m17-idl-024`
     复核查出，既有陈旧引用）；同文另有 2026-11-25 的 `249457` 旧记录数（已标日期、非门控值）。处置：随下次 trace 文档维护删/改该引用与旧计数。
     【M20-11-29 复核：仍在——idl/docs/trace-format.md:78 仍引 check_trace_parity.py，全仓无该文件（tools/idl/
@@ -325,9 +325,9 @@
   - docs
   - idl
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: 'M20'
+  resolved_by: m20-integ-013
   title: '[原 ISS-530] 【P3】`m18-spec-005`（ADR-0061 R2）收尾后仍存在的活文档残留：① `spec/SimRISC-11
     §3.1` 的 `escape_ciii_cfx` IDL 块由 `idl/SimRISC-11.idl` 渲染（禁手改），仍按「cg9 有效帧 + 返回」建模，须随
     `m18-idl-002` 改语义源并重渲染（同笔更新 `idl/data/exec_anchor.toml` 与 `idl/.manifests.toml`，避免只改锁造成假绿）；②
@@ -536,9 +536,10 @@
   - qemu
   - gem5
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: 'M20'
+  resolved_by: m20-integ-013（测试侧；契约措辞由 m20-integ-012 定稿并协同关闭）
   title: 【P3】semihosting `SYS_ELAPSED`/`TICKFREQ` 的时基三平台不可比：QEMU 返回**宿主时钟**、gem5/chipyard 返回**仿真 tick**，测试语料里的「10 s 自检」在后两者不成立 ⇒ ansibench 结果需按「差异分类」而非逐值比对。发现于 `m19-integ-001`（4/4 全部归因该时基）。处置：明确 `SYS_ELAPSED` 的规范口径（是否允许宿主时钟），或测试侧改为按指令数/周期而非秒。（M19→M20 移交 2026-12-03：M19 剩余工作集中在 FPGA 上板通道，该条归 M20）
 
     【M20-11-30 复核 d：**待裁**——SYS_ELAPSED/TICKFREQ 时基：QEMU 返宿主时钟、gem5/chipyard 返仿真 tick（m19-integ-001 4/4 归因）。选项：A 契约明确允许宿主时钟，测试侧改按指令数/周期自检；B 契约要求仿真时基，QEMU 改为仿真 tick】
+    【m20-integ-013 测试侧闭合：ansibench 判据改为功能标记 + time-valid/time-short 分类 + 同运行相对量；QEMU/gem5 同判据 PASS。契约侧由 m20-integ-012 定稿（本 issue 与其协同关闭）。】

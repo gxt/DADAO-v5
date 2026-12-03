@@ -91,7 +91,7 @@
 | 11 | `trap`（semihosting，`immu18[17:8]==0x3FF`） | F | 2 + 变长 | 实测（本 harness 一次 `SYS_WRITEC` 13 拍，见 §5） |
 | 11 | `trap cfx3`（其它 `immu18`） | G2 | 5–6 | 实测（exec 成本 5，跨 beat 取指另计） |
 | 11 | `trap` 到保留/未实现 cfx ⇒ ILLI 进 hmon | G1 | 5–6 | 实测（exec 成本 5） |
-| 11 | `escape cfx3, [cause_ip, 0\|4]` | G3 | 4–5 | 实测（含重定向取指 9，见 §5） |
+| 11 | `escape cfx3`（旧编码形 `[cause_ip, 0\|4]` 实测） | G3 | 4–5 | 实测（含重定向取指 9，见 §5） |
 | 11 | `cfx2rd`/`cfx2rc` | G4 | 3 | 实测 |
 | 11 | `fence`（`hb≠0` ⇒ ILLI） | A | 2 | 实测 |
 | 12 | `lr.*`（含 `.an`/`.ar`） | E | 8 | 实测 |

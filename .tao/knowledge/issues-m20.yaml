@@ -1967,3 +1967,22 @@
     实现 gem5 侧（与 qemu 一致），RTL 保持既有 stderr。处置：三引擎口径由用户裁定后写进
     契约并统一 RTL/qemu/gem5；未定前测试不得把该差异判红，也不得静默当 PASS。
     来源：m20-gem5-018 第 1 轮复核（2026-12-04）。
+- id: ISS-m20-800
+  scope:
+  - picolibc
+  - testcases
+  milestone: M20
+  status: closed
+  closed_in: 'M20'
+  resolved_by: m20-integ-013
+  title: >-
+    【P2】picolibc 项目侧链接顺序 `libc.a` 先于 `libsemihost.a` 时，`libc.a` 的弱
+    `__fallback_sysconf` 先满足 `sysconf` 引用，`libsemihost.a` 的强 `sysconf` 成员不再被
+    拉入（`ld.lld` 实测）⇒ `sysconf(_SC_CLK_TCK)` 在 `test-picolibc-smoke`、ansibench、
+    `run_picolibc_tests_tiny.py` 等 ELF 里返回 -1（EINVAL），而不是 `CLOCKS_PER_SEC`；
+    ISS-506 的 `sysconf.c.patch` 在这些链接下等于失效。`m20-integ-013` 的 clock 探针已改为
+    semihost-first（`libsemihost.a` 在 `libc.a` 前，实测返回 1e6），但其它链接点未改。
+    处置方向：各 picolibc 链接点统一 semihost-first（或让 fallback 对 `_SC_CLK_TCK` 也返回
+    `CLOCKS_PER_SEC`），并补一条 ELF 级断言；预估 1 h。
+    来源：m20-integ-013 阶段 1（2026-12-04）。
+    【m20-integ-013 闭合：4 处链接点均改 semihost-first；smoke clock stage 与 picolibc `semihost-times` 实测 1e6。】
