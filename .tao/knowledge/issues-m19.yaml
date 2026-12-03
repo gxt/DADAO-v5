@@ -124,3 +124,12 @@
   closed_in: M19
   resolved_by: m19-testcases-008
   title: 【P3】`m19-chipyard-017` 把异常判定拆成两段（ILLI/UNDI 与 cfx 地址/权限在 `sDec`，RAS/MALIGN/CFXESC/TLB 在 `sExec`），但 45 张 oracle 图不含 `tests/inst/11-cfx/*` 与 ILLI/UNDI，该语义改动只有源码核对 + `static` 断言覆盖、无功能回归。处置：补 `tests/inst` 异常类用例（非法指令、未定义指令、cfx 越权/地址异常各一条）进代表集，并在后续时序任务中作为固定回归。
+- id: ISS-548
+  scope:
+  - chipyard
+  - fpga
+  milestone: M19
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】TSI-over-UART 无重同步：一次失帧（如波特率失配、噪声）后 UART→TSI 接收 FSM 永久卡死，之后所有事务超时，只能重烧 bitstream。实测 2026-12-03：烧后 `uart_bringup.sh` 10/10 PASS，不重烧再跑 7/3 FAIL（失配负例锁死链路）。影响：板级测试必须「一板一次、负例收尾」；生产装载的鲁棒性依赖零误码。处置候选：① 接收超时后自动丢弃并重同步（RTL）；② 增加帧头/长度校验 + 丢弃策略；③ 宿主侧重试并要求重烧（最省）。
