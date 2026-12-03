@@ -79,9 +79,9 @@
   - infra
   - linux
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-032
   title: 【P2】「同组件单写者」按**组件**划分不够，实际冲突发生在**共享构建树**：非 linux 组件任务（如 `m14-qemu-006` 跑
     `k2_*` 探针）同样会写 `.work/build/linux/.config` 与内核镜像 ⇒ 与 linux 任务并行时互相打红（`make_defconfig
     …did not survive olddefconfig`、K1 镜像混入他人的 `CONFIG_DADAO_K2_SELFTEST_UNKNOWN=y`）。`m14-linux-011`

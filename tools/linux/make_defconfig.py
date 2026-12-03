@@ -244,7 +244,11 @@ def apply_config_lines(entries: list[str]) -> int:
     # ISS-462: this is the shared kernel build tree's `.config`; a probe that
     # calls it directly (not through `make linux-defconfig`) must still be a
     # registered writer, or a concurrent build reads a half-written config.
-    writer_guard.register_writer("linux", "linux-defconfig:apply-config-lines")
+    # The component is derived from the *actual* build root: the shared tree =>
+    # "linux"; a private DADAO_LINUX_BUILD root => None (skip, parallel-safe).
+    writer_guard.register_writer(
+        writer_guard.component_of(linux_paths.linux_build_dir()),
+        "linux-defconfig:apply-config-lines")
     try:
         requested = [_parse_entry(entry) for entry in entries]
     except SetupError as exc:
@@ -308,8 +312,11 @@ def main() -> int:
 
     # ISS-462: same registration as `apply_config_lines` -- `make defconfig`
     # itself rewrites the shared build tree.  Nested inside the make-side writer
-    # wrapper (ancestor pid) this registers nothing.
-    writer_guard.register_writer("linux", "linux-defconfig")
+    # wrapper (ancestor pid) this registers nothing.  The component comes from
+    # the actual build root (private DADAO_LINUX_BUILD => None => skip).
+    writer_guard.register_writer(
+        writer_guard.component_of(linux_paths.linux_build_dir()),
+        "linux-defconfig")
 
     try:
         cmd, _ = kernel_make_base()

@@ -227,8 +227,12 @@ def main() -> int:
 
     # ISS-462: `make vmlinux` writes the shared kernel build tree; a probe that
     # calls this entry directly must be a registered writer (rc 75 when another
-    # live writer owns it).  Nested inside the make-side wrapper: no-op.
-    writer_guard.register_writer("linux", "linux-vmlinux")
+    # live writer owns it).  Nested inside the make-side wrapper: no-op.  The
+    # component is derived from the actual build root (private DADAO_LINUX_BUILD
+    # => None => not registered, so different build roots run in parallel).
+    writer_guard.register_writer(
+        writer_guard.component_of(linux_paths.linux_build_dir()),
+        "linux-vmlinux")
 
     try:
         cmd, tools = defconfig.kernel_make_base()

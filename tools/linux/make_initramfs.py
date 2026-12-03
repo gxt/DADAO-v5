@@ -73,6 +73,7 @@ from typing import NamedTuple
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO_ROOT))
 
+from tools.infra import writer_guard  # noqa: E402
 from tools.linux import paths as linux_paths  # noqa: E402
 
 # m14-testcases-006 移动后 `tests/linux/init` → `tests/shared/init`（m14-linux-016
@@ -558,6 +559,15 @@ def main() -> int:
     parser.add_argument("--inject", choices=("mtime", "mode", "applet"),
                        help="evidence only: break determinism/mode/link on purpose")
     args = parser.parse_args()
+
+    # ISS-462: this entry writes the initramfs staging directory + manifest under
+    # the kernel build tree.  Probes/suite drivers import and call it directly
+    # (bypassing the `make linux-initramfs` wrapper), so it registers itself; the
+    # component comes from the actual build root (private DADAO_LINUX_BUILD =>
+    # None => not registered, so different build roots run in parallel).
+    writer_guard.register_writer(
+        writer_guard.component_of(linux_paths.linux_build_dir()),
+        "linux-initramfs")
 
     try:
         kernel = kernel_syscall_numbers()

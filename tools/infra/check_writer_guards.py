@@ -35,7 +35,13 @@ Plus the wiring that keeps the above from rotting (mechanical, reachable FAIL):
       only known components, and every guarded target is gate-locked;
   S3  ``make`` really expands a guarded target into a ``writer_guard.py run``
       command (and an unguarded one without it);
-  S4  ``check-writer-guards`` is wired into ``_locked-check`` (L1).
+  S4  ``check-writer-guards`` is wired into ``_locked-check`` (L1);
+  S5  the linux build-tree entries (``make_defconfig.py`` / ``make_vmlinux.py``
+      / ``make_initramfs.py``) still call ``writer_guard.register_writer`` and
+      derive the component from the actual build root
+      (``writer_guard.component_of(...)``), never a hardcoded ``"linux"`` --
+      a direct call (probe/suite) bypasses the ``make`` wrapper, so the entry
+      itself must be the writer.
 
 Usage:  python3 tools/infra/check_writer_guards.py [--keep] [--verbose]
 Exit:   0 = PASS, 1 = FAIL.
@@ -81,6 +87,16 @@ READER_ENTRIES = [
     "tools/qemu/k0_boot_probe.py",
     # ISS-left-016: the kernel suite reads the shared linux build tree.
     "tools/linux/suite/run_suite.py",
+]
+
+# ISS-462: entries that write the shared linux build tree and are reachable
+# without the `make` wrapper (probes / suite drivers import them). Each must
+# self-register and derive the component from the actual build root, or a
+# direct call silently collides with a concurrent writer.
+WRITER_ENTRIES = [
+    "tools/linux/make_defconfig.py",
+    "tools/linux/make_vmlinux.py",
+    "tools/linux/make_initramfs.py",
 ]
 
 
@@ -187,7 +203,7 @@ def _stub_binary(path: Path, marker: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# static wiring (S1-S4)
+# static wiring (S1-S5)
 # ---------------------------------------------------------------------------
 
 def static_checks(rep: Report) -> None:
@@ -262,6 +278,25 @@ def static_checks(rep: Report) -> None:
               "check-writer-guards" in prereqs,
               f"in _locked-check prerequisites="
               f"{'check-writer-guards' in prereqs}, prereqs={len(prereqs)}")
+
+    print("S5 linux build-tree entries self-register from the build root",
+          flush=True)
+    missing = [rel for rel in WRITER_ENTRIES
+               if "writer_guard.register_writer(" not in _read(REPO / rel)]
+    rep.check("S5a entry-self-registration", not missing,
+              f"entries={len(WRITER_ENTRIES)} (live count), "
+              f"missing={missing or 0}")
+    nonderived = [rel for rel in WRITER_ENTRIES
+                  if "writer_guard.component_of(" not in _read(REPO / rel)]
+    hardcoded = [rel for rel in WRITER_ENTRIES
+                 if re.search(r"register_writer\(\s*[\"']linux[\"']",
+                              _read(REPO / rel))]
+    rep.check("S5b component-derived-from-build-root", not nonderived,
+              f"entries={len(WRITER_ENTRIES)} (live count), "
+              f"not-derived={nonderived or 0}")
+    rep.check("S5c no-hardcoded-linux-component", not hardcoded,
+              f"entries={len(WRITER_ENTRIES)} (live count), "
+              f"hardcoded={hardcoded or 0}")
 
 
 # ---------------------------------------------------------------------------

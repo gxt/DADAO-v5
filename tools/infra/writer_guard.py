@@ -527,19 +527,31 @@ def end(paths: list[Path]) -> None:
             _say(f"WARN cannot remove writer record {path}: {exc}")
 
 
-def register_writer(component: str, target: str,
+def register_writer(component: str | None, target: str,
                     duration: float = DEFAULT_DURATION) -> list[Path]:
     """Fail-closed writer registration for an entry *not* wrapped by ``make``.
 
-    Parse-level entries (``make_defconfig.py`` / ``make_vmlinux.py``, ISS-462)
-    are also reachable directly from probes and suite drivers, bypassing the
-    ``make`` wrapper that would have registered the write.  A live **foreign**
-    writer for the component therefore refuses the entry (rc 75, the same code
-    as the ``make``-side ``run``); a record this process already holds (the
-    entry called itself again) is nested and registers nothing.  The records
-    are removed at interpreter exit -- a hard kill leaves a stale record, which
-    the next reader/writer purges by pid/start-time.
+    Parse-level entries (``make_defconfig.py`` / ``make_vmlinux.py`` /
+    ``make_initramfs.py``, ISS-462) are also reachable directly from probes and
+    suite drivers, bypassing the ``make`` wrapper that would have registered the
+    write.  A live **foreign** writer for the component therefore refuses the
+    entry (rc 75, the same code as the ``make``-side ``run``); a record this
+    process already holds (the entry called itself again) is nested and
+    registers nothing.  The records are removed at interpreter exit -- a hard
+    kill leaves a stale record, which the next reader/writer purges by
+    pid/start-time.
+
+    ``component=None`` means the target is **not** in a shared guarded tree
+    (``writer_guard.component_of(<build root>)`` returned None: e.g. a private
+    ``DADAO_LINUX_BUILD`` root exported by ``private_source.sh``).  Nothing is
+    registered and the entry is not refused, so different build roots run in
+    parallel instead of colliding on the shared component name.
     """
+    if component is None:
+        _say(f"target {target!r}: build root is not a shared guarded tree; "
+             f"not registering a component writer (private build roots are "
+             f"parallel-safe)")
+        return []
     state = state_dir()
     live = live_records(state, [component], exclude_ancestors=True)
     mine = [entry for entry in live
