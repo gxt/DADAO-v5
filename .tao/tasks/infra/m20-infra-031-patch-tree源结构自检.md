@@ -6,7 +6,7 @@
 **可并行分片**：否（单文件 `tools/infra/check_patch_tree.py` + `docs/Process-01` 一处 + issue 台账，同一门控脚本，不可并行）
 **预估**：2–3 h（参照 `m20-integ-009` 加 `patch_integrity` 的派单→合入实测）
 **档位**：中改（复核 ≤40 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景
