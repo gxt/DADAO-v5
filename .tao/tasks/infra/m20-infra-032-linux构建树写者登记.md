@@ -6,7 +6,7 @@
 **可并行分片**：否（单区域 `tools/linux/make_{defconfig,vmlinux,initramfs}.py` + `tools/infra/writer_guard.py` + `tools/infra/check_writer_guards.py` + `docs/Process-0x` + issue 台账，同组件同门控，不可并行）
 **预估**：2 h（用户 2026-12-03 定；ISS-462 复核建议落点同）
 **档位**：中改（复核 ≤40 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景
