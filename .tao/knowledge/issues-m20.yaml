@@ -1914,3 +1914,19 @@
     处置：按 spec/ADR-0066 D5 重定 M45 探针期望（内核态 IRQ 计数改为
     「不适用」/条件断言，或改由可满足的等价覆盖替代），不得放宽成恒真；
     并在探针里显式注明该判定依据。来源：m20-testcases-053 完成区。
+
+- id: ISS-m20-552
+  scope:
+  - infra
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P3】`m20-infra-032` 只把「构建树粒度」落到**入口自登记**（`make_defconfig/vmlinux/initramfs`
+    按 `component_of(linux_build_dir())` 派生，私有根 None 不登记）；但 Makefile 目标级
+    `WRITER_TARGET_COMPONENTS` 仍写死 `linux` ⇒ `make linux-* DADAO_LINUX_BUILD=<私有>` 仍与
+    共享根**假冲突**（过度互斥、不会写坏树）。任务书验收 5 明令不改 Makefile，故不在 032 返工。
+    处置方向：在 `writer_guard.py` 的 `run` 路径按 build root 派生（保持 Makefile 与该表不动），
+    并补一条「`make linux-* ` + 私有 build root 与共享写者可并行」的门控/自测。
+    来源：m20-infra-032 第 1 轮复核（2026-12-04）。
