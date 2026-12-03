@@ -184,6 +184,13 @@
 - **目录**：仓库根 `fpga/genesys2/`（板级常量、XDC、薄 wrapper、build/program tcl、README、NOTICE）；chipyard 侧只加 config fragment（`WithUARTTSIClient`）到 `DadaoConfigs.scala.patch`。
 - **板级事实（来自该仓库 `board/genesys2/`）**：器件 `xc7k325tffg900-2`、board part `digilentinc.com:genesys2:part0:1.1`、系统差分时钟 AD12/AD11 200 MHz（LVDS）、复位 R19、风扇 W19、USB-UART TXD=Y23/RXD=Y20（LVCMOS33）、Flash `s25fl256s` 32 MiB SPIx4。
 
+## N50. 板上 semihosting 通路：A（guest 直接写 tohost）（用户 2026-12-03）
+
+- **先选 B（hmon 转发），后改 A**。改的理由是 B 在现语义下**没有触发入口**：spec `Kaiwu §4.3` 规定 semihosting（`immu18 ∈ [0x3FF00,0x3FFFF]`）在**译码阶段短路**、根本不进任何 cfx 向量，hmon 收不到它；要在 hmon 转发就得改 ABI 或改译码短路语义。
+- **A 的实现口径**：guest 侧运行时直接写 `tohost@0x110`（device `0xFF`、大端、参数块 `0x140` 8×64）并轮询 `fromhost@0x118`；**不进 trap 路径**。仿真侧保持 trap/DPI（两条路并存，与 `m19-spec-005` 一致）。
+- **板上语义**：`dpi_stubs` 的 `resp_valid=0` 只在「板上仍走 trap semihosting」时才会死锁；A 方案下板上不产生这种状态。该限制已在 `fpga/README.md` 的 Known pitfalls 里写明。
+- **验收边界**：A 的端到端只能在板上验（`m19-fpga-004/005`）；仿真侧用单元级 mock（内存镜像 + 应答桩）验客户端逻辑。
+
 ## N48. 测试向量与三平台迁移（**待办**；用户 2026-11-24）
 
 - **已定方向**：M16/M17 收尾后统一调整 Tiny 配置与所有测试程序布局；不把 FPGA 与 Verilator 做成两套。存储后端是否必须同构未定（建议功能一致、实现可不同）。
