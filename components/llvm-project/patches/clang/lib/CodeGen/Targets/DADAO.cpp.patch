@@ -1,9 +1,9 @@
 diff --git a/clang/lib/CodeGen/Targets/DADAO.cpp b/clang/lib/CodeGen/Targets/DADAO.cpp
 new file mode 100644
-index 000000000..4165875e1
+index 000000000..8942dbbef
 --- /dev/null
 +++ b/clang/lib/CodeGen/Targets/DADAO.cpp
-@@ -0,0 +1,569 @@
+@@ -0,0 +1,590 @@
 +//===--- DADAO.cpp - DADAO ABI Implementation -----------------------------===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -156,11 +156,25 @@ index 000000000..4165875e1
 +    }
 +
 +    if (!isAggregateTypeForABI(Ty)) {
-+      // `long double` is binary128: one 16-byte value carried in the RF bank
-+      // as an even/odd register pair (ADR-0030 D2, ADR-0031 D6), unlike the
-+      // 8-byte double which uses a single slot.
-+      if (Ty->isSpecificBuiltinType(BuiltinType::LongDouble)) {
++      // `long double` and `__float128` are both binary128: one 16-byte value
++      // carried in the RF bank as an even/odd register pair (ADR-0030 D2,
++      // ADR-0031 D6), unlike the 8-byte double which uses a single slot.
++      // `__float128` maps to BuiltinType::Float128 (DADAO.h sets HasFloat128 /
++      // Float128Format = IEEEquad, ADR-0030); any other frontend spelling that
++      // resolves to the same Float128 type follows this branch too.
++      if (Ty->isSpecificBuiltinType(BuiltinType::LongDouble) ||
++          Ty->isSpecificBuiltinType(BuiltinType::Float128)) {
 +        C.Bank = ValBank::RF;
++        C.Slots = 2;
++        C.Is16 = true;
++        return C;
++      }
++      // `__int128`/`unsigned __int128` are 16-byte values carried in the RD
++      // bank as an even/odd register pair with the high half in the even
++      // slot (ADR-0031 D6/D7; the same 16-byte rule as binary128).
++      if (Ty->isSpecificBuiltinType(BuiltinType::Int128) ||
++          Ty->isSpecificBuiltinType(BuiltinType::UInt128)) {
++        C.Bank = ValBank::RD;
 +        C.Slots = 2;
 +        C.Is16 = true;
 +        return C;
@@ -350,8 +364,15 @@ index 000000000..4165875e1
 +    // The value's source image in each path.  Aggregates load once from the
 +    // merged address; scalars produce a value in each path (their register and
 +    // stack encodings differ for f32, see below).
++    // A 16-byte scalar (binary128 or __int128) is not read through
++    // scalarFromSlot: its value spans two slots and is loaded as one 16-byte
++    // memory image (the register save area / stack holds it in big-endian
++    // order, high half first) and reassembled by EmitLoadOfAnyValue.
 +    bool IsScalar = !isAggregateTypeForABI(Ty) && !Ty->isAnyComplexType() &&
-+                    !Ty->isSpecificBuiltinType(BuiltinType::LongDouble);
++                    !Ty->isSpecificBuiltinType(BuiltinType::LongDouble) &&
++                    !Ty->isSpecificBuiltinType(BuiltinType::Float128) &&
++                    !Ty->isSpecificBuiltinType(BuiltinType::Int128) &&
++                    !Ty->isSpecificBuiltinType(BuiltinType::UInt128);
 +    Address InAddr = Address::invalid();
 +    Address StackAddr = Address::invalid();
 +    llvm::Value *InVal = nullptr, *StackVal = nullptr;

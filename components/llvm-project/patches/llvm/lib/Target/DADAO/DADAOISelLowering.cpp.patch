@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelLowering.cpp b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
 new file mode 100644
-index 000000000..3b4ff8d8e
+index 000000000..45763e76c
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
-@@ -0,0 +1,3160 @@
+@@ -0,0 +1,3230 @@
 +//===-- DADAOISelLowering.cpp - DADAO DAG Lowering Impl ---------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -91,29 +91,50 @@ index 000000000..3b4ff8d8e
 +    DADAO::rf8,  DADAO::rf9,  DADAO::rf10, DADAO::rf11,
 +    DADAO::rf12, DADAO::rf13, DADAO::rf14, DADAO::rf15};
 +
-+/// Rewrite the two 64-bit parts of every binary128 value to the f128 "marker"
-+/// so CC_DADAO / RetCC_DADAO can recognise them as one value.  Works for both
++/// RD argument slots, in allocation order (contract-abi.md).  A 16-byte
++/// integer value uses an even/odd pair here, exactly like binary128 in RF.
++static const MCPhysReg DADAOArgRDRegs[] = {
++    DADAO::rd16, DADAO::rd17, DADAO::rd18, DADAO::rd19,
++    DADAO::rd20, DADAO::rd21, DADAO::rd22, DADAO::rd23,
++    DADAO::rd24, DADAO::rd25, DADAO::rd26, DADAO::rd27,
++    DADAO::rd28, DADAO::rd29, DADAO::rd30, DADAO::rd31};
++
++/// RD return slots (contract-abi.md).
++static const MCPhysReg DADAORetRDRegs[] = {
++    DADAO::rd8,  DADAO::rd9,  DADAO::rd10, DADAO::rd11,
++    DADAO::rd12, DADAO::rd13, DADAO::rd14, DADAO::rd15};
++
++/// Rewrite the two 64-bit parts of every 128-bit scalar value to a marker VT
++/// so CC_DADAO / RetCC_DADAO can recognise them as one value: f128 for
++/// binary128 (RF pair) and i128 for __int128 (RD pair).  Works for both
 +/// ISD::InputArg and ISD::OutputArg (same field names).
 +template <typename ArgT>
 +static SmallVector<ArgT, 16> markF128Halves(ArrayRef<ArgT> Args) {
 +  SmallVector<ArgT, 16> Marked(Args.begin(), Args.end());
-+  for (ArgT &A : Marked)
-+    if (A.OrigTy && A.OrigTy->isFP128Ty())
++  for (ArgT &A : Marked) {
++    if (!A.OrigTy)
++      continue;
++    if (A.OrigTy->isFP128Ty())
 +      A.VT = MVT::f128;
++    else if (A.OrigTy->isIntegerTy(128))
++      A.VT = MVT::i128;
++  }
 +  return Marked;
 +}
 +
-+/// CCAssignFn (CCCustom) rule for one i64 half of a binary128 argument.
-+/// The first half decides the location of the WHOLE value:
-+///   * the lowest even-numbered RF slot whose odd neighbour is also free --
-+///     an odd cursor is skipped, not used as a pair start (ADR-0031 D6);
++/// CCAssignFn (CCCustom) rule shared by the 16-byte even/odd argument pairs
++/// (binary128 in RF, __int128 in RD).  The first half decides the location of
++/// the WHOLE value:
++///   * the lowest even-numbered slot of `Regs` whose odd neighbour is also
++///     free -- an odd cursor is skipped, not used as a pair start (ADR-0031
++///     D6);
 +///   * otherwise one 16-byte, 16-byte-aligned stack slot (all-or-nothing:
 +///     a value is never split between registers and the stack, ADR-0030 D2).
 +/// The second half consumes the location remembered for it.
-+static bool CC_DADAO_F128_Pair(unsigned &ValNo, MVT &ValVT, MVT &LocVT,
-+                               CCValAssign::LocInfo &LocInfo,
-+                               ISD::ArgFlagsTy &ArgFlags, CCState &State) {
-+  assert(ValVT == MVT::f128 && "marker VT expected");
++static bool assignDADAOEvenPair(unsigned &ValNo, MVT &ValVT, MVT &LocVT,
++                                CCValAssign::LocInfo &LocInfo,
++                                ISD::ArgFlagsTy &ArgFlags, CCState &State,
++                                ArrayRef<MCPhysReg> Regs) {
 +  LocVT = MVT::i64;
 +  LocInfo = CCValAssign::Full;
 +
@@ -121,17 +142,16 @@ index 000000000..3b4ff8d8e
 +
 +  if (ArgFlags.isSplit() && !ArgFlags.isSplitEnd()) {
 +    // First half (high, big-endian part order).
-+    const unsigned Num = std::size(DADAOArgRFRegs);
++    const unsigned Num = Regs.size();
 +    unsigned Even = Num;
 +    for (unsigned I = 0; I + 1 < Num; I += 2)
-+      if (!State.isAllocated(DADAOArgRFRegs[I]) &&
-+          !State.isAllocated(DADAOArgRFRegs[I + 1])) {
++      if (!State.isAllocated(Regs[I]) && !State.isAllocated(Regs[I + 1])) {
 +        Even = I;
 +        break;
 +      }
 +    if (Even != Num) {
-+      MCRegister EvenReg = State.AllocateReg(DADAOArgRFRegs[Even]);
-+      MCRegister OddReg = State.AllocateReg(DADAOArgRFRegs[Even + 1]);
++      MCRegister EvenReg = State.AllocateReg(Regs[Even]);
++      MCRegister OddReg = State.AllocateReg(Regs[Even + 1]);
 +      State.addLoc(CCValAssign::getReg(ValNo, ValVT, EvenReg, LocVT, LocInfo));
 +      Pending.push_back(
 +          CCValAssign::getReg(ValNo + 1, ValVT, OddReg, LocVT, LocInfo));
@@ -155,22 +175,59 @@ index 000000000..3b4ff8d8e
 +  return false;
 +}
 +
-+/// CCAssignFn (CCCustom) rule for one i64 half of a binary128 return value.
-+/// Parts arrive in [high, low] order, so rf8 gets the high half and rf9 the
-+/// low half (ADR-0030 D2 / ADR-0031 D6).  Exhausting rf8..rf15 fails, which
-+/// makes CanLowerReturn demote the return to a hidden sret pointer.
-+static bool RetCC_DADAO_F128(unsigned &ValNo, MVT &ValVT, MVT &LocVT,
-+                             CCValAssign::LocInfo &LocInfo,
-+                             ISD::ArgFlagsTy &ArgFlags, CCState &State) {
++/// binary128 (long double / __float128) argument: RF even/odd pair.
++static bool CC_DADAO_F128_Pair(unsigned &ValNo, MVT &ValVT, MVT &LocVT,
++                               CCValAssign::LocInfo &LocInfo,
++                               ISD::ArgFlagsTy &ArgFlags, CCState &State) {
 +  assert(ValVT == MVT::f128 && "marker VT expected");
++  return assignDADAOEvenPair(ValNo, ValVT, LocVT, LocInfo, ArgFlags, State,
++                             DADAOArgRFRegs);
++}
++
++/// 128-bit integer argument: RD even/odd pair (same 16-byte rule).
++static bool CC_DADAO_I128_Pair(unsigned &ValNo, MVT &ValVT, MVT &LocVT,
++                               CCValAssign::LocInfo &LocInfo,
++                               ISD::ArgFlagsTy &ArgFlags, CCState &State) {
++  assert(ValVT == MVT::i128 && "marker VT expected");
++  return assignDADAOEvenPair(ValNo, ValVT, LocVT, LocInfo, ArgFlags, State,
++                             DADAOArgRDRegs);
++}
++
++/// CCAssignFn (CCCustom) rule shared by the 16-byte even/odd returns.
++/// Parts arrive in [high, low] order, so the first slot gets the high half and
++/// the second the low half (ADR-0030 D2 / ADR-0031 D6).  Exhausting the
++/// return slots fails, which makes CanLowerReturn demote the return to a
++/// hidden sret pointer.
++static bool retDADAOEvenPair(unsigned &ValNo, MVT &ValVT, MVT &LocVT,
++                             CCValAssign::LocInfo &LocInfo,
++                             ISD::ArgFlagsTy &ArgFlags, CCState &State,
++                             ArrayRef<MCPhysReg> Regs) {
 +  (void)ArgFlags;
 +  LocVT = MVT::i64;
 +  LocInfo = CCValAssign::Full;
-+  MCRegister Reg = State.AllocateReg(DADAORetRFRegs);
++  MCRegister Reg = State.AllocateReg(Regs);
 +  if (!Reg)
 +    return false;
 +  State.addLoc(CCValAssign::getReg(ValNo, ValVT, Reg, LocVT, LocInfo));
 +  return true;
++}
++
++/// binary128 return: rf8 (high half) then rf9 (low half).
++static bool RetCC_DADAO_F128(unsigned &ValNo, MVT &ValVT, MVT &LocVT,
++                             CCValAssign::LocInfo &LocInfo,
++                             ISD::ArgFlagsTy &ArgFlags, CCState &State) {
++  assert(ValVT == MVT::f128 && "marker VT expected");
++  return retDADAOEvenPair(ValNo, ValVT, LocVT, LocInfo, ArgFlags, State,
++                          DADAORetRFRegs);
++}
++
++/// __int128 return: rd8 (high half) then rd9 (low half).
++static bool RetCC_DADAO_I128(unsigned &ValNo, MVT &ValVT, MVT &LocVT,
++                             CCValAssign::LocInfo &LocInfo,
++                             ISD::ArgFlagsTy &ArgFlags, CCState &State) {
++  assert(ValVT == MVT::i128 && "marker VT expected");
++  return retDADAOEvenPair(ValNo, ValVT, LocVT, LocInfo, ArgFlags, State,
++                          DADAORetRDRegs);
 +}
 +
 +// Generated calling-convention assigners CC_DADAO / RetCC_DADAO
@@ -933,18 +990,29 @@ index 000000000..3b4ff8d8e
 +  uint64_t StackOff = 0;
 +
 +  for (unsigned I = 0, E = Locs.size(); I != E;) {
-+    // f128 halves are not tagged with InConsecutiveRegs (fp128 is a scalar
-+    // type); they are recognised by the marker added in markF128Halves and
-+    // must be re-allocated as one even RF pair (ADR-0031 D6).
++    // f128 / i128 halves are not tagged with InConsecutiveRegs (both are
++    // scalar types); they are recognised by the marker added in
++    // markF128Halves and must be re-allocated as one even pair -- RF for
++    // binary128, RD for __int128 (ADR-0031 D6).
 +    const bool IsF128Start = Args[I].OrigTy &&
 +                             Args[I].OrigTy->isFP128Ty() &&
 +                             Args[I].Flags.isSplit() &&
 +                             !Args[I].Flags.isSplitEnd();
-+    if (IsF128Start) {
-+      if (I + 1 >= E || !Args[I + 1].OrigTy ||
-+          !Args[I + 1].OrigTy->isFP128Ty())
-+        report_fatal_error("DADAO: unpaired binary128 argument half");
-+      unsigned Next = NextSlot[2];
++    const bool IsI128Start = Args[I].OrigTy &&
++                             Args[I].OrigTy->isIntegerTy(128) &&
++                             Args[I].Flags.isSplit() &&
++                             !Args[I].Flags.isSplitEnd();
++    if (IsF128Start || IsI128Start) {
++      const unsigned Bank = IsF128Start ? 2 : 0;
++      const bool PairedNext =
++          I + 1 < E && Args[I + 1].OrigTy &&
++          (IsF128Start ? Args[I + 1].OrigTy->isFP128Ty()
++                       : Args[I + 1].OrigTy->isIntegerTy(128));
++      if (!PairedNext)
++        report_fatal_error(IsF128Start
++                               ? "DADAO: unpaired binary128 argument half"
++                               : "DADAO: unpaired __int128 argument half");
++      unsigned Next = NextSlot[Bank];
 +      bool Fits = false, Skip = false;
 +      if (Next & 1) {
 +        Fits = (Next + 3 <= 32);
@@ -955,9 +1023,9 @@ index 000000000..3b4ff8d8e
 +      if (Fits) {
 +        if (Skip)
 +          ++Next;
-+        Locs[I].convertToReg(dadaoRegFor(2, Next));
-+        Locs[I + 1].convertToReg(dadaoRegFor(2, Next + 1));
-+        NextSlot[2] = Next + 2;
++        Locs[I].convertToReg(dadaoRegFor(Bank, Next));
++        Locs[I + 1].convertToReg(dadaoRegFor(Bank, Next + 1));
++        NextSlot[Bank] = Next + 2;
 +      } else {
 +        // ADR-0031 D7: a 16-byte value occupies two 8-byte slots and must be
 +        // 16-byte aligned on the stack; skip one slot when the cursor is odd.
@@ -1152,13 +1220,14 @@ index 000000000..3b4ff8d8e
 +      // Bank comes from the register CC_DADAO actually assigned (rb* for
 +      // pointers, rd* for scalars, rf* for floating point); the vreg class must
 +      // match it so the register allocator cannot put a value in the wrong bank
-+      // (C1/C2; FP: contract-abi.md). A binary128 half is a 64-bit
-+      // integer part even though it lives in an RF slot (LLVM-106t): keep it in
-+      // GPRD so the later integer operations on the halves need no extra bank
-+      // move (`rf2rd` is inserted by copyPhysReg).
-+      const bool IsF128Half = VA.getValVT() == MVT::f128;
++      // (C1/C2; FP: contract-abi.md). A binary128/__int128 half is a 64-bit
++      // integer part even though binary128 lives in an RF slot (LLVM-106t):
++      // keep it in GPRD so the later integer operations on the halves need no
++      // extra bank move (`rf2rd` is inserted by copyPhysReg).
++      const bool Is128BitHalf =
++          VA.getValVT() == MVT::f128 || VA.getValVT() == MVT::i128;
 +      const TargetRegisterClass *RC =
-+          IsF128Half                                           ? &DADAO::GPRDRegClass
++          Is128BitHalf                                         ? &DADAO::GPRDRegClass
 +          : DADAO::GPRBRegClass.contains(VA.getLocReg())       ? &DADAO::GPRBRegClass
 +          : DADAO::GPRFRegClass.contains(VA.getLocReg())       ? &DADAO::GPRFRegClass
 +                                                               : &DADAO::GPRDRegClass;
@@ -1738,10 +1807,11 @@ index 000000000..3b4ff8d8e
 +    SDValue Val = Copy.getValue(0);
 +    // The callee canonicalised a narrow return value; the caller only
 +    // truncates to the IR type (C5 D2: caller does not re-extend).  A
-+    // binary128 half is a 64-bit integer part (ValVT is only the marker); the
-+    // generic getCopyFromParts below reassembles the two halves into f128.
++    // binary128/__int128 half is a 64-bit integer part (ValVT is only the
++    // marker); the generic getCopyFromParts below reassembles the two halves
++    // into f128/i128.
 +    if (!IsNarrowInt && VA.getValVT() != VA.getLocVT() &&
-+        VA.getValVT() != MVT::f128)
++        VA.getValVT() != MVT::f128 && VA.getValVT() != MVT::i128)
 +      Val = DAG.getNode(ISD::TRUNCATE, DL, VA.getValVT(), Val);
 +    InVals.push_back(Val);
 +  }

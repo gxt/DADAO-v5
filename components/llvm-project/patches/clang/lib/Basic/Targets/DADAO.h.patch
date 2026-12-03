@@ -1,9 +1,9 @@
 diff --git a/clang/lib/Basic/Targets/DADAO.h b/clang/lib/Basic/Targets/DADAO.h
 new file mode 100644
-index 000000000..d5d5c39c8
+index 000000000..da701caf8
 --- /dev/null
 +++ b/clang/lib/Basic/Targets/DADAO.h
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,124 @@
 +//===--- DADAO.h - Declare DADAO target feature support --------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -56,7 +56,10 @@ index 000000000..d5d5c39c8
 +    IntMaxType = Int64Type = SignedLong;
 +    IntPtrType = PtrDiffType = SignedLong;
 +    SizeType = UnsignedLong;
-+    SigAtomicType = SignedLong;
++    // `sig_atomic_t` is `int` on x86_64/aarch64/rv64 and in musl DADAO
++    // (arch/dadao/bits/alltypes.h.in: `TYPEDEF int sig_atomic_t;`); the
++    // three mainstream ISAs agree, so `__SIG_ATOMIC_TYPE__` is 32-bit int.
++    SigAtomicType = SignedInt;
 +    // `wchar_t` is the C library's `int` (musl DADAO port
 +    // arch/dadao/bits/alltypes.h.in:29 `TYPEDEF int wchar_t;`).  `wint_t` is
 +    // musl's `unsigned` (include/alltypes.h.in:37), so the two differ.

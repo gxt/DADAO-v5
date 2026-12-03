@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOCallingConv.td b/llvm/lib/Target/DADAO/DADAOCallingConv.td
 new file mode 100644
-index 000000000..26fae43e8
+index 000000000..f10f01755
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOCallingConv.td
-@@ -0,0 +1,137 @@
+@@ -0,0 +1,146 @@
 +//===-- DADAOCallingConv.td - DADAO Calling Conventions ---*- tablegen -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -60,6 +60,12 @@ index 000000000..26fae43e8
 +  // (never split).
 +  CCIfType<[f128], CCCustom<"CC_DADAO_F128_Pair">>,
 +
++  // `__int128` / `unsigned __int128` = two 64-bit halves in the RD bank.
++  // markF128Halves tags both halves with ValVT = i128 before analysis;
++  // CC_DADAO_I128_Pair assigns an EVEN/odd rd* pair (high half first) or one
++  // 16-byte/16-byte-aligned stack slot as a whole.  Must precede the i64 rule.
++  CCIfType<[i128], CCCustom<"CC_DADAO_I128_Pair">>,
++
 +  // Floating-point arguments -> RF bank (rf16..rf31), independent count
 +  // (contract-abi.md; M6, LLVM-066t). HFA elements (all f32 or all
 +  // f64, <= 8 of them) flatten to individual floating-point scalars upstream,
@@ -98,6 +104,9 @@ index 000000000..26fae43e8
 +  // (low half), in part order (ADR-0030 D2 / ADR-0031 D6).  Exhaustion leaves
 +  // the value unassigned so CanLowerReturn demotes the return to sret.
 +  CCIfType<[f128], CCCustom<"RetCC_DADAO_F128">>,
++  // `__int128` return: rd8 (high half) then rd9 (low half).  Exhaustion
++  // leaves the value unassigned so CanLowerReturn demotes it to sret.
++  CCIfType<[i128], CCCustom<"RetCC_DADAO_I128">>,
 +  CCIfType<[f32, f64], CCAssignToReg<[rf8, rf9, rf10, rf11, rf12, rf13, rf14,
 +                                       rf15]>>,
 +
