@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/semihosting.cc b/src/arch/dadao/semihosting.cc
 new file mode 100644
-index 0000000..393361b
+index 0000000..c17ff1a
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.cc
-@@ -0,0 +1,207 @@
+@@ -0,0 +1,239 @@
 +// DADAO FS semihosting implementation.
 +#include "arch/dadao/semihosting.hh"
 +
@@ -37,7 +37,7 @@ index 0000000..393361b
 +        {SYS_CLOSE, {"SYS_CLOSE", &Semihosting::callClose}},
 +        {SYS_WRITEC, {"SYS_WRITEC", &Semihosting::callConsoleWriteC}},
 +        {SYS_WRITE0, {"SYS_WRITE0", &Semihosting::callConsoleWrite0}},
-+        {SYS_WRITE, {"SYS_WRITE", &Semihosting::callWrite}},
++        {SYS_WRITE, {"SYS_WRITE", &Semihosting::callDadaoWrite}},
 +        {SYS_READ, {"SYS_READ", &Semihosting::callRead}},
 +        {SYS_READC, {"SYS_READC", &Semihosting::callReadC}},
 +        {SYS_ISERROR, {"SYS_ISERROR", &Semihosting::callIsError}},
@@ -129,6 +129,38 @@ index 0000000..393361b
 +    std::fflush(console);
 +    // No defined return value (spec): report QEMU's no-return marker.
 +    return retOK(noReturnMark);
++}
++
++Semihosting::RetErrno
++Semihosting::callDadaoWrite(
++        ThreadContext *tc, Handle handle, Addr addr, size_t size)
++{
++    // A handle the guest actually opened always wins, so SYS_OPEN(":tt") (or
++    // any other file) keeps working and the fallback cannot hijack it.  Only
++    // an *unopened* stdout/stderr handle 1/2 is the console, i.e. the sink
++    // named by --console-out, exactly where SYS_WRITEC / SYS_WRITE0 put their
++    // bytes.  This is a lookup fallback, not a reservation: SYS_OPEN still
++    // allocates its first handle from 1, so the guest-visible handle numbering
++    // is unchanged (same ruling as m20-qemu-005; contract-semihosting §3 fixes
++    // the SYS_WRITE parameter block but leaves the standard-handle mapping
++    // implicit, it is the standard 0/1/2 model of the chipyard responder).
++    if (handle < files.size() && files[handle])
++        return BaseSemihosting::callWrite(tc, handle, addr, size);
++    if (handle != 1 && handle != 2)
++        return BaseSemihosting::callWrite(tc, handle, addr, size);
++
++    // Read the guest buffer once (PA, contract-semihosting §2) and write it as
++    // a single block so multi-byte and bulk writes reach the sink in order.
++    // Arm semihosting SYS_WRITE returns the number of bytes *not* written.
++    if (size == 0)
++        return RetErrno(0, 0);
++    std::vector<uint8_t> buffer(size);
++    portProxy(tc).readBlob(addr, buffer.data(), buffer.size());
++    DDUMP(Semihosting, buffer.data(), buffer.size());
++    const size_t written =
++            std::fwrite(buffer.data(), 1, buffer.size(), console);
++    std::fflush(console);
++    return RetErrno(size - written, written == size ? 0 : EIO);
 +}
 +
 +Semihosting::RetErrno

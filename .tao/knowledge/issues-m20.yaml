@@ -1412,9 +1412,9 @@
   - qemu
   - gem5
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-gem5-018
   title: 【P2】semihosting `SYS_WRITE(handle 1)` 在 `qemu-system-dadao` 与 gem5 不落 chardev
     （`SYS_WRITEC` 正常、chipyard RTL 正常）：`tools/testcases/integ/cfx3` 探针的签名/console 输出不得不走逐字节回落（`PUTBUF`
     先试 `SYS_WRITE` 再回落 `SYS_WRITEC`，签名 dump 同形）。对照：同一 reserved 探针去掉逐字节回落后，QEMU Vast console

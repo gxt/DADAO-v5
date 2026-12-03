@@ -664,6 +664,11 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   （`DadaoISA::FsWorkload`）用 `System::physProxy` **PA 直通**（`contract-semihosting`
   §2：指针一律 PA、不经页表），SE 用 `TranslatingPortProxy`（其 guest 传 VA）；
   `--dump-semihost-services` 打印实际表。
+- **标准输出句柄**：`SYS_WRITE` 对**未打开**的 handle 1/2（stdout/stderr）回退到
+  `SYS_WRITEC`/`SYS_WRITE0` 同一个 `--console-out` sink（`m20-gem5-018`，与
+  `m20-qemu-005` 同口径）；这是**查找回退、不占号位**——guest 打开过的句柄
+  （如 `SYS_OPEN(":tt")`）优先，`SYS_OPEN` 首个句柄仍从 1 分配，handle 0 与
+  其它未打开句柄仍是 `EBADF`。
 - **宿主边界**：console（`SYS_WRITEC`/`SYS_WRITE0`）→ **宿主 stdout**
   （`--console-out <path>` 改写到宿主文件）；文件服务经共享层
   `files_root_dir` 前缀解析（DADAO 两个配置**不设**该参数 ⇒ 默认空串，文件名
