@@ -1865,3 +1865,18 @@
     根因是 `discussing.md` N28「cfx0 SRAM 地址归属」A/B/C 未裁：实现按 A（cfx0 SRAM 在
     `0x3ff_0000_0000`），spec 未同步。来源：m20-testcases-050（179 条记录中 29–32 失败）。
     处置：用户裁定 N28 后，按 A 改 spec/契约或按 B/C 改 RTL/基址；不得照引擎改期望。 2026-12-03 用户裁定 N28 = C：cfx0 无 SRAM；RTL 的 cfx0 cg6 块 0 必须归零/无空间，U 态测试改用 smon/hmon SRAM。
+- id: ISS-m20-541
+  scope:
+  - infra
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P2】`m20-infra-024` 把 musl `struct semid_ds.sem_nsems` 从 `unsigned short`
+    （POSIX/musl 公共 ABI）改成 `unsigned long`（内核 `semid64_ds` 布局），导致
+    `make check-tset-libc-smoke` 的 `api/main`（`libc-test src/api/sys_sem.c:
+    F(unsigned short, sem_nsems)`）在 master 基线红。处置：公共结构回 `u16`，
+    `semctl(IPC_SET/STAT)` 在 musl 内部用 `semid64_ds` 临时结构转换（高位清零/低 16 位写值），
+    不改 kernel UAPI/契约。来源：m20-testcases-052 完成区。落点：m20-infra-030。
