@@ -21,6 +21,10 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m19-testcases-009 | 2–4 h | `swym` 高位非零的 ILLI 路径与 hmon 返回策略（ISS-542） |
+| m19-testcases-010 | 2–4 h | tohost 客户端收尾改非 `call` 入口（ISS-549） |
+| m19-idl-002 | 1–2 h | `idl_qemu_trace.py` BootROM 表偏移 0xE000→0x1F00（ISS-543） |
+| m19-chipyard-022 | 4–8 h | TSI-over-UART 失帧后重同步（ISS-548） |
 | m19-fpga-008 | 4–6 h | 全量 `tests/inst` 274 例上板（板上级 ~3 h）｜**等 fpga-007 合入** |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）

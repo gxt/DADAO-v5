@@ -489,3 +489,38 @@
     已有显式写法可照抄。建议落点：check_k6 增该行】
 
     【M20-11-30 复核 c：仍在——tests/unit/linux/check_k6.py:427 只应用 CONFIG_PINS + K6_SHELL_LINE，无 CONFIG_INITRAMFS_SOURCE；tools/linux/make_ldso_image.py:832-845 有可照抄写法。建议落点：check_k6 增该行；预估 15 min】
+- id: ISS-429
+  scope:
+  - infra
+  - testcases
+  - chipyard
+  milestone: null
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P2】节点上的 chipyard 模拟器在**固件/hex 变更后不会自动失效**：`sims/verilator/simulator-chipyard.harness-WumingTinyConfig` 与 `generated-src/.../gen-collateral/TLROM.sv` 仍是旧固件，三平台跑批会给出**假红**（实测 server207 在 `m12-chipyard-028` 合入后跑 `01-load-store` 得 37/235：chipyard 报点号、qemu/gem5 报 `0xF1`）。判据：`TLROM.sv` 解析的镜像 md5 必须等于 `bootrom_tiny.bin` 的 md5。处置：`rm -rf generated-src/<cfg> .classpath_cache/chipyard.jar` → `make verilog CONFIG=... -jN` → `make CONFIG=... -jN`。建议节点跑批前加一步自动校验（或 `run_asm_suite` 启动时比对 TLROM md5 并报错）。另：**节点无 JVM/JDK**（`java` 不存在、`/usr/lib/jvm` 空）⇒ 节点无法自行 elab/重建 chipyard 模拟器，只能同步主控机已验证的 Verilator 二进制（或先给节点装 JDK，需用户决定）。（M19→M20 移交 2026-12-03：M19 剩余工作集中在 FPGA 上板通道，该条归 M20）
+
+    【M20-11-30 复核 d：**待裁**——现码：tests/ee-tiny/run_inst_tiny.py 无 TLROM/bootrom md5 校验（grep 0），nodes.md 无节点 sim 同步/JDK 口径。选项：A 节点只同步主控机已验证的 Verilator 二进制，并在跑批入口加「TLROM 镜像 md5 == bootrom md5」校验（0.5 h，不需 JDK）；B 给节点装 JDK、允许节点自行 elab/重建】
+- id: ISS-451
+  scope:
+  - qemu
+  - infra
+  milestone: null
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】qemu 二进制 md5 依赖**源树 git 状态**：`scripts/qemu-version.sh` 用 `git describe --dirty`，源树脏时版本串带 `-dirty` ⇒ 同一源码重编得到不同 md5（实测：干净树三次全等 `72bc2b04…`；加一行注释变脏后两次均 `4091db00…`）。原先被误报为「链接非位可复现」，已订正。后果：以 md5 作基线/还原证据时必须确认源树干净，否则会出现假差异；处置：基线登记处注明「必须在干净树上取 md5」，或让安装根 md5 不参与判据（只用行为断言）。（M19→M20 移交 2026-12-03：M19 剩余工作集中在 FPGA 上板通道，该条归 M20）
+
+    【M20-11-30 复核 c：仍在——qemu 源树 scripts/qemu-version.sh:12 仍用 git describe --dirty；.tao/knowledge/nodes.md 与 docs/Process-07 均无「基线 md5 须在干净树取」条款（grep 0）。建议落点：文档加一句 + 基线登记处注明；预估 15 min】
+- id: ISS-545
+  scope:
+  - testcases
+  - qemu
+  - gem5
+  milestone: null
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: 【P3】semihosting `SYS_ELAPSED`/`TICKFREQ` 的时基三平台不可比：QEMU 返回**宿主时钟**、gem5/chipyard 返回**仿真 tick**，测试语料里的「10 s 自检」在后两者不成立 ⇒ ansibench 结果需按「差异分类」而非逐值比对。发现于 `m19-integ-001`（4/4 全部归因该时基）。处置：明确 `SYS_ELAPSED` 的规范口径（是否允许宿主时钟），或测试侧改为按指令数/周期而非秒。（M19→M20 移交 2026-12-03：M19 剩余工作集中在 FPGA 上板通道，该条归 M20）
+
+    【M20-11-30 复核 d：**待裁**——SYS_ELAPSED/TICKFREQ 时基：QEMU 返宿主时钟、gem5/chipyard 返仿真 tick（m19-integ-001 4/4 归因）。选项：A 契约明确允许宿主时钟，测试侧改按指令数/周期自检；B 契约要求仿真时基，QEMU 改为仿真 tick】
