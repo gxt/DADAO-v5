@@ -594,9 +594,9 @@
   - infra
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-integ-008
   title: '【P3】`check-run-artifacts` 对**正在写入**的测试结果目录误报：`tests/ee-user/run_libc_test_user.py`
     等 runner 在共享 `.dadao/tests/<suite>/<stamp>-…/` 下先建目录、后写 `run.json`/`run.log`/`meta.json`，若
     L1 恰在此窗口内运行 ⇒ `A2 missing run.json, run.log, meta.json` 假红（2026-11-29 `m20-linux-003`
