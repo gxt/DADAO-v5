@@ -30,6 +30,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-052 | 2026-12-03 22:23 | 4 h | libc dynamic malloc-brk-fail 根因修复（ISS-m20-038） |
 | m20-chipyard-014 | 2026-12-03 22:21 | 4 h | 签名 dump flush 竞争（ISS-m20-005 RTL 面；等 013） |
 | m20-idl-003 | 2026-12-03 22:09 | 2–3 h | 空/短签名流 3 次重试（ISS-m20-005 兜底） |
 | m20-gem5-019 | 2026-12-03 22:05 | 3 h | futex WAKE/REQUEUE EFAULT（通用 + DADAO，ISS-m20-004） |
