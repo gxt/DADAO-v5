@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..7497cca
+index 0000000..17eb9bb
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,6461 @@
+@@ -0,0 +1,7200 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -31,6 +31,7 @@ index 0000000..7497cca
 +#include <deque>
 +#include <list>
 +#include <limits>
++#include <map>
 +#include <memory>
 +#include <string>
 +#include <vector>
@@ -204,6 +205,44 @@ index 0000000..7497cca
 +// gem5's own RISC-V table keeps for it.  It is implemented so a guest that
 +// calls syscall(__NR_time) directly still gets Linux semantics.
 +constexpr uint64_t SysTimeLegacy = 1062;
++
++// SysV IPC (m20-infra-024): the numbers come from the same locked asm-generic
++// table as musl and QEMU (msgget 186 ... shmdt 197).  The SE layer keeps the
++// objects (queues, semaphore sets, shared segments) in this simulator process,
++// with the guest ABI's big-endian structs, so the host kernel's x86 SysV IPC
++// (and its little-endian structs / host-wide keys) is never involved.
++constexpr uint64_t SysMsgget = 186;
++constexpr uint64_t SysMsgctl = 187;
++constexpr uint64_t SysMsgrcv = 188;
++constexpr uint64_t SysMsgsnd = 189;
++constexpr uint64_t SysSemget = 190;
++constexpr uint64_t SysSemctl = 191;
++constexpr uint64_t SysSemop = 193;
++constexpr uint64_t SysShmget = 194;
++constexpr uint64_t SysShmctl = 195;
++constexpr uint64_t SysShmat = 196;
++constexpr uint64_t SysShmdt = 197;
++
++// ipc(2) command/flags values (asm-generic uapi linux/ipc.h): musl's
++// IPC_CMD() adds IPC_64 (0x100) to every cmd, so dispatch masks cmds to 0xff.
++constexpr int IpcCreat = 01000;
++constexpr int IpcExcl = 02000;
++constexpr int IpcNowait = 04000;
++constexpr int IpcRmid = 0;
++constexpr int IpcSet = 1;
++constexpr int IpcStat = 2;
++constexpr int MsgNoerror = 010000;
++// semctl(2) commands (linux/sem.h).
++constexpr int SemGetpid = 11;
++constexpr int SemGetval = 12;
++constexpr int SemGetall = 13;
++constexpr int SemGetncnt = 14;
++constexpr int SemGetzcnt = 15;
++constexpr int SemSetval = 16;
++constexpr int SemSetall = 17;
++// shmat(2) flags (linux/shm.h).
++constexpr int ShmRdonly = 010000;
++constexpr int ShmRnd = 020000;
 +
 +// AT_* constants from the locked asm-generic uapi.
 +constexpr int AtFdcwd = -100;
@@ -5714,6 +5753,644 @@ index 0000000..7497cca
 +
 +DadaoLoader dadaoLoader;
 +
++
++// --- SysV IPC objects (m20-infra-024) --------------------------------------
++//
++// The kernel keeps the asm-generic `ipc64_perm`: `mode` is a 32-bit
++// `__kernel_mode_t` at offset 20, `seq` a 16-bit field at 24, and the natural
++// 8-byte alignment of `__kernel_ulong_t` leaves a 4-byte hole at 28 (the
++// objects are 48/120/88/112 bytes, not the 44 in the task text -- the text
++// ignored that alignment hole).  Everything below is packed field by field in
++// guest byte order, so the SE layer is independent of the host's structure
++// layout and of the host kernel's SysV IPC (which is little-endian x86 here).
++//
++// Scope: one queue/semaphore/segment table per simulation.  Message and
++// semaphore blocking, SEM_UNDO, and live cross-process sharing of an attached
++// segment are NOT modelled: a call that would block is an explicit GAP fatal
++// instead of a silent EAGAIN, and shmat/shmdt copy the segment in/out (the
++// libc-test corpus attaches in one process at a time and detaches before
++// fork).  The remaining GAPs are listed in this task's task book.
++struct IpcPerm
++{
++    uint32_t key = 0;
++    uint32_t uid = 0;
++    uint32_t gid = 0;
++    uint32_t cuid = 0;
++    uint32_t cgid = 0;
++    uint32_t mode = 0;
++    uint16_t seq = 0;
++};
++
++struct IpcMessage
++{
++    uint64_t type = 0;
++    std::vector<uint8_t> data;
++};
++
++struct IpcMsgQueue
++{
++    int id = 0;
++    IpcPerm perm;
++    uint64_t cbytes = 0;
++    uint64_t qbytes = 16384;      // MSGMNB
++    uint64_t stime = 0;
++    uint64_t rtime = 0;
++    uint64_t ctime = 0;
++    uint32_t lspid = 0;
++    uint32_t lrpid = 0;
++    std::vector<IpcMessage> messages;
++};
++
++struct IpcSemSet
++{
++    int id = 0;
++    IpcPerm perm;
++    uint64_t otime = 0;
++    uint64_t ctime = 0;
++    std::vector<int> values;
++    std::vector<uint32_t> lastpid;
++};
++
++struct IpcShmSeg
++{
++    int id = 0;
++    IpcPerm perm;
++    uint64_t size = 0;
++    std::vector<uint8_t> data;
++    uint32_t cpid = 0;
++    uint32_t lpid = 0;
++    uint64_t nattch = 0;
++    uint64_t atime = 0;
++    uint64_t dtime = 0;
++    uint64_t ctime = 0;
++};
++
++struct IpcShmAttachment
++{
++    int id = 0;
++    uint64_t size = 0;
++};
++
++std::vector<IpcMsgQueue> ipcMsgQueues;
++std::vector<IpcSemSet> ipcSemSets;
++std::vector<IpcShmSeg> ipcShmSegs;
++std::map<std::pair<DadaoISA::Process *, Addr>, IpcShmAttachment>
++    ipcShmAttachments;
++int ipcNextId = 1;
++
++uint64_t
++ipcNow()
++{
++    return static_cast<uint64_t>(::time(nullptr));
++}
++
++IpcPerm
++ipcMakePerm(uint32_t key, uint64_t flags, DadaoISA::Process *process)
++{
++    IpcPerm perm;
++    perm.key = key;
++    // The guest-visible uid/gid are the host's: the getuid family below is
++    // answered with ::getuid()/::geteuid(), not with the Process params.
++    perm.uid = perm.cuid = static_cast<uint32_t>(::geteuid());
++    perm.gid = perm.cgid = static_cast<uint32_t>(::getegid());
++    perm.mode = static_cast<uint32_t>(flags) & 0777;
++    return perm;
++}
++
++bool
++ipcMayRead(const IpcPerm &perm, DadaoISA::Process *process)
++{
++    const uint32_t uid = static_cast<uint32_t>(::geteuid());
++    const uint32_t gid = static_cast<uint32_t>(::getegid());
++    if (uid == 0 || uid == perm.uid || uid == perm.cuid)
++        return true;
++    if (gid == perm.gid || gid == perm.cgid)
++        return (perm.mode & 0440) == 0440;
++    return (perm.mode & 0444) == 0444;
++}
++
++bool
++ipcMayWrite(const IpcPerm &perm, DadaoISA::Process *process)
++{
++    const uint32_t uid = static_cast<uint32_t>(::geteuid());
++    const uint32_t gid = static_cast<uint32_t>(::getegid());
++    if (uid == 0 || uid == perm.uid || uid == perm.cuid)
++        return true;
++    if (gid == perm.gid || gid == perm.cgid)
++        return (perm.mode & 0220) == 0220;
++    return (perm.mode & 0222) == 0222;
++}
++
++bool
++ipcIsOwner(const IpcPerm &perm, DadaoISA::Process *process)
++{
++    const uint32_t uid = static_cast<uint32_t>(::geteuid());
++    return uid == 0 || uid == perm.uid || uid == perm.cuid;
++}
++
++void
++ipcPackPerm(uint8_t *out, const IpcPerm &perm)
++{
++    writeBigEndian32(out + 0, perm.key);
++    writeBigEndian32(out + 4, perm.uid);
++    writeBigEndian32(out + 8, perm.gid);
++    writeBigEndian32(out + 12, perm.cuid);
++    writeBigEndian32(out + 16, perm.cgid);
++    writeBigEndian32(out + 20, perm.mode);
++    writeBigEndian16(out + 24, perm.seq);
++    writeBigEndian16(out + 26, 0);
++    std::memset(out + 28, 0, 4);   // alignment hole before __unused1
++    writeBigEndian64(out + 32, 0);
++    writeBigEndian64(out + 40, 0);
++}
++
++void
++ipcUnpackPermSet(const uint8_t *in, IpcPerm &perm)
++{
++    perm.uid = readBigEndian32(in + 4);
++    perm.gid = readBigEndian32(in + 8);
++    perm.mode = readBigEndian32(in + 20) & 0777;
++}
++
++IpcMsgQueue *
++ipcFindMsgQueue(int id)
++{
++    for (auto &queue : ipcMsgQueues) {
++        if (queue.id == id)
++            return &queue;
++    }
++    return nullptr;
++}
++
++IpcSemSet *
++ipcFindSemSet(int id)
++{
++    for (auto &set : ipcSemSets) {
++        if (set.id == id)
++            return &set;
++    }
++    return nullptr;
++}
++
++IpcShmSeg *
++ipcFindShmSeg(int id)
++{
++    for (auto &seg : ipcShmSegs) {
++        if (seg.id == id)
++            return &seg;
++    }
++    return nullptr;
++}
++
++RegVal
++doIpcMsgget(DadaoISA::Process *process, uint32_t key, uint64_t flags)
++{
++    if (key != 0) {
++        for (auto &queue : ipcMsgQueues) {
++            if (queue.perm.key != key)
++                continue;
++            if ((flags & (IpcCreat | IpcExcl)) == (IpcCreat | IpcExcl))
++                return static_cast<RegVal>(-EEXIST);
++            return queue.id;
++        }
++        if (!(flags & IpcCreat))
++            return static_cast<RegVal>(-ENOENT);
++    }
++    IpcMsgQueue queue;
++    queue.id = ipcNextId++;
++    queue.perm = ipcMakePerm(key, flags, process);
++    queue.ctime = ipcNow();
++    ipcMsgQueues.push_back(queue);
++    return ipcMsgQueues.back().id;
++}
++
++RegVal
++doIpcMsgsnd(ThreadContext *tc, DadaoISA::Process *process, int id,
++            Addr msg_addr, uint64_t msgsz, uint64_t flags)
++{
++    IpcMsgQueue *queue = ipcFindMsgQueue(id);
++    if (queue == nullptr)
++        return static_cast<RegVal>(-EINVAL);
++    if (!ipcMayWrite(queue->perm, process))
++        return static_cast<RegVal>(-EACCES);
++    if (msgsz > (1u << 20))
++        return static_cast<RegVal>(-EINVAL);
++    if (queue->cbytes + msgsz > queue->qbytes) {
++        if (flags & IpcNowait)
++            return static_cast<RegVal>(-EAGAIN);
++        fatal("DADAO SE: SysV IPC blocking msgsnd is not modelled "
++              "(msgsz=%llu qbytes=%llu); the libc-test corpus uses "
++              "IPC_NOWAIT only", static_cast<unsigned long long>(msgsz),
++              static_cast<unsigned long long>(queue->qbytes));
++    }
++    std::vector<uint8_t> raw(8 + msgsz);
++    if (!readGuestBlob(tc, msg_addr, raw.data(), raw.size()))
++        return static_cast<RegVal>(-EFAULT);
++    IpcMessage message;
++    message.type = readBigEndian64(raw.data());
++    if (message.type == 0)
++        return static_cast<RegVal>(-EINVAL);
++    message.data.assign(raw.begin() + 8, raw.end());
++    queue->messages.push_back(std::move(message));
++    queue->cbytes += msgsz;
++    queue->stime = ipcNow();
++    queue->lspid = static_cast<uint32_t>(process->pid());
++    return 0;
++}
++
++RegVal
++doIpcMsgrcv(ThreadContext *tc, DadaoISA::Process *process, int id,
++            Addr msg_addr, uint64_t msgsz, int64_t msgtyp, uint64_t flags)
++{
++    IpcMsgQueue *queue = ipcFindMsgQueue(id);
++    if (queue == nullptr)
++        return static_cast<RegVal>(-EINVAL);
++    if (!ipcMayRead(queue->perm, process))
++        return static_cast<RegVal>(-EACCES);
++
++    auto match = queue->messages.end();
++    for (auto it = queue->messages.begin(); it != queue->messages.end(); ++it) {
++        if (msgtyp == 0 || (msgtyp > 0 && it->type == (uint64_t)msgtyp) ||
++            (msgtyp < 0 && it->type <= (uint64_t)(-msgtyp))) {
++            match = it;
++            break;
++        }
++    }
++    if (match == queue->messages.end()) {
++        if (flags & IpcNowait)
++            return static_cast<RegVal>(-ENOMSG);
++        fatal("DADAO SE: SysV IPC blocking msgrcv is not modelled; the "
++              "libc-test corpus uses IPC_NOWAIT only");
++    }
++    if (match->data.size() > msgsz && !(flags & MsgNoerror))
++        return static_cast<RegVal>(-E2BIG);
++
++    const size_t copied = std::min<size_t>(match->data.size(), msgsz);
++    std::vector<uint8_t> raw(8 + copied);
++    writeBigEndian64(raw.data(), match->type);
++    if (copied != 0)
++        std::memcpy(raw.data() + 8, match->data.data(), copied);
++    if (!writeGuestBlob(tc, msg_addr, raw.data(), raw.size()))
++        return static_cast<RegVal>(-EFAULT);
++
++    queue->cbytes -= match->data.size();
++    queue->messages.erase(match);
++    queue->rtime = ipcNow();
++    queue->lrpid = static_cast<uint32_t>(process->pid());
++    return static_cast<RegVal>(copied);
++}
++
++RegVal
++doIpcMsgctl(ThreadContext *tc, DadaoISA::Process *process, int id, int cmd,
++            Addr buf_addr)
++{
++    IpcMsgQueue *queue = ipcFindMsgQueue(id);
++    if (queue == nullptr)
++        return static_cast<RegVal>(-EINVAL);
++    switch (cmd & 0xff) {
++      case IpcStat: {
++        if (!ipcMayRead(queue->perm, process))
++            return static_cast<RegVal>(-EACCES);
++        uint8_t raw[120];
++        std::memset(raw, 0, sizeof(raw));
++        ipcPackPerm(raw, queue->perm);
++        writeBigEndian64(raw + 48, queue->stime);
++        writeBigEndian64(raw + 56, queue->rtime);
++        writeBigEndian64(raw + 64, queue->ctime);
++        writeBigEndian64(raw + 72, queue->cbytes);
++        writeBigEndian64(raw + 80, queue->messages.size());
++        writeBigEndian64(raw + 88, queue->qbytes);
++        writeBigEndian32(raw + 96, queue->lspid);
++        writeBigEndian32(raw + 100, queue->lrpid);
++        if (!writeGuestBlob(tc, buf_addr, raw, sizeof(raw)))
++            return static_cast<RegVal>(-EFAULT);
++        return 0;
++      }
++      case IpcSet: {
++        if (!ipcIsOwner(queue->perm, process))
++            return static_cast<RegVal>(-EPERM);
++        uint8_t raw[120];
++        if (!readGuestBlob(tc, buf_addr, raw, sizeof(raw)))
++            return static_cast<RegVal>(-EFAULT);
++        ipcUnpackPermSet(raw, queue->perm);
++        queue->qbytes = readBigEndian64(raw + 88);
++        if (queue->qbytes < queue->cbytes)
++            queue->qbytes = queue->cbytes;
++        queue->ctime = ipcNow();
++        return 0;
++      }
++      case IpcRmid: {
++        if (!ipcIsOwner(queue->perm, process))
++            return static_cast<RegVal>(-EPERM);
++        ipcMsgQueues.erase(ipcMsgQueues.begin() +
++                           (queue - ipcMsgQueues.data()));
++        return 0;
++      }
++      default:
++        fatal("DADAO SE: msgctl command %d not implemented (GAP, "
++              "m20-infra-024)", cmd & 0xff);
++    }
++}
++
++RegVal
++doIpcSemget(DadaoISA::Process *process, uint32_t key, int nsems,
++            uint64_t flags)
++{
++    if (key != 0) {
++        for (auto &set : ipcSemSets) {
++            if (set.perm.key != key)
++                continue;
++            if ((flags & (IpcCreat | IpcExcl)) == (IpcCreat | IpcExcl))
++                return static_cast<RegVal>(-EEXIST);
++            if (nsems > 0 && (size_t)nsems > set.values.size())
++                return static_cast<RegVal>(-EINVAL);
++            return set.id;
++        }
++        if (!(flags & IpcCreat))
++            return static_cast<RegVal>(-ENOENT);
++    }
++    if (nsems <= 0 || nsems > 32000)
++        return static_cast<RegVal>(-EINVAL);
++    IpcSemSet set;
++    set.id = ipcNextId++;
++    set.perm = ipcMakePerm(key, flags, process);
++    set.values.assign(nsems, 0);
++    set.lastpid.assign(nsems, 0);
++    set.ctime = ipcNow();
++    ipcSemSets.push_back(std::move(set));
++    return ipcSemSets.back().id;
++}
++
++RegVal
++doIpcSemctl(ThreadContext *tc, DadaoISA::Process *process, int id, int semnum,
++            int cmd, uint64_t arg)
++{
++    IpcSemSet *set = ipcFindSemSet(id);
++    if (set == nullptr)
++        return static_cast<RegVal>(-EINVAL);
++    const int command = cmd & 0xff;
++    if (command == SemGetval || command == SemGetpid ||
++        command == SemGetncnt || command == SemGetzcnt ||
++        command == SemSetval) {
++        if (semnum < 0 || (size_t)semnum >= set->values.size())
++            return static_cast<RegVal>(-EINVAL);
++    }
++    switch (command) {
++      case IpcStat: {
++        if (!ipcMayRead(set->perm, process))
++            return static_cast<RegVal>(-EACCES);
++        uint8_t raw[88];
++        std::memset(raw, 0, sizeof(raw));
++        ipcPackPerm(raw, set->perm);
++        writeBigEndian64(raw + 48, set->otime);
++        writeBigEndian64(raw + 56, set->ctime);
++        writeBigEndian64(raw + 64, set->values.size());
++        if (!writeGuestBlob(tc, static_cast<Addr>(arg), raw, sizeof(raw)))
++            return static_cast<RegVal>(-EFAULT);
++        return 0;
++      }
++      case IpcSet: {
++        if (!ipcIsOwner(set->perm, process))
++            return static_cast<RegVal>(-EPERM);
++        uint8_t raw[88];
++        if (!readGuestBlob(tc, static_cast<Addr>(arg), raw, sizeof(raw)))
++            return static_cast<RegVal>(-EFAULT);
++        ipcUnpackPermSet(raw, set->perm);
++        set->ctime = ipcNow();
++        return 0;
++      }
++      case IpcRmid: {
++        if (!ipcIsOwner(set->perm, process))
++            return static_cast<RegVal>(-EPERM);
++        ipcSemSets.erase(ipcSemSets.begin() + (set - ipcSemSets.data()));
++        return 0;
++      }
++      case SemGetval:
++        return set->values[semnum];
++      case SemGetpid:
++        return static_cast<RegVal>(set->lastpid[semnum]);
++      case SemGetncnt:
++      case SemGetzcnt:
++        return 0;   // no blocking semop waiters are modelled
++      case SemSetval:
++        set->values[semnum] = static_cast<int>(arg) & 0xffff;
++        set->otime = ipcNow();
++        return 0;
++      case SemGetall: {
++        std::vector<uint8_t> raw(set->values.size() * 2);
++        for (size_t i = 0; i < set->values.size(); ++i)
++            writeBigEndian16(raw.data() + 2 * i,
++                             static_cast<uint16_t>(set->values[i]));
++        if (!writeGuestBlob(tc, static_cast<Addr>(arg), raw.data(),
++                            raw.size()))
++            return static_cast<RegVal>(-EFAULT);
++        return 0;
++      }
++      case SemSetall: {
++        std::vector<uint8_t> raw(set->values.size() * 2);
++        if (!readGuestBlob(tc, static_cast<Addr>(arg), raw.data(),
++                           raw.size()))
++            return static_cast<RegVal>(-EFAULT);
++        for (size_t i = 0; i < set->values.size(); ++i)
++            set->values[i] = readBigEndian16(raw.data() + 2 * i);
++        set->otime = ipcNow();
++        return 0;
++      }
++      default:
++        fatal("DADAO SE: semctl command %d not implemented (GAP, "
++              "m20-infra-024)", command);
++    }
++}
++
++RegVal
++doIpcSemop(ThreadContext *tc, DadaoISA::Process *process, int id,
++           Addr sops_addr, uint64_t nsops)
++{
++    IpcSemSet *set = ipcFindSemSet(id);
++    if (set == nullptr)
++        return static_cast<RegVal>(-EINVAL);
++    if (nsops == 0 || nsops > 1024)
++        return static_cast<RegVal>(-EINVAL);
++    std::vector<uint8_t> raw(nsops * 6);
++    if (!readGuestBlob(tc, sops_addr, raw.data(), raw.size()))
++        return static_cast<RegVal>(-EFAULT);
++
++    std::vector<int> next = set->values;
++    for (uint64_t i = 0; i < nsops; ++i) {
++        const uint8_t *op = raw.data() + 6 * i;
++        const unsigned semnum = readBigEndian16(op);
++        const int16_t delta = static_cast<int16_t>(readBigEndian16(op + 2));
++        const uint16_t flags = readBigEndian16(op + 4);
++        if (semnum >= next.size())
++            return static_cast<RegVal>(-EFBIG);
++        if (flags & 0x1000)   // SEM_UNDO
++            fatal("DADAO SE: SysV IPC SEM_UNDO is not modelled (GAP, "
++                  "m20-infra-024)");
++        if (delta > 0) {
++            if (next[semnum] + delta > 32767)
++                return static_cast<RegVal>(-ERANGE);
++            next[semnum] += delta;
++        } else if (delta < 0) {
++            if (next[semnum] >= -delta) {
++                next[semnum] += delta;
++            } else if (flags & IpcNowait) {
++                return static_cast<RegVal>(-EAGAIN);
++            } else {
++                fatal("DADAO SE: SysV IPC blocking semop is not modelled "
++                      "(GAP, m20-infra-024)");
++            }
++        } else {
++            if (next[semnum] != 0) {
++                if (flags & IpcNowait)
++                    return static_cast<RegVal>(-EAGAIN);
++                fatal("DADAO SE: SysV IPC blocking semop (wait-for-zero) "
++                      "is not modelled (GAP, m20-infra-024)");
++            }
++        }
++    }
++    for (uint64_t i = 0; i < nsops; ++i) {
++        const uint8_t *op = raw.data() + 6 * i;
++        set->lastpid[readBigEndian16(op)] =
++            static_cast<uint32_t>(process->pid());
++    }
++    set->values = std::move(next);
++    set->otime = ipcNow();
++    return 0;
++}
++
++RegVal
++doIpcShmget(DadaoISA::Process *process, uint32_t key, uint64_t size,
++            uint64_t flags)
++{
++    if (key != 0) {
++        for (auto &seg : ipcShmSegs) {
++            if (seg.perm.key != key)
++                continue;
++            if ((flags & (IpcCreat | IpcExcl)) == (IpcCreat | IpcExcl))
++                return static_cast<RegVal>(-EEXIST);
++            if (size != 0 && size > seg.size)
++                return static_cast<RegVal>(-EINVAL);
++            return seg.id;
++        }
++        if (!(flags & IpcCreat))
++            return static_cast<RegVal>(-ENOENT);
++    }
++    if (size == 0)
++        return static_cast<RegVal>(-EINVAL);
++    if (size > (1ull << 32))
++        return static_cast<RegVal>(-ENOMEM);
++    IpcShmSeg seg;
++    seg.id = ipcNextId++;
++    seg.perm = ipcMakePerm(key, flags, process);
++    seg.size = size;
++    seg.data.assign(size, 0);
++    seg.cpid = static_cast<uint32_t>(process->pid());
++    seg.ctime = ipcNow();
++    ipcShmSegs.push_back(std::move(seg));
++    return ipcShmSegs.back().id;
++}
++
++RegVal
++doIpcShmctl(ThreadContext *tc, DadaoISA::Process *process, int id, int cmd,
++            Addr buf_addr)
++{
++    IpcShmSeg *seg = ipcFindShmSeg(id);
++    if (seg == nullptr)
++        return static_cast<RegVal>(-EINVAL);
++    switch (cmd & 0xff) {
++      case IpcStat: {
++        if (!ipcMayRead(seg->perm, process))
++            return static_cast<RegVal>(-EACCES);
++        uint8_t raw[112];
++        std::memset(raw, 0, sizeof(raw));
++        ipcPackPerm(raw, seg->perm);
++        writeBigEndian64(raw + 48, seg->size);
++        writeBigEndian64(raw + 56, seg->atime);
++        writeBigEndian64(raw + 64, seg->dtime);
++        writeBigEndian64(raw + 72, seg->ctime);
++        writeBigEndian32(raw + 80, seg->cpid);
++        writeBigEndian32(raw + 84, seg->lpid);
++        writeBigEndian64(raw + 88, seg->nattch);
++        if (!writeGuestBlob(tc, buf_addr, raw, sizeof(raw)))
++            return static_cast<RegVal>(-EFAULT);
++        return 0;
++      }
++      case IpcSet: {
++        if (!ipcIsOwner(seg->perm, process))
++            return static_cast<RegVal>(-EPERM);
++        uint8_t raw[112];
++        if (!readGuestBlob(tc, buf_addr, raw, sizeof(raw)))
++            return static_cast<RegVal>(-EFAULT);
++        ipcUnpackPermSet(raw, seg->perm);
++        seg->ctime = ipcNow();
++        return 0;
++      }
++      case IpcRmid: {
++        if (!ipcIsOwner(seg->perm, process))
++            return static_cast<RegVal>(-EPERM);
++        ipcShmSegs.erase(ipcShmSegs.begin() + (seg - ipcShmSegs.data()));
++        return 0;
++      }
++      default:
++        fatal("DADAO SE: shmctl command %d not implemented (GAP, "
++              "m20-infra-024)", cmd & 0xff);
++    }
++}
++
++RegVal
++doIpcShmat(ThreadContext *tc, DadaoISA::Process *process, int id, Addr addr,
++           uint64_t flags)
++{
++    IpcShmSeg *seg = ipcFindShmSeg(id);
++    if (seg == nullptr)
++        return static_cast<RegVal>(-EINVAL);
++    const Addr page = process->pTable->pageSize();
++    Addr hint = addr;
++    if ((flags & ShmRnd) && hint != 0)
++        hint &= ~(page - 1);
++    uint64_t prot = ProtRead;
++    if (!(flags & ShmRdonly))
++        prot |= ProtWrite;
++    const uint64_t length = roundUp(seg->size, page);
++    const RegVal mapped = doMmap(process, hint, length, prot,
++                                 MapAnonymous | MapPrivate, -1, 0);
++    if (mapped < 0)
++        return mapped;
++    if (!writeGuestBlob(tc, static_cast<Addr>(mapped), seg->data.data(),
++                        seg->size)) {
++        doMunmap(process, static_cast<Addr>(mapped), length);
++        return static_cast<RegVal>(-EFAULT);
++    }
++    ipcShmAttachments[{process, static_cast<Addr>(mapped)}] =
++        IpcShmAttachment{id, seg->size};
++    ++seg->nattch;
++    seg->atime = ipcNow();
++    seg->lpid = static_cast<uint32_t>(process->pid());
++    return mapped;
++}
++
++RegVal
++doIpcShmdt(ThreadContext *tc, DadaoISA::Process *process, Addr addr)
++{
++    auto it = ipcShmAttachments.find({process, addr});
++    if (it == ipcShmAttachments.end())
++        return static_cast<RegVal>(-EINVAL);
++    const IpcShmAttachment attachment = it->second;
++    IpcShmSeg *seg = ipcFindShmSeg(attachment.id);
++    if (seg != nullptr) {
++        if (!readGuestBlob(tc, addr, seg->data.data(), seg->size))
++            return static_cast<RegVal>(-EFAULT);
++        if (seg->nattch != 0)
++            --seg->nattch;
++        seg->dtime = ipcNow();
++        seg->lpid = static_cast<uint32_t>(process->pid());
++    }
++    ipcShmAttachments.erase(it);
++    const Addr page = process->pTable->pageSize();
++    doMunmap(process, addr, roundUp(attachment.size, page));
++    return 0;
++}
++
 +} // anonymous namespace
 +
 +namespace DadaoISA
@@ -6411,6 +7088,68 @@ index 0000000..7497cca
 +      case SysShutdown: {
 +        result = doShutdown(process, static_cast<int>(args[0]),
 +                            static_cast<int>(args[1]));
++        break;
++      }
++
++      // SysV IPC (m20-infra-024).  The objects live in this simulator
++      // process with the guest's big-endian asm-generic layout; blocking
++      // message/semaphore waits and live multi-process segment sharing are
++      // explicit GAP fatals (not silent EAGAIN/ENOSYS).
++      case SysMsgget: {
++        result = doIpcMsgget(process, static_cast<uint32_t>(args[0]), args[1]);
++        break;
++      }
++      case SysMsgctl: {
++        result = doIpcMsgctl(tc, process, static_cast<int>(args[0]),
++                             static_cast<int>(args[1]),
++                             static_cast<Addr>(args[2]));
++        break;
++      }
++      case SysMsgsnd: {
++        result = doIpcMsgsnd(tc, process, static_cast<int>(args[0]),
++                             static_cast<Addr>(args[1]), args[2], args[3]);
++        break;
++      }
++      case SysMsgrcv: {
++        result = doIpcMsgrcv(tc, process, static_cast<int>(args[0]),
++                             static_cast<Addr>(args[1]), args[2],
++                             static_cast<int64_t>(args[3]), args[4]);
++        break;
++      }
++      case SysSemget: {
++        result = doIpcSemget(process, static_cast<uint32_t>(args[0]),
++                             static_cast<int>(args[1]), args[2]);
++        break;
++      }
++      case SysSemctl: {
++        result = doIpcSemctl(tc, process, static_cast<int>(args[0]),
++                             static_cast<int>(args[1]),
++                             static_cast<int>(args[2]), args[3]);
++        break;
++      }
++      case SysSemop: {
++        result = doIpcSemop(tc, process, static_cast<int>(args[0]),
++                            static_cast<Addr>(args[1]), args[2]);
++        break;
++      }
++      case SysShmget: {
++        result = doIpcShmget(process, static_cast<uint32_t>(args[0]),
++                             args[1], args[2]);
++        break;
++      }
++      case SysShmctl: {
++        result = doIpcShmctl(tc, process, static_cast<int>(args[0]),
++                             static_cast<int>(args[1]),
++                             static_cast<Addr>(args[2]));
++        break;
++      }
++      case SysShmat: {
++        result = doIpcShmat(tc, process, static_cast<int>(args[0]),
++                            static_cast<Addr>(args[1]), args[2]);
++        break;
++      }
++      case SysShmdt: {
++        result = doIpcShmdt(tc, process, static_cast<Addr>(args[0]));
 +        break;
 +      }
 +

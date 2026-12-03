@@ -114,3 +114,9 @@
 - **2026-11-28 `m18-linux-016`**
   - 摘要：**`__dadao_argmask` 补 `SYS_futex_waitv`(449) = 0x09**。`syscall(SYS_futex_waitv, &waitv, 1, 0, &to, CLOCK_MONOTONIC)` 的两个指针实参在变参调用里落 RB；掩码 0 时 `syscall()` 全按 `syscall_arg_t` 取 RD，内核便看到 `nr_futexes=0` ⇒ EINVAL。行与内核 `syscall_argmask.c`、QEMU/gem5 表同步（`check-syscall-abi` 覆盖）。`series` 26 不变（同文件既有补丁）。
   - 执行者：engineer
+
+## M20
+
+- **2026-12-03 `m20-infra-024`**
+  - 摘要：**撤销大端 `ipc_perm.mode` 补偿（删 `SYSCALL_IPC_BROKEN_MODE`，方案 B）+ D03 结构对齐**。`arch/dadao/syscall_arch.h` 删除该宏及「16 位 mode + pad」说明，改为注明 DADAO 内核保持 asm-generic `ipc64_perm`（`__kernel_mode_t` = 32 位 `unsigned int`、`mode` 在偏移 20）、musl `arch/generic/bits/ipc.h` 的 `mode_t` 同为 32 位且布局一致，无需位移补偿；`src/ipc/*ctl.c` 的 `>>16`/`<<16` 分支随之关闭。新增 DADAO 专用 `arch/dadao/bits/ipc.h`（`__ipc_perm_seq` 为 u16@24 + u16 pad，总 48 B，替换 generic 的 `int` seq）与 `arch/dadao/bits/sem.h`（`sem_nsems` 为 64 位 `unsigned long`@64，总 88 B，替换 generic 的 u16@70；`IPC_SET` 的 64..69 高位为零）；`msqid_ds`/`shmid_ds` 经 `struct ipc_perm` 自动同步为 120/112 B。补丁 3 份改/增（`series` 26→28）。
+  - 执行者：engineer

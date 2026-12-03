@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/syscall_arch.h b/arch/dadao/syscall_arch.h
 new file mode 100644
-index 0000000..9e43741
+index 0000000..7014cd3
 --- /dev/null
 +++ b/arch/dadao/syscall_arch.h
-@@ -0,0 +1,524 @@
+@@ -0,0 +1,520 @@
 +/*
 + * DADAO syscall entry/driver for musl.
 + *
@@ -64,23 +64,19 @@ index 0000000..9e43741
 +#define __SYSCALL_LL_O(x) (x)
 +
 +/*
-+ * Big-endian `ipc_perm.mode` placement (SysV IPC).
++ * SysV IPC `ipc_perm.mode` (m20-infra-024, 方案 B).
 + *
-+ * musl's struct ipc_perm (arch/generic/bits/ipc.h) carries `mode_t mode`, a
-+ * 32-bit object at offset 20, while the object the kernel (and QEMU's
-+ * linux-user target_ipc_perm, linux-user/generic/target_structs.h) reports has
-+ * a 16-bit mode followed by 16 bits of padding.  On a little-endian target
-+ * both readings coincide; on this big-endian target the 16-bit value lands in
-+ * the *high* half of musl's 32-bit field (measured: mode 0666 arrives as
-+ * 0x01b60000, so `mode & 0x1ff` is 0 -- that is the ipc_msg/ipc_shm failure
-+ * registered as ISS-249).
++ * The kernel keeps the asm-generic `ipc64_perm`: `__kernel_mode_t` is a 32-bit
++ * `unsigned int`, so `mode` is a 32-bit big-endian field at offset 20
++ * (include/uapi/asm-generic/ipcbuf.h; DADAO has no private ipcbuf.h).  musl's
++ * struct ipc_perm (arch/generic/bits/ipc.h) also carries a 32-bit `mode_t`
++ * there, so the two layouts agree and no compensation is needed.
 + *
-+ * musl ships exactly this compensation for its big-endian ports (arm, sh,
-+ * m68k, microblaze define it; src/ipc/*ctl.c multiplies by 0x10000 before
-+ * IPC_SET and shifts back after IPC_STAT), so the port uses the same switch
-+ * rather than inventing a private layout.
++ * Do NOT define SYSCALL_IPC_BROKEN_MODE here: that switch exists for the old
++ * big-endian ports whose kernel reports a 16-bit mode (arm/sh/m68k/
++ * microblaze).  DADAO is not one of them; enabling it in src/ipc/*ctl.c would
++ * shift the correct 32-bit 0x1b6 down to 0 (ISS-249, m20-infra-024).
 + */
-+#define SYSCALL_IPC_BROKEN_MODE
 +
 +/*
 + * Pointer-argument mask: bit i set <=> positional argument i is an address

@@ -1,0 +1,30 @@
+diff --git a/arch/dadao/bits/ipc.h b/arch/dadao/bits/ipc.h
+new file mode 100644
+index 0000000..1f43d09
+--- /dev/null
++++ b/arch/dadao/bits/ipc.h
+@@ -0,0 +1,24 @@
++/*
++ * DADAO SysV IPC permission block: the kernel keeps the asm-generic
++ * ipc64_perm (m20-infra-024, 方案 B), whose `mode` is a 32-bit
++ * __kernel_mode_t at offset 20 and whose `seq` is a 16-bit field at 24
++ * followed by 16 bits of pad.  The generic musl bits/ipc.h spells the
++ * sequence as an `int`; on this big-endian target that reads seq<<16, so the
++ * port spells the field at its kernel width.
++ *
++ * The natural 8-byte alignment of `long` leaves bytes 28..31 as padding, so
++ * this struct is 48 bytes -- the same object the kernel and QEMU use (the
++ * "44 bytes" figure ignores that alignment hole).
++ */
++struct ipc_perm {
++	key_t __ipc_perm_key;
++	uid_t uid;
++	gid_t gid;
++	uid_t cuid;
++	gid_t cgid;
++	mode_t mode;
++	unsigned short __ipc_perm_seq;
++	unsigned short __ipc_perm_pad;
++	long __pad1;
++	long __pad2;
++};

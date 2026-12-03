@@ -2,6 +2,8 @@ arch/dadao/arch.mak.patch
 arch/dadao/atomic_arch.h.patch
 arch/dadao/bits/alltypes.h.in.patch
 arch/dadao/bits/float.h.patch
+arch/dadao/bits/ipc.h.patch
+arch/dadao/bits/sem.h.patch
 arch/dadao/bits/setjmp.h.patch
 arch/dadao/bits/signal.h.patch
 arch/dadao/bits/syscall.h.in.patch
