@@ -1787,7 +1787,7 @@
   title: >-
     `check-musl-freshness` 把生成的 `config.mak` 当成“源输入”，而 `build_musl.py` 在 `config.mak`/`version.h` 更新后不会重建 `lib/crt1.o`（musl Makefile 不把 config 当 crt 依赖）⇒ L1 可红在陈旧 `crt1.o`。实测：`build-musl-shared` 不产出 crt1；删 `lib/crt1.o` 后 `build-musl` 才重建。处置：build_musl 在 config/version 更新时强制重建 crt1.o/crti/crtn，或 gate 排除生成文件并注明。
 
-- id: ISS-m20-483
+- id: ISS-m20-473
   scope:
   - testcases
   - chipyard
@@ -1800,7 +1800,7 @@
     因此阶段 B 未迁移；若后续把它纳入代表集会因字段错位读错计数。处置：按 ADR-0065 迁移 cg4 计数
     槽位并纳入索引，或明确标注为历史件不纳入。来源：m20-testcases-027 阶段 B 盘点。
 
-- id: ISS-m20-484
+- id: ISS-m20-474
   scope:
   - testcases
   - chipyard
