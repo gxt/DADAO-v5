@@ -833,9 +833,9 @@
   - testcases
   - qemu
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-052（dynamic + static + qemu-user 两档 PASS；libc-test prime 改为按现场 gap 动态 drain，见下）
   title: '【P3·KNOWN-RED 保留】libc-test **dynamic** 档基线红：`regression/malloc-brk-fail` 原文记 static/dynamic
     两档均 FAIL（`[292/340] FAIL`，exit 1），`m20-qemu-003` 已证为**基线子集**（未修 shared qemu 同样失败），与信号帧无关。归因指向
     libc.so 动态链接构建（`TESTCASES-104t` 记过同类）。处置：先定位是 brk 语义（qemu/user-mode 的 brk 上限）还是动态装载布局，再决定修或登记
@@ -854,7 +854,15 @@
     后不再发 `brk`/`mmap`、直接 `write` 成功）与现行 prime 补丁记录，落在 `docs/TestReports/M20-语料判读结论.md` §3。
     复评条件：qemu-user dynamic 基线转绿，或 mallocng 的 reclaim_gaps 捐赠/prime 预算重标定后 dynamic 稳定 PASS。
     关闭方式：**保留 open、不修**（修需改 libc-test 语料或 mallocng prime，超出语料判读范围）；复评条件成立或用户书面裁定迁
-    divergence 清单时再关闭。】'
+    divergence 清单时再关闭。】
+
+    【M20-12-03 已修（m20-testcases-052）：真根因 = mallocng 的垃圾回收把动态装载时 `reclaim_gaps()` 捐赠的
+    可写 PT_LOAD 两端 gap 切成 class-39 单槽组；`malloc(10000)`（class 33）在这些 class-39 槽仍空闲时会**嵌套**一个
+    class-33 组（class-33 的 3×10912=32736 恰好塞进 class-39 的 32752 槽），全程无 `brk`/`mmap` ⇒ 原 6×32736
+    固定 prime 假设捐赠槽数不变、且第 6 次 prime 又新开一个 2 槽 class-39 组留下 1 个空槽，dynamic 仍能复用。
+    修法（语料侧，仅 `src/regression/malloc-brk-fail.c`）：prime 改为**按现场 gap 动态 drain**——持续分配
+    32736 直到相邻两块落在同一 class-39 组（地址差 32752），释放这两块使该组整体空闲并被 mallocng 归还，
+    捐赠的单槽组保持占用；static/dynamic/qemu-user 两档均 PASS，回退即 dynamic 复红。musl 未改。】'
 - id: ISS-m20-039
   scope:
   - qemu
