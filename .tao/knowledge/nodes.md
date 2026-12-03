@@ -348,3 +348,16 @@
 - **L3（`make check-full`）**：在节点上跑到 `tset:m6-integration` 仍未结束（**> 50 min**，手动终止）；**对照主控机 6.9–8.0 min（4 次实测）** ⇒ 节点单核慢是主因（`server207` 是 E7-4820 @2.0 GHz，主控机 EPYC 7773X 单核快 4–6×）。
 - **含义（对「15 min 分档」很关键）**：单线程重的套件搬节点**不会变快、反而慢数倍**；6 台的收益只在**用例级可并行**时才成立（节点 vCPU 总量 ≈ 300 vs 主控机 64）。
 - **`check-arch`（L3 成员 `arch:cfx`）在节点上 rc=2**，原因未查（待办：可能依赖 chipyard 模拟器或某环境）。在查清前，节点不能算「L3 就绪」。
+
+## 13. 烧录机 `fire`（2026-12-03 接入，用户提供）
+
+- **接入**：反向隧道端口 **22001**；`~/.ssh/config` 有 `Host fire`（`HostName localhost` / `Port 22001` / `User ubuntu`），`ssh fire` 实测 rc=0。隧道是 ssh `-R`，**没有保活** ⇒ 烧录机重启或断网后需重连，否则表现为「端口不监听」。
+- **系统**：Ubuntu **24.04.5**（2026-12-03 由 24.04.4 `apt-get update && upgrade` 升上来，rc=0，用时 23 min）、内核 `6.8.0-151-generic`、**6 核 / 7 GiB**、`/` 116 G；装完 Vivado Lab 后 `/` 用 **68 %**（剩 36 G）。升级后 `/var/run/reboot-required` 仍在，重启由用户安排（`sudo` 已免密）。
+- **用途**：只做**烧录与板上验证**，不装仓库、不跑评测。载荷最小集与目录约定见 `docs/Process-07 §5d`（`~/fpga/<任务名>-<第几次尝试>-<日期>/`，不覆盖历史 attempt）。
+- **Vivado Lab Edition 2025.1.1**：`/tools/Xilinx/2025.1.1`（**4.8 G**）；安装包 `Vivado_Lab_Lin_2025.1.1_0912_0129.tar` 的 sha256/sha512 与同目录 `.digests`（PGP 签名）**逐位一致**；`vivado_lab -version` = `Vivado Lab Edition v2025.1.1 (64-bit)`。
+  - `settings64.sh` 已写入 `~/.bashrc`，但 **Ubuntu 的 `.bashrc` 对非交互 shell 提前 `return`** ⇒ 只在交互 shell 生效；非交互入口用包装脚本 `~/.local/bin/vivado_lab`（source settings 后 exec 真身），`bash -lc` 与直接调用均实测通过。
+  - 安装包已删（`~/vivado` 4.3 G 回收）；重装需重新获取 Lab Edition。
+- **cable 驱动与权限**：`.../2025.1.1/data/xicom/cable_drivers/lin64/install_script/install_drivers/install_drivers` 装好 `52-xilinx-{digilent-usb,ftdi-usb,pcusb}.rules`（Digilent / Xilinx / Xilinx-FTDI 三段 rc=0）；**装完必须拔插电缆**规则才生效。`ubuntu` 已加入 `dialout`（串口）+ `plugdev`（USB 编程器）。
+- **hw_server**：`connect_hw_server -url localhost:3121` 成功（`HW_SERVER_OK`）。
+- **当前缺口（2026-12-03 15:45 实测）**：`get_hw_targets` 为空。`lsusb` 只有 FT232R（`0403:6001`，`/dev/ttyUSB0`，UART）；**Digilent Adept 电缆（`0403:6010`，FT2232H，S/N `200300B18E35`）在 14:15:49 枚举成功后 1.1 s 自行 `USB disconnect`，此后未再出现**；15:45 的重新插拔**未在 `dmesg` 留下任何事件** ⇒ 先查 USB 端口/线缆，再查板上供电，最后才是驱动。
+- **`m19-fpga-006` 的派发条件②（烧录机 Lab Edition 就绪）已满足**，但需等上述电缆问题解决、且用户在场才可烧录。
