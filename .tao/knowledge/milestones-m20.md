@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-integ-011 | 1–1.5 天 | SYS_ISTTY 底层 isatty（方案 B，SEE/SBI 0.8.3） |
 | m20-infra-027 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（sa_mask/scope_id/sockopt/MINSIGSTKSZ/shminfo） |
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 | m20-infra-026 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
