@@ -1431,9 +1431,9 @@
   - linux
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-011
   title: '【P1】qemu-system 上 llvm-test-suite 计算型用例偶发内核直接终止：console 打印 `dadao: die
     mode=2 code=0x82` 后 hart 停住（QEMU rc=192 或维持不死），同例换一次启动可复跑通过。m20-testcases-040
     实测命中 `MultiSource/Benchmarks/BitBench/drop3`、`MultiSource/Benchmarks/Fhourstones-3.1`、
@@ -1464,9 +1464,9 @@
   - linux
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-012
   title: '【P2】qemu-system 上 `SingleSource/Benchmarks/Misc/mandel-2` 偶发内核 wedge：console 打印
     `K4 umon->smon: cause 0x100 is not a page-table cause; the supv channel has no verdict for it`
     后停住（QEMU 自行退出 rc=192，或宿主 watchdog 杀组）。同例在另一轮可完整跑完并 PASS（fpcmp 6162 B
@@ -1812,4 +1812,4 @@
     `tests/data/cfx/cfx-register-matrix.tsv` 除阶段 B 迁移的 4 个 monitor `cg15 rc2` 与 reserved
     8 行外，仍有 cg4/cg5/hart cg8/cg15 旧行与 applicability reserved 区间未核对；
     `check_cfx_coverage` 因此仍红（非本件门控）。处置：按 ADR-0065 全量重派生 matrix 并让
-    `check_cfx_coverage` 可达绿。来源：m20-testcases-027 阶段 B 盘点。
+    `check_cfx_coverage` 可达绿。来源：m20-testcases-027 阶段 B 盘点。 2026-12-03 关闭：当前模型（ADR-0066/m20-linux-012 重写）K0/K2/K5/K6/full suite 与 20+ 次启动未见 0x82；复开条件 = llvm-ts night 再命中 die mode=2 code=0x82。
