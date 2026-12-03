@@ -27,12 +27,15 @@ Vivado 的全局布局是迭代搜索，**没有用户可设的迭代上限**；
    | S3 | zzx-NF5280 | `-directive ExtraTimingOpt` | `-directive Explore` |
 
 2. **控制手段（硬性）**：
-   - 每臂加**外部 wall-clock 上限**（建议 4 h；`timeout`），超时即记 `TIMEOUT` 并保留日志，**不得**让它无限跑；
+   - 每臂加**分段上限**：`synth` 1 h、`place` **4 h**、`route` **2 h**（`timeout` 分开计时），任一阶段超时即记 `TIMEOUT(<阶段>)` 并保留日志，**不得**无限跑；
    - 布局结束后立刻 `write_checkpoint placed.dcp` 并检查**合法性**（是否报 `node overlaps`）；非法即记 `ILLEGAL`，不进入 route；
    - 记录每臂各阶段耗时（synth / place / route）。
 3. 产出对比表：`臂 / 节点 / 合法性 / WNS / TNS / failing / LUT / FF / BRAM / DSP / synth 耗时 / place 耗时 / route 耗时 / 是否超时`；与 018 的 `−7.702`（AltSpread+Explore）对比。
 4. 给结论：**当前 RTL 在最好用的策略下 100 MHz 的下界是多少**、哪条 directive 值得固化进 flow 默认值。
-5. 附一次**受控反例**：在任一节点上用 `place_design -directive Default` + 1 h 超时跑一次，验证「默认策略在 100 MHz 会超时/不合法」这一既知结论（有界、不烧满 5 h）。
+5. 附一次**受控反例**：在任一节点上用 `place_design -directive Default` + **2 h** 超时跑一次。
+   - 目的分两层：**2 h 内不完成 ⇒ 记 `TIMEOUT(place)`**，说明默认策略远慢于 `AltSpreadLogic_high`（后者 ~1–2 h 内合法布通）；
+   - 「最终是否合法」这一层**不重跑**：`m19-chipyard-018` 已有实测（5 h 14 m 后 `262 node overlaps`、`ERROR [Route 35-2]`），引用该记录即可。
+   - **不要**为复现非法状态烧 5 h。
 
 ## 验收（逐条贴真实 rc/输出）
 
