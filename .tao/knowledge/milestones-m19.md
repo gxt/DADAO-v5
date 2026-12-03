@@ -31,12 +31,12 @@
 | m19-integ-003 | 2026-12-03 20:26 | 4–6 h | 100 MHz 三节点布局策略扫掠（AltSpread/Explore/ExtraTimingOpt，同一载荷） |
 | m19-testcases-009 | 2026-12-03 20:20 | 2–4 h | `swym` 高位非零的 ILLI 路径与 hmon 返回策略（ISS-542） |
 | m19-fpga-008 | 2026-12-03 20:08 | 4–6 h | 全量 `tests/inst` 274 例上板（板上级 ~2.9 h） |
-| m19-idl-002 | 2026-12-03 20:08 | 1–2 h | `idl_qemu_trace.py` BootROM 表偏移 0xE000→0x1F00（ISS-543） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-idl-002 | 2026-12-03 20:23 | 复验 trace 表偏移 `0x1F00`（代码已随 m20-integ-008 在位）；ISS-543 关闭 |
 | m19-fpga-007 | 2026-12-03 20:06 | 板级批量 runner：16 例子集 16/16、37.6 s/例；FAIL 与 DESYNC 分流；全量估 2.86 h |
 | m19-gem5-008 | 2026-12-03 20:03 | gem5 Tiny FS 装载写 VERSION/MAILBOX（payload→VERSION→低半→高半）；Vast/K0 不变 |
 | m19-fpga-005 | 2026-12-03 18:05 | power 轮询 VERSION/MAILBOX 放核 + guest 侧 tohost semihosting（A）；BootROM 400 B |
