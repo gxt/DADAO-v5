@@ -211,9 +211,9 @@
   - gem5
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-gem5-012
   title: '【P1】gem5 SE 72/72 全量长尾仍未全绿（m20-gem5-003 重分诊后剩余项）：原 ISS-361 的「挂死」前提不成立——`clocale_mbfuncs`
     单核 2,992,041,018 inst / 2514 s 正常退出，修复后 1933 s pass；3 个抽样（ffbench 1667 s、backprop
     2174 s、sieve 3363 s）pass。剩余：72/72 全量未重跑；最大 `JM/lencod` 历史 18132 s@32 并发仍可能超 3600
@@ -1813,3 +1813,18 @@
     8 行外，仍有 cg4/cg5/hart cg8/cg15 旧行与 applicability reserved 区间未核对；
     `check_cfx_coverage` 因此仍红（非本件门控）。处置：按 ADR-0065 全量重派生 matrix 并让
     `check_cfx_coverage` 可达绿。来源：m20-testcases-027 阶段 B 盘点。 2026-12-03 关闭：当前模型（ADR-0066/m20-linux-012 重写）K0/K2/K5/K6/full suite 与 20+ 次启动未见 0x82；复开条件 = llvm-ts night 再命中 die mode=2 code=0x82。
+- id: ISS-m20-380
+  scope:
+  - gem5
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P3】`regression/raise-race` 在 gem5 SE 上 livelock：用例主线程发 100 次
+    `pthread_kill(SIGRTMIN+1)`、handler 内 `fork()` 计数 `c1`，最后 `while (c1<100);`
+    忙等。实测 38.7 h 100% CPU、guest 0 B 输出、stats 未写；5 次迭代探针把
+    `c1` 卡在 3/5 且 spins 持续增长 ⇒ 不是慢而是丢信号/不前进（gem5 SE 的
+    fork-in-signal-handler 路径）。来源：m20-gem5-012 收尾（`raise-probe/`）。
+    落点：定位 gem5 SE DADAO 的 RT signal 投递与 fork 交互，修后重跑 100 次原例。 2026-12-03 以三态收口：71 例分片 missing=[]（gem5 67 pass + nbench/XSBench 48h 后 pass = 69，lua/mafft 按用户裁定 aborted）；raise-race 单列 blocked 并另立 ISS-m20-380；用户 2026-12-01 裁定不要求 72 例全 pass。
