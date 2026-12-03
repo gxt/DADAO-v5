@@ -37,12 +37,12 @@
 | m20-infra-030 | 2026-12-03 23:21 | 2–3 h | semid_ds 公共 ABI 回 u16（IPC 转换），关 ISS-m20-541 |
 | m20-integ-012 | 2026-12-03 22:46 | 4–6 h | SYS_CLOSE=A(no-op)/SYS_ELAPSED=A(宿主时钟)；SEE/SBI 0.8.4（等 013） |
 | m20-chipyard-014 | 2026-12-03 22:21 | 4 h | 签名 dump flush 竞争（ISS-m20-005 RTL 面；等 013） |
-| m20-chipyard-013 | 2026-12-03 21:37 | 4–8 h | cfx0 无 SRAM（RTL 归零 + Kaiwu 笔误，N28 C） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-chipyard-013 | 2026-12-04 02:48 | cfx0 无 SRAM（N28=C）+ Kaiwu 0.4.10（ISS-m20-540） |
 | m20-gem5-018 | 2026-12-04 02:25 | semihosting SYS_WRITE(handle 1) 落 console（ISS-m20-190） |
 | m20-testcases-055 | 2026-12-04 01:42 | testcases 剩余工具批（407/left-003/058/155/461/156） |
 | m20-llvm-010 | 2026-12-04 01:12 | va_arg 128 位（fp128/int128）+ SigAtomicType=int（ABI 0.9.5） |

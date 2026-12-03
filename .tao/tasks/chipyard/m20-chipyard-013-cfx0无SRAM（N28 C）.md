@@ -6,7 +6,7 @@
 **可并行分片**：否（同改 `spec/Kaiwu` + chipyard 补丁，均为单写者；spec 笔误更正与 RTL 修正同一语义面，需同批落）
 **预估**：4–8 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（主控机私有 chipyard 树 + 私有 sim；`RISCV`/`firtool`/`openjdk-20` 环境见 `.tao/knowledge/nodes.md` §11）
 
 ## 背景（ISS-m20-540，P2）
