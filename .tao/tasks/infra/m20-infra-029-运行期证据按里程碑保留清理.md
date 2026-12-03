@@ -6,7 +6,7 @@
 **可并行分片**：否（单工具 + Makefile + 文档，同改 `tools/infra/` 与 `Makefile`）
 **预估**：2 h（参照 `archive_evidence.py` / `clean_stale_tmp.py` 同类工具派单→合入实测）
 **档位**：小改（复核 ≤20 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景
