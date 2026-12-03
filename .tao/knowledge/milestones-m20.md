@@ -34,13 +34,13 @@
 | m20-chipyard-018 | 2026-12-04 03:20 | 28–35 h | chipyard 剩余 RTL/工具批（阶段 1：非 RTL 9 条） |
 | m20-infra-033 | 2026-12-04 00:45 | 8–10 h | 跑批/构建基础设施批（阶段 1：050/087/372/465/left-016） |
 | m20-infra-030 | 2026-12-03 23:21 | 2–3 h | semid_ds 公共 ABI 回 u16（IPC 转换），关 ISS-m20-541 |
-| m20-integ-012 | 2026-12-03 22:46 | 4–6 h | SYS_CLOSE=A(no-op)/SYS_ELAPSED=A(宿主时钟)；SEE/SBI 0.8.4（等 013） |
 | m20-chipyard-014 | 2026-12-03 22:21 | 4 h | 签名 dump flush 竞争（ISS-m20-005 RTL 面；等 013） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-integ-012 | 2026-12-04 06:36 | SYS_CLOSE no-op / SYS_ELAPSED 宿主时钟；SEE/SBI 0.8.4、Kaiwu 0.4.11 |
 | m20-llvm-011 | 2026-12-04 06:16 | symdiff lit 期望按现场 mc 输出修正（ISS-m20-553） |
 | m20-integ-013 | 2026-12-04 05:14 | 引擎与测试一致性批（506/800/left-002/left-014/545/425） |
 | m20-chipyard-013 | 2026-12-04 02:48 | cfx0 无 SRAM（N28=C）+ Kaiwu 0.4.10（ISS-m20-540） |
