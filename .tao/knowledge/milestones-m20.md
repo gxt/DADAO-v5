@@ -28,6 +28,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-llvm-010 | 2026-12-03 17:57 | 2–4 h | va_arg 128 位（fp128/int128）+ SigAtomicType=int |
 | m20-infra-025 | 2026-12-03 17:00 | 4–6 h | ABI 类型宽度审计（64 位优先；三组只读盘点，待用户逐项裁定） |
 | m20-infra-024 | 2026-12-03 16:57 | 1–2 天 | SysV IPC ABI：musl/QEMU/gem5-SE 对齐 asm-generic |
 | m20-gem5-016 | 2026-12-03 16:50 | 1–2 天 | gem5 semihosting 服务指针 PA（ISS-120） |
