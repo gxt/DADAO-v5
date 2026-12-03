@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-integ-011 | 1–1.5 天 | SYS_ISTTY 底层 isatty（方案 B，SEE/SBI 0.8.3） |
 | m20-infra-027 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（sa_mask/scope_id/sockopt/MINSIGSTKSZ/shminfo） |
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 | m20-infra-026 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
@@ -31,6 +30,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-integ-011 | 2026-12-03 20:16 | 1–1.5 天 | SYS_ISTTY 底层 isatty（方案 B，SEE/SBI 0.8.3） |
 | m20-gem5-017 | 2026-12-03 20:04 | 2–4 h | gem5 FS boot info 交接（ISS-m20-121） |
 | m20-testcases-050 | 2026-12-03 19:14 | 2–4 h | check_cfx02_regs 期望表按 ADR-0065 重派生（ISS-301） |
 | m20-llvm-010 | 2026-12-03 17:57 | 2–4 h | va_arg 128 位（fp128/int128）+ SigAtomicType=int |
