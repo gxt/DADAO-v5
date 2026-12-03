@@ -21,8 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m19-chipyard-021 | 2–4 h | `+loadmem` 写 SRAM 握手字（VERSION/MAILBOX） |
-| m19-qemu-003 | 2–4 h | QEMU Tiny 装载写握手字（含 0x20→0x100 常量订正）｜**等 qemu 写者空闲** |
 | m19-gem5-008 | 2–4 h | gem5 Tiny FS 装载写握手字｜**等 gem5 写者空闲** |
 | m19-fpga-004 | 4–8 h | UART 引脚接线 + 宿主工具真机往返（读 VERSION/写 SRAM/白名单）｜**等 chipyard-019** |
 
@@ -30,6 +28,8 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-chipyard-021 | 2026-12-03 11:18 | 2–4 h | `+loadmem` 写 SRAM 握手字（VERSION/MAILBOX） |
+| m19-qemu-003 | 2026-12-03 11:18 | 2–4 h | QEMU Tiny 装载写握手字（含 0x20→0x100 常量订正） |
 | m19-fpga-003 | 2026-12-03 08:19 | 1–2 h | 018 后重测 FPGA 50 MHz 单档 + 019 综合增量 + 确定性复跑 + place 策略固化 |
 | m19-fpga-005 | 2026-12-03 08:16 | 8–16 h | power 握手固件 + hmon 转发 semihosting（板上端到端等 fpga-004） |
 | m19-chipyard-020 | 2026-12-03 07:06 | 8–12 h | 写回 mux 重组（不加拍，50 MHz 余量/100 MHz 储备）｜stacked on 019 |
