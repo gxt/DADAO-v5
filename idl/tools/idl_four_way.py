@@ -494,6 +494,24 @@ def _fmt(d):
 
 
 # ---------------------------------------------------------------------------
+def default_work_dir() -> Path:
+    """本进程独占的构建/取流产物根（`ISS-m20-005` 根因修复）。
+
+    旧默认固定为各 worktree 共享的 `…/inst-asm/idl-four-way`，再把该路径经
+    `run_platforms` 显式传给 `run_inst_tiny.py --work-dir`，把后者按任务/pid
+    派生的隔离**覆盖掉**：两个并发跑批（甚至两个 worktree 的 `check-idl`）
+    写同一批镜像/签名流，出现 0/短流与 `ld.lld` SIGBUS。
+
+    口径与 `run_inst_tiny.default_work_dir()` 一致（`DADAO_TASK_ID`，否则
+    pid），并**始终追加 pid**：`DADAO_TASK_ID` 在同一任务里可能被多个并发进程
+    共用，只按任务号仍会互相覆盖。显式 `--work-dir` 仍优先（诊断/单套件）。
+    """
+    tag = os.environ.get("DADAO_TASK_ID", "").strip()
+    tag = ("%s-pid%d" % (tag, os.getpid())) if tag else "pid%d" % os.getpid()
+    return (paths.test_artifacts_dir() / "harness" / "inst-asm"
+            / "idl-four-way" / tag)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description=__doc__,
@@ -518,8 +536,9 @@ def main(argv=None):
         _R / ".work" / "source" / "chipyard" / "sims" / "verilator"
         / "simulator-chipyard.harness-WumingTinyConfig"))
     ap.add_argument("--work-dir", default=None,
-                    help="构建/取流产物根（默认 test_artifacts/harness/inst-asm/"
-                         "idl-four-way）")
+                    help="构建/取流产物根（默认按 DADAO_TASK_ID/pid 派生到 "
+                         "test_artifacts/harness/inst-asm/idl-four-way/<tag>，"
+                         "每进程独占；显式给出可覆盖）")
     ap.add_argument("--jobs", type=int,
                     default=max(1, (os.cpu_count() or 1) - 2))
     ap.add_argument("--max-steps", type=int, default=2_000_000)
@@ -584,8 +603,7 @@ def main(argv=None):
             return 2
     ids = [Path(c["image"]).stem for c in sel]
 
-    work = Path(args.work_dir) if args.work_dir else \
-        paths.test_artifacts_dir() / "harness" / "inst-asm" / "idl-four-way"
+    work = Path(args.work_dir) if args.work_dir else default_work_dir()
     work.mkdir(parents=True, exist_ok=True)
     cfg = {"work": work, "jobs": args.jobs, "qemu": Path(args.qemu),
            "bootrom": Path(args.bootrom), "gem5": Path(args.gem5),

@@ -21,6 +21,7 @@
   is_short_or_empty(blob, count) -> bool（空/短流重试判定，`ISS-m20-005` 兜底）
   capture(platform, ...)  -> (rc, blob, log_path)
   run(cmd, ...)           -> (rc, blob, log_path)
+  staging_path(out)       -> Path（同目录唯一暂存名；`run` 原子 rename 用）
   Emitter(asm)            -> begin/upd/dump（word-builder 形态）
 
 `capture` 的 platform：`qemu`（Tiny `-bios`/`-kernel`）、`gem5`（FS
@@ -32,6 +33,7 @@ from __future__ import annotations
 
 import os
 import sys
+import uuid
 from pathlib import Path
 
 # ``/``: 模拟器进程组（setsid + kill-after + 遗留子进程校验）。
@@ -117,7 +119,19 @@ def is_short_or_empty(blob, count) -> bool:
 # ---------------------------------------------------------------------------
 # 取流
 # ---------------------------------------------------------------------------
-def run(cmd, *, out=None, log=None, timeout=120, env=None):
+def staging_path(out) -> Path:
+    """`out` 的同目录唯一临时名（原子 `os.replace` 的目标暂存，`ISS-m20-005`）。
+
+    同目录 ⇒ `os.replace` 不跨文件系统（原子）；名称含 pid + uuid ⇒ 同一路径的
+    并发写者各写各的暂存，读方永远只看到「旧的完整流」或「新的完整流」，不会
+    看到 `unlink` 后的缺失态 / 仿真器 `"wb"` 截断后的半写态。
+    """
+    path = Path(out)
+    return path.with_name("%s.tmp.%d.%s"
+                          % (path.name, os.getpid(), uuid.uuid4().hex[:12]))
+
+
+def run(cmd, *, out=None, log=None, timeout=120, env=None, staging=None):
     """执行一条命令并取签名流，返回 `(rc, blob, log_path)`。
 
     `out` 给定 ⇒ 流走**文件通道**（QEMU/semihosting chardev、gem5
@@ -125,13 +139,22 @@ def run(cmd, *, out=None, log=None, timeout=120, env=None):
     否则读进程 stdout。`log` 收 stdout+stderr（交互式调试不截断）。
     超时 ⇒ `rc = -2`、blob 为空（区别于任何 guest 退出码）。
 
+    `staging` 给定 ⇒ 命令把流写到该唯一临时路径，读完再**原子 rename** 到
+    `out`（`ISS-m20-005`）：不再起跑前 `unlink(out)`，避免并发写同一 `out` 时
+    别的读方看到缺失/截断态。暂存起跑前先建成空文件，仿真器不产流时也以空流
+    覆盖旧 `out`（不把上次结果当本次）。`out` 无 `staging`（旧调用方）时直接
+    读 `out`，由调用方自行清理旧文件（`power_vast` 起跑前自己 unlink）。
+
     进程组（``/``）：模拟器以 `setsid` 起在自己的会话里，超时
     按「SIGTERM → kill-after → SIGKILL」**整组**终止，并回扫 `/proc` 确认无遗留
     子进程；有遗留 ⇒ 打印 `LEAK` 到 stderr（属工具链缺陷，必须可见）。
     `-d`/`-D` 调试 dump 没有 `-dfilter` 窗口 ⇒ `DebugWindowError`（不静默放行）。
     """
-    if out is not None:
-        Path(out).unlink(missing_ok=True)
+    staged = None
+    if out is not None and staging is not None:
+        staged = Path(staging)
+        staged.parent.mkdir(parents=True, exist_ok=True)
+        staged.write_bytes(b"")          # 占位：不产流时以空流覆盖旧 out
     full_env = dict(os.environ)
     if env:
         full_env.update(env)
@@ -146,7 +169,14 @@ def run(cmd, *, out=None, log=None, timeout=120, env=None):
         blob = b""
     if out is not None:
         path = Path(out)
-        blob = path.read_bytes() if path.is_file() else b""
+        src = staged if staged is not None else path
+        blob = src.read_bytes() if src.is_file() else b""
+        if staged is not None:
+            if staged.is_file():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(staged, path)  # 原子：读方只见旧/新完整流
+            else:
+                path.unlink(missing_ok=True)
     return rc, blob, log
 
 
@@ -172,42 +202,46 @@ def capture(platform, **kw):
 
 
 def _capture_qemu(image, bootrom, out, log, timeout, qemu="qemu-system-dadao"):
+    staged = staging_path(out)
     cmd = [str(qemu), "-M", "kaiwu-tiny", "-bios", str(bootrom),
            "-kernel", str(image),
            "-semihosting-config", "enable=on,target=native,chardev=semi",
-           "-chardev", "file,id=semi,path=%s" % out,
+           "-chardev", "file,id=semi,path=%s" % staged,
            "-nographic"]
-    return run(cmd, out=out, log=log, timeout=timeout)
+    return run(cmd, out=out, staging=staged, log=log, timeout=timeout)
 
 
 def _capture_gem5(image, config, bootrom, out, log, outdir, timeout, extra=(),
                   gem5="gem5.opt", semihost_args=()):
+    staged = staging_path(out)
     cmd = [str(gem5), "--outdir=%s" % outdir, str(config),
            "--profile", "tiny", "--bootrom", str(bootrom),
            "--kernel", str(image), "--semihost", "on",
-           "--console-out", str(out)]
+           "--console-out", str(staged)]
     cmd += list(extra)
     # guest argv（ansibench 等需要参数的应用）；每个元素一个 --semihost-arg。
     for arg in semihost_args:
         cmd += ["--semihost-arg", str(arg)]
-    return run(cmd, out=out, log=log, timeout=timeout)
+    return run(cmd, out=out, staging=staged, log=log, timeout=timeout)
 
 
 def _capture_chipyard(image, out, log, timeout, env, max_cycles,
                       sim="simulator-chipyard.harness-WumingTinyConfig"):
+    staged = staging_path(out)
     cmd = [str(sim), "+permissive",
-           "+loadmem=%s" % image, "+semiout=%s" % out,
+           "+loadmem=%s" % image, "+semiout=%s" % staged,
            "+max-cycles=%s" % max_cycles, "+permissive-off", "none"]
-    return run(cmd, out=out, log=log, timeout=timeout, env=env)
+    return run(cmd, out=out, staging=staged, log=log, timeout=timeout, env=env)
 
 
 def _capture_qemu_bootrom(rom, machine, out, log, timeout,
                           qemu="qemu-system-dadao"):
+    staged = staging_path(out)
     cmd = [str(qemu), "-machine",
            "%s,bootrom-image=%s" % (machine, rom), "-nographic",
            "-semihosting-config", "enable=on,target=native,chardev=semi",
-           "-chardev", "file,id=semi,path=%s" % out]
-    return run(cmd, out=out, log=log, timeout=timeout)
+           "-chardev", "file,id=semi,path=%s" % staged]
+    return run(cmd, out=out, staging=staged, log=log, timeout=timeout)
 
 
 # ---------------------------------------------------------------------------
