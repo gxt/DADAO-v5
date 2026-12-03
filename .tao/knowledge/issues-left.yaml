@@ -410,9 +410,9 @@
   scope:
   - linux
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-053
   title: '[原 ISS-m18-004] 【P3】`m18-linux-025` 2000 启样本中 1 次极早停摆（`--soak-strict` 计数
     1/2000，窗口签名仍 0/2000）：console 停在 `workingset（timestamp_bits）…` 之后、`M45 selftest
     begin` 之前，`rc=124`，与用户态异步返回窗口（`ISS-m18-001` 已修）签名不同；同一镜像复跑未复现（025 验收累计样本 ≥6000
@@ -423,28 +423,41 @@
     起逐启 console 已归档进运行期证据目录。 【M20-11-29 复核：无新样本（原文按 ≤1/2000 登记）；console 归档要求已随 m18-linux-029
     落地。建议落点：linux soak 复现时抓 monitor info registers 与 cfx_smon/hart 快照】
 
-    【M20-11-30 复核 c：无新样本（原文按 ≤1/2000 登记）；逐启 console 归档已随 m18-linux-029 落地。建议落点：复现时抓 QEMU monitor info registers 与 cfx_smon/hart 快照（随 soak）；预估 0】'
+    【M20-11-30 复核 c：无新样本（原文按 ≤1/2000 登记）；逐启 console 归档已随 m18-linux-029 落地。建议落点：复现时抓 QEMU monitor info registers 与 cfx_smon/hart 快照（随 soak）；预估 0】
+
+    【M20-12-03 复测（m20-testcases-053）：当前 master linux 源 dd4a5c3de、qemu 8fb1d5bb…；`amb_window_probe.py
+    --soak 2000 --soak-strict --jobs 48`，2000 启逐启 console 归档：极早停摆（停于 `M45 selftest begin`
+    之前）0/2000、静默自旋（已过 begin 未到结尾）0/2000、die 0/2000，probe 自报 kind=iss=0 与独立计数一致。probe
+    rc=1 仅因 M45 E4 `irq-from-kernel` 2000/2000 红——ADR-0066 D5 下 supv 不收硬件异步（`arch_cpu_idle` 同步轮询、
+    `m45_note_irq` 只由用户态异步上半部调用），该检查结构性不可满足，与本签名无关，另记观察。按「M18 旧签名、M20
+    修复后复测未复现」关闭。】'
 - id: ISS-left-021
   scope:
   - linux
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-053
   title: '[原 ISS-m18-005] 【P3】`m18-linux-025` 全量 `run.sh` 中随机 case 的 `HOST_TIMEOUT`（已见
     mm-pfnmap / mm-map-populate / futex-wait-timeout，用例名随机、形状一致；guest 无 `SUITE DONE`、`rc=None`、宿主
     idle 120 s 才杀）。频率约每 2 次全量 1 次。未改判据/未重试；复现时须抓 QEMU monitor `info registers`、`cfx_smon
     cg15 rc3`、`cg16 rc17` 与 `dadao_ticks`，归后续任务。 【M20-11-29 复核：无新样本，run_suite 的 HOST_TIMEOUT
     判据未变。建议落点：复现时抓 QEMU monitor info registers、cfx_smon cg15 rc3/cg16 rc17 与 dadao_ticks】
 
-    【M20-11-30 复核 c：无新样本（约每 2 次全量 1 次）；run_suite 的 HOST_TIMEOUT 判据未变。建议落点：复现时抓 monitor info registers、cfx_smon cg15 rc3/cg16 rc17 与 dadao_ticks（随 soak）；预估 0】'
+    【M20-11-30 复核 c：无新样本（约每 2 次全量 1 次）；run_suite 的 HOST_TIMEOUT 判据未变。建议落点：复现时抓 monitor info registers、cfx_smon cg15 rc3/cg16 rc17 与 dadao_ticks（随 soak）；预估 0】
+
+    【M20-12-03 复测（m20-testcases-053）：当前 master `run_suite.py` 3 轮 kselftest（10/10 PASS ×3）+ 3 轮 ltp（14/14
+    PASS ×3），共 18 启全部 `SUITE DONE`、rc=0，HOST_TIMEOUT 0/6 轮，逐轮 console/results/summary 归档。另：12:13 的
+    3 例 HOST_TIMEOUT（futex-wait-timeout/timers-nanosleep/timers-nsleep-lat，stop_reason=idle）是 m20-linux-011 合入
+    （12:28）前的样本；合入后（12:29 + 本任务 6 轮）连续 7 次全量 0 例，根因即 `arch_cpu_idle` 同步轮询 pending
+    timer（该任务注入 A 已证：去掉轮询 ⇒ 同三例 HOST_TIMEOUT）。按「M18 旧签名、M20 修复后复测未复现」关闭。】'
 - id: ISS-left-022
   scope:
   - linux
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-053
   title: '[原 ISS-m18-006] 【P3】`handle_softirqs` 内 `die=0xe4`/`pf-va=0x10`（`PTWMEM`，坏指针取数）仍是
     `ISS-m18-001` 的独立签名：`m18-linux-025` 的注入回绿样本（200 启、32 并发）出现 1 次，`--soak-strict`
     只判静默自旋后按 1/200 单独计数；修前 024/026 已登记同签名（`va=0x10`/`0x204002130f4`），本任务未改该路径。复现时抓
@@ -453,7 +466,12 @@
     【M20-11-29 复核：与 ISS-left-009 同族，无新样本；代码侧未见该路径改动。建议落点：linux soak 复现时抓 ip/rb4/va
     与 percpu 基址】
 
-    【M20-11-30 复核 c：与 ISS-left-009 同族、无新样本；该路径无改动（见 009 证据）。建议落点：随 soak 一并抓证；预估 0】'
+    【M20-11-30 复核 c：与 ISS-left-009 同族、无新样本；该路径无改动（见 009 证据）。建议落点：随 soak 一并抓证；预估 0】
+
+    【M20-12-03 复测（m20-testcases-053）：2000 启逐启 console 中 `dadao: die` 0 例、`code=0xe4` 0 例，pf-va
+    样本 0（无 `K3 pf: … va=` 行，直方图为空）；另 6 轮全量 18 启 console 内同样 0 条 die。ADR-0066 D5 后内核态不再
+    收硬件异步（`arch_cpu_idle` 同步轮询），历史触发来源（内核态异步交付）已消失，2000 启未见该签名；按「M18 旧签名、
+    M20 修复后复测未复现」关闭。】'
 - id: ISS-left-023
   scope:
   - infra
