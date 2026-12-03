@@ -30,7 +30,7 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-linux-011 | 2026-12-03 08:37 | 1–2 天 | 页故障风暴卡死 + wait4(-1) + 3 kselftest HOST_TIMEOUT（stacked 015） |
-| m20-testcases-047 | 2026-12-03 07:02 | 3–5 天 | 测试注释审查；首批 tests/ee-*/unit/shared（inst 等 027B） |
+| m20-testcases-047 | 2026-12-03 07:02 | 3–5 天 | 批 1–3 已合入（559 文件）；余 arch 027 区/11-cfx/data |
 | m20-infra-022 | 2026-12-02 11:00 | 2–3 天 | 削减交叉引用；阶段 B docs 批在跑（tests 归 047，components/tools 后续） |
 | m20-testcases-027 | 2026-12-02 07:22 | 2–4 天 | ADR-0065 arch/inst 迁移；阶段 B 在跑（三平台签名/045/043/044/482） |
 | m20-gem5-012 | 2026-12-01 21:18 | 8–24 h | static 长尾 71 例四节点重跑 + raise-race 单列 |
