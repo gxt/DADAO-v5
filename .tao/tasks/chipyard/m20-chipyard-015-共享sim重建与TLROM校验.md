@@ -19,6 +19,19 @@
 
 ## 范围
 
+
+## 主会话补充（2026-12-04，hex 同步与 ISS-m20-200 归属）
+
+**事实（architect 现场核）**：chipyard 树内 bootrom 来自**签入的文本 hex 资源**（`bootrom.{vast,tiny}.hex`），由 `build.sbt` 的 `resourceGenerators` 在 elab 时解码进 `/dadao/bootrom/*.img`，**不直接读 `bootrom_vast.bin`**。共享资源当前陈旧：
+
+- Vast：共享 `bootrom.vast.hex` `92603236…`（12-03 18:00） vs canonical `make build-bootrom` 产物 `3ddbb052…`（12-04 01:11）；
+- Tiny：共享 `e218120e…` vs canonical `a56b7b90…`。
+
+⇒ **只重建 sim 不够**，必须先把 canonical hex 同步进共享树资源目录、`make_patch` 重导出对应 `bootrom.{vast,tiny}.hex.patch`，再 `make verilog` + `make`，guard 才会绿。
+
+**归属裁定**：hex 同步 + `make_patch` 重导出归**本件**（`m20-chipyard-015`），并承接 **`ISS-m20-200`**（Vast ROM 漂移）；`m20-chipyard-018` 不再做 200。hex 属**固件数据**，不是 RTL/契约语义，不违反「不改 RTL/契约」。
+
+**追加验收**：`make build-bootrom` 产出的 canonical hex 与共享树资源逐字节一致（md5 相等）；`check-patch-tree` 该组件 0 problem；重建后 `bootrom_guard.py --sim <Tiny/Vast>` rc=0 且窗口内 md5 == canonical（Vast `fd44fbfd…`）；`ISS-m20-200` 关闭（`resolved_by: m20-chipyard-015`）。
 ### 第 1 件：重建共享 Tiny/Vast sim（共享 chipyard 源树内）
 
 在 `.work/source/chipyard/` 内对两套配置各执行：
