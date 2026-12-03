@@ -6,7 +6,7 @@
 **可并行分片**：否（单例单点；若改 musl 则 `components/musl/**` + 私有源树、若改 libc-test 则 `tests/tset/libc-test/patches/**` + 私有源树，均为单写者写面；libc 冒烟/全量门控由 `flock` 串行）
 **预估**：4 h
 **档位**：中改（复核 ≤40 min；定位 + 根因修 + 注入反例 + 回归门控）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（qemu-user linux-user 驱动 `tests/ee-user/run_libc_test_user.py` + libc-test 语料；改 musl 则在私有树重建并跑 `check-musl-freshness`）
 
 ## 背景（ISS-m20-038，用户 2026-12-03「能修都修」）

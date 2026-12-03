@@ -35,7 +35,6 @@
 | m20-infra-031 | 2026-12-03 23:42 | 2–3 h | patch-tree 源结构自检（括号/文件尾，关 ISS-left-008） |
 | m20-infra-030 | 2026-12-03 23:21 | 2–3 h | semid_ds 公共 ABI 回 u16（IPC 转换），关 ISS-m20-541 |
 | m20-integ-012 | 2026-12-03 22:46 | 4–6 h | SYS_CLOSE=A(no-op)/SYS_ELAPSED=A(宿主时钟)；SEE/SBI 0.8.4（等 013） |
-| m20-testcases-052 | 2026-12-03 22:23 | 4 h | libc dynamic malloc-brk-fail 根因修复（ISS-m20-038） |
 | m20-chipyard-014 | 2026-12-03 22:21 | 4 h | 签名 dump flush 竞争（ISS-m20-005 RTL 面；等 013） |
 | m20-gem5-019 | 2026-12-03 22:05 | 3 h | futex WAKE/REQUEUE EFAULT（通用 + DADAO，ISS-m20-004） |
 | m20-chipyard-013 | 2026-12-03 21:37 | 4–8 h | cfx0 无 SRAM（RTL 归零 + Kaiwu 笔误，N28 C） |
@@ -45,6 +44,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-052 | 2026-12-04 00:17 | dynamic malloc-brk-fail 根因修复（ISS-m20-038） |
 | m20-infra-029 | 2026-12-03 23:58 | 运行期证据保留 M19/M20，更早到期清理 |
 | m20-idl-003 | 2026-12-03 23:37 | 空/短签名流 3 次重试 |
 | m20-idl-002 | 2026-12-03 22:29 | idl trace cg4 引用修复（ISS-550） |
