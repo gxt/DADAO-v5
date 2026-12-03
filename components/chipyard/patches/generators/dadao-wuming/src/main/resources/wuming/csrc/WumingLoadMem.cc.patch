@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc
 new file mode 100644
-index 0000000..0e2c830
+index 0000000..f46a192
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc
-@@ -0,0 +1,413 @@
+@@ -0,0 +1,463 @@
 +// WumingLoadMem.cc — host model behind `WumingLoadMem.v` (m12-chipyard-003).
 +//
 +// The model owns the whole `+loadmem=<elf>` flow for the DADAO machines
@@ -20,6 +20,14 @@ index 0000000..0e2c830
 +//      is only partially covered), then one read per word and compare every
 +//      covered byte with the ELF image.  `done` is only raised after a clean
 +//      readback, so the core never starts on an unloaded SRAM.
++//
++// Kaiwu-Tiny also gets the power release handshake (m19-chipyard-021): after
++// every payload write and before the readback pass, the stream appends
++// `VERSION = 1` at SRAM+0x0000 and `MAILBOX = 0xDADA_0000_0000_ADAD` at
++// SRAM+0x0100 (both 8 B, big-endian).  `spec/Kaiwu §6.2.1` fixes that order --
++// payload -> VERSION -> MAILBOX, with MAILBOX the last commit word -- so the
++// two words are *not* part of `image` (which would sort them before the app).
++// The handshake is Tiny-only: a multi-window machine (Kaiwu-Vast) is unchanged.
 +//
 +// A load-stage error (bad ELF, out-of-window segment, readback mismatch) prints
 +// one `[WumingLoadMem] ERROR:` line and exits non-zero — the same "load-stage
@@ -39,6 +47,9 @@ index 0000000..0e2c830
 +namespace {
 +
 +const char* kTag = "[WumingLoadMem]";
++
++// `spec/Kaiwu §6.2.1`: the Tiny power release word (8 B, big-endian in SRAM).
++const uint64_t kTinyMailboxMagic = 0xDADA00000000ADADULL;
 +
 +struct Op {
 +  uint64_t addr;  // 8-byte aligned word address
@@ -64,6 +75,8 @@ index 0000000..0e2c830
 +uint64_t pa_size = 0;
 +uint64_t image_bytes = 0;
 +uint64_t verify_words = 0;
++uint64_t stream_writes = 0;  // writes before the appended readback pass
++uint64_t payload_words = 0;  // writes that carry the ELF image (no handshake)
 +uint64_t verify_mismatch = 0;
 +uint64_t verify_bytes = 0;
 +uint64_t first_bad_addr = 0;
@@ -241,16 +254,42 @@ index 0000000..0e2c830
 +    }
 +    ops.push_back({word, data, kv.second, false});
 +  }
++  // m19-chipyard-021: Kaiwu-Tiny is the single loadable window whose entry is
++  // `base + 0x2000` (spec/Kaiwu §6.2.1); the same test already identifies Tiny
++  // for the address map.  Append the power release handshake *after* every
++  // payload write and *before* the readback pass, never through `image`.
++  payload_words = ops.size();
++  const bool tiny =
++      windows.size() == 1 && windows[0].entry == windows[0].base + 0x2000;
++  if (tiny) {
++    const uint64_t handshake_addr[2] = {windows[0].base + 0x0000,
++                                        windows[0].base + 0x0100};
++    for (uint64_t a : handshake_addr) {
++      for (uint64_t b = 0; b < 8; b++) {
++        if (image.count(a + b) != 0)
++          fail("ELF payload overlaps the Tiny power handshake word at " + hex(a) +
++               " (VERSION @+0x0000 / MAILBOX @+0x0100 are loader-owned): " +
++               loadmem_file);
++      }
++    }
++    ops.push_back({handshake_addr[0], 1, 0xFF, false});
++    ops.push_back({handshake_addr[1], kTinyMailboxMagic, 0xFF, false});
++    std::printf("%s Tiny power handshake: %" PRIu64 " payload write op(s), then "
++                "VERSION=1 @0x%" PRIx64 ", MAILBOX=0x%016" PRIx64 " @0x%" PRIx64
++                " (write ops %" PRIu64 ", %" PRIu64 ")\n",
++                kTag, payload_words, handshake_addr[0], kTinyMailboxMagic,
++                handshake_addr[1], payload_words, payload_words + 1);
++  }
 +  // Writes first, then one readback per written word (strictly ordered by the
 +  // RTL: it waits for each response before issuing the next request).
-+  const size_t writes = ops.size();
-+  for (size_t i = 0; i < writes; i++) {
++  stream_writes = ops.size();
++  for (size_t i = 0; i < stream_writes; i++) {
 +    Op read = ops[i];
 +    read.is_read = true;
 +    ops.push_back(read);
 +  }
-+  verify_words = word_mask.size();
-+  verify_bytes = image.size();
++  verify_words = stream_writes;
++  verify_bytes = image.size() + (tiny ? 16 : 0);
 +}
 +
 +}  // namespace
@@ -372,6 +411,11 @@ index 0000000..0e2c830
 +  const Op& op = ops[i];
 +  if (!op.is_read) fail("readback check on a write request");
 +  const uint64_t got = static_cast<uint64_t>(value);
++  // The handshake readbacks are compared like any other word; only the ELF
++  // payload is folded into the digest, so the evidence script can keep
++  // recomputing it from the image alone.
++  const size_t src = static_cast<size_t>(i) - stream_writes;
++  const bool payload_read = src < payload_words;
 +  for (int k = 0; k < 8; k++) {
 +    if (!(op.mask & (1u << k))) continue;
 +    const uint8_t want = static_cast<uint8_t>((op.data >> (8 * (7 - k))) & 0xFF);
@@ -379,13 +423,15 @@ index 0000000..0e2c830
 +    // Evidence digest: every covered byte (ascending address order) together
 +    // with its address.  The evidence script recomputes the same FNV-1a 64
 +    // from the ELF image and compares.
-+    const uint64_t a = op.addr + k;
-+    for (int b = 7; b >= 0; b--) {
-+      readback_digest ^= (a >> (8 * b)) & 0xFF;
++    if (payload_read) {
++      const uint64_t a = op.addr + k;
++      for (int b = 7; b >= 0; b--) {
++        readback_digest ^= (a >> (8 * b)) & 0xFF;
++        readback_digest *= 1099511628211ULL;
++      }
++      readback_digest ^= have;
 +      readback_digest *= 1099511628211ULL;
 +    }
-+    readback_digest ^= have;
-+    readback_digest *= 1099511628211ULL;
 +    if (want != have) {
 +      if (verify_mismatch == 0) {
 +        first_bad_addr = op.addr + k;
@@ -412,8 +458,12 @@ index 0000000..0e2c830
 +    std::fflush(stderr);
 +    std::exit(1);
 +  }
++  const char* scope = image.size() == verify_bytes
++                          ? "byte(s) of ELF image"
++                          : "byte(s) (ELF image + power handshake)";
 +  std::printf("%s verify: %" PRIu64 "/%" PRIu64 " word(s) byte-identical (%" PRIu64
-+              " byte(s) of ELF image read back through TileLink), "
++              " %s read back through TileLink), "
 +              "readback fnv1a64=0x%016" PRIx64 "\n",
-+              kTag, verify_words, verify_words, verify_bytes, readback_digest);
++              kTag, verify_words, verify_words, verify_bytes, scope,
++              readback_digest);
 +}
