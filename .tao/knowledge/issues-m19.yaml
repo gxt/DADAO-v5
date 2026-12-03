@@ -55,9 +55,9 @@
   scope:
   - idl
   milestone: M19
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M19
+  resolved_by: 'm19-idl-002：`idl/tools/idl_qemu_trace.py:201` 已是 `0x1F00`（随 `m20-integ-008`（aac7768b0）合入），本任务以 8 KiB BootROM 复验：`idl_qemu_trace` 774 条 / unresolved=0，`idl_four_way --only add.st_orrr_rd` 1/1 通过；注入回 `0xE000` ⇒ struct.error（offset 57344 越 8192 缓冲），`cp` 还原后回绿。'
   title: '【P3】`idl/tools/idl_qemu_trace.py` 的 BootROM 表偏移仍是旧值 `0xE000`（L201），未随 `m19-testcases-003` 的 8 KiB BootROM 迁移到 `0x1F00`（power 0x0000–0x07FF / hmon 0x0800–0x13FF / table 0x1F00）。影响：用该 trace 工具加载新 BootROM 镜像会读到错误偏移（与 `idl_exec.py` 修复前同源，后者已在 `m19-idl-001` 改为 0x1F00）。处置：同口径改 `0x1F00` 并跑一次 `idl_exec_trace`/`idl_four_way` 复验。
 
     【M20-11-30 复核 c：仍在——idl/tools/idl_qemu_trace.py:201 table_off = 0xE000，8 KiB BootROM 迁后应为 0x1F00（idl_exec 已在 m19-idl-001 改 0x1F00）。建议落点：同口径改 0x1F00 并跑一次 idl_exec/four_way 复验；预估 30 min】'
