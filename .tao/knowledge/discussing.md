@@ -309,3 +309,16 @@
 - `m20-linux-010`（defconfig 缺 SYSVIPC/NET，`ISS-100`）在 M20 做。
 - 只有「需用户裁定 / 外部依赖 / 明确不可修」的 issue 才可留到 M21，并逐条写明理由。
 - `raise-race` livelock 已立 `ISS-m20-380`。
+
+### N51. M20 待建任务 backlog（2026-12-03，防丢）
+
+判据：用户要求「能修的 issue 全修」+ ABI 审计裁定。以下**尚无任务书**，须建：
+
+1. `ISS-m20-161`（futex 证据脚本注入覆盖默认日志）
+2. `ISS-m20-301`（`check_cfx02_regs.py` 期望表旧寄存器图）
+3. `ISS-m20-281`（`SYS_ISTTY(1/2)` 三平台不一致）
+4. **qemu/gem5 ABI 非破坏批**（D16 `sigaction.sa_mask`、D17 `sin6_scope_id`、D18 `getsockopt` 端序、D19 `MINSIGSTKSZ`（qemu/gem5 侧）、D20 `target_shminfo`）——一份任务书
+5. **kernel/musl/picolibc 收尾批**（D01 `MINSIGSTKSZ`（kernel）、D02 `ucontext_t` 对齐、D06 picolibc `rusage`）——一份任务书
+
+已有任务书但未派：`m20-gem5-017/018`、`m20-infra-026`、`m20-llvm-010`。
+
