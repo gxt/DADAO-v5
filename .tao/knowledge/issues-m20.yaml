@@ -875,9 +875,9 @@
   - chipyard
   - spec
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-spec-005
   title: '【P2】Vast RTL 上「store 到 BootROM」实测给 `CFXMEM`，而 `ADR-0004 D5.6` 要求只读区域 store
     ⇒ `ILLI`（`m20-testcases-023` 用 60 s RTL 实验证实；这也是 RTL 侧不能沿用 QEMU/gem5 的 ROM-store
     触发路径的原因）。处置：核对 spec 与 RTL 的只读窗口语义（是 BootROM 窗口归 CFXMEM 属另一类，还是 ADR 要求优先），再由 RTL
