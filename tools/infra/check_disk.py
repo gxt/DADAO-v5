@@ -75,7 +75,8 @@ def main(argv: list[str] | None = None) -> int:
     worst = max(pct for _, pct in seen.values())
     if worst >= args.threshold:
         print(f"check-disk: FAIL (max {worst:.0f}% >= {args.threshold:.0f}%) "
-              "— clean before scheduling jobs", file=sys.stderr)
+              "— clean before scheduling jobs (old run evidence: "
+              "`make clean-evidence` dry-run, `APPLY=1` deletes)", file=sys.stderr)
         return 1
     return 0
 

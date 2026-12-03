@@ -72,7 +72,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
 .DEFAULT_GOAL := help
 
 .PHONY: help manifest-check doctor status fetch fetch-refs apply-series prepare sync-node-repo \
-        clean-work build-mc build-mc-lite build-mc-reconfig build-lld \
+        clean-work clean-evidence build-mc build-mc-lite build-mc-reconfig build-lld \
         build-builtins build-qemu build-qemu-reconfig build-gem5 check-gem5-decode check-wuming-cycles check-tiny-hmon build-bootrom build-picolibc \
         build-musl build-musl-shared test-picolibc-smoke install-host install-cfx-aliases \
         install-host-private check-module check-module-gates docker-image docker-shell check \
@@ -301,6 +301,7 @@ help:
 	@echo "  make docker-image    Build the development image ($(DOCKER_TAG))"
 	@echo "  make docker-shell    Open a shell in the development image"
 	@echo "  make clean-work      Remove generated .work content only"
+	@echo "  make clean-evidence  Retire old-milestone run evidence (keep M19/M20; dry-run by default, APPLY=1 deletes; m20-infra-029)"
 	@echo "  make validate-vectors  Validate tests/inst vectors schema/inventory/coverage (L1)"
 	@echo "  make check           Run repository-level structural checks (L1: static + component smoke)"
 	@echo "  make check-modules   Run L2 = four engine paths (qemu/gem5-SE/gem5-FS/chipyard) with seeded corpus samples + existing scope smoke (idl/unit/tset/linux); total <=300 s at 48 jobs, over-budget rc!=0 (m20-infra-012)"
@@ -1489,6 +1490,13 @@ check-disk:
 # 构建目标的前置预检见上方 `DISK_PREFLIGHT_TARGETS`。
 archive-evidence:
 	@$(PYTHON) tools/infra/archive_evidence.py $(if $(MILESTONE),--milestone $(MILESTONE),) $(if $(APPLY),--apply,)
+
+# 用户 2026-12-03 裁定：`.work/evidence` 只保留当前在跑的里程碑（默认 M19/M20），
+# 更早的到期即删（不再搬归档）。默认 dry-run（只报告，有候选时 rc=1）；
+# `APPLY=1` 才真删。可选 `KEEP_MILESTONES=M19,M20` / `MAX_AGE_DAYS=7`。
+# **不入** L1/L2/L3；在跑任务（活跃 worktree / 台账进行中）与 unmapped 无条件保留。
+clean-evidence:
+	@$(PYTHON) tools/infra/clean_evidence.py $(if $(KEEP_MILESTONES),--keep-milestones $(KEEP_MILESTONES),) $(if $(MAX_AGE_DAYS),--max-age-days $(MAX_AGE_DAYS),) $(if $(APPLY),--apply,)
 
 # 里程碑收尾门控 (2026-10-17, A2; 归 **L2 层 / 里程碑收尾专项**，**不入** `check-modules`):
 # ⓪ SimRISC 归档：结构（`check-spec-archive`）+ 内容 sha256（`check-spec-archive-verify`）
