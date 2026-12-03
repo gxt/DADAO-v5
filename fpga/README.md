@@ -226,3 +226,10 @@ cp fpga/genesys2/program.tcl fpga/genesys2/uart_bringup.sh "$STAGE"/
 # 传输（示例；目标 = 烧录机）：
 # ssh <burner> "mkdir -p ~/fpga/$TASK-$ATTEMPT-$DATE" && scp "$STAGE"/* <burner>:~/fpga/$TASK-$ATTEMPT-$DATE/
 ```
+
+### 板级已知行为：UART 失配会「锁死」TSI 链路
+
+`uart_bringup.sh` 的 `baud_mismatch` 一项会故意用错误波特率向板子发字节。TSI 接收路径**没有重同步**，这些乱帧会让链路卡死：此后任何事务都超时，**必须重新烧录 bitstream** 才能恢复（2026-12-03 实测：烧后跑一遍 10/10 PASS，不重烧再跑一遍 7/3 FAIL）。
+
+- 该负例必须放在最后（脚本已如此），且跑完后**不要**继续用同一块板子做其它测试；
+- 真正的负载装载（几十 KiB）在同速率下是通的（256 B 写-读回逐字节一致），但**任何一次失步都要重烧**——这条已登记为 issue。

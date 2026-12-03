@@ -45,12 +45,17 @@ case "$PATTERN_BYTES" in ''|*[!0-9]*) echo "uart_bringup: --pattern-bytes must b
 [ "$PATTERN_BYTES" -ge 256 ] || { echo "uart_bringup: --pattern-bytes must be >= 256" >&2; exit 2; }
 [ $((PATTERN_BYTES % 4)) -eq 0 ] || { echo "uart_bringup: --pattern-bytes must be 4-byte aligned" >&2; exit 2; }
 
-ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || {
-    echo "uart_bringup: not inside a git worktree" >&2
-    exit 2
-}
-cd "$ROOT" || exit 2
+# The board check may run on a burner host that has no repo checkout: in that
+# case the caller must pass --host explicitly and we stay in the current dir.
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null || true)
+if [ -n "$ROOT" ]; then
+    cd "$ROOT" || exit 2
+fi
 if [ -z "$HOST" ]; then
+    [ -n "$ROOT" ] || {
+        echo "uart_bringup: --host is required outside a git worktree" >&2
+        exit 2
+    }
     HOST="$ROOT/.work/build/host/dadao_tsi_host"
 fi
 [ -x "$HOST" ] || { echo "uart_bringup: host tool not executable: $HOST (run tools/host/build.sh)" >&2; exit 2; }
@@ -70,7 +75,10 @@ fi
 [ -n "$TTY" ] || { echo "uart_bringup: --tty is required for a board run" >&2; exit 2; }
 [ -c "$TTY" ] || { echo "uart_bringup: not a character device: $TTY" >&2; exit 2; }
 
-TMP=$(mktemp -d /tmp/opencode/m19-fpga-004-uart.XXXXXX) || exit 2
+# Temp scratch: prefer the repo convention when it exists, else the system tmp
+# (the burner host has no /tmp/opencode).
+if [ -d /tmp/opencode ]; then TMPBASE=/tmp/opencode; else TMPBASE=${TMPDIR:-/tmp}; fi
+TMP=$(mktemp -d "$TMPBASE"/m19-uart-bringup.XXXXXX) || exit 2
 trap 'rm -rf "$TMP"' EXIT
 
 python3 - "$TMP/pattern.bin" "$PATTERN_BYTES" <<'PY'
@@ -145,6 +153,14 @@ check "whitelist.trace_bytes" 0 "$(wc -c < "$TMP/whitelist.trace" 2>/dev/null ||
 run_host --transport="uart:$TTY:9600" --read=0x0@8 --uart-timeout-ms=2000
 check "baud_mismatch.rc" 2 "$RC"
 check "baud_mismatch.timeout" 1 "$(printf '%s' "$ERR" | grep -c 'timed out')"
+
+# The mismatch test deliberately pushes mis-framed bytes into the board's UART.
+# The TSI receive path has no resync, so those bytes wedge the link: every later
+# transaction times out until the FPGA is re-programmed.  This is a property of
+# the current design (tracked as an issue), not a script bug -- but it means the
+# negative test must stay terminal and the caller must reprogram afterwards.
+echo "uart_bringup: NOTE: after baud_mismatch the board's TSI link is wedged;" \
+     "re-program the bitstream before any further run."
 
 # 5. No board/tty: explicit open failure, no silent success.
 run_host --transport="uart:/dev/dadao-no-such-tty:115200" --read=0x0@8
