@@ -19,3 +19,7 @@
 - **2026-11-30 `m20-infra-010`**
   - 摘要：**busybox 改为「defconfig 基线 + 逐条确认」的全量 applet 构建**（`ISS-left-028` 用户裁定「能开的 applet 全开、做比较完整的文件系统」）。`config.min` 现显式列出每个 applet（基线之上补开 `ar`/`uncompress`/`tune2fs`/`devfsd`/`inotifyd`/`rfkill`/`netcat`/`minips`/flash 工具等），applet 总数由 `applets.txt` 现场派生；保留 `CONFIG_STATIC`、`ash`/`SH_IS_ASH`、`kill` 与既有双向判定（`.dadao-busybox-fragment`，added/removed 都算变更，`--check-config`）。关闭项逐条给理由：`tc`（锁定内核 uapi 已无 CBQ 常量）、SELinux applet（需 libselinux）、行编辑、作业控制（与 `shell/ash.c.patch` 的同步 `wait4`/`SIG_DFL` 冲突）、PAM。构建脚本改为 `make defconfig` 基线；编译头改为 musl 公开头 + 锁定内核 `headers_install` uapi + `-D__linux__`（musl 内部头的 `hidden` 宏会吞掉 `mkfs_vfat` 的 `uint32_t hidden` 字段）；stamp 纳入 uapi 树内容。实测：`make build-busybox` rc=0，`.work/build/busybox/busybox` 2,099,576 B（原 313,824 B），`qemu-dadao` 下 `--version`/`--list`/`sh -c`/`ls`/`ps` rc=0；注入（删一个 applet）⇒ `--check-config` 报 removed 且 rc=1，`cp`+md5 还原后回绿。
   - 执行者：engineer
+
+- **2026-12-03 `m20-linux-011`**
+  - 摘要：**恢复 ash 的 `SIGCHLD` 处理函数（`ISS-m20-512`）**。`shell/ash.c.patch` 不再把 `SIGCHLD` 设为 `SIG_DFL`：`wait` 内建对后台 job 用 `waitpid(WNOHANG)` + `sigsuspend`，`SIG_DFL` 被内核忽略后父 shell 永不被唤醒（`sh -c 'true & wait'` 确定性挂死）。信令帧往返自 m14-linux-027 起可用；实测同一 K6 镜像 `true & wait` 5/5 输出 `wait-any-rc=0`，注入回退 `SIG_DFL` ⇒ 挂死。`ASH_JOB_CONTROL` 仍关闭。
+  - 执行者：engineer

@@ -86,8 +86,9 @@ LINUX_SRC = linux_paths.linux_source_dir()
 MUSL_INCLUDE_DIRS = ("arch/dadao", "arch/generic", "obj/include", "include")
 
 # Absent-by-design: no PAM; no line editing (interactive termios semantics are
-# out of M20 scope); no job control, which the ash port deliberately disables
-# (m18-linux-001 keeps SIGCHLD at SIG_DFL and waits synchronously with wait4).
+# out of M20 scope); no job control.  ash still installs its SIGCHLD handler
+# (m20-linux-011): the `wait` builtin uses waitpid(WNOHANG) + sigsuspend for a
+# background job and cannot be woken by a SIG_DFL-ignored SIGCHLD.
 FORBIDDEN = ("CONFIG_PAM", "CONFIG_FEATURE_EDITING", "CONFIG_FEATURE_TAB_COMPLETION",
              "CONFIG_ASH_JOB_CONTROL", "CONFIG_HUSH_JOB")
 
@@ -136,11 +137,27 @@ def work_root() -> Path:
 
 
 def source_dir() -> Path:
+    """Component checkout (``DADAO_BUSYBOX_SOURCE`` for a task's private tree)."""
+    override = os.environ.get("DADAO_BUSYBOX_SOURCE")
+    if override:
+        return Path(override).resolve()
     return work_root() / "source" / COMPONENT
 
 
 def build_dir() -> Path:
+    """Build product root (``DADAO_BUSYBOX_BUILD`` for a private build)."""
+    override = os.environ.get("DADAO_BUSYBOX_BUILD")
+    if override:
+        return Path(override).resolve()
     return work_root() / "build" / COMPONENT
+
+
+def _display(path: Path) -> str:
+    """Repo-relative when possible; a private override path may lie outside."""
+    try:
+        return str(path.relative_to(REPO_ROOT))
+    except ValueError:
+        return str(path)
 
 
 # ── toolchain / prerequisites ───────────────────────────────────────────────
@@ -557,7 +574,7 @@ def main() -> int:
             print(f"build-busybox: config current ({len(wanted)} fragment symbols)")
         else:
             print(f"build-busybox: configuring ({len(wanted)} symbols, "
-                  f"{FRAGMENT.relative_to(REPO_ROOT)}): {stale}")
+                  f"{_display(FRAGMENT)}): {stale}")
             run_checked(["make", f"HOSTCC={args.hostcc}", "defconfig"],
                         cwd=src, env=env, what="make defconfig")
             apply_fragment(src, wanted)
@@ -567,7 +584,7 @@ def main() -> int:
             write_fragment_record(build, wanted)
 
         print(f"build-busybox: building (jobs={args.jobs}, "
-              f"CC={wrapper.relative_to(REPO_ROOT)})")
+              f"CC={_display(wrapper)})")
         # ARCH=dadao: busybox's default `ARCH` is `uname -m` (the *host*), which
         # is wrong for a cross build and would drag in x86-only assembly
         # (see the ported libbb/Kbuild.src.patch).  STRIP must be the LLVM one:
@@ -610,7 +627,7 @@ def main() -> int:
         applets = applet_names(src / "include" / "applet_tables.h")
         (build / "applets.txt").write_text("".join(f"{name}\n" for name in applets),
                                            encoding="utf-8")
-        print(f"build-busybox: product {product.relative_to(REPO_ROOT)} "
+        print(f"build-busybox: product {_display(product)} "
               f"({product.stat().st_size} bytes, sha256 {digest})")
         print(f"build-busybox: {len(applets)} applet(s): {' '.join(applets)}")
         (build / STAMP_NAME).write_text(stamp + "\n", encoding="utf-8")

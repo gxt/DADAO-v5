@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/time.c b/arch/dadao/kernel/time.c
 new file mode 100644
-index 000000000..d80cdda87
+index 000000000..aed3ecc10
 --- /dev/null
 +++ b/arch/dadao/kernel/time.c
-@@ -0,0 +1,919 @@
+@@ -0,0 +1,955 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO time base and single-hart timer.
@@ -52,6 +52,8 @@ index 000000000..d80cdda87
 +#include <linux/clockchips.h>
 +#include <linux/clocksource.h>
 +#include <linux/cpumask.h>
++#include <linux/cpu.h>
++#include <linux/sched/task_stack.h>
 +#include <linux/init.h>
 +#include <linux/hardirq.h>
 +#include <linux/irqflags.h>
@@ -922,4 +924,38 @@ index 000000000..d80cdda87
 +#else
 +	dadao_time_run();
 +#endif
++}
++
++/*
++ * Idle polling (ISS-m20-111/512, ADR-0066 D5).
++ *
++ * `cfx_smon cg15 rc2` stays all ones: supv never receives asynchronous events
++ * from the hardware, so a timer that expires while no user task is on the hart
++ * stays pending and the generic time wheel would never advance.  When the
++ * scheduler has nothing to run it enters `do_idle()`, which calls this hook:
++ * service the pending event synchronously through the same clock-event handler
++ * the asynchronous path would have run, then let the generic idle loop
++ * re-check `need_resched()`.
++ *
++ * `task_pt_regs(current)` (not NULL) is what `tick_periodic()` reads through
++ * `get_irq_regs()`; a NULL frame makes `user_mode(get_irq_regs())` dereference
++ * address 0 in the tick accounting.
++ */
++void arch_cpu_idle(void)
++{
++	for (;;) {
++		if (dadao_timer_pending() & DADAO_SRC_EVENT_BIT0) {
++			struct pt_regs *old_regs;
++
++			irq_enter_rcu();
++			old_regs = set_irq_regs(task_pt_regs(current));
++			dadao_timer_ack(DADAO_SRC_EVENT_BIT0);
++			dadao_timer_interrupt();
++			set_irq_regs(old_regs);
++			irq_exit_rcu();
++		}
++		if (tif_need_resched())
++			return;
++		cpu_relax();
++	}
 +}
