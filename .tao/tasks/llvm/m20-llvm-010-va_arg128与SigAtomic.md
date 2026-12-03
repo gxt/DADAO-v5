@@ -6,7 +6,7 @@
 **可并行分片**：否（LLVM 组件单写者；与任何动 `components/llvm-project/` 或 `tests/unit/llvm/` 的任务串行）
 **预估**：3–5 h（含私有树改源 → `make_patch.py` 重导出 → `replay_source.sh` → `build-mc` → `install-host` 一次；后端 i128 配对镜像 f128 一次 + clang va_arg 一次）
 **档位**：中改（复核 ≤40 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（build-mc / install-host；qemu-user 运行小 C 程序）
 
 ## 背景（2026-12-03 ABI 审计，用户已定「三 ISA 一致就跟」）
