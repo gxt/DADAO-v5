@@ -30,12 +30,12 @@
 | --- | --- | --- | --- |
 | m19-testcases-010 | 2026-12-04 02:02 | 2–4 h | tohost 客户端收尾改非 `call` 入口（ISS-549） |
 | m19-chipyard-023 | 2026-12-03 20:44 | 16–24 h | 100 MHz 收敛两刀：关断 live 译码/写回锥（0 拍）+ fpSlow 段 C（+1 拍） |
-| m19-integ-003 | 2026-12-03 20:26 | 4–6 h | 100 MHz 三节点布局策略扫掠（AltSpread/Explore/ExtraTimingOpt，同一载荷） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-integ-003 | 2026-12-04 02:09 | 四臂扫掠：**ExtraTimingOpt −6.385 最佳**（AltSpread −6.938；Explore/Default 2 h 超时） |
 | m19-fpga-008 | 2026-12-03 23:58 | 全量 274 上板：271 通过 / 1 真差异（`ISS-551`）/ 2 已知红；2.90 h、DESYNC 0 |
 | m19-testcases-011 | 2026-12-03 21:10 | 重生成 inst 签名数据：274 镜像/4688 槽；lds 段无关性已证 |
 | m19-testcases-009 | 2026-12-03 20:50 | swym 高位 ILLI 路径复验（修复早在 testcases-001）；ISS-542 关闭 |
