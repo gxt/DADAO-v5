@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-024 | 1–1.5 天 | SysV IPC ABI：musl/QEMU/gem5-SE 对齐 asm-generic（方案 B） |
 | m20-gem5-016 | 1–2 h | semihosting 服务指针按 PA（ISS-120） |
 | m20-gem5-017 | 2–4 h | gem5 FS boot info 交接（ISS-121） |
 | m20-gem5-018 | 2–4 h | gem5 semihosting SYS_WRITE handle 1（ISS-190） |
