@@ -11,11 +11,12 @@
 > 标记：**待裁** = 需用户拍板；**待办** = 方向已定、只差执行；**暂缓** = 用户明确要求以后再说。
 
 # 未决项
-## semihosting 标准句柄 1/2 的 sink 归属（**待裁**；2026-12-04，`ISS-m20-554`）
+## semihosting 标准句柄 1/2 的 sink 归属（**已裁 B**；用户 2026-12-04，`ISS-m20-554`）
 
 - 现状：RTL `SYS_WRITE(handle 2)` 落**宿主 stderr**；qemu/gem5 把 handle 1/2 都写 `--console-out`（同 `SYS_WRITEC`）。`contract-semihosting` §3 与 `spec/SimRISC-11 §5.3` 都未定义 1/2 的 sink。
 - 选项：**A** 1/2 都进 console（改 RTL 对齐 qemu/gem5，测试口径不变）；**B** 1→console、2→宿主 stderr（改 qemu/gem5 对齐 RTL，console 文件不再含 handle2）；**C** 都进 console 且 handle2 额外镜像到宿主 stderr（三方都改，测试需按 A 比对、另断言镜像）。
 - 影响：`m20-gem5-018` 已按 A 实现 gem5 侧；裁定后需写进契约并统一三引擎；未定前测试不判红也不静默放行。
+- **裁定（2026-12-04，用户）：B —— handle 1 → console，handle 2 → 宿主 stderr。** RTL 现行为即 B，不改；需改 qemu/gem5 的 handle2 走向，契约写明，测试按「console 比 handle1、stderr 比 handle2」两路断言。落点：`m20-integ-014`。
 
 ## `tools/` 顶层目录治理（**待裁**；用户 2026-12-01「先不动，我想好了再说」）
 

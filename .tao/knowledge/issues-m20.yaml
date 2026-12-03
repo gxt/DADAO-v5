@@ -1970,6 +1970,9 @@
     实现 gem5 侧（与 qemu 一致），RTL 保持既有 stderr。处置：三引擎口径由用户裁定后写进
     契约并统一 RTL/qemu/gem5；未定前测试不得把该差异判红，也不得静默当 PASS。
     来源：m20-gem5-018 第 1 轮复核（2026-12-04）。
+    【2026-12-04 用户裁定 B：handle 1 → console、handle 2 → 宿主 stderr。RTL 现行为即 B 不改；
+    qemu/gem5 的 handle2 改为宿主 stderr，契约写明，测试两路断言。落点 m20-integ-014。】
+
 - id: ISS-m20-800
   scope:
   - picolibc
