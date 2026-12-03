@@ -34,7 +34,6 @@
 | m20-chipyard-014 | 2026-12-03 22:21 | 4 h | 签名 dump flush 竞争（ISS-m20-005 RTL 面；等 013） |
 | m20-idl-003 | 2026-12-03 22:09 | 2–3 h | 空/短签名流 3 次重试（ISS-m20-005 兜底） |
 | m20-gem5-019 | 2026-12-03 22:05 | 3 h | futex WAKE/REQUEUE EFAULT（通用 + DADAO，ISS-m20-004） |
-| m20-idl-002 | 2026-12-03 22:02 | 1 h | idl trace cg4 引用修复（ISS-550） |
 | m20-chipyard-013 | 2026-12-03 21:37 | 4–8 h | cfx0 无 SRAM（RTL 归零 + Kaiwu 笔误，N28 C） |
 | m20-llvm-010 | 2026-12-03 17:57 | 2–4 h | va_arg 128 位（fp128/int128）+ SigAtomicType=int |
 
@@ -42,6 +41,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-idl-002 | 2026-12-03 22:29 | idl trace cg4 引用修复（ISS-550） |
 | m20-infra-025 | 2026-12-03 21:46 | ABI 类型宽度审计（三组盘点 + D01–D20 裁定） |
 | m20-testcases-050 | 2026-12-03 21:41 | check_cfx02_regs 按 ADR-0065 重派生（ISS-m20-301） |
 | m20-gem5-017 | 2026-12-03 21:31 | gem5 FS boot info 交接（ISS-m20-121） |
