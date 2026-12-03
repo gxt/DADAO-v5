@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-chipyard-013 | 4–8 h | cfx0 无 SRAM（RTL 归零 + Kaiwu 笔误更正，N28 C） |
 | m20-infra-027 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（sa_mask/scope_id/sockopt/MINSIGSTKSZ/shminfo） |
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 | m20-infra-026 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
@@ -31,6 +30,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-chipyard-013 | 2026-12-03 21:37 | 4–8 h | cfx0 无 SRAM（RTL 归零 + Kaiwu 笔误，N28 C） |
 | m20-testcases-050 | 2026-12-03 19:14 | 2–4 h | check_cfx02_regs 期望表按 ADR-0065 重派生（ISS-301） |
 | m20-llvm-010 | 2026-12-03 17:57 | 2–4 h | va_arg 128 位（fp128/int128）+ SigAtomicType=int |
 | m20-infra-025 | 2026-12-03 17:00 | 4–6 h | ABI 类型宽度审计（64 位优先；三组只读盘点，待用户逐项裁定） |
