@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/node_tlb.cc b/src/arch/dadao/node_tlb.cc
 new file mode 100644
-index 0000000..c004d6e
+index 0000000..bcf20a0
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.cc
 @@ -0,0 +1,586 @@
@@ -65,8 +65,8 @@ index 0000000..c004d6e
 +{
 +
 +/** A page-table/TLB-hit fault: delivered to the current run-mode monitor as
-+ *  `PTWFAULT` (spec/DADAO-12 §2.2.6/§3.5/§5.2) with its 16-bit one-hot
-+ *  detail stored in `cfx_ptw cg8 rc4` (spec/DADAO-12 §4.5). */
++ *  `PTWFAULT` (spec/DADAO-12) with its 16-bit one-hot
++ *  detail stored in `cfx_ptw cg8 rc4` (spec/DADAO-12). */
 +class NodePtwFault : public FaultBase
 +{
 +  private:
@@ -174,7 +174,7 @@ index 0000000..c004d6e
 +    return inRegion(ramBase, ramSize, pa, 8);
 +}
 +
-+/** Missing-page detail bit (contract-see §6.1.1 bit0-7): fetch names
++/** Missing-page detail bit (contract-see bit0-7): fetch names
 + *  `MISSI*`, data the matching `MISSD*`; a superpage entry names the SPF
 + *  pair, a normal page the GPF pair. */
 +uint16_t
@@ -364,7 +364,7 @@ index 0000000..c004d6e
 +    e.aDirty = false;
 +    nodeTlbSetDLocal(e, pte);
 +
-+    // The fill access is itself an access (§2.2.5): load/fetch set A, store
++    // The fill access is itself an access: load/fetch set A, store
 +    // sets A/D.
 +    nodeTlbTouch(e, write);
 +
@@ -404,7 +404,7 @@ index 0000000..c004d6e
 +    if (cfxha != 0 && nodePermDenied(s, cfxha, fetch ? 3 : 1))
 +        return std::make_shared<NodePermFault>(va, faultPc);
 +
-+    // Core-internal SRAM (spec/Kaiwu §1.1, m20-spec-003): one window per
++    // Core-internal SRAM (spec/Kaiwu, m20-spec-003): one window per
 +    // implemented cfx at internal offset 0x3ff_0000_0000.  Checked before the
 +    // memory window so that cfx0's umon window (addr[47:42] == 0) wins over
 +    // the page-table walk.  A cfx whose SRAM window this is not (or an address
@@ -421,7 +421,7 @@ index 0000000..c004d6e
 +    if (cfxha == 0) {
 +        // Address-space Step 1: no silent pmem pass-through without PTW.
 +        // The fault enters the current run-mode monitor as CFXMEM with
-+        // `excp_cause_info` = the accessed address (DADAO-12 §5.2(一)).
++        // `excp_cause_info` = the accessed address (DADAO-12).
 +        if (!(s.ptwEnable & 1))
 +            return machineFaultAt(FaultCFXMEM, faultPc, va);
 +
@@ -522,9 +522,9 @@ index 0000000..c004d6e
 +                          ramBase, ramSize);
 +    }
 +
-+    // BootROM: a read-only core-internal block of cfx_power (DADAO-12 §2.1);
++    // BootROM: a read-only core-internal block of cfx_power (DADAO-12);
 +    // a store is an illegal core-internal access => CFXMEM with `cause_info`
-+    // = the accessed address (DADAO-12 §5), never ILLI (ADR-0004 D5.6
++    // = the accessed address (DADAO-12), never ILLI (ADR-0004 D5.6
 +    // rev. 2026-12-01).
 +    if (inRegion(romBase, romSize, va, size)) {
 +        if (write)

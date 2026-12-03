@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/bits/setjmp.h b/arch/dadao/bits/setjmp.h
 new file mode 100644
-index 0000000..6227d5d
+index 0000000..7d07fd9
 --- /dev/null
 +++ b/arch/dadao/bits/setjmp.h
 @@ -0,0 +1,47 @@
@@ -12,13 +12,13 @@ index 0000000..6227d5d
 + *
 + *   [  0 ..  63]  ra0 .. ra63   -- the hardware return-address stack.
 + *                                  ra0 carries RACNT/MRPTR (contract-abi.md
-+ *                                  §1.5, ADR-0012 D7): [53:48] = RACNT,
++ *                                  「RA 寄存器角色」, ADR-0012 D7): [53:48] = RACNT,
 + *                                  [47:0] = MRPTR.
 + *   [ 64]         rb1           -- stack pointer (SP)
-+ *   [ 65 ..  96]  rd32 .. rd63  -- callee-saved, contract-abi.md §4.5
++ *   [ 65 ..  96]  rd32 .. rd63  -- callee-saved, contract-abi.md「callee-saved / caller-saved 与 CSR」
 + *   [ 97 .. 128]  rb32 .. rb63  -- callee-saved (rb63 is an ordinary member;
 + *                                  ADR-0018 C7 D3/D6 rev. 2026-10-19)
-+ *   [129 .. 160]  rf32 .. rf63  -- callee-saved FP bank, contract-abi.md §4.5
++ *   [129 .. 160]  rf32 .. rf63  -- callee-saved FP bank, contract-abi.md「callee-saved / caller-saved 与 CSR」
 + *   [161]         rb2           -- frame pointer (FP), saved separately: rb2 is
 + *                                  reserved, NOT part of the CSR, and a
 + *                                  longjmp must restore the returned-to
@@ -26,8 +26,8 @@ index 0000000..6227d5d
 + *
 + * Total = 64 + 1 + 32 + 32 + 32 + 1 = 162 octas.  This is a *real* save/restore
 + * of every callee-saved register (CSR = rd32-rd63 ∪ rb32-rb63 ∪ rf32-rf63,
-+ * contract-abi.md §4.5) plus the return-address stack, which DADAO makes
-+ * architecturally readable/writable (contract-isa.md §3.3), plus the frame
++ * contract-abi.md「callee-saved / caller-saved 与 CSR」) plus the return-address stack, which DADAO makes
++ * architecturally readable/writable (contract-isa.md「存取 RA 寄存器与 RA↔RD 块赋值」), plus the frame
 + * pointer rb2; it is not a size-only placeholder.
 + *
 + * LIMITATION (registered): only the MRPTR == 0 case (pure RegRAS, depth <= 63)

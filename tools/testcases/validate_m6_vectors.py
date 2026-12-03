@@ -7,7 +7,7 @@
 
 A. **L1 MC 编码/reloc**（``tests/unit/llvm/lit/MC/DADAO/m6-callconv.s`` 与
    ``m6-ldst-symbol.s``）：从 ``contracts/opcodes.yaml``（``value``/``fields``
-   位域）**独立派生**每条指令的编码，从 ``.tao/contracts/contract-elf.md §2.2``
+   位域）**独立派生**每条指令的编码，从 .tao/contracts/contract-elf.md
    （重定位类型表，**机械解析**）独立派生其重定位类型，再与行内
    ``@@ @enc <8hex>`` / ``@@ @reloc <NAME>`` 注释比对。
 
@@ -79,7 +79,7 @@ class Ck:
 
 
 # ---------------------------------------------------------------------------
-# opcodes.yaml + contract-elf.md §2.2 装载（独立派生）
+# opcodes.yaml + contract-elf.md 装载（独立派生）
 # ---------------------------------------------------------------------------
 
 def load_opcodes():
@@ -98,7 +98,7 @@ def _cells(line):
 
 
 def load_reloc_table():
-    """Parse contract-elf.md §2.2 的重定位类型表。
+    """Parse contract-elf.md 的重定位类型表。
 
     返回 (by_number, by_mnemonic, ldst_types)：
       by_number    : {int: name}

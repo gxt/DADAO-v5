@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/Disassembler/DADAODisassembler.cpp b/llvm/lib/Target/DADAO/Disassembler/DADAODisassembler.cpp
 new file mode 100644
-index 000000000..cf26f3013
+index 000000000..377d7ce3f
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/Disassembler/DADAODisassembler.cpp
 @@ -0,0 +1,455 @@
@@ -14,7 +14,7 @@ index 000000000..cf26f3013
 +//
 +// This file implements the DADAO MCDisassembler (bytes → MCInst).
 +//
-+// DADAO is a big-endian 32-bit instruction set (contract-isa.md §2.1).
++// DADAO is a big-endian 32-bit instruction set (contract-isa.md).
 +// Each instruction is exactly 4 bytes. The instruction word is decoded as:
 +//   bits[31:24] = op[7:0]    (8-bit opc)
 +//   bits[23:18] = ha[5:0]    (6-bit hexagram a)
@@ -22,7 +22,7 @@ index 000000000..cf26f3013
 +//   bits[11:6]  = hc[5:0]    (6-bit hexagram c)
 +//   bits[5:0]   = hd[5:0]    (6-bit hexagram d)
 +//
-+// Register banks (contract-isa.md §1.1):
++// Register banks (contract-isa.md):
 +//   RD: rd0–rd63  (hw encoding 0–63)
 +//   RB: rb0–rb63  (hw encoding 0–63)
 +//   RF: rf0–rf63  (hw encoding 0–63)
@@ -249,7 +249,7 @@ index 000000000..cf26f3013
 +}
 +
 +// 2-bit wyde-position (rwii format: hb[5:4])
-+// contract-isa.md §2.4: 00=wp0, 01=wp1, 10=wp2, 11=wp3
++// contract-isa.md: 00=wp0, 01=wp1, 10=wp2, 11=wp3
 +static DecodeStatus DecodeWydePos(MCInst &MI, uint64_t Imm,
 +                                  uint64_t Address, const void *Decoder) {
 +  if (Imm > 3)
@@ -261,8 +261,8 @@ index 000000000..cf26f3013
 +//===----------------------------------------------------------------------===//
 +// Architectural validity of register-group operands (ISS-468).
 +//
-+// contract-isa.md §15.1 (rules `mreg_zero` / `mreg_range_overflow`, shared with
-+// contract-fp.md §15): a `{start:start+immu6-1}` group is ILLI when `immu6 == 0`
++// contract-isa.md (rules `mreg_zero` / `mreg_range_overflow`, shared with
++// contract-fp.md): a `{start:start+immu6-1}` group is ILLI when `immu6 == 0`
 +// or when `start + immu6 > 64` -- no wrap, no truncation -- and both the
 +// destination and the source start register are checked.  `immu6` is a 6-bit
 +// field, so exactly these two combinations are expressible.
@@ -326,7 +326,7 @@ index 000000000..cf26f3013
 +  case DADAO::stm_o_rrri_rf:
 +    return GroupInvalid(0, 3);
 +
-+  // orri block copies (contract-isa.md §3.3.2/§3.3.3, contract-fp.md §12).
++  // orri block copies (contract-isa.md, contract-fp.md).
 +  case DADAO::rd2rd:
 +  case DADAO::rd2ra:
 +  case DADAO::ra2rd:
@@ -336,7 +336,7 @@ index 000000000..cf26f3013
 +  case DADAO::rd2rf_orri_rf:
 +  case DADAO::rf2rd_orri_rf:
 +  case DADAO::rf2rf_orri_rf:
-+  // orri classify (contract-fp.md §15): two groups, RD destination window and
++  // orri classify (contract-fp.md): two groups, RD destination window and
 +  // RF source window.
 +  case DADAO::ftcls_orri_rf:
 +  case DADAO::focls_orri_rf:
@@ -347,7 +347,7 @@ index 000000000..cf26f3013
 +//===----------------------------------------------------------------------===//
 +// Architectural validity of `escape`'s SBZ field (m18-spec-007).
 +//
-+// SimRISC-11 §3 / DADAO-12 §5.1: the `escape` encoding keeps `imms18` but the
++// SimRISC-11 / DADAO-12: the `escape` encoding keeps `imms18` but the
 +// field is SBZ -- non-zero is an ILLI word (contracts/opcodes.yaml
 +// `escape_ciii_cfx` legality `imms18 == 0`).  The assembly form only has the
 +// cfxHA operand and can never produce a non-zero field; a hand-crafted word
@@ -364,7 +364,7 @@ index 000000000..cf26f3013
 +//===----------------------------------------------------------------------===//
 +// Architectural validity of `swym`'s SBZ field (m20-llvm-005).
 +//
-+// SimRISC-12 §2 / contracts/opcodes.yaml `swym_oiii_imm`: `N = immu18[11:0]`
++// SimRISC-12 / contracts/opcodes.yaml `swym_oiii_imm`: `N = immu18[11:0]`
 +// is the 12-bit idle delay and `immu18[17:12]` is SBZ -- non-zero is an ILLI
 +// word.  The assembly form can never produce a non-zero field; a hand-crafted
 +// word must render as `<unknown>` like `escape` above.
@@ -398,7 +398,7 @@ index 000000000..cf26f3013
 +//===----------------------------------------------------------------------===//
 +// getInstruction: main entry point for disassembly.
 +//
-+// contract-isa.md §2.1: instructions are 4 bytes, big-endian.
++// contract-isa.md: instructions are 4 bytes, big-endian.
 +//===----------------------------------------------------------------------===//
 +
 +DecodeStatus DADAODisassembler::getInstruction(MCInst &MI, uint64_t &Size,
@@ -413,7 +413,7 @@ index 000000000..cf26f3013
 +  Size = 4;
 +
 +  // Read the 32-bit instruction word in big-endian order.
-+  // contract-isa.md §1.6: bits[31:24] at lowest address, bits[7:0] at highest.
++  // contract-isa.md: bits[31:24] at lowest address, bits[7:0] at highest.
 +  uint32_t Insn = support::endian::read32be(Bytes.data());
 +
 +  // Call the TableGen-generated decoder.

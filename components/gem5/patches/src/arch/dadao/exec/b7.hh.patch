@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b7.hh b/src/arch/dadao/exec/b7.hh
 new file mode 100644
-index 0000000..1bd19bb
+index 0000000..d36d4cb
 --- /dev/null
 +++ b/src/arch/dadao/exec/b7.hh
 @@ -0,0 +1,157 @@
@@ -12,8 +12,8 @@ index 0000000..1bd19bb
 +//
 +// Source of truth: the 53 B7 ids of contracts/opcodes.yaml, the same-id rows of
 +// the GEM5-002t semantic matrix, spec/SimRISC-07 (all sections + appendix B),
-+// spec/SimRISC-00 §2.3/§2.3.1 (rf/FCSR), spec/SimRISC-02 §3 (cs.*-rf) and
-+// contract-fp §1-§10/§15/§16/§18-§20.  Every other decoded instruction reports
++// spec/SimRISC-00 (rf/FCSR), spec/SimRISC-02 (cs.*-rf) and
++// contract-fp. Every other decoded instruction reports
 +// NotB7; a batch-7 id that the table cannot execute aborts (never a silent
 +// success).
 +//

@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/pgtable.h b/arch/dadao/include/asm/pgtable.h
 new file mode 100644
-index 000000000..513dbbaf9
+index 000000000..8501b734d
 --- /dev/null
 +++ b/arch/dadao/include/asm/pgtable.h
 @@ -0,0 +1,395 @@
@@ -12,7 +12,7 @@ index 000000000..513dbbaf9
 +#include <asm-generic/pgtable-nopmd.h>
 +
 +/*
-+ * spec/DADAO-12 §2.2.2: the page offset is VA[15:0], i.e. 64 KiB pages.  The
++ * spec/DADAO-12: the page offset is VA[15:0], i.e. 64 KiB pages.  The
 + * value comes from CONFIG_PAGE_SHIFT (selected by CONFIG_PAGE_SIZE_64KB in
 + * arch/dadao/Kconfig) and the whole geometry below is derived from it, so a
 + * build with another page size is refused here instead of producing a table
@@ -23,7 +23,7 @@ index 000000000..513dbbaf9
 +#endif
 +
 +/*
-+ * Two-level page tables, 64 KiB pages (spec/DADAO-12 §2.2.2):
++ * Two-level page tables, 64 KiB pages (spec/DADAO-12):
 + *   VA[41:29] -> L1 index (8192 entries, one 64 KiB table)
 + *   VA[28:16] -> L2 index (8192 entries, one 64 KiB table)
 + *   VA[15:0]  -> page offset
@@ -42,7 +42,7 @@ index 000000000..513dbbaf9
 +#define USER_PTRS_PER_PGD	(TASK_SIZE / PGDIR_SIZE)
 +#define FIRST_USER_ADDRESS	0UL
 +
-+/* PTE bits: spec/DADAO-12 §2.2.3 (L1) and §2.2.4 (L2) share the low bits. */
++/* PTE bits: spec/DADAO-12 (L1) and (L2) share the low bits. */
 +#define _PAGE_PRESENT		(_AC(1, UL) << 0)
 +#define _PAGE_SUPER		(_AC(1, UL) << 1)	/* L1: 512 MiB superpage */
 +#define _PAGE_DIRTY		(_AC(1, UL) << 2)
@@ -103,12 +103,12 @@ index 000000000..513dbbaf9
 + * User-reachable protections (`protection_map[]`, mm/init.c).
 + *
 + * The walker checks the HSJU bits of the *accessing* mode (spec/DADAO-12
-+ * §2.2.6), and the kernel services a user address from supv — so a page a user
++ *, and the kernel services a user address from supv — so a page a user
 + * may reach carries **both** U and S, the same combination the page-fault
 + * channel writes (`dadao_pf_mode_bits()`).  Mapping a user page with the
 + * kernel-only `PAGE_KERNEL*` bits leaves the page present but not user
 + * accessible: the first user access then reports `NUPERM` (the cg8 rc4
-+ * permission detail, contract-see §6.1.1)
++ * permission detail, contract-see)
 + * (measured: the initial process stack, whose pages come from `get_arg_page()`
 + * through the *generic* `handle_mm_fault()` path, not through this port's
 + * exception channel).
@@ -123,14 +123,14 @@ index 000000000..513dbbaf9
 + * Private vs shared (m14-linux-035): `protection_map[]` is indexed with
 + * `VM_SHARED` included, exactly like arm64/riscv — the `__P*` half is the
 + * private mapping's protection and a writable private mapping is mapped
-+ * **read-only** (`PAGE_COPY` semantics, §2.2.5 R/W/X are per-page bits): the
++ * **read-only** (`PAGE_COPY` semantics,  R/W/X are per-page bits): the
 + * first write then faults (NWPERM) and the generic `do_wp_page()` makes the
 + * copy.  Mapping it writable would let a store reach the page the mapping was
 + * filled from (an anonymous page shared by fork, or a page-cache page) and
 + * silently break both COW and "private means no write-back".
 + *
 + * The `__S*` half is the shared mapping's protection: writable stays writable
-+ * (§2.2.5 — sharing is what the mapping is for).
++ * (sharing is what the mapping is for).
 + *
 + * PROT_NONE stays kernel-only: "no user access" is exactly "no U".
 + */
@@ -204,7 +204,7 @@ index 000000000..513dbbaf9
 + * been written became "clean", so a MAP_SHARED file page would never be
 + * written back and an anonymous page would look unmodified to reclaim.
 + *
-+ * `A` and `D` are the walker's to maintain (spec/DADAO-12 §2.2.5), so the ones
++ * `A` and `D` are the walker's to maintain (spec/DADAO-12), so the ones
 + * already in the entry are carried over as they are; `G` is a property of the
 + * mapping the PTE already had, not of the protection being applied.
 + */
@@ -224,7 +224,7 @@ index 000000000..513dbbaf9
 +
 +/*
 + * The walker keeps A/D in the *TLB entry* and only writes them back on
-+ * CLEAN/FLUSH/replacement (spec/DADAO-12 §2.2.5, contract-tlb TLB-12/-17); a
++ * CLEAN/FLUSH/replacement (spec/DADAO-12, contract-tlb TLB-12/-17); a
 + * plain `invalid` drops the pending bits.  Generic `mm/` reads the PTE right
 + * before it clears it (`ptep_get_and_clear()` in `try_to_unmap_one()`, which is
 + * what decides "the page was dirty / was referenced"), so the write-back has to
@@ -263,7 +263,7 @@ index 000000000..513dbbaf9
 +/*
 + * Swap entries.  CONFIG_SWAP is off in K0, but the generic headers still
 + * require the encoding helpers; the exclusive marker uses L2 bit1, which the
-+ * hardware reserves for non-leaf entries (spec/DADAO-12 §2.2.4).
++ * hardware reserves for non-leaf entries (spec/DADAO-12).
 + */
 +#define _PAGE_SWP_EXCLUSIVE	_PAGE_SUPER
 +
@@ -293,7 +293,7 @@ index 000000000..513dbbaf9
 +
 +/*
 + * Folded pmd helpers: the pgd entry *is* the L2 page-table pointer, so the
-+ * "pmd" value carries our L1 PTE (spec/DADAO-12 §2.2.3: P bit + PPN).
++ * "pmd" value carries our L1 PTE (spec/DADAO-12: P bit + PPN).
 + */
 +static inline int pmd_none(pmd_t pmd)
 +{
@@ -313,7 +313,7 @@ index 000000000..513dbbaf9
 +
 +static inline int pmd_leaf(pmd_t pmd)
 +{
-+	/* An L1 entry with SP = 1 maps a 512 MiB superpage (§2.2.3); K1 installs
++	/* An L1 entry with SP = 1 maps a 512 MiB superpage；K1 installs
 +	 * the kernel window that way, so this is not hypothetical. */
 +	return !!(pgd_val(pmd.pud.p4d.pgd) & _PAGE_SUPER);
 +}
@@ -357,9 +357,9 @@ index 000000000..513dbbaf9
 +
 +/*
 + * The walker owns the TLB: it fills entries on a miss and maintains A/D itself
-+ * (spec/DADAO-12 §4.5), so there is no software TLB to prime here.  What the
++ * (spec/DADAO-12), so there is no software TLB to prime here.  What the
 + * kernel does have to do is invalidate after changing a mapping — asm/tlbflush.h
-+ * carries those commands (contract-tlb §5/§7).
++ * carries those commands (contract-tlb).
 + */
 +#define update_mmu_cache_range(vmf, vma, addr, ptep, nr)	do { } while (0)
 +#define update_mmu_cache(vma, addr, ptep)			do { } while (0)

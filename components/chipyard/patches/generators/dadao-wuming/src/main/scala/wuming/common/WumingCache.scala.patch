@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCache.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCache.scala
 new file mode 100644
-index 0000000..e60015b
+index 0000000..43953e6
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCache.scala
 @@ -0,0 +1,788 @@
@@ -48,7 +48,7 @@ index 0000000..e60015b
 +// The maintenance port is the internal clean/invalidate interface `cfx5`
 +// drives (`m16-chipyard-017`): `clean` (write back a dirty line, keep it),
 +// `invalidate` (drop the line) and `flush` (write back and drop), each over
-+// one line, a PA range or the whole table (`contract-cache` §3/§4).  A command
++// one line, a PA range or the whole table (`contract-cache`「控制字编码与判序」/「范围匹配」).  A command
 +// is accepted when the cache is idle and answered with a one-cycle `cmdDone`
 +// pulse; `cmdError` reports a write-back the bus refused (the line is kept,
 +// never silently dropped) and `cmdErrorAddr` names that line.  A read-only
@@ -131,7 +131,7 @@ index 0000000..e60015b
 +  val error = Bool()
 +}
 +
-+/** Internal maintenance command (`cfx5`; `contract-cache` §3 CACHE-09).
++/** Internal maintenance command (`cfx5`; `contract-cache`「控制字编码与判序」 CACHE-09).
 +  *
 +  * `op`: 1 = clean (write back a dirty line, keep it), 2 = invalidate (drop
 +  * it), 3 = flush (write back and drop).  `scope`: 0 = every line, 1 = the

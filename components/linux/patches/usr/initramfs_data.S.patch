@@ -7,7 +7,7 @@ index cd67edc38..892f3d948 100644
  __initramfs_size:
  #ifdef CONFIG_64BIT
 +#ifdef __DADAO__
-+	/* spec/Toolchain-01 §7.1: the only 64-bit data directive is `.dd.o64`. */
++	/* spec/Toolchain-01: the only 64-bit data directive is `.dd.o64`. */
 +	.dd.o64 __irf_end - __irf_start
 +#else
  	.quad __irf_end - __irf_start

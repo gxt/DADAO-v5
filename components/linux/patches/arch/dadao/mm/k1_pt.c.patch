@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/mm/k1_pt.c b/arch/dadao/mm/k1_pt.c
 new file mode 100644
-index 000000000..f0df23122
+index 000000000..ad73a971c
 --- /dev/null
 +++ b/arch/dadao/mm/k1_pt.c
 @@ -0,0 +1,342 @@
@@ -12,34 +12,34 @@ index 000000000..f0df23122
 + * Entered from dadao_start_kernel() before start_kernel().  Until this point
 + * the kernel runs on the table the boot SEE prebuilt — PTBR = 0, i.e. the
 + * table occupies PA 0 — which maps exactly one 512 MiB superpage at L1 index
-+ * `PGDIR_SHIFT` of the kernel window base (contract-linux-boot §2).  From here
++ * `PGDIR_SHIFT` of the kernel window base (contract-linux-boot).  From here
 + * on it runs on a table it builds itself, in `swapper_pg_dir`.
 + *
-+ * Mapping (spec/DADAO-12 §2.2.1): one 512 MiB superpage entry per 512 MiB of
++ * Mapping (spec/DADAO-12): one 512 MiB superpage entry per 512 MiB of
 + * RAM, starting at the L1 index of the kernel window base VA — the index is
 + * derived from the VA (`pgd_index(PAGE_OFFSET)`), never assumed to be 0.  With
-+ * `VA = PA + PAGE_OFFSET` (contract-linux-boot §2) entry i maps
++ * `VA = PA + PAGE_OFFSET` (contract-linux-boot) entry i maps
 + * `[PAGE_OFFSET + i*512 MiB, +512 MiB)` to PA `i*512 MiB`, so the whole RAM
 + * extent — the kernel image, its .bss, the boot info page and the table page
 + * itself — is covered.  No second level is built: RAM is 512 MiB aligned and
-+ * every byte of it is mapped by a superpage (§2.2.3), so an L2 table would
++ * every byte of it is mapped by a superpage, so an L2 table would
 + * have no user.
 + *
 + * Order — each step is what makes the next one sound:
 + *   1. report the incoming PTBR / ptw_enable and the cfx identities (the
-+ *      permission chain that let us get here);
++ *      permission chain that let us get here)
 + *   2. probe one VA the prebuilt table leaves unmapped and that the new table
 + *      will map: after step 5 the same access must succeed.  This is what
 + *      proves the PTBR write took effect instead of being a no-op;
 + *   3. fill the table and report the L1 index plus the entry's spec fields;
 + *   4. verify the table *as the walker will read it at the base about to be
 + *      installed*.  A table the kernel cannot fetch through is fatal, and the
-+ *      hardware offers no recovery for an unmapped vector page (§5.2 step 7),
++ *      hardware offers no recovery for an unmapped vector page (第 7 步),
 + *      so a bad table must be refused here by name instead of bricking the
 + *      boot;
 + *   5. write PTBR (with a deliberately unaligned low half: [15:0] is forced to
-+ *      0, §2.2) and invalidate the TLB — writing PTBR does not invalidate it
-+ *      (§2.2.5 step 2);
++ *      0) and invalidate the TLB — writing PTBR does not invalidate it
++ * (第 2 步)
 + *   6. prove the switch: re-read the probe VA (now mapped), write/read a word
 + *      through the new table, and check two addresses VA -> PA by handing the
 + *      PTE-derived PA to the semihosting responder, which reads guest memory
@@ -66,7 +66,7 @@ index 000000000..f0df23122
 +#define K1_PT_TABLE_BYTES	(PTRS_PER_PGD * sizeof(pgd_t))
 +
 +/*
-+ * Page-table self-check codes: the guest FAIL segment of spec/Kaiwu §7.1
++ * Page-table self-check codes: the guest FAIL segment of spec/Kaiwu
 + * (0x01-0x7f, value = check point index).  setup.c carries 0x04-0x08, so this
 + * file continues at 0x09.  They stay <= 0x7f for the same reason the boot-info
 + * codes do: the semihosting SYS_EXIT subcode IS the host process exit status,
@@ -99,7 +99,7 @@ index 000000000..f0df23122
 + * an unregistered fault at the same address is fatal.
 + *
 + * The cause is `PTWFAULT`; the reason is the `cfx_ptw cg8 rc4` detail
-+ * (contract-see §6.1.1).  The peek is a data read of a VA whose L1 entry is not
++ * (contract-see).  The peek is a data read of a VA whose L1 entry is not
 + * present (`P = 0`, `SP = 0`), i.e. MISSDGP, and the report below reads the
 + * detail back instead of hardcoding it.
 + */
@@ -131,9 +131,9 @@ index 000000000..f0df23122
 +}
 +
 +/*
-+ * One L1 superpage entry (spec/DADAO-12 §2.2.3): PA[55:29] from @pa, HSJU
++ * One L1 superpage entry (spec/DADAO-12): PA[55:29] from @pa, HSJU
 + * with S set (the kernel runs in supv; H is deliberately 0 — hypv has no
-+ * business reading kernel pages, §2.2.5), R/W/X all on, G/A/D on, SPF = all
++ * business reading kernel pages), R/W/X all on, G/A/D on, SPF = all
 + * eight 64 MiB fragments resident, SP = 1, P = 1.
 + */
 +static unsigned long k1_pte_super(unsigned long pa)
@@ -161,7 +161,7 @@ index 000000000..f0df23122
 +			   first + pages - 1);
 +}
 +
-+/* VA -> PA through the new table, exactly as §2.2.1 step 3/4 describes it. */
++/* VA -> PA through the new table, exactly as step 3/4 describes it. */
 +static unsigned long k1_pt_walk(unsigned long va)
 +{
 +	unsigned long pte = pgd_val(swapper_pg_dir[pgd_index(va)]);
@@ -233,7 +233,7 @@ index 000000000..f0df23122
 +	/*
 +	 * The prebuilt table maps one superpage, so only a base inside it can
 +	 * be verified from here; installing blind is exactly the failure this
-+	 * check exists to prevent (§5.2 step 7 offers no recovery).
++	 * check exists to prevent (第 7 步 offers no recovery).
 +	 */
 +	if (base + K1_PT_TABLE_BYTES > dadao_ram_base + SUPERPAGE_SIZE)
 +		k1_pt_reject(FAIL_PT_BASE, "ptbr_unverifiable", base);

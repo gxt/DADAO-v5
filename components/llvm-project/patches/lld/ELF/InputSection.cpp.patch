@@ -1,5 +1,5 @@
 diff --git a/lld/ELF/InputSection.cpp b/lld/ELF/InputSection.cpp
-index c78800787..9e992c760 100644
+index c78800787..ce569b0a9 100644
 --- a/lld/ELF/InputSection.cpp
 +++ b/lld/ELF/InputSection.cpp
 @@ -785,6 +785,16 @@ static int64_t getTlsTpOffset(Ctx &ctx, const Symbol &s) {
@@ -8,7 +8,7 @@ index c78800787..9e992c760 100644
      return s.getVA(ctx, 0) + (tls->p_vaddr & (tls->p_align - 1));
 +  case EM_DADAO:
 +    // Variant 1 with no gap: TLS_ABOVE_TP / GAP_ABOVE_TP 0 / TP_OFFSET 0 /
-+    // DTP_OFFSET 0 (contract-dynlink.md §7; musl arch/dadao/pthread_arch.h),
++    // DTP_OFFSET 0 (contract-dynlink.md; musl arch/dadao/pthread_arch.h),
 +    // so TPOFF(sym) == DTPOFF(sym) + (p_vaddr & (p_align-1)) -- exactly the
 +    // padding musl's static_init_tls applies to the main module's image
 +    // (`main_tls.offset = (image) & (align-1)`), which keeps the static linker

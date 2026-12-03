@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala
 new file mode 100644
-index 0000000..14fec75
+index 0000000..06b5a48
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala
 @@ -0,0 +1,132 @@
@@ -15,7 +15,7 @@ index 0000000..14fec75
 +// core's `EXEC` start cycle; the `done` cycle is also the write-back cycle, so
 +// the instruction costs `width + 1` cycles.  It is not a radix-4
 +// unit (the user's 2026-11-28 ruling), and it keeps every value rule of
-+// spec/SimRISC-04 §1.4:
++// spec/SimRISC-04「乘除操作」:
 +//
 +//   * truncate toward zero; remainder sign = dividend sign;
 +//   * unsigned divide by zero  -> the width mask;

@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b6.cc b/src/arch/dadao/exec/b6.cc
 new file mode 100644
-index 0000000..721a7f7
+index 0000000..c6ffa8d
 --- /dev/null
 +++ b/src/arch/dadao/exec/b6.cc
 @@ -0,0 +1,428 @@
@@ -11,8 +11,8 @@ index 0000000..721a7f7
 +// memory order come only from the id.  The id set must equal the batch_of()
 +// B6 set of the GEM5-002t matrix.
 +//
-+// contract-isa §13.1/§13.6/§14.1/§14.2, spec/SimRISC-11 §1-§5,
-+// spec/SimRISC-12 §1.1/§2.  Static legality is checked before any register,
++// contract-isa, spec/SimRISC-11,
++// spec/SimRISC-12. Static legality is checked before any register,
 +// cfx or memory access; MALIGN is checked before the access; CFXREG/CFXESC are
 +// runtime faults that never commit a partial write.
 +#include "arch/dadao/exec/b6.hh"
@@ -36,7 +36,7 @@ index 0000000..721a7f7
 +// cfxha allocation table, generated from the contract (see the include).
 +#include "arch/dadao/exec/cfx_alloc.inc"
 +
-+// Valid virtual addresses are 48-bit (contract-isa §1.5), same rule as B1.
++// Valid virtual addresses are 48-bit (contract-isa), same rule as B1.
 +constexpr uint64_t kVaMask = (uint64_t(1) << 48) - 1;
 +
 +// one row per contracts/opcodes.yaml B6 id (30 rows).
@@ -146,7 +146,7 @@ index 0000000..721a7f7
 +/** Reserved cfx numbers trigger ILLI for every cfx system instruction.
 + * The set is not written here: it comes from the generated allocation table
 + * (`cfx_alloc.inc`, derived from contracts/opcodes.yaml
-+ * `trap_ciii_cfx.legality` / spec/DADAO-12 §1). */
++ * `trap_ciii_cfx.legality` / spec/DADAO-12). */
 +bool
 +cfxReserved(uint64_t cfxha)
 +{
@@ -178,9 +178,9 @@ index 0000000..721a7f7
 +}
 +
 +/** lr.<width>: read a big-endian window, write it back as a narrow write, then
-+ * set the reservation for the exact address and width (contract-isa §14.2).
++ * set the reservation for the exact address and width (contract-isa).
 + * The narrow forms replace only the low `width` bytes of rdHC; the bytes above
-+ * keep their old value (spec/SimRISC-12 §1.1: neither zero- nor
++ * keep their old value (spec/SimRISC-12: neither zero- nor
 + * sign-extended), which is why the destination must be read first. */
 +Fault
 +executeLr(const decode::DecodedInst &inst, B6Context &ctx, const B6Spec &spec)
@@ -212,7 +212,7 @@ index 0000000..721a7f7
 +            ctx.writeInt(Bank::Rd, rd, value);
 +        } else {
 +            // .t/.w/.b: read-modify-write of the destination, low bytes only
-+            // (spec/SimRISC-12 §1.1 -- not zero-extended, not sign-extended).
++            // (spec/SimRISC-12 -- not zero-extended, not sign-extended).
 +            const uint64_t mask = (uint64_t(1) << (8 * width)) - 1;
 +            const uint64_t old = ctx.readInt(Bank::Rd, rd);
 +            ctx.writeInt(Bank::Rd, rd, (old & ~mask) | (value & mask));
@@ -250,7 +250,7 @@ index 0000000..721a7f7
 +        uint8_t buf[8] = {};
 +        hostToBe(value, width, buf);
 +        // A memory fault aborts the instruction: no rdHB write and the
-+        // reservation stays (precise exception, contract-isa §15.2).
++        // reservation stays (precise exception, contract-isa).
 +        if (!ctx.writeMemOrdered(addr, buf, width, spec.order))
 +            return Fault::Memory;
 +    }
@@ -279,8 +279,8 @@ index 0000000..721a7f7
 +    return Fault::None;
 +}
 +
-+/** escape: `escape cfxHA` with `imms18` SBZ (spec/SimRISC-11 §3,
-+ *  DADAO-12 §5.1).  Any non-zero `imms18` is ILLI before any other check; the
++/** escape: `escape cfxHA` with `imms18` SBZ (spec/SimRISC-11,
++ *  DADAO-12). Any non-zero `imms18` is ILLI before any other check; the
 + *  return tuple comes from the current cfx's `cg5 rc0`-`rc3` export intent
 + *  and a rejected target (wrong cfx, privilege escalation, unimplemented cfx
 + *  or no monitor) is the current cfx's CFXESC, decided by the platform hook
@@ -315,7 +315,7 @@ index 0000000..721a7f7
 +    if (!ctx.readCfx(static_cast<uint8_t>(cfxha), cg, rc, value))
 +        return Fault::CfxReg;
 +    const unsigned rd = static_cast<unsigned>(field(inst, spec.dstField));
-+    // contract-isa §13.6 closes the static rule set at encode_cfx_reserved,
++    // contract-isa closes the static rule set at encode_cfx_reserved,
 +    // and opcodes.yaml has no dst_rd0 row for cfx2rd: a rd0 destination is a
 +    // discarded write, not ILLI (see the task's open question 3).
 +    if (rd != 0)
@@ -359,7 +359,7 @@ index 0000000..721a7f7
 +        // No architectural side effect.  N = immu18[11:0] is the delay
 +        // parameter (total 2 + N cycles, ISA-timing side); immu18[17:12] is
 +        // SBZ and a non-zero value is a static ILLI before any side effect
-+        // (encode_sbz, spec/SimRISC-12 §2, m19-spec-001).
++        // (encode_sbz, spec/SimRISC-12, m19-spec-001).
 +        const uint64_t immu18 = field(inst, spec->immField);
 +        if ((immu18 & 0x3F000u) != 0)
 +            return Fault::Illegal;

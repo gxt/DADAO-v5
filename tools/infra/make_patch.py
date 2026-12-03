@@ -17,10 +17,10 @@ one commit``.  If it does not hold the export is refused.  Because the changes
 are committed, ``git diff <base>`` already sees new files; the old
 ``git add -N`` (intent-to-add) trick is obsolete and no longer used.
 
-§6.2 (idempotent write): patches are only rewritten when their content actually
+ (idempotent write): patches are only rewritten when their content actually
 changes, preserving mtimes and avoiding needless index/header refreshes.
 
-Submodule patch sets (§14, rev. 2026-11-09)
+Submodule patch sets (rev. 2026-11-09)
 -------------------------------------------
 ``make-patch <component>`` also exports every declared
 ``[[component.submodule_patch]]`` set from the submodule worktree
@@ -186,7 +186,7 @@ def export(
     """Export patches for *rel_paths* into *patches_dir*.
 
     Returns ``(series_entries, num_skipped_unchanged)``.
-    §6.2: only writes when content differs from the existing file on disk.
+    : only writes when content differs from the existing file on disk.
     Comparison normalizes the ``index`` line to handle varying ``core.abbrev``.
     """
     skipped = 0
@@ -194,7 +194,7 @@ def export(
     for rel in rel_paths:
         body = git("diff", commit, "--", rel, cwd=source)
         target = patches_dir / f"{rel}.patch"
-        # §6.2 idempotent write: compare before writing
+        # idempotent write: compare before writing
         # Normalize index line for comparison (core.abbrev varies).
         if target.is_file() and _same_patch_body(target.read_text(), body):
             skipped += 1
@@ -229,7 +229,7 @@ def export_set(
         )
 
     # E3: refuse to export unless the E1 invariant holds (clean worktree,
-    # head == base + exactly one commit).  See docs/Process-01 §6.3.
+    # head == base + exactly one commit). See docs/Process-01 .
     violation = e1_violation(source, base)
     if violation is not None:
         raise SystemExit(

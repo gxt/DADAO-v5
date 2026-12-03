@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/include/asm/ptw.h b/arch/dadao/include/asm/ptw.h
 new file mode 100644
-index 000000000..2b2295e6f
+index 000000000..b3cce29a9
 --- /dev/null
 +++ b/arch/dadao/include/asm/ptw.h
 @@ -0,0 +1,243 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
-+ * DADAO page table walker interface (spec/DADAO-12 §2.2, §4.5).
++ * DADAO page table walker interface (spec/DADAO-12).
 + *
 + * One PTBR, 64 KiB pages, 512 MiB superpages; `ptw_enable` decides whether the
 + * memory window is translated at all.  The kernel owns its table from K1 on:
@@ -25,19 +25,19 @@ index 000000000..2b2295e6f
 +#include <asm/pgtable.h>
 +
 +/*
-+ * Superpage geometry (spec/DADAO-12 §2.2.1): VA[41:29] selects the L1 entry,
++ * Superpage geometry (spec/DADAO-12): VA[41:29] selects the L1 entry,
 + * VA[28:00] is the offset inside a 512 MiB superpage.
 + */
 +#define SUPERPAGE_SHIFT		29
 +#define SUPERPAGE_SIZE		(_AC(1, UL) << SUPERPAGE_SHIFT)
 +#define SUPERPAGE_MASK		(~(SUPERPAGE_SIZE - 1))
 +/* PA[55:29] of a superpage entry: PPN[28:16] does not exist (the hardware
-+ * forces it to 0, §2.2.3), so the PTE carries PA[55:29] | VA[28:0]. */
++ * forces it to 0), so the PTE carries PA[55:29] | VA[28:0]. */
 +#define SUPERPAGE_PA_MASK	_AC(0x00ffffffe0000000, UL)
 +
 +#ifdef __KERNEL__
 +
-+/* cfx_ptw register coordinates (spec/DADAO-12 §4.5). */
++/* cfx_ptw register coordinates (spec/DADAO-12). */
 +#define PTW_CG_ENABLE		8
 +#define PTW_RC_ENABLE		8
 +#define PTW_CG_PTBR		9
@@ -48,27 +48,27 @@ index 000000000..2b2295e6f
 +#define PTW_RC_TLB_ADDR_START	2
 +#define PTW_RC_TLB_ADDR_SIZE	3
 +
-+/* cfx_ptw cg8 rc4: the 16-bit one-hot PTW fault detail (§4.5).  The single
++/* cfx_ptw cg8 rc4: the 16-bit one-hot PTW fault detail .  The single
 + * synchronous cause is PTWFAULT (1<<15); this register carries which reason. */
 +#define PTW_CG_FAULT		8
 +#define PTW_RC_FAULT		4
 +
-+/* cfx_* identity/counter row (cg7 rc0, read-only): cfx_id == cfxha (§3.8). */
++/* cfx_* identity/counter row (cg7 rc0, read-only): cfx_id == cfxha . */
 +#define CFX_CG_ID		7
 +#define CFX_RC_ID		0
 +
 +/*
 + * `cfx_ptw` cg7: the configuration/counter row and the scratch window
-+ * (§3.8).  switch_mm() brackets its sequence with the two guaranteed scratch
++ * .  switch_mm brackets its sequence with the two guaranteed scratch
 + * slots rc63/rc62 (contract-tlb TLB-30 step ④); `ptw_enable` is bit 0 of cg8
-+ * rc8 (§4.5) and is written back to 1 by the same sequence (step ③).
++ * rc8 and is written back to 1 by the same sequence (step ③).
 + */
 +#define PTW_CG_SCRATCH		7
 +#define PTW_RC_SCRATCH0		63
 +#define PTW_RC_SCRATCH1		62
 +#define DADAO_PTW_ENABLE_ON	1UL
 +
-+/* cfx_smon entry/exit frames the supv fault path reads (§3.3, §3.5/§3.6). */
++/* cfx_smon entry/exit frames the supv fault path reads . */
 +#define SMON_CG_SUPV		2
 +#define SMON_RC_SUPV_EXCP_VECTOR	15
 +#define SMON_CG_ENTRY		4
@@ -94,13 +94,13 @@ index 000000000..2b2295e6f
 +}
 +
 +/*
-+ * TLB address space id (cg12 rc1, §4.5): 16 bits, every value usable, `[63:16]`
++ * TLB address space id (cg12 rc1): 16 bits, every value usable, `[63:16]`
 + * reads 0.  The TLB matches a G = 0 entry's ASID against this register; G = 1
 + * entries are global and cross ASIDs (contract-tlb TLB-05/TLB-26).
 + *
 + * Writing it does *not* invalidate anything (contract-tlb TLB-29), which is the
 + * whole reason `switch_mm` has to issue an explicit command afterwards
-+ * (contract-tlb TLB-30).  ASID 0 is the kernel's (it is also the reset value);
++ * (contract-tlb TLB-30).  ASID 0 is the kernel's (it is also the reset value)
 + * user address spaces take 1..DADAO_ASID_MASK from `dadao_asid_alloc()`
 + * (asm/mmu_context.h).
 + */
@@ -121,7 +121,7 @@ index 000000000..2b2295e6f
 +}
 +
 +/*
-+ * Operands of the invalidation command (cg12 rc2/rc3, §4.5): the start VA
++ * Operands of the invalidation command (cg12 rc2/rc3): the start VA
 + * (`VA[41:0]`) and the *byte count* of the range.  Only the `VA` (start) and
 + * `range` (start + size) address scopes look at them; `all` ignores both
 + * (contract-tlb TLB-23).
@@ -153,12 +153,12 @@ index 000000000..2b2295e6f
 +}
 +
 +/*
-+ * `cfx_ptw_tlb_control` (cg12 rc0, WO, §4.5): three orthogonal dimensions —
++ * `cfx_ptw_tlb_control` (cg12 rc0, WO): three orthogonal dimensions —
 + *
-+ *   [1:0] op         00 none / 01 clean / 10 invalid / 11 flush
-+ *   [3:2] scope      00 all / 01 Va (contains tlb_addr_start) / 10 range
-+ *                    ([start, start+size) intersects) / 11 reserved
-+ *   [4]   ASID_ANY   1 = every entry (including G = 1) / 0 = only G = 0
++ *   [1:0] op 00 none / 01 clean / 10 invalid / 11 flush
++ *   [3:2] scope 00 all / 01 Va (contains tlb_addr_start) / 10 range
++ * ([start, start+size) intersects) / 11 reserved
++ *   [4]   ASID_ANY 1 = every entry (including G = 1) / 0 = only G = 0
 + *                    entries whose ASID equals cfx_ptw_tlb_asid
 + *
 + * The write executes synchronously (no busy/done, contract-tlb TLB-37), so the
@@ -187,7 +187,7 @@ index 000000000..2b2295e6f
 +#define DADAO_TLB_CTRL_SCOPE_MASK	0x3UL
 +
 +/* The value a (op, scope, asid_any) triple writes; the single place the
-+ * encoding lives (§4.5).  Exposed so a test can state the expected value
++ * encoding lives .  Exposed so a test can state the expected value
 + * instead of re-spelling the shifts. */
 +static inline unsigned long dadao_tlb_control_value(unsigned int op,
 +						    unsigned int scope,
@@ -236,7 +236,7 @@ index 000000000..2b2295e6f
 + * Expected-fault window of the K1 switch: a synchronous exception whose
 + * `cause_info` equals `dadao_k1_fault_expect` is a *deliberate* probe (does
 + * this VA resolve yet?), so the supv fault handler records
-+ * `dadao_k1_fault_taken` and resumes after the faulting instruction (§5.3:
++ * `dadao_k1_fault_taken` and resumes after the faulting instruction (
 + * exit intent `cg5 rc3 = excp_cause_ip + 4`, then `escape cfx_smon`).  Any
 + * other exception is fatal and
 + * named.  0 means "no probe in flight" — address 0 is never a valid probe.

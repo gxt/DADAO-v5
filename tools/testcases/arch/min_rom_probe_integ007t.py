@@ -6,7 +6,7 @@ Oracle for the user ruling of 2026-11-11 (algorithm:
 
   * hmon SRAM layout (M19, ``m19-testcases-005``): entry at 0x00 is a relative
     ``jump`` into the body at 0x500; the data page is 0xC00-0xCFF (``spec/Kaiwu
-    §6.2``) holding +0x00 cause_id / +0x08 cause_ip / +0x10 cause_info /
+    ) holding +0x00 cause_id / +0x08 cause_ip / +0x10 cause_info /
     +0x18 return address / +0x20 saved rd63 / +0x28 saved rb63; the image
     segment carries only the code, so data keeps its SRAM value;
   * the handler only saves the three cause registers, loads the framework's
@@ -19,7 +19,7 @@ The probe builds the 8 KiB BootROM from the current sources with the shared
 builder, links ``tests/unit/gem5/tiny_hmon/tiny_hmon_min.S`` as an SRAM-only application
 at the fixed entry, runs QEMU ``kaiwu-tiny`` and compares the guest-exported
 observation table against spec-derived values (one-hot cause ids from
-``spec/DADAO-12 §5.2``, fault IPs from ELF symbols, and the instruction word
+spec/DADAO-12 , fault IPs from ELF symbols, and the instruction word
 for ILLI/UNDI).
 
 Usage:
@@ -58,8 +58,8 @@ SHARED_ASM = os.path.join(REPO_ROOT, "tests", "shared", "asm")
 BUILDER = os.path.join(REPO_ROOT, "tools", "testcases", "arch",
                        "build_tiny_bootrom.py")
 
-# spec/DADAO-12 §5.2(二): excp_cause_id is one-hot over the cause bit index;
-# contract-see §6.1/§6.1.1 (ADR-0056 D3) puts the sub-cause in its own wyde
+# spec/DADAO-12 (二): excp_cause_id is one-hot over the cause bit index;
+# contract-see / (ADR-0056 D3) puts the sub-cause in its own wyde
 # ([63:48] CFXMEM, [47:32] CFXPERM), so only [15:0] is compared here.
 CAUSE_LOW16 = 0xFFFF
 CAUSE_CFXTRAP = 1 << 0
@@ -77,7 +77,7 @@ UNDI_WORD = 0x08040001
 # hmon 代码布局（`tests/ee-tiny/cfx_hmon_tiny.S`；`m19-testcases-005`）：入口在 0x00
 # 是一条相对 `jump` → 处理体固定 0x500。处理体必须能在 `rb0` 相对 `imms12` 内够到
 # 数据页（IP ≥ 0xC00 − 0x7FF = 0x401），故不在段首；数据页起点/页内槽来自构建器
-# （`spec/Kaiwu §6.2` + `m19-testcases-005`），本文件不写裸偏移。
+# （`spec/Kaiwu` + `m19-testcases-005`），本文件不写裸偏移。
 HMON_BODY = 0x500
 # `jump [rb0, imm]`：opcode 0x70，immediate 以 4 B 字为单位（contracts/opcodes.yaml）。
 HMON_ENTRY_JUMP = (0x70 << 24) | (HMON_BODY // 4)
@@ -135,7 +135,7 @@ def hmon_layout_words(bld):
         HMON_BODY + 0x3C: _ldst(LD_O_RB, rb63, rb63, bld.HMON_SLOT_RB63),
     }
 PASS_EXIT = 0x21
-# spec/Kaiwu §1.1 / DADAO-13 §1: hmon SRAM base == initial exception
+# spec/Kaiwu、DADAO-13： hmon SRAM base == initial exception
 # vector.  power must not rewrite it (m13-integ-007 second revision).
 HMON_BASE = 0x0FFF_0000_0000
 
@@ -398,7 +398,7 @@ def main() -> int:
         report((rec[1] & CAUSE_LOW16) == cause, f"record {idx} cause_id",
                hex(cause), hex(rec[1]))
         # IALIGN is the one cause whose cause_ip is the illegal target itself
-        # (spec/DADAO-12 §5.0: IP stays at the illegal address); every other
+        # (spec/DADAO-12 : IP stays at the illegal address); every other
         # cause records the faulting instruction address.
         ip = info if cause == CAUSE_IALIGN else syms[fault]
         report(rec[2] == ip, f"record {idx} cause_ip", hex(ip), hex(rec[2]))

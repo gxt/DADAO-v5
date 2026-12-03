@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOFrameLowering.cpp b/llvm/lib/Target/DADAO/DADAOFrameLowering.cpp
 new file mode 100644
-index 000000000..1ef1d8db7
+index 000000000..7831a1289
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOFrameLowering.cpp
 @@ -0,0 +1,497 @@
@@ -44,7 +44,7 @@ index 000000000..1ef1d8db7
 +// Form ①/②/③ cover a single access; the batch case (form ④) is the
 +// callee-saved save.  This makes any frame size reachable (ISS-138).
 +//
-+// INVARIANT (contract-isa.md §15.1, rule `mreg_range_overflow`): an
++// INVARIANT (contract-isa.md, rule `mreg_range_overflow`): an
 +// `ldm.*`/`stm.*` immediate encodes a contiguous register range with the hard
 +// rule `start + immu6 <= 64` (no wrap / truncation).  rb63 is the highest RB
 +// number, so it may only be the *last* element (or a singleton) of a batch
@@ -118,7 +118,7 @@ index 000000000..1ef1d8db7
 +  MachineFrameInfo &MFI = MF.getFrameInfo();
 +  // PEI has already assigned object offsets; this hook finalizes the layout.
 +  // The frame size must be a multiple of the stack alignment so that SP stays
-+  // 16-byte aligned at calls (contract-abi.md §2.2, ADR-0018 C9 D3).
++  // 16-byte aligned at calls (contract-abi.md, ADR-0018 C9 D3).
 +  Align StackAlign = std::max(getStackAlign(), MFI.getMaxAlign());
 +  uint64_t StackSize = MFI.getStackSize();
 +  if (hasFP(MF)) {
@@ -306,7 +306,7 @@ index 000000000..1ef1d8db7
 +      }
 +
 +      // Run [i..j] is batched with one ldm/stm.  The ISA range rule
-+      // `start + immu6 <= 64` (contract-isa.md §15.1, mreg_range_overflow) holds
++      // `start + immu6 <= 64` (contract-isa.md, mreg_range_overflow) holds
 +      // for any contiguous range inside rd0..rd63 / rb0..rb63, so rb63 may only
 +      // be the range END.  Two cases:
 +      //   * offset 0: the whole run fits at the frame base; rc = rd0 (hardwired

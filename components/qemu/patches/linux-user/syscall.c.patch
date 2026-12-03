@@ -285,7 +285,7 @@ index cfa68df..02d5027 100644
  #endif
 +#if defined(TARGET_DADAO)
 +    /*
-+     * contract-syscall.md §1.3: DADAO inherits the RISC-V arch-specific
++     * contract-syscall.md「号段边界（rd15 / arch-specific / audit）」: DADAO inherits the RISC-V arch-specific
 +     * numbers (riscv_hwprobe / riscv_flush_icache) and defines no private
 +     * range.  M8 has no CPU-feature model and no instruction cache to probe,
 +     * so both are answered explicitly with -ENOSYS -- never with invented

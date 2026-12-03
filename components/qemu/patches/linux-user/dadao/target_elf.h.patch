@@ -1,13 +1,13 @@
 diff --git a/linux-user/dadao/target_elf.h b/linux-user/dadao/target_elf.h
 new file mode 100644
-index 0000000..a5faf0f
+index 0000000..e8be366
 --- /dev/null
 +++ b/linux-user/dadao/target_elf.h
 @@ -0,0 +1,32 @@
 +/*
 + * DADAO ELF definitions for linux-user (P3).
 + *
-+ * contract-elf.md §1 fixes the executable identity: e_machine = EM_DADAO
++ * contract-elf.md「ELF 文件头字段」 fixes the executable identity: e_machine = EM_DADAO
 + * (0x0DA0, project-custom), EI_CLASS = ELFCLASS64, EI_DATA = ELFDATA2MSB
 + * (big-endian), e_flags bits[7:0] = object/ABI format version = 1,
 + * bits[8:31] reserved 0.  ELF_CLASS/ELF_DATA are consumed by the generic
@@ -24,7 +24,7 @@ index 0000000..a5faf0f
 +#define ELF_MACHINE             EM_DADAO
 +#define ELF_CLASS               ELFCLASS64
 +
-+/* contract-elf.md §1.3: version field = 1, reserved bits must be 0. */
++/* contract-elf.md「e_flags 对象/ABI 格式版本字段」: version field = 1, reserved bits must be 0. */
 +#define elf_check_abi(x)        (((x) & ~0xffu) == 0 && ((x) & 0xffu) == 1)
 +
 +/*

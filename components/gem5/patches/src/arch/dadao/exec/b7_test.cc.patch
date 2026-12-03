@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b7_test.cc b/src/arch/dadao/exec/b7_test.cc
 new file mode 100644
-index 0000000..e158642
+index 0000000..f4157be
 --- /dev/null
 +++ b/src/arch/dadao/exec/b7_test.cc
 @@ -0,0 +1,2298 @@
@@ -12,8 +12,8 @@ index 0000000..e158642
 + * src/arch/dadao/{exec/fp_soft.cc,exec/b7.cc,exec/b7_test.cc,decode/decode.cc}.
 + *
 + * Everything here is derived from spec/SimRISC-07 (all FP sections + appendix
-+ * B), spec/SimRISC-00 §2.3/§2.3.1 (rf / FCSR), spec/SimRISC-02 §3 (cs.*-rf),
-+ * contract-fp §1-§10/§15/§16/§18-§20 and IEEE 754-2019 -- never from another
++ * B), spec/SimRISC-00 (rf / FCSR), spec/SimRISC-02 (cs.*-rf),
++ * contract-fp and IEEE 754-2019 -- never from another
 + * implementation:
 + *   * the 53 B7 ids are listed one by one and must equal the live decode-table
 + *     B7 set (batch membership is never guessed from a mnemonic);
@@ -118,7 +118,7 @@ index 0000000..e158642
 +constexpr uint64_t kFlagUF = 0x08;
 +constexpr uint64_t kFlagNX = 0x10;
 +
-+// rf0 (FCSR) layout (contract-fp §1): [63:51]/[31:22] read-only qNaN,
++// rf0 (FCSR) layout (contract-fp): [63:51]/[31:22] read-only qNaN,
 +// [33:32] rounding mode, [4:0] flags.
 +constexpr uint64_t kFcsrReset = 0x7FF800007FC00000ull;
 +constexpr uint64_t kFcsrMask = (uint64_t(3) << 32) | 0x1Full;
@@ -1072,7 +1072,7 @@ index 0000000..e158642
 +}
 +
 +// ---------------------------------------------------------------------------
-+// fma overflow: spec/SimRISC-07 §2.5 (IEEE 754-2019 §7.4), transcribed by
++// fma overflow: spec/SimRISC-07 (IEEE 754-2019), transcribed by
 +// hand from the spec table -- never read back from the implementation.
 +//
 +// The exact a*b + c is rounded ONCE with an unbounded exponent range; it
@@ -1166,7 +1166,7 @@ index 0000000..e158642
 +                    const uint64_t want =
 +                        (overflows && toInf) ? (s.infv | sg) : (s.maxv | sg);
 +                    // An overflow raises OF|NX; a band that rounds back to max
-+                    // is no overflow at all: NX only (spec/SimRISC-07 §2.5).
++                    // is no overflow at all: NX only (spec/SimRISC-07).
 +                    const uint64_t wantFlags =
 +                        overflows ? (kFlagOF | kFlagNX) : kFlagNX;
 +                    const uint64_t got = s.isFt ? ft(ctx, 1) : ctx.rf[1];
@@ -1328,8 +1328,8 @@ index 0000000..e158642
 +    (void)runWord(ctx, "fo2ft_orri_rf", w);
 +    check(ft(ctx, 2) == kFtInf && flagsOf(ctx) == (kFlagOF | kFlagNX),
 +          "fo2ft overflow => +Inf + OF|NX");
-+    // fo2ft overflow, all 18 cells of spec/SimRISC-07 §1.4 (IEEE 754-2019
-+    // §7.4): the shape of a finite result follows the rounding direction, so
++    // fo2ft overflow, all 18 cells of spec/SimRISC-07 (IEEE 754-2019
++    // ): the shape of a finite result follows the rounding direction, so
 +    // it is ±Inf only for RNE/RNA, RUP+ and RDN-; RTZ, RUP- and RDN+ give the
 +    // largest finite ft value.  Every cell sets OF|NX and never UF.  The
 +    // dynamic code 0x20 takes its direction from rf0[33:32] (00 RNE, 01 RTZ,
@@ -1857,7 +1857,7 @@ index 0000000..e158642
 +    ok = runCmp("ftqcmp_orrr_rf", kFtQNaN, kFtOne, r, f);
 +    check(ok && r == kFtQNaN && f == 0, "ftqcmp unordered(quiet) => qNaN, no NV");
 +    // Quiet compare accrues NV only when an operand is an sNaN, in either
-+    // direction (contract-fp §8, IEEE 754-2019 §5.11).
++    // direction (contract-fp, IEEE 754-2019).
 +    ok = runCmp("ftqcmp_orrr_rf", kFtSNaN, kFtOne, r, f);
 +    check(ok && r == kFtQNaN && f == kFlagNV,
 +          "ftqcmp sNaN,1.0 => canonical qNaN + NV (actual 0x%08" PRIx64
@@ -1878,7 +1878,7 @@ index 0000000..e158642
 +    check(ok && r == kFoQNaN && f == kFlagNV,
 +          "foqcmp sNaN,qNaN => NV (any sNaN operand)");
 +    // Every compare returns the canonical quiet NaN on unordered (spec
-+    // §4 / IEEE 754-2019 §6.2.1: a quiet NaN result, never an sNaN); quiet and
++    // / IEEE 754-2019: a quiet NaN result, never an sNaN); quiet and
 +    // signaling differ only in NV.
 +    ok = runCmp("ftscmp_orrr_rf", kFtQNaN, kFtOne, r, f);
 +    check(ok && r == kFtQNaN && f == kFlagNV,

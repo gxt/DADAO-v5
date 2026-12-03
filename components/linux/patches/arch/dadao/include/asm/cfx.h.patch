@@ -1,31 +1,31 @@
 diff --git a/arch/dadao/include/asm/cfx.h b/arch/dadao/include/asm/cfx.h
 new file mode 100644
-index 000000000..0ab71d14c
+index 000000000..023ef4bba
 --- /dev/null
 +++ b/arch/dadao/include/asm/cfx.h
 @@ -0,0 +1,140 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
-+ * DADAO cfx register access (spec/DADAO-12 §3, §4): `cfx2rd` / `cfx2rc`.
++ * DADAO cfx register access (spec/DADAO-12): `cfx2rd` /`cfx2rc`.
 + *
 + * The (cfxha, cg, rc) triple is encoded in the instruction, so the cfx name
 + * must be a compile-time token the assembler can resolve against the runtime
-+ * alias table (contracts/cfx-aliases.txt, Toolchain-01 §13), and cg/rc must be
++ * alias table (contracts/cfx-aliases.txt, Toolchain-01), and cg/rc must be
 + * constants — they are stringified into the mnemonic operands.  The value
 + * register is a fixed `rd` operand, named explicitly so the result cannot be
 + * silently re-assigned by the compiler.
 + *
 + * Permission: the kernel runs in cfx_smon/supv (the SEE handover of
-+ * contract-linux-boot §5), so a target cfx is reachable when its
++ * contract-linux-boot), so a target cfx is reachable when its
 + * `supv_cfxreg` source mask allows cfxha 2 and its `hypv_cg_reg_deleg` bit for
-+ * the accessed cg is 0 (DADAO-13 §1).  The boot SEE opens exactly cfx_pmem /
++ * the accessed cg is 0 (DADAO-13).  The boot SEE opens exactly cfx_pmem
 + * cfx_ptw / cfx_smon (tests/shared/bootrom/k0/hmon.S).
 + */
 +#ifndef __ASM_CFX_H
 +#define __ASM_CFX_H
 +
 +/*
-+ * Run modes (spec/DADAO-12 §1): the value a cfx's `<mode>_switch_run_mode` row
++ * Run modes (spec/DADAO-12): the value a cfx's `<mode>_switch_run_mode` row
 + * carries, and the mode an exception frame records as `excp_prev_run_mode`.
 + */
 +#define DADAO_MODE_USER		0
@@ -35,7 +35,7 @@ index 000000000..0ab71d14c
 +
 +/*
 + * The two shared (`cg0`/`cg2`) rows of cfx_umon that make a user-mode entry
-+ * work (spec/DADAO-12 §3.1/§3.3, contract-syscall §8):
++ * work (spec/DADAO-12, contract-syscall):
 + *
 + *   user row (cg0):  where a user's `trap cfx_umon, 0` lands and the mode it
 + *                    lands in — the kernel's syscall entry;
@@ -51,12 +51,12 @@ index 000000000..0ab71d14c
 +#define UMON_RC_TRAP_MASK		0	/* supv cfxtrap source mask */
 +#define UMON_RC_REG_MASK		2	/* supv cfxreg source mask */
 +/*
-+ * cg4 = the synchronous entry record (spec/DADAO-12 §3.5, ADR-0065 D2), same
-+ * layout in every cfx: `rc0`-`rc3` are the hardware-written previous mode /
++ * cg4 = the synchronous entry record (spec/DADAO-12, ADR-0065 D2), same
++ * layout in every cfx: `rc0`-`rc3` are the hardware-written previous mode
 + * cfx / interrupt mask / cause ip, `rc4`/`rc5` are cause id/info; software
 + * reads them only (a write is CFXREG).
 + *
-+ * cg5 = the exit intent (§3.6, ADR-0065 D3): the hardware copies the entry
++ * cg5 = the exit intent (ADR-0065 D3): the hardware copies the entry
 + * record into `rc0`-`rc3` on every entry and software may rewrite those four
 + * before `escape`, which returns exactly to `rc3` (`escape ip`) and whole-word
 + * restores `rc2` into the target mode monitor's `cg15 rc2` (ADR-0065 D1/D5).
@@ -81,7 +81,7 @@ index 000000000..0ab71d14c
 +
 +/*
 + * cg7 = the per-cfx configuration/counter row plus the scratch registers
-+ * (spec/DADAO-12 §3.7/§3.8).  The scratch window runs from `rc63` downwards
++ * (spec/DADAO-12).  The scratch window runs from `rc63` downwards
 + * (`scratch_regs_num` >= 2); `rc0`-`rc6` are the identity/version/counters.
 + * Its rc63/rc62 are the exception capture's staging slots for `rd4`/`rd5`
 + * (asm/entry.h), so they do NOT survive an entry: the umon entry's per-task
@@ -90,7 +90,7 @@ index 000000000..0ab71d14c
 + */
 +/*
 + * The cfx that can be *current* inside the kernel: cfx_smon at boot,
-+ * cfx_umon after a task has trapped (spec/DADAO-12 §5.2 step 6), cfx_hart after
++ * cfx_umon after a task has trapped (spec/DADAO-12 step 6), cfx_hart after
 + * an interrupt.  The kernel opens these as sources in every cfx row it touches
 + * (m14-linux-017 S5: the mask rows are indexed by the source cfx, so a row open
 + * only for source 2 refuses the kernel's own access once a task is current).
@@ -104,7 +104,7 @@ index 000000000..0ab71d14c
 +
 +
 +/*
-+ * cfxha of the user / jail / supv / hypv monitors (spec/DADAO-12 §2.1 table):
++ * cfxha of the user / jail / supv / hypv monitors (spec/DADAO-12 table):
 + * the value a source mask's bit index counts from.
 + */
 +#define DADAO_CFX_UMON			0

@@ -3,7 +3,7 @@
 > **状态**：生效（2026-10-19）｜**上位依据**：无——属**工程过程规范**（可逆、单项目、无外部契约，不命中 ADR 判据，见 `docs/Process-03`）。
 > **缘起**：用户 2026-10-19 当场质问「`.work/log` 乱成这样，还有文件是公用的」，见 `ISS-278`。
 > **关键词**：**必须**（MUST）／**应当**（SHOULD）／**可以**（MAY）。
-> **分工**：门控的**层归属**见 `docs/Process-07` §1.1；本规范只定**产物与日志的组织规矩**。`check-run-artifacts` 的实现真源 = `tools/infra/check_run_artifacts.py`。
+> **分工**：门控的**层归属**见 `docs/Process-07`「门控登记：契约口径与里程碑收尾」；本规范只定**产物与日志的组织规矩**。`check-run-artifacts` 的实现真源 = `tools/infra/check_run_artifacts.py`。
 
 ---
 
@@ -70,7 +70,7 @@
 
 ### 1.7 门控 `check-run-artifacts`（L1）
 
-断言 A1–A3（见 §2），并入 `make check`；`--self-test` 内置每条断言的可达 FAIL；真实注入一次「FAIL → `cp` 备份 + md5 还原 → 回绿」。
+断言 A1–A3（见「门控口径」），并入 `make check`；`--self-test` 内置每条断言的可达 FAIL；真实注入一次「FAIL → `cp` 备份 + md5 还原 → 回绿」。
 
 ---
 
@@ -80,7 +80,7 @@
 
 - **保留**：`run.sh`（或等价证据脚本）、汇总 JSON/Markdown、日志（三者合计 **≤10 MB**）。
 - **必须删除**：逐例运行目录（`runtime/`、`review/`、`review-baseline-work/` 等），它们可重跑再生，且单任务可达数十 GB。
-- **不删**：归档搬迁目录（§1.5）本身；删的只是逐例产物。
+- **不删**：归档搬迁目录（「归档」）本身；删的只是逐例产物。
 - 判据：清理前后 `du -sh <证据目录>` 与 `git` 均不受影响（证据目录在 `.work/` 内、不入库）。
 
 > 背景：2026-11-10 主控机 `/mnt/tao` 达 **92%**，其中 8 个已归档任务的逐例目录占 **≈250G**；清理后回到 23%。
@@ -90,7 +90,7 @@
 
 - 大规模跑批**必须**每完成一例就追加一行到 `progress.jsonl`（字段：`case`/`status`/`exit`/`seconds`/`reason`/`fingerprint`/`utc`），**不得**只在套件结束时写汇总 JSON。
 - 目的：中途可观测、可调度（空闲节点能接新活）、中断后可续跑（已完成集合去重）。
-- 汇总 JSON 仍是权威结果；`progress.jsonl` 是**过程证据**，两者同目录、同期清理（`§1.8`）。
+- 汇总 JSON 仍是权威结果；`progress.jsonl` 是**过程证据**，两者同目录、同期清理（「任务收尾清理」）。
 
 ## 2. 门控口径（`tools/infra/check_run_artifacts.py`）
 

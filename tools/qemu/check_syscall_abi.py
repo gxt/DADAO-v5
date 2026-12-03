@@ -5,7 +5,7 @@ The facts, each derived from a different artefact:
 
 1. **number table vs the locked snapshot** -- ``linux-user/dadao/syscall.tbl``
    must be byte-identical to the qemu tree's ``linux-user/riscv/syscall.tbl``,
-   whose sha256 the contract pins (contract-syscall.md §1.2).  The expected
+   whose sha256 the contract pins (contract-syscall.md). The expected
    digest is *read from the contract*, not from the tree.
 2. **argument routing, five carriers** -- the guest stub decides where each
    argument goes (data bank rd16+ / address bank rb16+) from the syscall

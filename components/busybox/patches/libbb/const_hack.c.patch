@@ -7,7 +7,7 @@ index 1d17548..c1842e9 100644
  	void *pp;
  	asm volatile (
 -		"# forget that p points to const"
-+		/* DADAO: '#' is not a comment character (spec/Toolchain-01 §2.2),
++		/* DADAO: '#' is not a comment character (spec/Toolchain-01「注释」),
 +		 * so the upstream template comment is dropped; the register
 +		 * constraints alone are the barrier.  A target-neutral empty
 +		 * template keeps this file valid for every backend. */

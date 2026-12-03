@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/bits/alltypes.h.in b/arch/dadao/bits/alltypes.h.in
 new file mode 100644
-index 0000000..e8c9c1b
+index 0000000..fd303c3
 --- /dev/null
 +++ b/arch/dadao/bits/alltypes.h.in
 @@ -0,0 +1,38 @@
@@ -14,7 +14,7 @@ index 0000000..e8c9c1b
 + *
 + * __BYTE_ORDER = 4321 (__BIG_ENDIAN) is NOT copied from a little-endian arch:
 + * v5 is big-endian by contract -- EI_DATA = ELFDATA2MSB (ADR-0003 D1,
-+ * .tao/contracts/contract-elf.md), and .tao/contracts/contract-abi.md §1.7
++ * .tao/contracts/contract-elf.md), and .tao/contracts/contract-abi.md「基础数据布局」
 + * ("采用大端序... 多字节数据的最高有效字节存放在最低地址").  arch/s390x
 + * writes the same 4321 value for the same reason.
 + *

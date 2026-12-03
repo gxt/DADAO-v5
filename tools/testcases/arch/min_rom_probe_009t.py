@@ -298,7 +298,7 @@ SETUP_RB18 = [
 ]
 
 # ── Exact-value aip.si checker (rework: assert the value, not just "no crash") ──
-# 期望值由 Python 按 contract-isa §7（aip.si）+ ADR-0029 D1 独立算出（不从实现反推）：
+# 期望值由 Python 按 contract-isa （aip.si）+ ADR-0029 D1 独立算出（不从实现反推）：
 #   result = (IP + (sext(imms18) << 12)) mod 2^64      （整 64 位，无页对齐）
 # IP = ROM_BASE + (TRAMPOLINE_LEN + aip_idx) * 4（aip 在本测试内的下标）
 
@@ -318,7 +318,7 @@ def load_rb64(rb, value):
     ]
 
 def aip_exact_test(dest_rb, imm_signed, dest_high16=0, dest_low48=None):
-    """set dest -> aip.si dest, imm -> compare dest against the §7 expectation."""
+    """set dest -> aip.si dest, imm -> compare dest against the expectation."""
     seq = [encode_rwii(0x4E, dest_rb, 3, dest_high16 & 0xFFFF)]   # set.zw dest, wp3, high16
     if dest_low48 is not None:
         seq += [

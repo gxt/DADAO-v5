@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/process.c b/arch/dadao/kernel/process.c
 new file mode 100644
-index 000000000..30551a6e7
+index 000000000..ba520bffd
 --- /dev/null
 +++ b/arch/dadao/kernel/process.c
 @@ -0,0 +1,873 @@
@@ -16,11 +16,11 @@ index 000000000..30551a6e7
 + *    context (fork/clone: `pt_regs` copied to the top of the child's stack,
 + *    `rd8 = 0`) or at a kernel function (kernel_thread: `args->fn`), and in
 + *    both cases with a *zeroed* callee-saved bank — the ABI makes no promise
-+ *    about them across the creation of a task (contract-abi §4.5), and the
++ *    about them across the creation of a task (contract-abi), and the
 + *    child's first resume goes through `dadao_ret_from_fork`, not through a
 + *    `ret` that would need the parent's RAS.  The one register that must not be
 + *    zeroed is `rbtp` (rb3): `start_thread()` clears it for a new *image*, but
-+ *    a forked task keeps the parent's thread pointer (contract-syscall §10 —
++ *    a forked task keeps the parent's thread pointer (contract-syscall  —
 + *    the parent's TLS block is shared until execve).  A kernel thread has no
 + *    user address space at all (m14-linux-020): the reference `copy_mm()` took
 + *    for `kernel_thread()`'s CLONE_VM is dropped here and `rb3` stays 0.
@@ -30,7 +30,7 @@ index 000000000..30551a6e7
 + *
 + *  - the user-mode entry (`dadao_user_entry_install()`,
 + *    `dadao_enter_user()`, `dadao_user_excp_handler()`): the two cfx_umon rows
-+ *    of contract-syscall §8.  Entering user mode is `escape cfx_umon` from the
++ *    of contract-syscall .  Entering user mode is `escape cfx_umon` from the
 + *    kernel's umon context (ADR-0066 D1): `dadao_umon_enter_user()` writes the
 + *    exit intent (user / cfx_umon / user mask / ip) and escapes; coming back is
 + *    the user's own `trap cfx_umon, 0`, whose vector is
@@ -41,10 +41,10 @@ index 000000000..30551a6e7
 + *    the umon cg5 frame is saved into one static `.bss` frame per entry and the
 + *    handler always returns to user; a *nested* umon entry (the handler taking
 + *    another umon exception) is not supported and is named as such.  Saving cg5
-+ *    to cg7 and re-entering belongs to K5 (contract-syscall §8 嵌套).
++ *    to cg7 and re-entering belongs to K5 (contract-syscall  嵌套).
 + *
 + * Frame handling follows m14-linux-022: the hardware stores **no** general
-+ * register (§3.6), so the stub saves all four banks with asm/entry.h's
++ * register, so the stub saves all four banks with asm/entry.h's
 + * `DADAO_GPR_SAVE`/`DADAO_GPR_RESTORE`, exactly like the supv stub of
 + * kernel/trap.S.
 + */
@@ -116,7 +116,7 @@ index 000000000..30551a6e7
 +
 +/*
 + * Copy the staged user frame into *this task's* `pt_regs` slot and return it
-+ * (a pointer return travels in `rb8`, contract-abi §4.4).  Called by the umon
++ * (a pointer return travels in `rb8`, contract-abi).  Called by the umon
 + * entry right after it moved to the task's own kernel stack.
 + */
 +struct pt_regs *dadao_umon_adopt(void)
@@ -210,7 +210,7 @@ index 000000000..30551a6e7
 +	 * The callee-saved banks are *not* inherited: the child starts in
 +	 * `dadao_ret_from_fork` (or in its kernel function), never in the middle
 +	 * of the parent's expression, so nothing of the parent's callee-saved
-+	 * state may leak into it (contract-abi §4.5 says which registers a call
++	 * state may leak into it (contract-abi says which registers a call
 +	 * preserves, not that a new task starts with them).
 +	 */
 +	memset(t, 0, sizeof(*t));
@@ -220,7 +220,7 @@ index 000000000..30551a6e7
 +		/*
 +		 * kernel_thread(): the child runs @fn(@arg) on its own kernel
 +		 * stack.  rd16/rd17 are the ABI's first two data arguments
-+		 * (contract-abi §4.1); the frame's IP is the entry stub, which
++		 * (contract-abi); the frame's IP is the entry stub, which
 +		 * `dadao_ret_from_fork` reads back out of the frame.
 +		 *
 +		 * A kernel thread owns no user address space.  `kernel_thread()`
@@ -257,7 +257,7 @@ index 000000000..30551a6e7
 +	/*
 +	 * fork()/clone(): the child returns from the same syscall the parent is
 +	 * in, with the same registers — except the return value, which must be
-+	 * 0 in the child (contract-syscall §9: rd8 carries it) and `rbtp`,
++	 * 0 in the child (contract-syscall: rd8 carries it) and `rbtp`,
 +	 * which `CLONE_SETTLS` replaces.
 +	 *
 +	 * The frame's `ip` is the *resume* address, not the trapping
@@ -271,7 +271,7 @@ index 000000000..30551a6e7
 +	childregs->ip = regs->ip;
 +
 +	/*
-+	 * `rb3` = `rbtp` (contract-syscall §10).  Without `CLONE_SETTLS` the
++	 * `rb3` = `rbtp` (contract-syscall).  Without `CLONE_SETTLS` the
 +	 * thread pointer is inherited — a forked task shares its parent's TLS
 +	 * block until execve clears it — and the parent's own frame is never
 +	 * touched either way: the `tls` argument is drawn into the *child's*
@@ -334,7 +334,7 @@ index 000000000..30551a6e7
 + * A task created by copy_thread() starts here: the switch restores its
 + * `thread.sp` and jumps to `thread.ra` with an empty RAS (kernel/entry.S), so
 + * this function is entered with the new task's kernel stack and RACNT = 0 —
-+ * exactly the state a `call`-free entry needs (spec/SimRISC-00 §2.4).  For a
++ * exactly the state a `call`-free entry needs (spec/SimRISC-00).  For a
 + * user task the frame on the task stack is the user context `start_thread()` or
 + * the parent built, and entering user mode is the same `trap cfx_umon` the boot
 + * path uses; for a kernel thread it is `fn(arg)`.
@@ -390,7 +390,7 @@ index 000000000..30551a6e7
 +		 * entry wrote `excp_cause_ip` into it).  The child starts at the
 +		 * syscall's *return* address, one instruction on — the parent's
 +		 * own skip return writes the same `ip + 4` into `cg5 rc2`
-+		 * (contract-syscall §10: 子线程从
++		 * (contract-syscall: 子线程从
 +		 * syscall 返回处开始执行；`copy_thread()` copies the frame, this
 +		 * is the one field whose value is "past" rather than "at").
 +		 *
@@ -406,7 +406,7 @@ index 000000000..30551a6e7
 +}
 +
 +/* -------------------------------------------------------------------------
-+ * The cfx_umon rows (contract-syscall §8)
++ * The cfx_umon rows (contract-syscall)
 + * ------------------------------------------------------------------------- */
 +
 +void __init dadao_user_entry_install(void)
@@ -418,7 +418,7 @@ index 000000000..30551a6e7
 +	 * user row (cg0): where a *user* `trap cfx_umon, 0` lands, and the run
 +	 * mode it lands in.  The reset value of the switch is already 2 (supv),
 +	 * but the kernel writes both rows anyway: the entry registers are the
-+	 * kernel's responsibility (contract-syscall §8), and a boot SEE that
++	 * kernel's responsibility (contract-syscall), and a boot SEE that
 +	 * leaves a stale row must not be able to change what a syscall does.
 +	 */
 +	DADAO_CFX_WRITE(cfx_umon, UMON_CG_USER, UMON_RC_SWITCH_RUN_MODE,
@@ -462,7 +462,7 @@ index 000000000..30551a6e7
 +	 * source 0 for the axes the fault path uses: `cfxtrap` (the trap that
 +	 * takes the kernel into its own monitor) and `cfxreg` (the handler's
 +	 * accesses once it runs under the smon frame).  The firmware opens
-+	 * source bits {2,15} only, and contract-syscall §8 puts the "open what
++	 * source bits {2,15} only, and contract-syscall puts the "open what
 +	 * the kernel itself needs" half on the kernel.
 +	 *
 +	 * cfxmem/cfxexe stay masked: the kernel never touches cfx_smon's SRAM
@@ -478,16 +478,16 @@ index 000000000..30551a6e7
 +	/*
 +	 * The other half of the same rule: the cfx the kernel *reaches*, not the
 +	 * one it is entered through.  Every cfx's supv mask rows are indexed by
-+	 * the *source* cfx (spec/DADAO-12 §3.3), and after a task has trapped the
++	 * the *source* cfx (spec/DADAO-12), and after a task has trapped the
 +	 * current cfx is `cfx_umon` (0) — so the kernel's own accesses
 +	 * (`cfx2rc`/`cfx2rd` on `cfx_ptw` and `cfx_hart`'s timer, `trap cfx0` for
 +	 * the console) are refused with CFXPERM unless source 0 is open.  The
-+	 * firmware opens {2, 15} only; contract-syscall §8 puts the "open what the
++	 * firmware opens {2, 15} only; contract-syscall puts the "open what the
 +	 * kernel itself needs" half on the kernel.
 +	 *
 +	 * Measured before the fix: `dadao_ptbr_read()`/`switch_mm()` from inside
 +	 * the umon handler, and the timer arming after an S5 run, all died as
-+	 * `CFXPERM` (contract-see §6.1: the only form a cfx source-mask denial has).
++	 * `CFXPERM` (contract-see: the only form a cfx source-mask denial has).
 +	 */
 +	/*
 +	 * The cfx names are compile-time tokens (`cfx2rd`'s cfxha is an immediate),
@@ -557,7 +557,7 @@ index 000000000..30551a6e7
 +	/*
 +	 * ADR-0066 D1: the kernel body runs in cfx_umon, and `escape` can only
 +	 * leave the current cfx.  The SEE handed the kernel over in
-+	 * cfx_smon/supv (contract-linux-boot §5), so move into the umon context
++	 * cfx_smon/supv (contract-linux-boot), so move into the umon context
 +	 * once, here, with a supv->supv escape whose target cfx is umon.  There
 +	 * is no `trap` on this path; from now on every user return is
 +	 * `escape cfx_umon`, and a kernel fault still enters cfx_smon (the run
@@ -634,7 +634,7 @@ index 000000000..30551a6e7
 +
 +	if (cls != DADAO_CAUSE_CFXTRAP) {
 +		/*
-+		 * ADR-0066 D1/D2: a user page fault / illegal instruction /
++		 * ADR-0066 D1/D2: a user page fault / illegal instruction
 +		 * alignment fault is handled here, in cfx_umon, on this task's
 +		 * frame.  There is no `trap cfx_smon` hand-over any more;
 +		 * cfx_smon only serves S-mode exceptions.
@@ -663,7 +663,7 @@ index 000000000..30551a6e7
 +#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST
 +	/*
 +	 * Bounded trace of the first user syscalls (probe image only): the number
-+	 * lives in `rd15` (contract-syscall §1), and seeing the first few is what
++	 * lives in `rd15` (contract-syscall), and seeing the first few is what
 +	 * tells a missing dispatch from a wrong register.  Eight lines, then off;
 +	 * in-frame printing is legal again since `escape` restores
 +	 * `inner_cfx_code` (m14-spec-009).
@@ -697,7 +697,7 @@ index 000000000..30551a6e7
 +
 +	/*
 +	 * The umon function number, parsed once: `immu18` is the low 18 bits of
-+	 * the trap instruction the hardware reported (contract-syscall §8), and
++	 * the trap instruction the hardware reported (contract-syscall), and
 +	 * both the probe's observer and the dispatcher below must see the same
 +	 * value.
 +	 */
@@ -759,7 +759,7 @@ index 000000000..30551a6e7
 +	/*
 +	 * The syscall itself (m14-linux-023, kernel/syscalls.c): the SBI
 +	 * function in `immu18`, the Linux number in `rd15`, the arguments and
-+	 * the result in the ABI's registers (contract-syscall §2/§3).  The C
++	 * the result in the ABI's registers (contract-syscall).  The C
 +	 * half decides; the entry stub makes the call with the frame's
 +	 * parameter registers, because that is where the ABI expects them
 +	 * (`dadao_call_syscall()`, kernel/trap.S).

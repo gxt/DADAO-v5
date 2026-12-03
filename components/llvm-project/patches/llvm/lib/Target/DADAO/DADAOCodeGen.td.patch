@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOCodeGen.td b/llvm/lib/Target/DADAO/DADAOCodeGen.td
 new file mode 100644
-index 000000000..8a633561c
+index 000000000..c7e72df8b
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOCodeGen.td
 @@ -0,0 +1,1256 @@
@@ -119,17 +119,17 @@ index 000000000..8a633561c
 +def DADAOCmpU : SDNode<"DADAOISD::CMPU", SDT_DADAOCmp>;
 +
 +// Floating-point compare (M6, LLVM-066t): result i64 in {-1, 0, 1} ordered, or a
-+// positive NaN value for unordered (contract-fp.md §8).  Operands share the
++// positive NaN value for unordered (contract-fp.md). Operands share the
 +// same FP type (f64 -> foqcmp, f32 -> ftqcmp).
 +def SDT_DADAOFCmp : SDTypeProfile<1, 2, [SDTCisVT<0, i64>, SDTCisSameAs<1, 2>]>;
 +def DADAOFCmp : SDNode<"DADAOISD::FCMP", SDT_DADAOFCmp>;
 +
-+// Floating-point classification (LLVM-126t, contract-fp.md §9): the result is
++// Floating-point classification (LLVM-126t, contract-fp.md): the result is
 +// the 10-bit one-hot class word in GPRD; the operand is f32/f64.
 +def SDT_DADAOFClass : SDTypeProfile<1, 1, [SDTCisVT<0, i64>, SDTCisFP<1>]>;
 +def DADAOFClass : SDNode<"DADAOISD::FCLASS", SDT_DADAOFClass>;
 +
-+// IEEE 754 scaleB (LLVM-126t, contract-fp.md §5; SPEC-181t C1): the first
++// IEEE 754 scaleB (LLVM-126t, contract-fp.md; SPEC-181t C1): the first
 +// operand is the FP value, the second is the `rdHD` signed 64-bit integer
 +// exponent (an RD-bank value, not an FP number).
 +def SDT_DADAOScalb : SDTypeProfile<1, 2,
@@ -157,11 +157,11 @@ index 000000000..8a633561c
 +// Indirect branch (LLVM-102t, `indirectbr` / C `goto *p`): (chain, target).
 +// Lowered from ISD::BRIND by DADAOTargetLowering::LowerBRIND, which first
 +// copies the target (a C data value, RD bank) into a GPRB virtual register;
-+// the custom selector emits `jump rbtarget, rd0, 0` (contract-isa.md §8.3).
++// the custom selector emits `jump rbtarget, rd0, 0` (contract-isa.md).
 +def SDT_DADAOBrInd : SDTypeProfile<0, 1, [SDTCisVT<0, i64>]>;
 +def DADAOBrInd : SDNode<"DADAOISD::BRIND", SDT_DADAOBrInd, [SDNPHasChain]>;
 +
-+// Conditional assignment (LLVM-069t / LLVM-079t; contract-isa.md §6.5): (cond,
++// Conditional assignment (LLVM-069t / LLVM-079t; contract-isa.md): (cond,
 +// true, false) -> selected value.  The condition is always an i64 comparison
 +// result (a cmp* {-1,0,1} or an fp compare result); the two arms share their
 +// type, which is also the node's result type -- i64 for integer arms
@@ -198,7 +198,7 @@ index 000000000..8a633561c
 +// a return block (isReturn), so PrologEpilogInserter emits the standard
 +// epilogue (callee-saved restores + SP/FP teardown) immediately before the
 +// jump; the jump pushes no return address, so the callee's `ret` pops the
-+// caller's RegRAS entry (contract-isa.md §8.3/§8.4) and the frame is torn down
++// caller's RegRAS entry (contract-isa.md) and the frame is torn down
 +// exactly as for a normal `ret`.
 +let isCall = 1, isReturn = 1, isTerminator = 1, isBarrier = 1,
 +    isCodeGenOnly = 1 in {
@@ -245,12 +245,12 @@ index 000000000..8a633561c
 +// the high 64 bits, rdhb the low 64.  CodeGen only needs the low 64 bits, so
 +// the selector matches these single-result pseudos and expandPostRAPseudo
 +// rewrites them to `add.uo/sub.uo/mul.uo rd0, dst, a, b` (rdha = rd0 discards
-+// the high half; ADR-0018 C12 / contract-isa.md §6.1.1).  Selecting the real
++// the high half; ADR-0018 C12 / contract-isa.md). Selecting the real
 +// two-result instruction directly is not expressible as a TableGen pattern
 +// (the high result has no DAG value), hence the pseudo indirection.
 +//===----------------------------------------------------------------------===//
 +
-+// Signed immediate that fits the 18-bit `add.si`/riii field (§6.1.3).
++// Signed immediate that fits the 18-bit `add.si`/riii field.
 +def simm18imm : ImmLeaf<i64, [{ return isInt<18>(Imm); }]>;
 +
 +def ADD_PSEUDO : DADAOPseudo<(outs GPRD:$dst), (ins GPRD:$a, GPRD:$b),
@@ -259,7 +259,7 @@ index 000000000..8a633561c
 +                             [(set GPRD:$dst, (sub (i64 GPRD:$a), (i64 GPRD:$b)))]>;
 +
 +// Negation (ISS-159): `neg x` (i64) must lower to the real `sub.so {rd0, dst},
-+// rd0, src` (contract-isa.md §6.6), not `sub.uo` + narrow extension.  sub.so is
++// rd0, src` (contract-isa.md), not `sub.uo` + narrow extension. sub.so is
 +// a two-result rrrr (rdha = high 64 bits, rdhb = low 64 bits), which cannot be
 +// expressed as a single-result TableGen pattern, so a single-result pseudo is
 +// matched and expanded post-RA (the high half goes to the hardwired-zero rd0).
@@ -272,7 +272,7 @@ index 000000000..8a633561c
 +// pattern for it, so a non-power-of-two unsigned division (`a*b/3`, lowered by
 +// TargetLowering::BuildUDIV to a magic-constant multiply) aborted with
 +// "Cannot select: ... mulhu".  DADAO's `mul.uo` produces the full 128-bit
-+// product (contract-isa.md §6.1.4: rdha:rdhb = rdhc x rdhd), so the high half
++// product (contract-isa.md: rdha:rdhb = rdhc x rdhd), so the high half
 +// alone is `mul.uo dst, rd0, a, b` (rdhb = rd0 discards the low half).  A
 +// two-result rrrr instruction is not expressible as a single-result TableGen
 +// pattern, hence the pseudo indirection (mirrors MUL_PSEUDO).
@@ -295,7 +295,7 @@ index 000000000..8a633561c
 +// for it, so a non-power-of-two signed division (`a*b/3`, lowered by
 +// TargetLowering::BuildSDIV to a magic-constant multiply) aborted with
 +// "Cannot select: ... mulhs".  DADAO's `mul.so` produces the full 128-bit
-+// signed product (contract-isa.md §6.1.4: rdha:rdhb = rdhc x rdhd), so the high
++// signed product (contract-isa.md: rdha:rdhb = rdhc x rdhd), so the high
 +// half alone is `mul.so dst, rd0, a, b` (rdhb = rd0 discards the low half).  A
 +// two-result rrrr instruction is not expressible as a single-result TableGen
 +// pattern, hence the pseudo indirection (mirrors MULHU_PSEUDO).
@@ -339,7 +339,7 @@ index 000000000..8a633561c
 +def CLMUL_LOHI_PSEUDO : DADAOPseudo<(outs GPRD:$lo, GPRD:$hi),
 +                                    (ins GPRD:$a, GPRD:$b), []>;
 +
-+// FCSR rounding-mode writes (LLVM-126t; contract-fp.md §1/§13).  Writing rf0
++// FCSR rounding-mode writes (LLVM-126t; contract-fp.md). Writing rf0
 +// needs a *fixed* destination (the FCSR), which no DAG pattern can bind -- rf0
 +// is not an ordinary virtual register, the same reason rd0 needs a pseudo -- so
 +// both forms are pseudos with an implicit rf0 def, expanded in FinalizeISel:
@@ -359,7 +359,7 @@ index 000000000..8a633561c
 +}
 +
 +// In-place 18-bit immediate add: `add.si rd, imm18` (contract-isa.md
-+// §6.1.3).  Expanded to a bank copy (rd2rd) into the result followed by
++// ). Expanded to a bank copy (rd2rd) into the result followed by
 +// `add.si dst, imm`; the copy is skipped when RA has coalesced dst == src.
 +def ADD_IMM_PSEUDO : DADAOPseudo<(outs GPRD:$dst), (ins GPRD:$src, i64imm:$imm),
 +                                 [(set GPRD:$dst, (add GPRD:$src, simm18imm:$imm))]>;
@@ -397,7 +397,7 @@ index 000000000..8a633561c
 +//   set.zw rd, wp0, sym ; or.w rd, wp1, sym ; or.w rd, wp2, sym
 +// Each slice carries R_DADAO_ABS48 against the STT_TLS symbol; for such a
 +// symbol the linker's S is the TLS-block offset, i.e. exactly TPOFF here
-+// (TLS_ABOVE_TP, GAP_ABOVE_TP 0, TP_OFFSET 0; contract-dynlink.md §4.3/§7).
++// (TLS_ABOVE_TP, GAP_ABOVE_TP 0, TP_OFFSET 0; contract-dynlink.md).
 +def TLS_OFFSET : DADAOPseudo<(outs GPRD:$dst), (ins unknown:$sym), []>;
 +
 +// Jump-table address materialization (LLVM-072t, ISS-177/G3).  The operand is a
@@ -444,7 +444,7 @@ index 000000000..8a633561c
 +def PCREL_LOAD : DADAOPseudo<(outs GPRB:$dst), (ins unknown:$sym), []>;
 +
 +//===----------------------------------------------------------------------===//
-+// Single-result i64 patterns (orrr, contract-isa.md §6.3–§6.4, §7)
++// Single-result i64 patterns (orrr, contract-isa.md,)
 +//
 +// These instructions have exactly one destination, so they can be selected
 +// directly by TableGen without a pseudo.  Pointer/address arithmetic (C14) is
@@ -460,7 +460,7 @@ index 000000000..8a633561c
 +// legalizer widens them to i64 and the patterns above select.
 +
 +// Bitwise NOT (ISS-159): `not x` = `xor x, -1` lowers to `xnor.o rd, rc, rd0`
-+// (contract-isa.md §6.3: a source of rd0 turns xnor into a one's complement),
++// (contract-isa.md: a source of rd0 turns xnor into a one's complement),
 +// not `xor.o` + a materialized -1 constant.
 +def : Pat<(not (i64 GPRD:$a)), (xnor_o (i64 GPRD:$a), (i64 rd0))>;
 +
@@ -468,7 +468,7 @@ index 000000000..8a633561c
 +// `sub.so {rd0, dst}, rd0, src` via NEG_PSEUDO (expanded post-RA).  Since
 +// LLVM-127t a narrow `neg iN` is a legal iN subtraction with a zero constant
 +// and is folded by the custom selector to `sub.sb/sw/st dst, rd0, src`
-+// (contract-isa.md §10.5/§11.5/§12.5); the patterns below keep covering the
++// (contract-isa.md); the patterns below keep covering the
 +// promoted `sign_extend_inreg (sub 0, x)` shape used by i64 code.
 +def : Pat<(i64 (sub 0, GPRD:$a)), (NEG_PSEUDO (i64 GPRD:$a))>;
 +def : Pat<(i64 (sext_inreg (sub 0, GPRD:$a), i8)), (sub_sb (i64 rd0), (i64 GPRD:$a))>;
@@ -479,7 +479,7 @@ index 000000000..8a633561c
 +// 0..63).  Used by the immediate (orri) rotate pattern below.
 +def immu6imm : ImmLeaf<i64, [{ return isUInt<6>(Imm); }]>;
 +
-+// Variable shift amount (orrr): shamt is rdhc low 6 bits (§6.4.1).
++// Variable shift amount (orrr): shamt is rdhc low 6 bits.
 +def : Pat<(shl (i64 GPRD:$a), (i64 GPRD:$b)), (shl_o_orrr (i64 GPRD:$a), (i64 GPRD:$b))>;
 +def : Pat<(srl (i64 GPRD:$a), (i64 GPRD:$b)), (shr_uo_orrr (i64 GPRD:$a), (i64 GPRD:$b))>;
 +def : Pat<(sra (i64 GPRD:$a), (i64 GPRD:$b)), (shr_so_orrr (i64 GPRD:$a), (i64 GPRD:$b))>;
@@ -494,7 +494,7 @@ index 000000000..8a633561c
 +def : Pat<(rotl (i64 GPRD:$a), (i64 GPRD:$b)), (rol_o_orrr (i64 GPRD:$a), (i64 GPRD:$b))>;
 +
 +// Bit scan / population count / whole-word reversal (LLVM-128t; ADR-0012
-+// D10/D11, contract-isa.md §6.4.3/§6.4.4).  These seven instructions have
++// D10/D11, contract-isa.md). These seven instructions have
 +// `immu6 hd` as a *width parameter*, not a shift amount:
 +//
 +//   ctlz/cttz/ctpop rd, rs, hd   -- valid-bit upper bound rdHC[hd:0]; an
@@ -544,7 +544,7 @@ index 000000000..8a633561c
 +def : Pat<(i64 (bswap (i64 GPRD:$x))), (rev_o_orri_rd (i64 GPRD:$x), 8)>;
 +def : Pat<(i64 (bitreverse (i64 GPRD:$x))), (rev_o_orri_rd (i64 GPRD:$x), 1)>;
 +
-+// 64-bit div/rem (orrr): rdhb = rdhc / rdhb ... (contract-isa.md §6.1.5).
++// 64-bit div/rem (orrr): rdhb = rdhc / rdhb ... (contract-isa.md).
 +// DADAO returns defined values for the div-by-zero / INT_MIN/-1 cases that are
 +// UB in LLVM IR, so the mapping is safe.
 +def : Pat<(udiv (i64 GPRD:$a), (i64 GPRD:$b)), (div_uo (i64 GPRD:$a), (i64 GPRD:$b))>;
@@ -553,11 +553,11 @@ index 000000000..8a633561c
 +def : Pat<(srem (i64 GPRD:$a), (i64 GPRD:$b)), (rem_so (i64 GPRD:$a), (i64 GPRD:$b))>;
 +
 +//===----------------------------------------------------------------------===//
-+// Narrow integer patterns (LLVM-127t; contract-isa.md §10/§11/§12)
++// Narrow integer patterns (LLVM-127t; contract-isa.md)
 +//
 +// The narrow add/sub/mul/div/rem instructions take one destination and write
 +// the 64-bit canonical extension themselves: `.s*` sign-extends, `.u*`
-+// zero-extends (contract-isa.md §10.1.1/§11.1.1/§12.1.1, §6.1.5).  LLVM's
++// zero-extends (contract-isa.md,). LLVM's
 +// ADD/SUB/MUL are sign-agnostic, so the `.s*` form is used: the low N bits are
 +// the result and the upper half is the canonical sign extension; a consumer
 +// that needs the unsigned value extends explicitly (ext.uo below).  DIV/REM do
@@ -640,7 +640,7 @@ index 000000000..8a633561c
 +// `immu6` operand is i64).  The orri form requires immu6 <= W-1 (else ILLI), so
 +// the selector only folds amounts in range; LLVM shifts by >= W are poison
 +// anyway.  `shl.*` zero-extends its result, `shr.s*` sign-extends, `shr.u*`
-+// zero-extends (contract-isa.md §10.4.1/§11.4.1/§12.4.1).
++// zero-extends (contract-isa.md).
 +def : Pat<(i32 (shl (i32 GPRD:$a), (i64 GPRD:$b))), (shl_t_orrr (i32 GPRD:$a), (i64 GPRD:$b))>;
 +def : Pat<(i16 (shl (i16 GPRD:$a), (i64 GPRD:$b))), (shl_w_orrr (i16 GPRD:$a), (i64 GPRD:$b))>;
 +def : Pat<(i8 (shl (i8 GPRD:$a), (i64 GPRD:$b))), (shl_b_orrr (i8 GPRD:$a), (i64 GPRD:$b))>;
@@ -656,13 +656,13 @@ index 000000000..8a633561c
 +def : Pat<(i16 (bswap (i16 GPRD:$x))), (rev_w_orri_rd GPRD:$x, 8)>;
 +
 +//===----------------------------------------------------------------------===//
-+// Explicit narrow extensions and truncations (LLVM-127t; contract-abi.md §4.2)
++// Explicit narrow extensions and truncations (LLVM-127t; contract-abi.md)
 +//
 +// `ext.uo rdhb, rdhc, hd` copies bits [hd:0] and zero-fills [63:hd+1];
-+// `ext.so` sign-fills instead (contract-isa.md §6.4.2).  Both therefore also
++// `ext.so` sign-fills instead (contract-isa.md). Both therefore also
 +// perform a truncation to hd+1 bits when the result type is narrower.  One
 +// instruction per extend/truncate, and the zero-extending form is what makes a
-+// `uint32_t` argument canonical (contract-abi §4.2 "保持符号位不变" for signed,
++// `uint32_t` argument canonical (contract-abi "保持符号位不变" for signed,
 +// zero extension for unsigned).
 +//
 +// extend: every narrow -> wider combination (the result may be i64 or a wider
@@ -711,7 +711,7 @@ index 000000000..8a633561c
 +          (ext_uo_orri GPRD:$s, 31)>;
 +
 +// FP <-> i32 bitcasts: the bank block moves copy 64 bits unchanged, and only
-+// the low 32 bits of an f32 are significant (contract-fp.md §12), so one
++// the low 32 bits of an f32 are significant (contract-fp.md), so one
 +// rd2rf / rf2rd is the whole bitcast.  (i64 <-> f64 is handled above.)
 +def : Pat<(f32 (bitconvert i32:$a)), (rd2rf_orri_rf i32:$a, 1)>;
 +def : Pat<(i32 (bitconvert f32:$a)), (rf2rd_orri_rf f32:$a, 1)>;
@@ -725,7 +725,7 @@ index 000000000..8a633561c
 +// legalised to `sign_extend_inreg` on an i64 value: replicate the low N bits
 +// and sign-extend from bit N-1 up to bit 63.
 +//
-+// `ext.so rdhb, rdhc, hd` (orri; contract-isa.md §6.4.2) is exactly that:
++// `ext.so rdhb, rdhc, hd` (orri; contract-isa.md) is exactly that:
 +//   rdhb[hd:0] = rdhc[hd:0];  rdhb[63:hd+1] = sign_extend(rdhc[hd])
 +// with hd = 7/15/31 selecting a signed i8/i16/i32.  One instruction, no
 +// constant pool, and never a zero-extension stand-in (C4 D2 / C5 D2).
@@ -762,7 +762,7 @@ index 000000000..8a633561c
 +// Scalar load/store (LLVM-036t; C13/C14, ADR-0018; frame indices LLVM-038t)
 +//
 +// Address = GPRB base + sign-extended 12-bit immediate (contract-isa.md
-+// §3.1.1, C14 D3).  The base is forced into GPRB (C14 D5: RB is the base
++// C14 D3). The base is forced into GPRB (C14 D5: RB is the base
 +// bank).  The address is matched by the DADAOAddr complex pattern (SelectAddr
 +// in DADAOISelDAGToDAG) which folds `base + simm12` and, crucially, keeps a
 +// *frame index* in the base position so PrologEpilogInserter can resolve it to
@@ -772,7 +772,7 @@ index 000000000..8a633561c
 +//
 +// Narrow accesses are big-endian.  `ld.ub/uw/ut` zero-extend and `ld.sb/sw/st`
 +// sign-extend, each writing all 64 bits (SPEC-069t value semantics); stores
-+// `st.b/w/t` write the low 8/16/32 bits (contract-isa.md §3.1.1).  The load
++// `st.b/w/t` write the low 8/16/32 bits (contract-isa.md). The load
 +// extension and truncating-store actions are marked Legal in
 +// DADAOTargetLowering so the extload/truncstore nodes reach ISel.  Because the
 +// target is big-endian, the byte offsets produced by DAGCombine (e.g.
@@ -917,7 +917,7 @@ index 000000000..8a633561c
 +def : Pat<(DADAOBreq GPRD:$l, GPRD:$r, bb:$d), (br_eq_rd GPRD:$l, GPRD:$r, bb:$d)>;
 +def : Pat<(DADAOBrne GPRD:$l, GPRD:$r, bb:$d), (br_ne_rd GPRD:$l, GPRD:$r, bb:$d)>;
 +
-+// Conditional assignment (LLVM-069t; contract-isa.md §6.5).  The arms are
++// Conditional assignment (LLVM-069t; contract-isa.md). The arms are
 +// typed i64 leaves (like the FP selectcc patterns below) so both a register
 +// and a constant arm are accepted; a constant arm is materialised into GPRD
 +// (CONST_WYDE) like any other register operand.
@@ -948,7 +948,7 @@ index 000000000..8a633561c
 +          (cs_p_rd i64:$c, GPRD:$t, GPRD:$f)>;
 +
 +// FP arms (LLVM-079t): the same cs.n/z/p tests but selecting an rf destination
-+// from two rf sources (cs.*_rrrr_rf; contract-isa.md §6.5).  The condition is
++// from two rf sources (cs.*_rrrr_rf; contract-isa.md). The condition is
 +// still an rd value, so this covers both an fp compare (foqcmp/ftqcmp) and an
 +// integer cmp* feeding an FP-armed select (`d = (n < 0) ? a : b`), the two
 +// mixed cases the plain cs.*_rd / DADAOFPSelCC patterns do not match.
@@ -969,7 +969,7 @@ index 000000000..8a633561c
 +def : Pat<(br bb:$d), (jump_iiii bb:$d)>;
 +
 +//===----------------------------------------------------------------------===//
-+// Floating-point CodeGen (M6, LLVM-066t; contract-abi.md §4/§6, contract-fp.md)
++// Floating-point CodeGen (M6, LLVM-066t; contract-abi.md, contract-fp.md)
 +//
 +// FP values live in the RF bank (GPRF, 64-bit; f32 in the low 32 bits).  The
 +// f64 instructions (fo*) operate on octa float, the f32 instructions (ft*) on
@@ -981,7 +981,7 @@ index 000000000..8a633561c
 +def : Pat<(fadd f64:$a, f64:$b), (foadd_orrr_rf f64:$a, f64:$b)>;
 +def : Pat<(fsub f64:$a, f64:$b), (fosub_orrr_rf f64:$a, f64:$b)>;
 +def : Pat<(fmul f64:$a, f64:$b), (fomul_orrr_rf f64:$a, f64:$b)>;
-+// Fused multiply-add (LLVM-123t; contract-fp.md §fma = SimRISC-07 §2.5):
++// Fused multiply-add (LLVM-123t; contract-fp.md §fma = SimRISC-07):
 +// `fofma dst, a, b, c` is `dst = a * b + c` with ONE rounding, so ISD::FMA --
 +// which is exactly "a*b+c rounded once" -- maps 1:1 onto it, four operands and
 +// all.  There is no 2-address tie: the destination is a fourth register, so
@@ -993,16 +993,16 @@ index 000000000..8a633561c
 +// become a libm `fma` call, never this two-step sequence).
 +def : Pat<(fma f64:$a, f64:$b, f64:$c), (fofma_rrrr_rf f64:$a, f64:$b, f64:$c)>;
 +def : Pat<(fdiv f64:$a, f64:$b), (fodiv_orrr_rf f64:$a, f64:$b)>;
-+// rootn(x, 2): the only legal n (contract-fp.md §6).
++// rootn(x, 2): the only legal n (contract-fp.md).
 +def : Pat<(fsqrt f64:$a), (foroot_orri_rf f64:$a, 2)>;
-+// fneg(x) = sgnn(x, x) (contract-fp.md §7: sgnn with rfHC == rfHD negates).
++// fneg(x) = sgnn(x, x) (contract-fp.md: sgnn with rfHC == rfHD negates).
 +def : Pat<(fneg f64:$a), (fosgnn_orrr_rf f64:$a, f64:$a)>;
-+// copysign(a, b) = sgnj(a, b) (contract-fp.md §7: sgnj(rfHC, rfHD) =
++// copysign(a, b) = sgnj(a, b) (contract-fp.md: sgnj(rfHC, rfHD) =
 +// copySign(rfHC, rfHD)).  fabs(x) = sgnj(x, +0.0): the sign bit of the sign
 +// source is all-zero, so the copied sign is positive and the result is the
-+// magnitude of x (contract-fp.md §7).  The +0.0 sign source is the all-zero bit
++// magnitude of x (contract-fp.md). The +0.0 sign source is the all-zero bit
 +// pattern moved RD->RF with `rd2rf {rfN}, {rd0}` (rd0 is hardwired zero,
-+// contract-isa.md; rd2rf is the RD<->RF block move, contract-fp.md §12) --
++// contract-isa.md; rd2rf is the RD<->RF block move, contract-fp.md) -
 +// no constant pool.  Both fabs and copysign therefore select one ISA
 +// instruction (LLVM-080t P1) instead of the generic bit-manipulation sequence.
 +def : Pat<(fcopysign f64:$a, f64:$b), (fosgnj_orrr_rf f64:$a, f64:$b)>;
@@ -1026,7 +1026,7 @@ index 000000000..8a633561c
 +          (ftsgnj_orrr_rf f32:$a, (rd2rf_orri_rf (i64 rd0), 1))>;
 +
 +// --- min/max: minimumNumber/maximumNumber (ftmin/ftmax/fomin/fomax) ---
-+// LLVM-124t (M9; contract-fp.md §minmax = SimRISC-07 §2.4).  The ISA's
++// LLVM-124t (M9; contract-fp.md §minmax = SimRISC-07). The ISA's
 +// `fomin`/`fomax` (`ftmin`/`ftmax` for f32) ARE IEEE 754-2019
 +// minimumNumber/maximumNumber, so the DAG nodes with exactly those semantics
 +// map 1:1:
@@ -1050,7 +1050,7 @@ index 000000000..8a633561c
 +def : Pat<(fmaximumnum f32:$a, f32:$b), (ftmax_orrr_rf f32:$a, f32:$b)>;
 +
 +// --- Rounding family: roundToIntegral (ftrnd/fornd, orri) ---
-+// LLVM-125t (M9; contract-fp.md §roundint = SimRISC-07 §2.3).  One ISA
++// LLVM-125t (M9; contract-fp.md §roundint = SimRISC-07). One ISA
 +// instruction per DAG node; `immu6` is a six-way one-hot *mode selector*, NOT
 +// an element count:
 +//   0x01 roundToIntegralTiesToEven   (llvm.roundeven / C23 roundeven)
@@ -1089,14 +1089,14 @@ index 000000000..8a633561c
 +def : Pat<(DADAOFCmp f32:$l, f32:$r), (ftqcmp_orrr_rf f32:$l, f32:$r)>;
 +
 +// --- FP classification: is.fpclass -> focls / ftcls (orri, result in GPRD) ---
-+// LLVM-126t (contract-fp.md §9).  The instruction writes a 10-bit one-hot class
++// LLVM-126t (contract-fp.md). The instruction writes a 10-bit one-hot class
 +// mask with exactly LLVM's FPClassTest bit order (SPEC-156t), so the lowering
 +// only has to AND the mask (or compare the word for a single-class test).
 +def : Pat<(DADAOFClass f64:$a), (focls_orri_rf f64:$a, 1)>;
 +def : Pat<(DADAOFClass f32:$a), (ftcls_orri_rf f32:$a, 1)>;
 +
 +// --- FP scaleB: ldexp -> fosclb / ftsclb (orrr) ---
-+// LLVM-126t (contract-fp.md §5); SPEC-181t C1 (LLVM-142t): the exponent is the
++// LLVM-126t (contract-fp.md); SPEC-181t C1 (LLVM-142t): the exponent is the
 +// RD-bank signed 64-bit integer `rdHD`, so the lowering feeds the integer
 +// exponent straight to the instruction (no SINT_TO_FP conversion).
 +def : Pat<(DADAOScalb f64:$x, i64:$n), (fosclb_orrr_rf f64:$x, i64:$n)>;
@@ -1112,7 +1112,7 @@ index 000000000..8a633561c
 +def : Pat<(int_dadao_remainder_f32 f32:$a, f32:$b),
 +          (ftrem_orrr_rf f32:$a, f32:$b)>;
 +
-+// --- FP select_cc -> DADAO cs.* conditional assign (contract-isa.md §6.5) ---
++// --- FP select_cc -> DADAO cs.* conditional assign (contract-isa.md) --
 +// A `select` on an FP condition *whose result is FP* reaches ISel as SELECT_CC
 +// (no FP setcc-as-value in this backend) and is matched here; the FCMP result
 +// rc is -1/0/1 for ordered results and a positive NaN for unordered, so every
@@ -1145,10 +1145,10 @@ index 000000000..8a633561c
 +            (CsN (Cmp CmpVT:$b, CmpVT:$a), ValVT:$f, ValVT:$t)>;
 +  // LLVM-084t (ISS-193 (a)): unordered-family predicates.  The FP compare result
 +  // is -1/0/1 when ordered and a positive qNaN whose integer value exceeds them
-+  // when unordered (contract-fp.md §8), so `cmp.si rd, rc, 1` gives the
++  // when unordered (contract-fp.md), so `cmp.si rd, rc, 1` gives the
 +  // unordered flag (< 0/== 0 ordered, > 0 unordered).  SETUO/SETO are one cs.p
 +  // on it; SETONE/SETUEQ combine it with the not-equal / equal cs test through
-+  // and.o / or.o (contract-isa.md §6.1/§6.5).  These mirror the custom lowering
++  // and.o / or.o (contract-isa.md). These mirror the custom lowering
 +  // in DADAOISelLowering (LowerCmpSelect) as the post-legalisation fallback.
 +  def : Pat<(selectcc CmpVT:$a, CmpVT:$b, ValVT:$t, ValVT:$f, SETUO),
 +            (CsP (cmp_si_rd (Cmp CmpVT:$a, CmpVT:$b), 1), ValVT:$t, ValVT:$f)>;
@@ -1206,7 +1206,7 @@ index 000000000..8a633561c
 +def : Pat<(f32 (uint_to_fp (i64 GPRD:$a))), (uo2ft_orri_rf (i64 GPRD:$a), 0x20)>;
 +
 +// --- FP <-> integer bitcast (LLVM-079t) ---
-+// `rd2rf` / `rf2rd` are the RD<->RF block moves (contract-fp.md §12): they copy
++// `rd2rf` / `rf2rd` are the RD<->RF block moves (contract-fp.md): they copy
 +// 64 bits unchanged, which is exactly a bitcast (no numeric conversion).  This
 +// is what `double`<->`uint64_t` type punning lowers to -- and also the middle
 +// step of the *generic* fabs/copysign/... expansions (bitcast to i64, mask,

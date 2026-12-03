@@ -61,7 +61,7 @@ SHDR_SIZE = 64
 SYM_SIZE = 24
 RELA_SIZE = 24
 
-# 类型号真源：.tao/contracts/contract-elf.md §2.2（REL26=1 / REL20=2 / REL14=3）
+# 类型号真源：.tao/contracts/contract-elf.md （REL26=1 / REL20=2 / REL14=3）
 RELOC_TYPES = {1: "REL26", 2: "REL20", 3: "REL14"}
 
 _LIMITS = {
@@ -396,14 +396,14 @@ def build_fixture(path: Path, sections: list[dict], symbol: dict,
         body += b"\0"
     shoff = len(body)
 
-    headers: list[bytes] = [b"\0" * SHDR_SIZE]  # section 0
+    headers: list[bytes] = [b"\0" * SHDR_SIZE]  # ELF header section index 0 (SHN_UNDEF)
     for i, sec in enumerate(sections, start=1):
         headers.append(struct.pack(
             ">IIQQQQIIQQ",
             name_off[sec["name"]], sec["type"], sec["flags"], sec["addr"],
             offsets[sec["name"]], len(sec["data"]), 0, 0, 8, 0))
     if has_rela:
-        # 所有 fixture 的重定位都挂在 section 1（.text）上。
+        # 所有 fixture 的重定位都挂在 .text 段上。
         headers.append(struct.pack(
             ">IIQQQQIIQQ", name_off[".rela.text"], SHT_RELA, 0, 0,
             offsets[".rela.text"], len(rela), symtab_index, 1,

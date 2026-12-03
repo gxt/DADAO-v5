@@ -3,7 +3,7 @@
 
 判据全部**现场**从真源派生，不从 RTL 观测值反推：
 
-  * `spec/SimRISC-12 §2`：`N = immu18[11:0]`、`immu18[17:12]` 为 SBZ（非 0 ⇒
+  * `spec/SimRISC-12 `：`N = immu18[11:0]`、`immu18[17:12]` 为 SBZ（非 0 ⇒
     `ILLI`）、`swym N` 总时延 1 + N 拍、执行期间不取中断；
   * `contracts/opcodes.yaml::swym_oiii_imm`：opc/ha/mask/value、`immu18` 字段位域、
     `legality: immu18[17:12] == 0`、`rule_refs: encode_sbz`；

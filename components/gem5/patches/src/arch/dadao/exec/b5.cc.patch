@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b5.cc b/src/arch/dadao/exec/b5.cc
 new file mode 100644
-index 0000000..07cccb4
+index 0000000..016914b
 --- /dev/null
 +++ b/src/arch/dadao/exec/b5.cc
 @@ -0,0 +1,562 @@
@@ -12,8 +12,8 @@ index 0000000..07cccb4
 +// write rdhb.  The id set must equal the batch_of() B5 set of the GEM5-002t
 +// matrix.
 +//
-+// contract-isa §3.3.3/§4/§6.5/§8, contract-fp §12, spec/SimRISC-02,
-+// spec/SimRISC-06 and spec/SimRISC-00 §2.4.  Static legality is checked before
++// contract-isa, contract-fp, spec/SimRISC-02,
++// spec/SimRISC-06 and spec/SimRISC-00. Static legality is checked before
 +// any register or memory access; RASOF/RASUF and memory faults are precise
 +// (no register/memory write on the fault path).
 +#include "arch/dadao/exec/b5.hh"
@@ -41,7 +41,7 @@ index 0000000..07cccb4
 +constexpr uint64_t kRecursionMax = 0xFFFF;
 +constexpr unsigned kNumRaSlots = 63;
 +
-+// contract-isa §3.3.3/§4/§6.5/§8 + contract-fp §12, one row per
++// contract-isa + contract-fp, one row per
 +// contracts/opcodes.yaml B5 id.
 +const B5Spec kSpecs[] = {
 +    // ---- register block copies (9) -------------------------------------
@@ -166,7 +166,7 @@ index 0000000..07cccb4
 +    return value;
 +}
 +
-+/** sign_extend(imm) << 2 over all 64 bits (contract-isa §8.1).  The shift is
++/** sign_extend(imm) << 2 over all 64 bits (contract-isa). The shift is
 + * done on the unsigned two's-complement image, so negative offsets wrap
 + * modulo 2^64 without implementation-defined behaviour. */
 +uint64_t
@@ -201,7 +201,7 @@ index 0000000..07cccb4
 +{
 +    if (group == Target::Rf) {
 +        // rf0 is the FCSR: only [33:32] and [4:0] are writable
-+        // (contract-fp §12, §1.3.3).
++        // (contract-fp,).
 +        if (idx == 0)
 +            ctx.writeFcsr(value);
 +        else
@@ -228,7 +228,7 @@ index 0000000..07cccb4
 +}
 +
 +/** Write ra0[53:48] = RACNT and ra0[47:0] = MRPTR, keeping the SBZ bits
-+ * [63:54] (contract-isa §1.3.4). */
++ * [63:54] (contract-isa). */
 +void
 +writeRasHeader(B5Context &ctx, uint64_t racnt, uint64_t mrptr)
 +{
@@ -238,7 +238,7 @@ index 0000000..07cccb4
 +                     (mrptr & kMask48));
 +}
 +
-+/** C1/C2/C3a/C3b push (spec/SimRISC-00 §2.4.1).  Returns RasOverflow when
++/** C1/C2/C3a/C3b push (spec/SimRISC-00). Returns RasOverflow when
 + * RACNT == 63 and MRPTR == 0, or Memory when the MemRAS write fails; on either
 + * fault nothing has been committed.
 + *
@@ -295,7 +295,7 @@ index 0000000..07cccb4
 +    return Fault::None;
 +}
 +
-+/** D1/D2/D3/D4a/D4b pop (spec/SimRISC-00 §2.4.2).  On success the popped
++/** D1/D2/D3/D4a/D4b pop (spec/SimRISC-00). On success the popped
 + * address is stored in `target`; on RasUnderflow/Memory nothing is committed. */
 +Fault
 +popRas(B5Context &ctx, uint64_t &target)
@@ -363,7 +363,7 @@ index 0000000..07cccb4
 +    switch (spec->op) {
 +      case B5Op::Copy:
 +      case B5Op::CopyNoRf0: {
-+        // ---- register block copy (contract-isa §3.3.3/§4, fp §12) ----
++        // ---- register block copy (contract-isa, fp) ---
 +        const uint64_t count = field(inst, spec->countField);
 +        const uint64_t dst = field(inst, spec->dstField);
 +        const uint64_t src = field(inst, spec->srcField);
@@ -377,7 +377,7 @@ index 0000000..07cccb4
 +        if (spec->dst == Target::Rb && dst == 0)
 +            return Fault::Illegal;
 +        // rf2rf only: the destination range [dst, dst+count) contains rf0 iff
-+        // the start is rf0 (contract-fp §12, SimRISC-02 §1).  `rd2rf` writes
++        // the start is rf0 (contract-fp, SimRISC-02). `rd2rf` writes
 +        // rf0 legally, so the rule is bound to this op, not to the bank.
 +        if (spec->op == B5Op::CopyNoRf0 && dst == 0)
 +            return Fault::Illegal;
@@ -393,7 +393,7 @@ index 0000000..07cccb4
 +      }
 +
 +      case B5Op::CondAssign: {
-+        // ---- conditional assignment (contract-isa §6.5) --------------
++        // ---- conditional assignment (contract-isa) -------------
 +        const uint64_t dst = field(inst, spec->dstField);
 +        if (dst == 0)
 +            return Fault::Illegal;
@@ -429,7 +429,7 @@ index 0000000..07cccb4
 +      }
 +
 +      case B5Op::Branch: {
-+        // ---- conditional branch (contract-isa §8.2) ------------------
++        // ---- conditional branch (contract-isa) -----------------
 +        // Address is always rb0 + (sext(imm) << 2); the condition source
 +        // may be rd (one or two registers) or rb.
 +        const uint64_t rb0 = ctx.readInt(Bank::Rb, 0);
@@ -472,7 +472,7 @@ index 0000000..07cccb4
 +      }
 +
 +      case B5Op::Jump: {
-+        // ---- unconditional jump (contract-isa §8.3) ------------------
++        // ---- unconditional jump (contract-isa) -----------------
 +        uint64_t target;
 +        if (std::strcmp(spec->immField, "imms24") == 0) {
 +            target = ctx.readInt(Bank::Rb, 0) +
@@ -487,7 +487,7 @@ index 0000000..07cccb4
 +      }
 +
 +      case B5Op::Call: {
-+        // ---- call (contract-isa §8.4/§8.6.1) ------------------------
++        // ---- call (contract-isa) -----------------------
 +        uint64_t target;
 +        if (std::strcmp(spec->immField, "imms24") == 0) {
 +            target = ctx.readInt(Bank::Rb, 0) +
@@ -508,7 +508,7 @@ index 0000000..07cccb4
 +      }
 +
 +      case B5Op::Ret: {
-+        // ---- ret (contract-isa §8.5/§8.6.2) -------------------------
++        // ---- ret (contract-isa) ------------------------
 +        const uint64_t rd = field(inst, "rdha");
 +        const uint64_t imm = field(inst, "imms18");
 +        // ret rd0, imm != 0 is statically illegal (dst_rd0_nonzero);

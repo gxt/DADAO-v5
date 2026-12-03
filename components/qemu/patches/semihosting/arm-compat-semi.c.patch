@@ -12,7 +12,7 @@ index 5e5f181..1a95bae 100644
 + *
 + * The default walks the address through the current MMU context, which is what
 + * a target whose semihosting pointers are VAs needs.  DADAO is the opposite:
-+ * spec/Kaiwu §5.2 / contract-semihosting §2 make every semihosting
++ * spec/Kaiwu「调用约定（传参/返回寄存器）」 / contract-semihosting「调用约定」 make every semihosting
 + * pointer a **physical address**, so `target/dadao/common-semi-target.c`
 + * provides a strong definition of this hook that reads physical memory.  The
 + * weak default keeps every other target on its existing path, byte for byte.
@@ -42,9 +42,9 @@ index 5e5f181..1a95bae 100644
 + * same address space as semihosting pointers.
 + *
 + * DADAO is the case where it is not: semihosting pointers are **physical
-+ * addresses** (spec/Kaiwu §5.2, contract-semihosting §2, user ruling
++ * addresses** (spec/Kaiwu「调用约定（传参/返回寄存器）」, contract-semihosting「调用约定」, user ruling
 + * 2026-11-15) while the stack pointer is a VA once the kernel runs on the
-+ * page table (contract/linux-boot.yml §6.3), so `SP - 1` names a VA that the
++ * page table (contract/linux-boot.yml), so `SP - 1` names a VA that the
 + * responder then reads as a PA — an address outside RAM, hence EFAULT.
 + * `target/dadao/common-semi-target.c` therefore provides a strong definition
 + * of this hook that converts the stack slot to its physical address.  The weak
@@ -74,7 +74,7 @@ index 5e5f181..1a95bae 100644
 + * The v5 test machine reads handle 1 as stdout and handle 2 as stderr, the
 + * same three-standard-handle model the chipyard RTL responder implements
 + * (WumingSemi.cc `init_gfiles()`) and the one POSIX-style guests assume when
-+ * they write to "fd 1" without a prior SYS_OPEN.  contract-semihosting §3 fixes
++ * they write to "fd 1" without a prior SYS_OPEN.  contract-semihosting「服务表（完整 25 个）」 fixes
 + * SYS_WRITE's parameter block as {handle, buffer, length} but leaves the
 + * standard-handle mapping implicit, so the mapping itself rests on the
 + * m20-qemu-005 ruling (2026-12-01) plus RTL parity, not on contract text.
@@ -165,8 +165,8 @@ index 5e5f181..1a95bae 100644
 +         * string hook instead of lock_user_string(): the latter would measure
 +         * the pointer through the page table (uaccess_strlen_user ->
 +         * probe_access_flags), which is wrong for a target whose semihosting
-+         * pointers are physical addresses (spec/Kaiwu §5.2,
-+         * contract-semihosting §2) — the file name would fault with EFAULT
++         * pointers are physical addresses (spec/Kaiwu「调用约定（传参/返回寄存器）」,
++         * contract-semihosting「调用约定」) — the file name would fault with EFAULT
 +         * before the lock even happened.  This is the system-mode twin of
 +         * lock_user_string() (target_strlen + lock_user), and the hook's weak
 +         * default is exactly target_strlen(), so every other target keeps its
@@ -201,7 +201,7 @@ index 5e5f181..1a95bae 100644
 -            ssize_t len = target_strlen(args);
 +            /* The pointer is an address in the target's semihosting pointer
 +             * space; measure it through the target hook so a target that hands
-+             * over physical addresses (spec/Kaiwu §5.2) is not forced
++             * over physical addresses (spec/Kaiwu「调用约定（传参/返回寄存器）」) is not forced
 +             * through the page table by the length probe. */
 +            ssize_t len = common_semi_strlen(cs, args);
              if (len < 0) {

@@ -343,7 +343,7 @@ def write_case_json(path: str, profile_name: str, carriers: list,
                     records: list) -> None:
     """Write the per-case records (GEM5-017t parity input).
 
-    ``case_id`` is frozen by the task book §1: ``inst/<relpath>#<ordinal>:<id>``
+    case_id is frozen by the task book : inst/<relpath>#<ordinal>:<id>
     where ``ordinal`` is the 1-based position in the carrier file.
     """
     rel_by_name = {os.path.basename(c): c for c in carriers}
@@ -548,7 +548,7 @@ def main() -> int:
     print(f"  基线差值: total {total} - ISS-235 旧值 {ISS235_BASELINE_TOTAL} = "
           f"{total - ISS235_BASELINE_TOTAL:+d}（旧值为历史登记值，非判据）")
 
-    # 结构断言（TESTCASES-092t §1）：口径 = 实际运行数 + profile 跳过数。
+    # 结构断言（TESTCASES-092t）：口径 = 实际运行数 + profile 跳过数。
     if total + skipped != total_cases:
         errs.append(f"运行 total {total} + skipped_profile {skipped} != "
                     f"现场派生用例总数 {total_cases}")

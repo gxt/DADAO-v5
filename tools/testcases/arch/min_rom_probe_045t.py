@@ -5,9 +5,9 @@ baseline; trigger-path wiring was delivered by 044t).
 
 Spec sources (expectations derived by hand from spec/ + contracts, never from
 the QEMU implementation):
-  - spec/DADAO-12-SEE-主管系统运行环境.md §1 (run modes), §3 (cg0-cg7
-    register tables, per-cfx cg4-cg7, RO/RW, scratch_regs_num), §4 (monitor
-    exception table: cause ids), §5 异常进入流程 steps 1-7 + 异常退出流程
+  - spec/DADAO-12-SEE-主管系统运行环境.md (run modes), (cg0-cg7
+    register tables, per-cfx cg4-cg7, RO/RW, scratch_regs_num), (monitor
+    exception table: cause ids), 异常进入流程 steps 1-7 + 异常退出流程
     steps 0-4 (escape: prev_run_mode / escape_num++ /
     PC = excp_cause_ip + (imms18<<2); trap 保存的 global 中断掩码恢复).
   - spec/SimRISC-11-核芯功能扩展指令.md 「指令域与执行条件」 (trap ciii; escape ciii with
@@ -16,7 +16,7 @@ the QEMU implementation):
     imms18[17:1] is SBZ, non-zero => ILLI; cfx2rd/cfx2rc crrr; reserved
     cfxha 6-14, 16-31, 35-61 => ILLI; non-existent register combination /
     RO-write => CFXREG).
-  - spec/Kaiwu-测试机运行环境.md §2/§3 (test-machine cfx set
+  - spec/Kaiwu-测试机运行环境.md / (test-machine cfx set
     cfx0/1/2/3/63; hypv+user only).
   - spec/Toolchain-01 (escape byte offset is 0 or 4; assembly imms20 = imms18<<2).
   - .tao/adr/adr-0020-see-semihosting.md (D9/D10/D11); adr-0004 (D2 reset,
@@ -49,7 +49,7 @@ Cases (acceptance 2-6):
                                   prev_run_mode.
   cfx2_full_regface     (acc 5)   cfx2rd/cfx2rc cg0-cg7 read/write roundtrip
                                   (RO/RW, scratch, cfx0<->cfx63 sharing;
-                                  cg7 is the RO space description, §3.8).
+                                  cg7 is the RO space description,).
   cfx2_cg3_nonhypv      (acc 5/6) user/jail (non-hypv) cg3 => CFXREG; the
                                   supv axis is INTEG-048t::cg3_supv_perm_rd
                                   (delegation denies it with CFXPERM).
@@ -119,11 +119,11 @@ EXIT_B = 0x240
 EXIT_C = 0x280
 EXIT_CONT = 0x300
 
-# Run modes (DADAO-12 §1)
+# Run modes (DADAO-12)
 USER, JAIL, SUPV, HYPV = 0, 1, 2, 3
-# Cause ids (DADAO-12 §4 monitor exception table; one-hot)
+# Cause ids (DADAO-12 monitor exception table; one-hot)
 CFXTRAP, CFXMEM, CFXREG, ILLI = 1, 2, 4, 1 << 8
-# `excp_cause_id` is a field register (contract-see §6.1/§6.1.1;
+# `excp_cause_id` is a field register (contract-see;
 # ADR-0056 D3): [15:0] is the one-hot big class, the sub-cause sits
 # in its own wyde, so a frame check compares [15:0] only.
 CAUSE_LOW16 = 0xFFFF
@@ -172,7 +172,7 @@ def load_rd(rd, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t §2)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t)."""
     return _prelude.exit_seq(code)
 
 def words_to_bytes(ws):
@@ -353,7 +353,7 @@ def _escape_cross_mask():
       "cfx2rd/cfx2rc cg0-cg7 roundtrip (cg7 RO readback; cfx0 + cfx63 sharing)")
 def _cfx2_full_regface():
     prog = []
-    # cg4 RO reads (reset values from DADAO-12 §3): version, scratch_regs_num
+    # cg4 RO reads (reset values from DADAO-12): version, scratch_regs_num
     prog += [cfx2rd(0, 4, 1, 53), cfx2rd(0, 4, 6, 54)]
     # cg0 rc1 cfxmem: write via cfx0, read back via cfx0
     prog += load_rd(20, 0x1111) + [cfx2rc(0, 0, 1, 20), cfx2rd(0, 0, 1, 30)]
@@ -374,7 +374,7 @@ def _cfx2_full_regface():
     # cg6 scratch rc0 / rc3 (RW, N=4)
     prog += load_rd(20, 0xAAAA) + [cfx2rc(0, 6, 0, 20), cfx2rd(0, 6, 0, 43)]
     prog += load_rd(20, 0xBBBB) + [cfx2rc(0, 6, 3, 20), cfx2rd(0, 6, 3, 44)]
-    # cg7 rc0/rc1 read-only space description (DADAO-12 §3.8): cfx0 (umon) has
+    # cg7 rc0/rc1 read-only space description (DADAO-12): cfx0 (umon) has
     # no internal space, so both reads return 0 and a write would be CFXREG
     # (see cfxreg_cg7_write).
     prog += [cfx2rd(0, 7, 0, 45), cfx2rd(0, 7, 1, 46)]
@@ -460,7 +460,7 @@ def _cfxreg_ro_write():
     return build_rom(prog, hand(0x100, 0x2C)), exp
 
 
-# -- acc 6: write to any cg7 rc => CFXREG (cg7 is read-only, DADAO-12 §3.8) --
+# -- acc 6: write to any cg7 rc => CFXREG (cg7 is read-only, DADAO-12) --
 @case("cfxreg_cg7_write", "write to cg7 rc63 (space attr of block 15) => CFXREG")
 def _cfxreg_cg7_write():
     prog = set_cfx_vector(3, 3, H)          # current monitor (hmon) vector

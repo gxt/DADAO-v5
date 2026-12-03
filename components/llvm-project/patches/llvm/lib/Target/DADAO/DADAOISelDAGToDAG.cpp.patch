@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelDAGToDAG.cpp b/llvm/lib/Target/DADAO/DADAOISelDAGToDAG.cpp
 new file mode 100644
-index 000000000..8f9fcf071
+index 000000000..61ebc4f6b
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelDAGToDAG.cpp
 @@ -0,0 +1,941 @@
@@ -199,7 +199,7 @@ index 000000000..8f9fcf071
 +                                         SDValue Offset) {
 +  const SDLoc DL(N);
 +  // add.o rb, rb, rd: base in GPRB, offset in GPRD, result in GPRB
-+  // (contract-isa.md §7.1; ADR-0012 D9.3: bbd = (rb dst, rb, rd)).
++  // (contract-isa.md; ADR-0012 D9.3: bbd = (rb dst, rb, rd)).
 +  SDNode *M = CurDAG->getMachineNode(DADAO::add_o_bbd, DL, MVT::i64, Base,
 +                                     Offset);
 +  ReplaceNode(N, M);
@@ -362,7 +362,7 @@ index 000000000..8f9fcf071
 +    // Floating-point constants (M6, LLVM-066t).  There is no constant pool in
 +    // this backend (M3/M4 have no .rodata pool path), so an f64/f32 constant is
 +    // materialized as its integer bit pattern in GPRD (CONST_WYDE) and then
-+    // copied bit-for-bit into RF (rd2rf, contract-fp.md §12).  The RF register
++    // copied bit-for-bit into RF (rd2rf, contract-fp.md). The RF register
 +    // always holds 64 bits; an ft value occupies the low 32 bits, so the high
 +    // half is zero-filled and irrelevant.
 +    const auto *CFP = cast<ConstantFPSDNode>(Node);
@@ -436,7 +436,7 @@ index 000000000..8f9fcf071
 +    // `ld.o rbX, [rbX, %pcrel_lo(site)]`): the pair materializes the slot
 +    // address as IP + (hi << 12) and loads through it, so no global-pointer
 +    // register is reserved and no `.got`-beside-`.text` layout is required
-+    // (contract-dynlink.md §3, ADR-0026 D5, ADR-0026 D7).  The slot itself is a
++    // (contract-dynlink.md, ADR-0026 D5, ADR-0026 D7). The slot itself is a
 +    // plain 8-byte absolute data field in `.got` (R_DADAO_ABS48 data form,
 +    // emitted by the AsmPrinter): *content* fixed at load time, *displacement*
 +    // fixed at link time -- the two are never confused (ADR-0019 D2).  A
@@ -514,7 +514,7 @@ index 000000000..8f9fcf071
 +  }
 +  case ISD::ADD:
 +    // Bank-aware ptr + offset (C14 D1 / ADR-0018): add.o rb, rb, rd is exactly
-+    // base(rb) + offset(rd) -> rb (contract-isa.md §7.1; ADR-0012 D9.3).  When
++    // base(rb) + offset(rd) -> rb (contract-isa.md; ADR-0012 D9.3). When
 +    // exactly one operand is a pointer-bank value, use it as the base and keep
 +    // the result in GPRB; the other operand (the offset) stays a GPRD value.
 +    // A plain i64 add whose operands are both data values falls through to the
@@ -545,7 +545,7 @@ index 000000000..8f9fcf071
 +    // Narrow negation `0 - x` (LLVM-127t): the narrow sub has no immediate
 +    // form, so materialising the zero would cost an extra instruction; rd0 is
 +    // hardwired zero, hence `sub.s{b,w,t} dst, rd0, src` is the one-instruction
-+    // negation (contract-isa.md §10.5/§11.5/§12.5 `neg.*`).
++    // negation (contract-isa.md `neg.*`).
 +    if ((SubVT == MVT::i32 || SubVT == MVT::i16 || SubVT == MVT::i8)) {
 +      const auto *Z = dyn_cast<ConstantSDNode>(Node->getOperand(0));
 +      if (Z && Z->isZero()) {
@@ -564,7 +564,7 @@ index 000000000..8f9fcf071
 +  }
 +  case DADAOISD::TLS_ADDR: {
 +    // Local-exec TLS address (LLVM-100t): address = TP + TPOFF, TP = rb3
-+    // (contract-abi.md §1.3).  Operand [0] is the TargetGlobalAddress of the
++    // (contract-abi.md). Operand [0] is the TargetGlobalAddress of the
 +    // `__thread` object.
 +    //
 +    //   rd_off = <TPOFF(sym)>                       (TLS_OFFSET -> set.zw/or.w
@@ -574,8 +574,8 @@ index 000000000..8f9fcf071
 +    //
 +    // The offset is a *link-time* value: an ABS48 relocation's S is the
 +    // symbol's TLS-block offset for an STT_TLS symbol, which -- with
-+    // TLS_ABOVE_TP / GAP_ABOVE_TP 0 / TP_OFFSET 0 (contract-dynlink.md §7) --
-+    // is exactly TPOFF(sym) (contract-dynlink.md §4.3).  No dynamic TLS
++    // TLS_ABOVE_TP / GAP_ABOVE_TP 0 / TP_OFFSET 0 (contract-dynlink.md) -
++    // is exactly TPOFF(sym) (contract-dynlink.md). No dynamic TLS
 +    // relocation (10/11/12/13) is emitted; those stay for D2/LLVM-117t.
 +    const SDLoc DL(Node);
 +    SDValue Off = SDValue(
@@ -598,7 +598,7 @@ index 000000000..8f9fcf071
 +    //
 +    // The slot's 8-byte data field is the R_DADAO_TLS_TPREL relocation: the
 +    // loader writes TPOFF(sym) there because a shared object's static TLS
-+    // offset is not known at link time (contract-dynlink.md §4.3).  PCREL_LOAD
++    // offset is not known at link time (contract-dynlink.md). PCREL_LOAD
 +    // is the same pair the PIC GOT access uses, so no extra relocation type is
 +    // introduced for the access.
 +    const SDLoc DL(Node);
@@ -631,7 +631,7 @@ index 000000000..8f9fcf071
 +    //   [0] chain, [1] index (GPRD i64), [2] TargetJumpTable.
 +    // The jump table lives in a read-only data section and holds one 8-byte
 +    // absolute case address per entry (EK_BlockAddress; each `.quad LBB` is an
-+    // R_DADAO_ABS48 field, contract-elf.md §2-§4).  Emit:
++    // R_DADAO_ABS48 field, contract-elf.md). Emit:
 +    //   rb_base = <absolute address of the jump table>     (JT_ADDR, GPRB)
 +    //   rd_off  = index << 3                               (entry size 8)
 +    //   rb_addr = rb_base + rd_off                         (add.o rb, rb, rd)
@@ -684,7 +684,7 @@ index 000000000..8f9fcf071
 +    //   [0] chain, [1] target (a GPRB virtual register, put there by
 +    //       LowerBRIND's CopyToReg: rd2rb when the value came from RD).
 +    // The rrii jump takes its base from RB and adds an RD offset
-+    // (Addr = rbha + rdhb + (imms12 << 2), contract-isa.md §8.3); rd0 is the
++    // (Addr = rbha + rdhb + (imms12 << 2), contract-isa.md); rd0 is the
 +    // hardwired zero and imm12 = 0, so the next IP is exactly the target --
 +    // an absolute computed jump, not a PC-relative `jump imms24`.
 +    const SDLoc DL(Node);
@@ -886,7 +886,7 @@ index 000000000..8f9fcf071
 +    // Saturating float->int (LLVM-126t): [0] fp source, [1] TargetConstant
 +    // kind.  Bits [1:0] select the saturation width and signedness, bit 2 the
 +    // source format: 0 fo2io, 1 fo2uo, 2 fo2it, 3 fo2ut, 4 ft2io, 5 ft2uo,
-+    // 6 ft2it, 7 ft2ut (contract-fp.md §3; the conversion writes a full rd).
++    // 6 ft2it, 7 ft2ut (contract-fp.md; the conversion writes a full rd).
 +    const SDLoc DL(Node);
 +    const unsigned Kind =
 +        cast<ConstantSDNode>(Node->getOperand(1))->getZExtValue();

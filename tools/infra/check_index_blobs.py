@@ -65,7 +65,7 @@ def enabled_patch_dirs() -> list[Path]:
         patch_dir = component.get("patch_dir")
         if patch_dir:
             dirs.append(ROOT / patch_dir)
-        # Submodule patch sets (docs/Process-01 §14) are held to the same
+        # Submodule patch sets (docs/Process-01) are held to the same
         # new-file ``index`` hygiene, so their trees are scanned too.
         for entry in submodule_patches.patch_sets(component):
             dirs.append(ROOT / entry["patch_dir"])

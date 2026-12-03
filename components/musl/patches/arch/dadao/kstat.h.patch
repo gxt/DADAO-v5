@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kstat.h b/arch/dadao/kstat.h
 new file mode 100644
-index 0000000..ad61251
+index 0000000..13b190c
 --- /dev/null
 +++ b/arch/dadao/kstat.h
 @@ -0,0 +1,38 @@
@@ -10,7 +10,7 @@ index 0000000..ad61251
 + * This is the asm-generic 64-bit kernel stat layout, byte for byte the same as
 + * arch/riscv64/kstat.h.  That is not an arbitrary choice of a "similar arch":
 + * v5's syscall numbers are the RISC-V/asm-generic ones (ADR-0025 D1,
-+ * .tao/contracts/contract-syscall.md §1.1/§1.2), so the kernel objects that
++ * .tao/contracts/contract-syscall.md「号表口径与来源锁定」), so the kernel objects that
 + * those numbers exchange are the asm-generic ones too.  The userspace
 + * <sys/stat.h> mirror of this layout is arch/generic/bits/stat.h, which is why
 + * arch/dadao/bits/alltypes.h.in narrows blksize_t/nlink_t to int/unsigned int

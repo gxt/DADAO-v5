@@ -7,7 +7,7 @@ index 5cee8b7ef..423b7d9b3 100644
  #include "vma.h"
  
 +/*
-+ * DADAO-21 §3.5: leave the initial stack data strictly below the 64 KiB MemRAS
++ * DADAO-21: leave the initial stack data strictly below the 64 KiB MemRAS
 + * boundary.  The generic code starts the first string at `vma_end - 8`; the
 + * arch may ask for extra slack there.  Other architectures keep the historical
 + * layout (0).

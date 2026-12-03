@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b6_test.cc b/src/arch/dadao/exec/b6_test.cc
 new file mode 100644
-index 0000000..e82e24b
+index 0000000..dff9bfa
 --- /dev/null
 +++ b/src/arch/dadao/exec/b6_test.cc
 @@ -0,0 +1,1903 @@
@@ -11,9 +11,9 @@ index 0000000..e82e24b
 + * `tools/gem5/check_b6.py` against
 + * src/arch/dadao/{exec/b6.cc,exec/b6_test.cc,decode/decode.cc}.
 + *
-+ * Everything here is derived from spec/SimRISC-11 §1-§5 (cfx system
-+ * instructions + fence), spec/SimRISC-12 §1.1/§2 (LR/SC + swym),
-+ * contract-isa §13.1/§13.6/§14.1/§14.2 and ADR-0034/ADR-0044 -- never from
++ * Everything here is derived from spec/SimRISC-11 (cfx system
++ * instructions + fence), spec/SimRISC-12 (LR/SC + swym),
++ * contract-isa and ADR-0034/ADR-0044 -- never from
 + * another implementation:
 + *   * the 30 B6 ids are listed one by one and must equal the live decode-table
 + *     B6 set (batch membership is never guessed from a mnemonic);
@@ -119,7 +119,7 @@ index 0000000..e82e24b
 +};
 +
 +const Oracle kOracle[] = {
-+    // system / cfx (contract-isa §13.1/§13.6)
++    // system / cfx (contract-isa)
 +    {"swym_oiii_imm", T_SWYM, "oiii", 0, 0, nullptr, nullptr, nullptr,
 +     "immu18", nullptr, nullptr, nullptr},
 +    {"trap_ciii_cfx", T_TRAP, "ciii", 0, 0, nullptr, nullptr, nullptr,
@@ -130,10 +130,10 @@ index 0000000..e82e24b
 +     nullptr, "cfxha", "cghb", "rchc"},
 +    {"cfx2rc_crrr_cfx", T_CFXRC, "crrr", 0, 0, "rdhd", nullptr, nullptr,
 +     nullptr, "cfxha", "cghb", "rchc"},
-+    // fence (contract-isa §14.1)
++    // fence (contract-isa)
 +    {"fence_ciii_cfx", T_FENCE, "ciii", 0, 0, nullptr, nullptr, nullptr,
 +     "immu18", "cfxha", nullptr, nullptr},
-+    // lr.<width>.<order> (contract-isa §14.2; lr has nn/an/ar)
++    // lr.<width>.<order> (contract-isa; lr has nn/an/ar)
 +    {"lr.o.nn_orrr_rd", T_LR, "orrr", 8, 0, "rdhc", nullptr, "rbhd", nullptr,
 +     nullptr, nullptr, nullptr},
 +    {"lr.t.nn_orrr_rd", T_LR, "orrr", 4, 0, "rdhc", nullptr, "rbhd", nullptr,
@@ -158,7 +158,7 @@ index 0000000..e82e24b
 +     nullptr, nullptr, nullptr},
 +    {"lr.b.ar_orrr_rd", T_LR, "orrr", 1, 3, "rdhc", nullptr, "rbhd", nullptr,
 +     nullptr, nullptr, nullptr},
-+    // sc.<width>.<order> (contract-isa §14.2; sc has nn/nr/ar)
++    // sc.<width>.<order> (contract-isa; sc has nn/nr/ar)
 +    {"sc.o.nn_orrr_rd", T_SC, "orrr", 8, 0, "rdhb", "rdhc", "rbhd", nullptr,
 +     nullptr, nullptr, nullptr},
 +    {"sc.t.nn_orrr_rd", T_SC, "orrr", 4, 0, "rdhb", "rdhc", "rbhd", nullptr,
@@ -835,7 +835,7 @@ index 0000000..e82e24b
 +    // Narrow-write oracle, built byte by byte (independent of the exec core's
 +    // masking): rdHC byte j (LSB = 0) becomes the memory byte at
 +    // addr + width - 1 - j for j < width -- DADAO is big-endian -- and keeps
-+    // its old value above that (spec/SimRISC-12 §1.1, neither zero- nor
++    // its old value above that (spec/SimRISC-12, neither zero- nor
 +    // sign-extended); .o replaces all eight bytes.
 +    uint64_t expected = ctx.rd[5];
 +    for (unsigned j = 0; j < o.width; ++j) {
@@ -1063,7 +1063,7 @@ index 0000000..e82e24b
 +    }
 +
 +    // immu18[17:12] is SBZ: every non-zero high bit is a static ILLI, before
-+    // the hint and before IP advances (encode_sbz, SimRISC-12 §2).
++    // the hint and before IP advances (encode_sbz, SimRISC-12).
 +    const uint64_t bad[] = {0x1000, 0x2000, 0x20000, 0x3F000, 0x3FFFF};
 +    for (uint64_t value : bad) {
 +        MockContext ctx;
@@ -1245,7 +1245,7 @@ index 0000000..e82e24b
 +
 +    // Narrow lr keeps the bytes above the load width: every .t/.w/.b row
 +    // replaces only its low bytes and never extends (no zero extension, no
-+    // sign extension -- spec/SimRISC-12 §1.1); .o replaces all 64 bits.
++    // sign extension -- spec/SimRISC-12); .o replaces all 64 bits.
 +    for (size_t i = 0; i < kOracleCount; ++i) {
 +        const Oracle &o = kOracle[i];
 +        if (o.op != T_LR)

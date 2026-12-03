@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAORegisterInfo.td b/llvm/lib/Target/DADAO/DADAORegisterInfo.td
 new file mode 100644
-index 000000000..e09e59ba4
+index 000000000..82246b26c
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAORegisterInfo.td
 @@ -0,0 +1,256 @@
@@ -14,13 +14,13 @@ index 000000000..e09e59ba4
 +//
 +// DADAO register definitions: 4 banks × 64 registers = 256 RegisterDefs.
 +//
-+// Register banks (contract-isa.md §1.1):
++// Register banks (contract-isa.md):
 +//   RD  (data)    rd0–rd63   64-bit, general-purpose
 +//   RB  (base)    rb0–rb63   64-bit, address/pointer
 +//   RF  (float)   rf0–rf63   64-bit, floating-point (M6)
 +//   RA  (retaddr) ra0–ra63   64-bit, return address stack
 +//
-+// Allocatable sets (contract-abi.md §1.6; ADR-0018 C7 D6 rev. 2026-10-19;
++// Allocatable sets (contract-abi.md; ADR-0018 C7 D6 rev. 2026-10-19;
 +// RF 实现侧放开 M6/LLVM-066t):
 +//   RD: rd4–rd63   (rd0 immutable, rd1 reserved, rd2–rd3 reserved/debug-test)
 +//   RB: rb4–rb63   (rb0=PC, rb1=SP, rb2=FP reserved unconditionally, rb3=TP
@@ -71,8 +71,8 @@ index 000000000..e09e59ba4
 +//===----------------------------------------------------------------------===//
 +// RD bank: rd0–rd63 (data registers)
 +//
-+// contract-isa.md §1.3.1: rd0 is hardwired zero, read-only.
-+// contract-abi.md §1.2: rd0=rdzero(Immutable), rd1=rderrno,
++// contract-isa.md: rd0 is hardwired zero, read-only.
++// contract-abi.md: rd0=rdzero(Immutable), rd1=rderrno,
 +//                        rd2–rd3=reserved (debug/test), rd4–rd7=temporary,
 +//                        rd8–rd15=rdt0–rdt7(temp), rd16–rd31=rda0–rda15(temp),
 +//                        rd32–rd63=callee-saved.
@@ -87,8 +87,8 @@ index 000000000..e09e59ba4
 +//===----------------------------------------------------------------------===//
 +// RB bank: rb0–rb63 (base/address registers)
 +//
-+// contract-isa.md §1.3.2: rb0 is PC, read-only.
-+// contract-abi.md §1.3: rb0=rbip(PC), rb1=rbsp(SP), rb2=FP (frame pointer,
++// contract-isa.md: rb0 is PC, read-only.
++// contract-abi.md: rb0=rbip(PC), rb1=rbsp(SP), rb2=FP (frame pointer,
 +//                        reserved unconditionally; no ABI alias),
 +//                        rb3=rbtp(TP), rb4–rb7=temporary,
 +//                        rb8–rb15=rbt0–rbt7(temp), rb16–rb31=rba0–rba15(temp),
@@ -102,8 +102,8 @@ index 000000000..e09e59ba4
 +//===----------------------------------------------------------------------===//
 +// RF bank: rf0–rf63 (floating-point registers)
 +//
-+// contract-isa.md §1.3.3: rf0 is FCSR (floating-point status/control).
-+// contract-abi.md §1.4 / §1.6 (M6): rf1–rf7 temporary, rf8–rf15 rft0–rft7
++// contract-isa.md: rf0 is FCSR (floating-point status/control).
++// contract-abi.md (M6): rf1–rf7 temporary, rf8–rf15 rft0–rft7
 +// temporary, rf16–rf31 rfa0–rfa15 temporary, rf32–rf63 callee-saved.
 +// rf0 (FCSR) is reserved (never a write destination of an FP op); every other
 +// RF register is allocatable.  f64 and f32 share this one 64-bit class: an
@@ -116,8 +116,8 @@ index 000000000..e09e59ba4
 +//===----------------------------------------------------------------------===//
 +// RA bank: ra0–ra63 (return address stack)
 +//
-+// contract-isa.md §1.3.4: ra0=RAS control, ra1–ra62=slots, ra63=RegRAS top.
-+// contract-abi.md §1.5: RA is managed by call/ret, not general-purpose.
++// contract-isa.md: ra0=RAS control, ra1–ra62=slots, ra63=RegRAS top.
++// contract-abi.md: RA is managed by call/ret, not general-purpose.
 +// All RA registers are non-allocatable in M1.
 +//===----------------------------------------------------------------------===//
 +
@@ -127,7 +127,7 @@ index 000000000..e09e59ba4
 +//===----------------------------------------------------------------------===//
 +// Register aliases (ABI names)
 +//
-+// contract-abi.md §1.2/§1.3: rb1=rbsp(SP).  rb2 (frame pointer) has NO ABI
++// contract-abi.md: rb1=rbsp(SP). rb2 (frame pointer) has NO ABI
 +// name alias: the old GP / FP aliases are deleted (user ruling 2026-10-19),
 +// and rb63 is just a numbered callee-saved register.
 +//===----------------------------------------------------------------------===//
@@ -144,7 +144,7 @@ index 000000000..e09e59ba4
 +// GPRF              : all 64 RF; the M6 CodeGen register class for f64/f32
 +// GPRA              : all 64 RA (non-allocatable, M1 defer)
 +//
-+// contract-abi.md §1.6 (ADR-0018 C7 D6 rev. 2026-10-19): rd1/rd2–rd3 and
++// contract-abi.md (ADR-0018 C7 D6 rev. 2026-10-19): rd1/rd2–rd3 and
 +// rb2(FP)/rb3(TP) are reserved (not allocatable); rd4–rd7/rb4–rb7 are temporary
 +// (caller-saved) and allocatable.  RF (M6, LLVM-066t): rf0 (FCSR) is reserved,
 +// rf1–rf63 are allocatable (rf1–rf31 caller-saved, rf32–rf63 callee-saved).
@@ -222,7 +222,7 @@ index 000000000..e09e59ba4
 +// terminating jump, so a callee-saved base would be overwritten by the restore
 +// between the address materialization and the jump.  Same reason x86 names a
 +// `GR64_TC` (tail call) class and AArch64 a `tcGPR64` class (contract-abi.md
-+// §1.6: rb32-rb63 are the callee-saved pool).  Ordinary `call_rrii` and the
++// rb32-rb63 are the callee-saved pool). Ordinary `call_rrii` and the
 +// jump-table / BRIND `jump_rrii` keep the full GPRB class: their register is
 +// consumed before any epilogue.
 +def GPRBTC : RegisterClass<"DADAO", [i64], 64,
@@ -232,7 +232,7 @@ index 000000000..e09e59ba4
 +         rb24, rb25, rb26, rb27, rb28, rb29, rb30, rb31
 +    )>;
 +
-+// RF: allocatable in M6 (LLVM-066t; contract-abi.md §1.6).  rf0 (FCSR) is
++// RF: allocatable in M6 (LLVM-066t; contract-abi.md). rf0 (FCSR) is
 +// reserved in DADAORegisterInfo::getReservedRegs; the allocator therefore only
 +// ever hands out rf1–rf63.  f64 and f32 share this single 64-bit class.
 +def GPRF : RegisterClass<"DADAO", [f64, f32], 64,
@@ -246,8 +246,8 @@ index 000000000..e09e59ba4
 +         rf56, rf57, rf58, rf59, rf60, rf61, rf62, rf63
 +    )>;
 +
-+// RA: non-allocatable in M1 (contract-abi.md §1.6).
-+// Managed by call/ret (contract-isa.md §5.4–§5.6); not general-purpose.
++// RA: non-allocatable in M1 (contract-abi.md).
++// Managed by call/ret (contract-isa.md); not general-purpose.
 +def GPRA : RegisterClass<"DADAO", [i64], 64,
 +    (add ra0, ra1, ra2, ra3, ra4, ra5, ra6, ra7,
 +         ra8, ra9, ra10, ra11, ra12, ra13, ra14, ra15,

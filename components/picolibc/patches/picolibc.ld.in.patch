@@ -7,7 +7,7 @@ index 416eeeb..1d6b826 100644
  {
  	PROVIDE(@PREFIX@@STACK@ = ORIGIN(ram) + LENGTH(ram));
 +
-+	/* dadao: Kaiwu-Tiny main-SRAM header slots (spec/Kaiwu §1.1/§6.2.1).
++	/* dadao: Kaiwu-Tiny main-SRAM header slots (spec/Kaiwu「核内地址空间划分（测试机约定）」/「Kaiwu-Tiny 的主 SRAM 布局与放核握手」).
 +	 * The semihosting exit parameter block (reason code at +0x30, exit code
 +	 * at +0x38) lives in the loader/power header at MAIN_SRAM_BASE + 0x0030,
 +	 * not in any loadable section, so expose it by absolute address. */

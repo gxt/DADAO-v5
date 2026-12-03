@@ -42,12 +42,12 @@
   移交集的寄存器断言；`gen_probe.HANDOFF_ROWS` 只列 BootROM 移交前写过的
   寄存器（不改期望，只标记“复位不可观测”）。
 - 签名槽：`0` = 成功，否则为 `CFXREG`/`CFXPERM`/`ILLI` cause 编码（从
-  `.tao/contracts/contract-see.md §6.1` 现场解析）。签名流按 semihosting
+  `.tao/contracts/contract-see.md ` 现场解析）。签名流按 semihosting
   `SYS_WRITE` 整段输出，句柄不可用时逐字节回退。
 
 ## 签名落点（三腿统一）
 
-按 `spec/Kaiwu §1.1`：`SIGNATURE` = SRAM 基址 `+0x1000`、2 KiB。
+按 `spec/Kaiwu`：`SIGNATURE` = SRAM 基址 `+0x1000`、2 KiB。
 
 - `vast-qemu`（QEMU/gem5 的 Vast）与 `vast-rtl`（chipyard Vast）：hmon SRAM
   `0x0FFF_0000_0000 + 0x1000`；
@@ -83,5 +83,5 @@ python3 tools/testcases/integ/cfx3/run_probe.py --work-dir <运行期证据目�
 
 ## 路径
 
-`m20-integ-010` 起按 `docs/Process-09 §4` 迁到 `tools/testcases/integ/cfx3/`
+`m20-integ-010` 起按 `docs/Process-09 ` 迁到 `tools/testcases/integ/cfx3/`
 （`tools/integ/` 已删除）；旧的 `--groups g0…g7` 合并组名仍作别名接受。

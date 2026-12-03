@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b2_test.cc b/src/arch/dadao/exec/b2_test.cc
 new file mode 100644
-index 0000000..8a5f998
+index 0000000..658af87
 --- /dev/null
 +++ b/src/arch/dadao/exec/b2_test.cc
 @@ -0,0 +1,741 @@
@@ -11,8 +11,8 @@ index 0000000..8a5f998
 + * `tools/gem5/check_b2.py` against
 + * src/arch/dadao/{exec/b2.cc,exec/b2_test.cc,decode/decode.cc}.
 + *
-+ * Everything here is derived from spec/SimRISC-03, contract-isa §5 and
-+ * contract-fp §13 -- never from another implementation:
++ * Everything here is derived from spec/SimRISC-03, contract-isa and
++ * contract-fp -- never from another implementation:
 + *   * the 8 B2 ids are listed one by one (batch membership is never guessed
 + *     from mnemonics; or.w and set.zw each have an RD and an RB id) and must
 + *     equal the live decode-table B2 set;
@@ -369,8 +369,8 @@ index 0000000..8a5f998
 +    return "?";
 +}
 +
-+/** Independent semantic oracle (spec/SimRISC-03 §1, contract-isa §5,
-+ * contract-fp §13).  Other 48 bits: zero for set.zw, one for set.ow, kept for
++/** Independent semantic oracle (spec/SimRISC-03, contract-isa,
++ * contract-fp). Other 48 bits: zero for set.zw, one for set.ow, kept for
 + * or.w/andn.w/set.w. */
 +uint64_t
 +expectedValue(TestOp op, uint64_t old, unsigned wp, uint64_t imm)

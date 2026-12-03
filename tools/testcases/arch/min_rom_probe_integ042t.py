@@ -3,17 +3,17 @@
 
 Expectations are derived by hand from the frozen spec + ADRs, never from the
 QEMU implementation:
-  - spec/DADAO-12 §2.1 (cfx_pmem 64 KiB SRAM at internal offset 0x3ff_0000_0000; reserved
-    cfx 6-14/16-31/35-61 => CFXMEM), §4.9 (cg15 DMA registers dma_src/dma_dst/
+  - spec/DADAO-12 (cfx_pmem 64 KiB SRAM at internal offset 0x3ff_0000_0000; reserved
+    cfx 6-14/16-31/35-61 => CFXMEM), (cg15 DMA registers dma_src/dma_dst/
     dma_size/dma_ctrl/dma_status, direction, 42/56-bit masking, 30-bit size
     1..2^29, START self-clear, BUSY/DONE(W1C)/ERROR(W1C)/ERR_CODE one-hot,
-    PMEM_DMA = 1 << 8 maskable), §3.6 (1<<8 owned by cfx_pmem),
-    §5.4 (ADR-0061 R2: every async source is delivered to cfx_hart through
+    PMEM_DMA = 1 << 8 maskable), (1<<8 owned by cfx_pmem),
+     (ADR-0061 R2: every async source is delivered to cfx_hart through
     its cg15 capture buffer; the source identity is the source cfxha 32 and the
     source mask is the running mode monitor's cg15 rc3).
   - .tao/adr/adr-0042-cfx-internal-dma.md D3/D4/D6/D7.1-D7.4.
-  - spec/Kaiwu-测试机运行环境.md §1.1 (SRAM window 0x83ff_0000_0000)
-    and §3 (DMA may read RAM/boot ROM, may write RAM only).
+  - spec/Kaiwu-测试机运行环境.md (SRAM window 0x83ff_0000_0000)
+    and (DMA may read RAM/boot ROM, may write RAM only).
   - contracts/cfx-aliases.txt (cfx_pmem = cfx32, cfx_cache = cfx5).
 
 Out of scope (documented as deferred): multi-hart PMEM_DMA receiver rules,
@@ -83,7 +83,7 @@ ROM_BASE = _prelude.ROM_BASE
 RAM_BASE = _MACH.ram_base
 RAM_SIZE = _MACH["ram_size"]
 
-# cfxha / internal address space (DADAO-12 §2.1, Machine-01 §1.1)
+# cfxha / internal address space (DADAO-12 , Machine-01)
 PMEM_HA = 32
 PMEM_BASE = 0x83ff_0000_0000          # cfx32, SRAM internal offset 0x3ff_0000_0000
 PMEM_SRAM_CFX_OFFSET = 0x3ff_0000_0000
@@ -94,12 +94,12 @@ CACHE_HA = 5
 RESERVED_HA = 6
 RESERVED_BASE = RESERVED_HA << 42    # 0x0000_1800_0000_0000
 
-# cg15 DMA registers (DADAO-12 §4.9)
+# cg15 DMA registers (DADAO-12)
 PMEM_DMA_CG = 15
 DMA_SRC_RC, DMA_DST_RC, DMA_SIZE_RC, DMA_CTRL_RC, DMA_STATUS_RC = 0, 1, 2, 3, 4
 DMA_RESERVED_RC = 5
 
-# dma_ctrl / dma_status bits (DADAO-12 §4.9)
+# dma_ctrl / dma_status bits (DADAO-12)
 CTRL_START = 1 << 0
 CTRL_DIR = 1 << 1                  # 0 = CFX->PA, 1 = PA->CFX
 ST_BUSY = 1 << 0
@@ -114,7 +114,7 @@ ERR_PA_FAULT = 1 << 6
 CAUSE_CFXREG = 1 << 2
 CAUSE_CFXMEM = 1 << 1
 
-# `excp_cause_id` fields (DADAO-12 §3.5): [15:0] one-hot sync cause,
+# `excp_cause_id` fields (DADAO-12): [15:0] one-hot sync cause,
 # [31:16] reserved, [63:32] reserved and must be all-zero.
 CAUSE_LOW16 = 0xFFFF
 CAUSE_RESERVED_31_16 = 0xFFFF_0000
@@ -122,7 +122,7 @@ CAUSE_RESERVED_63_32 = 0xFFFF_FFFF_0000_0000
 
 
 def cause_id_expect(cls):
-    """[(mask, expected)] over the fields of `excp_cause_id` (§3.5)."""
+    """[(mask, expected)] over the fields of `excp_cause_id` ."""
     return [(CAUSE_LOW16, cls), (CAUSE_RESERVED_31_16, 0),
             (CAUSE_RESERVED_63_32, 0)]
 CG4_CAUSE_IP_RC, CG4_CAUSE_ID_RC, CG4_CAUSE_INFO_RC = 2, 4, 5
@@ -131,7 +131,7 @@ CG3_DELEG_RC = 12
 # cfx_hart cg15 (ADR-0064 D5): capture buffer slots.
 RC_PREV_MODE, RC_PREV_CFX, RC_CAUSE_IP = 0, 1, 2
 RC_FRAME, RC_PENDING, RC_VECTOR, RC_SWITCH = 4, 5, 15, 14
-CG7_ASYNC_NUM_RC = 4      # §3.8: excp_async_num moved from cg4 to cg7
+CG7_ASYNC_NUM_RC = 4      # : excp_async_num moved from cg4 to cg7
 HART_HA = 15
 SMON_HA = 2
 MON_CG, MON_MASK_RC = 15, 3
@@ -248,7 +248,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t §2)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t)."""
     return _prelude.exit_seq(code)
 
 # ---------------------------------------------------------------------------
@@ -318,7 +318,7 @@ def poll_busy_clear(p, rd=5):
     _e(p, br_ne(rd, 0, start - idx))
 
 
-# DADAO-12 §3.5: the synchronous frame is cg4 (rc2 prev ip, rc4 cause id,
+# DADAO-12 : the synchronous frame is cg4 (rc2 prev ip, rc4 cause id,
 # rc5 cause info).
 PMEM_CFXREG_HANDLER = ([cfx2rd(PMEM_HA, 4, CG4_CAUSE_ID_RC, 10),
                         cfx2rd(PMEM_HA, 4, CG4_CAUSE_INFO_RC, 11)]
@@ -328,7 +328,7 @@ HMON_CFXREG_HANDLER = ([cfx2rd(3, 4, CG4_CAUSE_ID_RC, 10),
                         cfx2rd(3, 4, CG4_CAUSE_INFO_RC, 11)]
                        + exit_seq(EXIT_PASS))
 
-# Execution-time sync fault in hypv => cfx_hmon frame (DADAO-12 §5.2 steps
+# Execution-time sync fault in hypv => cfx_hmon frame (DADAO-12 steps
 # 1-7): record cause id / cause_info / cause_ip, then leave through SYS_EXIT.
 HMON_FRAME_HANDLER = ([cfx2rd(3, 4, CG4_CAUSE_ID_RC, 10),
                        cfx2rd(3, 4, CG4_CAUSE_INFO_RC, 11),
@@ -716,7 +716,7 @@ def build_async_handler():
     a.e(cfx2rd(HART_HA, 15, RC_CAUSE_IP, 32))
     a.e(cfx2rd(HART_HA, 15, RC_PREV_MODE, 33))
     a.e(cfx2rd(HART_HA, 15, RC_PREV_CFX, 34))
-    # §5.4: cg16 rc18 bits are the source's sub-events (PMEM_DMA = bit0), not
+    # : cg16 rc18 bits are the source's sub-events (PMEM_DMA = bit0), not
     # the source-cfxha bit used by the monitor mask.
     a.e(*load_rd(35, 1))
     a.e(cfx2rc(PMEM_HA, PMEM_CG16, PMEM_RC_ACK, 35))   # ack before return
@@ -741,7 +741,7 @@ def build_smon_handler():
     The async entry already wrote cfx_hart's own escape intent (cg5 rc0-rc3),
     so the trampoline only has to `escape cfx_hart` to return to the
     interrupted hypv context.  The async entry from hypv targets hypv
-    (§5.4), so the hand-off stays in hypv and never escalates."""
+    , so the hand-off stays in hypv and never escalates."""
     a = _prelude.Seq()
     a.e(ld_o(30, 5, RAM_A_HANDOFF))
     a.b("z", 30, "sync")
@@ -758,7 +758,7 @@ def build_smon_handler():
     a.mark("sync")
     a.e(cfx2rd(SMON_HA, 4, CG4_CAUSE_ID_RC, 30))
     a.e(st_o(30, 5, RAM_A_IP))             # unexpected sync cause (diagnostic)
-    a.e(escape(SMON_HA, 0))                # §5.1: imms18 must be 0
+    a.e(escape(SMON_HA, 0))                # : imms18 must be 0
     return a.resolve()
 
 
@@ -804,7 +804,7 @@ def async_hmon_setup():
     ins += [cfx2rc(SMON_HA, 3, CG3_EXCP_VECTOR_RC, 17)]
     ins += load_rd(17, ROM_BASE + OFF_ASYNC_HND)
     ins += [cfx2rc(HART_HA, 15, RC_VECTOR, 17)]
-    # §5.4: rc14 is also the entry mode ceiling (reset 2 = supv, which would
+    # : rc14 is also the entry mode ceiling (reset 2 = supv, which would
     # keep hypv from being interrupted).  The body runs in hmon/hypv, so set
     # rc14 = hypv to let PMEM_DMA enter.
     ins += load_rd(17, MODE_H)
@@ -939,7 +939,7 @@ def _pmem_dma_capture():
         wait_ram(a, RAM_A_SEQ, 1, 0x61, "cap")
         ram_ld(a, RAM_A_FRAME, 5)
         need_eq(a, 5, INTR_SRC_PMEM, 0x62, "frame")
-        # §5.4: the async entry does NOT clear the source pending; it drops
+        # : the async entry does NOT clear the source pending; it drops
         # only after the source cg16 rc18 ack.  The captured rc5 keeps bit32.
         ram_ld(a, RAM_A_PENDING, 6)
         need_eq(a, 6, INTR_SRC_PMEM, 0x63, "pending_kept")
@@ -1035,7 +1035,7 @@ LEGAL_PHASE_FAIL_HANDLER = exit_seq(0x19)
 @case("cfx5_cache_noop",
       "cfx5 off: exist reads 0; legal cache_ctrl no-op; illegal encoding => CFXREG")
 def _cfx5_cache_noop():
-    # User ruling 2026-11-22, now spec/DADAO-12 §4.6 + m16-spec-002: the cache
+    # User ruling 2026-11-22, now spec/DADAO-12 + m16-spec-002: the cache
     # *model* decides whether cfx5 has effects, never whether it exists -- a
     # Linux kernel runs its cache maintenance unconditionally.  With the
     # default machine (cache-model=off) three things must hold:
@@ -1084,7 +1084,7 @@ def _cfx6_reserved_cfxmem():
 @case("pmem_cg15_reserved_cfxreg", "cg15 rc5 is reserved => CFXREG")
 def _pmem_cg15_reserved_cfxreg():
     p = []
-    # DADAO-12 §5.2: CFXREG goes to the current-mode monitor (cfx_hmon), not
+    # DADAO-12 : CFXREG goes to the current-mode monitor (cfx_hmon), not
     # to the accessed cfx_pmem; the monitor records the cause frame.
     setup_hmon_vector(p, HMON_HANDLER)
     p.append(cfx2rd(PMEM_HA, PMEM_DMA_CG, DMA_RESERVED_RC, 5))

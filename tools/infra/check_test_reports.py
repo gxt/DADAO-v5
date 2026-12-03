@@ -13,7 +13,7 @@ R2  a snapshot report (its body contains the snapshot kind word) must carry
     must exist (deleting every marker is a vacuous FAIL, never a silent pass).
 R3  every report is named `<M>-<主题>[-<后缀>].md` (`M\\d+`, no whitespace) and
     lives directly in the directory (no nested theme sub-directory, README
-    §4); the name must not carry a date (`20YY-MM-DD` or `20YYMMDD`) — the
+    ); the name must not carry a date (`20YY-MM-DD` or `20YYMMDD`) — the
     date belongs in the header, so one milestone has exactly one current file.
 R4  the header (first 40 lines) carries the four required items:
     生成时间 / 数据来源 / 机器指纹 / 复现.

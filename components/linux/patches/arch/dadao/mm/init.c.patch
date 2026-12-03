@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/mm/init.c b/arch/dadao/mm/init.c
 new file mode 100644
-index 000000000..9c7982f44
+index 000000000..ef672a264
 --- /dev/null
 +++ b/arch/dadao/mm/init.c
 @@ -0,0 +1,70 @@
@@ -29,7 +29,7 @@ index 000000000..9c7982f44
 + * mapping's protection and a writable private mapping is read-only there (the
 + * first store takes a fault and generic `do_wp_page()` copies); the `__S*` half
 + * is the shared mapping's.  DADAO PTE bits are per-permission (contract:
-+ * spec/DADAO-12 §2.2.5), so supervisor pages are always readable and execute
++ * spec/DADAO-12), so supervisor pages are always readable and execute
 + * permission is what the VMA asks for.
 + */
 +const pgprot_t protection_map[16] = {

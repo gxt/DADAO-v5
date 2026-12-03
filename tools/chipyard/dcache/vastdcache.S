@@ -3,7 +3,7 @@
 @@ 目的：在 `WumingVastConfig` 上覆盖「8 路 × 128 组 × 64 B、写回 + 写分配、
 @@ PTW 走 D-Cache 端口」的语义面。页表几何、PTE 值、数据 magic、组索引与
 @@ 全部期望值都由 `tools/chipyard/dcache/gen_vastdcache_tables.py` 独立算出
-@@（本文件不含手算的索引/位域）；cause one-hot 从 `contract-see §6.1` 现场解析。
+@@（本文件不含手算的索引/位域）；cause one-hot 从 `contract-see ` 现场解析。
 @@
 @@   A 命中 / 缺失
 @@     r0..r4：同一行连续读 5 次（首次缺失填充、后 4 次命中，日志计数由判据核）
@@ -43,7 +43,7 @@
 
 	.include "tests/inst/macros/inst_test.inc"
 
-	@@ Vast hmon mode-SRAM 布局（spec/Kaiwu §1.1）：`inst_test.inc` 的 Tiny
+	@@ Vast hmon mode-SRAM 布局（spec/Kaiwu）：`inst_test.inc` 的 Tiny
 	@@ 固定地址在此覆盖（入口 base+0x2000；签名 +0x1000；EXIT +0x30；
 	@@ 故障落点/数据块/期望槽相对入口 +0x4000/+0x5800/+0x4200）。
 	.set	PROBE_ENTRY, HMON_BASE + 0x2000

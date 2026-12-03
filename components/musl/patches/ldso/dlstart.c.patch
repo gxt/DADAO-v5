@@ -1,12 +1,12 @@
 diff --git a/ldso/dlstart.c b/ldso/dlstart.c
-index 4aac42b..d331fcd 100644
+index 4aac42b..73782e8 100644
 --- a/ldso/dlstart.c
 +++ b/ldso/dlstart.c
 @@ -33,6 +33,62 @@ hidden void _dlstart_c(size_t *sp, size_t *dynv)
  	for (i=0; auxv[i]; i+=2) if (auxv[i]<AUX_CNT)
  		aux[auxv[i]] = auxv[i+1];
  
-+	/* DADAO (contract-dynlink.md §3/§6.2/§6.3, ADR-0029 D4): the entry stub
++	/* DADAO (contract-dynlink.md「GOT/PLT 结构与访问约定」/「启动 auxv」, ADR-0029 D4): the entry stub
 +	 * in arch/dadao/crt_arch.h cannot name &_DYNAMIC -- a link-time absolute
 +	 * address is wrong for a shared object, and a `.got` slot (`aip.si` +
 +	 * `ld.o`, R_DADAO_RELATIVE) only carries the address after the RELATIVE
@@ -14,7 +14,7 @@ index 4aac42b..d331fcd 100644
 +	 * the dynamic section is located here from the program headers.
 +	 *
 +	 * Two entries reach this point, distinguished by AT_BASE
-+	 * (contract-dynlink.md §6.2/§6.3):
++	 * (contract-dynlink.md「启动 auxv」/「注入者 = QEMU user-mode」):
 +	 *
 +	 *   * the interpreter's own entry (AT_BASE != 0): AT_BASE is its load
 +	 *     base, so the in-memory Ehdr sits at AT_BASE and
@@ -26,7 +26,7 @@ index 4aac42b..d331fcd 100644
 +	 *         base = AT_PHDR - PT_PHDR.p_vaddr
 +	 *     and &_DYNAMIC = base + PT_DYNAMIC.p_vaddr.  This does not assume
 +	 *     the phdrs live in the first page; it only needs the initial aux
-+	 *     vector to carry AT_PHDR/AT_PHNUM/AT_PHENT (it does, §6.2) and the
++	 *     vector to carry AT_PHDR/AT_PHNUM/AT_PHENT (it does, 「启动 auxv」) and the
 +	 *     program headers to contain PT_PHDR.  Without those there is no
 +	 *     run-time base to be had: fall through to the swym in the entry
 +	 *     stub rather than relocate against a guess.

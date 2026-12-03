@@ -57,7 +57,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `cfxha=0` = all cfx、`pred=succ=0` 合法 no-op，`ordering()` 为平台接入点）；
   `lr.*`/`sc.*` 各 12 条（宽度 8/4/2/1 × 存储序 nn/an|nr/ar，按 `entry->id`
   分派；`lr` 大端读并置保留——`.o` 写满 64 位，`.t/.w/.b` **只写低 32/16/8 位、
-  高位保持原值**（`SimRISC-12 §1.1`，既不零扩展也不符号扩展）；`sc` 精确地址+
+  高位保持原值**（`SimRISC-12`，既不零扩展也不符号扩展）；`sc` 精确地址+
   宽度匹配后条件写并置
   `rdHB=0/1`，无论成败清本 hart 保留；`lr` 的 `hb != rd0` ⇒ ILLI、`sc` 的
   `rdHB = rd0` ⇒ ILLI；非 `.b` 未对齐 ⇒ MALIGN；MALIGN/访存 fault 精确、
@@ -118,7 +118,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   （同 `orrr` 编码，SPEC-181t F5.2 C1；旧 rf 写法为负例守护）；12 条 `sc.*`
   的 `rdhb != rd0`（`dst_rd0`）合法性数据 + 28 条合法性断言（sc 目的 rd0
   ⇒ ILLI、`rdhc=rd0` 仍合法、scaleB 指数 `rdhd=0` 合法）。
-- **B1–B7 边界**（GEM5-002t-REPORT §5，m13-spec-010 后重算）：38 / 8 / 42 / 63 /
+- **B1–B7 边界**（GEM5-002t-REPORT，m13-spec-010 后重算）：38 / 8 / 42 / 63 /
   29 / 30 / 53。
 
 ## SE 平台（GEM5-014t）
@@ -219,7 +219,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   即 `futimens`）/`readlinkat`/`unlinkat`/`mkdirat`。guest fd 表复用
   `FDArray`/`FileFDEntry`（guest fd → 宿主 fd 透传），路径按
   `Process::tgtCwd`/redirect 解析并支持 dirfd 相对路径组合；`stat`/
-  `statfs`/`linux_dirent64`/`timespec` 按 `contract-abi §1.7` 大端和
+  `statfs`/`linux_dirent64`/`timespec` 按 `contract-abi` 大端和
   asm-generic 64-bit 布局打包；错误码取宿主 `errno`（`EBADF`/`ENOENT`/
   `EISDIR`/`ENOTDIR`/`EEXIST`/`EINVAL`/`EMFILE`…）。**已知限制**：无权限
   模型，宿主权限透传；`fcntl` 只实现 tset 用到的命令，其余 `fatal`；
@@ -229,7 +229,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   路径 `ENOENT`，未知位 `EINVAL`，其余转发宿主 `faccessat2`）。**输出捕获口径
   （m13-testcases-006 / m20-gem5-004）**：guest fd1/fd2 分别落两个宿主文件
   （`--guest-stdout`/`--guest-stderr`），每次 `write`/`writev` 逐次透传、两路
-  不合并；判据按 `docs/Process-09 §17` **分通道逐字节**比对（stdout 对
+  不合并；判据按 `docs/Process-09` **分通道逐字节**比对（stdout 对
   stdout、stderr 对 stderr，各自独立），上游单流参考由拆分器按源码的 stderr
   格式串拆两路。`ISS-362`/`ISS-367`（`neural`/`pcompress2`）的「同长度不同
   内容」是旧驱动把两路按 stdout 在前拼接、而单流参考按 stderr 在前（上游
@@ -378,7 +378,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
     fd 表、信号 disposition 共享；栈、`rb3`（TP）与每线程 Linux 状态
     （`ThreadState`：阻塞掩码、pending 集合、备用栈、clear-tid、robust
     list、tid）私有。`CLONE_SETTLS` 把 `tls` 参数写进子线程 `rb3`
-    （QEMU `cpu_set_tls` 等价，spec/DADAO-21 + contract-dynlink §2.4/§7
+    （QEMU `cpu_set_tls` 等价，spec/DADAO-21 + contract-dynlink
     既有的 `rb3=rbtp` 定义）；不分配 TLS block、不另造 TLS 模型。
   - **futex 与 gem5 事件队列**：`FUTEX_WAIT`/`WAIT_BITSET` 把该线程
     `suspend()` 并挂到模拟器自己的等待队列（键 = (进程, 地址) + bitset），
@@ -494,7 +494,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `ELFDATA2MSB`/`ET_EXEC`/`e_flags&0xff==1`/无 `PT_INTERP`/
   `p_vaddr==p_paddr`/`p_filesz<=p_memsz`/段与入口均在 ROM∪SRAM；ELF 与
   `--bootrom` 同给 ⇒ fatal。平台不写 SP。
-- **fault → 退出码**（无异常向量，首个 fault 锁定；spec/Kaiwu §7.1）：
+- **fault → 退出码**（无异常向量，首个 fault 锁定；spec/Kaiwu）：
   monitor 段 `0xC0 | (运行模式 << 4) | 异常位索引`（`CFXMEM`=1、
   `CFXREG`=2、`CFXPERM`=7、`ILLI`=8、`UNDI`=9、`RASOF`=10、`RASUF`=11、
   `MALIGN`=12、`IALIGN`=13；未映射归 `CFXMEM`）；`CFXTRAP`/`CFXESC` 进
@@ -539,10 +539,10 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   power `0xffff_0000_0000` 各 8 KiB。raw/ELF body 基址 `0x10_0000`，
   `entry=0x10_0000`、`SP=0x7fff_0000`（由 power 设置；测试侧布局）。
   ELF `PT_LOAD`/`e_entry` 允许落 PA RAM 或 umon/smon/hmon 三个 mode SRAM
-  （Vast 测试载体按运行模式落位，`spec/Kaiwu §1.1` 测试约定）。
+  （Vast 测试载体按运行模式落位，`spec/Kaiwu` 测试约定）。
 - **复位**：`PC=rb0=0xffff_ffff_0000`，`rb1..=0`、`rf0=0x7FF8_0000_7FC0_0000`、
   其余 GPR/RA=0；`inner_run_mode=hypv`、`inner_cfx_code=63`、`ptw_enable=0`、
-  `PTBR=0`、TLB 空、ASID=0；cfx 复位行按 `spec/DADAO-12 §3` / `DADAO-13 §1`。
+  `PTBR=0`、TLB 空、ASID=0；cfx 复位行按 `spec/DADAO-12` / `DADAO-13`。
 - **地址路由**：十个核内 SRAM 窗口先于其它规则命中（`paddr = 窗口基址 +
   内部偏移`；cfx0 的 umon 窗口从内存窗口 VA 区间中划出，**不需要页表**，与
   RTL 的 banked scratchpad 同读法）；BootROM 读/取指、写 ⇒ `ILLI`；
@@ -552,7 +552,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `PTWFAULT`（`1<<15`，`CFXPERM`/`CFXMEM` = 0），细节是 `cfx_ptw cg8 rc4` 的
   16 位 one-hot（bit0–7 `MISS*`、bit8–14 `NU/NJ/NS/NH/NR/NW/NXPERM`、bit15
   `PTWACCERR`）；`cause_info` = 访问 VA（`PTWACCERR` = PTE 物理地址），
-  `PTWFAULT` 与 `PTWACCERR` 不互换（`spec/DADAO-12 §3.5/§4.5`）。某 cfx 的
+  `PTWFAULT` 与 `PTWACCERR` 不互换（`spec/DADAO-12`）。某 cfx 的
   SRAM 窗口外、且不属该 cfx 其它空间（如 cfx63 的 BootROM）⇒ `CFXMEM`；
   保留 cfxha 普通 ld/st ⇒ `CFXMEM`；其它未映射 ⇒ `CFXMEM`。cfx 来源掩码拒绝
   只置 `CFXPERM`，`cause_info` 按轴取地址。
@@ -575,9 +575,9 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `cg8` 的五个 cache 寄存器（`contract-cache` CACHE-03/04）；复位 mask 按
   ADR-0045 D4 **只允许 hmon**，smon/umon 使用须由固件打开对应 mode 行 +
   `cg3 rc12` 委托。保留 cfxha ⇒ `ILLI`；CFXPERM/CFXREG 均进当前模式 monitor
-  （DADAO-12 §5.2）。smon（cfx2）SRAM/寄存器保留。`cfx_power cg8 rc1`
+  （DADAO-12）。smon（cfx2）SRAM/寄存器保留。`cfx_power cg8 rc1`
   （power ctrl，WO）
-  按 `§4.11` 落副作用：bit0/1/2 ⇒ `exitSimLoopNow` 结束仿真（cause
+  按 power ctrl 落副作用：bit0/1/2 ⇒ `exitSimLoopNow` 结束仿真（cause
   `DADAO_POWER_{POWEROFF,HARD_RESET,SOFT_RESET}`、退出码 0），写 0 无动作，
   读 ⇒ `CFXREG`（`m16-gem5-025`）；gem5 FS 无重启设施，复位约定为「结束 +
   harness 重启」。
@@ -615,7 +615,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   RW）、`cg8 rc1 uart_exist`（RO，本机 1）、`cg16 rc16/17/18` mask/pending/
   ack（bit32 = UART32、bit33 = UART33，mask 复位全 1、pending RO、ack W1C）。
   UART 中断是异步源：源身份 = cfxha 61，`async_src_frame` 的 bit61；本平台
-  不接 UART 设备（`spec/Kaiwu §5`：Vast 无 debug/UART），故没有硬件事件置
+  不接 UART 设备（`spec/Kaiwu`：Vast 无 debug/UART），故没有硬件事件置
   pending——寄存器面与源接口按契约实现并在仲裁里参与判定（与 TIMER/DMA 同一
   代码路径），但本机 pending 恒为 0。
 - **CLI**：`--profile {tiny,vast}`（默认 tiny）、`--kernel`（Vast 可选）、
@@ -630,21 +630,21 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   （`fs_workload.cc` 的 `profile` 取值、`NodeState`/`node_*` 源文件名）
   不在本次改名范围，Python profile 名由 `fs.py` 映射到该内部 id。
 - **已知限制**：无 cache/时序/设备/GDB/checkpoint/多核；smon 不启动也不验收；
-  `spec/Kaiwu §6` 的 `0x0200_...` 窗口未实现（依用户口径用 identity，
+  `spec/Kaiwu` 的 `0x0200_...` 窗口未实现（依用户口径用 identity，
   冲突见 `ISS-340`）；picolibc 不跑（Vast profile）。
 
 ## semihosting 调用机制与安全边界（m16-gem5-011）
 
-> 语义真源是 `contract-semihosting §1–§4`；本节只说明 gem5 侧「guest 怎么调到宿主」。
+> 语义真源是 `contract-semihosting`；本节只说明 gem5 侧「guest 怎么调到宿主」。
 
 - **触发**：guest 执行 `trap <任意 cfxha>, 0x3FFxx`（判据只看
   `immu18[17:8] == 0x3FF`，`cfxha` 任意等效）；gem5 在 **cfx/向量处理之前**
   短路（`IP += 4`、不进向量），QEMU 同口径。`--semihost off`（默认）或工作
   负载无 responder 时**该 trap 行为不变**：FS 仍按 `immu18 >= 0x3FF00` ⇒
-  ILLI（tiny 走 `Kaiwu §7.1` 退出码、vast 进 monitor `§5.2`），SE 仍落执行核
+  ILLI（tiny 走 `Kaiwu` 退出码、vast 进 monitor），SE 仍落执行核
   panic（无静默成功桩）。
 - **传参**：服务号 `rd16`、参数块指针 `rb16`、标量返回 `rd8`
-  （`contract-semihosting §2`）；参数块与标量恒 **64 位、大端**，指针为
+  （`contract-semihosting`）；参数块与标量恒 **64 位、大端**，指针为
   **物理地址**（不经页表翻译）。
 - **服务表**：`BaseSemihosting` 的 **24 个 generic 服务** + v5 自定的
   `SYS_SYNCCACHE (0x19)` = 25，号值取 Arm Semihosting；适配器

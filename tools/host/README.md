@@ -2,7 +2,7 @@
 
 M19 `infra-003`：Kaiwu-Tiny 的宿主侧工具——经 TSI 装载镜像、放核，并按
 semihosting-over-tohost 协议服务 guest 的 `SYS_*` 请求。协议真源是
-`spec/Kaiwu-测试机运行环境.md`（§5、§6.2.1）与 `.tao/contracts/contract-semihosting.md`；
+`spec/Kaiwu-测试机运行环境.md`（、）与 `.tao/contracts/contract-semihosting.md`；
 本目录只做实现，不改 fesvr、不改组件补丁。
 
 ## 构建
@@ -33,7 +33,7 @@ dadao_tsi_host --transport=uart:<tty>:<baud> [options]
                            （4 字节对齐；可重复）
   --trace=<file>           逐条记录 TSI 访存（`R/W <addr> <len>`）
   --uart-timeout-ms=<n>    UART 每字读超时（默认 10000）
-  --allow-system           放开 SYS_SYSTEM（spec §5.6 已登记风险，默认拒绝）
+  --allow-system 放开 SYS_SYSTEM（spec 已登记风险，默认拒绝）
   --exit-after-release     完成装载+放核后退出（不再轮询）
   -h, --help
 ```
@@ -75,7 +75,7 @@ guest 以 `fromhost != 0` 判断完成。
 
 ## semihosting 分派
 
-`dadao_semi.cc` 按 `contract-semihosting.md §3` 实现全部 25 个服务号
+`dadao_semi.cc` 按 `contract-semihosting.md ` 实现全部 25 个服务号
 （`0x01`–`0x31`）。几个本协议口径：
 
 - `SYS_WRITEC` / `SYS_WRITE0`：参数块 word1 作字符/字符串指针（PA）；

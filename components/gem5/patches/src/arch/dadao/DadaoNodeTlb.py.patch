@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/DadaoNodeTlb.py b/src/arch/dadao/DadaoNodeTlb.py
 new file mode 100644
-index 0000000..4a3b8df
+index 0000000..66c93e0
 --- /dev/null
 +++ b/src/arch/dadao/DadaoNodeTlb.py
 @@ -0,0 +1,38 @@
@@ -9,13 +9,13 @@ index 0000000..4a3b8df
 +
 +
 +class DadaoNodeTlb(BaseTLB):
-+    """Node guest TLB + two-level page-table walker (spec/DADAO-12 §2.2)."""
++    """Node guest TLB + two-level page-table walker (spec/DADAO-12)."""
 +
 +    type = "DadaoNodeTlb"
 +    cxx_class = "gem5::DadaoISA::NodeTLB"
 +    cxx_header = "arch/dadao/node_tlb.hh"
 +
-+    # Kaiwu-Vast geometry (spec/Kaiwu §1.1, m20-spec-003): 64 KiB BootROM whose
++    # Kaiwu-Vast geometry (spec/Kaiwu, m20-spec-003): 64 KiB BootROM whose
 +    # reset vector is its start, 1 GiB PA RAM at PA 0, and one core-internal
 +    # SRAM per implemented cfx at internal offset 0x3ff_0000_0000.
 +    rom_base = Param.Addr(0xFFFF_FFFF_0000, "BootROM base address")

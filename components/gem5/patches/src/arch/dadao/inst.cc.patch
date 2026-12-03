@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..46e4570
+index 0000000..e98c1a9
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
 @@ -0,0 +1,1075 @@
@@ -93,7 +93,7 @@ index 0000000..46e4570
 +    return false;
 +}
 +
-+/** LR/SC are the atomic pair (contract-isa §14.2): one reservation, read then
++/** LR/SC are the atomic pair (contract-isa): one reservation, read then
 + * conditional write.  They are neither a plain load nor a plain store, the
 + * same split gem5's RISC-V AMO/LR-SC classes make. */
 +bool
@@ -272,8 +272,8 @@ index 0000000..46e4570
 +            panic("DADAO exec: illegal write to read-only %s0",
 +                  bank == exec::Bank::Rd ? "rd" : "rb");
 +        }
-+        // ra0[63:54] is SBZ and write-ignored (contract-isa §1.3.4,
-+        // spec/SimRISC-00 §2.4): the RA write port drops those ten bits, so
++        // ra0[63:54] is SBZ and write-ignored (contract-isa,
++        // spec/SimRISC-00): the RA write port drops those ten bits, so
 +        // a write only takes effect on RACNT[53:48] and MRPTR[47:0] and the
 +        // SBZ bits read back as 0.  ra1-ra63 are untouched -- they carry a
 +        // 16-bit recursion count in [63:48] and stay fully writable.  The
@@ -303,11 +303,11 @@ index 0000000..46e4570
 +    {
 +        // Single-precision producers (`ld.t`/`ldm.t` and every ft result)
 +        // replace only [31:0]; [63:32] keeps its old value
-+        // (spec/SimRISC-01 §ld.t note, spec/SimRISC-07 §1.3).
++        // (spec/SimRISC-01 §ld.t note, spec/SimRISC-07).
 +        const uint64_t old = tc->getReg(floatReg(idx));
 +        if (idx == 0) {
 +            // rf0 is the FCSR: the writable fields are the rounding mode
-+            // [33:32] and the accrued flags [4:0] (spec/SimRISC-00 §2.3.1).
++            // [33:32] and the accrued flags [4:0] (spec/SimRISC-00).
 +            // A low-32 write does not reach [33:32] at all, so only [4:0]
 +            // can change here; the read-only qNaN [31:22] and the SBZ
 +            // [21:5] stay (m13-gem5-013).
@@ -330,7 +330,7 @@ index 0000000..46e4570
 +    {
 +        // rf0 keeps its read-only quiet-NaN and SBZ bits; only the rounding
 +        // mode [33:32] and the accrued flags [4:0] are writable
-+        // (contract-isa §1.3.3).
++        // (contract-isa).
 +        constexpr uint64_t mask = (uint64_t(3) << 32) | 0x1F;
 +        const uint64_t old = tc->getReg(floatReg(0));
 +        tc->setReg(floatReg(0), (old & ~mask) | (raw & mask));
@@ -361,7 +361,7 @@ index 0000000..46e4570
 +     *  machine, or -1 when neither the Tiny nor the Node cfx model is active.
 +     *
 +     *  A fault whose destination is the *current* cfx (CFXESC, DADAO-12
-+     *  §5.2(一)) must be addressed to this number; the machine's fault
++     * ) must be addressed to this number; the machine's fault
 +     *  fallback cannot derive it from the run mode. */
 +    int
 +    currentCfx() const
@@ -584,7 +584,7 @@ index 0000000..46e4570
 +            isa != nullptr && isa->tinyState().active) {
 +            // Tiny: general trap (semihosting was short-circuited earlier)
 +            // enters the target cfx vector; reserved/unimplemented => ILLI
-+            // into hmon (spec/Kaiwu §3/§4.1/§4.4).
++            // into hmon (spec/Kaiwu).
 +            DadaoISA::tinyTrap(tc, isa->tinyState(), cfxha, immu18);
 +            return;
 +        }
@@ -594,7 +594,7 @@ index 0000000..46e4570
 +        }
 +
 +        // SE entry point: `trap cfx0, 0` is umon / SBI_UMON_SYSCALL
-+        // (contract-syscall §2).  The workload dispatches on rd15 and the CPU
++        // (contract-syscall). The workload dispatches on rd15 and the CPU
 +        // advances the PC by 4 like any other sequential instruction -- unless
 +        // the call cannot make progress yet, in which case execute() reports a
 +        // SyscallRetryFault and the trap runs again later.
@@ -701,7 +701,7 @@ index 0000000..46e4570
 + * exception*: `machineFault*()` carries the architectural frame and enters the
 + * current run-mode monitor (Node: `nodeSyncEnter`; Tiny: hmon).  No route from
 + * here stops the machine directly -- that happens only when the monitor vector
-+ * is unreachable (spec/Kaiwu §7.1), inside the delivery itself.
++ * is unreachable (spec/Kaiwu), inside the delivery itself.
 + */
 +Fault
 +mapExecFault(uint8_t batch, exec::Fault fault, Gem5B1Context &ctx,
@@ -788,14 +788,14 @@ index 0000000..46e4570
 +            panic("DADAO B%u: %s raised a cfx fault but B%u has no cfx "
 +                  "access", batch, id, batch);
 +        }
-+        // CFXESC belongs to the *current* cfx (DADAO-12 §5.2(一): "escape
++        // CFXESC belongs to the *current* cfx (DADAO-12: "escape
 +        // 帧错误或目标错误 ⇒ 当前核芯功能扩展，不属于 monitor 路由"), never
 +        // to the current run-mode monitor.  The platform hooks deliver the
 +        // target/frame errors themselves (tinyEscape/nodeEscape); this
 +        // fallback is the encoding-level case in which the hook is not
 +        // called at all (no SEE frame model on this machine).  Address it to
 +        // `inner_cfx_code`: an unreachable vector then stops with the Kaiwu
-+        // §7.1 other-cfx code (`0x80 | cfxha`), not the monitor code.
++        // other-cfx code (`0x80 | cfxha`), not the monitor code.
 +        if (fs) {
 +            const int target = ctx.currentCfx();
 +            if (target >= 0)
@@ -899,7 +899,7 @@ index 0000000..46e4570
 +    if (isa != nullptr && isa->nodeState().active) {
 +        DadaoISA::NodeState &node = isa->nodeState();
 +        // The instruction encoding is `excp_cause_info` for ILLI/UNDI/CFXREG/
-+        // CFXESC (DADAO-12 §4.1); the address-translation side (a store to the
++        // CFXESC (DADAO-12); the address-translation side (a store to the
 +        // read-only BootROM) raises ILLI without seeing this word.
 +        node.curInstWord = word;
 +        if (isa->tracing()) {
@@ -936,7 +936,7 @@ index 0000000..46e4570
 +        return std::make_shared<DadaoISA::IllegalInstruction>(word);
 +    }
 +
-+    // Semihosting entry (contract-semihosting §1/§2): `trap <any cfxha>,
++    // Semihosting entry (contract-semihosting): `trap <any cfxha>,
 +    // 0x3FFxx` is short-circuited before any cfx/vector handling.  The service
 +    // number is rd16; the tag itself only selects the semihosting path.
 +    //
@@ -964,7 +964,7 @@ index 0000000..46e4570
 +                        DadaoISA::int_reg::RdBase + 16));
 +                semi->call(tc, op);
 +                // No `escape`: the PC advances past the trap by the normal
-+                // sequential step (IP += 4, contract-semihosting §4).
++                // sequential step (IP += 4, contract-semihosting).
 +                return NoFault;
 +            }
 +        }
@@ -1013,7 +1013,7 @@ index 0000000..46e4570
 +
 +    // Node: trap/escape/cfx2rd/cfx2rc are serviced by the platform model
 +    // directly.  The B6 core rejects reserved cfxha statically (ILLI) and
-+    // unimplemented registers (CFXREG); spec/DADAO-12 §5 routes those to the
++    // unimplemented registers (CFXREG); spec/DADAO-12 routes those to the
 +    // current-mode monitor instead of terminating the machine (QEMU-080t
 +    // helper_cfx_trap/escape/cfx2rd/cfx2rc), so the Node path must run the
 +    // full permission/exception-entry flow here.

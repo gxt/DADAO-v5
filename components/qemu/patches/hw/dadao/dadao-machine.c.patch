@@ -1,6 +1,6 @@
 diff --git a/hw/dadao/dadao-machine.c b/hw/dadao/dadao-machine.c
 new file mode 100644
-index 0000000..f716b39
+index 0000000..8378739
 --- /dev/null
 +++ b/hw/dadao/dadao-machine.c
 @@ -0,0 +1,1580 @@
@@ -21,10 +21,10 @@ index 0000000..f716b39
 + * You should have received a copy of the GNU General Public License along with
 + * this program.  If not, see <http://www.gnu.org/licenses/>.
 + *
-+ * Machine types (M12; spec/Kaiwu §1): `kaiwu-tiny` and `kaiwu-vast` each
++ * Machine types (M12; spec/Kaiwu「内存映射与复位」): `kaiwu-tiny` and `kaiwu-vast` each
 + * fix their profile at the machine type; there is no runtime `profile=`
 + * selector and no compatibility machine-name alias.
-+ * `vast` is Kaiwu-Vast (spec/Kaiwu §1.1/§6, m20-spec-003):
++ * `vast` is Kaiwu-Vast (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」, m20-spec-003):
 + *   Boot ROM:   0xffff_ffff_0000 .. 0xffff_ffff_ffff (64 KiB, RO+X)
 + *   reset vec:  0xffff_ffff_0000 (= ROM base; the reset vector is its start)
 + *   PA RAM:     0 .. 1 GiB (RWX; reached through the PTW identity map)
@@ -32,22 +32,22 @@ index 0000000..f716b39
 + *               power 8 KiB each, all at (cfxha << 42) | 0x3ff_0000_0000
 + *   full cfx/PTW register file; `-bios` keeps the 64 KiB reset window;
 + *   `bootrom-image` takes exactly 64 KiB.
-+ * `tiny` is Kaiwu-Tiny (spec/Kaiwu §1.1/§6, m19-spec-002):
++ * `tiny` is Kaiwu-Tiny (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」, m19-spec-002):
 + *   Boot ROM:   0xffff_ffff_0000 .. 0xffff_ffff_1fff (8 KiB, RO+X)
 + *   SRAM:       0xffff_ff00_0000 .. 0xffff_ff03_ffff (256 KiB, RWX) with the
-+ *               fixed layout of spec/Kaiwu §1.1/§6.2.1: header
++ *               fixed layout of spec/Kaiwu「核内地址空间划分（测试机约定）」/「Kaiwu-Tiny 的主 SRAM 布局与放核握手」: header
 + *               (VERSION/MAILBOX/EXIT_BLOCK), DUMP 0x0800, SIGNATURE 0x1000,
 + *               ENTRY 0x2000, guard_lo 0x38000 (unmapped), STACK 0x39000,
 + *               MemRAS 0x3F000
 + *   hmon SRAM:  0x0fff_0000_0000 (8 KiB, cfx3); written only by the power
-+ *               stub inside the fixed BootROM firmware (spec/Kaiwu §6.2)
++ *               stub inside the fixed BootROM firmware (spec/Kaiwu「Kaiwu-Tiny 的 BootROM 布局与 hmon 装载契约」)
 + *   reset vec:  0xffff_ffff_0000; raw -kernel at 0xffff_ff00_2000
 + *               (kernel_reserved = 0, entry = 0xffff_ff00_2000);
 + *               ELF PT_LOAD is SRAM-only (e_entry must be 0xffff_ff00_2000).
 + *   cfx_power (cfx63) + cfx3 hmon only; no PTW / smon / pmem / PA-0 alias.
 + *
 + * Loading paths per ADR-0004 D2.2/D2.3 (rev. 2026-10-06, SPEC-107t) and
-+ * contract-elf.md §5/§6 -- two paths coexist, selected by the kernel's ELF
++ * contract-elf.md「段对齐与 VA=PA」/「端到端 artifact pipeline」 -- two paths coexist, selected by the kernel's ELF
 + * magic (0x7f 'E' 'L' 'F'):
 + *
 + *   path A (ELF):   qemu-system-dadao -machine kaiwu-vast -kernel image.elf
@@ -57,7 +57,7 @@ index 0000000..f716b39
 + *                   version 1 / reserved bits 0, p_filesz <= p_memsz,
 + *                   p_vaddr == p_paddr, segment interval inside the
 + *                   profile's mapped regions; contract-elf.md
-+ *                   §1.3/§5.2/§6.1.2).  Vast's loadable set is the three
++ *                  「e_flags 对象/ABI 格式版本字段」/「VA=PA（freestanding 无 MMU）」/「ELF 路径（M4 起新增）」).  Vast's loadable set is the three
 + *                   64 KiB mode-SRAM windows (entry = base + 0x2000) plus
 + *                   PA RAM (m20-spec-003); the BootROM and the seven 8 KiB
 + *                   cfx SRAMs are read-only for the host loader
@@ -72,7 +72,7 @@ index 0000000..f716b39
 + *   path B (raw):   qemu-system-dadao -machine kaiwu-vast -bios rom.bin -kernel test.bin
 + *                   legacy 64 KiB reset window (Vast only) + flat test binary
 + *                   whose entry is kernel_base + kernel_reserved.  Tiny has no
-+ *                   free-form `-bios` window (spec/Kaiwu §6): its `-bios`
++ *                   free-form `-bios` window (spec/Kaiwu「加载与 bootrom」): its `-bios`
 + *                   is the fixed BootROM firmware of path C, exactly the
 + *                   profile ROM size (Tiny 8 KiB), and the legacy
 + *                   <= 4096-byte trampoline window is removed.
@@ -116,7 +116,7 @@ index 0000000..f716b39
 +/* ---------------------------------------------------------------------------
 + * Image loading
 + *
-+ * Path selection is governed by contract-elf.md §5/§6 and ADR-0004 D2.2/D2.3.
++ * Path selection is governed by contract-elf.md「段对齐与 VA=PA」/「端到端 artifact pipeline」 and ADR-0004 D2.2/D2.3.
 + * On the ELF path the segment load (every PT_LOAD, VA=PA, with the
 + * (p_memsz - p_filesz) tail zero-filled) and the entry point (e_entry) are
 + * delegated to the upstream loader in hw/core/loader.c (the standard
@@ -125,20 +125,20 @@ index 0000000..f716b39
 + * consistency/range rules (p_filesz <= p_memsz, p_vaddr == p_paddr, segment
 + * interval inside RAM -- RAM-only, a ROM-window segment is a load error; user
 + * decision D, 2026-10-09) that the upstream loader does not enforce
-+ * -- contract-elf.md §1.3/§5.2/§6.1.2 -- are checked here before the load.
++ * -- contract-elf.md「e_flags 对象/ABI 格式版本字段」/「VA=PA（freestanding 无 MMU）」/「ELF 路径（M4 起新增）」 -- are checked here before the load.
 + * ------------------------------------------------------------------------- */
 +
 +/* EM_DADAO is project-custom and not defined by QEMU's include/elf.h. */
 +#define DADAO_EM_MACHINE            0x0DA0
 +
-+/* contract-elf.md §1.3: e_flags bits 0-7 = object/ABI format version (M1 = 1),
++/* contract-elf.md「e_flags 对象/ABI 格式版本字段」: e_flags bits 0-7 = object/ABI format version (M1 = 1),
 + * bits 8-31 reserved and must be 0. */
 +#define DADAO_EFLAGS_VERSION_MASK   0x000000FFu
 +#define DADAO_EFLAGS_RESERVED_MASK  0xFFFFFF00u
 +#define DADAO_EFLAGS_VERSION_1      0x00000001u
 +
 +/*
-+ * Host-loader window tables (contract-elf.md §5/§6.1.2; spec/Kaiwu §1.1/§6;
++ * Host-loader window tables (contract-elf.md「段对齐与 VA=PA」/「ELF 路径（M4 起新增）」; spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」;
 + * m20-spec-003).  The table mirrors the RTL loader (`WumingLoadMem`):
 + *
 + *   loadable windows  - a PT_LOAD segment must fall entirely inside ONE of
@@ -151,7 +151,7 @@ index 0000000..f716b39
 + * (non-zero exit), never a ROM load.
 + *
 + * Kaiwu-Tiny: the host loader loads only the application's SRAM window
-+ * [ENTRY, ENTRY + image_window) (spec/Kaiwu §6.2.1); the BootROM and the 8 KiB
++ * [ENTRY, ENTRY + image_window) (spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」); the BootROM and the 8 KiB
 + * hmon SRAM are read-only -- the power stub inside the fixed firmware is the
 + * only writer of hmon SRAM and the firmware image itself is supplied
 + * separately.
@@ -182,7 +182,7 @@ index 0000000..f716b39
 +
 +    if (prof->load_window_size) {
 +        /* Tiny: the host loader may only use the application image window
-+         * ENTRY .. ENTRY + image_window (spec/Kaiwu §6.2.1).  That window is
++         * ENTRY .. ENTRY + image_window (spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」).  That window is
 +         * also what keeps a segment out of the header area. */
 +        wins[n++] = (DadaoLoadWindow){ prof->kernel_base, prof->load_window_size,
 +                                       prof->kernel_entry };
@@ -258,7 +258,7 @@ index 0000000..f716b39
 +    return addr;
 +}
 +
-+/* Big-endian field readers (ELFDATA2MSB, contract-elf.md §1.1): the ELF is
++/* Big-endian field readers (ELFDATA2MSB, contract-elf.md「冻结字段」): the ELF is
 + * always big-endian regardless of host byte order. */
 +static uint16_t dadao_rd_be16(const uint8_t *p)
 +{
@@ -283,7 +283,7 @@ index 0000000..f716b39
 +#define DADAO_ENFORCE_SIZE_LIMITS   1
 +static const bool dadao_enforce_size_limits = DADAO_ENFORCE_SIZE_LIMITS;
 +
-+/* True if the buffer starts with the ELF magic number (contract-elf §6.1.2). */
++/* True if the buffer starts with the ELF magic number (contract-elf「ELF 路径（M4 起新增）」). */
 +static bool dadao_is_elf_magic(const uint8_t *buf, gsize len)
 +{
 +    return len >= SELFMAG &&
@@ -313,11 +313,11 @@ index 0000000..f716b39
 +
 +/*
 + * ELF header checks the upstream loader does not perform (contract-elf.md
-+ * §1.3/§6.1.2): e_type must be ET_EXEC and e_flags must carry format version 1
++ *「e_flags 对象/ABI 格式版本字段」/「ELF 路径（M4 起新增）」): e_type must be ET_EXEC and e_flags must carry format version 1
 + * in bits 0-7 with reserved bits 8-31 clear.  Halts the process on a violation
 + * (load-stage error layer, ADR-0004 D2.3).  A file too short to hold
 + * Elf64_Ehdr is malformed and rejected here as well.  Fields are read
-+ * big-endian (ELFDATA2MSB, §1.1); EI_DATA/EI_CLASS/e_machine are still left to
++ * big-endian (ELFDATA2MSB,「冻结字段」); EI_DATA/EI_CLASS/e_machine are still left to
 + * the loader.
 + */
 +static void dadao_elf_check_header(const char *filename)
@@ -388,7 +388,7 @@ index 0000000..f716b39
 +
 +/*
 + * PT_LOAD consistency and range checks the upstream loader does not enforce
-+ * (contract-elf.md §5.2/§6.1.2, ADR-0004 D2.3): p_filesz <= p_memsz, VA == PA
++ * (contract-elf.md「VA=PA（freestanding 无 MMU）」/「ELF 路径（M4 起新增）」, ADR-0004 D2.3): p_filesz <= p_memsz, VA == PA
 + * (p_vaddr == p_paddr), and the segment interval [p_vaddr, p_vaddr + p_memsz)
 + * fitting inside RAM with no arithmetic overflow.  An ELF loaded over -kernel
 + * is a RAM image, so a segment in the boot ROM window is a load-stage error
@@ -456,7 +456,7 @@ index 0000000..f716b39
 +        p_filesz = dadao_rd_be64(phdr + offsetof(Elf64_Phdr, p_filesz));
 +        p_memsz = dadao_rd_be64(phdr + offsetof(Elf64_Phdr, p_memsz));
 +
-+        /* consistency: p_filesz <= p_memsz (contract-elf.md §6.1.2) */
++        /* consistency: p_filesz <= p_memsz (contract-elf.md「ELF 路径（M4 起新增）」) */
 +        if (p_filesz > p_memsz) {
 +            error_report("dadao: ELF kernel '%s': PT_LOAD segment %u has "
 +                         "p_filesz %#" PRIx64 " > p_memsz %#" PRIx64,
@@ -471,7 +471,7 @@ index 0000000..f716b39
 +        if (p_memsz == 0) {
 +            continue;
 +        }
-+        /* VA=PA (contract-elf.md §5.2): the loader places at p_paddr */
++        /* VA=PA (contract-elf.md「VA=PA（freestanding 无 MMU）」): the loader places at p_paddr */
 +        if (p_vaddr != p_paddr) {
 +            error_report("dadao: ELF kernel '%s': PT_LOAD segment %u has "
 +                         "p_vaddr %#" PRIx64 " != p_paddr %#" PRIx64
@@ -480,7 +480,7 @@ index 0000000..f716b39
 +            close(fd);
 +            exit(1);
 +        }
-+        /* range + overflow (contract-elf.md §6.1.2) */
++        /* range + overflow (contract-elf.md「ELF 路径（M4 起新增）」) */
 +        end = p_vaddr + p_memsz;
 +        if (end < p_vaddr) {
 +            error_report("dadao: ELF kernel '%s': PT_LOAD segment %u "
@@ -531,7 +531,7 @@ index 0000000..f716b39
 +                }
 +            }
 +            /* Name the forbidden window when it is the Tiny contract that
-+             * rejected the segment (spec/Kaiwu §6/§6.2/§6.2.1). */
++             * rejected the segment (spec/Kaiwu「加载与 bootrom」/「Kaiwu-Tiny 的 BootROM 布局与 hmon 装载契约」/「Kaiwu-Tiny 的主 SRAM 布局与放核握手」). */
 +            if (prof->bootrom_required &&
 +                p_vaddr < prof->kernel_base &&
 +                end > prof->ram_base) {
@@ -677,7 +677,7 @@ index 0000000..f716b39
 +}
 +
 +/*
-+ * Raw -kernel reserved prefix (spec/Kaiwu §6): Tiny's raw image starts at
++ * Raw -kernel reserved prefix (spec/Kaiwu「加载与 bootrom」): Tiny's raw image starts at
 + * kernel_base and the first kernel_reserved bytes are reserved and must be
 + * zero; the application entry is base+reserved.  Returns 0 when within the
 + * rule (or the file is unreadable -- the loader reports that), -1 after
@@ -735,7 +735,7 @@ index 0000000..f716b39
 +    Error *err = NULL;
 +    /* A raw image is placed at kernel_base.  Its limit is the application
 +     * load window when the profile fixes one (Tiny: ENTRY + image_window,
-+     * spec/Kaiwu §6.2.1), otherwise everything up to the RAM end. */
++     * spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」), otherwise everything up to the RAM end. */
 +    uint64_t limit = prof->load_window_size
 +                         ? prof->load_window_size
 +                         : prof->ram_base + prof->ram_size - prof->kernel_base;
@@ -758,7 +758,7 @@ index 0000000..f716b39
 +}
 +
 +/* Load an ELF -kernel and return its e_entry.  The entry must be one of the
-+ * profile's loadable-window entries (spec/Kaiwu §1.1/§6, m20-spec-003: on
++ * profile's loadable-window entries (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」, m20-spec-003: on
 + * Vast the mode-SRAM entries `base + 0x2000`; on Tiny the fixed application
 + * entry).  A different e_entry is a load-stage error, never silently
 + * overridden. */
@@ -828,14 +828,14 @@ index 0000000..f716b39
 +}
 +
 +/* ---------------------------------------------------------------------------
-+ * Kaiwu-Vast K0 kernel boot ABI (spec/Kaiwu §6.3)
++ * Kaiwu-Vast K0 kernel boot ABI (spec/Kaiwu「Kaiwu-Vast 内核装载与启动 ABI」)
 + *
 + * The `bootrom-image` + `-kernel` path is the K1 (kernel boot) path: the host
-+ * loader validates the kernel image against §6.3.2 (ELF: 7 rules; raw: 4
++ * loader validates the kernel image against「内核装载」 (ELF: 7 rules; raw: 4
 + * rules), places it at the PA its VA maps to (`VA = PA + 2 TiB`; the page
 + * table carrying that mapping is built by smon, never here), writes the fixed
-+ * 15-field boot info at VA 0x0200_0001_0000 (§6.3.3), and leaves the reset PC
-+ * at the firmware reset vector (§6.3.2: the only entry jump is smon's
++ * 15-field boot info at VA 0x0200_0001_0000 (「固定 boot info 结构」), and leaves the reset PC
++ * at the firmware reset vector (「内核装载」: the only entry jump is smon's
 + * `escape`).  The boot info page is written by the *host loader*; power, hmon
 + * and smon only read it.
 + *
@@ -843,7 +843,7 @@ index 0000000..f716b39
 + * offending value, then exit(1) (FAIL-HOST).  No truncation, relocation or
 + * silent downgrade, and no half-loaded image is ever paired with a boot info.
 + *
-+ * Rule names are the frozen identifiers of §6.3.2 / contracts/linux-boot.yaml
++ * Rule names are the frozen identifiers of「内核装载」 / contracts/linux-boot.yaml
 + * `rules[].id`, so a rejected image can be attributed mechanically.
 + * ------------------------------------------------------------------------- */
 +#define DADAO_K0_VA_OFFSET        0x0000020000000000ULL /* kernel window bias */
@@ -865,8 +865,8 @@ index 0000000..f716b39
 +#define DADAO_K0_FLAGS            0x1 /* bit0: semihosting console available */
 +
 +/*
-+ * The §6.3 contract is Kaiwu-Vast's: it is the only profile with the
-+ * page-table walker and the smon firmware (spec/Kaiwu §1.1/§6.3).
++ * The「Kaiwu-Vast 内核装载与启动 ABI」 contract is Kaiwu-Vast's: it is the only profile with the
++ * page-table walker and the smon firmware (spec/Kaiwu「核内地址空间划分（测试机约定）」/「Kaiwu-Vast 内核装载与启动 ABI」).
 + */
 +static bool dadao_k0_contract(const DadaoProfile *prof)
 +{
@@ -881,7 +881,7 @@ index 0000000..f716b39
 +    return va - DADAO_K0_VA_OFFSET;
 +}
 +
-+/* Big-endian boot info writers (§6.3.3: every multi-byte field is big-endian). */
++/* Big-endian boot info writers (「固定 boot info 结构」: every multi-byte field is big-endian). */
 +static void dadao_wr_be16(uint8_t *p, uint16_t v)
 +{
 +    p[0] = (uint8_t)(v >> 8);
@@ -946,7 +946,7 @@ index 0000000..f716b39
 +}
 +
 +/*
-+ * Write the fixed boot info at VA 0x0200_0001_0000 (§6.3.3): 15 fields,
++ * Write the fixed boot info at VA 0x0200_0001_0000 (「固定 boot info 结构」): 15 fields,
 + * `size = 0x60`, everything after `size` up to the page end stays zero (RAM is
 + * zero on reset and no loaded segment may touch this page).  `kernel_size` is
 + * computed by the caller: ELF = max(p_vaddr + p_memsz) - kernel_base, raw =
@@ -986,9 +986,9 @@ index 0000000..f716b39
 +    }
 +}
 +
-+/* True when [base, end) intersects the §6.3 forbidden windows: the boot
++/* True when [base, end) intersects the「Kaiwu-Vast 内核装载与启动 ABI」 forbidden windows: the boot
 + * reservation, the BootROM and every core-internal SRAM (the loader must not
-+ * preload any of them; spec/Kaiwu §6.3.2 / §1.1, m20-spec-003). */
++ * preload any of them; spec/Kaiwu「内核装载」 /「核内地址空间划分（测试机约定）」, m20-spec-003). */
 +static bool dadao_k0_forbidden_overlap(uint64_t base, uint64_t end,
 +                                       const DadaoProfile *prof,
 +                                       const char **what)
@@ -1019,8 +1019,8 @@ index 0000000..f716b39
 +}
 +
 +/*
-+ * §6.3.2 ELF path (7 rules).  The header/phdr tables are read big-endian by
-+ * hand because the §6.3 contract has its own placement semantics (`p_vaddr` is
++ *「内核装载」 ELF path (7 rules).  The header/phdr tables are read big-endian by
++ * hand because the「Kaiwu-Vast 内核装载与启动 ABI」 contract has its own placement semantics (`p_vaddr` is
 + * the load address, `p_paddr` must be the matching PA) that the upstream
 + * loader does not check; the placement itself is then delegated to load_elf()
 + * (PA = p_paddr = p_vaddr - 2 TiB), which also zero-fills `.bss`.
@@ -1111,7 +1111,7 @@ index 0000000..f716b39
 +        p_align = dadao_rd_be64(phdr + offsetof(Elf64_Phdr, p_align));
 +
 +        if (p_filesz > p_memsz) {
-+            /* contract-elf §6.1.2 program-header consistency; no §6.3 rule
++            /* contract-elf「ELF 路径（M4 起新增）」 program-header consistency; no「M1 / raw-bin 约束」 rule
 +             * name covers it on its own, so it is reported as ELF-PT-LOAD. */
 +            error_report("dadao: K0 ELF kernel '%s': ELF-PT-LOAD: PT_LOAD "
 +                         "segment %u has p_filesz %#" PRIx64 " > p_memsz %#"
@@ -1215,7 +1215,7 @@ index 0000000..f716b39
 +}
 +
 +/*
-+ * §6.3.2 raw path (4 rules): the flat image *is* the kernel, so RAW-BASE is
++ * raw path (4 rules): the flat image *is* the kernel, so RAW-BASE is
 + * the load address (VA kernel_base), RAW-ENTRY its first byte, RAW-LENGTH the
 + * 63 MiB cap and RAW-BSS the kernel's own `.bss` duty (the loader does not
 + * interpret the blob).  The image is placed at the PA of kernel_base.
@@ -1261,7 +1261,7 @@ index 0000000..f716b39
 +}
 +
 +/*
-+ * Kaiwu-Tiny `-bios` size rule (spec/Kaiwu §6): the option carries
++ * Kaiwu-Tiny `-bios` size rule (spec/Kaiwu「加载与 bootrom」): the option carries
 + * the fixed BootROM firmware -- the same image as `bootrom-image` -- and
 + * nothing else.  The image must be exactly rom_size (Tiny 8 KiB); the legacy
 + * <= 4096-byte flat trampoline window is removed and no intermediate size is
@@ -1333,7 +1333,7 @@ index 0000000..f716b39
 +    }
 +
 +    /* Create the CPU and pin its profile before realize: reset derives PC and
-+     * geometry from env->prof (spec/Kaiwu §1; QEMU-079t). */
++     * geometry from env->prof (spec/Kaiwu「内存映射与复位」; QEMU-079t). */
 +    cpu = DADAO_CPU(qdev_new(DADAO_CPU_TYPE_NAME("any")));
 +    cpu->env.prof = prof;
 +    /* cfx5 register face is a runtime capability of this machine instance
@@ -1344,8 +1344,8 @@ index 0000000..f716b39
 +    system_memory = get_system_memory();
 +
 +    /* RAM (profile geometry): Vast 1 GiB at PA 0, Tiny 256 KiB at
-+     * 0xffff_ff00_0000 (spec/Kaiwu §1.1).  The guest cannot reach the Tiny
-+     * guard_lo hole; tlb_fill reports it as unmapped (spec/Kaiwu §6.2.1). */
++     * 0xffff_ff00_0000 (spec/Kaiwu「核内地址空间划分（测试机约定）」).  The guest cannot reach the Tiny
++     * guard_lo hole; tlb_fill reports it as unmapped (spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」). */
 +    ram = g_new(MemoryRegion, 1);
 +    memory_region_init_ram(ram, NULL, "dadao-ram", prof->ram_size,
 +                           &error_fatal);
@@ -1382,13 +1382,13 @@ index 0000000..f716b39
 +    }
 +
 +    /* BootROM: Vast 64 KiB at 0xffff_ffff_0000, Tiny 8 KiB at the same base
-+     * (spec/Kaiwu §1.1/§6, m20-spec-003). */
++     * (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」, m20-spec-003). */
 +    rom = g_new(MemoryRegion, 1);
 +    memory_region_init_rom(rom, NULL, "dadao-rom", prof->rom_size,
 +                           &error_fatal);
 +    memory_region_add_subregion(system_memory, prof->rom_base, rom);
 +
-+    /* Core-internal SRAM (spec/Kaiwu §1.1, m20-spec-003): one RAM region per
++    /* Core-internal SRAM (spec/Kaiwu「核内地址空间划分（测试机约定）」, m20-spec-003): one RAM region per
 +     * `DadaoProfile.sram` entry, at a host address outside the 56-bit guest
 +     * PA space, so a guest PA can never alias it.  The CPU reaches each window
 +     * through tlb_fill and the owning cfx's internal address; the host loader
@@ -1404,7 +1404,7 @@ index 0000000..f716b39
 +                                    DADAO_SRAM_HOST_BASE(sram->cfxha), m);
 +    }
 +
-+    /* Kaiwu-Tiny load contract (spec/Kaiwu §6/§6.2).  The contract
++    /* Kaiwu-Tiny load contract (spec/Kaiwu「加载与 bootrom」/「Kaiwu-Tiny 的 BootROM 布局与 hmon 装载契约」).  The contract
 +     * path is the fixed 8 KiB BootROM firmware plus the application: the
 +     * firmware is loaded verbatim (exactly the profile ROM size) from
 +     * `bootrom-image` or from `-bios` (both accept the same image), only the
@@ -1415,7 +1415,7 @@ index 0000000..f716b39
 +     *
 +     * There is no free-form `-bios` window on Tiny any more: the legacy
 +     * <= 4096-byte flat trampoline window and its raw-kernel harness path are
-+     * removed (spec/Kaiwu §6).  `-bios` must be the fixed firmware,
++     * removed (spec/Kaiwu「加载与 bootrom」).  `-bios` must be the fixed firmware,
 +     * exactly 8 KiB; any other size is a load-stage error naming the rule. */
 +    if (prof->bootrom_required) {
 +        if (bootrom) {
@@ -1464,7 +1464,7 @@ index 0000000..f716b39
 +     * ELF is preloaded but does not override the reset PC.
 +     *
 +     * Kaiwu-Vast with `bootrom-image` is the K1 boot path: the kernel is
-+     * the payload smon hands over to, so §6.3.2/§6.3.3 apply (validated load
++     * the payload smon hands over to, so「内核装载」/「固定 boot info 结构」 apply (validated load
 +     * at the VA's PA + host-written boot info).  Tiny returned above. */
 +    if (bootrom) {
 +        dadao_load_bootrom_image(bootrom, prof);
@@ -1484,7 +1484,7 @@ index 0000000..f716b39
 +    if (dadao_kernel_is_elf(kernel)) {
 +        /*
 +         * Path A: ELF.  Header and PT_LOAD rules the upstream loader does not
-+         * enforce are checked first (contract-elf.md §1.3/§5.2/§6.1.2); the
++         * enforce are checked first (contract-elf.md「e_flags 对象/ABI 格式版本字段」/「VA=PA（freestanding 无 MMU）」/「ELF 路径（M4 起新增）」); the
 +         * allowed segment regions follow the profile.  Vast allows PA RAM
 +         * only (Tiny never reaches this path: it requires the fixed BootROM
 +         * firmware above and rejects BootROM/hmon PT_LOAD).  Placement and
@@ -1553,7 +1553,7 @@ index 0000000..f716b39
 +}
 +
 +/*
-+ * Registered machine types (M12; spec/Kaiwu §1).
++ * Registered machine types (M12; spec/Kaiwu「内存映射与复位」).
 + */
 +static const DadaoMachineDesc dadao_tiny_machine = {
 +    .desc = "DADAO Kaiwu-Tiny bare-metal test machine "

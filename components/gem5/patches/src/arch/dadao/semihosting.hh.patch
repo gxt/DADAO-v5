@@ -1,13 +1,13 @@
 diff --git a/src/arch/dadao/semihosting.hh b/src/arch/dadao/semihosting.hh
 new file mode 100644
-index 0000000..6f30cbf
+index 0000000..71491c3
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.hh
 @@ -0,0 +1,233 @@
 +// DADAO FS semihosting (Kaiwu-Tiny): the DADAO ISA adaptor over gem5's
 +// generic BaseSemihosting.
 +//
-+// Calling convention (contract-semihosting §2): service number in rd16,
++// Calling convention (contract-semihosting): service number in rd16,
 +// argument-block pointer in rb16, scalar return in rd8; 64-bit big-endian
 +// fields.  The adapter only supplies State/Result; the service bodies
 +// (files, console, exit, time) are the generic ones, plus SYS_SYNCCACHE.
@@ -64,7 +64,7 @@ index 0000000..6f30cbf
 +    {};
 +
 +    // rd8 value for services with no defined return value (SYS_WRITEC,
-+    // SYS_WRITE0).  spec §5.3 / contract-semihosting §3 only say "no return";
++    // SYS_WRITE0).  spec / contract-semihosting only say "no return";
 +    // 0xdeadbeef is QEMU's "no defined return value" marker
 +    // (semihosting/arm-compat-semi.c `common_semi_dead_cb`, QEMU-055t
 +    // archive) and is what 046t's svc_writec/svc_write0 observe in rd8.  It is
@@ -73,7 +73,7 @@ index 0000000..6f30cbf
 +
 +    // Target ticks per second, shared by SYS_TICKFREQ (0x31) and SYS_ELAPSED
 +    // (0x30).  The value is the M11 QEMU/gem5 baseline (user ruling 2026-11-04,
-+    // discussing.md), not spec text: spec §5.3 only says "ticks per second".
++    // discussing.md), not spec text: spec only says "ticks per second".
 +    // It matches QEMU's DADAO_TIME_FREQ and the 1 GHz target-tick convention of
 +    // contract-see's cfx_time (1 count = 1 ns).
 +    static constexpr uint64_t ticksPerSecond = 1000ULL * 1000 * 1000;
@@ -226,7 +226,7 @@ index 0000000..6f30cbf
 +    store(ThreadContext *tc,
 +          const gem5::DadaoISA::Semihosting::RetErrno &err)
 +    {
-+        // Scalar return -> rd8 (contract-semihosting §2).
++        // Scalar return -> rd8 (contract-semihosting).
 +        tc->setReg(RegId(gem5::DadaoISA::intRegClass,
 +                         gem5::DadaoISA::int_reg::RdBase + 8),
 +                   err.first);

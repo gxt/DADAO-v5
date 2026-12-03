@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k4_switch_asm.S b/arch/dadao/kernel/k4_switch_asm.S
 new file mode 100644
-index 000000000..795c6288b
+index 000000000..a7796b998
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_switch_asm.S
 @@ -0,0 +1,356 @@
@@ -24,7 +24,7 @@ index 000000000..795c6288b
 + * saved on the way back, and A's came back unchanged (step 4).
 + *
 + * Register discipline: `rb16-rb19` are the ABI's address arguments (contract-abi
-+ * §4.1) and the switch's own arguments — the call is allowed to consume them;
++ * and the switch's own arguments — the call is allowed to consume them;
 + * `rd16` is the reserved staging register (ADR-0018 C6) used as the block index,
 + * and `rd8` receives `__switch_to`'s return value.  The sentinels therefore sit
 + * in `rd9-rd15`/`rd20-rd31`/`rb8-rb15`/`rb20-rb31` plus `rb2` (the reserved
@@ -63,7 +63,7 @@ index 000000000..795c6288b
 + *   dbg[4] that entry XOR (address right after the `call`), count field cleared
 + *          → 0 means "call pushes call+4", non-zero is the mismatch
 + *
-+ * `contract-isa §8.4` says the pushed return address is the `call`'s own
++ * `contract-isa` says the pushed return address is the `call`'s own
 + * address + 4; the switch's whole save/restore model assumes exactly one entry
 + * per `call` and one pop per `ret`, so both are measured rather than assumed.
 + */
@@ -117,7 +117,7 @@ index 000000000..795c6288b
 +	.p2align 2
 +/*
 + * unsigned long dadao_k4_ras_racnt(void) — the RAS depth as the hardware holds
-+ * it, `RACNT` (ra0[53:48], spec/SimRISC-00 §2.4).
++ * it, `RACNT` (ra0[53:48], spec/SimRISC-00).
 + *
 + * The call to this function is itself an entry on the RAS, so the value is the
 + * *caller's* depth plus one.
@@ -125,7 +125,7 @@ index 000000000..795c6288b
 +	.globl	dadao_k4_ras_idem
 +/*
 + * void dadao_k4_ras_idem(unsigned long *a, unsigned long *b)
-+ *   rb16 = a, rb17 = b   (64 slots each)
++ *   rb16 = a, rb17 = b (64 slots each)
 + *
 + * Save the RAS to `a`, load it back, save again to `b`.  `a == b` proves the
 + * block transfers of the return-address stack are an identity (the ring buffer
@@ -155,22 +155,22 @@ index 000000000..795c6288b
 +
 +	.p2align 2
 +/*
-+ * unsigned long dadao_k4_ra0_deep(unsigned long depth)   (m20-linux-014)
++ * unsigned long dadao_k4_ra0_deep(unsigned long depth) (m20-linux-014)
 + *
 + * A *test-only* deep call for the RA0 phase: `depth` nested real `call`s
 + * (plus the caller's own call) so the RAS depth grows by exactly depth+1.
 + * Written in assembly because the compiler is free to fold an equivalent C
 + * recursion into a loop or a tail call, which would push nothing.
 + *
-+ * Two mutually recursive entry points, not one self-call: SimRISC-00 §2.4.1
++ * Two mutually recursive entry points, not one self-call: SimRISC-00
 + * C2 folds a push whose return address equals the current top (a recursion
 + * count on that entry).  A single call site would therefore only ever use two
 + * RAS entries no matter how deep (measured: 64-deep self-call returned
 + * normally, "overflow returned").  A -> B -> A ... alternates two distinct
 + * return addresses, so neither push ever matches the top.
 + *
-+ * Caller-saved registers only: rd16 is the argument per contract-abi §4.1 and
-+ * rd8 the return per §4.4; rb20 is scratch.
++ * Caller-saved registers only: rd16 is the argument per contract-abi and
++ * rd8 the return per ; rb20 is scratch.
 + */
 +	.globl	dadao_k4_ra0_deep
 +dadao_k4_ra0_deep:
@@ -345,7 +345,7 @@ index 000000000..795c6288b
 +	/*
 +	 * The caller's callee-saved banks.  This helper is a *function*: it
 +	 * deliberately puts sentinels into the banks it is testing, so it owes
-+	 * the caller the ABI's promise (contract-abi §4.8: a callee saves the
++	 * the caller the ABI's promise (contract-abi: a callee saves the
 +	 * callee-saved registers it changes) — otherwise the C that called it
 +	 * resumes with sentinels in its live registers, which is a bug in the
 +	 * probe, not in the switch.

@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOAsmPrinter.cpp b/llvm/lib/Target/DADAO/DADAOAsmPrinter.cpp
 new file mode 100644
-index 000000000..3b163a11f
+index 000000000..67eeed871
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOAsmPrinter.cpp
 @@ -0,0 +1,288 @@
@@ -94,7 +94,7 @@ index 000000000..3b163a11f
 +  // Initial-exec: the slot holds TPOFF(sym) + offset, recorded as
 +  // R_DADAO_TLS_TPREL.  The value (an offset from TP, possibly negative) is
 +  // only known once the module's static TLS block has been placed, so a shared
-+  // object carries a dynamic relocation here (contract-dynlink.md §4.3/§7).
++  // object carries a dynamic relocation here (contract-dynlink.md).
 +  const MCExpr *Value = MCSymbolRefExpr::create(getSymbol(GV), OutContext);
 +  if (Offset)
 +    Value = MCBinaryExpr::createAdd(
@@ -117,7 +117,7 @@ index 000000000..3b163a11f
 +  // instruction stream loads: passing the pair itself as an immediate would be
 +  // a second address formation, while an ordinary 8-byte data slot is exactly
 +  // what the existing PC-relative hi/lo access already reaches
-+  // (contract-dynlink.md §3/§4.3).
++  // (contract-dynlink.md).
 +  const MCExpr *Val = MCSymbolRefExpr::create(getSymbol(GV), OutContext);
 +  MCSymbol *Pair = createGOTSlot(Val, DADAO::S_TLS_DTPMOD);
 +  // The two words must stay adjacent: the loader reads tls_index as one
@@ -147,7 +147,7 @@ index 000000000..3b163a11f
 +  if (GOTSlotOrder.empty())
 +    return;
 +
-+  // PIC GOT (LLVM-094t, contract-dynlink.md §3): writeable, allocated, 8-byte
++  // PIC GOT (LLVM-094t, contract-dynlink.md): writeable, allocated, 8-byte
 +  // slots.  Since ADR-0029 D3/D4 the accesses are the PC-relative hi/lo pair
 +  // (`aip.si` + `ld.o`, R_DADAO_PCREL_HI/_LO) against these labels, which
 +  // reaches ±512 MiB, so **no** `.got`-beside-`.text` layout obligation is
@@ -166,7 +166,7 @@ index 000000000..3b163a11f
 +    // Size 8 -> FK_Data_8, and the optional specifier decides which data
 +    // relocation the ELF writer records: none -> R_DADAO_ABS48 (absolute
 +    // address), `%tls_*` -> the matching R_DADAO_TLS_* dynamic TLS relocation
-+    // (LLVM-117t; contract-dynlink.md §4.3).
++    // (LLVM-117t; contract-dynlink.md).
 +    const MCExpr *Val = S.Spec == DADAO::S_None
 +                            ? S.Value
 +                            : MCSpecifierExpr::create(S.Value, S.Spec,

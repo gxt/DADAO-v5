@@ -1,6 +1,6 @@
 diff --git a/target/dadao/common-semi-target.c b/target/dadao/common-semi-target.c
 new file mode 100644
-index 0000000..83c1a02
+index 0000000..543dac7
 --- /dev/null
 +++ b/target/dadao/common-semi-target.c
 @@ -0,0 +1,200 @@
@@ -9,16 +9,16 @@ index 0000000..83c1a02
 + * test machine (QEMU-046t).
 + *
 + * Spec sources (spec-first):
-+ *   spec/Machine-01-测试机运行环境.md §5.2/§5.4 (semihosting calling
++ *   spec/Machine-01-测试机运行环境.md「调用约定（传参/返回寄存器）」/「返回机制」 (semihosting calling
 + *     convention and return mechanism: service number rd16, argument-block
 + *     pointer rb16, scalar return rd8; pc += 4; full 25-service table,
 + *     SYS_EXIT).
-+ *   .tao/contracts/contract-semihosting.md §2/§4 (return value -> rd8;
++ *   .tao/contracts/contract-semihosting.md「调用约定」/「返回机制」 (return value -> rd8;
 + *     pc += 4 return).
 + *   .tao/adr/adr-0020-see-semihosting.md D4/D5/D6 (PC-step return, shared
 + *     responder reuse, always 64-bit big-endian); D2/D14 argument mapping
 + *     (service number -> rd16, argument-block pointer -> rb16).
-+ *   .tao/contracts/contract-abi.md §2.1 (SP = rb1 / rbsp), §4.1/§4.4
++ *   .tao/contracts/contract-abi.md「栈指针与栈方向」 (SP = rb1 / rbsp),「参数寄存器」/「返回值」
 + *     (rd16-rd31 data args, rb16-rb31 address args, rd8 scalar return).
 + *
 + * v5 keeps the three DADAO register banks (rd/rb/rf) independent, each
@@ -27,13 +27,13 @@ index 0000000..83c1a02
 + * number instead of by register offset:
 + *     common_semi_arg(cs, 0) -> rd16  (service number / scalar)
 + *     common_semi_arg(cs, 1) -> rb16  (argument-block pointer / address)
-+ * and common_semi_set_ret() -> rd8 (Machine-01 §5.2: scalar return -> rd8).
++ * and common_semi_set_ret -> rd8 (Machine-01「调用约定（传参/返回寄存器）」: scalar return -> rd8).
 + *
 + * The shared responder (do_common_semihosting in semihosting/arm-compat-semi.c)
 + * is reused unmodified (ADR-0020 D5).
 + *
 + * Semihosting pointer arguments are **physical addresses** (spec/Kaiwu
-+ * §5.2 / contract-semihosting §2, user ruling 2026-11-15), so this file also
++ *「调用约定（传参/返回寄存器）」 / contract-semihosting「调用约定」, user ruling 2026-11-15), so this file also
 + * overrides the shared string hook `common_semi_strlen()` with a PA walk; the
 + * rest of the shared layer already reads pointers through the PA path
 + * (`semihosting/uaccess.h` -> `cpu_memory_rw_debug()`).  The same rule reaches
@@ -48,22 +48,22 @@ index 0000000..83c1a02
 +#include "cpu.h"
 +#include "semihosting/common-semi.h"
 +
-+/* Register roles fixed by Machine-01 §5.2 / ADR-0020 D2/D14. */
++/* Register roles fixed by Machine-01「调用约定（传参/返回寄存器）」 / ADR-0020 D2/D14. */
 +#define DADAO_SEMI_NUM_REG  16   /* rd16: service number (scalar) */
 +#define DADAO_SEMI_ARG_REG  16   /* rb16: argument-block pointer (address) */
 +#define DADAO_SEMI_RET_REG   8   /* rd8: scalar return value */
-+#define DADAO_SEMI_SP_REG    1   /* rb1 == rbsp (contract-abi.md §2.1) */
++#define DADAO_SEMI_SP_REG    1   /* rb1 == rbsp (contract-abi.md「栈指针与栈方向」) */
 +
 +#ifndef CONFIG_USER_ONLY
 +/*
 + * Semihosting string arguments are **physical addresses**
-+ * (spec/Kaiwu §5.2, contract-semihosting §2: "参数块指针与 SYS_WRITEC /
++ * (spec/Kaiwu「调用约定（传参/返回寄存器）」, contract-semihosting「调用约定」: "参数块指针与 SYS_WRITEC /
 + * SYS_WRITE0 的指针都是物理地址，不经页表翻译"; user ruling 2026-11-15).
 + *
 + * The shared layer's default hook measures a string by walking it through the
 + * current MMU context (`uaccess_strlen_user` -> `probe_access_flags`), which is
 + * wrong here twice over: on kaiwu-vast `ptw_enable` is 1 once the SEE enables
-+ * the PTW (spec/Kaiwu §6.3), and the guest's VAs are biased by 2 TiB, so
++ * the PTW (spec/Kaiwu「Kaiwu-Vast 内核装载与启动 ABI」), and the guest's VAs are biased by 2 TiB, so
 + * a PA is simply not a mapped VA.  A PA handed to SYS_WRITE0 therefore faulted
 + * (ISS-450).  This strong definition replaces the weak default at link time
 + * and reads physical memory instead — `cpu_memory_rw_debug()` here goes
@@ -119,16 +119,16 @@ index 0000000..83c1a02
 + * Upstream puts it just below the stack pointer, which is right when the
 + * stack pointer is expressed in the semihosting pointer space.  On DADAO that
 + * holds only while the machine runs on raw physical addresses; from the moment
-+ * a page table is live (contract/linux-boot.yml §6.3: PTW on, VA = PA + 2 TiB)
++ * a page table is live (contract/linux-boot.yml「Kaiwu-Vast 内核装载与启动 ABI」: PTW on, VA = PA + 2 TiB)
 + * `rb1` is a **VA** while every semihosting pointer is a **PA**
-+ * (spec/Kaiwu §5.2, contract-semihosting §2, user ruling 2026-11-15).  The
++ * (spec/Kaiwu「调用约定（传参/返回寄存器）」, contract-semihosting「调用约定」, user ruling 2026-11-15).  The
 + * responder then reads `VA - 1` as a PA: the address is 2 TiB beyond RAM, the
 + * read fails and SYS_READC returns EFAULT instead of a character (SYS_FLEN's
 + * gdb_stat block likewise).  The slot itself is the right place — it is the
 + * scratch area the guest's own ABI designates below SP — so convert it.
 + *
 + * Which conversion applies follows the machine's own address-space model
-+ * (DADAO-12 §2.2, ADR-0039): only the cfxha==MEM window is translated by the
++ * (DADAO-12「虚实地址转换」, ADR-0039): only the cfxha==MEM window is translated by the
 + * PTW, every other partition is addressed physically — kaiwu-tiny keeps its
 + * RAM/ROM at 0xffff_ff00_0000 and has no PTW at all, and the hmon/smon SRAMs
 + * live in their own cfx windows.  That is the same partition test
@@ -196,7 +196,7 @@ index 0000000..83c1a02
 +{
 +    CPUDADAOState *env = cpu_env(cs);
 +
-+    return env->rb[DADAO_SEMI_SP_REG];   /* rbsp (contract-abi.md §2.1) */
++    return env->rb[DADAO_SEMI_SP_REG];   /* rbsp (contract-abi.md「栈指针与栈方向」) */
 +}
 +
 +bool common_semi_has_synccache(CPUArchState *env)

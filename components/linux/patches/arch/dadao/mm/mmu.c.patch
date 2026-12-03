@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/mm/mmu.c b/arch/dadao/mm/mmu.c
 new file mode 100644
-index 000000000..b44dc5998
+index 000000000..9a4910854
 --- /dev/null
 +++ b/arch/dadao/mm/mmu.c
 @@ -0,0 +1,202 @@
@@ -9,7 +9,7 @@ index 000000000..b44dc5998
 + * DADAO MMU context (K3, m14-linux-011): ASID allocation.
 + *
 + * A G = 0 mapping is only reachable when `cfx_ptw_tlb_asid` equals the ASID the
-+ * entry was filled with (spec/DADAO-12 §4.5, contract-tlb TLB-05/TLB-26).  The
++ * entry was filled with (spec/DADAO-12, contract-tlb TLB-05/TLB-26).  The
 + * kernel runs as ASID 0 with G = 1 mappings, so a user address space gets an
 + * ASID from 1 upwards; 0 is never handed out.
 + *
@@ -82,7 +82,7 @@ index 000000000..b44dc5998
 + * ------------------------------------------------------------------------- */
 +
 +/*
-+ * spec/DADAO-12 §2.2.5 "进程上下文切换" and contract-tlb TLB-30 give the four
++ * spec/DADAO-12  "进程上下文切换" and contract-tlb TLB-30 give the four
 + * steps; TLB-29 says why they cannot be shortened: writing the ASID, writing
 + * the PTBR and enabling the walker all leave the TLB untouched, so only the
 + * explicit command makes the new address space visible.
@@ -158,7 +158,7 @@ index 000000000..b44dc5998
 +
 +/*
 + * Write the walker's *pending* A/D bits for @addr back into its PTE, keeping
-+ * the translation (spec/DADAO-12 §2.2.5, contract-tlb TLB-17: `clean` writes
++ * the translation (spec/DADAO-12, contract-tlb TLB-17: `clean` writes
 + * back and keeps the entry).
 + *
 + * Why it is needed at all: A/D live in the TLB entry, not in the PTE, so the
@@ -191,7 +191,7 @@ index 000000000..b44dc5998
 + * Clear the access bit, but only after the walker's pending A/D bits have been
 + * written back: `folio_referenced_one()` reads this answer to decide whether a
 + * page was used, and an `invalid`-style clear would throw the "yes" away
-+ * (spec/DADAO-12 §2.2.5; contract-tlb TLB-17).  The caller
++ * (spec/DADAO-12 ; contract-tlb TLB-17).  The caller
 + * (`ptep_clear_flush_young()`) invalidates the entry when the answer was "yes".
 + */
 +int dadao_ptep_test_and_clear_young(struct vm_area_struct *vma,

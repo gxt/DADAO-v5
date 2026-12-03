@@ -6,7 +6,7 @@ magics and the cache-group arithmetic are computed here and emitted as an
 assembler include (`--emit inc`).  The RTL's indexing is therefore checked
 against an independent computation, not against a copy of the RTL.
 
-Geometry (`DADAO-12` §2.2.1-§2.2.4, user ruling 2026-11-20):
+Geometry (`DADAO-12` -, user ruling 2026-11-20):
 
   L1 index = VA[41:29]   L2 index = VA[28:16]   offset = VA[15:0] (64 KiB page)
   normal page: page = PTE[55:16], fragment = VA[15:13] (GPF)
@@ -16,7 +16,7 @@ Geometry (`DADAO-12` §2.2.1-§2.2.4, user ruling 2026-11-20):
 The instruction cache's group index is `PA[12:6]` (line offset `PA[5:0]`,
 6 + 7 = 13 < 16 ⇒ VIPT with no alias inside a 64 KiB page).
 
-Physical layout (PA, `spec/Kaiwu §1.1` PA RAM).  Ten **instruction blocks**,
+Physical layout (PA, `spec/Kaiwu` PA RAM). Ten **instruction blocks**,
 each 16 instructions = exactly one 64 B line, live at the same line offset
 inside ten different 64 KiB pages (so the tags differ while the group index
 does not):

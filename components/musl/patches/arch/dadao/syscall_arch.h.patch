@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/syscall_arch.h b/arch/dadao/syscall_arch.h
 new file mode 100644
-index 0000000..f2fef75
+index 0000000..9e43741
 --- /dev/null
 +++ b/arch/dadao/syscall_arch.h
 @@ -0,0 +1,524 @@
@@ -11,15 +11,15 @@ index 0000000..f2fef75
 + * The contract this implements (quoting, not paraphrasing)
 + * ---------------------------------------------------------------------------
 + * .tao/contracts/contract-syscall.md:
-+ *   §1.1  "syscall 号存放在 rd15，沿用 RISC-V Linux 编号"  (ADR-0025 D1)
-+ *   §2    "trap cfxha, immu18 发起"; dispatch entry umon (cfx0) with
++ *   「号表口径」  "syscall 号存放在 rd15，沿用 RISC-V Linux 编号"  (ADR-0025 D1)
++ *   「入口」      "trap cfxha, immu18 发起"; dispatch entry umon (cfx0) with
 + *         immu18 = 0 (SBI_UMON_SYSCALL); "入参 rd15 = nr、出参 rd8 = result";
 + *         the callee resumes on the instruction after the trap.
-+ *   §3    "返回值 = rd8"; argument registers "rd16-rd31 (data), rb16-rb31
++ *   「参数与返回」 "返回值 = rd8"; argument registers "rd16-rd31 (data), rb16-rb31
 + *         (address), rf16-rf31 (float); 三组各自独立计数、自 16 起，参数按类型
 + *         分配到对应组"; worked example: read(int fd, void *buf, size_t count)
 + *         => fd -> rd16, buf -> rb16, count -> rd17.
-+ *   §4    errno = negative rd8 ("A：rd8 负值（推荐）", user ruling 2026-10-14)
++ *   「errno 约定」 errno = negative rd8 ("A：rd8 负值（推荐）", user ruling 2026-10-14)
 + *         so musl's __syscall_ret() needs no change at all (it already
 + *         interprets `r > -4096UL` as an error).
 + *
@@ -35,9 +35,9 @@ index 0000000..f2fef75
 + * ---------------------------------------------------------------------------
 + * The one non-obvious part: WHERE the arguments go
 + * ---------------------------------------------------------------------------
-+ * §3 assigns arguments to banks BY TYPE, and musl hands this stub plain
-+ * `long`s (syscall_arg_t): by the time __syscallN() runs, the pointer-ness of
-+ * an argument is gone.  It is therefore recovered from the syscall NUMBER by
++ * 「参数与返回」 assigns arguments to banks BY TYPE, and musl hands this stub
++ * plain `long`s (syscall_arg_t): by the time __syscallN() runs, the pointer-ness
++ * of an argument is gone.  It is therefore recovered from the syscall NUMBER by
 + * __dadao_argmask() below, which is the single table the three carriers of
 + * this protocol share:
 + *
@@ -85,12 +85,12 @@ index 0000000..f2fef75
 +/*
 + * Pointer-argument mask: bit i set <=> positional argument i is an address
 + * and therefore goes to the RB bank; the rest are data (RD bank).  Both banks
-+ * are counted independently (contract-syscall.md §3), so the n-th address
++ * are counted independently (contract-syscall.md「参数与返回」), so the n-th address
 + * argument lands in rb(16+n) and the n-th data argument in rd(16+n).
 + *
 + * The mask is not a naming convention: it is derived from each syscall's own
 + * prototype -- the Linux SYSCALL_DEFINE signature behind the number in the
-+ * locked table (contract-syscall.md §1.2), except where the kernel declares an
++ * locked table (contract-syscall.md「来源锁定」), except where the kernel declares an
 + * address as an integer or hides it behind a pointer typedef.  Those entries
 + * follow the userspace prototype instead and say so in their comment (brk,
 + * mmap, munmap, mprotect, mremap, mlock, munlock, mlock2, madvise, msync,
@@ -437,7 +437,7 @@ index 0000000..f2fef75
 + * Route the arguments into the ABI's banks, then trap.
 + *
 + * Each of the six arguments advances its own bank's counter: data arguments
-+ * fill rd16, rd17, ... and address arguments fill rb16, rb17, ... (§3: "三组
++ * fill rd16, rd17, ... and address arguments fill rb16, rb17, ... (「参数与返回」: "三组
 + * 各自独立计数、自 16 起，参数按类型分配到对应组、不共享槽位").  A call that
 + * passes fewer arguments sends zeros, so no register is left holding a stale
 + * value from an earlier call.
@@ -445,7 +445,7 @@ index 0000000..f2fef75
 + * The `register ... __asm__("rdNN")` declarations are the ordinary musl/GCC
 + * local-register-variable idiom: clang materialises each value into the named
 + * physical register immediately before the asm block, which is exactly the
-+ * per-bank placement §3 asks for (verified by disassembling the emitted code:
++ * per-bank placement the contract asks for (verified by disassembling the emitted code:
 + * rd2rd/rd2rb with the expected source and destination registers).
 + */
 +static inline long __dadao_trap(long nr, long a0, long a1, long a2, long a3,
@@ -525,6 +525,6 @@ index 0000000..f2fef75
 +}
 +
 +/* No vDSO: the machine has no kernel and no dynamic vector to consult
-+ * (contract-syscall.md §6; the umon service is the whole syscall surface). */
++ * (contract-syscall.md「QEMU user-mode 角色与范围外边界」; the umon service is the whole syscall surface). */
 +
 +#define IPC_64 0

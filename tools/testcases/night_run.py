@@ -14,7 +14,7 @@ IDL 全四方（IDL/QEMU/gem5/chipyard）**，由调用者
 * gem5 SE dynamic —— `tests/data/TESTCASES-104t-dynamic-summary.json`
   （`TESTCASES-104t` 动态档全量；成员本身跑 static，不重复 dynamic）；
 * gem5 FS inst/arch —— `docs/TestReports/M11-三平台一致矩阵.md`（`GEM5-017t/018t` 矩阵）。
-每次跑建一个只读报告目录（`docs/Process-09 §8`）：
+每次跑建一个只读报告目录（`docs/Process-09 `）：
 
     <test-artifacts>/night/<local YYYY-MM-DD-HH>/
         manifest.tsv   scope<TAB>suite<TAB>rc<TAB>log（逐成员一行）
@@ -25,11 +25,11 @@ IDL 全四方（IDL/QEMU/gem5/chipyard）**，由调用者
 纪律
 ----
 * **同一天不覆盖**：目录已存在且非空 ⇒ rc=2（`--allow-overwrite` 显式放行）；
-  ``docs/Process-08 §1.1`` 的「禁两次跑写同一目录」。
+  docs/Process-08 的「禁两次跑写同一目录」。
 * **顺序执行**（一次只跑一个长任务），逐成员日志落
   ``.work/log/testcases/check-night-<date>-<suite>.log``。
 * 任一成员 rc != 0 ⇒ 整体 rc=1，但**其余成员照跑**（回归运行要一次拿到全景）。
-* 结尾打印 ``[exit marker] rc=N``（`docs/Process-09 §8`）。
+* 结尾打印 [exit marker] rc=N（`docs/Process-09 `）。
 
 ``--self-test`` 用假成员（``true``/``false``）验证：全绿 ⇒ rc=0 且报告门控 PASS；
 红成员 ⇒ rc=1 且 manifest 记 rc、报告门控 FAIL；同日重跑 ⇒ 拒绝。

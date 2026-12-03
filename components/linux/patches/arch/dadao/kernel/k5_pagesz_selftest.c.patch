@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k5_pagesz_selftest.c b/arch/dadao/kernel/k5_pagesz_selftest.c
 new file mode 100644
-index 000000000..141688a00
+index 000000000..c8b111e17
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_pagesz_selftest.c
 @@ -0,0 +1,864 @@
@@ -9,21 +9,21 @@ index 000000000..141688a00
 + * K5 user-visible 64 KiB page ABI probe (CONFIG_DADAO_K5_PAGESZ_SELFTEST,
 + * m14-linux-028).
 + *
-+ * The page size is a property of the machine (spec/DADAO-12 §2.2.2: 64 KiB).
++ * The page size is a property of the machine (spec/DADAO-12: 64 KiB).
 + * What this probe proves is that the *user-visible* ABI carries it everywhere
 + * a program can observe it, and that the allocator's largest order is the
 + * superpage:
 + *
-+ *   A1  the auxv `create_elf_tables()` puts on the stack of an `execve`d
++ *   A1 the auxv `create_elf_tables()` puts on the stack of an `execve`d
 + *       program carries `AT_PAGESZ == PAGE_SIZE` (read back from that stack,
 + *       not from the kernel's own copy), and `AT_ENTRY`/`AT_PHDR`/`AT_PHENT`/
 + *       `AT_PHNUM` agree with the ELF file and with the mapped image.
-+ *   A2  a non-`MAP_FIXED` `mmap` returns a page-aligned address, the mapping
++ *   A2 a non-`MAP_FIXED` `mmap` returns a page-aligned address, the mapping
 + *       is rounded up to whole pages, `munmap` releases it and `mprotect`
 + *       replaces the protection - all issued from user mode through the umon
 + *       entry (`trap cfx_umon, 0`), so the argument routing of contract-syscall
-+ *       §3 is exercised as well.
-+ *   A3  every `PT_LOAD` of the exec'd program is mapped page-aligned at its
++ *        is exercised as well.
++ *   A3 every `PT_LOAD` of the exec'd program is mapped page-aligned at its
 + *       `p_vaddr`, its size is page-rounded, the file's bytes really are at
 + *       that address, and its `p_align` is at least one page.
 + *   A4  `brk(0)` reads the page-aligned break, an aligned growth maps whole
@@ -81,7 +81,7 @@ index 000000000..141688a00
 +#include <asm/time.h>
 +
 +/*
-+ * Guest FAIL segment (spec/Kaiwu §7.1, 0x01-0x7f).  kernel/process.c owns
++ * Guest FAIL segment (spec/Kaiwu, 0x01-0x7f).  kernel/process.c owns
 + * 0x30-0x32, the K4 probes 0x33-0x52, the K5 probes 0x60-0x7f; this probe
 + * takes 0x70-0x77.
 + */
@@ -102,7 +102,7 @@ index 000000000..141688a00
 +		      void *data_page);
 +
 +/*
-+ * The umon function number of the program's report trap (spec/DADAO-22 §2
++ * The umon function number of the program's report trap (spec/DADAO-22
 + * defines 0 and 1; a probe may claim its own, kernel/process.c).
 + */
 +#define K5P_TRAP_REPORT		0x2c01UL
@@ -307,18 +307,18 @@ index 000000000..141688a00
 + * register-only and position independent.  The boot task hands it, in the
 + * initial frame (all derived from `PAGE_SIZE` in C):
 + *
-+ *   rd11 = mapping A's length  (2 pages + half a page, released again)
-+ *   rd12 = mapping B's length  (3 pages + half a page, kept)
-+ *   rd13 = an unaligned break target   (the page-aligned break + 3.5 pages)
-+ *   rd14 = an aligned break target     (the page-aligned break + 5 pages)
++ *   rd11 = mapping A's length (2 pages + half a page, released again)
++ *   rd12 = mapping B's length (3 pages + half a page, kept)
++ *   rd13 = an unaligned break target (the page-aligned break + 3.5 pages)
++ *   rd14 = an aligned break target (the page-aligned break + 5 pages)
 + *   rd7  = page-aligned end of the heap after `rd13` (the faulting address)
 + *
 + * Every syscall result is copied into a callee-saved `rd` (`rd21`-`rd29`) so
 + * the trap hook reads back what user mode really saw.  The numbers are the
-+ * locked table's (contract-syscall §1.2): 222 `mmap`, 215 `munmap`, 226
++ * locked table's (contract-syscall): 222 `mmap`, 215 `munmap`, 226
 + * `mprotect`, 214 `brk`; `brk`'s address, and `mmap`/`munmap`/`mprotect`'s
 + * first argument, travel in the address bank `rb16` (mask 0x01), everything
-+ * else in the data bank from `rd16` on (contract-syscall §3).
++ * else in the data bank from `rd16` on (contract-syscall).
 + */
 +__asm__(
 +"	.section .rodata,\"a\"\n"

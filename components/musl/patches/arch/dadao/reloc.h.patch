@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/reloc.h b/arch/dadao/reloc.h
 new file mode 100644
-index 0000000..6c95f04
+index 0000000..9f723f5
 --- /dev/null
 +++ b/arch/dadao/reloc.h
 @@ -0,0 +1,129 @@
@@ -10,9 +10,9 @@ index 0000000..6c95f04
 + * musl enumerates relocation CLASSES in src/internal/dynlink.h with
 + * deliberately unmatchable default values, and each arch maps the classes it
 + * uses onto its own ELF relocation type numbers (musl's own mechanism; see
-+ * .tao/contracts/contract-dynlink.md §4.2).  The numbers below are the v5
++ * .tao/contracts/contract-dynlink.md「musl ldso 要求架构映射的类别集」).  The numbers below are the v5
 + * DADAO relocations as frozen by ADR-0019 D10 / ADR-0021 and tabulated in
-+ * .tao/contracts/contract-dynlink.md §4.3 ("最终编号，全密无空档", user
++ * .tao/contracts/contract-dynlink.md「DADAO 重定位类型总表」("最终编号，全密无空档", user
 + * confirmed 2026-10-14) -- they are NOT defined by the compiler's <elf.h>
 + * (there is no DADAO arch/reloc.h upstream), so they are spelled out here and
 + * must stay in step with that table.
@@ -23,7 +23,7 @@ index 0000000..6c95f04
 + * REL_OFFSET, REL_OFFSET32, REL_SYM_OR_REL, REL_TPOFF_NEG, REL_FUNCDESC and
 + * REL_FUNCDESC_VAL are not produced by the DADAO toolchain.  (R_DADAO_ABS48
 + * serves both the "symbol address" and the "GOT slot" roles; musl treats the
-+ * GOT-slot case through the same REL_SYMBOLIC class, see the §4.3 table's
++ * GOT-slot case through the same REL_SYMBOLIC class, see the 「DADAO 重定位类型总表」,
 + * 动态 column for type 6.)
 + */
 +
@@ -34,7 +34,7 @@ index 0000000..6c95f04
 + * in arch/dadao/pthread_arch.h. */
 +#define TPOFF_K 0
 +
-+/* v5 relocation type numbers: contract-dynlink.md §4.3 / contract-elf.md §2.2 */
++/* v5 relocation type numbers: contract-dynlink.md「DADAO 重定位类型总表」/ contract-elf.md「类型与编号」 */
 +#define R_DADAO_NONE         0
 +#define R_DADAO_ABS48        6
 +#define R_DADAO_JUMP_SLOT    7
@@ -97,7 +97,7 @@ index 0000000..6c95f04
 + * it in their reloc.h (see arch/loongarch64/reloc.h for the same
 + * "compute the address, hand it out through an output register" shape).
 + *
-+ * SHAPE (P2, contract-dynlink.md §3, ADR-0029 D4): the address must be
++ * SHAPE (P2, contract-dynlink.md「GOT/PLT 结构与访问约定」, ADR-0029 D4): the address must be
 + * BASE-RELATIVE, not the link-time absolute one.  `set.rd rd, sym` (3 wyde
 + * slices + R_DADAO_ABS48) was the P1 stopgap and is illegal in a PIC object:
 + * it leaves 3 ABS48 relocations in `.text` and lld refuses to make a shared

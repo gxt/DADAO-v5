@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOTargetMachine.cpp b/llvm/lib/Target/DADAO/DADAOTargetMachine.cpp
 new file mode 100644
-index 000000000..92122df26
+index 000000000..50b639e1b
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOTargetMachine.cpp
 @@ -0,0 +1,204 @@
@@ -55,14 +55,14 @@ index 000000000..92122df26
 +//   * `PIC_`   -- position-independent code: every global address is taken
 +//     from a GOT slot addressed PC-relatively through `rb0` + a link-time
 +//     constant displacement, with no global-pointer register reserved
-+//     (contract-dynlink.md §2-§3, ADR-0026 D5).  Both `-fPIC` and `-fPIE`
++// (contract-dynlink.md, ADR-0026 D5). Both `-fPIC` and `-fPIE`
 +//     select this model (clang carries PIE-ness as a PIELevel, not as a
 +//     relocation model), so there is no separate `PIE` model to accept.
 +// `ROPI`/`RWPI`/`ROPI_RWPI` would change the data addressing model (read-only /
 +// read-write segment split) which the v5 baseline does not define, and
 +// `DynamicNoPIC` is the Darwin "dynamic data, static code" model, which has no
 +// meaning for this ELF ABI.  Both are rejected loudly rather than silently
-+// lowered as static code (contract-dynlink.md §2).
++// lowered as static code (contract-dynlink.md).
 +Reloc::Model selectRelocModel(std::optional<Reloc::Model> RM) {
 +  const Reloc::Model M = RM.value_or(Reloc::Static);
 +  switch (M) {

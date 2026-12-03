@@ -2,9 +2,9 @@
 """INTEG-048t probe: `cfx_<name>_hypv_cg_reg_deleg` enforcement (supv only).
 
 Expectations are derived by hand from
-  - spec/DADAO-13 §1 (cg3 `rc12` = `cfx_<cfxname>_hypv_cg_reg_deleg`, reset
+  - spec/DADAO-13 (cg3 `rc12` = `cfx_<cfxname>_hypv_cg_reg_deleg`, reset
     all-ones, RW, bit3 hardware-fixed 1, bit=0 allows supv, bit=1 denies);
-  - spec/DADAO-12 §3/§4/§5 (per-cfx cg0-cg7 register rows, cause ids, the
+  - spec/DADAO-12 // (per-cfx cg0-cg7 register rows, cause ids, the
     exception-entry flow; the monitor of the current run mode receives
     `CFXPERM` = 1<<7, `CFXREG` = 1<<2);
   - .tao/tasks/integ/INTEG-048t-*.md §已裁定语义 R1-R6 (user rulings
@@ -83,14 +83,14 @@ SENTINEL = 0x1122_3344_5566_7788
 POWER_ADDR = _prelude.BOOTROM_BASE + SENTINEL_IMAGE_OFF
 SEMI_BLOCK = 0x0BFF_0000_0FF0          # cfx_smon SRAM (cfx2)
 
-# Run modes (DADAO-12 §1)
+# Run modes (DADAO-12)
 USER, JAIL, SUPV, HYPV = 0, 1, 2, 3
-# Cause ids (DADAO-12 §4 monitor exception table)
+# Cause ids (DADAO-12 monitor exception table)
 CFXREG = 1 << 2
 CFXPERM = 1 << 7
 ILLI = 1 << 8
 
-# `excp_cause_id` fields (contract-see §6.1/§6.1.1; ADR-0056 D3): [15:0]
+# `excp_cause_id` fields (contract-see; ADR-0056 D3): [15:0]
 # one-hot big class, [63:48] CFXMEM sub-cause, [47:32] CFXPERM sub-cause,
 # [31:16] reserved.  Every CFXPERM here is a cfx access refused by a source
 # mask => [39] NCFXPERM.
@@ -156,7 +156,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t §2)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t)."""
     return _prelude.exit_seq(code)
 
 def words_to_bytes(ws):
@@ -344,7 +344,7 @@ PTW_PTBR = 0x0000_1234_5678_0000
 def _open_ptw_cg9():
     body = load_rd(20, PTW_PTBR) + [cfx2rc(4, 9, 0, 20)]
     body += [cfx2rd(4, 9, 0, 10)]
-    # TESTCASES-093t §3 category C: hand the address space back to the shared
+    # TESTCASES-093t category C: hand the address space back to the shared
     # prelude's identity table before SYS_EXIT (PTBR writes do not flush the TLB).
     body += load_rd(20, _prelude.PT_PA) + [cfx2rc(4, 9, 0, 20)]
     body += load_rd(20, 0x12) + [cfx2rc(4, 12, 0, 20)]
@@ -393,7 +393,7 @@ def _open_smon_cg5_self():
 
 @case("open_cg7", "deleg=0x8: supv cfx_ptw cg7 rc0 (space desc) read => 0, no CFXPERM")
 def _open_cg7():
-    # cg7 is a read-only space description (DADAO-12 §3.8): a write would be
+    # cg7 is a read-only space description (DADAO-12): a write would be
     # CFXREG regardless of delegation, so the gate is proved by a read of
     # cfx_ptw space[0]; cfx_ptw has no internal space => 0.
     body = [cfx2rd(4, 7, 0, 10)] + exit_seq(0x00)
@@ -466,7 +466,7 @@ def _open_power_bootrom():
 @case("closed_power_bootrom", "power cfxmem bit2=1: same ld => CFXPERM")
 def _closed_power_bootrom():
     body = load_rb(4, POWER_ADDR) + [ld_o(20, 4, 0)] + exit_seq(0x00)
-    # TESTCASES-093t §3 category C: QEMU's fast TLB may still hold the ROM page
+    # TESTCASES-093t category C: QEMU's fast TLB may still hold the ROM page
     # from the supv fetch, so the ld would be served without a permission check.
     # Invalidate (hmon, cfx_ptw self) right before entering supv.
     prog = probe_base() + set_power_cfxmem(MASK_DEFAULT)
@@ -488,9 +488,9 @@ def _power_bootrom_store():
     rom = build_rom(prog, {SUPV_OFF: body, HAND_OFF: handler()})
     # ADR-0004 D5.6: the ROM is read-only, so a store is ILLI.  It is an
     # execution-time synchronous exception, so it enters the supv monitor
-    # (DADAO-12 §5.2 steps 1-7) and the cfx_smon frame carries cause id ILLI,
+    # (DADAO-12 steps 1-7) and the cfx_smon frame carries cause id ILLI,
     # cause_ip = the faulting instruction address, cause_info = that
-    # instruction's encoding (DADAO-12 §4.1 / Kaiwu §4.4).  The expected
+    # instruction's encoding (DADAO-12 / Kaiwu). The expected
     # encoding is derived from `contracts/opcodes.yaml` (`st.o_rrii_rd`:
     # opc 0x21, rdha[23:18] = rd20, rbhb[17:12] = rb4, imms12 = 0) via the
     # probe's own encoder -- never from the model's output.

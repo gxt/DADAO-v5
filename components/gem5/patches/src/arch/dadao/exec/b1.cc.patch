@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b1.cc b/src/arch/dadao/exec/b1.cc
 new file mode 100644
-index 0000000..95524ce
+index 0000000..1681705
 --- /dev/null
 +++ b/src/arch/dadao/exec/b1.cc
 @@ -0,0 +1,341 @@
@@ -22,13 +22,13 @@ index 0000000..95524ce
 +namespace
 +{
 +
-+// Valid virtual addresses are 48-bit (contract-isa §1.5).
++// Valid virtual addresses are 48-bit (contract-isa).
 +constexpr uint64_t kVaMask = (uint64_t(1) << 48) - 1;
 +
 +// Format of the fields (decode/decode.hh): rrii = dst, rbhb, imms12;
 +// rrri = dst, rbhb, rdhc, immu6.
 +const B1Spec kSpecs[] = {
-+    // ---- single RD loads (contract-isa §3.1.1) -------------------------
++    // ---- single RD loads (contract-isa) ------------------------
 +    {"ld.ub_rrii_rd", Access::Load, Target::Rd, Shape::Single, 1, false,
 +        "rdha", "rbhb", nullptr, nullptr},
 +    {"ld.uw_rrii_rd", Access::Load, Target::Rd, Shape::Single, 2, false,
@@ -41,7 +41,7 @@ index 0000000..95524ce
 +        "rdha", "rbhb", nullptr, nullptr},
 +    {"ld.st_rrii_rd", Access::Load, Target::Rd, Shape::Single, 4, true,
 +        "rdha", "rbhb", nullptr, nullptr},
-+    // ---- single RD stores (contract-isa §3.1.1) ------------------------
++    // ---- single RD stores (contract-isa) -----------------------
 +    {"st.b_rrii_rd", Access::Store, Target::Rd, Shape::Single, 1, false,
 +        "rdha", "rbhb", nullptr, nullptr},
 +    {"st.w_rrii_rd", Access::Store, Target::Rd, Shape::Single, 2, false,
@@ -52,7 +52,7 @@ index 0000000..95524ce
 +        "rdha", "rbhb", nullptr, nullptr},
 +    {"st.o_rrii_rd", Access::Store, Target::Rd, Shape::Single, 8, false,
 +        "rdha", "rbhb", nullptr, nullptr},
-+    // ---- single RB / RA (contract-isa §3.2 / §3.3.1) -------------------
++    // ---- single RB / RA (contract-isa) ------------------
 +    {"ld.o_rrii_rb", Access::Load, Target::Rb, Shape::Single, 8, false,
 +        "rbha", "rbhb", nullptr, nullptr},
 +    {"st.o_rrii_rb", Access::Store, Target::Rb, Shape::Single, 8, false,
@@ -61,7 +61,7 @@ index 0000000..95524ce
 +        "raha", "rbhb", nullptr, nullptr},
 +    {"st.o_rrii_ra", Access::Store, Target::Ra, Shape::Single, 8, false,
 +        "raha", "rbhb", nullptr, nullptr},
-+    // ---- single RF (contract-fp §11) -----------------------------------
++    // ---- single RF (contract-fp) ----------------------------------
 +    {"ld.t_rrii_rf", Access::Load, Target::Rf, Shape::Single, 4, false,
 +        "rfha", "rbhb", nullptr, nullptr},
 +    {"st.t_rrii_rf", Access::Store, Target::Rf, Shape::Single, 4, false,
@@ -70,7 +70,7 @@ index 0000000..95524ce
 +        "rfha", "rbhb", nullptr, nullptr},
 +    {"st.o_rrii_rf", Access::Store, Target::Rf, Shape::Single, 8, false,
 +        "rfha", "rbhb", nullptr, nullptr},
-+    // ---- multi RD loads (contract-isa §3.1.2) --------------------------
++    // ---- multi RD loads (contract-isa) -------------------------
 +    {"ldm.ub_rrri_rd", Access::Load, Target::Rd, Shape::Multi, 1, false,
 +        "rdha", "rbhb", "rdhc", "immu6"},
 +    {"ldm.uw_rrri_rd", Access::Load, Target::Rd, Shape::Multi, 2, false,
@@ -83,7 +83,7 @@ index 0000000..95524ce
 +        "rdha", "rbhb", "rdhc", "immu6"},
 +    {"ldm.st_rrri_rd", Access::Load, Target::Rd, Shape::Multi, 4, true,
 +        "rdha", "rbhb", "rdhc", "immu6"},
-+    // ---- multi RD stores (contract-isa §3.1.2) -------------------------
++    // ---- multi RD stores (contract-isa) ------------------------
 +    {"stm.b_rrri_rd", Access::Store, Target::Rd, Shape::Multi, 1, false,
 +        "rdha", "rbhb", "rdhc", "immu6"},
 +    {"stm.w_rrri_rd", Access::Store, Target::Rd, Shape::Multi, 2, false,
@@ -94,7 +94,7 @@ index 0000000..95524ce
 +        "rdha", "rbhb", "rdhc", "immu6"},
 +    {"stm.o_rrri_rd", Access::Store, Target::Rd, Shape::Multi, 8, false,
 +        "rdha", "rbhb", "rdhc", "immu6"},
-+    // ---- multi RB / RA (contract-isa §3.2 / §3.3.2) --------------------
++    // ---- multi RB / RA (contract-isa) -------------------
 +    {"ldm.o_rrri_rb", Access::Load, Target::Rb, Shape::Multi, 8, false,
 +        "rbha", "rbhb", "rdhc", "immu6"},
 +    {"stm.o_rrri_rb", Access::Store, Target::Rb, Shape::Multi, 8, false,
@@ -103,7 +103,7 @@ index 0000000..95524ce
 +        "raha", "rbhb", "rdhc", "immu6"},
 +    {"stm.o_rrri_ra", Access::Store, Target::Ra, Shape::Multi, 8, false,
 +        "raha", "rbhb", "rdhc", "immu6"},
-+    // ---- multi RF (contract-fp §11) ------------------------------------
++    // ---- multi RF (contract-fp) -----------------------------------
 +    {"ldm.t_rrri_rf", Access::Load, Target::Rf, Shape::Multi, 4, false,
 +        "rfha", "rbhb", "rdhc", "immu6"},
 +    {"stm.t_rrri_rf", Access::Store, Target::Rf, Shape::Multi, 4, false,
@@ -126,7 +126,7 @@ index 0000000..95524ce
 +    return fieldValue(inst, std::string_view(name), out);
 +}
 +
-+/** Big-endian bytes -> value (DADAO is big-endian, contract-isa §1.6). */
++/** Big-endian bytes -> value (DADAO is big-endian, contract-isa). */
 +uint64_t
 +beToHost(const uint8_t *buf, unsigned width)
 +{
@@ -173,7 +173,7 @@ index 0000000..95524ce
 +      case Target::Rf:
 +        if (width == 4) {
 +            // ld.t / ldm.t: [31:0] replaced, [63:32] preserved (contract-fp
-+            // §11), which also covers rf0 (FCSR high half untouched).
++            // ), which also covers rf0 (FCSR high half untouched).
 +            ctx.writeFloatLow32(idx, static_cast<uint32_t>(raw));
 +        } else if (idx == 0) {
 +            ctx.writeFcsr(raw);
@@ -256,7 +256,7 @@ index 0000000..95524ce
 +    // ---- static legality (ILLI): before any register or memory access ----
 +    if (spec->access == Access::Load) {
 +        // rd0 / rb0 are read-only: loading into them is illegal.  ra0 and rf0
-+        // are legal destinations (contract-isa §3.3, contract-fp §11).
++        // are legal destinations (contract-isa, contract-fp).
 +        if (spec->target == Target::Rd && dst == 0)
 +            return Fault::Illegal;
 +        if (spec->target == Target::Rb && dst == 0)
@@ -268,7 +268,7 @@ index 0000000..95524ce
 +        // No wrap and no truncation: the destination block must fit.
 +        if (dst + count > 64)
 +            return Fault::Illegal;
-+        // SimRISC-01 §1/§2: a multi-register *load* must not have its address
++        // SimRISC-01: a multi-register *load* must not have its address
 +        // register inside the destination block.  Elements are written in
 +        // increasing order, so an earlier element could change the address of
 +        // later ones and an interrupt in between would make the result depend
@@ -293,7 +293,7 @@ index 0000000..95524ce
 +    if (multi) {
 +        // The address offset register is read once, *before* the block write.
 +        // An `stm` whose offset register lies inside the block therefore still
-+        // uses the original value (SimRISC-01 §1/§2); the overlapping `ldm`
++        // uses the original value (SimRISC-01); the overlapping `ldm`
 +        // forms were rejected above, before any element was processed.
 +        const uint64_t offset =
 +            ctx.readInt(Bank::Rd, static_cast<unsigned>(offValue));

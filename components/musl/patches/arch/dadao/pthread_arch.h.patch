@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/pthread_arch.h b/arch/dadao/pthread_arch.h
 new file mode 100644
-index 0000000..605ba47
+index 0000000..ea4a461
 --- /dev/null
 +++ b/arch/dadao/pthread_arch.h
 @@ -0,0 +1,63 @@
@@ -8,14 +8,14 @@ index 0000000..605ba47
 + * DADAO thread pointer.
 + *
 + * TP = rb3 (rbtp).  Source of truth: spec/DADAO-21-ABI §寄存器规范 §RB寄存器
-+ * and .tao/contracts/contract-abi.md §1.2 ("rb3 | rbtp | thread pointer") /
-+ * §1.5 (rb3 is reserved, never allocated by the compiler).  SPEC-140t proved
++ * and .tao/contracts/contract-abi.md「RB 寄存器角色」("rb3 | rbtp | thread pointer") /
++ * 「M1 可分配 / 不可分配集合」 (rb3 is reserved, never allocated by the compiler).  SPEC-140t proved
 + * musl depends on TP unconditionally (errno, exit, stdio locks and
 + * cancellation all reach it through __pthread_self()), so this file is a
 + * P1 blocker, not an option.
 + *
 + * __get_tp() reads rb3 with `rb2rd` (RB -> RD block assignment, one register,
-+ * contract-isa.md §4.2).
++ * contract-isa.md「RB/RD 间块赋值」).
 + *
 + * Inline-asm style note (this applies to every inline asm in the port):
 + * clang's DADAO target cannot substitute an operand reference into an
@@ -29,7 +29,7 @@ index 0000000..605ba47
 + * arch/dadao/reloc.h are written the same way for the same reason.
 + *
 + * TP_OFFSET / GAP_ABOVE_TP / DTP_OFFSET / TLS_ABOVE_TP are the musl arch knobs
-+ * that .tao/contracts/contract-dynlink.md §7 explicitly leaves to the arch port
++ * that .tao/contracts/contract-dynlink.md「TLS」explicitly leaves to the arch port
 + * ("TP 的方向与偏置 ... 归 musl arch 宏，逐 arch 定值在 musl 移植任务").
 + * The chosen model is the simple one used by riscv64 and every other mainstream
 + * port: TLS lives ABOVE the TP (TLS_ABOVE_TP), TP points just past the TCB with
@@ -39,7 +39,7 @@ index 0000000..605ba47
 + *   * TP_OFFSET 0     -- TP = (char *)&tcb + sizeof(struct pthread);
 + *   * DTP_OFFSET 0    -- so TPOFF(sym) == DTPOFF(sym), matching the frozen v5
 + *     formulas `R_DADAO_TLS_DTPREL = DTPOFF(sym) + A` and
-+ *     `R_DADAO_TLS_TPREL = TPOFF(sym) + A` (contract-dynlink.md §4.3) with no
++ *     `R_DADAO_TLS_TPREL = TPOFF(sym) + A` (contract-dynlink.md「DADAO 重定位类型总表」) with no
 + *     extra constant.  (riscv64 carries DTP_OFFSET 0x800 because the RISC-V
 + *     psABI bakes that bias into its TLS relocations; v5 has no such legacy,
 + *     so importing the constant would be wrong.)

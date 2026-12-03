@@ -5,8 +5,8 @@
 调用任何子进程模块（仅用标准库 ``os.path``/``glob``/``re``/``sys`` + PyYAML）。
 它从 ``contracts/opcodes.yaml``
 （编码表：``op``/``ha``/``value``/``mask``/``fields``）与 ``spec/``
-（``Toolchain-01 §6`` 伪指令展开规则、``§7`` 指导符宽度/大端、``§8``
-``-multiple-to-single``、``§9`` 诊断、``§2.2`` ``#`` 非法）**独立派生**
+（Toolchain-01 伪指令展开规则、 指导符宽度/大端、
+-multiple-to-single、 诊断、 # 非法）**独立派生**
 每条向量的期望编码/字段/展开形态，再与向量文件内联期望比对。
 
 向量文件 = ``tests/unit/llvm/lit/MC/DADAO/m4-*.s``（`INTEG-016t` 起已接入门控，
@@ -57,15 +57,15 @@ VEC_DIR = os.environ.get("MC_VEC_DIR") or os.path.join(
     REPO, "tests", "unit", "llvm", "lit", "MC", "DADAO")
 VEC_GLOB = os.path.join(VEC_DIR, "m4-*.s")
 
-# spec/Toolchain-01 §7：4 条数据指导符（Knuth/MMIX 数据长度）
+# spec/Toolchain-01：4 条数据指导符（Knuth/MMIX 数据长度）
 DIRECTIVE_WIDTH = {".dd.b08": 1, ".dd.w16": 2, ".dd.t32": 4, ".dd.o64": 8}
-# §7.1/§7.2：被显式拒绝的 GAS 指导符（`.octa` 语义不同；`.byte/.short/.long/
+# /：被显式拒绝的 GAS 指导符（`.octa` 语义不同；`.byte/.short/.long/
 # `.quad` 为 GAS 数据指示符；`.align` 为字节数语义）——分类为 "unsupported"。
 GAS_DIRECTIVES = (".octa", ".byte", ".short", ".long", ".quad", ".align")
-# spec/Toolchain-01 §6.2：被删的 10 条伪指令（不再实现）
+# spec/Toolchain-01：被删的 10 条伪指令（不再实现）
 DELETED_PSEUDO = ("nop", "return", "not.b", "not.w", "not.t", "not.o",
                   "neg.b", "neg.w", "neg.t", "neg.o")
-# 依 spec §6.1 保留的合成型伪指令（不是 opcodes.yaml 中的真实助记符）
+# 依 spec 保留的合成型伪指令（不是 opcodes.yaml 中的真实助记符）
 PSEUDO_MNEMONICS = ("set.rd", "set.rb", "set.rf", "set.ft", "set.fo")
 CATEGORIES = ("pseudo", "directive", "option", "diagnostic", "roundtrip")
 
@@ -418,7 +418,7 @@ def pick_and_encode(by_mnemonic, insn_text):
 
 
 # --------------------------------------------------------------------------
-# 伪指令展开（spec/Toolchain-01 §6.1）
+# 伪指令展开（spec/Toolchain-01）
 # --------------------------------------------------------------------------
 
 def _min_rd_imm_expansion(val):
@@ -491,7 +491,7 @@ def expand_pseudo(insn_text):
         return seq
 
     if mnemonic == "set.rf":
-        # 寄存器源**只**由 set.rf 承担（Toolchain-01 §6.1）：rd 源 ⇒ rd2rf、
+        # 寄存器源**只**由 set.rf 承担（Toolchain-01）：rd 源 ⇒ rd2rf、
         # rf 源 ⇒ rf2rf（整 64 位逐位复制）；无立即数形。
         if len(ops) != 2:
             raise AssignError("set.rf arity")
@@ -523,7 +523,7 @@ def expand_pseudo(insn_text):
         if parse_reg(src):
             # 寄存器源已并入 set.rf，set.fo 只接受立即数（无旧名别名）。
             raise AssignError("set.fo takes an immediate only")
-        # Toolchain-01 §6.1（`rd2rf` 清零 + 只改非零 wyde，取最小指令数）：
+        # Toolchain-01 （`rd2rf` 清零 + 只改非零 wyde，取最小指令数）：
         # (a) `rd2rf rf, rd0` 清零整 octa + 每个**非零** wyde 一条 `set.w`
         #     ⇒ 1 + k 条（k = 非零 wyde 数，k == 0 只剩 rd2rf）；
         # (b) 四个 wyde 各一条 `set.w` ⇒ 4 条。
@@ -595,7 +595,7 @@ def check_dirrej(code, expect):
 
 
 def derive_multi_to_single(insn_text):
-    """``-multiple-to-single`` 展开（spec §8 + §4.2）。"""
+    """-multiple-to-single 展开（spec +）。"""
     raw_mn = insn_text.split(None, 1)[0]
     mnemonic = raw_mn.lower()
     rest = insn_text[len(raw_mn):].strip()

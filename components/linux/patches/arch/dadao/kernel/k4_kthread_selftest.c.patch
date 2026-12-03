@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k4_kthread_selftest.c b/arch/dadao/kernel/k4_kthread_selftest.c
 new file mode 100644
-index 000000000..318341af1
+index 000000000..e9d8039e4
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_kthread_selftest.c
 @@ -0,0 +1,502 @@
@@ -15,7 +15,7 @@ index 000000000..318341af1
 + * run.  It cannot run earlier than the initcalls: `kernel_thread()` forces
 + * CLONE_VM, so a clone from a task that has an mm sizes the futex hash through
 + * `futex_hash_allocate_default()`, whose `futex_hashmask` is only set by
-+ * `futex_init()` (a core_initcall, i.e. inside `kernel_init_freeable()`);
++ * `futex_init()` (a core_initcall, i.e. inside `kernel_init_freeable()`)
 + * before that the bucket count clamps to 1 and the allocation answers -EINVAL,
 + * failing the whole clone.  Unlike the process-model probe of m14-linux-016
 + * this one therefore *does* run other tasks, and unlike the context-switch
@@ -35,7 +35,7 @@ index 000000000..318341af1
 + *       thread), `kthread_stop()` makes `kthread_should_stop()` true in the
 + *       body (the body returns the "stopped" code, which is what
 + *       `kthread_stop()` hands back), and the task then leaves the run queue
-+ *       (`TASK_DEAD`, `on_rq == 0`) and its counter stops advancing.
++ * (`TASK_DEAD`, `on_rq == 0`) and its counter stops advancing.
 + *
 + *   K3  `kernel_thread(fn, arg, CLONE_FS | CLONE_FILES)` — the flags both
 + *       in-kernel callers use (init/main.c's `kthreadd`, kernel/kthread.c's
@@ -58,7 +58,7 @@ index 000000000..318341af1
 + *
 + * One image, one verdict: every case prints its values and the boot ends with
 + * SYS_EXIT(0); a violated expectation ends with the guest FAIL segment
-+ * (spec/Kaiwu §7.1) naming the case.  Nothing here allocates a VMA, maps a
++ * (spec/Kaiwu) naming the case.  Nothing here allocates a VMA, maps a
 + * page or enters user mode.
 + */
 +#include <linux/completion.h>
@@ -81,7 +81,7 @@ index 000000000..318341af1
 +#include <asm/setup.h>
 +
 +/*
-+ * Guest FAIL segment (spec/Kaiwu §7.1, 0x01-0x7f).  kernel/process.c owns
++ * Guest FAIL segment (spec/Kaiwu, 0x01-0x7f).  kernel/process.c owns
 + * 0x30-0x32, kernel/k4_selftest.c 0x33-0x3a, kernel/k4_switch_selftest.c
 + * 0x40-0x45; this probe takes 0x50-0x52.
 + */

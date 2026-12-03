@@ -2,7 +2,7 @@
 """Min ROM probe for QEMU-046t: semihosting (decode-layer short-circuit +
 shared-layer reuse + full 25-service set + SYS_EXIT).
 
-TESTCASES-094t §5 (G class): the probe now runs on the shared Vast L3 prelude
+TESTCASES-094t (G class): the probe now runs on the shared Vast L3 prelude
 (`node_probe_prelude.py`): one 4 MiB `bootrom-image`, **no `-bios`/`-kernel`**,
 body in hmon/cfx3 with the identity PTW map enabled.  The argument blocks,
 path strings and misc buffers used to be preloaded through `-kernel`; they are
@@ -15,12 +15,12 @@ value.
 
 Spec sources (expectations derived by hand from spec/ + contracts/, never from
 the QEMU implementation):
-  - spec/Kaiwu §5 (semihosting: entry tag immu18[17:8]==0x3FF
+  - spec/Kaiwu (semihosting: entry tag immu18[17:8]==0x3FF
     (0x3FF00-0x3FFFF), calling convention rd16/rb16/rd8, the authoritative
     25-service table, pc+=4 return, SYS_EXIT replaces the legacy MMIO halt).
   - .tao/adr/adr-0020-see-semihosting.md D1/D2/D3/D4/D5/D6/D8/D10/D14.
-  - .tao/contracts/contract-semihosting.md §1-§6.
-  - .tao/contracts/contract-abi.md §2.1 (SP = rb1 / rbsp), §4.1/§4.4.
+  - .tao/contracts/contract-semihosting.md -.
+  - .tao/contracts/contract-abi.md (SP = rb1 / rbsp), /.
   - Arm Semihosting (AArch32/AArch64, Release 2.0): service numbers and
     argument-block field layouts.
 
@@ -67,7 +67,7 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_046t")
 TIMEOUT = 20
 
-# TESTCASES-094t §5: body at RESET_PC + 0x1000 inside the 4 MiB bootrom image,
+# TESTCASES-094t : body at RESET_PC + 0x1000 inside the 4 MiB bootrom image,
 # after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 H = ROM_BASE + 0x2000          # vector handler slot (body-relative, past the body)
@@ -82,7 +82,7 @@ K_BUF = 0x300                  # read/write buffer
 K_PATH = 0x400                 # host path strings
 K_STR = 0x500                  # misc strings (WRITEC/WRITE0/SYSTEM)
 
-# Service numbers (Arm Semihosting values; Machine-01 §5.3).
+# Service numbers (Arm Semihosting values; Machine-01).
 SVC_TABLE = [
     ("OPEN", 0x01), ("CLOSE", 0x02), ("WRITEC", 0x03), ("WRITE0", 0x04),
     ("WRITE", 0x05), ("READ", 0x06), ("READC", 0x07), ("ISERROR", 0x08),
@@ -96,7 +96,7 @@ SERVICE_IDS = set(v for _, v in SVC_TABLE)
 
 ADP_STOPPED_APPLICATION_EXIT = 0x20026
 
-# Cause ids (DADAO-12 §4 monitor exception table; one-hot).
+# Cause ids (DADAO-12 monitor exception table; one-hot).
 CFXTRAP = 1
 
 
@@ -141,7 +141,7 @@ def set_addr(rb, addr):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t §0)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t)."""
     return _prelude.exit_seq(code)
 
 
@@ -155,7 +155,7 @@ def materialize(data):
 
     Each 8-byte store carries one big-endian argument-block field (`>Q`
     packing); the service cases assert the exact bytes back, so a wrong width
-    or byte order fails them (G class, TESTCASES-094t §5).
+    or byte order fails them (G class, TESTCASES-094t).
     """
     out = []
     for off in sorted(data):
@@ -275,7 +275,7 @@ def _semihost_tag_path():
 def _semihost_cfxha_agnostic():
     # cfxha 7 is reserved (SimRISC-11: reserved => ILLI) for a general trap.
     # With the semihosting tag it must still be served, proving the tag decides
-    # and cfxha is irrelevant (Machine-01 §5.1 / ADR-0020 D1).
+    # and cfxha is irrelevant (Machine-01 / ADR-0020 D1).
     prog = sh_call(0x31, 0, cfxha=7)
     prog += exit_seq(0x1E)
     exp = {"exit": 0x1E, "rd8": 1000000000}

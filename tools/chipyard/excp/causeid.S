@@ -2,7 +2,7 @@
 @@
 @@ 目的（`m16-chipyard-003`）：把 **整 64 位** `cfx_<monitor>_excp_cause_id` 与
 @@ `excp_cause_info` 从**异常帧**里读出来逐字节打印，供宿主逐条与
-@@ `contract-see §6.1/§6.1.1`（逐位等价于 `spec/DADAO-12 §3.6`）对齐，
+@@ `contract-see /`（逐位等价于 `spec/DADAO-12 `）对齐，
 @@ 并作三方（chipyard / QEMU / gem5）**字节流全宽**比较（不再掩码低 16 位）。
 @@
 @@ 载体约定（与 `tests/inst/**` 同源）：一个 ELF 在三个平台上跑同一条硬件路径 ——
@@ -12,7 +12,7 @@
 @@ `+0x10`（cause_info）各记 8 字节 ⇒ 每个用例 16 字节，按 `__PRINT` 逐字节打印。
 @@
 @@ 回落点地址用 `aip.si rb21, 0` + `add.si` 现场取（`rb0` 口径；标签差进不了立即数，
-@@ 见 `tests/inst/MIGRATION.md §6`）：`aip → add.si(+16) → st.o(返回槽) → 故障指令 → 回落点`
+@@ 见 `tests/inst/MIGRATION.md `）：`aip → add.si(+16) → st.o(返回槽) → 故障指令 → 回落点`
 @@ 恒为 16 B ⇒ 每个用例同一个常量；`causeid.lds` 对每个用例的
 @@ `resume == aip + 16` 下 ASSERT（手写常量由链接器回读校验）。
 @@
@@ -24,7 +24,7 @@
 @@ **子原因期望值不写在本文件里**：宿主 `check_causeid.py` 现场从合约解析位号
 @@ （`AGENTS.md`「Independent oracle」），本载体只负责把实测值原样搬出来。
 @@ 本 profile（`WumingTinyConfig`）无页表走查，`CFXMEM` 一律是
-@@ `[57] NONPTW`（`DADAO-12 §3.6 (四)`）；页表缺失类与 `ADWBFAIL` 在本 profile
+@@ `[57] NONPTW`（`DADAO-12 (四)`）；页表缺失类与 `ADWBFAIL` 在本 profile
 @@ 不可构造（无 TLB/PTW），非 `CFXMEM`/`CFXPERM` 的 cause 两个 wyde 必须全 0。
 
 	.include "tests/inst/macros/inst_test.inc"
@@ -119,7 +119,7 @@ c5_resume:
 	ld.o	rd5, [rb20, HMON_FRAME_CAUSE_INFO]
 	__REC	rd5
 
-	@@ ⑥ CFXREG：保留寄存器 `cg5 rc63`（`spec/DADAO-12 §3.6`：保留 ⇒ CFXREG，
+	@@ ⑥ CFXREG：保留寄存器 `cg5 rc63`（`spec/DADAO-12 `：保留 ⇒ CFXREG，
 	@@ 三个实现一致；`cause_info` = 触发指令编码）。`cg5 rc1` 自 m14-spec-009 起是
 	@@ `excp_prev_cfx_code`（RW），不再是保留寄存器，故换用表内明写 reserved 的 rc63。
 	.globl	c6_aip

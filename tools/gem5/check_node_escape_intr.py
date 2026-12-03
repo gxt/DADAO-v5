@@ -2,11 +2,11 @@
 """`tools/gem5/check_node_escape_intr.py` — `nodeEscape` 不得改写异步来源掩码
 （ISS-472 / m20-gem5-001）。
 
-判据（Independent oracle，来自 `spec/DADAO-12 §5.2(三)/§5.3` 的 0.8.0-rc
-口径与 `contract-see §3`）：
+判据（Independent oracle，来自 `spec/DADAO-12 (三)/` 的 0.8.0-rc
+口径与 `contract-see `）：
 
-  * 同步异常的进入**不保存任何来源掩码**（`§5.2` 第 4 步）；
-  * 同步帧的 `escape` **不恢复任何来源掩码**（`§5.3` 第 3 步）——来源掩码是
+  * 同步异常的进入**不保存任何来源掩码**（第 4 步）；
+  * 同步帧的 `escape` **不恢复任何来源掩码**（第 3 步）——来源掩码是
     当前运行模式 monitor 的 `cg8 rc1`（策略，不是异常现场）；
   * 因此"同步异常 → `escape`"前后，monitor 的 `global_cfx_intr_mask`
     （`cfx0`–`cfx3 cg8 rc1`）必须逐位不变。

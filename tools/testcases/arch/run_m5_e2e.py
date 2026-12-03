@@ -76,7 +76,7 @@ from common import runlimit  # noqa: E402
 _TOOLCHAIN_BIN = str(_dadao_paths.host_toolchain_bin())
 _TEST_ARTIFACTS = _dadao_paths.test_artifacts_dir()
 
-# Machine fault exit codes (spec/Kaiwu §7.1): monitor 0xC0-0xFF
+# Machine fault exit codes (spec/Kaiwu): monitor 0xC0-0xFF
 # (bit5:4 = run mode, bit3:0 = cause index) and other cfx 0x80-0xBF (cfxHA).
 # Used only to *explain* a mismatch; the primary comparison is exact.
 _MONITOR_FAULT_NAMES = {
@@ -132,7 +132,7 @@ def _defsym_args(prof):
         "--defsym", "BOOTROM_BASE=" + h(prof.bootrom_base),
         "--defsym", "RESET_PC=" + h(prof.reset_pc),
     ]
-    # TESTCASES-092t §3/§4: the hmon fault-record slot is profile data, so the
+    # TESTCASES-092t /: the hmon fault-record slot is profile data, so the
     # arch vectors read the cause from it (VA=PA identity) instead of relying on
     # cross-cfx register reads.  Profiles without a monitor define no slot.
     if prof.fault_record is not None:

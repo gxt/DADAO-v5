@@ -122,7 +122,7 @@ def qmp_session(sock_path, timeout=10):
 def generate_pattern():
     """Generate a DUMP_SIZE-byte pattern with identifiable big-endian markers.
 
-    Layout (must match build_test_binary.py dumper section; `spec/Kaiwu §6.2.1`):
+    Layout (must match build_test_binary.py dumper section; `spec/Kaiwu`):
       +0x000..+0x1F8 (rd[0..63]): 0xDDCCBBAA00000000 | i  (rd0 = status slot)
       +0x200..+0x3F8 (rb[0..63]): 0xBBAA998800000000 | i  (rb0 = ip slot)
       +0x400..+0x5F8 (ra[0..63]): 0xAABBCCDD00000000 | i
@@ -287,7 +287,7 @@ def main():
         check("Dump file size = DUMP_SIZE", len(data) == DUMP_SIZE,
               f"{len(data)} bytes (expected {DUMP_SIZE})")
 
-        # Layout (from build_test_binary.py dumper section, spec/Kaiwu §6.2.1):
+        # Layout (from build_test_binary.py dumper section, spec/Kaiwu):
         #   +0x000..+0x1F8: rd[0..63] (64 * 8 = 512 bytes, rd0 = status)
         #   +0x200..+0x3F8: rb[0..63] (64 * 8 = 512 bytes, rb0 = ip)
         #   +0x400..+0x5F8: ra[0..63] (64 * 8 = 512 bytes)

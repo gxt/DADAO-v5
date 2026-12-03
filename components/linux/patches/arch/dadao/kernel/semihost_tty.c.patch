@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/semihost_tty.c b/arch/dadao/kernel/semihost_tty.c
 new file mode 100644
-index 000000000..04b760d71
+index 000000000..7284d7f64
 --- /dev/null
 +++ b/arch/dadao/kernel/semihost_tty.c
 @@ -0,0 +1,272 @@
@@ -11,7 +11,7 @@ index 000000000..04b760d71
 + * The K6 boot path hands PID 1 to busybox `sh`, which needs a character
 + * device for stdin/stdout/stderr.  There is no UART and no VT on this
 + * machine: the console *is* the semihosting channel (contract-semihosting
-+ * §2/§4), so `/dev/console` is a plain char device whose read/write are the
++ *, so `/dev/console` is a plain char device whose read/write are the
 + * SYS_READC / SYS_WRITEC traps.
 + *
 + * Why not a `struct tty_driver`?  TTY input is push-based: a driver feeds

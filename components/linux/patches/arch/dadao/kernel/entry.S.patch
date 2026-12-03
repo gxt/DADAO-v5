@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/entry.S b/arch/dadao/kernel/entry.S
 new file mode 100644
-index 000000000..80e03c85b
+index 000000000..c712c860e
 --- /dev/null
 +++ b/arch/dadao/kernel/entry.S
 @@ -0,0 +1,134 @@
@@ -16,18 +16,18 @@ index 000000000..80e03c85b
 + *
 + *   sp        — `rb1`.  The scheduler decides which kernel stack runs.
 + *   fp        — `rb2`.  The frame pointer of the suspended C frame: that
-+ *               frame's epilogue restores `SP` from it (contract-abi §4.7), so
++ *               frame's epilogue restores `SP` from it (contract-abi), so
 + *               a task resumed with another task's `rb2` continues on the other
-+ *               task's stack.  It is not in the CSR block (§4.5) but it *is*
++ *               task's stack.  It is not in the CSR block but it *is*
 + *               part of a task's context.
-+ *   rd32-rd63 — the callee-saved data half (contract-abi §4.5).  One block
-+ *   rb32-rb63   transfer per bank (`stm.o`/`ldm.o`, spec/SimRISC-01 §1/§2);
++ *   rd32-rd63 — the callee-saved data half (contract-abi).  One block
++ *   rb32-rb63 transfer per bank (`stm.o`/`ldm.o`, spec/SimRISC-01)
 + *               `rb32-rb63` is exactly the "address-class callee-saved" set
-+ *               ADR-0018 C16 says must not be clobbered (contract-abi §4.6).
++ *               ADR-0018 C16 says must not be clobbered (contract-abi).
 + *   ra0-ra63  — the return-address stack.  A switch suspends a live `call`
 + *               chain: `ret` on resume has to pop the address *this* task's
 + *               `schedule()` pushed, so the RAS (`ra0` = {RACNT, MRPTR}, then
-+ *               the 63 entries, spec/SimRISC-00 §2.4) travels with the task.
++ *               the 63 entries, spec/SimRISC-00) travels with the task.
 + *               ra0 alone + {ra1:ra63} (63 entries: one block move)
 + *               takes at most 63 registers.
 + *
@@ -41,14 +41,14 @@ index 000000000..80e03c85b
 + *                  exception frame (m14-linux-022, asm/entry.h), so a suspended
 + *                  task already has it saved and a switch must not touch it.
 + *   caller-saved — `rd4-rd31`/`rb4-rb31` are the caller's to lose; the switch
-+ *                  is called from C and may clobber them (contract-abi §4.6).
++ *                  is called from C and may clobber them (contract-abi).
 + *                  The staging registers used below are `rd19` (reserved for
 + *                  exactly this kind of use, ADR-0018 C6) and `rb2` (frame
 + *                  pointer, only touched on the branch that never returns).
 + *
 + * Block-transfer bases: `stm`/`ldm` must not have their base register inside the
-+ * transfer range (spec/SimRISC-01 §1/§2) — `rb16`/`rb17` are the ABI's first two
-+ * address arguments (contract-abi §4.1) and belong to neither bank; the index
++ * transfer range (spec/SimRISC-01) — `rb16`/`rb17` are the ABI's first two
++ * address arguments (contract-abi) and belong to neither bank; the index
 + * register is `rd19`, restored by the RD block on the way in.
 + *
 + * Resuming: a task that was switched out returns through its own `call
@@ -56,7 +56,7 @@ index 000000000..80e03c85b
 + * `ret` lands after the call in *that* task's `schedule()`.  A task that has
 + * never run has an empty RAS by construction (`copy_thread()` zeroes
 + * `thread_struct` and the spec starts a process with RACNT = 0, spec/SimRISC-00
-+ * §2.4), so `thread.ra` is non-zero only for it and the switch jumps there
++ *, so `thread.ra` is non-zero only for it and the switch jumps there
 + * instead of fabricating a return address it never had.
 + */
 +#include <asm/asm-offsets.h>
@@ -102,12 +102,12 @@ index 000000000..80e03c85b
 +
 +	/*
 +	 * Resume.  A task that has never run has `thread.ra` and an empty RAS
-+	 * (spec/SimRISC-00 §2.4: a process starts with RACNT = 0), so there is no
++	 * (spec/SimRISC-00: a process starts with RACNT = 0), so there is no
 +	 * return address to pop and the switch jumps to its entry point.  A task
 +	 * that was switched out returns through its own `call __switch_to_asm`:
 +	 * that entry is the top of the restored RAS, so the `ret` below is the
 +	 * pop — the same `call`/`ret` pairing the task had before the switch
-+	 * (contract-abi §2.3).
++	 * (contract-abi).
 +	 */
 +	ld.o	rb5, [rb17, THREAD_RA]
 +	br.z	{rb5}?, [rb0, .Lresume_old]

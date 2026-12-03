@@ -1,17 +1,17 @@
 @@ prevcfx.S — `escape` 恢复 `inner_cfx_code <- excp_prev_cfx_code`（`cg5 rc1`）探针
 @@
-@@ 目的（`m16-chipyard-005`）：用**可失败**的访客侧断言覆盖 `DADAO-12 §3.6/§5.2/§5.3`
+@@ 目的（`m16-chipyard-005`）：用**可失败**的访客侧断言覆盖 `DADAO-12 //`
 @@ 的新语义，且不依赖 `hmon` SRAM 的上电内容（`tests/inst/11-cfx/escape_ciii_cfx.S`
 @@ 链例 12 用 `hmon` SRAM `+0xC8` 当到达计数，本 profile 的 TLRAM 上电不为 0 ⇒ 该链例
 @@ 在 chipyard 上结构性不可跑；本载体把计数槽**显式清零**，见任务书「遗留问题」）。
 @@
 @@ 断言（全部是访客侧可观测的架构值，逐 8 字节写入结果缓冲后 `SYS_WRITEC` 打印）：
 @@  1 `cg5 rc1` 的 boot 保存值 = `cfx_power`(0x3F)：power 以 `trap cfx_hmon` 移交，
-@@    `§5.2` 第 5 步把当时的 `inner_cfx_code`(=63) 写进 hmon 帧；
-@@  2 `cg5 rc1` 可写：写 0x25 读回 0x25（`§3.6` RW）；
+@@ 第 5 步把当时的 `inner_cfx_code`(=63) 写进 hmon 帧；
+@@ 2 `cg5 rc1` 可写：写 0x25 读回 0x25（RW）；
 @@  3 写回 0x3F（后续 trap 会重新写入，此处只为把帧复原，读回 0x3F）；
 @@  4 hmon 帧内 `escape cfx_hmon` 回到应用（落点计数第 1→第 2 次的路径在 5/6 之后）；
-@@  5 应用（`inner_cfx_code`=63）再 `escape cfx_hmon` ⇒ **CFXESC**（`§5.3` 步骤 0：
+@@ 5 应用（`inner_cfx_code`=63）再 `escape cfx_hmon` ⇒ **CFXESC**（步骤 0：
 @@    `cfxha(3) != inner_cfx_code(63)`），且该异常**交给当前 cfx = cfx_power**
 @@    （自建 power 入口记录 `cause_id = 1<<3`）；
 @@  6 该 CFXESC 的 `cause_ip` = 被拦下的 `escape` 指令地址（运行期 `aip.si` 派生）；
@@ -28,7 +28,7 @@
 	__TEST_BEGIN
 	set.rb rb20, HMON_DATA_BASE	@@ 固件 hmon 的槽（HMON_FRAME_*）
 	set.rb rb22, HMON_BASE		@@ 本探针自己的槽（+0xB0/0xB8/0xC0/0xC8）
-	set.rd	rd11, HMON_BASE			@@ hmon 向量初值（`spec/DADAO-13 §1`）
+	set.rd	rd11, HMON_BASE			@@ hmon 向量初值（`spec/DADAO-13「cg3 - hypv mode 寄存器」`）
 	st.o	rd0, [rb22, 0xC8]		@@ 到达计数**显式清零**（不依赖 SRAM 上电值；rd0 恒 0）
 	st.o	rd0, [rb22, 0xC0]		@@ handler 记录的 cause_id 槽
 	st.o	rd0, [rb22, 0xB8]		@@ catcher 记录的 cause_id 槽
@@ -71,7 +71,7 @@ __hmon:
 	cfx2rc	cfx_hmon, cg5, rc3, rd13	@@ 返回地址 = 应用给的落点
 	escape	cfx_hmon, [excp_cause_ip, 0]
 
-	@@ ---- 自建 cfx_power 入口（CFXESC 交给「当前 cfx」；`§5.3` 步骤 0）----
+	@@ ---- 自建 cfx_power 入口（CFXESC 交给「当前 cfx」； 步骤 0）----
 	.org	0x1C40
 __power:
 	cfx2rd	cfx_power, cg5, rc2, rd63

@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k4_selftest.c b/arch/dadao/kernel/k4_selftest.c
 new file mode 100644
-index 000000000..e1a52a2f7
+index 000000000..88fd17c67
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_selftest.c
 @@ -0,0 +1,771 @@
@@ -21,14 +21,14 @@ index 000000000..e1a52a2f7
 + *       space of its own, that address space has its own ASID, and its saved
 + *       context is the parent's with `rd8 = 0` (the fork return value).
 + *
-+ *   F2  the child's address space is a *copy-on-write copy* (m14-linux-018): a
++ *   F2 the child's address space is a *copy-on-write copy* (m14-linux-018): a
 + *       page the parent populated is at the *same* physical address on both
 + *       sides with both PTEs read-only and two references on the page, while a
 + *       mapping of the shared zero page is shared the same way (it is never
 + *       copied).  The write that splits the two is W1-W5 of
 + *       mm/k4_cow_selftest.c.
 + *
-+ *   F4  the page-fault channel's two K3 placeholders are gone: pages come from
++ *   F4 the page-fault channel's two K3 placeholders are gone: pages come from
 + *       `alloc_page()` (distinct, zeroed, and the shared zero page is the
 + *       canonical `ZERO_PAGE(0)` the generic code recognises), and the lookup
 + *       answers through `find_vma(current->mm)` once the task has an mm.
@@ -40,7 +40,7 @@ index 000000000..e1a52a2f7
 + *
 + * One image, one verdict: every case prints its values and the boot ends with
 + * SYS_EXIT(0); a violated expectation ends with the guest FAIL segment
-+ * (spec/Kaiwu §7.1) naming the case.
++ * (spec/Kaiwu) naming the case.
 + */
 +#include <linux/init.h>
 +#include <linux/kernel.h>
@@ -69,7 +69,7 @@ index 000000000..e1a52a2f7
 +#include <asm/time.h>
 +#include <asm/trap.h>
 +
-+/* Guest FAIL segment (spec/Kaiwu §7.1): process.c owns 0x30-0x32. */
++/* Guest FAIL segment (spec/Kaiwu): process.c owns 0x30-0x32. */
 +#define K4_FAIL_ALLOC		0x33	/* alloc_page() did not hand out pages */
 +#define K4_FAIL_ZERO_PAGE	0x34	/* the zero page is not the canonical one */
 +#define K4_FAIL_MM		0x35	/* mm_alloc()/vm_mmap() failed */
@@ -515,7 +515,7 @@ index 000000000..e1a52a2f7
 +	 * Read-only on purpose (m18-linux-009): the VMA must stay on the
 +	 * generic COW path.  K6's `dadao_fork_stack()` eagerly copies every
 +	 * present *private writable* user page (its reason: a user-fault
-+	 * hand-over cannot sleep, so a post-fork COW fault must not happen);
++	 * hand-over cannot sleep, so a post-fork COW fault must not happen)
 +	 * a read-only private page can never take a write fault, so it is not
 +	 * its business, while `is_cow_mapping()` still sees `VM_MAYWRITE` and
 +	 * `copy_page_range()` still shares the page.  Without this, F2 measures
@@ -548,7 +548,7 @@ index 000000000..e1a52a2f7
 +		k4_fail(K4_FAIL_MM, "vma", k4_vma ? k4_vma->vm_flags : 0);
 +
 +	/* Page 0: a private page with a marker in it, mapped read-only so that
-+	 * K6's eager writable copy does not split it (see the vm_mmap() above);
++	 * K6's eager writable copy does not split it (see the vm_mmap() above)
 +	 * page 1 is the shared zero page, mapped read-only as well.  Page 2
 +	 * stays unmapped (nothing to copy). */
 +	page = alloc_page(GFP_KERNEL | __GFP_ZERO);
@@ -764,7 +764,7 @@ index 000000000..e1a52a2f7
 +		/* SP: the program parks in place, so the stack is never touched;
 +		 * rb10 is the demand-paged page the second instruction reads. */
 +		frame->rb[1] = K4_F5_DATA_VA + PAGE_SIZE;
-+		frame->rb[3] = 0;		/* execve clears rbtp (§10) */
++		frame->rb[3] = 0;		/* execve clears rbtp  */
 +		frame->rb[10] = K4_F5_DATA_VA;
 +		frame->rd[15] = 0;		/* syscall number of trap #0 */
 +		for (unsigned long k4i = 0; k4i < 32; k4i++) {

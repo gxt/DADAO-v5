@@ -1,6 +1,6 @@
 diff --git a/linux-user/dadao/cpu_loop.c b/linux-user/dadao/cpu_loop.c
 new file mode 100644
-index 0000000..86d6034
+index 0000000..e7bd275
 --- /dev/null
 +++ b/linux-user/dadao/cpu_loop.c
 @@ -0,0 +1,547 @@
@@ -11,12 +11,12 @@ index 0000000..86d6034
 + *
 + *   * entry: `trap cfx0, 0` -- umon / SBI_UMON_SYSCALL (immu18 = 0), decoded to
 + *     DADAO_EXCP_SYSCALL in target/dadao/insn_trans/trans_ctrl.c.inc when
-+ *     CONFIG_USER_ONLY (contract-syscall.md §2);
-+ *   * number: rd15, RISC-V/asm-generic numbering (contract-syscall.md §1.1);
++ *     CONFIG_USER_ONLY (contract-syscall.md「入口（umon / jmon 两条路径）」);
++ *   * number: rd15, RISC-V/asm-generic numbering (contract-syscall.md「口径」);
 + *   * arguments: routed BY TYPE into rd16+ (data) / rb16+ (address) with the
-+ *     two banks counted independently (contract-syscall.md §3);
++ *     two banks counted independently (contract-syscall.md「参数与返回」);
 + *   * result: rd8; an error is a NEGATIVE rd8 (-errno), never rd1
-+ *     (contract-syscall.md §4, user ruling 2026-10-14);
++ *     (contract-syscall.md「errno 约定（**已裁定**）」, user ruling 2026-10-14);
 + *   * the callee resumes at the instruction after the trap;
 + *   * an unknown number reaches do_syscall() and comes back as -ENOSYS -- it is
 + *     never silently "successful".
@@ -43,7 +43,7 @@ index 0000000..86d6034
 +/* Bit i set <=> positional syscall argument i lives in the RB (address)
 + * bank; the banks are counted independently, so the n-th address
 + * argument is read from rb(16+n) and the n-th data argument from
-+ * rd(16+n) (contract-syscall.md §3).  This table mirrors musl's
++ * rd(16+n) (contract-syscall.md「参数与返回」).  This table mirrors musl's
 + * __dadao_argmask() number for number -- the derivation of each mask
 + * is documented there; tools/qemu/check_syscall_abi.py fails the gate
 + * when the two drift apart.
@@ -416,7 +416,7 @@ index 0000000..86d6034
 +
 +        case DADAO_EXCP_SYSCALL:
 +            /*
-+             * `trap` resumes at pc + 4 (contract-syscall.md §2: the guest-side
++             * `trap` resumes at pc + 4 (contract-syscall.md「入口（umon / jmon 两条路径）」: the guest-side
 +             * return form is `escape cfxha, [excp_cause_ip, 4]`, and the
 +             * umon entry leaves the trap address as the cause IP).
 +             */
@@ -428,7 +428,7 @@ index 0000000..86d6034
 +                env->pc -= 4;
 +                env->rb[0] = env->pc;
 +            } else if (ret != -QEMU_ESIGRETURN && ret != -QEMU_ESETPC) {
-+                /* contract-syscall.md §3/§4: result and -errno in rd8. */
++                /* contract-syscall.md「参数与返回」/「errno 约定（**已裁定**）」: result and -errno in rd8. */
 +                env->rd[8] = ret;
 +            }
 +            break;
@@ -484,7 +484,7 @@ index 0000000..86d6034
 +    /*
 +     * The executable's entry point and the initial stack built by
 +     * create_elf_tables() (argc/argv/envp/auxv; SP is 16-byte aligned, hence
-+     * also 8-byte aligned as contract-dynlink.md §6.6 requires).  For a
++     * also 8-byte aligned as contract-dynlink.md「边界」 requires).  For a
 +     * dynamic executable info->entry is the INTERPRETER's entry
 +     * (elfload.c re-points it after loading PT_INTERP), and AT_ENTRY still
 +     * carries the program's own entry.
@@ -496,18 +496,18 @@ index 0000000..86d6034
 +     * the strings) stays below the MemRAS window because setup_arg_pages()
 +     * pinned the whole initial stack VMA to TARGET_STACK_TOP and returned its
 +     * data top as TARGET_STACK_TOP - TARGET_MEMRAS_SIZE
-+     * (spec/DADAO-21 §3.5, contract-abi.md §2.4).
++     * (spec/DADAO-21「进程初始上下文（Kaiwu-Vast Linux）」, contract-abi.md「进程初始上下文（Kaiwu-Vast Linux）」).
 +     */
 +    env->rb[1] = info->start_stack;
 +
 +    /*
-+     * Initial user context (spec/DADAO-21 §3.5, contract-abi.md §2.4): the
++     * Initial user context (spec/DADAO-21「进程初始上下文（Kaiwu-Vast Linux）」, contract-abi.md「进程初始上下文（Kaiwu-Vast Linux）」): the
 +     * top TARGET_MEMRAS_SIZE bytes below the initial stack top are the MemRAS
 +     * spill area, so ra0 = {RACNT = 0, MRPTR = sp_top - 8}; sp_top is
 +     * randomize_stack_top() and moves with stack ASLR, MemRAS follows it.
 +     * Spill writes descend from MRPTR - 8, so the top slot is pre-set to the
 +     * "invalid entry" sentinel (high 16 bits = 0) that makes a RACNT == 0 pop
-+     * report RASUF instead of reading past the region (contract-isa.md §8.6
++     * report RASUF instead of reading past the region (contract-isa.md「压栈 / 弹栈流程（RegRAS / MemRAS）」
 +     * D4b).
 +     */
 +    {

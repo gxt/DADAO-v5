@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b6.hh b/src/arch/dadao/exec/b6.hh
 new file mode 100644
-index 0000000..e06f54e
+index 0000000..3b24604
 --- /dev/null
 +++ b/src/arch/dadao/exec/b6.hh
 @@ -0,0 +1,149 @@
@@ -11,12 +11,12 @@ index 0000000..e06f54e
 +// adapter (inst.cc).
 +//
 +// Source of truth: the B6 ids in contracts/opcodes.yaml, the same-id rows of
-+// the GEM5-002t semantic matrix, spec/SimRISC-11 §1-§5 (cfx system
-+// instructions + fence), spec/SimRISC-12 §1.1/§2 (LR/SC + swym), contract-isa
-+// §13.1/§13.6/§14.1/§14.2 and ADR-0034/ADR-0044.  Only the 30 B6 ids are
++// the GEM5-002t semantic matrix, spec/SimRISC-11 (cfx system
++// instructions + fence), spec/SimRISC-12 (LR/SC + swym), contract-isa
++// and ADR-0034/ADR-0044. Only the 30 B6 ids are
 +// implemented; every other decoded instruction reports NotB6.
 +//
-+// The reservation is the architectural one of contract-isa §14.2: one slot per
++// The reservation is the architectural one of contract-isa: one slot per
 +// hart, keyed by the *exact* address and the access width (SPEC-181t F8.1).
 +// The core does not model cfx registers, the SEE frame, privileges or
 +// cross-hart snooping; those are platform hooks on B6Context.
@@ -89,7 +89,7 @@ index 0000000..e06f54e
 +  public:
 +    ~B6Context() override = default;
 +
-+    // cfx register access (contract-isa §13.6).  false => CFXREG: the
++    // cfx register access (contract-isa). false => CFXREG: the
 +    // combination does not exist, the permissions do not match or the platform
 +    // does not model it.  On false the core performs no architectural write.
 +    virtual bool readCfx(uint8_t cfxha, uint8_t cg, uint8_t rc,

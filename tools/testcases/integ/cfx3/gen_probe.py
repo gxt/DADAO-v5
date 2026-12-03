@@ -3,7 +3,7 @@
 
 输入（只读，期望值不来自引擎实现）：
   * `tests/data/cfx/cfx-register-matrix.tsv`（`m20-integ-001` 的 753 行矩阵）
-  * `.tao/contracts/contract-see.md` §6.1（`CFXREG`/`CFXPERM`/`ILLI` 编码）
+  * `.tao/contracts/contract-see.md` （`CFXREG`/`CFXPERM`/`ILLI` 编码）
 
 输出（写到 `--out-dir`，不进仓库）：
   * `plan.json`：每行/采样点的期望、槽位与「组 → 子批 → 槽区间」；
@@ -57,13 +57,13 @@ GROUPS = {
 # `reserved` = 定义 cfx 内的未实现槽（期望 `CFXREG`，**不占槽**，探针内
 # 逐行判 cause 并在 console 报 `RESERVED OK n=<行数>`）。
 EXTRA_GROUPS = ("unimpl-cfx", "reserved")
-# 每子批槽数上限：`SIGNATURE` = 2 KiB = 256 槽（spec/Kaiwu §1.1 的 64 KiB
+# 每子批槽数上限：`SIGNATURE` = 2 KiB = 256 槽（spec/Kaiwu 的 64 KiB
 # mode SRAM 布局），留 16 槽余量。
 SUBGROUP_SLOT_LIMIT = 240
 # reserved 组不占槽，按行数切子批（单行检查约 130 B 机器码，48 行 ≈ 6.5 KiB，
 # 远低于 RTL 的 40 KiB 代码窗口）。
 RESERVED_ROWS_PER_SUBGROUP = 48
-# reserved cfxha 的代表采样（DADAO-12 §1：6-14、16-31、33-34、35-60）。
+# reserved cfxha 的代表采样（DADAO-12：6-14、16-31、33-34、35-60）。
 RESERVED_CFX_SAMPLES = (6, 16, 33, 35, 60)
 # 旧 CLI 名（`m20-integ-002` 的合并分组）只作 `--groups` 别名，plan 里不再出现。
 LEGACY_GROUPS = {
@@ -93,7 +93,7 @@ HANDOFF_ROWS = {
     ("pmem", 15, 0), ("pmem", 15, 1), ("pmem", 15, 2), ("pmem", 15, 3),
     ("ptw", 9, 0), ("ptw", 8, 8),
 }
-# Kaiwu-Tiny 的平台约定复位/保存值（`spec/Kaiwu §2`/§4.4），覆盖矩阵里
+# Kaiwu-Tiny 的平台约定复位/保存值（`spec/Kaiwu`/），覆盖矩阵里
 # DADAO-12 的通用复位：switch_run_mode 写入被忽略、保存值恒 3；excp_vector
 # 的初值 = cfx 内部 SRAM 起始（hmon）/ 平台 BootROM 起始（power）。
 # key = (cfx, cg, rc)；只用于 Tiny 平台，Vast 仍按矩阵通用值。
@@ -800,7 +800,7 @@ SECTIONS {
 }
 """,
     # chipyard RTL 的 +loadmem 按运行模式窗口装载：H 态入口 = hmon SRAM
-    # base+0x2000（spec/Kaiwu §1.1；代码窗口 40 KiB 到 base+0xC000）。
+    # base+0x2000（spec/Kaiwu；代码窗口 40 KiB 到 base+0xC000）。
     "vast-rtl": """ENTRY(_start)
 PHDRS { image PT_LOAD FLAGS(7); }
 SECTIONS {

@@ -31,7 +31,7 @@ components/<name>/
 - `patches/` **必须**为**纯镜像**：其下**只**允许 `<上游相对路径>.patch` 文件；清单等元数据一律置于 `patches/` **之外**。
 - **必须**保留 `components/<name>/series`，其内容为补丁相对 `patches/` 的路径，一行一个，**顺序按路径字典序**。
 - 上述两个路径**必须**在 `manifests/components.lock.toml` 中显式声明：`patch_dir`（镜像树根）与 `patch_series`（清单文件）；脚本**不得**从其一推导其二。
-- **不得**设 `newfiles/`、`fixups/` 等多层目录；新增文件亦以补丁表达（见 §5）。
+- **不得**设 `newfiles/`、`fixups/` 等多层目录；新增文件亦以补丁表达（见「新增文件」）。
 - **空补丁集首态**（2026-11-13 用户裁定；`m14-linux-001` 起）：组件**可以**先声明 `patch_dir`/`patch_series` 而 `series` 零条目——这是补丁集的首态（首个补丁尚未落地），**不是** `patchless`。合法条件三条**同时**成立，缺一即 FAIL：
   1. `series` 存在且**零个非注释条目**（注释行不计条目）；
   2. `patches/` 下 `.patch` 文件数为 **0**；
@@ -47,23 +47,23 @@ components/<name>/
 
 - **必须**满足：**一份补丁只含一个 `diff --git` 条目**（不得多文件一补丁）。
 - **必须**满足：**一个目标路径在补丁集中只被一份补丁触及**（不得多补丁改同一文件）。
-- 由 §8 断言 ①、② 机械校验。
+- 由「机器检查」断言 ①、② 机械校验。
 
 ## 5. 新增文件
 
 - 新增文件**必须**同样以补丁表达（`new file mode` + 全文 `+` 行），**不得**以裸源码文件形式存放于补丁集。
-- 新增文件的补丁**必须**是其**终态**：即该路径**不得**再被补丁集中的任何其它补丁触及（与 §4 的第二条一致，但对新增文件尤须保证）。
+- 新增文件的补丁**必须**是其**终态**：即该路径**不得**再被补丁集中的任何其它补丁触及（与「一文件一补丁（双向唯一）」的第二条一致，但对新增文件尤须保证）。
 
 ## 6. 生成流程（源树 → 补丁集）
 
 ### 6.1 提交式流程与不变量（E1 / E8）
 
-- **硬规则**：补丁文件**不得**手工编辑或直接修改（§6.1.1）；改组件源码**必须**在 working tree（`.work/source/<name>`）中进行。
+- **硬规则**：补丁文件**不得**手工编辑或直接修改（「硬规则：不得手工编辑补丁」）；改组件源码**必须**在 working tree（`.work/source/<name>`）中进行。
 - **不变量 E1**：`.work/source/<name>` 在**任何时刻**都**必须**满足：
   1. **worktree 干净**：`git status --porcelain` 输出为空；
-  2. **HEAD = 上游 base commit + 期望条数**：`git rev-list --count <base>..HEAD == 1`（非空补丁集）；空补丁集首态为 `== 0`（无补丁可应用 ⇒ 钉住的 base 就是收敛态，判据见 §2/§8）。
+  2. **HEAD = 上游 base commit + 期望条数**：`git rev-list --count <base>..HEAD == 1`（非空补丁集）；空补丁集首态为 `== 0`（无补丁可应用 ⇒ 钉住的 base 就是收敛态，判据见「目录形态」/「机器检查」）。
 - **E8 澄清**：导出的补丁**仍是裸 `git diff <base>`**（**不含**作者/提交信息）；本地 commit **只用于维持干净工作树**，**永不推送上游**。
-- E1 由 §8 断言 ⑦⑧⑨ 机械校验；模块改动前/后可用 §8.1 的 `--source-state` 自检。
+- E1 由「机器检查」断言 ⑦⑧⑨ 机械校验；模块改动前/后可用「模块自检」的 `--source-state` 自检。
 
 #### 6.1.1 硬规则：不得手工编辑补丁
 
@@ -77,7 +77,7 @@ components/<name>/
 
 ### 6.3 任务起点（E2）与导出步骤（E3）
 
-- **E2 任务起点**：动组件**前**先自检 E1（§8.1）。若 `.work/source/<name>` 不干净，**必须**先把既有改动提交/收敛成「base+1 且干净」（§6.4）；**不干净不得开始新改动**。
+- **E2 任务起点**：动组件**前**先自检 E1（「模块自检」）。若 `.work/source/<name>` 不干净，**必须**先把既有改动提交/收敛成「base+1 且干净」（「收敛为 1 个 commit」）；**不干净不得开始新改动**。
 - **导出步骤**：
   1. **导出前必须校验 E1**，不满足**拒绝导出**（`tools/infra/make_patch.py` 以非零退出码拒绝并打印原因）。
   2. 对**每个相对 base commit 有改动的路径**，执行
@@ -96,7 +96,7 @@ components/<name>/
 
 > **补注（2026-10-02 事故；2026-10-03 按 E8 改写）**
 >
-> **「补丁可重建源树」的机械核对**：应用产物与 `.work/source/<name>` 内容一致 + `make check-patch-tree` 断言⑥（§8）。这是捕获 `@@` 头行数错误、尾部截断等手工编辑事故的唯一机械手段。
+> **「补丁可重建源树」的机械核对**：应用产物与 `.work/source/<name>` 内容一致 + `make check-patch-tree` 断言⑥（「机器检查」）。这是捕获 `@@` 头行数错误、尾部截断等手工编辑事故的唯一机械手段。
 >
 > **陷阱：含 `new file mode` 且无 hunk 的补丁可绕过 `git apply --check`**（2026-10-02 事故根因之一）。实测（git 2.43.0）：**0 字节文件**、**仅含 `diff --git` 头**（无论是否带 `---`/`+++` 行）但**不含 `new file mode`** ⇒ `git apply --check` **报错 rc=128**。**但**：只要含 `new file mode`（无论 blob 是否为空、无论是否缺 `index`/`---`/`+++` 行），**只要无 hunk** ⇒ `git apply --check` **静默通过**（rc=0）；而断言①（每份补丁恰含一个 `diff --git` 条目）和断言③（`series` ↔ `patches/` 双向一致）均无法捕获此类无 hunk 补丁。此时须靠**断言⑥**（应用产物 blob 一致性）兜底；人工审查时亦应核对补丁**含有效 hunk**。
 
@@ -115,11 +115,11 @@ components/<name>/
    - 提交完成后工作树干净且 HEAD = base+1，恢复 E1。
 5. **不得**使用 `git am`（本规范不保留作者与提交信息）；上述本地 commit **永不推送上游**。
 6. 由 `tools/infra/apply_series.py` 实现。
-7. **子模块补丁集**：同一套规则在子模块仓库内执行（base = `submodule_lock` 的 pin），组件随后把子模块新 HEAD 记为 gitlink 并随组件自己的 commit 落地；见 §14。
+7. **子模块补丁集**：同一套规则在子模块仓库内执行（base = `submodule_lock` 的 pin），组件随后把子模块新 HEAD 记为 gitlink 并随组件自己的 commit 落地；见「子模块（submodule）的获取、镜像与补丁集」。
 
 ### 7.1 写权：共享树只归合并，任务用私有树（m20-infra-003，用户 2026-11-28 裁定）
 
-- **不变量**：`.work/source/<c>` 由**合并**动作（主会话）写成且只写成 `master` 补丁集 ⇒ §8 的 ⑥⑨ 不会因任务而漂。
+- **不变量**：`.work/source/<c>` 由**合并**动作（主会话）写成且只写成 `master` 补丁集 ⇒「机器检查」的 ⑥⑨ 不会因任务而漂。
 - **任务侧**：先 `tools/infra/private_source.sh <component> <task-id>` 建私有树（`.work/private/<task>/source/<c>`，从 `.cache/<c>.git` 检出 manifest base 并应用补丁集），再以 `--source <私有树>` 或 `DADAO_SOURCE_ROOT=<私有 source 根>` 调 `apply_series.py` / `make_patch.py` / 构建；**不写共享树**（⑥⑨ 对共享树的红绿结论保持不变）。`make fetch` 只维护共享树，私有树一律由 `private_source.sh` 建。
 - **合并侧**：落地 `master` 后跑 `tools/infra/replay_source.sh <component>`（`reset --hard <base>` → 应用 master 补丁集 → `--source-state` 复核 E1）；这是主控机上唯一写共享树的入口。**节点引导**（`tools/infra/bootstrap_node.sh` step 5）由脚本自证 `DADAO_SHARED_SOURCE_OWNER=node-single-writer` 写本机共享树；节点整机单写者，主控机上的**任务**不得写。
 - **重放 ≠ 配置生效**：补丁集里含配置补丁（`defconfig.patch` / `Kconfig*`）时，`replay_source.sh` 之后必须重跑该组件的**配置步骤**（linux：`make linux-defconfig`）再重建；否则 `.config` 仍是旧值，`make linux-vmlinux` 因时间戳判定「无需重编」而产出**假重建**（`m20-infra-010` 实测：vmlinux 尺寸与 `CONFIG_DEVTMPFS` 均未变）。
@@ -149,24 +149,24 @@ components/<name>/
 
 ## 8. 机器检查（10 条断言）
 
-`tools/infra/check_patch_tree.py` **必须**对每个补丁集断言（顶层集与每个 `submodule_patch` 集各一套，见 §14）：
+`tools/infra/check_patch_tree.py` **必须**对每个补丁集断言（顶层集与每个 `submodule_patch` 集各一套，见「子模块（submodule）的获取、镜像与补丁集」）：
 
 | # | 断言 | 说明 |
 |---|---|---|
-| ① | **每份补丁恰含一个 `diff --git` 条目** | 覆盖 §4 第一条 |
-| ② | **目标路径全局唯一** | 覆盖 §4 第二条与 §5（新增文件终态） |
+| ① | **每份补丁恰含一个 `diff --git` 条目** | 覆盖「一文件一补丁（双向唯一）」第一条 |
+| ② | **目标路径全局唯一** | 覆盖「一文件一补丁（双向唯一）」第二条与「新增文件」（新增文件终态） |
 | ③ | **`series` ↔ `patches/` 树双向一致** | 无遗漏、无多余、顺序为路径字典序 |
-| ④ | **应用后最终 tree 与期望一致** | 见 §9 |
-| ⑤ | **`patches/` 为纯镜像** | 其下每个文件均为 `<上游相对路径>.patch`；覆盖 §2 的纯镜像要求。**唯一例外**：空补丁集（`series` 零条目）的 `patches/.gitkeep`，仅根下至多一个（§2） |
+| ④ | **应用后最终 tree 与期望一致** | 见「应用后一致性」 |
+| ⑤ | **`patches/` 为纯镜像** | 其下每个文件均为 `<上游相对路径>.patch`；覆盖「目录形态」的纯镜像要求。**唯一例外**：空补丁集（`series` 零条目）的 `patches/.gitkeep`，仅根下至多一个（「目录形态」） |
 | ⑥ | **应用产物内容一致性** | 补丁集全量应用到 base 后，各受影响路径 blob **必须** == `.work/source` 对应文件；不一致 ⇒ FAIL |
 | ⑦ | **worktree 干净（E6）** | `.work/source/<name>` 的 `git status --porcelain` 为空 |
-| ⑧ | **HEAD = base + 期望条数（E6）** | `git rev-list --count <base>..HEAD == 1`（非空补丁集）／`== 0`（空补丁集首态，§2） |
+| ⑧ | **HEAD = base + 期望条数（E6）** | `git rev-list --count <base>..HEAD == 1`（非空补丁集）／`== 0`（空补丁集首态，「目录形态」） |
 | ⑨ | **HEAD 的净 diff == 补丁集（E6）** | `git diff <base> HEAD` 的净 diff（按路径、`index` 行归一化后）与补丁集**逐路径一致** |
 | ⑩ | **组件 HEAD 记录子模块 HEAD（仅子模块补丁集）** | 组件 `HEAD:<子模块 path>` 的 gitlink **必须** == 该子模块 HEAD（组件 commit 钉住了打过补丁的子模块；缺此则组件工作树永远不可能干净） |
 
-- 断言 ①–⑨ 对**每个**补丁集各跑一次（组件顶层集与每个 `submodule_patch` 集，见 §14）；子模块集在**子模块仓库**里判（base = `submodule_lock` 中该 `path` 的 commit），⑩ 是组件侧的补充断言。
+- 断言 ①–⑨ 对**每个**补丁集各跑一次（组件顶层集与每个 `submodule_patch` 集，见「子模块（submodule）的获取、镜像与补丁集」）；子模块集在**子模块仓库**里判（base = `submodule_lock` 中该 `path` 的 commit），⑩ 是组件侧的补充断言。
 - 断言 ⑥ 与 ⑨ 分工不同：**⑥**＝补丁应用产物 vs **工作树**；**⑨**＝**HEAD commit** vs **补丁集**。
-- **空补丁集首态的口径**（§2；判定实现 = `check_patch_tree.py::expected_commit_count`，断言 ⑦⑧⑨ 与 `--source-state` 共用同一函数，不得两套判据）：期望条数 `expected = 1 if series 非空 else 0`；断言 ④⑥ 因无可应用内容而**明确打印跳过**（不是静默通过）。非空补丁集的口径**一字不放宽**：`base+1`、`patches/` 纯镜像、`.gitkeep` 即 FAIL。
+- **空补丁集首态的口径**（「目录形态」；判定实现 = `check_patch_tree.py::expected_commit_count`，断言 ⑦⑧⑨ 与 `--source-state` 共用同一函数，不得两套判据）：期望条数 `expected = 1 if series 非空 else 0`；断言 ④⑥ 因无可应用内容而**明确打印跳过**（不是静默通过）。非空补丁集的口径**一字不放宽**：`base+1`、`patches/` 纯镜像、`.gitkeep` 即 FAIL。
 - 若 `.work/source/<name>` 缺失：沿用既有「跳过 apply 检查」的通知语义，**断言 ⑦⑧⑨ 亦随之明确打印跳过**（不得静默）。
 - 任一断言失败 **必须**以非零退出码终止。
 
@@ -184,7 +184,7 @@ components/<name>/
 
 - 补丁集全量应用后，工作树的**最终内容**必须与 DADAO 定制状态一致；校验方式为**逐组件比对 tree hash**（`git write-tree` 或等价）与参考值一致。
 - 参考值由 M1 补丁集重整时记录（见组件/测试集 changelog：`components/*/changelog.md` + `tests/tset/*/changelog.md`）。
-- 断言 ⑥（§8）进一步验证：补丁集应用到 base 后各受影响文件的 blob 必须等于 `.work/source/<name>` 中对应文件的 blob（内容一致性，捕获 `@@` 头错误等手工编辑事故）。
+- 断言 ⑥（「机器检查」）进一步验证：补丁集应用到 base 后各受影响文件的 blob 必须等于 `.work/source/<name>` 中对应文件的 blob（内容一致性，捕获 `@@` 头错误等手工编辑事故）。
 
 ## 10. 文档约定
 
@@ -213,7 +213,7 @@ components/<name>/
 
 - **新增文件**识别：`git diff --name-status <base> HEAD` 中状态为 `A`；
 - **修改文件**识别：同上状态为 `M`，增量取 `git diff --numstat <base> HEAD -- <path>` 的 `+` 数；
-- rename/delete/mode 变更等**暂不纳入**统计，见 §12「边界情况（待定）」。
+- rename/delete/mode 变更等**暂不纳入**统计，见「边界情况（待定）」。
 
 ## 12. 边界情况（**待定**）
 
@@ -233,30 +233,30 @@ components/<name>/
   两者在镜像与离线分发上**同等对待**，取用条件恒为 **`lite or dadao_extra`**；两者皆为 false 的条目只登记、不初始化。
 - **为什么必须单列一类补丁集**：组件自己的补丁集只能改**组件工作树里的文件**；组件索引对该子模块路径只有一个 **gitlink**（`160000`），`git apply --cached` 会报 `does not exist in index`，打完 `git status` 也必然非空。因此子模块的改动必须在**子模块仓库**里成集、成 commit，组件只记录结果。
 - **声明**：`manifests/components.lock.toml` 的组件条目用 `[[component.submodule_patch]]` 逐条声明，三个键都**必须**给出、互不推导：`path`（子模块相对路径）、`patch_dir`（镜像树根）、`patch_series`（清单文件）。该子模块补丁集的 **base commit 不在这里重复**，恒为同一 `path` 在组件 `submodule_lock` 中的 `commit`（两处不可能漂移）。
-- **目录形态**：`components/<component>/submodules/<子模块 path>/{series,patches/}`，`patches/` 同样是**纯镜像**（`<子模块内相对路径>.patch`）；§2–§5 的全部规则（一文件一补丁、目标路径唯一、新增文件以其终态表达、清单按字典序）对子模块补丁集**同样适用**。台账（README/changelog）随**组件**的 `components/<component>/{README,changelog}.md`，不另建。
-- **应用（E5 同规则，各判各的 E1）**：`apply_series.py` 对每个声明的子模块补丁集，在 `<源树>/<path>` 内按 §7 应用并生成本地 commit（message `dadao: <component>/<path> patch series`），子模块自身满足 `clean + base+1`；随后**组件的**本地 commit 记录该子模块的新 HEAD 作为 gitlink 更新，使组件工作树同样 `clean + base+1`。顶层与子模块两类补丁集互不干扰（各自仓库、各自 base、各自 commit）。
+- **目录形态**：`components/<component>/submodules/<子模块 path>/{series,patches/}`，`patches/` 同样是**纯镜像**（`<子模块内相对路径>.patch`）；「目录形态」至「新增文件」的全部规则（一文件一补丁、目标路径唯一、新增文件以其终态表达、清单按字典序）对子模块补丁集**同样适用**。台账（README/changelog）随**组件**的 `components/<component>/{README,changelog}.md`，不另建。
+- **应用（E5 同规则，各判各的 E1）**：`apply_series.py` 对每个声明的子模块补丁集，在 `<源树>/<path>` 内按「应用流程」应用并生成本地 commit（message `dadao: <component>/<path> patch series`），子模块自身满足 `clean + base+1`；随后**组件的**本地 commit 记录该子模块的新 HEAD 作为 gitlink 更新，使组件工作树同样 `clean + base+1`。顶层与子模块两类补丁集互不干扰（各自仓库、各自 base、各自 commit）。
 - **生成**：`make_patch.py` 同时导出顶层与子模块补丁集，`E1/E3` 对两者分别校验；组件顶层集**不得**把 gitlink 路径导出成补丁（那不是文件改动，其内容就是子模块补丁集本身），实现里按声明路径显式跳过。
 - **门控**：`check_patch_tree.py` 对**每个**补丁集（顶层 + 每个子模块）跑断言 ①–⑨，在**子模块仓库**里跑（那里是普通 tree，断言④才有意义）；另加断言⑩：组件 HEAD 记录的 gitlink **必须**等于子模块 HEAD。`check_index_blobs.py` 的扫描面同样包含子模块补丁集的 `patch_dir`；`manifest_check.py` 校验声明三键齐备、目录/清单存在、`path` 在 `submodule_lock` 里确有 pin。
-- **获取与镜像**：`make fetch` 在组件声明 `submodule_lock` 时，对每个 `lite or dadao_extra` 子模块执行「`submodule init` → 把 `submodule.<path>.url` 指向本地镜像 → `submodule update --init --checkout`」。**已就绪的判据** = `HEAD == lock 中的 commit`，**或** HEAD 是它的后代且工作树干净（= 已应用该子模块补丁集的状态，见 §7 E5）——后者**不得**被 `checkout` 覆盖，否则会静默丢掉本地补丁 commit（与组件级「已打过补丁就放过」同一口径）。镜像缺失时**必须**明确失败并提示从主控机同步，**不得**退回公网直连。
+- **获取与镜像**：`make fetch` 在组件声明 `submodule_lock` 时，对每个 `lite or dadao_extra` 子模块执行「`submodule init` → 把 `submodule.<path>.url` 指向本地镜像 → `submodule update --init --checkout`」。**已就绪的判据** = `HEAD == lock 中的 commit`，**或** HEAD 是它的后代且工作树干净（= 已应用该子模块补丁集的状态，见「应用流程」E5）——后者**不得**被 `checkout` 覆盖，否则会静默丢掉本地补丁 commit（与组件级「已打过补丁就放过」同一口径）。镜像缺失时**必须**明确失败并提示从主控机同步，**不得**退回公网直连。
 - **镜像位置**：子模块以 bare 镜像存放于 `.cache/submodules/<由 path 确定性派生的名字>.git`；不得用 `basename` 命名（可能重名）。
 - **一致性**：`tools/infra/sync_cache.py` 除组件镜像外，**必须**校验各节点子模块镜像含 lock 中全部 `lite or dadao_extra` commit（与 `fetch.py` 同一并集，不得各写一份）；缺任一即判该节点失败。子模块补丁集的本地 commit **不进**镜像（与组件本地 commit 同理，永不推送上游），节点由 `make apply-series` 自行生成。
-- **补丁集变更后的恢复**：子模块补丁集改动后，恢复步骤是 §7「E5 推论」的**父仓**版本——`git -C <源树> reset --hard <组件 base>` → `make apply-series`（子模块已在 `base+1` 时逐补丁幂等跳过，再重新记录 gitlink）。
+- **补丁集变更后的恢复**：子模块补丁集改动后，恢复步骤是「应用流程」的「E5 推论」的**父仓**版本——`git -C <源树> reset --hard <组件 base>` → `make apply-series`（子模块已在 `base+1` 时逐补丁幂等跳过，再重新记录 gitlink）。
 - **改动尺度的硬要求**：子模块是**全组共享**的上游代码（RISC-V 配置也在用），补丁**必须**最小、且**不得**改变默认行为——凡会改变其它配置行为的分支，一律加显式开关（如 `+loadmem_be` 这样的 plusarg）并默认关闭。
 - **理由（镜像）**：构建机访问 GitHub 时通时不通，逐个直连不可复现；镜像体量小（当前 30 条合计约 275 MiB，`du` 现场统计），与组件镜像同处 `.cache`，可随一次同步分发。
 
 ## 13. 迁移与变更记录
 
 - 本规范于 2026-09-23 生效，同时 M1 补丁集由「16 份编号补丁 + `git am`」重整为「树形补丁集（67 份）+ `git apply`」。
-- **rev. 2026-09-25**：补丁清单由 `patches/series` 迁至 `components/<name>/series`，`patches/` 成为**纯镜像**；manifest 新增 `patch_dir` 字段（与 `patch_series` 并列，脚本不再互相推导）；断言由 4 条增至 5 条（新增⑤纯镜像）。动机：①使 §2「镜像上游源码树」成为字面成立且可机械校验的不变量；②`make_patch.py` 导出前整体清空 `patches/`，清单置于其外可避免「先删后建」。属 D4 的派生实现细节，未触及 D4 决策，经用户 2026-09-25 裁定**不需新 ADR**。
+- **rev. 2026-09-25**：补丁清单由 `patches/series` 迁至 `components/<name>/series`，`patches/` 成为**纯镜像**；manifest 新增 `patch_dir` 字段（与 `patch_series` 并列，脚本不再互相推导）；断言由 4 条增至 5 条（新增⑤纯镜像）。动机：①使「镜像上游源码树」成为字面成立且可机械校验的不变量；②`make_patch.py` 导出前整体清空 `patches/`，清单置于其外可避免「先删后建」。属 D4 的派生实现细节，未触及 D4 决策，经用户 2026-09-25 裁定**不需新 ADR**。
 - **rev. 2026-10-03**（E1–E8，T3 文档分层改造）：确立「提交式流程」——E1 不变量（worktree 干净 + HEAD = base + 恰好 1 个 commit）；E2 任务起点；E3 导出前校验 E1、不满足拒绝导出、废止 `git add -N`；E4 收敛为 1 个 commit；E5 应用后自动提交（不固定 author/日期，message 固定 `dadao: <component> patch series`）、重复应用幂等、HEAD 校验放宽为 `{base, base+1 且内容 == 补丁集}`；E6 断言追加 ⑦⑧⑨（不重排 ①–⑥）；E7 模块改动前/后自检 `--source-state`（并入 `check_patch_tree.py`）；E8 澄清补丁仍为裸 `git diff`、本地 commit 永不推送上游。相应改造 `tools/infra/{make_patch,apply_series,check_patch_tree}.py`。**不改 decision 语义**，为 D4 的派生实现细节。
-- **rev. 2026-10-03（INFRA-027t 收尾）**：§7 补「本地 commit 已存在后再改补丁」的**恢复步骤**（`reset --hard <base>` → 重放 → `--source-state` 复核 E1），属 E5 的直接推论、**不改 E5 决策**；§8.1 补「路径类 grep/遍历检查须排除 `__pycache__`」的实现注意。
-- **rev. 2026-10-03（INFRA-028t）**：新增 §11「组件源文件规模约定」（口径 A＝我们新增文件的整文件行数；口径 B＝修改上游文件只看我们的增量行；**非强制、不进门控**），并新增报告工具 `make size-report`（`tools/infra/size_report.py`，报告型、退出码恒 0）；原 §11 边界情况、§12 迁移与变更记录顺延为 §12、§13。属**新增约定**，**不改**原有各节正文与 `ADR-0002 D4`。
-- **rev. 2026-10-12（INFRA-069t）**：§10 增维护规则「模块 = `<name>` 的任务，任务收尾须在同一变更内追加一行」（该规则口径于 2026-10-15 经 `LLVM-092t` 由路径式口径订正，并最终定案为「模块 = `<name>` 的任务 ∪ 落地提交改过 `components/<name>/**` 的任务」，见 §10）；配套把三道机械检查 `check-isa-coverage`（`tools/llvm/gen_isa_coverage.py --check`）/`check-spec-numbering`（`tools/spec/check_numbering.py`）/`check-spec-changelog`（`tools/spec/check_spec_changelog.py`）并入 L1 `make check`。属**新增约定/门控**，**不改**原有各节正文与 `ADR-0002 D4`。
-- **rev. 2026-10-15（INFRA-084t）**：§10 补明组件 changelog **体例 = 列表式（不用表格）+ 按里程碑分节 + 摘要另起缩进行 + 新里程碑文末开新节**（4 个 `components/*/changelog.md` 由表格迁为列表、照旧信息无损；判据内容不变，仅「追加一行」改「追加一条」、判据标签「入表判据/不入本表」统一为「入本文件判据/不入本文件」）；§2 目录树注同步。新增 **L1 形态门控** `check-component-changelog`（`tools/infra/check_component_changelog.py`，并入 `make check`，`docs/Process-07 §1` 登记；**只做形态断言**）。属**新增约定/门控**，**不改**原有各节正文与 `ADR-0002 D4`。
-- **rev. 2026-11-05（INFRA-125t）**：**测试集补丁集**（`embench`、`libc-test`）随套件落 `tests/tset/<suite>/`（manifest `patch_dir`/`patch_series` 指向该目录，上游 commit 不变）；§1/§2/§9/§10 的台账/位置表述同步为 `components/*/changelog.md` + `tests/tset/*/changelog.md`（测试集补丁台账在 tset 目录），`check-component-changelog` 扫描面同步（**5 条断言与门控逻辑不变**）。属位置/文档同步，**不改** `ADR-0002 D4`。
-- **rev. 2026-11-08（INFRA-138t）**：新增 §14「子模块的获取与镜像」——子模块按 `manifests/chipyard-submodules.lock.toml` 锁定（`lite` 标最小集）、**不参与补丁集**、以 `.cache/submodules/` bare 镜像离线分发，`fetch` 校验 commit、`sync_cache` 校验节点镜像。属**新增约定**，不改 `ADR-0002 D4`。
-- **rev. 2026-11-08（INFRA-140t）**：§14 拆出两个标记——`lite` 保持 chipyard 上游最小集原义，新增 `dadao_extra` 表示本仓库额外需要的子模块（`riscv-isa-sim` / fesvr）；取用条件统一为 `lite or dadao_extra`，`fetch` 与 `sync_cache` 用同一并集。属**新标记 + 派生实现**，不改 `ADR-0002 D4`。
-- **rev. 2026-11-09（m12-infra-003，用户裁定「我们当然需要给子模块打 patch，现在不做，以后也要做」）**：§14 由「子模块不参与补丁集」改为「子模块补丁集」——新增 manifest 声明 `[[component.submodule_patch]]`（`path`/`patch_dir`/`patch_series`，base 取 `submodule_lock` 的 pin）、目录落 `components/<component>/submodules/<path>/`、应用为「子模块内 base+1 + 组件 commit 记录 gitlink」、断言增至 ⑩（组件 HEAD 钉住子模块 HEAD）、`fetch` 的就绪判据放宽为「pin 或其后代且干净」；§7 增第 7 条、§8 增断言⑩。属**新增能力 + 派生实现**（E1/E5/E6 语义不变，各仓库各判一次），不改 `ADR-0002 D4`。
-- **rev. 2026-11-13（m14-linux-001，用户裁定「空 series 合法首篇」）**：新增**空补丁集首态**——组件可先声明 `patch_dir`/`patch_series` 而 `series` 零条目（合法条件三条见 §2），`patches/.gitkeep` 为其唯一例外（`series` 非空即 FAIL）；E1 期望条数随之为 `base+0`（非空仍 `base+1`），§2/§6.1/§8 口径同步，判定收敛到 `check_patch_tree.py::expected_commit_count` 单一函数（断言 ⑦⑧⑨ 与 `--source-state` 共用）。属**新增合法状态 + 同笔收紧**（非空集断言一字不放宽），不改 `ADR-0002 D4`。
-- **rev. 2026-11-28（m20-infra-003，用户裁定「共享源树写权收归合并」）**：新增 §7.1——共享 `.work/source/<c>` 只由合并动作（`tools/infra/replay_source.sh`）或节点引导（`bootstrap_node.sh` step 5，单写者自证）写，任务用 `tools/infra/private_source.sh` 的私有树；`apply_series.py`/`make_patch.py` 对共享根加 rc=2 写守卫（非空 `DADAO_SHARED_SOURCE_OWNER` token 放行，空值拒绝；token 是单写者自证，不是身份认证）；`DADAO_SOURCE_ROOT` 统一源树根（默认值不变）。断言 ①–⑩ 语义不变，⑥⑨ 的红绿结论不变。
+- **rev. 2026-10-03（INFRA-027t 收尾）**：「应用流程」补「本地 commit 已存在后再改补丁」的**恢复步骤**（`reset --hard <base>` → 重放 → `--source-state` 复核 E1），属 E5 的直接推论、**不改 E5 决策**；「模块自检」补「路径类 grep/遍历检查须排除 `__pycache__`」的实现注意。
+- **rev. 2026-10-03（INFRA-028t）**：新增「组件源文件规模约定」（口径 A＝我们新增文件的整文件行数；口径 B＝修改上游文件只看我们的增量行；**非强制、不进门控**），并新增报告工具 `make size-report`（`tools/infra/size_report.py`，报告型、退出码恒 0）；原「边界情况」、「迁移与变更记录」顺延为第 12、13 节。属**新增约定**，**不改**原有各节正文与 `ADR-0002 D4`。
+- **rev. 2026-10-12（INFRA-069t）**：「文档约定」增维护规则「模块 = `<name>` 的任务，任务收尾须在同一变更内追加一行」（该规则口径于 2026-10-15 经 `LLVM-092t` 由路径式口径订正，并最终定案为「模块 = `<name>` 的任务 ∪ 落地提交改过 `components/<name>/**` 的任务」，见「文档约定」）；配套把三道机械检查 `check-isa-coverage`（`tools/llvm/gen_isa_coverage.py --check`）/`check-spec-numbering`（`tools/spec/check_numbering.py`）/`check-spec-changelog`（`tools/spec/check_spec_changelog.py`）并入 L1 `make check`。属**新增约定/门控**，**不改**原有各节正文与 `ADR-0002 D4`。
+- **rev. 2026-10-15（INFRA-084t）**：「文档约定」补明组件 changelog **体例 = 列表式（不用表格）+ 按里程碑分节 + 摘要另起缩进行 + 新里程碑文末开新节**（4 个 `components/*/changelog.md` 由表格迁为列表、照旧信息无损；判据内容不变，仅「追加一行」改「追加一条」、判据标签「入表判据/不入本表」统一为「入本文件判据/不入本文件」）；「目录形态」的目录树注同步。新增 **L1 形态门控** `check-component-changelog`（`tools/infra/check_component_changelog.py`，并入 `make check`，`docs/Process-07「门控登记」` 登记；**只做形态断言**）。属**新增约定/门控**，**不改**原有各节正文与 `ADR-0002 D4`。
+- **rev. 2026-11-05（INFRA-125t）**：**测试集补丁集**（`embench`、`libc-test`）随套件落 `tests/tset/<suite>/`（manifest `patch_dir`/`patch_series` 指向该目录，上游 commit 不变）；「范围与术语」/「目录形态」/「应用后一致性」/「文档约定」的台账/位置表述同步为 `components/*/changelog.md` + `tests/tset/*/changelog.md`（测试集补丁台账在 tset 目录），`check-component-changelog` 扫描面同步（**5 条断言与门控逻辑不变**）。属位置/文档同步，**不改** `ADR-0002 D4`。
+- **rev. 2026-11-08（INFRA-138t）**：新增「子模块（submodule）的获取、镜像与补丁集」——子模块按 `manifests/chipyard-submodules.lock.toml` 锁定（`lite` 标最小集）、**不参与补丁集**、以 `.cache/submodules/` bare 镜像离线分发，`fetch` 校验 commit、`sync_cache` 校验节点镜像。属**新增约定**，不改 `ADR-0002 D4`。
+- **rev. 2026-11-08（INFRA-140t）**：「子模块（submodule）的获取、镜像与补丁集」拆出两个标记——`lite` 保持 chipyard 上游最小集原义，新增 `dadao_extra` 表示本仓库额外需要的子模块（`riscv-isa-sim` / fesvr）；取用条件统一为 `lite or dadao_extra`，`fetch` 与 `sync_cache` 用同一并集。属**新标记 + 派生实现**，不改 `ADR-0002 D4`。
+- **rev. 2026-11-09（m12-infra-003，用户裁定「我们当然需要给子模块打 patch，现在不做，以后也要做」）**：「子模块（submodule）的获取、镜像与补丁集」由「子模块不参与补丁集」改为「子模块补丁集」——新增 manifest 声明 `[[component.submodule_patch]]`（`path`/`patch_dir`/`patch_series`，base 取 `submodule_lock` 的 pin）、目录落 `components/<component>/submodules/<path>/`、应用为「子模块内 base+1 + 组件 commit 记录 gitlink」、断言增至 ⑩（组件 HEAD 钉住子模块 HEAD）、`fetch` 的就绪判据放宽为「pin 或其后代且干净」；「应用流程」增第 7 条、「机器检查」增断言⑩。属**新增能力 + 派生实现**（E1/E5/E6 语义不变，各仓库各判一次），不改 `ADR-0002 D4`。
+- **rev. 2026-11-13（m14-linux-001，用户裁定「空 series 合法首篇」）**：新增**空补丁集首态**——组件可先声明 `patch_dir`/`patch_series` 而 `series` 零条目（合法条件三条见「目录形态」），`patches/.gitkeep` 为其唯一例外（`series` 非空即 FAIL）；E1 期望条数随之为 `base+0`（非空仍 `base+1`），「目录形态」/「提交式流程与不变量」/「机器检查」口径同步，判定收敛到 `check_patch_tree.py::expected_commit_count` 单一函数（断言 ⑦⑧⑨ 与 `--source-state` 共用）。属**新增合法状态 + 同笔收紧**（非空集断言一字不放宽），不改 `ADR-0002 D4`。
+- **rev. 2026-11-28（m20-infra-003，用户裁定「共享源树写权收归合并」）**：新增「写权：共享树只归合并，任务用私有树」——共享 `.work/source/<c>` 只由合并动作（`tools/infra/replay_source.sh`）或节点引导（`bootstrap_node.sh` step 5，单写者自证）写，任务用 `tools/infra/private_source.sh` 的私有树；`apply_series.py`/`make_patch.py` 对共享根加 rc=2 写守卫（非空 `DADAO_SHARED_SOURCE_OWNER` token 放行，空值拒绝；token 是单写者自证，不是身份认证）；`DADAO_SOURCE_ROOT` 统一源树根（默认值不变）。断言 ①–⑩ 语义不变，⑥⑨ 的红绿结论不变。
 - 相关决策变更记录见 `.tao/adr/adr-0002-build-orchestration.md` 的 `## 修订`（rev. 2026-09-23）。

@@ -5,7 +5,7 @@ The model itself is `idl/tools/idl_fp.py`, derived from `spec/SimRISC-07`
 (exact rational arithmetic, one rounding, IEEE flags).  It does not read the
 RTL, the pre-change binary, QEMU or gem5.  This module only re-exports the two
 entry points the probe needs and adds the DADAO ft write-width rule
-(`spec/SimRISC-07 §1.3`: an ft result writes only the low 32 bits of `rf`).
+(`spec/SimRISC-07 `: an ft result writes only the low 32 bits of `rf`).
 """
 from __future__ import annotations
 

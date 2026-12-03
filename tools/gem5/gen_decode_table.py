@@ -35,7 +35,7 @@ contract regression fail here instead of silently emitting a stale table.
 
 B0 scope: decode/format/field/opcode/sub-table dispatch only.  Execution
 semantics (B1-B7) are not part of this table; the batch column only fixes the
-B1-B7 boundary counts (38/8/42/63/28/30/55), frozen from the GEM5-002t §5
+B1-B7 boundary counts (38/8/42/63/28/30/55), frozen from the GEM5-002t
 figures (that report is no longer in the tree).
 """
 from __future__ import annotations
@@ -67,7 +67,7 @@ BATCH_NAMES = ["B1", "B2", "B3", "B4", "B5", "B6", "B7"]
 #     contracts any more (a resurrection fails here);
 #   * MATRIX_ABSENT_CONTRACT_REF names the ids the matrix does not know yet,
 #     with the contract reference the decoder stores for them.  The value is
-#     the contract's own section heading (`contract-fp §12` `rf_move`, which
+# the contract's own section heading (`contract-fp rf_move`, which
 #     lists rd2rf/rf2rd/rf2rf); it is written out, never derived from a
 #     mnemonic pattern.
 MATRIX_RETIRED_IDS = ("ft2ft_orri_rf", "fo2fo_orri_rf")
@@ -461,7 +461,7 @@ def validate_rf2rf(entries: list[Entry]) -> None:
 
     ``rf2rf`` replaced the retired ``ft2ft``/``fo2fo``: orri/``rf`` with
     ``immu6`` as the element count, ``dst_rf0`` + ``mreg_*`` rule references and
-    the five legality expressions of contract-fp §12.  ``rf2rf`` itself is
+    the five legality expressions of contract-fp . rf2rf itself is
     enforced by B5 (exec/b5.cc); this guard keeps the *data* from regressing.
     """
     by_id = {entry.id: entry for entry in entries}
@@ -513,7 +513,7 @@ def legality_cases(entries: list[Entry]) -> list[tuple[str, int, bool, str]]:
         cases.append((entry_id, entry.inst_with({"rfhb": 0}), True,
                       "scaleB dst rfHB=rf0 => ILLI (dst_rf0)"))
     # m19-gem5-001: swym N = immu18[11:0]; immu18[17:12] is SBZ
-    # (encode_sbz, SimRISC-12 §2).  N at its 12-bit maximum stays legal.
+    # (encode_sbz, SimRISC-12). N at its 12-bit maximum stays legal.
     swym = by_id["swym_oiii_imm"]
     cases.append(("swym_oiii_imm", swym.inst_with({"immu18": 0xFFF}), False,
                   "swym N=4095: immu18[17:12]=0 stays legal"))
@@ -539,7 +539,7 @@ def cpp_str(text: str) -> str:
 def cfx_allocated_codes(entries: list[Entry]) -> tuple[set[int], str]:
     """Allocated cfxha codes (0..63) and their contract legality expression.
 
-    The allocation is derived from ``.tao/contracts/contract-cfx-aliases.md §1``
+    The allocation is derived from .tao/contracts/contract-cfx-aliases.md
     (through ``tools/spec/cfx_allocation.py``) and cross-checked against
     ``contracts/opcodes.yaml`` ``trap_ciii_cfx.legality``: the two projections
     must be the same expression.  A drift on either side fails generation
@@ -765,7 +765,7 @@ def gen_negative(entries: list[Entry], coarse: dict[int, int],
                          "reason": f"opcode 0x{top:02x} sub-table 0x{ha:02x} "
                                    "is reserved"})
 
-    # Explicit identity/encoding regressions from GEM5-002t §3 + deletions.
+    # Explicit identity/encoding regressions from GEM5-002t + deletions.
     by_id = {entry.id: entry for entry in entries}
     curate = [
         ("0x5e000000", "ftfma_rrrr_rf",

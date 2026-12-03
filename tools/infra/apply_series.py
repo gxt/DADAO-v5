@@ -24,7 +24,7 @@ E5 (apply side):
 * the local commit exists only to keep the worktree clean; it is **never**
   pushed upstream.
 
-§7.x (per-patch idempotence): each patch is checked individually with
+.x (per-patch idempotence): each patch is checked individually with
 ``git apply --check --reverse``.  If a patch is already applied, it is
 skipped entirely (no ``git apply``, no mtime change).  Only patches that
 are not yet applied get ``git apply``.
@@ -55,7 +55,7 @@ merge action uses ``main-session``; a single-writer node bootstrap uses
 ``node-single-writer``); it is not an identity check.  Private targets are
 never guarded.
 
-Submodule patch sets (§14, rev. 2026-11-09)
+Submodule patch sets (rev. 2026-11-09)
 -------------------------------------------
 A component may declare ``[[component.submodule_patch]]`` entries (see
 ``tools/infra/submodule_patches.py``).  For each of them this tool
@@ -74,7 +74,7 @@ requires a clean worktree, and a submodule commit necessarily moves the parent
 gitlink.  Top-level and submodule patch sets therefore do not interfere: each
 is applied, verified and committed in its own repository, and the parent only
 records the resulting submodule commit.  When the component's patch set is
-changed later, the documented E5 recovery (§7 补注) applies to the *parent*:
+changed later, the documented E5 recovery ( 补注) applies to the *parent*:
 ``git reset --hard <base>``, then re-run this tool (the submodule commits are
 already ``base+1`` and are skipped idempotently).
 """
@@ -307,7 +307,7 @@ def apply_patch_set(
         else:
             target.unlink()
 
-    # §7.x: per-patch idempotence
+    # .x: per-patch idempotence
     skipped = 0
     applied = 0
     for patch in patches:

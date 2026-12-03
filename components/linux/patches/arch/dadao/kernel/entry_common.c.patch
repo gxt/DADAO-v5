@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/entry_common.c b/arch/dadao/kernel/entry_common.c
 new file mode 100644
-index 000000000..1fe64ed5e
+index 000000000..e0a3a7c04
 --- /dev/null
 +++ b/arch/dadao/kernel/entry_common.c
 @@ -0,0 +1,354 @@
@@ -33,9 +33,9 @@ index 000000000..1fe64ed5e
 + *     which is guarded by `CONFIG_GENERIC_ENTRY` (include/linux/thread_info.h
 + *     wraps the whole `SYSCALL_WORK_*` set in it), and that symbol also pulls
 + *     `kernel/entry/syscall-common.o` + `kernel/entry/syscall_user_dispatch.o`
-+ *     (`kernel/entry/Makefile: obj-$(CONFIG_GENERIC_SYSCALL)`), i.e. the
++ * (`kernel/entry/Makefile: obj-$(CONFIG_GENERIC_SYSCALL)`), i.e. the
 + *     seccomp/tracer/syscall-user-dispatch layer and the arch hooks behind it
-+ *     (`arch_syscall_is_vdso_sigreturn`, `syscall_rollback`, the syscall
++ * (`arch_syscall_is_vdso_sigreturn`, `syscall_rollback`, the syscall
 + *     tracepoints).  This port implements none of those features, so enabling
 + *     the symbol would compile a subsystem whose every branch is dead on this
 + *     machine.  The port therefore calls the same two generic functions those
@@ -43,36 +43,36 @@ index 000000000..1fe64ed5e
 + *     `__exit_to_user_mode_prepare()` + `exit_to_user_mode()` at exit — and
 + *     leaves out only the syscall-work step that has nothing to do here.  Both
 + *     live in `linux/irq-entry-common.h`, which is compiled already
-+ *     (CONFIG_GENERIC_IRQ_ENTRY).
++ * (CONFIG_GENERIC_IRQ_ENTRY).
 + *
 + *     What this port adds around it is the interrupt-enable state.  On this
 + *     machine the IE knob is the running mode monitor's source-mask row
-+ *     (asm/irqflags.h), and neither generic function writes arch state back —
++ * (asm/irqflags.h), and neither generic function writes arch state back —
 + *     they end with the architecture's job.  The generic tail leaves the row
 + *     the way `local_irq_disable()` put it, while the `escape` that follows does
 + *     not restore the row (it restores the hardware's global mask), so the word
 + *     the entry found is written back here: the user-return path then leaves the
 + *     IE state exactly as it found it, which is what the arch return path is
-+ *     responsible for on this machine.  (Removing it was *not* observed to break
++ *     responsible for on this machine. (Removing it was *not* observed to break
 + *     a probe: the mask is re-opened by the next entry too, so this is a
 + *     "state kept honest" measure rather than a demonstrated failure — see the
 + *     task book's 完成区.)
 + *
 + *  3. The trap-entry pair for a user-mode `trap` that is *not* a syscall
-+ *     (`dadao_trap_enter`/`dadao_trap_exit`).  Same shape as `arch/riscv`'s
++ * (`dadao_trap_enter`/`dadao_trap_exit`).  Same shape as `arch/riscv`'s
 + *     `do_page_fault()`: `irqentry_enter()` on the way in, `irqentry_exit()` on
 + *     the way out.  A sleep inside `irqentry_exit()` is safe here and *only*
 + *     here: the live hardware frame is `cfx_umon`'s, and the only writer of that
 + *     frame is a user-mode trap — every one of which records the same
 + *     `excp_prev_run_mode` (user) and `excp_prev_cfx_code` (cfx_umon), which is
 + *     the same argument that already lets a blocking syscall sleep in this frame
-+ *     (kernel/trap.S `.Lumon_retry`).
++ * (kernel/trap.S `.Lumon_retry`).
 + *
 + * Why the asynchronous vector is *not* in this file (see kernel/time.c for the
 + * call sites): its frame lives in `cfx_hart`, which is also the frame a
 + * kernel-mode TIMER uses.  A `schedule()` inside `irqentry_exit()` would keep
 + * that frame live across a switch, and the hardware state a return needs is the
-+ * saved `global_cfx_intr_mask`, which is internal (`spec/DADAO-12 §3.6`) and
++ * saved `global_cfx_intr_mask`, which is internal (`spec/DADAO-12`) and
 + * cannot be re-established by software; a kernel-mode delivery in the meantime
 + * would overwrite `excp_prev_run_mode`/`prev_cfx_code`/cause ip.  The port
 + * therefore takes the other form the task allows for the asynchronous entry —
@@ -85,7 +85,7 @@ index 000000000..1fe64ed5e
 + *  4. The asynchronous entry's two halves (ADR-0066 D4).  The short upper
 + *     half (`dadao_async_user_upper`) runs the ack/tick handler and decides
 + *     whether the lower half is needed; it must not sleep.  The lower half
-+ *     (`dadao_async_lower`) runs the return-to-user work loop and `schedule()`
++ * (`dadao_async_lower`) runs the return-to-user work loop and `schedule()`
 + *     after the hart frame was retired into cfx_umon, then escapes to user.
 + */
 +#include <linux/irq-entry-common.h>
@@ -343,7 +343,7 @@ index 000000000..1fe64ed5e
 +	 * always mean "where this task returns to": a `RETRY` (page-fault retry,
 +	 * a frame-restoring `rt_sigreturn`) keeps its address untouched, a
 +	 * `SKIP` gets its +4 now and resumes at offset 0 — the two are the same
-+	 * instruction stream (spec/DADAO-12 §5.3: the offsets differ only in the
++	 * instruction stream (spec/DADAO-12: the offsets differ only in the
 +	 * address they form from `excp_cause_ip`).
 +	 */
 +	if (policy == DADAO_TRAP_RESUME_SKIP) {

@@ -17,7 +17,7 @@ index 20f155f..69ad577 100644
 +        /*
 +         * A length of 0 means "measure it".  System mode goes through the
 +         * target's semihosting string hook: DADAO's pointers are physical
-+         * addresses (spec/Kaiwu §5.2) and must not be walked through the
++         * addresses (spec/Kaiwu「调用约定（传参/返回寄存器）」) and must not be walked through the
 +         * page table, while every other target keeps the default (which is
 +         * the same MMU walk as before).
 +         */

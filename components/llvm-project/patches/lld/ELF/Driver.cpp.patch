@@ -1,5 +1,5 @@
 diff --git a/lld/ELF/Driver.cpp b/lld/ELF/Driver.cpp
-index 51d9e3241..040a030e4 100644
+index 51d9e3241..bb442d418 100644
 --- a/lld/ELF/Driver.cpp
 +++ b/lld/ELF/Driver.cpp
 @@ -1327,8 +1327,9 @@ static SmallVector<StringRef, 0> getSymbolOrderingFile(Ctx &ctx,
@@ -19,7 +19,7 @@ index 51d9e3241..040a030e4 100644
      arg->claim();
    }
 +  // DADAO keeps the SHT_RELA record format for both dynamic tables
-+  // (contract-dynlink.md §4.1, ADR-0019 §D1): the implicit-addend (SHT_REL)
++  // (contract-dynlink.md, ADR-0019 §D1): the implicit-addend (SHT_REL)
 +  // path is not implemented, so an explicit -z rel is rejected instead of
 +  // producing a table the implementation cannot fill in.
 +  if (!rela && ctx.arg.emachine == EM_DADAO)
@@ -32,7 +32,7 @@ index 51d9e3241..040a030e4 100644
      if (ctx.arg.emachine == EM_MIPS)
        ctx.arg.sysvHash = true;
 +    else if (ctx.arg.emachine == EM_DADAO)
-+      // contract-dynlink.md §5 / ADR-0026 D3: a DADAO object emits **GNU hash
++      // contract-dynlink.md / ADR-0026 D3: a DADAO object emits **GNU hash
 +      // only** (musl ldso reads both tables, so SysV hash would be pure
 +      // overhead).  Unlike other targets there is no "both" default, so that a
 +      // forgotten --hash-style cannot silently produce a DT_HASH section.

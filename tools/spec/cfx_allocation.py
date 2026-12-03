@@ -7,7 +7,7 @@ M20（cfx 0.8.1）把 cfxha 分配改为 0–5 / 15 / 32 / 61–63（`cfx_llc` �
 reserved、`cfx_uart` 61 / `cfx_time` 62 / `cfx_power` 63）。此前
 ``generate_opcodes.py`` 与 ``check_legality_invariants.py`` 各自把「保留编号」
 表达式和范围文本**写死**——两处真源，spec 一改就得同步改代码，漏改则门控绿而语义错。
-本模块把分配投影收敛到契约：从合约 §1 标量别名表（`gen_cfx_aliases.py` 从 spec
+本模块把分配投影收敛到契约：从合约 标量别名表（`gen_cfx_aliases.py` 从 spec
 机械生成）读取已分配集合，再派生：
 
 * ``allocated_expr()`` —— legality 用的「cfxha 属于已分配 cfx」谓词（保留 ⇒ 不满足 ⇒ ILLI）；
@@ -40,7 +40,7 @@ _RANGE_RE = re.compile(r"(\d+)(?:\s*[–—\-]\s*(\d+))?")
 
 
 def _scalar_section(text: str) -> str:
-    """取合约 §1（标量别名表）正文；找不到 ⇒ 抛 ValueError（fail-closed）。"""
+    """取合约 （标量别名表）正文；找不到 ⇒ 抛 ValueError（fail-closed）。"""
     lines = text.splitlines()
     start = None
     for i, line in enumerate(lines):
@@ -54,7 +54,7 @@ def _scalar_section(text: str) -> str:
 
 
 def parse_scalar_table(text: str) -> dict[str, int]:
-    """解析 §1 标量别名表 → ``{cfxname: cfxha}``。
+    """解析 标量别名表 → {cfxname: cfxha}。
 
     只认 ``| `cfx_<name>` | `<code>` | <name> |`` 行；别名与 cfxname 列必须自洽。
     """

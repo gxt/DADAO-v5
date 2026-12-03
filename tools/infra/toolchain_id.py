@@ -316,7 +316,7 @@ def test_elf_with_build_id(build_id: bytes, *, with_sections: bool = True) -> by
                      PT_NOTE, 4, note_off, 0, 0, len(note), len(note), 4)
     if with_sections:
         blob[shstr_off:shstr_off + len(shstr)] = shstr
-        # section 1: .note.gnu.build-id, SHT_NOTE
+        # ELF section .note.gnu.build-id (SHT_NOTE)
         struct.pack_into(endian + "IIQQQQIIQQ", blob, sh_off + shentsize,
                          1, SHT_NOTE, 0, 0, note_off, len(note), 0, 0, 4, 0)
     return bytes(blob)

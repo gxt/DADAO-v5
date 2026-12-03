@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/traps.c b/arch/dadao/kernel/traps.c
 new file mode 100644
-index 000000000..9eeef1aee
+index 000000000..9f82b78c2
 --- /dev/null
 +++ b/arch/dadao/kernel/traps.c
 @@ -0,0 +1,812 @@
@@ -11,11 +11,11 @@ index 000000000..9eeef1aee
 + * kernel/trap.S captures the frame and calls dadao_trap_handler(); everything
 + * that decides *what* an exception means lives here:
 + *
-+ *   - the cause table (11 items, spec/DADAO-13 §2, contract-see §6.1);
++ *   - the cause table (11 items, spec/DADAO-13, contract-see)
 + *   - the dispatch: a registered probe may resume, anything else is fatal;
 + *   - dadao_die(): name the cause, dump the frame, stop through semihosting
 + *     SYS_EXIT with the code the exit-code segmentation requires;
-+ *   - the exit-code segmentation (spec/Kaiwu §7.1, user ruling
++ *   - the exit-code segmentation (spec/Kaiwu, user ruling
 + *     2026-11-15 "A'"): the kernel's own self-check failures use the guest
 + *     segment 0x01-0x7f (value = check point), unrecoverable exceptions use
 + *     the monitor segment 0xc0 | (mode << 4) | bit index.
@@ -63,7 +63,7 @@ index 000000000..9eeef1aee
 +#endif
 +#include <asm/trap.h>
 +
-+/* Semihosting SYS_EXIT: contract-semihosting §1/§2/§5 (rd16 = service,
++/* Semihosting SYS_EXIT: contract-semihosting // (rd16 = service,
 + * rb16 = argument block, and the block pointer is a PA: the responder reads
 + * guest memory through QEMU's identity debug translation). */
 +#define SEMIHOST_SYS_EXIT	0x18
@@ -100,7 +100,7 @@ index 000000000..9eeef1aee
 +}
 +
 +/* -------------------------------------------------------------------------
-+ * Exit codes (spec/Kaiwu §7.1, user ruling 2026-11-15 "A'")
++ * Exit codes (spec/Kaiwu, user ruling 2026-11-15 "A'")
 + * ------------------------------------------------------------------------- */
 +
 +/*
@@ -108,13 +108,13 @@ index 000000000..9eeef1aee
 + * point number, so the host sees *which* verdict the kernel rejected without
 + * parsing the console.  The numbering is per source file, in boot order:
 + *
-+ *   head.S    0x01 magic   0x02 version   0x03 size
-+ *   setup.c   0x04 hart_id 0x05 page_size_log2 0x06 kernel_base
++ *   head.S 0x01 magic 0x02 version 0x03 size
++ *   setup.c 0x04 hart_id 0x05 page_size_log2 0x06 kernel_base
 + *             0x07 image_range 0x08 start_kernel return address
-+ *   k1_pt.c   0x09 PT base 0x0a PT entry   0x0b ptw disabled
++ *   k1_pt.c 0x09 PT base 0x0a PT entry 0x0b ptw disabled
 + *             0x0c probe registration refused
-+ *   trap.S    0x0d undefined resume policy
-+ *   traps.c   0x0e re-entered handler  0x0f probe matched too often
++ *   trap.S 0x0d undefined resume policy
++ *   traps.c 0x0e re-entered handler 0x0f probe matched too often
 + *
 + * They stay <= 0x7f: the guest FAIL segment (and the semihosting SYS_EXIT
 + * subcode is the host exit status, so 0x100 would wrap to 0 and read as PASS).
@@ -131,7 +131,7 @@ index 000000000..9eeef1aee
 + * `bit3:0` the DADAO exception bit index, i.e. the exponent of the one-hot
 + * cause id (CFXMEM = 1 << 1 => 1, ILLI = 1 << 8 => 8).
 + *
-+ * The mode is *read from the frame* (`cfx_smon.excp_prev_run_mode`, §3.6)
++ * The mode is *read from the frame* (`cfx_smon.excp_prev_run_mode`)
 + * rather than assumed: the kernel runs in supv today, and the same expression
 + * keeps working when K4/K5 take the code from another mode.
 + */
@@ -139,19 +139,19 @@ index 000000000..9eeef1aee
 +	(0xc0UL | (((mode) & 0x3) << 4) | ((index) & 0xf))
 +
 +/*
-+ * "Other cfx" segment: §7.1 encodes CFXTRAP and CFXESC as `0x80 | cfxHA`, not
++ * "Other cfx" segment:  encodes CFXTRAP and CFXESC as `0x80 | cfxHA`, not
 + * as monitor bit indices (the two causes are cfx-to-cfx control transfers, so
 + * what identifies them is the cfx that received them, not the frame's mode).
 + *
 + * The kernel's supv vector runs inside the cfx that took the exception —
 + * cfx_smon (cfxHA 2) for supv synchronous exceptions — so the value is read
-+ * from that cfx's identity register (cg7 rc0, §3.8) instead of being hardcoded.
++ * from that cfx's identity register (cg7 rc0) instead of being hardcoded.
 + * K4 (user-mode cfx: umon/jmon) must take the cfxHA from the exception path and
 + * keep the same expression.
 + */
 +#define DADAO_EXIT_OTHER_CFX(cfxha)	(0x80UL | ((cfxha) & 0x3fUL))
 +
-+/* The 12 causes of spec/DADAO-12 §3.5 (contract-see §6.1) live in asm/trap.h so
++/* The 12 causes of spec/DADAO-12 (contract-see) live in asm/trap.h so
 + * the self-tests and the dispatcher share one definition; the table below is
 + * in bit order.  A page-table fault is the single cause `PTWFAULT`; its detail is the
 + * separate `cfx_ptw cg8 rc4` register, so the table carries the cause only. */
@@ -177,7 +177,7 @@ index 000000000..9eeef1aee
 +
 +/* The name of @cause for the one-line diagnostics, or NULL when the id is not
 + * one of the 12 synchronous causes.  `excp_cause_id` is one-hot in `[15:0]`
-+ * (spec/DADAO-12 §3.5); a page-table fault is the single cause `PTWFAULT`, its
++ * (spec/DADAO-12); a page-table fault is the single cause `PTWFAULT`, its
 + * reason is the separate `cfx_ptw cg8 rc4` detail. */
 +const char *dadao_cause_name(unsigned long cause)
 +{
@@ -191,7 +191,7 @@ index 000000000..9eeef1aee
 +}
 +
 +/*
-+ * Bit index of a one-hot cause id (spec/Kaiwu §7.1 takes the DADAO
++ * Bit index of a one-hot cause id (spec/Kaiwu takes the DADAO
 + * exception bit index).  For the 12-item table the result is one of
 + * 0/1/2/3/7/8/9/10/11/12/13/15; the derivation is mechanical and stays
 + * deterministic for an id outside the table too.
@@ -200,7 +200,7 @@ index 000000000..9eeef1aee
 +{
 +	/*
 +	 * __ffs() is already the 0-based index (CFXMEM = 1 << 1 => 1); the
-+	 * 4-bit mask is the field width of §7.1 (`bit3:0`).  A cause outside
++	 * 4-bit mask is the field width of (`bit3:0`).  A cause outside
 +	 * the 12-item table therefore still lands on a real bit index instead
 +	 * of needing a new convention.  `__ffs(0)` is undefined, so an empty id
 +	 * is given index 0 explicitly.
@@ -316,15 +316,15 @@ index 000000000..9eeef1aee
 +}
 +
 +/*
-+ * The exit code of a fatal synchronous exception (spec/Kaiwu §7.1):
++ * The exit code of a fatal synchronous exception (spec/Kaiwu):
 + *
-+ *   CFXTRAP / CFXESC  "other cfx" segment, 0x80 | cfxHA            (0x82 here)
-+ *   everything else   monitor segment, 0xc0 | (mode << 4) | index
++ *   CFXTRAP / CFXESC  "other cfx" segment, 0x80 | cfxHA (0x82 here)
++ *   everything else monitor segment, 0xc0 | (mode << 4) | index
 + *
 + * `index` is derived mechanically from the one-hot cause id (`__ffs`), so a
 + * cause outside the 12-item table still gets a code without a new convention
 + * (the console keeps printing the raw id).  `mode` is read from the frame
-+ * (`cfx_smon.excp_prev_run_mode`, §3.6) rather than assumed.
++ * (`cfx_smon.excp_prev_run_mode`) rather than assumed.
 + */
 +unsigned long dadao_exit_code(unsigned long cause)
 +{
@@ -352,7 +352,7 @@ index 000000000..9eeef1aee
 +			    dadao_exit_code(cause));
 +}
 +
-+/* The kernel's own verdict failed (guest segment, §7.1). */
++/* The kernel's own verdict failed (guest segment). */
 +static void __noreturn dadao_selfcheck(unsigned int checkpoint, const char *why,
 +				       struct pt_regs *regs, unsigned long cause,
 +				       unsigned long info)
@@ -375,7 +375,7 @@ index 000000000..9eeef1aee
 +/*
 + * Called from kernel/trap.S with the captured frame, `excp_cause_id` and
 + * `excp_cause_info`.  Returns one of DADAO_TRAP_RESUME_{RETRY,SKIP} — the only
-+ * two offsets `escape` accepts (spec/DADAO-12 §5.3) — or never returns.
++ * two offsets `escape` accepts (spec/DADAO-12) — or never returns.
 + *
 + * The frame's `ip` is the read-only register `rb0` mirrored into the slot rb0
 + * would otherwise occupy (the union layout of asm/ptrace.h, m14-linux-046), so
@@ -530,9 +530,9 @@ index 000000000..9eeef1aee
 +#ifdef CONFIG_DADAO_K2_SELFTEST_UNKNOWN
 +	/*
 +	 * Probe-build hook (K2 gate case P4): `cfx_smon.excp_cause_id` is
-+	 * hardware-read-only (spec/DADAO-12 §3.6, "HW"), so the only way to
++	 * hardware-read-only (spec/DADAO-12, "HW"), so the only way to
 +	 * show the unknown-cause path is to corrupt the value the dispatcher
-+	 * receives.  Bit 5 is one of the reserved bits (§3.6: 1<<4..1<<6), so
++	 * receives.  Bit 5 is one of the reserved bits (1<<4..1<<6), so
 +	 * the result is not in the 12-item table (and the dispatcher derives its
 +	 * monitor bit index mechanically: __ffs(1 << 5) & 0xf == 5).  Only a probe
 +	 * image sets this symbol; the K2 image never does.
@@ -560,7 +560,7 @@ index 000000000..9eeef1aee
 +
 +	/*
 +	 * A page-table fault carries its reason separately: `cfx_ptw cg8 rc4` is a
-+	 * 16-bit one-hot detail (contract-see §6.1.1).  Read it before the probe
++	 * 16-bit one-hot detail (contract-see).  Read it before the probe
 +	 * match so a malformed value is named even when a probe is registered, and
 +	 * never let it be guessed as a page-fault reason.
 +	 */
@@ -729,7 +729,7 @@ index 000000000..9eeef1aee
 + * Install the vector.  The kernel runs as cfx_smon/supv (the SEE handover sets
 + * the run mode; the cfx stays smon), so this is a write to its own cfx: the cfx
 + * axis is bypassed for self access and the cg2 row is delegated to supv by the
-+ * boot SEE's hypv_cg_reg_deleg (DADAO-13 §1).
++ * boot SEE's hypv_cg_reg_deleg (DADAO-13).
 + */
 +void __init dadao_supv_vector_install(void)
 +{
@@ -743,7 +743,7 @@ index 000000000..9eeef1aee
 +
 +/*
 + * The dispatch table, as the kernel will use it.  The K2 gate derives the
-+ * expected table from spec/DADAO-13 §2 and compares it with this line, so the
++ * expected table from spec/DADAO-13 and compares it with this line, so the
 + * printed names/ids are the ones the dispatcher really matches on.
 + */
 +void __init dadao_cause_report(void)

@@ -48,7 +48,7 @@ def linux_source_dir() -> Path:
     """Component source checkout (``make fetch`` creates it, patches apply in it).
 
     ``DADAO_LINUX_SOURCE`` overrides it: a task that runs kernel builds while
-    another task owns the shared component tree (write-mutex, AGENTS.md §3)
+    another task owns the shared component tree (write-mutex, AGENTS.md)
     points the whole Linux tooling at its own replay of the locked patch series
     instead of reading a tree someone else is editing.
     """

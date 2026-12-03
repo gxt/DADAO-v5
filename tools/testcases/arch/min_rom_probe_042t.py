@@ -3,7 +3,7 @@
 
 Contract sources (spec-first; encodings NOT taken from QEMU):
   - contracts/opcodes.yaml            (instruction op/ha/masks)
-  - .tao/contracts/contract-elf.md §1/§5/§6
+  - .tao/contracts/contract-elf.md
   - .tao/adr/adr-0004-test-machine.md (D1 memory map, D2.2/D2.3 load paths)
 
 What it checks (each printed as "[PASS]/[FAIL] name: expected -> actual"):
@@ -26,7 +26,7 @@ What it checks (each printed as "[PASS]/[FAIL] name: expected -> actual"):
       e_flags reserved / e_type / Phdr out of file bounds / p_filesz > p_memsz /
       segment outside mapped regions / truncated header / non-ELF without -bios.
       Cases enforced by the upstream loader (EI_CLASS/EI_DATA/e_machine/Phdr-oob)
-      assert only a non-zero exit -- contract-elf.md §6.1.2 constrains the
+      assert only a non-zero exit -- contract-elf.md constrains the
       'non-zero exit + load-error layer', not the wording (rev. 2026-10-09).
     * oversize: ELF segment > RAM; raw-bin ROM blob > 64 KiB; raw-bin RAM image
       > 16 MiB (message must carry the actual size and the limit).
@@ -465,7 +465,7 @@ def _expect_load_error(blob, name, *needles):
 def _expect_reject(blob, name):
     """Reject must be non-zero exit.  No message needle: for cases handled by
     the upstream loader (hw/core/loader.c) the text is not ours to fix --
-    contract-elf.md §6.1.2 only constrains 'non-zero exit + load-error layer',
+    contract-elf.md only constrains 'non-zero exit + load-error layer',
     not the wording (rev. 2026-10-09)."""
     p = write_tmp(name, blob)
     rc, err = run_qemu(elf_path=p)

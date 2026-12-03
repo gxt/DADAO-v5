@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/Kconfig b/arch/dadao/Kconfig
 new file mode 100644
-index 000000000..7e3eea877
+index 000000000..8cd32b098
 --- /dev/null
 +++ b/arch/dadao/Kconfig
 @@ -0,0 +1,141 @@
@@ -10,7 +10,7 @@ index 000000000..7e3eea877
 +#
 +# K0 scope: a kernel that links.  No SMP, no device tree, no UART, no PCI;
 +# the console is a semihosting stub and the boot ABI is the fixed boot info
-+# block (spec/Kaiwu §6.3, contract-linux-boot).
++# block (spec/Kaiwu, contract-linux-boot).
 +
 +config DADAO
 +	def_bool y
@@ -43,7 +43,7 @@ index 000000000..7e3eea877
 +	select ARCH_HAS_SYSCALL_WRAPPER
 +	# clone(2) carries `tls` as its *4th* argument (flags, newsp, parent_tidptr,
 +	# tls, child_tidptr) -- the order musl's `clone` stub sends and
-+	# contract-syscall §10 describes; the generic table has both orders behind
++	# contract-syscall describes; the generic table has both orders behind
 +	# this symbol (m14-linux-024).
 +	select CLONE_BACKWARDS
 +	help
@@ -87,7 +87,7 @@ index 000000000..7e3eea877
 +	default 13
 +	help
 +	  The largest buddy order equals one superpage: 2^13 x 64 KiB = 512 MiB,
-+	  the size of the `SPF` superpage (spec/DADAO-12 §2.2.2), so the
++	  the size of the `SPF` superpage (spec/DADAO-12), so the
 +	  allocator's biggest block and the machine's biggest leaf mapping are
 +	  the same object (user ruling 2026-11-20, m14-linux-028).  arm64 makes
 +	  the same choice for its 64 KiB pages.

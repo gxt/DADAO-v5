@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k5_clock_selftest.c b/arch/dadao/kernel/k5_clock_selftest.c
 new file mode 100644
-index 000000000..a2e26afda
+index 000000000..6b462c7cb
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_clock_selftest.c
 @@ -0,0 +1,144 @@
@@ -16,11 +16,11 @@ index 000000000..a2e26afda
 + *
 + * Cases (the gate parses the `K5 clock:` lines):
 + *
-+ *   T1  clocksource / sched_clock: read the registered clocksource twice
-+ *       (non-decreasing, and moving at all) and compare each read with
++ *   T1 clocksource / sched_clock: read the registered clocksource twice
++ * (non-decreasing, and moving at all) and compare each read with
 + *       `sched_clock()`.  Both must be the same counter, so the offset
 + *       `raw - sched_clock` stays constant within the derived tolerance.
-+ *   T4  stability / timekeeping source: sample the registered clocksource over
++ *   T4 stability / timekeeping source: sample the registered clocksource over
 + *       a window (monotone, moving) and `ktime_get()` across a sub-period
 + *       window.  ktime must advance by a positive amount smaller than half a
 + *       period and track the clocksource — a timekeeper still on the 10 ms

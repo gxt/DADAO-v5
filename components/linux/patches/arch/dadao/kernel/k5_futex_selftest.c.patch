@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k5_futex_selftest.c b/arch/dadao/kernel/k5_futex_selftest.c
 new file mode 100644
-index 000000000..3bd63f292
+index 000000000..001e981ce
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_futex_selftest.c
 @@ -0,0 +1,1036 @@
@@ -10,7 +10,7 @@ index 000000000..3bd63f292
 + * m14-linux-025).
 + *
 + * What this proves, and where every expectation comes from
-+ * (contract-syscall §11, spec/SimRISC-12 §1, Linux futex(2)):
++ * (contract-syscall, spec/SimRISC-12, Linux futex(2)):
 + *
 + *   F1  `FUTEX_WAIT`'s "check the user word, then sleep" is atomic and a
 + *       wake is never lost: a waiter that finds its expected value sleeps, a
@@ -21,21 +21,21 @@ index 000000000..3bd63f292
 + *   F1A the negative half: the program reads the word, the waker changes it
 + *       *before* the `FUTEX_WAIT`, and `FUTEX_WAKE` has already found no
 + *       waiter.  The wait must still return `-EAGAIN` — the recheck under the
-+ *       hash-bucket lock is what makes the pair atomic (§11).  A kernel that
++ *       hash-bucket lock is what makes the pair atomic .  A kernel that
 + *       skipped the recheck would sleep; the probe detects that from the
 + *       waker's side (the waiter never reported, and it is asleep).
 + *   F2  `FUTEX_WAKE(n)` wakes exactly n waiters: three waiters sleep on one
 + *       word, `WAKE(2)` returns 2 and exactly two of them leave the sleeping
 + *       state, `WAKE(1)` then takes the third.
-+ *   F3  user `cmpxchg` is an `lr`/`sc` loop: two threads raise the same
++ *   F3 user `cmpxchg` is an `lr`/`sc` loop: two threads raise the same
 + *       compare-and-exchange on one word and exactly one of them stores; the
 + *       other re-reads, sees the new value and stores nothing.  The losing
 + *       thread also shows the *spurious* failure path: its `sc` after an
 + *       exception entry fails, and its loop retries from a fresh `lr`.
 + *   F4  `lr`…`sc` cannot cross a syscall: with nothing in between `sc`
 + *       succeeds, with a `trap` in between it fails and stores nothing
-+ *       (spec/SimRISC-12 §1「保留机制」: 异常或中断进入 clears the hart's
-+ *       reservation; §11 repeats it for syscalls).
++ * (spec/SimRISC-12 「保留机制」: 异常或中断进入 clears the hart's
++ *       reservation; repeats it for syscalls).
 + *   F5  `FUTEX_REQUEUE` moves a waiter from one word to another without
 + *       waking it, and a later `FUTEX_WAKE` on the destination reaches it.
 + *   F6  `FUTEX_WAIT_BITSET`/`FUTEX_WAKE_BITSET` match on the bitset: a wake
@@ -61,7 +61,7 @@ index 000000000..3bd63f292
 + *
 + * One image, one verdict: every case prints its values (`K5 check <name>
 + * want=… got=… ok|FAIL`), a violated expectation names itself and ends the
-+ * boot (spec/Kaiwu §7.1), and a clean run ends with `SYS_EXIT(0)`.
++ * boot (spec/Kaiwu), and a clean run ends with `SYS_EXIT(0)`.
 + */
 +#include <linux/completion.h>
 +#include <linux/errno.h>
@@ -93,7 +93,7 @@ index 000000000..3bd63f292
 +#include <asm/unistd.h>
 +
 +/*
-+ * Guest FAIL segment (spec/Kaiwu §7.1, 0x01-0x7f).  kernel/process.c owns
++ * Guest FAIL segment (spec/Kaiwu, 0x01-0x7f).  kernel/process.c owns
 + * 0x30-0x32, k4_selftest.c 0x33-0x3a, k4_switch_selftest.c 0x40-0x45,
 + * k4_kthread_selftest.c 0x50-0x52, k5_syscall_selftest.c 0x60-0x68 and
 + * k5_clone_selftest.c 0x70-0x77; this probe takes 0x78-0x7f.
@@ -164,7 +164,7 @@ index 000000000..3bd63f292
 +#define K5F_SCRIPT_CMPXCHG	5
 +#define K5F_SCRIPT_EXITNOW	6
 +
-+/* The probe's own umon functions (the contract defines 0 and 1, DADAO-22 §2). */
++/* The probe's own umon functions (the contract defines 0 and 1, DADAO-22). */
 +#define K5F_TRAP_REG		0x2c01	/* rd21 = clone tid, rd22 = script */
 +#define K5F_TRAP_ARM		0x2c02	/* park until the child reaches its wait */
 +#define K5F_TRAP_F4		0x2c03	/* F4's report */
@@ -396,7 +396,7 @@ index 000000000..3bd63f292
 +/* The waiter the first half of F2 left asleep (set where the state is clear). */
 +static struct k5f_slot *k5f_f2_left;
 +
-+/* How many of @n slots are awake (runnable, or already gone after their wake) /
++/* How many of @n slots are awake (runnable, or already gone after their wake)
 + * still asleep in their wait. */
 +static int k5f_count_running(struct k5f_slot **slots, int n)
 +{
@@ -720,9 +720,9 @@ index 000000000..3bd63f292
 + * case checks the three facts that make the clear real:
 + *
 + *   - the child's `clear_child_tid` *is* the word the program named (the flag
-+ *     reached `copy_process()` through the ABI's 5th argument);
++ *     reached `copy_process()` through the ABI's 5th argument)
 + *   - the address space had another user at that moment (`mm_users > 1`, the
-+ *     precondition `mm_release()` puts on the clear);
++ *     precondition `mm_release()` puts on the clear)
 + *   - the word is 0 when the parent runs again — the child finished exiting
 + *     before another task got the CPU (a blocked task is the only hand-over on
 + *     this port).

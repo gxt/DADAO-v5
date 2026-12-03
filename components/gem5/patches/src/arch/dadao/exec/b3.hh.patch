@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b3.hh b/src/arch/dadao/exec/b3.hh
 new file mode 100644
-index 0000000..3b6a6a0
+index 0000000..58fa244
 --- /dev/null
 +++ b/src/arch/dadao/exec/b3.hh
 @@ -0,0 +1,94 @@
@@ -12,7 +12,7 @@ index 0000000..3b6a6a0
 +//
 +// Source of truth: the B3 ids in contracts/opcodes.yaml, the same-id rows of
 +// the GEM5-002t semantic matrix, spec/SimRISC-04, spec/SimRISC-05,
-+// spec/SimRISC-12 and contract-isa §6/§7.  Only the 42 B3 ids are
++// spec/SimRISC-12 and contract-isa. Only the 42 B3 ids are
 +// implemented; every other decoded instruction reports NotB3.
 +//
 +// All B3 instructions are register-only (no memory access, no alignment

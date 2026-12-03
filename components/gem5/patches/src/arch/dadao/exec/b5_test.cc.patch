@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b5_test.cc b/src/arch/dadao/exec/b5_test.cc
 new file mode 100644
-index 0000000..22a4421
+index 0000000..03dd3c5
 --- /dev/null
 +++ b/src/arch/dadao/exec/b5_test.cc
 @@ -0,0 +1,2210 @@
@@ -12,8 +12,8 @@ index 0000000..22a4421
 + * src/arch/dadao/{exec/b5.cc,exec/b5_test.cc,decode/decode.cc}.
 + *
 + * Everything here is derived from spec/SimRISC-02 (block assignment),
-+ * spec/SimRISC-06 (control flow), spec/SimRISC-00 §2.4 (RAS),
-+ * contract-isa §3.3.3/§4/§6.5/§8 and contract-fp §12 -- never from another
++ * spec/SimRISC-06 (control flow), spec/SimRISC-00 (RAS),
++ * contract-isa and contract-fp -- never from another
 + * implementation:
 + *   * the 29 B5 ids are listed one by one and must equal the live decode-table
 + *     B5 set (batch membership is never guessed from a mnemonic);
@@ -155,7 +155,7 @@ index 0000000..22a4421
 +};
 +
 +const Oracle kOracle[] = {
-+    // register block copies (contract-isa §3.3.3/§4, contract-fp §12)
++    // register block copies (contract-isa, contract-fp)
 +    {"rd2rd_orri_rd", T_COPY, "orri", G_RD, G_RD, "rdhb", "rdhc",
 +     CS_N, BR_N, false},
 +    {"rd2ra_orri_ra", T_COPY, "orri", G_RA, G_RD, "rahb", "rdhc",
@@ -174,7 +174,7 @@ index 0000000..22a4421
 +     CS_N, BR_N, false},
 +    {"rf2rf_orri_rf", T_COPY_NO_RF0, "orri", G_RF, G_RF, "rfhb", "rfhc",
 +     CS_N, BR_N, false},
-+    // conditional assignment (contract-isa §6.5)
++    // conditional assignment (contract-isa)
 +    {"cs.n_rrrr_rd", T_CS, "rrrr", G_RD, G_RD, "rdhb", "rdhc",
 +     CS_N, BR_N, false},
 +    {"cs.z_rrrr_rd", T_CS, "rrrr", G_RD, G_RD, "rdhb", "rdhc",
@@ -185,7 +185,7 @@ index 0000000..22a4421
 +     CS_EQ, BR_N, false},
 +    {"cs.ne_rrrr_rd", T_CS, "rrrr", G_RD, G_RD, "rdhc", "rdhd",
 +     CS_NE, BR_N, false},
-+    // conditional branches (contract-isa §8.2)
++    // conditional branches (contract-isa)
 +    {"br.n_riii_rd", T_BR, "riii", G_RD, G_RD, nullptr, nullptr,
 +     CS_N, BR_N, false},
 +    {"br.nn_riii_rd", T_BR, "riii", G_RD, G_RD, nullptr, nullptr,
@@ -206,12 +206,12 @@ index 0000000..22a4421
 +     CS_N, BR_RB_Z, false},
 +    {"br.nz_riii_rb", T_BR, "riii", G_RB, G_RB, nullptr, nullptr,
 +     CS_N, BR_RB_NZ, false},
-+    // unconditional jumps (contract-isa §8.3)
++    // unconditional jumps (contract-isa)
 +    {"jump_iiii_rb", T_JUMP, "iiii", G_RB, G_RB, nullptr, nullptr,
 +     CS_N, BR_N, true},
 +    {"jump_rrii_rb", T_JUMP, "rrii", G_RB, G_RB, nullptr, nullptr,
 +     CS_N, BR_N, false},
-+    // call / ret (contract-isa §8.4/§8.5/§8.6)
++    // call / ret (contract-isa)
 +    {"call_iiii_ra", T_CALL, "iiii", G_RA, G_RA, nullptr, nullptr,
 +     CS_N, BR_N, true},
 +    {"call_rrii_ra", T_CALL, "rrii", G_RA, G_RA, nullptr, nullptr,
@@ -1144,7 +1144,7 @@ index 0000000..22a4421
 +    checkCopyOverlap("rd2rd_orri_rd", "rdhb", "rdhc", G_RD);
 +    checkCopyOverlap("rb2rb_orri_rb", "rbhb", "rbhc", G_RB);
 +    // m13-spec-010: the rf-group block copy forbids *any* overlap, complete
-+    // coincidence included (contract-fp §12).
++    // coincidence included (contract-fp).
 +    checkCopyOverlap("rf2rf_orri_rf", "rfhb", "rfhc", G_RF);
 +
 +    // Cross-group same index is legal and must not be treated as overlap.
@@ -1206,7 +1206,7 @@ index 0000000..22a4421
 +    }
 +
 +    // rf2rf (m13-spec-010): rf-group block copy, full 64 bits per element,
-+    // no conversion, no rounding, no flag update (contract-fp §12).
++    // no conversion, no rounding, no flag update (contract-fp).
 +    {
 +        MockContext ctx;
 +        initContext(ctx);

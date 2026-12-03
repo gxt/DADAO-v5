@@ -21,10 +21,10 @@ The probe checks the test-machine convention after ADR-0061 (including R2):
     it raises the current cfx's ``CFXESC`` and changes nothing.
 
 Expectations are derived by hand from the frozen spec / contract:
-  - spec/DADAO-12 §4.1-§4.4 (monitor async mask), §4.7 (cg15 seven slots,
-    timer), §4.9 (cfx_pmem DMA), §5.1/§5.4 (escape frame selector, capture),
-    §5.2/§5.3 (sync entry/exit, escape on cg5).
-  - .tao/contracts/contract-see.md §3 «统一异步中断（测试机约定，hart-first）».
+  - spec/DADAO-12 - (monitor async mask), (cg15 seven slots,
+    timer), (cfx_pmem DMA), / (escape frame selector, capture),
+    / (sync entry/exit, escape on cg5).
+  - .tao/contracts/contract-see.md «统一异步中断（测试机约定，hart-first）».
   Never from the QEMU implementation.
 
 Observation channels: everything (frame fields, pending bits, counters) is
@@ -82,7 +82,7 @@ CONTRACT_SEE = os.path.join(_REPO, ".tao", "contracts", "contract-see.md")
 PATCH_DIR = os.path.join(_REPO, "components", "qemu", "patches", "target", "dadao")
 PATCH_FILES = ("cpu.h.patch", "cpu.c.patch", "helper.c.patch")
 
-# TESTCASES-094t §1: the body runs at RESET_PC + 0x1000 after the shared
+# TESTCASES-094t : the body runs at RESET_PC + 0x1000 after the shared
 # power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 
@@ -95,7 +95,7 @@ MON_CG = 15
 MON_MASK_RC = 3
 PMEM_DMA_CG = 15
 
-# cfx_hart cg15 (DADAO-12 §4.7; ADR-0061 D7): rc0..rc6, rc7-rc15 reserved.
+# cfx_hart cg15 (DADAO-12 ; ADR-0061 D7): rc0..rc6, rc7-rc15 reserved.
 RC_PREV_MODE, RC_PREV_CFX, RC_CAUSE_IP = 0, 1, 2
 RC_FRAME, RC_PENDING, RC_VECTOR, RC_SWITCH = 4, 5, 15, 14
 
@@ -129,7 +129,7 @@ ALL1 = (1 << 64) - 1
 DELEG_OPEN = 0xFFFFFFFFFFFE7FC7
 
 EXIT_PASS = 0x00
-EXIT_FAIL = 0x61   # guest FAIL segment (spec/Kaiwu §7.1)
+EXIT_FAIL = 0x61   # guest FAIL segment (spec/Kaiwu)
 
 # Timing-model-neutral bounds (TESTCASES-102t).
 DELTA_NS = 10_000_000
@@ -269,7 +269,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t §0)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t)."""
     return _prelude.exit_seq(code)
 
 
@@ -533,7 +533,7 @@ def build_smon_handler():
 
 def build_hart_sync_handler():
     """cfx_hart's own supv sync vector: `escape` frame errors raise CFXESC in
-    the *current cfx* (§5.1), i.e. here.  Record the cause and skip the
+    the *current cfx* , i.e. here. Record the cause and skip the
     instruction through cfx_hart's own cg5 frame."""
     a = Asm()
     a.emit(cfx2rd(HART_HA, 5, CG5_CAUSE_ID_RC, 30))
@@ -796,7 +796,7 @@ def hmon_setup(vector_off=OFF_MAIN_HND):
     ins += load_rd(21, hmon_addr(OFF_SMON_HND))
     ins += [cfx2rc(SMON_HA, 2, CG3_EXCP_VECTOR_RC, 21)]
     # cfx_hart supv sync vector: `escape` frame errors raise CFXESC in the
-    # current cfx (§5.1), which inside the async handler is cfx_hart itself.
+    # current cfx , which inside the async handler is cfx_hart itself.
     ins += load_rd(21, hmon_addr(OFF_HART_SYNC_HND))
     ins += [cfx2rc(HART_HA, 2, CG3_EXCP_VECTOR_RC, 21)]
     # cfx_hart cg15: supv async vector + fixed switch mode; masks stay at reset.

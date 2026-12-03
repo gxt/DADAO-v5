@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
+index 0000000..370089c710a502a52ff669f4dd671ee71a97b02f
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 @@ -0,0 +1,636 @@
@@ -49,19 +49,19 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +  // the windows the host loader must never write.  The SoC configuration
 +  // supplies both from the machine address map; there is deliberately no
 +  // default, so an absent/empty table is an elaboration error instead of a
-+  // silently mis-placed load (`spec/Kaiwu §1.1`/§6).
++  // silently mis-placed load (`spec/Kaiwu「核内地址空间划分（测试机约定）」`/「加载与 bootrom」).
 +  loadWindows: Option[Seq[LoadWindow]] = None,
 +  loadReadOnly: Option[Seq[(BigInt, BigInt)]] = None,
 +  // m12-007: the hmon SRAM base that is the reset value of
-+  // `cfx_hmon_hypv_excp_vector` (`DADAO-13 §1`) and the power stub's copy
-+  // target (`§6.2`), plus the BootROM window.  All come from the machine
++  // `cfx_hmon_hypv_excp_vector` (`DADAO-13「cg3 - hypv mode 寄存器」`) and the power stub's copy
++  // target , plus the BootROM window.  All come from the machine
 +  // address map; there is no default, so an absent value is an elaboration
 +  // error instead of a silently wrong handoff.
 +  hmonBase: Option[BigInt] = None,
 +  hmonSize: Option[BigInt] = None,
 +  // m16-chipyard-019: the smon SRAM base/size — reset of `cfx_smon`'s
-+  // `hypv_excp_vector` and the anchor of its cg7 block 0 (`DADAO-12 §2.1`,
-+  // `contract-see §3`).  Vast-only; Tiny has no smon and leaves these None.
++  // `hypv_excp_vector` and the anchor of its cg7 block 0 (`DADAO-12「核内地址空间」`,
++  // `contract-see「cfx 与权限」`).  Vast-only; Tiny has no smon and leaves these None.
 +  smonBase: Option[BigInt] = None,
 +  smonSize: Option[BigInt] = None,
 +  bootromBase: Option[BigInt] = None,
@@ -71,7 +71,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +  //   * `false` (`Kaiwu-Tiny`): no `cfx_ptw` on the machine, so the window is
 +  //     simply not backed and every access there is plain `CFXMEM`;
 +  //   * `true` (`Kaiwu-Vast`): the window's fate is `cfx_ptw_enable`
-+  //     (`DADAO-12` §2.2, `contract-tlb` §10 TLB-40…TLB-43) — 0 bypasses the
++  //     (`DADAO-12`「虚实地址转换」, `contract-tlb`「访存判定顺序（先地址类、再 ptw_enable）」 TLB-40…TLB-43) — 0 bypasses the
 +  //     TLB and faults, 1 enters the walker.
 +  //
 +  // It is also what makes this machine implement `cfx_ptw`'s register face
@@ -82,7 +82,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +  // `false` on both profiles (see the note there).
 +  useVM: Boolean = false,
 +  // m16-chipyard-007: the physical memory window the page tables live in
-+  // (`spec/Kaiwu §1.1` PA RAM, `DADAO-12 §2.2.1`: PTBR, table pages and the
++  // (`spec/Kaiwu「核内地址空间划分（测试机约定）」` PA RAM, `DADAO-12「超页的地址转换」`: PTBR, table pages and the
 +  // mapping targets must be in physical memory).  Required on a translating
 +  // machine: an absent window is an elaboration error, not a walk that reads
 +  // nowhere.
@@ -102,7 +102,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +  hartBase: Option[BigInt] = None,
 +  hartSize: Option[BigInt] = None,
 +  // m16-chipyard-022: the `cfx_pmem` SRAM window in core addresses
-+  // (`spec/Kaiwu §1.1`: 0x83ff_0000_0000) and its size (8 KiB since
++  // (`spec/Kaiwu「核内地址空间划分（测试机约定）」`: 0x83ff_0000_0000) and its size (8 KiB since
 +  // `m20-spec-003`).  Vast-only; Tiny has no cfx_pmem.
 +  pmemBase: Option[BigInt] = None,
 +  pmemSize: Option[BigInt] = None,
@@ -113,33 +113,33 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +  // cfx_power's 8 KiB SRAM (`m20-spec-003`).  The BootROM stays the reset
 +  // vector / `cg6` ROM block.  `m20-chipyard-009` makes `cfx_power` a two-block
 +  // cfx on Vast: block 0 = BootROM (reset vector), block 1 = this 8 KiB SRAM
-+  // (`spec/Kaiwu §3`).  Tiny leaves both None ⇒ no second block.
++  // (`spec/Kaiwu「cfx 与权限」`).  Tiny leaves both None ⇒ no second block.
 +  powerBase: Option[BigInt] = None,
 +  powerSize: Option[BigInt] = None
 +)
 +
-+/** `cfxha` values of the cfx this machine can implement (`DADAO-12` §3.8). */
++/** `cfxha` values of the cfx this machine can implement (`DADAO-12`「cg7 - 核芯功能扩展配置与暂存寄存器」). */
 +object WumingCfxHa {
-+  /** User monitor (`DADAO-12` §4.1); `Kaiwu-Vast` only (`m16-chipyard-019`). */
++  /** User monitor (`DADAO-12`「cfx_umon - user monitor」); `Kaiwu-Vast` only (`m16-chipyard-019`). */
 +  val umon: Int = 0
 +  val smon: Int = 2
 +  val hmon: Int = 3
 +  val power: Int = 63
-+  /** Page-table walker + TLB (`DADAO-12` §4.5); `Kaiwu-Vast` only. */
++  /** Page-table walker + TLB (`DADAO-12`「cfx_ptw - page table walker」); `Kaiwu-Vast` only. */
 +  val ptw: Int = 4
-+  /** Cache maintenance (`DADAO-12` §4.6, `contract-cache`); `Kaiwu-Vast` only. */
++  /** Cache maintenance (`DADAO-12`「cfx_cache - cache organization」, `contract-cache`); `Kaiwu-Vast` only. */
 +  val cache: Int = 5
-+  /** Hart management + asynchronous frame (`DADAO-12` §4.7, `ADR-0060`); Vast only. */
++  /** Hart management + asynchronous frame (`DADAO-12`「cfx_hart - hart management」, `ADR-0060`); Vast only. */
 +  val hart: Int = 15
 +  /**
-+    * Per-system global time counter (`DADAO-12` §4.9); Vast only
++    * Per-system global time counter (`DADAO-12`「cfx_time - 全局时间计数器」); Vast only
 +    * (`m16-chipyard-023`).  Read-only, no interrupt: the per-hart timer stays in
 +    * `cfx_hart`.
 +    */
 +  val time: Int = 62
-+  /** Physical-memory management (`DADAO-12` §4.8); Vast only. */
++  /** Physical-memory management (`DADAO-12`「cfx_pmem - physical memory management」); Vast only. */
 +  val pmem: Int = 32
-+  /** UART register face (`DADAO-12` §4.10); Vast only (`m20-chipyard-002`). */
++  /** UART register face (`DADAO-12`「cfx_uart - uart」); Vast only (`m20-chipyard-002`). */
 +  val uart: Int = 61
 +}
 +
@@ -152,7 +152,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +  * address-map values come from `WumingCoreParams` and have no default, so a
 +  * missing base is an elaboration error instead of a silently wrong handoff.
 +  *
-+  * The machine implements two cfx (`DADAO-12` §3.8/§2.1):
++  * The machine implements two cfx (`DADAO-12`「cg7 - 核芯功能扩展配置与暂存寄存器」/「核内地址空间」):
 +  *   * cfx_hmon (cfx3) — the monitor: hmon SRAM base, `exists|SRAM`, `R|W|X`;
 +  *     the four synchronous source masks reset to "cfx_power and itself only";
 +  *   * cfx_power (cfx63) — the BootROM, `exists|ROM`, `R|X`; its masks reset
@@ -164,14 +164,14 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +    throw new IllegalArgumentException(
 +      s"WumingGewuParams: $what must be configured from the machine address map"))
 +
-+  // DADAO-12 §3.1 / ADR-0045 D4: four source masks reset to "only cfx_power and
++  // DADAO-12「cg0 - user mode 寄存器」 / ADR-0045 D4: four source masks reset to "only cfx_power and
 +  // itself allowed" (the self bit is ignored by hardware).  The same value is the
 +  // reset of every ordinary cfx, `cfx_ptw` included.
 +  private val maskInitHmon = BigInt("7ffffffffffffff7", 16)
 +  private val maskInitCfx = BigInt("fffffffffffffff7", 16)
 +
 +  /**
-+    * `cfx_time_freq` of the test machine (`DADAO-12 §4.10`, `contract-see §3`):
++    * `cfx_time_freq` of the test machine (`DADAO-12「cfx_uart - uart」`, `contract-see「cfx 与权限」`):
 +    * 1 GHz — one count per nanosecond, the unit of `cfx_hart cg8 rc4 cycle` on
 +    * the single-hart test machine.  The spec leaves the value to the hardware;
 +    * the contract fixes this convention, so it is named here rather than left
@@ -191,7 +191,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +    * `cfx_cache`'s `cache_exist` value is `0b11` on Vast (CACHE-27).
 +    *
 +    * `cfx_power` keeps the BootROM as its `cg6` block 0 and `vectorBase` (the
-+    * reset vector must be the ROM start, `spec/Kaiwu §1.1`); its 8 KiB SRAM is
++    * reset vector must be the ROM start, `spec/Kaiwu「核内地址空间划分（测试机约定）」`); its 8 KiB SRAM is
 +    * `cg6` block 1 (`GewuCfxSpace`, `m20-chipyard-009`), so blocks 2-15 stay
 +    * `exists = 0`.  Tiny has no power SRAM ⇒ `space1 = None` (1-15 all 0).
 +    */
@@ -204,16 +204,16 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +        spaceSize = required(p.hmonSize, "hmonSize"),
 +        spaceAttr = 0x7,
 +        sourceMaskReset = maskInitHmon,
-+        // `m20-chipyard-003`: the mode face of `DADAO-12 §3.1`-§3.4 (cg0-cg2,
++        // `m20-chipyard-003`: the mode face of `DADAO-12「cg0 - user mode 寄存器」`-「cg3 - hypv mode 寄存器」 (cg0-cg2,
 +        // cg3 rc12) belongs to *every* cfx; the monitor had been left on the
 +        // pre-M16 partial map, so U/J/S could not reach it (`ISS-m20-018`).
 +        commonRows = true),
-+      // cfx_power (`DADAO-12 §3.5`/§3.7): the common face (cg4 config/counters,
++      // cfx_power (`DADAO-12「cg4 - 同步异常现场寄存器」`/「cg6 - 内部空间描述寄存器」): the common face (cg4 config/counters,
 +      // cg7 scratch) is required for every non-reserved cfx (`ISS-524`).  The
 +      // mode rows (cg0-cg2 / cg3 rc12, `m20-chipyard-003`/`ISS-m20-018`) are
 +      // part of that face on both profiles; `cg7` (BootROM space) is unaffected.
-+      // `cg8 rc1 cfx_power_ctrl` (`DADAO-12 §4.12`): the WO write side is
-+      // Vast-only (`m16-chipyard-031`) — `spec/Kaiwu §3` keeps it unimplemented
++      // `cg8 rc1 cfx_power_ctrl` (`DADAO-12`): the WO write side is
++      // Vast-only (`m16-chipyard-031`) — `spec/Kaiwu「cfx 与权限」` keeps it unimplemented
 +      // on Kaiwu-Tiny, so the row stays CFXREG there in both directions.
 +      GewuCfxParams(
 +        id = WumingCfxHa.power,
@@ -233,7 +233,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +        // cfx0 umon (`m16-chipyard-019`): 64 KiB SRAM since `m20-spec-003`,
 +        // so its cg6 block 0 is `exists|SRAM`, start = internal offset
 +        // 0x3ff_0000_0000, size 64 KiB, R|W|X, and `hypv_excp_vector` resets to
-+        // the SRAM start (`DADAO-12 §3.4`).  The full common face is on: mode
++        // the SRAM start (`DADAO-12「cg3 - hypv mode 寄存器」`).  The full common face is on: mode
 +        // rows cg0-cg2, cg4, cg5 rc5, cg7 scratch and cg8 rc1.
 +        GewuCfxParams(
 +          id = WumingCfxHa.umon,
@@ -243,10 +243,10 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +          spaceAttr = 0x7,
 +          sourceMaskReset = maskInitCfx,
 +          commonRows = true),
-+        // cfx2 smon: 64 KiB SRAM (`contract-see §3` test-machine block), so its
++        // cfx2 smon: 64 KiB SRAM (`contract-see「cfx 与权限」` test-machine block), so its
 +        // cg7 block 0 is `exists|SRAM`, start = internal offset
 +        // 0x3ff_0000_0000, size 64 KiB, R|W|X; the hypv vector resets to the
-+        // SRAM start (`DADAO-12 §3.4`).
++        // SRAM start (`DADAO-12「cg3 - hypv mode 寄存器」`).
 +        GewuCfxParams(
 +          id = WumingCfxHa.smon,
 +          vectorBase = required(p.smonBase, "smonBase"),
@@ -255,7 +255,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +          spaceAttr = 0x7,
 +          sourceMaskReset = maskInitCfx,
 +          commonRows = true),
-+        // cfx_ptw (cfx4, `DADAO-12 §3.1`-§3.4 / §4.5): the walker rows are
++        // cfx_ptw (cfx4, `DADAO-12「cg0 - user mode 寄存器」`-「cg3 - hypv mode 寄存器」 /「cfx_ptw - page table walker」): the walker rows are
 +        // cg8-cg12, but the mode face is shared by every cfx (`m20-chipyard-003`,
 +        // `ISS-m20-018`): U/J/S reach it through its `<mode>_cfxreg` masks and
 +        // the `cg3 rc12` delegation bitmap, exactly like the other monitors.
@@ -271,7 +271,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +          spaceAttr = 0x7,
 +          sourceMaskReset = maskInitCfx,
 +          commonRows = true),
-+        // cfx_cache (cfx5, `DADAO-12 §3.1`-§3.4/§3.7): the maintenance rows are
++        // cfx_cache (cfx5, `DADAO-12「cg0 - user mode 寄存器」`-「cg3 - hypv mode 寄存器」/「cg6 - 内部空间描述寄存器」): the maintenance rows are
 +        // cg8, but U/S reachability needs the common mode rows (`cg0`-`cg2`
 +        // `*_cfxreg`, `cg3 rc12` deleg) plus the shared cg4/cg5/cg6 face
 +        // (`DIV-16`).  Opening `commonRows` adds only register rows: the
@@ -287,7 +287,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +        // cfx_hart (`m16-chipyard-021`/`024`, `ADR-0061`): per-hart management
 +        // (cg8) plus the asynchronous capture group (cg15) and the TIMER source
 +        // face (cg16).  It opts into the
-+        // common mode rows so the two-axis access model of `contract-see §6.3`
++        // common mode rows so the two-axis access model of `contract-see「异步中断的内核入口（hart-first：TIMER/PMEM_DMA → cfx_hart 的 supv 单向量）」`
 +        // gives supv a `<mode>_cfxreg` mask and the `cg3 rc12` delegation
 +        // bitmap; `cg15 rc2` (the running mode's async source mask) stays
 +        // cfx0-cfx3 only.
@@ -299,7 +299,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +          spaceAttr = 0x7,
 +          sourceMaskReset = maskInitCfx,
 +          commonRows = true),
-+        // cfx_pmem (`m16-chipyard-022`, `DADAO-12 §4.9`): 8 KiB SRAM since
++        // cfx_pmem (`m16-chipyard-022`, `DADAO-12「cfx_time - 全局时间计数器」`): 8 KiB SRAM since
 +        // `m20-spec-003` at internal offset 0x3ff_0000_0000, so its cg6 block 0
 +        // is `exists|SRAM`, start = that offset, size 8 KiB, `R|W` (X = 0);
 +        // it owns no exception vector and no mode rows.
@@ -316,13 +316,13 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +          // fail-closed there).  `cfx_pmem` is a system-service cfx (SBI
 +          // PMEM_DMA runs from smon), so it opts in like `cfx_hart`.
 +          commonRows = true),
-+        // cfx_time (`m16-chipyard-023`, `DADAO-12 §4.9`): the per-system global
++        // cfx_time (`m16-chipyard-023`, `DADAO-12「cfx_time - 全局时间计数器」`): the per-system global
 +        // time counter, `cg10 rc0/rc1` read-only and **no interrupt** (the
 +        // per-hart timer/interrupt stays in cfx_hart).  `m20-spec-003` gives it
 +        // an 8 KiB SRAM (exception-vector window), so `cg6` block 0 is
 +        // `exists|SRAM` at `0x3ff_0000_0000`, 8 KiB, R|W|X.  It opts into the
 +        // common mode rows so supv/user can be granted the read through its
-+        // `<mode>_cfxreg` mask and `cg3 rc12` delegation (`contract-see §3`).
++        // `<mode>_cfxreg` mask and `cg3 rc12` delegation (`contract-see「cfx 与权限」`).
 +        GewuCfxParams(
 +          id = WumingCfxHa.time,
 +          vectorBase = required(p.timeBase, "timeBase"),
@@ -331,7 +331,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +          spaceAttr = 0x7,
 +          sourceMaskReset = maskInitCfx,
 +          commonRows = true),
-+        // cfx_uart (`m20-chipyard-002`, `DADAO-12 §4.10`): two platform UART
++        // cfx_uart (`m20-chipyard-002`, `DADAO-12「cfx_uart - uart」`): two platform UART
 +        // instances at cg32/cg33 with cg16 mask/pending/ack.  `m20-spec-003`
 +        // gives it an 8 KiB SRAM (exception-vector window), so `cg6` block 0 is
 +        // `exists|SRAM` at `0x3ff_0000_0000`, 8 KiB, R|W|X; the common mode rows
@@ -344,16 +344,16 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +          spaceAttr = 0x7,
 +          sourceMaskReset = maskInitCfx,
 +          commonRows = true)) else Nil),
-+    monitor = 0, // cfx_hmon owns the exception frame (spec/Kaiwu §4.1)
++    monitor = 0, // cfx_hmon owns the exception frame (spec/Kaiwu「一般 trap → 异常进入流程 → cfx 向量」)
 +    dataBits = 64,
 +    modeBits = 2,
 +    sourceMaskBits = 64,
-+    // `inner_run_mode` (DADAO-12 §5.2 step 6): both profiles start in hypv.
++    // `inner_run_mode` (DADAO-12「异常进入流程」 step 6): both profiles start in hypv.
 +    runModeReset = 3,
 +    // `inner_cfx_code` at reset: the reset vector is
 +    // `cfx_power_hypv_excp_vector` inside the BootROM, i.e. the core starts as
-+    // cfx_power (spec/Kaiwu §1).  The boot ROM hands over with `trap cfx_hmon`
-+    // and the monitor's `escape` restores this value (§5.3 step 2).
++    // cfx_power (spec/Kaiwu「内存映射与复位」).  The boot ROM hands over with `trap cfx_hmon`
++    // and the monitor's `escape` restores this value ( step 2).
 +    runCfxReset = WumingCfxHa.power,
 +    hypvMode = 3,
 +    switchModeValue = 3,
@@ -366,7 +366,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +    // Kaiwu-Tiny has no cfx15 and gains neither ports nor flops.
 +    hart = if (p.useVM) Some(GewuHartParams(WumingCfxHa.hart, 0)) else None,
 +    // `cfx_pmem` (`m16-chipyard-022`): the register face + DMA command port
-+    // exist only on Kaiwu-Vast (`spec/Kaiwu §3`); its SRAM internal offset is
++    // exist only on Kaiwu-Vast (`spec/Kaiwu「cfx 与权限」`); its SRAM internal offset is
 +    // the spec's `0x3ff_0000_0000` and every window comes from the address map.
 +    pmem = if (p.useVM) Some(GewuPmemParams(
 +      cfxId = WumingCfxHa.pmem,
@@ -378,7 +378,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +      romBase = required(p.bootromBase, "bootromBase"),
 +      romSize = required(p.bootromSize, "bootromSize"))) else None,
 +    // `cfx_time`'s cg10 face exists only on Kaiwu-Vast (`m16-chipyard-023`):
-+    // the test machine counts at 1 GHz (`contract-see §3`: 1 count = 1 ns,
++    // the test machine counts at 1 GHz (`contract-see「cfx 与权限」`: 1 count = 1 ns,
 +    // `cfx_time_value` and the single hart's `cycle` share this base).  Tiny
 +    // has no cfx62 and gains neither ports nor flops.
 +    time = if (p.useVM) Some(GewuTimeParams(WumingCfxHa.time, timeFreqHz))
@@ -387,9 +387,9 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +    // both platform instances exist, so `uart_exist` reads 0b11.
 +    uart = if (p.useVM) Some(GewuUartParams(WumingCfxHa.uart, 0x3))
 +      else None,
-+    // `m16-chipyard-020`: Kaiwu-Vast runs the DADAO-12 §5.2 run-mode entry
++    // `m16-chipyard-020`: Kaiwu-Vast runs the DADAO-12「异常进入流程」 run-mode entry
 +    // routing (U/S/H monitors, `<mode>_switch_run_mode`, two-axis `cfxreg`
-+    // checks).  Kaiwu-Tiny has no U/S/J mode at all (`spec/Kaiwu §2` keeps the
++    // checks).  Kaiwu-Tiny has no U/S/J mode at all (`spec/Kaiwu「运行模式」` keeps the
 +    // run mode at hypv and every non-hmon general trap is ILLI), so the flag
 +    // stays off there and the pre-020 RTL behaviour is preserved bit for bit.
 +    modeEntry = p.useVM)
@@ -408,7 +408,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +  *
 +  *   * the three 64 KiB **mode SRAMs** (umon/smon/hmon) are the loadable
 +  *     windows — U/S/H test carriers land in their own SRAM, entry
-+  *     `base + 0x2000` (`spec/Kaiwu §6.1` mode layout);
++  *     `base + 0x2000` (`spec/Kaiwu「image index table（两 profile 共用格式）」` mode layout);
 +  *   * the BootROM and the seven 8 KiB cfx windows are **read-only**: the
 +  *     firmware owns the ROM, and the 8 KiB windows are managed by their mode
 +  *     monitor / the core, so the host loader must not preset them;
@@ -416,7 +416,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +  *     with no fixed entry.
 +  */
 +object WumingVastParams {
-+  /** Mode-SRAM entry (`spec/Kaiwu §6.1`): `+0x2000` in every 64 KiB window. */
++  /** Mode-SRAM entry (`spec/Kaiwu「image index table（两 profile 共用格式）」`): `+0x2000` in every 64 KiB window. */
 +  private val ModeEntryOffset: BigInt = 0x2000
 +
 +  def apply(
@@ -495,7 +495,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +  // 字段保留、语义不用: this is rocket-chip's RISC-V-MMU wiring flag
 +  // (`BaseTile.vaddrBits` = Sv39/Sv48 VA width, `Core` requires
 +  // `pgLevels >= 3` for xLen = 64).  DADAO's address space is the *opposite*
-+  // shape — 42-bit VA, 56-bit PA (`DADAO-12` §2.2) — so setting it aborts
++  // shape — 42-bit VA, 56-bit PA (`DADAO-12`「虚实地址转换」) — so setting it aborts
 +  // elaboration: `require(v == xLen || xLen > v && v > paddrBits)` in
 +  // `BaseTile.vaddrBits` fails for paddrBits = 48.  It stays `false` on both
 +  // profiles; the translation this machine really performs is `cfx_ptw`
@@ -539,7 +539,7 @@ index 0000000..24807b7fd1102ff08a897f679aa4b003d3a4318b
 +  val traceHasWdata = false
 +  // 字段保留、语义不用: `pgLevels` is rocket-chip's RISC-V page-table depth
 +  // (2 = Sv32, 3 = Sv39/Sv48) and nothing in this tile reads it.  The DADAO
-+  // two-level table (L1/L2, both 8192 × 8 B = 64 KiB, `DADAO-12` §2.2.1/§2.2.2)
++  // two-level table (L1/L2, both 8192 × 8 B = 64 KiB, `DADAO-12`「超页的地址转换」/「普通页的地址转换」)
 +  // is implemented by `cfx_ptw` inside the core, not by this field, so the value
 +  // stays at the upstream-legal placeholder 3.  It cannot carry the DADAO depth:
 +  // `Core` (Core.scala) requires `pgLevels >= 3` for xLen = 64 whenever the

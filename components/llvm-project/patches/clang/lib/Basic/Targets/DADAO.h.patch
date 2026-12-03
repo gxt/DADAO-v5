@@ -1,6 +1,6 @@
 diff --git a/clang/lib/Basic/Targets/DADAO.h b/clang/lib/Basic/Targets/DADAO.h
 new file mode 100644
-index 000000000..8ba193607
+index 000000000..d5d5c39c8
 --- /dev/null
 +++ b/clang/lib/Basic/Targets/DADAO.h
 @@ -0,0 +1,121 @@
@@ -16,7 +16,7 @@ index 000000000..8ba193607
 +//
 +// DADAO is a 64-bit big-endian, freestanding (ELF, no libc/OS) target.  The
 +// scalar type model follows spec/DADAO-21 §数据表示 §Fundamental Types and the
-+// contract in .tao/contracts/contract-abi.md §1.7/§4.9.  The DataLayout is
++// contract in .tao/contracts/contract-abi.md. The DataLayout is
 +// deliberately *derived from the triple* (never a literal here) so that clang
 +// and the DADAO backend (DADAOTargetMachine -> Triple::computeDataLayout) can
 +// never drift (ADR-0018 §C9 D1).
@@ -41,9 +41,9 @@ index 000000000..8ba193607
 +    // 64-bit big-endian (spec/DADAO-21 §数据表示; ADR-0018 C9).
 +    BigEndian = true;
 +    // Thread-local storage is supported (LLVM-100t): TLS was pulled into the
-+    // target's scope by ADR-0025 D5 / contract-dynlink.md §7, and the backend
++    // target's scope by ADR-0025 D5 / contract-dynlink.md, and the backend
 +    // lowers `GlobalTLSAddress` for the static (local-exec) model -- address =
-+    // TP(rb3) + TPOFF, contract-abi.md §1.3.  Dynamic TLS (DTPMOD/DTPREL/TPREL,
++    // TP(rb3) + TPOFF, contract-abi.md. Dynamic TLS (DTPMOD/DTPREL/TPREL,
 +    // `D2`) is still out of scope; the driver defaults the model to local-exec
 +    // and the backend rejects position-independent TLS with a diagnostic.
 +    TLSSupported = true;
@@ -85,7 +85,7 @@ index 000000000..8ba193607
 +    Float128Format = &llvm::APFloat::IEEEquad();
 +
 +    // Maximum scalar alignment.  With a 16-byte scalar and the S128 stack
-+    // alignment of the DADAO DataLayout (ADR-0018 C9/contract-abi §4.9), a
++    // alignment of the DADAO DataLayout (ADR-0018 C9/contract-abi), a
 +    // 16-byte suitable alignment keeps over-aligned locals (and therefore the
 +    // binary128 argument/return slots they live in) naturally aligned.
 +    SuitableAlign = 128;

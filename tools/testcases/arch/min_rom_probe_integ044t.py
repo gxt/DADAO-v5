@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Min ROM probe for INTEG-044t: SEE/HEE run mode + cfx register file/mask/
-permission + DADAO-12 §5 exception-entry/exit flow.
+permission + DADAO-12 exception-entry/exit flow.
 
 Spec sources (expectations derived by hand from spec/ + contracts, never from
 the QEMU implementation):
-  - spec/DADAO-12-SEE-主管系统运行环境.md §1 (run modes 0/1/2/3),
-    §3 (cg0-cg7 shared registers, reset values), §4 (per-cfx regs / monitor
-    exception tables), §5 (exception entry steps 1-10 + exception exit).
-  - spec/DADAO-13-HEE-超管系统运行环境.md §1 (cg3/hypv reset values).
+  - spec/DADAO-12-SEE-主管系统运行环境.md (run modes 0/1/2/3),
+     (cg0-cg7 shared registers, reset values), (per-cfx regs / monitor
+    exception tables), (exception entry steps 1-10 + exception exit).
+  - spec/DADAO-13-HEE-超管系统运行环境.md (cg3/hypv reset values).
   - spec/SimRISC-11-核芯功能扩展指令.md 「指令域与执行条件」 (trap/escape/cfx2rd/cfx2rc; reserved => ILLI;
     non-existent register combination => CFXREG).
-  - spec/Kaiwu-测试机运行环境.md §2/§3 (test-machine cfx set cfx0/1/2/3/63;
+  - spec/Kaiwu-测试机运行环境.md / (test-machine cfx set cfx0/1/2/3/63;
     unimplemented cfx => CFXREG).
   - .tao/adr/adr-0020-see-semihosting.md (D9/D10/D11), adr-0004 (D2 reset).
   - contracts/opcodes.yaml (trap/escape/cfx2rd/cfx2rc op/mask/field layout).
@@ -29,7 +29,7 @@ Instruction under test (encodings from contracts/opcodes.yaml):
 
 Cases (acceptance 2-7):
   run_mode_0/1/2/3  (acc 2,5)   switch_run_mode -> 4 run-mode encodings
-  reset_values      (acc 3)     cg0-cg7 reset values per DADAO-12 §3 / DADAO-13 §1
+  reset_values (acc 3) cg0-cg7 reset values per DADAO-12 / DADAO-13
   cfx_rw_share      (acc 3)     cfx2rd/cfx2rc rw + global_cfx_mask sharing
   trap_counters     (acc 3,7)   trap_num increment + cause_ip/id/info frame
   escape_return     (acc 3,7)   escape -> cause_ip+4, escape_num++, mode restore
@@ -96,11 +96,11 @@ PMEM_BASE = 0x83FF_0000_0000   # cfx32 SRAM, internal offset 0x3ff_0000_0000
 H2 = ROM_BASE + 0x200  # handler slot 2
 H3 = ROM_BASE + 0x180  # handler slot 3
 
-# Run modes (DADAO-12 §1)
+# Run modes (DADAO-12)
 USER, JAIL, SUPV, HYPV = 0, 1, 2, 3
-# Cause ids (DADAO-12 §4 monitor exception table)
+# Cause ids (DADAO-12 monitor exception table)
 CFXTRAP, CFXMEM, CFXREG, ILLI = 1, 2, 4, 1 << 8
-# `excp_cause_id` is a field register (contract-see §6.1/§6.1.1;
+# `excp_cause_id` is a field register (contract-see;
 # ADR-0056 D3): [15:0] is the one-hot big class, the sub-cause sits
 # in its own wyde, so a frame check compares [15:0] only.
 CAUSE_LOW16 = 0xFFFF
@@ -158,7 +158,7 @@ def ld_o(rd, rb, off):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t §2)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t)."""
     return _prelude.exit_seq(code)
 
 def words_to_bytes(ws):
@@ -296,7 +296,7 @@ def _cfxreg_deny():
     fault_idx = len(p)
     p += [cfx2rd(32, 0, 0, 5)]
     p += exit_seq(0x7E)
-    # DADAO-12 §3.6: CFXPERM 的 cfx2rd 拒绝 cause_info = 触发指令的地址
+    # DADAO-12 : CFXPERM 的 cfx2rd 拒绝 cause_info = 触发指令的地址
     exp = {"exit": 0x22, "cid:3": CFX_PERM, "syncn:3": 1,
            "cinfo:3": ROM_BASE + fault_idx * 4,
            "cip:3": ROM_BASE + fault_idx * 4}

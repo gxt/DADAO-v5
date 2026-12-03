@@ -6,7 +6,7 @@ The shim exists so that the existing, unmodified test drivers can run against
 gem5 FS without a second driver implementation: the driver keeps emitting the
 QEMU argv it already emits, and this shim maps that argv onto gem5.
 
-Supported QEMU subset (ADR-0048 D1/D2; task book §2):
+Supported QEMU subset (ADR-0048 D1/D2; task book):
 
   -M / -machine  kaiwu-tiny | kaiwu-vast[,bootrom-image=<path>][,cache-model=on|off]
                                    (cache-model=on -> gem5 --caches + L1)
@@ -91,7 +91,7 @@ def _split_kv(value: str, what: str) -> list[tuple[str, str]]:
     return items
 
 
-# M12 (`spec/Kaiwu §1`): the profile is fixed by the machine name; the
+# M12 (`spec/Kaiwu`): the profile is fixed by the machine name; the
 # two machines are separate `-M` entries (no `profile=` property).
 FIXED_MACHINES = {"kaiwu-tiny": "tiny", "kaiwu-vast": "vast"}
 

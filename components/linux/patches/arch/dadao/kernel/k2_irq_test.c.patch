@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k2_irq_test.c b/arch/dadao/kernel/k2_irq_test.c
 new file mode 100644
-index 000000000..35e7766fd
+index 000000000..c707aab37
 --- /dev/null
 +++ b/arch/dadao/kernel/k2_irq_test.c
 @@ -0,0 +1,618 @@
@@ -17,19 +17,19 @@ index 000000000..35e7766fd
 + *
 + * Cases, in order (one observation line each, parsed by the probe):
 + *
-+ *   P1  round trip: `save` masks *both* rows, `restore` is bit-identical to the
++ *   P1 round trip: `save` masks *both* rows, `restore` is bit-identical to the
 + *       saved word on both (not merely "the same masked state").
-+ *   P3  two nested saves: the inner restore is still masked, the outer one
++ *   P3 two nested saves: the inner restore is still masked, the outer one
 + *       restores the original word.
-+ *   P5  arch_irqs_disabled() / arch_irqs_disabled_flags() agree with the
++ *   P5 arch_irqs_disabled() / arch_irqs_disabled_flags() agree with the
 + *       physical register in three mask states.
-+ *   P2  a masked window of ≥3 periods freezes the tick count while the
++ *   P2 a masked window of ≥3 periods freezes the tick count while the
 + *       source `pending` bit is set; releasing delivers that one parked event
-+ *       (+1: merged by the hardware, neither lost nor doubled).
-+ *   P4  inside a live frame: the stub closed the monitor row before the C
++ * (+1: merged by the hardware, neither lost nor doubled).
++ *   P4 inside a live frame: the stub closed the monitor row before the C
 + *       half ran, so this file arms a deadline that expires *within* the
 + *       frame.  No second tick may be delivered that frame (the row is still
-+ *       closed, contract-see §6.3) and exactly that event must arrive
++ *       closed, contract-see) and exactly that event must arrive
 + *       immediately after `escape` restores it.  The line also reports the
 + *       source pending seen at handler entry, which must still carry the
 + *       delivered event (ADR-0064 D3: the entry does not clear it).
@@ -56,7 +56,7 @@ index 000000000..35e7766fd
 +#include <asm/time.h>
 +
 +/*
-+ * The two entry points kernel/time.c calls (it declares them for its own use);
++ * The two entry points kernel/time.c calls (it declares them for its own use)
 + * repeated here so this translation unit has the prototypes before use.
 + */
 +void dadao_k2_irq_inframe(void);
@@ -65,7 +65,7 @@ index 000000000..35e7766fd
 +/* kernel/time.c: source pending seen at the C half of the capture. */
 +extern unsigned long dadao_async_seen_pending;
 +
-+/* Boot verdicts, guest segment of spec/Kaiwu §7.1 (time.c continues). */
++/* Boot verdicts, guest segment of spec/Kaiwu (time.c continues). */
 +#define K2_FAIL_IRQ_NO_TICK	0x14	/* the first tick never arrived */
 +#define K2_FAIL_IRQ_SEQUENCE	0x15	/* the P4 in-frame sequence stalled */
 +
@@ -241,7 +241,7 @@ index 000000000..35e7766fd
 + *
 + *   1. snapshot the live bank (restored at the end: the driver's own return
 + *      chain must survive the experiment) and install feature values in the
-+ *      undefined part of the RAS (spec/SimRISC-00 §2.4: only
++ *      undefined part of the RAS (spec/SimRISC-00: only
 + *      ra[64-RACNT..63] is live) and in rf1-rf16 + the FCSR word;
 + *   2. snapshot the expectation — and from here to the comparison there is
 + *      **no call**: a call would push an entry and make the expectation stale,
@@ -611,7 +611,7 @@ index 000000000..35e7766fd
 +	k2_irq_case_u3();
 +
 +	/*
-+	 * The exit sequence runs masked (task §2) and is never restored, so the
++	 * The exit sequence runs masked (task) and is never restored, so the
 +	 * last line reports the knob value the machine leaves with: the gate
 +	 * asserts the kernel's source bits are set there.
 +	 */

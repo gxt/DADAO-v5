@@ -2,13 +2,13 @@
 
 > **状态**：生效（2026-10-07）｜**上位依据**：无——属**工程过程规范**（可逆、单项目、无外部契约，不命中 ADR 判据，见 `docs/Process-03`）。
 > **缘起**：`SPEC-114t` 的工程师**未获授权擅自修改上游只读册** `spec/DADAO-12`、`spec/DADAO-22`（各插入 2 行）事故。用户 2026-10-07 裁定「**所有针对 spec 目录的修改，都应该经过我的允许，不能擅自进行**」；本规范把该纪律落为**机械门控**（清单 + 哈希）+ **三处固定检查**（下发 / 验收 / 提交）。
-> **关键词**：本规范用「**必须**（MUST）／**应当**（SHOULD）／**可以**（MAY）」表达规范性等级。§1–§5 均标 **MUST**。
+> **关键词**：本规范用「**必须**（MUST）／**应当**（SHOULD）／**可以**（MAY）」表达规范性等级。「上游只读册只作只读引用」「任何 spec/ 改动须用户事先明确允许」「下发前预检」「reviewer / architect 固定检查」「只读册清单 + 哈希校验机制」各节均标 **MUST**。
 
 ---
 
 ## 1. 上游只读册只作只读引用（MUST）
 
-任务书「输出」**不得**把上游只读册（清单见 §6）列为**可改对象**：对上游册只作**只读引用**——引其 `§` 章节号，**不改一字**。需要的新正文一律落 **v5 自定规范**（技术册 `spec/Machine-*`、工程流程规范 `docs/Process-*` 等）。
+任务书「输出」**不得**把上游只读册（清单见「只读册清单（判据，21 册 + 索引）」）列为**可改对象**：对上游册只作**只读引用**——引其 `§` 章节号，**不改一字**。需要的新正文一律落 **v5 自定规范**（技术册 `spec/Machine-*`、工程流程规范 `docs/Process-*` 等）。
 
 ## 2. 任何 `spec/` 改动须用户事先明确允许（MUST）
 
@@ -27,7 +27,7 @@
 
 ## 5. 只读册清单 + 哈希校验机制（MUST）
 
-`spec/` 下每个文件（上游只读册 20 册 + v5 自定册 `spec/Kaiwu` + 目录索引 `spec/README.md`）登记于 **`spec/.manifests.toml`**，逐文件 `sha256`，由 **`make check-manifests-guard`** 校验（L1，已纳入 `make check`）。确需**新增 / 修改 / 删除**某册（**须先经用户授权**，见 §2）时，**同一变更**内**必须**同步更新 `spec/.manifests.toml`（登记新条目 / 删条目 / 重算 `sha256`）+ 在完成区记录授权原话；**未同步即动册 ⇒ 门控 FAIL**。
+`spec/` 下每个文件（上游只读册 20 册 + v5 自定册 `spec/Kaiwu` + 目录索引 `spec/README.md`）登记于 **`spec/.manifests.toml`**，逐文件 `sha256`，由 **`make check-manifests-guard`** 校验（L1，已纳入 `make check`）。确需**新增 / 修改 / 删除**某册（**须先经用户授权**，见「任何 spec/ 改动须用户事先明确允许」）时，**同一变更**内**必须**同步更新 `spec/.manifests.toml`（登记新条目 / 删条目 / 重算 `sha256`）+ 在完成区记录授权原话；**未同步即动册 ⇒ 门控 FAIL**。
 
 - 清单体例（`.manifests.toml` schema v1，数据文件：**只写数据、不写过程注记**，变更依据看 `git log`）：`schema = 1` + `owner = "spec"` + `subdirs = []` + `recursive = false` + 每册一条 `[files."<name>"]`（`sha256`）。清单**自身不计入集合**，`files` 的键是**该目录的直接子文件**。可选 `[subdir_owners]`（`子目录名 = "模块"`）为**声明性**子目录归属映射：门控只打印不判红，但**键必须属于 `subdirs`**（悬空 owner ⇒ FAIL），故归属也须写成数据而非注记；不填合法（`spec/`、`.tao/`、`.tao/knowledge/` 均不填）。
 - 校验器：`tools/infra/check_manifests_guard.py`——**双向**断言（目录实际文件集合 == `files`，新增册与删除册**都红**）+ 逐字节 `sha256`；`owner` 只打印不判红。同一清单机制也覆盖 `.tao/`、`.tao/knowledge/`（口径见 `docs/Process-07`）。
@@ -45,7 +45,7 @@
 | `toolchain-01` | `spec/Toolchain-01-汇编语言.md` |
 | `kaiwu` | `spec/Kaiwu-测试机运行环境.md` |
 
-> **不在 `spec/` 清单内**：`docs/Process-0x`（工程流程规范）——其正当修订由 §2 的授权流程把关。`spec/README.md` 是**目录索引**，已在 `spec/.manifests.toml` 内（新增 / 修改 / 删除同样须授权 + 同步清单）。
+> **不在 `spec/` 清单内**：`docs/Process-0x`（工程流程规范）——其正当修订由「任何 spec/ 改动须用户事先明确允许」的授权流程把关。`spec/README.md` 是**目录索引**，已在 `spec/.manifests.toml` 内（新增 / 修改 / 删除同样须授权 + 同步清单）。
 
 ## 7. 与其它规范的关系
 
@@ -79,8 +79,8 @@
 
 - **IDL 段的约定**：一条指令一个标记对；标记名 = 该指令在 `contracts/opcodes.yaml` 的 id；**每个源 operation 必有落点、每个落点必有源**（空标记 ⇒ FAIL）；落点册必须与源文件册（`idl/SimRISC-NN.idl` ↔ `spec/SimRISC-NN-*.md`）一致；标记之间不得放其它标记（禁嵌套）。
 - **改字的正确姿势**：改语义 ⇒ 改 `idl/*.idl` 后跑 `python3 idl/tools/idl_render.py`；只想让门控变绿而改 `spec/` 里的块 ⇒ 下一次 `check-idl-sync` 必红（该门控是**逐字节**比对，不是「格式检查」）。
-- **审计口径**：`spec/` 的任何改动仍须用户事先允许（§2）并同笔更新 `spec/.manifests.toml`（§5）；本节的附加要求是「生成段的改动必须能追到源」。
+- **审计口径**：`spec/` 的任何改动仍须用户事先允许（「任何 spec/ 改动须用户事先明确允许」）并同笔更新 `spec/.manifests.toml`（「只读册清单 + 哈希校验机制」）；本节的附加要求是「生成段的改动必须能追到源」。
 
 ## 10. spec 措辞改动的下游解析器自检（MUST）
 
-spec/契约正文的措辞或章节编号改动可能打断下游解析器（`tests/arch/power/power_vast.py` 曾以 `### 3.9` 作 §3.8 的边界、`tests/arch/hart/check_cfx15.py` 有两处文案断言，`ISS-m16-002`）：此类任务收尾**必须**跑 `make check-arch-self-test`（L1，已在 `make check` 内；即 `run_arch.py --self-test`，不启动模拟器）并 rc=0，方可交付验收。
+spec/契约正文的措辞或章节编号改动可能打断下游解析器（`tests/arch/power/power_vast.py` 曾以 `### 3.9` 作上一节的边界、`tests/arch/hart/check_cfx15.py` 有两处文案断言，`ISS-m16-002`）：此类任务收尾**必须**跑 `make check-arch-self-test`（L1，已在 `make check` 内；即 `run_arch.py --self-test`，不启动模拟器）并 rc=0，方可交付验收。

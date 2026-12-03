@@ -1,6 +1,6 @@
 diff --git a/libos/semihost/machine/dadao/semihost-dadao.S b/libos/semihost/machine/dadao/semihost-dadao.S
 new file mode 100644
-index 0000000..6f139ef
+index 0000000..faa5dfb
 --- /dev/null
 +++ b/libos/semihost/machine/dadao/semihost-dadao.S
 @@ -0,0 +1,41 @@
@@ -14,7 +14,7 @@ index 0000000..6f139ef
 + * `sys_semihost(op, param)` defined here.  It issues one semihosting `trap`
 + * and returns the service result.
 + *
-+ * DADAO convention (DADAO-v5 contract-semihosting.md §1/§2/§4):
++ * DADAO convention (DADAO-v5 contract-semihosting.md「入口判定」/「调用约定」/「返回机制」):
 + *   * the service number goes in rd16 (rda0);
 + *   * the argument-block pointer goes in rb16 (rba0);
 + *   * the result comes back in rd8;
@@ -27,11 +27,11 @@ index 0000000..6f139ef
 + * C prototype (libos/semihost/common/semihost-private.h):
 + *   uintptr_t sys_semihost(uintptr_t op, uintptr_t param);
 + * Under the DADAO scalar ABI both arguments are integers, so they arrive in
-+ * rd16 (op) and rd17 (param) respectively (contract-abi.md §4.1: rd16-rd31 are
++ * rd16 (op) and rd17 (param) respectively (contract-abi.md「参数寄存器」: rd16-rd31 are
 + * the data-argument registers).  op is already in the rd16 slot the trap
 + * expects; only param must be moved into the base-bank argument register rb16,
 + * which `rd2rb {rb16}, {rd17}` does.  The result lands in rd8, which is also
-+ * the integer return register (contract-abi.md §4.4), so no further move is
++ * the integer return register (contract-abi.md「返回值」), so no further move is
 + * needed.
 + */
 +

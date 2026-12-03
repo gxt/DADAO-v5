@@ -71,7 +71,7 @@ def expected_slots(part):
         else:
             raise ValueError(kind)
         # ft results write only the low 32 bits; the probe presets the high
-        # half of the destination (`spec/SimRISC-07 §1.3`).
+        # half of the destination (`spec/SimRISC-07 `).
         ft = (kind in ("min", "max", "i2f", "sclb") and fmt == G.FT) or \
              (kind == "f2f" and dew == 8)
         if ft:

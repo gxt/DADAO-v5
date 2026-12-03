@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b1_test.cc b/src/arch/dadao/exec/b1_test.cc
 new file mode 100644
-index 0000000..c1aeebc
+index 0000000..2d3e529
 --- /dev/null
 +++ b/src/arch/dadao/exec/b1_test.cc
 @@ -0,0 +1,1492 @@
@@ -12,7 +12,7 @@ index 0000000..c1aeebc
 + * src/arch/dadao/{exec/b1.cc,exec/b1_test.cc,decode/decode.cc}.
 + *
 + * Everything here is derived from spec/SimRISC-01 (sections 1-4),
-+ * contract-isa §3 and contract-fp §11 -- never from another implementation:
++ * contract-isa and contract-fp -- never from another implementation:
 + *   * the 38 B1 ids are listed one by one (batch membership is never guessed
 + *     from mnemonics) and must equal the live decode-table B1 set;
 + *   * one positive case per id: RD/RB/RA/RF x single/multi, big-endian
@@ -20,7 +20,7 @@ index 0000000..c1aeebc
 + *   * ILLI: load into rd0/rb0, immu6 == 0, start+immu6 > 64, and (ldm only)
 + *     an address register inside the destination block; stores into rd0/rb0,
 + *     ra0 and rf0 stay legal, and stm keeps overlapping address registers
-+ *     legal (SimRISC-01 §1/§2);
++ *     legal (SimRISC-01);
 + *   * MALIGN for width 2/4/8 (single and multi), byte accesses on odd
 + *     addresses stay legal, alignment is checked before any memory access;
 + *   * block addressing uses the *original* rdhc, i increasing, read before
@@ -245,7 +245,7 @@ index 0000000..c1aeebc
 +    {
 +        // Mirrors Gem5B1Context::writeFloatLow32: [63:32] kept, and for rf0
 +        // only the FCSR's [4:0] flags are writable (the rounding mode [33:32]
-+        // is outside the written width) -- spec/SimRISC-00 §2.3.1,
++        // is outside the written width) -- spec/SimRISC-00,
 +        // spec/SimRISC-01 §ld.t note.
 +        if (idx == 0) {
 +            rf[0] = (rf[0] & ~uint64_t(0x1F)) | (uint64_t(val) & 0x1F);
@@ -701,7 +701,7 @@ index 0000000..c1aeebc
 +                      "%s rule %s: 62+2 is legal (got %s)", entry.id, rule,
 +                      faultName(good));
 +            } else if (strEq(rule, "mreg_range_addr_overlap")) {
-+                // SimRISC-01 §1/§2: the address register of an `ldm` must not
++                // SimRISC-01: the address register of an `ldm` must not
 +                // lie in the destination block; one past the end is legal.
 +                const bool rdForm = o->bank == TB_RD;
 +                const exec::Fault bad = runWord(
@@ -916,7 +916,7 @@ index 0000000..c1aeebc
 +void
 +checkBlocks()
 +{
-+    // ---- SimRISC-01 §1/§2: multi-register loads must not take an address
++    // ---- SimRISC-01: multi-register loads must not take an address
 +    // register from their own destination block.  The check is static, before
 +    // any element: no memory access, no register write.  `stm` keeps the
 +    // overlap legal (it never writes a register), and the RA/RF forms cannot
@@ -1265,7 +1265,7 @@ index 0000000..c1aeebc
 +        initContext(ctx, 0x1000);
 +        // Low-32 seed with the read-only [31:22] qNaN pattern and non-zero
 +        // [21:5] SBZ bits, plus rounding mode 3 in [33:32]: a [31:0] write
-+        // must only reach [4:0] (spec/SimRISC-00 §2.3.1,
++        // must only reach [4:0] (spec/SimRISC-00,
 +        // spec/SimRISC-01 §ld.t note).
 +        ctx.rf[0] = 0xF0F0F0F3FFF00003ULL;
 +        ctx.mem[0x1020] = 0x12;

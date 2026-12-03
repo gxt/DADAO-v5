@@ -154,7 +154,7 @@ static void plain_handler(int sig)
 }
 
 /* Raise `sig` to this process with the sentinels live in the four 寄存器组.
- * Contract-syscall §3: kill = SYS_kill in rd15, pid_t in rd16, int in rd17.
+ * Contract-syscall : kill = SYS_kill in rd15, pid_t in rd16, int in rd17.
  * The global label right after the trap is the address the kernel must
  * resume at (its dispatch policy adds 4 bytes to the trap's ip). */
 __attribute__((noinline))

@@ -4,15 +4,15 @@
 Builds the K1 firmware (`tests/ee-vast/hmon_k0_vast.S` + `smon_k0_vast.S`: boot hmon + smon) on top of
 the reused step5 power stage, builds the minimal raw/ELF probe kernel, runs it
 on `qemu-system-dadao -machine kaiwu-vast,bootrom-image=...,-kernel ...` and
-checks the frozen startup ABI of `spec/Kaiwu §6.3` field by field.
+checks the frozen startup ABI of `spec/Kaiwu` field by field.
 
 Expectation sources (never the implementation):
   * `contracts/linux-boot.yaml` — boot info fields/values, VA/PA bias, the
     kernel-window layout, the prebuilt page table (one 512 MiB superpage) and
     the entry-state table;
-  * `spec/Kaiwu §6.3.2/§6.3.4` — the load rules (ELF 7 / raw 4), the
+  * `spec/Kaiwu` — the load rules (ELF 7 / raw 4), the
     entry-state values and the failure semantics;
-  * `spec/DADAO-12 §2.2.3` — L1 PTE bit layout (HSJU/PPN/SPF/flags);
+  * `spec/DADAO-12 ` — L1 PTE bit layout (HSJU/PPN/SPF/flags);
   * `contracts/linux-boot.yaml::rules[].id` — the rule names a bad image must
     be rejected by.
 
@@ -102,7 +102,7 @@ def load_contract():
     ABI["rules"] = {r["id"] for r in spec["rules"]}
     # The page table carries one 512 MiB superpage at the kernel-window base
     # (startup_model.prebuilt_page_table); its L1 index is VA[41:29]
-    # (spec/DADAO-12 §2.2.1/§2.2.3), i.e. the kernel-window start >> 29 — the
+    # (spec/DADAO-12), i.e. the kernel-window start >> 29 — the
     # prose "L1 index 0" means "the first entry of the kernel window".
     ABI["pte_index"] = ABI["kernel_start"] >> 29
     pa = LAYOUT["page_table"][2]
@@ -110,7 +110,7 @@ def load_contract():
                   | (((pa >> 16) << 16))         # PPN[55:16]
                   | (0xFF << 8)                  # SPF: every 64 MiB present
                   | 0xEF)                        # R W X G A D SP P
-    # Entry-state register values (§6.3.4).
+    # Entry-state register values .
     ABI["entry_va"] = BOOT_INFO["kernel_base"]["value"]
     ABI["rb3"] = 0
     ABI["async_mask"] = 0xFFFF_FFFF_FFFF_FFFF
@@ -489,7 +489,7 @@ def check_positive(tag, rc, blocks, err, bootrom, kernel_size):
     expect("%s: CFX02 GIM (async mask)" % tag, ABI["async_mask"],
            last.get("gim:02", -1))
 
-    # 1c: boot info fields, in the §6.3.3 order of the probe register map.
+    # 1c: boot info fields, in the order of the probe register map.
     fields = [
         ("magic", "rd5", BOOT_INFO["magic"]["value"]),
         ("version", "rd6", BOOT_INFO["version"]["value"]),
@@ -578,7 +578,7 @@ def bad_elf(dst, mutate):
 
 
 def neg_loader_cases():
-    """Loader-side negatives (§6.3.2): each must be rejected by name."""
+    """Loader-side negatives : each must be rejected by name."""
     loads = elf_loads(elf_read(os.path.join(WORK, "probe_kernel.elf")))
     ph0 = loads[0][0]
 

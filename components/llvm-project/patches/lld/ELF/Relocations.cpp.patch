@@ -1,5 +1,5 @@
 diff --git a/lld/ELF/Relocations.cpp b/lld/ELF/Relocations.cpp
-index a1d3c5c2e..0fb678460 100644
+index a1d3c5c2e..f213d8b2a 100644
 --- a/lld/ELF/Relocations.cpp
 +++ b/lld/ELF/Relocations.cpp
 @@ -1060,6 +1060,19 @@ void RelocScan::processAux(RelExpr expr, RelType type, uint64_t offset,
@@ -9,7 +9,7 @@ index a1d3c5c2e..0fb678460 100644
 +        // DADAO does not emit R_DADAO_COPY in its first version: a copy
 +        // relocation is needed exactly here, so fail loudly instead of
 +        // emitting a dynamic relocation type the loader is not prepared to
-+        // find (ADR-0026 D7②, contract-dynlink.md §4.3/§10②).
++        // find (ADR-0026 D7②, contract-dynlink.md).
 +        if (ctx.arg.emachine == EM_DADAO) {
 +          auto diag = Err(ctx);
 +          diag << "cannot create a copy relocation for symbol '" << ss

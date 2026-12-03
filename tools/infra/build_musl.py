@@ -29,7 +29,7 @@ INFRA-085t stage A1 ("shared library and PIC") adds a second, SHARED mode
 4. **shared build** -- ``./configure`` *without* ``--disable-shared`` (musl
    compiles the ``.lo`` objects with ``-fPIC`` and links ``lib/libc.so``) plus
    ``LDFLAGS`` that pin the contract's dynamic-section shape: GNU hash only and
-   a ``DT_SONAME`` (``contract-dynlink.md`` §5 rulings 6/7, §6.1).  The link
+   a DT_SONAME (contract-dynlink.md rulings 6/7,). The link
    also gets the compiler-rt builtins archive through musl's ``LIBCC`` hook
    (``__muldc3``/``__mulsc3`` / the TF set; see ``compiler_rt_builtins``).
 5. **shared checks** -- ``readelf``-level facts read straight out of the file:
@@ -39,7 +39,7 @@ INFRA-085t stage A1 ("shared library and PIC") adds a second, SHARED mode
 6. **ld.so symlink** -- ``libc.so`` is installed next to a
    ``ld-musl-dadao.so.1 -> libc.so`` symlink in the target sysroot lib dir
    (ADR-0016 D5; the path ``/lib/ld-musl-dadao.so.1`` is what
-   ``contract-dynlink.md`` §6.1 fixes as ``PT_INTERP``), and the symlink is
+   contract-dynlink.md fixes as PT_INTERP), and the symlink is
    checked to resolve to the built ``libc.so`` byte-for-byte.
 7. **dynamic executable** -- the smoke program is linked again against that
    ``libc.so`` as a *dynamic* executable, with the interpreter passed
@@ -146,7 +146,7 @@ RAM_BASE = 0xFC0000000000
 MUSL_CFLAGS = "-ffp-contract=off"
 
 # ── shared-object (dynamic linkage) names, INFRA-085t stage A1 ──────────────
-# contract-dynlink.md §6.1: PT_INTERP = /lib/ld-musl-dadao.so.1, that path being
+# contract-dynlink.md : PT_INTERP = /lib/ld-musl-dadao.so.1, that path being
 # a symlink to libc.so; musl's own name for the DSO is "libc.so"
 # (ldso/dynlink.c sets `ldso.name = ldso.shortname = "libc.so"`), which is what
 # the DT_SONAME and the symlink target below use.
@@ -157,14 +157,14 @@ LDSO_NAME = "ld-musl-dadao.so.1"
 # lib dir (and kept next to the build tree's libc.a).  The driver selects it
 # for static PIE links (see clang/lib/Driver/ToolChains/DADAO.cpp).
 PIC_ARCHIVE = "libc_pic.a"
-# contract-dynlink.md §6.1 (ruling 5, user-confirmed 2026-10-14): the
+# contract-dynlink.md (ruling 5, user-confirmed 2026-10-14): the
 # interpreter path written into PT_INTERP is the guest-visible
 # /lib/ld-musl-dadao.so.1, which the install step makes a symlink to libc.so.
 # lld has *no* default for it, so every dynamic-executable link in this build
 # must pass it explicitly (ADR-0026 D2: do not change lld's default; the call
 # site states the contract value).  Stage B1 = exactly this wiring.
 DYNAMIC_LINKER = f"/lib/{LDSO_NAME}"
-# musl's configure probes `--hash-style=both` into LDFLAGS_AUTO; §5 ruling 6
+# musl's configure probes `--hash-style=both` into LDFLAGS_AUTO; ruling 6
 # ("only GNU hash, no DT_HASH") and the required DT_SONAME are imposed here.
 # LDFLAGS_ALL = $(LDFLAGS_AUTO) $(LDFLAGS) and lld reads the LAST occurrence of
 # --hash-style, so the trailing --hash-style=gnu wins.
@@ -204,7 +204,7 @@ def compiler_rt_builtins() -> Path:
                 return probe
     return LEGACY_COMPILER_RT_BUILTINS
 
-# ELF constants used by the shared-object checks (gABI ch. 5 + lld's values).
+# ELF constants used by the shared-object checks (gABI + lld's values).
 PT_LOAD = 1
 PT_DYNAMIC = 2
 PT_INTERP = 3
@@ -602,7 +602,7 @@ def link_program(work: Path, obj: Path) -> Path:
 def link_dynamic_program(work: Path, obj: Path, so: Path) -> Path:
     """Link the smoke program as a DYNAMIC executable (INFRA-085t stage B1).
 
-    ADR-0026 D2 / contract-dynlink.md §6.1: lld has no default interpreter, so
+    ADR-0026 D2 / contract-dynlink.md : lld has no default interpreter, so
     the call site passes ``-dynamic-linker /lib/ld-musl-dadao.so.1`` explicitly
     (lld's default is deliberately NOT changed).
 
@@ -622,7 +622,7 @@ def link_dynamic_program(work: Path, obj: Path, so: Path) -> Path:
     lld's own layout is therefore used: ET_EXEC, headers inside the first
     PT_LOAD (PT_PHDR), ``.interp`` present because of the flag above.  The load
     address is a P3 (qemu-user) concern; B1's criterion is structural
-    (contract-dynlink.md §6.1).
+    (contract-dynlink.md).
     """
     elf = work / "musl_smoke_dyn.elf"
     cmd = [str(TOOLCHAIN_BIN / "ld.lld"),
@@ -646,7 +646,7 @@ def interp_bytes(info: dict) -> bytes:
 def check_dynamic_exe(elf: Path, inject: bool) -> list[tuple[str, str, str, bool]]:
     """Return (name, expected, actual, ok) for the stage B1 criteria.
 
-    Criteria (task book INFRA-085t stage B exit / contract-dynlink.md §6.1):
+    Criteria (task book INFRA-085t stage B exit / contract-dynlink.md):
     dynamic executable with the byte-exact PT_INTERP string
     ``/lib/ld-musl-dadao.so.1`` and a DT_NEEDED entry naming libc.so.
     """
@@ -849,7 +849,7 @@ def disassemble_has_trap(elf: Path) -> tuple[bool, str]:
 def check_shared_elf(so: Path, inject: bool) -> list[tuple[str, str, str, bool]]:
     """Return (name, expected, actual, ok) for the A1 shared-object criteria.
 
-    Criteria (task book INFRA-085t stage A1 exit / contract-dynlink.md §5, §6.1):
+    Criteria (task book INFRA-085t stage A1 exit / contract-dynlink.md ,):
     ET_DYN + big-endian, DT_SONAME + DT_GNU_HASH present, DT_HASH / DT_RELR /
     DT_RELRSZ / version tags / .gnu.version* sections absent.
     """
@@ -1170,7 +1170,7 @@ def main() -> int:
             return 0
 
         # ── stage B1: link a DYNAMIC EXECUTABLE against that libc.so ────────
-        # The interpreter is passed explicitly (contract-dynlink.md §6.1,
+        # The interpreter is passed explicitly (contract-dynlink.md ,
         # ADR-0026 D2); see link_dynamic_program for why the static link
         # script cannot be reused here.
         dynwork = Path(args.work_dir)

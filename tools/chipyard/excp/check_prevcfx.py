@@ -11,7 +11,7 @@
   ⑥ cfx_power 入口记录的 `cause_id`     期望 `1 << CFXESC`
 
 期望值**现场从仓库可跟踪文件派生**（不写死位号）：
-  * `CFXTRAP`/`CFXESC` 位号 ← `spec/DADAO-12-SEE-主管系统运行环境.md` §5.2「monitor 异常编号」表；
+  * `CFXTRAP`/`CFXESC` 位号 ← `spec/DADAO-12-SEE-主管系统运行环境.md` 「monitor 异常编号」表；
   * `cfx_power`/`cfx_hmon` 的 cfxha ← `.tao/contracts/contract-see.md`（Tiny 实现范围与复位 cfx）。
 
 退出码：0 = 全部通过；1 = 任一失败（逐项打印 检查名 / expected / actual）。

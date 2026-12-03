@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/pgalloc.h b/arch/dadao/include/asm/pgalloc.h
 new file mode 100644
-index 000000000..41175abe1
+index 000000000..225a74966
 --- /dev/null
 +++ b/arch/dadao/include/asm/pgalloc.h
 @@ -0,0 +1,76 @@
@@ -20,7 +20,7 @@ index 000000000..41175abe1
 +
 +/*
 + * One page table is exactly one 64 KiB page: 8192 entries of 8 bytes
-+ * (spec/DADAO-12 §2.2.2).  Page-table allocation/free comes from
++ * (spec/DADAO-12).  Page-table allocation/free comes from
 + * asm-generic/pgalloc.h (one page per level); only the "install the L2
 + * table into the L1 entry" step is arch specific.
 + *
@@ -44,7 +44,7 @@ index 000000000..41175abe1
 +}
 +
 +/*
-+ * The L1 entry that points at an L2 table (spec/DADAO-12 §2.2.3):
++ * The L1 entry that points at an L2 table (spec/DADAO-12):
 + *
 + *   P = 1, SP = 0, PPN = PA[55:16]
 + *
@@ -55,7 +55,7 @@ index 000000000..41175abe1
 + * the single place the conversion happens.
 + *
 + * Non-leaf entries use only P and SP: G and SPF are meaningless there and
-+ * software writes 0 (contract-tlb TLB-27, §2.2.3).  S is set like on the leaf
++ * software writes 0 (contract-tlb TLB-27).  S is set like on the leaf
 + * mappings (the kernel runs in supv); the walker does not check HSJU on a
 + * non-leaf entry, so this is documentation rather than a permission.
 + */

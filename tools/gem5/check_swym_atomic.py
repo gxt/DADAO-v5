@@ -4,8 +4,8 @@
 Runs one Vast FS BootROM image on gem5 ``--cpu-type timing --wuming-cycles``
 and reports through the semihosting exit code (0 = pass).
 
-Contract checked (``spec/SimRISC-12 §2`` / ``.tao/contracts/contract-isa
-§13.1``, user ruling 2026-11-27):
+Contract checked (spec/SimRISC-12.tao/contracts/contract-isa
+, user ruling 2026-11-27):
 
   * total cycles = ``2 + N`` with ``N = immu18[11:0]``.  Measured from
     ``cfx_hart cg8 rc4`` (cycle == ns, 1 GHz) around ``swym 0``/``swym 1``/

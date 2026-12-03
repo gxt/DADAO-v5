@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOFrameLowering.h b/llvm/lib/Target/DADAO/DADAOFrameLowering.h
 new file mode 100644
-index 000000000..2d731da39
+index 000000000..77e05754a
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOFrameLowering.h
 @@ -0,0 +1,102 @@
@@ -55,7 +55,7 @@ index 000000000..2d731da39
 +  StackOffset getFrameIndexReference(const MachineFunction &MF, int FI,
 +                                     Register &FrameReg) const override;
 +
-+  /// Finalize the total frame size (16-byte aligned; contract-abi.md §2.2).
++  /// Finalize the total frame size (16-byte aligned; contract-abi.md).
 +  void determineFrameLayout(MachineFunction &MF) const;
 +
 +  /// Reserve the register-scavenger spill slot for very large frames.  Runs

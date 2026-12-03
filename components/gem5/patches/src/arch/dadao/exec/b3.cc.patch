@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b3.cc b/src/arch/dadao/exec/b3.cc
 new file mode 100644
-index 0000000..df6f74e
+index 0000000..e6f7836
 --- /dev/null
 +++ b/src/arch/dadao/exec/b3.cc
 @@ -0,0 +1,631 @@
@@ -29,10 +29,10 @@ index 0000000..df6f74e
 +namespace
 +{
 +
-+// contract-isa §6.1.1 §6.1.3 §6.1.4 §6.1.5 §6.2 §6.3 §6.4 §7.1 §7.2 §7.3
-+// §7.4 + SimRISC-04 §1.5; one row per contracts/opcodes.yaml B3 id.
++// contract-isa
++// + SimRISC-04; one row per contracts/opcodes.yaml B3 id.
 +const B3Spec kSpecs[] = {
-+    // ---- 128-bit rrrr arithmetic (contract-isa §6.1.1/§6.1.4) ----------
++    // ---- 128-bit rrrr arithmetic (contract-isa) ---------
 +    {"add.uo_rrrr_rd", B3Op::AddUo},
 +    {"add.so_rrrr_rd", B3Op::AddSo},
 +    {"sub.uo_rrrr_rd", B3Op::SubUo},
@@ -40,22 +40,22 @@ index 0000000..df6f74e
 +    {"mul.uo_rrrr_rd", B3Op::MulUo},
 +    {"mul.so_rrrr_rd", B3Op::MulSo},
 +    {"clmul.o_rrrr_rd", B3Op::ClMul},
-+    // ---- immediate arithmetic / compare (contract-isa §6.1.3/§6.2.1) ---
++    // ---- immediate arithmetic / compare (contract-isa) --
 +    {"add.si_riii_rd", B3Op::AddSi},
 +    {"aip.si_riii_rb", B3Op::AipSi},
 +    {"add.si_riii_rb", B3Op::AddSi},
 +    {"cmp.ui_rrii_rd", B3Op::CmpUi},
 +    {"cmp.si_rrii_rd", B3Op::CmpSi},
-+    // ---- bit scan / population (contract-isa §6.4.4) -------------------
++    // ---- bit scan / population (contract-isa) ------------------
 +    {"ctpop_orri_rd", B3Op::CtPop},
 +    {"ctlz_orri_rd", B3Op::CtLz},
 +    {"cttz_orri_rd", B3Op::CtTz},
-+    // ---- logic (contract-isa §6.3) -------------------------------------
++    // ---- logic (contract-isa) ------------------------------------
 +    {"and.o_orrr_rd", B3Op::And},
 +    {"or.o_orrr_rd", B3Op::Or},
 +    {"xor.o_orrr_rd", B3Op::Xor},
 +    {"xnor.o_orrr_rd", B3Op::Xnor},
-+    // ---- shift / rotate (contract-isa §6.4.1/§6.4.5) -------------------
++    // ---- shift / rotate (contract-isa) ------------------
 +    {"shl.o_orrr_rd", B3Op::Shl},
 +    {"rol.o_orrr_rd", B3Op::Rol},
 +    {"shr.uo_orrr_rd", B3Op::ShrUo},
@@ -64,18 +64,18 @@ index 0000000..df6f74e
 +    {"rol.o_orri_rd", B3Op::Rol},
 +    {"shr.uo_orri_rd", B3Op::ShrUo},
 +    {"shr.so_orri_rd", B3Op::ShrSo},
-+    // ---- extend / reverse (contract-isa §6.4.2/§6.4.3) -----------------
++    // ---- extend / reverse (contract-isa) ----------------
 +    {"ext.uo_orrr_rd", B3Op::ExtUo},
 +    {"ext.so_orrr_rd", B3Op::ExtSo},
 +    {"ext.uo_orri_rd", B3Op::ExtUo},
 +    {"ext.so_orri_rd", B3Op::ExtSo},
 +    {"rev.o_orri_rd", B3Op::Rev},
-+    // ---- RB address arithmetic (contract-isa §7) -----------------------
++    // ---- RB address arithmetic (contract-isa) ----------------------
 +    {"add.o_orrr_bbd", B3Op::AddBbd},
 +    {"sub.o_orrr_bbd", B3Op::SubBbd},
 +    {"cmp.uo_orrr_dbb", B3Op::CmpUoDbb},
 +    {"sub.o_orrr_dbb", B3Op::SubDbb},
-+    // ---- 64-bit compare / divide / remainder (§6.2.2/§6.1.5) -----------
++    // ---- 64-bit compare / divide / remainder ----------
 +    {"cmp.uo_orrr_rd", B3Op::CmpUo},
 +    {"cmp.so_orrr_rd", B3Op::CmpSo},
 +    {"div.uo_orrr_rd", B3Op::DivUo},
@@ -119,7 +119,7 @@ index 0000000..df6f74e
 +
 +/** Shift/rotate amount: orrr = the low 6 bits of the rdhd *register value*
 + * (natural mod 64, never ILLI); orri = immu6 (6 bits, 0..63 all legal).
-+ * contract-isa §6.4.1/§6.4.5. */
++ * contract-isa. */
 +uint64_t
 +shiftAmount(const decode::DecodedInst &inst, RegAccess &ctx)
 +{
@@ -134,7 +134,7 @@ index 0000000..df6f74e
 +
 +/** Extend start bit: orrr = rdHD[5:0], the low 6 bits of the rdhd *register
 + * value* (bits above 5 are ignored, never ILLI); orri = immu6 (always 0..63).
-+ * spec §2.2 / ISS-422 (user ruling 2026-11-13). */
++ * spec / ISS-422 (user ruling 2026-11-13). */
 +uint64_t
 +extendStartBit(const decode::DecodedInst &inst, RegAccess &ctx)
 +{
@@ -154,7 +154,7 @@ index 0000000..df6f74e
 +    return bits >= 64 ? ~uint64_t(0) : ((uint64_t(1) << bits) - 1);
 +}
 +
-+/** cmp result: -1/0/1 written over all 64 bits (contract-isa §6.2). */
++/** cmp result: -1/0/1 written over all 64 bits (contract-isa). */
 +uint64_t
 +compareResult(bool less, bool equal)
 +{
@@ -177,7 +177,7 @@ index 0000000..df6f74e
 +    return compareResult(sa < sb, sa == sb);
 +}
 +
-+/** GF(2) carry-less 64x64 -> 128 product (SimRISC-04 §1.5). */
++/** GF(2) carry-less 64x64 -> 128 product (SimRISC-04). */
 +unsigned __int128
 +carrylessProduct(uint64_t a, uint64_t b)
 +{
@@ -190,7 +190,7 @@ index 0000000..df6f74e
 +}
 +
 +/** rev.o: reverse the order of the 64/k k-bit units of the 64-bit source
-+ * (bit order inside a unit is kept).  SimRISC-04 §2.2.1. */
++ * (bit order inside a unit is kept).  SimRISC-04. */
 +uint64_t
 +reverseUnits(uint64_t value, unsigned k)
 +{
@@ -249,8 +249,8 @@ index 0000000..df6f74e
 +    switch (spec->op) {
 +      // -----------------------------------------------------------------
 +      // 128-bit rrrr arithmetic: rdhb = low, rdha = high.  All source reads
-+      // happen before either destination write (contract-isa §6.1.1/§6.1.4,
-+      // SimRISC-04 §1.5), so rdha/rdhb may alias rdhc/rdhd.
++      // happen before either destination write (contract-isa,
++      // SimRISC-04), so rdha/rdhb may alias rdhc/rdhd.
 +      // -----------------------------------------------------------------
 +      case B3Op::AddUo:
 +      case B3Op::AddSo:
@@ -278,12 +278,12 @@ index 0000000..df6f74e
 +        switch (spec->op) {
 +          case B3Op::AddUo:
 +            // 65-bit unsigned sum: high half is the 0/1 carry
-+            // (contract-isa §6.1.1).
++            // (contract-isa).
 +            result = static_cast<unsigned __int128>(a) + b;
 +            break;
 +          case B3Op::SubUo:
 +            // 65-bit unsigned difference: high half is the 0/1 borrow
-+            // (contract-isa §6.1.1).
++            // (contract-isa).
 +            result = a >= b
 +                    ? static_cast<unsigned __int128>(a - b)
 +                    : (static_cast<unsigned __int128>(1) << 64) | (a - b);
@@ -348,7 +348,7 @@ index 0000000..df6f74e
 +                static_cast<uint64_t>(
 +                    decode::signExtend(field(inst, "imms18"), 18)) << 12);
 +        // IP is the current instruction address, low bits not cleared
-+        // (contract-isa §7.4, ADR-0029 D1).
++        // (contract-isa, ADR-0029 D1).
 +        ctx.writeInt(Bank::Rb, dst, ctx.pc() + offset);
 +        return Fault::None;
 +      }
@@ -362,7 +362,7 @@ index 0000000..df6f74e
 +        if (dst == 0)
 +            return Fault::Illegal;
 +        // immu12 is unsigned and must never be sign-extended
-+        // (contract-isa §6.2.1).
++        // (contract-isa).
 +        const uint64_t imm = field(inst, "immu12");
 +        const uint64_t value = ctx.readInt(Bank::Rd, src);
 +        ctx.writeInt(Bank::Rd, dst, cmpUnsigned(value, imm));
@@ -399,7 +399,7 @@ index 0000000..df6f74e
 +            break;
 +          case B3Op::CtLz:
 +            // Leading zeros counted from bit hd downwards; all-zero valid
-+            // bits are defined as hd + 1 (SimRISC-12 §3).
++            // bits are defined as hd + 1 (SimRISC-12).
 +            result = valid == 0 ? hd + 1
 +                    : hd - (63 - static_cast<unsigned>(
 +                                       __builtin_clzll(valid)));
@@ -499,7 +499,7 @@ index 0000000..df6f74e
 +        if (dst == 0)
 +            return Fault::Illegal;
 +        // orrr reads a 64-bit register: hd = rdHD[5:0]; bits above 5 are
-+        // ignored and never raise ILLI (spec §2.2 / ISS-422, user ruling
++        // ignored and never raise ILLI (spec / ISS-422, user ruling
 +        // 2026-11-13).  orri's immu6 field is already 6 bits wide.
 +        const unsigned hd =
 +            static_cast<unsigned>(extendStartBit(inst, ctx) & 0x3F);
@@ -522,7 +522,7 @@ index 0000000..df6f74e
 +            return Fault::Illegal;
 +        const unsigned k = static_cast<unsigned>(field(inst, "immu6"));
 +        // One-hot and k < 64; the legal values are 1/2/4/8/16/32
-+        // (contract-isa §6.4.3, rule encode_onehot).
++        // (contract-isa, rule encode_onehot).
 +        if (k == 0 || (k & (k - 1)) != 0 || k >= 64)
 +            return Fault::Illegal;
 +        const uint64_t value = ctx.readInt(Bank::Rd, src);
@@ -544,7 +544,7 @@ index 0000000..df6f74e
 +        const uint64_t a = ctx.readInt(Bank::Rb, lhs);
 +        const uint64_t b = ctx.readInt(Bank::Rd, rhs);
 +        // Full 64-bit result; no [47:0] address truncation here
-+        // (contract-isa §7.1, ADR-0012 D8.7).
++        // (contract-isa, ADR-0012 D8.7).
 +        ctx.writeInt(Bank::Rb, dst,
 +                     spec->op == B3Op::AddBbd ? a + b : a - b);
 +        return Fault::None;
@@ -592,7 +592,7 @@ index 0000000..df6f74e
 +
 +      // -----------------------------------------------------------------
 +      // Divide / remainder (orrr rd bank), constant results on divide by
-+      // zero and on the signed INT_MIN / -1 overflow (contract-isa §6.1.5).
++      // zero and on the signed INT_MIN / -1 overflow (contract-isa).
 +      // -----------------------------------------------------------------
 +      case B3Op::DivUo:
 +      case B3Op::DivSo:

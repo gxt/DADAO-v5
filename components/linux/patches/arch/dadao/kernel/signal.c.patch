@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/signal.c b/arch/dadao/kernel/signal.c
 new file mode 100644
-index 000000000..ffbf0aa32
+index 000000000..160e58055
 --- /dev/null
 +++ b/arch/dadao/kernel/signal.c
 @@ -0,0 +1,365 @@
@@ -23,13 +23,13 @@ index 000000000..ffbf0aa32
 + *     stack and rewind the register file onto the handler;
 + *   - `restore_sigcontext()` / `sys_rt_sigreturn()`: put the file back;
 + *   - `dadao_handle_signal()`: the arch half `arch_do_signal_or_restart()`
-+ *     (kernel/entry_common.c) calls once `get_signal()` has picked a signal.
++ * (kernel/entry_common.c) calls once `get_signal()` has picked a signal.
 + *
 + * The frame
 + * ---------
 + *     struct rt_sigframe {
-+ *             struct siginfo  info;      128 B, `copy_siginfo_to_user()`
-+ *             struct ucontext uc;        uapi/asm/ucontext.h
++ *             struct siginfo info; 128 B, `copy_siginfo_to_user()`
++ *             struct ucontext uc; uapi/asm/ucontext.h
 + *     };
 + *
 + * `uc.uc_mcontext` is a `struct sigcontext` = `struct user_regs_struct` (2048 B,
@@ -49,7 +49,7 @@ index 000000000..ffbf0aa32
 + * ------------------------------------------------------------
 + * A handler is an ordinary function: control reaches it through the `ip` and
 + * returns through the hardware return-address stack (`ret` pops the RAS,
-+ * spec/SimRISC-00 §2.4).  Nothing in the machine turns "return from a handler"
++ * spec/SimRISC-00).  Nothing in the machine turns "return from a handler"
 + * into `rt_sigreturn`, so the frame pushes a **user** address that does: that is
 + * exactly the `SA_RESTORER` contract (x86-64/i386/s390), and this port has no
 + * vDSO to provide a kernel-side trampoline for it (`HAVE_GENERIC_VDSO` is not
@@ -64,9 +64,9 @@ index 000000000..ffbf0aa32
 + *     `sys_rt_sigreturn()` reads the frame at `regs->rb[1]` (the handler was
 + *     entered with SP = frame and a C function's epilogue restores SP).
 + *
-+ * The push itself is `dadao_ra_push()`.  spec/SimRISC-00 §2.4 says whose job it
++ * The push itself is `dadao_ra_push`.  spec/SimRISC-00 says whose job it
 + * is — "信号处理时的 RA 保存恢复由操作系统负责，规则与进程切换一致" — and the
-+ * rules for a `call` are §2.4.1's C1-C3b, so the helper applies them to the
++ * rules for a `call` are 's C1-C3b, so the helper applies them to the
 + * frame's `ra` bank rather than inventing a shortcut: recursion folding (C2),
 + * the ordinary push (C3a), and the MemRAS spill (C3b, `MRPTR != 0`) with its
 + * own user-memory write.  `RACNT == 63 && MRPTR == 0` is RASOF: the frame
@@ -137,7 +137,7 @@ index 000000000..ffbf0aa32
 +		       sizeof(struct user_regs_struct) + 4 * sizeof(unsigned long),
 +	       "sigframe: sigcontext = the register file plus four words");
 +
-+/* spec/SimRISC-00 §2.4: `ra0` = [63:54] SBZ | [53:48] RACNT | MRPTR. */
++/* spec/SimRISC-00: `ra0` = [63:54] SBZ | [53:48] RACNT | MRPTR. */
 +#define DADAO_RAS_ENTRIES	63
 +#define DADAO_RAS_RACNT_MASK	0x3fUL
 +#define DADAO_RAS_MRPTR_MASK	0x0000ffffffffffffUL
@@ -146,17 +146,17 @@ index 000000000..ffbf0aa32
 +
 +/*
 + * Push @addr on the frame's return-address stack, exactly as `call` would
-+ * (spec/SimRISC-00 §2.4.1):
++ * (spec/SimRISC-00):
 + *
-+ *   C2   the top entry already is @addr and its recursion count is not
-+ *        saturated -> fold (count += 1, RACNT unchanged);
-+ *   C3a  RACNT < 63 -> new entry on top (recursion count 1), RACNT += 1;
-+ *   C3b  RACNT == 63 -> the oldest entry moves to MemRAS (`MRPTR -= 8`) and the
++ *   C2 the top entry already is @addr and its recursion count is not
++ *        saturated -> fold (count += 1, RACNT unchanged)
++ *   C3a RACNT < 63 -> new entry on top (recursion count 1), RACNT += 1;
++ *   C3b RACNT == 63 -> the oldest entry moves to MemRAS (`MRPTR -= 8`) and the
 + *        new one takes the top slot, RACNT stays 63.  `MRPTR == 0` means there
 + *        is no MemRAS, and a real `call` would raise RASOF here — reported as an
 + *        error instead of dropping the entry.
 + *
-+ * The valid window is "newest at ra[63], k-th newest at ra[64-k]" (§2.4), so a
++ * The valid window is "newest at ra[63], k-th newest at ra[64-k]", so a
 + * push shifts the window one slot *down* (lower index) and writes the new entry
 + * at the top.  The metadata word is rewritten last, with bits [63:54] (SBZ) zero.
 + *
@@ -298,7 +298,7 @@ index 000000000..ffbf0aa32
 +		return -EFAULT;
 +
 +	/*
-+	 * The handler's context.  contract-abi §4.1: the first data argument is
++	 * The handler's context.  contract-abi: the first data argument is
 +	 * `rd16`, the first address argument `rb16` — so a
 +	 * `void handler(int sig, siginfo_t *info, void *uc)` finds `sig` in
 +	 * rd16 and the two pointers in rb16/rb17.  The extra two are passed even

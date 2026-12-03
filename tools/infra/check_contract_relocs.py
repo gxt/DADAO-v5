@@ -3,8 +3,8 @@
 
 背景：重定位类型号 / 名有两个**人读正文落点**——
 
-  - ``.tao/contracts/contract-elf.md`` **§2.2「类型与编号」**（ELF 对象 ABI 侧）；
-  - ``.tao/contracts/contract-dynlink.md`` **§4.3「DADAO 重定位类型总表」**（动态链接侧）。
+  - .tao/contracts/contract-elf.md **「类型与编号」**（ELF 对象 ABI 侧）；
+  - .tao/contracts/contract-dynlink.md **「DADAO 重定位类型总表」**（动态链接侧）。
 
 两边都是**人读表**（非生成物）⇒ 会漂移。本门控把「两份现行表逐行一致」落为机械
 判据：**类型号 ↔ 名**的映射必须**完全相同**（本轮只比号与名；公式 / 场景列不在
@@ -14,7 +14,7 @@
 
   - 只解析**两个小节内**的**表格行**（``| <号> | `R_DADAO_<名>` | …``）；
   - 小节内的**散文注记**（如「原 `R_DADAO_REL32`（`14`）/ `NUM` `14 → 15` 已撤回」）
-    与**其它小节的历史表**（如 `contract-dynlink §4.4` 的改号前占用、`§9.1` 的候选表）
+    与**其它小节的历史表**（如 `contract-dynlink ` 的改号前占用、 的候选表）
     **不参与**比对 ⇒ 旧值可以留在历史注记里，**以现行表为准**。
 
 附加自洽断言（防「两边同错 / 表被删行」）：
@@ -48,7 +48,7 @@ SECTIONS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
 
 # 表格行：| <号> | `R_DADAO_<名>` | …
 ROW_RE = re.compile(r"^\|\s*(\d+)\s*\|\s*`?R_DADAO_([A-Za-z0-9_]+)`?\s*\|")
-# 小节结束：下一个 1~3 级标题（§2.2 → §2.3 / §4.3 → §4.4）
+# 小节结束：下一个 1~3 级标题（→ / →）
 NEXT_HEADING_RE = re.compile(r"^#{1,3}\s")
 
 _MAX_TEXT = 160
@@ -201,7 +201,7 @@ def self_test() -> int:
     gap = parse_rows(list(enumerate(["| 0 | `R_DADAO_NONE` |", "| 2 | `R_DADAO_REL20` |"], 1)))
     ok &= _assert("号非密集（0,2）⇒ 1 项", 1, len(table_errors("elf", gap)))
 
-    # 正例：契约 §4.4 风格的历史注记文本不产生表行
+    # 正例：契约 风格的历史注记文本不产生表行
     hist = ["- **事实**：`ABS48`=0、`REL26`=1 … `R_DADAO_NUM`=6。"]
     ok &= _assert("历史注记不产生表行", 0, len(parse_rows(list(enumerate(hist, 1)))))
 

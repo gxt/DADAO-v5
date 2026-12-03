@@ -1,12 +1,12 @@
 diff --git a/target/dadao/insn_trans/trans_cond_assign.c.inc b/target/dadao/insn_trans/trans_cond_assign.c.inc
 new file mode 100644
-index 0000000..d209c02
+index 0000000..c316fba
 --- /dev/null
 +++ b/target/dadao/insn_trans/trans_cond_assign.c.inc
 @@ -0,0 +1,85 @@
 +/* SPDX-License-Identifier: GPL-2.0-or-later */
 +
-+/* §3.5 cs.n/cs.z/cs.p (rrrr): single-value conditional assign
++/* cs.n/cs.z/cs.p (rrrr): single-value conditional assign
 + *   cs.n: if (rdha < 0) rdhb = rdhc; else rdhb = rdhd
 + *   cs.z: if (rdha == 0) rdhb = rdhc; else rdhb = rdhd
 + *   cs.p: if (rdha > 0) rdhb = rdhc; else rdhb = rdhd
@@ -56,7 +56,7 @@ index 0000000..d209c02
 +    return true;
 +}
 +
-+/* §3.5 cs.eq/cs.ne (rrrr): dual-value conditional assign
++/* cs.eq/cs.ne (rrrr): dual-value conditional assign
 + *   cs.eq: if (rdha == rdhb) rdhc = rdhd
 + *   cs.ne: if (rdha != rdhb) rdhc = rdhd
 + * ILLI: rdhc == 0 */

@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOInstrInfo.td b/llvm/lib/Target/DADAO/DADAOInstrInfo.td
 new file mode 100644
-index 000000000..14deebcfb
+index 000000000..04dc8827b
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOInstrInfo.td
 @@ -0,0 +1,1956 @@
@@ -188,7 +188,7 @@ index 000000000..14deebcfb
 +// Conditional/unconditional branch instructions carry a PC-relative target.
 +// For CodeGen the operand is a MachineBasicBlock (Operand<OtherVT>) so the
 +// selector can build a CFG edge; the MCSymbol reference becomes a PC-relative
-+// fixup at object emission (DADAO_FK_PCRel_12/18/24, contract-isa.md §8;
++// fixup at object emission (DADAO_FK_PCRel_12/18/24, contract-isa.md;
 +// imms = (target - current) >> 2, no +4 pipeline offset).  For the assembler
 +// path a numeric byte offset / label expression is still accepted (the
 +// parser bypasses the matcher for expressions; the DADAOImmAsmOperand
@@ -379,7 +379,7 @@ index 000000000..14deebcfb
 +
 +// `jump rb, rd, imm12` (LLVM-072t, ISS-177/G3): the generic form is the
 +// rrii two-register-plus-immediate jump (Addr = rbha + rdhb + (imms12 << 2);
-+// contract-isa.md §8.3).  CodeGen uses it only as the indirect jump-table
++// contract-isa.md). CodeGen uses it only as the indirect jump-table
 +// dispatch (base read from the table, rd0 supplies a zero offset), so it also
 +// carries the terminator / barrier / indirect-branch attributes; the assembler
 +// path (jump [rbN, rdM, imm]) is unaffected by these CodeGen-only flags.
@@ -395,12 +395,12 @@ index 000000000..14deebcfb
 +  let OutOperandList = (outs );
 +  let InOperandList = (ins GPRB:$ra, GPRD:$rb, imms12:$imm12);
 +  let op = 0x75;
-+  // C16 (ADR-0018) / M6 (contract-abi.md §6.1): a call writes the return-value
++  // C16 (ADR-0018) / M6 (contract-abi.md): a call writes the return-value
 +  // registers rd8..rd15 / rb8..rb15 (integer/pointer banks; the callee writes
 +  // up to 8 per bank, from index 8 upward).  The Defs must declare the whole
 +  // return range or MachineVerifier reports "undefined physical register" for
 +  // the caller-side copy of a return value (DL-070a).  This form is the
-+  // indirect call: Addr = rbha + rdhb + (imms12 << 2) (contract-isa.md §8.5).
++  // indirect call: Addr = rbha + rdhb + (imms12 << 2) (contract-isa.md).
 +  let isCall = 1;
 +  let Defs = [rd8, rd9, rd10, rd11, rd12, rd13, rd14, rd15,
 +              rb8, rb9, rb10, rb11, rb12, rb13, rb14, rb15];
@@ -628,13 +628,13 @@ index 000000000..14deebcfb
 +// register of the pair below (`aip.si rbX, hi` + `ld.o rbX, [rbX, lo]`).
 +// A destination of rb0 is ILLI at execution time (contracts/legality_rules.yaml
 +// dst_rb0); the MC layer does not reject it (no static MC legality for GPR
-+// destinations -- contracts/legality_rules.yaml + SimRISC-05 §1.4 IP 相对寻址).
-+// The assembler-level operand is in BYTES (imms30; Toolchain-01 §3.2/§5) and
++// destinations -- contracts/legality_rules.yaml + SimRISC-05 IP 相对寻址).
++// The assembler-level operand is in BYTES (imms30; Toolchain-01) and
 +// the encoded field is the 4 KiB block count (field = bytes >> 12, i.e. the
 +// x4096 group of the x4 jump/branch fields): the AsmParser converts the byte
 +// operand into the block field and rejects a non-multiple of 4096 plus an
 +// out-of-range value (no truncation); the printer prints the byte value back.
-+// The symbol operand is an R_DADAO_PCREL_HI relocation (contract-elf.md §2.2).
++// The symbol operand is an R_DADAO_PCREL_HI relocation (contract-elf.md).
 +def aip_si_rb : DADAORiii<"aip.si"> {
 +  let OutOperandList = (outs GPRB:$ra);
 +  let InOperandList = (ins imms18:$imm18);
@@ -752,7 +752,7 @@ index 000000000..14deebcfb
 +  let OutOperandList = (outs );
 +  let InOperandList = (ins imms24:$imm24);
 +  let op = 0x74;
-+  // C16 (ADR-0018) / M6 (contract-abi.md §6.1): direct call.  isCall=1 +
++  // C16 (ADR-0018) / M6 (contract-abi.md): direct call. isCall=1 +
 +  // Defs=[rd8..rd15, rb8..rb15] (DL-070a; the whole return range of both
 +  // banks).  The per-call-site argument registers are attached as implicit
 +  // uses by InstrEmitter from the DADAOISD::CALL node (LowerCall's glued
@@ -1415,7 +1415,7 @@ index 000000000..14deebcfb
 +}
 +
 +// rol.o rdHB, rdHC, immu6: immediate rotate; immu6 outside 0..W-1 is an
-+// execution-time ILLI (contract-isa.md §6.4.1 / SimRISC-08/09/10 附录 B), so the
++// execution-time ILLI (contract-isa.md / SimRISC-08/09/10 附录 B), so the
 +// MC layer only enforces the generic immu6 field range [0, 63].
 +def rol_o_orri : DADAOOrri<"rol.o"> {
 +  let OutOperandList = (outs GPRD:$rb);
@@ -1498,7 +1498,7 @@ index 000000000..14deebcfb
 +}
 +
 +// rol.t rdHB, rdHC, immu6: immediate rotate; immu6 outside 0..W-1 is an
-+// execution-time ILLI (contract-isa.md §6.4.1 / SimRISC-08/09/10 附录 B), so the
++// execution-time ILLI (contract-isa.md / SimRISC-08/09/10 附录 B), so the
 +// MC layer only enforces the generic immu6 field range [0, 63].
 +def rol_t_orri : DADAOOrri<"rol.t"> {
 +  let OutOperandList = (outs GPRD:$rb);
@@ -1533,7 +1533,7 @@ index 000000000..14deebcfb
 +}
 +
 +// rol.w rdHB, rdHC, immu6: immediate rotate; immu6 outside 0..W-1 is an
-+// execution-time ILLI (contract-isa.md §6.4.1 / SimRISC-08/09/10 附录 B), so the
++// execution-time ILLI (contract-isa.md / SimRISC-08/09/10 附录 B), so the
 +// MC layer only enforces the generic immu6 field range [0, 63].
 +def rol_w_orri : DADAOOrri<"rol.w"> {
 +  let OutOperandList = (outs GPRD:$rb);
@@ -1568,7 +1568,7 @@ index 000000000..14deebcfb
 +}
 +
 +// rol.b rdHB, rdHC, immu6: immediate rotate; immu6 outside 0..W-1 is an
-+// execution-time ILLI (contract-isa.md §6.4.1 / SimRISC-08/09/10 附录 B), so the
++// execution-time ILLI (contract-isa.md / SimRISC-08/09/10 附录 B), so the
 +// MC layer only enforces the generic immu6 field range [0, 63].
 +def rol_b_orri : DADAOOrri<"rol.b"> {
 +  let OutOperandList = (outs GPRD:$rb);
@@ -1692,7 +1692,7 @@ index 000000000..14deebcfb
 +// nn/nr/ar, so `lr.*.nr` / `sc.*.an` have no def and the assembler rejects
 +// them.  Field layout is `orrr`: rdhb = rdHB, rdhc = rdHC, rbhd = rbHD
 +// (op 0x47, mask 0xFFFC0000); `lr` fixes hb = rd0 and is written with two
-+// operands (SimRISC-11 §4.2).
++// operands (SimRISC-11).
 +//
 +// Semantics: `lr` loads from [rbHD] into rdHC and sets the hart's reservation;
 +// `sc` stores rdHC to [rbHD] when the reservation is still valid and writes

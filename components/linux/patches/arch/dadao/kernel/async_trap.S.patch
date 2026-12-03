@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/async_trap.S b/arch/dadao/kernel/async_trap.S
 new file mode 100644
-index 000000000..4db6b3e47
+index 000000000..312c3cd80
 --- /dev/null
 +++ b/arch/dadao/kernel/async_trap.S
 @@ -0,0 +1,253 @@
@@ -25,7 +25,7 @@ index 000000000..4db6b3e47
 + * by the *next* entry, so both are copied to globals before any C call.
 + *
 + * A second, independent copy of the return intent is written by the hardware
-+ * into the hart's own `cg5 rc0`-`rc3` (escape run mode / cfx code / intr mask /
++ * into the hart's own `cg5 rc0`-`rc3` (escape run mode / cfx code / intr mask
 + * ip, ADR-0065 D3).  Those are the only fields `escape cfx_hart` consumes, and
 + * they are software-writable, so they are the async frame's exit intent.
 + *
@@ -34,17 +34,17 @@ index 000000000..4db6b3e47
 + *   - copy the entrance record and the exit intent to globals;
 + *   - kernel context: run the short ack/tick handler in place, make the
 + *     reschedule request, rewrite the exit intent and `escape cfx_hart` back to
-+ *     the interrupted kernel instruction (no switch, no lower half);
++ *     the interrupted kernel instruction (no switch, no lower half)
 + *   - user context: move to the task's kernel stack and adopt the capture into
 + *     `task_pt_regs(current)`, then run the short ack/tick handler (it must not
 + *     sleep).  If nothing is pending, rewrite the exit intent and
 + *     `escape cfx_hart` straight back to user mode.  Otherwise hand over to the
 + *     lower half:
-+ *       1. rewrite the hart `cg5` intent to `cfx_umon` / supv / continuation /
++ *       1. rewrite the hart `cg5` intent to `cfx_umon` / supv / continuation
 + *          a fail-safe supv mask;
 + *       2. `escape cfx_hart` into cfx_umon;
 + *       3. the continuation runs the return-to-user work loop and `schedule()`
-+ *          on the task's own stack (cfx_umon, supv);
++ *          on the task's own stack (cfx_umon, supv)
 + *       4. it returns to user mode with `escape cfx_umon`.
 + *
 + * The lower half never runs in the hart (ADR-0066 D4).  Retiring the hart
@@ -52,10 +52,10 @@ index 000000000..4db6b3e47
 + * and it must not run while the current cfx is `cfx_hart`.
 + *
 + * `cg15` is an entrance record, not a return frame (ADR-0061 R3 / DADAO-12
-+ * §4.7): `escape` is deliberately never used with it.
++ * : `escape` is deliberately never used with it.
 + *
 + * All GPR capture/restore is asm/entry.h's, the same sequence the synchronous
-+ * stubs use (four banks rd/rb/ra/rf; spec/SimRISC-00 §2.3/§2.4).
++ * stubs use (four banks rd/rb/ra/rf; spec/SimRISC-00).
 + */
 +#include <asm/asm-offsets.h>
 +#include <asm/cfx.h>
@@ -68,7 +68,7 @@ index 000000000..4db6b3e47
 +dadao_async_excp:
 +	/*
 +	 * 1. Stage the two registers the generic save borrows in cfx_hart's
-+	 *    cg7 scratch (DADAO-12 §3.8 guarantees rc63/rc62 only).  The
++	 *    cg7 scratch (DADAO-12 guarantees rc63/rc62 only).  The
 +	 *    hardware enter-mask has already closed the supv row, so these
 +	 *    writes cannot be interleaved by another entry.
 +	 */
@@ -84,10 +84,10 @@ index 000000000..4db6b3e47
 +
 +	/*
 +	 * 3. Read the entrance record (`cg15 rc0`-`rc4`) and the exit intent
-+	 *    (`cg5 rc0`-`rc3`) into globals *before* the frame's ip/status:
++	 * (`cg5 rc0`-`rc3`) into globals *before* the frame's ip/status:
 +	 *    those read `dadao_async_cause_ip`/`dadao_async_prev_mode`, which
 +	 *    still hold the previous entry's capture until this refresh
-+	 *    (ISS-m20-015).  The mask is closed, so nothing can interleave.
++	 * (ISS-m20-015).  The mask is closed, so nothing can interleave.
 +	 */
 +	set.rb	rb4, dadao_async_prev_mode
 +	cfx2rd	cfx_hart, cg15, rc0, rd20
@@ -137,7 +137,7 @@ index 000000000..4db6b3e47
 +	/*
 +	 * 5. Kernel context: handle here, then return through the hart's own
 +	 *    exit intent.  The async entry left the hardware's current cfx at
-+	 *    `cfx_hart` (DADAO-12 §5.4), which is exactly the cfx `escape
++	 *    `cfx_hart` (DADAO-12), which is exactly the cfx `escape
 +	 *    cfx_hart` requires; no second monitor is involved and no lower
 +	 *    half is needed (nothing here may sleep).
 +	 */
@@ -165,7 +165,7 @@ index 000000000..4db6b3e47
 +	br.z	{rd8}?, [rb0, .Lasync_restore_escape]
 +
 +	/*
-+	 * 7. Lower half needed: rewrite the hart exit intent to cfx_umon /
++	 * 7. Lower half needed: rewrite the hart exit intent to cfx_umon
 +	 *    supv / the continuation / a fail-safe mask and leave the hart.
 +	 *    The GPR file is *not* restored: the continuation runs in kernel
 +	 *    context and reloads the user frame from task_pt_regs() at the end.

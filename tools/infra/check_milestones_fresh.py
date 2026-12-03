@@ -507,7 +507,7 @@ def audit(root: Path, ledger_rel: Path) -> int:
         errors.append("A5 次序: 三表须按 `待开始 → 进行中 → 已验证` 排列，"
                       f"实得标题行号 {order}")
     if all(not rows for rows in sections.values()):
-        # 归档边界（Process-04 §4.1）：里程碑已归档 ⇒ 活台账允许为空。
+        # 归档边界（Process-04）：里程碑已归档 ⇒ 活台账允许为空。
         lm = ledger_milestone(root / ledger_rel)
         archived = lm is not None and (root / ".tao" / "archive" / f"M{lm}" / "README.md").is_file()
         if archived:
@@ -604,7 +604,7 @@ def audit(root: Path, ledger_rel: Path) -> int:
     m_books = sorted((root / TASKS_REL).rglob(INTEG_M_GLOB))
     m_books_src = TASKS_REL.as_posix()
     if not m_books:
-        # 归档边界：`Process-04 §4.1` 要求 INTEG m **自归档** ⇒ 里程碑收尾后活册可为空。
+        # 归档边界：`Process-04 ` 要求 INTEG m **自归档** ⇒ 里程碑收尾后活册可为空。
         # 此时回退 `archive/**` 的 INTEG m；两处皆无才 fail-closed（语义不变）。
         m_books = sorted((root / ARCHIVE_REL).rglob(INTEG_M_GLOB))
         m_books_src = ARCHIVE_REL.as_posix()

@@ -75,7 +75,7 @@ def check_components(components: dict, errors: list[str]) -> None:
             if not series.is_file():
                 errors.append(f"component {name}: missing patch series {series}")
         elif not submodule_sets:
-            # A component may patch only a submodule (docs/Process-01 §14);
+            # A component may patch only a submodule (docs/Process-01);
             # anything else must still declare its own patch set.
             errors.append(
                 f"component {name}: declares neither patch_dir/patch_series nor "

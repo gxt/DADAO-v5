@@ -1,6 +1,6 @@
 diff --git a/clang/include/clang/Basic/BuiltinsDADAO.def b/clang/include/clang/Basic/BuiltinsDADAO.def
 new file mode 100644
-index 000000000..3aae358a9
+index 000000000..c85397ebf
 --- /dev/null
 +++ b/clang/include/clang/Basic/BuiltinsDADAO.def
 @@ -0,0 +1,26 @@
@@ -22,7 +22,7 @@ index 000000000..3aae358a9
 +// backend lowers the i128 result through llvm.dadao.clmul.wide).
 +BUILTIN(__builtin_dadao_clmul, "ULLLiULLiULLi", "nc")
 +
-+// IEEE 754 remainder (LLVM-126t; contract-fp.md §5): `forem`/`ftrem`, one
++// IEEE 754 remainder (LLVM-126t; contract-fp.md): `forem`/`ftrem`, one
 +// instruction, no libcall.  Overloaded on the argument type (double or float);
 +// the prototype below is a placeholder -- Sema's custom check
 +// (CheckTSBuiltinFunctionCall, Triple::dadao) sets the real result type from

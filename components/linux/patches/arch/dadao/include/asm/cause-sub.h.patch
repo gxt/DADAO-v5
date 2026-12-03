@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/include/asm/cause-sub.h b/arch/dadao/include/asm/cause-sub.h
 new file mode 100644
-index 000000000..2bd2ad92b
+index 000000000..c9ef43a01
 --- /dev/null
 +++ b/arch/dadao/include/asm/cause-sub.h
 @@ -0,0 +1,151 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
-+ * DADAO page-table fault detail (spec/DADAO-12 §4.5, contract-see §6.1.1).
++ * DADAO page-table fault detail (spec/DADAO-12, contract-see).
 + *
 + * The synchronous cause is the single bit `PTWFAULT` (1<<15) in
 + * `excp_cause_id` (asm/trap.h).  The reason is a 16-bit one-hot detail in
@@ -16,7 +16,7 @@ index 000000000..2bd2ad92b
 + * (`CFXPERM`) are *not* page-table faults and never reach this decoder.
 + *
 + * `cause_info` is the faulting VA for every detail except `PTWACCERR`, where it
-+ * is the PTE's physical address (contract-see §6.1).
++ * is the PTE's physical address (contract-see).
 + *
 + * Reading 0 or more than one bit is left to software; this kernel refuses such
 + * a value by name instead of guessing a page-fault reason.
@@ -112,7 +112,7 @@ index 000000000..2bd2ad92b
 +}
 +
 +/*
-+ * The four fetch classes carry the "I" prefix of contract-see §6.1.1 ("取指用
++ * The four fetch classes carry the "I" prefix of contract-see ("取指用
 + * I 前缀、数据读写用 D 前缀"): the *only* place the kernel can learn that the
 + * faulting access was an instruction fetch, because the data classes do not
 + * distinguish read from write (which is why the fill maps the read-only zero

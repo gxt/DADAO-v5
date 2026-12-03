@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k5_syscall_selftest.c b/arch/dadao/kernel/k5_syscall_selftest.c
 new file mode 100644
-index 000000000..a00048d90
+index 000000000..28129dcd0
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_syscall_selftest.c
 @@ -0,0 +1,812 @@
@@ -10,9 +10,9 @@ index 000000000..a00048d90
 + *
 + * The closure this proves is the one the milestone is about: a user program
 + * executes `trap cfx_umon, 0` with `rd15 = nr` and its arguments in the ABI's
-+ * parameter registers (contract-syscall §2/§3), the kernel dispatches the number
++ * parameter registers (contract-syscall), the kernel dispatches the number
 + * through `sys_call_table`, the result comes back in `rd8` (negative = `-errno`,
-+ * §9) and the escape lands after the trap — with `rb3` (`rbtp`) unchanged (§10).
++ * and the escape lands after the trap — with `rb3` (`rbtp`) unchanged .
 + *
 + * How the probe runs, and why here:
 + *
@@ -26,7 +26,7 @@ index 000000000..a00048d90
 + *     the program exits — the *content* is the output, not a console trace.
 + *   - the program runs in a child task of its own, for two reasons: `exit()`
 + *     has to be a real syscall whose status the boot task can observe
-+ *     (`U2`), and the child gets an address space of its own for the code page
++ * (`U2`), and the child gets an address space of its own for the code page
 + *     and the buffer (the m14-linux-017 S5 shape: `mm_alloc()` + `vm_mmap()`;
 + *     the code page is the window's `vm_private_data`, the buffer is a file
 + *     mapping — see `k5_map_window()` for why the two differ).
@@ -39,28 +39,28 @@ index 000000000..a00048d90
 + *       the byte count, and the twelve bytes land in the file.
 + *   U2  `exit(0)` ends the child through `do_exit`; the boot task observes
 + *       `exit_code == 0`.
-+ *   U3  the error shape: an in-range slot that the table maps to
++ *   U3 the error shape: an in-range slot that the table maps to
 + *       `sys_ni_syscall`, a number past `__NR_syscalls`, and a bad argument to
 + *       the arch's own `mmap` all answer `-ENOSYS`/`-ENOSYS`/`-EINVAL` in `rd8`,
-+ *       inside `[-4095, -1]`, and `rd1` still holds the sentinel (§9: `rd1`
++ *       inside `[-4095, -1]`, and `rd1` still holds the sentinel (`rd1`
 + *       takes no part).
-+ *   U4  TLS: the frame's `rb3` is the sentinel at every trap (the entry saved
++ *   U4 TLS: the frame's `rb3` is the sentinel at every trap (the entry saved
 + *       it), and the value the user program reads back after a completed
-+ *       syscall is the same sentinel (the escape restored it, §10).
-+ *   U5  the frame fields: every trap reports `excp_cause_id = CFXTRAP`,
++ *       syscall is the same sentinel (the escape restored it).
++ *   U5 the frame fields: every trap reports `excp_cause_id = CFXTRAP`,
 + *       `excp_prev_run_mode = user`, `excp_cause_ip` at the trap instruction
 + *       and `immu18 = excp_cause_info & 0x3FFFF`; the two SBI functions of
-+ *       spec/DADAO-22 §2 answer as the contract says (version, and `-ENOSYS`
++ *       spec/DADAO-22 answer as the contract says (version, and `-ENOSYS`
 + *       for an undefined one), which is what makes the immediate parse
 + *       observable.
-+ *   U6  the internal restart codes do not reach user mode (§9): the conversion
++ *   U6 the internal restart codes do not reach user mode : the conversion
 + *       is exercised directly, because raising a real `ERESTARTSYS` needs
 + *       signal delivery (m14-linux-027).
-+ *   U7  the execve half of the TLS rule (§10, user ruling 2026-11-17): after
++ *   U7 the execve half of the TLS rule (user ruling 2026-11-17): after
 + *       `kernel_execve("/init.musl")` the frame the entry will load has
 + *       `rb3 = 0`, and its `ip` is the ELF header's `e_entry`, read back from
 + *       the file the image carries.
-+ *   U8  the argument-bank routing (the user ruling C′ of 2026-11-19): `brk`'s
++ *   U8 the argument-bank routing (the user ruling C′ of 2026-11-19): `brk`'s
 + *       one argument is an *address*, so the user side sends it in `rb16` while
 + *       the kernel prototype declares it `unsigned long`.  The stub reads the
 + *       break, grows it by one page and reads it back; the kernel checks the
@@ -69,7 +69,7 @@ index 000000000..a00048d90
 + *
 + * One image, one verdict: every case prints its values and the boot ends with
 + * SYS_EXIT(0); a violated expectation ends with the guest FAIL segment
-+ * (spec/Kaiwu §7.1) naming the case.
++ * (spec/Kaiwu) naming the case.
 + */
 +#include <linux/binfmts.h>
 +#include <linux/completion.h>
@@ -103,7 +103,7 @@ index 000000000..a00048d90
 +#include <asm/syscall.h>
 +
 +/*
-+ * Guest FAIL segment (spec/Kaiwu §7.1, 0x01-0x7f).  kernel/process.c owns
++ * Guest FAIL segment (spec/Kaiwu, 0x01-0x7f).  kernel/process.c owns
 + * 0x30-0x32, k4_selftest.c 0x33-0x3a, k4_switch_selftest.c 0x40-0x45 and
 + * k4_kthread_selftest.c 0x50-0x52; this probe takes 0x60-0x67.
 + */
@@ -146,12 +146,12 @@ index 000000000..a00048d90
 +#define K5_BRK_VA		(K5_VA_BASE + 80 * PAGE_SIZE)
 +#define K5_BRK_WANT		(K5_BRK_VA + PAGE_SIZE)
 +
-+/* The TLS sentinel: `rb3` is `rbtp`, reserved by the ABI (contract-abi §4.5). */
++/* The TLS sentinel: `rb3` is `rbtp`, reserved by the ABI (contract-abi). */
 +#define K5_RB3_SENTINEL		0x4b35544c53000001UL	/* "K5TLS" + 1 */
-+/* `rd1` is `rderrno`; §9 keeps it out of the syscall path entirely. */
++/* `rd1` is `rderrno`; keeps it out of the syscall path entirely. */
 +#define K5_RD1_SENTINEL		0x4b354552524e4f31UL	/* "K5ERRNO1" */
 +
-+/* The probe's own trap immediates (spec/DADAO-22 §2 has 0 and 1). */
++/* The probe's own trap immediates (spec/DADAO-22 has 0 and 1). */
 +#define K5_TRAP_UNDEFINED	0x2aaaUL	/* no umon function has this */
 +#define K5_TRAP_REPORT		0x2aabUL	/* the probe claims this one */
 +
@@ -236,7 +236,7 @@ index 000000000..a00048d90
 +		k5_failed |= code;
 +}
 +
-+/* A negative answer in `[-4095, -1]` (contract-syscall §9), nothing else. */
++/* A negative answer in `[-4095, -1]` (contract-syscall), nothing else. */
 +static void k5_expect_errno(const char *what, long expected, long actual,
 +			    unsigned int code)
 +{
@@ -264,9 +264,9 @@ index 000000000..a00048d90
 + * page):
 + *
 + *  - the code window uses @page: the channel fills the page with exactly that
-+ *    PA when the fetch faults ("fill-code");
++ *    PA when the fetch faults ("fill-code")
 + *  - the buffer window uses @file: the data fault reads the file's bytes
-+ *    ("fill-file"), which is also what a real program's `.rodata` does —
++ * ("fill-file"), which is also what a real program's `.rodata` does —
 + *    handing a data window a `vm_private_data` page would get it zeros, because
 + *    that field is the fetch path's ("Data … map the shared zero page").
 + */
@@ -356,7 +356,7 @@ index 000000000..a00048d90
 + *  - this image's initramfs ships no `/dev/console`, so fd 1 is not open and
 + *    `write()` would answer -EBADF without ever showing the init's own output.
 + *    Printing it here is what makes "the init really ran and really grew the
-+ *    break" visible on the console (`init: brk +65536 ok`);
++ *    break" visible on the console (`init: brk +65536 ok`)
 + *  - `exit_group` ends the boot with the init's own status, so the host process
 + *    exit code *is* the init's exit code.
 + *
@@ -439,7 +439,7 @@ index 000000000..a00048d90
 +	 */
 +	if (immu18 == K5_TRAP_REPORT) {
 +		/* The value the *program* reads back after a completed syscall
-+		 * (§10: the escape restored it) and the number it asked for. */
++		 * (the escape restored it) and the number it asked for. */
 +		k5_expect("u4_user_rb3", K5_RB3_SENTINEL, regs->rd[25],
 +			  K5_FAIL_U4);
 +		k5_expect("u3_rd1_sentinel", K5_RD1_SENTINEL, regs->rd[31],
@@ -464,7 +464,7 @@ index 000000000..a00048d90
 +		k5_expect_errno("u3_undef_enosys", -ENOSYS, (long)regs->rd[30],
 +				K5_FAIL_U3);
 +
-+		/* U5: the two SBI functions of spec/DADAO-22 §2. */
++		/* U5: the two SBI functions of spec/DADAO-22 . */
 +		k5_expect("u5_version", DADAO_SBI_VERSION, regs->rd[29],
 +			  K5_FAIL_U5);
 +
@@ -491,7 +491,7 @@ index 000000000..a00048d90
 +			k5_expect("u8_brk_vma", 1, vma ? 1 : 0, K5_FAIL_U8);
 +		}
 +
-+		/* U6: the internal restart codes cannot reach the frame (§9).
++		/* U6: the internal restart codes cannot reach the frame .
 +		 * A real `ERESTARTSYS` needs signal delivery (m14-linux-027),
 +		 * so the reduction is exercised on a fabricated result. */
 +		{
@@ -523,7 +523,7 @@ index 000000000..a00048d90
 +
 +		/*
 +		 * U5: the trap address and the immediate parse, against the
-+		 * stub's own layout.  (The gate derives the same two facts from
++		 * stub's own layout. (The gate derives the same two facts from
 +		 * the built vmlinux's disassembly, so this table agreeing with
 +		 * itself is not the oracle.)
 +		 */
@@ -560,7 +560,7 @@ index 000000000..a00048d90
 +/*
 + * U7's second check as its own function so the FAIL code travels with it: the
 + * frame `execve` leaves must have `rb3` (= `rbtp`) cleared, because a new image
-+ * has no thread pointer until its libc sets one (contract-syscall §10).
++ * has no thread pointer until its libc sets one (contract-syscall).
 + */
 +static void k5_expect_u7_rb3(struct pt_regs *frame)
 +{
@@ -758,7 +758,7 @@ index 000000000..a00048d90
 +
 +	/*
 +	 * U7: the other half of the TLS rule — a new image starts with
-+	 * `rbtp = 0` (contract-syscall §10; user ruling 2026-11-17, option A:
++	 * `rbtp = 0` (contract-syscall ; user ruling 2026-11-17, option A:
 +	 * the kernel's `start_thread()` clears it, musl does not repeat that).
 +	 *
 +	 * `kernel_execve()` is the honest way to see it: it runs the whole
@@ -795,7 +795,7 @@ index 000000000..a00048d90
 +
 +	/*
 +	 * The end-to-end half: let the real `/init.musl` run on the same
-+	 * dispatcher.  It asks for `getpid`, `write`, `brk` (read / grow /
++	 * dispatcher.  It asks for `getpid`, `write`, `brk` (read / grow
 +	 * re-check) and `exit_group`; the shim only puts its console output on
 +	 * this log and turns `exit_group` into the boot's status.  A successful
 +	 * run prints "init: brk +65536 ok" and exits 0, which is the "brk grows"

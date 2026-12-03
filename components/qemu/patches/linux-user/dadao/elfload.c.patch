@@ -1,6 +1,6 @@
 diff --git a/linux-user/dadao/elfload.c b/linux-user/dadao/elfload.c
 new file mode 100644
-index 0000000..8e75eef
+index 0000000..495a857
 --- /dev/null
 +++ b/linux-user/dadao/elfload.c
 @@ -0,0 +1,27 @@
@@ -10,8 +10,8 @@ index 0000000..8e75eef
 + * The generic loader (linux-user/elfload.c) does the work: it validates the
 + * identity through ELF_MACHINE/ELF_CLASS/ELF_DATA/elf_check_abi from
 + * target_elf.h, maps the PT_LOAD segments, loads the PT_INTERP interpreter
-+ * (contract-dynlink.md §6.2), injects the AT_* vector including
-+ * AT_PHDR/AT_PHNUM/AT_PHENT/AT_BASE/AT_ENTRY (§6.3-§6.6) and points the entry
++ * (contract-dynlink.md「启动 auxv：musl ldso 消费的 AT_* 集合（事实）」), injects the AT_* vector including
++ * AT_PHDR/AT_PHNUM/AT_PHENT/AT_BASE/AT_ENTRY (「注入者 = QEMU user-mode（无内核 ⇒ 无内核 auxv 构造者）」-「边界」) and points the entry
 + * at the interpreter when one is present.
 + *
 + * There is no per-target relocation or personality hook: the guest is a plain

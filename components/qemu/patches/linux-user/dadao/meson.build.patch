@@ -1,6 +1,6 @@
 diff --git a/linux-user/dadao/meson.build b/linux-user/dadao/meson.build
 new file mode 100644
-index 0000000..f56354a
+index 0000000..686344c
 --- /dev/null
 +++ b/linux-user/dadao/meson.build
 @@ -0,0 +1,15 @@
@@ -12,7 +12,7 @@ index 0000000..f56354a
 +# headers are picked up through the include path linux-user/dadao.
 +#
 +# There is no vDSO: M8 has no kernel and no dynamic vector to export
-+# (contract-syscall.md §6); the signal trampoline, when used, comes from the
++# (contract-syscall.md「QEMU user-mode 角色与范围外边界」); the signal trampoline, when used, comes from the
 +# separate tramp page that elfload.c allocates (TARGET_ARCH_HAS_SIGTRAMP_PAGE).
 +syscall_nr_generators += {
 +  'dadao': generator(sh,

@@ -5,7 +5,7 @@ Why: parallel tasks share ``.work/`` and the install root (task worktrees symlin
 them into the main worktree), so one session's rebuild silently replaced the
 binaries another session was reading => false FAIL, and the mirror image (a batch
 that read the *old* binary) is a false PASS.  The mechanism and its boundary are
-in ``docs/Process-07 §2.1``; the registry/guard itself is
+in docs/Process-07 ; the registry/guard itself is
 ``tools/infra/writer_guard.py``.
 
 This gate proves, on a throw-away tree (never the real registry, never a real
@@ -58,7 +58,7 @@ GUARD = REPO / "tools" / "infra" / "writer_guard.py"
 MAKEFILE = REPO / "Makefile"
 ENV_STATE = "DADAO_WRITER_STATE_DIR"
 
-# Declared batch / evidence entries (docs/Process-07 §2.1).  Each one must keep
+# Declared batch / evidence entries (docs/Process-07). Each one must keep
 # the start/finish guard calls -- that is S1, so a silent regression goes red.
 READER_ENTRIES = [
     "tests/ee-tiny/run_inst_tiny.py",

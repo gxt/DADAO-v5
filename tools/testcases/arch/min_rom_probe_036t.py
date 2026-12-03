@@ -4,7 +4,7 @@
 Spec sources (expectations derived by hand from these, never from QEMU):
   - spec/SimRISC-07: 格式转换指令
   - spec/SimRISC-00: 浮点寄存器 / 浮点状态寄存器
-  - .tao/contracts/contract-fp.md §1 / §2 / §3 / §4
+  - .tao/contracts/contract-fp.md / / /
 Encodings: contracts/opcodes.yaml.  Exit codes: ADR-0004 D5.8 (PASS=0x00,
 ILLI=0xF8).
 
@@ -14,21 +14,21 @@ Instructions under test (18 + rf2rf):
   convert_f2i (8): ft2it ft2io ft2ut ft2uo fo2it fo2io fo2ut fo2uo（六档）
   convert_i2f (8): it2ft io2ft ut2ft uo2ft io2fo uo2fo（六档）；it2fo/ut2fo（SBZ）
 
-Expected-value provenance (task §6.1, see /tmp derivation in completion notes):
+Expected-value provenance (task , see /tmp derivation in completion notes):
   * RNE float->float bit patterns use the host struct anchor.
   * Non-RNE (RTZ/RDN/RUP) patterns were derived with an exact rational
     round-to-float32 routine; the f64 inputs are exact binary fractions
     (1 +/- 2^-24, 1 +/- 2^-24 +/- 2^-30, etc.).
   * f2i uses round-toward-zero truncation, saturating at INT/INT_MAX/MIN
     with NV on NaN/Inf/out-of-range (spec §格式转换指令).  Per the task
-    decision (§8-2), f2i does not raise NX for precision loss.
+    decision (-2), f2i does not raise NX for precision loss.
   * i2f rounds per rf0[33:32] and raises NX when inexact.
   * NaN payload conversion follows IEEE754 (float32 mantissa << 29 for
     widening; narrowing keeps the top mantissa bits).  sNaN input raises NV
     and returns a quiet NaN (spec §格式转换指令).
   * ft results are zero-extended to 64 bits except the rf-group block copy
-    rf2rf, which copies all 64 bits (spec 归位到 SimRISC-00 §2.3 的写宽总则
-    把 rf2rf 列为整 64 位例外；cf. contract-fp §14 set.ft value transfer).
+    rf2rf, which copies all 64 bits (spec 归位到 SimRISC-00 的写宽总则
+    把 rf2rf 列为整 64 位例外；cf. contract-fp set.ft value transfer).
 
 Verification channels (same as min_rom_probe_034t/035t):
   * value cases -> QEMU `-d cpu` dump, parsing the *last* RF[]/RD[] dump.
@@ -406,7 +406,7 @@ def e2e_epilogue(checks, fail_code):
 # These routines re-derive the hard-coded expectations from first principles
 # so that verify_derivations() can prove the literals were not copied from a
 # QEMU/LLVM run:
-#   * RNE anchors use the host struct (allowed by task §6.1).
+# * RNE anchors use the host struct (allowed by task).
 #   * Non-RNE patterns use an exact rational rounder over the binary value.
 #   * f2i constants are plain integer bounds / truncation.
 

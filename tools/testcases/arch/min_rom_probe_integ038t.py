@@ -3,17 +3,17 @@
 
 Spec sources (expectations derived by hand from spec/ + the frozen ADR, never
 from the QEMU implementation):
-  - spec/DADAO-12-SEE-主管系统运行环境.md §2.1/§2.2: CPU address 48 bits;
+  - spec/DADAO-12-SEE-主管系统运行环境.md /: CPU address 48 bits;
     addr[47:42] == 0 is the memory window (VA[41:0]); 1..63 are cfx internal
     spaces; single PTBR stores PPN[55:16] (64 KiB aligned, no valid bit);
     ptw_enable = 0 => high6=0 access/fetch => CFXMEM (current-mode cfx, never
     a pmem pass-through); write PTBR / enable=1 has no implicit TLB flush;
     reset PTBR = 0, ptw_enable = 0.
-  - spec/DADAO-12 §4.5 cfx_ptw register table: cfx_ptw_enable (cg8 rc8),
+  - spec/DADAO-12 cfx_ptw register table: cfx_ptw_enable (cg8 rc8),
     cfx_ptw_ptbr (cg9 rc0); pahi/pthi/perm entries are gone.
-  - spec/DADAO-12 §5.2: reserved cfx (6-14, 16-31, 35-61) plain ld/st => CFXMEM.
+  - spec/DADAO-12 : reserved cfx (6-14, 16-31, 35-61) plain ld/st => CFXMEM.
   - .tao/adr/adr-0039-address-space-ptbr-ptw.md D1–D8（Step 1）
-  - spec/Kaiwu-测试机运行环境.md §1.2/§3 (test-machine exit codes and the
+  - spec/Kaiwu-测试机运行环境.md / (test-machine exit codes and the
     Step 1 implementation scope).
   - contracts/opcodes.yaml (ld/st/jump/set.zw/or.w/cfx2rd/cfx2rc encodings).
 
@@ -83,7 +83,7 @@ ROM_BASE = 0xFFFF_FFFF_0000
 RAM_BASE = _MACH.ram_base
 RAM_SIZE = _MACH["ram_size"]
 
-# Exit codes (ADR-0004 D5.8 / Machine-01 §1.2)
+# Exit codes (ADR-0004 D5.8 / Machine-01)
 EXIT_PASS = 0x00
 EXIT_CFXMEM = 0xF1    # monitor: hypv + CFXMEM index 1
 EXIT_UNMAPPED = EXIT_CFXMEM  # unmapped is reported as CFXMEM
@@ -92,7 +92,7 @@ EXIT_UNMAPPED = EXIT_CFXMEM  # unmapped is reported as CFXMEM
 VA_WINDOW = 0x0000_0000_1000
 RESERVED_CFX = 7 << 42
 
-# cfx_ptw register coordinates (DADAO-12 §4.5)
+# cfx_ptw register coordinates (DADAO-12)
 PTW_HA = 4
 PTW_ENABLE_CG, PTW_ENABLE_RC = 8, 8
 PTBR_CG, PTBR_RC = 9, 0

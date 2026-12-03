@@ -4,9 +4,9 @@
 Spec sources (expectations are derived from these, never from QEMU):
   - spec/SimRISC-07: 浮点符号位操作指令 / 浮点比较指令 / 浮点分类指令
   - spec/SimRISC-00: 浮点寄存器
-  - .tao/contracts/contract-fp.md §7 / §8 / §9
+  - .tao/contracts/contract-fp.md / /
 The classify category bits are NOT hand-copied: they are parsed at import time
-from the §5 table of spec/SimRISC-07 (`load_class_bits_from_spec`); a missing
+from the table of spec/SimRISC-07 (`load_class_bits_from_spec`); a missing
 or malformed table is an explicit non-zero FAIL.  `--oracle` prints the parsed
 category↔bit mapping and cross-checks it against all 20 sample values.
 Encodings: contracts/opcodes.yaml.
@@ -17,14 +17,14 @@ Instructions under test (10):
   classify (2): ftcls focls                   (orri, block immu6 1..63)
   compare  (4): ftqcmp ftscmp foqcmp foscmp   (orrr, result -> rd)
 
-Agreed per-format conventions (spec open points, see task §1.4):
+Agreed per-format conventions (spec open points, see task):
   * sign injection operates on the full 64-bit rf register: only the format
     sign bit (bit31 for ft, bit63 for fo) is replaced, every other bit is
     preserved.  This makes rfHD=rf0 -> abs() and rfHC==rfHD -> copy/negate
     fall out with no special case.
   * classify uses the low 32 bits (ft) / all 64 bits (fo) and clears [63:10].
   * compare writes a full 64-bit rd integer; unordered returns the canonical
-    quiet NaN for all four compares (spec/SimRISC-07 §4): 0x7FC00000 (ft) /
+    quiet NaN for all four compares (spec/SimRISC-07): 0x7FC00000 (ft) /
     0x7FF8000000000000 (fo), sign bit 0, payload zero (no payload propagation).
     quiet vs signaling compare differs only in NV: signaling raises NV on any
     unordered, quiet only when an operand is a signaling NaN.
@@ -419,7 +419,7 @@ class SpecOracleError(RuntimeError):
 
 
 def load_class_bits_from_spec(path=SPEC_FP):
-    """Derive {alias: 1 << bit} from the `| bit | class |` table of spec §5."""
+    """Derive {alias: 1 << bit} from the `| bit | class |` table of spec ."""
     try:
         with open(path, encoding='utf-8') as f:
             text = f.read()
@@ -501,7 +501,7 @@ def ieee_class(value, isdbl):
 def check_class_oracle():
     """Cross-check the spec-derived masks against the 20 sample values.
 
-    Two independent halves must agree: (1) the spec §5 table maps category ->
+    Two independent halves must agree: (1) the spec table maps category ->
     bit, (2) IEEE-754 bit-pattern rules map each sample value -> category.
     Because every expectation is a single bit and the 10 masks are pairwise
     distinct/disjoint, a swapped spec row, a swapped implementation bit or a

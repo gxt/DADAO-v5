@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAO.h b/llvm/lib/Target/DADAO/DADAO.h
 new file mode 100644
-index 000000000..5d8f53b21
+index 000000000..5da5b448a
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAO.h
 @@ -0,0 +1,111 @@
@@ -66,7 +66,7 @@ index 000000000..5d8f53b21
 +  // itself: position-independent code (-fPIC / -fPIE) loads the slot with a
 +  // PC-relative access and the slot's 8-byte data field is fixed up at load
 +  // time, so no link-time absolute address ever reaches the instruction stream
-+  // and no global-pointer register is reserved (contract-dynlink.md §3,
++  // and no global-pointer register is reserved (contract-dynlink.md,
 +  // ADR-0026 D5).  The AsmPrinter defines one slot per referenced symbol in
 +  // `.got`; the access is recorded as R_DADAO_REL12 (before ADR-0029) or as the
 +  // PC-relative hi/lo pair R_DADAO_PCREL_HI/_LO (since ADR-0029 D4: the pair is
@@ -77,11 +77,11 @@ index 000000000..5d8f53b21
 +  // temporary label emitted in front of the paired `aip.si` (ADR-0029 D2, the
 +  // RISC-V `%pcrel_lo(label)` form).  DADAOMCInstLower wraps it in the
 +  // `%pcrel_lo(...)` specifier so the emitter selects R_DADAO_PCREL_LO and the
-+  // record's symbol+addend locate the high instruction (contract-elf.md §3.1).
++  // record's symbol+addend locate the high instruction (contract-elf.md).
 +  // Created by DADAOInstrInfo::expandPostRAPseudo together with the label.
 +  MO_PCREL_LO = 2,
 +
-+  // TLS slot kinds (LLVM-117t; contract-dynlink.md §4.3/§7).  The operand still
++  // TLS slot kinds (LLVM-117t; contract-dynlink.md). The operand still
 +  // denotes the *slot* (MO_GOT_ADDR is set as well); these bits select what the
 +  // slot's 8-byte data field carries and hence which R_DADAO_TLS_* relocation
 +  // the ELF writer records:

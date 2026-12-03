@@ -2,7 +2,7 @@
 """check_moderows — `tools/chipyard/cfx/moderows.S` 的宿主判据
 （`m20-chipyard-003`）。
 
-探针在 `WumingVastConfig` 与 `WumingTinyConfig` 上按 `DADAO-12 §3.1`–`§3.4`
+探针在 `WumingVastConfig` 与 `WumingTinyConfig` 上按 `DADAO-12 `–
 读/写共有 mode 面（`cg0`–`cg2` 的 `rc0`–`rc3`/`rc14`/`rc15`）、`cg3 rc12`
 以及 `cfx_hmon cg15 rc2`，每次访问记「cause + 值」共 81 个 8 字节观测点，
 经 `SYS_WRITE` 输出。本脚本：
@@ -16,7 +16,7 @@
         * 平台列 ← 矩阵 `vast`/`tiny` 列（必须 `implemented`）；
         * cause ← 0（成功；`CFXREG` 由探针现场编码，不从本文件猜）。
      只有探针写入的哨兵值（`SENT_A`/`SENT_B`/`1`/`VEC_W`）与写后语义
-     （`cg2 rc15` 丢低 2 位、`cg3 rc12` bit3 恒 1，`§3.4`）写在本文件。
+     （`cg2 rc15` 丢低 2 位、`cg3 rc12` bit3 恒 1，）写在本文件。
 
 用法：
   check_moderows.py --sim PATH --machine vast|tiny [--work-dir DIR]
@@ -48,7 +48,7 @@ MONITOR = ("hmon", 3)
 # 每 cfx 的 12 个只读观测行（cg, rc）。
 READ_ROWS = ((0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (2, 0),
              (0, 14), (1, 14), (2, 14), (0, 15), (1, 15), (2, 15))
-# 写后读回语义（`DADAO-12 §3.4`）：vector 丢低 2 位、deleg bit3 恒 1。
+# 写后读回语义（`DADAO-12 `）：vector 丢低 2 位、deleg bit3 恒 1。
 def after_write(cg: int, rc: int, value: int) -> int:
     if (cg, rc) == (2, 15):
         return value & ~0b11

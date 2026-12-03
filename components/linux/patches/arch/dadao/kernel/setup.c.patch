@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/setup.c b/arch/dadao/kernel/setup.c
 new file mode 100644
-index 000000000..192661ae6
+index 000000000..03e0a19fc
 --- /dev/null
 +++ b/arch/dadao/kernel/setup.c
 @@ -0,0 +1,678 @@
@@ -10,7 +10,7 @@ index 000000000..192661ae6
 + * start_kernel().
 + *
 + * The boot ABI is the fixed 15-field boot info block of contract-linux-boot
-+ * §4 and the M1 entry state of §5.  head.S has already validated magic,
++ *  and the M1 entry state of .  head.S has already validated magic,
 + * version and size; this file reads the whole block (the 15 fields are
 + * reported below), checks the values K1 depends on, prints the handoff and
 + * calls start_kernel().
@@ -52,7 +52,7 @@ index 000000000..192661ae6
 +
 +/*
 + * Self-check codes for the fields only this file can judge: the guest FAIL
-+ * segment of spec/Kaiwu §7.1 (0x01-0x7f, value = check point index).
++ * segment of spec/Kaiwu (0x01-0x7f, value = check point index).
 + * head.S carries 0x01/0x02/0x03 for magic/version/size, so this file starts
 + * at 0x04.  The values also stay <= 0x7f because the semihosting SYS_EXIT
 + * subcode is the host process exit status (0x100 would wrap to 0 and read as
@@ -64,14 +64,14 @@ index 000000000..192661ae6
 +#define FAIL_IMAGE_RANGE	0x07	/* [kernel_base, +kernel_size) outside RAM */
 +#define FAIL_NOT_START_KERNEL	0x08	/* the marker is not inside start_kernel() */
 +
-+/* Linker-provided: the entry point head.S is linked at (contract §3.1), and
++/* Linker-provided: the entry point head.S is linked at (contract), and
 + * the image ends at `_end` (vmlinux.lds.S). */
 +extern char _start[];
 +extern char _end[];
 +
 +/*
 + * Return address of the current function.  DADAO keeps it on the RAS, not in
-+ * a link register (SimRISC-06 §3: `call` pushes the return address onto
++ * a link register (SimRISC-06: `call` pushes the return address onto
 + * ra63), and clang's __builtin_return_address() is not implemented for this
 + * target -- it folds to 0.  Read the RAS top before this function makes any
 + * call of its own.
@@ -119,7 +119,7 @@ index 000000000..192661ae6
 +
 +/*
 + * /proc/iomem: one "System RAM" child for the machine's single PA RAM window
-+ * (contract-linux-boot §4: ram_base/ram_size are the whole memory).  The
++ * (contract-linux-boot: ram_base/ram_size are the whole memory).  The
 + * generic resource tree is what /proc/iomem walks; without this entry the file
 + * exists but names no RAM, and tools that locate system memory (the kselftest
 + * mm/pfnmap target, kexec, ...) cannot find one.  IORESOURCE_SYSTEM_RAM is the
@@ -191,7 +191,7 @@ index 000000000..192661ae6
 +
 +	/*
 +	 * Stack evidence: rb1 (SP) was undefined on entry; it now points into
-+	 * the early stack head.S built in .bss, and the §5 entry VA (rb16) is
++	 * the early stack head.S built in .bss, and the entry VA (rb16) is
 +	 * still readable.
 +	 */
 +	dadao_early_printf("K1 stack sp=%#lx early_stack=%#lx..%#lx entry_va=%#lx\n",
@@ -350,7 +350,7 @@ index 000000000..192661ae6
 +	max_low_pfn = max_pfn;
 +	min_low_pfn = PFN_UP(dadao_ram_base);
 +
-+	/* No DTB, no command line (contract-linux-boot §4). */
++	/* No DTB, no command line (contract-linux-boot). */
 +	*cmdline_p = boot_command_line;
 +
 +	paging_init();
@@ -386,7 +386,7 @@ index 000000000..192661ae6
 +{
 +	dadao_pf_init();
 +	/*
-+	 * K4: the user-mode entry rows (contract-syscall §8).  Installed here —
++	 * K4: the user-mode entry rows (contract-syscall).  Installed here —
 +	 * not in `trap_init()`, whose weak body in init/main.c is inlined away,
 +	 * and not next to the supv vector, where the kernel still runs on the
 +	 * prebuilt table.  The firmware (m14-testcases-006) hands every cfx's
@@ -566,7 +566,7 @@ index 000000000..192661ae6
 +	 * The supv vector is installed in dadao_start_kernel(), before the kernel
 +	 * switches to its own page table (a fault during the switch has to be
 +	 * reportable).  K4 adds the *other* direction: the rows a user-mode entry
-+	 * uses (contract-syscall §8 — the firmware only opens the source masks,
++	 * uses (contract-syscall  — the firmware only opens the source masks,
 +	 * the kernel writes the entry registers itself).
 +	 */
 +	/*
@@ -584,7 +584,7 @@ index 000000000..192661ae6
 + * VMA at `stack_top - DADAO_MEMRAS_SIZE` (asm/setup.h).  Record the real top
 + * for start_thread() and map the 64 KiB MemRAS above the data: the hardware's
 + * spill uses ordinary user stores, so the region has to be a writable VMA
-+ * (DADAO-21 §3.5).  The mmap lock is already dropped here, so the mapping is
++ * (DADAO-21).  The mmap lock is already dropped here, so the mapping is
 + * made through the ordinary `vm_mmap()` path (which also keeps the VMA tree
 + * and the accounting consistent).
 + */
@@ -622,7 +622,7 @@ index 000000000..192661ae6
 +	regs->status = DADAO_STATUS_USER;
 +
 +	/*
-+	 * DADAO-21 §3.5 / contract-abi §2.4: the new image starts with
++	 * DADAO-21  / contract-abi: the new image starts with
 +	 * RACNT = 0 and MRPTR = stack_top - 8, the top slot of the MemRAS.  The
 +	 * slot itself is zero (an invalid entry), so a `ret` taken at RACNT == 0
 +	 * reads it and raises RASUF instead of returning through it.  The top

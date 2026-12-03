@@ -23,7 +23,7 @@ index a598d48b5..7b1aec575 100644
  	stack_top = arch_align_stack(stack_top);
  	stack_top = PAGE_ALIGN(stack_top);
 +	/*
-+	 * DADAO-21 §3.5: the top 64 KiB of the user stack is the MemRAS.  The
++	 * DADAO-21: the top 64 KiB of the user stack is the MemRAS.  The
 +	 * initial stack data lives below it; the arch hook records the real top
 +	 * for `start_thread()` and extends the VMA back over the MemRAS once
 +	 * the generic relocation has settled.

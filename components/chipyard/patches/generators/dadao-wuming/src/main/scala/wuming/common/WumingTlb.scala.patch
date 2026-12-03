@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingTlb.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTlb.scala
 new file mode 100644
-index 0000000..ad0ea33
+index 0000000..2f45d2d
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTlb.scala
 @@ -0,0 +1,456 @@
@@ -93,11 +93,11 @@ index 0000000..ad0ea33
 +  val superpage = Bool()
 +  val pa = UInt(64.W)
 +  val fault = Bool()
-+  /** One bit of the `cfx_ptw cg8 rc4` detail bitmap (`DADAO-12 §4.5`). */
++  /** One bit of the `cfx_ptw cg8 rc4` detail bitmap (`DADAO-12「cfx_ptw - page table walker」`). */
 +  val detail = UInt(16.W)
 +}
 +
-+/** Commit one successful hit's local A/D update (`§2.2.5` TLB-14). */
++/** Commit one successful hit's local A/D update (`「操作系统页管理」` TLB-14). */
 +class WumingTlbTouch extends Bundle {
 +  val idx = UInt(8.W)
 +  val isWrite = Bool()
@@ -180,7 +180,7 @@ index 0000000..ad0ea33
 +      Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.MISSIGPF),
 +        GewuPtwDetail.bit(GewuPtwDetail.MISSDGPF)))
 +
-+  /** HSJU denial of the running mode (`DADAO-12 §4.5` bit8-bit11).  The PTE
++  /** HSJU denial of the running mode (`DADAO-12「cfx_ptw - page table walker」` bit8-bit11).  The PTE
 +    * stores H/S/U/J in bits 63..60, so the mode index selects the bit. */
 +  def hsjuDetail(runMode: UInt): UInt = VecInit(Seq(
 +    GewuPtwDetail.bit(GewuPtwDetail.NUPERM),
@@ -188,7 +188,7 @@ index 0000000..ad0ea33
 +    GewuPtwDetail.bit(GewuPtwDetail.NSPERM),
 +    GewuPtwDetail.bit(GewuPtwDetail.NHPERM)))(runMode)
 +
-+  /** R/W/X denial (`DADAO-12 §4.5` bit12-bit14). */
++  /** R/W/X denial (`DADAO-12「cfx_ptw - page table walker」` bit12-bit14). */
 +  def rwxDetail(isFetch: Bool, isWrite: Bool): UInt =
 +    Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.NXPERM),
 +      Mux(isWrite, GewuPtwDetail.bit(GewuPtwDetail.NWPERM),
@@ -208,7 +208,7 @@ index 0000000..ad0ea33
 +
 +  /** `pte | pending A/D` — the atomic OR of TLB-15 (only bits 3/2 change). */
 +  def orValue(pte: UInt, aPend: Bool, dPend: Bool): UInt =
-+    // `Cat` is most-significant first: bit 3 is A, bit 2 is D (`§2.2.3`).
++    // `Cat` is most-significant first: bit 3 is A, bit 2 is D .
 +    Cat(pte(63, 4), aPend || pte(3), dPend || pte(2), pte(1, 0))
 +}
 +
@@ -220,7 +220,7 @@ index 0000000..ad0ea33
 +
 +  val io = IO(new Bundle {
 +    val runMode = Input(UInt(2.W))
-+    /** `cfx_ptw_tlb_asid` (`§4.5`). */
++    /** `cfx_ptw_tlb_asid` . */
 +    val asid = Input(UInt(16.W))
 +
 +    // ---- lookup (combinational; a hit promotes the entry to MRU) ----
@@ -349,7 +349,7 @@ index 0000000..ad0ea33
 +    !(hitFragOk && hitHsjuOk && hitRwxOk)
 +  // Spec order: a missing fragment is a miss class, HSJU and R/W/X are
 +  // permission classes; each produces one `cfx_ptw cg8 rc4` detail bit
-+  // (`DADAO-12 §4.5`).  The synchronous cause is always `PTWFAULT`.
++  // (`DADAO-12「cfx_ptw - page table walker」`).  The synchronous cause is always `PTWFAULT`.
 +  io.hit.detail := Mux(!hitFragOk,
 +    WumingTlbRules.missFragDetail(hitFetch, hitSuper),
 +    Mux(!hitHsjuOk, WumingTlbRules.hsjuDetail(io.runMode),

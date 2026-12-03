@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b3_test.cc b/src/arch/dadao/exec/b3_test.cc
 new file mode 100644
-index 0000000..c98fcdb
+index 0000000..bfb9234
 --- /dev/null
 +++ b/src/arch/dadao/exec/b3_test.cc
 @@ -0,0 +1,2089 @@
@@ -12,7 +12,7 @@ index 0000000..c98fcdb
 + * src/arch/dadao/{exec/b3.cc,exec/b3_test.cc,decode/decode.cc}.
 + *
 + * Everything here is derived from spec/SimRISC-04, spec/SimRISC-05,
-+ * spec/SimRISC-12, contract-isa §6/§7 and contracts/opcodes.yaml -- never from
++ * spec/SimRISC-12, contract-isa and contracts/opcodes.yaml -- never from
 + * another implementation:
 + *   * the 42 B3 ids are listed one by one (batch membership is never guessed
 + *     from mnemonics; sub.o has three ids, cmp.uo two, shl/rol/shr/ext each
@@ -1438,7 +1438,7 @@ index 0000000..c98fcdb
 +    // hd = rdHD[5:0], mask = lowMask(hd + 1) (the low hd+1 bits), the result
 +    // is value & mask, and ext.so additionally replicates value[hd] over the
 +    // cleared upper bits.  Derived from SimRISC-04: ext.uo / ext.so plus the
-+    // "low 6 bits" ruling (spec §2.2 / ISS-422), never from the core below.
++    // "low 6 bits" ruling (spec / ISS-422), never from the core below.
 +    struct ExtOracle
 +    {
 +        const char *id;
@@ -1497,7 +1497,7 @@ index 0000000..c98fcdb
 +    }
 +
 +    // ext.* orrr: hd = rdHD[5:0]; the higher bits are ignored, so 64 and
-+    // 2^64-1 execute normally (no ILLI, exactly one write) -- spec §2.2 /
++    // 2^64-1 execute normally (no ILLI, exactly one write) -- spec
 +    // ISS-422 (user ruling 2026-11-13).  Each case must also match the
 +    // literal low-6-bit hd byte for byte.
 +    struct WideHdCase

@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 B2_ID = re.compile(r"^\[PASS\] b2-id (\S+)$", re.MULTILINE)
 
 # contracts/opcodes.yaml rule_refs for the 8 B2 rows: dst_rd0 (4), dst_rb0 (3),
-# set.w has none (contract-fp §13/§15: rf0 is a legal destination).
+# set.w has none (contract-fp: rf0 is a legal destination).
 EXPECTED_RULES = {
     "or.w_rwii_rd": "dst_rd0",
     "andn.w_rwii_rd": "dst_rd0",

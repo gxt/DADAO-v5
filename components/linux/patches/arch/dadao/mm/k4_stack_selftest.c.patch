@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/mm/k4_stack_selftest.c b/arch/dadao/mm/k4_stack_selftest.c
 new file mode 100644
-index 000000000..7a78339ae
+index 000000000..517506ee9
 --- /dev/null
 +++ b/arch/dadao/mm/k4_stack_selftest.c
 @@ -0,0 +1,364 @@
@@ -15,19 +15,19 @@ index 000000000..7a78339ae
 + * previous VMA and `RLIMIT_STACK` — enforced inside `expand_stack_locked()`, so
 + * what this file has to show is that the channel *routes* faults through them:
 + *
-+ *   S1  one page down grows the VMA by exactly one page and the page is filled;
-+ *   S2  a second page down grows it again (not a one-off) and the size is the
++ *   S1 one page down grows the VMA by exactly one page and the page is filled;
++ *   S2 a second page down grows it again (not a one-off) and the size is the
 + *       starting size plus two pages;
-+ *   S5  a permission-class fault inside the VMA never grows it (the growth
-+ *       counter and `vm_start` stay put);
-+ *   S3  a fault that would exceed `RLIMIT_STACK` does not grow — named stop;
-+ *   S4  a VMA without `VM_GROWSDOWN` does not grow — named stop;
-+ *   S6  growth that would enter `stack_guard_gap` does not happen — named stop
-+ *       (the neighbour is placed so the gap binds before the limit does);
-+ *   S7  a supv exception taken with a SP off this task's kernel stack: the
++ *   S5 a permission-class fault inside the VMA never grows it (the growth
++ *       counter and `vm_start` stay put)
++ *   S3 a fault that would exceed `RLIMIT_STACK` does not grow — named stop;
++ *   S4 a VMA without `VM_GROWSDOWN` does not grow — named stop;
++ *   S6 growth that would enter `stack_guard_gap` does not happen — named stop
++ * (the neighbour is placed so the gap binds before the limit does)
++ *   S7 a supv exception taken with a SP off this task's kernel stack: the
 + *       entry frame must not land in an unmapped page (it used to re-enter the
 + *       vector forever), and the channel names the entry instead
-+ *       (m20-linux-007, ISS-m20-081).
++ * (m20-linux-007, ISS-m20-081).
 + *
 + * The fault is raised by the *kernel* (a supv load/store to a user VA), which is
 + * the vehicle the m14-linux-019 task book allows; pressing on a stack from a
@@ -54,7 +54,7 @@ index 000000000..7a78339ae
 +#include <asm/setup.h>
 +
 +/*
-+ * Guest FAIL segment (spec/Kaiwu §7.1): process.c owns 0x30-0x32,
++ * Guest FAIL segment (spec/Kaiwu): process.c owns 0x30-0x32,
 + * kernel/k4_selftest.c 0x33-0x3a and kernel/k4_switch_selftest.c 0x40-0x46.
 + */
 +#define ST_FAIL_SETUP		0x3b	/* mm_alloc()/vm_mmap()/VMA shape */
@@ -62,7 +62,7 @@ index 000000000..7a78339ae
 +#define ST_FAIL_S2		0x3d	/* the second page down did not grow */
 +#define ST_FAIL_S5		0x3e	/* a permission fault grew the stack */
 +
-+/* User VA bases: inside the user window (spec/Kaiwu §6.3, [0, 2 TiB)), far
++/* User VA bases: inside the user window (spec/Kaiwu, [0, 2 TiB)), far
 + * apart so no case's VMA can be the other's neighbour. */
 +#define ST_VA(n)	((1UL << 40) + ((unsigned long)(n) << 38))
 +

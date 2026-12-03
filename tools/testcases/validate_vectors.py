@@ -19,7 +19,7 @@ LLVM/QEMU 产物，不从实现反推。
     每行至少声明一类覆盖（不得静默缺席）。
 
 YAML 逐 case 校验（schema/类级覆盖）与两条 `br.*` 守卫（PC 期望必须存在、
-taken+not-taken 双路径）已随 YAML 退役删除（原守卫判据见 `tests/inst/MIGRATION.md §5.5`）：
+taken+not-taken 双路径）已随 YAML 退役删除（原守卫判据见 `tests/inst/MIGRATION.md `）：
 br 双路径覆盖改由**执行证据**承担
 （`.S` 的 `__LAND_IP` 查目标 IP + 三平台跑批，见 `tests/inst/MIGRATION.md`）。
 

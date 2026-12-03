@@ -4,7 +4,7 @@
  * 两套地址：
  *   * 探针自身、结果缓冲与栈在 hmon mode-SRAM（`0x0fff_0000_2000` 起，
  *     `addr[47:42] ≠ 0`，不经翻译、**不进 I-Cache**；入口 = `base+0x2000`，
- *     派生自 `contracts/machine.yaml` + `spec/Kaiwu §1.1`）；
+ * 派生自 `contracts/machine.yaml` + `spec/Kaiwu`）；
  *   * 页表与十段被缓存代码按 **PA** 落在 PA RAM（`+loadmem=` 按 `p_paddr` 装入）：
  *       L1 表项 0x8000 / L2 表 0x1_0000 / A1..A8 页 2..9 偏移 0x1000 /
  *       A9 页 10 偏移 0x1000 / C1 页 11 偏移 0（组 0）。

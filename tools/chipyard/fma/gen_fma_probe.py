@@ -8,7 +8,7 @@ directions.  Every vector writes two 8-byte slots through the signature stream:
 
   slot 0 = the `rf` destination's 64-bit value (for `ft` the high half must keep
            the `0xDEADBEEF` pattern the probe pre-loads -- the
-           `spec/SimRISC-07 §1.3` single-precision write-width rule),
+           `spec/SimRISC-07 ` single-precision write-width rule),
   slot 1 = `rf0[4:0]`, the exception flags of that operation.
 
 Expected values are *not* in this file: `check_fma.py` computes them with the

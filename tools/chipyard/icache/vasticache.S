@@ -30,7 +30,7 @@
 
 	.include "tests/inst/macros/inst_test.inc"
 
-	@@ Vast hmon mode-SRAM 布局（spec/Kaiwu §1.1）：`inst_test.inc` 的 Tiny
+	@@ Vast hmon mode-SRAM 布局（spec/Kaiwu）：`inst_test.inc` 的 Tiny
 	@@ 固定地址在此覆盖（入口 base+0x2000；签名 +0x1000；EXIT +0x30；
 	@@ 故障落点/数据块/期望槽相对入口 +0x4000/+0x5800/+0x4200）。
 	.set	PROBE_ENTRY, HMON_BASE + 0x2000

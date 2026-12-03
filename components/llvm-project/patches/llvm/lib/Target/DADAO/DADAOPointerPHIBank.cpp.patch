@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOPointerPHIBank.cpp b/llvm/lib/Target/DADAO/DADAOPointerPHIBank.cpp
 new file mode 100644
-index 000000000..5498c5a94
+index 000000000..85f43c44c
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOPointerPHIBank.cpp
 @@ -0,0 +1,381 @@
@@ -17,7 +17,7 @@ index 000000000..5498c5a94
 +// DADAO splits its general registers into the data bank (RD, GPRD) and the
 +// address bank (RB, GPRB); `add.o rb, rb, rd` is the only pointer-plus-offset
 +// form, so an address value must live in RB and its scaled offset in RD
-+// (contract-isa.md §7.1; ADR-0018 C1/C2/C14).  A `phi ptr` reaches ISel as an
++// (contract-isa.md; ADR-0018 C1/C2/C14). A `phi ptr` reaches ISel as an
 +// ordinary i64 DAG value, though, so SelectionDAG assigns it to GPRD; only the
 +// *uses* that are already bank-aware (`SelectPointerAdd`, `SelectAddr`) stay in
 +// RB.  The result is a `rd2rb` bank bridge (`COPY %phi:gprd`) inside the loop
@@ -39,7 +39,7 @@ index 000000000..5498c5a94
 +//
 +// `add.o` is a full 64-bit two's-complement add like the RD form it replaces,
 +// and the high 16 bits are only an address-overflow marker (contract-isa.md
-+// §7.1), so the pointer value is unchanged for every address use.
++// ), so the pointer value is unchanged for every address use.
 +//
 +// Scope is deliberately narrow and every accepted candidate carries a complete
 +// use-def plus dominance proof (see runOnMachineFunction); everything else --

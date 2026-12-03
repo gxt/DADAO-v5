@@ -528,7 +528,7 @@ def _check_line(
     if not stripped:
         return violations
 
-    # `;` is a statement separator (Toolchain-01 §2.2): check each statement
+    # `;` is a statement separator (Toolchain-01): check each statement
     # independently instead of treating the first `;` as a comment.
     if ";" in stripped:
         out: list[Violation] = []

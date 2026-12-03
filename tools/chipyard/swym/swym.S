@@ -1,6 +1,6 @@
 @@ swym.S — `swym N` 多拍时延 + 高位 SBZ/ILLI 的 RTL 探针（`m19-chipyard-003`）
 @@
-@@ 判据（`spec/SimRISC-12 §2`，`m19-spec-001` 定稿）：
+@@ 判据（`spec/SimRISC-12 `，`m19-spec-001` 定稿）：
 @@   * `N = immu18[11:0]`（12 位）；`immu18[17:12]` 为 SBZ，非 0 ⇒ `ILLI`；
 @@   * `swym 0` 总时延 1 拍，`swym N` 总时延 1 + N 拍；
 @@   * 执行期间不取中断（原子）。本载体的宿主判据在 `check_swym.py`：
@@ -13,9 +13,9 @@
 @@ （= 原始编码字之后的下一条指令），该布局由 `swym.lds` 的 ASSERT 回钉。
 @@ 回落点核对 hmon 保存的 `cause_id`（`+0xE0`）与 `cause_info`（`+0xF0`）。
 @@
-@@ 期望值（独立 oracle，来自 spec/SimRISC-12 §2）：
-@@   ILLI 位 = `1 << 8`（`contract-see §6.1` = `spec/DADAO-12 §3.6`）；
-@@   ILLI 的 `cause_info` = 触发指令的 32 位编码字（`spec/Kaiwu §4.4`）。
+@@ 期望值（独立 oracle，来自 spec/SimRISC-12）：
+@@ ILLI 位 = `1 << 8`（`contract-see ` = `spec/DADAO-12 `）；
+@@ ILLI 的 `cause_info` = 触发指令的 32 位编码字（`spec/Kaiwu`）。
 @@
 @@ 用法（同一 ELF 只跑 chipyard WumingTinyConfig）：
 @@   llvm-mc --triple=dadao-unknown-elf -filetype=obj swym.S -o swym.o

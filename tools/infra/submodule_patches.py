@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Declarations of submodule patch sets (manifest ``submodule_patch``).
 
-See ``docs/Process-01-组件补丁组织与构建编排.md`` §14 (rev. 2026-11-09): a
+See docs/Process-01-组件补丁组织与构建编排.md (rev. 2026-11-09): a
 component may carry v5 patch sets for the submodules of its upstream checkout,
 declared in ``manifests/components.lock.toml`` as::
 
@@ -48,7 +48,7 @@ def patch_sets(component: dict) -> list[dict]:
 
     Each entry is ``{"path", "patch_dir", "patch_series"}``; all three keys are
     required -- nothing is derived from anything else (same rule as the
-    top-level ``patch_dir``/``patch_series`` pair, §2).
+    top-level patch_dir/patch_series pair,).
     """
     name = component.get("name", "?")
     sets: list[dict] = []

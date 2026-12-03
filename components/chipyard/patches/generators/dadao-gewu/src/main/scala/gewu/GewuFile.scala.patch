@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..ccced08
+index 0000000..a740773
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 @@ -0,0 +1,2473 @@
@@ -33,13 +33,13 @@ index 0000000..ccced08
 +//     modes, the register widths) comes from `GewuParams`; this file contains
 +//     no core constant.
 +//   * D6 — the module/file is `Gewu`, the *registers* keep their `cfx_*` names
-+//     (`spec/Kaiwu` §3, `ADR-0046`): the spec describes the cfx register
++//     (`spec/Kaiwu`「cfx 与权限」, `ADR-0046`): the spec describes the cfx register
 +//     file, not `Gewu`.
 +//   * D7 — instruction decoding of the cfx instructions (`trap`/`escape`/
 +//     `cfx2rd`/`cfx2rc`) is *not* here: each core's decoder owns that and hands
 +//     the decoded (cfxha, cg, rc, write) to this module.
 +//
-+// Register groups implemented on this profile (`DADAO-12` §3, `DADAO-13` §1):
++// Register groups implemented on this profile (`DADAO-12`「共有寄存器设计规范」, `DADAO-13`「cg3 - hypv mode 寄存器」):
 +//
 +//   cg3 rc0-rc3  cfxtrap / cfxmem / cfxreg / cfxexe source masks   (RW)
 +//                (`rc4` was `<mode>_cfx_intr_mask`; since `ADR-0061` D5 it is a
@@ -51,16 +51,16 @@ index 0000000..ccced08
 +//                two bits
 +//   cg4 rc0-rc5  synchronous entry record (prev run mode / cfx / prev intr mask
 +//                / excp cause ip) and the cause fields (cause id / info);
-+//                HW-written, software read-only (`DADAO-12` §3.5, `ADR-0065` D2)
++//                HW-written, software read-only (`DADAO-12`「cg4 - 同步异常现场寄存器」, `ADR-0065` D2)
 +//   cg5 rc0-rc3  exit intent (escape run mode / cfx code / escape intr mask /
 +//                escape ip): HW-copied at entry, software-writable, `escape`
-+//                reads only it (`DADAO-12` §3.6, `ADR-0065` D3)
++//                reads only it (`DADAO-12`「cg5 - 退出异常现场寄存器」, `ADR-0065` D3)
 +//   cg6 rc0-63   internal space descriptors: 16 blocks of 4 words, read-only
-+//                (`DADAO-12` §3.7)
++//                (`DADAO-12`「cg6 - 内部空间描述寄存器」)
 +//   cg7 rc0-rc6  configuration/counters (cfx_id / version / trap/sync/async/
 +//                escape counts / scratch_regs_num); rc7-rc47 reserved;
 +//                rc48-rc63 the scratch window = the top N rc (`N` = rc6,
-+//                2..16, index = 63 - rc) (`DADAO-12` §3.8)
++//                2..16, index = 63 - rc) (`DADAO-12`「cg7 - 核芯功能扩展配置与暂存寄存器」)
 +//
 +// `cfx_ptw` (cfx4 on `Kaiwu-Vast`; absent on `Kaiwu-Tiny`, where those rows are
 +// CFXREG) contributes its register face only — the walk and the TLB arrays are
@@ -100,7 +100,7 @@ index 0000000..ccced08
 +//
 +// `cfx_hart` (cfx15 on `Kaiwu-Vast`; absent on `Kaiwu-Tiny`, where its rows are
 +// CFXREG) adds the hart-management face and the seven-slot asynchronous frame
-+// (`DADAO-12` §4.7, `ADR-0061` D7):
++// (`DADAO-12`「cfx_hart - hart management」, `ADR-0061` D7):
 +//
 +//   cg8 rc0-rc5  current run mode / current cfx code / reserved ⇒ CFXREG /
 +//                hart_id / cycle / insn — all RO (`ADR-0065` D5)
@@ -131,9 +131,9 @@ index 0000000..ccced08
 +// stays pending with no error.
 +//
 +// `cfx_time` (cfx62 on `Kaiwu-Vast`; absent on `Kaiwu-Tiny`, where its rows are
-+// CFXREG) is the per-system global time counter (`DADAO-12` §4.9): **read
++// CFXREG) is the per-system global time counter (`DADAO-12`「cfx_time - 全局时间计数器」): **read
 +// only, no interrupt** — the per-hart timer and its interrupt stay in
-+// `cfx_hart` (`§4.7`), so nothing here arms, compares or delivers:
++// `cfx_hart` , so nothing here arms, compares or delivers:
 +//
 +//   cg10 rc0     time_freq (RO; the machine's counting frequency in Hz)
 +//   cg10 rc1     time_value (RO; free-running 64-bit count, reset from 0)
@@ -141,7 +141,7 @@ index 0000000..ccced08
 +//
 +// `cfx_uart` (cfx61 on `Kaiwu-Vast`; absent on `Kaiwu-Tiny`, where its rows are
 +// CFXREG) exposes the register face of the two platform UART instances
-+// (`DADAO-12` §4.10):
++// (`DADAO-12`「cfx_uart - uart」):
 +//
 +//   cg8 rc1      uart_exist (RO; bit0 = UART32, bit1 = UART33)
 +//   cg32 rc0-63  UART32 registers (RW; platform protocol storage)
@@ -154,13 +154,13 @@ index 0000000..ccced08
 +// (`spec/Kaiwu` does not define one), so this face has no event producer and
 +// `pending` stays 0; the source is still wired into the frame union.
 +//
-+// `cfx_power` also has `cg8 rc1 cfx_power_ctrl` (`DADAO-12` §4.11) on the
++// `cfx_power` also has `cg8 rc1 cfx_power_ctrl` (`DADAO-12`「cfx_power - power management」) on the
 +// translating machine (`m16-chipyard-031`): **WO** — the write is accepted,
 +// a read is CFXREG, and bits 0-2 raise POWEROFF / HARD_RESET / SOFT_RESET as
 +// a one-cycle `io.power` event (bit0 wins; a write of 0 is a no-op).  The
 +// consumer decides what the action means; the test machine ends the
 +// simulation (a reset is "end + harness restart", the gem5 convention).
-+// Kaiwu-Tiny keeps the row unimplemented (`spec/Kaiwu` §3), so there it stays
++// Kaiwu-Tiny keeps the row unimplemented (`spec/Kaiwu`「cfx 与权限」), so there it stays
 +// CFXREG for both directions.
 +//
 +// Every other (cg, rc) of an implemented cfx is not on this profile and
@@ -168,7 +168,7 @@ index 0000000..ccced08
 +// implemented cfx is CFXREG as well.
 +//
 +// The two-axis `cfx` authority (`<mode>_cfxreg`/`<mode>_cfxtrap` source mask
-+// plus the `cg3 rc12` `cg_reg_deleg` bitmap, `DADAO-12` §3, `ADR-0045` D1/D2)
++// plus the `cg3 rc12cg_reg_deleg` bitmap, `DADAO-12`「共有寄存器设计规范」, `ADR-0045` D1/D2)
 +// is **enforced in every run mode** (`m17-chipyard-001`, `DIV-07` closed).
 +// In hypv the mask row is the cfx's legacy `cg3 rc0`-`rc3` set (Kaiwu-Tiny has
 +// no other row and its body runs as `cfx_power`; the Vast delivery chain hands
@@ -177,8 +177,8 @@ index 0000000..ccced08
 +// `DIV-07`'s `close_when`.  U/J/S rows keep the per-mode rows of the monitor
 +// common face and stay fail-closed for a cfx without one (`DIV-09`).
 +//
-+// `excp_cause_id` is the low-wyde one-hot cause (`DADAO-12` §3.5,
-+// `contract-see` §6.1): every exception sets exactly one bit of `[15:0]`
++// `excp_cause_id` is the low-wyde one-hot cause (`DADAO-12`「cg4 - 同步异常现场寄存器」,
++// `contract-see`「excp_cause_info 的覆盖范围（12 项同步 cause；PTW 细节在 cfx_ptw cg8 rc4）」): every exception sets exactly one bit of `[15:0]`
 +// (`CFXMEM` = bit 1, `CFXPERM` = bit 7, `PTWFAULT` = bit 15), and `[63:16]`
 +// is reserved.  Page-table fault detail is the separate `cfx_ptw cg8 rc4`
 +// bitmap (`GewuPtwDetail`), never a high bitmap of this word.  `GewuCauseId`
@@ -191,7 +191,7 @@ index 0000000..ccced08
 +import chisel3.util._
 +
 +/**
-+  * The `excp_cause_id` encoding (`DADAO-12` §3.5/§5.2, `contract-see` §6.1).
++  * The `excp_cause_id` encoding (`DADAO-12`「cg4 - 同步异常现场寄存器」/「异常进入流程」, `contract-see`「excp_cause_info 的覆盖范围（12 项同步 cause；PTW 细节在 cfx_ptw cg8 rc4）」).
 +  *
 +  * One exception sets **exactly one** bit of the low wyde:
 +  *
@@ -203,7 +203,7 @@ index 0000000..ccced08
 +  * is a **separate** 16-bit one-hot register, `cfx_ptw cg8 rc4`
 +  * (`GewuPtwDetail`), never a high bitmap of this word.
 +  *
-+  * Every non-reserved cfx has the same five causes (`DADAO-12` §3.5/§4):
++  * Every non-reserved cfx has the same five causes (`DADAO-12`「cg4 - 同步异常现场寄存器」/「专有寄存器设计规范」):
 +  * `CFXTRAP`, `CFXMEM`, `CFXREG`, `CFXESC` and `CFXPERM`.
 +  */
 +object GewuCauseId {
@@ -217,11 +217,11 @@ index 0000000..ccced08
 +  val ESC_BIT = 3
 +  /** `CFXPERM` — cfx source-mask denial. */
 +  val PERM_BIT = 7
-+  /** `PTWFAULT` — page-table walk / TLB-hit fault (`DADAO-12 §3.5`). */
++  /** `PTWFAULT` — page-table walk / TLB-hit fault (`DADAO-12「cg4 - 同步异常现场寄存器」`). */
 +  val PTWFAULT_BIT = 15
 +
 +  /**
-+    * Reserved bits, always zero (`DADAO-12` §3.5): `[31:16]` and `[63:32]`.
++    * Reserved bits, always zero (`DADAO-12`「cg4 - 同步异常现场寄存器」): `[31:16]` and `[63:32]`.
 +    */
 +  val RESERVED: BigInt = BigInt("ffffffffffff0000", 16)
 +
@@ -230,7 +230,7 @@ index 0000000..ccced08
 +    (if (bit < 0) BigInt(0) else BigInt(1) << bit).U(64.W)
 +
 +  /**
-+    * The structural rules of a finished `excp_cause_id` (`DADAO-12` §3.5),
++    * The structural rules of a finished `excp_cause_id` (`DADAO-12`「cg4 - 同步异常现场寄存器」),
 +    * as one predicate: exactly one bit of the 64-bit word is set and every
 +    * reserved bit (`[63:16]`) is zero.
 +    */
@@ -239,12 +239,12 @@ index 0000000..ccced08
 +}
 +
 +/**
-+  * The `cfx_ptw cg8 rc4` PTW fault detail (`DADAO-12` §4.5).
++  * The `cfx_ptw cg8 rc4` PTW fault detail (`DADAO-12`「cfx_ptw - page table walker」).
 +  *
 +  * A 16-bit one-hot bitmap written by hardware on every page-table fault; the
 +  * synchronous cause is always `PTWFAULT` (`1 << 15`) and the detail is a
 +  * **separate** register.  `PTWFAULT` must never be used as a bit name here,
-+  * and `PTWACCERR` never enters `excp_cause_id` (§3.5).
++  * and `PTWACCERR` never enters `excp_cause_id` (「cg4 - 同步异常现场寄存器」).
 +  */
 +object GewuPtwDetail {
 +  val MISSIGP = 0    // fetch: L1 P=0 SP=0 or L2 P=0
@@ -270,21 +270,21 @@ index 0000000..ccced08
 +}
 +
 +/**
-+  * A second `cg6` internal-space block of one cfx (`DADAO-12` §3.7).
++  * A second `cg6` internal-space block of one cfx (`DADAO-12`「cg6 - 内部空间描述寄存器」).
 +  *
 +  * `base` is the block's core address; the `start` word is
 +  * `base - (cfxha << 42)`, the same normalisation block 0 uses.  Only
 +  * `cfx_power` has one: block 0 is its BootROM and block 1 its 8 KiB SRAM
-+  * (`spec/Kaiwu §3`, `m20-chipyard-009`).
++  * (`spec/Kaiwu「cfx 与权限」`, `m20-chipyard-009`).
 +  */
 +case class GewuCfxSpace(base: BigInt, desc: BigInt, size: BigInt, attr: BigInt)
 +
 +/**
 +  * One implemented cfx (`cfxha` value + its per-cfx constants).
 +  *
-+  * `id` is the `cfxha` field value (`DADAO-12` §3.8).  `vectorBase` is both the
-+  * reset value of `cg3 rc10` (the cfx's own SRAM/ROM base, `DADAO-13` §1) and
-+  * the anchor of the cg6 block-0 start address (`DADAO-12` §2.1/§3.7:
++  * `id` is the `cfxha` field value (`DADAO-12`「cg7 - 核芯功能扩展配置与暂存寄存器」).  `vectorBase` is both the
++  * reset value of `cg3 rc10` (the cfx's own SRAM/ROM base, `DADAO-13`「cg3 - hypv mode 寄存器」) and
++  * the anchor of the cg6 block-0 start address (`DADAO-12`「核内地址空间」/「cg6 - 内部空间描述寄存器」:
 +  * `start = base - (cfxha << 42)`).  `spaceDesc`/`spaceSize`/`spaceAttr` are the
 +  * cg6 block-0 descriptor/size/attribute words; `sourceMaskReset` is the reset
 +  * value of the four synchronous source masks (`cg3 rc0-rc3`).
@@ -297,13 +297,13 @@ index 0000000..ccced08
 +  spaceAttr: BigInt,
 +  sourceMaskReset: BigInt,
 +  /**
-+    * Expose the full common register face of `DADAO-12 §3` (mode rows cg0-cg2,
++    * Expose the full common register face of `DADAO-12「共有寄存器设计规范」` (mode rows cg0-cg2,
 +    * cg3 rc12, plus the per-mode `cg15 rc2` async mask).  The spec gives this
-+    * face to every cfx (`§3.1`-§3.4); the flag exists because the machine model
++    * face to every cfx (`「cg0 - user mode 寄存器」`-「cg3 - hypv mode 寄存器」); the flag exists because the machine model
 +    * carries the cfx list, and `m20-chipyard-003` turns it on for every cfx the
 +    * test machine implements (`ISS-m20-018`).  The cg4/cg5 entry/exit
 +    * face, cg6 spaces and cg7 configuration/scratch are **not** gated by this
-+    * flag: every implemented cfx has them (`DADAO-12` §3.5-§3.8).
++    * flag: every implemented cfx has them (`DADAO-12`「cg4 - 同步异常现场寄存器」-「cg7 - 核芯功能扩展配置与暂存寄存器」).
 +    */
 +  commonRows: Boolean = false,
 +  /** `cfx_⟨cfxname⟩_scratch_regs_num` (`cg7 rc6`): the scratch count `N`
@@ -312,10 +312,10 @@ index 0000000..ccced08
 +  /** `cfx_⟨cfxname⟩_version` (`cg7 rc1`) — test-machine value, spec leaves it HW. */
 +  version: BigInt = BigInt("10000", 16),
 +  /**
-+    * Implement `cg8 rc1 cfx_power_ctrl` (`DADAO-12 §4.11`): WO — the write is
++    * Implement `cg8 rc1 cfx_power_ctrl` (`DADAO-12「cfx_power - power management」`): WO — the write is
 +    * accepted and reads as CFXREG, bits 0-2 raise the POWEROFF/HARD_RESET/
 +    * SOFT_RESET action event.  Only the reset cfx (`runCfxReset`) may set it,
-+    * and only on the translating machine: `spec/Kaiwu §3` keeps Kaiwu-Tiny's
++    * and only on the translating machine: `spec/Kaiwu「cfx 与权限」` keeps Kaiwu-Tiny's
 +    * `power_ctrl` unimplemented (access ⇒ CFXREG), so this flag stays off
 +    * there (`m16-chipyard-031`).
 +    */
@@ -323,13 +323,13 @@ index 0000000..ccced08
 +  /**
 +    * Optional `cg6` block 1 (`GewuCfxSpace`).  `None` (the default) leaves
 +    * block 1 reading 0, i.e. `exists = 0`; `cfx_power` sets it to its 8 KiB
-+    * SRAM so the BootROM stays block 0 (`spec/Kaiwu §3`, `m20-chipyard-009`).
++    * SRAM so the BootROM stays block 0 (`spec/Kaiwu「cfx 与权限」`, `m20-chipyard-009`).
 +    */
 +  space1: Option[GewuCfxSpace] = None
 +)
 +
 +/**
-+  * The `cfx_ptw` register face (`DADAO-12` §4.5, `contract-tlb` §1 TLB-01…TLB-04).
++  * The `cfx_ptw` register face (`DADAO-12`「cfx_ptw - page table walker」, `contract-tlb`「归属与基本状态」 TLB-01…TLB-04).
 +  *
 +  * Only the *registers* are here; the walk, the TLB arrays and the A/D
 +  * write-back are core state (`m16-chipyard-007`/`008`).  Keeping the registers
@@ -344,7 +344,7 @@ index 0000000..ccced08
 +case class GewuPtwParams(cfxId: Int)
 +
 +/**
-+  * The `cfx_cache` register face (`DADAO-12` §4.6, `contract-cache` §1
++  * The `cfx_cache` register face (`DADAO-12`「cfx_cache - cache organization」, `contract-cache`「归属与寄存器面」
 +  * CACHE-03…CACHE-18).
 +  *
 +  * Only the *registers* are here; the I/D arrays and the maintenance effects
@@ -364,7 +364,7 @@ index 0000000..ccced08
 +}
 +
 +/**
-+  * The `cfx_hart` face (`DADAO-12` §4.7, `ADR-0061` D7).
++  * The `cfx_hart` face (`DADAO-12`「cfx_hart - hart management」, `ADR-0061` D7).
 +  *
 +  * Only the *register* face lives here: `cg8` carries the RO views and
 +  * hart-management registers (current run mode / current cfx / reserved /
@@ -375,7 +375,7 @@ index 0000000..ccced08
 +  * pulse come from the core through `GewuFileIO.hart` because they are not cfx
 +  * registers.
 +  *
-+  * The row numbers are the spec's (`§4.7`), so like `GewuCauseId` they are
++  * The row numbers are the spec's (`「cfx_hart - hart management」`), so like `GewuCauseId` they are
 +  * fixed here rather than injected; only the `cfxha` is a machine choice.
 +  */
 +case class GewuHartParams(cfxId: Int, hartId: Int = 0) {
@@ -383,18 +383,18 @@ index 0000000..ccced08
 +}
 +
 +/**
-+  * The `cfx_time` face (`DADAO-12` §4.9).
++  * The `cfx_time` face (`DADAO-12`「cfx_time - 全局时间计数器」).
 +  *
 +  * Only two read-only registers: `cg10 rc0` = `time_freq` (the machine's
 +  * counting frequency in Hz) and `cg10 rc1` = `time_value` (free-running
 +  * 64-bit count).  The counter itself is **not** state of this module: like
 +  * `cycle`, it is an architectural time input driven by the core, because the
-+  * same time base also serves `cfx_hart cg8 rc4` (`contract-see` §3: 1 count =
++  * same time base also serves `cfx_hart cg8 rc4` (`contract-see`「cfx 与权限」: 1 count =
 +  * 1 ns on the test machine, `cfx_time_value` and the single hart's `cycle`
 +  * read the same value).
 +  *
 +  * There is **no** `timer_cmp`/`timer_ctrl` and **no** interrupt here: the
-+  * per-hart compare/interrupt is `cfx_hart`'s (`§4.7`).  `freq` is a machine
++  * per-hart compare/interrupt is `cfx_hart`'s .  `freq` is a machine
 +  * constant, so it is injected rather than hard-coded (`ADR-0053` D5); the row
 +  * numbers are the spec's, like `GewuCauseId`'s.
 +  */
@@ -403,7 +403,7 @@ index 0000000..ccced08
 +}
 +
 +/**
-+  * The `cfx_uart` register face (`DADAO-12` §4.10).
++  * The `cfx_uart` register face (`DADAO-12`「cfx_uart - uart」).
 +  *
 +  * Two platform UART instances, addressed by their cg number (32/33) and by
 +  * the `cg16` sub-event bit of the same number.  The register contents follow
@@ -420,7 +420,7 @@ index 0000000..ccced08
 +}
 +
 +/**
-+  * The `cfx_pmem` register face and DMA command port (`DADAO-12` §4.9,
++  * The `cfx_pmem` register face and DMA command port (`DADAO-12`「cfx_time - 全局时间计数器」,
 +  * `m16-chipyard-022`).
 +  *
 +  * The registers and the setup validation live here; the byte mover is the
@@ -429,11 +429,11 @@ index 0000000..ccced08
 +  * next to the row decoders, while the TileLink master stays a core concern.
 +  *
 +  *   * `sramBase` / `sramSize` — the core-address window of the 64 KiB SRAM
-+  *     (`spec/Kaiwu §1.1`); `sramOffset` is the cfx-internal offset
-+  *     (`0x3ff_0000_0000`, `DADAO-12 §2.1`);
++  *     (`spec/Kaiwu「核内地址空间划分（测试机约定）」`); `sramOffset` is the cfx-internal offset
++  *     (`0x3ff_0000_0000`, `DADAO-12「核内地址空间」`);
 +  *   * `paBase`/`paSize`, `romBase`/`romSize` — the physical windows a transfer
 +  *     may target: RAM for both directions, the BootROM only for reads
-+  *     (`spec/Kaiwu §3` test-machine DMA rule).
++  *     (`spec/Kaiwu「cfx 与权限」` test-machine DMA rule).
 +  *
 +  * Every value is injected from the machine address map (`ADR-0053` D5).
 +  */
@@ -468,20 +468,20 @@ index 0000000..ccced08
 +  *                         exception frame and receives exception entries; a
 +  *                         legal `escape` checks the target against the
 +  *                         *current* cfx and reads the frame of the cfx that
-+  *                         owns one (`DADAO-12` §5.3);
++  *                         owns one (`DADAO-12`「异常退出流程」);
 +  *   - `dataBits`        — width of one cfx register / of the cause fields /
 +  *                         of the IP (all 64-bit on this spec);
 +  *   - `modeBits`        — width of `excp_prev_run_mode` / `inner_run_mode`;
 +  *   - `sourceMaskBits`  — width of the source/interrupt masks;
 +  *   - `runModeReset`    — `inner_run_mode` reset value;
 +  *   - `runCfxReset`     — `inner_cfx_code` reset value (the cfx whose space the
-+  *                         reset vector lives in, `spec/Kaiwu §1`);
-+  *   - `hypvMode`        — the mode exception entry forces (`DADAO-12` §5.2);
++  *                         reset vector lives in, `spec/Kaiwu「内存映射与复位」`);
++  *   - `hypvMode`        — the mode exception entry forces (`DADAO-12`「异常进入流程」);
 +  *   - `switchModeValue` — value `cg3 rc14` reads (a core may accept the write
 +  *                         and keep one mode, or supply a real mode register);
 +  *   - `ptw`             — `Some` when this machine implements `cfx_ptw`
 +  *                         (`Kaiwu-Vast`); `None` leaves those rows undefined,
-+  *                         i.e. CFXREG (`Kaiwu-Tiny`, `contract-see §3`);
++  *                         i.e. CFXREG (`Kaiwu-Tiny`, `contract-see「cfx 与权限」`);
 +  *   - `cache`           — `Some` when this machine implements `cfx_cache`
 +  *                         (`Kaiwu-Vast`); `None` leaves those rows undefined,
 +  *                         i.e. CFXREG (`Kaiwu-Tiny`, `contract-cache` CACHE-28).
@@ -502,7 +502,7 @@ index 0000000..ccced08
 +    * `m16-chipyard-024`: the asynchronous model switches when this is set.
 +    *
 +    * `Some` means the machine implements `cfx_hart`, so it has the async
-+    * delivery of `DADAO-12 §5.4` (`ADR-0064`): `cg15`/`cg16` exist, `cg0`–`cg3`
++    * delivery of `DADAO-12「异步中断进入与退出」` (`ADR-0064`): `cg15`/`cg16` exist, `cg0`–`cg3`
 +    * `rc4` is reserved (no `<mode>_cfx_intr_mask`) and `cfx0`–`cfx3 cg15 rc2`
 +    * is the running mode's `async_intr_mask`.  `None` (Kaiwu-Tiny) keeps the
 +    * pre-`ADR-0061` register face bit for bit, since it has no async source and
@@ -513,13 +513,13 @@ index 0000000..ccced08
 +    * `cfx_time` (`cg10` freq/value) exists when this is set.
 +    *
 +    * `Some` means the machine implements the per-system global time counter
-+    * (`DADAO-12` §4.9) and exposes `cg10 rc0/rc1` as read-only rows; `None`
++    * (`DADAO-12`「cfx_time - 全局时间计数器」) and exposes `cg10 rc0/rc1` as read-only rows; `None`
 +    * (Kaiwu-Tiny) leaves those rows undefined, i.e. CFXREG, and adds no ports.
 +    */
 +  time: Option[GewuTimeParams] = None,
 +  /**
 +    * `cfx_uart` (`cg8`/`cg16`/`cg32`/`cg33`) exists when this is set
-+    * (`DADAO-12` §4.10); `None` (Kaiwu-Tiny) leaves those rows CFXREG.
++    * (`DADAO-12`「cfx_uart - uart」); `None` (Kaiwu-Tiny) leaves those rows CFXREG.
 +    */
 +  uart: Option[GewuUartParams] = None,
 +  /**
@@ -529,21 +529,21 @@ index 0000000..ccced08
 +    */
 +  pmem: Option[GewuPmemParams] = None,
 +  /**
-+    * `m16-chipyard-020`: enable the DADAO-12 §5.2 run-mode entry routing.
++    * `m16-chipyard-020`: enable the DADAO-12「异常进入流程」 run-mode entry routing.
 +    *
-+    * Off (`Kaiwu-Tiny`, whose profile has no U/S/J mode at all — `§Kaiwu` §2
++    * Off (`Kaiwu-Tiny`, whose profile has no U/S/J mode at all — `§Kaiwu`「运行模式」
 +    * keeps the run mode at hypv and routes every general trap to ILLI) keeps
 +    * the pre-020 routing behaviour bit for bit: the entry target is always the
 +    * frame monitor and the run mode never leaves `hypvMode`.  On (`Kaiwu-Vast`)
 +    * the target of a synchronous exception or asynchronous interrupt is the
 +    * monitor of the *exception-time* run mode (`U→cfx0`, `J→cfx1`, `S→cfx2`,
-+    * `H→cfx3`, §5.2 step 1), the new run mode is the target cfx's
++    * `H→cfx3`,「调用约定（传参/返回寄存器）」 step 1), the new run mode is the target cfx's
 +    * `<mode>_switch_run_mode` (step 6) and `trap` may name any implemented cfx
 +    * (step 1).
 +    *
 +    * The two-axis `cfxreg`/`cfxtrap` authority checks (`<mode>_cfxreg`/
 +    * `<mode>_cfxtrap` source mask plus the `cg3 rc12` `cg_reg_deleg` bitmap,
-+    * `ADR-0045`, `contract-see` §3) do **not** depend on this flag: they run in
++    * `ADR-0045`, `contract-see`「cfx 与权限」) do **not** depend on this flag: they run in
 +    * every run mode, Kaiwu-Tiny included (`m17-chipyard-001`, `DIV-07`).
 +    */
 +  modeEntry: Boolean = false
@@ -586,7 +586,7 @@ index 0000000..ccced08
 +  // implemented cfx.
 +  require(uart.forall(u => cfx.exists(_.id == u.cfxId)),
 +    "Gewu: `uart.cfxId` must name an implemented cfx")
-+  // `cfx_power_ctrl` (`DADAO-12 §4.11`) is the reset cfx's WO row.  Two
++  // `cfx_power_ctrl` (`DADAO-12「cfx_power - power management」`) is the reset cfx's WO row.  Two
 +  // claimants would make the single event ambiguous, and a non-reset cfx has
 +  // no such register in the spec: both are elaboration errors.
 +  require(cfx.count(_.powerCtrl) <= 1,
@@ -598,15 +598,15 @@ index 0000000..ccced08
 +  require(pmem.forall(m => cfx.exists(_.id == m.cfxId)),
 +    "Gewu: `pmem.cfxId` must name an implemented cfx")
 +  // The common mode rows (cg0-cg3 + cg4/cg5/cg6) are defined for every cfx
-+  // (`DADAO-12 §3.1`-§3.4); `cg15 rc2` (the running mode's async source mask,
++  // (`DADAO-12「cg0 - user mode 寄存器」`-「cg3 - hypv mode 寄存器」); `cg15 rc2` (the running mode's async source mask,
 +  // `ADR-0064` D6) is only defined for cfx0-cfx3 and is decoded outside this
 +  // matrix.  `cfx_hart` opts in for its mode rows (the two-axis access model of
-+  // `contract-see §6.3`) while its own cg8 rows are decoded by the hart face.
++  // `contract-see「异步中断的内核入口（hart-first：TIMER/PMEM_DMA → cfx_hart 的 supv 单向量）」`) while its own cg8 rows are decoded by the hart face.
 +  // `cfx_cache` opts in so U/S can reach its cg8 maintenance rows through the
 +  // common `cfxreg`/deleg rows (`DIV-16`), and the reset cfx (the boot owner,
-+  // `cfx_power` on this machine) carries the §3.5/§3.7 face (`ISS-524`).
++  // `cfx_power` on this machine) carries the/ face (`ISS-524`).
 +  // `cfx_ptw` opts in for the same reason as the monitors (`m20-chipyard-003`,
-+  // `ISS-m20-018`): its walker rows are cg8-cg12, the mode face is §3.
++  // `ISS-m20-018`): its walker rows are cg8-cg12, the mode face is.
 +  require(cfx.filter(_.commonRows).forall(c =>
 +    (c.id >= 0 && c.id <= 3) || c.id == runCfxReset ||
 +      cache.exists(_.cfxId == c.id) || hart.exists(_.cfxId == c.id) ||
@@ -614,7 +614,7 @@ index 0000000..ccced08
 +      uart.exists(_.cfxId == c.id) || ptw.exists(_.cfxId == c.id)),
 +    "Gewu: `commonRows` is defined for the cfx0-cfx3 monitors, cfx_ptw, the " +
 +      "reset cfx, cfx_cache, cfx_hart, cfx_pmem, cfx_time and cfx_uart only")
-+  // `scratch_regs_num` is 2..16 and the window is the top N rc (`§3.8`).
++  // `scratch_regs_num` is 2..16 and the window is the top N rc .
 +  require(cfx.forall(c => c.scratchRegs >= 2 && c.scratchRegs <= 16),
 +    "Gewu: `scratchRegs` must be 2..16 (`DADAO-12 §3.8`)")
 +}
@@ -629,7 +629,7 @@ index 0000000..ccced08
 +class GewuFileIO(val gp: GewuParams) extends Bundle {
 +  // ---- cfx register access: one cfx2 read or write per cycle --------------
 +  val addr = new Bundle {
-+    val ha = Input(UInt(6.W)) // cfxha (`DADAO-12` §5.1)
++    val ha = Input(UInt(6.W)) // cfxha (`DADAO-12`「指令行为说明」)
 +    val cg = Input(UInt(6.W)) // cg
 +    val rc = Input(UInt(6.W)) // rc
 +  }
@@ -647,12 +647,12 @@ index 0000000..ccced08
 +  val excp = new Bundle {
 +    val valid = Input(Bool())
 +    /**
-+      * Entry target (`DADAO-12` §5.2 step 1/step 6):
++      * Entry target (`DADAO-12`「异常进入流程」 step 1/step 6):
 +      *   0 = the monitor of the exception-time run mode (`U→cfx0`,
 +      *       `J→cfx1`, `S→cfx2`, `H→cfx3`; falls back to the frame monitor
 +      *       when that cfx is not implemented);
 +      *   1 = the *current* cfx (`CFXESC` is delivered to the current cfx,
-+      *       §5.3 step 0);
++      *      「异常退出流程」 step 0);
 +      *   2 = the explicit `targetHa` (`CFXTRAP`: "合法且被允许 → 目标 cfx").
 +      */
 +    val targetSel = Input(UInt(2.W))
@@ -661,7 +661,7 @@ index 0000000..ccced08
 +    val causeIp = Input(UInt(gp.dataBits.W)) // excp_cause_ip
 +    val info = Input(UInt(gp.dataBits.W)) // excp_cause_info
 +  }
-+  /** `escape cfxHA` (`DADAO-12` §5.1/§5.3, `ADR-0061` R3). */
++  /** `escape cfxHA` (`DADAO-12`「指令行为说明」/「异常退出流程」, `ADR-0061` R3). */
 +  val escape = new Bundle {
 +    val valid = Input(Bool())
 +    val ha = Input(UInt(6.W))
@@ -670,7 +670,7 @@ index 0000000..ccced08
 +    * monitor are implemented, and the target mode does not escalate. */
 +  val escapeOk = Output(Bool())
 +  /** `escape` return address = the current cfx's `cg5 rc3` (`escape ip`,
-+    * §5.3 step 2); exposed separately so the core's redirect never routes
++    *「异常退出流程」 step 2); exposed separately so the core's redirect never routes
 +    * through the entry-vector mux (which would close a combinational loop
 +    * through `entrySel`). */
 +  val escapeTarget = Output(UInt(gp.dataBits.W))
@@ -693,7 +693,7 @@ index 0000000..ccced08
 +  /** `excp_vector` of the monitor (cg3 rc10). */
 +  val vector = Output(UInt(gp.dataBits.W))
 +  /** `excp_vector` of the cfx this exception entry targets: the monitor, or
-+    * the current cfx when `excp.toCurrent` is set (`DADAO-12` §5.2 step 7). */
++    * the current cfx when `excp.toCurrent` is set (`DADAO-12`「异常进入流程」 step 7). */
 +  val entryVector = Output(UInt(gp.dataBits.W))
 +  /** `excp_cause_id != 0`: a frame exists (`escape` may return from it). */
 +  val frameValid = Output(Bool())
@@ -705,11 +705,11 @@ index 0000000..ccced08
 +  val prevCfx = Output(UInt(gp.dataBits.W))
 +  /** `inner_run_mode`. */
 +  val runMode = Output(UInt(gp.modeBits.W))
-+  /** `inner_cfx_code` (`DADAO-12` §5.2 step 6 / §5.3 step 2). */
++  /** `inner_cfx_code` (`DADAO-12`「异常进入流程」 step 6 /「异常退出流程」 step 2). */
 +  val curCfx = Output(UInt(6.W))
 +
 +  // ---- `m16-chipyard-020`: entry routing and two-axis authority -----------
-+  /** `true` when `addr.ha` names an implemented cfx (`DADAO-12` §3.8). */
++  /** `true` when `addr.ha` names an implemented cfx (`DADAO-12`「cg7 - 核芯功能扩展配置与暂存寄存器」). */
 +  val implemented = Output(Bool())
 +  /** Two-axis denial of the addressed row for `cfx2rd`/`cfx2rc`
 +    * (`<mode>_cfxreg` source mask + `cg3 rc12` `cg_reg_deleg`); the caller
@@ -719,7 +719,7 @@ index 0000000..ccced08
 +  val trapDenied = Output(Bool())
 +
 +  /**
-+    * `cfx_power` power-control event (`DADAO-12 §4.11`, `m16-chipyard-031`).
++    * `cfx_power` power-control event (`DADAO-12「cfx_power - power management」`, `m16-chipyard-031`).
 +    *
 +    * `cg8 rc1 cfx_power_ctrl` is WO: the write is accepted (`writeOk`) and the
 +    * row has no read path (`readOk` is false ⇒ reading it is CFXREG).  A write
@@ -736,7 +736,7 @@ index 0000000..ccced08
 +  }
 +
 +  /**
-+    * Asynchronous entry (`DADAO-12 §5.4`, `ADR-0064` D1/D3/D4/D6).
++    * Asynchronous entry (`DADAO-12「异步中断进入与退出」`, `ADR-0064` D1/D3/D4/D6).
 +    *
 +    * Each source latches its event in its own `cg16 rc17` pending register
 +    * and clears it only through `cg16 rc18` (W1C); an asynchronous entry never
@@ -759,16 +759,16 @@ index 0000000..ccced08
 +    val ack = Input(Bool())
 +  }
 +
-+  // ---- `cfx_ptw` state a core's address path consumes (`DADAO-12` §4.5) ----
++  // ---- `cfx_ptw` state a core's address path consumes (`DADAO-12`「cfx_ptw - page table walker」) ----
 +  //
 +  // The three architectural states the walk needs (`TLB-03`: reset PTBR = 0,
 +  // ASID = 0, `ptw_enable` = 0) plus the invalidation interface.  The whole
 +  // group is **absent** on a machine that does not implement `cfx_ptw`
 +  // (`gp.ptw = None`): such a profile must neither see the ports nor pay for
-+  // them, and its `cfx_ptw` rows are CFXREG (`contract-see §3`).
++  // them, and its `cfx_ptw` rows are CFXREG (`contract-see「cfx 与权限」`).
 +  val ptw: Option[PtwState] = gp.ptw.map(_ => new PtwState(gp.dataBits))
 +
-+  // ---- `cfx_cache` state the core's maintenance path consumes (`§4.6`) ----
++  // ---- `cfx_cache` state the core's maintenance path consumes  ----
 +  //
 +  // The registers only: the effect (I/D arrays) is the core's.  The whole
 +  // group is **absent** when the machine does not implement `cfx_cache`
@@ -776,7 +776,7 @@ index 0000000..ccced08
 +  // nor pay for flops from a feature it reports as CFXREG (CACHE-28).
 +  val cache: Option[CacheState] = gp.cache.map(_ => new CacheState(gp.dataBits))
 +
-+  // ---- `cfx_pmem` state the core's DMA engine consumes (`DADAO-12 §4.9`) ----
++  // ---- `cfx_pmem` state the core's DMA engine consumes (`DADAO-12「cfx_time - 全局时间计数器」`) ----
 +  //
 +  // The registers, the row decode and every architecture-visible status value
 +  // live here; the byte mover is the core's bus engine.  The group is absent
@@ -784,7 +784,7 @@ index 0000000..ccced08
 +  // ports and no flops from rows it reports as CFXREG.
 +  val pmem: Option[PmemState] = gp.pmem.map(_ => new PmemState(gp.dataBits))
 +
-+  // ---- `cfx_hart` state (`DADAO-12` §4.7, `ADR-0060`) ---------------------
++  // ---- `cfx_hart` state (`DADAO-12`「cfx_hart - hart management」, `ADR-0060`) ---------------------
 +  //
 +  // `cycle`/`insn` are read through the cfx file, but their sources are the
 +  // core's time base and retirement pulse (an architectural time input, not a
@@ -793,7 +793,7 @@ index 0000000..ccced08
 +  // neither sees these ports nor pays for the flops.
 +  val hart: Option[HartState] = gp.hart.map(_ => new HartState(gp.dataBits))
 +
-+  // ---- `cfx_time` state (`DADAO-12` §4.9) --------------------------------
++  // ---- `cfx_time` state (`DADAO-12`「cfx_time - 全局时间计数器」) --------------------------------
 +  //
 +  // `time_value` is **not** cfx state: it is the per-system global count, an
 +  // architectural time input driven by the core (the same base as `cycle`).
@@ -802,7 +802,7 @@ index 0000000..ccced08
 +  val time: Option[TimeState] = gp.time.map(_ => new TimeState(gp.dataBits))
 +}
 +
-+/** The time base and retirement pulse `cfx_hart` consumes (`§4.7`). */
++/** The time base and retirement pulse `cfx_hart` consumes (`「cfx_hart - hart management」`). */
 +class HartState(dataBits: Int) extends Bundle {
 +  /** Free-running time in `cfx_time_value` units (`cg8 rc4 cycle`). */
 +  val timeValue = Input(UInt(dataBits.W))
@@ -810,14 +810,14 @@ index 0000000..ccced08
 +  val retire = Input(Bool())
 +}
 +
-+/** The per-system global time base `cfx_time` reads (`§4.9`). */
++/** The per-system global time base `cfx_time` reads (`「cfx_time - 全局时间计数器」`). */
 +class TimeState(dataBits: Int) extends Bundle {
 +  /** Free-running count in `cfx_time_value` units (`cg10 rc1`). */
 +  val timeValue = Input(UInt(dataBits.W))
 +}
 +
 +/**
-+  * The `cfx_pmem` DMA command port (`DADAO-12` §4.9).
++  * The `cfx_pmem` DMA command port (`DADAO-12`「cfx_time - 全局时间计数器」).
 +  *
 +  * `start` is a one-cycle launch: it is raised only after the setup checks
 +  * (SIZE / CFX_RANGE / PA_RANGE / PA_FAULT) passed, so the engine never has to
@@ -837,7 +837,7 @@ index 0000000..ccced08
 +  val error = Input(Bool())
 +}
 +
-+/** The `cfx_cache` state a core's maintenance path consumes (`DADAO-12` §4.6). */
++/** The `cfx_cache` state a core's maintenance path consumes (`DADAO-12`「cfx_cache - cache organization」). */
 +class CacheState(dataBits: Int) extends Bundle {
 +  /** `cg8 rc8 cfx_cache_enable`: bit0 = I, bit1 = D (`contract-cache` CACHE-07). */
 +  val enable = Output(UInt(2.W))
@@ -848,11 +848,11 @@ index 0000000..ccced08
 +  /** `cg8 rc9 cfx_cache_ctrl` write-commit pulse (WO, write-executes). */
 +  val control = Output(Bool())
 +  /** Data of that `cache_ctrl` write (`[1:0]` op, `[3:2]` scope, `[15:14]` side
-+    * select; `contract-cache` §3 CACHE-09). */
++    * select; `contract-cache`「控制字编码与判序」 CACHE-09). */
 +  val controlData = Output(UInt(dataBits.W))
 +}
 +
-+/** The `cfx_ptw` state a core's address path consumes (`DADAO-12` §4.5). */
++/** The `cfx_ptw` state a core's address path consumes (`DADAO-12`「cfx_ptw - page table walker」). */
 +class PtwState(dataBits: Int) extends Bundle {
 +  /** `cg8 rc8 cfx_ptw_enable`: 1 = the memory window is translated. */
 +  val enable = Output(Bool())
@@ -872,12 +872,12 @@ index 0000000..ccced08
 +  /** `cg12 rc0 cfx_ptw_tlb_control` write-commit pulse (WO, write-executes). */
 +  val tlbControl = Output(Bool())
 +  /** Data of that `tlb_control` write (`[1:0]` op, `[3:2]` scope, bit4
-+    * `ASID_ANY`; `contract-tlb` §5 TLB-19). */
++    * `ASID_ANY`; `contract-tlb`「cfx_ptw_tlb_control 的编码与判序」 TLB-19). */
 +  val tlbControlData = Output(UInt(dataBits.W))
 +}
 +
 +/**
-+  * The cfx register file (`DADAO-12` §3, `DADAO-13` §1).
++  * The cfx register file (`DADAO-12`「共有寄存器设计规范」, `DADAO-13`「cg3 - hypv mode 寄存器」).
 +  *
 +  * One instance holds every cfx of the machine.  Nothing here is pipeline
 +  * aware: a read/write is a combinational decode of the register address, and
@@ -889,7 +889,7 @@ index 0000000..ccced08
 +
 +  private val monitor = gp.monitor
 +  private val allOnes = Fill(gp.sourceMaskBits, 1.U(1.W))
-+  /** `ADR-0061`: the machine implements `cfx_hart` and therefore the §5.4
++  /** `ADR-0061`: the machine implements `cfx_hart` and therefore the
 +    * asynchronous model (source bitmap, monitor-owned mask, one frame).
 +    * Kaiwu-Tiny has none of it and keeps the pre-`ADR-0061` register face. */
 +  private val asyncModel = gp.hart.isDefined
@@ -901,23 +901,23 @@ index 0000000..ccced08
 +  private val sel = PriorityEncoder(hit)
 +
 +  // ---- architectural state ------------------------------------------------
-+  // cg3 rc0-rc3: four independent sync source masks (`DADAO-12 §3.4`:
++  // cg3 rc0-rc3: four independent sync source masks (`DADAO-12「cg3 - hypv mode 寄存器」`:
 +  // cfxtrap / cfxmem / cfxreg / cfxexe).  They happen to share one reset value
 +  // but are separate RW registers, and the two-axis `cfxreg` check reads rc2.
 +  val sourceMask = RegInit(VecInit(gp.cfx.map(c =>
 +    VecInit(Seq.fill(4)(c.sourceMaskReset.U(gp.sourceMaskBits.W))))))
-+  // cg3 rc4: `DADAO-12 §3.4` does not define it (`ADR-0061` D5) — the row is a
++  // cg3 rc4: `DADAO-12「cg3 - hypv mode 寄存器」` does not define it (`ADR-0061` D5) — the row is a
 +  // reserved hole on every profile (CFXREG).
 +  // `cfx0`-`cfx3 cg15 rc2` = `cfx_<monitor>_async_intr_mask` (`ADR-0065` D4):
 +  // bit = source cfxha, `0` = allow / `1` = mask, reset all ones.  It is the
 +  // *source policy* of the running mode, so `trap`/`escape` never save it.
-+  // The row belongs to the monitor face of every profile (`DADAO-12 §4.1`-§4.4),
++  // The row belongs to the monitor face of every profile (`DADAO-12「cfx_umon - user monitor」`-「cfx_hmon - hypervisor monitor」),
 +  // including one without asynchronous sources (`Kaiwu-Tiny`): the storage is
 +  // real there, it is just never evaluated (`asyncModel` below).
 +  val asyncIntrMask = RegInit(VecInit(gp.cfx.map(_ => allOnes)))
-+  // cg3 rc15: the cfx's own base (`DADAO-13` §1).
++  // cg3 rc15: the cfx's own base (`DADAO-13`「cg3 - hypv mode 寄存器」).
 +  val vector = RegInit(VecInit(gp.cfx.map(c => c.vectorBase.U(gp.dataBits.W))))
-+  // cg5 exception frame (`DADAO-12` §3.6, `ADR-0061` R3-D2):
++  // cg5 exception frame (`DADAO-12`「cg5 - 退出异常现场寄存器」, `ADR-0061` R3-D2):
 +  //   rc0-rc3 entry record (HW-written, software read-only),
 +  //   rc4/rc5 cause id / info (HW-written),
 +  //   rc0-rc3 exit intent (HW-copied at entry, software-writable).
@@ -934,12 +934,12 @@ index 0000000..ccced08
 +  val escapeIntrMask = RegInit(VecInit(gp.cfx.map(_ => allOnes)))
 +  val runMode = RegInit(gp.runModeReset.U(gp.modeBits.W))
 +  // `inner_cfx_code`: the cfx the core currently runs as.  It starts at the cfx
-+  // that owns the reset vector (`spec/Kaiwu §1`), becomes the entry target on an
-+  // exception (`DADAO-12` §5.2 step 6) and is restored from the frame on
-+  // `escape` (§5.3 step 2).
++  // that owns the reset vector (`spec/Kaiwu「内存映射与复位」`), becomes the entry target on an
++  // exception (`DADAO-12`「异常进入流程」 step 6) and is restored from the frame on
++  // `escape` ( step 2).
 +  val curCfx = RegInit(gp.runCfxReset.U(6.W))
 +
-+  // ---- `cfx_ptw` architectural state (`DADAO-12` §4.5) ---------------------
++  // ---- `cfx_ptw` architectural state (`DADAO-12`「cfx_ptw - page table walker」) ---------------------
 +  // Reset values are the spec's (`contract-tlb` TLB-03): PTBR = 0, ASID = 0,
 +  // `ptw_enable` = 0.  Nothing here is a walker: the tables, A/D bits and the
 +  // invalidation effects are the core's (`m16-chipyard-007`/`008`); these are
@@ -961,14 +961,14 @@ index 0000000..ccced08
 +    val addrSize = RegInit(0.U(gp.dataBits.W))
 +    // `tlb_control` is write-only with no completion state: the *write* is the
 +    // command.  The value is latched one cycle for the execute event; no read
-+    // path exists (a read of a WO register is CFXREG, `DADAO-12` §4.5 "访问").
++    // path exists (a read of a WO register is CFXREG, `DADAO-12`「cfx_ptw - page table walker」 "访问").
 +    val control = RegInit(false.B)
 +    val controlData = RegInit(0.U(gp.dataBits.W))
 +  }
 +
 +  private val ptwRegs: Option[PtwRegs] = ptwId.map(_ => new PtwRegs)
 +
-+  // ---- `cfx_cache` architectural state (`DADAO-12` §4.6) -------------------
++  // ---- `cfx_cache` architectural state (`DADAO-12`「cfx_cache - cache organization」) -------------------
 +  // Reset values are the spec's (`contract-cache` CACHE-07/CACHE-08): every
 +  // existing side starts enabled, `addr_start`/`addr_size` start at 0.  Like
 +  // `cfx_ptw`, the state exists only on a machine that implements the cfx, so
@@ -982,7 +982,7 @@ index 0000000..ccced08
 +    val addrSize = RegInit(0.U(gp.dataBits.W))
 +    // `cache_ctrl` is write-only with no completion state: the *write* is the
 +    // command.  The value is latched one cycle for the execute event; no read
-+    // path exists (a read of a WO register is CFXREG, `§4.6`).
++    // path exists (a read of a WO register is CFXREG, ).
 +    val control = RegInit(false.B)
 +    val controlData = RegInit(0.U(gp.dataBits.W))
 +  }
@@ -991,7 +991,7 @@ index 0000000..ccced08
 +    gp.cache.map(c => new CacheRegs(c.exists))
 +  private val cacheExists: Int = gp.cache.map(_.exists).getOrElse(0)
 +
-+  // ---- `cfx_hart` state (`DADAO-12` §4.7, `ADR-0064` D2/D3/D5) ------------
++  // ---- `cfx_hart` state (`DADAO-12`「cfx_hart - hart management」, `ADR-0064` D2/D3/D5) ------------
 +  // `cg8` = current-mode/cfx views + hart id/cycle/insn (all RO); `cg15` = the
 +  // asynchronous capture group (`rc0`-`rc5`) plus `rc14`/`rc15` configuration;
 +  // `cg16` = the TIMER source face (`ctrl`/`cmp`/mask/pending/ack).  Reset
@@ -1018,23 +1018,23 @@ index 0000000..ccced08
 +      * bit per arming), so only a 0→1 transition sets it (`D3`). */
 +    val timerSeen = RegInit(false.B)
 +
-+    // cg15: asynchronous entry record / capture buffer (`§4.7`, `ADR-0064` D5).
++    // cg15: asynchronous entry record / capture buffer (, `ADR-0064` D5).
 +    val asyncPrevMode = RegInit(0.U(gp.modeBits.W))   // rc0 HW/RO
 +    val asyncPrevCfx = RegInit(0.U(6.W))              // rc1 HW/RO
 +    val asyncCauseIp = RegInit(0.U(gp.dataBits.W))    // rc2 HW/RO
 +    val asyncPrevMask = RegInit(0.U(gp.dataBits.W))   // rc3 HW/RO
 +    val asyncSrcFrame = RegInit(0.U(gp.dataBits.W))   // rc4 HW/RO
-+    /** rc14 `async_switch_run_mode`: RW 2-bit, reset 2 = supv (`§4.7`); an
++    /** rc14 `async_switch_run_mode`: RW 2-bit, reset 2 = supv ; an
 +      * asynchronous entry switches to this value and it is also the run-mode
 +      * upper bound of the entry (`m18-spec-009`). */
 +    val asyncSwitch = RegInit(2.U(gp.modeBits.W))
-+    /** rc15 `async_excp_vector`: RW, 4-byte aligned (`§4.7`). */
++    /** rc15 `async_excp_vector`: RW, 4-byte aligned . */
 +    val asyncVector = RegInit(0.U(gp.dataBits.W))
 +  }
 +
 +  private val hartRegs: Option[HartRegs] = hartId.map(_ => new HartRegs)
 +
-+  // ---- `cfx_pmem` architectural state (`DADAO-12` §4.9) -------------------
++  // ---- `cfx_pmem` architectural state (`DADAO-12`「cfx_time - 全局时间计数器」) -------------------
 +  // The 64 PM-region descriptors (cg12/13/14), the cg15 DMA registers and the
 +  // sticky completion state.  Created only when the machine implements the
 +  // cfx, so Kaiwu-Tiny gains no flops and no muxing.
@@ -1042,7 +1042,7 @@ index 0000000..ccced08
 +
 +  /** `cfx_pmem`'s registers; created only when `gp.pmem` is set. */
 +  private class PmemRegs {
-+    // cg12/13/14: 64 PM-region descriptors, reset 0 (`DADAO-12` §4.9).
++    // cg12/13/14: 64 PM-region descriptors, reset 0 (`DADAO-12`「cfx_time - 全局时间计数器」).
 +    val start = RegInit(VecInit(Seq.fill(64)(0.U(gp.dataBits.W))))
 +    val size = RegInit(VecInit(Seq.fill(64)(0.U(gp.dataBits.W))))
 +    val attr = RegInit(VecInit(Seq.fill(64)(0.U(gp.dataBits.W))))
@@ -1062,7 +1062,7 @@ index 0000000..ccced08
 +
 +  private val pmemRegs: Option[PmemRegs] = pmemId.map(_ => new PmemRegs)
 +
-+  // ---- `cfx_uart` architectural state (`DADAO-12` §4.10) -------------------
++  // ---- `cfx_uart` architectural state (`DADAO-12`「cfx_uart - uart」) -------------------
 +  // Two instances (cg32/cg33), each 64 64-bit words, plus the cg16 sub-event
 +  // mask/pending (bits 32/33).  Created only when the machine implements the
 +  // cfx, so Kaiwu-Tiny gains no flops and no muxing.
@@ -1086,7 +1086,7 @@ index 0000000..ccced08
 +    (1.U(gp.dataBits.W) << 32) | (1.U(gp.dataBits.W) << 33)
 +
 +  // The two asynchronous sources wired on this machine: the hart-local TIMER
-+  // (cfxha = `cfx_hart` itself) and `PMEM_DMA` (cfxha 32, `DADAO-12 §4.9`).
++  // (cfxha = `cfx_hart` itself) and `PMEM_DMA` (cfxha 32, `DADAO-12「cfx_time - 全局时间计数器」`).
 +  // Their bits in the hart capture / monitor masks are the *source cfxha*.
 +  private val timerSrcBit: UInt = hartId
 +    .map(h => (1.U(gp.dataBits.W) << h.U)(gp.dataBits - 1, 0))
@@ -1108,36 +1108,36 @@ index 0000000..ccced08
 +    uartRegs.map(u => Mux((u.pending & uartEventMask) =/= 0.U, uartSrcBit,
 +      0.U(gp.dataBits.W))).getOrElse(0.U(gp.dataBits.W))
 +
-+  // ---- per-cfx common register face (`DADAO-12` §3) ------------------------
-+  // `cg4`-`cg7` are shared by every implemented cfx (`§3.5`-`§3.8`), so their
++  // ---- per-cfx common register face (`DADAO-12`「共有寄存器设计规范」) ------------------------
++  // `cg4`-`cg7` are shared by every implemented cfx (-), so their
 +  // state is created for every entry.  `cg0`-`cg2` and `cg3 rc12` only exist
 +  // on a cfx whose `commonRows` flag is set (the monitor face), so those
 +  // decoders stay gated; a profile that does not opt in gains no mode rows.
 +  private class CommonRegs(c: GewuCfxParams) {
-+    /** cg0-cg2: rc0-rc3 sync source masks (`DADAO-12` §3.1`-§3.3; `rc4` is a
++    /** cg0-cg2: rc0-rc3 sync source masks (`DADAO-12`「cg0 - user mode 寄存器」`-「cg2 - supv mode 寄存器」; `rc4` is a
 +      * reserved hole since `ADR-0061` D5). */
 +    val mask = RegInit(VecInit(Seq.fill(3)(VecInit(
 +      Seq.fill(4)(c.sourceMaskReset.U(gp.sourceMaskBits.W))))))
 +    /** cg0-cg3 rc14: `switch_run_mode`; modes 0-2 reset to supv, cg3 to hypv
-+      * (`§3.1`-`§3.4`).  `m16-chipyard-020` makes the cg3 row a real register so
++      * (`「cg0 - user mode 寄存器」`-`「cg3 - hypv mode 寄存器」`).  `m16-chipyard-020` makes the cg3 row a real register so
 +      * the hypv→U/S hand-off (`trap` with a software-chosen switch value, the
 +      * three-mode environment) is expressible. */
 +    val switchMode = RegInit(VecInit(Seq(
 +      2.U(gp.dataBits.W), 2.U(gp.dataBits.W), 2.U(gp.dataBits.W),
 +      3.U(gp.dataBits.W))))
-+    /** cg0-cg2 rc15: `excp_vector` resets to 0 (`§3.1`-`§3.3`). */
++    /** cg0-cg2 rc15: `excp_vector` resets to 0 (`「cg0 - user mode 寄存器」`-`「cg2 - supv mode 寄存器」`). */
 +    val vector = RegInit(VecInit(Seq.fill(3)(0.U(gp.dataBits.W))))
 +
-+    /** cg3 rc12 `hypv_cg_reg_deleg`; bit3 is hardware-fixed 1 (`§3.4`). */
++    /** cg3 rc12 `hypv_cg_reg_deleg`; bit3 is hardware-fixed 1 (`「cg3 - hypv mode 寄存器」`). */
 +    val deleg = RegInit(Fill(gp.dataBits, 1.U(1.W)))
 +
-+    /** cg7 rc2-rc5 counters, reset 0 (`§3.8`). */
++    /** cg7 rc2-rc5 counters, reset 0 (`「cg7 - 核芯功能扩展配置与暂存寄存器」`). */
 +    val trapNum = RegInit(0.U(gp.dataBits.W))
 +    val syncNum = RegInit(0.U(gp.dataBits.W))
 +    val asyncNum = RegInit(0.U(gp.dataBits.W))
 +    val escapeNum = RegInit(0.U(gp.dataBits.W))
 +
-+    /** cg7 scratch window: the top N rc, index 0 = rc63 (`§3.8`). */
++    /** cg7 scratch window: the top N rc, index 0 = rc63 (`「cg7 - 核芯功能扩展配置与暂存寄存器」`). */
 +    val scratch = RegInit(VecInit(Seq.fill(c.scratchRegs)(0.U(gp.dataBits.W))))
 +  }
 +
@@ -1156,9 +1156,9 @@ index 0000000..ccced08
 +    val isVector = isMode && io.addr.rc === 15.U
 +    val isDeleg = hit && hasCommon && io.addr.cg === 3.U &&
 +      io.addr.rc === 12.U
-+    /** `cg7 rc0-rc6`: identity, counters and scratch size (`§3.8`). */
++    /** `cg7 rc0-rc6`: identity, counters and scratch size (`「cg7 - 核芯功能扩展配置与暂存寄存器」`). */
 +    val isCfg = hit && io.addr.cg === 7.U && io.addr.rc <= 6.U
-+    /** `cg7` scratch window: `rc = 64-N … 63` (`§3.8`). */
++    /** `cg7` scratch window: `rc = 64-N … 63` (`「cg7 - 核芯功能扩展配置与暂存寄存器」`). */
 +    val scratchLo: UInt = (64 - c.scratchRegs).U
 +    val isScratch = hit && io.addr.cg === 7.U && io.addr.rc >= scratchLo
 +    /** Mode-row index (0/1/2); `cg3` uses the legacy rows, not this matrix. */
@@ -1177,17 +1177,17 @@ index 0000000..ccced08
 +
 +  // ---- register access ----------------------------------------------------
 +  private val isCg3 = io.addr.cg === 3.U
-+  // `DADAO-13` §1: the whole cg3 row is hypv-only.
++  // `DADAO-13`「cg3 - hypv mode 寄存器」: the whole cg3 row is hypv-only.
 +  private val cg3Allowed = !isCg3 || runMode === gp.hypvMode.U
 +  // `cg3 rc0`-`rc3` are the four sync source masks; `rc4`-`rc13` are reserved
-+  // (CFXREG) on every profile (`DADAO-12 §3.4`).
++  // (CFXREG) on every profile (`DADAO-12「cg3 - hypv mode 寄存器」`).
 +  private val isMask = isCg3 && io.addr.rc <= 3.U
 +  // `cg3` `rc14`/`rc15` are `<mode>_switch_run_mode` /
-+  // `<mode>_excp_vector` (`DADAO-12` §3.1-§3.4, `ADR-0061` R3-D4); `rc4`-`rc13`
++  // `<mode>_excp_vector` (`DADAO-12`「cg0 - user mode 寄存器」-「cg3 - hypv mode 寄存器」, `ADR-0061` R3-D4); `rc4`-`rc13`
 +  // are reserved holes (CFXREG) and are decoded nowhere.
 +  private val isSwitchMode = isCg3 && io.addr.rc === 14.U
 +  private val isVector = isCg3 && io.addr.rc === 15.U
-+  // `DADAO-12` §3.5 (`ADR-0065` D2): the synchronous entry record + cause
++  // `DADAO-12`「cg4 - 同步异常现场寄存器」 (`ADR-0065` D2): the synchronous entry record + cause
 +  // fields live in `cg4 rc0`-`rc5` (HW-written, software read-only); rc2 is the
 +  // pre-entry intr mask and rc3 the exception cause ip.
 +  private val isPrevMode = io.addr.cg === 4.U && io.addr.rc === 0.U
@@ -1196,21 +1196,21 @@ index 0000000..ccced08
 +  private val isPrevIp = io.addr.cg === 4.U && io.addr.rc === 3.U
 +  private val isCauseId = io.addr.cg === 4.U && io.addr.rc === 4.U
 +  private val isCauseInfo = io.addr.cg === 4.U && io.addr.rc === 5.U
-+  // `DADAO-12` §3.6 (`ADR-0065` D3): the exit intent lives in `cg5 rc0`-`rc3`;
++  // `DADAO-12`「cg5 - 退出异常现场寄存器」 (`ADR-0065` D3): the exit intent lives in `cg5 rc0`-`rc3`;
 +  // rc2 is the escape intr mask and rc3 the escape ip.
 +  private val isEscapeMode = io.addr.cg === 5.U && io.addr.rc === 0.U
 +  private val isEscapeCfx = io.addr.cg === 5.U && io.addr.rc === 1.U
 +  private val isEscapeIntrMask = io.addr.cg === 5.U && io.addr.rc === 2.U
 +  private val isEscapeIp = io.addr.cg === 5.U && io.addr.rc === 3.U
-+  // `DADAO-12` §3.7: `cg6` describes up to 16 internal space blocks.
++  // `DADAO-12`「cg6 - 内部空间描述寄存器」: `cg6` describes up to 16 internal space blocks.
 +  private val isSpace = io.addr.cg === 6.U
 +  // `cfx0`-`cfx3 cg15 rc2` = the running mode's asynchronous source mask
 +  // (`ADR-0065` D4); `cg15 rc3` is reserved (any access ⇒ CFXREG).  Only the
 +  // four monitor cfx have these rows; `cfx_hart`'s own `cg15` is the capture
-+  // record (`§4.7`).
++  // record .
 +  private val isAsyncMask = implemented &&
 +    io.addr.ha <= 3.U && io.addr.cg === 15.U && io.addr.rc === 2.U
-+  // cfx_ptw rows (`DADAO-12` §4.5), decoded only when the machine implements the
++  // cfx_ptw rows (`DADAO-12`「cfx_ptw - page table walker」), decoded only when the machine implements the
 +  // cfx: on any other profile these rows stay CFXREG and add no hardware.
 +  private val ptwRows: Option[PtwRows] = ptwId.map { id =>
 +    val isCfx = io.addr.ha === id.U(6.W)
@@ -1240,7 +1240,7 @@ index 0000000..ccced08
 +    val isCfx = anyRead || isControl
 +  }
 +
-+  // `cfx_cache` rows (`DADAO-12` §4.6), decoded only when the machine implements
++  // `cfx_cache` rows (`DADAO-12`「cfx_cache - cache organization」), decoded only when the machine implements
 +  // the cfx: on any other profile these rows stay CFXREG and add no hardware.
 +  private val cacheRows: Option[CacheRows] = cacheId.map { id =>
 +    val isCfx = io.addr.ha === id.U(6.W)
@@ -1266,7 +1266,7 @@ index 0000000..ccced08
 +    val isCfx = isExist || isEnable || isControl || isStart || isSize
 +  }
 +
-+  // `cfx_hart` rows (`DADAO-12` §4.7, `ADR-0061` D7), decoded only when the
++  // `cfx_hart` rows (`DADAO-12`「cfx_hart - hart management」, `ADR-0061` D7), decoded only when the
 +  // machine implements the cfx: on any other profile these rows stay CFXREG and
 +  // add no hardware.
 +  private val hartRows: Option[HartRows] = hartId.map { id =>
@@ -1295,7 +1295,7 @@ index 0000000..ccced08
 +      isTimerAck = cg16 && io.addr.rc === 18.U)
 +  }
 +
-+  /** `cfx_hart` row decoders (one-hot by cg/rc construction, `§4.7`). */
++  /** `cfx_hart` row decoders (one-hot by cg/rc construction, `「cfx_hart - hart management」`). */
 +  private class HartRows(
 +    val isCurrentMode: Bool,
 +    val isCurrentCfx: Bool,
@@ -1318,7 +1318,7 @@ index 0000000..ccced08
 +    // cg8 is wholly RO (`ADR-0065` D5): rc0/rc1 are the current mode/cfx
 +    // views, rc2 is reserved (any access ⇒ CFXREG), rc3-rc5 are hart
 +    // id/cycle/insn.
-+    // cg15 rc0-rc5 are the HW-written capture group (`§4.7`, `ADR-0065` D6):
++    // cg15 rc0-rc5 are the HW-written capture group (, `ADR-0065` D6):
 +    // software writes are *ignored without an exception* (accepted, no
 +    // effect), so they stay in the write set; rc14/rc15 are RW configuration.
 +    // cg16 rc0/rc1/rc16/rc18 are RW, rc17 (`pending`) is RO, so a write of it
@@ -1335,7 +1335,7 @@ index 0000000..ccced08
 +    val isCfx = anyRead
 +  }
 +
-+  // `cfx_pmem` rows (`DADAO-12` §4.9), decoded only when the machine implements
++  // `cfx_pmem` rows (`DADAO-12`「cfx_time - 全局时间计数器」), decoded only when the machine implements
 +  // the cfx: on any other profile these rows stay CFXREG and add no hardware.
 +  private val pmemRows: Option[PmemRows] = pmemId.map { id =>
 +    val isCfx = io.addr.ha === id.U(6.W)
@@ -1384,7 +1384,7 @@ index 0000000..ccced08
 +    val isCfx = anyRead
 +  }
 +
-+  // `cfx_time` rows (`DADAO-12` §4.9), decoded only when the machine implements
++  // `cfx_time` rows (`DADAO-12`「cfx_time - 全局时间计数器」), decoded only when the machine implements
 +  // the cfx: on any other profile these rows stay CFXREG and add no hardware.
 +  // Both rows are **read-only** and there is no interrupt row at all.
 +  private val timeRows: Option[TimeRows] = gp.time.map { t =>
@@ -1394,15 +1394,15 @@ index 0000000..ccced08
 +      isValue = isCfx && io.addr.cg === 10.U && io.addr.rc === 1.U)
 +  }
 +
-+  /** The two `cfx_time` row decoders (one-hot by cg/rc construction, `§4.9`). */
++  /** The two `cfx_time` row decoders (one-hot by cg/rc construction, `「cfx_time - 全局时间计数器」`). */
 +  private class TimeRows(val isFreq: Bool, val isValue: Bool) {
 +    // cg10 rc0/rc1 are RO; every write of them — and every other rc of cg10 —
-+    // is CFXREG (`§4.9`).
++    // is CFXREG .
 +    val anyRead = isFreq || isValue
 +    val isCfx = anyRead
 +  }
 +
-+  // `cfx_uart` rows (`DADAO-12` §4.10), decoded only when the machine
++  // `cfx_uart` rows (`DADAO-12`「cfx_uart - uart」), decoded only when the machine
 +  // implements the cfx: on any other profile they stay CFXREG.
 +  private val uartRows: Option[UartRows] = uartId.map { id =>
 +    val isCfx = io.addr.ha === id.U(6.W)
@@ -1414,7 +1414,7 @@ index 0000000..ccced08
 +      isAck = isCfx && io.addr.cg === 16.U && io.addr.rc === 18.U)
 +  }
 +
-+  /** The `cfx_uart` row decoders (`§4.10`). */
++  /** The `cfx_uart` row decoders (`「cfx_uart - uart」`). */
 +  private class UartRows(
 +    val isExist: Bool,
 +    val isRegs: Bool,
@@ -1427,10 +1427,10 @@ index 0000000..ccced08
 +    val isCfx = anyRead
 +  }
 +
-+  // `cfx_power` `cg8 rc1 cfx_power_ctrl` (`DADAO-12` §4.11, `m16-chipyard-031`).
++  // `cfx_powercg8 rc1 cfx_power_ctrl` (`DADAO-12`「cfx_power - power management」, `m16-chipyard-031`).
 +  // WO: the write is accepted and there is no read path, so the row never joins
 +  // a read set (a read stays CFXREG).  Decoded only for the cfx that opts in;
-+  // Kaiwu-Tiny keeps the row unimplemented (`spec/Kaiwu §3`).
++  // Kaiwu-Tiny keeps the row unimplemented (`spec/Kaiwu「cfx 与权限」`).
 +  private val powerCtrlRow: Option[PowerCtrlRows] =
 +    gp.cfx.find(_.powerCtrl).map { c =>
 +      val isCfx = io.addr.ha === c.id.U(6.W)
@@ -1443,7 +1443,7 @@ index 0000000..ccced08
 +    val anyWrite = isCtrl
 +  }
 +
-+  // Per-cfx common-face rows (`DADAO-12` §3): `cg0`-`cg2`/`cg3 rc12` only on a
++  // Per-cfx common-face rows (`DADAO-12`「共有寄存器设计规范」): `cg0`-`cg2`/`cg3 rc12` only on a
 +  // `commonRows` cfx; `cg7` config/scratch on every implemented cfx.
 +  private def anyCommon(f: CommonEntry => Bool): Bool =
 +    if (cfxEntries.isEmpty) false.B
@@ -1451,24 +1451,24 @@ index 0000000..ccced08
 +  private val commonRead = anyCommon(e =>
 +    e.isMask || e.isSwitch || e.isHypvSwitch || e.isVector || e.isDeleg ||
 +      e.isCfg || e.isScratch)
-+  // `cg7 rc0`-`rc6` are hardware-written (RO, `§3.8`); mode rows and the
++  // `cg7 rc0`-`rc6` are hardware-written (RO, ); mode rows and the
 +  // scratch window are RW.
 +  private val commonWrite = anyCommon(e =>
 +    e.isMask || e.isSwitch || e.isHypvSwitch || e.isVector || e.isDeleg ||
 +      e.isScratch)
 +
-+  // Base rows of every implemented cfx (`DADAO-13` §1, `DADAO-12` §3).
++  // Base rows of every implemented cfx (`DADAO-13`「cg3 - hypv mode 寄存器」, `DADAO-12`「共有寄存器设计规范」).
 +  private val readBase = isMask || isSwitchMode || isVector ||
 +    isPrevMode || isPrevCfx || isPrevIp || isPrevIntrMask ||
 +    isCauseId || isCauseInfo ||
 +    isEscapeMode || isEscapeCfx || isEscapeIp || isEscapeIntrMask ||
 +    isSpace || isAsyncMask
 +  // cg3 rc14 accepts the write and ignores it when the core keeps one mode;
-+  // cg4 rc0-rc5 are hardware-written, so writing them is CFXREG (`§3.5`);
-+  // cg5 rc0-rc3 and the mode rows are RW; cg6 is read-only (`§3.7`).
++  // cg4 rc0-rc5 are hardware-written, so writing them is CFXREG ;
++  // cg5 rc0-rc3 and the mode rows are RW; cg6 is read-only .
 +  private val writeBase = isMask || isSwitchMode || isVector ||
 +    isEscapeMode || isEscapeCfx || isEscapeIp || isEscapeIntrMask || isAsyncMask
-+  // `cfx_cache_ctrl` encoding check (`contract-cache` §3 CACHE-11…CACHE-14):
++  // `cfx_cache_ctrl` encoding check (`contract-cache`「控制字编码与判序」 CACHE-11…CACHE-14):
 +  // selection first, then the operation, then the range encoding and operand.
 +  // Only a selected side with a non-`none` operation is checked; `[15:14] = 00`
 +  // and `op = none` are unconditional no-ops (CACHE-12/13).  A rejected write
@@ -1505,7 +1505,7 @@ index 0000000..ccced08
 +      uartRows.map(_.anyWrite).getOrElse(false.B) ||
 +      powerCtrlRow.map(_.anyWrite).getOrElse(false.B))
 +
-+  // `cfx_power_ctrl` is write-executes with no state (`DADAO-12` §4.11): the
++  // `cfx_power_ctrl` is write-executes with no state (`DADAO-12`「cfx_power - power management」): the
 +  // accepted write raises a one-cycle action event.  bit0 = POWEROFF wins over
 +  // bit1 = HARD_RESET and bit2 = SOFT_RESET (QEMU/gem5 priority); a write of 0
 +  // or one with only bits ≥3 set is accepted with no event.
@@ -1518,7 +1518,7 @@ index 0000000..ccced08
 +  private def perCfx(f: GewuCfxParams => BigInt): UInt =
 +    Mux1H(hit, gp.cfx.map(c => f(c).U(gp.dataBits.W)))
 +
-+  // cg6 space block 0 start = base - (cfxha << 42) (`DADAO-12` §2.1/§3.7).
++  // cg6 space block 0 start = base - (cfxha << 42) (`DADAO-12`「核内地址空间」/「cg6 - 内部空间描述寄存器」).
 +  // A cfx without internal space (`spaceDesc` bit0 = 0, e.g. `cfx_ptw`) has no
 +  // base to anchor: 0 keeps the arithmetic non-negative and matches the spec's
 +  // "exists = 0 ⇒ start/size/attr read 0" rule (the read mux enforces the rest).
@@ -1531,7 +1531,7 @@ index 0000000..ccced08
 +    2.U -> perCfx(_.spaceSize),
 +    3.U -> perCfx(_.spaceAttr)))
 +  // `m20-chipyard-009`: `cfx_power`'s block 1 is its 8 KiB SRAM (block 0 stays
-+  // the BootROM, `spec/Kaiwu §3`).  Every other cfx has no second block, so its
++  // the BootROM, `spec/Kaiwu「cfx 与权限」`).  Every other cfx has no second block, so its
 +  // block 1 reads 0 (`exists = 0`), and blocks 2-15 are still hard-wired 0.
 +  private def space1(c: GewuCfxParams, f: GewuCfxSpace => BigInt): BigInt =
 +    c.space1 match {
@@ -1543,7 +1543,7 @@ index 0000000..ccced08
 +    1.U -> perCfx(c => space1(c, s => s.base - (BigInt(c.id) << 42))),
 +    2.U -> perCfx(c => space1(c, _.size)),
 +    3.U -> perCfx(c => space1(c, _.attr))))
-+  // `exists = 0` (desc bit0) ⇒ start/size/attr read 0 (`DADAO-12` §3.7), which is
++  // `exists = 0` (desc bit0) ⇒ start/size/attr read 0 (`DADAO-12`「cg6 - 内部空间描述寄存器」), which is
 +  // the path cfx_ptw (no internal space) reads through.  Only a machine with a
 +  // spaceless cfx needs that gate: when every implemented cfx has block 0 the
 +  // original expression is kept, so a profile without such a cfx gains no muxing.
@@ -1570,7 +1570,7 @@ index 0000000..ccced08
 +  private val maskData = sourceMask(sel)(rcMaskIndex)
 +  /** `cfx_<monitor>_async_intr_mask` of the addressed cfx (`cg15 rc2`, D4). */
 +  private val asyncMaskData = asyncIntrMask(sel)
-+  // Base read data (every implemented cfx, `DADAO-13` §1 / `DADAO-12` §3.6).
++  // Base read data (every implemented cfx, `DADAO-13`「cg3 - hypv mode 寄存器」 / `DADAO-12`「cg5 - 退出异常现场寄存器」).
 +  private val baseRdata = Mux(isAsyncMask, asyncMaskData,
 +    Mux(isMask, maskData,
 +    Mux(isSwitchMode, gp.switchModeValue.U(gp.dataBits.W),
@@ -1589,7 +1589,7 @@ index 0000000..ccced08
 +
 +  // cfx_ptw read data: PTBR reads back as `[63:56] = 0, [55:16] = PPN,
 +  // [15:0] = 0`; ASID as `[15:0]` plus zeros; start as `VA[41:0]` plus zeros
-+  // (`DADAO-12` §4.5 — the stored fields are the only readable ones).
++  // (`DADAO-12`「cfx_ptw - page table walker」 — the stored fields are the only readable ones).
 +  // `Bool.asUInt` is the same node (Bool <: UInt), so widen the enable with `Cat`.
 +  private val ptwRdata = for {
 +    rows <- ptwRows
@@ -1601,7 +1601,7 @@ index 0000000..ccced08
 +          Mux(rows.isStart, regs.addrStart.pad(gp.dataBits),
 +            Mux(rows.isSize, regs.addrSize, 0.U(gp.dataBits.W)))))))
 +
-+  // `cfx_cache` read data (`DADAO-12` §4.6): `cache_exist` is the machine's
++  // `cfx_cache` read data (`DADAO-12`「cfx_cache - cache organization」): `cache_exist` is the machine's
 +  // constant; `cache_enable` reads the two existing-side bits; `addr_start`
 +  // reads `PA[55:0]` with `[63:56] = 0` (CACHE-18); `addr_size` is the full
 +  // 64-bit byte count.  `cache_ctrl` is WO and reads as CFXREG, so it never
@@ -1614,7 +1614,7 @@ index 0000000..ccced08
 +      Mux(rows.isStart, regs.addrStart.pad(gp.dataBits),
 +        Mux(rows.isSize, regs.addrSize, 0.U(gp.dataBits.W)))))
 +
-+  // `cfx_hart` read data (`DADAO-12` §4.7, `ADR-0064` D2/D3/D5).  `cg16 rc0`
++  // `cfx_hart` read data (`DADAO-12`「cfx_hart - hart management」, `ADR-0064` D2/D3/D5).  `cg16 rc0`
 +  // reads back only bit0 ENABLE; `rc16` the source mask bit0, `rc17` the
 +  // pending bit0 and `rc18` always 0 (W1C).  `cg15 rc0`-`rc5` is the HW-written
 +  // capture group (software read-only), `rc14` the RW entry mode (reset 2 =
@@ -1657,7 +1657,7 @@ index 0000000..ccced08
 +  private val basePtwCacheHart =
 +    hartRdata.map(d => Mux(hartRows.get.isCfx, d, basePtwCache)).getOrElse(basePtwCache)
 +
-+  // `cfx_pmem` read data (`DADAO-12` §4.9, `ADR-0064` D2).  `pmem_exist` is
++  // `cfx_pmem` read data (`DADAO-12`「cfx_time - 全局时间计数器」, `ADR-0064` D2).  `pmem_exist` is
 +  // the machine's hardware-set bitmap of PM regions (64 regions on this
 +  // machine); `dma_status` reads `BUSY | DONE<<1 | ERROR<<2 | ERR_CODE<<3`;
 +  // `dma_ctrl` reads back `DIR` only (START self-clears, bit2+ reserved 0).
@@ -1687,7 +1687,7 @@ index 0000000..ccced08
 +    pmemRdata.map(d => Mux(pmemRows.get.isCfx, d, basePtwCacheHart))
 +      .getOrElse(basePtwCacheHart)
 +
-+  // `cfx_time` read data (`DADAO-12` §4.9): `time_freq` is the machine's
++  // `cfx_time` read data (`DADAO-12`「cfx_time - 全局时间计数器」): `time_freq` is the machine's
 +  // counting frequency, `time_value` the free-running per-system count.  Both
 +  // are RO; no other rc of cg10 is decoded (writes are CFXREG via `writeOk`).
 +  private val timeRdata = for {
@@ -1701,7 +1701,7 @@ index 0000000..ccced08
 +    timeRdata.map(d => Mux(timeRows.get.isCfx, d, basePtwCacheHartPmem))
 +      .getOrElse(basePtwCacheHartPmem)
 +
-+  // `cfx_uart` read data (`DADAO-12` §4.10): `uart_exist` is the machine's
++  // `cfx_uart` read data (`DADAO-12`「cfx_uart - uart」): `uart_exist` is the machine's
 +  // constant; the mask/pending rows expose only the two sub-event bits (32/33);
 +  // `cg32`/`cg33` words read back the platform storage.  `irq_ack` reads 0.
 +  private val uartRdata = for {
@@ -1717,7 +1717,7 @@ index 0000000..ccced08
 +    uartRdata.map(d => Mux(uartRows.get.isCfx, d, basePtwCacheHartPmemTime))
 +      .getOrElse(basePtwCacheHartPmemTime)
 +
-+  // Per-cfx common-face read data (`DADAO-12` §3).  The mode-row index is `cg`
++  // Per-cfx common-face read data (`DADAO-12`「共有寄存器设计规范」).  The mode-row index is `cg`
 +  // (0/1/2); `cg3` rows stay in `baseRdata` above.  `cg7` config/scratch is
 +  // decoded for every implemented cfx; the scratch window index is `63 - rc`
 +  // (0 = rc63) and the window is `rc = 64-N … 63`.
@@ -1752,10 +1752,10 @@ index 0000000..ccced08
 +    when(isMask) {
 +      sourceMask(sel)(rcMaskIndex) := io.wdata
 +    }.elsewhen(isVector) {
-+      // `DADAO-13` §1: the vector is 4-byte aligned, writes drop the low bits.
++      // `DADAO-13`「cg3 - hypv mode 寄存器」: the vector is 4-byte aligned, writes drop the low bits.
 +      vector(sel) := Cat(io.wdata(gp.dataBits - 1, 2), 0.U(2.W))
 +    }.elsewhen(isEscapeMode) {
-+      // `cg5 rc0`: 2-bit target run mode (`DADAO-12` §3.6).
++      // `cg5 rc0`: 2-bit target run mode (`DADAO-12`「cg5 - 退出异常现场寄存器」).
 +      escapeRunMode(sel) := io.wdata(gp.modeBits - 1, 0)
 +    }.elsewhen(isEscapeCfx) {
 +      // `cg5 rc1`: 6-bit target cfxha; reads back zero-extended.
@@ -1776,7 +1776,7 @@ index 0000000..ccced08
 +  // RW policy state (`ADR-0064` D6), disjoint from every other row.
 +  when(io.wEn && io.writeOk && isAsyncMask) { asyncIntrMask(sel) := io.wdata }
 +
-+  // Per-cfx common-face writes (`DADAO-12` §3).  Rows are disjoint from the
++  // Per-cfx common-face writes (`DADAO-12`「共有寄存器设计规范」).  Rows are disjoint from the
 +  // base/PTW/cache rows by construction (different cg/rc, or a cfx that opted
 +  // out), so each implemented cfx gets its own block.
 +  for (e <- cfxEntries) {
@@ -1790,15 +1790,15 @@ index 0000000..ccced08
 +      }.elsewhen(e.isSwitch) {
 +        r.switchMode(e.mode) := io.wdata
 +      }.elsewhen(e.isHypvSwitch) {
-+        // `spec/Kaiwu §2`: Kaiwu-Tiny keeps the single `hypv` run mode, so the
++        // `spec/Kaiwu「运行模式」`: Kaiwu-Tiny keeps the single `hypv` run mode, so the
 +        // write is accepted and ignored — the saved value stays 3 and reads
 +        // back as 3.  Kaiwu-Vast has a real `hypv_switch_run_mode` register.
 +        when(gp.modeEntry.B) { r.switchMode(3.U) := io.wdata }
 +      }.elsewhen(e.isVector) {
-+        // Same alignment rule as cg3 rc14/rc15 (`DADAO-12 §3.4`).
++        // Same alignment rule as cg3 rc14/rc15 (`DADAO-12「cg3 - hypv mode 寄存器」`).
 +        r.vector(e.mode) := Cat(io.wdata(gp.dataBits - 1, 2), 0.U(2.W))
 +      }.elsewhen(e.isDeleg) {
-+        // `cg_reg_deleg` bit3 is hardware-fixed 1 (`DADAO-12 §3.4`).
++        // `cg_reg_deleg` bit3 is hardware-fixed 1 (`DADAO-12「cg3 - hypv mode 寄存器」`).
 +        r.deleg := io.wdata | 8.U
 +      }.elsewhen(e.isScratch) {
 +        r.scratch(scratchIdx) := io.wdata
@@ -1806,7 +1806,7 @@ index 0000000..ccced08
 +    }
 +  }
 +
-+  // cfx_ptw writes (`DADAO-12` §4.5): a separate block because the rows are
++  // cfx_ptw writes (`DADAO-12`「cfx_ptw - page table walker」): a separate block because the rows are
 +  // disjoint from the base ones by construction (different cg/rc), and it only
 +  // exists when the machine implements the cfx.
 +  for {
@@ -1817,11 +1817,11 @@ index 0000000..ccced08
 +    regs.control := false.B
 +    when(io.wEn && io.writeOk) {
 +      when(rows.isEnable) {
-+        // 1 bit of state: 0 = bypass the TLB, 1 = translate (`§4.5`).
++        // 1 bit of state: 0 = bypass the TLB, 1 = translate .
 +        regs.enable := io.wdata(0)
 +      }.elsewhen(rows.isPtbr) {
 +        // Only `PPN[55:16]` is stored: 64 KiB alignment is structural, and the
-+        // `[63:56]`/`[15:0]` fields do not exist (`§4.5`).
++        // `[63:56]`/`[15:0]` fields do not exist .
 +        regs.ptbr := io.wdata(55, 16)
 +      }.elsewhen(rows.isAsid) {
 +        regs.asid := io.wdata(15, 0)
@@ -1831,17 +1831,17 @@ index 0000000..ccced08
 +        regs.addrSize := io.wdata
 +      }.elsewhen(rows.isControl) {
 +        // Write-executes: the write is the command, so the value is only handed
-+        // to the core as a one-cycle event (`§4.5` "写即同步执行，无完成状态").
++        // to the core as a one-cycle event ( "写即同步执行，无完成状态").
 +        regs.control := true.B
 +        regs.controlData := io.wdata
 +      }
 +    }
-+    // `cg8 rc4` is hardware-written on every PTW fault (`§4.5`); a software
++    // `cg8 rc4` is hardware-written on every PTW fault ; a software
 +    // write is CFXREG (it is not in `anyWrite`).
 +    when(io.ptw.get.faultValid) { regs.faultDetail := io.ptw.get.faultDetail }
 +  }
 +
-+  // `cfx_cache` writes (`DADAO-12` §4.6): disjoint from the base and
++  // `cfx_cache` writes (`DADAO-12`「cfx_cache - cache organization」): disjoint from the base and
 +  // `cfx_ptw` rows by construction (different cfxha/cg/rc).  A rejected
 +  // `cache_ctrl` encoding never reaches this block (`writeOk` is false), so no
 +  // command event is produced for a CFXREG write (CACHE-14/CACHE-25).
@@ -1870,7 +1870,7 @@ index 0000000..ccced08
 +    }
 +  }
 +
-+  // `cfx_uart` writes (`DADAO-12` §4.10): `uart_exist` and `irq_pending` are
++  // `cfx_uart` writes (`DADAO-12`「cfx_uart - uart」): `uart_exist` and `irq_pending` are
 +  // RO (not in `anyWrite`); `irq_mask` stores only bits 32/33, `cg32`/`cg33`
 +  // store the platform words, and `irq_ack` is W1C on those two bits.
 +  for {
@@ -1888,7 +1888,7 @@ index 0000000..ccced08
 +    }
 +  }
 +
-+  // `cfx_hart` writes (`DADAO-12` §4.7, `ADR-0060` D2): disjoint from the
++  // `cfx_hart` writes (`DADAO-12`「cfx_hart - hart management」, `ADR-0060` D2): disjoint from the
 +  // other faces by construction (different cfxha/cg/rc).
 +  for {
 +    rows <- hartRows
@@ -1910,22 +1910,22 @@ index 0000000..ccced08
 +        when(io.wdata(0)) { regs.timerPending := false.B }
 +      }.elsewhen(rows.isAsyncSwitch) {
 +        // `async_switch_run_mode` (rc14): RW 2-bit, the written value lands and
-+        // reads back (`§4.7`); it is also the entry mode upper bound.
++        // reads back ; it is also the entry mode upper bound.
 +        regs.asyncSwitch := io.wdata(gp.modeBits - 1, 0)
 +      }.elsewhen(rows.isAsyncVector) {
 +        // `async_excp_vector` (rc15): 48-bit core address, 4-byte aligned.
 +        regs.asyncVector := Cat(0.U((gp.dataBits - 48).W),
 +          io.wdata(47, 2), 0.U(2.W))
 +      }
-+      // `cg15 rc0`-`rc5` are the HW-written capture group (`§4.7`, `ADR-0064`
++      // `cg15 rc0`-`rc5` are the HW-written capture group (, `ADR-0064`
 +      // D5): software writes are accepted but ignored, the value reads back
 +      // unchanged and no exception is raised.
 +    }
-+    // Retired instruction counter (`§4.7 insn`).
++    // Retired instruction counter (` insn`).
 +    when(io.hart.get.retire) { regs.insn := regs.insn + 1.U }
 +  }
 +
-+  // ---- `cfx_pmem` writes and the DMA command (`DADAO-12` §4.9) -----------
++  // ---- `cfx_pmem` writes and the DMA command (`DADAO-12`「cfx_time - 全局时间计数器」) -----------
 +  // The setup checks (SIZE / CFX_RANGE / PA_RANGE / PA_FAULT) run here, in the
 +  // START cycle: a rejected transfer never raises BUSY and sets ERROR with the
 +  // one-hot ERR_CODE, while a legal one hands `start` to the core's byte mover
@@ -1936,7 +1936,7 @@ index 0000000..ccced08
 +  private val pmemStartWrite: Bool = pmemRows.map { rows =>
 +    io.wEn && io.writeOk && rows.isDmaCtrl && io.wdata(0) && !pmemBusy
 +  }.getOrElse(false.B)
-+  /** One-hot error code of the START-time checks (bit order = §4.9 table). */
++  /** One-hot error code of the START-time checks (bit order =「cfx_time - 全局时间计数器」 table). */
 +  private val pmemErrNow: UInt =
 +    (for {
 +      cfg <- gp.pmem
@@ -1957,7 +1957,7 @@ index 0000000..ccced08
 +      val paRangeBad = paEnd > paLimit
 +      val ramBad = !inWindow(paAddr, cfg.paBase, cfg.paSize)
 +      val romBad = !inWindow(paAddr, cfg.romBase, cfg.romSize)
-+      // A read may target RAM or the BootROM; a write only RAM (§4.9, §Kaiwu §3).
++      // A read may target RAM or the BootROM; a write only RAM (, §Kaiwu「cfx 与权限」).
 +      val paTargetBad = Mux(dir, ramBad && romBad, ramBad)
 +      Mux(sizeBad, 1.U(13.W),
 +        Mux(cfxBad, 2.U(13.W),
@@ -1988,7 +1988,7 @@ index 0000000..ccced08
 +      }.elsewhen(rows.isAttr) {
 +        regs.attr(io.addr.rc) := io.wdata
 +      }.elsewhen(!pmemBusy) {
-+        // `BUSY` freezes the whole cg15 group (`DADAO-12` §4.9).  START itself
++        // `BUSY` freezes the whole cg15 group (`DADAO-12`「cfx_time - 全局时间计数器」).  START itself
 +        // is not stored: reading `dma_ctrl` always shows 0 there.
 +        when(rows.isDmaSrc) {
 +          regs.dmaSrc := io.wdata
@@ -2031,13 +2031,13 @@ index 0000000..ccced08
 +  }
 +
 +  // ---- entry target, per-mode vector/switch (`m16-chipyard-020`) ----------
-+  // §5.2 step 1: a synchronous exception / asynchronous interrupt enters the
++  // step 1: a synchronous exception / asynchronous interrupt enters the
 +  // monitor of the *exception-time* run mode (`U→cfx0`, `J→cfx1`, `S→cfx2`,
 +  // `H→cfx3`).  A profile that does not implement that cfx (Tiny has no U/S
 +  // monitors; J is absent everywhere) falls back to the frame monitor, which is
 +  // exactly the pre-020 behaviour.  `targetSel = 1` keeps the `CFXESC` path
-+  // (enter the current cfx, §5.3 step 0) and `targetSel = 2` is a legal
-+  // `trap` (enter the named cfx, §5.2 step 1).
++  // (enter the current cfx, step 0) and `targetSel = 2` is a legal
++  // `trap` (enter the named cfx, step 1).
 +  private val hitCur = VecInit(gp.cfx.map(c => curCfx === c.id.U(6.W)))
 +  private val curImplemented = hitCur.asUInt.orR
 +  private val curIdx = PriorityEncoder(hitCur)
@@ -2115,7 +2115,7 @@ index 0000000..ccced08
 +  // addressed cfx's `<mode>_cfxreg` source mask (bit = *source* cfx,
 +  // `inner_cfx_code`); the mode axis is the supv-only `cg3 rc12`
 +  // `cg_reg_deleg` bitmap (bit = addressed cg, no self exemption,
-+  // `contract-see` §3).  Self bypasses the cfx axis only.
++  // `contract-see`「cfx 与权限」).  Self bypasses the cfx axis only.
 +  //
 +  // Every run mode is enforced (`m17-chipyard-001`; `DIV-07` closed).  In hypv
 +  // the mask row is the cfx's legacy `cg3 rc0`-`rc3` set: Kaiwu-Tiny's only
@@ -2157,7 +2157,7 @@ index 0000000..ccced08
 +  io.implemented := implemented
 +  io.permDenied := implemented && (axisDenied(2) || delegDenied)
 +  // `trap` checks only the target's `<mode>_cfxtrap`; the delegation bitmap is
-+  // a direct-access rule (`contract-see` §3; QEMU `helper_cfx_trap` matches).
++  // a direct-access rule (`contract-see`「cfx 与权限」; QEMU `helper_cfx_trap` matches).
 +  io.trapDenied := implemented && axisDenied(0)
 +
 +  // ---- asynchronous entry (`ADR-0064` D3/D4/D5, hart-first) --------------
@@ -2198,8 +2198,8 @@ index 0000000..ccced08
 +  /** The running mode's async source mask (U→cfx0, J→cfx1, S→cfx2, H→cfx3).
 +    * A mode whose monitor is not implemented has no policy: it stays masked.
 +    *
-+    * `DADAO-12 §4.1`-§4.4 give every implemented monitor the register, and
-+    * §5.2 step 4 snapshots it into `excp_prev_intr_mask` regardless of whether
++    * `DADAO-12「cfx_umon - user monitor」`-「cfx_hmon - hypervisor monitor」 give every implemented monitor the register, and
++    *「异常进入流程」 step 4 snapshots it into `excp_prev_intr_mask` regardless of whether
 +    * the machine can actually take an asynchronous source.  So the value is
 +    * read from the register on every profile (`m20-chipyard-003` made the
 +    * storage real on Kaiwu-Tiny too); only the *capture* below is
@@ -2233,7 +2233,7 @@ index 0000000..ccced08
 +    (Mux(timerAllowed, timerSrcBit, 0.U(gp.dataBits.W)) |
 +      Mux(pmemAllowed, pmemSrcBit, 0.U(gp.dataBits.W)) |
 +      Mux(uartAllowed, uartSrcBit, 0.U(gp.dataBits.W))) & ~asyncMaskByMode
-+  /** Run-mode upper bound (`m18-spec-009`, `DADAO-12 §5.4(一)`): an
++  /** Run-mode upper bound (`m18-spec-009`, `DADAO-12「异步中断进入与退出」(一)`): an
 +    * asynchronous entry only happens while the running mode is at or below
 +    * `cg15 rc14` (the same register that sets the entry mode).  Reset 2 means
 +    * `hypv` is never interrupted; a pending source above the bound stays
@@ -2286,7 +2286,7 @@ index 0000000..ccced08
 +  }
 +
 +  // ---- events and redirect request (D4) -----------------------------------
-+  // `escape cfxHA` (`DADAO-12` §5.1/§5.3, `ADR-0061` R3-D5): the core already
++  // `escape cfxHA` (`DADAO-12`「指令行为说明」/「异常退出流程」, `ADR-0061` R3-D5): the core already
 +  // rejects `imms18 != 0` as ILLI, so the only operand is `cfxha`.  `cfxha`
 +  // must be the *current* cfx; the return tuple comes from that cfx's `cg5`
 +  // exit intent `rc0`-`rc3`, and every legality check runs before any state
@@ -2341,7 +2341,7 @@ index 0000000..ccced08
 +  //
 +  // The one cycle where an entry and a legal `escape` coincide is the escape
 +  // whose return address fails its alignment check: the `escape` commits
-+  // (§5.3 step 2 restores mode/cfx) and the resulting `IALIGN` enters
++  // ( step 2 restores mode/cfx) and the resulting `IALIGN` enters
 +  // afterwards, so the frame this entry writes must record the *restored*
 +  // values (the QEMU model has the same order: restore, then raise).
 +  private val entryPrevMode = Mux(escapeOk, escapeRunMode(viewIdx), runMode)
@@ -2351,7 +2351,7 @@ index 0000000..ccced08
 +  private val entryPrevMask =
 +    Mux(escapeOk, escapeIntrMask(viewIdx), asyncMaskByMode)
 +  when(io.excp.valid) {
-+    // §5.2 step 4: entry record rc0-rc5 + a hardware copy into the exit intent
++    // step 4: entry record rc0-rc5 + a hardware copy into the exit intent
 +    // rc0-rc3.  `prev_cfx_code` is sampled before step 6 rewrites it.
 +    prevMode(entryIdx) := entryPrevMode
 +    prevCfx(entryIdx) := entryPrevCfx
@@ -2364,18 +2364,18 @@ index 0000000..ccced08
 +    escapeIp(entryIdx) := Cat(0.U((gp.dataBits - 48).W),
 +      entryPrevIp(47, 2), 0.U(2.W))
 +    escapeIntrMask(entryIdx) := entryPrevMask
-+    // §5.2 step 6: the new run mode is the entry target's `<mode>` switch
++    // step 6: the new run mode is the entry target's `<mode>` switch
 +    // value; without the mode routing (Tiny) it stays hypv as before.
 +    runMode := (if (gp.modeEntry) perModeSwitch(entryIdx)
 +      else gp.hypvMode.U(gp.modeBits.W))
 +    curCfx := entryHa
 +  }.elsewhen(escapeOk) {
-+    // §5.3 steps 1/2: restore the run mode and current cfx from the exit intent.
++    // steps 1/2: restore the run mode and current cfx from the exit intent.
 +    runMode := escapeRunMode(viewIdx)
 +    curCfx := escapeCfx(viewIdx)(5, 0)
 +  }
 +
-+  // §5.3 step 3: `rc2` is written **whole-word** into the target mode
++  // step 3: `rc2` is written **whole-word** into the target mode
 +  // monitor's `cg15 rc2` (user→umon, supv→smon, hypv→hmon), atomically with
 +  // the mode/cfx switch and the jump.  A target mode without a monitor row was
 +  // rejected above, so at most one entry matches.
@@ -2385,7 +2385,7 @@ index 0000000..ccced08
 +    }
 +  }
 +
-+  // §5.2 step 5 (`ADR-0065` D1): after saving the pre-entry mask into the
++  // step 5 (`ADR-0065` D1): after saving the pre-entry mask into the
 +  // entry record, the **post-entry run mode's** monitor `cg15 rc2` is set to
 +  // all ones, in the same cycle as the mode/cfx switch and the vector jump.
 +  // `trap` follows the same rule.  This connect is placed after the `escape`
@@ -2423,7 +2423,7 @@ index 0000000..ccced08
 +      escapeCfx(hartIdx) := curCfx.pad(gp.dataBits)
 +      escapeIp(hartIdx) := causedIp
 +      escapeIntrMask(hartIdx) := prevMaskNow
-+      // §5.4 (`ADR-0065` D1): the post-entry mode is `cg15 rc14`; its monitor
++      // (`ADR-0065` D1): the post-entry mode is `cg15 rc14`; its monitor
 +      // `cg15 rc2` is set to all ones in the same cycle as the entry.
 +      for ((c, i) <- gp.cfx.zipWithIndex) {
 +        when(r.asyncSwitch.pad(6) === c.id.U(6.W)) { asyncIntrMask(i) := allOnes }
@@ -2441,7 +2441,7 @@ index 0000000..ccced08
 +    }
 +  }
 +
-+  // ---- cfx config counters (`DADAO-12 §3.8`) ------------------------------
++  // ---- cfx config counters (`DADAO-12「cg7 - 核芯功能扩展配置与暂存寄存器」`) ------------------------------
 +  // `trap_num` counts `trap` entries (cause bit0 = CFXTRAP), `excp_sync_num`
 +  // every other synchronous entry, `excp_async_num` a delivered asynchronous
 +  // source and `escape_num` legal `escape` returns from this cfx.
@@ -2461,7 +2461,7 @@ index 0000000..ccced08
 +  }
 +
 +  // ---- `excp_cause_id` structure at the frame-write point ------------------
-+  // `DADAO-12` §3.5: two bits set, or any bit in the reserved `[63:16]` field,
++  // `DADAO-12`「cg4 - 同步异常现场寄存器」: two bits set, or any bit in the reserved `[63:16]` field,
 +  // is a **design** error, not a guest-visible fault, so it must stop the
 +  // simulation by name instead of silently shipping a frame the handler cannot
 +  // decode.  This is the single write point of `cg4 rc4`, so no core can

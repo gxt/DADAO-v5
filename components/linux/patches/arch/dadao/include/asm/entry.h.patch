@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/entry.h b/arch/dadao/include/asm/entry.h
 new file mode 100644
-index 000000000..67aa4fed2
+index 000000000..9e9c8ae25
 --- /dev/null
 +++ b/arch/dadao/include/asm/entry.h
 @@ -0,0 +1,208 @@
@@ -8,10 +8,10 @@ index 000000000..67aa4fed2
 +/*
 + * DADAO exception-entry register-file save/restore (assembly only).
 + *
-+ * spec/DADAO-12 §3.5: the hardware saves **only** the cg4 entry record — not a
++ * spec/DADAO-12: the hardware saves **only** the cg4 entry record — not a
 + * single general register — so every entry stub has to capture `rd1-rd63` and
-+ * `rb1-rb63` itself (`rd0` is hardwired zero, `rb0` is the read-only IP; §3.6,
-+ * contract-syscall §8).  spec/SimRISC-00 §2.4 adds the return-address bank:
++ * `rb1-rb63` itself (`rd0` is hardwired zero, `rb0` is the read-only IP,
++ * contract-syscall).  spec/SimRISC-00 adds the return-address bank:
 + * "异常进入和退出不改变 ra0–ra63 的内容，异常 handler 中可正常使用 call/ret",
 + * which only holds if the entry saves the whole RAS — the handler's own
 + * `call`/`ret` pairs push and pop entries and leave their *contents* behind —
@@ -25,11 +25,11 @@ index 000000000..67aa4fed2
 + * Bootstrap order — why this shape:
 + *
 + *   Storing needs an RB base register, so exactly one RB register is borrowed
-+ *   before the frame exists (`rb3` = rbtp, reserved by contract-abi §4.5/§8, so
++ *   before the frame exists (`rb3` = rbtp, reserved by contract-abi, so
 + *   the compiler never allocates it), and every register has to be captured
 + *   before it is used as scratch.  `rd4`/`rd5` are the staging set; their own
 + *   pre-exception values are parked in the *target cfx's* cg7 scratch registers
-+ *   (§3.7, `scratch_regs_num >= 2`) — the place the architecture provides for
++ * (`scratch_regs_num >= 2`) — the place the architecture provides for
 + *   exactly this.  `rd4` first carries the interrupted rbtp and (in the supv
 + *   stub) derives the frame base; `rd5` holds the selected frame base until
 + *   `rb3` can take it.  After the capture starts, `rd4` is the block index and
@@ -38,17 +38,17 @@ index 000000000..67aa4fed2
 + *   asynchronous one.
 + *
 + * The frame lives in `.bss`, not on the faulting stack: a synchronous exception
-+ * can be raised by a broken SP, and §5.2 step 7 gives the guest no recovery for
++ * can be raised by a broken SP, and step 7 gives the guest no recovery for
 + * an unmapped vector page.  One static frame per entry kind is sound while one
 + * hart takes one exception at a time and the handler never sleeps; K4
 + * (preemption / re-entrancy) moves it to the kernel stack of the task it saves.
 + *
-+ * Saving/restoring in blocks (spec/SimRISC-01 §1–§4):
++ * Saving/restoring in blocks (spec/SimRISC-01 –):
 + *
 + *   `stm.o`/`ldm.o` move 1-63 consecutive registers at an 8-byte aligned
 + *   address.  `immu6 <= 63`, so a 64-slot bank needs two transfers: {x0:x62}
 + *   and {x63:x63}.  Nothing is transposed through `rd`: the RA and RF forms are
-+ *   hardware transfers (spec/SimRISC-00 §2.4.3 says as much for `ra`, whose
++ *   hardware transfers (spec/SimRISC-00 says as much for `ra`, whose
 + *   ring-buffer base index has to be translated by the *hardware* for the
 + *   software-visible view to come out right), so a trap costs four block
 + *   transfers for the two banks rather than 128 single loads/stores.  The RD
@@ -58,14 +58,14 @@ index 000000000..67aa4fed2
 + *   then one block {rd6:rd63} at PT_RD_BASE + 6*8; {rb1:rb2} and {rb4:rb63}
 + *   at their slots, ra0 alone + {ra1:ra63} at
 + *   PT_RA_BASE, and {rf0:rf62} + {rf63:rf63} at PT_RF_BASE.  `ra0` is the
-+ *   {RACNT, MRPTR} word (spec/SimRISC-00 §2.4): saving it with the entries and
++ *   {RACNT, MRPTR} word (spec/SimRISC-00): saving it with the entries and
 + *   writing it back on the way out is what makes the RAS state — not just the
 + *   63 entry slots — round-trip; `rf0` is the FCSR and the block form reads and
-+ *   writes it whole (§2.3).  `rb3` — the base register — comes last, with a
++ *   writes it whole .`rb3` — the base register — comes last, with a
 + *   single `ld.o rb3, [rb3, <slot>]` (the address is formed before the
 + *   destination is written, so this is the one load that can keep using the
 + *   base it destroys).  `ldm` must not have its base register inside the
-+ *   transfer range (§1/§2), which is why {rb1:rb63} is split around rb3.  The
++ *   transfer range, which is why {rb1:rb63} is split around rb3.  The
 + *   index register of every block is `rd4`, restored afterwards as one of
 + *   the RD bank's last singles — order: RB blocks, RA/RF banks, RD block,
 + *   rd1/rd2/rd3/rd5/rd4, then rb3.
@@ -94,7 +94,7 @@ index 000000000..67aa4fed2
 +	 * `rb3` is rbtp, and the frame needs a base register before the capture
 +	 * can run.  `rd4`/`rd5` are caller-saved, so they stage their own
 +	 * pre-exception values in cg7's two guaranteed scratch slots
-+	 * (`rc63`/`rc62`, DADAO-12 §3.8: `scratch_regs_num >= 2`), then `rd4`
++	 * (`rc63`/`rc62`, DADAO-12: `scratch_regs_num >= 2`), then `rd4`
 +	 * carries rbtp for the one store after the base is repurposed.
 +	 */
 +	cfx2rc	\cfx, cg7, rc63, rd4		/* scratch[0] = the user's rd4 */
@@ -158,10 +158,10 @@ index 000000000..67aa4fed2
 +/*
 + * Record the exception's pre-entry run mode in the frame (m14-linux-045).
 + *
-+ * `@cfx` is the cfx whose cg4 entry record the hardware filled (cfx_smon / cfx_umon /
++ * `@cfx` is the cfx whose cg4 entry record the hardware filled (cfx_smon / cfx_umon
 + * cfx_hart) and `@base` the RB register that points at the frame; `@tag` names
 + * the branch label (one per expansion, the assembler has no local-label form
-+ * here).  `cg4 rc0` is `excp_prev_run_mode` (spec/DADAO-12 §3.5): 0 for a
++ * here).`cg4 rc0` is `excp_prev_run_mode` (spec/DADAO-12): 0 for a
 + * user-mode entry, 2 for a supv one.
 + *
 + * The stored value is `DADAO_STATUS_USER` for user and 0 otherwise — the shape

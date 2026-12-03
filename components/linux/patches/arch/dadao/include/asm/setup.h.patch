@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/setup.h b/arch/dadao/include/asm/setup.h
 new file mode 100644
-index 000000000..15735f1ac
+index 000000000..7c412a2c4
 --- /dev/null
 +++ b/arch/dadao/include/asm/setup.h
 @@ -0,0 +1,297 @@
@@ -13,7 +13,7 @@ index 000000000..15735f1ac
 +#define COMMAND_LINE_SIZE	1024
 +
 +/*
-+ * DADAO-21 §3.5 / contract-abi §2.4: the 64 KiB below the initial user stack
++ * DADAO-21  / contract-abi: the 64 KiB below the initial user stack
 + * top is the MemRAS.  `setup_arg_pages()` places the initial stack data below
 + * it and `start_thread()` points `ra0.MRPTR` at its top slot.
 + */
@@ -33,12 +33,12 @@ index 000000000..15735f1ac
 + */
 +int arch_setup_arg_pages(struct mm_struct *mm, unsigned long stack_top);
 +
-+/* Guest FAIL points of the MemRAS self-test image (spec/Kaiwu §7.1). */
++/* Guest FAIL points of the MemRAS self-test image (spec/Kaiwu). */
 +#define DADAO_MEMRAS_FAIL_RA0		0x4b
 +#define DADAO_MEMRAS_FAIL_SLOT		0x4c
 +#define DADAO_MEMRAS_FAIL_SP		0x4d
 +#define DADAO_MEMRAS_FAIL_TOP		0x4e
-+/* Fixed boot info block (contract-linux-boot §4). */
++/* Fixed boot info block (contract-linux-boot). */
 +struct dadao_boot_info {
 +	u32	magic;
 +	u16	version;
@@ -96,7 +96,7 @@ index 000000000..15735f1ac
 +/* Idempotent; `__init` because it must run once, from the boot path, after the
 + * buddy allocator exists (mm_core_init()): it allocates the shared zero page. */
 +void __init dadao_pf_init(void);
-+/* The VMA covering @addr, as the channel looks it up (`current->mm`'s tree);
++/* The VMA covering @addr, as the channel looks it up (`current->mm`'s tree)
 + * NULL when the task has no address space.  The K4 probes assert the mapping
 + * they built with it instead of taking a fault for every edge. */
 +struct vm_area_struct *dadao_pf_find_vma(unsigned long addr);
@@ -109,7 +109,7 @@ index 000000000..15735f1ac
 +/* Stack-growth counter (VM_GROWSDOWN, m14-linux-019): how many times a fault
 + * below a growable VMA actually extended it. */
 +unsigned long dadao_pf_grow_count(void);
-+/* The result name of the last fault's reading (`die-perm`, `fill-zero`, …);
++/* The result name of the last fault's reading (`die-perm`, `fill-zero`, …)
 + * m14-linux-027's S1 case asserts which reading produced the SIGSEGV. */
 +const char *dadao_pf_last_result(void);
 +
@@ -117,7 +117,7 @@ index 000000000..15735f1ac
 + * K4 (m14-linux-016): the user-mode entry rows and the boundary the process
 + * model is exercised at.
 + */
-+/* Writes the cfx_umon cg0/cg2 entry registers (contract-syscall §8). */
++/* Writes the cfx_umon cg0/cg2 entry registers (contract-syscall). */
 +void __init dadao_user_entry_install(void);
 +/* Enter user mode at @regs (never returns). */
 +void __noreturn dadao_enter_user(struct pt_regs *regs);
@@ -161,7 +161,7 @@ index 000000000..15735f1ac
 + *
 + * `dadao_user_syscall()` decides what a `trap cfx_umon, immu18` means and
 + * returns the `sys_call_table` entry the entry stub has to call, or 0 when the
-+ * answer is already in the frame's `rd8` (contract-syscall §2/§3/§9).
++ * answer is already in the frame's `rd8` (contract-syscall).
 + * `dadao_call_syscall()` is that call: it reloads the ABI's parameter registers
 + * from the frame and invokes the entry.  `dadao_user_syscall_post()` runs
 + * afterwards (internal restart codes, TIF hooks) and returns the stub's resume
@@ -211,7 +211,7 @@ index 000000000..15735f1ac
 +			unsigned long *policy);
 +#endif
 +/*
-+ * Guest FAIL check points of the K4 user-mode entry (spec/Kaiwu §7.1 guest
++ * Guest FAIL check points of the K4 user-mode entry (spec/Kaiwu guest
 + * segment).  They live here because two files share them: the entry's
 + * installer/handler (kernel/process.c) and the probe that judges it
 + * (kernel/k4_selftest.c).
@@ -272,7 +272,7 @@ index 000000000..15735f1ac
 +
 +/*
 + * K2 supv exception entry (kernel/trap.S): the kernel owns the vector from the
-+ * moment it owns the page table (spec/DADAO-12 §5.2 step 7 gives no recovery
++ * moment it owns the page table (spec/DADAO-12 step 7 gives no recovery
 + * for an unmapped vector page).
 + */
 +void dadao_supv_vector_install(void);
@@ -287,7 +287,7 @@ index 000000000..15735f1ac
 +/* Print the dispatch table the handler really matches on (K2 gate reads it). */
 +void dadao_cause_report(void);
 +
-+/* §5 entry state saved by head.S before it is used or overwritten. */
++/*  entry state saved by head.S before it is used or overwritten. */
 +extern unsigned long dadao_entry_va;		/* rb16: entry VA */
 +extern unsigned long dadao_bootinfo_va;		/* rb17: boot info VA */
 +

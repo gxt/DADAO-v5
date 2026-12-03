@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/atomic_arch.h b/arch/dadao/atomic_arch.h
 new file mode 100644
-index 0000000..7c53050
+index 0000000..6ecbe5f
 --- /dev/null
 +++ b/arch/dadao/atomic_arch.h
 @@ -0,0 +1,161 @@
@@ -10,9 +10,9 @@ index 0000000..7c53050
 + * ---------------------------------------------------------------------------
 + * What the machine provides
 + * ---------------------------------------------------------------------------
-+ * The DADAO ISA has a load-reserved / store-conditional pair (SimRISC-11 §4.2,
-+ * OPC-MISC) and a hardware barrier (SimRISC-11 §4.1); both are implemented by
-+ * the machine (QEMU-067t) and emitted by the backend (LLVM-121t, ADR-0034):
++ * The DADAO ISA has a load-reserved / store-conditional pair (SimRISC-12
++ * 「LR-SC指令」, OPC-MISC) and a hardware barrier (SimRISC-11「屏障指令」); both
++ * are implemented by the machine (QEMU-067t) and emitted by the backend (LLVM-121t, ADR-0034):
 + *
 + *   lr.<w>.an  rdold, [rb]        load reserved (acquire): returns the old
 + *                                 value and sets the reservation on the

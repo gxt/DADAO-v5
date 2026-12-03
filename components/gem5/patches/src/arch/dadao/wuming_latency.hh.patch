@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/wuming_latency.hh b/src/arch/dadao/wuming_latency.hh
 new file mode 100644
-index 0000000..380703d
+index 0000000..693100d
 --- /dev/null
 +++ b/src/arch/dadao/wuming_latency.hh
 @@ -0,0 +1,317 @@
@@ -25,7 +25,7 @@ index 0000000..380703d
 +//                 never drive the model -- every leaf returns 0 for them
 +//   m16-gem5-012  the C rows carry the measured single value (`ld` 9 / `st` 10)
 +//                 and are charged straight from ``row.cycles``; `stm` adds the
-+//                 §5 measured per-instruction constant (``nBase`` = 1), `ldm`
++// measured per-instruction constant (``nBase`` = 1), `ldm`
 +//                 has none
 +//   m16-gem5-018  the D beats are counted from the group's start address
 +//                 (``ceil((addr%8 + N*w)/8)``), so an off-phase `ldm`/`stm`
@@ -125,18 +125,18 @@ index 0000000..380703d
 +    /** Start effective address of a *memory* block transfer (D), i.e. the
 +     *  address of its first element.  The bus counts the 8-byte beats from
 +     *  that address, so a group that does not start on an 8-byte boundary
-+     *  needs one more beat (§5, m16-gem5-018).  The register copy (D′) has no
++     *  needs one more beat (m16-gem5-018). The register copy (D′) has no
 +     *  memory beats and leaves this at 0. */
 +    uint64_t addr = 0;
 +};
 +
-+/** Class masks of the two block-transfer classes (see §2 D / D′). */
++/** Class masks of the two block-transfer classes (see D / D′). */
 +constexpr uint32_t kDClassMask = 1u << static_cast<unsigned>(CycleClass::D);
 +constexpr uint32_t kDpClassMask = 1u << static_cast<unsigned>(CycleClass::Dp);
 +
 +/** Multi-element *register copy* (D′): ``nBase + nStep*N`` cycles.
 + *
-+ *  The doc's §3 figure is "1+N" for the rd/rb/rf/ra bank pairs and "N" for
++ *  The doc's figure is "1+N" for the rd/rb/rf/ra bank pairs and "N" for
 + *  ``ra2rd``/``rd2ra``; the generator parses base and step out of that text
 + *  into ``nBase``/``nStep``.  The contract makes each element a full
 + *  instruction-side read/write pair, one per cycle, so this is also what an
@@ -156,17 +156,17 @@ index 0000000..380703d
 + *
 + *  ``perElement``/``perBeat`` are solved by tools/gem5/gen_wuming_cycles.py
 + *  from the document's own N=8 figures (``ldm.ub`` 16 = 1 beat, ``ldm.o`` 72 =
-+ *  8 beats); ``nBase`` is the residual of the same model over §5's whole
++ *  8 beats); ``nBase`` is the residual of the same model over 's whole
 + *  measured table (``stm`` = 1, ``ldm`` = none ⇒ -1).  This header carries no
 + *  cycle count.
 + *
 + *  The beats are counted from the **start address of the group**, not from an
 + *  aligned boundary: an N-element group of width w starting at phase
-+ *  ``p = addr % 8`` occupies ``ceil((p + N*w)/8)`` beats (§5, chipyard
++ *  ``p = addr % 8`` occupies ``ceil((p + N*w)/8)`` beats (chipyard
 + *  measurement m16-chipyard-004).  A partial group still pays a whole beat
 + *  (``ldm.ub`` N=9 ⇒ 2), and an off-phase group pays one more: ``ldm.ub`` N=8
 + *  at ``p=2`` needs 2 beats, i.e. 8 + 2*8 = 24 cycles, where the 8-byte-phase
-+ *  point is 16.  ``p = 0`` reproduces every §5 measured figure exactly -- they
++ *  point is 16.  ``p = 0`` reproduces every measured figure exactly -- they
 + *  were all taken at an 8-byte phase.
 + *
 + *  As with the register copy, this is the timing an N-micro-op expansion would
@@ -208,7 +208,7 @@ index 0000000..380703d
 + *
 + *  ``a`` / ``b`` are the raw 64-bit register values (the F32 value lives in
 + *  the low 32 bits); the divide/remainder model uses ``53 + d + 1`` with this
-+ *  ``d`` (docs §3 07 / §5 014). */
++ *  ``d`` (docs 07 / 014). */
 +inline unsigned
 +fpExponentDiff(uint64_t a, uint64_t b, bool isDouble)
 +{
@@ -278,8 +278,8 @@ index 0000000..380703d
 +
 +/** ``swym N``: total = 2 + N cycles, N = ``immu18[11:0]`` (12 bits, no cap;
 + *  0 <= N <= 4095, longest 4097 cycles).  ``docs/core-wuming-cycle-model.md
-+ *  §3`` (R10) fixes the M19 figure: the ``1 + N`` of ``spec/SimRISC-12 §2`` /
-+ *  ``.tao/contracts/contract-isa §13.1`` plus one decode-stage cycle, measured
++ *  「逐册 / 逐族」`` (R10) fixes the M19 figure: the ``1 + N`` of ``spec/SimRISC-12「空转指令」`` /
++ *  ``.tao/contracts/contract-isa「空转指令 swym（oiii 格式）」`` plus one decode-stage cycle, measured
 + *  2 / 3 / 4097 for N = 0 / 1 / 4095 (m19-gem5-005).  The high 6 bits are SBZ
 + *  and B6 already rejected them as ILLI, so the mask here only keeps a
 + *  malformed hint from widening the figure.  The generated row is the cycle

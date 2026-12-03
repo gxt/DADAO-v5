@@ -5,7 +5,7 @@ extended by m19-chipyard-014).
 The functional half of the multiplier's contract.  `m19-chipyard-014` turns the
 product into a pipeline (`WumingMul`), which must not change a single value:
 this check compares every form's architectural result against plain integer
-arithmetic (`spec/SimRISC-04 §1`) *and* against the pinned pre-change RTL.
+arithmetic (`spec/SimRISC-04 `) *and* against the pinned pre-change RTL.
 
 Observed on the Kaiwu-Tiny Verilator harness:
   A. one probe image per form (`gen_mul_probe.py`): 40 operand pairs each, the
@@ -17,7 +17,7 @@ Observed on the Kaiwu-Tiny Verilator harness:
   B. the `mul.*` instruction images of the 04/08/09/10 books.
 
 Criteria:
-  A1 probe slots == plain integer arithmetic (spec/SimRISC-04 §1);
+  A1 probe slots == plain integer arithmetic (spec/SimRISC-04);
   A2 probe slots == the pinned pre-change oracle;
   A3 `vectors_ext` slots == both of the above (own pinned oracle);
   B  inst signature streams byte-identical to the pinned oracle;

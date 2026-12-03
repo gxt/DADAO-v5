@@ -4,7 +4,7 @@ permissions).
 
 Expectations are derived by hand from the frozen spec + ADRs, never from the
 QEMU implementation:
-  - spec/DADAO-12-SEE-主管系统运行环境.md §2.2.1–§2.2.6: 64-bit PTE fields
+  - spec/DADAO-12-SEE-主管系统运行环境.md –: 64-bit PTE fields
     (HSJU[63:60], PPN[55:16] / superpage PPN[55:29], SPF/GPF[15:8], flags
     [7:0] with P=0 SP=1 D=2 A=3 X=5 W=6 R=7), two-level tables (L1/L2 64 KiB,
     8192 entries, VA[41:29]/[28:16] indexes, VA[15:0] offset), 512 MiB
@@ -12,7 +12,7 @@ QEMU implementation:
     exception priority P=0 → SPF/GPF → HSJU → R/W/X, page-table faults enter
     cfx_ptw, A/D fields defined but no update point without a TLB.
   - .tao/adr/adr-0040-pte-pagewalk-permissions.md D1–D10.
-  - spec/Kaiwu-测试机运行环境.md §1.2/§3 (test-machine scope: page tables
+  - spec/Kaiwu-测试机运行环境.md / (test-machine scope: page tables
     live in pmem; A/D maintenance and TLB are later steps).
   - contracts/opcodes.yaml (ld.o/st.o/jump/set.zw/or.w/cfx2rd/cfx2rc/trap/
     escape encodings); contracts/cfx-aliases.txt (cfx_ptw = cfx4).
@@ -83,19 +83,19 @@ ROM_BASE = _prelude.ROM_BASE
 RAM_BASE = _MACH.ram_base
 RAM_SIZE = _MACH["ram_size"]
 
-# Exit codes (ADR-0004 D5.8 / Machine-01 §1.2): every execution-time
-# synchronous exception enters the current run-mode monitor (DADAO-12 §5.2),
+# Exit codes (ADR-0004 D5.8 / Machine-01): every execution-time
+# synchronous exception enters the current run-mode monitor (DADAO-12),
 # is handled by the probe handler, and exits with SYS_EXIT 0.
 EXIT_PASS = 0x00
 
-# cfx_ptw (cfx4) register coordinates (DADAO-12 §4.5)
+# cfx_ptw (cfx4) register coordinates (DADAO-12)
 PTW_HA = 4
 PTW_ENABLE_CG, PTW_ENABLE_RC = 8, 8
 PTBR_CG, PTBR_RC = 9, 0
 CAUSE_ID_RC, CAUSE_INFO_RC, CAUSE_IP_RC = 2, 4, 3
 SWITCH_MODE_RC, EXCP_VECTOR_RC = 8, 10
 
-# Page-table physical layout (TESTCASES-093t §3 category C, D3).
+# Page-table physical layout (TESTCASES-093t category C, D3).
 # The shared prelude already installed an identity table at PT_PA and left
 # PTBR = PT_PA with ptw_enable = 1, so a case *extends that live table*
 # instead of switching PTBR away from it: the entries it does not use keep
@@ -109,7 +109,7 @@ PT_L2B_PA = 0x7FF3_0000
 DATA_PA = 0x6000_0000                  # L1[3] identity window
 DATA2_PA = 0x6100_0000
 DATA3_PA = 0x6200_0000
-# PTBR stores PPN[55:16] in place (DADAO-12 §2.2): value == page-table PA
+# PTBR stores PPN[55:16] in place (DADAO-12): value == page-table PA
 # with [15:0] cleared, i.e. base = PTBR.
 PTBR = PT_L1_PA & 0x00FF_FFFF_FFFF_0000
 
@@ -124,7 +124,7 @@ OFF_MODE_HANDLER = 0x400
 MODE_HANDLER = ROM_BASE + OFF_MODE_HANDLER
 PTW_HANDLER = ROM_BASE + OFF_PTW_HANDLER
 
-# HSJU is PTE[63:60]: H=bit63, S=bit62, J=bit61, U=bit60 (DADAO-12 §2.2.3),
+# HSJU is PTE[63:60]: H=bit63, S=bit62, J=bit61, U=bit60 (DADAO-12),
 # i.e. nibble bits H=3, S=2, J=1, U=0.
 MODE_U, MODE_J, MODE_S, MODE_H = 0, 1, 2, 3
 HSJU_ALL = 0xF
@@ -140,14 +140,14 @@ PTE_R = 1 << 7
 PPN_MASK = 0x00FF_FFFF_FFFF_0000
 SPPN_MASK = 0x00FF_FFFF_E000_0000
 
-# monitor cause ids (DADAO-12 §2.2.6/§5.2 + Kaiwu §7.1)
+# monitor cause ids (DADAO-12 / + Kaiwu)
 # Page-table faults go to the current run-mode monitor (DADAO-12
-# §2.2.6/§5.2 + Kaiwu §7.1): missing/fragment => CFXMEM,
+# / + Kaiwu): missing/fragment => CFXMEM,
 # HSJU/R/W/X => CFXPERM.  No page-level one-hot cause any more.
 C_CFXMEM = 1 << 1
 C_CFXPERM = 1 << 7
 
-# `excp_cause_id` is a field register (contract-see §6.1/§6.1.1; ADR-0056 D3):
+# `excp_cause_id` is a field register (contract-see; ADR-0056 D3):
 # [15:0] one-hot big class, [63:48] the CFXMEM sub-cause (wyde3), [47:32] the
 # CFXPERM sub-cause (wyde2), [31:16] reserved.  Assertions compare masked
 # fields instead of the whole 64-bit word (formerly `rd10 == 1 << 1`).
@@ -159,7 +159,7 @@ DGPTRAP, DSPTRAP, DGPFTRAP, DSPFTRAP = (1 << n for n in (52, 53, 54, 55))
 NUPERM, NJPERM, NSPERM, NHPERM = (1 << n for n in (32, 33, 34, 35))
 NRPERM, NWPERM, NXPERM = (1 << n for n in (36, 37, 38))
 NONPTW = 1 << 57
-# HSJU denial names the *mode* that was denied (§6.1.1 [32..35]).
+# HSJU denial names the *mode* that was denied ( [32..35]).
 HSJU_SUB = {MODE_U: NUPERM, MODE_J: NJPERM, MODE_S: NSPERM, MODE_H: NHPERM}
 
 
@@ -222,7 +222,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t §2).
+    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t).
 
     No cfx register access here: the epilogue also runs in U/J/S mode
     (hsju_*_ok), where cfx_ptw writes would be denied with CFXPERM.  Cases
@@ -244,7 +244,7 @@ def store64(p, addr, value, rb=3, rd=17):
 
 
 def setup_ptbr(p, enable=True):
-    # Category C (TESTCASES-093t §3): switching PTBR does not flush the TLB, so
+    # Category C (TESTCASES-093t): switching PTBR does not flush the TLB, so
     # drop the prelude's identity entries first (and any earlier case entries).
     p += load_rd(17, 0x12)              # tlb_control: invalid, all, ASID_ANY
     p.append(cfx2rc(PTW_HA, 12, 0, 17))
@@ -381,7 +381,7 @@ def monitor_words(cfxha, reptw=False):
 
     `reptw` re-enables the page table before the report: a case that faults
     with `ptw_enable=0` left the memory window translating nothing, so the
-    SYS_EXIT argument-block store would itself be CFXMEM (DADAO-12 §2.2 step 1).
+    SYS_EXIT argument-block store would itself be CFXMEM (DADAO-12 step 1).
     """
     words = []
     if reptw:
@@ -899,9 +899,9 @@ def _prio_l2p_over_perm():
 @case("ptw_off_still_cfxmem", "ptw_enable=0 memory window access still CFXMEM")
 def _ptw_off_still_cfxmem():
     # The prelude enables PTW; rebuild the spec precondition explicitly
-    # (DADAO-12 §2.2 step 1: ptw_enable=0 => memory-window access CFXMEM).
+    # (DADAO-12 step 1: ptw_enable=0 => memory-window access CFXMEM).
     # It is an execution-time synchronous exception like any other, so it
-    # enters the current run-mode monitor (DADAO-12 §5.2 steps 1-7) and the
+    # enters the current run-mode monitor (DADAO-12 steps 1-7) and the
     # handler observes cause_id / cause_info / cause_ip from the frame.
     p = []
     setup_ptw_handler(p)

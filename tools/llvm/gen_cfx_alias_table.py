@@ -148,7 +148,7 @@ def render() -> tuple[str, int, int]:
     rows.sort(key=lambda r: (r[0], r[1], r[2], r[3], r[5]))
     array_rows = [r for r in rows if r[4] != 1]
     reg_rows = [r for r in rows if r[4] == 1]
-    # cg7 §3.8: exactly four stride-4 arrays of 16 elements per cfx.
+    # cg7 : exactly four stride-4 arrays of 16 elements per cfx.
     assert len(array_rows) == 4 * len(cfx_map), (
         f"expected {4 * len(cfx_map)} array rows, got {len(array_rows)}")
     assert all(r[3] == 16 and r[4] == 4 for r in array_rows), (

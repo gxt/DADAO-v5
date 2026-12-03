@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b2.hh b/src/arch/dadao/exec/b2.hh
 new file mode 100644
-index 0000000..60226ae
+index 0000000..4e1f23b
 --- /dev/null
 +++ b/src/arch/dadao/exec/b2.hh
 @@ -0,0 +1,70 @@
@@ -11,8 +11,8 @@ index 0000000..60226ae
 +// adapter (inst.cc).
 +//
 +// Source of truth: the B2 ids in contracts/opcodes.yaml, the same-id rows of
-+// the GEM5-002t semantic matrix, spec/SimRISC-03, contract-isa §5 and
-+// contract-fp §13.  Only the 8 B2 ids are implemented; every other decoded
++// the GEM5-002t semantic matrix, spec/SimRISC-03, contract-isa and
++// contract-fp. Only the 8 B2 ids are implemented; every other decoded
 +// instruction reports NotB2.
 +//
 +// All 8 ids are word operations on one 16-bit lane of a 64-bit register:

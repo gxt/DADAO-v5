@@ -5,7 +5,7 @@
  * `tests/inst/macros/inst_test.inc` 的 `.equ`：TEST_BUF / TEST_EXITB），差别只有
  * 本文件末尾的 ASSERT：每个用例的回落点必须是 `aip.si` 指令 + N B
  * （`aip → add.si(+16) → st.o(返回槽) → 故障指令 → 回落点`）。手写的 12 是立即数（标签差进不了
- * 立即数，`tests/inst/MIGRATION.md §6`），所以由链接器**回读校验**，错一位即链接失败。
+ * 立即数，`tests/inst/MIGRATION.md `），所以由链接器**回读校验**，错一位即链接失败。
  *
  *   ENTRY + 0x0000  .text       链例体（本探针只有链例）
  *   ENTRY + 0x7000  结果字节缓冲（运行时写，不进镜像：8 用例 × 16 B）

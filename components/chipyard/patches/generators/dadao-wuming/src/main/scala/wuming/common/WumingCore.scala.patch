@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..4d73926
+index 0000000..7f332c9
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 @@ -0,0 +1,3165 @@
@@ -9,7 +9,7 @@ index 0000000..4d73926
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
 +// m12-006 multi-cycle state-machine skeleton.
 +//
-+// Structure (`.tao/knowledge/refs/m12-006-cycle-design.md` §5):
++// Structure (`.tao/knowledge/refs/m12-006-cycle-design.md`):
 +//
 +//   * two independent TileLink client ports.  `imem` carries the demand fetch
 +//     plus the sequential prefetch; `dmem` carries loads/stores.  Each port
@@ -18,7 +18,7 @@ index 0000000..4d73926
 +//   * a `fetchDepth` (= 8 beats = 64 B) circular queue of consecutive beats.
 +//     The prefetch walks the queue forward over the client's spare source IDs;
 +//     a hit costs no extra cycle (`EXEC` decodes straight out of the queue).
-+//   * the 12-state skeleton of §5.1: IDLE / FREQ / FWAIT / EXEC / TRAP / SEMI
++//   * the 12-state skeleton of: IDLE / FREQ / FWAIT / EXEC / TRAP / SEMI
 +//     / EXC / MREQ / MWAIT / SLOW / FAULT / HALT.  Cycle policy R1 = C:
 +//     shift/bit-field ops take two cycles (`EXEC` latches the operands,
 +//     `SLOW` computes and writes back), plain arithmetic takes one.  The
@@ -39,7 +39,7 @@ index 0000000..4d73926
 +//     (m12-chipyard-008 task baseline R7).
 +//   * only 8-byte, beat-aligned TileLink accesses: loads are full-beat `Get`s
 +//     that select/extend the addressed bytes, stores are full-beat `Put`s
-+//     with a byte mask (§3.3/§5.5 of the design note).
++//     with a byte mask (/ of the design note).
 +//
 +// m12-chipyard-007 adds the *boot handoff* half of cfx_hmon: the CFXTRAP entry
 +// produced by `trap cfx_hmon, <magic>`, the cause frame
@@ -48,14 +48,14 @@ index 0000000..4d73926
 +// with the fixed 0/+4 offsets.
 +//
 +// m12-chipyard-019 completes cfx_hmon and adds cfx_power's register group
-+// (DADAO-13 §1/§2, DADAO-12 §3/§4.12, Kaiwu §3/§4.4): the four
++// (DADAO-13「cg3 - hypv mode 寄存器」/「cfx_hmon - hypervisor monitor」, DADAO-12「共有寄存器设计规范」/, Kaiwu「cfx 与权限」/「同步异常进入 hmon（Kaiwu-Tiny）」): the four
 +// synchronous source masks, `cfx_intr_mask`, `switch_run_mode` (Tiny keeps
 +// hypv), the cg6 space descriptors, `excp_prev_run_mode` and the five
 +// synchronous fault classes (CFXMEM/ILLI/UNDI/MALIGN/IALIGN) — each one writes
 +// the cause frame and jumps to `excp_vector` instead of terminating the core.
 +//
-+// `excp_cause_id` is the low-wyde one-hot cause of `DADAO-12` §3.5
-+// (`contract-see` §6.1): one exception sets exactly one bit of `[15:0]`
++// `excp_cause_id` is the low-wyde one-hot cause of `DADAO-12`「cg4 - 同步异常现场寄存器」
++// (`contract-see`「excp_cause_info 的覆盖范围（12 项同步 cause；PTW 细节在 cfx_ptw cg8 rc4）」): one exception sets exactly one bit of `[15:0]`
 +// (`CFXPERM` only for a cfx source-mask denial, `CFXMEM` only for a non-PTW
 +// core access fault, `PTWFAULT` for every page-table fault); `[63:16]` is
 +// reserved.  `gewu`'s frame-write point rejects a malformed id by name.
@@ -65,19 +65,19 @@ index 0000000..4d73926
 +//
 +// m16-chipyard-006 gives the core the Kaiwu-Vast address path (`useVM = true`):
 +// `PTBR`/`ASID`/`ptw_enable` are `cfx_ptw`'s registers, held in `gewu`
-+// (`DADAO-12` §4.5), and every access is routed before it may reach a bus
-+// (`contract-tlb` §10): `addr[47:42] ≠ 0` is cfx core-internal space (the
++// (`DADAO-12`「cfx_ptw - page table walker」), and every access is routed before it may reach a bus
++// (`contract-tlb`「访存判定顺序（先地址类、再 ptw_enable）」): `addr[47:42] ≠ 0` is cfx core-internal space (the
 +// three-window test, unchanged), `addr[47:42] = 0` is the memory window — with
 +// `ptw_enable = 0` it is plain `CFXMEM` and never reaches memory, with
 +// `ptw_enable = 1` it enters the walker, whose faults raise `PTWFAULT`
 +// (`1<<15`) with the 16-bit detail in `cfx_ptw cg8 rc4` (`m16-chipyard-007`
-+// walk, `008` TLB; `DADAO-12` §4.5).
++// walk, `008` TLB; `DADAO-12`「cfx_ptw - page table walker」).
 +// `enterMemFault` is the single place that raises a non-PTW access fault; it
 +// records the faulting instruction address in `excp_cause_ip` and the rejected
-+// address in `excp_cause_info` (`DADAO-12` §4/§5.2, `ISS-544`).
++// address in `excp_cause_info` (`DADAO-12`「专有寄存器设计规范」/「异常进入流程」, `ISS-544`).
 +//
 +// m12-chipyard-009 completes control flow and the return address stack
-+// (spec/SimRISC-06, spec/SimRISC-00 §2.4):
++// (spec/SimRISC-06, spec/SimRISC-00「返回地址栈」):
 +//
 +//   * `jump` (iiii and rrii), `call` (iiii/rrii: push `ip + 4`), `ret rdHA,
 +//     imms18` (pop the RAS, write one rd) and `br.eq`/`br.ne` alongside the
@@ -95,7 +95,7 @@ index 0000000..4d73926
 +//   * `lr`/`sc` reuse the single-element memory path.  `lr` writes rdHC (the
 +//     narrow forms only replace the low W bits, `memLdElemNarrow`) and
 +//     takes a reservation keyed by the exact address + access width
-+//     (spec/SimRISC-12 §1.1 "保留标记的粒度 = 精确地址 + 访问宽度"); `sc`
++//     (spec/SimRISC-12「LR-SC指令」 "保留标记的粒度 = 精确地址 + 访问宽度"); `sc`
 +//     stores only when the reservation is still held and its key matches,
 +//     writing 0/1 to rdHB.  The data value is never part of the decision:
 +//     a same-hart store does not clear the reservation, and a multi-hart store
@@ -104,7 +104,7 @@ index 0000000..4d73926
 +//     Exception entry, a successful/failed `sc` and another `lr` all clear it;
 +//   * `cs.*` computes the predicate in `EXEC`; class 1 always writes one of the
 +//     two source values and class 2 gates the write-back (`csTaken`), so the
-+//     value comes from rdHC/rdHD or rdHD alone (spec/SimRISC-02 §2).  The
++//     value comes from rdHC/rdHD or rdHD alone (spec/SimRISC-02「条件赋值：Conditional Assignment」).  The
 +//     m12-011 FP forms add the rf-bank variants;
 +//   * register-block copies run one register per cycle in the new `sCopy`
 +//     state (12 states -> 13);
@@ -112,7 +112,7 @@ index 0000000..4d73926
 +//     the delay instruction — `swym 0` is one cycle, `swym N` costs 1 + N and
 +//     runs its N extra cycles in `sSwym` (`m19-chipyard-003`).
 +//
-+// m12-chipyard-014 adds the multi-cycle FP family (spec/SimRISC-07 §2.1/§2.2):
++// m12-chipyard-014 adds the multi-cycle FP family (spec/SimRISC-07「S2D1」/「S1D1」):
 +// `ftdiv`/`fodiv`, `ftrem`/`forem`, `ftroot`/`foroot`.  The unit is started in
 +// `EXEC` and the core waits in the new `sFpSlow` state (13 states -> 14); the
 +// result and its flags are written back in the unit's `done` cycle, so an
@@ -211,7 +211,7 @@ index 0000000..4d73926
 +  private val pfSlots = 4
 +
 +  // TileLink source IDs of the fetch port.  The data port is a separate client
-+  // node with its own (client-local) source space, so §5.5's global numbering
++  // node with its own (client-local) source space, so's global numbering
 +  // (0 = fetch, 1 = data, 2 = prefetch) collapses to "0 = demand fetch, the
 +  // spare IDs = prefetch slots" on the fetch port.  Prefetch slot i uses
 +  // source i + 1.
@@ -234,7 +234,7 @@ index 0000000..4d73926
 +  //   cg3 rc4      cfx_intr_mask                                     (RW)
 +  //   cg3 rc14     switch_run_mode — Tiny: writes ignored, reads 3
 +  //   cg3 rc15     excp_vector — reset = the cfx's own base; writes drop the
-+  //                low 2 bits (DADAO-13 §1)
++  //                low 2 bits (DADAO-13「cg3 - hypv mode 寄存器」)
 +  //   cg4 rc0-rc3  prev run mode / cfx code / intr mask / excp cause ip (RO)
 +  //   cg4 rc4/rc5  excp_cause_id / excp_cause_info (hardware-written)
 +  //   cg5 rc0-rc3  escape run mode / cfx code / intr mask / ip (exit intent,
@@ -278,7 +278,7 @@ index 0000000..4d73926
 +
 +  // ---- address-translation state (`cfx_ptw`, m16-chipyard-006) -----------
 +  // `PTBR`/`ASID`/`ptw_enable` are `cfx_ptw`'s architectural state and live in
-+  // `gewu` (`DADAO-12` §4.5); the core consumes the enable for its route and
++  // `gewu` (`DADAO-12`「cfx_ptw - page table walker」); the core consumes the enable for its route and
 +  // hands PTBR/ASID to the walker when it lands (`m16-chipyard-007`).  A
 +  // machine without `cfx_ptw` has no such port, so the enable is a
 +  // compile-time false and no address can enter the walker.
@@ -351,7 +351,7 @@ index 0000000..4d73926
 +  private val ptwReqWrite = WireDefault(false.B)
 +  private val ptwCmdValid = WireDefault(false.B)
 +  private val ptwCmdBits = WireDefault(0.U.asTypeOf(new WumingPtwCommand))
-+  // `cfx_ptw cg8 rc4` is hardware-written on every PTW fault (`DADAO-12` §4.5):
++  // `cfx_ptw cg8 rc4` is hardware-written on every PTW fault (`DADAO-12`「cfx_ptw - page table walker」):
 +  // the cause is always `PTWFAULT` (`1<<15`) and this 16-bit one-hot detail is
 +  // latched by `gewu` in the same cycle as the exception entry.
 +  private val ptwFaultValid = WireDefault(false.B)
@@ -397,7 +397,7 @@ index 0000000..4d73926
 +  gewu.io.excp.cause := excpCause
 +  gewu.io.excp.causeIp := excpCauseIp
 +  gewu.io.excp.info := excpInfo
-+  // Asynchronous delivery (`DADAO-12 §5.4`, `ADR-0061`): checked at the
++  // Asynchronous delivery (`DADAO-12「异步中断进入与退出」`, `ADR-0061`): checked at the
 +  // instruction boundary in `sFreq`/`sExec`.  `gewu` offers one frame with
 +  // every pending-and-allowed source (bits = source cfxha); acking performs
 +  // the entry (frame, supv switch, vector).  The core never sees a source or a
@@ -419,7 +419,7 @@ index 0000000..4d73926
 +  val IALIGN_BIT  = 13
 +  val PTWFAULT_BIT = GewuCauseId.PTWFAULT_BIT
 +
-+  /** Reserved `cfxha` set (`DADAO-12` §1: 6-14, 16-31, 33-34, 35-60). */
++  /** Reserved `cfxha` set (`DADAO-12`「运行模式与核芯功能扩展」: 6-14, 16-31, 33-34, 35-60). */
 +  private def isReservedCfx(ha: UInt): Bool =
 +    (ha >= 6.U && ha <= 14.U) || (ha >= 16.U && ha <= 31.U) ||
 +      (ha >= 33.U && ha <= 60.U)
@@ -440,7 +440,7 @@ index 0000000..4d73926
 +  val sDec = states(27)
 +  val state = RegInit(sIdle)
 +
-+  // `swym N` multi-cycle wait (`m19-chipyard-003`, spec/SimRISC-12 §2):
++  // `swym N` multi-cycle wait (`m19-chipyard-003`, spec/SimRISC-12「空转指令」):
 +  // N = `immu18[11:0]` extra cycles on top of the one-cycle `swym 0`, i.e. a
 +  // total of 1 + N.  `sSwym` samples no asynchronous source, so a pending
 +  // interrupt is only taken at the next instruction boundary after the last
@@ -450,17 +450,17 @@ index 0000000..4d73926
 +
 +  // Simulation-time cycle stamp for the timing evidence (`+verbose`).  It is
 +  // also the `cfx_hart cg8 rc4 cycle` / `cfx_time_value` time base
-+  // (`DADAO-12` §4.7/§4.10: 1 count = 1 ns on the test machine).
++  // (`DADAO-12`「cfx_hart - hart management」/「cfx_uart - uart」: 1 count = 1 ns on the test machine).
 +  val cycles = RegInit(0.U(64.W))
 +  cycles := cycles + 1.U
 +
-+  // `cfx_hart cg8 rc5 insn`: one pulse per retired instruction (`§4.7`).
++  // `cfx_hart cg8 rc5 insn`: one pulse per retired instruction .
 +  private val retirePulse = WireDefault(false.B)
 +  gewu.io.hart.foreach { h =>
 +    h.timeValue := cycles
 +    h.retire := retirePulse
 +  }
-+  // `cfx_time cg10 rc1 time_value` (`DADAO-12 §4.10`, `m16-chipyard-023`): the
++  // `cfx_time cg10 rc1 time_value` (`DADAO-12「cfx_uart - uart」`, `m16-chipyard-023`): the
 +  // same per-system time base as `cycle` (one count per clock on the test
 +  // machine).  It is an input to `gewu` because the counter is not cfx state —
 +  // and `cfx_time` has no timer/compare of its own (no interrupt).
@@ -566,7 +566,7 @@ index 0000000..4d73926
 +  // a non-zero `imms18` into ILLI).
 +  gewu.io.escape.ha := d.cfxHa
 +  gewu.io.escape.valid := false.B
-+  // Two-axis authority (`DADAO-12` §5.2 (一), `m16-chipyard-020`; every run
++  // Two-axis authority (`DADAO-12`「异常进入流程」 (一), `m16-chipyard-020`; every run
 +  // mode since `m17-chipyard-001`): the target cfx's `<mode>_cfxreg` source
 +  // mask / `cg3 rc12` delegation is checked **before** the row's own validity,
 +  // and a denial is plain `CFXPERM` (`ADR-0062` D3), not `CFXREG`.
@@ -574,7 +574,7 @@ index 0000000..4d73926
 +  // m19-chipyard-017: the check is a decode-class fault and runs in `sDec` on
 +  // the live decode (`*Live`); `sExec` keeps the registered view only as the
 +  // guard on the execution units.  A rejected cfx2 access is a precise fault:
-+  // the destination register must not be modified (DADAO-12 §5 "目标寄存器/
++  // the destination register must not be modified (DADAO-12「异常进入与异常退出」 "目标寄存器/
 +  // 内存/RA 未更新").
 +  val cfxRegOkLive = Mux(dLive.cfxWrite, gewu.io.writeOk, gewu.io.readOk)
 +  val cfxPermFaultLive = dLive.isCfx2 && gewu.io.permDenied
@@ -587,7 +587,7 @@ index 0000000..4d73926
 +  // ---- lr/sc reservation + block copy state (m12-chipyard-010) ------------
 +  //
 +  // The reservation key is the exact address + access width (spec/SimRISC-12
-+  // §1.1: "保留标记的粒度 = 精确地址 + 访问宽度").  `sc` succeeds iff the
++  //: "保留标记的粒度 = 精确地址 + 访问宽度").  `sc` succeeds iff the
 +  // reservation is still held and its key matches; the value of the word `lr`
 +  // read is **not** part of the decision (m13-chipyard-002, ISS-435 "严格按
 +  // spec").  A same-hart store does not clear the reservation, and a multi-hart
@@ -922,7 +922,7 @@ index 0000000..4d73926
 +  val memEndNow = memAddrNow + (memCountNow << d.memWidth) - 1.U
 +
 +  // m12-008: the *architectural* backing test is the machine's core-internal
-+  // window table (`spec/Kaiwu §1.1`; m20-chipyard-004 lists every window the
++  // window table (`spec/Kaiwu「核内地址空间划分（测试机约定）」`; m20-chipyard-004 lists every window the
 +  // profile implements), not `manager.supportsXxx` alone:
 +  // the chipyard SoC also maps a debug controller at address 0 and other
 +  // peripherals that the DADAO address map does not have, so trusting the
@@ -968,9 +968,9 @@ index 0000000..4d73926
 +    specWindows.map { case (base, size) => inWindow(x, base, size) }
 +      .reduceLeft(_ || _)
 +
-+  // m16-chipyard-006: address routing (`contract-tlb` §10 TLB-40…TLB-43).
++  // m16-chipyard-006: address routing (`contract-tlb`「访存判定顺序（先地址类、再 ptw_enable）」 TLB-40…TLB-43).
 +  //
-+  //   addr[47:42] ≠ 0 → cfx core-internal space: `DADAO-12` §2.1 — never
++  //   addr[47:42] ≠ 0 → cfx core-internal space: `DADAO-12`「核内地址空间」 — never
 +  //                     translated, so only the core-internal window test
 +  //                     applies (`specWindows`);
 +  //   addr[47:42] = 0 → the memory window: with `ptw_enable = 0` the access is
@@ -988,7 +988,7 @@ index 0000000..4d73926
 +
 +  // m16-chipyard-007: a *translated* access carries a physical address, so the
 +  // architectural backing test is the physical window a mapping may target
-+  // (PA RAM / BootROM, `spec/Kaiwu §1.1`) plus the negotiated manager
++  // (PA RAM / BootROM, `spec/Kaiwu「核内地址空间划分（测试机约定）」`) plus the negotiated manager
 +  // capability.  Manager support alone is not enough: chipyard also maps debug
 +  // devices the DADAO address space does not have.
 +  private def paBacked(x: UInt): Bool =
@@ -1014,7 +1014,7 @@ index 0000000..4d73926
 +  val memPutLegalNow = dataPutLegal(beatOf(memAddrNow)) && dataPutLegal(beatOf(memEndNow))
 +  val memRangeLegalNow = Mux(d.isSt || d.isStm, memPutLegalNow, memGetLegalNow)
 +
-+  // ---- lr/sc decision (spec/SimRISC-12 §1) -------------------------------
++  // ---- lr/sc decision (spec/SimRISC-12「原子指令」) -------------------------------
 +  // `lr`/`sc` share the single-element address arithmetic (`rbHD` + 0) and the
 +  // width-alignment rule; the reservation check itself is a register compare.
 +  val lrscAddr = memAddrNow
@@ -1078,13 +1078,13 @@ index 0000000..4d73926
 +  // ---- control flow + return address stack (m12-009) ----------------------
 +  //
 +  // `call` pushes the return address (= the `call` instruction's own address
-+  // + 4, spec/SimRISC-06 §3); `ret` pops it (spec/SimRISC-06 §4) and writes one
++  // + 4, spec/SimRISC-06「函数调用」); `ret` pops it (spec/SimRISC-06「函数返回」) and writes one
 +  // rd with the sign-extended imms18.  The push/pop cases are those of
-+  // spec/SimRISC-00 §2.4.1/§2.4.2: the RegRAS cases (C1/C2/C3a, D1-D3)
++  // spec/SimRISC-00「压栈流程（call 指令）」/「弹栈流程（ret 指令）」: the RegRAS cases (C1/C2/C3a, D1-D3)
 +  // complete combinationally in `EXEC` (1 cycle), while the MemRAS cases are a
 +  // single 8-byte store (C3b spill) or load (D4b refill) through the data port.
 +  // Every decision is taken before any RA register or memory is modified, so
-+  // RASOF/RASUF and a denied MemRAS access are precise (§2.4 "精确异常").
++  // RASOF/RASUF and a denied MemRAS access are precise ( "精确异常").
 +  val racnt = ras.io.racnt
 +  val mrptr = ras.io.mrptr
 +  val topCount = ras.io.topCount
@@ -1233,7 +1233,7 @@ index 0000000..4d73926
 +    rasMemKind === 0.U && (memAux === 0.U || memAux === 1.U)
 +  // A narrow `lr` (.b/.w/.t) only replaces the destination's low W bits and
 +  // keeps the upper bits: the loaded window is neither zero- nor sign-extended
-+  // into them (spec/SimRISC-12 §1.1; IDL `lr.{b,w,t}.{nn,an,ar}`; user ruling
++  // into them (spec/SimRISC-12「LR-SC指令」; IDL `lr.{b,w,t}.{nn,an,ar}`; user ruling
 +  // 2026-11-19).  The merge reads the old destination on the r2 port in the
 +  // very cycle the beat is unpacked, so one register update writes
 +  // `(old & ~mask) | (elem & mask)`.  `lr.o` (memWidthLat 3) stays a plain
@@ -1271,7 +1271,7 @@ index 0000000..4d73926
 +  // ---- arithmetic family (m12-chipyard-013) ------------------------------
 +  // add/sub/mul/min/max/compare take `rfHC`/`rfHD`; the FMA takes
 +  // `rfHB`/`rfHC`/`rfHD` as its three sources (all rf, read before the write).
-+  // The rounding direction is always `rf0[33:32]` (spec/SimRISC-07 §2).
++  // The rounding direction is always `rf0[33:32]` (spec/SimRISC-07「浮点运算指令」).
 +  val fpArith = Module(new WumingFPArith)
 +  fpArith.io.kind := d.fpKind
 +  fpArith.io.isFo := d.fpFo
@@ -1284,7 +1284,7 @@ index 0000000..4d73926
 +  // The three multi-cycle operations share one unit: `start` is asserted for
 +  // exactly the dispatch cycle of the instruction, and the core waits in
 +  // `sFpSlow` for `done`.  The source operands are `rfHC`/`rfHD`; the
-+  // rounding direction is `rf0[33:32]` (spec/SimRISC-07 §2).
++  // rounding direction is `rf0[33:32]` (spec/SimRISC-07「浮点运算指令」).
 +  val fpSlow = Module(new WumingFpSlow)
 +  fpSlow.io.kind := d.fpSlowKind
 +  fpSlow.io.isFo := d.fpFo
@@ -1355,7 +1355,7 @@ index 0000000..4d73926
 +    WumingAluOp.CLMUL128)
 +  val aluIsSlow = slowOps.map(op => d.aluOp === op).reduce(_ || _)
 +
-+  // cs.* (spec/SimRISC-02 §2): the value is written only when the predicate
++  // cs.* (spec/SimRISC-02「条件赋值：Conditional Assignment」): the value is written only when the predicate
 +  // holds.  Codes 0/1/2 read their "then" value from rdHC and their "else"
 +  // value from rdHD; codes 3/4 assign rdHD to rdHC.
 +  val csCondTrue = MuxLookup(d.csCond, false.B)(Seq(
@@ -1365,7 +1365,7 @@ index 0000000..4d73926
 +    3.U -> (srcA === srcB),                 // cs.eq
 +    4.U -> (srcA =/= srcB)))                // cs.ne
 +  // Class 1 (`cs.n`/`cs.z`/`cs.p`, codes 0-2) always writes one of the two
-+  // source values (spec/SimRISC-02 §2: "if cond rdHB = rdHC; else rdHB =
++  // source values (spec/SimRISC-02「条件赋值：Conditional Assignment」: "if cond rdHB = rdHC; else rdHB =
 +  // rdHD"); only class 2 (`cs.eq`/`cs.ne`) is a conditional write.
 +  // `m19-chipyard-013`: all `cs.*` run in EXEC + `sCs`.  EXEC reads the
 +  // condition (A) and the "then"/comparand (B); `sCs` reads the third source
@@ -1374,7 +1374,7 @@ index 0000000..4d73926
 +  val csW0 = state === sCs && (csClass1 || csTrueLat)
 +  val csSecondData = Mux(csClass1, Mux(csTrueLat, csThenLat, readC), readC)
 +
-+  // Block copy (spec/SimRISC-02 §1) writes one register per cycle in `sCopy`;
++  // Block copy (spec/SimRISC-02「寄存器组之间块赋值」) writes one register per cycle in `sCopy`;
 +  // `sc` writes its flag / reservation result after the memory phases.
 +  val w0Copy     = state === sCopy
 +  val w0Cls      = state === sCls
@@ -1462,7 +1462,7 @@ index 0000000..4d73926
 +                                        w0LoopData)))))))))))))))))))
 +
 +  // m13-chipyard-001: an ft result only writes the destination's low 32 bits
-+  // (spec/SimRISC-07 §1.3, `ld.t`/`ldm.t` per SimRISC-01 §4).  The decoder
++  // (spec/SimRISC-07「异常与标志」, `ld.t`/`ldm.t` per SimRISC-01「存取RF寄存器」).  The decoder
 +  // marks every such write (`w0Ft`); the write-back layer only merges the low
 +  // 32 bits for a stored rf destination, and `rf0` (FCSR) keeps its mode.
 +  val w0FtLog = !dualW0 && (Mux(mulW0, mulW0Ft,
@@ -1662,7 +1662,7 @@ index 0000000..4d73926
 +  // supported ranges and therefore presumes a legal address; an unbacked
 +  // address can come back "legal" and reach the bus (where the monitor rejects
 +  // it).  The safe variants check every manager, which is what the
-+  // architectural CFXMEM test needs (spec/Kaiwu §4.4).
++  // architectural CFXMEM test needs (spec/Kaiwu「同步异常进入 hmon（Kaiwu-Tiny）」).
 +  private val fetchBacked: Bool =
 +    if (params.useVM) Mux(vastFetchNow, paBacked(fetchBusAddr), specBacked(fetchBusAddr))
 +    else specBacked(fetchBusAddr)
@@ -1674,7 +1674,7 @@ index 0000000..4d73926
 +  // back to their slot by source ID, so no assumption is made about the order in
 +  // which the manager answers.  A demand fetch marks the outstanding prefetches
 +  // stale: their replies are dropped instead of being queued into a stream that
-+  // no longer exists (speculative fetches never fault, §5.5 rule 7), which is
++  // no longer exists (speculative fetches never fault, rule 7), which is
 +  // why the D channel is always ready.
 +  //
 +  // Data priority (m12-020): while the data port has a request outstanding the
@@ -1860,7 +1860,7 @@ index 0000000..4d73926
 +  io.semi.req.pc := semiPc
 +  io.semi.req.cycle := cycles
 +
-+  // ---- completion exit (§5.3: ip <- nextIp, then IALIGN, then hit) -------
++  // ---- completion exit (: ip <- nextIp, then IALIGN, then hit) -------
 +  /** Continue at `nextIp` (4-byte aligned): queue hit / wait / re-fetch. */
 +  /**
 +    * Redirect to an address the current fetch stream says nothing about
@@ -1898,7 +1898,7 @@ index 0000000..4d73926
 +  }
 +
 +  /**
-+    * Synchronous exception entry into the current cfx vector (DADAO-12 §5.2):
++    * Synchronous exception entry into the current cfx vector (DADAO-12「异常进入流程」):
 +    * save the frame, force `hypv` and jump to `excp_vector`.  The vector is
 +    * 4-byte aligned (rc10 drops the low two bits), so no further IALIGN is
 +    * possible from here.  The frame and the run mode are `gewu` state; this
@@ -1907,7 +1907,7 @@ index 0000000..4d73926
 +    *
 +    * `causeOneHot` is the `[15:0]` synchronous cause.  A page-table fault goes
 +    * through `enterPtwFault` instead, which raises `PTWFAULT` and latches the
-+    * 16-bit detail in `cfx_ptw cg8 rc4` (`DADAO-12` §4.5).
++    * 16-bit detail in `cfx_ptw cg8 rc4` (`DADAO-12`「cfx_ptw - page table walker」).
 +    * `gewu`'s frame-write point re-checks the finished id and fails by name if
 +    * it is malformed (`ADR-0062` D1).
 +    *
@@ -1918,7 +1918,7 @@ index 0000000..4d73926
 +    * close a combinational loop through `finish`'s alignment test.
 +    *
 +    * `toCurrent` selects the entry target: the monitor (default, every cause on
-+    * this profile) or the **current cfx** (`CFXESC`, `DADAO-12` §5.3 step 0 —
++    * this profile) or the **current cfx** (`CFXESC`, `DADAO-12`「异常退出流程」 step 0 —
 +    * "在切换任何状态前触发当前 cfx 的 `CFXESC`", i.e. the entry lands in the
 +    * cfx that issued the `escape`, which is `cfx_power` for an application
 +    * frame and the monitor for a handler frame).
@@ -1933,7 +1933,7 @@ index 0000000..4d73926
 +    excpCause := causeId
 +    excpCauseIp := causeIpValue
 +    excpInfo := info
-+    // Any exception entry clears the reservation (spec/SimRISC-12 §1.1): an
++    // Any exception entry clears the reservation (spec/SimRISC-12「LR-SC指令」): an
 +    // `sc` after an exception handler must fail.
 +    resvValid := false.B
 +    ip := gewu.io.entryVector
@@ -1942,7 +1942,7 @@ index 0000000..4d73926
 +  }
 +
 +  /**
-+    * A legal `trap cfxHA, immu18` (`DADAO-12` §5.2 step 1 "合法且被允许 →
++    * A legal `trap cfxHA, immu18` (`DADAO-12`「异常进入流程」 step 1 "合法且被允许 →
 +    * `CFXTRAP`, 目标 `cfxha`"): the same entry as `enterHmon`, but the target is
 +    * the named cfx instead of the current-mode monitor.  The target's
 +    * `<mode>_excp_vector` / `<mode>_switch_run_mode` are selected inside
@@ -1958,7 +1958,7 @@ index 0000000..4d73926
 +  }
 +
 +  /**
-+    * A non-PTW core access fault: plain `CFXMEM` (`DADAO-12` §3.5 —
++    * A non-PTW core access fault: plain `CFXMEM` (`DADAO-12`「cg4 - 同步异常现场寄存器」 —
 +    * core-internal or unbacked access/fetch, a storage-block fault, or a
 +    * memory-window access with `ptw_enable = 0`; TLB-40/41).
 +    *
@@ -1969,11 +1969,11 @@ index 0000000..4d73926
 +
 +  /**
 +    * Page-table fault whose 16-bit one-hot detail the walker computes
-+    * (`m16-chipyard-007`, `DADAO-12 §4.5`).
++    * (`m16-chipyard-007`, `DADAO-12「cfx_ptw - page table walker」`).
 +    *
 +    * The synchronous cause is always `PTWFAULT` (`1<<15`); the detail is a
 +    * separate register (`cfx_ptw cg8 rc4`) and must never be folded into
-+    * `excp_cause_id` (`§3.5`).  `info` is the access VA — or the PTE physical
++    * `excp_cause_id` (`「cg4 - 同步异常现场寄存器」`).  `info` is the access VA — or the PTE physical
 +    * address for `PTWACCERR` (`contract-tlb` TLB-33).
 +    */
 +  def enterPtwFault(causeIpValue: UInt, info: UInt, detail: UInt): Unit = {
@@ -1983,13 +1983,13 @@ index 0000000..4d73926
 +  }
 +
 +  /**
-+    * `CFXMEM` for an address the *route* rejects (`contract-tlb` §10): the
++    * `CFXMEM` for an address the *route* rejects (`contract-tlb`「访存判定顺序（先地址类、再 ptw_enable）」): the
 +    * core-internal window, `ptw_enable = 0`, or a translated address this
 +    * machine does not back.  Every one of them is a non-PTW access fault, i.e.
 +    * plain `CFXMEM` (`ADR-0062` D3).
 +    *
 +    * `excp_cause_ip` is the **faulting instruction address** (`ip`), never the
-+    * rejected address (`DADAO-12` §4/§5.2; `ISS-544`); the accessed address
++    * rejected address (`DADAO-12`「专有寄存器设计规范」/「异常进入流程」; `ISS-544`); the accessed address
 +    * travels only in `cause_info` (`ADR-0062` D4).
 +    */
 +  def enterMemFault(addr: UInt): Unit = enterHmonMem(ip, addr)
@@ -2010,7 +2010,7 @@ index 0000000..4d73926
 +    if (params.useVM) { vx.get.fetchDone := false.B }
 +    when(nextIp(1, 0) =/= 0.U) {
 +      // IALIGN: precise exception, IP stays at the illegal address and
-+      // `excp_cause_ip`/`excp_cause_info` carry it (spec/Kaiwu §4.4).
++      // `excp_cause_ip`/`excp_cause_info` carry it (spec/Kaiwu「同步异常进入 hmon（Kaiwu-Tiny）」).
 +      enterHmon(nextIp, (1.U << IALIGN_BIT).pad(64), nextIp)
 +    }.otherwise {
 +      continueAt(nextIp)
@@ -2047,7 +2047,7 @@ index 0000000..4d73926
 +      waitBeat := false.B
 +      when(gewu.io.intr.valid) {
 +        // Instruction boundary: deliver the pending asynchronous sources as
-+        // one `cfx_hart` supv frame (`DADAO-12` §5.4 (五), `ADR-0061` D1/D3).
++        // one `cfx_hart` supv frame (`DADAO-12`「异步中断进入与退出」 (五), `ADR-0061` D1/D3).
 +        // `gewu` has already filtered them (running-mode monitor mask, source
 +        // gate) and owns the capture buffer/vector; every delivery overwrites
 +        // `cg15` capture group (no frame phase), and the ack consumes exactly the
@@ -2078,7 +2078,7 @@ index 0000000..4d73926
 +          }.elsewhen(!fetchLegal) {
 +            // The translated address is not backed physically, or a
 +            // core-internal address has no window: CFXMEM with the fetch
-+            // address as `cause_info` (spec/Kaiwu §4.4).
++            // address as `cause_info` (spec/Kaiwu「同步异常进入 hmon（Kaiwu-Tiny）」).
 +            enterMemFault(ip)
 +          }.elsewhen(fetchFire) {
 +            demandBeat := ip(addrBits - 1, 3)
@@ -2088,7 +2088,7 @@ index 0000000..4d73926
 +        } else {
 +          when(!fetchLegal) {
 +            // No manager backs this address: CFXMEM with the fetch address as
-+            // `cause_info` (spec/Kaiwu §4.4).
++            // `cause_info` (spec/Kaiwu「同步异常进入 hmon（Kaiwu-Tiny）」).
 +            enterMemFault(ip)
 +          }.elsewhen(fetchFire) {
 +            demandBeat := ip(addrBits - 1, 3)
@@ -2127,7 +2127,7 @@ index 0000000..4d73926
 +      // offset), is decoded (`instLive`/`dLive`), the register-file read ports
 +      // are addressed from that decode and the results are registered for
 +      // `sExec`.  The decode-class faults (`ILLI`/`UNDI` and the cfx address /
-+      // permission checks) are decided here; `/step 3` of the §5.3 table still
++      // permission checks) are decided here; `/step 3` of the table still
 +      // runs in `sExec` on the registered instruction.
 +      when(asyncTakeDec) {
 +        // Instruction boundary: an asynchronous source is delivered before the
@@ -2136,13 +2136,13 @@ index 0000000..4d73926
 +        resvValid := false.B
 +        jumpFlush(gewu.io.intr.vector)
 +      }.elsewhen(!queueHit) {
-+        // Row 0 of the §5.3 table: the current beat is not queued, so there is
++        // Row 0 of the table: the current beat is not queued, so there is
 +        // nothing to decode; re-fetch it instead of executing garbage.
 +        fifoFlush := true.B
 +        state := sFreq
 +      }.elsewhen(execFaultLive) {
 +        // ILLI/UNDI: a decode fault is a synchronous exception into the
-+        // monitor with the instruction word as `cause_info` (§4.4).
++        // monitor with the instruction word as `cause_info` .
 +        enterHmon(ip,
 +          Mux(dLive.undi, (1.U << UNDI_BIT).pad(64), (1.U << ILLI_BIT).pad(64)),
 +          instLive.pad(64))
@@ -2151,11 +2151,11 @@ index 0000000..4d73926
 +          // Two-axis denial (target cfx's `<mode>_cfxreg` source mask or the
 +          // `cg3 rc12` delegation bitmap): plain `CFXPERM`, `cause_info` = the
 +          // triggering instruction address, to the current run-mode monitor
-+          // (`DADAO-12 §5.2 (一)`, `ADR-0045 D6`, `ADR-0062` D3/D4).
++          // (`DADAO-12「异常进入流程」 (一)`, `ADR-0045 D6`, `ADR-0062` D3/D4).
 +          enterHmon(ip, (1.U << CFXPERM_BIT).pad(64), ip)
 +        }.otherwise {
 +          // Unsupported cfx register access -> CFXREG to the current monitor
-+          // (DADAO-12 §5.2(一)).
++          // (DADAO-12「异常进入流程」(一)).
 +          enterHmon(ip, (1.U << CFXREG_BIT).pad(64), instLive.pad(64))
 +        }
 +      }.otherwise {
@@ -2170,7 +2170,7 @@ index 0000000..4d73926
 +    is(sExec) {
 +      when(asyncTake) {
 +        // Asynchronous delivery at the instruction boundary (`DADAO-12`
-+        // §5.4 (四)/(五)).  `continueAt` reaches `sDec` directly when the next
++        // (四)/(五)).  `continueAt` reaches `sDec` directly when the next
 +        // beat is already queued, so `sDec` samples there as well; this second
 +        // point catches a source that arrives between the two stages.
 +        intrAck := true.B
@@ -2184,8 +2184,8 @@ index 0000000..4d73926
 +      }.elsewhen(d.isTrap) {
 +        // Every `trap` enters sTrap; the semihosting window (immu18[17:8] ==
 +        // 0x3FF) is the one that goes to the host responder, every other
-+        // `trap cfx_hmon` is the CFXTRAP handoff (DADAO-12 §5.2).
-+        // Service number = rd16 (scalar, contract-semihosting §2); the trap
++        // `trap cfx_hmon` is the CFXTRAP handoff (DADAO-12「异常进入流程」).
++        // Service number = rd16 (scalar, contract-semihosting「调用约定」); the trap
 +        // immediate holds only the tag.  rd16 arrives on the r0 read port (see
 +        // WumingDecoder), the parameter pointer rb16 on r2.
 +        semiOp := srcA(7, 0)
@@ -2266,7 +2266,7 @@ index 0000000..4d73926
 +        state := sCs
 +      }.elsewhen(d.isCall) {
 +        // Push the return address (ip + 4) and jump to the call target
-+        // (spec/SimRISC-06 §3, spec/SimRISC-00 §2.4.1).
++        // (spec/SimRISC-06「函数调用」, spec/SimRISC-00「压栈流程（call 指令）」).
 +        when(callRasOf) {
 +          // C3b with MRPTR == 0: no MemRAS to spill into (precise: no push).
 +          enterHmon(ip, (1.U << RASOF_BIT).pad(64), callRetAddr.pad(64))
@@ -2313,7 +2313,7 @@ index 0000000..4d73926
 +          finish(jumpTarget)
 +        }
 +      }.elsewhen(d.isRet) {
-+        // Pop the RAS (spec/SimRISC-06 §4, spec/SimRISC-00 §2.4.2).
++        // Pop the RAS (spec/SimRISC-06「函数返回」, spec/SimRISC-00「弹栈流程（ret 指令）」).
 +        when(retRasUf) {
 +          // D1 (count == 0) or D4a (cold stack): precise RASUF.
 +          enterHmon(ip, (1.U << RASUF_BIT).pad(64), 0.U)
@@ -2364,7 +2364,7 @@ index 0000000..4d73926
 +          }
 +        }
 +      }.elsewhen(d.isBr) {
-+        // spec/SimRISC-06 §1: target = rb0 + (imms18 << 2), rb0 = current IP.
++        // spec/SimRISC-06「条件跳转指令」: target = rb0 + (imms18 << 2), rb0 = current IP.
 +        // Codes: 0 = n, 1 = nn, 2 = z, 3 = nz, 4 = p, 5 = np (rd0 reads 0, so
 +        // `br.z rd0` is always taken and `br.nz rd0` never).
 +        val v = srcA
@@ -2379,7 +2379,7 @@ index 0000000..4d73926
 +          7.U -> (v =/= srcB)))       // br.ne
 +        finish(Mux(taken, (ip + d.brOff)(63, 0), ip + 4.U))
 +      }.elsewhen(d.isEscape) {
-+        // DADAO-12 §5.1/§5.3 (ADR-0061 R3): `cfxha` must be the current cfx,
++        // DADAO-12「指令行为说明」/「异常退出流程」 (ADR-0061 R3): `cfxha` must be the current cfx,
 +        // the target mode may not escalate, and the target cfx / its monitor
 +        // must be implemented; otherwise CFXESC enters the current cfx without
 +        // switching anything.  A legal escape restores mode/cfx, jumps to the
@@ -2387,7 +2387,7 @@ index 0000000..4d73926
 +        // monitor's `cg15 rc2`.  All checks and the restore live in `gewu`.
 +        gewu.io.escape.valid := true.B
 +        when(!gewu.io.escapeOk) {
-+          // CFXESC lands in the *current* cfx (§5.3 step 0), not in the
++          // CFXESC lands in the *current* cfx ( step 0), not in the
 +          // monitor: an application frame's escape error is handled by the cfx
 +          // that issued it (cfx_power for an application).
 +          enterHmon(ip, (1.U << CFXESC_BIT).pad(64), inst.pad(64),
@@ -2449,13 +2449,13 @@ index 0000000..4d73926
 +      }.elsewhen(d.isLr || d.isSc) {
 +        when(lrscAlignFail) {
 +          // Natural alignment by access width, checked before any access
-+          // (spec/SimRISC-12 §1.1: .b=1 / .w=2 / .t=4 / .o=8).
++          // (spec/SimRISC-12「LR-SC指令」: .b=1 / .w=2 / .t=4 / .o=8).
 +          enterHmon(ip, (1.U << MALIGN_BIT).pad(64), lrscAddr)
 +        }.elsewhen(d.isLr && !lrscGetLegal && !xlateRoute(lrscAddr)) {
 +          enterMemFault(lrscAddr)
 +        }.elsewhen(d.isSc && scFailNow) {
 +          // Reservation miss: rdHB = 1, no memory access, and the reservation
-+          // is consumed either way (spec/SimRISC-12 §1.1).  The rd write is
++          // is consumed either way (spec/SimRISC-12「LR-SC指令」).  The rd write is
 +          // the `scFailExec` write-back path.
 +          resvValid := false.B
 +          finish(ip + 4.U)
@@ -2495,11 +2495,11 @@ index 0000000..4d73926
 +          } else { state := sMreq }
 +        }
 +      }.elsewhen(d.isFpSlow) {
-+        // Divide / root / remainder (spec/SimRISC-07 §2.1/§2.2): the unit was
++        // Divide / root / remainder (spec/SimRISC-07「S2D1」/「S1D1」): the unit was
 +        // started this cycle and the core waits in `sFpSlow` for its `done`.
 +        state := sFpSlow
 +      }.elsewhen(d.isCls) {
-+        // Block classify (spec/SimRISC-07 §5): one element per cycle; the
++        // Block classify (spec/SimRISC-07「浮点分类指令」): one element per cycle; the
 +        // decoder already rejected dst_rd0, mreg_zero and range overflow.
 +        clsDstStart := d.w0Idx
 +        clsSrcStart := d.srcAIdx
@@ -2508,7 +2508,7 @@ index 0000000..4d73926
 +        clsFo := d.clsFo
 +        state := sCls
 +      }.elsewhen(d.isCopy) {
-+        // Register-block copy (spec/SimRISC-02 §1): one register per cycle.
++        // Register-block copy (spec/SimRISC-02「寄存器组之间块赋值」): one register per cycle.
 +        // The decoder already rejected dst_rd0/dst_rb0, mreg_zero, range
 +        // overflow and same-bank overlap, so nothing can fault here.
 +        copyDstStart := d.w0Idx
@@ -2519,7 +2519,7 @@ index 0000000..4d73926
 +        copySrcBankL := d.copySrcBank
 +        state := sCopy
 +      }.elsewhen(d.isSwym) {
-+        // `swym N` (spec/SimRISC-12 §2, `m19-chipyard-003`): `N = immu18[11:0]`,
++        // `swym N` (spec/SimRISC-12「空转指令」, `m19-chipyard-003`): `N = immu18[11:0]`,
 +        // `swym 0` stays the one-cycle no-op.  The N extra cycles run in
 +        // `sSwym`; the asynchronous check lives only in `sExec`/`sFreq`, so the
 +        // instruction is atomic and a pending interrupt is taken at the next
@@ -2534,7 +2534,7 @@ index 0000000..4d73926
 +      }.elsewhen(d.isLd || d.isSt || d.isLdm || d.isStm) {
 +        when(memAlignFail) {
 +          // MALIGN: address generated and checked before any bus request;
-+          // `cause_info` is the access address (spec/Kaiwu §4.4).
++          // `cause_info` is the access address (spec/Kaiwu「同步异常进入 hmon（Kaiwu-Tiny）」).
 +          enterHmon(ip, (1.U << MALIGN_BIT).pad(64), memAddrNow)
 +        }.elsewhen(!xlateRoute(memAddrNow) && !memRangeLegalNow) {
 +          // CFXMEM: no manager backs the access (whole `ldm`/`stm` range is
@@ -2589,7 +2589,7 @@ index 0000000..4d73926
 +      // the N extra cycles; the last one completes the instruction.  There is
 +      // deliberately no `gewu.io.intr` sampling and no `intrAck` in this
 +      // state, so the instruction cannot be interrupted between `sExec` and
-+      // `finish` (spec/SimRISC-12 §2 atomicity).
++      // `finish` (spec/SimRISC-12「空转指令」 atomicity).
 +      when(swymLeft === 0.U) {
 +        finish(ip + 4.U)
 +      }.otherwise {
@@ -2597,10 +2597,10 @@ index 0000000..4d73926
 +      }
 +    }
 +    is(sTrap) {
-+      // §5.3 TRAP row: the semihosting window goes to SEMI; every other
-+      // `trap` is the CFXTRAP handoff (`DADAO-12` §5.2 step 1).  Tiny keeps
++      // TRAP row: the semihosting window goes to SEMI; every other
++      // `trap` is the CFXTRAP handoff (`DADAO-12`「异常进入流程」 step 1).  Tiny keeps
 +      // the m12-007 rule (only `cfx_hmon`; anything else is ILLI,
-+      // `spec/Kaiwu §3`); the mode-routing profile follows §5.2: reserved cfx
++      // `spec/Kaiwu「cfx 与权限」`); the mode-routing profile follows「调用约定（传参/返回寄存器）」: reserved cfx
 +      // ⇒ ILLI, allocated-but-unimplemented ⇒ CFXREG, a target `<mode>_cfxtrap`
 +      // mask denial ⇒ CFXPERM in the current monitor, otherwise CFXTRAP into
 +      // the named cfx.
@@ -2673,7 +2673,7 @@ index 0000000..4d73926
 +          // `ldm`/`stm` cannot be made precise, so it is reported as CFXMEM
 +          // (task baseline R7); the monitor may re-enter the whole
 +          // instruction.  `corrupt` is the same architectural outcome
-+          // (design note §3.3: denied/corrupt are one CFXMEM fallback).  The
++          // (design note: denied/corrupt are one CFXMEM fallback).  The
 +          // same holds for a MemRAS access: the RAS state is untouched.
 +          enterHmonMem(ip, memBeat)
 +        }.elsewhen(rasMemKind === 1.U) {
@@ -2700,7 +2700,7 @@ index 0000000..4d73926
 +          // `sc` after a reservation hit: the beat read on this path only runs
 +          // the memory path's read/write capability precheck — the loaded value
 +          // is **not** compared.  The key is address + width (spec/SimRISC-12
-+          // §1.1), so a changed word must not fail `sc` (m13-chipyard-002).
++          //), so a changed word must not fail `sc` (m13-chipyard-002).
 +          memStore := true.B
 +          memMulti := false.B
 +          memPacked := false.B
@@ -2829,7 +2829,7 @@ index 0000000..4d73926
 +          when(r.fault) {
 +            // A walker fault with detail 0 is the non-PTW class (a page-table
 +            // page outside the backed windows): plain CFXMEM (`DADAO-12`
-+            // §3.5).  Every real PTW fault carries one 16-bit detail bit.
++            //).  Every real PTW fault carries one 16-bit detail bit.
 +            when(r.detail === 0.U) {
 +              enterMemFault(r.info)
 +            }.otherwise {
@@ -2942,7 +2942,7 @@ index 0000000..4d73926
 +    }
 +    is(sCopy) {
 +      // One register per cycle: the source is read on the r0 port and written
-+      // through w0 in the same cycle (spec/SimRISC-02 §1).  Same-bank overlap
++      // through w0 in the same cycle (spec/SimRISC-02「寄存器组之间块赋值」).  Same-bank overlap
 +      // was rejected by the decoder, so source and destination never alias.
 +      copyIdx := copyIdx + 1.U
 +      when(copyIdx + 1.U === copyCount) { finish(ip + 4.U) }
@@ -2960,7 +2960,7 @@ index 0000000..4d73926
 +    is(sHalt) { }
 +  }
 +
-+  // ---- `cfx_power` power-control action (`DADAO-12 §4.12`) ----------------
++  // ---- `cfx_power` power-control action (`DADAO-12`) ----------------
 +  // `m16-chipyard-031`: an accepted write to `cfx_power cg8 rc1` whose bits 0-2
 +  // are non-zero raises a one-cycle action event.  The test machine has no
 +  // board-level power rail or reset tree, so every action ends the simulation
@@ -3071,7 +3071,7 @@ index 0000000..4d73926
 +  }
 +  when(state === sExec && d.isSwym && !execFault) {
 +    // `n` is the 12-bit delay parameter (immu18[11:0]); the total cost is
-+    // 1 + n cycles (`m19-chipyard-003`, spec/SimRISC-12 §2).  `swym-done` is
++    // 1 + n cycles (`m19-chipyard-003`, spec/SimRISC-12「空转指令」).  `swym-done` is
 +    // printed in the cycle `finish` runs, so `done - start + 1` is the total.
 +    printf(p"WumingCore: swym ip=0x${Hexadecimal(ip(47, 0))} imm=0x${Hexadecimal(inst(17, 0))} n=${inst(11, 0)} cycle=${cycles}\n")
 +    when(inst(11, 0) === 0.U) {
@@ -3160,7 +3160,7 @@ index 0000000..4d73926
 +    faultPrinted := true.B
 +    printf(p"WumingCore: fault ip=0x${Hexadecimal(ip(47, 0))} inst=0x${Hexadecimal(inst)} cycle=${cycles}\n")
 +  }
-+  // `cfx_power_ctrl` action (`DADAO-12 §4.12`): 0 = POWEROFF, 1 = HARD_RESET,
++  // `cfx_power_ctrl` action (`DADAO-12`): 0 = POWEROFF, 1 = HARD_RESET,
 +  // 2 = SOFT_RESET.  Printed in the commit cycle, before the halt, so a
 +  // `+verbose` run names why the simulation ended (`m16-chipyard-031`).
 +  when(state === sExec && gewu.io.power.valid) {

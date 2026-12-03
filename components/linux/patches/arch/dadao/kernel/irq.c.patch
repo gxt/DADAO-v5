@@ -1,13 +1,13 @@
 diff --git a/arch/dadao/kernel/irq.c b/arch/dadao/kernel/irq.c
 new file mode 100644
-index 000000000..5c4edad09
+index 000000000..20d41d97d
 --- /dev/null
 +++ b/arch/dadao/kernel/irq.c
 @@ -0,0 +1,171 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO async vector installation and the per-mode source masks
-+ * (ADR-0064; DADAO-12 §4.7/§5.4).
++ * (ADR-0064; DADAO-12).
 + *
 + * Two independent gates exist: the running mode monitor's `cg15 rc2`
 + * (`cfx_<monitor>_async_intr_mask`, bit = source cfxha, 0 = allow, reset all
@@ -15,7 +15,7 @@ index 000000000..5c4edad09
 + * always `cfx_hart`; its supv vector lives in
 + * `cg15 rc15` and the entry mode in `cg15 rc14` (fixed supv).  The vector is
 + * written and read back before any source is opened: a delivery that landed on
-+ * the reset value 0 would execute at address 0 (DADAO-12 §5.4).
++ * the reset value 0 would execute at address 0 (DADAO-12).
 + *
 + * The kernel runs in supv, so `cfx_smon cg15 rc2` is its own gate.  A user task
 + * runs against `cfx_umon cg15 rc2`; the kernel opens the same source bits there
@@ -48,7 +48,7 @@ index 000000000..5c4edad09
 + * kernel-context return uses the hart's own exit intent (ADR-0061 R3).
 + */
 +
-+/* Boot verdicts, guest segment of spec/Kaiwu §7.1 (time.c continues). */
++/* Boot verdicts, guest segment of spec/Kaiwu (time.c continues). */
 +#define K2_FAIL_ASYNC_VECTOR		0x11
 +#define K2_FAIL_ASYNC_MODE		0x12
 +#define K2_FAIL_RESUME_VECTOR		0x16

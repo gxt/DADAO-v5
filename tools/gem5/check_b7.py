@@ -34,7 +34,7 @@ What this gate verifies (GEM5-012t acceptance):
    `rdHD` operand.
 
 Provenance note (f2i NX): ``convert_f2i`` signals NX for a finite inexact
-conversion per ``contract-fp §3`` (SPEC-181t F5.3).  The ``g1_note`` of the
+conversion per contract-fp (SPEC-181t F5.3). The g1_note of the
 GEM5-002t matrix still says "f2i NX 未明" because it was written before that
 closure; the contract wins and the matrix file is not modified here.
 """

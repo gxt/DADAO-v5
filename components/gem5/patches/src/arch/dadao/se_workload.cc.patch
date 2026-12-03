@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..93cde52
+index 0000000..7497cca
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
 @@ -0,0 +1,6461 @@
@@ -61,8 +61,8 @@ index 0000000..93cde52
 +{
 +
 +// Linux/RISC-V syscall numbers used by the G1 static-musl startup path
-+// (contract-syscall §1.1: numbers live in rd15; values from the locked
-+// upstream table, contract-syscall §1.2).  The table is extended only with
++// (contract-syscall: numbers live in rd15; values from the locked
++// upstream table, contract-syscall). The table is extended only with
 +// the numbers the static tset actually reaches (GEM5-023t), never with a
 +// "whole syscall table".
 +constexpr uint64_t SysDup = 23;
@@ -213,7 +213,7 @@ index 0000000..93cde52
 +constexpr int AtNoAutomount = 0x800;
 +constexpr int AtEmptyPath = 0x1000;
 +
-+// Guest open(2) flags (asm-generic uapi, contract-syscall §1.2).  The values
++// Guest open(2) flags (asm-generic uapi, contract-syscall). The values
 +// are the guest ABI's, not the host's: the two happen to agree on x86-64 for
 +// everything except O_LARGEFILE, which is mapped explicitly below.
 +constexpr uint64_t TgtOCreat = 0x000040;
@@ -234,7 +234,7 @@ index 0000000..93cde52
 +constexpr uint64_t TgtOTmpfile = 0x410000;
 +
 +// Target struct layouts consumed by the static tset (asm-generic 64-bit
-+// uapi; contract-abi §1.7: every multi-byte field is big-endian).  The
++// uapi; contract-abi: every multi-byte field is big-endian). The
 +// offsets are written out explicitly because the guest kernel ABI, not the
 +// host compiler's padding, defines them.
 +constexpr size_t GuestStatSize = 128;
@@ -387,7 +387,7 @@ index 0000000..93cde52
 +    return intReg(DadaoISA::int_reg::RbBase + idx);
 +}
 +
-+/** The positional syscall arguments (contract-syscall §3).
++/** The positional syscall arguments (contract-syscall).
 + *
 + * Bit i of a syscall's mask is set iff positional argument i is an address:
 + * address arguments travel in the RB bank, scalars in the RD bank, and the two
@@ -397,7 +397,7 @@ index 0000000..93cde52
 + * linux-user/dadao/cpu_loop.c:dadao_argmask(); the three copies are a protocol
 + * invariant, not an oracle, and tools/qemu/check_syscall_abi.py fails when they
 + * drift apart.  Numbers are from the locked asm-generic table
-+ * (contract-syscall §1.1/§1.2); every dispatch arm below takes its arguments
++ * (contract-syscall); every dispatch arm below takes its arguments
 + * through SyscallArgs, so the bank choice is made here once and never by hand.
 + *
 + * A number that is absent yields mask 0 (everything in RD) -- musl's documented
@@ -715,7 +715,7 @@ index 0000000..93cde52
 +
 +/** Positional syscall arguments, decoded through the mask table.
 + *
-+ * The six slots the mask covers are read eagerly (contract-syscall §3: the stub
++ * The six slots the mask covers are read eagerly (contract-syscall: the stub
 + * declares the last slot pair, rd21/rb21), so a dispatch arm can index them in
 + * prototype order regardless of which bank each argument came from.
 + */
@@ -738,7 +738,7 @@ index 0000000..93cde52
 +    RegVal operator[](unsigned i) const { return values[i]; }
 +
 +  private:
-+    /** contract-syscall §3: six positional slots, both last ones declared. */
++    /** contract-syscall: six positional slots, both last ones declared. */
 +    static constexpr unsigned MaxArgs = 6;
 +    RegVal values[MaxArgs] = {};
 +};
@@ -1541,7 +1541,7 @@ index 0000000..93cde52
 +
 +    RegVal total = 0;
 +    for (uint64_t i = 0; i < iovcnt; ++i) {
-+        // struct iovec (contract-abi §1.7): {base, len}, 8 bytes each, BE.
++        // struct iovec (contract-abi): {base, len}, 8 bytes each, BE.
 +        const Addr base = readBigEndian64(&raw[i * IovecSize]);
 +        const uint64_t len = readBigEndian64(&raw[i * IovecSize + 8]);
 +        if (len == 0)
@@ -2696,7 +2696,7 @@ index 0000000..93cde52
 +/** brk(2): move the program break (the anonymous heap).
 + *
 + * Linux semantics (the reference for numbers, flags and errno is the locked
-+ * upstream table, contract-syscall §1.2/§5): brk(0) queries and returns the
++ * upstream table, contract-syscall): brk(0) queries and returns the
 + * current break; a successful move returns the new break; a failed one
 + * returns the *old* break and never -ENOMEM.  The heap may neither unmap the
 + * loaded image nor grow past the SE mmap window (the two share [image end,
@@ -3491,7 +3491,7 @@ index 0000000..93cde52
 +        return false;
 +    }
 +
-+    // Handler entry (contract-abi §4.1/§4.4, the same registers QEMU sets):
++    // Handler entry (contract-abi, the same registers QEMU sets):
 +    // sp = the frame, rd16 = sig, rb16 = &siginfo, rb17 = &ucontext.
 +    tc->setReg(rb(1), frame);
 +    tc->setReg(rd(16), sig);
@@ -5249,7 +5249,7 @@ index 0000000..93cde52
 +    ctc->setReg(rb(1), newsp);
 +    ctc->setReg(rd(8), RegVal(0));
 +    // CLONE_SETTLS installs the thread pointer: rb3 = rbtp (spec/DADAO-21 ABI,
-+    // contract-abi §1.2).  This is QEMU's cpu_set_tls equivalent; musl's
++    // contract-abi). This is QEMU's cpu_set_tls equivalent; musl's
 +    // __clone stub also writes it, which is why a raw clone needs this one.
 +    if (flags & CloneSetTls)
 +        ctc->setReg(rb(3), tls);
@@ -5784,7 +5784,7 @@ index 0000000..93cde52
 +    switch (nr) {
 +      case SysExit:
 +      case SysExitGroup: {
-+        // contract-syscall §6: process exit is a syscall, not an exit port.
++        // contract-syscall: process exit is a syscall, not an exit port.
 +        // The status is truncated to 8 bits, exactly like exitImpl.
 +        const int status = static_cast<int>(args[0]);
 +        doExit(tc, process, status, 0, nr == SysExitGroup);
@@ -5863,7 +5863,7 @@ index 0000000..93cde52
 +        break;
 +      }
 +
-+      // Signals (GEM5-024t).  Argument banks follow contract-syscall §3 and
++      // Signals (GEM5-024t).  Argument banks follow contract-syscall and
 +      // musl's __dadao_argmask (arch/dadao/syscall_arch.h).
 +      case SysKill: {
 +        result = doKill(tc, process, static_cast<int>(args[0]),
@@ -5995,7 +5995,7 @@ index 0000000..93cde52
 +        break;
 +      }
 +
-+      // Guest memory management (contract-syscall §3: pointers in rb, scalars
++      // Guest memory management (contract-syscall: pointers in rb, scalars
 +      // in rd, both banks counted from 16).
 +      case SysBrk: {
 +        result = doBrk(process, args[0]);
@@ -6042,7 +6042,7 @@ index 0000000..93cde52
 +      }
 +
 +      // File descriptor and file I/O surface (GEM5-023t).  Argument banks:
-+      // scalars in rd16.. and pointers in rb16.. (contract-syscall §3).
++      // scalars in rd16.. and pointers in rb16.. (contract-syscall).
 +      case SysDup: {
 +        result = doDup(process, static_cast<int>(args[0]));
 +        break;
@@ -6062,7 +6062,7 @@ index 0000000..93cde52
 +        // fcntl's kernel prototype is (fd, cmd, unsigned long arg), so musl's
 +        // argmask keeps all three in the RD bank -- a lock pointer arrives as
 +        // the integer value in slot 2, not as an RB pointer (contract-syscall
-+        // §3 assigns banks by the *syscall* prototype; arch/dadao/
++        // assigns banks by the *syscall* prototype; arch/dadao
 +        // syscall_arch.h lists SYS_fcntl in the mask-0 set).
 +        const uint64_t arg = args[2];
 +        result = doFcntl(tc, process, fd, cmd, arg, retry);
@@ -6293,7 +6293,7 @@ index 0000000..93cde52
 +        RegVal total = 0;
 +        bool failed = false;
 +        for (uint64_t i = 0; i < iovcnt; ++i) {
-+            // struct iovec (contract-abi §1.7): {base, len}, 8 bytes each, BE.
++            // struct iovec (contract-abi): {base, len}, 8 bytes each, BE.
 +            const uint64_t base = readBigEndian64(&raw[i * 16]);
 +            const uint64_t len = readBigEndian64(&raw[i * 16 + 8]);
 +            bool blocked = false;

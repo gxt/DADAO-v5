@@ -5,8 +5,8 @@
  * table and ``arch/dadao/wuming_latency.hh``; no gem5 headers and no gem5
  * build are needed, so the figure can be checked on its own.
  *
- * Checked contract (``spec/SimRISC-12 §2`` / ``.tao/contracts/contract-isa
- * §13.1``, user ruling 2026-11-27):
+ * Checked contract (spec/SimRISC-12.tao/contracts/contract-isa
+ * , user ruling 2026-11-27):
  *   * N = immu18[11:0], 12 bits, no cap (0 <= N <= 4095);
  *   * total cycles = 2 + N; ``extraFromTotal`` therefore returns 1 + N, which
  *     is the single lump timing.cc reschedules the next fetch by;

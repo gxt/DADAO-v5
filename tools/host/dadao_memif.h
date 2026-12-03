@@ -2,7 +2,7 @@
 //
 // Wraps a TSI transport in fesvr's chunked_memif_t, forces the target to
 // **big endian**, and enforces the Tiny SRAM address whitelist from
-// spec/Kaiwu-测试机运行环境.md §6.2.1: host TSI may only touch
+// spec/Kaiwu-测试机运行环境.md : host TSI may only touch
 // [0xffff_ff00_0000, 0xffff_ff04_0000).
 #ifndef DADAO_HOST_DADAO_MEMIF_H
 #define DADAO_HOST_DADAO_MEMIF_H
@@ -19,11 +19,11 @@
 
 namespace dadao {
 
-// Kaiwu-Tiny main SRAM (spec §1.1 / §6.2.1).
+// Kaiwu-Tiny main SRAM (spec).
 constexpr addr_t kSramBase = 0xffff'ff00'0000ULL;
 constexpr size_t kSramSize = 0x4'0000;  // 256 KiB
 
-// Fixed offsets inside the main SRAM (spec §6.2.1, m19-spec-005).
+// Fixed offsets inside the main SRAM (spec , m19-spec-005).
 constexpr addr_t kVersionOff = 0x0000;    // 8 B
 constexpr addr_t kExitBlockOff = 0x0030;  // 16 B: +0x30 reason, +0x38 code
 constexpr addr_t kMailboxOff = 0x0100;    // 8 B magic

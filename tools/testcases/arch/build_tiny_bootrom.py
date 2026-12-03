@@ -2,8 +2,8 @@
 """Build the Kaiwu-Tiny 8 KiB fixed BootROM image (m12-chipyard-007; m19 layout).
 
 Spec source: ``spec/Kaiwu-测试机运行环境.md``
-  * §6.1  image index table (16-byte big-endian header + 32-byte entries);
-  * §6.2  Tiny layout and the hmon load contract (M19 8 KiB geometry):
+  * image index table (16-byte big-endian header + 32-byte entries);
+  * Tiny layout and the hmon load contract (M19 8 KiB geometry):
 
       image offset 0x0000-0x07FF  power boot stub   (flat, reset vector, <=2 KiB)
                    0x0800-0x13FF  hmon source seg  (flat, hmon SRAM base, <=3 KiB)
@@ -11,19 +11,19 @@ Spec source: ``spec/Kaiwu-测试机运行环境.md``
                    0x1F00-0x1F2F  image index table (count = 1, type = 1, 48 B)
                    0x1F30-0x1FFF  reserved          (all zero)
 
-The builder *packs*; the firmware validates.  Every condition §6.1/§6.2 asks the
+The builder *packs*; the firmware validates. Every condition / asks the
 builder to enforce is enforced here and makes the tool exit non-zero:
 
   * power/hmon segment size <= 2 KiB / 3 KiB (link-time asserts also guard this);
   * the segments are linked at the addresses the layout implies
     (power e_entry == BootROM base, hmon e_entry == hmon SRAM base);
-  * the hmon code matches the §6.2 data-page contract (0x0C00-0x0CFF outside the
+  * the hmon code matches the data-page contract (0x0C00-0x0CFF outside the
     copied segment): the handler addresses the page through one second base
     register, whose bootstrap is the only rb0-relative 8-byte ld/st and reaches
     the page; see ``hmon_layout_problems`` for the exact checks;
   * the hmon table entry is 8-byte aligned (`offset`/`size`) and points at the
     hmon segment; `flags` bit31:3 are zero and bit2 is clear (a flat segment has
-    no ELF structure to check, §6.1);
+    no ELF structure to check,);
   * `boot_magic` sits below the semihosting tag range and is patched into the
     power stub's ``trap cfx_hmon, <magic>`` instruction;
   * the image is exactly 8 KiB; the reserved regions and every unused table
@@ -59,7 +59,7 @@ COUNT = 1
 DEFAULT_BOOT_MAGIC = 0x30001
 SEMIHOST_TAG = 0x3FF00
 
-# spec/Kaiwu §6.2 — fixed Tiny layout (image offsets, M19 8 KiB geometry).
+# spec/Kaiwu — fixed Tiny layout (image offsets, M19 8 KiB geometry).
 BOOTROM_SIZE = 0x2000
 POWER_SEG_OFF = 0x0000
 POWER_SEG_MAX = 0x0800
@@ -73,11 +73,11 @@ TABLE_ENT = 32
 # 表后保留尾（0x1F30-0x1FFF）也必须全零。
 TABLE_END = TABLE_OFF + TABLE_SIZE
 
-# spec/DADAO-12 §2.1 / contracts/machine.yaml (tiny).
+# spec/DADAO-12 / contracts/machine.yaml (tiny).
 BOOTROM_BASE = 0xFFFF_FFFF_0000
 HMON_BASE = 0x0FFF_0000_0000
 
-# hmon SRAM partitioning (spec/Kaiwu §6.2, M19 8 KiB geometry):
+# hmon SRAM partitioning (spec/Kaiwu, M19 8 KiB geometry):
 #   code 0x0000-0x0BFF  (<= 3 KiB; occupied by the copied source segment)
 #   data 0x0C00-0x0CFF  (256 B, initial 0; *outside* the image segment --
 #                        power copies only `size` bytes, i.e. the code)
@@ -148,7 +148,7 @@ def ldst_imm(word):
 
 
 def hmon_layout_problems(hmon):
-    """Static re-read of the hmon code against the §6.2 data-page contract.
+    """Static re-read of the hmon code against the data-page contract.
 
     The handler cannot address 0x0C00 with a single `rb0`-relative ld/st (the
     immediate is a signed 12-bit field, spec/SimRISC-01) and `rb0` reads as the
@@ -166,7 +166,7 @@ def hmon_layout_problems(hmon):
     """
     problems = []
     words = [be32(hmon, off) for off in range(0, len(hmon) - 3, 4)]
-    # §6.1 `size` is 8-byte aligned: strip the zero padding the builder appends.
+    # `size` is 8-byte aligned: strip the zero padding the builder appends.
     while words and words[-1] == 0:
         words.pop()
     if not words:
@@ -370,7 +370,7 @@ def build(args, max_segment, boot_magic, hmon_flags, out_name):
     if len(power_bin) % 4 or len(hmon_bin) % 4:
         raise BuildError("power/hmon flat segment is not 4-byte aligned in size")
 
-    # spec/Kaiwu §6.2: the hmon source segment is the *code* region only; the
+    # spec/Kaiwu: the hmon source segment is the *code* region only; the
     # data page at 0x0C00 must stay outside it (power copies `size` bytes).
     for slot_name, slot in (("cause_id", HMON_SLOT_CAUSE_ID),
                             ("cause_ip", HMON_SLOT_CAUSE_IP),
@@ -398,7 +398,7 @@ def build(args, max_segment, boot_magic, hmon_flags, out_name):
         raise BuildError("power segment is %d bytes > %d"
                          % (len(power_bin), min(max_segment, POWER_SEG_MAX)))
     hmon_raw = len(hmon_bin)
-    hmon_size = align8(hmon_raw)  # §6.1 entry `size` is 8-byte aligned
+    hmon_size = align8(hmon_raw)  # entry `size` is 8-byte aligned
     if hmon_size > min(max_segment, HMON_SEG_MAX):
         raise BuildError("hmon segment is %d bytes > %d"
                          % (hmon_size, min(max_segment, HMON_SEG_MAX)))
@@ -434,7 +434,7 @@ def build(args, max_segment, boot_magic, hmon_flags, out_name):
 
 
 def verify_image(image, boot_magic, hmon_flags):
-    """Independent re-read of the produced bytes against §6.1/§6.2."""
+    """Independent re-read of the produced bytes against /."""
     if len(image) != BOOTROM_SIZE:
         raise BuildError("verify: image is %d bytes, expected %d"
                          % (len(image), BOOTROM_SIZE))
@@ -471,7 +471,7 @@ def verify_image(image, boot_magic, hmon_flags):
         raise BuildError("verify: power segment is empty")
     if not any(image[HMON_SEG_OFF:HMON_SEG_OFF + size]):
         raise BuildError("verify: hmon segment is empty")
-    # spec/Kaiwu §6.2: re-read the data-page contract from the produced image.
+    # spec/Kaiwu: re-read the data-page contract from the produced image.
     hmon = image[HMON_SEG_OFF:HMON_SEG_OFF + size]
     if len(hmon) < HMON_CODE_MIN:
         raise BuildError("verify: hmon code is shorter than %#x" % HMON_CODE_MIN)

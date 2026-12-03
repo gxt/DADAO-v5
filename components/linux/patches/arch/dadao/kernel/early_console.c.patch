@@ -1,17 +1,17 @@
 diff --git a/arch/dadao/kernel/early_console.c b/arch/dadao/kernel/early_console.c
 new file mode 100644
-index 000000000..d60620f57
+index 000000000..ea7566ad0
 --- /dev/null
 +++ b/arch/dadao/kernel/early_console.c
 @@ -0,0 +1,265 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * DADAO semihosting console — K1 early console (contract-semihosting §1-§4).
++ * DADAO semihosting console — K1 early console (contract-semihosting -).
 + *
 + * `trap cfx0, 0x3FF00` is the fixed semihosting tag: immu18 only carries
 + * 0x3FF00, the **service number goes in rd16** and the argument-block pointer
-+ * in **rb16** (§2); the scalar result comes back in rd8 and the IP is stepped
-+ * past the trap by the responder (§4).
++ * in **rb16** ; the scalar result comes back in rd8 and the IP is stepped
++ * past the trap by the responder .
 + *
 + * The pointer handed to the responder must be a **PA**: on Vast the responder
 + * reads guest memory through QEMU's debug/identity translation, which does not
@@ -57,7 +57,7 @@ index 000000000..d60620f57
 +/*
 + * Physical address of a kernel pointer, as the semihosting responder sees it.
 + * __pa() is a 64-bit subtraction; the ABI address is 48 bits wide
-+ * (contract-abi §1.7), so the carry-out has to be dropped *before* the value
++ * (contract-abi), so the carry-out has to be dropped *before* the value
 + * is handed over: the responder reads the register raw, it does not truncate
 + * the way an instruction operand is truncated.
 + */
@@ -117,8 +117,8 @@ index 000000000..d60620f57
 +/*
 + * Printing from inside an exception frame is illegal on this machine: the
 + * console is `trap cfx0, 0x3FF00`, and a `trap` sets `inner_cfx_code` to its
-+ * target (spec/DADAO-12 §5.2 step 6), so the frame's own `escape <cfx>` would
-+ * then fail with CFXESC (§5.3 step 0).  The exception handlers therefore raise
++ * target (spec/DADAO-12 step 6), so the frame's own `escape <cfx>` would
++ * then fail with CFXESC (第 0 步).  The exception handlers therefore raise
 + * `dadao_in_frame` while they run, and messages produced there are **queued**
 + * instead of written; the queue is flushed by the first print from outside a
 + * frame (which, in the kernel's control flow, is the first point where the
@@ -172,8 +172,8 @@ index 000000000..d60620f57
 +/*
 + * Printing from inside an exception frame is illegal here: the console is
 + * `trap cfx0, 0x3FF00`, and a `trap` sets `inner_cfx_code` to its target
-+ * (spec/DADAO-12 §5.2 step 6), so the frame's own `escape <cfx>` would fail
-+ * with CFXESC (§5.3 step 0).  While `dadao_in_frame` is set, messages are
++ * (spec/DADAO-12 step 6), so the frame's own `escape <cfx>` would fail
++ * with CFXESC (第 0 步).  While `dadao_in_frame` is set, messages are
 + * dropped; the exception handlers record numbers instead and
 + * `dadao_flog_report()` prints them from a frame-free context.
 + *
@@ -200,7 +200,7 @@ index 000000000..d60620f57
 +
 +/*
 + * Stop the machine.  SYS_EXIT takes the 64-bit block {reason, subcode}; the
-+ * subcode becomes the host process exit status (§5), so K1 uses it to carry
++ * subcode becomes the host process exit status, so K1 uses it to carry
 + * the kernel's own result.
 + */
 +void __noreturn dadao_early_exit(unsigned long code)

@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala
 new file mode 100644
-index 0000000..cd527fa
+index 0000000..4fa5c5e
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala
 @@ -0,0 +1,258 @@
@@ -13,7 +13,7 @@ index 0000000..cd527fa
 +// which run in the pipelined `WumingMul` unit since m19-chipyard-014).  Semantics are
 +// taken from spec/SimRISC-04 (64-bit data operations), spec/SimRISC-05 (64-bit
 +// address operations), spec/SimRISC-08/09/10 (32/16/8-bit data operations) and
-+// spec/SimRISC-12 §3 (bit scan / bit count); nothing is borrowed from RISC-V:
++// spec/SimRISC-12「位扫描与位计数 ctlz/cttz/ctpop（orri 格式）」 (bit scan / bit count); nothing is borrowed from RISC-V:
 +//
 +//   * arithmetic on the `rrrr` dual-destination forms produces a full 128-bit
 +//     result: `hi` is the carry/borrow (unsigned variants) or the high 64 bits
@@ -28,9 +28,9 @@ index 0000000..cd527fa
 +//   * shift/rotate amounts are the low `log2(width)` bits of `shamt`; `ext`
 +//     takes the start bit in `shamt`.
 +//   * `rev` reverses the unit order inside every block (spec/SimRISC-04
-+//     §2.2.1); `ctpop`/`ctlz`/`cttz` operate on `source[hd:0]` where `hd` is
-+//     the immediate (spec/SimRISC-12 §3); `clmul` is the GF(2) 128-bit
-+//     product (spec/SimRISC-04 §1.5).
++//); `ctpop`/`ctlz`/`cttz` operate on `source[hd:0]` where `hd` is
++//     the immediate (spec/SimRISC-12「位扫描与位计数 ctlz/cttz/ctpop（orri 格式）」); `clmul` is the GF(2) 128-bit
++//     product (spec/SimRISC-04「无进位乘法」).
 +//
 +// `opWidth` is a code, not a byte count: 0 = byte (8), 1 = wyde (16),
 +// 2 = tetra (32), 3 = octa (64).
@@ -84,7 +84,7 @@ index 0000000..cd527fa
 +  val CLMUL128 = 36.U(6.W)
 +  // m12-chipyard-011 (FP infrastructure)
 +  val SET_W    = 37.U(6.W) // set.w rf: replace the selected wyde only
-+  val SGNJ     = 38.U(6.W) // copySign (spec/SimRISC-07 §3)
++  val SGNJ     = 38.U(6.W) // copySign (spec/SimRISC-07「浮点符号位操作指令」)
 +  val SGNN     = 39.U(6.W) // negated copySign
 +}
 +
@@ -139,7 +139,7 @@ index 0000000..cd527fa
 +  // ---- carry-less multiply (clmul.o) -----------------------------------
 +  // sum over i of (b[i] ? a << i : 0) with XOR between the terms: bit i of b
 +  // contributes a shifted copy, and "no carry" means the contributions are
-+  // combined with XOR (spec/SimRISC-04 §1.5).
++  // combined with XOR (spec/SimRISC-04「无进位乘法」).
 +  val clmul = (0 until 64).map { i =>
 +    Mux(io.b(i), (io.a.pad(128) << i)(127, 0), 0.U(128.W))
 +  }.reduce(_ ^ _)
@@ -172,7 +172,7 @@ index 0000000..cd527fa
 +  // Every block of S = 8 << opWidth bits is cut into S/k units and the unit
 +  // order inside the block is reversed; the unit's own bit order is kept.
 +  // The block positions themselves are not swapped (so `rev.t k=8` is a pure
-+  // bswap32, spec/SimRISC-08 §2.1).
++  // bswap32, spec/SimRISC-08「逐块反转 rev.t（orri 格式）」).
 +  def revBlock(x: UInt, s: Int, k: Int): UInt = {
 +    val units = s / k
 +    Cat((0 until (64 / s)).reverse.flatMap { b =>
@@ -187,7 +187,7 @@ index 0000000..cd527fa
 +      2.U -> revFor(32, Seq(1, 2, 4, 8, 16)),
 +      1.U -> revFor(16, Seq(1, 2, 4, 8))))
 +
-+  // ---- ctlz / cttz / ctpop (spec/SimRISC-12 §3) --------------------------
++  // ---- ctlz / cttz / ctpop (spec/SimRISC-12「位扫描与位计数 ctlz/cttz/ctpop（orri 格式）」) --------------------------
 +  // The valid range is `source[hd:0]`; a zero range yields hd + 1 for the two
 +  // scan instructions (defined, not undefined) and 0 for popcount.
 +  val nHd     = io.shamt +& 1.U // 1..64
@@ -205,7 +205,7 @@ index 0000000..cd527fa
 +  val immWyde   = (io.b << wydeShift)(63, 0)
 +  val wydeMask  = ("hffff".U(64.W) << wydeShift)(63, 0)
 +
-+  // ---- floating-point sign injection (spec/SimRISC-07 §3) --------------
++  // ---- floating-point sign injection (spec/SimRISC-07「浮点符号位操作指令」) --------------
 +  // Only the format's sign bit moves; every other bit comes from the first
 +  // source.  `opWidth` 2 = ft (sign at bit 31), 3 = fo (sign at bit 63).
 +  val sgnMask =
@@ -223,7 +223,7 @@ index 0000000..cd527fa
 +    is(WumingAluOp.ADD128_U) { hi := addU(127, 64); lo := addU(63, 0) }
 +    is(WumingAluOp.ADD128_S) { hi := addS(127, 64); lo := addS(63, 0) }
 +    // ZX subtract: rdHA is the borrow itself (0 or 1), not the high half of
-+    // the 128-bit wrap (spec/SimRISC-04 §1.1).
++    // the 128-bit wrap (spec/SimRISC-04「加减操作」).
 +    is(WumingAluOp.SUB128_U) { hi := Mux(io.a < io.b, 1.U(64.W), 0.U(64.W)); lo := subU(63, 0) }
 +    is(WumingAluOp.SUB128_S) { hi := subS(127, 64); lo := subS(63, 0) }
 +    is(WumingAluOp.CLMUL128) { hi := clmul(127, 64); lo := clmul(63, 0) }

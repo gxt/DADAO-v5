@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelLowering.cpp b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
 new file mode 100644
-index 000000000..5a30c3387
+index 000000000..3b4ff8d8e
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
 @@ -0,0 +1,3160 @@
@@ -79,14 +79,14 @@ index 000000000..5a30c3387
 +// only place that sees the marker and turn it back into a 64-bit LocVT.
 +//===----------------------------------------------------------------------===//
 +
-+/// RF argument slots, in allocation order (contract-abi.md §4.1).
++/// RF argument slots, in allocation order (contract-abi.md).
 +static const MCPhysReg DADAOArgRFRegs[] = {
 +    DADAO::rf16, DADAO::rf17, DADAO::rf18, DADAO::rf19,
 +    DADAO::rf20, DADAO::rf21, DADAO::rf22, DADAO::rf23,
 +    DADAO::rf24, DADAO::rf25, DADAO::rf26, DADAO::rf27,
 +    DADAO::rf28, DADAO::rf29, DADAO::rf30, DADAO::rf31};
 +
-+/// RF return slots (contract-abi.md §4.4).
++/// RF return slots (contract-abi.md).
 +static const MCPhysReg DADAORetRFRegs[] = {
 +    DADAO::rf8,  DADAO::rf9,  DADAO::rf10, DADAO::rf11,
 +    DADAO::rf12, DADAO::rf13, DADAO::rf14, DADAO::rf15};
@@ -199,10 +199,10 @@ index 000000000..5a30c3387
 +  // M9 (LLVM-127t): narrow integer types are legal.  The ISA has 8/16/32-bit
 +  // arithmetic, compare and shift instructions that operate on the low N bits
 +  // and write the canonical 64-bit extension themselves (contract-isa.md
-+  // §10/§11/§12: `*.st` sign-extends, `*.ut` zero-extends), so a narrow value
++  // `*.st` sign-extends, `*.ut` zero-extends), so a narrow value
 +  // lives directly in a 64-bit GPRD register.  A narrow value does not carry a
 +  // defined upper half -- every 64-bit consumer extends it explicitly
-+  // (SIGN_EXTEND/ZERO_EXTEND select ext.so/ext.uo, contract-abi.md §4.2), and
++  // (SIGN_EXTEND/ZERO_EXTEND select ext.so/ext.uo, contract-abi.md), and
 +  // the ABI boundary extensions stay in LowerCall/LowerReturn/LowerCallResult.
 +  //
 +  // Only the operations the ISA can perform at these widths become Legal;
@@ -268,7 +268,7 @@ index 000000000..5a30c3387
 +                       VT, Custom);
 +  }
 +  // Narrow byte swap: `rev.t k = 8` is bswap32 and `rev.w k = 8` is bswap16
-+  // (contract-isa.md §6.4.3).  bswap.i8 is an identity and never reaches ISel.
++  // (contract-isa.md). bswap.i8 is an identity and never reaches ISel.
 +  setOperationAction(ISD::BSWAP, MVT::i32, Legal);
 +  setOperationAction(ISD::BSWAP, MVT::i16, Legal);
 +
@@ -302,7 +302,7 @@ index 000000000..5a30c3387
 +  // target is a C data value (function pointer / `&&label`, RD bank).  Marking
 +  // it Custom lets LowerBRIND copy the target into a GPRB virtual register
 +  // (CopyToReg -> rd2rb when it comes from RD) and the custom selector emit
-+  // `jump rbtarget, rd0, 0` (contract-isa.md §8.3).  This is separate from
++  // `jump rbtarget, rd0, 0` (contract-isa.md). This is separate from
 +  // ISD::BR_JT on purpose: a jump table is an absolute case-address table that
 +  // is loaded as part of the dispatch sequence, while BRIND's target is
 +  // already a computed value.
@@ -310,7 +310,7 @@ index 000000000..5a30c3387
 +
 +  // Local-exec TLS (LLVM-100t): ISD::GlobalTLSAddress has no pattern.  Marking
 +  // it Custom gives LowerGlobalTLSAddress the chance to build TP + TPOFF
-+  // (TP = rb3, contract-abi.md §1.3) and to reject the dynamic models
++  // (TP = rb3, contract-abi.md) and to reject the dynamic models
 +  // explicitly (they need relocations 10/11/12, `D2`/LLVM-117t).
 +  setOperationAction(ISD::GlobalTLSAddress, MVT::i64, Custom);
 +
@@ -328,7 +328,7 @@ index 000000000..5a30c3387
 +  // surviving SETCC (the i1 result is promoted to i64) or a SELECT_CC (a
 +  // ternary / -O2 if-conversion).  Both are custom: the cmp* result {-1,0,1}
 +  // is normalised to 0/1 and the select is a cs.* conditional assignment
-+  // (contract-isa.md §6.2/§6.5).  SETCC is keyed by the *compared* type (i64),
++  // (contract-isa.md). SETCC is keyed by the *compared* type (i64),
 +  // SELECT_CC/SELECT by the *result* type (i64) -- the i64 result also covers
 +  // an FP comparison selecting integer arms, handled uniformly by
 +  // LowerCmpSelect.
@@ -341,7 +341,7 @@ index 000000000..5a30c3387
 +  // custom so they reuse LowerCmpSelect -- the same fp compare (foqcmp/ftqcmp)
 +  // feeding a cs.* conditional assignment that the integer path uses -- which
 +  // now returns a value of the arm type (the cs.*_rd form for integer arms, the
-+  // cs.*_rrrr_rf form for FP arms; contract-fp.md §8/§10, contract-isa.md §6.5).
++  // cs.*_rrrr_rf form for FP arms; contract-fp.md, contract-isa.md).
 +  setOperationAction(ISD::SETCC, MVT::f32, Custom);
 +  setOperationAction(ISD::SETCC, MVT::f64, Custom);
 +  setOperationAction(ISD::SELECT_CC, MVT::f32, Custom);
@@ -389,7 +389,7 @@ index 000000000..5a30c3387
 +  // select -- and, worse, an any-extending load is not the fpext the IR asked
 +  // for (the high 32 bits are undefined, not the double's exponent).  Marking
 +  // the extension illegal disables the fold and lets the fpext reach ISel,
-+  // where it selects the hardware ft2fo conversion (contract-fp.md §2).  Same
++  // where it selects the hardware ft2fo conversion (contract-fp.md). Same
 +  // fix as AMDGPU/LoongArch/PPC/CSKY.
 +  setLoadExtAction(ISD::EXTLOAD, MVT::f64, MVT::f32, Expand);
 +
@@ -406,7 +406,7 @@ index 000000000..5a30c3387
 +  // (f64<-f32) EXTLOAD fix above (LLVM-079t); same setting as AMDGPU / Sparc.
 +  setTruncStoreAction(MVT::f64, MVT::f32, Expand);
 +
-+  // Varargs (LLVM-102t B; spec DADAO-21 §3.3, ADR-0031 D1/D2/D4).  The va_list
++  // Varargs (LLVM-102t B; spec DADAO-21, ADR-0031 D1/D2/D4). The va_list
 +  // is a seven-field three-cursor structure.  The callee snapshots the unused
 +  // argument registers in its own frame (LowerFormalArguments), va_start fills
 +  // the cursors/counters/stack pointer, va_arg is emitted by clang (which owns
@@ -447,7 +447,7 @@ index 000000000..5a30c3387
 +    setOperationAction(
 +        {ISD::FADD, ISD::FSUB, ISD::FMUL, ISD::FDIV, ISD::FSQRT, ISD::FNEG},
 +        VT, Legal);
-+    // Fused multiply-add (LLVM-123t; contract-fp.md §fma = SimRISC-07 §2.5).
++    // Fused multiply-add (LLVM-123t; contract-fp.md §fma = SimRISC-07).
 +    // `ISD::FMA` is exactly "a*b+c with a single rounding", which is what
 +    // `fofma`/`ftfma` do (one destination + three sources, no 2-address tie),
 +    // so it is Legal and selected 1:1 by DADAOCodeGen.td.  `llvm.fma` maps to
@@ -472,7 +472,7 @@ index 000000000..5a30c3387
 +    setOperationAction({ISD::FCEIL, ISD::FFLOOR, ISD::FTRUNC, ISD::FROUND,
 +                        ISD::FROUNDEVEN, ISD::FRINT, ISD::FNEARBYINT},
 +                       VT, Legal);
-+    // Min/max (LLVM-124t; contract-fp.md §minmax = SimRISC-07 §2.4).  The ISA
++    // Min/max (LLVM-124t; contract-fp.md §minmax = SimRISC-07). The ISA
 +    // instructions `ftmin`/`ftmax`/`fomin`/`fomax` ARE IEEE 754-2019
 +    // minimumNumber/maximumNumber (single NaN -> the other operand, double NaN
 +    // -> canonical qNaN, sNaN raises NV, -0 < +0, no rounding), so both node
@@ -511,11 +511,11 @@ index 000000000..5a30c3387
 +    setOperationAction({ISD::FMINNUM, ISD::FMAXNUM}, VT, Custom);
 +  }
 +  // P1 (LLVM-080t; INTEG-033k §裁定汇总 #6) -- double-precision copysign/fabs
-+  // use the ISA sign-injection instruction `fosgnj` (contract-fp.md §7:
++  // use the ISA sign-injection instruction `fosgnj` (contract-fp.md:
 +  // sgnj(rfHC, rfHD) = copySign(rfHC, rfHD)).  Both are made Legal and matched
 +  // by a direct pattern (DADAOCodeGen.td): copysign(a, b) is `fosgnj(a, b)`,
 +  // and fabs(x) is `fosgnj(x, +0.0)` against a sign source of all-zero bits
-+  // (contract-fp.md §7: the sign bit of the sign operand is copied, so a zero
++  // (contract-fp.md: the sign bit of the sign operand is copied, so a zero
 +  // sign source gives the absolute value).
 +  //
 +  // NB: FABS must be Legal, NOT left as Expand.  If FABS is Expand while
@@ -541,11 +541,11 @@ index 000000000..5a30c3387
 +  //     canonical result, so `x * 1.0` (the generic expansion, which also
 +  //     quietens an sNaN and can raise NV/NX) is both larger and less faithful.
 +  //     Custom lowering returns the operand unchanged.
-+  //   * ISD::IS_FPCLASS -> focls/ftcls + mask (contract-fp.md §9).
++  // * ISD:IS_FPCLASS -> focls/ftcls + mask (contract-fp.md).
 +  //   * ISD::FLDEXP -> fosclb/ftsclb with the exponent in `rdHD`
-+  //     (contract-fp.md §5; SPEC-181t C1).
++  // (contract-fp.md; SPEC-181t C1).
 +  //   * ISD::GET_ROUNDING / ISD::SET_ROUNDING -> rf0[33:32]
-+  //     (contract-fp.md §1).  GET_ROUNDING is keyed on its i32 result,
++  // (contract-fp.md). GET_ROUNDING is keyed on its i32 result,
 +  //     SET_ROUNDING on MVT::Other (it is a chain node).
 +  setOperationAction(ISD::FCANONICALIZE, MVT::f64, Custom);
 +  setOperationAction(ISD::FCANONICALIZE, MVT::f32, Custom);
@@ -556,7 +556,7 @@ index 000000000..5a30c3387
 +  setOperationAction(ISD::GET_ROUNDING, MVT::i32, Custom);
 +  setOperationAction(ISD::SET_ROUNDING, MVT::Other, Custom);
 +
-+  // Saturating float->int (LLVM-126t; contract-fp.md §3).  These nodes are
++  // Saturating float->int (LLVM-126t; contract-fp.md). These nodes are
 +  // keyed on the *integer result* type.  i64/i32 use the hardware conversion
 +  // (fo2io/fo2uo/fo2it/fo2ut, which saturates and raises NV); i8/i16 have no
 +  // hardware form, so they keep the generic, libcall-free expansion.
@@ -588,7 +588,7 @@ index 000000000..5a30c3387
 +  // Bit-manipulation builtins (LLVM-128t; supersedes the LLVM-079t `Expand`
 +  // decision, whose premise -- "the ISA has no bit-scan / population-count
 +  // instruction" -- no longer holds: `ctlz`/`cttz`/`ctpop` exist since
-+  // SPEC-143t/ADR-0012 D11, contract-isa.md §6.4.4).  Each is one instruction
++  // SPEC-143t/ADR-0012 D11, contract-isa.md). Each is one instruction
 +  // (patterns in DADAOCodeGen.td) with `hd = 63`, i.e. bits [63:0]:
 +  //   * ctlz(0) = 64 and cttz(0) = 64 (an all-zero `hd` field counts hd+1),
 +  //     exactly the *defined* LLVM results, so the defined `CTLZ`/`CTTZ`
@@ -604,7 +604,7 @@ index 000000000..5a30c3387
 +                     MVT::i64, Legal);
 +
 +  // Byte swap (LLVM-128t; supersedes LLVM-097t's `Expand`).  `rev.o rd, rs, 8`
-+  // is a 64-bit byte swap (ADR-0012 D10, contract-isa.md §6.4.3: reverse the
++  // is a 64-bit byte swap (ADR-0012 D10, contract-isa.md: reverse the
 +  // eight 8-bit elements of the block), so ISD::BSWAP i64 is Legal and matched
 +  // by a pattern.  Since LLVM-127t i32 and i16 are legal too, so bswap32 is
 +  // the single `rev.t k = 8` and bswap16 the single `rev.w k = 8` (patterns in
@@ -847,7 +847,7 @@ index 000000000..5a30c3387
 +    CallingConv::ID /*CallConv*/, MachineFunction & /*MF*/, bool /*IsVarArg*/,
 +    const SmallVectorImpl<ISD::OutputArg> &Outs, LLVMContext & /*Context*/,
 +    const Type * /*RetTy*/) const {
-+  // M6 (contract-abi.md §6.1): the return registers are rd8..rd15 / rb8..rb15,
++  // M6 (contract-abi.md): the return registers are rd8..rd15 / rb8..rb15,
 +  // i.e. at most K = 8 values per bank.  Each bank is counted independently;
 +  // as soon as any bank would need a 9th value the whole return is demoted to
 +  // a hidden sret pointer (SelectionDAGBuilder inserts it as the first address
@@ -857,7 +857,7 @@ index 000000000..5a30c3387
 +  // and SelectionDAGBuilder::LowerCallTo), whose ArgFlags do *not* carry the
 +  // pointer bit; the per-element OrigTy is the authoritative bank witness
 +  // (GetReturnInfo sets OrigTy to the flattened element type).  The three
-+  // return banks rd/rb/rf (contract-abi.md §6.1) are counted independently.
++  // return banks rd/rb/rf (contract-abi.md) are counted independently.
 +  unsigned NumInt = 0, NumPtr = 0, NumFP = 0;
 +  for (const ISD::OutputArg &Arg : Outs) {
 +    const Type *Ty = Arg.OrigTy;
@@ -865,7 +865,7 @@ index 000000000..5a30c3387
 +      if (++NumPtr > 8)
 +        return false;
 +    } else if (Ty && Ty->isFloatingPointTy()) {
-+      // rf8..rf15 (M6, contract-abi.md §4.4/§6.1, LLVM-066t).
++      // rf8..rf15 (M6, contract-abi.md, LLVM-066t).
 +      if (++NumFP > 8)
 +        return false;
 +    } else {
@@ -1100,14 +1100,14 @@ index 000000000..5a30c3387
 +    SDValue Chain, CallingConv::ID CallConv, bool IsVarArg,
 +    const SmallVectorImpl<ISD::InputArg> &Ins, const SDLoc &DL,
 +    SelectionDAG &DAG, SmallVectorImpl<SDValue> &InVals) const {
-+  // M3 scalar calling convention (contract-abi.md §4, ADR-0018 C4/C2):
++  // M3 scalar calling convention (contract-abi.md, ADR-0018 C4/C2):
 +  //   - scalar args -> rd16..rd31, pointer args -> rb16..rb31, each bank
 +  //     counted independently (CC_DADAO);
 +  //   - register-exhausted args come from the shared, declaration-ordered
 +  //     stack area at incoming_sp + 0 (C4 D1);
 +  //   - the caller has already canonicalised a narrow (<8B) argument (C4 D2),
 +  //     so the callee only records the asserted extension.
-+  // M6 (contract-abi.md §6): varargs, byval (>64B aggregate passed indirectly)
++  // M6 (contract-abi.md): varargs, byval (>64B aggregate passed indirectly)
 +  // and sret (hidden return pointer) are all supported.  byval and sret arrive
 +  // as pointer arguments and CC_DADAO routes them to the RB bank (sret via the
 +  // CCIfSRet rule to rb16); nest remains unsupported.
@@ -1152,7 +1152,7 @@ index 000000000..5a30c3387
 +      // Bank comes from the register CC_DADAO actually assigned (rb* for
 +      // pointers, rd* for scalars, rf* for floating point); the vreg class must
 +      // match it so the register allocator cannot put a value in the wrong bank
-+      // (C1/C2; FP: contract-abi.md §4.1).  A binary128 half is a 64-bit
++      // (C1/C2; FP: contract-abi.md). A binary128 half is a 64-bit
 +      // integer part even though it lives in an RF slot (LLVM-106t): keep it in
 +      // GPRD so the later integer operations on the halves need no extra bank
 +      // move (`rf2rd` is inserted by copyPhysReg).
@@ -1272,7 +1272,7 @@ index 000000000..5a30c3387
 +    const SmallVectorImpl<ISD::OutputArg> &Outs,
 +    const SmallVectorImpl<SDValue> &OutVals, const SDLoc &DL,
 +    SelectionDAG &DAG) const {
-+  // M6 scalar/multi returns (contract-abi.md §4.4/§6.1, ADR-0018 C5):
++  // M6 scalar/multi returns (contract-abi.md, ADR-0018 C5):
 +  //   - integer/scalar -> rd8..rd15, pointer -> rb8..rb15 (first value at
 +  //     index 8, each subsequent value +1 in its own bank);
 +  //   - a narrow (<8B) return value is canonicalised by the callee; the caller
@@ -1320,10 +1320,10 @@ index 000000000..5a30c3387
 +//
 +// The direct call/jump form (`call_iiii` / `jump_iiii`) reaches its target
 +// through a 24-bit PC-relative *word* offset (R_DADAO_REL26,
-+// contract-elf.md §3.1) => +/-32 MiB around the instruction.  The `large` code
++// contract-elf.md) => +/-32 MiB around the instruction. The `large` code
 +// model does not assume that reach: the target address is materialized into an
 +// RB register and the call/jump becomes the indirect form
-+// (`call rb, rd0, 0` / `jump [rb, rd0, 0]`, contract-isa.md §8.3/§8.5), which
++// (`call rb, rd0, 0` / `jump [rb, rd0, 0]`, contract-isa.md), which
 +// uses the absolute 48-bit address the ISA can express.
 +//
 +// The address is built by the ordinary address path (an ISD::GlobalAddress /
@@ -1350,7 +1350,7 @@ index 000000000..5a30c3387
 +  if (TM.getCodeModel() != CodeModel::Large)
 +    return false;
 +  // An undefined *weak* function has no address: lld resolves the reference to
-+  // the branch itself (a self-loop, contract-elf.md §3.2 / LLVM-085t), which is
++  // the branch itself (a self-loop, contract-elf.md / LLVM-085t), which is
 +  // only expressible in the PC-relative form.  Keep it direct so that behaviour
 +  // is unchanged; a weak *definition* has an address and takes the indirect
 +  // form like any other callee.
@@ -1366,7 +1366,7 @@ index 000000000..5a30c3387
 +
 +SDValue DADAOTargetLowering::LowerCall(TargetLowering::CallLoweringInfo &CLI,
 +                                       SmallVectorImpl<SDValue> &InVals) const {
-+  // M6 call lowering (contract-abi.md §4/§6, ADR-0018 C4/C16):
++  // M6 call lowering (contract-abi.md, ADR-0018 C4/C16):
 +  //   - arguments assigned by CC_DADAO (bank split, shared overflow area);
 +  //   - sret/byval arrive as pointer arguments and are routed to the RB bank;
 +  //   - a direct callee is a target global/external symbol (call_iiii); an
@@ -1452,8 +1452,8 @@ index 000000000..5a30c3387
 +    return DAG.getRegister(TargetReg, MVT::i64);
 +  };
 +
-+  // Real tail call (LLVM-074t; contract-isa.md §8.3/§8.4, contract-abi.md
-+  // §2.3/§4.6).  DADAO has no tail-call instruction, but it does have a plain
++  // Real tail call (LLVM-074t; contract-isa.md, contract-abi.md
++  // ). DADAO has no tail-call instruction, but it does have a plain
 +  // `jump`: a tail call is lowered as a tail-jump that (a) tears down this
 +  // frame and (b) jumps to the callee *without* pushing a return address, so
 +  // the callee's `ret` pops the *caller's* RegRAS entry.  The frame teardown is
@@ -1482,9 +1482,9 @@ index 000000000..5a30c3387
 +    // The return value is forwarded in registers: a tail-jump runs no code of
 +    // ours after the callee's `ret`, so the callee's return registers become
 +    // this function's own by construction and there is no place left for a
-+    // bank move.  The two must therefore be identical (contract-abi.md §4.4:
++    // bank move.  The two must therefore be identical (contract-abi.md:
 +    // a pointer result is returned in rb8, an integer result in rd8, and a
-+    // pointer return does not go through rd8; §4.6 the call's Defs are
++    // pointer return does not go through rd8; the call's Defs are
 +    // rb8-rb15/rd8-rd15).  Otherwise demote to a plain call + return, which
 +    // inserts the move (ISS-256 ②: shmat() == `(void *)syscall(...)` returns
 +    // an i64 from __syscall_ret in rd8 as a `void *` in rb8 -- the tail-jump
@@ -1601,7 +1601,7 @@ index 000000000..5a30c3387
 +  // The caller writes no variadic save area (ADR-0031 D2): the callee
 +  // snapshots the argument registers itself, so a variadic call is an ordinary
 +  // call whose only extra memory is the usual shared overflow stack area.
-+  // ADR-0031 D7 / ADR-0018 C9 D3 (contract-abi.md §2.2): every `call` executes
++  // ADR-0031 D7 / ADR-0018 C9 D3 (contract-abi.md): every `call` executes
 +  // with SP 16-byte aligned, so the caller-side outgoing area always rounds up
 +  // to 16 bytes.  The value is the *call frame* size only: the callee's
 +  // ArgStackSize is the va_start offset and stays exact (LLVM-111t F3).
@@ -1865,7 +1865,7 @@ index 000000000..5a30c3387
 +
 +SDValue DADAOTargetLowering::LowerVASTART(SDValue Op,
 +                                          SelectionDAG &DAG) const {
-+  // `llvm.va_start(ptr %ap)` (spec DADAO-21 §3.3, ADR-0031 D1/D2).  Fill the
++  // `llvm.va_start(ptr %ap)` (spec DADAO-21, ADR-0031 D1/D2). Fill the
 +  // seven-field va_list from the callee's register save area:
 +  //   [0] rd_next  [1] rb_next  [2] rf_next
 +  //   [3] rd_left  [4] rb_left  [5] rf_left
@@ -1883,7 +1883,7 @@ index 000000000..5a30c3387
 +
 +  // First variadic stack slot: incoming_sp + (named stack bytes).  Named
 +  // arguments that overflow share the same declaration-ordered stack area, so
-+  // they always form a prefix of it (contract-abi.md §4.3, ADR-0031 D4).
++  // they always form a prefix of it (contract-abi.md, ADR-0031 D4).
 +  if (Info->VarArgStackFI < 0)
 +    Info->VarArgStackFI = MF.getFrameInfo().CreateFixedObject(
 +        /*Size=*/8, /*Offset=*/static_cast<int64_t>(Info->VarArgStackOffset),
@@ -1929,7 +1929,7 @@ index 000000000..5a30c3387
 +
 +SDValue DADAOTargetLowering::LowerVAARG(SDValue Op, SelectionDAG &DAG) const {
 +  // clang expands `va_arg` itself (it owns the type classification and emits
-+  // the five-step cursor/stack sequence of spec §3.3), so the generic
++  // the five-step cursor/stack sequence of spec), so the generic
 +  // `llvm.va_arg` intrinsic must not be silently lowered with a layout it does
 +  // not match.  Fail loudly instead (an unsupported feature must be explicit).
 +  report_fatal_error(
@@ -1997,7 +1997,7 @@ index 000000000..5a30c3387
 +
 +SDValue DADAOTargetLowering::LowerBRIND(SDValue Op, SelectionDAG &DAG) const {
 +  // Indirect branch (`goto *p`, LLVM-102t).  The rrii jump form is
-+  //   Addr = rbha + rdhb + (imms12 << 2)            (contract-isa.md §8.3)
++  // Addr = rbha + rdhb + (imms12 << 2)            (contract-isa.md)
 +  // i.e. the base must come from the RB bank, and rb0 is the IP (read as the
 +  // current instruction address), so it cannot serve as the base either.  The
 +  // BRIND target, on the other hand, is ordinary C data: a function pointer or
@@ -2033,13 +2033,13 @@ index 000000000..5a30c3387
 +  const EVT PtrVT = getPointerTy(DAG.getDataLayout());
 +  const bool IsPIC = getTargetMachine().getRelocationModel() == Reloc::PIC_;
 +
-+  // musl arch macros (contract-dynlink.md §7; arch/dadao/pthread_arch.h):
++  // musl arch macros (contract-dynlink.md; arch/dadao/pthread_arch.h):
 +  // TLS_ABOVE_TP, GAP_ABOVE_TP 0, TP_OFFSET 0, DTP_OFFSET 0, TPOFF_K 0.  The
-+  // block therefore starts exactly at TP = rb3 (contract-abi.md §1.3), so
++  // block therefore starts exactly at TP = rb3 (contract-abi.md), so
 +  // TPOFF(sym) == DTPOFF(sym): the frozen formulas
 +  //   R_DADAO_TLS_DTPREL = DTPOFF(sym) + A      (type 11)
 +  //   R_DADAO_TLS_TPREL  = TPOFF(sym)  + A      (type 12)
-+  // (contract-dynlink.md §4.3) carry no extra bias.
++  // (contract-dynlink.md) carry no extra bias.
 +  switch (GV->getThreadLocalMode()) {
 +  case GlobalValue::LocalExecTLSModel: {
 +    // Static local-exec (LLVM-100t): address = TP + TPOFF.
@@ -2048,7 +2048,7 @@ index 000000000..5a30c3387
 +    // block, which only exists for the main executable; a shared object cannot
 +    // encode it (its TP-relative offsets are assigned by the loader).  Fail
 +    // loudly instead of emitting a static offset into a position-independent
-+    // object (contract-dynlink.md §10②).
++    // object (contract-dynlink.md).
 +    if (IsPIC) {
 +      DAG.getContext()->emitError(
 +          Twine("thread-local storage of '") + GV->getName() +
@@ -2098,7 +2098,7 @@ index 000000000..5a30c3387
 +
 +    // Both the return value and the argument are pointers: the DADAO calling
 +    // convention routes pointer arguments to the RB bank and pointer returns to
-+    // rb8 (contract-abi.md §4.1/§6.1, CCIfPtr), while an i64 would land in the
++    // rb8 (contract-abi.md, CCIfPtr), while an i64 would land in the
 +    // RD bank.  Declaring the IR types as pointers is what sets
 +    // ISD::ArgFlagsTy::Pointer (SelectionDAGBuilder/LowerCallTo derive the flag
 +    // from the type, not from the MVT -- both legalize to i64).
@@ -2125,7 +2125,7 @@ index 000000000..5a30c3387
 +    // module's TLS objects (R_DADAO_TLS_DTPMOD once per module, not once per
 +    // symbol).  clang never selects it by default, and nothing in the corpus
 +    // asks for it, so it stays an explicit error rather than a silently wrong
-+    // per-symbol pair (contract-dynlink.md §10②).
++    // per-symbol pair (contract-dynlink.md).
 +    DAG.getContext()->emitError(
 +        Twine("thread-local storage of '") + GV->getName() +
 +        "' uses the local-dynamic TLS model, which is not implemented for "
@@ -2143,7 +2143,7 @@ index 000000000..5a30c3387
 +
 +SDValue DADAOTargetLowering::getThreadPointer(const SDLoc &DL,
 +                                              SelectionDAG &DAG) const {
-+  // TP = rb3 (contract-abi.md §1.3).  rb3 is reserved, so a CopyFromReg of the
++  // TP = rb3 (contract-abi.md). rb3 is reserved, so a CopyFromReg of the
 +  // physical register needs no allocation and cannot be clobbered.
 +  return DAG.getCopyFromReg(DAG.getEntryNode(), DL, DADAO::rb3, MVT::i64);
 +}
@@ -2157,7 +2157,7 @@ index 000000000..5a30c3387
 +
 +SDValue DADAOTargetLowering::LowerMinMaxNum(SDValue Op,
 +                                            SelectionDAG &DAG) const {
-+  // LLVM-124t (contract-fp.md §minmax = SimRISC-07 §2.4).  FMINNUM/FMAXNUM are
++  // LLVM-124t (contract-fp.md §minmax = SimRISC-07). FMINNUM/FMAXNUM are
 +  // the *legacy* pair; they carry the same minimumNumber/maximumNumber
 +  // semantics as FMINNUM_IEEE/FMAXNUM_IEEE except for the sNaN result, which
 +  // LangRef leaves non-deterministic ("either NaN or the other operand").  Both
@@ -2183,7 +2183,7 @@ index 000000000..5a30c3387
 +
 +SDValue DADAOTargetLowering::LowerIS_FPCLASS(SDValue Op,
 +                                             SelectionDAG &DAG) const {
-+  // LLVM-126t (contract-fp.md §9).  `focls`/`ftcls` write a 10-bit one-hot
++  // LLVM-126t (contract-fp.md). `focls`/`ftcls` write a 10-bit one-hot
 +  // class mask whose bit order is exactly LLVM's FPClassTest (SPEC-156t):
 +  //   0 sNaN, 1 qNaN, 2 -Inf, 3 -Normal, 4 -Subnormal, 5 -Zero,
 +  //   6 +Zero, 7 +Subnormal, 8 +Normal, 9 +Inf.
@@ -2217,7 +2217,7 @@ index 000000000..5a30c3387
 +}
 +
 +SDValue DADAOTargetLowering::LowerFLDEXP(SDValue Op, SelectionDAG &DAG) const {
-+  // LLVM-126t (contract-fp.md §5); SPEC-181t C1 (LLVM-142t): `fosclb`/`ftsclb`
++  // LLVM-126t (contract-fp.md); SPEC-181t C1 (LLVM-142t): `fosclb`/`ftsclb`
 +  // compute rfHC * 2^rdHD, where rdHD is an RD-bank *signed 64-bit integer*
 +  // exponent -- not an FP register.  ISD::FLDEXP's node is (x, i32 n), so only
 +  // the sign extension to i64 is needed; the integer value feeds the
@@ -2232,7 +2232,7 @@ index 000000000..5a30c3387
 +
 +SDValue DADAOTargetLowering::LowerFP_TO_INT_SAT(SDValue Op,
 +                                                SelectionDAG &DAG) const {
-+  // LLVM-126t (contract-fp.md §3).  The hardware conversions saturate:
++  // LLVM-126t (contract-fp.md). The hardware conversions saturate:
 +  //   * NaN/Inf/out of range -> the saturated extreme + NV (QEMU-0xx softfloat)
 +  // LangRef additionally requires NaN -> 0, which the hardware does not do, so
 +  // a SETUO select adds the zero (the RISC-V approach).  The SatVT operand says
@@ -2267,7 +2267,7 @@ index 000000000..5a30c3387
 +
 +SDValue DADAOTargetLowering::LowerGET_ROUNDING(SDValue Op,
 +                                               SelectionDAG &DAG) const {
-+  // LLVM-126t (contract-fp.md §1).  rf0[33:32] holds the hardware mode
++  // LLVM-126t (contract-fp.md). rf0[33:32] holds the hardware mode
 +  // (00 RNE, 01 RTZ, 10 RDN, 11 RUP); FLT_ROUNDS is 0 RTZ, 1 RNE, 2 RUP,
 +  // 3 RDN, i.e. exactly the hardware mode with bit 0 inverted.
 +  //   rf2rd {rd}, {rf0}   (CopyFromReg + BITCAST)
@@ -2291,7 +2291,7 @@ index 000000000..5a30c3387
 +
 +SDValue DADAOTargetLowering::LowerSET_ROUNDING(SDValue Op,
 +                                               SelectionDAG &DAG) const {
-+  // LLVM-126t (contract-fp.md §1, §13).  The FCSR write mask lets `set.w rf0`
++  // LLVM-126t (contract-fp.md,). The FCSR write mask lets `set.w rf0`
 +  // rewrite only [33:32] (wp2) and [4:0] (wp0), so a *constant* mode is one
 +  // instruction: `set.w {rf0}, wp2, hw` with hw = FLT ^ 1.  The accrued flags
 +  // in wp0 are untouched by a wp2 write.  A dynamic mode cannot be an
@@ -2382,7 +2382,7 @@ index 000000000..5a30c3387
 +  // Emit a compare + zero-test branch.  A constant RHS that fits the cmp*
 +  // 12-bit immediate is folded into cmp.si/cmp.ui; a larger constant is
 +  // materialised into a GPRD register (CONST_WYDE, C12 / ADR-0018) and compared
-+  // with the register-register form cmp.so/cmp.uo (contract-isa.md §6.2).  The
++  // with the register-register form cmp.so/cmp.uo (contract-isa.md). The
 +  // same DADAOISD::CMP/CMPU node carries either shape: ISel picks the immediate
 +  // pattern when the constant fits and the register pattern otherwise, so a
 +  // large constant is never rejected here.
@@ -2392,7 +2392,7 @@ index 000000000..5a30c3387
 +
 +  // --- Floating-point compare + branch (M6, LLVM-066t) ---
 +  // The DADAO FP compare writes -1 / 0 / 1 for ordered results (lhs <, ==, > rhs)
-+  // and a positive NaN value for unordered (contract-fp.md §8).  The same
++  // and a positive NaN value for unordered (contract-fp.md). The same
 +  // register zero-test branches then implement the C predicates; `>`/`>=` are
 +  // expressed by swapping the operands into `<`/`<=`, and the unordered /
 +  // ordered / ordered-not-equal predicates add one `cmp rd, rc, 1` (LLVM-084t,
@@ -2404,11 +2404,11 @@ index 000000000..5a30c3387
 +    };
 +    // Predicates outside the plain 4-way sign test (unordered / ordered /
 +    // ordered-not-equal) need one extra integer compare.  The FP compare writes
-+    // a *positive* qNaN value for unordered (contract-fp.md §8: ordered results
++    // a *positive* qNaN value for unordered (contract-fp.md: ordered results
 +    // are exactly -1/0/1) whose integer value exceeds those, so `cmp rd, rc, 1`
 +    // separates ordered (rc <= 1) from unordered (rc > 1).  Every step is an
 +    // existing ISA instruction: foqcmp/ftqcmp (FCMP) + cmp.si + br.*/cs.*
-+    // (contract-isa.md §6.2/§6.5).
++    // (contract-isa.md).
 +    auto One = DAG.getConstant(1, DL, MVT::i64);
 +    auto Zero = DAG.getConstant(0, DL, MVT::i64);
 +    // < 0 / == 0 / > 0 three-way flag; > 0 means unordered (either operand NaN).
@@ -2537,7 +2537,7 @@ index 000000000..5a30c3387
 +      break;
 +    }
 +    // ADR-0037 D1: `cmp.{ut,uw,ub}` write -1 as 64-bit all-ones
-+    // (contract-isa.md §10.2/§11.2/§12.2), i.e. the canonical {-1,0,1} value
++    // (contract-isa.md), i.e. the canonical {-1,0,1} value
 +    // the signed forms produce, so br.n/np/p/nn can test bit 63 directly.  The
 +    // old zero-extending `.u*` semantics needed one `ext.so` here; that
 +    // extension is now an identity and is not emitted.
@@ -2597,7 +2597,7 @@ index 000000000..5a30c3387
 +                                            SDValue RHS, SDValue True,
 +                                            SDValue False, const SDLoc &DL,
 +                                            SelectionDAG &DAG) const {
-+  // cs.* conditional assignment (contract-isa.md §6.5): the three tests cover
++  // cs.* conditional assignment (contract-isa.md): the three tests cover
 +  // cond < 0 / == 0 / > 0 with the two arms selected explicitly, so <=0 / >=0
 +  // reuse a test with the arms swapped.  The result type is the arms' type: i64
 +  // for integer arms (cs.*_rd) and f64/f32 for FP arms (cs.*_rrrr_rf); the
@@ -2608,7 +2608,7 @@ index 000000000..5a30c3387
 +
 +  // --- Floating-point compare selecting integer arms (M6 uniform path) ---
 +  // The FP compare result is -1/0/1 for ordered results and a positive NaN for
-+  // unordered (contract-fp.md §8), so every C predicate is one cs test, with
++  // unordered (contract-fp.md), so every C predicate is one cs test, with
 +  // possible operand and/or arm swapping; `>`/`>=` compare the operands the
 +  // other way round (rc' = cmp(rhs, lhs)).
 +  if (LHS.getValueType().isFloatingPoint()) {
@@ -2710,12 +2710,12 @@ index 000000000..5a30c3387
 +      Unsigned = isUInt<12>(C->getZExtValue());
 +  // A constant RHS that does not fit the cmp* 12-bit immediate is not rejected:
 +  // ISel materialises it into a GPRD register (CONST_WYDE, C12 / ADR-0018) and
-+  // uses the register-register cmp.so/cmp.uo form (contract-isa.md §6.2).
++  // uses the register-register cmp.so/cmp.uo form (contract-isa.md).
 +
 +  SDValue Cmp = DAG.getNode(Unsigned ? DADAOISD::CMPU : DADAOISD::CMP, DL,
 +                            MVT::i64, LHS, RHS);
 +  // ADR-0037 D1: a narrow unsigned cmp writes -1 as 64-bit all-ones
-+  // (contract-isa.md §10.2/§11.2/§12.2) -- the canonical {-1,0,1} that
++  // (contract-isa.md) -- the canonical {-1,0,1} that
 +  // cs.n/cs.p test -- so no width-based sign extension is needed (the old
 +  // zero-extending `.u*` semantics required a redundant `ext.so`).
 +  switch (CC) {
@@ -2743,7 +2743,7 @@ index 000000000..5a30c3387
 +
 +SDValue DADAOTargetLowering::LowerSETCC(SDValue Op, SelectionDAG &DAG) const {
 +  // Integer `icmp` used as a value: compare into {-1,0,1} then select 1/0
-+  // (the promoted i1 result is a 0/1 i64; contract-isa.md §6.2/§6.5).
++  // (the promoted i1 result is a 0/1 i64; contract-isa.md).
 +  const SDLoc DL(Op);
 +  SDValue One = DAG.getConstant(1, DL, MVT::i64);
 +  SDValue Zero = DAG.getConstant(0, DL, MVT::i64);
@@ -2774,7 +2774,7 @@ index 000000000..5a30c3387
 +}
 +
 +//===----------------------------------------------------------------------===//
-+// Atomics (LLVM-121t; ADR-0034 D2/D6; SimRISC-11 §4.1/§3.2)
++// Atomics (LLVM-121t; ADR-0034 D2/D6; SimRISC-11)
 +//
 +// The ISA has one atomic primitive family -- `lr`/`sc` -- and no AMO (ISS-294),
 +// and the toolchain ships no `__atomic_*` runtime, so the whole atomic surface
@@ -2819,7 +2819,7 @@ index 000000000..5a30c3387
 +
 +bool DADAOTargetLowering::isFMAFasterThanFMulAndFAdd(
 +    const MachineFunction &MF, EVT VT) const {
-+  // LLVM-123t (contract-fp.md §fma = SimRISC-07 §2.5): `fofma`/`ftfma` fuse
++  // LLVM-123t (contract-fp.md §fma = SimRISC-07): `fofma`/`ftfma` fuse
 +  // a*b+c in one instruction with a single rounding, so fusing is never worse
 +  // than fmul+fadd (one instruction instead of two, and more accurate).
 +  // Returning true here is what turns the `llvm.fmuladd` intrinsic into a
@@ -2944,10 +2944,10 @@ index 000000000..5a30c3387
 +  // register: a compare-exchange succeeds iff the object's representation
 +  // equals the expected one (C11 7.17.7.4), and the canonical 64-bit form of
 +  // a narrow value is width-defined, not extension-defined (contract-abi
-+  // §4.2 keeps the *signedness* extension as a caller duty for arguments, but
++  // keeps the *signedness* extension as a caller duty for arguments, but
 +  // a CAS operand is not an argument).  Concretely, `lr.b`/`lr.w`/`lr.t` write
 +  // only the low 8/16/32 bits of the destination and leave the rest as it was
-+  // (SimRISC-12 §1.1, `lr` — the narrow read keeps the high bits; the QEMU and
++  // (SimRISC-12, `lr` — the narrow read keeps the high bits; the QEMU and
 +  // RTL carriers agree, tests/inst/12-misc/lr.{b,w,t}.*.S fix the rule), while
 +  // `Cmp` arrives promoted from the memory type with the high bits whatever the
 +  // type legalizer chose (an `int -1` expected value is sign-extended to
@@ -2993,7 +2993,7 @@ index 000000000..5a30c3387
 +  // FCSR rounding-mode writes (LLVM-126t): the pseudo only exists to bind the
 +  // destination to rf0 (no DAG pattern can); expanding it is a single real
 +  // instruction.  `wp2` is bits [47:32], i.e. the word containing the rounding
-+  // mode rf0[33:32] (contract-fp.md §1/§13; the write mask ignores the rest).
++  // mode rf0[33:32] (contract-fp.md; the write mask ignores the rest).
 +  if (MI.getOpcode() == DADAO::SET_FCSR_RM_PSEUDO ||
 +      MI.getOpcode() == DADAO::SET_FCSR_PSEUDO) {
 +    const TargetInstrInfo *TII =
@@ -3099,10 +3099,10 @@ index 000000000..5a30c3387
 +  // and re-taken on every retry (a losing sc clears it).
 +  //
 +  // `lr.<b|w|t>` writes only the low 8/16/32 bits of its destination and keeps
-+  // the rest (SimRISC-12 §1.1), so the value it produces is *not* the object's
++  // the rest (SimRISC-12), so the value it produces is *not* the object's
 +  // representation until the padding above the access width is cleared.  Every
 +  // consumer of the old value treats it as a 64-bit number: the `br.ne` below
-+  // (SimRISC-06 §1 compares rd as a whole), the SETCC that computes the CAS
++  // (SimRISC-06 compares rd as a whole), the SETCC that computes the CAS
 +  // success flag (LowerATOMIC_CMP_SWAP_WITH_SUCCESS) and the truncated return to
 +  // the IR width.  Zero-extend it here, once, where it is produced -- the only
 +  // place where "the width of the access" is known to the backend.  Without this

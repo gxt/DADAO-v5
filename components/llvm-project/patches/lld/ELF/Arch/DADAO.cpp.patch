@@ -1,6 +1,6 @@
 diff --git a/lld/ELF/Arch/DADAO.cpp b/lld/ELF/Arch/DADAO.cpp
 new file mode 100644
-index 000000000..704a81b3e
+index 000000000..8f5f79a25
 --- /dev/null
 +++ b/lld/ELF/Arch/DADAO.cpp
 @@ -0,0 +1,846 @@
@@ -14,8 +14,8 @@ index 000000000..704a81b3e
 +//
 +// DADAO (SimRISC) ELF linker target.
 +//
-+// Relocation model (contract-elf.md §2–§4, ADR-0019 D10, contract-dynlink.md
-+// §4.3):
++// Relocation model (contract-elf.md, ADR-0019 D10, contract-dynlink.md
++// ):
 +//   R_DADAO_NONE (0): no-op placeholder (not part of dynamic-section semantics).
 +//   R_DADAO_ABS48 (6): absolute 48-bit address.  Two encodings share the type:
 +//       * instruction (set.zw/or.w/andn.w in an executable section): one
@@ -31,7 +31,7 @@ index 000000000..704a81b3e
 +//   R_DADAO_ABS12 (5): field = S + A, imms12 (BYTE offset, no >>2).  Used by
 +//       ld.*/st.* with base rb1..rb63 (base-relative/absolute).
 +//   R_DADAO_PCREL_HI (14) / R_DADAO_PCREL_LO (15): the PC-relative hi/lo pair
-+//       (ADR-0029 D2, contract-elf.md §2.2/§3.1).  The high half patches the
++// (ADR-0029 D2, contract-elf.md). The high half patches the
 +//       `aip.si` imms18 field, the low half the paired `ld.o` imms12 field;
 +//       both derive from the *same* (S + A - P), where P is the `aip.si` site
 +//       address.  The high field is rounded to the nearest 4 KiB multiple
@@ -48,15 +48,15 @@ index 000000000..704a81b3e
 +//       REL_RELATIVE; B = load bias, added by the loader).
 +//   R_DADAO_TLS_DTPMOD (10) / R_DADAO_TLS_DTPREL (11) / R_DADAO_TLS_TPREL (12):
 +//       8-byte slots carrying the module TLS id, the module-relative offset and
-+//       the TP-relative offset (contract-dynlink.md §4.3, ADR-0019 D10).  The
++// the TP-relative offset (contract-dynlink.md, ADR-0019 D10). The
 +//       compiler emits them as `.got` slot contents for the dynamic TLS models
 +//       (initial-exec / global-dynamic, LLVM-117t); scanSection() decides
 +//       between a link-time constant and a dynamic relocation.
 +//   R_DADAO_COPY (9) / R_DADAO_TLSDESC (13): reserved by ADR-0019 D10 but
 +//       **not emitted** by this implementation; encountering one is an explicit
-+//       error (ADR-0026 D7②, contract-dynlink.md §10②).
++// error (ADR-0026 D7②, contract-dynlink.md).
 +//
-+// Dynamic output (contract-dynlink.md §3/§5/§6, ADR-0026 D2–D6): the DADAO
++// Dynamic output (contract-dynlink.md, ADR-0026 D2–D6): the DADAO
 +// target produces ET_DYN via lld's generic machinery —
 +//   * a data/GOT slot holding a symbol address is a dynamic relocation of type
 +//     ABS48 (REL_SYMBOLIC/REL_GOT) against the symbol, or RELATIVE when the
@@ -69,10 +69,10 @@ index 000000000..704a81b3e
 +//
 +// v5 has **no -4** pipeline offset: rb0 reads the address of the current
 +// instruction, so the PC-relative displacement is measured from P itself
-+// (contract-elf.md §3.1, ADR-0019 §D3).
++// (contract-elf.md, ADR-0019 §D3).
 +//
 +// Out-of-range results are a link-time error (no truncation, no wrap;
-+// contract-elf.md §3.2, ADR-0019 §D6).  Relaxation is disabled: the linker
++// contract-elf.md, ADR-0019 §D6). Relaxation is disabled: the linker
 +// only patches in place, never shortens or reorders (ADR-0019 §D7).
 +//
 +// One case is resolved instead of rejected (LLVM-085t): a PC-relative
@@ -119,18 +119,18 @@ index 000000000..704a81b3e
 +    // R_DADAO_NUM count value as a sentinel that never matches a real reloc
 +    // (ADR-0019 D10/D12: R_DADAO_NUM = 16).
 +    iRelSymbolicRel = R_DADAO_NUM;
-+    defaultMaxPageSize = 0x10000;  // DADAO page = 64 KiB (DADAO-12 §2.2.2)
++    defaultMaxPageSize = 0x10000;  // DADAO page = 64 KiB (DADAO-12)
 +
-+    // Dynamic relocation types (ADR-0019 D10, contract-dynlink.md §4.3).
++    // Dynamic relocation types (ADR-0019 D10, contract-dynlink.md).
 +    // A slot holding an absolute 48-bit symbol address reuses ABS48 in its data
-+    // form; there is no separate GLOB_DAT (contract-dynlink.md §4.3).
++    // form; there is no separate GLOB_DAT (contract-dynlink.md).
 +    symbolicRel = R_DADAO_ABS48;
 +    gotRel = R_DADAO_ABS48;
 +    pltRel = R_DADAO_JUMP_SLOT;
 +    relativeRel = R_DADAO_RELATIVE;
 +    copyRel = R_DADAO_COPY;
 +
-+    // TLS dynamic relocation types (LLVM-117t; contract-dynlink.md §4.3,
++    // TLS dynamic relocation types (LLVM-117t; contract-dynlink.md,
 +    // ADR-0019 D10): 10 = module TLS id, 11 = module-relative offset, 12 =
 +    // TP-relative offset.  These name the *slot content* kinds, which is what
 +    // lld's generic TLS GOT machinery would use; the DADAO compiler emits the
@@ -181,7 +181,7 @@ index 000000000..704a81b3e
 +} // namespace
 +
 +// Pairing lookup for the PC-relative hi/lo pair (ADR-0029 D2/D3,
-+// contract-elf.md §3.1/§3.2).
++// contract-elf.md).
 +//
 +// The low record is not an address of its own: its symbol+addend carry the
 +// *pairing information*, i.e. they locate the `aip.si` site whose record is the
@@ -221,9 +221,9 @@ index 000000000..704a81b3e
 +               << " at the site; expected R_DADAO_PCREL_HI";
 +      return nullptr;
 +    }
-+    // "落点不符" (landing mismatch, contract-elf.md §3.2): the site must
++    // "落点不符" (landing mismatch, contract-elf.md): the site must
 +    // really be an `aip.si` (op 8-bit = 0x5A), i.e. the high field must live
-+    // in an imms18 (contract-elf.md §2.2/§3.2).  The instruction-word test
++    // in an imms18 (contract-elf.md). The instruction-word test
 +    // doubles as a guard against a site label that landed in data or in the
 +    // middle of an instruction.
 +    const uint32_t siteInsn =
@@ -255,7 +255,7 @@ index 000000000..704a81b3e
 +uint32_t DADAO::calcEFlags() const {
 +  // The object/ABI format version is 1 in bits 0–7; bits 8–31 are reserved and
 +  // must be zero.  A consumer must reject any other value (contract-elf.md
-+  // §1.3, ADR-0003 §D1).  The linked ET_EXEC carries e_flags = 0x1.
++  // ADR-0003 §D1). The linked ET_EXEC carries e_flags = 0x1.
 +  for (InputFile *f : ctx.objectFiles) {
 +    uint32_t eflags = getEFlags(ctx, f);
 +    if (eflags != 0x1)
@@ -269,7 +269,7 @@ index 000000000..704a81b3e
 +                          const uint8_t *loc) const {
 +  // Structures the first implementation must not emit are rejected here, at
 +  // scan time, so that the user sees a diagnostic instead of a silently broken
-+  // output (ADR-0026 D7②, contract-dynlink.md §10②).
++  // output (ADR-0026 D7②, contract-dynlink.md).
 +  //
 +  //  * GNU IFUNC: the resolver machinery (`.iplt` + IRELATIVE) is not
 +  //    implemented (ipltEntrySize == 0, iRelativeRel == 0).  An IFUNC
@@ -299,7 +299,7 @@ index 000000000..704a81b3e
 +  case R_DADAO_REL12:
 +    // PC-relative.  For REL20/14 the field is a (S + A - P) >> 2 word offset;
 +    // for REL12 it is the raw byte offset S + A - P (rb0 reads the current
-+    // instruction address, contract-elf.md §3.1 / ADR-0021 §D1).
++    // instruction address, contract-elf.md / ADR-0021 §D1).
 +    return R_PC;
 +  case R_DADAO_ABS12:
 +    // Base-relative symbol displacement: S + A (byte offset, imms12).
@@ -316,7 +316,7 @@ index 000000000..704a81b3e
 +    // residual), but its value is not taken from its own symbol: relocateAlloc
 +    // resolves it through the pairing information (findPcrelHi) and reuses the
 +    // high half's S + A - P, since both halves must use the same P
-+    // (contract-elf.md §3.1).  Reporting R_PC is what keeps the pair a static
++    // (contract-elf.md). Reporting R_PC is what keeps the pair a static
 +    // link-time constant in PIC links too (R_PC is a "sym - position"
 +    // expression), so no dynamic relocation is created for it.
 +    //
@@ -336,14 +336,14 @@ index 000000000..704a81b3e
 +  case R_DADAO_TLSDESC:
 +    // Numbered by ADR-0019 D10 but **not emitted** by this implementation; a
 +    // silent skip (or a silent zero) would only surface at load time, so fail
-+    // loudly at scan time (ADR-0026 D7②, contract-dynlink.md §10②).
++    // loudly at scan time (ADR-0026 D7②, contract-dynlink.md).
 +    Err(ctx) << getErrorLoc(ctx, loc) << "relocation type " << type
 +             << " is not emitted by the DADAO linker (ADR-0026 D7②)";
 +    return R_NONE;
 +  case R_DADAO_TLS_DTPMOD:
 +  case R_DADAO_TLS_DTPREL:
 +  case R_DADAO_TLS_TPREL:
-+    // TLS slot contents (LLVM-117t; contract-dynlink.md §4.3).  These records
++    // TLS slot contents (LLVM-117t; contract-dynlink.md). These records
 +    // are produced by the compiler for its `.got` slots and are consumed by
 +    // scanSection() below, which decides whether the slot is a link-time
 +    // constant or needs a dynamic relocation; the generic expression path is
@@ -362,7 +362,7 @@ index 000000000..704a81b3e
 +  // slot has to be resolved at load time unless the symbol is non-preemptible
 +  // (in which case lld turns it into a RELATIVE relocation, see
 +  // Relocations.cpp processAux()).  The dynamic type is ABS48 itself: the data
-+  // form is shared by symbol and GOT slots (contract-dynlink.md §4.3).
++  // form is shared by symbol and GOT slots (contract-dynlink.md).
 +  if (type == R_DADAO_ABS48)
 +    return R_DADAO_ABS48;
 +  return 0;
@@ -411,7 +411,7 @@ index 000000000..704a81b3e
 +  assert((pltEntryAddr % 4) == 0 && "PLT entry must be 4-byte aligned");
 +
 +  // P = the aip.si site, so this is the same "distance to the slot" the pair
-+  // encodes at run time (contract-elf.md §3.1).  The +0x800 rounds the high
++  // encodes at run time (contract-elf.md). The +0x800 rounds the high
 +  // field to the nearest 4 KiB multiple so the residual always fits the signed
 +  // 12-bit low field.
 +  const int64_t disp = static_cast<int64_t>(sym.getGotPltVA(ctx) - pltEntryAddr);
@@ -427,7 +427,7 @@ index 000000000..704a81b3e
 +  }
 +
 +  // aip.si rb4, imms18: op 0x5A, ha (dst) = rb4 at bits[23:18], imms18 at
-+  // bits[17:0] (DADAORiii, contract-isa.md §2).  The field is the 4 KiB block
++  // bits[17:0] (DADAORiii, contract-isa.md). The field is the 4 KiB block
 +  // count (the assembler-level operand is the byte value: imms30 = hi << 12).
 +  write32be(buf + 0,
 +            0x5A000000u | (4u << 18) | (static_cast<uint32_t>(hi) & 0x3FFFFu));
@@ -465,7 +465,7 @@ index 000000000..704a81b3e
 +  //
 +  // The exception covers exactly the undefined-weak case: a strong or defined
 +  // symbol that is out of range is still a link-time error (contract-elf.md
-+  // §3.2, ADR-0019 §D6).  Non-branch PC-relative relocations (REL12) keep the
++  // ADR-0019 §D6). Non-branch PC-relative relocations (REL12) keep the
 +  // strict path.
 +  //
 +  // The test is `isUndefined()`, not `isUndefWeak()`: lld converts the binding
@@ -553,7 +553,7 @@ index 000000000..704a81b3e
 +      write32be(loc, insn);
 +    } else {
 +      // Data path: a single 8-byte absolute address field, big-endian with the
-+      // top 16 bits zero (48-bit address; contract-elf.md §3.1 / ADR-0019 §D2).
++      // top 16 bits zero (48-bit address; contract-elf.md / ADR-0019 §D2).
 +      // checkIntUInt above already proved val < 2^48, so masking is explicit
 +      // documentation of the invariant.
 +      write64be(loc, val & 0x0000FFFFFFFFFFFFULL);
@@ -563,7 +563,7 @@ index 000000000..704a81b3e
 +  case R_DADAO_RELATIVE:
 +    // Dynamic slots in .got.plt / .got: both are single 8-byte fields holding an
 +    // absolute 48-bit address, so the data form of ABS48 applies verbatim
-+    // (contract-dynlink.md §4.3: `JUMP_SLOT` = S + A, `RELATIVE` = B + A, both
++    // (contract-dynlink.md: `JUMP_SLOT` = S + A, `RELATIVE` = B + A, both
 +    // unsigned 48-bit).  lld only reaches this through the addend-writing path
 +    // (--apply-dynamic-relocs) or a static-PIE link; the loader is otherwise
 +    // the one that applies these.
@@ -574,14 +574,14 @@ index 000000000..704a81b3e
 +  case R_DADAO_TLSDESC:
 +    // Reserved by ADR-0019 D10, but this implementation must not emit them: a
 +    // silent skip (or a silent zero) would only surface at load time.  Fail
-+    // loudly instead (ADR-0026 D7②, contract-dynlink.md §10②).
++    // loudly instead (ADR-0026 D7②, contract-dynlink.md).
 +    Err(ctx) << getErrorLoc(ctx, loc) << "relocation type " << rel.type
 +             << " is not emitted by the DADAO linker (ADR-0026 D7)";
 +    return;
 +  case R_DADAO_TLS_DTPMOD:
 +  case R_DADAO_TLS_DTPREL:
 +  case R_DADAO_TLS_TPREL: {
-+    // Dynamic TLS slot contents (LLVM-117t; contract-dynlink.md §4.3): a single
++    // Dynamic TLS slot contents (LLVM-117t; contract-dynlink.md): a single
 +    // 8-byte field per slot, big-endian like every other data slot.
 +    //
 +    //   10 DTPMOD = the module's TLS id (loader-assigned, >= 1)
@@ -591,7 +591,7 @@ index 000000000..704a81b3e
 +    // The two offset classes are signed: writing them masked to 48 bits would
 +    // turn a negative TPOFF into a huge positive one, so the value is written
 +    // as a sign-extended 64-bit two's complement and only *range-checked* to
-+    // 48 bits (contract-dynlink.md §4.3/§10③: an out-of-range TP + TPOFF is an
++    // 48 bits (contract-dynlink.md: an out-of-range TP + TPOFF is an
 +    // error, never a wrap).
 +    if (rel.type == R_DADAO_TLS_DTPMOD) {
 +      checkIntUInt(ctx, loc, val, 48, rel);
@@ -609,7 +609,7 @@ index 000000000..704a81b3e
 +    // (Inst{11:0}; rrii hc[5:0]+hd[5:0]).  REL12 is PC-relative (val = S + A -
 +    // P), ABS12 is base-relative (val = S + A); neither is shifted by 2.
 +    // Out of the signed 12-bit range (-2048..+2047) => link-time error, no
-+    // truncation / wrap (contract-elf.md §3.2, ADR-0021 §D3).
++    // truncation / wrap (contract-elf.md, ADR-0021 §D3).
 +    int64_t disp = static_cast<int64_t>(val);
 +    checkInt(ctx, loc, disp, 12, rel);
 +    uint32_t insn = read32be(loc);
@@ -619,7 +619,7 @@ index 000000000..704a81b3e
 +  }
 +  case R_DADAO_PCREL_HI:
 +  case R_DADAO_PCREL_LO: {
-+    // PC-relative hi/lo pair (ADR-0029 D2; contract-elf.md §3.1/§3.2).
++    // PC-relative hi/lo pair (ADR-0029 D2; contract-elf.md).
 +    //
 +    //   field(hi) = ((S + A - P) + 0x800) >> 12   [aip.si imms18, rounded]
 +    //   field(lo) = (S + A - P) - (field(hi) << 12)   [ld.o imms12, signed]
@@ -634,12 +634,12 @@ index 000000000..704a81b3e
 +    const int64_t lo = disp - (hi << 12);
 +
 +    if (rel.type == R_DADAO_PCREL_HI) {
-+      // "越界" (out of range, contract-elf.md §3.2): the high field must fit
++      // "越界" (out of range, contract-elf.md): the high field must fit
 +      // imms18 (18-bit signed) -- also the ±512 MiB reach limit of the pair
 +      // (ADR-0029 D3).
 +      checkInt(ctx, loc, hi, 18, rel);
 +      uint32_t insn = read32be(loc);
-+      // "落点不符" (landing mismatch, contract-elf.md §3.2): the high half
++      // "落点不符" (landing mismatch, contract-elf.md): the high half
 +      // only exists in `aip.si`'s imms18 (op 0x5A, bits[17:0]); anywhere else
 +      // there is no field to patch.
 +      if ((insn >> 24) != 0x5A) {
@@ -654,12 +654,12 @@ index 000000000..704a81b3e
 +      return;
 +    }
 +
-+    // "越界" (out of range, contract-elf.md §3.2): the residual must fit the
++    // "越界" (out of range, contract-elf.md): the residual must fit the
 +    // signed 12-bit low field (it does by construction; checked so an
 +    // inconsistency is never silently masked).
 +    checkInt(ctx, loc, lo, 12, rel);
 +    uint32_t insn = read32be(loc);
-+    // "落点不符" (landing mismatch, contract-elf.md §3.2): the low half lives
++    // "落点不符" (landing mismatch, contract-elf.md): the low half lives
 +    // in the imms12 of the paired `ld.o`/`st.o` base-register form (op 0x22 /
 +    // 0x23), whose base is the same rbX the high half wrote (ADR-0029 D4).
 +    const unsigned op = insn >> 24;
@@ -690,7 +690,7 @@ index 000000000..704a81b3e
 +  // The PC-relative hi/lo pair patches instruction fields, so it can only live
 +  // in an allocatable executable section: reaching this path (non-alloc, e.g.
 +  // `.debug_*` or a data section) means the pair is malformed -- report it
-+  // rather than patch an arbitrary byte (ADR-0029 D3, contract-elf.md §3.2).
++  // rather than patch an arbitrary byte (ADR-0029 D3, contract-elf.md).
 +  if (rel.type == R_DADAO_PCREL_HI || rel.type == R_DADAO_PCREL_LO) {
 +    Err(ctx) << getErrorLoc(ctx, loc) << "relocation " << rel.type
 +             << " is only valid in an executable section (the PC-relative "
@@ -711,7 +711,7 @@ index 000000000..704a81b3e
 +      // The low half's value is the *high* half's S + A - P: both halves share
 +      // P = the `aip.si` site address, so the low record's own symbol (the
 +      // pairing site) is a pointer to the high record, not a data target
-+      // (contract-elf.md §3.1).  Computing its own val (site - low address)
++      // (contract-elf.md). Computing its own val (site - low address)
 +      // would encode the wrong residual, so the paired high record is looked
 +      // up first and its value -- which is exactly S + A - P with the right P
 +      // -- is reused.
@@ -736,7 +736,7 @@ index 000000000..704a81b3e
 +// record types are the *dynamic* types 10/11/12 themselves, so the generic
 +// expression path (`getRelExpr` + `isStaticLinkTimeConstant`) cannot classify
 +// them -- it would fold every one of them as a link-time constant, which is
-+// wrong for a shared object (contract-dynlink.md §4.3):
++// wrong for a shared object (contract-dynlink.md):
 +//
 +//   10 DTPMOD = module tls_id            -- loader-assigned, >= 1
 +//   11 DTPREL = DTPOFF(sym) + A          -- module-relative
@@ -761,7 +761,7 @@ index 000000000..704a81b3e
 +                        RelType type, uint64_t offset, int64_t addend) {
 +  // The slot must be a writable data field: a TLS module id / offset can only
 +  // live in data, and a read-only or executable section would make the loader
-+  // write into text (contract-dynlink.md §4.3).
++  // write into text (contract-dynlink.md).
 +  if (((sec.flags & SHF_WRITE) == 0) || ((sec.flags & SHF_EXECINSTR) != 0)) {
 +    Err(ctx) << sec.getLocation(offset) << ": relocation " << type
 +             << " needs a writable data slot (the compiler's `.got` slot); "
@@ -789,7 +789,7 @@ index 000000000..704a81b3e
 +        sec.addReloc({R_ADDEND, type, offset, /*addend=*/1, &sym});
 +      else
 +        // R_TPREL resolves through getTlsTpOffset(): DTPOFF + alignment
-+        // padding, i.e. exactly musl's static TLS layout (§7).
++        // padding, i.e. exactly musl's static TLS layout.
 +        sec.addReloc({R_TPREL, type, offset, addend, &sym});
 +      return;
 +    }

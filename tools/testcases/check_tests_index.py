@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_tests_index.py — `tests/*.yaml` 根级索引门控（TESTCASES-071t，L1）。
 
-规范来源：`docs/Process-09-测试组织规范.md` §3（四 scope 目录）与 §5（根级 case 清单）。
+规范来源：`docs/Process-09-测试组织规范.md` （四 scope 目录）与 （根级 case 清单）。
 本门控只做**静态**校验，不跑被测语义（L1）。
 
 检查（全部 fail-closed；计数一律现场派生，不写死）：
@@ -61,7 +61,7 @@ _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 ROOT = Path(__file__).resolve().parents[2]
 TESTS_REL = "tests"
 SCOPES = ("inst", "arch", "unit", "tset")
-# Process-09 §7：inst 首期只 system，user 预留；hw = 将来硬件在环（全 scope 预留）。
+# Process-09：inst 首期只 system，user 预留；hw = 将来硬件在环（全 scope 预留）。
 # unit 的 system = gem5 Tiny FS 承载（`m16-testcases-008`）：hmon 用例依赖 gem5
 # 构建，只做静态登记（file 存在/字段合法），`level: full` 不进 L2 `check-unit`。
 SCOPE_PLATFORMS = {
@@ -107,7 +107,7 @@ FORBIDDEN_EXACT = {
     0xFFFF00001000: "old BINARY_BASE alias",
     0xFFFFFFFC0000: "old 256 KiB BootROM base",
 }
-# 唯一预登记例外（任务书 §5）：049t 的负例目标语义就是“旧别名未映射”。
+# 唯一预登记例外（任务书）：049t 的负例目标语义就是“旧别名未映射”。
 ALLOWED = {
     "tools/testcases/arch/min_rom_probe_049t.py": {
         "0xffff_0000_0000": "negative target: legacy RAM removed => UNMAPPED",
@@ -768,7 +768,7 @@ def _write_profile_lds(root: Path, tamper: str | None = None) -> None:
         "  .bss : ALIGN(8) { __bss_start = .; *(.bss) __bss_end = .; } > RAM\n"
         "  PROVIDE(__heap_start = __end);\n", encoding="utf-8")
     (root / TESTS_REL / "ee-tiny" / "picolibc-tiny.ld").write_text(
-        # 测试侧 Tiny 布局（`spec/Kaiwu §6.2.1`）：BootROM 8 KiB、主 SRAM 256 KiB、
+        # 测试侧 Tiny 布局（`spec/Kaiwu`）：BootROM 8 KiB、主 SRAM 256 KiB、
         # entry 0x2000、签名 0x1000、EXIT 0x30、DUMP 0x800、栈/MemRAS 见下。
         "MEMORY { flash (rx!w) : ORIGIN = 0xffffffff0000, LENGTH = 0x2000\n"
         "         ram (rwx) : ORIGIN = 0xffffff000000, LENGTH = 0x40000 }\n"

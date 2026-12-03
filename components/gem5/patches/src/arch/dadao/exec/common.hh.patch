@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/common.hh b/src/arch/dadao/exec/common.hh
 new file mode 100644
-index 0000000..f896230
+index 0000000..473988b
 --- /dev/null
 +++ b/src/arch/dadao/exec/common.hh
 @@ -0,0 +1,237 @@
@@ -38,11 +38,11 @@ index 0000000..f896230
 + * only its own NotB* value (never another batch's), and the caller keeps the
 + * instruction unimplemented in that case.
 + *
-+ * RasOverflow/RasUnderflow are the B5 RAS faults (contract-isa §8.6); they are
++ * RasOverflow/RasUnderflow are the B5 RAS faults (contract-isa); they are
 + * precise and only the B5 call/ret core can return them.
 + *
-+ * CfxReg/CfxEsc are the B6 runtime faults (contract-isa §13.6, spec/SimRISC-11
-+ * §3/§4): a missing cfx register combination or a rejected escape frame.  They
++ * CfxReg/CfxEsc are the B6 runtime faults (contract-isa, spec/SimRISC-11
++ * ): a missing cfx register combination or a rejected escape frame. They
 + * are appended after the existing values so no earlier enumerator changes.
 + *
 + * NotB7 is the B7 batch marker, appended last for the same reason.
@@ -83,7 +83,7 @@ index 0000000..f896230
 +    Rf,
 +};
 +
-+/** Hidden RegRAS ring layout (ADR-0012 D7.5, spec/SimRISC-00 §2.4.3).
++/** Hidden RegRAS ring layout (ADR-0012 D7.5, spec/SimRISC-00).
 + *
 + * Physical slot 0 holds the ra0 header ({SBZ,RACNT,MRPTR}) and never moves;
 + * ra1..ra63 are the 63 data slots of the ring, addressed relative to the

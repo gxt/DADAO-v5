@@ -8,7 +8,7 @@
      编码/语义/边界/重叠用例）。
 
 判据：
-  A. probe 每个槽 = `expected()`（从 spec/SimRISC-04 §1.4 独立计算）；
+  A. probe 每个槽 = `expected`（从 spec/SimRISC-04 独立计算）；
   B. probe 每个槽 = `div_oracle.json`（**改前 RTL** 的 Verilator 输出，钉住）；
   C. inst 镜像签名逐字节 = `div_oracle.json` 里的改前签名；
   D. 退出码 = 0 且 `SYS_EXIT` 行可读。

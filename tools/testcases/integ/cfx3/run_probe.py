@@ -51,7 +51,7 @@ LAYOUTS = {
         "code_start": 0x100000, "code_limit": 0x80000,
     },
     # chipyard RTL Vast：+loadmem 的 H 态窗口 = hmon SRAM（入口 base+0x2000，
-    # spec/Kaiwu §1.1 的 64 KiB mode SRAM 布局：ENTRY/代码窗口 0x2000–0xBFFF，
+    # spec/Kaiwu 的 64 KiB mode SRAM 布局：ENTRY/代码窗口 0x2000–0xBFFF，
     # SIGNATURE 0x1000–0x17FF（2 KiB），STACK 从 0xC000 起）。签名落 spec 的
     # SIGNATURE（base+0x1000），每子批 ≤240 槽 = 1920 B < 2 KiB；本探针不用栈。
     "vast-rtl": {
@@ -1076,7 +1076,7 @@ def render_report(results, plan_path: Path) -> str:
 
 
 def _spec_mode_sram_area(name: str) -> tuple[int, int]:
-    """从 `spec/Kaiwu §1.1` 的 64 KiB mode SRAM 布局表现场取 (偏移, 字节数)。
+    """从 `spec/Kaiwu` 的 64 KiB mode SRAM 布局表现场取 (偏移, 字节数)。
 
     只取该表里唯一命中 ``NAME`` 的行；缺行/多行 ⇒ RunError。签名落点与容量
     必须来自 spec，不从实现常量反推（Spec-first）。

@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b2.cc b/src/arch/dadao/exec/b2.cc
 new file mode 100644
-index 0000000..8de76b5
+index 0000000..2086509
 --- /dev/null
 +++ b/src/arch/dadao/exec/b2.cc
 @@ -0,0 +1,200 @@
@@ -28,16 +28,16 @@ index 0000000..8de76b5
 +// Format of the rwii fields (contracts/opcodes.yaml): dst, wpN, immu16.
 +// opc 0x48..0x4F, one id per byte, in contract order.
 +const B2Spec kSpecs[] = {
-+    // ---- RD immediate ops (contract-isa §5.1) --------------------------
++    // ---- RD immediate ops (contract-isa) -------------------------
 +    {"or.w_rwii_rd", Op::Or, Target::Rd},
 +    {"andn.w_rwii_rd", Op::Andn, Target::Rd},
-+    // ---- RB immediate ops (contract-isa §5.2) --------------------------
++    // ---- RB immediate ops (contract-isa) -------------------------
 +    {"or.w_rwii_rb", Op::Or, Target::Rb},
 +    {"andn.w_rwii_rb", Op::Andn, Target::Rb},
 +    {"set.zw_rwii_rd", Op::SetZw, Target::Rd},
 +    {"set.ow_rwii_rd", Op::SetOw, Target::Rd},
 +    {"set.zw_rwii_rb", Op::SetZw, Target::Rb},
-+    // ---- RF immediate op (contract-fp §13) -----------------------------
++    // ---- RF immediate op (contract-fp) ----------------------------
 +    {"set.w_rwii_rf", Op::SetW, Target::Rf},
 +};
 +
@@ -118,8 +118,8 @@ index 0000000..8de76b5
 +    if (spec == nullptr)
 +        internalError("uncovered batch-2 id");
 +
-+    // Only set.w targets RF, and only set.w exists for RF (contract-fp §13);
-+    // every other op targets RD/RB (contract-isa §5).  A table row that
++    // Only set.w targets RF, and only set.w exists for RF (contract-fp);
++    // every other op targets RD/RB (contract-isa). A table row that
 +    // violates this would silently truncate or over-write a register.
 +    if ((spec->target == Target::Rf) != (spec->op == Op::SetW))
 +        internalError("op/target combination not defined by the contract");
@@ -141,7 +141,7 @@ index 0000000..8de76b5
 +
 +    // ---- static legality (ILLI): before any register access ---------------
 +    // RD/RB destinations are read-only at index 0; RF has no dst_rf0 rule
-+    // (set.w rf0 is legal and follows the FCSR write mask, contract-fp §13).
++    // (set.w rf0 is legal and follows the FCSR write mask, contract-fp).
 +    if ((spec->target == Target::Rd || spec->target == Target::Rb) && idx == 0)
 +        return Fault::Illegal;
 +
@@ -171,7 +171,7 @@ index 0000000..8de76b5
 +      }
 +      case Op::SetZw:
 +        // The other 48 bits become 0 (old value is not kept), including
-+        // bits[63:48] for the RB variant (contract-isa §5.2).
++        // bits[63:48] for the RB variant (contract-isa).
 +        ctx.writeInt(intBankOf(spec->target), idx, placed);
 +        return Fault::None;
 +      case Op::SetOw:
@@ -181,8 +181,8 @@ index 0000000..8de76b5
 +      case Op::SetW: {
 +        if (idx == 0) {
 +            // rf0 is the FCSR: wp2 writes [33:32], wp0 writes [4:0],
-+            // wp1/wp3 are entirely write-disabled (SimRISC-03 §1 note,
-+            // contract-fp §13).  The old value is re-applied to the fields
++            // wp1/wp3 are entirely write-disabled (SimRISC-03 note,
++            // contract-fp). The old value is re-applied to the fields
 +            // that are not being written, then writeFcsr() enforces the mask;
 +            // the wp1/wp3 cases must not even call it.
 +            if (wp == 2 || wp == 0) {

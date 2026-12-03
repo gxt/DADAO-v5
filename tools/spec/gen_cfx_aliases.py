@@ -6,7 +6,7 @@ Sources
 * ``spec/DADAO-12-SEE-主管系统运行环境.md`` -- cfxha↔cfxname table + cg0-7 tables
   (cg3/hypv among them)
 * ``spec/DADAO-13-HEE-超管系统运行环境.md`` -- no register table (cg3 正文并入
-  DADAO-12 §3.4；本册只留引用)
+  DADAO-12；本册只留引用)
 
 Two alias types per ADR-0017 D3/D4:
   1. **Scalar**: ``cfx_<cfxname>``  ⇔  ``cfx<code>``

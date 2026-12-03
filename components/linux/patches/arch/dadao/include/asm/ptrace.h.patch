@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/ptrace.h b/arch/dadao/include/asm/ptrace.h
 new file mode 100644
-index 000000000..a71a565a3
+index 000000000..09e8d180b
 --- /dev/null
 +++ b/arch/dadao/include/asm/ptrace.h
 @@ -0,0 +1,203 @@
@@ -20,10 +20,10 @@ index 000000000..a71a565a3
 + * or asynchronous (kernel/async_trap.S) — and the unit the signal frame
 + * carries (kernel/signal.c, m14-linux-046).
 + *
-+ * spec/DADAO-12 §3.6: the hardware saves *no* general register, only the cg5
++ * spec/DADAO-12: the hardware saves *no* general register, only the cg5
 + * frame fields, so the kernel entry saves the register file itself
-+ * (contract-syscall §8).  The frame mirrors the file one slot per register, all
-+ * four banks (§2.1/§2.4 of spec/SimRISC-00), **2048 bytes** in total (user
++ * (contract-syscall).  The frame mirrors the file one slot per register, all
++ * four banks (of spec/SimRISC-00), **2048 bytes** in total (user
 + * ruling 2026-11-20):
 + *
 + *   rd[0..63]  rd[0] is **not** a register (`ld` to rd0 is ILLI) but the
@@ -32,11 +32,11 @@ index 000000000..a71a565a3
 + *   rb[0..63]  rb[0] is the read-only IP mirror: the hardware's `rb0` *is* the
 + *              IP, so the slot holds `ip`; rb[1..63] are the real registers;
 + *   ra[0..63]  the return-address stack, *including* ra0 — the {RACNT, MRPTR}
-+ *              metadata word (spec/SimRISC-00 §2.4) — so that a round trip
++ *              metadata word (spec/SimRISC-00) — so that a round trip
 + *              through this frame leaves `ra0-ra63` bit-identical
-+ *              (§2.4: "异常进入和退出不改变 ra0–ra63 的内容");
++ * ("异常进入和退出不改变 ra0–ra63 的内容")
 + *   rf[0..63]  rf0 is the FCSR and is saved/restored as a whole; its write port
-+ *              masks the non-writable fields (§2.3), so a value read back out
++ *              masks the non-writable fields, so a value read back out
 + *              of this frame is the architectural one, not the raw input.
 + *
 + * Why the two fields ride in the banks (user ruling 2026-11-20): the frame is
@@ -54,14 +54,14 @@ index 000000000..a71a565a3
 + * (they are the read-only ones).  So the two words are pure software state
 + * inside the frame.
 + *
-+ * `ip` is `excp_cause_ip` (spec/DADAO-12 §3.6, the entry record's `cg5 rc2`)
++ * `ip` is `excp_cause_ip` (spec/DADAO-12, the entry record's `cg5 rc2`)
 + * and is the software copy.  Since m14-linux-046 it is the frame's **resume
 + * address**: the umon entry writes `ip` (or `ip + 4` for a skip) into the exit
 + * intent `cg5 rc2` before the escape (kernel/process.c), so signal delivery
 + * can save one address.
 + *
 + * `status` carries no hardware state — there is no status register and no IE
-+ * bit (contract-abi, contract-see §6.4).  Since m14-linux-045 it is the
++ * bit (contract-abi, contract-see).  Since m14-linux-045 it is the
 + * **software container for the exception's pre-entry run mode** (low 4 bits,
 + * user ruling 2026-11-20 in `discussing.md` N30): every entry stub writes it
 + * with `DADAO_SAVE_STATUS` (asm/entry.h), so `user_mode()` reads it from here
@@ -95,7 +95,7 @@ index 000000000..a71a565a3
 + * than corrupt a context at run time.  The numbers are the user ruling's:
 + * 2048 B, `rb` at 512, `ra` at 1024, `rf` at 1536 — and every offset the stubs
 + * reach with `st.o`'s immediate stays inside `imms12`'s 2048-byte window
-+ * (spec/SimRISC-01 §1), which is why `status`/`ip` own slot 0 of their banks.
++ * (spec/SimRISC-01), which is why `status`/`ip` own slot 0 of their banks.
 + */
 +_Static_assert(sizeof(struct pt_regs) == 4 * 64 * sizeof(unsigned long),
 +	       "pt_regs: four 64-slot banks, 2048 bytes");
@@ -125,7 +125,7 @@ index 000000000..a71a565a3
 + * user ruling's criterion `(status & 0x3) != 0` (2026-11-20, `discussing.md`
 + * N30).
 + *
-+ * Encoding, and why it is not the raw two-bit mode: `spec/DADAO-12 §1` encodes
++ * Encoding, and why it is not the raw two-bit mode: `spec/DADAO-12` encodes
 + * run modes as 0b00 user / 0b01 jail / 0b10 supv / 0b11 hypv, so storing the
 + * hardware value verbatim would make the criterion true for supv (0b10) — the
 + * opposite of what it has to answer.  The stubs therefore write
@@ -144,10 +144,10 @@ index 000000000..a71a565a3
 + * Interrupt-enable state of the *interrupted* context (m14-linux-044/045).
 + *
 + * The frame cannot answer this — an interface limit, not an omission
-+ * (user ruling B of 2026-11-20, `discussing.md` N30): `contract-see §6.4` keeps
++ * (user ruling B of 2026-11-20, `discussing.md` N30): `contract-see` keeps
 + * the enable state in the running mode's monitor row, the hardware saves the
 + * frame's `global_cfx_intr_mask` in an internal register
-+ * (`saved_global_cfx_intr_mask`, `spec/DADAO-12 §3.6`) that software cannot
++ * (`saved_global_cfx_intr_mask`, `spec/DADAO-12`) that software cannot
 + * read, and there is no IE bit in the saved cg5 fields to copy.  Adding a bit to
 + * `status` would therefore be a *software mirror* of a state the hardware
 + * already owns and restores on `escape`, which the ruling rejects.
@@ -172,13 +172,13 @@ index 000000000..a71a565a3
 + * asm/cause-sub.h) and calls this for CFXMEM/CFXPERM only; the return value is
 + * a resume policy for the entry stub:
 + *
-+ *   DADAO_PF_RETRY  re-execute the faulting instruction (rc2 = ip): the
++ *   DADAO_PF_RETRY re-execute the faulting instruction (rc2 = ip): the
 + *                   handler installed the mapping (or set the missing fragment
 + *                   bit) and invalidated the TLB;
-+ *   DADAO_PF_FATAL  nothing was installed, and the fault belongs to the
++ *   DADAO_PF_FATAL nothing was installed, and the fault belongs to the
 + *                   *kernel*: traps.c names the cause and stops with
-+ *                   spec/Kaiwu §7.1's monitor code;
-+ *   DADAO_PF_SEGV   nothing was installed, and the fault belongs to a *user*
++ *                   spec/Kaiwu 's monitor code;
++ *   DADAO_PF_SEGV nothing was installed, and the fault belongs to a *user*
 + *                   process: SIGSEGV was raised on it and is delivered on the
 + *                   way back to user mode (m14-linux-027, mm/fault.c).  The
 + *                   process's own default action or handler decides what

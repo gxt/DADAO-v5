@@ -9,9 +9,9 @@ index 84d700e..6e367f6 100644
 +#ifdef __dadao__
 +/*
 + * DADAO: the whole return-address stack ra0-ra63 (ra0 = RACNT/MRPTR metadata;
-+ * restorable from software via ld.o/st.o/ldm.o/stm.o, contract-isa.md §1.3.4)
++ * restorable from software via ld.o/st.o/ldm.o/stm.o, contract-isa.md「ra0–ra63（返回地址栈）」)
 + * + SP (rb1) + the callee-saved register blocks rd32-rd63, rb32-rb63 and
-+ * rf32-rf63 (contract-abi.md §4.5: CSR = rd32-rd63 ∪ rb32-rb63 ∪ rf32-rf63,
++ * rf32-rf63 (contract-abi.md「callee-saved / caller-saved 与 CSR」: CSR = rd32-rd63 ∪ rb32-rb63 ∪ rf32-rf63,
 + * the FP bank is callee-saved per spec/DADAO-21) + the frame pointer rb2
 + * (reserved, not part of the CSR; ADR-0018 C7 D3/D6 rev. 2026-10-19).
 + * Layout in libc/machine/dadao/setjmp.S; 162 = 64 (ra) + 1 (sp) + 32 (rd)

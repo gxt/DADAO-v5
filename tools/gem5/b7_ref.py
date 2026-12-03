@@ -6,9 +6,9 @@ independent of the gem5 C++ implementation: values are exact `Fraction`s and
 every rounding is an explicit integer decision derived from
 
   * spec/SimRISC-07 (all FP sections + appendices A/B),
-  * spec/SimRISC-00 §2.3/§2.3.1 (rf / FCSR),
-  * spec/SimRISC-02 §3 (cs.*-rf),
-  * contract-fp §1-§10/§15/§16/§18-§20,
+  * spec/SimRISC-00 / (rf / FCSR),
+  * spec/SimRISC-02 (cs.*-rf),
+  * contract-fp -///-,
   * IEEE 754-2019 (user ruling 2026-11-02),
 
 and never from LLVM, QEMU, the gem5 core or a host `float`/`double` operation.
@@ -181,7 +181,7 @@ def value_of(fmt, bits):
 
 
 def _overflow_bits(fmt, sign, mode):
-    """Shape of an overflow result by direction (spec/SimRISC-07 §1.4).
+    """Shape of an overflow result by direction (spec/SimRISC-07).
 
     Built here instead of going through ``encode`` (which would recurse).
     ``mode`` is 0 RNE / 1 RTZ / 2 RDN / 3 RUP, plus the conversion-only
@@ -295,7 +295,7 @@ def op_rem(fmt, a, b):
     r = ka["value"] - n * kb["value"]
     if r == 0:
         return zero_bits(fmt, ka["sign"]), 0
-    # exact by construction: no rounding, no flags (spec §2.1 + F5.1)
+    # exact by construction: no rounding, no flags (spec + F5.1)
     return encode(r, fmt, 0, zero_sign=ka["sign"])
 
 
@@ -353,7 +353,7 @@ def op_sqrt(fmt, mode, x):
     if k["kind"] == "nan":
         return qnan_bits(fmt), (0 if k["quiet"] else F_NV)
     if k["kind"] == "zero":
-        # rootn(±0, 2) = +0 (IEEE 754-2019 §9.2.1), unlike squareRoot(-0).
+        # rootn(±0, 2) = +0 (IEEE 754-2019), unlike squareRoot(-0).
         return zero_bits(fmt, False), 0
     if k["sign"]:
         return qnan_bits(fmt), F_NV
@@ -378,7 +378,7 @@ def op_fma(fmt, mode, a, b, c):
     zero_inf = ((ka["kind"] == "zero" and kb["kind"] == "inf") or
                 (ka["kind"] == "inf" and kb["kind"] == "zero"))
     if zero_inf:
-        # 0 x Inf outranks a qNaN addend (spec §2.5).
+        # 0 x Inf outranks a qNaN addend (spec).
         return qnan_bits(fmt), F_NV
     if "nan" in (ka["kind"], kb["kind"], kc["kind"]):
         return _nan_result(fmt, [ka, kb, kc])
@@ -480,8 +480,8 @@ def op_to_int(fmt, mode, bits, width, signed):
 def op_convert_ff(dst_fmt, mode, src_fmt, bits):
     k = classify(src_fmt, bits)
     if k["kind"] == "nan":
-        # Canonical quiet NaN for every conversion (contract-fp §1,
-        # spec/SimRISC-07 §1.4); sNaN input still accrues NV.
+        # Canonical quiet NaN for every conversion (contract-fp ,
+        # spec/SimRISC-07); sNaN input still accrues NV.
         return qnan_bits(dst_fmt), (0 if k["quiet"] else F_NV)
     if k["kind"] == "inf":
         return inf_bits(dst_fmt, k["sign"]), 0
@@ -490,7 +490,7 @@ def op_convert_ff(dst_fmt, mode, src_fmt, bits):
     out, flags = encode(k["value"], dst_fmt, mode)
     # Overflow rides on the single rounding step: ``encode`` already returns
     # ±Inf or the largest finite value of ``dst_fmt`` as the direction
-    # dictates (spec/SimRISC-07 §1.4, IEEE 754-2019 §7.4) and sets OF|NX.
+    # dictates (spec/SimRISC-07 , IEEE 754-2019) and sets OF|NX.
     return out, flags
 
 
@@ -845,8 +845,8 @@ def model(vec):
         rel = op_compare(fmt, a, b)
         if rel == "unordered":
             # Every compare returns the canonical quiet NaN on unordered
-            # (spec/SimRISC-07 §4, IEEE 754-2019 §6.2.1); quiet and signaling
-            # differ only in NV (contract-fp §8).
+            # (spec/SimRISC-07 , IEEE 754-2019); quiet and signaling
+            # differ only in NV (contract-fp).
             ka, kb = classify(fmt, a), classify(fmt, b)
             snan = any(k["kind"] == "nan" and not k["quiet"]
                        for k in (ka, kb))
@@ -1371,7 +1371,7 @@ def edge_vectors():
             (pool[2], pool[2], tie[fmt]),     # 1*1 + 2^-p: exact tie
             (pool[3], pool[2], tie[fmt]),     # -1 + 2^-p: tie
         ]
-        # spec/SimRISC-07 §2.5 overflow, all four directions x both signs:
+        # spec/SimRISC-07 overflow, all four directions x both signs:
         # 2*max overflows outright; the two bands just above max are where the
         # rounding direction alone decides between ±max (NX only) and a real
         # overflow (OF|NX) -- "mild overflow" at 2^(emax-fracbits-2) and the
@@ -1420,7 +1420,7 @@ def edge_vectors():
                  (pool[2], pool[10]), (pool[11], pool[11]),
                  (pool[14], pool[0]),
                  # sNaN in either position: the quiet form still accrues NV
-                 # (contract-fp §8), the signaling form always does.
+                 # (contract-fp), the signaling form always does.
                  (pool[11], pool[2]), (pool[2], pool[11]),
                  (pool[11], pool[10]), (pool[10], pool[11])]
         for inst_id in (ins_q, ins_s):
@@ -1463,7 +1463,7 @@ def edge_vectors():
                     code = (0x01, 0x04, 0x08, 0x10)[mode]
                 add(inst_id, f"m{mode}-{pos}", {"rfhb": 2, "rfhc": 8,
                                                 "immu6": code}, rf)
-    # ---- fo2ft overflow: the 18 cells of spec/SimRISC-07 §1.4 ------------
+    # ---- fo2ft overflow: the 18 cells of spec/SimRISC-07 ------------
     # Sign of the exact result crossed with the rounding direction; the shape
     # is ±Inf only for RNE/RNA, RUP+ and RDN-.  The dynamic code 0x20 reads
     # rf0[33:32] (00 RNE / 01 RTZ / 10 RDN / 11 RUP); the RNA code 0x02 is

@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/include/asm/uart.h b/arch/dadao/include/asm/uart.h
 new file mode 100644
-index 000000000..9f6905633
+index 000000000..f2c35560b
 --- /dev/null
 +++ b/arch/dadao/include/asm/uart.h
 @@ -0,0 +1,55 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
-+ * DADAO UART register face (spec/DADAO-12 §4.10, contract-see §3).
++ * DADAO UART register face (spec/DADAO-12, contract-see).
 + *
 + * `cfx_uart` (cfxha 61) exposes exactly two instances, UART32/UART33, as the
 + * `cg32`/`cg33` register groups.  Their interrupt sub-events live in the
@@ -26,7 +26,7 @@ index 000000000..9f6905633
 +
 +#define DADAO_CFX_UART			61
 +
-+/* The two instance register groups (spec/DADAO-12 §4.10). */
++/* The two instance register groups (spec/DADAO-12). */
 +#define CFX_UART_CG32			32
 +#define CFX_UART_CG33			33
 +

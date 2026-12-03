@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/fp_soft.cc b/src/arch/dadao/exec/fp_soft.cc
 new file mode 100644
-index 0000000..85ca934
+index 0000000..4b07aad
 --- /dev/null
 +++ b/src/arch/dadao/exec/fp_soft.cc
 @@ -0,0 +1,1033 @@
@@ -8,7 +8,7 @@ index 0000000..85ca934
 +//
 +// Every operation is a bit-exact integer algorithm; no host float/double takes
 +// part in computing a result, in rounding or in a comparison.  See fp_soft.hh
-+// for the conventions.  spec/SimRISC-07 §1 and contract-fp §1 define the
++// for the conventions.  spec/SimRISC-07 and contract-fp define the
 +// environment (rf0[33:32] rounding, rf0[4:0] accrued flags, tininess detected
 +// AFTER rounding, sticky flags) and IEEE 754-2019 defines the operations.
 +#include "arch/dadao/exec/fp_soft.hh"
@@ -152,7 +152,7 @@ index 0000000..85ca934
 +/** Overflow result: ±Inf or the largest finite, per rounding mode.
 + *
 + * This is the single shape the spec/SimRISC-07 overflow tables ask for
-+ * (§1.4 conversions, §2.5 fma): RNE => ±Inf, RTZ => ±max, RDN => +max/−Inf,
++ * (conversions, fma): RNE => ±Inf, RTZ => ±max, RDN => +max/−Inf,
 + * RUP => +Inf/−max, always with OF|NX.  fma has no RNA direction (rf0[33:32]
 + * only has four codes), so the RNA case is reachable only from the encoding
 + * forms that carry a six-way direction field.
@@ -174,7 +174,7 @@ index 0000000..85ca934
 + *
 + * The exact result is (-1)^sign * (sig + eps) * 2^exp with eps in [0, 1) and
 + * eps != 0 iff `sticky`.  Rounding uses rf0[33:32]; tininess is detected after
-+ * rounding (spec/SimRISC-07 §1) so UF is only set when the rounded result is
++ * rounding (spec/SimRISC-07) so UF is only set when the rounded result is
 + * subnormal/zero AND the result is inexact.
 + */
 +RoundResult
@@ -276,7 +276,7 @@ index 0000000..85ca934
 +    // Only a rounded magnitude beyond max is an overflow: the "mild overflow"
 +    // band (max < |exact| < 2^(emax+1)) rounds back to max under this
 +    // direction, lands in the finite branch below, and reports NX only, never
-+    // OF (spec/SimRISC-07 §2.5).
++    // OF (spec/SimRISC-07).
 +    const int64_t e = qexp + int64_t(bitLen128(kept)) - 1;
 +    if (e > emax)
 +        return {overflowBits(fmt, sign, mode), uint8_t(OF | NX)};
@@ -492,7 +492,7 @@ index 0000000..85ca934
 + *
 + * The SimRISC convention for a 32-bit result in a 64-bit register is sign
 + * extension for the signed variants and zero extension for the unsigned ones
-+ * (spec/SimRISC-08 §1.1 for the integer ops; the f2i naming `it`/`ut` follows
++ * (spec/SimRISC-08 for the integer ops; the f2i naming `it`/`ut` follows
 + * the same rule).
 + */
 +uint64_t
@@ -753,7 +753,7 @@ index 0000000..85ca934
 +    if (u.kind == Kind::NaN)
 +        return {qnanBits(fmt), u.quiet ? uint8_t(0) : uint8_t(NV)};
 +    if (u.kind == Kind::Zero)
-+        // rootn(±0, 2) = +0 (IEEE 754-2019 §9.2.1), unlike squareRoot(-0).
++        // rootn(±0, 2) = +0 (IEEE 754-2019), unlike squareRoot(-0).
 +        return {zeroBits(fmt, false), 0};
 +    if (u.sign)
 +        return {qnanBits(fmt), NV};
@@ -790,7 +790,7 @@ index 0000000..85ca934
 +        (ua.kind == Kind::Zero && ub.kind == Kind::Inf) ||
 +        (ua.kind == Kind::Inf && ub.kind == Kind::Zero);
 +    if (aNaN || bNaN || cNaN || zeroTimesInf) {
-+        // 0 x Inf outranks the qNaN propagation of the addend (spec §2.5).
++        // 0 x Inf outranks the qNaN propagation of the addend (spec).
 +        bool nv = zeroTimesInf;
 +        if (aNaN && !ua.quiet)
 +            nv = true;
@@ -905,7 +905,7 @@ index 0000000..85ca934
 +    const Unpacked u = unpack(src, bits);
 +    if (u.kind == Kind::NaN) {
 +        // A NaN result is the canonical quiet NaN (sign 0, payload 0) for
-+        // every conversion (contract-fp §1, spec/SimRISC-07 §1.4); an sNaN
++        // every conversion (contract-fp, spec/SimRISC-07); an sNaN
 +        // input still accrues NV.  Only a bit copy (the rf-group block copy
 +        // rf2rf, which never reaches this library) keeps the bits.
 +        return {qnanBits(dst), u.quiet ? uint8_t(0) : uint8_t(NV)};

@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp b/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp
 new file mode 100644
-index 000000000..c66f1970c
+index 000000000..ef1759bd0
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp
 @@ -0,0 +1,2797 @@
@@ -429,14 +429,14 @@ index 000000000..c66f1970c
 +  static unsigned matchRegisterName(StringRef Name);
 +  static bool isRegBankPrefix(StringRef Name);
 +
-+  // Synthetic pseudo-instruction expansion (ADR-0013 D11 / Toolchain-01 §6).
++  // Synthetic pseudo-instruction expansion (ADR-0013 D11 / Toolchain-01).
 +  // Returns true on error, mirroring matchAndEmitInstruction.
 +  bool expandPseudoInstruction(SMLoc IDLoc, StringRef Mnem,
 +                               OperandVector &Operands, MCStreamer &Out,
 +                               unsigned &Opcode, uint64_t &ErrorInfo,
 +                               bool MatchingInlineAsm);
 +
-+  // `-multiple-to-single` expansion (DADAO-11 §汇编器选项; contract-asm §8).
++  // `-multiple-to-single` expansion (DADAO-11 §汇编器选项; contract-asm).
 +  // Returns true on error, mirroring matchAndEmitInstruction.
 +  bool expandMultiRegisterInstruction(SMLoc IDLoc, StringRef Mnem,
 +                                      OperandVector &Operands, MCStreamer &Out,
@@ -444,7 +444,7 @@ index 000000000..c66f1970c
 +                                      bool MatchingInlineAsm);
 +
 +  // Range validation for assembly immediate encoding fields (LLVM-054t;
-+  // contract-asm §2.4/§9/§11).  Returns true on error, mirroring
++  // contract-asm). Returns true on error, mirroring
 +  // matchAndEmitInstruction.
 +  bool checkImmediateRanges(unsigned Opcode, StringRef Mnem,
 +                            const OperandVector &Flat);
@@ -638,7 +638,7 @@ index 000000000..c66f1970c
 +//===----------------------------------------------------------------------===//
 +// cfx operand tokens (crrr/ciii; LLVM-060t).
 +//
-+// Accepted forms (Toolchain-01 §13; ADR-0017 D3/D4/D10):
++// Accepted forms (Toolchain-01; ADR-0017 D3/D4/D10):
 +//   cfx<N>                    scalar code (0..63)
 +//   cfx_<cfxname>             scalar alias  -> cfx code
 +//   cfx_<cfxname>_<regname>   register alias -> cfxha, cg, rc
@@ -792,7 +792,7 @@ index 000000000..c66f1970c
 +//===----------------------------------------------------------------------===//
 +// Register group parsing: {reg}, {r1:r2}, {r1, r2}, {r1, r2}?
 +//
-+// Syntax (assembly-language.md §4):
++// Syntax (assembly-language.md):
 +//   {rd8}            — single register (count=1)
 +//   {rd8:rd11}       — range (count = end-start+1)
 +//   {rd8, rd9}       — register pair (dual-purpose, no ?)
@@ -841,8 +841,8 @@ index 000000000..c66f1970c
 +                   "expected '}' to close register group");
 +    getParser().Lex(); // consume '}'
 +
-+    // Compute count from the range, within one bank (contract-isa.md §15.1 /
-+    // contract-fp.md §15, rule `mreg_range_overflow`): a `{start:end}` group
++    // Compute count from the range, within one bank (contract-isa.md
++    // contract-fp.md, rule `mreg_range_overflow`): a `{start:end}` group
 +    // names `count` consecutive registers of a single bank and must satisfy
 +    // `start + count <= 64` -- no wrap, no truncation.  The register *enum*
 +    // lays the four banks out back to back, so an enum-id difference is only
@@ -935,7 +935,7 @@ index 000000000..c66f1970c
 +//===----------------------------------------------------------------------===//
 +// Address expression parsing: [base, offset] or [base, reg, offset]
 +//
-+// Syntax (assembly-language.md §3):
++// Syntax (assembly-language.md):
 +//   [rb2, 1]           — memory: base + byte offset
 +//   [rb0, 16]          — iiii jump: base + byte offset (%4==0)
 +//   [rb3, rd0, 64]     — rrii jump: base + reg offset + byte offset (%4==0)
@@ -1236,7 +1236,7 @@ index 000000000..c66f1970c
 +    } else if (Name == "escape") {
 +      // escape cfxHA
 +      //
-+      // SimRISC-11 §3 / DADAO-12 §5.1 (m18-spec-007): the assembly form takes
++      // SimRISC-11 / DADAO-12 (m18-spec-007): the assembly form takes
 +      // ONLY the cfxHA operand.  The machine field `imms18` is retained in the
 +      // encoding but is SBZ -- it must be 0 (non-zero => ILLI; contracts/
 +      // opcodes.yaml `escape_ciii_cfx` legality `imms18 == 0`).  The old
@@ -1276,35 +1276,35 @@ index 000000000..c66f1970c
 +// Data directives: .dd.b08 / .dd.w16 / .dd.t32 / .dd.o64
 +//
 +// DADAO data-length directives use Knuth/MMIX length names (spec/DADAO-11
-+// §汇编兼容性 §指导符; contract-asm.md §7): .dd.b08 = 1 byte, .dd.w16 = 2 bytes,
++// §汇编兼容性 §指导符; contract-asm.md): .dd.b08 = 1 byte, .dd.w16 = 2 bytes,
 +// .dd.t32 = 4 bytes, .dd.o64 = 8 bytes.  Values are emitted in the target byte
-+// order (big endian; contract-elf.md §1.1).  Each directive accepts a comma-
++// order (big endian; contract-elf.md). Each directive accepts a comma
 +// separated list of expressions.
 +//
 +// GAS `.octa` is 16 bytes while DADAO's octa is 8 bytes, so the GAS directive
-+// MUST NOT be used (contract-asm.md §7); it is rejected explicitly here (the
++// MUST NOT be used (contract-asm.md); it is rejected explicitly here (the
 +// generic parser would otherwise accept it).  `.word` is not a known directive
 +// and keeps its existing "unknown directive" rejection.
 +//
-+// §7.1 ("唯一集合") is closed over the WHOLE set of data directives LLVM's
-+// generic parser knows, not just the GAS names §7.1 spells out (ISS-189):
++// ("唯一集合") is closed over the WHOLE set of data directives LLVM's
++// generic parser knows, not just the GAS names spells out (ISS-189):
 +//   * the table below is derived mechanically -- NOT hand-picked -- as
 +//     (names registered in llvm/lib/MC/MCParser/AsmParser.cpp's
 +//      initializeDirectiveKindMap() whose `switch (DirKind)` case calls
 +//      parseDirectiveValue / parseDirectiveOctaValue / parseDirectiveRealValue
 +//      / parseDirectiveLEB128 / parseDirectiveDCB / parseDirectiveRealDCB --
 +//      i.e. every generic directive that DEFINES A FIXED-WIDTH DATA ITEM)
-+//     MINUS the four §7.1 `.dd.*` names;
++// MINUS the four `.dd.*` names;
 +//     the reproducible derivation + the resulting counts live with the task
 +//     evidence (`.work/evidence/<task>/derive_directive_sets.sh`).
 +//   * the generic directive lookup lowercases the name
 +//     (`DirectiveKindMap.find(IDVal.lower())`), so the checks below lower-case
 +//     too -- otherwise `.BYTE` / `.QUAD` / `.Octa` would still slip through.
 +//     The four accepted `.dd.*` names stay case-sensitive: directives are
-+//     case-sensitive (contract-asm.md §2.1), so `.DD.B08` is NOT a spelling.
++// case-sensitive (contract-asm.md), so `.DD.B08` is NOT a spelling.
 +//   * directives that only RESERVE space (`.zero`/`.space`/`.skip`/`.fill`/
 +//     `.org`/`.ds*`) or emit a string (`.ascii`/`.asciz`/`.string`/`.base64`)
-+//     are not part of the MMIX "data length" family of §7.1 and are emitted by
++// are not part of the MMIX "data length" family of and are emitted by
 +//     generated code (llc emits `.asciz`/`.zero`), so they stay accepted.
 +//===----------------------------------------------------------------------===//
 +
@@ -1337,7 +1337,7 @@ index 000000000..c66f1970c
 +  std::string LowerID = ID.lower();
 +
 +  // GAS `.octa` (16-byte octa) MUST NOT be used: DADAO's octa is 8 bytes
-+  // (contract-asm.md §7 / DADAO-11 §指导符).  Point at the DADAO spelling.
++  // (contract-asm.md / DADAO-11 §指导符). Point at the DADAO spelling.
 +  if (LowerID == ".octa")
 +    return Error(DirectiveID.getLoc(),
 +                 Twine("unsupported directive '") + ID +
@@ -1345,8 +1345,8 @@ index 000000000..c66f1970c
 +                     "'.dd.o64'");
 +
 +  // Every out-of-set data directive MUST NOT be accepted (contract-asm.md
-+  // §7.1 / Toolchain-01 §7.1): the only data directives are the DADAO `.dd.*`
-+  // set of §7.1.  The target parser runs before the generic
++  // / Toolchain-01): the only data directives are the DADAO `.dd.*`
++  // set of. The target parser runs before the generic
 +  // (target-independent) directive parser, so an error here shadows LLVM's
 +  // built-in handlers without touching the shared MC layer.
 +  if (const char *Hint = outOfSetDataDirectiveHint(LowerID)) {
@@ -1363,7 +1363,7 @@ index 000000000..c66f1970c
 +  }
 +
 +  // `.align` uses byte-count semantics, which conflicts with GAS's `2^N`
-+  // (contract-asm.md §7.2).  The only alignment directive is `.p2align`.
++  // (contract-asm.md). The only alignment directive is `.p2align`.
 +  if (LowerID == ".align")
 +    return Error(DirectiveID.getLoc(),
 +                 Twine("unsupported directive '") + ID +
@@ -1415,7 +1415,7 @@ index 000000000..c66f1970c
 +    // A relocatable (symbol / cross-section) operand of a data directive needs
 +    // an absolute data relocation.  Only the 8-byte field can carry a DADAO
 +    // 48-bit address (R_DADAO_ABS48, ADR-0019 §D2); narrower fields are
-+    // rejected explicitly rather than silently truncated (contract-asm.md §9).
++    // rejected explicitly rather than silently truncated (contract-asm.md).
 +    int64_t AbsValue;
 +    if (Size != 8 &&
 +        !Value->evaluateAsAbsolute(AbsValue,
@@ -1447,7 +1447,7 @@ index 000000000..c66f1970c
 +}
 +
 +// The 15 format conversions whose low 6 bits carry the six-way one-hot
-+// rounding direction (`encode_onehot`, contract-fp §3/§4): the 8 convert_f2i,
++// rounding direction (`encode_onehot`, contract-fp): the 8 convert_f2i,
 +// the 6 inexact convert_i2f and `fo2ft`.
 +static bool isFPOnehotConvertMnemonic(StringRef M) {
 +  return M == "ft2it" || M == "ft2io" || M == "ft2ut" || M == "ft2uo" ||
@@ -1457,7 +1457,7 @@ index 000000000..c66f1970c
 +}
 +
 +// The 3 exact format conversions whose low 6 bits are SBZ and must be zero
-+// (`encode_sbz`, contract-fp §2/§4): f32->f64 and the two 32-bit int->f64.
++// (`encode_sbz`, contract-fp): f32->f64 and the two 32-bit int->f64.
 +static bool isFPSbzConvertMnemonic(StringRef M) {
 +  return M == "ft2fo" || M == "it2fo" || M == "ut2fo";
 +}
@@ -1497,10 +1497,10 @@ index 000000000..c66f1970c
 +         M == "ftrnd" || M == "fornd";
 +}
 +
-+// roundToIntegral mnemonics (SPEC-161t; SimRISC-07 §2.3): the orri `immu6` is
++// roundToIntegral mnemonics (SPEC-161t; SimRISC-07): the orri `immu6` is
 +// a six-way one-hot rounding-mode selector, not an element count -- exactly one
 +// of 0x01/0x02/0x04/0x08/0x10/0x20.  Any other value (including 0x00) is a
-+// static ILLI (`encode_onehot` family, SimRISC-07 §2.3).
++// static ILLI (`encode_onehot` family, SimRISC-07).
 +static bool isFPRoundMnemonic(StringRef M) {
 +  return M == "ftrnd" || M == "fornd";
 +}
@@ -1541,7 +1541,7 @@ index 000000000..c66f1970c
 +
 +// M1 block moves that carry *two* `{start:end}` groups sharing a single immu6
 +// element count (ISS-104): the same-bank rd2rd/rb2rb and the cross-bank
-+// rd2rb/rb2rd/rd2ra/ra2rd (contract-isa.md §3.3.2/§3.3.3).  Both written groups
++// rd2rb/rb2rd/rd2ra/ra2rd (contract-isa.md). Both written groups
 +// must therefore have the same size.
 +static bool isM1BlockMnemonic(StringRef M) {
 +  return M == "rd2rd" || M == "rb2rb" || M == "rd2rb" || M == "rb2rd" ||
@@ -1564,7 +1564,7 @@ index 000000000..c66f1970c
 +// orri block moves / floating-point pure copies that carry *two* `{start:end}`
 +// groups sharing one immu6 element count: the 8 register copies
 +// (ra2rd/rb2rb/rb2rd/rd2ra/rd2rb/rd2rd/rd2rf/rf2rd) and the same-bank RF copy
-+// rf2rf (contract-asm.md §4.2; ADR-0050 D4).  Classify (ftcls/focls)
++// rf2rf (contract-asm.md; ADR-0050 D4). Classify (ftcls/focls)
 +// also has two groups, but it is deliberately excluded: the spec's
 +// multi-to-single scope is 8+1.  The FP root instructions are excluded too
 +// (their immu6 is the root order n, not a register count), and so are the 18
@@ -1577,7 +1577,7 @@ index 000000000..c66f1970c
 +
 +// Element width (bytes) of a multi-register load/store mnemonic, i.e. the
 +// amount the offset register advances between consecutive elements
-+// (contract-isa.md §3.1.2: ".dd" widths b=1/w=2/t=4/o=8, signed/unsigned alike).
++// (contract-isa.md: ".dd" widths b=1/w=2/t=4/o=8, signed/unsigned alike).
 +static unsigned ldmStmElemWidth(StringRef M) {
 +  if (M.ends_with(".ub") || M.ends_with(".sb") || M.ends_with(".b"))
 +    return 1;
@@ -1610,7 +1610,7 @@ index 000000000..c66f1970c
 +}
 +
 +//===----------------------------------------------------------------------===//
-+// Pseudo-instruction expansion (ADR-0013 D11 / spec/Toolchain-01 §6).
++// Pseudo-instruction expansion (ADR-0013 D11 / spec/Toolchain-01).
 +//
 +// The seven retained synthetic pseudo-forms are expanded here, in the front
 +// end, into real hardware instructions; pseudo text never reaches the printer
@@ -1629,7 +1629,7 @@ index 000000000..c66f1970c
 +//                      when k <= 3; 4x set.w when k == 4 (rd0 would need 5)
 +//
 +// `set.ft` / `set.fo` take an immediate only: the register-source form was
-+// merged into `set.rf` (spec/Toolchain-01 §6.1) and no alias is kept.
++// merged into `set.rf` (spec/Toolchain-01) and no alias is kept.
 +//===----------------------------------------------------------------------===//
 +
 +bool DADAOAsmParser::expandPseudoInstruction(
@@ -1711,7 +1711,7 @@ index 000000000..c66f1970c
 +      else if (isRFRegister(S))   Real = "rf2rf";
 +    } else {
 +      // set.ft / set.fo take an immediate only.  The register-source forms were
-+      // merged into `set.rf` (spec/Toolchain-01 §6.1); refuse the old spelling
++      // merged into `set.rf` (spec/Toolchain-01); refuse the old spelling
 +      // explicitly instead of silently accepting it (no alias is kept).
 +      return Error(SrcLoc, "invalid '" + Mnem.str() +
 +                               "': this pseudo-instruction takes an immediate "
@@ -1865,7 +1865,7 @@ index 000000000..c66f1970c
 +}
 +
 +//===----------------------------------------------------------------------===//
-+// -multiple-to-single expansion (spec/DADAO-11 §汇编器选项; contract-asm §8).
++// -multiple-to-single expansion (spec/DADAO-11 §汇编器选项; contract-asm).
 +//
 +// When the option is enabled, a multi-register instruction is converted into a
 +// series of single-register instructions that keep the same mnemonic:
@@ -1979,11 +1979,11 @@ index 000000000..c66f1970c
 +}
 +
 +//===----------------------------------------------------------------------===//
-+// Immediate field range validation (LLVM-054t; contract-asm §2.4/§9/§11).
++// Immediate field range validation (LLVM-054t; contract-asm).
 +//
 +// Every assembly immediate maps to a fixed-width encoding field.  The MC code
 +// emitter drops the high bits by width (value & mask), so a value outside the
-+// field's range would silently wrap (contract-asm §11: `add.si rd8, 131072`
++// field's range would silently wrap (contract-asm: `add.si rd8, 131072`
 +// encodes as -131072; `cmp.ui …, 4096` encodes as 0).  The assembler MUST
 +// reject such values instead.
 +//
@@ -1991,9 +1991,9 @@ index 000000000..c66f1970c
 +// (TSFlags[3:0], see DADAO::FormatKind), so this runs after MatchInstructionImpl
 +// picks the concrete opcode and before the instruction is emitted.  Address
 +// immediates (jump/call/br.* byte offsets) are validated earlier, together with
-+// their %4==0 constraint (contract-asm §2.4 / ADR-0013 D3), and are skipped
++// their %4==0 constraint (contract-asm / ADR-0013 D3), and are skipped
 +// here.  A symbolic / relocatable operand (ImmExpr) is not a constant and MUST
-+// NOT be range-checked (contract-asm §3.1: addresses may be symbols; the value
++// NOT be range-checked (contract-asm: addresses may be symbols; the value
 +// is only known to the linker).
 +//===----------------------------------------------------------------------===//
 +
@@ -2208,7 +2208,7 @@ index 000000000..c66f1970c
 +    }
 +  }
 +
-+  // Static legality check for dst_dual_same (ADR-0035 D6; SimRISC-04 §1.1):
++  // Static legality check for dst_dual_same (ADR-0035 D6; SimRISC-04):
 +  // `clmul.o {rdHA, rdHB}, rdHC, rdHD` has two destination registers; they may
 +  // not both be rd0 (that would discard the whole 128-bit result) and may not
 +  // name the same non-rd0 register.  A single rd0 side is legal
@@ -2319,7 +2319,7 @@ index 000000000..c66f1970c
 +    }
 +  }
 +
-+  // -multiple-to-single (spec/DADAO-11 §汇编器选项; contract-asm §8): expand a
++  // -multiple-to-single (spec/DADAO-11 §汇编器选项; contract-asm): expand a
 +  // multi-register instruction into single-register instructions.  The flag is
 +  // set by llvm-mc's `-multiple-to-single` (MCTargetOptions; see llvm-mc.cpp)
 +  // and read here via getTargetOptions().  Placed after the static checks above
@@ -2436,7 +2436,7 @@ index 000000000..c66f1970c
 +                   "zero; see SimRISC-11)");
 +  }
 +
-+  // swym immediate legality (SimRISC-12 §2; contracts/opcodes.yaml
++  // swym immediate legality (SimRISC-12; contracts/opcodes.yaml
 +  // `swym_oiii_imm`).  The 18-bit field is `immu18[17:12] | N[11:0]`: N is the
 +  // 12-bit idle delay (0 <= N <= 4095) and immu18[17:12] is SBZ, so a value
 +  // above 4095 would set SBZ bits and produce an architectural ILLI word.
@@ -2476,7 +2476,7 @@ index 000000000..c66f1970c
 +  // the encoded 18-bit field is a 4 KiB block count, so the operand is
 +  // converted here exactly like the x4 jump/branch byte offsets below --
 +  // validate first, then hand the matcher the encoded block value
-+  // (field = bytes >> 12; Toolchain-01 §3.2/§5, ADR-0029 §修订注记 ④).
++  // (field = bytes >> 12; Toolchain-01, ADR-0029 §修订注记 ④).
 +  //   * the value MUST be a multiple of 4096 (low 12 bits zero); otherwise the
 +  //     block field could not represent it and the assembler MUST hard-error
 +  //     (no truncation, no silent round-down);
@@ -2723,7 +2723,7 @@ index 000000000..c66f1970c
 +                       "and must be 0 (encode_sbz)");
 +  }
 +
-+  // `dst_rd0` (SPEC-181t F8.2; SimRISC-12 §1.1): `sc rdHB, rdHC, [rbHD]` writes
++  // `dst_rd0` (SPEC-181t F8.2; SimRISC-12): `sc rdHB, rdHC, [rbHD]` writes
 +  // the success/failure result to rdHB, so rdHB == rd0 is illegal (the result
 +  // cannot be discarded) and MUST be a hard error at assembly time, never a
 +  // warning.  The encoding itself is unchanged; a hand-encoded `sc` with
@@ -2764,7 +2764,7 @@ index 000000000..c66f1970c
 +  switch (MatchResult) {
 +  case Match_Success:
 +    // Reject out-of-range immediates instead of letting the code emitter
-+    // silently truncate them (contract-asm §2.4/§9/§11; LLVM-054t).
++    // silently truncate them (contract-asm; LLVM-054t).
 +    if (checkImmediateRanges(Inst.getOpcode(), Mnemonic, Flat))
 +      return true;
 +    Out.emitInstruction(Inst, getSTI());

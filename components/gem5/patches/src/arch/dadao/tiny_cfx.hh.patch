@@ -1,13 +1,13 @@
 diff --git a/src/arch/dadao/tiny_cfx.hh b/src/arch/dadao/tiny_cfx.hh
 new file mode 100644
-index 0000000..47b6285
+index 0000000..950524d
 --- /dev/null
 +++ b/src/arch/dadao/tiny_cfx.hh
 @@ -0,0 +1,164 @@
 +// DADAO Tiny machine model: cfx_power (cfx63) + cfx3 hmon.
 +//
-+// Source of truth: spec/Kaiwu §1.1/§2/§3/§4.1/§4.4/§5/§6/§7.1 and
-+// spec/DADAO-12 §3/§5, spec/DADAO-13 §1.  Tiny has no PTW and no smon: the
++// Source of truth: spec/Kaiwu and
++// spec/DADAO-12, spec/DADAO-13. Tiny has no PTW and no smon: the
 +// only implemented cfx are cfx63 (power, boot handover) and cfx3 (hmon, the
 +// hypv monitor).  Execution is always nominally hypv, so every synchronous
 +// exception enters the hmon vector directly.
@@ -36,7 +36,7 @@ index 0000000..47b6285
 +    TinyCfxhaPower = 63,
 +};
 +
-+/** Tiny exception causes (spec/DADAO-12 §5.2(二); one-hot). */
++/** Tiny exception causes (spec/DADAO-12; one-hot). */
 +enum TinyCause : uint64_t
 +{
 +    TinyCauseCfxTrap = 1ULL << 0,
@@ -52,7 +52,7 @@ index 0000000..47b6285
 +    TinyCauseIalign  = 1ULL << 13,
 +};
 +
-+/** One cfx mode row (cg0-cg3; spec/DADAO-12 §3, DADAO-13 §1). */
++/** One cfx mode row (cg0-cg3; spec/DADAO-12, DADAO-13). */
 +struct TinyCfxMode
 +{
 +    uint64_t cfxtrap = 0;
@@ -67,7 +67,7 @@ index 0000000..47b6285
 +/** One implemented Tiny cfx (power or hmon).  Field layout follows the 0.8.2
 + *  contract: cg4 = synchronous exception frame, cg5 = escape intent,
 + *  cg6 = internal space description (computed), cg7 = config/counters +
-+ *  scratch (spec/DADAO-12 §3.5-§3.8). */
++ *  scratch (spec/DADAO-12). */
 +struct TinyCfxRegs
 +{
 +    TinyCfxMode mode[4];
@@ -112,7 +112,7 @@ index 0000000..47b6285
 +    Addr hmonBase = 0;
 +    Addr hmonSize = 0;
 +
-+    uint8_t runMode = 3;                // hypv (spec/Kaiwu §2)
++    uint8_t runMode = 3;                // hypv (spec/Kaiwu)
 +    uint8_t cfxCode = TinyCfxhaPower;   // reset: cfx63 / power
 +
 +    /** 0 = power (63), 1 = hmon (3). */
@@ -125,10 +125,10 @@ index 0000000..47b6285
 +/** cfxha -> index into TinyState::cfx, or -1 when not implemented. */
 +int tinyCfxIndex(int cfxha);
 +
-+/** Reserved cfxha codes (spec/DADAO-12 §1, 0.8.1): 6-14, 16-31, 33-60. */
++/** Reserved cfxha codes (spec/DADAO-12, 0.8.1): 6-14, 16-31, 33-60. */
 +bool tinyCfxReserved(uint64_t cfxha);
 +
-+/** Apply the Tiny reset values (spec/Kaiwu §1.1/§2; DADAO-13 §1). */
++/** Apply the Tiny reset values (spec/Kaiwu; DADAO-13). */
 +void tinyResetState(TinyState &s, ThreadContext *tc, Addr romBase,
 +                    Addr romSize, Addr sramBase, Addr sramSize,
 +                    Addr hmonBase, Addr hmonSize);
@@ -144,7 +144,7 @@ index 0000000..47b6285
 +                  uint64_t causeIp, uint64_t causeInfo,
 +                  bool fromFault = false);
 +
-+/** trap / escape / cfx2rd / cfx2rc (spec/DADAO-12 §5).
++/** trap / escape / cfx2rd / cfx2rc (spec/DADAO-12).
 + *  The cfx accessors return false only when the access faulted (the PC is
 + *  already redirected); true means `out` / the write is architecturally
 + *  visible. */

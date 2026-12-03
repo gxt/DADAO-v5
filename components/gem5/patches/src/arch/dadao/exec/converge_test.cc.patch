@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/converge_test.cc b/src/arch/dadao/exec/converge_test.cc
 new file mode 100644
-index 0000000..df796b7
+index 0000000..9fa14a7
 --- /dev/null
 +++ b/src/arch/dadao/exec/converge_test.cc
 @@ -0,0 +1,399 @@
@@ -55,7 +55,7 @@ index 0000000..df796b7
 +    std::printf("\n");
 +}
 +
-+// rf0 (FCSR) reset: read-only qNaN + RTZ-neutral fields (contract-fp §1).
++// rf0 (FCSR) reset: read-only qNaN + RTZ-neutral fields (contract-fp).
 +constexpr uint64_t kFcsrReset = 0x7FF800007FC00000ull;
 +constexpr uint64_t kFcsrMask = (uint64_t(3) << 32) | 0x1Full;
 +// Every integer register starts at an 8-byte aligned address (the harness

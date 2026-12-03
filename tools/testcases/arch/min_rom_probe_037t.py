@@ -4,7 +4,7 @@
 Spec sources (expectations derived by hand from these, never from QEMU/LLVM):
   - spec/SimRISC-07: S2D1 / S1D1
   - spec/SimRISC-00: 浮点寄存器 / 浮点状态寄存器
-  - .tao/contracts/contract-fp.md §1 / §5 / §6 / §16
+  - .tao/contracts/contract-fp.md / / /
 Encodings: contracts/opcodes.yaml.  Exit codes: ADR-0004 D5.8 (PASS=0x00,
 ILLI=0xF8).
 
@@ -13,7 +13,7 @@ Instructions under test (14):
               foadd fosub fomul fodiv forem fosclb        (orrr)
   root   (2): ftroot foroot                               (orri, immu6 == 2)
 
-Expected-value provenance (task §6.1):
+Expected-value provenance (task):
   * Finite arithmetic results are computed by an in-probe exact-rational
     rounder (fractions.Fraction + round-to-format) for all four rf0 rounding
     modes; no LLVM and no QEMU output is consulted.
@@ -23,7 +23,7 @@ Expected-value provenance (task §6.1):
   * NaN / Inf / zero / subnormal edge results are the IEEE 754-defined
     outcomes; the default generated qNaN is the FCSR qNaN pattern
     (0x7FC00000 / 0x7FF8000000000000).
-  * rootn(-0, 2) is explicitly UNSPECIFIED by spec §S1D1/§16: only the
+  * rootn(-0, 2) is explicitly UNSPECIFIED by spec §S1D1/: only the
     no-fault / flag behaviour is asserted, never the result value.
 
 Verification channels (same as min_rom_probe_034t/035t/036t):

@@ -1,5 +1,5 @@
 diff --git a/llvm/include/llvm/BinaryFormat/ELF.h b/llvm/include/llvm/BinaryFormat/ELF.h
-index 3f1889f23..de7d7c3e7 100644
+index 3f1889f23..e2bccef73 100644
 --- a/llvm/include/llvm/BinaryFormat/ELF.h
 +++ b/llvm/include/llvm/BinaryFormat/ELF.h
 @@ -325,6 +325,7 @@ enum {
@@ -16,7 +16,7 @@ index 3f1889f23..de7d7c3e7 100644
  
 +// ELF Relocation types for DADAO.  Numbered in the e_flags[7:0] = 1 namespace,
 +// independent of the legacy Dadao.def numbering.
-+// Source: contract-elf.md §2.2 (ADR-0019 §D2).
++// Source: contract-elf.md (ADR-0019 §D2).
 +enum {
 +#include "ELFRelocs/DADAO.def"
 +};

@@ -1,6 +1,6 @@
 @@ moderows.S — M20 mode-row / shared-face RTL probe (m20-chipyard-003)
 @@
-@@ 目的：在 Kaiwu-Vast 与 Kaiwu-Tiny RTL 上实测 `DADAO-12 §3.1`–`§3.4` 的
+@@ 目的：在 Kaiwu-Vast 与 Kaiwu-Tiny RTL 上实测 `DADAO-12 `– 的
 @@ 共有 mode 行（`cg0`–`cg2 rc0`–`rc3`/`rc14`/`rc15`）、`cg3 rc12` 的
 @@ `hypv_cg_reg_deleg`，以及 `cfx0`–`cfx3` 的 `cg15 rc2`
 @@ `cfx_<monitor>_async_intr_mask`。期望值全部由宿主 `check_moderows.py` 现场
@@ -29,7 +29,7 @@
 	.include "tests/shared/asm/perm_hypv.inc"
 	.include "tests/shared/asm/machine-tiny.inc"
 
-	@@ 头区随机器（spec/Kaiwu §1.1）：Tiny 主 SRAM +0x1000/+0x30；
+	@@ 头区随机器（spec/Kaiwu）：Tiny 主 SRAM +0x1000/+0x30；
 	@@ Vast H 态 hmon mode-SRAM +0x1000/+0x30。
 .ifdef	MACHINE_TINY
 	.equ	SIG_BUF,  RAM_BASE + 0x1000

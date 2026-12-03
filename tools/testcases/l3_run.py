@@ -55,7 +55,7 @@ Coverage contract (user 2026-11-30 ruling, ``m20-infra-012``)
 * **Merged-master only**: a real run refuses a dirty tree or HEAD != master
   (``--allow-nonmaster`` is for the evidence/self-test path only).
 
-Report trio (``docs/Process-09 §4/§8``, consumed by ``check-l3-report``)
+Report trio (docs/Process-09 /, consumed by check-l3-report)
 ------------------------------------------------------------------------
 ``<test-artifacts>/l3/<YYYYMMDDTHHMMSSZ>/``::
 

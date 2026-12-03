@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/head.S b/arch/dadao/kernel/head.S
 new file mode 100644
-index 000000000..85143b531
+index 000000000..8d286ff76
 --- /dev/null
 +++ b/arch/dadao/kernel/head.S
 @@ -0,0 +1,150 @@
@@ -8,30 +8,30 @@ index 000000000..85143b531
 +/*
 + * DADAO kernel entry — K1: own stack, boot info validation, start_kernel().
 + *
-+ * Entered with (contract-linux-boot §5): supv, PTW on with the single-superpage
++ * Entered with (contract-linux-boot): supv, PTW on with the single-superpage
 + * table smon built, rb16 = entry VA, rb17 = boot info VA, rb1 (SP) undefined,
 + * asynchronous interrupts masked, every other register undefined.
 + *
 + * Steps:
 + *   1. set rb1 (SP) to the top of `early_stack` *before the first push*;
 + *   2. keep rb16/rb17 in dadao_entry_va/dadao_bootinfo_va so the C entry can
-+ *      report the §5 handoff values it actually received;
-+ *   3. clear __bss_start..__bss_stop (a raw image carries no .bss, §3.1
-+ *      RAW-BSS);
-+ *   4. validate the fixed 15-field boot info block of §4 (magic, version,
++ *      report the handoff values it actually received;
++ *   3. clear __bss_start..__bss_stop (a raw image carries no .bss,
++ *      RAW-BSS)
++ *   4. validate the fixed 15-field boot info block of (magic, version,
 + *      size) and hand a wrong block to dadao_bootinfo_reject(), which names
 + *      the field and stops through semihosting SYS_EXIT with a fixed code
-+ *      (§3.3 FAIL-KERNEL);
++ * (FAIL-KERNEL)
 + *   5. jump to the C entry dadao_start_kernel(), which prints the parsed
 + *      fields and calls start_kernel().
 + *
-+ * Failure codes are the guest FAIL segment of spec/Kaiwu §7.1: 0x01-0x7f,
++ * Failure codes are the guest FAIL segment of spec/Kaiwu: 0x01-0x7f,
 + * value = check point index (0x01 magic, 0x02 version, 0x03 size; setup.c
 + * continues at 0x04).  They are <= 0x7f because the semihosting SYS_EXIT
 + * subcode IS the host process exit status: 0x100 would wrap to 0 and read as
 + * success.
 + *
-+ * Semihosting convention (contract-semihosting §1/§2): the trap's immu18 only
++ * Semihosting convention (contract-semihosting): the trap's immu18 only
 + * carries the fixed tag 0x3FF00; the service number goes in rd16 and the
 + * argument-block pointer in rb16.  The pointer is a *PA* because the responder
 + * reads guest memory through QEMU's identity debug translation on Vast (the
@@ -52,14 +52,14 @@ index 000000000..85143b531
 +	/* 1. Early stack: rb1 (SP) is undefined on entry. */
 +	set.rb rb1, early_stack_top
 +
-+	/* 2. Keep the entry-state registers the ABI promises (§5). */
++	/* 2. Keep the entry-state registers the ABI promises . */
 +	set.rb rb4, dadao_entry_va
 +	st.o rb16, [rb4, 0]
 +	set.rb rb4, dadao_bootinfo_va
 +	st.o rb17, [rb4, 0]
 +
 +	/*
-+	 * 3. Clear .bss.  br.eq compares two *rd* registers (SimRISC-06 §1),
++	 * 3. Clear .bss.  br.eq compares two *rd* registers (SimRISC-06),
 +	 * so mirror the cursor and the bound into rd20/rd21 and advance both.
 +	 */
 +	set.rb rb2, __bss_start
@@ -95,7 +95,7 @@ index 000000000..85143b531
 +	jump [rb5, rd0, 0]
 +	.size _start, .-_start
 +
-+	/* 4x. Named rejections: code -> rd16, field name -> rb16 (§3.3). */
++	/* 4x. Named rejections: code -> rd16, field name -> rb16 . */
 +.Lfail_magic:
 +	set.rd rd16, FAIL_MAGIC
 +	set.rb rb16, .Lstr_magic
@@ -142,10 +142,10 @@ index 000000000..85143b531
 +	.p2align 3
 +	.globl dadao_entry_va
 +dadao_entry_va:
-+	.dd.o64 0		/* §5 rb16: entry VA */
++	.dd.o64 0		/*  rb16: entry VA */
 +	.globl dadao_bootinfo_va
 +dadao_bootinfo_va:
-+	.dd.o64 0		/* §5 rb17: boot info VA */
++	.dd.o64 0		/*  rb17: boot info VA */
 +
 +	.section .bss,"aw",%nobits
 +	.p2align 4

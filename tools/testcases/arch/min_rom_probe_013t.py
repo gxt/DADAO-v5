@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Min ROM probe for QEMU-013t: RA instruction semantics (ld.o-ra/st.o-ra,
-ldm.o-ra/stm.o-ra, rd2ra/ra2rd) + MemRAS support (§5.6.1/§5.6.2 case 3).
+ldm.o-ra/stm.o-ra, rd2ra/ra2rd) + MemRAS support (/ case 3).
 
 Tests cover:
   M1: ld.o-ra/st.o-ra normal (RAM round-trip)
@@ -429,7 +429,7 @@ TESTS = [
 
     # B9: rd2ra→ra2rd adjacent windows.
     # NOTE (reviewer F3): rd2ra's source is RD, destination RA; ra2rd's source is RA,
-    # destination RD — different register groups with NO aliasing. So §4.9.3's
+    # destination RD — different register groups with NO aliasing. So 's
     # "overlapping source/destination (ascending read-before-write)" rule is
     # VACUOUS for M1's rd2ra/ra2rd (it would apply to same-group copies). This case
     # only verifies that a 2-element window survives a round-trip in each direction.
@@ -478,7 +478,7 @@ TESTS = [
     # ── MemRAS exception paths (F2) ───────────────────────────────────
     # X1: MemRAS full-ring spill (racnt=63, MRPTR set) — must NOT fault.
     ("X1 MemRAS spill (racnt=63, MRPTR set) → no RASOF (spill proceeds)",
-     # NOTE (ISS-120 drift): contract-isa §1.3.4/§8.6 — MemRAS capacity
+     # NOTE (ISS-120 drift): contract-isa / — MemRAS capacity
      # exhaustion is NOT hardware-detected ("MemRAS 越界... 不由硬件检测，交 OS"),
      # so the spill proceeds without RASOF.  The positive expectation is that the
      # spill completes (no fault) and the program reaches its PASS terminal.
@@ -496,7 +496,7 @@ TESTS = [
      RASUF_EXIT, "MemRAS refcount underflow didn't trigger RASUF"),
 
     # X3: MemRAS invalid content (entry hi16==0) → RASUF, and ra0 must be UNCHANGED
-    # (precise exception, §1.3.4 / ADR-0004 D5.5). Read-back via -d cpu.
+    # (precise exception, / ADR-0004 D5.5). Read-back via -d cpu.
     ("X3 MemRAS invalid content (entry hi16=0) → 0xFB",
      words((3, 0x0001), (2, RAM_W2), (0, 0x8000)) +   # ra0 = 0x0001_0000_0000_8000
      [rd2ra(0, 18, 1), ret_riii(0, 0),
@@ -582,7 +582,7 @@ def main():
         for d in fail_details: print(d)
 
     # X3 precise-exception read-back: on RASUF (invalid MemRAS entry) ra0 must be
-    # UNCHANGED (§1.3.4 / ADR-0004 D5.5). Exit code alone cannot show this.
+    # UNCHANGED ( / ADR-0004 D5.5). Exit code alone cannot show this.
     print("\n" + "-" * 70)
     print("X3 precise-exception read-back (ra0 unchanged at fault):")
     print("-" * 70)

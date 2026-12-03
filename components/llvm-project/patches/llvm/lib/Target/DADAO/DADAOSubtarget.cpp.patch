@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOSubtarget.cpp b/llvm/lib/Target/DADAO/DADAOSubtarget.cpp
 new file mode 100644
-index 000000000..45cd77b82
+index 000000000..f5eeabe68
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOSubtarget.cpp
 @@ -0,0 +1,224 @@
@@ -87,7 +87,7 @@ index 000000000..45cd77b82
 +  // 128-bit divide, so LegalizeIntegerTypes (ExpandIntRes_SDIV/UDIV/SREM/UREM)
 +  // emits an out-of-line call; with nothing registered `makeLibCall` aborts with
 +  // "unsupported library call operation" (the `__divti3` class in
-+  // INFRA-078t §4.2).  RTLIB defaults to `Unsupported` and
++  // INFRA-078t). RTLIB defaults to `Unsupported` and
 +  // `setTargetRuntimeLibcallSets` has no `else` branch, so a non-table arch like
 +  // dadao must register every libcall it uses explicitly (fact #8).
 +  Info.setLibcallImpl(RTLIB::SDIV_I128, RTLIB::impl___divti3);

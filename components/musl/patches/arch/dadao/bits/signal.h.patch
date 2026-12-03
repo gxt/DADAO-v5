@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/bits/signal.h b/arch/dadao/bits/signal.h
 new file mode 100644
-index 0000000..e9b880c
+index 0000000..a65c434
 --- /dev/null
 +++ b/arch/dadao/bits/signal.h
 @@ -0,0 +1,165 @@
@@ -12,7 +12,7 @@ index 0000000..e9b880c
 + * and arch/aarch64/bits/signal.h agree on every value here).  They are a Linux
 + * ABI constant, not a DADAO register/ABI decision, so the same values apply to
 + * a port that follows the RISC-V/asm-generic syscall table (see
-+ * arch/dadao/bits/syscall.h.in and .tao/contracts/contract-syscall.md §1).
++ * arch/dadao/bits/syscall.h.in and .tao/contracts/contract-syscall.md「号表口径与来源锁定」).
 + *
 + * The saved register file (m14-infra-005) follows the kernel uapi that
 + * m14-linux-046 froze, so a handler, libc and the kernel all read one image:
@@ -23,7 +23,7 @@ index 0000000..e9b880c
 + *         ra  offset 1024   return-address stack, ra[0] = {RACNT, MRPTR}
 + *         rf  offset 1536   floating-point file, rf0 = FCSR
 + *
-+ * [DADAO kernel uapi asm/ptrace.h; .tao/contracts/contract-abi.md §4.5 lists
++ * [DADAO kernel uapi asm/ptrace.h; .tao/contracts/contract-abi.md「callee-saved / caller-saved 与 CSR」lists
 + * the callee-saved sets rd32–rd63 / rb32–rb63 / rf32–rf63 — the frame saves
 + * *all* 64 slots of every group, caller-saved included, because rt_sigreturn
 + * restores the interrupted context bit for bit.]
@@ -40,7 +40,7 @@ index 0000000..e9b880c
 + * the return address pushed for a handler can only come from the caller's
 + * `sa_restorer`; `sigaction()` fills it with __restore_rt
 + * (src/signal/dadao/restore.s), and a frame without the flag is rejected
-+ * (-EFAULT -> force_sigsegv).  [.tao/contracts/contract-abi.md §4.5;
++ * (-EFAULT -> force_sigsegv).  [.tao/contracts/contract-abi.md「callee-saved / caller-saved 与 CSR」;
 + * kernel arch/dadao/{include/uapi/asm/signal.h,kernel/signal.c}]
 + *
 + * MINSIGSTKSZ 2376 is the size of the kernel's rt_sigframe: 128 B siginfo +

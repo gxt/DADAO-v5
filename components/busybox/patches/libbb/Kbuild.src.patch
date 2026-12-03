@@ -9,7 +9,7 @@ index cb8d2c2..4c57ed2 100644
 +# Hand-written x86 assembly: compile it only for x86 targets.  The bodies are
 +# `#if defined(__x86_64__)`-guarded (empty elsewhere), but the generator's
 +# `#`-style header comment is not a comment character on DADAO
-+# (spec/Toolchain-01 §2.2) and fails the assembler even though everything below
++# (spec/Toolchain-01「注释」) and fails the assembler even though everything below
 +# is preprocessed away.
 +ifneq ($(filter x86_64 amd64 i386 i686 x86,$(ARCH)),)
  lib-y += hash_sha1_x86-64.o

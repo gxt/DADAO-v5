@@ -7,9 +7,9 @@
 
 期望值**现场从合约解析**，不写魔数（`AGENTS.md`「Independent oracle」）：
 
-  * 大类取值与 `[15:0] one-hot` / `[31:16]` 保留规则：`contract-see §6.1`；
-  * 高位位图位号与扁平不变式：`contract-see §6.1.1`，并与
-    `spec/DADAO-12 §3.6` 的两张位图表**逐位互校**（两张独立表不一致即中止；
+  * 大类取值与 `[15:0] one-hot` / `[31:16]` 保留规则：`contract-see `；
+  * 高位位图位号与扁平不变式：`contract-see `，并与
+    `spec/DADAO-12 ` 的两张位图表**逐位互校**（两张独立表不一致即中止；
     `ADR-0062 D1/D3`）；
   * `cause_info` 语义（地址类原因恒为地址；`ADR-0062 D4`）。
 
@@ -19,7 +19,7 @@
      其余位全 0）—— 不是掩码比较；
   2. 反向断言：`[31:16] == 0`；`CFXMEM`/`CFXPERM` 的 `[63:32]` 全 0；PTW 故障
      低位 cause = 0、高位位图恰一位；`[39]`/`[47:40]`/`[57]`/`[63:58]` 恒 0；
-  3. 高位位图在 `[32..38]`/`[48..56]` 内**恰一位**（禁多位/零位，`§3.6 (五)`）；
+  3. 高位位图在 `[32..38]`/`[48..56]` 内**恰一位**（禁多位/零位，` (五)`）；
   4. 本 profile 可判定的 `cause_info` 恒为地址的用例：`CFXMEM`（数据/取指）、
      `MALIGN`、`IALIGN`。
 
@@ -109,14 +109,14 @@ def section(text: str, start: str, end: str) -> str:
 def parse_contract(path: Path):
     """→ (classes{name: value}, subcauses{name: (absbit, wyde, cause)}, rows)"""
     text = read(path)
-    # §6.1 的 11 项 cause 表（`| `1 << 1` | `CFXMEM` | ...`）
+    # 的 11 项 cause 表（`| `1 << 1` | `CFXMEM` | ...`）
     classes = {}
     for line in section(text, "### §6.1 `excp_cause_info`",
                         "### §6.1.1").splitlines():
         m = CLASS_RE.match(line)
         if m:
             classes[m.group(2)] = 1 << int(m.group(1))
-    # §6.1.1 高位位图表（16 行）
+    # 高位位图表（16 行）
     sub = {}
     rows = 0
     for line in section(text, "### §6.1.1 高位位图表",
@@ -133,7 +133,7 @@ def parse_contract(path: Path):
 
 
 def parse_spec(path: Path):
-    """`spec/DADAO-12 §3.6` 的两张 wyde 表 → {name: absbit}（独立第二来源）。"""
+    """`spec/DADAO-12 ` 的两张 wyde 表 → {name: absbit}（独立第二来源）。"""
     text = read(path)
     sec = section(text, "### 3.6 cg5 - 异常现场寄存器", "### 3.7")
     bits = {}

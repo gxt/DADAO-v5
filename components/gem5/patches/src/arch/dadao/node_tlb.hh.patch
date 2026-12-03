@@ -1,13 +1,13 @@
 diff --git a/src/arch/dadao/node_tlb.hh b/src/arch/dadao/node_tlb.hh
 new file mode 100644
-index 0000000..4f6ad2b
+index 0000000..59d8943
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.hh
 @@ -0,0 +1,90 @@
 +// DADAO Node TLB/PTW (Kaiwu-Node): guest-visible TLB plus a two-level
 +// page-table walk, address routing and cfx_ptw exception delivery.
 +//
-+// Source of truth: spec/DADAO-12 §2.2.1-§2.2.6/§4.5, spec/Kaiwu §1.2/§3,
++// Source of truth: spec/DADAO-12, spec/Kaiwu,
 +// ADR-0040 (PTE/page walk), ADR-0041 (TLB/A-D), ADR-0039 (address space).
 +// This object is Node-only: the SE TLB (tlb.*) and the Tiny FS TLB (fs_tlb.*)
 +// keep their own translation rules.
@@ -60,7 +60,7 @@ index 0000000..4f6ad2b
 +    const Addr ramBase;
 +    const Addr ramSize;
 +
-+    /** One core-internal SRAM window (spec/Kaiwu §1.1, m20-spec-003).  Every
++    /** One core-internal SRAM window (spec/Kaiwu, m20-spec-003). Every
 +     *  implemented cfx owns one window at internal offset
 +     *  `NodeSramCfxOffset`; `cfxha` 0 (umon) is carved out of the memory
 +     *  window's VA range and wins over the page-table walk, the same reading

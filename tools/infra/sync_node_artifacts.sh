@@ -14,7 +14,7 @@
 #   .work/source/gem5/build/DADAO/gem5.opt
 #   chipyard 运行库（ISS-m20-140）：libriscv.so / libdramsim.so / libatomic.so.1*
 #     主控机在 .work/conda/chipyard/{riscv-tools/lib,lib}；节点可能在树内
-#     .conda-env/…（§11.6）⇒ 逐节点探测后落到该节点实际用的那个根。
+# .conda-env/…⇒ 逐节点探测后落到该节点实际用的那个根。
 #   .dadao/cross-toolchain/{bin,lib}            （默认同步；TOOLCHAIN=0 可跳过）
 #
 # 用法:

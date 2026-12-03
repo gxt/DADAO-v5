@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """check_ret_canonical.py — contract-level probe for narrow-return canonicalisation.
 
-contract-abi.md §4.4 C5: a value narrower than 8 bytes is extended by the
-**callee** (§4.2 sign/zero rules) to a canonical 64-bit value before `ret`;
+contract-abi.md C5: a value narrower than 8 bytes is extended by the
+**callee** ( sign/zero rules) to a canonical 64-bit value before `ret`;
 the caller may assume the full return register is canonical.  clang's C caller
 inserts its own extension, which would hide a missing callee-side conversion,
 so this probe uses a **hand-written assembly consumer** (not clang) that calls
 the function and stores the *full* 64-bit `rd8` for a C assertion.
 
-Cases (independent oracle = C semantics + §4.2/§4.4 canonical values):
+Cases (independent oracle = C semantics + / canonical values):
   addu     unsigned(0xFFFFFFFF, 1) -> 0x0000000000000000   (zero-extend)
   add_s    int(-1, -1)             -> 0xfffffffffffffffe   (sign-extend)
   neg      int(-2147483648)        -> 0xffffffff80000000   (sign-extend)
@@ -45,7 +45,7 @@ short ss_inc(short a) { return (short)(a + 1); }
 _Bool bnot(_Bool a) { return !a; }
 """
 
-# Hand-written consumers: set the arguments per contract-abi §4.1/§4.2, call
+# Hand-written consumers: set the arguments per contract-abi, call
 # the callee, and store the FULL 64-bit rd8 to *out (rb16).
 CONSUMER = r"""
 	.text

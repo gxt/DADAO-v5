@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/fp_soft.hh b/src/arch/dadao/exec/fp_soft.hh
 new file mode 100644
-index 0000000..f9bb195
+index 0000000..5fdff75
 --- /dev/null
 +++ b/src/arch/dadao/exec/fp_soft.hh
 @@ -0,0 +1,114 @@
@@ -12,8 +12,8 @@ index 0000000..f9bb195
 +// tininess-after-rounding, a portable set of four rounding modes or canonical
 +// NaN payloads, so every operation here is a bit-exact integer algorithm.
 +//
-+// Source of truth: spec/SimRISC-07 (all FP sections + §1 FCSR), contract-fp
-+// §1-§10/§15/§16/§18-§20 and IEEE 754-2019 (user ruling 2026-11-02: B7 follows
++// Source of truth: spec/SimRISC-07 (all FP sections + FCSR), contract-fp
++// and IEEE 754-2019 (user ruling 2026-11-02: B7 follows
 +// the standard; DADAO specifics are taken from spec/contract).
 +//
 +// Conventions used throughout:
@@ -45,7 +45,7 @@ index 0000000..f9bb195
 +    F64,
 +};
 +
-+/** rf0[33:32] (contract-fp §1). */
++/** rf0[33:32] (contract-fp). */
 +enum class Mode : uint8_t
 +{
 +    RNE = 0,
@@ -55,7 +55,7 @@ index 0000000..f9bb195
 +    RNA = 4,  // ties away from zero (encoding-only; rf0 has no RNA code)
 +};
 +
-+/** rf0[4:0] accrued exception bits (contract-fp §1). */
++/** rf0[4:0] accrued exception bits (contract-fp). */
 +enum Flag : uint8_t
 +{
 +    NV = 1,
@@ -85,14 +85,14 @@ index 0000000..f9bb195
 +Val fma(Fmt fmt, Mode mode, uint64_t a, uint64_t b, uint64_t c);
 +/** Integer -> float; `value` holds the raw integer, width in 1..64. */
 +Val fromInt(Fmt fmt, Mode mode, uint64_t value, unsigned width, bool isSigned);
-+/** Float -> integer, saturating (contract-fp §3); `bits` = the integer. */
++/** Float -> integer, saturating (contract-fp); `bits` = the integer. */
 +Val toInt(Fmt fmt, Mode mode, uint64_t bits, unsigned width, bool isSigned);
 +/** Format conversion; NaN payload is propagated, sNaN is quieted with NV. */
 +Val convert(Fmt dst, Mode mode, Fmt src, uint64_t bits);
 +/** roundToIntegral: `onehot` is the immu6 code, rfMode only used by 0x20. */
 +Val roundInt(Fmt fmt, uint64_t bits, uint8_t onehot, Mode rfMode);
 +
-+/** 10-bit IEEE class, one bit per class (spec/SimRISC-07 §5 bit order). */
++/** 10-bit IEEE class, one bit per class (spec/SimRISC-07 bit order). */
 +uint16_t classify(Fmt fmt, uint64_t bits);
 +
 +enum class Cmp

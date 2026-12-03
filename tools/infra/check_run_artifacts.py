@@ -515,7 +515,7 @@ def self_test(base: str) -> int:
     outcomes.append(("A2 .inprogress marker skipped", 0, rc))
     shutil.rmtree(tree, ignore_errors=True)
 
-    # 5. A2: meta.json without finished_utc (Process-08 §1.1 requires it).
+    # 5. A2: meta.json without finished_utc (Process-08 requires it).
     tree = fresh()
     meta_path = os.path.join(tree, ".work", "tests",
                              "20260101T000000Z-demo-static", "meta.json")

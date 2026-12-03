@@ -126,8 +126,7 @@ loader prologue in front of it shifts the picture:
   unmapped return target is not observable and belongs to a legality case with
   `expected_fault: CFXMEM`（未映射归 monitor CFXMEM）.
 
-### Loader (section 1)
-
+### Loader
 Loads input registers using `set.zw` (clear + set wyde) + `or.w` (merge wyde):
 
 - RD registers: `set.zw rdX, wp0, chunk0` + `or.w rdX, wp1/2/3, chunk`
@@ -135,12 +134,10 @@ Loads input registers using `set.zw` (clear + set wyde) + `or.w` (merge wyde):
 - RA registers: load via RD temp → `rd2ra raX, rdY, 1`
 - Memory: load address to RB temp, load value to RD temp, `st.o rd, rb, 0`
 
-### Test (section 2)
-
+### Test
 Raw 4-byte encoding word from `encoding.word` field in the vector YAML.
 
-### Dumper (section 3)
-
+### Dumper
 Dumps `rd[1..63]`, `rb[1..63]`, and `rb0` (PC) to state-dump region for diagnostics.
 
 **PC dump mechanism**: `st.o-rb` requires `rbha != rb0` (legality constraint), so `rb0` (PC) cannot be stored directly. The harness uses `rb2rd rd63, rb0, 1` to copy PC into scratch register `rd63`, then `st.o rd63, rb62, 0x400` to store it at the dump region. Encoding from `contracts/opcodes.yaml` (`rb2rd`, format `orri`, op=0x40, ha=0x36).
@@ -155,8 +152,7 @@ Dumps `rd[1..63]`, `rb[1..63]`, and `rb0` (PC) to state-dump region for diagnost
 | `0x0208` | `rb[1..63]` | 504 bytes (rb[i] @ 0x200+i*8, i=1..63) | big-endian |
 | `0x0400` | `pc` (rb0 via `rb2rd`→`st.o-rd`) | 8 bytes | big-endian |
 
-### Exit (section 4)
-
+### Exit
 For **semantic/boundary** cases with `expected_state`:
 1. Load expected values into temp registers
 2. For RD: XOR actual register with expected
@@ -171,7 +167,7 @@ For **encoding** cases (no expected_state, no expected_fault):
 
 For **legality** cases with `expected_fault`:
 - Report a safety-net FAIL code if the fault doesn't happen
-- QEMU handles the fault and exits with its §7.1 machine-fault code (e.g. `0xF8` for hypv ILLI)
+- QEMU handles the fault and exits with its machine-fault code (e.g. `0xF8` for hypv ILLI)
 
 The `SYS_EXIT` epilogue writes the 64-bit argument block
 `{ADP_Stopped_ApplicationExit (0x20026), code}` into RAM at
@@ -179,7 +175,7 @@ The `SYS_EXIT` epilogue writes the 64-bit argument block
 `trap` (semihosting tag).  The harness runs QEMU with
 `-semihosting-config enable=on,target=native` (ADR-0020 D7/D8).
 
-## Exit Code Protocol (spec/Kaiwu §7.1; SYS_EXIT per ADR-0020 D8)
+## Exit Code Protocol (spec/Kaiwu; SYS_EXIT per ADR-0020 D8)
 
 | Range | Source | Meaning |
 |-------|--------|---------|

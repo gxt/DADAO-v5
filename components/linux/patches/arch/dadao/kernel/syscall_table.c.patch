@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/syscall_table.c b/arch/dadao/kernel/syscall_table.c
 new file mode 100644
-index 000000000..c726c7e51
+index 000000000..88e804f92
 --- /dev/null
 +++ b/arch/dadao/kernel/syscall_table.c
 @@ -0,0 +1,39 @@
@@ -8,7 +8,7 @@ index 000000000..c726c7e51
 +/*
 + * DADAO syscall table.  Numbers come from the asm-generic table
 + * (scripts/syscall.tbl, emitted into syscall_table_64.h), which is the
-+ * numbering contract of contract-syscall §1.
++ * numbering contract of contract-syscall .
 + *
 + * The entries are the `sys_<name>` functions themselves, with their declared
 + * types (asm/syscall_wrapper.h: the port keeps the ABI's type-split parameter

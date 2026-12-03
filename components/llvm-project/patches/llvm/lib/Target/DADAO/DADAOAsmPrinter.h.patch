@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOAsmPrinter.h b/llvm/lib/Target/DADAO/DADAOAsmPrinter.h
 new file mode 100644
-index 000000000..d167cbdf7
+index 000000000..08dff926c
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOAsmPrinter.h
 @@ -0,0 +1,138 @@
@@ -46,7 +46,7 @@ index 000000000..d167cbdf7
 +  /// (and per referenced jump table).  `Spec` selects the recorded relocation
 +  /// kind: none => R_DADAO_ABS48 (a plain absolute address, LLVM-094t); one of
 +  /// the TLS specifiers => the matching R_DADAO_TLS_* dynamic relocation
-+  /// (LLVM-117t; contract-dynlink.md §4.3).
++  /// (LLVM-117t; contract-dynlink.md).
 +  struct GOTSlot {
 +    MCSymbol *Slot;      ///< Label defined in `.got`.
 +    const MCExpr *Value; ///< Slot content (`sym (+ offset)`, or the table label).
@@ -115,7 +115,7 @@ index 000000000..d167cbdf7
 +  /// Creates the slot (and its data-field expression) on first use.  `rb0`-
 +  /// relative accesses to this label become R_DADAO_REL12 relocations, so the
 +  /// displacement is a link-time constant while the slot content is fixed up at
-+  /// load time (contract-dynlink.md §3, ADR-0026 D5).
++  /// load time (contract-dynlink.md, ADR-0026 D5).
 +  MCSymbol *getGOTSlotSymbol(const GlobalValue *GV, int64_t Offset) const;
 +
 +  /// Label of the `.got` slot holding the address of jump table `JTIndex`
@@ -126,7 +126,7 @@ index 000000000..d167cbdf7
 +  /// Label of the `.got` slot holding `TPOFF(GV + Offset)` for the
 +  /// initial-exec TLS model (`%tls_tprel`, R_DADAO_TLS_TPREL).  The loader
 +  /// fills it in a shared object, where the module's static TLS offset is not
-+  /// known at link time (contract-dynlink.md §4.3/§7).
++  /// known at link time (contract-dynlink.md).
 +  MCSymbol *getTLSGOTSlotSymbol(const GlobalValue *GV, int64_t Offset) const;
 +
 +  /// Label of the `.got` slot holding the *address* of the `tls_index` pair

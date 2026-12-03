@@ -5,7 +5,7 @@ Spec sources (expectations derived from these, never from QEMU):
   - .tao/adr/adr-0037-cmp-u-result-64bit.md D1:
         -1 = 0xFFFF_FFFF_FFFF_FFFF, 0 = 0, +1 = 1 ; sources still truncated to
         the width (32/16/8).
-  - .tao/contracts/contract-isa.md §10.2/§10.5/§10.6 (高位规则, −1 = 全 1)
+  - .tao/contracts/contract-isa.md (高位规则, −1 = 全 1)
   - spec/SimRISC-06: br.n = branch when rdHA is negative (bit 63), target
         `rb0 + (imms18 << 2)`;  spec/SimRISC-08/09/10: cmp.{ut,uw,ub}
   - contracts/opcodes.yaml: encoding base words (cmp.ut 0x41A80000, cmp.uw

@@ -2,20 +2,20 @@
 """INTEG-049t probe: cg7 internal space description registers (16 blocks x 4).
 
 Expectations are derived by hand from
-  - spec/DADAO-12 §2.1 (core-internal address space: smon/hmon/pmem 64 KiB
-    SRAM at `0x3ff_0000_0000`, `start + size <= 2^42`), §3.8 (cg7 = internal
+  - spec/DADAO-12 (core-internal address space: smon/hmon/pmem 64 KiB
+    SRAM at `0x3ff_0000_0000`, `start + size <= 2^42`), (cg7 = internal
     space description; 16 blocks of `rc = 4i+0..3` = desc/start/size/attr;
     `exists = 0` => start/size/attr read 0; all read-only, a write of any rc
-    => `CFXREG`), and §4/§5 (cause ids, exception entry flow);
-  - spec/Kaiwu §1.1 (Vast test machine: 4 MiB BootROM, i.e. cfx63
-    start/size = `0x3ff_ffc0_0000` / `0x40_0000`; the upstream DADAO-12 §2.1
+    => `CFXREG`), and / (cause ids, exception entry flow);
+  - spec/Kaiwu (Vast test machine: 4 MiB BootROM, i.e. cfx63
+    start/size = `0x3ff_ffc0_0000` / `0x40_0000`; the upstream DADAO-12
     256 KiB window is the pre-v5 baseline and does not apply to this profile);
-  - .tao/contracts/contract-see.md §3 (cg7 block-level contract) and §2 (核内
+  - .tao/contracts/contract-see.md (cg7 block-level contract) and (核内
     地址映射);
   - .tao/tasks/integ/INTEG-049t-*.md「已确认口径」(user-given block table,
     2026-10-31): smon/hmon `desc=0x3 attr=R|W|X`; pmem `desc=0x3 attr=R|W`
     (X=0); power `desc=0x5 attr=R|X`;
-  - spec/Kaiwu §3 (test-machine cfx set; unimplemented cfx => CFXREG).
+  - spec/Kaiwu (test-machine cfx set; unimplemented cfx => CFXREG).
 Not from the QEMU implementation.
 
 Probe layout (one ROM per case, `-bios` window at 0xffff_ffff_0000):
@@ -27,7 +27,7 @@ Probe layout (one ROM per case, `-bios` window at 0xffff_ffff_0000):
     plus the SYS_EXIT status.
 
 Every case compares exact values (or an exact all-64-rc checksum), so each has
-a reachable FAIL path; the `space_*` cases additionally re-derive the §2.1
+a reachable FAIL path; the `space_*` cases additionally re-derive the
 identity `(cfxha << 42) | start` and the `start + size <= 2^42` bound in the
 probe (independent arithmetic, not a QEMU read-back).
 
@@ -78,32 +78,32 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_integ049t")
 TIMEOUT = 20
 
-# TESTCASES-094t §1: the body runs at RESET_PC + 0x1000 inside the 4 MiB
+# TESTCASES-094t : the body runs at RESET_PC + 0x1000 inside the 4 MiB
 # bootrom-image, after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 BODY_OFF = 0x000        # hmon (cfx3/hypv) body (the prelude owns offset 0)
 HAND_OFF = 0x2000       # CFXREG handler slot, body-relative (past every body)
 
-# Run modes (DADAO-12 §1)
+# Run modes (DADAO-12)
 USER, JAIL, SUPV, HYPV = 0, 1, 2, 3
-# Cause ids (DADAO-12 §4 monitor exception table)
+# Cause ids (DADAO-12 monitor exception table)
 CFXREG = 1 << 2
 
-# cg7 block 0 per cfx (spec/DADAO-12 §2.1 + §3.8; user-given test-machine table)
+# cg7 block 0 per cfx (spec/DADAO-12 + ; user-given test-machine table)
 #   desc: bit0 exists, bit1 SRAM, bit2 ROM
 #   attr: bit0 R, bit1 W, bit2 X
 BLOCK0 = {
     2:  (0x3, 0x3FF_0000_0000, 0x1_0000, 0x7),   # smon  SRAM R|W|X
     3:  (0x3, 0x3FF_0000_0000, 0x1_0000, 0x7),   # hmon  SRAM R|W|X
     32: (0x3, 0x3FF_0000_0000, 0x1_0000, 0x3),   # pmem  SRAM R|W (X=0)
-    # spec/Kaiwu §1.1: Vast BootROM 4 MiB at 0xffff_ffc0_0000, i.e.
+    # spec/Kaiwu: Vast BootROM 4 MiB at 0xffff_ffc0_0000, i.e.
     # offset 0x3ff_ffc0_0000 with size 0x40_0000 (start+size == 2^42).
     # QEMU's current cg7 table still publishes the old 256 KiB window
     # (0x3ff_fffc_0000/0x4_0000): `space_power` is BLOCKED against this
-    # spec-derived expectation (TESTCASES-094t §3), never relaxed to QEMU.
+    # spec-derived expectation (TESTCASES-094t), never relaxed to QEMU.
     63: (0x5, 0x3FF_FFC0_0000, 0x40_0000, 0x5),   # power ROM  R|X
 }
-# §2.1 core-internal start addresses (independent of the cg7 read-back)
+# core-internal start addresses (independent of the cg7 read-back)
 FULL_ADDR = {
     2: 0x0BFF_0000_0000,
     3: 0x0FFF_0000_0000,
@@ -151,7 +151,7 @@ def load_rd(rd, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t §0)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t)."""
     return _prelude.exit_seq(code)
 
 
@@ -260,7 +260,7 @@ def xor_all(cfxha, acc_rd, tmp_rd, diff_rd, exp_rd, base_rd=None):
     With `base_rd`, the block-0 words are read into base_rd..base_rd+3 first
     and used as the reference, so the case checks "only space[0] is populated
     and the same values read back" without baking a descriptor value into the
-    probe (spec-first: `space_power` is the only case that asserts the §1.1
+    probe (spec-first: `space_power` is the only case that asserts the
     descriptor).
     """
     blk = BLOCK0.get(cfxha, (0, 0, 0, 0))
@@ -283,7 +283,7 @@ def xor_all(cfxha, acc_rd, tmp_rd, diff_rd, exp_rd, base_rd=None):
 
 
 def space_arith(cfxha):
-    """§1.1 descriptor + §2.1 identity / §3.8 block arithmetic re-derivation."""
+    """ descriptor + identity / block arithmetic re-derivation."""
     def check(obs):
         errs = []
         desc, start, size, attr = (obs.get("rd10"), obs.get("rd11"),
@@ -415,7 +415,7 @@ def _desc_attr_reserved():
 def _ro_all_rc():
     body = probe_base()
     body += xor_all(2, 10, 11, 12, 25)
-    # cfx63: the block-0 words are the reference (the §1.1 descriptor itself is
+    # cfx63: the block-0 words are the reference (the descriptor itself is
     # asserted by `space_power`), so this case stays readable/consistency only.
     body += xor_all(63, 13, 11, 12, 25, base_rd=40)
     # disjoint sample windows: cfx2 -> rd30..37, cfx63 -> rd44..47

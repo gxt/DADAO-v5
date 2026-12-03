@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-012t: Branch PC formula + call RA §5.6.1 directed regression.
+"""Min ROM probe for QEMU-012t: Branch PC formula + call RA directed regression.
 
 Architecture: test code runs from ROM (same as 008t/011t probe pattern).
 Kernel binary provides test data (loaded at RAM base).
@@ -13,11 +13,11 @@ Tests cover:
   C1: call-iiii return address = call+1 (via ret→landing)
   C2: call-rrii return address = call+1 (via ret→landing)
   C3: call→ret→landing round-trip (basic RA push/pop)
-  R1: RA §5.6.1 case 1 — cold push (round-trip; exact high16 checked via -d cpu)
-  R2: RA §5.6.1 case 2 — same-address recursion (refcount increments, no overflow)
-  R2b: RA §5.6.1 case 3 — distinct-address deep chain (depth overflow → RASOF)
-  R3: RA §5.6.1 case 3 — different address (shift-down push)
-  R4: RA §5.6.1 case 1+3 combined — nested call/ret (2 levels, shift push/pop)
+  R1: RA case 1 — cold push (round-trip; exact high16 checked via -d cpu)
+  R2: RA case 2 — same-address recursion (refcount increments, no overflow)
+  R2b: RA case 3 — distinct-address deep chain (depth overflow → RASOF)
+  R3: RA case 3 — different address (shift-down push)
+  R4: RA case 1+3 combined — nested call/ret (2 levels, shift push/pop)
 
 Exit codes (ADR-0004 D5.8):
   0x00 = PASS, 0xF8 = ILLI, 0xF9 = UNDI, 0xFA = RASOF, 0xFB = RASUF
@@ -387,9 +387,9 @@ TESTS = [
      PASS_EXIT,
      "call→ret round-trip failed"),
 
-    # ── RA §5.6.1 push tests ─────────────────────────────────────────
+    # ── RA push tests ─────────────────────────────────────────
 
-    # R1: RA §5.6.1 case 1 — cold push (first call on empty stack)
+    # R1: RA case 1 — cold push (first call on empty stack)
     # NOTE: the call→ret round-trip proves the LOW 48 bits (return address) are
     # correct, but does NOT prove high16==0x0001 (a refcount>1 also round-trips).
     # The exact high16 value is checked by the direct -d cpu read in the report.
@@ -401,7 +401,7 @@ TESTS = [
      PASS_EXIT,
      "RA cold push failed (ret didn't return correctly)"),
 
-    # R2: RA §5.6.1 case 2 — SAME-address recursion → refcount increments.
+    # R2: RA case 2 — SAME-address recursion → refcount increments.
     # The call at idx1 always has the SAME return address (addr(2)), because the
     # br.nz at idx4 jumps back to idx1 (the same call site) each iteration.
     #   64 iterations → ra63 refcount = 64 (case 2: same addr → count+1), which
@@ -419,7 +419,7 @@ TESTS = [
      PASS_EXIT,
      "same-address recursion (case 2) failed — refcount not incremented"),
 
-    # R2b: RA §5.6.1 case 3 — DISTINCT-address deep chain → depth overflow (RASOF).
+    # R2b: RA case 3 — DISTINCT-address deep chain → depth overflow (RASOF).
     # 64 chained calls at distinct sites → ra1..ra63 all valid → 64th → RASOF.
     # This is the case-3 companion of R2 (distinguishes case 2 from case 3).
     ("R2b RA distinct-address deep chain (case 3: depth overflow)",
@@ -429,7 +429,7 @@ TESTS = [
      RASOF_EXIT,
      "deep distinct-address chain didn't trigger RASOF (case 3 broken?)"),
 
-    # R3: RA §5.6.1 case 3 — different address → shift-down push
+    # R3: RA case 3 — different address → shift-down push
     # func1 calls func2 (different return addresses) → shift-down
     # Verified by: nested call/ret returns to correct places
     ("R3 RA shift-down push (case 3: different addresses)",
@@ -444,7 +444,7 @@ TESTS = [
      PASS_EXIT,
      "RA shift-down push (case 3) failed"),
 
-    # R4: RA §5.6.1 case 1+3 combined — two-level nested call/ret
+    # R4: RA case 1+3 combined — two-level nested call/ret
     # Exercises: cold push (case1) → shift-down (case3)
     # All levels must return correctly
     ("R4 RA two-level nested call/ret",

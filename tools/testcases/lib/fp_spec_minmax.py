@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spec-exact min/max primitives (minimumNumber / maximumNumber) for B7.
 
-本模块是 **spec 精确算术**（`spec/SimRISC-07 §2.4`），**不是测试判据**。测试判据一律
+本模块是 **spec 精确算术**（`spec/SimRISC-07 `），**不是测试判据**。测试判据一律
 是 `.S` 内联期望（`tests/inst/07-floating-point/ft{min,max}_orrr_rf.S`、
 `fo{min,max}_orrr_rf.S`）。本模块只按 spec 精确算一个结果，并在 `--selftest` 里用
 host float 独立复算；`tools/gem5/b7_ref.py` 拿它做三实现互证中的一路。
@@ -10,12 +10,12 @@ host float 独立复算；`tools/gem5/b7_ref.py` 拿它做三实现互证中的�
 退役，本文件迁至 `tools/testcases/lib/` 后仅作共享原语。）
 
 Spec sources (expectations are derived from these, NEVER from QEMU/LLVM):
-  * ``spec/SimRISC-07 §2.4 最小最大值`` -- the six boundary rules of IEEE
-    754-2019 §9.6 ``minimumNumber``/``maximumNumber`` (ordered, ``-0 < +0``,
+  * spec/SimRISC-07 最小最大值 -- the six boundary rules of IEEE
+    754-2019 minimumNumber/maximumNumber (ordered, -0 < +0,
     equal same-sign, one NaN -> the number, two NaNs -> canonical qNaN, no
     rounding => no NX, sNaN input => NV);
-  * ``.tao/contracts/contract-fp.md §19  minmax`` -- the same, frozen;
-  * ``spec/SimRISC-00 浮点状态寄存器`` / ``contract-fp.md §1`` -- rf0 layout:
+  * .tao/contracts/contract-fp.md minmax -- the same, frozen;
+  * spec/SimRISC-00 浮点状态寄存器 / contract-fp.md -- rf0 layout:
     ``[4:0]`` flags (NV DZ OF UF NX), writes only update ``[33:32]``/``[4:0]``;
   * ADR-0004 D2 -- rf0 reset value ``0x7FF8_0000_7FC0_0000``.
 
@@ -37,7 +37,7 @@ an independent cross-check in ``--selftest``).
 
 Self proof (``--selftest``)
 ---------------------------
-1. a hand-written boundary table (the six rules of §2.4) is compared with the
+1. a hand-written boundary table (the six rules of) is compared with the
    generic rule engine -- the table states the expected bit pattern directly;
 2. finite normal values are re-derived through the *host* float engine (a
    second implementation, with explicit ``-0``/``+0`` handling because
@@ -105,7 +105,7 @@ VALUES = {
 # Pair table shared by the instruction matrix and the C-level probes.  The
 # pair *names* are the probe's labels; the oracle re-derives both operand bit
 # patterns from them, so a mistyped C literal is a hard FAIL (never a silent
-# pass).  Covers every boundary rule of §2.4.
+# pass). Covers every boundary rule of .
 PAIRS = [
     ("ordered_p1_p2", "1.0", "2.0"),
     ("ordered_m2_p1", "-2.0", "1.0"),
@@ -183,7 +183,7 @@ def _exp_all(fmt):
 
 
 def canonical_nan(fmt):
-    """IEEE 754-2019 §6.2 canonical quiet NaN (positive sign, zero payload)."""
+    """IEEE 754-2019 canonical quiet NaN (positive sign, zero payload)."""
     f = _f(fmt)
     return ((_exp_all(fmt) << f["mb"]) | (1 << (f["mb"] - 1)))
 
@@ -287,7 +287,7 @@ def numeric_cmp(a, b, fmt):
 
 # ── the two operations ────────────────────────────────────────────────────
 def minmax_number(a, b, fmt, ismax):
-    """Hardware minimumNumber/maximumNumber (spec/SimRISC-07 §2.4)."""
+    """Hardware minimumNumber/maximumNumber (spec/SimRISC-07)."""
     da, db = decode(a, fmt), decode(b, fmt)
     flags = FLAG_NV if ("snan" in (da["kind"], db["kind"])) else 0
     if is_nan(da["kind"]) and is_nan(db["kind"]):
@@ -523,7 +523,7 @@ def selftest():
 
     vals = {fmt: dict(VALUES[fmt]) for fmt in FMT}
 
-    # 1. hand-written boundary table from spec/SimRISC-07 §2.4 (both formats)
+    # 1. hand-written boundary table from spec/SimRISC-07 (both formats)
     hand = [
         # (pair, ismax, expected result)  -- written from the six rules
         ("ordered_p1_p2", False, "1.0"), ("ordered_p1_p2", True, "2.0"),

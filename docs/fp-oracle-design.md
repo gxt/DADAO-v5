@@ -14,7 +14,7 @@
 - 铁律：
   - 语义**只**取自 `spec/SimRISC-07` 正文与 `.tao/contracts/contract-fp.md`（经 `contracts/fp_semantics.yaml` 的 `family → semantics_ref` 分派）。
   - **不得**以 LLVM/QEMU 的任何输出作为语义来源、校准锚点或「对拍通过」依据。
-  - spec 未明处（见 §3 末）标 `UNSPECIFIED`，**不臆造**。
+  - spec 未明处（见「从 spec 的派生规则」末）标 `UNSPECIFIED`，**不臆造**。
 
 ## 2. 接口形态（设计层骨架）
 
@@ -57,12 +57,12 @@ idl/tools/idl_fp.py
   1. `decimal`：支持多种舍入，但指数/子正规/标志仍需额外处理。
   2. 引入 softfloat 库：依赖外部库、版本锁定成本高（违反「不引入外部依赖」取向）。
   3. 宿主 `struct` + 手写 guard/sticky：仅 RNE 可靠，其余模式仍须手写。
-- 可行性：f32 可行且优先；f64 全模式 + 子正规 + tininess 检测 + UF/NX 判定是难点，需分阶段（见 §7）。
+- 可行性：f32 可行且优先；f64 全模式 + 子正规 + tininess 检测 + UF/NX 判定是难点，需分阶段（见「可行性风险与落地任务」）。
 
 ## 5. 标志位（NV/DZ/OF/UF/NX）与 NaN/Inf 传播
 
 - 标志须**累积**到 `rf0[4:0]`（accrued），非仅当条；sNaN → NV + qNaN；浮点→整型饱和 → NV；溢出 → ±Inf + OF；下溢按舍入模式 + UF；inexact → NX。
-- NaN/Inf 逐族实现：`convert_ff` 传播 payload、`compare` 的 unordered 编码一律 canonical quiet NaN（符号位 0、payload 全零；`spec/SimRISC-07 §4`，2026-11-19 裁定后 quiet 与 signaling 只差 `NV`）、`sign` 的符号注入与 `rfHD = rf0` 的 `abs()` 特例。
+- NaN/Inf 逐族实现：`convert_ff` 传播 payload、`compare` 的 unordered 编码一律 canonical quiet NaN（符号位 0、payload 全零；`spec/SimRISC-07「合法性」`，2026-11-19 裁定后 quiet 与 signaling 只差 `NV`）、`sign` 的符号注入与 `rfHD = rf0` 的 `abs()` 特例。
 - 非算术类（`sign` / `classify`）不置标志位的约定，按 `contract-fp.md` 各族锚点执行。
 
 ## 6. 独立验证方式（自证，不靠 LLVM/QEMU）

@@ -3,12 +3,12 @@
 
 What this closes (task ``m18-infra-002``, contract ``contract-dynlink.md``):
 
-  * kernel side: ``PT_INTERP`` = ``/lib/ld-musl-dadao.so.1`` (§6.1) is honoured
+  * kernel side: PT_INTERP = /lib/ld-musl-dadao.so.1 is honoured
     by ``binfmt_elf`` on the DADAO kernel, the interpreter is loaded from the
     initramfs, and control is handed to musl's ldso with the auxv the loader
-    needs (§6.2/§6.3);
-  * loader side: ldso self-relocates, maps/relocates ``libc.so`` (§5),
-    sets up TLS/errno (§7), and returns to user mode in the program;
+    needs ;
+  * loader side: ldso self-relocates, maps/relocates libc.so ,
+    sets up TLS/errno , and returns to user mode in the program;
   * program side: ``printf`` + ``malloc``/``free`` + ``write`` produce the
     expected bytes and the expected process status.
 
@@ -311,7 +311,7 @@ PROBES = (("probe_pthread", "PROBE probe_pthread exit=0 sig=0"),
           ("probe_dlopen", "PROBE probe_dlopen exit=0 sig=0"))
 
 #: Dynamic tags the contract's tag set may carry but this build does not emit
-#: (§5: RPATH/RUNPATH are in musl's consumed set; v5 states no such tag).
+#: (: RPATH/RUNPATH are in musl's consumed set; v5 states no such tag).
 DT_RPATH = 15
 DT_RUNPATH = 29
 DT_VERSYM = musl_elf.DT_VERSYM
@@ -439,7 +439,7 @@ def compile_program(name: str, source: str, musl: Path, *, pic: bool = False) ->
 
 def link_dynamic(name: str, obj: Path, musl: Path, *,
                  interpreter: str = DYNAMIC_LINKER) -> Path:
-    """ET_EXEC + PT_INTERP + DT_NEEDED=libc.so (contract §6.1)."""
+    """ET_EXEC + PT_INTERP + DT_NEEDED=libc.so (contract)."""
     elf = build_root() / name
     run([tool("ld.lld"), musl / "lib" / "crt1.o", obj, musl / "lib" / SONAME,
          "-dynamic-linker", interpreter, "-o", elf], cwd=_REPO)
@@ -497,7 +497,7 @@ def check_dynamic_program(elf: Path, interpreter: str = DYNAMIC_LINKER) -> list[
 
 
 def check_shared_library(so: Path) -> list[tuple[str, str, str, bool]]:
-    """The contract §5 shape of libc.so (rulings 6/7: GNU hash, no version/RELR)."""
+    """The contract shape of libc.so (rulings 6/7: GNU hash, no version/RELR)."""
     info = musl_elf.parse_elf(so)
     tags = dict(info["dynamic"] or [])
     soname = musl_elf.dyn_string(info, tags, musl_elf.DT_SONAME)

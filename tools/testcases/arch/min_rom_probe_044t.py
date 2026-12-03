@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Min ROM probe for QEMU-044t: SEE/HEE run mode + cfx register file/mask/
-permission + DADAO-12 §5 exception-entry/exit flow.
+permission + DADAO-12 exception-entry/exit flow.
 
 Spec sources (expectations derived by hand from spec/ + contracts, never from
 the QEMU implementation):
-  - spec/DADAO-12-SEE-主管系统运行环境.md §1 (run modes 0/1/2/3),
-    §3 (cg0-cg7 shared registers, reset values), §4 (per-cfx regs / monitor
-    exception tables), §5 (exception entry steps 1-7 + exception exit).
-  - spec/DADAO-13-HEE-超管系统运行环境.md §1 (cg3/hypv reset values).
+  - spec/DADAO-12-SEE-主管系统运行环境.md (run modes 0/1/2/3),
+     (cg0-cg7 shared registers, reset values), (per-cfx regs / monitor
+    exception tables), (exception entry steps 1-7 + exception exit).
+  - spec/DADAO-13-HEE-超管系统运行环境.md (cg3/hypv reset values).
   - spec/SimRISC-11-核芯功能扩展指令.md 「指令域与执行条件」 (trap/escape/cfx2rd/cfx2rc; reserved => ILLI;
     non-existent register combination => CFXREG).
-  - spec/Kaiwu-测试机运行环境.md §2/§3 (test-machine cfx set cfx0/1/2/3/63;
+  - spec/Kaiwu-测试机运行环境.md / (test-machine cfx set cfx0/1/2/3/63;
     unimplemented cfx => CFXREG).
   - .tao/adr/adr-0020-see-semihosting.md (D9/D10/D11), adr-0004 (D2 reset).
   - contracts/opcodes.yaml (trap/escape/cfx2rd/cfx2rc op/mask/field layout).
@@ -29,8 +29,8 @@ Instruction under test (encodings from contracts/opcodes.yaml):
 
 Cases (acceptance 2-7):
   run_mode_0/1/2/3  (acc 2,5)   switch_run_mode -> 4 run-mode encodings
-  reset_values      (acc 3)     cg0-cg6 reset values (DADAO-12 §3 / DADAO-13 §1)
-                                + cg7 space[0] read-only description (§3.8)
+  reset_values (acc 3) cg0-cg6 reset values (DADAO-12 / DADAO-13)
+                                + cg7 space[0] read-only description
   cfx_rw_share      (acc 3)     cfx2rd/cfx2rc rw + global_cfx_mask sharing
   trap_counters     (acc 3,7)   trap_num increment + cause_ip/id/info frame
   escape_return     (acc 3,7)   escape -> cause_ip+4, escape_num++, mode restore
@@ -96,11 +96,11 @@ H = ROM_BASE + 0x100   # handler slot 1
 H2 = ROM_BASE + 0x200  # handler slot 2
 H3 = ROM_BASE + 0x180  # handler slot 3
 
-# Run modes (DADAO-12 §1)
+# Run modes (DADAO-12)
 USER, JAIL, SUPV, HYPV = 0, 1, 2, 3
-# Cause ids (DADAO-12 §4 monitor exception table)
+# Cause ids (DADAO-12 monitor exception table)
 CFXTRAP, CFXMEM, CFXREG, ILLI = 1, 2, 4, 1 << 8
-# `excp_cause_id` is a field register (contract-see §6.1/§6.1.1;
+# `excp_cause_id` is a field register (contract-see;
 # ADR-0056 D3): [15:0] is the one-hot big class, the sub-cause sits
 # in its own wyde, so a frame check compares [15:0] only.
 CAUSE_LOW16 = 0xFFFF
@@ -145,7 +145,7 @@ def load_rd(rd, val):
 
 def exit_seq(code):
     """Report `code` via semihosting SYS_EXIT using the profile `exit_block`
-    (TESTCASES-093t §2: no hard-wired 0x00ff_f000 window)."""
+    (TESTCASES-093t : no hard-wired 0x00ff_f000 window)."""
     return _prelude.exit_seq(code)
 
 
@@ -267,7 +267,7 @@ for _sm in (USER, JAIL, SUPV, HYPV):
 # -- acc 3: reset values ----------------------------------------------------
 @case("reset_values", "cg0-cg6 reset values (DADAO-12 §3 / DADAO-13 §1) + cg7 space[0] RO read")
 def _reset_values():
-    # cg7 is a static read-only space description (DADAO-12 §3.8): the body
+    # cg7 is a static read-only space description (DADAO-12): the body
     # runs in cfx_hmon (self), so cg7 space[0] of cfx3 is directly readable.
     # rd5..rd7/rd10 are free (exit_seq only touches rd8/rd9/rd16).
     prog = [cfx2rd(3, 7, 0, 5), cfx2rd(3, 7, 1, 6),
@@ -383,7 +383,7 @@ def _cfxreg_badcombo():
     prog += [cfx2rd(3, 5, 63, 5)]                    # reserved cg5 rc63 (read)
     prog += [cfx2rc(0, 3, 9, 25)]                    # reserved hypv rc9 (write)
     prog += exit_seq(0x00)                           # only reached via escape
-    # DADAO-12 §5.2: CFXREG goes to the current-mode monitor (hypv => cfx_hmon);
+    # DADAO-12 : CFXREG goes to the current-mode monitor (hypv => cfx_hmon);
     # the handler escapes back so the next reserved access is exercised too.
     exp = {"exit": 0x00, "cid:3": CFXREG, "syncn:3": 6}
     return build_rom(prog, {0x100: [*ret_seq(3, 4)]}), exp
@@ -396,7 +396,7 @@ def _cfxreg_ro_write():
     prog += load_rd(24, H) + [cfx2rc(3, 3, 15, 24)]  # cfx_hmon hypv vector = H
     prog += [cfx2rc(63, 4, 0, 25)]                   # write cfx_id (RO)
     prog += exit_seq(0x7E)
-    # DADAO-12 §5.2: CFXREG goes to the current-mode monitor (hypv => cfx_hmon)
+    # DADAO-12 : CFXREG goes to the current-mode monitor (hypv => cfx_hmon)
     exp = {"exit": 0x16, "cid:3": CFXREG, "syncn:3": 1}
     return build_rom(prog, hand(0x100, 0x16)), exp
 

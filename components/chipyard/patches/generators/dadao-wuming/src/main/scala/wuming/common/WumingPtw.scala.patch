@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingPtw.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingPtw.scala
 new file mode 100644
-index 0000000..f57fff0
+index 0000000..623e782
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingPtw.scala
 @@ -0,0 +1,594 @@
@@ -8,7 +8,7 @@ index 0000000..f57fff0
 +//
 +// DADAO "wuming" page-table walker + first-level TLB (m16-chipyard-007/008).
 +//
-+// The walk is the two-level DADAO table of `DADAO-12` §2.2.1/§2.2.2:
++// The walk is the two-level DADAO table of `DADAO-12`「超页的地址转换」/「普通页的地址转换」:
 +//
 +//   L1 index  VA[41:29]  (8192 entries x 8 B = 64 KiB table, 512 MiB coverage)
 +//   L2 index  VA[28:16]  (8192 entries x 8 B = 64 KiB table, 64 KiB coverage)
@@ -16,16 +16,16 @@ index 0000000..f57fff0
 +//
 +// A leaf L1 entry with `SP = 1` is a 512 MiB superpage and ends the walk; the
 +// `SPF` bit selected by `VA[28:26]` says whether that 64 MiB fragment is in
-+// memory (§2.2.3).  A normal page is reached through the L2 table; its `GPF`
-+// bit selected by `VA[15:13]` covers an 8 KiB fragment (§2.2.4).  PTEs are
-+// **big endian** (§2.2.1) and every page-table access uses a physical address.
++// memory .  A normal page is reached through the L2 table; its `GPF`
++// bit selected by `VA[15:13]` covers an 8 KiB fragment .  PTEs are
++// **big endian**  and every page-table access uses a physical address.
 +//
-+// Sub-cause selection follows `DADAO-12` §2.2.6 in spec order (missing page →
++// Sub-cause selection follows `DADAO-12`「异常检查优先级」 in spec order (missing page →
 +// missing fragment → HSJU → R/W/X); the bit numbers come from
 +// `gewu.GewuPtwDetail` (the single copy of the `cfx_ptw cg8 rc4` table,
-+// `DADAO-12 §4.5`), never from literals here.
++// `DADAO-12「cfx_ptw - page table walker」`), never from literals here.
 +//
-+// A/D is *local* (`DADAO-12` §2.2.5, `contract-tlb` TLB-13…TLB-16): a fill
++// A/D is *local* (`DADAO-12`「操作系统页管理」, `contract-tlb` TLB-13…TLB-16): a fill
 +// copies the PTE's A/D into the local copy and clears the pending bits; an
 +// access that finds A (or, for a store, D) clear sets the local bit **and** the
 +// pending bit; a pending bit reaches memory only as an atomic OR on
@@ -55,13 +55,13 @@ index 0000000..f57fff0
 +
 +/** Page-table walker parameters, all taken from the machine address map. */
 +case class WumingPtwParams(
-+  /** Physical memory window a page table may live in (§2.2.1: PTBR, table
++  /** Physical memory window a page table may live in (「超页的地址转换」: PTBR, table
 +    * pages and mapping targets must be in physical memory). */
 +  paRamBase: BigInt,
 +  paRamSize: BigInt,
 +  /** Read-only BootROM window: a page table may be *read* there, so a
 +    * clean/flush write-back to it fails as `PTWACCERR` (`cfx_ptw cg8 rc4`
-+    * bit15; `DADAO-12` §4.5, `contract-tlb` TLB-16). */
++    * bit15; `DADAO-12`「cfx_ptw - page table walker」, `contract-tlb` TLB-16). */
 +  romBase: BigInt,
 +  romSize: BigInt,
 +  /** First-level TLB geometry (user ruling 2026-11-19). */
@@ -82,11 +82,11 @@ index 0000000..f57fff0
 +/** The walk's answer: either a physical address or a page-table fault. */
 +class WumingPtwResponse extends Bundle {
 +  /** `PA` formed from the leaf PTE page base and the access's page offset
-+    * (§2.2.1/§2.2.2 step 4).  Only meaningful when `fault = 0`. */
++    * (「超页的地址转换」/「普通页的地址转换」 step 4).  Only meaningful when `fault = 0`. */
 +  val pa = UInt(64.W)
 +  val fault = Bool()
 +  /** One hot bit of the `cfx_ptw cg8 rc4` detail bitmap, or 0 for the non-PTW
-+    * core access fault (`DADAO-12 §4.5`).  The synchronous cause is always
++    * core access fault (`DADAO-12「cfx_ptw - page table walker」`).  The synchronous cause is always
 +    * `PTWFAULT`; the detail is a separate register. */
 +  val detail = UInt(16.W)
 +  /** `excp_cause_info`: the access address, or the PTE physical address for
@@ -113,11 +113,11 @@ index 0000000..f57fff0
 +      val req = Decoupled(new WumingCacheRequest)
 +      val resp = Flipped(Valid(new WumingCacheResponse))
 +    }
-+    /** `inner_run_mode` selects the HSJU bit (§2.2.5). */
++    /** `inner_run_mode` selects the HSJU bit (「操作系统页管理」). */
 +    val runMode = Input(UInt(2.W))
-+    /** `cfx_ptw_ptbr`: the stored `PPN[55:16]` (§4.5). */
++    /** `cfx_ptw_ptbr`: the stored `PPN[55:16]` (「cfx_ptw - page table walker」). */
 +    val ptbr = Input(UInt(40.W))
-+    /** `cfx_ptw_tlb_asid` (§4.5). */
++    /** `cfx_ptw_tlb_asid` (「cfx_ptw - page table walker」). */
 +    val asid = Input(UInt(16.W))
 +    val req = Input(Valid(new WumingPtwRequest))
 +    val resp = Output(Valid(new WumingPtwResponse))
@@ -289,7 +289,7 @@ index 0000000..f57fff0
 +  /**
 +    * Check the leaf in spec order and either answer or start the fill.
 +    *
-+    * The access that triggers the fill also updates A/D (`§2.2.5`: "该规则对
++    * The access that triggers the fill also updates A/D (`「操作系统页管理」`: "该规则对
 +    * 「命中」与「本次访问触发填充」同样适用"), so `aPend/dPend` are the
 +    * pending bits produced by *this* access.
 +    */
@@ -315,7 +315,7 @@ index 0000000..f57fff0
 +      respond(WumingTlbRules.pageBaseOf(pte, sup) | WumingTlbRules.pageOffset(sup, v),
 +        false.B, 0.U(16.W), v)
 +    }.otherwise {
-+      // Replacement writes the old entry's A/D back first (§2.2.5,
++      // Replacement writes the old entry's A/D back first (,
 +      // `contract-tlb` TLB-12/TLB-15).
 +      wbPa := vic.ptePa
 +      wbAPend := vic.aPend
@@ -432,13 +432,13 @@ index 0000000..f57fff0
 +    val pte = leafPte
 +    when(!pte(0)) {
 +      // `P = 0`: `SP = 1` is a missing superpage, `SP = 0` a missing page
-+      // (`§2.2.1` step 3 / `§2.2.2` step 3).
++      // ( step 3 /  step 3).
 +      respond(0.U, true.B, WumingTlbRules.missPageDetail(reqFetch, pte(1)), reqVa)
 +    }.elsewhen(pte(1)) {
 +      // Superpage: the walk ends here, `SPF` decides the fragment.
 +      decideLeaf(pte, true.B)
 +    }.otherwise {
-+      // L2 address = `PTE[55:16]` page + VA[28:16]*8 (§2.2.2 step 3).
++      // L2 address = `PTE[55:16]` page + VA[28:16]*8 ( step 3).
 +      l2PaReg := Cat(pte(55, 16), 0.U(16.W)) + Cat(0.U(53.W), reqVa(28, 16), 0.U(3.W))
 +      state := sL2Req
 +    }
@@ -540,7 +540,7 @@ index 0000000..f57fff0
 +      wbDPend := cmdRes.dPend
 +      state := sCmdGet
 +    }.elsewhen(cmdRes.match_ && cmdOp === 2.U) {
-+      // `invalid` does not write back (`§4.5`).
++      // `invalid` does not write back .
 +      killCurrent()
 +      cmdAdvance()
 +    }.otherwise {

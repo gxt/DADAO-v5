@@ -6,7 +6,7 @@ index 1994005..00278fc 100644
  #endif
  #endif
  
-+/* DADAO (dadao-unknown-elf) is big-endian (DADAO-v5 contract-abi.md §1.7).
++/* DADAO (dadao-unknown-elf) is big-endian (DADAO-v5 contract-abi.md「基础数据布局（M1）」).
 + * clang does not predefine __FLOAT_WORD_ORDER__ for this target, so the
 + * generic detection above does not fire and the endianness must be stated
 + * explicitly here. */

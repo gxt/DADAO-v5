@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/trap.h b/arch/dadao/include/asm/trap.h
 new file mode 100644
-index 000000000..e98fd59d3
+index 000000000..e9398986f
 --- /dev/null
 +++ b/arch/dadao/include/asm/trap.h
 @@ -0,0 +1,131 @@
@@ -24,7 +24,7 @@ index 000000000..e98fd59d3
 +#define DADAO_TRAP_RESUME_RETRY	0	/* rescue rc2 = faulting instruction */
 +#define DADAO_TRAP_RESUME_SKIP	1	/* rc2 = faulting instruction + 4 */
 +
-+/* Every instruction is four bytes (spec/SimRISC-00 §3). */
++/* Every instruction is four bytes (spec/SimRISC-00). */
 +#define DADAO_INSN_BYTES	4
 +
 +/*
@@ -38,7 +38,7 @@ index 000000000..e98fd59d3
 + * `struct pt_regs.status` low 4 bits: the exception's *pre-entry* run mode as
 + * the entry stubs record it (m14-linux-045).  `user_mode()` is
 + * `(status & 0x3) != 0`, so the stubs write this value for a user-mode entry and
-+ * 0 for every privileged one; the raw `spec/DADAO-12 §1` encoding (0b00 user /
++ * 0 for every privileged one; the raw `spec/DADAO-12` encoding (0b00 user
 + * 0b01 jail / 0b10 supv / 0b11 hypv) cannot be stored as-is (see the comment on
 + * `user_mode()` in asm/ptrace.h).  Bits 4-63 stay 0.
 + *
@@ -47,7 +47,7 @@ index 000000000..e98fd59d3
 +#define DADAO_STATUS_USER	0x1
 +
 +/*
-+ * Cause ids (spec/DADAO-12 §3.5, contract-see §6.1): one bit each, in
++ * Cause ids (spec/DADAO-12, contract-see): one bit each, in
 + * `[15:0]`.  The twelve synchronous causes are the whole space; `[31:16]` and
 + * `[63:32]` are reserved and stay 0.  A page-table fault is the single cause
 + * `PTWFAULT`; its 16-bit one-hot detail is *not* in the cause id but in
@@ -81,14 +81,14 @@ index 000000000..e98fd59d3
 + * probe and resumes only then.  A fault that merely looks like a probe — the
 + * same address, the same magic — is fatal unless a probe is registered.
 + *
-+ *   hits       times the handler matched this probe
-+ *   retry      resume with `, 0` this many times before skipping: proves the
++ *   hits times the handler matched this probe
++ *   retry resume with `, 0` this many times before skipping: proves the
 + *              offset really re-executes the faulting instruction
-+ *   max_hits   0 = unlimited; exceeding it is a kernel self-check failure
-+ *   redirect   non-zero: resume at this address instead of at the fault.  The
++ *   max_hits 0 = unlimited; exceeding it is a kernel self-check failure
++ *   redirect non-zero: resume at this address instead of at the fault.  The
 + *              handler writes it into `cfx_smon`'s exit intent (`cg5 rc2`)
 + *              and returns RETRY; `escape cfx_smon` returns exactly there.
-+ *   report     optional; the probe owns its own diagnostic line
++ *   report optional; the probe owns its own diagnostic line
 + */
 +struct dadao_fault_probe {
 +	unsigned long cause;
@@ -104,14 +104,14 @@ index 000000000..e98fd59d3
 +/* One probe at a time in K2: -EBUSY when another is registered. */
 +int dadao_trap_probe_register(struct dadao_fault_probe *probe);
 +void dadao_trap_probe_unregister(struct dadao_fault_probe *probe);
-+/* Is @probe the registered one?  (Registration failures must be visible.) */
++/* Is @probe the registered one? (Registration failures must be visible.) */
 +bool dadao_trap_probe_active(const struct dadao_fault_probe *probe);
 +
-+/* Name of a cause id from the 12-item table (spec/DADAO-13 §2); NULL if none. */
++/* Name of a cause id from the 12-item table (spec/DADAO-13); NULL if none. */
 +const char *dadao_cause_name(unsigned long cause);
 +
 +/*
-+ * The asynchronous channel (contract-see §6.3): the cfx_hart supv vector
++ * The asynchronous channel (contract-see): the cfx_hart supv vector
 + * (kernel/async_trap.S) and its C half.  A separate vector and a separate
 + * frame from the synchronous one above — the delivery targets cfx_hart, not
 + * cfx_smon.
@@ -126,7 +126,7 @@ index 000000000..e98fd59d3
 +void __noreturn dadao_async_die(unsigned long cause, unsigned long info);
 +
 +/*
-+ * The exit code a fatal synchronous exception produces (spec/Kaiwu §7.1):
++ * The exit code a fatal synchronous exception produces (spec/Kaiwu):
 + * "other cfx" for CFXTRAP/CFXESC, the monitor segment for everything else.
 + * Exposed so the K2 self-test can assert both branches without dying.
 + */

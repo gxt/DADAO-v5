@@ -218,7 +218,7 @@ TESTS = [
     # Boundary: rd2ra {ra0:ra62}, {rd0:rd62} (op=0x40, ha=0x2D, hb=0, hc=0, hd=63)
     ("rd2ra {ra0:ra62}, {rd0:rd62}", encode_orri(0x40, 0x2D, 0, 0, 63)),
     # Boundary: ra2rd {rd0:rd62}, {ra1:ra63}, count=63 on both sides
-    # (op=0x40, ha=0x2E, hb=0, hc=1, hd=63; contract-isa.md §3.3.2 valid range
+    # (op=0x40, ha=0x2E, hb=0, hc=1, hd=63; contract-isa.md valid range
     # 1..63, start + count <= 64).  The old case here was the ILLI text
     # `ra2rd {rd63:rf61}, {ra63:rb61}`: start 63 + 63 > 64 and the two ends sit
     # in different register banks (mreg_range_overflow, ISS-m20-001), so the
@@ -238,7 +238,7 @@ TESTS = [
     ("ldm.o {rf12:rf14}, [rb6, rd7]", encode_rrri(0x3E, 12, 6, 7, 3)),
     ("stm.o {rf16:rf18}, [rb8, rd9]", encode_rrri(0x3F, 16, 8, 9, 3)),
     ("set.w rf4, wp0, 0x1234", encode_rwii(0x4F, 4, 0, 0x1234)),
-    # cs.eq/cs.ne lost their `_rrrr_rf` forms (contract-isa.md §2 note: the two
+    # cs.eq/cs.ne lost their `_rrrr_rf` forms (contract-isa.md note: the two
     # records were deleted); the RD forms are op 0x66/0x67
     # (contracts/opcodes.yaml id cs.eq_rrrr_rd / cs.ne_rrrr_rd).
     ("cs.eq {rd8, rd9}?, rd10, rd11", encode_rrrr(0x66, 8, 9, 10, 11)),

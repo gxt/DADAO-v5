@@ -84,7 +84,7 @@ def is_authoritative_root(path: str) -> bool:
 
 def subset_authoritative_error(subset: str | None,
                                work_dir: str) -> str | None:
-    """Reject a subset run that would write ``authoritative/`` (Process-08 §1.2).
+    """Reject a subset run that would write authoritative/ (Process-08).
 
     ``subset`` is a human-readable description of the subset flags actually in
     use (``None`` = full run).  Drivers call this *before* creating any

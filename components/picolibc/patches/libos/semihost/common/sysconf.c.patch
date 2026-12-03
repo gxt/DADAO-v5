@@ -16,7 +16,7 @@ index ffcb4a4..6322b8c 100644
      case _SC_CLK_TCK:
 -        return sys_semihost_tickfreq();
 +        /*
-+         * SYS_TICKFREQ (contract-semihosting.md §3, service 0x31) is
++         * SYS_TICKFREQ (contract-semihosting.md「服务表（完整 25 个）」, service 0x31) is
 +         * SYS_ELAPSED ticks per second; on qemu-dadao it is 1e9, i.e. the host
 +         * nanoseconds the semihosting SYS_ELAPSED reports (ADR-0058 Context,
 +         * ISS-502/ISS-506).  times()/clock() do not return

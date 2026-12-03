@@ -12,11 +12,11 @@
 
 Spec sources (expectations are derived from these, NEVER from QEMU/LLVM and
 never from softfloat or a host ``fma``):
-  * ``spec/SimRISC-07 §2.5 融合乘加（fusedMultiplyAdd）`` -- exact product,
+  * spec/SimRISC-07 融合乘加（fusedMultiplyAdd） -- exact product,
     ONE rounding of the exact sum, rf0[33:32] mode, the special-value rules
     (qNaN/sNaN, ``0 x Inf``, ``Inf + (-Inf)``, zero sign, OF/UF/NX);
-  * ``.tao/contracts/contract-fp.md §20 `fma` `` -- the same, frozen;
-  * ``spec/SimRISC-00 §浮点状态寄存器`` / ``contract-fp.md §1`` -- rf0 layout:
+  * .tao/contracts/contract-fp.md `fma` -- the same, frozen;
+  * spec/SimRISC-00 §浮点状态寄存器 / contract-fp.md -- rf0 layout:
     ``[33:32]`` round mode, ``[4:0]`` flags (NV DZ OF UF NX); writes update only
     those bits;
   * ADR-0004 D2 -- rf0 reset value ``0x7FF8_0000_7FC0_0000``.
@@ -174,7 +174,7 @@ def encode(value, fmt, mode=0):
         bits = ((sign << f["signpos"]) | ((e + f["bias"]) << f["fracbits"]) |
                 (n - (1 << f["fracbits"])))
         return bits, (FLAG_NX if inexact else 0)
-    # subnormal range; tininess is detected AFTER rounding (spec §2.5)
+    # subnormal range; tininess is detected AFTER rounding (spec)
     q = a / (Fraction(2) ** (f["emin"] - f["fracbits"]))
     n, inexact = _round_quantum(q, mode, sign)
     if n == 0:
@@ -343,7 +343,7 @@ def _tt(label, rmode=0, **kw):
 
 # Single-rounding discriminators: the fused result differs from fmul+foadd.
 DISC_CASES = [
-    # spec §2.5 counter-example: exact -2^-46 vs +0 (product rounds to 1).
+    # spec counter-example: exact -2^-46 vs +0 (product rounds to 1).
     ("ft_spec", "ft", 0x3F800001, 0x3F7FFFFE, 0xBF800000, 0),
     # square with a cancelling addend: exact 2^-46 vs +0.
     ("ft_square", "ft", 0x3F800001, 0x3F800001, 0xBF800002, 0),
@@ -726,7 +726,7 @@ def selftest():
     def add(name, expected, actual, ok, detail=""):
         checks.append(_check(name, expected, actual, ok, detail))
 
-    # 1. spec counter-example, stated directly (spec §2.5)
+    # 1. spec counter-example, stated directly (spec)
     r = fma_expect(0x3F800001, 0x3F7FFFFE, 0xBF800000, "ft", 0,
                    want_step=True)
     add("selftest spec ft fused = -2^-46 (0xA8800000)", "0xA8800000",

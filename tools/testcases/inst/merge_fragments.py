@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """merge_fragments.py — 把分片任务的片段并入 `tests/inst.yaml` 与 `MIGRATION.md`。
 
-背景（`tests/inst/MIGRATION.md §5.3`）：多个 `tests/inst` 任务并行时，各自只写
+背景（`tests/inst/MIGRATION.md `）：多个 `tests/inst` 任务并行时，各自只写
 `tests/inst/.fragments/<任务号>.{inst.fragment,migration.md}`；本脚本由主会话在合并后
 统一并入根清单与迁移台账，然后删除片段目录。
 
@@ -9,8 +9,8 @@
 
 - `*.inst.fragment`：YAML 列表（**扩展名不用 `.yaml`**：`check-tests-index` 规则 11 禁止 `tests/inst/` 下任何 `*.yaml`），每项字段与 `tests/inst.yaml` 相同（id/file/platforms/level/requires）。
 - `*.migration.md`：含
-  - `## §1 表行` —— 代码块里一行 `| <册目录>/ | <描述> | <个数> |`，按第一格替换 §1 对应行；
-  - `## §6 新增小节` —— 其后文本整体追加到 `MIGRATION.md` 的 §6 末尾。
+  - `## 表行` —— 代码块里一行 `| <册目录>/ | <描述> | <个数> |`，按第一格替换 对应行；
+  - `## 新增小节` —— 其后文本整体追加到 `MIGRATION.md` 的末尾。
 
 用法::
 
@@ -90,7 +90,7 @@ def section(text: str, title: str) -> str:
 
 
 def merge_migration(text: str, frag_text: str, frag_name: str) -> str:
-    # §1 表行替换
+    # 表行替换
     s1 = section(frag_text, "§1 表行")
     for line in re.findall(r"^\|.*\|\s*$", s1, re.M):
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
@@ -101,7 +101,7 @@ def merge_migration(text: str, frag_text: str, frag_name: str) -> str:
         if not pat.search(text):
             raise SystemExit(f"{frag_name}: §1 找不到待替换行 {name!r}")
         text = pat.sub(line, text, count=1)
-    # §6 追加
+    # 追加
     s6 = section(frag_text, "§6 新增小节").strip("\n")
     if s6:
         anchor = "## 6. 已完成\n"

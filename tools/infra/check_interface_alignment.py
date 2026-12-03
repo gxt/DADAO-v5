@@ -120,7 +120,7 @@ def check_elf_fields():
             patch_content += f.read()
 
     # --- e_machine = EM_DADAO = 0x0DA0 ---
-    # Source: ADR-0003 §D1, contract-elf.md §1.1
+    # Source: ADR-0003 §D1, contract-elf.md
     expected_em = 0x0DA0
     em_pattern = re.compile(r'EM_DADAO\s*=\s*(0x[0-9a-fA-F]+)')
     em_match = em_pattern.search(patch_content)
@@ -137,7 +137,7 @@ def check_elf_fields():
                "LLVM patch 未找到 EM_DADAO 定义")
 
     # --- EI_CLASS = ELFCLASS64 (Is64Bit_=true) ---
-    # Source: ADR-0003 §D1, contract-elf.md §1.1
+    # Source: ADR-0003 §D1, contract-elf.md
     if "Is64Bit_=*/true" in patch_content:
         record(cat, "EI_CLASS=ELFCLASS64(2)", "PASS",
                "MCELFObjectTargetWriter(Is64Bit_=true,...)")
@@ -146,7 +146,7 @@ def check_elf_fields():
                "未找到 Is64Bit_=true")
 
     # --- EI_DATA = ELFDATA2MSB (IsLittleEndian=false) ---
-    # Source: ADR-0003 §D1, contract-elf.md §1.1
+    # Source: ADR-0003 §D1, contract-elf.md
     if "IsLittleEndian = false" in patch_content:
         record(cat, "EI_DATA=ELFDATA2MSB(2)", "PASS",
                "DADAOMCAsmInfo: IsLittleEndian = false")
@@ -155,7 +155,7 @@ def check_elf_fields():
                "未找到 IsLittleEndian = false")
 
     # --- EI_OSABI = ELFOSABI_NONE (0) ---
-    # Source: ADR-0003 §D1, contract-elf.md §1.1
+    # Source: ADR-0003 §D1, contract-elf.md
     if "ELFOSABI_NONE" in patch_content:
         record(cat, "EI_OSABI=ELFOSABI_NONE(0)", "PASS",
                "createDadaoELFObjectWriter(ELF::ELFOSABI_NONE)")
@@ -164,7 +164,7 @@ def check_elf_fields():
                "未找到 ELFOSABI_NONE")
 
     # --- e_flags = 0x00000001 (真取值比对) ---
-    # Source: ADR-0003 §D1, contract-elf.md §1.3
+    # Source: ADR-0003 §D1, contract-elf.md
     # bits 0–7=版本号(M1=1), bits 8–31=0
     # 两种实现路径均有效：
     #   (a) getEFlags() override 返回常量
@@ -308,7 +308,7 @@ def check_adr_alignment():
             patch_content += f.read()
 
     # --- Machine names = "kaiwu-tiny" / "kaiwu-vast" (M12 split) ---
-    # Source: spec/Kaiwu §1; the pre-M12 single machine was renamed.
+    # Source: spec/Kaiwu; the pre-M12 single machine was renamed.
     for machine in ("kaiwu-tiny", "kaiwu-vast"):
         needles = ('MACHINE_TYPE_NAME("%s")' % machine,
                    'DADAO_MACHINE_TYPE_INFO("%s"' % machine)
@@ -419,7 +419,7 @@ def check_adr_alignment():
         record(cat, "RAM hw registration (add_subregion)", "FAIL",
                "QEMU patch 未找到 RAM 的 memory_region_add_subregion 注册")
 
-    # --- Exit code segments (spec/Kaiwu §7.1) ---
+    # --- Exit code segments (spec/Kaiwu) ---
     # Guest 0x00 PASS / 0x01-0x7F FAIL; other cfx 0x80-0xBF (cfxHA);
     # monitor 0xC0-0xFF (run mode + cause index).  The old single-formula
     # per-cause constants must be gone.
@@ -464,7 +464,7 @@ def check_adr_alignment():
                "QEMU patch 未找到 §7.1 公式编译期自检")
 
     # --- CFXMEM routing boundary: umon segment cfxha == 0 ---
-    # Source: spec/Kaiwu §1.2/§7.1 (cfxha-0 OOB and other unmapped => CFXMEM).
+    # Source: spec/Kaiwu (cfxha-0 OOB and other unmapped => CFXMEM).
     umon_match = re.search(r'DADAO_CFXHA_UMON\s+(\d+)', patch_content)
     if umon_match:
         actual = int(umon_match.group(1))
@@ -479,7 +479,7 @@ def check_adr_alignment():
                "QEMU patch 未找到 DADAO_CFXHA_UMON")
 
     # --- exit port device removed (C1 step2; ADR-0020 D8) ---
-    # Source: ADR-0020 D8/D15 + spec/Kaiwu §7.  The legacy exit-port MMIO
+    # Source: ADR-0020 D8/D15 + spec/Kaiwu . The legacy exit-port MMIO
     # device is deleted in step2; the halt protocol is semihosting SYS_EXIT.
     # QEMU-053t therefore asserts the constants/device are GONE (was: the
     # retained QEMU-046t device constant).
@@ -505,7 +505,7 @@ def check_adr_alignment():
         record(cat, "dual_image_bios_kernel", "FAIL",
                "QEMU patch 未找到缺少 -bios/-kernel 时的报错退出逻辑")
 
-    # --- Exit code mapping: per-cause constants are gone (spec/Kaiwu §7.1) ---
+    # --- Exit code mapping: per-cause constants are gone (spec/Kaiwu) ---
     # The monitor/other-cfx formulas above are the only mapping; there is no
     # per-cause 0x80|bit code to assert anymore.
 
@@ -551,7 +551,7 @@ def check_adr_alignment():
                    f"{prow.ram_base:#x}+{prow['ram_size']:#x}")
 
     # --- Harness fault code mapping (run_qemu_test.py) ---
-    # Source: spec/Kaiwu §7.1.  The harness decodes the monitor segment
+    # Source: spec/Kaiwu . The harness decodes the monitor segment
     # by cause index (bit3:0); there is no per-cause exit constant anymore.
     harness_run_content = load_file("tools/testcases/lib/run_qemu_test.py")
     if harness_run_content:

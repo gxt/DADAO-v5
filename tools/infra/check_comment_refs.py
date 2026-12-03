@@ -15,6 +15,14 @@ Scope / exemptions:
   (``.tao/tasks/``) and any ``archive/`` directory are not in that surface (or
   are skipped as history), so no exemption table is needed for them.
 
+  Generated / generator-input docs are exempt as well: a ``docs/`` file whose
+  first five lines carry the ``现场生成，勿手改`` marker, or that is listed in
+  ``EXEMPT_DOCS`` (the cycle model is parsed by
+  ``tools/gem5/gen_wuming_cycles.py``: any edit invalidates
+  ``contracts/wuming-cycles.yaml`` and the generated C++).  Such docs must be
+  changed through their generator, never by hand; they are generated data and
+  are outside phase B's hand-edit scope.
+
 Modes:
   * default  -> report only: print per-directory totals + top hit files, rc=0;
   * ``--check`` -> same report, then rc=1 when hits remain (phase B closeout);
@@ -34,10 +42,13 @@ with hits; 2 = missing/empty scan root or bad usage.
 from __future__ import annotations
 
 import argparse
+import ast
+import io
 import os
 import re
 import sys
 import tempfile
+import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,7 +59,21 @@ SCAN_ROOTS = ("components", "tests", "tools", "docs")
 EXEMPT_SEGMENTS = ("archive",)
 
 SIGN = "\u00a7"
-TOKEN_RE = re.compile(SIGN + r"[0-9]")
+# Numeric section references, including the equivalent forms that used to slip
+# through: the section sign, "N.M 节", "第 N 节", "ch.N" and "section N".
+# Structural code/docs labels such as ``[section 1] loader`` are skipped by
+# STRUCTURAL_RE (they name an image layout, not a document section).
+TOKEN_RE = re.compile(
+    SIGN + r"[0-9]{1,3}(?:\.[0-9]{1,3})*"
+    r"|第\s*[0-9]{1,3}(?:\.[0-9]{1,3})*\s*节"
+    r"|[0-9]{1,3}(?:\.[0-9]{1,3})+\s*节"
+    r"|\bch\.\s*[0-9]{1,3}(?:\.[0-9]{1,3})*"
+    r"|(?<!\[)\bsection\s+[0-9]{1,3}(?:\.[0-9]{1,3})*"
+)
+STRUCTURAL_RE = re.compile(
+    r"^\s*(?:#|//|\*|@@)?\s*\[?section\s+\d+\s*\]?\s*[:：-]\s*\w+",
+    re.IGNORECASE,
+)
 
 # Mechanical provenance tag, e.g. ``[DADAO-12 §N]``: delete rather than retitle.
 TAG_RE = re.compile(r"\[[A-Za-z0-9._-]+\s*" + SIGN + r"[0-9]")
@@ -59,9 +84,76 @@ NORMATIVE_ROOTS = ("spec", ".tao/contracts", "contracts", "idl", ".tao/adr", ".t
 # Generated/machine data kept as-is (phase B never hand-edits these).
 GENERATED_PREFIXES = ("tests/data/",)
 GENERATED_FILES = ("components/gem5/decode-assertions.tsv",)
+# Machine inputs kept verbatim (not comments; e.g. the toolchain matrix's
+# workaround text carries a spec reference for humans, but is data).
+MACHINE_FILES = ("tools/linux/toolchain_matrix.json",)
+
+# Generated / generator-input docs: exempt from the numeric-ref check because
+# they are produced (or consumed) by a generator and must not be hand-edited.
+# The marker is authoritative; the explicit list keeps the cycle model exempt
+# even if its header wording changes.  Change them via the generator instead.
+EXEMPT_DOC_MARKER = "现场生成，勿手改"
+EXEMPT_DOCS = (
+    "docs/core-wuming-cycle-model.md",
+    "docs/TestReports/M14-K0-toolchain-gaps.md",
+    "docs/TestReports/M13-三平台差分-矩阵.md",
+    "docs/TestReports/M13-三平台差分矩阵.md",
+    "docs/TestReports/M17-wuming-timing.md",
+)
+EXEMPT_DOC_HEAD_LINES = 5
 
 # Historical records kept as-is (do not rewrite history).
 HISTORY_NAMES = ("changelog.md",)
+
+
+def _py_comment_lines(text: str) -> set[int]:
+    """Line numbers of Python comments and docstrings (machine strings exempt)."""
+    allowed: set[int] = set()
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        tree = None
+    if tree is not None:
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                body = getattr(node, "body", [])
+                if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) \
+                        and isinstance(body[0].value.value, str):
+                    allowed.update(range(body[0].lineno, body[0].end_lineno + 1))
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+            if tok.type == tokenize.COMMENT:
+                allowed.add(tok.start[0])
+    except (tokenize.TokenError, IndentationError):
+        pass
+    return allowed
+
+
+def _allowed_lines(rel: Path, text: str) -> set[int] | None:
+    if rel.suffix == ".py":
+        return _py_comment_lines(text)
+    return None
+
+
+def _count_lines(text: str, allowed: set[int] | None) -> int:
+    total = 0
+    for i, line in enumerate(text.splitlines(), 1):
+        if allowed is not None and i not in allowed:
+            continue
+        if STRUCTURAL_RE.match(line):
+            continue
+        total += len(TOKEN_RE.findall(line))
+    return total
+
+
+def _is_exempt_doc(rel: Path, text: str) -> bool:
+    """True for generated/generator-input docs that must not be hand-edited."""
+    if not rel.parts or rel.parts[0] != "docs":
+        return False
+    if rel.as_posix() in EXEMPT_DOCS:
+        return True
+    head = "\n".join(text.splitlines()[:EXEMPT_DOC_HEAD_LINES])
+    return EXEMPT_DOC_MARKER in head
 
 
 def _iter_files(root: Path, base: Path):
@@ -72,13 +164,18 @@ def _iter_files(root: Path, base: Path):
             rel = path.relative_to(root)
             if any(p.lower() in EXEMPT_SEGMENTS for p in rel.parts):
                 continue
+            if rel.as_posix() in MACHINE_FILES:
+                continue
             try:
                 data = path.read_bytes()
             except OSError:
                 continue
             if b"\x00" in data:  # binary asset, not a comment carrier
                 continue
-            yield rel, data.decode("utf-8", errors="replace")
+            text = data.decode("utf-8", errors="replace")
+            if _is_exempt_doc(rel, text):
+                continue
+            yield rel, text
 
 
 def _read(rel: Path, root: Path) -> str | None:
@@ -105,10 +202,15 @@ def scan(root: Path) -> tuple[dict[str, int], int, int, list[Path], int]:
             continue
         for rel, text in _iter_files(root, base):
             scanned += 1
-            n = len(TOKEN_RE.findall(text))
+            allowed = _allowed_lines(rel, text)
+            n = _count_lines(text, allowed)
             if n:
                 hits[rel.as_posix()] = n
-                lines += sum(1 for ln in text.splitlines() if TOKEN_RE.search(ln))
+                lines += sum(
+                    1 for i, ln in enumerate(text.splitlines(), 1)
+                    if (allowed is None or i in allowed) and not STRUCTURAL_RE.match(ln)
+                    and TOKEN_RE.search(ln)
+                )
     return hits, sum(hits.values()), lines, missing, scanned
 
 
@@ -158,7 +260,12 @@ def classify(root: Path) -> None:
             raise SystemExit(2)
         for rel, text in _iter_files(root, base):
             scanned_files += 1
-            for line in text.splitlines():
+            allowed = _allowed_lines(rel, text)
+            for i, line in enumerate(text.splitlines(), 1):
+                if allowed is not None and i not in allowed:
+                    continue
+                if STRUCTURAL_RE.match(line):
+                    continue
                 found = TOKEN_RE.findall(line)
                 if not found:
                     continue
@@ -239,8 +346,16 @@ def self_test() -> int:
         _write(root, "spec/s.md", f"{SIGN}9.9 spec keeps numbers\n")
         _write(root, ".tao/contracts/e.md", f"{SIGN}4.4 contract keeps numbers\n")
         _write(root, "docs/archive/z.md", f"{SIGN}1 history\n")
+        # Generated docs are exempt: marker in the head, or explicit list.
+        _write(root, "docs/TestReports/gen.md", f"<!-- {EXEMPT_DOC_MARKER} -->\n{SIGN}5.4\n")
+        _write(root, "docs/core-wuming-cycle-model.md", f"{SIGN}2 generator input\n")
 
-        print("self-test: baseline with 3 hits (docs/archive exempt)")
+        print("self-test: baseline with 3 hits (docs/archive + generated docs exempt)")
+        ok &= _one(root, 3)
+        print("self-test: non-exempt hand doc still counted (inject -> 4)")
+        _write(root, "docs/hand.md", f"{SIGN}4 hand-authored\n")
+        ok &= _one(root, 4)
+        _write(root, "docs/hand.md", "hand-authored, title only\n")
         ok &= _one(root, 3)
         print("self-test: remove one hit -> still 2")
         _write(root, "docs/d.md", "see the section title\n")
@@ -263,6 +378,17 @@ def self_test() -> int:
         rc = run(root, show_all=False, check=True)
         ok &= rc == 0
         print(f"  [{'PASS' if rc == 0 else 'FAIL'}] --check on clean tree rc={rc} (expected 0)")
+
+    with tempfile.TemporaryDirectory(prefix="check-comment-refs-forms-") as td:
+        root = Path(td)
+        root.mkdir(parents=True, exist_ok=True)
+        print("self-test: equivalent forms (6.1 节 / section 6 / ch.6) count; string literal does not")
+        _write(root, "components/a.py",
+               "# see 6.1 节\n# see section 6\n# see ch.6\n"
+               f'S = "{SIGN}9.9 in a string literal"\n')
+        ok &= _one(root, 3)
+        _write(root, "components/a.py", "clean\n")
+        ok &= _one(root, 0)
 
     with tempfile.TemporaryDirectory(prefix="check-comment-refs-empty-") as td:
         print("self-test: empty tree (no scan roots) -> rc=2")

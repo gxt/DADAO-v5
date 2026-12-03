@@ -107,7 +107,7 @@ DEFAULT_TIMEOUT = 30
 
 # Raw `-kernel` geometry (TESTCASES-095t): the image loads at the profile's
 # kernel_base and the first kernel_reserved bytes must be zero (spec/Kaiwu
-# §6); the firmware enters at kernel_base+kernel_reserved.
+#); the firmware enters at kernel_base+kernel_reserved.
 _PROFILE = machine_profile.load()
 RAW_PREFIX = _PROFILE.entry - _PROFILE["kernel_base"]
 # Runtime symbols of minimal_crt0: the raw pipeline has no linker, so they are
@@ -550,7 +550,7 @@ def main():
                 f"({rec['reason']})\n")
         records.append(rec)
 
-    # §2.20: every case must be a live hit (both values captured).
+    # : every case must be a live hit (both values captured).
     hits = sum(1 for r in records if r["host"] is not None and r["dadao"] is not None)
     matched = sum(1 for r in records if r["match"])
     sys.stdout.write(

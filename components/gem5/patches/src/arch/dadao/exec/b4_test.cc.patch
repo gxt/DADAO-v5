@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b4_test.cc b/src/arch/dadao/exec/b4_test.cc
 new file mode 100644
-index 0000000..1a37eaa
+index 0000000..f0240a3
 --- /dev/null
 +++ b/src/arch/dadao/exec/b4_test.cc
 @@ -0,0 +1,1504 @@
@@ -12,7 +12,7 @@ index 0000000..1a37eaa
 + * src/arch/dadao/{exec/b4.cc,exec/b4_test.cc,decode/decode.cc}.
 + *
 + * Everything here is derived from spec/SimRISC-08, spec/SimRISC-09,
-+ * spec/SimRISC-10, spec/SimRISC-04, contract-isa §6/§10/§11/§12 and
++ * spec/SimRISC-10, spec/SimRISC-04, contract-isa and
 + * contracts/opcodes.yaml -- never from another implementation:
 + *   * the 63 B4 ids are listed one by one (batch membership is never guessed
 + *     from mnemonics; shl/rol/shr each have an orrr and an orri id, and
@@ -323,7 +323,7 @@ index 0000000..1a37eaa
 +    }
 +}
 +
-+/** Independent per-block reverse oracle (contract-isa §6.4.3). */
++/** Independent per-block reverse oracle (contract-isa). */
 +uint64_t
 +expectedRev(uint64_t value, unsigned blockSize, unsigned k)
 +{
@@ -1026,7 +1026,7 @@ index 0000000..1a37eaa
 +        {"rem.uw_orrr_rd", 0x8005ULL, 3, 0x00000001ULL},
 +        {"div.ub_orrr_rd", 0x85ULL, 3, 0x2CULL},
 +        {"rem.ub_orrr_rd", 0x85ULL, 3, 0x01ULL},
-+        // Divide-by-zero constants (contract-isa §6.1.5).
++        // Divide-by-zero constants (contract-isa).
 +        {"div.ut_orrr_rd", 0x12345678ULL, 0, 0x00000000FFFFFFFFULL},
 +        {"rem.ut_orrr_rd", 0x12345678ULL, 0, 0x0000000012345678ULL},
 +        {"div.uw_orrr_rd", 0x1234ULL, 0, 0x000000000000FFFFULL},

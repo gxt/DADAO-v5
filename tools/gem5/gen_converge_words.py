@@ -43,7 +43,7 @@ DEST_REGS = (2, 5, 6, 0)
 # Sources: rd0 first -- rd0 is the only register whose value the architecture
 # fixes (0), so the word never depends on arbitrary register contents.  Some
 # instructions consume a register *value* as a bit position (ext.*_orrr,
-# contract-isa §6.4.2: >63 is ILLI) and must not trip over the harness's
+# contract-isa : >63 is ILLI) and must not trip over the harness's
 # 0x1000 sentinel fill.
 SRC_REGS = (0, 2, 3, 4, 5, 6)
 # immu6: block counts / one-hot rounding codes / root n / SBZ 0.  ``0`` is

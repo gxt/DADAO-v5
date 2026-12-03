@@ -8,22 +8,22 @@
   4. 输出逐族统计（case 数、active/deferred、各类分布）
 
 覆盖范围：
-  - rrrr 128-bit add/sub/mul (§3.1.1/§3.1.4)
-  - orrr fixed-width add/sub/mul/div/rem/cmp (§3.1.2/§3.1.5/§3.2.2)
-  - orrr logic and/or/xor/xnor .b/.w/.t/.o (§3.3)
-  - orrr/orri shift/extend .ub/.sb/.uw/.sw/.ut/.st/.uo/.so (§3.4.1/§3.4.2)
-  - riii add.si (§3.1.3)
-  - rrii cmp.ui/cmp.si (§3.2.1)
-  - rrrr cs.n/z/p/eq/ne (§3.5)
-  - rwii set.zw/set.ow/or.w/andn.w -rd/-rb (§3.6)
-  - orri block assignment rd2rd/rd2ra/ra2rd/rb2rb/rd2rb/rb2rd (§3.7/§4.3)
-  - rrii ld/st -rd/-rb/-ra (§4.1.1/§4.2/§4.9.1)
-  - rrri ldm/stm -rd/-rb/-ra (§4.1.2)
-  - riii/rrii br.* (§5.2)
-  - iiii/rrii jump (§5.3)
-  - iiii/rrii call (§5.4, 含 §5.6.1 RA 压栈)
-  - riii ret (§5.5)
-  - orrr cmp.uo-rb / add.so-rb / sub.so-rb (§4.5.1/§4.6)
+  - rrrr 128-bit add/sub/mul
+  - orrr fixed-width add/sub/mul/div/rem/cmp
+  - orrr logic and/or/xor/xnor .b/.w/.t/.o
+  - orrr/orri shift/extend .ub/.sb/.uw/.sw/.ut/.st/.uo/.so
+  - riii add.si
+  - rrii cmp.ui/cmp.si
+  - rrrr cs.n/z/p/eq/ne
+  - rwii set.zw/set.ow/or.w/andn.w -rd/-rb
+  - orri block assignment rd2rd/rd2ra/ra2rd/rb2rb/rd2rb/rb2rd
+  - rrii ld/st -rd/-rb/-ra
+  - rrri ldm/stm -rd/-rb/-ra
+  - riii/rrii br.*
+  - iiii/rrii jump
+  - iiii/rrii call (含 RA 压栈)
+  - riii ret
+  - orrr cmp.uo-rb / add.so-rb / sub.so-rb
 
 跳过（nop 类，不产生期望状态）：
   - swym_oiii_imm、fence
@@ -170,7 +170,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
         return _to_int(v) if v is not None else None
 
     def _do_ra_push(inp_ra_dict, exp_ra_dict, return_addr):
-        """RA push (§5.6.1): push return_addr into ra63 stack."""
+        """RA push : push return_addr into ra63 stack."""
         old_ra63_val = inp_ra_dict.get("ra63")
         old_ra63 = _to_int(old_ra63_val) if old_ra63_val is not None else 0
         old_high = (old_ra63 >> 48) & 0xFFFF
@@ -243,7 +243,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
     expected_memory = None
     expected_pc = None
 
-    # ── rrrr 128-bit add/sub (§3.1.1) ──────────────────────────────────
+    # ── rrrr 128-bit add/sub ──────────────────────────────────
     if fmt == "rrrr" and any(mnemonic.startswith(p) for p in ("add.uo", "add.so", "sub.uo", "sub.so")):
         rdha = ha
         rdhb = hb
@@ -274,7 +274,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
             if rdhb != 0:
                 expected_rd["rd%d" % rdhb] = _hex64(lo)
 
-    # ── rrrr mul.uo/mul.so (§3.1.4) ────────────────────────────────────
+    # ── rrrr mul.uo/mul.so ────────────────────────────────────
     elif fmt == "rrrr" and any(mnemonic.startswith(p) for p in ("mul.uo", "mul.so")):
         rdha = ha
         rdhb = hb
@@ -297,7 +297,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
             if rdhb != 0:
                 expected_rd["rd%d" % rdhb] = _hex64(lo)
 
-    # ── orrr fixed-width add/sub (§3.1.2) ──────────────────────────────
+    # ── orrr fixed-width add/sub ──────────────────────────────
     elif fmt == "orrr" and mnemonic.startswith(("add.", "sub.")) and \
             any(s in mnemonic for s in (".ub", ".sb", ".uw", ".sw", ".ut", ".st")):
         rdhb = hb
@@ -340,7 +340,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
             if rdhb != 0:
                 expected_rd["rd%d" % rdhb] = _hex64(result & 0xFFFFFFFFFFFFFFFF)
 
-    # ── orrr mul/div/rem fixed-width (§3.1.5) ──────────────────────────
+    # ── orrr mul/div/rem fixed-width ──────────────────────────
     elif fmt == "orrr" and any(mnemonic.startswith(p) for p in ("mul.", "div.", "rem.")) and \
             any(s in mnemonic for s in (".ub", ".sb", ".uw", ".sw", ".ut", ".st", ".uo", ".so")):
         rdhb = hb
@@ -404,7 +404,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
                 if rdhb != 0:
                     expected_rd["rd%d" % rdhb] = _hex64(result & 0xFFFFFFFFFFFFFFFF)
 
-    # ── orrr cmp fixed-width (§3.2.2) ──────────────────────────────────
+    # ── orrr cmp fixed-width ──────────────────────────────────
     elif fmt == "orrr" and mnemonic.startswith("cmp.") and insn != "cmp.uo-rb" and \
             any(s in mnemonic for s in (".ub", ".sb", ".uw", ".sw", ".ut", ".st", ".uo", ".so")):
         rdhb = hb
@@ -437,7 +437,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
             if rdhb != 0:
                 expected_rd["rd%d" % rdhb] = _hex64(result & 0xFFFFFFFFFFFFFFFF)
 
-    # ── orrr cmp.uo-rb (§4.6) ──────────────────────────────────────────
+    # ── orrr cmp.uo-rb ──────────────────────────────────────────
     elif fmt == "orrr" and insn == "cmp.uo-rb":
         rdhb = hb
         rbhc = hc
@@ -457,7 +457,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
             if rdhb != 0:
                 expected_rd["rd%d" % rdhb] = _hex64(result & 0xFFFFFFFFFFFFFFFF)
 
-    # ── orrr add.so-rb / sub.so-rb (§4.5.1) ────────────────────────────
+    # ── orrr add.so-rb / sub.so-rb ────────────────────────────
     elif fmt == "orrr" and insn in ("add.so-rb", "sub.so-rb"):
         rbhb = hb
         rbhc = hc
@@ -472,7 +472,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
                 result = (src_c + src_d) & 0xFFFFFFFFFFFFFFFF
             expected_rb["rb%d" % rbhb] = _hex64(result)
 
-    # ── orrr logic and/or/xor/xnor .b/.w/.t/.o (§3.3) ─────────────────
+    # ── orrr logic and/or/xor/xnor .b/.w/.t/.o ─────────────────
     elif fmt == "orrr" and any(mnemonic.startswith(p) for p in ("and.", "or.", "xor.", "xnor.")):
         rdhb = hb
         rdhc = hc
@@ -510,7 +510,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
                 if rdhb != 0:
                     expected_rd["rd%d" % rdhb] = _hex64(result)
 
-    # ── orrr/orri shift/extend (§3.4.1/§3.4.2) ────────────────────────
+    # ── orrr/orri shift/extend  ────────────────────────
     elif (fmt in ("orrr", "orri")) and any(mnemonic.startswith(p) for p in ("shl.", "shr.", "ext.")):
         rdhb = hb
         rdhc = hc
@@ -591,7 +591,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
                     if rdhb != 0:
                         expected_rd["rd%d" % rdhb] = _hex64(result)
 
-    # ── riii add.si (§3.1.3) ────────────────────────────────────────────
+    # ── riii add.si ────────────────────────────────────────────
     elif fmt == "riii" and insn in ("add.si-rd", "add.si-rb"):
         # ha = dest register
         # immediate: hb[5:0] + hc[5:0] + hd[5:0] = 18 bits signed
@@ -612,7 +612,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
                 result = (src_a + imm18) & 0xFFFFFFFFFFFFFFFF
                 expected_rb["rb%d" % rbha] = _hex64(result)
 
-    # ── rrii cmp.ui/cmp.si (§3.2.1) ────────────────────────────────────
+    # ── rrii cmp.ui/cmp.si ────────────────────────────────────
     elif fmt == "rrii" and insn in ("cmp.ui-rd", "cmp.si-rd"):
         rdha = ha
         rdhb = hb
@@ -638,7 +638,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
             if rdha != 0:
                 expected_rd["rd%d" % rdha] = _hex64(result & 0xFFFFFFFFFFFFFFFF)
 
-    # ── rrrr cs.n/z/p (§3.5) ───────────────────────────────────────────
+    # ── rrrr cs.n/z/p ───────────────────────────────────────────
     elif fmt == "rrrr" and mnemonic.startswith("cs."):
         rdha = ha
         rdhb = hb
@@ -675,7 +675,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
                     if val is not None and rdhc != 0:
                         expected_rd["rd%d" % rdhc] = _hex64(val)
 
-    # ── rwii set.zw/set.ow/or.w/andn.w (§3.6) ─────────────────────────
+    # ── rwii set.zw/set.ow/or.w/andn.w ─────────────────────────
     elif fmt == "rwii":
         dst_idx = ha
         # wyde position: wpN = hb[5:4] = word[17:16]
@@ -712,7 +712,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
                 if dst_idx != 0:
                     expected_rd["rd%d" % dst_idx] = _hex64(result)
 
-    # ── rrii ld/st single (§4.1.1) ─────────────────────────────────────
+    # ── rrii ld/st single ─────────────────────────────────────
     elif fmt == "rrii" and any(insn.startswith(p) for p in ("ld.", "st.")) and \
             "-rd" in insn:
         rdha = ha
@@ -770,7 +770,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
                         expected_memory = [{"address": _hex64(addr).replace("0x", "0x").lower(),
                                            "value": _hex64(src_a)}]
 
-    # ── riii br.* (§5.2) ──────────────────────────────────────────────
+    # ── riii br.* ──────────────────────────────────────────────
     elif fmt == "riii" and insn.startswith("br."):
         # Condition check
         rdha = ha
@@ -816,7 +816,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
             # Not taken: PC = rb0 + 4
             expected_pc = _hex64(RB0_PC + 4)
 
-    # ── rrii br.eq/br.ne (§5.2.1) ──────────────────────────────────────
+    # ── rrii br.eq/br.ne ──────────────────────────────────────
     elif fmt == "rrii" and insn.startswith("br."):
         rdha = ha
         rdhb = hb
@@ -838,13 +838,13 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
             else:
                 expected_pc = _hex64(RB0_PC + 4)
 
-    # ── iiii jump (§5.3) ───────────────────────────────────────────────
+    # ── iiii jump ───────────────────────────────────────────────
     elif fmt == "iiii" and insn == "jump-iiii":
         imm24_raw = word & 0xFFFFFF
         imm24 = _sign_extend(imm24_raw, 24)
         expected_pc = _hex64(RB0_PC + (imm24 << 2))
 
-    # ── rrii jump (§5.3) ───────────────────────────────────────────────
+    # ── rrii jump ───────────────────────────────────────────────
     elif fmt == "rrii" and insn == "jump-rrii":
         rbha = ha
         rdhb = hb
@@ -855,16 +855,16 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
         if base is not None and offset is not None:
             expected_pc = _hex64((base + offset + (imm12 << 2)) & 0xFFFFFFFFFFFFFFFF)
 
-    # ── iiii call (§5.4) ───────────────────────────────────────────────
+    # ── iiii call ───────────────────────────────────────────────
     elif fmt == "iiii" and insn == "call-iiii":
         imm24_raw = word & 0xFFFFFF
         imm24 = _sign_extend(imm24_raw, 24)
         expected_pc = _hex64(RB0_PC + (imm24 << 2))
-        # RA push (§5.6.1)
+        # RA push
         return_addr = RB0_PC + 4
         _do_ra_push(inp_ra, expected_ra, return_addr)
 
-    # ── rrii call (§5.4) ───────────────────────────────────────────────
+    # ── rrii call ───────────────────────────────────────────────
     elif fmt == "rrii" and insn == "call-rrii":
         rbha = ha
         rdhb = hb
@@ -874,11 +874,11 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
         offset = get_rd("rd%d" % rdhb) if rdhb is not None else None
         if base is not None and offset is not None:
             expected_pc = _hex64((base + offset + (imm12 << 2)) & 0xFFFFFFFFFFFFFFFF)
-            # RA push (§5.6.1)
+            # RA push
             return_addr = RB0_PC + 4
             _do_ra_push(inp_ra, expected_ra, return_addr)
 
-    # ── riii ret (§5.5) ────────────────────────────────────────────────
+    # ── riii ret ────────────────────────────────────────────────
     # ISS-099: 向量 id 为 M1 身份名 `ret_riii_ra`（contracts/opcodes.yaml），
     # 旧的连字符判据匹配不上导致 ctrl-ret 全部 skip；此处改用 M1 身份名。
     elif fmt == "riii" and insn == "ret_riii_ra":
@@ -894,7 +894,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
                 if rdha_idx != 0:
                     expected_rd["rd%d" % rdha_idx] = _hex64(imm18 & 0xFFFFFFFFFFFFFFFF)
 
-    # ── orri block assignment rd2rd/rd2ra/ra2rd/rb2rb/rd2rb/rb2rd (§3.7/§4.3/§4.9.3) ──
+    # ── orri block assignment rd2rd/rd2ra/ra2rd/rb2rb/rd2rb/rb2rd  ──
     # Note: `id` is a full identity (e.g. rd2rd_orri_rd); match on `mnemonic`.
     elif fmt == "orri" and mnemonic in ("rd2rd", "rd2ra", "ra2rd", "rb2rb", "rd2rb", "rb2rd"):
         # Block assignment: copy immu6 registers from src to dst.
@@ -944,7 +944,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
                 elif dst_bank == "ra":
                     expected_ra[dst_name] = _hex64(src_val)
 
-    # ── rrii ld.o/st.o-rb (§4.2) ──────────────────────────────────────
+    # ── rrii ld.o/st.o-rb ──────────────────────────────────────
     elif fmt == "rrii" and insn in ("ld.o-rb", "st.o-rb"):
         rbha = ha
         rbhb = hb
@@ -969,7 +969,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
                     expected_memory = [{"address": _hex64(addr).lower(),
                                        "value": _hex64(src_a)}]
 
-    # ── rrii ld.o/st.o-ra (§4.9.1) ────────────────────────────────────
+    # ── rrii ld.o/st.o-ra ────────────────────────────────────
     elif fmt == "rrii" and insn in ("ld.o-ra", "st.o-ra"):
         raha = ha
         rbhb = hb
@@ -994,7 +994,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
                     expected_memory = [{"address": _hex64(addr).lower(),
                                        "value": _hex64(src_a)}]
 
-    # ── rrri ldm/stm (§4.1.2) ──────────────────────────────────────────
+    # ── rrri ldm/stm ──────────────────────────────────────────
     elif fmt == "rrri" and any(insn.startswith(p) for p in ("ldm.", "stm.")):
         rdha = ha
         rbhb = hb

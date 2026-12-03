@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/configs/defconfig b/arch/dadao/configs/defconfig
 new file mode 100644
-index 000000000..dda34ebca71
+index 000000000..fcc1e9d31d4
 --- /dev/null
 +++ b/arch/dadao/configs/defconfig
 @@ -0,0 +1,68 @@
@@ -65,7 +65,7 @@ index 000000000..dda34ebca71
 +CONFIG_HUGETLBFS=n
 +CONFIG_HUGETLB_PAGE=n
 +# kallsyms emission uses GAS .long/.short, which the DADAO assembler rejects
-+# (spec/Toolchain-01 §7.1; same class as .quad).  K0 links without symbols;
++# (spec/Toolchain-01；same class as .quad).  K0 links without symbols;
 +# K1 brings a DADAO-aware emitter.
 +CONFIG_KALLSYMS=n
 +CONFIG_DEBUG_INFO=n

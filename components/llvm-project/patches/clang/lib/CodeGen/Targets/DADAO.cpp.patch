@@ -1,6 +1,6 @@
 diff --git a/clang/lib/CodeGen/Targets/DADAO.cpp b/clang/lib/CodeGen/Targets/DADAO.cpp
 new file mode 100644
-index 000000000..9f0429aa4
+index 000000000..4165875e1
 --- /dev/null
 +++ b/clang/lib/CodeGen/Targets/DADAO.cpp
 @@ -0,0 +1,569 @@
@@ -19,12 +19,12 @@ index 000000000..9f0429aa4
 +//     8-byte blocks to the per-bank argument/return registers.
 +//   * HFA / HPA aggregates go to the RF / RB banks (one slot per leaf); any
 +//     other aggregate <= 64 B is coerced to an array of 64-bit integer blocks
-+//     and travels in the RD bank (contract-abi.md §6.4, ADR-0031 D3).
++// and travels in the RD bank (contract-abi.md, ADR-0031 D3).
 +//   * An aggregate larger than 64 bytes is passed/returned indirectly: a
 +//     hidden pointer (sret for returns; an indirect pointer argument for
 +//     arguments) carried in the RB bank.
 +//   * Variable arguments use the seven-field three-cursor va_list of
-+//     spec/DADAO-21 §3.3 (ADR-0031 D1/D2/D4): the callee snapshots the
++// spec/DADAO-21 (ADR-0031 D1/D2/D4): the callee snapshots the
 +//     register banks in its own frame and va_arg walks the per-bank cursor,
 +//     falling back to the overflow stack area when a bank has too few slots
 +//     left (all-or-nothing, never split; D4).
@@ -54,8 +54,8 @@ index 000000000..9f0429aa4
 +constexpr unsigned MaxAggregateSlots = 8;
 +
 +/// True if every leaf of \p Ty (recursively through structs and arrays) is a
-+/// pointer and there is no padding: an HPA (contract-abi.md §6.4).  Unions are
-+/// never homogeneous (spec/DADAO-21 §3.2.3).
++/// pointer and there is no padding: an HPA (contract-abi.md). Unions are
++/// never homogeneous (spec/DADAO-21).
 +bool flattenPointerAggregate(ASTContext &Ctx, QualType Ty, unsigned &Count) {
 +  if (Ty->isPointerType()) {
 +    ++Count;
@@ -178,7 +178,7 @@ index 000000000..9f0429aa4
 +    uint64_t Size = Ctx.getTypeSize(Ty);
 +    if (Size > MaxAggregateBits) {
 +      // Passed as a pointer in an RB slot; va_arg reads it and copies the
-+      // object (contract-abi.md §6.4, spec §3.3 step 5).
++      // object (contract-abi.md, spec step 5).
 +      C.Bank = ValBank::RB;
 +      C.Slots = 1;
 +      C.Indirect = true;
@@ -219,8 +219,8 @@ index 000000000..9f0429aa4
 +      return getNaturalAlignIndirect(RetTy,
 +                                     getDataLayout().getAllocaAddrSpace());
 +    }
-+    // contract-abi.md §4.4 C5: a value narrower than 8 bytes is canonicalised
-+    // by the *callee* (§4.2 sign/zero extension) before `ret`, and the caller
++    // contract-abi.md C5: a value narrower than 8 bytes is canonicalised
++    // by the *callee* (sign/zero extension) before `ret`, and the caller
 +    // may assume the full 64-bit register is canonical.  DefaultABIInfo only
 +    // marks types that are promotable to `int` (i1/i8/i16); i32 (and 32-bit
 +    // enums) are not promotable, so without this they would reach
@@ -261,14 +261,14 @@ index 000000000..9f0429aa4
 +        return ABIArgInfo::getDirect(llvm::ArrayType::get(
 +            llvm::PointerType::getUnqual(CGT.getLLVMContext()), Size / 64));
 +      // Any other aggregate <= 64 B is an array of 64-bit blocks in RD
-+      // (contract-abi.md §6.4: "通用聚合 <= 64 字节 ⇒ 1-8 个 8 字节块放入 RD").
++      // (contract-abi.md: "通用聚合 <= 64 字节 ⇒ 1-8 个 8 字节块放入 RD").
 +      // Two-block values (9..16 bytes) are one allocation group; the backend
 +      // gives the 16-byte ones an even-aligned pair (ADR-0031 D6).
 +      unsigned Blocks = (Size + 63) / 64;
 +      llvm::Type *BlockTy = llvm::Type::getInt64Ty(CGT.getLLVMContext());
 +      return ABIArgInfo::getDirect(llvm::ArrayType::get(BlockTy, Blocks));
 +    }
-+    // contract-abi.md §4.2 (C4 D2 / ISS-310): a scalar narrower than 8 bytes is
++    // contract-abi.md (C4 D2 / ISS-310): a scalar narrower than 8 bytes is
 +    // passed canonicalised to 64 bits with its *sign bit preserved*, i.e.
 +    // sign-extended for signed types and zero-extended for unsigned ones.  The
 +    // IR `signext`/`zeroext` attribute is how the extension is requested from
@@ -285,7 +285,7 @@ index 000000000..9f0429aa4
 +    return DefaultABIInfo::classifyArgumentType(Ty);
 +  }
 +
-+  // va_arg (spec/DADAO-21 §3.3; ADR-0031 D4):
++  // va_arg (spec/DADAO-21; ADR-0031 D4):
 +  //   1. classify -> bank + slots;
 +  //   2. if left >= slots take the register slot(s), advance cursor and left;
 +  //   3. otherwise take the whole value from the overflow stack area, advance
@@ -328,7 +328,7 @@ index 000000000..9f0429aa4
 +    // is counted from 16 up to 32, so the cursor index is (32 - left) and its
 +    // parity is (left & 1).  Using the count (not the save-area address) keeps
 +    // the rule correct when the save area itself is only 8-byte aligned, which
-+    // is all contract-abi.md §2.2 guarantees for SP at a call.
++    // is all contract-abi.md guarantees for SP at a call.
 +    llvm::Value *Odd = B.getFalse();
 +    llvm::Value *Need = B.getInt64(C.Slots);
 +    if (C.Is16) {

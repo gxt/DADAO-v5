@@ -2,7 +2,7 @@
 """Validate the M4 (multi-TU / multi-section ELF) L3 vectors under
 ``tests/unit/llvm/codegen/m4/``.
 
-This is the **independent oracle** required by ``Process-05`` §2/§4 and the
+This is the **independent oracle** required by Process-05 / and the
 project "Independent oracle" hard rule: the expected exit codes are re-derived
 on the host from the **LLVM IR semantics** of the actual ``*.ll`` sources.  The
 script **never** invokes ``llc``, ``ld.lld`` or QEMU -- there is no

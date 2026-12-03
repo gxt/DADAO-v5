@@ -2,7 +2,7 @@
 """Check a component's tree-shaped patch set against docs/Process-01-组件补丁组织与构建编排.md.
 
 Assertions (all fail-closed), applied to **every** patch set: the component's
-own top-level set *and* each ``[[component.submodule_patch]]`` set (§14):
+own top-level set *and* each [[component.submodule_patch]] set :
 
   1. every patch contains exactly one ``diff --git`` entry
   2. target paths are globally unique across the patch set
@@ -46,7 +46,7 @@ not correspond to the patch set.
 **不得**把 stderr/stdout 合并后的总行数当问题数 —— `m16-qemu-002` 的
 `patch_tree_judge` 曾把「源树缺失、skipping」计为问题而假红。
 
-Empty patch set (legal first state, docs/Process-01 §2)
+Empty patch set (legal first state, docs/Process-01)
 -------------------------------------------------------
 A component may declare ``patch_dir``/``patch_series`` before its first patch
 lands (user ruling 2026-11-13).  That first state is accepted only in the exact
@@ -90,7 +90,7 @@ import submodule_patches
 ROOT = Path(__file__).resolve().parents[2]
 DIFF_GIT = re.compile(r"^diff --git a/(.+?) b/(.+)$")
 #: ``@@ -<start>[,<count>] +<start>[,<count>] @@``; group 1/2 = the counts
-#: (absent count means 1, RFC 19 §5.3).
+#: (absent count means 1, RFC 19).
 HUNK_HEADER = re.compile(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
 #: String/char literals and line comments: their braces are not code structure,
 #: so they are removed before the new-file brace balance count (ISS-left-008).
@@ -240,7 +240,7 @@ def expected_commit_count(entries: list[str]) -> int:
     """E1 expected ``base..HEAD`` commit count for one patch set.
 
     Single criterion for assertions ⑦⑧⑨ and ``--source-state`` (docs/Process-01
-    §8): a non-empty patch set always converges to ``base+1``; the legal empty
+    ): a non-empty patch set always converges to base+1; the legal empty
     first state applies nothing, so its pinned base *is* the converged state
     (``base+0``).  Do not grow a second rule next to this one.
     """
@@ -377,7 +377,7 @@ def check_patch_set(
 
     entries = series_entries(series_path)
     empty_set = not entries
-    # An empty patch set is a *legal first state* (docs/Process-01 §2, user
+    # An empty patch set is a *legal first state* (docs/Process-01 , user
     # ruling 2026-11-13): the component is already a patched one, its first
     # patch has simply not landed yet.  Only this exact shape is accepted --
     # zero series entries, no `.patch` file, at most one `patches/.gitkeep`.
@@ -400,7 +400,7 @@ def check_patch_set(
         errors.append(f"{label}: patch not listed in series: {extra.relative_to(ROOT)}")
 
     # assertion 5: patches/ is a pure mirror -- every file is `<upstream>.patch`.
-    # Sole exception (docs/Process-01 §2): `patches/.gitkeep` keeps an *empty*
+    # Sole exception (docs/Process-01): `patches/.gitkeep` keeps an *empty*
     # patch set tracked by git; it is legal only while the series has no entry.
     for path in sorted(patches_dir.rglob("*")):
         if not path.is_file() or path.name.endswith(".patch"):

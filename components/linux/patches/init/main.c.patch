@@ -63,7 +63,7 @@ index dd7b2a659..530ddfff5 100644
 +	 * from `futex_init()`'s table; before it the allocation answers
 +	 * -EINVAL).  `kthreadd` and everything created through it exist by now,
 +	 * and this image runs no init program — the probe ends the boot with
-+	 * the spec/Kaiwu §7.1 guest segment.  A milestone image compiles this
++	 * the spec/Kaiwu guest segment.  A milestone image compiles this
 +	 * out.
 +	 */
 +	dadao_k4_kthread_selftest();

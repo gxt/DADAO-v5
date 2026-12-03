@@ -4,7 +4,7 @@
  * 两套地址：
  *   * 探针自身与指令字在 hmon mode-SRAM（`0x0fff_0000_2000` 起，
  *     `addr[47:42] ≠ 0`，不经翻译、不进 D-Cache；入口 = `base+0x2000`，
- *     派生自 `contracts/machine.yaml` + `spec/Kaiwu §1.1`）；
+ * 派生自 `contracts/machine.yaml` + `spec/Kaiwu`）；
  *   * 页表与数据按 **PA** 落在 PA RAM（`+loadmem=` 按 `p_paddr` 装入）：
  *       L1 表项 0x8000 / L2 表 0x1_0000 / A 行 0x4_1000 / B0..B7 0x4_3000.. /
  *       L9/L10/fresh 0x5_3000.. / fresh 0x6_1000.. / PTW 新旧目标 0x7_8000、

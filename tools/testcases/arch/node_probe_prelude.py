@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Shared Vast L3 probe prelude (TESTCASES-093t §2) — one implementation for
+"""Shared Vast L3 probe prelude (TESTCASES-093t) — one implementation for
 the 13 `ARCH_CFX_PROBES` and `min_rom_probe_046t`.
 
-Loading model (task book §0/§2, spec/Kaiwu §1 + DADAO-12 §4.5/§4.9):
+Loading model (task book, spec/Kaiwu + DADAO-12):
 
   * one 4 MiB `bootrom-image` (`-machine kaiwu-vast,bootrom-image=...`), **no
     `-kernel`**; the CPU resets in power (cfx63/hypv) at RESET_PC, which is
@@ -27,10 +27,10 @@ default-masked; the same sequence succeeds in hmon (rc=0) and is rejected in
 power (monitor CFXMEM) — task book E3/E4.
 
 Exit sequence: the profile `exit_block` (Vast 0x7ffd_0000), not the legacy
-0x00ff_f000 window (task book §2).
+0x00ff_f000 window (task book).
 
 A DMA ERROR / missing DONE at start-up is a harness failure: the hmon segment
-reports it explicitly and does not continue (task book §2.3).  Note that with
+reports it explicitly and does not continue (task book). Note that with
 PTW still off a RAM store cannot complete; the report is therefore built by
 the semihosting attempt as well and either way the probe stays red.
 """
@@ -82,13 +82,13 @@ EXIT_W2 = (EXIT_BLOCK >> 32) & 0xFFFF
 EXIT_W1 = (EXIT_BLOCK >> 16) & 0xFFFF
 EXIT_W0 = EXIT_BLOCK & 0xFFFF
 
-# --- prelude layout / page-table target (task book §2, D3) ------------------
+# --- prelude layout / page-table target (task book , D3) ------------------
 H_OFF = 0x200            # hmon segment, reset_pc-relative
 BODY_OFF = 0x1000        # probe body, reset_pc-relative
 ROM_BASE = RESET_PC + BODY_OFF
 RESET_IMAGE_OFF = RESET_PC - BOOTROM_BASE
 PT_PA = 0x3FF0_0000      # 64 KiB aligned, in RAM, below fault_record/exit
-PMEM_BASE = 0x83FF_0000_0000   # spec/Kaiwu §1 (cfxha 32)
+PMEM_BASE = 0x83FF_0000_0000   # spec/Kaiwu (cfxha 32)
 PMEM_STAGE = PMEM_BASE + 0x1000
 
 DEFAULT_QEMU = str(_paths.host_toolchain_bin() / "qemu-system-dadao")
@@ -109,7 +109,7 @@ ADP_STOPPED_APPLICATION_EXIT = 0x20026
 
 
 def default_qemu():
-    """Install-root QEMU (task book §1): every probe uses this default."""
+    """Install-root QEMU (task book): every probe uses this default."""
     return DEFAULT_QEMU
 
 
@@ -295,7 +295,7 @@ def words_to_bytes(ws):
 
 
 def _pte(i):
-    """spec/DADAO-12 §2.2.3 + hmon.S: HSJU=0xC (H=1,S=1,U=J=0), PPN=i, SPF=0xFF, flags=0xEF.
+    """spec/DADAO-12 + hmon.S: HSJU=0xC (H=1,S=1,U=J=0), PPN=i, SPF=0xFF, flags=0xEF.
 
     D10 base, bit-identical to tests/ee-vast/hmon_vast.S, for L1 0-2.
     L1 index 1 covers PA/VA [0x2000_0000, 0x4000_0000), which holds
@@ -317,11 +317,11 @@ def _pte(i):
 def power_segment(extra=None):
     """cfx63/hypv: install the hmon vector, then trap into hmon.
 
-    Power only performs this hand-off (task book §0/D1); every PMEM/PTW body
+    Power only performs this hand-off (task book /D1); every PMEM/PTW body
     step runs in hmon.  `extra` is probe-specific power-mode setup: it runs
     after the vector install and before the trap.
     """
-    # R3 (DADAO-12 §3.4, ADR-0061 R3 D4): the hypv exception vector moved from
+    # R3 (DADAO-12 , ADR-0061 R3 D4): the hypv exception vector moved from
     # rc10 to rc15; rc10 is reserved (access => CFXREG).
     ins = load_rd(22, RESET_PC + H_OFF) + [cfx2rc(3, 3, 15, 22)]
     if extra:
@@ -478,7 +478,7 @@ def run(rom, workdir=None, qemu=None, timeout=TIMEOUT, dump=True,
         console_out=None):
     """Run one probe image; returns (exit_code_or_None, cpu_log[, signature]).
 
-    Loading: 4 MiB `bootrom-image`, no `-kernel` (task book §2/E3); each case
+    Loading: 4 MiB `bootrom-image`, no `-kernel` (task book /E3); each case
     is its own QEMU process.
 
     ``dump`` selects the observation channel: ``-d cpu -D <log>`` (register

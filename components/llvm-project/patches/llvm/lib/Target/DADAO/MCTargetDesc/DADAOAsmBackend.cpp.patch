@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/MCTargetDesc/DADAOAsmBackend.cpp b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOAsmBackend.cpp
 new file mode 100644
-index 000000000..3cc578e4d
+index 000000000..501a85f2b
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOAsmBackend.cpp
 @@ -0,0 +1,542 @@
@@ -14,16 +14,16 @@ index 000000000..3cc578e4d
 +//
 +// This file implements the DADAO AsmBackend.
 +// DADAO branch/jump fixup: imms = (target_byte_addr - current_byte_addr) >> 2
-+// No +4 pipeline offset (contract-isa.md §8.2–§8.4); rb0 reads the PC of the
++// No +4 pipeline offset (contract-isa.md); rb0 reads the PC of the
 +// current instruction, so the displacement is measured from the instruction
-+// itself (contract-isa.md §1.3.2).
++// itself (contract-isa.md).
 +// Section-local *local* labels are resolved in place: they cannot be
 +// interposed, so folding their displacement is exact and produces no
 +// relocation.  A same-section symbol that is still linker-visible (STB_GLOBAL
 +// / STB_WEAK / ...) is a different case -- it is interposable at link time (a
 +// strong definition in another object overrides a weak one), so its PC-relative
 +// displacement must be recorded as a relocation and left to the linker
-+// (contract-elf.md §2–§3, §3.3; ISS-482).  References to another section or to
++// (contract-elf.md, ISS-482). References to another section or to
 +// undefined symbols are likewise left unresolved and recorded as relocations:
 +// the criterion is the symbol's link-time visibility, not isUndefined().
 +//
@@ -88,7 +88,7 @@ index 000000000..3cc578e4d
 +      // Used by ld.*/st.* with base rb1..rb63
 +      {"DADAO_FK_ABS12", 0, 32, 0},
 +      // DADAO_FK_PCREL_HI: 18-bit PC-relative high part (riii: hb+hc+hd);
-+      // the field width is the encoding field width (contract-elf.md §2.2).
++      // the field width is the encoding field width (contract-elf.md).
 +      // Used by aip.si
 +      {"DADAO_FK_PCREL_HI", 14, 18, 0},
 +      // DADAO_FK_PCREL_LO: 12-bit signed PC-relative low part (rrii: hc+hd)
@@ -226,7 +226,7 @@ index 000000000..3cc578e4d
 +    // assembler: both halves are link-time values and the low half is derived
 +    // from the high half's *link-time* field value, so folding either half in
 +    // place would leave the linker without the pairing record it needs
-+    // (contract-elf.md §3.1/§3.2).  Reporting "unresolved" makes applyFixup()
++    // (contract-elf.md). Reporting "unresolved" makes applyFixup
 +    // record the relocation instead of patching the instruction.
 +    if (Kind == llvm::DADAO::DADAO_FK_PCREL_HI ||
 +        Kind == llvm::DADAO::DADAO_FK_PCREL_LO) {
@@ -307,7 +307,7 @@ index 000000000..3cc578e4d
 +    // 1/2/4-byte field and there is no narrower data relocation type
 +    // (ADR-0019 §D8 forbids ABS32).  The old behaviour emitted a silent 0 with
 +    // no relocation (ISS-161); now it is an explicit assembler error: no
-+    // truncation, no wrap, no silent 0 (contract-elf.md §2-§4/§3.2).  Use
++    // truncation, no wrap, no silent 0 (contract-elf.md). Use
 +    // `.dd.o64` / `.quad`, which carry the 8-byte R_DADAO_ABS48 field.
 +    if (Kind == llvm::FK_Data_1 || Kind == llvm::FK_Data_2 ||
 +        Kind == llvm::FK_Data_4) {
@@ -355,7 +355,7 @@ index 000000000..3cc578e4d
 +        Kind > llvm::DADAO::DADAO_FK_PCREL_LO)
 +      return;
 +
-+    // PC-relative hi/lo pair (ADR-0029 D2/D3; contract-elf.md §2.2/§3.1): the
++    // PC-relative hi/lo pair (ADR-0029 D2/D3; contract-elf.md): the
 +    // assembler never folds these -- the pair is resolved by the linker (see
 +    // evaluateFixup()), which reuses the high part's value for the low part.
 +    // An "already resolved" pair would produce a wrong address, so it is an
@@ -375,7 +375,7 @@ index 000000000..3cc578e4d
 +
 +    // M4: an unresolved fixup (target symbol in another section, or undefined)
 +    // must be recorded as a relocation -- never write a pre-link placeholder
-+    // value into the instruction.  contract-elf.md §2–§3 (ADR-0019 §D1/§D5).
++    // value into the instruction.  contract-elf.md (ADR-0019 §D1/§D5).
 +    if (!IsResolved) {
 +      maybeAddReloc(F, Fixup, Target, Value, IsResolved);
 +      return;
@@ -416,8 +416,8 @@ index 000000000..3cc578e4d
 +    // ld/st symbol displacement (DADAO_FK_REL12 / DADAO_FK_ABS12): both live in
 +    // the rrii imms12 field, Inst{11:0}.  REL12 is PC-relative (Value = S + A -
 +    // P); ABS12 is base-relative (Value = S + A).  Neither is shifted: the
-+    // imms12 holds a BYTE offset (contract-elf.md §3.1, ADR-0021 §D1).  An
-+    // out-of-range offset is a hard error, never a silent truncation (§3.2).
++    // imms12 holds a BYTE offset (contract-elf.md, ADR-0021 §D1). An
++    // out-of-range offset is a hard error, never a silent truncation.
 +    if (Kind == llvm::DADAO::DADAO_FK_REL12 ||
 +        Kind == llvm::DADAO::DADAO_FK_ABS12) {
 +      const int64_t ByteOffset = static_cast<int64_t>(Value);
@@ -513,7 +513,7 @@ index 000000000..3cc578e4d
 +  bool writeNopData(raw_ostream &OS, uint64_t Count,
 +                    const MCSubtargetInfo *STI) const override {
 +    // The canonical DADAO nop is `swym 0` = 0x47880000 (oiii, big-endian;
-+    // contract-isa.md §13.1/§13.3).  DADAO instructions are fixed 4-byte words,
++    // contract-isa.md). DADAO instructions are fixed 4-byte words,
 +    // so a whole word of padding is exactly one `swym 0`.
 +    //
 +    // writeNopData() MUST emit *exactly* Count bytes: MCAssembler::writeFragment

@@ -1,13 +1,13 @@
 diff --git a/src/signal/dadao/restore.s b/src/signal/dadao/restore.s
 new file mode 100644
-index 0000000..5f746bf
+index 0000000..757e95f
 --- /dev/null
 +++ b/src/signal/dadao/restore.s
 @@ -0,0 +1,40 @@
 +@@ DADAO signal return trampoline (m14-infra-005).
 +@@
 +@@ The kernel enters a handler with the return address it pushed on the
-+@@ hardware return-address stack (spec/SimRISC-00 §2.4: the OS owns the RA
++@@ hardware return-address stack (spec/SimRISC-00「返回地址栈」: the OS owns the RA
 +@@ save/restore of a signal, "规则与进程切换一致").  That address is the
 +@@ caller's `sa_restorer`, because this port has no vDSO to supply a trampoline
 +@@ (kernel arch/dadao/kernel/signal.c, "why SA_RESTORER is mandatory").
@@ -19,7 +19,7 @@ index 0000000..5f746bf
 +@@ `regs->rb[1] = frame`, a C handler restores SP on return, and
 +@@ sys_rt_sigreturn() reads the frame from rb[1].  So this stub needs no
 +@@ argument at all -- it writes only the syscall number, in rd15 per
-+@@ contract-syscall.md §3, and traps.
++@@ contract-syscall.md「参数与返回」, and traps.
 +@@
 +@@ rt_sigreturn does not return here: the kernel restores the interrupted
 +@@ context (all four 寄存器组 + ip) and resumes at the saved ip.  There is
@@ -29,7 +29,7 @@ index 0000000..5f746bf
 +@@ scripts/syscall.tbl:139 common rt_sigreturn).
 +@@
 +@@ Assembly syntax: `@@` starts a comment ('#' is reserved for cpp,
-+@@ Toolchain-01 §2.2); `.s` is assembled without the preprocessor, so the
++@@ Toolchain-01「注释」); `.s` is assembled without the preprocessor, so the
 +@@ syscall number is a literal with its header line cited above.
 +
 +	.text

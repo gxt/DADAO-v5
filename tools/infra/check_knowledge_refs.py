@@ -444,7 +444,7 @@ def audit(root: Path) -> int:
             print(f"    {rel}:{lineno}  {line}")
         print(f"结果: FAIL ({len(layer['ddln_in_adr'])} ADR→讲义 / {len(layer['adr_in_ddln'])} 讲义→ADR)")
         return 1
-    # §2.20 自证命中：两个扫描面 (A)/(B) 都必须确有 token 被扫描到，(B) 的每个目录面亦然，
+    # 自证命中：两个扫描面 (A)/(B) 都必须确有 token 被扫描到，(B) 的每个目录面亦然，
     # 否则判为「空转」而 FAIL。(A) 面按**扫描到的 `.work/` 引用数**判定：`.work/**` 整体
     # 被 gitignore，正确清理后 fresh clone 上可校验的具体路径必然为 0（INFRA-129t，
     # 用户 2026-11-07 裁定「A：按扫描到的引用数判空转」），故不得以「具体路径数为 0」作为空转判据。

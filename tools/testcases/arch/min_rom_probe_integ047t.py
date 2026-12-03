@@ -3,7 +3,7 @@
 
 Two kinds of checks:
 
-  * ``doc`` (pure Python, no QEMU): parse ``spec/DADAO-22`` §1/§9 and
+  * doc (pure Python, no QEMU): parse spec/DADAO-22 / and
     ``.tao/contracts/contract-see.md`` and assert the SBI table shape.
   * ``runtime`` (min-ROM, QEMU): the probe embeds a **test-only** cfx_pmem SBI
     provider in the ROM handler area.  It is NOT a production implementation:
@@ -12,10 +12,10 @@ Two kinds of checks:
     here, and the production provider is left to a separate task.
 
 Expectations are derived by hand from the frozen spec / contract:
-  - spec/DADAO-22 §1 (error codes; -5 = SBI_ERR_BUSY), §9 (FID 0-8 table,
+  - spec/DADAO-22 (error codes; -5 = SBI_ERR_BUSY), (FID 0-8 table,
     START/STATUS/WAIT semantics; no SBI_PMEM_GET_SRAM).
-  - .tao/contracts/contract-see.md §2 / §5 (projection of the same rules).
-  - spec/DADAO-12 §4.9 (cg15 DMA hardware semantics: START self-clear,
+  - .tao/contracts/contract-see.md / (projection of the same rules).
+  - spec/DADAO-12 (cg15 DMA hardware semantics: START self-clear,
     BUSY/DONE(W1C)/ERROR(W1C)/ERR_CODE one-hot, BUSY ignores writes).
   Never from the QEMU implementation.
 
@@ -96,16 +96,16 @@ CONTRACT_SEE = os.path.join(_REPO, ".tao", "contracts", "contract-see.md")
 ROM_BASE = _prelude.ROM_BASE
 RAM_BASE = _MACH.ram_base
 
-# cfxha / internal address space (DADAO-12 §2.1, Machine-01 §1.1)
+# cfxha / internal address space (DADAO-12 , Machine-01)
 PMEM_HA = 32
 PMEM_BASE = 0x83ff_0000_0000          # cfx32, SRAM internal offset 0x3ff_0000_0000
 PMEM_OLD_BASE = PMEM_HA << 42         # internal offset 0 (outside the SRAM)
 
-# cg15 DMA registers (DADAO-12 §4.9)
+# cg15 DMA registers (DADAO-12)
 PMEM_DMA_CG = 15
 DMA_SRC_RC, DMA_DST_RC, DMA_SIZE_RC, DMA_CTRL_RC, DMA_STATUS_RC = 0, 1, 2, 3, 4
 
-# dma_ctrl / dma_status bits (DADAO-12 §4.9)
+# dma_ctrl / dma_status bits (DADAO-12)
 CTRL_START = 1 << 0
 CTRL_DIR = 1 << 1
 ST_BUSY = 1 << 0
@@ -119,7 +119,7 @@ CG5_CAUSE_ID_RC, CG5_CAUSE_INFO_RC = 2, 4
 CG3_SWITCH_MODE_RC, CG3_EXCP_VECTOR_RC = 8, 10
 MODE_H = 3
 
-# SBI error codes (DADAO-22 §1)
+# SBI error codes (DADAO-22)
 SBI_SUCCESS = 0
 SBI_ERR_NOT_SUPPORTED = -2
 SBI_ERR_BUSY = -5
@@ -218,7 +218,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t §2)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t)."""
     return _prelude.exit_seq(code)
 
 def words_to_bytes(ws):
@@ -321,7 +321,7 @@ PROVIDER = build_provider()
 def setup_provider(a, handler=None):
     if handler is None:
         # The body base is the shared prelude's ROM_BASE, so the handler's
-        # absolute address is its body-relative build offset (TESTCASES-093t §2).
+        # absolute address is its body-relative build offset (TESTCASES-093t).
         handler = PMEM_HANDLER
     a.emit(*load_rd(17, MODE_H))
     a.emit(cfx2rc(PMEM_HA, MODE_H, CG3_SWITCH_MODE_RC, 17))
@@ -608,7 +608,7 @@ def run_doc():
     check("err_codes_0_to_-5", errs == ERR_BASE, str(sorted(errs.items())))
     check("err_busy_is_-5", errs.get(-5) == "SBI_ERR_BUSY", str(errs.get(-5)))
 
-    # §9 must not *define* SBI_PMEM_GET_SRAM.  The only allowed literal mention
+    # must not *define* SBI_PMEM_GET_SRAM. The only allowed literal mention
     # is the normative sentence saying it is NOT provided (task §接口规范 1).
     sram_rows = [r for r in rows9 if len(r) >= 2 and r[1] == "SBI_PMEM_GET_SRAM"]
     sram_handlers = sec9.count("cfx_pmem_get_sram")

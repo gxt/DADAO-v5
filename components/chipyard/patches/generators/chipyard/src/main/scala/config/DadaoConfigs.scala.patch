@@ -1,6 +1,6 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..a8ba8f7
+index 0000000..84a6174
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 @@ -0,0 +1,498 @@
@@ -12,7 +12,7 @@ index 0000000..a8ba8f7
 +// elaborate (one `wuming` tile, stock chipyard address map).
 +//
 +// m12-002: land the `Kaiwu-Tiny` core-internal address map from
-+// `spec/Kaiwu §1.1` (sizes re-frozen by m19-chipyard-004 from `m19-spec-002`):
++// `spec/Kaiwu「核内地址空间划分（测试机约定）」` (sizes re-frozen by m19-chipyard-004 from `m19-spec-002`):
 +//
 +//   BootROM    0xffff_ffff_0000, 8 KiB,  reset vector = base (executable)
 +//   SRAM       0xffff_ff00_0000, 256 KiB, writable main memory (TL slave port)
@@ -24,7 +24,7 @@ index 0000000..a8ba8f7
 +// TileLink address map negotiates >= 48 address bits.
 +//
 +// m12-007: the hmon SRAM is a second, independent TL slave (`spec/Kaiwu`
-+// §1.1/§6.2; user ruling 2026-11-10 "power SRAM 与 hmon SRAM 是两个不同
++///; user ruling 2026-11-10 "power SRAM 与 hmon SRAM 是两个不同
 +// SRAM"): the power stub copies the hmon segment there at reset, the core
 +// executes it, and the host loader is forbidden from writing it.
 +//
@@ -44,7 +44,7 @@ index 0000000..a8ba8f7
 +import freechips.rocketchip.util.ClockGateModelFile
 +import testchipip.soc.{BankedScratchpadKey, BankedScratchpadParams}
 +
-+/** `spec/Kaiwu §1.1` — Kaiwu-Tiny core-internal address map.
++/** `spec/Kaiwu「核内地址空间划分（测试机约定）」` — Kaiwu-Tiny core-internal address map.
 +  *
 +  * Geometry frozen by `m19-spec-002` (m19-chipyard-004): 8 KiB BootROM,
 +  * 256 KiB main SRAM, 8 KiB hmon SRAM; the application entry/raw base is
@@ -53,7 +53,7 @@ index 0000000..a8ba8f7
 +  /** BootROM: 0xffff_ffff_0000 .. 0xffff_ffff_1fff (8 KiB), reset vector = base.
 +    *
 +    * Tiny's ROM is 8 KiB and its reset point is the ROM *start* (a profile-level
-+    * deviation from the upstream >= 64 KiB / last-64-KiB rule, `spec/Kaiwu §1.1`). */
++    * deviation from the upstream >= 64 KiB / last-64-KiB rule, `spec/Kaiwu「核内地址空间划分（测试机约定）」`). */
 +  val bootROMBase: BigInt = BigInt("ffffffff0000", 16)
 +  val bootROMSize: Int = 0x2000
 +
@@ -61,12 +61,12 @@ index 0000000..a8ba8f7
 +  val sramBase: BigInt = BigInt("ffffff000000", 16)
 +  val sramSize: BigInt = 0x4_0000
 +
-+  /** hmon SRAM: 0x0fff_0000_0000, 8 KiB (`spec/DADAO-12 §2.1`). */
++  /** hmon SRAM: 0x0fff_0000_0000, 8 KiB (`spec/DADAO-12「核内地址空间」`). */
 +  val hmonBase: BigInt = BigInt("fff00000000", 16)
 +  val hmonSize: BigInt = 0x2000
 +
 +  /**
-+   * Fixed application entry (`spec/Kaiwu §6`): the raw image base, the ELF
++   * Fixed application entry (`spec/Kaiwu「加载与 bootrom」`): the raw image base, the ELF
 +   * `e_entry` and the power stub's jump target are all this one address
 +   * (`MAIN_SRAM_BASE + 0x2000`, `kernel_reserved = 0`).
 +   */
@@ -96,7 +96,7 @@ index 0000000..a8ba8f7
 +  */
 +class WithDadaoTinyAddressMap extends Config((site, here, up) => {
 +  // Tiny's BootROM is the *fixed firmware image* (power stub + hmon segment +
-+  // reserved + image index table, `spec/Kaiwu §6.2`), not the stock
++  // reserved + image index table, `spec/Kaiwu「Kaiwu-Tiny 的 BootROM 布局与 hmon 装载契约」`), not the stock
 +  // chipyard bootrom: no appended chipyard DTB.
 +  case BootROMLocated(x) => up(BootROMLocated(x), site).map(_.copy(appendDTB = false))
 +
@@ -177,7 +177,7 @@ index 0000000..a8ba8f7
 +})
 +
 +class WumingTinyConfig extends Config(
-+  // BootROM geometry / reset vector / image name (`spec/Kaiwu §1.1`).
++  // BootROM geometry / reset vector / image name (`spec/Kaiwu「核内地址空间划分（测试机约定）」`).
 +  new chipyard.config.WithBootROM(
 +    address = WumingTinyAddressMap.bootROMBase,
 +    size = WumingTinyAddressMap.bootROMSize,
@@ -210,8 +210,8 @@ index 0000000..a8ba8f7
 +      entry = WumingTinyAddressMap.appEntry))),
 +    loadReadOnly = Some(Seq(
 +      (WumingTinyAddressMap.bootROMBase, BigInt(WumingTinyAddressMap.bootROMSize)),
-+      // m12-007: application-load contract (`spec/Kaiwu §6`) and the hmon
-+      // handoff geometry (`§6.2`, `DADAO-13 §1`) — both from the address map.
++      // m12-007: application-load contract (`spec/Kaiwu「加载与 bootrom」`) and the hmon
++      // handoff geometry (, `DADAO-13「cg3 - hypv mode 寄存器」`) — both from the address map.
 +      (WumingTinyAddressMap.hmonBase, WumingTinyAddressMap.hmonSize))),
 +    hmonBase = Some(WumingTinyAddressMap.hmonBase),
 +    hmonSize = Some(WumingTinyAddressMap.hmonSize),
@@ -254,12 +254,12 @@ index 0000000..a8ba8f7
 +// ---------------------------------------------------------------------------
 +//
 +// Kaiwu-Vast is the same core as Kaiwu-Tiny plus a translated memory window
-+// (`WumingCoreParams.useVM = true`, `DADAO-12` §2.2): with `cfx_ptw_enable = 0`
++// (`WumingCoreParams.useVM = true`, `DADAO-12`「虚实地址转换」): with `cfx_ptw_enable = 0`
 +// every `addr[47:42] = 0` access is plain `CFXMEM` and cfx-space
 +// addresses are reached exactly as on Tiny, so the two profiles share the
 +// core-internal map below and are comparable byte for byte.
 +//
-+// What is *not* here yet: the physical half of the Vast machine (`spec/Kaiwu §1`
++// What is *not* here yet: the physical half of the Vast machine (`spec/Kaiwu「内存映射与复位」`
 +// — a 4 MiB BootROM and 2 GiB of PA RAM behind the page tables).  Only a
 +// translating machine can reach that memory, so it lands with the walker
 +// (`m16-chipyard-007`); until then `cfx_ptw_enable = 1` faults with the missing
@@ -269,13 +269,13 @@ index 0000000..a8ba8f7
 +
 +/** Kaiwu-Vast address map (`m16-chipyard-006`, PA RAM `m16-chipyard-007`). */
 +object WumingVastAddressMap {
-+  /** BootROM: 0xffff_ffff_0000 .. 0xffff_ffff_ffff (64 KiB, `spec/Kaiwu §1.1`
++  /** BootROM: 0xffff_ffff_0000 .. 0xffff_ffff_ffff (64 KiB, `spec/Kaiwu「核内地址空间划分（测试机约定）」`
 +    * Vast table); the reset vector is the ROM *start*, i.e. image offset 0
 +    * (`m20-spec-003`).  Tiny keeps its own 8 KiB window. */
 +  val bootROMBase: BigInt = BigInt("ffffffff0000", 16)
 +  val bootROMSize: Int = 0x10000
 +
-+  /** Core-internal SRAMs (`spec/Kaiwu §1.1` Vast table, `m20-spec-003`): every
++  /** Core-internal SRAMs (`spec/Kaiwu「核内地址空间划分（测试机约定）」` Vast table, `m20-spec-003`): every
 +    * implemented cfx owns a window at `(cfxha << 42) | 0x3ff_0000_0000`.
 +    * umon/smon/hmon are the 64 KiB *mode* SRAMs (test carriers land there, see
 +    * `WumingGewuParams`); the other seven are 8 KiB vector/data windows. */
@@ -302,13 +302,13 @@ index 0000000..a8ba8f7
 +
 +  /** Vast's 64 KiB image: power flat segment at offset 0 (reset vector),
 +    * image index table at 0xE000, hmon/smon ELFs in between (m20-chipyard-004;
-+    * layout mirrors the Tiny 64 KiB rule until `spec/Kaiwu §6.1` fixes the
++    * layout mirrors the Tiny 64 KiB rule until `spec/Kaiwu「image index table（两 profile 共用格式）」` fixes the
 +    * Vast one).  Decoded from the sparse text hex by the `wuming` resource
 +    * generator, exactly like Tiny's. */
 +  val bootROMImage: String = "/dadao/bootrom/bootrom.vast.img"
 +
 +  /**
-+   * Physical memory behind the page tables (`spec/Kaiwu §1.1`: PA RAM
++   * Physical memory behind the page tables (`spec/Kaiwu「核内地址空间划分（测试机约定）」`: PA RAM
 +   * `[0, 1 GiB)`, reachable only through the translated memory window).
 +   *
 +   * It is the SoC's TL slave on the memory bus (`m16-chipyard-007`): the host
@@ -338,7 +338,7 @@ index 0000000..a8ba8f7
 +class WithDadaoVastAddressMap extends Config((site, here, up) => {
 +  case BootROMLocated(x) => up(BootROMLocated(x), site).map(_.copy(appendDTB = false))
 +
-+  // m16-chipyard-007: PA RAM behind the page tables (`spec/Kaiwu §1.1`).
++  // m16-chipyard-007: PA RAM behind the page tables (`spec/Kaiwu「核内地址空间划分（测试机约定）」`).
 +  //
 +  // It is a TileLink slave port on the memory bus, like the core-internal
 +  // SRAMs — *not* an AXI4 `ExtMem` + harness `SimDRAM`.  Reasons: the DADAO
@@ -428,7 +428,7 @@ index 0000000..a8ba8f7
 +      size = WumingVastAddressMap.powerSize,
 +      busWhere = MBUS, banks = 1, subBanks = 1,
 +      name = "kaiwu-vast-power-sram", dtsEnabled = false),
-+    // PA RAM: the translated memory window (`[0, 1 GiB)`, `spec/Kaiwu §1.1`).
++    // PA RAM: the translated memory window (`[0, 1 GiB)`, `spec/Kaiwu「核内地址空间划分（测试机约定）」`).
 +    // A TLRAM slave is address space; the backing store is the simulator's
 +    // sparse heap, so untouched pages cost nothing.
 +    BankedScratchpadParams(
@@ -459,10 +459,10 @@ index 0000000..a8ba8f7
 +  new testchipip.boot.WithNoBootAddrReg ++
 +  new testchipip.boot.WithNoCustomBootPin ++
 +  // No RISC-V MMIO peripherals: the DADAO machine's console is semihosting
-+  // (`spec/Kaiwu §5`) and their stock addresses are inside PA RAM.
++  // (`spec/Kaiwu「semihosting」`) and their stock addresses are inside PA RAM.
 +  new chipyard.config.WithNoUART ++
 +  // The DADAO machine has no RISC-V debug module; chipyard's would sit at
-+  // address 0 and collide with PA RAM (`spec/Kaiwu §1.1`: PA RAM starts at 0).
++  // address 0 and collide with PA RAM (`spec/Kaiwu「核内地址空间划分（测试机约定）」`: PA RAM starts at 0).
 +  new chipyard.config.WithNoDebug ++
 +  // The buses' built-in error devices sit at 0x3000, inside PA RAM.  The DADAO
 +  // address map denies unbacked accesses in the core itself (`CFXMEM`), so the
@@ -474,7 +474,7 @@ index 0000000..a8ba8f7
 +  // `WumingVastParams` takes all ten SRAM windows plus BootROM/PA RAM (no
 +  // defaults: an absent base is an elaboration error).  Its loader contract is
 +  // derived there: the three 64 KiB mode SRAMs are the loadable windows (entry
-+  // `base + 0x2000`, `spec/Kaiwu §6.1` mode layout) and the BootROM plus the
++  // `base + 0x2000`, `spec/Kaiwu「image index table（两 profile 共用格式）」` mode layout) and the BootROM plus the
 +  // seven 8 KiB windows are read-only for the host loader.
 +  new wuming.common.WithNWumingTiles(1, wuming.common.WumingVastParams(
 +    umonBase = WumingVastAddressMap.umonBase,

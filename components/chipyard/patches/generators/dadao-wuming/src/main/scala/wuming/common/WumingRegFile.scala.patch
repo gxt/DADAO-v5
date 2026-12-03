@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
 new file mode 100644
-index 0000000..63d51b1
+index 0000000..03953dc
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
 @@ -0,0 +1,260 @@
@@ -28,7 +28,7 @@ index 0000000..63d51b1
 +import chisel3._
 +import chisel3.util._
 +
-+/** Single-cycle RAS operations (spec/SimRISC-00 §2.4.1 / §2.4.2).
++/** Single-cycle RAS operations (spec/SimRISC-00「压栈流程（call 指令）」 /「弹栈流程（ret 指令）」).
 +  *
 +  * The core decides *which* case applies (C1/C2/C3a / D1-D3 / D4b) and asks
 +  * for exactly one operation per cycle; `WumingRas` owns `RACNT`, `MRPTR`, the

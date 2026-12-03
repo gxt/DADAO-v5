@@ -1,6 +1,6 @@
 diff --git a/configs/dadao/fs.py b/configs/dadao/fs.py
 new file mode 100644
-index 0000000..2f6a671
+index 0000000..439d91e
 --- /dev/null
 +++ b/configs/dadao/fs.py
 @@ -0,0 +1,596 @@
@@ -13,11 +13,11 @@ index 0000000..2f6a671
 +# contracts/machine.yaml + the tests/ee-<env>/runtime.yaml runtime layout).
 +#
 +#   tiny: 8 KiB BootROM + 256 KiB SRAM + 8 KiB hmon SRAM, identity segment
-+#         checks, cfx63 power + cfx3 hmon, no PTW (spec/Kaiwu §1.1/§6.2).
++#         checks, cfx63 power + cfx3 hmon, no PTW (spec/Kaiwu).
 +#   vast: 64 KiB BootROM + 1 GiB PA RAM + ten core-internal SRAMs
 +#         (umon/smon/hmon 64 KiB, ptw/cache/hart/pmem/uart/time/power 8 KiB),
 +#         PTW identity map, cfx register file/monitor, cfx_pmem DMA,
-+#         cfx_time/cfx_hart (spec/Kaiwu §1.1, m20-spec-003).
++#         cfx_time/cfx_hart (spec/Kaiwu, m20-spec-003).
 +#
 +# `--cpu-type` selects the CPU model (same names as gem5's own
 +# configs/example/*.py):
@@ -103,14 +103,14 @@ index 0000000..2f6a671
 +    pass
 +
 +
-+# Core-internal SRAM windows of Kaiwu-Vast (spec/Kaiwu §1.1, m20-spec-003):
++# Core-internal SRAM windows of Kaiwu-Vast (spec/Kaiwu, m20-spec-003):
 +# one window per implemented cfx at internal offset 0x3ff_0000_0000.  The
 +# umon window (cfxha 0) is carved out of the memory window's VA range.
 +SRAM_KEYS = ("umon", "smon", "hmon", "ptw", "cache", "hart", "pmem", "uart",
 +             "time", "power")
 +
 +PROFILES = {
-+    # Kaiwu-Tiny (spec/Kaiwu §1.1/§6.2.1; contracts/machine.yaml tiny).
++    # Kaiwu-Tiny (spec/Kaiwu; contracts/machine.yaml tiny).
 +    # The SRAM offsets are fixed by the test-machine contract:
 +    # VERSION 0x0000 / MAILBOX 0x0020 / EXIT_BLOCK 0x0030 / DUMP 0x0800 /
 +    # SIGNATURE 0x1000 / ENTRY (raw base) 0x2000 / guard_lo 0x38000 /
@@ -139,7 +139,7 @@ index 0000000..2f6a671
 +        "smon": None,
 +        "pmem": None,
 +    },
-+    # Kaiwu-Vast (spec/Kaiwu §1.1; contracts/machine.yaml vast).
++    # Kaiwu-Vast (spec/Kaiwu; contracts/machine.yaml vast).
 +    "vast": {
 +        "bootrom_base": 0xFFFF_FFFF_0000,
 +        "bootrom_size": 0x1_0000,
@@ -286,7 +286,7 @@ index 0000000..2f6a671
 +            ("exit_block", g["exit_block"]),
 +        ]
 +    # GEM5-015t tiny keys, plus the M13 hmon SRAM geometry and the M19
-+    # fixed SRAM map (spec/Kaiwu §1.1/§6.2.1).
++    # fixed SRAM map (spec/Kaiwu).
 +    return [
 +        ("bootrom_base", g["bootrom_base"]),
 +        ("bootrom_size", g["bootrom_size"]),
@@ -367,7 +367,7 @@ index 0000000..2f6a671
 +        tb.sram_size = g["ram_size"]
 +        tb.hmon_base = g["hmon"][0]
 +        tb.hmon_size = g["hmon"][1]
-+        # guard_lo is an unmapped hole inside the SRAM segment (§6.2.1).
++        # guard_lo is an unmapped hole inside the SRAM segment.
 +        tb.guard_base = g["guard"][0]
 +        tb.guard_size = g["guard"][1]
 +    return mmu

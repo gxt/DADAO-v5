@@ -4,15 +4,15 @@ acceptance probe for the 0.8.1 SEE migration (m20-gem5-005).
 
 Criterion source (independent oracle, never a gem5 observation):
 
-  * `spec/DADAO-12` §3.5–§3.8 (0.8.1): cg4 = synchronous exception frame
+  * `spec/DADAO-12` – (0.8.1): cg4 = synchronous exception frame
     (`rc0`–`rc5`), cg5 = escape intent (`rc0`–`rc3`), cg6 = 16 read-only
     space blocks, cg7 = `rc0`–`rc6` config/counters + the scratch window
     (`rc6` = N in 2..16, slots `rc = 64-N .. 63`, reset N = 2);
-  * §4.5: a page-table fault is `PTWFAULT` (`excp_cause_id` `1<<15`) with a
+  * : a page-table fault is `PTWFAULT` (`excp_cause_id1<<15`) with a
     16-bit one-hot detail in `cfx_ptw cg8 rc4` (`MISSDGP` = bit4);
-  * §4.9/§4.10/§4.11: `cfx_time` = 62, `cfx_uart` = 61 (UART32/UART33 at
+  * //: `cfx_time` = 62, `cfx_uart` = 61 (UART32/UART33 at
     `cg32`/`cg33`, source bits 32/33), `cfx_power` = 63;
-  * §1: 33–34 are reserved (`trap`/register access ⇒ `ILLI`).
+  * : 33–34 are reserved (`trap`/register access ⇒ `ILLI`).
 
 Probe shape (reuses the shared Vast ROM assembly of
 `tools/testcases/arch/node_probe_prelude.py`; body runs in hmon/hypv):

@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCAsmInfo.h b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCAsmInfo.h
 new file mode 100644
-index 000000000..355303102
+index 000000000..759f81c2d
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCAsmInfo.h
 @@ -0,0 +1,71 @@
@@ -54,7 +54,7 @@ index 000000000..355303102
 +//                       (R_DADAO_TLS_TPREL = 12)
 +// The three TLS specifiers are only valid on data directives (`.dd.o64`): the
 +// dynamic TLS relocations land in the slot, never in an instruction field
-+// (LLVM-117t; contract-dynlink.md §4.3).
++// (LLVM-117t; contract-dynlink.md).
 +// Consumers: DADAOAsmParser (parsing), DADAOMCCodeEmitter (fixup kind),
 +// DADAOELFObjectWriter (data-slot relocation type), DADAOMCAsmInfo (printing).
 +using Specifier = uint16_t;

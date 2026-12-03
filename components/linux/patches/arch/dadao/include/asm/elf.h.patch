@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/elf.h b/arch/dadao/include/asm/elf.h
 new file mode 100644
-index 000000000..7ada99183
+index 000000000..febdbffdf
 --- /dev/null
 +++ b/arch/dadao/include/asm/elf.h
 @@ -0,0 +1,47 @@
@@ -15,7 +15,7 @@ index 000000000..7ada99183
 +#include <asm/page.h>
 +#include <asm/processor.h>
 +
-+/* ELF machine id for DADAO (contract-elf §1.1). */
++/* ELF machine id for DADAO (contract-elf). */
 +#define EM_DADAO		0x0DA0
 +
 +#define ELF_ARCH		EM_DADAO

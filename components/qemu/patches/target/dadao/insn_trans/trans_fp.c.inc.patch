@@ -1,6 +1,6 @@
 diff --git a/target/dadao/insn_trans/trans_fp.c.inc b/target/dadao/insn_trans/trans_fp.c.inc
 new file mode 100644
-index 0000000..53672a0
+index 0000000..0cea00b
 --- /dev/null
 +++ b/target/dadao/insn_trans/trans_fp.c.inc
 @@ -0,0 +1,1241 @@
@@ -39,8 +39,8 @@ index 0000000..53672a0
 + * only [4:0] ([33:32] is outside the 32-bit write width and keeps its value).
 + * The read-only qNaN/SBZ fields keep their value either way.
 + *
-+ * Writing width (user ruling 2026-11-14; SimRISC-01 §4 note, SimRISC-07 §1.3
-+ * 复制, contract-fp §1):
++ * Writing width (user ruling 2026-11-14; SimRISC-01「存取RF寄存器」 note, SimRISC-07「异常与标志」
++ * 复制, contract-fp「全局环境（FCSR 与寄存器模型）」):
 + *   - ld.t/ldm.t write only rf[idx][31:0] (no sign extension, no zero fill);
 + *   - every instruction whose destination is an ft register writes only the
 + *     low 32 bits; the high half keeps its value (store_rf_tetra());
@@ -57,7 +57,7 @@ index 0000000..53672a0
 + * FCSR, not a compute destination). Not used for ld/ldm (rf0 is a legal
 + * destination), nor for st/stm/rf2rd (rf is only a source there). Also used by
 + * rf2rf, where the destination *range* [hb, hb+immu6) contains rf0 iff the
-+ * start is rf0 (SimRISC-02 §1: the whole range is barred, not just rf0 alone). */
++ * start is rf0 (SimRISC-02「寄存器组之间块赋值」: the whole range is barred, not just rf0 alone). */
 +static bool fp_check_dst_rf0(DisasContext *ctx, int rfidx)
 +{
 +    if (rfidx == 0) {
@@ -125,14 +125,14 @@ index 0000000..53672a0
 + * QEMU-035t implements the bit-level FP semantics with pure integer/bit
 + * operations; no softfloat is involved.  Semantics come from
 + * spec/SimRISC-07 §浮点符号位操作指令 / §浮点比较指令 / §浮点分类指令 and
-+ * .tao/contracts/contract-fp.md §7/§8/§9.
++ * .tao/contracts/contract-fp.md「sign（符号位注入）」/「compare（浮点比较）」/「classify（浮点分类）」.
 + *
 + * ft is a 32-bit format held in the low half of the 64-bit rf register.
 + * Sign injection takes every bit of rfHC except the format sign bit (ft: bit
 + * 31, fo: bit 63) and combines rfHD's sign bit of the same format.  The ft
 + * forms (ftsgnj/ftsgnn) are ft-destination narrow writes: low 32 bits only,
 + * high half keeps its value; the fo forms (fosgnj/fosgnn) write all 64 bits
-+ * (SimRISC-07 §3, user ruling 2026-11-14; contract-fp §1).
++ * (SimRISC-07「浮点符号位操作指令」, user ruling 2026-11-14; contract-fp「全局环境（FCSR 与寄存器模型）」).
 + * rd results (classify/compare) are full 64-bit integers.
 + */
 +
@@ -190,7 +190,7 @@ index 0000000..53672a0
 +    tcg_gen_or_i64(res, res, si);
 +    /* ft (ftsgnj/ftsgnn) is an ft-destination narrow write: low 32 bits only,
 +     * the destination high half keeps its value.  fo (fosgnj/fosgnn) stays a
-+     * full 64-bit write (SimRISC-07 §3 + user ruling 2026-11-14). */
++     * full 64-bit write (SimRISC-07「浮点符号位操作指令」 + user ruling 2026-11-14). */
 +    if (narrow) {
 +        store_rf_tetra(a->hb, res);
 +    } else {
@@ -288,13 +288,13 @@ index 0000000..53672a0
 + *   rfHC > rfHD → 1, == → 0, < → -1; unordered → nan_const.
 + * ±0 compare equal.  The result itself is unaffected by the NV rule: all four
 + * compares return canonical quiet NaN on unordered (sign bit 0, payload zero;
-+ * SimRISC-07 §4).  NV accrual depends on the kind:
++ * SimRISC-07「浮点比较指令」).  NV accrual depends on the kind:
 + *   FP_CMP_NV_UNORDERED — signaling compare (ftscmp/foscmp): ANY unordered
 + *                         result raises, i.e. an sNaN or a qNaN operand
-+ *                         (IEEE 754-2019 §5.6.1 / user ruling 2026-11-11);
++ *                         (IEEE 754-2019「signaling 比较」 / user ruling 2026-11-11);
 + *   FP_CMP_NV_SNAN      — quiet compare (ftqcmp/foqcmp): only a *signaling*
 + *                         NaN operand raises; a qNaN operand does not
-+ *                         (IEEE 754-2019 §5.11 / user ruling 2026-11-12).
++ *                         (IEEE 754-2019「quiet 比较」 / user ruling 2026-11-12).
 + * Only NV is touched; no other flag is possible. */
 +enum { FP_CMP_NV_UNORDERED, FP_CMP_NV_SNAN };
 +
@@ -382,9 +382,9 @@ index 0000000..53672a0
 +    TCGv_i64 ea = gen_ea_rrii(ctx, a->hb, a->hc, a->hd);
 +    TCGv_i64 val = tcg_temp_new_i64();
 +    /* Unsigned 32-bit load: only rf[31:0] is written, the high half keeps its
-+     * value (no sign extension, no zero fill; SimRISC-01 §4 note,
-+     * contract-fp §1).  For rf0 the FCSR write mask still limits the result to
-+     * [4:0] (SimRISC-00 §2.3.1). */
++     * value (no sign extension, no zero fill; SimRISC-01「存取RF寄存器」 note,
++     * contract-fp「全局环境（FCSR 与寄存器模型）」).  For rf0 the FCSR write mask still limits the result to
++     * [4:0] (SimRISC-00「浮点状态寄存器」). */
 +    tcg_gen_qemu_ld_i64(val, ea, ctx->memidx, MO_BEUL | MO_ALIGN_4);
 +    store_rf_tetra(a->ha, val);
 +    return true;
@@ -523,17 +523,17 @@ index 0000000..53672a0
 +}
 +
 +/* rf2rf {rfHB:rfHB+immu6-1}, {rfHC:rfHC+immu6-1} (orri, OPC-octa 111-100;
-+ * SimRISC-02 §1, m13-spec-010): rf-group block copy of immu6 elements,
++ * SimRISC-02「寄存器组之间块赋值」, m13-spec-010): rf-group block copy of immu6 elements,
 + * **full 64 bits per element** -- a bitwise move (no conversion, no rounding,
 + * no flag update), unlike the ft-destination narrow writes.
 + *
-+ * ILLI, all judged before any element is written (SimRISC-02 §1 精确性):
++ * ILLI, all judged before any element is written (SimRISC-02「寄存器组之间块赋值」 精确性):
 + *   - immu6 == 0                             (mreg_zero);
 + *   - dest or src start + immu6 > 64         (mreg_range_overflow);
 + *   - source and destination ranges intersect, complete coincidence included
 + *                                            (mreg_range_overlap);
 + *   - the destination range contains rf0     (dst_rf0).
-+ * rf0 as a *source* is legal and reads the full 64 bits (SimRISC-02 §1 注). */
++ * rf0 as a *source* is legal and reads the full 64 bits (SimRISC-02「寄存器组之间块赋值」 注). */
 +static bool trans_rf2rf_orri_rf(DisasContext *ctx, arg_misc *a)
 +{
 +    /* dst_rf0: destination range contains rf0 ⇒ ILLI (start >= 0, so the
@@ -815,7 +815,7 @@ index 0000000..53672a0
 + * QEMU-036t fp_status_init()/fp_status_commit() rounding+flag plumbing:
 + *   - S2D1 (orrr): add/sub/mul/div/rem/scalb, ft (32) and fo (64) forms.
 + *   - S1D1 (orri): rootn(x, n) with n in immu6; n == 2 only (sqrt).
-+ * Sources: spec/SimRISC-07 §S2D1/§S1D1, contract-fp.md §5/§6.
++ * Sources: spec/SimRISC-07 §S2D1/§S1D1, contract-fp.md「arith（S2D1 双源单目的运算）」/「root（S1D1 开方）」.
 + */
 +
 +/* arith kind selectors (helper_fp_arith): 0..5 ft, 6..11 fo. */
@@ -833,14 +833,14 @@ index 0000000..53672a0
 +    }
 +    /* S2D1: hardware reads both sources before writing the result, so the
 +     * destination may alias a source. Both loads are emitted first.
-+     * scaleB (SimRISC-07 §2.1, SPEC-181t F5.2 C1) shares the orrr slot but its
++     * scaleB (SimRISC-07「S2D1」, SPEC-181t F5.2 C1) shares the orrr slot but its
 +     * third operand is rdHD: a signed 64-bit integer exponent, not rfHD. */
 +    bool is_sclb = (kind == FP_AR_FTSCLB || kind == FP_AR_FOSCLB);
 +    TCGv_i64 src1 = load_rf(a->hc);
 +    TCGv_i64 src2 = is_sclb ? load_rd(a->hd) : load_rf(a->hd);
 +    TCGv_i64 res = tcg_temp_new_i64();
 +    gen_helper_fp_arith(res, tcg_env, src1, src2, tcg_constant_i32(kind));
-+    /* ft results write the low 32 bits only (SimRISC-07 §1.3 复制). */
++    /* ft results write the low 32 bits only (SimRISC-07「异常与标志」 复制). */
 +    if (kind < FP_AR_FOADD) {
 +        store_rf_tetra(a->hb, res);
 +    } else {
@@ -1065,7 +1065,7 @@ index 0000000..53672a0
 +
 +/* compare */
 +/* Unordered result constant (sign bit 0) — shared by quiet and signaling
-+ * compare, which differ only in NV accrual (SimRISC-07 §4):
++ * compare, which differ only in NV accrual (SimRISC-07「浮点比较指令」):
 + *   canonical quiet NaN  0x7FC00000 (ft) / 0x7FF8000000000000 (fo)
 + * The qNaN values match the FCSR qNaN(ft/fo) fields (SimRISC-00). */
 +#define FP_FT_QNAN  0x000000007FC00000ULL
@@ -1110,7 +1110,7 @@ index 0000000..53672a0
 +/* ── QEMU-072t: roundToIntegral (S1D1) ───────────────────────────────── */
 +/*
 + * ftrnd/fornd (orri): rfHB destination, rfHC source, immu6 = one-hot rounding
-+ * code (SimRISC-07 §取整（roundToIntegral）, contract-fp.md §18):
++ * code (SimRISC-07 §取整（roundToIntegral）, contract-fp.md「roundint（取整：roundToIntegral 六档）」):
 + *   0x01 ties-to-even / 0x02 ties-away / 0x04 toward-zero /
 + *   0x08 toward-+inf / 0x10 toward--inf  ⇒ static directions;
 + *   0x20 roundToIntegralExact ⇒ direction from rf0[33:32] (NX accrued).
@@ -1154,9 +1154,9 @@ index 0000000..53672a0
 +/* ── QEMU-071t: minimumNumber / maximumNumber (S2D1) ─────────────────── */
 +/*
 + * ftmin/ftmax/fomin/fomax (orrr): rfHB destination, rfHC/rfHD sources
-+ * (simrisc ftmin rfHB, rfHC, rfHD).  Semantics = IEEE 754-2019 §9.6
-+ * minimumNumber/maximumNumber, strict form (SimRISC-07 §2.4,
-+ * contract-fp.md §19):
++ * (simrisc ftmin rfHB, rfHC, rfHD).  Semantics = IEEE 754-2019「minimumNumber/maximumNumber」
++ * minimumNumber/maximumNumber, strict form (SimRISC-07「最小最大值（minimumNumber / maximumNumber）」,
++ * contract-fp.md「minmax（最小/最大值：minimumNumber / maximumNumber）」):
 + *   - ordered ⇒ the smaller/larger operand;
 + *   - −0 < +0, so min(+0,−0) = −0 and max(+0,−0) = +0;
 + *   - x == y with the same sign ⇒ either operand (identical bit patterns);
@@ -1211,7 +1211,7 @@ index 0000000..53672a0
 +/* ── QEMU-070t: fused multiply-add (rrrr, single rounding) ───────────── */
 +/*
 + * ftfma/fofma (rrrr): rfHA ← rfHB × rfHC + rfHD with ONE rounding
-+ * (spec/SimRISC-07 §融合乘加, contract-fp.md §20).  All three sources are
++ * (spec/SimRISC-07 §融合乘加, contract-fp.md「fma（融合乘加：fusedMultiplyAdd）」).  All three sources are
 + * loaded before rfHA is written, so the destination may alias any source.
 + * The fused semantics live in softfloat (helper_fp_muladd); a mul+add pair is
 + * NOT equivalent — it rounds the product before the addition.

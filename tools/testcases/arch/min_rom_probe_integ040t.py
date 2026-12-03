@@ -3,16 +3,16 @@
 
 Expectations are derived by hand from the frozen spec + ADRs, never from the
 QEMU implementation:
-  - spec/DADAO-12 §2.2.1/§2.2.2 第二步 (TLB lookup: no tlb_enable, ASID match
+  - spec/DADAO-12 / 第二步 (TLB lookup: no tlb_enable, ASID match
     with G bypass, page-granular match, hit does not re-read the PTE, only a
     successful walk fills, miss faults go to the current run-mode monitor),
-    §2.2.5 (G semantics, A/D maintenance), §4.5 (cg12 interface: control
+     (G semantics, A/D maintenance), (cg12 interface: control
     op/scope/ASID_ANY, 16-bit ASID, start/size; A/D write-back failure => monitor
     CFXMEM with cause_info
     = PTE PA).
   - .tao/adr/adr-0041-tlb-ad.md D2-D10; .tao/adr/adr-0040-pte-pagewalk-
     permissions.md D11 (G).
-  - spec/Kaiwu-测试机运行环境.md §1.2/§3.
+  - spec/Kaiwu-测试机运行环境.md /.
   - contracts/cfx-aliases.txt (cfx_ptw = cfx4), contracts/opcodes.yaml.
 
 Out of scope here (Step 4+): DMA, boot handoff, cfx access permissions and the
@@ -87,11 +87,11 @@ RAM_BASE = _MACH.ram_base
 RAM_SIZE = _MACH["ram_size"]
 
 EXIT_PASS = 0x00
-# Machine-fault fallback (spec/Kaiwu §7.1) for the one case whose monitor
+# Machine-fault fallback (spec/Kaiwu) for the one case whose monitor
 # vector is deliberately unreachable: hypv + CFXMEM index 1.
 EXIT_CFXMEM = 0xF1
 
-# cfx_ptw (cfx4) register coordinates (DADAO-12 §4.5)
+# cfx_ptw (cfx4) register coordinates (DADAO-12)
 PTW_HA = 4
 PTW_ENABLE_CG, PTW_ENABLE_RC = 8, 8
 PTBR_CG, PTBR_RC = 9, 0
@@ -100,7 +100,7 @@ TLB_CONTROL_RC, TLB_ASID_RC, TLB_START_RC, TLB_SIZE_RC = 0, 1, 2, 3
 CAUSE_ID_RC, CAUSE_INFO_RC, CAUSE_IP_RC = 4, 5, 2   # R3: rc4 id, rc5 info, rc2 prev ip
 SWITCH_MODE_RC, EXCP_VECTOR_RC = 8, 10
 
-# Page-table physical layout (TESTCASES-093t §3 category C, D3).
+# Page-table physical layout (TESTCASES-093t category C, D3).
 # The shared prelude already installed an identity table at PT_PA and left
 # PTBR = PT_PA with ptw_enable = 1; a case *extends that live table* instead
 # of switching PTBR away from it, so the entries it does not use keep their
@@ -118,7 +118,7 @@ PTBR = PT_L1_PA & 0x00FF_FFFF_FFFF_0000
 
 # CFXMEM carrier: a page table inside the boot ROM.  PTBR must be 64 KiB
 # aligned, so the table base is the reset-window base (RESET_PC), not the body
-# base (ROM_BASE = RESET_PC + 0x1000, TESTCASES-093t §2).  The L1 entry for
+# base (ROM_BASE = RESET_PC + 0x1000, TESTCASES-093t). The L1 entry for
 # VA[41:29] = 0x1FFF therefore sits at RESET_PC + 0x1FFF*8 = +0xFFF8, inside
 # the 64 KiB reset window.  PTE reads succeed, A/D write-back must fail
 # (ROM is RO).  VA[47:42] = 0, so the access stays in the PTW memory window.
@@ -150,15 +150,15 @@ PTE_R = 1 << 7
 PPN_MASK = 0x00FF_FFFF_FFFF_0000
 SPPN_MASK = 0x00FF_FFFF_E000_0000
 
-# monitor cause ids (DADAO-12 §2.2.6/§5.2 + Kaiwu §7.1)
+# monitor cause ids (DADAO-12 / + Kaiwu)
 C_CFXREG = 1 << 2
 # Page-table / TLB-hit faults go to the current run-mode monitor
-# (DADAO-12 §2.2.6/§5.2 + Kaiwu §7.1): missing/fragment/A-D => CFXMEM,
+# (DADAO-12 / + Kaiwu): missing/fragment/A-D => CFXMEM,
 # HSJU/R/W/X => CFXPERM.  There is no PTWERR or page-level one-hot cause.
 C_CFXMEM = 1 << 1
 C_CFXPERM = 1 << 7
 
-# `excp_cause_id` fields (contract-see §6.1/§6.1.1; ADR-0056 D3): [15:0]
+# `excp_cause_id` fields (contract-see; ADR-0056 D3): [15:0]
 # one-hot big class, [63:48] CFXMEM sub-cause, [47:32] CFXPERM sub-cause,
 # [31:16] reserved.  A/D write-back failures are CFXMEM + [56] ADWBFAIL.
 CAUSE_LOW16 = 0xFFFF
@@ -173,7 +173,7 @@ def cause_id_expect(cls, sub=0):
     """[(mask, expected)] over the three fields of `excp_cause_id`."""
     return [(CAUSE_LOW16, cls), (CAUSE_WYDES, sub), (CAUSE_RESERVED_31_16, 0)]
 
-# cfx_ptw_tlb_control encoding (DADAO-12 §4.5): op[1:0], scope[3:2], bit4=ASID_ANY
+# cfx_ptw_tlb_control encoding (DADAO-12): op[1:0], scope[3:2], bit4=ASID_ANY
 OP_NONE, OP_CLEAN, OP_INVALID, OP_FLUSH = 0, 1, 2, 3
 SCOPE_ALL, SCOPE_VA, SCOPE_RANGE, SCOPE_RESERVED = 0, 1, 2, 3
 
@@ -244,7 +244,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t §2).
+    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t).
 
     No cfx register access: the epilogue also runs in U/J/S mode where cfx_ptw
     writes are denied.  Cases keep the prelude's identity table live; only the
@@ -270,7 +270,7 @@ def load64(p, addr, rd=6, rb=4):
 
 
 def setup_ptbr(p, ptbr=PTBR, enable=True, flush=True):
-    # Category C (TESTCASES-093t §3): switching PTBR does not flush the TLB, so
+    # Category C (TESTCASES-093t): switching PTBR does not flush the TLB, so
     # drop the prelude's identity entries first.  `tlb_ptbr_write_no_flush`
     # keeps `flush=False` on purpose (it asserts exactly that behaviour).
     if flush:
@@ -284,7 +284,7 @@ def setup_ptbr(p, ptbr=PTBR, enable=True, flush=True):
 
 
 def restore_prelude_ptbr(p):
-    """Category C (TESTCASES-093t §3): hand the address space back to the
+    """Category C (TESTCASES-093t): hand the address space back to the
     prelude's identity table so `exit_block` is reachable after a case switched
     PTBR (writing PTBR does not invalidate the TLB: flush explicitly)."""
     p += load_rd(17, 1)
@@ -329,7 +329,7 @@ def setup_ptw_handler(p, words=None):
 
 def setup_hmon_handler(p, words):
     """Route CFXREG faults raised in hypv to the current-mode monitor
-    (cfx_hmon; DADAO-12 §5.2)."""
+    (cfx_hmon; DADAO-12)."""
     p += load_rd(17, MODE_H)
     p.append(cfx2rc(3, MODE_H, SWITCH_MODE_RC, 17))
     p += load_rd(17, HMON_HANDLER)
@@ -473,7 +473,7 @@ def monitor_words(cfxha, skip, reptw=False):
 
     `reptw` re-enables the page table before the report: a case that faults
     with `ptw_enable=0` left the memory window translating nothing, so the
-    SYS_EXIT argument-block store would itself be CFXMEM (DADAO-12 §2.2 step 1).
+    SYS_EXIT argument-block store would itself be CFXMEM (DADAO-12 step 1).
     """
     words = []
     if reptw:
@@ -490,7 +490,7 @@ def monitor_handler_dict(skip, reptw=False):
             for m in range(4)}
 
 # Current-mode monitor (cfx_hmon) equivalent: the CFXREG from a cfx2rd/cfx2rc
-# is delivered to the hypv monitor (DADAO-12 §5.2), so read its cause frame.
+# is delivered to the hypv monitor (DADAO-12), so read its cause frame.
 HMON_EXIT_WORDS = ([cfx2rd(3, 5, CAUSE_ID_RC, 10),
                     cfx2rd(3, 5, CAUSE_INFO_RC, 11),
                     cfx2rd(3, 5, CAUSE_IP_RC, 12)]
@@ -522,7 +522,7 @@ def fault_expect(cause, va, ip, cfxha=MODE_H, sub=0, **extra):
 
 def fault_expect_hmon(cause, va, ip, **extra):
     """Same observation, but the CFXREG frame lives on the current-mode
-    monitor (cfx_hmon, DADAO-12 §5.2)."""
+    monitor (cfx_hmon, DADAO-12)."""
     exp = {"exit": EXIT_PASS, "rd10": cause, "rd11": va, "rd12": ip,
            "syncn3": 1, "cid3": cause}
     exp.update(extra)
@@ -656,9 +656,9 @@ def _tlb_hit_nwperm():
 
 @case("tlb_hit_gpf_fault", "hit checks the page's GPF fragment bit per access")
 def _tlb_hit_gpf_fault():
-    # TESTCASES-093t §3 category C: the entry is filled by a load (A=1, D=0), so
+    # TESTCASES-093t category C: the entry is filled by a load (A=1, D=0), so
     # QEMU's soft TLB keeps the page read-only and the *store* below forces a
-    # fill, i.e. the hit-time GPF check of DADAO-12 §2.2.5 runs.  A second load
+    # fill, i.e. the hit-time GPF check of DADAO-12 runs. A second load
     # would be served by QEMU's fast TLB without re-checking the fragment.
     p = []
     install_page(p, l2_idx=0, pa=DATA_PA, frags=1 << 1)   # fragment 1 only
@@ -1066,7 +1066,7 @@ def _tlb_bypass_ptw_off():
     load_va(p, 0x0)                         # entry exists now
     p += load_rd(17, 0)
     p.append(cfx2rc(PTW_HA, PTW_ENABLE_CG, PTW_ENABLE_RC, 17))
-    setup_ptw_handler(p)                    # monitor frame (DADAO-12 §5.2)
+    setup_ptw_handler(p)                    # monitor frame (DADAO-12)
     va = 0x0
     ip = load_va_fault(p, va)               # ptw off -> CFXMEM
     p += exit_seq(0x7E)

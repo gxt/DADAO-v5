@@ -2,8 +2,8 @@
 """Independent fused-multiply-add model, derived from `spec/SimRISC-07`.
 
 The model is written from the IEEE 754-2019 definitions the spec adopts
-(`SimRISC-07 §1.1` rounding directions, §1.3 flags / tininess-after-rounding,
-§1.4 canonical quiet NaN, §2.5 fused multiply-add with a single rounding).  It
+(`SimRISC-07 ` rounding directions, flags / tininess-after-rounding,
+ canonical quiet NaN, fused multiply-add with a single rounding). It
 does **not** read the RTL, QEMU, gem5 or the pre-change binary; those are
 independent oracles, compared against it.
 
@@ -25,7 +25,7 @@ from fractions import Fraction
 
 FT = (8, 24)
 FO = (11, 53)
-RNE, RTZ, RDN, RUP = 0, 1, 2, 3  # rf0[33:32] codes (SimRISC-07 §1.1)
+RNE, RTZ, RDN, RUP = 0, 1, 2, 3  # rf0[33:32] codes (SimRISC-07)
 MODES = (RNE, RTZ, RDN, RUP)
 
 NV, DZ, OF, UF, NX = 1, 2, 4, 8, 16
@@ -154,7 +154,7 @@ def _round_value(fmt, mag: Fraction, negative: bool, rm: int):
         exact = Fraction(q) * (Fraction(2) ** qexp) == mag
         flags = 0 if exact else NX
         # Underflow = tiny *and* inexact (tininess after rounding); an exact
-        # subnormal result raises nothing (SimRISC-07 §1.3).
+        # subnormal result raises nothing (SimRISC-07).
         uf = 0 if exact else UF
         if q >= (1 << (sw - 1)):
             return encode(fmt, sign, 1, q - (1 << (sw - 1))), flags
@@ -172,7 +172,7 @@ def _round_value(fmt, mag: Fraction, negative: bool, rm: int):
         qexp += 1
         e += 1
     if e > emax:
-        # Overflow (IEEE 754-2019 §7.4): the delivered value depends on the
+        # Overflow (IEEE 754-2019): the delivered value depends on the
         # direction; the magnitude that rounds back onto `max` under RTZ or a
         # direction pointing inward is *not* an overflow, only inexact.
         flags |= OF | NX
@@ -213,7 +213,7 @@ def round_fma(fmt, a, b, c, rm, high_half=0):
 
     total = value(fmt, a) * value(fmt, b) + value(fmt, c)
     if total == 0:
-        # IEEE 754-2019 §6.3: an exact zero from operands of opposite sign is
+        # IEEE 754-2019 : an exact zero from operands of opposite sign is
         # +0 except under roundTowardNegative; equal signs keep that sign.
         if is_zero(fmt, a) or is_zero(fmt, b):
             zsign = psign if psign == sign_of(fmt, c) else (1 if rm == RDN else 0)

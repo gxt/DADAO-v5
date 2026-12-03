@@ -24,7 +24,7 @@ independently-derived expected value (it does NOT rely on lit exit codes):
 
 The `-bios` image is the fixed Kaiwu-Tiny BootROM firmware built by
 ``make build-bootrom`` -- the only image the Tiny `-bios` option accepts
-(spec/Kaiwu §6; m13-testcases-036 removed the legacy 56-byte flat
+(spec/Kaiwu; m13-testcases-036 removed the legacy 56-byte flat
 BootROM firmware).  The raw `-kernel` application path is unchanged.
 
 The startup stub calls ``@main`` and reports the returned value (rd8) through
@@ -88,7 +88,7 @@ _DEFSYMS = [
 
 _TOOLCHAIN_BIN = str(_dadao_paths.host_toolchain_bin())
 
-# Machine fault exit codes (spec/Kaiwu §7.1): monitor 0xC0-0xFF
+# Machine fault exit codes (spec/Kaiwu): monitor 0xC0-0xFF
 # (bit5:4 = run mode, bit3:0 = cause index) and other cfx 0x80-0xBF
 # (bit5:0 = cfxHA).
 _MONITOR_FAULT_NAMES = {
@@ -107,7 +107,7 @@ DEFAULT_LLVM_MC = os.path.join(_TOOLCHAIN_BIN, "llvm-mc")
 DEFAULT_LLVM_OBJCOPY = os.path.join(_TOOLCHAIN_BIN, "llvm-objcopy")
 DEFAULT_QEMU = os.path.join(_TOOLCHAIN_BIN, "qemu-system-dadao")
 # Fixed Kaiwu-Tiny BootROM firmware (`make build-bootrom`; the same image
-# `bootrom-image` takes, spec/Kaiwu §6).  Resolved through the single
+# `bootrom-image` takes, spec/Kaiwu). Resolved through the single
 # source of truth for test artifacts (ADR-0016 D6/D7, tools/infra/paths.py), the
 # same way tests/unit/llvm/e2e/lit/lit.cfg.py's `%bootrom` is.  m13-testcases-036:
 # the legacy 56-byte `-bios` blob is no longer used by this gate.
@@ -397,7 +397,7 @@ def build_and_run(prog, tools, work_dir, timeout, verbose=False):
     if rc is None:
         res.reason = "qemu did not return an exit code"
         return res
-    # NOTE on fault detection: a machine fault (spec/Kaiwu §7.1: 0x80..0xFF
+    # NOTE on fault detection: a machine fault (spec/Kaiwu: 0x80..0xFF
     # is the other-cfx/monitor segment) is classified *before* the expected-value
     # comparison, so a faulting guest can never be a PASS even if an expected
     # value were wrong (load_programs also rejects such values).  Guest SYS_EXIT

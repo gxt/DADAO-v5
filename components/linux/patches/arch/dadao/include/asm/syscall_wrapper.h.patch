@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/syscall_wrapper.h b/arch/dadao/include/asm/syscall_wrapper.h
 new file mode 100644
-index 000000000..c12b02d94
+index 000000000..8c8173bc6
 --- /dev/null
 +++ b/arch/dadao/include/asm/syscall_wrapper.h
 @@ -0,0 +1,72 @@
@@ -13,8 +13,8 @@ index 000000000..c12b02d94
 + * with one positional register file, and wrong for this one only in *where the
 + * values come from*: DADAO splits its parameter registers by type — the n-th
 + * address argument travels in `rb(16+n)`, the n-th data argument in
-+ * `rd(16+n)`, each bank counted from 16 on its own (contract-syscall §3,
-+ * contract-abi §4.1).
++ * `rd(16+n)`, each bank counted from 16 on its own (contract-syscall,
++ * contract-abi).
 + *
 + * So this header keeps the generic chain exactly (`__se_sys_*` over
 + * `__SC_LONG`, `__SC_CAST` back to the declared types, `__SC_TEST`,

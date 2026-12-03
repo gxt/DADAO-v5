@@ -81,7 +81,7 @@ INIT_SOURCE = _REPO_ROOT / "tests" / "shared" / "init" / "init.c"
 TARGET = "dadao-unknown-elf"
 
 #: syscall names the MVP init is scoped to (`.tao/contracts/contract-syscall.md`
-#: §1.1; value comes from the kernel table, never from this list).
+#: ; value comes from the kernel table, never from this list).
 SYSCALL_NAMES = ("write", "getpid", "brk", "exit_group")
 
 #: libc entry points init.o may reference.  `___errno_location` is compiler

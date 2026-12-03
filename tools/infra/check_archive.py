@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check-archive: ``.tao/archive/M<i>/`` 归档结构 + 任务书字段门控（INFRA-116t / 117t）。
 
-规则真源 = ``docs/Process-04-里程碑归档规范.md`` §2/§4/§5/§6/§7/§8。
+规则真源 = docs/Process-04-里程碑归档规范.md /////。
 本门控把「归档目录只允许什么」与「每份册必须是什么态」落为**机械检查**：
 
   1. **三件套**：``README.md`` / ``m<i>-retrospective.md`` / ``issues-closed.md``
@@ -13,7 +13,7 @@
   4. **任务书字段**：模块子目录的每份 ``*.md`` 须有 ``**状态**``
      ∈ {``已验证``,``里程碑``}，``**项目里程碑**`` 的里程碑号 == 所在归档号
      （尾随历史括注按编号判定、不计错；**新归档应写裸 ``M<i>``**）。
-  5. **任务清单计数**：README §1 的模块计数 == 模块目录实际 ``*.md`` 数（现场统计）。
+  5. **任务清单计数**：README 的模块计数 == 模块目录实际 *.md 数（现场统计）。
   6. **任务流水对应**：README 的「任务流水 / changelog / 台账快照」节须有表格；
      编号列格式（M7+）要求流水 ID 集合 == 模块 ``t`` 册集合，或 == ``t`` 册 + ``m`` 册集合
      （``m`` 可入可不入流水），且行状态 == 任务书状态；日期列格式（M1–M6 历史
@@ -47,9 +47,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ARCHIVE_REL = Path(".tao") / "archive"
 
-# 模块子目录封闭集合（docs/Process-04 §5）。
+# 模块子目录封闭集合（docs/Process-04）。
 MODULES = ("chipyard", "gem5", "idl", "infra", "integ", "linux", "llvm", "qemu", "spec", "testcases")
-# 归档册终态（docs/Process-04 §4.1）：`已验证` / `里程碑`，精确值、不带括注
+# 归档册终态（docs/Process-04）：`已验证` / `里程碑`，精确值、不带括注
 # （不做 t/k/m 后缀映射：历史 `INTEG-037m` 记为 `已验证`）。
 TERMINAL_STATUS = ("已验证", "里程碑")
 # 任务流水节的同义标题（M1–M8 历史归档用 changelog / 台账快照）。
@@ -211,7 +211,7 @@ def _check_readme(mdir: Path, mnum: int, t_ids: set[str],
     titles = [h[2] for h in heads]
     summary: list[str] = []
 
-    # ⑤ 任务清单计数（§1）
+    # ⑤ 任务清单计数
     actual = {
         mod: len([p for p in (mdir / mod).glob("*.md")]) if (mdir / mod).is_dir() else 0
         for mod in MODULES

@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/Makefile b/arch/dadao/Makefile
 new file mode 100644
-index 000000000..ab03645c9
+index 000000000..1d9c50d1e
 --- /dev/null
 +++ b/arch/dadao/Makefile
 @@ -0,0 +1,43 @@
@@ -34,7 +34,7 @@ index 000000000..ab03645c9
 +
 +# CONFIG_MODULES=n in K0.  EXPORT_SYMBOL() would emit the modpost
 +# ".export_symbol" records with a GAS `.quad`, which the DADAO assembler
-+# rejects (spec/Toolchain-01 §7.1).  Export tables come back with modules.
++# rejects (spec/Toolchain-01).  Export tables come back with modules.
 +KBUILD_CFLAGS += -D__DISABLE_EXPORTS
 +
 +core-y += arch/dadao/kernel/ arch/dadao/mm/

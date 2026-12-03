@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/semihosting.cc b/src/arch/dadao/semihosting.cc
 new file mode 100644
-index 0000000..6a2c59b
+index 0000000..d2191d8
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.cc
 @@ -0,0 +1,192 @@
@@ -29,7 +29,7 @@ index 0000000..6a2c59b
 +{
 +
 +// The v5 service set is the 24 generic services plus SYS_SYNCCACHE (0x19),
-+// which the generic table does not list (ADR-0020 D3; spec/Kaiwu §5.3).
++// which the generic table does not list (ADR-0020 D3; spec/Kaiwu).
 +const std::map<uint64_t, Semihosting::SemiCall> Semihosting::calls{
 +        {SYS_OPEN, {"SYS_OPEN", &Semihosting::callOpen}},
 +        {SYS_CLOSE, {"SYS_CLOSE", &Semihosting::callClose}},
@@ -82,7 +82,7 @@ index 0000000..6a2c59b
 +    auto it = calls.find(op);
 +    if (it == calls.end()) {
 +        // Unknown service: loud failure with the number and the trap PC.  No
-+        // silent -ENOSYS / 0 return (spec/Kaiwu §5, task rule).
++        // silent -ENOSYS / 0 return (spec/Kaiwu, task rule).
 +        const Addr pc = tc->pcState().instAddr();
 +        fatal("DADAO FS: semihosting op %#x not implemented (pc=%#x)", op, pc);
 +    }
@@ -113,7 +113,7 @@ index 0000000..6a2c59b
 +    DPRINTF(Semihosting, "DADAO SYS_WRITEC('%c')\n", c);
 +    std::fwrite(&c, 1, 1, console);
 +    std::fflush(console);
-+    // No defined return value (spec §5.3): report QEMU's no-return marker.
++    // No defined return value (spec): report QEMU's no-return marker.
 +    return retOK(noReturnMark);
 +}
 +
@@ -125,7 +125,7 @@ index 0000000..6a2c59b
 +    portProxy(tc).readString(str, arg.addr);
 +    std::fwrite(str.data(), 1, str.size(), console);
 +    std::fflush(console);
-+    // No defined return value (spec §5.3): report QEMU's no-return marker.
++    // No defined return value (spec): report QEMU's no-return marker.
 +    return retOK(noReturnMark);
 +}
 +
@@ -143,7 +143,7 @@ index 0000000..6a2c59b
 +Semihosting::RetErrno
 +Semihosting::callElapsed32(ThreadContext *tc, InPlaceArg low, InPlaceArg high)
 +{
-+    // DADAO semihosting is always 64-bit (contract-semihosting §2), so this
++    // DADAO semihosting is always 64-bit (contract-semihosting), so this
 +    // entry is not reachable from a guest; it still shares the 64-bit helper
 +    // so no path can observe the old shifted unit.
 +    PortProxy &proxy = portProxy(tc);
@@ -165,7 +165,7 @@ index 0000000..6a2c59b
 +Semihosting::RetErrno
 +Semihosting::callTickFreq(ThreadContext *)
 +{
-+    // Same shared constant as SYS_ELAPSED (M11 baseline, spec §5.3 leaves the
++    // Same shared constant as SYS_ELAPSED (M11 baseline, spec leaves the
 +    // value open).  No argument is read and only rd8 is written by
 +    // Result<Abi, RetErrno>::store.
 +    return retOK(ticksPerSecond);

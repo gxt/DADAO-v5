@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """``check_node_cfx_adr0065.py`` -- Vast FS numeric probe for ADR-0065.
 
-Independent oracle: ``spec/DADAO-12`` §3.5/§3.6/§4.7/§5.2/§5.3/§5.4
+Independent oracle: spec/DADAO-12 /////
 (0.8.2) and ``.tao/adr/adr-0065-entry-mask-and-cfx-frame-layout.md``
 (D1-D6).  Nothing is derived from a gem5 observation.
 

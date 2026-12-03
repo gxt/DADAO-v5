@@ -32,7 +32,7 @@ index aa511a4..0321f91 100644
 + * pointers are *physical* addresses overrides this hook (a strong definition
 + * in ``target/<t>/common-semi-target.c`` replaces the weak default at link
 + * time); see ``target/dadao`` for DADAO, whose rule is fixed by
-+ * spec/Kaiwu §5.2 and contract-semihosting §2.
++ * spec/Kaiwu「调用约定（传参/返回寄存器）」 and contract-semihosting「调用约定」.
 + *
 + * Returns: the length in bytes (terminator excluded), or -1 when the string
 + *          cannot be read.

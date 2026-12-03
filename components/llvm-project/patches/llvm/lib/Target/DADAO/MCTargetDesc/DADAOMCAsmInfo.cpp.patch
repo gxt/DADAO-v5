@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCAsmInfo.cpp b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCAsmInfo.cpp
 new file mode 100644
-index 000000000..d164ba383
+index 000000000..5404ad51b
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCAsmInfo.cpp
 @@ -0,0 +1,106 @@
@@ -30,10 +30,10 @@ index 000000000..d164ba383
 +DADAOMCAsmInfo::DADAOMCAsmInfo(const Triple & /*TheTriple*/,
 +                                const MCTargetOptions &Options)
 +    : MCAsmInfoELF(Options) {
-+  // DADAO is big endian (contract-elf.md §1.1: EI_DATA = ELFDATA2MSB).
++  // DADAO is big endian (contract-elf.md: EI_DATA = ELFDATA2MSB).
 +  IsLittleEndian = false;
 +
-+  // Data directives (contract-asm.md §7.1 / Toolchain-01 §7.1): the ONLY data
++  // Data directives (contract-asm.md / Toolchain-01): the ONLY data
 +  // directives are the DADAO `.dd.*` set (Knuth/MMIX data lengths).  Without
 +  // these overrides the backend inherits the MCAsmInfo defaults and emits the
 +  // GAS names `.byte/.short/.long/.quad`, which MUST NOT be used.
@@ -43,7 +43,7 @@ index 000000000..d164ba383
 +  Data64bitsDirective = "\t.dd.o64\t";
 +
 +  // DADAO uses "@@" as the comment string and ";" as the statement separator
-+  // (Toolchain-01 §2.2 / contract-asm.md §2.2, 0.5.3).  A single '@' cannot be
++  // (Toolchain-01 / contract-asm.md, 0.5.3). A single '@' cannot be
 +  // used: clang emits ELF specifiers such as `.type add,@function` and
 +  // `.section ".note.GNU-stack","",@progbits`, which must not be swallowed.
 +  CommentString = "@@";
@@ -52,7 +52,7 @@ index 000000000..d164ba383
 +  // Disallow '#' as a comment character in any position (ADR-0013 D9).
 +  AllowAdditionalComments = false;
 +
-+  // Instruction alignment: 4 bytes (contract-isa.md §2.1: 32-bit instructions).
++  // Instruction alignment: 4 bytes (contract-isa.md: 32-bit instructions).
 +  MinInstAlignment = 4;
 +
 +  // DADAO assembly uses ".section" before ".bss".

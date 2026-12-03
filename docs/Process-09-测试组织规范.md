@@ -1,7 +1,7 @@
 # 测试组织规范（inst / arch / unit / tset）
 
 > **状态**：**生效（2026-10-27，P6 定稿）**。P1–P6 六期已全部落地（`TESTCASES-071t`…`TESTCASES-076t`）；
-> 本册现行口径 = 下文正文（§2/§6 里标注「迁移前快照」的历史段落只作沿革）。
+> 本册现行口径 = 下文正文（「现状事实」/「工具与 runner」里标注「迁移前快照」的历史段落只作沿革）。
 > **上位依据**：`docs/Process-07`（门控分层）、`docs/Process-08`（运行产物与日志）、`ADR-0016 D6`（测试产物根 `.dadao/tests`）。
 > **关键词**：**必须**（MUST）／**应当**（SHOULD）／**可以**（MAY）。
 > **前册**：`TESTCASES-067t`（2026-10-26）的盘点与主流调研；本册按用户 2026-10-26 的四分法重写。
@@ -15,7 +15,7 @@
 | scope | 测什么 | 平台 |
 |---|---|---|
 | **inst** | **每条指令/短序列**在平台上的执行语义 | **`system`（`qemu-system-dadao`）**；`user` 后置（`platforms` 字段预留） |
-| **arch** | **cfx 资源管理与权限控制**：trap/escape/cfx2rd/cfx2rc、inner/global/switch/instruction 掩码、异常 cause、per-hart/per-system、TIMER/power（UART / J / 多核不在本 scope，见 §1 注记） | 仅 `system` |
+| **arch** | **cfx 资源管理与权限控制**：trap/escape/cfx2rd/cfx2rc、inner/global/switch/instruction 掩码、异常 cause、per-hart/per-system、TIMER/power（UART / J / 多核不在本 scope，见「目标与范围」注记） | 仅 `system` |
 | **unit** | **各模块自身功能**：LLVM（MC/CodeGen）、lld、QEMU、picolibc（仅 picolibc 下跑）、仓库工具 | host / toolchain / system |
 | **tset** | **外部套件**（third-party test suites）在成品系统上的运行：libc-test、llvm-test-suite、Embench | `user`（成品系统） |
 
@@ -39,7 +39,7 @@
 > `run_m5_e2e.py` → `tools/testcases/arch/`（旧路径留薄 wrapper）；bootrom 三件
 > （`bootrom.S`/`bootrom_app.S`/`bootrom.lds`）→ `tests/shared/bootrom/`
 > （迁移期的 `tests/scripts/` 符号链接已由 P6 删除）。门控：`check-arch-smoke`（L2）/ `check-arch`（L3），旧名 `test-semihost`
-> 为别名。下文 §12「`min_rom_probe_*` → arch」的**落点**以 §6 为准（驱动进
+> 为别名。下文「资产 → scope 映射」里「`min_rom_probe_*` → arch」的**落点**以「工具与 runner」为准（驱动进
 > `tools/testcases/arch/`，`tests/arch/` 只放用例资产）。
 
 > **2026-10-27 更新（`TESTCASES-075t`，P5）**：三个 user-mode 上游套件驱动 →
@@ -73,7 +73,7 @@
 > **2026-10-27 更新（`TESTCASES-076t`，P6 收口）**：`tests/scripts/`、`tests/qemu/`、
 > `tools/integ/` **已删除**；共享 glue → `tests/shared/{crt0,linker,runtime}/`；
 > 旧 Make 目标名（`check-qemu-{smoke,semantics}` / `test-semihost` /
-> `check-{libc-test,llvm-ts,embench}-smoke`）已删。下文 §2 的计数是**迁移前快照**。
+> `check-{libc-test,llvm-ts,embench}-smoke`）已删。下文「现状事实」的计数是**迁移前快照**。
 
 > **2026-10-28 更新（`TESTCASES-084t`）**：顶层 `e2e/` → **`tests/unit/llvm/e2e/`**
 > （工具链 E2E 属 unit/lit，`check-lit` 同跑）；旧 `llvm/` 迁移期符号链接与
@@ -108,14 +108,14 @@ tests/
   shared/                   # 共享测试基础设施（非用例）
     bootrom/ linker/ crt0/ runtime/ macros/ expected/
   data/                     # 入库的机器可读测试输入/基线（非 scope，不成册、不进索引）
-  inst.yaml arch.yaml unit.yaml tset.yaml   # 根级 case 清单（见 §5）
+  inst.yaml arch.yaml unit.yaml tset.yaml   # 根级 case 清单（见「根级索引」）
   case-ledger.tsv           # 身份清单（生成物，L1 门控）
   README.md
 ```
 
 - **禁止** `inst/isa` 子层、`unit/tools`、`tests/index/`、`tests/manifest/`。
 - `tests/data/` 只放**被代码消费**的入库数据（语义矩阵、长尾基线 summary、冻结的
-  三平台报告）；它不是 scope：没有 `data.yaml`、不进 §5 的 case 清单与载体断言
+  三平台报告）；它不是 scope：没有 `data.yaml`、不进「根级索引」的 case 清单与载体断言
   （`m15-infra-004`；原 `.tao/knowledge/` 下 `refs/` 的活数据源在此落位）。
 - `tests/qemu/`（占位 README）**已删除**（`TESTCASES-076t`）；QEMU 组件测试将来落
   `tests/unit/qemu/`（现在为空，不建空目录）。
@@ -127,7 +127,7 @@ tests/
   都在 `tests/arch/` 内；`tools/testcases/arch/` 只保留跨 scope 共享部分，arch 专属探针
   按 `tests/arch/PLAN.md` 的迁移清单**待迁**（迁移完成前门控不变）。
 - `tests/arch/` 下的盘点/矩阵文件（如 `vast-arch-inventory.md`、`expected-divergences.yaml`）
-  是 scope 内的入库数据，与 `tests/data/` 同性质：不被 `tests/arch.yaml` 当载体、不进 §5 的 case 清单。
+  是 scope 内的入库数据，与 `tests/data/` 同性质：不被 `tests/arch.yaml` 当载体、不进「根级索引」的 case 清单。
 - `tests/arch` **只测 Kaiwu-Vast**；Tiny 的 hmon 用例移出 arch（`tests/unit/gem5/`，
   见 `tests/arch/PLAN.md`）。
 
@@ -170,11 +170,11 @@ tests/
   运行记录（`run.json`/`meta.json`/`*.log`/`.lit_test_times.txt`）天然排除。
   **产物数 == 0 ⇒ FAIL**（比较不能是空的）；`SCOPE=night` **显式拒绝**（报告不可逐字节复现）。
   `--inject CMD` 在两次生产之间执行一次注入，用于证明比较可达 FAIL（证据脚本用）。
-- **回归运行报告**（`Process-09 §8` Night 层）落 `night/<本地 YYYY-MM-DD-HH>/`，三件：
+- **回归运行报告**（`Process-09「门控分层（一个检查只在一层）」` Night 层）落 `night/<本地 YYYY-MM-DD-HH>/`，三件：
   `manifest.tsv`（表头 `scope<TAB>suite<TAB>rc<TAB>log`，逐成员一行）、
   `meta.json`（`command`/`started_utc`/`finished_utc` + `host`/`machine_id`/`git_commit`/`toolchain_id`）、`run.log`（汇总）。
   同日不覆盖（重跑须换日期或显式 `NIGHT_ALLOW_OVERWRITE=1`）。
-- **L3 报告**（`Process-09 §8` L3 层，`TESTCASES-083t`）落 `l3/<YYYYMMDDTHHMMSSZ>/`，三件
+- **L3 报告**（`Process-09「门控分层（一个检查只在一层）」` L3 层，`TESTCASES-083t`）落 `l3/<YYYYMMDDTHHMMSSZ>/`，三件
   同格式：`manifest.tsv`（逐成员 `scope<TAB>suite<TAB>rc<TAB>log`）、`meta.json`
   （`command`/`started_utc`/`finished_utc`/`commit`/`toolchain` 摘要）、`run.log`（汇总 +
   `[exit marker] rc=N`）。由 `make check-full` → `tools/testcases/l3_run.py` 写；同戳不覆盖。
@@ -218,7 +218,7 @@ tests/
 > `validate_vectors.NON_ID_CARRIERS` **逐文件**登记并由本索引覆盖 —— 不做目录级豁免。
 
 - **ID**：`inst-<ext>-nnn` / `arch-<cfx>-nnn` / `unit-<module>-nnn` / `tset-<suite>-nnn`。
-- **独立 oracle**：期望值来自 spec/契约/参考模型，不从 QEMU 输出反推（承接 `Process-05 §4`）。
+- **独立 oracle**：期望值来自 spec/契约/参考模型，不从 QEMU 输出反推（承接 `Process-05「移植原则」`）。
 - `check-*-index`（L1）：ID 唯一、文件存在、字段合法、scope/平台合法、计数现场派生。
 - **载体现行集 == 索引集**（L1，`tests/inst/**/*.S` 与 `tests/inst.yaml` 的 `file:` 双向断言）：缺载体、幽灵索引（指向不存在的载体）、同一载体重复引用，三类分别报出并 rc≠0——只查「索引里的文件存在」会漏掉「载体没进索引」。
 
@@ -318,7 +318,7 @@ tests/arch/
 - **L2（四 scope smoke）**：`check-inst-asm`（`.S` 载体全量；原 `check-inst-smoke` 的 YAML 代表集已随 YAML 退役删除，`m13-testcases-043`）、`check-arch-smoke`、`check-unit`、`check-tset-{libc,llvm,embench}-smoke` ⇒ `make check-modules`。**不含 FP 探针**（2026-10-27 用户裁定「L2 只保留四 scope smoke」）。
 - **L3（全量）**：`check-arch`（全 cfx）、**`check-unit-full`**（= `check-unit` + `check-lit-full`）、**FP 语义**（四类探针已全部退役：`rnd`/`minmax`/`fma` 由 `m13-testcases-044`、`clmul` 由 `m15-testcases-008`；现由 `tests/inst/07-floating-point/` 的 `.S` 载体（L2 `check-inst-asm`）+ `tests/unit/llvm/lit` + `e2e/lit` 承担）、`test-m6`（全量 lit + ir-lli + Embench E2E）⇒ `make check-full`；**inst 不在 L3 列**（`.S` 执行门控 = L2 `check-inst-asm`；原 `check-inst` 随 YAML 退役删除，Vast 的 ISA 执行覆盖明确放弃，`m13-testcases-043`）；运行时逐成员落 `.dadao/tests/l3/<UTC>/` 报告（`l3_run.py`），由里程碑层 `check-l3-report` 消费。
   - **一层一列**：`check-unit` 只在 L2 直接列出；L3 用 `check-unit-full`，它在 L3 只是
-    **前置依赖**（`Process-07 §4` 明文允许「被上层前置依赖而间接跑到不算重复」）。
+    **前置依赖**（`Process-07「层间不重复」` 明文允许「被上层前置依赖而间接跑到不算重复」）。
     **不设例外**（2026-10-27 用户裁定严格化）。
   - **tset 不在 L3 直接列出**（`TESTCASES-082t`，2026-10-27）：`check-tset-{libc,llvm,embench}-smoke`
     只在 **L2**；tset **full** 只在**回归运行**；`test-m6` 的 Embench E2E 属集成步骤，不构成 tset smoke 重复。
@@ -356,7 +356,7 @@ cmd: python3 tests/ee-tiny/run_inst_tiny.py --id add.si_riii_rd --platforms qemu
 
 ## 11. 迁移分期（先分解，再搬家）
 
-- **P0 分解**：本册 §12 的映射表 + 缺口清单（不移动文件）。
+- **P0 分解**：本册「资产 → scope 映射」的映射表 + 缺口清单（不移动文件）。
 - **P1 骨架**：建 `inst/arch/unit/tset/shared`、根级 `*.yaml`；旧目录不动。
 - **P2 inst**（**已完成：`TESTCASES-072t`**）：`vectors/isa` + 探针 → `inst/`；harness → `tools/testcases/lib+inst`；smoke 绿后进 L2（当时的 `check-inst-smoke` / `check-inst`；两者已于 `m13-testcases-043` 随 YAML 退役删除，现由 `check-inst-asm` 承担）。
 - **P3 arch**（**已完成：`TESTCASES-073t`**）：`llvm/codegen/m5` + `min_rom_probe_*` + bootrom
@@ -368,7 +368,7 @@ cmd: python3 tests/ee-tiny/run_inst_tiny.py --id add.si_riii_rd --platforms qemu
   smoke 后由 `TESTCASES-082t` 收口为「只 L2」、full 只回归运行）；新增
   `make night-run` / `check-night-report` / `clean-tests` / `test-repro`。
 
-### §12 资产 → scope 映射（P0）
+### 12. 资产 → scope 映射（P0）
 
 - `tests/vectors/isa/*` + `atomics/clmul` 探针 → **inst**（`fma/minmax/roundint` 探针已于 `testcases-044` 退役）
 - 旧 `llvm/` 的 `lit/MC`、`lit/CodeGen`、`codegen/m3/m4/m6`、`ir-lli` → **unit/llvm**
@@ -412,12 +412,12 @@ cmd: python3 tests/ee-tiny/run_inst_tiny.py --id add.si_riii_rd --platforms qemu
 | 里程碑快照（现场生成的矩阵） | `docs/TestReports/<M>-<主题>.md` | 是（只 `cp`，不手改） |
 | 人读结论（差分归因、阶段结论、口径/凡例） | `docs/TestReports/<M>-<主题>[-<后缀>].md` | 是 |
 
-- **命名**：`<M>-<主题>[-<后缀>].md`（`M` + 数字），不带日期（日期写册头），不建二级主题子目录（规则见 `docs/TestReports/README.md §1`）。
-- **必备四项**：每册头部写 **生成时间 / 数据来源 / 机器指纹 / 复现命令**（`docs/TestReports/README.md §3`）。
-- **禁止项**：运行期绝对路径（`/tmp/**`、`/home/**`、具体 `.work/**`）、手改快照数值、二级主题子目录、把本目录当任务书/知识库（`docs/TestReports/README.md §4`）。
-- **门控**：`make check-test-reports`（**L1**，登记见 `docs/Process-07 §1.1`）机械核 4 条静态断言：无运行期路径 / 快照首行 `<!-- 现场生成，勿手改 -->` / 文件名形态 / 册头四项。
+- **命名**：`<M>-<主题>[-<后缀>].md`（`M` + 数字），不带日期（日期写册头），不建二级主题子目录（规则见 `docs/TestReports/README.md`「命名」）。
+- **必备四项**：每册头部写 **生成时间 / 数据来源 / 机器指纹 / 复现命令**（`docs/TestReports/README.md`「每册必备四项」）。
+- **禁止项**：运行期绝对路径（`/tmp/**`、`/home/**`、具体 `.work/**`）、手改快照数值、二级主题子目录、把本目录当任务书/知识库（`docs/TestReports/README.md`「禁止项」）。
+- **门控**：`make check-test-reports`（**L1**，登记见 `docs/Process-07「门控登记：契约口径与里程碑收尾」`）机械核 4 条静态断言：无运行期路径 / 快照首行 `<!-- 现场生成，勿手改 -->` / 文件名形态 / 册头四项。
 
-### §15.1 四类产物归属：谁生成 / 是否入库（`m13-integ-001`）
+### 15.1 四类产物归属：谁生成 / 是否入库（`m13-integ-001`）
 
 上表按「给谁看」分；本表按**数据流四层**再补一列「谁生成」，两层不重叠、不改上表口径：
 
@@ -458,7 +458,7 @@ cmd: python3 tests/ee-tiny/run_inst_tiny.py --id add.si_riii_rd --platforms qemu
 - **状态机**：`pending → running → done|failed|timeout|blocked`；每次状态变更追加 `state.jsonl`（带 UTC、node、attempt）。
 - **幂等续跑**：启动时读 `done` 集合，跳过已完成；`failed/timeout` 可按 `--retry` 重排，**重试次数必须记录**。
 - **结果回传**：worker 把 `result.jsonl` 追加写本地后 `rsync`/`remote.py collect` 回主控机**合并**（不去重覆盖）。
-- **工作目录**：`<运行期目录>/<case-id>/`，含 `m5out/`、`run.log`、`meta.json`（`Process-08 §1.1`）。
+- **工作目录**：`<运行期目录>/<case-id>/`，含 `m5out/`、`run.log`、`meta.json`（`Process-08「每次测试跑 = 一个独立目录」`）。
 
 ### 16.4 禁止（MUST NOT）
 

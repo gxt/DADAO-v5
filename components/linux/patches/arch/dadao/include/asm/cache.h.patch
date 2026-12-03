@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/cache.h b/arch/dadao/include/asm/cache.h
 new file mode 100644
-index 000000000..46e94f749
+index 000000000..2f50a6c25
 --- /dev/null
 +++ b/arch/dadao/include/asm/cache.h
 @@ -0,0 +1,12 @@
@@ -8,7 +8,7 @@ index 000000000..46e94f749
 +#ifndef __ASM_CACHE_H
 +#define __ASM_CACHE_H
 +
-+/* K0 introduces no cache/LLC (contract-linux-boot §6: cache/LLC 不引入). */
++/* K0 introduces no cache/LLC (contract-linux-boot: cache/LLC 不引入). */
 +#define L1_CACHE_SHIFT		7
 +#define L1_CACHE_BYTES		(1 << L1_CACHE_SHIFT)
 +

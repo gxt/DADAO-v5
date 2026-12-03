@@ -671,7 +671,7 @@ def render(rows, sources):
 def _display(path):
     """Identity path for the committed book: repo-relative or basename.
 
-    `docs/TestReports/README.md §4` forbids runtime absolute paths, and engine
+    `docs/TestReports/README.md ` forbids runtime absolute paths, and engine
     identity stays anchored by md5/commit, so a path outside the repo is
     rendered as its basename (`run_parity._display_path` does the same).
     """

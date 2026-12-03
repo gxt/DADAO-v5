@@ -23,7 +23,7 @@ index e7c56af..a5c4122 100644
 + * the host persona is queried with the raw syscall. */
 +
 +/*
-+ * Initial stack top (spec/DADAO-21 §3.5, contract-abi.md §2.4):
++ * Initial stack top (spec/DADAO-21「进程初始上下文（Kaiwu-Vast Linux）」, contract-abi.md「进程初始上下文（Kaiwu-Vast Linux）」):
 + * sp_top = randomize_stack_top(STACK_TOP), mirroring Linux mm/util.c.  With
 + * ASLR enabled (ADDR_NO_RANDOMIZE clear, the PF_RANDOMIZE equivalent) it
 + * moves down by up to TARGET_STACK_RND_MASK pages; with ASLR disabled
@@ -88,7 +88,7 @@ index e7c56af..a5c4122 100644
      }
 +#ifdef TARGET_STACK_TOP
 +    /*
-+     * DADAO (spec/DADAO-21 §3.5, contract-abi.md §2.4): the initial stack
++     * DADAO (spec/DADAO-21「进程初始上下文（Kaiwu-Vast Linux）」, contract-abi.md「进程初始上下文（Kaiwu-Vast Linux）」): the initial stack
 +     * data must stay below the top TARGET_MEMRAS_SIZE bytes, which are
 +     * reserved for the MemRAS spill area at [sp_top-64K, sp_top), so pin the
 +     * whole initial stack VMA to sp_top.  The top TARGET_MEMRAS_SIZE bytes

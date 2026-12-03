@@ -2,7 +2,7 @@
 """check_l3_report.py -- L3 报告**存在性 + 结构 + 覆盖 + 结果**门控
 （TESTCASES-083t，里程碑收尾专项）。
 
-判据（``docs/Process-07 §1.1`` / ``docs/Process-09 §8``：只消费报告，**不内联跑
+判据（docs/Process-07 / docs/Process-09：只消费报告，**不内联跑
 长套件**）
 ---------------------------------------------------------------------------
 报告根：``<test-artifacts>/l3/<YYYYMMDDTHHMMSSZ>/``（``l3_run.py`` 写）

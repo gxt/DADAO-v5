@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/processor.h b/arch/dadao/include/asm/processor.h
 new file mode 100644
-index 000000000..17c4c9af9
+index 000000000..2e1f22898
 --- /dev/null
 +++ b/arch/dadao/include/asm/processor.h
 @@ -0,0 +1,154 @@
@@ -26,30 +26,30 @@ index 000000000..17c4c9af9
 + *   `sp`  — `rb1`, the task's kernel stack pointer; the scheduler moves it.
 + *   `ra`  — if non-zero, a *fresh* task's entry point.  `copy_thread()` sets it
 + *           for a new task, whose return-address stack is empty (RACNT = 0,
-+ *           spec/SimRISC-00 §2.4: "一个用户进程开始执行时，RegRAS 全部初始化为
++ *           spec/SimRISC-00: "一个用户进程开始执行时，RegRAS 全部初始化为
 + *           全零"), so there is no `ret` to make and the switch jumps there
 + *           instead.  It is 0 for a task that was switched out normally.
-+ *   `rd[]`/`rb[]` — the callee-saved blocks of contract-abi §4.5, `rd32-rd63`
++ *   `rd[]`/`rb[]` — the callee-saved blocks of contract-abi, `rd32-rd63`
 + *           and `rb32-rb63`.  Stored as their own arrays so that one block
-+ *           transfer each (`stm.o`/`ldm.o`, spec/SimRISC-01 §1-§4) moves a whole
++ *           transfer each (`stm.o`/`ldm.o`, spec/SimRISC-01 -) moves a whole
 + *           bank: the first entry of `rd[]` is `rd32`, of `rb[]` is `rb32`.
 + *   `fp`  — `rb2`, the frame pointer of the C frame the task is suspended in.
-+ *           It is not part of the CSR block (contract-abi §4.5: "rb2 不在 CSR，
++ *           It is not part of the CSR block (contract-abi: "rb2 不在 CSR，
 + *           作 FP 时由 prologue 保存"), but a *context switch* suspends a live C
 + *           frame, and that frame's epilogue restores `SP = rb2` — so a task
 + *           that comes back with another task's `rb2` continues on the other
 + *           task's stack.  Measured, not assumed: without this field the probe
 + *           saw the boot task resume with a kernel thread's `SP` and `current`.
 + *   `ras[]` — the return-address stack: `ra0` ({RACNT, MRPTR}, spec/SimRISC-00
-+ *           §2.4) followed by the 63 entries `ra1-ra63`.  It is per task for
++ * followed by the 63 entries `ra1-ra63`.  It is per task for
 + *           the same reason the banks are: a switch suspends a live `call`
 + *           chain, and `ret` on resume must pop *this* task's return address
-+ *           (contract-abi §2.3 — the `call`/`ret` pairing must not break across
++ * (contract-abi  — the `call`/`ret` pairing must not break across
 + *           the switch point).  The hardware only exposes the RAS as registers,
 + *           so the block transfers of asm/entry.h are the way to move it;
 + *           saving it per task is what keeps `RACNT`/`MRPTR` and the entries
 + *           consistent with the suspended chain.  See the note in the task book
-+ *           (m14-linux-017 待裁定 3) for why "save the whole array" is the
++ * (m14-linux-017 待裁定 3) for why "save the whole array" is the
 + *           minimal correct shape here.
 + *
 + * Not switched, and why:
@@ -59,14 +59,14 @@ index 000000000..17c4c9af9
 + *           entry/exit frame (`m14-linux-022`, asm/entry.h), so a context
 + *           switch neither saves nor restores it: the frame of the task that is
 + *           suspended always carries the FP half.  The field stays declared as
-+ *           the record of that contract (contract-abi §4.5 and the K4 process
++ *           the record of that contract (contract-abi and the K4 process
 + *           gate read `thread_struct` as the task's context).
 + *   `tp`   — `rb3` (rbtp).  The kernel never uses a thread pointer (`rb3 = 0`
 + *           in every kernel context), and the user's `rb3` travels in its
 + *           `pt_regs`; touching it in `__switch_to` would be a kernel-side
 + *           leak of user state.
 + *   `ip`   — not callee-saved: it lives in the saved `pt_regs` on the task
-+ *           stack (`task_pt_regs()`) and comes back through `ret_from_fork` /
++ *           stack (`task_pt_regs()`) and comes back through `ret_from_fork`
 + *           the user-mode exit.
 + */
 +struct thread_struct {
@@ -96,7 +96,7 @@ index 000000000..17c4c9af9
 +	 * The initial user stack top `setup_arg_pages()` was given
 +	 * (`randomize_stack_top(STACK_TOP)`), kept from exec to
 +	 * `start_thread()`.  It is the top of the 64 KiB MemRAS
-+	 * (`[stack_top - DADAO_MEMRAS_SIZE, stack_top)`, spec/DADAO-21 §3.5),
++	 * (`[stack_top - DADAO_MEMRAS_SIZE, stack_top)`, spec/DADAO-21),
 +	 * so it must follow stack randomisation rather than being re-derived
 +	 * from `TASK_SIZE`.  Only an exec sets it; a forked task inherits its
 +	 * parent's `ra0` in the copied frame instead.
@@ -119,7 +119,7 @@ index 000000000..17c4c9af9
 +#define STACK_TOP_MAX		TASK_SIZE
 +
 +/*
-+ * DADAO-21 §3.5: the top 64 KiB below the *initial* stack top is the MemRAS,
++ * DADAO-21: the top 64 KiB below the *initial* stack top is the MemRAS,
 + * and all initial stack data (argc/argv/envp/auxv/strings) lives below it.
 + *
 + * `STACK_TOP_INIT_GAP` is the extra slack `create_init_stack_vma()` leaves

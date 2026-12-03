@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TESTCASES-094t §2: minimal two-cfx asynchronous-capture probe (ADR-0061 R2).
+"""TESTCASES-094t : minimal two-cfx asynchronous-capture probe (ADR-0061 R2).
 
 Purpose (ownership decision, not a replacement for INTEG-050t/051t): decide
 whether a failure to deliver TIMER (source cfxha 15) / PMEM_DMA (source cfxha
@@ -7,7 +7,7 @@ whether a failure to deliver TIMER (source cfxha 15) / PMEM_DMA (source cfxha
 no harness beyond what is needed to observe deliveries, and no INTEG-050t/051t
 code.
 
-Model under test (ADR-0061 R2, spec/DADAO-12 §4.7/§5.1/§5.4):
+Model under test (ADR-0061 R2, spec/DADAO-12):
 
   * every asynchronous source is delivered to ``cfx_hart`` (cfxha 15) through
     its supv single vector ``cg15 rc15`` / ``rc6``; the source identity is the
@@ -27,10 +27,10 @@ Model under test (ADR-0061 R2, spec/DADAO-12 §4.7/§5.1/§5.4):
     changes.  ``imms18 = 3`` and a non-zero SBZ field raise ``ILLI``.
 
 Expectations are derived by hand from the frozen spec / contract:
-  - spec/DADAO-12 §4.7 (cfx_hart cg15 seven slots, timer), §4.9 (cfx_pmem DMA),
-    §5.1 (escape frame selector), §5.4 (capture buffer, mask/pending, one
-    frame, every entry overwrites), §3.6 (cause ids);
-  - .tao/contracts/contract-see.md §3 «统一异步中断» (hart-first, one frame);
+  - spec/DADAO-12 (cfx_hart cg15 seven slots, timer), (cfx_pmem DMA),
+     (escape frame selector), (capture buffer, mask/pending, one
+    frame, every entry overwrites), (cause ids);
+  - .tao/contracts/contract-see.md «统一异步中断» (hart-first, one frame);
   - ADR-0061 R2.
 Never from the QEMU implementation.
 
@@ -79,7 +79,7 @@ HART_HA, PMEM_HA, SMON_HA, HMON_HA = 15, 32, 2, 3
 HART_CG, HART_TIMER_CG, PMEM_DMA_CG = 8, 16, 15
 MON_CG, MON_MASK_RC = 15, 3
 
-# cfx_hart cg15 (DADAO-12 §4.7; ADR-0061 D7): rc0..rc6, rc7-rc15 reserved.
+# cfx_hart cg15 (DADAO-12 ; ADR-0061 D7): rc0..rc6, rc7-rc15 reserved.
 RC_PREV_MODE, RC_PREV_CFX, RC_CAUSE_IP = 0, 1, 2
 RC_FRAME, RC_PENDING, RC_VECTOR, RC_SWITCH = 4, 5, 15, 14
 # cg5 sync frame / cg4 counters / cg3 vectors+delegation.
@@ -216,7 +216,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t §0)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t)."""
     return _prelude.exit_seq(code)
 
 
@@ -357,7 +357,7 @@ def build_smon_handler():
 
 def build_hart_sync_handler():
     """cfx_hart's own supv vector: `escape` frame errors raise CFXESC in the
-    *current cfx* (§5.1), i.e. here.  Record the cause and skip the word."""
+    *current cfx* , i.e. here. Record the cause and skip the word."""
     a = Asm()
     a.emit(cfx2rd(HART_HA, 5, CG5_CAUSE_ID_RC, 30))
     a.emit(*load_rd(31, CFXESC))

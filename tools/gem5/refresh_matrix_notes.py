@@ -14,7 +14,7 @@ other than this data file (the matrix itself lives under ``tests/data/``):
   ``rdhb == rd0`` is ILLI, plus the F8.1 reservation granularity);
 * ``g1_note`` for the 8 ``convert_f2i`` rows (SPEC-181t F5.3: finite inexact
   raises NX);
-* ``g1_note`` for the 12 ``contract-fp §5`` arithmetic rows (SPEC-181t F5.1
+* g1_note for the 12 contract-fp arithmetic rows (SPEC-181t F5.1
   ``rem`` and F5.2 C1 ``sclb`` third source ``rdHD``);
 * ``exceptions`` of the 12 ``sc.*`` rows (append the missing ILLI rule);
 * ``semantics``/``operands`` of ``ftsclb``/``fosclb`` (``rfHD`` -> ``rdHD``,

@@ -10,15 +10,15 @@ What this tool does
 3. checks stdout, exit status, syscall-contract observations and the dynamic
    loader's auxv against values derived **independently** of the emulator.
 
-Independent oracle (contract-syscall.md §5 / contract-dynlink.md §8)
+Independent oracle (contract-syscall.md / contract-dynlink.md)
 --------------------------------------------------------------------
 * ELF facts (``e_entry``, ``e_phnum``, ``e_phentsize``, the raw ``PT_INTERP``
   payload, the relocation-type inventory) are parsed from the files here;
 * ``-errno`` values come from the host kernel uapi headers
   (``asm-generic/errno*.h``), not from qemu or from the musl port;
 * program output is fixed by the sources embedded in this file;
-* the guest page size (64 KiB) is fixed here from spec/DADAO-12 §2.2.2
-  (``VA[15:00]`` in-page offset) and contract-elf.md §5.3 (``p_align`` 0x10000),
+* the guest page size (64 KiB) is fixed here from spec/DADAO-12
+  (VA[15:00] in-page offset) and contract-elf.md (p_align 0x10000),
   not read back from qemu;
 * the guest rlimit expectations (RLIMIT_AS caps every mapping, RLIMIT_DATA caps
   writable private mappings with the kernel's cur=0 workaround, read-only and
@@ -63,7 +63,7 @@ TARGET = "dadao-unknown-elf"
 DYNAMIC_LINKER = "/lib/ld-musl-dadao.so.1"
 
 # DADAO normal page = 64 KiB: the in-page offset is VA[15:00] (16 bits),
-# spec/DADAO-12 §2.2.2 "普通页的地址转换", and contract-elf.md §5.3 makes
+# spec/DADAO-12 "普通页的地址转换", and contract-elf.md makes
 # 0x10000 the default p_align.  Fixed here independently of the emulator: the
 # assertion must fail if qemu reports anything else (4 KiB was a QEMU bug).
 PAGE_SIZE = 1 << 16
@@ -114,7 +114,7 @@ int main(void)
 """
 
 # Multi-byte structures must cross the host<->guest boundary in TARGET byte
-# order (big-endian, contract-elf.md §1):
+# order (big-endian, contract-elf.md):
 #   * writev: the iovec array (base/len, 8 B each) is read FROM guest memory;
 #   * fstat : the stat structure (st_size among others) is written TO guest
 #             memory.
@@ -144,7 +144,7 @@ int main(void)
 
 # Raw umon trap, bypassing musl's __syscall_ret(), so the value in rd8 is
 # observed directly.  ABI: nr rd15, data args rd16+, address args rb16+,
-# result/errno in rd8 (contract-syscall.md §2/§3/§4).
+# result/errno in rd8 (contract-syscall.md).
 RAW_C = r"""
 #include <unistd.h>
 #include <stdio.h>
@@ -228,7 +228,7 @@ int main(void)
 # writable mappings are not data), not from qemu.
 #
 # The page size is written as 65536 here on purpose: the probe must not learn
-# it from the emulator (spec/DADAO-12 §2.2.2).
+# it from the emulator (spec/DADAO-12).
 #
 # Not probed: brk().  The DADAO musl port's public brk() returns -ENOMEM
 # unconditionally and its syscall(SYS_brk, ...) wrapper mis-passes the

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Semihosting 时基判据门控 (m20-spec-004).
 
-`ADR-0058 D1` / `contract-semihosting §3`：`SYS_ELAPSED` 的 tick **由实现定义**
+`ADR-0058 D1` / `contract-semihosting `：`SYS_ELAPSED` 的 tick **由实现定义**
 （允许宿主时钟），`SYS_TICKFREQ` 只描述该 tick。semihosting 时间只可用于宿主侧
 liveness、看门狗与日志时间戳；**不得**进入性能/超时判据（改用 `cfx_time` 或
 指令数/周期）。

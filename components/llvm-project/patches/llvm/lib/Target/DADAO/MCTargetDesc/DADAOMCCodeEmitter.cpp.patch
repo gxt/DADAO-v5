@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCCodeEmitter.cpp b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCCodeEmitter.cpp
 new file mode 100644
-index 000000000..9df889d7b
+index 000000000..94655eb38
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCCodeEmitter.cpp
 @@ -0,0 +1,318 @@
@@ -199,7 +199,7 @@ index 000000000..9df889d7b
 +  }
 +  // `aip.si`'s immediate is already the encoded 4 KiB block count: the AsmParser
 +  // converts the byte operand (imms30) into it, exactly like the x4
-+  // jump/branch byte offsets (Toolchain-01 §3.2/§5).  Nothing to shift here.
++  // jump/branch byte offsets (Toolchain-01). Nothing to shift here.
 +  if (MCOp.isImm())
 +    return static_cast<unsigned>(MCOp.getImm());
 +
@@ -213,7 +213,7 @@ index 000000000..9df889d7b
 +  // (`%tls_dtpmod`/`%tls_dtprel`/`%tls_tprel`), i.e. a data field.  There is no
 +  // instruction field that could hold a module id or a TLS offset, so reaching
 +  // one here is an explicit error rather than a silent ABS48/REL12 field
-+  // (LLVM-117t; contract-dynlink.md §4.3).
++  // (LLVM-117t; contract-dynlink.md).
 +  if (Spec == DADAO::S_TLS_DTPMOD || Spec == DADAO::S_TLS_DTPREL ||
 +      Spec == DADAO::S_TLS_TPREL) {
 +    Ctx.reportError(Expr->getLoc(),
@@ -224,7 +224,7 @@ index 000000000..9df889d7b
 +  }
 +
 +  // IP-relative hi/lo pair (ADR-0029 D2/D3; ADR-0019 D12; contract-elf.md
-+  // §2.2/§3.1) -- the explicit pairing of the GOT/PLT address formation:
++  // ) -- the explicit pairing of the GOT/PLT address formation:
 +  //   aip.si rbX, <sym>                   -> R_DADAO_PCREL_HI (imms18)
 +  //   ld.o rbX, [rbX, %pcrel_lo(<site>)]  -> R_DADAO_PCREL_LO (imms12, the
 +  //                                          record carries the pairing site)
@@ -232,7 +232,7 @@ index 000000000..9df889d7b
 +  // operand selects the high type there.  The low half must be explicit:
 +  // `ld.o rbX, [rbX, sym]` without a specifier stays a base-relative access
 +  // (R_DADAO_ABS12 / R_DADAO_REL12) -- selecting the paired type implicitly
-+  // would silently change the meaning of existing code (contract-elf.md §2.2:
++  // would silently change the meaning of existing code (contract-elf.md:
 +  // the two kinds must be distinguishable from the assembly alone).
 +  // Diagnostics below point at the operand's own source location: an MCOperand
 +  // carries no location, and `MCExpr::getLoc()` is exactly what the fixup
@@ -267,7 +267,7 @@ index 000000000..9df889d7b
 +
 +  // Address construction (set.zw / or.w / andn.w): the symbol expression is an
 +  // absolute 48-bit address.  Emit an ABS48 fixup (PCRel=false); the explicit
-+  // addend A travels in r_addend (RELA).  Source: contract-elf.md §2–§3
++  // addend A travels in r_addend (RELA).  Source: contract-elf.md
 +  // (ADR-0019 §D3–§D5).
 +  if (isAddressConstructionInstr(Inst.getOpcode())) {
 +    Fixups.push_back(MCFixup::create(0, MCOp.getExpr(),
@@ -282,7 +282,7 @@ index 000000000..9df889d7b
 +  //   base rb1..rb63  -> R_DADAO_ABS12 : base-relative byte offset, S + A
 +  // Both use the imms12 (byte) field.  Picking REL20 here (the emitter's old
 +  // default) was wrong: REL20 is an 18-bit *word* branch offset (ISS-151).
-+  // Source: contract-elf.md §2.2/§3.1 (ADR-0021 §D1-D3).
++  // Source: contract-elf.md (ADR-0021 §D1-D3).
 +  if (isLoadStoreInstr(Inst.getOpcode())) {
 +    assert(Inst.getNumOperands() >= 2 && Inst.getOperand(1).isReg() &&
 +           "ld/st base register operand missing");
@@ -311,7 +311,7 @@ index 000000000..9df889d7b
 +  // Get the binary encoding from TableGen-generated code.
 +  uint32_t Bits = getBinaryCodeForInstr(MI, Fixups, STI);
 +
-+  // DADAO is big-endian (contract-isa.md §1.6).
++  // DADAO is big-endian (contract-isa.md).
 +  // Write 4 bytes in big-endian order.
 +  char Bytes[4];
 +  support::endian::write32be(Bytes, Bits);

@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/time.c b/arch/dadao/kernel/time.c
 new file mode 100644
-index 000000000..aed3ecc10
+index 000000000..3cf7ac63e
 --- /dev/null
 +++ b/arch/dadao/kernel/time.c
 @@ -0,0 +1,955 @@
@@ -8,8 +8,8 @@ index 000000000..aed3ecc10
 +/*
 + * DADAO time base and single-hart timer.
 + *
-+ * Register semantics are frozen by contract-see §3 (from spec/DADAO-12 §4.7 and
-+ * §4.9); §6.5 only adds the kernel-side gaps:
++ * Register semantics are frozen by contract-see (from spec/DADAO-12);
++ * the kernel-side gaps are:
 + *
 + *   - the kernel may touch `cfx_time` and `cfx_hart` because the boot SEE
 + *     opened them (tests/shared/bootrom/k0/hmon.S) — without that the first
@@ -32,7 +32,7 @@ index 000000000..aed3ecc10
 + *                jiffies clock and what makes `update_wall_time()` advance.
 + *   clockevent   `dadao_clock_event_device` over the `cfx_hart` one-shot
 + *                compare register: `set_next_event(delta)` writes the
-+ *                *absolute* deadline `cfx_time + delta` (contract-see §3),
++ *                *absolute* deadline `cfx_time + delta` (contract-see),
 + *                `set_state_*` writes `timer_ctrl` (ENABLE/IMASK).  Only
 + *                ONESHOT is advertised: the compare register has no periodic
 + *                reload, so the tick's oneshot loop re-programs every delivery.
@@ -72,7 +72,7 @@ index 000000000..aed3ecc10
 +#include <asm/trap.h>
 +
 +/*
-+ * Named boot verdicts.  Guest FAIL segment of spec/Kaiwu §7.1 (0x01-0x7f,
++ * Named boot verdicts.  Guest FAIL segment of spec/Kaiwu (0x01-0x7f,
 + * value = check point index); head.S owns 0x01-0x03, setup.c 0x04-0x08,
 + * mm/k1_pt.c 0x09-0x0c, trap.S 0x0d, traps.c 0x0e/0x0f, so this task starts at
 + * 0x10.  They stay <= 0x7f because the semihosting SYS_EXIT subcode IS the host
@@ -83,7 +83,7 @@ index 000000000..aed3ecc10
 +
 +#define K2_TIME_SLOTS		8	/* samples kept for the report; >= ticks */
 +
-+/* cfx_hart cg15: the entrance record (prev mode / cause ip); §4.7. */
++/* cfx_hart cg15: the entrance record (prev mode / cause ip). */
 +#define CFX_HART_CG_ASYNC		15
 +#define CFX_HART_RC_ASYNC_PREV_MODE	0
 +#define CFX_HART_RC_ASYNC_CAUSE_IP	3
@@ -147,11 +147,11 @@ index 000000000..aed3ecc10
 +}
 +
 +/* -------------------------------------------------------------------------
-+ * clocksource: cfx_time (contract-see §3: 1 GHz, 1 count = 1 ns, 64-bit)
++ * clocksource: cfx_time (contract-see: 1 GHz, 1 count = 1 ns, 64-bit)
 + * ------------------------------------------------------------------------- */
 +
 +/*
-+ * `cfx2rd` returns the whole 64-bit count in one instruction (§4.10), so the
++ * `cfx2rd` returns the whole 64-bit count in one instruction, so the
 + * clocksource read has no high/low tear and needs no seqcount of its own.  The
 + * counter is continuous (monotone since reset), hence CLOCK_SOURCE_IS_CONTINUOUS
 + * and no wrap handling.
@@ -179,13 +179,13 @@ index 000000000..aed3ecc10
 +};
 +
 +/* -------------------------------------------------------------------------
-+ * clockevent: cfx_hart's one-shot compare register (contract-see §3)
++ * clockevent: cfx_hart's one-shot compare register (contract-see)
 + * ------------------------------------------------------------------------- */
 +
 +/*
 + * `set_next_event()` takes a *delta* in counts; the hardware `timer_cmp` is an
 + * absolute `cfx_time` value, so the conversion happens here.  Writing `cmp`
-+ * cancels the previous deadline and clears the pending bit (§3), which is what
++ * cancels the previous deadline and clears the pending bit, which is what
 + * lets the tick replace a deadline that has not fired yet.
 + */
 +static int dadao_clockevent_next_event(unsigned long delta,
@@ -202,7 +202,7 @@ index 000000000..aed3ecc10
 +	return 0;
 +}
 +
-+/* Cancel the deadline: ENABLE off (no new event, §4.7), then the "never"
++/* Cancel the deadline: ENABLE off (no new event), then the "never"
 + * compare value and an ack of whatever pending bit the last expiry left. */
 +static int dadao_clockevent_shutdown(struct clock_event_device *dev)
 +{
@@ -319,8 +319,8 @@ index 000000000..aed3ecc10
 +
 +/*
 + * A delivered source this kernel has no handler for (IPI is not implemented at
-+ * K2, contract-see §3).  It is an *abnormal termination*, not a self-check
-+ * verdict, so it takes the §7.1 monitor segment with the frame's entry mode and
++ * K2, contract-see).  It is an *abnormal termination*, not a self-check
++ * verdict, so it takes the monitor segment with the frame's entry mode and
 + * the cause's bit index — the same encoding dadao_die() uses for synchronous
 + * causes.
 + */
@@ -328,7 +328,7 @@ index 000000000..aed3ecc10
 +{
 +	extern unsigned long dadao_async_prev_mode;
 +	unsigned long mode = READ_ONCE(dadao_async_prev_mode) & 0x3;
-+	/* spec/Kaiwu §7.1: 0xc0 | mode << 4 | bit index of the cause id.
++	/* spec/Kaiwu: 0xc0 | mode << 4 | bit index of the cause id.
 +	 * A zero cause id has no bit index; it is not an event this entry can
 +	 * classify, so it keeps 0 instead of calling __ffs(0). */
 +	unsigned long index = cause ? ((unsigned long)__ffs(cause) & 0xf) : 0UL;
@@ -357,7 +357,7 @@ index 000000000..aed3ecc10
 +
 +/*
 + * The whole 64-bit `cfx_time_value` comes back in one `cfx2rd` (the register is
-+ * 64-bit wide, spec/DADAO-12 §4.9), so there is no high/low pair to be torn by
++ * 64-bit wide, spec/DADAO-12), so there is no high/low pair to be torn by
 + * an interrupt — the invariant this port relies on when it samples the time
 + * from inside the asynchronous handler.
 + */
@@ -412,7 +412,7 @@ index 000000000..aed3ecc10
 + * ------------------------------------------------------------------------- */
 +
 +/*
-+ * One delivered TIMER.  `cause_info` is 0 for this source (§4.7), checked by
++ * One delivered TIMER 的 `cause_info` is 0 for this source, checked by
 + * the caller.
 + *
 + * Two implementations, selected at compile time by the image, never at run
@@ -430,7 +430,7 @@ index 000000000..aed3ecc10
 +
 +	/*
 +	 * "Read the counter -> update it -> write the compare/ctrl pair" is one
-+	 * unit (task m14-linux-008 §2): with the source masked, no tick can
++	 * unit (task m14-linux-008): with the source masked, no tick can
 +	 * observe the bookkeeping half-done and no re-arm can race the previous
 +	 * one.  Inside an asynchronous frame the stub has already closed the
 +	 * running mode monitor's row (kernel/async_trap.S), so nesting is
@@ -515,7 +515,7 @@ index 000000000..aed3ecc10
 +	 * knob for its body and restores the state it inherited afterwards (what
 +	 * `irqentry_enter()`/`irq_exit()` do elsewhere).  That inherited state
 +	 * is the row the async stub closed (kernel/async_trap.S), so nested
-+	 * delivery stays impossible while the frame is live (contract-see §6.3).
++	 * delivery stays impossible while the frame is live (contract-see).
 +	 */
 +	flags = arch_local_save_flags();
 +	arch_local_irq_disable();
@@ -551,7 +551,7 @@ index 000000000..aed3ecc10
 + * are in the globals below, the register file is in @regs (the task frame for a
 + * user delivery, the static async frame for a kernel one).  One capture may
 + * carry several sources; the bit index is the source cfxha (TIMER 15,
-+ * PMEM_DMA 32, DADAO-12 §5.4).
++ * PMEM_DMA 32, DADAO-12).
 + */
 +extern unsigned long dadao_async_prev_mode;
 +extern unsigned long dadao_async_prev_cfx;
@@ -644,7 +644,7 @@ index 000000000..aed3ecc10
 +
 +/*
 + * The source registered with sched_clock (m14-linux-044): cfx_time, which
-+ * counts nanoseconds directly (contract-see §3).
++ * counts nanoseconds directly (contract-see).
 + */
 +static u64 dadao_sched_clock_read(void)
 +{
@@ -700,7 +700,7 @@ index 000000000..aed3ecc10
 +	 *
 +	 * min_delta = 100 counts (100 ns at 1 GHz): comfortably above the
 +	 * `cfx2rd` read cost and the delivery granularity of the machine
-+	 * (`spec/DADAO-12 §5` checks delivery at instruction boundaries), while
++	 * (`spec/DADAO-12` checks delivery at instruction boundaries), while
 +	 * far below one period.  max_delta is the whole 64-bit range: the
 +	 * compare register is 64-bit and absolute.
 +	 */
@@ -820,7 +820,7 @@ index 000000000..aed3ecc10
 +	dadao_sample_on = 0;
 +	/*
 +	 * Freeze the series before reporting it: the timer is stopped here so no
-+	 * tick can arrive between the report and the exit (task §5), and so the
++	 * tick can arrive between the report and the exit (task), and so the
 +	 * printed count is exactly the series that was waited for.
 +	 */
 +	dadao_timer_stop();
@@ -844,7 +844,7 @@ index 000000000..aed3ecc10
 +			   2 * dadao_period);
 +
 +	/*
-+	 * The exit sequence runs with the knob closed (task m14-linux-008 §2):
++	 * The exit sequence runs with the knob closed (task m14-linux-008):
 +	 * `stop` cancels the deadline and nothing may be delivered between that
 +	 * write and SYS_EXIT, so the boot cannot be perturbed while it reports and
 +	 * leaves.  The mask is deliberately never restored — there is no code
@@ -893,7 +893,7 @@ index 000000000..aed3ecc10
 +/*
 + * The K2 boundary (CONFIG_DADAO_K2_TIME_STOP), from the end of setup_arch():
 + * time base, then the asynchronous vector, then the two mask axes, then the
-+ * ticks.  The order is the one spec/DADAO-12 §5.2 step 7 requires — a delivered
++ * ticks.  The order is the one spec/DADAO-12 step 7 requires — a delivered
 + * interrupt must never land on an uninstalled vector.
 + */
 +void __init __noreturn dadao_k2_time_boundary(void)

@@ -12,15 +12,15 @@ reserved 集、gem5 `cfxReserved()` 仍是 `35–61`（`ISS-m20-048`）。
 片段相等 / 补集覆盖 0..N），期望值的唯一形态是「两侧抽取结果相等」。
 
 A 类（可机械判，判红）：
-  A1 运行模式编码        contract-see §1        ↔ DADAO-12 §1
-  A2 reserved cfx 集     contract-see §2/§3 + legality_rules + opcodes
-                                                ↔ DADAO-12 §1 ↔ Kaiwu 正文 ↔ 合约 §1 派生
-  A3 同步 cause 位图     contract-see §6.1      ↔ DADAO-12 §3.5 ↔ Kaiwu §7.1
-  A4 退出码分段          contract-see §2        ↔ Kaiwu §7.1
-  A5 地址窗口几何        machine.yaml ↔ Kaiwu §1.1 ↔ contract-see §2
-  A6 PTE 位域            contract-see §2        ↔ DADAO-12 §2.2.3/§2.2.4
-  A7 异步源 cfxha 表     contract-see §6.3      ↔ DADAO-12 §1/§5.4 ↔ 合约分配
-  A8 profile 能力        machine.yaml           ↔ 合约 §1 分配
+  A1 运行模式编码 contract-see ↔ DADAO-12
+  A2 reserved cfx 集 contract-see / + legality_rules + opcodes
+                                                ↔ DADAO-12 ↔ Kaiwu 正文 ↔ 合约 派生
+  A3 同步 cause 位图 contract-see ↔ DADAO-12 ↔ Kaiwu
+  A4 退出码分段 contract-see ↔ Kaiwu
+  A5 地址窗口几何 machine.yaml ↔ Kaiwu ↔ contract-see
+  A6 PTE 位域 contract-see ↔ DADAO-12 /
+  A7 异步源 cfxha 表 contract-see ↔ DADAO-12 / ↔ 合约分配
+  A8 profile 能力 machine.yaml ↔ 合约 分配
   A9 代码手抄保留集      `components/**/*.patch`, `tools/**`, `tests/**` 中的
                          `cfxReserved`/`IS_RESERVED` 谓词 ↔ 合约派生保留集
 
@@ -499,7 +499,7 @@ def ext_kaiwu_regions(text: str) -> dict[str, dict[str, tuple[int, int, int | No
 
 
 def ext_contract_bootrom(text: str) -> dict[str, tuple[int, int]]:
-    """contract-see §2 的 BootROM 大小 + 复位向量（line 35 形态）。"""
+    """contract-see 的 BootROM 大小 + 复位向量（line 35 形态）。"""
     body = _current_body(text)
     out: dict[str, tuple[int, int]] = {}
     for profile in ("Tiny", "Vast"):
@@ -517,7 +517,7 @@ def ext_contract_bootrom(text: str) -> dict[str, tuple[int, int]]:
 
 
 def ext_contract_profile_line(text: str) -> dict[str, int]:
-    """contract-see §2 line 36 的 Tiny SRAM / hmon 大小（C 类判定用）。"""
+    """contract-see line 36 的 Tiny SRAM / hmon 大小（C 类判定用）。"""
     body = _current_body(text)
     out: dict[str, int] = {}
     m = re.search(r"`Kaiwu-Tiny`\s*为\s*BootROM\s*(\d+\s*KiB)\s*\+\s*SRAM\s*(\d+\s*MiB)", body)

@@ -4,8 +4,8 @@ timer (cfxha 15), including the 64-bit cycle/insn test-machine counters.
 
 Two kinds of checks:
 
-  * ``doc`` (pure Python, no QEMU): parse ``spec/DADAO-12`` §4.7/§4.10,
-    ``spec/DADAO-22`` §7/§10 and ``.tao/contracts/contract-see.md`` §3 and
+  * doc (pure Python, no QEMU): parse spec/DADAO-12,
+    spec/DADAO-22 / and .tao/contracts/contract-see.md and
     assert the post-INTEG-050t rc layout / 64-bit wording / FID names.
   * ``runtime`` (min-ROM, QEMU): the probe embeds **test-only** SBI providers
     for cfx_time (FID 0 = SBI_TIME_GET) and cfx_hart (FID 0 = SBI_HART_GET_ID,
@@ -13,7 +13,7 @@ Two kinds of checks:
     has no firmware host for these cfx yet (same convention as
     min_rom_probe_integ047t.py).
 
-Asynchronous model (ADR-0061 R2, spec/DADAO-12 §4.7/§5.4): TIMER is a source
+Asynchronous model (ADR-0061 R2, spec/DADAO-12): TIMER is a source
 identified by its cfxha (bit 15), not by an ``excp_cause_id``.  It is delivered
 to ``cfx_hart``'s supv single vector (``cg15 rc15``/``rc6``) as an entry capture:
 ``cg15 rc4`` = captured sources, ``rc4`` = still-pending sources (both HW/RO),
@@ -25,13 +25,13 @@ software carries the capture out and returns through ``cfx_smon`` (the probe
 models that hand-off).
 
 Expectations are derived by hand from the frozen spec / contract:
-  - spec/DADAO-12 §4.7 (cfx_hart: cg8 rc0 hart_id, rc2 cycle 64-bit, rc3 insn
+  - spec/DADAO-12 (cfx_hart: cg8 rc0 hart_id, rc2 cycle 64-bit, rc3 insn
     64-bit, rc4 timer_cmp, rc5 timer_ctrl ENABLE/IMASK/ISTATUS, rc6/rc7
-    reserved; cg15 capture buffer; TIMER delivered hart-first), §4.10 (cfx_time:
-    cg10 rc0 time_freq, rc1 time_value 64-bit, rc2-rc63 reserved), §5.4.
-  - spec/DADAO-22 §7 / §10 (SBI_HART_GET_ID / SBI_HART_SET_TIMER /
+    reserved; cg15 capture buffer; TIMER delivered hart-first), (cfx_time:
+    cg10 rc0 time_freq, rc1 time_value 64-bit, rc2-rc63 reserved), .
+  - spec/DADAO-22 / (SBI_HART_GET_ID / SBI_HART_SET_TIMER /
     SBI_TIME_GET; 64-bit timeout/value).
-  - .tao/contracts/contract-see.md §3 (test-machine projection: 1 GHz,
+  - .tao/contracts/contract-see.md (test-machine projection: 1 GHz,
     1 count = 1 ns, cycle = virtual clock, insn = per-instruction count).
   Never from the QEMU implementation.
 
@@ -116,7 +116,7 @@ SPEC_SEE = os.path.join(_REPO, "spec", "DADAO-12-SEE-主管系统运行环境.md
 SPEC_SBI = os.path.join(_REPO, "spec", "DADAO-22-SBI-主管系统二进制接口.md")
 CONTRACT_SEE = os.path.join(_REPO, ".tao", "contracts", "contract-see.md")
 
-# TESTCASES-094t §1: the body runs at RESET_PC + 0x1000 inside the 4 MiB
+# TESTCASES-094t : the body runs at RESET_PC + 0x1000 inside the 4 MiB
 # bootrom-image, after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 RAM_BASE = _MACH.ram_base
@@ -152,7 +152,7 @@ ALL1 = (1 << 64) - 1
 BIT63 = 1 << 63
 
 EXIT_PASS = 0x00
-EXIT_FAIL = 0x61   # guest FAIL segment (spec/Kaiwu §7.1)
+EXIT_FAIL = 0x61   # guest FAIL segment (spec/Kaiwu)
 
 # Timing-model-neutral bounds (TESTCASES-102t).  DELTA_NS is the nominal
 # relative deadline; WINDOW_NS is the tolerated delay between the deadline and
@@ -248,7 +248,7 @@ def add_uo(lo, hi, src_a, src_b):
     """add.uo {hi, lo}, src_a, src_b: 128-bit unsigned add (carry -> hi).
 
     Used only to build `deadline + WINDOW`; the two destinations must differ
-    (SimRISC-04 §1.1 legality), and `hi` is discarded.
+    (SimRISC-04 legality), and `hi` is discarded.
     """
     return _orrr(0x50, hi, lo, src_a, src_b)
 
@@ -297,7 +297,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t §0)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t)."""
     return _prelude.exit_seq(code)
 
 
@@ -452,7 +452,7 @@ def build_smon_handler():
 
 def build_hart_sync_handler():
     """cfx_hart's own supv vector: an `escape` frame error raises CFXESC in
-    the current cfx (§5.1).  Record it and skip the word."""
+    the current cfx . Record it and skip the word."""
     a = Asm()
     a.emit(cfx2rd(HART_HA, 5, CG5_CAUSE_ID_RC, 30))
     a.emit(*load_rd(31, CFXESC))
@@ -609,7 +609,7 @@ def arm_timer(a, delta=DELTA_NS, ctrl=CTRL_ENABLE, base=0, tag="a"):
     and the cmp write would otherwise arm an already-expired timer and fire
     before the probe's "nothing before the deadline" check.  `cmp = ~0` plus
     `ctrl = 0` cancel a half-armed timer and drop the source's pending bit
-    (DADAO-12 §4.7: writing timer_cmp acks the source).
+    (DADAO-12 : writing timer_cmp acks the source).
     """
     retry = "arm_%s_reset" % tag
     done = "arm_%s_ok" % tag
@@ -762,7 +762,7 @@ def observe(log):
 def build_rom(prog, handlers=None):
     """Shared prelude: body at RESET_PC + 0x1000; the hmon setup (masks and
     exception vectors for cfx_hart/cfx_time) runs inside the prelude's hmon
-    segment, so `hmon_addr(off)` is body-relative (TESTCASES-094t §1)."""
+    segment, so `hmon_addr(off)` is body-relative (TESTCASES-094t)."""
     return _prelude.build_rom(prog, handlers, hmon_extra=hmon_setup())
 
 
@@ -771,7 +771,7 @@ def build_rom(prog, handlers=None):
 # ---------------------------------------------------------------------------
 
 def hmon_setup():
-    # TESTCASES-094t §1: the power->hmon hand-off and the power-mask clearing
+    # TESTCASES-094t : the power->hmon hand-off and the power-mask clearing
     # live in the shared prelude; only the probe-specific mask/vector setup
     # stays here.  (This was the former power prefix + hmon stage.)
     # Source masks are cleared for bit15/bit34 in hmon, cfx_hart and cfx_time
@@ -860,7 +860,7 @@ def _time_freq_value():
 @case("time_ro_cfxreg", "cfx_time writes/rc2/rc63 are CFXREG with cid/cip")
 def _time_ro_cfxreg():
     a = Asm()
-    set_vector(a, 3, OFF_FH3)          # DADAO-12 §5.2: CFXREG -> current monitor (hmon)
+    set_vector(a, 3, OFF_FH3)          # DADAO-12 : CFXREG -> current monitor (hmon)
     n = 0
 
     def fault(insn):
@@ -896,7 +896,7 @@ def _hart_id_zero():
 @case("hart_reserved_unimpl", "cfx_hart rc1/rc6/rc7 and RO writes => CFXREG")
 def _hart_reserved_unimpl():
     a = Asm()
-    set_vector(a, 3, OFF_FH3)          # DADAO-12 §5.2: CFXREG -> current monitor (hmon)
+    set_vector(a, 3, OFF_FH3)          # DADAO-12 : CFXREG -> current monitor (hmon)
     n = 0
 
     def fault(insn):
@@ -957,7 +957,7 @@ def _cycle_insn_read():
     a.emit(*load_rd(flag, 5))
     a.mark(ok5)
     # writes to RO rc2/rc3 => CFXREG
-    set_vector(a, 3, OFF_FH3)          # DADAO-12 §5.2: CFXREG -> current monitor (hmon)
+    set_vector(a, 3, OFF_FH3)          # DADAO-12 : CFXREG -> current monitor (hmon)
     a.emit(*load_rd(22, 0))
     for n, rc in ((1, 2), (2, 3)):
         idx = len(a.words)
@@ -1310,7 +1310,7 @@ def _regress_unimpl_cfx():
     a.emit(cfx2rd(CACHE_HA, 8, 0, 5))
     a.emit(cfx2rd(CACHE_HA, 0, 0, 6))
     # A cfx the profile does not implement has no register row: read => CFXREG
-    # (spec/Kaiwu §3; cfx33/llc is absent from this profile's list).
+    # (spec/Kaiwu; cfx33/llc is absent from this profile's list).
     idx = len(a.words)
     a.emit(cfx2rd(33, 0, 0, 5))
     check_frame(a, hmon_addr(0) + idx * 4, 1)

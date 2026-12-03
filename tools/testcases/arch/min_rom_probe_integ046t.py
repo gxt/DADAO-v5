@@ -8,8 +8,8 @@ implementation:
     user ruling 2026-11-02 / ADR-0043 D1/D4);
   * .tao/tasks/integ/INTEG-046t-Step5启动链落地.md §接口规范 1/2/5 (image
     index table, ELF checks, failure codes 0xB1-0xB8);
-  * spec/DADAO-12 §2.2.3 + ADR-0043 D10 (identity superpage PTE:
-    HSJU=0xC (H=1,S=1,U=J=0), PPN[55:29]=i, SPF=0xFF, flags 0xEF); DADAO-13 §1 +
+  * spec/DADAO-12 + ADR-0043 D10 (identity superpage PTE:
+    HSJU=0xC (H=1,S=1,U=J=0), PPN[55:29]=i, SPF=0xFF, flags 0xEF); DADAO-13 +
     ADR-0045 D4 (hypv cg3 reset rows / cg_reg_deleg).
   * contracts/machine.yaml (vast) + tests/ee-vast/runtime.yaml for every
     address/size.
@@ -19,7 +19,7 @@ Layout driven here:
   * `-kernel` supplies the **test body** at `kernel_base` (0x10_0000,
     `kernel_reserved=0`): hmon programs `cfx_umon.hypv.excp_vector = ENTRY`
     and traps there, so the body must exist or the chain ends in UNDI
-    (`TESTCASES-094t §4`, task book E5);
+    (`TESTCASES-094t `, task book E5);
   * the body is built here (raw words), runs as cfx_umon in hypv with PTW on,
     records its observations into rd5..rd30 and exits via semihosting.
 
@@ -90,10 +90,10 @@ POWER_OFF = 0
 POWER_WIN = (RESET_PC, POWER_WINDOW)
 BODY_WIN = (ENTRY, IMAGE_WINDOW)
 
-# Identity superpage PTE (spec/DADAO-12 §2.2.3; ADR-0043 D10):
+# Identity superpage PTE (spec/DADAO-12 ; ADR-0043 D10):
 # HSJU=0xC (H=1,S=1,U=J=0), PPN[55:29]=i, SPF=0xFF, flags P/A/D/SP/X/W/R = 0xEF.
 PTE = [0xC000_0000_0000_FFEF | (i << 29) for i in range(4)]
-# cfx_hmon/cfx_power hypv reset rows (DADAO-13 §1; ADR-0045 D4).
+# cfx_hmon/cfx_power hypv reset rows (DADAO-13 ; ADR-0045 D4).
 MASK_DEFAULT = 0xFFFF_FFFF_FFFF_FFF7
 DELEG_RESET = 0xFFFF_FFFF_FFFF_FFFF
 DMA_DONE = 1 << 1
@@ -362,7 +362,7 @@ def load_negative(patch):
     return bytes(img)
 
 
-# `excp_cause_id` is a field register (contract-see §6.1/§6.1.1; ADR-0056 D3):
+# `excp_cause_id` is a field register (contract-see; ADR-0056 D3):
 # [15:0] is the one-hot big class, the sub-cause sits in its own wyde.
 CAUSE_LOW16 = 0xFFFF
 

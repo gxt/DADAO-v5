@@ -33,7 +33,7 @@ at ``sync_cache.py``.  Once the mirror exists the submodule is initialized
 with its ``submodule.<path>.url`` rewritten to the local mirror, then checked
 out at the pinned commit.  A submodule already at the pinned commit -- or at a
 clean commit **on top of** it, which is what applying a submodule patch set
-leaves behind (docs/Process-01 §14) -- is left alone, so re-running ``make
+leaves behind (docs/Process-01) -- is left alone, so re-running make
 fetch`` is a no-op and never discards a local patch commit.
 """
 from __future__ import annotations
@@ -215,7 +215,7 @@ def submodule_ready(target: Path, sub_path: str, commit: str) -> tuple[bool, str
     * ``HEAD == commit`` (the pinned snapshot), or
     * ``HEAD`` is **ahead of** ``commit`` and clean -- the state
       ``apply_series.py`` leaves behind after applying that submodule's patch
-      set: its own local ``base+1`` commit (docs/Process-01 §14).  Checking the
+      set: its own local base+1 commit (docs/Process-01). Checking the
       pinned commit out over it would silently discard that commit, exactly
       like the top-level rule in ``sync_component``.
 

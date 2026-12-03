@@ -8,7 +8,7 @@
                ``WumingCore: exec ip=.. inst=.. cycle=..`` line per executed
                instruction, so the per-instruction cost is the cycle delta
                between consecutive EXEC entries -- the *same* method
-               docs/core-wuming-cycle-model.md §5 uses.  The SYS_EXIT line
+               docs/core-wuming-cycle-model.md uses. The SYS_EXIT line
                carries the cycle counter at the exit trap.
     gem5     : ``configs/dadao/se.py --cpu-type timing`` (TimingSimpleCPU +
                NoncoherentXBar + SimpleMemory, ``--wuming-cycles`` on) and the
@@ -801,7 +801,7 @@ def analyse_case(case, by_mnemonic, objdump_cache, table):
     # ---- assemble the per-family table ----------------------------------
     # `fam` is keyed by (class, mnemonic) for the trace side and `per_class`
     # by class for the model side; the report groups both to the class, which
-    # is the taxonomy the cycle model itself uses (§2).
+    # is the taxonomy the cycle model itself uses .
     agg = {}
     for (klass, _mnemonic), slot in fam.items():
         row = agg.setdefault(klass, {"family": klass, "n": 0,

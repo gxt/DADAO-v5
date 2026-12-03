@@ -1,6 +1,6 @@
 diff --git a/linux-user/dadao/target_mman.h b/linux-user/dadao/target_mman.h
 new file mode 100644
-index 0000000..d3558f3
+index 0000000..b341b20
 --- /dev/null
 +++ b/linux-user/dadao/target_mman.h
 @@ -0,0 +1,36 @@
@@ -18,7 +18,7 @@ index 0000000..d3558f3
 +#define ELF_ET_DYN_BASE       (TASK_UNMAPPED_BASE * 2)
 +
 +/*
-+ * Initial user context (spec/DADAO-21 §3.5, contract-abi.md §2.4):
++ * Initial user context (spec/DADAO-21「进程初始上下文（Kaiwu-Vast Linux）」, contract-abi.md「进程初始上下文（Kaiwu-Vast Linux）」):
 + * mirror the kernel's user address-space top.  arch/dadao/include/asm/page.h
 + * defines TASK_SIZE = 1 << 41 and STACK_TOP = TASK_SIZE; the initial stack
 + * top is randomize_stack_top(STACK_TOP) -- sp_top.  MemRAS is

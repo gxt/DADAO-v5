@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/syscall.h b/arch/dadao/include/asm/syscall.h
 new file mode 100644
-index 000000000..b863bf515
+index 000000000..a3f87f3e6
 --- /dev/null
 +++ b/arch/dadao/include/asm/syscall.h
 @@ -0,0 +1,126 @@
@@ -17,14 +17,14 @@ index 000000000..b863bf515
 +#include <asm/elf.h>
 +
 +/*
-+ * The umon entry's two dispatch layers (contract-syscall §2, spec/DADAO-22 §2):
++ * The umon entry's two dispatch layers (contract-syscall, spec/DADAO-22):
 + * the hardware transaction number `immu18` — the immediate of the `trap`, which
 + * the hardware reports inside `excp_cause_info` — selects the SBI function, and
 + * `rd15` selects the Linux number inside SBI_UMON_SYSCALL.
 + *
 + * `immu18 = excp_cause_info & 0x3FFFF` is the contract's own derivation
-+ * (contract-syscall §8): `ciii` carries the 18-bit immediate in the low bits of
-+ * the encoding (`hb` high / `hc` middle / `hd` low, spec/SimRISC-00 §3.1), and
++ * (contract-syscall): `ciii` carries the 18-bit immediate in the low bits of
++ * the encoding (`hb` high /`hc` middle /`hd` low, spec/SimRISC-00), and
 + * the hardware stores the triggering instruction word as-is.  Measured against
 + * the assembler: `trap cfx_umon, 0x2AAA` assembles to `0x7f002aaa`, so the
 + * immediate really is `[17:0]`.
@@ -32,7 +32,7 @@ index 000000000..b863bf515
 +#define DADAO_IMMU18_MASK	0x3ffffUL
 +#define SBI_UMON_SYSCALL	0
 +#define SBI_UMON_GET_VERSION	1
-+/* `(major << 32) | (minor << 16) | patch` of spec/DADAO-22 §2 — 0.7.2. */
++/* `(major << 32) | (minor << 16) | patch` of spec/DADAO-22  — 0.7.2. */
 +#define DADAO_SBI_VERSION	0x00070002UL
 +
 +extern void * const sys_call_table[];
@@ -43,7 +43,7 @@ index 000000000..b863bf515
 + * The generic `SYSCALL_DEFINE` chain hands the body every parameter as a
 + * `long`, in declaration order; DADAO instead assigns each argument to a bank
 + * by type — the n-th address argument in `rb(16+n)`, the n-th data argument in
-+ * `rd(16+n)`, each counted from 16 on its own (contract-syscall §3).  Which
++ * `rd(16+n)`, each counted from 16 on its own (contract-syscall).  Which
 + * position is which is a property of the syscall, and it is the same table the
 + * user side already uses: musl's `__dadao_argmask()` (arch/dadao/
 + * syscall_arch.h), QEMU's `linux-user/dadao/cpu_loop.c`, the cancellable stub
@@ -52,7 +52,7 @@ index 000000000..b863bf515
 + * against the other three number for number.
 + *
 + * bit i set  <=> positional argument i is an address: it is the
-+ *               (#addresses before i)-th RB slot, `rb(16+n)`;
++ * (#addresses before i)-th RB slot, `rb(16+n)`;
 + * bit i clear <=> it is data: the (#data before i)-th RD slot, `rd(16+n)`.
 + * Arguments are at most six (`DADAO_SYSCALL_ARGMASK_BITS`).
 + */
@@ -66,8 +66,8 @@ index 000000000..b863bf515
 +
 +/*
 + * The syscall number lives in `rd15` and the result in `rd8`
-+ * (contract-syscall §3); `rd1` (`rderrno`) takes no part in the syscall path
-+ * (§9, the 2026-10-14 ruling: errors are `rd8 = -errno`).
++ * (contract-syscall); `rd1` (`rderrno`) takes no part in the syscall path
++ * (the 2026-10-14 ruling: errors are `rd8 = -errno`).
 + */
 +static inline long syscall_get_nr(struct task_struct *task,
 +				  struct pt_regs *regs)
@@ -97,8 +97,8 @@ index 000000000..b863bf515
 +/*
 + * The positional view the generic tracing/audit code asks for.  DADAO splits
 + * the parameter registers by *type* — data from rd16, addresses from rb16,
-+ * floats from rf16, each bank counted from 16 on its own (contract-syscall §3,
-+ * contract-abi §4.1) — so a single six-slot array cannot hold a mixed list
++ * floats from rf16, each bank counted from 16 on its own (contract-syscall,
++ * contract-abi) — so a single six-slot array cannot hold a mixed list
 + * faithfully.  What this returns is the data bank's first six slots; the
 + * address and float arguments stay where the ABI put them.  M14 enables neither
 + * audit nor the syscall tracepoints, so nothing consumes it yet; a consumer that

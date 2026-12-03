@@ -1,6 +1,6 @@
 diff --git a/linux-user/dadao/signal.c b/linux-user/dadao/signal.c
 new file mode 100644
-index 0000000..a9dae64
+index 0000000..904337c
 --- /dev/null
 +++ b/linux-user/dadao/signal.c
 @@ -0,0 +1,279 @@
@@ -20,7 +20,7 @@ index 0000000..a9dae64
 + * plus four reserved words (2080 B).  musl's `ucontext_t.uc_mcontext` is the
 + * 2048-byte register file at the same offset (168), so a handler reading
 + * MC_PC (= rb[0], offset 512) sees the interrupted IP in both worlds.
-+ * [components/{linux,musl} uapi patches; .tao/contracts/contract-abi.md §4.5]
++ * [components/{linux,musl} uapi patches; .tao/contracts/contract-abi.md「callee-saved / caller-saved 与 CSR」]
 + *
 + * Saving rb[0]: the architectural IP alias is refreshed on TB exit and on
 + * exception entry, but a signal may be taken at a point where the live IP is
@@ -30,7 +30,7 @@ index 0000000..a9dae64
 + * alias in step).  Merely copying env->rb[0] would drop the interrupted
 + * address and leave musl's cancellation window [__cp_begin, __cp_end) false.
 + *
-+ * Register roles used when entering a handler (contract-abi.md §4.1/§4.4):
++ * Register roles used when entering a handler (contract-abi.md「参数寄存器」/「返回值」):
 + * integer/pointer arguments go to rd16+/rb16+, the result to rd8, the stack
 + * pointer is rb1, and the return address lives on the RAS.
 + */
@@ -91,7 +91,7 @@ index 0000000..a9dae64
 +#define DADAO_NR_rt_sigreturn   139
 +/* `set.zw rd15, wp0, 139` (single wyde, zero-extended) -- llvm-mc encoding. */
 +#define DADAO_TRAMP_SET_RD15    0x4c3c008bu
-+/* `trap cfx0, 0` -- the umon syscall entry (contract-syscall.md §2). */
++/* `trap cfx0, 0` -- the umon syscall entry (contract-syscall.md「入口（umon / jmon 两条路径）」). */
 +#define DADAO_TRAMP_TRAP        0x7f000000u
 +
 +static abi_ulong get_sigframe(struct target_sigaction *ka,
@@ -194,7 +194,7 @@ index 0000000..a9dae64
 +
 +    /*
 +     * Entering a signal handler is "exception/interrupt entry" for LR/SC
-+     * purposes (SimRISC-11 §4.2): the reservation is gone, so an `sc` after
++     * purposes (SimRISC-11): the reservation is gone, so an `sc` after
 +     * the handler returns can never succeed (QEMU-067t).
 +     */
 +    env->lock_valid = 0;
@@ -218,7 +218,7 @@ index 0000000..a9dae64
 +
 +    /* Return address: the trampoline page (setup_sigtramp below) pushed on the
 +     * guest's RAS, so the handler's `ret` lands on it.  helper_ras_push is the
-+     * architectural push (ADR-0012 D7 §3). */
++     * architectural push (ADR-0012 D7). */
 +    helper_ras_push(env, default_rt_sigreturn);
 +
 +    unlock_user_struct(frame, frame_addr, 1);

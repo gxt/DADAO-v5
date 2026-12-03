@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOInstrInfo.cpp b/llvm/lib/Target/DADAO/DADAOInstrInfo.cpp
 new file mode 100644
-index 000000000..85a38187a
+index 000000000..e7dfa40a8
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOInstrInfo.cpp
 @@ -0,0 +1,835 @@
@@ -147,7 +147,7 @@ index 000000000..85a38187a
 +  switch (MI.getOpcode()) {
 +  case DADAO::RET_PSEUDO: {
 +    // The return value(s) have already been placed in rd8..rd15 / rb8..rb15
-+    // by LowerReturn (M6, contract-abi.md §6.1); `ret` only restores PC from
++    // by LowerReturn (M6, contract-abi.md); `ret` only restores PC from
 +    // the return-address stack.  The register field is the fixed encoding-format
 +    // slot: `ret rd0, 0` (rdHA == rd0 requires imms18 == 0; SPEC-083t).
 +    // Preserve the implicit operands so the return-value register stays live
@@ -165,7 +165,7 @@ index 000000000..85a38187a
 +  case DADAO::MUL_PSEUDO: {
 +    // The rrrr add/sub/mul instructions produce 128 bits: rdha = high 64,
 +    // rdhb = low 64.  CodeGen only needs the low half, so the high half is
-+    // written to the hardwired-zero rd0 (contract-isa.md §6.1.1; the two
++    // written to the hardwired-zero rd0 (contract-isa.md; the two
 +    // destinations must not both be rd0 — rdhb is the result here).
 +    unsigned Opc = MI.getOpcode() == DADAO::ADD_PSEUDO ? DADAO::add_uo_rd
 +                 : MI.getOpcode() == DADAO::SUB_PSEUDO ? DADAO::sub_uo_rd
@@ -184,7 +184,7 @@ index 000000000..85a38187a
 +  case DADAO::MULHU_PSEUDO: {
 +    // High half of an unsigned 64x64 product (LLVM-073t, ISS-176/G2):
 +    // `mul.uo rdha, rdhb, rdhc, rdhd` has rdha = high 64, rdhb = low 64
-+    // (contract-isa.md §6.1.4), so the high half alone is
++    // (contract-isa.md), so the high half alone is
 +    // `mul.uo dst, rd0, a, b` (the low half goes to the hardwired-zero rd0).
 +    Register Dst = MI.getOperand(0).getReg();
 +    Register Src1 = MI.getOperand(1).getReg();
@@ -216,7 +216,7 @@ index 000000000..85a38187a
 +  case DADAO::MULHS_PSEUDO: {
 +    // High half of a signed 64x64 product (LLVM-076t, ISS-185):
 +    // `mul.so rdha, rdhb, rdhc, rdhd` has rdha = high 64, rdhb = low 64
-+    // (contract-isa.md §6.1.4), so the high half alone is
++    // (contract-isa.md), so the high half alone is
 +    // `mul.so dst, rd0, a, b` (the low half goes to the hardwired-zero rd0).
 +    Register Dst = MI.getOperand(0).getReg();
 +    Register Src1 = MI.getOperand(1).getReg();
@@ -409,7 +409,7 @@ index 000000000..85a38187a
 +    // forms (set.zw.rd / or.w.rd) because the following add.o takes the offset
 +    // as its rd operand.  The symbol operand is the STT_TLS object, so the
 +    // linker's ABS48 S is the symbol's TLS-block offset == TPOFF(sym)
-+    // (TLS_ABOVE_TP / GAP_ABOVE_TP 0 / TP_OFFSET 0; contract-dynlink §4.3/§7).
++    // (TLS_ABOVE_TP / GAP_ABOVE_TP 0 / TP_OFFSET 0; contract-dynlink).
 +    Register Dst = MI.getOperand(0).getReg();
 +    const MachineOperand &Sym = MI.getOperand(1);
 +    auto AddSym = [&](MachineInstrBuilder MIB) {
@@ -447,7 +447,7 @@ index 000000000..85a38187a
 +    // the operand is an MO_BlockAddress, which MCInstLower resolves to the
 +    // symbol AsmPrinter::GetBlockAddressSymbol emits in front of the block;
 +    // each slice becomes R_DADAO_ABS48.  The result lives in GPRB, the rrii
-+    // jump base bank (contract-isa.md §8.3).
++    // jump base bank (contract-isa.md).
 +    Register Dst = MI.getOperand(0).getReg();
 +    const MachineOperand &Sym = MI.getOperand(1);
 +    auto AddSym = [&](MachineInstrBuilder MIB) {
@@ -480,7 +480,7 @@ index 000000000..85a38187a
 +    // the low half names it as its `%pcrel_lo(site)` operand.  The object then
 +    // carries the pairing in the R_DADAO_PCREL_LO record itself (symbol+addend =
 +    // site address) instead of any side table (ADR-0029 D2; contract-elf.md
-+    // §3.1), which is what lets the linker recover the already-computed high
++    // ), which is what lets the linker recover the already-computed high
 +    // part of that site.
 +    Register Dst = MI.getOperand(0).getReg();
 +    MachineFunction &MF = *MBB.getParent();
@@ -519,7 +519,7 @@ index 000000000..85a38187a
 +  else if (DADAO::GPRBRegClass.hasSubClassEq(RC))
 +    Opc = DADAO::st_o_rb;
 +  else if (DADAO::GPRFRegClass.hasSubClassEq(RC))
-+    Opc = DADAO::st_o_rrii_rf; // RF bank store (contract-isa.md §11)
++    Opc = DADAO::st_o_rrii_rf; // RF bank store (contract-isa.md)
 +  else
 +    llvm_unreachable("DADAO: cannot spill this register class to a stack slot");
 +
@@ -554,7 +554,7 @@ index 000000000..85a38187a
 +  else if (DADAO::GPRBRegClass.hasSubClassEq(RC))
 +    Opc = DADAO::ld_o_rb;
 +  else if (DADAO::GPRFRegClass.hasSubClassEq(RC))
-+    Opc = DADAO::ld_o_rrii_rf; // RF bank load (contract-isa.md §11)
++    Opc = DADAO::ld_o_rrii_rf; // RF bank load (contract-isa.md)
 +  else
 +    llvm_unreachable(
 +        "DADAO: cannot reload this register class from a stack slot");
@@ -792,7 +792,7 @@ index 000000000..85a38187a
 +
 +MCInst DADAOInstrInfo::getNop() const {
 +  // The canonical DADAO nop is `swym 0` = 0x47880000 (oiii: op 0x47, ha 0x22,
-+  // imm18 0; contract-isa.md §13.1/§13.3).  Same bytes as
++  // imm18 0; contract-isa.md). Same bytes as
 +  // DADAOAsmBackend::writeNopData, which pads with this word.
 +  MCInst Nop;
 +  Nop.setOpcode(DADAO::swym_oiii);
@@ -807,7 +807,7 @@ index 000000000..85a38187a
 +bool DADAOInstrInfo::isBranchOffsetInRange(unsigned BranchOpc,
 +                                           int64_t BrOffset) const {
 +  // BrOffset is a BYTE offset from the branch instruction (contract-isa.md
-+  // §8.1/§8.2: `Addr = rb0 + (imms << 2)`, rb0 = the current instruction's PC).
++  // `Addr = rb0 + (imms << 2)`, rb0 = the current instruction's PC).
 +  // The immediate fields hold a WORD offset, so the field width applies to
 +  // BrOffset / 4.
 +  const bool Aligned = (BrOffset & 3) == 0;

@@ -253,7 +253,7 @@ M12 判据 = **engine parity**（chipyard 与 qemu 同代码同 ELF、只换引�
   `timeout(12h)`，机读值 `TIMEOUT`；预算由 `--timeout` 现场换算，`3600→1h`、
   `5400→90m`），**`blocked` 只留给构建/环境缺口**（ISS-193 long-double、CFX6 缺
   载体、harness 服务未实现）。`timeout` 属**无判决**：不参与逐例状态一致比较、
-  不计入 chipyard 独有失败 —— 报告 §0/§2 逐条写明；生成器把标签经
+  不计入 chipyard 独有失败 —— 报告 / 逐条写明；生成器把标签经
   `parse_budget` 回读校验，换算写错即 rc=1（不打印悄悄错的标签）。
 - `engine_parity_collect.sh`：从节点拉回报告引用的逐例 `semi.out`/`sim.log`
   （供抽查，不重跑批次）。落点 = `.work/evidence/<TASK>/cases/<node>/<suite>/<case>/`

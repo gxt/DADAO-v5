@@ -948,7 +948,7 @@ def build(args) -> tuple[dict, str]:
             errors.append(f"{row['id']}: no three-platform run record")
     errors += chain_byte_errors(records)
     # 矩阵的「三平台一致」只取三方逐例一致通过的链例镜像；
-    # 失败镜像的点不进矩阵，由 §2 的 AGREE_FAIL / DIFF 单列。
+    # 失败镜像的点不进矩阵，由 的 AGREE_FAIL / DIFF 单列。
     verdict_of = {(i["id"], i["case_n"]): i["verdict"] for i in images}
     confirmed = set()
     excluded_images = []

@@ -14,7 +14,7 @@ Checks (each has a reachable FAIL path; counts are derived live):
   machine-caps    contracts/machine.yaml capability bits agree with applicability
   matrix-fields   schema / value domain of every row
   applicability   per-cfx platform table: status vocabulary, basis citations,
-                  reserved-cfxha ranges equal to DADAO-12 §1
+                  reserved-cfxha ranges equal to DADAO-12
   partition       every non-reserved cfxha partitions cg0-63 x rc0-63 exactly once
   alias-bijection matrix implemented rows <=> contracts/cfx-aliases.txt registers
   reserved        arch=reserved  <=>  class=reserved  <=>  access=CFXREG, never implemented
@@ -265,7 +265,7 @@ def machine_capabilities():
 
 
 def spec_cfx_table():
-    """Parse DADAO-12 §1 cfxha table into ({allocated ha: name}, [reserved ranges])."""
+    """Parse DADAO-12 cfxha table into ({allocated ha: name}, [reserved ranges])."""
     allocated, reserved = {}, []
     text = section_text("DADAO-12", "1")
     for line in text.splitlines():
@@ -387,7 +387,7 @@ def main() -> int:
             missing = sorted(set(range(64)) - set(seen))
             dup = sorted({x for x in seen if seen.count(x) > 1})
             problems.append(f"applicability does not cover 0-63 once (missing {missing}, dup {dup})")
-        # reserved ranges must equal the DADAO-12 §1 table
+        # reserved ranges must equal the DADAO-12 table
         got_reserved = {a["cfxha"] for a in applic if a["cfx"] == "reserved"}
         want_reserved = {f"{lo}-{hi}" for lo, hi in reserved_ranges}
         if got_reserved != want_reserved:
@@ -446,7 +446,7 @@ def main() -> int:
             names = expand_names(r)
             if r["regname"] == "—" or r["class"] == "scratch":
                 # spec-defined but deliberately unaliased: cfx_ptw cg8 rc4 (no
-                # regname) and cg7 scratch (DADAO-12 §3.8: 无符号别名)
+                # regname) and cg7 scratch (DADAO-12 : 无符号别名)
                 continue
             pairs = [(cg, rc) for cg in parse_cg(r["cg"]) for rc in parse_rc(r["rc"])]
             if len(names) != len(pairs):
@@ -638,7 +638,7 @@ def main() -> int:
     def machine_caps():
         caps = machine_capabilities()
         # cfx5/cache is intentionally not mapped: machine.yaml still says
-        # vast.cache=false while Kaiwu §3.2 + contract-see §3 say Vast implements
+        # vast.cache=false while Kaiwu + contract-see say Vast implements
         # cfx5 (stale capability bit, tracked in the task's 待裁定).
         mapping = {"umon": 0, "smon": 2, "hmon": 3, "ptw": 4}
         problems = []

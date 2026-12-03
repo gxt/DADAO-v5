@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOMachineFunctionInfo.h b/llvm/lib/Target/DADAO/DADAOMachineFunctionInfo.h
 new file mode 100644
-index 000000000..305ad01f5
+index 000000000..4576c7678
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOMachineFunctionInfo.h
 @@ -0,0 +1,64 @@
@@ -13,7 +13,7 @@ index 000000000..305ad01f5
 +//===----------------------------------------------------------------------===//
 +//
 +// Per-function DADAO state.  The only entry is the variadic register save
-+// area (spec/DADAO-21 §3.3, ADR-0031 D2): a variadic callee snapshots the
++// area (spec/DADAO-21, ADR-0031 D2): a variadic callee snapshots the
 +// unused slots of the RD/RB/RF argument banks in its own frame at entry, and
 +// va_start initialises the seven-field va_list from it.
 +//

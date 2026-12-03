@@ -1,13 +1,13 @@
 diff --git a/linux-user/dadao/target_syscall.h b/linux-user/dadao/target_syscall.h
 new file mode 100644
-index 0000000..ce1039a
+index 0000000..44a2d37
 --- /dev/null
 +++ b/linux-user/dadao/target_syscall.h
 @@ -0,0 +1,49 @@
 +/*
 + * DADAO syscall ABI for linux-user (P3).
 + *
-+ * Numbers are the RISC-V / asm-generic ones (contract-syscall.md §1.1/§1.2);
++ * Numbers are the RISC-V / asm-generic ones (contract-syscall.md「口径」/「来源锁定（号表真源）」);
 + * the generated header syscall_nr.h (from linux-user/dadao/syscall.tbl, the
 + * locked snapshot) provides TARGET_NR_*.
 + */
@@ -24,7 +24,7 @@ index 0000000..ce1039a
 +
 +/*
 + * audit 子系统标识 = EM_DADAO | AUDIT_ARCH_64BIT, and **no** AUDIT_ARCH_LE bit
-+ * (contract-syscall.md §1.3, user ruling 2026-10-14; ADR-0003 D1): the guest is
++ * (contract-syscall.md「号段边界（rd15 / arch-specific / audit）」, user ruling 2026-10-14; ADR-0003 D1): the guest is
 + * big-endian and 64-bit.  This is an audit identifier derived from the ELF
 + * machine id, not a syscall number and not part of the rd15 number space.
 + *

@@ -9,14 +9,14 @@
      （附录 A 是生成区，机器解析，不从实现反推）。
   3. 表 B == 合同 66 条里不在附录 A 的那部分（集合相等、无重复、无遗漏）。
   4. 行完整性：表 A/B 每行 6 列且
-     - IEEE 列含 `§<数字>`（章节号可核对）；
-     - 行为列引用的 `P<n>` 在 §3 行为模式表中已定义；每个已定义模式至少被引用一次；
+     - IEEE 列含 `IEEE <条款号>`（或 `§<数字>`；章节号可核对）；
+     - 行为列引用的 `P<n>` 在 行为模式表中已定义；每个已定义模式至少被引用一次；
      - 结论列 ∈ {一致, 偏离, IEEE 未规定}；
      - 动作列含 {不改, 改 spec 措辞, 改实现, 立子任务} 之一；
      - 影响面列非空。
   5. 偏离收口：结论=偏离 的行，动作列必须带任务号（`mNN-<module>-<NNN[N]>`）
-     或「需立册」，且该指令出现在 §2 结论摘要（防止「表里偏离、摘要不提」）。
-  6. 摘要计数与表格一致：§2 的「一致 N 行 / 未规定 N 行 / 偏离 N 行」== 现场统计。
+     或「需立册」，且该指令出现在 结论摘要（防止「表里偏离、摘要不提」）。
+  6. 摘要计数与表格一致： 的「一致 N 行 / 未规定 N 行 / 偏离 N 行」== 现场统计。
 
 退出 0 = 通过；退出 1 = 失败。逐项打印「检查名 + 期望/实际 + rc」。
 
@@ -41,7 +41,7 @@ SPEC07 = Path("spec/SimRISC-07-浮点运算.md")
 
 CONCLUSIONS = ("一致", "偏离", "IEEE 未规定")
 ACTIONS = ("不改", "改 spec 措辞", "改实现", "立子任务")
-RE_CLAUSE = re.compile(r"§\d+(?:\.\d+)*")
+RE_CLAUSE = re.compile(r"(?:§|IEEE\s+)\d+(?:\.\d+)*")
 RE_MODE = re.compile(r"\bP(\d+)\b")
 RE_TASK = re.compile(r"m1[0-9]-[a-z]+-\d{3,4}")
 RE_TABLE_A = re.compile(r"^## 4\. 表 A")
@@ -208,7 +208,7 @@ def main() -> int:
         if not impact.strip():
             bad_impact.append(label)
     c.check("4a 每行 6 列", not bad_cols, "6 列", str(bad_cols))
-    c.check("4b IEEE 列含章节号", not bad_clause, "含 §<数字>", str(bad_clause))
+    c.check("4b IEEE 列含章节号", not bad_clause, "含 IEEE <条款号>（或 §<数字>）", str(bad_clause))
     c.check("4c 行为列引用已定义模式", not bad_mode, "P<n> 均定义",
             str(bad_mode))
     c.check("4d 结论列取值", not bad_conc, f"∈{CONCLUSIONS}", str(bad_conc))

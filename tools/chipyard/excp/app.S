@@ -1,6 +1,6 @@
 @@ app.S — m12-chipyard-019 RTL case: cfx register groups + the five synchronous
-@@ fault classes entering the cfx_hmon vector (spec/Kaiwu §2/§3/§4.4,
-@@ spec/DADAO-13 §1–§2, spec/DADAO-12 §5.2/§5.3).
+@@ fault classes entering the cfx_hmon vector (spec/Kaiwu,
+@@ spec/DADAO-13, spec/DADAO-12).
 @@
 @@ Runs on the chipyard WumingTinyConfig harness: the fixed 64 KiB BootROM
 @@ firmware (power stub + dispatching hmon handler) hands over to this ELF at the
@@ -77,7 +77,7 @@ _start:
 	br.nz	{rd30}?, [rb0, fail]
 
 	@@ ---- cg3 rc1 is RW (0xF0F round trip; masks do not gate synchronous
-	@@ exceptions, DADAO-12 §5.2(二), so the stored value is inert here) --
+	@@ exceptions, DADAO-12 (二), so the stored value is inert here) --
 	set.zw	rd31, wp0, 0x0007
 	set.rd rd21, 0x0f0f
 	cfx2rc	cfx_hmon, cg3, rc1, rd21
@@ -300,7 +300,7 @@ ialign_after2:
 	br.nz	{rd30}?, [rb0, fail]
 
 	@@ ---- cg3 in a non-hypv run mode => CFXREG (case + counter-example) -
-	@@ A guest can forge a frame (cg5 rc3/rc0 are RW, DADAO-12 §3.6) and
+	@@ A guest can forge a frame (cg5 rc3/rc0 are RW, DADAO-12) and
 	@@ `escape` into a lower run mode; the hardware must then reject cg3.
 	@@ The forged block sits at a fixed offset (FORGE), its target at LAND.
 	set.zw	rd31, wp0, 0x0026

@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b1.hh b/src/arch/dadao/exec/b1.hh
 new file mode 100644
-index 0000000..b765bd8
+index 0000000..c74326f
 --- /dev/null
 +++ b/src/arch/dadao/exec/b1.hh
 @@ -0,0 +1,102 @@
@@ -12,7 +12,7 @@ index 0000000..b765bd8
 +//
 +// Source of truth: the B1 ids in contracts/opcodes.yaml, the same-id rows of
 +// the GEM5-002t semantic matrix, spec/SimRISC-01 (sections 1-4), contract-isa
-+// §3 and contract-fp §11.  Only the 38 B1 ids are implemented; every other
++// and contract-fp. Only the 38 B1 ids are implemented; every other
 +// decoded instruction reports NotB1 (B2 has its own core in exec/b2.hh and
 +// gem5 keeps returning UnimplementedInstruction for B3-B7).
 +//

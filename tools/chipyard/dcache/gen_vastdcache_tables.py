@@ -6,14 +6,14 @@ magics and the cache-set arithmetic are computed here and emitted as an
 assembler include (`--emit inc`).  The RTL's indexing is therefore checked
 against an independent computation, not against a copy of the RTL.
 
-Geometry (`DADAO-12` §2.2.1-§2.2.4, `m16-chipyard-009` user ruling):
+Geometry (`DADAO-12` -, `m16-chipyard-009` user ruling):
 
   L1 index = VA[41:29]   L2 index = VA[28:16]   offset = VA[15:0] (64 KiB page)
   normal page: page = PTE[55:16], fragment = VA[15:13] (GPF)
   PTE: HSJU[63:60] | PPN[55:16] | frags[15:8] | R[7] W[6] X[5] G[4] A[3] D[2]
        | SP[1] | P[0]; **big endian**.
 
-Physical layout (PA, `spec/Kaiwu §1.1` PA RAM).  Every line the probe uses is
+Physical layout (PA, `spec/Kaiwu` PA RAM). Every line the probe uses is
 in group **64** (`PA[12:6] == 64`), while the page-table lines (PA 0x8000 and
 0x1_0000) are in group 0, so the data/fill traffic cannot evict a page-table
 line by accident:
@@ -34,7 +34,7 @@ write-back section evict the dirty code line after the data path already sees
 the new value, which is exactly the write-back timing the task asks for.
 
 The cause one-hots (`UNDI`, `CFXTRAP`) are parsed from
-`.tao/contracts/contract-see.md` §6.1 through the PTW checker's parser (the
+`.tao/contracts/contract-see.md` through the PTW checker's parser (the
 same copy the other Vast probes use), never hard-coded here.
 """
 
@@ -143,9 +143,9 @@ for p, v in PTE_EVICT.items():
 
 
 def cause_one_hots(root: pathlib.Path) -> tuple[int, int]:
-    """`(UNDI, CFXTRAP)` one-hots from the contract's §6.1 cause table."""
+    """`(UNDI, CFXTRAP)` one-hots from the contract's cause table."""
     # `m16-chipyard-018`：cfx4 的 checker 已迁到 `tests/arch/ptw/`，位号解析
-    # 复用同一份 `bit_table`（避免第二套 contract-see §6.1/§6.1.1 解析）。
+    # 复用同一份 `bit_table`（避免第二套 contract-see / 解析）。
     spec = importlib.util.spec_from_file_location(
         "ptw_regs_bits",
         HERE.parents[2] / "tests" / "arch" / "ptw" / "check_ptw_regs.py")

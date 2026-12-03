@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/atomic.h b/arch/dadao/include/asm/atomic.h
 new file mode 100644
-index 000000000..3739f7936
+index 000000000..130718e3f
 --- /dev/null
 +++ b/arch/dadao/include/asm/atomic.h
 @@ -0,0 +1,164 @@
@@ -14,7 +14,7 @@ index 000000000..3739f7936
 +#include <asm/barrier.h>
 +
 +/*
-+ * K0 runs on a single hart (contract-linux-boot §5: only hart_id 0 online),
++ * K0 runs on a single hart (contract-linux-boot: only hart_id 0 online),
 + * so a read-modify-write is atomic w.r.t. the kernel once asynchronous
 + * interrupts are masked.  This is the same shape asm-generic/atomic.h uses
 + * for uniprocessor builds; the LR/SC based version is K3 work.

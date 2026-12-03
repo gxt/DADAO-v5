@@ -14,8 +14,8 @@ Spec sources (expectations are derived from these, NEVER from QEMU/LLVM):
   * ``spec/SimRISC-07: 取整（roundToIntegral）`` -- six one-hot ``immu6`` modes, common rules
     (``±0`` sign kept, ``|x| >= 2^p`` returned unchanged, Inf unchanged, no
     OF/UF, only ``0x20`` sets NX, sNaN -> NV, qNaN canonicalised);
-  * ``.tao/contracts/contract-fp.md §18`` (``roundint``) -- the same, frozen;
-  * ``spec/SimRISC-00: 浮点状态寄存器`` / ``contract-fp.md §1`` -- rf0 bit
+  * .tao/contracts/contract-fp.md (roundint) -- the same, frozen;
+  * spec/SimRISC-00: 浮点状态寄存器 / contract-fp.md -- rf0 bit
     layout: ``[33:32]`` round mode, ``[4:0]`` accrued flags (NV DZ OF UF NX),
     writes to rf0 update only ``[33:32]`` and ``[4:0]``;
   * ADR-0004 D2 -- rf0 reset value ``0x7FF8_0000_7FC0_0000``.
@@ -384,7 +384,7 @@ def judge_obs(rec):
         problems.append("input bits %#x != label %r bits %#x"
                         % (in_bits & mask, label, want_in & mask))
     # The C-level mapping group judges the VALUE only: `nearbyint` lands on
-    # 0x20 (contract-fp.md §18 known deviation) so NX may be set.  The static
+    # 0x20 (contract-fp.md known deviation) so NX may be set. The static
     # no-NX rule is covered by the instruction-level FLAGS group.
     if group != "cmap":
         if int(rec["rm"], 0) != exp["rm"]:

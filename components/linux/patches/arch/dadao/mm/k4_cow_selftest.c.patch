@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/mm/k4_cow_selftest.c b/arch/dadao/mm/k4_cow_selftest.c
 new file mode 100644
-index 000000000..4f38b6f15
+index 000000000..7e910ef17
 --- /dev/null
 +++ b/arch/dadao/mm/k4_cow_selftest.c
 @@ -0,0 +1,709 @@
@@ -14,7 +14,7 @@ index 000000000..4f38b6f15
 + * channel reads CFXPERM + NWPERM instead of calling the generic
 + * `do_wp_page()`.  What this file proves, and how:
 + *
-+ *   W1  the child writes the shared page: its PTE moves to a different physical
++ *   W1 the child writes the shared page: its PTE moves to a different physical
 + *       page whose *contents are the old ones* (a non-zero sentinel at offset 0
 + *       survives, and the child's own value is at offset 8) — a page that was
 + *       merely allocated (zeroed) would lose the sentinel, so the check tells a
@@ -22,25 +22,25 @@ index 000000000..4f38b6f15
 + *       by `kernel_clone()`, scheduled by the parent's `schedule()` loop, with
 + *       its own address space activated by `switch_mm()` (m14-linux-017).
 + *
-+ *   W2  non-interference: the parent's PTE still points at the original page,
++ *   W2 non-interference: the parent's PTE still points at the original page,
 + *       its contents are unchanged (the child's write is not visible), and that
 + *       page is still the one the parent reads.
 + *
-+ *   W4  references: the page has one reference before the fork, two after it
-+ *       (the fork took one), one again once the child copied (the copy dropped
++ *   W4 references: the page has one reference before the fork, two after it
++ * (the fork took one), one again once the child copied (the copy dropped
 + *       the fork's reference), and none after the parent unmaps the mapping —
 + *       the last reference frees the page.  All four are printed, not assumed.
 + *
-+ *   W5  invalidation: after the child's copy the parent's PTE is *still*
++ *   W5 invalidation: after the child's copy the parent's PTE is *still*
 + *       read-only, so the parent's own write enters the channel again — and
 + *       because the page is now its sole reference, it is upgraded in place (no
 + *       second copy, same PA).  The invalidation the COW issued is printed with
 + *       its operands, so the gate can hold them against contract-tlb TLB-19
-+ *       (op/scope/ASID_ANY/ASID); W3 below is the counter-例 for "no
++ * (op/scope/ASID_ANY/ASID); W3 below is the counter-例 for "no
 + *       invalidation at all" (the retried store would fault forever and the
 + *       retry budget ends the boot).
 + *
-+ *   W3  (a separate image, because it ends the boot) a write to a read-only page
++ *   W3 (a separate image, because it ends the boot) a write to a read-only page
 + *       of a `VM_SHARED` mapping is *not* copy-on-write: sharing is what that
 + *       mapping is for, so it is a genuine permission violation and the channel
 + *       terminates by name (CFXPERM + NWPERM, `die-perm`).
@@ -51,7 +51,7 @@ index 000000000..4f38b6f15
 + *
 + * One image, one verdict: the recoverable cases print their values and end with
 + * SYS_EXIT(0); a violated expectation ends the boot with the guest FAIL segment
-+ * (spec/Kaiwu §7.1) naming the case.
++ * (spec/Kaiwu) naming the case.
 + */
 +#include <linux/completion.h>
 +#include <linux/fs.h>
@@ -81,7 +81,7 @@ index 000000000..4f38b6f15
 +#include <asm/setup.h>
 +
 +/*
-+ * Guest FAIL segment (spec/Kaiwu §7.1): kernel/process.c owns 0x30-0x32,
++ * Guest FAIL segment (spec/Kaiwu): kernel/process.c owns 0x30-0x32,
 + * kernel/k4_selftest.c 0x33-0x3a, mm/k4_stack_selftest.c 0x3b-0x3e and
 + * kernel/k4_switch_selftest.c 0x40-0x46; this probe starts at 0x47.
 + */
@@ -93,7 +93,7 @@ index 000000000..4f38b6f15
 +#define COW_FAIL_W5		0x4c	/* the second write / invalidation */
 +
 +/*
-+ * The scratch window: inside user space (spec/Kaiwu §6.3, [0, 2 TiB)) and far
++ * The scratch window: inside user space (spec/Kaiwu, [0, 2 TiB)) and far
 + * from the other K4 probes' bases (1 TiB and 1 TiB + 256 GiB).
 + */
 +#define COW_VA_BASE		(1UL << 39)

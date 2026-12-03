@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingPmem.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingPmem.scala
 new file mode 100644
-index 0000000..9062b5a
+index 0000000..15909b8
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingPmem.scala
 @@ -0,0 +1,206 @@
@@ -8,7 +8,7 @@ index 0000000..9062b5a
 +//
 +// DADAO "wuming" cfx_pmem byte mover (`m16-chipyard-022`).
 +//
-+// `spec/DADAO-12 §4.9` defines the cfx_pmem DMA as a block move between the
++// `spec/DADAO-12「cfx_time - 全局时间计数器」` defines the cfx_pmem DMA as a block move between the
 +// cfx's 64 KiB SRAM and physical memory.  The *registers* and every
 +// architecture-visible status value live in `gewu` (`GewuFile`): START,
 +// DIR (bit2 reserved, read 0 / write ignored), BUSY/DONE/ERROR/ERR_CODE
@@ -35,9 +35,9 @@ index 0000000..9062b5a
 +
 +/** Windows the mover needs; every value is injected from the address map. */
 +case class WumingPmemDmaParams(
-+  /** Core address of the cfx_pmem SRAM (`spec/Kaiwu §1.1`). */
++  /** Core address of the cfx_pmem SRAM (`spec/Kaiwu「核内地址空间划分（测试机约定）」`). */
 +  sramBase: BigInt,
-+  /** cfx-internal offset of that SRAM (`DADAO-12 §2.1`). */
++  /** cfx-internal offset of that SRAM (`DADAO-12「核内地址空间」`). */
 +  sramOffset: BigInt
 +)
 +

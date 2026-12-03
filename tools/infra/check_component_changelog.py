@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check-component-changelog: L1 组件/测试集 changelog 形态门控（INFRA-084t；INFRA-125t 扩扫描面）。
 
-体例真源：`docs/Process-01-组件补丁组织与构建编排.md §10` — 组件 changelog 为
+体例真源：`docs/Process-01-组件补丁组织与构建编排.md ` — 组件 changelog 为
 **列表式（不用表格）+ 按里程碑分节**：每条 = `- **<日期> <任务号或 —>**` +
 **摘要另起缩进行** `  - 摘要：<正文>`；节 = `## M<k>`（节序 M1→M2→…）。
 

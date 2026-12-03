@@ -13,17 +13,17 @@ Design decisions (ADR-0009):
   D2: guest-internal comparison via XOR+ORR accumulator
   D4: RD scratch=rd60-63, RB scratch=rb60-63, RA not scratch
   D5: exit code 0x00=PASS, 0x01-0x7F=FAIL (check point 1-127), 0x80-0xFF=machine fault
-      (spec/Kaiwu §7.1)
+      (spec/Kaiwu)
 
 Exit channel (ADR-0020 D8: semihosting SYS_EXIT replaces the legacy MMIO halt device):
   the PASS/FAIL epilogue writes the 64-bit argument block
   {ADP_Stopped_ApplicationExit, code} into RAM and issues
   `rd16 = 0x18 (SYS_EXIT); rb16 = block; trap` -- the reported status is the
-  low byte of `code` (contract-semihosting.md §3/§5).  The harness must run
+  low byte of `code` (contract-semihosting.md /). The harness must run
   QEMU with `-semihosting-config enable=on,target=native` (ADR-0020 D7).
-  Fault cases (spec/Kaiwu §4.4/§7.1) are observed as the monitor-segment
+  Fault cases (spec/Kaiwu) are observed as the monitor-segment
   code `0xF0|exception_bit`: Vast's hmon writes the RAM fault record and exits
-  with that code itself (TESTCASES-092t §3); Tiny's minimal hmon only saves
+  with that code itself (TESTCASES-092t); Tiny's minimal hmon only saves
   `cause_id` and escapes to the return slot +0xF8, so the test image installs
   its own landing pad, which issues SYS_EXIT with the same code.
 
@@ -57,7 +57,7 @@ RAW_PREFIX = BINARY_BASE - KERNEL_BASE  # reserved bytes before the entry
 # profile-defined exit block, above the downward-growing stack.
 EXIT_BLOCK = _PROFILE.exit_block       # SYS_EXIT argument-block address
 DUMP_BASE = _PROFILE.dump_base         # State-dump region base
-# pt_regs 转储区（`spec/Kaiwu §6.2.1`）：四组 rd/rb/ra/rf，每组 64 × 8 B = 0x800。
+# pt_regs 转储区（`spec/Kaiwu`）：四组 rd/rb/ra/rf，每组 64 × 8 B = 0x800。
 # 登记了 `dump_size` 的 profile 以 `runtime.yaml` 为准；未登记的环境（Vast）
 # 沿用同一 pt_regs 块大小（转储仅诊断用，仍按四组顺序写）。
 DUMP_SIZE = (_PROFILE.dump_size if _PROFILE.dump_size is not None else 0x800)
@@ -66,11 +66,11 @@ RB_DUMP_OFF = 0x200                  # rb[0..63]，rb0 = ip
 RA_DUMP_OFF = 0x400                  # ra[0..63]
 RF_DUMP_OFF = 0x600                  # rf[0..63]
 
-# Semihosting SYS_EXIT (contract-semihosting.md §1/§3/§5; ADR-0020 D1/D8)
+# Semihosting SYS_EXIT (contract-semihosting.md; ADR-0020 D1/D8)
 SEMIHOST_TAG = 0x3FF00               # immu18[17:8] == 0x3FF (0x3FF00-0x3FFFF) -> semihosting trap
 SYS_EXIT = 0x18                      # SYS_EXIT service number
 ADP_STOPPED_APPLICATION_EXIT = 0x20026
-EXIT_GUEST_FAIL = 0x01               # spec/Kaiwu §7.1 guest FAIL = failing check point 1
+EXIT_GUEST_FAIL = 0x01               # spec/Kaiwu guest FAIL = failing check point 1
 
 # Register conventions (ADR-0009 D4)
 TEMP_RD     = 60                      # rd60: temp for loading expected values
@@ -81,16 +81,16 @@ MEM_RB      = 61                      # rb61: temp for memory address
 DUMP_RB     = 62                      # rb62: dump pointer
 HMON_RB     = 60                      # rb60: hmon data-page base (fault landing pad)
 
-# cfx3 hmon 的数据页与页内帧槽（`spec/Kaiwu §6.2`：数据 0x0C00–0x0CFF；
+# cfx3 hmon 的数据页与页内帧槽（`spec/Kaiwu`：数据 0x0C00–0x0CFF；
 # 页内槽 = 固件/框架契约，m19-testcases-005；常量源 = machine_profile，消费者不写裸偏移）：
-#   +0x00 cause_id (one-hot, spec/DADAO-12 §5.2), +0x18 return address.
-# `spec/Kaiwu §6.2`: power writes the default (`trap+4`), the framework
+# +0x00 cause_id (one-hot, spec/DADAO-12), +0x18 return address.
+# `spec/Kaiwu`: power writes the default (`trap+4`), the framework
 # (the application image) may overwrite it -- that is how the Tiny fault
-# oracle is dispatched through hmon (spec/Kaiwu §4.4).
+# oracle is dispatched through hmon (spec/Kaiwu).
 HMON_SLOT_CAUSE_ID = machine_profile.HMON_FRAME["CAUSE_ID"]
 HMON_SLOT_RETURN = machine_profile.HMON_FRAME["RETURN"]
 
-# spec/Kaiwu §7.1 monitor-segment exception bit indexes (DADAO cause bits).
+# spec/Kaiwu monitor-segment exception bit indexes (DADAO cause bits).
 # CFXTRAP/CFXESC are encoded in the *other-cfx* segment (0x80-0xBF) and are
 # therefore deliberately absent: the landing pad would encode them wrongly.
 FAULT_CAUSE_BIT = {
@@ -233,7 +233,7 @@ def encode_jump_iiii(imms24):
 def encode_trap(cfxha, immu18):
     """trap cfxha, immu18 (ciii, op=0x7F).
     Fields: cfxha[23:18], immu18[17:0].  immu18[17:8]==0x3FF (0x3FF00-0x3FFFF) selects the
-    semihosting short-circuit (contract-semihosting.md §1; ADR-0020 D1)."""
+    semihosting short-circuit (contract-semihosting.md ; ADR-0020 D1)."""
     return (0x7F << 24) | (cfxha << 18) | (immu18 & 0x3FFFF)
 
 
@@ -256,8 +256,8 @@ def uses_hmon_landing_pad(vector_case):
     Tiny 的固定固件 hmon 是「最小保存-跳转」（m13-integ-007 用户裁定）：只把
     `cause_id` 存进 hmon 数据页 +0x00 并 `escape` 到返回槽 +0x18 指向的地址，
     自身不产生退出码。故障口径因此由被测镜像安装落点、读 cause 后产生
-    （`spec/Kaiwu §4.4`）。Vast 的 hmon 写 RAM `fault_record` 并按固件
-    策略直接退出（TESTCASES-092t §3）⇒ 不需要落点。
+    （`spec/Kaiwu`）。Vast 的 hmon 写 RAM `fault_record` 并按固件
+    策略直接退出（TESTCASES-092t）⇒ 不需要落点。
     """
     return (bool(vector_case.get("expected_fault"))
             and bool(_PROFILE.get("hmon"))
@@ -268,7 +268,7 @@ def build_hmon_landing_pad(expected_fault):
     """故障落点：核对固件 hmon 记录的 one-hot cause，再按 monitor 段退出码退出。
 
     命中期望 ⇒ `SYS_EXIT(0xF0 | 异常位索引)`（Tiny 恒 hypv ⇒ monitor 段
-    `0xF0`–`0xFF`，`spec/Kaiwu §7.1`）；未命中 ⇒ guest FAIL(1)，与
+    `0xF0`–`0xFF`，`spec/Kaiwu`）；未命中 ⇒ guest FAIL(1)，与
     `expected_fault` 的安全网同义。与 `tests/inst/macros/inst_test.inc` 的
     `.faultpad` 同一口径。
     """
@@ -495,7 +495,7 @@ def emit_sys_exit(code_rd):
     EXIT_BLOCK in RAM, then issues
         rd16 = 0x18 (SYS_EXIT); rb16 = EXIT_BLOCK; trap (semihosting tag).
     `code_rd` is the register holding the exit code; its low byte becomes the
-    host process status (contract-semihosting.md §3/§5).  SYS_EXIT never
+    host process status (contract-semihosting.md /). SYS_EXIT never
     returns, so the emitted block must end the program.
     """
     words = []
@@ -593,7 +593,7 @@ def build_test_section(vector_case):
 def build_dumper_section():
     """Build dumper section: dump the pt_regs state to the DUMP region.
 
-    State-dump layout (at DUMP_BASE, `spec/Kaiwu §6.2.1`):
+    State-dump layout (at DUMP_BASE, `spec/Kaiwu`):
       +0x000 .. +0x1F8: rd[0..63]  (64 × 8 B, big-endian; rd0 = status)
       +0x200 .. +0x3F8: rb[0..63]  (64 × 8 B; rb0 = ip)
       +0x400 .. +0x5F8: ra[0..63]  (64 × 8 B)
@@ -995,9 +995,9 @@ def build_test_binary(vector_case, trusted_instrs=None, dump_mode=False):
         words.extend(exit_words)
         return _pack_words(words)
 
-    # Tiny fault case (spec/Kaiwu §4.4): before the instruction under
+    # Tiny fault case (spec/Kaiwu): before the instruction under
     # test, install the harness landing pad in the firmware hmon's return slot
-    # (+0x18 of the data page, "framework may overwrite" per §6.2).  The pad is
+    # (+0x18 of the data page, "framework may overwrite" per). The pad is
     # the last block.
     hmon_base_words = emit_load_imm64_rb(HMON_RB,
                                         machine_profile.HMON_DATA_BASE)

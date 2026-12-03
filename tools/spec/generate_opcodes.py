@@ -255,7 +255,7 @@ S01_RA_LD = "SimRISC-01: 存取RA寄存器"
 S02_BLK = "SimRISC-02: 寄存器组之间块赋值"
 S02_CS = "SimRISC-02: 条件赋值：Conditional Assignment"
 
-# 16位立即数操作（SimRISC-03；正文按寄存器组分为 §1 RD 组 / §2 RB 组 / §3 RF 组，本节名取三章公共前缀）
+# 16位立即数操作（SimRISC-03；正文按寄存器组分为 RD 组 / RB 组 / RF 组，本节名取三章公共前缀）
 S03_IMM = "SimRISC-03: 立即数常数赋值"
 
 # 64位数据运算（SimRISC-04）
@@ -285,7 +285,7 @@ S06_RET = "SimRISC-06: 函数返回"
 # （SimRISC-00）。`cfxld`/`cfxst` 已从 ISA 删除（`crii` 格式一并撤销）。
 S11_FENCE = "SimRISC-11: fence"
 # 保留核芯功能扩展 ⇒ ILLI：适用于**所有带 cfxha 的**核芯功能扩展指令
-# （trap/escape/cfx2rd/cfx2rc/fence），编解码规则见 SimRISC-11 §1。
+# （trap/escape/cfx2rd/cfx2rc/fence），编解码规则见 SimRISC-11。
 # 「哪些 cfxha 已分配」**不在本文件写死**：由归一化合约的标量别名表派生
 # （`tools/spec/cfx_allocation.py`；合约 = `.tao/contracts/contract-cfx-aliases.md`）。
 CFX_RESERVED_EXPR = allocated_expr(load_allocated().values())
@@ -302,7 +302,7 @@ S00_MISCRF = "SimRISC-00: OPC-RF指令编码"
 # 浮点运算（SimRISC-07）：取整（IEEE 754-2019 roundToIntegral 六档，SPEC-161t）
 S07_ROUND = "SimRISC-07: 取整（roundToIntegral）"
 
-# 浮点运算（SimRISC-07）：最小/最大值（IEEE 754-2019 §9.6 minimumNumber/maximumNumber，SPEC-159t）
+# 浮点运算（SimRISC-07）：最小/最大值（IEEE 754-2019 minimumNumber/maximumNumber，SPEC-159t）
 S07_MINMAX = "SimRISC-07: 最小最大值（minimumNumber / maximumNumber）"
 
 # 浮点运算（SimRISC-07）：融合乘加（IEEE 754-2019 fusedMultiplyAdd，SPEC-157t）
@@ -599,7 +599,7 @@ def build_main_table(records):
                        f_crrr(), [CFX_RESERVED_EXPR], S00_QFC, scope="m1"))
     records.append(rec("cfx2rc-crrr", "cfx2rc", "crrr", 0x7B,
                        f_crrr(), [CFX_RESERVED_EXPR], S00_QFC, scope="m1"))
-    # escape 的 imms18 为 SBZ：必须为 0，非 0 ⇒ ILLI（SimRISC-11 §3；汇编层只写 cfxHA）。
+    # escape 的 imms18 为 SBZ：必须为 0，非 0 ⇒ ILLI（SimRISC-11；汇编层只写 cfxHA）。
     records.append(rec("escape-ciii", "escape", "ciii", 0x7E,
                        f_ciii("imms18"),
                        ["imms18 == 0", CFX_RESERVED_EXPR],
@@ -625,7 +625,7 @@ def build_misc_amo(records):
     # 移出 OPC-MISC，位于 QFC 主表 0111-1001（SimRISC-11「核芯功能扩展」）。
     # swym：格式从 iiii 改为 oiii，immu24 改为 immu18；位于 OPC-MISC 100-010（ha=0x22）
     # immu18[11:0] 为时延参数 N（`swym N` 总时延 1 + N）；immu18[17:12] 为 SBZ，
-    # 非 0 ⇒ ILLI（encode_sbz，SimRISC-12 §2）。
+    # 非 0 ⇒ ILLI（encode_sbz，SimRISC-12）。
     records.append(rec("swym-oiii", "swym", "oiii", op, f_oiii("immu18"),
                        ["immu18[17:12] == 0"], S12_SWYM, ha=0x22))
     # ADR-0034 D3/D4/D5（方案 A）：命名 `<lr|sc>.<b|w|t|o>.<nn|an|nr|ar>`（宽度在前）；
@@ -802,7 +802,7 @@ def build_misc_fixed_width(records, op, suffix, nbits, sdoc):
 
 def build_misc_rf(records):
     op = 0x44
-    # 各族 legality（来源：contract-fp.md §15 + fp_semantics.yaml；SPEC-089t 回填，
+    # 各族 legality（来源：contract-fp.md + fp_semantics.yaml；SPEC-089t 回填，
     # SPEC-194t 按「结果是否依赖舍入」三分：15 条六档 one-hot / 3 条精确 SBZ /
     # 复制类（rf 组块复制与 classify）保留 immu6 = 连续个数）。
     leg_convert_onehot = ["rfhb != rf0", onehot_expr(64)]
@@ -873,7 +873,7 @@ def build_misc_rf(records):
 
     # SPEC-159t（用户 2026-10-21 原话「同意 ftmin/fomin/ftmax/fomax（number 语义）」
     # 「同意；opx：ftmin/ftmax：100-110/100111；fomin/fomax: 101-110/101-111」）：
-    # 最小/最大值 = IEEE 754-2019 §9.6 `minimumNumber`/`maximumNumber`（严格版：单 NaN
+    # 最小/最大值 = IEEE 754-2019 `minimumNumber`/`maximumNumber`（严格版：单 NaN
     # 返回数字、双 NaN ⇒ canonical qNaN、−0 < +0；**不是** `minNum` 宽松版、也不是
     # 「返回第二操作数」的 x86 遗留语义）。orrr 单目的（`rfhb` 目的、`rfhc`/`rfhd` 源；
     # 源可为 rf0、目的 rf0 ⇒ ILLI `dst_rf0`）。语义见 SimRISC-07: 最小最大值（minimumNumber / maximumNumber） /
@@ -923,7 +923,7 @@ EXPR_TO_RULE = OrderedDict([
     # ── `ldm` 地址寄存器落入传送范围（`stm` 允许，不加表达式）──
     ("rdhc < rdha || rdhc >= rdha + immu6",       "mreg_range_addr_overlap"),
     ("rbhb < rbha || rbhb >= rbha + immu6",       "mreg_range_addr_overlap"),
-    # ── FP（scope: fp）目的/范围（SPEC-089t；来源 contract-fp.md §15 + fp_semantics.yaml）──
+    # ── FP（scope: fp）目的/范围（SPEC-089t；来源 contract-fp.md + fp_semantics.yaml）──
     ("rfha != rf0",                               "dst_rf0"),
     ("rfhb != rf0",                               "dst_rf0"),
     ("rfhc != rf0",                               "dst_rf0"),

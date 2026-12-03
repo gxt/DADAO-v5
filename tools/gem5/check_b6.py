@@ -42,16 +42,16 @@ _RULE_LR = _RULE_SBZ
 _RULE_SC = ("dst_rd0",)
 
 EXPECTED_RULES = {
-    # system / cfx (contract-isa §13.1/§13.6)
+    # system / cfx (contract-isa)
     # m19-spec-001: swym immu18[17:12] is SBZ => encode_sbz.
     "swym_oiii_imm": _RULE_SBZ,
     "trap_ciii_cfx": _RULE_CFX,
     "escape_ciii_cfx": _RULE_CFX_SBZ,
     "cfx2rd_crrr_cfx": _RULE_CFX,
     "cfx2rc_crrr_cfx": _RULE_CFX,
-    # fence (contract-isa §14.1, ADR-0044)
+    # fence (contract-isa , ADR-0044)
     "fence_ciii_cfx": _RULE_CFX_SBZ,
-    # lr.<width>.<order> (contract-isa §14.2, SPEC-182t F1 closed)
+    # lr.<width>.<order> (contract-isa , SPEC-182t F1 closed)
     "lr.o.nn_orrr_rd": _RULE_LR,
     "lr.t.nn_orrr_rd": _RULE_LR,
     "lr.w.nn_orrr_rd": _RULE_LR,
@@ -64,7 +64,7 @@ EXPECTED_RULES = {
     "lr.t.ar_orrr_rd": _RULE_LR,
     "lr.w.ar_orrr_rd": _RULE_LR,
     "lr.b.ar_orrr_rd": _RULE_LR,
-    # sc.<width>.<order> (contract-isa §14.2)
+    # sc.<width>.<order> (contract-isa)
     "sc.o.nn_orrr_rd": _RULE_SC,
     "sc.t.nn_orrr_rd": _RULE_SC,
     "sc.w.nn_orrr_rd": _RULE_SC,

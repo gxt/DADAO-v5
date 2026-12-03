@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc
 new file mode 100644
-index 0000000..1622135
+index 0000000..0e2c830
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc
 @@ -0,0 +1,413 @@
@@ -15,7 +15,7 @@ index 0000000..1622135
 +//      every PT_LOAD inside exactly one loadable window (or PA RAM) and
 +//      touching no read-only window (no default, no base subtraction: the
 +//      streamed addresses are the absolute ELF p_paddr values), and
-+//      p_memsz - p_filesz zero filled (contract-elf §5/§6);
++//      p_memsz - p_filesz zero filled (contract-elf「段对齐与 VA=PA」/「端到端 artifact pipeline」);
 +//   3. hand the RTL one 8-byte write per TileLink request (masked when a word
 +//      is only partially covered), then one read per word and compare every
 +//      covered byte with the ELF image.  `done` is only raised after a clean
@@ -55,7 +55,7 @@ index 0000000..1622135
 +
 +std::vector<Op> ops;
 +std::map<uint64_t, uint8_t> image;  // absolute address -> byte
-+// m20-chipyard-004 application-load contract (spec/Kaiwu §6): loadable windows
++// m20-chipyard-004 application-load contract (spec/Kaiwu「加载与 bootrom」): loadable windows
 +// (each with its own fixed entry) and the windows the host must not write.
 +std::vector<Window> windows;
 +std::vector<Window> read_only;
@@ -162,7 +162,7 @@ index 0000000..1622135
 +    fail("ELF program headers are out of file bounds: " + path);
 +
 +  const uint64_t entry = be64(p + 24);
-+  // spec/Kaiwu §6: `e_entry` must equal one loadable window's fixed entry.
++  // spec/Kaiwu「加载与 bootrom」: `e_entry` must equal one loadable window's fixed entry.
 +  bool entry_ok = false;
 +  for (const auto& w : windows) {
 +    if (entry == w.entry) entry_ok = true;
@@ -198,7 +198,7 @@ index 0000000..1622135
 +    }
 +    // A segment must land entirely in *one* loadable window, or in the
 +    // physical-memory window of a translating machine (page tables and mapping
-+    // targets, `spec/Kaiwu §1.1`); crossing windows is an error.
++    // targets, `spec/Kaiwu「核内地址空间划分（测试机约定）」`); crossing windows is an error.
 +    bool in_window = false;
 +    for (const auto& w : windows) {
 +      if (inside(paddr, memsz, w.base, w.size)) in_window = true;

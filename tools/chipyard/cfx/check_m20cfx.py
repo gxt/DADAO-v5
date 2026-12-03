@@ -8,11 +8,11 @@
   2. 用给定 Verilator 仿真器运行（`+loadmem` + `+semiout`）；
   3. 逐槽比对期望；期望值**现场从仓库可跟踪文件派生**：
        * cfxha 编号 ← `contracts/cfx-aliases.txt` 的 `scalar cfx_*` 行；
-       * `cfx_time_freq` = 1 GHz ← `.tao/contracts/contract-see.md` §3；
-       * scratch 数 N = 2 ← `.tao/contracts/contract-see.md` / `DADAO-12 §3.8`
+       * `cfx_time_freq` = 1 GHz ← `.tao/contracts/contract-see.md`；
+       * scratch 数 N = 2 ← `.tao/contracts/contract-see.md` / `DADAO-12 `
          （regex 取 `scratch_regs_num` 行的复位值）；
-       * `excp_cause_id` 位号 ← contract-see §6.1 表（`CFXREG`/`ILLI`/`PTWFAULT`）；
-       * `cfx_ptw cg8 rc4` 细节位号 ← contract-see §6.1.1 表（`MISSDGP`）；
+       * `excp_cause_id` 位号 ← contract-see 表（`CFXREG`/`ILLI`/`PTWFAULT`）；
+       * `cfx_ptw cg8 rc4` 细节位号 ← contract-see 表（`MISSDGP`）；
        * UART 子事件位 ← `cfx-aliases.txt` 的 `cfx_uart_uartNN_regs` 数组 cg 号。
      只有实现常量 `version = 0x10000`、scratch 哨兵值与 PTW VA 写在本文件
      （前者是测试机实现值、后两者是探针自身输入）。
@@ -94,7 +94,7 @@ def parse_time_freq(path: Path) -> int:
 
 
 def parse_scratch_n(path: Path) -> int:
-    # §3.8 table row: `| 7 | 6 | cfx scratch regs num | ... | 2 | HW | ...`
+    # table row: `| 7 | 6 | cfx scratch regs num | ... | 2 | HW | ...`
     for line in read(path).splitlines():
         if "scratch regs num" in line and line.startswith("| 7 | 6 |"):
             cells = [c.strip() for c in line.strip("|").split("|")]
@@ -108,10 +108,10 @@ def parse_scratch_n(path: Path) -> int:
 
 
 def parse_vast_sram_spaces(path: Path) -> set[str]:
-    """`spec/Kaiwu §1.1`「Kaiwu-Vast」表的 SRAM 行：cfx 名集合。
+    """`spec/Kaiwu`「Kaiwu-Vast」表的 SRAM 行：cfx 名集合。
 
     行形如 `| **time SRAM** | `0xfbff_...` | 8 KiB | 62 / `time` | 同上 |`；
-    每行**就是**该 cfx `cg6` 的一个空间块（§3.7：本表每行必须与 cg6 某块一致），
+    每行**就是**该 cfx `cg6` 的一个空间块（：本表每行必须与 cg6 某块一致），
     故空间块 0 的 `desc` = `exists|SRAM` = 0x3。Tiny 表的 `hmon SRAM` 行也命中，
     但本探针不读 hmon 的 cg6，不影响。
     """
@@ -148,7 +148,7 @@ def expected(repo: Path) -> list[int]:
     freq = parse_time_freq(have)
     scratch_n = parse_scratch_n(repo / "spec" / "DADAO-12-SEE-主管系统运行环境.md")
     uart_mask = parse_uart_events(repo / "contracts" / "cfx-aliases.txt")
-    # `cfx_time` 在 Kaiwu-Vast 有 8 KiB SRAM（§1.1）⇒ `cg6` 空间块 0 =
+    # `cfx_time` 在 Kaiwu-Vast 有 8 KiB SRAM⇒ `cg6` 空间块 0 =
     # `exists|SRAM`；块 1 未实现 = 0。按 spec 派生，不按 RTL 实测抄（ISS-m20-056）。
     sram = parse_vast_sram_spaces(repo / "spec" / "Kaiwu-测试机运行环境.md")
     time_space0 = 0x3 if "time" in sram else 0

@@ -184,7 +184,7 @@ def load_patchset_gitlinks() -> tuple[list[tuple[str, str, str, Path]], list[str
     """``(path, mirror-name, commit, worktree)`` for every submodule patch set.
 
     The commit is the **recorded** gitlink of the shared applied tree
-    (``<work_root>/source/<component>`` -- by Process-01 §14 that tree is the
+    (<work_root>/source/<component> -- by Process-01 that tree is the
     master patch set, and its component commit records each patched submodule
     HEAD).  Entries are only returned when the recorded object is really a
     commit in the submodule worktree; a missing shared tree or worktree yields

@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/trap.S b/arch/dadao/kernel/trap.S
 new file mode 100644
-index 000000000..6a8baea18
+index 000000000..063600dbd
 --- /dev/null
 +++ b/arch/dadao/kernel/trap.S
 @@ -0,0 +1,1971 @@
@@ -9,36 +9,36 @@ index 000000000..6a8baea18
 + * DADAO supv synchronous-exception vector (K2).
 + *
 + * Every synchronous exception taken in supv mode enters cfx_smon — the supv
-+ * monitor — as its first handler (spec/DADAO-12 §5.2) and is dispatched to
-+ * `cfx_smon.supv_excp_vector` (§5.2 step 7).  This stub is that vector's first
++ * monitor — as its first handler (spec/DADAO-12) and is dispatched to
++ * `cfx_smon.supv_excp_vector` (第 7 步).  This stub is that vector's first
 + * half: it captures the complete faulting context, hands it to
 + * dadao_trap_handler() and turns the handler's resume policy back into the
 + * `escape` that leaves the frame.
 + *
 + * Frame (arch/dadao/include/asm/ptrace.h, `struct pt_regs`):
 + *
-+ *   PT_RD_BASE                 frame.rd[0..63]   rd0 unused (reads as zero)
-+ *   PT_RB_BASE                 frame.rb[0..63]   rb0 unused (read-only IP)
-+ *   PT_IP                      excp_cause_ip
-+ *   PT_STATUS                  0 (no status register on this machine)
-+ *   PT_RA_BASE                 frame.ra[0..63]   ra0 = {RACNT, MRPTR}
-+ *   PT_RF_BASE                 frame.rf[0..63]   rf0 = FCSR
++ *   PT_RD_BASE frame.rd[0..63]   rd0 unused (reads as zero)
++ *   PT_RB_BASE frame.rb[0..63]   rb0 unused (read-only IP)
++ *   PT_IP excp_cause_ip
++ *   PT_STATUS 0 (no status register on this machine)
++ *   PT_RA_BASE frame.ra[0..63]   ra0 = {RACNT, MRPTR}
++ *   PT_RF_BASE frame.rf[0..63]   rf0 = FCSR
 + *
 + * The hardware saves **only** the cg5 frame fields — no general register at
-+ * all (§3.6, contract-syscall §8) — so every register the faulting context may
++ * all (contract-syscall) — so every register the faulting context may
 + * be using has to be captured here, *before* this stub touches anything:
 + * rd1-rd63 and rb1-rb63 (rd0 is hardwired zero and rb0 is the read-only IP, so
 + * neither is part of the frame), and both special banks — the return-address
-+ * stack (spec/SimRISC-00 §2.4: entering and leaving an exception must not
++ * stack (spec/SimRISC-00: entering and leaving an exception must not
 + * change ra0-ra63, yet the handler legitimately uses call/ret — k2_selftest.c's
 + * P12 measures both the captured frame and the restored bank, four passes with
 + * different feature values) and the floating-point file with its FCSR at rf0
-+ * (§2.3).
++ *
 + *
 + * The capture/restore sequence itself — where the frame lives and why it cannot
 + * be the faulting stack, the `rb3`/`rd4`/`rd5` bootstrap through the cfx_smon
-+ * cg7 scratch registers (§3.7) and the `stm.o`/`ldm.o` block layout
-+ * (spec/SimRISC-01 §1/§2) — is `DADAO_GPR_SAVE`/`DADAO_GPR_RESTORE` in
++ * cg7 scratch registers and the `stm.o`/`ldm.o` block layout
++ * (spec/SimRISC-01) — is `DADAO_GPR_SAVE`/`DADAO_GPR_RESTORE` in
 + * asm/entry.h, shared with the cfx_hart asynchronous stub (kernel/async_trap.S)
 + * which needs exactly the same sequence.
 + */
@@ -99,7 +99,7 @@ index 000000000..6a8baea18
 + *
 + * The frame base is *not* a fixed symbol any more (ISS-m18-012): the entry
 + * captures into a frame below the interrupted SP once tasks exist, so it parks
-+ * that address in `rb32` — callee-saved (contract-abi §4.1), dead until the
++ * that address in `rb32` — callee-saved (contract-abi), dead until the
 + * restore reloads it from the frame — before calling the C half.
 + */
 +
@@ -124,7 +124,7 @@ index 000000000..6a8baea18
 +	st.o	rd30, [rb31, 24]
 +#endif
 +	/*
-+	 * Exit intent: the return address is `cg5 rc3` (§3.6/§5.3), and
++	 * Exit intent: the return address is `cg5 rc3`, and
 +	 * `cfx_smon cg5` is a **single** frame.  This task may have slept in
 +	 * the C half (the page-fault channel takes `mmap_read_lock()` and
 +	 * allocates with `GFP_KERNEL`) while another task took its own supv
@@ -178,7 +178,7 @@ index 000000000..6a8baea18
 +	/*
 +	 * Stage the bootstrap registers first (the same parking
 +	 * `DADAO_GPR_SAVE` does), so the capture below can use rd4/rd5 without
-+	 * losing the interrupted file.  DADAO-12 §3.8 guarantees only two
++	 * losing the interrupted file.  DADAO-12 guarantees only two
 +	 * scratch slots (cg7 rc63/rc62); rd4 carries the interrupted rbtp until
 +	 * the frame base exists, and rd5 carries the selected base.
 +	 */
@@ -216,7 +216,7 @@ index 000000000..6a8baea18
 +	 *    the page below it, need not be mapped; writing the frame there
 +	 *    faults inside the vector, the vector re-enters itself with the same
 +	 *    SP, and the machine makes no progress and prints nothing
-+	 *    (ISS-m20-081; measured: `CID=0x8000 CIP=dadao_supv_excp+0x44
++	 * (ISS-m20-081; measured: `CID=0x8000 CIP=dadao_supv_excp+0x44
 +	 *    CINFO=align_down(SP)-2048` with `SP` in the user range).
 +	 *
 +	 *    So the SP-relative frame is used only when the frame base falls in
@@ -233,7 +233,7 @@ index 000000000..6a8baea18
 +	 *    `dadao_trap_dispatch()`).
 +	 *
 +	 *    The base is 16-byte aligned because the C half is entered with SP at
-+	 *    the frame (contract-abi §2.2: `call` requires SP % 16 == 0), and the
++	 *    the frame (contract-abi: `call` requires SP % 16 == 0), and the
 +	 *    interrupted SP itself is only guaranteed aligned at *its* call sites.
 +	 */
 +	set.rb	rb3, dadao_user_stack_top
@@ -275,7 +275,7 @@ index 000000000..6a8baea18
 +	/*
 +	 * 4. The frame fields the cg5 holds, then the C half.  The argument
 +	 *    registers are the ABI's: rb16 = &frame (first address argument),
-+	 *    rd16 = cause, rd17 = info (contract-abi §4.1: data arguments count
++	 *    rd16 = cause, rd17 = info (contract-abi: data arguments count
 +	 *    from rd16 in declaration order).
 +	 */
 +	cfx2rd	cfx_smon, cg4, rc4, rd16	/* cause id */
@@ -285,7 +285,7 @@ index 000000000..6a8baea18
 +	cfx2rd	cfx_smon, cg4, rc5, rd17	/* info -> 2nd argument */
 +	/*
 +	 * The frame base survives the C half in `rb32`: callee-saved
-+	 * (contract-abi §4.1), and the restore reloads it from the frame.  A
++	 * (contract-abi), and the restore reloads it from the frame.  A
 +	 * per-task frame also becomes the C stack (SP points at it), so a
 +	 * sleeping handler keeps its frame on its own kernel stack; the boot
 +	 * frame stays where it is and the boot stack is used as before.
@@ -299,7 +299,7 @@ index 000000000..6a8baea18
 +	 * instead would leave current cfx = smon, and the user entry's next
 +	 * `trap cfx_umon` is refused by cfx_umon's supv cfxtrap mask (it opens
 +	 * source 0, not source 2) — measured as a K5 S boot that stops after
-+	 * the first fill-file fault.  rb33 is callee-saved (contract-abi §4.1)
++	 * the first fill-file fault.  rb33 is callee-saved (contract-abi)
 +	 * and dead until the restore reloads it from the frame.
 +	 */
 +	rb2rb	{rb32}, {rb3}
@@ -378,7 +378,7 @@ index 000000000..6a8baea18
 +	.zero	8
 +
 +/*
-+ * ---- K4: the user-mode entry (m14-linux-016, contract-syscall §8) ----------
++ * ---- K4: the user-mode entry (m14-linux-016, contract-syscall) ----------
 + *
 + * Entering user mode is `escape cfx_umon` from the kernel's umon context
 + * (ADR-0066 D1): `dadao_umon_enter_user()` writes cfx_umon's exit intent from
@@ -414,7 +414,7 @@ index 000000000..6a8baea18
 +
 +	/*
 +	 * 3b. Leave the user's stack.  The hardware does not switch stacks on an
-+	 * exception (spec/DADAO-12 §5.2 saves the cg5 fields only), so the C
++	 * exception (spec/DADAO-12 saves the cg5 fields only), so the C
 +	 * half would run on the *user* SP — which may be unmapped, and always
 +	 * belongs to the process.  K4 enters a dedicated kernel entry stack
 +	 * here; the user's SP is already in the frame and comes back with
@@ -540,7 +540,7 @@ index 000000000..6a8baea18
 +	 * ---- the first user entry: establish the umon context ----------------
 +	 *
 +	 * The SEE hands the kernel over in cfx_smon/supv (contract-linux-boot
-+	 * §5).  ADR-0066 keeps the kernel body in cfx_umon, and an `escape`
++	 * .  ADR-0066 keeps the kernel body in cfx_umon, and an `escape`
 +	 * can only leave the *current* cfx, so the kernel moves itself into the
 +	 * umon context once, at the K4 boundary, with a supv->supv escape whose
 +	 * target cfx is cfx_umon.  This is not a `trap`: it is the same exit
@@ -585,8 +585,8 @@ index 000000000..6a8baea18
 +	 *
 +	 * `rb3` (`rbtp`) is set to 0 for the duration: the kernel keeps it 0 in
 +	 * its own contexts (asm/entry.h) and the user's value is in the frame
-+	 * (contract-syscall §10).  `rb5` is a caller-saved scratch, and a `call`
-+	 * target must be an RB register (spec/SimRISC-00 §4, `call_rrii_ra`).
++	 * (contract-syscall) `rb5` is a caller-saved scratch, and a `call`
++	 * target must be an RB register (spec/SimRISC-00, `call_rrii_ra`).
 +	 */
 +	.globl	dadao_call_syscall
 +	.p2align 2
@@ -602,7 +602,7 @@ index 000000000..6a8baea18
 +	 * Copied into a user-accessible code page and entered at its first
 +	 * instruction (kernel/k5_syscall_selftest.c), so it must be
 +	 * position-independent and register-only.  Its argument layout is the
-+	 * **user** side of the ABI (contract-syscall §3 + the syscall's argmask,
++	 * **user** side of the ABI (contract-syscall  + the syscall's argmask,
 +	 * the same table the kernel entry reads):
 +	 *
 +	 *   - the kernel fills the frame with the first call's arguments (the
@@ -612,14 +612,14 @@ index 000000000..6a8baea18
 +	 *     `write()` round trip;
 +	 *   - `mmap`'s mask is 0x01: its address argument goes to `rb16` and the
 +	 *     five data arguments to `rd16`-`rd20` (this is exactly the "kernel
-+	 *     prototype says `unsigned long`" case the argmask exists for);
++	 *     prototype says `unsigned long`" case the argmask exists for)
 +	 *   - `brk`'s mask is 0x01 too: the break is an *address*, so U8 passes it
-+	 *     in `rb16` (the fixed init does `syscall(SYS_brk, (void *)addr)`);
++	 *     in `rb16` (the fixed init does `syscall(SYS_brk, (void *)addr)`)
 +	 *     it reads the break, grows it by one page and reads it back;
 +	 *   - each result is copied into a callee-saved register (`rd21`-`rd31`)
 +	 *     so the kernel's syscall hook can read it at the next trap: the frame
 +	 *     is what survives the round trip, and `rd1` is copied too (nothing
-+	 *     may write the errno there, contract-syscall §9);
++	 *     may write the errno there, contract-syscall)
 +	 *   - `rb3` is copied after the first round trip: whatever the escape
 +	 *     restored is what user mode sees;
 +	 *   - the two SBI traps (`immu18 = 1` and an undefined `0x2AAA`) make the
@@ -692,11 +692,11 @@ index 000000000..6a8baea18
 +	 * Flow (every result goes to a callee-saved rd (21-31) so the kernel's
 +	 * trap hook reads what user mode saw; the two `clone`s return in both
 +	 * parent and child and the rd8 = 0 test is the wrapper's half of the
-+	 * "double return", contract-syscall §10):
++	 * "double return", contract-syscall):
 +	 *
 +	 *   1. `lr` ; `sc` with nothing in between -> sc must succeed (0)
 +	 *   2. `lr` ; getpid ; `sc` -> the exception entry cleared the
-+	 *      reservation, so sc must fail (1) (SimRISC-12 §1, §11)
++	 *      reservation, so sc must fail (1) (SimRISC-12)
 +	 *   3. clone(CLONE_VM|FS|FILES|SIGHAND|THREAD|SETTLS, new stack, tls)
 +	 *        parent: tid in rd8 -> wait trap -> fork case
 +	 *        child : rd8 = 0, rb3 = tls -> getpid, report, exit(0)
@@ -714,10 +714,10 @@ index 000000000..6a8baea18
 + *
 + * CLONE_* values as `include/uapi/linux/sched.h` defines them:
 + *   VM 0x100 | FS 0x200 | FILES 0x400 | SIGHAND 0x800 | THREAD 0x10000 |
-+ *   SETTLS 0x80000  = 0x90f00  (exit_signal = 0: a thread, not a process)
++ *   SETTLS 0x80000  = 0x90f00 (exit_signal = 0: a thread, not a process)
 + *
 + * The `0x2b00` immediates are probe-only umon functions (the contract defines
-+ * 0 and 1, spec/DADAO-22 §2); the kernel's hook claims them.
++ * 0 and 1, spec/DADAO-22); the kernel's hook claims them.
 + */
 +#define K5C_CLONE_FLAGS		0x90f00
 +#define K5C_TLS			0x4b3543544c530001
@@ -739,7 +739,7 @@ index 000000000..6a8baea18
 +	 *
 +	 * The page is touched first with a plain store: the first access to an
 +	 * anonymous page is a fault, and a fault clears the reservation
-+	 * (SimRISC-12 §1) — without this the case would measure the fault
++	 * (SimRISC-12) — without this the case would measure the fault
 +	 * handler instead of the reservation.
 +	 */
 +	rd2rb	rb5, rd11, 1		/* rb5 = the page the probe reserved on */
@@ -758,7 +758,7 @@ index 000000000..6a8baea18
 +	 *
 +	 * `rd12` is loaded with a sentinel the program never writes again: the
 +	 * child's frame must be the parent's *copy*, so the same value has to
-+	 * come back at the child's first trap (contract-syscall §11「子现场 =
++	 * come back at the child's first trap (contract-syscall 「子现场 =
 +	 * 父现场副本」). */
 +	set.rd	rd12, K5C_FRAME_SENTINEL
 +	set.rd	rd16, K5C_CLONE_FLAGS
@@ -812,7 +812,7 @@ index 000000000..6a8baea18
 +
 +	/*
 +	 * ---- K5 probe: the user program for futex and user atomics ---------
-+	 *      (m14-linux-025) ---------------------------------------------------
++	 * (m14-linux-025) ---------------------------------------------------
 +	 *
 +	 * Copied into a user-accessible code page and entered at its first
 +	 * instruction (kernel/k5_futex_selftest.c), so it must be assembled for
@@ -820,7 +820,7 @@ index 000000000..6a8baea18
 +	 * kernel half defines and the gate compares the two copies:
 +	 *
 +	 *   data page: the u32 words the futex calls and the lr/sc pairs use;
-+	 *   stack i  : one page per user thread (0 = the parent program's own).
++	 *   stack i : one page per user thread (0 = the parent program's own).
 +	 *
 +	 * The kernel hands the parent nothing but `ip` and `sp`; every other
 +	 * value below is either a constant of the program or read from the data
@@ -831,19 +831,19 @@ index 000000000..6a8baea18
 +	 * probe's umon hook parks the parent until a child reached its wait, so
 +	 * no case depends on winning a race):
 +	 *
-+	 *   F4  lr;sc with nothing in between (0), then lr;getpid;sc (1, no
++	 *   F4 lr;sc with nothing in between (0), then lr;getpid;sc (1, no
 +	 *       store) — a syscall entry clears the reservation
-+	 *       (spec/SimRISC-12 §1, contract-syscall §11).
-+	 *   F3  parent holds an `lr` and yields; the peer's cmpxchg stores; the
++	 * (spec/SimRISC-12, contract-syscall).
++	 *   F3 parent holds an `lr` and yields; the peer's cmpxchg stores; the
 +	 *       parent's `sc` fails and its retry sees the peer's value and
 +	 *       stores nothing — exactly one of the two exchanges wins.
-+	 *   F1  a waiter sleeps in FUTEX_WAIT and WAKE(1) returns 1 and wakes it.
++	 *   F1 a waiter sleeps in FUTEX_WAIT and WAKE(1) returns 1 and wakes it.
 +	 *   F1A the program reads the word, the hook changes it, and the wait
 +	 *       must return -EAGAIN (the recheck is what makes the pair atomic).
-+	 *   F2  three waiters; WAKE(2) returns 2, then WAKE(1) takes the third.
-+	 *   F5  REQUEUE moves a waiter without waking it; WAKE on the
++	 *   F2 three waiters; WAKE(2) returns 2, then WAKE(1) takes the third.
++	 *   F5 REQUEUE moves a waiter without waking it; WAKE on the
 +	 *       destination reaches it.
-+	 *   F6  WAIT_BITSET/WAKE_BITSET match on the bitset.
++	 *   F6 WAIT_BITSET/WAKE_BITSET match on the bitset.
 +	 */
 +#ifdef CONFIG_DADAO_K5_FUTEX_SELFTEST
 +/* The window (kernel/k5_futex_selftest.c has the same block). */
@@ -930,7 +930,7 @@ index 000000000..6a8baea18
 +	.globl	dadao_k5f_user_stub_end
 +dadao_k5f_user_stub:
 +	/* The data page is touched by a *plain* store first: its first access is
-+	 * a fault, and a fault would clear an lr reservation (SimRISC-12 §1). */
++	 * a fault, and a fault would clear an lr reservation (SimRISC-12). */
 +	set.rb	rb10, K5F_DATA_VA
 +	st.o	rd0, [rb10, 0]
 +
@@ -1370,12 +1370,12 @@ index 000000000..6a8baea18
 +	 * hands it two values in the initial frame: `rd9` = the inner
 +	 * (user-only) spin count and `rd11` = the outer iteration count.
 +	 *
-+	 *   trap cfx_umon, 0x2aac   a probe-only umon function: claimed by the
++	 *   trap cfx_umon, 0x2aac a probe-only umon function: claimed by the
 +	 *                           probe's trap hook, so the entry takes the
 +	 *                           non-syscall (`irqentry_*`) return tail
 +	 *   loop:                   inner user-only spin (rd10), then one real
 +	 *                           syscall (`getpid`) per outer iteration
-+	 *   exit(0)                 only reached if the signal case does *not*
++	 *   exit(0) only reached if the signal case does *not*
 +	 *                           end the task — which is the FAIL it reports
 +	 */
 +#ifdef CONFIG_DADAO_M45_ENTRY_SELFTEST
@@ -1414,19 +1414,19 @@ index 000000000..6a8baea18
 +	 * (labels only) and register-only.  Three scripts, selected by the kernel
 +	 * in `rd11`, share the same prologue and the same trigger:
 +	 *
-+	 *   0  install a handler with `rt_sigaction` (no SA_ONSTACK), raise
++	 *   0 install a handler with `rt_sigaction` (no SA_ONSTACK), raise
 +	 *      SIGUSR1, and after `rt_sigreturn` report the restored frame;
-+	 *   1  raise SIGTERM with no handler: the default action must end the
-+	 *      task (it never reaches the report);
-+	 *   2  the same as 0 on an alternate stack (`sigaltstack` +
++	 *   1 raise SIGTERM with no handler: the default action must end the
++	 *      task (it never reaches the report)
++	 *   2 the same as 0 on an alternate stack (`sigaltstack` +
 +	 *      SA_ONSTACK), so the handler reports where its frame really is.
 +	 *
 +	 * The kernel hands the program:
-+	 *   rd11 = the script        rd12 = the handler     rd13 = the restorer
-+	 *   rd14 = the trigger helper rd10 = a no-op callee  rb32 = the data page
++	 *   rd11 = the script rd12 = the handler rd13 = the restorer
++	 *   rd14 = the trigger helper rd10 = a no-op callee rb32 = the data page
 +	 * and seeds the *callee-saved* banks (`rd32`-`rd63`, `rb32`-`rb63`,
 +	 * `rf32`-`rf63`), `rd1` (rdernno) and `ra0` (`MRPTR` != 0, so the frame
-+	 * carries a real MemRAS pointer — spec/SimRISC-00 §2.4).  The handler
++	 * carries a real MemRAS pointer — spec/SimRISC-00).  The handler
 +	 * deliberately scribbles over all of those, so "the handler saw what the
 +	 * interrupted context had" and "the kernel put it back" are two separate
 +	 * observations.
@@ -1796,7 +1796,7 @@ index 000000000..6a8baea18
 +	ret	rd0, 0
 +
 +	/* A balanced callee for the handler: the RAS must come back as it was
-+	 * (spec/SimRISC-00 §2.4: a handler may use call/ret). */
++	 * (spec/SimRISC-00: a handler may use call/ret). */
 +	.globl	dadao_m46_user_noop
 +	.p2align 2
 +dadao_m46_user_noop:
@@ -1804,7 +1804,7 @@ index 000000000..6a8baea18
 +
 +	/*
 +	 * The handler.  Arguments: rd16 = the signal, rb16 = &siginfo,
-+	 * rb17 = &uc (contract-abi §4.1).  It (a) checks the frame image it was
++	 * rb17 = &uc (contract-abi).  It (a) checks the frame image it was
 +	 * handed against what the program put in the registers, (b) makes one
 +	 * balanced call, and (c) scribbles over every callee-saved bank, so the
 +	 * post-`rt_sigreturn` comparison in the kernel cannot be satisfied by
@@ -1852,7 +1852,7 @@ index 000000000..6a8baea18
 +	add.si	rd20, 1
 +.Lm46_c13:
 +	/* The RAS the handler inherits: ours (the restorer) on top, the program's
-+	 * own `call` right below it (spec/SimRISC-00 §2.4: 第 k 新 = ra[64-k]). */
++	 * own `call` right below it (spec/SimRISC-00: 第 k 新 = ra[64-k]). */
 +	ra2rd	rd21, ra62, 1
 +	st.o	rd21, [rb32, M46_K_H_RA62]
 +	xor.o	rd23, rd21, rd7
@@ -1896,10 +1896,10 @@ index 000000000..6a8baea18
 +	 * program is assembled, not hand-encoded, and register-only so it can be
 +	 * copied anywhere:
 +	 *
-+	 *   0  trap cfx_umon, 0     syscall #0: the kernel verifies the frame
-+	 *   4  ld.o rd20, [rb10,0]  read a demand-paged user page (CFXMEM, user)
-+	 *   8  trap cfx_umon, 1     syscall #1: verify the second frame, stop
-+	 *  12  jump [rb0, 0]        park (never reached)
++	 *   0 trap cfx_umon, 0 syscall #0: the kernel verifies the frame
++	 *   4 ld.o rd20, [rb10,0]  read a demand-paged user page (CFXMEM, user)
++	 *   8 trap cfx_umon, 1 syscall #1: verify the second frame, stop
++	 *  12 jump [rb0, 0]        park (never reached)
 +	 */
 +	.section .rodata,"a"
 +	.p2align 2

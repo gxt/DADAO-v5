@@ -1,6 +1,6 @@
 diff --git a/src/thread/dadao/syscall_cp.s b/src/thread/dadao/syscall_cp.s
 new file mode 100644
-index 0000000..8e0fe1a
+index 0000000..b1c58f7
 --- /dev/null
 +++ b/src/thread/dadao/syscall_cp.s
 @@ -0,0 +1,322 @@
@@ -20,9 +20,9 @@ index 0000000..8e0fe1a
 +@@     same shape);
 +@@   * the DADAO syscall convention (contract-syscall.md): number in rd15,
 +@@     arguments routed by TYPE into the rd bank (data, from rd16) and the rb
-+@@     bank (address/pointer, from rb16) -- the §3 worked example is
++@@     bank (address/pointer, from rb16) -- the 「参数与返回」 worked example is
 +@@     read(int fd, void *buf, size_t count) => fd rd16, buf rb16, count rd17;
-+@@     result in rd8, error as a negative rd8 (§4, so __syscall_ret() is
++@@     result in rd8, error as a negative rd8 (「errno 约定」, so __syscall_ret() is
 +@@     untouched).
 +@@
 +@@ ## Argument routing (the one non-obvious part)
@@ -75,7 +75,7 @@ index 0000000..8e0fe1a
 +@@ register at a time.  Scratch used: rd8 (the return register, reloaded by the
 +@@ trap) and rd9 (constant for the compare chain) -- both caller-saved
 +@@ (contract-abi.md
-+@@ §4.5 saves only rd32-rd63).
++@@ 「callee-saved / caller-saved 与 CSR」 saves only rd32-rd63).
 +@@
 +@@ ## Cancellation path
 +@@
@@ -88,7 +88,7 @@ index 0000000..8e0fe1a
 +@@ musl builds `.s` through its plain CC_CMD path (cc treats `.s` as assembler
 +@@ input; ADD_CFI is off for dadao -- there is no tools/add-cfi.dadao.awk), and
 +@@ DADAO assembly uses `@@` for comments ('#' is reserved for cpp, Toolchain-01
-+@@ §2.2).
++@@ 「注释」).
 +
 +	.text
 +	.global __cp_begin

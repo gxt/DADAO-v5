@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
 new file mode 100644
-index 0000000..d61da06
+index 0000000..d060ce6
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
 @@ -0,0 +1,763 @@
@@ -164,7 +164,7 @@ index 0000000..d61da06
 +    hf.io.infiniteExc := false.B
 +    mine.io.roundingMode := io.mode
 +    hf.io.roundingMode := io.mode
-+    // spec/SimRISC-07 §1.4: tininess is detected after rounding
++    // spec/SimRISC-07「合法性」: tininess is detected after rounding
 +    hf.io.detectTininess := hardfloat.consts.tininess_afterRounding
 +    def out: UInt = mine.io.out
 +    def flags: UInt = mine.io.exceptionFlags
@@ -197,7 +197,7 @@ index 0000000..d61da06
 +  // both the value and the five flags: DADAO's `rf0[4:0]` order (bit0 NV ...
 +  // bit4 NX) is the reverse of hardfloat's.  The `DADAO:` conversions match
 +  // hardfloat value for value and flag for flag, `fo2ft` overflow included
-+  // (IEEE 754-2019 §7.4 is both engines' rule since m12-chipyard-025).
++  // (IEEE 754-2019「overflow」 is both engines' rule since m12-chipyard-025).
 +  val opKind = (io.op - 14.U)(3, 0)
 +  val cvt = Module(new WumingFPConvert)
 +  cvt.io.kind := opKind
@@ -262,7 +262,7 @@ index 0000000..d61da06
 +  driveHf(hfFt2fo, hfFtRaw)
 +  driveHf(hfFo2ft, hfFoRaw)
 +  // hardfloat's own `RoundAnyRawFNToRecFN` result is the reference as-is
-+  // (spec/SimRISC-07 §1.4 = IEEE 754-2019 §7.4); no post-processing.
++  // (spec/SimRISC-07「合法性」 = IEEE 754-2019「overflow」); no post-processing.
 +  val hfFo2ftOut = WumingRecFN.fNFromRecFN(WumingFmt.ftExp, WumingFmt.ftSig,
 +    hfFo2ft.io.out).pad(64)
 +
@@ -407,11 +407,11 @@ index 0000000..d61da06
 +  }
 +
 +  // hardfloat's quiet compare raises NV for a signalling NaN input, and its
-+  // signalling compare for any unordered pair (IEEE 754-2019 §5.6.1 / §5.11) --
-+  // exactly the spec/SimRISC-07 §4 `NV` contract (m12-chipyard-024), so every
++  // signalling compare for any unordered pair (IEEE 754-2019「signaling 比较」 /) --
++  // exactly the spec/SimRISC-07「浮点比较指令」 `NV` contract (m12-chipyard-024), so every
 +  // compare form compares flags against its own hardfloat instance.  The
 +  // *value* of an unordered pair is not taken from hardfloat (which returns a
-+  // signalling NaN for its signalling form): spec/SimRISC-07 §4 fixes it to
++  // signalling NaN for its signalling form): spec/SimRISC-07「浮点比较指令」 fixes it to
 +  // the canonical quiet NaN for all four compares, so `hfCmpValue` below
 +  // substitutes that constant.
 +  val hfCmpFtQ = Module(new hardfloat.CompareRecFN(WumingFmt.ftExp, WumingFmt.ftSig))
@@ -429,7 +429,7 @@ index 0000000..d61da06
 +  }
 +
 +  // Value of a hardfloat comparison: 1 / 0 / -1, or the canonical quiet NaN
-+  // that spec/SimRISC-07 §4 gives every unordered pair (both compare forms).
++  // that spec/SimRISC-07「浮点比较指令」 gives every unordered pair (both compare forms).
 +  def hfCmpValue(q: hardfloat.CompareRecFN, s: hardfloat.CompareRecFN,
 +      ew: Int, sw: Int): UInt = {
 +    val unordered = !(q.io.lt || q.io.eq || q.io.gt)

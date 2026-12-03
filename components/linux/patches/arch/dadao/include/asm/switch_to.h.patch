@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/switch_to.h b/arch/dadao/include/asm/switch_to.h
 new file mode 100644
-index 000000000..42be31030
+index 000000000..1040d484d
 --- /dev/null
 +++ b/arch/dadao/include/asm/switch_to.h
 @@ -0,0 +1,41 @@
@@ -18,12 +18,12 @@ index 000000000..42be31030
 + * helper, and the assembly half (kernel/entry.S) is the part that must run with
 + * the register file under its own control:
 + *
-+ *   save   prev's `sp`, `rd32-rd63`, `rb32-rb63` and return-address stack
-+ *   load   next's, including `sp`
++ *   save prev's `sp`, `rd32-rd63`, `rb32-rb63` and return-address stack
++ *   load next's, including `sp`
 + *   resume next: `ret` (its own `call __switch_to` is the entry on top of the
-+ *          RAS, so the pairing of contract-abi §2.3 holds), or a `jump` to
++ *          RAS, so the pairing of contract-abi holds), or a `jump` to
 + *          `thread.ra` for a task that has never run — its RAS is empty by
-+ *          construction (spec/SimRISC-00 §2.4), so there is nothing to return
++ *          construction (spec/SimRISC-00), so there is nothing to return
 + *          to and fabricating an entry just to pop it would be a lie about the
 + *          task's call depth.
 + *

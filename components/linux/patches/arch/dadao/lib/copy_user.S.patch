@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/lib/copy_user.S b/arch/dadao/lib/copy_user.S
 new file mode 100644
-index 000000000..8cb0008b9
+index 000000000..bcd3a9471
 --- /dev/null
 +++ b/arch/dadao/lib/copy_user.S
 @@ -0,0 +1,103 @@
@@ -21,7 +21,7 @@ index 000000000..8cb0008b9
 + * decremented only after a successful store, so on a fault `rd8` is exactly
 + * "bytes not copied" (including the byte that faulted).
 + *
-+ * ABI (contract-abi §4.1): address arguments in rb16+, data arguments from
++ * ABI (contract-abi): address arguments in rb16+, data arguments from
 + * rd16, scalar return in rd8.  Everything touched here is caller-saved
 + * (rd4/rd8/rd16, rb16/rb17), so no prologue is needed.
 + */

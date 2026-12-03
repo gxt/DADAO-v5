@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOInstrInfo.h b/llvm/lib/Target/DADAO/DADAOInstrInfo.h
 new file mode 100644
-index 000000000..c2aa16665
+index 000000000..7d31b072a
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOInstrInfo.h
 @@ -0,0 +1,154 @@
@@ -127,14 +127,14 @@ index 000000000..c2aa16665
 +  /// Required by `AsmPrinter::emitNops`, which emits the
 +  /// `-fpatchable-function-entry` sled and the M prefix slots (m14-llvm-003).
 +  /// Deliberately the same byte sequence as `DADAOAsmBackend::writeNopData`
-+  /// (contract-isa.md §13.1/§13.3): `swym 0` has no architectural effect
++  /// (contract-isa.md): `swym 0` has no architectural effect
 +  /// beyond advancing IP, so a patchable slot and alignment padding agree.
 +  MCInst getNop() const override;
 +
 +  /// Return true iff a PC-relative branch of opcode \p BranchOpc can reach a
 +  /// target \p BrOffset bytes away.  \p BrOffset is measured from the branch
 +  /// instruction itself and is a BYTE offset; the DADAO branch immediates hold
-+  /// a WORD offset (`imms << 2`, contract-isa.md §8.1/§8.2), so the field width
++  /// a WORD offset (`imms << 2`, contract-isa.md), so the field width
 +  /// applies to `BrOffset / 4`.  Consulted by the BranchRelaxation pass
 +  /// (LLVM-071t) so an out-of-range br.eq/br.ne is relaxed (a short inverted
 +  /// branch over a long `jump`) instead of failing at assembly time.

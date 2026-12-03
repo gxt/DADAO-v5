@@ -18,7 +18,7 @@ expected value (it does NOT rely on lit exit codes):
                                                           -> guest exit code
 
 The application ELF follows the Kaiwu-Tiny load contract
-(spec/Kaiwu §6): crt + program are linked into SRAM and e_entry is the
+(spec/Kaiwu): crt + program are linked into SRAM and e_entry is the
 fixed 0xffff_ff00_2000; the fixed BootROM firmware is supplied separately and
 performs the real power -> hmon -> entry handover.
 
@@ -27,7 +27,7 @@ ld.lld) and reports the returned value through the semihosting `SYS_EXIT`
 service (ADR-0020 D8: SYS_EXIT replaces the legacy MMIO halt device, ADR-0004 D3 superseded);
 the guest exit code is the low byte.  Unlike the M3 raw-bin pipeline
 (run_codegen_e2e.py) this links multiple objects with the target LLD and loads
-the resulting ELF directly (contract-elf.md §6.1.2).
+the resulting ELF directly (contract-elf.md).
 `-semihosting-config enable=on,target=native` is required so the SYS_EXIT
 status reaches the host `$?` (ADR-0020 D7: the harness explicitly enables
 `native`).
@@ -78,7 +78,7 @@ import writer_guard  # noqa: E402
 
 _TOOLCHAIN_BIN = str(_dadao_paths.host_toolchain_bin())
 
-# Machine fault exit codes (spec/Kaiwu §7.1): monitor 0xC0-0xFF
+# Machine fault exit codes (spec/Kaiwu): monitor 0xC0-0xFF
 # (bit5:4 = run mode, bit3:0 = cause index) and other cfx 0x80-0xBF
 # (bit5:0 = cfxHA).
 _MONITOR_FAULT_NAMES = {

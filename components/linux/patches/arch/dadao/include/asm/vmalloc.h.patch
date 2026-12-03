@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/vmalloc.h b/arch/dadao/include/asm/vmalloc.h
 new file mode 100644
-index 000000000..3ac3afd34
+index 000000000..92f16fb14
 --- /dev/null
 +++ b/arch/dadao/include/asm/vmalloc.h
 @@ -0,0 +1,25 @@
@@ -23,7 +23,7 @@ index 000000000..3ac3afd34
 + *
 + * The value is `PAGE_OFFSET + 0x4000_0000` = 2 TiB + 1 GiB (spelled out
 + * because <asm/page.h> is not available here); the window still ends at
-+ * 3 TiB (contract-linux-boot §2's kernel window), leaving 1 TiB - 1 GiB.
++ * 3 TiB (contract-linux-boot 's kernel window), leaving 1 TiB - 1 GiB.
 + */
 +#define VMALLOC_START		0x20040000000UL
 +#define VMALLOC_END		0x30000000000UL

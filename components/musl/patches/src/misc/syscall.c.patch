@@ -1,5 +1,5 @@
 diff --git a/src/misc/syscall.c b/src/misc/syscall.c
-index 6f3ef65..3559f7b 100644
+index 6f3ef65..e4172c8 100644
 --- a/src/misc/syscall.c
 +++ b/src/misc/syscall.c
 @@ -9,13 +9,20 @@ long syscall(long n, ...)
@@ -19,7 +19,7 @@ index 6f3ef65..3559f7b 100644
 +	 * argument lives in RB and is only reachable via va_arg(void *), a data
 +	 * argument lives in RD and is fetched as syscall_arg_t.  Which one it is
 +	 * comes from the number, through the same __dadao_argmask() table the
-+	 * QEMU host and the cancellable stub use (contract-syscall §3). */
++	 * QEMU host and the cancellable stub use (contract-syscall「参数与返回」). */
 +	a = (m & 0x01) ? (syscall_arg_t)va_arg(ap, void *) : va_arg(ap, syscall_arg_t);
 +	b = (m & 0x02) ? (syscall_arg_t)va_arg(ap, void *) : va_arg(ap, syscall_arg_t);
 +	c = (m & 0x04) ? (syscall_arg_t)va_arg(ap, void *) : va_arg(ap, syscall_arg_t);

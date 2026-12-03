@@ -19,9 +19,9 @@ Covers the invariants that previously had no mechanical gate:
    field must reference ``encode_cfx_reserved`` and carry the reserved-number
    legality expression; the rule must exist, be ``active``, fault ``ILLI`` and
    declare exactly the reserved set derived from the normalized cfx contract
-   (``.tao/contracts/contract-cfx-aliases.md`` §1, via
+   (.tao/contracts/contract-cfx-aliases.md , via
    ``tools/spec/cfx_allocation.py``).  This is the mechanical coverage test for
-   "所有带 cfxha 的核芯功能扩展指令的保留编号 ⇒ ILLI" (SimRISC-11 §1).
+   "所有带 cfxha 的核芯功能扩展指令的保留编号 ⇒ ILLI" (SimRISC-11).
    Neither the expression nor the reserved ranges are written literally here:
    changing the cfxha allocation re-derives both from the contract.
 
@@ -34,7 +34,7 @@ Sources
 -------
 * ``contracts/opcodes.yaml``  (records: legality + rule_refs)
 * ``contracts/legality_rules.yaml`` (rule ids / status / fault / description)
-* ``.tao/contracts/contract-cfx-aliases.md`` §1 (cfxha allocation; via cfx_allocation)
+* .tao/contracts/contract-cfx-aliases.md (cfxha allocation; via cfx_allocation)
 * raw text scan of ``contracts/*.yaml`` for the old ids
 
 Exit 0 = all invariants hold; exit 1 = violation.
@@ -62,7 +62,7 @@ RULES = ROOT / "contracts" / "legality_rules.yaml"
 CONTRACTS_DIR = ROOT / "contracts"
 
 # cfx reserved-number coverage carrier。编号集合/表达式由归一化合约派生（不写死）：
-# 保留 = 0..63 中未被 `.tao/contracts/contract-cfx-aliases.md` §1 分配的编号。
+# 保留 = 0..63 中未被 `.tao/contracts/contract-cfx-aliases.md` 分配的编号。
 CFX_RESERVED_RULE = "encode_cfx_reserved"
 
 # n=2 constraint carrier.

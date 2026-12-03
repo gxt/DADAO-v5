@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/process.hh b/src/arch/dadao/process.hh
 new file mode 100644
-index 0000000..e4627b0
+index 0000000..9989b36
 --- /dev/null
 +++ b/src/arch/dadao/process.hh
 @@ -0,0 +1,336 @@
@@ -301,7 +301,7 @@ index 0000000..e4627b0
 +
 +    /** Initial stack top for this process: TASK_SIZE when stack randomization
 +     *  is off, otherwise TASK_SIZE minus a 64 KiB-aligned random offset.  The
-+     *  top 64 KiB below it is MemRAS (DADAO-21 §3.5).  Both are set by
++     *  top 64 KiB below it is MemRAS (DADAO-21). Both are set by
 +     *  argsInit(), which runs before any register is programmed. */
 +    Addr stackTop = 0;
 +    Addr memRasBase = 0;

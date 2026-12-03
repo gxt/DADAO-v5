@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/asm-offsets.c b/arch/dadao/kernel/asm-offsets.c
 new file mode 100644
-index 000000000..dd180b423
+index 000000000..c4352ada4
 --- /dev/null
 +++ b/arch/dadao/kernel/asm-offsets.c
 @@ -0,0 +1,61 @@
@@ -52,7 +52,7 @@ index 000000000..dd180b423
 +	/*
 +	 * The same fields relative to `struct thread_struct` itself: the switch
 +	 * helper (kernel/entry.S) is handed `&task->thread`, so it addresses
-+	 * `[prev_thread, THREAD_*]`.  (The TASK_THREAD_* pair above is a
++	 * `[prev_thread, THREAD_*]`. (The TASK_THREAD_* pair above is a
 +	 * task-struct offset and would be off by the `thread` member's position.)
 +	 */
 +	DEFINE(THREAD_SP, offsetof(struct thread_struct, sp));

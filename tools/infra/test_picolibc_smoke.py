@@ -31,7 +31,7 @@ status 0.  Two stages:
    The link line includes the sysroot ``libm.a`` exactly like a real ``-lm``
    link.  picolibc merges libc and libm into a single archive and ships an
    *empty* ``libm.a`` for ``-lm`` compatibility (upstream README, "Picolibc
-   version 1.7 §1"), so the math definitions come from ``libc.a`` -- that is why
+   version 1.7 "), so the math definitions come from libc.a -- that is why
    ``nm`` on the sysroot archive, not on ``libm.a``, is the meaningful check.
 
 Both stages exercise the whole port path: the picolibc headers, ``libc.a``

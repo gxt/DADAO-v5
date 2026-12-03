@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """run_parity.py -- QEMU system <-> gem5 FS same-mode parity matrix.
 
-Scope (ADR-0048 D1/D2/D5; task book §0/§1/§4):
+Scope (ADR-0048 D1/D2/D5; task book):
 
   * pairing is **QEMU system profile X <-> gem5 FS profile X** (tiny/vast);
   * a case is the same frozen ``case_id`` on both engines; the comparison is
@@ -89,7 +89,7 @@ STATUSES = ("PASS", "FAIL", "DEFERRED", "SKIP_PROFILE", "BLOCKED", "ERROR",
             "TIMEOUT", "N/A")
 VERDICTS = ("AGREE_PASS", "AGREE_FAIL", "GEM5_ONLY_FAIL", "QEMU_ONLY_FAIL",
             "DIFF", "BLOCKED_SIDE", "N/A")
-# Machine-fault exit codes (spec/Kaiwu §7.1): other cfx 0x80-0xBF and
+# Machine-fault exit codes (spec/Kaiwu): other cfx 0x80-0xBF and
 # monitor 0xC0-0xFF.  Guest PASS is 0x00 only and guest FAIL 0x01-0x7F, so a
 # process status is a machine fault iff it is >= 0x80.
 def _is_machine_fault(rc):
@@ -1089,7 +1089,7 @@ def _display_path(path):
     """Identity path for the committed snapshot: repo-relative or basename.
 
     ``docs/TestReports/`` snapshots must not carry runtime absolute paths
-    (``docs/TestReports/README.md`` §4); engine/BootROM identity stays anchored
+    (docs/TestReports/README.md); engine/BootROM identity stays anchored
     by md5/commit, so the path itself is rendered as a repo-relative path when
     it lives in the repo, otherwise as its basename.
     """

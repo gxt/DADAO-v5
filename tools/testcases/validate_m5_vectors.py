@@ -2,16 +2,16 @@
 """Validate the M5 (SEE / semihosting) L3 execution vectors under
 ``tests/arch/umon/`` (moved from ``tests/unit/llvm/codegen/m5/`` by TESTCASES-073t).
 
-This is the **independent oracle** required by ``docs/Process-05`` §2/§4 and the
+This is the **independent oracle** required by docs/Process-05 / and the
 project "Independent oracle" hard rule.  It **never** invokes ``llvm-mc``,
 ``llvm-objcopy`` or QEMU and imports no child-process module (the evidence
 script greps this file for any such import and requires no hit).  Expected
 values are re-derived on the host from
 
-  * ``.tao/contracts/contract-semihosting.md`` §3 (the authoritative service
-    table: number -> name -> behaviour) and §1/§4/§5 (entry tag / return /
+  * .tao/contracts/contract-semihosting.md (the authoritative service
+    table: number -> name -> behaviour) and // (entry tag / return /
     SYS_EXIT), and
-  * ``.tao/contracts/contract-see.md`` §3 (cfx permission rules: reserved cfxha
+  * .tao/contracts/contract-see.md (cfx permission rules: reserved cfxha
     => ILLI; target cfxtrap source-mask denied => CFXPERM; inner instruction
     cfx-mask denied => ILLI; unimplemented cfx / non-existent or over-count
     register combination => CFXREG),
@@ -81,8 +81,8 @@ REQUIRED_COVERAGE = {
 REQUIRED_FIELDS = ("name", "sources", "category", "expected_exit_code",
                    "coverage", "derivation")
 
-# Cause ids (DADAO-12 §4 monitor exception table, one-hot).  Hand-derived from
-# contract-see.md §3 + DADAO-12 §5; recorded here so the vectors and the manifest
+# Cause ids (DADAO-12 monitor exception table, one-hot). Hand-derived from
+# contract-see.md + DADAO-12 ; recorded here so the vectors and the manifest
 # are checked against an independent value, not against each other only.
 CAUSE_ID = {
     "CFXTRAP": 1 << 0,
@@ -90,10 +90,10 @@ CAUSE_ID = {
     "ILLI": 1 << 8,
 }
 
-# contract-see.md §3 permission rules -> expected cause.  Citation:
-#   reserved_cfxha     : "reserved cfxha (6-14, 16-31, 33-34, 35-60) 触发 ILLI" [DADAO-12 §5]
+# contract-see.md permission rules -> expected cause. Citation:
+# reserved_cfxha : "reserved cfxha (6-14, 16-31, 33-34, 35-60) 触发 ILLI" [DADAO-12 ]
 #   target_cfxtrap_denied   : target cfx's cfxtrap source mask denies -> CFXPERM
-#   unimplemented_cfx  : "访问未实现的核芯功能扩展 ... 触发 CFXREG"       [DADAO-22 §3]
+# unimplemented_cfx : "访问未实现的核芯功能扩展 ... 触发 CFXREG" [DADAO-22 ]
 #   bad_register_combo : non-existent / over-count register combination => CFXREG
 #                        [DADAO-12: 共有寄存器设计规范 rc >= scratch_regs_num; SimRISC-11: 指令域与执行条件]
 RULE_CAUSE = {
@@ -136,7 +136,7 @@ class Checker:
 
 
 def load_service_table():
-    """Parse contract-semihosting.md §3 -> {number: name}.  Genuine contract
+    """Parse contract-semihosting.md -> {number: name}. Genuine contract
     read: the service table is the authoritative number<->name mapping."""
     text = CONTRACT_SEMIHOSTING.read_text(encoding="utf-8")
     table = {}
@@ -163,7 +163,7 @@ def derive_console(service: int, console_data: str) -> str:
     """Derive the semihosting console bytes for a service from the data block.
 
     WRITEC (0x03) writes one byte; WRITE0 (0x04) writes up to the first NUL;
-    WRITE (0x05) writes to a file, not the console (contract-semihosting §3).
+    WRITE (0x05) writes to a file, not the console (contract-semihosting).
     """
     raw = bytes.fromhex(console_data) if console_data else b""
     if service == 0x03:                     # SYS_WRITEC

@@ -126,7 +126,7 @@ ORRI_ONEHOT = {
 }
 # 3 条精确格式转换（ADR-0050 D3）：低 6 位 SBZ，必须为 0。
 ORRI_SBZ = {"ft2fo", "it2fo", "ut2fo"}
-# ftroot/foroot：spec §7 用「标量 3 操作数」形态，immu6 = n（仅 n=2）。
+# ftroot/foroot：spec 用「标量 3 操作数」形态，immu6 = n（仅 n=2）。
 ORRI_ROOTN = {"ftroot", "foroot"}
 
 # 名字 → 位域（helper）
@@ -189,7 +189,7 @@ def _build_positive(rec):
 
     if fmt == "ciii":
         if mn == "escape":
-            # DADAO-12 §5.1 / ADR-0061 R3：唯一操作数是 cfxHA，imms18 是
+            # DADAO-12 / ADR-0061 R3：唯一操作数是 cfxHA，imms18 是
             # SBZ（编码恒 0）；出口意图在 cfx 的 cg5 rc0–rc3（rc2 为返回 IP）。
             return ("escape cfx63",
                     {"cfxha": 63, "imms18": 0}, "ciii-escape")
@@ -217,7 +217,7 @@ def _build_positive(rec):
             # IP 相对寻址（ADR-0029 D1 / SimRISC-05: IP 相对寻址）：`riii` 的「dst, imm」
             # 形态（非分支形态）；指令名 `rela.si` → `aip.si`（用户 2026-10-16 裁定）。
             # 汇编层操作数按**字节**书写（字段名 `imms30`，须为 4 KiB 整数倍，
-            # 范围 ±512 MiB；Toolchain-01 §3.2/§5）⇒ 编码层 `imms18 = bytes >> 12`
+            # 范围 ±512 MiB；Toolchain-01）⇒ 编码层 `imms18 = bytes >> 12`
             # （4 KiB 块）。故示例写字节值 `32768`（= 8 块），`assigns` 的
             # `imms18` 仍为 8 —— 期望编码与 SPEC-145t 的块单位写法**逐字节相同**。
             return ("aip.si %s, 32768" % _reg(f0["bank"], 8),
@@ -381,7 +381,7 @@ def _is_negative(rec):
 def _negative_text(rec):
     fmt = rec["format"]
     mn = rec["mnemonic"]
-    if fmt == "orrr":          # lr（rd, [rb, imm]）/ sc（rd, rd, [rb, imm]）——spec §5
+    if fmt == "orrr":          # lr（rd, [rb, imm]）/ sc（rd, rd, [rb, imm]）——spec
         if mn.startswith(("ft", "fo")):
             # ftmin/ftmax/fomin/fomax（最小最大值：rf 目的 + 2 个 rf 源，SPEC-159t）
             return "%s rf8, rf9, rf10" % mn

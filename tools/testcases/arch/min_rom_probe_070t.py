@@ -2,8 +2,8 @@
 """Min ROM probe for QEMU-070t: ftfma/fofma (fused multiply-add).
 
 Spec sources (expectations derived from these, never from QEMU):
-  - spec/SimRISC-07 §2.5 融合乘加（fusedMultiplyAdd）
-  - .tao/contracts/contract-fp.md §20 `fma`
+  - spec/SimRISC-07 融合乘加（fusedMultiplyAdd）
+  - .tao/contracts/contract-fp.md `fma`
   - spec/SimRISC-00 §浮点状态寄存器 (rf0[33:32] mode, rf0[4:0] flags)
   - contracts/opcodes.yaml (encoding: op 0x5E / 0x5F, rrrr = ha/hb/hc/hd)
 
@@ -448,7 +448,7 @@ def fma_bits(a, b, c, fmt, mode):
     """IEEE 754 fusedMultiplyAdd(a,b,c) with one rounding.
 
     Returns (result_bits, flags).  Mode is one of RNE/RTZ/RDN/RUP.
-    Special-case order follows IEEE 754-2019 §7.2 and spec §2.5.
+    Special-case order follows IEEE 754-2019 and spec .
     """
     _, _, _, ka = parse(a, fmt)
     _, _, _, kb = parse(b, fmt)
@@ -580,7 +580,7 @@ def check_samples():
 def spec_anchors():
     """Literal spec/contract expectations, independent of the oracle code."""
     anchors = []
-    # spec §2.5 discriminator: exact product then one rounding = -2^-46
+    # spec discriminator: exact product then one rounding = -2^-46
     ft_fused = fma_bits(0x3F800001, 0x3F7FFFFE, 0xBF800000, FT, "RNE")
     ft_two = two_step_bits(0x3F800001, 0x3F7FFFFE, 0xBF800000, FT, "RNE")
     anchors.append(("ft fused discriminator = 0xA8800000",

@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala
 new file mode 100644
-index 0000000..26bf940
+index 0000000..08491b8
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala
 @@ -0,0 +1,1225 @@
@@ -8,7 +8,7 @@ index 0000000..26bf940
 +//
 +// DADAO decoder for the M12 integer core.
 +//
-+// Formats covered (spec/SimRISC-00 §3.1): `orrr`, `orri`, `rrrr`, `riii`,
++// Formats covered (spec/SimRISC-00「指令域说明」): `orrr`, `orri`, `rrrr`, `riii`,
 +// `rrii`, `rrri` plus the `rwii` forms retained from m12-003, and the legacy
 +// `ld.o` / `st.o` / `jump` / semihosting `trap` shapes.  Instruction families:
 +//
@@ -21,8 +21,8 @@ index 0000000..26bf940
 +//
 +// Everything else is a fault, never a silent NOP:
 +//   * an encoding defined by contracts/opcodes.yaml but not implemented in
-+//     this milestone  -> ILLI (spec/SimRISC-00 §6.1)
-+//   * an unallocated QFC / sub-table cell -> UNDI (spec/SimRISC-00 §6.2,
++//     this milestone  -> ILLI (spec/SimRISC-00「非法指令（ILLI）」)
++//   * an unallocated QFC / sub-table cell -> UNDI (spec/SimRISC-00「保留编码（UNDI）」,
 +//     contracts/legality_rules.yaml `excp_undi`)
 +// and the legality rules of contracts/legality_rules.yaml are applied to the
 +// implemented families (`dst_rd0`, `dst_rb0`, `dst_dual_same`, `encode_sbz`,
@@ -30,14 +30,14 @@ index 0000000..26bf940
 +//
 +// m12-chipyard-007 adds exactly what the BootROM firmware needs to make the
 +// `power -> hmon -> application` handoff run on this core (fixed firmware,
-+// spec/Kaiwu §6.1/§6.2):
++// spec/Kaiwu「image index table（两 profile 共用格式）」/「Kaiwu-Tiny 的 BootROM 布局与 hmon 装载契约」):
 +//
 +//   * `br.n`/`br.nn`/`br.z`/`br.nz`/`br.p`/`br.np` (rd) and `br.z`/`br.nz`
 +//     (rb) — the table-validation/copy loops of the power stub; relative to
-+//     `rb0` = current IP, offset `imms18 << 2` (spec/SimRISC-06 §1);
++//     `rb0` = current IP, offset `imms18 << 2` (spec/SimRISC-06「条件跳转指令」);
 +//   * `trap cfx_hmon, <immu18>` outside the semihosting tag window (CFXTRAP
 +//     handoff); the semihosting window stays `immu18[17:8] == 0x3FF`;
-+//   * `escape cfxHA` (`imms18` SBZ; DADAO-12 §5.1/§5.3);
++//   * `escape cfxHA` (`imms18` SBZ; DADAO-12「指令行为说明」/「异常退出流程」);
 +//   * `cfx2rd`/`cfx2rc` for the minimal `cfx_hmon` register subset the two
 +//     stubs use (cg3 rc15 vector, cg4 rc2/rc4/rc5 frame).
 +//
@@ -45,7 +45,7 @@ index 0000000..26bf940
 +// and the full cfx register group stay with m12-chipyard-009/019.
 +//
 +// m12-chipyard-009 completes control flow (spec/SimRISC-06, spec/SimRISC-00
-+// §2.4): `br.eq`/`br.ne` (rrii), the relative `jump` (iiii), `call` (iiii and
++//): `br.eq`/`br.ne` (rrii), the relative `jump` (iiii), `call` (iiii and
 +// rrii, return address = current IP + 4) and `ret rdHA, imms18` (the return
 +// address comes from the RAS, not from an operand).  The RAS push/pop cases
 +// (C1-C3b / D1-D4b) live in the core; the decoder only marks the operation.
@@ -67,26 +67,26 @@ index 0000000..26bf940
 +// infrastructure of spec/SimRISC-07:
 +//
 +//   * the rf forms of the memory family (`ld/st/ldm/stm` in the rf bank,
-+//     spec/SimRISC-01 §4), `set.w rf0` (spec/SimRISC-03 §1: only the selected
++//     spec/SimRISC-01「存取RF寄存器」), `set.w rf0` (spec/SimRISC-03「立即数常数赋值：RD 组」: only the selected
 +//     wyde is replaced, the FCSR write mask makes `wp2`/`wp0` the rounding mode
 +//     and the flags and `wp1`/`wp3` write-invalid), `cs.*` rf
-+//     (spec/SimRISC-02 §2) and `rd2rf`/`rf2rd` (spec/SimRISC-02 §1);
-+//   * `ftcls`/`focls` (block classify, spec/SimRISC-07 §5);
-+//   * `ftsgnj`/`ftsgnn`/`fosgnj`/`fosgnn` (sign injection, §3).
++//     (spec/SimRISC-02「条件赋值：Conditional Assignment」) and `rd2rf`/`rf2rd` (spec/SimRISC-02「寄存器组之间块赋值」);
++//   * `ftcls`/`focls` (block classify, spec/SimRISC-07「浮点分类指令」);
++//   * `ftsgnj`/`ftsgnn`/`fosgnj`/`fosgnn` (sign injection,).
 +//
-+// m12-chipyard-012 adds the format conversions (spec/SimRISC-07 §1): the 15
++// m12-chipyard-012 adds the format conversions (spec/SimRISC-07「格式转换指令」): the 15
 +// rounded ones (six-direction field), the 3 exact ones (SBZ) and the two
 +// register-window copies.
 +//
-+// m12-chipyard-013 adds the arithmetic family (spec/SimRISC-07 §2/§4): the
++// m12-chipyard-013 adds the arithmetic family (spec/SimRISC-07「浮点运算指令」/「浮点比较指令」): the
 +// `orrr` add/sub/multiply, the min/max and the quiet/signalling compare forms,
 +// plus the single-destination `rrrr` fused multiply-add (`opc 0x5E/0x5F`).
 +//
-+// m12-chipyard-014 adds the multi-cycle family (spec/SimRISC-07 §2.1/§2.2):
++// m12-chipyard-014 adds the multi-cycle family (spec/SimRISC-07「S2D1」/「S1D1」):
 +// `ftdiv`/`fodiv`, `ftrem`/`forem` and `ftroot`/`foroot` (n = 2 only).
 +//
-+// m12-chipyard-015 adds `roundToIntegral` (spec/SimRISC-07 §2.3) and `scaleB`
-+// (§2.1) -- the last two FP groups; with them every defined FP instruction is
++// m12-chipyard-015 adds `roundToIntegral` (spec/SimRISC-07「取整（roundToIntegral）」) and `scaleB`
++//  -- the last two FP groups; with them every defined FP instruction is
 +// decoded and `opc 0x44` has no ILLI cell left except the undefined ones.
 +
 +package wuming.common
@@ -128,9 +128,9 @@ index 0000000..26bf940
 +  val w0Sel  = UInt(1.W) // 0 = ALU lo, 1 = ALU hi
 +  // m13-chipyard-001: the w0 value is a single-precision (`ft`) result.  An
 +  // rf destination then only takes the low 32 bits and keeps `[63:32]`
-+  // (spec/SimRISC-07 §1.3; `ld.t`/`ldm.t` per SimRISC-01 §4).  The block copies
++  // (spec/SimRISC-07「异常与标志」; `ld.t`/`ldm.t` per SimRISC-01「存取RF寄存器」).  The block copies
 +  // (`rf2rf`/`rd2rf`/`rf2rd`) and the fo/integer results stay off: they move
-+  // the whole 64-bit register bit for bit (spec/SimRISC-02 §1).
++  // the whole 64-bit register bit for bit (spec/SimRISC-02「寄存器组之间块赋值」).
 +  val w0Ft   = Bool()
 +  val w1En   = Bool()
 +  val w1Idx  = UInt(6.W)
@@ -141,7 +141,7 @@ index 0000000..26bf940
 +  val jumpOff = UInt(64.W)
 +  // m12-009: `call` reuses the jump target arithmetic and additionally pushes
 +  // the return address (ip + 4); `ret` pops the RAS and writes one rd with the
-+  // sign-extended imms18 (spec/SimRISC-06 §3/§4).
++  // sign-extended imms18 (spec/SimRISC-06「函数调用」/「函数返回」).
 +  val isCall  = Bool()
 +  val isRet   = Bool()
 +  val isLd    = Bool()
@@ -177,27 +177,27 @@ index 0000000..26bf940
 +  val cfxRc    = UInt(6.W)
 +  val cfxDst   = UInt(6.W)
 +
-+  // m12-010: `lr`/`sc` (spec/SimRISC-12 §1).  The address register is `rbHD`,
++  // m12-010: `lr`/`sc` (spec/SimRISC-12「原子指令」).  The address register is `rbHD`,
 +  // the loaded value / stored value register is `rdHC`; `sc`'s success flag is
 +  // `rdHB` and its access width is that of the mnemonic.
 +  val isLr     = Bool()
 +  val isSc     = Bool()
-+  // m12-010: `fence` (spec/SimRISC-11 §5) and `swym` (spec/SimRISC-12 §2) are
++  // m12-010: `fence` (spec/SimRISC-11「屏障指令」) and `swym` (spec/SimRISC-12「空转指令」) are
 +  // recognised no-ops on this core: they only consume the fetch slot.
 +  val isFence  = Bool()
 +  val isSwym   = Bool()
-+  // m12-010: conditional assignment (spec/SimRISC-02 §2).
++  // m12-010: conditional assignment (spec/SimRISC-02「条件赋值：Conditional Assignment」).
 +  //   csCond: 0 = n, 1 = z, 2 = p, 3 = eq, 4 = ne
 +  val isCs     = Bool()
 +  val csCond   = UInt(3.W)
 +  // m12-011: block FP classification (src rf -> dst rd), one element per cycle.
 +  val isCls = Bool()
 +  val clsFo = Bool()
-+  // m12-010: same-bank / cross-bank register-block copy (spec/SimRISC-02 §1).
++  // m12-010: same-bank / cross-bank register-block copy (spec/SimRISC-02「寄存器组之间块赋值」).
 +  val isCopy      = Bool()
 +  val copyDstBank = UInt(2.W)
 +  val copySrcBank = UInt(2.W)
-+  // m12-012: format conversions (spec/SimRISC-07 §1, ADR-0050).  `cvtKind`
++  // m12-012: format conversions (spec/SimRISC-07「格式转换指令」, ADR-0050).  `cvtKind`
 +  // selects the unit inside `WumingFPConvert`, `cvtImm6` is the low 6 bits of
 +  // the instruction (six-direction field or SBZ) and `cvtExact` marks the three
 +  // SBZ conversions, whose result never depends on a rounding direction.
@@ -206,7 +206,7 @@ index 0000000..26bf940
 +  val cvtImm6   = UInt(6.W)
 +  val cvtExact  = Bool()
 +  val cvtSigned = Bool()
-+  // m12-013: the arithmetic family (spec/SimRISC-07 §2).  `fpKind` selects the
++  // m12-013: the arithmetic family (spec/SimRISC-07「浮点运算指令」).  `fpKind` selects the
 +  // unit inside `WumingFPArith`, `fpFo` the format (ft = 32-bit, fo = 64-bit).
 +  val isFpArith = Bool()
 +  val fpKind    = UInt(3.W)
@@ -216,7 +216,7 @@ index 0000000..26bf940
 +  // arithmetic family above.
 +  val isFpSlow   = Bool()
 +  val fpSlowKind = UInt(2.W)
-+  // m12-015: `roundToIntegral` (§2.3) and `scaleB` (§2.1).  `fpRndCode` is the
++  // m12-015: `roundToIntegral`  and `scaleB` .  `fpRndCode` is the
 +  // low 6 bits of `ftrnd`/`fornd` (the six one-hot directions of ADR-0050 D2);
 +  // `isFpSclb` marks the forms whose second source is the *integer* `rdHD`.
 +  // Both reuse `fpFo` for the format and are single-cycle.
@@ -249,7 +249,7 @@ index 0000000..26bf940
 +
 +  val imms18 = sext(imm18)
 +  // cfxha of a *defined* core feature extension: 0-5, 15, 32, 61-63
-+  // (contracts/opcodes.yaml `encode_cfx_reserved`, spec/DADAO-12 §1/§5.1);
++  // (contracts/opcodes.yaml `encode_cfx_reserved`, spec/DADAO-12「运行模式与核芯功能扩展」/「指令行为说明」);
 +  // 33-34 and 6-14/16-31/35-60 are reserved (no LLC extension exists).
 +  def cfxAccessible(x: UInt): Bool =
 +    (x <= 5.U) || (x === 15.U) || (x === 32.U) || (x >= 61.U)
@@ -382,8 +382,8 @@ index 0000000..26bf940
 +  // `width` is the log2 code (0 = byte, 1 = wyde, 2 = tetra, 3 = octa).  The
 +  // shift/rotate immediate forms take `immu6` as `shamt`; the spec bounds it by
 +  // the width (N = 8*2^width - 1) and out-of-range values are `encode_sbz`
-+  // (SimRISC-08/09/10 §2).  The register forms mask the amount to N bits, so
-+  // they never need a legality check (spec/SimRISC-04 §2.2).
++  // (SimRISC-08/09/10「Bit manipulating：位操作指令 — 值语义」).  The register forms mask the amount to N bits, so
++  // they never need a legality check (spec/SimRISC-04「Bit manipulating：位操作指令」).
 +  def widthOrrr(op: UInt, width: UInt): Unit = {
 +    d.aluOp := op
 +    d.opWidth := width
@@ -406,7 +406,7 @@ index 0000000..26bf940
 +
 +  // `rev.<width> rdHB, rdHC, immu6`: block size S = 8*2^width, unit k.  Legality
 +  // `encode_onehot`: k must be a power of two and strictly smaller than S
-+  // (SimRISC-04 §2.2.1, SimRISC-08/09/10 §2.1).
++  // (SimRISC-04「逐块反转 rev.o/rev.t/rev.w/rev.b（orri 格式）」, SimRISC-08/09/10「逐块反转 rev.t（orri 格式）」).
 +  def revOrri(width: UInt, blockBits: Int): Unit = {
 +    d.aluOp := WumingAluOp.REV
 +    d.opWidth := width
@@ -419,7 +419,7 @@ index 0000000..26bf940
 +  }
 +
 +  // `ctpop`/`ctlz`/`cttz rdHB, rdHC, immu6`: `immu6` is the valid-bit upper
-+  // bound `hd` (0..63), so every immediate is legal (spec/SimRISC-12 §3).
++  // bound `hd` (0..63), so every immediate is legal (spec/SimRISC-12「位扫描与位计数 ctlz/cttz/ctpop（orri 格式）」).
 +  def bitCount(op: UInt): Unit = {
 +    d.aluOp := op
 +    d.opWidth := 3.U
@@ -430,7 +430,7 @@ index 0000000..26bf940
 +    when(hb === 0.U) { d.ill := true.B }
 +  }
 +
-+  // ---- m12-010: register-block copy (spec/SimRISC-02 §1) ------------------
++  // ---- m12-010: register-block copy (spec/SimRISC-02「寄存器组之间块赋值」) ------------------
 +  //
 +  // `orri`: hb = destination start (or rbHB/raHB), hc = source start,
 +  // hd = immu6 register count (1..63).  Every element is a whole-64-bit
@@ -446,13 +446,13 @@ index 0000000..26bf940
 +    when(hd === 0.U) { d.ill := true.B }                    // mreg_zero
 +    when(hb +& hd > 64.U) { d.ill := true.B }               // mreg_range_overflow
 +    when(hc +& hd > 64.U) { d.ill := true.B }               // mreg_range_overflow
-+    // dst_rd0 / dst_rb0: ra0 and rf0 are legal destinations (spec/SimRISC-02 §1).
++    // dst_rd0 / dst_rb0: ra0 and rf0 are legal destinations (spec/SimRISC-02「寄存器组之间块赋值」).
 +    when(hb === 0.U && (dstBank === WumingBank.RD || dstBank === WumingBank.RB)) {
 +      d.ill := true.B
 +    }
 +    // dst_rf0 for the same-bank `rf2rf` only (`rd2rf` may target rf0): the
 +    // destination window ascends from hb, so it holds rf0 exactly when it
-+    // starts there (spec/SimRISC-02 §1: rf0 is the FCSR, not a copy target).
++    // starts there (spec/SimRISC-02「寄存器组之间块赋值」: rf0 is the FCSR, not a copy target).
 +    if (forbidRf0Dst) { when(hb === 0.U) { d.ill := true.B } }
 +    // mreg_range_overlap: only same-bank copies can overlap.
 +    when(dstBank === srcBank) {
@@ -462,7 +462,7 @@ index 0000000..26bf940
 +
 +  // ---- m12-011: FP infrastructure ---------------------------------------
 +  //
-+  // `set.w rfHA, wpN, immu16` (spec/SimRISC-03 §1): only the selected wyde is
++  // `set.w rfHA, wpN, immu16` (spec/SimRISC-03「立即数常数赋值：RD 组」): only the selected wyde is
 +  // replaced, so the ALU op preserves the other 48 bits.  rf0 is a legal
 +  // destination -> the FCSR write mask turns that into "wp2 = rounding mode,
 +  // wp0 = flags, wp1/wp3 = write-invalid".
@@ -476,7 +476,7 @@ index 0000000..26bf940
 +  }
 +
 +  // `ftcls`/`focls {rdHB:rdHB+immu6-1}, {rfHC:rfHC+immu6-1}` (spec/SimRISC-07
-+  // §5): one classification per cycle in the core.  `dst_rd0`, `mreg_zero` and
++  //): one classification per cycle in the core.  `dst_rd0`, `mreg_zero` and
 +  // both range checks apply.
 +  def classifyBlock(isFo: Boolean): Unit = {
 +    d.isCls := true.B
@@ -490,7 +490,7 @@ index 0000000..26bf940
 +    when(hc +& hd > 64.U) { d.ill := true.B }
 +  }
 +
-+  // `ftsgnj`/`ftsgnn`/`fosgnj`/`fosgnn` (spec/SimRISC-07 §3): rfHB =
++  // `ftsgnj`/`ftsgnn`/`fosgnj`/`fosgnn` (spec/SimRISC-07「浮点符号位操作指令」): rfHB =
 +  // copySign(rfHC, rfHD), optionally with the sign of rfHD inverted.
 +  def signInject(op: UInt, isFo: Boolean): Unit = {
 +    d.aluOp := op
@@ -502,7 +502,7 @@ index 0000000..26bf940
 +    when(hb === 0.U) { d.ill := true.B }                    // dst_rf0
 +  }
 +
-+  // ---- m12-010: conditional assignment (spec/SimRISC-02 §2) ---------------
++  // ---- m12-010: conditional assignment (spec/SimRISC-02「条件赋值：Conditional Assignment」) ---------------
 +  //
 +  // class 1: cs.n/cs.z/cs.p  -> if (cond(rdHA)) rdHB = rdHC else rdHB = rdHD
 +  // class 2: cs.eq/cs.ne     -> if (rdHA ==/!= rdHB) rdHC = rdHD
@@ -528,12 +528,12 @@ index 0000000..26bf940
 +    }
 +  }
 +
-+  // ---- m12-012: format conversions (spec/SimRISC-07 §1, ADR-0050) --------
++  // ---- m12-012: format conversions (spec/SimRISC-07「格式转换指令」, ADR-0050) --------
 +  //
 +  // All 18 format conversions carry their rounding direction (15) or a SBZ (3)
 +  // in the low 6 bits.  The two register-window forms that used to live here
 +  // (`ft2ft`/`fo2fo`) were retired by m13-spec-010; the rf block copy is now
-+  // `rf2rf` in the OPC-octa table (spec/SimRISC-02 §1).
++  // `rf2rf` in the OPC-octa table (spec/SimRISC-02「寄存器组之间块赋值」).
 +  //
 +  // `encode_onehot` (ADR-0050 D2): the direction field is one of the six
 +  // one-hot values, anything else (including 0) is ILLI.  `encode_sbz`
@@ -585,10 +585,10 @@ index 0000000..26bf940
 +    else { cvtDirection() }                                // encode_onehot
 +  }
 +
-+  // ---- m12-013: arithmetic family (spec/SimRISC-07 §2) -------------------
++  // ---- m12-013: arithmetic family (spec/SimRISC-07「浮点运算指令」) -------------------
 +  //
 +  // `orrr` S2D1 (`add`/`sub`/`mul`), `orrr` min/max and compare, and the
-+  // single-destination `rrrr` FMA (spec §2.5: no brace form, no dual
++  // single-destination `rrrr` FMA (spec: no brace form, no dual
 +  // destination).  Every form takes its operands from the rf bank, reads them
 +  // all before the write-back, and forbids `rf0` as the destination
 +  // (`dst_rf0`); the compare forms write `rd` and forbid `rd0` (`dst_rd0`).
@@ -613,7 +613,7 @@ index 0000000..26bf940
 +    when(hb === 0.U) { d.ill := true.B }                    // dst_rd0
 +  }
 +
-+  // `ftfma`/`fofma rfHA, rfHB, rfHC, rfHD` (spec §2.5): rfHA = rfHB*rfHC +
++  // `ftfma`/`fofma rfHA, rfHB, rfHC, rfHD` (spec): rfHA = rfHB*rfHC +
 +  // rfHD, one destination, three sources (all rf), all may alias the
 +  // destination.
 +  def fpFma(isFo: Boolean): Unit = {
@@ -628,12 +628,12 @@ index 0000000..26bf940
 +    when(ha === 0.U) { d.ill := true.B }                    // dst_rf0
 +  }
 +
-+  // ---- m12-014: divide / root / remainder (spec/SimRISC-07 §2) -----------
++  // ---- m12-014: divide / root / remainder (spec/SimRISC-07「浮点运算指令」) -----------
 +  //
 +  // `ftdiv`/`fodiv` and `ftrem`/`forem` are `orrr` (rfHB destination,
 +  // rfHC/rfHD sources); `ftroot`/`foroot` are `orri` with `immu6` = n, and
 +  // `encode_fp_root_n` (contracts/legality_rules.yaml) accepts only n = 2 --
-+  // `rootn(x, 2)` is the square root (spec §2.2).  All six are multi-cycle in
++  // `rootn(x, 2)` is the square root (spec).  All six are multi-cycle in
 +  // the core and forbid `rf0` as the destination (`dst_rf0`).
 +  def fpSlow(kind: UInt, isFo: Boolean): Unit = {
 +    d.isFpSlow := true.B
@@ -652,7 +652,7 @@ index 0000000..26bf940
 +    when(hd =/= 2.U) { d.ill := true.B }
 +  }
 +
-+  // ---- m12-015: roundToIntegral / scaleB (spec/SimRISC-07 §2.3/§2.1) ------
++  // ---- m12-015: roundToIntegral / scaleB (spec/SimRISC-07「取整（roundToIntegral）」/「S2D1」) ------
 +  //
 +  // `ftrnd`/`fornd rfHB, rfHC, immu6`: the low 6 bits are the six-direction
 +  // one-hot code (ADR-0050 D2) instead of a register count, so the legality is
@@ -685,7 +685,7 @@ index 0000000..26bf940
 +  // ---- memory shapes (spec/SimRISC-01) ----------------------------------
 +  // `memWidth` = log2(access bytes); `memSigned` selects sb/sw/st vs ub/uw/ut.
 +  // Single-element address = rbHB + imms12; multi-register address =
-+  // rbHB + rdHC (the *original* rdHC, spec/SimRISC-01 §1).
++  // rbHB + rdHC (the *original* rdHC, spec/SimRISC-01「存取RD寄存器」).
 +  def singleMem(isLoad: Bool, width: UInt, signed: Bool, bank: UInt): Unit = {
 +    d.isLd := isLoad
 +    d.isSt := !isLoad
@@ -698,13 +698,13 @@ index 0000000..26bf940
 +    d.ldBank := bank
 +    d.stBank := bank
 +    // `ld.t` (the only tetra load into the rf bank) writes the low 32 bits
-+    // only (spec/SimRISC-01 §4, m13-chipyard-001): no sign/zero extension.
++    // only (spec/SimRISC-01「存取RF寄存器」, m13-chipyard-001): no sign/zero extension.
 +    when(isLoad && bank === WumingBank.RF && width === widthTetra) {
 +      d.w0Ft := true.B
 +    }
 +    // dst_rd0 / dst_rb0: the load destination may not be the bank's zero
 +    // register.  The RA bank's ra0 and the RF bank's rf0 (FCSR) are writable
-+    // (spec/SimRISC-01 §3/§4).
++    // (spec/SimRISC-01「存取RA寄存器」/「存取RF寄存器」).
 +    when(isLoad && ha === 0.U && (bank === WumingBank.RD || bank === WumingBank.RB)) {
 +      d.ill := true.B
 +    }
@@ -721,17 +721,17 @@ index 0000000..26bf940
 +    d.mregBank := bank
 +    d.mregCount := hd
 +    // `ldm.t` (the only tetra multi-load into the rf bank) writes each
-+    // destination's low 32 bits only (spec/SimRISC-01 §4, m13-chipyard-001).
++    // destination's low 32 bits only (spec/SimRISC-01「存取RF寄存器」, m13-chipyard-001).
 +    when(isLoad && bank === WumingBank.RF && width === widthTetra) {
 +      d.w0Ft := true.B
 +    }
-+    // mreg_zero / mreg_range_overflow (spec/SimRISC-01 §1, legality_rules).
++    // mreg_zero / mreg_range_overflow (spec/SimRISC-01「存取RD寄存器」, legality_rules).
 +    when(hd === 0.U) { d.ill := true.B }
 +    when(ha +& hd > 64.U) { d.ill := true.B }
 +    when(isLoad && ha === 0.U && (bank === WumingBank.RD || bank === WumingBank.RB)) {
 +      d.ill := true.B
 +    }
-+    // mreg_range_addr_overlap (spec/SimRISC-01 §1/§2, legality_rules): `ldm`
++    // mreg_range_addr_overlap (spec/SimRISC-01「存取RD寄存器」/「存取RB寄存器」, legality_rules): `ldm`
 +    // writes the transferred range one element at a time, so an address
 +    // register that is itself inside the range would make the later element
 +    // addresses depend on how far the loop got.  RD form: the index `rdHC`
@@ -756,7 +756,7 @@ index 0000000..26bf940
 +
 +  // ---- main decode ------------------------------------------------------
 +  when(opc >= 0x10.U && opc <= 0x17.U) {
-+    // ld.{ub,uw,ut,sb,sw,st} rd + ld.t rf (SimRISC-01 §1/§4).
++    // ld.{ub,uw,ut,sb,sw,st} rd + ld.t rf (SimRISC-01「存取RD寄存器」/「存取RF寄存器」).
 +    recognized := true.B
 +    when(opc === 0x10.U) { singleMem(true.B, widthByte, false.B, WumingBank.RD) }
 +      .elsewhen(opc === 0x11.U) { singleMem(true.B, widthWyde, false.B, WumingBank.RD) }
@@ -764,20 +764,20 @@ index 0000000..26bf940
 +      .elsewhen(opc === 0x13.U) { singleMem(true.B, widthByte, true.B, WumingBank.RD) }
 +      .elsewhen(opc === 0x14.U) { singleMem(true.B, widthWyde, true.B, WumingBank.RD) }
 +      .elsewhen(opc === 0x15.U) { singleMem(true.B, widthTetra, true.B, WumingBank.RD) }
-+      // 0x16/0x17: `ld.t`/`st.t` in the rf bank (SimRISC-01 §4).  The tetra
++      // 0x16/0x17: `ld.t`/`st.t` in the rf bank (SimRISC-01「存取RF寄存器」).  The tetra
 +      // load only writes the destination's low 32 bits and keeps `[63:32]`
 +      // (m13-chipyard-001; `w0Ft` above): no sign/zero extension takes place,
 +      // so the `signed` flag is false (`ld.st`/`ld.ut` in the rd bank keep it).
 +      .elsewhen(opc === 0x16.U) { singleMem(true.B, widthTetra, false.B, WumingBank.RF) }
 +      .otherwise { singleMem(false.B, widthTetra, false.B, WumingBank.RF) }
 +  }.elsewhen(opc >= 0x18.U && opc <= 0x1A.U) {
-+    // st.{b,w,t} rd (SimRISC-01 §1).  rd0 as the source is legal (reads 0).
++    // st.{b,w,t} rd (SimRISC-01「存取RD寄存器」).  rd0 as the source is legal (reads 0).
 +    recognized := true.B
 +    when(opc === 0x18.U) { singleMem(false.B, widthByte, false.B, WumingBank.RD) }
 +      .elsewhen(opc === 0x19.U) { singleMem(false.B, widthWyde, false.B, WumingBank.RD) }
 +      .otherwise { singleMem(false.B, widthTetra, false.B, WumingBank.RD) }
 +  }.elsewhen(opc >= 0x20.U && opc <= 0x27.U) {
-+    // ld.o/st.o in the rd / rb / ra / rf banks (SimRISC-01 §1-§4).
++    // ld.o/st.o in the rd / rb / ra / rf banks (SimRISC-01「存取RD寄存器」-「存取RF寄存器」).
 +    recognized := true.B
 +    when(opc === 0x20.U) { singleMem(true.B, widthOcta, false.B, WumingBank.RD) }
 +      .elsewhen(opc === 0x21.U) { singleMem(false.B, widthOcta, false.B, WumingBank.RD) }
@@ -785,11 +785,11 @@ index 0000000..26bf940
 +      .elsewhen(opc === 0x23.U) { singleMem(false.B, widthOcta, false.B, WumingBank.RB) }
 +      .elsewhen(opc === 0x24.U) { singleMem(true.B, widthOcta, false.B, WumingBank.RA) }
 +      .elsewhen(opc === 0x25.U) { singleMem(false.B, widthOcta, false.B, WumingBank.RA) }
-+      // 0x26/0x27: `ld.o`/`st.o` in the rf bank (SimRISC-01 §4).
++      // 0x26/0x27: `ld.o`/`st.o` in the rf bank (SimRISC-01「存取RF寄存器」).
 +      .elsewhen(opc === 0x26.U) { singleMem(true.B, widthOcta, false.B, WumingBank.RF) }
 +      .otherwise { singleMem(false.B, widthOcta, false.B, WumingBank.RF) }
 +  }.elsewhen(opc >= 0x28.U && opc <= 0x2F.U) {
-+    // ldm.{ub,uw,ut,sb,sw,st} rd + ldm.t rf (SimRISC-01 §1/§4).
++    // ldm.{ub,uw,ut,sb,sw,st} rd + ldm.t rf (SimRISC-01「存取RD寄存器」/「存取RF寄存器」).
 +    recognized := true.B
 +    when(opc === 0x28.U) { multiMem(true.B, widthByte, false.B, WumingBank.RD) }
 +      .elsewhen(opc === 0x29.U) { multiMem(true.B, widthWyde, false.B, WumingBank.RD) }
@@ -797,18 +797,18 @@ index 0000000..26bf940
 +      .elsewhen(opc === 0x2B.U) { multiMem(true.B, widthByte, true.B, WumingBank.RD) }
 +      .elsewhen(opc === 0x2C.U) { multiMem(true.B, widthWyde, true.B, WumingBank.RD) }
 +      .elsewhen(opc === 0x2D.U) { multiMem(true.B, widthTetra, true.B, WumingBank.RD) }
-+      // 0x2E/0x2F: `ldm.t`/`stm.t` in the rf bank (SimRISC-01 §4).  Each
++      // 0x2E/0x2F: `ldm.t`/`stm.t` in the rf bank (SimRISC-01「存取RF寄存器」).  Each
 +      // element only writes its destination's low 32 bits (m13-chipyard-001).
 +      .elsewhen(opc === 0x2E.U) { multiMem(true.B, widthTetra, false.B, WumingBank.RF) }
 +      .otherwise { multiMem(false.B, widthTetra, false.B, WumingBank.RF) }
 +  }.elsewhen(opc >= 0x30.U && opc <= 0x32.U) {
-+    // stm.{b,w,t} rd (SimRISC-01 §1).  rd0 as the start register is legal.
++    // stm.{b,w,t} rd (SimRISC-01「存取RD寄存器」).  rd0 as the start register is legal.
 +    recognized := true.B
 +    when(opc === 0x30.U) { multiMem(false.B, widthByte, false.B, WumingBank.RD) }
 +      .elsewhen(opc === 0x31.U) { multiMem(false.B, widthWyde, false.B, WumingBank.RD) }
 +      .otherwise { multiMem(false.B, widthTetra, false.B, WumingBank.RD) }
 +  }.elsewhen(opc >= 0x38.U && opc <= 0x3F.U) {
-+    // ldm.o/stm.o in the rd / rb / ra / rf banks (SimRISC-01 §1-§4).
++    // ldm.o/stm.o in the rd / rb / ra / rf banks (SimRISC-01「存取RD寄存器」-「存取RF寄存器」).
 +    recognized := true.B
 +    when(opc === 0x38.U) { multiMem(true.B, widthOcta, false.B, WumingBank.RD) }
 +      .elsewhen(opc === 0x39.U) { multiMem(false.B, widthOcta, false.B, WumingBank.RD) }
@@ -816,7 +816,7 @@ index 0000000..26bf940
 +      .elsewhen(opc === 0x3B.U) { multiMem(false.B, widthOcta, false.B, WumingBank.RB) }
 +      .elsewhen(opc === 0x3C.U) { multiMem(true.B, widthOcta, false.B, WumingBank.RA) }
 +      .elsewhen(opc === 0x3D.U) { multiMem(false.B, widthOcta, false.B, WumingBank.RA) }
-+      // 0x3E/0x3F: `ldm.o`/`stm.o` in the rf bank (SimRISC-01 §4).
++      // 0x3E/0x3F: `ldm.o`/`stm.o` in the rf bank (SimRISC-01「存取RF寄存器」).
 +      .elsewhen(opc === 0x3E.U) { multiMem(true.B, widthOcta, false.B, WumingBank.RF) }
 +      .otherwise { multiMem(false.B, widthOcta, false.B, WumingBank.RF) }
 +  }.elsewhen(opc >= 0x40.U && opc <= 0x47.U) {
@@ -840,7 +840,7 @@ index 0000000..26bf940
 +
 +    val subHandled = WireDefault(false.B)
 +
-+    // The tetra/wyde/byte sub-tables share one layout (spec/SimRISC-00 §4.3-§4.5):
++    // The tetra/wyde/byte sub-tables share one layout (spec/SimRISC-00「OPC-tetra指令编码」-「OPC-byte指令编码」):
 +    // `rev` at 001-100, shifts at 010-xxx / 011-xxx, add/sub/cmp/mul/div/rem in
 +    // rows 100..111.  `width` is the log2 code, `shamtMax` = N and `blockBits` =
 +    // S (the `rev` block size).
@@ -891,7 +891,7 @@ index 0000000..26bf940
 +        is(0x29.U) { subHandled := true.B; octaOrri(WumingAluOp.EXT_S) }
 +        is(0x2A.U) { subHandled := true.B; orrrLogic(WumingAluOp.CMP_U) }
 +        is(0x2B.U) { subHandled := true.B; orrrLogic(WumingAluOp.CMP_S) }
-+        // m12-010 block copy (SimRISC-02 §1): orri, hb = dst start, hc = src
++        // m12-010 block copy (SimRISC-02「寄存器组之间块赋值」): orri, hb = dst start, hc = src
 +        // start, hd = count.  `rd2ra`/`ra2rd` cross the RA bank.
 +        is(0x2C.U) { subHandled := true.B; blockCopy(WumingBank.RD, WumingBank.RD) }
 +        is(0x2D.U) { subHandled := true.B; blockCopy(WumingBank.RA, WumingBank.RD) }
@@ -903,7 +903,7 @@ index 0000000..26bf940
 +        is(0x34.U) { subHandled := true.B; blockCopy(WumingBank.RB, WumingBank.RB) }
 +        is(0x35.U) { subHandled := true.B; blockCopy(WumingBank.RB, WumingBank.RD) }
 +        is(0x36.U) { subHandled := true.B; blockCopy(WumingBank.RD, WumingBank.RB) }
-+        // m12-011: rf <-> rd block moves (SimRISC-02 §1); rf0 may be a source
++        // m12-011: rf <-> rd block moves (SimRISC-02「寄存器组之间块赋值」); rf0 may be a source
 +        // or a destination (the FCSR write mask applies).
 +        is(0x3D.U) { subHandled := true.B; blockCopy(WumingBank.RF, WumingBank.RD) }
 +        is(0x3E.U) { subHandled := true.B; blockCopy(WumingBank.RD, WumingBank.RF) }
@@ -911,7 +911,7 @@ index 0000000..26bf940
 +        is(0x39.U) { subHandled := true.B; orrrLogic(WumingAluOp.DIV_S) }
 +        is(0x3A.U) { subHandled := true.B; orrrLogic(WumingAluOp.REM_U) }
 +        is(0x3B.U) { subHandled := true.B; orrrLogic(WumingAluOp.REM_S) }
-+        // m13-spec-010: same-group rf block copy (SimRISC-02 §1), 111-100.
++        // m13-spec-010: same-group rf block copy (SimRISC-02「寄存器组之间块赋值」), 111-100.
 +        // Unlike `rd2rf`/`rf2rd` it may not touch rf0 as a destination.
 +        is(0x3C.U) { subHandled := true.B; blockCopy(WumingBank.RF, WumingBank.RF, forbidRf0Dst = true) }
 +      }
@@ -927,7 +927,7 @@ index 0000000..26bf940
 +        is(0x17.U) { subHandled := true.B; signInject(WumingAluOp.SGNJ, false) }
 +        is(0x1E.U) { subHandled := true.B; signInject(WumingAluOp.SGNN, true) }
 +        is(0x1F.U) { subHandled := true.B; signInject(WumingAluOp.SGNJ, true) }
-+        // m12-013 S2D1 arithmetic (spec/SimRISC-07 §2.1): ftadd/ftsub/ftmul
++        // m12-013 S2D1 arithmetic (spec/SimRISC-07「S2D1」): ftadd/ftsub/ftmul
 +        // and foadd/fosub/fomul.  div/rem are m12-014, scaleB is m12-015.
 +        is(0x10.U) { subHandled := true.B; fpArith(WumingFPArithOp.ADD, false) }
 +        is(0x11.U) { subHandled := true.B; fpArith(WumingFPArithOp.SUB, false) }
@@ -935,7 +935,7 @@ index 0000000..26bf940
 +        is(0x18.U) { subHandled := true.B; fpArith(WumingFPArithOp.ADD, true) }
 +        is(0x19.U) { subHandled := true.B; fpArith(WumingFPArithOp.SUB, true) }
 +        is(0x1A.U) { subHandled := true.B; fpArith(WumingFPArithOp.MUL, true) }
-+        // m12-014 multi-cycle family (spec/SimRISC-07 §2.1/§2.2): the divide,
++        // m12-014 multi-cycle family (spec/SimRISC-07「S2D1」/「S1D1」): the divide,
 +        // remainder and root forms.
 +        is(0x13.U) { subHandled := true.B; fpSlow(WumingFpSlowKind.DIV, false) }
 +        is(0x14.U) { subHandled := true.B; fpSlow(WumingFpSlowKind.REM, false) }
@@ -943,13 +943,13 @@ index 0000000..26bf940
 +        is(0x1C.U) { subHandled := true.B; fpSlow(WumingFpSlowKind.REM, true) }
 +        is(0x06.U) { subHandled := true.B; fpRoot(false) }   // ftroot (n = 2)
 +        is(0x0E.U) { subHandled := true.B; fpRoot(true) }    // foroot (n = 2)
-+        // m12-015: roundToIntegral (§2.3) and scaleB (§2.1) -- the last two
++        // m12-015: roundToIntegral  and scaleB  -- the last two
 +        // FP groups, so every defined FP cell of this row is now handled.
 +        is(0x03.U) { subHandled := true.B; fpRoundInt(false) } // ftrnd
 +        is(0x0B.U) { subHandled := true.B; fpRoundInt(true) }  // fornd
 +        is(0x15.U) { subHandled := true.B; fpScaleB(false) }   // ftsclb
 +        is(0x1D.U) { subHandled := true.B; fpScaleB(true) }    // fosclb
-+        // m12-013 compare (spec §4) and min/max (spec §2.4).
++        // m12-013 compare (spec) and min/max (spec).
 +        is(0x20.U) { subHandled := true.B; fpCmp(false, signaling = false) }
 +        is(0x21.U) { subHandled := true.B; fpCmp(false, signaling = true) }
 +        is(0x28.U) { subHandled := true.B; fpCmp(true, signaling = false) }
@@ -958,12 +958,12 @@ index 0000000..26bf940
 +        is(0x27.U) { subHandled := true.B; fpArith(WumingFPArithOp.MAX, false) }
 +        is(0x2E.U) { subHandled := true.B; fpArith(WumingFPArithOp.MIN, true) }
 +        is(0x2F.U) { subHandled := true.B; fpArith(WumingFPArithOp.MAX, true) }
-+        // convert_ff (spec/SimRISC-07 §1.3): ft2fo (SBZ, exact) and fo2ft (six
++        // convert_ff (spec/SimRISC-07「异常与标志」): ft2fo (SBZ, exact) and fo2ft (six
 +        // directions).  ft2ft/fo2fo are gone since m13-spec-010 -> 0x02/0x0A
 +        // are reserved slots (UNDI); the rf copy is `rf2rf` in 0x40.
 +        is(0x01.U) { subHandled := true.B; cvtF2F(WumingCvtKind.FT2FO, exact = true) }
 +        is(0x09.U) { subHandled := true.B; cvtF2F(WumingCvtKind.FO2FT, exact = false) }
-+        // convert_f2i (spec/SimRISC-07 §1.5): rdHB destination, rfHC source.
++        // convert_f2i (spec/SimRISC-07「形式化语义（IDL）」): rdHB destination, rfHC source.
 +        is(0x30.U) { subHandled := true.B; cvtF2I(WumingCvtKind.F2I_FT_T, signed = true) }
 +        is(0x31.U) { subHandled := true.B; cvtF2I(WumingCvtKind.F2I_FT_O, signed = true) }
 +        is(0x32.U) { subHandled := true.B; cvtF2I(WumingCvtKind.F2I_FT_T, signed = false) }
@@ -988,7 +988,7 @@ index 0000000..26bf940
 +    }.elsewhen(opc === 0x43.U) {
 +      widthTable(widthByte, 7, 8)
 +    }.elsewhen(opc === 0x47.U) {
-+      // OPC-MISC (spec/SimRISC-00 §4.1): lr (000/001), sc (010/011),
++      // OPC-MISC (spec/SimRISC-00「OPC-MISC 指令编码」): lr (000/001), sc (010/011),
 +      // swym (100-010), ctpop/ctlz/cttz (100-101/110/111).
 +      val lrWidth = widthOcta - ha(1, 0)
 +      when(ha <= 0x0B.U) {
@@ -998,7 +998,7 @@ index 0000000..26bf940
 +        d.srcAIdx := hd; d.srcABank := WumingBank.RB
 +        d.ldDst := hc; d.ldBank := WumingBank.RD
 +        // `lr` carries only two operands: rdHB is a fixed-zero (SBZ) field
-+        // (spec/SimRISC-12 §1.1, `encode_sbz`).
++        // (spec/SimRISC-12「LR-SC指令」, `encode_sbz`).
 +        when(hb =/= 0.U) { d.ill := true.B }
 +      }.elsewhen(ha >= 0x10.U && ha <= 0x1B.U) {
 +        subHandled := true.B
@@ -1008,13 +1008,13 @@ index 0000000..26bf940
 +        d.srcBIdx := hc; d.srcBBank := WumingBank.RD
 +        d.ldDst := hb
 +        // rdHB is the success/failure result, so discarding it is illegal
-+        // (spec/SimRISC-12 §1.1; contracts/legality_rules.yaml `dst_rd0`).
++        // (spec/SimRISC-12「LR-SC指令」; contracts/legality_rules.yaml `dst_rd0`).
 +        when(hb === 0.U) { d.ill := true.B }
 +      }.elsewhen(ha === 0x22.U) {
 +        subHandled := true.B
 +        d.isSwym := true.B
 +        // `N = immu18[11:0]` is the delay parameter; `immu18[17:12]` is SBZ
-+        // (non-zero => ILLI, spec/SimRISC-12 §2 and
++        // (non-zero => ILLI, spec/SimRISC-12「空转指令」 and
 +        // contracts/legality_rules.yaml `encode_sbz`; m19-chipyard-003).
 +        when(imm18(17, 12) =/= 0.U) { d.ill := true.B }
 +      }.elsewhen(ha === 0x25.U) {
@@ -1038,7 +1038,7 @@ index 0000000..26bf940
 +      .elsewhen(opc === 0x4C.U) { rwii(false.B, WumingAluOp.SET_ZW) }
 +      .elsewhen(opc === 0x4D.U) { rwii(false.B, WumingAluOp.SET_OW) }
 +      .elsewhen(opc === 0x4E.U) { rwii(true.B, WumingAluOp.SET_ZW) }
-+      .otherwise { setWydeRf() }  // 0x4F set.w rf (SimRISC-03 §1)
++      .otherwise { setWydeRf() }  // 0x4F set.w rf (SimRISC-03「立即数常数赋值：RD 组」)
 +  }.elsewhen(opc >= 0x50.U && opc <= 0x55.U) {
 +    recognized := true.B
 +    when(opc === 0x50.U) { quad(WumingAluOp.ADD128_U) }
@@ -1049,11 +1049,11 @@ index 0000000..26bf940
 +      .otherwise { quad(WumingAluOp.MUL128_S) }
 +  }.elsewhen(opc === 0x56.U) {
 +    // clmul.o {rdHA, rdHB}, rdHC, rdHD: GF(2) 64x64 -> 128 product
-+    // (spec/SimRISC-04 §1.5).
++    // (spec/SimRISC-04「无进位乘法」).
 +    recognized := true.B
 +    quad(WumingAluOp.CLMUL128)
 +  }.elsewhen(opc >= 0x60.U && opc <= 0x67.U) {
-+    // Conditional assignment (spec/SimRISC-02 §2).  0x61/0x63/0x65 are the rf
++    // Conditional assignment (spec/SimRISC-02「条件赋值：Conditional Assignment」).  0x61/0x63/0x65 are the rf
 +    // variants (m12-011): the predicate register is still rd, both values and
 +    // the destination are rf.
 +    recognized := true.B
@@ -1066,7 +1066,7 @@ index 0000000..26bf940
 +      .elsewhen(opc === 0x66.U) { condAssign(3.U, class1 = false) } // cs.eq
 +      .otherwise { condAssign(4.U, class1 = false) }           // cs.ne
 +  }.elsewhen(opc === 0x79.U) {
-+    // fence cfxHA, immu18 (spec/SimRISC-11 §5): hb = immu18[17:12] is SBZ and
++    // fence cfxHA, immu18 (spec/SimRISC-11「屏障指令」): hb = immu18[17:12] is SBZ and
 +    // a reserved cfxha is ILLI.  A valid fence has no architectural effect on
 +    // this in-order single-cycle core: every access is already ordered.
 +    recognized := true.B
@@ -1075,7 +1075,7 @@ index 0000000..26bf940
 +    when(imm18(17, 12) =/= 0.U) { d.ill := true.B }
 +    when(!cfxAccessible(ha)) { d.ill := true.B }
 +  }.elsewhen(opc === 0x5E.U) {
-+    // ftfma rfHA, rfHB, rfHC, rfHD (spec/SimRISC-07 §2.5): single-destination
++    // ftfma rfHA, rfHB, rfHC, rfHD (spec/SimRISC-07「融合乘加（fusedMultiplyAdd）」): single-destination
 +    // `rrrr`, one rounding.  `fofma` is the next row.
 +    recognized := true.B
 +    fpFma(false)
@@ -1108,7 +1108,7 @@ index 0000000..26bf940
 +    recognized := true.B; rriiDst(WumingAluOp.CMP_S, signedImm = true.B)
 +  }.elsewhen(opc === 0x70.U) {
 +    // jump [rb0, imms26]: target = rb0 + (imms24 << 2) with rb0 = current IP
-+    // (spec/SimRISC-06 §2).  No RAS side effect.
++    // (spec/SimRISC-06「无条件跳转指令」).  No RAS side effect.
 +    recognized := true.B
 +    d.isJump := true.B
 +    d.srcAIdx := 0.U; d.srcABank := WumingBank.RB
@@ -1122,7 +1122,7 @@ index 0000000..26bf940
 +    d.jumpOff := (imms12 << 2)(63, 0)
 +  }.elsewhen(opc === 0x6E.U || opc === 0x6F.U) {
 +    // br.eq / br.ne (rrii): compare rdHA with rdHB, target = rb0 + (imms12 << 2)
-+    // (spec/SimRISC-06 §1).  Condition codes continue the rd-form numbering.
++    // (spec/SimRISC-06「条件跳转指令」).  Condition codes continue the rd-form numbering.
 +    recognized := true.B
 +    d.isBr := true.B
 +    d.brCond := Mux(opc === 0x6E.U, 6.U, 7.U)
@@ -1130,7 +1130,7 @@ index 0000000..26bf940
 +    d.srcAIdx := ha; d.srcABank := WumingBank.RD
 +    d.srcBIdx := hb; d.srcBBank := WumingBank.RD
 +  }.elsewhen(opc >= 0x68.U && opc <= 0x6D.U) {
-+    // br.n / br.nn / br.z / br.nz / br.p / br.np (rd): spec/SimRISC-06 §1.
++    // br.n / br.nn / br.z / br.nz / br.p / br.np (rd): spec/SimRISC-06「条件跳转指令」.
 +    // Target = rb0 + (imms18 << 2) with rb0 = current IP; the condition code
 +    // follows the opcode order.
 +    recognized := true.B
@@ -1147,7 +1147,7 @@ index 0000000..26bf940
 +    d.srcAIdx := ha; d.srcABank := WumingBank.RB
 +  }.elsewhen(opc === 0x74.U) {
 +    // call [rb0, imms26]: target as `jump iiii`; the RAS push (return address
-+    // = ip + 4) is the core's job (spec/SimRISC-06 §3).
++    // = ip + 4) is the core's job (spec/SimRISC-06「函数调用」).
 +    recognized := true.B
 +    d.isJump := true.B; d.isCall := true.B
 +    d.srcAIdx := 0.U; d.srcABank := WumingBank.RB
@@ -1163,7 +1163,7 @@ index 0000000..26bf940
 +  }.elsewhen(opc === 0x76.U) {
 +    // ret rdHA, imms18: rdHA = sign-extended imms18, then jump to the RAS
 +    // pop result.  `ret rd0, <imm18 != 0>` is illegal (dst_rd0_nonzero,
-+    // spec/SimRISC-06 §4).
++    // spec/SimRISC-06「函数返回」).
 +    recognized := true.B
 +    d.isRet := true.B
 +    d.aluOp := WumingAluOp.ADD_U
@@ -1173,14 +1173,14 @@ index 0000000..26bf940
 +    when(ha === 0.U && imm18 =/= 0.U) { d.ill := true.B }
 +  }.elsewhen(opc === 0x7F.U) {
 +    // trap (spec/SimRISC-11).  The semihosting window is judged on immu18 only
-+    // (Kaiwu §5.4, user ruling 2026-11-09), independent of cfxha; every
-+    // other `trap cfx_hmon` is the CFXTRAP handoff of DADAO-12 §5.2.
++    // (Kaiwu「返回机制」, user ruling 2026-11-09), independent of cfxha; every
++    // other `trap cfx_hmon` is the CFXTRAP handoff of DADAO-12「异常进入流程」.
 +    recognized := true.B
 +    d.isTrap := true.B
 +    d.cfxHa := ha
 +    d.isSemi := imm18(17, 8) === 0x3FF.U
 +    when(d.isSemi) {
-+      // Calling convention (contract-semihosting §2 / Kaiwu §5.2): the
++      // Calling convention (contract-semihosting「调用约定」 / Kaiwu「调用约定（传参/返回寄存器）」): the
 +      // service number is a *scalar* in rd16, the parameter-block pointer an
 +      // *address* in rb16.  rd16 rides on the r0 read port (a trap uses no
 +      // source operand), rb16 on the r2 port.  The trap immediate carries only
@@ -1191,7 +1191,7 @@ index 0000000..26bf940
 +    }
 +    when(!d.isSemi && !cfxAccessible(ha)) { d.ill := true.B }
 +  }.elsewhen(opc === 0x7E.U) {
-+    // `escape cfxHA` (DADAO-12 §5.1/§5.3, ADR-0061 R3-D5): the only operand is
++    // `escape cfxHA` (DADAO-12「指令行为说明」/「异常退出流程」, ADR-0061 R3-D5): the only operand is
 +    // `cfxha`; `imms18` is SBZ and any non-zero value is ILLI.  The old +0/+4
 +    // byte offset and the `cg9` frame selector are gone; the return tuple comes
 +    // from the current cfx's `cg5 rc0`-`rc3`.
@@ -1216,7 +1216,7 @@ index 0000000..26bf940
 +
 +  // ---- classification of everything not handled above -------------------
 +  def opcDefined(o: UInt): Bool =
-+    // QFC main table (spec/SimRISC-00 §4): 0x00-0x0F and 0x1B-0x1F are blank
++    // QFC main table (spec/SimRISC-00「SimRISC QFC」): 0x00-0x0F and 0x1B-0x1F are blank
 +    // cells (UNDI); 0x33-0x37 and 0x77/0x78/0x7C/0x7D are blank as well.
 +    (o >= 0x10.U && o <= 0x1A.U) ||
 +    (o >= 0x20.U && o <= 0x32.U) || (o >= 0x38.U && o <= 0x3F.U) ||

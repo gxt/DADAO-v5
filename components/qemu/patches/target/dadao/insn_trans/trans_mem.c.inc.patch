@@ -1,12 +1,12 @@
 diff --git a/target/dadao/insn_trans/trans_mem.c.inc b/target/dadao/insn_trans/trans_mem.c.inc
 new file mode 100644
-index 0000000..82c7356
+index 0000000..e2818a7
 --- /dev/null
 +++ b/target/dadao/insn_trans/trans_mem.c.inc
 @@ -0,0 +1,615 @@
 +/* SPDX-License-Identifier: GPL-2.0-or-later */
 +
-+/* §4.1.1 Single RD Load (rrii): ld.sb/ld.ub/ld.sw/ld.uw/ld.st/ld.ut/ld.o
++/* Single RD Load (rrii): ld.sb/ld.ub/ld.sw/ld.uw/ld.st/ld.ut/ld.o
 + * ILLI: rdha == 0 */
 +static bool trans_ld_ub_rrii_rd(DisasContext *ctx, arg_main *a)
 +{
@@ -68,7 +68,7 @@ index 0000000..82c7356
 +    return true;
 +}
 +
-+/* §4.1.1 Single RD Store (rrii): st.b/st.w/st.t/st.o
++/* Single RD Store (rrii): st.b/st.w/st.t/st.o
 + * rdha is source (ADR-0015 D3): rd0 reads as 0, no ILLI. */
 +static bool trans_st_b_rrii_rd(DisasContext *ctx, arg_main *a)
 +{
@@ -112,7 +112,7 @@ index 0000000..82c7356
 +    return true;
 +}
 +
-+/* §4.2 ld.o rbha, rbhb, imms12 (rrii): rbha = mem64[rbhb + imms12]
++/* ld.o rbha, rbhb, imms12 (rrii): rbha = mem64[rbhb + imms12]
 + * ILLI: rbha == rb0; 8B aligned (MALIGN otherwise) */
 +static bool trans_ld_o_rrii_rb(DisasContext *ctx, arg_main *a)
 +{
@@ -124,7 +124,7 @@ index 0000000..82c7356
 +    return true;
 +}
 +
-+/* §4.2 st.o rbha, rbhb, imms12 (rrii): mem64[rbhb + imms12] = rbha
++/* st.o rbha, rbhb, imms12 (rrii): mem64[rbhb + imms12] = rbha
 + * rbha is source (ADR-0015 D3): rb0 reads as current insn addr, no ILLI.
 + * 8B aligned (MALIGN otherwise). */
 +static bool trans_st_o_rrii_rb(DisasContext *ctx, arg_main *a)
@@ -135,7 +135,7 @@ index 0000000..82c7356
 +    return true;
 +}
 +
-+/* §4.9.1 Single RA Load (rrii): ld.o raha, rbhb, imms12
++/* Single RA Load (rrii): ld.o raha, rbhb, imms12
 + * raha = mem64[rbhb + imms12], full 64-bit
 + * 8B aligned (MALIGN otherwise); ra0 can be read/written without exception */
 +static bool trans_ld_o_rrii_ra(DisasContext *ctx, arg_main *a)
@@ -147,7 +147,7 @@ index 0000000..82c7356
 +    return true;
 +}
 +
-+/* §4.9.1 Single RA Store (rrii): st.o raha, rbhb, imms12
++/* Single RA Store (rrii): st.o raha, rbhb, imms12
 + * mem64[rbhb + imms12] = raha
 + * 8B aligned (MALIGN otherwise); ra0 can be read/written without exception */
 +static bool trans_st_o_rrii_ra(DisasContext *ctx, arg_main *a)
@@ -169,7 +169,7 @@ index 0000000..82c7356
 +    return addr >= start && addr < start + len;
 +}
 +
-+/* §4.1.2 Multi RD Load (rrri): ldm.sb/ldm.ub/ldm.sw/ldm.uw/ldm.st/ldm.ut/ldm.o
++/* Multi RD Load (rrri): ldm.sb/ldm.ub/ldm.sw/ldm.uw/ldm.st/ldm.ut/ldm.o
 + * EA_i = (rbhb + rdhc + i*N) mod 2^48, rd(ha)..rd(ha+immu6-1)
 + * ILLI: rdha==0, immu6==0, rdha+immu6>64,
 + *       rdhc in [rdha, rdha+immu6) (mreg_range_addr_overlap)
@@ -302,7 +302,7 @@ index 0000000..82c7356
 +    return true;
 +}
 +
-+/* §4.1.2 Multi RD Store (rrri): stm.b/stm.w/stm.t/stm.o
++/* Multi RD Store (rrri): stm.b/stm.w/stm.t/stm.o
 + * rdha is source start (ADR-0015 D3): rd0 reads as 0, no ILLI.
 + * ILLI: immu6==0, rdha+immu6>64
 + * rdhc snapshotted before loop. */
@@ -453,7 +453,7 @@ index 0000000..82c7356
 +    return true;
 +}
 +
-+/* §4.9.2 Multi RA Load (rrri): ldm.o raha, rbhb, rdhc, immu6
++/* Multi RA Load (rrri): ldm.o raha, rbhb, rdhc, immu6
 + * EA_i = (rb[hb] + rd[hc]) & mask48 + i*8
 + * ILLI: immu6==0, raha+immu6>64; 8B aligned (MALIGN otherwise)
 + * ra0 is a valid target (no exception for ra0 access)
@@ -477,7 +477,7 @@ index 0000000..82c7356
 +    return true;
 +}
 +
-+/* §4.9.2 Multi RA Store (rrri): stm.o raha, rbhb, rdhc, immu6
++/* Multi RA Store (rrri): stm.o raha, rbhb, rdhc, immu6
 + * EA_i = (rb[hb] + rd[hc]) & mask48 + i*8
 + * ILLI: immu6==0, raha+immu6>64; 8B aligned (MALIGN otherwise)
 + * ra0 is a valid target (no exception for ra0 access)

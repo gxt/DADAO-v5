@@ -1,5 +1,5 @@
 diff --git a/clang/lib/AST/ASTContext.cpp b/clang/lib/AST/ASTContext.cpp
-index 222881154..9dff35d0a 100644
+index 222881154..62145ca0f 100644
 --- a/clang/lib/AST/ASTContext.cpp
 +++ b/clang/lib/AST/ASTContext.cpp
 @@ -10399,6 +10399,62 @@ CreateXtensaABIBuiltinVaListDecl(const ASTContext *Context) {
@@ -8,7 +8,7 @@ index 222881154..9dff35d0a 100644
  
 +static TypedefDecl *
 +CreateDADAOBuiltinVaListDecl(const ASTContext *Context) {
-+  // DADAO variable arguments (spec/DADAO-21 §3.3, ADR-0031 D1): a seven-field
++  // DADAO variable arguments (spec/DADAO-21, ADR-0031 D1): a seven-field
 +  // record (three per-bank cursors, three remaining-slot counters, the overflow
 +  // stack cursor), exposed as a one-element array so a by-value va_list
 +  // parameter decays to a pointer:

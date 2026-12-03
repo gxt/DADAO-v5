@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k5_signal_selftest.c b/arch/dadao/kernel/k5_signal_selftest.c
 new file mode 100644
-index 000000000..418dc9e59
+index 000000000..ad593fcfa
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_signal_selftest.c
 @@ -0,0 +1,1001 @@
@@ -11,21 +11,21 @@ index 000000000..418dc9e59
 + * One image, one user program (`kernel/trap.S`, three scripts), and the facts
 + * the task is about — none of which a static reading of the source can show:
 + *
-+ *   S2  the frame round trip.  A handler installed with `rt_sigaction`
-+ *       (SA_RESTORER, no SA_ONSTACK) runs with SIGUSR1; it checks the frame
++ *   S2 the frame round trip.  A handler installed with `rt_sigaction`
++ * (SA_RESTORER, no SA_ONSTACK) runs with SIGUSR1; it checks the frame
 + *       image it was handed against what the program put in the registers, makes
 + *       one balanced `call`, and then scribbles over every callee-saved bank
-+ *       (`rd32`-`rd63`, `rb32`-`rb63`, `rf32`-`rf63`, `rb2`, `rd1`, the FCSR).
++ * (`rd32`-`rd63`, `rb32`-`rb63`, `rf32`-`rf63`, `rb2`, `rd1`, the FCSR).
 + *       When it returns, the restorer's `rt_sigreturn` must put the interrupted
 + *       context back **bit for bit**: the `ra` stack (RACNT and MRPTR
 + *       included), the FCSR, every register, and `ip` — which is the raise
 + *       trap's own `+4`, i.e. the instruction after it.
 + *
-+ *   S3  the default action.  The same program raises SIGTERM with no handler
-+ *       (a fresh sighand, so SIG_DFL): the task must die from the signal, and
++ *   S3 the default action.  The same program raises SIGTERM with no handler
++ * (a fresh sighand, so SIG_DFL): the task must die from the signal, and
 + *       the boot task must see that in its exit status.
 + *
-+ *   S4  the alternate stack.  The same round trip with `sigaltstack(2)` +
++ *   S4 the alternate stack.  The same round trip with `sigaltstack(2)` +
 + *       SA_ONSTACK: the frame must be built on the alternate stack, and the
 + *       handler must still see the interrupted context.
 + *
@@ -33,12 +33,12 @@ index 000000000..418dc9e59
 + * (the task's S1/S3/S4; the 046 cases keep their letters, and the two new
 + * numbers are s5/s6 so no case name is shared):
 + *
-+ *   s1  a user access the fault channel cannot serve is a SIGSEGV, not a
++ *   s1 a user access the fault channel cannot serve is a SIGSEGV, not a
 + *       boot-ending monitor code: an address with no VMA at all (`die-no-vma`)
 + *       and a store into a read-only window (`die-perm`).  Both must kill the
 + *       task with the default action (`exit_code & 0x7f == SIGSEGV`) and leave
 + *       the boot running.
-+ *   s5  exit/exit_group: `exit(0)` ends the process with status 0, and
++ *   s5 exit/exit_group: `exit(0)` ends the process with status 0, and
 + *       `exit_group(0)` issued by a thread group leader ends the whole group —
 + *       the sibling it cloned with `CLONE_THREAD` (a user `clone`) stops
 + *       heart-beating and its tid disappears, which no single-threaded
@@ -64,7 +64,7 @@ index 000000000..418dc9e59
 + * The console is what the gate reads: one `M46 check <name> want=.. got=..`
 + * line per assertion (with a `ok`/`FAIL` verdict), plus the raw numbers as
 + * `M46 ...` lines.  The exit only ever uses this probe's own segment
-+ * (spec/Kaiwu §7.1: 0x01-0x7f; m45 owns 0x70-0x72, this probe takes 0x73-0x78).
++ * (spec/Kaiwu: 0x01-0x7f; m45 owns 0x70-0x72, this probe takes 0x73-0x78).
 + *
 + * Nothing here is part of a milestone image: the hook it needs
 + * (`dadao_m46_user_trap()`) is compiled in only when this symbol is set.
@@ -94,7 +94,7 @@ index 000000000..418dc9e59
 +#include <asm/time.h>
 +#include <asm/trap.h>
 +
-+/* Guest FAIL segment (spec/Kaiwu §7.1, 0x01-0x7f): this probe owns 0x73-0x78
++/* Guest FAIL segment (spec/Kaiwu, 0x01-0x7f): this probe owns 0x73-0x78
 + * (046 took 0x73-0x75, 027 adds the three behaviour cases below it). */
 +#define M46_FAIL_SETUP		0x73
 +#define M46_FAIL_S2		0x74
@@ -486,7 +486,7 @@ index 000000000..418dc9e59
 +	/*
 +	 * The pushed restorer is the RAS *top*, so the program's own `call` entry
 +	 * must still be the slot below it: the push moves the window down, it does
-+	 * not overwrite the entries it inherits (spec/SimRISC-00 §2.4.1 C3a).
++	 * not overwrite the entries it inherits (spec/SimRISC-00 C3a).
 +	 */
 +	m46_expect(tag, "handler-ras-below", 1, h_ras, code);
 +	m46_expect(tag, "setup-ret", 0, (unsigned long)(long)setup_ret, code);
@@ -630,7 +630,7 @@ index 000000000..418dc9e59
 +	 * sentinel in the reserved `rderrno`. */
 +	/*
 +	 * The entry the program's own `call` pushed: recursion count 1 in
-+	 * [63:48] and the return address in [47:0] (spec/SimRISC-00 §2.4.1: C1
++	 * [63:48] and the return address in [47:0] (spec/SimRISC-00: C1
 +	 * and every ordinary push write count = 1).  The handler compares the
 +	 * whole word, so the count is checked too.
 +	 */
@@ -651,7 +651,7 @@ index 000000000..418dc9e59
 +	}
 +	frame->rf[0] = M46_RF0_WRITE;
 +	/* `MRPTR != 0` with `RACNT = 0`: the process allocated a MemRAS
-+	 * (spec/SimRISC-00 §2.4), so the `ra0` word the round trip carries is a
++	 * (spec/SimRISC-00), so the `ra0` word the round trip carries is a
 +	 * real pointer and not a zero that compares equal to itself. */
 +	frame->ra[0] = M46_DATA_VA + M46_K_RAS_ADDR;
 +	/*

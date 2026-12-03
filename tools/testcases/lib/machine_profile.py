@@ -30,12 +30,12 @@
 ``{tiny,vast}`` 是 **FS 执行环境**（有 ``tests/ee-<env>/runtime.yaml`` 的机器环境）；
 ``user``（qemu-user / gem5 SE）没有 FS 几何，不在此模块。
 
-token 语法（任务书 §3）：
+token 语法（任务书）：
   ``@RAM_BASE`` / ``@RAM_END`` / ``@SP`` / ``@BOOTROM_BASE`` / ``@ENTRY`` /
   ``@RESET_PC``，可带**单个** ``+0x…`` / ``-0x…`` 偏移。
   未解析 token、非法偏移或解析结果越 64 位 ⇒ 显式报错，绝不静默取 0。
 
-复合计数 token（TESTCASES-092t §2）：
+复合计数 token（TESTCASES-092t）：
   ``"<count>:@TOKEN[+0x…|-0x…]"`` —— RA/RAS 值 = ``(count << 48) | addr``，
   ``count`` 为十进制或 ``0x…``，范围 ``0..0xFFFF``，要求 ``addr < 2^48``。
   只对带计数字段的 RA 值有语义（``ra0`` 的 RACNT、``ra1..ra63`` 的递归计数、
@@ -85,7 +85,7 @@ REQUIRED_RUNTIME_FIELDS = (
     "entry", "sp", "image_window", "kernel_base", "kernel_reserved",
     "exit_block", "dump_base", "fault_record", "cfx",
 )
-# pt_regs 转储布局（`spec/Kaiwu §6.2.1`，m19-testcases-002/003）：dump 区大小与
+# pt_regs 转储布局（`spec/Kaiwu`，m19-testcases-002/003）：dump 区大小与
 # 紧随其后的签名区基址必须成对登记、可交叉核对。Vast 的 dump 区尚未按 pt_regs
 # 定义（`tests/ee-vast/runtime.yaml` 未登记这两项），因此只对下列环境强制。
 REQUIRED_RUNTIME_PT_REGS_FIELDS = ("dump_size", "signature_base")
@@ -104,11 +104,11 @@ _INT_FIELDS = (
     # pt_regs 转储布局（可缺省；登记时必须是整数）
     "dump_size", "signature_base",
 )
-# `spec/DADAO-13 §1`：cfx3 hmon 的 SRAM 基址（Tiny/Vast 同址，异常向量初值）。
+# `spec/DADAO-13 `：cfx3 hmon 的 SRAM 基址（Tiny/Vast 同址，异常向量初值）。
 # 无 monitor 的 profile 不使用该常量；执行资产（bootrom/harness）共用此值。
 HMON_BASE = 0x0FFF_0000_0000
 
-# Tiny hmon SRAM 数据页（`spec/Kaiwu §6.2`：数据 `0x0C00`–`0x0CFF`，256 B，初值 0；
+# Tiny hmon SRAM 数据页（`spec/Kaiwu`：数据 `0x0C00`–`0x0CFF`，256 B，初值 0；
 # 代码区上限 `0x0C00`）。页内帧槽是**固件/框架契约**（`m19-testcases-005` 定稿，
 # 固件真源 `tests/ee-tiny/cfx_hmon_tiny.S`，构建期由 `build_tiny_bootrom.py` 校验）：
 #   +0x00 cause_id、+0x08 cause_ip、+0x10 cause_info、
@@ -131,7 +131,7 @@ class ProfileError(ValueError):
     """机器 profile 缺失/非法/无法解析。"""
 
 
-# pt_regs 转储区几何（`spec/Kaiwu §6.2.1`）：rd/rb/ra/rf 四组、每组 64 项、每项 8 B。
+# pt_regs 转储区几何（`spec/Kaiwu`）：rd/rb/ra/rf 四组、每组 64 项、每项 8 B。
 PT_REGS_BANKS = ("rd", "rb", "ra", "rf")
 PT_REGS_REGS = 64
 PT_REGS_SLOT = 8
@@ -640,7 +640,7 @@ def resolve(value, profile=None):
 def resolve_case(case, profile=None):
     """返回把几何敏感字段全部解析后的深拷贝。
 
-    解析字段（任务书 §3）：``input_state.rd/rb/ra``、``input_state.memory[]``
+    解析字段（任务书）：input_state.rd/rb/ra、input_state.memory[]
     的 address/value、``expected_state`` 的寄存器/内存值、``expected_pc``。
     非 token 字符串/整数保持不变。
     """

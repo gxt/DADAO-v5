@@ -1,28 +1,28 @@
 diff --git a/src/setjmp/dadao/setjmp.S b/src/setjmp/dadao/setjmp.S
 new file mode 100644
-index 0000000..d949578
+index 0000000..cf418be
 --- /dev/null
 +++ b/src/setjmp/dadao/setjmp.S
 @@ -0,0 +1,60 @@
 +/* DADAO setjmp.
 + *
 + * int setjmp(jmp_buf env);   -- env is a pointer argument, delivered in rb16
-+ *                               (contract-abi.md §4.1).
++ *                               (contract-abi.md「参数寄存器」).
 + *
 + * The frame saved here is byte-for-byte the layout documented in
 + * arch/dadao/bits/setjmp.h (162 octas):
 + *
 + *   [   0 ..  503]  ra0 .. ra63   -- the hardware return-address stack
 + *   [ 512]          rb1           -- stack pointer
-+ *   [ 520 ..  775]  rd32 .. rd63  -- callee-saved, contract-abi.md §4.5
++ *   [ 520 ..  775]  rd32 .. rd63  -- callee-saved, contract-abi.md「callee-saved / caller-saved 与 CSR」
 + *   [ 776 .. 1031]  rb32 .. rb63  -- callee-saved (rb63 is an ordinary member)
 + *   [1032 .. 1287]  rf32 .. rf63  -- callee-saved FP bank
 + *   [1288]          rb2           -- frame pointer (FP; reserved, not in CSR)
 + *
 + * Saving the return-address stack is possible because DADAO makes it
 + * architecturally visible (ra0-ra63 are readable and writable,
-+ * contract-isa.md §3.3); ra0 carries RACNT/MRPTR, ra1-ra63 the entries, with
-+ * ra63 the RegRAS top (contract-abi.md §1.5, ADR-0012 D7).  Restoring the saved
++ * contract-isa.md「存取 RA 寄存器与 RA↔RD 块赋值」); ra0 carries RACNT/MRPTR, ra1-ra63 the entries, with
++ * ra63 the RegRAS top (contract-abi.md「RA 寄存器角色」, ADR-0012 D7).  Restoring the saved
 + * ra0 also restores RACNT, so the RegRAS ends up exactly as deep as it was
 + * inside setjmp, with no leftover entries; the `ret` in longjmp then pops
 + * setjmp's own return address and lands in setjmp's caller.
@@ -38,7 +38,7 @@ index 0000000..d949578
 + *
 + * The FP forms of stm.o are used unconditionally: the RF bank and its block
 + * move instructions are part of the implemented machine (contract-fp.md), and
-+ * the callee-saved set genuinely includes rf32-rf63 (contract-abi.md §4.5).
++ * the callee-saved set genuinely includes rf32-rf63 (contract-abi.md「callee-saved / caller-saved 与 CSR」).
 + */
 +
 +	.text

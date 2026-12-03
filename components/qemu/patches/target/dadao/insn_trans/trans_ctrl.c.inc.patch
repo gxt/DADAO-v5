@@ -1,6 +1,6 @@
 diff --git a/target/dadao/insn_trans/trans_ctrl.c.inc b/target/dadao/insn_trans/trans_ctrl.c.inc
 new file mode 100644
-index 0000000..cac2028
+index 0000000..3ed426f
 --- /dev/null
 +++ b/target/dadao/insn_trans/trans_ctrl.c.inc
 @@ -0,0 +1,573 @@
@@ -62,7 +62,7 @@ index 0000000..cac2028
 +    tcg_gen_exit_tb(NULL, 0);
 +}
 +
-+/* ── §5.2.2 Single-register conditional branch helpers (riii) ───────── */
++/* ── Single-register conditional branch helpers (riii) ───────── */
 +
 +/* br.n rdha, imms18: if (rdha < 0) PC = rb0 + (imms18 << 2) */
 +static bool trans_br_n_riii_rd(DisasContext *ctx, arg_main *a)
@@ -93,7 +93,7 @@ index 0000000..cac2028
 +}
 +
 +/* br.z rdha, imms18: if (rdha == 0) PC = rb0 + (imms18 << 2)
-+ * §5.2.2 special: rdha==rd0 → always taken (not ILLI) */
++ * special: rdha==rd0 → always taken (not ILLI) */
 +static bool trans_br_z_riii_rd(DisasContext *ctx, arg_main *a)
 +{
 +    TCGv_i64 rdha = load_rd(a->ha);
@@ -108,7 +108,7 @@ index 0000000..cac2028
 +}
 +
 +/* br.nz rdha, imms18: if (rdha != 0) PC = rb0 + (imms18 << 2)
-+ * §5.2.2 special: rdha==rd0 → never taken (not ILLI)
++ * special: rdha==rd0 → never taken (not ILLI)
 + * Already implemented in 006t (patch 0004). Kept here for completeness. */
 +static bool trans_br_nz_riii_rd(DisasContext *ctx, arg_main *a)
 +{
@@ -151,7 +151,7 @@ index 0000000..cac2028
 +    return true;
 +}
 +
-+/* ── §5.2.1 Two-register conditional branch (rrii) ──────────────────── */
++/* ── Two-register conditional branch (rrii) ──────────────────── */
 +
 +/* br.eq rdha, rdhb, imms12: if (rdha == rdhb) PC = rb0 + (imms12 << 2) */
 +static bool trans_br_eq_rrii_rd(DisasContext *ctx, arg_main *a)
@@ -183,7 +183,7 @@ index 0000000..cac2028
 +    return true;
 +}
 +
-+/* ── §5.3 jump-iiii: PC = rb0 + (imms24 << 2) ──────────────────────── */
++/* ── jump-iiii: PC = rb0 + (imms24 << 2) ──────────────────────── */
 +/* ADR-0012 D8.3 model (乙): PC/rb0 = full 64-bit A (no truncation). */
 +static bool trans_jump_iiii_rb(DisasContext *ctx, arg_main *a)
 +{
@@ -205,7 +205,7 @@ index 0000000..cac2028
 +    return true;
 +}
 +
-+/* §5.3 jump-rrii: PC = rbha + rdhb + sign_extend(imms12 << 2)
++/* jump-rrii: PC = rbha + rdhb + sign_extend(imms12 << 2)
 + * ADR-0012 D8.3 model (乙): PC/rb0 = full 64-bit A (no truncation).
 + * rbHA only read (not modified). */
 +static bool trans_jump_rrii_rb(DisasContext *ctx, arg_main *a)
@@ -229,10 +229,10 @@ index 0000000..cac2028
 +    return true;
 +}
 +
-+/* ── §5.2.3 RB conditional branch (riii) ─────────────────────────────── */
++/* ── RB conditional branch (riii) ─────────────────────────────── */
 +
 +/* br.z rbha, imms18: if (rbha == 0) PC = rb0 + (imms18 << 2)
-+ * §5.2.3: rbha==rb0 → check if PC==0 (always false in M1, but legal) */
++ *: rbha==rb0 → check if PC==0 (always false in M1, but legal) */
 +static bool trans_br_z_riii_rb(DisasContext *ctx, arg_main *a)
 +{
 +    TCGv_i64 rbha = load_rb(ctx, a->ha);
@@ -260,7 +260,7 @@ index 0000000..cac2028
 +    return true;
 +}
 +
-+/* ── §5.4 call-iiii: push ret_addr, PC = rb0 + (imms24 << 2) ───────── */
++/* ── call-iiii: push ret_addr, PC = rb0 + (imms24 << 2) ───────── */
 +/* ADR-0012 D8.3 model (乙): PC/rb0 = full 64-bit A (no truncation). */
 +static bool trans_call_iiii_ra(DisasContext *ctx, arg_main *a)
 +{
@@ -287,7 +287,7 @@ index 0000000..cac2028
 +    return true;
 +}
 +
-+/* ── §5.4 call-rrii: push ret_addr, PC = rbha + rdhb + (imms12 << 2) ─ */
++/* ── call-rrii: push ret_addr, PC = rbha + rdhb + (imms12 << 2) ─ */
 +/* ADR-0012 D8.3 model (乙): PC/rb0 = full 64-bit A (no truncation).
 + * rbHA only read (not modified). */
 +static bool trans_call_rrii_ra(DisasContext *ctx, arg_main *a)
@@ -316,7 +316,7 @@ index 0000000..cac2028
 +    return true;
 +}
 +
-+/* ── §5.5 ret rdha, imms18: rdha = sext(imms18), PC = pop(ra63) ────── */
++/* ── ret rdha, imms18: rdha = sext(imms18), PC = pop(ra63) ────── */
 +/* rdha can be rd0 (allowed by spec for "return without value"). */
 +/* ILLI: rdha == rd0 && imms18 != 0 — SimRISC-06 §函数返回, rule
 + * `dst_rd0_nonzero`.  The condition is fixed by the encoding, so it is a
@@ -353,9 +353,9 @@ index 0000000..cac2028
 +    return true;
 +}
 +
-+/* ── §7.1 swym ──────────────────────────────────────────────────────── */
++/* ── swym ──────────────────────────────────────────────────────── */
 +/*
-+ * swym oiii immu18 (opc=0x47, ha=0x22; SimRISC-12 §2):
++ * swym oiii immu18 (opc=0x47, ha=0x22; SimRISC-12「空转指令」):
 + *   N  = immu18[11:0]  — delay parameter (architectural latency 1 + N)
 + *   hb = immu18[17:12] — SBZ (non-zero => ILLI, encode_sbz)
 + *
@@ -457,7 +457,7 @@ index 0000000..cac2028
 +    /*
 +     * linux-user (P3, ADR-0025 D2/D6): `trap cfx0, 0` is the umon syscall
 +     * entry -- cfxha 0 (umon) with immu18 = SBI_UMON_SYSCALL = 0
-+     * (contract-syscall.md §2).  There is no kernel and no cfx vector in this
++     * (contract-syscall.md「入口（umon / jmon 两条路径）」).  There is no kernel and no cfx vector in this
 +     * build, so the trap is handed to cpu_loop as a dedicated exception that
 +     * forwards the call to the host and resumes at pc+4.
 +     *
@@ -466,7 +466,7 @@ index 0000000..cac2028
 +     * test machine (it is not a cfx register model either), the
 +     * semihosting tag (immu18[17:8] == 0x3FF, i.e. 0x3FF00-0x3FFFF) is a
 +     * system-mode protocol that must not be mixed with the syscall path
-+     * (contract-syscall.md §6), and
++     * (contract-syscall.md「QEMU user-mode 角色与范围外边界」), and
 +     * the cfx register model does not exist without the test machine.  None of
 +     * them may silently succeed.
 +     */
@@ -482,7 +482,7 @@ index 0000000..cac2028
 +    return true;
 +#else
 +    /*
-+     * Semihosting entry tag (ADR-0038 D1/D4, Machine-01 §5.1): when
++     * Semihosting entry tag (ADR-0038 D1/D4, Machine-01「判定（入口 tag）」): when
 +     * immu18[17:8] == 0x3FF (0x3FF00-0x3FFFF) the trap is a semihosting call,
 +     * independent of cfxha.  Short-circuit at the decode layer and raise the
 +     * internal DADAO_EXCP_SEMIHOST exception (same shape as
@@ -507,7 +507,7 @@ index 0000000..cac2028
 +#endif /* CONFIG_USER_ONLY */
 +}
 +
-+/* ── §7.2 fence ─────────────────────────────────────────────────────── */
++/* ── fence ─────────────────────────────────────────────────────── */
 +/*
 + * fence cfxHA, immu18 (ciii, opc=0x79; SimRISC-11, ADR-0044 D1-D8):
 + *   cfxha = ha              — 0 = all cfx; 1..63 = one cfx
@@ -535,7 +535,7 @@ index 0000000..cac2028
 +static bool fence_cfx_reserved(int cfxha)
 +{
 +    /* Reserved set is shared with trap/escape/cfx2rd/cfx2rc
-+     * (DADAO_CFX_IS_RESERVED: 6-14, 16-31, 35-61; SimRISC-11 §1).
++     * (DADAO_CFX_IS_RESERVED: 6-14, 16-31, 35-61; SimRISC-11「指令域与执行条件」).
 +     * Use the shared macro so fence cannot drift from the other cfx users. */
 +    return DADAO_CFX_IS_RESERVED(cfxha);
 +}

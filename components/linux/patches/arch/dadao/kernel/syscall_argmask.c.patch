@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/syscall_argmask.c b/arch/dadao/kernel/syscall_argmask.c
 new file mode 100644
-index 000000000..4008ce0ad
+index 000000000..25bb92958
 --- /dev/null
 +++ b/arch/dadao/kernel/syscall_argmask.c
 @@ -0,0 +1,248 @@
@@ -10,22 +10,22 @@ index 000000000..4008ce0ad
 + *
 + * Which positional argument of a syscall is an *address* and which is *data*.
 + * The n-th address argument travels in `rb(16+n)`, the n-th data argument in
-+ * `rd(16+n)`, each bank counted from 16 on its own (contract-syscall §3,
-+ * contract-abi §4.1), so the kernel cannot place a value by its declaration
++ * `rd(16+n)`, each bank counted from 16 on its own (contract-syscall,
++ * contract-abi), so the kernel cannot place a value by its declaration
 + * alone — it has to know the syscall's routing.
 + *
 + * This table is the kernel's copy of a fact that already exists in three other
 + * carriers, and `tools/qemu/check_syscall_abi.py` compares all four number for
 + * number (the gate fails if one side is edited alone):
 + *
-+ *   1. musl `arch/dadao/syscall_arch.h:__dadao_argmask()`  (the C stub),
-+ *   2. QEMU `linux-user/dadao/cpu_loop.c:dadao_argmask()`   (the host side),
-+ *   3. musl `src/thread/dadao/syscall_cp.s`                 (the cancellable stub),
-+ *   4. this file                                            (the kernel entry).
++ *   1. musl `arch/dadao/syscall_arch.h:__dadao_argmask()` (the C stub),
++ *   2. QEMU `linux-user/dadao/cpu_loop.c:dadao_argmask()` (the host side),
++ *   3. musl `src/thread/dadao/syscall_cp.s` (the cancellable stub),
++ *   4. this file (the kernel entry).
 + *
 + * Where the mask comes from: each syscall's own prototype — the Linux
 + * `SYSCALL_DEFINE` signature behind the number in the locked table
-+ * (contract-syscall §1.2) — *except* for a documented set of numbers where the
++ * (contract-syscall) — *except* for a documented set of numbers where the
 + * kernel declares an address as an integer or hides it behind a pointer
 + * typedef.  Those follow the **userspace** prototype, because that is what the
 + * caller actually sends: `brk` (arg 0 is the break *address*), `mmap`,
@@ -231,9 +231,9 @@ index 000000000..4008ce0ad
 +/*
 + * The i-th positional argument of the syscall described by @regs.
 + *
-+ * The number is `rd15` (contract-syscall §3) and the frame's `rd16+`/`rb16+`
-+ * are the two parameter banks; `rd8` (the result) and `rb3` (`rbtp`, §10) are
-+ * never part of the argument list, and the banks start at 16 (§3).
++ * The number is `rd15` (contract-syscall) and the frame's `rd16+`/`rb16+`
++ * are the two parameter banks; `rd8` (the result) and `rb3` (`rbtp`) are
++ * never part of the argument list, and the banks start at 16 .
 + */
 +long dadao_syscall_arg(const struct pt_regs *regs, unsigned int i)
 +{

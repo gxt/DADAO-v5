@@ -1,13 +1,13 @@
 diff --git a/src/setjmp/dadao/longjmp.S b/src/setjmp/dadao/longjmp.S
 new file mode 100644
-index 0000000..b1af3df
+index 0000000..0337353
 --- /dev/null
 +++ b/src/setjmp/dadao/longjmp.S
 @@ -0,0 +1,50 @@
 +/* DADAO longjmp.
 + *
 + * void longjmp(jmp_buf env, int val);  -- two arguments, in the ABI's banks:
-+ *      env is a pointer  -> rb16   (contract-abi.md §4.1)
++ *      env is a pointer  -> rb16   (contract-abi.md「参数寄存器」)
 + *      val is an integer -> rd16
 + *
 + * Restores exactly what setjmp.S saved (same 162-octa frame layout, documented
@@ -21,12 +21,12 @@ index 0000000..b1af3df
 + *
 + * C semantics (C11 7.13.2.1): longjmp(env, 0) must make setjmp return 1.
 + * `cs.z {cond}?, dst, src1, src2` is "if (cond == 0) dst = src1 else dst =
-+ * src2" (contract-isa.md §6.5), so with rd18 holding the constant 1:
++ * src2" (contract-isa.md「条件赋值」), so with rd18 holding the constant 1:
 + *
 + *     cs.z {rd16}?, rd8, rd18, rd16     ; rd8 = (val == 0) ? 1 : val
 + *
 + * and `ret rd0, 0` returns it (rd0 as the ret destination is the architected
-+ * "no value change" form, contract-isa §8.5).
++ * "no value change" form, contract-isa「函数返回」).
 + */
 +
 +	.text

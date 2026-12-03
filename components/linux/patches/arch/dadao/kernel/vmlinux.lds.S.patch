@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/vmlinux.lds.S b/arch/dadao/kernel/vmlinux.lds.S
 new file mode 100644
-index 000000000..8dc2c3ae4
+index 000000000..307f3aa45
 --- /dev/null
 +++ b/arch/dadao/kernel/vmlinux.lds.S
 @@ -0,0 +1,164 @@
@@ -11,7 +11,7 @@ index 000000000..8dc2c3ae4
 + * Link address = kernel VA `0x0200_0010_0000` (= kernel_base, e_entry).
 + * The image is loaded through its VA mapping `VA = PA + 2 TiB`, so every
 + * section's LMA is `ADDR - LOAD_OFFSET` and p_paddr = p_vaddr - 2 TiB
-+ * (contract-linux-boot §3.1).
++ * (contract-linux-boot).
 + *
 + * Layout rule (contract ELF-ALIGN): every segment boundary sits on a 64 KiB
 + * page, so every PT_LOAD has p_vaddr % 0x10000 == 0 and p_align >= 0x10000.

@@ -3,7 +3,7 @@
 
 Spec sources (expectations derived from these, never from QEMU):
   - spec/SimRISC-07: 取整（roundToIntegral） 取整（roundToIntegral）  (one-hot immu6 table)
-  - .tao/contracts/contract-fp.md §18 `roundint`
+  - .tao/contracts/contract-fp.md `roundint`
   - spec/SimRISC-00: 浮点状态寄存器 (rf0[33:32] mode, rf0[4:0] flags)
   - contracts/opcodes.yaml (encoding; ha 0x03 = ftrnd, 0x0B = fornd)
 
@@ -23,7 +23,7 @@ Case model (all assertions have a reachable FAIL path):
     qNaN never sets NV; sNaN always sets NV);
   * ILLI: immu6=0x03 (non-one-hot), immu6=0, destination rf0.
 
-NaN policy: contract-fp.md §18 fixes the canonical qNaN result
+NaN policy: contract-fp.md fixes the canonical qNaN result
 (0x7FC00000 / 0x7FF8000000000000) for qNaN and sNaN inputs; sNaN also sets NV.
 
 Exit codes: ADR-0004 D5.8 (PASS=0x00, ILLI=0xF8).

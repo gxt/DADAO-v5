@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/crt_arch.h b/arch/dadao/crt_arch.h
 new file mode 100644
-index 0000000..343b40a
+index 0000000..e394604
 --- /dev/null
 +++ b/arch/dadao/crt_arch.h
 @@ -0,0 +1,99 @@
@@ -8,14 +8,14 @@ index 0000000..343b40a
 + * DADAO program entry point for crt1.c (START = "_start") and for
 + * ldso/dlstart.c / crt/rcrt1.c (SHARED defined, START = "_dlstart" / "_start").
 + *
-+ * Argument registers (contract-abi.md §4.1/§4.4): a pointer argument goes to
++ * Argument registers (contract-abi.md「参数寄存器」/「返回值」): a pointer argument goes to
 + * the RB bank, an integer/pointer *return* value to rd8.  Both entry helpers
 + * take pointer arguments only, so:
 + *
 + *     _start_c(long *p)                      -- p in rb16
 + *     _dlstart_c(size_t *sp, size_t *dynv)   -- sp in rb16, dynv in rb17
 + *
-+ * THE INITIAL STACK (P3, contract-dynlink.md §6.6)
++ * THE INITIAL STACK (P3, contract-dynlink.md「边界」)
 + * ---------------------------------------------------------------------------
 + * Every entry body below takes `p`/`sp` from the incoming stack pointer (rb1).
 + * That stack is a Linux-shaped vector
@@ -58,7 +58,7 @@ index 0000000..343b40a
 + *
 + * The entry stub cannot supply &_DYNAMIC in any *link-time* form, so it passes
 + * dynv = NULL and _dlstart_c derives the dynamic section from the loader's
-+ * run-time state (see ldso/dlstart.c; contract-dynlink.md §6.2/§6.3):
++ * run-time state (see ldso/dlstart.c; contract-dynlink.md「启动 auxv」/「注入者 = QEMU user-mode」):
 + *
 + *   * `set.rb rb17, _DYNAMIC` (3 wyde slices + R_DADAO_ABS48) is a *link-time
 + *     absolute address*; it is only right at the link-time base, which neither
@@ -67,7 +67,7 @@ index 0000000..343b40a
 + *     "relocation R_DADAO_ABS48 cannot be used against symbol '_DYNAMIC';
 + *     recompile with -fPIC" -- and for -static-pie (crt/rcrt1.c) it is the
 + *     ISS-245 defect: 3 ABS48 _DYNAMIC relocations in the object's .text.
-+ *   * the PIC idiom of contract-dynlink.md §3 / ADR-0029 D4 -- a `.got` slot
++ *   * the PIC idiom of contract-dynlink.md「GOT/PLT 结构与访问约定」/ ADR-0029 D4 -- a `.got` slot
 + *     read through `aip.si` + `ld.o` (R_DADAO_RELATIVE) -- needs the RELATIVE
 + *     relocations applied already, which is precisely what _dlstart_c is about
 + *     to do: the slot would be read before it is fixed up, so the two paths
@@ -76,7 +76,7 @@ index 0000000..343b40a
 + * `_DYNAMIC` is by definition load base + PT_DYNAMIC's p_vaddr, so both
 + * entries (interpreter via AT_BASE, static PIE via AT_PHDR/PT_PHDR) compute
 + * the same object _dlstart_c needs.  rd0 is the hardwired-zero RD register
-+ * (contract-abi.md §4.5), so `rd2rb {rb17}, {rd0}` is a plain "pass 0" that
++ * (contract-abi.md「callee-saved / caller-saved 与 CSR」), so `rd2rb {rb17}, {rd0}` is a plain "pass 0" that
 + * touches neither memory nor the .got.
 + */
 +#ifdef SHARED

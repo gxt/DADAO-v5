@@ -151,8 +151,8 @@ FMA_OVF_ROWS = (
       (FO_MAX_NEG, OFNX))),
 )
 
-# ── `ftfma`/`fofma` overflow, cell by cell (spec/SimRISC-07 §2.5 =
-# IEEE 754-2019 §7.4; m12-chipyard-029) ────────────────────────────────
+# ── `ftfma`/`fofma` overflow, cell by cell (spec/SimRISC-07 =
+# IEEE 754-2019 ; m12-chipyard-029) ────────────────────────────────
 # The expectations are transcribed from the clause, *not* taken from the
 # oracle, so the table is an independent opinion next to hardfloat and
 # `idl_fp`: round the EXACT fused sum with an UNBOUNDED exponent in the
@@ -161,7 +161,7 @@ FMA_OVF_ROWS = (
 # `±max` (the other directions), raising `OF|NX`.  A magnitude that the
 # direction rounds back onto `max` is *not* an overflow: `±max` with `NX`
 # only.  The fused family has no RNA direction -- `rf0[33:32]` is the only
-# source, four cells (`§2.5`).
+# source, four cells ().
 #
 # Operands: `a = max`, `b = 1.0`, `c` = the amount carried above `max`
 # (`atmax` has `c = 0`); `sev` doubles `max` (every direction overflows),
@@ -183,7 +183,7 @@ def _write(args, name, lines):
 
 
 def is_uf_boundary(out, flags, hf_flags, ew, sw):
-    """hardfloat reports `UF|NX` where spec/SimRISC-07 §1.4 (tininess detected
+    """hardfloat reports `UF|NX` where spec/SimRISC-07 (tininess detected
     *after* rounding) does not: the rounded result is exactly the smallest
     normal, so it is not tiny.  Only that exact difference is tolerated, and
     only when the result magnitude is the smallest normal.
@@ -208,7 +208,7 @@ def fn_val_root(x, ew, sw):
     """`fn_val` with the two zero spellings collapsed.
 
     This is the one intentional value difference between the two RTLs:
-    `rootn(+-0, 2)` is `+0` by spec/SimRISC-07 §2.2 (= IEEE 754-2019 §9.2.1),
+    `rootn(+-0, 2)` is `+0` by spec/SimRISC-07 (= IEEE 754-2019),
     while hardfloat's `DivSqrtRecFN_small` implements `squareRoot`, whose
     `squareRoot(-0)` is `-0`.  Every other shape must still agree bit for bit.
     """
@@ -448,8 +448,8 @@ def check(args):
         fails += bad_hf + bad_flag + bad_oracle
         summary.append((name, len(got), bad_hf + bad_flag + bad_oracle))
 
-    # ── `fo2ft` overflow, cell by cell (spec/SimRISC-07 §1.4 = IEEE 754-2019
-    # §7.4; m12-chipyard-025, restored by m12-chipyard-026) ─────────────────
+    # ── `fo2ft` overflow, cell by cell (spec/SimRISC-07 = IEEE 754-2019
+    # ; m12-chipyard-025, restored by m12-chipyard-026) ─────────────────
     # Eight input shapes x the five static directions.  The expected
     # (value, rf0[4:0]) below are transcribed from the rule -- round the exact
     # value with an UNBOUNDED exponent in the selected direction, and only if
@@ -596,7 +596,7 @@ def check(args):
     # signalling NaN for its signalling form) -- the oracle below decides it.
     # Flags are compared strictly against hardfloat's own form (signalling
     # compare raises NV on any unordered pair; quiet compare raises it for an
-    # sNaN input only), which is exactly spec/SimRISC-07 §4.  min/max have no
+    # sNaN input only), which is exactly spec/SimRISC-07 . min/max have no
     # hardfloat counterpart: oracle only.
     BIN = {25: ("add ft", F.FT, False), 26: ("sub ft", F.FT, True),
            27: ("mul ft", F.FT, None),
@@ -826,7 +826,7 @@ def check(args):
             if op in SLOW_REM:
                 continue
             # The root's zero sign is the only intentional divergence from
-            # hardfloat (`+0` per §9.2.1 vs `squareRoot(-0) = -0`).
+            # hardfloat (`+0` per vs `squareRoot(-0) = -0`).
             mine_v = fn_val_root(r["out"], ew, sw) if op in SLOW_SQRT \
                 else fn_val(r["out"], ew, sw)
             hf_v = fn_val_root(r["hf_out"], ew, sw) if op in SLOW_SQRT \
@@ -857,14 +857,14 @@ def check(args):
     # The expected values below are transcribed from the clause, *not* taken
     # from the oracle, so this table is an independent opinion next to
     # `idl_fp` and hardfloat:
-    #   * `rootn(+-0, 2) = +0`, no flags (spec/SimRISC-07 §2.2 = IEEE
-    #     754-2019 §9.2.1; the sign is cleared, the direction is irrelevant);
+    # * `rootn(+-0, 2) = +0`, no flags (spec/SimRISC-07 = IEEE
+    # 754-2019 ; the sign is cleared, the direction is irrelevant);
     #   * every NaN result is the canonical quiet NaN -- sign 0, payload all
-    #     zero (§1.4) -- for arithmetic, the conversions and the quiet
+    # zero -- for arithmetic, the conversions and the quiet
     #     compare; an sNaN input adds `NV`;
     #   * the exclusion the spec keeps: min/max returns the number for a
     #     single NaN.  (The signalling compare used to be a second exclusion
-    #     -- an sNaN result -- until `m16-chipyard-012` aligned it to §4.)
+    # -- an sNaN result -- until `m16-chipyard-012` aligned it to .)
     SPEC_POINTS = (
         # name, op, in_lo, in_hi, mode, value, rf0[4:0]
         ("root ft(-0)", 43, 0x80000000, 0, F.RNE, 0x00000000, 0),
@@ -927,7 +927,7 @@ def check(args):
     # the shared spec-exact primitive `tools/testcases/lib/fp_spec_rnd.py` in the
     # evidence script).
     # The five static codes are driven under every `rf0[33:32]` setting too:
-    # their results must not move (IEEE 754-2019 §5.9 / spec §2.3).
+    # their results must not move (IEEE 754-2019 / spec).
     # `sclb` (49/50): the hardfloat reference is a multiply by `2^n` whenever
     # that power is a normal value of the format (an exact power of two, so the
     # product rounds once, i.e. genuine scaleB); outside that range there is no
@@ -1021,7 +1021,7 @@ def check(args):
         hf_cases = 0
         for r, (x, n, mode) in zip(got, meta):
             want, wflags = F.sclb_exact(ew, sw, x, n, mode)
-            # A NaN result's *sign* is unspecified (IEEE 754-2019 §6.2.3): this
+            # A NaN result's *sign* is unspecified (IEEE 754-2019): this
             # core and hardfloat clear it, softfloat/QEMU keep it, so only the
             # "is a NaN"/value distinction is asserted here (`fn_val`).
             if fn_val(r["out"], ew, sw) != fn_val(want, ew, sw) or \

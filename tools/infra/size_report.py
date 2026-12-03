@@ -113,7 +113,7 @@ def scan_component(repo_root: Path, work_root: str, comp: dict) -> dict | None:
         if letter in ("A", "M") and len(fields) >= 2:
             (added if letter == "A" else modified).append(fields[1])
         else:
-            # rename/delete/copy 等（Process-01 §12 边界情况「待定」），暂不统计。
+            # rename/delete/copy 等（Process-01 边界情况「待定」），暂不统计。
             other += 1
 
     return {

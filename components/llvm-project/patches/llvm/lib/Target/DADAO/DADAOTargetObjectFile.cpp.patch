@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOTargetObjectFile.cpp b/llvm/lib/Target/DADAO/DADAOTargetObjectFile.cpp
 new file mode 100644
-index 000000000..75cf6c649
+index 000000000..2f7c2a614
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOTargetObjectFile.cpp
 @@ -0,0 +1,70 @@
@@ -33,7 +33,7 @@ index 000000000..75cf6c649
 +      TargetLoweringObjectFileELF::getSectionForJumpTable(F, TM, JTE));
 +
 +  // Non-PIC: a jump table entry is the absolute address of a case block, which
-+  // the linker resolves statically (`S + A`, contract-elf.md §3.1).  Nothing has
++  // the linker resolves statically (`S + A`, contract-elf.md). Nothing has
 +  // to be patched at load time, so the table stays in the read-only section.
 +  if (!TM.isPositionIndependent())
 +    return ReadOnlySec;
@@ -43,7 +43,7 @@ index 000000000..75cf6c649
 +  // 32-bit (or 64-bit) PC-relative *data* type (DADAOISelLowering::
 +  // getJumpTableEncoding; ADR-0019 D10/D12) -- but the module is loaded at an
 +  // arbitrary base `B`, so only the loader can patch it: the entry has to become
-+  // an `R_DADAO_RELATIVE` (`B + A`, 8-byte field, contract-dynlink.md §4.3)
++  // an `R_DADAO_RELATIVE` (`B + A`, 8-byte field, contract-dynlink.md)
 +  // record in `.rela.dyn`.  A dynamic relocation may not target a read-only
 +  // section (lld refuses with -z text, the default), so the table must live in
 +  // the standard "read-only after relocation" section `.data.rel.ro`

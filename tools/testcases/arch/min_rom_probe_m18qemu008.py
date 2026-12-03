@@ -4,7 +4,7 @@ model (`m18-qemu-008`).
 
 Judged against the *spec*, not against the implementation:
 
-  * `spec/DADAO-12` §3.1-§3.6  (cg0-cg3 rc14/rc15, cg5 entry record / escape
+  * `spec/DADAO-12` - (cg0-cg3 rc14/rc15, cg5 entry record / escape
     intent, cg15 entry record / pending, `escape` legality and rc11 restore)
   * `.tao/adr/adr-0061-async-source-index-and-mask-ownership.md` R3
 
@@ -93,7 +93,7 @@ def _repo_root():
 def mode_facts():
     """Derive the `<mode>_switch_run_mode` / `<mode>_excp_vector` slots, the
     switch reset value and the reserved holes of cg0-cg3 from `DADAO-12`
-    §3.1-§3.4 (the oracle is the spec table, never a literal here)."""
+    - (the oracle is the spec table, never a literal here)."""
     path = os.path.join(_repo_root(), SPEC)
     try:
         text = open(path, encoding="utf-8").read()
@@ -122,7 +122,7 @@ def mode_facts():
                 f["init"] = int(m.group(1))
             elif "excp_vector" in regname:
                 f["vector"] = rc
-                # §3.4 states "写入忽略低 2 位" for hypv; cg0-cg2 carry no such
+                # states "写入忽略低 2 位" for hypv; cg0-cg2 carry no such
                 # sentence, so the probe must not assert masking there.
                 f["vec_low2"] = "低 2 位" in note
             elif name == "reserved":
@@ -329,19 +329,19 @@ def _mode_slots_case(cg):
     f = MODE_FACTS[cg]
     sw, vec, init = f["switch"], f["vector"], f["init"]
     other = (init + 1) & 0x3
-    # §3.4 states "写入忽略低 2 位" for hypv only; cg0-cg2 say nothing about the
+    # states "写入忽略低 2 位" for hypv only; cg0-cg2 say nothing about the
     # low bits, so there the probe writes an already-aligned value and asserts
     # an exact RW round-trip (no implementation-only masking claim).
     raw_vec = 0xFFFFFFFFFFFFFD if f["vec_low2"] else 0xFFFFFFFFFFFFFC
     vec_expect = (raw_vec & ~0x3) if f["vec_low2"] else raw_vec
     s = P.Seq()
     body_setup(s)
-    rd(s, HA_UMON, cg, sw, 10)                  # reset value (§3.x init cell)
+    rd(s, HA_UMON, cg, sw, 10)                  # reset value (.x init cell)
     wr(s, HA_UMON, cg, sw, other)
     rd(s, HA_UMON, cg, sw, 11)                  # write lands
     wr(s, HA_UMON, cg, sw, init)                # restore
     wr(s, HA_UMON, cg, vec, raw_vec)
-    rd(s, HA_UMON, cg, vec, 12)                 # low 2 bits per §3.4 only
+    rd(s, HA_UMON, cg, vec, 12)                 # low 2 bits per only
     rd(s, HA_UMON, cg, 8, 13)                   # rc8 reserved => CFXREG
     rd(s, HA_UMON, cg, 10, 18)                  # rc10 reserved => CFXREG
     s.e(*P.exit_seq(0))
@@ -594,7 +594,7 @@ def case_async_escalation():
     # `escape cfx_hart` back to hypv is privilege escalation => CFXESC.
     wr(s, HA_HART, CG15, 15, ROM_BASE + OFF_ASYNC)
     wr(s, HA_HART, CG2, 15, ROM_BASE + OFF_FH_HART)   # supv vector of cfx_hart
-    # The CFXESC handler runs in supv; it needs cfx_hart cg5 (DADAO-13 §1:
+    # The CFXESC handler runs in supv; it needs cfx_hart cg5 (DADAO-13 :
     # cg_reg_deleg bit = 0 allows, so 0x8 opens every cg except the fixed bit3).
     wr(s, HA_HART, CG3, 12, 0x8)
     _arm_timer(s)

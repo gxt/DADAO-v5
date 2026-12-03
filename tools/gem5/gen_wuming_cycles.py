@@ -2,8 +2,8 @@
 """Generate the wuming per-instruction cycle table from the cycle-model doc.
 
 Spec-first: ``docs/core-wuming-cycle-model.md`` is the **only** source of truth
-for both the class taxonomy (§2) and the per-family cycle figures (§3, with the
-§5 measurements already folded in by the doc author).  This script carries **no
+for both the class taxonomy and the per-family cycle figures (with the
+ measurements already folded in by the doc author). This script carries **no
 cycle count**: it parses the doc at run time and refuses to emit a row whose
 cycle text is not a verbatim substring of the doc line it cites, so a
 hand-copied table cannot come back unnoticed.
@@ -34,7 +34,7 @@ Matching order (highest first).  "section" is the SimRISC book number of the id
   T5  ``<tetra|wyde|byte> …全套`` section-wide row
   T6  operation word, other section           e.g. 04's «比较» row covers the
       05 ``cmp.uo`` dbb form
-  T7  §2 class default for the FP book (07) leftovers, e.g. ``ftadd`` -> B4
+  T7 class default for the FP book (07) leftovers, e.g. ftadd -> B4
 
 Operation words (``算术``/``逻辑``/``移位``/…) only say *which family* a
 mnemonic belongs to; they never carry a number.  ``KIND_STEMS`` below is the
@@ -59,9 +59,9 @@ CPP_HH = "src/arch/dadao/wuming_cycles.hh"
 CPP_CC = "src/arch/dadao/wuming_cycles.cc"
 
 # ── the only hand-written vocabulary ────────────────────────────────────────
-# §3 «指令族» 列的中文操作词 → mnemonic 词干（前缀匹配）。它只回答「这条指令
+# «指令族» 列的中文操作词 → mnemonic 词干（前缀匹配）。它只回答「这条指令
 # 属于哪种操作」，不含任何拍数；拍数一律来自文档。每个词必须在文档里出现，
-# 每个 §3 行里的操作词也必须在这里有定义（`assert_vocabulary` 现场核对）。
+# 每个 行里的操作词也必须在这里有定义（`assert_vocabulary` 现场核对）。
 KIND_STEMS: dict[str, tuple[str, ...]] = {
     "算术": ("add", "sub", "aip"),
     "逻辑": ("and", "or", "xor", "xnor", "andn"),
@@ -73,7 +73,7 @@ KIND_STEMS: dict[str, tuple[str, ...]] = {
     "符号": ("ftsgn", "fosgn"),
 }
 
-# 多元素访存（D 类 `ldm`/`stm`）的元素宽度：后缀即宽度（`spec/SimRISC-01 §1`
+# 多元素访存（D 类 `ldm`/`stm`）的元素宽度：后缀即宽度（`spec/SimRISC-01 `
 # 的 sb/ub/sw/uw/st/ut/o 形式）。这里只有「宽度」，不含任何拍数。
 BLOCK_WIDTH: dict[str, int] = {
     "b": 1, "ub": 1, "sb": 1,
@@ -82,22 +82,22 @@ BLOCK_WIDTH: dict[str, int] = {
     "o": 8,
 }
 
-# §2 A 档的拍数由 `a_tier_value` 现场解析（`算术/逻辑/比较 3；移位/轮转/位操作
+# A 档的拍数由 `a_tier_value` 现场解析（`算术/逻辑/比较 3；移位/轮转/位操作
 # 4`），这里不再保留手抄的档位常量。
 
 # 文档把 `rd0`/`rb0` 当寄存器名写进反引号（不是助记符）。
 NON_INSN_TOKENS = {"rd0", "rb0"}
 
-# §2 类名里带撇的写法 → C++ 枚举标识符。
+# 类名里带撇的写法 → C++ 枚举标识符。
 CLASS_IDENT = {"D′": "Dp"}
 
 BANK_WORDS = {"rd", "rb", "ra", "rf"}
 
-# 乘法类在文档里是「可配」的（§2 B1「初值 3」/ B2「1（可配）」、R2 行 13）：
+# 乘法类在文档里是「可配」的（B1「初值 3」/ B2「1（可配）」、R2 行 13）：
 # 行里给出的数字只是默认值，表里按动态参数标记。
 CONFIGURABLE_CLASSES = ("B1", "B2")
 
-# m13-spec-010：`rf2rf` 取代了 `ft2ft`/`fo2fo`。周期模型文档 §3 行 71 原写
+# m13-spec-010：`rf2rf` 取代了 `ft2ft`/`fo2fo`。周期模型文档对应行 71 原写
 # 已删除的两个助记符，2026-11-15 主会话裁定「id 对齐」（选项 A）后改为
 # `rf2rf`（拍数与 D′/1+N 口径不变；实测拍数仍待 `m16-chipyard-001` 复核）。
 # 文档是拍数的唯一真源，所以本生成器对下列 id 要求**点名它**的专行；匹配不到
@@ -108,12 +108,12 @@ REQUIRES_EXACT_DOC_ROW = {
     "rf2rf_orri_rf": "文档 §3 行 71 仍写已删除的 ft2ft/fo2fo（块复制）",
 }
 
-# §5 实测推翻 §3 估计时的收敛口径。值仍出自文档；每条必须在 doc 指定的行里
+# 实测推翻 估计时的收敛口径。值仍出自文档；每条必须在 doc 指定的行里
 # 逐字出现（gate 校验），并写进 YAML 的 overrides 段。
 #
-# 当前为空：`m16-gem5-016` 之后 `clmul.o` 的 2 拍由 §3 12 册的 A/2 行直接给出
-# （§3 04 册的 B1 行只覆盖 `mul.*`，§5 的位操作实测与 12 册行一致），因此不再
-# 需要一条与 §3 行并存的 override —— 同一拍数只允许一个真源。
+# 当前为空：`m16-gem5-016` 之后 `clmul.o` 的 2 拍由 12 册的 A/2 行直接给出
+# （04 册的 B1 行只覆盖 `mul.*`，的位操作实测与 12 册行一致），因此不再
+# 需要一条与实测行并存的 override —— 同一拍数只允许一个真源。
 OVERRIDES: dict[str, dict[str, str]] = {}
 
 
@@ -462,20 +462,20 @@ def classify_value(text: str, raw: str):
 # before the per-instruction n_base).  Both classes are
 # modelled from those figures, never from a number written here:
 #
-#   D   per_element*N + per_beat*ceil(N*width/8)      (§2 D «beats × 3–4» is
-#       the pre-measurement estimate; the §3/§5 figures are 实测 and rule)
-#   D′  base + step*N                                 (§3 "1+N" / "N")
+# D per_element*N + per_beat*ceil(N*width/8) ( D «beats × 3–4» is
+# the pre-measurement estimate; the / figures are 实测 and rule)
+# D′ base + step*N ( "1+N" / "N")
 #
 # `n_beat` below is the number of 8-byte bus beats the element group needs.
 N8_RE = re.compile(r"N\s*=\s*(\d+)\s*[:：]\s*(\d+)")
 DPLUS_RE = re.compile(r"^(\d+)\s*\+\s*N$")
-# §5「块传送（D）实测表」的一条具体样本：``N=8 ⇒ 73``（箭头，不是 §3 的冒号）。
+# 「块传送（D）实测表」的一条具体样本：N=8 ⇒ 73（箭头，不是 的冒号）。
 NBASE_RE = re.compile(r"N\s*=\s*(\d+)\s*(?:⇒|=>)\s*(\d+)")
 BLOCK_BULLET_RE = re.compile(r"^-\s*`((?:ldm|stm)\.[a-z]+)`\s*[:：]")
 
 
 def block_width(mnemonic: str) -> int:
-    """Element width of an `ldm`/`stm` form, from its suffix (SimRISC-01 §1)."""
+    """Element width of an `ldm`/`stm` form, from its suffix (SimRISC-01)."""
     suffix = mnemonic.rsplit(".", 1)[-1]
     if suffix not in BLOCK_WIDTH:
         raise SystemExit(f"{DOC.name}: {mnemonic}: 未知的多元素访存宽度后缀")
@@ -548,14 +548,14 @@ def block_model(rows) -> dict:
 
 
 def block_n_base(lines: list[str], block: dict) -> dict:
-    """§5「块传送（D）实测表」里的每指令固定偏置。
+    """「块传送（D）实测表」里的每指令固定偏置。
 
     每个具体样本（``N=3 ⇒ 20``）给出 ``figure = per_element*N +
     per_beat*beats + n_base``，因此 ``n_base`` 是样本的残差。按指令族
     （助记符前缀 ``ldm`` / ``stm``）取残差：同一族的每个样本必须给出同一个
     值，否则报错——不取整、不平均、不回落。``n_base`` 由文档自己的实测
     样本解出，不预设某族为 0：M19 在写回级/译码级各加一拍后，`ldm` 也带上了
-    固定拍数（与 `stm` 各自实测，见 §5）。
+    固定拍数（与 `stm` 各自实测）。
     """
     start, end = section_bounds(lines, "## 5.", "## 6.")
     base: dict[str, int] = {}
@@ -610,9 +610,9 @@ def pick_segment(row: Row, inst: Inst):
 
 
 def a_tier_value(inst: Inst) -> int:
-    """§2 A 档两档的拍数，现场从 §2 A 行解析（不写死）。
+    """ A 档两档的拍数，现场从 A 行解析（不写死）。
 
-    §2 A 的周期单元形如 ``算术/逻辑/比较 3；移位/轮转/位操作 4``；每个操作词
+     A 的周期单元形如 算术/逻辑/比较 3；移位/轮转/位操作 4；每个操作词
     复用 ``KIND_STEMS`` 的词表，拍数一律取文档原文。匹配不到操作词时回落到
     「算术」档（A 类写寄存器指令的默认）；文档格式不合法则显式失败。
     """
@@ -686,7 +686,7 @@ def compose_variant(klass: str, cycles: str, raw: str, when, line: int, prov: st
 
 
 def override_doc_line() -> int:
-    """§5 里那条 clmul 实测行的当前行号（文档增删行后自动跟随）。"""
+    """ 里那条 clmul 实测行的当前行号（文档增删行后自动跟随）。"""
     lines = doc_lines()
     start, end = section_bounds(lines, "## 5.", "## 6.")
     for i in range(start, end):
@@ -749,7 +749,7 @@ def compose(inst: Inst, resolved, classes) -> dict | None:
                 label = "|".join(seg.words) or None
                 variants.append(compose_variant(klass, seg.value, seg.raw, label, row.line, prov_for(row.provenance, klass)))
             continue
-        # 该行没有为这条指令给出取值 -> 回落到 §2 类定义（仍是文档原文）
+        # 该行没有为这条指令给出取值 -> 回落到 类定义（仍是文档原文）
         for klass in klass_list:
             info = classes[klass]
             variants.append(compose_variant(klass, strip_code(info.cycles), info.cycles,
@@ -761,7 +761,7 @@ def compose(inst: Inst, resolved, classes) -> dict | None:
     for v in variants:
         if v["klass"] not in klass_list:
             klass_list.append(v["klass"])
-    # 类按 §2 文档顺序排列（trap 的 F/G2/G1 -> F/G1/G2），便于阅读与比较
+    # 类按 文档顺序排列（trap 的 F/G2/G1 -> F/G1/G2），便于阅读与比较
     order = list(classes)
     klass_list.sort(key=lambda k: order.index(k) if k in order else len(order))
     origins = {v["origin"] for v in variants}
@@ -804,12 +804,12 @@ def fp_default(inst: Inst, classes) -> dict:
             "section": inst.section, "klass": ["B4"], "cycles": cycles,
             "value": value, "range": rng, "dynamic": "fp-op", "doc": info.line,
             "source": "§2 B4", "variants": None,
-            # §3 没有这些指令的专行（只有 §2 的 B4「1–2」类级口径）⇒ 推断
+            # 没有这些指令的专行（只有 的 B4「1–2」类级口径）⇒ 推断
             "provenance": "推断（§2 B4 类级，§3 无专行）"}
 
 
 def check_exact_doc_row(insts, resolved) -> list[str]:
-    """Ids whose §3 row must name them literally (no glob/kind fallback).
+    """Ids whose row must name them literally (no glob/kind fallback).
 
     Tier 2 (same book) and tier 4 (cross-book refinement) both count: the row
     that carries the block-copy figure sits in the FP book (07) while `rf2rf`
@@ -890,11 +890,11 @@ def memory_model(lines: list[str], classes: dict[str, ClassInfo]) -> dict:
     parsed out of the doc here and only the *derived* two are computed.  The
     derivation, with the doc lines it reads:
 
-      bus_round_trip   §2 C 类「单次访存 `ld`/`st` 各宽度 | 8–8」: the measured
+      bus_round_trip C 类「单次访存 `ld`/`st` 各宽度 | 8–8」: the measured
                        **instruction-level** round trip of one access (EXEC +
                        memory + write-back; m16-chipyard-001 复测)
-      sram_round_trip  §5 `ldm.o` N=8 一行「8 beat，SRAM 往返 ≈7 拍主导」
-      fetch_beats      §1 R5「取指缓冲 **8 beat**」
+      sram_round_trip `ldm.o` N=8 一行「8 beat，SRAM 往返 ≈7 拍主导」
+      fetch_beats R5「取指缓冲 **8 beat**」
       mem_latency      = sram_round_trip: SimpleMemory stands for the SRAM the
                        chipyard core talks to
       xbar_latency     = max(0, bus_lo - sram_round_trip): the C figure is the
@@ -1245,7 +1245,7 @@ def policy_fields(entry, block: "dict | None" = None) -> dict:
             out["per_element"] = block["per_element"]
             out["per_beat"] = block["per_beat"]
             out["elem_width"] = block_width(entry["mnemonic"])
-            # 每指令固定偏置：§5 实测表按助记符族解出的残差（`ldm`/`stm`
+            # 每指令固定偏置： 实测表按助记符族解出的残差（`ldm`/`stm`
             # 各自实测）。0 表示该族没有常数项，按本字段的约定写 -1
             # （「不适用」），不写 0 以免看起来像「常数项被模型用到」。
             role = entry["mnemonic"].split(".")[0]
@@ -1541,7 +1541,7 @@ def main() -> int:
            f"（{len(block['samples'])} 条 N=… 实测图逐条回代）" +
            (f"；不符 {samples_bad[:2]}" if samples_bad else ""))
     roles = block["n_base"]
-    # 门控：§5 解出的偏置必须逐族进表（`stm` 的 +1 不是被谁写死的常量，
+    # 门控： 解出的偏置必须逐族进表（`stm` 的 +1 不是被谁写死的常量，
     # `ldm` 也不得带上常数项）。任一族出现第二个取值即 FAIL。
     rows_nb: dict[str, set] = {}
     for entry in table:

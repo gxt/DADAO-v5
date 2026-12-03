@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/time.h b/arch/dadao/include/asm/time.h
 new file mode 100644
-index 000000000..8056cd538
+index 000000000..54a74399e
 --- /dev/null
 +++ b/arch/dadao/include/asm/time.h
 @@ -0,0 +1,103 @@
@@ -8,13 +8,13 @@ index 000000000..8056cd538
 +/*
 + * DADAO time base and single-hart timer.
 + *
-+ * contract-see §3 freezes the register semantics (1 GHz, 1 count = 1 ns;
-+ * `cfx_hart` one-shot absolute compare); §6.5 only adds the *kernel-side*
++ * contract-see freezes the register semantics (1 GHz, 1 count = 1 ns;
++ * `cfx_hart` one-shot absolute compare); this header only adds the *kernel-side*
 + * gaps.  This header is the kernel's three-way split of that surface:
 + *
-+ *   read     `dadao_time_freq()` / `dadao_read_time()`        (`cfx_time`)
-+ *   program  `dadao_timer_arm()` / `dadao_timer_stop()`       (`cfx_hart` cg16)
-+ *   confirm  `dadao_timer_pending()`                          (`cfx_hart` cg16 rc17)
++ *   read     `dadao_time_freq()` / `dadao_read_time()` (`cfx_time`)
++ *   program  `dadao_timer_arm()` / `dadao_timer_stop()` (`cfx_hart` cg16)
++ *   confirm  `dadao_timer_pending()` (`cfx_hart` cg16 rc17)
 + *
 + * K5 (m14-linux-026) puts the generic time subsystem on top of it: the
 + * `clocksource`/`clockevent` pair below is what `time_init()` registers, and
@@ -29,12 +29,12 @@ index 000000000..8056cd538
 +
 +#include <asm/cfx.h>
 +
-+/* cfx_time (cfxha 62) — spec/DADAO-12 §4.9, contract-see §3. */
++/* cfx_time (cfxha 62) — spec/DADAO-12, contract-see . */
 +#define CFX_TIME_CG_FREQ		10
 +#define CFX_TIME_RC_FREQ		0
 +#define CFX_TIME_RC_VALUE		1
 +
-+/* cfx_hart (cfxha 15) — spec/DADAO-12 §4.7, contract-see §3. */
++/* cfx_hart (cfxha 15) — spec/DADAO-12, contract-see . */
 +#define CFX_HART_CG_TIMER		16	/* cg16: timer ctrl/cmp + source face */
 +#define CFX_HART_RC_TIMER_CTRL		0	/* bit0 ENABLE only */
 +#define CFX_HART_RC_TIMER_CMP		1
@@ -71,7 +71,7 @@ index 000000000..8056cd538
 +/*
 + * The kernel's clock source and clock event device (m14-linux-026).
 + *
-+ * `dadao_clocksource` reads `cfx_time` (1 count = 1 ns, contract-see §3) and
++ * `dadao_clocksource` reads `cfx_time` (1 count = 1 ns, contract-see) and
 + * drives `timekeeping`/`sched_clock`; `dadao_clock_event_device` programs
 + * `cfx_hart`'s absolute `timer_cmp` and is driven by the generic tick.  Both
 + * are registered by `time_init()`; the probe (kernel/k5_clock_selftest.c)
@@ -96,7 +96,7 @@ index 000000000..8056cd538
 +/* The K2 tick target: printed by time_init(), parsed by tools/linux/k2_time_probe.py. */
 +#define DADAO_K2_TIME_TICKS		3
 +
-+/* Named boot verdicts (guest segment, spec/Kaiwu §7.1). */
++/* Named boot verdicts (guest segment, spec/Kaiwu). */
 +void __noreturn dadao_k2_fail(unsigned int checkpoint, const char *what);
 +
 +/*

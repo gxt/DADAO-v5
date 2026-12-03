@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/Kconfig.debug b/arch/dadao/Kconfig.debug
 new file mode 100644
-index 000000000..f0d51a85c
+index 000000000..d8f58bf1c
 --- /dev/null
 +++ b/arch/dadao/Kconfig.debug
 @@ -0,0 +1,457 @@
@@ -33,7 +33,7 @@ index 000000000..f0d51a85c
 +	help
 +	  K2 (m14-linux-006) makes the supv synchronous-exception channel real:
 +	  the entry captures the whole register file, the C half dispatches by
-+	  cause and unrecoverable exceptions stop with the spec/Kaiwu §7.1
++	  cause and unrecoverable exceptions stop with the spec/Kaiwu
 +	  monitor exit code.  This boundary reports the channel and exits
 +	  through semihosting SYS_EXIT(0) once setup_arch() has run — before
 +	  any clock, timer or interrupt controller exists.
@@ -63,17 +63,17 @@ index 000000000..f0d51a85c
 +	  Selects what the K2 time boundary exercises, so each probe image pins
 +	  its own case instead of inheriting it:
 +
-+	    0  production: both mask axes open, the ticks, then the stopped-timer
-+	       control (this is the image the later milestones boot);
++	    0 production: both mask axes open, the ticks, then the stopped-timer
++	       control (this is the image the later milestones boot)
 +	    1  + the IMASK case first: a masked expiry only sets the pending bit
 +	       and releasing IMASK delivers that event exactly once;
-+	    2  the source axis (the kernel's IE row) stays closed — no tick may
++	    2 the source axis (the kernel's IE row) stays closed — no tick may
 +	       be delivered even though the global axis is open;
-+	    3  the global axis stays closed — no tick may be delivered even
++	    3 the global axis stays closed — no tick may be delivered even
 +	       though the source axis is open.
 +
 +	  Cases 2/3 exist to show that the two axes are independently required
-+	  (contract-see §3/§6.4); they are test scaffolding and never part of a
++	  (contract-see); they are test scaffolding and never part of a
 +	  milestone image.
 +
 +config DADAO_K2_IRQ_TEST
@@ -103,7 +103,7 @@ index 000000000..f0d51a85c
 +	  register-file integrity, and the
 +	  named termination of an unregistered fault.
 +
-+	  This is test scaffolding (the K2 gate builds a probe image with it);
++	  This is test scaffolding (the K2 gate builds a probe image with it)
 +	  it is not part of the K2 image the later milestones boot.
 +
 +config DADAO_K2_SELFTEST_REENTRY
@@ -122,7 +122,7 @@ index 000000000..f0d51a85c
 +	depends on DADAO_K2_TRAP_SELFTEST
 +	help
 +	  The last case executes `trap cfx_smon` with no probe registered, so the
-+	  exception is fatal: spec/Kaiwu §7.1 puts CFXTRAP in the "other
++	  exception is fatal: spec/Kaiwu puts CFXTRAP in the "other
 +	  cfx" segment (0x80 | cfxHA), which the image then exits with.
 +
 +config DADAO_K2_SELFTEST_CFXESC
@@ -131,7 +131,7 @@ index 000000000..f0d51a85c
 +	depends on DADAO_K2_TRAP_SELFTEST
 +	help
 +	  The last case escapes to a cfx that is not the current one, i.e. the
-+	  frame/target error of spec/DADAO-12 §5.1 (§7.1: same "other cfx"
++	  frame/target error of spec/DADAO-12 (same "other cfx"
 +	  segment as CFXTRAP).
 +
 +config DADAO_K2_SELFTEST_UNKNOWN
@@ -158,15 +158,15 @@ index 000000000..f0d51a85c
 +	  Each value builds one image, because a case whose verdict is a named
 +	  termination ends the boot:
 +
-+	    0  off — the only value a milestone image carries;
-+	    1  S1 + S2 + S5: one page down, two pages down, and a permission
-+	       fault that must not grow the stack; SYS_EXIT(0);
-+	    3  S3: one step below the stack that would exceed RLIMIT_STACK —
++	    0 off — the only value a milestone image carries;
++	    1 S1 + S2 + S5: one page down, two pages down, and a permission
++	       fault that must not grow the stack; SYS_EXIT(0)
++	    3 S3: one step below the stack that would exceed RLIMIT_STACK —
 +	       no growth, named termination;
-+	    4  S4: a VMA without VM_GROWSDOWN — no growth, named termination;
-+	    6  S6: growth that would enter stack_guard_gap — no growth, named
-+	       termination (the neighbour is placed so the gap binds first);
-+	    7  S7: a supv exception taken with a SP off the kernel stack — the
++	    4 S4: a VMA without VM_GROWSDOWN — no growth, named termination;
++	    6 S6: growth that would enter stack_guard_gap — no growth, named
++	       termination (the neighbour is placed so the gap binds first)
++	    7 S7: a supv exception taken with a SP off the kernel stack — the
 +	       entry must not fault again, and the C half must name it
 +	       (m20-linux-007, ISS-m20-081).
 +
@@ -190,17 +190,17 @@ index 000000000..f0d51a85c
 +	  Each value builds one image, because a case whose verdict is a named
 +	  termination ends the boot:
 +
-+	    0  off — the only value a milestone image carries;
-+	    1  W1 + W2 + W4 + W5: the child writes the shared page (its PTE is
++	    0 off — the only value a milestone image carries;
++	    1 W1 + W2 + W4 + W5: the child writes the shared page (its PTE is
 +	       moved to a copy holding the old contents), the parent's page and
 +	       contents stay put, the fork's second reference is dropped by the
 +	       copy and the last one by the parent's unmap, and the parent's own
-+	       write then resolves in place (its PTE was still read-only);
-+	    3  W3: a write to a read-only page of a VM_SHARED mapping is *not*
++	       write then resolves in place (its PTE was still read-only)
++	    3 W3: a write to a read-only page of a VM_SHARED mapping is *not*
 +	       copy-on-write — it is a genuine permission violation, and the boot
 +	       ends in the channel's named termination.
 +
-+	  This is test scaffolding (the K4 COW gate builds these probe images);
++	  This is test scaffolding (the K4 COW gate builds these probe images)
 +	  it is not part of the image the later milestones boot.
 +
 +config DADAO_K4_SELFTEST
@@ -267,7 +267,7 @@ index 000000000..f0d51a85c
 +
 +	  The boot ends after the cases.  This is test scaffolding (the K4
 +	  kernel-thread gate builds a probe image with it); it is not part of
-+	  the image the later milestones boot.  User `clone()` (CLONE_VM /
++	  the image the later milestones boot.  User `clone()` (CLONE_VM
 +	  CLONE_THREAD / CLONE_SETTLS), TLS and futex are K5's.
 +
 +config DADAO_K5_SYSCALL_SELFTEST
@@ -308,9 +308,9 @@ index 000000000..f0d51a85c
 +	  `CLONE_SETTLS`: the child's `rb3` (`rbtp`) is the `tls` argument and the
 +	  parent's is untouched.  The child's `rd8 = 0` and the parent's `clone`
 +	  return is the child's tid — the "dual return" itself stays in the user
-+	  wrapper (contract-syscall §10).  `CLONE_THREAD`: one thread group
++	  wrapper (contract-syscall) `CLONE_THREAD`: one thread group
 +	  (`tgid`, `group_leader`) and shared `fs`/`files`/`sighand`.  `rbtp`
-+	  survives syscalls, `lr`…`sc` cannot cross one (SimRISC-12 §1), and
++	  survives syscalls, `lr`…`sc` cannot cross one (SimRISC-12), and
 +	  `execve` clears `rbtp`.
 +
 +	  It runs from a `late_initcall` (the initramfs and the futex hash must
@@ -334,7 +334,7 @@ index 000000000..f0d51a85c
 +	  n of several waiters; FUTEX_REQUEUE moves a waiter without waking it;
 +	  WAIT_BITSET/WAKE_BITSET match on the bitset.  In user mode an `lr`…`sc`
 +	  pair succeeds when nothing enters in between and fails after a syscall
-+	  (spec/SimRISC-12 §1: an exception entry clears the reservation), and
++	  (spec/SimRISC-12: an exception entry clears the reservation), and
 +	  two threads exchanging the same word have exactly one winner.
 +
 +	  It runs from a `late_initcall` (the futex hash must exist) and ends the
@@ -408,10 +408,10 @@ index 000000000..f0d51a85c
 +	  register, and the probe reads the *registered* objects back:
 +
 +	  T1 read `cfx_time` twice through the clocksource and compare it with
-+	  `sched_clock()` (same source, constant offset within tolerance);
++	  `sched_clock()` (same source, constant offset within tolerance)
 +	  T2 stop the tick, program an 8-period deadline and then a 1-period one
 +	  through `set_next_event()`, read `timer_cmp` back and measure where the
-+	  delivery actually lands (the old deadline must be cancelled);
++	  delivery actually lands (the old deadline must be cancelled)
 +	  T3 sample `jiffies_64`, the delivered-tick counter and
 +	  `current->se.sum_exec_runtime` around N consecutive ticks: `do_timer(1)`
 +	  and `sched_tick()` must both have run;

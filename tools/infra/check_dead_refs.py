@@ -127,7 +127,7 @@ def _candidate(text: str, top: set[str]) -> str | None:
 
 
 def _fold(node: ast.AST) -> str | None:
-    """全常量的路径表达式折叠（字符串 / os.path.join / Path()/… ）。"""
+    """全常量的路径表达式折叠（字符串 / os.path.join / Path()/…）。"""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):

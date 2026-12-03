@@ -1,12 +1,12 @@
 diff --git a/target/dadao/insn_trans/trans_block.c.inc b/target/dadao/insn_trans/trans_block.c.inc
 new file mode 100644
-index 0000000..294217e
+index 0000000..356c104
 --- /dev/null
 +++ b/target/dadao/insn_trans/trans_block.c.inc
 @@ -0,0 +1,135 @@
 +/* SPDX-License-Identifier: GPL-2.0-or-later */
 +
-+/* §3.7 rd2rd (orri): block copy rd[rdhc..rdhc+immu6) → rd[rdhb..rdhb+immu6)
++/* rd2rd (orri): block copy rd[rdhc..rdhc+immu6) → rd[rdhb..rdhb+immu6)
 + * ILLI: immu6==0, rdhb==0, rdhb+immu6>64, rdhc+immu6>64
 + * Overlap ⇒ ILLI (mreg_range_overlap). */
 +static bool trans_rd2rd_orri_rd(DisasContext *ctx, arg_misc *a)
@@ -33,7 +33,7 @@ index 0000000..294217e
 +    return true;
 +}
 +
-+/* §4.9.3 rd2ra rahb, rdhc, immu6 (orri): RD→RA block copy
++/* rd2ra rahb, rdhc, immu6 (orri): RD→RA block copy
 + * Copy rd[rdhc..rdhc+immu6) → ra[rahb..rahb+immu6)
 + * ILLI: immu6==0, rahb+immu6>64, rdhc+immu6>64
 + * Overlap: ascending order read-before-write per pair. */
@@ -54,7 +54,7 @@ index 0000000..294217e
 +    return true;
 +}
 +
-+/* §4.9.3 ra2rd rdhb, rahc, immu6 (orri): RA→RD block copy
++/* ra2rd rdhb, rahc, immu6 (orri): RA→RD block copy
 + * Copy ra[rahc..rahc+immu6) → rd[rdhb..rdhb+immu6)
 + * ILLI: immu6==0, rdhb==0 (dest rd0), rdhb+immu6>64, rahc+immu6>64
 + * Overlap: ascending order read-before-write per pair. */
@@ -75,7 +75,7 @@ index 0000000..294217e
 +    return true;
 +}
 +
-+/* §4.3 rb2rb rbhb, rbhc, immu6 (orri): RB→RB block copy
++/* rb2rb rbhb, rbhc, immu6 (orri): RB→RB block copy
 + * ILLI: immu6==0, rbhb==rb0, rbhb+immu6>64, rbhc+immu6>64
 + * Overlap ⇒ ILLI (mreg_range_overlap). */
 +static bool trans_rb2rb_orri_rb(DisasContext *ctx, arg_misc *a)
@@ -101,7 +101,7 @@ index 0000000..294217e
 +    return true;
 +}
 +
-+/* §4.3 rd2rb rbhb, rdhc, immu6 (orri): RD→RB block copy
++/* rd2rb rbhb, rdhc, immu6 (orri): RD→RB block copy
 + * ILLI: immu6==0, rbhb==rb0, rbhb+immu6>64, rdhc+immu6>64 */
 +static bool trans_rd2rb_orri_rb(DisasContext *ctx, arg_misc *a)
 +{
@@ -120,7 +120,7 @@ index 0000000..294217e
 +    return true;
 +}
 +
-+/* §4.3 rb2rd rdhb, rbhc, immu6 (orri): RB→RD block copy
++/* rb2rd rdhb, rbhc, immu6 (orri): RB→RD block copy
 + * ILLI: immu6==0, rdhb==rd0, rdhb+immu6>64, rbhc+immu6>64 */
 +static bool trans_rb2rd_orri_rb(DisasContext *ctx, arg_misc *a)
 +{

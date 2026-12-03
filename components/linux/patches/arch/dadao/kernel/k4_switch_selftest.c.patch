@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k4_switch_selftest.c b/arch/dadao/kernel/k4_switch_selftest.c
 new file mode 100644
-index 000000000..7b2b4d5bb
+index 000000000..35c54f8c2
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_switch_selftest.c
 @@ -0,0 +1,1214 @@
@@ -15,22 +15,22 @@ index 000000000..7b2b4d5bb
 + *
 + * Cases (the gate reads the `K4 switch ...` / `K4 check ...` lines):
 + *
-+ *   S1  register round trip: a fabricated context B is switched to and switches
++ *   S1 register round trip: a fabricated context B is switched to and switches
 + *       straight back (kernel/k4_switch_asm.S).  A's banks are found in A's
 + *       `thread_struct`, B's arrive intact, B's are saved on the way back and
 + *       A's come back unchanged.  Nothing here touches the scheduler.
 + *
-+ *   S4  footprint: the same round trip with sentinels in the registers the
++ *   S4 footprint: the same round trip with sentinels in the registers the
 + *       switch must leave alone — the caller-saved blocks it does not use, the
 + *       reserved frame pointer `rb2` and the thread pointer `rb3`
-+ *       (contract-abi §4.5: `rb3` is reserved and the kernel keeps it at 0).
++ * (contract-abi: `rb3` is reserved and the kernel keeps it at 0).
 + *
-+ *   S2  two tasks: two kernel threads increment their own counters and yield
++ *   S2 two tasks: two kernel threads increment their own counters and yield
 + *       until both are done; the boot task then checks that both advanced and
 + *       that each thread, after `schedule()` returned, was still itself
-+ *       (`switch_to`'s `last` semantics through the real `__switch_to`).
++ * (`switch_to`'s `last` semantics through the real `__switch_to`).
 + *
-+ *   S3  switch_mm: a second address space is activated — the four steps of
++ *   S3 switch_mm: a second address space is activated — the four steps of
 + *       contract-tlb TLB-30 — and the ASID/PTBR read back; the kernel then
 + *       keeps running *on that table*, which is what proves `pgd_alloc()`
 + *       carried the kernel's G = 1 slots into it.
@@ -47,7 +47,7 @@ index 000000000..7b2b4d5bb
 + * part of the kernel that can observe the user program.
 + *
 + * One image, one verdict: a violated expectation ends the boot with the guest
-+ * FAIL segment (spec/Kaiwu §7.1) naming the case; a healthy run ends with
++ * FAIL segment (spec/Kaiwu) naming the case; a healthy run ends with
 + * SYS_EXIT(0) from the `exit_group` handler.
 + */
 +#include <linux/init.h>
@@ -75,7 +75,7 @@ index 000000000..7b2b4d5bb
 +#include <asm/irqflags.h>
 +
 +/*
-+ * Guest FAIL segment (spec/Kaiwu §7.1, 0x01-0x7f).  kernel/process.c owns
++ * Guest FAIL segment (spec/Kaiwu, 0x01-0x7f).  kernel/process.c owns
 + * 0x30-0x32 and kernel/k4_selftest.c 0x33-0x3a; this probe starts at 0x40.
 + */
 +#define K4S_FAIL_S1		0x40	/* bank save/restore round trip */
@@ -177,7 +177,7 @@ index 000000000..7b2b4d5bb
 +	}
 +	k4s_b.sp = (unsigned long)dadao_k4_s1_b_stack_top;
 +	k4s_b.ra = (unsigned long)dadao_k4_s1_stub;
-+	/* an empty RAS, as a task that has never run has (spec/SimRISC-00 §2.4) */
++	/* an empty RAS, as a task that has never run has (spec/SimRISC-00) */
 +	k4s_b.ras[0] = 0;
 +
 +	dadao_k4_s1_a_thread = &k4s_a;
@@ -479,15 +479,15 @@ index 000000000..7b2b4d5bb
 + * **Which program this serves** (m14-linux-031): the image's `/init` is a
 + * *script* that execs `/bin/sh` (busybox), and the static musl MVP init ships
 + * as `/init.musl`.  This hook answers the four calls the MVP init needs
-+ * (`getpid`, `write`, `brk`, `exit_group`, contract-syscall §1.1); running
++ * (`getpid`, `write`, `brk`, `exit_group`, contract-syscall); running
 + * busybox additionally needs `execve`/`fork`/`wait`/`read`/`openat`, which is
 + * K5's syscall table — until then the honest target is `/init.musl` through the
 + * documented fallback, not a hook that pretends to be a libc.
 + *
 + * The MVP init (`tests/shared/init/init.c`) is scoped to four calls
-+ * (contract-syscall §1.1): `getpid`, `write`, `brk`, `exit_group`.  The real
++ * (contract-syscall): `getpid`, `write`, `brk`, `exit_group`.  The real
 + * table — numbers, dispatch, error conventions for everything else — is K5's
-+ * (contract-syscall §1), so this image answers exactly those four and leaves
++ * (contract-syscall), so this image answers exactly those four and leaves
 + * every other number to the `-ENOSYS` fallback of kernel/process.c.  The numbers
 + * are the kernel's own `__NR_*` (asm/unistd.h), never literals.
 + *
@@ -547,7 +547,7 @@ index 000000000..7b2b4d5bb
 +	case __NR_brk: {
 +		/*
 +		 * brk(addr): the *pointer* argument is `rb16` (contract-instruction
-+		 * §4.1: addresses go in the rb group, values in rd), and 0 reads the
++		 * : addresses go in the rb group, values in rd), and 0 reads the
 +		 * current break.  Reading `rd16` here read the wrong group and the
 +		 * program's step read back a different value than it asked for.
 +		 *
@@ -620,7 +620,7 @@ index 000000000..7b2b4d5bb
 + * The pre-set depth is the point of the assertion: a correct entry clears the
 + * user's ra0 and the kernel's own RAS starts empty, while an entry that leaks
 + * the user's MRPTR also inherits depth 62 and spills into the page on the
-+ * first couple of calls (SimRISC-00 §2.4 C3b).  MRPTR is the *end* of the
++ * first couple of calls (SimRISC-00 C3b).  MRPTR is the *end* of the
 + * buffer because the hardware writes at MRPTR - 8 and downwards.
 + */
 +#define K4S_RA0_CODE_VA		(K4S_S3_VA + 80 * PAGE_SIZE)
@@ -834,7 +834,7 @@ index 000000000..7b2b4d5bb
 +		 * its own writable PTE instead (mm/fault.c `dadao_pf_pte`).
 +		 * Without the shared writable template the RA0 data page would be
 +		 * read-only, and the hardware's MemRAS spill (a supervisor store
-+		 * at MRPTR, SimRISC-00 §2.4 C3b) dies with PTWFAULT — measured
++		 * at MRPTR, SimRISC-00 C3b) dies with PTWFAULT — measured
 +		 * exactly that before this line.  The page is the probe's own;
 +		 * no COW is involved.
 +		 */
@@ -1165,7 +1165,7 @@ index 000000000..7b2b4d5bb
 +	dadao_early_printf("K4 switch: begin\n");
 +	{
 +		/*
-+		 * `call`/`ret` bookkeeping (contract-isa §8.4/§8.6): one entry per
++		 * `call`/`ret` bookkeeping (contract-isa): one entry per
 +		 * call, one pop per ret, return address = call+4.  The switch's
 +		 * save/restore model is only sound if all three hold.
 +		 */

@@ -6,7 +6,7 @@
 
 * 向量 = 每个宽度的边界表 + 固定种子随机值；仅低 `W` 位参与，
   高位保留随机值以验证窄位宽掩码。
-* 期望值由 `expected()` **从 spec/SimRISC-04 §1.4 独立计算**（不读 RTL、
+* 期望值由 `expected` **从 spec/SimRISC-04 独立计算**（不读 RTL、
   不读改前输出）；改前 RTL 的输出另由 `div_oracle.json` 钉住。
 * 用法：
     gen_div_probe.py --out DIR [--class div.uo]
@@ -38,7 +38,7 @@ def sx(value: int, width: int) -> int:
 
 
 def expected(name: str, a_raw: int, b_raw: int) -> int:
-    """spec/SimRISC-04 §1.4（宽度 b/w/t/o、有无符号、div/rem）的定值表。"""
+    """spec/SimRISC-04 （宽度 b/w/t/o、有无符号、div/rem）的定值表。"""
     width = WIDTHS[name.split(".")[1][1]]
     signed = name.split(".")[1][0] == "s"
     is_rem = name.startswith("rem.")

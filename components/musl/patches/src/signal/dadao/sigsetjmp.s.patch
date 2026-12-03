@@ -1,13 +1,13 @@
 diff --git a/src/signal/dadao/sigsetjmp.s b/src/signal/dadao/sigsetjmp.s
 new file mode 100644
-index 0000000..69f8c95
+index 0000000..766bbf6
 --- /dev/null
 +++ b/src/signal/dadao/sigsetjmp.s
 @@ -0,0 +1,68 @@
 +@@ DADAO sigsetjmp.
 +@@
 +@@ int sigsetjmp(sigjmp_buf env, int savemask);
-+@@      env      is a pointer  -> rb16   (contract-abi.md §4.1)
++@@      env      is a pointer  -> rb16   (contract-abi.md「参数寄存器」)
 +@@      savemask is an integer -> rd16
 +@@
 +@@ `__sigsetjmp` is an alias on the same address, exactly as in every upstream
@@ -29,7 +29,7 @@ index 0000000..69f8c95
 +@@ DADAO specifics -- why riscv64's save/restore of `ra` and `s0` is not copied
 +@@ -------------------------------------------------------------------------
 +@@ `call`/`ret` are managed by the hardware return-address stack
-+@@ (contract-abi.md §2.3): `call` pushes the return address on ra63, and the
++@@ (contract-abi.md「call/ret 与 RegRAS」): `call` pushes the return address on ra63, and the
 +@@ continuation after `call setjmp` therefore needs no memory slot -- setjmp
 +@@ itself saves ra0..ra63 (including the entry our `call` pushed) and longjmp's
 +@@ `ret` restores exactly that entry, so control comes back here with the RAS
@@ -38,8 +38,8 @@ index 0000000..69f8c95
 +@@
 +@@ What is still needed across the call is one callee-saved register holding
 +@@ `env`, because `setjmp` may clobber caller-saved registers (contract-abi.md
-+@@ §4.6: `call` Defs = rd8-rd15 / rb8-rb15, and the caller may not rely on any
-+@@ caller-saved register).  rb32 is callee-saved (§4.5); its previous value is
++@@ 「call 的寄存器效果与 RegMask」: `call` Defs = rd8-rd15 / rb8-rb15, and the caller may not rely on any
++@@ caller-saved register).  rb32 is callee-saved (「callee-saved / caller-saved 与 CSR」); its previous value is
 +@@ stashed in the buffer word right after the 162-octa jmp_buf (`__fl`, offset
 +@@ 1296 -- the same word upstream ports use for this scratch).  `__ss` starts
 +@@ at 1304 and __sigsetjmp_tail's rt_sigprocmask writes only _NSIG/8 = 8 bytes

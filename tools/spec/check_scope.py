@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_scope.py — opcodes.yaml 范围分区门控（`scope`: m1 | fp | excluded | m3 | m8 | m9）。
 
-职责（可执行、可失败；SPEC-086t §5.3）——**无写死计数**（INFRA-102t）：
+职责（可执行、可失败；SPEC-086t）——**无写死计数**（INFRA-102t）：
 
   1. 每条记录**恰有** 1 个合法 `scope` ∈ ALLOWED_SCOPES（缺失/非法 ⇒ FAIL）。
   2. `id` 全局唯一（重复 ⇒ 分区并集/两两不交失去意义 ⇒ FAIL）。
@@ -20,7 +20,7 @@
 
 判据来源（Spec-first，不从实现反推）：
   * contracts/opcodes.yaml（每条记录 scope/decode/id）
-  * SPEC-086t §5.3（分区口径与 `excluded ⇔ ILLI`）
+  * SPEC-086t （分区口径与 `excluded ⇔ ILLI`）
   * ADR-0012 / ADR-0029 / ADR-0032 / ADR-0034 / ADR-0035 / SPEC-115t / SPEC-152t /
     SPEC-159t–SPEC-163t（历史演进：分区只增删记录，**不再改本脚本的期望计数**）
 
@@ -50,7 +50,7 @@ PLAIN_SCOPES = tuple(s for s in ALLOWED_SCOPES if s != "excluded")
 # 扫描「非历史」源文件的路径（相对仓库根）。
 SCAN_DIRS = ("tools", "contracts", "spec", "tests", "docs")
 SCAN_FILES = ("Makefile", "README.md", "AGENTS.md")
-# 历史载体：保留旧字段字样，不参与消失性断言（SPEC-086t R2 / §3⑤）。
+# 历史载体：保留旧字段字样，不参与消失性断言（SPEC-086t R2 / ⑤）。
 HISTORY_PREFIXES = (
     ".tao/adr/",
     ".tao/tasks/",

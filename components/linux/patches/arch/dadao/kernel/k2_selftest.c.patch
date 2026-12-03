@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k2_selftest.c b/arch/dadao/kernel/k2_selftest.c
 new file mode 100644
-index 000000000..074463bdd
+index 000000000..875eb68ee
 --- /dev/null
 +++ b/arch/dadao/kernel/k2_selftest.c
 @@ -0,0 +1,821 @@
@@ -17,31 +17,31 @@ index 000000000..074463bdd
 + *
 + * Cases, in order (each prints one line; the gate parses them):
 + *
-+ *   P1  a registered page-fault probe (the PTWFAULT cause, detail MISSDGP (contract-see §6.1.1)) is
++ *   P1 a registered page-fault probe (the PTWFAULT cause, detail MISSDGP (contract-see)) is
 + *       classified (cause name + ip/info), resumed
 + *       with the exit intent `cg5 rc2 = ip + 4` (skip) and execution
 + *       continues after the faulting load;
-+ *   P2  the same probe with one retry resumes the faulting instruction itself
-+ *       (`cg5 rc2 = ip`), so the *same instruction* faults twice — the return
++ *   P2 the same probe with one retry resumes the faulting instruction itself
++ * (`cg5 rc2 = ip`), so the *same instruction* faults twice — the return
 + *       address is proven by the second hit, not assumed;
-+ *   P5  two consecutive loads of the same unmapped VA: the entry saves and
++ *   P5 two consecutive loads of the same unmapped VA: the entry saves and
 + *       restores the whole register file between them, so the two captured
 + *       frames must be identical in every GPR except `ip` (the second load is
 + *       the next instruction).  This is the frame-integrity check: a register
 + *       the save/restore got wrong shows up as a mismatch.
 + *   P12 four round trips (A, B, A, B) with different feature values in the two
 + *       *special* banks: the frame must hold ra0-ra63/rf0-rf63 exactly
-+ *       (checked inside the handler, after its own call/ret), and the live
++ * (checked inside the handler, after its own call/ret), and the live
 + *       bank must be bit-identical after the exit.  m14-linux-022 — see the
 + *       P12 block below for what each of the three counts measures.
-+ *   P3  an *unregistered* fault must terminate: the dispatcher has no default
++ *   P3 an *unregistered* fault must terminate: the dispatcher has no default
 + *       for a page-table fault, names it, and stops with the monitor-segment
-+ *       exit code of spec/Kaiwu §7.1 (PTWFAULT uses index 0xF; the §7.1
++ *       exit code of spec/Kaiwu (PTWFAULT uses index 0xF; the
 + *       index table is Tiny-only).  P3 is the last case
 + *       because it ends the boot.
 + *
 + * The unknown-cause case (P4) is a different probe image: `cg5 rc2` is
-+ * hardware-read-only (spec/DADAO-12 §3.6), so the dispatcher's input has to be
++ * hardware-read-only (spec/DADAO-12), so the dispatcher's input has to be
 + * corrupted in the probe build (traps.c, CONFIG_DADAO_K2_SELFTEST_UNKNOWN).
 + */
 +#include <linux/init.h>
@@ -71,13 +71,13 @@ index 000000000..074463bdd
 + * against the constants — that is what a missing save bank shows up in.  The
 + * set is chosen for what it proves, not for size:
 + *
-+ *   rd2/rd3/rb3  the registers the entry borrows before it has a base (it
++ *   rd2/rd3/rb3 the registers the entry borrows before it has a base (it
 + *                stages them in the cfx_smon cg7 scratch registers)
-+ *   rd2/rb2      reserved (contract-abi §4.5): a port bug here would otherwise
++ *   rd2/rb2 reserved (contract-abi): a port bug here would otherwise
 + *                stay invisible, because no compiler-generated code uses them
-+ *   rd4/rb5      caller-saved
-+ *   rd31/rb31    the last registers of the caller-saved block
-+ *   rd32/rd63/rb32/rb63  callee-saved, i.e. part of the *second* save block;
++ *   rd4/rb5 caller-saved
++ *   rd31/rb31 the last registers of the caller-saved block
++ *   rd32/rd63/rb32/rb63 callee-saved, i.e. part of the *second* save block;
 + *                the fault site saves/restores the caller's values itself
 + */
 +static const struct k2_mark {
@@ -133,13 +133,13 @@ index 000000000..074463bdd
 +
 +static struct dadao_fault_probe k2_probe = {
 +	/* The probe VA is past the mapped RAM: L1 P = 0, SP = 0, data read ⇒ the
-+	 * MISSDGP detail of PTWFAULT (contract-see §6.1.1). */
++	 * MISSDGP detail of PTWFAULT (contract-see). */
 +	.cause = DADAO_CAUSE_PTWFAULT,
 +	.max_hits = 8,			/* a runaway retry reports itself */
 +	.report = k2_probe_report,
 +};
 +
-+/* The first VA past the superpages the kernel maps (mm/k1_pt.c, §2.2.1). */
++/* The first VA past the superpages the kernel maps (mm/k1_pt.c). */
 +static unsigned long __init k2_unmapped_va(void)
 +{
 +	unsigned long mapped = DIV_ROUND_UP(dadao_ram_size, SUPERPAGE_SIZE);
@@ -317,26 +317,26 @@ index 000000000..074463bdd
 + * P5 compares the two banks of the *general* register file.  P12 asks the same
 + * question of the two *special* banks:
 + *
-+ *   frame  the frame the entry captured must hold the faulting context's
++ *   frame the frame the entry captured must hold the faulting context's
 + *          ra0-ra63 and rf0-rf63 exactly — checked inside the handler, while
 + *          the frame is the only copy;
-+ *   after  when the handler has used `call`/`ret` (spec/SimRISC-00 §2.4: a
++ *   after when the handler has used `call`/`ret` (spec/SimRISC-00: a
 + *          handler is allowed to) and the exit restored the file, the live
 + *          bank must be bit-identical to what it was before the fault.  The
 + *          handler's pushes are the corruption this measures: with RACNT
 + *          entries live, its `call` overwrites ra[63-RACNT]'s *content*, which
 + *          only a restore from the frame puts back;
 + *   switch the same round trip is repeated with four *different* feature sets
-+ *          (A, B, A, B), which is the kernel-side half of the process-switch
++ * (A, B, A, B), which is the kernel-side half of the process-switch
 + *          requirement: two contexts distinguished by their ra/rf values must
 + *          not be able to see each other's.
 + *
 + * The feature values go into the *undefined* part of the RAS
-+ * (spec/SimRISC-00 §2.4: only ra[64-RACNT..63] is live; the rest "不参与栈
++ * (spec/SimRISC-00: only ra[64-RACNT..63] is live; the rest "不参与栈
 + * 语义"), so writing them cannot disturb the call chain — and reading them back
 + * unchanged proves the whole bank, not just the live window, round-tripped.
 + * rf0's feature value is an FCSR word: its read-back is the *masked* value
-+ * (§2.3), which is why the expectation is taken from the bank itself.  The
++ *, which is why the expectation is taken from the bank itself.  The
 + * handler also *writes* the FP bank (rf32 := a per-pass sentinel): without a
 + * write, a missing RF restore would have nothing to leave behind, because the
 + * handler would never have changed the bank in the first place.
@@ -490,7 +490,7 @@ index 000000000..074463bdd
 +	k2_p12_call = k2_p12_helper(0x5a5a);
 +
 +	/* Clobber the FP bank: the exit's RF restore is the only thing that
-+	 * brings this slot back (spec/SimRISC-00 §2.3/§2.4 — the handler may use
++	 * brings this slot back (spec/SimRISC-00 / — the handler may use
 +	 * both special banks, the interrupted context must not see it). */
 +	{
 +		register unsigned long *p __asm__("rb18") =
@@ -586,7 +586,7 @@ index 000000000..074463bdd
 +	 * `ra1`/`rf1`/`rf0` are read back out of the *bank* (the expectation
 +	 * snapshot), not echoed from the tag table: they are what the entry must
 +	 * have captured, and rf0 shows the FCSR write mask (spec/SimRISC-00
-+	 * §2.3) doing its job on the way in.  The line stays under the early
++	 * doing its job on the way in.  The line stays under the early
 +	 * console's 256-byte buffer; a mismatch gets a second, detailed line.
 +	 */
 +	dadao_early_printf("K2 probe P12: pass=%u racnt=%lu ra0=%#lx tag0=%#lx "
@@ -634,7 +634,7 @@ index 000000000..074463bdd
 +
 +/*
 + * P6: CFXTRAP is in the table and dispatchable (a supv `trap cfx_smon, n` is
-+ * the cfx-to-cfx control transfer of contract-syscall §8).  The probe covers
++ * the cfx-to-cfx control transfer of contract-syscall).  The probe covers
 + * it, so the entry reports it by name and resumes — the service "returns".
 + */
 +static void __init k2_case_p6(void)
@@ -667,7 +667,7 @@ index 000000000..074463bdd
 +/*
 + * P7: the two exit-code branches of a fatal exception, asserted without dying.
 + *
-+ * §7.1 puts CFXTRAP/CFXESC in the "other cfx" segment (0x80 | cfxHA) and every
++ *  puts CFXTRAP/CFXESC in the "other cfx" segment (0x80 | cfxHA) and every
 + * other cause in the monitor segment (0xc0 | mode << 4 | bit index); the numbers
 + * are what `dadao_die()` hands to SYS_EXIT, so asserting the function here is
 + * asserting the die path.
@@ -770,7 +770,7 @@ index 000000000..074463bdd
 +	dadao_early_exit(0x7f);
 +}
 +
-+/* P11: a real CFXESC dies in the "other cfx" segment (§5.1: target error). */
++/* P11: a real CFXESC dies in the "other cfx" segment (target error). */
 +static void __init __noreturn k2_case_p11(void)
 +{
 +	dadao_early_printf("K2 probe P11: escape to cfx_umon (target error)\n");

@@ -399,7 +399,7 @@ def check_hex(image_path, hex_path):
 
 
 def compare_images(base_path, other_path):
-    """Report the difference between two step5 variants (TESTCASES-092t §3).
+    """Report the difference between two step5 variants (TESTCASES-092t).
 
     The two BootROM images are built from the *same* power/smon ELFs and two
     hmon ELFs assembled from one source with different `HMON_FAULT_POLICY`

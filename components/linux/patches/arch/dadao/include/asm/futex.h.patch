@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/include/asm/futex.h b/arch/dadao/include/asm/futex.h
 new file mode 100644
-index 000000000..2ccc07224
+index 000000000..fc68d2dff
 --- /dev/null
 +++ b/arch/dadao/include/asm/futex.h
 @@ -0,0 +1,173 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
-+ * DADAO futex atomics (m14-linux-025, contract-syscall §11).
++ * DADAO futex atomics (m14-linux-025, contract-syscall).
 + *
 + * These are the architecture's atomic user-memory read-modify-writes for the
 + * generic futex code.  Two facts about the callers decide their shape:
@@ -15,16 +15,16 @@ index 000000000..2ccc07224
 + *    the value read back through @uval, so the compare and the store have to be
 + *    **one** atomic step.  In this tree `FUTEX_WAIT`'s "check the user word,
 + *    then sleep" recheck is a plain read under the hash-bucket lock
-+ *    (`futex_get_value_locked()`); the compare-and-store hook is what the PI
++ * (`futex_get_value_locked()`); the compare-and-store hook is what the PI
 + *    and requeue paths use, and `arch_futex_atomic_op_inuser()` is what
 + *    `FUTEX_WAKE_OP` uses.
-+ *  - On this machine that step is `lr`/`sc` (spec/SimRISC-12 §1), not the
++ *  - On this machine that step is `lr`/`sc` (spec/SimRISC-12), not the
 + *    uniprocessor get_user/put_user pair `asm-generic/futex.h` uses: the
 + *    contract forbids deriving a weaker order from "there is one hart"
-+ *    (contract-syscall §11), and the `lr`/`sc` pair produces the order a
++ * (contract-syscall), and the `lr`/`sc` pair produces the order a
 + *    multi-hart machine would need.
 + *
-+ * The reservation rules that shape the code (spec/SimRISC-12 §1):
++ * The reservation rules that shape the code (spec/SimRISC-12):
 + *
 + *  - an `sc` consumes the reservation whether it succeeds or fails, and may
 + *    fail spuriously; a failed `sc` therefore has to be retried *from a fresh
@@ -72,7 +72,7 @@ index 000000000..2ccc07224
 +
 +/*
 + * One `sc.t` of @val to @uaddr.  Returns 0 on success and 1 on failure, the
-+ * values spec/SimRISC-12 §1 assigns to `rdHB`; every `sc` consumes the
++ * values spec/SimRISC-12 assigns to `rdHB`; every `sc` consumes the
 + * reservation.
 + */
 +static inline int dadao_futex_sc32(u32 __user *uaddr, u32 val)

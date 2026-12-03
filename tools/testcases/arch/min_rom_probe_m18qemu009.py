@@ -4,7 +4,7 @@ pending/mask/ack model (`m18-qemu-009`, `DADAO-12` 0.8.1-rc / `ADR-0064`).
 
 Judged against the spec, never against the implementation:
 
-  * `spec/DADAO-12` §3.6 / §4.1-§4.4 / §4.7 / §4.9 / §5.4
+  * `spec/DADAO-12` / - / / /
   * `.tao/adr/adr-0064-interrupt-source-pending-mask-ack.md`
 
 Covered capability groups (task-book acceptance 1-5):
@@ -208,7 +208,7 @@ def spec_facts():
         raise OracleError("spec §4.9: IRQ_EN must be removed")
     if not re.search(r"ack 才清|只有 `cg16 rc18` 的 W1C 才清", text):
         raise OracleError("spec: ack-only pending rule not found")
-    # DADAO-12 §5.4(一): asynchronous entry has a run-mode upper bound equal to
+    # DADAO-12 (一): asynchronous entry has a run-mode upper bound equal to
     # cg15 rc14 (reset 2 = supv), so hypv is not interrupted by default.
     if not re.search(r"运行模式上限（进入判据）", text):
         raise OracleError("spec §5.4: run-mode upper bound clause not found")
@@ -310,7 +310,7 @@ def case_hart_layout():
     s = P.Seq()
     body_setup(s, None)                      # leave every monitor mask at reset
     # Reset value is sampled before any write: the implemented monitors read
-    # all-1.  cfx1 (jmon) is allocated by DADAO-12 §1 but not implemented by
+    # all-1. cfx1 (jmon) is allocated by DADAO-12 but not implemented by
     # this machine (user ruling 2026-11-25; RTL has no cfx1), so its cg15 rc3
     # read is CFXREG in the current monitor (hmon) -- the first fault.
     rd(s, HA_UMON, CG15, 3, 38)
@@ -748,7 +748,7 @@ def _async_record_handler():
 
 def case_async_mode_cap_hypv_block_supv_enter():
     """`cg15 rc14` (reset 2 = supv) is the run-mode upper bound (DADAO-12
-    §5.4(一)): a pending TIMER does not enter from hypv (pending and `rc5`
+    (一)): a pending TIMER does not enter from hypv (pending and `rc5`
     survive), then enters normally once execution returns to supv."""
     s = P.Seq()
     body_setup(s, MASK_TIMER_ONLY)           # hmon monitor allows TIMER

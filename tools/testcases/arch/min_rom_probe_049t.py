@@ -5,15 +5,15 @@ convention).
 
 Spec sources (expectations derived by hand from spec/ + ADRs, never from the
 QEMU implementation):
-  - spec/Kaiwu-测试机运行环境.md §1.1 (internal-address-space split:
+  - spec/Kaiwu-测试机运行环境.md (internal-address-space split:
     RAM RAM_BASE 16 MiB as the single RAM segment / boot ROM; C1
     step2 removed the legacy 0xffff_0000_0000 RAM and the exit-port device)
-    and §1.2 (out-of-range access AND fetch both fault; CFXMEM (monitor) vs
+    and (out-of-range access AND fetch both fault; CFXMEM (monitor) vs
     test-machine unmapped -> CFXMEM).
   - .tao/adr/adr-0020-see-semihosting.md D15 and adr-0004-test-machine.md
     R3 (rev. 2026-10-11: RAM base -> RAM_BASE) + D5.8 (frozen
     fault-code table: CFXMEM monitor index 1; unmapped => CFXMEM).
-  - spec/DADAO-12-SEE-主管系统运行环境.md §2.1 (cfxha = addr[47:42]; illegal
+  - spec/DADAO-12-SEE-主管系统运行环境.md (cfxha = addr[47:42]; illegal
     internal-address-space access => CFXMEM).
   - contracts/opcodes.yaml (ld.o/st.o/jump/set.zw/or.w encodings).
 
@@ -87,14 +87,14 @@ OLD_RAM_BASE = 0xFFFF_0000_0000
 OLD_RAM_SIZE = 16 * 1024 * 1024
 
 # Exit codes (ADR-0004 D5.8 + ADR-0020 D15): every execution-time synchronous
-# exception enters the current run-mode monitor (DADAO-12 §5.2), so a fault
+# exception enters the current run-mode monitor (DADAO-12), so a fault
 # case is judged on the monitor frame and leaves through SYS_EXIT(0).
 EXIT_PASS = 0x00
-# Monitor cause ids (DADAO-12 §5.2(二)) and the body's run mode.
+# Monitor cause ids (DADAO-12 (二)) and the body's run mode.
 C_CFXMEM = 1 << 1
 MODE_H = 3
 
-# Monitor-frame observer (DADAO-12 §5.2 steps 5-7): the body runs in hypv, so
+# Monitor-frame observer (DADAO-12 steps 5-7): the body runs in hypv, so
 # the monitor is cfx_hmon (cfx3) and the handler reads its own cg5 frame.
 OFF_MONITOR = 0x300
 MONITOR = ROM_BASE + OFF_MONITOR
@@ -164,7 +164,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t §2)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t)."""
     return _prelude.exit_seq(code)
 
 def words_to_bytes(ws):
@@ -189,7 +189,7 @@ def setup_monitor(p):
 
 
 # `excp_cause_id` is a *field* register, not a single value (contract-see
-# §6.1/§6.1.1; ADR-0056 D3): [15:0] = one-hot big class, [63:48] = the CFXMEM
+# /; ADR-0056 D3): [15:0] = one-hot big class, [63:48] = the CFXMEM
 # sub-cause (wyde3), [47:32] = the CFXPERM sub-cause (wyde2), [31:16] reserved.
 # Every CFXMEM in this probe is a non-page-table fault, i.e. [57] NONPTW.
 CAUSE_LOW16 = 0xFFFF
@@ -218,11 +218,11 @@ def frame_expect(prev_mode, cause, ip, info, sub=0):
 
 def monitor_words(reptw=False):
     """Read the cfx_hmon hypv frame back (cause id / cause_ip / cause_info /
-    prev_run_mode), then leave through SYS_EXIT (DADAO-12 §5.2 steps 5-7).
+    prev_run_mode), then leave through SYS_EXIT (DADAO-12 steps 5-7).
 
     `reptw` re-enables the page table first: a case that faults with
     `ptw_enable=0` left the memory window translating nothing, so the SYS_EXIT
-    argument-block store would itself be CFXMEM (DADAO-12 §2.2 step 1).
+    argument-block store would itself be CFXMEM (DADAO-12 step 1).
     """
     words = []
     if reptw:
@@ -339,9 +339,9 @@ def _ram_exec():
 # -- acc 4: out-of-range DATA access ----------------------------------------
 @case("oob_data_cfxmem", "ptw_enable=0 + data access in the memory window => CFXMEM (monitor)")
 def _oob_data_cfxmem():
-    # TESTCASES-093t §3 category C: the prelude enables PTW, so the spec's
+    # TESTCASES-093t category C: the prelude enables PTW, so the spec's
     # "memory-window access with ptw_enable=0 => CFXMEM" precondition is
-    # rebuilt explicitly (DADAO-12 §2.2 step 1) instead of relying on the
+    # rebuilt explicitly (DADAO-12 step 1) instead of relying on the
     # legacy PTW-off machine.  The handler re-enables PTW before reporting:
     # the SYS_EXIT block store needs a live page table.
     prog = []
@@ -370,9 +370,9 @@ def _oob_data_unmapped():
 # -- acc 4: out-of-range FETCH (instruction fetch path) ----------------------
 @case("oob_fetch_cfxmem", "ptw_enable=0 + fetch in the memory window => CFXMEM (monitor)")
 def _oob_fetch_cfxmem():
-    # Same category C rebuild as oob_data_cfxmem (DADAO-12 §2.2 step 1).  A
+    # Same category C rebuild as oob_data_cfxmem (DADAO-12 step 1). A
     # fetch fault is precise: cause_ip is the illegal IP itself, i.e. the
-    # fetch address (DADAO-12 §5.2 step 5, §5 「IP 停留在非法地址」).
+    # fetch address (DADAO-12 step 5, 「IP 停留在非法地址」).
     prog = []
     setup_monitor(prog)
     prog += load_rd(6, 0) + [cfx2rc(4, PTW_ENABLE_CG, PTW_ENABLE_RC, 6)]

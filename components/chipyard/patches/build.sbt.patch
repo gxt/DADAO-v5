@@ -33,7 +33,7 @@ index f56621c..68c0519 100644
 +    // wuming jar into the elaboration classpath.
 +    //
 +    // m12-007 made the Tiny image the fixed firmware (power stub + hmon
-+    // segment + reserved + image index table, spec/Kaiwu §6.2); m19-chipyard-004
++    // segment + reserved + image index table, spec/Kaiwu「Kaiwu-Tiny 的 BootROM 布局与 hmon 装载契约」); m19-chipyard-004
 +    // re-froze it to 8 KiB from `m19-spec-002` (power@0, hmon@0x800, image index
 +    // table@0x1F00).  m16-chipyard-025 added the Vast image; m20-chipyard-004
 +    // re-froze it to 64 KiB (power flat segment at offset 0, hmon/smon ELFs and

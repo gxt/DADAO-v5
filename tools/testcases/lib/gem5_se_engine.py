@@ -291,7 +291,7 @@ def static_gate(path: str, *, interp_dir=None):
     """Return a BLOCKED reason when the image is not runnable by SE.
 
     This is the driver-level statement of the SE loader's own rule
-    (GEM5-014t §4 / GEM5-027t):
+    (GEM5-014t / GEM5-027t):
     ``ET_DYN`` as the *main* program is refused; a dynamically linked
     ``ET_EXEC`` is accepted when the caller supplies ``interp_dir`` -- the host
     prefix gem5 prepends to the ``PT_INTERP`` path (``m5.setInterpDir``) -- and

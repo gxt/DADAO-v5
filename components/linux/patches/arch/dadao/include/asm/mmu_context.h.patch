@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/mmu_context.h b/arch/dadao/include/asm/mmu_context.h
 new file mode 100644
-index 000000000..f0c50207e
+index 000000000..1764d7236
 --- /dev/null
 +++ b/arch/dadao/include/asm/mmu_context.h
 @@ -0,0 +1,114 @@
@@ -19,10 +19,10 @@ index 000000000..f0c50207e
 +
 +/*
 + * switch_mm() — the four-step sequence of contract-tlb TLB-30
-+ * (spec/DADAO-12 §2.2.5 "进程上下文切换"):
++ * (spec/DADAO-12  "进程上下文切换"):
 + *
 + *   ① write the new ASID and the new PTBR
-+ *   ② *explicitly* invalidate the TLB  (nothing in ① invalidates: TLB-29)
++ *   ② *explicitly* invalidate the TLB (nothing in ① invalidates: TLB-29)
 + *   ③ set ptw_enable = 1
 + *   ④ save/restore the cfx cg7 scratch registers
 + *
@@ -103,7 +103,7 @@ index 000000000..f0c50207e
 +{
 +	/*
 +	 * No MPK/domains on this machine: the page-table bits are the whole
-+	 * permission model (spec/DADAO-12 §2.2.5), so there is nothing to add
++	 * permission model (spec/DADAO-12), so there is nothing to add
 +	 * here and this hook answers "no extra denial".
 +	 *
 +	 * The *VMA* half of the model is not generic and must stay in the fault

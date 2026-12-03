@@ -2,7 +2,7 @@
 """薄 wrapper（TESTCASES-075t）：真实实现在 `tests/ee-user/`（m15-testcases-012 迁入）。
 
 旧命令行 `python3 tools/testcases/run_llvm_ts_user.py ...` 仍等价可用（本文件只
-转发，退出码一致）。迁移去向见 `docs/Process-09` §6；删除旧入口见
+转发，退出码一致）。迁移去向见 `docs/Process-09`；删除旧入口见
 `TESTCASES-076t`。
 """
 

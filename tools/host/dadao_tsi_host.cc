@@ -1,6 +1,6 @@
 // dadao_tsi_host -- host-side TSI/semihosting tool for Kaiwu-Tiny (M19).
 //
-// Flow (spec §6.2.1 + m19-spec-005):
+// Flow (spec + m19-spec-005):
 //   1. optional --load=<file>@<offset> payload writes (offset from SRAM base)
 //   2. VERSION = 1
 //   3. MAILBOX low half 0x0000ADAD, then high half 0xDADA0000 (last commit)
@@ -124,7 +124,7 @@ std::vector<uint8_t> read_file(const std::string& path) {
 }
 
 void release_hart(dadao::dadao_memif_t& mem) {
-  // Spec §6.2.1 write order: payload -> VERSION -> MAILBOX low -> high.
+  // Spec write order: payload -> VERSION -> MAILBOX low -> high.
   // The magic 0xDADA_0000_0000_ADAD is big-endian bytes
   // DA DA 00 00 00 00 AD AD: high half 0xDADA0000 at +0x100, low half
   // 0x0000ADAD at +0x104.  Low half is committed first, high half last.

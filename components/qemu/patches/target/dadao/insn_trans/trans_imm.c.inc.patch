@@ -1,12 +1,12 @@
 diff --git a/target/dadao/insn_trans/trans_imm.c.inc b/target/dadao/insn_trans/trans_imm.c.inc
 new file mode 100644
-index 0000000..452e5da
+index 0000000..7496aa1
 --- /dev/null
 +++ b/target/dadao/insn_trans/trans_imm.c.inc
 @@ -0,0 +1,120 @@
 +/* SPDX-License-Identifier: GPL-2.0-or-later */
 +
-+/* §3.6 set.zw/set.ow/or.w/andn.w (rwii): immediate set
++/* set.zw/set.ow/or.w/andn.w (rwii): immediate set
 + * wpN = hb[5:4] (wyde position 0-3)
 + * immu16 = hb[3:0] (hi4) | hc[5:0] (mid6) | hd[5:0] (lo6)
 + * ILLI: rdha == 0 */
@@ -74,7 +74,7 @@ index 0000000..452e5da
 +}
 +
 +
-+/* §4.4 set.zw rb (rwii): rbha[wyde(wp)] = immu16, other 48 bits = 0
++/* set.zw rb (rwii): rbha[wyde(wp)] = immu16, other 48 bits = 0
 + * ILLI: rbha == rb0 */
 +static bool trans_set_zw_rwii_rb(DisasContext *ctx, arg_main *a)
 +{
@@ -90,7 +90,7 @@ index 0000000..452e5da
 +    return true;
 +}
 +
-+/* §4.4 or.w rb (rwii): rbha[wyde(wp)] |= immu16, other wydes unchanged
++/* or.w rb (rwii): rbha[wyde(wp)] |= immu16, other wydes unchanged
 + * ILLI: rbha == rb0 */
 +static bool trans_or_w_rwii_rb(DisasContext *ctx, arg_main *a)
 +{
@@ -107,7 +107,7 @@ index 0000000..452e5da
 +    return true;
 +}
 +
-+/* §4.4 andn.w rb (rwii): rbha[wyde(wp)] &= ~immu16, other wydes unchanged
++/* andn.w rb (rwii): rbha[wyde(wp)] &= ~immu16, other wydes unchanged
 + * ILLI: rbha == rb0 */
 +static bool trans_andn_w_rwii_rb(DisasContext *ctx, arg_main *a)
 +{

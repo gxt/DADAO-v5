@@ -9,10 +9,10 @@ Check 1: 每个 [SimRISC-XX §...] / [DADAO-XX §...] / [Toolchain-01 §...] /
          前缀集按**现场实际出现**的册登记（ISS-521：非 SimRISC 册同样纳入；
          DADAO-11~23 早已在册，缺口为 `Kaiwu` 与 `Machine-01` 同册两码）。
          三类命中: 标题(#1~4) > 粗体引子(> **X**：/ **X**) > 正文行。
-         数值节号 (§7.2) 命中标题 `7.2 对齐指示符`（标题以 `N.M ` 起始）。
-         标题型引用 (§5.1 标题) 同时校章号（ISS-447）: 章号必须等于该标题
+         数值节号 命中标题 `7.2 对齐指示符`（标题以 `N.M ` 起始）。
+         标题型引用 ( 标题) 同时校章号（ISS-447）: 章号必须等于该标题
          实际所在节的编号；章号写错即使标题文本一致也 FAIL 并指出实际节号。
-         无法判定的形态（模板占位 §x / §N、范围 §2.1–2.3、字母附录 §A.1 /
+         无法判定的形态（模板占位 §x / §N、范围 –2.3、字母附录 §A.1 /
          §附录A、空节名）跳过，摘要与明细里逐条打印跳过原因（不静默）。
 Check 2: 含规范标记(ILLI/UNDI/MALIGN/IALIGN/保留/reserved/必须 等) 且既无
          spec 引用也无 [spec-decision]/ADR 引用的断言 → 报「无引用断言」。
@@ -99,7 +99,7 @@ _NUMERIC_SECTION_RE = re.compile(r"\d+(?:\.\d+)*$")
 _PLACEHOLDER_SECTION_RE = re.compile(r"[A-Za-z]+$")
 
 # ── 不可判定引用形态（ISS-521）：显式跳过并打印原因，不静默 ──────────────────
-# 范围引用 `§2.1–2.3` / `§2-3`：本工具不展开区间（端点语义未定义），故跳过。
+# 范围引用 `–2.3` / `-3`：本工具不展开区间（端点语义未定义），故跳过。
 _RANGE_SECTION_RE = re.compile(r"^\d+(?:\.\d+)*\s*[-–—~～]\s*\d+(?:\.\d+)*")
 # 字母附录编号 `§A.1` / `§附录A`（整段只有一个字母编号、无标题文本）：spec 册标题
 # 一律数字编号，`_lead_number` 只认数字章号，故无法校章号也无标题可校 ⇒ 跳过。
@@ -234,9 +234,9 @@ def _header_matches(header: str, section: str) -> bool:
     3. Split: header splits on '、' and section is one of the parts
     4. SPEC-133t: strip leading section numbers from both sides, so a title-text
        reference (`§存取RD寄存器`) still resolves to a now-numbered heading
-       (`### 3.1 存取RD寄存器`), and `§2.1 核内地址空间` resolves to
+       (`### 3.1 存取RD寄存器`), and ` 核内地址空间` resolves to
        `### 2.1 核内地址空间`.
-    5. ISS-447: when the reference **pins a chapter number** (`§9.9 存取RD寄存器`),
+    5. ISS-447: when the reference **pins a chapter number** (` 存取RD寄存器`),
        that number must equal the heading's number — the title text alone can no
        longer rescue a wrong chapter number.
     """
@@ -261,7 +261,7 @@ def _num_section_matches(header: str, section: str) -> bool:
 
     Strict (NOT arbitrary substring): the header must start with the exact
     section number, followed by a space (`2.1 空白`) or a number+dot+space
-    (`5. 指令语法`). This lets `§7.2` resolve the numeric header while
+    (`5. 指令语法`). This lets resolve the numeric header while
     preventing `7.2` from matching `7.25 …`（后随数字）or from matching an
     arbitrary later substring. Backticks in the header are ignored.
     """
@@ -802,7 +802,7 @@ def self_test() -> int:
         rc0, out0 = _run_quietly(contract_dir, spec_dir)
         note(rc0 == 0, "基线（章号+标题均正确）必须 PASS", f"rc={rc0}")
 
-        # 2) 注入 A：标题正确、章号错（§3.1 → §9.9）⇒ FAIL 且指名实际节号
+        # 2) 注入 A：标题正确、章号错（→）⇒ FAIL 且指名实际节号
         contract.write_text(
             _SELFTEST_CONTRACT.replace("§3.1 存取RD寄存器", "§9.9 存取RD寄存器"),
             encoding="utf-8",
@@ -847,7 +847,7 @@ def self_test() -> int:
             f"rc={rc5}",
         )
 
-        # 7) ISS-521 红路：Kaiwu 标题对、章号错（§1.2 → §9.9）⇒ FAIL 并指名实际节号
+        # 7) ISS-521 红路：Kaiwu 标题对、章号错（→）⇒ FAIL 并指名实际节号
         contract.write_text(_SELFTEST_KAIWU_BAD, encoding="utf-8")
         rc6, out6 = _run_quietly(contract_dir, spec_dir)
         note(
@@ -857,7 +857,7 @@ def self_test() -> int:
             f"rc={rc6}",
         )
 
-        # 8) 不可判定形态（范围 §1.1–1.2 / 纯字母附录 §附录A）⇒ 不判违规，但必须
+        # 8) 不可判定形态（范围 –1.2 / 纯字母附录 §附录A）⇒ 不判违规，但必须
         #    逐条打印跳过原因（不静默），且两类原因各自可辨。
         contract.write_text(_SELFTEST_KAIWU_SKIP, encoding="utf-8")
         rc7, out7 = _run_quietly(contract_dir, spec_dir)

@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/bits/syscall.h.in b/arch/dadao/bits/syscall.h.in
 new file mode 100644
-index 0000000..7274012
+index 0000000..f14a4a2
 --- /dev/null
 +++ b/arch/dadao/bits/syscall.h.in
 @@ -0,0 +1,346 @@
@@ -335,7 +335,7 @@ index 0000000..7274012
 + * No RISC-V arch-specific syscalls (sysriscv / riscv_flush_icache /
 + * riscv_hwprobe) are defined: the DADAO port has no vDSO and no
 + * architecture-specific service -- the umon trap is the whole syscall surface
-+ * (contract-syscall.md §6), which is the same stance as
++ * (contract-syscall.md「QEMU user-mode 角色与范围外边界」), which is the same stance as
 + * arch/dadao/syscall_arch.h's "No vDSO" note.  The numbers used to be copied
 + * from the RISC-V table this port adopts; riscv_flush_icache in particular made
 + * src/linux/cache.c compile its vDSO fast path, whose __vdsosym call has no

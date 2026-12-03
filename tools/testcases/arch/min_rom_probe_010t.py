@@ -404,7 +404,7 @@ TESTS = [
      "stm.o-rb encoding crashed"),
 
     # T14: ILLI — rbha=rb0 → 0xF8
-    # NOTE (ISS-120 drift): contract-isa §1.3.2 (ADR-0015 D3) — for st.o/stm.o
+    # NOTE (ISS-120 drift): contract-isa (ADR-0015 D3) — for st.o/stm.o
     # the `rbha` field is a data SOURCE; rb0 reads as the current instruction
     # address and is LEGAL (only ld.o/ldm.o destination rb0 is ILLI).
     ("T14 stm.o-rb rb0 (source reads PC, legal)",

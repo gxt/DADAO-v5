@@ -366,7 +366,7 @@ SETUP_RB18 = [
 TESTS = [
     # ── Branch taken/not-taken tests ──────────────────────────────────
 
-    # T1: br.z rd0 → always taken (§5.2.2 special case)
+    # T1: br.z rd0 → always taken ( special case)
     ("T1 br.z rd0 → always taken",
      [br_z(0, 4),               # br.z rd0, +3 → always taken (rd0=0)
       set_zw_rd(18, 0x0001),    # skipped: FAIL
@@ -376,7 +376,7 @@ TESTS = [
      PASS_EXIT,
      "br.z rd0 not always taken"),
 
-    # T2: br.nz rd0 → never taken (§5.2.2 special case)
+    # T2: br.nz rd0 → never taken ( special case)
     ("T2 br.nz rd0 → never taken",
      [br_nz(0, 4),              # br.nz rd0, +3 → never taken (rd0=0)
       set_zw_rd(18, 0x0000),    # fall through: PASS
@@ -538,7 +538,7 @@ TESTS = [
     # T16: Nested call/ret (2 levels) — exercises RegRAS shift-down/shift-up
     # Flow: main → func1 → func2 → func2 ret → func1 ret → main ret
     # func1 call pushes ret(main+1), func2 call pushes ret(func1+1)
-    # This exercises §5.6.1 case 3 (shift down) and §5.6.2 case 2 (shift up).
+    # This exercises case 3 (shift down) and case 2 (shift up).
     ("T16 Nested call/ret (2 levels)",
      [call_iiii(4),              # call func1 (target = idx 3), push ret(idx 1)
       set_zw_rd(18, 0x0000),    # main return: PASS
@@ -578,7 +578,7 @@ TESTS = [
      "ld.o-rb rb0 not ILLI"),
 
     # T20: st.o-rb rb0 → ILLI
-    # NOTE (ISS-120 drift): contract-isa §1.3.2 (ADR-0015 D3) — for st.o/stm.o
+    # NOTE (ISS-120 drift): contract-isa (ADR-0015 D3) — for st.o/stm.o
     # the `rbha` field is a data SOURCE; rb0 reads as the current instruction
     # address and is LEGAL.  (Only ld.o/ldm.o destination rb0 is ILLI.)
     ("T20 st.o-rb rb0 (source reads PC, legal)",
@@ -814,7 +814,7 @@ TESTS = [
     # T38: Deep call chain → RASOF (64 calls fill all 63 ra slots, 64th overflows)
     # Each call_i pushes ret(i+1) and jumps to the next call.
     # After 63 calls, ra1-ra63 are all valid. The 64th call checks ra1,
-    # finds it valid → RASOF (§5.6.1 case 3, §9).
+    # finds it valid → RASOF ( case 3,).
     # Uses RegRAS shift-down (F1 fix) to propagate entries to ra1.
     ("T38 deep call → RASOF",
      [call_iiii(1)] * 64 +      # 64 chained calls (64th triggers RASOF)

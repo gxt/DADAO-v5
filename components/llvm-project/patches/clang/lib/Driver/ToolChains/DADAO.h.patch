@@ -1,6 +1,6 @@
 diff --git a/clang/lib/Driver/ToolChains/DADAO.h b/clang/lib/Driver/ToolChains/DADAO.h
 new file mode 100644
-index 000000000..6c959d1b0
+index 000000000..6f9594778
 --- /dev/null
 +++ b/clang/lib/Driver/ToolChains/DADAO.h
 @@ -0,0 +1,94 @@
@@ -51,7 +51,7 @@ index 000000000..6c959d1b0
 +  // at a non-zero base -- while still exiting 0.  Both flags select
 +  // Reloc::PIC_ (PIE-ness is a clang PIELevel, not a relocation model), which
 +  // is the only position-independent model the DADAO ABI maps onto
-+  // (contract-dynlink.md §2-§3, ADR-0026 D5).
++  // (contract-dynlink.md, ADR-0026 D5).
 +  bool isPICDefault() const override { return false; }
 +  bool isPIEDefault(const llvm::opt::ArgList &) const override { return false; }
 +  bool isPICDefaultForced() const override { return false; }

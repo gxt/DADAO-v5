@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/decode/decode_test.cc b/src/arch/dadao/decode/decode_test.cc
 new file mode 100644
-index 0000000..c57e26f
+index 0000000..e263fee
 --- /dev/null
 +++ b/src/arch/dadao/decode/decode_test.cc
 @@ -0,0 +1,467 @@
@@ -16,7 +16,7 @@ index 0000000..c57e26f
 + *     batch plus the extracted field values and the legality/rule metadata;
 + *   * all unused opcode bytes and all reserved sub-table slots -> ILLI;
 + *   * identity regressions (same-encoding-different-meaning, new, deleted,
-+ *     mnemonic-only-same) from GEM5-002t §3;
++ *     mnemonic-only-same) from GEM5-002t;
 + *   * static legality cases (GEM5-005t) -- `sc` destination rd0 => ILLI while
 + *     the rdHC source reading rd0 stays legal, the scaleB exponent rdHD=0
 + *     is legal, and `swym` immu18[17:12] != 0 => ILLI (m19-gem5-001).

@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/irqflags.h b/arch/dadao/include/asm/irqflags.h
 new file mode 100644
-index 000000000..5d1a6ed02
+index 000000000..b3fb66094
 --- /dev/null
 +++ b/arch/dadao/include/asm/irqflags.h
 @@ -0,0 +1,112 @@
@@ -15,7 +15,7 @@ index 000000000..5d1a6ed02
 +/*
 + * DADAO has no interrupt-enable state bit.  ADR-0065 D4 leaves the per-mode
 + * gate in the **running mode monitor's** `cg15 rc2`
-+ * (`cfx_<monitor>_async_intr_mask`, DADAO-12 §4.1-§4.4/§5.4).  The bit index is
++ * (`cfx_<monitor>_async_intr_mask`, DADAO-12).  The bit index is
 + * the *source cfxha* (`TIMER` = 15, `PMEM_DMA` = 32), `0 = allow`, `1 = mask`,
 + * and the reset value is all ones.
 + *

@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOMCInstLower.cpp b/llvm/lib/Target/DADAO/DADAOMCInstLower.cpp
 new file mode 100644
-index 000000000..81ffe0656
+index 000000000..4da1e42c1
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOMCInstLower.cpp
 @@ -0,0 +1,157 @@
@@ -143,7 +143,7 @@ index 000000000..81ffe0656
 +    // `%pcrel_lo(label)` form).  The emitter turns that into R_DADAO_PCREL_LO,
 +    // and the ELF writer folds the local label into section symbol + addend =
 +    // site address, which is the pairing information the linker needs
-+    // (contract-elf.md §3.1/§3.2).  A bare MO_MCSymbol use (jump-table labels)
++    // (contract-elf.md). A bare MO_MCSymbol use (jump-table labels)
 +    // keeps the plain expression as before.
 +    if (MO.getTargetFlags() & DADAO::MO_PCREL_LO)
 +      return MCOperand::createExpr(MCSpecifierExpr::create(

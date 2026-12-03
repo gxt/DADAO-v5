@@ -5,7 +5,7 @@ What it does, in order:
 
 1. `make ARCH=dadao ... vmlinux` in the out-of-tree build directory resolved by
    `tools/linux/paths.py` (the real kernel build, not a hand-linked object).
-2. Product assertions from `contract-linux-boot` §3.1 / §3.3:
+2. Product assertions from `contract-linux-boot` / :
      * ELF64, big endian, `e_machine = 0x0DA0`, `ET_EXEC`;
      * `e_entry = 0x0200_0010_0000` (`kernel_base`);
      * only `PT_LOAD` plus non-loading `PT_GNU_STACK`/`PT_NOTE`;

@@ -15,7 +15,7 @@
      （分类表 = 语义文法，不是数量快照），要求 **派生的规则集合 == 记录的
      `rule_refs` 集合**（逐 id 双向；未知表达式 ⇒ FAIL，判据不可静默放宽）。
   6. 仅 FP 专属规则（dst_rf0/encode_fp_root_n）不得被 scope != fp 的记录引用。
-  7. 交叉断言（SPEC-089t §2.9）：每个 scope: fp 记录的 `rule_refs` 集合 ==
+  7. 交叉断言（SPEC-089t）：每个 scope: fp 记录的 `rule_refs` 集合 ==
      `fp_semantics.yaml` 同 id 的 `legality_refs` 集合（三方一致：
      `opcodes.legality` 表达式 ↔ `opcodes.rule_refs` ↔ `fp_semantics.legality_refs`）。
   8. 合规版本头：`contract-fp.md` 首个版本头行含 `[SimRISC-` 引用。
