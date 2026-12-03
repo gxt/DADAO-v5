@@ -58,7 +58,10 @@ import build_musl as bm  # noqa: E402
 import paths  # noqa: E402
 import toolchain_id as tid  # noqa: E402
 
-REMEDY = "run 'make build-musl-shared JOBS=8' (it rebuilds and reinstalls)"
+REMEDY_STATIC = ("run 'make build-musl JOBS=8' (it rebuilds lib/crt*.o and "
+                 "lib/libc.a)")
+REMEDY_SHARED = ("run 'make build-musl-shared JOBS=8' (it rebuilds and "
+                 "reinstalls libc.so)")
 
 #: ISS-left-023: the static products the suite links against; each must be the
 #: current build's bytes in the sysroot, not an earlier install.
@@ -148,16 +151,23 @@ def run_static_checks(build_lib: Path, src_root: Path, current_src: str,
 
 
 def _newest_source_mtime(src_root: Path) -> float | None:
-    """Newest mtime under the musl source tree, ignoring the build products.
+    """Newest mtime under the musl source tree, ignoring generated entries.
 
-    ``lib/`` holds the products under test and ``obj/`` the stamps, so both are
-    skipped; a source/header newer than ``libc.a`` means the archive predates
-    its inputs (a patch replay landed after the build).
+    ``lib/`` holds the products under test, ``obj/`` the stamps and generated
+    headers, and ``config.mak`` is written by ``./configure`` *after* a build
+    may already have produced the products.  Treating that generated file as a
+    source input made every reconfigure -- e.g. the static<->shared mode switch
+    -- report a stale ``libc.a``/``crt1.o`` even though no source changed
+    (ISS-m20-511).  Its content is an input already covered by the source stamp
+    (``MUSL_CFLAGS``), and ``build_musl.py`` ties the crt objects to it directly
+    (``GENERATED_CRT_INPUTS``), so the generated set is skipped here exactly as
+    in ``build_musl.source_stamp``.  A real source/header newer than the
+    products still fails below.
     """
     newest: float | None = None
     for path in src_root.rglob("*"):
         rel = path.relative_to(src_root).parts
-        if not rel or rel[0] in (".git", "lib", "obj"):
+        if not rel or rel[0] in bm.SOURCE_STAMP_SKIP_TOP:
             continue
         try:
             if not path.is_file():
@@ -194,7 +204,7 @@ def run_checks(build_so: Path, inst_so: Path, link: Path, stored_tc: str | None,
     check("installed lib/libc.so present", "present",
           "present" if inst_so.exists() else "absent", inst_so.exists())
     if not (build_so.is_file() and inst_so.exists()):
-        print(f"check-musl-freshness: FAIL -- {REMEDY}")
+        print(f"check-musl-freshness: FAIL -- {REMEDY_SHARED}")
         return failed + 1
 
     # 3: the objects/link were produced by this clang/ld.lld.  The criterion is
@@ -263,7 +273,7 @@ def self_test() -> int:
     import shutil
     import tempfile
 
-    print("check-musl-freshness --self-test (baseline + 7 injections)")
+    print("check-musl-freshness --self-test (baseline + injections)")
     tmp_root = Path("/tmp/opencode/INFRA-101t")
     tmp_root.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="musl-freshness-selftest-",
@@ -419,6 +429,14 @@ def self_test() -> int:
 
         rc, _ = run_static()
         verdict("static products baseline", "0 failures", rc)
+        # ISS-m20-511: the generated config.mak must NOT count as a source
+        # input.  It is written by ./configure after a build may already have
+        # produced the products; a newer one says nothing about the sources.
+        config_mak = src_root / "config.mak"
+        config_mak.write_bytes(b"CFLAGS = -ffp-contract=off\n")
+        os.utime(config_mak, (old + 2_000_000, old + 2_000_000))
+        rc, _ = run_static()
+        verdict("config.mak excluded from source inputs", "0 failures", rc)
         # 8: a source input newer than the products => stale archive.
         mtime_backup = src_input.stat().st_mtime
         os.utime(src_input, (old + 1_000_000, old + 1_000_000))
@@ -479,7 +497,8 @@ def main() -> int:
             failed = run_static_checks(build_lib, bm.MUSL_SRC, current_src,
                                        stored_src)
             if failed:
-                print(f"check-musl-freshness: FAIL ({failed} check(s)) -- {REMEDY}")
+                print(f"check-musl-freshness: FAIL ({failed} check(s)) -- "
+                      f"{REMEDY_STATIC}")
                 return 1
             print("check-musl-freshness: PASS (static products current)")
             return 0
@@ -493,7 +512,8 @@ def main() -> int:
     failed += run_pic_checks(build_lib / bm.PIC_ARCHIVE, syslib / bm.PIC_ARCHIVE)
     failed += run_static_checks(build_lib, bm.MUSL_SRC, current_src, stored_src)
     if failed:
-        print(f"check-musl-freshness: FAIL ({failed} check(s)) -- {REMEDY}")
+        print(f"check-musl-freshness: FAIL ({failed} check(s)) -- "
+              f"{REMEDY_STATIC} / {REMEDY_SHARED}")
         return 1
     print("check-musl-freshness: PASS (installed libc.so built from the current "
           "musl sources + toolchain)")

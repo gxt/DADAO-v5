@@ -100,6 +100,15 @@ just as much as the sources do (ISS-332: libm contracted by clang's default FMA
 contraction is 3 ulp off in ``math/yn``), and ``config.mak`` records them in a
 file this digest skips; see ``source_stamp``.
 
+A fourth guard covers the *generated* build inputs (ISS-m20-511): musl's Makefile
+writes ``config.mak`` (configure) and ``obj/src/internal/version.h`` (make) but
+lists neither as a prerequisite of ``obj/crt/*.o``, so a reconfigure (e.g. the
+static/shared mode switch) or a version header regeneration left ``lib/crt1.o``
+older than the configuration that is on disk -- the mtime freshness gate then
+reported a stale product that no regular ``make`` would refresh.  Whenever those
+inputs are newer than the crt objects (see ``GENERATED_CRT_INPUTS``) this script
+drops the objects before ``make`` so the build refreshes them explicitly.
+
 Fail-closed: a missing toolchain, a missing source tree, any non-zero
 compile/assemble/link step or a failed ELF assertion is an error (rc=2 for
 setup problems, rc=1 for a failed check), never a silent skip.
@@ -337,6 +346,46 @@ BUILTINS_STAMP_REL = Path("obj") / ".dadao-builtins-stamp"
 # own input digest (configure writes config.mak; make writes obj/ and lib/).
 SOURCE_STAMP_SKIP_TOP = {".git", "obj", "lib", "config.mak"}
 
+# ── generated inputs that decide the crt objects (ISS-m20-511) ──────────────
+# musl's Makefile generates config.mak (configure) and obj/src/internal/version.h
+# (make, from VERSION/.git) but lists neither as a prerequisite of obj/crt/*.o:
+# the crt rules depend only on the .c file, crt_arch.h and the GENH headers.
+# `./configure` rewrites config.mak on every mode switch/reconfigure, so an
+# incremental `make` kept the previous lib/crt1.o while the file on disk was
+# newer; the mtime freshness gate then reported it stale (ISS-m20-511).
+# config.mak carries CFLAGS (ISS-332), so a crt object built before it is not
+# provably the product of the current configuration -- tie the two here instead
+# of editing the upstream Makefile (the port is a patch series).  version.h is
+# included for the same reason: it is generated under obj/ (outside the source
+# digest), so this mtime comparison is the only guard that sees a regeneration.
+CRT_OBJECTS = ("crt1.o", "crti.o", "crtn.o", "Scrt1.o", "rcrt1.o")
+GENERATED_CRT_INPUTS = (Path("config.mak"), Path("obj/src/internal/version.h"))
+
+
+def crt_stale_reason() -> str | None:
+    """Why the crt objects must be rebuilt from the current generated inputs."""
+    existing = [MUSL_SRC / "lib" / name for name in CRT_OBJECTS]
+    existing = [path for path in existing if path.is_file()]
+    if not existing:
+        return None  # a normal make creates them
+    oldest = min(path.stat().st_mtime for path in existing)
+    for rel in GENERATED_CRT_INPUTS:
+        path = MUSL_SRC / rel
+        if not path.is_file():
+            continue
+        mtime = path.stat().st_mtime
+        if mtime > oldest:
+            return (f"{rel} is newer than lib/crt*.o "
+                    f"({mtime:.0f} > {oldest:.0f})")
+    return None
+
+
+def drop_crt_objects() -> None:
+    """Delete the crt objects plus their lib/ copies so ``make`` refreshes them."""
+    for sub in ("obj/crt", "lib"):
+        for name in CRT_OBJECTS:
+            (MUSL_SRC / sub / name).unlink(missing_ok=True)
+
 
 def toolchain_stamp(tool_dir: Path = TOOLCHAIN_BIN) -> str:
     """One line per code-deciding toolchain binary: what the objects were built by.
@@ -548,6 +597,24 @@ def build_musl(jobs: int, reconfig: bool, shared: bool) -> int:
         print(f"build-musl: builtins changed => relink lib/{SONAME}")
     else:
         print("build-musl: incremental build")
+
+    # Generated inputs are not prerequisites of the crt objects (see
+    # GENERATED_CRT_INPUTS).  Refresh version.h first (its rule depends on
+    # VERSION/.git, and make could otherwise regenerate it after the crt
+    # objects were already considered up to date), then drop the crt objects
+    # whenever either generated input is newer than them.  A `make clean` above
+    # already removed lib/ and obj/, so this only runs on the incremental paths.
+    if not (changed or src_changed):
+        res = run(["make", "-s", "obj/src/internal/version.h"],
+                  cwd=MUSL_SRC, env=env)
+        if res.returncode != 0:
+            print(f"build-musl: FAIL (make version.h rc={res.returncode})\n"
+                  f"{res.stdout}", file=sys.stderr)
+            return 1
+        stale = crt_stale_reason()
+        if stale:
+            print(f"build-musl: {stale} => rebuild lib/crt*.o")
+            drop_crt_objects()
     make_cmd = ["make", f"-j{jobs}"]
     if shared:
         make_cmd.append(f"LIBCC={builtins}")
