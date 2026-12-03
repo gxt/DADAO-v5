@@ -30,7 +30,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-infra-029 | 2026-12-03 22:56 | 2 h | .work/evidence 保留 M19/M20，更早到期清理 |
+| m20-infra-029 | 2026-12-03 22:56 | 2 h | 运行期证据保留 M19/M20，更早到期清理 |
 | m20-integ-012 | 2026-12-03 22:46 | 4–6 h | SYS_CLOSE=A(no-op)/SYS_ELAPSED=A(宿主时钟)；SEE/SBI 0.8.4（等 013） |
 | m20-testcases-052 | 2026-12-03 22:23 | 4 h | libc dynamic malloc-brk-fail 根因修复（ISS-m20-038） |
 | m20-chipyard-014 | 2026-12-03 22:21 | 4 h | 签名 dump flush 竞争（ISS-m20-005 RTL 面；等 013） |
