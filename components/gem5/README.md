@@ -649,8 +649,10 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 - **服务表**：`BaseSemihosting` 的 **24 个 generic 服务** + v5 自定的
   `SYS_SYNCCACHE (0x19)` = 25，号值取 Arm Semihosting；适配器
   `src/arch/dadao/semihosting.{hh,cc}` 只提供 `State`（`rd16`/`rb16` 映射）与
-  `Result`（`rd8` 写出）两件东西——寄存器映射、大端打包、
-  `TranslatingPortProxy` 取参数块，服务语义全在共享层；
+  `Result`（`rd8` 写出）两件东西——寄存器映射、大端打包、取参数块，服务语义
+  全在共享层。取参数块的 proxy 按工作负载选（`m20-gem5-016`）：FS
+  （`DadaoISA::FsWorkload`）用 `System::physProxy` **PA 直通**（`contract-semihosting`
+  §2：指针一律 PA、不经页表），SE 用 `TranslatingPortProxy`（其 guest 传 VA）；
   `--dump-semihost-services` 打印实际表。
 - **宿主边界**：console（`SYS_WRITEC`/`SYS_WRITE0`）→ **宿主 stdout**
   （`--console-out <path>` 改写到宿主文件）；文件服务经共享层

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/semihosting.hh b/src/arch/dadao/semihosting.hh
 new file mode 100644
-index 0000000..71491c3
+index 0000000..0e8e99a
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.hh
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,247 @@
 +// DADAO FS semihosting (Kaiwu-Tiny): the DADAO ISA adaptor over gem5's
 +// generic BaseSemihosting.
 +//
@@ -21,12 +21,14 @@ index 0000000..71491c3
 +#include <type_traits>
 +
 +#include "arch/dadao/fs_machine.hh"
++#include "arch/dadao/fs_workload.hh"
 +#include "arch/dadao/regs/int.hh"
 +#include "arch/generic/semihosting.hh"
 +#include "base/bitfield.hh"
 +#include "mem/translating_port_proxy.hh"
 +#include "params/DadaoSemihosting.hh"
 +#include "sim/guest_abi.hh"
++#include "sim/system.hh"
 +
 +namespace gem5
 +{
@@ -120,6 +122,18 @@ index 0000000..71491c3
 +    static PortProxy &
 +    portProxyImpl(ThreadContext *tc)
 +    {
++        // contract-semihosting §2: service pointers -- the rb16 argument
++        // block and the SYS_WRITEC / SYS_WRITE0 character / string pointers --
++        // are physical addresses (PA) and must not be translated through the
++        // page table.  The FS machines (Kaiwu-Tiny / Kaiwu-Vast) therefore go
++        // straight to the system's physical proxy.
++        System *system = tc->getSystemPtr();
++        if (dynamic_cast<FsWorkload *>(system->workload) != nullptr)
++            return system->physProxy;
++
++        // SE keeps the translating proxy: its guest passes virtual addresses
++        // (the signature channel and the Tiny board shims call semihosting
++        // with VAs into the process image).
 +        static std::unique_ptr<PortProxy> proxy(
 +                new TranslatingPortProxy(tc));
 +        return *proxy;
