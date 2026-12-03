@@ -6,7 +6,7 @@
 **可并行分片**：否（共享 chipyard 源树/共享 sim 单写者；重建 → 校验 → 节点同步须一个写者串行）
 **预估**：2–4 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（主控机**共享** chipyard 源树 `.work/source/chipyard/` + 共享 sim `sims/verilator/`；`RISCV`/`firtool`/`openjdk-20` 环境见 `.tao/knowledge/nodes.md` §11）
 
 ## 背景（ISS-m20-200 / ISS-429）
