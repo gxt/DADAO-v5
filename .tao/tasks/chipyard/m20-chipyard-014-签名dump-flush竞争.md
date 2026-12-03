@@ -6,7 +6,7 @@
 **可并行分片**：否（同一 chipyard 补丁树单写者；定位/修复/注入/还原均在私有树，须一个写者串行）
 **预估**：4 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地（主控机私有 chipyard 树 + 私有 sim；`RISCV`/`firtool`/`openjdk-20` 环境见 `.tao/knowledge/nodes.md` §11）
 
 ## 背景（ISS-m20-005，RTL 面）
@@ -105,10 +105,55 @@ guest 侧把签名槽写成字节流、收尾经 semihosting 输出给 host，�
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：运行期证据目录内 `run.sh` A–G **PASS=31 FAIL=0**；`--flush-inject` H **PASS=7 FAIL=0**。
+**修改文件**：无源码/组件补丁改动（`components/chipyard` 0 diff）；任务书 + 运行期证据目录 `run.sh`（含 `bin/`/`work/`/`log/`）。私有树仅临时注入 `WumingSemi.cc`，`cp`+md5 还原（`5b0cc2ce…`，`git status` 空）。
 **验收结果**：
-**新发现/坑**：
-**遗留问题**：
+- **A 静态**：`SYS_WRITEC` `fputc→fflush→result`、`SYS_WRITE` `fwrite→fflush`、`SYS_EXIT` flush 后 `std::exit`、DPI 服务返回后才抬 `resp_valid`、核 `is(sSemi)` 只在 `io.semi.resp.valid` 完成（5 条相邻行断言）；注入删一条 `fflush` ⇒ 1 MISS（可达 FAIL）。
+- **B/C**：同 ELF 串行 20 次全 216 B、md5 唯一；62 路并发（各独立 `+semiout`）全 216 B。
+- **D**：`run_inst_tiny --books-root tests/inst --platforms chipyard --jobs 62`（私有 Tiny sim）**274/274**、0 空/短、`retry_count` 全 0（原始跑批即无空/短，非重试掩盖）；另 6 轮同口径复跑共 1644 例 0 次（`log/support/repeat.log`）。
+- **E 根因复现（注入）**：4 线程共用同一 `+semiout` ⇒ **57/60** 空/短（45 次 0 字节、12 次截断），**全部 rc=0**（多轮 55–57/60 波动、全 rc=0）。
+- **F 对照（隔离即绿）**：同负载各用独立 out ⇒ **0/60**。
+- **H 删 flush 对照**：去掉 `SYS_WRITEC` 逐字节 flush 重建 ⇒ 运行中采样 0 B、退出后仍 **216 B**（`std::exit` flush）⇒ 删 flush 不复现历史症状。
+- **G 门控**：`check-patch-tree` 私有树 480 patches / **0 problem**；`check-component-changelog`/`check-index-blobs`/`check-spec-drift`/`check_issues` rc=0；`check_cfx02_regs` **179/179**（私有 Vast sim，1432 B）；Vast/Tiny 私有 sim 均重建 rc=0。
+- **旁证**：两套件同 work-dir 并发跑 ⇒ 16 处 `ld.lld` SIGBUS/失败（`log/support/collide.b.log`），证明共享产物被并发写。
+**新发现/坑**：根因**不是** RTL flush（单次仿真确定性：1644 例、62 并发、md5 全等；dump 每字节 flush、exit 再 flush；每字节 `WRITEC` 的旧值只会给错值不会给 0 字节）。真因是**运行期产物路径别名**：`idl_four_way.py` 的 `--work-dir` 默认固定为共享 `.dadao/tests/harness/inst-asm/idl-four-way`（`run_inst_tiny.py` 已按 m13-testcases-021 用任务/pid 隔离默认目录，却被它显式覆盖）；两个并发套件 + `signature.run` 起跑前 `unlink` + 仿真器 `"wb"` 截断 ⇒ 读到 0/短流。故归属 **runner/infra**，按任务书边界 2 不在本件改 runner。
+**复核**：第 1 轮 Accepted（2026-12-04；31/31、H 7/7、独立注入删 fflush ⇒ 2 FAIL/还原绿、274/274 0 空/短）。
+
+**遗留问题**：① **ISS-m20-005 未关闭**——RTL 面无缺陷（**本件无 RTL 修复，仅定位 + 证据**）；runner 修复任务已立为 `m20-idl-004`（`idl_four_way.py` 默认 work-dir 加 `DADAO_TASK_ID`/pid 标记 + `signature.run` 不再预 `unlink` 共享路径），由 `m20-idl-004` 合入后以 `resolved_by` 关闭 005，**本件不关**。② `m20-idl-003` 的 3 次重试仍可作兜底，但它掩盖的是 runner 缺陷（还会以 ELF SIGBUS 形态出现），不应作为唯一防线。
 
 ## 审阅记录
+
+#### 第 1 轮 engineer 自审
+
+审查方式：自主逐行审查运行期证据脚本与私有树改动；重跑 A–H 全段、门控与注入/还原。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| F1 单进程反复跑复现不出 0 字节，是否未复现而臆断？ | ✅已核 | 未臆断：RTL 单跑 1644 例 + 62 并发 md5 全等 | B/C/D |
+| F2 是否 A（核 store 未全局可见就 lift sSemi）？ | ❌不成立 | 核 store 等 D 响应、Tiny 无 cache；且每字节 `WRITEC` 若读旧值只会给错值不会给 0 字节 | A/D |
+| F3 是否 B（`WumingSemi.cc` 状态未复位）？ | ❌不成立 | `wuming_semi_begin` 重置 `S/缓存`；单跑 1644 例逐字节全对 | D |
+| F4 是否 C（host 早读/文件别名）？ | ✅定位为跨进程 out 别名 | 共享 work-dir + 预 unlink + `"wb"` 截断 | E 56/60 全 rc=0；F 0/60 |
+| F5 任务要求改 RTL 与边界 2 冲突 | ✅按边界处置 | 未改 RTL/runner；完成区给归属与另立任务建议 | 完成区 |
+| F6 证据脚本注入须可达 FAIL | ✅已核 | A 删 flush ⇒ 1 MISS；E 注入 ⇒ 红；F 对照 ⇒ 绿 | A/E/F |
+| F7 私有树临时改动是否还原 | ✅已核 | `cp`+md5 = `5b0cc2ce…`；`git status` 空 | A 段 |
+
+#### 第 1 轮 reviewer 验收
+
+审查方式：独立重跑运行期证据脚本（仓库根执行运行期证据目录内 `run.sh`，A–G 与 `--flush-inject`）、主工作树拒绝执行复核、独立注入反例并 `cp`+md5 还原；逐行核 RTL 时序补丁与 runner 源码；核工作区快照与 `components/chipyard` 0 diff。
+
+**重跑记录（均为我本人输出）**：
+- `bash 运行期证据目录内 run.sh` → `EXIT=0`，`PASS=31 FAIL=0`。分段：B 20 次全 216 B、md5 唯一；C 62 路全 216 B；D `274/274`、0 空/短、`retry_count` 合计 0（另从证据目录 `log/D-records.json` 独立重算：274 条、chipyard 274、retry 合计 0，唯一 0 字节项 `undi_reserved` 检查点 0 属合法）；E `runs=60 bad=56 zero=41 short=15 bad_rc={0}`（完成区记 57/60=45+12，落在其自述 55–57/60 波动内）；F `bad=0`；G `12 patch set(s), 480 patches OK`、`check_cfx02_regs: PASS (179 records, 1432 bytes)`、其余门控 rc=0。
+- `ONLY=H bash … --flush-inject` → `EXIT=0`，`PASS=7 FAIL=0`（green `mid=2 final=216`；noflush `mid=0 final=216`）。
+- 主工作树执行 → `refusing to run in the main worktree`、`EXIT=2`（仓库根判据可达）。
+- 独立注入：备份 `WumingSemi.cc.patch`（md5 `3d713a24…`）→ 删 `step_writec` 的 `fflush` → `ONLY=A` → `PASS=2 FAIL=2`、`EXIT=1`（`MISS writec fputc→fflush→result`）→ `cp` 还原 → md5 相等 → `ONLY=A` → `PASS=4 FAIL=0`、`EXIT=0`。
+- 快照对账：验收前后任务工作树均仅任务书 1 处改动、主工作树干净；`components/chipyard` `git diff` 为空；补丁 md5 还原为 `3d713a24…`；`run.sh` 未被改动（md5 `23c12634…`）。
+
+**约束核验**：`components/chipyard` 0 diff 属实（无 RTL 改动）；runner/`spec/`/契约/`Makefile` 无改动；完成区 17 行、无 `.work/**` 与运行期路径；证据脚本只重跑+注入、未代写；未提交 git；禁项（`pkill -f`、`checkout/restore/stash`）未触碰。
+
+**根因结论独立核验（我自证，非采信转述）**：① 无 flush 缺口——补丁源 `step_writec` `fputc→fflush→result`、`step_write` `fwrite→fflush`、`step_exit_block` flush 后 `std::exit`；`wuming_semi_word` 返回 0（=服务含 flush 已完成）才置 `resp_valid`；核 `is(sSemi)` 只在 `io.semi.resp.valid` 完成。② 确定性排除 RTL 竞争——同 ELF 20 次 md5 全等、274+6×274 例 0 方差（RTL 仿真确定性 ⇒ 偶发竞争不成立）；静态旁证 `WumingTileParams` icache/dcache 均 `None`。③ 真因在 runner 共享路径——`signature.run` 起跑前 `unlink(out)`、仿真器 `fopen(path,"wb")`、`idl_four_way.py` 默认 work-dir 固定在 `.dadao` 下共享路径且显式覆盖 `run_inst_tiny` 的任务/pid 隔离默认值（`check-idl`/`check-idl-full` 均不传 `--work-dir`）；E 共享 out 56/60 全 rc=0、F 独立 out 0/60；两套件同 work-dir 现场 16 镜像 build 失败（9 SIGBUS）+ 94 次首试 0 字节（日志内部一致：16 = 274−258）。
+
+**判决：Accepted**（附 finding，不另开返工轮）
+- F1（文档级）：完成区与脚本标签写「6 条相邻行断言」，现场 `A-order.log` 实为 **5** 条（5 个 needle）；由 architect 收尾改字，不影响门控（判据为「全部 needle 在场」）。
+- F2（非本件，须写明）：`ISS-m20-005` 仍 `open`/`resolved_by: null`——本件无 RTL 修复，仅定位 + 证据；须待 runner 修复任务（`idl_four_way` 默认 work-dir 隔离 + `signature.run` 不再预 `unlink`）合入后才以 `resolved_by` 关闭 005，任务书遗留问题已写清。
+- F3（门控，基线红非本件回归）：写入本记录后重跑 `make check-knowledge-refs` → 本任务工作树 **FAIL**，唯一具体 `.work/**` 引用在 gem5 任务书第 76 行（本任务未改该文件、我新增段落 0 条具体引用 ⇒ 错误集与分支基线逐行相同）；同命令在主工作树（master）`PASS`、`EXIT=0`，master 已把该行改为「运行期私有源树」。按 AGENTS §4 基线红判据记 **KNOWN-RED**，architect 合入 master 后复跑即绿。
+- 未重跑项（已核日志内部一致性、采信）：两套件同 work-dir 并发现场（各 jobs=31 合 62，16 build 失败 / 94 首试 0 字节），因超档位成本未重跑。
