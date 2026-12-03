@@ -1,6 +1,6 @@
 # DADAO Supervisor Execution Environment（SEE）
 
-> **版本：0.8.3**（与 SBI 版本号一致，同步更新）
+> **版本：0.8.4**（与 SBI 版本号一致，同步更新）
 
 本文档定义DADAO主管系统运行环境（Supervisor Execution Environment, SEE）的体系结构规范，涵盖地址空间组织、处理器资源管理、核芯功能扩展设计、外设资源抽象及运行模式定义等内容。
 
@@ -1189,6 +1189,10 @@ if temp_allowed != 0 and inner_run_mode <= cfx_hart_async_switch_run_mode:
 ## 附录：版本与变更记录
 
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期；`-rc` 段只在确有未发布改动时新开。
+
+### 0.8.4（2026-12-04）
+
+- **随 SEE/SBI 互锁组升 0.8.4**：semihosting 的 `SYS_CLOSE` 标准句柄 no-op 与 `SYS_ELAPSED` 时基口径落在 `Kaiwu §5.3`；本册运行模式、异常、寄存器与地址空间语义不变。
 
 ### 0.8.3（2026-12-03）
 

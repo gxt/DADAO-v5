@@ -363,6 +363,33 @@ def _svc_close():
     return build_rom(prog, data), b"", exp
 
 
+# -- acc 4: SVC_CLOSE of an unopened standard handle ------------------------
+@case("svc_close_std",
+      "SYS_CLOSE(1) on an unopened standard handle is a no-op; WRITE(1) still works",
+      services=[0x02, 0x05])
+def _svc_close_std():
+    # contract-semihosting §3 / spec/Kaiwu §5.3 (user ruling 2026-12-03):
+    # closing an unopened standard handle 1/2 returns 0 and leaves it writable.
+    # rd8 is overwritten by the following SYS_WRITE, so the CLOSE result is
+    # spilled to RAM and read back into rd50 for the final dump comparison.
+    prog = set_addr(1, RAM_BASE)
+    prog += load_rd(9, 1)
+    prog += [st_o(9, 1, K_SVC + 0)]            # block{handle=1}
+    prog += sh_call(0x02, RAM_BASE + K_SVC)    # CLOSE(1) => 0 (no-op)
+    prog += [st_o(8, 1, K_SVC2 + 24)]          # spill CLOSE result
+    prog += load_rd(9, 1)
+    prog += [st_o(9, 1, K_SVC2 + 0)]           # WRITE block{handle=1}
+    prog += load_rd(9, RAM_BASE + K_BUF)
+    prog += [st_o(9, 1, K_SVC2 + 8)]           # ... buffer pointer
+    prog += load_rd(9, 1)
+    prog += [st_o(9, 1, K_SVC2 + 16)]          # ... one byte
+    prog += sh_call(0x05, RAM_BASE + K_SVC2)   # WRITE(1) => 0 unwritten
+    prog += [ld_o(50, 1, K_SVC2 + 24)]         # rd50 = CLOSE result
+    prog += exit_seq(0x38)
+    exp = {"exit": 0x38, "rd8": 0, "rd50": 0, "out": b"K"}
+    return build_rom(prog, {K_BUF: b"K"}), b"", exp
+
+
 # -- acc 4: SVC_WRITEC ------------------------------------------------------
 @case("svc_writec", "SYS_WRITEC writes one byte to the console",
       services=[0x03])

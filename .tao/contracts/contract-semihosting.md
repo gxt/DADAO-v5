@@ -1,8 +1,8 @@
 # semihosting 合约（M5）
 
-> **版本：0.8.3** [DADAO-22 §1. 调用约定][DADAO-12 §1. 运行模式与核芯功能扩展]
+> **版本：0.8.4** [DADAO-22 §1. 调用约定][DADAO-12 §1. 运行模式与核芯功能扩展]
 >
-> **来源**：决策 `.tao/adr/adr-0020-see-semihosting.md`（`ADR-0020`，Accepted，`D1`–`D8`/`D14`）；规范正文 `spec/Kaiwu-测试机运行环境.md §5`（v5 自定）；调用约定引用 `spec/DADAO-22-SBI-主管系统二进制接口.md`（0.8.3）、`spec/DADAO-21-ABI-应用程序二进制接口.md`（0.9.2）；服务号值语义取自 Arm Semihosting（`Semihosting for AArch32 and AArch64`）。
+> **来源**：决策 `.tao/adr/adr-0020-see-semihosting.md`（`ADR-0020`，Accepted，`D1`–`D8`/`D14`）；规范正文 `spec/Kaiwu-测试机运行环境.md §5`（v5 自定）；调用约定引用 `spec/DADAO-22-SBI-主管系统二进制接口.md`（0.8.4）、`spec/DADAO-21-ABI-应用程序二进制接口.md`（0.9.2）；服务号值语义取自 Arm Semihosting（`Semihosting for AArch32 and AArch64`）。
 >
 > **范围**：v5 测试机 semihosting——入口判定（tag）、调用约定、完整 25 服务表、返回机制、停机（`SYS_EXIT`）、已知风险。SEE/HEE 运行环境见 `contract-see.md`。
 >
@@ -65,6 +65,8 @@
 
 - `SYS_SYNCCACHE (0x19)` 在 Arm Semihosting `Release 2.0` 中列为保留号；v5 沿用共享层既有号值并纳入服务集。[ADR-0020 D3]
 - `SYS_ISTTY (0x09)`：句柄指向**已打开**文件/设备时返回该文件/设备的**真实 isatty**（普通文件恒 `0`，终端设备 `1`）；**未打开的标准句柄 `0`/`1`/`2`** 返回底层设备（宿主控制台/console chardev）的真实 isatty，**不硬编码 `1`**。[Machine-01 §5.3]
+- **`SYS_CLOSE (0x02)` 标准句柄**：关闭**未打开的标准句柄 `1`/`2`** 是 **no-op**——返回 `0`，句柄保持不变、**仍可写**（仍指向原控制台）；已打开的句柄仍正常关闭（返回 `0` 成功 / `−1` 失败）。不得因关闭未打开的标准句柄而返回 `−1`（EBADF）或释放/改写文件表项。[Machine-01 §5.3]
+- **`SYS_ELAPSED (0x30)`/`SYS_TICKFREQ (0x31)` 逐引擎口径**：tick **由实现定义**——**QEMU 可返回宿主时钟，gem5/chipyard 返回仿真 tick**，三者不可比；`SYS_TICKFREQ` 只描述该实现的 tick。`SYS_ELAPSED`/`gettimeofday` **不得**作性能/超时判据（改用 `cfx_time` 或指令数），测试侧按指令数/周期自检、**不逐秒比对**，三平台按实现分类记录、不做数值互比。[ADR-0058 D1][Machine-01 §5.3]
 
 ## §4 返回机制
 
@@ -98,6 +100,7 @@
 
 ## 附录 B：变更记录（v5 扩展）
 
+- **2026-12-04**：随 SEE/SBI 互锁组升至 0.8.4；`§3` 补 `SYS_CLOSE(1/2)` 未打开标准句柄 no-op（返回 `0`、句柄仍可写）与 `SYS_ELAPSED`/`SYS_TICKFREQ` 逐引擎时基口径（QEMU 宿主时钟 / gem5+chipyard 仿真 tick、不逐秒比对），正文同步 `Kaiwu §5.3`。
 - **2026-12-03**：随 SEE/SBI 互锁组升至 0.8.3；`§3` 补 `SYS_ISTTY` 标准句柄 `0`/`1`/`2` 与已打开文件的真实 isatty 语义（普通文件恒 `0`），正文同步 `Kaiwu §5.3`。
 - **2026-12-02**：随 SEE/SBI 版本升至 0.8.2（`ADR-0065` 现场寄存器重排）；semihosting 服务表与调用约定不变。
 

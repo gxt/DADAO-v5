@@ -1,6 +1,6 @@
 # SEE/HEE 运行环境合约（M5）
 
-> **版本：0.8.3** [DADAO-12 §1. 运行模式与核芯功能扩展][DADAO-22 §1. 调用约定]
+> **版本：0.8.4** [DADAO-12 §1. 运行模式与核芯功能扩展][DADAO-22 §1. 调用约定]
 >
 > **来源**：`spec/DADAO-12-SEE-主管系统运行环境.md`、`spec/DADAO-13-HEE-超管系统运行环境.md`、`spec/DADAO-22-SBI-主管系统二进制接口.md`、`spec/DADAO-23-HBI-超管系统二进制接口.md`、`spec/DADAO-21-ABI-应用程序二进制接口.md`、`spec/SimRISC-11`（核芯功能扩展）；测试机运行环境正文 `spec/Kaiwu-测试机运行环境.md`（v5 自定）；决策 `.tao/adr/adr-0020-see-semihosting.md`（`ADR-0020`，Accepted）与 `.tao/adr/adr-0004-test-machine.md`（`ADR-0004`，Accepted，rev. 2026-10-07 `R1`/`R3`）。
 >
@@ -187,6 +187,7 @@
 
 ## §7 变更记录（v5 扩展；版本随上游册）
 
+- **2026-12-04**：随 SEE/SBI 互锁组升至 0.8.4；semihosting `SYS_CLOSE` 标准句柄 no-op 与 `SYS_ELAPSED` 时基口径见 `contract-semihosting §3`，本合约 §1–§6 语义不变。
 - **2026-12-03**：随 SEE/SBI 互锁组升至 0.8.3；semihosting `SYS_ISTTY` 标准句柄语义见 `contract-semihosting §3`，本合约 §1–§6 语义不变。
 - **0.8.2 + 进入即屏蔽 / 现场寄存器重排 / `cfx_hart cg8`（2026-12-02，`m20-spec-008`，`ADR-0065`）**：同步异常、`trap`、异步进入时硬件先保存**进入前运行模式 monitor** 的 `cg15 rc2` 快照（`cg4 rc2`/`cg5 rc2`/`cfx_hart cg15 rc2`），再把**进入后运行模式 monitor 的 `cg15 rc2`** 全置 1；软件保存现场后再按策略开源。`cg4 rc2 = prev intr mask`、`rc3 = excp cause ip`（原「prev ip」改名）；`cg5 rc2 = escape intr mask`、`rc3 = escape ip`；`cfx_hart cg15 rc2 = async prev intr mask`、`rc3 = async cause ip`（原「async prev ip」改名）；monitor 异步掩码 `cg15 rc3` → `cg15 rc2`（`rc3` 保留读 0）；`cfx_hart cg8` 改为全只读 `rc0` current run mode / `rc1` current cfx code / `rc2` 保留 / `rc3` hart id / `rc4` cycle / `rc5` insn。版本随 SEE 册 **0.8.2**。[DADAO-12 §3.5 cg4 - 同步异常现场寄存器][DADAO-12 §3.6 cg5 - 退出异常现场寄存器][DADAO-12 §4.7 cfx_hart - hart management][DADAO-12 §5.2 异常进入流程][DADAO-12 §5.4 异步中断进入与退出][ADR-0065 D1–D7]
 

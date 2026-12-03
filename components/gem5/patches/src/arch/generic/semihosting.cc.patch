@@ -1,13 +1,25 @@
 diff --git a/src/arch/generic/semihosting.cc b/src/arch/generic/semihosting.cc
-index 543fc88..426bf88 100644
+index 543fc88..4cd4f9a 100644
 --- a/src/arch/generic/semihosting.cc
 +++ b/src/arch/generic/semihosting.cc
-@@ -212,8 +212,13 @@ BaseSemihosting::callOpen(
+@@ -212,8 +212,25 @@ BaseSemihosting::callOpen(
  BaseSemihosting::RetErrno
  BaseSemihosting::callClose(ThreadContext *tc, Handle handle)
  {
 -    if (handle > files.size()) {
 -        DPRINTF(Semihosting, "Semihosting SYS_CLOSE(%i): Illegal file\n");
++    // Closing a standard handle 1/2 the guest never opened is a no-op that
++    // returns 0 and leaves the handle usable (spec/Kaiwu §5.3,
++    // contract-semihosting §3, user ruling 2026-12-03).  The table does not
++    // pre-open 0/1/2, so this must be decided before the bound/empty check
++    // below and must not touch files[] (there is no entry to reset).
++    if ((handle == 1 || handle == 2) &&
++            (handle >= files.size() || !files[handle])) {
++        DPRINTF(Semihosting, "Semihosting SYS_CLOSE(%i): standard handle "
++                "no-op\n", handle);
++        return retOK(0);
++    }
++
 +    // Same handle bound as the other file services (ISS-358): the last valid
 +    // handle is files.size() - 1, and an unopened or already closed handle
 +    // (including the files[0] place-holder, which has no FileBase) is EBADF
@@ -18,7 +30,7 @@ index 543fc88..426bf88 100644
          return retError(EBADF);
      }
  
-@@ -261,7 +266,12 @@ BaseSemihosting::RetErrno
+@@ -261,7 +278,12 @@ BaseSemihosting::RetErrno
  BaseSemihosting::callWrite(
          ThreadContext *tc, Handle handle, Addr addr, size_t size)
  {
@@ -32,7 +44,7 @@ index 543fc88..426bf88 100644
          return RetErrno(size, EBADF);
  
      DPRINTF(Semihosting, "Semihosting SYS_WRITE(%x, %d)\n", addr, size);
-@@ -284,7 +294,7 @@ BaseSemihosting::RetErrno
+@@ -284,7 +306,7 @@ BaseSemihosting::RetErrno
  BaseSemihosting::callRead(
          ThreadContext *tc, Handle handle, Addr addr, size_t size)
  {
@@ -41,7 +53,7 @@ index 543fc88..426bf88 100644
          return RetErrno(size, EBADF);
  
      std::vector<uint8_t> buffer(size);
-@@ -316,7 +326,7 @@ BaseSemihosting::callIsError(ThreadContext *tc, int64_t status)
+@@ -316,7 +338,7 @@ BaseSemihosting::callIsError(ThreadContext *tc, int64_t status)
  BaseSemihosting::RetErrno
  BaseSemihosting::callIsTTY(ThreadContext *tc, Handle handle)
  {
@@ -50,7 +62,7 @@ index 543fc88..426bf88 100644
          return retError(EBADF);
  
      int64_t ret = files[handle]->isTTY();
-@@ -330,7 +340,7 @@ BaseSemihosting::callIsTTY(ThreadContext *tc, Handle handle)
+@@ -330,7 +352,7 @@ BaseSemihosting::callIsTTY(ThreadContext *tc, Handle handle)
  BaseSemihosting::RetErrno
  BaseSemihosting::callSeek(ThreadContext *tc, Handle handle, uint64_t pos)
  {
@@ -59,7 +71,7 @@ index 543fc88..426bf88 100644
          return retError(EBADF);
  
      int64_t ret = files[handle]->seek(pos);
-@@ -344,7 +354,7 @@ BaseSemihosting::callSeek(ThreadContext *tc, Handle handle, uint64_t pos)
+@@ -344,7 +366,7 @@ BaseSemihosting::callSeek(ThreadContext *tc, Handle handle, uint64_t pos)
  BaseSemihosting::RetErrno
  BaseSemihosting::callFLen(ThreadContext *tc, Handle handle)
  {

@@ -40,6 +40,12 @@ owner = "testcases"
 [files."run_picolibc_tests_tiny.py"]
 owner = "testcases"
 
+[files."run_semi_close_elapsed_probe.py"]
+owner = "testcases"
+
+[files."semi_close_elapsed_probe.c"]
+owner = "testcases"
+
 [files."runtime.yaml"]
 owner = "testcases"
 
