@@ -270,7 +270,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 - **载荷来源**：任务在 `tools/infra/private_source.sh <c> <task-id>` 的私有树内生成综合载荷（如 `make verilog`）；**禁止**写 `<repo>/.work/source/<c>`、`.work/build`、`.work/log`。日志/证据写任务自己的证据目录。
 - **载荷身份**：生成 `payload.manifest`（文件清单 + md5）；节点侧先 `md5sum -c` 校验，不一致拒绝运行。
 - **节点目录**：`~/m19/<payload-id>/<freq>/`，只放载荷 + tcl + DPI stub + `run_flow.sh`；**不传仓库、不写节点仓库**。`payload-id` 取 manifest md5 前缀。
-- **槽位与并发**：主会话分配 `node × freq`（如 `207=50`、`208=100`、`zzx=备用`）；任务用 `mkdir ~/m19-slot-<freq>` 原子占位，结束删除。`make verilog` 的 sbt 缓存要串行或按任务隔离（`-Dsbt.global.base`），conda 环境只读。
+- **槽位与并发**：主会话分配 `node × freq`（如 `207=50`、`208=100`、`zzx202=备用`）；槽位**必须带 owner**（`mkdir ~/m19-slot-<freq>/<task-id>`，或先写 `owner` 再原子改名），**只允许删除自己 owner 的槽**；任何 `rmdir`/`rm -rf` 别人的槽一律禁止（2026-12-04 实测事故：`m19-integ-003` 无条件 `rmdir ~/m19-slot-100`，把 `m19-chipyard-023` 在 server207 的占位删掉，两者并发 2 h；时序不受影响但墙钟翻倍、且事后难以追溯）。清理/收尾脚本必须按 owner 过滤并打印 `skip foreign slot`。`make verilog` 的 sbt 缓存要串行或按任务隔离（`-Dsbt.global.base`），conda 环境只读。
 - **数字效力**：合并前任务综合的数字标 **`candidate`**，只作趋势/找锥，不作验收结论；合并后由主会话生成 **`canonical`** 载荷（master 补丁集）并同步节点，作为官方数字（建议由里程碑收口任务复核）。
 - **节点仓库同步**：`sync-node-repo` 只在**合并后**由主会话执行；任务期间节点仓库保持不动。纯综合不需要节点仓库。
 - **用完即清**：节点 `~/m19/<payload-id>/` 全部删除；核对 `ls` 无残留；杀进程只按自己的 PID/进程组（`setsid`/`killpg`），**禁** `pkill -f <通用名>`。收尾在完成区写明「节点目录已清、无残留 Vivado」。
