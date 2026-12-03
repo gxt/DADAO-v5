@@ -10,8 +10,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 freq=${1:-50}
 threads=${2:-32}
 synth_dir=${3:-runtimeoptimized}
-place_dir=${4:-Default}
-route_dir=${5:-Default}
+place_dir=${4:-AltSpreadLogic_high}
+route_dir=${5:-Explore}
 
 cd "$here" || exit 90
 mkdir -p logs out

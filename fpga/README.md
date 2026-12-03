@@ -5,9 +5,9 @@ Genesys2 (`XC7K325T-2FFG900C`).  This directory contains only the board shell:
 pin/clock constraints, the clock/reset wrapper, the non-project Vivado flow and
 the programming script.  It does not contain the CPU RTL.
 
-Current scope (m19-fpga-002): build a bitstream and verify timing/DRC.  No
-board is attached, nothing is programmed, and the UART/TSI pins are reserved
-but not connected (that is `m19-chipyard-019` and later work).
+Current scope (m19-fpga-003): build a bitstream and verify timing/DRC on the
+post-`m19-chipyard-018` RTL.  No board is attached, nothing is programmed, and
+the UART/TSI pins are still reserved (wiring is `m19-fpga-004`).
 
 ## Layout
 
@@ -86,10 +86,24 @@ DPI stubs and flow scripts into a staging payload, writes `payload.manifest`
 the checksums there, runs Vivado, retrieves `out/` and `logs/`, and removes the
 node directory.  Nothing is written into the node's git repository.
 
-At 50 MHz the default place/route directives are `Explore` (the plain
-`Default` directives leave the design at WNS -0.483 ns); at 100 MHz they stay
-`Default` because that run is only an extra data point.  Override with
-`--place-dir` / `--route-dir` if needed.
+Placement defaults to `AltSpreadLogic_high` and routing to `Explore`, the same
+values in `vivado.tcl`, `run_flow.sh` and `build.sh`.  Both defaults are
+measured, not guessed: in the `m19-chipyard-018` payload, 100 MHz with the
+plain `place_design -directive Default` leaves **262 node overlaps**
+(high-fanout reset-synchronizer and register-file nets) after 5 h 14 m and
+`route_design` aborts, while `AltSpreadLogic_high` places legally and routes to
+WNS -7.702 ns; at 50 MHz (this board build) it is also the best of the three
+measured directives.  Override with `--place-dir` / `--route-dir` if needed.
+
+50 MHz, routed, 104,369 endpoints, shell included, after `m19-chipyard-018`:
+
+- `Default` / `Default` - WNS +0.032, TNS 0.000, 0 failing
+- `Explore` / `Explore` - WNS +0.138, TNS 0.000, 0 failing
+- `AltSpreadLogic_high` / `Explore` - WNS **+0.550**, TNS 0.000, 0 failing
+
+The +0.550 ns margin clears the 0.5 ns target by 0.05 ns.  The worst path is
+the writeback producer mux (`qBeat_7_reg[0] -> wbRaData_reg[4]/D`, 19.078 ns,
+79% route), which is what `m19-chipyard-020` is meant to shorten.
 
 Outputs: `top_genesys2_<freq>mhz.bit`, `routed.dcp`, `synth.dcp`,
 `util_*.rpt`, `timing_summary.rpt`, `worst_paths.rpt`, `drc.rpt`,
@@ -120,6 +134,10 @@ volatile (JTAG); SPI flash programming is intentionally not scripted here.
   (TSI port), `fpga-004` (pin/wiring) and `fpga-005` (tohost result path).
   `WumingLoadMem` is likewise simulation-only: its stub never issues a
   TileLink request and only releases `initDone`.
+- At 100 MHz the plain `Default` placer does not converge (measured on the
+  chipyard payload): it reports 262 node overlaps and `route_design` aborts
+  after ~5 h.  That is why the flow default is `AltSpreadLogic_high`; do not
+  "simplify" it back to `Default`.
 - `make verilog` says "Nothing to be done" if `generated-src/...` already
   exists.  Remove that directory and `.classpath_cache/chipyard.jar` before a
   rebuild when the RTL/patch set changed.

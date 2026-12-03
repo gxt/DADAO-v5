@@ -19,8 +19,8 @@
 #   --node HOST        build node (default server207)
 #   --threads N        Vivado maxThreads (default 32)
 #   --out-dir DIR      local directory for the retrieved out/ tree
-#   --place-dir D      place_design -directive (default: Explore at 50 MHz, Default at 100)
-#   --route-dir D      route_design -directive (default: Explore at 50 MHz, Default at 100)
+#   --place-dir D      place_design -directive (default AltSpreadLogic_high)
+#   --route-dir D      route_design -directive (default Explore)
 #   --synth-dir D      synth_design -directive (default runtimeoptimized)
 #   --keep             keep the node payload directory (default: remove it)
 #
@@ -67,10 +67,12 @@ case "$FREQ" in
     50|100) ;;
     *) echo "build.sh: --freq must be 50 or 100 (MMCM VCO is 1000 MHz)" >&2; exit 2;;
 esac
-# 50 MHz needs timing-driven place/route to converge; 100 MHz is reported as a
-# non-closing extra data point.
-[ -n "$PLACE_DIR" ] || { [ "$FREQ" = 50 ] && PLACE_DIR=Explore || PLACE_DIR=Default; }
-[ -n "$ROUTE_DIR" ] || { [ "$FREQ" = 50 ] && ROUTE_DIR=Explore || ROUTE_DIR=Default; }
+# Placement default is AltSpreadLogic_high: the plain Default placer leaves
+# 262 node overlaps at 100 MHz and route_design aborts, and at 50 MHz it is
+# also the best measured directive (m19-fpga-003).  100 MHz is reported as a
+# non-closing extra data point; it still needs the same place directive.
+: "${PLACE_DIR:=AltSpreadLogic_high}"
+: "${ROUTE_DIR:=Explore}"
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 STAGE_ROOT="$ROOT/.work/fpga/m19-fpga-002"
