@@ -26,7 +26,11 @@ tools/host/build.sh
 dadao_tsi_host --transport=mock:<file> [options]
 dadao_tsi_host --transport=uart:<tty>:<baud> [options]
 
-  --load=<file>@<offset>   装载 payload 到 SRAM_BASE+offset（可重复；0x/十进制）
+  --load=<file>@<offset>   装载 payload 到 SRAM_BASE+offset 并放核（可重复）
+  --write=<file>@<offset>  原样写 SRAM_BASE+offset，不放核（可重复；4 字节对齐）
+  --read=<offset>@<len>    读 SRAM_BASE+offset 的 len 字节，打印一行
+                           `READ <绝对地址> <len> <hex>` 后退出 0
+                           （4 字节对齐；可重复）
   --trace=<file>           逐条记录 TSI 访存（`R/W <addr> <len>`）
   --uart-timeout-ms=<n>    UART 每字读超时（默认 10000）
   --allow-system           放开 SYS_SYSTEM（spec §5.6 已登记风险，默认拒绝）
@@ -35,8 +39,10 @@ dadao_tsi_host --transport=uart:<tty>:<baud> [options]
 ```
 
 `mock:<file>` 是一份 256 KiB 的平坦 SRAM 文件镜像（文件偏移 = TSI 地址 −
-`0xffff_ff00_0000`），供测试与无板验证。`uart:<tty>:<baud>` 是真实板上通道，
-本任务只要求编译、参数解析与打开失败时的明确 rc，未上板验证。
+`0xffff_ff00_0000`），供测试与无板验证。`uart:<tty>:<baud>` 是真实板上通道；
+Genesys2 上板流程 `fpga/genesys2/uart_bringup.sh` 用 `--read` 连续读
+`VERSION`、用 `--write` + `--read` 做写-读回（≥256 B），并用 SRAM 外地址触发
+白名单拒绝（`--trace` 为空证明没有发起事务）。
 
 ## 端序（零 fesvr 补丁）
 
@@ -111,7 +117,8 @@ python3 tests/unit/host/check_dadao_tsi_host.py
 只用 `mock:` 后端，覆盖：大端请求触发服务 / 同一逻辑值小端不触发（对照）、
 `SYS_WRITE0` 逐字节（非 ASCII + NUL）、`SYS_WRITE(fd=1)`、文件
 OPEN/WRITE/FLEN/SEEK/READ/CLOSE 往返、`SYS_EXIT` rc=0、`SYS_EXIT_EXTENDED`
-rc=3、非法服务、SRAM 外 payload、放核握手（VERSION/MAILBOX/字节一致/写序）。
+rc=3、非法服务、SRAM 外 payload、放核握手（VERSION/MAILBOX/字节一致/写序）、
+裸 `--read`/`--write`（不放核、白名单拒绝、非对齐）。
 `--target-endian=little` 只用于端序注入对照；`--only=<case,...>` 可选子集。
 
 UART 后端的 termios 配置与 16-bit 半字帧格式取自 chipyard
@@ -125,4 +132,5 @@ UART 后端的 termios 配置与 16-bit 半字帧格式取自 chipyard
 
 - 不启用 `--enable-dual-endian`，不装载 ELF（只接受平坦镜像 + 偏移）。
 - 不实现 device `0xFF` 以外的 HTIF 设备（显式报错）。
-- 不接板、不烧录；UART 通道未上板验证。
+- 不接板、不烧录；`uart:` 通道已就绪（`fpga/genesys2/uart_bringup.sh`），
+  真实板卡往返等用户在场时执行。

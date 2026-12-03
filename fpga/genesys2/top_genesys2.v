@@ -1,4 +1,4 @@
-// Genesys2 board wrapper for the chipyard `DigitalTop` (WumingTinyConfig).
+// Genesys2 board wrapper for the chipyard `DigitalTop`.
 //
 // Clock tree (no Block Design, no clk_wiz IP):
 //   AD12/AD11 200 MHz LVDS -> IBUFDS -> MMCME2_ADV (VCO 1000 MHz) -> BUFG
@@ -11,9 +11,14 @@
 // active-high reset); it is combined with MMCM LOCKED and synchronized to the
 // core clock (async assert, 3-stage sync release).
 //
-// FPGA-side I/O not used by this board-only build (UART, TSI serial link,
-// JTAG, debug) is tied off locally and kept off the pin list.  In particular
-// the USB-UART pins are only reserved in genesys2.xdc for m19-chipyard-019.
+// Host link (m19-fpga-004): the chipyard `WumingTinyFPGAConfig` DigitalTop
+// carries a testchipip TSI-over-UART port.  `uart_tsi_io_uart_txd` drives the
+// board USB-UART TX pin (Y23) and `uart_tsi_io_uart_rxd` samples its RX pin
+// (Y20); UARTToSerial derives `div = clockFreq / initBaudRate =
+// 50_000_000 / 115_200 = 434` inside the generated RTL.
+//
+// Other FPGA-side I/O not used by this board-only build (the debug `uart_0`,
+// TSI serial link, JTAG, debug) is tied off locally and kept off the pin list.
 
 `timescale 1ns / 1ps
 
@@ -25,7 +30,9 @@ module top_genesys2 #(
     input  wire sys_clk_p,     // AD12, 200 MHz LVDS
     input  wire sys_clk_n,     // AD11
     input  wire reset_btn_n,   // R19, active low push button
-    output wire fan_en         // W19, tie high to enable the fan
+    output wire fan_en,        // W19, tie high to enable the fan
+    output wire usb_uart_txd,  // Y23, TSI-over-UART TX to the host
+    input  wire usb_uart_rxd   // Y20, TSI-over-UART RX from the host
 );
 
     localparam real VCO_MHZ         = 1000.0;
@@ -126,7 +133,7 @@ module top_genesys2 #(
     assign fan_en = 1'b1;
 
     // ------------------------------------------------------------------
-    // chipyard DigitalTop (make verilog CONFIG=WumingTinyConfig)
+    // chipyard DigitalTop (make verilog CONFIG=WumingTinyFPGAConfig)
     // ------------------------------------------------------------------
     // Keep the DigitalTop outputs alive: no board pins are assigned to them in
     // this build, and without KEEP synthesis would trim the whole core because
@@ -140,6 +147,8 @@ module top_genesys2 #(
     (* keep = "true" *) wire unused_serial_out_valid;
     (* keep = "true" *) wire [31:0] unused_serial_out_bits;
     (* keep = "true" *) wire unused_uart_txd;
+    (* keep = "true" *) wire unused_uart_tsi_dropped;
+    (* keep = "true" *) wire [3:0] unused_uart_tsi_state;
     (* keep = "true" *) wire unused_clock_tap;
     (* keep = "true" *) wire unused_wuming_success;
 
@@ -167,6 +176,10 @@ module top_genesys2 #(
         .serial_tl_0_clock_in                    (clk_core),
         .uart_0_txd                              (unused_uart_txd),
         .uart_0_rxd                              (1'b1),
+        .uart_tsi_io_uart_txd                    (usb_uart_txd),
+        .uart_tsi_io_uart_rxd                    (usb_uart_rxd),
+        .uart_tsi_io_dropped                     (unused_uart_tsi_dropped),
+        .uart_tsi_io_tsi2tl_state                (unused_uart_tsi_state),
         .clock_tap                               (unused_clock_tap),
         .wumingSuccess                           (unused_wuming_success)
     );

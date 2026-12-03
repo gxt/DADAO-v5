@@ -33,11 +33,11 @@ set period  [expr {1000.0 / $freq}]
 file mkdir $outdir
 set_param general.maxThreads $threads
 
-puts "M19_FPGA003 freq=${freq}MHz period=${period}ns threads=${threads}"
-puts "M19_FPGA003 directives synth=${synth_directive} place=${place_directive} route=${route_directive}"
+puts "M19_FPGA004 freq=${freq}MHz period=${period}ns threads=${threads}"
+puts "M19_FPGA004 directives synth=${synth_directive} place=${place_directive} route=${route_directive}"
 
 # ---------------------------------------------------------------------------
-# Sources (chipyard `make verilog CONFIG=WumingTinyConfig` gen-collateral)
+# Sources (chipyard `make verilog CONFIG=WumingTinyFPGAConfig` gen-collateral)
 # ---------------------------------------------------------------------------
 set fl {}
 set fh [open "$here/filelist.f" r]
@@ -57,20 +57,20 @@ read_xdc "$here/genesys2.xdc"
 # ---------------------------------------------------------------------------
 # Synthesis / implementation
 # ---------------------------------------------------------------------------
-puts "M19_FPGA003 synth_design begin"
+puts "M19_FPGA004 synth_design begin"
 synth_design -top top_genesys2 -part $part -generic FREQ_MHZ=$freq -directive $synth_directive
-puts "M19_FPGA003 synth_design done"
+puts "M19_FPGA004 synth_design done"
 report_utilization -file "$outdir/util_synth.rpt"
 write_checkpoint -force "$outdir/synth.dcp"
 if {$stop_stage == 1} {
-    puts "M19_FPGA003 SYNTH_OK freq=${freq}"
+    puts "M19_FPGA004 SYNTH_OK freq=${freq}"
     exit 0
 }
 
 opt_design
 report_utilization -file "$outdir/util_opt.rpt"
 if {$stop_stage == 2} {
-    puts "M19_FPGA003 OPT_OK freq=${freq}"
+    puts "M19_FPGA004 OPT_OK freq=${freq}"
     exit 0
 }
 
@@ -86,7 +86,7 @@ set_property CFGBVS                          VCCO     [current_design]
 
 place_design -directive $place_directive
 route_design -directive $route_directive
-puts "M19_FPGA003 route_design done"
+puts "M19_FPGA004 route_design done"
 
 # ---------------------------------------------------------------------------
 # Reports + bitstream
@@ -103,6 +103,6 @@ write_checkpoint       -force "$outdir/routed.dcp"
 
 set bitfile "$outdir/top_genesys2_${freq}mhz.bit"
 write_bitstream -force $bitfile
-puts "M19_FPGA003 write_bitstream done $bitfile"
+puts "M19_FPGA004 write_bitstream done $bitfile"
 
-puts "M19_FPGA003 FLOW_OK freq=${freq}"
+puts "M19_FPGA004 FLOW_OK freq=${freq}"

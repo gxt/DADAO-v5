@@ -33,6 +33,11 @@ struct load_spec_t {
   uint64_t offset;
 };
 
+struct read_spec_t {
+  uint64_t offset;
+  size_t len;
+};
+
 void usage(FILE* out) {
   std::fprintf(
       out,
@@ -40,8 +45,13 @@ void usage(FILE* out) {
       "\n"
       "  --transport=mock:<file>      256 KiB flat file image (tests)\n"
       "  --transport=uart:<tty>:<baud> TSI over testchipip UART\n"
-      "  --load=<file>@<offset>       write payload at SRAM_BASE+offset\n"
-      "                               (repeatable; 0x or decimal offset)\n"
+      "  --load=<file>@<offset>       write payload at SRAM_BASE+offset and\n"
+      "                               release (repeatable; 0x or decimal)\n"
+      "  --write=<file>@<offset>      raw SRAM write at SRAM_BASE+offset, no\n"
+      "                               release (repeatable; 4-byte aligned)\n"
+      "  --read=<offset>@<len>        read len bytes from SRAM_BASE+offset and\n"
+      "                               print one READ line, then exit 0\n"
+      "                               (4-byte aligned; repeatable)\n"
       "  --trace=<file>               log TSI reads/writes (R/W addr len)\n"
       "  --uart-timeout-ms=<n>        per-word UART timeout (default 10000)\n"
       "  --allow-system               enable SYS_SYSTEM (documented risk)\n"
@@ -63,12 +73,41 @@ uint64_t parse_number(const std::string& text, const char* what) {
   return value;
 }
 
-load_spec_t parse_load(const std::string& arg) {
+load_spec_t parse_load(const std::string& arg, const char* option) {
   size_t at = arg.rfind('@');
   if (at == std::string::npos || at == 0 || at + 1 == arg.size()) {
-    throw std::runtime_error("--load wants <file>@<offset>: " + arg);
+    throw std::runtime_error(std::string(option) + " wants <file>@<offset>: " + arg);
   }
-  return load_spec_t{arg.substr(0, at), parse_number(arg.substr(at + 1), "--load offset")};
+  return load_spec_t{arg.substr(0, at),
+                     parse_number(arg.substr(at + 1), option)};
+}
+
+read_spec_t parse_read(const std::string& arg) {
+  size_t at = arg.find('@');
+  if (at == std::string::npos || at == 0 || at + 1 == arg.size()) {
+    throw std::runtime_error("--read wants <offset>@<len>: " + arg);
+  }
+  uint64_t offset = parse_number(arg.substr(0, at), "--read offset");
+  uint64_t len = parse_number(arg.substr(at + 1), "--read length");
+  if (len == 0 || len > SIZE_MAX) {
+    throw std::runtime_error("--read length out of range: " + arg);
+  }
+  return read_spec_t{offset, static_cast<size_t>(len)};
+}
+
+void check_range(uint64_t offset, size_t len, const char* option) {
+  // Bounds-check the offset before adding kSramBase so a wrapping offset can
+  // never land back inside the SRAM.
+  if (offset > dadao::kSramSize || len > dadao::kSramSize - offset) {
+    throw dadao::address_error(std::string(option) + ": " +
+                               std::to_string(len) + " bytes at offset " +
+                               std::to_string(offset) +
+                               " is outside the Tiny SRAM (no transfer started)");
+  }
+  if ((offset % 4) != 0 || (len % 4) != 0) {
+    throw std::runtime_error(std::string(option) +
+                             ": address/length must be 4-byte aligned");
+  }
 }
 
 std::vector<uint8_t> read_file(const std::string& path) {
@@ -98,6 +137,8 @@ int run(int argc, char** argv) {
   std::string transport_spec;
   std::string trace_path;
   std::vector<load_spec_t> loads;
+  std::vector<load_spec_t> writes;
+  std::vector<read_spec_t> reads;
   dadao::transport_options options;
   bool allow_system = false;
   bool exit_after_release = false;
@@ -110,7 +151,11 @@ int run(int argc, char** argv) {
     } else if (arg.rfind("--transport=", 0) == 0) {
       transport_spec = arg.substr(12);
     } else if (arg.rfind("--load=", 0) == 0) {
-      loads.push_back(parse_load(arg.substr(7)));
+      loads.push_back(parse_load(arg.substr(7), "--load offset"));
+    } else if (arg.rfind("--write=", 0) == 0) {
+      writes.push_back(parse_load(arg.substr(8), "--write offset"));
+    } else if (arg.rfind("--read=", 0) == 0) {
+      reads.push_back(parse_read(arg.substr(7)));
     } else if (arg.rfind("--trace=", 0) == 0) {
       trace_path = arg.substr(8);
     } else if (arg.rfind("--uart-timeout-ms=", 0) == 0) {
@@ -158,6 +203,14 @@ int run(int argc, char** argv) {
     std::fprintf(stderr, "dadao_tsi_host: loaded %zu bytes at 0x%llx\n",
                  payload.size(), static_cast<unsigned long long>(addr));
   }
+  for (const auto& write : writes) {
+    std::vector<uint8_t> payload = read_file(write.path);
+    check_range(write.offset, payload.size(), "--write");
+    uint64_t addr = dadao::kSramBase + write.offset;
+    if (!payload.empty()) memif.write_bytes(addr, payload.size(), payload.data());
+    std::fprintf(stderr, "dadao_tsi_host: wrote %zu bytes at 0x%llx\n",
+                 payload.size(), static_cast<unsigned long long>(addr));
+  }
   if (!loads.empty() || exit_after_release) {
     release_hart(memif);
     std::fprintf(stderr,
@@ -168,6 +221,20 @@ int run(int argc, char** argv) {
     std::fprintf(stderr, "dadao_tsi_host: transport=%s (no --load, target not released)\n",
                  transport->describe().c_str());
   }
+  for (const auto& read : reads) {
+    check_range(read.offset, read.len, "--read");
+    uint64_t addr = dadao::kSramBase + read.offset;
+    std::vector<uint8_t> data(read.len);
+    memif.read_bytes(addr, read.len, data.data());
+    std::printf("READ 0x%llx %zu ", static_cast<unsigned long long>(addr),
+                read.len);
+    for (uint8_t byte : data) std::printf("%02x", byte);
+    std::printf("\n");
+  }
+  if (!reads.empty()) return 0;
+  // A standalone raw write is a complete operation; do not fall into the
+  // semihosting poll loop (only --load / --exit-after-release release).
+  if (!writes.empty() && loads.empty()) return 0;
   if (exit_after_release) return 0;
 
   std::vector<std::string> cmdline(argv, argv + argc);

@@ -447,6 +447,64 @@ def case_uart_open_fail(host: Path, work: Path, big: bool) -> None:
           err.decode("utf-8", "replace").strip())
 
 
+def case_sram_probe(host: Path, work: Path, big: bool) -> None:
+    print("[case] raw SRAM probe: --read / --write without release + whitelist")
+    del big
+    image = work / "sram-probe.img"
+    if image.exists():
+        image.unlink()
+    image.write_bytes(bytes(SRAM_SIZE))
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{image}", "--read=0x0@8"],
+                           timeout=5.0)
+    line = [ln for ln in out.decode().splitlines() if ln.startswith("READ ")]
+    check("probe read VERSION rc", rc == 0, 0, rc)
+    check("probe read VERSION line", line == [f"READ {SRAM_BASE:#x} 8 " + "00" * 8],
+          f"READ {SRAM_BASE:#x} 8 " + "00" * 8, line)
+    check("probe read does not release", image.read_bytes()[MAILBOX_OFF:MAILBOX_OFF + 8]
+          == b"\x00" * 8, b"\x00" * 8,
+          image.read_bytes()[MAILBOX_OFF:MAILBOX_OFF + 8])
+
+    pattern = bytes(i & 0xFF for i in range(256))
+    pattern_path = work / "sram-probe.bin"
+    pattern_path.write_bytes(pattern)
+    trace = work / "sram-probe.trace"
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{image}",
+                            f"--write={pattern_path}@0x10000",
+                            "--read=0x10000@256", f"--trace={trace}"], timeout=5.0)
+    lines = [ln for ln in out.decode().splitlines() if ln.startswith("READ ")]
+    expected_line = f"READ {SRAM_BASE + 0x10000:#x} 256 " + pattern.hex()
+    check("probe write/read rc", rc == 0, 0, rc)
+    check("probe write/read printed pattern", lines == [expected_line],
+          expected_line, lines[-1] if lines else None)
+    check("probe write/read image bytes",
+          image.read_bytes()[0x10000:0x10100] == pattern, "pattern",
+          image.read_bytes()[0x10000:0x10100].hex())
+    check("probe --write does not release",
+          image.read_bytes()[VERSION_OFF:VERSION_OFF + 8] == b"\x00" * 8,
+          b"\x00" * 8, image.read_bytes()[VERSION_OFF:VERSION_OFF + 8])
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{image}",
+                            f"--write={pattern_path}@0x10200"], timeout=5.0)
+    check("probe standalone --write rc", rc == 0, 0, rc)
+    check("probe standalone --write bytes",
+          image.read_bytes()[0x10200:0x10300] == pattern, "pattern",
+          image.read_bytes()[0x10200:0x10300].hex())
+    trace.write_bytes(b"")
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{image}",
+                            f"--write={pattern_path}@0x40000", f"--trace={trace}"],
+                           timeout=5.0)
+    check("probe whitelist rc", rc == 2, 2, rc)
+    check("probe whitelist message", b"outside the Tiny SRAM" in err, True,
+          err.decode("utf-8", "replace").strip())
+    check("probe whitelist no transfer", trace.stat().st_size == 0, 0,
+          trace.stat().st_size)
+    check("probe whitelist image unchanged",
+          image.read_bytes()[0x10000:0x10100] == pattern, "pattern",
+          image.read_bytes()[0x10000:0x10100].hex())
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{image}", "--read=0x0@6"],
+                           timeout=5.0)
+    check("probe unaligned read rc", rc == 2, 2, rc)
+
+
 def case_misc_services(host: Path, work: Path, big: bool) -> None:
     print("[case] misc table entries: HEAPINFO / ELAPSED / TICKFREQ / SYSTEM")
     case = Case(host, work / "misc", big)
@@ -485,6 +543,7 @@ CASES = {
     "outside-sram": lambda h, w, b: case_outside_sram(h, w, b),
     "handshake": lambda h, w, b: case_handshake(h, w, b),
     "misc": lambda h, w, b: case_misc_services(h, w, b),
+    "sram-probe": lambda h, w, b: case_sram_probe(h, w, b),
     "uart-open-fail": lambda h, w, b: case_uart_open_fail(h, w, b),
 }
 

@@ -1,13 +1,14 @@
 # fpga - Genesys2 board build
 
-Board-level build for running the chipyard `WumingTinyConfig` RTL on a Digilent
-Genesys2 (`XC7K325T-2FFG900C`).  This directory contains only the board shell:
+Board-level build for running the chipyard `WumingTinyFPGAConfig` RTL on a
+Digilent Genesys2 (`XC7K325T-2FFG900C`).  This directory contains only the board shell:
 pin/clock constraints, the clock/reset wrapper, the non-project Vivado flow and
 the programming script.  It does not contain the CPU RTL.
 
-Current scope (m19-fpga-003): build a bitstream and verify timing/DRC on the
-post-`m19-chipyard-018` RTL.  No board is attached, nothing is programmed, and
-the UART/TSI pins are still reserved (wiring is `m19-fpga-004`).
+Current scope (m19-fpga-004): wire the chipyard TSI-over-UART port to the board
+USB-UART pins, build the 50 MHz `WumingTinyFPGAConfig` bitstream, and provide
+the user-present board bring-up checks.  Nothing is programmed by this task:
+`uart_bringup.sh` is run by the user after programming.
 
 ## Layout
 
@@ -16,12 +17,13 @@ fpga/
   README.md                 this file
   genesys2/
     Makefile.inc            board/part/flash constants (from vivado-risc-v)
-    genesys2.xdc            pin, clock and reserved-UART constraints
+    genesys2.xdc            pin, clock and UART/TSI constraints
     top_genesys2.v          IBUFDS + MMCME2_ADV + BUFG + reset sync + DigitalTop
     dpi_stubs.sv            synthesis stubs for the two DPI-C sim bridges
     vivado.tcl              non-project synth/opt/place/route/bitstream flow
     run_flow.sh             node-side Vivado entry point
     build.sh                host-side payload packer / node dispatcher
+    uart_bringup.sh         user-present TSI-over-UART board checks
     program.tcl             open_hw_manager + program_hw_devices (not run here)
     NOTICE                  MIT source and reuse scope
 ```
@@ -53,12 +55,15 @@ to `clk_core` with a 3-stage async-assert/sync-release chain.
 | `sys_clk_n` | AD11 | LVDS | |
 | `reset_btn_n` | R19 | LVCMOS33 | push button, active low |
 | `fan_en` | W19 | LVCMOS33 | tied high |
-| `usb_uart_txd` | Y23 | LVCMOS33 | reserved, **not connected** |
-| `usb_uart_rxd` | Y20 | LVCMOS33 | reserved, **not connected** |
+| `usb_uart_txd` | Y23 | LVCMOS33 | `DigitalTop.uart_tsi_io_uart_txd` (TSI TX) |
+| `usb_uart_rxd` | Y20 | LVCMOS33 | `DigitalTop.uart_tsi_io_uart_rxd` (TSI RX) |
 
-The USB-UART lines stay commented in `genesys2.xdc`; an XDC property on a
-non-existent top-level port is a Vivado error, and this build deliberately does
-not bring UART out of `DigitalTop`.
+The TSI-over-UART physical layer is pure RTL from testchipip
+(`UARTToSerial` + `TSIToTileLink`), brought out by the
+`WumingTinyFPGAConfig` DigitalTop (`m19-chipyard-019`).  The generator uses
+`div = FBUS clock / initBaudRate = 50_000_000 / 115_200 = 434`
+(`UARTToSerial.sv`, `16'h1B2`).  `genesys2.xdc` also marks the asynchronous
+`usb_uart_rxd` as a false path; `usb_uart_txd` is driven from the core clock.
 
 ## Build
 
@@ -66,9 +71,9 @@ The RTL payload is produced in a task-private chipyard tree (Process-07 §5c),
 never in the shared source tree:
 
 ```sh
-tools/infra/private_source.sh chipyard m19-fpga-002
+tools/infra/private_source.sh chipyard m19-fpga-004
 # in that private tree:
-make verilog CONFIG=WumingTinyConfig
+make verilog CONFIG=WumingTinyFPGAConfig
 ```
 
 Then, from the repository root:
@@ -76,7 +81,7 @@ Then, from the repository root:
 ```sh
 fpga/genesys2/build.sh \
   --gen-dir <private-chipyard>/sims/verilator/generated-src/\
-chipyard.harness.TestHarness.WumingTinyConfig/gen-collateral \
+chipyard.harness.TestHarness.WumingTinyFPGAConfig/gen-collateral \
   --freq 50 --node server207 --threads 32
 ```
 
@@ -105,6 +110,18 @@ The +0.550 ns margin clears the 0.5 ns target by 0.05 ns.  The worst path is
 the writeback producer mux (`qBeat_7_reg[0] -> wbRaData_reg[4]/D`, 19.078 ns,
 79% route), which is what `m19-chipyard-020` is meant to shorten.
 
+50 MHz, routed, `WumingTinyFPGAConfig` with the UART-TSI port wired to the
+board pins (m19-fpga-004; same `AltSpreadLogic_high` / `Explore` flow):
+
+- WNS **+0.674**, TNS 0.000, 0 failing, 105,328 endpoints (flow 1,949 s)
+- LUT 69,972 / FF 37,327 / BRAM 68 / DSP 38
+- bitstream `top_genesys2_50mhz.bit`, 6,663,787 B, md5 `38d42300…`
+- DRC: 101 checks, all Warning (0 Critical / 0 Error)
+
+Relative to the 003 (`WumingTinyConfig`) run: +782 LUT / +347 FF / same BRAM
+and DSP, and +0.124 ns WNS.  This is the UART-TSI logic plus the two real UART
+pins; the timing stays in the same 003 band.
+
 Outputs: `top_genesys2_<freq>mhz.bit`, `routed.dcp`, `synth.dcp`,
 `util_*.rpt`, `timing_summary.rpt`, `worst_paths.rpt`, `drc.rpt`,
 `clock_networks.rpt`.
@@ -118,6 +135,35 @@ vivado -mode batch -source fpga/genesys2/program.tcl \
 
 This requires a board, a JTAG cable and the user present.  The bitstream is
 volatile (JTAG); SPI flash programming is intentionally not scripted here.
+The m19-fpga-004 50 MHz bitstream is kept in the task's runtime evidence tree
+under `collected/50/out/top_genesys2_50mhz.bit` (size/md5 in the adjacent
+`BITSTREAM.txt`); pass that file to `program.tcl`.
+
+## Board bring-up (user present)
+
+After programming and pressing reset, connect the Genesys2 USB-UART port and
+run the read/write checks (the link must be free, no `picocom`/`minicom`):
+
+```sh
+tools/host/build.sh
+fpga/genesys2/uart_bringup.sh --tty /dev/ttyUSB0
+```
+
+The script expects a freshly reset board and checks, in order:
+
+1. `VERSION@0x0` read 10 times through `--transport=uart:<tty>:115200`; all
+   eight bytes must be zero (initial value before any release write).
+2. Write a 256-byte pattern at `0x10000` with `--write`, read it back with
+   `--read`, compare byte-for-byte (`--write` does not release the core).
+3. Write at `0x40000` (first address past the 256 KiB Tiny SRAM; BootROM/hmon
+   are outside the same whitelist): host rc=2, explicit `outside the Tiny
+   SRAM`, and the `--trace` file has zero bytes (no TSI transaction started).
+4. Baud mismatch at 9600: host rc=2 with a receive timeout.
+5. Missing tty: host rc=2 with an explicit open error.
+
+`uart_bringup.sh --check-plan` validates the host binary and prints the plan
+without opening a serial device; that is the only mode exercised without a
+board.
 
 ## Known pitfalls
 
@@ -147,11 +193,11 @@ volatile (JTAG); SPI flash programming is intentionally not scripted here.
 - The reference `top.xdc` constrains `clk_wiz_0/clk_in1`; that path does not
   exist here.  The board clock is constrained at `sys_clk_p` and the MMCM
   output clock is derived automatically.
-- The top-level `DigitalTop` outputs have no board pins in this build.  The
-  outputs are marked `KEEP` and the `DigitalTop` instance is `DONT_TOUCH`;
-  without both, `opt_design` removes the entire core (synthesis still reports
-  ~73k LUTs, routed utilization then shows 0).  When the UART/TSI task brings
-  real pins out, the tie-off/dont-touch workaround can be revisited.
+- Apart from the UART-TSI pins, the `DigitalTop` outputs have no board pins.
+  The unused outputs are marked `KEEP` and the `DigitalTop` instance is
+  `DONT_TOUCH`; without both, `opt_design` removes the entire core (synthesis
+  still reports ~73k LUTs, routed utilization then shows 0).  Only the real
+  `usb_uart_txd`/`usb_uart_rxd` pins escape the tie-off workaround.
 - This directory must not acquire a version number or a board pin that is not
   in the reference XDC / board manual.  Unknown pins (for example LEDs) are
   left unconnected.

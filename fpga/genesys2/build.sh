@@ -1,5 +1,5 @@
 #!/bin/bash
-# Package the chipyard WumingTinyConfig Verilog + this board directory into a
+# Package the chipyard WumingTinyFPGAConfig Verilog + this board directory into a
 # self-checking payload and run the Genesys2 Vivado flow on a build node.
 #
 # The payload contains only generated Verilog, the board wrapper/XDC, the DPI
@@ -12,7 +12,7 @@
 # required:
 #   --gen-dir DIR      chipyard gen-collateral directory, normally
 #                      <private-chipyard>/sims/verilator/generated-src/
-#                      chipyard.harness.TestHarness.WumingTinyConfig/gen-collateral
+#                      chipyard.harness.TestHarness.WumingTinyFPGAConfig/gen-collateral
 #
 # options:
 #   --freq N           core clock in MHz (default 50)
