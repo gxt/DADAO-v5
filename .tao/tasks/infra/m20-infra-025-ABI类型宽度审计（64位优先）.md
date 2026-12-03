@@ -6,7 +6,7 @@
 **可并行分片**：是（linux+musl+picolibc / llvm / qemu+gem5 三组）
 **预估**：4–6 h（三组盘点 + 汇总）
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景
@@ -59,14 +59,11 @@ DADAO **原生 64 位**（`spec/DADAO-21 §2.1`：`long`/指针/`size_t` 均 8B�
 - 号段 `ISS-m20-660`–`669`。
 - 独立 worktree（分支 `m20-infra-025`）。
 
-## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+## 完成区（2026-12-03）
 
-## 审阅记录
-
-（待实现后追加）
+**测试结果**：三组只读盘点完成（linux/musl/picolibc 137 条、llvm 26 条、qemu/gem5 24 条），三份明细 + 汇总裁定表在运行期证据目录（`linux-musl-picolibc.md`/`llvm.md`/`qemu-gem5.md`/`adjudication.md`）。
+**修改文件**：本任务书（仅盘点，无代码改动）。
+**验收结果**：D01–D20 已逐条裁定——三 ISA 一致项按三家对齐（stat64、size_t 文字、聚合自然对齐、enum 4/8B、`__int128`、`sin6_scope_id`）；ABI 版本升 **0.9.5**（ADR-0067 Accepted）；`__int128` 支持并放宽 `contract-abi §6.3`/ADR-0031 D6；N28 = C（cfx0 无 SRAM）。
+**新发现/坑**：IPC `ipc64_perm` 实为 **48 B**（非 44）；picolibc `stat`/`rusage` 与 kernel 布局冲突；`sigaction.sa_mask` 偏移错 8B；qemu `sin6_scope_id` 端序错。
+**遗留问题**：实现拆分到 `m20-infra-026`（stat64）、`m20-infra-027`（qemu/gem5 非破坏批）、`m20-infra-028`（kernel/musl/picolibc 收尾）、`m20-llvm-010`（128 位 va_arg/参数返回）、`m20-spec-014`+`m20-integ-011`（SYS_ISTTY）；本审计任务不直接改实现。
