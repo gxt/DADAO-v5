@@ -6,7 +6,7 @@
 **可并行分片**：否（同一取流链单写者：`idl/tools/idl_four_way.py` + `tests/shared/signature.py`（含 `tests/arch/common/signature.py` 薄壳）+ 可能的 `tests/ee-tiny/run_inst_tiny.py`/`tests/arch/common/platform.py`；与 `m20-chipyard-014` 的现场定位结论强耦合，须先定其归属）
 **预估**：2–3 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（主控机；并发压测在本机按 AGENTS §3 并发上限铺开）
 
 ## 背景（m20-chipyard-014 现场定位，2026-12-04，证据在其任务书）
