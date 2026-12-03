@@ -6,7 +6,7 @@
 **可并行分片**：否（单任务书跨组件混合，一个 engineer 顺序做；**内部按组件分组**，qemu / gem5 / chipyard / tools·testcases / infra 五组树不相交，主会话可视并发上限拆 shard 派发，见「分组」）
 **预估**：28–35 h（24 条按条累计，见逐条）
 **档位**：大改（跨组件多子目录 + 引擎侧定位，复核 ≤60 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（主控机私有 chipyard/qemu/gem5 树 + 私有 sim；`RISCV`/`firtool`/`openjdk-20` 环境见 `.tao/knowledge/nodes.md` §11）
 
 ## 背景
