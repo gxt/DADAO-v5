@@ -28,6 +28,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-chipyard-023 | 2026-12-03 20:44 | 16–24 h | 100 MHz 收敛两刀：关断 live 译码/写回锥（0 拍）+ fpSlow 段 C（+1 拍） |
 | m19-testcases-011 | 2026-12-03 20:40 | 1–2 h | 重生成 inst 签名数据（`tests_inst_tiny.lds` 段漂移） |
 | m19-integ-003 | 2026-12-03 20:26 | 4–6 h | 100 MHz 三节点布局策略扫掠（AltSpread/Explore/ExtraTimingOpt，同一载荷） |
 | m19-testcases-009 | 2026-12-03 20:20 | 2–4 h | `swym` 高位非零的 ILLI 路径与 hmon 返回策略（ISS-542） |

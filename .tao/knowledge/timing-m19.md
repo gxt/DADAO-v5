@@ -24,8 +24,8 @@
 
 ## 3. 剩余锥与归属（100 MHz 恢复时按此顺序）
 
-1. **live 译码/操作数 → 写回锥**：`qHead → wbRbData`（17.3 ns、46 级、route 主导）。来源是 017 为保 `sDec` 判定而保留的 live 译码路径；下一刀应关断/寄存这条 live 路径。**未立任务**（需 architect 先设计切点与加拍代价）。
-2. **fpSlow 段 C**：`midR → wb*Data`（11.1 ns，超 1.78 ns）。预案：寄存 `normalise` 输出（fpSlow 族再 +1 拍）。**未立任务**。
+1. **live 译码/操作数 → 写回锥**：`qHead → wbRbData`（17.3 ns、46 级、route 主导）。已设计：cfx 判定后移到 `sExec`（用寄存 `d`/`srcA`），**0 拍**；见 `m19-chipyard-023`。
+2. **fpSlow 段 C**：`midR → wb*Data`（11.1 ns，超 1.78 ns）。已设计：rounder 输出再加一级（fpSlow 族 +1 拍，`m19-chipyard-023` 第二刀）。
 3. **写回 producer mux**：`qBeat → wb*Data`（50 MHz 侧最坏，19.75 ns、route 80%）。已立 `m19-chipyard-020`（不加拍，one-hot + 按 bank 复制，预期 +2–3 ns）。
 4. 布局策略：100 MHz 默认 `place_design` 会因重叠节点布不通（262 overlaps，5 h 14 m 白跑），必须用 `AltSpreadLogic_high`/Explore；flow 已要求固化（`m19-fpga-003`）。
 
