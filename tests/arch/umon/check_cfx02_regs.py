@@ -1,27 +1,29 @@
 #!/usr/bin/env python3
 """`tests/arch/umon/check_cfx02_regs.py` — cfx0/cfx2 寄存器面 + 两轴权限
-RTL 探针判据（`m16-chipyard-019`）。
+RTL 探针判据（`m16-chipyard-019`，布局按 `ADR-0065`/`ADR-0066` 重派生）。
 
 判据**不保存**寄存器复位值/位域/cfx 编号：每次运行现场从
 
-  * `spec/DADAO-12-SEE-主管系统运行环境.md`（cfx0 无内部空间、smon 的
-    64 KiB SRAM）与（模式行 `switch_run_mode` 初值）、
-    （异常帧/pending 初值）、（暂存寄存器数量 2..64）、（cg7 位域）
-    解析；
-  * `.tao/contracts/contract-see.md`（四类同步 mask 初值、`cg0`–`cg3 rc4`
-    不定义、`cg8 rc1` 异步来源掩码初值全 1、`cg_reg_deleg` 复位与 bit3、
-    smon/hmon 空间块、cfx0 无空间）与（`CFXREG` 位号）解析；
+  * `spec/DADAO-12-SEE-主管系统运行环境.md`（§3.4–§3.8：cg4 同步现场
+    rc0–rc5、cg5 出口意图 rc0–rc3、cg6 十六块空间描述、cg7 配置/计数与
+    scratch 窗口、`cg0`–`cg3 rc14/rc15` 模式行；cfx0 无 42 位内部空间）；
+  * `spec/Kaiwu-测试机运行环境.md`（smon 64 KiB SRAM 的 cfxha/基址/大小）；
+  * `.tao/contracts/contract-see.md`（四类同步 mask 初值、monitor
+    `cg15 rc2` 异步来源掩码初值全 1、`cg3 rc12` `cg_reg_deleg` 复位与
+    bit3、`CFXREG` 位号）解析；
 
-再构造期望记录。探针只把实测值 `__REC` 进结果缓冲，因此判据与 RTL 不共享任何
-期望常量（`AGENTS.md`「Independent oracle」）。
+再构造期望记录。探针只把实测值 `__REC` 进结果缓冲，因此判据与 RTL 不共享
+任何期望常量（`AGENTS.md`「Independent oracle」）。
 
 记录顺序 = `tests/arch/umon/cfx02_regs.S` 的 `__REC` 顺序：
-  cfx0 A 模式行 / B 四 mask 独立 / C cg3 rc12 / D cg4·cg5·cg6·cg8
-        E cg7 与空帧 / G 四个 CFXREG（含 `cg0 rc4` 保留）
-  cfx2 F cg3·cg0·cg4·cg6·cg8·cg7 / G' 三个 CFXREG（含 `cg3 rc4` 保留）
+  cfx0 A 模式行（cg14/cg15）/ B 四 mask 独立 / C cg3 rc12
+        D cg4 现场 + cg5 出口意图 + cg7 配置/scratch + cg15 rc2
+        E cg6 十六块空间（全 exists=0）
+        G 八个 CFXREG（保留 rc / 写 HW-RO / 写 cg6 RO）
+  cfx2 F cg3·cg0·cg7·cg15·cg6 空间 / G' 四个 CFXREG
 
-`scratch_regs_num`（cg4 rc6）是规范允许 2..64 的实现自选值，探针只读回它；
-判据范围校验（`range` 记录），不写死 Kaiwu-Vast 的选择。
+`scratch_regs_num`（cg7 rc6）是规范允许 2..16 的实现自选值，探针只读回它；
+判据做 `range` 校验。scratch 读写窗口取规范的最顶两端 rc63/rc62（N=2 即覆盖）。
 
 用法：
   check_cfx02_regs.py --stream FILE [--root DIR]
@@ -60,29 +62,30 @@ def _need(pattern: str, text: str, what: str, flags=0):
 
 def parse(root: pathlib.Path) -> dict:
     see_spec = _read(root / "spec" / "DADAO-12-SEE-主管系统运行环境.md")
+    kaiwu = _read(root / "spec" / "Kaiwu-测试机运行环境.md")
     see = _read(root / ".tao" / "contracts" / "contract-see.md")
 
-    # cfx0 umon: no internal space (`DADAO-12` first paragraph).
-    _need(r"`cfx0`（umon）没有内部地址空间", see_spec,
+    # cfx0 umon: no 42-bit internal space (`DADAO-12` §2.1).
+    _need(r"`cfx0`（umon）没有 42 位内部空间", see_spec,
           "DADAO-12 cfx0 no-space sentence")
     umon_id = 0
 
-    # cfx2 smon: the table row carries number, base and size.
-    m = _need(r"\|\s*(\d+)\s*\|\s*smon\s*\|\s*`0x([0-9a-fA-F_]+)`\s*\|\s*"
-              r"(\d+)\s*KiB\s*\|\s*SRAM", see_spec, "DADAO-12 smon row")
-    smon_id = int(m.group(1))
-    smon_base = int(m.group(2).replace("_", ""), 16)
-    smon_size = int(m.group(3)) << 10
+    # cfx2 smon row in the machine spec carries number, base and size.
+    m = _need(r"\|\s*\*\*smon SRAM\*\*\s*\|\s*`0x([0-9a-fA-F_]+)`\s*\|\s*"
+              r"(\d+)\s*KiB\s*\|\s*(\d+)\s*/\s*`smon`", kaiwu,
+              "Kaiwu smon SRAM row")
+    smon_base = int(m.group(1).replace("_", ""), 16)
+    smon_size = int(m.group(2)) << 10
+    smon_id = int(m.group(3))
     if smon_id != 2:
         raise SystemExit("check_cfx02_regs: smon is cfx%s, expected 2" % smon_id)
-    del m
 
-    # Four sync masks (ordinary cfx) and the two all-ones masks (`contract-see`).
+    # Four sync masks (ordinary cfx) and the all-ones async mask (`contract-see`).
     m = _need(r"四类同步 mask 初值：power 与普通 cfx `0x([0-9a-fA-F_]+)`",
               see, "contract-see mask reset")
     mask_reset = int(m.group(1).replace("_", ""), 16)
-    _need(r"`cfx0`–`cfx3` 的 `cg8 rc1`（异步来源掩码）初值全 1", see,
-          "contract-see all-ones async mask")
+    _need(r"`cfx0`–`cfx3` 的 `cg15 rc2`（异步来源掩码）初值全 1", see,
+          "contract-see all-ones cg15 rc2 async mask")
     _need(r"`cg0`–`cg3 rc4` 不定义（保留）", see,
           "contract-see rc4 reserved")
 
@@ -91,18 +94,14 @@ def parse(root: pathlib.Path) -> dict:
           "contract-see cg_reg_deleg reset")
     _need(r"`bit3` 硬件固定 1", see, "contract-see cg_reg_deleg bit3")
 
-    # switch_run_mode reset per mode row (`DADAO-12` tables).
-    def mode_switch(cg: int) -> int:
-        m = _need(r"^\|\s*%d\s*\|\s*8\s*\|[^|\n]*\|[^|\n]*\|\s*(\d+)"
-                  % cg, see_spec,
-                  "DADAO-12 cg%d rc8 switch_run_mode row" % cg, re.M)
-        return int(m.group(1))
+    # cg5 rc2 resets all ones (fail-safe) (`DADAO-12` §3.6).
+    _need(r"复位全 1（fail-safe，默认屏蔽所有异步源）", see_spec,
+          "DADAO-12 cg5 rc2 all-ones reset")
 
-    # excp_vector write drops the low two bits (`DADAO-12`).
-    _need(r"值\[1:0\]`?\s*←\s*0|`value\[1:0\]`?\s*←\s*0", see_spec,
-          "DADAO-12 vector low-bit drop")
+    # excp_vector write drops the low two bits (`DADAO-12` §3.4).
+    _need(r"写入忽略低 2 位", see_spec, "DADAO-12 vector low-bit drop")
 
-    # cg7 bit fields (`DADAO-12`).
+    # cg6 desc/attr bits (`DADAO-12` §3.7).
     _need(r"`bit0 = exists`.*?`bit1 = SRAM`", see_spec,
           "DADAO-12 desc bits", re.S)
     desc = (1 << 0) | (1 << 1)
@@ -110,8 +109,39 @@ def parse(root: pathlib.Path) -> dict:
           "DADAO-12 attr bits")
     attr = (1 << 0) | (1 << 1) | (1 << 2)
 
-    # Scratch count range (`DADAO-12`).
-    _need(r"至少 2 个、最多 64 个", see_spec, "DADAO-12 scratch range")
+    # cg7: 16 space blocks, scratch count range 2..16 and top-down window.
+    m = _need(r"空间块编号 `i = 0\.\.(\d+)`", see_spec,
+              "DADAO-12 cg6 block count")
+    blocks = int(m.group(1)) + 1
+    m = _need(r"范围 \*\*(\d+)\.\.(\d+)\*\*", see_spec,
+              "DADAO-12 scratch range 2..16")
+    scratch_range = (int(m.group(1)), int(m.group(2)))
+    m = _need(r"N=2\s*⇒\s*`rc(\d+)`/`rc(\d+)`", see_spec,
+              "DADAO-12 scratch window top rc")
+    scratch_hi = int(m.group(1))
+    scratch_lo = int(m.group(2))
+
+    # Initial-value cell of the register table row (cg, rc) (`DADAO-12` §3).
+    def row_reset(cg: int, rc: int) -> int:
+        m = _need(r"^\|\s*%d\s*\|\s*%d\s*\|[^|\n]*\|[^|\n]*\|"
+                  r"\s*([^|\n]*?)\s*\|" % (cg, rc), see_spec,
+                  "DADAO-12 cg%d rc%d initial value" % (cg, rc),
+                  re.M)
+        cell = m.group(1)
+        if "全 1" in cell or "全1" in cell:
+            return ONES64
+        h = re.search(r"0x([0-9a-fA-F_]+)", cell)
+        if h:
+            return int(h.group(1).replace("_", ""), 16)
+        d = re.match(r"(\d+)", cell)
+        if d:
+            return int(d.group(1))
+        raise SystemExit("check_cfx02_regs: cg%d rc%d initial value "
+                         "is not numeric: %r" % (cg, rc, cell))
+
+    # switch_run_mode / excp_vector now live at rc14 / rc15 (§3.1–§3.4).
+    switch = {cg: row_reset(cg, 14) for cg in (0, 1, 2, 3)}
+    vector_reset = row_reset(2, 15)
 
     # Cause bits (`contract-see`).
     m = _need(r"\|\s*`1 << (\d+)`\s*\|\s*`CFXREG`", see, "contract-see CFXREG bit")
@@ -124,9 +154,17 @@ def parse(root: pathlib.Path) -> dict:
         "smon_size": smon_size,
         "mask_reset": mask_reset,
         "ones": ONES64,
-        "switch": {cg: mode_switch(cg) for cg in (0, 1, 2, 3)},
+        "switch": switch,
+        "vector_reset": vector_reset,
         "desc": desc,
         "attr": attr,
+        "blocks": blocks,
+        "scratch_range": scratch_range,
+        "scratch_hi": scratch_hi,
+        "scratch_lo": scratch_lo,
+        "reset4": {rc: row_reset(4, rc) for rc in range(6)},
+        "reset5": {rc: row_reset(5, rc) for rc in range(4)},
+        "reset7": {rc: row_reset(7, rc) for rc in range(2, 7)},
         "cfxreg": 1 << cfxreg_bit,
     }
 
@@ -140,63 +178,91 @@ def expected_records(root: pathlib.Path) -> list:
     smon_start = c["smon_base"] - (smon << 42)
     cfxreg = c["cfxreg"]
     sw = c["switch"]
+    r4 = c["reset4"]
+    r5 = c["reset5"]
+    r7 = c["reset7"]
+    rng = c["scratch_range"]
+    shi = c["scratch_hi"]
+    slo = c["scratch_lo"]
 
     recs = [
-        # ---- cfx0 A ----
+        # ---- cfx0 A: mode row (rc14 switch / rc15 vector) ----
         ("umon cg2 rc0 cfxtrap reset", mask, "exact"),
-        ("umon cg1 rc8 switch reset", sw[1], "exact"),
-        ("umon cg2 rc10 vector reset", 0, "exact"),
-        ("umon cg2 rc10 vector write drops low 2", VECTOR_READ, "exact"),
-        # ---- cfx0 B ----
+        ("umon cg1 rc14 switch reset", sw[1], "exact"),
+        ("umon cg2 rc15 vector reset", c["vector_reset"], "exact"),
+        ("umon cg2 rc15 vector write drops low 2", VECTOR_READ, "exact"),
+        # ---- cfx0 B: four sync masks independent ----
         ("umon cg0 rc2 mask write", PATTERN64, "exact"),
         ("umon cg3 rc0 mask reset", mask, "exact"),
         ("umon cg3 rc2 mask reset (independent rc)", mask, "exact"),
-        # ---- cfx0 C ----
+        # ---- cfx0 C: cg3 rc12 delegation ----
         ("umon cg3 rc12 deleg reset", ones, "exact"),
         ("umon cg3 rc12 bit3 fixed 1", 0x8, "exact"),
-        # ---- cfx0 D ----
-        ("umon cg4 rc0 cfx_id", umon, "exact"),
-        ("umon cg4 rc2 trap_num", 0, "exact"),
-        ("umon cg4 rc3 excp_sync_num", 0, "exact"),
-        ("umon cg4 rc4 excp_async_num", 0, "exact"),
-        ("umon cg4 rc5 escape_num", 0, "exact"),
-        ("umon cg4 rc6 scratch_regs_num", 2, "range"),
-        ("umon cg5 rc5 pending reset", 0, "exact"),
-        ("umon cg5 rc5 write/read", PATTERN64, "exact"),
-        ("umon cg6 rc0 write/read", PATTERN64, "exact"),
-        ("umon cg6 rc1 write/read", SCRATCH1, "exact"),
-        ("umon cg8 rc1 async mask reset", ones, "exact"),
-        ("umon cg8 rc1 async mask write/read", PATTERN64, "exact"),
-        # ---- cfx0 E ----
-        ("umon cg7 rc0 no space", 0, "exact"),
-        ("umon cg7 rc1 no space", 0, "exact"),
-        ("umon cg7 rc2 no space", 0, "exact"),
-        ("umon cg7 rc3 no space", 0, "exact"),
-        ("umon cg5 rc0 prev_mode reset", 0, "exact"),
-        ("umon cg5 rc2 cause_id reset", 0, "exact"),
-        # ---- cfx0 G/H ----
+        # ---- cfx0 D: sync frame / exit intent / config / scratch ----
+        ("umon cg4 rc0 prev_run_mode reset", r4[0], "exact"),
+        ("umon cg4 rc1 prev_cfx_code reset", r4[1], "exact"),
+        ("umon cg4 rc2 prev_intr_mask reset", r4[2], "exact"),
+        ("umon cg4 rc3 excp_cause_ip reset", r4[3], "exact"),
+        ("umon cg4 rc4 excp_cause_id reset", r4[4], "exact"),
+        ("umon cg4 rc5 excp_cause_info reset", r4[5], "exact"),
+        ("umon cg5 rc0 escape_run_mode reset", r5[0], "exact"),
+        ("umon cg5 rc1 escape_cfx_code reset", r5[1], "exact"),
+        ("umon cg5 rc2 escape_intr_mask reset (all 1)", r5[2], "exact"),
+        ("umon cg5 rc3 escape_ip reset", r5[3], "exact"),
+        ("umon cg7 rc0 cfx_id", umon, "exact"),
+        ("umon cg7 rc2 trap_num reset", r7[2], "exact"),
+        ("umon cg7 rc3 excp_sync_num reset", r7[3], "exact"),
+        ("umon cg7 rc4 excp_async_num reset", r7[4], "exact"),
+        ("umon cg7 rc5 escape_num reset", r7[5], "exact"),
+        ("umon cg7 rc6 scratch_regs_num", rng, "range"),
+        ("umon cg7 rc%d scratch write/read" % shi, PATTERN64, "exact"),
+        ("umon cg7 rc%d scratch write/read" % slo, SCRATCH1, "exact"),
+        ("umon cg15 rc2 async mask reset", ones, "exact"),
+        ("umon cg15 rc2 async mask write/read", PATTERN64, "exact"),
+    ]
+    # ---- cfx0 E: cg6 sixteen space blocks, all exists=0 ----
+    for i in range(c["blocks"]):
+        for j, field in enumerate(("desc", "start", "size", "attr")):
+            recs.append(("umon cg6 rc%d block %d %s (no space)"
+                         % (4 * i + j, i, field), 0, "exact"))
+    # ---- cfx0 G: CFXREG on reserved / HW-RO / cg6 RO ----
+    recs += [
         ("CFXREG umon cg0 rc9 reserved", cfxreg, "exact"),
         ("CFXREG umon cg4 rc7 reserved", cfxreg, "exact"),
-        ("CFXREG umon write cg4 rc0 (RO)", cfxreg, "exact"),
+        ("CFXREG umon write cg4 rc0 (HW-RO)", cfxreg, "exact"),
         ("CFXREG umon cg0 rc4 reserved", cfxreg, "exact"),
-        # ---- cfx2 F ----
+        ("CFXREG umon cg5 rc4 reserved", cfxreg, "exact"),
+        ("CFXREG umon write cg6 rc0 (RO)", cfxreg, "exact"),
+        ("CFXREG umon cg7 rc7 reserved", cfxreg, "exact"),
+        ("CFXREG umon cg8 rc1 reserved", cfxreg, "exact"),
+        ("CFXREG umon cg3 rc13 reserved", cfxreg, "exact"),
+    ]
+    # ---- cfx2 F: monitor/config rows and cg6 space ----
+    recs += [
         ("smon cg3 rc0 cfxtrap reset", mask, "exact"),
-        ("smon cg3 rc8 switch reset", sw[3], "exact"),
-        ("smon cg3 rc10 vector reset = SRAM start", c["smon_base"], "exact"),
-        ("smon cg0 rc8 switch reset", sw[0], "exact"),
+        ("smon cg3 rc14 switch reset", sw[3], "exact"),
+        ("smon cg3 rc15 vector reset = SRAM start", c["smon_base"], "exact"),
+        ("smon cg0 rc14 switch reset", sw[0], "exact"),
         ("smon cg3 rc12 deleg reset", ones, "exact"),
-        ("smon cg4 rc0 cfx_id", smon, "exact"),
-        ("smon cg4 rc6 scratch_regs_num", 2, "range"),
-        ("smon cg6 rc0 write/read", PATTERN64, "exact"),
-        ("smon cg8 rc1 async mask reset", ones, "exact"),
-        ("smon cg7 rc0 desc exists|SRAM", c["desc"], "exact"),
-        ("smon cg7 rc1 start", smon_start, "exact"),
-        ("smon cg7 rc2 size", c["smon_size"], "exact"),
-        ("smon cg7 rc3 attr R|W|X", c["attr"], "exact"),
-        # ---- cfx2 G'/H' ----
+        ("smon cg7 rc0 cfx_id", smon, "exact"),
+        ("smon cg7 rc6 scratch_regs_num", rng, "range"),
+        ("smon cg7 rc%d scratch write/read" % shi, PATTERN64, "exact"),
+        ("smon cg15 rc2 async mask reset", ones, "exact"),
+    ]
+    for i in range(c["blocks"]):
+        if i == 0:
+            block = [c["desc"], smon_start, c["smon_size"], c["attr"]]
+        else:
+            block = [0, 0, 0, 0]
+        for j, field in enumerate(("desc", "start", "size", "attr")):
+            recs.append(("smon cg6 rc%d block %d %s"
+                         % (4 * i + j, i, field), block[j], "exact"))
+    # ---- cfx2 G': CFXREG ----
+    recs += [
         ("CFXREG smon cg5 rc6 reserved", cfxreg, "exact"),
         ("CFXREG smon cg8 rc2 reserved", cfxreg, "exact"),
         ("CFXREG smon cg3 rc4 reserved", cfxreg, "exact"),
+        ("CFXREG smon write cg6 rc0 (RO)", cfxreg, "exact"),
     ]
     return recs
 
@@ -216,8 +282,10 @@ def check(recs, expected: list) -> list:
         fails.append("records: got %d, expected %d" % (len(recs), len(expected)))
     for i, ((name, want, kind), got) in enumerate(zip(expected, recs)):
         if kind == "range":
-            if not (2 <= got <= 64):
-                fails.append("record %d (%s): 0x%016x outside 2..64" % (i, name, got))
+            lo, hi = want
+            if not (lo <= got <= hi):
+                fails.append("record %d (%s): 0x%016x outside %d..%d"
+                             % (i, name, got, lo, hi))
         elif got != want:
             fails.append("record %d (%s): 0x%016x != 0x%016x" % (i, name, got, want))
     return fails
@@ -225,7 +293,7 @@ def check(recs, expected: list) -> list:
 
 def self_test(root: pathlib.Path) -> int:
     exp = expected_records(root)
-    base = [v for _, v, _ in exp]
+    base = [v[0] if k == "range" else v for _, v, k in exp]
     fails = check(base, exp)
     print("  [%s] control stream accepted" % ("PASS" if not fails else "FAIL"))
     if fails:
@@ -233,11 +301,11 @@ def self_test(root: pathlib.Path) -> int:
             print("      %s" % f)
         return 1
     bad = 0
-    for i, (name, _, kind) in enumerate(exp):
+    for i, (name, want, kind) in enumerate(exp):
         mutated = list(base)
         # A range record must be mutated out of range, every other record by
         # one bit: both must be rejected or the assertion has no FAIL path.
-        mutated[i] = 1 if kind == "range" else mutated[i] ^ 1
+        mutated[i] = want[0] - 1 if kind == "range" else mutated[i] ^ 1
         if not check(mutated, exp):
             print("  [FAIL] record %d mutation not rejected (%s)" % (i, name))
             bad += 1
@@ -276,8 +344,8 @@ def main() -> int:
         return self_test(root)
     if args.expected:
         for i, (name, value, kind) in enumerate(exp):
-            shown = "2..64" if kind == "range" else "0x%016x" % value
-            print("%2d %-52s %s" % (i, name, shown))
+            shown = "%d..%d" % value if kind == "range" else "0x%016x" % value
+            print("%3d %-58s %s" % (i, name, shown))
         return 0
     if not args.stream:
         ap.error("--stream is required unless --self-test/--expected")

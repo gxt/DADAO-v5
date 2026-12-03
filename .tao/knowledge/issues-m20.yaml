@@ -1533,9 +1533,9 @@
   - testcases
   - arch
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-050
   title: '【P3】`tests/arch/umon/check_cfx02_regs.py` 的期望表仍是合并前寄存器图：`cg4` 当
   counters、`cg6` 当 scratch、`cg7` 当空间描述，向量用 `rc8`/`rc10`。`DADAO-12 §3.4`–§3.8
   重排后（`cg4` 同步现场 / `cg5` 出口意图 / `cg6` 空间 / `cg7` 配置与 scratch；`rc14`/`rc15`

@@ -9,8 +9,8 @@
  *
  *   ENTRY + 0x0000  .text        探针主体
  *   ENTRY + 0x4000  .faultpad    `abort` 之外不使用（宏层预留）
- *   SIGNATURE      结果缓冲（`MAIN_SRAM_BASE + 0x1000`，运行期写，不进镜像）
- *   EXIT_BLOCK     SYS_EXIT 参数块（`MAIN_SRAM_BASE + 0x0030`，运行期写）
+ *   SIGNATURE      结果缓冲（hmon SRAM base + 0x1000，运行期写，不进镜像）
+ *   EXIT_BLOCK     SYS_EXIT 参数块（hmon SRAM base + 0x0030，运行期写）
  */
 
 ENTRY(_start)

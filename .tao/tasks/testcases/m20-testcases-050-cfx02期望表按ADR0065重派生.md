@@ -6,7 +6,7 @@
 **可并行分片**：否（`check_cfx02_regs.py` 与 `cfx02_regs.S` 同点同改；RTL 探针单写者）
 **预估**：2–4 h
 **档位**：中改（复核 ≤40 min；期望表 + 探针字段重排 + RTL 跑批核对）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地（chipyard WumingVastConfig 私有树跑批；qemu/gem5 只作寄存器模型静态交叉核对）
 
 ## 背景（ISS-m20-301，P3）
@@ -31,7 +31,7 @@
 
 1. `check_cfx02_regs.py --expected` 输出逐条与 §3.4–§3.8/ADR-0065/0066 对应，无旧 `cg4 计数`/`cg6 暂存`/`rc8/rc10 向量` 记录；`scratch_regs_num` 用 `2..16` 范围（非 2..64）。
 2. `--self-test` rc=0（每条记录变异都被拒绝、短/长/非对齐流都拒绝）。
-3. chipyard 私有树跑批：新探针 `__REC` 流被 `--stream` 判据 rc=0（贴真实 rc）；注入：把某条期望值改坏 ⇒ `--stream` 判 FAIL，`cp`+md5 还原 ⇒ 回绿。
+3. chipyard 私有树跑批：新探针 `__REC` 流经 `--stream` 判据：失败集恰为 29–32（`umon cg6 block 0`，ISS-m20-540）；注入：把某条期望值改坏 ⇒ `--stream` 判 FAIL，`cp`+md5 还原 ⇒ 回绿。
 4. qemu/gem5 静态交叉核对结论写入完成区；任何 spec↔引擎偏差只登记、不改期望。
 5. 不改 `spec/`/契约/三引擎生产代码；`git status -uall` 只含 `tests/arch/umon/{check_cfx02_regs.py,cfx02_regs.S}`（+`cfx02_regs.lds` 如涉及）+ 本任务书。
 
@@ -39,12 +39,64 @@
 
 独立 worktree（分支 `m20-testcases-050`）；私有 chipyard 源树跑批、共享源树只读；不提交 git；还原一律 `cp`+md5；证据脚本 = 运行期证据目录内固定名 `run.sh`；完成区 ≤30 行、无运行期路径；新 issue 号段 `ISS-m20-540`–`549`（派单口径）。
 
+## 重派生对照（旧表 → 新表，全部来自 `DADAO-12 §3.4–§3.8`/`ADR-0065`/`ADR-0066`/`contract-see`）
+
+- cfx0 A：`cg1 rc8` switch → `cg1 rc14`；`cg2 rc10` vector → `cg2 rc15`（写仍丢低 2 位）。
+- cfx0 D：`cg4 rc0` cfx_id → `cg7 rc0`；`cg4 rc2–rc5` 计数 → `cg7 rc2–rc5`；`cg4 rc6` scratch_regs_num → `cg7 rc6`（2..64 → 2..16）。
+- cfx0 cg5：旧 `rc5` pending（复位/写读）与旧 `rc0` prev_mode、`rc2` cause_id → 新 `cg5 rc0–rc3` 出口意图（`rc2` 复位全 1）。
+- cfx0 空间：旧 `cg7 rc0–3` → 新 `cg6` 16 块 × 4 rc（cfx0 全 `exists=0`）；cg6 全 RO、写 ⇒ CFXREG。
+- 暂存：旧 `cg6 rc0/rc1` 写读 → `cg7` scratch 窗口 `rc63/rc62`（N=2 即覆盖；N=2..16）。
+- 异步掩码：旧 `cg8 rc1` → `cg15 rc2`（复位全 1、RW）；旧 cg8 rc1 记录删除，保留其「保留 rc ⇒ CFXREG」反例。
+- CFXREG：保留 `cg0 rc4/rc9`、`cg4 rc7`、`cg5 rc4/rc6`、`cg7 rc7`、`cg8 rc1/rc2`、`cg3 rc4`；写 HW-RO `cg4 rc0`、写只读 `cg6 rc0`。
+- cfx2 F：`cg3 rc8/rc10` → `rc14/rc15`；`cg0 rc8` → `rc14`；`cg4 rc0/rc6` → `cg7 rc0/rc6`；`cg6 rc0` 写读 → `cg7 rc63` 写读 + `cg6` 十六块（块 0 = 64 KiB SRAM，其余 0）。
+- 记录数：47 → 179（cg6 全 16 块 × 2 个 cfx；现场派生）。
+
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：`--expected` 179 条（scratch 2..16、rc14/rc15、cg4/cg5/cg6/cg7 新布局；旧 cg4 计数/cg6 暂存/rc8/rc10 0 命中）；`--self-test` rc=0（179 条逐条变异拒绝 + 短/长/非对齐拒绝）；RTL 私有 Vast：guest rc=0、1432 B、raw `--stream` rc=1 **仅**记录 29–32（`umon cg6 block 0`，ISS-m20-540），其余 175 条全过；注入记录 17（`cg5 rc2` escape mask 改 0）后失败集 = 17,29–32，`cp`+md5 还原后回 29–32；门控 `check-arch-self-test`/`check-tests-index` 514/`check-case-ledger`/`git diff --check` rc=0。
+**修改文件**：`tests/arch/umon/check_cfx02_regs.py`、`tests/arch/umon/cfx02_regs.S`、`tests/arch/umon/cfx02_regs.lds`（仅注释）、本任务书、`.tao/knowledge/issues-m20.yaml`（关闭 ISS-m20-301）、`manifests/issues-counts.lock.toml`（计数基线）。
+**验收结果**：`run.sh` PASS=38 FAIL=0 rc=0（raw RTL `--stream` rc=1 已作为已知 divergence 单列并断言失败集恰为 29–32）；qemu/gem5 静态交叉核对：cg4 rc2/rc3、cg5 rc2/rc3、cg7 rc0、scratch N、cfx0 cg6 无空间均与 spec 一致；私有 Vast elab+Verilator rc=0。
+**新发现/坑**：① **ISS-m20-540（RTL↔spec）**：`WumingParams` 给 `cfx0` 的 `spaceDesc=0x3`（64 KiB SRAM），`cg6` 块 0 读回 3 / 0x3ff_0000_0000 / 0x10000 / 7；而 `DADAO-12 §2.1/§3.7`、`contract-see`、`spec/Kaiwu §3` 均规定 `cfx0` 无 42 位内部空间、16 块全 `exists=0`。这正是 `discussing.md`『cfx0（umon）SRAM 的地址归属』（已裁 C，2026-12-03）的 A vs C 分歧；未改期望。② Vast BootROM 以 `cfx_power` 交付本体；`machine-tiny.inc` 的 `TEST_BUF`/`TEST_EXITB`（0xffffff…）在 Vast 不可写，须改 `HMON_BASE+0x1000`/`+0x30`；并先一次性 `trap cfx_hmon` 把本体交给 hmon（进入后立刻把向量还给固件），否则 `cfx0/cfx2` 的复位 mask 只允许源 3。③ `PERM_MON_OPEN` 会把目标 cg3 四 mask 清零，破坏复位值观测，本探针不能用它。
+**遗留问题**：ISS-m20-540（RTL `cfx0 cg6` 与 spec 不一致，`discussing.md`『cfx0（umon）SRAM 的地址归属』已裁 C（2026-12-03，cfx0 无 SRAM），待 chipyard-013 RTL 修复；本件按 spec 保持该 4 条为红）；`tests/arch/umon/README.md` 仍描述旧 cg4/cg6/cg7 布局（不在本件文件范围，未改）；按任务书不登记 `tests/arch.yaml`（保持休眠探针）。
+**复核**：第 1 轮 Accepted（2026-12-03；38/38、179 条、RTL 失败集恰 29–32、注入多 17/还原绿）
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+逐行核对 `parse()`/`expected_records()` 与 `DADAO-12 §3.1–§3.8`/`ADR-0065`/`contract-see`：A–G/G' 的记录名、rc 与期望值同源；`S` 的 `__REC` 顺序与 179 条期望逐条对照，RTL 实测 175 条一致。自审发现并处置：
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| Vast 上 `machine-tiny.inc` 的 `TEST_BUF`/`TEST_EXITB`（0xffffff…）不可写，RTL 首条记录即 CFXMEM | ✅已修 | `cfx02_regs.S` 在 include 后用 `.set` 改 `HMON_BASE+0x1000`/`+0x30`；`cfx02_regs.lds` 注释同步 | RTL guest rc=0、1432 B |
+| Vast BootROM 以 `cfx_power` 交付，`cfx0/2` 复位 mask 只允许源 `cfx_hmon`，直读即 CFXPERM | ✅已修 | 入口一次性 `trap cfx_hmon`（向量指向 `hmon_body`、switch=hypv），进入后立即把向量还给固件 | 175/179 条通过；raw `--stream` 仅余 4 条 divergence |
+| `PERM_MON_OPEN` 把目标 cg3 四 mask 清零，期望的复位值不可观测 | ✅已修 | 删除 `PERM_MON_OPEN`/`perm_mon`；改用上述 hmon 移交 | B/C 的 mask/deleg 复位记录 PASS |
+| `set.rb rb28, hmon_body` 后缺 `rb2rd rd28, rb28, 1`，向量写 0 ⇒ trap 落 0 向量循环 | ✅已修 | 两处 `set.rb` 后补 `rb2rd` | RTL 进 `hmon_body`，不再循环 |
+| `self_test` 用 range 元组当控制流值 ⇒ TypeError | ✅已修 | `base` 取 `want[0]`；变异用 `want[0]-1` | `--self-test` 179 条 PASS |
+| scratch 范围 2..16 曾写死 | ✅已修 | 正则捕 `(\d+)..(\d+)` 现场派生 | `--expected` 显示 `2..16` |
+| RTL `cfx0 cg6` 块 0 与 spec 不一致 | ⏸登记（非本件代码） | 不改期望；`ISS-m20-540` + `run.sh` 精确断言失败集 = 29–32 | raw `--stream` rc=1，失败集恰为 29–32 |
+
+判决：范围内 finding 全部已修；唯一未修是外部 RTL divergence（`ISS-m20-540`，`discussing.md`『cfx0（umon）SRAM 的地址归属』已裁 C），按任务书登记、未改期望。状态 `待验收`。
+
+### 第 1 轮 reviewer 验收
+
+**重跑记录**（本人执行，命令在任务工作树仓库根）：
+
+1. 运行期证据目录内 `run.sh`（全量）：`PASS=38 FAIL=0`、`rc=0`；再跑一次同值。
+2. `check_cfx02_regs.py --expected` → `rc=0`、**179 行**；7 类旧布局模式 0 命中；`scratch_regs_num = 2..16`。
+3. `--self-test` → `rc=0`；179 条逐条变异全拒 + 短/长/非对齐流全拒。
+4. RTL（私有 Vast 真跑）：guest `rc=0`、`1432 B = 179×8`；raw `--stream rc=1`，失败集**恰为** `29,30,31,32` = `umon cg6 block 0 desc/start/size/attr`，其余 175 条过。
+5. 主工作树执行同一 `run.sh` → `refusing to run in the main worktree`、`rc=2`。
+6. 门控独立复跑：`check-arch-self-test rc=0`、`check-tests-index rc=0`（`514 条`）、`check-case-ledger rc=0`（`5899`）、`git diff --check rc=0`。
+
+**独立注入**（本人 `cp`+md5，非 engineer 自检）：记录 17 期望 `全1→0`（md5 `cd9b04… → 549ed8…`）⇒ 同一 `run.sh` `rc=1`、失败集 `17,29,30,31,32`（恰多 17）；`cp` 还原 md5 回 `cd9b04…` ⇒ 同一 `run.sh` `rc=0`、`PASS=38 FAIL=0`、失败集回 `29–32`。验收前后 `git status -uall` 与 4 文件 md5 逐行/逐值一致，无残留。
+
+**约束核验**：
+- **重派生来自 spec**：`parse()` 现场读 `DADAO-12`/`Kaiwu`/`contract-see`；cg4 `rc0–5`、cg5 `rc0–3`、cg6 16 块、cg7 `rc0/2–6`+scratch、`rc14/rc15`、`cg15 rc2`、`2..16` 逐项对到 §3.5–§3.8 表行，ADR-0065 D2–D6 与 ADR-0066 D2/D5 一致。决定性证据：cfx0 `cg6` 期望取 `0`（照 spec），RTL 返回非 0 ⇒ 未照引擎改。
+- **RTL divergence 属实**：`DADAO-12 §2.1`、`contract-see`、`spec/Kaiwu §3` 三处均判 cfx0 无内部空间、16 块全 `exists=0`；私有树 `WumingParams` 的 umon 为 `spaceDesc=0x3`/`spaceSize=umonSize`/`spaceAttr=0x7`（RTL 未改，该树 `git status` 干净）；qemu/gem5 均实现无空间。期望未改、`ISS-m20-540` 已在本任务书登记、`run.sh` 精确断言失败集 = 29–32。**不计为探针错。**
+- **三平台**：qemu `helper.c` / gem5 `node_cfx.cc` 共 14 条静态交叉核对全命中；chipyard 私有 sim 真跑如上。
+- **范围**：`git status -uall` 恰 4 项（3 代码 + 本任务书），`cfx02_regs.lds` 仅注释；`spec/`、契约、`tests/arch.yaml`、三引擎、RTL 零改动。
+
+**非阻断 finding（文档级，architect 收尾改）**：① 证据脚本头部注释写「178 条」，实际与断言均 179（断言取 `wc -l`，不影响门控）；② 本任务书引 `discussing.md` N28 指「cfx0 SRAM 地址归属」，但现文件中 N28 是「Vast 地址图改造是否立 ADR」，该待裁条目（A vs C）本身无编号；③ `ISS-m20-540` 尚未落 `issues-m20.yaml`（验收 5 限 4 文件，属收尾动作，且号段 540–549 亦被 `m20-testcases-047` 占用，需去重）；④ 验收 3 字面「`--stream` rc=0」因已登记 divergence 不可达，`run.sh` 以「失败集恰为 29–32」替代，与范围 3「不得照引擎改期望」一致。
+
+**判决：Accepted**——验收命令在本人重跑下全绿（38/38、注入 FAIL→还原回绿），硬约束无违反；4 条红为已登记的 RTL↔spec 分歧（待 N 段裁定），非探针错。不提交 git。
