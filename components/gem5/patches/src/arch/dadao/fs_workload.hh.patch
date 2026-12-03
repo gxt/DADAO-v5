@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/fs_workload.hh b/src/arch/dadao/fs_workload.hh
 new file mode 100644
-index 0000000..b77eaf9
+index 0000000..70f69eb
 --- /dev/null
 +++ b/src/arch/dadao/fs_workload.hh
-@@ -0,0 +1,137 @@
+@@ -0,0 +1,143 @@
 +// DADAO FS workload: boot image loading and reset for the two FS machines.
 +//
 +// profile="tiny" (Kaiwu-Tiny): the two-piece load contract of
@@ -124,8 +124,12 @@ index 0000000..b77eaf9
 +
 +    std::vector<uint8_t> romData;
 +    std::vector<uint8_t> rawData;
++    /** Loaded kernel image bytes (boot info kernel_size, contract §4). */
++    Addr kernelImageSize = 0;
 +    Addr entry = 0;
 +    bool isElf = false;
++    /** A --kernel image is loaded: the Node boot info is part of its hand-off. */
++    bool kernelLoaded = false;
 +    SimObject *semihosting = nullptr;
 +
 +    bool inRange(Addr base, Addr size, Addr addr, Addr len) const;
@@ -135,6 +139,8 @@ index 0000000..b77eaf9
 +    void loadBootrom(const std::string &path);
 +    void validateElf(const std::vector<uint8_t> &file);
 +    void loadRaw(const std::vector<uint8_t> &file);
++    /** Node profile: publish the fixed K0 boot info (contract-linux-boot §4). */
++    void writeBootInfo();
 +};
 +
 +} // namespace DadaoISA

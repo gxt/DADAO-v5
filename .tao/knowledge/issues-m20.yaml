@@ -1183,9 +1183,9 @@
   scope:
   - gem5
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-gem5-017
   title: 【P2】gem5 FS 无 boot info 交接：`FsWorkload::initState` 只写 BootROM + 内核镜像，`src/arch/dadao` 无任何 `boot_info` 写入（0 命中），Linux 期望的寄存器/hart id/启动参数无人设置。PA flat 镜像绕过 ELF 装载后，K0 固件跑到 smon 的 boot info 校验并以 semihosting 退出 `GEM5_EXIT_CODE=193`（0xC1）、console 0 B。qemu 对应实现在 `hw/dadao/dadao-machine.c:904 dadao_k0_write_boot_info` 写 PA `0x10000` 的 0x60 B（`contract-linux-boot §4`）。建议落点：`fs_workload.cc::initState` 写该 0x60 B + `fs.py` 参数，量级 ~60 行。
 - id: ISS-m20-160
   scope:

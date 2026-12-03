@@ -618,6 +618,15 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   不接 UART 设备（`spec/Kaiwu`：Vast 无 debug/UART），故没有硬件事件置
   pending——寄存器面与源接口按契约实现并在仲裁里参与判定（与 TIMER/DMA 同一
   代码路径），但本机 pending 恒为 0。
+- **K0 boot info（m20-gem5-017）**：Node profile 装载了 `--kernel` 后（无内核的
+  BootROM-only 运行不写，同 qemu），工作负载在
+  PA `0x1_0000`（VA `0x0200_0001_0000`）写 `contract-linux-boot §4` 的固定
+  0x60 B boot info（15 字段全大端，与 qemu `dadao_k0_write_boot_info`
+  逐字节一致）；`kernel_size` = 装载镜像字节数（raw = 文件大小，ELF =
+  `max(p_vaddr+p_memsz) - kernel_base`），`initramfs_size`/`cmdline_*`/
+  `ptbr` 为 0。smon 校验 magic/version/size，失败以 0xC1（193）退出；
+  Node 几何（`ram_base`/`ram_size`/`kernel_base`）与固定 ABI 不符时构造期
+  fatal。
 - **CLI**：`--profile {tiny,vast}`（默认 tiny）、`--kernel`（Vast 可选）、
   `--bootrom`（Vast 必需，恰好 64 KiB）、`--trace-cpu <path>`（QEMU `-d cpu`
   兼容：`PC:` / `RD[nn]` / `RB[nn]` / `RF[nn]` / `RA[nn]` / `MODE:` / `CFX..`
@@ -629,7 +638,8 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   invalid choice（rc=2）拒绝，不再映射。C++ 侧机器 id
   （`fs_workload.cc` 的 `profile` 取值、`NodeState`/`node_*` 源文件名）
   不在本次改名范围，Python profile 名由 `fs.py` 映射到该内部 id。
-- **已知限制**：无 cache/时序/设备/GDB/checkpoint/多核；smon 不启动也不验收；
+- **已知限制**：无 cache/时序/设备/GDB/checkpoint/多核；hmon/smon 由 BootROM
+  固件在 guest 内运行，平台不单独建模；
   `spec/Kaiwu` 的 `0x0200_...` 窗口未实现（依用户口径用 identity，
   冲突见 `ISS-340`）；picolibc 不跑（Vast profile）。
 

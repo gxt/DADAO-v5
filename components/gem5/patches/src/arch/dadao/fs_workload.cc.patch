@@ -1,12 +1,13 @@
 diff --git a/src/arch/dadao/fs_workload.cc b/src/arch/dadao/fs_workload.cc
 new file mode 100644
-index 0000000..d3d394c
+index 0000000..b7af231
 --- /dev/null
 +++ b/src/arch/dadao/fs_workload.cc
-@@ -0,0 +1,433 @@
+@@ -0,0 +1,543 @@
 +// DADAO FS workload implementation.
 +#include "arch/dadao/fs_workload.hh"
 +
++#include <algorithm>
 +#include <fstream>
 +#include <iterator>
 +
@@ -76,6 +77,53 @@ index 0000000..d3d394c
 +           d[3] == 'F';
 +}
 +
++// Fixed K0 boot info (contract-linux-boot §4, contracts/linux-boot.yaml).  The
++// host loader publishes it at the kernel window's VA 0x0200_0001_0000 (PA =
++// VA - 2 TiB, i.e. p_ram_base + 0x1_0000) before the hand-off; smon validates
++// magic/version/size and refuses to start the kernel otherwise (exit 0xC1).
++// Every field is big-endian and the layout is identical to qemu's
++// dadao_k0_write_boot_info (hw/dadao/dadao-machine.c), so the two engines hand
++// the guest byte-identical boot info.  The K0 boot ABI fixes the window
++// geometry (ram_base 0x0200_0000_0000, kernel_base 0x0200_0010_0000); the
++// constructor rejects a Node profile that does not match it instead of
++// publishing a wrong boot info.
++constexpr Addr kBootInfoVa = 0x0000'0200'0001'0000;
++constexpr Addr kBootWindowVa = 0x0000'0200'0000'0000;
++constexpr Addr kBootInfoSize = 0x60;
++constexpr uint64_t kBootInfoMagic = 0x4442'494E;      // ASCII "DBIN"
++constexpr uint16_t kBootInfoVersion = 1;
++constexpr uint64_t kBootRamSize = 0x4000'0000;        // 1 GiB
++constexpr uint64_t kBootKernelBaseVa = 0x0000'0200'0010'0000;
++constexpr uint64_t kBootInitramfsBaseVa = 0x0000'0200'0400'0000;
++constexpr uint32_t kBootPageSizeLog2 = 16;            // 64 KiB pages
++constexpr uint32_t kBootHartId = 0;                   // K0 is single-hart
++constexpr uint64_t kBootFlags = 0x1;                  // bit0: semihosting
++
++void
++putBe16(uint8_t *p, uint16_t v)
++{
++    p[0] = uint8_t(v >> 8);
++    p[1] = uint8_t(v);
++}
++
++void
++putBe32(uint8_t *p, uint32_t v)
++{
++    for (int i = 3; i >= 0; --i) {
++        p[i] = uint8_t(v);
++        v >>= 8;
++    }
++}
++
++void
++putBe64(uint8_t *p, uint64_t v)
++{
++    for (int i = 7; i >= 0; --i) {
++        p[i] = uint8_t(v);
++        v >>= 8;
++    }
++}
++
 +} // anonymous namespace
 +
 +FsWorkload::FsWorkload(const Params &p) :
@@ -100,6 +148,21 @@ index 0000000..d3d394c
 +             "DADAO FS: the Tiny profile requires a non-empty hmon SRAM");
 +    fatal_if(isNode && p_ram_size == 0,
 +             "DADAO FS: Node profile requires a PA RAM size");
++    if (isNode) {
++        // The K0 boot info (contract-linux-boot §4) is fixed at VA
++        // 0x0200_0001_0000 with ram_base 0x0200_0000_0000 and kernel_base
++        // 0x0200_0010_0000.  Publishing it for a different window would hand
++        // the guest addresses that do not describe this machine, so the
++        // profile geometry is part of the ABI check.
++        fatal_if(p_ram_base != 0 || p_ram_size != kBootRamSize ||
++                 p_kernel_base != (kBootKernelBaseVa - kBootWindowVa),
++                 "DADAO FS: Node geometry is outside the fixed K0 boot ABI "
++                 "(ram_base %#llx, ram_size %#llx, kernel_base %#llx; "
++                 "contract-linux-boot §4)",
++                 static_cast<unsigned long long>(p_ram_base),
++                 static_cast<unsigned long long>(p_ram_size),
++                 static_cast<unsigned long long>(p_kernel_base));
++    }
 +    if (!isNode) {
 +        // The application window starts at ENTRY = kernel_base + reserved
 +        // (spec/Kaiwu「主 SRAM 布局」: MAIN_SRAM_BASE + 0x2000, reserved = 0) and must
@@ -124,6 +187,7 @@ index 0000000..d3d394c
 +    }
 +
 +    const bool hasKernel = !kernelPath.empty();
++    kernelLoaded = hasKernel;
 +    fatal_if(!isNode && !hasKernel, "DADAO FS: --kernel is required");
 +
 +    std::vector<uint8_t> kernelFile;
@@ -249,6 +313,7 @@ index 0000000..d3d394c
 +
 +    bool sawLoad = false;
 +    bool entryCovered = false;
++    uint64_t imageEnd = 0;
 +    for (unsigned i = 0; i < phnum; ++i) {
 +        const size_t off = phoff + size_t(i) * phentsize;
 +        fatal_if(off + kElf64PhdrSize > d.size(),
@@ -286,6 +351,9 @@ index 0000000..d3d394c
 +                     kernelPath, i,
 +                     static_cast<unsigned long long>(ppaddr),
 +                     static_cast<unsigned long long>(ppaddr + pmemsz));
++            // kernel_size in the boot info is the loaded image's byte count:
++            // max(p_vaddr + p_memsz) - kernel_base (contract-linux-boot §4).
++            imageEnd = std::max<uint64_t>(imageEnd, ppaddr + pmemsz);
 +        } else {
 +            fatal_if(inRange(p_rom_base, p_rom_size, ppaddr, pmemsz),
 +                     "DADAO FS: ELF %s segment %u [%#llx, %#llx) targets the "
@@ -330,6 +398,11 @@ index 0000000..d3d394c
 +
 +    fatal_if(!sawLoad, "DADAO FS: ELF %s has no PT_LOAD segment", kernelPath);
 +    if (isNode) {
++        fatal_if(imageEnd < p_kernel_base,
++                 "DADAO FS: ELF %s loads below kernel_base %#llx; cannot "
++                 "derive kernel_size for the boot info", kernelPath,
++                 static_cast<unsigned long long>(p_kernel_base));
++        kernelImageSize = imageEnd - p_kernel_base;
 +        fatal_if(!nodeLoadable(eentry, 4),
 +                 "DADAO FS: ELF %s e_entry %#llx is outside PA RAM and the "
 +                 "umon/smon/hmon SRAM windows",
@@ -370,6 +443,8 @@ index 0000000..d3d394c
 +                 static_cast<unsigned long long>(
 +                     p_ram_size - (p_kernel_base - p_ram_base)));
 +        rawData = d;
++        // raw: kernel_size = the image's byte count (contract-linux-boot §4).
++        kernelImageSize = d.size();
 +        // The reset vector stays the BootROM reset PC; the raw application is
 +        // reached through hmon's cfx_umon vector, not by the platform.
 +        return;
@@ -399,6 +474,33 @@ index 0000000..d3d394c
 +}
 +
 +void
++FsWorkload::writeBootInfo()
++{
++    uint8_t bi[kBootInfoSize] = {};
++    putBe32(bi + 0x00, kBootInfoMagic);
++    putBe16(bi + 0x04, kBootInfoVersion);
++    putBe16(bi + 0x06, uint16_t(kBootInfoSize));
++    putBe64(bi + 0x08, kBootWindowVa);         // ram_base (VA)
++    putBe64(bi + 0x10, kBootRamSize);          // ram_size (1 GiB)
++    putBe64(bi + 0x18, kBootKernelBaseVa);     // kernel_base (VA)
++    putBe64(bi + 0x20, kernelImageSize);       // kernel_size (loaded bytes)
++    putBe64(bi + 0x28, kBootInitramfsBaseVa);  // initramfs_base (VA)
++    putBe64(bi + 0x30, 0);                     // initramfs_size (K0: none)
++    putBe64(bi + 0x38, 0);                     // cmdline_base (reserved)
++    putBe64(bi + 0x40, 0);                     // cmdline_size (reserved)
++    putBe64(bi + 0x48, 0);                     // ptbr (PA; PPN << 16)
++    putBe32(bi + 0x50, kBootPageSizeLog2);     // page_size_log2 (64 KiB)
++    putBe32(bi + 0x54, kBootHartId);           // hart_id (K0 single-hart)
++    putBe64(bi + 0x58, kBootFlags);            // flags: semihosting console
++
++    // PA side of the boot info page: VA - 2 TiB = p_ram_base + 0x1_0000.  The
++    // page's remaining bytes stay zero (RAM is zero on reset and the loader
++    // never writes the boot reservation; contract-linux-boot §4).
++    const Addr pa = p_ram_base + (kBootInfoVa - kBootWindowVa);
++    system->physProxy.writeBlob(pa, bi, sizeof(bi));
++}
++
++void
 +FsWorkload::initState()
 +{
 +    Workload::initState();
@@ -413,6 +515,14 @@ index 0000000..d3d394c
 +        system->physProxy.writeBlob(p_kernel_base, rawData.data(),
 +                                    rawData.size());
 +    }
++
++    // Kaiwu-Vast boot hand-off (contract-linux-boot §4): publish the fixed
++    // boot info after the kernel image is in memory, so the loader's copy is
++    // the one the guest reads at rb17 and smon validates.  Like qemu's
++    // dadao_k0_write_boot_info, this is part of handing a kernel over: a
++    // BootROM-only run (no --kernel) leaves the page untouched.
++    if (isNode && kernelLoaded)
++        writeBootInfo();
 +
 +    // Kaiwu-Tiny release handshake (spec/Kaiwu「主 SRAM 布局」): cfx_power polls
 +    // VERSION (SRAM+0x0000) and MAILBOX (SRAM+0x0100) before copying hmon or
