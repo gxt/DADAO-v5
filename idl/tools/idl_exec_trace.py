@@ -46,9 +46,9 @@ def _counters(machine):
 def _exc_of_step(machine, counters_before):
     """本步异常：取发生计数增量的 cfx 的 cg4（cause_id/cause_ip/cause_info）。
 
-    IDL `Cfx.cg4` 布局（§3.5）：`PREV_MODE/PREV_CFX/PREV_IP/PREV_INTR_MASK/
+    IDL `Cfx.cg4` 布局（§3.5）：`PREV_MODE/PREV_CFX/PREV_INTR_MASK/CAUSE_IP/
     CAUSE_ID/CAUSE_INFO`（`idl_exec.CG4_*`）；QEMU dump 的 `CID/CIP/CINFO` 与
-    `CAUSE_ID`/`PREV_IP`/`CAUSE_INFO` 对应。
+    `CAUSE_ID`/`CAUSE_IP`/`CAUSE_INFO` 对应。
     """
     for cfx in CFX_WATCH:
         now = machine.cfx[cfx].cg7[2:5]
@@ -56,7 +56,7 @@ def _exc_of_step(machine, counters_before):
             frame = machine.cfx[cfx].cg4
             return tc.exc_object(
                 cfx, frame[idl_exec.CG4_CAUSE_ID],
-                frame[idl_exec.CG4_PREV_IP], frame[idl_exec.CG4_CAUSE_INFO])
+                frame[idl_exec.CG4_CAUSE_IP], frame[idl_exec.CG4_CAUSE_INFO])
     return None
 
 

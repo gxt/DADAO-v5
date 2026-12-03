@@ -1845,9 +1845,9 @@
   scope:
   - idl
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-idl-002
   title: 【P3】`idl/tools/idl_check_trace.py` 在 master 上 FAIL：`idl_exec_trace.py:59` 仍引用已被删除的 `idl_exec.CG4_PREV_IP`（`m20-spec-010` 0dbb8757d 改 cg4 布局时未跟改）⇒ `AttributeError`。发现于 `m19-idl-002` 复验（与该任务无关，master 基线即红）。处置：把 `idl_exec_trace.py` 的 cg4 取用改为新布局（或经 `idl_exec` 现有访问器），并跑 `idl_check_trace.py` 复验。
 
 - id: ISS-m20-540

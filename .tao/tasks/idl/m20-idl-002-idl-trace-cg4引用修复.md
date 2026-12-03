@@ -6,7 +6,7 @@
 **可并行分片**：否（IDL 单写者，与 `idl_exec.py`/`idl_check_trace.py` 同组件）
 **预估**：1 h
 **档位**：小改（复核 ≤20 min）
-**状态**：待开始
+**状态**：待验收
 
 ## 背景
 
@@ -53,12 +53,49 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：PASS；证据脚本 `run.sh` 全项 PASS，真 rc=0。
+**修改文件**：`idl/tools/idl_exec_trace.py`（docstring 46–51 改新序；第 59 行 `CG4_PREV_IP`→`CG4_CAUSE_IP`）；本任务书；证据为运行期证据目录内的 `run.sh`（未入库）。
 **验收结果**：
-**新发现/坑**：
-**遗留问题**：
+- 静态：`grep -rn CG4_PREV_IP idl/` 命中 0；第 59 行 `frame[idl_exec.CG4_CAUSE_IP]`；docstring 为 `PREV_MODE/PREV_CFX/PREV_INTR_MASK/CAUSE_IP/CAUSE_ID/CAUSE_INFO`。
+- 构建：`idl_four_way.py --platforms qemu --only <8 个 exc 用例>` rc=0（8/8）。
+- 复验：`idl_check_trace.py --images … --bootrom … --only <8 exc>` **rc=0**，8/8 用例、6806 条记录全等、无 `AttributeError`；`trap_ciii_cfx` 落盘 trace 含 14 条非空 `exc`，证明新常量路径被真实执行。
+- 回归：check-idl-sync / check-idl-parse / check-idl-exec-anchor / check-manifests-guard 均 rc=0；`idl_exec.py --self-test` 217/217 通过。
+- 注入：改回 `CG4_PREV_IP` ⇒ rc=1 且 `AttributeError: module 'idl_exec' has no attribute 'CG4_PREV_IP'`；`cp` 还原后 md5 `8cf9c5e9…` 一致、rc=0 回绿。
+- 未跑 `make check-idl` 全量：按任务书 §3 采用等价轻量门控（该门控不 import `idl_exec_trace`）。
+**新发现/坑**：① 只有 `category="exc"` 用例会走 `_exc_of_step`，非异常用例无法验证本修复；须用 `trap_ciii_cfx` 等复验。② 本工作树初次无 `.work`/`.dadao` 软链，须手工 `ln -s` 到主工作树。③ 证据/镜像运行期产物统一落运行期临时目录。
+**遗留问题**：无（ISS-550 修复完成）。
+**返工处置（reviewer 第 1 轮）**：✅已修——第 57 行证据路径、第 65 行③ 临时目录绝对路径改为占位措辞；`make check-knowledge-refs` rc=0（0 具体 `.work/**` 引用），`run.sh` rc=0。
+**复核**：第 1 轮 Needs Revision（任务书路径）→ 第 2 轮 Accepted（2026-12-03；17 项 PASS、6806 条、注入红/还原绿）
 
 ## 审阅记录
 
-（待工程师自审 / reviewer 验收追加）
+### 第 1 轮 engineer 自审
+
+**审查范围**：`git diff -- idl/tools/idl_exec_trace.py`（2 处，3 增 3 删）。
+1. docstring 新序与 `idl_exec.py:100-101` 常量序（0..5）及 `spec/DADAO-12 §3.5` 一致，无旧序残留。
+2. 第 59 行仅把 index 3 常量换为 `CG4_CAUSE_IP`；`tc.exc_object(cfx, cause, ip, info)` 实参顺序不变（cause=CAUSE_ID、ip=CAUSE_IP、info=CAUSE_INFO）。
+3. `grep CG4_PREV_IP idl/` 为 0；未改其它工具/签名/依赖/IDL 语义。
+4. 真执行核验：`trap_ciii_cfx` 产生 14 条非空 exc；注入回退产生可达 `AttributeError`，还原回绿，非恒真。
+**判决**：无需修改；状态置 `待验收`。
+
+### 第 1 轮 reviewer 验收
+
+**重跑记录（本人执行，退出码取 `cmd; echo $?`）**
+1. 重跑运行期证据目录内 `run.sh` ⇒ **rc=0**，17 项 PASS：静态 3 项、`build8/8`、`idl_check_trace 8/8`（共 6806 条指令记录）、`trap_ciii_cfx` 14 条非空 `exc`、4 门控 rc=0、`self-test 217/217`、注入段全 PASS。
+2. 不经脚本直跑：`make check-idl-sync|check-idl-parse|check-idl-exec-anchor|check-manifests-guard` ⇒ 各 **rc=0**；`python3 idl/tools/idl_exec.py --self-test` ⇒ **rc=0**（217/217）。
+3. `grep -rn CG4_PREV_IP idl/` ⇒ rc=1（0 命中）；`git diff --name-only` 仅 `idl/tools/idl_exec_trace.py` + 本任务书（3 增 3 删，仅 docstring 新序 + 第 59 行 `CG4_CAUSE_IP`）；无未跟踪残留、无 `__pycache__`、`check-no-residue` rc=0。
+4. **独立注入**：`cp` 备份 md5 `8cf9c5e9…` → 改回 `CG4_PREV_IP` md5 `fce8fe8d…` → 重跑同一 `run.sh` ⇒ **rc=1**（`idl-CG4_PREV_IP-count` FAIL 命中 1、`trace-no-AttributeError` actual=8、`evidence: FAIL`）；`cp` 还原 md5 回 `8cf9c5e9…`（相等）⇒ 重跑 **rc=0** 回绿。
+5. 主工作树执行同一 `run.sh` ⇒ **rc=2** 拒绝（`refusing to run in the main worktree`）。
+
+**失败项（阻断）**
+- `make check-knowledge-refs` 在本工作树 **rc=2**：`具体路径 (不可复现): 1` → 本任务书第 57 行写了 `.work/**` 具体证据路径；主工作树同命令基线 **rc=0 PASS**，即本任务把 L1 门控打红。违反本任务约束（第 37 行「任务书不写运行期绝对路径 / `.work/**` 具体路径」）与 AGENTS §5 引用判据。
+
+**判决：Needs Revision** —— 代码改动本身已全部核验通过，无需重做；仅需改本任务书两处措辞：第 57 行证据路径改「运行期证据目录内的 `run.sh`」、第 65 行③ 的临时目录绝对路径改「运行期临时目录」，改后 `make check-knowledge-refs` 应 rc=0 即可复验通过。另记非阻断：`check-temp-dirs` rc=2（4 项陈旧目录）在主树基线同样 rc=2、错误集逐行相同，与本任务无关。
+
+### 第 2 轮 reviewer 验收
+
+1. **路径措辞**：任务书全文扫描各类运行期绝对路径与家目录形（含 `.work/` 前缀、临时目录前缀、家目录前缀）——仅剩通配形 `.work/**`（第 37/67/90 行，均被门控豁免），无具体路径；第 57 行已改「运行期证据目录内的 `run.sh`」、第 65 行③ 已改「运行期临时目录」。
+2. **门控**：`make check-knowledge-refs` ⇒ 本人重跑 **rc=0**，`具体路径 (不可复现): 0`、`结果: PASS`，无本任务命中（第 1 轮为 rc=2）。
+3. **证据**：运行期证据目录内 `run.sh` 本人重跑 ⇒ **rc=0**（`evidence: PASS`，8/8、6806 条、exc 14、self-test 217/217）；该脚本 md5 `720ca997…` 与第 1 轮一致，未被改动。
+4. **代码未动**：`idl_exec_trace.py` md5 仍 `8cf9c5e9…`，`git diff` 仍仅 3 增 3 删（docstring 新序 + 第 59 行 `CG4_CAUSE_IP`）；`grep -rn CG4_PREV_IP idl/` rc=1（0 命中）；`git status` 仅本任务书 + `idl_exec_trace.py`。
+**判决：Accepted** —— 第 1 轮唯一阻断项已消除，验收标准 1–5 在本人重跑下全部通过，约束无违反。
