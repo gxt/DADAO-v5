@@ -2,11 +2,11 @@
 @@
 @@ Capability: semihosting SYS_WRITE0 (0x04) writes the NUL-terminated string at
 @@ the argument pointer (rb16) to the semihosting console
-@@ (contract-semihosting.md §3; Machine-01 §5.3).
+@@ (contract-semihosting.md; Machine-01).
 @@
 @@ Loaded as a flat bin at the profile ENTRY by `-kernel`
-@@ (ADR-0004 D2.3 path B) and entered in user mode by the SEE bootrom
-@@ (QEMU-047t / Machine-01 §2).
+@@ (path B) and entered in user mode by the SEE bootrom
+@@ (QEMU-047t / Machine-01).
 @@
 @@ Expected: console "OK\n"; host $? = 0x11 (SYS_EXIT pass token).
 

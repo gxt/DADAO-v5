@@ -3,13 +3,13 @@
 
 Single source of truth for the TLB probe's geometry: VAs, PTEs, the PTE words
 written at run time, the data magics and every expected post-operation PTE
-value.  The assembler include (`--emit inc`) carries only symbols; the checker
+value. The assembler include (`--emit inc`) carries only symbols; the checker
 imports this module for the expected record list, so no index or bit field is
 written twice.
 
-Geometry (`DADAO-12` §2.2.1-§2.2.4, same as `gen_ptw_walk_tables.py`):
+Geometry (`DADAO-12`, same as `gen_ptw_walk_tables.py`):
 
-  L1 index = VA[41:29]   L2 index = VA[28:16]   offset = VA[15:0] (64 KiB page)
+  L1 index = VA[41:29] L2 index = VA[28:16] offset = VA[15:0] (64 KiB page)
   superpage: offset = VA[28:0], fragment = VA[28:26] (SPF), page = PTE[55:29]
   normal page: fragment = VA[15:13] (GPF), page = PTE[55:16]
   PTE: HSJU[63:60] | PPN[55:16] | frags[15:8] | R[7] W[6] X[5] G[4] A[3] D[2]
@@ -18,23 +18,23 @@ Geometry (`DADAO-12` §2.2.1-§2.2.4, same as `gen_ptw_walk_tables.py`):
 TLB geometry under test (`contract-tlb` TLB-02, user ruling 2026-11-19):
 
   normal pages 2 sets x 8 ways, set index = VA[16]
-  superpages   4 fully associative entries
-  both         LRU replacement (an invalid entry is taken first)
+  superpages 4 fully associative entries
+  both LRU replacement (an invalid entry is taken first)
 
 The normal pages P1..P9 all have VA[16] = 1 (set 1) so they can fill one set
 without competing with the self-mapped L1/L2 table pages (VA[16] = 0).
 
-Physical layout (PA, `spec/Kaiwu §1.1` PA RAM [0, 2 GiB)):
+Physical layout (PA, `spec/Kaiwu` PA RAM [0, 2 GiB)):
 
-  0x0000_0000  L1 table (PTBR = 0): normal window at 0x1000, superpages 0x1002..0x1006
-  0x0001_0000  L2 table (also self-mapped at VA_BASE + 0)
-  0x0010_0000  P1..P9 data pages         0x0020_0000  their `new` mapping targets
-  0x0040_0000  I/D OR-merge page (stub + data)
-  0x0050_0000  I-only page (stub)
-  0x0060_0000  PI stub (I-side command matrix)  0x0061_0000  its new target
-  0x0070_0000  PD data page                     0x0071_0000  its new target
-  0x2000_0000  superpage data (offsets 0x0..0x4000)
-  0x3000_0000  new superpage targets (offsets 0x0 / 0x1000)
+  0x0000_0000 L1 table (PTBR = 0): normal window at 0x1000, superpages 0x1002..0x1006
+  0x0001_0000 L2 table (also self-mapped at VA_BASE + 0)
+  0x0010_0000 P1..P9 data pages 0x0020_0000 their `new` mapping targets
+  0x0040_0000 I/D OR-merge page (stub + data)
+  0x0050_0000 I-only page (stub)
+  0x0060_0000 PI stub (I-side command matrix) 0x0061_0000 its new target
+  0x0070_0000 PD data page 0x0071_0000 its new target
+  0x2000_0000 superpage data (offsets 0x0..0x4000)
+  0x3000_0000 new superpage targets (offsets 0x0 / 0x1000)
 """
 
 import argparse

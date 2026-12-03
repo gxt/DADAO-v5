@@ -4,10 +4,10 @@
 @@ service that reports an exit with an explicit status code.  The argument block
 @@ is {reason, exit code}; reason ADP_Stopped_ApplicationExit (0x20026) selects a
 @@ normal application exit and the second field becomes the process exit status
-@@ (contract-semihosting.md §3/§5; Machine-01 §5.5; ADR-0020 D8).
+@@ (contract-semihosting.md; Machine-01 ;).
 @@
 @@ Loaded as a flat bin at the profile ENTRY by `-kernel`
-@@ (ADR-0004 D2.3 path B) and entered in user mode by the SEE bootrom.
+@@ (path B) and entered in user mode by the SEE bootrom.
 @@
 @@ Expected: host $? = 0x14 (the exit code itself).
 

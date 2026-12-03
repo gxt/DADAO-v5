@@ -10,16 +10,16 @@
 @@ 因此与运行模式无关；期望值由驱动现场从 `spec/` + `.tao/contracts/` 派生）：
 @@
 @@   槽 0 `cfx_umon.cg6.rc0` 写 0x0123456789ABCDEF 后回读（暂存寄存器 RW，
-@@         `DADAO-12 §3.7`）
+@@         `DADAO-12`）
 @@   槽 1 `cfx_umon.cg8.rc1` global_cfx_intr_mask 初值全 1
-@@         （`contract-see` §3：`cfx_intr_mask`/`global_cfx_intr_mask` 初值全 1）
-@@   槽 2 `cfx_umon.cg4.rc0` cfx_id（= cfxha，`DADAO-12 §3.5` 通用寄存器 + §1
+@@         （`contract-see`：`cfx_intr_mask`/`global_cfx_intr_mask` 初值全 1）
+@@   槽 2 `cfx_umon.cg4.rc0` cfx_id（= cfxha，`DADAO-12` 通用寄存器 +
 @@         cfxha 表：cfx_umon = 0）——与交付方式（是否经 trap 进入）无关
-@@   槽 3 `cfx_umon.cg6.rc1` 第二个暂存寄存器写后回读（`§3.5`：暂存寄存器至少 2）
+@@   槽 3 `cfx_umon.cg6.rc1` 第二个暂存寄存器写后回读（暂存寄存器至少 2）
 @@         —— m16-testcases-017 起替换原来读入口 trap 现场的两槽（交付改为
 @@         hmon 直接跳转后没有 trap，那两个值是交付相关量）
 @@   槽 4..7 `cfx_umon.cg7.rc0..3` space[0] 的 desc/start/size/attr
-@@         （`cfx0` 没有内部空间 ⇒ 全 0；`spec/Kaiwu §1`、`DADAO-12 §3.8`）
+@@         （`cfx0` 没有内部空间 ⇒ 全 0；`spec/Kaiwu`、`DADAO-12`）
 @@
 @@ body 结束时跳到环境给的退出例程（`rb6`）；签名区由环境定义
 @@ （`ENV_SIG_BUF` / `ENV_SIG_SLOTS`，驱动按 profile 传入）。
@@ -37,15 +37,15 @@ test_body:
 	cfx2rd	cfx_umon, cg7, rc62, rd5
 	SIGUPD	rd5
 
-	@@ 槽 1：当前模式 monitor 的 async_intr_mask（cg15 rc2，初值全 1；ADR-0065 D4）
+	@@ 槽 1：当前模式 monitor 的 async_intr_mask（cg15 rc2，初值全 1）
 	cfx2rd	cfx_umon, cg15, rc2, rd5
 	SIGUPD	rd5
 
-	@@ 槽 2：cfx_id（cg4 rc0，= cfxha；`DADAO-12 §3.5`/§1 的 cfxha 表）
+	@@ 槽 2：cfx_id（cg4 rc0，= cfxha；`DADAO-12`/ 的 cfxha 表）
 	cfx2rd	cfx_umon, cg4, rc0, rd5
 	SIGUPD	rd5
 
-	@@ 槽 3：第二个暂存寄存器 rc1 写后回读（cg6；个数至少 2，`DADAO-12 §3.5`）
+	@@ 槽 3：第二个暂存寄存器 rc1 写后回读（cg6；个数至少 2，`DADAO-12`）
 	set.rd	rd6, 0xFEDCBA9876543210
 	cfx2rc	cfx_umon, cg7, rc63, rd6
 	cfx2rd	cfx_umon, cg7, rc63, rd5

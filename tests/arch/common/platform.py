@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`tests/arch/common/platform.py` — arch 载体适配接口（qemu / gem5 / chipyard）。
 
-三个平台是同一 arch scope 的三种**承载**（`tests/arch/PLAN.md §1/§3`），不是三个
+三个平台是同一 arch scope 的三种**承载**（`tests/arch/PLAN.md`），不是三个
 scope。本文件只定义统一入口与 fail-closed 约定：
 
   * `qemu`：已实现。`kind: driver` 调 scope 内驱动（`--only/--qemu/--work-dir/
@@ -126,7 +126,7 @@ def _case_runner(platform: str):
 def _not_carried_result(platform: str, case, exc) -> dict:
     """`kind=asm` 在 gem5/chipyard 未接线：该 case 记 GAP，不中止整平台。
 
-    `ISS-m20-153`：此前平台级 `PlatformError` 在首个 asm 处中止，35 个 driver
+    此前平台级 `PlatformError` 在首个 asm 处中止，35 个 driver
     用例被连带漏跑。这里只把「asm 载体未接」降级为**该例**的 not-carried GAP
     （`candidate divergence`：是否长期不适用由用户裁定，不写
     `expected-divergences.yaml`）；其它 `PlatformError`（缺 RTL 承载/缺仿真器）
@@ -152,7 +152,7 @@ def _not_carried_result(platform: str, case, exc) -> dict:
 def run(platform: str, cases, ctx):
     """跑一个平台的全部 case；返回结果列表。未实现后端抛 `PlatformError`。
 
-    **逐 case 隔离**（`ISS-m20-153`）：`kind=asm` 在 gem5/chipyard 未接线时只把
+    **逐 case 隔离**：`kind=asm` 在 gem5/chipyard 未接线时只把
     该例记 `GAP`（`not_carried`），继续跑其余用例；不得整平台中止。整平台级
     前置（gem5 shim/二进制）仍在循环前检查，缺失即 fail-closed。
     """
@@ -229,7 +229,7 @@ def _gem5_env(ctx, case_id) -> dict:
 
     `--cpu-type timing` 的访存延迟只来自生成表（`contracts/wuming-cycles.yaml`），
     fs.py 的缺省路径是**相对路径**；驱动以 work-dir 为 cwd 启动 ⇒ 不设绝对路径
-    时 fs.py 以 rc=2 退出，shim 把它映射成 125（`ISS-m20-154`）。这里把仓库内的
+    时 fs.py 以 rc=2 退出，shim 把它映射成 125。这里把仓库内的
     表以绝对路径交给 gem5（timing/atomic 都无害；atomic 不读表）。
     """
     return {
@@ -374,7 +374,7 @@ def _driver_slots(case_dir, not_before=None):
 
     RTL 承载在 **normalized** `signature.bin` 之外还把 raw 逐槽与 failures 写进
     `driver/run_<id>_<mode>.json`（即使 rc != 0 也写），平台判分层据此在 raw
-    域套用 `expected-divergences.yaml` 的登记值（`ISS-m20-155`）。
+    域套用 `expected-divergences.yaml` 的登记值。
 
     **只认本次调用的产物**：`not_before` 是 `Popen` 前的 `time.time()`，旧一轮
     残留的 `run_*.json` 不得参与判分（否则超时被杀也会被旧记录改判 PASS，
@@ -484,7 +484,7 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
         "signature": str(signature),
         "signature_count": signature_count,
         # 有无「可断言的签名槽」：0 / None ⇒ 槽数无法断言（判据在载体 /
-        # console），不得把空流当成已验证一致（`ISS-m20-005`）。
+        # console），不得把空流当成已验证一致。
         "signature_applicable": bool(signature_count),
         "verdict": "PASS" if rc == 0 else "FAIL",
         "reason": "" if rc == 0 else "载体 rc=%d（见 run.log）" % rc,
@@ -516,7 +516,7 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
         if want is None:
             # 未登记签名流期望（判据 = 载体 exit code / console）：槽数
             # **无法断言**。显式记录，不把「空流 == 空流」当成已验证一致，
-            # 也不据此改判 PASS/FAIL（`ISS-m20-005` D 类边缘）。
+            # 也不据此改判 PASS/FAIL（D 类边缘）。
             result["signature_count"] = None
             result["signature_applicable"] = False
             result["signature_note"] = (

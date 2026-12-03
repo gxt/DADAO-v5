@@ -3,15 +3,15 @@
 
 判据（期望值）全部**现场**从规范/合约派生，不从 RTL 或被测镜像反推：
 
-  * cause 位索引：`spec/DADAO-12-SEE-主管系统运行环境.md` §5.2（二）的
+  * cause 位索引：`spec/DADAO-12-SEE-主管系统运行环境.md`（二）的
     “monitor 异常编号”表（`CFXTRAP`/`CFXREG`/`CFXPERM`/`ILLI` …）；
-  * `CFXPERM` 的编码：`.tao/contracts/contract-see.md` §6.1（`1 << 7`）——扁平模型下
-    cfx 来源掩码拒绝**只置 `CFXPERM`**、高位位图全 0（`ADR-0062 D2/D3`）；
-    `.tao/contracts/contract-see.md` §6.1.1 / `spec` §3.6 的权限类位图作为第二来源；
+  * `CFXPERM` 的编码：`.tao/contracts/contract-see.md`（`1 << 7`）——扁平模型下
+    cfx 来源掩码拒绝**只置 `CFXPERM`**、高位位图全 0（`/D3`）；
+    `.tao/contracts/contract-see.md` / `spec` 的权限类位图作为第二来源；
   * 运行模式编码（`user`/`supv`/`hypv`）与 cfx 编号（`umon`/`smon`/`hmon`）：
-    `spec` §1 的模式表与 cfx 表；
-  * `<mode>_switch_run_mode` 复位值：`spec` §3.1/§3.4 的寄存器表；
-  * 异步（`ADR-0061` 后由 `tests/arch/hart/cfx15.S` 覆盖）不在本判据内：
+    `spec` 的模式表与 cfx 表；
+  * `<mode>_switch_run_mode` 复位值：`spec` 的寄存器表；
+  * 异步（后由 `tests/arch/hart/cfx15.S` 覆盖）不在本判据内：
     本文件只判同步进入/退出、`switch_run_mode` 与两轴判权；
   * `cause_ip` 的期望地址：ELF 符号表（`llvm-nm`，由驱动传入工具路径）——
     它是**链接期**已知的指令地址，不是注入后的观测值。
@@ -58,41 +58,41 @@ def spec_facts(root):
         cause_bits[name] = int(bit)
     for need in ("CFXTRAP", "CFXREG", "CFXPERM", "ILLI"):
         if need not in cause_bits:
-            raise OracleError("spec §5.2: cause bit for %s not found" % need)
+            raise OracleError("spec: cause bit for %s not found" % need)
 
-    # Flat model (ADR-0062 D3): the two negative bits are deleted; CFXPERM
+    # Flat model: the two negative bits are deleted; CFXPERM
     # stands alone. The permission bitmap must still expose [32] NUPERM.
     c611 = contract[contract.find("### §6.1.1"):contract.find("### §6.2")]
     s36 = spec[spec.find("### 3.6 cg5"):spec.find("### 3.7")]
     if "NCFXPERM" in c611 or "NCFXPERM" in s36:
-        raise OracleError("flat model: NCFXPERM must not appear in §6.1.1 / §3.6")
+        raise OracleError("flat model: NCFXPERM must not appear in the contract/spec")
     if not re.search(r"^\|\s*`\[32\]`\s*\|\s*wyde2\s+[^|]*\|\s*`NUPERM`", contract, re.M):
-        raise OracleError("contract-see §6.1.1: NUPERM bitmap row not found")
+        raise OracleError("contract-see: NUPERM bitmap row not found")
     if not re.search(r"^\|\s*`\[32\]`\s*\|\s*NUPERM\s*\|", spec, re.M):
-        raise OracleError("spec §3.6: [32] NUPERM row not found")
+        raise OracleError("spec: [32] NUPERM row not found")
 
-    # Mode encodings (§1) and cfx ids (§1).
+    # Mode encodings and cfx ids.
     modes = {}
     for enc, abbr in re.findall(
             r"^\|\s*(0b[01]+)\s*\|\s*[^|]*\|\s*(user|jail|supv|hypv)\s*\|", spec, re.M):
         modes[abbr] = int(enc, 2)
     for need in ("user", "supv", "hypv"):
         if need not in modes:
-            raise OracleError("spec §1: mode %s not found" % need)
+            raise OracleError("spec: mode %s not found" % need)
 
     cfxha = {}
     for ha, name in re.findall(r"^\|\s*(\d+)\s*\|\s*(umon|jmon|smon|hmon)\s*\|", spec, re.M):
         cfxha[name] = int(ha)
     for need in ("umon", "smon", "hmon"):
         if need not in cfxha:
-            raise OracleError("spec §1: cfx %s not found" % need)
-    # The check below is relational: mode encoding == monitor cfxha (§5.2).
+            raise OracleError("spec: cfx %s not found" % need)
+    # The check below is relational: mode encoding == monitor cfxha.
     for mode, name in (("user", "umon"), ("supv", "smon"), ("hypv", "hmon")):
         if modes[mode] != cfxha[name]:
-            raise OracleError("spec §1/§5.2: mode %s (%d) != %s (%d)"
+            raise OracleError("spec: mode %s (%d) != %s (%d)"
                               % (mode, modes[mode], name, cfxha[name]))
 
-    # <mode>_switch_run_mode reset values (§3.1/§3.4).
+    # <mode>_switch_run_mode reset values.
     switch = {}
     for cg, name, init in re.findall(
             r"^\|\s*(\d)\s*\|\s*8\s*\|\s*(user|jail|supv|hypv) switch run mode\s*\|[^|]*\|\s*(\d+)",
@@ -100,7 +100,7 @@ def spec_facts(root):
         switch[name] = int(init)
     for need in ("user", "hypv"):
         if need not in switch:
-            raise OracleError("spec §3: %s switch_run_mode reset not found" % need)
+            raise OracleError("spec: %s switch_run_mode reset not found" % need)
 
     return dict(
         cause=cause_bits,

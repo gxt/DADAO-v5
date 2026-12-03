@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""`tests/arch/common/runlimit.py` — arch 载体的失败形态上限（`ISS-522`）。
+"""`tests/arch/common/runlimit.py` — arch 载体的失败形态上限。
 
 **问题形态**：arch 载体（QEMU/gem5）在「未装载当前模式监视器」等异常路径上
 拿不到 semihosting `SYS_EXIT`，模拟器会一直跑到超时；同时 `-d cpu` 把每条
-指令都写进 dump。实测本机 QEMU 约 **200 MB/s**，60 s 就是 ~12 GB（`ISS-522`
+指令都写进 dump。实测本机 QEMU 约 **200 MB/s**，60 s 就是 ~12 GB（
 记录 11.7 GB / tmpfs 16 G 被打满）。
 
 **本模块只提供一处机制**（所有 arch carrier 共用，避免各驱动各写一份）：
@@ -33,7 +33,7 @@
     elif res.rc != 0:
         problems.append("模拟器退出码 %d" % res.rc)
     ...
-    runlimit.finish_dump(cpu_log, res)      # 读完 MODE 观测之后调用
+    runlimit.finish_dump(cpu_log, res) # 读完 MODE 观测之后调用
 """
 from __future__ import annotations
 
@@ -121,7 +121,7 @@ def _terminate(proc):
 
 
 def _set_fsize_limit(limit):
-    """子进程侧 `RLIMIT_FSIZE`（`ulimit -f`）：孤儿进程的内核硬上限（ISS-522）。"""
+    """子进程侧 `RLIMIT_FSIZE`（`ulimit -f`）：孤儿进程的内核硬上限。"""
     def _apply():
         try:
             resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))

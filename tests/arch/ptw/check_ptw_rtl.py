@@ -19,7 +19,7 @@
     只返回 `GAP`（退出码 77），**不**把「没跑」当成通过。
 
 判据不写魔数：几何/PTE/期望槽全部由 `gen_ptw_sig_tables.py` 现场算出，并与
-`expected.yaml` 双向核对；cause 编码来自 `contract-see §6.1/§6.1.1`。
+`expected.yaml` 双向核对；cause 编码来自 `contract-see`。
 
 用法（`run_arch.py` 的 chipyard 后端按此契约调用）：
   check_ptw_rtl.py --only arch-ptw-002 --sim PATH --mode hmon --work-dir DIR \

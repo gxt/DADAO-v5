@@ -25,14 +25,14 @@ qemu-system-dadao -machine kaiwu-vast,bootrom-image=.dadao/tests/bootrom/step5/b
 The flat bin is loaded at the Vast profile ENTRY (`-kernel`); the Vast BootROM
 (`tests/ee-vast/`) starts at reset `0xffff_ffff_0000`, power hands
 to hmon, hmon installs the page table/PTW and hands the test body to **hypv**.
-No multi-TU ELF is used (ELF loading moved to M6, `ISS-168`).
+No multi-TU ELF is used (ELF loading moved to M6).
 
 ## Independent oracle
 
 `tools/testcases/validate_m5_vectors.py` re-derives every expectation from
-`.tao/contracts/contract-semihosting.md §3` (service table), the vector's own
+`.tao/contracts/contract-semihosting.md` (service table), the vector's own
 machine-readable `; @m5` header (service number, console data bytes, fault rule,
-tokens) and `.tao/contracts/contract-see.md §3` (cfx permission rules).  It
+tokens) and `.tao/contracts/contract-see.md` (cfx permission rules). It
 never invokes `llvm-mc`, `llvm-objcopy` or QEMU.  A green validator is necessary
 but not sufficient — the end-to-end run is owned by `run_m5_e2e.py`.
 
@@ -76,7 +76,7 @@ cfx0/cfx2（以及既有 cfx4/cfx5）整体不可达。判定随 020 的进入�
 ## `mode_entry` — U/S/H 模式进入路由 RTL 探针（`m16-chipyard-020`）
 
 `mode_entry.S` / `mode_entry.lds` / `check_mode_entry.py` 是 **Kaiwu-Vast RTL
-（chipyard `WumingVastConfig`）** 的运行模式进入主控制流探针（`DADAO-12 §5.2/§5.3`）：
+（chipyard `WumingVastConfig`）** 的运行模式进入主控制流探针（`DADAO-12`）：
 
 - 同步异常的入口目标 = **异常前运行模式的 monitor**（U→cfx0、S→cfx2、
   H→cfx3）；第 6 步 `inner_run_mode` 取目标 cfx 的 `<mode>_switch_run_mode`；
@@ -85,7 +85,7 @@ cfx0/cfx2（以及既有 cfx4/cfx5）整体不可达。判定随 020 的进入�
 - `trap cfxHA` 的“目标 cfx”组合（U 下 `trap cfx_smon`、H 下 `trap cfx_umon`）；
 - U/S 下 `cfx2rd` 的两轴判权：目标 cfx 的 `<mode>_cfxreg` 源掩码 + `cg3 rc12`
   `cg_reg_deleg`，拒绝 ⇒ `CFXPERM` + `[39] NCFXPERM`；
-- **异步不在本探针**：`ADR-0061` 起异步统一投 `cfx_hart`（位图 = 源 cfxha、
+- **异步不在本探针**：起异步统一投 `cfx_hart`（位图 = 源 cfxha、
   掩码在当前运行模式 monitor 的 `cg8 rc1`），由 `tests/arch/hart/cfx15.S` 按
   H/S/U 三模式覆盖（`m16-chipyard-024`）；020 的 monitor-first 异步段已删除，
   `DIV-10` 条目随之删除。
@@ -95,7 +95,7 @@ cfx0/cfx2（以及既有 cfx4/cfx5）整体不可达。判定随 020 的进入�
 `.tao/contracts/contract-see.md` 派生 cause 位号/模式编码/cfx 编号/switch 复位值/
 `[39]` 子原因）。签名槽 14（H）/14（U）/7（S），槽序是 case 定义。
 
-**运行模式口径（RTL）**：chipyard 的固定 BootROM（`spec/Kaiwu §6.2`）以
+**运行模式口径（RTL）**：chipyard 的固定 BootROM（`spec/Kaiwu`）以
 `cfx_power` 在 hypv 直接跳到 `ENTRY`，本探针在 `_start` 即 cfx_power/hypv，写目标
 cfx 的 hypv 行后 `trap` 进入目标 cfx（H 模式 `trap cfx_hmon`）。
 

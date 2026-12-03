@@ -1,15 +1,15 @@
 @@ m5_perm_unimpl_cfxreg.S — M5 L3 execution vector: unimplemented cfx => CFXREG (TESTCASES-033t).
 @@
 @@ Capability / permission counter-example: accessing an allocated-but-unimplemented
-@@ core function extension must fail with CFXREG (not ILLI).  contract-see.md §3:
-@@ "访问未实现的核芯功能扩展（其 cfx 寄存器）触发 CFXREG"; DADAO-22 §3;
+@@ core function extension must fail with CFXREG (not ILLI). contract-see.md:
+@@ "访问未实现的核芯功能扩展（其 cfx 寄存器）触发 CFXREG"; DADAO-22;
 @@ SimRISC-11 指令域与执行条件.  The test machine implements cfx0/2/3/4/5/15/32/61/62/63;
 @@ cfx_jmon (cfxha 1) is allocated by the spec but deliberately not implemented
 @@ (J mode is out of scope, user ruling 2026-11-23), so a `trap` to it raises
 @@ CFXREG.  The fault is delivered to the current-mode monitor (cfx_hmon),
 @@ recorded in the profile fault-record slot, and the vector resumes after the
 @@ faulting instruction; it reads the recorded cause from that slot
-@@ (TESTCASES-092t §3/§4).
+@@ (TESTCASES-092t).
 @@
 @@ Expected: cause = CFXREG (0x4); host $? = 0x22 (SYS_EXIT pass token).
 

@@ -3,7 +3,7 @@
  * （`m16-testcases-014`，chipyard `WumingVastConfig`）。
  *
  * 与 `tests/arch/hart/cfx15.lds` 同型（固定 BootROM 跳到 cfx63 SRAM 的
- * `0xffff_ff00_2000`（`spec/Kaiwu §6.2` 新几何），`+loadmem` 只装 PT_LOAD 段）：
+ * `0xffff_ff00_2000`（`spec/Kaiwu` 新几何），`+loadmem` 只装 PT_LOAD 段）：
  *
  *   ENTRY + 0x0000  .text   探针代码（≤ 16 KiB；H 态 → hmon SRAM `+0x2000`）
  *   ENTRY + 0x4000  .data   phase / sig_bytes

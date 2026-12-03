@@ -9,16 +9,16 @@
 
 派生项（全部来自正文，不写魔数）：
 
-  * fragment 字段位域（SPF/GPF）        — `§2.2.3` / `§2.2.4` 的 PTE 表行；
+  * fragment 字段位域（SPF/GPF） — / 的 PTE 表行；
   * fragment 选择子（`VA[28:26]`/`VA[15:13]`）与 `bit = lo + VA[..]` — 同两节正文；
-  * 页 / 小页 / 超页尺寸与片段数         — 同两节正文；
-  * L1 索引字段（`VA[41:29]`）           — `§2.2.1` / `§2.2.2`；
-  * PPN 掩码（页表 `PPN[55:16]`、超页 `PPN[55:29]`）— `§2.2.3` 表行与「超页为」句；
-  * 缺失类细节位名（`MISSISP` 等 8 名）  — `§2.2.6` 优先级清单；取指/数据由
+  * 页 / 小页 / 超页尺寸与片段数 — 同两节正文；
+  * L1 索引字段（`VA[41:29]`） — /；
+  * PPN 掩码（页表 `PPN[55:16]`、超页 `PPN[55:29]`）— 表行与「超页为」句；
+  * 缺失类细节位名（`MISSISP` 等 8 名） — 优先级清单；取指/数据由
     `MISS` 后的 `I`/`D` 前缀判定，不假定清单里的先后顺序。
 
 用法：
-  ptw_geometry.py --selfcheck      # 打印派生几何；解析失败/自相矛盾 ⇒ rc=1
+  ptw_geometry.py --selfcheck # 打印派生几何；解析失败/自相矛盾 ⇒ rc=1
   （也可 `import ptw_geometry; ptw_geometry.parse(repo_root)`）
 """
 from __future__ import annotations
@@ -43,7 +43,7 @@ _RE_FRAG_SIZE = re.compile(r"每个小页大小为2\^(\d+)字节")
 _RE_L1_INDEX = re.compile(r"`VA\[(\d+):(\d+)\]`\s*->\s*L1 index")
 # `超页为 `PPN[55:29]`（512MiB 对齐）`
 _RE_SUPER_PPN = re.compile(r"超页为\s*`PPN\[(\d+):(\d+)\]`")
-# `§2.2.6`：`... SP = 1`（超页缺失）→ `MISSISP`/`MISSDSP``
+# `... SP = 1`（超页缺失）→ `MISSISP`/`MISSDSP``
 _RE_FETCH_DATA = re.compile(r"`([A-Z]+)`\s*/\s*`([A-Z]+)`")
 
 
@@ -108,7 +108,7 @@ class Geometry:
             self.field[name] = rows[name]
         ppn = _rows(s223).get("PPN")
         if ppn is None:
-            raise SystemExit("ptw_geometry: §2.2.3 的 PTE 表没有 PPN 行")
+            raise SystemExit("ptw_geometry: PTE 表没有 PPN 行")
         self.ppn_field = ppn                                # (55, 16)
         self.super_ppn = tuple(int(x) for x in
                                _one(_RE_SUPER_PPN, s223, "超页 PPN 位域"))
@@ -185,7 +185,7 @@ class Geometry:
                              % (hi - lo + 1, entries))
         self.l1_field = (hi, lo)
 
-        # --- 缺失类细节位名（§2.2.6，按 I/D 前缀分取指/数据）-----------------
+        # --- 缺失类细节位名（按 I/D 前缀分取指/数据）-----------------
         self.missing = {}
         rules = {
             "super_miss": r"SP = 1`（超页缺失）→\s*`([A-Z]+)`\s*/\s*`([A-Z]+)`",
@@ -194,7 +194,7 @@ class Geometry:
             "page_frag": r"GPF 对应小页位 = 0 →\s*`([A-Z]+)`\s*/\s*`([A-Z]+)`",
         }
         for kind, pattern in rules.items():
-            pair = _one(re.compile(pattern), s226, "§2.2.6 的 %s 一行" % kind)
+            pair = _one(re.compile(pattern), s226, "缺失类 %s 一行" % kind)
             by_access = {}
             for name in pair:
                 # 「取指用 `I` 前缀的细节位、数据读写用 `D` 前缀的细节位」
@@ -210,7 +210,7 @@ class Geometry:
                                  % (kind, pair))
             self.missing[kind] = by_access
         if len({n for m in self.missing.values() for n in m.values()}) != 8:
-            raise SystemExit("ptw_geometry: §2.2.6 的缺失类位名不是 8 个: %r"
+            raise SystemExit("ptw_geometry: 缺失类位名不是 8 个: %r"
                              % (self.missing,))
 
     # -- 查询 ---------------------------------------------------------------
@@ -220,7 +220,7 @@ class Geometry:
         return (va >> lo) & ((1 << (hi - lo + 1)) - 1)
 
     def frag_bit(self, name: str, va: int) -> int:
-        """该 VA 选中的 SPF/GPF 位号（`§2.2.3`：`bit = lo + VA[..]`）。"""
+        """该 VA 选中的 SPF/GPF 位号（`bit = lo + VA[..]`）。"""
         return self.select[name][0] + self.frag_index(name, va)
 
     def frags(self, name: str, missing_va=None) -> int:

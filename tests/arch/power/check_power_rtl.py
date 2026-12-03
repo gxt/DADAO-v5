@@ -534,7 +534,7 @@ def main(argv=None) -> int:
     # `run_arch --platforms chipyard` 的 driver 承载固定传 `--signature-out`，
     # 多模式用例再传 `--mode`（`tests/arch/common/platform.py:210/224`）。本载体
     # 只有 hypv 一条腿（无 U/S 进入链）⇒ `--mode hmon` 接受；其它模式显式拒绝，
-    # 不得静默按 hmon 跑（`ISS-left-003`）。
+    # 不得静默按 hmon 跑。
     ap.add_argument("--signature-out", default=None,
                     help="把本平台的签名流复制到该路径（run_arch 的契约）")
     ap.add_argument("--mode", default="hmon",

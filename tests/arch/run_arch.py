@@ -138,7 +138,7 @@ def load_modes(path, case_ids):
 
     `cfx_access`（m16-testcases-017）：该用例在目标模式下需要访问的 cfx 列表
     （取 `DIR_CFX` 的名字，如 `cache`/`ptw`）。环境据此在降模式前打开目标 cfx 的
-    `<mode>` 行来源掩码（`DADAO-12 §3`）；声明本身不放宽默认掩码。非法/重复/
+    `<mode>` 行来源掩码（`DADAO-12`）；声明本身不放宽默认掩码。非法/重复/
     空列表 ⇒ ConfigError，不静默忽略。
 
     只有 hmon 的用例同样**可以**声明：环境的权限准备在 hypv 跑，而 hypv 行在
@@ -558,11 +558,11 @@ def run(args) -> int:
             if res is None:
                 continue
             # 槽数只取平台层给的**预期槽数**（期望文件派生）；不从实测字节数
-            # 反推（`st_size // 8` 会把截断流算成合法槽数，`ISS-m20-005` D 类）。
+            # 反推（`st_size // 8` 会把截断流算成合法槽数，D 类）。
             nslots = res.get("signature_count")
             applicable = bool(res.get("signature_applicable"))
             # 单平台也读取并套用 slots 白名单（与多平台同口径，
-            # `ISS-m20-155`）：只对已登记 (id, slot, platform) 生效；未登记
+            # ）：只对已登记 (id, slot, platform) 生效；未登记
             # 差异仍由后端/oracle 判红，不因本分支被放过。
             registered = {}
             hits = res.get("diverged_slots") or {}
@@ -629,7 +629,7 @@ def run(args) -> int:
                           and len({tuple(_observed_checks(res))
                                    for res in ref.values()}) <= 1)
                 # 只有登记了签名流期望时才拿字节流作跨平台判据；无期望 ⇒ 槽数
-                # 无法断言，不把「空流 == 空流」当成一致（`ISS-m20-005`）。
+                # 无法断言，不把「空流 == 空流」当成一致。
                 want_ref = arch_sig.load_expected_signature(
                     ARCH / case_by_id[case_id]["cfx_dir"] / "expected.yaml",
                     case_id)
@@ -681,7 +681,7 @@ def run(args) -> int:
         diverged = {}
         if want is None:
             # 未登记签名流期望 ⇒ 槽数**无法断言**：显式记 not-applicable，
-            # 不把「空流 == 空流」当成已验证一致（`ISS-m20-005` D 类）。
+            # 不把「空流 == 空流」当成已验证一致（D 类）。
             sig_ok = None
         else:
             try:

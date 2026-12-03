@@ -1,5 +1,5 @@
 @@ cfx15_lrsc.S — `lr` 后 **异步中断进入** 清除保留标记 ⇒ `sc` 必败且不写内存
-@@ （`m20-testcases-026`，S3；`spec/SimRISC-12 §1`「保留机制」+ `spec/DADAO-12 §5.4`）
+@@ （`m20-testcases-026`，S3；`spec/SimRISC-12`「保留机制」+ `spec/DADAO-12`）
 @@
 @@ 目的：补同步四路径（`tests/inst/12-misc/sc.b.nn_orrr_rd.S` 点 22–25 的
 @@ MALIGN/CFXMEM/ILLI/trap，`m16-testcases-003`）**之外**的异步进入路径：
@@ -7,19 +7,19 @@
 @@   1) **中断进入是清除事件**：`lr` 置保留标记后，`cfx_hart` TIMER 异步中断
 @@      在 lr→sc 之间进入（supv 单向量）⇒ 本 hart 全部保留标记被清；handler
 @@      **只 ack**（源 `cg16 rc18` W1C）+ `escape cfx_hart` 返回，`sc` 必败
-@@      （`rdHB = 1`，`spec/SimRISC-12 §1`）且**不写内存**（目标单元保持初值）。
+@@      （`rdHB = 1`，`spec/SimRISC-12`）且**不写内存**（目标单元保持初值）。
 @@   2) **精确点 / 不重放**：异步在指令边界识别、被中断指令**已提交**
-@@      （`spec/DADAO-12 §5.4（四）`）；进入点由「lr 之后才放行 user 掩码」
+@@      （`spec/DADAO-12（四）`）；进入点由「lr 之后才放行 user 掩码」
 @@      钉死为放行后的第一条边界 = `entry_point`（即 `sc` 本身）⇒ `cg15 rc2`
 @@      = 提交后的 `rb0` = `sc` 地址，`escape` 返回点相同；`sc` 只执行一次。
 @@      若返回点被前移（重放已提交指令）或 `sc` 被提前提交再重放，保留标记
 @@      与目标数据单元（sc 源 ≠ 初值）会暴露（可达 FAIL）。
 @@   3) **计数**：`cfx_hart cg7 rc4 excp_async_num` +1（每次进入 +1）；
-@@      `cg7 rc5 escape_num` +1（每次 escape +1，§5.4（七））。
+@@      `cg7 rc5 escape_num` +1（每次 escape +1，（七））。
 @@
 @@ 期望值见 `check_cfx15_lrsc.py`（复用 `check_cfx15_xcut.facts()` 的真源解析，
-@@ 再从 `spec/SimRISC-12 §1` 派生「中断进入清除 + sc 失败不写 + lr 加载」，
-@@ 从 `spec/DADAO-12 §5.4` 派生进入点/返回点/计数；`cause_ip` 用 ELF 符号精确
+@@ 再从 `spec/SimRISC-12` 派生「中断进入清除 + sc 失败不写 + lr 加载」，
+@@ 从 `spec/DADAO-12` 派生进入点/返回点/计数；`cause_ip` 用 ELF 符号精确
 @@ 断言）。**只跑 user（umon）**：S/U 的进入-ack-返回已由 `arch-hart-002/003`
 @@ 覆盖，本件只挂「lr→异步→sc」语义。
 @@
@@ -47,7 +47,7 @@
 	@@ 槽数（与 check_cfx15_lrsc.expected() 一一对应；`check_hart.py` 现场核对）
 	.equ	SIG_SLOTS, 25
 
-	@@ 源身份 = 源 cfxha：TIMER = cfx_hart = 15（§5.4（一））
+	@@ 源身份 = 源 cfxha：TIMER = cfx_hart = 15（一））
 	.equ	TIMER_BIT,        0x0000000000008000
 	.equ	MASK_ALL,         0xFFFFFFFFFFFFFFFF
 	.equ	MASK_ALLOW_TIMER, 0xFFFFFFFFFFFF7FFF
@@ -112,7 +112,7 @@ __burn_\@:
 	.globl	_start
 _start:
 	PERM_MON_OPEN perm_mon
-	@@ 启动链的 DMA 完成事件会留下 cfx_pmem cg16 pending bit0；先 ack（§5.4（二）：
+	@@ 启动链的 DMA 完成事件会留下 cfx_pmem cg16 pending bit0；先 ack（二）：
 	@@ 只有源 cg16 rc18 W1C 才清），否则 cg15 rc5 汇总带 bit32。
 	WCFX_IMM   cfx_pmem, cg16, rc18, 1
 	WCFX_IMM   cfx_hart, cg16, rc18, 1
@@ -121,7 +121,7 @@ _start:
 	set.rd	rd6, SIG_SLOTS*8
 	st.o	rd6, [rb1, 0]
 
-	@@ 异步入口 = cfx_hart 的 supv 单向量（§5.4（五））；supv 下的意外同步异常
+	@@ 异步入口 = cfx_hart 的 supv 单向量（五））；supv 下的意外同步异常
 	@@ 走当前 cfx 的 supv 行向量，落到 smon_fault 快速失败。
 	WCFX_LABEL cfx_hart, cg15, rc15, async_entry
 	WCFX_LABEL cfx_hart, cg2, rc15, smon_fault
@@ -234,7 +234,7 @@ async_entry:
 	REC	rd5
 	cfx2rd	cfx_hart, cg5, rc3, rd5
 	REC	rd5
-	@@ ack 后才清 pending（§5.4（二））
+	@@ ack 后才清 pending（二））
 	WCFX_IMM   cfx_hart, cg16, rc18, 1
 	cfx2rd	cfx_hart, cg15, rc5, rd5
 	REC	rd5				@@ 18 ack 后汇总 = 0

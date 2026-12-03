@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`tests/arch/common/sram.py` — Vast 64 KiB mode SRAM 测试布局（m20-testcases-029）。
 
-几何唯一来源：`spec/Kaiwu-测试机运行环境.md` §1.1（`m20-spec-003` 冻结）：
+几何唯一来源：`spec/Kaiwu-测试机运行环境.md`（`m20-spec-003` 冻结）：
 umon `0x03ff_0000_0000` / smon `0x0bff_0000_0000` / hmon `0x0fff_0000_0000`，
 各 64 KiB；测试入口 = `base + 0x2000`。内部偏移（同节表）：
 

@@ -7,29 +7,29 @@
   * `arch-time-001`（三模式 hmon/smon/umon，7 槽）：只读时间面 —— `time_freq`
     的读数与 RO 稳定性、`time_value` 的**单调 / 严格递增 / 增量有界**、
     `time_value` 的高位（epoch 合理性）、与 `cfx_hart cg8 rc4 cycle` 的**同基准**
-    关系（`DADAO-12 §4.9` / `contract-see §3`）。**cfx62 没有中断**，本 case
+    关系（`DADAO-12` / `contract-see`）。**cfx62 没有中断**，本 case
     不配置/不等待任何中断（探针注释写明）。
   * `arch-time-002`（只 hmon，6 槽）：寄存器面拒绝面 —— `cg10 rc2`/`rc63`
     保留 rc 读、`rc0`/`rc1` 的 RO 写 ⇒ `CFXREG`；写被拒后 `time_freq` 不变。
-    （`cg10` 上**没有** `timer_cmp`/`timer_ctrl`：`§4.9` 只定义 rc0/rc1，
-    `cfx_hart §4.7` 才是 per-hart 比较/中断。）
+    （`cg10` 上**没有** `timer_cmp`/`timer_ctrl`：只定义 rc0/rc1，
+    `cfx_hart` 才是 per-hart 比较/中断）
 
 ## 判据来源（现场派生，不从实现反推）
 
-  * `cfx_time` 的 cfxha（34）：`spec/DADAO-12 §1` 的 cfxha 表；
+  * `cfx_time` 的 cfxha（34）：`spec/DADAO-12` 的 cfxha 表；
   * `cg = 10`、`rc0 = freq`、`rc1 = value` 与两行的 **RO** 属性：
-    `spec/DADAO-12 §4.9` 的专有寄存器表；
+    `spec/DADAO-12` 的专有寄存器表；
   * `time_freq = 1_000_000_000`（1 GHz ⇒ 1 count = 1 ns）与「复位后从 0 起算」、
-    「`cycle` 与之同基准、单 hart 下读数相等」：`.tao/contracts/contract-see.md §3`；
-  * 「per-system、不产生中断」：`spec/DADAO-12 §4.9` 正文；
-  * `CFXREG = 1 << 2`：`spec/DADAO-12 §3.6` / `contract-see §6.1`；
-  * 运行模式编码（user/jail/supv/hypv = 0/1/2/3）：`spec/Kaiwu §7.1`。
+    「`cycle` 与之同基准、单 hart 下读数相等」：`.tao/contracts/contract-see.md`；
+  * 「per-system、不产生中断」：`spec/DADAO-12` 正文；
+  * `CFXREG = 1 << 2`：`spec/DADAO-12` / `contract-see`；
+  * 运行模式编码（user/jail/supv/hypv = 0/1/2/3）：`spec/Kaiwu`。
 
 动态量（本文件的 :func:`check_time_value`）：`time_value` 的读数本身随机器
 时间变化，不能写进 `expected.yaml` 的静态槽；因此**槽里只放静态谓词**（0/1
 或契约常量），而「单调 / 严格递增 / 增量有界 / 同基准」的**原始读数和更紧的
 上限**由各平台驱动从自己的观测面复核（RTL 从 `+verbose` 的 `cfx2 ... data=`
-逐条复核，见 `check_time_rtl.py`）。
+逐条复核，`check_time_rtl.py`）。
 """
 
 from __future__ import annotations
@@ -72,20 +72,20 @@ def facts(root=".") -> dict:
     contract = _read(root, CONTRACT)
     kaiwu = _read(root, KAIWU)
 
-    # cfxha（`§1` 的 cfx 表）。
+    # cfxha（cfx 表）。
     m = re.search(r"^\|\s*(\d+)\s*\|\s*time\s*\|", spec, re.M)
     if not m:
-        raise OracleError("spec §1: `time` row not found")
+        raise OracleError("spec: `time` row not found")
     time_ha = int(m.group(1))
     m = re.search(r"^\|\s*(\d+)\s*\|\s*hart\s*\|", spec, re.M)
     if not m:
-        raise OracleError("spec §1: `hart` row not found")
+        raise OracleError("spec: `hart` row not found")
     hart_ha = int(m.group(1))
 
-    # `§4.9` 的专有寄存器表：cg / rc / 访问属性。
+    # 专有寄存器表：cg / rc / 访问属性。
     section = spec.split("### 4.9", 1)
     if len(section) != 2:
-        raise OracleError("spec §4.9 (cfx_time) not found")
+        raise OracleError("spec (cfx_time) not found")
     body = section[1].split("### 4.10", 1)[0]
     rows = {}
     for name in ("freq", "value"):
@@ -93,53 +93,53 @@ def facts(root=".") -> dict:
             r"^\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*time %s\s*\|\s*cfx_time_%s\s*\|"
             r"[^|]*\|\s*([A-Z]+)\s*\|" % (name, name), body, re.M)
         if not m:
-            raise OracleError("spec §4.9: `time %s` row not found" % name)
+            raise OracleError("spec: `time %s` row not found" % name)
         rows[name] = {"cg": int(m.group(1)), "rc": int(m.group(2)),
                       "access": m.group(3)}
     if rows["freq"]["cg"] != rows["value"]["cg"]:
-        raise OracleError("spec §4.9: freq/value are in different cg")
+        raise OracleError("spec: freq/value are in different cg")
     for name, row in rows.items():
         if row["access"] != "RO":
-            raise OracleError("spec §4.9: `time %s` must be RO, got %r"
+            raise OracleError("spec: `time %s` must be RO, got %r"
                               % (name, row["access"]))
-    # 只定义 rc0/rc1；`§4.9` 没有 `timer_cmp`/`timer_ctrl`（那是 `§4.7`），
+    # 只定义 rc0/rc1；没有 `timer_cmp`/`timer_ctrl`（那是），
     # 也没有任何 `1<<N` 的中断 cause。
     if "timer_cmp" in body or "timer_ctrl" in body:
-        raise OracleError("spec §4.9: cfx_time must not define a timer")
+        raise OracleError("spec: cfx_time must not define a timer")
     if not re.search(r"不产生中断", body):
-        raise OracleError("spec §4.9: 'no interrupt' sentence missing")
+        raise OracleError("spec: 'no interrupt' sentence missing")
 
-    # `contract-see §3`：频率/单位/epoch/与 `cycle` 的关系。
+    # `contract-see`：频率/单位/epoch/与 `cycle` 的关系。
     m = re.search(r"cg10 rc0 = cfx_time_freq = ([0-9][0-9_]*)", contract)
     if not m:
-        raise OracleError("contract-see §3: cfx_time_freq value not found")
+        raise OracleError("contract-see: cfx_time_freq value not found")
     freq_hz = int(m.group(1).replace("_", ""))
     if freq_hz != 1000000000:
-        raise OracleError("contract-see §3: expected the 1 GHz test-machine "
+        raise OracleError("contract-see: expected the 1 GHz test-machine "
                           "convention, got %d" % freq_hz)
     if "1 count = 1 ns" not in contract:
-        raise OracleError("contract-see §3: '1 count = 1 ns' missing")
+        raise OracleError("contract-see: '1 count = 1 ns' missing")
     if not re.search(r"复位后从 0 起算", contract):
-        raise OracleError("contract-see §3: epoch (reset from 0) missing")
+        raise OracleError("contract-see: epoch (reset from 0) missing")
     if not re.search(r"与 `cfx_time_value` 同基准", contract):
-        raise OracleError("contract-see §3: cycle/time same-base sentence "
+        raise OracleError("contract-see: cycle/time same-base sentence "
                           "missing")
-    # cfx_hart 的同基准计数器：ADR-0065 D5 布局里的 ``cg8 rc4 = cycle``。
+    # cfx_hart 的同基准计数器：布局里的 cg8 rc4 = cycle。
     m = re.search(r"`cg8 rc0 = current run mode`.*?`rc4 = cycle`", contract, re.S)
     if not m:
-        raise OracleError("contract-see §3: cfx_hart `rc4 = cycle` row missing")
+        raise OracleError("contract-see: cfx_hart `rc4 = cycle` row missing")
 
-    # `CFXREG = 1 << 2`（`§3.6` / `§6.1`）。
+    # `CFXREG = 1 << 2`（/）。
     m = re.search(r"`1 << (\d+)`\s*\|\s*`CFXREG`", contract)
     if not m:
-        raise OracleError("contract-see §6.1: CFXREG bit not found")
+        raise OracleError("contract-see: CFXREG bit not found")
     cfxreg = 1 << int(m.group(1))
 
-    # 运行模式编码（`spec/Kaiwu §7.1`）。
+    # 运行模式编码（`spec/Kaiwu`）。
     m = re.search(r"`bit5:4` 为运行模式——`user`=`(\d+)`、`jail`=`(\d+)`、"
                   r"`supv`=`(\d+)`、`hypv`=`(\d+)`", kaiwu)
     if not m:
-        raise OracleError("spec/Kaiwu §7.1: mode encoding sentence not found")
+        raise OracleError("spec/Kaiwu: mode encoding sentence not found")
     modes = dict(zip(("user", "jail", "supv", "hypv"),
                      (int(g, 2) for g in m.groups())))
 
@@ -206,7 +206,7 @@ def check_time_value(t0: int, t1: int, cycle: int, t2: int) -> list:
       * 严格递增：`t1 > t0`（隔了约 900 条指令，任何真实计数器都会前进）；
       * 增量有界：`0 < t1 - t0 < 2^32`（同一量级，不是跳到垃圾值）；
       * epoch 合理：`t0 < 2^63`（高位置 0，排除符号/垃圾值）；
-      * 同基准：`cycle >= t2` 且 `cycle - t2 < 2^32`（`contract-see §3`：
+      * 同基准：`cycle >= t2` 且 `cycle - t2 < 2^32`（`contract-see`：
         `cycle` 与 `time_value` 同基准、1 count = 1 ns）。
     """
     problems = []

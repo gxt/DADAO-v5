@@ -683,3 +683,112 @@ tests/inst/schema.md:223 | | `ILLI` | 非法指令 | `contract-isa.md`  | | | `I
 **② artifact 扫描 ✅**：按第 4 轮同一口径重跑（排除围栏、批2/3、base 无 → HEAD 有）：**批2 = 0、批3 = 0、TOTAL_NEW = 0**（我扫的是批2/3 改动文件全部 33414 行）；工程侧 `checked_lines=4180` 未能按我口径复现（批2/3 `ins+del`=3157、`+行`=1578），属口径未注明，非门控判据，仅记一笔。
 **③ 不回归 ✅**：`batch2/run.sh` **rc=0（11/11 PASS）**；`git diff --check bdec09329..HEAD` **rc=0**。
 **判决**：**Accepted**（批 1–3 收口）。剩余 `tests/arch` 027 区、`tests/inst/11-cfx`、`tests/data` 归后续批。不提交 git。
+
+## 批 4（tests/arch 027 区 + tests/inst/11-cfx，2026-12-03）
+
+**同步**：`git merge master`（027 B 已合入 `1e990927f`）；任务书状态按 master 保持 `待开始`，批 1–3 审阅记录与完成区保留。合并后 `tests/arch/{ptw,hart,pmem,umon,time,common}`、`modes.yaml`、`tests/inst/11-cfx` 均为 027 合入版。
+
+**范围与改动**：`tests/arch/**` + `tests/inst/11-cfx/**`（HEAD 命中 880 行 / 96 文件）；实际改动 **94 文件 / 854 行**（F4 把 3 行恢复为 base 原文：`platform.py:8/18` 缩进、`gen_cfx5_maint_tables.py:30` 的「见」；原 857 含这 3 行）（.S 38、.py 37、.md 8、.yaml 7、.lds 3、.inc 1）。删除 citation token **1058 个**（HEAD 1212 → 保留 154）。
+
+**保留项（84 行，逐条见运行期证据目录 `batch4/retained.txt`）**
+- YAML 数据值 80 行：`ptw/expected.yaml` 50（`source:` 等）、`umon/expected.yaml` 27、`power/expected.yaml` 2、`expected-divergences.yaml` 1；属期望值/来源元数据，按任务口径不改。
+- 功能性章节锚点 4 行：`check_ptw_regs.py:74/75`、`ptw_carrier_tlb.py:194`、`check_mode_entry.py:65` 的 `"### §6.1.1"`/`"### §6.2"`，是解析 `contract-see.md` 标题的**代码常量**，改动会破坏 selfcheck。
+
+**与 027 改动文件的逐条对应（20 文件；均只改注释/文档/消息）**
+- `common/env-smon/env.S` 3、`common/env-umon/env.S` 2、`hart/cfx15_xcut.S` 8、`hart/escape_escalation.S` 2、`modes.yaml` 3、`pmem/pmem.S` 8、`time/time_rtl.S` 9、`umon/m5_perm_mask_cfxperm.S` 7、`umon/m5_trap_escape.S` 3、`cache/cache.body.S` 1、`cache/cache_rtl.S` 2、`umon/mode_entry.S` 7。
+- `ptw/expected.yaml` 10（仅 `#` 注释；50 行 `source:` 数据未动）、`ptw/ptw_sig.S` 19、`ptw/ptw_carrier_tlb.py` 91、`umon/umon_fence.py` 18。
+- `11-cfx/cfx2rc_crrr_cfx.S` 10、`cfx2rd_crrr_cfx.S` 16、`escape_ciii_cfx.S` 8、`trap_ciii_cfx.S` 7。
+- 对齐判据：`integrity_b4` 对全部 96 文件比对 **AST（docstring/诊断串归一，功能串保留）/.S `@@` 前代码前缀/YAML `safe_load` 数据**，失败 0 ⇒ 027 的签名/槽位/模式集合未改回；F1 的 `r"0064"` 经显式允许对（`ADR-0064|0064`→`0064`）。
+
+**逐行自证 / 扫描**：`verify_b4.py`（BASE 钉 `0ea93efd3`）checked=30465、changed=854、**unequal=0**；artifact（base 无 → 工作树有）各类 **0**；`exact_gate` **exact_hits=0**（仅保留项）；手工修复逐条在 `batch4/manual_fixes.py`（含跨行 code span 收口与 F1/F4）。
+
+**证据**：运行期证据目录 `batch4/run.sh` **7/7 PASS**（verify / artifact / exact / integrity / 注入红→cp 还原 md5→绿 / `git diff --check` / py_compile）。
+
+**门控**：`check-asm-prose`、`check-comment-refs`（Makefile 报告口径）、`check-tests-index`（514）、`check-case-ledger`（已按 `--write` 重生成 3 行）、`check-arch-self-test` 全 rc=0；`git diff --check` rc=0。`git diff --check bdec09329..HEAD` 全仓红仅 `components/linux/patches/{fs/exec,mm/vma_exec}.c.patch`（master 带入，非本批）；本批范围 rc=0。
+
+**代表集（真实 rc）**：`run_asm_suite` 11-cfx 2 例 **2/2 rc=0**；`arch-cache-001` qemu **rc=0**、gem5 **rc=0**；`arch-ptw-001` qemu **rc=0**。
+
+**chipyard（私有树新 sim）**：`tools/infra/private_source.sh chipyard m20-testcases-047` 建私有源树，按 Process-01/`nodes.md §11.8` 用 conda env（`JOBS=32`）构建：`sims/verilator/simulator-chipyard.harness-WumingVastConfig` md5 `35048544fa59b08ecb4ad0971b79094f`、mtime `2026-12-03 10:04`、13,165,032 B（旧共享 sim md5 `3e80e4b56d60ce86671568ed30aaf483`、2026-11-30，已证为旧布局挂死源）。新 sim 实跑：`arch-cache-001` **rc=0 / 82 s**、`arch-ptw-001` **rc=0 / 86 s**、`arch-hart-001` **rc=0 / 101 s**、`arch-cache-002` **rc=0 / 88 s**、`arch-ptw-016` **rc=0 / 85 s**。日志 `batch4/chipyard-*.log`、汇总 `batch4/chipyard-cases.txt`；`check-patch-tree --source-state chipyard` rc=0（shared HEAD `8beabb9` clean），共享源树/sim 未动。
+
+### 第 1 轮 reviewer 验收（批 4，2026-12-03）
+
+**判决：Needs Revision**（阻断 = F1 代码断言被弱化、F2 证据脚本交付态恒真；非阻断 finding 见末条）。
+
+**重跑（本人执行，取被检命令自身退出码）**：运行期证据目录 `batch4/run.sh` **PASS=7 FAIL=0 rc=0**；`check-asm-prose` rc=0（0 violations）、`check-comment-refs` rc=0（报告式）、`check-tests-index` rc=0（现场 **514 条** PASS）、`check-case-ledger` rc=0（现场 **5899 条** == 现场派生，3 行 `@@` 文本已同步）、`check-arch-self-test` rc=0（self-test PASS）、`check-knowledge-refs` rc=0（0 具体 `.work/**`）、`git diff --check` rc=0（无参与 `0ea93efd3..HEAD`/`1e990927f..HEAD` 均 0）、`check-patch-tree --source-state chipyard` rc=0（两个 OK，shared clean）。
+
+**不回退 027（独立三类复算，base `1e990927f` ≡ `0ea93efd3`，96 文件逐个 md5 相同）**：027 在本范围实改 **20 文件 / 234 行**，任务书「17 文件」漏列 `cache/cache.body.S`(1)、`cache/cache_rtl.S`(2)、`umon/mode_entry.S`(7)，且 17 条行数与现场**逐条相同**。我自写比对（`.S` 首个 `@@` 前代码前缀逐字节 / `.py` token 流**保留**字符串常量 / `.yaml` 非注释行 + `safe_load` / `.lds` 去注释骨架）⇒ **A=0 B=0 C=0 D=0**；`rc\d+`、`__CHECK_*`、`__REC` 计数 20 文件全等；`ptw/expected.yaml` 50 行 `source:` 数据未动；`%s/%r` 格式符计数 0 差异。残留 citation：base **1212 → HEAD 154**（删 1058），残留 **84 行** = YAML 数据 80（ptw 50 / umon 27 / power 2 / divergences 1）+ 功能锚点 4（`check_ptw_regs.py:74/75`、`ptw_carrier_tlb.py:194`、`check_mode_entry.py:65`），与任务书逐条吻合。
+
+**逐行自证（非恒真）**：`verify_b4` 把 `BASE` 换成 `1e990927f` 复算 ⇒ `checked=30467 changed=857 unequal=0` rc=0；我另抽 50 行（每 17 行取 1）跑 `remove_refs(base)==new` ⇒ **50/50 相等**，且这 50 行的 `remove_refs(base)` **均 ≠ base**（样例 `cache/README.md:10` base 含 `contract-see.md §6.1` → 结果无 token）。artifact 逻辑钉 base 复算 ⇒ 各类 **0**（`NEW` 0 条）。
+
+**独立反例（cp+md5，未用 checkout/restore/stash）**：① `11-cfx/cfx2rc_crrr_cfx.S:31` `rc3`→`rc2` ⇒ `run.sh` **rc=1**（verify_b4 `unequal=1`、integrity_b4 `failures=1`），还原 md5 `6446741008f805bb836fd5388cbad8d1` 相等 → rc=0；② `cache/cache_rtl.S:1` 注入 `§5.2 ADR-0099` ⇒ **rc=1**（`exact_hits=1`），还原 md5 `0a37bf9b5402ce8d34bfd46fa6e50d6e` 相等 → **7/7 rc=0**。
+
+**chipyard 抽跑（本人）**：私有树新 sim md5 `35048544fa59b08ecb4ad0971b79094f`、mtime `2026-12-03 10:04`、13,165,032 B 核实；旧共享 sim md5 `3e80e4b56d60ce86671568ed30aaf483`（11-30）未动；我实跑 `arch-cache-001` **rc=0 / 80 s**、`arch-ptw-001` **rc=0 / 84 s**；另 3 例（hart-001/cache-002/ptw-016）**采信**工程侧日志 `batch4/chipyard-cases.txt`（rc=0 / 101、88、85 s），未重跑。
+
+**约束核验**：变更 96 文件 = 94 测试文件 + 任务书 + `case-ledger.tsv`；未越界 `tests/data`、`tests/unit/linux`、`tools/`、`components/`；任务书无运行期路径（构建树 / 临时目录 / 宿主绝对路径）；验收前 `git status --porcelain -uall` 快照为**空**；验收后快照**仅本记录所在任务书一行**（无其它改动），未提交 git。
+
+**F1（代码/断言，阻断）** `tests/arch/pmem/check_pmem.py:213`：base `re.search(r"ADR-0064|0064", adr)` → HEAD `re.search(r"|0064", adr)`，**空分支正则恒匹配**（我实测同输入 `re.search(r"|0064","anything")` 返回空匹配 `(0,0)`，base 返回 `None`）⇒ `if not re.search(...)` 永假，下一行 `raise OracleError(...)` **不可达**，oracle 断言被弱化为恒真；同函数 214 行消息成 `" decision not referenced"`、204 行注释成 `# : per-source …`。违反规则 4「不做语义改动/不改断言逻辑」与验收「未改任何代码/断言」，且 `check-arch-self-test` 照样绿（门控测不到）。**修法**：去掉 ADR token 但保留可达模式（如 `re.search(r"0064", adr)`），消息去前导空格；自证「ADR 正文缺 `0064` 时该分支真的抛出」。
+
+**F2（证据脚本交付态恒真/基准漂移，阻断）** `batch4/verify_b4.py`、`artifact_b4.py`、`integrity_b4.py` 均 `BASE="HEAD"`，`run.sh` 第 6 项为无参 `git diff --check`：交付态已提交、`git status` 干净 ⇒ 三脚本比的是 `HEAD`↔工作树，**恒真**；我重跑 `run.sh` 得 `changed=0`，与任务书 `changed=857` **不符**（根因 = 基准随提交前移），`artifact_b4`/`integrity_b4` 在交付态恒 0，故「027 签名/槽位未改回」并非由该脚本支撑（我另行钉基准独立复算才为真）；且 `integrity_b4` 把**所有**字符串常量归一成 `<S>`，即使钉了基准也测不到 F1 这类正则改动。与第 1 轮对批 1–3 判过的同类必修项（无参 `git diff --check`）一致。**修法**：三脚本 `BASE` 钉 `0ea93efd3`、`run.sh` 第 6 项改 `git diff --check 0ea93efd3..HEAD`、`integrity_b4` 对 `.py` 保留字符串常量（至少正则/查找串）比对；改完重跑复现 `changed=857` 且 7/7。
+
+**非阻断 finding（并入本轮返工）**：① 任务书「17 文件」应为 20（漏列 3 文件及其行数）；② 删 token 留下的病句/空格：`gen_cfx5_maint_tables.py:30` `记录顺序见`→丢「见」、`ptw_carrier_tlb.py:207` `#  is the authority…`、`:225` `取自 的优先级清单`、`check_pmem.py:204` `# : per-source…`、`check_cfx15.py:5` `0.8.2 / （\`spec/DADAO-12\`）`、`platform.py:8/18` docstring 续行缩进丢失，及 `" cg15 decision not found"`、`"spec (二): …"`、`"contract-see "` 等消息前后空格（均不改行为）。
+
+### 返工 F1–F4（2026-12-03，回应第 1 轮 reviewer）
+
+**F1（阻断）已修**：`check_pmem.py:213` 改为 `if not re.search(r"0064", adr)`，消息 `"0064 decision not referenced"`（去前导空格）。自证执行**交付源码的两行 guard**：不含 `0064` → `OracleError(0064 decision not referenced)`；含 `0064` → 返回 `None`（`batch4/f1_proof.py`，日志 `f1-proof.log`）。另在 `run.sh` 用 `r"0064"`→`r"|0064"` 变异，`integrity_b4` rc=1，cp+md5 还原后 rc=0。
+
+**F2（阻断）已修**：
+- `verify_b4.py` / `artifact_b4.py` / `integrity_b4.py` 的 `BASE` 全部钉 **`0ea93efd3`**；`run.sh` 第 6 项改 `git diff --check 0ea93efd3..HEAD`（并保留工作树检查）。
+- `integrity_b4` 改为保留**功能字符串**（`re.*` 首参、`.find/.startswith/.split`、`_one/_need` 首参、`_section` 的 start/end 标记），docstring/诊断消息归一；F1 的允许对 `(ADR-0064|0064 → 0064)` 單列。该检查现已独立抓到 F1 类改动（上条变异实验）。
+- 复跑：`checked=30465 changed=854 scrubbed=852 unequal=0`。口径拆解：scrub 改 852 行 + 手工 span 边界 5 行（scrub 因奇数反引号跳过）= 原 857；F4 把 `platform.py:8/18` 缩进与 `gen_cfx5_maint_tables.py:30` 的「见」**恢复为 base 原文**（这 3 行不再算改动）⇒ 交付态 854。非基准漂移。
+
+**F3 已修**：027 改动文件 17 → **20**，补 `cache/cache.body.S` 1、`cache/cache_rtl.S` 2、`umon/mode_entry.S` 7；其余逐条行数不变。
+
+**F4 已修**：`gen_cfx5_maint_tables.py:30` 补「见」；`ptw_carrier_tlb.py:207` 改 `# the contract table is the authority…`、`:225` 改「取自 spec 的优先级清单」；`check_pmem.py:204` → `# per-source…`；`check_cfx15.py:5` → `0.8.2（…）`；`platform.py:8/18` 恢复 4 空格续行缩进；清 `" cg15 decision not found"`、`" 位表缺项"`、`" 的 %s 一行"`、`_unique`/`_section` 标签尾空格、`"spec (二):"`→`"spec(二):"`、`"contract-see "`/`"spec/DADAO-12 "` 等消息首尾空格。artifact 新增 **str-edge-space** 类目（base 无 → 工作树有），实测 0。
+
+**重跑（本机）**：`batch4/run.sh` **9/9 rc=0**（verify/artifact/exact/integrity/f1_proof/§9.9 注入/F1 变异/git diff/py_compile）。门控 `check-asm-prose`、`check-comment-refs`、`check-tests-index`（514）、`check-case-ledger`、`check-arch-self-test`、`check-patch-tree --source-state chipyard`、`git diff --check 0ea93efd3..HEAD`、`git diff --check` 全 rc=0。代表集：inst `fence_ciii_cfx`/`trap_ciii_cfx` **2/2 rc=0**；`arch-cache-001` qemu **0** / gem5 **0**；`arch-ptw-001` qemu **0**；chipyard 新 sim（md5 `35048544…`）`arch-cache-001` **rc=0 / 82 s**、`arch-ptw-001` **rc=0 / 87 s**。不提交 git。
+
+### 第 2 轮 reviewer 验收（批 4，2026-12-03）
+
+**判决：Accepted**（F1/F2 成立、F3/F4 到位、无回退；批 4 收口）。
+
+**重跑（本人执行，取被检命令自身退出码）**：运行期证据目录 `batch4/run.sh` **PASS=9 FAIL=0 rc=0**，且 `verify_b4 checked=30465 changed=854 scrubbed=852 unequal=0`（**非 0、非恒真**；我另按行逐条直数 `base≠head` = **854**，与之一致，96 文件行长全部相等）。门控 `check-asm-prose` rc=0（0 violations）、`check-comment-refs` rc=0（报告式）、`check-tests-index` rc=0（现场 **514** PASS）、`check-case-ledger` rc=0（现场 **5899** == 派生）、`check-arch-self-test` rc=0、`check-patch-tree --source-state chipyard` rc=0（两个 OK、shared clean）、`git diff --check 0ea93efd3..HEAD` rc=0、无参 rc=0；写入本记录后 `check-knowledge-refs` rc=0。
+
+**F1 ✅**：交付源码为 `if not re.search(r"0064", adr): raise OracleError("0064 decision not referenced")`。我跑 `batch4/f1_proof.py` ⇒ `F1_PROOF: PASS` rc=0；**我另自取两输入直接执行交付的那两行**：不含 `0064` ⇒ `OracleError(0064 decision not referenced)`、含 `0064` ⇒ 返回 `None`、空串 ⇒ 抛（可达，非恒真）。**独立变异** `r"0064"`→`r"|0064"` ⇒ `integrity_b4` **rc=1** 并打印 `(('FUNC','ADR-0064|0064'),('FUNC','|0064'))`；`cp` 还原 md5 `07324e5a…` 相等 ⇒ rc=0。
+
+**F2 ✅**：`verify_b4/artifact_b4/integrity_b4` 的 `BASE` 均 **`0ea93efd3`**；`run.sh` 第 6 项为 `git diff --check 0ea93efd3..HEAD`（+ 工作树检查）rc=0。`integrity_b4` 保留功能串（`re.search/match/compile/findall/sub`、`find/startswith/split` 首参、`_one/_need` 首参、`_section` 标记），允许对**仅** `('ADR-0064|0064','0064')` 一条。我独立抽全部 `.py` 的功能串位：**233 处，除该允许对外 0 差异**。另做 `.py` 代码变异 `pmem_ha != 32`→`33` ⇒ `run.sh` **rc=1**（`verify_b4 unequal=1`）⇒ 还原 md5 `07324e5a…` 相等 ⇒ 9/9 rc=0（非字符串代码由 `verify_b4` 兜底，见 finding ②）。
+
+**F3 ✅**：任务书改为 **20 文件**，补 `cache/cache.body.S` 1、`cache/cache_rtl.S` 2、`umon/mode_entry.S` 7；逐条行数与我现场 `git diff --numstat 0ea93efd3..HEAD` **全等、合计 234**。
+
+**F4 ✅（点名项）**：`gen_cfx5_maint_tables.py:30` 已补「见」；`ptw_carrier_tlb.py:207` 改写为 `the contract table is the authority…`、`:225` 改「取自 spec 的优先级清单」；`check_pmem.py:204` `# per-source…`；`check_cfx15.py:5` `0.8.2（…）`；`platform.py:8/18` 恢复 4 空格续行缩进；`"cg15 decision not found"`、`"spec 位表缺项"`、`_unique(...,"contract-see")`、`"缺失类 %s 一行"` 等首尾空格已清。`str-edge-space` **base 无 → HEAD 有 = 0**（我按行号属性独立复算 = 0，交付 `artifact_b4` 亦 0）；注释行首尾空格新增 **0**。
+
+**不回归**：我重跑独立三类比对（`.S` `@@` 前代码前缀 / `.py` token 流含字符串 / `.yaml` 非注释行 + `safe_load` / `.lds` 骨架）⇒ **A=B=C=D=0**；chipyard 抽 1 例 `arch-cache-001` **rc=0 / 81 s**（新 sim md5 `35048544…`、mtime `12-03 10:04` 未变）；验收前后 `git status --porcelain -uall`：前空、后仅本记录，未提交 git。
+
+**非阻断 finding**：① 仍有 **20 条**改动注释带删 token 后的悬空标记（`# （二）：…`、`#  is the decision this probe implements.`、`#  的缺失类位名…`、`@@ （进入即屏蔽）：…` 等），经比对**第 1 轮交付态即已存在、本轮返工未新增**，属文档级；② `verify_b4` 比对前会剥掉两份 YAML 的尾空行（`expected-divergences.yaml`、`modes.yaml`，两侧各 1 行且均为空，无影响），`integrity_b4` 的 `.py` 分支现只比字符串、非字符串代码改由 `verify_b4` 兜底（已用变异实证可达 FAIL）。
+
+### 批 4 收尾（20 条删 token 后悬空标记）
+
+| 位置 | 原 | 今 |
+|---|---|---|
+| `hart/check_cfx15_lrsc.py:81` | `# （三）：excp_async_num…` | `# 条款（三）：excp_async_num…` |
+| `hart/check_cfx15_lrsc.py:85` | `# （七）：escape_num…` | `# 条款（七）：escape_num…` |
+| `hart/check_cfx15_lrsc.py:88` | `# （一）：TIMER…` | `# 条款（一）：TIMER…` |
+| `hart/check_cfx15_xcut.py:65` | `# （二）：源 pending…` | `# 条款（二）：源 pending…` |
+| `hart/check_cfx15_xcut.py:71` | `# （一）：源侧 rc16…` | `# 条款（一）：源侧 rc16…` |
+| `hart/check_cfx15_xcut.py:74` | `# （一）：运行模式掩码…` | `# 条款（一）：运行模式掩码…` |
+| `hart/check_cfx15_xcut.py:78` | `# （四）：指令边界…` | `# 条款（四）：指令边界…` |
+| `hart/check_cfx15_xcut.py:83` | `# （七）：返回点…` | `# 条款（七）：返回点…` |
+| `pmem/pmem_oracle.py:72` | `# （A）：DMA…` | `# 条款（A）：DMA…` |
+| `pmem/pmem_oracle.py:83` | `# （三）：同一界多源…` | `# 条款（三）：同一界多源…` |
+| `pmem/pmem_xcut_oracle.py:67` | `# （三）：同一界所有放行源…` | `# 条款（三）：同一界所有放行源…` |
+| `hart/cfx15_xcut.S:169` | `@@ （进入即屏蔽）：…` | `@@ 语义（进入即屏蔽）：…` |
+| `ptw/ptw_sig.S:173` | `@@ （进入即屏蔽）：…` | `@@ 语义（进入即屏蔽）：…` |
+| `ptw/ptw_carrier_tlb.py:2310` | `#  的缺失类位名…` | `# spec 的缺失类位名…` |
+| `time/time_oracle.py:85` | `#  的专有寄存器表…` | `# 专有寄存器表…` |
+| `umon/mode_entry.S:4` | `@@ 的运行模式进入主控制流：` | `@@ 运行模式进入主控制流：` |
+| `11-cfx/cfxreg_deny_cfxperm.S:8` | `@@    的刻意统一），…` | `@@   规范条款的刻意统一），…` |
+| `11-cfx/cfxtrap_deny_cfxperm.S:8` | `@@    的刻意统一），…` | `@@   规范条款的刻意统一），…` |
+| `hart/check_cfx15.py:245` | `#  is the decision this probe implements.` | `# This is the decision this probe implements.` |
+| `hart/check_cfx15.py:388` | `# : the sync CFXESC entry…` | `# note: the sync CFXESC entry…` |
+
+- 扫描口径（base 无 → 工作树有）：`paren-enum`（`#`/`@@` 后 `（短标）`+冒号）、`dangling-de`（行首「的」）、`hash-double-space-alpha`、`hash-colon`、`at-paren-space`、`jian-dangling`、`（ ）`/`（ `/` ）`、汉字标点空格、str-edge-space：**全 0**。
+- `verify_b4`：`changed=854 scrubbed=852 unequal=0`；`run.sh` 9/9 rc=0。

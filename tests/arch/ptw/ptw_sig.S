@@ -10,7 +10,7 @@
 @@ `ptw_carrier_tlb.py` 给出，`gen_ptw_sig_tables.py --selfcheck` 与
 @@ `expected.yaml` 双向核对。
 @@
-@@ 运行模式：chipyard 的固定 BootROM（`spec/Kaiwu §6.2`）把测试体交付为
+@@ 运行模式：chipyard 的固定 BootROM（`spec/Kaiwu`）把测试体交付为
 @@ `cfx_hmon` + `hypv`，所以 PTE 的 HSJU 取 H=1（`0x8`），与 QEMU 载体的
 @@ `pte_leaf(hsju=0x8)` 相同。H/S/U 三模式见 `tests/arch/ptw/README.md`：
 @@ smon/umon 的进入链不在 RTL 的 step5 测试路径里（`tests/ee-vast/README.md`），
@@ -30,11 +30,11 @@
 @@ `ptw_enable = 1`）⇒ `ILLI` 的 `cause_info` = 触发指令的 32 位编码（非 0、非访存
 @@ 地址）。stub 由镜像装到 PA `STUB_PA`（`.ptstub` 段，`+loadmem` 的 PA 窗口），
 @@ 经 `L1[0x1001]` 的 512 MiB 超页映射成 `STUB_VA` 后取指执行；触发方式 =
-@@ `trap` 到 reserved `cfxha`（`spec/DADAO-12 §5.2`），编码由 `contracts/opcodes.yaml`
+@@ `trap` 到 reserved `cfxha`（`spec/DADAO-12`），编码由 `contracts/opcodes.yaml`
 @@ 现场派生（`ILLI_TRAP_WORD`）。同一次运行还对同一站点做对比面：reserved cfx 的
-@@ 普通 `ld` ⇒ `CFXMEM`、`cause_info` = 访存地址（§5.2 + `ADR-0004 D5.6`）。
+@@ 普通 `ld` ⇒ `CFXMEM`、`cause_info` = 访存地址。
 @@
-@@ 016–021 = 超页 / 小页缺失（`m20-testcases-022`）：`spec/DADAO-12 §2.2.6` 的
+@@ 016–021 = 超页 / 小页缺失（`m20-testcases-022`）：`spec/DADAO-12` 的
 @@ 第 2/3/5 级触发条件 × {数据, 取指}。几何（SPF/GPF 选位、尺寸、要清的片段位）
 @@ 由 `ptw_geometry` 从 spec 派生、经生成器落到 `PTW_*`/`PTE_*` 符号。
 @@
@@ -142,8 +142,8 @@
 .endm
 
 @@ 022/023（`m20-testcases-024`）：把当前同步帧（`cg4 rc0`–`rc5` +
-@@ `cg5 rc0`–`rc3`）抄到 `[rb]`。`DADAO-12 §3.5/§3.6`；嵌套时这是软件
-@@ 快照（`§5`「异常嵌套由软件解决」——硬件只有单帧）。
+@@ `cg5 rc0`–`rc3`）抄到 `[rb]`。`DADAO-12`；嵌套时这是软件
+@@ 快照（「异常嵌套由软件解决」——硬件只有单帧）。
 .macro	FRAME_SAVE rb
 	cfx2rd	cfx_hmon, cg4, rc0, rd21
 	st.o	rd21, [\rb, 0x00]
@@ -170,11 +170,11 @@
 @@ 022/023：monitor 异常帧的记录区（`FRAME_REC` = VA 0x2_0000，由生成器按
 @@ L2[2] → `FRAME_PA` 映射；与 QEMU/gem5 载体同址）与 `cg15 rc2` 的探针值。
 	.set	FRAME_MASK, 0x5A
-	@@ ADR-0065 D1（进入即屏蔽）：内层进入前的 hmon 掩码 = 外层进入后置的全 1
+	@@ 语义（进入即屏蔽）：内层进入前的 hmon 掩码 = 外层进入后置的全 1
 	.set	FRAME_MASK_ENTRY, 0xFFFFFFFFFFFFFFFF
 	@@ 交付时 body 的当前 cfx（`excp_prev_cfx_code` 的期望）：chipyard 的固定
 	@@ BootROM 以 **cfx_power(63)/hypv** 交付测试体（`tests/shared/asm/
-	@@ perm_hypv.inc` 头注释；`spec/Kaiwu §1` 的复位 cfx = cfx_power）。
+	@@ perm_hypv.inc` 头注释；`spec/Kaiwu` 的复位 cfx = cfx_power）。
 	.set	DELIVERY_CFX, 63
 
 __TEST_BEGIN
@@ -514,7 +514,7 @@ c11d_ok:
 
 .elseif PTW_CASE == 13
 	@@ ---- 013：cfx 空间旁路（cfx_pmem SRAM 窗口）+ 保留 cfx ⇒ CFXMEM ----
-	@@ 判据（`DADAO-12 §2.1/§2.2.1`、`TLB-40`）：`addr[47:42] != 0` 的 cfx 内部
+	@@ 判据（`DADAO-12`、`TLB-40`）：`addr[47:42] != 0` 的 cfx 内部
 	@@ 空间不经 PTW/TLB ⇒ 页表全零也能访问 `cfx_pmem` 的 SRAM 窗口；保留 cfx
 	@@ 的普通 ld 只置 `CFXMEM`（低位 cause），`cause_info` = 访问地址。
 	@@ 与 QEMU 载体 `arch-ptw-013` 的签名流同序：窗口写后回读、cause_id、cause_info。
@@ -561,8 +561,8 @@ c13_ok:
 .elseif PTW_CASE == 15
 	@@ ---- 015：内存窗口页（VA[47:42]=0、ptw_enable=1）内的 ILLI ----
 	.set	PTW_HAVE_STUB, 1	@@ 下文 `.ptstub` 段的开关（与分派条件同一处）
-	@@ 判据（`spec/DADAO-12 §2.2.2/§4.1/§5.2`、`contract-see §6.1`、
-	@@ `contracts/opcodes.yaml`、`ADR-0004 D5.6`）：reserved cfxha 的 `trap` ⇒
+	@@ 判据（`spec/DADAO-12`、`contract-see`、
+	@@ `contracts/opcodes.yaml`）：reserved cfxha 的 `trap` ⇒
 	@@ `ILLI`，`cause_info` = 该 `trap` 的 32 位编码（非 0、非访存地址），
 	@@ `cause_ip` = 窗口内的指令地址；同一站点 reserved cfx 的普通 `ld` ⇒
 	@@ `CFXMEM`、`cause_info` = 访存地址（对比面）。
@@ -595,7 +595,7 @@ c15_mem_ok:
 	__VERIFY_RD	5, rd5, CAUSE_CFXMEM
 	READ_INFO	rd6
 	__VERIFY_RD	6, rd6, RESERVED_CFX
-	@@ `cause_ip` = 触发指令（stub 里的 `ld.o`）地址，不是 EA（`ISS-544`）
+	@@ `cause_ip` = 触发指令（stub 里的 `ld.o`）地址，不是 EA
 	READ_IP		rd6
 	__VERIFY_RD	7, rd6, STUB_VA + STUB_LD_OFF
 	__EXIT	0
@@ -701,8 +701,8 @@ c21_ok:
 
 .elseif PTW_CASE == 22
 	@@ ---- 022：monitor 连续进入两次（MALIGN 后 ILLI）----
-	@@ 判据：`spec/DADAO-12 §5.2` 第 3/4 步（计数 + cg4/cg5 入口记录/出口意图）、
-	@@ `§5.3`（`escape` 取 cg5 rc3、cg7 rc5 递增）。自装 cfx_hmon 的 hypv 向量
+	@@ 判据：`spec/DADAO-12` 第 3/4 步（计数 + cg4/cg5 入口记录/出口意图）、
+	@@ （`escape` 取 cg5 rc3、cg7 rc5 递增）。自装 cfx_hmon 的 hypv 向量
 	@@ （当前 cfx = 3 ⇒ self 写），处理程序按 cause 选记录槽后 `escape` 回
 	@@ `cause_ip + 4`。记录区与 QEMU/gem5 载体同址（VA 0x2_0000 → PA 0x2700_0000）。
 	set.rb	rb7, FRAME_REC
@@ -720,12 +720,12 @@ c21_ok:
 	set.rb	rb8, frame_hnd22
 	rb2rd	rd21, rb8, 1
 	cfx2rc	cfx_hmon, cg3, rc15, rd21	@@ hypv 向量 = 本 case 的处理程序
-	@@ 第一次：8 字节读地址未自然对齐 ⇒ MALIGN（`SimRISC-01 §1`；CFXMEM 的
+	@@ 第一次：8 字节读地址未自然对齐 ⇒ MALIGN（`SimRISC-01`；CFXMEM 的
 	@@ cause_ip 已由本文件 015 的对比面断言）
 	set.rb	rb8, FRAME_REC
 c22_fault1:
 	ld.o	rd5, [rb8, 1]
-	@@ 第二次：`trap` 到 reserved cfxha（6 = 保留集合最小值）⇒ ILLI（`§5.2`（一））
+	@@ 第二次：`trap` 到 reserved cfxha（6 = 保留集合最小值）⇒ ILLI（一））
 c22_fault2:
 	trap	cfx6, 0x0123
 	set.rb	rb7, FRAME_REC			@@ 处理程序用过 rb7（槽），重新装载
@@ -772,8 +772,8 @@ c22_fault2:
 
 .elseif PTW_CASE == 23
 	@@ ---- 023：嵌套进入（外层 PTWFAULT，处理程序中触发内层 CFXTRAP）----
-	@@ 判据：`§5.2` 单帧 + `§5`「异常嵌套由软件解决」（软件快照、LIFO 恢复）、
-	@@ `§5.3` 逐层 `escape`。处理程序可重入：按 cause_id 区分内外层。
+	@@ 判据：单帧 + 「异常嵌套由软件解决」（软件快照、LIFO 恢复）、
+	@@ 逐层 `escape`。处理程序可重入：按 cause_id 区分内外层。
 	set.rb	rb7, FRAME_REC
 	cfx2rd	cfx_hmon, cg7, rc2, rd21
 	st.o	rd21, [rb7, 0x200]
@@ -870,7 +870,7 @@ frame_hnd22:
 	set.rb	rb7, FRAME_REC + 0x80		@@ ILLI 槽
 1:
 	FRAME_SAVE rb7
-	cfx2rd	cfx_hmon, cg4, rc3, rd21	@@ cause_ip（ADR-0065 D2）
+	cfx2rd	cfx_hmon, cg4, rc3, rd21	@@ cause_ip
 	add.si	rd21, 4
 	cfx2rc	cfx_hmon, cg5, rc3, rd21
 	escape	cfx_hmon

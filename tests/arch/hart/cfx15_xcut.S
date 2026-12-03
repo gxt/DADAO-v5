@@ -1,7 +1,7 @@
 @@ cfx15_xcut.S — `cfx_hart`（cfxha 15）异步**跨切面**探针（`m20-testcases-025`，S2）
 @@
 @@ 目的：补 `arch-hart-001/002` 的单源矩阵**之外**的三条跨切面语义
-@@ （`spec/DADAO-12 §5.4`；`ADR-0064`）：
+@@ （`spec/DADAO-12`）：
 @@
 @@   1) **进入-ack-返回跨模式**：事件在 `user`（umon）产生，异步进入 `cfx_hart`
 @@      的 supv 单向量（`cg15 rc14` 复位 2）；handler 在 supv 里 **ack**
@@ -16,8 +16,8 @@
 @@      运行模式 monitor（umon）`cg15 rc2` **分别**能单独阻断进入；异步进入
 @@      **不清** pending（`cg16 rc17` / `cg15 rc5`），只有源 `cg16 rc18` W1C 才清。
 @@
-@@ 期望值见 `check_cfx15_xcut.py`（现场从 `spec/DADAO-12 §4.7/§5.4`、
-@@ `.tao/contracts/contract-see.md §3/§6.1`、`contracts/opcodes.yaml` 派生；
+@@ 期望值见 `check_cfx15_xcut.py`（现场从 `spec/DADAO-12`、
+@@ `.tao/contracts/contract-see.md`、`contracts/opcodes.yaml` 派生；
 @@ `cause_ip` 用 ELF 符号精确断言）。**只跑 user（TMODE=0）**：S/U 的单源
 @@ 进入-ack-返回已由 `arch-hart-002` 覆盖，本件只补跨模式/跨切面缺口。
 @@
@@ -45,7 +45,7 @@
 	@@ 槽数（与 check_cfx15_xcut.expected() 一一对应；`check_hart.py` 现场核对）
 	.equ	SIG_SLOTS, 32
 
-	@@ 源身份 = 源 cfxha：TIMER = cfx_hart = 15（§5.4（一））
+	@@ 源身份 = 源 cfxha：TIMER = cfx_hart = 15（一））
 	.equ	TIMER_BIT,        0x0000000000008000
 	.equ	MASK_ALLOW_TIMER, 0xFFFFFFFFFFFF7FFF
 	.equ	MASK_ALL,         0xFFFFFFFFFFFFFFFF
@@ -115,7 +115,7 @@ __spin_\@:
 	.globl	_start
 _start:
 	PERM_MON_OPEN perm_mon
-	@@ 启动链的 DMA 完成事件会留下 cfx_pmem cg16 pending bit0；先 ack（§5.4（二）：
+	@@ 启动链的 DMA 完成事件会留下 cfx_pmem cg16 pending bit0；先 ack（二）：
 	@@ 只有源 cg16 rc18 W1C 才清），否则 cg15 rc5 汇总带 bit32。
 	WCFX_IMM   cfx_pmem, cg16, rc18, 1
 	SIG_BEGIN SIG_BUF, SIG_N
@@ -126,7 +126,7 @@ _start:
 	set.rd	rd6, 0
 	st.o	rd6, [rb1, 0]
 
-	@@ 异步入口 = cfx_hart 的 supv 单向量（§5.4（五））；supv 下的意外同步异常
+	@@ 异步入口 = cfx_hart 的 supv 单向量（五））；supv 下的意外同步异常
 	@@ 走当前 cfx（cfx_hart）的 supv 行向量，落到 smon_fault 快速失败。
 	WCFX_LABEL cfx_hart, cg15, rc15, async_entry
 	WCFX_LABEL cfx_hart, cg2, rc15, smon_fault
@@ -166,7 +166,7 @@ u_entry:
 @@ user 测试体
 @@ ---------------------------------------------------------------------------
 u_body:
-	@@ ADR-0065 D1（进入即屏蔽）：`trap` 进 user 已把 umon 掩码置全 1，
+	@@ 语义（进入即屏蔽）：`trap` 进 user 已把 umon 掩码置全 1，
 	@@ 软件保存现场后按策略重新放行 TIMER。
 	WCFX_IMM   cfx_umon, cg15, rc2, MASK_ALLOW_TIMER
 	@@ 0/1 初始：monitor 掩码放行 TIMER；源 mask = 0（允许）
@@ -269,7 +269,7 @@ async_phase1:
 	REC	rd5
 	cfx2rd	cfx_hart, cg5, rc3, rd5
 	REC	rd5
-	@@ ack 后才清 pending（§5.4（二））
+	@@ ack 后才清 pending（二））
 	WCFX_IMM   cfx_hart, cg16, rc18, 1
 	cfx2rd	cfx_hart, cg15, rc5, rd5
 	REC	rd5				@@ 22 ack 后汇总 = 0

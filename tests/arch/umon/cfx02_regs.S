@@ -1,24 +1,24 @@
 @@ cfx02_regs.S — `cfx_umon`（cfx0）/`cfx_smon`（cfx2）**寄存器面 + 两轴权限**
 @@ RTL 探针（`m16-chipyard-019`）
 @@
-@@ 目的：只覆盖 `DADAO-12 §3` 的寄存器文件语义与 `cfxreg` 轴的权限判定，不测
+@@ 目的：只覆盖 `DADAO-12` 的寄存器文件语义与 `cfxreg` 轴的权限判定，不测
 @@ U/S 模式进入路由（`m16-chipyard-020`）、不测异步中断、不测 cfx0/cfx2 的
 @@ 内部空间访问。所有实测值经 `__REC` 写进结果缓冲，由
 @@ `check_cfx02_regs.py` 从 `spec/` 与 `.tao/contracts/` 现场派生的期望逐条
 @@ 比对；本文件只按规范字段摆放地址/数据，不当判据。
 @@
-@@ 覆盖（`DADAO-12` §3.1–§3.8、`contract-see` §3/§6.1.1）：
+@@ 覆盖（`DADAO-12`、`contract-see`）：
 @@   A cfx0 模式行：cg2 rc0 同步 mask 复位、cg1 rc8 switch_run_mode 复位、
 @@     cg2 rc10 excp_vector 复位与「写丢低 2 位」
 @@   B 四个同步 mask 互相独立：写 cg0 rc2 后 cg3 rc2 仍为复位值
 @@   C cfx0 cg3 行（rc0/rc2 mask、rc12 deleg 复位与 bit3 恒 1）
 @@   D cfx0 cg4 配置/计数（cfx_id / 三个计数 / escape_num / scratch_regs_num）、
-@@     cg5 rc5 pending、cg6 rc0/rc1 暂存、cg8 rc1 异步来源掩码（`ADR-0061` D5）
+@@     cg5 rc5 pending、cg6 rc0/rc1 暂存、cg8 rc1 异步来源掩码（D5）
 @@   E cfx0 cg7 无内部空间（4 个字段全 0）；cfx0 空异常帧（prev_mode/cause_id）
 @@   F cfx2：cg3 rc0/rc8/rc10（向量 = smon SRAM 起始）、cg0 rc8、
 @@     cg3 rc12、cg4 cfx_id/scratch_regs_num、cg6 暂存、cg8 rc1、cg7 块 0
 @@   G CFXREG：保留 rc（cg0 rc9 / cg4 rc7 / cg8 rc2）、写 RO（cg4 rc0）与
-@@     `ADR-0061` D5 之后作废的 `cg0`/`cg3 rc4`（保留，访问 ⇒ CFXREG）
+@@      D5 之后作废的 `cg0`/`cg3 rc4`（保留，访问 ⇒ CFXREG）
 @@
 @@ 两轴掩码的**存储面**（cg0-cg3 rc0-3 四个独立同步 mask、cg3 rc12 deleg）由本
 @@ 探针覆盖；其**强制判定**（CFXPERM）不在本任务启用：chipyard 的 BootROM 链以
@@ -110,7 +110,7 @@
 	cfx2rc	cfx_umon, cg6, rc1, rd6
 	cfx2rd	cfx_umon, cg6, rc1, rd5
 	__REC	rd5
-	cfx2rd	cfx_umon, cg8, rc1, rd5		@@ 异步来源掩码复位 = 全 1（ADR-0061 D5）
+	cfx2rd	cfx_umon, cg8, rc1, rd5		@@ 异步来源掩码复位 = 全 1
 	__REC	rd5
 	set.rd	rd6, PATTERN64
 	cfx2rc	cfx_umon, cg8, rc1, rd6
@@ -171,7 +171,7 @@ f3_resume:
 	ld.o	rd5, [rb20, HMON_FRAME_CAUSE_ID]
 	__REC	rd5
 
-	@@ `cg0`–`cg3 rc4` 自 `ADR-0061` D5 起不定义（保留，访问 ⇒ CFXREG）
+	@@ `cg0`–`cg3 rc4` 自 D5 起不定义（保留，访问 ⇒ CFXREG）
 	.globl	f6_aip
 f6_aip:
 	aip.si	rb21, 0

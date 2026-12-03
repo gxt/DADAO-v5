@@ -7,7 +7,7 @@
 
   * `arch-cache-001`（hmon/smon/umon，21 槽）：寄存器面 + D 单行维护 + I 侧
     取指重取 + `enable=0` 不维护 + 编码 no-op / 无行 PA 无效果 + I+D 同选
-    （CACHE-21，`ISS-517`）；
+    （CACHE-21）；
   * `arch-cache-002`（hmon/smon/umon，12 槽）：D 侧范围（单行边界、区间、all）；
   * `arch-cache-003`（只 hmon，16 槽）：拒绝面（`CFXREG` + 非法命令无维护动作）；
   * `arch-cache-004`（只 hmon，15 槽，`cache-model=off`，CACHE-27）。
@@ -23,7 +23,7 @@ Env 机制（`m16-testcases-015`/`017`）：运行模式由
 ## 判据（Independent oracle，现场派生）
 
   1. **运行模式**：QEMU/gem5 的 `-d cpu`（shim 映射为 `--trace-cpu`）里，body
-     窗口内出现的 `MODE:` 必须等于请求模式的编码（`spec/Kaiwu §7.1`）；body
+     窗口内出现的 `MODE:` 必须等于请求模式的编码（`spec/Kaiwu`）；body
      自述不作数。
   2. **签名流**：逐槽比对 `cache_oracle.expected()`（契约常量 + 激励推出的
      值）；长度不符、任一槽不等 ⇒ 非零。
@@ -31,7 +31,7 @@ Env 机制（`m16-testcases-015`/`017`）：运行模式由
 I 侧「`clean` 是 no-op」在三方逐槽里不可判：QEMU 的写回会经 RAM 写自动使 TB
 失效（`m16-qemu-003` 新发现①），因此「D clean 后未发 I 命令仍取到新码」在
 QEMU 上恒成立。该点的独立判据由 RTL 承载的缓存日志承担（`icache` 不得出现
-`op=clean` 命令、`flush` 后必须重缺失），见 `check_cache_rtl.py` 与
+`op=clean` 命令、`flush` 后必须重缺失），`check_cache_rtl.py` 与
 `expected-divergences.yaml` 的登记。
 
 用法：
@@ -101,7 +101,7 @@ PERM_OFF = 0x4000
 
 CFX_ACCESS = []
 SIG_SLOTS = 0
-TIMEOUT = runlimit.DEFAULT_TIMEOUT       # 失败路径短时限（ISS-522；env 可放宽）
+TIMEOUT = runlimit.DEFAULT_TIMEOUT       # 失败路径短时限（env 可放宽）
 
 
 class SetupError(RuntimeError):
@@ -160,7 +160,7 @@ def assemble_env(mode, tools, work, octas=None):
            "--defsym", "ENV_TAIL=%#x" % (machine_profile.load("vast").entry
                                          + TAIL_OFF)]
     if mode == "umon":
-        # 改过 L1[0] 的 U 位后必须失效 TLB（DADAO-12 §2.2）：env 进入时已在
+        # 改过 L1[0] 的 U 位后必须失效 TLB（DADAO-12）：env 进入时已在
         # hypv 按旧 HSJU=0xC 填过该超页条目，否则 user 首取指命中旧条目
         # ⇒ PTWFAULT（m20-testcases-032）。
         cmd += ["--defsym", "ENV_UENTRY=%#x" % UBODY,

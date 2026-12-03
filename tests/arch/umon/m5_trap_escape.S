@@ -3,10 +3,10 @@
 @@ Capability: a general (non-semihosting) `trap cfx_umon, immu18` with
 @@ immu18 < 0x3FF00 records cause CFXTRAP (1<<0) and enters the target cfx
 @@ exception vector of the *current* run mode; the callee returns with
-@@ `escape cfx_umon` after writing `cg5 rc3` = cause ip + 4 (DADAO-12 §5.3;
-@@ DADAO-22 §1).
+@@ `escape cfx_umon` after writing `cg5 rc3` = cause ip + 4 (DADAO-12;
+@@ DADAO-22).
 @@
-@@ TESTCASES-092t (§4): the body runs in hypv and the earlier boot stage (hmon)
+@@ TESTCASES-092t: the body runs in hypv and the earlier boot stage (hmon)
 @@ points cfx_umon's hypv vector at the profile ENTRY, i.e. at the body itself —
 @@ a trap into that vector would restart the body (self-loop).  The body
 @@ therefore installs its own vector first: `cfx2rc cfx_umon, cg3, rc15, <stub>`.

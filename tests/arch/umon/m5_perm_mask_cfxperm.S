@@ -1,8 +1,8 @@
 @@ m5_perm_mask_cfxperm.S — M5 L3 execution vector: cfx cfxtrap mask forbidden => CFXPERM (TESTCASES-033t).
 @@
 @@ Capability / permission counter-example: a general `trap` to a *legal but
-@@ denied* cfx raises CFXPERM.  DADAO-12 §3 (cfxtrap source mask, 1 = masked);
-@@ DADAO-12 §5 / ADR-0045 D6 (permission denial => CFXPERM, current-mode monitor).
+@@ denied* cfx raises CFXPERM. DADAO-12 (cfxtrap source mask, 1 = masked);
+@@ DADAO-12 / (permission denial => CFXPERM, current-mode monitor).
 @@
 @@ m16-testcases-017 (用户 2026-11-23)：执行环境起点改为 **cfx_hmon（源 cfx 3）**
 @@ 且 J 模式不纳入 M16 ⇒ 本向量不再拿 `cfx_jmon` 当反例（它的缺省掩码对源 cfx3
@@ -12,13 +12,13 @@
 @@
 @@ The body runs in hypv, so CFXPERM is delivered to hypv's current-mode monitor
 @@ (cfx_hmon), which records the cause in the profile fault-record slot and
-@@ resumes after the faulting instruction (TESTCASES-092t §3/§4); the vector
+@@ resumes after the faulting instruction (TESTCASES-092t); the vector
 @@ then reads that slot.
 @@
 @@ Expected: the whole 64-bit `excp_cause_id` == CFXPERM (0x80) — the flat
 @@   bitmap has exactly one bit and `[39]` is deleted, so nothing is masked
-@@   (contract-see §6.1/§6.1.1; ADR-0062 D1/D3) — and `excp_cause_info` ==
-@@   `excp_cause_ip` (the triggering instruction address; ADR-0062 D4, ISS-469),
+@@   (contract-see; /D3) — and `excp_cause_info` ==
+@@   `excp_cause_ip` (the triggering instruction address;),
 @@   read from this frame's `cfx_hmon cg4 rc5`/`rc2` after the resume.
 @@   host $? = 0x21 (SYS_EXIT pass token).
 
@@ -48,10 +48,10 @@ _start:
 	cmp.so	rd11, rd10, rd12
 	br.nz	{rd11}?, [rb0, fail]
 
-	@@ ADR-0062 D4 / ISS-469: cause_info = the triggering instruction address,
+	@@ cause_info = the triggering instruction address,
 	@@ i.e. the same value as excp_cause_ip (both in this frame's cg5).
 	cfx2rd	cfx_hmon, cg4, rc5, rd14	@@ excp_cause_info（R4: cg4 rc5）
-	cfx2rd	cfx_hmon, cg4, rc3, rd15	@@ cause ip = 触发指令地址（ADR-0065: cg4 rc3）
+	cfx2rd	cfx_hmon, cg4, rc3, rd15	@@ cause ip = 触发指令地址（: cg4 rc3）
 	cmp.so	rd11, rd14, rd15
 	br.nz	{rd11}?, [rb0, fail]
 

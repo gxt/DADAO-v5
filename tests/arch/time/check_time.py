@@ -21,7 +21,7 @@ cfxha 落成 `--defsym ENV_CFX_ACCESS_<ha>=1`）。
 
   1. **运行模式**：QEMU/gem5 的 `-d cpu`（shim 映射为 `--trace-cpu`，QEMU 兼容
      dump）里，body 窗口内出现的 `MODE:` 必须等于请求模式的编码
-     （`spec/Kaiwu §7.1`）；body 自述不作数。
+     （`spec/Kaiwu`）；body 自述不作数。
   2. **签名流**：逐槽比对 `time_oracle.expected()`（契约常量 + 探针算出的静态
      谓词）；长度不符、任一槽不等 ⇒ 非零。
   3. **原始读数复核**：本平台只能看到签名流（QEMU/gem5 的 trace 不带 cfx2 的
@@ -87,7 +87,7 @@ PERM_OFF = 0x4000                          # 权限准备段（只在 hypv 跑�
 
 CFX_ACCESS = []
 SKIP_NARROW = ()
-TIMEOUT = runlimit.DEFAULT_TIMEOUT   # 失败路径短时限（ISS-522）
+TIMEOUT = runlimit.DEFAULT_TIMEOUT   # 失败路径短时限
 
 
 class SetupError(RuntimeError):
@@ -150,7 +150,7 @@ def assemble_env(mode, tools, work, octas=None):
            "--defsym", "ENV_TAIL=%#x" % (machine_profile.load("vast").entry
                                          + TAIL_OFF)]
     if mode == "umon":
-        # 改过 L1[0] 的 U 位后必须失效 TLB（DADAO-12 §2.2）：env 进入时已在
+        # 改过 L1[0] 的 U 位后必须失效 TLB（DADAO-12）：env 进入时已在
         # hypv 按旧 HSJU=0xC 填过该超页条目，否则 user 首取指命中旧条目
         # ⇒ PTWFAULT（m20-testcases-032）。
         cmd += ["--defsym", "ENV_UENTRY=%#x" % sram.U_BODY,

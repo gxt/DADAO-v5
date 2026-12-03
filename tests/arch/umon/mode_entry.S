@@ -1,7 +1,7 @@
 @@ mode_entry.S — cfx0/cfx2/cfx3 运行模式进入路由 RTL 探针（`m16-chipyard-020`）
 @@
-@@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证 `DADAO-12
-@@ §5.2/§5.3` 的运行模式进入主控制流：
+@@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证 `DADAO-12`
+@@ 运行模式进入主控制流：
 @@   * 同步异常 / 异步中断的入口目标 = 异常前运行模式的 monitor
 @@     （U→cfx0 umon、S→cfx2 smon、H→cfx3 hmon）；
 @@   * 第 6 步 `inner_run_mode` 取**目标 cfx** 的 `<mode>_switch_run_mode`；
@@ -10,7 +10,7 @@
 @@   * `trap cfxHA` 的“目标 cfx”组合（U 下 trap 到 smon、H 下 trap 到 umon）；
 @@   * U/S 下 `cfx2rd` 的两轴判权：目标 cfx 的 `<mode>_cfxreg` 源掩码 +
 @@     `cg3 rc12` `cg_reg_deleg`，拒绝 ⇒ `CFXPERM`（扁平位图、无 `[39]`）；
-@@ 异步中断**不在本探针**：`ADR-0061` 后异步统一投 `cfx_hart`（源位图 = 源
+@@ 异步中断**不在本探针**：后异步统一投 `cfx_hart`（源位图 = 源
 @@ cfxha、掩码在当前运行模式 monitor 的 `cg8 rc1`），由 `tests/arch/hart/cfx15.S`
 @@ 按 H/S/U 三模式覆盖；本探针只保留同步进入/退出与两轴判权。
 @@
@@ -18,17 +18,17 @@
 @@ 选择目标模式（0 = umon/U、2 = smon/S、3 = hmon/H），同一份期望表见
 @@ `check_mode_entry.py`。运行方式见运行期证据脚本。
 @@
-@@ 入口约定：chipyard 的固定 BootROM（`spec/Kaiwu §6.2`）以 `cfx_power` 在 hypv
+@@ 入口约定：chipyard 的固定 BootROM（`spec/Kaiwu`）以 `cfx_power` 在 hypv
 @@ 直接跳到 `ENTRY`，所以本探针在 `_start` 正是 “cfx_power + hypv”。它按 TMODE
 @@ 写目标 cfx 的 hypv 行（`switch_run_mode` / `excp_vector`），再 `trap` 进目标
-@@ cfx —— 这就是 §5.2 第 1/6/7 步的“合法且被允许 → CFXTRAP, 目标 cfxha”路径。
+@@ cfx —— 这就第 1/6/7 步的“合法且被允许 → CFXTRAP, 目标 cfxha”路径。
 @@ H 模式用 `trap cfx_hmon` 让测试体在 `cfx_hmon + hypv` 跑。
 @@
 @@ 不变量（判据侧同样使用）：
 @@   * 每一处同步异常的 `excp_cause_ip` 都记为**完整 64 位地址**，期望值
 @@     由 ELF 符号表（`llvm-nm`）给出，不从注入后的镜像反推；
-@@   * `cause_id` 记**完整 64 位**（`ADR-0062` 扁平位图），期望由
-@@     `spec/DADAO-12` + `.tao/contracts/contract-see.md §6.1.1` 现场派生；
+@@   * `cause_id` 记**完整 64 位**（扁平位图），期望由
+@@     `spec/DADAO-12` + `.tao/contracts/contract-see.md` 现场派生；
 @@   * 签名槽顺序固定（见 checker 的 SLOTS）；任何“本该发生却没有发生”的路径都会
 @@     多记一个 FAIL 槽并以非零退出码结束（`0xE1` 无异常 / `0xE2` 误入 hmon /
 @@     `0xE3` switch 未生效）。

@@ -4,16 +4,16 @@
 @@ supv/user 下没有同步异常处理程序（`tests/arch/common/env-README.md`
 @@ 「已知语义边界」）⇒ 只能在 hypv 跑，排除原因见 `tests/arch/modes.yaml`。
 @@
-@@ 观测面（`DADAO-12 §4.10`：`cfx_time` 只有 `cg10 rc0/rc1` 两个 RO 寄存器）：
+@@ 观测面（`DADAO-12`：`cfx_time` 只有 `cg10 rc0/rc1` 两个 RO 寄存器）：
 @@
-@@   槽 0 `time_freq`（cg10 rc0）—— 测试机 1 GHz（`contract-see §3`）
+@@   槽 0 `time_freq`（cg10 rc0）—— 测试机 1 GHz（`contract-see`）
 @@   槽 1 读 `cg10 rc2`（保留 rc）⇒ `CFXREG`（cause_id = 1<<2）
 @@   槽 2 读 `cg10 rc63`（保留 rc 上界）⇒ `CFXREG`
 @@   槽 3 写 `cg10 rc0`（RO）⇒ `CFXREG`（写被拒，不生效）
 @@   槽 4 写 `cg10 rc1`（RO）⇒ `CFXREG`
 @@   槽 5 再读 `time_freq` ⇒ 仍为 1 GHz（被拒的写没有改到寄存器）
 @@
-@@ `cg10` 上**没有** `timer_cmp`/`timer_ctrl`/中断源（`§4.7` 才是 per-hart
+@@ `cg10` 上**没有** `timer_cmp`/`timer_ctrl`/中断源（才是 per-hart
 @@ 比较与 `TIMER`）—— 本 case 的 rc2..rc63 拒绝面就是这条的机械证据。
 @@
 @@ 故障观察：固件 hmon 的同步异常处理把 `excp_cause_id` 写进 profile 的

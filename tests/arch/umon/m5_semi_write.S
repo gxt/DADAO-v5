@@ -2,19 +2,19 @@
 @@
 @@ Capability: semihosting file service SYS_OPEN (0x01) followed by SYS_WRITE
 @@ (0x05); the argument block is {handle, buffer pointer, byte count} and the
-@@ return is the number of bytes NOT written (contract-semihosting.md §3;
-@@ Machine-01 §5.3).  The host file is opened with mode 4 ("w", write+create+
+@@ return is the number of bytes NOT written (contract-semihosting.md;
+@@ Machine-01). The host file is opened with mode 4 ("w", write+create+
 @@ truncate, Arm Semihosting / gdb_open_modeflags[4]).
 @@
-@@ Both service returns are read from rd8 (contract-semihosting.md §2/§4;
-@@ Machine-01 §5.2): the SYS_OPEN handle and the SYS_WRITE unwritten count.
+@@ Both service returns are read from rd8 (contract-semihosting.md;
+@@ Machine-01): the SYS_OPEN handle and the SYS_WRITE unwritten count.
 @@ rd31 is an ordinary scratch register and is not used for the return.
 @@
 @@ SYS_WRITE writes the 4-byte buffer "WXYZ" into the host file "m5_write.txt"
 @@ (relative to the QEMU working directory chosen by the driver).
 @@
 @@ Loaded as a flat bin at the profile ENTRY by `-kernel`
-@@ (ADR-0004 D2.3 path B) and entered in user mode by the SEE bootrom.
+@@ (path B) and entered in user mode by the SEE bootrom.
 @@
 @@ Expected: host file m5_write.txt = "WXYZ"; host $? = 0x12 (SYS_EXIT pass token).
 
@@ -85,7 +85,7 @@ _start:
 
 	@@ --- SYS_WRITE: block at RAM + 0x3100 = {handle, buf ptr, count} ---
 	set.rb rb16, ENTRY + 0x3100
-	st.o	rd8, [rb16, 0]			@@ handle returned in rd8 (§2/§4)
+	st.o	rd8, [rb16, 0]			@@ handle returned in rd8
 	set.rd rd8, ENTRY + 0x3300
 	st.o	rd8, [rb16, 8]
 	set.zw	rd9, wp0, 0x0004

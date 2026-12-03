@@ -2,7 +2,7 @@
 # （`m16-chipyard-023`）。
 #
 # **登记，不是判据**：期望值的唯一真源是 `tests/arch/time/time_oracle.py` 的
-# 现场派生（`spec/DADAO-12 §4.10` / `contract-see §3` / `§6.1`）；本文件的
+# 现场派生（`spec/DADAO-12` / `contract-see`）；本文件的
 # `signature` 由两个承载的 `--selfcheck` / `--self-test` 与派生值**双向**核对，
 # `run_arch.py --self-check` 另做结构校验。两者不符即红（不许单侧手改）。
 #
@@ -12,10 +12,10 @@
 #
 # 判据来源：
 #   * `cfx_time` 的 cfxha（34）、`cg = 10`、`rc0 = freq` / `rc1 = value`、两者 RO：
-#     `DADAO-12 §4.10`；
+#     `DADAO-12`；
 #   * `time_freq = 1_000_000_000`（1 GHz ⇒ 1 count = 1 ns）、复位后从 0 起算、
-#     与 `cfx_hart cg8 rc4 cycle` 同基准：`contract-see §3`；
-#   * `CFXREG = 1 << 2`：`DADAO-12 §3.6` / `contract-see §6.1`。
+#     与 `cfx_hart cg8 rc4 cycle` 同基准：`contract-see`；
+#   * `CFXREG = 1 << 2`：`DADAO-12` / `contract-see`。
 schema: 1
 cases:
   - id: arch-time-001

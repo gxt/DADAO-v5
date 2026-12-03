@@ -2,13 +2,13 @@
 @@
 @@ Capability: semihosting "console" service SYS_WRITEC (0x03) writes the single
 @@ character at the argument pointer (rb16) to the semihosting console
-@@ (contract-semihosting.md §3; Machine-01 §5.3).  Entry tag immu18[17:8]==0x3FF (0x3FF00-0x3FFFF)
-@@ (contract-semihosting.md §1); the call is short-circuited in the decode layer
-@@ and returns by pc += 4 (contract-semihosting.md §4).
+@@ (contract-semihosting.md; Machine-01). Entry tag immu18[17:8]==0x3FF (0x3FF00-0x3FFFF)
+@@ (contract-semihosting.md); the call is short-circuited in the decode layer
+@@ and returns by pc += 4 (contract-semihosting.md).
 @@
 @@ Loaded as a flat bin at the profile ENTRY by `-kernel`
-@@ (ADR-0004 D2.3 path B) and entered in user mode by the SEE bootrom
-@@ (QEMU-047t / Machine-01 §2).  Expected values are derived on the host from the
+@@ (path B) and entered in user mode by the SEE bootrom
+@@ (QEMU-047t / Machine-01). Expected values are derived on the host from the
 @@ contract (see tools/testcases/validate_m5_vectors.py); they are never taken
 @@ from QEMU output.
 @@

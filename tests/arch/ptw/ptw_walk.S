@@ -4,12 +4,12 @@
 @@ `tests/arch/ptw/gen_ptw_walk_tables.py` 独立算出（页表几何/PTE 编码/期望
 @@ A/D 值），本文件不含任何手算的索引或位号。
 @@
-@@   A 走查正确性（`DADAO-12 §2.2.1`/`§2.2.2`）
+@@   A 走查正确性（`DADAO-12`）
 @@     1 普通页：`VA = PA + 2 TiB` 读到的数据 = 宿主装入该 PA 的值（L1→L2→PA）
 @@     8/9 512 MiB 超页：两个 64 MiB 片段（offset 0 / 64 MiB）都命中
 @@     10 取指：跳到「VA→PA」映射的可执行页，落点把 `rd7` 置标记后跳回
 @@
-@@   B A/D（`DADAO-12 §2.2.5`、`contract-tlb` TLB-13…TLB-16）
+@@   B A/D（`DADAO-12`、`contract-tlb` TLB-13…TLB-16）
 @@     PTE 在数据页自身（自映射读 = 同页、不触发换出），逐个数据单元读回「内存里的 PTE」：
 @@     2 首次读之后 A 仍为 0（本地置位、未回写）
 @@     3 `clean` 之后 A = 1（回写内存）
@@ -32,7 +32,7 @@
 @@
 @@ 断言方式：A/B 段用 `__CHECK_RD`（不等即 `SYS_EXIT(点号)`）；C 段把异常帧里的
 @@ `excp_cause_id`/`excp_cause_info` 原样 `__REC` 进结果缓冲，由宿主
-@@ `check_ptw_walk.py` 现场从 `spec/DADAO-12 §3.6` / `contract-tlb` 解析位号后逐条
+@@ `check_ptw_walk.py` 现场从 `spec/DADAO-12` / `contract-tlb` 解析位号后逐条
 @@ 比对（本文件不含子原因常量）。
 @@
 @@ 载体约定（与 `tests/arch/ptw/ptw_regs.S` 同源）：故障用例把回落点写进固件
@@ -308,7 +308,7 @@ f9_resume:
 
 .endif	@@ CASE_ADWB == 0（ADWBFAIL 专用镜像只跑下面的 20 段）
 
-	@@ 20 A/D 回写失败：本机 PA RAM 全可写 ⇒ 机器级不可达（`contract-tlb §11` ⑦），
+	@@ 20 A/D 回写失败：本机 PA RAM 全可写 ⇒ 机器级不可达（`contract-tlb` ⑦），
 	@@    由证据脚本的实现层注入（强制 PTE 写失败）触发；未注入时这里记录到全 0。
 	set.rb rb4, VA_FRESH
 	ld.o	rd5, [rb4, 0]			@@ 填充：A 本地置位（PTE.A = 0）

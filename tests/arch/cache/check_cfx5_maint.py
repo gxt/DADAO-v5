@@ -207,7 +207,7 @@ def check_log(events, g) -> list:
                      "the enable=0 no-op window lost the dirty line"
                      % len(cl_code))
 
-    # 11. `cache_addr_start` = 56-bit PA (CACHE-18 / ISS-534): the single-line
+    # 11. `cache_addr_start` = 56-bit PA (CACHE-18): the single-line
     #     invalidate at PA_HIGH must be logged with the FULL line address and
     #     reported as a miss; no command may use its low-48 alias (PA_D).
     high_line = g.PA_HIGH & ~0x3F
@@ -316,7 +316,7 @@ def self_test(root: pathlib.Path, log_text: str) -> int:
 
     def truncate_high(text):
         # Log the 56-bit single-line command at its low-48 alias: the new
-        # `CACHE-18` assertion must reject it (ISS-534).
+        # `CACHE-18` assertion must reject it.
         return re.sub(r"(cmd op=2 scope=1 line=0x0*%x)" % (g.PA_HIGH & ~0x3F),
                       "cmd op=2 scope=1 line=0x%x" % (g.PA_D & ~0x3F),
                       text, count=1)

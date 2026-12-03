@@ -3,20 +3,20 @@
 
 期望值**现场**从真源派生，不从 RTL 观测值反推：
 
-  * `cfx_pmem` 的 cfxha（32）：`contracts/cfx-aliases.txt` / `contract-see` §3；
-  * cg/rc 行号与访问属性：`spec/DADAO-12 §4.9` 的专有寄存器表；
-  * `dma_ctrl`/`dma_status` 位定义与 `ERR_CODE` one-hot 位号：`§4.9` 正文与
+  * `cfx_pmem` 的 cfxha（32）：`contracts/cfx-aliases.txt` / `contract-see`；
+  * cg/rc 行号与访问属性：`spec/DADAO-12` 的专有寄存器表；
+  * `dma_ctrl`/`dma_status` 位定义与 `ERR_CODE` one-hot 位号：正文与
     ERR_CODE 表；
-  * `dma_size` 合法范围 `1..2^29`：`§4.9` 正文；
-  * cfx_pmem SRAM 基址/大小：`spec/Kaiwu` §1.1 的地址表；
-  * `PMEM_DMA` 的源身份 = 源 cfxha（bit 32）与掩码位：`§5.4`、`contract-see` §3、
-    `ADR-0061` D2；
-  * `CFXREG`/`CFXESC` 位号：`§4.9` 异常原因表；
+  * `dma_size` 合法范围 `1..2^29`：正文；
+  * cfx_pmem SRAM 基址/大小：`spec/Kaiwu` 的地址表；
+  * `PMEM_DMA` 的源身份 = 源 cfxha（bit 32）与掩码位：`contract-see`、
+     D2；
+  * `CFXREG`/`CFXESC` 位号：异常原因表；
   * `cfx2rd`/`cfx2rc`/`escape` 编码：`contracts/opcodes.yaml`；
   * `cause_ip` 的期望：ELF 符号（投递发生在“下一条指令的边界”，该指令未执行）。
 
 `pmem_exist` 的读回值不是 spec 指定的常量：本测试机约定 **64 个 PM 区域全部
-存在**（`§4.9` “最多支持 64 个不连续 PM 区域”），见 `tests/arch/pmem/README.md`。
+存在**（“最多支持 64 个不连续 PM 区域”），`tests/arch/pmem/README.md`。
 
 签名流 = 每个观测点 8 字节大端；槽序 = 本文件 `expected()`（与探针 `REC`
 顺序一一对应）。长度不符、任一槽不等 ⇒ 非零退出。
@@ -77,15 +77,15 @@ def facts(root):
     if pmem_ha != 32:
         raise OracleError("cfx_pmem cfxha must be 32, spec says %d" % pmem_ha)
 
-    # cfx_pmem's SRAM base/size (`spec/Kaiwu` §1.1 address table).
+    # cfx_pmem's SRAM base/size (`spec/Kaiwu` address table).
     m = re.search(r"^\|\s*\*\*cfx_pmem SRAM\*\*\s*\|\s*`0x([0-9a-fA-F_]+)`\s*\|\s*"
                   r"(\d+)\s*KiB", kaiwu, re.M)
     if not m:
-        raise OracleError("spec/Kaiwu §1.1: cfx_pmem SRAM row not found")
+        raise OracleError("spec/Kaiwu: cfx_pmem SRAM row not found")
     sram_base = int(m.group(1).replace("_", ""), 16)
     sram_size = int(m.group(2)) * 1024
 
-    # cfx_pmem's专有寄存器表 (`DADAO-12 §4.9`).
+    # cfx_pmem's专有寄存器表 (`DADAO-12`).
     rows = {}
     for cg, rc, _name, regname, _init, access, _note in re.findall(
             r"^\|\s*(\d+)\s*\|\s*([0-9-]+)\s*\|\s*([^|]+?)\s*\|\s*"
@@ -108,38 +108,38 @@ def facts(root):
     }
     for name, (cg, rc, access) in expect.items():
         if name not in rows:
-            raise OracleError("spec §4.9: %s row not found" % name)
+            raise OracleError("spec: %s row not found" % name)
         if rows[name] != (cg, rc, access):
-            raise OracleError("spec §4.9: %s must be cg%d rc%s %s, is %r"
+            raise OracleError("spec: %s must be cg%d rc%s %s, is %r"
                               % (name, cg, rc, access, rows[name]))
 
-    # dma_ctrl / dma_status bit layout (§4.9 table row).
+    # dma_ctrl / dma_status bit layout (table row).
     def bit_of(text, name):
         m = re.search(r"bit(\d+)\s*=\s*%s" % name, text)
         if not m:
-            raise OracleError("spec §4.9: %s bit not found" % name)
+            raise OracleError("spec: %s bit not found" % name)
         return int(m.group(1))
     ctrl = rows["cfx_pmem_dma_ctrl"]
     status = rows["cfx_pmem_dma_status"]
     if "START" not in spec or "DIR" not in spec:
-        raise OracleError("spec §4.9: dma_ctrl field names not found")
+        raise OracleError("spec: dma_ctrl field names not found")
     if "IRQ_EN" in spec:
-        raise OracleError("spec §4.9: dma_ctrl.IRQ_EN must be removed")
+        raise OracleError("spec: dma_ctrl.IRQ_EN must be removed")
     ctrl_start = bit_of(spec, "START")
     ctrl_dir = bit_of(spec, "DIR")
     st_busy = bit_of(spec, "BUSY")
     st_done = bit_of(spec, "DONE")
     st_error = bit_of(spec, "ERROR")
     if (ctrl_start, ctrl_dir) != (0, 1):
-        raise OracleError("spec §4.9: unexpected dma_ctrl bit layout")
+        raise OracleError("spec: unexpected dma_ctrl bit layout")
     if (st_busy, st_done, st_error) != (0, 1, 2):
-        raise OracleError("spec §4.9: unexpected dma_status bit layout")
+        raise OracleError("spec: unexpected dma_status bit layout")
     if not re.search(r"bit2 及以下保留（读 0/写忽略）", spec):
-        raise OracleError("spec §4.9: dma_ctrl bit2 reserved rule not found")
+        raise OracleError("spec: dma_ctrl bit2 reserved rule not found")
     if not re.search(r"bit3-15\s*=\s*ERR_CODE", spec):
-        raise OracleError("spec §4.9: ERR_CODE field position not found")
+        raise OracleError("spec: ERR_CODE field position not found")
 
-    # ERR_CODE one-hot bits (§4.9 ERR_CODE table).
+    # ERR_CODE one-hot bits (ERR_CODE table).
     err = {}
     for bit, name in re.findall(
             r"^\|\s*bit(\d+)\s*\|\s*(SIZE|CFX_RANGE|PA_RANGE|PA_FAULT)\s*\|",
@@ -147,16 +147,16 @@ def facts(root):
         err[name] = int(bit)
     for need in ("SIZE", "CFX_RANGE", "PA_RANGE", "PA_FAULT"):
         if need not in err:
-            raise OracleError("spec §4.9: ERR_CODE %s bit not found" % need)
+            raise OracleError("spec: ERR_CODE %s bit not found" % need)
     if sorted(err.values()) != [3, 4, 5, 6]:
-        raise OracleError("spec §4.9: unexpected ERR_CODE bit layout %r" % err)
+        raise OracleError("spec: unexpected ERR_CODE bit layout %r" % err)
 
-    # `dma_size` legal range 1..2^29 (`§4.9`).
+    # `dma_size` legal range 1..2^29 ().
     m = re.search(r"合法范围 `1\.\.2\^(\d+)`", spec)
     if not m or int(m.group(1)) != 29:
-        raise OracleError("spec §4.9: dma_size range 1..2^29 not found")
+        raise OracleError("spec: dma_size range 1..2^29 not found")
 
-    # Synchronous cause bits (§4.9 exception table).
+    # Synchronous cause bits (exception table).
     cause = {}
     for bit, name in re.findall(
             r"^\|\s*`1 << (\d+)`\s*\|\s*(CFXTRAP|CFXMEM|CFXREG|CFXESC|ILLI)\s*\|",
@@ -166,24 +166,24 @@ def facts(root):
         if need not in cause:
             raise OracleError("spec: cause bit for %s not found" % need)
 
-    # Source identity = source cfxha (§5.4), mask bit in contract-see §3.
+    # Source identity = source cfxha, mask bit in contract-see.
     if not re.search(r"`PMEM_DMA`\s*=\s*(\d+)", spec):
-        raise OracleError("spec §5.4: PMEM_DMA cfxha not found")
+        raise OracleError("spec: PMEM_DMA cfxha not found")
     if int(re.search(r"`PMEM_DMA`\s*=\s*(\d+)", spec).group(1)) != pmem_ha:
-        raise OracleError("spec §5.4: PMEM_DMA cfxha differs from cfx_pmem")
+        raise OracleError("spec: PMEM_DMA cfxha differs from cfx_pmem")
     m = re.search(r"`cfx_pmem`\s*⇒\s*bit\s*(\d+)", contract)
     if not m:
-        raise OracleError("contract-see §3: cfx_pmem mask bit not found")
+        raise OracleError("contract-see: cfx_pmem mask bit not found")
     mask_bit = int(m.group(1))
     if mask_bit != pmem_ha:
         raise OracleError("contract-see mask bit %d != cfx_pmem %d"
                           % (mask_bit, pmem_ha))
     m = re.search(r"`cfx_hart`\s*⇒\s*bit\s*(\d+)", contract)
     if not m:
-        raise OracleError("contract-see §3: cfx_hart mask bit not found")
+        raise OracleError("contract-see: cfx_hart mask bit not found")
     timer_bit = int(m.group(1))
 
-    # Modes and monitors (§1).  The probe's three images use H/S/U.
+    # Modes and monitors. The probe's three images use H/S/U.
     modes = {}
     for enc, abbr in re.findall(
             r"^\|\s*(0b[01]+)\s*\|\s*[^|]*\|\s*(user|jail|supv|hypv)\s*\|",
@@ -196,12 +196,12 @@ def facts(root):
         cfx[name] = int(ha)
     for need in ("user", "supv", "hypv"):
         if need not in modes:
-            raise OracleError("spec §1: mode %s not found" % need)
+            raise OracleError("spec: mode %s not found" % need)
     for need in ("umon", "smon", "hmon", "hart", "pmem"):
         if need not in cfx:
-            raise OracleError("spec §1: cfx %s not found" % need)
+            raise OracleError("spec: cfx %s not found" % need)
 
-    # ADR-0064: per-source cg16 face, pending is ack-only, cg15 captures.
+    # per-source cg16 face, pending is ack-only, cg15 captures.
     # 2026-12-02 口径：cfx_hart cg9 已删除（正文/表格），不得再作为异步捕获组。
     spec_body = spec.split("\n## 附录：版本与变更记录", 1)[0]
     if re.search(r"`cg9`", spec_body):
@@ -210,8 +210,8 @@ def facts(root):
         raise OracleError("spec: 'every entry overwrites cg15' missing")
     if not re.search(r"cg16.*rc16|rc16.*mask", spec):
         raise OracleError("spec: cg16 source face not found")
-    if not re.search(r"ADR-0064|0064", adr):
-        raise OracleError("ADR-0064 decision not referenced")
+    if not re.search(r"0064", adr):
+        raise OracleError("0064 decision not referenced")
 
     return dict(spec=spec, pmem_ha=pmem_ha, sram_base=sram_base,
                 sram_size=sram_size, rows=rows, ctrl=(ctrl_start, ctrl_dir),

@@ -4,9 +4,9 @@
 探针把每个检查点 / 故障帧的 8 字节实测值写进结果缓冲（`__REC`）。本脚本**不保存
 期望常量**，而是现场：
 
-  * 从 `.tao/contracts/contract-see.md` §6.1/§6.1.1 解析 cause 大类与高位位图位号，
-    并与 `spec/DADAO-12 §3.6` 逐位互校（`AGENTS.md`「Independent oracle」；扁平模型见
-    `ADR-0062 D1/D3`）；
+  * 从 `.tao/contracts/contract-see.md` 解析 cause 大类与高位位图位号，
+    并与 `spec/DADAO-12` 逐位互校（`AGENTS.md`「Independent oracle」；扁平模型
+    `/D3`）；
   * 从 `tests/arch/ptw/gen_ptw_walk_tables.py`（页表几何的单一真源）取 PA/VA/
     PTE 期望值，不复制任何索引或位域。
 
@@ -15,13 +15,13 @@
   * 每个检查点逐位等于期望；
   * 故障帧 = 高位位图里的**一位**（PTW 缺失/权限；低位 cause = 0），
     spec 顺序：缺页 → 小页缺失 → HSJU → R/W/X，`cause_info` = 访问 VA；
-  * `CFXREG` 只有一个大类位、`[63:32]` 全 0（`§3.6` (五)）；
+  * `CFXREG` 只有一个大类位、`[63:32]` 全 0（(五)）；
   * `--log` 给出时，另比 A/D 回写事件：同一 PTE 上**恰好两次** `ad-wb`（clean 各一次），
     值依次为 A=1,D=0 与 A=1,D=1；`ad-fail` 为零（未注入时）。
 
 用法：
   check_ptw_walk.py --stream <file> [--log <sim log>] [--root <repo>] [--expect-adwb]
-  check_ptw_walk.py --self-test [--root <repo>]     # 合成坏流 ⇒ 每条断言都有可达 FAIL
+  check_ptw_walk.py --self-test [--root <repo>] # 合成坏流 ⇒ 每条断言都有可达 FAIL
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ def load_bit_parser():
 
 
 def bit_table(root: pathlib.Path) -> dict:
-    """Cause classes + flat high-bitmap bits, from the contract / spec §3.6."""
+    """Cause classes + flat high-bitmap bits, from the contract / spec"""
     mod = load_bit_parser()
     return mod.bit_table(root)
 
@@ -137,7 +137,7 @@ def unpack(data: bytes, count: int) -> list:
 
 
 def structure_problems(recs: list, table: dict) -> list:
-    """Flat layout rules (`DADAO-12` §3.6 (五); `ADR-0062` D1)."""
+    """Flat layout rules (`DADAO-12` (五); D1)."""
     cls = table["class"]
     problems = []
     reserved = (1 << 7) | (0xFF << 8) | (1 << 25) | (0x3F << 26)

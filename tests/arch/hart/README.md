@@ -1,8 +1,8 @@
 # `tests/arch/hart/` — cfx_hart（cfxha 15）arch 用例
 
-`ADR-0061`（掩码归 monitor、源索引统一 cfxha、`cg15` 七槽）把异步投递统一到
+（掩码归 monitor、源索引统一 cfxha、`cg15` 七槽）把异步投递统一到
 `cfx_hart` 的 supv 单向量。`m16-chipyard-021` 落 cg8 管理寄存器与 cg15 异步现场
-+ TIMER，`m16-chipyard-024` 改到 `ADR-0061` 模型，`m16-chipyard-026` 改到
++ TIMER，`m16-chipyard-024` 改模型，`m16-chipyard-026` 改到
 **R2**，`m18-testcases-004` 迁到 **R3**（`cg5 rc0–rc5` 入口记录 + `rc8–rc11`
 出口意图；`cg15 rc0–rc5` + `rc14/rc15`；`escape cfxHA` 正常异步返回），
 `m16-testcases-013` 把同一份 case 接到 QEMU + RTL 两方逐槽。
@@ -13,10 +13,10 @@
 | `cfx15.lds` | RTL 布局：`ENTRY` = `0xffff_ff00_2000`、`.data` = `+0x4000`、签名区 = `SIGNATURE`（`MAIN_SRAM_BASE+0x1000`）、`SYS_EXIT` 块 = `EXIT_BLOCK`（`+0x0030`）；`--defsym TMODE=<0\|2\|3>` 在**汇编期**选运行模式 |
 | `cfx15_qemu.lds` | QEMU 布局：`ENTRY` = `0x0010_0000`、`.data` = `+0x4000`；同一份 `.S` 由驱动用 `--defsym ENTRY/SIG_BUF/EXITB/HMON_BASE` 覆盖地址 |
 | `cfx15_xcut.S` | S2 跨切面 case 源（`m20-testcases-025`）：user 事件 → `cfx_hart`/supv 进入 → handler ack → **不写 `cg5 rc0`–`rc3`**、用硬件捕获的出口意图 `escape cfx_hart` 回 user；`jump` 目标精确点且目标首条指令只执行一次（不重放）；源 `cg16 rc16` 与 umon `cg15 rc3` 双掩码；pending 只由 `cg16 rc18` W1C 清 |
-| `check_cfx15_xcut.py` | `cfx15_xcut.S` 的独立判据：复用 `check_cfx15.facts()` 的真源解析，补 §5.4（二）（三）（四）（七）的跨切面条目与 32 槽槽序 |
+| `check_cfx15_xcut.py` | `cfx15_xcut.S` 的独立判据：复用 `check_cfx15.facts` 的真源解析，补（二）（三）（四）（七）的跨切面条目与 32 槽槽序 |
 | `cfx15_lrsc.S` | S3 `lr`→异步中断进入→`sc` case 源（`m20-testcases-026`）：user 里 `lr` 置保留标记，TIMER 在 lr→sc 之间进入 cfx_hart/supv（清标记），handler 只 ack + 硬件出口意图 `escape cfx_hart`；返回点 = `sc` 地址（提交后 rb0），`sc` 只执行一次、必败且不写内存 |
-| `check_cfx15_lrsc.py` | `cfx15_lrsc.S` 的独立判据：复用 `check_cfx15_xcut.facts()`，再从 `spec/SimRISC-12 §1` 派生「中断进入清标记 / sc 失败不写 / lr 加载」、从 `spec/DADAO-12 §5.4` 派生精确点与计数（25 槽） |
-| `check_cfx15.py` | 独立判据：期望值现场取自 `spec/DADAO-12` §1/§3/§4.1–§4.7/§5.1/§5.4、`ADR-0061`、`contract-see` §3/§6.1 与 `contracts/opcodes.yaml`；`cause_ip` 用 ELF 符号精确断言；`--self-test` 对每条记录做可达 FAIL 证明 |
+| `check_cfx15_lrsc.py` | `cfx15_lrsc.S` 的独立判据：复用 `check_cfx15_xcut.facts`，再从 `spec/SimRISC-12` 派生「中断进入清标记 / sc 失败不写 / lr 加载」、从 `spec/DADAO-12` 派生精确点与计数（25 槽） |
+| `check_cfx15.py` | 独立判据：期望值现场取自 `spec/DADAO-12`、`contract-see` 与 `contracts/opcodes.yaml`；`cause_ip` 用 ELF 符号精确断言；`--self-test` 对每条记录做可达 FAIL 证明 |
 | `check_hart.py` | QEMU/gem5 驱动（`run_arch.py` 的 `kind: driver`）：flat bin 从 `ENTRY` 装入，跑 QEMU（`-icount` 使 cycle 搜索确定）/gem5 shim；过 oracle 后写**归一化**签名（每槽 1） |
 | `check_hart_rtl.py` | RTL 驱动（`run_arch.py` 的 chipyard 后端按 `check_<cfx_dir>_rtl.py` 发现）：`+loadmem` 同一 ELF，过同一 oracle 后写归一化签名 |
 | `expected.yaml` | 归一化签名登记（**不是判据**）：001 = 124 槽、002 = 38 槽、003 = 32 槽、004 = 25 槽，全 1；原始值由 `check_cfx15.py` / `check_cfx15_xcut.py` / `check_cfx15_lrsc.py` 现场判 |

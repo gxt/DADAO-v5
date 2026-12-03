@@ -1,10 +1,10 @@
 @@ cfx15.S — `cfx_hart`（cfxha 15）RTL 探针（`m16-chipyard-021` 起，`m18-testcases-004` 改到 R3，
-@@ `m18-testcases-005` 改到 `DADAO-12` 0.8.1-rc / `ADR-0064`；
-@@ `m20-testcases-027` 迁到 `DADAO-12` 0.8.2 / `ADR-0065`）
+@@ `m18-testcases-005` 改到 `DADAO-12` 0.8.1-rc；
+@@ `m20-testcases-027` 迁到 `DADAO-12` 0.8.2）
 @@
 @@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证
-@@ `spec/DADAO-12 §3.6/§4.7/§5.4` 的 cfx_hart（**`cg15` 入口记录/捕获缓冲；`cg5 rc0`–`rc3` 出口意图**）：
-@@   * cg8 管理寄存器（全 RO，`ADR-0065` D5）：rc0 current run mode / rc1 current
+@@ `spec/DADAO-12` 的 cfx_hart（**`cg15` 入口记录/捕获缓冲；`cg5 rc0`–`rc3` 出口意图**）：
+@@   * cg8 管理寄存器（全 RO，D5）：rc0 current run mode / rc1 current
 @@     cfx / rc2 保留 / rc3 hart_id / rc4 cycle / rc5 insn（timer 已迁到 `cg16`）；
 @@   * `cfx_hart cg16` 中断面：rc0 timer_ctrl（仅 bit0 ENABLE）/ rc1 timer_cmp /
 @@     rc16 mask / rc17 pending（RO）/ rc18 ack（W1C）；
@@ -34,12 +34,12 @@
 @@
 @@ **一份 case、三种运行模式**：本文件是唯一载体，汇编期用 `-defsym TMODE=`
 @@ 选择目标运行模式（0 = umon/U、2 = smon/S、3 = hmon/H）；H 模式额外做寄存器面
-@@ 与非法编码探针。期望值见 `check_cfx15.py`（现场从 `spec/DADAO-12` §1/§3.6/§4.7/
-@@ §5.1/§5.4、`.tao/adr/adr-0061-*.md`、`contract-see` §3/§6.1 与
+@@ 与非法编码探针。期望值见 `check_cfx15.py`（现场从 `spec/DADAO-12`、
+@@ `.tao/adr/adr-0061-*.md`、`contract-see` 与
 @@ `contracts/opcodes.yaml` 派生）。
 @@
-@@ 入口约定：chipyard 固定 BootROM（`spec/Kaiwu §6.2`）以 cfx_power 在 hypv 跳到
-@@ `ENTRY`。H 模式先 `trap cfx_hmon` 进入 hmon/hypv；U/S 模式按 `§5.2` 用
+@@ 入口约定：chipyard 固定 BootROM（`spec/Kaiwu`）以 cfx_power 在 hypv 跳到
+@@ `ENTRY`。H 模式先 `trap cfx_hmon` 进入 hmon/hypv；U/S 模式用
 @@ `trap cfx_umon` / `trap cfx_smon` + 目标 cfx 的 hypv 行向量/切换值进入。
 @@
 @@ 不变量：
@@ -82,7 +82,7 @@
 	.equ	SIG_SLOTS, 38
 	.endif
 
-	@@ `DADAO-12 §5.1`（R3）：escape 的 `imms18` 是 SBZ，必须为 0；非 0 ⇒ ILLI。
+	@@ `DADAO-12`（R3）：escape 的 `imms18` 是 SBZ，必须为 0；非 0 ⇒ ILLI。
 	@@ 汇编器拒绝非 0 写法，故用原始编码字直接喂给核（3/4 两档）。
 	.equ	ESC_HART_IMM3, (0x7E000000 | (15 << 18) | 3)
 	.equ	ESC_HART_IMM4, (0x7E000000 | (15 << 18) | 4)
@@ -322,7 +322,7 @@ h_body:
 	REC	rd5
 	.set	__ctrl, __ctrl + 1
 	.endr
-	@@ ---- cg15 布局（DADAO-12 §4.7 / ADR-0065 D6）：rc0–rc5 入口记录（HW/RO，
+	@@ ---- cg15 布局（DADAO-12）：rc0–rc5 入口记录（HW/RO，
 	@@   软件写忽略、不产生异常），rc6–rc13 reserved（访问 ⇒ CFXREG），rc14/rc15 RW ----
 	@@ 11-16 读：尚未发生异步进入 ⇒ 全 0
 	cfx2rd	cfx_hart, cg15, rc0, rd5
@@ -563,9 +563,9 @@ async_phase1:
 	@@ ---- 正常异步返回：cg5 rc3 = async_ret、rc2 = 全 1（fail-safe），
 	@@   然后 `escape cfx_hart`。U/S 的进入前模式是 user/supv ⇒ 复制来的
 	@@   rc0/rc1 可直接返回被中断现场；H 的进入前模式是 hypv，从 supv handler
-	@@   返回 hypv 属升权（§5.1 禁止）⇒ 显式把目标改为 supv/cfx_hart。
+	@@   返回 hypv 属升权（禁止）⇒ 显式把目标改为 supv/cfx_hart。
 	@@   返回后第一条指令在 async_ret：此处读到的 mask 必须已是 rc2（整字），
-	@@   证明 rc2 的写入与切模式/切 cfx/跳转原子完成（§5.1/§5.3）。 ----
+	@@   证明 rc2 的写入与切模式/切 cfx/跳转原子完成。----
 	.if TMODE == 3
 	set.rd	rd5, 2
 	cfx2rc	cfx_hart, cg5, rc0, rd5
@@ -683,7 +683,7 @@ async_phase3:
 @@ 处理器在每次进入先 ack timer（电平源不会在读 cg15 期间重入）。
 @@ ---------------------------------------------------------------------------
 jump_setup:
-	@@ 第三次进入后模型按「进入即屏蔽」（ADR-0065 D1）把当前（supv）行
+	@@ 第三次进入后模型按「进入即屏蔽」把当前（supv）行
 	@@ `cfx_smon cg15 rc2` 置全 1；精确点的 timer 投递必须先放开本行。
 	WCFX_IMM cfx_smon, cg15, rc2, MASK_PATTERN
 	set.rd	rd20, 1
@@ -756,7 +756,7 @@ jump_fail:
 
 .if TMODE == 3
 @@ ---------------------------------------------------------------------------
-@@ 异步进入的运行模式上限 = `cg15 rc14`（`m18-spec-006/009`；ADR-0064 D9）
+@@ 异步进入的运行模式上限 = `cg15 rc14`（`m18-spec-006/009`）
 @@ 在 supv 下：rc14=0（低于当前模式）⇒ **不进入**，pending 与 `cg15 rc5`
 @@ 保留；把 rc14 抬到 2 后同一边界进入 supv（prev 证明），再重复一次。
 @@ timer 到期落在 BURN 内，本组不判投递边界地址。

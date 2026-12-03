@@ -19,7 +19,7 @@
 #     BootROM (tests/ee-vast/) runs power -> hmon, hmon installs
 #     the page table/PTW and hands the test body to *hypv*.
 #   * arch is Vast-only (Tiny has no cfx).
-# No multi-TU ELF is used (ELF loading moved to M6, ISS-168).
+# No multi-TU ELF is used (ELF loading moved to M6).
 #
 # Observation channels (never "expected value from QEMU"):
 #   * semihosting console (WRITEC/WRITE0) -> the semihosting chardev captured
@@ -199,9 +199,9 @@ programs:
 # `fence cfxHA, immu18` 基础验证（m16-testcases-012）
 #
 # 载体/驱动：`umon_fence.py` / `check_fence.py`；判据现场从
-# `contracts/opcodes.yaml`（fence 合法性/编码）、`spec/SimRISC-11 §5`（hb SBZ、
-# 保留 cfxha ⇒ ILLI、零掩码 no-op、资源域位表）与 `.tao/contracts/
-# contract-see.md §6.1`（ILLI = `1 << 8`）派生，本清单只登记同一套签名流并由
+# `contracts/opcodes.yaml`（fence 合法性/编码）、`spec/SimRISC-11`（hb SBZ、
+# 保留 cfxha ⇒ ILLI、零掩码 no-op、资源域位表）与 `.tao/contracts/`
+# contract-see.md（ILLI = `1 << 8`）派生，本清单只登记同一套签名流并由
 # `umon_fence.py --selfcheck` 与现场派生值**双向**核对（不是第二套判据）。
 #
 # 槽 = 一个 probe 的观测值：`0` = 未异常（fence 正常执行）；`0x100` = `ILLI`

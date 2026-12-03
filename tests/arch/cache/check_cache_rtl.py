@@ -16,7 +16,7 @@
 
   1. **签名流**：逐槽等于 `cache_oracle.expected()`；
   2. **运行模式**：`+verbose` 的 `cfx2 …` trace 里，`ha = cfx_cache` 的访问
-     `mode=` 必须全部等于请求模式（`spec/Kaiwu §7.1`）——不由探针自述；
+     `mode=` 必须全部等于请求模式（`spec/Kaiwu`）——不由探针自述；
   3. **缓存日志**（`WumingCache[icache|dcache]`）：
      * `I|clean` 是 no-op（CACHE-19）⇒ 日志里不得出现 `icache ... op=1`；
      * `D|flush` 写回且删除 ⇒ 有 `wb=1` 的 flush 命令，其后的同一行读必须 miss；
@@ -264,7 +264,7 @@ def check_log(case_id, events):
                          "not be issued)" % len(inv_out))
         # 5. 无行 PA：命令到达 cache 且报 miss（无效果、不报异常）。
         # `CACHE-18`：维护范围按完整 56 位 PA 比较，日志里的行地址不得被
-        # 截断（ISS-534）。
+        # 截断。
         no_line = oracle.PA_NOLINE & ~0x3F
         mmio = _find(events, "dcache", "cmd", op=2, scope=1, line=no_line)
         if not mmio:

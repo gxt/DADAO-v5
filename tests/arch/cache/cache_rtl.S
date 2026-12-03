@@ -26,7 +26,7 @@
 	.include "cache_rtl_tables.inc"
 	.include "signature.inc"
 	.include "tests/shared/asm/perm_hypv.inc"
-	@@ hmon 帧槽常量（`spec/Kaiwu §6.2` 数据页；RTL 用共享 Tiny 固件）
+	@@ hmon 帧槽常量（`spec/Kaiwu` 数据页；RTL 用共享 Tiny 固件）
 	.include "tests/shared/asm/machine-tiny.inc"
 
 	.ifndef	CCASE
@@ -189,7 +189,7 @@ _start:
 	swym	0
 	.elseif	TMODE == 0
 	@@ user：源 cfx = cfx_umon(0)。cfx5 的 `cg0 rc2` 只清源位 0；
-	@@ user 不查 `cg3 rc12`（`contract-see §3`）
+	@@ user 不查 `cg3 rc12`（`contract-see`）
 	WCFX_IMM   cfx_cache, cg0, rc2, 0xFFFFFFFFFFFFFFFE
 	WCFX_LABEL cfx_umon, cg3, rc15, c_body
 	WCFX_IMM   cfx_umon, cg3, rc14, 0

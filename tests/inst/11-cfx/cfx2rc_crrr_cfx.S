@@ -1,20 +1,20 @@
 @@ cfx2rc_crrr_cfx.S — cfx2rc cfxHA, cgHB, rcHC, rdHD（crrr, opc 0x7B）
-@@ 大类：11-cfx（核芯功能扩展，`spec/SimRISC-11 §4`）；册目录 `tests/inst/11-cfx/`
+@@ 大类：11-cfx（核芯功能扩展，`spec/SimRISC-11`）；册目录 `tests/inst/11-cfx/`
 @@ id：cfx2rc_crrr_cfx　形式：crrr　opc：0x7B　mask：0xFF000000　value：0x7B000000
-@@ 语义：cfx_<cfxHA>_cgHB_rcHC ← rdHD（rd 寄存器组 → cfx 寄存器；`spec/SimRISC-11 §4`）
+@@ 语义：cfx_<cfxHA>_cgHB_rcHC ← rdHD（rd 寄存器组 → cfx 寄存器；`spec/SimRISC-11`）
 @@   写不存在/只读的 cg·rc ⇒ CFXREG；reserved cfxha ⇒ ILLI；rd0 作源 ⇒ 写入 0
-@@   （rd0 恒读出 0，见 `spec/SimRISC-00 §2`）；Tiny 上 `switch_run_mode` 写入被忽略、
-@@   `excp_vector` 写入忽略低 2 位（`spec/Kaiwu §2`、`spec/DADAO-13 §1`）。
+@@   （rd0 恒读出 0，见 `spec/SimRISC-00`）；Tiny 上 `switch_run_mode` 写入被忽略、
+@@   `excp_vector` 写入忽略低 2 位（`spec/Kaiwu`、`spec/DADAO-13`）。
 @@ 编码：crrr = opc[31:24] | cfxha[23:18] | cghb[17:12] | rchc[11:6] | rdhd[5:0]
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding 2 / semantic 9 / boundary 3 / overlap 2（链例 14 + 故障例 7）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
 @@ 探针：写入的读回用 `cfx2rd`（该 id 由同册独立文件单独覆盖，不借被测的写通路自证）；
-@@   期望值按 `spec/DADAO-12 §3.5/§3.8`、`spec/DADAO-13 §1` 与 `spec/Kaiwu §1.1/§2` 内联
+@@   期望值按 `spec/DADAO-12`、`spec/DADAO-13` 与 `spec/Kaiwu` 内联
 @@ GAP（不计入链例，见任务书完成区）：cg0–cg2、cg4 入口记录、cg5 rc4+、cg6 空间描述、
-@@   cg7 计数器/scratch、cg15 rc2（`cfx_<monitor>_async_intr_mask`，ADR-0065 D4）在 chipyard RTL 与 IDL 模型上
-@@   未实现 ⇒ 三平台不一致，待 chipyard / `m18-idl-002` 补齐；cg0–cg3 rc4 已被 ADR-0061 D5
+@@   cg7 计数器/scratch、cg15 rc2（`cfx_<monitor>_async_intr_mask`）在 chipyard RTL 与 IDL 模型上
+@@   未实现 ⇒ 三平台不一致，待 chipyard / `m18-idl-002` 补齐；cg0–cg3 rc4 已被
 @@   删除（保留 ⇒ CFXREG），本文件不再覆盖该 rc
 
 	.include "tests/inst/macros/inst_test.inc"
@@ -58,13 +58,13 @@
 	cfx2rd	cfx_hmon, cg5, rc0, rd6
 	__CHECK_RD   6, rd6, 0x0000000000000003
 
-	@@ switch_run_mode（cg3 rc14，原 rc8）：Tiny 忽略写入，读回保存值 3（`spec/Kaiwu §2`）
+	@@ switch_run_mode（cg3 rc14，原 rc8）：Tiny 忽略写入，读回保存值 3（`spec/Kaiwu`）
 	set.rd	rd5, 0x0000000000000000
 	cfx2rc	cfx_hmon, cg3, rc14, rd5
 	cfx2rd	cfx_hmon, cg3, rc14, rd6
 	__CHECK_RD   7, rd6, 3
 
-	@@ excp_vector（cg3 rc15，原 rc10）：写入忽略低 2 位（`spec/DADAO-13 §1`），读回对齐值；随后复位
+	@@ excp_vector（cg3 rc15，原 rc10）：写入忽略低 2 位（`spec/DADAO-13`），读回对齐值；随后复位
 	set.rd	rd5, (HMON_BASE + 7)
 	cfx2rc	cfx_hmon, cg3, rc15, rd5
 	cfx2rd	cfx_hmon, cg3, rc15, rd6

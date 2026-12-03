@@ -15,7 +15,7 @@ common/
 
 ## 模式与环境
 
-运行模式（2 bit，`spec/Kaiwu` §7.1）与当前模式监视器（`DADAO-12 §5.2`）：
+运行模式（2 bit，`spec/Kaiwu`）与当前模式监视器（`DADAO-12`）：
 
 | `--mode` | 运行模式 | 当前模式监视器 | 进入方式（本目录） |
 |---|---|---|---|
@@ -66,7 +66,7 @@ body 的同步异常照旧由 `hmon_fault` 记录并按 policy 恢复。
 
 ## cfx 访问权限准备（`cfx_access`）
 
-**掩码语义**（`DADAO-12 §3.1`–`§3.4`）：目标 cfx 的 `<mode>` 行 `rc0`–`rc3` =
+**掩码语义**（`DADAO-12`）：目标 cfx 的 `<mode>` 行 `rc0`–`rc3` =
 `cfxtrap`/`cfxmem`/`cfxreg`/`cfxexe` 来源掩码，位索引 = **源 cfx**，`0 = 允许`；
 缺省 `0xFFFF_FFFF_FFFF_FFF7`（只允许源 `cfx_hmon`）。另：supv 访问任何 cfx 的
 任一 `cg` 还要目标 cfx 的 `cg3 rc12`（`cg_reg_deleg`）对应位 = 0（缺省全 1 ⇒
@@ -141,7 +141,7 @@ supv 全拒）；self 只绕过 cfx 轴，不绕过模式轴。
   `cg8` 寄存器面（`cg0`–`cg7` 一律 `CFXREG`）⇒ 掩码/`deleg` 写不进、supv 恒拒。
   qemu-005 之后 cfx5 走通用 `cg0`–`cg7`，`cfx_access: [cache]` 即可在
   **hmon/smon/umon** 三模式访问（证据脚本已实测三模式签名一致）。
-  **ISS-520（open，两句话分开）**：① 共享 **`.work/source/qemu` 旧态**仍旧态
+  **（open，两句话分开）**：① 共享 **`.work/source/qemu` 旧态**仍旧态
   （`helper.c` 缺 002/003、qemu 段 8 条 ⑥⑨ 未清）、共享构建树 `.work/build/qemu/` 已重建；
   ② **安装根** `.dadao/cross-toolchain/bin/qemu-system-dadao` 仍是 qemu-005 之前的
   旧态，待 `make install-host`。⇒ 证据脚本取「最新构建的那个」并按

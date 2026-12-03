@@ -6,7 +6,7 @@
 
   * `.tao/contracts/contract-cache.md`（CACHE-03/06/07/09/12/13/14/18/27）解析
     寄存器行、I/D 位、`addr_start` 宽度、控制字编码与 no-op/非法规则；
-  * `.tao/contracts/contract-see.md` §6.1 解析 `CFXREG` 的大类位号；
+  * `.tao/contracts/contract-see.md` 解析 `CFXREG` 的大类位号；
   * `contracts/opcodes.yaml` 解析 `cfx2rd`/`cfx2rc` 的 `opc` 与字段位域，
 
 再构造期望记录。探针只把实测值 `__REC` 进结果缓冲，因此判据与 RTL 不共享任何
@@ -147,7 +147,7 @@ def parse_cfxreg_bit(root: pathlib.Path) -> int:
     text = _read(root / ".tao" / "contracts" / "contract-see.md")
     m = re.search(r"\|\s*`1 << (\d+)`\s*\|\s*`CFXREG`", text)
     if not m:
-        raise SystemExit("check_cfx5_regs: contract-see §6.1 CFXREG row not found")
+        raise SystemExit("check_cfx5_regs: contract-see CFXREG row not found")
     return int(m.group(1))
 
 
@@ -267,7 +267,7 @@ def check(recs, expected: list) -> list:
         if got != want:
             fails.append("record %d (%s): 0x%016x != 0x%016x"
                          % (i, name, got, want))
-    # 故障记录的结构规则（contract-see §6.1）：cause_id 低 16 位恰一位；
+    # 故障记录的结构规则（contract-see）：cause_id 低 16 位恰一位；
     # CFXREG 无子原因 ⇒ wyde2/wyde3 全 0；cause_info 是 32 位指令编码。
     cfxreg_bit = None
     for i, (name, want) in enumerate(expected):

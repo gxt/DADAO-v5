@@ -8,7 +8,7 @@
     `invalidate`/`clean`/`flush` + I 侧 `invalidate`/`flush` 后取指重取 +
     `cache_enable=0` 的不维护 + 编码 no-op / 无行 PA 无效果 +
     **I+D 同选**（`[15:14] = 11`）的 clean/invalidate/flush 三条合法命令
-    （CACHE-21；`ISS-517`）；
+    （CACHE-21）；
   * `arch-cache-002`（hmon/smon/umon，12 槽）：D 侧范围 —— `PA 单行`只碰包含
     `addr_start` 的行、`PA 区间`（相邻两行 + 区间外一行）、`all`；
   * `arch-cache-003`（只 hmon，16 槽）：拒绝面 —— 读 WO、写 RO、保留 rc、
@@ -23,10 +23,10 @@
   * 寄存器行 / 位定义 / 控制字三维 / 判序 / 范围匹配 / I-D 侧语义：
     `.tao/contracts/contract-cache.md`（CACHE-03/04/06/07/08/09/12/13/14/
     15/16/17/18/19/20/21/23/27）；
-  * `CFXREG = 1 << 2`：`contract-see §6.1`（现场解析，不写死）；
+  * `CFXREG = 1 << 2`：`contract-see`（现场解析，不写死）；
   * `cfx2rd`/`cfx2rc`/`set.zw`/`jump` 的编码：`contracts/opcodes.yaml`（现场
     解析：拒绝面的 `cause_info` 期望 = 该指令的编码，不是实现返回值）；
-  * 运行模式编码（user/supv/hypv = 0/2/3）：`spec/Kaiwu §7.1`。
+  * 运行模式编码（user/supv/hypv = 0/2/3）：`spec/Kaiwu`。
 
 **测试激励常量**（数据 pattern、magic、见证值）是本文件的输入，不是从任何
 实现反推的期望：它们只决定「写什么」，期望由契约语义推出「读回应是什么」。
@@ -135,13 +135,13 @@ def facts(root="."):
         jump = _REGS.parse_opcode(root, "jump_rrii_rb")
     except (SystemExit, OSError) as exc:
         raise OracleError(str(exc))
-    # `spec/Kaiwu §7.1` 的运行模式编码（body 实际运行模式由模拟器观测）。
+    # `spec/Kaiwu` 的运行模式编码（body 实际运行模式由模拟器观测）。
     kaiwu = (root / KAIWU).read_text(encoding="utf-8")
     import re
     m = re.search(r"`bit5:4` 为运行模式——`user`=`(\d+)`、`jail`=`(\d+)`、"
                   r"`supv`=`(\d+)`、`hypv`=`(\d+)`", kaiwu)
     if not m:
-        raise OracleError("spec/Kaiwu §7.1: mode encoding sentence not found")
+        raise OracleError("spec/Kaiwu: mode encoding sentence not found")
     modes = dict(zip(("user", "jail", "supv", "hypv"),
                      (int(g, 2) for g in m.groups())))
     return {

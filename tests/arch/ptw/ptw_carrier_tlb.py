@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """arch-ptw-001…013 / 015 / 016…021 — TLB / page-table-walk probes
-(`contract-tlb §11`, K3; superpage/fragment faults `m20-testcases-022`).
+(`contract-tlb`, K3; superpage/fragment faults `m20-testcases-022`).
 
 本文件是 `tests/arch/ptw/` 的**载体/生成器**（`m16-testcases-010` 由
 `tools/testcases/arch/min_rom_probe_tlb.py` 迁入）：一个驱动、20 个 case、
@@ -10,39 +10,39 @@ SRAM，不再内嵌 BootROM）。期望清单在 `tests/arch/ptw/expected.yaml`�
 
 页表几何（超页 512 MiB / 64 MiB 小页、普通页 64 KiB / 8 KiB 小页、SPF/GPF
 选位）与缺失类细节位名由 `ptw_geometry.py` 在运行期从
-`spec/DADAO-12 §2.2.3/§2.2.4/§2.2.6` 解析（`arch-ptw-016`–`021` 用它），
+`spec/DADAO-12` 解析（`arch-ptw-016`–`021` 用它），
 解析不到即 fail-closed —— 不写 `0xFE`/`VA[28:26]` 魔数。
 
 Expectations are derived **at run time from the contracts**, never from the
 QEMU implementation (AGENTS.md "Independent oracle"):
 
-  * PTW detail bit numbers: `.tao/contracts/contract-see.md` §6.1.1,
-    cross-checked against `spec/DADAO-12 §4.5` (two independent tables; a
+  * PTW detail bit numbers: `.tao/contracts/contract-see.md`,
+    cross-checked against `spec/DADAO-12` (two independent tables; a
     disagreement aborts the run);
   * sync cause values (`CFXMEM` = `1 << 1`, `CFXPERM` = `1 << 7`, `CFXREG` =
     `1 << 2`, `PTWFAULT` = `1 << 15`) and the reserved-bit rules
-    (`[31:16]`/`[63:32]` are 0): `contract-see §6.1` + `DADAO-12 §3.5`;
+    (`[31:16]`/`[63:32]` are 0): `contract-see` + `DADAO-12`;
   * behaviour (fill only after a fully valid walk, hit does not re-read the
     PTE, `invalid`/`clean`/`flush` semantics, three address scopes,
     `ASID_ANY`/`G`, A/D write-back, writes to PTBR/ASID/`ptw_enable` do not
     invalidate, `ptw_enable = 0` bypass, `VA[47:42] != 0` bypass):
     `.tao/contracts/contract-tlb.md` TLB-05…TLB-43 and
-    `spec/DADAO-12 §2.2.1–§2.2.6 / §3.5 / §4.5 / §5.2`.
+    `spec/DADAO-12`.
 
 Carrier (`m20-testcases-031`): one driver, one raw `-kernel` image per check.
 The image is loaded at the profile entry (PA `0x10_0000`) by the stock 64 KiB
 step5 BootROM (`--bootrom`); a generated copy stub then relocates the shared
 env + this check's body into **hmon mode SRAM** (`cfx3`, `base + 0x2000`) and
-jumps there with an absolute `jump [rb, rd0, 0]`.  The body and every handler
+jumps there with an absolute `jump [rb, rd0, 0]`. The body and every handler
 therefore live in cfx3's core-internal space, so **code fetch never depends on
-PTW**; only the 64 KiB RAM window does.  Result:
+PTW**; only the 64 KiB RAM window does. Result:
 
   * the code/frames survive `ptw_enable = 0` and an all-zero page table
     (needed by 009/013), and no stack is required;
   * observation stays in-guest: `cfx2rd` of `cfx_hmon` `cg4 rc3/rc4`
     (`excp_cause_id` / `excp_cause_info`), `cfx_ptw cg8 rc4` detail,
     PTE read-back, data markers — no `-d cpu` parsing and no host-side oracle;
-  * verdict = semihosting SYS_EXIT (`ADR-0004 D5.8`): `0x00` pass,
+  * verdict = semihosting SYS_EXIT (): `0x00` pass,
     the assertion's ordinal inside the image (`0x01`–`0x7F`) = the failed
     assertion (guest FAIL range `0x01`–`0x7F`).
 
@@ -53,7 +53,7 @@ then `escape cfx_hmon, [cause_ip, 4]` resumes after the faulting instruction
 (`TLB-37`: the `tlb_control` write completes synchronously, so a failed
 `clean`/`flush` leaves the entry behind for the next instruction to observe).
 
-Case ↔ contract (`.tao/contracts/contract-tlb.md §11`):
+Case ↔ contract (`.tao/contracts/contract-tlb.md`):
 
   001 fill + hit (TLB-08/TLB-10) — 002 hit does not re-read the PTE (TLB-07)
   — 003 `invalid`+`VA` (TLB-23) — 004 `invalid`+`range`, `range`&&`size=0` ⇒
@@ -74,22 +74,22 @@ Case ↔ contract (`.tao/contracts/contract-tlb.md §11`):
   memory window: stub in a PTW-mapped window page executes a reserved-cfxha
   `trap` ⇒ `cause_info` = the trap encoding, `cause_ip` = the window address;
   the same site's reserved-cfx plain `ld` ⇒ `CFXMEM` + address
-  (`contract-see §6.1`, `DADAO-12 §5`).
+  (`contract-see`, `DADAO-12`).
 
 Page tables are always placed **in memory** (user ruling 2026-11-25): PTBR
 points at a writable RAM table and every PTE address is a memory physical
-address.  A page table inside the read-only BootROM is not a legal carrier, so
+address. A page table inside the read-only BootROM is not a legal carrier, so
 the A/D write-back failure (`PTWACCERR` = `cg8 rc4` bit15) is **not**
 exercised by any case here: `arch-ptw-007` covers only the successful `flush`
 (write-back + delete), and `DIV-04` records why no PTWACCERR case is built.
 
 Usage:
-  ptw_carrier_tlb.py                 # all 20 cases, all checks
+  ptw_carrier_tlb.py # all 20 cases, all checks
   ptw_carrier_tlb.py --only arch-ptw-005
   ptw_carrier_tlb.py --list
-  ptw_carrier_tlb.py --selfcheck     # contract tables + expected.yaml
-  ptw_carrier_tlb.py --qemu PATH     # QEMU 或 qemu_gem5_shim.py（gem5 承载）
-          [--bootrom bootrom_step5.bin]  # 缺省 = 安装根 bootrom/step5
+  ptw_carrier_tlb.py --selfcheck # contract tables + expected.yaml
+  ptw_carrier_tlb.py --qemu PATH # QEMU 或 qemu_gem5_shim.py（gem5 承载）
+          [--bootrom bootrom_step5.bin] # 缺省 = 安装根 bootrom/step5
           --mode hmon --cfx-access 0,2,4,32,63
 Exit code: 0 iff every requested check passed.
 """
@@ -118,7 +118,7 @@ if os.path.join(_REPO, "tests", "arch") not in sys.path:
 import node_probe_prelude as P  # noqa: E402
 import paths as _paths  # noqa: E402
 import signature  # noqa: E402  (签名流机制：解析/比对/word-builder 发射器，单一实现)
-import ptw_geometry  # noqa: E402  (页表几何：从 spec §2.2.3/§2.2.4/§2.2.6 现场派生)
+import ptw_geometry  # noqa: E402 (页表几何：从 spec 现场派生)
 from common import runlimit, sram  # noqa: E402  (失败形态上限 / mode SRAM 几何)
 
 DEFAULT_QEMU = P.default_qemu()
@@ -129,7 +129,7 @@ TIMEOUT = 20                             # 秒；缺省值，`DADAO_ARCH_TIMEOUT
 
 
 def _timeout():
-    """失败路径时限：`common/runlimit.py`（ISS-522），缺省 `TIMEOUT`。"""
+    """失败路径时限：`common/runlimit.py`，缺省 `TIMEOUT`。"""
     return runlimit.timeout(TIMEOUT)
 
 
@@ -158,11 +158,11 @@ CONTRACT_SEE = os.path.join(_REPO, ".tao", "contracts", "contract-see.md")
 SPEC_SEE = os.path.join(_REPO, "spec", "DADAO-12-SEE-主管系统运行环境.md")
 EXPECTED_YAML = os.path.join(_REPO, "tests", "arch", "ptw", "expected.yaml")
 
-# `| `1 << 1` | `CFXMEM` | ...`      (contract-see §6.1)
+# `|`1 << 1`|`CFXMEM`| ...` (contract-see)
 _RE_CAUSE = re.compile(r"^\|\s*`1 << (\d+)`\s*\|\s*`([A-Z_]+)`")
-# `| `bit8` | `NUPERM` | ... |`    (contract-see §6.1.1)
+# `|`bit8`|`NUPERM`| ... |` (contract-see)
 _RE_SUB = re.compile(r"^\|\s*`bit(\d+)`\s*\|\s*`([A-Z_]+)`\s*\|")
-# `| bit8 | NUPERM | trigger ... |`   (spec/DADAO-12 §4.5, 3 columns)
+# `| bit8 | NUPERM | trigger ... |` (spec/DADAO-12, 3 columns)
 _RE_SPEC_SUB = re.compile(r"^\|\s*bit(\d+)\s*\|\s*([A-Z_]+)\s*\|")
 
 
@@ -182,9 +182,9 @@ def _section(text, start_marker, end_marker, what):
 def parse_contract():
     """Return (cause value by name, PTW detail bit by name).
 
-    The PTW detail is the 16-bit one-hot in `cfx_ptw cg8 rc4` (DADAO-12 §4.5);
+    The PTW detail is the 16-bit one-hot in `cfx_ptw cg8 rc4` (DADAO-12);
     it is no longer encoded in `excp_cause_id` (`PTWFAULT` = `1<<15` is the
-    single sync cause).  The two docs must agree bit by bit.
+    single sync cause). The two docs must agree bit by bit.
     """
     causes, sub_bits = {}, {}
     for line in _read(CONTRACT_SEE).splitlines():
@@ -192,7 +192,7 @@ def parse_contract():
         if m:
             causes[m.group(2)] = 1 << int(m.group(1))
     sub_text = _section(_read(CONTRACT_SEE), "### §6.1.1", "### §6.2",
-                        "contract-see §6.1.1")
+                        "contract-see")
     for line in sub_text.splitlines():
         m = _RE_SUB.match(line)
         if m:
@@ -203,32 +203,32 @@ def parse_contract():
             sub_bits[name] = bit
     if not causes or not sub_bits:
         raise SystemExit("ptw_carrier_tlb: cannot parse the contract tables "
-                         "(%s §6.1/§6.1.1)" % CONTRACT_SEE)
-    # §6.1.1 is the authority; DADAO-12 §4.5 must agree bit by bit.
+                         "(%s)" % CONTRACT_SEE)
+    # the contract table is the authority; DADAO-12 must agree bit by bit.
     spec_text = _section(_read(SPEC_SEE), "### 4.5 cfx_ptw", "### 4.6",
-                         "spec/DADAO-12 §4.5")
+                         "spec/DADAO-12")
     spec_bits = {m.group(2): int(m.group(1))
                  for m in (_RE_SPEC_SUB.match(x)
                            for x in spec_text.splitlines()) if m}
     if not spec_bits:
-        raise SystemExit("ptw_carrier_tlb: cannot parse spec/DADAO-12 §4.5")
+        raise SystemExit("ptw_carrier_tlb: cannot parse spec/DADAO-12")
     diff = sorted(set(spec_bits.items()) ^ set(sub_bits.items()))
     if diff:
-        raise SystemExit("ptw_carrier_tlb: contract-see §6.1.1 and "
-                         "spec/DADAO-12 §4.5 disagree: %r" % (diff,))
+        raise SystemExit("ptw_carrier_tlb: contract-see and "
+                         "spec/DADAO-12 disagree: %r" % (diff,))
     return causes, sub_bits
 
 
 CAUSE, SUB_BIT = parse_contract()
 
 # 页表几何（超页/普通页的小页存在位、选择子、尺寸）现场取自
-# `spec/DADAO-12 §2.2.3/§2.2.4`；缺失类细节位名取自 `§2.2.6` 的优先级清单
+# `spec/DADAO-12`；缺失类细节位名取自 spec 的优先级清单
 # （每个触发条件一对 `MISS{I,D}xxx`）。`arch-ptw-016`–`021` 用它算 VA 片段、
 # 要清的 SPF/GPF 位，以及在期望里选对细节位名 —— 不写 `0xFE`/`VA[28:26]` 魔数。
 GEO = ptw_geometry.parse(_REPO)
 
-# `contract-see §6.1`: a sync cause one-hot (`PTWFAULT` = `1 << 15` for page
-# faults) with `[63:32]` == 0; the detail is in `cfx_ptw cg8 rc4` (§4.5).
+# `contract-see`: a sync cause one-hot (`PTWFAULT` = `1 << 15` for page
+# faults) with `[63:32]` == 0; the detail is in `cfx_ptw cg8 rc4`.
 LOW16 = 0xFFFF
 HIGH32 = 0xFFFF_FFFF_0000_0000      # `[63:32]` -- must be 0
 # `[31:16]` and `[63:32]` are reserved and always 0.
@@ -238,7 +238,7 @@ RESERVED = (0xFFFF << 16) | HIGH32
 def sub_one_hot(name):
     """`1 << bit`, `bit` = the bit in `cfx_ptw cg8 rc4` (0..15)."""
     if name not in SUB_BIT:
-        raise SystemExit("ptw_carrier_tlb: %r is not in contract-see §6.1.1"
+        raise SystemExit("ptw_carrier_tlb: %r is not in contract-see"
                          % (name,))
     return 1 << SUB_BIT[name]
 
@@ -283,13 +283,13 @@ M2 = 0x99AA_BBCC_DDEE_FF00
 M3 = 0x0F1E_2D3C_4B5A_6978
 M4 = 0xA1B2_C3D4_E5F6_0718
 
-# `cfx_ptw` coordinates (`spec/DADAO-12 §4.5`)
+# `cfx_ptw` coordinates (`spec/DADAO-12`)
 PTW_HA = 4
 PTBR_CG, PTBR_RC = 9, 0
 PTW_ENABLE_CG, PTW_ENABLE_RC = 8, 8
 TLB_CG = 12
 TLB_CONTROL_RC, TLB_ASID_RC, TLB_START_RC, TLB_SIZE_RC = 0, 1, 2, 3
-CAUSE_ID_RC, CAUSE_IP_RC, CAUSE_INFO_RC = 4, 3, 5   # cg4: rc4 id, rc3 cause ip, rc5 info（ADR-0065 D2）
+CAUSE_ID_RC, CAUSE_IP_RC, CAUSE_INFO_RC = 4, 3, 5   # cg4: rc4 id, rc3 cause ip, rc5 info
 RD_SCRATCH = 30    # 恢复序列的临时 rd（handler 未占）
 RD_DETAIL = 18     # `cfx_ptw cg8 rc4` PTW 细节位图
 EXCP_VECTOR_RC, SWITCH_MODE_RC = 15, 14
@@ -329,12 +329,12 @@ HAND_OFF = 0x2000                # handler slot, body-relative
 # ---------------------------------------------------------------------------
 MODES = ("hmon", "smon", "umon")
 MODE = "hmon"                    # 由 `--mode` 设定（`main()`）
-MODE_ROW = {"hmon": 3, "smon": 2, "umon": 0}       # `DADAO-12 §3.1`–`§3.4`
-MONITOR_HA = {"hmon": 3, "smon": 2, "umon": 0}      # `§5.2`：当前模式监视器
-MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}       # `spec/Kaiwu §7.1`
+MODE_ROW = {"hmon": 3, "smon": 2, "umon": 0}       # `DADAO-12`–
+MONITOR_HA = {"hmon": 3, "smon": 2, "umon": 0}      # ：当前模式监视器
+MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}       # `spec/Kaiwu`
 
 # 测试页 PTE 的 HSJU：H|S|U（`0xD`，J 不测 —— 用户 2026-11-22 裁定）。
-# 三种运行模式各自只查自己那位（`DADAO-12 §2.2.5`），同一页在 H/S/U 下都允许
+# 三种运行模式各自只查自己那位（`DADAO-12`），同一页在 H/S/U 下都允许
 # ⇒ 页表项数值与运行模式无关，签名流三方逐槽比较不必按模式分叉；HSJU 的**拒绝**
 # 面（谁缺谁拒）由 `arch-ptw-011` 逐模式单独构造。
 HSJU_ALL = 0xD
@@ -384,10 +384,10 @@ MAX_FAIL_CODE = 0x7F
 
 def pte_leaf(pa, hsju=HSJU_ALL, r=True, w=True, x=True, g=False, a=False,
              d=False, frags=0xFF):
-    """64 KiB leaf PTE (`spec/DADAO-12 §2.2.4`).
+    """64 KiB leaf PTE (`spec/DADAO-12`).
 
     `hsju` defaults to `H|S|U` so the same test page is allowed in all three
-    run modes (`§2.2.5`: only the current mode's bit is consulted); the
+    run modes (: only the current mode's bit is consulted); the
     per-mode *denial* vectors pass an explicit mask.
     """
     v = ((hsju & 0xF) << 60) | (pa & PPN_MASK) | ((frags & 0xFF) << 8)
@@ -412,7 +412,7 @@ def pte_table(pa):
 
 
 def pte_super(pa, hsju=HSJU_ALL, frags=0xFF):
-    """512 MiB identity superpage (`spec/DADAO-12 §2.2.3`)."""
+    """512 MiB identity superpage (`spec/DADAO-12`)."""
     return (((hsju & 0xF) << 60) | (pa & SPPN_MASK) | ((frags & 0xFF) << 8)
             | PTE_R | PTE_W | PTE_X | PTE_SP | PTE_P)
 
@@ -559,7 +559,7 @@ def assemble_env(mode, tools, work, sig_slots, octas=None):
     if MODE != "hmon" and CFX_ACCESS:
         # 同步故障处理程序在「当前模式监视器」名下运行：它对声明的 cfx 的访问
         # 源是 cfx_smon(2)/cfx_umon(0)，环境必须同时清这两位的源掩码
-        # （`DADAO-12 §3`：位索引 = 源 cfx、0 = 允许）。
+        # （`DADAO-12`：位索引 = 源 cfx、0 = 允许）。
         allow = 0xFFFF_FFFF_FFFF_FFF7 & ~(1 << monitor_cfx())
         if allow >= 1 << 63:            # llvm-mc 只收 64 位有符号整数
             allow -= 1 << 64
@@ -815,7 +815,7 @@ def set_asid(chk, value):
 
 
 def monitor_cfx():
-    """`DADAO-12 §5.2`: the current run mode's monitor cfx (U→0, S→2, H→3)."""
+    """`DADAO-12`: the current run mode's monitor cfx (U→0, S→2, H→3)."""
     return MONITOR_HA[MODE]
 
 
@@ -828,9 +828,9 @@ def record_baseline(chk):
     """Snapshot the monitor's pre-existing cause frame before the check runs.
 
     `hmon`: step5's power→hmon `trap cfx_hmon` frame (cg4); `smon`/`umon`: the
-    monitor's frame is untouched (0).  Success-path checks then only have to
+    monitor's frame is untouched (0). Success-path checks then only have to
     prove that no *new* frame appeared: the snapshot's reserved bits are
-    asserted to be 0 (contract-see §6.1 / DADAO-12 §3.5).
+    asserted to be 0 (contract-see / DADAO-12).
     """
     chk.s.e(P.cfx2rd(monitor_cfx(), 4, CAUSE_ID_RC, RD_BASE))
     a_masked(chk, chk.s, RD_BASE, RESERVED, 0,
@@ -872,11 +872,11 @@ def a_fault_count(chk, n):
 def set_handler(chk, words):
     """Install this check's handler as the current run mode monitor's vector.
 
-    `hmon`: `cfx_hmon`'s hypv row (unchanged shape).  `smon`/`umon`: the
+    `hmon`: `cfx_hmon`'s hypv row (unchanged shape). `smon`/`umon`: the
     monitor's **own mode row** (`cg2` supv / `cg0` user) plus
     `switch_run_mode = hypv`, so the synchronous exception entered from
-    supv/user runs the handler in hypv as that monitor (`DADAO-12 §5.2`
-    steps 5-6; same shape as `common/env-umon`'s fail-closed vector).  The
+    supv/user runs the handler in hypv as that monitor (`DADAO-12`
+    steps 5-6; same shape as `common/env-umon`'s fail-closed vector). The
     handler then reads its own `cg4` (self) and resumes with `escape`.
     """
     chk.s.e(*load_rd(22, BODY_BASE + HAND_OFF))
@@ -902,7 +902,7 @@ def fault_handler(chk, cls, sub, info=None, resume=True, post=None,
                   cause_ip=None):
     """Assert the fault frame, then resume after the faulting instruction.
 
-    Two forms (`DADAO-12 §3.5/§4.5`):
+    Two forms (`DADAO-12`):
 
       * `cls == "PTWFAULT"`, `sub` = a `cfx_ptw cg8 rc4` detail symbol
         (`MISSDGP`, `NHPERM`, `PTWACCERR`, ...): `cause_id == 1 << 15` and the
@@ -1419,11 +1419,11 @@ def _c010(no, cid):
 def _c011(no, cid):
     """Permission vectors, one check per mode-specific page-access rule.
 
-    `DADAO-12 §2.2.5/§2.2.6`: only the **current run mode's** HSJU bit is
+    `DADAO-12`: only the **current run mode's** HSJU bit is
     required (no implicit H-covers-S / S-covers-U widening), and R/W/X are
-    orthogonal; when both are violated the HSJU bit wins.  The H axis
+    orthogonal; when both are violated the HSJU bit wins. The H axis
     (`NHPERM`) is what hypv needs; supv adds the S axis (`NSPERM`) and user the
-    U axis (`NUPERM`), each combined with R/W/X.  Jail is out of scope (user
+    U axis (`NUPERM`), each combined with R/W/X. Jail is out of scope (user
     ruling 2026-11-22).
     """
     out = []
@@ -1597,8 +1597,8 @@ def _c013(no, cid):
 
 
 # -- 015: ILLI at an IP inside the memory window ---------------------------
-# 判据（`spec/DADAO-12 §5.2`、`contract-see §6.1`、`contracts/opcodes.yaml`、
-# `ADR-0004 D5.6`）：reserved cfxha 的 `trap` 在**内存窗口页内取指执行** ⇒
+# 判据（`spec/DADAO-12`、`contract-see`、`contracts/opcodes.yaml`、
+# ）：reserved cfxha 的 `trap` 在**内存窗口页内取指执行** ⇒
 # `ILLI`，`cause_info` = 该 `trap` 的 32 位编码（非 0、非访存地址），
 # `cause_ip` = 窗口内的指令地址；同一站点 reserved cfx 的普通 `ld` ⇒
 # `CFXMEM`、`cause_info` = 访存地址（对比面）。与 `ptw_sig.S` 的 `PTW_CASE=15`
@@ -1606,7 +1606,7 @@ def _c013(no, cid):
 VA_P = 5 << 29                   # L1[5]: VA[47:42] == 0, PTW-mapped
 L2P = 0x3FF5_0000                # L2 for L1[5] (64 KiB aligned, in RAM)
 STUB_PA = 0x2E00_0000            # 64 KiB RAM page holding the stub
-RESERVED_HA = 6                  # 保留 cfxha 集合最小值（DADAO-12 §1）
+RESERVED_HA = 6                  # 保留 cfxha 集合最小值（DADAO-12）
 TRAP_WORD = P.trap(RESERVED_HA, 0)   # 触发 ILLI 的指令本身（cause_info）
 
 
@@ -1666,7 +1666,7 @@ def _c015(no, cid):
 # ---------------------------------------------------------------------------
 # 超页 / 小页缺失路径（`m20-testcases-022`，`cg8 rc4` bit1–3/5–7）
 #
-# 四类触发条件（`spec/DADAO-12 §2.2.6` 二级/三级/四级/五级；数值全部由
+# 四类触发条件（`spec/DADAO-12` 二级/三级/四级/五级；数值全部由
 # `ptw_geometry` 从同节解析）各给「数据」「取指」两条：
 #
 #   super_miss  L1 `P = 0`、`SP = 1`            ⇒ `MISSDSP` / `MISSISP`
@@ -1774,28 +1774,28 @@ def _c021(no, cid):
 # 022/023：monitor 异常帧的连续进入与嵌套进入（`m20-testcases-024`）
 #
 # 判据来源（不按平台输出反推）：
-#   * `spec/DADAO-12 §5.2` 第 3/4/5/6 步：计数（`trap_num` / `excp_sync_num`）、
+#   * `spec/DADAO-12` 第 3/4/5/6 步：计数（`trap_num` / `excp_sync_num`）、
 #     入口记录 `cg4 rc0`–`rc5`（prev run mode / prev cfx code / cause ip /
 #     prev intr mask / cause id / cause info）与出口意图 `cg5 rc0`–`rc3`；
-#   * `spec/DADAO-12 §5.3`：`escape` 取 `cg5 rc3` 返回、`cg7 rc5` 递增；
-#   * `spec/DADAO-12 §5`「异常嵌套由软件解决」：硬件只有单帧，同 cfx 再次进入
+#   * `spec/DADAO-12`：`escape` 取 `cg5 rc3` 返回、`cg7 rc5` 递增；
+#   * `spec/DADAO-12`「异常嵌套由软件解决」：硬件只有单帧，同 cfx 再次进入
 #     会覆盖上一次的现场；软件须先快照再恢复（LIFO）。
 #
 # 两个 case 都在 hmon 模式（QEMU/gem5 的 step5 把 body 以 cfx_hmon / hypv 交付；
 # RTL 的 BootROM 以 cfx_power 交付，见 `ptw_sig.S` 的 `DELIVERY_CFX`）。smon/umon
 # 的排除原因见 `tests/arch/modes.yaml`。
 def mon():
-    """当前运行模式的 monitor cfx（`§5.2`；hmon→3、smon→2、umon→0）。"""
+    """当前运行模式的 monitor cfx（hmon→3、smon→2、umon→0）。"""
     return monitor_cfx()
 
 
 FRAME_PA = 0x2700_0000           # 记录区的物理页（64 KiB 对齐，PA RAM 内）
 FRAME_REC = 0x2_0000             # 记录区的 VA（两个载体同址：L2[2] 指向 FRAME_PA）
 FRAME_STRIDE = 0x80              # 每层帧记录 10 个字（0x50）+ 余量
-FRAME_MASK = 0x0000_0000_0000_005A   # 探针写入 monitor `cg15 rc2` 的非复位值（ADR-0065 D4）
+FRAME_MASK = 0x0000_0000_0000_005A   # 探针写入 monitor `cg15 rc2` 的非复位值
 # 交付时 body 的当前 cfx（`excp_prev_cfx_code` 的期望）：step5 固件的 hmon
 # 阶段 `jump` 到 ENTRY 而不改 cfx ⇒ body 以 cfx_hmon 运行（`tests/ee-vast/
-# hmon_vast.S` §5）。RTL 的固定 BootROM 以 cfx_power 交付，见 `ptw_sig.S`。
+# hmon_vast.S`）。RTL 的固定 BootROM 以 cfx_power 交付，见`ptw_sig.S`。
 DELIVERY_CFX = 3
 # 帧记录内的槽偏移（`cg4 rc0`–`rc5` 然后 `cg5 rc0`–`rc3`）
 FRAME_OFF_CAUSE = 0x20
@@ -1804,9 +1804,9 @@ FRAME_OFF_ESC_IP = 0x40
 
 
 def reserved_cfxha() -> int:
-    """spec `§5.2` 的 reserved `cfxha` 最小值（判据现场派生）。
+    """spec 的 reserved `cfxha` 最小值（判据现场派生）。
 
-    `spec/DADAO-12 §1/§5.2`：reserved = `6–14`、`16–31`、`33–34`、`35–60`。
+    `spec/DADAO-12`：reserved = `6–14`、`16–31`、`33–34`、`35–60`。
     只取区间集合的第一个值（最小的保留编号），不写死 7。
     """
     text = _read(SPEC_SEE)
@@ -1825,9 +1825,9 @@ FRAME_RESERVED_HA = reserved_cfxha()
 def _frame_store(seq, rb):
     """把当前同步帧（`cg4 rc0`–`rc5` + `cg5 rc0`–`rc3`）抄到 `[rb]`。
 
-    `DADAO-12 §3.5/§3.6`：`cg4` 是入口记录（HW/RO），`cg5` 是出口意图。
-    软件快照是嵌套返回的唯一依据（§5「异常嵌套由软件解决」）。槽偏移按字段
-    含义固定（ADR-0065 D2/D3：rc2 = mask、rc3 = ip），不随寄存器号漂移。
+    `DADAO-12`：`cg4` 是入口记录（HW/RO），`cg5` 是出口意图。
+    软件快照是嵌套返回的唯一依据（「异常嵌套由软件解决」）。槽偏移按字段
+    含义固定（D3：rc2 = mask、rc3 = ip），不随寄存器号漂移。
     """
     for rc, off in ((0, 0x00), (1, 0x08), (2, 0x18), (3, 0x10),
                     (4, 0x20), (5, 0x28)):
@@ -1849,7 +1849,7 @@ def _frame_handler_consecutive():
     h.e(P.add_si_rb(5, -FRAME_STRIDE))             # 非 ILLI（MALIGN）⇒ 槽 0
     h.mark("rec")
     _frame_store(h, 5)
-    h.e(P.cfx2rd(mon(), 4, 3, 20))                 # cause_ip（ADR-0065 D2）
+    h.e(P.cfx2rd(mon(), 4, 3, 20))                 # cause_ip
     h.e(P.add_si(20, 4))
     h.e(P.cfx2rc(mon(), 5, 3, 20))
     h.e(P.escape(mon(), 0))
@@ -1879,7 +1879,7 @@ def _frame_handler_nested(chk):
     h.e(P.ld_o(20, 5, 0x210))                    # esc0
     h.e(P.add_si(20, 1))
     a_same(chk, h, 12, 20, "inner escape advanced escape_num")
-    # 恢复外层出口意图并返回 body（`§5.3`：`escape` 只认 cg5）。
+    # 恢复外层出口意图并返回 body（`escape` 只认 cg5）。
     # rc3 取 cause_ip + 4（跳过触发指令）；入口记录里的 rc3 = cause_ip 本身。
     for rc, off in ((0, 0x30), (1, 0x38), (2, 0x48)):
         h.e(P.ld_o(20, 5, off))
@@ -1899,7 +1899,7 @@ def _frame_handler_nested(chk):
     h.e(P.cfx2rd(mon(), 4, 3, 12))
     a_eq(chk, h, 12, ip_inner, "inner excp_cause_ip")
     h.e(P.cfx2rd(mon(), 4, 2, 12))
-    # ADR-0065 D1：外层进入已把 hmon 掩码置全 1，内层入口快照因此是全 1
+    # 外层进入已把 hmon 掩码置全 1，内层入口快照因此是全 1
     a_eq(chk, h, 12, 0xFFFF_FFFF_FFFF_FFFF, "inner excp_prev_intr_mask")
     h.e(P.cfx2rd(mon(), 5, 3, 12))
     a_eq(chk, h, 12, ip_inner, "inner escape_ip")
@@ -1955,15 +1955,15 @@ def _c022(no, cid):
     c.expect = ("MALIGN", None)
     _frame_baseline(c)
     set_handler(c, _frame_handler_consecutive())
-    # 第一次进入：8 字节读的地址未自然对齐 ⇒ MALIGN（`SimRISC-01 §1`）。
+    # 第一次进入：8 字节读的地址未自然对齐 ⇒ MALIGN（`SimRISC-01`）。
     # 第一次用 MALIGN（015(b) 的 CFXMEM 对比面已单独断言 `cause_ip`）。
     c.s.e(*load_rb(2, FRAME_REC))
     ip1 = BODY_BASE + 4 * len(c.s.w)          # 触发指令（`ld.o`）自身的地址
     c.s.e(P.ld_o(5, 2, 1))
-    # 第二次进入：`trap` 到 reserved cfxha ⇒ ILLI（`§5.2`（一））
+    # 第二次进入：`trap` 到 reserved cfxha ⇒ ILLI（（一））
     ip2 = BODY_BASE + 4 * len(c.s.w)
     c.s.e(P.trap(FRAME_RESERVED_HA, 0x0123))
-    # ---- 第一次帧（`§5.2` 第 4 步：cg4 rc0–rc5 + cg5 rc0–rc3）----
+    # ---- 第一次帧（第 4 步：cg4 rc0–rc5 + cg5 rc0–rc3）----
     a_mem_eq(c, FRAME_REC + 0x00, MODE_CODE[MODE], "1st frame prev_run_mode")
     a_mem_eq(c, FRAME_REC + 0x08, DELIVERY_CFX, "1st frame prev_cfx_code")
     a_mem_eq(c, FRAME_REC + 0x10, ip1, "1st frame cause_ip")
@@ -1986,7 +1986,7 @@ def _c022(no, cid):
     a_mem_eq(c, rec + 0x30, MODE_CODE[MODE], "2nd frame escape_run_mode")
     a_mem_eq(c, rec + 0x38, DELIVERY_CFX, "2nd frame escape_cfx_code")
     a_mem_eq(c, rec + FRAME_OFF_ESC_IP, ip2, "2nd frame escape_ip")
-    # ---- 计数（`§5.2` 第 3 步）：两次 cause 均 ≠ CFXTRAP（MALIGN；reserved
+    # ---- 计数（第 3 步）：两次 cause 均 ≠ CFXTRAP（MALIGN；reserved
     #      trap 归 ILLI，仍走 sync）⇒ excp_sync_num +2；trap_num 不变 ----
     a_counter_delta(c, 0x208, 3, 2, "excp_sync_num advanced by 2")
     a_counter_delta(c, 0x200, 2, 0, "trap_num unchanged (ILLI is not CFXTRAP)")
@@ -2008,7 +2008,7 @@ def _c023(no, cid):
     _frame_baseline(c)
     handler, ip_inner = _frame_handler_nested(c)
     set_handler(c, handler)
-    # 外层进入：数据读未映射的 VA1 ⇒ PTWFAULT（`§5.2`（一））
+    # 外层进入：数据读未映射的 VA1 ⇒ PTWFAULT（（一））
     c.s.e(*load_rb(3, VA1))
     ip_outer = BODY_BASE + 4 * len(c.s.w)     # 触发指令（`ld.o`）自身的地址
     c.s.e(P.ld_o(5, 3, 0))
@@ -2029,7 +2029,7 @@ def _c023(no, cid):
     # ---- 硬件只有单帧：回到 body 后 cg4 仍是内层（CFXTRAP）的现场 ----
     c.s.e(P.cfx2rd(mon(), 4, 4, 10))
     a_eq(c, c.s, 10, CAUSE["CFXTRAP"],
-         "hardware frame is the inner one (single frame, §5)")
+         "hardware frame is the inner one (single frame)")
     c.s.e(P.cfx2rd(mon(), 4, 3, 10))
     a_eq(c, c.s, 10, ip_inner, "hardware frame cause_ip = inner trap")
     # ---- 计数：外层 PTWFAULT 走 excp_sync_num；内层 trap 走 trap_num ----
@@ -2054,7 +2054,7 @@ def build_all():
 def decode_fail(check, rc):
     """Turn a guest FAIL code back into the assertion it names."""
     if 0xC0 <= rc <= 0xFF:
-        # Kaiwu machine-fault exit (spec/Kaiwu §7.1): the cause never entered a
+        # Kaiwu machine-fault exit (spec/Kaiwu): the cause never entered a
         # monitor, so no `cg5` frame exists to assert.  Report the encoding.
         return ("machine-fault exit 0x%02x (monitor segment: run mode %d, "
                 "cause index %d) — the exception did not enter a monitor, so "
@@ -2159,7 +2159,7 @@ def selfcheck():
              "NXPERM", "PTWACCERR"]
     missing = [n for n in names if n not in SUB_BIT]
     if missing:
-        problems.append("contract-see §6.1.1 is missing %r" % (missing,))
+        problems.append("contract-see is missing %r" % (missing,))
     if set(SUB_BIT.values()) != set(range(16)):
         problems.append("cfx_ptw cg8 rc4 detail bits are not exactly 0..15: %r"
                         % sorted(SUB_BIT.values()))
@@ -2171,10 +2171,10 @@ def selfcheck():
     if GEO.super_ppn_mask() != SPPN_MASK:
         problems.append("超页 PPN 掩码由 spec 派生为 %#x，载体用 %#x"
                         % (GEO.super_ppn_mask(), SPPN_MASK))
-    # spec 的 §2.2.6 缺失类清单（8 名）必须每一名都在 §6.1.1 的位表里。
+    # spec 缺失类清单（8 名）必须每一名都的位表里。
     for sym in sorted(GEO.missing_symbols()):
         if sym not in SUB_BIT:
-            problems.append("spec §2.2.6 的缺失位名 %s 不在 contract-see §6.1.1"
+            problems.append("spec 的缺失位名 %s 不在 contract-see"
                             % sym)
     # 超页槽不得压在普通页窗口/数据页上（几何换了也要红）。
     if SS_L1 in (0, PT_L1 >> GEO.superpage_shift):
@@ -2192,11 +2192,11 @@ def selfcheck():
                  "ISPTRAP", "IGPFTRAP", "ISPFTRAP", "DSPTRAP", "DGPFTRAP",
                  "DSPFTRAP", "ADWBFAIL"):
         if dead in SUB_BIT:
-            problems.append("contract-see §6.1.1 still lists the old cause bit "
+            problems.append("contract-see still lists the old cause bit"
                             "%s (0.8.1 moves PTW detail to cg8 rc4)" % dead)
     for cls in ("CFXMEM", "CFXPERM", "PTWFAULT"):
         if cls not in CAUSE:
-            problems.append("contract-see §6.1 has no %s" % cls)
+            problems.append("contract-see has no %s" % cls)
 
     # env 段必须齐（三段共用一份布局；缺一份则该模式根本构建不出来）。
     for mode in MODES:
@@ -2290,7 +2290,7 @@ def selfcheck():
                     want[item.get("label")] = None
                 else:
                     # A PTW bitmap fault has `cause: null` + its bitmap symbol:
-                    # the old parent `CFXMEM`/`CFXPERM` bit is 0 (ADR-0062 D2).
+                    # the old parent `CFXMEM`/`CFXPERM` bit is 0.
                     want[item.get("label")] = (
                         None if cause in (None, "none") else cause, sub)
             if got != want:
@@ -2307,7 +2307,7 @@ def selfcheck():
                     problems.append("[%s] %s/%s: signature differs (driver %r "
                                     "vs yaml %r)" % (mode, cid, c.label,
                                                      c.sig_want, want_sig))
-        # §2.2.6 的缺失类位名必须都有用例断言（「能测尽测」的机械判据：
+        # spec 的缺失类位名必须都有用例断言（「能测尽测」的机械判据：
         # 名单来自 spec，哪一位没被任何检查断言就红）。
         covered = {}
         for _no, cid, _name, _d, checks in cases:
@@ -2316,20 +2316,20 @@ def selfcheck():
                     covered.setdefault(chk.expect[1], cid)
         absent = sorted(GEO.missing_symbols() - set(covered))
         if absent:
-            problems.append("[%s] spec §2.2.6 的缺失位名没有用例: %r"
+            problems.append("[%s] spec 的缺失位名没有用例: %r"
                             % (mode, absent))
         else:
             gaps = sorted("%s=%s" % (sym, covered[sym])
                           for sym in GEO.missing_symbols())
             if mode == "hmon":
-                print("selfcheck: spec §2.2.6 缺失位 8/8 覆盖: " + ", ".join(gaps))
+                print("selfcheck: spec 缺失位 8/8 覆盖: " + ", ".join(gaps))
     MODE = "hmon"
     if problems:
         for p in problems:
             print("selfcheck: FAIL %s" % p)
         return 1
     cases = build_all()
-    print("selfcheck: PASS (contract-see §6.1.1 == spec/DADAO-12 §4.5; "
+    print("selfcheck: PASS (contract-see == spec/DADAO-12; "
           "%d PTW detail bits, %d causes; %d cases × %d modes)"
           % (len(SUB_BIT), len(CAUSE), len(cases), len(MODES)))
     return 0
@@ -2373,7 +2373,7 @@ def main():
     if args.selfcheck:
         return selfcheck()
 
-    # 非法 `DADAO_ARCH_TIMEOUT`：具名 SETUP（rc=2），不冒 traceback（ISS-522）。
+    # 非法 `DADAO_ARCH_TIMEOUT`：具名 SETUP（rc=2），不冒 traceback。
     try:
         _timeout()
     except runlimit.RunLimitError as exc:
@@ -2394,7 +2394,7 @@ def main():
     if not CFX_ACCESS:
         # 缺参不进入运行：本载体的 body 在所有模式都访问 cfx_ptw/pmem/power
         # （`modes.yaml` 的 `cfx_access`），缺参不做权限准备 ⇒ body 第一条 cfx
-        # 访问就挂住、只能等 20 s 超时（ISS-522 残余）⇒ 具名 SETUP 拒绝。
+        # 访问就挂住、只能等 20 s 超时（残余）⇒ 具名 SETUP 拒绝。
         print("ptw_carrier_tlb: SETUP: 需要 --cfx-access"
               "（modes.yaml 的 cfx_access；缺参不做权限准备，拒绝运行）",
               file=sys.stderr)

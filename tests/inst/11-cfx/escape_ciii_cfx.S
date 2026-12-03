@@ -1,7 +1,7 @@
 @@ escape_ciii_cfx.S — escape cfxHA（ciii, opc 0x7E）
-@@ 大类：11-cfx（核芯功能扩展，`spec/SimRISC-11 §3`）；册目录 `tests/inst/11-cfx/`
+@@ 大类：11-cfx（核芯功能扩展，`spec/SimRISC-11`）；册目录 `tests/inst/11-cfx/`
 @@ id：escape_ciii_cfx　形式：ciii　opc：0x7E　mask：0xFF000000　value：0x7E000000
-@@ 语义（`spec/DADAO-12 §5.1/§5.3`，`m18-spec-007` / ADR-0061 R3）：
+@@ 语义（`spec/DADAO-12`，`m18-spec-007` / R3）：
 @@   唯一操作数是 `cfxHA`，`imms18` 必须为 0（SBZ；非 0 ⇒ ILLI）；`cfxha` reserved
 @@   ⇒ ILLI；`cfxha != inner_cfx_code` ⇒ 当前 cfx 的 CFXESC；返回的四元组取自
 @@   当前 cfx 的 `cg5` **出口意图** `rc0`–`rc3`（run mode / cfx code / ip / intr mask）；
@@ -12,12 +12,12 @@
 @@ 编码：ciii = opc[31:24] | cfxha[23:18] | imms18[17:0]；`escape cfxHA` ⇒ imms18 = 0。
 @@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
 @@ 用例：encoding/semantic/boundary 链例 28 + 故障例 9（共 37 个检查点）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu §7.1`）；故障例退出码 = `0xF0|异常位索引`
+@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
 @@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 探针：应用运行在 cfx_power(63)/hypv（`spec/Kaiwu §1` 启动链），自建 hmon 入口
+@@ 探针：应用运行在 cfx_power(63)/hypv（`spec/Kaiwu` 启动链），自建 hmon 入口
 @@   （`cfx_hmon cg3 rc15`）与 cfx_power 入口（`cfx_power cg3 rc15`）分别接管同步
 @@   trap 与 CFXESC；handler 把 `cg4 rc0`–`rc5` 与 `cg5 rc0`–`rc3` 记到 RAM 槽（SSCR/PSCR），
-@@   落点逐项核。期望值全部由 `spec/DADAO-12 §3.5/§3.6/§5.1/§5.3` 与编码定义内联派生。
+@@   落点逐项核。期望值全部由 `spec/DADAO-12` 与编码定义内联派生。
 @@ GAP（剩余差异见 `tests/arch/expected-divergences.yaml`；原 `DIV-18` 已闭合删除）：
 @@   ①（已闭合，保留说明）`m20-chipyard-003` 已实现 Tiny 的 `cfx0`–`cfx3 cg15 rc2`
 @@     与 `cg7 rc5`（escape_num）计数行，`m20-chipyard-006` 再修正入口 mask 快照按
@@ -44,7 +44,7 @@
 	.equ	PB_RET,  0x70			@@ 命中后的返回落点
 	.equ	PB_ARM,  0x98			@@ 1 = 下一次异常按探测处理
 	.equ	PB_CAP15, 0xA0			@@ 1 = cg15 rc2 缺行（快照取复位值全 1）
-	.equ	CFXREG_ID, 0x0000000000000004	@@ `1 << 2`（`DADAO-12 §3.5`）
+	.equ	CFXREG_ID, 0x0000000000000004	@@ `1 << 2`（`DADAO-12`）
 
 @@ `cg4` 帧记录（rc0–rc5）与 `cg5` 出口意图（rc0–rc3）落到 `\base + \off`
 .macro	__REC_FRAME cfx, base, off
@@ -83,7 +83,7 @@
 .endm
 
 @@ 受控 CFXREG 记录：把 handler 记下的 cause_info（rd22）/cause_id（rd23）打包成签名槽值。
-@@   槽值口径 = (cause_info[31:0] << 32) | cause_id[15:0]（`DADAO-12 §3.5`：大类在
+@@   槽值口径 = (cause_info[31:0] << 32) | cause_id[15:0]（`DADAO-12`：大类在
 @@   `[15:0]`，子原因 wyde 不参与；CFXREG 无子原因）。期望值由编码定义独立派生：
 @@   cfx2rd/cfx2rc = opc[31:24] | cfxha[23:18] | cg[17:12] | rc[11:6] | rd[5:0]。
 .macro	__PACK_CAUSE dst
@@ -256,7 +256,7 @@ case1_land:
 	__VERIFY_EQ_RD   3, rd5, rd6			@@ rc3 (cause ip) == cg5 rc3 (escape ip 副本)
 	set.rd	rd6, 1
 	__CHECK_RD   3, rd6, 1
-	@@ 4 入口 mask 快照 = 进入前运行模式 monitor 的 cg15 rc2（`DADAO-12 §4.1`）：
+	@@ 4 入口 mask 快照 = 进入前运行模式 monitor 的 cg15 rc2（`DADAO-12`）：
 	@@   有能力平台（含现行 Tiny，已实现 `cg15 rc2`）= P0；缺行平台 ⇒ 取复位值全 1
 	set.rb	rb21, SSCR
 	ld.o	rd23, [rb21, PB_CAP15]

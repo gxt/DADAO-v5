@@ -5,15 +5,15 @@
 期望值**现场**从真源派生，不从实现观测值反推：
 
   * `cfx_pmem` 的 cfxha（32）、SRAM 基址/大小、`cg15` 行号与位定义、
-    `ERR_CODE` one-hot：`spec/DADAO-12 §4.9`、`spec/Kaiwu §1.1/§3`；
+    `ERR_CODE` one-hot：`spec/DADAO-12`、`spec/Kaiwu`；
   * DMA 与 D-cache 的一致性（软件 `clean`/`invalidate` 的顺序与粒度）：
-    `spec/DADAO-12 §4.9`「DMA 与 D-cache 的一致性（软件负责）」+ `§4.6`；
+    `spec/DADAO-12`「DMA 与 D-cache 的一致性（软件负责）」+；
   * 源身份 = 源 cfxha（`TIMER` = 15、`PMEM_DMA` = 32）、monitor `cg15 rc2`
     掩码、源 `cg16` mask/pending/ack、`cg15` 捕获缓冲 / 每次进入整体覆盖 /
-    同一界多源一次进入：`spec/DADAO-12 §4.7`、`§4.9`、`§5.4`、`ADR-0064`、
-    `contract-see §3`；
-  * `escape cfxHA` 的 `imms18` SBZ、`cg5 rc0`–`rc3` 出口意图与三类拒绝：`§5.1`/`§5.3`；
-  * `CFXREG`/`CFXESC`/`ILLI` 位号：`contract-see §6.1`；
+    同一界多源一次进入：`spec/DADAO-12`、
+    `contract-see`；
+  * `escape cfxHA` 的 `imms18` SBZ、`cg5 rc0`–`rc3` 出口意图与三类拒绝：/；
+  * `CFXREG`/`CFXESC`/`ILLI` 位号：`contract-see`；
   * `cfx2rd`/`cfx2rc`/`escape` 编码：`contracts/opcodes.yaml`；
   * `cause_ip`：ELF 符号（投递发生在“下一条指令的边界”，该指令未执行）。
 
@@ -21,7 +21,7 @@
 真源的唯一解析实现；本文件复用它的解析与编码，只定义本 case 的槽序/期望
 （`expected()`）与逐槽比对（`check()`）。
 
-签名流 = 每个观测点 8 字节大端；槽序见 `expected()`（与探针 `REC` 一一对应）。
+签名流 = 每个观测点 8 字节大端；槽序`expected()`（与探针 `REC` 一一对应）。
 长度不符、任一槽不等 ⇒ 非零退出。
 
 用法：
@@ -69,30 +69,30 @@ def facts(root):
     f = base.facts(root)
     spec = f["spec"]
 
-    # §4.9（A）：DMA 与 D-cache 不保证硬件一致，软件在 START 前 clean、
+    # 条款（A）：DMA 与 D-cache 不保证硬件一致，软件在 START 前 clean、
     # DONE && BUSY=0 后 invalidate；粒度 = 整个参与区间（cache 行）。
     if not re.search(r"DMA \*\*不\*\*与 D-cache 做硬件一致性", spec):
-        raise OracleError("spec §4.9: no-hardware-coherence clause not found")
+        raise OracleError("spec: no-hardware-coherence clause not found")
     if not re.search(r"`START` \*\*之前\*\*.*?clean", spec):
-        raise OracleError("spec §4.9: 'clean before START' not found")
+        raise OracleError("spec: 'clean before START' not found")
     if not re.search(r"`DONE` 置位且 `BUSY=0` \*\*之后\*\*.*?invalidate", spec):
-        raise OracleError("spec §4.9: 'invalidate after DONE' not found")
+        raise OracleError("spec: 'invalidate after DONE' not found")
     if "`PA 区间` 范围覆盖整个参与区间" not in spec:
-        raise OracleError("spec §4.9: PA-interval granularity not found")
+        raise OracleError("spec: PA-interval granularity not found")
 
-    # §5.4（三）：同一界多源一次进入、位图并集、每次进入整体覆盖。
+    # 条款（三）：同一界多源一次进入、位图并集、每次进入整体覆盖。
     if not re.search(r"\*\*一次性\*\*.*同一次捕获", spec):
-        raise OracleError("spec §5.4: same-boundary single capture not found")
+        raise OracleError("spec: same-boundary single capture not found")
     if "位图并集" not in spec:
-        raise OracleError("spec §5.4: bitmap union wording not found")
+        raise OracleError("spec: bitmap union wording not found")
     if not re.search(r"每次异步进入都整体覆盖|每次进入整体覆盖", spec):
-        raise OracleError("spec §5.4: 'every entry overwrites cg15' not found")
+        raise OracleError("spec: 'every entry overwrites cg15' not found")
 
     return f
 
 
 def _illi_info(root, ha, imm):
-    """ILLI 的 `cause_info` = 触发指令编码（`§5.1` 步骤 0）。"""
+    """ILLI 的 `cause_info` = 触发指令编码（步骤 0）。"""
     return base.encode(base.parse_opcode(root, "escape_ciii_cfx"),
                        cfxcode=ha, imm=imm)
 

@@ -3,25 +3,25 @@
 
 Single source of truth for the probe's page-table geometry: the VAs, the PTEs
 and the expected PTE values after each A/D step are computed here and emitted as
-an assembler include (`--emit inc`).  The RTL's own indexing is therefore checked
+an assembler include (`--emit inc`). The RTL's own indexing is therefore checked
 against an independent computation, not against a copy of the RTL.
 
-Geometry (`DADAO-12` §2.2.1-§2.2.4):
+Geometry (`DADAO-12`):
 
-  L1 index = VA[41:29]   L2 index = VA[28:16]   offset = VA[15:0] (64 KiB page)
+  L1 index = VA[41:29] L2 index = VA[28:16] offset = VA[15:0] (64 KiB page)
   superpage: offset = VA[28:0], fragment = VA[28:26] (SPF), page = PTE[55:29]
   normal page: fragment = VA[15:13] (GPF), page = PTE[55:16]
   PTE: HSJU[63:60] | PPN[55:16] | frags[15:8] | R[7] W[6] X[5] G[4] A[3] D[2]
        | SP[1] | P[0]; **big endian**.
 
-Physical layout (PA, `spec/Kaiwu §1.1` PA RAM):
+Physical layout (PA, `spec/Kaiwu` PA RAM):
 
-  0x0000_0000  L1 table (PTBR = 0): kernel-window entry at index 0x1000,
+  0x0000_0000 L1 table (PTBR = 0): kernel-window entry at index 0x1000,
                superpage at 0x1002, user-space fault entries at 3..6
-  0x0001_0000  L2 table for L1 index 0x1000 (also the probe's data page)
-  0x0003_0000  L2 table for L1 index 6 (fault cases)
-  0x0005_0000  executable stub reached through a translation
-  0x2000_0000  superpage fragment 0       0x2400_0000  fragment 1
+  0x0001_0000 L2 table for L1 index 0x1000 (also the probe's data page)
+  0x0003_0000 L2 table for L1 index 6 (fault cases)
+  0x0005_0000 executable stub reached through a translation
+  0x2000_0000 superpage fragment 0 0x2400_0000 fragment 1
 """
 
 import argparse

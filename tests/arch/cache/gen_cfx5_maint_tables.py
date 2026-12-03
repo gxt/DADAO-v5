@@ -4,7 +4,7 @@
 
 探针与判据不各存一份常量：本模块
 
-  * 定义 PA/VA 布局、magic、控制字（控制字的三维字段从 `contract-cache` §3
+  * 定义 PA/VA 布局、magic、控制字（控制字的三维字段从 `contract-cache`
     现场解析，不在本文件写死位号）；
   * 生成探针的汇编 include（`--emit inc`：`.equ` 形式的 PA/VA/PTE/magic/
     控制字/间接期望）；
@@ -19,12 +19,12 @@
 
 布局（PA）：
 
-    0x008000  L1 表项（VA index 0x1000）
-    0x010000  L2 表（16 项）
-    0x041200  R0：区间测试第 0 行
-    0x041240  R1：区间测试第 1 行（与 R0 相邻 ⇒ 同一区间命中两行）
-    0x045000  D ：单行/all 测试数据行
-    0x081000  CODE：自修改代码行（首条 `set.zw rd20, wp0, <imm>`，
+    0x008000 L1 表项（VA index 0x1000）
+    0x010000 L2 表（16 项）
+    0x041200 R0：区间测试第 0 行
+    0x041240 R1：区间测试第 1 行（与 R0 相邻 ⇒ 同一区间命中两行）
+    0x045000 D：单行/all 测试数据行
+    0x081000 CODE：自修改代码行（首条 `set.zw rd20, wp0, <imm>`，
               第二条 `jump [rb5, rd0, 0]`）
 
 记录顺序见 `expected_records()` 的注释（与 `cfx5_maint.S` 的 `__REC` 一一对应）。
@@ -49,7 +49,7 @@ PA_R0 = 0x4_1200                   # range line 0 (group 72)
 PA_R1 = 0x4_1240                   # range line 1 (group 73, adjacent)
 PA_D = 0x4_5000                    # single/all data line (group 64)
 PA_CODE = 0x8_1000                 # code line (group 64)
-# `cache_addr_start` 的 56 位向量（`CACHE-18`/`ISS-534`）：bit48 置位，且
+# `cache_addr_start` 的 56 位向量（`CACHE-18`/）：bit48 置位，且
 # `[47:0] == PA_D` ⇒ 若维护端口按 48 位截断，单行命令会错误命中 A_D。
 PA_HIGH = 0x0001_0000_0004_5000
 
@@ -120,7 +120,7 @@ def pte(pa: int, r: int = 1, w: int = 1, x: int = 1, g: int = 0,
         a: int = 1, d: int = 1, sp: int = 0, p: int = 1,
         frags: int = 0xFF, hsju: int = 0xF) -> int:
     """Assemble a PTE (big-endian value), same field layout as the other Vast
-    probes (`DADAO-12` §2.2.1–§2.2.4)."""
+    probes (`DADAO-12`)."""
     v = (hsju & 0xF) << 60
     v |= pa & (0x00FF_FFFF_FFFF_0000 if sp == 0 else 0x00FF_FFFF_E000_0000)
     v |= (frags & 0xFF) << 8
@@ -207,7 +207,7 @@ def expected_records(root: pathlib.Path) -> list:
     rec("no-line PA: commands complete without an exception", W_MMIO)
     # `cache_addr_start` is a full 56-bit PA (CACHE-18): the register read-back
     # must not be truncated, and a single-line command at an address whose low
-    # 48 bits alias A_D must not touch that line (ISS-534).
+    # 48 bits alias A_D must not touch that line.
     rec("addr_start: full 56-bit PA read back (not truncated)", PA_HIGH)
     rec("addr_start >=48 bit: the aliasing low line was not touched", N_D)
     rec("no-op: sel=00 with reserved scope completes", W_NONE_SEL)
@@ -270,7 +270,7 @@ def emit_inc(out, root: pathlib.Path) -> None:
     w("W_NONE_SEL", W_NONE_SEL)
     w("W_MMIO", W_MMIO)
 
-    # Control words: side/operation/scope names from `contract-cache` §3.
+    # Control words: side/operation/scope names from `contract-cache`.
     for side in ("I", "D", "ID"):
         for op in ("none", "clean", "invalidate", "flush"):
             for scope, sname in (("all", "ALL"), ("PA 单行", "LINE"),

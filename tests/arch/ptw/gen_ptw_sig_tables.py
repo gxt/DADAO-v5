@@ -10,10 +10,10 @@
 
 判据来源（不写魔数）：
 
-  * cause 大类位号与子原因位号：`.tao/contracts/contract-see.md` §6.1/§6.1.1，
-    并与 `spec/DADAO-12 §3.6` 逐位互校（复用 `check_ptw_regs.bit_table`）；
+  * cause 大类位号与子原因位号：`.tao/contracts/contract-see.md`，
+    并与 `spec/DADAO-12` 逐位互校（复用 `check_ptw_regs.bit_table`）；
   * TLB 命令编码（op/scope/ASID_ANY）：`.tao/contracts/contract-tlb.md` TLB-19；
-  * 页表几何/PTE 位域：`spec/DADAO-12 §2.2.3/§2.2.4`；
+  * 页表几何/PTE 位域：`spec/DADAO-12`；
   * `arch-ptw-002/006/007` 的签名槽期望：`tests/arch/ptw/expected.yaml`
     （本文件的 `expected_slots()` 由几何独立算出，`--selfcheck` 双向核对）。
 
@@ -21,9 +21,9 @@
 因此三方的逐槽签名可以**逐字节**比较：RTL 不需要另一套期望。
 
 用法：
-  gen_ptw_sig_tables.py --emit inc            # 汇编包含文件（stdout）
+  gen_ptw_sig_tables.py --emit inc # 汇编包含文件（stdout）
   gen_ptw_sig_tables.py --expected [--case N] # 打印期望槽
-  gen_ptw_sig_tables.py --selfcheck           # 与 expected.yaml 双向核对
+  gen_ptw_sig_tables.py --selfcheck # 与 expected.yaml 双向核对
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ _REPO = HERE.parents[2]
 
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
-import ptw_geometry  # noqa: E402  (页表几何：从 spec §2.2.3/§2.2.4/§2.2.6 派生)
+import ptw_geometry  # noqa: E402 (页表几何：从 spec 派生)
 
 # 页表几何（超页/小页存在位与尺寸）与缺失类细节位名取自 spec；本文件不写
 # `0xFE`/`VA[28:26]` 魔数（`m20-testcases-022`）。
@@ -68,8 +68,8 @@ VA0, VA1 = 0x0, 0x1_0000
 VA_BASE = 0x200_0000_0000    # VA = PA + 2 TiB（VA[47:42] = 0）
 
 # 013 的两个地址（各承载的同一组值）：
-#   cfx_pmem SRAM 窗口 = cfx32 内部偏移 0x3ff_0000_0000 + 0x1000（`DADAO-12 §4.9`）
-#   保留 cfx 的普通 ld：cfxha 6..14 / 16..31 / 35..61（`DADAO-12 §1`）
+#   cfx_pmem SRAM 窗口 = cfx32 内部偏移 0x3ff_0000_0000 + 0x1000（`DADAO-12`）
+#   保留 cfx 的普通 ld：cfxha 6..14 / 16..31 / 35..61（`DADAO-12`）
 PMEM_SRAM = (32 << 42) | 0x3FF_0000_1000
 RESERVED_CFX = (6 << 42) | 0x40
 
@@ -82,21 +82,21 @@ HSJU_ALL = 0xD
 # 场景（判据全部现场派生，不从 RTL 观测反推）：
 #
 #   * 触发指令的 IP 落在**内存窗口页**：`VA[47:42] = 0`、`ptw_enable = 1`
-#     （`spec/DADAO-12 §2.2.2`）。stub 由镜像装到 PA RAM 的 `STUB_PA`，经
+#     （`spec/DADAO-12`）。stub 由镜像装到 PA RAM 的 `STUB_PA`，经
 #     `L1[0x1001]` 的 512 MiB 超页映射成 `STUB_VA` 后**取指**执行 ⇒ 取指本身
 #     也走 PTW；
-#   * 触发方式 = `trap` 到 reserved `cfxha`：`spec/DADAO-12 §5.2` 的
+#   * 触发方式 = `trap` 到 reserved `cfxha`：`spec/DADAO-12` 的
 #     「`trap`/`cfx2rd`/`cfx2rc`，`cfxha` 为 reserved ⇒ `ILLI`」；`cfxha` 取
 #     reserved 集合里最小的那个（spec 的区间与 `contracts/opcodes.yaml` 的
 #     `legality` 两份来源互校，见 `reserved_cfxha()`）；
 #   * 期望 `cause_id = ILLI`、`cause_info` = **触发指令的 32 位编码**
-#     （`contract-see §6.1` 的 `1 << 8` 行 = `spec/DADAO-12 §4.1`；编码由
+#     （`contract-see` 的 `1 << 8` 行 = `spec/DADAO-12`；编码由
 #     `contracts/opcodes.yaml` 的 `trap_ciii_cfx` 现场拼出），既非 0、也非任何
-#     访存地址；`cause_ip` = 窗口内的指令地址（§4.1/§5.2「cause_ip 指向触发
+#     访存地址；`cause_ip` = 窗口内的指令地址（「cause_ip 指向触发
 #     指令」）；
 #   * **对比面**（同一站点、同一窗口页）：reserved cfx 的普通 `ld` 是 `CFXMEM`、
-#     `cause_info` = 访存地址（`spec/DADAO-12 §5.2`「reserved cfx 的普通
-#     `ld/st` 归 `CFXMEM`」+ `ADR-0004 D5.6`）⇒ 两个 info 语义在同一次运行里
+#     `cause_info` = 访存地址（`spec/DADAO-12`「reserved cfx 的普通
+#     `ld/st` 归 `CFXMEM`」+）⇒ 两个 info 语义在同一次运行里
 #     被区分开（这正是「非访存地址」的可达 FAIL 路径）。
 #
 # `STUB_PA` 在 `L1[0x1001]` 的超页内（DA/DB/DC/DD 四个数据页都在同一超页的
@@ -127,7 +127,7 @@ SCOPE_ALL, SCOPE_VA, SCOPE_RANGE, SCOPE_RESERVED = 0, 1, 2, 3
 
 def pte_leaf(pa, hsju=HSJU_ALL, r=True, w=True, x=True, g=False, a=False,
              d=False, frags=0xFF):
-    """64 KiB 叶 PTE（`spec/DADAO-12 §2.2.4`）。
+    """64 KiB 叶 PTE（`spec/DADAO-12`）。
 
     `HSJU_ALL` = H|S|U：与 QEMU 载体同一组值（同一页在 H/S/U 下都允许，
     所以三方逐槽比较与运行模式无关；J 不测，用户 2026-11-22 裁定）。
@@ -154,7 +154,7 @@ def pte_table(pa):
 
 
 def pte_super(pa, hsju=HSJU_ALL, frags=0xFF):
-    """512 MiB 超页（`spec/DADAO-12 §2.2.3`）。"""
+    """512 MiB 超页（`spec/DADAO-12`）。"""
     return (((hsju & 0xF) << 60) | (pa & SPPN_MASK) | ((frags & 0xFF) << 8)
             | PTE_R | PTE_W | PTE_X | PTE_SP | PTE_P)
 
@@ -338,9 +338,9 @@ def _legal_cfxha(op: dict) -> set:
 def reserved_cfxha() -> int:
     """reserved `cfxha` 的最小值；spec 与 `contracts/opcodes.yaml` 双向互校。
 
-    `spec/DADAO-12 §1/§5.2`：reserved = `6–14`、`16–31`、`33–60`；
+    `spec/DADAO-12`：reserved = `6–14`、`16–31`、`33–60`；
     `contracts/opcodes.yaml` 的 `trap_ciii_cfx.legality`：合法 = `cfxha <= 5 ||
-    cfxha == 15 || cfxha == 32 || cfxha >= 61`。两份来源在 0..63 上必须给出同一个
+cfxha == 15 || cfxha == 32 || cfxha >= 61`。两份来源在 0..63 上必须给出同一个
     保留集合，否则现场失败。
     """
     legal = _legal_cfxha(_opcode("trap_ciii_cfx"))
@@ -453,8 +453,8 @@ def emit_inc() -> str:
         _equ("CTL_INVALID_RANGE_NOANY",
              (OP_INVALID & 3) | ((SCOPE_RANGE & 3) << 2)),
         "",
-        "@@ cause_id 期望（`contract-see §6.1` 大类）与 `cfx_ptw cg8 rc4` 细节位",
-        "@@ （`§6.1.1` = `DADAO-12 §4.5`，0.8.1 扁平细节：cause 恒 PTWFAULT）",
+        "@@ cause_id 期望（`contract-see` 大类）与 `cfx_ptw cg8 rc4` 细节位",
+        "@@ （= `DADAO-12`，0.8.1 扁平细节：cause 恒 PTWFAULT）",
     ]
     for name in ("CFXTRAP", "CFXMEM", "CFXPERM", "CFXREG", "PTWFAULT", "ILLI", "MALIGN"):
         out.append(_equ("CAUSE_" + name, 1 << cls[name]))
@@ -593,13 +593,13 @@ def selfcheck() -> int:
         if derived != used:
             problems.append("%s：spec 派生 %#x，本文件用 %#x"
                             % (what, derived, used))
-    # ② 六个新 case 的细节位名必须是 §2.2.6 派生名，且在 §6.1.1 位表里；
+    # ② 六个新 case 的细节位名必须派生名，且位表里；
     sub = load_checker().bit_table(_REPO)["sub"]
     for kind in ("super_miss", "super_frag", "page_frag"):
         for access in ("fetch", "data"):
             name = GEO.missing_symbol(kind, access)
             if name not in sub:
-                problems.append("%s/%s 的细节位名 %s 不在 contract-see §6.1.1"
+                problems.append("%s/%s 的细节位名 %s 不在 contract-see"
                                 % (kind, access, name))
     # ③ `ptw_sig.S` 的 `PTW_CASE` 分派块 == 本文件给出页表的 case 集
     #    （一边加块、另一边忘补表 ⇒ 红；RTL 构建不会静默跑空表）。
@@ -633,12 +633,12 @@ def selfcheck() -> int:
             problems.append("STUB_PA 与 %s 落在同一 %d KiB 页" % (name,
                                                                   page_size >> 10))
     # ⑤ ILLI 触发：reserved cfxha 的两份来源一致（`reserved_cfxha()` 内已互校），
-    #    编码是 32 位且非 0、落在 `contract-see §6.1` 的 `ILLI` 位；`ptw_sig.S`
+    #    编码是 32 位且非 0、落在 `contract-see` 的 `ILLI` 位；`ptw_sig.S`
     #    里的字面量必须是同一个 cfxha（一遍现场派生、一遍汇编字面量 ⇒ 互校）。
     if not 0 < ILLI_TRAP_WORD < (1 << 32):
         problems.append("ILLI_TRAP_WORD %#x 不是非 0 的 32 位字" % ILLI_TRAP_WORD)
     if "ILLI" not in load_checker().bit_table(_REPO)["class"]:
-        problems.append("contract-see §6.1 的大类位表里没有 ILLI")
+        problems.append("contract-see 的大类位表里没有 ILLI")
     asm_text = (HERE / "ptw_sig.S").read_text(encoding="utf-8")
     stub_start = asm_text.find('.section .ptstub')
     stub_end = asm_text.find('\t.text', stub_start + 1) if stub_start >= 0 else -1

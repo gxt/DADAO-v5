@@ -6,17 +6,17 @@
 （其 `facts()` 再复用 `check_pmem` 的 spec/contract 解析），本文件只补本 case
 依赖的跨切面条目与槽序：
 
-  * **同界多源**（§5.4（三）（五））：同一指令边界上 `TIMER`(15) 与
+  * **同界多源**（三）（五））：同一指令边界上 `TIMER`(15) 与
     `PMEM_DMA`(32) 合并进入**同一次捕获**，`src_frame` = 位并集，
     `excp_async_num` 每次进入 +1（与源个数无关）。
-  * **双掩码**（§5.4（一）（三））：源 `cg16 rc16` mask（1 = 屏蔽）与当前运行
+  * **双掩码**（一）（三））：源 `cg16 rc16` mask（1 = 屏蔽）与当前运行
     模式 monitor（umon）`cg15 rc2` 的 bit15/bit32（0 = 允许）分别参与求值。
-  * **pending 跨模式、ack 才清**（§5.4（二）（七））：事件在 hypv 置位，模式
+  * **pending 跨模式、ack 才清**（二）（七））：事件在 hypv 置位，模式
     切换不迁移/不清；异步进入不清 pending，只有源 `cg16 rc18` W1C 才清。
-  * **进入-ack-返回跨模式**（§5.4（四）（七））：handler 在 cfx_hart/supv ack
+  * **进入-ack-返回跨模式**（四）（七））：handler 在 cfx_hart/supv ack
     后用**硬件捕获**的出口意图返回 user；返回点 = 提交后的 `rb0`（不重放）。
 
-签名流 = 每个观测点 8 字节大端；槽序见 `expected()`（与探针 `REC` 一一对应）。
+签名流 = 每个观测点 8 字节大端；槽序`expected()`（与探针 `REC` 一一对应）。
 长度不符、任一槽不等 ⇒ 非零退出。
 
 用法：
@@ -50,34 +50,34 @@ class OracleError(base.OracleError):
 
 
 def facts(root):
-    """`pmem_oracle.facts()` + 本 case 依赖的 §5.4 条款存在性检查。"""
+    """`pmem_oracle.facts()` + 本 case 依赖条款存在性检查。"""
     f = base.facts(root)
     spec = f["spec"]
 
     if not re.search(r"异步进入\s*\*\*不清\*\*|异步进入不清", spec):
-        raise OracleError("spec §5.4(二): 'entry does not clear pending' missing")
+        raise OracleError("spec(二): 'entry does not clear pending' missing")
     if not re.search(r"只有该源 `cg16 rc18` 的 W1C 才清|只有源 `cg16 rc18` 的 W1C 才清",
                      spec):
-        raise OracleError("spec §5.4(二): ack-only clearing sentence missing")
+        raise OracleError("spec(二): ack-only clearing sentence missing")
     if not re.search(r"`rc16` 位 = 该源子事件（`1=屏蔽`、`0=允许`", spec):
-        raise OracleError("spec §5.4(一): source mask polarity missing")
+        raise OracleError("spec (一): source mask polarity missing")
     if not re.search(r"按\*\*当前运行模式\*\*取该模式 monitor 的掩码|"
                      r"按\*\*当前运行模式\*\*取对应 monitor 的该寄存器求值", spec):
-        raise OracleError("spec §5.4(一): current-mode monitor mask rule missing")
-    # §5.4（三）：同一界所有放行源一次性合并进入同一次捕获、位图并集。
+        raise OracleError("spec (一): current-mode monitor mask rule missing")
+    # 条款（三）：同一界所有放行源一次性合并进入同一次捕获、位图并集。
     if not re.search(r"所有满足条件的源\*\*一次性\*\*合并进入\*\*同一次捕获\*\*", spec):
-        raise OracleError("spec §5.4(三): merged single capture missing")
+        raise OracleError("spec (三): merged single capture missing")
     if "位图并集" not in spec:
-        raise OracleError("spec §5.4(三): bitmap union wording missing")
-    # §5.4（四）（七）：精确点/不重放。
+        raise OracleError("spec (三): bitmap union wording missing")
+    # （四）（七）：精确点/不重放。
     if not re.search(r"被中断指令\*\*已提交\*\*", spec):
-        raise OracleError("spec §5.4(四): 'interrupted instruction committed' missing")
+        raise OracleError("spec(四): 'interrupted instruction committed' missing")
     if not re.search(r"`async_cause_ip` = \*\*提交后的 `rb0`\*\*", spec):
-        raise OracleError("spec §5.4(四): cause_ip = post-commit rb0 missing")
+        raise OracleError("spec(四): cause_ip = post-commit rb0 missing")
     if not re.search(r"`rc3` = 已提交指令之后的 `rb0`，\*\*不重放\*\*", spec):
-        raise OracleError("spec §5.4(七): 'return point, no replay' missing")
+        raise OracleError("spec(七): 'return point, no replay' missing")
     if not re.search(r"cfx_hart_excp_escape_ip\s*<=\s*rb0", spec):
-        raise OracleError("spec §5.4(五): hardware escape intent copy missing")
+        raise OracleError("spec (五): hardware escape intent copy missing")
     return f
 
 
@@ -99,7 +99,7 @@ def expected(root, mode, syms):
             raise OracleError("ELF symbol %s not found" % name)
         return syms[name]
 
-    # monitor 掩码 = 全 1 只清两个源位（源身份 = 源 cfxha；§5.4（一））
+    # monitor 掩码 = 全 1 只清两个源位（源身份 = 源 cfxha；（一））
     mask_allow = ALL1 & ~union
 
     return [

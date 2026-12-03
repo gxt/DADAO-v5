@@ -9,7 +9,7 @@
 @@     env_perm_prep:      ENV_PERM_PREP <row>, <deleg>       ; jump [rb3, rd0, 0]
 @@     env_perm_restore:   ENV_PERM_RESTORE_PREP <row>, <deleg> ; jump [rb3, rd0, 0]
 @@
-@@   `<row>` = 目标模式行（hmon 3 / smon 2 / umon 0，`DADAO-12 §3.1`–`§3.4`）；
+@@   `<row>` = 目标模式行（hmon 3 / smon 2 / umon 0，`DADAO-12`）；
 @@   `<deleg>` = 1 时也处理 `cg_reg_deleg`（只有 supv 侧需要；user 下访问 cg3 按
 @@   寄存器组合规则报 `CFXREG`，故 umon 传 0）。
 @@   调用方用 `set.rb rb3, <返回标签>; set.rb rb9, env_perm_prep; jump [rb9, rd0, 0]`。

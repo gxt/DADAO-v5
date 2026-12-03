@@ -3,11 +3,11 @@
 @@ Capability: semihosting SYS_EXIT (0x18) terminates the guest and propagates its
 @@ status code to the host $?.  The argument block is {reason, subcode}; reason
 @@ ADP_Stopped_ApplicationExit (0x20026) selects a normal application exit and
-@@ the subcode becomes the process exit status (contract-semihosting.md §5;
-@@ Machine-01 §5.5; ADR-0020 D8).
+@@ the subcode becomes the process exit status (contract-semihosting.md;
+@@ Machine-01 ;).
 @@
 @@ Loaded as a flat bin at the profile ENTRY by `-kernel`
-@@ (ADR-0004 D2.3 path B) and entered in user mode by the SEE bootrom.
+@@ (path B) and entered in user mode by the SEE bootrom.
 @@
 @@ Expected: host $? = 0x13 (the subcode itself; this vector has no separate pass
 @@ token because SYS_EXIT is the observation).

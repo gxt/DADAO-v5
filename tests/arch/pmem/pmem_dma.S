@@ -1,8 +1,8 @@
 @@ pmem_dma.S — `cfx_pmem`（cfxha 32）DMA 完成中断 + 同界多源（`m16-testcases-014`）
 @@
 @@ 目的：在 **Kaiwu-Vast** 的三承载（QEMU / gem5 / chipyard `WumingVastConfig`）上
-@@ 验证 `spec/DADAO-12 §4.9`（DMA 与 D-cache 的一致性 = 软件负责）与
-@@ `§4.7`/`§5.4`（`ADR-0064`/`ADR-0065`：`cfx_hart cg15` 是进入瞬间的捕获缓冲 / `cg5 rc0–rc3` 出口意图）的 **PMEM_DMA** 面：
+@@ 验证 `spec/DADAO-12`（DMA 与 D-cache 的一致性 = 软件负责）与
+@@ /（`cfx_hart cg15` 是进入瞬间的捕获缓冲 / `cg5 rc0–rc3` 出口意图）的 **PMEM_DMA** 面：
 @@
 @@   * `cg15` DMA：配置/搬运/完成状态；8 B 往返与 3 B 部分拍（邻居字节保留）；
 @@     `DONE` / `ERROR` + `ERR_CODE`（SIZE / PA_FAULT；BootROM 可读不可写）。
@@ -30,8 +30,8 @@
 @@ `m16-chipyard-022`），但另由 RTL 探针 `pmem.S` 逐槽覆盖；本文件只碰
 @@ cg15 + `cfx_hart cg15` + monitor 掩码 + `cfx_cache cg8`，故可逐槽比较。
 @@
-@@ 期望值见 `pmem_oracle.py`（现场从 `spec/DADAO-12 §1/§4.6/§4.9/§5.1/§5.4`、
-@@ `spec/Kaiwu §1.1/§3`、`.tao/adr/adr-0061-*.md`、`contract-see` §3/§6.1 与
+@@ 期望值见 `pmem_oracle.py`（现场从 `spec/DADAO-12`、
+@@ `spec/Kaiwu`、`.tao/adr/adr-0061-*.md`、`contract-see` 与
 @@ `contracts/opcodes.yaml` 派生；`cause_ip` 用 ELF 符号精确断言）。
 @@
 @@ 寄存器约定：探针体用 rd5–rd9、rb1–rb3、rb5；handler 用 rd5/rd21–rd23、
@@ -63,21 +63,21 @@
 	.equ	SIG_SLOTS, 10
 	.endif
 
-	@@ cfx_pmem SRAM（`spec/Kaiwu §1.1`：(cfxha 32 << 42) | 0x3ff_0000_0000）
+	@@ cfx_pmem SRAM（`spec/Kaiwu`：(cfxha 32 << 42) | 0x3ff_0000_0000）
 	.equ	PMEM_SRAM, 0x83ff00000000
 	@@ PA 测试窗（PTW 首张页表的 PTE0 覆盖 PA [0, 512 MiB)，VA = PA）
 	.equ	PA_T,     0x200000
 	@@ BootROM（只读；两 profile 同址）
 	.equ	ROM_BASE, 0xffffffff0000
 
-	@@ dma_ctrl / dma_status 位（`DADAO-12 §4.9`）
+	@@ dma_ctrl / dma_status 位（`DADAO-12`）
 	.equ	CTRL_START, 1
 	.equ	CTRL_DIR,   2
 	.equ	ST_BUSY,    1
 	.equ	ST_DONE,    2
 	.equ	ST_ERROR,   4
 
-	@@ 源位图 = 源 cfxha：TIMER = 15、PMEM_DMA = 32（`ADR-0061` D2）
+	@@ 源位图 = 源 cfxha：TIMER = 15、PMEM_DMA = 32（D2）
 	.equ	TIMER_BIT,  0x0000000000008000
 	.equ	PMEM_BIT,   0x0000000100000000
 	.equ	MASK_ALL,         0xFFFFFFFFFFFFFFFF	@@ 全屏蔽
@@ -85,7 +85,7 @@
 	.equ	MASK_ALLOW_TIMER, 0xFFFFFFFFFFFF7FFF	@@ bit15 = 0（只放行 TIMER）
 	.equ	MASK_ALLOW_BOTH,  0xFFFFFFFEFFFF7FFF	@@ bit15 = 0 且 bit32 = 0
 
-	@@ cfx_cache：D 侧 clean / invalidate + PA 区间（`DADAO-12 §4.6`）
+	@@ cfx_cache：D 侧 clean / invalidate + PA 区间（`DADAO-12`）
 	.equ	CACHE_D_CLEAN_SPAN, 0x4009		@@ bit14=D | [1:0]=01 | [3:2]=10
 	.equ	CACHE_D_INVAL_SPAN, 0x400A		@@ bit14=D | [1:0]=10 | [3:2]=10
 	.equ	CACHE_SPAN,         0x10000
@@ -218,7 +218,7 @@ __spin_\@:
 .endm
 
 @@ ---------------------------------------------------------------------------
-@@ 入口：cfx_power + hypv（`spec/Kaiwu §6.2` 固定 BootROM 移交）
+@@ 入口：cfx_power + hypv（`spec/Kaiwu` 固定 BootROM 移交）
 @@ ---------------------------------------------------------------------------
 	.text
 	.globl	_start
@@ -279,7 +279,7 @@ setup_h:
 	set.rd	rd6, SIG_SLOTS*8
 	st.o	rd6, [rb1, 0]
 	@@ 首次真正的 `trap cfx_hmon, 0` 进入 h_trap_entry（CFXTRAP）；随后把向量切到 h_fault。
-	@@ 不写 reserved 的 cg3 rc8（§3.4：⇒ CFXREG）；进入路径不依赖任何异常副作用。
+	@@ 不写 reserved 的 cg3 rc8（⇒ CFXREG）；进入路径不依赖任何异常副作用。
 	WCFX_LABEL cfx_hmon, cg3, rc15, h_trap_entry
 	trap	cfx_hmon, 0
 	swym	0

@@ -1,13 +1,13 @@
 @@ pmem.S — `cfx_pmem`（cfxha 32）RTL 探针（`m16-chipyard-022`）
 @@
 @@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证
-@@ `spec/DADAO-12 §4.9` 的 cfx_pmem 寄存器面、DMA 与 `PMEM_DMA` 完成投递：
+@@ `spec/DADAO-12` 的 cfx_pmem 寄存器面、DMA 与 `PMEM_DMA` 完成投递：
 @@   * `cg8 rc0 pmem_exist`（RO）、`cg12/13/14 rc0..63`（start/size/attr，RW）；
 @@   * `cg15 rc0..4`：`dma_src`/`dma_dst`/`dma_size`（30 位）/`dma_ctrl`
 @@     （START 自清、DIR 读回、bit2 保留读 0）/`dma_status`（BUSY、DONE/ERROR W1C、
 @@     ERR_CODE one-hot）；BUSY 期 cg15 写被忽略；
 @@   * `cfx_pmem cg16 rc16/17/18`：源 mask / pending（RO）/ ack（W1C），
-@@     子事件合并 bit0 = 「传输结束（DONE 或 ERROR）」（`ADR-0064` D2/D3）；
+@@     子事件合并 bit0 = 「传输结束（DONE 或 ERROR）」（D2/D3）；
 @@   * DMA 逐字节搬运（CFX→PA、PA→CFX、非对齐部分拍保留邻居字节）与四类
 @@     setup 错误（SIZE/CFX_RANGE/PA_RANGE/PA_FAULT）、只读 BootROM 可读不可写；
 @@   * 完成事件：源 `cfx_pmem cg16 rc17` bit0 置位；`cfx_hart cg15 rc5` 是原始
@@ -23,8 +23,8 @@
 @@ 目标运行模式；U/S 体只写自己的掩码行并观察 `cfx_hart cg15`（两轴判权下 U/S
 @@ 不能访问非 monitor 的 cfx_pmem，这是既有 `m16-chipyard-020` 口径）。
 @@
-@@ 期望值见 `check_pmem.py`（现场从 `spec/DADAO-12 §1/§3.6/§4.9/§5.1/§5.4`、
-@@ `spec/Kaiwu §1.1/§3`、`.tao/adr/adr-0064-*.md`、`contract-see` §3/§6.1 与
+@@ 期望值见 `check_pmem.py`（现场从 `spec/DADAO-12`、
+@@ `spec/Kaiwu`、`.tao/adr/adr-0064-*.md`、`contract-see` 与
 @@ `contracts/opcodes.yaml` 派生；`pmem_exist` 的读回值是测试机约定
 @@ 「64 个 PM 区域全部存在」，见 README）。
 @@
@@ -51,7 +51,7 @@
 	.equ	SIG_SLOTS, 9
 	.endif
 
-	@@ cfx_pmem SRAM（`spec/Kaiwu §1.1`：(cfxha 32 << 42) | 0x3ff_0000_0000）
+	@@ cfx_pmem SRAM（`spec/Kaiwu`：(cfxha 32 << 42) | 0x3ff_0000_0000）
 	.equ	PMEM_SRAM, 0x83ff00000000
 	@@ PA 目标（PA RAM `[0, 2 GiB)`）
 	.equ	PA_A, 0x1000
@@ -62,7 +62,7 @@
 	@@ BootROM（只读）
 	.equ	ROM_BASE, 0xffffffff0000
 
-	@@ dma_ctrl / dma_status 位（`DADAO-12 §4.9`）
+	@@ dma_ctrl / dma_status 位（`DADAO-12`）
 	.equ	CTRL_START, 1
 	.equ	CTRL_DIR, 2
 	.equ	ST_BUSY, 1
@@ -74,7 +74,7 @@
 	.equ	PARTIAL,  0xAABBCC0000000000
 	.equ	PARTIALP, 0xAABBCC5A00000000
 
-	@@ 源位图 = 源 cfxha：TIMER = 15、PMEM_DMA = 32（`ADR-0064` D2）
+	@@ 源位图 = 源 cfxha：TIMER = 15、PMEM_DMA = 32（D2）
 	.equ	PMEM_BIT,  0x0000000100000000
 	.equ	MASK_ALLOW_PMEM, 0xFFFFFFFEFFFFFFFF
 	.equ	MASK_ALLOW_BOTH, 0xFFFFFFFEFFFF7FFF
@@ -188,7 +188,7 @@ __burn_\@:
 .endm
 
 @@ ---------------------------------------------------------------------------
-@@ 入口：cfx_power + hypv（`spec/Kaiwu §6.2` 固定 BootROM 移交）
+@@ 入口：cfx_power + hypv（`spec/Kaiwu` 固定 BootROM 移交）
 @@ ---------------------------------------------------------------------------
 	.text
 	.globl	_start

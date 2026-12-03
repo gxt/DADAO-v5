@@ -10,10 +10,10 @@
   * `cfxha` 允许集与 `hb`（`immu18[17:12]`）SBZ 规则：`contracts/opcodes.yaml`
     的 `fence_ciii_cfx.legality`（`cfxha <= 5 || cfxha == 15 || cfxha == 32 || cfxha >= 61`、`immu18[17:12] == 0`）；
   * 「`hb != 0` ⇒ ILLI」「保留 cfxha ⇒ ILLI」「`pred = succ = 0` 合法 no-op」：
-    `spec/SimRISC-11 §5`（屏障指令）；
-  * `ILLI` 的 `excp_cause_id` 值：`.tao/contracts/contract-see.md §6.1`
+    `spec/SimRISC-11`（屏障指令）；
+  * `ILLI` 的 `excp_cause_id` 值：`.tao/contracts/contract-see.md`
     （`1 << 8`，monitor 视角同步原因表）；
-  * `pred`/`succ` 六位资源域的位号：`spec/SimRISC-11 §5` 的位表
+  * `pred`/`succ` 六位资源域的位号：`spec/SimRISC-11` 的位表
     （bit0–5 = `cr`/`cw`/`ci`/`co`/`mr`/`mw`）。
 
 期望值的唯一真源是上述派生函数；`tests/arch/umon/expected.yaml` 的
@@ -46,7 +46,7 @@ smon/umon 下用「fence 之后写槽」作见证，意外异常会走未装载�
 
 ## 未覆盖项
 
-完整 cfx × 六位组合的穷举**不做**（用户 2026-11-22 裁定）；清单见
+完整 cfx × 六位组合的穷举**不做**（用户 2026-11-22 裁定）；清单
 `tests/arch/README.md`「fence 基础验证未覆盖项」。
 
 用法：
@@ -97,9 +97,9 @@ HAND_OFF = 0x1800
 SAVE_SLOT = 0x3ffb_0100
 
 ROM_BASE = P.ROM_BASE
-TIMEOUT = runlimit.DEFAULT_TIMEOUT   # 失败路径短时限（ISS-522）
+TIMEOUT = runlimit.DEFAULT_TIMEOUT   # 失败路径短时限
 
-# `spec/DADAO-12 §3.4`（R3）：`cg0`–`cg3` 的 `rc14`/`rc15` 是
+# `spec/DADAO-12`（R3）：`cg0`–`cg3` 的 `rc14`/`rc15` 是
 # `<mode>_switch_run_mode` / `<mode>_excp_vector`；原 `rc8`/`rc10` 归 reserved
 # （访问 ⇒ `CFXREG`）。写 reserved 槽会让每条 probe 都自陷一次。
 RC_SWITCH = 14
@@ -127,12 +127,12 @@ def _read(path: Path) -> str:
 
 
 def mode_codes() -> dict:
-    """`spec/Kaiwu` §7.1 monitor 段编码：user/jail/supv/hypv -> 0/1/2/3。"""
+    """`spec/Kaiwu` monitor 段编码：user/jail/supv/hypv -> 0/1/2/3。"""
     text = _read(_REPO / "spec" / "Kaiwu-测试机运行环境.md")
     m = re.search(r"`bit5:4` 为运行模式——`user`=`(\d+)`、`jail`=`(\d+)`、"
                   r"`supv`=`(\d+)`、`hypv`=`(\d+)`", text)
     if not m:
-        raise SetupError("spec/Kaiwu §7.1 模式编码句未找到")
+        raise SetupError("spec/Kaiwu 模式编码句未找到")
     codes = dict(zip(("user", "jail", "supv", "hypv"),
                      (int(g, 2) for g in m.groups())))
     if codes != {"user": 0, "jail": 1, "supv": 2, "hypv": 3}:
@@ -211,32 +211,32 @@ def hb_is_sbz(hb_rule: str) -> bool:
 
 
 def illi_cause() -> int:
-    """`.tao/contracts/contract-see.md §6.1`：`ILLI` 的 excp_cause_id。"""
+    """`.tao/contracts/contract-see.md`：`ILLI` 的 excp_cause_id。"""
     text = _read(_REPO / ".tao" / "contracts" / "contract-see.md")
     m = re.search(r"^\|\s*`1 << (\d+)`\s*\|\s*`ILLI`\s*\|", text, re.M)
     if not m:
-        raise SetupError("contract-see §6.1 缺 ILLI 行")
+        raise SetupError("contract-see 缺 ILLI 行")
     return 1 << int(m.group(1))
 
 
 def domain_bits() -> dict:
-    """`spec/SimRISC-11 §5` 的 pred/succ 位表：bitN -> cr/cw/ci/co/mr/mw。"""
+    """`spec/SimRISC-11` 的 pred/succ 位表：bitN -> cr/cw/ci/co/mr/mw。"""
     text = _read(_REPO / "spec" / "SimRISC-11-核芯功能扩展指令.md")
     start = text.find("`pred`/`succ` 的位含义相同")
     end = text.find("汇编器为上述 12 个位提供同名宏")
     if start < 0 or end < 0:
-        raise SetupError("spec/SimRISC-11 §5 位表未找到")
+        raise SetupError("spec/SimRISC-11 位表未找到")
     bits = {}
     for line in text[start:end].splitlines():
         m = re.match(r"^\|\s*bit(\d)\s*\|\s*`([a-z]{2})`\s*\|", line.strip())
         if m:
             bits[int(m.group(1))] = m.group(2)
     if bits != {0: "cr", 1: "cw", 2: "ci", 3: "co", 4: "mr", 5: "mw"}:
-        raise SetupError("spec/SimRISC-11 §5 资源域位表不符: %r" % bits)
+        raise SetupError("spec/SimRISC-11 资源域位表不符: %r" % bits)
     if "`pred = 0` 且 `succ = 0` 是合法的 no-op" not in text:
-        raise SetupError("spec/SimRISC-11 §5 缺零掩码 no-op 句")
+        raise SetupError("spec/SimRISC-11 缺零掩码 no-op 句")
     if "`hb != 0` ⇒ ILLI" not in text:
-        raise SetupError("spec/SimRISC-11 §5 缺 hb != 0 ⇒ ILLI 句")
+        raise SetupError("spec/SimRISC-11 缺 hb != 0 ⇒ ILLI 句")
     return bits
 
 
@@ -356,8 +356,8 @@ class _AddrSites:
 def _fault_handler():
     """hmon 同步异常：记 cause_id 到故障槽，回到 `cause_ip + 4`。
 
-    cause 在 `cg4`（`§3.5`：rc4 = cause_id、rc3 = cause_ip），`escape` 只认
-    `cg5 rc0`–`rc3` 出口意图（`§3.6`），且 `imms18` 必须为 0（非 0 ⇒ `ILLI`）。
+    cause 在 `cg4`（rc4 = cause_id、rc3 = cause_ip），`escape` 只认
+    `cg5 rc0`–`rc3` 出口意图，且 `imms18` 必须为 0（非 0 ⇒ `ILLI`）。
     """
     seq = P.Seq()
     seq.e(P.cfx2rd(3, 4, 4, 9))         # cfx_hmon cg4 rc4 = excp_cause_id
@@ -560,7 +560,7 @@ def selfcheck() -> int:
     reserved = sorted(set(range(64)) - allowed)
     print("  PASS  fence 编码: opc %#x mask %#x；允许 cfxha %s；保留 %s"
           % (FENCE_OPC, FENCE_MASK, sorted(allowed), reserved))
-    print("  PASS  ILLI = %#x（contract-see §6.1）" % illi)
+    print(" PASS ILLI = %#x（contract-see）" % illi)
     print("  PASS  资源域位: %s" % bits)
 
     table = probe_table()

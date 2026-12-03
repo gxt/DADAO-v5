@@ -2,24 +2,24 @@
 """check_cfx15.py — `tests/arch/hart/cfx15.S` 的独立判据
 （`m16-chipyard-021` 起，`m18-testcases-004` 改到 R3）。
 
-0.8.2 / ADR-0065（`spec/DADAO-12 §3.5/§3.6/§4.7/§5.1/§5.3/§5.4`）：`cg15` rc0–rc5 是入口记录/捕获缓冲
+0.8.2（`spec/DADAO-12`）：`cg15` rc0–rc5 是入口记录/捕获缓冲
 （每次进入整体覆盖，无 `frame_valid`）；`cg5 rc0`–`rc3` 是出口意图，异步返回与
 同步共用 `escape cfxHA`；`imms18` 必须为 0（非 0 ⇒ `ILLI`），升权/目标未实现/
 `cfxha` 不符 ⇒ 当前 cfx 的 `CFXESC`。
 
 期望值**现场**从真源派生，不从 RTL 观测值反推：
 
-  * `cfx_hart` 的 cfxha（15）与运行模式编码：`spec/DADAO-12` §1；
+  * `cfx_hart` 的 cfxha（15）与运行模式编码：`spec/DADAO-12`；
   * `cg8` 行号 / `timer_ctrl` 位 / 源身份 = 源 cfxha（`TIMER` = 15）：
-    `spec/DADAO-12` §4.7 与 §5.4（一）；
+    `spec/DADAO-12` 与（一）；
   * `cg15` 入口记录/捕获槽的行号 / 访问属性 / 位宽、位图“软件只读（写忽略）”与
-    “每次进入整体覆盖 / 无 `frame_valid`”：`spec/DADAO-12` §4.7 与 §5.4（二）(三)；
+    “每次进入整体覆盖 / 无 `frame_valid`”：`spec/DADAO-12` 与（二）(三)；
   * 来源掩码在 `cfx0`–`cfx3 cg15 rc2`、复位全 1、`0=允许/1=屏蔽`（`cg15 rc3`
     保留，访问 ⇒ `CFXREG`）：
-    `spec/DADAO-12` §4.1–§4.4 与 §5.4（一）；
+    `spec/DADAO-12` 与（一）；
   * `escape` 的 `imms18` SBZ、`cg5 rc0`–`rc3` 出口意图与三类拒绝（升权/目标未实现/`cfxha` 不符）：
-    `spec/DADAO-12` §5.1/§5.4（七）；
-  * `CFXREG` / `ILLI` / `CFXESC` 位号：`contract-see` §6.1；
+    `spec/DADAO-12`（七）；
+  * `CFXREG` / `ILLI` / `CFXESC` 位号：`contract-see`；
   * `cfx2rd`/`cfx2rc`/`escape` 编码：`contracts/opcodes.yaml`；
   * `cause_ip` 的期望：ELF 符号（投递发生在“下一条指令的边界”，该指令未执行）。
 
@@ -67,10 +67,10 @@ def facts(root):
     contract = read(root, CONTRACT)
     adr = read(root, ADR)
 
-    # cfx_hart's cfxha and the mode encodings (spec §1).
+    # cfx_hart's cfxha and the mode encodings (spec).
     m = re.search(r"^\|\s*(\d+)\s*\|\s*hart\s*\|", spec, re.M)
     if not m:
-        raise OracleError("spec §1: cfx_hart row not found")
+        raise OracleError("spec: cfx_hart row not found")
     hart_ha = int(m.group(1))
 
     modes = {}
@@ -80,7 +80,7 @@ def facts(root):
         modes[abbr] = int(enc, 2)
     for need in ("user", "supv", "hypv"):
         if need not in modes:
-            raise OracleError("spec §1: mode %s not found" % need)
+            raise OracleError("spec: mode %s not found" % need)
 
     cfx = {}
     for ha, name in re.findall(
@@ -88,9 +88,9 @@ def facts(root):
         cfx[name] = int(ha)
     for need in ("umon", "smon", "hmon", "power"):
         if need not in cfx:
-            raise OracleError("spec §1: cfx %s not found" % need)
+            raise OracleError("spec: cfx %s not found" % need)
 
-    # Synchronous cause bits (spec §4.7/§5.2 tables).
+    # Synchronous cause bits (spec tables).
     cause = {}
     for bit, name in re.findall(
             r"^\|\s*`1 << (\d+)`\s*\|\s*(CFXTRAP|CFXREG|ILLI|CFXESC)\s*\|",
@@ -100,11 +100,11 @@ def facts(root):
         if need not in cause:
             raise OracleError("spec: cause bit for %s not found" % need)
 
-    # §5.4(一): the async source identity is the source cfxha; TIMER is the
+    # (一): the async source identity is the source cfxha; TIMER is the
     # hart's own cfx.  There is no macro cause bit for async sources any more.
     m = re.search(r"`TIMER`\s*=\s*(\d+)", spec)
     if not m:
-        raise OracleError("spec §5.4: TIMER source cfxha not found")
+        raise OracleError("spec: TIMER source cfxha not found")
     timer_ha = int(m.group(1))
     if timer_ha != hart_ha:
         raise OracleError("spec: TIMER cfxha %d != cfx_hart %d"
@@ -114,16 +114,16 @@ def facts(root):
     if not re.search(r"异步源不占本段|异步源标识不占", spec):
         raise OracleError("spec: async cause-id exclusion sentence not found")
 
-    # Mask bit index = the same source cfxha (contract-see §3).
+    # Mask bit index = the same source cfxha (contract-see).
     m = re.search(r"`cfx_hart`\s*⇒\s*bit\s*(\d+)", contract)
     if not m:
-        raise OracleError("contract-see §3: cfx_hart mask bit not found")
+        raise OracleError("contract-see: cfx_hart mask bit not found")
     mask_bit = int(m.group(1))
     if mask_bit != timer_ha:
         raise OracleError("contract-see mask bit %d != TIMER cfxha %d"
                           % (mask_bit, timer_ha))
 
-    # cg15 table (spec §4.7, ADR-0064 D5): rc0-rc5 entry record (HW/RO),
+    # cg15 table (spec): rc0-rc5 entry record (HW/RO),
     # rc14/rc15 configuration (RW); rc6-rc13 reserved.  cg9 is deleted now.
     rows = {}
     for rc, _name, regname, _init, access, note in re.findall(
@@ -143,43 +143,43 @@ def facts(root):
     }
     for name, (rc, access) in expect_rows.items():
         if name not in rows or rows[name][0] != rc:
-            raise OracleError("spec §4.7: %s must be rc%d" % (name, rc))
+            raise OracleError("spec: %s must be rc%d" % (name, rc))
         if rows[name][1] != access:
-            raise OracleError("spec §4.7: %s must be %s, is %s"
+            raise OracleError("spec: %s must be %s, is %s"
                               % (name, access, rows[name][1]))
     if len(rows) != len(expect_rows):
-        raise OracleError("spec §4.7: cg15 must have %d defined slots, parsed %d"
+        raise OracleError("spec: cg15 must have %d defined slots, parsed %d"
                           % (len(expect_rows), len(rows)))
     if not re.search(r"^\|\s*15\s*\|\s*6–13\s*\|\s*reserved", spec, re.M):
-        raise OracleError("spec §4.7: cg15 rc6-rc13 reserved row not found")
+        raise OracleError("spec: cg15 rc6-rc13 reserved row not found")
     # cg9 is deleted from the cfx_hart table/prose (2026-12-02 口径):
-    # no cg9 row in §4.7 and no cg9 mention in the SEE body.
+    # no cg9 row in and no cg9 mention in the SEE body.
     hart_section = spec.split("### 4.7 cfx_hart", 1)[1].split("\n### ", 1)[0]
     if re.search(r"^\|\s*9\s*\|", hart_section, re.M):
-        raise OracleError("spec §4.7: cg9 row must be deleted")
+        raise OracleError("spec: cg9 row must be deleted")
     spec_body = spec.split("\n## 附录：版本与变更记录", 1)[0]
     if re.search(r"`cg9`", spec_body):
         raise OracleError("spec body: cg9 must be deleted")
     # cg8 rc2 is reserved; any access (read or write) ⇒ CFXREG (not read 0).
     if not re.search(
             r"^\|\s*8\s*\|\s*2\s*\|[^\n]*保留（访问 ⇒ `CFXREG`）", spec, re.M):
-        raise OracleError("spec §4.7: cg8 rc2 must be reserved (access ⇒ CFXREG)")
+        raise OracleError("spec: cg8 rc2 must be reserved (access ⇒ CFXREG)")
     if re.search(r"^\|\s*8\s*\|\s*2\s*\|[^\n]*读\s*0", spec, re.M):
-        raise OracleError("spec §4.7: cg8 rc2 must not read 0")
+        raise OracleError("spec: cg8 rc2 must not read 0")
     # rc0-rc5 are written by hardware only; a software write is ignored without
-    # an exception (m18-spec-008 / ADR-0064 D5).
+    # an exception (m18-spec-008).
     for name, (_rc, _access, cell) in (
             (n, v) for n, v in rows.items() if v[0] <= 5):
         if "软件只读" not in cell and "软件写忽略" not in cell:
             raise OracleError(
-                "spec §4.7: %s must say '软件只读'/'软件写忽略'" % name)
+                "spec: %s must say '软件只读'/'软件写忽略'" % name)
     if not re.search(r"不产生异常", spec):
-        raise OracleError("spec §4.7: 'write ignored, no exception' not stated")
+        raise OracleError("spec: 'write ignored, no exception' not stated")
     switch_cell = rows["cfx_hart_async_switch_run_mode"][2]
     if "复位值 2（supv）" not in switch_cell:
-        raise OracleError("spec §4.7: rc14 must say '复位值 2（supv）'")
+        raise OracleError("spec: rc14 must say '复位值 2（supv）'")
     if "异步进入取本寄存器当前值" not in switch_cell:
-        raise OracleError("spec §4.7: rc14 must feed the async entry mode")
+        raise OracleError("spec: rc14 must feed the async entry mode")
 
     # cg4 is the synchronous entry record / cause fields (HW/RO); cg5 is the
     # exit intent (HW/RW).  0.8.1 moved them from cg5/cg5 rc8-11.
@@ -192,11 +192,11 @@ def facts(root):
     for rc, suffix in ((0, "prev_run_mode"), (1, "prev_cfx_code"),
                        (2, "prev_intr_mask"), (3, "cause_ip")):
         if cg4.get(suffix) != (rc, "HW/RO"):
-            raise OracleError("spec §3.5: excp_%s must be rc%d HW/RO"
+            raise OracleError("spec: excp_%s must be rc%d HW/RO"
                               % (suffix, rc))
     for rc, suffix in ((4, "cause_id"), (5, "cause_info")):
         if cg4.get(suffix) != (rc, "HW"):
-            raise OracleError("spec §3.5: excp_%s must be rc%d HW"
+            raise OracleError("spec: excp_%s must be rc%d HW"
                               % (suffix, rc))
     cg5 = {}
     for rc, suffix, access in re.findall(
@@ -207,52 +207,52 @@ def facts(root):
     for rc, suffix in ((0, "escape_run_mode"), (1, "escape_cfx_code"),
                        (2, "escape_intr_mask"), (3, "escape_ip")):
         if cg5.get(suffix) != (rc, "HW/RW"):
-            raise OracleError("spec §3.6: excp_%s must be rc%d HW/RW"
+            raise OracleError("spec: excp_%s must be rc%d HW/RW"
                               % (suffix, rc))
     if not re.search(r"`rc2`.*整字|整字.*`rc2`|复位全 1", spec):
-        raise OracleError("spec §3.6: rc2 reset all-ones not stated")
+        raise OracleError("spec: rc2 reset all-ones not stated")
     if not re.search(r"不得高于", spec):
-        raise OracleError("spec §5.1: no privilege-escalation rule")
+        raise OracleError("spec: no privilege-escalation rule")
     if not re.search(r"整字", spec):
-        raise OracleError("spec §5.3: rc3 whole-word restore not stated")
+        raise OracleError("spec: rc3 whole-word restore not stated")
     if not re.search(r"异步进入只写 `cfx_hart cg15`", spec):
-        raise OracleError("spec §3.5/§3.6: async write set not stated")
+        raise OracleError("spec: async write set not stated")
 
     # The async source mask row lives on cfx0-cfx3 (`cg15 rc2`, reset all ones);
-    # `cg15 rc3` is reserved and reads 0 (ADR-0065 D4).
+    # `cg15 rc3` is reserved and reads 0.
     mask_rows = re.findall(
         r"^\|\s*15\s*\|\s*2\s*\|\s*async intr mask\s*\|\s*"
         r"cfx_(umon|jmon|smon|hmon)_async_intr_mask\s*\|\s*([^|]*)\|\s*"
         r"([^|]*)\|\s*([^|]*)\|", spec, re.M)
     if sorted(name for name, _, _, _ in mask_rows) != \
             ["hmon", "jmon", "smon", "umon"]:
-        raise OracleError("spec §4.1-§4.4: the four async mask rows not found")
+        raise OracleError("spec: the four async mask rows not found")
     for name, reset, access, note in mask_rows:
         if reset.strip() != "全1" or access.strip() != "RW":
-            raise OracleError("spec §4.%s: async mask must be 全1/RW"
+            raise OracleError("spec 条款 %s: async mask must be 全1/RW"
                               % name)
         if "当前运行模式" not in note:
-            raise OracleError("spec §4.%s: mask must follow the running mode"
+            raise OracleError("spec 条款 %s: mask must follow the running mode"
                               % name)
     if not re.search(r"`cg8 rc1` 保留（访问 ⇒ `CFXREG`）", spec):
-        raise OracleError("spec §4.1-§4.4: cg8 rc1 must be reserved")
+        raise OracleError("spec: cg8 rc1 must be reserved")
     # `cg0`-`cg3 rc4` is reserved (access ⇒ `CFXREG`).
     if not re.search(r"`rc4`–[^\n]*保留（访问 ⇒ `CFXREG`）", spec):
-        raise OracleError("spec §3: rc4 must be reserved (CFXREG)")
+        raise OracleError("spec: rc4 must be reserved (CFXREG)")
     if not re.search(r"`cg15 rc3` 保留（访问 ⇒ `CFXREG`）", spec):
         raise OracleError("spec: cg15 rc3 must be reserved (CFXREG)")
 
-    # ADR-0064 is the decision this probe implements.
+    # This is the decision this probe implements.
     if not re.search(r"D5|cg15", adr):
-        raise OracleError("ADR-0064 cg15 decision not found")
+        raise OracleError("cg15 decision not found")
     if not re.search(r"escape cfxHA", spec):
         raise OracleError("spec: escape cfxHA form not found")
     if not re.search(r"`imms18` 必须为 \*\*0\*\*", spec):
-        raise OracleError("spec §5.1: imms18 SBZ rule not found")
+        raise OracleError("spec: imms18 SBZ rule not found")
     if not re.search(r"每次异步进入都整体覆盖|每次进入整体覆盖", spec):
-        raise OracleError("spec §4.7/§5.4: 'every entry overwrites cg15' missing")
+        raise OracleError("spec: 'every entry overwrites cg15' missing")
     if not re.search(r"没有“帧活动期”|没有\"帧活动期\"", spec):
-        raise OracleError("spec §5.4: 'no frame phase' missing")
+        raise OracleError("spec: 'no frame phase' missing")
     if not re.search(r"frame_valid", spec):
         raise OracleError("spec: frame_valid absence sentence missing")
 
@@ -314,7 +314,7 @@ def expected(root, mode, syms):
     illi = 1 << f["cause"]["ILLI"]
     M = f["modes"]
     C = f["cfx"]
-    HMON_RESET = 0x7FFFFFFFFFFFFFF7    # spec §3.1-§3.4: hmon's own mask
+    HMON_RESET = 0x7FFFFFFFFFFFFFF7    # spec: hmon's own mask
     ALL1 = 0xFFFFFFFFFFFFFFFF
 
     rd = lambda ha_, cg, rc, dst: encode(
@@ -385,7 +385,7 @@ def expected(root, mode, syms):
             ("CFXESC escalation: cause ip", sym("esc_bad1")),
             ("CFXESC escalation: entry prev mode = supv", M["supv"]),
             ("CFXESC escalation: entry prev cfx = cfx_hart", ha),
-            # ADR-0065 D1: the sync CFXESC entry masks the post-entry (supv)
+            # note: the sync CFXESC entry masks the post-entry (supv)
             # monitor before the vector, so the handler always sees all ones;
             # the rejected escape itself must not restore the target mask.
             ("CFXESC escalation: monitor mask after sync entry (masked)", 0xFFFFFFFFFFFFFFFF),

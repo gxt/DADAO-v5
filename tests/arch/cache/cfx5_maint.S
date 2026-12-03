@@ -1,6 +1,6 @@
 @@ cfx5_maint.S — `cfx_cache`（cfx5）**维护命令** RTL 探针（`m16-chipyard-017`）
 @@
-@@ 目的：在 `WumingVastConfig` 上覆盖 `contract-cache` §3–§5 的命令语义：
+@@ 目的：在 `WumingVastConfig` 上覆盖 `contract-cache` 的命令语义：
 @@ 操作（clean/invalidate/flush）、范围（all/PA 单行/PA 区间）、选择（I/D）、
 @@ 使能位为 0 时的 no-op、不可缓存/无行 PA 的无效果、以及非法编码 ⇒ CFXREG。
 @@
@@ -302,7 +302,7 @@ e0:
 	set.rd	rd5, W_MMIO
 	__REC	rd5
 
-	@@ ---- F2. cache_addr_start 的 56 位（CACHE-18 / ISS-534） ----
+	@@ ---- F2. cache_addr_start 的 56 位（CACHE-18） ----
 	@@ PA_HIGH 的 [47:0] == PA_D：若维护端口按 48 位截断，下面的单行 invalidate
 	@@ 会错误命中 A_D 并丢掉脏行；正确实现按 56 位比较 ⇒ 无行、A_D 保留。
 	set.rb	rb4, N_D

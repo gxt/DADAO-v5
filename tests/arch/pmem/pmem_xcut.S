@@ -1,7 +1,7 @@
 @@ pmem_xcut.S — `cfx_pmem`（cfxha 32）异步**跨切面**探针（`m20-testcases-025`，S2）
 @@
 @@ 目的：补 `arch-pmem-001/002` 的单源矩阵**之外**的跨切面语义
-@@ （`spec/DADAO-12 §4.9/§5.4`；`ADR-0064`）：
+@@ （`spec/DADAO-12`）：
 @@
 @@   1) **同界多源跨源**：`TIMER`(15) + `PMEM_DMA`(32) 在同一指令边界合并进入
 @@      **同一次捕获**：`cg15 rc4 src_frame` = 两位并集、`excp_async_num` 只 +1、
@@ -16,8 +16,8 @@
 @@      **不写 `cg5 rc0`–`rc3`**，用硬件捕获的出口意图 `escape cfx_hart` 返回
 @@      user 被中断现场（`cg15 rc3` = 已提交指令之后的 `rb0`，不重放）。
 @@
-@@ 期望值见 `pmem_xcut_oracle.py`（现场从 `spec/DADAO-12 §1/§4.7/§4.9/§5.4`、
-@@ `contract-see §3/§6.1`、`contracts/opcodes.yaml` 派生；`cause_ip` 用 ELF
+@@ 期望值见 `pmem_xcut_oracle.py`（现场从 `spec/DADAO-12`、
+@@ `contract-see`、`contracts/opcodes.yaml` 派生；`cause_ip` 用 ELF
 @@ 符号精确断言）。**只跑 user（TMODE=0）**：S/U 的单源 DMA 投递由
 @@ `arch-pmem-002` 覆盖，hmon 的多源/覆盖由 `arch-pmem-001` 覆盖。
 @@
@@ -45,15 +45,15 @@
 	@@ 槽数（与 pmem_xcut_oracle.expected() 一一对应）
 	.equ	SIG_SLOTS, 26
 
-	@@ cfx_pmem SRAM（`spec/Kaiwu §1.1`：(cfxha 32 << 42) | 0x3ff_0000_0000）
+	@@ cfx_pmem SRAM（`spec/Kaiwu`：(cfxha 32 << 42) | 0x3ff_0000_0000）
 	.equ	PMEM_SRAM, 0x83ff00000000
 	@@ PA 测试窗（PTW 首张页表的 PTE0 覆盖 PA [0, 512 MiB)，VA = PA）
 	.equ	PA_T,     0x200000
 
-	@@ dma_ctrl（`DADAO-12 §4.9`）
+	@@ dma_ctrl（`DADAO-12`）
 	.equ	CTRL_START, 1
 
-	@@ 源位图 = 源 cfxha：TIMER = 15、PMEM_DMA = 32（§5.4（一））
+	@@ 源位图 = 源 cfxha：TIMER = 15、PMEM_DMA = 32（一））
 	.equ	TIMER_BIT,  0x0000000000008000
 	.equ	PMEM_BIT,   0x0000000100000000
 	.equ	SRC_UNION,  (TIMER_BIT | PMEM_BIT)

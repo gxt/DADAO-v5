@@ -4,18 +4,18 @@
 
 期望值**现场**从真源派生，不从平台输出反推：
 
-  * **中断进入是保留标记的清除事件**：`spec/SimRISC-12 §1`「保留机制」列出的
+  * **中断进入是保留标记的清除事件**：`spec/SimRISC-12`「保留机制」列出的
     清除事件包含「异常或中断进入」，且「如果 hart 在 lr 和 sc 之间执行了异常
     处理程序，sc 必定失败」。本文件断言两者在 spec 中原文存在，并从
     「则不执行写入操作，并把 rdHB 寄存器设置成 N」现场取得失败结果 N。
   * **lr 加载**：同节「lr 指令是从内存地址 rbHD 中加载内容到 rdHC 寄存器」。
-  * **异步进入/返回精确点**：`spec/DADAO-12 §5.4（四）（七）`——异步在指令边界
+  * **异步进入/返回精确点**：`spec/DADAO-12（四）（七）`——异步在指令边界
     识别、被中断指令**已提交**、`async_cause_ip` = **提交后的 `rb0`**、返回点
     相同且**不重放**；`excp_async_num` 每次进入 +1、`escape_num` 每次 escape +1。
   * 源身份/mask/pending/ack、`cg15` 槽位、模式编码等复用
     `check_cfx15_xcut.facts()`（其内部又复用 `check_cfx15.facts()`）。
 
-签名流 = 每个观测点 8 字节大端；槽序见 `expected()`（与探针 `REC` 一一对应）。
+签名流 = 每个观测点 8 字节大端；槽序`expected()`（与探针 `REC` 一一对应）。
 长度不符、任一槽不等 ⇒ 非零退出。
 
 用法：
@@ -55,46 +55,46 @@ class OracleError(core.OracleError):
 
 
 def facts(root):
-    """`check_cfx15_xcut.facts()` + `spec/SimRISC-12 §1` / `DADAO-12 §5.4` 条款。"""
+    """`check_cfx15_xcut.facts()` + `spec/SimRISC-12` / `DADAO-12` 条款。"""
     f = xcut.facts(root)
     sim = read(root, SIM)
 
-    # §1「保留机制」：清除事件包含「异常或中断进入」。
+    # 「保留机制」：清除事件包含「异常或中断进入」。
     if not re.search(r"以下事件清除 hart 上的保留标记.*?异常或中断进入", sim,
                      re.S):
-        raise OracleError("SimRISC-12 §1: 'interrupt entry clears reservation' "
+        raise OracleError("SimRISC-12: 'interrupt entry clears reservation' "
                           "missing")
-    # §1：lr 与 sc 之间执行过异常处理程序 ⇒ sc 必定失败。
+    # lr 与 sc 之间执行过异常处理程序 ⇒ sc 必定失败。
     if not re.search(r"如果 hart 在 lr 和 sc 之间执行了异常处理程序，sc 必定失败",
                      sim):
-        raise OracleError("SimRISC-12 §1: 'sc必败 after handler' missing")
-    # §1：sc 失败不写内存，并把 rdHB 设置为 N（现场取 N，不写死）。
+        raise OracleError("SimRISC-12: 'sc必败 after handler' missing")
+    # sc 失败不写内存，并把 rdHB 设置为 N（现场取 N，不写死）。
     m = re.search(r"则不执行写入操作，并把 rdHB 寄存器设置成 (\d+)", sim)
     if not m:
-        raise OracleError("SimRISC-12 §1: 'sc failure does not write' missing")
+        raise OracleError("SimRISC-12: 'sc failure does not write' missing")
     sc_fail = int(m.group(1))
-    # §1：lr 从内存加载到 rdHC（用于断言 lr 已提交/读回初值）。
+    # lr 从内存加载到 rdHC（用于断言 lr 已提交/读回初值）。
     if not re.search(r"lr 指令是从内存地址 rbHD 中加载内容到 rdHC 寄存器", sim):
-        raise OracleError("SimRISC-12 §1: 'lr loads from memory' missing")
+        raise OracleError("SimRISC-12: 'lr loads from memory' missing")
 
     spec = read(root, core.SPEC)
-    # §5.4（三）：excp_async_num 每次进入 +1（与源个数无关）。
+    # 条款（三）：excp_async_num 每次进入 +1（与源个数无关）。
     if not re.search(r"`excp_async_num`\s*\*\*每次进入 \+1\*\*|"
                      r"`excp_async_num` 每次进入 \+1", spec):
-        raise OracleError("DADAO-12 §5.4(三): excp_async_num +1/entry missing")
-    # §5.4（七）：escape_num 每次 escape +1。
+        raise OracleError("DADAO-12 (三): excp_async_num +1/entry missing")
+    # 条款（七）：escape_num 每次 escape +1。
     if not re.search(r"`escape_num`（`cg7 rc5`）每次 `escape` 执行 \+1", spec):
-        raise OracleError("DADAO-12 §5.4(七): escape_num +1/escape missing")
-    # §5.4（一）：TIMER 当前只有 bit0（cmp 到期）。
+        raise OracleError("DADAO-12 (七): escape_num +1/escape missing")
+    # 条款（一）：TIMER 当前只有 bit0（cmp 到期）。
     if not re.search(r"`TIMER` 当前只有 bit0（cmp 到期）", spec):
-        raise OracleError("DADAO-12 §5.4(一): TIMER single sub-event missing")
+        raise OracleError("DADAO-12 (一): TIMER single sub-event missing")
 
     if INIT_DATA == SRC_DATA:
         raise OracleError("probe inputs: sc source must differ from the initial "
                           "data unit, otherwise 'failure does not write' is "
                           "not observable")
     f["sc_fail"] = sc_fail
-    f["timer_subevent"] = 1          # bit0（由上面 §5.4（一）原文确认）
+    f["timer_subevent"] = 1          # bit0（由上面（一）原文确认）
     f["init"] = INIT_DATA
     f["src"] = SRC_DATA
     return f
@@ -117,7 +117,7 @@ def expected(root, mode, syms):
             raise OracleError("ELF symbol %s not found" % name)
         return syms[name]
 
-    # 当前运行模式掩码 = 全 1 只清 TIMER 源位（源身份 = 源 cfxha；§5.4（一））
+    # 当前运行模式掩码 = 全 1 只清 TIMER 源位（源身份 = 源 cfxha；（一））
     mask_allow = ALL1 & ~(1 << f["timer"])
     umon = C["umon"]
 

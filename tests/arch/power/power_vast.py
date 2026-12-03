@@ -152,7 +152,7 @@ def cfx_codes() -> dict:
         out[name] = int(code)
     need = {"power", "hmon"}
     if not need <= set(out):
-        raise SetupError("contract-cfx-aliases §1 缺标量别名: %r"
+        raise SetupError("contract-cfx-aliases 缺标量别名: %r"
                          % sorted(need - set(out)))
     return out
 
@@ -163,7 +163,7 @@ def mode_codes() -> dict:
     m = re.search(r"`bit5:4` 为运行模式——`user`=`(\d+)`、`jail`=`(\d+)`、"
                   r"`supv`=`(\d+)`、`hypv`=`(\d+)`", text)
     if not m:
-        raise SetupError("spec/Kaiwu §7.1 模式编码句未找到")
+        raise SetupError("spec/Kaiwu 模式编码句未找到")
     codes = dict(zip(("user", "jail", "supv", "hypv"),
                      (int(g, 2) for g in m.groups())))
     if codes != {"user": 0, "jail": 1, "supv": 2, "hypv": 3}:
@@ -181,7 +181,7 @@ def cause_bits() -> dict:
         out.setdefault(name, 1 << int(bit))
     need = {"CFXTRAP", "CFXREG"}
     if not need <= set(out):
-        raise SetupError("contract-see §6.1 缺原因: %r"
+        raise SetupError("contract-see 缺原因: %r"
                          % sorted(need - set(out)))
     return out
 
@@ -199,16 +199,16 @@ def space_bits() -> dict:
         if m:
             end = start + m.start()
     if start < 0 or end < 0:
-        raise SetupError("spec/DADAO-12 §3.7 未找到（小节起点或下一章起点缺失）")
+        raise SetupError("spec/DADAO-12 未找到（小节起点或下一章起点缺失）")
     sec = text[start:end]
     bits = {}
     for m in re.finditer(r"bit(\d) = ([A-Za-z]+)", sec):
         bits.setdefault(m.group(2), int(m.group(1)))
     need = {"exists", "SRAM", "ROM", "MMIO", "DRAM", "OTHER", "R", "W", "X"}
     if not need <= set(bits):
-        raise SetupError("§3.7 位表缺项: %r" % sorted(need - set(bits)))
+        raise SetupError("spec 位表缺项: %r" % sorted(need - set(bits)))
     if "cg6 **全部只读**" not in sec:
-        raise SetupError("§3.7 缺「cg6 全部只读」句")
+        raise SetupError("spec/Kaiwu 缺「cg6 全部只读」句")
     return bits
 
 
@@ -240,7 +240,7 @@ def power_space() -> dict:
                   r"`Kaiwu-Vast` ⇒ `start = (0x[0-9a-f_]+)`、"
                   r"`size = (0x[0-9a-f_]+)`", text, re.S)
     if not m:
-        raise SetupError("spec/Kaiwu §3 的 cfx_power cg6（Vast）句未找到")
+        raise SetupError("spec/Kaiwu 的 cfx_power cg6（Vast）句未找到")
     spec_start = int(m.group(1).replace("_", ""), 16)
     spec_size = int(m.group(2).replace("_", ""), 16)
     if (spec_start, spec_size) != (start, size):
@@ -287,12 +287,12 @@ def power_sram_space() -> dict:
                   r"`size = (0x[0-9A-Fa-f_]+)`、"
                   r"`attr = ([R|WX]+) = (0x[0-9A-Fa-f]+)`", text)
     if not m:
-        raise SetupError("spec/Kaiwu §3 的 power SRAM 块 1 句未找到")
+        raise SetupError("spec/Kaiwu 的 power SRAM 块 1 句未找到")
     spec = (int(m.group(1), 16), int(m.group(2).replace("_", ""), 16),
             int(m.group(3).replace("_", ""), 16),
             m.group(4), int(m.group(5), 16))
     if spec != (desc, start, size, str(entry.get("attr")), attr):
-        raise SetupError("power SRAM 块 1 与 Kaiwu §3 不符: Kaiwu=%r "
+        raise SetupError("power SRAM 块 1 与 Kaiwu 不符: Kaiwu=%r "
                          "machine.yaml=(%#x,%#x,%#x,%r,%#x)"
                          % (spec, desc, start, size, entry.get("attr"), attr))
     return {"desc": desc, "start": start, "size": size, "attr": attr}

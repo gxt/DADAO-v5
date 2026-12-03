@@ -6,8 +6,8 @@
 flat bin 从 `ENTRY=0x0010_0000` 装入；RTL 用 `cfx15.lds` 的
 `0xffff_ff00_2000`。两者都通过 `--defsym` 覆盖地址，槽序完全一致。
 
-判据（Independent oracle）：`check_cfx15.py` 从 `spec/DADAO-12 §4.7/§5.4`、
-`ADR-0061`、`contract-see`、`contracts/opcodes.yaml` 现场派生；`cause_ip`
+判据（Independent oracle）：`check_cfx15.py` 从 `spec/DADAO-12`、
+`contract-see`、`contracts/opcodes.yaml` 现场派生；`cause_ip`
 按本 ELF 符号精确断言。驱动把原始签名流过 oracle 后，向
 `--signature-out` 写**归一化**签名（每槽 1 = 该槽通过本平台 oracle），
 供 `run_arch.py` 做跨平台逐槽比较（QEMU/RTL 的原始地址不同，不能直接比）。
@@ -66,7 +66,7 @@ EXITB = 0x00105800
 HMON_BASE = 0x00108000
 LDS = _HERE.with_name("cfx15_qemu.lds")
 SRC = _HERE.with_name("cfx15.S")
-TIMEOUT = runlimit.DEFAULT_TIMEOUT   # 失败路径短时限（ISS-522）
+TIMEOUT = runlimit.DEFAULT_TIMEOUT   # 失败路径短时限
 
 
 class SetupError(RuntimeError):

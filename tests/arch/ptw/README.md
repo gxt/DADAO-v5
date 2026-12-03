@@ -11,7 +11,7 @@
 |------|------|
 | `ptw_carrier_tlb.py` / `check_tlb.py` | QEMU/gem5 的载体与驱动入口（`kind: driver`，`--only <case>`） |
 | `expected.yaml` | 22 条 case 的期望清单（大类/子原因/`cause_info` 语义/已接线签名槽/来源 §） |
-| `ptw_geometry.py` | 页表几何与缺失位名：从 `spec/DADAO-12 §2.2.3/§2.2.4/§2.2.6` 现场派生（`--selfcheck`） |
+| `ptw_geometry.py` | 页表几何与缺失位名：从 `spec/DADAO-12` 现场派生（`--selfcheck`） |
 | `ptw_sig.S` + `ptw_sig.lds` + `gen_ptw_sig_tables.py` | **RTL 承载**：同一组 case id/期望；`--defsym PTW_CASE=1..13、15 与 16..23` 选场景（015 的 stub 在 `.ptstub` 段，装到 PA RAM 后经超页映射取指） |
 | `check_ptw_rtl.py` + `rtl-coverage.yaml` | RTL 驱动与 22 条 case 的覆盖清单（`signature`/`guest`/`partial`/`gap`） |
 | `ptw_regs.S` / `check_ptw_regs.py` | cfx4 寄存器面 + 地址路由（`m16-chipyard-006`；由原 `tools/chipyard/ptw/` 迁入） |
@@ -52,8 +52,8 @@ guest 内断言（非零退出 = 该镜像内第 N 条断言失败）。
 
 **超页/小页缺失（`m20-testcases-022`）**：`arch-ptw-016`–`021` 逐位补齐
 `cfx_ptw cg8 rc4` 的 bit1–3/5–7（`MISSDSP`/`MISSDSPF`/`MISSDGPF` 数据，
-`MISSISP`/`MISSISPF`/`MISSIGPF` 取指）。触发条件取自 `spec/DADAO-12 §2.2.6`
-第 2/3/5 级；要清的 SPF/GPF 位与 VA 片段由 `ptw_geometry.py` 按 `§2.2.3/§2.2.4`
+`MISSISP`/`MISSISPF`/`MISSIGPF` 取指）。触发条件取自 `spec/DADAO-12`
+第 2/3/5 级；要清的 SPF/GPF 位与 VA 片段由 `ptw_geometry.py` 按
 的 `bit = 8 + VA[28:26]` / `bit = 8 + VA[15:13]` 现场算出（片段取 1 号，即
 bit9，证明「按 VA 选位」而不只是最低位）。RTL 侧同一组 case 写在 `ptw_sig.S`
 的 `PTW_CASE=16..21`，逐个断言 `excp_cause_id = PTWFAULT`、`cg8 rc4` 恰好一位、
@@ -76,7 +76,7 @@ RTL 的 `cfx_pmem` SRAM 窗口后，`ptw_sig.S` 加 `PTW_CASE=13`（页表整表
 
 **015 关 gap（`m20-testcases-023`）**：RTL 承载补 `PTW_CASE=15`，判据现场派生、
 **不从 RTL 观测反推**——`ILLI` 的 `cause_info` = 触发指令的 32 位编码
-（`contract-see §6.1` 的 `1 << 8` 行 = `spec/DADAO-12 §4.1`），触发方式取 `§5.2`
+（`contract-see` 的 `1 << 8` 行 = `spec/DADAO-12`），触发方式取
 的「`trap` 到 reserved `cfxha` ⇒ `ILLI`」（`cfxha` 取 reserved 集合最小值：spec 的
 区间与 `contracts/opcodes.yaml` 的 `legality` 两份来源互校，编码由
 `trap_ciii_cfx` 现场拼出）。触发指令的 IP 落在**内存窗口页**：stub 由镜像装到 PA
@@ -85,18 +85,18 @@ RAM 的 `.ptstub` 段（`0x2e00_0000`），经 `L1[0x1001]` 的 512 MiB 超页�
 `cause_id = ILLI`、`cause_info` = 该 `trap` 编码（非 0、非访存地址）、`cause_ip` =
 窗口内指令地址；**对比面**在同一次运行里对同一站点做 reserved cfx 的普通 `ld` ⇒
 `CFXMEM` + `cause_info` = 访存地址、`cause_ip` = 该 `ld` 的指令地址（不是 EA；
-`ISS-544`），把「指令编码 vs 访存地址」两种 info 语义区分开。**QEMU/gem5 的 015 用同一组触发方式**（`m20-spec-005`：
+），把「指令编码 vs 访存地址」两种 info 语义区分开。**QEMU/gem5 的 015 用同一组触发方式**（`m20-spec-005`：
 `ptw_carrier_tlb.py` 的 stub 首指令 = reserved cfxha 的 `trap`；同一窗口页内
 reserved cfx 的普通 `ld` 为 `CFXMEM` 对比面）——不再用「store 到 BootROM ⇒ `ILLI`」
-载体：BootROM 属 `cfx_power` 核内地址空间，只读区 store 按 `spec/DADAO-12 §5`
-报 `CFXMEM`（`ADR-0004 D5.6` rev. 2026-12-01），QEMU/gem5/RTL 三方一致。
+载体：BootROM 属 `cfx_power` 核内地址空间，只读区 store 按 `spec/DADAO-12`
+报 `CFXMEM`（rev. 2026-12-01），QEMU/gem5/RTL 三方一致。
 
 ## 盘点：位图 / 矩阵 / A/D / 替换 / 取指 / 越界（`m20-testcases-023`，只核不造）
 
 机器可读真源 = `expected.yaml`（QEMU/gem5 期望）+ `rtl-coverage.yaml`（RTL 承载）；
 本节只做索引与结论，不新建用例。
 
-**`cfx_ptw cg8 rc4` 16 位位图（`contract-see §6.1.1` = `spec/DADAO-12 §4.5`）**
+**`cfx_ptw cg8 rc4` 16 位位图（`contract-see` = `spec/DADAO-12`）**
 
 - bit0 `MISSIGP`（取指普通页缺失）— 已测：`arch-ptw-010`
 - bit1 `MISSISP`（取指超页缺失）— 已测：`019`
@@ -119,7 +119,7 @@ reserved cfx 的普通 `ld` 为 `CFXMEM` 对比面）——不再用「store 到
   `flush_adwbfail` 已删）
 
 结论：**14 已测 / 0 缺 / 2 moot**（bit9 `NJPERM`、bit15 `PTWACCERR`）。该计数由
-证据脚本现场从 `expected.yaml` 的 `subcause` 与 `contract-see §6.1.1` 位表派生
+证据脚本现场从 `expected.yaml` 的 `subcause` 与 `contract-see` 位表派生
 （不写死）。
 
 **权限矩阵 `H/S/U × R/W/X`**：`arch-ptw-011` 逐格覆盖 —— hypv 行 `nrperm`/
@@ -127,7 +127,7 @@ reserved cfx 的普通 `ld` 为 `CFXMEM` 对比面）——不再用「store 到
 supv 行同样三条 `R/W/X` + `nsperm`（缺 `S`）+ 优先级 + `s_plus_u_allowed`/
 `s_only_allowed`（无「S 排除 U」、非 hypv 不要求 `H`）；user 行三条 `R/W/X` +
 `nuperm`（缺 `U`）+ 优先级 + `u_plus_s_allowed`/`u_only_allowed`。`J` 列不测
-（同上裁定）；`R/W/X` 与 HSJU 正交（`spec/DADAO-12 §2.2.5`）。`checks_by_mode`
+（同上裁定）；`R/W/X` 与 HSJU 正交（`spec/DADAO-12`）。`checks_by_mode`
 与 `expected.yaml` 逐项核对，无缺项。
 
 **A/D 置位与写回**：`006`（load+store 后 `clean` 回写出的 PTE = `A1D1` ⇒ 访问置位
@@ -151,7 +151,7 @@ supv 行同样三条 `R/W/X` + `nsperm`（缺 `S`）+ 优先级 + `s_plus_u_allo
 覆盖（`cfx_pmem` SRAM 在空页表下可读写；保留 cfx 的普通 `ld` ⇒ `CFXMEM`；
 `TLB-40`）；`ptw_enable = 0` 的窗口访存 ⇒ `CFXMEM`（`TLB-41`）由 `009` 覆盖。
 **PTE 的物理地址越界归 `PTWACCERR`（`cg8 rc4` bit15）而非 `CFXMEM`**
-（`contract-see §6.1`「`PTWFAULT` 与 `PTWACCERR` 不互换」+ `§6.1.1` bit15），按
+（`contract-see`「`PTWFAULT` 与 `PTWACCERR` 不互换」+ bit15），按
 用户 2026-11-25 裁定不做用例（`DIV-04`）⇒ moot。
 
 **monitor 异常帧的连续/嵌套进入（`m20-testcases-024`）**：`arch-ptw-022`（连续
@@ -159,10 +159,10 @@ supv 行同样三条 `R/W/X` + `nsperm`（缺 `S`）+ 优先级 + `s_plus_u_allo
 内再触发 `CFXTRAP`）逐帧断言 `cg4 rc0`–`rc5`（prev run mode / prev cfx code /
 cause ip / prev intr mask / cause id / cause info）与 `cg5 rc0`–`rc3`（出口意图），
 以及 `cg7` 的 `excp_sync_num`/`trap_num`/`escape_num` 增量；嵌套用例按
-`§5`「异常嵌套由软件解决」先快照外层现场、LIFO 恢复后逐层 `escape`。判据来自
-`spec/DADAO-12 §5.2/§5.3`（不从平台输出反推）。两例只跑 hmon（帧在 cfx_hmon；
+「异常嵌套由软件解决」先快照外层现场、LIFO 恢复后逐层 `escape`。判据来自
+`spec/DADAO-12`（不从平台输出反推）。两例只跑 hmon（帧在 cfx_hmon；
 S/U 的同一语义在 cfx_smon/cfx_umon，另立用例）。022 的两次进入用 `MALIGN` +
-`ILLI`；`CFXMEM` 的 `cause_ip` 由 015(b) 的对比面单独断言（`ISS-544`）。
+`ILLI`；`CFXMEM` 的 `cause_ip` 由 015(b) 的对比面单独断言。
 
 ## H/S/U（J 不测；`m16-testcases-019`）
 
@@ -178,7 +178,7 @@ envtail、`+0x5000` envperm，止于 STACK `+0xC000` 之前），**不再内嵌 
 的 PTWACCERR 子项与 `arch-ptw-014` 已删除（用户 2026-11-25：页表必须放内存、
 不构建 PTWACCERR 用例，`DIV-04`）。
 
-- 测试页 PTE 的 `HSJU = H|S|U`（`0xD`，J 不测）：`DADAO-12 §2.2.5` 只查当前
+- 测试页 PTE 的 `HSJU = H|S|U`（`0xD`，J 不测）：`DADAO-12` 只查当前
   模式那一位 ⇒ 同一页在三种模式下都允许，**签名流与运行模式无关**，三方逐槽
   不必按模式分叉。
 - **PTE 的 S/U 轴**（`arch-ptw-011` 的 `checks_by_mode`）：supv 下 `S=0`（H|U）

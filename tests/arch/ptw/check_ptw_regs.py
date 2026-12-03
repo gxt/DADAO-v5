@@ -5,13 +5,13 @@
 {cause_id, cause_info}，其中 2 个 PTW 故障另加 `cfx_ptw cg8 rc4`）写进结果缓冲。
 本脚本**不保存期望常量**，而是现场从：
 
-  * `.tao/contracts/contract-see.md` §6.1（cause 大类 `1 << N`）与 §6.1.1
+  * `.tao/contracts/contract-see.md`（cause 大类 `1 << N`）与
     （`cfx_ptw cg8 rc4` 的 16 位 one-hot 细节表）解析位号；
-  * `spec/DADAO-12 §4.5` 的同一张细节表（独立第二来源），
+  * `spec/DADAO-12` 的同一张细节表（独立第二来源），
 
 两侧逐位互校后，用它构造期望值（`AGENTS.md`「Independent oracle」）；PTW 故障的
 同步 cause 恒为 `PTWFAULT`（`1<<15`），细节在 `cg8 rc4`；`ptw_enable = 0` 的记录
-只置 `CFXMEM`。寄存器侧的期望值按 `spec/DADAO-12 §4.5` 的存储口径当场算
+只置 `CFXMEM`。寄存器侧的期望值按 `spec/DADAO-12` 的存储口径当场算
 （PTBR 只存 `PPN[55:16]`、ASID 只存 `[15:0]`、addr_start 只存 `VA[41:0]`）。
 
 判据：
@@ -23,7 +23,7 @@
 
 用法：
   check_ptw_regs.py --stream <file> [--root <repo>]
-  check_ptw_regs.py --self-test [--root <repo>]     # 合成坏流 ⇒ 每条断言都有可达 FAIL 路径
+  check_ptw_regs.py --self-test [--root <repo>] # 合成坏流 ⇒ 每条断言都有可达 FAIL 路径
 """
 
 from __future__ import annotations
@@ -74,33 +74,33 @@ def contract_table(root: pathlib.Path) -> dict:
     start = text.find("### §6.1.1")
     end = text.find("### §6.2")
     if start < 0 or end < 0:
-        raise SystemExit("check_ptw_regs: contract-see §6.1.1 not found")
+        raise SystemExit("check_ptw_regs: contract-see not found")
     sub_pairs = []
     for line in text[start:end].splitlines():
         m = re.match(r"^\|\s*`bit(\d+)`\s*\|\s*`([A-Z0-9_]+)`\s*\|", line)
         if m:
             sub_pairs.append((m.group(2), int(m.group(1))))
-    sub = _unique(sub_pairs, "contract-see §6.1.1")
-    # `| `1 << 1` | `CFXMEM` | ... |` 行（§6.1 的 cause 表）
+    sub = _unique(sub_pairs, "contract-see")
+    # `|`1 << 1`|`CFXMEM`| ... |` 行（cause 表）
     class_pairs = []
     for line in text.splitlines():
         m = re.match(r"^\|\s*`1 << (\d+)`\s*\|\s*`([A-Z0-9_]+)`", line)
         if m:
             class_pairs.append((m.group(2), int(m.group(1))))
-    return {"sub": sub, "class": _unique(class_pairs, "contract-see §6.1")}
+    return {"sub": sub, "class": _unique(class_pairs, "contract-see")}
 
 
 def spec_table(root: pathlib.Path) -> dict:
-    """`spec/DADAO-12 §4.5` 的 `cfx_ptw cg8 rc4` 细节表（独立第二来源）。"""
+    """`spec/DADAO-12` 的 `cfx_ptw cg8 rc4` 细节表（独立第二来源）。"""
     text = (root / "spec/DADAO-12-SEE-主管系统运行环境.md").read_text(
         encoding="utf-8")
     start = text.find("### 4.5 cfx_ptw")
     end = text.find("### 4.6")
     if start < 0 or end < 0:
-        raise SystemExit("check_ptw_regs: spec §4.5 not found")
+        raise SystemExit("check_ptw_regs: spec not found")
     pairs = [(m.group(2), int(m.group(1))) for m in re.finditer(
         r"^\|\s*bit(\d+)\s*\|\s*([A-Z0-9_]+)\s*\|", text[start:end], re.M)]
-    return _unique(pairs, "spec §4.5")
+    return _unique(pairs, "spec")
 
 
 def bit_table(root: pathlib.Path) -> dict:
@@ -113,10 +113,10 @@ def bit_table(root: pathlib.Path) -> dict:
              "NXPERM", "PTWACCERR")
     for name in names:
         if name not in c["sub"]:
-            problems.append("contract-see §6.1.1 missing %s" % name)
+            problems.append("contract-see missing %s" % name)
             continue
         if name not in s:
-            problems.append("spec §4.5 missing %s" % name)
+            problems.append("spec missing %s" % name)
         elif s[name] != c["sub"][name]:
             problems.append("%s: contract bit%d != spec bit%d"
                             % (name, c["sub"][name], s[name]))
@@ -131,17 +131,17 @@ def bit_table(root: pathlib.Path) -> dict:
             problems.append("old cause-bit name %s still present" % name)
     for name in ("CFXMEM", "CFXPERM", "PTWFAULT"):
         if name not in c["class"]:
-            problems.append("contract-see §6.1 missing the %s class row" % name)
+            problems.append("contract-see missing the %s class row" % name)
     if problems:
         raise SystemExit("check_ptw_regs: bit table cross-check failed: " + "; ".join(problems))
     return c
 
 
 # ---------------------------------------------------------------------------
-# 期望值（`DADAO-12 §4.5` 的存储口径 + 合约位号）
+# 期望值（`DADAO-12` 的存储口径 + 合约位号）
 # ---------------------------------------------------------------------------
 def ptw_space() -> tuple:
-    """`cfx_ptw` 的 cg6 块 0：`machine.yaml` 的 ptw SRAM + §3.7 位号。"""
+    """`cfx_ptw` 的 cg6 块 0：`machine.yaml` 的 ptw SRAM + 位号。"""
     import yaml
 
     doc = yaml.safe_load((_REPO / "contracts" / "machine.yaml").read_text(
@@ -303,7 +303,7 @@ def selftest(table: dict) -> int:
             and table["class"]["CFXMEM"] == 1
             and table["class"]["PTWFAULT"] == 15):
         print("  [PASS] bit table parsed live (PTWFAULT=1<<15, MISSIGP=0, "
-              "MISSDGP=4, NUPERM=8, PTWACCERR=15) + spec §4.5 cross-check")
+              "MISSDGP=4, NUPERM=8, PTWACCERR=15) + spec cross-check")
     else:
         print("  [FAIL] parsed bit table != the contract's values")
         fails += 1

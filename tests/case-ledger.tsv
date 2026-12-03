@@ -4693,18 +4693,18 @@ asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	TEST_FAULT_ENC  28, CFXREG, 0x7A0C3245, 
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	TEST_FAULT_ENC  29, CFXREG, 0x7B0C4045, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD   1, rd5, HMON_BASE	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD   2, rd5, BOOTROM_BASE	1
-asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD   3, rd5, 0x7FFFFFFFFFFFFFF7      @@ hypv cfxtrap mask 复位值（DADAO-13 §1）	1
+asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD   3, rd5, 0x7FFFFFFFFFFFFFF7      @@ hypv cfxtrap mask 复位值（DADAO-13）	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD   4, rd5, 0xFFFFFFFFFFFFFFF7      @@ power 的同一 mask 复位值	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD   5, rd5, 3                      @@ switch_run_mode：Tiny 恒 hypv，读回保存值 3	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD   6, rd5, 3                      @@ excp_prev_run_mode = hypv（启动移交的 trap）	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD   7, rd5, 1                      @@ excp_cause_id = CFXTRAP（启动移交留下有效帧）	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD   8, rd5, 3                      @@ desc：exists | SRAM	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD   9, rd5, (HMON_BASE - (3 * 0x40000000000))   @@ start：核内偏移 0x3FF_0000_0000	1
-asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD  10, rd5, 0x2000                 @@ size：8 KiB（spec/Kaiwu §1.1，M19 几何）	1
+asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD  10, rd5, 0x2000                 @@ size：8 KiB（spec/Kaiwu，M19 几何）	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD  11, rd5, 7                      @@ attr：R | W | X	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD  12, rd5, 5                      @@ desc：exists | ROM	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD  13, rd5, (BOOTROM_BASE - (63 * 0x40000000000))	1
-asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD  14, rd5, 0x2000                 @@ size：8 KiB（spec/Kaiwu §6.2，M19 几何）	1
+asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD  14, rd5, 0x2000                 @@ size：8 KiB（spec/Kaiwu，M19 几何）	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD  15, rd5, 5                      @@ attr：R | X	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD  16, rd5, 0	1
 asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD  17, rd5, 0	1

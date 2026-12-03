@@ -1,8 +1,8 @@
 @@ tests/arch/time/time_rtl.S — `cfx_time`（cfxha 34）RTL 探针（m16-chipyard-023）
 @@
 @@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证
-@@ `spec/DADAO-12 §4.10` 的 `cfx_time`：per-system 全局时间计数器、**只读**、
-@@ **没有中断**（per-hart 的比较与 `TIMER` 在 `cfx_hart §4.7`，本 cfx 不配置、
+@@ `spec/DADAO-12` 的 `cfx_time`：per-system 全局时间计数器、**只读**、
+@@ **没有中断**（per-hart 的比较与 `TIMER` 在 `cfx_hart`，本 cfx 不配置、
 @@ 不等待任何中断）。
 @@
 @@ 一份载体、两条 case、三种运行模式（汇编期 `--defsym` 选择）：
@@ -10,18 +10,18 @@
 @@   `TCASE=1`（`arch-time-001`，7 槽，`TMODE=3/2/0` 各跑一次）：
 @@     cg10 rc0 的 `time_freq` 与再读（RO）；隔约 900 条指令读两次 `time_value`
 @@     并断言**单调 / 严格递增 / 增量有界**；`time_value` 高位置 0（epoch 合理）；
-@@     与 `cfx_hart cg8 rc4 cycle` **同基准**（`contract-see §3`：1 count = 1 ns、
+@@     与 `cfx_hart cg8 rc4 cycle` **同基准**（`contract-see`：1 count = 1 ns、
 @@     单 hart 下读数相等 ⇒ 只判同基准，不判两者不等）。
 @@   `TCASE=2`（`arch-time-002`，6 槽，只 `TMODE=3`）：
 @@     `cg10 rc2`/`rc63` 保留 rc 读、`rc0`/`rc1` 的 RO 写 ⇒ `CFXREG`（cause_id =
-@@     `1 << 2`，`contract-see §6.1`）；被拒的写不改 `time_freq`。**cfx34 没有
+@@     `1 << 2`，`contract-see`）；被拒的写不改 `time_freq`。**cfx34 没有
 @@     `timer_cmp`/`timer_ctrl`**，rc2..rc63 的拒绝面就是这条的机械证据。
 @@
-@@ 运行模式（`§5.2`）：交付状态是 `cfx_power`/hypv（`spec/Kaiwu §6.2`）；
+@@ 运行模式：交付状态是 `cfx_power`/hypv（`spec/Kaiwu`）；
 @@ `TMODE=3` 就地跑（hypv）；`TMODE=2/0` 用目标 monitor 的 hypv 行
 @@ `switch_run_mode` + `excp_vector` 后 `trap` 进入（同 `tests/arch/hart/cfx15.S`）。
 @@
-@@ 两轴放行（`contract-see §3`）：先由 `perm_mon`（monitor 里、源 cfx = hmon）
+@@ 两轴放行（`contract-see`）：先由 `perm_mon`（monitor 里、源 cfx = hmon）
 @@ 打开目标 cfx 的 hypv 源掩码（`DIV-07` 关闭后 hypv 也判权），body 回到
 @@ cfx_power/hypv 后把 `cfx_time`/`cfx_hart` 的三行源掩码全放开（0 = 允许所有
 @@ 源），并清各自 `cg3 rc12` 的对应 cg 位（`cfx_time` → bit10、`cfx_hart` →
@@ -38,7 +38,7 @@
 
 	.include "tests/shared/asm/signature.inc"
 	.include "tests/shared/asm/perm_hypv.inc"
-	@@ hmon 帧槽常量（`spec/Kaiwu §6.2` 数据页；RTL 用的是共享 Tiny 固件）
+	@@ hmon 帧槽常量（`spec/Kaiwu` 数据页；RTL 用的是共享 Tiny 固件）
 	.include "tests/shared/asm/machine-tiny.inc"
 
 	.equ	ENTRY,   0x0fff00002000
@@ -48,7 +48,7 @@
 	@@ RTL 的 hmon 是**共享的 Tiny 保存-跳转处理器**（`make build-bootrom` 的
 	@@ `--hmon-elf $(TINY_BOOTROM_DIR)/hmon.elf`，`m16-chipyard-025`）：它的
 	@@ cause_id 槽 = 数据页 `+0x00`、回落点 = `+0x18`（`machine-tiny.inc` 的
-	@@ `HMON_DATA_BASE`/`HMON_FRAME_*`；`spec/Kaiwu §6.2`）。**不能用** QEMU/gem5 的
+	@@ `HMON_DATA_BASE`/`HMON_FRAME_*`；`spec/Kaiwu`）。**不能用** QEMU/gem5 的
 	@@ `FAULT_RECORD` —— RTL 本体开着 PTW，`0x7ffc_0000` 不在固件建的页表里（实测
 	@@ `CFXMEM [57] NONPTW` 循环）。
 
@@ -146,7 +146,7 @@ _start:
 	trap	cfx_umon, 0
 	swym	0
 	.else
-	@@ H：交付状态即 cfx_power / hypv，就地跑（`spec/Kaiwu §6.2`）
+	@@ H：交付状态即 cfx_power / hypv，就地跑（`spec/Kaiwu`）
 	jump	[rb0, time_body]
 	.endif
 

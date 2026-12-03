@@ -4,22 +4,22 @@
 @@ 输出、退出）在 `tests/arch/common/env-{hmon,smon,umon}/env.S`（m16-testcases-015/
 @@ 017），同一份 body 在三种模式下各跑一次，签名流三模式逐槽相同。
 @@
-@@ 观测面（`DADAO-12 §4.10`：`cfx_time` 是 per-system 全局时间计数器，只读、
+@@ 观测面（`DADAO-12`：`cfx_time` 是 per-system 全局时间计数器，只读、
 @@ **没有中断**）：
 @@
-@@   槽 0 `time_freq`（cg10 rc0）—— 测试机 1 GHz（`contract-see §3`）
+@@   槽 0 `time_freq`（cg10 rc0）—— 测试机 1 GHz（`contract-see`）
 @@   槽 1 `time_freq` 再读 —— RO 稳定
 @@   槽 2 `time_value`（cg10 rc1）单调：隔约 900 条指令后 `t1 >= t0` ⇒ 1
 @@   槽 3 严格递增：`t1 > t0` ⇒ 1（计数器不动即判 0）
 @@   槽 4 增量有界：两次读数的高 32 位差 ∈ {0,1} ⇒ delta < 2^33 ⇒ 1
 @@        （真实间隔是数百~数万 count；该界只拦「跳到完全不同的量级」）
-@@   槽 5 epoch 合理：`t0` 高位置 0 ⇒ 1（`contract-see §3`：复位后从 0 起算）
+@@   槽 5 epoch 合理：`t0` 高位置 0 ⇒ 1（`contract-see`：复位后从 0 起算）
 @@   槽 6 同基准：`cfx_hart cg8 rc4 cycle` 不早于紧邻的 `time_value` 读数 `t2`
-@@        且同一 2^32 窗口 ⇒ 1（`contract-see §3`：两者同基准、1 count = 1 ns；
+@@        且同一 2^32 窗口 ⇒ 1（`contract-see`：两者同基准、1 count = 1 ns；
 @@        单 hart 下读数相等，因此本用例只能判「同基准」，不能判两者不等）
 @@
 @@ **cfx34 没有中断，本 body 不测中断**：不写 `timer_cmp`/`timer_ctrl`（那是
-@@ `cfx_hart §4.7` 的 per-hart 定时器）、不等待任何投递；`§4.10` 在 `cg10` 上
+@@ `cfx_hart` 的 per-hart 定时器）、不等待任何投递；在 `cg10` 上
 @@ 只定义 rc0/rc1，其余 rc 的读在 `arch-time-002` 判 `CFXREG`。
 @@
 @@ 寄存器约定：body 用 rd5–rd14、rb2（环境保留 rb1 = 栈、rb6 = 退出例程、

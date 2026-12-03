@@ -3,16 +3,16 @@
 @@ 目的：用**可失败**的访客侧断言覆盖「Kaiwu-Vast 的地基」两条语义，且判据的
 @@ 位号不写死在本文件里：
 @@
-@@   A 寄存器面（`DADAO-12 §4.5` / `contract-tlb` TLB-03/TLB-04）
+@@   A 寄存器面（`DADAO-12` / `contract-tlb` TLB-03/TLB-04）
 @@     1 `cg8 rc8`（`cfx_ptw_enable`）复位 = 0；写 1 读 1；写 0 读 0
 @@     2 `cg9 rc0`（`cfx_ptw_ptbr`）写全 1 ⇒ 读回 `[63:56]=0`、`[55:16]=1`、`[15:0]=0`
 @@     3 `cg12 rc1`（`tlb_asid`）写全 1 ⇒ 读回 `0xFFFF`（`[63:16]` 读 0）
 @@     4 `cg12 rc2`（`tlb_addr_start`）写全 1 ⇒ 读回 `VA[41:0]`（42 位）
 @@     5 `cg12 rc3`（`tlb_addr_size`）整 64 位往返
 @@     6 `cg12 rc0`（`tlb_control`，WO）写 `none` 与 `clean` 各一次**不报错**
-@@     7 `cfx_ptw` 块 0 = SRAM：`cg6 rc0..rc3`（desc/start/size/attr）= machine.yaml（`DADAO-12 §3.7`）
+@@     7 `cfx_ptw` 块 0 = SRAM：`cg6 rc0..rc3`（desc/start/size/attr）= machine.yaml（`DADAO-12`）
 @@
-@@   B 地址路由（`contract-tlb §10` TLB-40/TLB-41/TLB-42）
+@@   B 地址路由（`contract-tlb` TLB-40/TLB-41/TLB-42）
 @@     8 `ptw_enable = 0` 时核内地址（hmon SRAM）照常读写 ⇒ 只有 `addr[47:42] = 0`
 @@       才可能被翻译（TLB-40）
 @@     9 `ptw_enable = 1` 时同一核内访问仍成功 ⇒ 核内地址**不进** PTW/TLB（TLB-40）
@@ -34,7 +34,7 @@
 @@ 24 B，多一条 `sub.o`/`add.si` 求跳跃目标），`ptw_regs.lds` 对每个用例回读校验。
 @@
 @@ **本探针只能在 `WumingVastConfig` 上跑**：`Kaiwu-Tiny` 不实现 `cfx_ptw`
-@@（`contract-see §3`），第一条 `cfx2rd cfx_ptw, cg8, rc8` 就是 CFXREG。
+@@（`contract-see`），第一条 `cfx2rd cfx_ptw, cg8, rc8` 就是 CFXREG。
 @@
 @@ 用法：
 @@   llvm-mc --triple=dadao-unknown-elf -filetype=obj -I . ptw_regs.S -o ptw_regs.o
@@ -74,23 +74,23 @@
 	cfx2rd	cfx_ptw, cg8, rc8, rd5
 	__CHECK_RD	3, rd5, 0
 
-	@@ PTBR：只存 PPN[55:16]，[15:0] 强制 0、[63:56] 保留 0（§4.5）
+	@@ PTBR：只存 PPN[55:16]，[15:0] 强制 0、[63:56] 保留 0
 	set.rd	rd6, 0xFFFFFFFFFFFFFFFF
 	cfx2rc	cfx_ptw, cg9, rc0, rd6
 	cfx2rd	cfx_ptw, cg9, rc0, rd5
 	__CHECK_RD	4, rd5, 0xFFFFFFFFFF0000
 
-	@@ ASID：[15:0]，[63:16] 读 0（§4.5）
+	@@ ASID：[15:0]，[63:16] 读 0
 	cfx2rc	cfx_ptw, cg12, rc1, rd6
 	cfx2rd	cfx_ptw, cg12, rc1, rd5
 	__CHECK_RD	5, rd5, 0xFFFF
 
-	@@ addr_start：VA[41:0]（§4.5）
+	@@ addr_start：VA[41:0]
 	cfx2rc	cfx_ptw, cg12, rc2, rd6
 	cfx2rd	cfx_ptw, cg12, rc2, rd5
 	__CHECK_RD	6, rd5, 0x3FFFFFFFFFF
 
-	@@ addr_size：整 64 位往返（§4.5）
+	@@ addr_size：整 64 位往返
 	set.rd	rd6, 0x123456789ABCDEF0
 	cfx2rc	cfx_ptw, cg12, rc3, rd6
 	cfx2rd	cfx_ptw, cg12, rc3, rd5

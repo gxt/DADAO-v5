@@ -1,13 +1,13 @@
 @@ escape_escalation.S — RTL `escape cfxHA` 判据探针（`m18-chipyard-002`）
 @@
 @@ 目的：在 **Kaiwu-Vast RTL** 上覆盖 `escape` 的三条退出前判据
-@@ （`spec/DADAO-12 §5.1/§5.3`，`ADR-0061` R3）：
+@@ （`spec/DADAO-12`，R3）：
 @@   1. `rc2` **整字**写入目标模式 monitor 的 `cg15 rc2`（增量写反例会残留旧位）；
 @@   2. 目标模式升权（`rc8 > inner_run_mode`）⇒ 当前 cfx 的 `CFXESC`，不改任何状态；
 @@   3. 目标 cfx 未实现（`rc9 = 6`）⇒ 当前 cfx 的 `CFXESC`；
 @@   4. `imms18 != 0` ⇒ `ILLI`（进入当前运行模式 monitor）。
 @@
-@@ 环境：RTL 固定 BootROM 以 cfx_power / hypv 交付 ENTRY（`spec/Kaiwu §6.2`）；
+@@ 环境：RTL 固定 BootROM 以 cfx_power / hypv 交付 ENTRY（`spec/Kaiwu`）；
 @@ `PERM_MON_OPEN` 先以 cfx_hmon 放行目标 cfx 的 hypv 掩码，再回到 cfx_power。
 @@ 探针把 cfx_smon 的 hypv 向量/switch 设为 s_entry/supv 后 `trap cfx_smon`，
 @@ 于是从 supv 发起升权/非法目标的 `escape`。成功 = `SYS_EXIT 0`；失败码：

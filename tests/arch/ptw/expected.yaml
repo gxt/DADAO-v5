@@ -11,17 +11,17 @@
 #   `ptw_carrier_tlb.py --selfcheck` 与驱动双向核对（缺项/多项/名不符即 FAIL）。
 #
 # 判据来源（不写魔数）：
-#   * cause 值与大类归属：`.tao/contracts/contract-see.md` §6.1；
-#   * 子原因位号：`.tao/contracts/contract-see.md` §6.1.1（与 `spec/DADAO-12 §4.5` 逐位核对）；
-#   * TLB 行为：`.tao/contracts/contract-tlb.md`（TLB-nn）与 `spec/DADAO-12 §2.2.x/§4.5/§5.2`。
+#   * cause 值与大类归属：`.tao/contracts/contract-see.md`；
+#   * 子原因位号：`.tao/contracts/contract-see.md`（与 `spec/DADAO-12` 逐位核对）；
+#   * TLB 行为：`.tao/contracts/contract-tlb.md`（TLB-nn）与 `spec/DADAO-12`。
 #
 # 观测通道：guest 内自检（`cfx2rd` 读 `cfx_hmon` `cg4 rc3/rc4`、`cfx_ptw cg8 rc4`、PTE 回读、数据标记），
 #   退出码 = semihosting SYS_EXIT：`0x00` 通过，`0x01`–`0x7F` = 「该镜像内第 N 条断言失败」
-#   （每个检查是独立镜像，驱动按所跑检查解码；`ADR-0004 D5.8`）。
+#   （每个检查是独立镜像，驱动按所跑检查解码）。
 #
 # checks[].cause = 期望的同步 cause（`none` = 该检查不得产生任何异常；
-#   `PTWFAULT` = 页表故障，`1<<15`，细节在 `cfx_ptw cg8 rc4` — DADAO-12 §3.5/§4.5）；
-# checks[].subcause = `contract-see §6.1.1` 的 `cg8 rc4` 细节位符号名（`null` = 无细节）；
+#   `PTWFAULT` = 页表故障，`1<<15`，细节在 `cfx_ptw cg8 rc4` — DADAO-12）；
+# checks[].subcause = `contract-see` 的 `cg8 rc4` 细节位符号名（`null` = 无细节）；
 # checks[].info = `cause_info` 语义（`address` = 访存地址；`pte_pa` = PTE 物理地址；
 #   `inst` = 触发指令编码；`none` = 无异常）。
 # checks[].signature = 已接线检查的签名流期望（每观测点一个值，16 进制；`m16-testcases-002`）。
@@ -329,9 +329,9 @@ cases:
     info: address
     source: [ADR-0004 D5.6, contract-see §6.1, spec/DADAO-12 §2.1, §5.2, contracts/opcodes.yaml]
 
-# 超页 / 小页缺失（m20-testcases-022）：`spec/DADAO-12 §2.2.6` 优先级第 2/3/5 级的
+# 超页 / 小页缺失（m20-testcases-022）：`spec/DADAO-12` 优先级第 2/3/5 级的
 # 四类触发条件各补「数据」「取指」一条；`page_miss`（MISSDGP/MISSIGP）由 010 覆盖。
-# 细节位名由 §2.2.6 清单按 `MISS{I,D}` 前缀分取指/数据（`ptw_geometry` 现场解析），
+# 细节位名清单按 `MISS{I,D}` 前缀分取指/数据（`ptw_geometry` 现场解析），
 # 本清单只登记符号名；`cause` 恒 `PTWFAULT`（`1<<15`），`info` = 访问 VA。
 - id: arch-ptw-016
   only: ptw_data_super_miss
@@ -394,8 +394,8 @@ cases:
     source: [spec/DADAO-12 §2.2.2 第三步（GPF 位=0）, "spec/DADAO-12 §2.2.4（VA[15:13] 选位）", §2.2.6 第 5 级, contract-see §6.1.1]
 
 # monitor 异常帧：连续进入 / 嵌套进入（`m20-testcases-024`；S1「连续/嵌套进入」缺口）
-# 判据来源：`spec/DADAO-12 §5.2`（第 3/4 步的计数与 cg4/cg5）、`§5.3`（escape
-# 取 cg5 rc3、cg7 rc5 递增）、`§5`「异常嵌套由软件解决」（硬件单帧、软件快照）。
+# 判据来源：`spec/DADAO-12`（第 3/4 步的计数与 cg4/cg5）、（escape
+# 取 cg5 rc3、cg7 rc5 递增）、「异常嵌套由软件解决」（硬件单帧、软件快照）。
 # 每个 case 有多种进入原因，`checks[].cause` 记**第一次进入**的原因（判据本身在
 # guest 内逐帧断言；本清单只登记「这个检查以哪类异常开局」，由 `--selfcheck` 双向核对）。
 - id: arch-ptw-022

@@ -1,12 +1,12 @@
 # `tests/arch/time/` — cfx_time（cfxha 34）arch 用例
 
-`cfx_time` 是 **per-system 全局时间计数器**（`DADAO-12 §4.10`）：只读、自由运行、
-**没有中断**。per-hart 的定时器比较与 `TIMER` 中断在 `cfx_hart`（`§4.7`，
+`cfx_time` 是 **per-system 全局时间计数器**（`DADAO-12`）：只读、自由运行、
+**没有中断**。per-hart 的定时器比较与 `TIMER` 中断在 `cfx_hart`（
 `tests/arch/hart/`）——本目录不配置、不等待任何中断。
 
 | 文件 | 作用 |
 | --- | --- |
-| `time_oracle.py` | **唯一**期望值来源：现场从 `spec/DADAO-12 §1/§4.10`、`contract-see §3/§6.1`、`spec/Kaiwu §7.1` 派生 cfxha/cg/rc/RO/freq/CFXREG/模式编码，给出两条 case 的槽序与静态期望（含原始读数复核函数 `check_time_value`） |
+| `time_oracle.py` | **唯一**期望值来源：现场从 `spec/DADAO-12`、`contract-see`、`spec/Kaiwu` 派生 cfxha/cg/rc/RO/freq/CFXREG/模式编码，给出两条 case 的槽序与静态期望（含原始读数复核函数 `check_time_value`） |
 | `time.body.S` | `arch-time-001` 的 body（env 机制，三种模式各跑一次）：`time_freq` 与 RO 再读、隔约 900 条指令两次读 `time_value` 的**单调/严格递增/增量有界/epoch 高位**、与 `cfx_hart cg8 rc2 cycle` 的**同基准** |
 | `time_reject.body.S` | `arch-time-002` 的 body（只 hmon）：`cg10 rc2`/`rc63` 保留 rc 读、`rc0`/`rc1` 的 RO 写 ⇒ `CFXREG`；被拒的写不改 `time_freq` |
 | `check_time.py` | QEMU/gem5 驱动（`run_arch.py` 的 `kind: driver`）：用 `common/env-{hmon,smon,umon}` 装镜像、跑引擎、按 `-d cpu` 的 `MODE:` 核对运行模式、逐槽比对签名流 |
@@ -17,14 +17,14 @@
 ## 两条 case（`tests/arch.yaml`，`level: full`）
 
 - **`arch-time-001`**（7 槽，`hmon`/`smon`/`umon` 各跑一次；`cfx_access: [time, hart]`）
-  1. `time_freq`（cg10 rc0）= 1 GHz（`contract-see §3`：1 count = 1 ns）；
+  1. `time_freq`（cg10 rc0）= 1 GHz（`contract-see`：1 count = 1 ns）；
   2. `time_freq` 再读（RO 稳定）；
   3. 单调：隔约 900 条指令后 `t1 >= t0`；
   4. 严格递增：`t1 > t0`（计数器不动即判红）；
   5. 增量有界：两次读数的高 32 位差 ∈ {0,1} ⇒ `delta < 2^33`；
-  6. epoch 合理：`t0` 高位置 0（`contract-see §3`：复位后从 0 起算）；
+  6. epoch 合理：`t0` 高位置 0（`contract-see`：复位后从 0 起算）；
   7. 同基准：`cfx_hart cg8 rc2 cycle` 不早于紧邻的 `time_value` 读数且同一 2^32
-     窗口（`contract-see §3`：「与 `cfx_time_value` 同基准、单 hart 下读数相等」
+     窗口（`contract-see`：「与 `cfx_time_value` 同基准、单 hart 下读数相等」
      ⇒ 只能判同基准，**不判两者不等**）。
 - **`arch-time-002`**（6 槽，只 `hmon`；`cfx_access: [time]`）：`time_freq`、
   `cg10 rc2`/`rc63` 读、`rc0`/`rc1` 写 ⇒ 四个 `CFXREG`（cause = `1 << 2`）、
@@ -66,5 +66,5 @@ python3 tests/arch/time/check_time_rtl.py --only arch-time-001 --mode smon
   `CFXREG`，故驱动只在 gem5 上跳过对 cfx5 的收窄（`ENV_PERM_SKIP_NARROW_5`）——
   未实现 cfx 的访问本身已是 `CFXREG`，fail-closed 性质不变。
 - **本用例不断言两计数器不等**：单 hart 测试机上 `cfx_time_value` 与
-  `cfx_hart cycle` 同基准且读数相等（`contract-see §3`），「per-system vs per-hart」
+  `cfx_hart cycle` 同基准且读数相等（`contract-see`），「per-system vs per-hart」
   的差异要等多 hart（`cfx_time` 全 hart 共享、`cycle` 各自计数）才有观测面。

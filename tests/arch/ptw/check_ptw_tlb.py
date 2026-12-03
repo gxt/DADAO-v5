@@ -3,8 +3,8 @@
 
 判据不保存期望常量：页表几何、PTE 值与数据 magic 全部从
 `tests/arch/ptw/gen_ptw_tlb_tables.py` 现场取；cause 大类与高位位图位号从
-`.tao/contracts/contract-see.md` §6.1/§6.1.1 解析并与 `spec/DADAO-12 §3.6`
-逐位互校（扁平模型见 `ADR-0062 D1/D3`）。
+`.tao/contracts/contract-see.md` 解析并与 `spec/DADAO-12`
+逐位互校（扁平模型`/D3`）。
 
 判据分两层：
   * **结果缓冲**（`__REC` 记录）：逐条等于生成器算出的期望值（命中读旧数据、
@@ -51,8 +51,8 @@ def load_geometry():
 
 def bit_table(root: pathlib.Path) -> dict:
     """Cause classes + flat high-bitmap bits, parsed from the contract (reuse
-    the PTW checker's parser, which cross-checks `spec/DADAO-12 §3.6` and
-    `ADR-0062` flat invariants)."""
+    the PTW checker's parser, which cross-checks `spec/DADAO-12` and
+     flat invariants)."""
     mod = _load("ptw_regs_bits", HERE / "check_ptw_regs.py")
     return mod.bit_table(root)
 
@@ -166,7 +166,7 @@ def log_problems(log_text: str, g, table: dict, or_only: bool,
 
 def structure_problems(recs: list, table: dict, or_only: bool,
                        expect_adwb: bool) -> list:
-    """Flat layout rules (`DADAO-12` §3.6 (五); `ADR-0062` D1) on ADWBFAIL frames."""
+    """Flat layout rules (`DADAO-12` (五); D1) on ADWBFAIL frames."""
     problems = []
     if expect_adwb and or_only:
         reserved = (1 << 7) | (0xFF << 8) | (1 << 25) | (0x3F << 26)

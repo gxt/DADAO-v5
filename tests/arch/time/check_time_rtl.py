@@ -22,7 +22,7 @@ step5 固件把 cause 写进 profile 的 `FAULT_RECORD` 并从 `cause_ip + 4` �
 
   1. **签名流**：逐槽等于 `time_oracle.expected()`（契约常量 + 探针谓词）；
   2. **运行模式**：`+verbose` 的 `cfx2 …` trace 里，`ha = cfx_time` 的访问
-     `mode=` 必须全部等于请求模式（`spec/Kaiwu §7.1` 的编码）——不由探针自述；
+     `mode=` 必须全部等于请求模式（`spec/Kaiwu` 的编码）——不由探针自述；
   3. **原始读数复核**：trace 里的 `ha=34 cg=10 rc=1` 读数据（`data=`）按出现
      顺序取出 `t0/t1/t2`，`ha=15 cg=8 rc=4` 取出 `cycle`，交给
      `time_oracle.check_time_value` **重新判**单调 / 严格递增 / 增量有界 /

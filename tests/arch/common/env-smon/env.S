@@ -52,7 +52,7 @@
 	.equ	ENV_TAIL,      ENTRY + 0x2000
 	.endif
 
-	@@ 签名区与栈在 cfx_smon SRAM（§2.1 表 cfx2 行）。supv 下源 cfx 仍是
+	@@ 签名区与栈在 cfx_smon SRAM（表 cfx2 行）。supv 下源 cfx 仍是
 	@@ cfx_hmon(3)，cfx2 的 supv 行必须允许源 cfx3，否则权限准备会把它当
 	@@ 「未声明」收窄 ⇒ body 写签名区得 CFXPERM。按声明项打开/还原（范围仅
 	@@ smon 自身 SRAM，不改 cfx_perm.inc 的缺省口径）。
@@ -75,8 +75,8 @@
 	@@ 签名区（cfx_smon SRAM，0x0bff_…）并 dump，否则 0xE1 路径自身死循环。
 	.equ	ENV_SMON_HV_MASK, (0xFFFFFFFFFFFFFFF7 & ~0x1)
 
-	@@ 清 <name> 的 cg<row> rc1–rc3 源位（cfxmem/cfxreg/cfxexe，`contract-see §3`；
-	@@ `CFXPERM` 的 info 语义见 `§6.1`）并逐类回读校验。只在 hypv 执行（降模式
+	@@ 清 <name> 的 cg<row> rc1–rc3 源位（cfxmem/cfxreg/cfxexe，`contract-see`；
+	@@ `CFXPERM` 的 info 语义）并逐类回读校验。只在 hypv 执行（降模式
 	@@ 之前）；失败复用 cfx_perm.inc 的 0xE2 fail-closed（rd11 = cfxha、rd12 = row/rc）。
 .macro	ENV_OPEN_SRC_RC name, ha, row, idx, rc
 	cfx2rd	\name, cg\row, \rc, rd6

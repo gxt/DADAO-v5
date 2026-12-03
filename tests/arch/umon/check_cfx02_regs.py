@@ -4,24 +4,24 @@ RTL 探针判据（`m16-chipyard-019`）。
 
 判据**不保存**寄存器复位值/位域/cfx 编号：每次运行现场从
 
-  * `spec/DADAO-12-SEE-主管系统运行环境.md` §2.1（cfx0 无内部空间、smon 的
-    64 KiB SRAM）与 §3.1/§3.3/§3.4（模式行 `switch_run_mode` 初值）、§3.6
-    （异常帧/pending 初值）、§3.7（暂存寄存器数量 2..64）、§3.8（cg7 位域）
+  * `spec/DADAO-12-SEE-主管系统运行环境.md`（cfx0 无内部空间、smon 的
+    64 KiB SRAM）与（模式行 `switch_run_mode` 初值）、
+    （异常帧/pending 初值）、（暂存寄存器数量 2..64）、（cg7 位域）
     解析；
-  * `.tao/contracts/contract-see.md` §3（四类同步 mask 初值、`cg0`–`cg3 rc4`
+  * `.tao/contracts/contract-see.md`（四类同步 mask 初值、`cg0`–`cg3 rc4`
     不定义、`cg8 rc1` 异步来源掩码初值全 1、`cg_reg_deleg` 复位与 bit3、
-    smon/hmon 空间块、cfx0 无空间）与 §6.1（`CFXREG` 位号）解析；
+    smon/hmon 空间块、cfx0 无空间）与（`CFXREG` 位号）解析；
 
 再构造期望记录。探针只把实测值 `__REC` 进结果缓冲，因此判据与 RTL 不共享任何
 期望常量（`AGENTS.md`「Independent oracle」）。
 
 记录顺序 = `tests/arch/umon/cfx02_regs.S` 的 `__REC` 顺序：
-  cfx0  A 模式行 / B 四 mask 独立 / C cg3 rc12 / D cg4·cg5·cg6·cg8
+  cfx0 A 模式行 / B 四 mask 独立 / C cg3 rc12 / D cg4·cg5·cg6·cg8
         E cg7 与空帧 / G 四个 CFXREG（含 `cg0 rc4` 保留）
-  cfx2  F cg3·cg0·cg4·cg6·cg8·cg7 / G' 三个 CFXREG（含 `cg3 rc4` 保留）
+  cfx2 F cg3·cg0·cg4·cg6·cg8·cg7 / G' 三个 CFXREG（含 `cg3 rc4` 保留）
 
 `scratch_regs_num`（cg4 rc6）是规范允许 2..64 的实现自选值，探针只读回它；
-判据按 §3.7 的范围校验（`range` 记录），不写死 Kaiwu-Vast 的选择。
+判据范围校验（`range` 记录），不写死 Kaiwu-Vast 的选择。
 
 用法：
   check_cfx02_regs.py --stream FILE [--root DIR]
@@ -62,14 +62,14 @@ def parse(root: pathlib.Path) -> dict:
     see_spec = _read(root / "spec" / "DADAO-12-SEE-主管系统运行环境.md")
     see = _read(root / ".tao" / "contracts" / "contract-see.md")
 
-    # cfx0 umon: no internal space (`DADAO-12 §2.1` first paragraph).
+    # cfx0 umon: no internal space (`DADAO-12` first paragraph).
     _need(r"`cfx0`（umon）没有内部地址空间", see_spec,
-          "DADAO-12 §2.1 cfx0 no-space sentence")
+          "DADAO-12 cfx0 no-space sentence")
     umon_id = 0
 
-    # cfx2 smon: the §2.1 table row carries number, base and size.
+    # cfx2 smon: the table row carries number, base and size.
     m = _need(r"\|\s*(\d+)\s*\|\s*smon\s*\|\s*`0x([0-9a-fA-F_]+)`\s*\|\s*"
-              r"(\d+)\s*KiB\s*\|\s*SRAM", see_spec, "DADAO-12 §2.1 smon row")
+              r"(\d+)\s*KiB\s*\|\s*SRAM", see_spec, "DADAO-12 smon row")
     smon_id = int(m.group(1))
     smon_base = int(m.group(2).replace("_", ""), 16)
     smon_size = int(m.group(3)) << 10
@@ -77,43 +77,43 @@ def parse(root: pathlib.Path) -> dict:
         raise SystemExit("check_cfx02_regs: smon is cfx%s, expected 2" % smon_id)
     del m
 
-    # Four sync masks (ordinary cfx) and the two all-ones masks (`contract-see §3`).
+    # Four sync masks (ordinary cfx) and the two all-ones masks (`contract-see`).
     m = _need(r"四类同步 mask 初值：power 与普通 cfx `0x([0-9a-fA-F_]+)`",
-              see, "contract-see §3 mask reset")
+              see, "contract-see mask reset")
     mask_reset = int(m.group(1).replace("_", ""), 16)
     _need(r"`cfx0`–`cfx3` 的 `cg8 rc1`（异步来源掩码）初值全 1", see,
-          "contract-see §3 all-ones async mask")
+          "contract-see all-ones async mask")
     _need(r"`cg0`–`cg3 rc4` 不定义（保留）", see,
-          "contract-see §3 rc4 reserved")
+          "contract-see rc4 reserved")
 
     # cg_reg_deleg: reset all ones, bit3 hardware-fixed 1.
     _need(r"`cfx_⟨cfxname⟩_hypv_cg_reg_deleg`（`cg3 rc12`，复位全 1、RW）", see,
-          "contract-see §3 cg_reg_deleg reset")
-    _need(r"`bit3` 硬件固定 1", see, "contract-see §3 cg_reg_deleg bit3")
+          "contract-see cg_reg_deleg reset")
+    _need(r"`bit3` 硬件固定 1", see, "contract-see cg_reg_deleg bit3")
 
-    # switch_run_mode reset per mode row (`DADAO-12` §3.1/§3.3/§3.4 tables).
+    # switch_run_mode reset per mode row (`DADAO-12` tables).
     def mode_switch(cg: int) -> int:
         m = _need(r"^\|\s*%d\s*\|\s*8\s*\|[^|\n]*\|[^|\n]*\|\s*(\d+)"
                   % cg, see_spec,
                   "DADAO-12 cg%d rc8 switch_run_mode row" % cg, re.M)
         return int(m.group(1))
 
-    # excp_vector write drops the low two bits (`DADAO-12` §3.4).
+    # excp_vector write drops the low two bits (`DADAO-12`).
     _need(r"值\[1:0\]`?\s*←\s*0|`value\[1:0\]`?\s*←\s*0", see_spec,
-          "DADAO-12 §3.4 vector low-bit drop")
+          "DADAO-12 vector low-bit drop")
 
-    # cg7 bit fields (`DADAO-12` §3.8).
+    # cg7 bit fields (`DADAO-12`).
     _need(r"`bit0 = exists`.*?`bit1 = SRAM`", see_spec,
-          "DADAO-12 §3.8 desc bits", re.S)
+          "DADAO-12 desc bits", re.S)
     desc = (1 << 0) | (1 << 1)
     _need(r"`bit0 = R`、`bit1 = W`、`bit2 = X`", see_spec,
-          "DADAO-12 §3.8 attr bits")
+          "DADAO-12 attr bits")
     attr = (1 << 0) | (1 << 1) | (1 << 2)
 
-    # Scratch count range (`DADAO-12` §3.7).
-    _need(r"至少 2 个、最多 64 个", see_spec, "DADAO-12 §3.7 scratch range")
+    # Scratch count range (`DADAO-12`).
+    _need(r"至少 2 个、最多 64 个", see_spec, "DADAO-12 scratch range")
 
-    # Cause bits (`contract-see` §6.1 / §6.1.1).
+    # Cause bits (`contract-see`).
     m = _need(r"\|\s*`1 << (\d+)`\s*\|\s*`CFXREG`", see, "contract-see CFXREG bit")
     cfxreg_bit = int(m.group(1))
 

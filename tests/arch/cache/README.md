@@ -7,7 +7,7 @@
 | --- | --- |
 | `cfx5_regs.S` | `WumingVastConfig` 上的 cfx5 寄存器面探针：读 `cache_exist`/`cache_enable`，写读 `cache_enable`/`cache_addr_start`/`cache_addr_size`，`cache_ctrl` 的 no-op / 合法 / 非法编码，以及读 WO、写 RO、保留 rc 的 `CFXREG` |
 | `cfx5_regs.lds` | 固定 `ENTRY` 布局 + 四个故障例的「回落点 = aip + 16」链接器回读断言 |
-| `check_cfx5_regs.py` | 独立判据：期望值现场取自 `.tao/contracts/contract-cache.md` / `contract-see.md` §6.1 / `contracts/opcodes.yaml`；`--self-test` 对每条记录做可达 FAIL 证明 |
+| `check_cfx5_regs.py` | 独立判据：期望值现场取自 `.tao/contracts/contract-cache.md` / `contract-see.md` / `contracts/opcodes.yaml`；`--self-test` 对每条记录做可达 FAIL 证明 |
 | `cfx5_maint.S` | 维护命令探针：I 侧（clean no-op / invalidate 单行与区间 / flush）、D 侧（invalidate 丢弃脏行 / clean 写回 / flush 写回+删除；PA 单行、PA 区间、all）、`cache_enable=0` 不维护、无行/不可缓存 PA 无效果、非法编码 ⇒ `CFXREG`；D 侧真值以**取指端口**独立观测 |
 | `cfx5_maint.lds` | 探针自己的链接布局：核内 SRAM 的 `.text`/`.faultpad`/`.testdata` + PA RAM 的页表/数据行/代码行；三个故障例的回落点 ASSERT |
 | `gen_cfx5_maint_tables.py` | 几何/页表/控制字/magic/期望值单一真源（控制字三维字段与 CFXREG 位号现场取自合约）；`--check-geometry` 自检行分组与区间不跨页 |
@@ -43,7 +43,7 @@ python3 tests/arch/cache/check_cfx5_maint.py \
 
 寄存器面/维护命令通过 `run_arch.py --cfx 5` 在 QEMU / gem5 / RTL 上跑**同一组
 case、同一槽序**；期望值由 `cache_oracle.py` 现场从 `contract-cache` /
-`contract-see §6.1` / `contracts/opcodes.yaml` 派生，登记在 `expected.yaml`。
+`contract-see` / `contracts/opcodes.yaml` 派生，登记在 `expected.yaml`。
 
 | case | 内容 | 模式 | 槽 | 来源条款 |
 | --- | --- | --- | --- | --- |
@@ -62,7 +62,7 @@ case、同一槽序**；期望值由 `cache_oracle.py` 现场从 `contract-cache
 | `expected.yaml` | 签名流登记（与 `cache_oracle` 双向核对） |
 | `rtl-coverage.yaml` | RTL 覆盖/缺口（`arch-cache-004` = `cache-model=off` 无 RTL 开关 ⇒ gap） |
 
-**I+D 同选（`ISS-517`，CACHE-21）**：控制字的**操作（`[1:0]`）与范围（`[3:2]`）
+**I+D 同选（CACHE-21）**：控制字的**操作（`[1:0]`）与范围（`[3:2]`）
 两维由两侧共用**，`[15:14] = 11` 只多选了一个侧，不会让两侧各带一套操作
 （`contract-cache` CACHE-09/10）⇒ 「同选 + 合法操作」只有三条命令：
 
@@ -99,7 +99,7 @@ case、同一槽序**；期望值由 `cache_oracle.py` 现场从 `contract-cache
 
 两条 case 的期望值**未改**：它们本来就从契约派生，`cache_oracle.py` 的现场派生
 不变。错的是 QEMU/gem5 载体 `cache.body.S` 的 `REC_CAUSE`——它按旧口径读
-`cg4 rc2`/`rc4`，而 `DADAO-12 §3.5` 的现行布局是 `rc0`–`rc3` 入口记录
+`cg4 rc2`/`rc4`，而 `DADAO-12` 的现行布局是 `rc0`–`rc3` 入口记录
 （**`rc2` = prev ip**）、`rc4` = `excp_cause_id`、`rc5` = `excp_cause_info`。
 于是每个 `CFXREG` 对槽变成「prev ip, cause id」⇒ 自槽 1 起逐槽错位
 （003 槽 1 实得 `0x101060` = 故障指令地址，契约为 `cause_id = 4`）。现载体读
@@ -108,7 +108,7 @@ case、同一槽序**；期望值由 `cache_oracle.py` 现场从 `contract-cache
 逐槽来源（值由 `cache_oracle.expected()` 现场派生，见 `SLOTS` 槽名）：
 
 - 003 槽 0 = `cache_exist` 读回（CACHE-03/27）；槽 1/2 = 读 WO `cache_ctrl`
-  的 `CFXREG` cause_id/`cause_info`（CACHE-03/14 + `contract-see §6.1`：
+  的 `CFXREG` cause_id/`cause_info`（CACHE-03/14 + `contract-see`：
   `cause_info` = 该指令 32 位编码，由 `contracts/opcodes.yaml` 的 `cfx2rd`
   位域拼出）；槽 3/4 = 写 RO `cache_exist`（`cfx2rc`）；槽 5/6 = 保留 rc
   （CACHE-04）；槽 7/8 = `[3:2]=11` 保留范围（CACHE-14，`cfx2rc` 编码）；
