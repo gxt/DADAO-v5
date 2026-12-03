@@ -766,9 +766,9 @@
   - testcases
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-integ-008（DRIVER 指向 tests/ee-user/run_libc_test_user.py + importlib 显式加载）；m20-testcases-048（代表数=类别数结构断言、全量/缺 DRIVER 注入红绿证据、关单）
   title: '【P2】`check-tset-libc-smoke` 的「代表集」逻辑实际失效：① `tests/ee-user/run_libc_test_smoke_user.py:33`
     的 `DRIVER` 指向不存在的 `tests/ee-user/run_libc_test_user_suite.py`（真实实现在 `run_libc_test_user.py`，`tools/testcases/`
     下那个是薄 wrapper）；② 同文件 `:36` 的 `import run_libc_test_user_suite as driver` 经 `sys.path`

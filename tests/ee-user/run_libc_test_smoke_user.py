@@ -108,6 +108,9 @@ def main() -> int:
         errs.append("代表集为空")
     if selected_categories != corpus_categories:
         errs.append(f"类别覆盖不全: 缺 {sorted(corpus_categories - selected_categories)}")
+    if len(selected) != len(corpus_categories):
+        errs.append(f"代表数与类别数不等: 代表 {len(selected)} / 类别 "
+                    f"{len(corpus_categories)}（每类应恰 1 例）")
     for category, _size, cid in selected:
         if cid.split("/")[0] != category:
             errs.append(f"代表 id 与类别不符: {category} -> {cid}")
