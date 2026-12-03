@@ -6,7 +6,7 @@
 **可并行分片**：否（`components/gem5` + `.work/source/gem5` 单写者；与 `m20-gem5-018` 串行/stacked）
 **预估**：3 h
 **档位**：中改（复核 ≤40 min；上游通用 futexFunc + 全 ISA 编译核对）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（私有 gem5 树；DADAO 实跑 + 全 ISA 编译核对）
 
 ## 背景（ISS-m20-004）

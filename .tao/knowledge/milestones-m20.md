@@ -40,7 +40,6 @@
 | m20-infra-030 | 2026-12-03 23:21 | 2–3 h | semid_ds 公共 ABI 回 u16（IPC 转换），关 ISS-m20-541 |
 | m20-integ-012 | 2026-12-03 22:46 | 4–6 h | SYS_CLOSE=A(no-op)/SYS_ELAPSED=A(宿主时钟)；SEE/SBI 0.8.4（等 013） |
 | m20-chipyard-014 | 2026-12-03 22:21 | 4 h | 签名 dump flush 竞争（ISS-m20-005 RTL 面；等 013） |
-| m20-gem5-019 | 2026-12-03 22:05 | 3 h | futex WAKE/REQUEUE EFAULT（通用 + DADAO，ISS-m20-004） |
 | m20-chipyard-013 | 2026-12-03 21:37 | 4–8 h | cfx0 无 SRAM（RTL 归零 + Kaiwu 笔误，N28 C） |
 | m20-llvm-010 | 2026-12-03 17:57 | 2–4 h | va_arg 128 位（fp128/int128）+ SigAtomicType=int |
 
@@ -48,6 +47,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-gem5-019 | 2026-12-04 02:14 | futex WAKE/REQUEUE 未映射返 EFAULT（ISS-m20-004） |
 | m20-infra-031 | 2026-12-04 00:42 | patch-tree 源结构自检（括号/文件尾，关 ISS-left-008） |
 | m20-testcases-053 | 2026-12-04 00:26 | linux soak 复测：020/021/022 未复现并关闭 |
 | m20-testcases-052 | 2026-12-04 00:17 | dynamic malloc-brk-fail 根因修复（ISS-m20-038） |
