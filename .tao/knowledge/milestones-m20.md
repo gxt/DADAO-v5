@@ -21,8 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-infra-034 | 1–2 h | writer_guard run 按 build root 派生组件（关 ISS-m20-552） |
-| m20-qemu-009 | 1–2 h | 共享 qemu 重建 + 450 bit32 运行时复测（关 ISS-m20-720） |
 | m20-infra-027 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（sa_mask/scope_id/sockopt/MINSIGSTKSZ/shminfo） |
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 | m20-infra-026 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
@@ -31,6 +29,8 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-034 | 2026-12-04 07:46 | 1–2 h | writer_guard run 按 build root 派生组件（关 ISS-m20-552） |
+| m20-qemu-009 | 2026-12-04 07:46 | 1–2 h | 共享 qemu 重建 + 450 bit32 复测（关 ISS-m20-720） |
 | m20-linux-016 | 2026-12-04 03:14 | 12–15 h | linux 剩余内核与长尾批（阶段 1：551/left-009/011/012） |
 
 ## 已验证
