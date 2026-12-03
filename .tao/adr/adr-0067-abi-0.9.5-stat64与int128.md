@@ -1,8 +1,8 @@
 # ADR-0067: ABI 0.9.5——stat64 与类型口径修订 + `__int128` 支持
 
-**状态**：Proposed（待用户逐条确认后才可 `Accepted`）
+**状态**：Accepted
 **日期**：2026-12-03
-**决策者**：用户（2026-12-03 裁定 0.9.5，不升 1.0；本 ADR 为裁决的落纸草案，逐条确认前不具约束力）
+**决策者**：用户（2026-12-03 裁定 0.9.5，不升 1.0；2026-12-03 逐条确认 D1–D6）
 **关联**：`ADR-0031`（其 `D6`「`i128` 不支持」由本 ADR `D5` 反转，**不就地改正文**）、`m20-spec-013`（0.9.5 落点）、`m20-infra-026`（stat64 实现）、`m20-infra-025`（ABI 类型宽度审计，前置盘点）
 **规范/文档落点**：`spec/DADAO-21 §2.1/§2.2/§传参/§返回值`、`.tao/contracts/contract-abi §1.7/§6.3`、`spec/DADAO-11`（AEE↔ABI 互锁版本）、`.tao/contracts/contract-syscall`（版本行）、根 `README.md` 版本表
 
@@ -46,6 +46,17 @@ DADAO 原生 64 位（LP64：`long`/指针/`size_t` 8B）。spec/契约现状存
 ### D6 版本号 0.9.4 → 0.9.5（互锁版本组）
 
 - `spec/DADAO-11`（AEE）、`spec/DADAO-21`（ABI）、`.tao/contracts/contract-abi`、`.tao/contracts/contract-syscall` 与根 `README.md` 版本表**五处一起升 0.9.5**（AEE↔ABI 互锁组内版本必须一致；contract-syscall 随 ABI 册版本线）。
+
+## 实施落点（0.9.5）
+
+- **D1**：`spec/DADAO-21 §2.1`（`struct stat` 家族 64 位）+ `contract-abi §1.7`。
+- **D2**：`spec/DADAO-21 §2.1`（`size_t` = `unsigned long`）+ `contract-abi §1.7`。
+- **D3**：`spec/DADAO-21 §2.2`（自然对齐；ABI 结构 8B）。
+- **D4**：`spec/DADAO-21 §2.1`（enum 默认 4B，值域需要时 8B）。
+- **D5**：`spec/DADAO-21 §2.1` / `§3.2.3` / `§3.2.4` / `§3.3` / `§3.4.1` + `contract-abi §6.3`。
+- **D6**：`spec/DADAO-11` / `spec/DADAO-21` / `contract-abi` / `contract-syscall` / 根 `README.md` 版本表 → 0.9.5。
+
+> 本 ADR 状态保持 `Proposed`；用户逐条确认后由主会话改为 `Accepted`，并在 `ADR-0031 D6` 加「由 ADR-0067 反转」注记（不改其正文）。
 
 ## Consequences
 

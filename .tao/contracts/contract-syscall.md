@@ -1,12 +1,12 @@
 # Linux syscall 映射合约（M8 用户态映射 + M14 内核侧接口）
 
-> **版本：0.9.4**（随 ABI 册 `DADAO-21` 版本线；M14 的**内核侧扩展** §8–§11 属 v5 自定内容，见下方「v5 扩展」注记，不计入本版本号）[DADAO-21 §4. 系统调用规范]
+> **版本：0.9.5**（随 ABI 册 `DADAO-21` 版本线；M14 的**内核侧扩展** §8–§11 属 v5 自定内容，见下方「v5 扩展」注记，不计入本版本号）[DADAO-21 §4. 系统调用规范]
 >
 > **v5 扩展（M14）**：§8–§11（`umon`/`jmon`/`smon` 入口与分工、errno 边界、`rb3=rbtp`、`lr/sc` 原子性前提）**不在 `DADAO-21` 正文内**，按 `DADAO-12/13/23`、`SimRISC-00/12`、`Kaiwu` 与 `ADR-0025` 归一化；其变更记录见 §12，版本号不随之变动（`check-spec-drift` 要求合约版本 == 上游册版本）。
 >
-> **来源**：`spec/DADAO-21-ABI-应用程序二进制接口.md`（0.9.4）§4 系统调用规范、§1 寄存器规范、§3.2 传参、§3.4 返回值；`spec/DADAO-22-SBI-主管系统二进制接口.md`（0.8.2）§1 调用约定、§2 用户态异常处理（umon / jmon）；**M14 内核侧**另引 `spec/DADAO-12-SEE-主管系统运行环境.md`（§3.1 / §3.2 / §3.3 / §3.4 / §3.5 / §3.8 / §5.1 / §5.2 / §5.3 / §2.2.6）、`spec/DADAO-23-HBI-超管系统二进制接口.md §1–§3`、`spec/SimRISC-00-指令系统设计.md §3.1`、`spec/SimRISC-12-其它指令.md §1`、`spec/Kaiwu-测试机运行环境.md §1.2`；决策 `.tao/adr/adr-0025-m8-scope-linux-compat.md`（`ADR-0025`，Accepted，`D1`/`D2`/`D6`/`D7`）；端序与 ELF machine id 引用 `.tao/contracts/contract-abi.md`（§1.7）、`.tao/contracts/contract-elf.md`；TLS 模型分工引用 `.tao/contracts/contract-dynlink.md`（§2.4 / §7）。号表口径之**上游参照** = Linux 内核 `7.2.10`（**内容溯源，非执行依赖**，锁定见 §1.2）。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）][ADR-0025]
+> **来源**：`spec/DADAO-21-ABI-应用程序二进制接口.md`（0.9.5）§4 系统调用规范、§1 寄存器规范、§3.2 传参、§3.4 返回值；`spec/DADAO-22-SBI-主管系统二进制接口.md`（0.8.2）§1 调用约定、§2 用户态异常处理（umon / jmon）；**M14 内核侧**另引 `spec/DADAO-12-SEE-主管系统运行环境.md`（§3.1 / §3.2 / §3.3 / §3.4 / §3.5 / §3.8 / §5.1 / §5.2 / §5.3 / §2.2.6）、`spec/DADAO-23-HBI-超管系统二进制接口.md §1–§3`、`spec/SimRISC-00-指令系统设计.md §3.1`、`spec/SimRISC-12-其它指令.md §1`、`spec/Kaiwu-测试机运行环境.md §1.2`；决策 `.tao/adr/adr-0025-m8-scope-linux-compat.md`（`ADR-0025`，Accepted，`D1`/`D2`/`D6`/`D7`）；端序与 ELF machine id 引用 `.tao/contracts/contract-abi.md`（§1.7）、`.tao/contracts/contract-elf.md`；TLS 模型分工引用 `.tao/contracts/contract-dynlink.md`（§2.4 / §7）。号表口径之**上游参照** = Linux 内核 `7.2.10`（**内容溯源，非执行依赖**，锁定见 §1.2）。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）][ADR-0025]
 >
-> **版本基准**：版本头取 **ABI 册（0.9.4）** 为投影基准（syscall 的**寄存器约定本体**在 `DADAO-21 §4`）；SBI 册（0.7.1）为**入口 / 分发**参照；M14 内核侧接口以 SEE / HEE / HBI 三册的寄存器与异常路由为**唯一真源**（本合约只归一化、不重定义）。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）][DADAO-12 §5. 异常进入与异常退出]
+> **版本基准**：版本头取 **ABI 册（0.9.5）** 为投影基准（syscall 的**寄存器约定本体**在 `DADAO-21 §4`）；SBI 册（0.7.1）为**入口 / 分发**参照；M14 内核侧接口以 SEE / HEE / HBI 三册的寄存器与异常路由为**唯一真源**（本合约只归一化、不重定义）。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）][DADAO-12 §5. 异常进入与异常退出]
 >
 > **范围**：M8 P0 契约①——**Linux 语义映射**：号表口径与来源锁定（§1）、入口（§2）、参数与返回（§3）、errno 约定（§4）、独立 oracle 口径（§5）、QEMU user-mode 角色与范围外边界（§6）、裁定 / 锁定清单（§7）；**M14 起**增内核侧接口：内核侧入口与 `umon`/`smon`/`hmon` 分工（§8）、errno 表示与边界（§9）、TLS（`rb3 = rbtp`）维护责任（§10）、原子性前提（§11）。syscall 的**寄存器约定**不在本合约重复定义，一律**指针**到 `spec/DADAO-21-ABI §4` / `spec/DADAO-22-SBI §2`；动态链接 ABI 见 `SPEC-139t`（`contract-dynlink.md`）。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）]
 >
