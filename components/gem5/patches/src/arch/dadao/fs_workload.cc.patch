@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/fs_workload.cc b/src/arch/dadao/fs_workload.cc
 new file mode 100644
-index 0000000..6cbd104
+index 0000000..d3d394c
 --- /dev/null
 +++ b/src/arch/dadao/fs_workload.cc
-@@ -0,0 +1,416 @@
+@@ -0,0 +1,433 @@
 +// DADAO FS workload implementation.
 +#include "arch/dadao/fs_workload.hh"
 +
@@ -102,7 +102,7 @@ index 0000000..6cbd104
 +             "DADAO FS: Node profile requires a PA RAM size");
 +    if (!isNode) {
 +        // The application window starts at ENTRY = kernel_base + reserved
-+        // (spec/Kaiwu: MAIN_SRAM_BASE + 0x2000, reserved = 0) and must
++        // (spec/Kaiwu「主 SRAM 布局」: MAIN_SRAM_BASE + 0x2000, reserved = 0) and must
 +        // stay inside the SRAM.
 +        fatal_if(p_kernel_base < p_sram_base ||
 +                 p_kernel_base - p_sram_base > p_sram_size ||
@@ -140,7 +140,7 @@ index 0000000..6cbd104
 +    } else {
 +        fatal("DADAO FS: the Tiny profile requires --bootrom (the fixed 8 KiB "
 +              "BootROM firmware: power stub + hmon segment + image index "
-+              "table, spec/Kaiwu §6.2)");
++              "table, spec/Kaiwu「加载与 bootrom」)");
 +    }
 +
 +    if (hasKernel && isElf) {
@@ -152,7 +152,7 @@ index 0000000..6cbd104
 +        // Both profiles reset at the BootROM vector: for Tiny the fixed
 +        // application entry is reached by the power stub after the hmon
 +        // hand-off, never by the platform rewriting the reset PC to e_entry
-+        // (spec/Kaiwu).
++        // (spec/Kaiwu「加载与 bootrom」).
 +        entry = p_reset_pc;
 +    } else if (hasKernel) {
 +        loadRaw(kernelFile);
@@ -181,7 +181,7 @@ index 0000000..6cbd104
 +FsWorkload::nodeLoadable(Addr addr, Addr len) const
 +{
 +    // Vast test carriers are placed by run mode in umon/smon/hmon SRAM
-+    // (spec/Kaiwu test convention, m20-spec-003); the host loader may
++    // (spec/Kaiwu §1.1 test convention, m20-spec-003); the host loader may
 +    // install them there as well as in PA RAM.  The other cfx SRAMs belong to
 +    // their cfx and are never loader windows.
 +    return inRange(p_ram_base, p_ram_size, addr, len) ||
@@ -210,7 +210,7 @@ index 0000000..6cbd104
 +    } else {
 +        fatal_if(romData.size() != p_rom_size,
 +                 "DADAO FS: --bootrom %s is %zu bytes, the Tiny BootROM is "
-+                 "exactly %llu bytes (spec/Kaiwu §6.2)", path,
++                 "exactly %llu bytes (spec/Kaiwu「加载与 bootrom」)", path,
 +                 romData.size(),
 +                 static_cast<unsigned long long>(p_rom_size));
 +    }
@@ -291,20 +291,22 @@ index 0000000..6cbd104
 +                     "DADAO FS: ELF %s segment %u [%#llx, %#llx) targets the "
 +                     "BootROM: the host loader must not install BootROM "
 +                     "firmware; the Tiny BootROM is the fixed --bootrom image "
-+                     "(spec/Kaiwu §6.2)", kernelPath, i,
++                     "(spec/Kaiwu「加载与 bootrom」)", kernelPath, i,
 +                     static_cast<unsigned long long>(ppaddr),
 +                     static_cast<unsigned long long>(ppaddr + pmemsz));
 +            fatal_if(inRange(p_hmon_base, p_hmon_size, ppaddr, pmemsz),
 +                     "DADAO FS: ELF %s segment %u [%#llx, %#llx) targets the "
 +                     "hmon SRAM: hmon is installed by the BootROM power stub, "
-+                     "not by the host loader (spec/Kaiwu §6.2)",
++                     "not by the host loader (spec/Kaiwu「加载与 bootrom」)",
 +                     kernelPath, i,
 +                     static_cast<unsigned long long>(ppaddr),
 +                     static_cast<unsigned long long>(ppaddr + pmemsz));
-+            // The loader owns the application window above ENTRY only.  The
-+            // SRAM header (VERSION/MAILBOX/EXIT_BLOCK), the DUMP and the
-+            // SIGNATURE areas below it, and the stack/MemRAS area above the
-+            // window are guest-owned (spec/Kaiwu): never written here.
++            // The loader owns the application window above ENTRY only as far
++            // as image segments go.  initState publishes the release
++            // handshake (VERSION/MAILBOX) itself; the rest of the SRAM header
++            // (EXIT_BLOCK), the DUMP and the SIGNATURE areas below ENTRY, and
++            // the stack/MemRAS area above the window are guest-owned
++            // (spec/Kaiwu「主 SRAM 布局」): never installed from the image here.
 +            fatal_if(ppaddr < p_kernel_base,
 +                     "DADAO FS: ELF %s segment %u [%#llx, %#llx) is below the "
 +                     "Tiny application entry %#llx: the host loader must not "
@@ -315,7 +317,7 @@ index 0000000..6cbd104
 +                     static_cast<unsigned long long>(p_kernel_base));
 +            fatal_if(!inRange(p_kernel_base, appWindow(), ppaddr, pmemsz),
 +                     "DADAO FS: ELF %s segment %u [%#llx, %#llx) is outside "
-+                     "the Tiny image window [%#llx, %#llx) (spec/Kaiwu §6.2)",
++                     "the Tiny image window [%#llx, %#llx) (spec/Kaiwu「加载与 bootrom」)",
 +                     kernelPath, i,
 +                     static_cast<unsigned long long>(ppaddr),
 +                     static_cast<unsigned long long>(ppaddr + pmemsz),
@@ -340,16 +342,16 @@ index 0000000..6cbd104
 +                 kernelPath, static_cast<unsigned long long>(eentry));
 +    } else {
 +        // The Tiny application entry is fixed by the platform (spec/Kaiwu
-+        // ): the power stub jumps to params.entry after the hmon hand-off.
++        // §6.2): the power stub jumps to params.entry after the hmon hand-off.
 +        // A different e_entry is a load error, never silently honoured.
 +        fatal_if(eentry != p_entry,
 +                 "DADAO FS: ELF %s e_entry %#llx, but the Tiny application "
-+                 "entry is fixed at %#llx (spec/Kaiwu §6.2)", kernelPath,
++                 "entry is fixed at %#llx (spec/Kaiwu「加载与 bootrom」)", kernelPath,
 +                 static_cast<unsigned long long>(eentry),
 +                 static_cast<unsigned long long>(p_entry));
 +        fatal_if(!entryCovered,
 +                 "DADAO FS: ELF %s has no PT_LOAD covering the fixed Tiny "
-+                 "application entry %#llx (spec/Kaiwu §6.2)", kernelPath,
++                 "application entry %#llx (spec/Kaiwu「加载与 bootrom」)", kernelPath,
 +                 static_cast<unsigned long long>(p_entry));
 +    }
 +}
@@ -379,7 +381,7 @@ index 0000000..6cbd104
 +             static_cast<unsigned long long>(p_kernel_reserved));
 +    fatal_if(d.size() > appWindow(),
 +             "DADAO FS: raw image %s is %zu bytes, larger than the Tiny image "
-+             "window (%llu bytes above kernel_base, spec/Kaiwu §6.2)",
++             "window (%llu bytes above kernel_base, spec/Kaiwu「加载与 bootrom」)",
 +             kernelPath, d.size(),
 +             static_cast<unsigned long long>(appWindow()));
 +    for (Addr i = 0; i < p_kernel_reserved; ++i) {
@@ -410,6 +412,21 @@ index 0000000..6cbd104
 +    } else if (!rawData.empty()) {
 +        system->physProxy.writeBlob(p_kernel_base, rawData.data(),
 +                                    rawData.size());
++    }
++
++    // Kaiwu-Tiny release handshake (spec/Kaiwu「主 SRAM 布局」): cfx_power polls
++    // VERSION (SRAM+0x0000) and MAILBOX (SRAM+0x0100) before copying hmon or
++    // jumping to the application.  The loader is the party that publishes
++    // them, after the whole payload is in memory, in the fixed order
++    // payload -> VERSION = 1 -> MAILBOX low half -> MAILBOX high half, so the
++    // 8-byte MAILBOX is the last commit word.  Vast has no such handshake.
++    if (!isNode) {
++        static const uint8_t version[8] = {0, 0, 0, 0, 0, 0, 0, 1};
++        static const uint8_t mailboxLow[4] = {0x00, 0x00, 0xad, 0xad};
++        static const uint8_t mailboxHigh[4] = {0xda, 0xda, 0x00, 0x00};
++        system->physProxy.writeBlob(p_sram_base + 0x0000, version, 8);
++        system->physProxy.writeBlob(p_sram_base + 0x0104, mailboxLow, 4);
++        system->physProxy.writeBlob(p_sram_base + 0x0100, mailboxHigh, 4);
 +    }
 +
 +    for (auto *tc : system->threads) {

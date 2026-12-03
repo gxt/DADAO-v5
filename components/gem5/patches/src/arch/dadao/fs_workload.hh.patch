@@ -1,25 +1,26 @@
 diff --git a/src/arch/dadao/fs_workload.hh b/src/arch/dadao/fs_workload.hh
 new file mode 100644
-index 0000000..a30ffda
+index 0000000..b77eaf9
 --- /dev/null
 +++ b/src/arch/dadao/fs_workload.hh
-@@ -0,0 +1,136 @@
+@@ -0,0 +1,137 @@
 +// DADAO FS workload: boot image loading and reset for the two FS machines.
 +//
 +// profile="tiny" (Kaiwu-Tiny): the two-piece load contract of
-+// spec/Kaiwu -- a fixed, exactly 8 KiB BootROM firmware image
++// spec/Kaiwu「加载与 bootrom」 -- a fixed, exactly 8 KiB BootROM firmware image
 +// (power stub + hmon source segment + image index table) loaded verbatim at
 +// rom_base, plus the application (raw or ELF) in SRAM only.  The host loader
 +// never installs BootROM firmware or hmon from the application image; the
 +// application entry is fixed (params.entry) and the reset PC stays the BootROM
 +// vector.  The application image lives in the window above ENTRY
-+// (MAIN_SRAM_BASE + 0x2000): the SRAM header (VERSION/MAILBOX/EXIT_BLOCK),
-+// DUMP, SIGNATURE and the stack/MemRAS area are never written by the loader
-+// (spec/Kaiwu).
++// (MAIN_SRAM_BASE + 0x2000); of the SRAM header the loader writes only the
++// release handshake words VERSION (offset 0x0000) and MAILBOX (offset 0x0100)
++// after the payload, per spec/Kaiwu「主 SRAM 布局」 -- EXIT_BLOCK, DUMP, SIGNATURE and
++// the stack/MemRAS area are never written by the loader.
 +// profile="node" (Kaiwu-Vast): 64 KiB BootROM (exact size, reset vector = its
 +// start) + 1 GiB PA RAM, raw images load at kernel_base with no prefix, ELF
 +// PT_LOAD segments must be in PA RAM or in one of the three mode SRAMs
-+// (umon/smon/hmon, the test-carrier windows of spec/Kaiwu), and the reset
++// (umon/smon/hmon, the test-carrier windows of spec/Kaiwu §1.1), and the reset
 +// PC is the BootROM reset vector.
 +//
 +// Loading is fail-closed: every malformed image is a fatal error naming the

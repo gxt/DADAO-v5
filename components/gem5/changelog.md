@@ -329,6 +329,10 @@
   - 摘要：**生成物周期表与 `m19-chipyard-003` 的文档/yaml 对齐（消 ISS-541）**。按 `docs/core-wuming-cycle-model.md` 用 `gen_wuming_cycles.py` 重派生 `src/arch/dadao/wuming_cycles.cc`：`swym` 行由 `1u, 1, …, ""` 变为 `1u, -1, …, "N"`（`1+N`、`dynamic: N`），`wuming_cycles.hh` 与 `contracts/wuming-cycles.yaml` 逐字节不变；`make_patch.py gem5` 重导出只写 1 份（`wuming_cycles.cc.patch`），`series` 仍 106。行为代码未改（`wuming_latency.hh` 的 `swymCycles()` 早已是 `1+N`，本任务只对齐生成物与补丁集）。共享源树先按 `apply_series.py --component gem5` 重放到当前补丁集（原树落后 `m19-gem5-001` 的 9 份补丁），再生成并 `--amend` 收敛为 base+1、导出后 clean。证据：`check-wuming-cycles`/`build-gem5`/`check-gem5-decode`/`check-component-changelog` rc=0、`check-patch-tree` gem5 段 0 problem；注入旧 `swym` 行 ⇒ `check-wuming-cycles` 红，`cp`+md5 还原回绿。
   - 执行者：engineer
 
+- **2026-12-03 m19-gem5-008**
+  - 摘要：**Tiny FS 装载器在 payload 之后写 SRAM 放核握手字（VERSION/MAILBOX）**。`fs_workload.cc::initState` 对 Tiny（`!isNode`）在 BootROM 与应用镜像写完后、`resetThread` 前按 spec §6.2.1 固定顺序提交：`SRAM+0x0000` 写 8 B 大端 `1`，`SRAM+0x0104` 写 MAILBOX 低半 `0x0000ADAD`，`SRAM+0x0100` 写高半 `0xDADA0000`（8 B 最终值 `0xDADA_0000_0000_ADAD`，MAILBOX 为最后提交字）；Vast/`isNode` 与 K0 路径未动。`fs_workload.hh` 与 `validateElf` 的注释同步为「loader 只写握手字，EXIT_BLOCK/DUMP/SIGNATURE/栈/MemRAS 仍不写」。补丁 2 份改（`fs_workload.{cc,hh}`），`make_patch.py` 重导出（2 written / 107 unchanged），`series` 109 不变。证据：用 m19-fpga-005 的 polling power stub（8 KiB BootROM）跑 `tests/inst` 例 `ld.o_rrii_ra`，FS tiny 无预置即 `SYS_EXIT` rc=0、签名 224 B 与 run_inst oracle 逐字节一致，`--dump-mem` 读回 `[0x0000]=1`、`[0x0100]=magic`；`check_tiny_hmon` 306 checks、Vast `check_node_cfx_adr0065` 4/4 与共享二进制一致。注入 magic 改一字节 / 两半写到对调地址 ⇒ `--max-ticks` 停在轮询（rc=125、无签名、MAILBOX 值错），`cp`+md5 还原重建回绿。
+  - 执行者：engineer
+
 ## M20
 
 - **2026-11-26 m20-gem5-002**
