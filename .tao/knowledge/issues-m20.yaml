@@ -1127,9 +1127,9 @@
   scope:
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-055
   title: 【P3】`manifests/issues-counts.lock.toml`（`ISS-left-010` 的计数基线）在多会话并行时会互相打红：任何会话的新增/关闭
     issue 都会让别的会话的 `check_issues` 变红，直到有人跑 `--update`。这是「删条目无门控」的必要代价，但收尾口径要固化：`/complete`
     关闭/新增 issue 后**必须**重跑 `python3 tools/infra/check_issues.py --update` 并随改动提交；合并冲突时以**合并后**的台账重算（同
@@ -1279,18 +1279,18 @@
   - arch
   - chipyard
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-055（单平台已套 slots 白名单（m20-testcases-043 落地）；本次复核 chipyard arch-hart-001 单平台 PASS，并加固「实测分歧必须全部已登记」）
   title: 【P3】`run_arch.py` 单平台模式未套用 `expected-divergences.yaml` 的 `slots` 白名单：chipyard `arch-hart-001` 的 2 个槽（1/7）期望 3、实测 63 正是 DIV-17 登记的 chipyard 值，单平台模式仍判 FAIL（误报）；多平台模式才套用。建议单平台也按登记差异判。
 - id: ISS-m20-156
   scope:
   - gem5
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-055（承载由 m20-gem5-011 落地；本次复核 gem5 hmon/smon/umon + timing 均 PASS）
   title: '【P3】`arch-umon-011` 在 gem5 上显式未承载：`check_mode_env: gem5 shim 尚未承载本用例（只接 QEMU）; fail-closed`（rc=2），atomic/timing 均如此；建议补齐 gem5 shim 承载或登记 KNOWN-RED。'
 - id: ISS-m20-157
   scope:
@@ -1694,9 +1694,9 @@
   scope:
   - gem5
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-055（display_path：库内相对、库外绝对，日志不再 ValueError）
   title: '【P3】`tools/gem5/build_gem5.py` 在日志里用 `source.relative_to(ROOT)`，当 `--source`
     是私有树且位于主仓库 `.work/private/<task>/source/gem5`（工作树外）时抛 ValueError（rc=1），
     私有构建只能绕过 Makefile 直接调用脚本。落点：对 `source` 先 `Path.resolve()` 并用

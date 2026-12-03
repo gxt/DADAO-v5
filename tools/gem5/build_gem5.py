@@ -80,6 +80,21 @@ def write_ccache_wrappers(wrapper_dir: Path, ccache: str,
     return wrappers
 
 
+def display_path(path: Path) -> str:
+    """Log-friendly path: repo-relative inside ROOT, absolute elsewhere.
+
+    ``--source`` may point at a task's private tree (``.work/private/<task>``
+    in the main checkout, outside this worktree); ``Path.relative_to(ROOT)``
+    raises ``ValueError`` there (ISS-m20-461, same family as ISS-355 in
+    ``link_build_dir``).  Keep the shared-tree labels unchanged.
+    """
+    path = Path(os.path.abspath(str(path)))
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def link_build_dir(source: Path, build_link: Path) -> bool:
     """Point ``build_link`` at gem5's own ``<source>/build``.
 
@@ -180,18 +195,18 @@ def main() -> int:
             if var in env and env[var] != real:
                 env[var] = real
     ccache_dir = env.get("CCACHE_DIR", "ccache default (global cache)")
-    print(f"build-gem5: log: {log.relative_to(ROOT)}")
+    print(f"build-gem5: log: {display_path(log)}")
     print(f"build-gem5: ccache: {'on' if use_ccache else 'off'}"
           + (f" (dir={ccache_dir})" if use_ccache else ""))
     print("build-gem5: run (cwd=%s): %s" %
-          (source.relative_to(ROOT), " ".join(cmd)))
+          (display_path(source), " ".join(cmd)))
     with log.open("w", encoding="utf-8") as stream:
         proc = subprocess.run(cmd, cwd=source, stdout=stream,
                               stderr=subprocess.STDOUT, env=env)
     print(tail(log, 40))
     if proc.returncode != 0:
         print(f"build-gem5: FAILED rc={proc.returncode}; full log: "
-              f"{log.relative_to(ROOT)}", file=sys.stderr)
+              f"{display_path(log)}", file=sys.stderr)
         return 1
 
     binary = source / "build/DADAO/gem5.opt"
@@ -203,7 +218,7 @@ def main() -> int:
     # GEM5_BUILD is the conventional .work/build location; keep a stable link
     # to gem5's own build directory (gem5 insists on <src>/build/<variant>).
     link_build_dir(source, build_link)
-    print(f"build-gem5: PASS ({binary.relative_to(ROOT)})")
+    print(f"build-gem5: PASS ({display_path(binary)})")
     return 0
 
 

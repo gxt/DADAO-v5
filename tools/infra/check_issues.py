@@ -23,8 +23,10 @@ Usage: python3 tools/infra/check_issues.py [--expect PATH] [--update]
 """
 
 import argparse
+import os
 import re
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -118,8 +120,30 @@ def write_expect(path: Path, actual: dict[str, dict[str, int]]) -> None:
         lines += ["", "[[ledger]]", f'file = "{name}"',
                   f'open = {row["open"]}', f'closed = {row["closed"]}',
                   f'total = {row["total"]}']
+    text = "\n".join(lines) + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # 原子替换（ISS-m20-058）：多会话并行的读方（本门控或别的会话）不得看见
+    # 截断态。`write_text` 先 TRUNC 再写，读到空/半截文件会误判「基线无法解析」
+    # 而红肿；临时文件与目标同目录，`os.replace` 在同一文件系统上原子生效。
+    try:
+        mode = path.stat().st_mode & 0o777
+    except FileNotFoundError:
+        mode = 0o644
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent),
+                                    prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(tmp_name, mode)   # 保持原文件权限（mkstemp 缺省 0600）
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def main():

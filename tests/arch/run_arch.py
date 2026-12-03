@@ -561,9 +561,9 @@ def run(args) -> int:
             # 反推（`st_size // 8` 会把截断流算成合法槽数，D 类）。
             nslots = res.get("signature_count")
             applicable = bool(res.get("signature_applicable"))
-            # 单平台也读取并套用 slots 白名单（与多平台同口径，
-            # ）：只对已登记 (id, slot, platform) 生效；未登记
-            # 差异仍由后端/oracle 判红，不因本分支被放过。
+            # 单平台也读取并套用 slots 白名单（与多平台同口径）：只对已登记
+            # (id, slot, platform) 生效；未登记差异仍由后端/oracle 判红，
+            # 不因本分支被放过。
             registered = {}
             hits = res.get("diverged_slots") or {}
             if only == "chipyard":
@@ -583,9 +583,12 @@ def run(args) -> int:
                         print("  WL    %-22s 单平台 %s 白名单未命中："
                               "登记 %d 槽未观测到"
                               % (case_id, only, len(registered)))
-            if hits and not registered:
-                msg = ("白名单 %s: 观测到登记命中但清单无该 (case, slot) 条目"
-                       % case_id)
+            # 实测分歧必须**全部**在清单里（不只「清单非空」）：否则单平台会
+            # 把未登记差异当成通过（误绿）。
+            unregistered = sorted(set(hits) - set(registered))
+            if unregistered:
+                msg = ("白名单 %s: 槽 %s 观测到分歧但清单无 (case, slot) 条目"
+                       % (case_id, unregistered))
                 print("  FAIL  %s" % msg)
                 failures.append(msg)
             cross[case_id] = {

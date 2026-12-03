@@ -6,7 +6,7 @@
 **可并行分片**：否（同写 `tests/arch/**`、`tools/**`、`tests/unit/linux/**`；gem5 子项独立树）
 **预估**：12–15 h（13 条按条累计，见逐条）
 **档位**：中改（跨 tests/tools 多文件，复核 ≤40 min）
-**状态**：待开始
+**状态**：待验收（13 条全部收口：6 条完成/关闭 + 7 条归属 `m20-infra-033`，见完成区）
 **执行环境**：本地（主控机；`run_arch`/`run_suite` 派 qemu/gem5 本机）
 
 ## 背景
@@ -131,12 +131,100 @@
 - 禁 `pkill -f`（ISS-m20-050 的组杀按 `killpg`/进程组，不按通用名扫杀）、禁 `git add -A`。
 - **新发现只能用预留号段 `ISS-m20-740`–`759`（本件专用，按出现顺序取用；不得越段、不得与其它任务撞号）**。
 
+## 阶段记录
+
+### 阶段 1（2026-12-04，三条）
+
+- **ISS-407**：`.tao/knowledge/lessons.md` 已有「`ISS-407`（声明「左右/先后/边界」却未证明两侧状态）」条（`m20-integ-008` 引入，含「探针 dump」+「两侧 dump 相同 ⇒ 不可达 FAIL」）；本次核对存在后按指令关闭（`status: closed`、`closed_in: M20`、`resolved_by: m20-testcases-055`），不新增重复条目。
+- **ISS-left-003**：`tests/arch/power/check_power_rtl.py` 已在 `m20-testcases-034` 接受 `--signature-out`/`--mode`；本次按真实调用形态复核 `run_arch --level full --platforms chipyard --cfx 63` rc=0（`arch-power-001/002` 均 PASS）。issue 留待复核 Accepted 后关闭。
+- **ISS-m20-058**：`check_issues.py` 的 `write_expect` 改为临时文件 + `os.replace` 原子替换（保留原权限），判据语义不变；`.opencode/commands/complete.md` 与 `docs/Process-07 §5a` 固化「关闭/新增 issue 后必须 `--update` 并随改动提交、合并冲突按合并后台账重算」。
+
+**阶段 1 证据**：运行期证据目录内 `run.sh`（每条「注入→红→`cp`+md5 还原→绿」；收尾含 `run_arch --self-test`、`check_tests_index`、`check_knowledge_refs`）。
+
+**后续待做（4 条）**：`ISS-m20-155`（单平台 slots 白名单；现码已套用，需复核后关）、`ISS-m20-156`（`arch-umon-011` gem5）、`ISS-m20-087`（`run_suite` 快照时机）、`ISS-m20-461`（`build_gem5.py` `relative_to`）。另 `ISS-372/431/465/050/left-016/left-024` 归属 `m20-infra-033`，本件不做。
+
+### 阶段 2（2026-12-04，两条）
+
+- **ISS-m20-155**：单平台 slots 白名单与 raw 域改判已由 `m20-testcases-043` 落地（`_registered_slots_check` + `run_arch` 单平台分支）；本次复核 chipyard 单平台 `arch-hart-001` rc=0（WL 命中 DIV-17@槽1/7），并把单平台判据从「清单非空」收紧为「实测分歧必须全部已登记」（防误绿），多平台 `qemu+chipyard` 仍按 DIV-17 记 DIVERGED。已关闭。
+- **ISS-m20-461**：新增 `display_path()`（库内相对 `ROOT`、库外回退绝对路径），用于 `log`/`source`/`binary` 四处；私有树（工作树外）构建日志不再 `ValueError`，共享树标签仍为 `.work/source/gem5`。已关闭。
+
+**阶段 2 证据**：同一 `run.sh` 增补两条（单平台真实/注入/还原、多平台不变、私有树构建/注入/还原）。
+
+### 阶段 3（2026-12-04，最后一条；含 `git merge master` 到 054/032/030）
+
+- **ISS-m20-156**：gem5 承载已由 `m20-gem5-011` 落地（删 `check_mode_env.py` 的 `.py` fail-closed、加 `_engine_cmd` 走 shim）；本次复核 gem5 `arch-umon-011` hmon/smon/umon 三模式 rc=0，`PARITY_GEM5_ARGS=--cpu-type timing` 的 smon 亦 rc=0；注入回退承载（重加 fail-closed）⇒ rc=2 / `run_arch` FAIL。已关闭。
+- **分支合并**：本分支无提交、工作树有未提交改动，无法直接 `git merge`；按 3-way（`git merge-file`，base=`ceea8344d`、theirs=master）合并 5 个双方都改的文件，其余 master 变更用 `git diff --binary base master | git apply` 落地，再 `git reset --mixed master` 把 HEAD/index 快进到 master（工作树不动，等价 ff，不产生提交）。
+
+**阶段 3 证据**：同一 `run.sh` 增补 gem5 三模式 + timing + 注入/还原。
+
 ## 完成区
 
-**测试结果**：
+**测试结果**：13 条收口（本件完成/关闭 6 条 + 7 条归属他书）；三阶段证据脚本 30 项 PASS / 0 FAIL（8 条「注入→红→`cp`+md5 还原→绿」）。
 **修改文件**：
+- `tools/infra/check_issues.py`（`write_expect` 原子替换 + 保留权限；判据语义不变）
+- `tests/arch/run_arch.py`（单平台判据收紧为「实测分歧必须全部已登记」；多平台分支未动）
+- `tools/gem5/build_gem5.py`（`display_path`：库内相对、库外绝对）
+- `.opencode/commands/complete.md`、`docs/Process-07-门控分层规范.md`（收尾/合并态口径）
+- `.tao/knowledge/issues-left.yaml`（407 closed）、`issues-m20.yaml`（155/461/156 closed）、`manifests/issues-counts.lock.toml`（`--update`）
+- 本任务书；运行期证据（不入库）：`run.sh`、`check_407.py`、`concurrency.py`
 **验收结果**：
+- ISS-407 / left-003 / 058：见阶段 1；lessons/台账、power RTL 真实调用、并发 `--update` 各自注入红→还原绿。
+- ISS-m20-155 / 461：见阶段 2；单平台白名单（真实/删登记/还原 + 多平台不变）、私有树日志（真实/注入/还原）。
+- ISS-m20-156：gem5 `arch-umon-011` hmon/smon/umon 三模式 rc=0，timing（`--cpu-type timing`）smon rc=0；注入回退承载（重加 fail-closed）⇒ rc=2 / `run_arch` FAIL；还原 ⇒ rc=0。
+- 收尾门控：`run_arch --self-test` / `check_tests_index` / `check_knowledge_refs` / `check_issues` 均 rc=0。
+**复核**：阶段 1 Accepted → 全量第 2 轮 Accepted（2026-12-04；30/0、独立注入 fail-closed ⇒ 9 FAIL/还原绿、gem5 三模式+timing rc=0）
 **新发现/坑**：
-**遗留问题**：
+- 156 的承载（`check_mode_env.py` 去 fail-closed + `_engine_cmd` 走 shim）已由 `m20-gem5-011` 落地；本次为复核 + 关闭。
+- 407 / left-003 / 155 同样在此前任务（`m20-integ-008` / `m20-testcases-034` / `m20-testcases-043`）已修 ⇒ 本件价值在复核、加固与关闭。
+- 分支无提交时无法直接 `git merge`：3-way（`merge-file`）+ `git apply` 落地 master 变更，再 `reset --mixed master` 快进（不产生提交）。
+**遗留问题**：无代码遗留。`ISS-087/372/431/465/050/left-016/left-024` 归 `m20-infra-033`，`ISS-m20-474` 归 `m20-chipyard-018`。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审（2026-12-04）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| F1 证据脚本 `restore_all` 按 basename 还原，仓库根留 `check_issues.py`/`lessons.md` 等未跟踪副本 | ✅已修 | 备份名改用路径转义 + `.path` 登记相对路径；收尾加「仓库根无未跟踪副本」断言 | 第三轮证据 18/18 PASS，`git status -uall` 无 `??` |
+| F2 `mkstemp` 缺省 0600 覆盖原 0644 | ✅已修 | `write_expect` 在 `os.replace` 前 `os.chmod(tmp, 原 mode)` | `--update` 后 `stat -c %a` = 644 |
+| F3 C1 断言 needle 漏反引号、注入未真删行（假 FAIL/假 PASS） | ✅已修 | needle 含反引号；注入按同一子串删行 | 注入 ⇒ 红（缺条目），还原 ⇒ 绿 |
+| F4 ISS-407/left-003 现码已在 `m20-integ-008`/`m20-testcases-034` 修好，任务书按未修描述 | ❌不修 | 不改代码/文案，阶段记录写明来源，issue 由主会话复核后关闭 | `git blame` 指向前述提交；`run_arch` 真实调用 rc=0 |
+
+### 第 2 轮 engineer 自审（2026-12-04，阶段 2）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| F5 阶段 2 证据首跑：P2B 注入按 `{display_path(source)}` 替换，源码实为 `display_path(source)` ⇒ 注入 AssertionError、假绿（25 PASS/1 FAIL） | ✅已修 | 注入改为替换 `display_path(source)` / `display_path(binary)` 调用串 | 复跑 26 PASS/0 FAIL；注入 rc=1（ValueError），还原 rc=0 |
+| F6 ISS-m20-155 的 slots 白名单（后端 raw 改判 + 单平台分支）已由 `m20-testcases-043` 落地，无需新增读取 | ❌不修 | 仅把单平台「分歧必须全部已登记」收紧（原为「清单非空」）；数据注入删 DIV-17 登记证明白名单载荷有效 | 单平台 PASS（WL@1/7）→ 删登记 rc=1 → 还原 rc=0；多平台 DIVERGED rc=0 |
+| F7 阶段 2 新增两次 RTL 复跑，证据总时长约 20 min | ❌不修 | 不做 `--fast` 分档：单一默认入口避免分档漏测；需要时人工选跑单段 | 本次实测 rc=0，全量耗时记录在 `run.log` |
+
+### 第 3 轮 engineer 自审（2026-12-04，阶段 3）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| F8 ISS-m20-156 的 gem5 承载（去 fail-closed + `_engine_cmd` 走 shim）已由 `m20-gem5-011` 落地，任务书按未修描述 | ❌不修 | 不改承载代码；复核三模式 + timing 后关闭 | gem5 hmon/smon/umon rc=0；timing smon rc=0；`git show a40022557` 含该改动 |
+| F9 分支无提交 + 工作树脏 ⇒ `git merge master` 被拒；`stash/checkout/restore` 均禁用 | ✅已处置 | 5 个双方都改的文件用 `git merge-file`（base=`ceea8344d`/theirs=master），其余用 `git diff --binary base master \| git apply`，再 `git reset --mixed master` 把 HEAD/index 快进（工作树不动，零提交） | `git log -1`=master `36fc3394d`；`git status` 仅本任务 9 个文件；`git diff master` 仅本任务 delta |
+| F10 首试「回退承载」注入改 `_engine_cmd` 无效（shim 有 shebang 可直接执行）⇒ 假绿 | ✅已修 | 注入改为重新插入原 `.py` fail-closed 分支，精确复现 issue 的 rc=2 症状 | 注入 ⇒ rc=2 / `run_arch` FAIL；还原 ⇒ rc=0 |
+
+### 第 1 轮 reviewer 验收（2026-12-03，阶段 1 三条）
+
+- **重跑证据**：仓库根执行运行期证据目录内 `run.sh` ⇒ rc=0、`PASS=18 FAIL=0`；含真实 `run_arch --level full --platforms chipyard --cfx 63` rc=0（arch-power-001/002 两 case PASS）、并发 `--update`×2 读方 0 坏快照、C3/C5 注入 ⇒ rc=2/rc=1、还原 ⇒ 绿。
+- **独立注入（reviewer 自做）**：删 `lessons.md` 的 `ISS-407` 行 ⇒ 重跑同一 `run.sh` rc=1、`FAIL=2`；`cp`+md5 还原（两侧 md5 相等）后重跑 ⇒ rc=0、18/0。
+- **门控自跑**：`check_issues` rc=0（60 open / 127 closed / 187 条）、`check_tests_index` rc=0（514 条）、`check_knowledge_refs` rc=0、`run_arch --self-test` rc=0。
+- **058**：`git diff` 仅 `write_expect` 写盘路径（同目录 `mkstemp` + `os.chmod` 保 0644 + `os.replace`），计数与判据逻辑零改动；基线文件 `stat` 仍 644；截断态可达 FAIL 由 C5 自证。
+- **407**：`git blame` lessons 条 = `aac7768b0`（`m20-integ-008` 引入），本件只关闭（台账 closed / M20 / resolved_by 含本任务号）。
+- **left-003**：`--signature-out`/`--mode` blame = `f93bea3a4`（`m20-testcases-034`）；真实调用 rc=0。台账仍 open ⇒ 按约定合并后由主会话关闭（058 同样留主会话关闭）。
+- **范围**：`git status -uall` 6 文件与完成区「修改文件」逐条对账一致，无未跟踪残留、无 `components/**`；`complete.md` / `Process-07` 属 058 明写流程范围且完成区已说明。
+- **快照对账**：验收前后 6 文件 md5 与 `git status` 逐行相同（注入已完全还原）。
+- **判决：Accepted**（仅阶段 1；阶段 2 四条 + 归属他书 6 条不在本轮）。
+
+### 第 2 轮 reviewer 验收（2026-12-04，阶段 1–3 全量；第 1 轮已覆盖阶段 1，轮次递增为 2）
+
+- **重跑（仓库根执行运行期证据目录内 `run.sh`）**：rc=0、`PASS=30 FAIL=0`（609 s）。含 8 条「注入→红→`cp`+md5 还原→绿」：407 lessons 行 / 407 台账态、left-003 参数改名（自检 + 真实 `run_arch --level full --platforms chipyard --cfx 63`）、058 非原子写并发、155 删 DIV-17 登记（单平台+多平台）、461 回 `relative_to(ROOT)`、156 重插 fail-closed；四门控段均 rc=0。
+- **独立注入（reviewer 自做，非 engineer 自检）**：向 `tests/arch/common/check_mode_env.py` 重插 `.py` fail-closed 分支（`cp` 备份，md5 `f85add343afeee8f9121299cd14ddca9`）⇒ 重跑同一 `run.sh` **rc=1、PASS=23 FAIL=9**，其中 P3 gem5 三模式 + timing 全红且输出含 `载体 rc=2`；`cp` 还原 md5 相等后重跑 ⇒ **P3 四项全部 PASS**（回绿），同轮门控段全 rc=0。
+- **环境红（非本件缺陷，重试 2 次有据记录）**：上述两轮中 C4/P2A 判红源于 ISS-429 守卫——共享运行期 canonical bootrom 在审阅窗口内被并发会话整体重建（01:22:34、01:32:16 两次，step5/tiny 产物同秒重写），与证据自带仿真器内嵌固件**窗口内差 39 B**；同期 master 前进 4 笔（01:13，含「共享 sim 重建」）。红态可解释、稳定，未改判据、未凑绿；`run.sh` 在主工作树执行 **rc=2（拒绝运行）**已实测。
+- **门控独立自跑（不在脚本内）**：`run_arch --self-test` rc=0；`check_tests_index` rc=0（514 条）；`check_knowledge_refs` rc=0；`check_issues` rc=0（52 open / 138 closed，`resolved_by`/`closed_in` 约束 OK）。
+- **范围与还原**：`git status -uall` = 9 文件，与完成区「修改文件」逐条对账一致；`git diff master` 同 9 文件；**无** `platform.py` / `components/**` / `spec/**` / `.tao/contracts/**` 改动；证据 C4 用 `bootrom_guard` 校验过的 sim 对、不重建共享树。验收前后快照逐行相同，7 个涉改文件 md5 与注入前相等，无 `??` 未跟踪。
+- **issue 台账**：`resolved_by` 含本任务号者 **4 条**（`ISS-407`/`-155`/`-156`/`-461`，均 `closed` + `closed_in: M20`）；`ISS-left-003`、`ISS-m20-058` 仍 `open` —— 按任务书「关闭时机」与第 1 轮约定留 **reviewer Accepted 后由主会话关闭**（收尾请补关并 `--update`）。7 条他书归属（`ISS-m20-087/050`、`ISS-372/431/465`、`ISS-left-016/024`）实测均 `open`，未被误关（`ISS-m20-474` 亦 open）。
+- **156 归属**：承载改动在 `m20-gem5-011`（`a40022557`，`check_mode_env.py` +22/−11），本件工作树未改该文件（md5 与 HEAD 一致）⇒ 本件为复核 + 关闭，未改平台/引擎生产语义。
+- **判决：Accepted**（阶段 1–3 六条全部达标；环境红 1 项、待主会话关闭 2 条 issue，均不阻断）。
