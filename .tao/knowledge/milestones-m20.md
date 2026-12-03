@@ -25,6 +25,9 @@
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 | m20-infra-026 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
 | m20-gem5-018 | 2–4 h | gem5 semihosting SYS_WRITE handle 1（ISS-190） |
+| m20-chipyard-018 | 28–35 h | chipyard 剩余 RTL/工具批（24 条 issue） |
+| m20-testcases-055 | 12–15 h | testcases 剩余工具批（13 条 issue） |
+| m20-linux-016 | 12–15 h | linux 剩余内核与长尾批（6 条 issue，含 ISS-m20-551） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
