@@ -61,7 +61,7 @@ bss_done:
 	@@    仿真默认仍走 semihosting trap（逐字节不变）。
 	set.zw	rd16, wp0, 0x0018
 .ifdef	DADAO_SEMIHOST_TOHOST
-	call	[rb0, __semi_tohost]
+	SEMI_TOHOST
 .else
 	trap	cfx0, 0x3FF00
 .endif

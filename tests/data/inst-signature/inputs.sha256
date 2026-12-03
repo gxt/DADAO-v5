@@ -57,14 +57,14 @@ b3b2e79b1913cc988755241a9bdb8b668f844a21354362b3be133b28299714d4  tests/inst/02-
 2512cd9e454ad23fee41ae3586e3150269c07e9788ef6bae1d5bf96ba9961778  tests/inst/02-reg-copy/cs.z_rrrr_rd.S
 781b4e61de624183f49da4cb9d4987b3319533f6cb9b067b4960f7bc142110ea  tests/inst/02-reg-copy/cs.z_rrrr_rf.S
 afd163e8cdb4443d3b67be77aa54076de31848beda42640f0ffc51275a4824d2  tests/inst/02-reg-copy/ra2rd_orri_ra.S
-c40890f33d316a495dc4a774bc6958028b86033db253642a1cba768a307c8939  tests/inst/02-reg-copy/rb2rb_orri_rb.S
+0bafe296ba3e653415308d0b76bff443dcfe5306691fffbb32c83f9a9a853b52  tests/inst/02-reg-copy/rb2rb_orri_rb.S
 01ed436cbb198d070a9861b48af238b7baadec410d462f6912c87f198283ce67  tests/inst/02-reg-copy/rb2rd_orri_rb.S
 df1875ceebe612d74569ea513e5f75b6d95d2284beb505df31d0855782d4109a  tests/inst/02-reg-copy/rd2ra_orri_ra.S
 c6f58b162cfea71b4ee08cd2e412a9ab0487ca7de16f45bc7f6a92d743cd6017  tests/inst/02-reg-copy/rd2rb_orri_rb.S
-abfd99555d9e083bbc19a35de572021515014a3703a72d0355cce819c2b1a60d  tests/inst/02-reg-copy/rd2rd_orri_rd.S
+e54e335be7a8eab1c99f24bbcf795bfd1855a31db05061e540c6b55a49eca0cb  tests/inst/02-reg-copy/rd2rd_orri_rd.S
 9d8fb25165e1f921712aac31bb30d3cff632e7f4d263c1f8087d015829b9f0cc  tests/inst/02-reg-copy/rd2rf_orri_rf.S
 9e667c5ce5a1c89d03443433708fadb0af9d441f700d9f98af4220f955e148e0  tests/inst/02-reg-copy/rf2rd_orri_rf.S
-c5cce09e83acc85be83551b3a8ec435c638a21f8c2a8da4bcfbcbd7e1aaa8fa3  tests/inst/02-reg-copy/rf2rf_orri_rf.S
+0f6b9cf452aada2f497d94e44421eebedc10f84b27a578424682ccb9f257a8b6  tests/inst/02-reg-copy/rf2rf_orri_rf.S
 32007a5867a359e7589cd8b56e7392ce061da83ea0cb9a45ca20f3909bb04568  tests/inst/03-wyde-imm/03-wyde-imm.inc
 137419768b021d196368c0d9d7d483a416dd79c6abe03f011283c46e27726a82  tests/inst/03-wyde-imm/andn.w_rwii_rb.S
 95b6b14f07ce108561ab992280917983aafe56fca65d86c5fb7e2ac36f531f35  tests/inst/03-wyde-imm/andn.w_rwii_rd.S
@@ -281,6 +281,6 @@ bb2382d4c3d9027cc87dee3073dca9c111735af809009ddc3e83095fadc2b71f  tests/inst/12-
 2ddd722473eea4eaa3ff150952d376586677d4cf2b04a22726b13deb15346b82  tests/inst/12-misc/sc.w.nn_orrr_rd.S
 3e4e566db564f5911ab17acc12cb6817858b6363eb705fbb8f62bb4c7cb80957  tests/inst/12-misc/sc.w.nr_orrr_rd.S
 290d69505f092791d1c6480ce03de8f9f3f199cfe70adffb5f6b33d9e4c8c78c  tests/inst/12-misc/swym_oiii_imm.S
-545471f2c80090270ece63b5b53ad7a2ad2c16b7515fe96626d7af8f2764c1e6  tests/inst/macros/inst_test.inc
+bf4f90126d7acafc28f7e0b046aa0fb367dfe85cec203f080777762373e3cc1e  tests/inst/macros/inst_test.inc
 ccfdac638f6aa14926bbc328b5ba668d740ac2ae933780fbc0ed39ae5a814891  tests/shared/asm/machine-tiny.inc
-74bbfb0ccfde276dfac81ea1d546bbd81ec576f7a7bf6a5a2b6957be16a4ad9b  tests/shared/asm/signature.inc
+064bf749bd34328b0ad37ceda8cce2c426a684e8110a926ef6af57e22a4c358d  tests/shared/asm/signature.inc

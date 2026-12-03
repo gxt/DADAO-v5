@@ -68,7 +68,7 @@
 	set.zw	rd17, wp0, (SIG_SLOT * (\count))
 __sig_pc_\@:
 .ifdef	DADAO_SEMIHOST_TOHOST
-	call	[rb0, __semi_tohost]
+	SEMI_TOHOST
 .else
 	trap	cfx0, (SEMIHOST_TAG + SYS_WRITEC)
 .endif
@@ -93,7 +93,7 @@ __sig_pc_\@:
 	st.o	rd20, [rb16, 16]		@@ 字节数
 	set.zw	rd16, wp0, SYS_WRITE
 .ifdef	DADAO_SEMIHOST_TOHOST
-	call	[rb0, __semi_tohost]
+	SEMI_TOHOST
 .else
 	trap	cfx0, (SEMIHOST_TAG + SYS_WRITE)
 .endif

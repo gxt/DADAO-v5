@@ -17,7 +17,7 @@ _start:
 .ifdef PROBE_BAD
 	set.zw	rd16, wp0, 0x0004		@@ SYS_WRITE0
 	set.rb	rb16, 0x0000000000001000	@@ 越界指针（主 SRAM 之外）
-	call	[rb0, __semi_tohost]
+	SEMI_TOHOST
 	set.rd	rd5, -1
 	cmp.uo	rd4, rd8, rd5
 	br.z	{rd4}?, [rb0, probe_ok_bad]
@@ -29,7 +29,7 @@ probe_ok_bad:
 .else
 	set.zw	rd16, wp0, 0x0004		@@ SYS_WRITE0
 	set.rb	rb16, message
-	call	[rb0, __semi_tohost]
+	SEMI_TOHOST
 	cmp.uo	rd4, rd8, rd0
 	br.z	{rd4}?, [rb0, probe_ok]
 	set.rd	rd4, 0x00e1			@@ 返回值不为 0 ⇒ 失败码
@@ -43,7 +43,7 @@ probe_exit:
 	st.o	rd5, [rb16, 0]
 	st.o	rd4, [rb16, 8]
 	set.zw	rd16, wp0, 0x0018		@@ SYS_EXIT
-	call	[rb0, __semi_tohost]
+	SEMI_TOHOST
 probe_hang:
 	swym	0
 

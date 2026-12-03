@@ -103,9 +103,9 @@
   - testcases
   - fpga
   milestone: M19
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M19
+  resolved_by: 'm19-testcases-010：`tests/shared/asm/semihost_tohost.inc` 的进入方式改为 `SEMI_TOHOST` 宏（`set.rb rb17, <返回点>` + `jump [rb0, __semi_tohost]` 进入、`jump [rb17, rd0, 0]` 返回，完全不碰 `ra0`/`ra63`）；`trap`（仿真默认）路径逐字节不变（HEAD vs 工作树 `.text` md5 相同）。板上 `call_iiii_ra` 18 槽 144 B md5 `9b9354bdcf0459e36f01767a1c1a9a76`、`call_rrii_ra` 14 槽 112 B md5 `f51d88b68c6bb5dc3b830c07b253e9ca`，均 exit 0 且签名/console 与 QEMU oracle 逐字节一致；可达 FAIL：改回 `call` 后两例 120 s 超时（签名仍等于 oracle），cp+md5 还原后回绿。证据见运行期证据目录 `m19-testcases-010`（不入库）。'
   title: 【P3】上板 tohost semihosting 客户端用 `call`，在 RASOF 故障用例里无法退出：`call_iiii_ra`/`call_rrii_ra` 的故障链把 RAS 打满（RACNT=63、MRPTR=0），收尾 `signature.inc` 的 tohost 入口再用 `call` ⇒ 再次 RASOF，guest 永远不退出（签名 18/18、14/14 仍与 sim 完全一致，只是不退出）。仿真侧不暴露（DPI/trap 无此路径）。处置候选：① 故障链匹配 RASOF 后清 RAS（RTL 或 hmon）；② tohost 客户端收尾改用非 `call` 入口（直接跳转 + 手工保存返回点）；③ known-red 标注不修。发现于 `m19-fpga-007` 子集。
 - id: ISS-551
   scope:
