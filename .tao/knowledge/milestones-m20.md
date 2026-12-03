@@ -28,12 +28,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-infra-023 | 2026-12-03 13:50 | 2–4 h | musl crt1 新鲜度根因修复（ISS-511；infra-022 后空窗） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-023 | 2026-12-03 14:46 | musl crt1 新鲜度根因修复（ISS-511 关闭） |
 | m20-infra-022 | 2026-12-03 13:34 | 阶段 B：docs/components/tools/linux 去数字引用（487 文件） |
 | m20-gem5-012 | 2026-12-03 12:58 | 71 例三态 + nbench/XSBench 220×；raise-race livelock；lua/mafft aborted |
 | m20-linux-011 | 2026-12-03 12:33 | idle 轮询 pending timer + ash SIGCHLD（111/512 收口） |
