@@ -27,7 +27,7 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m19-gem5-008 | 2026-12-03 12:38 | 2–4 h | gem5 Tiny FS 装载写握手字（VERSION/MAILBOX） |
-| m19-fpga-005 | 2026-12-03 08:16 | 8–16 h | power 握手固件 + hmon 转发 semihosting（板上端到端等 fpga-004） |
+| m19-fpga-005 | 2026-12-03 08:16 | 8–16 h | power 放核握手 + guest 侧 tohost semihosting（A 方案）；板上端到端待 fpga-004 |
 
 ## 已验证
 
