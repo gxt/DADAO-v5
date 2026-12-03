@@ -1939,9 +1939,10 @@
   - testcases
   - llvm
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-llvm-011（2026-12-04：按 `llvm-mc` 现场 stderr 恢复 4 处 `ERR-NEXT`
+    逗号后空格；修正前该 case rc=1，修正后 `make check-lit` 192/192 rc=0）
   title: >-
     【P3】LLVM lit 基线 KNOWN-RED：`DADAO-MC :: symdiff-imm-err.s` 期望串与汇编器实际
     输出不符（期望 `rb1,. - _start`，实际 `rb1, .`；`6ce5bcd5a` 引入）。`m20-llvm-010`

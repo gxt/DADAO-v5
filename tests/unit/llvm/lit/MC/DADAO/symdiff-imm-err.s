@@ -14,17 +14,17 @@
 @@ inline assembly must report it identically (CLANG prefix).
 @@
 @@ ERR: error: cannot use a symbol difference ('A - B') as an instruction immediate: there is no relocation form for it; use an absolute constant, or compute the IP at run time (aip.si / rb2rb)
-@@ ERR-NEXT: {{.*}}aip.si{{.*}}rb1,. - _start
+@@ ERR-NEXT: {{.*}}aip.si{{.*}}rb1, . - _start
 @@ ERR: error: cannot use a symbol difference ('A - B') as an instruction immediate
 @@ ERR-NEXT: {{.*}}set.zw{{.*}}rb1, L1 - L0
 @@ ERR: error: cannot use a symbol difference ('A - B') as an instruction immediate
 @@ ERR-NEXT: {{.*}}set.zw{{.*}}rb2, wp0, L1 - L0
 @@ ERR: error: cannot use a symbol difference ('A - B') as an instruction immediate
-@@ ERR-NEXT: {{.*}}add.si{{.*}}rb3,. - _start
+@@ ERR-NEXT: {{.*}}add.si{{.*}}rb3, . - _start
 @@ ERR: error: cannot use a symbol difference ('A - B') as an instruction immediate
-@@ ERR-NEXT: {{.*}}add.si{{.*}}rb4, rb4,. - _start
+@@ ERR-NEXT: {{.*}}add.si{{.*}}rb4, rb4, . - _start
 @@ ERR: error: cannot use a symbol difference ('A - B') as an instruction immediate
-@@ ERR-NEXT: {{.*}}set.zw{{.*}}rb6, wp0,. - other
+@@ ERR-NEXT: {{.*}}set.zw{{.*}}rb6, wp0, . - other
 @@
 @@ CLANG: error: cannot use a symbol difference ('A - B') as an instruction immediate
 @@ CLANG: compute the IP at run time (aip.si / rb2rb)
