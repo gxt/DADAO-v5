@@ -303,8 +303,9 @@
 - `reserved.yaml` 是否拆册（当前同册承载「保留编码 ⇒ UNDI」与「reserved cfx 地址空间 ⇒ CFXMEM」两类语义）。
 - `trap`/`escape` → reserved cfx 的 active 向量仍 deferred（`TESTCASES-033t`）。
 
-### N50. M20 收尾继承（2026-12-03，用户同意）
+### N50. M20 收尾口径（2026-12-03，用户裁定）
 
-- `m20-linux-009`（mode-switch 首因，`ISS-086`，P2）**不并入 M20 收尾**，转 M21 继承；任务书保留在 `.tao/tasks/linux/`，M21 立册时按号段重排/复用。
-- `m20-linux-010`（defconfig 缺 SYSVIPC/NET，`ISS-100`，P2）仍在 M20 做，已排到 L3 之后。
-- `raise-race` livelock 已立 `ISS-m20-380`，不阻塞 M20 收尾。
+- **M20 要把能修的 issue 全修掉**；`m20-linux-009`（mode-switch 首因，`ISS-086`）**留在 M20 做**，不转 M21。
+- `m20-linux-010`（defconfig 缺 SYSVIPC/NET，`ISS-100`）在 M20 做。
+- 只有「需用户裁定 / 外部依赖 / 明确不可修」的 issue 才可留到 M21，并逐条写明理由。
+- `raise-race` livelock 已立 `ISS-m20-380`。
