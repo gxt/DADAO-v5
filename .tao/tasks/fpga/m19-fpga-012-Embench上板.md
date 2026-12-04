@@ -13,7 +13,7 @@
 
 用户 2026-12-04：M19 除 `tests/inst` 指令向量外，**`tests/ee-tiny` 上能跑的程序都要上板**。本任务负责其中一套。
 
-- 套件：Embench-IoT 19 个基准（//…）在 chipyard 上已有端到端门控，板上未跑。
+- 套件：Embench-IoT 19 个基准（`aha-mont64`/`crc32`/`depthconv`/`edn`/`huffbench` 等）在 chipyard 上已有端到端门控，板上未跑。
 - 现有仿真驱动：`tests/ee-tiny/run_embench_tiny.py`（chipyard/QEMU 上已跑通）
 - 板级 runner：`m19-fpga-011` 提供的通用 app runner
 
