@@ -14,12 +14,12 @@
 `m20-linux-020` 的会话在同一条远端同步脚本里混用了两种路径语义：
 
 ```bash
-H=zzx202; R=/home/ubuntu/DADAO-v5
-rsync -a ... $H:$R/.work/source/          # 正确：rsync 认识 host:path
-mkdir -p $H:$R/.work/evidence/...         # 错误：mkdir 只认本地路径
+H=<节点别名>; R=<节点上的仓库根>
+rsync -a ... $H:$R/.work/<目录>/          # 正确：rsync 认识 host:path
+mkdir -p $H:$R/.work/<目录>/              # 错误：mkdir 只认本地路径
 ```
 
-`mkdir` 把 `zzx202:/home/ubuntu/DADAO-v5/.work/...` 当成本地相对路径，于是在**仓库根**建出一个**名字字面为 `zzx202:`** 的目录树（全空，28 K，2026-12-04 20:41 已由主会话手工删除）。
+`mkdir` 把 `zzx202:<节点仓库根>/.work/...` 当成本地相对路径，于是在**仓库根**建出一个**名字字面为 `zzx202:`** 的目录树（全空，28 K，2026-12-04 20:41 已由主会话手工删除）。
 
 **没有人报错**：git 不跟踪空目录 ⇒ `git status` 干净；`check-dirs` 只校验 `manifests/install-dirs.lock.toml` 里的安装目录；`check-temp-dirs` 只看 `/tmp/opencode`；`check-no-residue` 也不覆盖仓库根条目。同类事故可以无声重演。
 
