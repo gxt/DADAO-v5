@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-integ-015 | 3–4 h | pmem 条件寄存器：cg12/13/14 未置位 ⇒ CFXREG（三引擎） |
 | m20-spec-016 | 6–8 h | DADAO-12 第 5 章重排 + 变更记录去章节号（10 册） |
 | m20-testcases-058 | 4–6 h | inst 头注释最小字段集（不引入生成器） |
 | m20-testcases-057 | 6–8 h | platforms 迁 profiles（tiny/vast/user，逐条重判） |
