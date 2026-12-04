@@ -43,12 +43,14 @@
 	TEST_WI_RD          11, set.zw, rd9, wp0, 0xFFFF, 0xDEADBEEFCAFEF00D, 0x000000000000FFFF
 	@@ 最小非零立即数
 	TEST_WI_RD          12, set.zw, rd15, wp0, 0x0001, 0x0000000000000000, 0x0000000000000001
+	@@ wp1 非平凡立即数：0x9ABC 落在 wp1，高 16 位归零（地址溢出检测用法）
+	TEST_WI_RD          13, set.zw, rd1, wp1, 0x9ABC, 0xFFFF0000FFFF0000, 0x000000009ABC0000
 	@@ 最高位单置
-	TEST_WI_RD          13, set.zw, rd17, wp3, 0x8000, 0x0000000000000000, 0x8000000000000000
+	TEST_WI_RD          14, set.zw, rd17, wp3, 0x8000, 0x0000000000000000, 0x8000000000000000
 
 	@@ ---- overlap ----
 	@@ 目的=隐式源：旧值被整体丢弃
-	TEST_WI_RD          14, set.zw, rd18, wp2, 0x5A5A, 0xA5A55A5A0F0FF0F0, 0x00005A5A00000000
+	TEST_WI_RD          15, set.zw, rd18, wp2, 0x5A5A, 0xA5A55A5A0F0FF0F0, 0x00005A5A00000000
 
 	@@ ---- boundary ----
 	@@ 连续分片写：每次 set.zw 清掉其余 48 位（后写覆盖先写，不是插入）⇒ 只剩最后写的 wp3
@@ -56,12 +58,12 @@
 	set.zw	rd19, wp0, 0x1111
 	set.zw	rd19, wp1, 0x2222
 	set.zw	rd19, wp3, 0x3333
-	__CHECK_RD          15, rd19, 0x3333000000000000
+	__CHECK_RD          16, rd19, 0x3333000000000000
 
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 	@@ 目的 rd0 ⇒ ILLI（dst_rd0；汇编器放行该编码）
-	TEST_FAULT_WI       16, set.zw, rd0, ILLI, wp0, 0x0001
+	TEST_FAULT_WI       17, set.zw, rd0, ILLI, wp0, 0x0001
 
 	__TEST_SECTIONS

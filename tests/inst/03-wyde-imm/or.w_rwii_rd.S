@@ -46,14 +46,17 @@
 	@@ immu16=0 且旧值非平凡 ⇒ 恒等
 	TEST_WI_RD          13, or.w, rd17, wp1, 0x0000, 0xDEADBEEFCAFEF00D, 0xDEADBEEFCAFEF00D
 
+	@@ wp1 低位字节掩码（wp1=0xCAFE | 0x00FF = 0xCAFF）
+	TEST_WI_RD          14, or.w, rd19, wp1, 0x00FF, 0xDEADBEEFCAFEF000, 0xDEADBEEFCAFFF000
+
 	@@ ---- overlap ----
 	@@ 目的=隐式源：旧 wyde 参与 OR
-	TEST_WI_RD          14, or.w, rd18, wp0, 0x0F0F, 0xA5A55A5A0F0FF0F0, 0xA5A55A5A0F0FFFFF
+	TEST_WI_RD          15, or.w, rd18, wp0, 0x0F0F, 0xA5A55A5A0F0FF0F0, 0xA5A55A5A0F0FFFFF
 
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 	@@ 目的 rd0 ⇒ ILLI（dst_rd0；汇编器放行该编码）
-	TEST_FAULT_WI       15, or.w, rd0, ILLI, wp0, 0x0001
+	TEST_FAULT_WI       16, or.w, rd0, ILLI, wp0, 0x0001
 
 	__TEST_SECTIONS

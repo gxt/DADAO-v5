@@ -35,7 +35,7 @@
 	TEST_WI_RB_MEM       7, andn.w, rb14, wp1, 0xFFFF, 0x0123456789ABCDEF, 0x58
 
 	@@ ---- boundary ----
-	@@ immu16=0 ⇒ 恒等
+	@@ immu16=0 ⇒ 恒等（AND-NOT 单位元）
 	TEST_WI_RB           8, andn.w, rb6, wp0, 0x0000, 0x0123456789ABCDEF, 0x0123456789ABCDEF
 	@@ 旧值 0 ⇒ 恒 0
 	TEST_WI_RB           9, andn.w, rb7, wp0, 0xFFFF, 0x0000000000000000, 0x0000000000000000

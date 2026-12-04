@@ -35,7 +35,7 @@
 	TEST_WI_RB_MEM       7, or.w, rb14, wp0, 0x1111, 0x0123456789ABCDEF, 0x50
 
 	@@ ---- boundary ----
-	@@ immu16=0 ⇒ 恒等
+	@@ immu16=0 ⇒ 恒等（OR 单位元）
 	TEST_WI_RB           8, or.w, rb6, wp0, 0x0000, 0x0123456789ABCDEF, 0x0123456789ABCDEF
 	@@ wp2 全 1
 	TEST_WI_RB           9, or.w, rb7, wp2, 0xFFFF, 0x0123456789ABCDEF, 0x0123FFFF89ABCDEF
@@ -45,17 +45,19 @@
 	TEST_WI_RB          11, or.w, rb9, wp0, 0x0001, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF
 	@@ 置 wp3 最高位
 	TEST_WI_RB          12, or.w, rb15, wp3, 0x8000, 0x0F0F0F0F0F0F0F0F, 0x8F0F0F0F0F0F0F0F
-	@@ immu16=0 恒等（高 16 位不被动）
+	@@ immu16=0 且旧值非平凡 ⇒ 恒等
 	TEST_WI_RB          13, or.w, rb17, wp1, 0x0000, 0xDEADBEEFCAFEF00D, 0xDEADBEEFCAFEF00D
+	@@ wp1 低位字节掩码（wp1=0xCAFE | 0x00FF = 0xCAFF）
+	TEST_WI_RB          14, or.w, rb19, wp1, 0x00FF, 0xDEADBEEFCAFEF000, 0xDEADBEEFCAFFF000
 
 	@@ ---- overlap ----
 	@@ 目的=隐式源：旧 wyde 参与 OR
-	TEST_WI_RB          14, or.w, rb18, wp0, 0x0F0F, 0xA5A55A5A0F0FF0F0, 0xA5A55A5A0F0FFFFF
+	TEST_WI_RB          15, or.w, rb18, wp0, 0x0F0F, 0xA5A55A5A0F0FF0F0, 0xA5A55A5A0F0FFFFF
 
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 	@@ 目的 rb0 ⇒ ILLI（dst_rb0；汇编器放行该编码）
-	TEST_FAULT_WI       15, or.w, rb0, ILLI, wp0, 0x0001
+	TEST_FAULT_WI       16, or.w, rb0, ILLI, wp0, 0x0001
 
 	__TEST_SECTIONS
