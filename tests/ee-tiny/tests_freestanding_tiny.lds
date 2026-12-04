@@ -24,10 +24,21 @@
  * its consumers — static-musl smoke, picolibc smoke, ELF e2e — were verified
  * against this script.)
  *
- * __heap_end = SP - 0x1000 is pinned by `tools/testcases/check_tests_index.py`.
- * With the 24 KiB stack reservation below SP that ceiling sits inside the
- * stack area; these images are static (no malloc/sbrk), so heap growth never
- * reaches it.  A dynamic-heap Tiny application needs its own layout decision.
+ * Dynamic heap (m19-testcases-018, user ruling 2026-12-04 = plan B):
+ *   __heap_start  = __end                    (grows up from the image tail)
+ *   STACK_BASE    = MAIN_SRAM_BASE + 0x39000 (24 KiB stack: 0x39000..0x3F000)
+ *   GUARD         = MAIN_SRAM_BASE + 0x38000 (4 KiB unmapped-at-runtime hole)
+ *   __heap_end    = GUARD start = 0xffff_ff03_8000
+ *   __guard_canary = STACK_BASE = 0xffff_ff03_9000 (one 8 B word;
+ *                    STACK_BASE-8 is inside the unmapped guard hole)
+ * sbrk (picolibc libos/fallback/sbrk.c) fails at __heap_end, so the heap can
+ * never grow into the stack.  The 4 KiB guard page is not filled per run
+ * (user 2026-12-04: 1024 extra accesses per case is unacceptable); instead a
+ * single canary word is written once at startup and compared once before
+ * SYS_EXIT by the heap-using crt0 only (`crt0_tiny_freestanding.S` for
+ * embench, `crt0_tiny_picolibc.S` for picolibc/ansibench).  Static inst
+ * images use tests_inst_tiny.lds and never see __guard_canary.
+ * Pinned by `tools/testcases/check_tests_index.py`.
  * Enabling MemRAS is left to the test harness: `ra0` (MRPTR) stays 0 =
  * disabled here.
  */
@@ -47,7 +58,12 @@ PHDRS
 
 __stack_top = 0xffffff03f000;
 __exit_block = 0xffffff000030;
-__heap_end = 0xffffff03e000;
+/* 4 KiB guard hole [0x38000, 0x39000) just below the 24 KiB stack; the heap
+ * is capped at the guard base.  A single canary word at STACK_BASE (0x39000,
+ * the first mapped word above the hole) is the cheap overrun/underflow
+ * detector (one store + one load per case). */
+__heap_end = 0xffffff038000;
+__guard_canary = 0xffffff039000;
 
 SECTIONS
 {

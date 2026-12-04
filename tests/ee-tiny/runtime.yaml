@@ -24,6 +24,17 @@ dump_base: 0xFFFF_FF00_0800
 #  宏层直接使用，本文件是测试侧布局的唯一登记处）。
 dump_size: 0x800
 signature_base: 0xFFFF_FF00_1000
+# 动态堆 / guard（m19-testcases-018，方案 B，用户 2026-12-04）：
+#   24 KiB 栈在 sp 之下（STACK_BASE = sp - stack_size = 0x39000）；
+#   4 KiB guard 洞在栈下（0x38000..0x39000），**不逐例填充**（1024 次访存/例
+#   不可接受）；堆从 __end 向上长、封顶 guard 基址 __heap_end = 0x38000，
+#   picolibc fallback sbrk 在 __heap_end 返回 -1（主判据，零额外访存）；
+#   单 canary 字 __guard_canary = STACK_BASE = 0x39000（STACK_BASE-8 在未映射
+#   guard 洞内，不可写/读），只有用堆的 crt0
+#   （picolibc / embench / ansibench）启动写一次、__EXIT 前读一次比对；
+#   tests/inst 用 tests_inst_tiny.lds，不引入该符号。
+stack_size: 0x6000
+guard_size: 0x1000
 # Tiny 的 cfx3 hmon 是最小「保存-跳转」处理器（spec/Kaiwu），
 # 不写 RAM fault 记录槽 ⇒ null。
 fault_record: null

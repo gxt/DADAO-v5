@@ -230,6 +230,14 @@ def _parse_lds_entry(text: str):
     return m.group(1) if m else None
 
 
+def _read_runtime_layout(root: Path, env: str) -> dict:
+    """Read ``tests/ee-<env>/runtime.yaml`` (test-side layout) for one env."""
+    path = root / TESTS_REL / ("ee-%s" % env) / "runtime.yaml"
+    if not path.is_file():
+        return {}
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
 def check_profile_lds(root: Path):
     """Cross-check profile table ↔ linker scripts (counts derived live)."""
     print("-" * 72)
@@ -273,12 +281,42 @@ def check_profile_lds(root: Path):
         if _parse_lds_entry(text) != "_start":
             errors.append(f"LDS: {rel} ENTRY must be _start")
         mheap = re.search(r"__heap_end\s*=\s*(0x[0-9a-fA-F_]+)\s*;", text)
-        expected_heap = prof.sp - 0x1000
-        if not mheap:
-            errors.append(f"LDS: {rel} missing __heap_end = sp - 0x1000")
-        elif int(mheap.group(1).replace("_", ""), 16) != expected_heap:
-            errors.append(f"LDS: {rel} __heap_end {mheap.group(1)} != "
-                          f"sp-0x1000 {expected_heap:#x}")
+        if name == "tiny":
+            # Plan B (m19-testcases-018, user 2026-12-04): heap capped at the
+            # 4 KiB guard hole below the 24 KiB stack; one canary word at
+            # STACK_BASE (STACK_BASE-8 is inside the unmapped guard hole).
+            # Both are registered in runtime.yaml.
+            layout = _read_runtime_layout(root, "tiny")
+            stack_size = layout.get("stack_size")
+            guard_size = layout.get("guard_size")
+            if not stack_size or not guard_size:
+                errors.append("LDS: tiny runtime.yaml must register stack_size "
+                              "and guard_size (m19-testcases-018)")
+            else:
+                stack_base = prof.sp - stack_size
+                expected_heap = stack_base - guard_size
+                expected_canary = stack_base
+                if not mheap:
+                    errors.append(f"LDS: {rel} missing __heap_end (expected "
+                                  f"guard base {expected_heap:#x})")
+                elif int(mheap.group(1).replace("_", ""), 16) != expected_heap:
+                    errors.append(f"LDS: {rel} __heap_end {mheap.group(1)} != "
+                                  f"guard base {expected_heap:#x}")
+                mcanary = re.search(
+                    r"__guard_canary\s*=\s*(0x[0-9a-fA-F_]+)\s*;", text)
+                if not mcanary:
+                    errors.append(f"LDS: {rel} missing __guard_canary = "
+                                  f"{expected_canary:#x}")
+                elif int(mcanary.group(1).replace("_", ""), 16) != expected_canary:
+                    errors.append(f"LDS: {rel} __guard_canary "
+                                  f"{mcanary.group(1)} != {expected_canary:#x}")
+        else:
+            expected_heap = prof.sp - 0x1000
+            if not mheap:
+                errors.append(f"LDS: {rel} missing __heap_end = sp - 0x1000")
+            elif int(mheap.group(1).replace("_", ""), 16) != expected_heap:
+                errors.append(f"LDS: {rel} __heap_end {mheap.group(1)} != "
+                              f"sp-0x1000 {expected_heap:#x}")
     common_syms = ("__bss_start = .;", "__bss_end = .;",
                    "PROVIDE(__heap_start = __end);")
     for rel in lds_map.values():
@@ -821,7 +859,8 @@ def audit(root: Path, registry: dict[str, str] | None = None) -> int:
 # self-test：临时树 + 干净基线 + 各类注入（每条断言均有可达 FAIL）
 # ---------------------------------------------------------------------------
 
-def _write_profile_lds(root: Path, tamper: str | None = None) -> None:
+def _write_profile_lds(root: Path, tamper: str | None = None,
+                       canary_tamper: bool = False) -> None:
     """Write minimal, profile-consistent linker scripts for the self-test tree."""
     profs = machine_profile.all_profiles()
     for name, rel in (("tiny", "ee-tiny/tests_freestanding_tiny.lds"),
@@ -831,6 +870,16 @@ def _write_profile_lds(root: Path, tamper: str | None = None) -> None:
         rom_origin, rom_len = prof.bootrom_base, prof["bootrom_size"]
         if tamper == rel:
             origin += 0x1000
+        if name == "tiny":
+            real_layout = _read_runtime_layout(ROOT, "tiny")
+            stack_size = real_layout["stack_size"]
+            guard_size = real_layout["guard_size"]
+            heap_end = prof.sp - stack_size - guard_size
+            canary = prof.sp - stack_size + (8 if canary_tamper else 0)
+            guard_lines = f"__guard_canary = 0x{canary:X};\n"
+        else:
+            heap_end = prof.sp - 0x1000
+            guard_lines = ""
         text = (
             "ENTRY(_start)\nMEMORY\n{\n"
             f"  RAM (rwx) : ORIGIN = 0x{origin:X}, LENGTH = 0x{length:X}\n"
@@ -841,10 +890,17 @@ def _write_profile_lds(root: Path, tamper: str | None = None) -> None:
             "  .bss : ALIGN(8) { __bss_start = .; *(.bss) __bss_end = .; } > RAM\n"
             f"  .rom : ALIGN(4) {{ *(.rom) }} > ROM\n}}\n"
             f"PROVIDE(__heap_start = __end);\n"
-            f"__heap_end = 0x{prof.sp - 0x1000:X};\n")
+            f"__heap_end = 0x{heap_end:X};\n"
+            f"{guard_lines}")
         path = root / TESTS_REL / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+    tiny_rt = _read_runtime_layout(ROOT, "tiny")
+    rt_path = root / TESTS_REL / "ee-tiny" / "runtime.yaml"
+    rt_path.parent.mkdir(parents=True, exist_ok=True)
+    rt_path.write_text(
+        yaml.safe_dump({"stack_size": tiny_rt["stack_size"],
+                        "guard_size": tiny_rt["guard_size"]}), encoding="utf-8")
     common = root / TESTS_REL / "ee-user" / "dadao-common.lds"
     common.parent.mkdir(parents=True, exist_ok=True)
     common.write_text(
@@ -1236,6 +1292,17 @@ def self_test() -> int:
         ok = ok and good_lds
         print(f"  [{'PASS' if good_lds else 'FAIL'}] self-test case{case_no} "
               f"注入⑮ lds ORIGIN 篡改: rc={rc} marker={'RAM ORIGIN' in out}")
+
+        # 注入⑮b：篡改 __guard_canary ⇒ 单 canary 口径 FAIL（m19-testcases-018）
+        case_no += 1
+        work = tmpdir / f"case{case_no}"
+        _write_tree(work, _empty_indexes())
+        _write_profile_lds(work, canary_tamper=True)
+        rc, out = _run(work)
+        good_canary = rc == 1 and "__guard_canary" in out
+        ok = ok and good_canary
+        print(f"  [{'PASS' if good_canary else 'FAIL'}] self-test case{case_no} "
+              f"注入⑮b canary 篡改: rc={rc} marker={'__guard_canary' in out}")
 
         # 注入⑯：篡改生成的汇编头 ⇒ profile↔header FAIL
         case_no += 1

@@ -3,8 +3,16 @@
 @@ Responsibilities (TESTCASES-091t; user ruling 2026-11-02):
 @@   1. set SP = __stack_top (linker script / raw driver defines it);
 @@   2. clear BSS [__bss_start, __bss_end) itself -- loaders do NOT zero it;
+@@   2b. plant the single guard canary word at __guard_canary
+@@      (STACK_BASE = 0xffff_ff03_9000; STACK_BASE-8 is unmapped guard):
+@@      one store per case
+@@      (m19-testcases-018; the 4 KiB guard hole is NOT filled -- user
+@@      2026-12-04: 1024 extra accesses per case is unacceptable);
 @@   3. call @main; the returned value becomes the SYS_EXIT status;
-@@   4. report via semihosting SYS_EXIT (trap cfx_hmon, 0x3FF00; this is not a cfx
+@@   4. read the canary once; a change means stack underflow or a heap
+@@      overrun past __heap_end -> report GUARD_FAIL_CODE (0x7E, a guest
+@@      FAIL in 0x01..0x7F; reason stays ADP_Stopped_ApplicationExit);
+@@   5. report via semihosting SYS_EXIT (trap cfx_hmon, 0x3FF00; this is not a cfx
 @@      service: Tiny has no cfx but semihosting is allowed).
 @@
 @@ The stub is placed in .text.start: Tiny links it at the fixed SRAM entry
@@ -25,6 +33,10 @@
 	.include "tests/shared/asm/machine-tiny.inc"
 	.include "tests/shared/asm/semihost_tohost.inc"
 
+	.equ	GUARD_FAIL_CODE, 0x7e
+	.equ	GUARD_SENTINEL_HI, 0xdead
+	.equ	GUARD_SENTINEL_LO, 0xbeef
+
 	.section	.text.start,"ax"
 	.globl	_start
 _start:
@@ -44,10 +56,36 @@ bss_clear:
 	jump	[rb0, bss_check]
 
 bss_done:
+	@@ 2b. Plant the guard canary: one store, 8 B at __guard_canary
+	@@     (STACK_BASE = 0x39000; -8 is the unmapped guard hole).
+	@@     rd5 = 0xDEADBEEF_DEADBEEF (4 wyde builds).
+	set.rb	rb4, __guard_canary
+	set.zw	rd5, wp3, GUARD_SENTINEL_HI
+	or.w	rd5, wp2, GUARD_SENTINEL_LO
+	or.w	rd5, wp1, GUARD_SENTINEL_HI
+	or.w	rd5, wp0, GUARD_SENTINEL_LO
+	st.o	rd5, [rb4, 0]
+
 	@@ 3. Call the program entry point; result returns in rd8 (M6).
 	call	[rb0, main]
 
-	@@ 4. SYS_EXIT argument block at __exit_block:
+	@@ 4. Read the canary once and compare: any change means stack underflow or
+	@@    a heap overrun past __heap_end.  rd8 keeps main's result unless the
+	@@    canary was corrupted, in which case it becomes GUARD_FAIL_CODE.
+	set.rb	rb4, __guard_canary
+	set.zw	rd5, wp3, GUARD_SENTINEL_HI
+	or.w	rd5, wp2, GUARD_SENTINEL_LO
+	or.w	rd5, wp1, GUARD_SENTINEL_HI
+	or.w	rd5, wp0, GUARD_SENTINEL_LO
+	ld.o	rd6, [rb4, 0]
+	xor.o	rd6, rd6, rd5
+	br.nz	{rd6}?, [rb0, guard_corrupt]
+	jump	[rb0, guard_check_done]
+guard_corrupt:
+	set.zw	rd8, wp0, GUARD_FAIL_CODE
+guard_check_done:
+
+	@@ 5. SYS_EXIT argument block at __exit_block:
 	@@    block[0] = 0x20026 (ADP_Stopped_ApplicationExit).
 	set.rb	rb16, __exit_block
 	set.zw	rd16, wp1, 0x0002
