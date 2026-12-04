@@ -6,7 +6,7 @@
 **可并行分片**：否（qemu 单写者；共享 `.work/build/qemu` 由本件 gate-locked 目标独占重建，禁与其它 qemu 构建并行）
 **预估**：1–2 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（主控机共享 `.work/source/qemu` + 共享构建树；`make build-qemu` gate-locked、`JOBS=32`）
 
 ## 背景
