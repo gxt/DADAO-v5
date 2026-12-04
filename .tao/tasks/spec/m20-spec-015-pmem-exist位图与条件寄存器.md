@@ -116,4 +116,10 @@
 
 **发现（不阻断）**：F1 任务书完成区与「第 1 轮 engineer 自审」仍为空/待填 ⇒ architect 收尾前要求补填并与 `git diff` 对账；F2 `tests/arch/pmem/check_pmem.py` 第 19 行 docstring 仍引用已删语句「最多支持 64 个不连续 PM 区域」（该值本为测试机约定、非 spec 常量，不影响任何门控）⇒ 文档级，改引 README 措辞即可。
 
+**合入后二次复核（master `e8cde2ea1`/`acd099149` 之后，reviewer 再跑）**：7 门控 + `check-knowledge-refs` + `gen_cfx_aliases.py --verify` 在主工作树重跑均 **rc=0**；合入当时三文件 md5 与验收时快照逐字相同（`ba9dafe1…`/`fdf1a27a…`/`169a356b…`）；`grep '最多支持 64 个不连续' spec/`、`grep '§4\.9' spec/DADAO-22*` 仍 0 命中；两册仍 0.8.4、manifest sha 与 `sha256sum` 一致。F1 已补填完成区/自审、F2 已随合入提交修复（`grep check_pmem.py` 0 命中），均闭环。
+
+**后续并发改动说明**：本任务合入后，`m20-spec-016`（DADAO-12 第 5 章重排，`0e1f91588`）再次改动三文件、md5 已变——属他任务合法合入，非本任务残留。reviewer 于其后复核：本任务全部判据（位图行/3 行 CFXREG 条件/存在匹配/popcount 两处/删 64 不连续=0/§4.9=0/版本 0.8.4/manifest sha 现值一致）**逐条仍成立**，`check-spec-drift`/`check-spec-changelog`/`check-manifests-guard`/`check-contract-spec-facts`/alias `--verify` 重跑均 rc=0。
+
+**新 finding（文档级，不阻断，按裁定记档不返工）**：F3 完成区「normal 13 项文本+manifest 断言 / 三轮注入」与现场不符——`run.sh` normal 段文本+manifest 断言实为 **14 项**、注入段实为 **4 段**（`inject-64/cfxreg/ref/sha`；F5 追加 `inject-ref` 后完成区数字未回填）⇒ architect 收尾改数字即可，不门控读取；F4 `docs/DDLN/C-资源管理/DD-C007` 第 8/44 行仍写「最多 64 个不连续区域」，与 spec 已删表述同类但不在本任务③ 同步清单内（`.cache/refs/` 为 gitignore 参考镜像、不计）⇒ 供 architect 定夺是否随册同步或另立小任务。
+
 **判决：Accepted**
