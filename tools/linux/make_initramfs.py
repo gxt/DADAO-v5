@@ -147,11 +147,12 @@ CPIO_MAGIC = b"070701"
 CPIO_TRAILER = "TRAILER!!!"
 
 #: mode bits per cpio entry kind (S_IFDIR | 0755, S_IFREG | 0755, S_IFLNK | 0777,
-#: S_IFCHR | 0600)
+#: S_IFCHR | 0600, S_IFBLK | 0600)
 MODE_DIR = 0o040755
 MODE_FILE = 0o100755
 MODE_SYMLINK = 0o120777
 MODE_CHARDEV = 0o020600
+MODE_BLOCKDEV = 0o060600
 
 
 class SetupError(RuntimeError):
@@ -539,7 +540,7 @@ def verify_archive(data: bytes, init_elf: bytes, busybox: bytes) -> list[dict]:
         raise CheckError("/bin/busybox 载荷与 build-busybox 产物不一致")
 
     kind_of = {MODE_DIR: "dir", MODE_SYMLINK: "symlink",
-               MODE_CHARDEV: "chardev"}
+               MODE_CHARDEV: "chardev", MODE_BLOCKDEV: "blockdev"}
     ordered = [Entry(entry["name"], entry["mode"],
                      kind_of.get(entry["mode"], "file"), entry["body"])
                for entry in entries[:-1]]
@@ -615,13 +616,14 @@ def main() -> int:
                       "kind": ("dir" if entry["mode"] == MODE_DIR else
                                "symlink" if entry["mode"] == MODE_SYMLINK else
                                "chardev" if entry["mode"] == MODE_CHARDEV else
+                               "blockdev" if entry["mode"] == MODE_BLOCKDEV else
                                "file")}
             if record["kind"] != "dir":
                 record["size"] = len(entry["body"])
                 record["sha256"] = _sha256(entry["body"])
             if record["kind"] == "symlink":
                 record["target"] = entry["body"].decode()
-            if record["kind"] == "chardev":
+            if record["kind"] in ("chardev", "blockdev"):
                 record["rdev"] = [entry["rdevmajor"], entry["rdevminor"]]
             manifest_entries.append(record)
 

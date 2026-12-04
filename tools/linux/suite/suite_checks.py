@@ -280,11 +280,14 @@ def check_image(rep: Report, results: dict,
     rep.check("S5b", "镜像装载了 suite.yaml 的每个用例", all(shipped.values()),
               "all", [key for key, value in shipped.items() if not value])
 
-    devices = {"dev/console": [240, 0], "dev/null": [1, 3], "dev/zero": [1, 5]}
+    devices = {"dev/console": [240, 0], "dev/null": [1, 3], "dev/zero": [1, 5],
+               "dev/loop-control": [10, 237]}
+    for index in range(8):
+        devices[f"dev/loop{index}"] = [7, index]
     wrong = {name: entries.get(name, {}).get("rdev") for name, rdev in devices.items()
              if entries.get(name, {}).get("rdev") != rdev}
-    rep.check("S5c", "设备节点与 K6 控制台一致（console 240:0 / null / zero）",
-              not wrong, devices, wrong)
+    rep.check("S5c", "设备节点齐全（console 240:0 / null / zero / loop-control / "
+              "loop0..7）", not wrong, devices, wrong)
     tmp_mode = f"{0o041777:07o}"  # S_IFDIR | 1777, same formatting as the manifest
     rep.check("S5d", "/tmp 可写（mode 1777）",
               entries.get("tmp", {}).get("mode") == tmp_mode,

@@ -21,11 +21,15 @@ case):
                                   # /etc/passwd); default root
       stall: true                 # optional: the case wedges the machine; it is
                                   # ordered last so the rest of the run survives
+      argv: ["-v"]                # optional: extra argv after the program path
+                                  # (LTP runtest tags like `float_bessel ... -v`)
 
 Verdict vocabulary (results, not triage classes):
-  PASS / FAIL / SKIP / TIMEOUT / SIGNAL / MISSING / HOST_TIMEOUT
+  PASS / FAIL / SKIP / TIMEOUT / SIGNAL / MISSING / HOST_TIMEOUT / OOM_PANIC
   plus the LTP result classes TCONF (every sub-test was skipped: the facility or
   environment is missing) and TBROK (the test broke) for ``kind: ltp`` cases.
+  OOM_PANIC means the boot ended in a kernel OOM panic before this case ran; it
+  is deliberately not folded into MISSING (m20-linux-021).
   PASS means rc=0 **and** at least one sub-test really passed; a program that
   only skips (rc=0 with ``# Totals: pass:0 skip:N`` or rc=4) is SKIP, so a
   skipped case can never be reported as a real pass.
@@ -64,11 +68,11 @@ SUITES = {
 KINDS = ("kselftest", "ltp")
 
 VERDICTS = ("PASS", "FAIL", "SKIP", "TIMEOUT", "SIGNAL", "MISSING",
-            "HOST_TIMEOUT", "TCONF", "TBROK")
+            "HOST_TIMEOUT", "TCONF", "TBROK", "OOM_PANIC")
 CLASSES = ("KERNEL_BUG", "TEST_ADAPT", "UNSUPPORTED", "SUITE_ENV")
 
 _CASE_KEYS = {"id", "kind", "dir", "prog", "timeout", "expect", "note",
-              "stall", "helpers", "user"}
+              "stall", "helpers", "user", "argv"}
 _TOP_KEYS = {"format", "cases"}
 
 #: Accounts the image's /etc/passwd defines; the supervisor only knows these.
@@ -111,6 +115,7 @@ class Case:
     kind: str = "kselftest"
     user: str = "root"
     helpers: tuple[str, ...] = field(default_factory=tuple)
+    argv: tuple[str, ...] = field(default_factory=tuple)
 
     @property
     def top(self) -> str:
@@ -157,19 +162,24 @@ def load_cases(path: Path | None = None) -> list[Case]:
         unknown = set(row) - _CASE_KEYS
         if unknown:
             raise SuiteError(f"case #{index}: unknown key(s) {sorted(unknown)}")
-        missing = _CASE_KEYS - {"note", "stall", "kind", "helpers", "user"} - set(row)
+        missing = _CASE_KEYS - {"note", "stall", "kind", "helpers", "user",
+                                "argv"} - set(row)
         if missing:
             raise SuiteError(f"case #{index}: missing key(s) {sorted(missing)}")
         helpers = row.get("helpers") or []
         if not isinstance(helpers, list):
             raise SuiteError(f"case #{index}: helpers must be a list")
+        argv = row.get("argv") or []
+        if not isinstance(argv, list):
+            raise SuiteError(f"case #{index}: argv must be a list")
         case = Case(id=str(row["id"]), dir=str(row["dir"]), prog=str(row["prog"]),
                     timeout=int(row["timeout"]), expect=str(row["expect"]),
                     note=str(row.get("note", "")),
                     stall=bool(row.get("stall", False)),
                     kind=str(row.get("kind", "kselftest")),
                     user=str(row.get("user", "root")),
-                    helpers=tuple(str(helper) for helper in helpers))
+                    helpers=tuple(str(helper) for helper in helpers),
+                    argv=tuple(str(arg) for arg in argv))
         if case.kind not in KINDS:
             raise SuiteError(f"case {case.id}: kind={case.kind!r} not in {KINDS}")
         if case.user not in USERS:
@@ -186,6 +196,13 @@ def load_cases(path: Path | None = None) -> list[Case]:
             raise SuiteError(f"case {case.id}: helpers must be bare names")
         if case.helpers and case.kind != "ltp":
             raise SuiteError(f"case {case.id}: helpers are an LTP-only field")
+        # The guest supervisor splits /cases on whitespace, so an argument with
+        # a space cannot round-trip; reject it here instead of silently running
+        # a truncated command line.
+        for arg in case.argv:
+            if not arg or any(ch.isspace() for ch in arg):
+                raise SuiteError(f"case {case.id}: argv entry {arg!r} is empty "
+                                 f"or contains whitespace")
         seen.add(case.id)
         cases.append(case)
     # A `stall` case is known to wedge the machine (host sees no console output

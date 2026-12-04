@@ -109,15 +109,18 @@ def _sha256_file(path: Path) -> str:
 def kernel_image_config(initrd_mode: str = "embedded") -> int:
     """Land the suite image's config slice in the shared build tree.
 
+    Called **before** the image is built: the image ships the converged
+    ``.config`` as ``/boot/config`` (LTP parses it with ``fopen``; its
+    ``/proc/config.gz`` path needs a shell to run ``zcat``, which this image
+    does not carry), so the payload must be the exact configuration the kernel
+    is then built with (m20-linux-021).
+
     ``embedded`` (the historical mode) points ``CONFIG_INITRAMFS_SOURCE`` at the
     suite archive, so every different archive relinks vmlinux.  ``external``
     keeps the K6 delivery archive embedded (the fallback rootfs) and the suite
     archive is handed to the boot as ``-initrd``: one kernel, one archive at a
     time, no relink when the archive changes (user ruling 2026-12-04).
     """
-    cpio = suite_paths.image_cpio()
-    if not cpio.is_file():
-        raise SetupError(f"{cpio} not found — build the suite image first")
     if not (BUILD / ".config").is_file():
         rc = subprocess.call([sys.executable,
                               str(_REPO_ROOT / "tools" / "linux" / "make_defconfig.py"),
@@ -131,6 +134,7 @@ def kernel_image_config(initrd_mode: str = "embedded") -> int:
                              "'make linux-initramfs' (the embedded fallback)")
         source = embedded
     else:
+        cpio = suite_paths.image_cpio()
         source = cpio
     lines = config_pins.config_lines(build_suite.CONFIG_PINS) + [
         SUITE_SHELL_LINE,
@@ -215,7 +219,7 @@ def firmware() -> str:
 
 
 def boot(host_timeout: int,
-         initrd: Path | None = None) -> tuple[int, str, list[str], str]:
+         initrd: Path | None = None) -> tuple[int, str, list[str], str, str]:
     # ``SUITE_QEMU`` names a different qemu-system-dadao on purpose: the
     # installed binary and the kernel in the shared build tree must implement
     # the same exception-cause model.  Master currently carries an ADR-0062
@@ -246,6 +250,7 @@ def boot(host_timeout: int,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     lines: list[str] = []
     done = threading.Event()
+    panic = {"oom": False, "other": False, "case": "-"}
 
     def reader() -> None:
         assert proc.stdout is not None
@@ -264,6 +269,15 @@ def boot(host_timeout: int,
                     stream.flush()
                 except (OSError, ValueError):
                     pass
+            # A kernel panic is a boot-level stop, not a case verdict
+            # (m20-linux-021): remember which case was running so the rest of
+            # the batch is labelled "OOM panic during <case>", not MISSING.
+            if "Kernel panic" in line or "end Kernel panic" in line:
+                panic["case"] = _ACTIVE["case"]
+                panic["oom"] = ("deadlocked on memory" in line or
+                                "Out of memory" in line)
+                panic["other"] = not panic["oom"]
+                done.set()
             if line.strip().startswith(DONE_MARKER):
                 done.set()
         done.set()
@@ -298,8 +312,12 @@ def boot(host_timeout: int,
         proc.kill()
         proc.wait(timeout=10)
     thread.join(timeout=5)
+    if panic["oom"]:
+        reason = "oom"
+    elif panic["other"]:
+        reason = "panic"
     rc = proc.returncode if reason == "guest-done" else 124
-    return int(rc), "".join(lines), cmd, reason
+    return int(rc), "".join(lines), cmd, reason, panic["case"]
 
 
 def parse_console(text: str, cases: list[suite_cases.Case]) -> list[dict]:
@@ -383,10 +401,14 @@ def ltp_verdict(record: dict) -> str:
     return "FAIL" if rc else "PASS"
 
 
-def verdict_of(record: dict, kind: str = "kselftest") -> str:
+def verdict_of(record: dict, kind: str = "kselftest",
+               stop_reason: str = "guest-done") -> str:
     status = record["status"]
     if status == "missing":
-        return "MISSING"
+        # A boot that ended in an OOM panic never reached the case.  Reporting
+        # it as plain MISSING hides the boot-level cause and lets it be counted
+        # with genuinely absent cases (m20-linux-021).
+        return "OOM_PANIC" if stop_reason == "oom" else "MISSING"
     if status == "timeout":
         return "TIMEOUT"
     if status == "not-finished":
@@ -427,26 +449,34 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
                 built = build_suite.build_all(cases=group)
             if built["failed"]:
                 raise SetupError(f"build failed for {built['failed']}")
-            make_image.build_image(cases=group)
         else:
             print("[INFO] build/image: skipped on request", flush=True)
 
-        suite_cpio = suite_paths.image_cpio()
-        cpio_sha = _sha256_file(suite_cpio)
         external = getattr(args, "initrd_mode", "embedded") == "external"
-        embedded_cpio = suite_cpio if not external else (
-            linux_paths.linux_initramfs_dir() / "initramfs.cpio")
-        embedded_sha = _sha256_file(embedded_cpio)
+        suite_cpio = suite_paths.image_cpio()
         if reuse:
             # Node leg: the master built this image *and* the vmlinux that
             # embeds it; touching the kernel build tree here would need the
             # kernel source tree (olddefconfig) and would re-embed the image.
+            cpio_sha = _sha256_file(suite_cpio) if suite_cpio.is_file() else None
             print("[INFO] kernel: reused the synced vmlinux on request",
                   flush=True)
         else:
+            # The config slice lands first: the image ships the converged
+            # .config as /boot/config, so it must be final before make_image
+            # packages it (m20-linux-021).
             rc = kernel_image_config(getattr(args, "initrd_mode", "embedded"))
             if rc != 0:
                 raise SetupError(f"config slice did not apply (rc={rc})")
+            if not args.skip_build:
+                make_image.build_image(cases=group)
+            elif not suite_cpio.is_file():
+                raise SetupError(f"{suite_cpio} missing — build "
+                                 f"the suite image first")
+            cpio_sha = _sha256_file(suite_cpio)
+            embedded_cpio = suite_cpio if not external else (
+                linux_paths.linux_initramfs_dir() / "initramfs.cpio")
+            embedded_sha = _sha256_file(embedded_cpio)
             rc = build_kernel(embedded_sha,
                               getattr(args, "initrd_mode", "embedded"))
             if rc != 0:
@@ -471,7 +501,7 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
         _ACTIVE.update(hb=hb, case=label, semiout=live if hb else None,
                        semiout_stream=stream)
         try:
-            rc, console, cmd, stop_reason = boot(
+            rc, console, cmd, stop_reason, panic_case = boot(
                 host_timeout, suite_cpio if external else None)
         finally:
             _ACTIVE.update(hb=None, semiout=None, semiout_stream=None)
@@ -481,10 +511,13 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
         console_log.write_text(console, encoding="utf-8")
 
         for case, record in zip(group, parse_console(console, group)):
-            record["verdict"] = verdict_of(record, case.kind)
+            record["verdict"] = verdict_of(record, case.kind, stop_reason)
             record["kind"] = case.kind
             record["timeout"] = case.timeout
             record["console"] = str(console_log)
+            record["stop_reason"] = stop_reason
+            if record["verdict"] == "OOM_PANIC":
+                record["oom_during"] = panic_case
             records.append(record)
         boots.append({"cases": [case.id for case in group],
                       "kind": kind,
@@ -494,6 +527,7 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
                       "initrd_mode": "external" if external else "embedded",
                       "qemu_rc": rc, "host_timeout": host_timeout,
                       "stop_reason": stop_reason,
+                      "panic_case": panic_case,
                       "qemu_cmd": cmd})
     return records, boots
 
@@ -625,8 +659,11 @@ def _run(args, guard=None) -> int:
                    "verdicts: " + ", ".join(f"{key}={value}"
                                             for key, value in sorted(counts.items()))]
         for record in records:
+            detail = ""
+            if record["verdict"] == "OOM_PANIC":
+                detail = f"  (OOM panic during {record.get('oom_during', '?')})"
             summary.append(f"  {record['verdict']:12s} {record['id']:28s} "
-                           f"rc={record['rc']} status={record['status']}")
+                           f"rc={record['rc']} status={record['status']}{detail}")
         summary_path = run_dir / "summary.txt"
         summary_path.write_text("\n".join(summary) + "\n", encoding="utf-8")
         print("\n".join(summary))

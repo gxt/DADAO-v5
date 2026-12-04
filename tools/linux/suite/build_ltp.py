@@ -64,6 +64,42 @@ CONFIG_H = suite_cases.SUITE_DIR / "ltp" / "config.h"
 #: library stamp, so dropping it forces a rebuild.
 FILTER_OUT_LIBSRCS = "tlibio.c"
 
+#: Build-time shim for LTP's ``ioctl(fd, LOOP_SET_FD, file_fd)`` (m20-linux-021).
+#:
+#: GNU/Linux ``ioctl`` is variadic and LTP passes the *integer* fd as the third
+#: argument.  DADAO routes variadic arguments by their expression type (ADR-0031
+#: D1/D3): the int lands in the data bank while musl's ``ioctl`` (and the kernel's
+#: ioctl argmask, bit 2 = address) reads the address bank -- so the loop driver
+#: receives garbage and ``fget()`` answers EBADF.  The shim takes the value as an
+#: integer (data bank, whatever the caller wrote) and re-issues it through
+#: ``syscall(SYS_ioctl, fd, req, (void *)arg)``, whose pointer-typed expression
+#: travels in the address bank the kernel expects.  Pointer-taking ioctls are
+#: unchanged: the integer round-trip preserves the pointer value.  This is a
+#: test-corpus UB workaround, not a kernel semantics change.  It is applied to
+#: ``libltp.a`` only (see ``build_library``): the required call site is the
+#: library's own ``tst_attach_device()``; test programs keep the plain CFLAGS.
+IOCTL_SHIM = """\
+#ifndef LTP_IOCTL_SHIM_H
+#define LTP_IOCTL_SHIM_H
+#include <sys/ioctl.h>
+#include <stropts.h>
+#include <sys/syscall.h>
+extern long syscall(long, ...);
+static inline int __ltp_ioctl_abi(int fd, unsigned long req, unsigned long arg)
+{
+\treturn (int)syscall(SYS_ioctl, fd, req, (void *)arg);
+}
+#define __LTP_IOCTL2(fd, req) \\
+\t__ltp_ioctl_abi((fd), (unsigned long)(req), 0UL)
+#define __LTP_IOCTL3(fd, req, arg) \\
+\t__ltp_ioctl_abi((fd), (unsigned long)(req), (unsigned long)(arg))
+#define __LTP_IOCTL_PICK(_1, _2, _3, NAME, ...) NAME
+#define ioctl(...) \\
+\t__LTP_IOCTL_PICK(__VA_ARGS__, __LTP_IOCTL3, __LTP_IOCTL2)(__VA_ARGS__)
+#endif
+"""
+
+
 #: Compile probes behind the ``HAVE_*`` macros this build depends on.  A macro
 #: that claims a capability the target headers do not have is a setup error.
 PROBES = {
@@ -311,6 +347,8 @@ def prepare_build_tree(source: Path) -> dict:
     if not CONFIG_H.is_file():
         raise SetupError(f"{CONFIG_H} is missing (in-repo target config)")
     shutil.copy2(CONFIG_H, build / "include" / "config.h")
+    (build / "include" / "ltp-ioctl-shim.h").write_text(IOCTL_SHIM,
+                                                         encoding="utf-8")
 
     wrapper = write_cc_wrapper()
     (build / "include" / "mk" / "config.mk").write_text(
@@ -389,12 +427,25 @@ def build_library(source: Path, prepared: dict, state: dict, jobs: int) -> dict:
             print(f"[INFO] libltp.a: unchanged (stamp {stamp['head'][:12]}) — skipped")
             return {"rc": 0, "log": None, "skipped": True}
     (build / "lib").mkdir(parents=True, exist_ok=True)
+    # A changed config.mk (compiler flags, include path) does not appear in the
+    # per-object dependency lists, so LTP's make would keep stale objects and
+    # only re-archive them.  Wipe the out-of-tree lib output to force a real
+    # rebuild (m20-linux-021: the ioctl ABI shim is a CFLAGS-level change).
+    shutil.rmtree(build / "lib", ignore_errors=True)
+    (build / "lib").mkdir(parents=True, exist_ok=True)
     log = suite_paths.ltp_root() / "logs" / "build-lib.log"
     log.parent.mkdir(parents=True, exist_ok=True)
+    # The ioctl ABI shim is scoped to libltp.a: its only required call site is
+    # the library's own tst_attach_device() (m20-linux-021).  Test programs are
+    # compiled with the plain CFLAGS, so this workaround cannot mask/alter an
+    # unrelated case's ioctl behaviour.
+    lib_cflags = ("-O2 -fno-strict-aliasing -Wall -std=gnu99 -I. -DLTPLIB "
+                  f"-include {build / 'include' / 'ltp-ioctl-shim.h'}")
     cmd = ["make", "-C", str(build / "lib"),
            "-f", str(source / "lib" / "Makefile"),
            f"top_srcdir={source}", f"top_builddir={build}",
-           f"FILTER_OUT_LIBSRCS={FILTER_OUT_LIBSRCS}", f"-j{jobs}"]
+           f"FILTER_OUT_LIBSRCS={FILTER_OUT_LIBSRCS}", f"CFLAGS={lib_cflags}",
+           f"-j{jobs}"]
     with log.open("wb") as stream:
         rc = subprocess.call(cmd, stdout=stream, stderr=subprocess.STDOUT,
                              env=_make_env())
@@ -434,10 +485,10 @@ def build_case(source: Path, build: Path, case: suite_cases.Case,
         raise SetupError(f"{source / srcdir} is not an LTP test directory")
     staged = suite_paths.build_dir() / case.dir
     if relink:
-        for name in (case.prog, *case.helpers):
-            for stale in (build / srcdir / name, staged / name):
-                if stale.is_file():
-                    stale.unlink()
+        # CFLAGS-level changes (e.g. the ioctl shim) are invisible to LTP's
+        # per-object prerequisites; drop the whole out-of-tree output dir so
+        # the binaries are genuinely rebuilt.
+        shutil.rmtree(build / srcdir, ignore_errors=True)
     log = suite_paths.ltp_root() / "logs" / f"build-{case.id}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("wb") as stream:
@@ -484,6 +535,24 @@ def build_case(source: Path, build: Path, case: suite_cases.Case,
     return record
 
 
+def _library_path() -> Path:
+    return suite_paths.ltp_build_dir() / "lib" / "libltp.a"
+
+
+def _case_stale(case: suite_cases.Case) -> bool:
+    """A staged binary older than ``libltp.a`` must be relinked.
+
+    A library rebuild in an earlier invocation is invisible to the next one
+    (``lib["skipped"]`` is then True), but every case statically embeds the old
+    archive; comparing mtimes catches that (m20-linux-021).
+    """
+    binary = suite_paths.build_dir() / case.dir / case.prog
+    library = _library_path()
+    return (not binary.is_file()
+            or (library.is_file()
+                and binary.stat().st_mtime < library.stat().st_mtime))
+
+
 def build_cases(cases: list[suite_cases.Case], jobs: int | None = None) -> dict:
     """Build the given LTP cases; write the suite-wide ``build-report.json``."""
     jobs = jobs or int(os.environ.get("JOBS", "32"))
@@ -502,7 +571,7 @@ def build_cases(cases: list[suite_cases.Case], jobs: int | None = None) -> dict:
         raise SetupError(f"libltp.a did not build (rc={lib['rc']}, log {lib['log']})")
 
     records = [build_case(source, prepared["build"], case, jobs,
-                          relink=not lib["skipped"])
+                          relink=not lib["skipped"] or _case_stale(case))
                for case in ltp_cases]
     report = {
         "format": 1,

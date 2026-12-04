@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/configs/defconfig b/arch/dadao/configs/defconfig
 new file mode 100644
-index 000000000..cc584d28fce8ded71e4abb511215975601c1ed6a
+index 000000000..25606523a
 --- /dev/null
 +++ b/arch/dadao/configs/defconfig
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,94 @@
 +# K0 minimal defconfig: single hart, big endian, 64 KiB pages, no SMP,
 +# no device tree, no UART/PCI, semihosting console stub.
 +CONFIG_DADAO=y
@@ -54,10 +54,22 @@ index 000000000..cc584d28fce8ded71e4abb511215975601c1ed6a
 +CONFIG_BUG=y
 +CONFIG_EMBEDDED=y
 +CONFIG_EXPERT=y
-+# No storage or drivers in K0.  SysV IPC and networking are on because the
-+# libc-test ipc_*/socket cases are part of the M20 acceptance surface
-+# (m20-linux-010, ISS-100).
-+CONFIG_BLOCK=n
++# Block layer + loop devices (m20-linux-021): LTP `tst_device` opens
++# /dev/loop-control and asks LOOP_CTL_GET_FREE for a free loop device before
++# it can run the file/fs cases.  No real backing storage exists on this
++# machine; the loop driver's in-memory device is all the acquisition path
++# needs, and CONFIG_BLOCK is the layer it lives in.  SysV IPC and networking
++# are on because the libc-test ipc_*/socket cases are part of the M20
++# acceptance surface (m20-linux-010, ISS-100).
++CONFIG_BLOCK=y
++CONFIG_BLK_DEV_LOOP=y
++CONFIG_BLK_DEV_LOOP_MIN_COUNT=8
++# /proc/config.gz (m20-linux-021): LTP `tst_kconfig` parses the running
++# kernel's configuration; without it the case TBROKs before it tests anything.
++# IKCONFIG embeds the build-time .config and IKCONFIG_PROC exposes it through
++# /proc, so the file is always consistent with the booted kernel.
++CONFIG_IKCONFIG=y
++CONFIG_IKCONFIG_PROC=y
 +# SysV IPC core (ipc_msg/ipc_sem/ipc_shm) plus its /proc/sys/kernel shm*
 +# surface.
 +CONFIG_SYSVIPC=y

@@ -17,6 +17,15 @@ format: 1
 # verdict: the case is rerun (<=3 per round) and the baseline is the pair of
 # clean runs whose per-case verdicts agree.  ISS-m18-006 (`die=0xe4` /
 # `pf-va=0x10`) is counted separately too; it was 0 in this round.
+#
+# OOM panic is its own verdict (`OOM_PANIC`), not MISSING (m20-linux-021):
+# when a boot ends in `Kernel panic - System is deadlocked on memory`, every
+# case the guest never reached is recorded as `OOM_PANIC` with the case that
+# was running in `oom_during`, and the boot's `stop_reason` is `oom`.  Plain
+# MISSING means the case was skipped for another reason (e.g. the 64-case
+# supervisor limit), so the two never share a count.  The guest /tmp is a
+# size-capped tmpfs, which is what keeps `tst_fill_fs` from consuming the
+# whole 1 GiB guest (see tools/linux/suite/suite_init.c).
 # Resolved (row removed; a PASS case must not stay in the ledger -- S3c):
 #   ltp-fcntl07 (m18-linux-018).  Was SUITE_ENV / TBROK: execlp(TCID) searched
 #   an empty PATH.  The supervisor now exports PATH with the case's own image

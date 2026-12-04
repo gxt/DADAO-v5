@@ -27,13 +27,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-linux-021 | 2026-12-04 20:56 | 6–8 h | LTP 镜像环境补全（loop/config.gz/argv/fanotify OOM） |
 | m20-linux-018 | 2026-12-04 17:26 | 6–8 h | LTP 阶段 1：mm/fs/syscalls-ipc/sched 267 候选 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-linux-021 | 2026-12-04 23:59 | LTP 镜像环境补全（loop/config/argv/OOM 分类） |
 | m20-testcases-060 | 2026-12-04 23:45 | smoke gem5/RTL 换入异步中断例（hart-004，保留 PTW；cache 留 QEMU） |
 | m20-integ-016 | 2026-12-04 23:18 | 外部 initramfs：QEMU `-initrd` + gem5 initrd + 内核注册（换 cpio 不重链） |
 | m20-linux-019 | 2026-12-04 21:03 | LTP 阶段 2（syscalls 1173 实跑 / 692 PASS / 481 行分诊） |

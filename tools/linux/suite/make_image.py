@@ -4,13 +4,14 @@
 The suite image is **independent** of the K6 image: K6's ``/init``, ``APPLETS``
 and gate are untouched.  What it ships (lexicographic cpio order):
 
-  .  cases  dev/  dev/console  dev/null  dev/zero  etc/  etc/passwd
-  init  proc  tests/  tests/<dir>/  tests/<dir>/<prog>  tmp/
+  .  boot/  boot/config  cases  dev/  dev/console  dev/null  dev/zero
+  etc/  etc/passwd  init  proc  tests/  tests/<dir>/  tests/<dir>/<prog>  tmp/
 
 * ``init`` — ``suite_init.c`` (PID 1: mounts /proc and a writable /tmp, runs
   each case under a kernel-tick ``alarm``, brackets its output with markers);
-* ``cases`` — one ``<id> <timeout> <user> /tests/<dir>/<prog>`` line per case
-  (``user`` is ``root`` or ``nobody``; see ``suite.yaml``);
+* ``cases`` — one ``<id> <timeout> <user> /tests/<dir>/<prog> [argv...]`` line
+  per case (``user`` is ``root`` or ``nobody``; ``argv`` is the optional
+  runtest argument list; see ``suite.yaml``);
 * ``dev/console`` (240:0, the semihosting console) plus
   ``dev/null``/``dev/zero``; no ``/dev/mem`` (the mm/pfnmap target skips at
   open() until this port supports the devmem mmap path -- see triage.yaml);
@@ -49,28 +50,41 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from tools.linux import make_initramfs as newc  # noqa: E402
+from tools.linux import paths as linux_paths     # noqa: E402
 from tools.linux.suite import build_suite        # noqa: E402
 from tools.linux.suite import suite_cases        # noqa: E402
 from tools.linux.suite import suite_paths        # noqa: E402
 
 SUITE_INIT_SOURCE = Path(__file__).resolve().with_name("suite_init.c")
 
-#: /dev entries the guest expects: name -> (major, minor).
+#: /dev entries the guest expects: name -> (major, minor, kind).  ``kind`` is
+#: ``char`` or ``block`` (the cpio mode differs: S_IFCHR vs S_IFBLK).
 #:
-#: `CONFIG_DEVTMPFS` is off in this port (the initramfs is the only /dev), so
-#: every node is a static chardev created here.  `dev/mem` is the 1:1 physical
-#: memory device the mm selftests need (`mm-pfnmap` mmaps the `System RAM`
-#: window of /proc/iomem and checks the `pf` flag); the kernel's own
-#: `devmem_is_allowed()`/`range_is_allowed()` still restrict what may be mapped
-#: (m20-linux-007).
+#: `CONFIG_DEVTMPFS` mounts devtmpfs on /dev at boot, but the suite image keeps
+#: a static tree as well: the LTP device cases stat these nodes before opening
+#: them (``tst_device.c::set_dev_loop_path`` requires ``S_ISBLK``), and a static
+#: tree makes the image self-describing even if the mount is skipped.
 DEVICES = {
-    "dev/console": (240, 0),   # arch/dadao semihosting console (K6 register)
-    "dev/mem": (1, 1),
-    "dev/null": (1, 3),
-    "dev/zero": (1, 5),
+    "dev/console": (240, 0, "char"),   # arch/dadao semihosting console (K6 register)
+    # `dev/mem` is the 1:1 physical memory device the mm selftests need
+    # (`mm-pfnmap` mmaps the `System RAM` window of /proc/iomem and checks the
+    # `pf` flag); the kernel's own `devmem_is_allowed()`/`range_is_allowed()`
+    # still restrict what may be mapped (m20-linux-007).
+    "dev/mem": (1, 1, "char"),
+    "dev/null": (1, 3, "char"),
+    "dev/zero": (1, 5, "char"),
+    # LTP `tst_device` acquisition (m20-linux-021): it opens /dev/loop-control
+    # and asks LOOP_CTL_GET_FREE (char 10:237), then stats /dev/loop<N> as a
+    # block device (block 7:N).  The kernel driver pre-creates 8 loops
+    # (CONFIG_BLK_DEV_LOOP_MIN_COUNT=8); no real backing store is required for
+    # the acquire path.
+    "dev/loop-control": (10, 237, "char"),
 }
+for _index in range(8):
+    DEVICES[f"dev/loop{_index}"] = (7, _index, "block")
 
 TMP_MODE = 0o041777  # S_IFDIR | 1777
+CONFIG_MODE = 0o100644  # S_IFREG | 0644: /boot/config is read-only data
 
 #: Minimal passwd database.  LTP's mlockall02 setup() calls
 #: ``getpwnam("nobody")`` and dereferences the result; without this file it
@@ -121,17 +135,48 @@ def cases_file_text(cases: list[suite_cases.Case]) -> bytes:
     lines = ["# <id> <timeout-seconds> <user> <argv...>  "
              "(tools/linux/suite/make_image.py)"]
     for case in cases:
-        lines.append(f"{case.id} {case.timeout} {case.user} {case.image_path}")
+        argv = " ".join(case.argv)
+        line = f"{case.id} {case.timeout} {case.user} {case.image_path}"
+        lines.append(f"{line} {argv}" if argv else line)
     return ("\n".join(lines) + "\n").encode()
 
 
+def kernel_config_bytes() -> bytes:
+    """The converged kernel .config, shipped as ``/boot/config``.
+
+    LTP's ``tst_kconfig`` reads an uncompressed file with ``fopen`` but gzips
+    through ``popen("zcat ...")`` for ``/proc/config.gz``; the suite image has
+    no shell, so an uncompressed copy is the path that works in-guest.  It is
+    the very file the kernel is built from (``run_suite`` applies its config
+    slice before calling this builder), so it cannot drift from the running
+    kernel (m20-linux-021).
+    """
+    path = linux_paths.linux_build_dir() / ".config"
+    if not path.is_file():
+        raise SetupError(f"{path} not found — configure/build the kernel first")
+    return path.read_bytes()
+
+
 def image_entries(cases: list[suite_cases.Case], init_bytes: bytes,
-                  cases_bytes: bytes, *, inject: str | None = None,
+                  cases_bytes: bytes, config_bytes: bytes, *,
+                  inject: str | None = None,
                   ) -> list[newc.Entry]:
     if inject == "missing-case" and cases:
         cases = cases[:-1]
+    devices = DEVICES
+    if inject == "missing-device":
+        devices = {name: spec for name, spec in DEVICES.items()
+                   if not name.startswith("dev/loop")}
+    if inject == "missing-config":
+        config_bytes = b""
     items: list[newc.Entry] = [
         newc.Entry(".", newc.MODE_DIR, "dir", b""),
+        newc.Entry("boot", newc.MODE_DIR, "dir", b""),
+    ]
+    if inject != "missing-config":
+        items.append(newc.Entry("boot/config", CONFIG_MODE, "file",
+                                config_bytes))
+    items += [
         newc.Entry("cases", newc.MODE_FILE, "file", cases_bytes),
         newc.Entry("dev", newc.MODE_DIR, "dir", b""),
         newc.Entry("etc", newc.MODE_DIR, "dir", b""),
@@ -141,9 +186,10 @@ def image_entries(cases: list[suite_cases.Case], init_bytes: bytes,
         newc.Entry("tests", newc.MODE_DIR, "dir", b""),
         newc.Entry("tmp", TMP_MODE, "dir", b""),
     ]
-    for name, (major, minor) in DEVICES.items():
-        items.append(newc.Entry(name, newc.MODE_CHARDEV, "chardev", b"",
-                                major, minor))
+    for name, (major, minor, kind) in devices.items():
+        mode = newc.MODE_CHARDEV if kind == "char" else newc.MODE_BLOCKDEV
+        items.append(newc.Entry(name, mode, "chardev" if kind == "char"
+                                else "blockdev", b"", major, minor))
     dirs: set[str] = set()
     for case in cases:
         binary = suite_paths.build_dir() / case.dir / case.prog
@@ -192,7 +238,8 @@ def build_cpio(entries: list[newc.Entry], *, inject: str | None = None) -> bytes
 
 
 def verify(archive: bytes, cases: list[suite_cases.Case],
-           build_report: dict, init_bytes: bytes) -> list[dict]:
+           build_report: dict, init_bytes: bytes,
+           config_bytes: bytes) -> list[dict]:
     """Re-parse the archive and assert the image contract (each check can fail)."""
     parsed = newc.parse_newc(archive)
     names = [entry["name"] for entry in parsed]
@@ -211,6 +258,8 @@ def verify(archive: bytes, cases: list[suite_cases.Case],
 
     expected: dict[str, tuple[int, tuple[int, int] | None]] = {
         ".": (newc.MODE_DIR, None),
+        "boot": (newc.MODE_DIR, None),
+        "boot/config": (CONFIG_MODE, None),
         "cases": (newc.MODE_FILE, None),
         "dev": (newc.MODE_DIR, None),
         "etc": (newc.MODE_DIR, None),
@@ -220,8 +269,9 @@ def verify(archive: bytes, cases: list[suite_cases.Case],
         "tests": (newc.MODE_DIR, None),
         "tmp": (TMP_MODE, None),
     }
-    for name, rdev in DEVICES.items():
-        expected[name] = (newc.MODE_CHARDEV, rdev)
+    for name, (major, minor, kind) in DEVICES.items():
+        expected[name] = (newc.MODE_CHARDEV if kind == "char"
+                          else newc.MODE_BLOCKDEV, (major, minor))
     for case in cases:
         expected[case.image_path] = (newc.MODE_FILE, None)
         for helper in case.helpers:
@@ -249,6 +299,8 @@ def verify(archive: bytes, cases: list[suite_cases.Case],
                 f"{present[name]['rdevminor']}, expected {rdev[0]}:{rdev[1]}")
     if present["init"]["body"] != init_bytes:
         raise CheckError("/init payload is not the compiled supervisor")
+    if present["boot/config"]["body"] != config_bytes:
+        raise CheckError("/boot/config is not the kernel build's .config")
     if present["etc/passwd"]["body"] != PASSWD:
         raise CheckError("/etc/passwd payload differs from PASSWD")
 
@@ -286,14 +338,17 @@ def build_image(inject: str | None = None,
 
     init_path, init_bytes = build_init(cases)
     cases_bytes = cases_file_text(cases)
-    entries = image_entries(cases, init_bytes, cases_bytes, inject=inject)
+    config_bytes = kernel_config_bytes()
+    entries = image_entries(cases, init_bytes, cases_bytes, config_bytes,
+                            inject=inject)
     archive = build_cpio(entries, inject=inject)
-    parsed = verify(archive, cases, build_report, init_bytes)
+    parsed = verify(archive, cases, build_report, init_bytes, config_bytes)
 
     # Determinism by construction: the writer is pure, so a second pass with the
     # same inputs must be byte-identical (a timestamp/order leak shows up here).
     if inject is None:
-        rebuilt = build_cpio(image_entries(cases, init_bytes, cases_bytes))
+        rebuilt = build_cpio(image_entries(cases, init_bytes, cases_bytes,
+                                           config_bytes))
         if rebuilt != archive:
             raise CheckError("two image builds from the same inputs differ")
 
@@ -306,10 +361,11 @@ def build_image(inject: str | None = None,
         is_dir = (entry["mode"] & 0o170000) == 0o040000
         item = {"name": entry["name"], "mode": f"{entry['mode']:07o}",
                 "kind": ("dir" if is_dir else
-                         "chardev" if entry["mode"] == newc.MODE_CHARDEV else "file"),
+                         "chardev" if entry["mode"] == newc.MODE_CHARDEV else
+                         "blockdev" if entry["mode"] == newc.MODE_BLOCKDEV else "file"),
                 "size": len(entry["body"]),
                 "sha256": _sha256(entry["body"])}
-        if item["kind"] == "chardev":
+        if item["kind"] in ("chardev", "blockdev"):
             item["rdev"] = [entry["rdevmajor"], entry["rdevminor"]]
         record_entries.append(item)
     manifest = {
@@ -339,7 +395,9 @@ def build_image(inject: str | None = None,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="build the kselftest suite initramfs")
-    parser.add_argument("--inject", choices=("mtime", "missing-case"),
+    parser.add_argument("--inject", choices=("mtime", "missing-case",
+                                             "missing-device",
+                                             "missing-config"),
                         help="evidence only: break determinism/completeness on purpose")
     args = parser.parse_args()
     try:

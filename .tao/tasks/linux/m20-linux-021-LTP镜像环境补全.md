@@ -6,7 +6,7 @@
 **可并行分片**：否（原因：改 `components/linux/patches/.../defconfig.patch` 与 `tools/linux/suite/{make_image,suite_cases,run_suite}.py`、`tests/unit/linux/suite/ltp/triage.yaml` 等共享面，与阶段 1/2/3 同组件/同文件单写者冲突，只能串行）
 **预估**：6–8 h
 **档位**：大改（复核 ≤60 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：主控机构建内核 + 镜像（`JOBS=32`；qemu system `-M kaiwu-vast`）；修复前/后对比跑批可本地或节点 `--skip-build`（节点用空闲者，`remote.py status` 查空闲、`sync_node_artifacts.sh` 对齐产物）
 
 ## 背景
@@ -64,12 +64,83 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：在仓库根执行运行期证据目录内的 `run.sh` → PASS（全检查绿；日志落该目录 `logs/`）。
+三类 TBROK：loop `Failed to acquire device` 8→0（ids：chdir01/open12/mount01/fallocate01/fsync01/getdents01/rename01/utime01；open12 改为 execlp helper 缺失的另一种 TBROK）；config `Cannot parse kernel .config` 8→0（acct01/eventfd01/clock_gettime02/shmget06/kill13/eventfd03/sysinfo03/fcntl38）；timeout 3 不变（kcmp03 TBROK、select04 TIMEOUT、sigtimedwait01 TBROK）。
+`fanotify04`：ext-10 序列（fallocate06+fanotify03/04+getdents01/eventfd2_01）`stop_reason=guest-done`，无 panic，后随 2 例 PASS；fanotify03/04 本身 TCONF（CONFIG_FANOTIFY off，非本任务范围）。
+门控：`make check-linux-k6` 111/111 PASS、`make check-linux-k0` 146/146 PASS（均合并 master 后；默认源树被并发 writer 占用，用私有源树覆盖）；`check-knowledge-refs` rc=0；`check_issues.py` rc=0（ISS-m20-700 已关闭）；`check_patch_tree` 486 patches / 0 problem（私有源树）。
+**修改文件**：`components/linux/patches/arch/dadao/configs/defconfig.patch`、`tools/linux/suite/{suite_cases,make_image,run_suite,build_ltp,suite_checks}.py`、`tools/linux/suite/suite_init.c`、`tools/linux/make_initramfs.py`、`tests/unit/linux/suite/ltp/triage.yaml`、`.tao/knowledge/issues-m20.yaml`、`manifests/issues-counts.lock.toml`。
+**验收结果**：`/boot/config` 由内核构建 `.config` 生成并逐字节校验（make_image verify）；loop-control 10:237 + loop0..7 7:0..7 由镜像提供、内核 `CONFIG_BLK_DEV_LOOP=y` 加载（启动日志 `loop: module loaded`、`loop0: detected capacity change from 0 to 614400`）；argv 实测 `locktests -n 50 -f /tmp/locktest.dat` PASS。
+**新发现/坑**：① QEMU `kaiwu-vast` 的 RAM 在 `DadaoProfile` 固定 1 GiB，`-m` 不生效，无法提 2 GiB；OOM 真因是 `/tmp` 无界 ramfs（fallocate06 `dev_min_size=1024MB` 预分配吃满内存），改为 512 MiB tmpfs 后不再 panic。② LTP `ioctl(fd, LOOP_SET_FD, int_fd)` 在 DADAO 分 bank ABI 下是 UB（int 进 data bank，内核读 address bank → fget EBADF），runner 用 build-time `-include` shim **仅编译 `libltp.a`** 修正 `tst_attach_device`，测试程序仍用原 CFLAGS，未改内核。③ `/proc/config.gz` 存在但 LTP 用 `popen("zcat")`，镜像无 shell；改 ship `/boot/config` + `KCONFIG_PATH`。④ `config.mk` 变化不会触发 LTP 对象重建，已改为清空 out-of-tree `build/lib` 与 case 输出目录。⑤ `check-linux-k6`/`check-linux-k0` 与 suite 跑批不能并行（writer guard rc=75），须串行；默认源树被并发 writer 占用时改用私有源树覆盖（`DADAO_SOURCE_ROOT`+`DADAO_LINUX_SOURCE`）。⑥ `build_ltp` 的 runtest 解析器无调用方且「需 shell」分支不可达，已删除；argv 实际来源 = suite 定义（suite.yaml）中手工写的 `argv` 字段，runner 只负责 schema 校验与 `/cases` 透传（无仓内派生器写 argv，证据用例的 `argv:` 条目为证据 yaml 手写）。
+**遗留问题**：合入后须由主会话执行 `replay_source.sh linux` → `make linux-defconfig` → 重建 → `install-host`（本次在私有树完成，共享树未动）；open12 仍 TBROK（`execlp` 子程序未入镜像，SUITE_ENV）；4 个 config 用例 TCONF（内核 config 未开对应设施）；fanotify03/04 TCONF（CONFIG_FANOTIFY 未开）；`MAX_CASES=64` 与其它安装树依赖仍属后续任务。
+**复核**：第 1 轮 Needs Revision（F1 门控 + F5 范围越界）→ 第 2 轮 Accepted（2026-12-04；run.sh rc=0、shim 仅 libltp.a、k0 146/146/k6 111/111、私有源 486/0）。
 
 ## 审阅记录
 
-（按轮次追加）
+### 第 1 轮 engineer 自审
+
+逐行审查了 config patch、`cases_file_text`/verify、`boot()` panic 检测、`verdict_of`、`build_ltp` shim/重建逻辑。发现并处置：
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 `build_library` 重复 unchanged 分支（自审发现） | ✅已修 | 删重复块 | 后续 build 日志正常 |
+| F2 `_case_stale` 缺失导致旧 case 嵌旧 libltp（实测发现） | ✅已修 | 按 lib mtime relink | fixed4：5 PASS；compare 11 PASS |
+| F3 `-include` shim 在 `unistd.h` 之前锁 feature 宏，`getresuid` 未声明 | ✅已修 | 不 include unistd，按参数个数分派宏 | libltp 重建 PASS |
+| F4 `ioctl` 两参数调用导致 shim 空 `__VA_ARGS__` | ✅已修 | 2/3 参数分派宏 | chdir01 PASS |
+| F5 run.sh 结果路径用 mtime find，偶发读到空/旧 results | ✅已修 | 改为解析 `[INFO] json:` 行 | runsh3/4 全绿 |
+
+### 第 1 轮 reviewer 验收
+
+**判决：Needs Revision**（唯一阻断 F1 = 门控红；F2–F5 非阻断/环境项，返工只改 F1）。
+
+**重跑记录（本人在仓库根、相对路径独立执行，真实输出 + 退出码）**
+- 证据脚本 `bash 运行期证据目录内的 run.sh` → `run.sh: PASS (all checks green)` **rc=0**（第 1 次）；注入后 **rc=1**（`run.sh: FAIL (2 check(s) failed)`）；还原后第 3 次 **rc=0**。
+- 独立注入：`cp` 备份后改被测产物 `tools/linux/suite/make_image.py`（删 loop-control + loop0..7 节点，注入前 md5 `9b24565f…`）→ 重跑同一脚本报 `[FAIL] inject missing-device: build unexpectedly passed`、`[FAIL] loop: 8->8 … 8 例全 TBROK` **rc=1**；`cp` 还原 → `md5sum -c` 与注入前逐项一致。
+- `make check-linux-k6` → `check_k6: 111/111 passed` **rc=0**；`python3 tools/infra/check_issues.py` → `4 open, 207 closed (211 entries in 3 ledgers)` **rc=0**（ISS-m20-700 closed，issues-counts lock 163/0 同步）。
+- `make check-patch-tree`（默认共享源树）→ **rc=2 / 3 problem(s)**：`linux ⑨/⑥ arch/dadao/configs/defconfig` + `chipyard:generators/testchipip ⑨ …uart.cc`；带运行期私有源树覆盖 → **rc=0**、`12 patch set(s), 485 patches OK`（与完成区口径一致，已复现）；主仓基线同命令 **rc=0 / 486 patches**（本分支基点落后 master 一条 chipyard 补丁）。
+- `make check-linux-k0` → **rc=2 / 143/146**，3 条 FAIL 全为 `K12 apply-series … refusing to apply`；主仓基线 **rc=0 / 146/146**、私有源树覆盖 **rc=0 / 146/146**。
+- `make check-knowledge-refs` → **rc=2**、`具体路径 (不可复现): 1`，指向完成区「测试结果」行；主仓基线 **rc=0 / 0**。
+
+**约束核验**
+- 越界：`git diff --name-only` 12 项 = defconfig.patch + runner/镜像 8 项 + triage.yaml 头注释 + issues/lock + 任务书；限定 `-- components spec .tao/contracts` 仅 `defconfig.patch`；无内核源码/`.td`/判据改动。
+- loop：`CONFIG_BLOCK=y`/`BLK_DEV_LOOP=y`/`MIN_COUNT=8` 落在既有 `arch/dadao/configs/defconfig`（位置合惯例）；镜像实测 `dev/loop-control 0020600 10:237`、`dev/loop0..7 0060600 7:0..7`；「只要求 acquire、不要求真实挂载」已在 patch 与 DEVICES 注释写明。
+- config：`.config` 含 `IKCONFIG=y`/`IKCONFIG_PROC=y`；镜像 `/boot/config` 与构建 `.config` 由 verify 逐字节断言（跑完仅 `CONFIG_INITRAMFS_SOURCE` 一行被还原）；console 实测 `Parsing kernel config '/boot/config'` ×23；LTP `tst_kconfig.c` 证实镜像无 shell 时只能走 `KCONFIG_PATH` 直读（非绕过，更简做法不成立）。
+- argv：`Case.argv` → `/cases` → `suite_init.c` 打通，`locktests -n 50 -f …` **PASS**（本人复现，10 lock scenarios）；既有用例 verdict 对照见 F3。
+- OOM：真因有日志（`SUITE MOUNT /tmp … ramfs-or-tmpfs`、`tmpdir (ramfs filesystem)`、`Out of memory and no killable processes… deadlocked on memory`，前一例 `ltp-fallocate06 rc=137`）；现 `stop_reason=guest-done`、无 panic；在册用例无 `dev_min_size≥512` 者，512 MiB 上限未开新失败面。
+- 分类：`OOM_PANIC` 入 `VERDICTS`/`NON_PASS` ⇒ 全量跑会走 S2/S3a **判红**（非静默通过）；`load_triage` 接受该 verdict；口径同步点（triage.yaml 头注释 + `suite_cases` docstring）已更新。
+- 完成区四步（replay → `make linux-defconfig` → 重建 → `install-host`）已写明；12 个改动文件 md5 与注入前快照逐项一致；本审未提交 git。
+
+**阻断与建议**
+- **F1（阻断·门控）**：`make check-knowledge-refs` **rc=2**，根因是完成区「测试结果」行写了具体运行期证据路径（非占位形）。改法：该行改为「仓库根执行**运行期证据目录内的 `run.sh`**」；预期 rc=0、`具体路径 (不可复现): 0`。审阅记录同受此约束。
+- F2（合入时复核）：共享源树未 replay ⇒ `check-patch-tree` 2 problem + `check-linux-k0` K12 拒绝，属任务书「合入后 replay」的合入前状态（m20-linux-010 同类先例 F3）；合入 + replay 后须复核转绿，chipyard 1 条随合入消失。建议完成区补一句该后果。
+- F3（环境·已记录 4 次 rc=75）：并发会话持 linux writer guard，`--allow-concurrent` 只豁免启动检查、运行中重查仍 REFUSED ⇒ 「既有 5 例前后对比」未取得；替代证据：run.sh 19 例对照中 `ltp-open12`/`ltp-kcmp03`/`ltp-sigtimedwait01` verdict 不变，`ltp-select04` TBROK→TIMEOUT（同属超时类）。
+- F4（非阻断）：`/proc/config.gz` guest 内可读无直接实测（同源 `.config` 已证 `=y` 且 `/proc` 已挂载）；F5：`build_ltp.parse_runtest_line`/`runtest_argv` 无调用方、「需 shell」分支零覆盖，且 `-include` ioctl shim 作用于全部 LTP 用例（非任务书点名项，runner 侧 ABI 绕过）——请 architect 知悉。
+
+
+### 第 1 轮返工处置
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 完成区写具体运行期路径，`check-knowledge-refs` rc=2 | ✅已修 | 「测试结果」改为「仓库根执行运行期证据目录内的 `run.sh`」 | `make check-knowledge-refs` rc=0（`0 具体 .work 引用`） |
+| F2 合并 master 后 K0 仍 143/146（K12 拒绝） | ✅已修（环境） | `git merge --ff-only master`（基准 ddfa7d25a）；默认源树被并发 writer 占用（`第 1/3`，rc=75）后用私有源树覆盖 | K0 **146/146 PASS**；K6 默认源树亦被占用（`第 1/3`）→ 私有覆盖 **111/111** |
+| F5a `parse_runtest_line`/`runtest_argv` 无调用方 | ✅已修 | 删除两函数与 `_SHELL_META`；argv 实际来源 = suite 定义 `argv` 字段（候选派生写入），runner 只做 schema 校验+`/cases` 透传 | `grep parse_runtest` 无匹配；`Case.argv`→locktests PASS 保持 |
+| F5b 「需 shell」分支零覆盖 | ✅已修 | 随解析器整体删除，不存在不可达分支 | 同上 |
+| F5c `-include` shim 作用于全部 LTP 用例（范围越界风险） | ✅已修 | 从 `config.mk` 移除；只在 `build_library()` 的 make 命令行给 `libltp.a` 加 `-include`（含 `-I. -DLTPLIB`）；测试程序恢复原 CFLAGS | 清库重建 chdir01 PASS；libltp sha 与全局版一致（710f2d60…），仅编译范围收窄 |
+
+### 第 2 轮 reviewer 验收
+
+**判决：Accepted**（F1 / F2 / F5 返工项全部由本人自跑复现，无新增阻断）。
+
+**重跑记录（本人在仓库根、相对路径独立执行；运行期路径一律用占位形）**
+- `make check-knowledge-refs` → `具体路径 (不可复现): 0`、`结果: PASS` **rc=0**（F1 关闭；完成区与本记录均无具体运行期路径）。
+- `bash 运行期证据目录内的 run.sh`：第 1 次 **rc=0**（loop `8->0`、config `8->0`、`/boot/config parsed 8/8`、ext-10 `stop_reason=guest-done` 无 panic、`ltp-locktests PASS (10 lock scenarios)`）；本人独立注入（删 `DEVICES` 的 loop-control + loop0..7）后第 2 次 **rc=1**（`inject missing-device: build unexpectedly passed`、`loop: 8->8 … 8 例全 TBROK`）；`cp`+md5 还原（`9b24565f…` 与注入前逐项一致）后第 3 次 **rc=0**。
+- 主工作树执行同一脚本 → `refusing to run in the main worktree` **rc=2**（仓库根判据实跑确认）。
+- F5 收窄：生成的 `config.mk` `grep ioctl-shim` = 0、`CFLAGS` 无 `-include`；shim 仅在 `build_library()` 命令行（含 `-I. -DLTPLIB`），`build_case` 不传 CFLAGS；`llvm-nm --undefined-only libltp.a | grep -w ioctl` 无匹配、`tst_device.o` 为 `U syscall`（shim 确实生效于库）。
+- 清库重建（删 `lib-stamp` 后 `build_ltp --only ltp-fcntl01`）→ `[PASS] build libltp.a: 990190 B sha256=710f2d60a4bc`，与全局版 `710f2d60…` 一致；随后抽 2 例：`ltp-chdir01 PASS`（需 shim：`Found free device 0 '/dev/loop0'` + `loop0: detected capacity change`）、`ltp-locktests PASS`（不需 shim）→ verdict 不变。
+- F5 死代码：`grep parse_runtest|runtest_argv|_SHELL_META` 于 `tools/ tests/ components/ spec/` 无匹配；argv 链 `Case.argv`→`cases_file_text`→`/cases`→`suite_init.c execv` 与完成区描述一致。
+- `make check-linux-k6` → `check_k6: 111/111 passed` **rc=0**；`make check-linux-k0` → `146/146 项通过` **rc=0**（私有源树覆盖；K12 apply-series 实跑 2 次、补丁 108，非跳过）。
+- `python3 tools/infra/check_issues.py` → `2 open, 210 closed` **rc=0**；`check-patch-tree` 私有源 → `12 patch set(s), 486 patches OK` **rc=0**（linux ⑥⑨ 实跑）。
+- OOM 判红：`OOM_PANIC ∈ NON_PASS`；注入该 verdict 实跑 `check_baseline`/`check_ledger` → S2/S3a/S3f **FAIL**（3 failures）→ 全量跑判红，非静默。
+
+**约束核验**：`git diff --name-only` 12 项 = 完成区「修改文件」清单；限定 `-- components` 仅 `defconfig.patch`（只增 config 行），无内核源码/`.td`/`spec`/`contracts` 改动；`triage.yaml` 仅 +9 行头注释。快照对账：12 个文件 md5 与开工快照逐项一致、`git status` 逐行相同、HEAD 仍 `ddfa7d25a`（本审未提交，未用 `checkout/restore/stash/pkill`）。修复前基线 `baseline.json`（阶段 2 记录）为采信项，本轮未重跑修复前。
+
+**发现（非阻断）**：F-R1 完成区⑥「候选派生写入」无对应代码（仓内无写 `argv` 的派生器，唯一 `argv:` 条目在证据 yaml 手写）＝文档措辞，请 architect 收尾顺手改；F-R2 共享源树 `check-patch-tree` **rc=2 / 12 problem**（本任务 `linux defconfig ⑨/⑥` 属「合入后 replay」遗留，另 10 条为 qemu/gem5 并发漂移；主仓基线同命令 **rc=2 / 4 problem**），合入 + replay 后须复核转绿；F-R3 分支基点落后当前 master 2 条（并发推进，与本任务无关）。

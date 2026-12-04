@@ -99,7 +99,15 @@ static int split(char *line, char *tok[], int max_tokens)
 	return count;
 }
 
-/* ramfs is always built in; tmpfs is only there if the image enabled it. */
+/* ramfs is always built in; tmpfs is only there if the image enabled it.
+ *
+ * /tmp must be **finite** (m20-linux-021): LTP's `tst_fill_fs` writes until
+ * ENOSPC, and ramfs never reports ENOSPC -- it grows until the guest is out of
+ * memory, which ended an entire boot in `Kernel panic - System is deadlocked on
+ * memory`.  A size-capped tmpfs gives the test the ENOSPC it expects and keeps
+ * the rest of the image alive.  512 MiB is the smallest cap that still holds
+ * LTP's 300 MiB `test_dev.img` (tst_device.c DEV_SIZE_MB) while leaving the
+ * 1 GiB guest a few hundred MiB of headroom. */
 static void setup_mounts(void)
 {
 	if (mount("proc", "/proc", "proc", 0, ""))
@@ -107,11 +115,14 @@ static void setup_mounts(void)
 	else
 		say("SUITE MOUNT /proc rc=0 type=proc errno=0\n");
 
-	if (mount("none", "/tmp", "ramfs", 0, "") &&
-	    mount("none", "/tmp", "tmpfs", 0, ""))
-		say("SUITE MOUNT /tmp rc=%d type=ramfs,tmpfs errno=%d\n", -1, errno);
-	else
-		say("SUITE MOUNT /tmp rc=0 type=ramfs-or-tmpfs errno=0\n");
+	if (mount("none", "/tmp", "tmpfs", 0, "size=512M,mode=1777")) {
+		if (mount("none", "/tmp", "ramfs", 0, ""))
+			say("SUITE MOUNT /tmp rc=%d type=tmpfs,ramfs errno=%d\n", -1, errno);
+		else
+			say("SUITE MOUNT /tmp rc=0 type=ramfs(unbounded) errno=0\n");
+	} else {
+		say("SUITE MOUNT /tmp rc=0 type=tmpfs(size=512M) errno=0\n");
+	}
 }
 
 static int load_cases(struct case_spec *cases)
@@ -225,6 +236,13 @@ static void set_case_env(const struct case_spec *spec, char *prog, size_t size)
 	setenv("PATH", path, 1);
 	setenv("HOME", "/tmp", 1);
 	setenv("TMPDIR", "/tmp", 1);
+	/* LTP's tst_kconfig reads /proc/config.gz through `popen("zcat ...")`,
+	 * which needs a shell this image does not carry.  The image also ships the
+	 * build's .config as /boot/config (make_image.py); point LTP at it so the
+	 * uncompressed file is opened directly.  Only when present, so a missing
+	 * file still surfaces as LTP's own "Cannot parse kernel .config". */
+	if (access("/boot/config", R_OK) == 0)
+		setenv("KCONFIG_PATH", "/boot/config", 1);
 }
 
 static void run_case(const struct case_spec *spec)

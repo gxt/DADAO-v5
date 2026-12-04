@@ -2238,9 +2238,12 @@
   - linux
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-021（2026-12-04：根因是 guest `/tmp` 为无界 ramfs，`fallocate06` 的
+    1 GiB `dev_min_size` 预分配把 1 GiB guest 吃到 `System is deadlocked on memory`；已把
+    `/tmp` 改为 512 MiB 上限的 tmpfs，并给 runner 加 `stop_reason=oom` / `OOM_PANIC` 分类。
+    实测 ext-10 序列（fallocate06 + fanotify03/04 + 后随 2 例）不再 panic，后随用例照常执行）
   title: >-
     【P2】LTP `fanotify04` 在 1 GiB guest 下触发 `Kernel panic: System is deadlocked on memory`
     （OOM 无 killable 进程），一次毁掉同 shard 后续 38 例（全 MISSING）。同批 `getrandom01`
