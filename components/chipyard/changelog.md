@@ -367,3 +367,8 @@
   - 摘要：**`uartpty<N>` 不再落进程 cwd**（用户 2026-12-04：检测但不许用 `.gitignore` 隐藏）。子模块 `testchipip` 的 `csrc/uart.cc` 里 PTY 软链目录改由 `DADAO_UARTPTY_DIR` 指定，缺省 `${TMPDIR:-/tmp}/dadao-uartpty`（不存在则 `mkdir -p`），打印实际路径；设 `DADAO_UARTPTY_DIR=.` 回到 cwd（交互兼容）。firechip 同名 bridge 不参与 Tiny/Vast Verilator 构建，未改（生成物无该源文件）。L1 `check-dirs` 新增仓库根 `uartpty*` 检测（任何类型/悬空软链均 FAIL）。
   - 摘要：**验证**：私有树 Tiny sim 重建（`make verilog` + Verilator，`JOBS=32`）后，在仓库根跑 `+uart-pty`：根目录无 `uartpty*`，链接出现在 `$TMPDIR/dadao-uartpty/uartpty0`；`DADAO_UARTPTY_DIR=.` 时回到 `./uartpty0`（据此注入 ⇒ `check-dirs` rc=1，删除后 rc=0）。`check-patch-tree`（`DADAO_SOURCE_ROOT`=私有树）/`--source-state`/`check-index-blobs`/`check-component-changelog` rc=0。
   - 执行者：engineer
+
+- **2026-12-04 `m19-chipyard-026`**
+  - 摘要：**100 MHz 第三刀：译码操作数读地址在取指拍预译码 + 0 号虚拟行**（`m19-chipyard-026`，用户 2026-12-04 设计输入「bank 选择和特例放在取指那一拍」）。`WumingCore` 的取指队列每个 beat 旁新增 `qDesc`：push 拍用两个 `WumingDecoder` 实例分别译 `pushData(63,32)`/`pushData(31,0)` 两个半字，把操作数读地址投影成 `WumingOpndDesc`（`srcA/B/C` 的 idx/bank、`semi` 的 C 口使能、窄 `lr` 的 `ldDst/ldBank`、`rb0=IP` 标志）；`sDec` 的 `rIdx/rBank` 改吃 `descLive = qDesc(instIdx)(ip(2))`，`dLive` 退出所有读口地址 mux（`d`/ILLI/UNDI 仍由 `sDec` 全译码器产生）。`WumingRegFile` 把 `rd0`/`rb0`/`rf0` 做成虚拟 0 号行（写回层 `storeRd` 本就不写 index 0）：`rb(0):=ipNext`、`rf(0):=fcsr.readNext`、`rd(0)` 恒 0，`slotValue` 只剩 `ra0` 的 2:1；`ip` 增加显式 `ipNext`、`WumingFcsr` 增加 `readNext` 供 0 行写入（同拍重定向后下一条读到自身地址/已提交 FCSR）。纯结构：全族 0 拍。
+  - 摘要：**验证**：pre-change oracle（027 版 RTL 钉）55 图 + 零号 + cfx + RAS 探针 0 FAIL；`arith/fma/mul/fpcvt/div` 全 PASS；21 类周期全 +0；诊断（`-flatten_hierarchy none` + directive 三选一，master RTL）证明 >1000 负载控制网来自 `runtimeoptimized` 的 `rebuilt` 合并，`default`/`PerformanceOptimized` 下 `aluSel` 66、`_GEN_120` 10、`csCLat` 124；50/100 MHz routed 见任务书完成区。
+  - 执行者：engineer

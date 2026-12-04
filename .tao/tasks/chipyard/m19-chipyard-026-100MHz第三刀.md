@@ -6,7 +6,7 @@
 **可并行分片**：是（**用户 2026-12-04 裁定：可与其它 chipyard 任务并行**）。并行按「文件/补丁不相交」切片：本刀改 `WumingCore`/`WumingRegFile` 读口 mux，可与 `028`（testchipip uart.cc）、`022`（TSI）、`025`（power/BootROM）并行；同文件冲突时后完成者 rebase 并重导出补丁
 **预估**：16–24 h
 **档位**：大改
-**状态**：待开始
+**状态**：已验证
 
 ## 背景（023 落地后的 routed 实测，见 `m19-chipyard-023` 完成区与证据 top_paths.rpt）
 
@@ -154,12 +154,37 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：功能 58/58 PASS（55 图 + 零号 + cfx + RAS 探针）；周期 21/21 **+0**；`arith/fma/mul/fpcvt/div` = 11237/630/968/31856/784 全 PASS；`static` **41 项** 0 FAIL；`patched` 578 blobs；`check-patch-tree` 486 patches OK、`--source-state` chipyard OK（HEAD=472012b base+1 clean content=OK）。注入 3 路可达 FAIL：① shared-mux（static 3 红 + 注入版 100 MHz synth WNS −3.827）② rb0-row（static 红 + 零号探针红）③ desc-half（static 2 红 + 零号探针无 SYS_EXIT）；均 `cp`+md5+`touch` 还原、重建 sim md5 回 `2f58c297…`、功能回绿。
+**修改文件**：`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/{WumingCore,WumingRegFile,WumingFP}.scala.patch`、`components/chipyard/changelog.md`、本任务书。
 **验收结果**：
-**新发现/坑**：
-**遗留问题**：
+- **50 MHz**（默认 place/route）：**WNS +2.280**、TNS 0、LUT 66748 / FF 37754 / BRAM36 64 / DSP 38（023 +1.627、027 +0.924 ⇒ **不退化达成**）。
+- **100 MHz**（AltSpreadLogic_high + 默认 router）：**WNS −3.142**、TNS −7919.4、LUT 68269 / FF 37817（023 −3.455、027 −4.526 ⇒ 改善 **+1.384**）。**未达 ≥0，差 3.142 ns**。
+- 结构：`sDec` 读地址全部来自 push 拍预译码描述符 `qDesc`（`dLive` 退出**所有**读口地址 mux，C 口 `dLive.srcCIdx/srcCBank/isSemi` 仅在注入时出现）；rd0/rb0/rf0 为虚拟 0 号行（`rb(0):=ipNext`、`rf(0):=fcsr.readNext`，`storeRd` 本就不写 index 0）。纯结构，全族 **0 拍**。
+- 锥迁移：027 的 `qHead/qBeat→dLive→rIdx(2)→RF→memData`（100 MHz top-100 49/100）**0 条**；剩余 top-100 = `qBeat→nextBeatReg`（39/45 可解析端点）+ `qHead/qCount` 各 1；另 **1 条 `memData` 端点**（起点 `memElem`，非 `dLive` 锥）。
+- 控制网（routed，FLAT_PIN_COUNT）：`aluSel` 96、`_GEN_120` 6、`E[0]` 243、`csCLat` 0、RAS idx 0，**全部 ≤256**（023 的 1936/1023/469/1025 消失）。
+- 诊断（master RTL，synth-only）：`runtimeoptimized` 是 >1000 负载网的来源；`default`=PerformanceOptimized（WNS −3.194 / LUT 65656）、`AreaOptimized_high` −4.335 / 62219、`flatten none` −3.022 / 68503。正式两档改用 `-directive default` + rebuilt 层次。
+- 门控：两档 `FLOW_OK`+`EXIT=0`；未改 spec/契约/版本、不接板、未提交 git；`run.sh all`（REUSE_COLLECTED）总判定唯一红 = 100 MHz WNS。
+**新发现/坑**：① `runtimeoptimized` 在 rebuilt 层次下制造 1000+ 负载控制网，换 `default` 后自然消失（无需 RTL 复制/`max_fanout`）。② 描述符最初在 push 拍被 `fifoPush` 使能锥拖成新最坏路径（17.7 ns）→ 改“每拍写空闲槽、仅 `!qFull`”后仍受 `pushData` 选择锥影响 → 最终 Tiny 下直接译 `addressOrder(io.imem.d.bits.data)`（与 pushData 同源，Vast 保留 mux）。③ **事故**：一次 `inject.sh restore` 用旧备份覆盖了新版源码；用工作树补丁集重建私有树（`private_source.sh` 从工作树运行）恢复，sim md5 逐位回 `2f58c297…`、功能/static 回绿——**每次改 RTL 后必须重存 backup**。④ 50 MHz 两臂在 server207 跑（208 的 50 槽已由 `chipyard-025` 占用，未并发）；用后槽/载荷均已释放。
+**遗留问题**：**100 MHz WNS −3.142 未达 ≥0**（差 3.142 ns）。剩余最坏路径 = `qBeat_0/qBeat_6 → nextBeatReg[38..44]/D`（`continueAt` 的 45 位 `nextIp − headBeat` 偏移减法 + fetch/prefetch FSM 决策），下一步切点建议：把该偏移/比较寄存一拍或按 `curOff` 位宽收窄（属下一刀，另立任务）。注入①的 **routed** 时序回退未单独跑（synth 版 −3.827 与 cut 的 −3.859 同量级，因当前最坏锥已是 fetch 路径而非 memData；static 红已证结构）；如需强证需一次注入版 100 MHz routed。周期契约未改（全族 +0）。
 
 ## 审阅记录
 
-（按轮次追加）
+### 第 1 轮 reviewer 验收（2026-12-05；命令均在任务 worktree 内、运行期证据目录内的 `run.sh` 上重跑，不采信完成区转述）
+
+**重跑（我方亲自执行的真实 rc）**
+- `run.sh self` rc=0；`run.sh static` rc=0（**41 PASS / 0 FAIL**）；`run.sh func` rc=0（**58 PASS** = 55 图 + 零号 + cfx + RAS，0 FAIL）；`run.sh cyc` rc=0（**21/21 delta +0**）；`run.sh patched` rc=0（**578 blobs** 与补丁重放树一致）。
+- `DADAO_SOURCE_ROOT=<运行期私有树> make check-patch-tree` rc=0（**486 patches OK**、chipyard 段 0 problem）；同环境 `make check-source-state` rc=0：`chipyard: OK HEAD=472012b count=1 clean=True content=OK`。
+- `REUSE_COLLECTED=1 run.sh all`：`CHAIN RESULT: rc=0`；五组回归 arith **11237** / fma **630** / mul **968** / fpcvt **31856** / div **784** 全 0 FAIL；`FLOW 50|100: vivado.EXIT=0 FLOW_OK=yes route_done=yes PASS`；末段 `RESULT rc=1 (1 FAIL)`、`ALL RESULT: rc=1` —— **唯一红项 = `CHECK 100MHz WNS >= 0 FAIL actual=-3.142`**（`self` 自证坏 WNS/超 256 扇出必被抓，门控非恒真）。
+- **独立注入 1 路（shared-mux，`cp`+md5+`touch`，未用 git 还原）**：注入 → `run.sh static` **rc=1，4 FAIL**（`read address mux has no dLive` / `descLive.cIdx` / `descLive.cBank` / `descLive.cEn`）→ `inject.sh restore`（3 files, md5 OK）→ `run.sh static` rc=0，三文件 md5 回 `dc044bb5…`/`2ee7d4ff…`/`7ce2cd65…`（与注入前逐位相同）。
+
+**报告核验（现取 rpt/stdout，非转述）**：50 MHz **+2.280**/TNS 0/LUT 66748/FF 37754；100 MHz **−3.142**/TNS −7919.432/LUT 68269/FF 37817，`place_design -directive AltSpreadLogic_high` + 无 directive 的 `route_design`；routed 控制网 `aluSel 96 / _GEN_120 6 / E[0] 243 / csCLat 0 / ras idx 0` 全 ≤256；clk_core 十条最坏路径数据网最大 fo=122（`gewu/queueHit`），路径内无 fo>256（仅时钟 37494 / 复位 25441 属预期）；LUT 相对 027（69911）降 2.4%，面积不增。诊断（同 RTL synth-only）：**default = PerformanceOptimized**（两者 WNS −3.194 / TNS −4292.811 / LUT 65656 完全相同）、`AreaOptimized_high` −4.335/62219、`flatten none` −3.022/68503；`runtimeoptimized −4.890` 出自 027 的 synth 报告（同 directive、非同 RTL），「>1000 扇出由 runtimeoptimized 造成」由 023/027 routed 1936/1025/469 与本刀 default ≤243 的对照支撑，成立。
+
+**约束核验**：变更集 = `git status`（空）∪ `728aa3165..HEAD` = **3 补丁 + changelog + 任务书** 5 文件，与完成区「修改文件」一致；未改 spec/契约/版本、未提交、不接板；完成区 16 行（≤30）；`make check-knowledge-refs` rc=0；主树开审/收审快照一致（仅既有 `tools/infra/check_writer_guards.py` 修改，任务书与 merge-base 无差异）。事故复原三证互指：sim md5 `2f58c297…` + `patched` 578 + `--source-state` clean。
+
+**判决：Accepted（按任务书验收 5「不收敛兜底」口径交付，不判 Needs Revision）**
+- **缺口**：100 MHz routed WNS **−3.142，距 ≥0 差 3.142 ns**（027 −4.526 → +1.384；v1 −3.702 → +0.560；023 −3.455 → +0.313）；50 MHz +2.280 ≥ 023 的 +1.627，回退档不退化达成。
+- **依据**：① 验收 5 明定「仍 <0 必须报差多少 + 剩余路径起点/终点 + 下一步切点方向，不得无限试」，三项均按实测给出；② 方案二的触发条件（译码读路径 >10 ns）**未命中**——top-100 无 `dLive/srcA` 端点，新锥属取指子系统，不在本任务候选切法与改动面内，继续硬切会违反「只动任务书范围」且改周期契约须主会话裁定；③ P&R 每臂 2 次（含 v1），未超 ≤3 上限。
+- **剩余锥（我方独立复核）**：`qBeat_0_reg[3]×39 + qBeat_6_reg[2]×5 → nextBeatReg[38..44]`，最坏 13.035 ns、59 逻辑级含 35 CARRY4、route 61.6%，与完成区描述一致。
+- **下一刀建议（供 architect 立册）**：`continueAt`/`pushBeat` 的 45 位 `nextIp − headBeat` 偏移减法——① `curOff`/`pushBeat` 按队列深度收窄位宽或提前一拍寄存；② `headBeat = qBeat(qHead)` 读出后先寄存再进加减；③ `nextBeatReg := ip(...)` 与 `pushBeat+1` 二选一的 FSM 决策改两级。单点预计收 1–2 ns，仍不足再叠加方案二（全族 +1 拍，契约另行裁定）。
+
+**遗留（finding，不阻断）**：① 注入① 仅跑 synth（−3.827 vs 基线 synth −3.194），未跑 routed；强证需一次注入版 100 MHz routed。② 数字笔误三处：完成区「static 39 项」（实 41）、「`--source-state` HEAD=42c56cc」（实 472012b）、「锥迁移 0 条」（top-100 仍 1 条 memData 端点，起点 `memElem`、非 dLive 锥）；`top_paths.md` 标题误写 027。③ `check.py` docstring 把 QDESC routed marker 列为判据，实现为 INFO（非任务要求项，静态与 desc-half 注入已覆盖结构）。

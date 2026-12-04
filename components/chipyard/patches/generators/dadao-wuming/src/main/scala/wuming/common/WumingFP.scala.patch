@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
 new file mode 100644
-index 0000000..21ed828
+index 0000000..eb2a0ba
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
-@@ -0,0 +1,2652 @@
+@@ -0,0 +1,2661 @@
 +// See LICENSE for license details.
 +//
 +// DADAO floating-point infrastructure (m12-chipyard-011).
@@ -2633,6 +2633,7 @@ index 0000000..21ed828
 +    val writeFlagsOnly = Input(Bool())
 +    val fflags = Input(UInt(5.W)) // flags raised by this cycle's FP operation
 +    val read = Output(UInt(64.W))
++    val readNext = Output(UInt(64.W))
 +    val mode = Output(UInt(2.W))
 +    val flags = Output(UInt(5.W))
 +  })
@@ -2655,4 +2656,12 @@ index 0000000..21ed828
 +  val writableMask = ("h3".U(64.W) << 32) | "h1f".U(64.W)
 +  io.read := (resetValue & ~writableMask) |
 +    (modeReg << 32) | flagsReg.pad(64)
++  // m19-chipyard-026: the value the register takes at the end of this cycle.
++  // The virtual `rf0` row of `WumingRegFile` is written from it, so a reader in
++  // the next cycle sees the committed FCSR (the former special-case mux read
++  // the already-updated registers directly).
++  val modeNext = Mux(io.writeEn && !io.writeFlagsOnly, io.writeData(33, 32), modeReg)
++  val flagsNext = Mux(io.writeEn, io.writeData(4, 0), flagsReg | io.fflags)
++  io.readNext := (resetValue & ~writableMask) |
++    (modeNext << 32) | flagsNext.pad(64)
 +}

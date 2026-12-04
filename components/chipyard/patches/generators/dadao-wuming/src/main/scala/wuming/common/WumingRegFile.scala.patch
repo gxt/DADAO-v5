@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
 new file mode 100644
-index 0000000..281837d
+index 0000000..2227f0b
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
-@@ -0,0 +1,358 @@
+@@ -0,0 +1,377 @@
 +// See LICENSE for license details.
 +//
 +// DADAO register file: four *independent* banks, each a pure 64x64 array with
@@ -302,7 +302,16 @@ index 0000000..281837d
 +  rasBase := rasBaseNext
 +}
 +
-+/** Four independent, architecturally neutral 64x64 register arrays. */
++/** Four independent, architecturally neutral 64x64 register arrays.
++  *
++  * m19-chipyard-026: row 0 of `rd`/`rb`/`rf` is the virtual special row
++  * (`rd0 = 0`, `rb0 = IP`, `rf0 = FCSR`).  The write-back layer never stores an
++  * index-0 value (`WumingCore.storeRd`), so the row is free; the core drives
++  * `rb0`/`rf0` every cycle.  Reads of index 0 then take the ordinary array
++  * path, so the operand read data path has no special-case mux.  `ra0` stays in
++  * `WumingRas` because logical RA index 0 maps into the hidden ring rather
++  * than to array row 0.
++  */
 +class WumingRegFile extends Module {
 +  val io = IO(new Bundle {
 +    // rd: 2 read, 1 write
@@ -311,19 +320,21 @@ index 0000000..281837d
 +    val rdWEn = Input(Bool()); val rdWIdx = Input(UInt(6.W))
 +    val rdWData = Input(UInt(64.W))
 +
-+    // rb: 2 read, 1 write
++    // rb: 2 read, 1 write; row 0 is the virtual `rb0` (IP)
 +    val rbR0Idx = Input(UInt(6.W)); val rbR0Data = Output(UInt(64.W))
 +    val rbR1Idx = Input(UInt(6.W)); val rbR1Data = Output(UInt(64.W))
 +    val rbWEn = Input(Bool()); val rbWIdx = Input(UInt(6.W))
 +    val rbWData = Input(UInt(64.W))
++    val rb0 = Input(UInt(64.W))
 +
 +    // rf: 2 read, 1 write with a per-byte mask (single-precision writes keep
-+    // the upper 32 bits).  `rf0` is not stored here; the core routes it to the
-+    // FCSR and never enables the array write.
++    // the upper 32 bits).  Row 0 is the virtual `rf0` (FCSR); index-0 writes
++    // are routed to the FCSR by the core and never enable the array write.
 +    val rfR0Idx = Input(UInt(6.W)); val rfR0Data = Output(UInt(64.W))
 +    val rfR1Idx = Input(UInt(6.W)); val rfR1Data = Output(UInt(64.W))
 +    val rfWEn = Input(Bool()); val rfWIdx = Input(UInt(6.W))
 +    val rfWData = Input(UInt(64.W)); val rfWMask = Input(UInt(8.W))
++    val rf0 = Input(UInt(64.W))
 +
 +    // ra: one operand read port, one write port -- no control taps
 +    // (m19-chipyard-027); the RAS keeps its top/prev-top/oldest shadows itself.
@@ -361,4 +372,12 @@ index 0000000..281837d
 +    }
 +  }
 +  when(io.raWEn) { ra(io.raWIdx) := io.raWData }
++
++  // Virtual special row 0 (m19-chipyard-026).  `rd(0)` is never written (the
++  // write-back layer drops every index-0 store), so it stays at its reset 0;
++  // `rb0`/`rf0` follow `ip`/`fcsr.read` and are read on the plain array path.
++  rb(0) := io.rb0
++  for (i <- 0 until 8) {
++    rf(0)(i) := io.rf0(8 * i + 7, 8 * i)
++  }
 +}

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..1790bc0
+index 0000000..3b898b3
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3228 @@
+@@ -0,0 +1,3351 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -164,6 +164,50 @@ index 0000000..1790bc0
 +import freechips.rocketchip.tilelink.{TLBundle, TLEdgeOut}
 +import gewu.{GewuCauseId, GewuFile, GewuPtwDetail}
 +
++/** m19-chipyard-026: the register-file read addressing of one instruction word.
++  *
++  * Computed in the fetch-queue push cycle from the same `WumingDecoder` the
++  * `sDec` stage uses, so it is bit-for-bit the decode's operand view.  The
++  * `sDec` stage reads this descriptor instead of `dLive.src*` for the read
++  * address, which removes the queue mux + decoder from the register-file
++  * address path (and from every post-decode read that shares the port).
++  *
++  * `aIsIp` is the `rb0 = IP` flag: the value is still the current `ip` in
++  * `sDec`, i.e. this instruction's own address, never the next one.
++  */
++class WumingOpndDesc extends Bundle {
++  val aIdx  = UInt(6.W)
++  val aBank = UInt(2.W)
++  val aIsIp = Bool()
++  val bIdx  = UInt(6.W)
++  val bBank = UInt(2.W)
++  val cIdx  = UInt(6.W)
++  val cBank = UInt(2.W)
++  val cEn   = Bool() // semi: the third operand lives on the C slot
++  val lrNarrow = Bool()
++  val ldDst = UInt(6.W)
++  val ldBank = UInt(2.W)
++}
++
++object WumingOpndDesc {
++  /** Project the decode bundle onto the descriptor (evaluated in a Module). */
++  def apply(dd: WumingDecode): WumingOpndDesc = {
++    val o = Wire(new WumingOpndDesc)
++    o.aIdx := dd.srcAIdx
++    o.aBank := dd.srcABank
++    o.aIsIp := dd.srcAIsIp
++    o.bIdx := dd.srcBIdx
++    o.bBank := dd.srcBBank
++    o.cIdx := dd.srcCIdx
++    o.cBank := dd.srcCBank
++    o.cEn := dd.isSemi
++    o.lrNarrow := dd.isLr && dd.memWidth =/= 3.U
++    o.ldDst := dd.ldDst
++    o.ldBank := dd.ldBank
++    o
++  }
++}
++
 +class WumingCore(
 +  fetchEdge: TLEdgeOut,
 +  dataEdge: TLEdgeOut,
@@ -221,6 +265,12 @@ index 0000000..1790bc0
 +
 +  // ---- architectural state ----------------------------------------------
 +  val ip = RegInit(0.U(64.W)) // address of the instruction being executed
++  // m19-chipyard-026: the explicit next value.  The virtual `rb0` row of the
++  // register file is written from it, so an instruction that reads `rb0` in the
++  // cycle after a redirect sees its *own* address (the same value the former
++  // special-case mux took from the updated `ip`).
++  val ipNext = WireDefault(ip)
++  ip := ipNext
 +
 +  // ---- cfx register file: `gewu` (ADR-0053) -------------------------------
 +  //
@@ -495,9 +545,36 @@ index 0000000..1790bc0
 +  // array itself stays at one read port.
 +  fcsr.io.fflags := 0.U(5.W)
 +
++  // ---- operand descriptor precompute (m19-chipyard-026) -------------------
++  // The register-file read address used to be derived from the *live* decode
++  // (`dLive.src*Idx`/`dLive.src*Bank`) inside the same cycle as the queue read.
++  // That put the whole queue-data mux + instruction decoder in front of the
++  // register file, so the decode operand read and (through the shared port
++  // address mux) every post-decode element read carried a
++  // `qHead/qBeat -> dLive -> RF` arc.  At 100 MHz that arc did not close.
++  //
++  // The address fields a read needs are a pure function of the instruction
++  // word, which is known one stage earlier: when the beat is pushed.  The
++  // push cycle therefore decodes both halves of the beat once and stores their
++  // operand descriptors next to the beat in the queue.  `sDec` reads the
++  // descriptor (`qDesc`) instead of decoding on the address path; the full
++  // decoder still runs in `sDec` for the control bundle `d` and the ILLI/UNDI
++  // faults.  No pipeline stage is added: the queue push and the later read are
++  // the same cycle budget as before, only the logic feeding the read address
++  // moved to the (non-critical) push cycle.
++  //
++  // `cEn` is the semi instruction's third operand (it used `dLive.isSemi` to
++  // enable the C slot), `lrNarrow` is the narrow-`lr` old-value read
++  // (`dLive.isLr && memWidth =/= 3`) and `ldDst`/`ldBank` are its destination.
++  // `aIsIp` keeps `rb0 = IP`: the *value* is still the current `ip` in `sDec`
++  // (the instruction's own address, not the next one), only the flag is
++  // precomputed.
++
 +  // ---- fetch queue (fetchDepth consecutive beats) -------------------------
 +  val qBeat = Reg(Vec(fetchDepth, UInt(beatBits.W))) // beat index (address >> 3)
 +  val qData = Reg(Vec(fetchDepth, UInt(64.W)))       // 8 bytes in address order
++  val qDesc = RegInit(VecInit(Seq.fill(fetchDepth)(
++    VecInit(Seq.fill(2)(0.U.asTypeOf(new WumingOpndDesc))))))
 +  val qHead = RegInit(0.U(ptrBits.W))
 +  val qCount = RegInit(0.U(cntBits.W))
 +  // Beat index of the next entry to push.  Kept explicitly because the queue can
@@ -513,6 +590,25 @@ index 0000000..1790bc0
 +  val fifoFlush = WireDefault(false.B)
 +  val pushBeat = WireDefault(0.U(beatBits.W))
 +  val pushData = WireDefault(0.U(64.W))
++
++  // m19-chipyard-026: decode both instruction words of a pushed beat once, in
++  // the push cycle, and store their operand descriptors with the beat.  Only
++  // the address fields of `decEven`/`decOdd` are used, so synthesis prunes them
++  // to the address cone; the `sDec` decoder below still produces the full
++  // control bundle and the fault detection.
++  //
++  // The decoder input is the beat data wire itself, not the `pushData` mux: in
++  // the Tiny profile every push producer sources `addressOrder(imemD.data)`
++  // (the demand and prefetch paths use the same expression), so the mux only
++  // contributes its select cone (`pfPushOk`/state/`qHead`), which was the 100
++  // MHz worst path into `qDesc`.  The Vast profile can take the data from the
++  // dcache, so it keeps the mux.
++  private val pushWord: UInt =
++    if (params.useVM) pushData else addressOrder(io.imem.d.bits.data)
++  val decEven = Module(new WumingDecoder(params.semiHostShortCircuit))
++  decEven.io.inst := pushWord(63, 32) // byte +0 of the beat (ip(2) == 0)
++  val decOdd = Module(new WumingDecoder(params.semiHostShortCircuit))
++  decOdd.io.inst := pushWord(31, 0)   // byte +4 of the beat (ip(2) == 1)
 +
 +  val headBeat = qBeat(qHead)
 +  val curBeat = ip(addrBits - 1, 3)
@@ -541,6 +637,10 @@ index 0000000..1790bc0
 +  val dec = Module(new WumingDecoder(params.semiHostShortCircuit))
 +  dec.io.inst := instLive
 +  val dLive = dec.io.dec
++  // The operand descriptor of the instruction at the queue head, precomputed
++  // at push time (see `WumingOpndDesc`).  `ip(2)` selects the 4-byte word
++  // inside the beat, exactly like `instLive`.
++  val descLive = Mux(ip(2), qDesc(instIdx)(1), qDesc(instIdx)(0))
 +  // The instruction the execution stage works on.  These registers are written
 +  // only at the end of `sDec`; every other state therefore sees the instruction
 +  // in flight while the live decode (`dLive`) addresses the fetch queue and the
@@ -642,25 +742,29 @@ index 0000000..1790bc0
 +  val rEn = VecInit(Seq(
 +    inCopy || inCls || state === sDec || (state === sExec && (d.isCopy || d.isCls)),
 +    state === sDec,
-+    (state === sDec && dLive.isSemi) || state === sCs || state === sFmaSrc ||
++    (state === sDec && descLive.cEn) || state === sCs || state === sFmaSrc ||
 +      r2ElemReq || (state === sExec && d.isCs)))
 +  // m19-chipyard-023: a narrow `lr` needs its destination's old value for the
 +  // byte/half/word merge.  It is read in `sDec` on the free B slot (the base
 +  // is the only other operand) and held in `lrOld`, so the write-back mux no
 +  // longer starts from the live operand read.
-+  private val lrNarrowRead = dLive.isLr && dLive.memWidth =/= 3.U
++  // m19-chipyard-026: the read address of `sDec` comes from the precomputed
++  // operand descriptor (`descLive`), not from the live decode, so `dLive` is
++  // no longer in any read-port address mux (decode or post-decode).
 +  val rIdx = VecInit(Seq(
-+    Mux(state === sDec, dLive.srcAIdx,
++    Mux(state === sDec, descLive.aIdx,
 +      Mux(inCls, (clsSrcStart + clsIdx + 1.U)(5, 0),
 +        Mux(inCopy, (copySrcStart + copyIdx + 1.U)(5, 0), d.srcAIdx))),
-+    Mux(state === sDec, Mux(lrNarrowRead, dLive.ldDst, dLive.srcBIdx), d.srcBIdx),
-+    Mux(r2ElemReq, r2ElemIdx, Mux(state === sDec, dLive.srcCIdx, d.srcCIdx))))
++    Mux(state === sDec, Mux(descLive.lrNarrow, descLive.ldDst, descLive.bIdx),
++      d.srcBIdx),
++    Mux(r2ElemReq, r2ElemIdx, Mux(state === sDec, descLive.cIdx, d.srcCIdx))))
 +  val rBank = VecInit(Seq(
-+    Mux(state === sDec, dLive.srcABank,
++    Mux(state === sDec, descLive.aBank,
 +      Mux(inCls, WumingBank.RF,
 +        Mux(inCopy, copySrcBankL, d.srcABank))),
-+    Mux(state === sDec, Mux(lrNarrowRead, dLive.ldBank, dLive.srcBBank), d.srcBBank),
-+    Mux(r2ElemReq, r2ElemBank, Mux(state === sDec, dLive.srcCBank, d.srcCBank))))
++    Mux(state === sDec, Mux(descLive.lrNarrow, descLive.ldBank, descLive.bBank),
++      d.srcBBank),
++    Mux(r2ElemReq, r2ElemBank, Mux(state === sDec, descLive.cBank, d.srcCBank))))
 +
 +  // Assign each bank's ports in slot order (A -> B -> C) and return the data
 +  // each slot sees.  `ord` is the slot's position among the enabled requests
@@ -683,6 +787,10 @@ index 0000000..1790bc0
 +  val (rfPortIdx, rfOrd) = bankRoute(WumingBank.RF, 2)
 +  rf.io.rdR0Idx := rdPortIdx(0); rf.io.rdR1Idx := rdPortIdx(1)
 +  rf.io.rbR0Idx := rbPortIdx(0); rf.io.rbR1Idx := rbPortIdx(1)
++  // m19-chipyard-026: virtual row 0 of `rb`/`rf` (see WumingRegFile).  The
++  // write-back layer never stores index 0, so these two rows are free.
++  rf.io.rb0 := ipNext
++  rf.io.rf0 := fcsr.io.readNext
 +  ras.io.physRdIn := raPortIdx(0)
 +  // m19-chipyard-027: a RAS commit that must read an array entry (pop -> new
 +  // `ra62`, spill/full-ring push -> `ra1`, `ra0` write -> new oldest) drives the
@@ -717,11 +825,12 @@ index 0000000..1790bc0
 +  def slotValue(s: Int): UInt = {
 +    val idx = rIdx(s)
 +    val raw = rawRead(s)
-+    val v = MuxLookup(rBank(s), raw)(Seq(
-+      WumingBank.RD -> Mux(idx === 0.U, 0.U(64.W), raw),
-+      WumingBank.RB -> Mux(idx === 0.U, ip, raw),
-+      WumingBank.RA -> Mux(idx === 0.U, ras.io.ra0, raw),
-+      WumingBank.RF -> Mux(idx === 0.U, fcsr.io.read, raw)))
++    // m19-chipyard-026: `rd0`/`rb0`/`rf0` are virtual array row 0 inside
++    // `WumingRegFile` (row 0 is never written by the write-back layer), so the
++    // read returns the special value on the normal array path: `rd0 = 0`,
++    // `rb0 = ip` (written every cycle), `rf0 = fcsr`.  `ra0` stays a RAS value
++    // because logical RA index 0 maps into the hidden ring, not to array row 0.
++    val v = Mux(rBank(s) === WumingBank.RA && idx === 0.U, ras.io.ra0, raw)
 +    Mux(rEn(s), v, 0.U(64.W))
 +  }
 +
@@ -730,7 +839,7 @@ index 0000000..1790bc0
 +  val readC = slotValue(2)
 +  // Live operand view of the decode stage.  `rb0` reads the current IP, which
 +  // is stable from `sDec` to `sExec` (only commit/exception redirect it).
-+  val srcALive = Mux(dLive.srcAIsIp, ip, readA)
++  val srcALive = Mux(descLive.aIsIp, ip, readA)
 +
 +  // m19-chipyard-023: the write-back mux must not start from the live operand
 +  // read.  `sExec` prefetches the first block element (the operand ports are
@@ -750,7 +859,7 @@ index 0000000..1790bc0
 +  when(state === sExec && d.isCs) {
 +    csCLat := readC
 +  }
-+  when(state === sDec && lrNarrowRead) {
++  when(state === sDec && descLive.lrNarrow) {
 +    lrOld := readB
 +  }
 +
@@ -1911,7 +2020,7 @@ index 0000000..1790bc0
 +    * (`m16-chipyard-020`; the sync paths keep using `continueAt`).
 +    */
 +  def jumpFlush(nextIp: UInt): Unit = {
-+    ip := nextIp
++    ipNext := nextIp
 +    fifoFlush := true.B
 +    waitBeat := false.B
 +    if (params.useVM) { vx.get.fetchDone := false.B }
@@ -1976,7 +2085,7 @@ index 0000000..1790bc0
 +    // Any exception entry clears the reservation (spec/SimRISC-12「LR-SC指令」): an
 +    // `sc` after an exception handler must fail.
 +    resvValid := false.B
-+    ip := gewu.io.entryVector
++    ipNext := gewu.io.entryVector
 +    if (params.useVM) { vx.get.fetchDone := false.B }
 +    continueAt(gewu.io.entryVector)
 +  }
@@ -2045,7 +2154,7 @@ index 0000000..1790bc0
 +    */
 +  def commitAt(nextIp: UInt): Unit = {
 +    retirePulse := true.B
-+    ip := nextIp
++    ipNext := nextIp
 +    // The translated demand-fetch address belongs to the previous `ip`.
 +    if (params.useVM) { vx.get.fetchDone := false.B }
 +    when(nextIp(1, 0) =/= 0.U) {
@@ -2073,7 +2182,7 @@ index 0000000..1790bc0
 +  switch(state) {
 +    is(sIdle) {
 +      when(io.bootEnable) {
-+        ip := io.resetVector.pad(64)
++        ipNext := io.resetVector.pad(64)
 +        when(io.resetVector.pad(64)(1, 0) =/= 0.U) {
 +          // An unaligned reset vector is the same IALIGN as any other fetch.
 +          enterHmon(io.resetVector.pad(64), (1.U << IALIGN_BIT).pad(64),
@@ -3047,6 +3156,20 @@ index 0000000..1790bc0
 +    qBeat(tail) := pushBeat
 +    qData(tail) := pushData
 +    nextBeatReg := pushBeat + 1.U
++  }
++  // m19-chipyard-026: the descriptor array is written *every* cycle at the free
++  // slot `qHead + qCount`, not only on a push.  The free slot is outside the
++  // valid window, so a spurious write is harmless (the entry only becomes
++  // readable after a push has written both `qData` and `qDesc`), and dropping
++  // the `fifoPush` gate keeps the (large) fetch-FSM cone out of the descriptor
++  // register's D input -- that cone was the new 100 MHz worst path when the
++  // write was gated.  The one exception is a full queue: `tail` then wraps onto
++  // the head entry, so the write is suppressed while `qFull` (no push can be
++  // accepted in that cycle anyway).
++  when(!qFull) {
++    val freeTail = (qHead + qCount)(ptrBits - 1, 0)
++    qDesc(freeTail)(0) := WumingOpndDesc(decEven.io.dec)
++    qDesc(freeTail)(1) := WumingOpndDesc(decOdd.io.dec)
 +  }
 +  // A demand fetch re-bases the stream on the current instruction's beat.
 +  when(state === sFreq && fetchFire) { nextBeatReg := ip(addrBits - 1, 3) }
