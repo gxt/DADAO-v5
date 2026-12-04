@@ -113,6 +113,11 @@ class Guest:
     def __init__(self, image: MockImage):
         self.image = image
         self.last_fromhost = 0
+        # The real crt writes EXIT_BLOCK before the SYS_EXIT trap; the host
+        # validates it (spec/Kaiwu §5.5/§6.2.1) and refuses an exit whose
+        # block was not written.  ``skip_exit_block`` is the reachable-FAIL
+        # injection for that check.
+        self.skip_exit_block = False
 
     def put_bytes(self, off: int, data: bytes) -> None:
         self.image.write(off, data)
@@ -124,6 +129,13 @@ class Guest:
                 timeout: float = 10.0) -> int:
         words = [service] + list(args)
         words += [0] * (8 - len(words))
+        if service in (0x18, 0x20) and not self.skip_exit_block:
+            # Guest-side commit word, exactly like crt0/inst_test: the reason
+            # goes to +0x30 and the exit code to +0x38 *before* the trap.
+            reason = words[1]
+            code = words[2]
+            self.image.put64(EXIT_BLOCK_OFF, reason)
+            self.image.put64(EXIT_BLOCK_OFF + 8, code)
         for i, word in enumerate(words):
             self.image.put64(block_off + i * 8, word)
         tohost = (0xFF << 56) | self.image.addr(block_off)
@@ -545,7 +557,187 @@ def case_misc_services(host: Path, work: Path, big: bool) -> None:
     case.disconnect()
 
 
+def _trace_ops(path: Path):
+    ops = []
+    for line in path.read_text().splitlines():
+        parts = line.split()
+        if len(parts) == 3 and parts[0] in ("R", "W"):
+            ops.append((parts[0], int(parts[1], 16), int(parts[2])))
+    return ops
+
+
+def _seed_previous_case(image: MockImage) -> None:
+    """Leave a completed case's state in the SRAM image."""
+    image.write(0x2000, b"\xAA" * 256)
+    image.put64(VERSION_OFF, 1)
+    image.put64(MAILBOX_OFF, MAILBOX_MAGIC)
+    image.put64(EXIT_BLOCK_OFF, ADP_STOPPED_APPLICATION_EXIT)
+    image.put64(EXIT_BLOCK_OFF + 8, 7)
+    image.put64(TOHOST_OFF, (0xFF << 56) | 1)
+    image.put64(FROMHOST_OFF, (0xFF << 56) | 1)
+
+
+def case_rearm(host: Path, work: Path, big: bool) -> None:
+    print("[case] --rearm: revoke -> payload -> VERSION -> MAILBOX on one bitstream")
+    d = work / "rearm"
+    d.mkdir(parents=True, exist_ok=True)
+    img = d / "image.bin"
+    nxt = d / "next.bin"
+    trace = d / "trace.txt"
+    payload = bytes((i * 7) & 0xFF for i in range(64)) + b"next-case"
+    nxt.write_bytes(payload)
+    image = MockImage(img, big)
+    _seed_previous_case(image)
+    rc, out, err = run_host_once(
+        host, img,
+        extra=["--rearm", f"--load={nxt}@0x2000", "--exit-after-release",
+               f"--trace={trace}"], timeout=5.0)
+    check("rearm host rc", rc == 0, 0, rc)
+    check("rearm VERSION == 1", image.get64(VERSION_OFF) == 1, 1,
+          image.get64(VERSION_OFF))
+    check("rearm MAILBOX == magic", image.get64(MAILBOX_OFF) == MAILBOX_MAGIC,
+          MAILBOX_MAGIC, image.get64(MAILBOX_OFF))
+    check("rearm cleared EXIT_BLOCK reason",
+          image.get64(EXIT_BLOCK_OFF) == 0, 0, image.get64(EXIT_BLOCK_OFF))
+    check("rearm cleared EXIT_BLOCK code",
+          image.get64(EXIT_BLOCK_OFF + 8) == 0, 0,
+          image.get64(EXIT_BLOCK_OFF + 8))
+    check("rearm cleared tohost/fromhost",
+          image.get64(TOHOST_OFF) == 0 and image.get64(FROMHOST_OFF) == 0,
+          (0, 0), (image.get64(TOHOST_OFF), image.get64(FROMHOST_OFF)))
+    check("rearm payload bytes intact", image.read(0x2000, len(payload)) == payload,
+          f"{len(payload)} bytes",
+          "ok" if image.read(0x2000, len(payload)) == payload else "mismatch")
+    ops = _trace_ops(trace)
+    writes = [(a, n) for kind, a, n in ops if kind == "W"]
+    reads = [(a, n) for kind, a, n in ops if kind == "R"]
+
+    def idx(pred):
+        return [i for i, x in enumerate(writes) if pred(*x)]
+
+    mb_clear = idx(lambda a, n: a == SRAM_BASE + MAILBOX_OFF and n == 8)
+    exit_clear = idx(lambda a, n: a == SRAM_BASE + EXIT_BLOCK_OFF and n == 8)
+    th_clear = idx(lambda a, n: a == SRAM_BASE + TOHOST_OFF and n == 8)
+    fh_clear = idx(lambda a, n: a == SRAM_BASE + FROMHOST_OFF and n == 8)
+    ver_all = idx(lambda a, n: a == SRAM_BASE + VERSION_OFF and n == 8)
+    low = idx(lambda a, n: a == SRAM_BASE + MAILBOX_OFF + 4 and n == 4)
+    high = idx(lambda a, n: a == SRAM_BASE + MAILBOX_OFF and n == 4)
+    pay = idx(lambda a, n: SRAM_BASE + 0x2000 <= a < SRAM_BASE + 0x2000 + len(payload))
+    check("rearm trace: MAILBOX cleared with an 8-byte write", len(mb_clear) == 1,
+          1, mb_clear)
+    check("rearm trace: EXIT_BLOCK/tohost/fromhost clears present",
+          len(exit_clear) == 1 and len(th_clear) == 1 and len(fh_clear) == 1,
+          (1, 1, 1), (len(exit_clear), len(th_clear), len(fh_clear)))
+    check("rearm trace: VERSION written twice (clear then release)",
+          len(ver_all) == 2, 2, ver_all)
+    if ver_all and pay and mb_clear and low and high:
+        release = ver_all[-1]
+        check("rearm trace: revoke precedes payload", max(mb_clear) < min(pay),
+              f"< {min(pay)}", max(mb_clear))
+        mb_clear_ops = [i for i, (k, a, n) in enumerate(ops)
+                        if k == "W" and a == SRAM_BASE + MAILBOX_OFF and n == 8]
+        mb_read_ops = [i for i, (k, a, n) in enumerate(ops)
+                       if k == "R" and a == SRAM_BASE + MAILBOX_OFF and n == 8]
+        pay_ops = [i for i, (k, a, n) in enumerate(ops)
+                   if k == "W" and SRAM_BASE + 0x2000 <= a
+                   < SRAM_BASE + 0x2000 + len(payload)]
+        after = [i for i in mb_read_ops if i > max(mb_clear_ops)]
+        check("rearm trace: MAILBOX clear read back before payload",
+              bool(after) and min(after) < min(pay_ops),
+              "read before payload", (mb_clear_ops, mb_read_ops, pay_ops))
+        check("rearm trace: payload precedes VERSION=1", max(pay) < release,
+              f"< {release}", max(pay))
+        check("rearm trace: VERSION precedes MAILBOX low", release < low[0],
+              f"< {low[0]}", release)
+        check("rearm trace: MAILBOX low precedes high", low[0] < high[0],
+              f"< {high[0]}", low[0])
+        check("rearm trace: MAILBOX high is the final write",
+              high[0] == len(writes) - 1, len(writes) - 1, high[0])
+    if err:
+        print(f"  [info] stderr: {err.decode('utf-8', 'replace').strip()}")
+    image.close()
+
+    # Contrast: the same command without --rearm never clears MAILBOX with an
+    # 8-byte write (the flag is what inserts the revoke), so a no-op --rearm
+    # would fail the checks above.
+    img2 = d / "image2.bin"
+    image2 = MockImage(img2, big)
+    _seed_previous_case(image2)
+    trace2 = d / "trace2.txt"
+    rc, out, err = run_host_once(
+        host, img2,
+        extra=[f"--load={nxt}@0x2000", "--exit-after-release",
+               f"--trace={trace2}"], timeout=5.0)
+    ops2 = _trace_ops(trace2)
+    writes2 = [(a, n) for kind, a, n in ops2 if kind == "W"]
+    check("no-rearm contrast: no 8-byte MAILBOX clear write",
+          not any(a == SRAM_BASE + MAILBOX_OFF and n == 8 for a, n in writes2),
+          "none", [(hex(a), n) for a, n in writes2
+                   if a == SRAM_BASE + MAILBOX_OFF])
+    image2.close()
+
+    # Pure revoke: --rearm alone clears the previous case and never re-releases.
+    img3 = d / "image3.bin"
+    image3 = MockImage(img3, big)
+    _seed_previous_case(image3)
+    rc, out, err = run_host_once(host, img3, extra=["--rearm"], timeout=5.0)
+    check("pure revoke rc", rc == 0, 0, rc)
+    check("pure revoke leaves VERSION/MAILBOX clear",
+          image3.get64(VERSION_OFF) == 0 and image3.get64(MAILBOX_OFF) == 0,
+          (0, 0), (image3.get64(VERSION_OFF), image3.get64(MAILBOX_OFF)))
+    check("pure revoke cleared EXIT_BLOCK",
+          image3.get64(EXIT_BLOCK_OFF) == 0, 0, image3.get64(EXIT_BLOCK_OFF))
+    image3.close()
+
+
+def case_exit_block_missing(host: Path, work: Path, big: bool) -> None:
+    print("[case] SYS_EXIT before EXIT_BLOCK was written -> host rejects (FAIL)")
+    case = Case(host, work / "no_exit_block", big)
+    case.guest.skip_exit_block = True
+    case.start()
+    case.guest.request(0x18, [ADP_STOPPED_APPLICATION_EXIT, 0])
+    rc, out, err = case.finish()
+    check("exit without EXIT_BLOCK: host rc != 0", rc != 0, "!= 0", rc)
+    check("exit without EXIT_BLOCK: explicit host error",
+          b"before EXIT_BLOCK was written" in err, True,
+          err.decode("utf-8", "replace").strip())
+    case.disconnect()
+
+
+def case_settle_probe(host: Path, work: Path, big: bool) -> None:
+    print("[case] --settle-probe: measured poll read, no fixed sleep")
+    d = work / "settle"
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / "image.bin"
+    image = MockImage(path, big)
+    image.put64(VERSION_OFF, 0x1122334455667788)
+    before = image.read(0, SRAM_SIZE)
+    rc, out, err = run_host_once(host, path, extra=["--settle-probe=0x0@8"],
+                                 timeout=5.0)
+    lines = [ln for ln in out.decode().splitlines() if ln.startswith("SETTLE ")]
+    check("settle probe rc", rc == 0, 0, rc)
+    check("settle probe printed one SETTLE line", len(lines) == 1, 1, lines)
+    if lines:
+        parts = lines[0].split()
+        check("settle probe reports elapsed ms", len(parts) == 3
+              and parts[1].isdigit(), "<ms> <hex>", lines[0])
+        check("settle probe read the requested bytes",
+              parts[2] == "1122334455667788", "1122334455667788", parts[2])
+    check("settle probe leaves the image unchanged", image.read(0, SRAM_SIZE) == before,
+          "unchanged", "unchanged" if image.read(0, SRAM_SIZE) == before else "modified")
+    rc, out, err = run_host_once(host, path, extra=["--settle-probe=0x40000@8"],
+                                 timeout=5.0)
+    check("settle probe outside SRAM rc == 2", rc == 2, 2, rc)
+    check("settle probe outside SRAM names the range",
+          b"outside the Tiny SRAM" in err, True,
+          err.decode("utf-8", "replace").strip())
+    image.close()
+
+
 CASES = {
+    "rearm": lambda h, w, b: case_rearm(h, w, b),
+    "exit-block-missing": lambda h, w, b: case_exit_block_missing(h, w, b),
+    "settle-probe": lambda h, w, b: case_settle_probe(h, w, b),
     "be-decode": lambda h, w, b: case_be_decode(h, w, b),
     "le-no-trigger": lambda h, w, b: case_little_contrast(h, w, b),
     "write": lambda h, w, b: case_write(h, w, b),

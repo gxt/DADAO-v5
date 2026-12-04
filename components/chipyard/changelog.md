@@ -358,6 +358,11 @@
   - 摘要：**验证**：私有树 Tiny/Vast sim 重建（`make verilog`+Verilator，`JOBS=32`）rc=0；Tiny `trap cfx_power` 探针（向量指向落点后 trap，链例 1 点）rc=0，回退 Tiny 分支为 ILLI 的注入重建后该探针红，`cp`+md5 还原重建回绿。`check-patch-tree` chipyard 段 0 problem。
   - 执行者：engineer
 
+- **2026-12-04 `m19-chipyard-025`**
+  - 摘要：**多放核（re-arm）BootROM 重出**。`tests/ee-tiny/cfx_power_tiny.S` 的放核握手改为两段：`power_wait` 先等 `MAILBOX` 非 magic（撤销边沿），`power_arm` 再等 `VERSION==1` 且 magic；首次复位 `MAILBOX=0` 直接通过，一例结束返回后必须先观察到宿主撤销才接受下一次提交（spec/Kaiwu §5.5/§6.2.1）。`bootrom.tiny.hex` 用 `build_tiny_bootrom.py --hex-out` 重生成（power 400 → 412 B，hmon 1488 B 与布局不变），补丁 `index` 随新 blob 更新；`check-index-blobs`/私有 `check-patch-tree --source-state`（chipyard 段 0 problem）/`check-component-changelog` rc=0。
+  - 摘要：**验证**：IDL 参考模型跑真实 power+hmon 固件与 `board_rearm_probe`（TOHOST）——同一 BootROM 连续两次放核跑出两个不同 payload（exit 0x2a/0x2b），两次都回到 `power_wait`；不撤销 `MAILBOX` 时第二例不启动且停在 `power_wait`（可达 FAIL）。host 单测 110/110、`board_app_run --selftest` 43/43、`check_board_inst_exit` 9/9；综合/板级见任务书。
+  - 执行者：engineer
+
 - **2026-12-04 `m19-chipyard-028`**
   - 摘要：**`uartpty<N>` 不再落进程 cwd**（用户 2026-12-04：检测但不许用 `.gitignore` 隐藏）。子模块 `testchipip` 的 `csrc/uart.cc` 里 PTY 软链目录改由 `DADAO_UARTPTY_DIR` 指定，缺省 `${TMPDIR:-/tmp}/dadao-uartpty`（不存在则 `mkdir -p`），打印实际路径；设 `DADAO_UARTPTY_DIR=.` 回到 cwd（交互兼容）。firechip 同名 bridge 不参与 Tiny/Vast Verilator 构建，未改（生成物无该源文件）。L1 `check-dirs` 新增仓库根 `uartpty*` 检测（任何类型/悬空软链均 FAIL）。
   - 摘要：**验证**：私有树 Tiny sim 重建（`make verilog` + Verilator，`JOBS=32`）后，在仓库根跑 `+uart-pty`：根目录无 `uartpty*`，链接出现在 `$TMPDIR/dadao-uartpty/uartpty0`；`DADAO_UARTPTY_DIR=.` 时回到 `./uartpty0`（据此注入 ⇒ `check-dirs` rc=1，删除后 rc=0）。`check-patch-tree`（`DADAO_SOURCE_ROOT`=私有树）/`--source-state`/`check-index-blobs`/`check-component-changelog` rc=0。

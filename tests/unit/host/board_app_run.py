@@ -304,7 +304,7 @@ class FakeBoard:
 
     def __init__(self, *, console=b"", exit_code=0, sig=b"", desync_loads=0,
                  timeout_loads=0, probe_fails_after_timeout=False,
-                 load_stderr=b""):
+                 load_stderr=b"", settle_fails=False):
         self.console = console
         self.exit_code = exit_code
         self.sig = sig
@@ -312,12 +312,23 @@ class FakeBoard:
         self.timeout_left = timeout_loads
         self.probe_fails_after_timeout = probe_fails_after_timeout
         self.load_stderr = load_stderr
+        self.settle_fails = settle_fails
         self.seen_timeout = False
+        self.programmed = False
+        self.last_settle_ms = None
         self.calls: list = []
 
     def reburn(self, vivado_lab, tcl, bit, tag):
         self.calls.append(("reburn", tag))
         return f"program-{tag}.log"
+
+    def settle(self, host, tty, baud, timeout_ms, settle_timeout_ms=120000,
+               settle_interval_ms=20):
+        self.calls.append(("settle",))
+        if self.settle_fails:
+            raise DesyncError("uart: receive timed out (settle probe)")
+        self.last_settle_ms = 42.0
+        return self.last_settle_ms
 
     def clear_tohost(self, host, tty, baud, timeout_ms):
         self.calls.append(("clear_tohost", baud))
@@ -331,8 +342,9 @@ class FakeBoard:
     def drain_tty(self, tty, baud):
         self.calls.append(("drain",))
 
-    def load(self, host, tty, baud, image, timeout_ms, proc_timeout_s):
-        self.calls.append(("load", image))
+    def load(self, host, tty, baud, image, timeout_ms, proc_timeout_s,
+             rearm=False):
+        self.calls.append(("load", image, rearm))
         if self.desync_left > 0:
             self.desync_left -= 1
             raise DesyncError("uart: receive timed out")
@@ -370,6 +382,7 @@ def selftest() -> int:
                "bit_name": "x.bit", "host_remote": "./host", "tty": "/dev/ttyUSB0",
                "baud": 115200, "uart_timeout_ms": 1000,
                "load_timeout_ms": 1000, "proc_timeout_s": 10,
+               "settle_timeout_ms": 120000, "settle_interval_ms": 20,
                "max_reburn": 3}
         return run_loaded_case(
             board, cfg, image=f"{case.name}.bin", tag=case.name,
@@ -384,12 +397,14 @@ def selftest() -> int:
     expect("pass: status", status == "PASS", detail)
     expect("pass: one attempt", run_result.attempts == 1, run_result.attempts)
     expect("pass: protocol order",
-           [c[0] for c in board.calls] == ["reburn", "clear_tohost", "probe",
-                                           "load", "read"], board.calls)
+           [c[0] for c in board.calls] == ["reburn", "settle", "clear_tohost",
+                                           "probe", "load", "read"], board.calls)
     expect("pass: load image flat @ staged name",
-           board.calls[3][1] == "case.bin", board.calls)
+           board.calls[4][1] == "case.bin", board.calls)
     expect("pass: read at sig offset",
-           board.calls[4] == ("read", 0x1000, len(sig)), board.calls)
+           board.calls[5] == ("read", 0x1000, len(sig)), board.calls)
+    expect("pass: first release is not a re-arm", board.calls[4][2] is False,
+           board.calls[4])
 
     # 2. wrong exit -> FAIL
     board = FakeBoard(console=console, exit_code=3, sig=sig)
@@ -458,6 +473,52 @@ def selftest() -> int:
     expect("load rc!=0 + transport marker: DESYNC", status == "DESYNC", status)
     expect("load rc!=0 + transport marker: 3 attempts",
            run_result.attempts == 3, run_result.attempts)
+
+    # 9b. multi-release session: one bitstream for many cases; the second and
+    # following releases use --rearm (no re-program).
+    board = FakeBoard(console=console, sig=sig)
+    c1 = _selftest_case(name="c1", want_console=console, want_sig=sig)
+    c2 = _selftest_case(name="c2", want_console=console, want_sig=sig)
+    r1, r2 = run(board, c1), run(board, c2)
+    expect("multi: both cases PASS",
+           classify(r1, c1)[0] == "PASS" and classify(r2, c2)[0] == "PASS",
+           (classify(r1, c1), classify(r2, c2)))
+    expect("multi: exactly one bitstream program",
+           sum(1 for c in board.calls if c[0] == "reburn") == 1,
+           board.calls)
+    loads = [c for c in board.calls if c[0] == "load"]
+    expect("multi: first fresh, second --rearm",
+           [c[2] for c in loads] == [False, True], loads)
+    expect("multi: settle probed only after the program",
+           sum(1 for c in board.calls if c[0] == "settle") == 1, board.calls)
+    expect("multi: settle time recorded on the fresh case only",
+           r1.settle_ms == 42.0 and r2.settle_ms is None,
+           (r1.settle_ms, r2.settle_ms))
+
+    # 9c. a timeout drops the session: the next case must re-program
+    board = FakeBoard(console=console, sig=sig)
+    run(board, _selftest_case(name="ok1", want_console=console))
+    board.timeout_left = 1
+    r_hang = run(board, _selftest_case(name="hang"))
+    r_after = run(board, _selftest_case(name="after", want_console=console))
+    expect("timeout case is TIMEOUT", classify(r_hang, _selftest_case())[0]
+           == "TIMEOUT", classify(r_hang, _selftest_case()))
+    expect("timeout forces a re-program for the next case",
+           sum(1 for c in board.calls if c[0] == "reburn") == 2, board.calls)
+    loads = [c for c in board.calls if c[0] == "load"]
+    expect("post-timeout case is fresh, not re-arm", loads[-1][2] is False, loads)
+    expect("post-timeout case still PASS",
+           classify(r_after, _selftest_case())[0] == "PASS",
+           classify(r_after, _selftest_case()))
+
+    # 9d. settle probe failure is a transport failure (DESYNC), never a silent
+    # pass: a disabled/failing probe re-programs up to the cap and reports it.
+    board = FakeBoard(settle_fails=True)
+    run_result = run(board, _selftest_case())
+    expect("settle failure: DESYNC", classify(run_result, _selftest_case())[0]
+           == "DESYNC", classify(run_result, _selftest_case()))
+    expect("settle failure: re-programmed max-reburn times",
+           sum(1 for c in board.calls if c[0] == "reburn") == 3, board.calls)
 
     # 10. manifest parser: TAB fields, relative paths, `-` console, sig range
     import tempfile
@@ -546,6 +607,29 @@ def selftest() -> int:
         finally:
             os.environ["PATH"] = old_path
 
+    # 12. Board.settle must really invoke the probe and parse its SETTLE line:
+    # a no-op "fixed 0 wait" would return 0.0 instead of raising on no reply.
+    def settle_board(stdout: bytes, rc: int = 0):
+        board = Board("fire", "/srv/fpga/case")
+        board._ssh = lambda cmd, timeout=None: SimpleNamespace(
+            returncode=rc, stdout=stdout, stderr=b"")
+        return board
+
+    ok_board = settle_board(b"SETTLE 12 abcd\n")
+    expect("settle: parses elapsed ms", ok_board.settle("./host", "/dev/tty", 115200,
+                                                        1000) == 12.0,
+           ok_board.last_settle_ms)
+    try:
+        settle_board(b"").settle("./host", "/dev/tty", 115200, 1000)
+        expect("settle: no SETTLE line is DESYNC", False)
+    except DesyncError:
+        expect("settle: no SETTLE line is DESYNC", True)
+    try:
+        settle_board(b"", rc=3).settle("./host", "/dev/tty", 115200, 1000)
+        expect("settle: host timeout rc=3 is DESYNC", False)
+    except DesyncError:
+        expect("settle: host timeout rc=3 is DESYNC", True)
+
     print(f"SELFTEST: PASS={checks - fails} FAIL={fails}")
     return 0 if fails == 0 else 1
 
@@ -576,6 +660,10 @@ def main() -> int:
                     help="local dadao_tsi_host binary to stage")
     ap.add_argument("--work", default="/tmp/opencode/m19-fpga-011/build")
     ap.add_argument("--max-reburn", type=int, default=3)
+    ap.add_argument("--settle-timeout-ms", type=int, default=120000,
+                    help="poll-read deadline after a bitstream program")
+    ap.add_argument("--settle-interval-ms", type=int, default=20,
+                    help="sleep between settle probe attempts")
     ap.add_argument("--tag-prefix", default="",
                     help="prefix for the per-case reburn tag/log name "
                          "(keeps segment logs from overwriting each other)")
@@ -646,7 +734,9 @@ def main() -> int:
            "uart_timeout_ms": args.uart_timeout_ms,
            "load_timeout_ms": args.load_timeout_ms,
            "proc_timeout_s": args.proc_timeout_s,
-           "max_reburn": args.max_reburn}
+           "max_reburn": args.max_reburn,
+           "settle_timeout_ms": args.settle_timeout_ms,
+           "settle_interval_ms": args.settle_interval_ms}
 
     board = Board(args.remote, args.board_dir)
     print(f"board_app_run: remote={args.remote} dir={args.board_dir} "
@@ -703,6 +793,7 @@ def main() -> int:
                     "console_len": len(run.console),
                     "console_md5": md5(run.console),
                     "sig_len": len(run.sig), "sig_md5": md5(run.sig),
+                    "settle_ms": run.settle_ms,
                     "wall_s": round(time.time() - started, 2)})
         if case.want_console is not None:
             rec["want_console_len"] = len(case.want_console)
@@ -731,9 +822,14 @@ def main() -> int:
     elapsed = time.time() - total_start
     counts = {s: sum(1 for r in records if r["status"] == s)
               for s in ("PASS", "FAIL", "DESYNC", "TIMEOUT")}
+    programs = sum(1 for r in records if r.get("program_log"))
+    settles = [r["settle_ms"] for r in records if r.get("settle_ms") is not None]
     print(f"SUMMARY: PASS={counts['PASS']}/{len(records)} FAIL={counts['FAIL']} "
           f"DESYNC={counts['DESYNC']} TIMEOUT={counts['TIMEOUT']} "
           f"wall={elapsed:.1f}s")
+    print(f"BITSTREAM: programs={programs}/{len(records)} "
+          f"settle_ms={','.join(f'{ms:.0f}' for ms in settles) if settles else '-'} "
+          f"(cases after the first use --rearm)")
     if args.json_out:
         Path(args.json_out).write_text(json.dumps(
             {"records": records, "elapsed_s": round(elapsed, 2), "counts": counts},

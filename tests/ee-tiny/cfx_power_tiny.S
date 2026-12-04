@@ -30,11 +30,23 @@
 @@ add.o/sub.o/cmp.uo/add.si/jump）+ br.*/cfx2rc/trap，以及 rb2rd（读当前 IP）。
 
 	.include "tests/shared/asm/machine-tiny.inc"
+	.include "tests/shared/asm/power_rearm.inc"
 
 	.text
 	.globl	_start
 
 _start:
+	@@ ---- 多放核入口判别（m19-chipyard-025 / spec §5.5、§6.2.1）----------
+	@@ runtime 完成一例后以 `rb3 = POWER_REARM_MAGIC` 跳到复位向量；硬件复位
+	@@ 的 rb3 = 0。rd31 = 0/1 记录「本次是首次放核 / 一例返回后的再次放核」，
+	@@ 供 power_wait 决定是否需要先观察 MAILBOX 撤销边沿。
+	set.zw	rd31, wp0, 0x0000		@@ 默认：首次放核
+	set.rb	rb2, POWER_REARM_MAGIC
+	cmp.uo	rd9, rb3, rb2
+	br.nz	{rd9}?, [rb0, power_start]	@@ 不是 rearm 魔数 ⇒ 保留 0
+	set.zw	rd31, wp0, 0x0001		@@ 一例返回后的再次放核
+
+power_start:
 	@@ 常量寄存器（rd 组）
 	set.zw	rd20, wp0, 0x0001		@@ 1
 	set.zw	rd21, wp0, 0xffff		@@ 0xffff
@@ -104,15 +116,31 @@ _start:
 	@@ 写序由宿主 loader 保证（payload → VERSION=1 → MAILBOX 低半 → 高半）；
 	@@ power 只比较两个完整 8 B 值，且在复制/进入 hmon/跳应用之前完成检查。
 	@@ 未满足 ⇒ 原地轮询，无限等待：不设超时、不写 park 标记、不放核。
+	@@
+	@@ M19 多放核（m19-chipyard-025 / spec §5.5、§6.2.1）：同一会话可多次放核。
+	@@ 一例结束、runtime 返回本循环时，MAILBOX 仍是上一例的 magic；power 必须
+	@@ **先观察到撤销边沿**（MAILBOX 非 magic，宿主清为全零）才接受下一次提交，
+	@@ 否则会凭遗留 magic 立即重放同一例。
+	@@ 首次放核（rd31==0；仿真 loader 可能在 CPU 启动前已预写 VERSION+MAILBOX）
+	@@ 不要求撤销边沿，直接进待放核段；返回后的再次放核（rd31==1）先过撤销段。
 	set.rb rb4, RAM_BASE			@@ 主 SRAM 基址（8 KiB 内可寻址）
 	set.rd rd25, 0xdada00000000adad		@@ MAILBOX magic（大端 8 B）
+	.globl	power_wait			@@ 证据/模型定位放核轮询入口
 power_wait:
+	cmp.uo	rd9, rd31, rd0			@@ rd31 == 0（首次放核）？
+	br.z	{rd9}?, [rb0, power_arm]	@@ 是 ⇒ 不要求撤销边沿
+power_disarm:
+	ld.o	rd6, [rb4, 0x0100]		@@ MAILBOX（8 B）
+	cmp.uo	rd9, rd6, rd25			@@ == 上一例的 magic？
+	br.z	{rd9}?, [rb0, power_disarm]	@@ 是 ⇒ 等宿主撤销（非 magic）
+	.globl	power_arm			@@ 证据/模型定位待放核循环
+power_arm:
 	ld.o	rd6, [rb4, 0x0000]		@@ VERSION（8 B）
 	cmp.uo	rd9, rd6, rd20			@@ == 1？
-	br.nz	{rd9}?, [rb0, power_wait]
+	br.nz	{rd9}?, [rb0, power_arm]
 	ld.o	rd6, [rb4, 0x0100]		@@ MAILBOX（8 B）
 	cmp.uo	rd9, rd6, rd25			@@ == magic？
-	br.nz	{rd9}?, [rb0, power_wait]
+	br.nz	{rd9}?, [rb0, power_arm]
 
 	@@ ---- 逐 8 字节复制 hmon 段：dst = hmon SRAM 起始（§6.2 第 3 步）
 	set.rb rb7, HMON_BASE			@@ dst = hmon SRAM 起始

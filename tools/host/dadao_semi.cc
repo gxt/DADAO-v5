@@ -370,6 +370,25 @@ semi_result_t semihosting_t::sys_exit(const std::array<uint64_t, 8>& w,
                  static_cast<unsigned long long>(reason));
     code = 1;
   }
+  // spec/Kaiwu §5.5/§6.2.1: EXIT_BLOCK (+0x30 reason / +0x38 code) is the
+  // guest's result commit word and must be written *before* the SYS_EXIT
+  // trap.  A multi-release host judges the case by it and clears it before the
+  // next release, so accepting an exit whose block was never written would
+  // read the previous case's result.  Reject it instead.
+  uint64_t block_reason = mem_.read64(kSramBase + kExitBlockOff);
+  uint64_t block_code = mem_.read64(kSramBase + kExitBlockOff + 8);
+  if (block_reason != reason || block_code != status) {
+    std::fprintf(stderr,
+                 "dadao_tsi_host: ERROR: SYS_EXIT before EXIT_BLOCK was written "
+                 "(request reason 0x%llx code 0x%llx, EXIT_BLOCK reason 0x%llx "
+                 "code 0x%llx)\n",
+                 static_cast<unsigned long long>(reason),
+                 static_cast<unsigned long long>(status),
+                 static_cast<unsigned long long>(block_reason),
+                 static_cast<unsigned long long>(block_code));
+    result.fatal = true;
+    return result;
+  }
   mem_.write64(kSramBase + kExitBlockOff, reason);
   mem_.write64(kSramBase + kExitBlockOff + 8, static_cast<uint64_t>(code));
   result.exited = true;

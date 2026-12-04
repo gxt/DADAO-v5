@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <stdexcept>
+#include <vector>
 
 #include <fcntl.h>
 #include <poll.h>
@@ -119,26 +120,34 @@ class uart_transport_t : public tsi_transport_t {
   void read_chunk(addr_t taddr, size_t nbytes, void* dst) override {
     check_word_aligned(taddr, nbytes, "read");
     if (nbytes == 0) return;
-    send_word(kSaiCmdRead);
-    send_addr_len(taddr, nbytes);
-    uint8_t* out = static_cast<uint8_t*>(dst);
-    for (size_t i = 0; i < nbytes / 4; i++) {
-      uint32_t word = read_word();
-      std::memcpy(out + i * 4, &word, sizeof(word));
-    }
+    // One `write` for the whole command header; the target then streams the
+    // payload, so read it in one go (not one poll/read per 4-byte word).  The
+    // old per-word path cost a USB/tty round trip per word and dominated every
+    // semihosting request (m19-chipyard-025 board measurement).
+    std::vector<uint8_t> header;
+    header.reserve(20);
+    append_word(header, kSaiCmdRead);
+    append_addr_len(header, taddr, nbytes);
+    write_all(header.data(), header.size(), "uart: send");
+    read_exact(static_cast<uint8_t*>(dst), nbytes, "uart: receive");
   }
 
   void write_chunk(addr_t taddr, size_t nbytes, const void* src) override {
     check_word_aligned(taddr, nbytes, "write");
     if (nbytes == 0) return;
-    send_word(kSaiCmdWrite);
-    send_addr_len(taddr, nbytes);
+    // Build the command header + payload in one buffer and issue one write:
+    // a 28 KiB --load used to be ~7000 tiny write syscalls.
+    std::vector<uint8_t> buf;
+    buf.reserve(20 + nbytes);
+    append_word(buf, kSaiCmdWrite);
+    append_addr_len(buf, taddr, nbytes);
     const uint8_t* in = static_cast<const uint8_t*>(src);
     for (size_t i = 0; i < nbytes / 4; i++) {
       uint32_t word;
       std::memcpy(&word, in + i * 4, sizeof(word));
-      send_word(word);
+      append_word(buf, word);
     }
+    write_all(buf.data(), buf.size(), "uart: send");
   }
 
   const std::string& describe() const override { return desc_; }
@@ -150,6 +159,22 @@ class uart_transport_t : public tsi_transport_t {
       throw std::runtime_error(std::string("uart: ") + what +
                                " is not 4-byte aligned");
     }
+  }
+
+  static void append_word(std::vector<uint8_t>& out, uint32_t word) {
+    out.push_back(static_cast<uint8_t>(word & 0xff));
+    out.push_back(static_cast<uint8_t>((word >> 8) & 0xff));
+    out.push_back(static_cast<uint8_t>((word >> 16) & 0xff));
+    out.push_back(static_cast<uint8_t>((word >> 24) & 0xff));
+  }
+
+  static void append_addr_len(std::vector<uint8_t>& out, addr_t taddr,
+                              size_t nbytes) {
+    uint64_t len_words_minus_one = nbytes / 4 - 1;
+    append_word(out, static_cast<uint32_t>(taddr));
+    append_word(out, static_cast<uint32_t>(taddr >> 32));
+    append_word(out, static_cast<uint32_t>(len_words_minus_one));
+    append_word(out, static_cast<uint32_t>(len_words_minus_one >> 32));
   }
 
   static speed_t baud_constant(uint64_t baud) {

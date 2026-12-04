@@ -66,6 +66,8 @@
 
 .ifdef DADAO_SEMIHOST_TOHOST
 
+	.include "tests/shared/asm/power_rearm.inc"
+
 	.equ SEMI_TOHOST_OFF,    0x110
 	.equ SEMI_FROMHOST_OFF,  0x118
 	.equ SEMI_PARAM_OFF,     0x140
@@ -278,7 +280,10 @@ __semi_poll:
 
 	.size	__semi_tohost, . - __semi_tohost
 
-@@ 终端出口桩（`SEMI_TOHOST_EXIT` 的唯一入口）：保存/恢复调用方寄存器后停机。
+@@ 终端出口桩（`SEMI_TOHOST_EXIT` 的唯一入口）：保存/恢复调用方寄存器。
+@@ M19 多放核（m19-chipyard-025 / spec §5.5）：SYS_EXIT 已完成（EXIT_BLOCK 与
+@@ 控制台在请求内落定、宿主已应答），**回放核轮询**等下一例而非永久停机；
+@@ 经复位向量重入 power stub（表只读，重新校验无副作用）。
 @@ 与每调用点桩共用 `.Lsemi_scratch`（单请求在途，不可重入）。
 __semi_exit:
 	.set	K, .Lsemi_scratch +  0 - .
@@ -312,7 +317,9 @@ __semi_exit:
 	ld.o	rb6, [rb0, K]
 	.set	K, .Lsemi_exit_slot - .
 	ld.o	rb7, [rb0, K]
-	swym	0
+	set.rb	rb3, POWER_REARM_MAGIC
+	set.rb	rb2, RESET_PC
+	jump	[rb2, rd0, 0]
 	.p2align 3
 .Lsemi_exit_slot:
 	.space	8, 0

@@ -12,9 +12,10 @@ For every given `.S`:
      `qemu-system-dadao -M kaiwu-tiny` (the same oracle as L2 `check-inst-asm`);
      its length is `8 * <checkpoints>` derived from the `.S` by
      `tests/ee-tiny/run_inst_tiny.py:scan_source` (no hard-coded counts);
-  3. on the board (burner host, `m19-fpga-006` flow): reprogram the bitstream
-     (= reset, measured requirement), clear `tohost`/`fromhost`, probe
-     `VERSION`, `--load=<bin>@0x2000` and capture guest exit + console;
+  3. on the board (burner host, `m19-fpga-006` flow): program the bitstream +
+     settle-probe **once**, then `--load=<bin>@0x2000` for the first case and
+     `--rearm --load=...` for every following case (m19-chipyard-025), capturing
+     guest exit + console; only a TIMEOUT/DESYNC re-programs (<= max-reburn);
   4. a **separate** `--read=0x1000@<8*checks>` invocation fetches the SRAM
      signature (load and read must not share one invocation);
   5. compare, byte for byte: board console == oracle, SRAM SIGNATURE == oracle,
@@ -174,6 +175,8 @@ def run_case(cfg, board: Board, src: Path, record_list) -> dict:
                           sig_read=(0x1000, 8 * checks) if checks else None,
                           on_load=persist_load)
     rec["attempts"] = run.attempts
+    if run.settle_ms is not None:
+        rec["settle_ms"] = run.settle_ms
     if run.program_log:
         rec["program_log"] = run.program_log
     if run.desync_events:
@@ -265,6 +268,10 @@ def main() -> int:
     ap.add_argument("--bootrom", default=None)
     ap.add_argument("--work", default="/tmp/opencode/m19-fpga-007/build")
     ap.add_argument("--max-reburn", type=int, default=3)
+    ap.add_argument("--settle-timeout-ms", type=int, default=120000,
+                    help="poll-read deadline after a bitstream program")
+    ap.add_argument("--settle-interval-ms", type=int, default=20,
+                    help="sleep between settle probe attempts")
     ap.add_argument("--qemu-timeout", type=int, default=120)
     ap.add_argument("--inject-sig-flip", type=int, default=None,
                     help="flip one expected signature byte (reachable-FAIL self-test)")
@@ -326,6 +333,8 @@ def main() -> int:
            "load_timeout_ms": args.load_timeout_ms,
            "proc_timeout_s": args.proc_timeout_s,
            "max_reburn": args.max_reburn,
+           "settle_timeout_ms": args.settle_timeout_ms,
+           "settle_interval_ms": args.settle_interval_ms,
            "inject_sig_flip": args.inject_sig_flip, "inject_used": [False],
            "scan_source": load_scan_source()}
 
@@ -365,8 +374,13 @@ def main() -> int:
     passed = sum(1 for r in records if r["status"] == "PASS")
     failed = [r for r in records if r["status"] != "PASS"]
     avg = elapsed / max(1, len(records))
+    programs = sum(1 for r in records if r.get("program_log"))
+    settles = [r["settle_ms"] for r in records if r.get("settle_ms") is not None]
+    settle_txt = ",".join(f"{ms:.0f}" for ms in settles) if settles else "-"
     print(f"SUMMARY: PASS={passed}/{len(records)} FAIL={len(failed)} "
           f"wall={elapsed:.1f}s avg={avg:.1f}s/case")
+    print(f"BITSTREAM: programs={programs}/{len(records)} settle_ms={settle_txt} "
+          f"(cases after the first use --rearm)")
     if len(records) < 274:
         print(f"FULL-RUN ESTIMATE: {avg:.1f}s/case x 274 = "
               f"{avg * 274 / 3600:.2f} h (subset size {len(records)})")
@@ -378,7 +392,8 @@ def main() -> int:
         Path(args.json_out).write_text(json.dumps(
             {"records": records, "elapsed_s": round(elapsed, 2),
              "avg_s_per_case": round(avg, 2), "passed": passed,
-             "total": len(records)}, indent=2) + "\n")
+             "total": len(records), "bitstream_programs": programs,
+             "settle_ms": settles}, indent=2) + "\n")
     return 0 if not failed else 1
 
 

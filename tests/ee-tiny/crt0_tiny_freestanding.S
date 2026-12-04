@@ -31,6 +31,7 @@
 @@ it).  No C program here depends on MemRAS spill.
 
 	.include "tests/shared/asm/machine-tiny.inc"
+	.include "tests/shared/asm/power_rearm.inc"
 	.include "tests/shared/asm/semihost_tohost.inc"
 
 	.equ	GUARD_FAIL_CODE, 0x7e
@@ -100,7 +101,14 @@ guard_check_done:
 	set.zw	rd16, wp0, 0x0018
 .ifdef	DADAO_SEMIHOST_TOHOST
 	SEMI_TOHOST
+	@@ M19 多放核（m19-chipyard-025 / spec §5.5）：EXIT_BLOCK 与控制台已在
+	@@ SYS_EXIT 请求内落定、宿主已应答（客户端返回前清 fromhost）⇒ 回放核
+	@@ 轮询等待下一例，不再永久停机。经复位向量重入 power stub（表只读，
+	@@ 重新校验无副作用），rb3 = POWER_REARM_MAGIC 让 power 走「撤销边沿」段。
+	set.rb	rb3, POWER_REARM_MAGIC
+	set.rb	rb2, RESET_PC
+	jump	[rb2, rd0, 0]
 .else
 	trap	cfx_hmon, 0x3FF00
-.endif
 	swym	0
+.endif

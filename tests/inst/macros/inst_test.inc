@@ -611,9 +611,27 @@ __fault_chain:
 __fault_finish:
 .if CASE_N == 0
 	.if __NCHECK > 0
-	@@ 逐字节路径：与旧 `__PRINT` 展开逐字节相同 ⇒ 镜像指令流/周期基线不变。
-	@@ 块写路径（`SIG_DUMP`）由 `tests/arch` 探针使用并三方验证（`m16-testcases-002`）。
+	@@ 仿真路径保持逐字节 `SYS_WRITEC`：与旧 `__PRINT` 展开逐字节相同 ⇒
+	@@ 镜像指令流/周期基线不变。FPGA 板级（`DADAO_SEMIHOST_TOHOST`）改走
+	@@ `SIG_DUMP` 的一次 block `SYS_WRITE`：console 字节与逐字节流完全相同，
+	@@ 但把 `8*__NCHECK` 次 tohost 请求降为 1 次（m19-chipyard-025 实测单次
+	@@ tohost ~160 ms，逐字节 dump 是每例 ~25 s 的瓶颈）。
+.ifdef	DADAO_SEMIHOST_TOHOST
+	@@ 板级 block dump（无回退：宿主 fd 1 恒为 console）：一次 SYS_WRITE
+	@@ 写完 8*__NCHECK 字节。逐字节回退只用于仿真/其它宿主，板级不产码，
+	@@ 以守住 `.text` ≤ 0x4000 的镜像窗口。
+	set.rb	rb16, (TEST_BUF + SIG_ARG_TAIL)
+	set.rd	rd20, 1
+	st.o	rd20, [rb16, 0]
+	set.rd	rd20, TEST_BUF
+	st.o	rd20, [rb16, 8]
+	set.rd	rd20, (SIG_SLOT * (__NCHECK))
+	st.o	rd20, [rb16, 16]
+	set.zw	rd16, wp0, SYS_WRITE
+	SEMI_TOHOST
+.else
 	SIG_DUMP_CHARS	TEST_BUF, __NCHECK
+.endif
 	.endif
 .endif
 	__EXIT	0
