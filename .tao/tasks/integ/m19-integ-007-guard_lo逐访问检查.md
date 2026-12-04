@@ -19,7 +19,8 @@
 ## 目标
 
 1. QEMU：`guard_lo`（及 `guard_hi` 若同构）改为**逐访问**判定（或 fill 后仍按 hole 检查），任何读写/取指进洞都报 CFXMEM。
-2. RTL（chipyard）：核对是否同样只在 TLB/窗口 fill 时判；若是，同步改为逐访问。
+2. **RTL（chipyard）实际未实现 guard_lo**（`ISS-m19-005` 已登记）：Tiny 的 `loadWindows` 是整段 256 KiB，`inSpecWindow` 把 `0x38000` 判为合法 ⇒ 板上/仿真写 guard 不报 CFXMEM。要求：把 Tiny 的 SRAM 窗口拆成 `0x2000..0x38000` 与 `0x39000..0x40000` 两段（排除 `guard_lo`），使洞内访问/取指 ⇒ CFXMEM；Vast 无 guard，保持。
+   - 若实现代价大或语义有争议，**停下报主会话/用户裁定**（可选：删 spec 的 guard_lo，改走纯软件 canary）。
 3. 用例：`tests/inst` 或 arch 侧加一条「写 guard_lo ⇒ CFXMEM」（三平台一致）。
 4. `m19-testcases-018` 的 canary 保留（栈/堆边界软件哨兵），但不再承担「洞检查」职责。
 

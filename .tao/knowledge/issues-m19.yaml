@@ -151,3 +151,12 @@
   closed_in: null
   resolved_by: null
   title: '【P2】`guard_lo`（`0x38000..0x39000`，spec 规定「不映射 ⇒ 访问/取指即 CFXMEM」）的检查只在 QEMU `tlb_fill` 判一次：同一地址从 `main` 写 `rc=0` 不挂（TARGET_PAGE_BITS=16，栈页 fill 后整页被缓存为已映射）⇒ QEMU 上「洞内写入」不再报 CFXMEM，与 spec 不符；`m19-testcases-018` 的 canary 因此成了 QEMU 上的唯一判据。需在 QEMU 侧改为逐访问检查（或 fill 后仍按 hole 判定），并给可达 FAIL（写 `0x38ff8` ⇒ CFXMEM）。RTL 侧需核是否同样只在 fill 判。'
+- id: ISS-m19-005
+  scope:
+  - chipyard
+  - qemu
+  milestone: M19
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P2】`guard_lo`（`+0x38000`，4 KiB，spec 规定不映射、访问/取指 ⇒ CFXMEM）**未在 chipyard RTL 实现**：Tiny 的 `loadWindows` 是整段 256 KiB（`0xffff_ff00_0000 +0x40000`），`inSpecWindow` 对 `0x38000` 判为合法 ⇒ 板上/仿真写入 guard 不报 CFXMEM；QEMU 只在 `tlb_fill` 判一次且页 16 KiB（ISS-m19-004），洞内后续写入也漏检。`m19-testcases-018` 的 canary 因此只能放 `0x39000`（栈基），`0x38FF8` 在 QEMU 上启动即挂（洞内 TLB fill）。需二选一：① RTL 把 SRAM 窗口拆成 `0x2000..0x38000` + `0x39000..0x40000` 两段并补 QEMU 逐访问判定；② 由用户裁定删掉 spec 的 guard_lo（改走纯软件 canary）。'
