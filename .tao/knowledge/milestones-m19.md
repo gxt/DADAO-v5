@@ -23,14 +23,14 @@
 | --- | --- | --- |
 | m19-integ-007 | 2–4 h | `guard_lo` 逐访问检查（QEMU 只在 tlb_fill 判 ⇒ 洞内写入漏检，ISS-m19-004）｜**等 026/022 收尾** |
 | m19-fpga-014 | 4–8 h | picolibc 自测上板｜**等 M19 其它任务结束，先重编译 picolibc+测试再上板** |
-| m19-integ-005 | 4–8 h | 仿真三方 semihosting 收紧为 `cfxha==3`｜**qemu/gem5 可先做；chipyard 部分可与 026 并行** |
 | m19-fpga-015 | 3–4 h | 里程碑前全量 274（框架冻结后一次性）｜**等 014/016/024 合入** |
-| m19-integ-004 | 4–8 h | `cfx_umon`/`cfx_power` 调用点收口（linux/picolibc/tools）｜**等组件写者空闲** |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-integ-004 | 2026-12-05 06:25 | 4–8 h | `cfx_umon`/`cfx_power` 调用点收口（linux/picolibc） |
+| m19-integ-005 | 2026-12-05 06:25 | 4–8 h | 仿真三方 semihosting 收紧为 `cfxha==3`（qemu → gem5 → chipyard） |
 | m19-chipyard-022 | 2026-12-04 22:24 | 4–8 h | TSI 失帧重同步：**先根因分析**，方案待裁（RTL 超时丢弃 vs 宿主重试） |
 
 ## 已验证
