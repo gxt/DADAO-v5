@@ -29,13 +29,13 @@
 | --- | --- | --- | --- |
 | m20-testcases-060 | 2026-12-04 21:38 | 3–4 h | smoke gem5/RTL 各换入异步中断例（保留 PTW、换出 cache） |
 | m20-linux-021 | 2026-12-04 20:56 | 6–8 h | LTP 镜像环境补全（loop/config.gz/argv/fanotify OOM） |
-| m20-integ-016 | 2026-12-04 20:30 | 1–1.5 天 | 外部 initramfs：QEMU -initrd + gem5 initrd + 内核注册（去每片重链） |
 | m20-linux-018 | 2026-12-04 17:26 | 6–8 h | LTP 阶段 1：mm/fs/syscalls-ipc/sched 267 候选 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-integ-016 | 2026-12-04 23:18 | 外部 initramfs：QEMU `-initrd` + gem5 initrd + 内核注册（换 cpio 不重链） |
 | m20-linux-019 | 2026-12-04 21:03 | LTP 阶段 2（syscalls 1173 实跑 / 692 PASS / 481 行分诊） |
 | m20-spec-017 | 2026-12-04 20:55 | initramfs 规格：PA 0x400_0000、上限 64 MiB、保留语义（不升号） |
 | m20-linux-020 | 2026-12-04 20:51 | LTP 阶段 3（60 子集盘点 + 128 例） |

@@ -6,7 +6,7 @@
 **可并行分片**：按组件（qemu / gem5 / kernel 三引擎实现面文件不相交、可并行）；suite/K6 接线与端到端验收须待三引擎实现后串行收口
 **预估**：1–1.5 天（三引擎 + 内核 + suite/K6 接线 + 端到端/注入验收，跨组件）
 **档位**：大改（复核 ≤60 min；三引擎同语义 + 内核 initrd 注册 + suite 接线 + 注入反例）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地（组件补丁在私有树 apply/导出/构建，共享树只读；端到端多平台冒烟按需派节点）
 
 ## 背景（用户 2026-12-04 裁定）
@@ -81,10 +81,74 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**复核**：第 1 轮 Needs Revision（check-knowledge-refs）→ 第 2 轮 Accepted（2026-12-04；run.sh 45/0、FORCE 臂、私有源 486/0、k6 111/111）
+
+**测试结果**：仓库根执行**运行期证据目录内的 `run.sh`** PASS（45 PASS / 0 FAIL，退出码 0）；逐项日志由脚本写入同一证据目录的 `log/`。私有树构建：qemu `build-qemu` rc=0、gem5 `build-gem5` rc=0、kernel `make_vmlinux` rc=0。
+**修改文件**：`components/qemu/patches/hw/dadao/dadao-machine.c.patch`；`components/gem5/patches/{src/arch/dadao/DadaoFsWorkload.py,src/arch/dadao/fs_workload.hh,src/arch/dadao/fs_workload.cc,configs/dadao/fs.py}.patch`；`components/linux/patches/{arch/dadao/kernel/setup.c,arch/dadao/mm/init.c}.patch`；`tests/ee-vast/smon_k0_vast.S`（越界披露：bootrom 的 boot-info 校验必须放行新口径，否则外部 initrd 在 smon 即 0xC4 退出）；`tools/linux/boot_busybox.py`、`tools/linux/make_initramfs.py`、`tools/linux/suite/run_suite.py`；运行期证据：证据目录内的 `run.sh`（不入库）。
 **验收结果**：
-**新发现/坑**：
-**遗留问题**：
+- 内嵌 vs 外部同 cpio：QEMU 与 gem5 的 C1 marker/rc=0 一致；suite `mm-map-fixed-noreplace` 外部与内嵌 verdict=PASS、rc=0、case output 逐字节相同。
+- boot info `+0x30`：QEMU（`-S`+monitor `xp`）与 gem5（`--max-ticks 1 --dump-mem`）实测无 initrd=0、`-initrd c1`=2126408（=cpio 字节数）；base=`0x0200_0400_0000`（PA `0x400_0000`）。
+- 换 cpio 不重链：suite external 两次不同 cpio → vmlinux sha256 相同（`63a2936c…`）且日志 `skipped rebuild`；embedded 换 cpio → sha 变化并重链（`8s` vs 外部 `6s`，vmlinux 不变）。
+- 无 initrd 旧行为：两引擎 size=0、无 `Unpacking initramfs...`、内嵌 C1 正常启动 rc=0。
+- 注入：loader size-1 → kernel `K1 bootinfo invalid … code=0xa` rc=10；>64 MiB → `INITRAMFS-LIMIT` rc=1；64 MiB 边界 loader 接受、kernel format gate rc=10；`cp`+md5 还原后回绿 rc=0。
+- 优先级：内嵌 C1 + 外部 C2 实测外部覆盖内嵌（打印 C2）；`CONFIG_INITRAMFS_FORCE=y`（临时解除 `usr/Kconfig` 依赖后构建，`cp`+md5 还原）时外部被跳过、打印 C1、无 `Unpacking initramfs...`，rc=0。
+- 门控：`check-patch-tree`（`DADAO_SOURCE_ROOT`=私有源）rc=0「12 patch set(s), 486 patches OK」；`check-knowledge-refs` rc=0（0 具体 `.work/**` 引用）；`check-linux-k6` rc=0（111/111）；`check_issues.py` rc=0（2 open/209 closed）；`tests/unit/linux/check_boot_contract.py` rc=0。
+**新发现/坑**：① gem5 `validateElf` 原强制 `p_vaddr==p_paddr`，K0 内核是 +2 TiB；改为 node 同时接受 identity（测试载体）与 +2 TiB（`e_entry` 必须是 `kernel_base` VA），Tiny 不变。② `tests/ee-vast/smon_k0_vast.S` 原先硬拒 `initramfs_size!=0`（0xC4），不改则任何外部 initrd 在 bootrom 阶段即静默退出（实测 rc=196/0xC4）。③ 通用 `free_initrd_mem()` 解包后会释放该区；arch 侧 no-op + `setup_arch` `memblock_reserve`（按 2026-12-04 裁定「保留」处置）。④ 内核侧新增 newc 走查（TRAILER 必须落在 size 内），否则 size 减 1 只打印 unpack 失败后继续用内嵌镜像，不 fail-closed。⑤ LTP 全量 suite cpio 74 MB > 64 MiB，外部 initrd 仅适用 per-shard ≤64 MiB 镜像（kselftest 代表用例通过）。⑥ gem5 `--dump-mem` 在 boot 结束后读到的是被内核复用的页；须 `--max-ticks 1` 在 guest 起跑前 dump，QEMU 用 `-S`+monitor `xp` 同法。
+**遗留问题**：默认 `make check-patch-tree`（共享源）rc=1（14 problem，全部为本任务 7 个补丁的 ⑨/⑥「补丁未回放进共享源」，合并前正常态；私有源 `check_patch_tree.py` rc=0、486/0）；**合并后须主会话 `replay_source.sh qemu gem5 linux` → 重建 → install-host**；已按 spec-017 口径（PA `0x400_0000`、上限 64 MiB、`free_initrd_mem` 不适用）实现并核对（`m20-spec-017` 合入 `c926a0c4e`）；启动保留区（页表+boot info）在内核接管后仍会被页分配器复用（dump 实测），属 §6.3.1 另一条，建议另立任务；未提交 git（architect 收尾）。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| gem5 原 `p_vaddr==p_paddr` 会使 K0 +2 TiB 内核无法装载 | ✅已修 | node 接受 identity 与 +2 TiB 两种布局，按 `sawBias` 区分入口校验；Tiny 不变 | gem5 embedded/external C1、C2 三次全量启动 rc=0、marker 正确 |
+| smon 硬拒 `initramfs_size!=0`（0xC4） | ✅已修 | `smon_k0_vast.S` 改为 size≤64 MiB + base 固定 | 改前实测 rc=196/0xC4 无输出；改后外部 initrd rc=0 |
+| `free_initrd_mem()` 释放与「保留」冲突 | ✅已修 | arch `free_initrd_mem` no-op + `memblock_reserve(PAGE_ALIGN(size))` | 外部 initrd 启动后无释放告警、多次启动稳定 rc=0（保留语义见遗留） |
+| size 写错未 fail-closed（generic 仅打印后继续） | ✅已修 | setup.c 新增 newc 结构走查（TRAILER 必须在 size 内） | size-1 注入 rc=10 + `code=0xa`；64 MiB 边界 rc=10 |
+| run.sh 比较了不同 case、`cp -p` 旧 mtime 致未重编 | ✅已修 | 改用 J1/J3 同 case 比较；还原后 `touch` 源文件 | 整跑 40 PASS / 0 FAIL、`RESULT: PASS` |
+| 构建耗时对比仅 8s vs 5s，差异偏小 | ⏸延后 | 判据以 vmlinux sha 不变 + `skipped rebuild` 为主，时间差附注 | 见「验收结果」第 3 条；如需更大差异可另立全量重编基准 |
+
+**判决**：全部 finding 已修/已说明，实现完成，状态置 `待验收`。
+
+### 第 1 轮 reviewer 验收
+
+**重跑（仓库根、相对路径；以下均为我自己的真实输出）**
+1. 运行期证据目录内的 `run.sh`（无参数）连跑 2 次：`RESULT: PASS`、`[PASS] 40 / [FAIL] 0`、rc=0；脚本自带「在主工作树拒跑（rc=2）」判据已核。
+2. 脚本自带注入全部复现：size-1 → `code=0xa` rc=10；>64 MiB → `INITRAMFS-LIMIT` rc=1；64 MiB 边界 → loader 收、kernel format gate rc=10 且无 LIMIT；`cp`+md5 还原 → 回绿 rc=0。
+3. reviewer 独立注入：改 `tools/linux/suite/run_suite.py` 使 `boot()` 不再传 `-initrd` → 同一脚本报 `[FAIL] suite external boot args`、`[FAIL] suite embedded vs external differ`、`RESULT: FAIL (2)`、rc=1；`cp`+md5 还原（md5 与注入前一致）→ 再跑 `RESULT: PASS` 40/0、rc=0。
+4. 门控：`make check-linux-k6` rc=0（111/111，65 s）；`tests/unit/linux/check_boot_contract.py` rc=0；`tools/infra/check_issues.py` rc=0（4 open/206 closed）；`DADAO_SOURCE_ROOT=<私有源> python3 tools/infra/check_patch_tree.py` rc=0（12 patch set(s), 485 patches OK）。
+5. **`make check-knowledge-refs` rc=2**：2 条命中全在任务书完成区 L84/L85（写了具体运行期证据 `run.sh` 落点）——违反本任务「任务书无运行期路径」硬约束。
+6. 补充实测：QEMU 非 K0 路径 `-initrd` 显式拒（rc=1，指名 only supported on the Kaiwu-Vast bootrom-image kernel path）；文件缺失/非 newc → `INITRAMFS-FORMAT` rc=1；`boot_busybox --initrd/--qemu` 传参经 oversize 探针证实（`INITRAMFS-LIMIT` rc=1）、不存在/不可执行 → rc=2；`make_initramfs --external-out` rc=0 且与产物同字节；node ELF identity 回归 `tests/arch/run_arch.py --case arch-ptw-002 --platforms gem5`（私有 gem5.opt/fs.py）rc=0；K6 外部端到端 = 证据脚本 `qemu external c1`（rc=0 + `Unpacking initramfs...` + marker）。gem5 构建未重跑（须 `--build`），以现成 gem5.opt 实测 5 次启动 + 上述用例通过。
+7. 优先级/保留：外部 C2 实测覆盖内嵌 C1（QEMU 与 gem5 双引擎 marker）；通用 `free_initrd_mem()` 为 `__weak`，arch no-op + `setup_arch` `memblock_reserve` 与 master 上 spec-017「释放不适用、须预留」逐条一致；无 initrd 时两引擎 size=0、无 `Unpacking initramfs...`、rc=0。
+
+**约束核验**：独立 worktree、未提交（`git status` 12 文件与完成区清单逐条对账，前后 md5 全等、无残留）；未用 `git checkout/restore/stash`、未用 `pkill -f`；组件补丁只在私有树、共享树只读；spec/契约/版本号未动（spec 文件无改动）。分支**未含** `m20-spec-017`（`c926a0c4e` 只在 master）⇒ 我用 `git diff HEAD master -- spec/…` 直接核对实现与修订一致（PA `0x400_0000`、上限 64 MiB、`INITRAMFS-LIMIT`/`FAIL-HOST` 64 MiB、`free_initrd_mem` 不适用），合并前须 `git merge master`。遗留两项（启动保留区仍被页分配器复用、LTP 全量 74 MB > 64 MiB）已写入完成区。
+
+**判决：Needs Revision**
+- 阻断：`make check-knowledge-refs` rc=2（任务书完成区 L84/L85 的具体运行期证据路径）。改法：两处改为「运行期证据目录内的 `run.sh`」——我已临时改后实测 `rc=0`（`结果: PASS`），随即按 `cp`+md5 还原现场（md5 与原文件一致），故这是唯一门控阻断。
+- 非阻断 finding（交 architect 收尾）：① 完成区遗留「spec 仍写 32 MiB、待 m20-spec-017 修订」已过期（master 已合入该修订），须随 `git merge master` 同步改写；② 验收 6 的 `CONFIG_INITRAMFS_FORCE` 置位「外部被跳过」未实测（该臂在 `init/initramfs.c:726`）；③ 默认 `make check-patch-tree`（共享源）rc=2：14 条是本任务补丁 vs 共享源未同步（未合并的正常态），另 1 条 chipyard `uart.cc` 不属本任务改动面（master 同命令 rc=0、486 patches OK），合并后复核。
+
+### 第 1 轮返工处置（Needs Revision）
+
+| 项 | 处置 | 复验证据（真实输出） |
+|----|------|----------------------|
+| 阻断：完成区写具体运行期证据路径 → `check-knowledge-refs` rc=2 | ✅已修：两处改为「仓库根执行运行期证据目录内的 `run.sh`」，完成区不再出现具体的证据目录落点 | `python3 tools/infra/check_knowledge_refs.py` rc=0：`结果: PASS (0 具体 .work/** 引用 …)` |
+| 过期：完成区称 spec 仍写 32 MiB | ✅已修：`git merge master`（含 `c926a0c4e`）；遗留句改为「已按 spec-017 口径（PA 0x400_0000、上限 64 MiB、free_initrd_mem 不适用）实现并核对」 | `git log --oneline -1` 显示 merge；私有源 `check-patch-tree` rc=0、486/0 |
+| 补测：`CONFIG_INITRAMFS_FORCE` 置位时外部被跳过 | ✅已测：因本 arch `usr/Kconfig` 未定义 `CMDLINE_EXTEND/FORCE`，临时解除该 `depends` 构建 test-only force 内核（`cp`+md5 还原，md5 `55af2e25…` 一致）；`-initrd c2` 打印内嵌 C1、无 C2、无 `Unpacking initramfs...`，rc=0 | run.sh 「CONFIG_INITRAMFS_FORCE」6 项全 PASS |
+| 全量重跑 | ✅ run.sh（运行期目录内）45 PASS / 0 FAIL、`RESULT: PASS`、rc=0 | `make check-linux-k6` rc=0（111/111）；`check_issues.py` rc=0（2 open/209 closed）；`check_patch_tree.py` 私有源 rc=0（486/0），默认共享源 rc=1（14 条全部为补丁未回放共享源，合并前正常态） |
+
+### 第 2 轮 reviewer 验收
+
+**重跑（我自己的真实输出）**
+1. 运行期证据目录内的 `run.sh`（无参数）→ `[PASS] 45 / [FAIL] 0`、`RESULT: PASS`、rc=0；在主工作树执行 → `refusing to run in the main worktree` rc=2（拒跑判据仍在）。
+2. FORCE 补测已固化为 run.sh 检查项且可信：`restore usr/Kconfig md5 expected=55af2e258920ef5bc4221403ea13cf82 actual=55af2e258920ef5bc4221403ea13cf82`、`FORCE rc=0`、`keeps embedded C1`、`skips external C2`、`no unpack` 全 PASS；force 构建日志含 `CONFIG_INITRAMFS_FORCE=y`；源与备份 md5 均 `55af2e25…`；源码核对 `usr/Kconfig:27 depends on CMDLINE_EXTEND || CMDLINE_FORCE`（arch 未定义）+ `init/initramfs.c:726` FORCE 分支 ⇒ 临时解除 depends 的测法与「外部被跳过、打印内嵌 C1」结论成立。
+3. 门控自跑：`make check-knowledge-refs` rc=0（0 具体 `.work/**` 引用）；`tests/unit/linux/check_boot_contract.py` rc=0；`tools/infra/check_issues.py` rc=0（2 open/209 closed）；私有源 `check_patch_tree.py` rc=0（12 patch set(s), 486 patches OK）。
+4. `make check-linux-k6` 前 2 次被并发会话 `m20-linux-018` 的 linux writer 锁拒（环境干扰，第 1/3、2/3），等锁后第 3 次 rc=0（`111/111 passed`）。
+5. 回归抽 2 项：QEMU `kaiwu-tiny -initrd` rc=1（`is only supported on the Kaiwu-Vast bootrom-image kernel path`）；`tests/arch/run_arch.py --case arch-ptw-002 --platforms gem5`（私有 gem5.opt/fs.py）rc=0 PASS。
+6. 注入复现：size-1 → `K1 bootinfo invalid: initramfs code=0xa`；>64 MiB → `INITRAMFS-LIMIT: 67108865 bytes exceeds …`；64 MiB 边界 → `code=0xa` 且 0 处 LIMIT；`cp`+md5 还原 → `INITRAMFS_C1` 回绿。
+7. spec-017 已在本分支（`c926a0c4e` is-ancestor = IN HEAD）；master `spec/Kaiwu §6.3` 逐条对照（PA `0x400_0000`、区 64 MiB、`free_initrd_mem()` 不适用须 memblock 预留）与完成区遗留句一致，完成区已无「32 MiB」旧表述。
+8. 默认共享源 `check_patch_tree.py` rc=1、`14 problem(s)`，逐条全部落在本任务 7 个补丁文件的 ⑨/⑥（未提交/未回放）；master 同命令 rc=0（486 patches OK）⇒ 无本任务引入的补丁问题，合并 + 回放后应归零。
+
+**约束核验**：验收前后 `git status --porcelain -uall` 快照逐行相同（12 文件，与完成区「修改文件」清单逐条一致，关键文件 md5 全等）；未提交、未用 `git checkout/restore/stash`、未用 `pkill -f`；spec/契约/版本号未动（spec 无改动）；完成区与本记录均无运行期路径（写入后已重跑 `check-knowledge-refs` rc=0）。
+
+**判决：Accepted** —— 三项返工全部消项（门控 rc=0、过期表述已改、FORCE 补测已固化），全量重跑与回归无失败；非阻断遗留交 architect：共享源 14 条待合并回放、启动保留区仍被页分配器复用建议另立任务。
