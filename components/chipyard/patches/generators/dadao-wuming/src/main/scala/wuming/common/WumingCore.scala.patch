@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..b137005
+index 0000000..7fabc5c
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 @@ -0,0 +1,3220 @@
@@ -538,7 +538,7 @@ index 0000000..b137005
 +  val instLive = Mux(ip(2), beatData(31, 0), beatData(63, 32))
 +
 +  // ---- decode ------------------------------------------------------------
-+  val dec = Module(new WumingDecoder)
++  val dec = Module(new WumingDecoder(params.semiHostShortCircuit))
 +  dec.io.inst := instLive
 +  val dLive = dec.io.dec
 +  // The instruction the execution stage works on.  These registers are written

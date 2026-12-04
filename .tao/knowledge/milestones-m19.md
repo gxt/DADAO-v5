@@ -37,12 +37,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m19-fpga-012 | 2026-12-04 15:49 | 4–6 h | Embench-IoT 19 例上板 |
-| m19-chipyard-024 | 2026-12-04 07:40 | 8–16 h | FPGA 形态 semihosting：RTL 开关 + hmon 转发 + hex |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-chipyard-024 | 2026-12-04 17:33 | FPGA semihosting 经 hmon 转发（`cfxha==3 && 0x3FF`，开关默认仿真短路）；50 MHz +0.309 / 100 MHz −6.922 |
 | m19-fpga-013 | 2026-12-04 15:44 | ansibench 4 件 + 探针上板 6/6（5 PASS + clock probe KNOWN-DIFF）；修 SYS_CLOSE/ELAPSED/HEAPINFO 与输出块指针 |
 | m19-fpga-011 | 2026-12-04 13:16 | 通用板级 app runner + 共享层；板上 3/3 + inst 4/4；PASS/FAIL/DESYNC/TIMEOUT 可证 |
 | m19-chipyard-023 | 2026-12-04 13:00 | 100 MHz 两刀：50 MHz **+1.627**；100 MHz **−3.455**（未达标，缺口 3.455，锥在 stm 打包读口） |

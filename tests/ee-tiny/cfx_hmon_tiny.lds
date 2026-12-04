@@ -21,7 +21,17 @@ SECTIONS
 {
   . = ORIGIN(HMON);
 
+  /* m19-chipyard-024: three fixed parts inside the 3 KiB code region:
+   *   0x000  entry jump (the hmon vector entry point)
+   *   0x100  tohost forwarding client (`semihost_tohost.inc`)
+   *   0x500  handler body (bootstrap must sit at 0x500 for the rb0-relative
+   *          data-page store; see cfx_hmon_tiny.S「代码布局」).
+   */
   .text : ALIGN(4) {
+    *(.text.entry)
+    . = ORIGIN(HMON) + 0x100;
+    *(.text.semihost_tohost)
+    . = ORIGIN(HMON) + 0x500;
     *(.text .text.*)
     *(.rodata .rodata.*)
   } > HMON
@@ -31,6 +41,9 @@ SECTIONS
   }
 
   ASSERT(SIZEOF(.text) <= LENGTH(HMON), "tiny hmon segment exceeds its 3 KiB code region")
+  ASSERT(_start == ORIGIN(HMON), "tiny hmon: entry is not at the hmon SRAM base")
+  ASSERT(SIZEOF(.text.semihost_tohost) <= 0x400,
+         "tiny hmon: tohost client (0x100..0x500) overruns the handler body")
   /* 数据页从 hmon SRAM + 0x0C00 起（spec/Kaiwu）；power 只复制代码区
    * （表项 size），数据页必须保持在源段之外、由 SRAM 初值 0 提供。 */
   ASSERT(SIZEOF(.text) <= 0xC00,

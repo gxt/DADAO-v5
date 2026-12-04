@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..306fd4b
+index 0000000..824105d
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
-@@ -0,0 +1,648 @@
+@@ -0,0 +1,653 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile parameters (m12-chipyard-001).
@@ -66,6 +66,11 @@ index 0000000..306fd4b
 +  smonSize: Option[BigInt] = None,
 +  bootromBase: Option[BigInt] = None,
 +  bootromSize: Option[BigInt] = None,
++  // m19-chipyard-024: build-time choice between the simulation decode-time
++  // short circuit and the board path (trap -> hmon vector -> tohost).  The
++  // default keeps every existing simulation configuration byte-identical;
++  // `WumingTinyFPGAConfig` sets it to false.
++  semiHostShortCircuit: Boolean = true,
 +  // m16-chipyard-006: does the memory window (`addr[47:42] = 0`) translate?
 +  //
 +  //   * `false` (`Kaiwu-Tiny`): no `cfx_ptw` on the machine, so the window is

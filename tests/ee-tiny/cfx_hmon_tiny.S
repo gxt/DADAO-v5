@@ -2,6 +2,13 @@
 @@ （由 cfx_power_tiny 装入 hmon SRAM；两者共同构成最初可用的执行环境）
 @@ （m13-integ-007；M19 数据槽迁到 spec 的 0x0C00 页：m19-testcases-005）
 @@
+@@ m19-chipyard-024（用户 2026-12-04 裁定 A）：板上 FPGA 配置关闭译码短路，
+@@ `trap cfx_hmon, immu18[17:8]==0x3FF` 作为普通 `CFXTRAP` 进入本向量。
+@@ 本 handler 在保存现场后判 `cause_id == 1<<0 (CFXTRAP)` 且
+@@ `cause_info[17:8] == 0x3FF`：是 ⇒ 复用 `tests/shared/asm/semihost_tohost.inc`
+@@ 的 `tohost` 客户端把服务转给宿主（服务号 `rd16`、参数指针 `rb16`、结果
+@@ `rd8`），然后 `escape` 回 **`trap+4`**；否 ⇒ 原正常 trap 流程逐字不变。
+@@ 仿真配置仍走译码短路，不到这里，因此该分支在仿真中是死代码。
 @@
 @@ 位置：BootROM 镜像偏移 0x0800–0x13FF（上限 3 KiB；m19-testcases-005）；
 @@ 链接在 hmon SRAM 起始 0x0fff_0000_0000。段首即 hmon 入口 = 异常向量初值
@@ -15,6 +22,15 @@
 @@   0xC18  +0x18  异常返回地址    （power 写默认值，框架可覆盖；hmon 读）
 @@   0xC20  +0x20  保存的 rd63 原值（hmon 写/读）
 @@   0xC28  +0x28  保存的 rb63 原值（hmon 写/读）
+@@   0xC30  +0x30  进入后 monitor 异步掩码（hmon 写）
+@@   0xC38  +0x38  semihosting 临时：rb4 原值
+@@   0xC40  +0x40  semihosting 临时：rb6 原值
+@@   0xC48  +0x48  semihosting 临时：rd4 原值
+@@   0xC50  +0x50  semihosting 临时：rd5 原值
+@@   0xC58  +0x58  semihosting 临时：rd6 原值
+@@   0xC60  +0x60  semihosting 临时：rd7 原值
+@@   0xC68  +0x68  semihosting 临时：rb17 原值
+@@   0xC70  +0x70  保存的 rd8 原值（tag 判定临时寄存器；正常 trap 恢复，semihosting 由结果覆盖）
 @@ 数据页在代码区之外：BootROM 表项 size = 代码长度，power 只复制代码区
 @@ （≤ 0x0C00），数据页保持 hmon SRAM 初值 0。
 @@
@@ -31,13 +47,17 @@
 @@   用一条 `rb0` 相对存（`st.o rb63, [rb0, imm]`）。这条指令的地址 =
 @@   `IP + imm`，故 `IP ≥ 0x0C00 − 0x7FF = 0x401` 才够得到数据页。处理体放在
 @@   0x500（`imm = 0xC28 − 0x500 = 0x728`），入口用一条相对 `jump` 跳到它。
-@@   0x004–0x4FF 是段内填充零（代码区 ≤ 3 KiB，本段 ≈ 1.3 KiB）；不放可执行
-@@   指令，也不与数据页重叠。
+@@   0x004–0x0FF 是入口跳转后的间隙；0x100–0x4FF 放 tohost 转发客户端
+@@   （`semihost_tohost.inc`，约 0.2 KiB）；0x500– 是处理体。两者由 lds 固定，
+@@   不放可执行指令之外的内容，也不与数据页重叠。
 @@
 @@ 主处理代码（无任何策略判断）：
-@@   存 rb63 原值 → `rb63 = 数据页基址` → 存 rd63 原值；
+@@   存 rb63 原值 → `rb63 = 数据页基址` → 存 rd63 原值、保存 rd8（tag 判定临时）；
 @@   读 cg4 rc4/rc3/rc5（cause_id / excp cause ip / cause_info）存 +0x00/+0x08/+0x10；
-@@   读 cg15 rc2（进入后 monitor 异步掩码，全 1）存 +0x30；
+@@   **FPGA semihosting 分支**：CFXTRAP 且 cause_info[17:8]==0x3FF ⇒ 保存客户端
+@@   会破坏的寄存器 → `SEMI_TOHOST`（`tohost` 协议）→ 恢复这些寄存器（rd8 保留
+@@   服务结果）→ escape ip = cause_ip + 4 → 恢复 rd63/rb63 → `escape cfx_hmon`；
+@@   否则（正常 trap）：读 cg15 rc2（进入后 monitor 异步掩码，全 1）存 +0x30；
 @@   从 +0x18 取返回地址写入 **`cg5 rc3`**（出口意图 escape ip）；
 @@   从 +0x20/+0x28 恢复 rd63/rb63（`rb63` 最后恢复，之后不再用基址）；
 @@   `escape cfx_hmon`（m18-spec-007 /R3：只提供 cfxHA，返回点取 `cg5 rc2`）。
@@ -53,28 +73,88 @@
 	.equ	HMON_SLOT_RD63,       0x20
 	.equ	HMON_SLOT_RB63,       0x28
 	.equ	HMON_SLOT_ENTRY_MASK, 0x30	@@ 进入后 monitor cg15 rc2
+	.equ	HMON_SLOT_RB4,        0x38	@@ semihosting 客户端现场
+	.equ	HMON_SLOT_RB6,        0x40
+	.equ	HMON_SLOT_RD4,        0x48
+	.equ	HMON_SLOT_RD5,        0x50
+	.equ	HMON_SLOT_RD6,        0x58
+	.equ	HMON_SLOT_RD7,        0x60
+	.equ	HMON_SLOT_RB17,       0x68
+	.equ	HMON_SLOT_RD8,        0x70	@@ tag 判定临时；正常 trap 恢复
 	.equ	HMON_BODY,            0x500	@@ 处理体起始（见「代码布局」）
 
-	.text
+	@@ 板上 semihosting 客户端（方案 A，M19）：复用共享实现的 tohost 协议。
+	.equ	DADAO_SEMIHOST_TOHOST, 1
+	.include "tests/shared/asm/semihost_tohost.inc"
+
+	.section .text.entry, "ax"
 	.globl	_start
 
 _start:
 	jump	[rb0, hmon_body]		@@ 0x000 入口 → 处理体（相对跳转）
 
-	.org	HMON_BODY
+	.section .text, "ax"
 hmon_body:
 	@@ 引导：用 rb0（= 本指令 IP = 0x500）相对存 rb63 原值到数据页 +0x28
 	st.o	rb63, [rb0, (HMON_DATA + HMON_SLOT_RB63 - HMON_BODY)]	@@ 0x500 -> 0xC28
 	set.rb	rb63, HMON_BASE + HMON_DATA	@@ 0x504/0x508 数据页基址
 	st.o	rd63, [rb63, HMON_SLOT_RD63]	@@ 0xC20 存 rd63 原值
+	st.o	rd8, [rb63, HMON_SLOT_RD8]	@@ 0xC70 存 rd8 原值（tag 判定会用它）
 	cfx2rd	cfx_hmon, cg4, rc4, rd63	@@ cause_id（rc4）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_ID]	@@ 0xC00
 	cfx2rd	cfx_hmon, cg4, rc3, rd63	@@ excp cause ip（rc3）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_IP]	@@ 0xC08
 	cfx2rd	cfx_hmon, cg4, rc5, rd63	@@ cause_info（rc5）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_INFO]	@@ 0xC10
+
+	@@ ---- FPGA semihosting 分支（m19-chipyard-024）----------------------
+	@@ 只有 CFXTRAP（cause_id == 1<<0）且 immu18[17:8] == 0x3FF 才转发；
+	@@ 其余 trap / ILLI / CFXREG 等仍走原正常路径。
+	ld.o	rd63, [rb63, HMON_SLOT_CAUSE_ID]
+	set.zw	rd8, wp0, 0x0001
+	cmp.uo	rd8, rd63, rd8
+	br.nz	{rd8}?, [rb0, hmon_normal]
+	ld.o	rd63, [rb63, HMON_SLOT_CAUSE_INFO]
+	set.zw	rd8, wp1, 0x0003
+	or.w	rd8, wp0, 0xFF00		@@ rd8 = 0x0003_FF00
+	and.o	rd8, rd63, rd8			@@ immu18[17:8] 掩码提取
+	set.zw	rd63, wp1, 0x0003
+	or.w	rd63, wp0, 0xFF00		@@ rd63 = 0x0003_FF00
+	cmp.uo	rd8, rd8, rd63
+	br.nz	{rd8}?, [rb0, hmon_normal]
+
+	@@ 保存 tohost 客户端会破坏的 guest 寄存器；rd8 是 semihosting 结果寄存器，
+	@@ 按 contract-semihosting 由返回覆盖，故不保存。
+	st.o	rb4,  [rb63, HMON_SLOT_RB4]
+	st.o	rb6,  [rb63, HMON_SLOT_RB6]
+	st.o	rd4,  [rb63, HMON_SLOT_RD4]
+	st.o	rd5,  [rb63, HMON_SLOT_RD5]
+	st.o	rd6,  [rb63, HMON_SLOT_RD6]
+	st.o	rd7,  [rb63, HMON_SLOT_RD7]
+	st.o	rb17, [rb63, HMON_SLOT_RB17]
+
+	SEMI_TOHOST				@@ rd16 服务号 / rb16 参数 → tohost；结果 rd8
+
+	ld.o	rd4,  [rb63, HMON_SLOT_RD4]
+	ld.o	rd5,  [rb63, HMON_SLOT_RD5]
+	ld.o	rd6,  [rb63, HMON_SLOT_RD6]
+	ld.o	rd7,  [rb63, HMON_SLOT_RD7]
+	ld.o	rb4,  [rb63, HMON_SLOT_RB4]
+	ld.o	rb6,  [rb63, HMON_SLOT_RB6]
+	ld.o	rb17, [rb63, HMON_SLOT_RB17]
+
+	@@ semihosting 直接前移 IP：回到 trap+4（不是故障重试的 cause_ip）
+	ld.o	rd63, [rb63, HMON_SLOT_CAUSE_IP]
+	add.si	rd63, 4
+	cfx2rc	cfx_hmon, cg5, rc3, rd63
+	ld.o	rd63, [rb63, HMON_SLOT_RD63]
+	ld.o	rb63, [rb63, HMON_SLOT_RB63]
+	escape	cfx_hmon
+
+hmon_normal:
 	cfx2rd	cfx_hmon, cg15, rc2, rd63	@@ 进入后 monitor 异步掩码
 	st.o	rd63, [rb63, HMON_SLOT_ENTRY_MASK]	@@ 0xC30
+	ld.o	rd8, [rb63, HMON_SLOT_RD8]	@@ 0xC70 恢复正常 trap 的 rd8
 	ld.o	rd63, [rb63, HMON_SLOT_RETURN]	@@ 0xC18 返回地址
 	cfx2rc	cfx_hmon, cg5, rc3, rd63	@@ escape ip <- 返回地址（rc3）
 	ld.o	rd63, [rb63, HMON_SLOT_RD63]	@@ 0xC20 恢复 rd63

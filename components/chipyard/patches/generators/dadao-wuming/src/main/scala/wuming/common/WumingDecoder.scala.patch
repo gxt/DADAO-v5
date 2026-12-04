@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala
 new file mode 100644
-index 0000000..ca3172c
+index 0000000..d0f28a8
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala
-@@ -0,0 +1,1225 @@
+@@ -0,0 +1,1230 @@
 +// See LICENSE for license details.
 +//
 +// DADAO decoder for the M12 integer core.
@@ -225,7 +225,7 @@ index 0000000..ca3172c
 +  val isFpSclb  = Bool()
 +}
 +
-+class WumingDecoder extends Module {
++class WumingDecoder(semiHostShortCircuit: Boolean = true) extends Module {
 +  val io = IO(new Bundle {
 +    val inst = Input(UInt(32.W))
 +    val dec  = Output(new WumingDecode)
@@ -1178,7 +1178,12 @@ index 0000000..ca3172c
 +    recognized := true.B
 +    d.isTrap := true.B
 +    d.cfxHa := ha
-+    d.isSemi := imm18(17, 8) === 0x3FF.U
++    // m19-chipyard-024 (user ruling 2026-12-04): the semihosting tag is
++    // `cfxha == 3` (cfx_hmon) and `immu18[17:8] == 0x3FF`, and only when this
++    // build keeps the simulation short circuit.  On the FPGA build the trap
++    // must reach the cfx_hmon vector and be forwarded by the handler.
++    d.isSemi := (ha === 3.U) && (imm18(17, 8) === 0x3FF.U) &&
++      semiHostShortCircuit.B
 +    when(d.isSemi) {
 +      // Calling convention (contract-semihosting「调用约定」 / Kaiwu「调用约定（传参/返回寄存器）」): the
 +      // service number is a *scalar* in rd16, the parameter-block pointer an

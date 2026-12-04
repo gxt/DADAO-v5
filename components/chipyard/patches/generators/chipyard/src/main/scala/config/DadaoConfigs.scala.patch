@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..0368a86
+index 0000000..0c87664
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,499 @@
+@@ -0,0 +1,503 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -176,7 +176,7 @@ index 0000000..0368a86
 +  case PLICKey => None
 +})
 +
-+class WumingTinyConfig extends Config(
++class WumingTinyConfig(semiHostShortCircuit: Boolean) extends Config(
 +  // BootROM geometry / reset vector / image name (`spec/Kaiwu「核内地址空间划分（测试机约定）」`).
 +  new chipyard.config.WithBootROM(
 +    address = WumingTinyAddressMap.bootROMBase,
@@ -216,8 +216,12 @@ index 0000000..0368a86
 +    hmonBase = Some(WumingTinyAddressMap.hmonBase),
 +    hmonSize = Some(WumingTinyAddressMap.hmonSize),
 +    bootromBase = Some(WumingTinyAddressMap.bootROMBase),
-+    bootromSize = Some(BigInt(WumingTinyAddressMap.bootROMSize)))) ++
-+  new chipyard.config.AbstractConfig)
++    bootromSize = Some(BigInt(WumingTinyAddressMap.bootROMSize)),
++    semiHostShortCircuit = semiHostShortCircuit)) ++
++  new chipyard.config.AbstractConfig) {
++  /** No-argument constructor for chipyard's reflective `CONFIG=` loader. */
++  def this() = this(true)
++}
 +
 +// ---------------------------------------------------------------------------
 +// m19-chipyard-019: Kaiwu-Tiny for the Genesys2 board (TSI-over-UART)
@@ -247,7 +251,7 @@ index 0000000..0368a86
 +class WumingTinyFPGAConfig extends Config(
 +  new WithDadaoFPGA50MHz ++
 +  new testchipip.tsi.WithUARTTSIClient(initBaudRate = BigInt(115200)) ++
-+  new WumingTinyConfig)
++  new WumingTinyConfig(semiHostShortCircuit = false))
 +
 +// ---------------------------------------------------------------------------
 +// m16-chipyard-006: Kaiwu-Vast

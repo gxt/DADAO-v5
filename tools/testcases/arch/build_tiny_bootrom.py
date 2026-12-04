@@ -97,6 +97,20 @@ HMON_SLOT_RETURN = 0x18
 HMON_SLOT_RD63 = 0x20
 HMON_SLOT_RB63 = 0x28
 HMON_SLOT_ENTRY_MASK = 0x30
+# m19-chipyard-024: the FPGA semihosting branch saves the registers the shared
+# `tohost` client clobbers.  `rd8` is the result register and is not restored
+# on the semihosting path, but it is saved for the normal-trap path because the
+# tag detector uses it as a scratch register.
+HMON_SLOT_RB4 = 0x38
+HMON_SLOT_RB6 = 0x40
+HMON_SLOT_RD4 = 0x48
+HMON_SLOT_RD5 = 0x50
+HMON_SLOT_RD6 = 0x58
+HMON_SLOT_RD7 = 0x60
+HMON_SLOT_RB17 = 0x68
+HMON_SLOT_RD8 = 0x70
+# e_entry jump target: the handler body (see tests/ee-tiny/cfx_hmon_tiny.lds).
+HMON_BODY = 0x500
 # entry `jump` + 15-instruction body (0x500-0x53C).
 HMON_CODE_MIN = 0x40
 
@@ -156,15 +170,53 @@ def hmon_layout_problems(hmon):
     and reaches the page with small immediates.  The bootstrap therefore has to
     be one *IP-relative* store of rb63's previous value into the page.  Checks:
 
-      * word 0 is a relative `jump [rb0, ...]` whose target lies inside the code;
+      * word 0 is a relative `jump [rb0, ...]` whose target is the handler body
+        at 0x500 (the fixed layout in `cfx_hmon_tiny.lds`);
       * exactly one `rb0`-relative 8-byte ld/st: the bootstrap, and its
         effective address (instruction address + imms12) is +0x28 (saved rb63);
-      * every other 8-byte ld/st is relative to rb63 and its immediate is one of
-        the contract offsets: cause_id/ip/info (stores), return (load),
-        saved rd63 (store + load), saved rb63 (load) -- exact multiset;
+      * every other 8-byte ld/st uses rb63 (data page), rb4 (main-SRAM base in
+        the tohost client) or rb16 (guest parameter pointer in the client);
+        rb63 immediates are exactly the 8-byte data-page slots below;
+      * the normal path's cause/entry-mask slots (stores), return/rd63 reads,
+        the rd63 save and the final rb63 restore are all present, and the rb63
+        restore is the last rb63 access;
+      * every semihosting client-save slot has both a store and a load (the
+        saved guest registers are restored before `escape`);
       * the final instruction is `escape cfx_hmon`.
     """
     problems = []
+    allowed_slots = {
+        HMON_SLOT_CAUSE_ID, HMON_SLOT_CAUSE_IP, HMON_SLOT_CAUSE_INFO,
+        HMON_SLOT_RETURN, HMON_SLOT_RD63, HMON_SLOT_RB63,
+        HMON_SLOT_ENTRY_MASK, HMON_SLOT_RB4, HMON_SLOT_RB6,
+        HMON_SLOT_RD4, HMON_SLOT_RD5, HMON_SLOT_RD6, HMON_SLOT_RD7,
+        HMON_SLOT_RB17, HMON_SLOT_RD8,
+    }
+    required = {
+        (STO_RD, HMON_SLOT_RD63),
+        (STO_RD, HMON_SLOT_CAUSE_ID),
+        (STO_RD, HMON_SLOT_CAUSE_IP),
+        (STO_RD, HMON_SLOT_CAUSE_INFO),
+        (STO_RD, HMON_SLOT_ENTRY_MASK),
+        (STO_RD, HMON_SLOT_RD8),
+        (LDO_RD, HMON_SLOT_RD8),
+        (LDO_RD, HMON_SLOT_RETURN),
+        (LDO_RD, HMON_SLOT_RD63),
+        (LDO_RB, HMON_SLOT_RB63),
+        # semihosting branch: tag detection + trap+4 return
+        (LDO_RD, HMON_SLOT_CAUSE_ID),
+        (LDO_RD, HMON_SLOT_CAUSE_INFO),
+        (LDO_RD, HMON_SLOT_CAUSE_IP),
+    }
+    # Every saved client register must have a store *and* a load.
+    for slot in (HMON_SLOT_RB4, HMON_SLOT_RB6, HMON_SLOT_RD4,
+                 HMON_SLOT_RD5, HMON_SLOT_RD6, HMON_SLOT_RD7,
+                 HMON_SLOT_RB17):
+        required.add((STO_RB if slot in (HMON_SLOT_RB4, HMON_SLOT_RB6,
+                                         HMON_SLOT_RB17) else STO_RD, slot))
+        required.add((LDO_RB if slot in (HMON_SLOT_RB4, HMON_SLOT_RB6,
+                                         HMON_SLOT_RB17) else LDO_RD, slot))
+
     words = [be32(hmon, off) for off in range(0, len(hmon) - 3, 4)]
     # `size` is 8-byte aligned: strip the zero padding the builder appends.
     while words and words[-1] == 0:
@@ -183,22 +235,29 @@ def hmon_layout_problems(hmon):
     else:
         # rb0 of the entry instruction is its own offset (0) ⇒ target = imms24<<2
         entry_target = sign_extend(entry & 0xFFFFFF, 24) * 4
-        if not 0 < entry_target < len(hmon):
-            problems.append("entry jump target %#x is outside the code (%#x B)"
-                            % (entry_target, len(hmon)))
+        if entry_target != HMON_BODY:
+            problems.append("entry jump target %#x is not the handler body at %#x"
+                            % (entry_target, HMON_BODY))
 
-    rb0_accesses, base_accesses = [], []
+    rb0_accesses, data_accesses = [], []
     for off, word in enumerate(words):
+        # The shared `SEMI_TOHOST` client (master, m19-fpga-009) now lives in
+        # its own section at 0x100..0x4FF and uses rb0/rb7-relative scratch
+        # stores; that section is not the hmon data-page contract.  Only the
+        # handler body at 0x500+ is checked here.
+        if off * 4 < HMON_BODY:
+            continue
         if (word >> 24) not in LDST_OPS:
             continue
         base = ldst_base(word)
         if base == RB0:
             rb0_accesses.append((off * 4, word, (off * 4) + ldst_imm(word)))
         elif base == RB_BASE:
-            base_accesses.append((off * 4, word, ldst_imm(word)))
-        else:
+            data_accesses.append((off * 4, word, ldst_imm(word)))
+        elif base not in (4, 16):
             problems.append("8-byte ld/st at %s uses base rb%d (only rb0 for the "
-                            "bootstrap and rb%d for the data page are allowed)"
+                            "bootstrap, rb%d for the data page, rb4/rb16 for the "
+                            "tohost client)"
                             % (name(off * 4), base, RB_BASE))
 
     if len(rb0_accesses) != 1:
@@ -222,29 +281,18 @@ def hmon_layout_problems(hmon):
             problems.append("bootstrap at %s reaches %#x, expected %#x "
                             "(data page + rb63 slot)" % (name(off), eff, want))
 
-    want_words = [
-        (STO_RD, HMON_SLOT_RD63),        # save rd63
-        (STO_RD, HMON_SLOT_CAUSE_ID),
-        (STO_RD, HMON_SLOT_CAUSE_IP),
-        (STO_RD, HMON_SLOT_CAUSE_INFO),
-        (STO_RD, HMON_SLOT_ENTRY_MASK),  # post-entry monitor cg15 rc2
-        (LDO_RD, HMON_SLOT_RETURN),      # escape ip <- return address
-        (LDO_RD, HMON_SLOT_RD63),        # restore rd63
-        (LDO_RB, HMON_SLOT_RB63),        # restore rb63 (must be last)
-    ]
-    got_words = [(w >> 24, imm) for _off, w, imm in base_accesses]
-    if sorted(got_words) != sorted(want_words):
-        problems.append("rb%d data-page accesses are %s, expected %s"
-                        % (RB_BASE,
-                           ", ".join("%s.o %+d" % (
-                               {LDO_RD: "ld", STO_RD: "st", LDO_RB: "ld",
-                                STO_RB: "st"}[op], imm)
-                               for op, imm in got_words) or "none",
-                           ", ".join("%s.o %+d" % (
-                               {LDO_RD: "ld", STO_RD: "st", LDO_RB: "ld",
-                                STO_RB: "st"}[op], imm)
-                               for op, imm in sorted(want_words))))
-    elif got_words[-1] != (LDO_RB, HMON_SLOT_RB63):
+    got = [(w >> 24, imm) for _off, w, imm in data_accesses]
+    for off, word, imm in data_accesses:
+        if imm not in allowed_slots or imm % 8 or not 0 <= imm < HMON_DATA_SIZE:
+            problems.append("rb%d access at %s uses +%#x, not a data-page slot"
+                            % (RB_BASE, name(off), imm))
+    missing = required - set(got)
+    if missing:
+        problems.append("missing data-page accesses: " + ", ".join(
+            "%s.o %+d" % ({LDO_RD: "ld", STO_RD: "st", LDO_RB: "ld",
+                           STO_RB: "st"}[op], imm)
+            for op, imm in sorted(missing)))
+    if data_accesses and got[-1] != (LDO_RB, HMON_SLOT_RB63):
         problems.append("the rb%d restore is not the last data-page access "
                         "(rb%d must stay valid until it is restored)"
                         % (RB_BASE, RB_BASE))
@@ -378,7 +426,15 @@ def build(args, max_segment, boot_magic, hmon_flags, out_name):
                             ("return", HMON_SLOT_RETURN),
                             ("rd63", HMON_SLOT_RD63),
                             ("rb63", HMON_SLOT_RB63),
-                            ("entry_mask", HMON_SLOT_ENTRY_MASK)):
+                            ("entry_mask", HMON_SLOT_ENTRY_MASK),
+                            ("semi_rb4", HMON_SLOT_RB4),
+                            ("semi_rb6", HMON_SLOT_RB6),
+                            ("semi_rd4", HMON_SLOT_RD4),
+                            ("semi_rd5", HMON_SLOT_RD5),
+                            ("semi_rd6", HMON_SLOT_RD6),
+                            ("semi_rd7", HMON_SLOT_RD7),
+                            ("semi_rb17", HMON_SLOT_RB17),
+                            ("rd8", HMON_SLOT_RD8)):
         if slot % 8 or slot + 8 > HMON_DATA_SIZE:
             raise BuildError("internal: data-page slot %s at +%#04x is not an "
                              "8-byte slot inside the %#x-byte page"

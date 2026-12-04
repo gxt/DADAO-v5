@@ -57,7 +57,11 @@ profile:
 # m20-gem5-005: the shared handler now reads the 0.8.1 slots
 # (cg4 rc4/rc3/rc5, cg5 rc3); m20-gem5-013 moved rc3 to excp cause ip and
 # cg5 rc3 to escape ip under, so the shared BootROM digest moved.
-shared_bootrom_md5: cabdd2901de795e74df844e2c001a9a6
+# m19-chipyard-024 (2026-12-04): the hmon handler gained the FPGA semihosting
+# forwarder (`immu18[17:8] == 0x3FF` -> tohost, escape to trap+4), so the
+# shared BootROM digest moved again; the handler's normal trap path is
+# unchanged (the application's cause records and the +0x18 landing still hold).
+shared_bootrom_md5: d89f7267ee473320599858aa0480b929
 
 # Not yet executable in this task:
 #   * chipyard: regenerate resources/dadao/bootrom/bootrom.tiny.hex from the
