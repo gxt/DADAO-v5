@@ -173,6 +173,15 @@ def build_kernel(cpio_sha: str) -> int:
 # ---------------------------------------------------------------------------
 
 def firmware() -> str:
+    # A node that only executes QEMU has no kernel tree / assembler contract:
+    # the bootrom built on the master is synced next to the image and named
+    # here.  The override is explicit, never a silent fallback.
+    override = os.environ.get("SUITE_BOOTROM")
+    if override:
+        path = Path(override)
+        if not path.is_file():
+            raise SetupError(f"SUITE_BOOTROM={path} not found")
+        return str(path)
     k0.load_contract()
     if not k0.ABI:
         raise SetupError("the boot contract is empty — cannot build the bootrom")
@@ -374,6 +383,7 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
     """Build + boot every group; return (case records, boot records)."""
     records: list[dict] = []
     boots: list[dict] = []
+    reuse = bool(getattr(args, "reuse_kernel", False))
     for index, group in enumerate(groups, start=1):
         label = "+".join(case.id for case in group)
         kinds = {case.kind for case in group}
@@ -392,14 +402,23 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
         else:
             print("[INFO] build/image: skipped on request", flush=True)
 
-        cpio_sha = _sha256_file(suite_paths.image_cpio())
-        rc = kernel_image_config()
-        if rc != 0:
-            raise SetupError(f"config slice did not apply (rc={rc})")
-        rc = build_kernel(cpio_sha)
-        if rc != 0:
-            raise SetupError(f"kernel build failed (rc={rc})")
-        if guard is not None:
+        if reuse:
+            # Node leg: the master built this image *and* the vmlinux that
+            # embeds it; touching the kernel build tree here would need the
+            # kernel source tree (olddefconfig) and would re-embed the image.
+            cpio = suite_paths.image_cpio()
+            cpio_sha = _sha256_file(cpio) if cpio.is_file() else None
+            print("[INFO] kernel: reused the synced vmlinux on request",
+                  flush=True)
+        else:
+            cpio_sha = _sha256_file(suite_paths.image_cpio())
+            rc = kernel_image_config()
+            if rc != 0:
+                raise SetupError(f"config slice did not apply (rc={rc})")
+            rc = build_kernel(cpio_sha)
+            if rc != 0:
+                raise SetupError(f"kernel build failed (rc={rc})")
+        if guard is not None and not reuse:
             # The kernel build above is this run's own write; make it the new
             # baseline so finish() only catches a *foreign* mid-run change.
             guard.refresh()
@@ -435,6 +454,7 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
             records.append(record)
         boots.append({"cases": [case.id for case in group],
                       "kind": kind,
+                      "kernel_reused": reuse,
                       "console": str(console_log),
                       "cpio_sha256": cpio_sha,
                       "qemu_rc": rc, "host_timeout": host_timeout,
@@ -458,6 +478,11 @@ def main() -> int:
     parser.add_argument("--skip-build", action="store_true",
                         help="reuse built binaries and the current image "
                              "(single-boot debugging only)")
+    parser.add_argument("--reuse-kernel", action="store_true",
+                        help="reuse the vmlinux already in the build tree (the "
+                             "master synced it next to the image) and run the "
+                             "QEMU leg only: no make_defconfig, no kernel build "
+                             "(node execution; default: build the kernel here)")
     parser.add_argument("--skip-checks", action="store_true",
                         help="collect results but skip the suite checks")
     parser.add_argument("--expect", default=None,
@@ -509,7 +534,9 @@ def _run(args, guard=None) -> int:
             records, boots = _run_boots(args, groups, run_dir, guard)
         finally:
             # Never leave the shared build tree pointing at the suite image.
-            restore_default_initramfs()
+            # A reuse run never touched it (no config slice was applied).
+            if not args.reuse_kernel:
+                restore_default_initramfs()
 
         order = {case.id: index for index, case in enumerate(cases)}
         records.sort(key=lambda record: order[record["id"]])
@@ -524,9 +551,12 @@ def _run(args, guard=None) -> int:
             # suite can never be judged against another suite's records.
             "suite": os.path.relpath(suite_path, _REPO_ROOT),
             "kernel": {"vmlinux": str(VMLINUX),
-                       "sha256": _sha256_file(VMLINUX)},
+                       "sha256": _sha256_file(VMLINUX),
+                       "reused": bool(args.reuse_kernel)},
             "image": {"cpio_sha256": boots[-1]["cpio_sha256"],
-                      "manifest_sha256": _sha256_file(suite_paths.image_manifest())},
+                      "manifest_sha256": (_sha256_file(suite_paths.image_manifest())
+                                          if suite_paths.image_manifest().is_file()
+                                          else None)},
             "idle_timeout": IDLE_TIMEOUT,
             "boots": boots,
             "cases": records,
@@ -540,9 +570,10 @@ def _run(args, guard=None) -> int:
         # reason that has nothing to do with it (F-R1).  ``suite_checks`` uses
         # this snapshot when it exists; the live file stays the fallback for
         # runs made before snapshots existed.
-        (run_dir / "image-manifest.json").write_text(
-            suite_paths.image_manifest().read_text(encoding="utf-8"),
-            encoding="utf-8")
+        if suite_paths.image_manifest().is_file():
+            (run_dir / "image-manifest.json").write_text(
+                suite_paths.image_manifest().read_text(encoding="utf-8"),
+                encoding="utf-8")
         results_path.write_text(json.dumps(results, indent=2, sort_keys=True) + "\n",
                                 encoding="utf-8")
 
