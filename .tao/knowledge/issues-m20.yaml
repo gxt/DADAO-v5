@@ -2128,9 +2128,9 @@
   scope:
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: 主会话 2026-12-04（check_index_blobs --fix 修正 patch index 行 5c1ab4e→6feb3b6；replay embench-iot 后 check-patch-tree 485/0）
   title: >-
     【P1】L1 基线红（2026-12-04 11:40，master 同红）：`check-index-blobs` 报
     `tests/tset/embench/patches/examples/dadao/boardsupport.c.patch` 的 index new-hash `5c1ab4e` 与补丁内容 blob
