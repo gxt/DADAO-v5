@@ -360,9 +360,12 @@
   - infra
   - qemu
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-035（ics150 实机，2026-12-04）——同步 master 后 qemu 源树漂移（HEAD 既非 base 也非匹配的 base+1），
+    apply_series --component qemu rc=1 报 "HEAD is neither base ... nor base+1 matching the patch set; refusing to apply"；
+    sync_node_repo.sh --reset-components ics150 rc=0 且打印 "[reset] qemu base + master patch set"；
+    重置后 check_patch_tree.py --source-state qemu 打印 OK count=1 clean=True；单例冒烟 user_mode_smoke 94/94 rc=0
   title: '[原 ISS-427] 【P2】节点组件树（`.work/source/<name>`）的 `dadao: <name> patch series`
     提交会随主控机补丁集演进而**无法重放**：`apply_series --component <name>` 报 `HEAD is neither base
     nor base+1 matching the patch set; refusing`（实测 server207 的 qemu `cd44d5f`，主控机
@@ -378,9 +381,11 @@
   - qemu
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-035（ics160 实机，2026-12-04）——同步 master 后 tools/qemu/k0_boot_probe.py rc=0，
+    输出 "result 99 passed, 0 failed"；-d cpu 的 main.log 为 5758540 行 / 609885498 字节（非 0 字节），
+    guest stderr 为空（main.stderr.log 未生成）；原 server207 的 guest exit 1 / 0 字节 dump 未复现；第 2 轮由内容一致二进制复跑：ics160 源树重置后与 master 期望树 `119d5b2d` 逐 blob 一致（`tree_equal=True missing=0 differing=0`、72/72 目标、`check-patch-tree` 12 patch set 480 OK），由对齐树重建的安装二进制 `v11.1.1-1-g9343fdf` 复跑 k0 仍 `99 passed, 0 failed`
   title: '[原 ISS-428] 【P2】节点（server207）上 `tools/qemu/k0_boot_probe.py` 复跑失败（`main`
     段 guest exit 1、`-d cpu` dump 0 字节、`rd*` 全 -1），主控机同源同探针 101/101 全绿。节点二进制含 K1 新串（`strings
     | grep -c ELF-VA-TO-PA` = 1），说明补丁在；差异点在运行期（疑 `bootrom-image`+`-kernel` 路径在节点触发

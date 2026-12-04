@@ -119,7 +119,7 @@
 
 ### 3.4 组件源树重置与 k0 探针复跑（ISS-left-017 / ISS-left-018，待节点窗口）
 
-- **组件树重置（left-017）**：`tools/infra/sync_node_repo.sh --reset-components <host>`。仓库同步后对每个 enabled 且非 patchless 组件跑 `replay_source.sh <c>`（按 `components.lock.toml` base 重置 + 重放 master 补丁集 + 自检）。判据：远端打印 `[reset] <c>` 且整体 rc=0，随后 `apply_series --component <c>` 不再报 `HEAD is neither base nor base+1`。需重建时加 `REBUILD=1`（chipyard Verilator 只提示手工跑）。
+- **组件树重置（left-017）**：`tools/infra/sync_node_repo.sh --reset-components <host>`。**前置**：节点上每个 enabled 且非 patchless 组件的 `.work/source/<c>` 都必须已存在——缺任一即整体失败并报 `missing shared source … run 'make fetch' first`；先 `make fetch`（`.cache` 镜像由 `sync_cache.py --hosts <node> --repo '~/DADAO-v5'` 同步），再重置。仓库同步后对每个组件跑 `replay_source.sh <c>`（按 `components.lock.toml` base 重置 + 重放 master 补丁集 + 自检）。判据：远端打印 `[reset] <c>` 且整体 rc=0，随后 `apply_series --component <c>` 不再报 `HEAD is neither base nor base+1`；**内容一致性**用完整 `check_patch_tree.py`（`--source-state` 只验 clean+commit count，不验内容）。需重建时加 `REBUILD=1`（chipyard Verilator 只提示手工跑）。
 - **k0 探针复跑（left-018）**：`ssh <node> 'cd ~/DADAO-v5 && python3 tools/qemu/k0_boot_probe.py'`，判据 = `result: <N> passed, 0 failed` 且非绿时打印的 `*.stderr.log`（正例已保留 QEMU stderr）。主控机同探针当前 **99 passed / 0 failed**（2026-12-04 实跑 49 s）。节点若仍失败，抓 `*.stderr.log` 与 `-d cpu` dump 的首末行，对比 `bootrom-image` / `-kernel` 路径与 semihosting 退出。
 
 ## 4. 软件包安装情况
