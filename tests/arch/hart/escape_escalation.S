@@ -44,7 +44,7 @@
 	set.rd	rd4, \code
 	st.o	rd4, [rb16, 8]
 	set.zw	rd16, wp0, 0x18
-	trap	cfx0, 0x3FF18
+	trap	cfx_hmon, 0x3FF18
 	swym	0
 	.endm
 

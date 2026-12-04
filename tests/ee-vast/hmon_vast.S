@@ -168,7 +168,7 @@ hmon_exit_rd9:
 
 hmon_sys_exit:
 	set.rd rd16, 0x0000000000000018
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	swym	0
 
 hmon_exit_b7:
@@ -179,5 +179,5 @@ hmon_exit_b7:
 	set.rd rd16, 0x00000000000000b7
 	st.o	rd16, [rb16, 8]
 	set.rd rd16, 0x0000000000000018
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	swym	0

@@ -579,7 +579,7 @@ land_scratch:
 	@@ ---- export the result table and stop ------------------------------
 	set.rb rb16, MSG
 	set.zw	rd16, wp0, 0x0004		@@ SYS_WRITE0
-	trap	cfx_power, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 
 	set.rb rb4, PARAM
 	set.rb rb5, FNAME

@@ -4,7 +4,7 @@
 @@   1. set SP = __stack_top (linker script / raw driver defines it);
 @@   2. clear BSS [__bss_start, __bss_end) itself -- loaders do NOT zero it;
 @@   3. call @main; the returned value becomes the SYS_EXIT status;
-@@   4. report via semihosting SYS_EXIT (trap cfx0, 0x3FF00; this is not a cfx
+@@   4. report via semihosting SYS_EXIT (trap cfx_hmon, 0x3FF00; this is not a cfx
 @@      service: Tiny has no cfx but semihosting is allowed).
 @@
 @@ The stub is placed in .text.start: Tiny links it at the ROM base
@@ -49,5 +49,5 @@ bss_done:
 
 	@@ 5. rd16 = 0x18 (SYS_EXIT); trap with the semihosting tag.
 	set.zw	rd16, wp0, 0x0018
-	trap	cfx0, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	swym	0

@@ -71,7 +71,7 @@ C=$(cd "$REPO" && grep -c "chipyard_engine" tests/ee-tiny/run_picolibc_tiny.py t
 
 # ---------------------------------------------------------------------------
 echo "== B. contract-conformance probe (op in rd16, trap 0x3FF00)"
-# A spec-form guest: rd16 = 0x18 (SYS_EXIT), block{0x20026, 7}, `trap cfx0,0x3FF00`
+# A spec-form guest: rd16 = 0x18 (SYS_EXIT), block{0x20026, 7}, `trap cfx_hmon,0x3FF00`
 # -> the harness must answer 7.  A harness that decodes the op from immu18[7:0]
 # (the pre-m12-016 chipyard channel) sees op=0 and fails.
 W="$WORK/probe"; rm -rf "$W"; mkdir -p "$W"
@@ -86,7 +86,7 @@ EOF
 "$SIM" +permissive +loadmem="$W/t.elf" +semiout="$W/out" +max-cycles=2000000 \
     +permissive-off none > "$W/sim.log" 2>&1
 chk_rc "B1 spec-form guest exit status (rd16 op channel)" 7 $?
-TRAP=$(grep -c "trap	cfx0, 0x3FF00" "$REPO/tests/ee-user/crt0_user.s")
+TRAP=$(grep -c "trap	cfx_hmon, 0x3FF00" "$REPO/tests/ee-user/crt0_user.s")
 chk "B2 probe really uses the canonical 0x3FF00 tag" 1 "$TRAP"
 CH=$(grep -c "semiOp := rf.io.r0Data(7, 0)" "$CHIP/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala")
 chk "B4 RTL 当前服务号来源 = rd16" 1 "$CH"

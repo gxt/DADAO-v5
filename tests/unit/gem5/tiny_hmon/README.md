@@ -54,8 +54,9 @@ old gem5-only dispatch handler (`tiny_hmon_handler.{S,lds}`, 18 instructions /
    a `monitor_unchanged` record reads the hmon SRAM data slots (they still
    hold the previous monitor entry) and check 43 reads `excp_sync_num`
    (stays `15` = 5 classes × 3 cases).
-5. Semihosting is cfxha-agnostic: the case calls `SYS_WRITE0` through
-   `trap cfx_power, 0x3FF00` and the rest through `trap cfx_hmon, 0x3FF00`.
+5. Semihosting is always `trap cfx_hmon, 0x3FF00` (`cfxha == 3` and
+   `immu18[17:8] == 0x3FF`, `Kaiwu` §5.1): the case uses it for `SYS_WRITE0`
+   and for the results export.
 6. The run mode stays `hypv` on Tiny (`Kaiwu`): the body writes
    `switch_run_mode = user(0)`, takes a `CFXMEM`, and after the fault reads a
    cg3 (hypv-only, `DADAO-13`) register successfully while

@@ -18,7 +18,7 @@
 @@   hmon 数据页 `+0x00/+0x08/+0x10`（`spec/Kaiwu`；`HMON_FRAME_*`），本文件的落点块（`.org 0x880`）逐项核对；
 @@   触发指令地址用 `aip.si` 运行期派生（期望不写死 `.text` 偏移）。
 @@ 不可恢复说明：bit63 置 1 后，任何从 cfx_power 到 cfx_hmon 的 `cfx2rd`/`cfx2rc` 都被拒 ⇒
-@@   本例不再回写 mask（无需恢复：其后只走 semihosting 短路 `trap cfx0`，不经 cfx 掩码）。
+@@   本例不再回写 mask（无需恢复：其后只走 semihosting 短路 `trap cfx_hmon`，不经 cfx 掩码）。
 @@ 平台口径（`m17-qemu-001`/`m17-gem5-001`/`m17-chipyard-001` 后三方一致）：IDL/QEMU/
 @@   gem5/RTL 都在全运行模式判权（含 hypv，`trap` 目标查 `<mode>_cfxtrap`），
 @@   `CFXPERM` 的 `cause_info` 都是触发指令地址（已修；`DIV-07` 已关闭）。

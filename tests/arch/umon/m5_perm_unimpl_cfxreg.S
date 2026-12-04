@@ -41,7 +41,7 @@ _start:
 	set.zw	rd9, wp0, 0x0022
 	st.o	rd9, [rb16, 8]
 	set.zw	rd16, wp0, 0x0018
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	swym	0
 
 fail:
@@ -52,5 +52,5 @@ fail:
 	set.zw	rd9, wp0, 0x0071
 	st.o	rd9, [rb16, 8]
 	set.zw	rd16, wp0, 0x0018
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	swym	0

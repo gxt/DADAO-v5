@@ -50,6 +50,10 @@ SIG_RETRY_LIMIT = 3       # 空/短流并发假红的**重试**上限（初始 1
 SEMIHOST_TAG = 0x3FF00
 SYS_WRITEC = 0x03
 SYS_WRITE = 0x05
+# semihosting 的 cfxha 固定 = cfx_hmon(3)：`contract-semihosting §1` /
+# `spec/Kaiwu §5.1`（`cfxha == 3` 且 `immu18[17:8] == 0x3FF`）；别名数值见
+# `.tao/contracts/contract-cfx-aliases.md`。调用点不得写裸 3。
+SEMIHOST_CFXHA = 3
 
 # 退出码的 monitor/fault 段（`spec/Kaiwu`，原 `run_qemu_test.py`；ISS-m20-059
 # 随 YAML 载体退役迁入本模块，供 ee-tiny 驱动解释 guest 退出码）。
@@ -324,7 +328,7 @@ class Emitter:
         seq.e(self.asm.st_o(self.tmp_rd, self.tmp_rb, 16))
         seq.e(*self.asm.load_rd(16, SYS_WRITE))
         seq.e(*self.asm.load_rb(16, argb))
-        seq.e(self.asm.trap(0, SEMIHOST_TAG + SYS_WRITE))
+        seq.e(self.asm.trap(SEMIHOST_CFXHA, SEMIHOST_TAG + SYS_WRITE))
         seq.e(*self.asm.load_rd(self.tmp_rd, nbytes))
         seq.b("z", 8, dn)                    # rd8 == 0：全部写完
         seq.b("eq", 8, fb, self.tmp_rd)      # rd8 == 长度：整段未写
@@ -336,7 +340,7 @@ class Emitter:
         seq.e(*self.asm.load_rd(16, SYS_WRITEC))
         seq.e(*self.asm.load_rd(17, nbytes))
         seq.mark(lp)
-        seq.e(self.asm.trap(0, SEMIHOST_TAG + SYS_WRITEC))
+        seq.e(self.asm.trap(SEMIHOST_CFXHA, SEMIHOST_TAG + SYS_WRITEC))
         seq.e(self.asm.add_si_rb(16, 1))
         seq.e(self.asm.add_si(17, -1))
         seq.b("nz", 17, lp)

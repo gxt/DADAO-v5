@@ -73,7 +73,7 @@ sc_b_ok:
 
 	@@ ---- SYS_READC (0x07): no argument, returns the character in rd8 ----
 	set.zw	rd16, wp0, 0x0007
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 
 	@@ rd8 must be exactly the byte the gate fed (a byte is 0..255; the
 	@@ failure value is -1, which no 8-bit character can collide with).
@@ -88,7 +88,7 @@ readc_ok:
 	@@ console as well (rd1 keeps the exit code; SYS_WRITEC returns nothing).
 	set.rb rb16, CHAR_PA
 	set.zw	rd16, wp0, 0x0003
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 
 readc_exit:
 	@@ SYS_EXIT (0x18): block {reason, code}, pointer handed over as its PA.
@@ -98,7 +98,7 @@ readc_exit:
 	st.o	rd1, [rb4, 8]
 	set.rb rb16, EXIT_BLOCK_PA
 	set.zw	rd16, wp0, 0x0018
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	swym	0
 	jump	[rb0, readc_exit]
 

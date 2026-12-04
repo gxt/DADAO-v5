@@ -70,7 +70,7 @@ __sig_pc_\@:
 .ifdef	DADAO_SEMIHOST_TOHOST
 	SEMI_TOHOST
 .else
-	trap	cfx0, (SEMIHOST_TAG + SYS_WRITEC)
+	trap	cfx_hmon, (SEMIHOST_TAG + SYS_WRITEC)
 .endif
 	add.si	rb16, 1
 	add.si	rd17, -1
@@ -95,7 +95,7 @@ __sig_pc_\@:
 .ifdef	DADAO_SEMIHOST_TOHOST
 	SEMI_TOHOST
 .else
-	trap	cfx0, (SEMIHOST_TAG + SYS_WRITE)
+	trap	cfx_hmon, (SEMIHOST_TAG + SYS_WRITE)
 .endif
 	br.z	{rd8}?, [rb0, __sig_dn_\@]	@@ 全部写完
 	set.rd	rd20, (SIG_SLOT * (\count))

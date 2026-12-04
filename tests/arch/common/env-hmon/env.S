@@ -87,5 +87,5 @@ env_exit_code:
 	st.o	rd8, [rb16, 0]
 	st.o	rd9, [rb16, 8]
 	set.rd	rd16, 0x18
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	swym	0

@@ -90,7 +90,7 @@
 	set.rd	rd4, \code
 	st.o	rd4, [rb16, 8]
 	set.zw	rd16, wp0, 0x18
-	trap	cfx0, 0x3FF18
+	trap	cfx_hmon, 0x3FF18
 	swym	0
 .endm
 
@@ -100,7 +100,7 @@
 	set.rb	rb16, SIG_BUF
 	set.zw	rd16, wp0, 0x03
 __dump_\@:
-	trap	cfx0, 0x3FF03
+	trap	cfx_hmon, 0x3FF03
 	add.si	rb16, 1
 	add.si	rd17, -1
 	br.nz	{rd17}?, [rb0, __dump_\@]

@@ -80,7 +80,7 @@ sc_b_ok:
 	@@ ---- SYS_WRITE0 (0x04): NUL-terminated string, pointer = its PA ------
 	set.rb rb16, PAYLOAD_PA
 	set.zw	rd16, wp0, 0x0004
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 
 	@@ ---- SYS_WRITE0 (0x04) again: the long string (m14-qemu-007) -------
 	@@ Same pointer rule (PA of data whose PA-as-VA is unmapped), but the text
@@ -89,18 +89,18 @@ sc_b_ok:
 	@@ (first block only / window cut short) cannot produce it byte-exactly.
 	set.rb rb16, LONG_PA
 	set.zw	rd16, wp0, 0x0004
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 
 	@@ ---- SYS_WRITEC (0x03) x3: one character, pointer = its PA ----------
 	set.rb rb16, CHARSET_PA
 	set.zw	rd16, wp0, 0x0003
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	set.rb rb16, CHARSET_PA + 1
 	set.zw	rd16, wp0, 0x0003
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	set.rb rb16, CHARSET_PA + 2
 	set.zw	rd16, wp0, 0x0003
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 
 	@@ ---- SYS_OPEN (0x01): name given only by pointer (length field 0) ---
 	@@ The name pointer, the argument block and the name itself are all PAs;
@@ -115,19 +115,19 @@ sc_b_ok:
 	st.o	rd2, [rb4, 16]			@@ length 0 = "measure it"
 	set.rb rb16, OPEN_BLOCK_PA
 	set.zw	rd16, wp0, 0x0001
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	@@ rd8 = guest handle (>= 0) on success, -1 (EFAULT) on a bad pointer.
 	set.rd rd3, 0xffffffffffffffff
 	cmp.uo	rd4, rd8, rd3
 	br.z	{rd4}?, [rb0, sp_open_fail]
 	set.rb rb16, MARK_OK_PA
 	set.zw	rd16, wp0, 0x0003
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	jump	[rb0, sp_open_done]
 sp_open_fail:
 	set.rb rb16, MARK_BAD_PA
 	set.zw	rd16, wp0, 0x0003
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 sp_open_done:
 
 	@@ ---- all good ------------------------------------------------------
@@ -141,7 +141,7 @@ sp_exit:
 	st.o	rd1, [rb4, 8]
 	set.rb rb16, EXIT_BLOCK_PA
 	set.zw	rd16, wp0, 0x0018
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	swym	0
 	jump	[rb0, sp_exit]
 

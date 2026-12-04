@@ -14,7 +14,7 @@
 @@ to initialise still mismatches.  The fail path reports through semihosting
 @@ SYS_EXIT with code 66 (0x42), reusing the crt0 handshake:
 @@ block[0] = ADP_Stopped_ApplicationExit (0x20026), block[1] = exit code,
-@@ trap cfx0, 0x3FF00.
+@@ trap cfx_hmon, 0x3FF00.
 
 	.section	.data,"aw"
 	.p2align 3
@@ -34,5 +34,5 @@ __stack_chk_fail:
 	st.o	rd16, [rb16, 8]
 
 	set.zw	rd16, wp0, 0x0018
-	trap	cfx0, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	swym	0

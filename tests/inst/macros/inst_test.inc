@@ -212,7 +212,7 @@
 	SEMI_TOHOST
 	swym	0
 .else
-	trap	cfx0, (SEMIHOST_TAG + SYS_EXIT)
+	trap	cfx_hmon, (SEMIHOST_TAG + SYS_EXIT)
 	.dd.t32	0
 .endif
 .endif
@@ -597,7 +597,7 @@ __pad_fail:
 	SEMI_TOHOST
 	swym	0
 .else
-	trap	cfx0, (SEMIHOST_TAG + SYS_EXIT)
+	trap	cfx_hmon, (SEMIHOST_TAG + SYS_EXIT)
 	.dd.t32	0
 .endif
 	@@ 收尾：链例结果缓冲（8 × 检查点数）+ PASS。位置 = `.text` 末尾（本宏是文件里

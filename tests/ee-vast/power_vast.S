@@ -136,7 +136,7 @@ power_exit:
 	st.o	rd16, [rb16, 0]
 	st.o	rd1, [rb16, 8]
 	set.rd rd16, 0x0000000000000018
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	swym	0
 
 	.if POWER_MARK

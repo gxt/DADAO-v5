@@ -12,5 +12,5 @@ _start:
 	st.o	rd5, [rb16, 0]
 	st.o	rd0, [rb16, 8]
 	set.zw	rd16, wp0, 0x0018
-	trap	cfx0, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	swym	0

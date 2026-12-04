@@ -34,7 +34,7 @@ _start:
 	@@ SYS_WRITEC = 0x03, then the semihosting trap (tag 0x3FF00 sets
 	@@ immu18[17:8] = 0x3FF, i.e. 0x3FF00-0x3FFFF)
 	set.zw	rd16, wp0, 0x0003
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	@@ report success via SYS_EXIT (pass token 0x10)
 	set.rb rb16, ENTRY + 0x2000
 	set.zw	rd8, wp1, 0x0002
@@ -43,5 +43,5 @@ _start:
 	set.zw	rd9, wp0, 0x0010
 	st.o	rd9, [rb16, 8]
 	set.zw	rd16, wp0, 0x0018
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	swym	0
