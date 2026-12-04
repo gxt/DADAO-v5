@@ -347,3 +347,9 @@
 - `m19-chipyard-026`（100 MHz 第三刀）**单列独占**：从派单到合入，chipyard 组件不得并行其它任务（028 uartpty、022 TSI、025 多放核、integ-005 的 chipyard 部分全部后置）。
 - qemu/gem5 侧（integ-005 的 qemu+gem5 部分）不受限，可并行。
 - 节点槽位只归 026；重跑综合前先确认无其它 chipyard 综合在跑。
+
+### N56. 修正 N55：026 可与其它 chipyard 任务并行（2026-12-04，用户裁定）
+
+- 撤销「026 单列独占」；改为**按文件/补丁不相交并行**：026（`WumingCore`/`WumingRegFile`）可与 028（`testchipip uart.cc`）、022（TSI）、025（power/BootROM）同时进行。
+- 同文件冲突时，后完成者以 master 为 base **重导出补丁**（整文件补丁禁手工拼接）。
+- 节点综合可并行，但槽位 owner 分开、载荷目录不同。

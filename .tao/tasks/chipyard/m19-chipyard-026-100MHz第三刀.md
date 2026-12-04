@@ -3,7 +3,7 @@
 **模块**：chipyard
 **项目里程碑**：M19
 **依赖**：`m19-chipyard-023`（已验证，100 MHz 两刀合入）、`m19-chipyard-017`（译码/操作数读切段，读口共享 mux 的引入者）、**`m19-chipyard-027`（RAS 读口收敛，必须先做）**
-**可并行分片**：否。**用户 2026-12-04 裁定：100 MHz 任务单列独占——本刀执行期间不得并行任何其它 chipyard 任务**（028/022/025/integ-005 的 chipyard 部分全部后置）
+**可并行分片**：是（**用户 2026-12-04 裁定：可与其它 chipyard 任务并行**）。并行按「文件/补丁不相交」切片：本刀改 `WumingCore`/`WumingRegFile` 读口 mux，可与 `028`（testchipip uart.cc）、`022`（TSI）、`025`（power/BootROM）并行；同文件冲突时后完成者 rebase 并重导出补丁
 **预估**：16–24 h
 **档位**：大改
 **状态**：待开始
@@ -74,11 +74,12 @@
 5. **不收敛兜底（时长上限）**：若两刀后 100 MHz WNS 仍 <0，**必须**报「差多少 ns + 剩余最坏路径起点/终点 + 下一步切点方向」，**不得无限试**（综合试错上限：每臂 ≤3 次布局/布线策略尝试）。
 6. **门控**：`check-patch-tree`（私有树）chipyard 段 0；不改 spec/契约语义、版本未升、不接板；完成区 ≤30 行、审阅记录每轮 ≤40 行。
 
-## 独占约定（用户 2026-12-04 裁定）
+## 并行约定（用户 2026-12-04 裁定：可与其它 chipyard 任务并行）
 
-- 本刀**单列**：从派单到合入，chipyard 组件不得有第二个写者/任务（含 028 uartpty、022 TSI 重同步、025 多放核、integ-005 的 chipyard 部分）。
-- qemu/gem5 侧任务（如 integ-005 的 qemu+gem5 部分）不受此限，可并行。
-- 节点槽位只归本刀；需要重跑综合/布局时先确认无其它 chipyard 综合在跑。
+- 并行切片按**文件/补丁不相交**：本刀只动 `WumingCore.scala.patch` / （必要时）`WumingRegFile.scala.patch`。
+- 可同时进行：`028`（`testchipip/csrc/uart.cc`）、`022`（TSI）、`025`（`cfx_power`/BootROM）、`integ-005`（qemu/gem5 优先，chipyard 部分按文件冲突判断）。
+- **同文件冲突时**：后完成者 `git merge master` 后以 master 为 base **重导出补丁**（整文件 new-file 补丁禁止手工拼接）。
+- 综合/布局在节点上可并行，但用**不同槽位 owner**，载荷 `~/m19/<payload-id>/<freq>` 分开；勿共用一个槽。
 
 ## 约束
 

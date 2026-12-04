@@ -22,12 +22,12 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m19-fpga-014 | 4–8 h | picolibc 自测上板｜**等 M19 其它任务结束，先重编译 picolibc+测试再上板** |
-| m19-chipyard-028 | 2–4 h | `uartpty*` 落盘改到 `DADAO_UARTPTY_DIR` + 根目录检测｜**等 026 合入（026 独占 chipyard）** |
-| m19-integ-005 | 4–8 h | 仿真三方 semihosting 收紧为 `cfxha==3`｜**qemu/gem5 可先做；chipyard 部分等 026** |
+| m19-chipyard-028 | 2–4 h | `uartpty*` 落盘改到 `DADAO_UARTPTY_DIR` + 根目录检测｜**等 027 合入（可与 026 并行，文件不相交）** |
+| m19-integ-005 | 4–8 h | 仿真三方 semihosting 收紧为 `cfxha==3`｜**qemu/gem5 可先做；chipyard 部分可与 026 并行** |
 | m19-fpga-015 | 3–4 h | 里程碑前全量 274（框架冻结后一次性）｜**等 014/016/024 合入** |
 | m19-integ-004 | 4–8 h | `cfx_umon`/`cfx_power` 调用点收口（linux/picolibc/tools）｜**等组件写者空闲** |
-| m19-chipyard-025 | 8–16 h | 多放核 re-arm + settle 探测（38 s → 6–8 s/例）｜**等 026 合入（026 独占 chipyard）** |
-| m19-chipyard-022 | 4–8 h | TSI-over-UART 失帧后重同步（ISS-548）｜**等 026 合入（026 独占 chipyard）** |
+| m19-chipyard-025 | 8–16 h | 多放核 re-arm + settle 探测（38 s → 6–8 s/例）｜**等 027 合入（可与 026 并行，文件不相交）** |
+| m19-chipyard-022 | 4–8 h | TSI-over-UART 失帧后重同步（ISS-548）｜**可与 026 并行（文件不相交）** |
 | m19-chipyard-026 | 16–24 h | 100 MHz 第三刀：拆译码拍/后译码拍读口 mux（`dLive` 退出后译码读路径，必要时译码拍再切一拍）｜**等 chipyard-024 合入（chipyard 组件单写者）** |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
