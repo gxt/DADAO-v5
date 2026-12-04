@@ -6,7 +6,7 @@
 **可并行分片**：A‖C（A 改 `components/linux/**` 内核私有树，C 改 `tools/linux/**`+`Makefile`，文件不相交）；B 依赖 A（先清完打印才能写 fail-closed 清单）
 **预估**：4–6 h（A 约 2.5–3.5 h 逐打印门控 + 重建验证；B 约 1 h；C 约 1–1.5 h）
 **档位**：中改（复核 ≤40 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（内核私有树 + qemu Vast；`tools/infra/private_source.sh linux m20-linux-017` 或经 `DADAO_LINUX_SOURCE` 指向自建重放树）
 
 ## 背景（用户 2026-12-04 原话）

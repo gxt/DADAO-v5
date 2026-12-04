@@ -28,13 +28,13 @@
 | --- | --- | --- | --- |
 | m20-chipyard-019 | 2026-12-04 18:02 | 2–4 h | canonical hex 回灌 + 共享 Tiny/Vast 重建（guard 2 B 漂移） |
 | m20-linux-018 | 2026-12-04 17:26 | 6–8 h | LTP 阶段 1：mm/fs/syscalls-ipc/sched 267 候选 |
-| m20-linux-017 | 2026-12-04 17:20 | 4–6 h | 内核启动信息清理 + 一键 busybox shell |
 | m20-testcases-056 | 2026-12-04 16:46 | 3–5 h | smoke 代表集按三平台重选 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-linux-017 | 2026-12-04 19:08 | 内核启动信息清理 + 一键 busybox shell（make linux-shell） |
 | m20-testcases-058 | 2026-12-04 18:13 | inst 头注释最小字段集（275 文件，-70%） |
 | m20-testcases-057 | 2026-12-04 17:56 | platforms 迁 profiles（tiny/vast/user） |
 | m20-integ-015 | 2026-12-04 16:53 | pmem 条件寄存器 cg12/13/14 ⇒ CFXREG（三引擎） |
