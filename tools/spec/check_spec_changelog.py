@@ -18,7 +18,11 @@
 6. **不带任务号 / ADR 号**：附录段内不得出现 `SPEC-`/`QEMU-`/`LLVM-`/`INFRA-` 等任务号
    或 `ADR-`、`ISS-` 号；
 7. **互锁组一致**：`SimRISC-00..12` 一组（比 **13 册册头版本**）、`AEE↔ABI`、
-   `SEE↔SBI`、`HEE↔HBI`，组内版本必须一致。
+   `SEE↔SBI`、`HEE↔HBI`，组内版本必须一致；
+8. **变更记录不引用章节号**：附录段内不得出现 `§`，也不得出现「第 N 章/节同步（一致）」
+   「本节同步」一类**章节号 + 同步/一致**措辞。判据取「章/节后紧邻（可隔『的/内容』）
+   同步/一致」的谓词形态；这是对「章节同步」措辞的收窄——若用 `[^。]*` 跨句匹配，
+   会把合法的「第 5 章重排……5.2 同步异常进入流程」误判为违例（本任务 0.8.4 条目即此形态）。
 
 所有计数**现场统计**（不写死）。
 """
@@ -40,6 +44,9 @@ HEADER_STATUS_VER_RE = re.compile(r"^>\s*\*\*状态\*\*[：:].*?（(\d+(?:\.\d+)
 
 TASK_ID_RE = re.compile(r"\b(?:SPEC|QEMU|LLVM|INFRA|TESTCASES|INTEG|GOLDEN|GEM5|SAIL|DOCS|ADR|ISS)-\d+")
 TABLE_ROW_RE = re.compile(r"^\s*\|")
+# 「第 N 章/节同步」「本节一致」类措辞（§ 已单独禁止；docs/Process-06 §11）
+CHAP_SYNC_RE = re.compile(
+    r"(?:第?\s*[0-9一二三四五六七八九十]+\s*(?:章|节)|章节?|节)\s*(?:的)?\s*(?:内容)?\s*(?:同步|一致)")
 
 # 互锁组（组内版本必须一致）。语义分组与 `spec/.manifests.toml` 的条目粒度不同，
 # 故按每册名显式归类。
@@ -192,6 +199,11 @@ def main():
                 errors.append(f"{rel}:L{j}: 附录段内出现表格行")
             for m in TASK_ID_RE.finditer(l):
                 errors.append(f"{rel}:L{j}: 附录段内出现任务号/ADR/ISS 号: {m.group(0)}")
+            if "§" in l:
+                errors.append(f"{rel}:L{j}: 变更记录条目出现章节号 `§`")
+            m = CHAP_SYNC_RE.search(l)
+            if m:
+                errors.append(f"{rel}:L{j}: 变更记录条目出现章节同步/一致措辞: {m.group(0)}")
 
         # bullets 计数 + 段非空（每段 ≥1 条目；`- ` 归其**上方**最近的版本段）
         cur_name = None

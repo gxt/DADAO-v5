@@ -51,7 +51,7 @@ DADAO定义了四种运行模式，用两位编码：
 
 > `per-task`：`cfx16`–`cfx31` 由内核或进程在**申请后使用**，使用完毕**释放**；持有期间即使发生进程上下文切换，该 cfx 的状态与运行不受影响，**不需要**随上下文切换保存/恢复。
 
-> `inner_*` 为硬件内部寄存器（不对外暴露），用于异常处理流程中的中间状态保存。`inner_run_mode`（2 位）记录当前运行模式（0=user, 1=jail, 2=supv, 3=hypv），`inner_excp_cause_*` 等用于现场保存。同步异常全部不可屏蔽，不使用异常原因掩码与不可屏蔽掩码；异步中断的来源过滤按**源 cfx 的 `cg16 rc16` mask** 与**当前运行模式 monitor** 的 `cg15 rc2`（§4.1–§4.4）求值，捕获缓冲与 pending 汇总由 `cfx_hart` 的 `cg15` 承担（§4.7）。同步语义见 §5.2，异步语义见 §5.4。
+> `inner_*` 为硬件内部寄存器（不对外暴露），用于异常处理流程中的中间状态保存。`inner_run_mode`（2 位）记录当前运行模式（0=user, 1=jail, 2=supv, 3=hypv），`inner_excp_cause_*` 等用于现场保存。同步异常全部不可屏蔽，不使用异常原因掩码与不可屏蔽掩码；异步中断的来源过滤按**源 cfx 的 `cg16 rc16` mask** 与**当前运行模式 monitor** 的 `cg15 rc2`（§4.1–§4.4）求值，捕获缓冲与 pending 汇总由 `cfx_hart` 的 `cg15` 承担（§4.7）。同步语义见 §5.2，异步进入语义见 §5.3、退出语义见 §5.4。
 
 ## 2. 地址空间
 
@@ -380,7 +380,7 @@ jail mode 为受限用户模式，MVP 阶段与 user mode 行为一致。受限�
 | 4 | 5 | excp cause info | cfx_⟨cfxname⟩_excp_cause_info | 0 | HW | 发生异常的辅助信息（地址类原因恒为地址，见下） |
 | 4 | 6–63 | reserved | — | — | — | 保留（访问 ⇒ `CFXREG`） |
 
-`cg4` 是**同步**进入的现场：同步进入（含 `trap`）写目标 cfx 的 `rc0`–`rc5`；异步进入只写 `cfx_hart cg15` 的入口记录与 `cfx_hart` 自己的 `cg5 rc0`–`rc3`，不写 `cg4`（§4.7、§5.4）。**进入即屏蔽**：硬件在保存进入前运行模式 monitor 的 `cg15 rc2` 快照后，把**进入后运行模式 monitor 的 `cg15 rc2`** 全置 1（`trap` 与其它同步异常同规则），软件保存完现场后再按策略开部分源（§5.2）。`rc6` 及以上全部保留，任何访问 ⇒ `CFXREG`。
+`cg4` 是**同步**进入的现场：同步进入（含 `trap`）写目标 cfx 的 `rc0`–`rc5`；异步进入只写 `cfx_hart cg15` 的入口记录与 `cfx_hart` 自己的 `cg5 rc0`–`rc3`，不写 `cg4`（§4.7、§5.3）。**进入即屏蔽**：硬件在保存进入前运行模式 monitor 的 `cg15 rc2` 快照后，把**进入后运行模式 monitor 的 `cg15 rc2`** 全置 1（`trap` 与其它同步异常同规则），软件保存完现场后再按策略开部分源（§5.2）。`rc6` 及以上全部保留，任何访问 ⇒ `CFXREG`。
 
 **异常原因编号 `cfx_⟨cfxname⟩_excp_cause_id`**（64 位）：
 
@@ -410,7 +410,7 @@ jail mode 为受限用户模式，MVP 阶段与 user mode 行为一致。受限�
 | 5 | 3 | escape ip | cfx_⟨cfxname⟩_excp_escape_ip | 0 | HW/RW | 出口意图：返回到的指令指针；进入时硬件复制，软件可写 |
 | 5 | 4–63 | reserved | — | — | — | 保留（访问 ⇒ `CFXREG`） |
 
-`cg5` 只承载出口意图；入口记录与原因字段在 `cg4`（§3.5）。`rc4` 及以上全部保留（访问 ⇒ `CFXREG`）。`escape` 按 `rc2` **整字恢复**目标运行模式 monitor 的 `cg15 rc2`；跨模式 continuation 由软件在 `escape` 前重写出口意图（`rc0`–`rc3`），不把入口保存的旧 mask 套到目标模式行（§5.3）。
+`cg5` 只承载出口意图；入口记录与原因字段在 `cg4`（§3.5）。`rc4` 及以上全部保留（访问 ⇒ `CFXREG`）。`escape` 按 `rc2` **整字恢复**目标运行模式 monitor 的 `cg15 rc2`；跨模式 continuation 由软件在 `escape` 前重写出口意图（`rc0`–`rc3`），不把入口保存的旧 mask 套到目标模式行（§5.4）。
 
 ### 3.7 cg6 - 内部空间描述寄存器
 
@@ -460,10 +460,10 @@ cg8-cg63 为专有寄存器设计，不同的核芯功能扩展设计规范不�
 
 | cg | rc | 寄存器名 | regname | 初始值 | 访问 | 说明 |
 |----|----|---------|---------|--------|------|------|
-| 15 | 2 | async intr mask | cfx_umon_async_intr_mask | 全1 | RW | 本运行模式的异步来源掩码；位索引 = 源 cfxha（TIMER=15、PMEM_DMA=32、UART=61），0=允许、1=屏蔽；异步进入判定时按**当前运行模式**取对应 monitor 的该寄存器求值（§5.4） |
+| 15 | 2 | async intr mask | cfx_umon_async_intr_mask | 全1 | RW | 本运行模式的异步来源掩码；位索引 = 源 cfxha（TIMER=15、PMEM_DMA=32、UART=61），0=允许、1=屏蔽；异步进入判定时按**当前运行模式**取对应 monitor 的该寄存器求值（§5.3） |
 | 15 | 3 | reserved | — | — | — | 保留（访问 ⇒ `CFXREG`） |
 
-`cg8 rc1` 保留（访问 ⇒ `CFXREG`）。进入（同步异常、`trap`、异步）时硬件先把进入前运行模式 monitor 的该值抄入目标 cfx 的 `cg4 rc2`/`cg5 rc2`（异步为 `cfx_hart cg15 rc2`），再把**进入后运行模式 monitor 的该值全置 1**；`escape` 按目标 cfx 的 `cg5 rc2` **整字恢复**目标运行模式 monitor 的该值（§5.1/§5.3）。
+`cg8 rc1` 保留（访问 ⇒ `CFXREG`）。进入（同步异常、`trap`、异步）时硬件先把进入前运行模式 monitor 的该值抄入目标 cfx 的 `cg4 rc2`/`cg5 rc2`（异步为 `cfx_hart cg15 rc2`），再把**进入后运行模式 monitor 的该值全置 1**；`escape` 按目标 cfx 的 `cg5 rc2` **整字恢复**目标运行模式 monitor 的该值（§5.1/§5.4）。
 
 **异常原因表**
 
@@ -488,7 +488,7 @@ cg8-cg63 为专有寄存器设计，不同的核芯功能扩展设计规范不�
 
 | cg | rc | 寄存器名 | regname | 初始值 | 访问 | 说明 |
 |----|----|---------|---------|--------|------|------|
-| 15 | 2 | async intr mask | cfx_jmon_async_intr_mask | 全1 | RW | 本运行模式的异步来源掩码；位索引 = 源 cfxha，0=允许、1=屏蔽；异步进入判定时按当前运行模式取对应 monitor 的该寄存器求值（§5.4） |
+| 15 | 2 | async intr mask | cfx_jmon_async_intr_mask | 全1 | RW | 本运行模式的异步来源掩码；位索引 = 源 cfxha，0=允许、1=屏蔽；异步进入判定时按当前运行模式取对应 monitor 的该寄存器求值（§5.3） |
 | 15 | 3 | reserved | — | — | — | 保留（访问 ⇒ `CFXREG`） |
 
 `cg8 rc1` 保留（访问 ⇒ `CFXREG`）。
@@ -501,7 +501,7 @@ cg8-cg63 为专有寄存器设计，不同的核芯功能扩展设计规范不�
 
 | cg | rc | 寄存器名 | regname | 初始值 | 访问 | 说明 |
 |----|----|---------|---------|--------|------|------|
-| 15 | 2 | async intr mask | cfx_smon_async_intr_mask | 全1 | RW | 本运行模式的异步来源掩码；位索引 = 源 cfxha，0=允许、1=屏蔽；异步进入判定时按当前运行模式取对应 monitor 的该寄存器求值（§5.4） |
+| 15 | 2 | async intr mask | cfx_smon_async_intr_mask | 全1 | RW | 本运行模式的异步来源掩码；位索引 = 源 cfxha，0=允许、1=屏蔽；异步进入判定时按当前运行模式取对应 monitor 的该寄存器求值（§5.3） |
 | 15 | 3 | reserved | — | — | — | 保留（访问 ⇒ `CFXREG`） |
 
 `cg8 rc1` 保留（访问 ⇒ `CFXREG`）。
@@ -514,7 +514,7 @@ cg8-cg63 为专有寄存器设计，不同的核芯功能扩展设计规范不�
 
 | cg | rc | 寄存器名 | regname | 初始值 | 访问 | 说明 |
 |----|----|---------|---------|--------|------|------|
-| 15 | 2 | async intr mask | cfx_hmon_async_intr_mask | 全1 | RW | 本运行模式的异步来源掩码；位索引 = 源 cfxha，0=允许、1=屏蔽；异步进入判定时按当前运行模式取对应 monitor 的该寄存器求值（§5.4） |
+| 15 | 2 | async intr mask | cfx_hmon_async_intr_mask | 全1 | RW | 本运行模式的异步来源掩码；位索引 = 源 cfxha，0=允许、1=屏蔽；异步进入判定时按当前运行模式取对应 monitor 的该寄存器求值（§5.3） |
 | 15 | 3 | reserved | — | — | — | 保留（访问 ⇒ `CFXREG`） |
 
 `cg8 rc1` 保留（访问 ⇒ `CFXREG`）。
@@ -688,13 +688,13 @@ PTE 格式、两级页表步进、HSJU/R/W/X 页权限与异常优先级见 §2.
 - **from_user** = `async_prev_run_mode == user`（`rc0`）；`async_src_frame` 只是最近一次进入的捕获快照，**不作有效判据**。
 - `async_prev_run_mode` 取 2 位（0=user、1=jail、2=supv、3=hypv）；`async_prev_cfx_code` 取 6 位（cfxha）；`async_cause_ip`/`async_excp_vector` 取 48 位核内地址（按 4 字节对齐落盘）。
 - `rc0`–`rc5` **只由硬件写、软件只读**（写忽略、不产生异常；入口记录语义，顺序与 `cg4 rc0`–`rc3` 一致；`rc5` 为持续的汇总视图，不由异步进入写）；`rc14`/`rc15` 为软件可读写配置。
-- **异步进入的写入集合**：只写 `cg15 rc0`–`rc4` 与 **`cfx_hart` 自己的 `cg5 rc0`–`rc3`**（出口意图），**不写** `cg15 rc5`（源 pending 汇总由源事件/ack 持续维护）、**不写** hart `cg4`（入口记录在 `cg15`）。同步进入（含 `trap`）写目标 cfx 的 `cg4 rc0`–`rc5` 与 `cg5 rc0`–`rc3`（§5.2、§5.4）。
+- **异步进入的写入集合**：只写 `cg15 rc0`–`rc4` 与 **`cfx_hart` 自己的 `cg5 rc0`–`rc3`**（出口意图），**不写** `cg15 rc5`（源 pending 汇总由源事件/ack 持续维护）、**不写** hart `cg4`（入口记录在 `cg15`）。同步进入（含 `trap`）写目标 cfx 的 `cg4 rc0`–`rc5` 与 `cg5 rc0`–`rc3`（§5.2、§5.3）。
 
 **定时器事件与 ack（`cg16`）**：`cfx_time_value >= cfx_hart_timer_cmp` 且 `ENABLE=1` 时，硬件置 `timer_pending` bit0（每个已 arm 的 deadline 只置位一次）；写 `timer_cmp` 只重新 arm deadline、**不清 pending**；`ENABLE=0` 时到期不置 pending；`ENABLE` 0→1 且 `cfx_time_value >= timer_cmp` 时立即置 pending bit0 一次（使能即检，之后不再重复，除非再次写 `cmp`）。`timer_pending` 只由 `timer_ack` 的 bit0 W1C 清除；源放行 = `(timer_pending & ~timer_mask) != 0` 且 `ENABLE=1`。`timer_mask`/`timer_ack` 的写权限按 `<mode>_cfxreg` 两轴矩阵放行（默认只 supv/hypv，平台可按需放开 user/jail），`timer_pending` 只读。
 
 **异步中断入口与软件交接（hart-first）**
 
-`cfx_hart` 是所有异步源（`TIMER` = 本 cfx、`PMEM_DMA` = `cfx_pmem`、UART = `cfx_uart`）的**唯一异步进入目标**（§5.4）：源身份 = **源 cfxha**（15/32/61），不占 `excp_cause_id`；入口为 **supv 单向量**——向量 = `cg15 rc15`（`async_excp_vector`）、目标模式 = `cg15 rc14`（`async_switch_run_mode`，复位值 2 = supv，异步进入取该值）、入口记录 = `cg15`；运行模式放行掩码 = **当前运行模式 monitor** 的 `cg15 rc2`，源自身放行 = 源 cfx 的 `cg16 rc16` mask，运行模式上限 = 同一 `cg15 rc14`（**当前运行模式 ≤ `rc14`** 才进入，默认 2 ⇒ 默认不打断 `hypv`；§4.1–§4.4、§5.4）。**一帧多源**：同一指令边界上所有 `(源 pending & ~源 mask) != 0` 且 monitor 放行（`TIMER` 还要求 `ENABLE=1`）的源合并进入同一次捕获（`async_src_frame` = 源 cfxha 位并集），`excp_async_num` 每次进入 +1、与源个数无关。**每次进入整体覆盖**：硬件不因 `async_src_frame != 0` 拒绝进入，每次异步进入都覆盖 `cg15`；没有"帧活动期"，也没有 `frame_valid`。**pending 归源、ack 才清**：源事件置位源 `cg16 rc17`，异步进入**不清**；只有源 `cg16 rc18` 的 W1C 才清。`cg15` 是**入口记录/捕获缓冲**，出口意图在 hart 自己的 `cg5 rc0`–`rc3`：异步进 hart 后，软件可在**关中断窗口**把 `cg15`（`prev_*`/`cause_ip`/`src_frame`）与 GPR 搬到本任务现场（`task_pt_regs`），再进入 `cfx_smon`；`cfx_smon` 是普通系统态，按正常中断屏蔽策略运行，smon 中再来的异步照常进入并覆盖 `cg15`，嵌套由软件处理。返回时可用 hart 的 `cg5 rc0`–`rc3` 出口意图 `escape cfx_hart`（与同步共用同一出口，返回被中断现场、**不重放**被中断指令，§5.1/§5.4）；也可经 smon/umon 的正常路径返回。本 cfx 的 `excp_async_num`（`cg7 rc4`）计异步进入次数。
+`cfx_hart` 是所有异步源（`TIMER` = 本 cfx、`PMEM_DMA` = `cfx_pmem`、UART = `cfx_uart`）的**唯一异步进入目标**（§5.3）：源身份 = **源 cfxha**（15/32/61），不占 `excp_cause_id`；入口为 **supv 单向量**——向量 = `cg15 rc15`（`async_excp_vector`）、目标模式 = `cg15 rc14`（`async_switch_run_mode`，复位值 2 = supv，异步进入取该值）、入口记录 = `cg15`；运行模式放行掩码 = **当前运行模式 monitor** 的 `cg15 rc2`，源自身放行 = 源 cfx 的 `cg16 rc16` mask，运行模式上限 = 同一 `cg15 rc14`（**当前运行模式 ≤ `rc14`** 才进入，默认 2 ⇒ 默认不打断 `hypv`；§4.1–§4.4、§5.3）。**一帧多源**：同一指令边界上所有 `(源 pending & ~源 mask) != 0` 且 monitor 放行（`TIMER` 还要求 `ENABLE=1`）的源合并进入同一次捕获（`async_src_frame` = 源 cfxha 位并集），`excp_async_num` 每次进入 +1、与源个数无关。**每次进入整体覆盖**：硬件不因 `async_src_frame != 0` 拒绝进入，每次异步进入都覆盖 `cg15`；没有"帧活动期"，也没有 `frame_valid`。**pending 归源、ack 才清**：源事件置位源 `cg16 rc17`，异步进入**不清**；只有源 `cg16 rc18` 的 W1C 才清。`cg15` 是**入口记录/捕获缓冲**，出口意图在 hart 自己的 `cg5 rc0`–`rc3`：异步进 hart 后，软件可在**关中断窗口**把 `cg15`（`prev_*`/`cause_ip`/`src_frame`）与 GPR 搬到本任务现场（`task_pt_regs`），再进入 `cfx_smon`；`cfx_smon` 是普通系统态，按正常中断屏蔽策略运行，smon 中再来的异步照常进入并覆盖 `cg15`，嵌套由软件处理。返回时可用 hart 的 `cg5 rc0`–`rc3` 出口意图 `escape cfx_hart`（与同步共用同一出口，返回被中断现场、**不重放**被中断指令，§5.1/§5.4）；也可经 smon/umon 的正常路径返回。本 cfx 的 `excp_async_num`（`cg7 rc4`）计异步进入次数。
 
 **异常原因表**
 
@@ -706,7 +706,7 @@ PTE 格式、两级页表步进、HSJU/R/W/X 页权限与异常优先级见 §2.
 | `1 << 3`   | CFXESC   | escape 帧或目标错误 | 否 | 指令编码         |
 | `1 << 7`   | CFXPERM  | cfx 来源掩码拒绝 | 否 | 地址（同 §3.5） |
 
-异步源（`TIMER`/`PMEM_DMA`/`UART`）**不占本表**：源身份 = 源 cfxha，见 `cg15 async_src_frame` 的位（§5.4）。
+异步源（`TIMER`/`PMEM_DMA`/`UART`）**不占本表**：源身份 = 源 cfxha，见 `cg15 async_src_frame` 的位（§5.3）。
 
 ### 4.8 cfx_pmem - physical memory management
 
@@ -720,7 +720,7 @@ SRAM 与物理存储器（PA）之间的块搬运由 cfx_pmem 的 DMA 完成（�
 - **地址**：`dma_src`/`dma_dst` 为 64 位；CFX 侧只取低 42 位、PA 侧只取低 56 位，高位**忽略**（不因高位非 0 报错）。
 - **长度**：`dma_size` 为 30 位，合法范围 `1..2^29`（512 MiB）。实际传输还受目标 cfx 的实际 SRAM 几何（由 `Kaiwu §1.1` 规定）、PA 56 位不溢出与目标可访问性约束。
 - **异步**：写 `dma_ctrl.START=1` 后 `dma_status.BUSY=1`，完成后硬件清 BUSY 并置 DONE（或 ERROR）；完成前软件不得复用 SRAM 与寄存器。
-- **单 hart**：`PMEM_DMA` 作为异步源统一在 `cfx_hart`（cfxha 15）执行异步进入（§5.4），不进入 `cfx_pmem` 自身入口；多 hart 的接收者规则后续定义。
+- **单 hart**：`PMEM_DMA` 作为异步源统一在 `cfx_hart`（cfxha 15）执行异步进入（§5.3），不进入 `cfx_pmem` 自身入口；多 hart 的接收者规则后续定义。
 
 **DMA 与 D-cache 的一致性（软件负责）**
 
@@ -781,7 +781,7 @@ cg15 其余 rc 保留，读写触发 CFXREG。`dma_ctrl` 写入时 START 自清�
 | `1 << 3`   | CFXESC   | escape 帧或目标错误 | 否 | 指令编码         |
 | `1 << 7`   | CFXPERM  | cfx 来源掩码拒绝 | 否 | 地址（同 §3.5） |
 
-**异步源标识（不占 `excp_cause_id`）**：`PMEM_DMA` 是异步源，**没有独立的 cause 编号**；源身份 = 本 cfx 的 cfxha（32），在 `cfx_hart cg15 async_src_frame` 中对应 bit 32。传输结束（`DONE` 或 `ERROR` 置位，含 `START` 时判定的 `ERROR`）时硬件置 `cg16 rc17` 的 bit0（ack 前多次完成合并为一位），源放行 = `(pending & ~mask) != 0` 且当前运行模式 monitor 的 `cg15 rc2[32] == 0`；满足时在下一指令边界异步进入 `cfx_hart`（§5.4）。异步进入**不清** pending，只有 `cg16 rc18` 的 W1C 才清；`cg16 rc18` 只清中断 pending，`dma_status` 的 `DONE`/`ERROR`/`ERR_CODE` 仍由 `dma_status` 自己的 W1C 清。异步进入**不携带 `cause_info`**：handler 按捕获到的位回本源读 `cfx_pmem_dma_status`（`cg15 rc4`，含 `ERR_CODE`）区分完成/出错。
+**异步源标识（不占 `excp_cause_id`）**：`PMEM_DMA` 是异步源，**没有独立的 cause 编号**；源身份 = 本 cfx 的 cfxha（32），在 `cfx_hart cg15 async_src_frame` 中对应 bit 32。传输结束（`DONE` 或 `ERROR` 置位，含 `START` 时判定的 `ERROR`）时硬件置 `cg16 rc17` 的 bit0（ack 前多次完成合并为一位），源放行 = `(pending & ~mask) != 0` 且当前运行模式 monitor 的 `cg15 rc2[32] == 0`；满足时在下一指令边界异步进入 `cfx_hart`（§5.3）。异步进入**不清** pending，只有 `cg16 rc18` 的 W1C 才清；`cg16 rc18` 只清中断 pending，`dma_status` 的 `DONE`/`ERROR`/`ERR_CODE` 仍由 `dma_status` 自己的 W1C 清。异步进入**不携带 `cause_info`**：handler 按捕获到的位回本源读 `cfx_pmem_dma_status`（`cg15 rc4`，含 `ERR_CODE`）区分完成/出错。
 
 > shareability、inner/outer cacheability 等进阶属性留待多核 SMP 阶段再定义。当前单核 MVP 仅需 prefetchable 和 coherent 位即可满足。
 
@@ -834,7 +834,7 @@ UART 寄存器的读写操作通过 `cfx2rd`/`cfx2rc` 指令完成。若寄存�
 | `1 << 3`   | CFXESC   | escape 帧或目标错误 | 否 | 指令编码         |
 | `1 << 7`   | CFXPERM  | cfx 来源掩码拒绝 | 否 | 地址（同 §3.5） |
 
-**异步源标识（不占 `excp_cause_id`）**：UART 中断是异步源，**没有独立的 cause 编号**；源身份 = 本 cfx 的 cfxha（61），在 `cfx_hart cg15 async_src_frame` 中对应 bit 61；`cg16 rc17` 的 bit32/bit33 为 UART32/UART33 子事件。`mask`/`pending`/`ack` 语义同 `cfx_pmem cg16`：事件置位、**ack 才清**、异步进入不清；源放行 = `(pending & ~mask) != 0` 且当前运行模式 monitor 的 `cg15 rc2[61] == 0`，满足时在下一指令边界异步进入 `cfx_hart`（§5.4）。异步进入**不携带 `cause_info`**：handler 按 `async_src_frame` 的 bit61 回本源读 `cfx_uart_irq_pending` 区分 UART32/UART33 并 ack。Linux 通过 `cfx_uart cg16` 读 pending/ack，不依赖本 cfx 的异常原因表。
+**异步源标识（不占 `excp_cause_id`）**：UART 中断是异步源，**没有独立的 cause 编号**；源身份 = 本 cfx 的 cfxha（61），在 `cfx_hart cg15 async_src_frame` 中对应 bit 61；`cg16 rc17` 的 bit32/bit33 为 UART32/UART33 子事件。`mask`/`pending`/`ack` 语义同 `cfx_pmem cg16`：事件置位、**ack 才清**、异步进入不清；源放行 = `(pending & ~mask) != 0` 且当前运行模式 monitor 的 `cg15 rc2[61] == 0`，满足时在下一指令边界异步进入 `cfx_hart`（§5.3）。异步进入**不携带 `cause_info`**：handler 按 `async_src_frame` 的 bit61 回本源读 `cfx_uart_irq_pending` 区分 UART32/UART33 并 ack。Linux 通过 `cfx_uart cg16` 读 pending/ack，不依赖本 cfx 的异常原因表。
 
 ### 4.11 cfx_power - power management
 
@@ -856,7 +856,15 @@ UART 寄存器的读写操作通过 `cfx2rd`/`cfx2rc` 指令完成。若寄存�
 
 ## 5. 异常进入与异常退出
 
-**重要**：异常原因编码（`excp cause id`）分层——`[15:0]` **同步 cause one-hot** 在各核芯功能扩展间 **独立编址**（例如 `1<<8` 在 `cfx_umon`/`cfx_jmon`/`cfx_smon`/`cfx_hmon` 中为 `ILLI`，在其它 cfx 为保留位，互不干扰）；`[31:16]` 与 `[63:32]` **保留**，**异步源不占 `excp_cause_id`**（源身份 = 源 cfxha，见 §5.4）。每个 cfx 的同步 cause 空间为 0-15，硬件通过 cfxha 区分目标。
+> 第 5 章结构重排的「旧→新」对照（仅结构，语义不变）：
+>
+> | 旧 | 新 |
+> | --- | --- |
+> | `§5.3` 异常退出流程 | `§5.4` 异常退出流程 |
+> | `§5.4` 异步中断进入与退出（**进入**部分） | `§5.3` 异步中断进入流程 |
+> | `§5.4` 异步中断进入与退出（**退出**部分） | `§5.4` 异常退出流程（合并） |
+
+**重要**：异常原因编码（`excp cause id`）分层——`[15:0]` **同步 cause one-hot** 在各核芯功能扩展间 **独立编址**（例如 `1<<8` 在 `cfx_umon`/`cfx_jmon`/`cfx_smon`/`cfx_hmon` 中为 `ILLI`，在其它 cfx 为保留位，互不干扰）；`[31:16]` 与 `[63:32]` **保留**，**异步源不占 `excp_cause_id`**（源身份 = 源 cfxha，见 §5.3）。每个 cfx 的同步 cause 空间为 0-15，硬件通过 cfxha 区分目标。
 
 **精确异常**：除下段的**多元素内存指令例外**外，所有同步异常和异步中断均为精确异常——同步异常的 `cause_ip` 指向触发指令、指令未完成（目标寄存器/内存/RA 未更新，无副作用）；异步中断在**指令边界**识别、被中断指令**已提交**（`rb0` 已更新；`call` 已写 `ra63`、`ret` 已弹栈），返回点是提交后的 `rb0`（§5.4）。页表步进异常（同步 cause `PTWFAULT`、细节在 `cfx_ptw cg8 rc4`）同为精确——访存未执行。IALIGN 为精确异常——取指前检测 IP[1:0] ≠ 00，IP 停留在非法地址。浮点指令不触发异常，始终按 IEEE 754 标准返回结果，异常状态记录在 rf0[4:0] 中。
 
@@ -866,7 +874,7 @@ UART 寄存器的读写操作通过 `cfx2rd`/`cfx2rc` 指令完成。若寄存�
 
 **精确是允许的更强行为，非必需**：实现可以在执行前对全部元素做**整段预检**，任一检查失败即不产生任何副作用，从而让上述多元素内存指令表现为精确。这是**允许的更强行为**；软件**不得依赖**它——未做整段预检的实现同样合规，同一程序在该实现上可能观察到部分生效。
 
-**中断信号为电平触发**：硬件源持续有效且掩码放行时，中断在指令边界检查。mask 解除后若 pending 仍置 1，在下一指令边界进入。同一指令边界上所有 pending 且放行的源**一次性进入同一次捕获**（`async_src_frame` 位图并集），不按 cfxha 串行进入，也不拆成多次进入（§5.4）。
+**中断信号为电平触发**：硬件源持续有效且掩码放行时，中断在指令边界检查。mask 解除后若 pending 仍置 1，在下一指令边界进入。同一指令边界上所有 pending 且放行的源**一次性进入同一次捕获**（`async_src_frame` 位图并集），不按 cfxha 串行进入，也不拆成多次进入（§5.3）。
 
 **系统控制例外**：POWEROFF/HARD_RESET/SOFT_RESET 为系统控制动作，不适用一般异常处理的 IP/寄存器保存语义。
 
@@ -886,11 +894,11 @@ trap/escape/cfx2rd/cfx2rc 指令可以在任意运行模式下执行。若 cfxha
 | 跳过触发指令（继续执行） | `escape cfxha` | `rc3`（软件先把它写为 `excp_cause_ip + 4`） |
 | 异步中断现场返回 | `escape cfx_hart` | `rc3`（进入时 = 已提交指令之后的 `rb0`） |
 
-`escape` 用 `rc0`/`rc1` 恢复运行模式与当前 cfx、跳转 `rc3`，并按 `rc2` 恢复目标模式 monitor 的 `cg15 rc2`；进入（同步异常、`trap`、异步）时硬件把进入后运行模式 monitor 的该掩码全置 1，软件保存现场后再按策略开部分源（§5.2/§5.4）。
+`escape` 用 `rc0`/`rc1` 恢复运行模式与当前 cfx、跳转 `rc3`，并按 `rc2` 恢复目标模式 monitor 的 `cg15 rc2`；进入（同步异常、`trap`、异步）时硬件把进入后运行模式 monitor 的该掩码全置 1，软件保存现场后再按策略开部分源（§5.2/§5.3）。
 
-### 5.2 异常进入流程
+### 5.2 同步异常进入流程
 
-X-mode（任意运行模式）下发生同步异常时，硬件自动执行以下操作序列。**执行期同步异常先进入当前运行模式的 monitor**；monitor 是第一处理者，可自行处理并 `escape`，也可 `trap` 到源 cfx。异步中断的进入/退出见 §5.4，与同步异常彻底分流。
+X-mode（任意运行模式）下发生同步异常时，硬件自动执行以下操作序列。**执行期同步异常先进入当前运行模式的 monitor**；monitor 是第一处理者，可自行处理并 `escape`，也可 `trap` 到源 cfx。异步中断的进入见 §5.3、退出见 §5.4，与同步异常彻底分流。
 
 - 同步异常：当前运行模式到 monitor 的对应关系：`U-mode → cfx_umon (cfx0)`、`J-mode → cfx_jmon (cfx1)`、`S-mode → cfx_smon (cfx2)`、`H-mode → cfx_hmon (cfx3)`；使用**异常前**运行模式对应的 `<mode>_*` 寄存器行。
 
@@ -950,7 +958,7 @@ monitor 的异常原因使用 DADAO 位索引（`excp_cause_id = 1 << n`）：
 ```
 // 注：伪代码中 cause 为 one-hot 值（如 CFXTRAP = 1<<0 = 1，ILLI = 1<<8 = 256）；
 //     异常原因表中 `1 << n` 的 n 即位索引，cause = 1 << n。
-//     同步异常全部不可屏蔽；异步中断的进入/退出见 §5.4。
+//     同步异常全部不可屏蔽；异步中断的进入见 §5.3、退出见 §5.4。
 // 1. 确定异常原因与目标 cfx
 // temp_monitor_code 为伪代码临时变量：当前运行模式 monitor（U-mode→0、J-mode→1、S-mode→2、H-mode→3）
 case inner_run_mode of
@@ -978,7 +986,7 @@ if instruction ∈ {TRAP, CFX2RD, CFX2RC}:
         ; CFX2RD/CFX2RC 合法且被允许 → 正常寄存器访问，不进入本流程
         return
 elif instruction == ESCAPE:
-    ; escape 帧错误/目标错误 → 当前 cfx（§5.3），不属于 monitor 路由
+    ; escape 帧错误/目标错误 → 当前 cfx（§5.4），不属于 monitor 路由
     cause          <= CFXESC
     temp_cfx_code  <= inner_cfx_code
 elif sync_cause ∈ {CFXREG, CFXPERM, CFXMEM, ILLI, UNDI, RASOF, RASUF, MALIGN, IALIGN}:
@@ -1028,65 +1036,11 @@ case inner_run_mode of
 inner_inst_pointer <= cfx_⟨cfxname⟩_<mode>_excp_vector
 ```
 
-同步异常全部不可屏蔽，不查异常原因掩码；异步中断的进入与退出见 §5.4。
+同步异常全部不可屏蔽，不查异常原因掩码；异步中断的进入见 §5.3、退出见 §5.4。
 
-### 5.3 异常退出流程
+### 5.3 异步中断进入流程
 
-通过 `escape cfxHA` 完成异常退出；`cfxha` 必须是当前执行的核芯功能扩展（`inner_cfx_code`）。同步与异步**共用**这一出口：同步帧的出口意图在目标 cfx 的 `cg5 rc0`–`rc3`，异步帧的在 `cfx_hart cg5 rc0`–`rc3`（§5.2、§5.4）；`cg15` 是入口记录/捕获缓冲，不承担返回角色。编码与合法性检查统一见 §5.1。下面的步骤和伪代码描述硬件的退出语义：
-
-0. **检查编码与目标**：若 `imms18 != 0`（SBZ 非零），触发 ILLI；若 `cfxha` 为 reserved，触发 ILLI；若 `cfxha != inner_cfx_code`（目标错误）、目标 cfx（`rc1`）未实现、目标运行模式（`rc0`）**高于**当前 `inner_run_mode`（升权）、或目标模式没有对应的 monitor（如 `jail` 的 `jmon` 不存在），触发当前 cfx 的 `CFXESC`——全部在切换任何状态前判定。
-1. **恢复运行模式与当前 cfx**：`inner_run_mode ← cg5 rc0`、`inner_cfx_code ← cg5 rc1`。
-2. **更新退出计数并跳转**：`cfx_⟨cfxname⟩_escape_num` 递增 1；`inner_inst_pointer ← cg5 rc3`（返回地址精确取该值）。
-3. **恢复来源掩码（与切模式/切 cfx/跳转原子）**：把 `cg5 rc2` **整字**写入目标运行模式 monitor 的 `cg15 rc2`（user→umon、supv→smon、hypv→hmon）；写入在 `rc3` 的第一条指令前生效。跨模式 continuation 时软件须在 `escape` 前重写出口意图（`rc0`–`rc3`），不把入口保存的旧 mask 套到目标模式行。
-
-```
-// 0. 检查编码与目标（无“帧有效位”）
-if imms18 != 0:
-    cause <= ILLI                            // imms18 必须为 0（SBZ）
-    ; 进入当前模式 monitor
-    goto check_nonmaskable
-if cfxha ∈ {6..14, 16..31, 33..60}:
-    cause <= ILLI
-    ; 进入当前模式 monitor
-    goto check_nonmaskable
-if cfxha != inner_cfx_code:
-    cause <= CFXESC                          // 目标错误
-    ; 进入当前 cfx（CFXESC 为不可屏蔽）
-    temp_cfx_code <= inner_cfx_code
-    goto check_nonmaskable
-target_mode <= cfx_⟨cfxname⟩_excp_escape_run_mode       // rc0
-target_cfx  <= cfx_⟨cfxname⟩_excp_escape_cfx_code       // rc1
-if target_mode > inner_run_mode:             // 不得升权
-    cause <= CFXESC
-    temp_cfx_code <= inner_cfx_code
-    goto check_nonmaskable
-if !implemented(target_cfx):
-    cause <= CFXESC
-    temp_cfx_code <= inner_cfx_code
-    goto check_nonmaskable
-case target_mode of
-    user: temp_monitor <= cfx_umon
-    jail: temp_monitor <= cfx_jmon
-    supv: temp_monitor <= cfx_smon
-    hypv: temp_monitor <= cfx_hmon
-if !implemented(temp_monitor):               // 例：jail 的 jmon 不存在
-    cause <= CFXESC
-    temp_cfx_code <= inner_cfx_code
-    goto check_nonmaskable
-
-// 1. 恢复运行模式与当前 cfx（取自出口意图 rc0/rc1）
-inner_run_mode   <= target_mode
-inner_cfx_code   <= target_cfx
-// 2. 更新退出计数并跳转
-cfx_⟨cfxname⟩_escape_num <= cfx_⟨cfxname⟩_escape_num + 1
-inner_inst_pointer       <= cfx_⟨cfxname⟩_excp_escape_ip   // rc3
-// 3. 按 rc2 整字恢复目标模式 monitor 的 cg15 rc2（与上述切换/跳转原子）
-temp_monitor.cg15_rc2    <= cfx_⟨cfxname⟩_excp_escape_intr_mask
-```
-
-### 5.4 异步中断进入与退出
-
-异步中断由 `cfx_hart`（cfxha 15）统一承接（hart-first），与同步异常分流：不进入当前运行模式 monitor，也不直接进入源 cfx。`cg15` 是**入口记录/捕获缓冲**（每次进入整体覆盖），**出口意图**在 `cfx_hart` 自己的 `cg5 rc0`–`rc3`；同步与异步**共用**同一 `escape` 出口（§5.1/§5.3）。进入后软件可搬运到任务现场并 handoff 到 `cfx_smon`，也可在处理完毕后直接 `escape cfx_hart` 返回。本节冻结进入与返回语义；源内动作（如 TIMER 计数、DMA 完成、UART 收发）仍由源 cfx 定义。
+异步中断由 `cfx_hart`（cfxha 15）统一承接（hart-first），与同步异常分流：不进入当前运行模式 monitor，也不直接进入源 cfx。`cg15` 是**入口记录/捕获缓冲**（每次进入整体覆盖），**出口意图**在 `cfx_hart` 自己的 `cg5 rc0`–`rc3`；同步与异步**共用**同一 `escape` 出口（§5.1/§5.4）。进入后软件可搬运到任务现场并 handoff 到 `cfx_smon`，也可在处理完毕后直接 `escape cfx_hart` 返回。本节冻结进入语义，返回、嵌套与计数见 §5.4；源内动作（如 TIMER 计数、DMA 完成、UART 收发）仍由源 cfx 定义。
 
 **（一）源身份、源侧 mask/pending/ack 与运行模式掩码**
 
@@ -1094,8 +1048,8 @@ temp_monitor.cg15_rc2    <= cfx_⟨cfxname⟩_excp_escape_intr_mask
 - **源侧三寄存器（`cg16`）**：每个源在自身 cfx 的 `cg16` 提供 `rc16` mask、`rc17` pending、`rc18` ack（W1C）。`rc16` 位 = 该源子事件（`1=屏蔽`、`0=允许`，复位全 1）；`rc17` 位 = 该源子事件（事件置位、**ack 才清**、异步进入不清，复位 0，RO）；`rc18` 写 1 清 `rc17` 对应位（读 0；对已清位写 1 为 no-op；保留位写 1 忽略）。`TIMER` 当前只有 bit0（cmp 到期）；`PMEM_DMA` 当前只有 bit0（传输结束）；`UART` 使用 bit32/bit33（UART32/UART33）。`mask`/`ack` 的写权限按 `<mode>_cfxreg` 两轴矩阵放行（默认只 supv/hypv，平台可按需放开 user/jail）；`pending` 为 RO，user/jail 读取不受上述 `mask`/`ack` 写权限限制（仍按该 cfx 的常规访问两轴放行）。
 - **运行模式掩码归 monitor**：`cfx0`/`cfx1`/`cfx2`/`cfx3`（`umon`/`jmon`/`smon`/`hmon`）的 `cg15 rc2` 为 `cfx_<monitor>_async_intr_mask`：位 = 源 cfxha，`0=允许`、`1=屏蔽`，复位全 1；`cg15 rc3` 保留（访问 ⇒ `CFXREG`）。异步进入判定时按**当前运行模式**取该模式 monitor 的掩码求值（U→umon、J→jmon、S→smon、H→hmon）。
 - **进入即屏蔽**：硬件先把进入前运行模式 monitor 的 `cg15 rc2` 抄入 `cfx_hart cg15 rc2`（和 hart `cg5 rc2`），再把**进入后运行模式 monitor（取 `cg15 rc14`）的 `cg15 rc2`** 全置 1；软件保存现场、确认可接受抢占后，再按策略把关心的源位清 0 开部分源（先 ack 已进入的源，再开源）。
-- **没有全局掩码/运行期行**：`cfx_hart cg15` 只放入口记录与 pending 汇总；进入时同样先保存前模式 mask、再置进入后模式全 1。`escape` 按出口意图 `rc2` **整字恢复**目标模式 monitor 的 `cg15 rc2`（§5.1/§5.3）。
-- **运行模式上限（进入判据）**：异步进入还要求**当前运行模式 ≤ `cfx_hart cg15 rc14`（`async_switch_run_mode`）**。`rc14` 既是进入后的目标模式，也规定可从哪些模式进入：默认 `rc14 = 2`（supv）⇒ 在 `user`/`jail`/`supv` 可进入、**`hypv` 不被异步打断**；平台若要让异步进入落到 `hypv`，须显式把 `rc14` 配成 3（此时可从任意模式进入）。上限不满足 ⇒ **不进入**：源 pending 与 `cg15 rc5` 保留、不报错、不丢事件，条件持续有效时在后续指令边界重判。由于进入已保证「被中断模式 ≤ 目标模式」，`escape` 的「目标模式不得升权」（§5.1/§5.3）对异步返回天然成立，无需豁免。
+- **没有全局掩码/运行期行**：`cfx_hart cg15` 只放入口记录与 pending 汇总；进入时同样先保存前模式 mask、再置进入后模式全 1。`escape` 按出口意图 `rc2` **整字恢复**目标模式 monitor 的 `cg15 rc2`（§5.1/§5.4）。
+- **运行模式上限（进入判据）**：异步进入还要求**当前运行模式 ≤ `cfx_hart cg15 rc14`（`async_switch_run_mode`）**。`rc14` 既是进入后的目标模式，也规定可从哪些模式进入：默认 `rc14 = 2`（supv）⇒ 在 `user`/`jail`/`supv` 可进入、**`hypv` 不被异步打断**；平台若要让异步进入落到 `hypv`，须显式把 `rc14` 配成 3（此时可从任意模式进入）。上限不满足 ⇒ **不进入**：源 pending 与 `cg15 rc5` 保留、不报错、不丢事件，条件持续有效时在后续指令边界重判。由于进入已保证「被中断模式 ≤ 目标模式」，`escape` 的「目标模式不得升权」（§5.1/§5.4）对异步返回天然成立，无需豁免。
 
 **（二）pending 语义（事件置位、ack 才清）**
 
@@ -1174,15 +1128,72 @@ if temp_allowed != 0 and inner_run_mode <= cfx_hart_async_switch_run_mode:
 - 异步进入**不携带 `cause_info`**：`async_src_frame` 的位集合即"本次进入有哪些源"；handler 按这些位回**源 cfx**读寄存器并 **ack**——`TIMER` → `cfx_hart cg16 rc17`（pending）与 `cfx_hart cg16 rc18`（ack），需要细分时读 `cfx_hart cg16 rc0`/`rc1`；`PMEM_DMA` → `cfx_pmem cg16 rc17`/`rc18`，并按需读 `cfx_pmem cg15 rc4`（`dma_status`，含 `ERR_CODE`）；`UART` → `cfx_uart cg16 rc17`/`rc18`，按 bit32/bit33 区分 UART32/UART33。
 - **handler 必须在 `escape` 前 ack 已进入的源**；若想延后处理，保持该源 `cg16 rc16` mask 为 1（屏蔽）即可，pending 保留。`from_user` = `async_prev_run_mode == user`；`cg15 rc0`–`rc5` 为 HW/RO（软件只读）；快照由软件搬到内存，返回前写回 `cfx_hart cg5 rc0`–`rc3`（出口意图），不写 `cg15`。
 
-**（七）入口搬运、系统态策略与返回**
+**（七）入口搬运与系统态策略**
 
 - **入口搬运（软件）**：异步进 hart 后，软件在**关中断窗口**把 `cg15`（`async_prev_run_mode`/`async_prev_cfx_code`/`async_cause_ip`/`async_prev_intr_mask`/`async_src_frame`）与 **`cfx_hart cg5 rc0`–`rc3`** + GPR 拷到本任务现场（`task_pt_regs`），随后可进入 `cfx_smon`（`trap cfx_smon` 或等价 handoff）。进入后目标模式 monitor 的 `cg15 rc2` 已被硬件置全 1；软件保存完现场、ack 已进入的源之后，再按策略把允许的源位清 0 逐步开源。
 - **`cfx_smon` 是普通系统态**：临界区屏蔽中断，正常运行允许中断；smon 中再来的 async 照常进 hart、覆盖 `cg15`，软件把它当**新的捕获**，**嵌套由软件自行处理**（必要时软件保存/恢复 `cg5`）。
 - **用户态与系统态的区别只在处理方式**：用户态 async 切内核栈 + 信号/调度；系统态 async 在 kernel 栈直接处理 / 设 `need_resched`。
-- **同步/异步共用 `escape` 出口**：异步处理后可用 `cfx_hart cg5 rc0`–`rc3` 的出口意图执行 `escape cfx_hart`，返回被中断现场（`rc3` = 已提交指令之后的 `rb0`，**不重放**）；目标模式不得升权、目标 cfx 未实现或目标模式无 monitor ⇒ `CFXESC`（§5.1/§5.3）。由于进入上限（当前模式 ≤ `rc14`）已保证异步返回的目标模式不低于被中断模式，异步返回不会触发升权检查。返回也可经 smon/umon 正常路径。**嵌套纪律（软件快照）**：硬件只有单帧；入口把 `cg15`（入口记录）与 `cfx_hart cg5 rc0`–`rc3`（出口意图）抄到每任务/每 CPU 内存，返回前按 LIFO 写回 `rc0`–`rc3` 再 `escape`。
 - **计数**：`cfx_hart` 的 `excp_async_num`（`cg7 rc4`）按进入次数计（每次进入 +1，与源个数无关）；`escape_num`（`cg7 rc5`）每次 `escape` 执行 +1（同步/异步一视同仁）。
 - **pending 不迁移**：源 pending 记在源 cfx（`TIMER` 在 per-hart `cfx_hart cg16 rc17`、`PMEM_DMA` 在 `cfx_pmem cg16 rc17`、`UART` 在 `cfx_uart cg16 rc17`），`cg15 rc5` 只是汇总；跨模式切换不搬移、不迁移，**ack 是唯一清除**；任务退出时未 ack 的源 pending 丢弃、依赖源重触发。
-- 异步中断的抢占顺序与多 hart 接收规则列入后续修订；本节冻结"统一进入 `cfx_hart`""同一界多源一次捕获""运行模式上限（当前模式 ≤ `cg15 rc14`，默认不打断 `hypv`）""每次进入覆盖（无 `frame_valid`）""`cfx_smon` handoff 与软件处理嵌套""同步/异步共用 `escape` 出口（`cg5 rc0`–`rc3`）"六条。
+
+### 5.4 异常退出流程
+
+通过 `escape cfxHA` 完成异常退出；`cfxha` 必须是当前执行的核芯功能扩展（`inner_cfx_code`）。同步与异步**共用**这一出口：同步帧的出口意图在目标 cfx 的 `cg5 rc0`–`rc3`，异步帧的在 `cfx_hart cg5 rc0`–`rc3`（§5.2、§5.4）；`cg15` 是入口记录/捕获缓冲，不承担返回角色。编码与合法性检查统一见 §5.1。下面的步骤和伪代码描述硬件的退出语义：
+
+0. **检查编码与目标**：若 `imms18 != 0`（SBZ 非零），触发 ILLI；若 `cfxha` 为 reserved，触发 ILLI；若 `cfxha != inner_cfx_code`（目标错误）、目标 cfx（`rc1`）未实现、目标运行模式（`rc0`）**高于**当前 `inner_run_mode`（升权）、或目标模式没有对应的 monitor（如 `jail` 的 `jmon` 不存在），触发当前 cfx 的 `CFXESC`——全部在切换任何状态前判定。
+1. **恢复运行模式与当前 cfx**：`inner_run_mode ← cg5 rc0`、`inner_cfx_code ← cg5 rc1`。
+2. **更新退出计数并跳转**：`cfx_⟨cfxname⟩_escape_num` 递增 1；`inner_inst_pointer ← cg5 rc3`（返回地址精确取该值）。
+3. **恢复来源掩码（与切模式/切 cfx/跳转原子）**：把 `cg5 rc2` **整字**写入目标运行模式 monitor 的 `cg15 rc2`（user→umon、supv→smon、hypv→hmon）；写入在 `rc3` 的第一条指令前生效。跨模式 continuation 时软件须在 `escape` 前重写出口意图（`rc0`–`rc3`），不把入口保存的旧 mask 套到目标模式行。
+
+```
+// 0. 检查编码与目标（无“帧有效位”）
+if imms18 != 0:
+    cause <= ILLI                            // imms18 必须为 0（SBZ）
+    ; 进入当前模式 monitor
+    goto check_nonmaskable
+if cfxha ∈ {6..14, 16..31, 33..60}:
+    cause <= ILLI
+    ; 进入当前模式 monitor
+    goto check_nonmaskable
+if cfxha != inner_cfx_code:
+    cause <= CFXESC                          // 目标错误
+    ; 进入当前 cfx（CFXESC 为不可屏蔽）
+    temp_cfx_code <= inner_cfx_code
+    goto check_nonmaskable
+target_mode <= cfx_⟨cfxname⟩_excp_escape_run_mode       // rc0
+target_cfx  <= cfx_⟨cfxname⟩_excp_escape_cfx_code       // rc1
+if target_mode > inner_run_mode:             // 不得升权
+    cause <= CFXESC
+    temp_cfx_code <= inner_cfx_code
+    goto check_nonmaskable
+if !implemented(target_cfx):
+    cause <= CFXESC
+    temp_cfx_code <= inner_cfx_code
+    goto check_nonmaskable
+case target_mode of
+    user: temp_monitor <= cfx_umon
+    jail: temp_monitor <= cfx_jmon
+    supv: temp_monitor <= cfx_smon
+    hypv: temp_monitor <= cfx_hmon
+if !implemented(temp_monitor):               // 例：jail 的 jmon 不存在
+    cause <= CFXESC
+    temp_cfx_code <= inner_cfx_code
+    goto check_nonmaskable
+
+// 1. 恢复运行模式与当前 cfx（取自出口意图 rc0/rc1）
+inner_run_mode   <= target_mode
+inner_cfx_code   <= target_cfx
+// 2. 更新退出计数并跳转
+cfx_⟨cfxname⟩_escape_num <= cfx_⟨cfxname⟩_escape_num + 1
+inner_inst_pointer       <= cfx_⟨cfxname⟩_excp_escape_ip   // rc3
+// 3. 按 rc2 整字恢复目标模式 monitor 的 cg15 rc2（与上述切换/跳转原子）
+temp_monitor.cg15_rc2    <= cfx_⟨cfxname⟩_excp_escape_intr_mask
+```
+
+**异步返回与嵌套纪律**（异步进入见 §5.3）：
+
+- **同步/异步共用 `escape` 出口**：异步处理后可用 `cfx_hart cg5 rc0`–`rc3` 的出口意图执行 `escape cfx_hart`，返回被中断现场（`rc3` = 已提交指令之后的 `rb0`，**不重放**）；目标模式不得升权、目标 cfx 未实现或目标模式无 monitor ⇒ `CFXESC`（§5.1/§5.4）。由于进入上限（当前模式 ≤ `rc14`）已保证异步返回的目标模式不低于被中断模式，异步返回不会触发升权检查。返回也可经 smon/umon 正常路径。**嵌套纪律（软件快照）**：硬件只有单帧；入口把 `cg15`（入口记录）与 `cfx_hart cg5 rc0`–`rc3`（出口意图）抄到每任务/每 CPU 内存，返回前按 LIFO 写回 `rc0`–`rc3` 再 `escape`。
+- 异步中断的抢占顺序与多 hart 接收规则列入后续修订；第 5 章冻结"统一进入 `cfx_hart`""同一界多源一次捕获""运行模式上限（当前模式 ≤ `cg15 rc14`，默认不打断 `hypv`）""每次进入覆盖（无 `frame_valid`）""`cfx_smon` handoff 与软件处理嵌套""同步/异步共用 `escape` 出口（`cg5 rc0`–`rc3`）"六条。
 
 ---
 
@@ -1192,66 +1203,67 @@ if temp_allowed != 0 and inner_run_mode <= cfx_hart_async_switch_run_mode:
 
 ### 0.8.4（2026-12-04）
 
-- **随 SEE/SBI 互锁组升 0.8.4**：semihosting 的 `SYS_CLOSE` 标准句柄 no-op 与 `SYS_ELAPSED` 时基口径落在 `Kaiwu §5.3`；本册运行模式、异常、寄存器与地址空间语义不变。
-- **（内容改，版本仍 0.8.4）**：`cfx_pmem_exist` 定义为 64 位位图（RO、上电由硬件设置，bit i = 第 i 个 PM 区域存在）；`cg12`/`cg13`/`cg14` 仅 `pmem_exist` 置位的 rc 可访问，访问不存在（exist=0）区域 ⇒ `CFXREG`；删除 PM 区域数量上限的过时表述（PM 区域可不连续），物理地址匹配只取存在（`pmem_exist` 置位）的区域。`§4.8` 同步。
+- 第 5 章重排（内容改，版本仍 0.8.4）：5.2 同步异常进入流程 / 5.3 异步中断进入流程 / 5.4 异常退出流程，语义不变。
+- **随 SEE/SBI 互锁组升 0.8.4**：semihosting 的 `SYS_CLOSE` 标准句柄 no-op 与 `SYS_ELAPSED` 时基口径落在 `Kaiwu`；本册运行模式、异常、寄存器与地址空间语义不变。
+- **（内容改，版本仍 0.8.4）**：`cfx_pmem_exist` 定义为 64 位位图（RO、上电由硬件设置，bit i = 第 i 个 PM 区域存在）；`cg12`/`cg13`/`cg14` 仅 `pmem_exist` 置位的 rc 可访问，访问不存在（exist=0）区域 ⇒ `CFXREG`；删除 PM 区域数量上限的过时表述（PM 区域可不连续），物理地址匹配只取存在（`pmem_exist` 置位）的区域。内容同步。
 
 ### 0.8.3（2026-12-03）
 
-- **随 SEE/SBI 互锁组升 0.8.3**：semihosting `SYS_ISTTY` 的标准句柄语义落在 `Kaiwu §5.3`；本册运行模式、异常、寄存器与地址空间语义不变。
+- **随 SEE/SBI 互锁组升 0.8.3**：semihosting `SYS_ISTTY` 的标准句柄语义落在 `Kaiwu`；本册运行模式、异常、寄存器与地址空间语义不变。
 
 ### 0.8.2（2026-12-02）
 
-- **进入即屏蔽（同步异常、`trap`、异步）**：进入时硬件先保存**进入前运行模式 monitor** 的 `cg15 rc2` 快照（`cg4 rc2`/`cg5 rc2`/`cfx_hart cg15 rc2`），再把**进入后运行模式 monitor 的 `cg15 rc2`** 全置 1；软件保存现场、确认可接受抢占后再按策略开部分源。`trap` 与其它同步异常同规则；`escape` 仍按出口目标模式恢复 mask，跨模式 continuation 由软件重写出口意图。`§3.5`/`§4.1`–`§4.4`/`§5.1`–`§5.4` 同步。
+- **进入即屏蔽（同步异常、`trap`、异步）**：进入时硬件先保存**进入前运行模式 monitor** 的 `cg15 rc2` 快照（`cg4 rc2`/`cg5 rc2`/`cfx_hart cg15 rc2`），再把**进入后运行模式 monitor 的 `cg15 rc2`** 全置 1；软件保存现场、确认可接受抢占后再按策略开部分源。`trap` 与其它同步异常同规则；`escape` 仍按出口目标模式恢复 mask，跨模式 continuation 由软件重写出口意图。内容同步。
 
-- **现场寄存器字段重排（cg4/cg5/cfx_hart cg15）**：`cg4`/`cg5` 的 `rc2`/`rc3` 互换——`cg4 rc2 = prev intr mask`、`rc3 = excp cause ip`（原「prev ip」显示名改为「excp cause ip」）；`cg5 rc2 = escape intr mask`、`rc3 = escape ip`；`cfx_hart cg15 rc2 = async prev intr mask`、`rc3 = async cause ip`（原「async prev ip」显示名改为「async cause ip」）。`§3.5`/`§3.6`/`§4.7` 同步。
+- **现场寄存器字段重排（cg4/cg5/cfx_hart cg15）**：`cg4`/`cg5` 的 `rc2`/`rc3` 互换——`cg4 rc2 = prev intr mask`、`rc3 = excp cause ip`（原「prev ip」显示名改为「excp cause ip」）；`cg5 rc2 = escape intr mask`、`rc3 = escape ip`；`cfx_hart cg15 rc2 = async prev intr mask`、`rc3 = async cause ip`（原「async prev ip」显示名改为「async cause ip」）。内容同步。
 
-- **monitor 异步掩码迁到 `cg15 rc2`**：`cfx_umon`/`cfx_jmon`/`cfx_smon`/`cfx_hmon` 的 `async_intr_mask` 由 `cg15 rc3` 改为 `cg15 rc2`；`cg15 rc3` 保留、读 0。`§3.1`–`§3.4`/`§4.1`–`§4.4`/`§4.8`/`§4.10`/`§5.4` 同步。
+- **monitor 异步掩码迁到 `cg15 rc2`**：`cfx_umon`/`cfx_jmon`/`cfx_smon`/`cfx_hmon` 的 `async_intr_mask` 由 `cg15 rc3` 改为 `cg15 rc2`；`cg15 rc3` 保留、读 0。内容同步。
 
-- **`cfx_hart cg8` 新布局（全只读）**：`rc0 = current run mode`、`rc1 = current cfx code`、`rc2` 保留（读 0、写 ⇒ `CFXREG`）、`rc3 = hart id`、`rc4 = cycle`、`rc5 = insn`；不提供 current intr mask 寄存器。`§4.7` 同步。
+- **`cfx_hart cg8` 新布局（全只读）**：`rc0 = current run mode`、`rc1 = current cfx code`、`rc2` 保留（读 0、写 ⇒ `CFXREG`）、`rc3 = hart id`、`rc4 = cycle`、`rc5 = insn`；不提供 current intr mask 寄存器。内容同步。
 
-- **保留寄存器口径订正（内容订正，版本仍 0.8.2）**：`cfx_hart cg8 rc2` 为保留寄存器，读/写都触发 `CFXREG`（不再是「读 0、写 ⇒ `CFXREG`」）；`cfx0`–`cfx3` 的 `cg15 rc3` 改为「访问 ⇒ `CFXREG`」（不再「读 0」）；`cfx_hart cg9` 整组删除；保留项说明统一为「保留（访问 ⇒ `CFXREG`）」，不写历史用途，尾部连续保留按范围合并。`§3`/`§4.1`–`§4.4`/`§4.7`/`§4.9` 同步。
+- **保留寄存器口径订正（内容订正，版本仍 0.8.2）**：`cfx_hart cg8 rc2` 为保留寄存器，读/写都触发 `CFXREG`（不再是「读 0、写 ⇒ `CFXREG`」）；`cfx0`–`cfx3` 的 `cg15 rc3` 改为「访问 ⇒ `CFXREG`」（不再「读 0」）；`cfx_hart cg9` 整组删除；保留项说明统一为「保留（访问 ⇒ `CFXREG`）」，不写历史用途，尾部连续保留按范围合并。内容同步。
 
 ### 0.8.1（2026-11-28）
 
-- **现场寄存器组重排（cg4/cg5/cg6/cg7）**：`cg4` 改为**同步异常现场寄存器**（入口记录 `rc0`–`rc3` + `rc4` cause id / `rc5` cause info，`rc6+` 保留）；`cg5` 改为**退出异常现场寄存器**（出口意图 `rc0`–`rc3`，`rc4+` 保留）；`cg6` 改为**内部空间描述寄存器**（原 cg7 内容整体迁入，16 块、只读）；`cg7` 改为**配置与暂存寄存器**（原 cg4 的 `rc0`–`rc6` 配置/计数 + `rc63` 向下的 scratch）。旧 cg5 的 `rc6`/`rc7` 与 `rc8`–`rc11` 作废；同步进入写目标 cfx 的 `cg4 rc0`–`rc5` 与 `cg5 rc0`–`rc3`，异步进入只写 `cfx_hart cg15` 与 hart 自己的 `cg5 rc0`–`rc3`。`§3.5`–`§3.8`/`§4`/`§5` 同步。
+- **现场寄存器组重排（cg4/cg5/cg6/cg7）**：`cg4` 改为**同步异常现场寄存器**（入口记录 `rc0`–`rc3` + `rc4` cause id / `rc5` cause info，`rc6+` 保留）；`cg5` 改为**退出异常现场寄存器**（出口意图 `rc0`–`rc3`，`rc4+` 保留）；`cg6` 改为**内部空间描述寄存器**（原 cg7 内容整体迁入，16 块、只读）；`cg7` 改为**配置与暂存寄存器**（原 cg4 的 `rc0`–`rc6` 配置/计数 + `rc63` 向下的 scratch）。旧 cg5 的 `rc6`/`rc7` 与 `rc8`–`rc11` 作废；同步进入写目标 cfx 的 `cg4 rc0`–`rc5` 与 `cg5 rc0`–`rc3`，异步进入只写 `cfx_hart cg15` 与 hart 自己的 `cg5 rc0`–`rc3`。内容同步。
 
-- **scratch 数量与分配**：`scratch_regs_num` = N，范围 **2..16**（原 2..64 收窄）；N 为 scratch 总数，从 `rc63` 向下连续分配（N=2 ⇒ `rc63`/`rc62`，N=16 ⇒ `rc63..rc48`）；访问未分配槽或 `rc7`–`rc47` ⇒ `CFXREG`。`§3.8` 同步。
+- **scratch 数量与分配**：`scratch_regs_num` = N，范围 **2..16**（原 2..64 收窄）；N 为 scratch 总数，从 `rc63` 向下连续分配（N=2 ⇒ `rc63`/`rc62`，N=16 ⇒ `rc63..rc48`）；访问未分配槽或 `rc7`–`rc47` ⇒ `CFXREG`。内容同步。
 
-- **PTW 故障统一为 `PTWFAULT` + `cfx_ptw cg8 rc4`**：同步异常表只保留一个 `PTWFAULT`（`1<<15`）；缺失、权限拒绝与 PTE 物理访问/回写失败的细节改为 `cfx_ptw cg8 rc4` 的 16 位 one-hot（`bit0`–`bit7` `MISSIGP`/`MISSISP`/`MISSIGPF`/`MISSISPF`/`MISSDGP`/`MISSDSP`/`MISSDGPF`/`MISSDSPF`、`bit8`–`bit14` `NUPERM`/`NJPERM`/`NSPERM`/`NHPERM`/`NRPERM`/`NWPERM`/`NXPERM`、`bit15` **`PTWACCERR`**）。删除 `excp_cause_id` 的高位位图（`[32..38]`/`[48..56]`）；`PTWFAULT` 与 `PTWACCERR` 不得互换或混写。`§1`/`§2.2.1`/`§2.2.2`/`§2.2.5`/`§2.2.6`/`§3.5`/`§4.5`/`§5.2` 同步。
+- **PTW 故障统一为 `PTWFAULT` + `cfx_ptw cg8 rc4`**：同步异常表只保留一个 `PTWFAULT`（`1<<15`）；缺失、权限拒绝与 PTE 物理访问/回写失败的细节改为 `cfx_ptw cg8 rc4` 的 16 位 one-hot（`bit0`–`bit7` `MISSIGP`/`MISSISP`/`MISSIGPF`/`MISSISPF`/`MISSDGP`/`MISSDSP`/`MISSDGPF`/`MISSDSPF`、`bit8`–`bit14` `NUPERM`/`NJPERM`/`NSPERM`/`NHPERM`/`NRPERM`/`NWPERM`/`NXPERM`、`bit15` **`PTWACCERR`**）。删除 `excp_cause_id` 的高位位图（`[32..38]`/`[48..56]`）；`PTWFAULT` 与 `PTWACCERR` 不得互换或混写。内容同步。
 
-- **cfx 编号迁移**：删除 `cfx_llc`，原 **33/34 归 reserved**；`cfx_time` = **62**、`cfx_uart` = **61**、`cfx_power` = 63；保留集改为 **`6–14`、`16–31`、`33–34`、`35–60`**；不保留旧编号别名。`§1`/`§2.1`/`§4` 同步。
+- **cfx 编号迁移**：删除 `cfx_llc`，原 **33/34 归 reserved**；`cfx_time` = **62**、`cfx_uart` = **61**、`cfx_power` = 63；保留集改为 **`6–14`、`16–31`、`33–34`、`35–60`**；不保留旧编号别名。内容同步。
 
-- **UART 只保留 2 个实例**：寄存器组 `cg32`/`cg33`（UART32/UART33）、中断子事件 `cfx_uart cg16` 的 bit32/bit33（`mask`/`pending`/`ack`）；UART 中断是异步源、源身份 = cfxha 61，不再在 `cfx_uart` 异常原因表列 UART0–31。`§4.10`/`§5.4` 同步。
+- **UART 只保留 2 个实例**：寄存器组 `cg32`/`cg33`（UART32/UART33）、中断子事件 `cfx_uart cg16` 的 bit32/bit33（`mask`/`pending`/`ack`）；UART 中断是异步源、源身份 = cfxha 61，不再在 `cfx_uart` 异常原因表列 UART0–31。内容同步。
 
-- **删除两类中断原因**：`cfx_hart` 删除 `1<<8 IPI`（核间中断）；`cfx_power` 删除 `1<<8 POWEROFF`/`1<<9 HARD_RESET`/`1<<10 SOFT_RESET`（系统控制仍由 `cfx_power_ctrl` 完成）。`§4.7`/`§4.11` 同步。
+- **删除两类中断原因**：`cfx_hart` 删除 `1<<8 IPI`（核间中断）；`cfx_power` 删除 `1<<8 POWEROFF`/`1<<9 HARD_RESET`/`1<<10 SOFT_RESET`（系统控制仍由 `cfx_power_ctrl` 完成）。内容同步。
 
-- **每个非 reserved cfx 统一五种同步原因**：`1<<0 CFXTRAP`、`1<<1 CFXMEM`、`1<<2 CFXREG`、`1<<3 CFXESC`、`1<<7 CFXPERM`；`cfx_ptw`、`cfx_cache`、`cfx_hart`、`cfx_pmem`、`cfx_time`、`cfx_uart`、`cfx_power` 均补齐 `CFXPERM`。`§4` 同步。
+- **每个非 reserved cfx 统一五种同步原因**：`1<<0 CFXTRAP`、`1<<1 CFXMEM`、`1<<2 CFXREG`、`1<<3 CFXESC`、`1<<7 CFXPERM`；`cfx_ptw`、`cfx_cache`、`cfx_hart`、`cfx_pmem`、`cfx_time`、`cfx_uart`、`cfx_power` 均补齐 `CFXPERM`。内容同步。
 
-- **异步进入增加运行模式上限（内容补充，版本仍 0.8.1-rc）**：异步进入判定在逐源 `(pending & ~源 mask) != 0`、monitor `cg15 rc3[源 cfxha] == 0` 与（`TIMER` 的 `ENABLE=1`）之外，增加**当前运行模式 ≤ `cfx_hart cg15 rc14`（`async_switch_run_mode`）**；`rc14` 同时是进入后的目标模式，默认 2（supv）⇒ `hypv` 不被异步打断，平台配成 3（hypv）时才可从 `hypv` 及更低模式进入。上限不满足 ⇒ 不进入、源 pending 与 `cg15 rc5` 保留、不报错；进入已保证返回不升权，`escape` 的「目标模式不得升权」不变。`§4.7`/`§5.4` 同步。
+- **异步进入增加运行模式上限（内容补充，版本仍 0.8.1-rc）**：异步进入判定在逐源 `(pending & ~源 mask) != 0`、monitor `cg15 rc3[源 cfxha] == 0` 与（`TIMER` 的 `ENABLE=1`）之外，增加**当前运行模式 ≤ `cfx_hart cg15 rc14`（`async_switch_run_mode`）**；`rc14` 同时是进入后的目标模式，默认 2（supv）⇒ `hypv` 不被异步打断，平台配成 3（hypv）时才可从 `hypv` 及更低模式进入。上限不满足 ⇒ 不进入、源 pending 与 `cg15 rc5` 保留、不报错；进入已保证返回不升权，`escape` 的「目标模式不得升权」不变。内容同步。
 
-- **中断源 pending/mask/ack 归源、显式 W1C ack（内容改，新开 0.8.1-rc）**：`TIMER` 与 `PMEM_DMA` 各自在源 cfx 的 `cg16` 提供统一中断面——`rc16` mask（位 = 源子事件，`1=屏蔽`、`0=允许`，复位全 1）、`rc17` pending（事件置位、ack 才清、异步进入不清）、`rc18` ack（W1C，读 0、保留位忽略、幂等）。`TIMER`（`cfx_hart cg16`）的 `rc0` timer ctrl 只保留 bit0 `ENABLE`、`rc1` 为 timer cmp；删除 `cg8 rc4`/`rc5` 的 timer 定义（归 reserved ⇒ `CFXREG`）。`PMEM_DMA`（`cfx_pmem cg16`）子事件合并为 bit0“传输结束（`DONE` 或 `ERROR`）”；删除 `dma_ctrl` 的 bit2 中断使能位（按保留位读 0/写忽略），`dma_status` 的 `DONE`/`ERROR`/`ERR_CODE` 仍由自身 W1C 清。异步进入改为逐源判定 `(pending & ~源mask) != 0` 且 monitor 掩码放行且（timer 要求 `ENABLE=1`），多源合并一次进入；`TIMER` 采用到期边沿置位与 `ENABLE` 0→1 使能即检，写 `cmp` 只重新 arm、不清 pending。`cfx_hart` 异步捕获组由 `cg9` 移到 `cg15`（`rc0`–`rc5` 入口记录、`rc14`/`rc15` 配置，`cg9` 归 reserved），`cg15 rc4` 为本次源集合、`rc5` 为原始 pending 汇总；monitor 的 `async_intr_mask` 由 `cg8 rc1` 移到 `cg15 rc3`（`cg8 rc1` 归 reserved），`escape` 的 `rc11` 整字写目标模式 monitor 的 `cg15 rc3`。现行正文取消“投递/投递即清”提法，统一为“事件 / 异步进入 / ack”。`§1`/`§3.1`–`§3.6`/`§4.1`–`§4.4`/`§4.7`/`§4.9`/`§5.1`–`§5.4` 同步。
+- **中断源 pending/mask/ack 归源、显式 W1C ack（内容改，新开 0.8.1-rc）**：`TIMER` 与 `PMEM_DMA` 各自在源 cfx 的 `cg16` 提供统一中断面——`rc16` mask（位 = 源子事件，`1=屏蔽`、`0=允许`，复位全 1）、`rc17` pending（事件置位、ack 才清、异步进入不清）、`rc18` ack（W1C，读 0、保留位忽略、幂等）。`TIMER`（`cfx_hart cg16`）的 `rc0` timer ctrl 只保留 bit0 `ENABLE`、`rc1` 为 timer cmp；删除 `cg8 rc4`/`rc5` 的 timer 定义（归 reserved ⇒ `CFXREG`）。`PMEM_DMA`（`cfx_pmem cg16`）子事件合并为 bit0“传输结束（`DONE` 或 `ERROR`）”；删除 `dma_ctrl` 的 bit2 中断使能位（按保留位读 0/写忽略），`dma_status` 的 `DONE`/`ERROR`/`ERR_CODE` 仍由自身 W1C 清。异步进入改为逐源判定 `(pending & ~源mask) != 0` 且 monitor 掩码放行且（timer 要求 `ENABLE=1`），多源合并一次进入；`TIMER` 采用到期边沿置位与 `ENABLE` 0→1 使能即检，写 `cmp` 只重新 arm、不清 pending。`cfx_hart` 异步捕获组由 `cg9` 移到 `cg15`（`rc0`–`rc5` 入口记录、`rc14`/`rc15` 配置，`cg9` 归 reserved），`cg15 rc4` 为本次源集合、`rc5` 为原始 pending 汇总；monitor 的 `async_intr_mask` 由 `cg8 rc1` 移到 `cg15 rc3`（`cg8 rc1` 归 reserved），`escape` 的 `rc11` 整字写目标模式 monitor 的 `cg15 rc3`。现行正文取消“投递/投递即清”提法，统一为“事件 / 异步进入 / ack”。内容同步。
 
 ### 0.8.0（2026-11-26）
 
-- **异步 escape 与 cg5/cg9 重排（内容改，定版 0.8.0）**：`cg5` 改为入口记录（`rc0` prev run mode / `rc1` prev cfx code / `rc2` prev ip / `rc3` prev intr mask，均只读，写入 ⇒ `CFXREG`）+ 原因字段（`rc4` cause id / `rc5` cause info）；删除 `excp pending`；新增出口意图 `rc8`–`rc11`（escape run mode / cfx code / ip / intr mask，进入时硬件复制、软件可写，`rc11` 复位全 1）。`cfx_hart cg9` 重排为 `rc0`–`rc3`（同序入口记录、只读）、`rc4` 源集合、`rc5` pending、`rc14` `async_switch_run_mode`、`rc15` `async_excp_vector`，`rc8`/`rc10` 等归 reserved（访问 ⇒ `CFXREG`）。`cg0`–`cg3` 的 `<mode>_switch_run_mode`/`<mode>_excp_vector` 迁至 `rc14`/`rc15`。`escape` 汇编格式改为 `escape cfxHA`（`imms18` 恒 0，非 0 ⇒ `ILLI`），按当前 cfx 的 `cg5 rc8`–`rc11` 返回：目标模式不得升权、目标 cfx 未实现或目标模式无 monitor ⇒ `CFXESC`；`rc11` 整字写目标模式 monitor 的 `cg8 rc1`（与切模式/切 cfx/跳转原子）；不设帧有效位；`escape_num` 每次 +1。同步与异步共用该出口（异步进入只写 `cg9 rc0`–`rc4` 与 hart `cg5 rc8`–`rc11`，不写 hart `cg5 rc0`–`rc3`）。`§1`/`§3.1`–`§3.6`/`§4.1`/`§4.7`/`§5.1`–`§5.4` 同步。
+- **异步 escape 与 cg5/cg9 重排（内容改，定版 0.8.0）**：`cg5` 改为入口记录（`rc0` prev run mode / `rc1` prev cfx code / `rc2` prev ip / `rc3` prev intr mask，均只读，写入 ⇒ `CFXREG`）+ 原因字段（`rc4` cause id / `rc5` cause info）；删除 `excp pending`；新增出口意图 `rc8`–`rc11`（escape run mode / cfx code / ip / intr mask，进入时硬件复制、软件可写，`rc11` 复位全 1）。`cfx_hart cg9` 重排为 `rc0`–`rc3`（同序入口记录、只读）、`rc4` 源集合、`rc5` pending、`rc14` `async_switch_run_mode`、`rc15` `async_excp_vector`，`rc8`/`rc10` 等归 reserved（访问 ⇒ `CFXREG`）。`cg0`–`cg3` 的 `<mode>_switch_run_mode`/`<mode>_excp_vector` 迁至 `rc14`/`rc15`。`escape` 汇编格式改为 `escape cfxHA`（`imms18` 恒 0，非 0 ⇒ `ILLI`），按当前 cfx 的 `cg5 rc8`–`rc11` 返回：目标模式不得升权、目标 cfx 未实现或目标模式无 monitor ⇒ `CFXESC`；`rc11` 整字写目标模式 monitor 的 `cg8 rc1`（与切模式/切 cfx/跳转原子）；不设帧有效位；`escape_num` 每次 +1。同步与异步共用该出口（异步进入只写 `cg9 rc0`–`rc4` 与 hart `cg5 rc8`–`rc11`，不写 hart `cg5 rc0`–`rc3`）。内容同步。
 
-- `cfx_hart cg9 rc6`（`async_switch_run_mode`）口径统一（内容改，版本仍 0.8.0-rc）：该寄存器为 RW 2 位字段，**复位值 2（supv）**，异步进入时按寄存器的**当前值**切换运行模式（软件可改写，默认落 supv）；删除 `§4.7` 表、`§4.7` 入口段与 `§5.4` 进入步骤伪码注中把 `rc6` 描述为恒定 supv 的表述，避免读成「不可写、恒 supv」。`§4.7`/`§5.4` 同步。
+- `cfx_hart cg9 rc6`（`async_switch_run_mode`）口径统一（内容改，版本仍 0.8.0-rc）：该寄存器为 RW 2 位字段，**复位值 2（supv）**，异步进入时按寄存器的**当前值**切换运行模式（软件可改写，默认落 supv）；删除 `cfx_hart` 寄存器表、入口段与异步进入步骤伪码注中把 `rc6` 描述为恒定 supv 的表述，避免读成「不可写、恒 supv」。内容同步。
 
-- `cfx_pmem` DMA 与 D-cache 的一致性语义落地（内容改，版本仍 0.8.0-rc）：DMA 直接读写 PA、**不**与 D-cache 做硬件一致性（不 snoop、不自动失效、不因 cache 状态报异常）；软件负责——`START` 前对 PA 源区间 `clean`（方向 `PA→CFX`）、`DONE` 且 `BUSY=0` 后对 PA 目标区间 `invalidate`（方向 `CFX→PA`），粒度 = cache 行按 PA 区间相交（`cfx_cache` 的 `PA 区间` 范围）；SRAM 属核内空间、不参与维护；写 BootROM/只读区 ⇒ `START` 判失败置 `ERR_CODE` 的 `PA_FAULT`；`BUSY=1` 期间 SRAM 与目标区间内容无保证；`fence` 只约束本 hart 的顺序、不等待 DMA，不能替代维护命令；漏做维护读到旧值属软件错误、硬件不报异常。`§4.6` 只增交叉引用（不复制正文），`§4.9` 增一致性条款。
+- `cfx_pmem` DMA 与 D-cache 的一致性语义落地（内容改，版本仍 0.8.0-rc）：DMA 直接读写 PA、**不**与 D-cache 做硬件一致性（不 snoop、不自动失效、不因 cache 状态报异常）；软件负责——`START` 前对 PA 源区间 `clean`（方向 `PA→CFX`）、`DONE` 且 `BUSY=0` 后对 PA 目标区间 `invalidate`（方向 `CFX→PA`），粒度 = cache 行按 PA 区间相交（`cfx_cache` 的 `PA 区间` 范围）；SRAM 属核内空间、不参与维护；写 BootROM/只读区 ⇒ `START` 判失败置 `ERR_CODE` 的 `PA_FAULT`；`BUSY=1` 期间 SRAM 与目标区间内容无保证；`fence` 只约束本 hart 的顺序、不等待 DMA，不能替代维护命令；漏做维护读到旧值属软件错误、硬件不报异常。`cfx_cache` 只增交叉引用（不复制正文），`cfx_time` 增一致性条款。
 
-- 异常原因编码改为**扁平位图**（内容改，版本仍 0.8.0-rc）：`excp_cause_id` 不再区分「大类 + wyde 子原因」两级——`[15:0]` 同步 cause one-hot 与位索引不变；`[39:32]` 为权限类位图（`[32]`–`[38]`，`[39]` 删除、恒 0）、`[55:48]`/`[56]` 为访存/缺失类位图（`[48]`–`[55]`、`[56] ADWBFAIL`，`[57]` 删除、恒 0）；`CFXPERM` 只表示 cfx 来源掩码拒绝、`CFXMEM` 只表示非 PTW 核内访存故障，置位时 `[63:32]` 全 0。PTW 权限/缺失故障**只置高位位图、低位 cause = 0**；64 位内恰一位为 1（或整体 0），`[47:40]`/`[63:58]` 保留。`§1`/`§2.2.1`/`§2.2.2`/`§2.2.5`/`§2.2.6`/`§3.6`/`§4.1`–`§4.6`/`§5.2` 同步；`cause_info` 仍恒为地址（PTW 权限/缺失 = 访问 VA、`ADWBFAIL` = PTE 物理地址）。退出码编码不变（仍取低位 cause 索引；PTW 故障在 Vast 不承载该退出码）。
+- 异常原因编码改为**扁平位图**（内容改，版本仍 0.8.0-rc）：`excp_cause_id` 不再区分「大类 + wyde 子原因」两级——`[15:0]` 同步 cause one-hot 与位索引不变；`[39:32]` 为权限类位图（`[32]`–`[38]`，`[39]` 删除、恒 0）、`[55:48]`/`[56]` 为访存/缺失类位图（`[48]`–`[55]`、`[56] ADWBFAIL`，`[57]` 删除、恒 0）；`CFXPERM` 只表示 cfx 来源掩码拒绝、`CFXMEM` 只表示非 PTW 核内访存故障，置位时 `[63:32]` 全 0。PTW 权限/缺失故障**只置高位位图、低位 cause = 0**；64 位内恰一位为 1（或整体 0），`[47:40]`/`[63:58]` 保留。内容同步；`cause_info` 仍恒为地址（PTW 权限/缺失 = 访问 VA、`ADWBFAIL` = PTE 物理地址）。退出码编码不变（仍取低位 cause 索引；PTW 故障在 Vast 不承载该退出码）。
 
-- 异步中断模型再修订（内容改，版本仍 0.8.0-rc）：`cfx_hart cg9` 明确为**进入瞬间的捕获缓冲**——每次异步进入都整体覆盖 `cg9`，硬件**不因 `async_src_frame != 0` 拒绝进入或只置 pending**；删除"帧活动期"、`frame_valid` 与"`escape` 释放帧/软件写 0 释放"的相关表述，`async_src_frame`/`async_src_pending` 仅为硬件写、软件只读的信息位图。入口流程改为"异步进 hart → 软件在关中断窗口把 `cg9` + GPR 搬到本任务现场（`task_pt_regs`）→ 进入 `cfx_smon`"；`cfx_smon` 为普通系统态（临界区屏蔽中断、正常运行允许中断，嵌套由软件处理），返回走 smon/umon 正常路径。`escape imms18 = 2`（汇编 `imms20 = 8`）编码仍合法但**不用于异步返回**（`cg9` 非返回帧 ⇒ 当前 cfx 的 `CFXESC`），`imms18 = 3` ⇒ `ILLI` 保持；同步 `cg5` 帧语义不变。mask 仍为 monitor `cg8 rc1`、源索引仍 cfxha、同一界多源仍一次性捕获。`§1`/`§4.7`/`§4.9`/`§5`/`§5.1`/`§5.3`/`§5.4` 同步。
+- 异步中断模型再修订（内容改，版本仍 0.8.0-rc）：`cfx_hart cg9` 明确为**进入瞬间的捕获缓冲**——每次异步进入都整体覆盖 `cg9`，硬件**不因 `async_src_frame != 0` 拒绝进入或只置 pending**；删除"帧活动期"、`frame_valid` 与"`escape` 释放帧/软件写 0 释放"的相关表述，`async_src_frame`/`async_src_pending` 仅为硬件写、软件只读的信息位图。入口流程改为"异步进 hart → 软件在关中断窗口把 `cg9` + GPR 搬到本任务现场（`task_pt_regs`）→ 进入 `cfx_smon`"；`cfx_smon` 为普通系统态（临界区屏蔽中断、正常运行允许中断，嵌套由软件处理），返回走 smon/umon 正常路径。`escape imms18 = 2`（汇编 `imms20 = 8`）编码仍合法但**不用于异步返回**（`cg9` 非返回帧 ⇒ 当前 cfx 的 `CFXESC`），`imms18 = 3` ⇒ `ILLI` 保持；同步 `cg5` 帧语义不变。mask 仍为 monitor `cg8 rc1`、源索引仍 cfxha、同一界多源仍一次性捕获。内容同步。
 
-- 异步中断模型修订（内容改，版本仍 0.8.0-rc）：异步来源掩码由 `cfx_hart cg9` 改为**当前运行模式 monitor** 的 `cg8 rc1`（`cfx_<monitor>_async_intr_mask`：位 = 源 cfxha、`0=允许`/`1=屏蔽`、复位全 1），删除 `cg0`–`cg3` 的 `rc4` 与 `cfx_hart` 的五个来源掩码及保存掩码；`trap`/`escape` 不再保存/恢复掩码。源身份统一为**源 cfxha**（`TIMER`=15、`PMEM_DMA`=32），取消宏 cause 17/18，异步不占 `excp_cause_id`。`cfx_hart cg9` 精简为 7 槽（`prev_run_mode`/`prev_cfx_code`/`cause_ip`/`src_frame`/`src_pending`/`excp_vector`/`switch_run_mode`，`rc7`–`rc15` 保留），`src_frame`/`src_pending` 硬件写、软件只读；同一指令边界上的多个 pending 且放行的源一次性进入同一帧（位图并集），无嵌套；pending 跟随源事件（投递即清、源 ack 即落、不计数）；异步无 `cause_info`。第 5 章新增「异步中断进入与退出」专节，`§5.2`/`§5.3` 收窄为同步并指向该节。`escape` 编码不变。
+- 异步中断模型修订（内容改，版本仍 0.8.0-rc）：异步来源掩码由 `cfx_hart cg9` 改为**当前运行模式 monitor** 的 `cg8 rc1`（`cfx_<monitor>_async_intr_mask`：位 = 源 cfxha、`0=允许`/`1=屏蔽`、复位全 1），删除 `cg0`–`cg3` 的 `rc4` 与 `cfx_hart` 的五个来源掩码及保存掩码；`trap`/`escape` 不再保存/恢复掩码。源身份统一为**源 cfxha**（`TIMER`=15、`PMEM_DMA`=32），取消宏 cause 17/18，异步不占 `excp_cause_id`。`cfx_hart cg9` 精简为 7 槽（`prev_run_mode`/`prev_cfx_code`/`cause_ip`/`src_frame`/`src_pending`/`excp_vector`/`switch_run_mode`，`rc7`–`rc15` 保留），`src_frame`/`src_pending` 硬件写、软件只读；同一指令边界上的多个 pending 且放行的源一次性进入同一帧（位图并集），无嵌套；pending 跟随源事件（投递即清、源 ack 即落、不计数）；异步无 `cause_info`。第 5 章新增「异步中断进入与退出」专节。同步进入与退出两节收窄为只述同步进入并指向该节。`escape` 编码不变。
 
-- 异步中断投递由「先入当前运行模式 monitor」改为 **hart-first**：所有异步源（`TIMER`、`PMEM_DMA`）统一投递 `cfx_hart`（cfxha 15），入口为其 **supv 单向量**（`async_excp_vector` 与 `async_switch_run_mode`，目标模式 supv）；异步现场、五个来源掩码与 pending 集中在 `cfx_hart` 新增的 `cg9`（16 项，`§3.9`），**无嵌套**（帧活动期只置 pending）、**pending 不迁移**（per-hart 单归处），软件可**快照**整组 `cg9`、**写 0 释放帧**或**重建**现场后返回。`escape` 增加**帧选择位 `imms18[1]`**（0 = `cg5` 同步帧、1 = `cg9` 异步现场）：合法 `imms18 ∈ {0, 1, 2}`（`3` ⇒ `ILLI`）、`imms18[17:2]` 为 SBZ、`cg9` 只允许偏移 0，汇编层 `imms20 ∈ {0, 4, 8}`（`§5.1`/`§5.3` 同步）。`cg0`–`cg3` 的 `rc4`（`<mode>_cfx_intr_mask`）与 `cfx0`–`cfx3` 的 `cg8 rc1`（`global_cfx_intr_mask`）的**异步用途作废**（字段保留、不参与投递判定）。`§1`/`§3.1`–`§3.4`/`§3.9`/`§4.1`–`§4.4`/`§4.7`/`§4.9`/`§5.1`/`§5.2`/`§5.3` 同步。版本号保持 0.8.0-rc（不升号）。
+- 异步中断投递由「先入当前运行模式 monitor」改为 **hart-first**：所有异步源（`TIMER`、`PMEM_DMA`）统一投递 `cfx_hart`（cfxha 15），入口为其 **supv 单向量**（`async_excp_vector` 与 `async_switch_run_mode`，目标模式 supv）；异步现场、五个来源掩码与 pending 集中在 `cfx_hart` 新增的 `cg9`（16 项），**无嵌套**（帧活动期只置 pending）、**pending 不迁移**（per-hart 单归处），软件可**快照**整组 `cg9`、**写 0 释放帧**或**重建**现场后返回。`escape` 增加**帧选择位 `imms18[1]`**（0 = `cg5` 同步帧、1 = `cg9` 异步现场）：合法 `imms18 ∈ {0, 1, 2}`（`3` ⇒ `ILLI`）、`imms18[17:2]` 为 SBZ、`cg9` 只允许偏移 0，汇编层 `imms20 ∈ {0, 4, 8}`（内容同步）。`cg0`–`cg3` 的 `rc4`（`<mode>_cfx_intr_mask`）与 `cfx0`–`cfx3` 的 `cg8 rc1`（`global_cfx_intr_mask`）的**异步用途作废**（字段保留、不参与投递判定）。内容同步。版本号保持 0.8.0-rc（不升号）。
 
 - 异步中断 cause 号**曾短暂**改为宏 cause 空间 `[31:16]`（`TIMER = 1<<17`、`PMEM_DMA = 1<<18`）以避开与同步 cause（`RASOF = 1<<10`、`ILLI = 1<<8`）撞号；该口径随后在本 rc 的异步模型修订中**取消**——`[31:16]` 恢复保留（当前必须全 0），异步源身份 = **源 cfxha**、不占 `excp_cause_id`。本条保留为迁移记录，现行口径见本 rc 第 2 条。
 
 - `cfx_cache`（cfx5）的寄存器与命令语义重定义：`cache_exist`/`cache_enable` 的位定义补为 **bit0 = I、bit1 = D**；`cache_ctrl` 由旧的 bit0/bit1/bit2 数值编码改为 `[1:0]` 操作（`none`/`clean`/`invalidate`/`flush`）+ `[3:2]` 范围（`all`/`PA 单行`/`PA 区间`/reserved）+ `[15:14]` 选择（bit15 = I、bit14 = D）；新增 `cache_addr_start`（完整 56 位物理地址 `PA[55:0]`，`[63:56]` 保留）与 `cache_addr_size`（字节数），范围匹配按 56 位 PA 比较。维护命令同步完成、per-hart；两侧全选时先 I 后 D；I 侧 `clean` 为 no-op；`invalidate` 丢弃脏数据且不写警告、不报异常；`cache_enable` 对应位为 0 时该侧不被维护（编码与 `addr_size` 的校验不受使能影响）；不可缓存/MMIO 的 PA 无效果、不报异常。异常原因表不变。
 
-- `DADAO-13` 的第 1、2 章正文并入本册：`cg3` 寄存器表与 `rc10` 初值/写入口径并入 `§3.4 cg3 - hypv mode 寄存器`，hmon 说明段并入 `§4.4 cfx_hmon - hypervisor monitor`；hmon 异常原因表不再重复，引 `§4.1`/`§3.6`。依据原话：「请把 DADAO-13 的第一章第二章移动至 DADAO-12，DADAO-13 只保留个引用就行。」
+- `DADAO-13` 的第 1、2 章正文并入本册：`cg3` 寄存器表与 `rc10` 初值/写入口径并入本册的 cg3 寄存器表，hmon 说明段并入本册的 cfx_hmon 说明段；hmon 异常原因表不再重复，引相关寄存器表与现场寄存器表。依据原话：「请把 DADAO-13 的第一章第二章移动至 DADAO-12，DADAO-13 只保留个引用就行。」
 
 - 屏障指令 `fence cfxHA, immu18`：`cfx0`/`cfx_umon` 表示 all cfx，`cfx1`–`cfx63` 指定 cfx；资源域顺序只约束本 hart，不等待 DMA。
 - cfx 编号调整：`cfx5` 为 `cache`（原 `cfx6` 迁入）；`cfx6`–`cfx14`、`cfx19`–`cfx61` 保留。
@@ -1286,12 +1298,12 @@ if temp_allowed != 0 and inner_run_mode <= cfx_hart_async_switch_run_mode:
 - cfxha 重编号与作用域统一（2026-11-05）：`cfx_pmem`/`cfx_llc`/`cfx_time` 改为 **32/33/34**；保留集改为 **`6–14`、`16–31`、`35–61`**；作用域新增 **`cfx16`–`cfx31` per-task**（申请后使用、用完释放，不随上下文切换保存/恢复），`cfx32`–`cfx63` per-system、`cfx0`–`cfx15` per-hart 不变；`cfx_pmem` SRAM 核内基址随之变为 **`0x83ff_0000_0000`**（内部偏移仍 `0x3ff_0000_0000`）。
 - 异常进入流程重写：同步异常统一按「当前运行模式 monitor」路由（`CFXPERM`/`CFXREG`/`CFXMEM`/`ILLI` 等）；`CFXTRAP` 仍进入目标 cfx，`CFXESC` 仍进入当前 cfx；删除同步异常的独立 cfx 屏蔽层；同步异常全部不可屏蔽，不再使用异常原因掩码与不可屏蔽掩码；未映射页归当前 monitor 的 `CFXMEM`，页权限拒绝归 `CFXPERM`（该两级归并口径已由本 rc 的「扁平位图」条取代）；monitor 原因编号沿用 DADAO 位索引，不再使用 `PTWERR` 作为 monitor 原因；异步中断统一进入 `cfx_hart`（现场/来源掩码/pending 在 `cg9`，帧活动期不嵌套，见本 rc 首个列表项）；具体调度细节列入后续修订。
 - 删除无效屏蔽寄存器定义：`switch_cfx_mask`（`cg0`–`cg3` `rc9`）、`excp_cause_mask`（`cg0`–`cg3` `rc11`）、`excp_prev_cfx_mask`（`cg5` `rc1`）、`excp_cause_nonmaskable`（`cg5` `rc63`）保留编号并标为 `reserved`（访问 ⇒ `CFXREG`）；删除内部 `inner_cfx_mask`；`escape` 不再恢复 cfx 屏蔽状态，`global_cfx_intr_mask` 的 trap 保存/escape 恢复保留（不影响异步投递）；monitor 的 `cfx_intr_mask`/`excp_pending` 保留编号（异步投递不再使用）。
-- 页表异常原因表同步：页表未映射（L1/L2 `P = 0`、SPF/GPF 对应小页位为 0、fragment 缺失）与 A/D 回写失败归当前运行模式 monitor 的 `CFXMEM`（A/D 的 `cause_info` = PTE 物理地址），HSJU 与 R/W/X 不符归 `CFXPERM`；删除 `cfx_ptw` 的 `PTWERR`/`NUPERM`–`NRPERM`/`IGPTRAP`–`DSPFTRAP` 原因，`§4.5` 只保留 `CFXTRAP`/`CFXESC`，`§3.6` 的 `1 << 7` 在 `cfx_ptw` 标保留；`§2.2` 对应步骤只改原因名与目标，优先级顺序不变。（本条的分层归并口径已由本 rc 的「扁平位图」条取代。）
-- 异常原因编号改为**分层编码**：`excp_cause_id[15:0]` 为 cause one-hot（11 项，编码与位索引一字不变），`[31:16]` 保留给未来新的大类 cause（当前必须全 0），子原因按 **wyde** 分段——wyde2 `[47:32]` 专供 `CFXPERM`（低字节 `[39:32]` 8 位权限原因、`[47:40]` 保留）、wyde3 `[63:48]` 专供 `CFXMEM`（低字节 `[55:48]` 8 位缺失类、`[56] ADWBFAIL`、`[57] NONPTW`、`[63:58]` 保留）。`CFXPERM` 时 wyde3 必须全 0、`CFXMEM` 时 wyde2 必须全 0、其它 cause 两个 wyde 都必须全 0（归属不符按未列出位被错误触发处理）；handler 分别用 `(cause_id >> 32) & 0xFFFF` / `(cause_id >> 48) & 0xFFFF` 取子原因。`CFXMEM`/`CFXPERM` 的 `cause_info` 恒为地址（`cfxtrap`/`cfx2rd`/`cfx2rc` 拒绝时 = 触发指令地址，与 `excp_cause_ip` 同值）。`§3.6` 增两个 wyde 的表，`§2.2.6` 七步优先级逐步对应子原因位，`§4.1`–`§4.6` 的 `CFXMEM`/`CFXPERM` 行注明 `cause_info` 与子原因指针；退出码编码不受影响（仍取低位 cause 索引）。（本条的分层编码已由本 rc 的「扁平位图」条取代。）
-- `§2.1` 校验示例笔误修正：`size = 64 KiB` ⇒ `start = 0x3ff_ffff_0000`、`size = 4 MiB` ⇒ `start = 0x3ff_ffc0_0000`（原文各少一组 `FF`）；`start = 2^42 − size` 规则不变。
+- 页表异常原因表同步：页表未映射（L1/L2 `P = 0`、SPF/GPF 对应小页位为 0、fragment 缺失）与 A/D 回写失败归当前运行模式 monitor 的 `CFXMEM`（A/D 的 `cause_info` = PTE 物理地址），HSJU 与 R/W/X 不符归 `CFXPERM`；删除 `cfx_ptw` 的 `PTWERR`/`NUPERM`–`NRPERM`/`IGPTRAP`–`DSPFTRAP` 原因，cfx_ptw 异常原因表只保留 `CFXTRAP`/`CFXESC`，现场寄存器表的 `1 << 7` 在 `cfx_ptw` 标保留；地址转换对应步骤只改原因名与目标，优先级顺序不变。（本条的分层归并口径已由本 rc 的「扁平位图」条取代。）
+- 异常原因编号改为**分层编码**：`excp_cause_id[15:0]` 为 cause one-hot（11 项，编码与位索引一字不变），`[31:16]` 保留给未来新的大类 cause（当前必须全 0），子原因按 **wyde** 分段——wyde2 `[47:32]` 专供 `CFXPERM`（低字节 `[39:32]` 8 位权限原因、`[47:40]` 保留）、wyde3 `[63:48]` 专供 `CFXMEM`（低字节 `[55:48]` 8 位缺失类、`[56] ADWBFAIL`、`[57] NONPTW`、`[63:58]` 保留）。`CFXPERM` 时 wyde3 必须全 0、`CFXMEM` 时 wyde2 必须全 0、其它 cause 两个 wyde 都必须全 0（归属不符按未列出位被错误触发处理）；handler 分别用 `(cause_id >> 32) & 0xFFFF` / `(cause_id >> 48) & 0xFFFF` 取子原因。`CFXMEM`/`CFXPERM` 的 `cause_info` 恒为地址（`cfxtrap`/`cfx2rd`/`cfx2rc` 拒绝时 = 触发指令地址，与 `excp_cause_ip` 同值）。现场寄存器表增两个 wyde 的表，异常检查优先级的七步逐步对应子原因位，各 cfx 异常原因表的 `CFXMEM`/`CFXPERM` 行注明 `cause_info` 与子原因指针；退出码编码不受影响（仍取低位 cause 索引）。（本条的分层编码已由本 rc 的「扁平位图」条取代。）
+- 校验示例笔误修正：`size = 64 KiB` ⇒ `start = 0x3ff_ffff_0000`、`size = 4 MiB` ⇒ `start = 0x3ff_ffc0_0000`（原文各少一组 `FF`）；`start = 2^42 − size` 规则不变。
 - 多元素**内存**指令的精确性例外：`ldm.*`/`stm.*`（含 rf 形式，SimRISC-01）不再要求无副作用——处理多个元素的过程中触发同步异常时，此前已处理的元素**允许已经生效**，目的寄存器/内存可能已被部分更新；异常原因码仍须与触发元素一致、`excp_cause_ip` 仍指向该指令。寄存器类多元素指令（`rd2rd`/`rb2rb`/`rb2rd`/`rd2rb`/`ra2rd`/`rd2ra`、`rd2rf`/`rf2rd`/`rf2rf`、`ftcls`/`focls`）**不适用**该例外、仍为精确异常；整段预检是**允许的更强行为**、软件不得依赖；单元素 `ld`/`st` 仍须精确。
 - `ldm` 的地址寄存器不得落入传送范围：传送范围在 RD 组时索引寄存器为 `rdHC`、在 RB 组时基址寄存器为 `rbHB`（`起始 <= 地址寄存器 < 起始 + immu6`）⇒ `ILLI`；`stm` 允许该重叠（只读传送范围、不写寄存器）；RA/RF 形式结构性不可能重叠。原「允许重叠、地址按原始 `rdHC` 计算」口径作废，本例外改以「地址寄存器不被传送过程改写」为前提。
-- `cg5 rc1` 由 `reserved` 改为 `excp prev cfx code`（`cfx_⟨cfxname⟩_excp_prev_cfx_code`，RW，初值 0）：`§5.2` 第 5 步硬件陷入时保存异常前的 `inner_cfx_code`，`§5.3` 第 2 步 `escape` 恢复，使 `inner_cfx_code` 与 `inner_run_mode` 同进退。动机：同步异常帧内到达异步事件（如 `TIMER`）时，`§5.2` 第 6 步会把 `inner_cfx_code` 改写为目标 cfx，该帧随后的 `escape` 命中 `§5.3` 第 0 步的目标错误检查（`cfxha != inner_cfx_code` ⇒ `CFXESC`），无法返回被中断的上下文；影响：`escape` 后 `inner_cfx_code` 回到进入前值（嵌套各层逐层回退），`§3.6` 表与 `§5.2`/`§5.3` 伪代码同步。
+- `cg5 rc1` 由 `reserved` 改为 `excp prev cfx code`（`cfx_⟨cfxname⟩_excp_prev_cfx_code`，RW，初值 0）：同步进入第 5 步硬件陷入时保存异常前的 `inner_cfx_code`，退出流程第 2 步 `escape` 恢复，使 `inner_cfx_code` 与 `inner_run_mode` 同进退。动机：同步异常帧内到达异步事件（如 `TIMER`）时，同步进入第 6 步会把 `inner_cfx_code` 改写为目标 cfx，该帧随后的 `escape` 命中退出流程第 0 步的目标错误检查（`cfxha != inner_cfx_code` ⇒ `CFXESC`），无法返回被中断的上下文；影响：`escape` 后 `inner_cfx_code` 回到进入前值（嵌套各层逐层回退），现场寄存器表与同步进入/退出伪代码同步。
 
 ### 0.7.2（2026-10-26）
 

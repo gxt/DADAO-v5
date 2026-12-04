@@ -429,7 +429,7 @@ Kaiwu-Vast 的用户地址空间顶为 `TASK_SIZE`；记 `sp_top` 为内核/加�
 ### 0.9.4（2026-12-02）
 
 - 与 AEE 同步版本号（互锁组一致）；本册正文不变。
-- 新增 §3.5「进程初始上下文（Kaiwu-Vast Linux）」：以初始栈顶 `sp_top` 为基准，`[sp_top-0x10000, sp_top)` 为 MemRAS、`ra0.MRPTR=sp_top-8`/`RACNT=0`，初始栈数据放在 MemRAS 之下；`sp_top` 随栈随机化移动；供内核/模拟器统一实现（2026-12-02）。
+- 新增「进程初始上下文（Kaiwu-Vast Linux）」：以初始栈顶 `sp_top` 为基准，`[sp_top-0x10000, sp_top)` 为 MemRAS、`ra0.MRPTR=sp_top-8`/`RACNT=0`，初始栈数据放在 MemRAS 之下；`sp_top` 随栈随机化移动；供内核/模拟器统一实现（2026-12-02）。
 
 ### 0.9.3（2026-10-26）
 

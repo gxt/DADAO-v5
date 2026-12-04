@@ -660,20 +660,20 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 ### 0.4.11（未发布）
 
-- **FPGA 形态 `SYS_EXIT` 可返回放核轮询（内容改，版本仍 0.4.11）**：`§5.5` 增两形态退出后行为——仿真形态停机语义不变（译码短路，不适用返回）；FPGA 形态在 `EXIT_BLOCK`（`+0x30`/`+0x38`）、`SIGNATURE` 与控制台输出落定后，允许 `cfx_hmon`/runtime **返回放核轮询**而非永久停机，顺序为「**结果先落定，再返回**」。宿主以「`EXIT_BLOCK` 有效（`+0x30` 原因码非 0）+ 退出请求已在 `tohost`/`fromhost` 应答」判完成，再执行 **`MAILBOX` 撤销**（清为全零）并重写以触发下一例；放核握手可重复，power 须先观察到撤销边沿。`§6.2.1`（`EXIT_BLOCK` 有效性提交字、`MAILBOX` 重放、握手可重复）、`§6.4`（退出按形态收尾）、`§7` 同步；版本号不变。
-- **semihosting 未打开标准句柄 `1`/`2` 的写出 sink（内容改，版本仍 0.4.11）**：`§5.3` 明确**未打开的标准句柄 `1` → console（stdout sink，同 `SYS_WRITEC`/`SYS_WRITE0`）、未打开的标准句柄 `2` → 宿主 stderr**；已由 guest 打开的句柄仍以打开者为准、行为不变，`SYS_ISTTY` 的 isatty 语义不受影响。服务号值、其余服务与调用约定不变（用户 2026-12-04 裁定 B）。
+- **FPGA 形态 `SYS_EXIT` 可返回放核轮询（内容改，版本仍 0.4.11）**：semihosting 一节增两形态退出后行为——仿真形态停机语义不变（译码短路，不适用返回）；FPGA 形态在 `EXIT_BLOCK`（`+0x30`/`+0x38`）、`SIGNATURE` 与控制台输出落定后，允许 `cfx_hmon`/runtime **返回放核轮询**而非永久停机，顺序为「**结果先落定，再返回**」。宿主以「`EXIT_BLOCK` 有效（`+0x30` 原因码非 0）+ 退出请求已在 `tohost`/`fromhost` 应答」判完成，再执行 **`MAILBOX` 撤销**（清为全零）并重写以触发下一例；放核握手可重复，power 须先观察到撤销边沿。`EXIT_BLOCK` 有效性提交字与 `MAILBOX` 重放、握手可重复、退出按形态收尾、退出码等内容同步；版本号不变。
+- **semihosting 未打开标准句柄 `1`/`2` 的写出 sink（内容改，版本仍 0.4.11）**：semihosting 一节明确**未打开的标准句柄 `1` → console（stdout sink，同 `SYS_WRITEC`/`SYS_WRITE0`）、未打开的标准句柄 `2` → 宿主 stderr**；已由 guest 打开的句柄仍以打开者为准、行为不变，`SYS_ISTTY` 的 isatty 语义不受影响。服务号值、其余服务与调用约定不变（用户 2026-12-04 裁定 B）。
 
-- **`SYS_CLOSE` 标准句柄与 `SYS_ELAPSED` 时基口径（内容改）**：`§5.3` 明确关闭未打开的标准句柄 `1`/`2` 为 no-op（返回 `0`、句柄仍可写），已打开句柄正常关闭；`SYS_ELAPSED`/`SYS_TICKFREQ` 的 tick 由实现定义（QEMU 可返回宿主时钟，gem5/chipyard 返回仿真 tick），不得作性能/超时判据，测试按指令数/周期自检、不逐秒比对。服务号值、其余服务与调用约定不变。
+- **`SYS_CLOSE` 标准句柄与 `SYS_ELAPSED` 时基口径（内容改）**：semihosting 一节明确关闭未打开的标准句柄 `1`/`2` 为 no-op（返回 `0`、句柄仍可写），已打开句柄正常关闭；`SYS_ELAPSED`/`SYS_TICKFREQ` 的 tick 由实现定义（QEMU 可返回宿主时钟，gem5/chipyard 返回仿真 tick），不得作性能/超时判据，测试按指令数/周期自检、不逐秒比对。服务号值、其余服务与调用约定不变。
 
-- **semihosting 限定 `cfx_hmon` + 交付机制两形态（内容改，版本仍 0.4.11）**：`§5.1` 判定收紧为 **`cfxha == 3`（`cfx_hmon`）且 `immu18[17:8] == 0x3FF`**；其它 `cfxha` 落在 `0x3FF00–0x3FFFF` 不再是 semihosting，按一般 trap 处理（Tiny 上为未实现 cfx ⇒ `ILLI`）。新增「交付机制」：仿真保持译码短路（宿主应答者/DPI，`§5.4`）；FPGA 正常执行 `trap` 进入 hmon 向量，由 `cfx_hmon` 按「hmon 转发四步」经 `tohost`/`fromhost`（`§6.4`）与宿主通信（`rd16` 服务号、`rb16` 参数、`rd8` 结果、`escape` 回 `trap + 4`）。`§4.1`/`§4.3`/`§5`/`§5.4`/`§6.4` 同步；旧口径「与 `cfxha` 无关」仅保留为历史对照。版本号不变（用户未认可升版）。
+- **semihosting 限定 `cfx_hmon` + 交付机制两形态（内容改，版本仍 0.4.11）**：semihosting 判定收紧为 **`cfxha == 3`（`cfx_hmon`）且 `immu18[17:8] == 0x3FF`**；其它 `cfxha` 落在 `0x3FF00–0x3FFFF` 不再是 semihosting，按一般 trap 处理（Tiny 上为未实现 cfx ⇒ `ILLI`）。新增「交付机制」：仿真保持译码短路（宿主应答者/DPI）；FPGA 正常执行 `trap` 进入 hmon 向量，由 `cfx_hmon` 按「hmon 转发四步」经 `tohost`/`fromhost` 与宿主通信（`rd16` 服务号、`rb16` 参数、`rd8` 结果、`escape` 回 `trap + 4`）。相关内容同步；旧口径「与 `cfxha` 无关」仅保留为历史对照。版本号不变（用户未认可升版）。
 
 ### 0.4.10（未发布，被 0.4.11 取代）
 
-- **umon 64 KiB 措辞更正（内容改，语义不变）**：`§1.1` 的 Vast 地址空间表删除 umon 64 KiB 的 SRAM 条目（它不属任何 cfx）；`0x03ff_0000_0000` 的 64 KiB 改记为**内存窗口顶部的 umon 保留区（VA，经 PTW）**，不再称 `cfx0` 的 SRAM——`cfx0` 没有 42 位内部空间，其 `cg6` 16 块全 `exists = 0`。`§1.1` 的「64 KiB mode SRAM 内部布局」与「三个 mode SRAM 各一份」、U 态测试落点、`§3` 的 SRAM 块与 `§6.4` 的结果通道表述同步改为「smon/hmon SRAM + umon 保留区（VA）」。
+- **umon 64 KiB 措辞更正（内容改，语义不变）**：Vast 地址空间表删除 umon 64 KiB 的 SRAM 条目（它不属任何 cfx）；`0x03ff_0000_0000` 的 64 KiB 改记为**内存窗口顶部的 umon 保留区（VA，经 PTW）**，不再称 `cfx0` 的 SRAM——`cfx0` 没有 42 位内部空间，其 `cg6` 16 块全 `exists = 0`。「64 KiB mode SRAM 内部布局」与「三个 mode SRAM 各一份」、U 态测试落点、SRAM 块与结果通道表述同步改为「smon/hmon SRAM + umon 保留区（VA）」。
 
 ### 0.4.9（未发布，被 0.4.10 取代）
 
-- **`SYS_ISTTY` 标准句柄改按底层 isatty（内容改）**：`§5.3` 明确已打开文件/设备返回真实 isatty（普通文件恒 `0`），未打开标准句柄 `0`/`1`/`2` 返回底层设备/宿主控制台的真实 isatty，不再硬编码 `1`；服务表其余条目与调用约定不变。
+- **`SYS_ISTTY` 标准句柄改按底层 isatty（内容改）**：semihosting 一节明确已打开文件/设备返回真实 isatty（普通文件恒 `0`），未打开标准句柄 `0`/`1`/`2` 返回底层设备/宿主控制台的真实 isatty，不再硬编码 `1`；服务表其余条目与调用约定不变。
 
 ### 0.4.8（未发布，被 0.4.9 取代）
 
@@ -681,33 +681,33 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 ### 0.4.7（2026-11-29）
 
-- **结果通道冻结与 `MAILBOX` 迁移（内容改，版本仍 0.4.7）**：`MAILBOX` 迁至 **`0x0100`**（magic 不变 `0xDADA_0000_0000_ADAD`；大端字节序列 `DA DA 00 00 00 00 AD AD`，高半 `0xDADA0000` 落 `+0x100`–`+0x103`、低半 `0x0000ADAD` 落 `+0x104`–`+0x107`；写序仍为 payload → `VERSION = 1` → 低半 → 高半）；原 `0x0020`–`0x002F` 改保留（全零）。主 SRAM 增 `tohost@0x0110`、`fromhost@0x0118` 与参数块 `0x0140`–`0x017F`（8 × 64 位），`0x0108`–`0x010F`、`0x0120`–`0x013F`、`0x0180`–`0x07FF` 保留全零。新增 `§6.4`：命令字大端 `device[63:56]` / `cmd[55:48]` / `payload[47:0]`，`device = 0xFF`（semihosting）、`cmd = 0`（请求）、`payload` = 参数块 SRAM 绝对地址；参数块 word0 = 服务号、word1–7 = 参数；宿主轮询 `tohost != 0` → 执行 → 返回值写回 word0 → 清 `tohost` → 写 `fromhost`（原样回显 `device`/`cmd`、`payload = 1`）；退出仅走 `SYS_EXIT`/`SYS_EXIT_EXTENDED` 写 `EXIT_BLOCK`，不用 payload 低位退出标志。`Kaiwu-Vast` 的 `umon`/`smon`/`hmon` 三个 SRAM 各一份同偏移布局。`§1.1`/`§6.2`/`§6.2.1` 同步；版本号不变。
+- **结果通道冻结与 `MAILBOX` 迁移（内容改，版本仍 0.4.7）**：`MAILBOX` 迁至 **`0x0100`**（magic 不变 `0xDADA_0000_0000_ADAD`；大端字节序列 `DA DA 00 00 00 00 AD AD`，高半 `0xDADA0000` 落 `+0x100`–`+0x103`、低半 `0x0000ADAD` 落 `+0x104`–`+0x107`；写序仍为 payload → `VERSION = 1` → 低半 → 高半）；原 `0x0020`–`0x002F` 改保留（全零）。主 SRAM 增 `tohost@0x0110`、`fromhost@0x0118` 与参数块 `0x0140`–`0x017F`（8 × 64 位），`0x0108`–`0x010F`、`0x0120`–`0x013F`、`0x0180`–`0x07FF` 保留全零。新增结果通道约定：命令字大端 `device[63:56]` / `cmd[55:48]` / `payload[47:0]`，`device = 0xFF`（semihosting）、`cmd = 0`（请求）、`payload` = 参数块 SRAM 绝对地址；参数块 word0 = 服务号、word1–7 = 参数；宿主轮询 `tohost != 0` → 执行 → 返回值写回 word0 → 清 `tohost` → 写 `fromhost`（原样回显 `device`/`cmd`、`payload = 1`）；退出仅走 `SYS_EXIT`/`SYS_EXIT_EXTENDED` 写 `EXIT_BLOCK`，不用 payload 低位退出标志。`Kaiwu-Vast` 的 `umon`/`smon`/`hmon` 三个 SRAM 各一份同偏移布局。相关内容同步；版本号不变。
 
-- **`Kaiwu-Tiny` 放核握手冻结（内容改）**：`MAILBOX` magic 定为 `0xDADA_0000_0000_ADAD`（大端字节序列 `DA DA 00 00 00 00 AD AD`；高半 `0xDADA0000`、低半 `0x0000ADAD`，半字写序写反 / 半字小端写入 / 8 B 全反转均不匹配）；loader 写入顺序固定为 payload → `VERSION = 1` → `MAILBOX` 低半 `0x0000ADAD` → 高半 `0xDADA0000`，`MAILBOX` 为最后提交字；power 仅在 `VERSION == 1` 且 `MAILBOX == magic` 时放核，否则无限轮询（不设超时、不写 park 标记）；`VERSION` 宽度 8 B 转正。新增 TSI 地址过滤：Tiny 下宿主只可读写 `cfx_power` 的 SRAM（`0xffff_ff00_0000`–`0xffff_ff03_ffff`），BootROM、hmon SRAM 与其它 cfx 内部空间一律拒绝。`§1.1`/`§6.2`/`§6.2.1` 同步；版本号不变（是否升版待定）。
+- **`Kaiwu-Tiny` 放核握手冻结（内容改）**：`MAILBOX` magic 定为 `0xDADA_0000_0000_ADAD`（大端字节序列 `DA DA 00 00 00 00 AD AD`；高半 `0xDADA0000`、低半 `0x0000ADAD`，半字写序写反 / 半字小端写入 / 8 B 全反转均不匹配）；loader 写入顺序固定为 payload → `VERSION = 1` → `MAILBOX` 低半 `0x0000ADAD` → 高半 `0xDADA0000`，`MAILBOX` 为最后提交字；power 仅在 `VERSION == 1` 且 `MAILBOX == magic` 时放核，否则无限轮询（不设超时、不写 park 标记）；`VERSION` 宽度 8 B 转正。新增 TSI 地址过滤：Tiny 下宿主只可读写 `cfx_power` 的 SRAM（`0xffff_ff00_0000`–`0xffff_ff03_ffff`），BootROM、hmon SRAM 与其它 cfx 内部空间一律拒绝。相关内容同步；版本号不变（是否升版待定）。
 
 - **随 SEE 现场寄存器与 PTW 编码重排（内容改，版本仍 0.4.7-rc）**：共有寄存器改为 cg4 = 同步异常现场、cg5 = 出口异常现场（`rc0`–`rc3`）、cg6 = 内部空间描述、cg7 = 配置/计数与 scratch；PTW 缺失/权限/PTE 访问失败统一为 `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 细节；`cfx_time` = cfx62、`cfx_uart` = cfx61、`cfx_llc` 删除，Tiny 的「不实现 cfx」清单同步。**测试机地址/启动/退出语义不变**。
 
-- **`Kaiwu-Tiny` 硬件几何与启动 ABI 重定**（内容改，版本仍 0.4.7-rc）：BootROM **8 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_1fff`；power ≤2 KiB@`0x0000`、hmon 源 ≤3 KiB@`0x0800`、保留区 `0x1400`–`0x1EFF`、表 48 B@`0x1F00`、保留尾 `0x1F30`–`0x1FFF`），hmon SRAM **8 KiB**（code ≤3 KiB@`0x0000`、data 256 B@`0x0C00`、stack@`0x0D00`–`0x1FFF`、`SP = 0x0fff_0000_2000`），主 SRAM **256 KiB**（`VERSION`@`0x0000`、`MAILBOX`@`0x0100`、`EXIT_BLOCK`@`0x0030`（退出码 `+0x38`）、`DUMP`@`0x0800`（`0x800`，四组 `rd/rb/ra/rf`，`rd0` = status、`rb0` = ip）、`SIGNATURE`@`0x1000`（`0x800`）、`ENTRY`/raw@`0x2000`、`guard_lo`@`0x38000`、`STACK`@`0x39000`（24 KiB，`SP = 0x3F000`）、`MemRAS`@`0x3F000`（4 KiB，`MRPTR = 0x40000`））。应用入口与 raw 基址由 `0xffff_ff01_0100`/`0xffff_ff01_0000` 改为 `0xffff_ff00_2000`（`kernel_reserved = 0`），`SP` 由 `0xffff_ff7e_ff00` 改为 `0xffff_ff03_f000`，`image_window = 0x2_0000`；power 放核前须同时检查 `VERSION == 1` 与 `MAILBOX` magic。`§1.1`/`§2`/`§3` 的 `cg7` BootROM 块/`§6`/`§6.2` 同步；Tiny 的 8 KiB ROM 与「复位点在 ROM 起始」偏离上游 `DADAO-12 §2.1` 的 ≥64 KiB 下限与末 64 KiB 复位点，属平台约定，偏离处置不在本册。
+- **`Kaiwu-Tiny` 硬件几何与启动 ABI 重定**（内容改，版本仍 0.4.7-rc）：BootROM **8 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_1fff`；power ≤2 KiB@`0x0000`、hmon 源 ≤3 KiB@`0x0800`、保留区 `0x1400`–`0x1EFF`、表 48 B@`0x1F00`、保留尾 `0x1F30`–`0x1FFF`），hmon SRAM **8 KiB**（code ≤3 KiB@`0x0000`、data 256 B@`0x0C00`、stack@`0x0D00`–`0x1FFF`、`SP = 0x0fff_0000_2000`），主 SRAM **256 KiB**（`VERSION`@`0x0000`、`MAILBOX`@`0x0100`、`EXIT_BLOCK`@`0x0030`（退出码 `+0x38`）、`DUMP`@`0x0800`（`0x800`，四组 `rd/rb/ra/rf`，`rd0` = status、`rb0` = ip）、`SIGNATURE`@`0x1000`（`0x800`）、`ENTRY`/raw@`0x2000`、`guard_lo`@`0x38000`、`STACK`@`0x39000`（24 KiB，`SP = 0x3F000`）、`MemRAS`@`0x3F000`（4 KiB，`MRPTR = 0x40000`））。应用入口与 raw 基址由 `0xffff_ff01_0100`/`0xffff_ff01_0000` 改为 `0xffff_ff00_2000`（`kernel_reserved = 0`），`SP` 由 `0xffff_ff7e_ff00` 改为 `0xffff_ff03_f000`，`image_window = 0x2_0000`；power 放核前须同时检查 `VERSION == 1` 与 `MAILBOX` magic。地址空间、机器约定与 `cg7` BootROM 块相关内容同步；Tiny 的 8 KiB ROM 与「复位点在 ROM 起始」偏离上游 `DADAO-12` 的 ≥64 KiB 下限与末 64 KiB 复位点，属平台约定，偏离处置不在本册。
 
-- **页表权限/缺失故障改为扁平位图**（内容改，版本仍 0.4.7-rc）：按 `DADAO-12 §3.6`，PTW 权限拒绝只置 `[32]`–`[38]` 之一、PTW 缺失只置 `[48]`–`[55]` 之一、A/D 回写失败只置 `[56]`，低位 cause = 0、`CFXPERM`/`CFXMEM` 均为 0；`cfx` 来源掩码拒绝仍只置 `CFXPERM`。`§1.2`/`§3`/`§3.1` 同步；`§7.1` 增「适用范围（PTW 故障）」——monitor 退出码按低位 cause 索引编码，不承载 PTW 故障，`Kaiwu-Vast` 直接读 `excp_cause_id` 判因，`Kaiwu-Tiny` 无 PTW 不受影响。
+- **页表权限/缺失故障改为扁平位图**（内容改，版本仍 0.4.7-rc）：按 `DADAO-12`，PTW 权限拒绝只置 `[32]`–`[38]` 之一、PTW 缺失只置 `[48]`–`[55]` 之一、A/D 回写失败只置 `[56]`，低位 cause = 0、`CFXPERM`/`CFXMEM` 均为 0；`cfx` 来源掩码拒绝仍只置 `CFXPERM`。相关内容同步；退出码一节增「适用范围（PTW 故障）」——monitor 退出码按低位 cause 索引编码，不承载 PTW 故障，`Kaiwu-Vast` 直接读 `excp_cause_id` 判因，`Kaiwu-Tiny` 无 PTW 不受影响。
 
-- **`cfx5`（`cache`）由「已分配未实现」改为 `Kaiwu-Vast` 实现**（用户 2026-11-20 确认 `cfx5` 由 Vast 实现、Tiny 不实现）：Vast 实现其寄存器（`cache_exist` 按 §4.6 位定义 I/D 两侧均存在 ⇒ 读回 `0b11`、`cache_enable`、`cache_ctrl`、`cache_addr_start`、`cache_addr_size`）与维护命令；`Kaiwu-Tiny` 仍不实现（⇒ `CFXREG`/`ILLI`）。新增 `§3.2 cache（cfx5）的测试机约定`：维护命令同步完成、per-hart、`ctrl[15:14]` 的 I/D 选择位（bit15 = I、bit14 = D）与两侧全选「先 I 后 D」；cache 几何由实现决定、本册不规定；`§3` 的实现范围条目同步。版本号不变（0.4.7-rc）。
+- **`cfx5`（`cache`）由「已分配未实现」改为 `Kaiwu-Vast` 实现**（用户 2026-11-20 确认 `cfx5` 由 Vast 实现、Tiny 不实现）：Vast 实现其寄存器（`cache_exist` 按 cfx_cache 位定义 I/D 两侧均存在 ⇒ 读回 `0b11`、`cache_enable`、`cache_ctrl`、`cache_addr_start`、`cache_addr_size`）与维护命令；`Kaiwu-Tiny` 仍不实现（⇒ `CFXREG`/`ILLI`）。新增「cache（cfx5）的测试机约定」：维护命令同步完成、per-hart、`ctrl[15:14]` 的 I/D 选择位（bit15 = I、bit14 = D）与两侧全选「先 I 后 D」；cache 几何由实现决定、本册不规定；实现范围条目同步。版本号不变（0.4.7-rc）。
 
 - **测试机整机名定为 `Kaiwu`（开物），本册随之改名**（用户 2026-11-16 裁定）：册名 `Kaiwu-测试机运行环境.md`，正文整机名 `Kaiwu`、两机型 `Kaiwu-Tiny` / `Kaiwu-Vast`，QEMU 机器串 `kaiwu-tiny` / `kaiwu-vast`（不保留旧名别名）；两机型几何、复位地址、cfx 范围、异常/退出码与 semihosting 语义**逐字不变**，版本号不变。
 
-- **内核 VA 窗口改为 `[2 TiB, 3 TiB)`**（用户 2026-11-13 裁定：内核空间不从 0 开始；用户空间 `[0, 2 TiB)`；渠道 = 主会话问答）：`§6.3` 的四段固定分区整体迁入内核窗口，窗口内 `VA = PA + 2 TiB`——首张页表页 VA `0x0200_0000_0000`（`PTBR` 仍为页表页 PA 0）、boot info VA `0x0200_0001_0000`（PA 侧不变）、内核镜像区 VA `[0x0200_0010_0000, 0x0200_0400_0000)`（`kernel_base` / `e_entry` / `raw` 基址同步）、initramfs 区 VA `[0x0200_0400_0000, 0x0200_0600_0000)`；boot info 的 `ram_base` 改记内核窗口起点（VA `0x0200_0000_0000`）。`§6` 的 Vast 首张页表由「全域 4 个 512 MiB 超页」改为「内核窗口基址段 1 个 512 MiB 超页」（`VA [0x0200_0000_0000, 0x0200_2000_0000) → PA [0, 0x2000_0000)`）；物理侧（PA RAM 2 GiB、内核镜像 PA 起点 0、boot info PA `0x1_0000`、页表页 PA 0）不变。`§6.3` 的启动模型改为「预建带偏置页表 + VA 入口」，不再是身份映射。
+- **内核 VA 窗口改为 `[2 TiB, 3 TiB)`**（用户 2026-11-13 裁定：内核空间不从 0 开始；用户空间 `[0, 2 TiB)`；渠道 = 主会话问答）：内核启动 ABI 的四段固定分区整体迁入内核窗口，窗口内 `VA = PA + 2 TiB`——首张页表页 VA `0x0200_0000_0000`（`PTBR` 仍为页表页 PA 0）、boot info VA `0x0200_0001_0000`（PA 侧不变）、内核镜像区 VA `[0x0200_0010_0000, 0x0200_0400_0000)`（`kernel_base` / `e_entry` / `raw` 基址同步）、initramfs 区 VA `[0x0200_0400_0000, 0x0200_0600_0000)`；boot info 的 `ram_base` 改记内核窗口起点（VA `0x0200_0000_0000`）。地址空间一节的 Vast 首张页表由「全域 4 个 512 MiB 超页」改为「内核窗口基址段 1 个 512 MiB 超页」（`VA [0x0200_0000_0000, 0x0200_2000_0000) → PA [0, 0x2000_0000)`）；物理侧（PA RAM 2 GiB、内核镜像 PA 起点 0、boot info PA `0x1_0000`、页表页 PA 0）不变。启动 ABI 的启动模型改为「预建带偏置页表 + VA 入口」，不再是身份映射。
 
-- **semihosting 指针语义固定为 PA**（用户 2026-11-15 裁定）：`§5.2` 明写参数块指针与 `SYS_WRITEC`/`SYS_WRITE0` 的指针一律为**物理地址、不经页表翻译**，`§5.3` 服务表的其它指针字段同此口径。
+- **semihosting 指针语义固定为 PA**（用户 2026-11-15 裁定）：semihosting 一节明写参数块指针与 `SYS_WRITEC`/`SYS_WRITE0` 的指针一律为**物理地址、不经页表翻译**，服务表的其它指针字段同此口径。
 
-- **TLB 的 I/D 分表与命令作用域（用户 2026-11-20 确认）**：`§3.1` 增第四条——本机 TLB 为 I/D 两表（`DADAO-12 §4.5` 的「组织由实现决定」允许），`cfx_ptw_tlb_control` 不引入 I/D 选择位、一条命令作用于两表，判序 **I 表先、D 表后**，跨两表「条目级 + 首错即停、最多报一处失败」，`scope=VA`/`range` 对两表各自匹配；同时把首条「其余条目照常处理」订正为「其后条目一律不处理」（与 `contract-tlb` TLB-37 的遇错即停一致）。版本号不变（0.4.7-rc）。
+- **TLB 的 I/D 分表与命令作用域（用户 2026-11-20 确认）**：TLB 约定增第四条——本机 TLB 为 I/D 两表（`DADAO-12` 的「组织由实现决定」允许），`cfx_ptw_tlb_control` 不引入 I/D 选择位、一条命令作用于两表，判序 **I 表先、D 表后**，跨两表「条目级 + 首错即停、最多报一处失败」，`scope=VA`/`range` 对两表各自匹配；同时把首条「其余条目照常处理」订正为「其后条目一律不处理」（与 `contract-tlb` TLB-37 的遇错即停一致）。版本号不变（0.4.7-rc）。
 
-- **TLB 排除项撤销 + 三条测试机约定**（用户 2026-11-16 确认）：`§6.3.5` 的排除项删去「TLB 填充/失效/ASID」，改为指向 `DADAO-12 §2.2.1–§2.2.6`、`§4.5`；新增 `§3.1`——`cfx_ptw_tlb_control` 的写指令**同步完成**（回写失败在该写指令上报 `CFXMEM`、按条目级不得部分完成）、TLB 与失效命令 **per-hart**（跨 hart 一致性不在本册范围）、TLB 建模由 QEMU 机器模型承担且 `tests/arch` 探针为跨实现判据。版本不变（0.4.7-rc）。
+- **TLB 排除项撤销 + 三条测试机约定**（用户 2026-11-16 确认）：启动 ABI 的排除项删去「TLB 填充/失效/ASID」，改为指向 `DADAO-12`；新增 TLB 约定——`cfx_ptw_tlb_control` 的写指令**同步完成**（回写失败在该写指令上报 `CFXMEM`、按条目级不得部分完成）、TLB 与失效命令 **per-hart**（跨 hart 一致性不在本册范围）、TLB 建模由 QEMU 机器模型承担且 `tests/arch` 探针为跨实现判据。版本不变（0.4.7-rc）。
 
-- **`Kaiwu-Vast` 地址空间重定**（2026-11-29）：PA RAM 由 2 GiB 改为 **1 GiB**（`[0, 0x4000_0000)`）；BootROM 由 4 MiB 改为 **64 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_ffff`，复位向量 = 起始）；核内 SRAM 定为 umon/smon/hmon 各 **64 KiB**（`0x03ff_0000_0000` / `0x0bff_0000_0000` / `0x0fff_0000_0000`）、ptw/cache/hart/pmem/uart/time/power 各 **8 KiB**（`0x13ff_0000_0000` / `0x17ff_0000_0000` / `0x3fff_0000_0000` / `0x83ff_0000_0000` / `0xf7ff_0000_0000` / `0xfbff_0000_0000` / `0xffff_0000_0000`），`power` 在 Vast 设 SRAM；`§1.1` 增 64 KiB mode SRAM 与 8 KiB cfx SRAM 的内部布局；测试约定：系统态 stack 16 KiB（SRAM 内、无 guard、无 MemRAS），用户态 stack 16 MiB（PA RAM）+ 紧贴其上的 64 KiB MemRAS，测试载体按运行模式落位（U→umon / S→smon / H→hmon）；boot info `ram_size` 改为 `0x4000_0000`，首张页表保持 1 个 512 MiB 超页；`§3` 的实现范围与 cg6 块值同步。版本号由 `0.4.7-rc` 定为 **0.4.7**。
+- **`Kaiwu-Vast` 地址空间重定**（2026-11-29）：PA RAM 由 2 GiB 改为 **1 GiB**（`[0, 0x4000_0000)`）；BootROM 由 4 MiB 改为 **64 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_ffff`，复位向量 = 起始）；核内 SRAM 定为 umon/smon/hmon 各 **64 KiB**（`0x03ff_0000_0000` / `0x0bff_0000_0000` / `0x0fff_0000_0000`）、ptw/cache/hart/pmem/uart/time/power 各 **8 KiB**（`0x13ff_0000_0000` / `0x17ff_0000_0000` / `0x3fff_0000_0000` / `0x83ff_0000_0000` / `0xf7ff_0000_0000` / `0xfbff_0000_0000` / `0xffff_0000_0000`），`power` 在 Vast 设 SRAM；地址空间表增 64 KiB mode SRAM 与 8 KiB cfx SRAM 的内部布局；测试约定：系统态 stack 16 KiB（SRAM 内、无 guard、无 MemRAS），用户态 stack 16 MiB（PA RAM）+ 紧贴其上的 64 KiB MemRAS，测试载体按运行模式落位（U→umon / S→smon / H→hmon）；boot info `ram_size` 改为 `0x4000_0000`，首张页表保持 1 个 512 MiB 超页；实现范围与 cg6 块值同步。版本号由 `0.4.7-rc` 定为 **0.4.7**。
 
 ### 0.4.6（未发布，被 0.4.7-rc 取代；本段所列地址为旧值，已作废）
 
-- **新增「`Kaiwu-Vast` 内核装载与启动 ABI」（`§6.3`）**：冻结内核镜像的 ELF / raw 两条装载路径与校验规则（ELF 7 条、raw 4 条、initramfs 3 条、失败语义 2 条）、内存窗口四段固定 VA 分区（页表页 / boot info 页 / 内核镜像区 / initramfs 区）、固定 boot info 结构（VA `0x0001_0000`、`size = 0x60`、大端、15 个字段）、进入内核时的状态（`supv`、PTW 开启、`rb17` = boot info VA、`rb16` = 入口 VA、SP 未定义、其它 hart 状态未定义）。**地址术语**：ABI 地址一律 VA（`addr[41:0]`），PA 只用于页表项、`PTBR` 与 loader 写内存的那一刻；`p_vaddr` 是 VA、由 loader 按映射写入对应 PA（K0 身份映射下数值相等）。**启动模型 = 预建页表 + VA 入口**：进入内核前身份映射页表已预建且 `ptw_enable = 1`（`ptw_enable = 0` 时访存/取指直接 `CFXMEM`，不存在 MMU 关运行）。明确本机**不引入设备树**：`rb17` 与 HBI 移交约定的「设备树地址」同位，但承载 boot info，内核不得按 DTB 解析。装载的执行（宿主写内存与 boot info、装 initramfs、交给 smon）不在本版规定。
+- **新增「`Kaiwu-Vast` 内核装载与启动 ABI」**：冻结内核镜像的 ELF / raw 两条装载路径与校验规则（ELF 7 条、raw 4 条、initramfs 3 条、失败语义 2 条）、内存窗口四段固定 VA 分区（页表页 / boot info 页 / 内核镜像区 / initramfs 区）、固定 boot info 结构（VA `0x0001_0000`、`size = 0x60`、大端、15 个字段）、进入内核时的状态（`supv`、PTW 开启、`rb17` = boot info VA、`rb16` = 入口 VA、SP 未定义、其它 hart 状态未定义）。**地址术语**：ABI 地址一律 VA（`addr[41:0]`），PA 只用于页表项、`PTBR` 与 loader 写内存的那一刻；`p_vaddr` 是 VA、由 loader 按映射写入对应 PA（K0 身份映射下数值相等）。**启动模型 = 预建页表 + VA 入口**：进入内核前身份映射页表已预建且 `ptw_enable = 1`（`ptw_enable = 0` 时访存/取指直接 `CFXMEM`，不存在 MMU 关运行）。明确本机**不引入设备树**：`rb17` 与 HBI 移交约定的「设备树地址」同位，但承载 boot info，内核不得按 DTB 解析。装载的执行（宿主写内存与 boot info、装 initramfs、交给 smon）不在本版规定。
 
 ### 0.4.5（未发布，被 0.4.6-rc 取代）
 
@@ -719,25 +719,25 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 - Tiny BootROM 布局按用户 2026-11-10 裁定重划：power stub 8 KiB（`0x0000–0x1FFF`）、hmon 段 8 KiB（`0x2000–0x3FFF`，**校验阈值非目标尺寸**）、保留区 40 KiB 全零（`0x4000–0xDFFF`）、image index table 8 KiB（`0xE000–0xFFFF`）。
 
-- **Tiny hmon 装载契约**：hmon 的代码/数据**编入 BootROM 镜像**（power stub + hmon 运行段 + image index table，`§6.1`/`§6.2`）；power 把 hmon 段复制到 hmon SRAM 后 `trap` 移交。宿主 loader **不再下发 hmon 段**、也不再向 BootROM 装应用段——应用（raw/ELF）只装 SRAM，入口固定 `0xffff_ff01_0100`；表校验/装载失败即显式失败（park，不静默继续）。容量结论：64 KiB 预算 = power ≤ 4 KiB + hmon ≤ 56 KiB + 表 4 KiB，够用。QEMU 先行验证，gem5/chipyard 共用同一镜像与同一张表。
-- **`cfx2rd`/`cfx2rc` 到不同 cfxha 的口径**：reserved cfxha ⇒ `ILLI`；已分配但未实现的 cfx、以及已实现 cfx 的未定义 cg/rc ⇒ `CFXREG`；两条为编号层/寄存器层判定，互斥不冲突（引 `DADAO-12 §5.1`、`§5.2（一）`）。
+- **Tiny hmon 装载契约**：hmon 的代码/数据**编入 BootROM 镜像**（power stub + hmon 运行段 + image index table）；power 把 hmon 段复制到 hmon SRAM 后 `trap` 移交。宿主 loader **不再下发 hmon 段**、也不再向 BootROM 装应用段——应用（raw/ELF）只装 SRAM，入口固定 `0xffff_ff01_0100`；表校验/装载失败即显式失败（park，不静默继续）。容量结论：64 KiB 预算 = power ≤ 4 KiB + hmon ≤ 56 KiB + 表 4 KiB，够用。QEMU 先行验证，gem5/chipyard 共用同一镜像与同一张表。
+- **`cfx2rd`/`cfx2rc` 到不同 cfxha 的口径**：reserved cfxha ⇒ `ILLI`；已分配但未实现的 cfx、以及已实现 cfx 的未定义 cg/rc ⇒ `CFXREG`；两条为编号层/寄存器层判定，互斥不冲突（引 `DADAO-12` 指令行为说明与同步异常路由）。
 - **hmon 异常向量初值**：随 `DADAO-13` 改为「有内部 SRAM 的 cfx 以该 SRAM 起始为初值」；hmon 入口显式写入同值改为幂等、不再是向量可用的前提。
-- **退出码只定编码**：`§7.1` 删去「落点/由谁产生」类表述，只保留编码表、位域与语义映射；分段、位域与 monitor 位索引逐字不变。
+- **退出码只定编码**：退出码一节删去「落点/由谁产生」类表述，只保留编码表、位域与语义映射；分段、位域与 monitor 位索引逐字不变。
 
 ### 0.4.3（未发布，被 0.4.4-rc 取代）
 
 - Tiny `switch_run_mode` 口径澄清（2026-11-10）：写入被忽略、**寄存器保存值保持 `3`**，读回为保存值（不是「读回恒 3」的常量语义）。
 
-- **reserved cfx 集**：改为引用上游——保留 cfx 即 `DADAO-12 §1` 编号表中 `cfxname = reserved` 的编号（含 `per-task` 段中尚未分配的编号）；本册**不再列举编号**，以免与上游漂移。
-- **`excp_cause_info` 覆盖面**：本册只规定 `CFXMEM`/`ILLI`/`UNDI`/`MALIGN`/`IALIGN` 五类的 `info`；其余原因按 `DADAO-12 §4.1`，未规定者为 0。
-- **`escape` 返回 cfx**：`escape` 的**目标** cfx 恒为当前 cfx；异常帧保存 `excp_prev_cfx_code`（`cg4 rc1`，进入时保存），`escape` 退出后**当前 cfx 恢复为异常前的值**（引 `DADAO-12 §5.3` 原文与步骤 0–2）。
+- **reserved cfx 集**：改为引用上游——保留 cfx 即 `DADAO-12` 编号表中 `cfxname = reserved` 的编号（含 `per-task` 段中尚未分配的编号）；本册**不再列举编号**，以免与上游漂移。
+- **`excp_cause_info` 覆盖面**：本册只规定 `CFXMEM`/`ILLI`/`UNDI`/`MALIGN`/`IALIGN` 五类的 `info`；其余原因按 `DADAO-12`，未规定者为 0。
+- **`escape` 返回 cfx**：`escape` 的**目标** cfx 恒为当前 cfx；异常帧保存 `excp_prev_cfx_code`（`cg4 rc1`，进入时保存），`escape` 退出后**当前 cfx 恢复为异常前的值**（引 `DADAO-12` 异常退出流程原文与步骤 0–2）。
 - **Tiny `cfx_power` 寄存器**：`cg6` 空间块 0 = BootROM（`start = BootROM 起始地址 − (63 << 42)`、`size` 按 profile、`attr = R|X`）；`cg8`/`rc1`（power ctrl）Tiny 未实现 ⇒ `CFXREG`。
 - **Tiny `switch_run_mode`**：该寄存器写入被忽略（保存值保持 `3`，`hypv`），读回为寄存器保存值；异常进入强制 `hypv`，运行模式不变。
 
 ### 0.4.2（未发布，被 0.4.3-rc 取代）
 
 - **Tiny 引入 `cfx_power` + `cfx3 hmon`**：Tiny 从「不实现任何 cfx」改为实现 `cfx_power`（cfx63，启动移交）与 `cfx3 hmon`（同步异常向量）；新增 hmon SRAM `0x0fff_0000_0000`（64 KiB，cfxha 3），`addr[47:42]` 不再恒 `0x3F`；仍无 PTW/页表、不实现 smon。
-- **启动链与异常**：Tiny 启动链改为 `power → hmon → 测试本体`；hmon 启动时显式写入 `cfx_hmon_hypv_excp_vector = 0x0fff_0000_0000`（`DADAO-12 §3.4` 规定其初值由平台/实现定义，不依赖复位默认值；该初值口径已由 `0.4.4-rc` 改为「初值 = hmon SRAM 起始」）；`CFXMEM`/`ILLI`/`UNDI`/`MALIGN`/`IALIGN` 进 hmon 向量（`excp_cause` 见 `§4.4`），`IALIGN` 时 IP 停留在非法地址；删除「fault 直接映射退出码」口径。
+- **启动链与异常**：Tiny 启动链改为 `power → hmon → 测试本体`；hmon 启动时显式写入 `cfx_hmon_hypv_excp_vector = 0x0fff_0000_0000`（`DADAO-12` 规定其初值由平台/实现定义，不依赖复位默认值；该初值口径已由 `0.4.4-rc` 改为「初值 = hmon SRAM 起始」）；`CFXMEM`/`ILLI`/`UNDI`/`MALIGN`/`IALIGN` 进 hmon 向量（`excp_cause` 见 hmon 异常原因表），`IALIGN` 时 IP 停留在非法地址；删除「fault 直接映射退出码」口径。
 - **semihosting**：`trap` 判定只依赖 `immu18`（`0x3FF00–0x3FFFF` 为 semihosting）；示例统一写 `trap cfx_hmon`，非 semihosting 的 `trap cfx_hmon` 进 hmon 向量。
 
 ### 0.4.1（未发布，被 0.4.2-rc 取代）
@@ -771,12 +771,12 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 **④ 异常**
 
-- **`escape` 编码**：唯一操作数为 `cfxHA`；编码字段 `imms18` 必须为 0（SBZ），非 0 ⇒ `ILLI`（§4.2、`DADAO-12 §5.1`）。
+- **`escape` 编码**：唯一操作数为 `cfxHA`；编码字段 `imms18` 必须为 0（SBZ），非 0 ⇒ `ILLI`（`DADAO-12` 指令行为说明）。
 
 **⑤ 退出码**
 
 - **三段式退出码**：guest `0x00`–`0x3F` / `0x40`–`0x7F`；其它 cfx `0x80`–`0xBF`（`bit5:0` = cfxHA）；monitor `0xC0`–`0xFF`（`bit5:4` = 运行模式、`bit3:0` = DADAO 异常位索引）。补全 monitor 11 个位索引，删除旧的单公式派生与「未映射」独立码。
-- **退出码表位置**：由 §1.2（越界访问与越界取指异常）迁至 §7.1（退出码（测试机约定））；§1.2 只保留内存 / 越界异常语义，退出码分段、位域、monitor 位索引与落点逐字不变。
+- **退出码表位置**：由越界访问与越界取指异常一节迁至退出码（测试机约定）一节；原节只保留内存 / 越界异常语义，退出码分段、位域、monitor 位索引与落点逐字不变。
 
 **⑥ cfx 体系**
 
@@ -788,7 +788,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 **⑦ semihosting**
 
-- **入口判定**：改为 `immu18[17:8] == 0x3FF`（`0x3FF00–0x3FFFF`），原按 `immu18` 高位两比特的判定作废；§4.1 / §4.3 的一般 trap / semihosting 分界、§5.1 判定与调用示例同步；`HBI_<name>_INIT`（`0x30001`）落在该区之外，按一般 trap 进入目标 cfx 向量。
+- **入口判定**：改为 `immu18[17:8] == 0x3FF`（`0x3FF00–0x3FFFF`），原按 `immu18` 高位两比特的判定作废；一般 trap 与 semihosting 的分界、`escape` 判定与调用示例同步；`HBI_<name>_INIT`（`0x30001`）落在该区之外，按一般 trap 进入目标 cfx 向量。
 
 **⑧ 其它**
 
@@ -797,23 +797,23 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 ### 0.3.1（2026-10-16）
 
-- 正文术语 `PC` 统一为 **`IP`**（`IP` = 当前正在执行的指令的地址，见 SimRISC-00）：§4.3 两条路对照与 §5.4 返回机制（semihosting 走 `IP += 4`）。
+- 正文术语 `PC` 统一为 **`IP`**（`IP` = 当前正在执行的指令的地址，见 SimRISC-00）：两条路对照与返回机制（semihosting 走 `IP += 4`）。
 
 ### 0.3.0（2026-10-11）
 
-- §1.1：唯一 RAM 段基址由全 0（`0x0000_0000_0000`，cfxha 0）迁到 `0xFC00_0000_0000`（cfxha 63 / `power`）；容量不变（16 MiB）。
+- 唯一 RAM 段基址由全 0（`0x0000_0000_0000`，cfxha 0）迁到 `0xFC00_0000_0000`（cfxha 63 / `power`）；容量不变（16 MiB）。
 
 ### 0.2.1（2026-10-09）
 
-- §1.1 收敛为 RAM@0 唯一 RAM 段（删旧 RAM 段与 exit-port；§5.5/§7 记 exit-port 已删）。
+- 收敛为 RAM@0 唯一 RAM 段（删旧 RAM 段与 exit-port；相应处记 exit-port 已删）。
 
 ### 0.2.0（2026-10-09）
 
-- semihosting 返回寄存器统一为 `rd8`（§5.2/§5.4；指针返回 `rb31`→`rb8`）。
+- semihosting 返回寄存器统一为 `rd8`（指针返回 `rb31`→`rb8`）。
 
 ### 0.1.1（2026-10-08）
 
-- §1 越界路由 / RAM@0 容量口径。
+- 越界路由 / RAM@0 容量口径。
 
 ### 0.1.0（2026-10-07）
 

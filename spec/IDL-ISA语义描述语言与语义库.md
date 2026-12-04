@@ -454,19 +454,19 @@ UDB 本身若干转写错误（溢出判据、无符号比较、qNaN 置 NV、�
 
 - **随 SEE 现场寄存器重排同步引用**：`cfx_escape_enter` 的出口意图改为 `cg5 rc0`–`rc3`（`rc0`/`rc1`/`rc2`/`rc3`），同步入口记录/原因字段为 `cg4 rc0`–`rc5`；异步源增加 `UART`（cfxha 61，`cg16` bit32/33）。语义不变，仅寄存器编号与源集合对齐 SEE 0.8.1。
 
-- **语言层位宽与符号派生**：§1.1 增补字面量（含 `N'sd…`/`'s…`/`0s` 有符号字面量）、拼接与复制、加宽乘 `` `* ``、
+- **语言层位宽与符号派生**：增补字面量（含 `N'sd…`/`'s…`/`0s` 有符号字面量）、拼接与复制、加宽乘 `` `* ``、
   无位宽字面量、语言层 `/`、`%` 的除零与有符号溢出、`for` 迭代与嵌套作用域的规则；二元运算结果宽度与
   「赋值到更窄 `Bits<N>` 取低 N 位」按本项目口径固化（`U04`–`U10` 从「未定义」转「已定义」）。
 
-- **控制流写回**：`jump` 把 `target` 的**完整 64 位**写回 `rb0`（`[63:48]` 保留进位、不强制清 0），取指取低 48 位；`ip()` 不再假定高 16 位为 0（与 `SimRISC-06 §1/§2` 及三执行机一致）。
-- **浮点库**：新增 `idl/lib/fp.idl`（ft/binary32 族，§4.7）；`render.py` 的「已声明函数」扫描面加 `idl/lib/*.idl`（含 `?` 后缀的函数名）。fo/binary64 族同库追加：位操作底座 + 64 位整型转换 + `fo_to_ft`/`ft_to_fo` + `is_dp_*` 谓词；算术 `fo_add`/`fo_sub`/`fo_mul`/`fo_div`/`fo_muladd`/`fo_sqrt`、取整/缩放、以及 `ft_rem`/`fo_rem` 取余；§4.7 指针同步扩到两族 + 取余。
-- **ft 族补正**：f32 舍入原语的 tininess 改「舍入后」检测（IEEE 754-2019 §7.5）；`ft_sqrt`/`round_ft_to_integral` 的类型层缺陷修掉（函数体 type_check 0 例外）；补 `i32_to_fo`/`ui32_to_fo`（精确转换）与 `ft_scale`（scaleB）。
-- **异常退出改用出口意图**：§4.6 `cfx_escape_enter` 改为 `escape cfxHA`（`imms18` 必须 0，SBZ 非零 ⇒ ILLI），从当前 cfx 的 `cg5 rc8`–`rc11` 出口意图返回（`rc8`/`rc9` 恢复模式与 cfx、`rc10` 返回地址、`rc11` 整字恢复目标模式 monitor 的 `cg15 rc3`）；不设帧有效位。目标模式不得升权、目标 cfx 未实现或无 monitor ⇒ 当前 cfx 的 `CFXESC`。同步与异步共用该出口。§4.6 增「异步捕获」口径：源身份 = 源 cfxha（15/32）、源侧 `cg16 rc16/17/18`（mask/pending/ack，`TIMER` 另有 `rc0 ENABLE`/`rc1 cmp`）、`cfx_hart cg15 rc0`–`rc5` 入口记录 + `rc14/rc15` 配置（`rc14` 兼运行模式上限）、来源掩码在当前运行模式 monitor 的 `cg15 rc3`、逐源判定多源合并、pending 只有 ack 才清、每次进入整体覆盖；异步只写 `cg15 rc0`–`rc4` 与 hart `cg5 rc8`–`rc11`。
+- **控制流写回**：`jump` 把 `target` 的**完整 64 位**写回 `rb0`（`[63:48]` 保留进位、不强制清 0），取指取低 48 位；`ip()` 不再假定高 16 位为 0（与 `SimRISC-06` 及三执行机一致）。
+- **浮点库**：新增 `idl/lib/fp.idl`（ft/binary32 族）；`render.py` 的「已声明函数」扫描面加 `idl/lib/*.idl`（含 `?` 后缀的函数名）。fo/binary64 族同库追加：位操作底座 + 64 位整型转换 + `fo_to_ft`/`ft_to_fo` + `is_dp_*` 谓词；算术 `fo_add`/`fo_sub`/`fo_mul`/`fo_div`/`fo_muladd`/`fo_sqrt`、取整/缩放、以及 `ft_rem`/`fo_rem` 取余；语义库指针同步扩到两族 + 取余。
+- **ft 族补正**：f32 舍入原语的 tininess 改「舍入后」检测（IEEE 754-2019）；`ft_sqrt`/`round_ft_to_integral` 的类型层缺陷修掉（函数体 type_check 0 例外）；补 `i32_to_fo`/`ui32_to_fo`（精确转换）与 `ft_scale`（scaleB）。
+- **异常退出改用出口意图**：`cfx_escape_enter` 改为 `escape cfxHA`（`imms18` 必须 0，SBZ 非零 ⇒ ILLI），从当前 cfx 的 `cg5 rc8`–`rc11` 出口意图返回（`rc8`/`rc9` 恢复模式与 cfx、`rc10` 返回地址、`rc11` 整字恢复目标模式 monitor 的 `cg15 rc3`）；不设帧有效位。目标模式不得升权、目标 cfx 未实现或无 monitor ⇒ 当前 cfx 的 `CFXESC`。同步与异步共用该出口。语义库增「异步捕获」口径：源身份 = 源 cfxha（15/32）、源侧 `cg16 rc16/17/18`（mask/pending/ack，`TIMER` 另有 `rc0 ENABLE`/`rc1 cmp`）、`cfx_hart cg15 rc0`–`rc5` 入口记录 + `rc14/rc15` 配置（`rc14` 兼运行模式上限）、来源掩码在当前运行模式 monitor 的 `cg15 rc3`、逐源判定多源合并、pending 只有 ack 才清、每次进入整体覆盖；异步只写 `cg15 rc0`–`rc4` 与 hart `cg5 rc8`–`rc11`。
 
 ### 0.1.0（初版后修订）
 
-- **语义库 v1**：`ip()` 改 `Bits<64>`（高 16 位恒 0），`jump` 只写回 `target[47:0]`；§3 补「按 wyde 写 = 切片赋值」；§4.6 补 `inner_cfx_code`/`cfx_frame_valid`/`cfx_escape_enter`（异常退出）、`cfx_read`/`cfx_write`（cfx 寄存器访问，权限由 SEE 寄存器表描述）与 `cfx_fence`（无 body）。
+- **语义库 v1**：`ip()` 改 `Bits<64>`（高 16 位恒 0），`jump` 只写回 `target[47:0]`；寄存器模型补「按 wyde 写 = 切片赋值」；语义库补 `inner_cfx_code`/`cfx_frame_valid`/`cfx_escape_enter`（异常退出）、`cfx_read`/`cfx_write`（cfx 寄存器访问，权限由 SEE 寄存器表描述）与 `cfx_fence`（无 body）。
 
 ### 0.0.1（初版）
 
-- **初版**：确立「`.idl` 为源、spec 块为渲染结果」的方向；语法基线（§1）、命名约定（§2）、寄存器模型（§3，数组式 + `fo`/`ft` 视图）、语义库（§4，UDB 同名 `read_memory`/`write_memory`/`fetch_memory`/`is_naturally_aligned`、三参 `raise`、`ras_*`、`reservation_*`）、扩展提案（§5，采纳 0 条）与 `idlc` 评估（§6）。
+- **初版**：确立「`.idl` 为源、spec 块为渲染结果」的方向；语法基线、命名约定、寄存器模型（数组式 + `fo`/`ft` 视图）、语义库（UDB 同名 `read_memory`/`write_memory`/`fetch_memory`/`is_naturally_aligned`、三参 `raise`、`ras_*`、`reservation_*`）、扩展提案（采纳 0 条）与 `idlc` 评估。

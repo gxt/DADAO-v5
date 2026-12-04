@@ -66,9 +66,9 @@ S-mode 内核入口通过 `rb17` 获取设备树指针；`rb16` 为入口地址�
 
 - 与 SEE 的异步模型修订同步（内容改，版本仍 `0.1.4-rc`）：异步来源掩码改在**当前运行模式 monitor** 的 `cg8 rc1`（`cfx_<monitor>_async_intr_mask`，位 = 源 cfxha、0=允许/1=屏蔽、复位全 1），`cfx_hart cg9` 只保留 pending 与现场；`cg0`–`cg3` 的 `rc4` 不定义（保留）；`trap`/`escape` 不再保存、恢复掩码。**HBI 功能码与调用约定不变**。
 
-- §3 初始化约定改为两轴权限模型：四类同步来源 mask 初值 `0xFFFF_FFFF_FFFF_FFF7`（hmon `0x7FFF_FFFF_FFFF_FFF7`），`cfx_hart cg9` 的异步来源 mask 全 1；`trap` 由目标 cfx 的 `cfxtrap` 源位授权。
-- §3 初始化与移交删除独立 cfx 屏蔽层（`inner_cfx_mask`/`switch_cfx_mask`/`excp_prev_cfx_mask`）：异步中断的来源掩码、pending 与现场统一在 `cfx_hart cg9`（`async_global_intr_mask` 与四个 `async_<mode>_intr_mask` 初值全 1），monitor 不再承担异步，`escape` 不再恢复屏蔽状态。
-- §3 补充：`HBI_<name>_INIT`（`0x30001`）不落在 semihosting 区（`0x3FF00–0x3FFFF`），按一般 trap 进入目标 cfx 向量。
+- 初始化约定改为两轴权限模型：四类同步来源 mask 初值 `0xFFFF_FFFF_FFFF_FFF7`（hmon `0x7FFF_FFFF_FFFF_FFF7`），`cfx_hart cg9` 的异步来源 mask 全 1；`trap` 由目标 cfx 的 `cfxtrap` 源位授权。
+- 初始化与移交删除独立 cfx 屏蔽层（`inner_cfx_mask`/`switch_cfx_mask`/`excp_prev_cfx_mask`）：异步中断的来源掩码、pending 与现场统一在 `cfx_hart cg9`（`async_global_intr_mask` 与四个 `async_<mode>_intr_mask` 初值全 1），monitor 不再承担异步，`escape` 不再恢复屏蔽状态。
+- 补充：`HBI_<name>_INIT`（`0x30001`）不落在 semihosting 区（`0x3FF00–0x3FFFF`），按一般 trap 进入目标 cfx 向量。
 
 ### 0.1.3（2026-10-26）
 

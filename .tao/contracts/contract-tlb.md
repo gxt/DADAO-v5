@@ -63,7 +63,7 @@
 
 ## §8 异常路由、`cause_info` 与 PTW 细节位
 
-- TLB-31 **路由**：TLB 命中与页表步进产生的异常都进**当前运行模式 monitor**（`user→cfx0`、`jail→cfx1`、`supv→cfx2`、`hypv→cfx3`），不进入 `cfx_ptw` 自身向量。[DADAO-12 §2.2.6 异常检查优先级][DADAO-12 §5.2 异常进入流程]
+- TLB-31 **路由**：TLB 命中与页表步进产生的异常都进**当前运行模式 monitor**（`user→cfx0`、`jail→cfx1`、`supv→cfx2`、`hypv→cfx3`），不进入 `cfx_ptw` 自身向量。[DADAO-12 §2.2.6 异常检查优先级][DADAO-12 §5.2 同步异常进入流程]
 - TLB-32 **函数映射**：页表未映射（L1/L2 `P = 0`、SPF/GPF 对应位 = 0）、HSJU 或 R/W/X 不符、A/D 回写失败统一为同步 cause `PTWFAULT`（`1<<15`），细节在 `cfx_ptw cg8 rc4` 的 16 位 one-hot（缺失 `MISS*`、权限 `NU/NJ/NS/NH/NR/NW/NXPERM`、回写 `PTWACCERR`）；`CFXMEM`/`CFXPERM` = 0。[DADAO-12 §2.2.6 异常检查优先级][DADAO-12 §2.2.5 操作系统页管理]
 - TLB-33 **`cause_info` 恒为地址**：`CFXMEM` = 被访问的核内地址；`PTWFAULT` = 访问的 VA（`PTWACCERR` 时 = PTE 物理地址）；`CFXPERM` 按 §8 的地址三形态（`cfxmem` 轴访存地址 / `cfxexe` 目标 IP / `cfxtrap`、`cfx2rd`、`cfx2rc` 触发指令地址）。[DADAO-12 §3.5 cg4 - 同步异常现场寄存器]
 - TLB-34 **PTW 故障细节位**：`excp_cause_id` 只置 `PTWFAULT`（`1<<15`），细节在 `cfx_ptw cg8 rc4` 的 16 位 one-hot——缺失 `bit0`–`bit7`（`MISSIGP`/`MISSISP`/`MISSIGPF`/`MISSISPF`/`MISSDGP`/`MISSDSP`/`MISSDGPF`/`MISSDSPF`）、权限 `bit8`–`bit14`（`NUPERM`/`NJPERM`/`NSPERM`/`NHPERM`/`NRPERM`/`NWPERM`/`NXPERM`）、`bit15` `PTWACCERR`；`[63:16]` 保留。`excp_cause_id[31:16]`/`[63:32]` 恒 0；`PTWFAULT` 与 `PTWACCERR` 不互换。逐位见 `contract-see §6.1.1`。[DADAO-12 §3.5 cg4 - 同步异常现场寄存器][DADAO-12 §2.2.6 异常检查优先级][ADR-0062 D1/D3]

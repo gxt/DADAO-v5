@@ -728,12 +728,12 @@ syscall_handler、illi_handler 等具体处理函数由操作系统实现。
 
 ### 0.8.4（2026-12-04）
 
-- **随 SEE/SBI 互锁组升 0.8.4**：semihosting 的 `SYS_CLOSE` 标准句柄 no-op 与 `SYS_ELAPSED` 时基口径落在 `Kaiwu §5.3`；本册 SBI 功能码、入参、返回值与调用约定不变。
-- **（内容改，版本仍 0.8.4）**：`SBI_PMEM_GET_PM_COUNT` 的 PM 区域数定义为 `popcount(cfx_pmem_exist)`（`§8` 同步），与 SEE `§4.8` 位图定义互锁。SBI 功能码、入参、返回值与调用约定不变。
+- **随 SEE/SBI 互锁组升 0.8.4**：semihosting 的 `SYS_CLOSE` 标准句柄 no-op 与 `SYS_ELAPSED` 时基口径落在 `Kaiwu`；本册 SBI 功能码、入参、返回值与调用约定不变。
+- **（内容改，版本仍 0.8.4）**：`SBI_PMEM_GET_PM_COUNT` 的 PM 区域数定义为 `popcount(cfx_pmem_exist)`（内容同步），与 SEE 位图定义互锁。SBI 功能码、入参、返回值与调用约定不变。
 
 ### 0.8.3（2026-12-03）
 
-- **随 SEE/SBI 互锁组升 0.8.3**：semihosting `SYS_ISTTY` 的标准句柄语义落在 `Kaiwu §5.3`；本册 SBI 功能码、入参、返回值与调用约定不变。
+- **随 SEE/SBI 互锁组升 0.8.3**：semihosting `SYS_ISTTY` 的标准句柄语义落在 `Kaiwu`；本册 SBI 功能码、入参、返回值与调用约定不变。
 
 ### 0.8.2（2026-12-02）
 
@@ -743,7 +743,7 @@ syscall_handler、illi_handler 等具体处理函数由操作系统实现。
 
 - **随 SEE 现场寄存器重排（内容改，定版 0.8.1）**：调用返回地址取出口意图 `cg5 rc2`（原 `rc10`）；同步入口记录与原因字段改为 `cg4 rc0`–`rc5`（原 `cg5`），`cg5` 只保留出口意图 `rc0`–`rc3`；暂存寄存器改 `cg7`（原 `cg6`）。异步 handler 用 hart 的 `cg5 rc0`–`rc3` 返回。**SBI 功能码、入参、返回值与调用约定不变**。
 
-- **页表故障统一为 `PTWFAULT` + `cfx_ptw cg8 rc4`（内容改，定版 0.8.1）**：删除 `[56] ADWBFAIL` 与高位位图口径；PTE 物理访问/回写失败 = 同步 cause `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 的 `PTWACCERR`（bit15），`excp_cause_info` = PTE 物理地址。§4 委托段、§5.2/§5.3 同步。
+- **页表故障统一为 `PTWFAULT` + `cfx_ptw cg8 rc4`（内容改，定版 0.8.1）**：删除 `[56] ADWBFAIL` 与高位位图口径；PTE 物理访问/回写失败 = 同步 cause `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 的 `PTWACCERR`（bit15），`excp_cause_info` = PTE 物理地址。委托段与同步进入/退出相关条目内容同步。
 
 - **cfx 编号与 UART 实例（内容改，定版 0.8.1）**：`cfx_time` = 62、`cfx_uart` = 61；删除 LLC 管理章（`cfx_llc` 删除、33/34 归 reserved），后续章号顺延；UART 只保留 UART32/UART33（`cfx_uart_uart32_regs`/`cfx_uart_uart33_regs`），UART 中断作为异步源 cfxha 61 统一进入 `cfx_hart`。`cfx_hart` 不再有 IPI；`cfx_power` 的系统控制只经功能调用写 `cfx_power_ctrl`，不再有异常原因行。
 
@@ -751,15 +751,15 @@ syscall_handler、illi_handler 等具体处理函数由操作系统实现。
 
 ### 0.8.0（2026-11-26）
 
-- **返回改 `escape cfxha` / `cg5` 重排（内容改，定版 0.8.0）**：随 SEE 的异步 escape 修订，SBI 返回不再带 `imms18` 偏移——被调方执行 `escape cfxha`（返回地址取 `cg5 rc10`），需返回 `trap` 下一条时先把 `rc10` 写为 `excp_cause_ip + 4`；§1 与各示例同步。`cg5` 字段随 SEE 重排（`rc0`–`rc3` 入口记录只读、`rc4`/`rc5` cause id/info、`rc8`–`rc11` 出口意图）并删除原来的统一 pending 字段；`cfx_uart` 的中断示例改用其自己的 UART 寄存器判源。**功能码、入参、返回值与错误码未变**。
+- **返回改 `escape cfxha` / `cg5` 重排（内容改，定版 0.8.0）**：随 SEE 的异步 escape 修订，SBI 返回不再带 `imms18` 偏移——被调方执行 `escape cfxha`（返回地址取 `cg5 rc10`），需返回 `trap` 下一条时先把 `rc10` 写为 `excp_cause_ip + 4`；本册约定与各示例同步。`cg5` 字段随 SEE 重排（`rc0`–`rc3` 入口记录只读、`rc4`/`rc5` cause id/info、`rc8`–`rc11` 出口意图）并删除原来的统一 pending 字段；`cfx_uart` 的中断示例改用其自己的 UART 寄存器判源。**功能码、入参、返回值与错误码未变**。
 
-- 页表异常编码随 SEE 改为**扁平位图**（内容改，版本仍 `0.8.0`）：§4 委托段与 §5.1/§5.3 的 `CFXMEM`/`CFXPERM` 旧归并改为——未映射只置 `[48]`–`[55]` 之一、A/D 回写失败只置 `[56] ADWBFAIL`、权限拒绝只置 `[32]`–`[38]` 之一，低位 cause = 0、`CFXMEM`/`CFXPERM` = 0；`§5.3` 标题同步。**SBI 语义未变**（功能码、入参、返回值与调用约定均不变）；页表异常位图口径见 SEE 册 §3.6。
+- 页表异常编码随 SEE 改为**扁平位图**（内容改，版本仍 `0.8.0`）：委托段与同步进入/退出条目的 `CFXMEM`/`CFXPERM` 旧归并改为——未映射只置 `[48]`–`[55]` 之一、A/D 回写失败只置 `[56] ADWBFAIL`、权限拒绝只置 `[32]`–`[38]` 之一，低位 cause = 0、`CFXMEM`/`CFXPERM` = 0；异常退出一节标题相应更新。**SBI 语义未变**（功能码、入参、返回值与调用约定均不变）；页表异常位图口径见 SEE 册。
 
 - 与 SEE 的异步捕获缓冲修订同步（内容改，版本仍 `0.8.0-rc`）：异步入口示例不再用 `escape` 返回——`cfx_hart cg9` 只是进入瞬间的捕获缓冲，示例改为「关中断窗口把 `cg9` + GPR 搬到本任务现场 → `trap cfx_smon`」并以 `trap cfx_smon, 0x0` 终结（不返回本处，返回走 smon/umon 正常路径）；删除旧的同步定时器入口 `cfx_hart_timer_int`（定时器/PMEM_DMA 异步中断只走 `cg9 rc5` 异步向量）。`escape imms18=2` 编码仍合法但不作为异步返回，`imms18=3` ⇒ `ILLI` 不变。源身份（cfxha 15/32）、来源掩码（monitor `cg8 rc1`）、同一界多源一次性捕获均不变。**SBI 语义未变**（功能码、入参、返回值与调用约定均不变）。
 
 - 与 SEE 的异步模型修订同步（内容改，版本仍 `0.8.0-rc`）：同步入口示例只保留 `CFXTRAP` 分支；新增异步入口示例，按 `cfx_hart cg9 async_src_frame` 的源 cfxha 位（`TIMER`=15、`PMEM_DMA`=32）回源 cfx 读寄存器，并用 `escape cfx_hart, [async_cause_ip, 8]` 释放帧。异步源不再使用宏 cause 17/18、不占 `excp_cause_id`；来源掩码在**当前运行模式 monitor** 的 `cg8 rc1`。**SBI 语义未变**（功能码、入参、返回值与调用约定均不变）。
 
-- 与 SEE 同步：异步投递模型由 SEE 册定为 **hart-first**（所有异步源统一投递 `cfx_hart`，现场/来源掩码/pending 在其 `cg9`；投递与返回语义见 SEE 册 §5.2、§3.9）；**SBI 语义未变**（功能码、入参、返回值与调用约定均不变）。异步 cause 号改**宏 cause 空间 `[31:16]`**（`TIMER = 1<<17`、`PMEM_DMA = 1<<18`），与 `[15:0]` 同步 cause 不撞号。不兼容语义变更，版本升 **0.8.0**。
+- 与 SEE 同步：异步投递模型由 SEE 册定为 **hart-first**（所有异步源统一投递 `cfx_hart`，现场/来源掩码/pending 在其 `cg9`；投递与返回语义见 SEE 册）；**SBI 语义未变**（功能码、入参、返回值与调用约定均不变）。异步 cause 号改**宏 cause 空间 `[31:16]`**（`TIMER = 1<<17`、`PMEM_DMA = 1<<18`），与 `[15:0]` 同步 cause 不撞号。不兼容语义变更，版本升 **0.8.0**。
 
 - cfx 初始化示例由 `global_cfx_mask` 改为按目标 cfx 的 `cfxtrap` 来源 mask 授权（位索引=源 cfx）。
 

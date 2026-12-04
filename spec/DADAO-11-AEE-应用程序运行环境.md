@@ -103,7 +103,7 @@ Dadao中的octa是64位，即8字节，而gas中的.octa定义的数据是16字�
 
 ### 0.9.4（2026-12-02）
 
-- §3 地址空间布局按单 PTBR + 16 位 ASID 收口：删除「32 个 PTBR / 按 PTBR 划分 TLB 集合」表述，进程切换示例改用 `cfx_ptw_tlb_asid` 与 `cfx_ptw_tlb_control`（`op`/地址范围/`ASID_ANY`）；全局页（PTE `G = 1`）跨 ASID 保留。
+- 地址空间布局按单 PTBR + 16 位 ASID 收口：删除「32 个 PTBR / 按 PTBR 划分 TLB 集合」表述，进程切换示例改用 `cfx_ptw_tlb_asid` 与 `cfx_ptw_tlb_control`（`op`/地址范围/`ASID_ANY`）；全局页（PTE `G = 1`）跨 ASID 保留。
 
 ### 0.9.3（2026-10-26）
 

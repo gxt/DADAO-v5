@@ -84,3 +84,7 @@
 ## 10. spec 措辞改动的下游解析器自检（MUST）
 
 spec/契约正文的措辞或章节编号改动可能打断下游解析器（`tests/arch/power/power_vast.py` 曾以 `### 3.9` 作上一节的边界、`tests/arch/hart/check_cfx15.py` 有两处文案断言，`ISS-m16-002`）：此类任务收尾**必须**跑 `make check-arch-self-test`（L1，已在 `make check` 内；即 `run_arch.py --self-test`，不启动模拟器）并 rc=0，方可交付验收。
+
+## 11. 变更记录不引用章节号（MUST）
+
+`spec/` 各册「附录：版本与变更记录」条目**不得**出现章节号（`§x.y`）与「某章节同步/一致」类表述（需要时写「内容同步」），由 `make check-spec-changelog` 门控。

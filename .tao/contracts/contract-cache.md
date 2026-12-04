@@ -17,7 +17,7 @@
 - CACHE-01 **归属**：cache 维护属 `cfx5`（`cfx_cache`），与 `cfx4`（`cfx_ptw`）的 TLB 是**两套独立状态**；维护接口只有 `cfx_cache_ctrl` 控制字，不另设独立的 cache 维护指令。[DADAO-12 §1. 运行模式与核芯功能扩展][DADAO-12 §4.6 cfx_cache - cache organization]
 - CACHE-02 **以 PA 为键**：cache 以**物理地址（PA）**索引与匹配，不是按 VA 索引，因此控制字与寄存器里**没有 ASID 维度**。[DADAO-12 §4.6 cfx_cache - cache organization]
 - CACHE-03 **寄存器位**：`cfx_cache_exist` = `cg8 rc0`（RO）、`cfx_cache_enable` = `cg8 rc8`（RW）、`cfx_cache_ctrl` = `cg8 rc9`（WO、写即执行）、`cfx_cache_addr_start` = `cg8 rc10`（RW，完整 56 位物理地址 `PA[55:0]`）、`cfx_cache_addr_size` = `cg8 rc11`（RW，字节数）。[DADAO-12 §4.6 cfx_cache - cache organization]
-- CACHE-04 **其余 rc 保留**：`cg8` 的其余 rc 保留，对该 cfx 的已实现寄存器组合之外的访问（含保留 rc）⇒ `CFXREG`。[DADAO-12 §4.6 cfx_cache - cache organization][DADAO-12 §5.2 异常进入流程]
+- CACHE-04 **其余 rc 保留**：`cg8` 的其余 rc 保留，对该 cfx 的已实现寄存器组合之外的访问（含保留 rc）⇒ `CFXREG`。[DADAO-12 §4.6 cfx_cache - cache organization][DADAO-12 §5.2 同步异常进入流程]
 - CACHE-05 **组织由实现决定**：cache 的容量、行大小、组数、替换策略与是否把 I/D 分为两个独立存储体，全部由实现决定；本合约只固定软件可观测的寄存器语义与命令效果。[DADAO-12 §4.6 cfx_cache - cache organization]
 
 ## §2 存在与使能
@@ -33,7 +33,7 @@
 - CACHE-11 **判序**：先判选择位、再判操作，最后才判范围编码与操作数。[DADAO-12 §4.6 cfx_cache - cache organization][spec-decision]
 - CACHE-12 **`[15:14] = 00` 无条件 no-op**：不报异常，且**不检查**范围编码与 `addr_size`（`[3:2] = 11` 或 `PA 区间` 且 `size = 0` 在该情形下同样不报）；`addr_start`/`addr_size` 均被忽略。[DADAO-12 §4.6 cfx_cache - cache organization][spec-decision]
 - CACHE-13 **`op = none` 无条件 no-op**：不报异常，且**不检查**范围编码与 `addr_size`；选择位、`addr_start`、`addr_size` 均被忽略。[DADAO-12 §4.6 cfx_cache - cache organization][spec-decision]
-- CACHE-14 **非法编码/操作数**：仅在「选中至少一侧」且操作非 `none` 时校验——`[3:2] = 11`，或 `PA 区间` 且 `addr_size = 0` ⇒ `CFXREG`（`cause_info` = 指令编码）。[DADAO-12 §4.6 cfx_cache - cache organization][DADAO-12 §5.2 异常进入流程]
+- CACHE-14 **非法编码/操作数**：仅在「选中至少一侧」且操作非 `none` 时校验——`[3:2] = 11`，或 `PA 区间` 且 `addr_size = 0` ⇒ `CFXREG`（`cause_info` = 指令编码）。[DADAO-12 §4.6 cfx_cache - cache organization][DADAO-12 §5.2 同步异常进入流程]
 
 ## §4 范围匹配
 
@@ -54,7 +54,7 @@
 
 - CACHE-24 **同步完成**：`cfx_cache_ctrl` 的写指令**同步完成**——指令返回即生效，其后的访存必见维护结果；无 busy/done 位、无异步完成信号。[DADAO-12 §4.6 cfx_cache - cache organization][spec-decision]
 - CACHE-25 **唯一失败是 `CFXREG`**：维护命令没有可观察的失败状态位；唯一的失败是编码/操作数非法触发的 `CFXREG`（CACHE-14），按判序（CACHE-11）它发生在任何维护动作之前 ⇒ 不存在「部分完成」的可观测状态，不需要命令级重试协议。[DADAO-12 §4.6 cfx_cache - cache organization][spec-decision]
-- CACHE-26 **路由**：`CFXREG` 进**当前运行模式 monitor**（`user→cfx0`、`jail→cfx1`、`supv→cfx2`、`hypv→cfx3`），不进入 `cfx_cache` 自身向量；`cfx_cache` 自身只报 `CFXTRAP`/`CFXESC`。[DADAO-12 §5.2 异常进入流程][DADAO-12 §4.6 cfx_cache - cache organization]
+- CACHE-26 **路由**：`CFXREG` 进**当前运行模式 monitor**（`user→cfx0`、`jail→cfx1`、`supv→cfx2`、`hypv→cfx3`），不进入 `cfx_cache` 自身向量；`cfx_cache` 自身只报 `CFXTRAP`/`CFXESC`。[DADAO-12 §5.2 同步异常进入流程][DADAO-12 §4.6 cfx_cache - cache organization]
 
 ## §7 测试机约定（per-hart 与实现范围）
 

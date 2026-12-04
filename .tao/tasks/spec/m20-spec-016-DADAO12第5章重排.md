@@ -6,7 +6,7 @@
 **可并行分片**：否（同一 spec 册 + 同一 `contract-see.md` + 同一 `check_spec_changelog.py` 串行；spec/ 变更须单写者）
 **预估**：6–8 h
 **档位**：大改（复核 ≤60 min）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地
 
 ## 用户授权（2026-12-04；spec/ 改动须留授权原话，`docs/Process-06` §2）
@@ -82,16 +82,45 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：运行期证据脚本 `run.sh` 全 PASS、rc=0（含注入 4 例：改回旧标题 / 附录塞 `§` / 塞「第 5 章同步」→ 断言红 → `cp`+md5 还原 → 回绿）。共同门控 8 项 rc=0：`check-spec-drift`/`check-spec-changelog`/`check-spec-numbering`/`check-contract-spec-facts`/`check-manifests-guard`/`check-knowledge-refs`/`check-spec-refs`/`check-arch-self-test`。
+**修改文件**：`spec/DADAO-12`、`spec/DADAO-11`、`spec/DADAO-13`、`spec/DADAO-21`、`spec/DADAO-22`、`spec/DADAO-23`、`spec/IDL-ISA…`、`spec/Kaiwu…`、`spec/SimRISC-00`、`spec/Toolchain-01`、`spec/.manifests.toml`（10 册 sha 重算）、`.tao/contracts/contract-see.md`、`.tao/contracts/contract-cache.md`、`.tao/contracts/contract-isa.md`、`.tao/contracts/contract-syscall.md`、`.tao/contracts/contract-tlb.md`、`tools/spec/check_spec_changelog.py`、`docs/Process-06-…`、本任务书；另 `run.sh` / `ref-mapping.md` 落运行期证据目录。
+**验收结果**：`grep '^### 5\.'` 恰 4 行（5.1/5.2 同步异常进入流程/5.3 异步中断进入流程/5.4 异常退出流程）；第 5 章开头 3 行旧→新对照表；`0.8.4` 未升号并新增重排条目；DADAO-12 正文 27 处、contract-see 47 处引用按语义迁移（映射表+计数+待复核清单见运行期 `ref-mapping.md`；无法判定 0 处）；10 册附录原 109 行含 `§` 全部清理（变更记录段 0 处 `§`、0 处章节同步措辞）；11 处契约引用已按映射迁移（`contract-cache` L20/36/57；`contract-isa` L1207；`contract-syscall` L113/116/117/121/157/163；`contract-tlb` L66）。
+**新发现/坑**：① 任务给的宽正则 `第?[0-9…]+(章|节)[^。]*(同步|一致)` 会把本任务要求的 `第 5 章重排…5.2 同步异常进入流程` 判红，已收窄为「章/节后紧邻（可隔『的/内容』）同步/一致」谓词形态并在脚本注释说明；② 只删章节指针会让长句出现「与 的」「由）；」等断句，逐行人工改写 29 行并保留历史事实/版本号；③ 第 5 章内容完整性用「去标题/去引用后行多重集比对」自检，仅预期差异（引用、标题、新增小节导语）。
+**遗留问题**：无。原 `check-spec-refs` 11 处红已全部修复（仅改指向 DADAO-12 第 5 章的契约引用）。**未迁移清单**（范围外：用户仅授权改 DADAO-12 内部 + contract-see，命中均可对照到新节名、非阻断）：`tests/`/`tools/`/`components/` 的其它同名节号；`spec/Kaiwu` 正文 10 行 11 处旧标题引用（`[DADAO-12 §5.2 异常进入流程]`×8、`[§5.3 异常退出流程]`×2、`[§5.4 异步中断进入与退出]`×1）。
+**复核**：第 1 轮 Accepted（2026-12-04；28/0、标题恰 4 行、内容多重集比对无丢失、10 册附录 0 处 §）。
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
-（自审意见、问题、判决及 finding 处置）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| `check-spec-refs` 因 4 个范围外合约旧标题引用而红 | ✅已修 | 4 份契约 11 处 DADAO-12 §5.x 引用按映射迁移（仅第五章节引用） | `make check-spec-refs` rc=0（0 violations）；run.sh 复跑 PASS |
+| 宽正则误伤 0.8.4 新条目 | ✅已修 | 断言 8 用谓词形态 + 注释说明 | 注入「第 5 章同步」红、正常条目绿 |
+| 自动删指针产生断句残渣 | ✅已修 | 29 行人工改写（保持事实/版本号） | 10 册附录独立扫描 0 `§`、0 章节同步；逐行 diff 复核 |
+| 结构重排可能丢规则 | ✅已修 | 仅标题/引用/新增小节导语变化 | 去标题去引用后行多重集：仅 5 类预期差异 |
+| 10 册 sha 未同步 | ✅已修 | `spec/.manifests.toml` 重算 10 条 | `check-manifests-guard` PASS |
+| 注入/还原纪律 | ✅已修 | `cp`+md5，未用 git 还原 | run.sh 4 例注入均红→还原 md5 相同→回绿 |
 
 #### 第 1 轮 reviewer 验收
-（独立重跑、约束核验、判决）
+
+**证据脚本审核**：逐条核 `run.sh`——A1–A5、B1–B3、8 项门控、INJ-A/B1/B2 均有可达 FAIL 路径，无恒真/两支同果；断言捕被检命令自身退出码（无管道吞码）；仓库根判据用 cwd 推 `git rev-parse --show-toplevel` 与 `git worktree list` 首项比较，**在主工作树实跑**输出 `refusing to run in the main worktree`、rc=2（已验证会拒绝）。
+
+**重跑记录（均为我的真实输出）**
+- 自跑运行期证据目录内 `run.sh`：`ALL CHECKS PASSED`、`EXIT=0`（A1 4 行标题、A2 对照表 3 行、A3 `0.8.4`、A4/A5 旧标题 0、B1/B2 绿、GATE 8 项 rc=0、INJ-A/B1/B2 红 → md5 相等 → 回绿）。
+- 独立注入①：往 `spec/Toolchain-01` 附录塞 `§5.4` → `check-spec-changelog` **FAIL rc=2**（`L525 变更记录条目出现章节号 §`）；`cp` 还原 md5 `0512a0d5…` 相等 → rc=0。
+- 独立注入②：`DADAO-12` 标题改回 `### 5.4 异步中断进入与退出` → `check-spec-numbering` **rc=2**（编号重复/不连续 3 处）+ `check-spec-refs` **rc=2**（20 处 `[DADAO-12 §5.3 异步中断进入流程]` 节标题未找到）；`cp` 还原 md5 `4ecce5cf…` 相等 → 4 行标题、numbering rc=0。
+- 8 项门控（drift/changelog/numbering/contract-spec-facts/manifests-guard/knowledge-refs/spec-refs/arch-self-test）在我自跑的 `run.sh` 内逐项 rc=0。
+
+**内容核验**
+- `grep '^### 5\.'` 恰 4 行（5.1 指令行为说明 / 5.2 同步异常进入流程 / 5.3 异步中断进入流程 / 5.4 异常退出流程）；3 行旧→新对照表位于 `## 5.` 之后、`### 5.1` 之前、无 §5.2 行；`## 5.` 标题未换。
+- 第 5 章去标题去 `§5.x` 后行多重集比对（HEAD vs 工作树，271→279 行）：差异仅 6 类旧句（引用拆分为「进入见 §5.3、退出见 §5.4」、导语「本节冻结」→「第 5 章冻结」、`(七)` 标题拆分）+ 新增 7 行对照表/小节导语；进入四步、exit 出口意图、异步 pending/ack 段落均在位，**无丢失、无重复**。
+- 语义抽核内部 24 处 `§5.3/§5.4`：异步进入/掩码判定 → `§5.3`，escape 出口/返回 → `§5.4`，与映射一致；`Kaiwu §5.3`（Kaiwu 自身节号）未被误改，Kaiwu 全部 hunk 落在附录段之后（正文 0 处）。
+- 契约 11 处逐条对照：cache L20/36/57、isa L1207、syscall L113/116/117/121/157/163、tlb L66，全部是 `§5.2` 补「同步」或 `§5.3 异常退出流程`→`§5.4`，映射正确。
+- 10 册附录独立扫描：`§` 0 处、章节同步/一致谓词 0 处、字面「章节同步」0 处；册头版本 diff 为空（仍 `0.8.4`）；140 行改写逐行复核仅删章节指针，历史事实/日期/版本号未改。
+- `spec/.manifests.toml` 23 条 sha256 与现场重算逐一相等；`docs/Process-06` 新增 §11 写作规则一句（由 `check-spec-changelog` 门控）。
+
+**约束核验**：独立 worktree、未提交 git；未用 `git checkout/restore/stash`、未用 `pkill -f`（还原一律 `cp`+md5 对账）；完成区 7 行 ≤30；本记录无 `.work`/`/tmp` 运行期路径（写「运行期证据目录内的 `run.sh`」）；审查前后 `git status --porcelain -uall` md5 均 `0b57dc70…`，变更集 19 文件与完成区「修改文件」声明一致，无额外残留。本记录写入后重跑 `make check-knowledge-refs` rc=0。
+
+**判决：Accepted**
+- finding（不阻断，交 architect 收尾改完成区）：完成区「未迁移清单」只列 `tests/`/`tools/`/`components/`，漏列 `spec/Kaiwu` 正文约 10 处旧标题引用（`[DADAO-12 §5.2 异常进入流程]`/`[§5.3 异常退出流程]`/`[§5.4 异步中断进入与退出]`）——按用户「只改 DADAO-12 内部 + contract-see、不扫全仓」属范围外，命中均可对照到新节名，非阻断。
