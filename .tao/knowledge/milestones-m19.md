@@ -34,6 +34,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-integ-006 | 2026-12-04 20:46 | 1–2 h | `tools/` 侧 semihosting 调用点收口（fma/div 探针在 master 上不退出） |
 | m19-fpga-014 | 2026-12-04 18:38 | 4–8 h | picolibc 自测套件上板 |
 | m19-fpga-010 | 2026-12-04 18:38 | 4–8 h | 新 semihosting（经 hmon）bitstream 重建 + 板级端到端 |
 | m19-chipyard-027 | 2026-12-04 17:42 | 6–10 h | RAS 读口收敛：`ra` 回到 1 读 1 写（top/oldest 寄存器化，ISS-m19-003） |
