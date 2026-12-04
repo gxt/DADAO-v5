@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_cfx.cc b/src/arch/dadao/node_cfx.cc
 new file mode 100644
-index 0000000..aceb2a3
+index 0000000..4dbf36e
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.cc
-@@ -0,0 +1,2039 @@
+@@ -0,0 +1,2046 @@
 +// DADAO Node machine model -- cfx register file, monitor flow, DMA, counters.
 +#include "arch/dadao/node_cfx.hh"
 +
@@ -767,10 +767,13 @@ index 0000000..aceb2a3
 +      case 9:
 +        return (cfxha == CfxhaPtw && rc == 0) ? &s.ptbr : nullptr;
 +      case 12:
-+        // cfx_pmem `cg12 rc0-63 pmem_start` (RW,), before cfx_ptw's
-+        // cg12 control/TLB rows.
++        // cfx_pmem `cg12 rc0-63 pmem_start` (RW), before cfx_ptw's
++        // cg12 control/TLB rows.  A descriptor exists only for a region whose
++        // `pmem_exist` bit is set (spec/DADAO-12); an absent region has no
++        // register and takes the caller's CFXREG path.
 +        if (cfxha == CfxhaPmem)
-+            return rc < 64 ? &s.pmemStart[rc] : nullptr;
++            return (rc < 64 && (s.pmemExist & (1ULL << rc)))
++                ? &s.pmemStart[rc] : nullptr;
 +        if (cfxha != CfxhaPtw)
 +            return nullptr;
 +        switch (rc) {
@@ -781,9 +784,13 @@ index 0000000..aceb2a3
 +          default: return nullptr;
 +        }
 +      case 13:
-+        return (cfxha == CfxhaPmem && rc < 64) ? &s.pmemSize[rc] : nullptr;
++        return (cfxha == CfxhaPmem && rc < 64
++                && (s.pmemExist & (1ULL << rc)))
++            ? &s.pmemSize[rc] : nullptr;
 +      case 14:
-+        return (cfxha == CfxhaPmem && rc < 64) ? &s.pmemAttr[rc] : nullptr;
++        return (cfxha == CfxhaPmem && rc < 64
++                && (s.pmemExist & (1ULL << rc)))
++            ? &s.pmemAttr[rc] : nullptr;
 +      case 15:
 +        // cfx0-cfx3 only: cg15 rc2 async_intr_mask (ADR-0065 D4; rc3 reserved,
 +        // any access => CFXREG, m20-spec-010).  cfx_hart's cg15 is the capture

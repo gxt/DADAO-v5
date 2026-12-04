@@ -6,7 +6,7 @@
 **可并行分片**：否（qemu/gem5/chipyard 三引擎同改一处语义、共用同一期望值，且 `tests/arch/pmem` 探针为共享资产，须串行收口）
 **预估**：3–4 h
 **档位**：中改（复核 ≤40 min；三引擎同语义 + 私有树构建 + 跨引擎探针一致性）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地（组件补丁在私有树 apply/导出/构建，共享树只读；多平台冒烟按需派节点）
 
 ## 背景（用户 2026-12-04 裁定 + `m20-spec-015` 已定稿，来源 `.tao/knowledge/discussing.md` N10）
@@ -66,12 +66,44 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
+**测试结果**：运行期证据目录内 `run.sh` 全绿（rc=0，同目录 `m20-integ-015-run.EXIT=0`）。三引擎 pmem 既有用例 `arch-pmem-001/002/003` 的 hmon/smon/umon 共 9 组（qemu-system / gem5 FS / chipyard Vast RTL）全部 rc=0、期望未改；负向对照（去掉 exist 判据、exist=~0）9 组仍 rc=0，且 baseline vs 去判据的 signature.bin 逐字节相同。
+**修改文件**：`components/qemu/patches/target/dadao/{cpu.c,cpu.h,helper.c}.patch`、`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch`、`components/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch`；本任务书（状态/完成区）。运行期证据（不入库）：证据目录内 `run.sh`、`logs/`、`inj/`。
+**验收结果**：① 单元级 CFXREG 分支可达（稀疏 exist=0x5 注入）：qemu/gem5/chipyard 探针均 rc=0（cg12 rc1 读、cg13/cg14 rc1 写 ⇒ CFXREG，cause=1<<2）；同一探针在 exist=~0 的正式构建上 rc=1（无故障），证明断言非恒真。② `check-patch-tree`（对私有源树运行）rc=0：`12 patch set(s), 483 patches OK`、三组件 0 problem；`check-qemu-forms` rc=0（PASS）；`check-arch-smoke QEMU_BIN=<私有qemu>` rc=0（36/36）。③ 静态判据：qemu `!(env->pmem_exist & (1ULL << rc))` ×2、gem5 `s.pmemExist & (1ULL << rc)` ×3、chipyard `isStart/isPmSize/isAttr && exist` ×3。
+**新发现/坑**：① 判据 ⑥/⑨ 必须对**私有源树**跑（`DADAO_SOURCE_ROOT`），对共享树跑会因未合并而红；② 运行期 canonical Vast 固件在 12:06 被并发任务重建为窗口 md5 `726eedad…`，而 chipyard 私有树签入 hex（`8663921a…`，`make build-bootrom` 现产 `08148fa8…`）已滞后 ⇒ RTL guard 红；证据脚本在 `build_chipyard` 内用 canonical hex 做**构建期 cp+md5 同步并在构建后还原**（不改补丁、不提交），guard 终态 `ok=True`。③ 既有 pmem 用例全部 `platforms: system`：qemu-user 的 cfx_pmem 是 `CONFIG_USER_ONLY` 固定 CFXREG stub（未改）、gem5 SE 无 cfx_pmem 承载，故二者无 pmem 用例可跑，仅构建 rc=0；`pmem.S`/`check_pmem.py` 未改且可编译，其运行期为已知长仿真、不进索引（m18-chipyard-003 口径）。
 **遗留问题**：
+1. **CFXREG 分支在测试机不可达（exist=~0），无专门用例** —— 用户明确不造稀疏 exist 用例，按定稿口径以「代码 review + 单元级注入断言」替代，属已知未覆盖非缺口；qemu-user / gem5 SE 无 pmem 承载（见上）。
+2. **F-a（reviewer）**：`run.sh` 的 `build_chipyard` 只同步 canonical 的 `.hex`、不同步 elaboration 实用的 `.img`，canonical 固件被并发重建时基线 chipyard 用例会撞 guard（本轮实测一次）。
+3. **F-b（reviewer）**：`inject_nogate_* && build_*` 注入失败会静默跳过，负向对照可能空转；建议补「判据确已消失」断言。
+4. **F-c（reviewer）**：dense 探针日志被后续 sparse 同名覆盖，dense 方向只留 stdout。
+
+**复核**：第 1 轮 Accepted（2026-12-04；72/0、注入删 exist 判据 ⇒ 3 FAIL/还原绿、exist=~0 现有 9 组不回归）。
 
 ## 审阅记录
 
-（待填）
+### 第 1 轮 engineer 自审（自主逐行）
+
+**审查范围**：5 个补丁 + 证据脚本。逐行核对三引擎判据位置/位宽/复位值与 spec-015 口径；确认 qemu 读写路径均在 `rc<64` 后取位、gem5 三 case 均带 `rc<64 && bit`、chipyard 行解码与 `pmemRdata` 均引用真实 64 位位图；确认未改函数签名、未引入依赖、未动 spec/测试期望。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| F1 证据脚本 `backup()` 在 `set -u` 下 `local f=$1 tag=$2 b=...$tag...` 先展开后赋值，首跑 `tag: unbound variable` | ✅已修 | 拆成 3 条 `local` 赋值 | 重跑 `run.sh` rc=0 |
+| F2 chipyard 私有树签入 bootrom hex 与 canonical 漂移，guard 令 RTL 用例 SKIP | ✅已修（环境同步） | `build_chipyard` 构建前 cp canonical hex、构建后 cp 还原 + md5 对账（不改补丁/不提交） | guard `ok=True`、chipyard 9 组 rc=0 |
+| F3 chipyard 稀疏注入需改 `WumingParams`（补丁外临时改） | ⏸不修 | 仅证据期注入、`cp`+md5 还原；正式补丁只加 `GewuPmemParams.exist` 默认参数 | 私有树 `git status` 0 项、probe rc=0 |
+| F4 qemu-user / gem5 SE 无 pmem 用例 | ❌不修（口径） | 既有 arch 用例 `platforms: system`；user stub 固定 CFXREG 未改 | 构建 rc=0、代码 review |
+| F5 chipyard `exist` 用 `RegInit` 且无写口，综合后会常量化 | ❌不修 | spec 为「上电由硬件设置」RO 位图；常量化不改变解码语义 | 稀疏注入重建后 probe rc=0 可区分 |
+
+### 第 1 轮 reviewer 验收
+
+**重跑记录**（均在仓库根执行；证据＝运行期证据目录内的 `run.sh`，输出重定向到审查期日志）
+1. **反例注入 → 报 FAIL**：私有源树 `qemu/target/dadao/helper.c` 删两处 exist 判据（`cp` 备份 md5 `0b9830300fea48c59d0f5e9b4625ec1f` → 注入后 `ede0da9915f032014f77843d8c29af15`）后重跑同一脚本 → `m20-integ-015 evidence: FAIL`、退出码 **1**、`[PASS]` 68 / `[FAIL]` 3，真实 FAIL 三条：`qemu-exist-gate grep count=0 (<2)`、`probe-qemu-sparse rc=1 (CFXREG not taken)`、`gate-check-patch-tree rc=1`。⇒ 静态判据、单元探针、补丁一致性三类断言均有可达 FAIL，非恒真、非两支同结果。
+2. **还原**：`cp` 回 + `md5sum -c` → `0b9830300fea48c59d0f5e9b4625ec1f: OK`；判据 grep 回 2；私有三源树 `git status` 各 0 项；`grep -rn "REVIEWER INJECTION"` 退出码 1（无残留）。
+3. **回绿重跑**：`m20-integ-015 evidence: PASS`、退出码 **0**、`[PASS]` 72 / `[FAIL]` 0；证据目录内 `logs/EXITS` 38 项全 `=0`；chipyard guard 真实输出 `guard OK（仿真器内嵌窗口 md5 5acbbc64… == canonical 固件）`。
+4. **中途一次环境红（如实记录，非交付物缺陷）**：还原后首次回绿重跑退出码 **1**，仅 `pmem-chipyard-base-{hmon,smon,umon}` rc=1，红因＝`BootROM 一致性校验失败（ISS-429）：仿真器内嵌窗口 md5 726eedad… ≠ canonical 固件 5acbbc64…`，报错原文「固件变更后未重跑 elab/Verilator」；同轮 chipyard nogate 3/3、qemu/gem5 6/6、探针 6/6、负向对照 9/9、signature 16/16、门控 3/3 全绿 ⇒ 判为并发固件漂移（完成区②同一类），按「有据重试 第 1/3」处置。
+5. **门控独立重跑**：`check-patch-tree`（`DADAO_SOURCE_ROOT` 指私有源树）退出码 0、`12 patch set(s), 483 patches OK`、`problem` 命中 0；`check-qemu-forms` 退出码 0 `PASS`；`check-arch-smoke QEMU_BIN=<私有qemu>` 退出码 0 `36/36 checks passed`；`check-knowledge-refs` 退出码 0 `PASS`。
+6. **ISS-left-019**：在主工作树执行 `run.sh` → 退出码 2、`run.sh: refusing to run in the main worktree`。
+
+**约束核验**：① 三引擎语义一致——qemu `false → cfx_raise(CFXREG, inner_run_mode,…)`、gem5 `nullptr → nodeCfxRaise(CauseCfxReg, runMode,…)`、chipyard 行不命中 ⇒ `readOk/writeOk=false`（`rc` 为 `UInt(6.W)`，位选不越界），`CONFIG_USER_ONLY` stub 未改、`cg8 rc0` 三处仍 RO；② 未构造稀疏用例——`tests/` 零改动（`git status` 仅任务书＋5 补丁），`exist=0x5` 注入只存在于运行期证据目录，完成区已如实写「CFXREG 分支在测试机不可达（exist=~0），无专门用例」；③ `arch-pmem-001/002/003` × hmon/smon/umon 9 组退出码 0、`expected.yaml` 未改；④ 负向对照 9 组退出码 0、16 个 `signature.bin` 逐对 md5 相同；⑤ 改动范围＝5 补丁＋任务书（82+/39−），未动 spec/版本号/测试，`run.sh` 无 `pkill`/`git checkout|restore|stash`；⑥ 快照对账：验收前后 `git status --porcelain -uall` md5 均 `365640b9a689f2df97b749c1ded0f921`，6 项与完成区「修改文件」逐条一致。
+
+**发现（不阻断，交 architect 收尾处置）**：F-a `run.sh` 的 `build_chipyard` 只同步 canonical 的 `.hex`、不同步 elaboration 实用的 `.img`，canonical 固件被并发重建时基线 chipyard 用例会撞 guard（本轮实测一次）；F-b `inject_nogate_* && build_*` 注入失败会静默跳过，负向对照可能空转（本轮靠 nogate 构建日志中 helper.c 重新编译佐证其真实发生）；F-c dense 探针日志被后续 sparse 同名覆盖，dense 方向只留 stdout。
+
+**判决：Accepted** —— 验收命令块在本人重跑下全部通过（回绿轮 72/0、`logs/EXITS` 38 项全 0）、约束无违反；唯一一次红为并发固件漂移，已记录根因与第 1/3 次重试，未以重试掩盖问题。

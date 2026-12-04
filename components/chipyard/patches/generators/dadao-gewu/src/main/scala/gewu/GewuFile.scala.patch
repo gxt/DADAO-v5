@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..a740773
+index 0000000..c6f56d9
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2473 @@
+@@ -0,0 +1,2485 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -445,10 +445,13 @@ index 0000000..a740773
 +  paBase: BigInt,
 +  paSize: BigInt,
 +  romBase: BigInt,
-+  romSize: BigInt
++  romSize: BigInt,
++  exist: BigInt = (BigInt(1) << 64) - 1
 +) {
 +  require(sramSize > 0 && (sramSize & (sramSize - 1)) == 0,
 +    "Gewu: the cfx_pmem SRAM size must be a power of two")
++  require(exist >= 0 && exist < (BigInt(1) << 64),
++    "Gewu: `pmem_exist` must fit the 64-bit PM-region bitmap")
 +  require(sramOffset >= 0 && (sramOffset & ((BigInt(1) << 42) - 1)) == sramOffset,
 +    "Gewu: the cfx_pmem SRAM offset must fit the 42-bit cfx space")
 +  require(sramBase == (BigInt(cfxId) << 42) + sramOffset,
@@ -1041,7 +1044,11 @@ index 0000000..a740773
 +  private val pmemId = gp.pmem.map(_.cfxId)
 +
 +  /** `cfx_pmem`'s registers; created only when `gp.pmem` is set. */
-+  private class PmemRegs {
++  private class PmemRegs(existBitmap: BigInt) {
++    // cg8 rc0: the hardware-set `pmem_exist` existence bitmap (RO, 64-bit;
++    // bit i = region i exists).  The test machine populates all 64 regions
++    // (all ones, the injected `GewuPmemParams.exist` default).
++    val exist = RegInit(existBitmap.U(64.W))
 +    // cg12/13/14: 64 PM-region descriptors, reset 0 (`DADAO-12`「cfx_time - 全局时间计数器」).
 +    val start = RegInit(VecInit(Seq.fill(64)(0.U(gp.dataBits.W))))
 +    val size = RegInit(VecInit(Seq.fill(64)(0.U(gp.dataBits.W))))
@@ -1060,7 +1067,8 @@ index 0000000..a740773
 +    val dmaPending = RegInit(false.B)    // rc17 bit0, ack-only clear
 +  }
 +
-+  private val pmemRegs: Option[PmemRegs] = pmemId.map(_ => new PmemRegs)
++  private val pmemRegs: Option[PmemRegs] = pmemId.map(_ =>
++    new PmemRegs(gp.pmem.get.exist))
 +
 +  // ---- `cfx_uart` architectural state (`DADAO-12`「cfx_uart - uart」) -------------------
 +  // Two instances (cg32/cg33), each 64 64-bit words, plus the cg16 sub-event
@@ -1342,11 +1350,15 @@ index 0000000..a740773
 +    val cg8 = isCfx && io.addr.cg === 8.U
 +    val isDma = isCfx && io.addr.cg === 15.U
 +    val cg16 = isCfx && io.addr.cg === 16.U
++    // cg12/13/14 are conditional: only a region whose `pmem_exist` bit is set
++    // has start/size/attr (spec/DADAO-12).  An absent region matches no row and
++    // falls through to CFXREG on both the read and the write path.
++    val exist = pmemRegs.get.exist(io.addr.rc)
 +    new PmemRows(
 +      isExist = cg8 && io.addr.rc === 0.U,
-+      isStart = isCfx && io.addr.cg === 12.U,
-+      isPmSize = isCfx && io.addr.cg === 13.U,
-+      isAttr = isCfx && io.addr.cg === 14.U,
++      isStart = isCfx && io.addr.cg === 12.U && exist,
++      isPmSize = isCfx && io.addr.cg === 13.U && exist,
++      isAttr = isCfx && io.addr.cg === 14.U && exist,
 +      isDmaSrc = isDma && io.addr.rc === 0.U,
 +      isDmaDst = isDma && io.addr.rc === 1.U,
 +      isDmaSize = isDma && io.addr.rc === 2.U,
@@ -1664,7 +1676,7 @@ index 0000000..a740773
 +  private val pmemRdata = for {
 +    rows <- pmemRows
 +    regs <- pmemRegs
-+  } yield Mux(rows.isExist, Fill(gp.dataBits, 1.U(1.W)),
++  } yield Mux(rows.isExist, regs.exist.pad(gp.dataBits),
 +    Mux(rows.isStart, regs.start(io.addr.rc),
 +      Mux(rows.isPmSize, regs.size(io.addr.rc),
 +        Mux(rows.isAttr, regs.attr(io.addr.rc),

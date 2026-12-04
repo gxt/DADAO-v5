@@ -1,9 +1,9 @@
 diff --git a/target/dadao/cpu.c b/target/dadao/cpu.c
 new file mode 100644
-index 0000000..f2dd229
+index 0000000..1b33afb
 --- /dev/null
 +++ b/target/dadao/cpu.c
-@@ -0,0 +1,765 @@
+@@ -0,0 +1,767 @@
 +/*
 + * DADAO CPU for QEMU
 + *
@@ -273,6 +273,8 @@ index 0000000..f2dd229
 +    /* cfx_pmem SRAM/DMA reset values (DADAO-12「cfx_time - 全局时间计数器」; ADR-0042): all zero,
 +     * no transfer in flight.  The source owns cg16 rc16/rc17/rc18: mask
 +     * resets all-1 (masked), pending 0 (ADR-0064 D1/D3). */
++    env->pmem_exist = DADAO_PMEM_REGIONS == 64
++        ? ~0ULL : ((1ULL << DADAO_PMEM_REGIONS) - 1);
 +    memset(env->pmem_start, 0, sizeof(env->pmem_start));
 +    memset(env->pmem_size, 0, sizeof(env->pmem_size));
 +    memset(env->pmem_attr, 0, sizeof(env->pmem_attr));

@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..8d42b98
+index 0000000..efe30bb
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4261 @@
+@@ -0,0 +1,4269 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -2616,10 +2616,12 @@ index 0000000..8d42b98
 +}
 +
 +/*
-+ * cfx_pmem descriptor face (DADAO-12「cfx_time - 全局时间计数器」): cg8 rc0 `pmem_exist` (RO) and
-+ * cg12/13/14 rc0..63 start/size/attr (RW).  The machine implements all 64
-+ * regions, so `pmem_exist` reads all ones (the test-machine convention used
-+ * by the RTL face too); every other rc of cg8, and every other cg, is
++ * cfx_pmem descriptor face (DADAO-12「cfx_time - 全局时间计数器」): cg8 rc0 `pmem_exist` (RO, the
++ * hardware-set existence bitmap) and cg12/13/14 rc0..63 start/size/attr (RW).
++ * A descriptor is only accessible when the region's `pmem_exist` bit is set;
++ * an absent region (bit = 0) raises CFXREG, like a reserved rc/cg.  The test
++ * machine implements all 64 regions (`pmem_exist` = all ones, the convention
++ * used by the RTL face too).  Every other rc of cg8, and every other cg, is
 + * reserved and must stay CFXREG.  Descriptors are plain 64-bit storage.
 + */
 +static bool dadao_pmem_reg_read(CPUDADAOState *env, uint32_t cg, uint32_t rc,
@@ -2629,12 +2631,14 @@ index 0000000..8d42b98
 +        if (rc != 0) {
 +            return false;               /* reserved rc => CFXREG */
 +        }
-+        *val = (DADAO_PMEM_REGIONS == 64)
-+               ? ~0ULL : ((1ULL << DADAO_PMEM_REGIONS) - 1);
++        *val = env->pmem_exist;
 +        return true;
 +    }
 +    if (rc >= DADAO_PMEM_REGIONS) {
 +        return false;
++    }
++    if (!(env->pmem_exist & (1ULL << rc))) {
++        return false;                   /* absent region => CFXREG */
 +    }
 +    switch (cg) {
 +    case 12: *val = env->pmem_start[rc]; return true;
@@ -2645,12 +2649,16 @@ index 0000000..8d42b98
 +}
 +
 +/* cfx_pmem descriptor writes: cg8 rc0 is RO (write => CFXREG); cg12/13/14
-+ * rc0..63 store the full 64-bit value. */
++ * rc0..63 store the full 64-bit value, but only for a region whose
++ * `pmem_exist` bit is set (an absent region => CFXREG). */
 +static bool dadao_pmem_reg_write(CPUDADAOState *env, uint32_t cg, uint32_t rc,
 +                                 uint64_t val)
 +{
 +    if (cg == 8 || rc >= DADAO_PMEM_REGIONS) {
 +        return false;                   /* pmem_exist RO / reserved rc */
++    }
++    if (!(env->pmem_exist & (1ULL << rc))) {
++        return false;                   /* absent region => CFXREG */
 +    }
 +    switch (cg) {
 +    case 12: env->pmem_start[rc] = val; return true;

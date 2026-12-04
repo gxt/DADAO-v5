@@ -1,9 +1,9 @@
 diff --git a/target/dadao/cpu.h b/target/dadao/cpu.h
 new file mode 100644
-index 0000000..3336801
+index 0000000..ca02d6a
 --- /dev/null
 +++ b/target/dadao/cpu.h
-@@ -0,0 +1,969 @@
+@@ -0,0 +1,973 @@
 +/*
 + * DADAO CPU header for QEMU
 + *
@@ -805,9 +805,13 @@ index 0000000..3336801
 +    uint64_t tlb_control;   /* write-only command latch (never read back) */
 +
 +    /* ── cfx_pmem PM-region descriptors (DADAO-12「cfx_time - 全局时间计数器」) ──
-+     * cg12/13/14 rc0..63: start/size/attr.  The test machine populates all 64
-+     * regions (`pmem_exist` = all ones) but leaves every descriptor at its
-+     * reset value 0; software writes them like ordinary RW registers. */
++     * cg8 rc0 `pmem_exist` is the hardware-set 64-bit existence bitmap (RO;
++     * bit i = region i exists).  cg12/13/14 rc0..63 start/size/attr are only
++     * accessible for a set bit; an absent region raises CFXREG.  The test
++     * machine populates all 64 regions (`pmem_exist` = all ones) but leaves
++     * every descriptor at its reset value 0; software writes them like ordinary
++     * RW registers. */
++    uint64_t pmem_exist;
 +    uint64_t pmem_start[DADAO_PMEM_REGIONS];
 +    uint64_t pmem_size[DADAO_PMEM_REGIONS];
 +    uint64_t pmem_attr[DADAO_PMEM_REGIONS];
