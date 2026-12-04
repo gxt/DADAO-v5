@@ -320,11 +320,6 @@
 
 **裁定（用户 2026-12-04）**：**只统一字段、尽量缩减、不引入生成器**。字段名/顺序/必填项统一，用静态检查保一致；头注释保留人工说明，不做生成。落点 `m20-testcases-058`。
 
-### N11. `TESTCASES-089t` 遗留（**待裁**）
-
-- `reserved.yaml` 是否拆册（当前同册承载「保留编码 ⇒ UNDI」与「reserved cfx 地址空间 ⇒ CFXMEM」两类语义）。
-- `trap`/`escape` → reserved cfx 的 active 向量仍 deferred（`TESTCASES-033t`）。
-
 ### N50. M20 收尾口径（2026-12-03，用户裁定）
 
 - **M20 要把能修的 issue 全修掉**；`m20-linux-009`（mode-switch 首因，`ISS-086`）**留在 M20 做**，不转 M21。
