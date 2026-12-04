@@ -6,7 +6,7 @@
 **可并行分片**：是（按子集分片；各子集文件不相交，写 `candidates-stage3*.yaml` / `suite-stage3*.yaml` 分片；运行按节点并行）
 **预估**：1–2 天（用户 2026-12-04 给定口径；60 个 runtest 子集盘点 + 大规模执行，量级远大于阶段 1 的 6–8 h）
 **档位**：大改（复核 ≤60 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：主控机构建（`JOBS=32`；qemu system `-M kaiwu-vast`）+ 节点 `--skip-build` 并行（节点用空闲者：018 占 ics150–180、019 占 server207/208，本阶段取其余空闲者；`remote.py status` 查空闲、`sync_node_artifacts.sh` 对齐产物）
 
 ## 用户裁定（2026-12-04）
