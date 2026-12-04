@@ -12,12 +12,14 @@
 
 把现有混合布局的 `tests/` 与分散的 runner/门控，整理为**四个固定 scope**：
 
-| scope | 测什么 | 平台 |
+| scope | 测什么 | 执行环境字段 |
 |---|---|---|
-| **inst** | **每条指令/短序列**在平台上的执行语义 | **`system`（`qemu-system-dadao`）**；`user` 后置（`platforms` 字段预留） |
-| **arch** | **cfx 资源管理与权限控制**：trap/escape/cfx2rd/cfx2rc、inner/global/switch/instruction 掩码、异常 cause、per-hart/per-system、TIMER/power（UART / J / 多核不在本 scope，见「目标与范围」注记） | 仅 `system` |
-| **unit** | **各模块自身功能**：LLVM（MC/CodeGen）、lld、QEMU、picolibc（仅 picolibc 下跑）、仓库工具 | host / toolchain / system |
-| **tset** | **外部套件**（third-party test suites）在成品系统上的运行：libc-test、llvm-test-suite、Embench | `user`（成品系统） |
+| **inst** | **每条指令/短序列**在平台上的执行语义 | per-case `profiles`（`tiny` / `vast` / `user`；现全部 `tiny`，见 §5） |
+| **arch** | **cfx 资源管理与权限控制**：trap/escape/cfx2rd/cfx2rc、inner/global/switch/instruction 掩码、异常 cause、per-hart/per-system、TIMER/power（UART / J / 多核不在本 scope，见「目标与范围」注记） | per-case `profiles`，固定 `[vast]` |
+| **unit** | **各模块自身功能**：LLVM（MC/CodeGen）、lld、QEMU、picolibc（仅 picolibc 下跑）、仓库工具 | `platforms`：host / toolchain / system |
+| **tset** | **外部套件**（third-party test suites）在成品系统上的运行：libc-test、llvm-test-suite、Embench | `platforms`：`user`（成品系统） |
+
+- **`profiles` 语义**（2026-12-04 用户裁定，真源 = `contracts/exec-envs.yaml`，只读）：`tiny` = Kaiwu-Tiny 裸机/内核，不得与 `user` 组合；`vast` = Vast 裸机（无需内核）；`vast` + `user` = 在 Vast 上先启动内核再跑用户态程序（也覆盖 qemu-user / gem5-se）；`user` 隐含 `vast`。引擎/模式由 `exec-envs.yaml` 决定，不写用例上。
 
 - **boot**（Linux/busybox）**预留**：整系统启动到用户态；下一里程碑再建，本册不排。原顶层 `e2e/` 已归 **unit**（`tests/unit/llvm/e2e/`，工具链编译/链接/运行用例），不构成 `boot` scope。
 - 判据：**上游/组件自己的测试套件 → `unit/<组件>`**；**跑在成品系统上的外部套件 → `tset`**。
@@ -190,28 +192,27 @@ tests/
 # tests/inst.yaml
 - id: inst-01-load-store-001
   file: inst/01-load-store/ld.o_rrii_ra.S   # 载体 = 执行型 .S（唯一载体模型）
-  platforms: [system]            # inst 必填；system = qemu-system 运行模式，不是机型
+  profiles: [tiny]               # inst 必填；tiny = Kaiwu-Tiny 裸机/内核
   level: full                    # smoke | full
   requires: []                   # 如 [user-mode]
 ```
 
-驱动型 case（`kind: driver`）与 `machine` 字段（2026-11-22）：
+驱动型 case（`kind: driver`）与 arch 的 `profiles`（2026-11-22 / 2026-12-04）：
 
 ```yaml
 # tests/arch.yaml
 - id: arch-ptw-001
   file: arch/ptw/check_tlb.py    # 载体 = scope 内驱动（kind: driver）
   kind: driver                   # asm | driver；asm = .s/.S 执行向量
-  machine: vast                  # arch 固定 Kaiwu-Vast（tiny/user 由其它 scope 负责）
-  platforms: [system]            # 运行模式，不是机型；arch 只有 system
+  profiles: [vast]               # arch 固定 Kaiwu-Vast（tiny/user 由其它 scope 负责）
   level: full                    # smoke | full
   requires: [bootrom]
 ```
 
-> **驱动型 case 与 `machine` 字段**（2026-11-22，`m16-testcases-004`）：`kind: asm|driver`
+> **驱动型 case 与 `profiles` 字段**（2026-12-04，`m20-testcases-057`）：`kind: asm|driver`
 > （缺省 `asm`）；`driver` 的 `file` 指向 scope 内驱动（arch = `tests/arch/<cfx>/check_*.py`），
-> 由 `run_arch.py` 调起。`machine: vast` 固定机型；`platforms` 仍是 `system|user|hw`
-> 运行模式，不由机型推导。
+> 由 `run_arch.py` 调起。`profiles` 取代原 `platforms`/`machine`：arch 固定 `[vast]`，
+> 引擎/模式由 `contracts/exec-envs.yaml` 决定，不写在用例上。
 
 > **非 id 载体**（`m13-testcases-043`）：`inst/00-isa-design/undi_reserved.S` 的文件名不是
 > opcode id（保留编码 ⇒ UNDI），须在 `check_tests_index.NON_ID_CARRIERS` 与
@@ -290,12 +291,12 @@ tools/testcases/
 
 - **宿主**：Linux x86-64（当前）；Python + clang/lld/llvm-*。
 - **guest**：`qemu-system-dadao`（system）与 `qemu-dadao`（user）；**无硬件在环**。
-- `inst` 首期**只 `system`**；`platforms` 字段预留 `user`/`hw`，runner 只在交集上跑。
-- 将来硬件在环：`platforms` 增 `hw`，不改用例 ID。
+- `inst` 的 `.S` 载体现全部 `profiles: [tiny]`（Kaiwu-Tiny 裸机/内核；`make check-inst-asm` 只跑 Tiny）；将来需要 Vast 裸机 / 用户态的用例按 §5 的 `profiles` 组合登记，不改用例 ID。
+- 将来硬件在环：新增执行环境由 `contracts/exec-envs.yaml` 决定，不改用例 ID。
 
 ### 7.1 arch scope 的平台与目录（2026-11-22）
 
-arch 只测 Kaiwu-Vast（`system` 平台）；QEMU/gem5/chipyard 是同一 ELF 的三种承载，
+arch 只测 Kaiwu-Vast（`profiles: [vast]`）；QEMU/gem5/chipyard 是同一 ELF 的三种承载，
 不是三个 scope。目录固定为：
 
 ```text

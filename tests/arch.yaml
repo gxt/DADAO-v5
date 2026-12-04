@@ -1,61 +1,56 @@
 # tests/arch.yaml — arch scope 根级用例清单（Process-09 §5）
 #
-# 字段（五项必填 + 两项可选；arch 条目两项都必填）：
+# 字段（五项必填 + 一项可选；arch 条目 kind 也必填）：
 #   id         arch-<cfx>-nnn（如 arch-umon-001；四份索引内全局唯一）
 #   file       tests/arch/ 下的相对路径（必须存在）；`kind: driver` 时指向驱动
-#   platforms  非空列表；arch: system（hw 预留）
+#   profiles   非空列表；arch 固定 `[vast]`（arch 只测 Kaiwu-Vast；引擎/模式由
+#              contracts/exec-envs.yaml 决定，不写用例上）
 #   level      smoke | full（smoke = 由 L2 覆盖：`check-arch-smoke` 代表集）
 #   requires   依赖项列表（可为空）
 #   kind       可选：asm | driver（缺省 asm）；driver = `file` 是 scope 内驱动
-#   machine    可选（arch 条目**必填**）：tiny | vast | user；arch 固定 vast
 #
-# 门控：make check-tests-index（L1，静态）；检查 machine/kind 取值与
-# 「arch 条目只能 vast」。条数由 `check-tests-index` 现场统计。
+# 门控：make check-tests-index（L1，静态）；检查 profiles/kind 取值与
+# 「arch 条目 profiles 必须 [vast]」。条数由 `check-tests-index` 现场统计。
 # 本清单逐文件一条（`tests/arch/<cfx>/*.s` 执行向量）；驱动型条目指向
 # `tests/arch/<cfx>/check_*.py`。cfx 划分按 `spec/DADAO-12 §3` 与 bootrom 行为：
 # m5 向量由 SEE bootrom 装入 cfx_umon 用户向量后以 user 模式运行 ⇒ `umon`。
 - id: arch-umon-001
   file: arch/umon/m5_perm_badcombo_cfxreg.S
   kind: asm
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: smoke
   requires:
   - bootrom
 - id: arch-umon-002
   file: arch/umon/m5_perm_mask_cfxperm.S
   kind: asm
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: smoke
   requires:
   - bootrom
 - id: arch-umon-003
   file: arch/umon/m5_perm_reserved_illi.S
   kind: asm
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: smoke
   requires:
   - bootrom
 - id: arch-umon-004
   file: arch/umon/m5_perm_unimpl_cfxreg.S
   kind: asm
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: smoke
   requires:
   - bootrom
 - id: arch-umon-005
   file: arch/umon/m5_semi_exit.S
   kind: asm
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: smoke
   requires:
   - bootrom
@@ -63,9 +58,8 @@
 - id: arch-umon-006
   file: arch/umon/m5_semi_exit_extended.S
   kind: asm
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: smoke
   requires:
   - bootrom
@@ -73,9 +67,8 @@
 - id: arch-umon-007
   file: arch/umon/m5_semi_write.S
   kind: asm
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: smoke
   requires:
   - bootrom
@@ -83,9 +76,8 @@
 - id: arch-umon-008
   file: arch/umon/m5_semi_write0.S
   kind: asm
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: smoke
   requires:
   - bootrom
@@ -93,9 +85,8 @@
 - id: arch-umon-009
   file: arch/umon/m5_semi_writec.S
   kind: asm
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: smoke
   requires:
   - bootrom
@@ -103,9 +94,8 @@
 - id: arch-umon-010
   file: arch/umon/m5_trap_escape.S
   kind: asm
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: smoke
   requires:
   - bootrom
@@ -118,126 +108,112 @@
 - id: arch-ptw-001
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-002
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-003
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-004
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-005
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-006
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-007
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-008
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-009
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-010
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-011
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-012
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-013
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-015
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
@@ -247,54 +223,48 @@
 - id: arch-ptw-016
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-017
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-018
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-019
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-020
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-021
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
@@ -305,18 +275,16 @@
 - id: arch-ptw-022
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-ptw-023
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
@@ -330,9 +298,8 @@
 - id: arch-umon-011
   file: arch/common/check_mode_env.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - bootrom
@@ -346,18 +313,16 @@
 - id: arch-umon-012
   file: arch/umon/check_fence.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-umon-013
   file: arch/umon/check_fence.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
@@ -371,18 +336,16 @@
 - id: arch-power-001
   file: arch/power/check_power.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-power-002
   file: arch/power/check_power.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
@@ -397,18 +360,16 @@
 - id: arch-time-001
   file: arch/time/check_time.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-time-002
   file: arch/time/check_time.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
@@ -424,36 +385,32 @@
 - id: arch-cache-001
   file: arch/cache/check_cache.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-cache-002
   file: arch/cache/check_cache.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-cache-003
   file: arch/cache/check_cache.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: smoke
   requires:
   - qemu
 - id: arch-cache-004
   file: arch/cache/check_cache.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: smoke
   requires:
   - qemu
@@ -464,18 +421,16 @@
 - id: arch-hart-001
   file: arch/hart/check_hart.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-hart-002
   file: arch/hart/check_hart.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
@@ -487,9 +442,8 @@
 - id: arch-hart-003
   file: arch/hart/check_hart.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
@@ -503,9 +457,8 @@
 - id: arch-hart-004
   file: arch/hart/check_hart.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
@@ -520,18 +473,16 @@
 - id: arch-pmem-001
   file: arch/pmem/check_pmem_dma.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
 - id: arch-pmem-002
   file: arch/pmem/check_pmem_dma.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu
@@ -542,9 +493,8 @@
 - id: arch-pmem-003
   file: arch/pmem/check_pmem_dma.py
   kind: driver
-  machine: vast
-  platforms:
-  - system
+  profiles:
+  - vast
   level: full
   requires:
   - qemu

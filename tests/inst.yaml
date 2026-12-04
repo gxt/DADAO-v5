@@ -3,8 +3,10 @@
 # 字段（每条目恰好五项）：
 #   id         inst-<ext>-nnn（如 inst-01-load-store-001；四份索引内全局唯一）
 #   file       tests/inst/ 下的相对路径（必须存在）
-#   platforms  非空列表；inst: system（= **qemu-system 运行模式**，不是 Vast 机型；
-#              user/hw 预留）
+#   profiles   非空列表；取值 tiny | vast | user（语义真源 contracts/exec-envs.yaml，
+#              只读）：tiny = Kaiwu-Tiny 裸机/内核；vast = Vast 裸机（无需内核）；
+#              vast+user = 在 Vast 上先启动内核再跑用户态程序；user 隐含 vast；
+#              tiny 不得与 user 组合。引擎/模式不写用例上。
 #   level      smoke | full（smoke = 由 L2 覆盖：`check-inst-asm` 的 `.S` 全量执行；
 #              full = 手工探针，不在自动门控里逐例跑）
 #   requires   依赖项列表（可为空）
@@ -23,1661 +25,1661 @@
 
 - id: inst-00-isa-design-001
   file: inst/00-isa-design/undi_reserved.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 
 - id: inst-00-isa-design-002
   file: inst/00-isa-design/pseudo_set.rd_imm.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 
 - id: inst-00-isa-design-003
   file: inst/00-isa-design/pseudo_set.rd_reg.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 
 - id: inst-00-isa-design-004
   file: inst/00-isa-design/pseudo_set.rb_imm.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 
 - id: inst-00-isa-design-005
   file: inst/00-isa-design/pseudo_set.rb_reg.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 
 - id: inst-00-isa-design-006
   file: inst/00-isa-design/pseudo_set.ft_imm32.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 
 - id: inst-00-isa-design-007
   file: inst/00-isa-design/pseudo_set.fo_imm64.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 
 - id: inst-00-isa-design-008
   file: inst/00-isa-design/pseudo_set.rf_reg.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 
 - id: inst-00-isa-design-009
   file: inst/00-isa-design/atomic_rmw.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 
 - id: inst-00-isa-design-010
   file: inst/00-isa-design/trap_semihosting.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 
 - id: inst-01-load-store-001
   file: inst/01-load-store/ld.o_rrii_ra.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-002
   file: inst/01-load-store/ld.o_rrii_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-003
   file: inst/01-load-store/ld.o_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-004
   file: inst/01-load-store/ld.o_rrii_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-005
   file: inst/01-load-store/ld.sb_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-006
   file: inst/01-load-store/ld.st_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-007
   file: inst/01-load-store/ld.sw_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-008
   file: inst/01-load-store/ld.t_rrii_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-009
   file: inst/01-load-store/ld.ub_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-010
   file: inst/01-load-store/ld.ut_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-011
   file: inst/01-load-store/ld.uw_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-012
   file: inst/01-load-store/st.b_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-013
   file: inst/01-load-store/st.o_rrii_ra.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-014
   file: inst/01-load-store/st.o_rrii_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-015
   file: inst/01-load-store/st.o_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-016
   file: inst/01-load-store/st.o_rrii_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-017
   file: inst/01-load-store/st.t_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-018
   file: inst/01-load-store/st.t_rrii_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-019
   file: inst/01-load-store/st.w_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-020
   file: inst/01-load-store/ldm.o_rrri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-021
   file: inst/01-load-store/ldm.t_rrri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-022
   file: inst/01-load-store/stm.o_rrri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-023
   file: inst/01-load-store/stm.t_rrri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-024
   file: inst/01-load-store/ldm.o_rrri_ra.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-025
   file: inst/01-load-store/ldm.o_rrri_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-026
   file: inst/01-load-store/ldm.o_rrri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-027
   file: inst/01-load-store/ldm.sb_rrri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-028
   file: inst/01-load-store/ldm.st_rrri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-029
   file: inst/01-load-store/ldm.sw_rrri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-030
   file: inst/01-load-store/ldm.ub_rrri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-031
   file: inst/01-load-store/ldm.ut_rrri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-032
   file: inst/01-load-store/ldm.uw_rrri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-033
   file: inst/01-load-store/stm.b_rrri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-034
   file: inst/01-load-store/stm.o_rrri_ra.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-035
   file: inst/01-load-store/stm.o_rrri_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-036
   file: inst/01-load-store/stm.o_rrri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-037
   file: inst/01-load-store/stm.t_rrri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-01-load-store-038
   file: inst/01-load-store/stm.w_rrri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-001
   file: inst/02-reg-copy/cs.eq_rrrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-002
   file: inst/02-reg-copy/cs.n_rrrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-003
   file: inst/02-reg-copy/cs.n_rrrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-004
   file: inst/02-reg-copy/cs.ne_rrrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-005
   file: inst/02-reg-copy/cs.p_rrrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-006
   file: inst/02-reg-copy/cs.p_rrrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-007
   file: inst/02-reg-copy/cs.z_rrrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-008
   file: inst/02-reg-copy/cs.z_rrrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-009
   file: inst/02-reg-copy/ra2rd_orri_ra.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-010
   file: inst/02-reg-copy/rb2rb_orri_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-011
   file: inst/02-reg-copy/rb2rd_orri_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-012
   file: inst/02-reg-copy/rd2ra_orri_ra.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-013
   file: inst/02-reg-copy/rd2rb_orri_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-014
   file: inst/02-reg-copy/rd2rd_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-015
   file: inst/02-reg-copy/rd2rf_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-016
   file: inst/02-reg-copy/rf2rd_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-02-reg-copy-017
   file: inst/02-reg-copy/rf2rf_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-03-wyde-imm-001
   file: inst/03-wyde-imm/andn.w_rwii_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-03-wyde-imm-002
   file: inst/03-wyde-imm/andn.w_rwii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-03-wyde-imm-003
   file: inst/03-wyde-imm/or.w_rwii_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-03-wyde-imm-004
   file: inst/03-wyde-imm/or.w_rwii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-03-wyde-imm-005
   file: inst/03-wyde-imm/set.ow_rwii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-03-wyde-imm-006
   file: inst/03-wyde-imm/set.w_rwii_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-03-wyde-imm-007
   file: inst/03-wyde-imm/set.zw_rwii_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-03-wyde-imm-008
   file: inst/03-wyde-imm/set.zw_rwii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-001
   file: inst/04-arith-logic-octa/add.si_riii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-002
   file: inst/04-arith-logic-octa/add.so_rrrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-003
   file: inst/04-arith-logic-octa/add.uo_rrrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-004
   file: inst/04-arith-logic-octa/cmp.si_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-005
   file: inst/04-arith-logic-octa/cmp.so_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-006
   file: inst/04-arith-logic-octa/cmp.ui_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-007
   file: inst/04-arith-logic-octa/cmp.uo_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-008
   file: inst/04-arith-logic-octa/div.so_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-009
   file: inst/04-arith-logic-octa/div.uo_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-010
   file: inst/04-arith-logic-octa/mul.so_rrrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-011
   file: inst/04-arith-logic-octa/mul.uo_rrrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-012
   file: inst/04-arith-logic-octa/rem.so_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-013
   file: inst/04-arith-logic-octa/rem.uo_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-014
   file: inst/04-arith-logic-octa/sub.so_rrrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-015
   file: inst/04-arith-logic-octa/sub.uo_rrrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-016
   file: inst/04-arith-logic-octa/and.o_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-017
   file: inst/04-arith-logic-octa/ext.so_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-018
   file: inst/04-arith-logic-octa/ext.so_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-019
   file: inst/04-arith-logic-octa/ext.uo_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-020
   file: inst/04-arith-logic-octa/ext.uo_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-021
   file: inst/04-arith-logic-octa/or.o_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-022
   file: inst/04-arith-logic-octa/shl.o_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-023
   file: inst/04-arith-logic-octa/shl.o_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-024
   file: inst/04-arith-logic-octa/shr.so_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-025
   file: inst/04-arith-logic-octa/shr.so_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-026
   file: inst/04-arith-logic-octa/shr.uo_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-027
   file: inst/04-arith-logic-octa/shr.uo_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-028
   file: inst/04-arith-logic-octa/xnor.o_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-029
   file: inst/04-arith-logic-octa/xor.o_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-030
   file: inst/04-arith-logic-octa/clmul.o_rrrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-031
   file: inst/04-arith-logic-octa/rev.o_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-032
   file: inst/04-arith-logic-octa/rol.o_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-04-arith-logic-octa-033
   file: inst/04-arith-logic-octa/rol.o_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-05-arith-addr-001
   file: inst/05-arith-addr/add.o_orrr_bbd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-05-arith-addr-002
   file: inst/05-arith-addr/add.si_riii_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-05-arith-addr-003
   file: inst/05-arith-addr/aip.si_riii_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-05-arith-addr-004
   file: inst/05-arith-addr/cmp.uo_orrr_dbb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-05-arith-addr-005
   file: inst/05-arith-addr/sub.o_orrr_bbd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-05-arith-addr-006
   file: inst/05-arith-addr/sub.o_orrr_dbb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-001
   file: inst/06-control-flow/br.eq_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-002
   file: inst/06-control-flow/br.n_riii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-003
   file: inst/06-control-flow/br.ne_rrii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-004
   file: inst/06-control-flow/br.nn_riii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-005
   file: inst/06-control-flow/br.np_riii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-006
   file: inst/06-control-flow/br.nz_riii_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-007
   file: inst/06-control-flow/br.nz_riii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-008
   file: inst/06-control-flow/br.p_riii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-009
   file: inst/06-control-flow/br.z_riii_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-010
   file: inst/06-control-flow/br.z_riii_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-011
   file: inst/06-control-flow/call_iiii_ra.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-012
   file: inst/06-control-flow/call_rrii_ra.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-013
   file: inst/06-control-flow/jump_iiii_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-014
   file: inst/06-control-flow/jump_rrii_rb.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-06-control-flow-015
   file: inst/06-control-flow/ret_riii_ra.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-001
   file: inst/07-floating-point/foadd_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-002
   file: inst/07-floating-point/fodiv_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-003
   file: inst/07-floating-point/fofma_rrrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-004
   file: inst/07-floating-point/fomax_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-005
   file: inst/07-floating-point/fomin_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-006
   file: inst/07-floating-point/fomul_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-007
   file: inst/07-floating-point/forem_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-008
   file: inst/07-floating-point/foroot_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-009
   file: inst/07-floating-point/fosub_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-010
   file: inst/07-floating-point/ftadd_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-011
   file: inst/07-floating-point/ftdiv_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-012
   file: inst/07-floating-point/ftfma_rrrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-013
   file: inst/07-floating-point/ftmax_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-014
   file: inst/07-floating-point/ftmin_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-015
   file: inst/07-floating-point/ftmul_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-016
   file: inst/07-floating-point/ftrem_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-017
   file: inst/07-floating-point/ftroot_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-018
   file: inst/07-floating-point/ftsub_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-020
   file: inst/07-floating-point/fo2ft_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-021
   file: inst/07-floating-point/fo2io_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-022
   file: inst/07-floating-point/fo2it_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-023
   file: inst/07-floating-point/fo2uo_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-024
   file: inst/07-floating-point/fo2ut_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-025
   file: inst/07-floating-point/focls_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-026
   file: inst/07-floating-point/foqcmp_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-027
   file: inst/07-floating-point/foscmp_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-028
   file: inst/07-floating-point/ft2fo_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-030
   file: inst/07-floating-point/ft2io_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-031
   file: inst/07-floating-point/ft2it_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-032
   file: inst/07-floating-point/ft2uo_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-033
   file: inst/07-floating-point/ft2ut_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-034
   file: inst/07-floating-point/ftcls_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-035
   file: inst/07-floating-point/ftqcmp_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-036
   file: inst/07-floating-point/ftscmp_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-037
   file: inst/07-floating-point/io2fo_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-038
   file: inst/07-floating-point/io2ft_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-039
   file: inst/07-floating-point/it2fo_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-040
   file: inst/07-floating-point/it2ft_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-041
   file: inst/07-floating-point/uo2fo_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-042
   file: inst/07-floating-point/uo2ft_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-043
   file: inst/07-floating-point/ut2fo_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-044
   file: inst/07-floating-point/ut2ft_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-045
   file: inst/07-floating-point/fornd_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-046
   file: inst/07-floating-point/fosclb_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-047
   file: inst/07-floating-point/fosgnj_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-048
   file: inst/07-floating-point/fosgnn_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-049
   file: inst/07-floating-point/ftrnd_orri_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-050
   file: inst/07-floating-point/ftsclb_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-051
   file: inst/07-floating-point/ftsgnj_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-07-floating-point-052
   file: inst/07-floating-point/ftsgnn_orrr_rf.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-001
   file: inst/08-arith-logic-tetra/add.st_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-002
   file: inst/08-arith-logic-tetra/add.ut_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-003
   file: inst/08-arith-logic-tetra/cmp.st_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-004
   file: inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-005
   file: inst/08-arith-logic-tetra/div.st_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-006
   file: inst/08-arith-logic-tetra/div.ut_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-007
   file: inst/08-arith-logic-tetra/mul.st_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-008
   file: inst/08-arith-logic-tetra/mul.ut_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-009
   file: inst/08-arith-logic-tetra/rem.st_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-010
   file: inst/08-arith-logic-tetra/rem.ut_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-011
   file: inst/08-arith-logic-tetra/rev.t_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-012
   file: inst/08-arith-logic-tetra/rol.t_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-013
   file: inst/08-arith-logic-tetra/rol.t_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-014
   file: inst/08-arith-logic-tetra/shl.t_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-015
   file: inst/08-arith-logic-tetra/shl.t_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-016
   file: inst/08-arith-logic-tetra/shr.st_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-017
   file: inst/08-arith-logic-tetra/shr.st_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-018
   file: inst/08-arith-logic-tetra/shr.ut_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-019
   file: inst/08-arith-logic-tetra/shr.ut_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-020
   file: inst/08-arith-logic-tetra/sub.st_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-08-arith-logic-tetra-021
   file: inst/08-arith-logic-tetra/sub.ut_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-001
   file: inst/09-arith-logic-wyde/add.sw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-002
   file: inst/09-arith-logic-wyde/add.uw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-003
   file: inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-004
   file: inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-005
   file: inst/09-arith-logic-wyde/div.sw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-006
   file: inst/09-arith-logic-wyde/div.uw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-007
   file: inst/09-arith-logic-wyde/mul.sw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-008
   file: inst/09-arith-logic-wyde/mul.uw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-009
   file: inst/09-arith-logic-wyde/rem.sw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-010
   file: inst/09-arith-logic-wyde/rem.uw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-011
   file: inst/09-arith-logic-wyde/rev.w_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-012
   file: inst/09-arith-logic-wyde/rol.w_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-013
   file: inst/09-arith-logic-wyde/rol.w_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-014
   file: inst/09-arith-logic-wyde/shl.w_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-015
   file: inst/09-arith-logic-wyde/shl.w_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-016
   file: inst/09-arith-logic-wyde/shr.sw_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-017
   file: inst/09-arith-logic-wyde/shr.sw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-018
   file: inst/09-arith-logic-wyde/shr.uw_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-019
   file: inst/09-arith-logic-wyde/shr.uw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-020
   file: inst/09-arith-logic-wyde/sub.sw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-09-arith-logic-wyde-021
   file: inst/09-arith-logic-wyde/sub.uw_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-001
   file: inst/10-arith-logic-byte/add.sb_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-002
   file: inst/10-arith-logic-byte/add.ub_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-003
   file: inst/10-arith-logic-byte/cmp.sb_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-004
   file: inst/10-arith-logic-byte/cmp.ub_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-005
   file: inst/10-arith-logic-byte/div.sb_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-006
   file: inst/10-arith-logic-byte/div.ub_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-007
   file: inst/10-arith-logic-byte/mul.sb_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-008
   file: inst/10-arith-logic-byte/mul.ub_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-009
   file: inst/10-arith-logic-byte/rem.sb_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-010
   file: inst/10-arith-logic-byte/rem.ub_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-011
   file: inst/10-arith-logic-byte/rev.b_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-012
   file: inst/10-arith-logic-byte/rol.b_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-013
   file: inst/10-arith-logic-byte/rol.b_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-014
   file: inst/10-arith-logic-byte/shl.b_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-015
   file: inst/10-arith-logic-byte/shl.b_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-016
   file: inst/10-arith-logic-byte/shr.sb_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-017
   file: inst/10-arith-logic-byte/shr.sb_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-018
   file: inst/10-arith-logic-byte/shr.ub_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-019
   file: inst/10-arith-logic-byte/shr.ub_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-020
   file: inst/10-arith-logic-byte/sub.sb_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-10-arith-logic-byte-021
   file: inst/10-arith-logic-byte/sub.ub_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-11-cfx-001
   file: inst/11-cfx/cfx2rc_crrr_cfx.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-11-cfx-002
   file: inst/11-cfx/cfx2rd_crrr_cfx.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-11-cfx-003
   file: inst/11-cfx/escape_ciii_cfx.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-11-cfx-004
   file: inst/11-cfx/fence_ciii_cfx.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-11-cfx-005
   file: inst/11-cfx/trap_ciii_cfx.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-11-cfx-006
   file: inst/11-cfx/cfxreg_deny_cfxperm.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-11-cfx-007
   file: inst/11-cfx/cfxtrap_deny_cfxperm.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-001
   file: inst/12-misc/lr.b.an_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-002
   file: inst/12-misc/lr.b.ar_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-003
   file: inst/12-misc/lr.b.nn_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-004
   file: inst/12-misc/lr.o.an_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-005
   file: inst/12-misc/lr.o.ar_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-006
   file: inst/12-misc/lr.o.nn_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-007
   file: inst/12-misc/lr.t.an_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-008
   file: inst/12-misc/lr.t.ar_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-009
   file: inst/12-misc/lr.t.nn_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-010
   file: inst/12-misc/lr.w.an_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-011
   file: inst/12-misc/lr.w.ar_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-012
   file: inst/12-misc/lr.w.nn_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-013
   file: inst/12-misc/sc.b.ar_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-014
   file: inst/12-misc/sc.b.nn_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-015
   file: inst/12-misc/sc.b.nr_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-016
   file: inst/12-misc/sc.o.ar_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-017
   file: inst/12-misc/sc.o.nn_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-018
   file: inst/12-misc/sc.o.nr_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-019
   file: inst/12-misc/sc.t.ar_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-020
   file: inst/12-misc/sc.t.nn_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-021
   file: inst/12-misc/sc.t.nr_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-022
   file: inst/12-misc/sc.w.ar_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-023
   file: inst/12-misc/sc.w.nn_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-024
   file: inst/12-misc/sc.w.nr_orrr_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-025
   file: inst/12-misc/ctlz_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-026
   file: inst/12-misc/ctpop_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-027
   file: inst/12-misc/cttz_orri_rd.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []
 - id: inst-12-misc-028
   file: inst/12-misc/swym_oiii_imm.S
-  platforms:
-  - system
+  profiles:
+  - tiny
   level: full
   requires: []

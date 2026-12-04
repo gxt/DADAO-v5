@@ -9,16 +9,20 @@
      `tests/<scope>/` 目录必须存在；`tests/` 根下**任何** `*.yaml` 的 stem
      必须是合法 scope（禁止 `tests/index/`、`tests/manifest/` 之类旁路）。
   2. 顶层必须是 list（空文件视作空列表，`[]` 亦合法）。
-  3. 每条目字段**至少** `id/file/platforms/level/requires`（无缺字段）；可选
-     `kind`（asm|driver）与 `machine`（tiny|vast|user）。arch 条目两者必填且
-     `machine: vast`；`kind: asm` 的 `file` 须是 .s/.S，`kind: driver` 的 `file`
-     是驱动（存在即可，不限定后缀）。非 arch scope 的 `file` 同样只校验存在
-     （如 `unit` 的 `.py` 驱动）。未知字段一律 FAIL。
+  3. 字段按 scope 拆（`m20-testcases-057`）：inst/arch 必填 `id/file/profiles/
+     level/requires`（`kind` 可选，arch 必填 asm|driver）；unit/tset 必填
+     `id/file/platforms/level/requires`。`platforms` 只对 unit/tset 生效、
+     `profiles` 只对 inst/arch 生效；`machine` 已移除（arch 的「固定 Vast」由
+     `profiles: [vast]` 表达）。`kind: asm` 的 `file` 须是 .s/.S，`kind: driver`
+     的 `file` 是驱动（存在即可，不限定后缀）。非 arch scope 的 `file` 同样只
+     校验存在（如 `unit` 的 `.py` 驱动）。未知字段一律 FAIL。
   4. `id` 形如 `<scope>-<name>[-<name>...]-<nnn>`（三段以上），且前缀 scope
      必须等于所在索引的 scope。
   5. `file` 是 `tests/` 下的相对路径、位于 `<scope>/` 下、且实际存在（且为文件）。
-  6. `platforms` 非空、无重复、取值属于该 scope 的允许集：
-     inst = system（user/hw 预留）；arch = system（hw 预留）；
+  6. `profiles`（inst/arch）非空、无重复、取值 ⊆ {tiny,vast,user}；`user` 隐含
+     `vast`（只有 user 没有 vast ⇒ FAIL）；`tiny` 与 `user` 不得共存；arch 条目
+     必须恰好 `[vast]`（原「arch 只能 vast」按新语义改写）。`platforms`
+     （unit/tset）非空、无重复、取值属于该 scope 的允许集：
      unit = host/toolchain/system（system = gem5 裸机 FS）；tset = user（hw 预留）。
   7. `level ∈ {smoke, full}`；`requires` = 无重复的非空字符串列表。
   8. `id` 在四份索引内**全局唯一**。
@@ -61,24 +65,32 @@ _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 ROOT = Path(__file__).resolve().parents[2]
 TESTS_REL = "tests"
 SCOPES = ("inst", "arch", "unit", "tset")
-# Process-09：inst 首期只 system，user 预留；hw = 将来硬件在环（全 scope 预留）。
+# Process-09：unit/tset 仍用 `platforms`；inst/arch 改用 per-case `profiles`
+# （`m20-testcases-057`，语义真源 = `contracts/exec-envs.yaml`，只读）。
 # unit 的 system = gem5 Tiny FS 承载（`m16-testcases-008`）：hmon 用例依赖 gem5
 # 构建，只做静态登记（file 存在/字段合法），`level: full` 不进 L2 `check-unit`。
 SCOPE_PLATFORMS = {
-    "inst": ("system", "user", "hw"),
-    "arch": ("system", "hw"),
     "unit": ("host", "toolchain", "system"),
     "tset": ("user", "hw"),
 }
-FIELDS = ("id", "file", "platforms", "level", "requires")
-# `kind`/`machine` 为可选字段（`m16-testcases-006`）：arch 条目两者必填，
-# 其余 scope 可缺省（具体由各自门控/驱动解释）。
-OPTIONAL_FIELDS = ("kind", "machine")
-ALLOWED_FIELDS = FIELDS + OPTIONAL_FIELDS
+# 字段白名单按 scope 拆：inst/arch = profiles，unit/tset = platforms；`machine` 已废弃。
+REQUIRED_FIELDS = {
+    "inst": ("id", "file", "profiles", "level", "requires"),
+    "arch": ("id", "file", "profiles", "level", "requires"),
+    "unit": ("id", "file", "platforms", "level", "requires"),
+    "tset": ("id", "file", "platforms", "level", "requires"),
+}
+ALLOWED_FIELDS = {
+    "inst": ("id", "file", "profiles", "level", "requires", "kind"),
+    "arch": ("id", "file", "profiles", "level", "requires", "kind"),
+    "unit": ("id", "file", "platforms", "level", "requires", "kind"),
+    "tset": ("id", "file", "platforms", "level", "requires", "kind"),
+}
 LEVELS = ("smoke", "full")
 KINDS = ("asm", "driver")
-MACHINES = ("tiny", "vast", "user")
-ARCH_MACHINE = "vast"
+PROFILES = ("tiny", "vast", "user")
+# arch 只测 Kaiwu-Vast：其唯一合法 profiles 集（引擎/模式由 exec-envs.yaml 决定）。
+ARCH_PROFILES = ("vast",)
 ASM_SUFFIXES = (".s", ".S")
 ID_RE = re.compile(r"^(?P<scope>[a-z]+)-(?P<name>[a-z0-9]+(?:-[a-z0-9]+)*)-(?P<num>\d{3})$")
 
@@ -548,12 +560,13 @@ def _check_entry(
         return None
 
     keys = set(entry)
-    missing = [f for f in FIELDS if f not in keys]
-    unknown = sorted(keys - set(ALLOWED_FIELDS))
+    required = REQUIRED_FIELDS[scope]
+    missing = [f for f in required if f not in keys]
+    unknown = sorted(keys - set(ALLOWED_FIELDS[scope]))
     if missing:
         errors.append(f"{where}: 缺字段 {missing}")
     if unknown:
-        errors.append(f"{where}: 未知字段 {unknown}（允许: {list(ALLOWED_FIELDS)}）")
+        errors.append(f"{where}: 未知字段 {unknown}（允许: {list(ALLOWED_FIELDS[scope])}）")
 
     cid = entry.get("id")
     if not isinstance(cid, str) or not cid:
@@ -590,21 +603,54 @@ def _check_entry(
                 elif not target.is_file():
                     errors.append(f"{where}: `file` 不是文件: tests/{rel}")
 
-    platforms = entry.get("platforms")
-    got_platforms: list[str] = []
-    if not isinstance(platforms, list) or not platforms:
-        errors.append(f"{where}: `platforms` 必须是非空列表")
-    else:
-        got_platforms = [p for p in platforms if isinstance(p, str)]
-        if len(got_platforms) != len(platforms):
-            errors.append(f"{where}: `platforms` 只能含字符串: {platforms}")
-        if len(set(got_platforms)) != len(got_platforms):
-            errors.append(f"{where}: `platforms` 有重复: {got_platforms}")
-        bad = [p for p in got_platforms if p not in SCOPE_PLATFORMS[scope]]
-        if bad:
-            errors.append(
-                f"{where}: `platforms` 非法 {bad}（scope `{scope}` 允许 "
-                f"{list(SCOPE_PLATFORMS[scope])}）")
+    # `platforms` 只对 unit/tset 生效（inst/arch 用 `profiles`；出现即未知字段）。
+    if "platforms" in required:
+        platforms = entry.get("platforms")
+        got_platforms: list[str] = []
+        if not isinstance(platforms, list) or not platforms:
+            errors.append(f"{where}: `platforms` 必须是非空列表")
+        else:
+            got_platforms = [p for p in platforms if isinstance(p, str)]
+            if len(got_platforms) != len(platforms):
+                errors.append(f"{where}: `platforms` 只能含字符串: {platforms}")
+            if len(set(got_platforms)) != len(got_platforms):
+                errors.append(f"{where}: `platforms` 有重复: {got_platforms}")
+            bad = [p for p in got_platforms if p not in SCOPE_PLATFORMS[scope]]
+            if bad:
+                errors.append(
+                    f"{where}: `platforms` 非法 {bad}（scope `{scope}` 允许 "
+                    f"{list(SCOPE_PLATFORMS[scope])}）")
+
+    # `profiles`（inst/arch，`m20-testcases-057`）：取值 {tiny,vast,user}；
+    # `user` 隐含 `vast`，`tiny` 只能裸机/内核（不得与 `user` 组合）；
+    # arch 固定 Vast（引擎/模式由 contracts/exec-envs.yaml 决定，不写用例上）。
+    if "profiles" in required:
+        profiles = entry.get("profiles")
+        got_profiles: list[str] = []
+        if not isinstance(profiles, list) or not profiles:
+            errors.append(f"{where}: `profiles` 必须是非空列表")
+        else:
+            got_profiles = [p for p in profiles if isinstance(p, str)]
+            if len(got_profiles) != len(profiles):
+                errors.append(f"{where}: `profiles` 只能含字符串: {profiles}")
+            if len(set(got_profiles)) != len(got_profiles):
+                errors.append(f"{where}: `profiles` 有重复: {got_profiles}")
+            bad = [p for p in got_profiles if p not in PROFILES]
+            if bad:
+                errors.append(
+                    f"{where}: `profiles` 非法 {bad}（允许 {list(PROFILES)}）")
+            else:
+                if "user" in got_profiles and "vast" not in got_profiles:
+                    errors.append(
+                        f"{where}: `profiles` 含 user 但缺 vast（user 隐含 vast）")
+                if "tiny" in got_profiles and "user" in got_profiles:
+                    errors.append(
+                        f"{where}: `profiles` 不能同时含 tiny 与 user"
+                        "（tiny 只能裸机/内核）")
+            if scope == "arch" and got_profiles != list(ARCH_PROFILES):
+                errors.append(
+                    f"{where}: arch 条目 `profiles` 必须 == {list(ARCH_PROFILES)}"
+                    "（arch 只测 Kaiwu-Vast）")
 
     level = entry.get("level")
     if level not in LEVELS:
@@ -621,22 +667,14 @@ def _check_entry(
         if len(set(reqs)) != len(reqs):
             errors.append(f"{where}: `requires` 有重复: {reqs}")
 
-    # `kind` / `machine`（`m16-testcases-006`）：arch 条目两者必填，machine 只能 vast；
-    # `kind: asm` 的 `file` 是执行向量（.s/.S），`kind: driver` 的 `file` 是驱动
-    # （存在即可，不限定后缀）。其余 scope 只在字段出现时校验取值。
+    # `kind`（`m16-testcases-006`）：arch 条目必填 asm|driver；`kind: asm` 的
+    # `file` 是执行向量（.s/.S），`kind: driver` 的 `file` 是驱动（存在即可）。
+    # 其余 scope 只在字段出现时校验取值。`machine` 已随 `m20-testcases-057` 移除，
+    # 残留即未知字段（由上面 unknown 检查报出）。
     kind = entry.get("kind", "asm")
     if "kind" in entry and kind not in KINDS:
         errors.append(f"{where}: `kind`=`{kind!r}` 须为 {list(KINDS)}")
-    machine = entry.get("machine")
-    if "machine" in entry and machine not in MACHINES:
-        errors.append(f"{where}: `machine`=`{machine!r}` 须为 {list(MACHINES)}")
     if scope == "arch":
-        if "machine" not in entry:
-            errors.append(f"{where}: arch 条目必须写 `machine: {ARCH_MACHINE}`")
-        elif machine != ARCH_MACHINE:
-            errors.append(
-                f"{where}: arch 条目 `machine`=`{machine!r}` 只能 "
-                f"`{ARCH_MACHINE}`（Tiny/user 由其它 scope 负责）")
         if "kind" not in entry:
             errors.append(f"{where}: arch 条目必须写 `kind: asm|driver`")
         elif kind == "asm" and isinstance(rel, str) and rel:
@@ -732,8 +770,8 @@ def audit(root: Path, registry: dict[str, str] | None = None) -> int:
             print(f"  VIOLATION: {e}")
         print(f"结果: FAIL ({len(errors)} 项)")
         return 1
-    print(f"结果: PASS（{total} 条；ID 唯一 / file 存在 / 字段·平台·level 合法 / "
-          f"scope 合法）")
+    print(f"结果: PASS（{total} 条；ID 唯一 / file 存在 / 字段·profiles/platforms·"
+          f"level 合法 / scope 合法）")
     return 0
 
 
@@ -815,7 +853,7 @@ def _empty_indexes() -> dict[str, str]:
 VALID_ENTRY = """\
 - id: inst-base-001
   file: inst/base/add.c
-  platforms: [system]
+  profiles: [tiny]
   level: smoke
   requires: []
 """
@@ -823,7 +861,7 @@ VALID_ENTRY = """\
 VALID_ASM_ENTRY = """\
 - id: inst-01-load-store-001
   file: inst/01-load-store/add.S
-  platforms: [system]
+  profiles: [tiny]
   level: full
   requires: []
 """
@@ -832,8 +870,7 @@ VALID_ARCH_ASM_ENTRY = """\
 - id: arch-umon-001
   file: arch/umon/x.s
   kind: asm
-  machine: vast
-  platforms: [system]
+  profiles: [vast]
   level: smoke
   requires: []
 """
@@ -842,8 +879,7 @@ VALID_ARCH_DRIVER_ENTRY = """\
 - id: arch-ptw-002
   file: arch/ptw/check_tlb.py
   kind: driver
-  machine: vast
-  platforms: [system]
+  profiles: [vast]
   level: full
   requires: [qemu]
 """
@@ -929,8 +965,8 @@ def self_test() -> int:
              "重复引用（多）: inst/01-load-store/add.S",
              extra_files={"inst/01-load-store/add.S": "nop\n"})
 
-        # `kind`/`machine`（m16-testcases-006）：arch 条目两者必填、machine 只能
-        # vast；asm 的 file 须是 .s/.S；driver 的 file 可以是 .py。
+        # `profiles`（m20-testcases-057）：inst/arch 用 `profiles`，arch 固定
+        # `[vast]`；组合规则 `user⟹vast`、`¬(tiny∧user)`；`kind` 仍 arch 必填。
         arch_asm = _empty_indexes()
         arch_asm["arch"] = VALID_ARCH_ASM_ENTRY
         case("干净基线·arch asm 条目", arch_asm, None,
@@ -955,15 +991,45 @@ def self_test() -> int:
         case("注入·unit platform 非法", bad, "platforms",
              extra_files={"unit/gem5/check_tiny_hmon.py": "#!/usr/bin/env python3\n"})
 
+        # 正例：inst 的 `[vast,user]`（需在 Vast 上先起内核再跑用户态）必须绿。
+        pos = dict(good)
+        pos["inst"] = VALID_ENTRY.replace("[tiny]", "[vast,user]")
+        case("干净基线·inst profiles [vast,user]", pos, None,
+             extra_files={"inst/base/add.c": "/* demo */\n"}, expect_rc=0)
+
+        # 非法组合注入（用户裁定 2026-12-04）：`[user]`（无 vast）、
+        # `[tiny,user]`（tiny 不得与 user 组合）、未知值。
+        for marker, value in (("缺 vast", "[user]"),
+                              ("不能同时含 tiny 与 user", "[tiny,user]"),
+                              ("profiles", "[windows]")):
+            bad = dict(good)
+            bad["inst"] = VALID_ENTRY.replace("[tiny]", value)
+            case("注入·inst profiles %s" % value, bad, marker,
+                 extra_files={"inst/base/add.c": "/* demo */\n"})
+
+        # `platforms` 不再对 inst 生效：残留即未知字段。
+        bad = dict(good)
+        bad["inst"] = VALID_ENTRY.replace("  profiles: [tiny]\n",
+                                          "  platforms: [system]\n")
+        case("注入·inst 残留 platforms 字段", bad, "未知字段",
+             extra_files={"inst/base/add.c": "/* demo */\n"})
+
+        # arch 的 `profiles` 必须恰好 `[vast]`；缺 profiles ⇒ 缺字段；
+        # 残留 `machine` ⇒ 未知字段。
         bad = dict(arch_asm)
-        bad["arch"] = VALID_ARCH_ASM_ENTRY.replace("machine: vast",
-                                                   "machine: tiny")
-        case("注入·arch machine 非 vast", bad, "只能 `vast`",
+        bad["arch"] = VALID_ARCH_ASM_ENTRY.replace("[vast]", "[tiny]")
+        case("注入·arch profiles 非 vast", bad, "必须 == ['vast']",
              extra_files={"arch/umon/x.s": "nop\n"})
 
         bad = dict(arch_asm)
-        bad["arch"] = VALID_ARCH_ASM_ENTRY.replace("  machine: vast\n", "")
-        case("注入·arch 缺 machine", bad, "必须写 `machine",
+        bad["arch"] = VALID_ARCH_ASM_ENTRY.replace("  profiles: [vast]\n", "")
+        case("注入·arch 缺 profiles", bad, "缺字段",
+             extra_files={"arch/umon/x.s": "nop\n"})
+
+        bad = dict(arch_asm)
+        bad["arch"] = VALID_ARCH_ASM_ENTRY.replace(
+            "  profiles: [vast]\n", "  machine: vast\n  profiles: [vast]\n")
+        case("注入·arch 残留 machine 字段", bad, "未知字段",
              extra_files={"arch/umon/x.s": "nop\n"})
 
         bad = dict(arch_asm)
@@ -987,10 +1053,10 @@ def self_test() -> int:
         bad["inst"] = VALID_ENTRY.replace("inst/base/add.c", "inst/base/nope.c")
         case("注入② file 不存在", bad, "不存在")
 
-        # 注入③：platforms 非法
+        # 注入③：profiles 非法（inst）
         bad = dict(good)
-        bad["inst"] = VALID_ENTRY.replace("[system]", "[windows]")
-        case("注入③ platforms 非法", bad, "platforms",
+        bad["inst"] = VALID_ENTRY.replace("[tiny]", "[windows]")
+        case("注入③ profiles 非法", bad, "profiles",
              extra_files={"inst/base/add.c": "/* demo */\n"})
 
         # 注入④：level 非法

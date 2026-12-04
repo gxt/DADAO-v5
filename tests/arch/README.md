@@ -247,9 +247,9 @@ QEMU 与 gem5 跑**同一份 4 MiB BootROM 字节**。
 
 ## 索引字段
 
-`tests/arch.yaml`（`id` / `file` / `platforms: [system]` / `level` / `requires`，外加）：
+`tests/arch.yaml`（`id` / `file` / `profiles: [vast]` / `level` / `requires`，外加）：
 
-- `machine: vast`（arch 条目**必填**，只能 `vast`；Tiny/user 由其它 scope 负责）；
+- `profiles: [vast]`（arch 条目**必填**，只能 `[vast]`；Tiny/user 由其它 scope 负责）；
 - `kind: asm | driver`（arch 条目**必填**）。`asm` 的 `file` 是 `.s`/`.S` 执行向量；
   `driver` 的 `file` 是本目录内的驱动（如 `arch/ptw/check_tlb.py`），由
   `run_arch.py` 调起。

@@ -32,21 +32,24 @@
   `kaiwu-vast.lds` → `tests/ee-vast/`（`m15-testcases-013`，平铺不建子目录）。测试集目录（`tset/`、
   `inst/`、`unit/`、`arch/`）不动。
 
-| scope | 测什么 | `platforms` 允许值 | 目录 |
+| scope | 测什么 | 执行环境字段 | 目录 |
 |---|---|---|---|
-| `inst` | 单指令/短序列执行语义（system 上跑） | `system`（`user`/`hw` 预留） | `tests/inst/` |
-| `arch` | cfx/权限：trap/escape/掩码/TIMER/IPI/UART/power | `system`（`hw` 预留） | `tests/arch/` |
-| `unit` | 各模块自身：LLVM/lld/QEMU/picolibc/仓库工具 | `host`、`toolchain` | `tests/unit/` |
-| `tset` | 外部套件在成品系统上跑：libc-test/llvm-ts/Embench | `user`（`hw` 预留） | `tests/tset/` |
+| `inst` | 单指令/短序列执行语义（Tiny 裸机/内核） | `profiles`（`tiny`/`vast`/`user`；现全 `tiny`） | `tests/inst/` |
+| `arch` | cfx/权限：trap/escape/掩码/TIMER/IPI/UART/power | `profiles: [vast]`（固定） | `tests/arch/` |
+| `unit` | 各模块自身：LLVM/lld/QEMU/picolibc/仓库工具 | `platforms`：`host`、`toolchain` | `tests/unit/` |
+| `tset` | 外部套件在成品系统上跑：libc-test/llvm-ts/Embench | `platforms`：`user` | `tests/tset/` |
 
 > `tests/data/` **不是 scope**：只放被代码消费的入库数据（语义矩阵、长尾基线 summary、
 > 冻结的三平台报告），不成册、无 `*.yaml` 索引（`m15-infra-004`）。
 
-- **`platforms` 语义**：`system` = **qemu-system 运行模式**（相对 `user` 用户态），**不**代表 Vast
-  机型；Vast 已明确**不做 ISA 级执行覆盖**（`m13-testcases-043`，用户 2026-11-14 裁定）。`.S` 载体的
-  索引条目一律 `platforms: [system]`。
+- **`profiles` 语义**（2026-12-04 用户裁定，真源 = `contracts/exec-envs.yaml`，只读）：`tiny` = Kaiwu-Tiny
+  裸机/内核（不得与 `user` 组合）；`vast` = Vast 裸机（无需内核）；`vast` + `user` = 在 Vast 上先起内核
+  再跑用户态；`user` 隐含 `vast`。引擎/模式由契约决定，不写用例上。inst 的 `.S` 载体现全部
+  `profiles: [tiny]`（`make check-inst-asm` 只跑 Tiny）；arch 固定 `[vast]`。
 - 共享**非用例**资产（bootrom/lds/crt0/宏）→ `tests/shared/`；`boot`（整系统启动）下一里程碑再建。
-- 根级清单 `tests/{inst,arch,unit,tset}.yaml`：每条目**恰好**五项 `id` / `file` / `platforms` / `level`（`smoke|full`）/ `requires`；**空列表 `[]` 合法**。
+- 根级清单 `tests/{inst,arch,unit,tset}.yaml`：inst/arch 每条目 `id` / `file` / `profiles` / `level`
+  （`smoke|full`）/ `requires`（arch 另有必填 `kind`）；unit/tset 用 `platforms` 取代 `profiles`；
+  `requires` 的空列表 `[]` 合法（`profiles`/`platforms` 必须非空）。
 - `id` = `<scope>-<name>[-<name>...]-<nnn>`，四份索引内**全局唯一**；`file` 必须位于对应 `tests/<scope>/` 且存在。
 - 门控：`make check-tests-index`（L1，静态、不跑 guest；`tools/testcases/check_tests_index.py --self-test` 含注入反例）。
 - 生成物：`.dadao/tests/`；scope→目录映射表见 `Process-09`（单一真源 `tools/testcases/manage_tests.py::SCOPE_MAP`），清理/复现走 `make clean-tests` / `make test-repro`（见下文）。

@@ -56,9 +56,9 @@
 **测试结果**：证据 `run.sh` 13/13 通过；`check-tests-index`/`--self-test`、`validate-vectors`、`run_arch --self-test`、`check-patch-tree`、`check-issues` 全 rc=0；非法组合注入 `[user]`/`[tiny,user]` 各 rc=1，正例 `[vast,user]` rc=0。
 **修改文件**：`tests/inst.yaml`、`tests/arch.yaml`、`tools/testcases/check_tests_index.py`、`tests/arch/run_arch.py`、`docs/Process-09-测试组织规范.md`、`tests/README.md`、`tests/arch/README.md`（7 个）。
 **验收结果**：`make check-tests-index` rc=0（PASS 515 条）；`make validate-vectors` rc=0（275 个 `.S`）；`make check-patch-tree` rc=0（485 patches）；`check_issues.py` rc=0；逐条重判表 325 行（inst 275 + arch 50）落运行期证据 `rejudge.tsv`。
+**复核**：第 1 轮 Needs Revision（md5 恒真）→ 第 2 轮 Accepted（2026-12-04；13/13、独立探针 rc=1、515/275）。
 **新发现/坑**：① inst 现场 **275** 条（任务书写 274、head 旧注释 273 均过期，按现场派生）；② `tools/testcases/inst/merge_fragments.py:75` 仍按 `{id,file,platforms,level,requires}` 校验片段（休眠工具，未改，见遗留）；③ `tests/arch/PLAN.md`/`vast-arch-inventory.md` 有历史 `machine: vast` 示例（规划/迁移快照，非现行口径）；④ `validate_vectors.py`/`machine_profile.py` 确认不消费 case 字段，未改；⑤ 首跑 `check-patch-tree` rc=2（分支基 `e966c906d` 落后 master 的 integ-015 补丁更新，共享源树已是新补丁），`git merge master`（ff→`d075216ed`）后 rc=0（第 1/1 次处置）。
 **遗留问题**：`merge_fragments.py` 片段字段白名单未迁 `profiles`（不在本任务文件集，且当前无 `.fragments/`，休眠）；`tests/arch/PLAN.md`/`vast-arch-inventory.md` 历史示例未改写（不在文件集，非现行规范）。
-**第 1 轮返工处置**：阻断 = 证据脚本 `inst-yaml-untouched` 恒真（`md5_before`/`md5_after` 紧邻且均在注入后）；修法 = `md5_before` 移到 `inject` 段前取值（`md5_after` 留还原后），断言逻辑不变；复验 = `run.sh` rc=0 13/13，tamper 探针 rc=1 红（md5 前后不同），`cp`+md5 还原后回绿。
 
 ## 审阅记录
 
@@ -95,15 +95,13 @@
 
 **非阻断 finding（记录，不返工）**：① `tools/testcases/inst/merge_fragments.py` 仍按 `{id,file,platforms,…}` 校验片段——休眠（无 `.fragments/`、无调用点、文件集外），建议下件顺手迁；② `tests/arch/PLAN.md`、`tests/arch/vast-arch-inventory.md`、`tests/inst/MIGRATION.md`、`.tao/contracts/contract-tlb.md` 仍含历史 `platforms: [system]`/`machine: vast` 示例（规划/盘点/历史/契约文本，文件集外或禁改），`make check-knowledge-refs` rc=0 不受影响；③ `run.sh` 的 `mktemp -d` 依赖临时父目录已存在，缺失时 rc=2 而非自建（可 `mkdir -p` 兜底）。
 
-### 第 1 轮返工处置（engineer）
+### 第 2 轮 reviewer 验收
 
-**阻断确认**：`run.sh` 第 3 段原为紧邻两行 `md5_before=$(md5sum tests/inst.yaml)` / `md5_after=$(md5sum tests/inst.yaml)`，且均在 inject 段之后 ⇒ `inst-yaml-untouched` 两支同源同时刻、恒真，无可达 FAIL。
+**判决：Accepted**
 
-**修法（只改这两行顺序，其余未动）**：
-- `md5_before` 移到第 2 段 `inject` **之前**（真正的注入前快照）；
-- `md5_after` 留在第 3 段还原后；断言逻辑与 PASS/FAIL 文案不变。
-
-**复验（真实 rc）**：
-- 修后 `run.sh` rc=0，`run.sh: PASS（13 项检查）`，`inst-yaml-untouched` PASS（md5 `42f959a4a8a22013e5b6b0f2a13c7dab`）。
-- 可达 FAIL 探针：复制 `run.sh` 并在 `md5_before` 后临时追加一行写真实 `tests/inst.yaml`（加注释）⇒ probe rc=1，`[FAIL] inst-yaml-untouched: before=42f959a4… after=16d77f65…`；随后 `cp` 备份还原，md5 回到 `42f959a4…`（`RESTORE-MD5-OK`），真 `run.sh` 再跑 13/13 回绿。全程 `cp`+md5，无 `git checkout/restore/stash`。
+- 位置核验：`md5_before` 已在 inject 段**之前**（L79），`md5_after` 在还原后（L112），断言逻辑与 PASS/FAIL 文案未变。
+- 可达 FAIL 抽核（本人独立探针，非采信 engineer）：复制 `run.sh` 在 `md5_before` 后追加一行写真实 `tests/inst.yaml`（注释）⇒ rc=1，`[FAIL] inst-yaml-untouched: before=42f959a4… after=26e06b3c…`、`run.sh: FAIL（1 项）`（其余 12 项仍 PASS）；`cp` 还原后 md5 `42f959a4…` 与备份相等。
+- 自跑：运行期证据目录内 `run.sh` rc=0 `PASS（13 项检查）`（`inst-yaml-untouched` PASS）；`make check-tests-index` rc=0（515 条）；`make validate-vectors` rc=0（275 `.S`）。
+- 返工范围：7 个交付文件 md5 与第 1 轮逐个相同（`md5sum -c` 全 OK），`tests/inst.yaml`/`tests/arch.yaml` 未再改，`rejudge.tsv` 未动，`git status` 仍恰 7 文件、未提交。
+- 第 1 轮阻断已消除；非阻断 finding 三条维持记录（`merge_fragments.py` 休眠、历史文档示例、`mktemp -d` 父目录）。不提交 git。
 

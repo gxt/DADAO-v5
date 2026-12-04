@@ -19,7 +19,7 @@
     python3 tests/arch/run_arch.py --list
 
 退出码：0 全通过；1 任一用例/平台失败或 SKIP；2 用法/配置错误。
-不启动模拟器的 `--self-test` 只校验：arch.yaml 的 `machine/kind`、
+不启动模拟器的 `--self-test` 只校验：arch.yaml 的 `profiles/kind`、
 各 `expected.yaml` 的签名流结构、驱动声明的 `--selfcheck`、未实现后端的
 fail-closed 探针。
 """
@@ -113,12 +113,12 @@ def load_index(path=None, modes_path=None):
             problems.append("%s: arch 条目必须写 `kind: asm|driver`" % where)
         elif kind not in KINDS:
             problems.append("%s: `kind`=%r 须为 %s" % (where, kind, list(KINDS)))
-        machine = entry.get("machine")
-        if machine != "vast":
-            problems.append("%s: arch 条目 `machine`=%r 只能 'vast'"
-                            % (where, machine))
+        profiles = entry.get("profiles")
+        if profiles != ["vast"]:
+            problems.append("%s: arch 条目 `profiles`=%r 只能 ['vast']"
+                            % (where, profiles))
         cases.append({
-            "id": cid, "file": rel, "kind": kind, "machine": machine,
+            "id": cid, "file": rel, "kind": kind, "profiles": profiles,
             "cfx": DIR_CFX[cfx_dir], "cfx_dir": cfx_dir,
             "level": entry.get("level"),
         })
@@ -310,7 +310,7 @@ def self_test() -> int:
     except ConfigError as exc:
         print("  FAIL  索引: %s" % exc)
         return 1
-    print("  PASS  索引: %d 条 arch case，machine 全 vast，kind ∈ %s"
+    print("  PASS  索引: %d 条 arch case，profiles 全 [vast]，kind ∈ %s"
           % (len(cases), list(KINDS)))
     per_mode = {mode: sum(1 for c in cases if mode in c["modes"])
                 for mode in MODES}
