@@ -2216,3 +2216,19 @@
     走 `lock_user_struct` 只写 40 B，guest 缓冲尾部保留旧值。处置：补 `abi_ulong __unused[4]` 并把
     保留尾写 0（内核 `memset` 后 `copy_to_user`，尾恒 0）；探针预填 0xA5 后验证 8 个字段（5 值 + 4 零）。
     来源/落点：m20-infra-027。
+
+- id: ISS-m20-699
+  scope:
+  - chipyard
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P2】12-04 11:15 的 env 批（hmon/smon ELF 打印清理）使 canonical Vast 固件窗口 md5 由
+    `5acbbc64…` 变为 `726eedad…`，但 `components/chipyard` 的 `bootrom.vast.hex.patch` 未回灌
+    ⇒ 共享 Vast sim 内嵌 ROM 与 canonical 差 **2 B**，`bootrom_guard` fail-closed；Tiny 虽 guard 绿
+    但两侧 hex 资源同样陈旧（`8663921a…` vs `08148fa8…`、`1efb1228…` vs `a56b7b90…`）。
+    处置：按 `m20-chipyard-015` 流程回灌 hex + 重建共享 Tiny/Vast + 节点同步。落点 `m20-chipyard-019`。
+    来源：m20-testcases-056 第 1 轮完成区（2026-12-04）。
