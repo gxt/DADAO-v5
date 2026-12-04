@@ -5,11 +5,11 @@
 
 ## 1. 目标与当前状态
 
-- **当前目标（用户 2026-12-02 调整）**：优先 **50 MHz** 打通 Genesys2 上板通道；**100 MHz 暂缓**（数值保留，不作为当前判据）。
+- **当前目标（用户 2026-12-02/12-04）**：先打通 Genesys2 上板通道；**100 MHz 已恢复为正式目标**（2026-12-04 用户裁定）。
 - 器件：Genesys2 `XC7K325T-2FFG900C`；两档并测，WNS ≥ 0 为收敛，**上板还要求 ≥0.5 ns 余量**。
-- **50 MHz 现状**：018 落地后无 shell **+0.147**（TNS 0）；带 shell + Explore 在 017 RTL 上 **+0.024**（0 failing），018 合入后待重测（`m19-fpga-003`）。余量仍薄。
-- **100 MHz 现状**：**−7.702**（TNS −74,096），自 016 起累计改善 6.3 ns（−13.99 → −10.59 → −7.70）。
-- 资源（018、50 MHz）：LUT 70,961 / FF 37,171 / BRAM36 64 + RAMB18 8 / DSP 38。
+- **50 MHz（023 合入后）**：**+1.627**（TNS 0，默认 place/route）；LUT 70,670 / FF 37,841 / BRAM36 64 / DSP 38；最坏锥 `qBeat_1 → memData`。024 合入后（hmon 变大）**+0.309**。
+- **100 MHz（023 合入后）**：**−3.455**（TNS −9,564，ETO；AltSpread −3.611），缺口 3.455 ns；剩余锥 `qHead/qBeat → dLive → rIdx(2) → RF 读 → memData`（stm 打包，13.34–13.50 ns，route 80%）。024 合入后同 RTL **−6.922**。
+- 高扇出实测（023 routed dcp）：`_ras_io_topIdx[0]`/`_ras_io_oldestIdx[1]`/`csCLat_reg[0]_i_47_*` 各 **1025**、`aluSel` **1936**、`E[0]` 469；均为「1 位控制 × 64 位宽通路」且未做分片复制。
 
 ## 2. 已完成的关键切段（每刀都使对应锥离开 top-100）
 
@@ -29,7 +29,11 @@
 3. **写回 producer mux**：`qBeat → wb*Data`（50 MHz 侧最坏，19.75 ns、route 80%）。已立 `m19-chipyard-020`（不加拍，one-hot + 按 bank 复制，预期 +2–3 ns）。
 4. 布局策略：100 MHz 默认 `place_design` 会因重叠节点布不通（262 overlaps，5 h 14 m 白跑），必须用 `AltSpreadLogic_high`/Explore；flow 已要求固化（`m19-fpga-003`）。
 
-## 4. 任务路线（当前生效）
+## 4. 任务路线（当前生效，2026-12-04 起）
+
+0. **`m19-chipyard-027`**（RAS 读口收敛，ISS-m19-003）：去掉 `raTopData`/`raOldestData` 两个 tap，`top`/`oldest` 寄存器化，`ra` 回到 1 读 1 写（−2 棵 64:1 mux、约 −2000 LUT、两根 1025 网消失）。**必须先做**。
+1. **`m19-chipyard-026`**（100 MHz 第三刀）：拆译码拍/后译码拍读口 mux（`dLive` 退出后译码读）；bank/特例前移到取指拍；控制信号按片复制（`aluSel`/`E[0]`/`_GEN_120`）；允许组合逻辑多份实例。必做诊断：`-flatten_hierarchy none` + synthesis directive 三选一（`default`/`PerformanceOptimized`/`AreaOptimized`）。
+
 
 1. `m19-fpga-003`：018 合入后重测 FPGA 50 MHz 单档 + 固定 place 策略 + 确定性复跑。
 2. `m19-chipyard-020`：写回 mux 重组（不加拍），给 50 MHz 余量与 100 MHz 储备。
