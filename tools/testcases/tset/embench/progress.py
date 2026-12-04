@@ -22,6 +22,12 @@
    （embench 由 `<work>/<opt>/<bench>/<bench>.elf` 反推；picolibc 由 `<name>.elf`
    反推）；驱动命令行（`--only`）用于日志还是 0 字节时补齐 total。
 
+3. 长跑入口的心跳 JSONL（`m20-infra-037`，`docs/Process-08` §1.10）：每行
+   `ts/task/case/cycles_or_utime/eta`。看板按 case 文件名匹配在跑例，命中时用
+   最近一次 cycles/utime 与 ETA 填 `run` 行；最近 3 拍计数不变或最后一拍超过
+   3×60 s ⇒ 标 `!STALLED`。心跳缺数据/文件不存在时退回 `ps` 与逐例完成行，
+   行为不变（`n/a` 不猜）。
+
 输出：每批一段表 —— `done`（cycles / 墙钟）、`run`（已跑时长 + ETA）、
 `pending`（未开始计数），批尾 `done/total` 与吞吐 `cycles/s`（现场统计，
 不写死）。ETA = 该例历史 cycles（无则本批 done 的 cycles 中位数）/ 本批吞吐；
@@ -47,12 +53,23 @@ import statistics
 import subprocess
 import sys
 import time
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parents[4]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+from tools.infra import heartbeat as hbmod  # noqa: E402
 
 DEFAULT_PATTERNS = "*embench*.log,*picolibc*.log"
 SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
             "-o", "ServerAliveInterval=5"]
 LOG_SCAN_ROOT = ".work/log"
 LOG_TAIL_BYTES = 524288
+#: Heartbeat JSONL lives next to the batch's run products (docs/Process-08
+#: §1.10): suite runs under `.work/build/linux-suite`, parity under
+#: `.work/tests`, and manual logs under `.work/log`.
+HEARTBEAT_ROOTS = (".work/log", ".work/tests", ".work/build/linux-suite")
+HEARTBEAT_TAIL_BYTES = 65536
 
 RE_EMB_HDR = re.compile(
     r"^run_embench_e2e: (\d+) benchmark\(s\) x (\d+) opt level\(s\) "
@@ -232,6 +249,7 @@ def _remote_script(repo: str, patterns) -> str:
     else:
         repo_expr = shlex.quote(repo)
     terms = " -o ".join("-name %s" % shlex.quote(p) for p in patterns)
+    hb_roots = " ".join(shlex.quote(root) for root in HEARTBEAT_ROOTS)
     return (
         "repo=%s\n"
         'cd "$repo" 2>/dev/null || { echo "###REPO_MISSING"; exit 2; }\n'
@@ -244,11 +262,26 @@ def _remote_script(repo: str, patterns) -> str:
         '  tail -c %d "$f" 2>/dev/null\n'
         "  echo\n"
         "done\n"
-    ) % (repo_expr, LOG_SCAN_ROOT, terms, LOG_TAIL_BYTES)
+        'echo "###HEARTBEATS"\n'
+        "for root in %s; do\n"
+        '  [ -d "$root" ] || continue\n'
+        "  find \"$root\" -maxdepth 7 -type f -name '*-heartbeat.jsonl' "
+        "-print 2>/dev/null | sort | while IFS= read -r f; do\n"
+        '    echo "###HB $f $(stat -c %%Y "$f" 2>/dev/null || echo 0)"\n'
+        '    tail -c %d "$f" 2>/dev/null\n'
+        "    echo\n"
+        "  done\n"
+        "done\n"
+    ) % (repo_expr, LOG_SCAN_ROOT, terms, LOG_TAIL_BYTES, hb_roots,
+         HEARTBEAT_TAIL_BYTES)
 
 
 def fetch(host: str, repo: str, patterns, timeout: int):
-    """Run the read-only probe on one host; return (rc, ps_text, logs, err)."""
+    """Run the read-only probe on one host.
+
+    Returns ``(rc, ps_text, logs, heartbeats, err)``; heartbeat entries have
+    the same ``path/mtime/lines`` shape as log entries.
+    """
     script = _remote_script(repo, patterns)
     cmd = (["bash", "-c", script] if host == "local"
            else ["ssh"] + SSH_OPTS + [host, "bash -c " + shlex.quote(script)])
@@ -256,16 +289,17 @@ def fetch(host: str, repo: str, patterns, timeout: int):
         proc = subprocess.run(cmd, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, timeout=timeout)
     except subprocess.TimeoutExpired:
-        return None, "", [], "timeout after %ds" % timeout
+        return None, "", [], [], "timeout after %ds" % timeout
     out = proc.stdout.decode("utf-8", "replace")
     err = proc.stderr.decode("utf-8", "replace").strip()
     if proc.returncode != 0:
-        return proc.returncode, "", [], err or "ssh rc=%d" % proc.returncode
-    ps_lines, logs, cur, section = [], [], None, None
+        return (proc.returncode, "", [], [],
+                err or "ssh rc=%d" % proc.returncode)
+    ps_lines, logs, heartbeats, cur, section = [], [], [], None, None
     for line in out.splitlines():
         if line == "###PS":
             section = "ps"
-        elif line == "###LOGS":
+        elif line in ("###LOGS", "###HEARTBEATS"):
             section = None
         elif line.startswith("###LOG "):
             parts = line.split()
@@ -274,13 +308,22 @@ def fetch(host: str, repo: str, patterns, timeout: int):
                    "lines": []}
             logs.append(cur)
             section = "log"
+        elif line.startswith("###HB "):
+            parts = line.split()
+            cur = {"path": parts[1] if len(parts) > 1 else "?",
+                   "mtime": int(parts[2]) if len(parts) > 2 else 0,
+                   "lines": []}
+            heartbeats.append(cur)
+            section = "hb"
         elif line == "###REPO_MISSING":
-            return 2, "", [], "repo not found on host"
+            return 2, "", [], [], "repo not found on host"
         elif section == "ps":
             ps_lines.append(line)
         elif section == "log" and cur is not None:
             cur["lines"].append(line)
-    return 0, "\n".join(ps_lines), logs, None
+        elif section == "hb" and cur is not None:
+            cur["lines"].append(line)
+    return 0, "\n".join(ps_lines), logs, heartbeats, None
 
 
 def _attach_running(batches, running, drivers, host):
@@ -419,6 +462,39 @@ def _case_label(batch, case):
     return case["name"]
 
 
+def _heartbeat_index(entries):
+    """``case -> rows`` from the fetched heartbeat JSONL files (read-only)."""
+    index = {}
+    for entry in entries:
+        for row in hbmod.parse_lines(entry["lines"]):
+            case = str(row.get("case", ""))
+            index.setdefault(case, []).append(row)
+    for rows in index.values():
+        rows.sort(key=lambda row: row.get("ts", 0))
+    return index
+
+
+def _heartbeat_for(index, run):
+    """Match a ``ps`` run to its heartbeat rows by case basename.
+
+    The runners name the case after the ELF/kernel basename (``foo.elf``); a
+    ``ps`` ``+loadmem=`` line yields the stem (``foo``).  Only basename/stem
+    equality is accepted -- substring matching would confuse ``printf`` with
+    ``sprintf``.
+    """
+    name = run.get("name")
+    if not name:
+        return None, None
+    best = None
+    for case, rows in index.items():
+        stem = case.rsplit("/", 1)[-1]
+        if stem != name and stem.rsplit(".", 1)[0] != name:
+            continue
+        if best is None or rows[-1].get("ts", 0) > best[1][-1].get("ts", 0):
+            best = (case, rows)
+    return best if best is not None else (None, None)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="Read-only Embench/picolibc batch progress board")
@@ -454,9 +530,10 @@ def main(argv=None):
         ap.error("--logs must name at least one glob")
 
     now = time.time()
-    all_batches, host_errors, host_running = [], [], {}
+    all_batches, host_errors, host_running, host_heartbeats = [], [], {}, {}
     for host in hosts:
-        rc, ps_text, logs, err = fetch(host, args.repo, patterns, args.timeout)
+        rc, ps_text, logs, hb_entries, err = fetch(
+            host, args.repo, patterns, args.timeout)
         if rc != 0:
             host_errors.append((host, rc, err))
             print("[%s] UNREACHABLE: %s" % (host, err or "rc=%s" % rc))
@@ -469,6 +546,7 @@ def main(argv=None):
             _fill_totals_from_drivers(batch, drivers)
             host_batches.append(batch)
         host_running[host] = (running, drivers)
+        host_heartbeats[host] = _heartbeat_index(hb_entries)
         all_batches.extend(host_batches)
 
     history = _history(all_batches)
@@ -503,7 +581,17 @@ def main(argv=None):
             if total is not None and pending < 0:
                 inconsistent.append((host, batch["path"], len(done), n_run, total))
             rate = _throughput(batch)
-            state = ("complete" if batch["complete"]
+            hb_index = host_heartbeats.get(host, {})
+            hb_cache, stalled_any = {}, False
+            for run in batch["running"]:
+                _case, rows = _heartbeat_for(hb_index, run)
+                if not rows:
+                    continue
+                hb_state, hb_age = hbmod.judge(rows, now=now)
+                hb_cache[id(run)] = (rows[-1], hb_state, hb_age)
+                stalled_any = stalled_any or hb_state == "stalled"
+            state = ("stalled" if stalled_any
+                     else "complete" if batch["complete"]
                      else "running" if n_run
                      else "driver" if _driver_alive(batch, drivers)
                      else "stopped")
@@ -531,11 +619,29 @@ def main(argv=None):
                          else "-", "-", "-"))
             for run in batch["running"]:
                 eta = _eta(batch, run, history)
+                label = ("%s (-%s)" % (run["name"], run["opt"])
+                         if run["kind"] == "embench" else run["name"])
+                cycles_text = "-"
+                eta_text = _fmt_eta(eta)
+                beat = hb_cache.get(id(run))
+                if beat is not None:
+                    row, hb_state, _age = beat
+                    value = row.get("cycles_or_utime")
+                    if value not in (None, "n/a"):
+                        cycles_text = str(value)
+                    raw_eta = row.get("eta")
+                    if raw_eta not in (None, "n/a"):
+                        try:
+                            eta_text = _fmt_eta(float(raw_eta))
+                        except (TypeError, ValueError):
+                            eta_text = str(raw_eta)
+                    label += " [hb]"
+                    if hb_state == "stalled":
+                        label += " !STALLED"
+                        eta_text = "stalled"
                 print("    %-5s %-30s %12s %10s %9s %8s"
-                      % ("run",
-                         ("%s (-%s)" % (run["name"], run["opt"])
-                          if run["kind"] == "embench" else run["name"]),
-                         "-", "-", fmt_dur(run["elapsed"]), _fmt_eta(eta)))
+                      % ("run", label, cycles_text, "-",
+                         fmt_dur(run["elapsed"]), eta_text))
             done_total += len(done)
             if total is not None:
                 known_total += total

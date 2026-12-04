@@ -35,7 +35,7 @@
   **调用者**：`make inst-signature-data`（生成）与不带参数的诊断路径（非门控）；`expected.tsv` 由 L2 `check-idl` 消费
 
 - **路径**：`tools/testcases/tset/embench/progress.py`
-  **用途**：跑批进度看板（只读节点日志的逐例完成行 + `ps` 的 `+loadmem=`，给 done / 在跑 + ETA / 未开始，末尾 `done/total` 与 `cycles/s`）
+  **用途**：跑批进度看板（只读节点日志的逐例完成行 + `ps` 的 `+loadmem=` + 长跑心跳 JSONL，给 done / 在跑 + ETA / 未开始，末尾 `done/total` 与 `cycles/s`；心跳口径见 `docs/Process-08` §1.10）
   **入口**：`python3 tools/testcases/tset/embench/progress.py --hosts <csv> [--expect-done N]`
   **调用者**：主会话 / 跑批值守（人工）；数据互补于 `run_embench_e2e.py --jsonl-out` 的增量行
 

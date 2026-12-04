@@ -93,6 +93,21 @@
 - 目的：中途可观测、可调度（空闲节点能接新活）、中断后可续跑（已完成集合去重）。
 - 汇总 JSON 仍是权威结果；`progress.jsonl` 是**过程证据**，两者同目录、同期清理（「任务收尾清理」）。
 
+### 1.10 长仿真心跳 JSONL（`m20-infra-037`，用户 2026-11-29 裁定 A+C）
+
+**只覆盖长跑入口**（短跑/冒烟不加：跑得慢说明有问题，应查错）：`tools/linux/suite/run_suite.py`、`tests/unit/linux/amb_window_probe.py --soak`、gem5 FS 长跑驱动（`tools/testcases/parity/qemu_gem5_shim.py`，由 `run_parity.py` 设定批次目录）。**不含** `tests/arch/run_arch.py`、`tests/ee-tiny/run_inst_tiny.py`。
+
+- **落点/命名**：每批运行目录下 `<TASK-ID>-heartbeat.jsonl`（`<TASK-ID>` 取 `$DADAO_TASK_ID`，缺省为入口名 `suite` / `amb-soak` / `gem5-fs` / `gem5-se`）；与逐例完成行同目录、逐行即写即 flush，不写 guest stdout/console、不写共享源树/安装根。gem5 SE 写 `--outdir`（`m5.options.outdir`；`$GEM5_HEARTBEAT_DIR` 可覆盖）下的同名文件；`run_suite` 另写 `console-<N>.live.log`（boot 期间增量刷新的 guest 控制台副本，心跳 `semiout_mtime` 即取此文件 mtime）。
+- **统一格式（每行一个 JSON 对象）**：
+  ```
+  ts  task  case  cycles_or_utime  eta
+  ```
+  `ts` = epoch 秒；`cycles_or_utime` = 该引擎的模拟周期（gem5 `m5.curTick()`）或宿主引擎进程 `/proc/<pid>/stat` 第 14 字段 utime；`eta` = 无可靠数据时固定 `n/a`（不猜）。可选附加 `elapsed`（已跑墙钟秒）与 `semiout_mtime`（半托管 guest 控制台文件 mtime；chipyard 的 `semi.out`，QEMU/gem5 FS 的 `--console-out`）。
+- **频率**：60 s；`$DADAO_HEARTBEAT_INTERVAL` 可改（证据脚本用短间隔做注入），`DADAO_HEARTBEAT=0` 关闭（开/关降速对比）。
+- **慢 vs 挂死口径**：以 60 s 为一拍，判据二选一即 `stalled`——① 最后一拍距今 > 3 拍（180 s，心跳停了）；② 最近 3 拍 `cycles_or_utime` 完全相同且跨度 ≥ 2 拍（进程还在但零进展）。否则 `running`。看板 `tools/testcases/tset/embench/progress.py` 读心跳文件并标 `!STALLED`；心跳缺失时退回 `ps` + 逐例完成行。
+- **降速验证口径**：不得用「ON/OFF 两次独立运行相减」当门控（同机噪声带可达 ±2%）。A 用 `Pump` 微基准（线程起停/写出）÷ 代表用例总时长；C 用同一分块路径「K 次边界 vs 1 次边界」的 CPU 时间差 ÷ (K−1) 得每次 `m5.simulate()` 边界成本，再 × 默认 chunk 的代表用例边界数。ON/OFF 配对中位差只作 `MEASURE` 参考，并同时打印 ON/ON 对照噪声带。
+- **结果不变**：心跳只写旁路 JSONL；gem5 SE 分块经配置层 `m5.simulate(chunk)`（零 C++ 改动、不重建 `gem5.opt`），块间只向 stderr 打印，guest stdout/console 与退出码不变。默认 chunk = **16×10⁹ ticks**（1 GHz 下 16 s 模拟时间），`--sim-chunk-ticks 0` 关闭（开/关对比）；实测 19.2×10⁹ tick 用例分 2 块，门控用 marginal 成本 < 1%（A ≈0.04%、C ≈0.01%），ON/OFF 配对中位差仅作参考并贴噪声带。
+
 ## 2. 门控口径（`tools/infra/check_run_artifacts.py`）
 
 ### A1 驱动无固定默认输出（源码级）

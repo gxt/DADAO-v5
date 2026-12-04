@@ -41,6 +41,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from tools.infra import heartbeat                    # noqa: E402
 from tools.infra import writer_guard                 # noqa: E402
 from tools.linux import config_pins                  # noqa: E402
 from tools.linux import make_defconfig as defconfig  # noqa: E402
@@ -59,6 +60,12 @@ HOST_TIMEOUT_BASE = int(os.environ.get("SUITE_HOST_TIMEOUT", "600"))
 #: stalled (a case stuck in an uninterruptible syscall cannot honour its own
 #: alarm, and the remaining cases are then reported missing).
 IDLE_TIMEOUT = int(os.environ.get("SUITE_IDLE_TIMEOUT", "120"))
+
+#: Set by ``_run_boots`` around one boot: the heartbeat writer, the case id
+#: currently printed by the guest, and the live console file (whose mtime is
+#: the suite's "semi.out mtime").  ``boot()`` owns the polling loop, so it
+#: reads these instead of taking new parameters.
+_ACTIVE = {"hb": None, "case": "-", "semiout": None, "semiout_stream": None}
 
 BUILD = linux_paths.linux_build_dir()
 VMLINUX = BUILD / "vmlinux"
@@ -207,6 +214,18 @@ def boot(host_timeout: int) -> tuple[int, str, list[str], str]:
         for raw in iter(proc.stdout.readline, b""):
             line = raw.decode("utf-8", "replace")
             lines.append(line)
+            # Heartbeat case = the case the guest is inside now; the live
+            # console file gives the "semi.out mtime" (m20-infra-037).
+            begin = BEGIN_RE.match(line)
+            if begin:
+                _ACTIVE["case"] = begin.group(1)
+            stream = _ACTIVE["semiout_stream"]
+            if stream is not None:
+                try:
+                    stream.write(line)
+                    stream.flush()
+                except (OSError, ValueError):
+                    pass
             if line.strip().startswith(DONE_MARKER):
                 done.set()
         done.set()
@@ -220,6 +239,11 @@ def boot(host_timeout: int) -> tuple[int, str, list[str], str]:
     while True:
         if done.wait(1.0):
             break
+        hb = _ACTIVE["hb"]
+        if hb is not None:
+            hb.maybe(case=_ACTIVE["case"], pid=proc.pid,
+                     semiout=_ACTIVE["semiout"],
+                     elapsed=_time.monotonic() - start)
         if len(lines) != seen:
             seen = len(lines)
             progress = _time.monotonic()
@@ -382,7 +406,24 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
 
         host_timeout = HOST_TIMEOUT_BASE + sum(case.timeout for case in group)
         print(f"[INFO] boot: host liveness timeout {host_timeout} s", flush=True)
-        rc, console, cmd, stop_reason = boot(host_timeout)
+        live = run_dir / f"console-{index}.live.log"
+        stream = None
+        hb = None
+        if not args.no_heartbeat and heartbeat.enabled():
+            hb = heartbeat.Heartbeat(
+                heartbeat.heartbeat_path(run_dir, args.task_id),
+                task=args.task_id, interval=heartbeat.interval())
+            live.parent.mkdir(parents=True, exist_ok=True)
+            live.write_text("", encoding="utf-8")
+            stream = live.open("a", encoding="utf-8")
+        _ACTIVE.update(hb=hb, case=label, semiout=live if hb else None,
+                       semiout_stream=stream)
+        try:
+            rc, console, cmd, stop_reason = boot(host_timeout)
+        finally:
+            _ACTIVE.update(hb=None, semiout=None, semiout_stream=None)
+            if stream is not None:
+                stream.close()
         console_log = run_dir / f"console-{index}.log"
         console_log.write_text(console, encoding="utf-8")
 
@@ -422,6 +463,13 @@ def main() -> int:
     parser.add_argument("--expect", default=None,
                         help="suite definition (default: the named suite's in-repo "
                              "suite.yaml)")
+    parser.add_argument("--task-id",
+                        default=os.environ.get("DADAO_TASK_ID", "suite"),
+                        help="task prefix for the heartbeat JSONL file "
+                             "(default $DADAO_TASK_ID or 'suite')")
+    parser.add_argument("--no-heartbeat", action="store_true",
+                        help="disable the 60 s heartbeat (slowdown comparison; "
+                             "DADAO_HEARTBEAT=0 also disables it)")
     args = parser.parse_args()
 
     guard = writer_guard.start_guard(args, [str(VMLINUX)], label="run_suite")

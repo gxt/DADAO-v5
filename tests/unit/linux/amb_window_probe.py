@@ -51,6 +51,7 @@ import os
 import re
 import subprocess
 import sys
+import time as _time
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[3]
@@ -59,6 +60,7 @@ if str(_REPO) not in sys.path:
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import m45_entry_probe as m45                                  # noqa: E402
+from tools.infra import heartbeat                              # noqa: E402
 
 #: The image is m45's (a user task that traps and returns), so the build/boot
 #: helpers and the config slice are its; only the scratch directory differs.
@@ -369,18 +371,47 @@ def _soak_counts(tag: str, count: int, jobs: int) -> tuple[int, int, int, int, i
     window_reds = 0
     iss = 0
     softirq = 0
-    with ThreadPoolExecutor(max_workers=jobs) as pool:
-        for i, green, why, kind in pool.map(one, range(1, count + 1)):
-            greens += green
-            if not green:
-                reds += 1
-                window_reds += kind == "window"
-                iss += kind == "iss"
-                softirq += kind == "softirq"
-                print(f"[INFO] {tag} boot {i}: RED ({why}, kind={kind})",
-                      flush=True)
-            elif i % 250 == 0:
-                print(f"[INFO] {tag} {i}/{count} boots, 0 window red", flush=True)
+
+    # m20-infra-037: the soak is thousands of boots over hours; one hung boot
+    # must be distinguishable from a slow batch.  The qemu processes are direct
+    # children of this process, so the pump samples their /proc utime without
+    # changing m45.boot's signature.  Writes a side JSONL, never the console.
+    pump = None
+    if heartbeat.enabled():
+        task = os.environ.get("DADAO_TASK_ID", "amb-soak")
+        base = os.environ.get("AMB_HEARTBEAT_DIR") or (m45.SCRATCH / "heartbeat")
+        hb = heartbeat.Heartbeat(heartbeat.heartbeat_path(base, task),
+                                 task=task, interval=heartbeat.interval())
+        first_seen: dict[int, float] = {}
+
+        def snapshot():
+            now = _time.monotonic()
+            rows = []
+            for pid in heartbeat.child_pids(os.getpid(), "qemu-system-dadao"):
+                started = first_seen.setdefault(pid, now)
+                rows.append({"case": f"{tag}-boot", "pid": pid,
+                             "elapsed": now - started, "eta": "n/a"})
+            return rows
+
+        pump = heartbeat.Pump(hb, snapshot)
+        pump.start()
+    try:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            for i, green, why, kind in pool.map(one, range(1, count + 1)):
+                greens += green
+                if not green:
+                    reds += 1
+                    window_reds += kind == "window"
+                    iss += kind == "iss"
+                    softirq += kind == "softirq"
+                    print(f"[INFO] {tag} boot {i}: RED ({why}, kind={kind})",
+                          flush=True)
+                elif i % 250 == 0:
+                    print(f"[INFO] {tag} {i}/{count} boots, 0 window red",
+                          flush=True)
+    finally:
+        if pump is not None:
+            pump.stop()
     if iss:
         print(f"[WARN] {tag}: {iss} boot(s) hit the silent load spin "
               f"(ISS-m18-001 spin shape; counted separately)", flush=True)

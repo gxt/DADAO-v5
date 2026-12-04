@@ -47,6 +47,13 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
+
+_REPO_FOR_IMPORT = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+if _REPO_FOR_IMPORT not in sys.path:
+    sys.path.insert(0, _REPO_FOR_IMPORT)
+from tools.infra import heartbeat  # noqa: E402
 
 USAGE = """usage: qemu_gem5_shim.py [QEMU system argv subset]
   -M|-machine kaiwu-tiny | kaiwu-vast[,bootrom-image=PATH][,cache-model=on|off]
@@ -433,6 +440,25 @@ def run(argv: list[str]) -> int:
             stdin_fh.close()
         return SHIM_ERROR
 
+    # m20-infra-037: gem5 FS is a long run with no mid-run output.  The pump
+    # samples gem5's /proc utime and the guest console mtime (the FS
+    # equivalent of chipyard's semi.out) into a side JSONL.  It never touches
+    # stdout/console, so the simulation result is unchanged.
+    pump = None
+    if heartbeat.enabled():
+        task = os.environ.get("DADAO_TASK_ID", "gem5-fs")
+        base = os.environ.get("PARITY_HEARTBEAT_DIR") or outdir
+        hb = heartbeat.Heartbeat(heartbeat.heartbeat_path(base, task),
+                                 task=task, interval=heartbeat.interval())
+        case = (os.path.basename(cfg["kernel"]) if cfg.get("kernel")
+                else os.path.basename(cfg["bootrom"]) if cfg.get("bootrom")
+                else "kernel")
+        started = time.monotonic()
+        pump = heartbeat.Pump(hb, lambda: {
+            "case": case, "pid": ch.pid, "semiout": cfg.get("console"),
+            "elapsed": time.monotonic() - started, "eta": "n/a"})
+        pump.start()
+
     previous = {}
 
     def _handler(signum, _frame):
@@ -447,6 +473,8 @@ def run(argv: list[str]) -> int:
     try:
         stdout, stderr = ch.communicate()
     finally:
+        if pump is not None:
+            pump.stop()
         if stdin_fh is not None:
             stdin_fh.close()
         for sig, handler in previous.items():

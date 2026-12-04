@@ -1,9 +1,9 @@
 diff --git a/configs/dadao/se.py b/configs/dadao/se.py
 new file mode 100644
-index 0000000..5e80138
+index 0000000..bfe84da
 --- /dev/null
 +++ b/configs/dadao/se.py
-@@ -0,0 +1,381 @@
+@@ -0,0 +1,423 @@
 +#!/usr/bin/env python3
 +# DADAO syscall-emulation configuration.
 +#
@@ -36,9 +36,11 @@ index 0000000..5e80138
 +# model on.
 +
 +import argparse
++import json
 +import os
 +import shlex
 +import sys
++import time
 +
 +import m5
 +from m5.objects import *
@@ -151,6 +153,10 @@ index 0000000..5e80138
 +                        help="guest current working directory")
 +    parser.add_argument("--max-insts", type=int, default=0,
 +                        help="safety cap; hitting it is NOT a guest exit")
++    parser.add_argument("--sim-chunk-ticks", type=int, default=None,
++                        help="[timing] run m5.simulate() in chunks of this many "
++                             "ticks and print a heartbeat per chunk; default "
++                             "16000000000 (16 s at 1 GHz), 0 disables chunking")
 +    parser.add_argument("--num-threads", type=int, default=None,
 +                        help="thread contexts: one is the initial process and "
 +                             "one is needed for every live thread (clone "
@@ -195,6 +201,8 @@ index 0000000..5e80138
 +                        help="[timing] file for the semihosting console; empty "
 +                             "= the simulator's stdout")
 +    args = parser.parse_args()
++    if args.sim_chunk_ticks is not None and args.sim_chunk_ticks < 0:
++        parser.error("--sim-chunk-ticks must be >= 0 (0 disables chunking)")
 +
 +    timing = args.cpu_type == "timing"
 +    if not timing:
@@ -208,6 +216,7 @@ index 0000000..5e80138
 +            ("--semihost", args.semihost),
 +            ("--semihost-argv", args.semihost_argv),
 +            ("--console-out", args.console_out),
++            ("--sim-chunk-ticks", args.sim_chunk_ticks),
 +        ) if value is not None]
 +        if args.mem_base != "0":
 +            given.insert(0, "--mem-base")
@@ -363,8 +372,41 @@ index 0000000..5e80138
 +    root = Root(full_system=False, system=system)
 +    m5.instantiate()
 +
-+    exit_event = m5.simulate()
-+    cause = exit_event.getCause()
++    chunk = 16_000_000_000 if timing and args.sim_chunk_ticks is None \
++        else (args.sim_chunk_ticks or 0)
++    if timing and chunk > 0:
++        # Chunked simulate (m20-infra-037): every chunk boundary prints a
++        # heartbeat JSONL line to stderr.  The five fields are the format fixed
++        # by docs/Process-08; `cycles_or_utime` is m5.curTick() (simulated
++        # cycles).  Guest stdout/console and the exit cause are untouched.
++        hb_task = os.environ.get("DADAO_TASK_ID", "gem5-se")
++        hb_case = os.path.basename(args.binary)
++        hb_dir = os.environ.get("GEM5_HEARTBEAT_DIR")
++        if not hb_dir:
++            hb_dir = getattr(getattr(m5, "options", None), "outdir", None)
++        hb_path = (os.path.join(hb_dir, f"{hb_task}-heartbeat.jsonl")
++                   if hb_dir else None)
++        while True:
++            exit_event = m5.simulate(chunk)
++            cause = exit_event.getCause()
++            line = json.dumps({
++                "ts": int(time.time()),
++                "task": hb_task,
++                "case": hb_case,
++                "cycles_or_utime": m5.curTick(),
++                "eta": "n/a",
++            }, separators=(",", ":"))
++            if hb_path:
++                os.makedirs(hb_dir, exist_ok=True)
++                with open(hb_path, "a", encoding="utf-8") as stream:
++                    stream.write(line + "\n")
++                    stream.flush()
++            print(line, file=sys.stderr, flush=True)
++            if cause != "simulate() limit reached":
++                break
++    else:
++        exit_event = m5.simulate()
++        cause = exit_event.getCause()
 +    # Evidence hook: the exit cause is host-side information, never guest
 +    # output, so it goes to stderr.
 +    print(f"GEM5_EXIT_CAUSE={cause}", file=sys.stderr)

@@ -184,6 +184,9 @@ def _engine_env(args, profile, gem5=False):
         # must NOT get a --bootrom (fs.py rejects bootrom + ELF).
         env["PARITY_GEM5_BOOTROM"] = args.bootrom_vast
     env["PARITY_WORK_ROOT"] = os.path.join(args.work_dir, "shim")
+    # One heartbeat JSONL per batch run directory (m20-infra-037); the gem5 FS
+    # shim appends one line per live case every 60 s.
+    env["PARITY_HEARTBEAT_DIR"] = args.work_dir
     if not gem5:
         env.pop("PARITY_GEM5", None)
     return env
