@@ -1,0 +1,903 @@
+# Stage-3 LTP candidates (m20-linux-020): the entries of the 60 remaining
+# runtest subsets that the suite supervisor can execute unchanged (no argv,
+# source present).  Subset-level selection and every dropped entry's reason are
+# in inventory-stage3.md; `expect` is the measured round-1 verdict and
+# `run_suite.py --expect <this file>` fails closed on any departure.
+format: 1
+cases:
+- id: ltp-s3-math-abs01
+  kind: ltp
+  dir: misc/math/abs
+  prog: abs01
+  timeout: 60
+  expect: PASS
+  note: 'math: userspace libm conformance; no kernel facility, no argv'
+- id: ltp-s3-math-atof01
+  kind: ltp
+  dir: misc/math/atof
+  prog: atof01
+  timeout: 60
+  expect: PASS
+  note: 'math: userspace libm conformance; no kernel facility, no argv'
+- id: ltp-s3-math-fptest01
+  kind: ltp
+  dir: misc/math/fptests
+  prog: fptest01
+  timeout: 60
+  expect: PASS
+  note: 'math: userspace libm conformance; no kernel facility, no argv'
+- id: ltp-s3-math-fptest02
+  kind: ltp
+  dir: misc/math/fptests
+  prog: fptest02
+  timeout: 60
+  expect: PASS
+  note: 'math: userspace libm conformance; no kernel facility, no argv'
+- id: ltp-s3-math-nextafter01
+  kind: ltp
+  dir: misc/math/nextafter
+  prog: nextafter01
+  timeout: 60
+  expect: PASS
+  note: 'math: userspace libm conformance; no kernel facility, no argv'
+- id: ltp-s3-nptl-nptl01
+  kind: ltp
+  dir: kernel/sched/nptl
+  prog: nptl01
+  timeout: 180
+  expect: PASS
+  note: 'nptl: pthread create/join on the port''s futex; no argv'
+- id: ltp-s3-smoketest-access01
+  kind: ltp
+  dir: kernel/syscalls/access
+  prog: access01
+  timeout: 60
+  expect: PASS
+  note: 'smoketest: the C syscall cases of the upstream smoke set'
+- id: ltp-s3-smoketest-chdir01
+  kind: ltp
+  dir: kernel/syscalls/chdir
+  prog: chdir01
+  timeout: 60
+  expect: TBROK
+  note: 'smoketest: the C syscall cases of the upstream smoke set'
+- id: ltp-s3-smoketest-fork01
+  kind: ltp
+  dir: kernel/syscalls/fork
+  prog: fork01
+  timeout: 60
+  expect: PASS
+  note: 'smoketest: the C syscall cases of the upstream smoke set'
+- id: ltp-s3-smoketest-time01
+  kind: ltp
+  dir: kernel/syscalls/time
+  prog: time01
+  timeout: 60
+  expect: PASS
+  note: 'smoketest: the C syscall cases of the upstream smoke set'
+- id: ltp-s3-smoketest-wait02
+  kind: ltp
+  dir: kernel/syscalls/wait
+  prog: wait02
+  timeout: 60
+  expect: PASS
+  note: 'smoketest: the C syscall cases of the upstream smoke set'
+- id: ltp-s3-smoketest-write01
+  kind: ltp
+  dir: kernel/syscalls/write
+  prog: write01
+  timeout: 60
+  expect: PASS
+  note: 'smoketest: the C syscall cases of the upstream smoke set'
+- id: ltp-s3-smoketest-stat04
+  kind: ltp
+  dir: kernel/syscalls/stat
+  prog: stat04
+  timeout: 60
+  expect: TBROK
+  note: 'smoketest: the C syscall cases of the upstream smoke set'
+- id: ltp-s3-dio-dio01
+  kind: ltp
+  dir: kernel/io/direct_io
+  prog: diotest1
+  timeout: 120
+  expect: TCONF
+  note: 'dio: default-argument direct-IO runs (O_DIRECT on the image''s tmpfs)'
+- id: ltp-s3-dio-dio02
+  kind: ltp
+  dir: kernel/io/direct_io
+  prog: diotest2
+  timeout: 120
+  expect: TCONF
+  note: 'dio: default-argument direct-IO runs (O_DIRECT on the image''s tmpfs)'
+- id: ltp-s3-dio-dio03
+  kind: ltp
+  dir: kernel/io/direct_io
+  prog: diotest3
+  timeout: 120
+  expect: TCONF
+  note: 'dio: default-argument direct-IO runs (O_DIRECT on the image''s tmpfs)'
+- id: ltp-s3-dio-dio04
+  kind: ltp
+  dir: kernel/io/direct_io
+  prog: diotest4
+  timeout: 120
+  expect: TCONF
+  note: 'dio: default-argument direct-IO runs (O_DIRECT on the image''s tmpfs)'
+- id: ltp-s3-dio-dio05
+  kind: ltp
+  dir: kernel/io/direct_io
+  prog: diotest5
+  timeout: 120
+  expect: TCONF
+  note: 'dio: default-argument direct-IO runs (O_DIRECT on the image''s tmpfs)'
+- id: ltp-s3-dio-dio06
+  kind: ltp
+  dir: kernel/io/direct_io
+  prog: diotest6
+  timeout: 120
+  expect: TCONF
+  note: 'dio: default-argument direct-IO runs (O_DIRECT on the image''s tmpfs)'
+- id: ltp-s3-crypto-af_alg02
+  kind: ltp
+  dir: kernel/crypto
+  prog: af_alg02
+  timeout: 60
+  expect: TCONF
+  note: 'crypto: AF_ALG / crypto_user surface; expected TCONF (CONFIG_AF_ALG off)'
+- id: ltp-s3-crypto-af_alg03
+  kind: ltp
+  dir: kernel/crypto
+  prog: af_alg03
+  timeout: 60
+  expect: TCONF
+  note: 'crypto: AF_ALG / crypto_user surface; expected TCONF (CONFIG_AF_ALG off)'
+- id: ltp-s3-crypto-af_alg04
+  kind: ltp
+  dir: kernel/crypto
+  prog: af_alg04
+  timeout: 60
+  expect: TCONF
+  note: 'crypto: AF_ALG / crypto_user surface; expected TCONF (CONFIG_AF_ALG off)'
+- id: ltp-s3-crypto-af_alg05
+  kind: ltp
+  dir: kernel/crypto
+  prog: af_alg05
+  timeout: 60
+  expect: TCONF
+  note: 'crypto: AF_ALG / crypto_user surface; expected TCONF (CONFIG_AF_ALG off)'
+- id: ltp-s3-crypto-af_alg07
+  kind: ltp
+  dir: kernel/crypto
+  prog: af_alg07
+  timeout: 60
+  expect: TCONF
+  note: 'crypto: AF_ALG / crypto_user surface; expected TCONF (CONFIG_AF_ALG off)'
+- id: ltp-s3-crypto-pcrypt_aead01
+  kind: ltp
+  dir: kernel/crypto
+  prog: pcrypt_aead01
+  timeout: 60
+  expect: TCONF
+  note: 'crypto: AF_ALG / crypto_user surface; expected TCONF (CONFIG_AF_ALG off)'
+- id: ltp-s3-crypto-crypto_user01
+  kind: ltp
+  dir: kernel/crypto
+  prog: crypto_user01
+  timeout: 60
+  expect: TCONF
+  note: 'crypto: AF_ALG / crypto_user surface; expected TCONF (CONFIG_AF_ALG off)'
+- id: ltp-s3-crypto-crypto_user02
+  kind: ltp
+  dir: kernel/crypto
+  prog: crypto_user02
+  timeout: 60
+  expect: TCONF
+  note: 'crypto: AF_ALG / crypto_user surface; expected TCONF (CONFIG_AF_ALG off)'
+- id: ltp-s3-pty-pty01
+  kind: ltp
+  dir: kernel/pty
+  prog: pty01
+  timeout: 60
+  expect: TCONF
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-pty02
+  kind: ltp
+  dir: kernel/pty
+  prog: pty02
+  timeout: 60
+  expect: TBROK
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-pty03
+  kind: ltp
+  dir: kernel/pty
+  prog: pty03
+  timeout: 60
+  expect: TBROK
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-pty04
+  kind: ltp
+  dir: kernel/pty
+  prog: pty04
+  timeout: 60
+  expect: TCONF
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-pty05
+  kind: ltp
+  dir: kernel/pty
+  prog: pty05
+  timeout: 60
+  expect: TBROK
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-pty06
+  kind: ltp
+  dir: kernel/pty
+  prog: pty06
+  timeout: 60
+  expect: TCONF
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-pty07
+  kind: ltp
+  dir: kernel/pty
+  prog: pty07
+  timeout: 60
+  expect: TCONF
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-pty08
+  kind: ltp
+  dir: kernel/pty
+  prog: pty08
+  timeout: 60
+  expect: TCONF
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-pty09
+  kind: ltp
+  dir: kernel/pty
+  prog: pty09
+  timeout: 60
+  expect: TCONF
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-ptem01
+  kind: ltp
+  dir: kernel/pty
+  prog: ptem01
+  timeout: 60
+  expect: TCONF
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-ptem02
+  kind: ltp
+  dir: kernel/pty
+  prog: ptem02
+  timeout: 60
+  expect: TCONF
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-ptem03
+  kind: ltp
+  dir: kernel/pty
+  prog: ptem03
+  timeout: 60
+  expect: TCONF
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-ptem04
+  kind: ltp
+  dir: kernel/pty
+  prog: ptem04
+  timeout: 60
+  expect: TCONF
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-ptem05
+  kind: ltp
+  dir: kernel/pty
+  prog: ptem05
+  timeout: 60
+  expect: TCONF
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-ptem06
+  kind: ltp
+  dir: kernel/pty
+  prog: ptem06
+  timeout: 60
+  expect: TCONF
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-pty-hangup01
+  kind: ltp
+  dir: kernel/pty
+  prog: hangup01
+  timeout: 60
+  expect: TBROK
+  note: 'pty: UNIX98 pty semantics; expected TBROK (no /dev/ptmx, devpts off)'
+- id: ltp-s3-hugetlb-hugefallocate01
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugefallocate
+  prog: hugefallocate01
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugefallocate02
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugefallocate
+  prog: hugefallocate02
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugefork01
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugefork
+  prog: hugefork01
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugefork02
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugefork
+  prog: hugefork02
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap01
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap01
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap02
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap02
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap04
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap04
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap05
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap05
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap06
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap06
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap07
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap07
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap08
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap08
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap09
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap09
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap10
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap10
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap11
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap11
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap12
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap12
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap13
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap13
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap14
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap14
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap15
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap15
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap16
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap16
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap17
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap17
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap18
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap18
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap19
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap19
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap20
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap20
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap21
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap21
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap22
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap22
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap23
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap23
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap24
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap24
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap25
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap25
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap26
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap26
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap27
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap27
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap28
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap28
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap29
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap29
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap30
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap30
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap31
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap31
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap32
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap32
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap34
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap34
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap35
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap35
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap36
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap36
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap37
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap37
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap38
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap38
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-hugetlb-hugemmap41
+  kind: ltp
+  dir: kernel/mem/hugetlb/hugemmap
+  prog: hugemmap41
+  timeout: 120
+  expect: TCONF
+  note: 'hugetlb: hugepage mmap/shm; expected TCONF (CONFIG_HUGETLBFS off)'
+- id: ltp-s3-sysfs-sys_power01
+  kind: ltp
+  dir: kernel/sysfs/power
+  prog: sys_power01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_kernel01
+  kind: ltp
+  dir: kernel/sysfs/kernel
+  prog: sys_kernel01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_clocksource01
+  kind: ltp
+  dir: kernel/sysfs/devices/system/clocksource
+  prog: sys_clocksource01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_node01
+  kind: ltp
+  dir: kernel/sysfs/devices/system/node
+  prog: sys_node01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_cpu_topology01
+  kind: ltp
+  dir: kernel/sysfs/devices/system/cpu
+  prog: sys_cpu_topology01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_cpu_topology02
+  kind: ltp
+  dir: kernel/sysfs/devices/system/cpu
+  prog: sys_cpu_topology02
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_cpu_vulnerabilities01
+  kind: ltp
+  dir: kernel/sysfs/devices/system/cpu
+  prog: sys_cpu_vulnerabilities01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_cpu_smt01
+  kind: ltp
+  dir: kernel/sysfs/devices/system/cpu
+  prog: sys_cpu_smt01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_cpu_cache01
+  kind: ltp
+  dir: kernel/sysfs/devices/system/cpu
+  prog: sys_cpu_cache01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_clockevents01
+  kind: ltp
+  dir: kernel/sysfs/devices/system/clockevents
+  prog: sys_clockevents01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_ata01
+  kind: ltp
+  dir: kernel/sysfs/class/ata_device
+  prog: sys_ata01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_bdi01
+  kind: ltp
+  dir: kernel/sysfs/class/bdi
+  prog: sys_bdi01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_hwmon01
+  kind: ltp
+  dir: kernel/sysfs/class/hwmon
+  prog: sys_hwmon01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_leds01
+  kind: ltp
+  dir: kernel/sysfs/class/leds
+  prog: sys_leds01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_wakeup01
+  kind: ltp
+  dir: kernel/sysfs/class/wakeup
+  prog: sys_wakeup01
+  timeout: 60
+  expect: TBROK
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_rtc01
+  kind: ltp
+  dir: kernel/sysfs/class/rtc
+  prog: sys_rtc01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_thermal01
+  kind: ltp
+  dir: kernel/sysfs/class/thermal
+  prog: sys_thermal01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_net01
+  kind: ltp
+  dir: kernel/sysfs/class/net
+  prog: sys_net01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_net02
+  kind: ltp
+  dir: kernel/sysfs/class/net
+  prog: sys_net02
+  timeout: 60
+  expect: TBROK
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_net03
+  kind: ltp
+  dir: kernel/sysfs/class/net
+  prog: sys_net03
+  timeout: 60
+  expect: TBROK
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_net04
+  kind: ltp
+  dir: kernel/sysfs/class/net
+  prog: sys_net04
+  timeout: 60
+  expect: TBROK
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_block_loop01
+  kind: ltp
+  dir: kernel/sysfs/block
+  prog: sys_block_loop01
+  timeout: 60
+  expect: TBROK
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_block_queue01
+  kind: ltp
+  dir: kernel/sysfs/block
+  prog: sys_block_queue01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_block_size01
+  kind: ltp
+  dir: kernel/sysfs/block
+  prog: sys_block_size01
+  timeout: 60
+  expect: TCONF
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_hugepages01
+  kind: ltp
+  dir: kernel/sysfs/kernel/mm/hugepages
+  prog: sys_hugepages01
+  timeout: 60
+  expect: TBROK
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_hugepages02
+  kind: ltp
+  dir: kernel/sysfs/kernel/mm/hugepages
+  prog: sys_hugepages02
+  timeout: 60
+  expect: TBROK
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_ksm01
+  kind: ltp
+  dir: kernel/sysfs/kernel/mm/ksm
+  prog: sys_ksm01
+  timeout: 60
+  expect: TBROK
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_mm_swap01
+  kind: ltp
+  dir: kernel/sysfs/kernel/mm/swap
+  prog: sys_mm_swap01
+  timeout: 60
+  expect: TBROK
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-sysfs-sys_thp01
+  kind: ltp
+  dir: kernel/sysfs/kernel/mm/transparent_hugepage
+  prog: sys_thp01
+  timeout: 60
+  expect: TBROK
+  note: 'sysfs: sysfs attribute contracts; expected TBROK (image mounts no /sys)'
+- id: ltp-s3-input-input01
+  kind: ltp
+  dir: kernel/input
+  prog: input01
+  timeout: 60
+  expect: TCONF
+  note: 'input: evdev/uinput; expected TBROK (CONFIG_INPUT_EVDEV/UINPUT off)'
+- id: ltp-s3-input-input02
+  kind: ltp
+  dir: kernel/input
+  prog: input02
+  timeout: 60
+  expect: TCONF
+  note: 'input: evdev/uinput; expected TBROK (CONFIG_INPUT_EVDEV/UINPUT off)'
+- id: ltp-s3-input-input03
+  kind: ltp
+  dir: kernel/input
+  prog: input03
+  timeout: 60
+  expect: TCONF
+  note: 'input: evdev/uinput; expected TBROK (CONFIG_INPUT_EVDEV/UINPUT off)'
+- id: ltp-s3-input-input04
+  kind: ltp
+  dir: kernel/input
+  prog: input04
+  timeout: 60
+  expect: TCONF
+  note: 'input: evdev/uinput; expected TBROK (CONFIG_INPUT_EVDEV/UINPUT off)'
+- id: ltp-s3-input-input05
+  kind: ltp
+  dir: kernel/input
+  prog: input05
+  timeout: 60
+  expect: TCONF
+  note: 'input: evdev/uinput; expected TBROK (CONFIG_INPUT_EVDEV/UINPUT off)'
+- id: ltp-s3-input-input06
+  kind: ltp
+  dir: kernel/input
+  prog: input06
+  timeout: 60
+  expect: TCONF
+  note: 'input: evdev/uinput; expected TBROK (CONFIG_INPUT_EVDEV/UINPUT off)'
+- id: ltp-s3-uevent-uevent01
+  kind: ltp
+  dir: kernel/uevents
+  prog: uevent01
+  timeout: 60
+  expect: TBROK
+  note: 'uevent: netlink uevent via loop device; expected TCONF (CONFIG_BLK_DEV_LOOP off)'
+- id: ltp-s3-uevent-uevent02
+  kind: ltp
+  dir: kernel/uevents
+  prog: uevent02
+  timeout: 60
+  expect: TBROK
+  note: 'uevent: netlink uevent via loop device; expected TCONF (CONFIG_BLK_DEV_LOOP off)'
+- id: ltp-s3-uevent-uevent03
+  kind: ltp
+  dir: kernel/uevents
+  prog: uevent03
+  timeout: 60
+  expect: TBROK
+  note: 'uevent: netlink uevent via loop device; expected TCONF (CONFIG_BLK_DEV_LOOP off)'
+- id: ltp-s3-can-can_filter
+  kind: ltp
+  dir: network/can/filter-tests
+  prog: can_filter
+  timeout: 60
+  expect: TCONF
+  note: 'can: SocketCAN; expected TCONF (no CONFIG_CAN in the port defconfig)'
+- id: ltp-s3-can-can_rcv_own_msgs
+  kind: ltp
+  dir: network/can/filter-tests
+  prog: can_rcv_own_msgs
+  timeout: 60
+  expect: TCONF
+  note: 'can: SocketCAN; expected TCONF (no CONFIG_CAN in the port defconfig)'
+- id: ltp-s3-can-can_bcm01
+  kind: ltp
+  dir: network/can/cve
+  prog: can_bcm01
+  timeout: 60
+  expect: TCONF
+  note: 'can: SocketCAN; expected TCONF (no CONFIG_CAN in the port defconfig)'
+- id: ltp-s3-thermal-thermal_interrupt_events
+  kind: ltp
+  dir: kernel/thermal
+  prog: thermal_interrupt_events
+  timeout: 60
+  expect: TCONF
+  note: 'thermal: thermal zone events; expected TCONF (CONFIG_THERMAL off)'
+- id: ltp-s3-tracing-fanotify25
+  kind: ltp
+  dir: kernel/syscalls/fanotify
+  prog: fanotify25
+  timeout: 60
+  expect: TCONF
+  note: 'tracing: the two compiled programs of the tracing set'
+- id: ltp-s3-tracing-pt_full_trace_basic
+  kind: ltp
+  dir: kernel/tracing/pt_test
+  prog: pt_test
+  timeout: 60
+  expect: TCONF
+  note: 'tracing: the two compiled programs of the tracing set'

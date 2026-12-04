@@ -1,0 +1,83 @@
+# Stage-3 stable PASS (m20-linux-020): the cases whose verdict was PASS in two
+# independent rounds of run_suite.py over the same shard definitions.  This is
+# the input of the later merge task; suite.yaml itself is untouched here.
+# Every non-PASS candidate is triaged in inventory-stage3.md §6.2.
+format: 1
+cases:
+- id: ltp-s3-math-abs01
+  kind: ltp
+  dir: misc/math/abs
+  prog: abs01
+  timeout: 60
+  expect: PASS
+  note: 'math: userspace libm conformance; no kernel facility, no argv (PASS in two rounds)'
+- id: ltp-s3-math-atof01
+  kind: ltp
+  dir: misc/math/atof
+  prog: atof01
+  timeout: 60
+  expect: PASS
+  note: 'math: userspace libm conformance; no kernel facility, no argv (PASS in two rounds)'
+- id: ltp-s3-math-fptest01
+  kind: ltp
+  dir: misc/math/fptests
+  prog: fptest01
+  timeout: 60
+  expect: PASS
+  note: 'math: userspace libm conformance; no kernel facility, no argv (PASS in two rounds)'
+- id: ltp-s3-math-fptest02
+  kind: ltp
+  dir: misc/math/fptests
+  prog: fptest02
+  timeout: 60
+  expect: PASS
+  note: 'math: userspace libm conformance; no kernel facility, no argv (PASS in two rounds)'
+- id: ltp-s3-math-nextafter01
+  kind: ltp
+  dir: misc/math/nextafter
+  prog: nextafter01
+  timeout: 60
+  expect: PASS
+  note: 'math: userspace libm conformance; no kernel facility, no argv (PASS in two rounds)'
+- id: ltp-s3-nptl-nptl01
+  kind: ltp
+  dir: kernel/sched/nptl
+  prog: nptl01
+  timeout: 180
+  expect: PASS
+  note: 'nptl: pthread create/join on the port''s futex; no argv (PASS in two rounds)'
+- id: ltp-s3-smoketest-access01
+  kind: ltp
+  dir: kernel/syscalls/access
+  prog: access01
+  timeout: 60
+  expect: PASS
+  note: 'smoketest: the C syscall cases of the upstream smoke set (PASS in two rounds)'
+- id: ltp-s3-smoketest-fork01
+  kind: ltp
+  dir: kernel/syscalls/fork
+  prog: fork01
+  timeout: 60
+  expect: PASS
+  note: 'smoketest: the C syscall cases of the upstream smoke set (PASS in two rounds)'
+- id: ltp-s3-smoketest-time01
+  kind: ltp
+  dir: kernel/syscalls/time
+  prog: time01
+  timeout: 60
+  expect: PASS
+  note: 'smoketest: the C syscall cases of the upstream smoke set (PASS in two rounds)'
+- id: ltp-s3-smoketest-wait02
+  kind: ltp
+  dir: kernel/syscalls/wait
+  prog: wait02
+  timeout: 60
+  expect: PASS
+  note: 'smoketest: the C syscall cases of the upstream smoke set (PASS in two rounds)'
+- id: ltp-s3-smoketest-write01
+  kind: ltp
+  dir: kernel/syscalls/write
+  prog: write01
+  timeout: 60
+  expect: PASS
+  note: 'smoketest: the C syscall cases of the upstream smoke set (PASS in two rounds)'
