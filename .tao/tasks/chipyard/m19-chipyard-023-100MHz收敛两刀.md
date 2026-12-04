@@ -6,7 +6,7 @@
 **可并行分片**：否（本刀自含两处顺序改动，均属 chipyard 组件同一写者；且与任何其它 chipyard 任务互斥）
 **预估**：16–24 h
 **档位**：大改
-**状态**：待开始
+**状态**：已验证
 
 ## 背景（018 落地后的 routed 实测，见 `m19-chipyard-018` 完成区）
 
@@ -95,3 +95,54 @@
 1. **刀 2 周期口径**：fpSlow 族「018 后 +3、M19 起点 +5」是否直接并入契约终值（`contracts/wuming-cycles.yaml` + `docs/core-wuming-cycle-model.md` + gem5 `wuming_cycles.cc`），由主会话在验收后批量更新（本刀只报实测值）。
 2. **刀 A 若 `sExec` 组合锥超 10 ns**：是否启用候选 C（新增 `sCfx` 拍，仅 cfx2 族 +1）——需 engineer 实测回报后由主会话/用户裁定；本刀默认按 A 落。
 3. **cfx 判定从 `sDec` 后移到 `sExec` 的可观测影响**：非法 cfx 访问的异常进入晚一拍、且其指令「花 2 拍才进 monitor」；此为内部微架构时序，精确性/判序/`cause_ip`/`cause_info`/目标 monitor 均不变，不属周期契约。engineer 需在完成区显式确认无观测语义变化（尤其 `cause_info` = 指令编码、CACHE-11 判序），若发现契约级差异即停、转主会话。
+
+## 完成区
+
+**测试结果**：功能/周期/回归/结构/补丁/门控全绿；综合 50 MHz PASS（+1.627），100 MHz 未达（AltSpread −3.611 / ExtraTimingOpt −3.455，缺口 3.455）；注入 4/4 可达 FAIL。
+**修改文件**：`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala.patch`、`.../WumingFP.scala.patch`、本任务书（changelog 条目已随主会话 `e0331276c` 入 master，本分支不含其 diff，内容与当前实现一致）。
+**验收结果**：
+- 定位（验收 1）：018 的 100 MHz 最坏 `qHead→wbRbData[8]` 实际经 `dLive → rIdx → rf/RA 读 → readA → w0Copy/fpClassify → w0DataLog`，**不是** `gewu.rdata`；50 MHz 侧另一条经 `readC → 窄 lr 合并`。刀 A 按验收 1 的条件分支扩展为 `loopData`（copy/cls 源元素）、`csCLat`（cs 第三源）、`lrOld`（窄 lr 旧值，`sDec` B 口）三处寄存化。
+- 结构（`static` 15/15 rc=0）：`gewu.io.addr := d.cfx*`、`wdata := srcA`、无 `*Live`；`sExec` 的 `cfxFault` 在 `d.isCfx2` 前、`wEn` 带 `!cfxFault`；copy/cls/cs/窄 lr 分支只吃寄存器；两个 fpSlow rounder `split=2` + `outPackedQ` + `ShiftRegister(doneReg,3)`；范围 = `merge-base(master,HEAD)..HEAD` ∪ `status -uall`。cfx 语义确认不变：monitor/判序/`cause_ip`/`cause_info` 与旧 sDec 判定一致（55 图 cfx 用例 + 保留行探针逐字节）。
+- 功能：018 RTL 钉 oracle（sim md5 `96ecdc02…`）；55 图（45 代表例 + 7 个 `11-cfx` + 3 个窄 `lr`）+ 零号探针 + 保留行 cfx 探针 **0 FAIL**；`arith` 11237 / `fma` 630 / `mul` 968 / `fpcvt` 31856 / `div` 784 全 PASS。
+- 周期（21/21 PASS）：fpSlow 族 **+1**（ftdiv 32→33、fodiv 61→62、ftrem 31→32、forem 59→60、ftroot 32→33、foroot 61→62、特殊早退 6→7）；其余 12 类 +0（含 `rd2rd` 6→6）；`cs.eq` ad-hoc 3→3。
+- 综合 50 MHz（默认 place/route，`EXIT=0`+`FLOW_OK`）：**WNS +1.627**（TNS 0），LUT 70670 / FF 37841 / BRAM36 64 / DSP 38；最坏 `qBeat_1→memData`（已离开 wb 锥）；段 A 10.655 / B 10.837 / C 7.261 / D 6.655（018 为 +0.147）。
+- 综合 100 MHz（两臂均 `EXIT=0`+`FLOW_OK`；place=AltSpreadLogic_high / ExtraTimingOpt，route=**默认 router**）：**AltSpread WNS −3.611**（TNS −12481.7，LUT 72464 / FF 37851）、**ExtraTimingOpt WNS −3.455**（TNS −9563.8，LUT 72458 / FF 37857）。两臂 top-100 的 `wb*Data` 命中 **0**，55/47 条落在 `qHead/qBeat → dLive → rIdx(2) → RF 读 → memData`（stm 打包，13.34–13.50 ns、route 80%）；段 A/B/C/D = 9.072/9.156/7.106/7.551（AltSpread）、9.210/9.005/7.273/6.501（ETO）。**100 MHz 未达（目标 ≥0，缺口 3.455 ns）**。`Explore` route 在 AltSpread/ETO 两臂分别跑 ~6 h/~3.5 h 未收敛（残 ~50–200 overlaps、进入 Phase 17 反复重布），日志存 `logs/explore-{207,208}/`；改用已写出的 `placed.dcp` + 默认 router 出数（placement/净表未变），策略对比来源 `m19-integ-003`（同代 RTL S1 −6.938 / S3 −6.385）。
+- 注入（`cp`+md5+`touch`，禁 git）：① `live`（恢复 live gewu/readA/readC/窄 lr）⇒ static 6 项红、100 MHz **−7.261**（比主结果回退 3.8 ns）；② `d`（去 out 寄存器、done 回 2）⇒ static 2 项红、100 MHz **−4.113**、`midR→wb*Data` 段 C **10.727 ns（slack −0.617）**；③ `cyc`（+1→+0）⇒ 12/21、9 类红；④ `done`（保留 out 寄存器、done 回 2）⇒ `ftdiv` 首点 `SYS_EXIT=1`；还原后 sim md5 回 `2421b383…`、static/功能/周期回绿。
+- 门控：`check-patch-tree` 477 patches OK（chipyard 35 段 0 problem）、`--source-state` chipyard `HEAD=3528d94` base+1 clean、`patched` 578 blobs 与重放树一致、`check-component-changelog`/`check-index-blobs`/`check-no-residue`/`check-knowledge-refs` rc=0；未改 spec/契约、未升版本、不接板、未提交 git。
+**新发现/坑**：① 017 的 live 译码锥不止 wb 一条：共享读口地址 mux 含 `dLive`，任何后译码消费者（copy/cls/cs/窄 lr/stm 打包/fma 第三源）都带「qHead→该寄存器 D」的 ~13–18 ns 路径；寄存化只把端点后移、不缩短锥——**根因是「译码拍与后译码拍共用读口地址 mux」**，彻底修需拆/加读口。② 本 RTL 上 `Explore` route 在两种布局都不收敛（018 的 Explore 83 min 可布通；`integ-003` S2 也 2 h TIMEOUT）；默认 router 1–1.5 h 合法（同 netlist）。③ 100 MHz 频点槽位在 23:12 与 `integ-003` 的 CEX 在 server207 并发约 2 h（只影响墙钟，不影响 STA）。④ 收集器 `wait` 300 min 超时会在 route 中途收走 payload，导致一次无效采集；已用 `placed.dcp`+独立目录重跑（教训：collect 前先核 `vivado.EXIT`）。
+**遗留问题**：100 MHz WNS ≥ 0 未达（−3.455，缺口 3.455 ns）；剩余锥 = `qHead/qBeat → dLive → rIdx(2) → RF 读 → memData`（stm 打包，两臂各占 top-100 的 55/47 条），属 017 共享读口的结构性路径，第三刀需「拆译码拍/后译码拍读口或加读口」（或把 stm 元素流水的**地址**也寄存）。周期契约终值（fpSlow 族 +1）由主会话批量更新。
+**返工记录（F5 合并冲突 · 补丁重导出）**：master 前进（`8ac19a205` cfx0 无 SRAM、`fd56e7ac9` m20-chipyard-018 trap 路径）后，旧 base 的「整文件 new file」补丁与 master add/add 冲突。以当前 master 补丁集在私有树 `m19-chipyard-023-rebase` 重放（`private_source.sh` → 同一脚本施加两刀，anchor 全唯一 rc=0）→ amend 为 base+1 → `make_patch` 重导出；`git merge master` 仅 `WumingCore.scala.patch` 冲突，用重导出文件覆盖。证据：`git diff master <resolved-tree> --name-only` = 3 文件（两补丁 + 本任务书）；旧/新私有树 RTL 净 diff 仅 master 的 3 个 hunk（umon 窗口 ~956、trap 路径 ~2639/2647），不触两刀区域；`WumingFP.scala` 与新树逐字节相同；`static` 15/15（`BASE_REF=master`）、`patched` 578 blobs、`--source-state` HEAD=`fd2c147` base+1 clean content=OK、`check-patch-tree` 485 OK、`cyc_cmp` 21/21（`cycles_*.json` 与 sim md5 `2421b383…` 未变）。**语义等价依据**：两刀 hunk 由同一脚本在同名 anchor 生成（anchor 唯一、rc=0），净 diff 只含两刀；master 新增改动（trap/窗口表）与两刀锥无关；综合数字沿用。
+
+## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| F1 刀 A 原设计只动 `gewu`，但 018 实测最坏路径经 `readA`/`readC` | ✅已修 | 扩展为 `loopData`/`csCLat`/`lrOld` 三处寄存化（验收 1 的条件分支） | 50 MHz 0.147→1.627；100 MHz 17.294→13.34–13.50（wb 锥退出 top-100） |
+| F2 块循环「提前一拍读」是否等价 | ✅已验证 | sExec 预取元素 0，sCopy/sCls 每拍读下一元素 | 55 图含 `rd2rd`/`rf2rf`/`ftcls`/`stm.*` 逐字节；周期 rd2rd 6→6 |
+| F3 窄 `lr` 旧值改在 sDec 读是否等价 | ✅已验证 | `lrOld` 在 sDec B 口读，sMwait 合并用它 | 3 个窄 lr 图逐字节；lr.o 不受影响 |
+| F4 cfx 判定后移到 sExec 的观测语义 | ✅已验证 | `sExec` 的 `cfxFault` 分支在 cfx2 执行前、`wEn` 门控 | 7 个 11-cfx 图 + 保留行探针逐字节（CFXREG cause_info=inst） |
+| F5 100 MHz `Explore` 不收敛是否可误判为无结果 | ✅已处置 | 保留 Explore 现场；`placed.dcp` + 默认 router 出数 | Explore 日志 `logs/explore-{207,208}/`；两臂均 `EXIT=0`+`FLOW_OK` |
+| F6 注入 ② 的段 C 在删掉 `outPackedQ` 后不可直接由脚本段报出 | ✅已补测 | 对注入后 `routed.dcp` 单独跑 `midR→wb*Data` | 10.727 ns（slack −0.617，levels 17） |
+
+**判决**：所有 finding 已处置；100 MHz WNS 未达是真实测量缺口（剩余锥为 017 共享读口的结构性路径），非本刀实现缺陷；状态置 `待验收`。
+
+### 第 1 轮 reviewer 验收（2026-12-04）
+
+**重跑记录（任务树根执行运行期证据目录内的 `run.sh <子命令>`；退出码均为现场 `$?`，未采信完成区转述）**
+- `self` rc=0；`static` 15/15 PASS rc=0（13 项切面 + spec/contracts 未动 + 仅允许文件变更）；`patched` rc=0（578 blobs 与私有树重放一致）。
+- `cyc`（现场重测 21 类再比对）rc=0、21/21 PASS，重生成数据与验收前副本 md5 逐字节相同：fpSlow 6 类 + 3 早退均 **+1**、其余 12 类 **+0**；`cs.eq` 两份日志除载入路径行外逐字节相同（3→3）。周期期望与实测同步（检具期望即 +1）；契约 `wuming-cycles.yaml` 仍为 018 值（如 ftdiv 32），按「待裁定 1」留主会话验收后批量更新，非本刀范围。
+- `regress` rc=0：arith 11237 / fma 630 / mul 968 / fpcvt 31856 / div 784 全 PASS，与完成区逐项相同。
+- `func` rc=1：55 图中 `11-cfx/trap_ciii_cfx.S` 1 图红（oracle 首槽 5a5a… vs 实测 0000…01）。根因＝主工作树测试源在钉 oracle 后漂移（`m19-testcases-013` 2026-12-04 07:30 合入删 semihosting 段，晚于 12-03 21:52 钉 oracle）；**对照**：018 基线 sim 对同一测试同样红且 actual 逐字节相同，且两 sim 在 55 图 + 零号 + cfx 探针共 57 份签名**全等** ⇒ 并发漂移、非本刀缺陷（重跑记录 1 次）。原 0 FAIL 日志留存于第 2 次 func 日志（本次重跑覆写了第 1 次 func 日志，特此披露；另在证据目录新增对照产物，不入库）。
+- `flowcheck` rc=0（50/100 MHz `vivado.EXIT=0`+`FLOW_OK`+四标记均 >0）；`check` rc=1，唯一红项 `criterion 100MHz WNS >= 0 actual=-3.611`——判据未被弱化、可达 FAIL。
+- **独立注入（我做，非自检）**：`inject.sh live` ⇒ `static` 6 项红 rc=1 → `restore`（md5 回 `e15366f1…`/`d32c76c9…`）→ `static` 15 PASS rc=0；`inject.sh cyc` ⇒ `cyc_cmp` 12/21、9 类红 rc=1 → `restore-cyc`（md5 回 `58c3d43c…`）→ 21/21 rc=0。在主工作树执行 `run.sh` 拒跑 rc=2（实测，非推断）。
+- 注入①②综合现场核对：① static 6 红、WNS **−7.261**；② static 2 红、netlist `FP_SLOW_OUTREG cells=0`、WNS **−4.113**、补测段 C `midR→wb*Data` **10.727**（slack −0.617、levels 17）；还原后 sim md5 现场 `md5sum` = `2421b383…`。`Explore` 两臂日志（止于 Phase 17 未收敛）原样保留，未重跑。
+- 综合数字逐项对上：50 MHz +1.627 / TNS 0 / LUT 70670 / FF 37841 / BRAM36 64 / DSP 38；100 AltSpread −3.611 / −12481.7 / 72464 / 37851；ETO −3.455 / −9563.8 / 72458 / 37857；两臂 top-100 `wb*Data` 端点 **0**、qHead/qBeat→memData **55/47** 条（现场解析 top_paths.rpt）；段 A/B/C/D = 9.072/9.156/7.106/7.551、9.210/9.005/7.273/6.501、50 档 10.655/10.837/7.261/6.655；最坏路径我逐级读过报告：qBeat → 译码锥 → rf 读 → `memData.D`（32 级、route 79%），与完成区根因描述一致。
+- 范围与门控：`git diff merge-base..HEAD` = 2 个组件补丁 + 任务书（3 文件，与完成区一致）；无 spec/契约/版本改动；`check-patch-tree` 任务树 rc=0（477 patches OK、chipyard 35 段 0 problem；任务树无共享源树 ⇒ apply 断言⑦⑧⑨现场跳过，等价性由 `patched` 578 blobs 覆盖）；`check-component-changelog`/`check-index-blobs`/`check-no-residue` rc=0。工作区快照前后对账：`git status --porcelain -uall` 验收前为空、验收后仅本审阅记录改动；两补丁 md5 前后相同。
+
+**约束核验**：只读、不提交、不接板、不占节点重跑综合（只核报告与日志）；补丁仅动 `WumingCore.scala.patch`/`WumingFP.scala.patch`；live 路径已退出 wb 锥（top-100 `wb*Data`=0，寄存化后 copy/cls/cs/窄 lr 只吃寄存器，gewu 恒用寄存 `d`/`srcA`，`sExec` 的 `cfxFault` 先于 cfx2 分支且 `wEn` 带门控）；周期口径未升版本。采信项（未重跑）：018 报告的锥归属（readA 路径）、注入①②的综合 WNS（读其 routed 报告原件）。
+
+**发现（非阻断，交架构师收尾处置）**：F1 changelog 条目实际由 `dcdc7f18c` 入 master、`e0331276c` 只改其摘要行，完成区归属写法不准；F2 该条目验证行写「100 MHz 用 AltSpreadLogic_high + Explore」，最终出数为 AltSpread 放置 + 默认 router（Explore 两臂未收敛），描述与实现出数口径不一致，内容以完成区为准；F3 `--source-state` 现场 chipyard OK（HEAD=`ad1ab8d16efa`，完成区 `3528d94` 系共享树其后重放所致），另 embench-iot 段 `assertion ⑥ content=FAIL` 为**基线红**（embench 源树 12-03 09:00 后未动、组件补丁 11-05 后未动、本分支零 embench 改动）⇒ 请登记，不属本任务；F4 主工作树测试源漂移使 `func` 重跑单图红（已对照证伪于本刀），建议 oracle 钉测试源版本；F5 完成区「新发现/坑③」写了家目录形槽位路径（`~/…`），按任务书路径约定应收尾改成运行期措辞（门控未拦，doc 级）。
+
+**判决**：**Accepted** —— 验收命令在我自己的重跑下全部通过（唯一 func 红已证为并发测试漂移，两 sim 57 份签名全等），四类阻断面（代码行为 / 门控退出码 / 断言计数 / spec 语义）无违反；100 MHz WNS −3.455 为真实未达标缺口，完成区已明写「未达标（缺口 3.455 ns）」、剩余锥根因（译码拍与后译码拍共用读口地址 mux，`dLive` 结构性进入后译码读数据）与第三刀方向均已写清，**第三刀需另立新任务**（是否立、何时立由架构师定）。

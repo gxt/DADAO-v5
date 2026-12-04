@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
 new file mode 100644
-index 0000000..c3e510f
+index 0000000..21ed828
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
-@@ -0,0 +1,2645 @@
+@@ -0,0 +1,2652 @@
 +// See LICENSE for license details.
 +//
 +// DADAO floating-point infrastructure (m12-chipyard-011).
@@ -1825,12 +1825,13 @@ index 0000000..c3e510f
 +  // A special-value operation has no iteration: its result is ready one cycle
 +  // after `start` (the same `done` shape as the remainder's no-loop path).
 +  doneReg := (busy && lastStep) || (startNow && !normal)
-+  // `m19-chipyard-018`: the rounder below is `split = 2`, so `io.out`/`io.flags`
-+  // are valid two cycles after `doneReg` rises; `io.done` follows the same two
-+  // registers.  The result registers (`sigZ`/`qExpZ`/`remZ`/...) and `io.mode`
-+  // do not change while the core waits in `sFpSlow`, so the inputs stay stable
-+  // across the added latency.
-+  io.done := ShiftRegister(doneReg, 2)
++  // `m19-chipyard-018` cut the rounder with `split = 2`; `m19-chipyard-023`
++  // adds one more register on the packed output (and the flags), so
++  // `io.out`/`io.flags` are valid three cycles after `doneReg` rises and
++  // `io.done` follows the same three registers.  The result registers
++  // (`sigZ`/`qExpZ`/`remZ`/...) and `io.mode` do not change while the core
++  // waits in `sFpSlow`, so the inputs stay stable across the added latency.
++  io.done := ShiftRegister(doneReg, 3)
 +  io.busy := busy
 +
 +  // ---- result ------------------------------------------------------------
@@ -1854,8 +1855,11 @@ index 0000000..c3e510f
 +  rounder.io.infiniteExc := divZeroZ
 +  rounder.io.roundingMode := io.mode
 +
-+  io.out := WumingRecFN.fNFromRecFN(ew, sw, rounder.io.out).pad(64)
-+  io.flags := rounder.io.exceptionFlags
++  // The extra output register: `midR -> pack` and `pack -> fpSlow mux ->
++  // write-back mux` become two short segments (see `m19-chipyard-023`).
++  val outPackedQ = RegNext(WumingRecFN.fNFromRecFN(ew, sw, rounder.io.out))
++  io.out := outPackedQ.pad(64)
++  io.flags := RegNext(rounder.io.exceptionFlags)
 +}
 +
 +/** IEEE 754 remainder (`ftrem` / `forem`), spec/SimRISC-07「S2D1」,
@@ -1987,10 +1991,10 @@ index 0000000..c3e510f
 +  // The negative-distance path has no loop: its result is ready one cycle
 +  // after `start`.
 +  when(startNow && !runLoop) { doneReg := true.B }
-+  // `m19-chipyard-018`: the rounder below is `split = 2`; align `io.done` with
-+  // its two register boundaries (the result registers hold until the core
-+  // consumes them in `sFpSlow`).
-+  io.done := ShiftRegister(doneReg, 2)
++  // `m19-chipyard-018`: the rounder below is `split = 2`; `m19-chipyard-023`
++  // adds the output register, so `io.done` follows three registers (the result
++  // registers hold until the core consumes them in `sFpSlow`).
++  io.done := ShiftRegister(doneReg, 3)
 +  io.busy := busy
 +
 +  // ---- result ------------------------------------------------------------
@@ -2016,11 +2020,14 @@ index 0000000..c3e510f
 +  rounder.io.infiniteExc := false.B
 +  rounder.io.roundingMode := WumingRoundMode.RNE
 +
-+  val self = WumingRecFN.fNFromRecFN(ew, sw, rounder.io.out).pad(64)
++  // One more output register than 018 (`m19-chipyard-023`, same cut as the
++  // divide/root unit): `midR -> pack` and `pack -> fpSlow mux -> write-back
++  // mux` become two short segments.  The bypass lane reads only registers.
++  val outPackedQ = RegNext(WumingRecFN.fNFromRecFN(ew, sw, rounder.io.out).pad(64))
 +  // `a rem Inf` and `0 rem b` return the dividend unchanged and raise nothing
 +  // (spec/SimRISC-07「S2D1」), so that lane bypasses the rounding primitive whole.
-+  io.out := Mux(passZ, passBitsZ, self)
-+  io.flags := Mux(passZ, 0.U(5.W), rounder.io.exceptionFlags)
++  io.out := Mux(passZ, passBitsZ, outPackedQ)
++  io.flags := Mux(passZ, 0.U(5.W), RegNext(rounder.io.exceptionFlags))
 +}
 +
 +/** The multi-cycle floating-point operations behind one port

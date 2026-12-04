@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..850201e
+index 0000000..b137005
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3182 @@
+@@ -0,0 +1,3220 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -554,13 +554,14 @@ index 0000000..850201e
 +  // ---- cfx register file access (m12-019, ADR-0053) -----------------------
 +  // The address decode, the authority check and the read data live in `gewu`;
 +  // the core supplies the decoded address and the write data/commit strobe.
-+  // `sDec` presents the live decode address (the permission/validity check is
-+  // made there, one stage before execution); every later state presents the
-+  // registered instruction, whose data `gewu` returns and whose write strobe
-+  // `sExec` commits (`m19-chipyard-017`).
-+  gewu.io.addr.ha := Mux(state === sDec, dLive.cfxHa, d.cfxHa)
-+  gewu.io.addr.cg := Mux(state === sDec, dLive.cfxCg, d.cfxCg)
-+  gewu.io.addr.rc := Mux(state === sDec, dLive.cfxRc, d.cfxRc)
++  // m19-chipyard-023: every state (the decode stage included) presents the
++  // *registered* instruction (`d`/`srcA`), so the fetch-queue head no longer
++  // reaches `gewu`'s read mux or, through the write-back selection, the
++  // write-back registers.  The permission/validity check runs in `sExec`
++  // (below) on the same `d`/`srcA` the commit uses.
++  gewu.io.addr.ha := d.cfxHa
++  gewu.io.addr.cg := d.cfxCg
++  gewu.io.addr.rc := d.cfxRc
 +  // `escape cfxHA` is an architectural event: the core states the instruction's
 +  // `cfxha` and `gewu` decides whether it is legal (the decoder already turned
 +  // a non-zero `imms18` into ILLI).
@@ -571,14 +572,10 @@ index 0000000..850201e
 +  // mask / `cg3 rc12` delegation is checked **before** the row's own validity,
 +  // and a denial is plain `CFXPERM` (`ADR-0062` D3), not `CFXREG`.
 +  //
-+  // m19-chipyard-017: the check is a decode-class fault and runs in `sDec` on
-+  // the live decode (`*Live`); `sExec` keeps the registered view only as the
-+  // guard on the execution units.  A rejected cfx2 access is a precise fault:
-+  // the destination register must not be modified (DADAO-12「异常进入与异常退出」 "目标寄存器/
-+  // 内存/RA 未更新").
-+  val cfxRegOkLive = Mux(dLive.cfxWrite, gewu.io.writeOk, gewu.io.readOk)
-+  val cfxPermFaultLive = dLive.isCfx2 && gewu.io.permDenied
-+  val cfxFaultLive = dLive.isCfx2 && (cfxPermFaultLive || !cfxRegOkLive)
++  // m19-chipyard-023: the check moved from `sDec` to `sExec` and now runs on
++  // the registered instruction (`d`); it is still a precise fault: the
++  // exception branch precedes every cfx side effect, so the destination
++  // register is not modified (DADAO-12「异常进入与异常退出」 "目标寄存器/内存/RA 未更新").
 +  val cfxRegOk = Mux(d.cfxWrite, gewu.io.writeOk, gewu.io.readOk)
 +  val cfxPermFault = d.isCfx2 && gewu.io.permDenied
 +  val cfxFault = d.isCfx2 && (cfxPermFault || !cfxRegOk)
@@ -639,22 +636,30 @@ index 0000000..850201e
 +  // values are registered before `sExec`.  `cs`/FMA still read their third
 +  // source one cycle later (`sCs`/`sFmaSrc`) because rd/rf have only two read
 +  // ports, and the block loops / memory element port read per element.
++  // m19-chipyard-023: the block loops read *one element ahead* (the element
++  // written back this cycle is the previous cycle's read) and `cs` reads its
++  // third source in `sExec`; both use the port that is otherwise free there.
 +  val rEn = VecInit(Seq(
-+    inCopy || inCls || state === sDec,
++    inCopy || inCls || state === sDec || (state === sExec && (d.isCopy || d.isCls)),
 +    state === sDec,
 +    (state === sDec && dLive.isSemi) || state === sCs || state === sFmaSrc ||
-+      r2ElemReq))
++      r2ElemReq || (state === sExec && d.isCs)))
++  // m19-chipyard-023: a narrow `lr` needs its destination's old value for the
++  // byte/half/word merge.  It is read in `sDec` on the free B slot (the base
++  // is the only other operand) and held in `lrOld`, so the write-back mux no
++  // longer starts from the live operand read.
++  private val lrNarrowRead = dLive.isLr && dLive.memWidth =/= 3.U
 +  val rIdx = VecInit(Seq(
 +    Mux(state === sDec, dLive.srcAIdx,
-+      Mux(inCls, (clsSrcStart + clsIdx)(5, 0),
-+        Mux(inCopy, (copySrcStart + copyIdx)(5, 0), d.srcAIdx))),
-+    Mux(state === sDec, dLive.srcBIdx, d.srcBIdx),
++      Mux(inCls, (clsSrcStart + clsIdx + 1.U)(5, 0),
++        Mux(inCopy, (copySrcStart + copyIdx + 1.U)(5, 0), d.srcAIdx))),
++    Mux(state === sDec, Mux(lrNarrowRead, dLive.ldDst, dLive.srcBIdx), d.srcBIdx),
 +    Mux(r2ElemReq, r2ElemIdx, Mux(state === sDec, dLive.srcCIdx, d.srcCIdx))))
 +  val rBank = VecInit(Seq(
 +    Mux(state === sDec, dLive.srcABank,
 +      Mux(inCls, WumingBank.RF,
 +        Mux(inCopy, copySrcBankL, d.srcABank))),
-+    Mux(state === sDec, dLive.srcBBank, d.srcBBank),
++    Mux(state === sDec, Mux(lrNarrowRead, dLive.ldBank, dLive.srcBBank), d.srcBBank),
 +    Mux(r2ElemReq, r2ElemBank, Mux(state === sDec, dLive.srcCBank, d.srcCBank))))
 +
 +  // Assign each bank's ports in slot order (A -> B -> C) and return the data
@@ -720,6 +725,28 @@ index 0000000..850201e
 +  // Live operand view of the decode stage.  `rb0` reads the current IP, which
 +  // is stable from `sDec` to `sExec` (only commit/exception redirect it).
 +  val srcALive = Mux(dLive.srcAIsIp, ip, readA)
++
++  // m19-chipyard-023: the write-back mux must not start from the live operand
++  // read.  `sExec` prefetches the first block element (the operand ports are
++  // free: A/B were latched in `sDec`) and each `sCopy`/`sCls` cycle reads the
++  // *next* element, so the element written back that cycle is a register
++  // (`loopData`); the block loops keep one element per cycle.  The `cs` third
++  // source is read in `sExec` too (also free) and consumed in `sCs`, so `cs`
++  // keeps its two-cycle shape.
++  val loopData = RegInit(0.U(64.W))
++  val csCLat = RegInit(0.U(64.W))
++  val lrOld = RegInit(0.U(64.W))
++  when(state === sExec && (d.isCopy || d.isCls)) {
++    loopData := readA
++  }.elsewhen(inCopy || inCls) {
++    loopData := readA
++  }
++  when(state === sExec && d.isCs) {
++    csCLat := readC
++  }
++  when(state === sDec && lrNarrowRead) {
++    lrOld := readB
++  }
 +
 +  // `SLOW` latches the operands in `EXEC` and re-uses the same ALU, so the
 +  // shift/bit-field result is not on the `EXEC` critical path (R1 = C).
@@ -1241,9 +1268,11 @@ index 0000000..850201e
 +  // `(old & ~mask) | (elem & mask)`.  `lr.o` (memWidthLat 3) stays a plain
 +  // 64-bit write.
 +  val lrNarrowW0 = memElemWrite && memAux === 1.U && memWidthLat =/= 3.U
++  // m19-chipyard-023: `lrOld` was read in `sDec`; nothing writes the
++  // destination before this instruction's write-back, so the merge is exact.
 +  val memLdElemNarrow =
-+    (readC & ~memElemValueMask) | (memLdElem & memElemValueMask)
-+  r2ElemReq := memElemRead || lrNarrowW0
++    (lrOld & ~memElemValueMask) | (memLdElem & memElemValueMask)
++  r2ElemReq := memElemRead
 +  r2ElemIdx := (memStart + memElem)(5, 0)
 +  r2ElemBank := memBank
 +
@@ -1252,7 +1281,8 @@ index 0000000..850201e
 +  // read on the r0 port and the class bits are written through w0.
 +  val fpClassify = Module(new WumingClassify)
 +  fpClassify.io.isFo := Mux(state === sCls, clsFo, d.clsFo)
-+  fpClassify.io.in := readA
++  // m19-chipyard-023: the element held by `loopData` (see the operand read).
++  fpClassify.io.in := loopData
 +
 +  // ---- format conversions (m12-chipyard-012) ------------------------------
 +  // One cycle, like the plain arithmetic path: the decoder has already checked
@@ -1374,7 +1404,7 @@ index 0000000..850201e
 +  // (C) and commits.
 +  val csClass1 = d.csCond <= 2.U
 +  val csW0 = state === sCs && (csClass1 || csTrueLat)
-+  val csSecondData = Mux(csClass1, Mux(csTrueLat, csThenLat, readC), readC)
++  val csSecondData = Mux(csClass1, Mux(csTrueLat, csThenLat, csCLat), csCLat)
 +
 +  // Block copy (spec/SimRISC-02「寄存器组之间块赋值」) writes one register per cycle in `sCopy`;
 +  // `sc` writes its flag / reservation result after the memory phases.
@@ -1445,7 +1475,7 @@ index 0000000..850201e
 +  val w0DataLog = Mux(dualW0, dualW1Data,
 +    Mux(csW0, csSecondData,
 +      Mux(w0Cls, fpClassify.io.out.pad(64),
-+        Mux(w0Copy, readA,
++        Mux(w0Copy, loopData,
 +          Mux(scFailExec, 1.U(64.W),
 +            Mux(scStoreDone, 0.U(64.W),
 +              Mux(rasRetW0, retRdVal,
@@ -2128,9 +2158,9 @@ index 0000000..850201e
 +      // execution.  The word comes out of the fetch queue (`qHead` + `ip`'s
 +      // offset), is decoded (`instLive`/`dLive`), the register-file read ports
 +      // are addressed from that decode and the results are registered for
-+      // `sExec`.  The decode-class faults (`ILLI`/`UNDI` and the cfx address /
-+      // permission checks) are decided here; `/step 3` of the table still
-+      // runs in `sExec` on the registered instruction.
++      // `sExec`.  The decode-class ILLI/UNDI faults are decided here; the cfx
++      // address/permission check moved to `sExec` (m19-chipyard-023) and
++      // `/step 3` of the table still runs there on the registered instruction.
 +      when(asyncTakeDec) {
 +        // Instruction boundary: an asynchronous source is delivered before the
 +        // decoded instruction executes (nothing has been written yet).
@@ -2148,18 +2178,6 @@ index 0000000..850201e
 +        enterHmon(ip,
 +          Mux(dLive.undi, (1.U << UNDI_BIT).pad(64), (1.U << ILLI_BIT).pad(64)),
 +          instLive.pad(64))
-+      }.elsewhen(cfxFaultLive) {
-+        when(cfxPermFaultLive) {
-+          // Two-axis denial (target cfx's `<mode>_cfxreg` source mask or the
-+          // `cg3 rc12` delegation bitmap): plain `CFXPERM`, `cause_info` = the
-+          // triggering instruction address, to the current run-mode monitor
-+          // (`DADAO-12「异常进入流程」 (一)`, `ADR-0045 D6`, `ADR-0062` D3/D4).
-+          enterHmon(ip, (1.U << CFXPERM_BIT).pad(64), ip)
-+        }.otherwise {
-+          // Unsupported cfx register access -> CFXREG to the current monitor
-+          // (DADAO-12「异常进入流程」(一)).
-+          enterHmon(ip, (1.U << CFXREG_BIT).pad(64), instLive.pad(64))
-+        }
 +      }.otherwise {
 +        inst := instLive
 +        d := dLive
@@ -2183,6 +2201,25 @@ index 0000000..850201e
 +        // instead of executing garbage (nothing has been written here).
 +        fifoFlush := true.B
 +        state := sFreq
++      }.elsewhen(cfxFault) {
++        // m19-chipyard-023: the cfx authority/validity check runs one cycle
++        // after the former `sDec` point, on the registered instruction.  It
++        // stays ahead of every cfx side effect: the `d.isCfx2` branch below
++        // never runs (no write strobe, no TLB/cache command), so the
++        // `CACHE-11`/`CACHE-25` ordering (encoding check before any
++        // maintenance action) still holds.  The observable exception state is
++        // unchanged: same monitor, same `cause_ip`, same `cause_info`.
++        when(cfxPermFault) {
++          // Two-axis denial (target cfx's `<mode>_cfxreg` source mask or the
++          // `cg3 rc12` delegation bitmap): plain `CFXPERM`, `cause_info` = the
++          // triggering instruction address, to the current run-mode monitor
++          // (`DADAO-12「异常进入流程」 (一)`, `ADR-0045 D6`, `ADR-0062` D3/D4).
++          enterHmon(ip, (1.U << CFXPERM_BIT).pad(64), ip)
++        }.otherwise {
++          // Unsupported cfx register access -> CFXREG to the current monitor
++          // (DADAO-12「异常进入流程」(一)).
++          enterHmon(ip, (1.U << CFXREG_BIT).pad(64), inst.pad(64))
++        }
 +      }.elsewhen(d.isTrap) {
 +        // Every `trap` enters sTrap; the semihosting window (immu18[17:8] ==
 +        // 0x3FF) is the one that goes to the host responder, every other
@@ -3025,12 +3062,13 @@ index 0000000..850201e
 +  // ---- cfx register write commit (m12-019, ADR-0053) ----------------------
 +  // "This cycle commits a cfx register write": `gewu` applies it only when the
 +  // addressed register is writable, so a rejected write stays a precise CFXREG.
-+  // `writeOk` also checks the `cfx_cache_ctrl` operand encoding (`CACHE-14`),
-+  // so the decode-stage validity check must see the *live* operand; the commit
-+  // in `sExec` uses the registered one (same instruction, same value).
-+  gewu.io.wdata := Mux(state === sDec, srcALive, srcA)
-+  gewu.io.wEn := state === sExec && d.isCfx2 && d.cfxWrite && !gewu.io.permDenied &&
-+    !asyncTake
++  // `writeOk` also checks the `cfx_cache_ctrl` operand encoding (`CACHE-14`);
++  // both the check (in `sExec`, m19-chipyard-023) and the commit pass the
++  // registered operand, so the check sees the same value as before (the
++  // instruction's own operand) and the fetch-queue head is off the cone.
++  gewu.io.wdata := srcA
++  gewu.io.wEn := state === sExec && d.isCfx2 && d.cfxWrite && !cfxFault &&
++    !gewu.io.permDenied && !asyncTake
 +
 +  // ---- observability ------------------------------------------------------
 +  when(state === sIdle && io.bootEnable) {
