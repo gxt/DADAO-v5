@@ -15,9 +15,9 @@
 
 `spec/Kaiwu §5`（`spec/Kaiwu-测试机运行环境.md`）已定义装载口径（本任务只做实现面，不改 spec、不升版本号）：
 
-- 内核窗口 `[2 TiB, 3 TiB)`，窗口内 `VA = PA + 2 TiB`；initramfs 区 = VA `[0x0200_0400_0000, 0x0200_0600_0000)`（32 MiB）。
+- 内核窗口 `[2 TiB, 3 TiB)`，窗口内 `VA = PA + 2 TiB`；initramfs 区 = VA `[0x0200_0400_0000, 0x0200_0600_0000)`（64 MiB）。
 - **`INITRAMFS-BASE`**：装入 VA `0x0200_0400_0000`（= `initramfs_base`；PA = `0x400_0000`）。
-- **`INITRAMFS-LIMIT`**：长度 ≤ 32 MiB；实际字节数写入 boot info `initramfs_size`（`0` ⇒ 无 initramfs）。
+- **`INITRAMFS-LIMIT`**：长度 ≤ 64 MiB；实际字节数写入 boot info `initramfs_size`（`0` ⇒ 无 initramfs）。
 - **`FAIL-HOST`**：initramfs 超限 ⇒ loader 非零退出；不得静默降级/截断/改址装载。
 - boot info 结构（VA `0x0200_0001_0000`，`size=0x60`，大端）：`+0x28` = `initramfs_base`、`+0x30` = `initramfs_size`。
 
@@ -32,13 +32,13 @@
 
 ① **QEMU `dadao-machine`**（`components/qemu/patches/hw/dadao/dadao-machine.c.patch`）：
    - 接受 `-initrd <file>`（标准 `machine->initrd_filename`，无需新参数面）；
-   - 校验大小 ≤ 32 MiB（**fail-closed**：超限 ⇒ `error_report` + 非零退出，不得截断/改址），按 `dadao_k0_pa(DADAO_K0_INITRAMFS_BASE_VA)`（= PA `0x400_0000`）装入 cpio 原始字节；
+   - 校验大小 ≤ 64 MiB（**fail-closed**：超限 ⇒ `error_report` + 非零退出，不得截断/改址），按 `dadao_k0_pa(DADAO_K0_INITRAMFS_BASE_VA)`（= PA `0x400_0000`）装入 cpio 原始字节；
    - 把实际字节数写入 boot info `initramfs_size`（`bi+0x30`）；未提供 `-initrd` ⇒ `initramfs_size=0`（保持现有内嵌 fallback 行为）。
    - `dadao_k0_write_boot_info()` 需拿到 `MachineState`（或新增 initramfs 装载步骤），不得破坏既有 `FAIL-HOST` 校验链。
 
 ② **gem5 `DadaoFsWorkload`**（`DadaoFsWorkload.py` + `fs_workload.hh` + `fs_workload.cc`）：
    - 新增 `initrd` 参数（文件路径 + 可选 `initrd_base`，默认 VA `0x0200_0400_0000`），仿 `RiscvFsWorkload` 的 `initrd_filename/initrd_addr` 命名；
-   - 装载到 `p_ram_base + (initrd_base - kBootWindowVa)`（= PA `0x400_0000`），校验 ≤ 32 MiB（fail-closed），`writeBootInfo()` 写真实字节数到 `+0x30`；无参数 ⇒ 行为不变（size=0）。
+   - 装载到 `p_ram_base + (initrd_base - kBootWindowVa)`（= PA `0x400_0000`），校验 ≤ 64 MiB（fail-closed），`writeBootInfo()` 写真实字节数到 `+0x30`；无参数 ⇒ 行为不变（size=0）。
    - `fs.py`（`components/gem5/patches/configs/dadao/fs.py.patch`）加对应接线，使 `--initrd <file>` 可传。
 
 ③ **kernel**（`components/linux/patches/arch/dadao/kernel/setup.c.patch`，或等价 arch 文件）：
@@ -51,14 +51,14 @@
    - K6 与 suite **各至少一条**用外部 initrd 的端到端用例（复用现有 `initramfs.cpio` 产物即可，不必新增镜像内容）；
    - **不改契约语义、不升版本号**（spec 已定义；`make_initramfs.py` 的镜像布局/确定性约定不动，仅新增「导出/复用为外部 cpio」入口）。
 
-⑤ **验收（详见下节）**：同一 cpio 内嵌 vs 外部装载 → K6/suite 的 verdict 与关键输出一致；换 cpio 时**内核不重链**（给构建时间对比）；未提供 initrd ⇒ 旧行为不变；注入（size 写错/越界/超 32 MiB）⇒ 明确失败（fail-closed）；证据 `run.sh`。
+⑤ **验收（详见下节）**：同一 cpio 内嵌 vs 外部装载 → K6/suite 的 verdict 与关键输出一致；换 cpio 时**内核不重链**（给构建时间对比）；未提供 initrd ⇒ 旧行为不变；注入（size 写错/越界/超 64 MiB）⇒ 明确失败（fail-closed）；证据 `run.sh`。
 
 ## 验收
 
 1. **内嵌 vs 外部等价**：同一 cpio，走内嵌 `CONFIG_INITRAMFS_SOURCE` 与走外部 `-initrd`/`--initrd`，K6 与 suite 端到端 verdict（退出码 / 关键 console 输出 / 签名）一致（逐项对齐，不得「大致相同」）。
 2. **内核不重链**：换不同 cpio 时，给出「同内核二进制 + 换外部 cpio」vs「旧方案改 `CONFIG_INITRAMFS_SOURCE` 重链」的构建耗时对比（`vmlinux` mtime / sha 不变，仅装载介质变化）。
 3. **无 initrd 旧行为不变**：不传 `-initrd`/`--initrd` ⇒ `initramfs_size=0`，走内嵌 fallback，与改前基线输出一致（diff 逐行相同）。
-4. **注入反例（fail-closed）**：① boot info `initramfs_size` 写错（如减 1 / 越界到 `base+32 MiB` 之外）② cpio > 32 MiB ③ cpio 装入越界 ⇒ loader/内核**明确失败**（非零退出 + 明确报错，不得静默降级/截断/崩溃后继续）。给「注入 → FAIL → `cp`+md5 还原 → 回绿」真实输出。
+4. **注入反例（fail-closed）**：① boot info `initramfs_size` 写错（如减 1 / 越界到 `base+64 MiB` 之外）② cpio > 64 MiB ③ cpio 装入越界 ⇒ loader/内核**明确失败**（非零退出 + 明确报错，不得静默降级/截断/崩溃后继续）。给「注入 → FAIL → `cp`+md5 还原 → 回绿」真实输出。
 5. **门控 rc=0**：`check-patch-tree`（私有树 **0 problem**，qemu/gem5/linux 三组件段）、`check-k6`（或 suite 代表集）rc=0，贴真实输出 + 退出码。
 6. **优先级实测**：内嵌 + 外部同时存在时，实测并记录解包优先级（预期外部覆盖内嵌）；`CONFIG_INITRAMFS_FORCE` 置位时外部被跳过。
 7. **证据 = 运行期证据目录内固定名 `run.sh`**：包含上述等价/不重链/无 initrd/注入/门控/优先级各步；日志命名 `<TASK-ID>-<purpose>.log`（如 `m20-integ-016-embedded-vs-external.log`）。
