@@ -74,6 +74,8 @@
 
 ## 已定口径
 
+- **spec 变更记录写法（用户 2026-12-04）**：版本与变更记录条目**不写章节号**（禁 `§x.y`）、**不写「某章节同步」**；只写改了什么内容。门控由 `check_spec_changelog` 断言。落点 `m20-spec-016`。
+
 - **目标板卡 / 器件**：Genesys2（Digilent），`XC7K325T-2FFG900C`（Kintex-7，-2 速度等级）；**50,950 logic slices**（≈203,800 LUT6 / 407,600 FF）、**445 × RAMB36 = 16,020 Kb ≈ 1.91 MiB**、840 DSP、板载 **1 GiB DDR3**（32-bit / 1800 Mbps）、32 MiB 配置 Flash。
 - **BRAM 记账（64 位宽：1 块 RAMB36 = 4 KiB）**：主 SRAM 256 KiB = 64 块 + ROM 8 KiB = 2 块 + hmon SRAM 8 KiB = 2 块 ⇒ **68 / 445（15.3%）**，余 377 块。
 - **Tiny 软件布局（2026-11-27 已定）**：
