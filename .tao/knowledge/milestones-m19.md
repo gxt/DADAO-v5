@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m19-chipyard-028 | 2–4 h | `uartpty*` 落盘改到 `DADAO_UARTPTY_DIR`（不再写仓库根）+ 根目录检测｜**等 027 合入** |
 | m19-integ-005 | 4–8 h | 仿真三方 semihosting 收紧为 `cfxha==3`（与 024 RTL 一致）｜**等 chipyard-024 合入** |
 | m19-fpga-015 | 3–4 h | 里程碑前全量 274（框架冻结后一次性）｜**等 014/016/024 合入** |
 | m19-integ-004 | 4–8 h | `cfx_umon`/`cfx_power` 调用点收口（linux/picolibc/tools）｜**等组件写者空闲** |
