@@ -20,12 +20,6 @@
 
 - **仍成立**：`DADAO-12 §4.11` 对 UART32/33 只写「参照硬件协议」，**无寄存器字段/波特率/status 定义**，也没有对应的 UART 契约。Linux 驱动已迁（`m20-linux-001`），但 spec 正文仍空。需补寄存器表并考虑是否新立 UART 契约。
 
-## N48. 三平台迁移的遗留（**仅剩 Tiny 动态堆预算**）
-
-> 2026-12-04 审计：迁移清单已完成（`contracts/machine.yaml`/`exec-envs.yaml`/`tests-matrix.yaml`、`runtime.yaml`、`machine-tiny.inc`、`tests_inst_tiny.lds`、三平台几何）。QEMU/gem5 保留各自 loader 已由 `exec-envs.yaml` 的 `load.kind` 固化（TSI 仅用于 Tiny 板上通道）。栈已冻结（Tiny 24 KiB、SP=0x3F000）。
-
-- **仍成立**：Tiny **动态堆（malloc/sbrk）** 在 256 KiB 内的区域/上限与 24 KiB 栈的关系未定；`tests_freestanding_tiny.lds` 明写静态镜像无堆、动态堆需另行布局；`SYS_HEAPINFO` 目前返回 0（Tiny 未定）。
-
 # M20
 
 > **定位（用户 2026-11-25 重定）**：把当前能修的 issue 修完 + 定四方差分与夜跑基准；原「gem5 Minor + wuqing」已移入「待立册 → 流水线核」。
