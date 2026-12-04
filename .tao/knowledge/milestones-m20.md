@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-056 | 3–5 h | smoke 代表集按三平台重选（用户 11-22 选 A） |
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
