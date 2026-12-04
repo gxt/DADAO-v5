@@ -345,19 +345,19 @@ cfx_pmem 为存储器管理部件，S-mode 可查询 hypv 固件设置的物理�
 
 | immu18 | 名称 | 入参 | 出参 | 说明 |
 |--------|------|------|------|------|
-| 0 | SBI_PMEM_GET_PM_COUNT | — | rd8 = count | 返回 PM 区域总数 |
+| 0 | SBI_PMEM_GET_PM_COUNT | — | rd8 = count | 返回 PM 区域总数（= `popcount(cfx_pmem_exist)`） |
 | 1 | SBI_PMEM_GET_PM_START | rd16 = idx | rb8 = start | 查询第 idx 个 PM 区域的起始地址 |
 | 2 | SBI_PMEM_GET_PM_SIZE | rd16 = idx | rd8 = size | 查询第 idx 个 PM 区域的大小 |
 | 3 | SBI_PMEM_GET_PM_ATTR | rd16 = idx | rd8 = attr | 查询第 idx 个 PM 区域的属性 |
 | 4 | SBI_PMEM_ALLOC_PAGE | rd16 = size_hint | rd8 = ppn | 从 PM 区域分配物理页。成功返回 PPN（物理页号，>=0），失败返回 -1。由 cfx_ptw 委托调用 |
 | 5 | SBI_PMEM_FREE_PAGE | rd16 = ppn | — | 释放物理页，由 cfx_ptw 委托调用 |
 | 6 | SBI_PMEM_DMA_START | rd16 = dir（0 = CFX→PA，1 = PA→CFX）、rd17 = src、rd18 = dst、rd19 = size | rd8 = 错误码 | 启动 SRAM ↔ PA 块搬运。**只检查 DMA 忙**：`dma_status.BUSY=1` ⇒ 返回 `SBI_ERR_BUSY`（-5），不写寄存器；否则把 `rd17`→`cg15.rc0`、`rd18`→`cg15.rc1`、`rd19`→`cg15.rc2`、`(rd16 & 1) << 1 \| START`→`cg15.rc3`，返回 0。地址/长度**不在本层校验**；传输错误由 `dma_status.ERROR`/`ERR_CODE` 唯一判定 |
-| 7 | SBI_PMEM_DMA_STATUS | — | rd8 = `cfx_pmem_dma_status` | 返回**原始** `dma_status`（bit0 `BUSY` / bit1 `DONE`(W1C) / bit2 `ERROR`(W1C) / bit3–15 `ERR_CODE`，语义见 SEE §4.9）；本层**不另造错误码**，也**不提供** W1C |
+| 7 | SBI_PMEM_DMA_STATUS | — | rd8 = `cfx_pmem_dma_status` | 返回**原始** `dma_status`（bit0 `BUSY` / bit1 `DONE`(W1C) / bit2 `ERROR`(W1C) / bit3–15 `ERR_CODE`，语义见 SEE §4.8）；本层**不另造错误码**，也**不提供** W1C |
 | 8 | SBI_PMEM_DMA_WAIT | — | rd8 = 错误码 | **预留，未实现**：当前无时钟/定时器，固定返回 `SBI_ERR_NOT_SUPPORTED`（-2）；**不得**轮询后返回成功，**不得**伪造超时 |
 
 > 初始化方式与其他 cfx 一致：探测 cfx_pmem 的存在性，设置异常向量并按 `cfxtrap` 来源 mask 授权（supv 源 = bit 2）。cfx_pmem 的 PM 区域配置由 hypv 固件在 H-mode 初始化阶段完成（见 HBI）。
 
-> `SBI_PMEM_DMA_*` 只做「忙判定 + 寄存器搬运 + 状态回读」：`START` 返回 0 仅表示**调用完成且当时不忙**（硬件可能在 `START` 时即判定非法并置 `ERROR`/`ERR_CODE`、`BUSY` 保持 0），调用方须读 `STATUS` 判定传输结果；`START` 不清 `DONE`/`ERROR`，`STATUS` 不做 W1C。SRAM 基址与大小固定（`DADAO-12 §4.9`），因此**不提供** `SBI_PMEM_GET_SRAM`。
+> `SBI_PMEM_DMA_*` 只做「忙判定 + 寄存器搬运 + 状态回读」：`START` 返回 0 仅表示**调用完成且当时不忙**（硬件可能在 `START` 时即判定非法并置 `ERROR`/`ERR_CODE`、`BUSY` 保持 0），调用方须读 `STATUS` 判定传输结果；`START` 不清 `DONE`/`ERROR`，`STATUS` 不做 W1C。SRAM 基址与大小固定（`DADAO-12 §4.8`），因此**不提供** `SBI_PMEM_GET_SRAM`。
 
 > **中断面（`cg16`）**：`PMEM_DMA` 的 mask/pending/ack 在 `cfx_pmem cg16 rc16/rc17/rc18`（bit0 = 传输结束，`DONE` 或 `ERROR`）。SBI 不封装中断 ack；异步 handler 读 `cg16 rc17`、处理后在 `escape` 前写 `cg16 rc18`（W1C）。`cg16 rc18` 只清中断 pending，不清 `dma_status`；`dma_ctrl` 的 bit2 保留（读 0/写忽略）。
 
@@ -394,7 +394,7 @@ cfx_pmem_unknown:
 
 cfx_pmem_get_pm_count:
     cfx2rd  cfx_pmem_exist, rd8
-    @@ TODO: 遍历 cfx_pmem_exist 位图，统计置 1 的位数 = PM 区域数
+    @@ PM 区域数 = popcount(cfx_pmem_exist)
     escape cfx_pmem
 
 cfx_pmem_get_pm_start:
@@ -729,6 +729,7 @@ syscall_handler、illi_handler 等具体处理函数由操作系统实现。
 ### 0.8.4（2026-12-04）
 
 - **随 SEE/SBI 互锁组升 0.8.4**：semihosting 的 `SYS_CLOSE` 标准句柄 no-op 与 `SYS_ELAPSED` 时基口径落在 `Kaiwu §5.3`；本册 SBI 功能码、入参、返回值与调用约定不变。
+- **（内容改，版本仍 0.8.4）**：`SBI_PMEM_GET_PM_COUNT` 的 PM 区域数定义为 `popcount(cfx_pmem_exist)`（`§8` 同步），与 SEE `§4.8` 位图定义互锁。SBI 功能码、入参、返回值与调用约定不变。
 
 ### 0.8.3（2026-12-03）
 

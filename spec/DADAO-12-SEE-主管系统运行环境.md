@@ -710,7 +710,7 @@ PTE 格式、两级页表步进、HSJU/R/W/X 页权限与异常优先级见 §2.
 
 ### 4.8 cfx_pmem - physical memory management
 
-cfx_pmem 管理物理存储器（Physical Memory, PM）区域，最多支持 64 个不连续 PM 区域。PM 仅指普通 DRAM 存储器，与 device 或 MMIO 无关——device 的存储空间由各设备核芯功能扩展自行管理。
+cfx_pmem 管理物理存储器（Physical Memory, PM）区域。PM 仅指普通 DRAM 存储器，与 device 或 MMIO 无关——device 的存储空间由各设备核芯功能扩展自行管理。
 
 cfx_pmem 的 **SRAM 是否存在、容量与内部偏移由平台规范规定**，并由 `cg6` 描述。CPU 用普通 `ld/st` 同步访问该 SRAM；访问超出该 SRAM 的核内偏移触发 CFXMEM。cfx 访问权限不在本章定义。
 
@@ -743,10 +743,10 @@ DMA 由 `cfx_pmem` 直接以物理地址读写存储器，不经 CPU 的 D-cache
 
 | cg | rc | 寄存器名 | regname | 初始值 | 访问 | 说明 |
 |----|----|---------|---------|--------|------|------|
-| 8 | 0 | pmem exist | cfx_pmem_exist | — | RO | 硬件设置，指示PM区域是否存在 |
-| 12 | 0-63 | pmem start | cfx_pmem_start[0..63] | 0 | RW | PM区域起始物理地址 |
-| 13 | 0-63 | pmem size | cfx_pmem_size[0..63] | 0 | RW | PM区域大小（0=未使用） |
-| 14 | 0-63 | pmem attr | cfx_pmem_attr[0..63] | 0 | RW | bit0=prefetchable，bit1=coherent |
+| 8 | 0 | pmem exist | cfx_pmem_exist | — | RO | RO，64 位位图，上电由硬件设置；bit i = 第 i 个 PM 区域存在 |
+| 12 | 0-63 | pmem start | cfx_pmem_start[0..63] | 0 | RW | 仅 `pmem_exist` 置位的 rc 可访问，访问不存在（exist=0）区域 ⇒ `CFXREG`；PM区域起始物理地址 |
+| 13 | 0-63 | pmem size | cfx_pmem_size[0..63] | 0 | RW | 仅 `pmem_exist` 置位的 rc 可访问，访问不存在（exist=0）区域 ⇒ `CFXREG`；PM区域大小（0=未使用） |
+| 14 | 0-63 | pmem attr | cfx_pmem_attr[0..63] | 0 | RW | 仅 `pmem_exist` 置位的 rc 可访问，访问不存在（exist=0）区域 ⇒ `CFXREG`；bit0=prefetchable，bit1=coherent |
 | 15 | 0 | dma src | cfx_pmem_dma_src | 0 | RW | 64 位源地址（CFX 侧取低 42 位，PA 侧取低 56 位） |
 | 15 | 1 | dma dst | cfx_pmem_dma_dst | 0 | RW | 64 位目的地址（同上） |
 | 15 | 2 | dma size | cfx_pmem_dma_size | 0 | RW | 传输字节数，30 位，合法 `1..2^29` |
@@ -758,7 +758,7 @@ DMA 由 `cfx_pmem` 直接以物理地址读写存储器，不经 CPU 的 D-cache
 
 cg15 其余 rc 保留，读写触发 CFXREG。`dma_ctrl` 写入时 START 自清（读回 0），`DIR` 读回最后写入值，`bit2` 按保留位处理（读 0/写忽略）。`BUSY=1` 期间对 cg15 的 `dma_src`/`dma_dst`/`dma_size`/`dma_ctrl` 写入被忽略（含 START），`dma_status` 的 DONE/ERROR W1C 被忽略；寄存器读出不受影响。`DONE`、`ERROR` 为粘滞位，只由 W1C 清除（`START` 不清除）；`ERROR` W1C 时一并清除 `ERR_CODE`。`cg16` 只在本 cfx 与 `cfx_hart` 实现，其它 cfx 访问 `cg16` ⇒ `CFXREG`。
 
-多个 PM 区域可以不连续。若区域地址重叠，按编号小的优先级高。硬件访问物理地址时，按 PM 编号从 0 开始匹配，匹配到的第一个区域的属性决定该访问的行为（预取策略、Cache 一致性等）。
+多个 PM 区域可以不连续。若区域地址重叠，按编号小的优先级高。硬件访问物理地址时，按 PM 编号从 0 开始匹配，匹配到的第一个**存在（`pmem_exist` 置位）**的区域的属性决定该访问的行为（预取策略、Cache 一致性等）。
 
 **ERR_CODE（`dma_status[15:3]`，one-hot）**
 
@@ -1193,6 +1193,7 @@ if temp_allowed != 0 and inner_run_mode <= cfx_hart_async_switch_run_mode:
 ### 0.8.4（2026-12-04）
 
 - **随 SEE/SBI 互锁组升 0.8.4**：semihosting 的 `SYS_CLOSE` 标准句柄 no-op 与 `SYS_ELAPSED` 时基口径落在 `Kaiwu §5.3`；本册运行模式、异常、寄存器与地址空间语义不变。
+- **（内容改，版本仍 0.8.4）**：`cfx_pmem_exist` 定义为 64 位位图（RO、上电由硬件设置，bit i = 第 i 个 PM 区域存在）；`cg12`/`cg13`/`cg14` 仅 `pmem_exist` 置位的 rc 可访问，访问不存在（exist=0）区域 ⇒ `CFXREG`；删除 PM 区域数量上限的过时表述（PM 区域可不连续），物理地址匹配只取存在（`pmem_exist` 置位）的区域。`§4.8` 同步。
 
 ### 0.8.3（2026-12-03）
 

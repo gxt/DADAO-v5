@@ -16,7 +16,7 @@
   * `cause_ip` 的期望：ELF 符号（投递发生在“下一条指令的边界”，该指令未执行）。
 
 `pmem_exist` 的读回值不是 spec 指定的常量：本测试机约定 **64 个 PM 区域全部
-存在**（“最多支持 64 个不连续 PM 区域”），`tests/arch/pmem/README.md`。
+存在**（见 `tests/arch/pmem/README.md`「测试机约定（非 spec 常量）」）。
 
 签名流 = 每个观测点 8 字节大端；槽序 = 本文件 `expected()`（与探针 `REC`
 顺序一一对应）。长度不符、任一槽不等 ⇒ 非零退出。

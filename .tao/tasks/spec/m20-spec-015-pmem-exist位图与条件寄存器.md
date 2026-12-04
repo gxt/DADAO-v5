@@ -79,6 +79,7 @@
 - 全局 `grep -c` 统计 CFXREG 触发文本会命中其它节与 changelog（53 处），断言必须限定表格行前缀 `^| 1[234] |` 才是 3 处。
 - 顺带修正既有笔误：`DADAO-22` §8 两处「SEE §4.9 / DADAO-12 §4.9」改为 §4.8（`cfx_pmem` 实为 §4.8，§4.9 是 `cfx_time`）；已加断言 `grep '§4\.9' spec/DADAO-22*`=0 与注入反例。
 **遗留问题**：无。
+**复核**：第 1 轮 Accepted（2026-12-04；注入回写「64 不连续」⇒ 5 项 FAIL/还原绿、sha 一致、版本仍 0.8.4）。
 
 ## 审阅记录
 
@@ -99,4 +100,20 @@
 
 ### 第 1 轮 reviewer 验收
 
-（待填）
+**重跑记录**（命令均在任务 worktree 仓库根执行，输出为 reviewer 亲自所得，非采信 engineer 转述）：
+
+1. `make check-spec-drift check-spec-changelog check-spec-numbering check-contract-spec-facts check-manifests-guard check-cfx-aliases check-cfx-alias-table` ⇒ **rc=0**；尾部 `结果: PASS（双向文件/子目录集合一致、sha256 全符）`、`check-cfx-aliases: PASS (byte-identical)`、`gen_cfx_alias_table: OK … in sync with spec`、`spec drift check: PASS`、`check-spec-changelog: PASS（…无任务号/互锁一致）`。
+2. `python3 tools/spec/gen_cfx_aliases.py --verify` ⇒ **rc=0**。
+3. `grep -rn '最多支持 64 个不连续' spec/` ⇒ **rc=1（0 命中）**；`grep -rn '§4\.9' spec/DADAO-22-SBI-主管系统二进制接口.md` ⇒ **rc=1（0 命中）**（两处 pmem 节号已 §4.9→§4.8）。
+4. 一致性 0 命中：`.tao/contracts/contract-see.md`、`contracts/legality_rules.yaml`、`spec/SimRISC-*` 对 `最多支持 64 个不连续|64×3|pmem_exist` 均 rc=1。
+5. 版本与变更记录：两册 `> **版本：0.8.4**` 各 1 处；`（内容改，版本仍 0.8.4）` 各 1 处（无任务号/ADR/表格）。
+6. sha 双向一致：DADAO-12 `1b5a30d42c639ccf28589c055570418dd656f79f2110fbd7518430bdf3c63e66`、DADAO-22 `f2fa9c5c502c8036e68c3af7e7e925459383b6bb67a5ed8722725b33d266da7c`，与 `spec/.manifests.toml` 逐字相同。
+7. 证据脚本：仓库根执行运行期证据目录内 `run.sh` ⇒ **rc=0**，`SUMMARY: failures=0 / EVIDENCE: PASS`；逐条断言值与我重跑完全一致，4 段注入均「注入→FAIL→还原→回绿」。
+8. 脚本审核：以 `git rev-parse --show-toplevel` 推根并与 `git worktree list` 首项比对；在主工作树执行 ⇒ `run.sh: refusing to run in the main worktree`，**rc=2**（守卫生效）；各断言有可达 FAIL、无恒真/两支同结果、计数现场派生、注入各用独立 phase 目录。
+9. **reviewer 独立注入**：回写「最多支持 64 个不连续 PM 区域」⇒ 重跑同一 `run.sh` ⇒ `SUMMARY: failures=5 / EVIDENCE: FAIL`，**rc=1**；`cp`+md5（`ba9dafe1dc876ac1e0449432e63dd927` 前后相等）还原 ⇒ 重跑 ⇒ `failures=0 / EVIDENCE: PASS`，**rc=0**。
+
+**约束核验**：改动仅 3 文件（`git diff --stat`：`spec/.manifests.toml`、`DADAO-12`、`DADAO-22`）；版本号未升（仍 0.8.4）；未提交 git；还原全程 `cp`+md5，未用 checkout/restore/stash；术语用「位图」、无「银行」；`make check-knowledge-refs` 写入本记录后复跑 rc=0。
+
+**发现（不阻断）**：F1 任务书完成区与「第 1 轮 engineer 自审」仍为空/待填 ⇒ architect 收尾前要求补填并与 `git diff` 对账；F2 `tests/arch/pmem/check_pmem.py` 第 19 行 docstring 仍引用已删语句「最多支持 64 个不连续 PM 区域」（该值本为测试机约定、非 spec 常量，不影响任何门控）⇒ 文档级，改引 README 措辞即可。
+
+**判决：Accepted**
