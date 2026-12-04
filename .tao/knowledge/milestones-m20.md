@@ -22,7 +22,6 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m20-testcases-057 | 6–8 h | platforms 迁 profiles（tiny/vast/user，逐条重判） |
-| m20-infra-037 | 4–6 h | 长仿真心跳 A+C（runner JSONL + gem5 分块，不改仿真结果） |
 | m20-testcases-056 | 3–5 h | smoke 代表集按三平台重选（用户 11-22 选 A） |
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 
@@ -30,6 +29,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-037 | 2026-12-04 10:45 | 4–6 h | 长仿真心跳 A+C（只覆盖长跑入口） |
 | m20-infra-026 | 2026-12-04 10:14 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
 | m20-infra-027 | 2026-12-04 10:14 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（D16–D20） |
 
