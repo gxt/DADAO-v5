@@ -32,7 +32,6 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m19-chipyard-025 | 2026-12-04 22:44 | 8–16 h | 多放核 re-arm + settle 探测（38 s → 6–8 s/例） |
-| m19-fpga-016 | 2026-12-04 22:36 | 30 min | 修 `Board.make_dir` 的 `cd` 前置缺陷（目录不存在即 SetupError） |
 | m19-chipyard-026 | 2026-12-04 22:24 | 16–24 h | 100 MHz 第三刀：拆读口 mux + 地址前移 + 控制分片复制（含 flatten=none 诊断） |
 | m19-chipyard-022 | 2026-12-04 22:24 | 4–8 h | TSI 失帧重同步：**先根因分析**，方案待裁（RTL 超时丢弃 vs 宿主重试） |
 
@@ -40,6 +39,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-fpga-016 | 2026-12-04 22:43 | `Board.make_dir` 去 `cd` 前缀（`mkdir -p`）；目录不存在不再 SetupError |
 | m19-testcases-018 | 2026-12-04 22:42 | Tiny 动态堆方案 B：`__heap_end=0x38000`（spec guard_lo 边界）、sbrk 封顶、单 canary@0x39000 |
 | m19-testcases-017 | 2026-12-04 22:29 | `trap_semihosting` 按形态收口（`DADAO_SEMIHOST_VIA_HMON`）；master 用例原样上板 5 槽 |
 | m19-chipyard-027 | 2026-12-04 22:20 | RAS 读口收敛：`ra` 1 读 1 写，1025 网→0，LUT −1606；50 MHz +0.924（放置主导，交 026） |

@@ -69,6 +69,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -508,21 +509,42 @@ def selftest() -> int:
     from board_common import Board
     captured = []
 
-    def fake_ssh(cmd, timeout=None):
-        captured.append(cmd)
+    def fake_ssh(cmd, timeout=None, cd=True):
+        captured.append((cmd, cd))
         return SimpleNamespace(returncode=0, stderr=b"", stdout=b"")
 
     b = Board("fire", "~/fpga/case")
     b._ssh = fake_ssh
     b.make_dir()
-    expect("board-dir ~ expands via $HOME",
-           captured == ['mkdir -p "$HOME"/fpga/case'], captured)
+    expect("board-dir ~ expands via $HOME (no cd prefix)",
+           captured == [('mkdir -p "$HOME"/fpga/case', False)], captured)
     captured.clear()
     b = Board("fire", "/srv/fpga/case")
     b._ssh = fake_ssh
     b.make_dir()
-    expect("board-dir absolute path quoted",
-           captured == ["mkdir -p /srv/fpga/case"], captured)
+    expect("board-dir absolute path quoted (no cd prefix)",
+           captured == [("mkdir -p /srv/fpga/case", False)], captured)
+
+    # 12. make_dir on a *nonexistent* dir: real shell, no board.  A fake `ssh`
+    # shim in PATH runs the remote command locally, so before the m19-fpga-016
+    # fix the `cd <dir> && mkdir` prefix fails => SetupError (reachable FAIL).
+    with tempfile.TemporaryDirectory(dir=tmp_root) as td:
+        shim = Path(td) / "ssh"
+        shim.write_text('#!/bin/sh\nexec sh -c "$2"\n')
+        shim.chmod(0o755)
+        target = Path(td) / "board" / "newcase"
+        old_path = os.environ["PATH"]
+        os.environ["PATH"] = f"{td}:{old_path}"
+        try:
+            b = Board("local", str(target))
+            try:
+                b.make_dir()
+            except SetupError:
+                pass
+            expect("board-dir nonexistent is created (mkdir -p, no cd)",
+                   target.is_dir(), str(target))
+        finally:
+            os.environ["PATH"] = old_path
 
     print(f"SELFTEST: PASS={checks - fails} FAIL={fails}")
     return 0 if fails == 0 else 1

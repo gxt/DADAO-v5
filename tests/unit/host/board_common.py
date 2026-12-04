@@ -67,8 +67,9 @@ class Board:
         else:
             self._cd = f"cd {shlex.quote(self.dir)}" if self.dir else ""
 
-    def _ssh(self, cmd: str, timeout: int | None = None) -> subprocess.CompletedProcess:
-        full = cmd if not self._cd else f"{self._cd} && {cmd}"
+    def _ssh(self, cmd: str, timeout: int | None = None,
+             cd: bool = True) -> subprocess.CompletedProcess:
+        full = f"{self._cd} && {cmd}" if cd and self._cd else cmd
         try:
             return subprocess.run(["ssh", self.remote, full],
                                   capture_output=True, timeout=timeout or self.timeout)
@@ -94,14 +95,16 @@ class Board:
 
     def make_dir(self) -> None:
         # `shlex.quote("~/x")` would stop the remote shell from expanding the
-        # tilde; build the same `$HOME` form `_cd` uses.
+        # tilde; build the same `$HOME` form `_cd` uses.  Run **without** the
+        # `cd` prefix: the directory does not exist yet, so `cd <dir> && ...`
+        # would fail before mkdir could create it (m19-fpga-016).
         if self.dir == "~":
             cmd = 'mkdir -p "$HOME"'
         elif self.dir.startswith("~/"):
             cmd = f'mkdir -p "$HOME"/{shlex.quote(self.dir[2:])}'
         else:
             cmd = f"mkdir -p {shlex.quote(self.dir)}"
-        res = self._ssh(cmd)
+        res = self._ssh(cmd, cd=False)
         if res.returncode != 0:
             raise SetupError("cannot create board directory: "
                              + res.stderr.decode("utf-8", "replace")[-400:])
