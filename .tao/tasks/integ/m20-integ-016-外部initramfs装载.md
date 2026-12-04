@@ -15,7 +15,7 @@
 
 `spec/Kaiwu §5`（`spec/Kaiwu-测试机运行环境.md`）已定义装载口径（本任务只做实现面，不改 spec、不升版本号）：
 
-- 内核窗口 `[2 TiB, 3 TiB)`，窗口内 `VA = PA + 2 TiB`；initramfs 区 = VA `[0x0200_0400_0000, 0x0200_0600_0000)`（64 MiB）。
+- 内核窗口 `[2 TiB, 3 TiB)`，窗口内 `VA = PA + 2 TiB`；initramfs 区 = VA `[0x0200_0400_0000, 0x0200_0800_0000)`（64 MiB）。
 - **`INITRAMFS-BASE`**：装入 VA `0x0200_0400_0000`（= `initramfs_base`；PA = `0x400_0000`）。
 - **`INITRAMFS-LIMIT`**：长度 ≤ 64 MiB；实际字节数写入 boot info `initramfs_size`（`0` ⇒ 无 initramfs）。
 - **`FAIL-HOST`**：initramfs 超限 ⇒ loader 非零退出；不得静默降级/截断/改址装载。
