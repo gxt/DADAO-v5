@@ -69,3 +69,5 @@ tests/inst/00-isa-design/undi_reserved.S
 tests/inst/11-cfx/fence_ciii_cfx.S
 tests/inst/11-cfx/cfx2rc_crrr_cfx.S
 tests/inst/11-cfx/cfxreg_deny_cfxperm.S
+# --- semihosting 通路（m19-testcases-015）---
+tests/inst/00-isa-design/trap_semihosting.S

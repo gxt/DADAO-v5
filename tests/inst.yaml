@@ -15,8 +15,9 @@
 #   不再有任何探针目录与探针门控目标。
 #   `inst/00-isa-design/*.S` 里的**非 opcode 身份**载体（文件名不是 id）都在
 #   `check_tests_index.NON_ID_CARRIERS` 与 `validate_vectors.NON_ID_CARRIERS`
-#   显式登记（不做目录级豁免）：`undi_reserved.S`（保留编码 ⇒ UNDI）与 7 个伪指令
-#   展开载体（`pseudo_set.*`；伪指令不是硬件指令，`spec/SimRISC-00 §5`）。
+#   显式登记（不做目录级豁免）：`undi_reserved.S`（保留编码 ⇒ UNDI）、
+#   7 个伪指令展开载体（`pseudo_set.*`；伪指令不是硬件指令，`spec/SimRISC-00 §5`）
+#   与 `atomic_rmw.S`（原子合成序）/ `trap_semihosting.S`（semihosting 通路）。
 #
 # 门控：make check-tests-index（L1，静态）与 validate-vectors（L1）。
 
@@ -78,6 +79,13 @@
 
 - id: inst-00-isa-design-009
   file: inst/00-isa-design/atomic_rmw.S
+  platforms:
+  - system
+  level: full
+  requires: []
+
+- id: inst-00-isa-design-010
+  file: inst/00-isa-design/trap_semihosting.S
   platforms:
   - system
   level: full

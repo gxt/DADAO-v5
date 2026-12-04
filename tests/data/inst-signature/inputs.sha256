@@ -7,6 +7,7 @@ de60bc1f24a77f24a40c5ec7feef9940443f760438ed6b231e7ca4c402a63a93  tests/inst/00-
 cc112df0ea2c07a8d43fce75e73c3703cb63e1e0c8b2d886d584a13c31a2858f  tests/inst/00-isa-design/pseudo_set.rd_imm.S
 ab11c10073b257debe0e19d087f8bc32dd60c14b1e0e86209c582305d2c6b0cd  tests/inst/00-isa-design/pseudo_set.rd_reg.S
 8029d5ee88bd7738b86d4093a41ec67d7c67f91a9383ea06a72af4ff4efb9b0b  tests/inst/00-isa-design/pseudo_set.rf_reg.S
+b6b36cfce839e46676a5a81e73102b5c8a8f4538b080bf7a48fb8e4db07dd699  tests/inst/00-isa-design/trap_semihosting.S
 c67e4fba297733e053cba286743dada051236c9b4126925c55bf1f5937f4c1fa  tests/inst/00-isa-design/undi_reserved.S
 0af71a976fd91e2b3475e26faad7d0c0849d8bcc185b61f11025fed7abd043c7  tests/inst/01-load-store/01-load-store.inc
 3ef8f1fe9110ee3298ef3a1d5fe1fc931e570b9eac17a89b784e1ddf42a09856  tests/inst/01-load-store/ld.o_rrii_ra.S

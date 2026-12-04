@@ -33,7 +33,8 @@ import idl_trace_common as tc  # noqa: E402
 
 CFX_WATCH = (3, 63)
 _EXIT_SERVICES = (idl_exec.SYS_EXIT, idl_exec.SYS_EXIT_EXTENDED)
-_IMPL_DEFINED_SERVICES = (idl_exec.SYS_WRITEC, idl_exec.SYS_CLOCK,
+_IMPL_DEFINED_SERVICES = (idl_exec.SYS_WRITEC, idl_exec.SYS_WRITE0,
+                          idl_exec.SYS_CLOCK, idl_exec.SYS_SYNCCACHE,
                           idl_exec.SYS_EXIT, idl_exec.SYS_EXIT_EXTENDED)
 
 

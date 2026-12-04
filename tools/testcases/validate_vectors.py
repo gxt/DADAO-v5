@@ -74,6 +74,9 @@ NON_ID_CARRIERS = {
     "tests/inst/00-isa-design/atomic_rmw.S":
         "原子 RMW 的合成序（lr→计算→sc→失败重试），跨 24 条 lr/sc 身份而非单个 id"
         "⇒ 无 opcode 身份，索引 id = inst-00-isa-design-009",
+    "tests/inst/00-isa-design/trap_semihosting.S":
+        "semihosting 通路（trap cfx_hmon + immu18 窗口，服务号 rd16/参数 rb16/返回 rd8）"
+        "⇒ 不是单条 opcode 的语义，无 opcode 身份，索引 id = inst-00-isa-design-010",
     "tests/inst/11-cfx/cfxreg_deny_cfxperm.S":
         "cfxreg 来源掩码拒绝（cfx2rc 置位 + cfx2rd 被拒 + 异常进入）⇒ CFXPERM；"
         "跨两条 cfx2* 指令与异常流程，无单一 opcode 身份，索引 id = inst-11-cfx-006",
