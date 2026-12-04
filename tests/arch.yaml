@@ -1,16 +1,23 @@
 # tests/arch.yaml — arch scope 根级用例清单（Process-09 §5）
 #
-# 字段（五项必填 + 一项可选；arch 条目 kind 也必填）：
+# 字段（五项必填 + 两项可选；arch 条目 kind 也必填）：
 #   id         arch-<cfx>-nnn（如 arch-umon-001；四份索引内全局唯一）
 #   file       tests/arch/ 下的相对路径（必须存在）；`kind: driver` 时指向驱动
 #   profiles   非空列表；arch 固定 `[vast]`（arch 只测 Kaiwu-Vast；引擎/模式由
 #              contracts/exec-envs.yaml 决定，不写用例上）
-#   level      smoke | full（smoke = 由 L2 覆盖：`check-arch-smoke` 代表集）
+#   level      smoke | full（smoke = **QEMU** smoke 代表集：`check-arch-smoke`
+#              [1/3] 由 `run_arch --level smoke --platforms qemu` 现场派生）
 #   requires   依赖项列表（可为空）
 #   kind       可选：asm | driver（缺省 asm）；driver = `file` 是 scope 内驱动
+#   smoke_platforms  可选：qemu|gem5|chipyard 的非空无重复子集（m20-testcases-056）。
+#              `level: smoke` 条目**必填且须含 qemu**（QEMU 代表集由 level 派生）；
+#              `level: full` 条目登记 gem5/chipyard 代表例时填，**不得含 qemu**。
+#              `check-arch-smoke-gem5/-chipyard` 按本字段现场派生各自代表集
+#              （三平台各测独有语义，不要求同一集合）。
 #
-# 门控：make check-tests-index（L1，静态）；检查 profiles/kind 取值与
-# 「arch 条目 profiles 必须 [vast]」。条数由 `check-tests-index` 现场统计。
+# 门控：make check-tests-index（L1，静态）；检查 profiles/kind 取值、
+# 「arch 条目 profiles 必须 [vast]」与 `smoke_platforms` 取值/必填。条数由
+# `check-tests-index` 现场统计。
 # 本清单逐文件一条（`tests/arch/<cfx>/*.s` 执行向量）；驱动型条目指向
 # `tests/arch/<cfx>/check_*.py`。cfx 划分按 `spec/DADAO-12 §3` 与 bootrom 行为：
 # m5 向量由 SEE bootrom 装入 cfx_umon 用户向量后以 user 模式运行 ⇒ `umon`。
@@ -20,6 +27,8 @@
   profiles:
   - vast
   level: smoke
+  smoke_platforms:
+  - qemu
   requires:
   - bootrom
 - id: arch-umon-002
@@ -27,7 +36,7 @@
   kind: asm
   profiles:
   - vast
-  level: smoke
+  level: full
   requires:
   - bootrom
 - id: arch-umon-003
@@ -36,6 +45,8 @@
   profiles:
   - vast
   level: smoke
+  smoke_platforms:
+  - qemu
   requires:
   - bootrom
 - id: arch-umon-004
@@ -43,7 +54,7 @@
   kind: asm
   profiles:
   - vast
-  level: smoke
+  level: full
   requires:
   - bootrom
 - id: arch-umon-005
@@ -52,6 +63,8 @@
   profiles:
   - vast
   level: smoke
+  smoke_platforms:
+  - qemu
   requires:
   - bootrom
   - semihosting
@@ -60,7 +73,7 @@
   kind: asm
   profiles:
   - vast
-  level: smoke
+  level: full
   requires:
   - bootrom
   - semihosting
@@ -69,7 +82,7 @@
   kind: asm
   profiles:
   - vast
-  level: smoke
+  level: full
   requires:
   - bootrom
   - semihosting
@@ -78,7 +91,7 @@
   kind: asm
   profiles:
   - vast
-  level: smoke
+  level: full
   requires:
   - bootrom
   - semihosting
@@ -87,7 +100,7 @@
   kind: asm
   profiles:
   - vast
-  level: smoke
+  level: full
   requires:
   - bootrom
   - semihosting
@@ -97,6 +110,8 @@
   profiles:
   - vast
   level: smoke
+  smoke_platforms:
+  - qemu
   requires:
   - bootrom
 # cfx4 ptw/tlb（m16-testcases-010）：15 条 `arch-ptw-*`，载体/驱动/期望都在
@@ -118,7 +133,10 @@
   kind: driver
   profiles:
   - vast
-  level: full
+  level: smoke
+  smoke_platforms:
+  - qemu
+  - gem5
   requires:
   - qemu
 - id: arch-ptw-003
@@ -151,6 +169,8 @@
   profiles:
   - vast
   level: full
+  smoke_platforms:
+  - chipyard
   requires:
   - qemu
 - id: arch-ptw-007
@@ -190,7 +210,9 @@
   kind: driver
   profiles:
   - vast
-  level: full
+  level: smoke
+  smoke_platforms:
+  - qemu
   requires:
   - qemu
 - id: arch-ptw-012
@@ -300,7 +322,9 @@
   kind: driver
   profiles:
   - vast
-  level: full
+  level: smoke
+  smoke_platforms:
+  - qemu
   requires:
   - bootrom
   - semihosting
@@ -362,7 +386,9 @@
   kind: driver
   profiles:
   - vast
-  level: full
+  level: smoke
+  smoke_platforms:
+  - qemu
   requires:
   - qemu
 - id: arch-time-002
@@ -387,7 +413,11 @@
   kind: driver
   profiles:
   - vast
-  level: full
+  level: smoke
+  smoke_platforms:
+  - qemu
+  - gem5
+  - chipyard
   requires:
   - qemu
 - id: arch-cache-002
@@ -403,7 +433,7 @@
   kind: driver
   profiles:
   - vast
-  level: smoke
+  level: full
   requires:
   - qemu
 - id: arch-cache-004
@@ -411,7 +441,7 @@
   kind: driver
   profiles:
   - vast
-  level: smoke
+  level: full
   requires:
   - qemu
 # cfx_hart（cfxha 15）TIMER 异步捕获（m16-testcases-013，R2）。
@@ -423,7 +453,9 @@
   kind: driver
   profiles:
   - vast
-  level: full
+  level: smoke
+  smoke_platforms:
+  - qemu
   requires:
   - qemu
 - id: arch-hart-002
@@ -475,7 +507,9 @@
   kind: driver
   profiles:
   - vast
-  level: full
+  level: smoke
+  smoke_platforms:
+  - qemu
   requires:
   - qemu
 - id: arch-pmem-002

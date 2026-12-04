@@ -13,7 +13,10 @@
      level/requires`（`kind` 可选，arch 必填 asm|driver）；unit/tset 必填
      `id/file/platforms/level/requires`。`platforms` 只对 unit/tset 生效、
      `profiles` 只对 inst/arch 生效；`machine` 已移除（arch 的「固定 Vast」由
-     `profiles: [vast]` 表达）。`kind: asm` 的 `file` 须是 .s/.S，`kind: driver`
+     `profiles: [vast]` 表达）。arch 另有可选 `smoke_platforms`
+     （`m20-testcases-056`：qemu|gem5|chipyard 的非空无重复子集；`level: smoke`
+     必填且须含 `qemu`，`level: full` 登记 gem5/chipyard 代表例时填、不得含
+     `qemu`）。`kind: asm` 的 `file` 须是 .s/.S，`kind: driver`
      的 `file` 是驱动（存在即可，不限定后缀）。非 arch scope 的 `file` 同样只
      校验存在（如 `unit` 的 `.py` 驱动）。未知字段一律 FAIL。
   4. `id` 形如 `<scope>-<name>[-<name>...]-<nnn>`（三段以上），且前缀 scope
@@ -82,13 +85,17 @@ REQUIRED_FIELDS = {
 }
 ALLOWED_FIELDS = {
     "inst": ("id", "file", "profiles", "level", "requires", "kind"),
-    "arch": ("id", "file", "profiles", "level", "requires", "kind"),
+    "arch": ("id", "file", "profiles", "level", "requires", "kind",
+             "smoke_platforms"),
     "unit": ("id", "file", "platforms", "level", "requires", "kind"),
     "tset": ("id", "file", "platforms", "level", "requires", "kind"),
 }
 LEVELS = ("smoke", "full")
 KINDS = ("asm", "driver")
 PROFILES = ("tiny", "vast", "user")
+# arch smoke 的承载代表集（`m20-testcases-056`，用户 2026-11-22 选 A）：
+# QEMU 段由 `level: smoke` 派生；gem5/chipyard 段由 Makefile 按本字段派生。
+SMOKE_PLATFORMS = ("qemu", "gem5", "chipyard")
 # arch 只测 Kaiwu-Vast：其唯一合法 profiles 集（引擎/模式由 exec-envs.yaml 决定）。
 ARCH_PROFILES = ("vast",)
 ASM_SUFFIXES = (".s", ".S")
@@ -656,6 +663,41 @@ def _check_entry(
     if level not in LEVELS:
         errors.append(f"{where}: `level`=`{level!r}` 须为 {list(LEVELS)}")
 
+    # `smoke_platforms`（`m20-testcases-056`）：arch 专用（其它 scope 为未知
+    # 字段）；`level: smoke`（QEMU 代表集，由 level 派生）必填且含 qemu；
+    # `level: full` 条目登记 gem5/chipyard 代表例时填，不得含 qemu（否则该登记
+    # 对 QEMU 段是死字段）。
+    if "smoke_platforms" in keys:
+        raw_smoke = entry.get("smoke_platforms")
+        if scope != "arch":
+            errors.append(f"{where}: `smoke_platforms` 只允许 arch scope")
+        elif not isinstance(raw_smoke, list) or not raw_smoke:
+            errors.append(f"{where}: `smoke_platforms` 必须是非空列表")
+        else:
+            got_smoke = [p for p in raw_smoke if isinstance(p, str)]
+            if len(got_smoke) != len(raw_smoke):
+                errors.append(
+                    f"{where}: `smoke_platforms` 只能含字符串: {raw_smoke}")
+            if len(set(got_smoke)) != len(got_smoke):
+                errors.append(f"{where}: `smoke_platforms` 有重复: {got_smoke}")
+            bad_smoke = [p for p in got_smoke if p not in SMOKE_PLATFORMS]
+            if bad_smoke:
+                errors.append(
+                    f"{where}: `smoke_platforms` 非法 {bad_smoke}"
+                    f"（允许 {list(SMOKE_PLATFORMS)}）")
+            if level == "smoke" and "qemu" not in got_smoke:
+                errors.append(
+                    f"{where}: `level: smoke` 的 `smoke_platforms` 必须含 "
+                    f"`qemu`（QEMU 代表集由 level 派生）")
+            if level == "full" and "qemu" in got_smoke:
+                errors.append(
+                    f"{where}: `level: full` 的 `smoke_platforms` 不得含 "
+                    f"`qemu`（QEMU 代表例请用 `level: smoke`）")
+    elif scope == "arch" and level == "smoke":
+        errors.append(
+            f"{where}: `level: smoke` 条目必须写 `smoke_platforms`"
+            f"（QEMU 段由 level 派生，其它承载按本字段派生）")
+
     requires = entry.get("requires")
     if not isinstance(requires, list):
         errors.append(f"{where}: `requires` 必须是列表（可为空）")
@@ -872,6 +914,7 @@ VALID_ARCH_ASM_ENTRY = """\
   kind: asm
   profiles: [vast]
   level: smoke
+  smoke_platforms: [qemu]
   requires: []
 """
 
@@ -1042,6 +1085,55 @@ def self_test() -> int:
         bad["arch"] = VALID_ARCH_ASM_ENTRY.replace("kind: asm", "kind: harness")
         case("注入·kind 非法", bad, "`kind`",
              extra_files={"arch/umon/x.s": "nop\n"})
+
+        # `smoke_platforms`（m20-testcases-056，架在 profiles 之外）：每类约束
+        # 各自可达 FAIL。
+        bad = dict(arch_asm)
+        bad["arch"] = VALID_ARCH_ASM_ENTRY.replace(
+            "  smoke_platforms: [qemu]\n", "")
+        case("注入·arch smoke 缺 smoke_platforms", bad, "必须写 `smoke_platforms`",
+             extra_files={"arch/umon/x.s": "nop\n"})
+
+        bad = dict(arch_asm)
+        bad["arch"] = VALID_ARCH_ASM_ENTRY.replace(
+            "smoke_platforms: [qemu]", "smoke_platforms: [gem5]")
+        case("注入·arch smoke 缺 qemu", bad, "必须含 `qemu`",
+             extra_files={"arch/umon/x.s": "nop\n"})
+
+        bad = dict(arch_asm)
+        bad["arch"] = VALID_ARCH_ASM_ENTRY.replace(
+            "smoke_platforms: [qemu]", "smoke_platforms: [gem5, gem5]")
+        case("注入·arch smoke 重复", bad, "`smoke_platforms` 有重复",
+             extra_files={"arch/umon/x.s": "nop\n"})
+
+        bad = dict(arch_asm)
+        bad["arch"] = VALID_ARCH_ASM_ENTRY.replace(
+            "smoke_platforms: [qemu]", "smoke_platforms: [rtl]")
+        case("注入·arch smoke 非法承载", bad, "`smoke_platforms` 非法",
+             extra_files={"arch/umon/x.s": "nop\n"})
+
+        bad = dict(arch_asm)
+        bad["arch"] = VALID_ARCH_ASM_ENTRY.replace(
+            "smoke_platforms: [qemu]", "smoke_platforms: []")
+        case("注入·arch smoke 空列表", bad, "`smoke_platforms` 必须是非空列表",
+             extra_files={"arch/umon/x.s": "nop\n"})
+
+        bad = dict(arch_asm)
+        bad["arch"] = VALID_ARCH_ASM_ENTRY.replace(
+            "level: smoke", "level: full")
+        case("注入·arch full 登记 qemu", bad, "不得含 `qemu`",
+             extra_files={"arch/umon/x.s": "nop\n"})
+
+        bad = dict(arch_asm)
+        bad["arch"] = VALID_ARCH_ASM_ENTRY.replace(
+            "smoke_platforms: [qemu]", "smoke_platforms: [qemu, 5]")
+        case("注入·arch smoke 非字符串", bad, "只能含字符串",
+             extra_files={"arch/umon/x.s": "nop\n"})
+
+        bad = dict(good)
+        bad["inst"] = VALID_ENTRY + "  smoke_platforms: [qemu]\n"
+        case("注入·非 arch 带 smoke_platforms", bad, "未知字段",
+             extra_files={"inst/base/add.c": "/* demo */\n"})
 
         # 注入①：ID 重复
         dup = dict(good)

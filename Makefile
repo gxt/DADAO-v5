@@ -201,6 +201,7 @@ GATE_LOCKED_TARGETS = install-host install-cfx-aliases clean-work \
                       test-codegen test-elf test-m6 test-picolibc-smoke \
                       check-lit check-lit-full \
                       check-inst-asm check-idl check-arch check-arch-smoke \
+                      check-arch-smoke-gem5 check-arch-smoke-chipyard \
                       check-unit check-unit-full check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke \
                       check-tset-libc-full check-tset-llvm-full check-tset-embench-full \
                       clean-tests test-repro \
@@ -372,7 +373,9 @@ help:
 	@echo "  make check-lit-full   Run full generated lit MC suite from contracts/opcodes.yaml (opt-in; TESTCASES-037t)"
 	@echo "  make test-codegen     Run M3 CodeGen E2E gate (llc->llvm-mc->objcopy->qemu; INTEG-012t; check-unit member)"
 	@echo "  make test-elf         Run M4 multi-TU/multi-section ELF E2E gate (llc->ld.lld->qemu; INTEG-016t; check-unit member)"
-	@echo "  make check-arch-smoke  arch smoke: tests/arch.yaml level=smoke rep set (run_arch.py) + 25 svc + ptw/tlb carrier (L2; m16-testcases-007; probe root under TEST_ARTIFACTS_DIR — INFRA-146t)"
+	@echo "  make check-arch-smoke  arch smoke: tests/arch.yaml level=smoke rep set (QEMU, run_arch.py) + 25 svc + ptw/tlb carrier (L2; m16-testcases-007; probe root under TEST_ARTIFACTS_DIR — INFRA-146t)"
+	@echo "  make check-arch-smoke-gem5  arch gem5 smoke reps (smoke_platforms contains gem5): run_arch --platforms gem5 --cpu-type timing (按需; m20-testcases-056)"
+	@echo "  make check-arch-smoke-chipyard  arch chipyard RTL smoke reps (smoke_platforms contains chipyard): run_arch --platforms chipyard --chipyard-sim (按需; m20-testcases-056)"
 	@echo "  make check-arch-self-test  Downstream arch parser self-check: run_arch.py --self-test (index/modes/expected.yaml + driver --selfcheck, no simulator; L1; ISS-530/m16-infra-002)"
 	@echo "  make check-arch      arch L3 member: run_arch.py --level all full corpus (45 cases, QEMU; m20-infra-012 replaces the old smoke+echo shell)"
 	@echo "  make test-m6          Run M6 E2E gate (lli value-level diff + Embench all benches -O0/-O2 + full lit MC suite; opt-in, INTEG-025t)"
@@ -2073,6 +2076,64 @@ _locked-check-arch-smoke: install-host build-bootrom
 	  tail -n 4 $(ARCH_CARRIER_LOG); \
 	  if [ $$rc -ne 0 ]; then echo "check-arch-smoke: FAIL (ptw_carrier_tlb rc=$$rc)"; exit $$rc; fi
 	@echo "check-arch-smoke: PASS (level=smoke representative set + 25-service + ptw/tlb carrier)"
+
+# ── arch smoke 三平台代表集（m20-testcases-056；用户 2026-11-22 选 A）──────────
+# 口径：三个承载**各自**一份少量代表集，覆盖该承载独有语义（不追求数量、不要求
+# 同一集合）。派生源 = `tests/arch.yaml` 的 `smoke_platforms`（条数现场派生，
+# 不写死）：
+#   * QEMU   = `level: smoke`（[1/3] 已派生；`smoke_platforms` 必含 qemu）；
+#   * gem5   = `smoke_platforms` 含 gem5 的条目，按 `--cpu-type timing` 跑；
+#              PTW 走 timing，cache 用例由 modes.yaml 的 `cache_model: on`
+#              打开 `--caches`（gem5 独有的时序/TLB/cache 建模）；
+#   * chipyard = 含 chipyard 的条目，跑真实 cfx 通道（RTL 仿真不进 L2/L3）。
+# 代表集为空 ⇒ 显式 FAIL（不得把空集合当 vacuous 绿灯）。两目标按需调，
+# 不入 `check`/`check-modules`/`check-full`。
+ARCH_SMOKE_GEM5_WORK ?= $(TEST_ARTIFACTS_DIR)/arch/smoke-gem5
+ARCH_SMOKE_CHIPYARD_WORK ?= $(TEST_ARTIFACTS_DIR)/arch/smoke-chipyard
+ARCH_SMOKE_LOG_DIR ?= .work/log/arch
+GEM5_OPT = $(GEM5_SRC)/build/DADAO/gem5.opt
+GEM5_FS_CONFIG = $(GEM5_SRC)/configs/dadao/fs.py
+CHIPYARD_SIM ?= .work/source/chipyard/sims/verilator/simulator-chipyard.harness-WumingVastConfig
+
+_locked-check-arch-smoke-gem5: install-host build-bootrom
+	@test -f $(ARCH_DRIVER) || { echo "check-arch-smoke-gem5: ERROR: $(ARCH_DRIVER) not found"; exit 1; }
+	@test -x $(GEM5_OPT) || { echo "check-arch-smoke-gem5: ERROR: $(GEM5_OPT) not found (make build-gem5)"; exit 1; }
+	@test -f $(GEM5_FS_CONFIG) || { echo "check-arch-smoke-gem5: ERROR: $(GEM5_FS_CONFIG) not found"; exit 1; }
+	@ids=$$($(PYTHON) -c 'import yaml;print(" ".join(e["id"] for e in yaml.safe_load(open("$(ARCH_INDEX)")) if "gem5" in (e.get("smoke_platforms") or [])))'); \
+	if [ -z "$$ids" ]; then echo "check-arch-smoke-gem5: FAIL (tests/arch.yaml 无 smoke_platforms 含 gem5 的代表例)"; exit 1; fi; \
+	mkdir -p $(ARCH_SMOKE_LOG_DIR); rm -rf $(ARCH_SMOKE_GEM5_WORK); \
+	rc=0; n=0; for cid in $$ids; do \
+	  n=$$((n+1)); \
+	  echo "check-arch-smoke-gem5: [$$n] $$cid (--cpu-type timing; cache 用例带 caches)"; \
+	  DADAO_TEST_PROFILE=vast PARITY_GEM5_ARGS="--cpu-type timing" \
+	    $(PYTHON) $(ARCH_DRIVER) --level all --case $$cid --platforms gem5 \
+	      --gem5 $(GEM5_OPT) --gem5-config $(GEM5_FS_CONFIG) \
+	      --qemu $(QEMU_BIN) --llvm-mc $(LLVM_MC_BIN) --llvm-objcopy $(LLVM_OBJCOPY_BIN) \
+	      --bootrom $(STEP5_BOOTROM_DIR)/bootrom_step5.bin \
+	      --work-dir $(ARCH_SMOKE_GEM5_WORK)/$$cid \
+	      > $(ARCH_SMOKE_LOG_DIR)/m20-testcases-056-gem5-$$cid.log 2>&1 || rc=$$?; \
+	  tail -n 3 $(ARCH_SMOKE_LOG_DIR)/m20-testcases-056-gem5-$$cid.log; \
+	done; \
+	if [ $$rc -ne 0 ]; then echo "check-arch-smoke-gem5: FAIL (rc=$$rc)"; exit $$rc; fi; \
+	echo "check-arch-smoke-gem5: PASS ($$n case(s); gem5 timing/caches)"
+
+_locked-check-arch-smoke-chipyard: install-host build-bootrom
+	@test -f $(ARCH_DRIVER) || { echo "check-arch-smoke-chipyard: ERROR: $(ARCH_DRIVER) not found"; exit 1; }
+	@test -f $(CHIPYARD_SIM) || { echo "check-arch-smoke-chipyard: ERROR: $(CHIPYARD_SIM) not found (chipyard Vast build)"; exit 1; }
+	@ids=$$($(PYTHON) -c 'import yaml;print(" ".join(e["id"] for e in yaml.safe_load(open("$(ARCH_INDEX)")) if "chipyard" in (e.get("smoke_platforms") or [])))'); \
+	if [ -z "$$ids" ]; then echo "check-arch-smoke-chipyard: FAIL (tests/arch.yaml 无 smoke_platforms 含 chipyard 的代表例)"; exit 1; fi; \
+	mkdir -p $(ARCH_SMOKE_LOG_DIR); rm -rf $(ARCH_SMOKE_CHIPYARD_WORK); \
+	rc=0; n=0; for cid in $$ids; do \
+	  n=$$((n+1)); \
+	  echo "check-arch-smoke-chipyard: [$$n] $$cid (Vast RTL)"; \
+	  DADAO_TEST_PROFILE=vast $(PYTHON) $(ARCH_DRIVER) --level all --case $$cid --platforms chipyard \
+	    --cache-model on --chipyard-sim $(CHIPYARD_SIM) --timeout 300 \
+	    --work-dir $(ARCH_SMOKE_CHIPYARD_WORK)/$$cid \
+	    > $(ARCH_SMOKE_LOG_DIR)/m20-testcases-056-chipyard-$$cid.log 2>&1 || rc=$$?; \
+	  tail -n 3 $(ARCH_SMOKE_LOG_DIR)/m20-testcases-056-chipyard-$$cid.log; \
+	done; \
+	if [ $$rc -ne 0 ]; then echo "check-arch-smoke-chipyard: FAIL (rc=$$rc)"; exit $$rc; fi; \
+	echo "check-arch-smoke-chipyard: PASS ($$n case(s); Vast RTL)"
 
 ARCH_FULL_WORK = $(TEST_ARTIFACTS_DIR)/arch/check-arch-full
 ARCH_FULL_LOG = .work/log/arch/check-arch.log

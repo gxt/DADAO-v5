@@ -313,3 +313,34 @@ python3 tests/arch/run_arch.py \
   （`m16-chipyard-016`）。
 - **Task 010/011 边界**：`m16-chipyard-010` 的 I-Cache 与 `m16-chipyard-016` 的 cfx5
   命令面可能同文件冲突，实施时串行。
+
+## 11. 三平台 smoke 代表集（`m20-testcases-056`；用户 2026-11-22 选 A）
+
+`level: smoke` 的语义收窄为 **QEMU 段代表集**（`check-arch-smoke` [1/3] 由
+`run_arch.py --level smoke --platforms qemu` 现场派生）；gem5 / chipyard 各自
+代表集由 `tests/arch.yaml` 的可选字段 `smoke_platforms` 表达（`m20-testcases-057`
+的 `profiles: [vast]` 新 schema 保持不变，本字段是额外的承载代表集），按需目标：
+
+- `make check-arch-smoke-gem5`：`smoke_platforms` 含 `gem5` 的条目，按
+  `--cpu-type timing` 跑（cache 用例由 `modes.yaml` 的 `cache_model: on`
+  打开 `--caches`）；
+- `make check-arch-smoke-chipyard`：含 `chipyard` 的条目，跑 Vast RTL 承载。
+
+口径与选例：
+
+- **QEMU**（`level: smoke`，`smoke_platforms` 必含 `qemu`）：少量覆盖 cfx0
+  权限/semihosting/trap、cfx0 模式环境、cfx4 PTW/权限、cfx5 cache 功能、cfx15
+  hart、cfx32 pmem、cfx34 time。已知红（`arch-cache-003/004` 等）改为
+  `level: full`，全量仍覆盖，smoke 不背红。
+- **gem5**（含 `gem5`）：cfx4 PTW（命中/权限）+ cfx5 cache 功能，timing/caches
+  覆盖 gem5 独有的时序/TLB/cache 建模（QEMU/RTL 都测不到）。
+- **chipyard**（含 `chipyard`）：cfx4 PTW（clean A/D 回写签名）+ cfx5 cache
+  阵列面，覆盖真实 cfx 通道；cfx0 三模式 env 在 RTL 仍为登记 gap
+  （`umon/rtl-coverage.yaml`），RTL 段暂不含 umon。
+- 三平台**不要求同一集合**；条数不写死——Makefile 按 `smoke_platforms` 现场
+  派生，代表集为空 ⇒ 显式 FAIL。
+- **RTL 前置**：共享 sim 的 TLROM 必须与 canonical `bootrom_vast.bin` 在有效
+  窗口内一致（`bootrom_guard`，`ISS-429`）。固件/环境批改动后须回灌
+  `components/chipyard` 的 `bootrom.vast.hex.patch` 并重建共享 Vast sim
+  （流程见 `m20-chipyard-015`）；未重建时按需目标会 fail-closed，可用私有树按
+  当前 canonical hex 重建的 sim 作证据（`CHIPYARD_SIM=` 覆盖）。
