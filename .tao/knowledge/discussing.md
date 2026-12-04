@@ -11,57 +11,6 @@
 > 标记：**待裁** = 需用户拍板；**待办** = 方向已定、只差执行；**暂缓** = 用户明确要求以后再说。
 
 # 未决项
-## semihosting 标准句柄 1/2 的 sink 归属（**已裁 B**；用户 2026-12-04，`ISS-m20-554`）
-
-- 现状：RTL `SYS_WRITE(handle 2)` 落**宿主 stderr**；qemu/gem5 把 handle 1/2 都写 `--console-out`（同 `SYS_WRITEC`）。`contract-semihosting` §3 与 `spec/SimRISC-11 §5.3` 都未定义 1/2 的 sink。
-- 选项：**A** 1/2 都进 console（改 RTL 对齐 qemu/gem5，测试口径不变）；**B** 1→console、2→宿主 stderr（改 qemu/gem5 对齐 RTL，console 文件不再含 handle2）；**C** 都进 console 且 handle2 额外镜像到宿主 stderr（三方都改，测试需按 A 比对、另断言镜像）。
-- 影响：`m20-gem5-018` 已按 A 实现 gem5 侧；裁定后需写进契约并统一三引擎；未定前测试不判红也不静默放行。
-- **裁定（2026-12-04，用户）：B —— handle 1 → console，handle 2 → 宿主 stderr。** RTL 现行为即 B，不改；需改 qemu/gem5 的 handle2 走向，契约写明，测试按「console 比 handle1、stderr 比 handle2」两路断言。落点：`m20-integ-014`。
-
-## `tools/` 顶层目录治理（**待裁**；用户 2026-12-01「先不动，我想好了再说」）
-
-- 现状：`tools/` 9 个目录混三种职责——组件专属（chipyard/gem5/qemu/llvm/linux）、测试驱动（testcases 114 文件、integ）、仓库工具（infra/spec）。
-- 根因：① `check-dirs` 不校验 `tools/*` 顶层集合 ⇒ `integ` 在「已删除」后又被建回；② 按「谁建的」分类而非职责；③ `Process-09 §4` 的 P6 整理决定无机械约束。
-- 候选方案（未定）：加 `tools/infra/dir_registry.toml` + `check-dirs` 断言「未登记顶层目录 ⇒ rc=1」；四条归属规则入 `Process-09 §4`；`testcases/` 历史债列清单留 M20 后。
-- 已做：`tools/integ/cfx3` → `tools/testcases/integ/cfx3` 随 `m20-integ-010` 迁移（对齐既有文档）。
-
-
-## N43. `escape` 重编码提案（**暂缓**，用户 2026-11-24）
-
-**2026-11-24 追加（用户原话，仅记录、暂不讨论）**：`escape` 的格式**可能改为** `escape cfxHA, cgHB, rcHC, immu6`；**后六位（`immu6`）是 one-hot**。
-> 与下面的「6 位 one-hot + 12 位载体（占满 `imms18`）」是**两种并列的候选**，取舍待将来讨论；本条只落记录。
-
-`escape` 增加 **6 位 one-hot**，每种取值一种退出方式，其后 **12 位为载体**；`6 + 12 = 18` 正好占满 `imms18`。用户列出的 6 种：
-
-1. 同步异常、**权限降低**、返回原位置，后 12 位 = 地址偏移；
-2. 同步异常、**权限不变**、返回原位置，后 12 位 = 地址偏移，且有限制「只允许最低位不为 0」；
-3. 同步异常、权限不变、**不返回原位置**，后 12 位待定；
-4. 异步中断、返回原位置，后 12 位应为 0；
-5. 异步中断、**不返回原位置**，改为 **smon/hmon 的调用**，后 12 位待定（调用号）；
-6. 保留。
-
-**性质（记录，未讨论）**：这是 `escape` 的破坏性重编码——现行 `imms18[0]`（字节偏移 bit2）、`imms18[1]`（帧选择位）、`imms18[17:2]` SBZ、合法 `{0,1,2}`/`3 ⇒ ILLI`、汇编层 `imms20 ∈ {0,4,8}` 全部作废；影响面 `spec/SimRISC-11`（正文 + IDL 渲染块）、`idl/SimRISC-11.idl`、`spec/Toolchain-01`、`contract-isa`/`contract-asm`/`opcodes.yaml`/`legality_rules.yaml`/`gen_asm_list.py`、LLVM 汇编/反汇编 + lit、IDL 执行器/向量、QEMU、RTL、`11-cfx` 的 escape 向量。
-
-**待确认（未讨论）**：one-hot 放 `imms18[17:12]` 还是低 6 位、是否严格"恰好一位"（0/多位 ⇒ `ILLI`）；载荷单位（字节或 4 字节）与 kind 2 的「只允许最低位不为 0」是否等价于只允许 `+4`、载荷 0 是否合法；kind 1「权限降低」由谁决定（回到 `prev_run_mode` 还是强制降一级）、kind 2「权限不变」是否强制留在当前模式；kind 3 的新 IP 来源（12 位待定 ⇒ 取自哪里）；kind 5 的目标是 smon 还是 hmon、调用号对应哪张入口表；与 `cfxha`（当前 cfx）的关系；版本是否升号。
-
-**现状订正（2026-11-29）**：`m18-spec-007`（0.8.0）起 `escape` 的 `imms18` 必须为 0，五个实现均已对齐；「`imms18[1]` 帧选择位」的说法已失效。本提案仍挂起。
-
-## N28. Vast 地址图改造是否立 ADR（**暂缓**；用户 2026-11-20）
-
-- **内容**：Vast 的 PA RAM `[0,2 GiB)` 由 AXI4+SimDRAM 改为 **TileLink 从端口**（理由：`+loadmem` 同时喂 fesvr；TL→AXI 单拍写触发 ToAXI4 计数断言）；RISC-V 外设移出/去掉（**Vast 侧已无 debug/UART**）；`+loadmem` 改双窗口装载（实测 9 段、7925/7925 字回读一致）。
-- **用户裁定（原话）**：「这是个大问题，等我有时间了详细讨论」⇒ **暂不立 ADR**，改动本身照现状保留（已随 `m16-chipyard-007` 实施）。
-- **重启条件**：讨论后决定立 ⇒ 拟编号 0058（0057 为现有最大），D1–D3（PA RAM 接入方式 / 外设取舍 / `+loadmem` 双窗口契约）逐条确认后才 `Accepted`。
-
-## `cfx0`（umon）SRAM 的地址归属（**已裁 C**；2026-12-03 用户裁定）
-
-- **裁定：C —— `cfx0` 没有 SRAM**；U 态测试改用 `smon`/`hmon` 的 SRAM。以下为原待裁记录（保留）：
-
-- 按 SRAM 通式 `(cfxha << 42) | 0x3FF_0000_0000`，umon 的 64 KiB SRAM 落在 `0x03ff_0000_0000`；但该地址的 `addr[47:42] = 0`，正是**内存窗口**（Vast 的 PA RAM 只能经 PTW 从 partition 0 的 VA 访问）。
-- 冲突点：`cfx0` 的内部空间与「partition 0 = 内存窗口」的重叠如何区分？候选：
-  - A：内存窗口只映射 PA `[0,1 GiB)`，`0x3FF_0000_0000` 以上的 partition-0 地址由硬件按 cfx0 内部空间解释（PTW 不接管）；
-  - B：`cfx0` 的 SRAM 改放到别的编号段（但那就不再是 cfx0 的内部空间）；
-  - C：`cfx0` 不设 SRAM，U 态测试改用 `smon`/`hmon` 的 SRAM。
-- 已按 A 的解读先行实现（`spec-003` / `chipyard-004` / `qemu-004`），若裁定为 B/C 需回头改这四处的基址。
 
 ## `check-arch-smoke` 与 `check-arch` 的代表集重选（**待办**；用户 2026-11-22 选 A）
 
@@ -112,43 +61,11 @@
 - **写入顺序（spec 已写死）**：payload → `VERSION=1` → `MAILBOX` 低半 `0x0000ADAD` → 高半 `0xDADA0000`；`MAILBOX` 是最后提交字，power 只比较完整 8 B；未满足则停在轮询，不复制 hmon、不跳应用。
 - **约束**：TSI 是 TL master，不能直接写 cfx cg/rc；Tiny 无 MMIO 窗口；TSI 无中断线，power 只能轮询。
 
-## N45. tohost/fromhost 与测试结果协议（**已选 C，细节待定**）
-
-- **用户 2026-12-01 选 C**：实现 **HTIF 风格 `tohost/fromhost`**（8 B 命令字、host 轮询、syscall 代理），不采用「EXIT 原因码当完成标志」的最小方案。
-- **已定框架**：
-  - 位置在主 SRAM（与 N44 的 TSI 只读写 SRAM 一致）；宽度 64 位；大端。
-  - guest 用 8 B 对齐 store 写 `tohost`，host 轮询并写 `fromhost` 应答；8 B 写不得被 32 位 chunk 撕裂。
-- **已定（用户 2026-12-01，最新）**：
-  - **magic（= N44 的 `MAILBOX`，从 `0x20` 迁来）= `0x0100`**；`tohost = 0x0110`、`fromhost = 0x0118`、参数块 = `0x0140` 起 8×64 位；中间空洞全 0 保留；原 `0x20` 归保留
-  - **Kaiwu-Tiny：以上都在主 SRAM**（`SRAM_BASE = 0xffff_ff00_0000`，绝对 `+0x100/+0x110/+0x118/+0x140`）
-  - **Kaiwu-Vast：hmon/smon/umon 各一份**，基址分别为 `0x0fff_0000_0000` / `0x0bff_0000_0000` / `0x03ff_0000_0000`（偏移同上）
-  - 协议沿用 **fesvr 方式、大端**；**device = `0xff`**（先实现 semihosting，其它 device 待定）；参数块 8 字：word0 = semihosting 服务号（`SYS_*`），word1–7 = 参数；`cmd=0` 为请求，宿主回显 `device/cmd`、`payload=1` 作完成应答
-  - 完成/应答/退出参考 RISC-V：guest 写 `tohost`，host 执行后清 `tohost` 并写 `fromhost`；**退出只走 `SYS_EXIT`/`SYS_EXIT_EXTENDED`，不使用 HTIF 的 `payload&1` 带标志退出码**
-  - 与现有 `EXIT_BLOCK`/`SIGNATURE` **并存**
-  - 强调：不是 DDR/外部内存；与 N44 的「TSI 只读写 SRAM」一致
-- **仍待定（需用户裁）**：
-  1. device/cmd 字段布局（沿用 fesvr 的高字节 device/cmd + 低 48 位 payload？）与端序（大端）
-  2. device 集合：只做 device 0（syscall 代理）还是加 device 1（console）；退出是否统一走 syscall `SYS_exit`
-  3. host 侧形态：先写一个 Python TSI 轮询器，还是直接移植 fesvr（与 N47 合并讨论）
-  4. `BLOCKED`/超时语义（host 侧超时，板上不超时）
-  5. 与现有 semihosting `SYS_EXIT`/signature 的关系（并存迁移，还是逐步替换）
-
 ## N46. `cfx_uart`（**开启已定；仅剩寄存器表待补**）
 
 > 2026-12-04 审计：开启决定已落地——Vast 实现 `cfx61`（UART32/33 + `cg16` 中断面）、Tiny 不实现；`exist=1` 与矩阵一致；物理 USB-UART 归 TSI，Tiny 不实例化 `cfx_uart`，无复用冲突。
 
 - **仍成立**：`DADAO-12 §4.11` 对 UART32/33 只写「参照硬件协议」，**无寄存器字段/波特率/status 定义**，也没有对应的 UART 契约。Linux 驱动已迁（`m20-linux-001`），但 spec 正文仍空。需补寄存器表并考虑是否新立 UART 契约。
-
-## N47. fesvr 移植范围与 TSI 64 位/大端口径（**已定 2026-12-01**）
-
-- **已定（用户 2026-12-01）**：宿主侧用 **fesvr**，改为**大端**并**增加 semihosting**；范围「一次做到位」= 含 UART 传输与 semihosting **全表**服务。
-- **实现方式：零补丁**（不改 fesvr 源码）：
-  - 大端 = 覆写 `chunked_memif_t::get_target_endianness()` 返回 `endianness_big`（该函数本就是虚函数、默认 little；`htif.h` 的 `from_target/to_target` 按它转换 64 位字）；
-  - device `0xFF` = **自写轮询循环**（`device_list_t::register_device` 按注册顺序编号，`0xFF` 需 255 次注册）。
-- **不启用** `--enable-dual-endian`：该开关只影响 ELF loader（`elfloader.cc` 硬拒大端 ELF），我们走平坦镜像，不用 ELF 装载。
-- **TSI 宽度**：保持 **32 位 chunk**（`tsi_t::chunk_align()=4`），不改 `TSI.WIDTH`。
-- **传输**：UART（复用 testchipip `uart_tsi`）+ `mock` 文件镜像（测试/无板验证）。
-- **任务**：`m19-infra-003`（`tools/host/` + `tests/unit/host/`）。
 
 ## M19 目标调整：50 MHz 优先，尽快打通 FPGA 上板通道（用户 2026-12-02）
 
@@ -254,6 +171,7 @@
 - **前置**：M19 的 Genesys2 shell 与资源实测（复用同一 shell 骨架）、`m16-chipyard-009/010`、M18 的 Linux 套件。
 - **存储划分（用户 2026-11-19 纠正）**：Vast **不设主 SRAM**——主存就是 DDR3（PA RAM 从 2 GiB 缩到 **1 GiB**），BootROM 从 4 MiB 缩到 **64 KiB**；片上 SRAM 只给各 cfx 使用（合计约 **512 KiB**）；此外要加 **TLB + cache**（256 或 512 KiB）。
 - **BRAM 记账**：BootROM 64 KiB = 16 块；cfx SRAM 512 KiB = 128 块；cache 256 KiB = 64 块 ⇒ 208/445（47%）；cache 512 KiB = 128 块 ⇒ 272/445（61%）。余量还要容纳核（~2 万 LUT）、**MIG**（DDR3 控制器 + FIFO）、UART、调试。
+- **地址图改造（原条目不编号；是否立 ADR 待详细讨论）**：`m16-chipyard-007` 已把 Vast 的 PA RAM `[0,2 GiB)` 从 AXI4 + `SimDRAM` 改为 **TileLink 从端口**（理由：`+loadmem` 同时喂 fesvr；TL→AXI 单拍写会触发 ToAXI4 计数断言），RISC-V 外设移出/去掉（Vast 侧已无 debug/UART），`+loadmem` 改为双窗口装载（实测 9 段、7925/7925 字回读一致）。改动本身照现状保留；是否立 ADR 及 D1–D3（PA RAM 接入方式 / 外设取舍 / `+loadmem` 双窗口契约）等你得空讨论后再定。
 - **N36 待裁：Vast 的 DDR 怎么接**（用户 2026-11-20「今天不讨论」）：
   - 现状：仿真侧核心看到的是 **TileLink 从端口**（`m16-chipyard-007`），PA RAM 已从 AXI4+`SimDRAM` 改 TL（理由：`+loadmem` 同时喂 fesvr、TL→AXI 单拍写触发 ToAXI4 断言）；
   - 上板约束：Genesys2 的 DDR3 只能经 **MIG**（AXI4 slave）⇒ 必然要有一段 TL→AXI4；
@@ -299,7 +217,6 @@
 - **`SYS_CLOSE(1/2)`：A = no-op**——关闭标准句柄返回 0，句柄仍可写；qemu/gem5 改为不释放，chipyard 现状即 no-op。落 `contract-semihosting §3`。
 - **`SYS_ELAPSED`/`TICKFREQ`：A = 允许宿主时钟**——契约明确 QEMU 可返回宿主时钟、gem5/chipyard 返回仿真 tick；测试侧改按指令数/周期自检，不逐秒比对。
 - 两者并入 `m20-integ-012`，SEE/SBI 组 **0.8.3 → 0.8.4**（Kaiwu 随 chipyard-013 的 0.4.10-rc 后再升 0.4.11-rc）。
-
 
 ### N53. 主会话执行纪律：禁止「说了不做」（2026-12-04，用户两次点名）
 
