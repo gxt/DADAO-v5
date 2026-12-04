@@ -22,12 +22,6 @@
 
 - **仍成立**：`DADAO-12 §4.11` 对 UART32/33 只写「参照硬件协议」，**无寄存器字段/波特率/status 定义**，也没有对应的 UART 契约。Linux 驱动已迁（`m20-linux-001`），但 spec 正文仍空。需补寄存器表并考虑是否新立 UART 契约。
 
-## N51. M19 剩余三条裁定（用户 2026-12-03）
-
-- **ISS-548（TSI 失帧后只能重烧）**：**全量 274 跑完之后**再派 `m19-chipyard-022`，且**先做根因分析**（为什么接收 FSM 永久停住），根因未定不选方案。
-- **ISS-549（RASOF 用例 tohost 客户端用 `call` 打转）**：选 **A —— 客户端改非 `call` 入口**（直接跳转 + 手工保存返回点），ABI 与仿真 trap 路径不变。任务 `m19-testcases-010`。
-- **100 MHz 收敛**：**现在恢复**（当前 −7.702）。先派 architect 设计两刀（live 译码/写回锥、fpSlow 段 C），再立册实现；不得未设计就立任务。
-
 ## N48. 三平台迁移的遗留（**仅剩 Tiny 动态堆预算**）
 
 > 2026-12-04 审计：迁移清单已完成（`contracts/machine.yaml`/`exec-envs.yaml`/`tests-matrix.yaml`、`runtime.yaml`、`machine-tiny.inc`、`tests_inst_tiny.lds`、三平台几何）。QEMU/gem5 保留各自 loader 已由 `exec-envs.yaml` 的 `load.kind` 固化（TSI 仅用于 Tiny 板上通道）。栈已冻结（Tiny 24 KiB、SP=0x3F000）。
