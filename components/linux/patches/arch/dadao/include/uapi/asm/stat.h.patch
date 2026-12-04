@@ -1,0 +1,61 @@
+diff --git a/arch/dadao/include/uapi/asm/stat.h b/arch/dadao/include/uapi/asm/stat.h
+new file mode 100644
+index 000000000..44c48f986
+--- /dev/null
++++ b/arch/dadao/include/uapi/asm/stat.h
+@@ -0,0 +1,55 @@
++/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
++#ifndef __ASM_DADAO_STAT_H
++#define __ASM_DADAO_STAT_H
++
++#include <asm/bitsperlong.h>
++
++/*
++ * DADAO `struct stat`: the asm-generic 64-bit ordering with every POSIX
++ * stat-family type at 64 bits (ABI 0.9.5, DADAO-21 §2.1).
++ *
++ * asm-generic/stat.h keeps `st_nlink` (unsigned int) and `st_blksize` (int)
++ * at 32 bits.  That is a deliberate 32-bit-ABI compromise in the generic
++ * header (it has to also describe `stat` on 32-bit ports); on this pure LP64
++ * port the contract makes nlink_t / blksize_t / blkcnt_t / ino_t / dev_t /
++ * off_t all 8-byte, so the two fields are widened here.  The field order and
++ * the two historical pads (`__pad1` after st_rdev, `__pad2` after st_blksize)
++ * are kept exactly as in asm-generic, so kernel and libc agree byte for byte.
++ *
++ * Layout (all offsets 8-byte aligned where the type requires it):
++ *   dev 0, ino 8, mode 16, (4 pad), nlink 24, uid 32, gid 36, rdev 40,
++ *   __pad1 48, size 56, blksize 64, __pad2 72, (4 pad), blocks 80,
++ *   atime 88, atime_nsec 96, mtime 104, mtime_nsec 112, ctime 120,
++ *   ctime_nsec 128, __unused4 136, __unused5 140; sizeof == 144.
++ *
++ * There is no `stat64`: 64-bit architectures use `stat`, and DADAO does not
++ * define __ARCH_WANT_STAT64 (asm-generic/stat.h only emits stat64 for 32-bit
++ * ports or an explicit opt-in).
++ */
++
++#define STAT_HAVE_NSEC 1
++
++struct stat {
++	unsigned long	st_dev;		/* Device.  */
++	unsigned long	st_ino;		/* File serial number.  */
++	unsigned int	st_mode;	/* File mode.  */
++	unsigned long	st_nlink;	/* Link count (64-bit POSIX nlink_t).  */
++	unsigned int	st_uid;		/* User ID of the file's owner.  */
++	unsigned int	st_gid;		/* Group ID of the file's group. */
++	unsigned long	st_rdev;	/* Device number, if device.  */
++	unsigned long	__pad1;
++	long		st_size;	/* Size of file, in bytes.  */
++	long		st_blksize;	/* Optimal block size for I/O (blksize_t).  */
++	int		__pad2;
++	long		st_blocks;	/* Number 512-byte blocks allocated. */
++	long		st_atime;	/* Time of last access.  */
++	unsigned long	st_atime_nsec;
++	long		st_mtime;	/* Time of last modification.  */
++	unsigned long	st_mtime_nsec;
++	long		st_ctime;	/* Time of last status change.  */
++	unsigned long	st_ctime_nsec;
++	unsigned int	__unused4;
++	unsigned int	__unused5;
++};
++
++#endif /* __ASM_DADAO_STAT_H */

@@ -76,3 +76,7 @@
 - **2026-11-30 `m20-testcases-036`**
   - 摘要：**`sysconf(_SC_CLK_TCK)` 与 `times()` 单位对齐（`ISS-506`）**：`libos/semihost/common/sysconf.c` 的 `_SC_CLK_TCK` 原返回 `sys_semihost_tickfreq()`（qemu-dadao 上 1e9，即 `SYS_ELAPSED` 的宿主纳秒），而 `m15-infra-010` 起 `times()`/`clock()` 已按 `CLOCKS_PER_SEC`（1e6）缩放 ⇒ `times()` 除以 `sysconf(_SC_CLK_TCK)` 小 1000×。改为返回 `CLOCKS_PER_SEC`，与 `times()` 共用同一真源（不新增第二个硬编码）；补丁注释写明 `SYS_TICKFREQ` 的纳秒语义、`times()` 固定用 1e6 是本机约定（`ADR-0058 D2` 禁止改 `CLOCKS_PER_SEC`）以及 `sysconf` 必须跟随的依据。`series` **17 → 18**（新增 `libos/semihost/common/sysconf.c.patch`），上游版本/组件锁未改。
   - 执行者：engineer
+
+- **2026-12-04 `m20-infra-026`**
+  - 摘要：**`struct stat` 对齐 DADAO 内核 UAPI（144 B）**。新增 `libc/machine/dadao/machine/_types.h` 覆盖 generic `__blksize_t`（`__int32_t` → `__int64_t`；`__nlink_t`/`__blkcnt_t`/`__ino_t`/`__dev_t`/`__off_t` 已是 64 位），并在 `libc/machine/dadao/machine/meson.build` 的 `inc_machine_headers_machine` 中安装该头。`libc/include/sys/stat.h` 的 `struct stat` 补 `__pad`（Linux `__pad1`）、`__pad2` 与尾 `__unused4/__unused5`（避免与 `<sys/cdefs.h>` 的 `__unused` 宏冲突），使偏移与内核/musl 一致：144 B、`st_nlink`@24、`st_size`@56、`st_blksize`@64、`st_blocks`@80。补丁 +2 / 改 1（`series` 18→20）。
+  - 执行者：engineer

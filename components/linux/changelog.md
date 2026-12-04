@@ -241,3 +241,7 @@
 - **2026-12-04 `m20-linux-016`（阶段 2）**
   - 摘要：**smon 睡眠任务恢复前的 cfx 再建立（`ISS-m20-114`）**。`kernel/trap.S` 的 `DADAO_TRAP_RESTORE_AND_ESCAPE` 在写 `cfx_smon` 出口意图前，先读 `cfx_hart cg8 rc1`（ADR-0065 D5 只读 current-cfx）；若 hart 被另一任务经 `dadao_umon_enter_user()` 移回 `cfx_umon`（m20-linux-009），先以 supv→supv `escape`（umon/hart）回到 `cfx_smon`，再恢复现场并 `escape cfx_smon`；未知 cfx 仍交给原路径具名。新增 K4 stack S9（`mm/k4_stack_selftest.c`、`Kconfig.debug` range 0..9、`kernel/traps.c` 测试钩子）：A 在 smon 处理器 `schedule()` 睡眠、B 返回用户把 hart 移回 umon、A 恢复；`mode_switch_probe.py` 增 S9 与注入（去掉再建立 ⇒ 恢复路径不完成）。
   - 执行者：engineer
+
+- **2026-12-04 `m20-infra-026`**
+  - 摘要：**DADAO 专用 `struct stat`（ABI 0.9.5：stat 家族全 64 位）**。新增 `arch/dadao/include/uapi/asm/stat.h` 覆盖 asm-generic 回退：字段顺序与历史 pad（`__pad1`/`__pad2`）保持 asm-generic 64 位布局，按 0.9.5 把 `st_nlink` 由 `unsigned int`、`st_blksize` 由 `int` 加宽为 64 位（`unsigned long`/`long`），`st_dev/st_ino/st_size/st_blocks` 原本即 64 位；结构 144 B、`st_nlink`@24、`st_size`@56、`st_blksize`@64、`st_blocks`@80。不定义 `__ARCH_WANT_STAT64`（64 位端口不提供 stat64）。`fs/stat.c` 的 `cp_new_stat` 按成员赋值/溢出检查不变即可写满。补丁 +1（`series` 107→108）；契约/spec 未改（0.9.5 已由 `m20-spec-013` 锁定）。
+  - 执行者：engineer

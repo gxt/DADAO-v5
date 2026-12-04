@@ -544,3 +544,7 @@
 - **2026-12-03 `m20-infra-024`**
   - 摘要：**SysV IPC 维持内核 asm-generic `ipc64_perm`（方案 B）：`target_ipc_perm.mode` 改 32 位、大端按 `tswap32` 转换**。`linux-user/dadao/target_structs.h` 不再 include generic，改为 DADAO 专用 `target_ipc_perm`（`abi_uint mode` @20、`seq` @24、`__unused1` 因 8 字节对齐在 @32，总 48 B）与 `target_shmid_ds`；`linux-user/syscall.c` 的 `target_to_host_ipc_perm`/`host_to_target_ipc_perm` 两处 mode 转换条件加 `|| defined(TARGET_DADAO)`，走 `tswap32`（原 generic 的 `tswap16` 在大端只留下错误半字 ⇒ `mode & 0x1ff == 0`，ISS-249）。D03 追加：`target_structs.h` 显式声明 `target_msqid_ds`（`TARGET_MSQID_DS`）与 `target_semid64_ds`（`TARGET_SEMID64_DS`），与 `target_ipc_perm` 同布局（120/88 B，perm@0、`sem_nsems` 64 位@64），并用 `QEMU_BUILD_BUG_ON` 编译期钉住 48/120/88/112 与 mode/seq 偏移；`syscall.c` 的 msqid 定义加同名 guard，`host_to_target_ipc_perm` 补 `__pad2=0`。补丁 2 份改（`target_structs.h`、`syscall.c`），`series` 70 不变。
   - 执行者：engineer
+
+- **2026-12-04 `m20-infra-026`**
+  - 摘要：**linux-user `target_stat` 随 0.9.5 加宽（DADAO 专用分支，144 B）**。`linux-user/syscall_defs.h` 把 DADAO 从 asm-generic 分支拆出：`target_stat` 的 `st_nlink`/`st_blksize` 为 `abi_ulong`/`abi_long`（64 位），其余字段顺序与 pad 同内核 `arch/dadao/include/uapi/asm/stat.h`（144 B，`st_nlink`@24、`st_size`@56、`st_blksize`@64、`st_blocks`@80）。`linux-user/dadao/target_structs.h` 增 `QEMU_BUILD_BUG_ON` 钉住尺寸与关键偏移（guest libc 直接读该缓冲区，宽度漂移即静默字段错位）。补丁 2 份改，`series` 72 不变。
+  - 执行者：engineer

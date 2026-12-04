@@ -124,3 +124,7 @@
 - **2026-12-03 `m20-infra-030`（`ISS-m20-541`）**
   - 摘要：**撤销 `sem_nsems` 的 u64 改动（公共 ABI 回 POSIX `unsigned short`）+ `semctl` 内部宽度转换**。删除 DADAO 专用 `arch/dadao/bits/sem.h`（回 generic 布局：BE 下 6 字节 pad + `unsigned short sem_nsems`@70，总 88 B），`arch/dadao/bits/ipc.h`（`seq` u16）保留；新增 `src/ipc/semctl.c` 补丁：`IPC_SET` 把公共 u16 零扩展写进局部内核布局 `ksemid64_ds`（`unsigned long sem_nsems`@64）后交内核，`IPC_STAT`/`SEM_STAT`/`SEM_STAT_ANY` 取内核 64 位槽低 16 位回填公共结构并清零 pad；`msg_qbytes`（`msglen_t` = unsigned long）/`shm_segsz`（`size_t`）两侧同宽，不动。补丁 2 份改/增（删 1 增 1，`series` 28 不变）；libc-test `api/main` 的 `F(unsigned short, sem_nsems)` 恢复 PASS。
   - 执行者：engineer
+
+- **2026-12-04 `m20-infra-026`**
+  - 摘要：**`struct stat` 随 ABI 0.9.5 全 64 位（`nlink_t`/`blksize_t` 回到 generic 64 位）**。删除 `arch/dadao/bits/alltypes.h.in` 对 `nlink_t`/`blksize_t` 的 32 位收窄（`TYPEDEF unsigned int nlink_t` / `TYPEDEF int blksize_t`），改用 generic `unsigned _Reg` / `long`（均 8 B）；`arch/dadao/kstat.h` 因此与内核新 `struct stat` 同形（144 B，`st_nlink`@24、`st_blksize`@64、`st_blocks`@80），`src/stat/fstatat.c::fstatat_kstat()` 逐字段赋值不再截断。`arch/generic/bits/stat.h` 本身即为目标布局，不新增 arch `bits/stat.h`。补丁 2 份改，`series` 28 不变。
+  - 执行者：engineer

@@ -52,6 +52,7 @@ arch/dadao/include/uapi/asm/ptrace.h.patch
 arch/dadao/include/uapi/asm/setup.h.patch
 arch/dadao/include/uapi/asm/sigcontext.h.patch
 arch/dadao/include/uapi/asm/signal.h.patch
+arch/dadao/include/uapi/asm/stat.h.patch
 arch/dadao/include/uapi/asm/ucontext.h.patch
 arch/dadao/include/uapi/asm/unistd.h.patch
 arch/dadao/kernel/Makefile.patch

@@ -1,0 +1,31 @@
+diff --git a/libc/machine/dadao/machine/_types.h b/libc/machine/dadao/machine/_types.h
+new file mode 100644
+index 0000000..f278b7b
+--- /dev/null
++++ b/libc/machine/dadao/machine/_types.h
+@@ -0,0 +1,25 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * DADAO (dadao-unknown-elf) machine types.
++ *
++ * ABI 0.9.5 (DADAO-21 §2.1) makes the POSIX stat family 64-bit:
++ * nlink_t / blksize_t / blkcnt_t / ino_t / dev_t / off_t are all 8-byte and
++ * 8-byte aligned.  <sys/_types.h> already defines __nlink_t / __blkcnt_t /
++ * __ino_t / __dev_t / __off_t at 64 bits; __blksize_t is the one generic
++ * default that is still 32-bit (__int32_t), so it is overridden here.
++ *
++ * Keeping blksize_t at 32 bits would make picolibc's `struct stat` 136 bytes
++ * with every member after st_blksize at the wrong offset relative to the
++ * DADAO kernel UAPI object (arch/dadao/include/uapi/asm/stat.h, 144 bytes).
++ */
++
++#ifndef _MACHINE__TYPES_H
++#define _MACHINE__TYPES_H
++
++#include <machine/_default_types.h>
++
++#define __machine_blksize_t_defined
++typedef __int64_t __blksize_t;
++
++#endif /* _MACHINE__TYPES_H */

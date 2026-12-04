@@ -1,9 +1,9 @@
 diff --git a/libc/machine/dadao/machine/meson.build b/libc/machine/dadao/machine/meson.build
 new file mode 100644
-index 0000000..bde6f71
+index 0000000..8b42e7a
 --- /dev/null
 +++ b/libc/machine/dadao/machine/meson.build
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,24 @@
 +#
 +# SPDX-License-Identifier: BSD-3-Clause
 +#
@@ -11,8 +11,20 @@ index 0000000..bde6f71
 +#
 +# picolibc's per-architecture `machine/` subdirectory overrides the generic
 +# <machine/fenv.h> / <machine/math.h> / <machine/_fpmath.h> when an
-+# architecture needs different definitions.  DADAO does not: `long double` is
-+# 64-bit IEEE-754 binary64 (identical to `double`), so the generic float-math
-+# paths are already correct and nothing needs to be installed here.  The
-+# directory exists as the arch hook the picolibc build layout expects.
++# architecture needs different definitions.  DADAO does not need those:
++# `long double` is 64-bit IEEE-754 binary64 (identical to `double`), so the
++# generic float-math paths are already correct.
 +#
++# It DOES override <machine/_types.h>: ABI 0.9.5 makes blksize_t 64-bit
++# (nlink_t / blkcnt_t / ino_t / dev_t / off_t are already 8-byte in
++# <sys/_types.h>), which <sys/_types.h> otherwise fixes at __int32_t
++# (m20-infra-026).
++#
++inc_machine_headers_machine = [
++  '_types.h',
++]
++
++if really_install
++  install_headers(inc_machine_headers_machine,
++                  install_dir: include_dir / 'machine')
++endif

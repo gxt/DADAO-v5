@@ -1,24 +1,24 @@
 diff --git a/arch/dadao/kstat.h b/arch/dadao/kstat.h
 new file mode 100644
-index 0000000..13b190c
+index 0000000..e00c6ad
 --- /dev/null
 +++ b/arch/dadao/kstat.h
 @@ -0,0 +1,38 @@
 +/*
 + * DADAO kernel `struct kstat`.
 + *
-+ * This is the asm-generic 64-bit kernel stat layout, byte for byte the same as
-+ * arch/riscv64/kstat.h.  That is not an arbitrary choice of a "similar arch":
-+ * v5's syscall numbers are the RISC-V/asm-generic ones (ADR-0025 D1,
-+ * .tao/contracts/contract-syscall.md「号表口径与来源锁定」), so the kernel objects that
-+ * those numbers exchange are the asm-generic ones too.  The userspace
-+ * <sys/stat.h> mirror of this layout is arch/generic/bits/stat.h, which is why
-+ * arch/dadao/bits/alltypes.h.in narrows blksize_t/nlink_t to int/unsigned int
-+ * exactly as riscv64 does (32-bit st_blksize / st_nlink in the object).
++ * This is the DADAO kernel `struct stat` layout: the asm-generic 64-bit
++ * ordering with st_nlink/st_blksize widened to 64 bits (ABI 0.9.5,
++ * arch/dadao/include/uapi/asm/stat.h).  v5's syscall numbers are the
++ * RISC-V/asm-generic ones (ADR-0025 D1, .tao/contracts/contract-syscall.md
++ * 「号表口径与来源锁定」), but the kernel objects those numbers exchange are
++ * not the generic ones any more: m20-infra-026 replaced the asm-generic
++ * `unsigned int st_nlink` / `int st_blksize` with 64-bit fields.
 + *
-+ * Consumed by src/stat/*.c and src/mman/*.c to translate between the kernel
-+ * object and struct stat.  P1 adds no stat service; this file exists so those
-+ * sources compile and so a future service has one agreed layout to write.
++ * The userspace <sys/stat.h> mirror of this layout is arch/generic/bits/stat.h
++ * evaluated with the generic 64-bit nlink_t/blksize_t, i.e. exactly the same
++ * 144-byte object.  Consumed by src/stat/*.c and src/mman/*.c to translate
++ * between the kernel object and struct stat.
 + */
 +
 +struct kstat {

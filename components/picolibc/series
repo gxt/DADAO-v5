@@ -2,6 +2,8 @@ libc/include/machine/endian.h.patch
 libc/include/machine/ieeefp.h.patch
 libc/include/machine/setjmp.h.patch
 libc/include/sys/cdefs.h.patch
+libc/include/sys/stat.h.patch
+libc/machine/dadao/machine/_types.h.patch
 libc/machine/dadao/machine/meson.build.patch
 libc/machine/dadao/meson.build.patch
 libc/machine/dadao/setjmp.S.patch

@@ -1,9 +1,9 @@
 diff --git a/linux-user/dadao/target_structs.h b/linux-user/dadao/target_structs.h
 new file mode 100644
-index 0000000..6c0c6ac
+index 0000000..fb610d0
 --- /dev/null
 +++ b/linux-user/dadao/target_structs.h
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,112 @@
 +/*
 + * DADAO target structures for linux-user (m20-infra-024, 方案 B).
 + *
@@ -101,3 +101,18 @@ index 0000000..6c0c6ac
 +QEMU_BUILD_BUG_ON(sizeof(struct target_semid64_ds) != 88);
 +QEMU_BUILD_BUG_ON(offsetof(struct target_semid64_ds, sem_nsems) != 64);
 +QEMU_BUILD_BUG_ON(sizeof(struct target_shmid_ds) != 112);
++
++/*
++ * DADAO `struct stat` (ABI 0.9.5, m20-infra-026): the asm-generic 64-bit
++ * ordering with 64-bit st_nlink / st_blksize, 144 bytes.  The guest libc
++ * reads these members straight out of the stat syscall buffer, so a width or
++ * offset drift here is a silent field-shift bug -- pin the layout at compile
++ * time.  The structure itself is declared in linux-user/syscall_defs.h
++ * (TARGET_DADAO arm).
++ */
++QEMU_BUILD_BUG_ON(sizeof(struct target_stat) != 144);
++QEMU_BUILD_BUG_ON(offsetof(struct target_stat, st_nlink) != 24);
++QEMU_BUILD_BUG_ON(offsetof(struct target_stat, st_size) != 56);
++QEMU_BUILD_BUG_ON(offsetof(struct target_stat, st_blksize) != 64);
++QEMU_BUILD_BUG_ON(offsetof(struct target_stat, st_blocks) != 80);
++QEMU_BUILD_BUG_ON(offsetof(struct target_stat, target_st_ctime_nsec) != 128);
