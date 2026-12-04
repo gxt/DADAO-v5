@@ -142,3 +142,12 @@
   closed_in: M19
   resolved_by: 'm19-chipyard-027（已验证）：删除 `raTopData`/`raOldestData` 两个专用 tap，`top`/`oldest` 改为 `topReg`/`prevTop`/`oldestReg` 寄存器维护，`ra` 回到 1 读 1 写。routed 实测两根 1025 网 → 0，LUT −1606、FF +205；功能 58/58、周期 21 类 +0、RASOF/RASUF 精确异常。50 MHz +0.924（改前同 flow +1.489，放置主导）留 m19-chipyard-026 收敛。'
   title: '【P2】RAS 读侧实现缺陷：`ra` 被做成 3 读口（操作数 + `raTopData`/`raOldestData` 两个专用 tap），而规范只有 1 读 1 写（`ra0` 为 RACNT/MRPTR，`ra1-63` 为 RegRAS、`ra63` 恒为栈顶）。每个 tap 是一整棵 64 位 64:1 mux，代价约 2×1024 LUT 与两根 1025 负载的高扇出网（`_ras_io_topIdx[0]`/`_ras_io_oldestIdx[1]`，100 MHz routed 实测），且模 63 索引折算直接挂在 mux 选择端。top/oldest 可由寄存器维护（写入值已知，POP 用影子寄存器），应回到 1 读口。由 m19-chipyard-027 修复。'
+- id: ISS-m19-004
+  scope:
+  - qemu
+  - chipyard
+  milestone: M19
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P2】`guard_lo`（`0x38000..0x39000`，spec 规定「不映射 ⇒ 访问/取指即 CFXMEM」）的检查只在 QEMU `tlb_fill` 判一次：同一地址从 `main` 写 `rc=0` 不挂（TARGET_PAGE_BITS=16，栈页 fill 后整页被缓存为已映射）⇒ QEMU 上「洞内写入」不再报 CFXMEM，与 spec 不符；`m19-testcases-018` 的 canary 因此成了 QEMU 上的唯一判据。需在 QEMU 侧改为逐访问检查（或 fill 后仍按 hole 判定），并给可达 FAIL（写 `0x38ff8` ⇒ CFXMEM）。RTL 侧需核是否同样只在 fill 判。'
