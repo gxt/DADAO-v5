@@ -22,13 +22,13 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m20-testcases-058 | 4–6 h | inst 头注释最小字段集（不引入生成器） |
-| m20-testcases-057 | 6–8 h | platforms 迁 profiles（tiny/vast/user，逐条重判） |
-| m20-testcases-056 | 3–5 h | smoke 代表集按三平台重选（用户 11-22 选 A） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-056 | 2026-12-04 16:46 | 3–5 h | smoke 代表集按三平台重选 |
+| m20-testcases-057 | 2026-12-04 16:46 | 6–8 h | platforms 迁 profiles（tiny/vast/user） |
 | m20-integ-015 | 2026-12-04 11:38 | 3–4 h | pmem 条件寄存器：cg12/13/14 未置位 ⇒ CFXREG（三引擎） |
 
 ## 已验证
