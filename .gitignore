@@ -31,8 +31,3 @@ Thumbs.db
 tests/unit/llvm/codegen/*.s
 tests/unit/llvm/codegen/*.o
 tests/unit/llvm/codegen/*.bin
-
-# chipyard testchipip 的 UART bridge 会在**当前工作目录**建 `uartpty<N>` 软链
-# （generators/testchipip/src/main/resources/testchipip/csrc/uart.cc）；
-# Verilator 仿真若以仓库根为 cwd 就会在根目录留下它。运行期产物，不入库。
-uartpty*
