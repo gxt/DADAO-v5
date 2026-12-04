@@ -27,7 +27,6 @@
 | m19-fpga-015 | 3–4 h | 里程碑前全量 274（框架冻结后一次性）｜**等 014/016/024 合入** |
 | m19-integ-004 | 4–8 h | `cfx_umon`/`cfx_power` 调用点收口（linux/picolibc/tools）｜**等组件写者空闲** |
 | m19-chipyard-025 | 8–16 h | 多放核 re-arm + settle 探测（38 s → 6–8 s/例）｜**等 chipyard-024** |
-| m19-testcases-012 | 1–2 h | inst 签名数据随 `tests/inst` 收口重生成｜**等共享目录静止** |
 | m19-chipyard-022 | 4–8 h | TSI-over-UART 失帧后重同步（ISS-548） |
 | m19-chipyard-026 | 16–24 h | 100 MHz 第三刀：拆译码拍/后译码拍读口 mux（`dLive` 退出后译码读路径，必要时译码拍再切一拍）｜**等 chipyard-024 合入（chipyard 组件单写者）** |
 
@@ -35,6 +34,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-testcases-012 | 2026-12-04 21:08 | 1–2 h | inst 签名数据随 `tests/inst` 收口重生成 |
 | m19-integ-006 | 2026-12-04 20:46 | 1–2 h | `tools/` 侧 semihosting 调用点收口（fma/div 探针在 master 上不退出） |
 | m19-fpga-010 | 2026-12-04 18:38 | 4–8 h | 新 semihosting（经 hmon）bitstream 重建 + 板级端到端 |
 | m19-chipyard-027 | 2026-12-04 17:42 | 6–10 h | RAS 读口收敛：`ra` 回到 1 读 1 写（top/oldest 寄存器化，ISS-m19-003） |
