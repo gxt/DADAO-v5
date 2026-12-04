@@ -27,7 +27,6 @@
 | m19-fpga-015 | 3–4 h | 里程碑前全量 274（框架冻结后一次性）｜**等 014/016/024 合入** |
 | m19-integ-004 | 4–8 h | `cfx_umon`/`cfx_power` 调用点收口（linux/picolibc/tools）｜**等组件写者空闲** |
 | m19-chipyard-025 | 8–16 h | 多放核 re-arm + settle 探测（38 s → 6–8 s/例）｜**等 chipyard-024** |
-| m19-fpga-012 | 4–6 h | Embench-IoT 19 例上板｜**等 fpga-011 + testcases-016** |
 | m19-fpga-014 | 4–8 h | picolibc 自测套件上板｜**等 fpga-011** |
 | m19-testcases-012 | 1–2 h | inst 签名数据随 `tests/inst` 收口重生成｜**等共享目录静止** |
 | m19-chipyard-022 | 4–8 h | TSI-over-UART 失帧后重同步（ISS-548） |
@@ -37,6 +36,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-fpga-012 | 2026-12-04 15:49 | 4–6 h | Embench-IoT 19 例上板 |
 | m19-chipyard-024 | 2026-12-04 07:40 | 8–16 h | FPGA 形态 semihosting：RTL 开关 + hmon 转发 + hex |
 
 ## 已验证
