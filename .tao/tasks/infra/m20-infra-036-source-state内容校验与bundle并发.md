@@ -3,7 +3,7 @@
 **模块**：infra
 **项目里程碑**：M20
 **依赖**：`m20-infra-035`（节点实测；762/763 由其第 1 轮复核发现，本件基于该复核结论落地修复）
-**可并行分片**：否（两处改动集中在 `tools/infra/check_patch_tree.py` + `tools/infra/sync_node_repo.sh` 两个脚本 + `nodes.md §3.4` + issue 台账；同一门控/同步脚本不可并行，且 `.work/node-sync` 的并发竞态恰是本件要修的）
+**可并行分片**：否（两处改动集中在 `tools/infra/check_patch_tree.py` + `tools/infra/sync_node_repo.sh` 两个脚本 + `nodes.md §3.4` + issue 台账；同一门控/同步脚本不可并行，且 `运行期 node-sync 目录` 的并发竞态恰是本件要修的）
 **预估**：3–4 h（① source-state 内容断言约 1.5–2 h；③ bundle 并发修复 + 自测约 1 h；④ 文档 + 收尾 0.5 h）
 **档位**：中改（复核 ≤40 min）
 **状态**：待开始
@@ -15,7 +15,7 @@
 
 1. **ISS-m20-762（P2）**：`check_patch_tree.py --source-state <c>` 只验「worktree clean + commit count = base+1」（`source_state()` 仅返回 `(clean, count, porcelain)`），**不验内容**。真实实例：ics160 上 `--source-state qemu` 打印 `OK … count=1 clean=True`，但 `HEAD^{tree}` ≠ master 补丁集（66 vs 72 文件），缺 `include/semihosting/{common-semi.h,console.h}`、`linux-user/elfload.c`、`semihosting/{arm-compat-semi.c,console.c,syscalls.c}` 共 6 个 k0 退出路径文件——导致 `ISS-left-018` 的 99/0 证据取自缺补丁的二进制、无效。
 
-2. **ISS-m20-763（P3）**：`sync_node_repo.sh` 多会话并发共用固定 `.work/node-sync/DADAO-v5-master.bundle`，实测 `rc=128 Refusing to create empty bundle`（一方在写/清空时另一方进）；调用方 `run.sh` 的「有据重试」转绿，掩盖竞态。
+2. **ISS-m20-763（P3）**：`sync_node_repo.sh` 多会话并发共用固定 `共享目录下的 master bundle（`<node-sync>/DADAO-v5-master.bundle`）`，实测 `rc=128 Refusing to create empty bundle`（一方在写/清空时另一方进）；调用方 `run.sh` 的「有据重试」转绿，掩盖竞态。
 
 本件把 `--source-state` 从「只验状态」提升为「验状态 + 验内容」，并把节点同步的 bundle 竞态从「重试掩盖」改为「天然无竞态」，两条 issue 一并收口。
 
