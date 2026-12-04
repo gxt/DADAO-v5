@@ -10,7 +10,7 @@
 
 ## 背景
 
-按 `m20-riscv-arch-test-porting.md` A1、A2、A3、A10 行缺口补加减/移位/分支/立即数边界意图。只移植**测试意图/边界值/判据**，不复制 riscv-arch-test 源码。四族分属 `04-arith-logic-octa`、`06-control-flow`、`03-wyde-imm`、`05-arith-addr` 四册，共享 `tests/inst` 生成物，故合为一件但逐族落地。
+按 M20 ACT 移植评估（原 `m20-riscv-arch-test-porting.md`，2026-12-04 按用户裁定删除，内容见 git 历史） A1、A2、A3、A10 行缺口补加减/移位/分支/立即数边界意图。只移植**测试意图/边界值/判据**，不复制 riscv-arch-test 源码。四族分属 `04-arith-logic-octa`、`06-control-flow`、`03-wyde-imm`、`05-arith-addr` 四册，共享 `tests/inst` 生成物，故合为一件但逐族落地。
 
 ## 共享写者（串行约束）
 

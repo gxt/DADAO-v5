@@ -22,7 +22,7 @@
    - **落点建议与参考条数（不设上限）**：进 `tests/inst`（四方签名槽 + 退出码）还是 `tests/arch`（Vast 探针），参考条数仅用于估算。
 3. 明确**不可移植**清单及依据：C 压缩（定长 4 字节）、V 向量、Zicsr/Zifencei、Sv39/MMU/PMP、H 扩展、AMO 系列（DADAO 只有 `lr/sc`）、RVWMO 细节；
 4. 输出「分批建议」：按收益排序（建议 FP 边界 → 乘除边界 → 位操作 → load/store → lr/sc），每批一句范围 + 预估；
-5. 结果写进 `.tao/knowledge/m20-riscv-arch-test-porting.md`（≤60 行，只放结论与清单；过程日志落运行期目录），完成区给摘要与指针。
+5. 结果写进 M20 ACT 移植评估（原 `m20-riscv-arch-test-porting.md`，2026-12-04 按用户裁定删除，内容见 git 历史）（≤60 行，只放结论与清单；过程日志落运行期目录），完成区给摘要与指针。
 
 ## 约束与求真
 
@@ -40,7 +40,7 @@
 ## 完成区
 
 **结论摘要**：ACT 只可移植测试意图/边界值；A 族（指令）多数已「边界齐」，增量主要是独立签名与寄存器字段组合，不建议整族照搬；B 族（系统）仅 S3「lr 后异常/中断进入 ⇒ sc 必败」为明确缺口，S1/S2 只补跨切面。
-**文档路径**：`.tao/knowledge/m20-riscv-arch-test-porting.md`（新增，54 行；含 10 个 A 族 + 3 个 S 族候选，每条有上游族/意图/op+spec/现有覆盖/参考条数）。
+**文档路径**：M20 ACT 移植评估（原 `m20-riscv-arch-test-porting.md`，2026-12-04 按用户裁定删除，内容见 git 历史）（新增，54 行；含 10 个 A 族 + 3 个 S 族候选，每条有上游族/意图/op+spec/现有覆盖/参考条数）。
 **分批建议**：① 指令批 A1–A10（按缺口逐条立项，不设总数上限，`tests/inst`）——007 完成后即可开始，不必等 006；只依赖 `tests/inst` 共享生成物，必须与 `m20-testcases-006`、`m20-infra-002`（若在改生成器）串行写；② 系统批 S1–S3（按缺口逐条立项，不设总数上限，`tests/arch`）——cfx W1–W3 + `m20-integ-002` 后、006 前；不重复 cfx/cg/rc 矩阵；时间顺序 = 007 → 指令批（可与 W1–W3 并行，避开 infra-002/006 共享写者）→ W1–W3 → integ-002 → 系统批 → 006；006 最后统一收口，两批先落地则只需一次重生成；两批各预估 4–8 h。
 **测试结果**：运行期证据目录内 `run.sh` rc=0——文档 54 行（≤60）、`tests/inst` 274 `.S`/`tests/arch` 39 条现场计数、13 候选 op 全命中 `contracts/opcodes.yaml`、硬编码 33 个 spec 段 + 文档现场抽取 36 个 spec 引用全部按标题 grep 命中、`make check-knowledge-refs` rc=0；注入坏 op/坏 spec 均 rc=1，`cp`+md5 还原后 rc=0（md5 `62812d32…`）。
 **验收结果**：`make check-knowledge-refs` PASS（0 悬空）；`git status -uall` 仅新文档 + 本任务书；未改测试向量/spec/契约/引擎/cfx 组件，未提交 git。

@@ -11,7 +11,7 @@
 
 ## 背景
 
-`riscv-arch-test` 移植清单（`.tao/knowledge/m20-riscv-arch-test-porting.md` S1）：
+`riscv-arch-test` 移植清单（M20 ACT 移植评估（原 `m20-riscv-arch-test-porting.md`，2026-12-04 按用户裁定删除，内容见 git 历史） S1）：
 同步 cause/ip/info、返回精确、**连续/嵌套进入**。现覆盖：`11-cfx/escape` 37 点、`trap` 15 点、
 `arch-umon-010`、`arch-ptw-*`、`arch-power-*`；**「monitor 处理中再次同步异常」「嵌套异常帧的
 现场保存/恢复」未见专门用例**。本件先盘点 `arch-umon-*`/`arch-ptw-*` 已覆盖程度，只补缺。

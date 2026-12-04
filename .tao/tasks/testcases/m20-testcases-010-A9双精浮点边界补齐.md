@@ -10,7 +10,7 @@
 
 ## 背景
 
-按 `m20-riscv-arch-test-porting.md` A9 行缺口补双精浮点边界意图。只移植**测试意图/边界值/判据**，不复制 riscv-arch-test 源码；`fo` 双精无 NaN-boxing（`SimRISC-07` 开篇），ACT D 寄存器位型判据不可照搬。
+按 M20 ACT 移植评估（原 `m20-riscv-arch-test-porting.md`，2026-12-04 按用户裁定删除，内容见 git 历史） A9 行缺口补双精浮点边界意图。只移植**测试意图/边界值/判据**，不复制 riscv-arch-test 源码；`fo` 双精无 NaN-boxing（`SimRISC-07` 开篇），ACT D 寄存器位型判据不可照搬。
 
 ## 共享写者（串行约束）
 

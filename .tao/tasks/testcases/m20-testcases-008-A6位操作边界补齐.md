@@ -21,7 +21,7 @@
 ## 范围红线
 
 - 不改 `spec/`、`.tao/contracts/`、引擎、`contracts/opcodes.yaml`；不复制 riscv-arch-test 源码；
-- 只移植测试意图/边界值/判据；DADAO 侧不可移植项（见 `m20-riscv-arch-test-porting.md`「不可移植清单」：Zbs `bset/bclr/binv/bext` 无 op、C 压缩、V 向量等）**不得硬造**；
+- 只移植测试意图/边界值/判据；DADAO 侧不可移植项（见 M20 ACT 移植评估（原 `m20-riscv-arch-test-porting.md`，2026-12-04 按用户裁定删除，内容见 git 历史）「不可移植清单」：Zbs `bset/bclr/binv/bext` 无 op、C 压缩、V 向量等）**不得硬造**；
 - 期望值从 `spec/` 独立派生，不从 QEMU/LLVM/chipyard 实测反推。
 
 ## 目标（自包含）
