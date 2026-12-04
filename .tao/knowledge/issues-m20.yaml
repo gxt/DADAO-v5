@@ -2087,3 +2087,55 @@
     `rc=128 Refusing to create empty bundle`（一方正在写/清空时另一方进）；调用方 `run.sh` 的
     「有据重试」会变绿，掩盖竞态。处置：bundle 名带 PID/任务号（或 mkstemp + 原子 rename），
     并加并发自测（两会话同跑 ⇒ 都不失败）。来源：m20-infra-035（2026-12-04）。落点：m20-infra-036。
+
+- id: ISS-m20-695
+  scope:
+  - linux
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-028（2026-12-04：kernel uapi `MINSIGSTKSZ` 2048→2376 = sizeof(struct rt_sigframe)，`arch/dadao/kernel/signal.c` 加 `_Static_assert(MINSIGSTKSZ >= sizeof(struct rt_sigframe))` 钉住；裸 syscall 实测 2375 ⇒ ENOMEM、2376 ⇒ 0，2376 B 备用栈上投递一帧、缓冲两端 guard 不变。证据：运行期证据目录 `run.sh` 第 6 段注入 2048 ⇒ D01 用例红/还原绿）
+  title: >-
+    【P2】kernel uapi `MINSIGSTKSZ` 2048 小于本机 `rt_sigframe`（128 B siginfo + 2248 B ucontext = 2376 B）：
+    `sigaltstack(2)` 接受一帧放不下的备用栈，`setup_rt_frame()` 随后越界写 328 B（musl 侧 2376 只挡住 libc 调用者，
+    裸 syscall/其它 libc 不受保护）。来源：m20-infra-025 ABI 审计 D01；落点：m20-infra-028。qemu/gem5 侧 D19 由 m20-infra-027 处理。
+
+- id: ISS-m20-696
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-028（2026-12-04：musl DADAO `ucontext_t.uc_mcontext` 改为内核同形的 `struct sigcontext`（`mcontext_t` 2048 B + `__unused[4]`），`sizeof(ucontext_t)` 2216→2248 = kernel `struct ucontext`，offset 168 不变；`pthread_cancel.c` 随 `uc_mcontext.regs.MC_PC` 取 PC。证据：运行期证据目录 `run.sh` 第 7 段注入 2216 ⇒ 2248 断言红/还原绿，页面末尾 rt_sigreturn 现场恢复用例绿）
+  title: >-
+    【P2】musl DADAO `ucontext_t` = 2216 B vs kernel `struct ucontext` = 2248 B：`uc_mcontext` 只有 2048 B 寄存器文件，
+    缺 kernel `struct sigcontext` 的 4 个保留字（32 B）⇒ handler 拷出的上下文交回 `rt_sigreturn` 时少 32 B（内核读 2080 B）。
+    来源：m20-infra-025 ABI 审计 D02；落点：m20-infra-028。
+
+- id: ISS-m20-697
+  scope:
+  - picolibc
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-028（2026-12-04：picolibc `struct rusage` 补内核同布局的 14 个 `long`，32→144 B（`ru_maxrss`@32…`ru_nivcsw`@136）；kernel `getrusage` 写 144 B、裸 syscall guard 用例绿，picolibc 侧 144 B 静态断言由目标程序验证。证据：运行期证据目录 `run.sh` 第 8 段注入 32 B ⇒ 目标断言红/还原绿）
+  title: >-
+    【P2】picolibc `struct rusage` 只有 32 B（`ru_utime`/`ru_stime`），而 kernel `struct rusage`（64 位）= 144 B（2 timeval + 14 long）：
+    `getrusage(2)` 每次调用越界写 112 B。来源：m20-infra-025 ABI 审计 D06；落点：m20-infra-028。
+
+- id: ISS-m20-698
+  scope:
+  - infra
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P1】L1 基线红（2026-12-04 11:40，master 同红）：`check-index-blobs` 报
+    `tests/tset/embench/patches/examples/dadao/boardsupport.c.patch` 的 index new-hash `5c1ab4e` 与补丁内容 blob
+    `6feb3b6` 不一致；`check-patch-tree` 同一文件报 ⑥「patch does not reproduce worktree」/⑨「HEAD diff differs」
+    （`.work/source/embench-iot` 仍是旧内容，`cc8e67589` 只改了补丁头哈希、未 replay 源树）。两处均与 m20-infra-028
+    无关，且使这两条 L1 门控在基线不为 0。处置：对 embench-iot 跑 `replay_source.sh embench-iot`（重置到 manifest base →
+    重放 `tests/tset/embench` 补丁集）并重跑两门控；若补丁内容本身需变，用私有树 `make_patch` 重导出。来源：m20-infra-028
+    证据脚本第 5 段基线对照。

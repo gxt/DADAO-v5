@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/signal.c b/arch/dadao/kernel/signal.c
 new file mode 100644
-index 000000000..160e58055
+index 000000000..55f7b8764
 --- /dev/null
 +++ b/arch/dadao/kernel/signal.c
-@@ -0,0 +1,365 @@
+@@ -0,0 +1,374 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO signal delivery: the `rt_sigframe`, its handler entry and
@@ -136,6 +136,15 @@ index 000000000..160e58055
 +_Static_assert(sizeof(struct sigcontext) ==
 +		       sizeof(struct user_regs_struct) + 4 * sizeof(unsigned long),
 +	       "sigframe: sigcontext = the register file plus four words");
++
++/*
++ * The alternate-stack floor in the uapi header is the frame size (D01,
++ * m20-infra-028): a stack smaller than one frame is accepted by
++ * `sigaltstack(2)` and then overrun by `setup_rt_frame()`.  Keep the literal
++ * there pinned to `sizeof(*frame)` here.
++ */
++_Static_assert(MINSIGSTKSZ >= sizeof(struct rt_sigframe),
++	       "sigframe: MINSIGSTKSZ must hold one full rt_sigframe");
 +
 +/* spec/SimRISC-00: `ra0` = [63:54] SBZ | [53:48] RACNT | MRPTR. */
 +#define DADAO_RAS_ENTRIES	63

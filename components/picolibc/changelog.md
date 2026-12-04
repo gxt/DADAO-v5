@@ -80,3 +80,7 @@
 - **2026-12-04 `m20-infra-026`**
   - 摘要：**`struct stat` 对齐 DADAO 内核 UAPI（144 B）**。新增 `libc/machine/dadao/machine/_types.h` 覆盖 generic `__blksize_t`（`__int32_t` → `__int64_t`；`__nlink_t`/`__blkcnt_t`/`__ino_t`/`__dev_t`/`__off_t` 已是 64 位），并在 `libc/machine/dadao/machine/meson.build` 的 `inc_machine_headers_machine` 中安装该头。`libc/include/sys/stat.h` 的 `struct stat` 补 `__pad`（Linux `__pad1`）、`__pad2` 与尾 `__unused4/__unused5`（避免与 `<sys/cdefs.h>` 的 `__unused` 宏冲突），使偏移与内核/musl 一致：144 B、`st_nlink`@24、`st_size`@56、`st_blksize`@64、`st_blocks`@80。补丁 +2 / 改 1（`series` 18→20）。
   - 执行者：engineer
+
+- **2026-12-04 `m20-infra-028`**
+  - 摘要：**`struct rusage` 32 → 144 B（D06）**。`libc/include/sys/resource.h` 在 `ru_utime/ru_stime` 后补内核 `struct rusage`（`include/uapi/linux/resource.h`）的 14 个 `long`（`ru_maxrss`…`ru_nivcsw`），2×16 + 14×8 = **144 B**（`ru_maxrss`@32、`ru_nivcsw`@136），`getrusage(2)` 写满 144 B 不再越界 112 B；新增补丁 1（`series` 20→21）。
+  - 执行者：engineer

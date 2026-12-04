@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/uapi/asm/signal.h b/arch/dadao/include/uapi/asm/signal.h
 new file mode 100644
-index 000000000..709f19f2e
+index 000000000..934bcf016
 --- /dev/null
 +++ b/arch/dadao/include/uapi/asm/signal.h
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,56 @@
 +/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
 +#ifndef __ASM_UAPI_DADAO_SIGNAL_H
 +#define __ASM_UAPI_DADAO_SIGNAL_H
@@ -31,6 +31,31 @@ index 000000000..709f19f2e
 + * bit there — see the table in `signal-defs.h`).
 + */
 +#define SA_RESTORER	0x04000000
++
++/*
++ * `MINSIGSTKSZ` — the alternate-stack floor (m20-infra-028 D01).
++ *
++ * The generic default is 2048, but one `rt_sigframe` on this port is
++ * 128 B (`struct siginfo`) + 2248 B (`struct ucontext`, see
++ * <uapi/asm/ucontext.h>) = **2376 B**: `setup_rt_frame()` writes the whole
++ * frame on the alternate stack, so an `MINSIGSTKSZ` of 2048 would let
++ * `sigaltstack(2)` accept a stack it then overruns by 328 B (the bug the audit
++ * recorded as D01).  The floor is therefore the frame size, spelled as the
++ * literal because a uapi header cannot include the kernel's `rt_sigframe`;
++ * `arch/dadao/kernel/signal.c` carries a `_Static_assert` that keeps the two
++ * from drifting.
++ *
++ * `SIGSTKSZ` is defined here too because <asm-generic/signal.h> only defines
++ * the pair when *neither* is defined; 8192 is the 8 KiB default of the other
++ * 64-bit ports and matches musl's DADAO `bits/signal.h`.
++ *
++ * The value is also what musl's `sigaltstack()` enforces through
++ * `sysconf(_SC_MINSIGSTKSZ)` (the kernel clamps a missing AT_MINSIGSTKSZ to
++ * `MINSIGSTKSZ - 1024` and adds the 1 KiB handler allowance, landing on the
++ * same 2376).
++ */
++#define MINSIGSTKSZ	2376
++#define SIGSTKSZ	8192
 +
 +#include <asm-generic/signal.h>
 +

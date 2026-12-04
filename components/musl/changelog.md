@@ -128,3 +128,7 @@
 - **2026-12-04 `m20-infra-026`**
   - 摘要：**`struct stat` 随 ABI 0.9.5 全 64 位（`nlink_t`/`blksize_t` 回到 generic 64 位）**。删除 `arch/dadao/bits/alltypes.h.in` 对 `nlink_t`/`blksize_t` 的 32 位收窄（`TYPEDEF unsigned int nlink_t` / `TYPEDEF int blksize_t`），改用 generic `unsigned _Reg` / `long`（均 8 B）；`arch/dadao/kstat.h` 因此与内核新 `struct stat` 同形（144 B，`st_nlink`@24、`st_blksize`@64、`st_blocks`@80），`src/stat/fstatat.c::fstatat_kstat()` 逐字段赋值不再截断。`arch/generic/bits/stat.h` 本身即为目标布局，不新增 arch `bits/stat.h`。补丁 2 份改，`series` 28 不变。
   - 执行者：engineer
+
+- **2026-12-04 `m20-infra-028`**
+  - 摘要：**`ucontext_t` 对齐内核 2248 B（D02）**。`arch/dadao/bits/signal.h`：`struct sigcontext`（`mcontext_t` 2048 B + `__unused[4]` 32 B）移出 `_GNU_SOURCE` 条件并作为 `ucontext_t.uc_mcontext` 的类型（offset 仍 168，`sizeof(ucontext_t)` 2216 → **2248**，与内核 `struct ucontext` 同大；`mcontext_t` 仍是 2048 B 寄存器文件）；`src/thread/pthread_cancel.c` 随 `uc_mcontext.regs.MC_PC` 取 PC（新增第 29 份补丁）。`sigset_t`/`sigaltstack`/MINSIGSTKSZ 2376 不动。
+  - 执行者：engineer

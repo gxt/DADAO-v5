@@ -245,3 +245,7 @@
 - **2026-12-04 `m20-infra-026`**
   - 摘要：**DADAO 专用 `struct stat`（ABI 0.9.5：stat 家族全 64 位）**。新增 `arch/dadao/include/uapi/asm/stat.h` 覆盖 asm-generic 回退：字段顺序与历史 pad（`__pad1`/`__pad2`）保持 asm-generic 64 位布局，按 0.9.5 把 `st_nlink` 由 `unsigned int`、`st_blksize` 由 `int` 加宽为 64 位（`unsigned long`/`long`），`st_dev/st_ino/st_size/st_blocks` 原本即 64 位；结构 144 B、`st_nlink`@24、`st_size`@56、`st_blksize`@64、`st_blocks`@80。不定义 `__ARCH_WANT_STAT64`（64 位端口不提供 stat64）。`fs/stat.c` 的 `cp_new_stat` 按成员赋值/溢出检查不变即可写满。补丁 +1（`series` 107→108）；契约/spec 未改（0.9.5 已由 `m20-spec-013` 锁定）。
   - 执行者：engineer
+
+- **2026-12-04 `m20-infra-028`**
+  - 摘要：**`MINSIGSTKSZ` 2048 → 2376（D01，altstack 越界写回归）**。`arch/dadao/include/uapi/asm/signal.h` 在 `<asm-generic/signal.h>` 之前覆写 `MINSIGSTKSZ` = 2376 与 `SIGSTKSZ` = 8192（`arch/dadao/kernel/signal.c` 的 `_Static_assert(MINSIGSTKSZ >= sizeof(struct rt_sigframe))` 钉住：128 B siginfo + 2248 B ucontext = 2376 恰为一帧）；`sigaltstack(2)` 不再接受会被 `setup_rt_frame()` 越界 328 B 的小栈（裸 syscall 实测 2375 ⇒ `-ENOMEM`、2376 ⇒ 0）。`signal.c` 补 9 行注释 + 断言；补丁改 2（`series` 108 不变）；spec/契约未改。
+  - 执行者：engineer

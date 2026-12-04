@@ -26,3 +26,4 @@ src/thread/clone.c.patch
 src/thread/dadao/__set_thread_area.s.patch
 src/thread/dadao/clone.s.patch
 src/thread/dadao/syscall_cp.s.patch
+src/thread/pthread_cancel.c.patch

@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/bits/signal.h b/arch/dadao/bits/signal.h
 new file mode 100644
-index 0000000..a65c434
+index 0000000..670e9da
 --- /dev/null
 +++ b/arch/dadao/bits/signal.h
-@@ -0,0 +1,165 @@
+@@ -0,0 +1,173 @@
 +/*
 + * DADAO signal numbers, SA_* flags, the saved register file and _NSIG.
 + *
@@ -28,13 +28,15 @@ index 0000000..a65c434
 + * *all* 64 slots of every group, caller-saved included, because rt_sigreturn
 + * restores the interrupted context bit for bit.]
 + *
-+ * A handler sees the image as `ucontext_t.uc_mcontext` (mcontext_t = the
-+ * 2048-byte register file, the same field layout as the kernel's
-+ * `user_regs_struct`); `struct sigcontext` is the kernel uapi's spelling — the
-+ * register file plus its four reserved words — so the two type names cannot
-+ * drift apart.  `uc_mcontext` sits at offset 168 of `ucontext_t` in both
-+ * worlds (`uc_flags, uc_link, uc_stack, uc_sigmask(128 B), uc_mcontext`),
-+ * which is what lets the kernel build the frame and musl read it.
++ * A handler sees the image as `ucontext_t.uc_mcontext`.  That member is the
++ * kernel uapi's `struct sigcontext` — the 2048-byte register file
++ * (`mcontext_t`, the same field layout as `user_regs_struct`) **plus** its four
++ * reserved words — because the kernel writes exactly that structure into the
++ * frame (m20-infra-028 D02).  `uc_mcontext` sits at offset 168 of
++ * `ucontext_t` in both worlds (`uc_flags, uc_link, uc_stack,
++ * uc_sigmask(128 B), uc_mcontext`), and with the reservation the whole type is
++ * 2248 B, exactly the kernel's `struct ucontext`, so a context copied out of a
++ * handler and handed back to `rt_sigreturn` has every byte the kernel reads.
 + *
 + * SA_RESTORER (0x04000000) is mandatory on this port: there is no vDSO, so
 + * the return address pushed for a handler can only come from the caller's
@@ -45,15 +47,17 @@ index 0000000..a65c434
 + *
 + * MINSIGSTKSZ 2376 is the size of the kernel's rt_sigframe: 128 B siginfo +
 + * 2248 B ucontext (168 B header + 2080 B sigcontext), i.e. exactly one frame.
-+ * The floor is enforced on the libc side: musl's sigaltstack()
++ * Both sides enforce it since m20-infra-028 D01: the kernel's uapi
++ * MINSIGSTKSZ is 2376 (kernel/signal.c do_sigaltstack(), with a static assert
++ * tying it to sizeof(struct rt_sigframe)), and musl's sigaltstack()
 + * (src/signal/sigaltstack.c) compares `ss_size` with `sysconf(_SC_MINSIGSTKSZ)`
-+ * and fails with ENOMEM before the syscall — the floor observed on K5 (2375
-+ * refused, 2376 accepted) is this libc check, not a kernel bound.  Separately,
++ * and fails with ENOMEM before the syscall.  The floor observed on K5 (2375
++ * refused, 2376 accepted) is now the same number on both sides.  Separately,
 + * get_sigframe() only checks that the frame fits when the interrupted SP is
 + * *already* on the alternate stack — a smaller-but-accepted stack is
-+ * overwritten below its buffer, so the libc minimum has to cover the real
-+ * frame.  SIGSTKSZ keeps the 8 KiB default of the other 64-bit ports, which is
-+ * 5816 B above the new minimum.
++ * overwritten below its buffer, so the minimum has to cover the real frame.
++ * SIGSTKSZ keeps the 8 KiB default of the other 64-bit ports, which is
++ * 5816 B above the minimum.
 + */
 +
 +#if defined(_POSIX_SOURCE) || defined(_POSIX_C_SOURCE) \
@@ -90,21 +94,25 @@ index 0000000..a65c434
 +/* MC_PC (the program-counter slot referenced by musl's own sources) is defined
 + * in arch/dadao/pthread_arch.h, where musl's ports conventionally put it: the
 + * only in-tree user is src/thread/pthread_cancel.c, which reaches mcontext_t
-+ * through pthread_impl.h.  It names rb[0] -- offset 512. */
++ * through pthread_impl.h.  It names rb[0] -- offset 512 -- of the register
++ * file, i.e. `uc_mcontext.regs.rb[0]` since D02. */
++
++/* The kernel uapi's `struct sigcontext`: the register file plus four reserved
++ * words (uapi/asm/sigcontext.h).  This is the exact type the kernel writes as
++ * `ucontext.uc_mcontext` (2080 B) and reads back in rt_sigreturn, so it — not
++ * the bare 2048-byte mcontext_t — is what `ucontext_t.uc_mcontext` must be:
++ * sizeof(ucontext_t) then equals the kernel's 2248 instead of falling 32 B
++ * short (m20-infra-028 D02).  Defined unconditionally: ucontext_t is part of
++ * the POSIX signal interface and cannot depend on _GNU_SOURCE. */
++struct sigcontext {
++	mcontext_t regs;
++	unsigned long __unused[4];
++};
 +
 +#if defined(_GNU_SOURCE) || defined(_BSD_SOURCE)
 +typedef unsigned long greg_t;
 +typedef unsigned long gregset_t[64];
 +typedef unsigned long fpregset_t[64];
-+
-+/* The kernel uapi's `struct sigcontext`: the register file plus four reserved
-+ * words (uapi/asm/sigcontext.h).  mcontext_t above is the same 2048-byte
-+ * image without the reservation, which is what `uc_mcontext` holds; keep the
-+ * two in step by defining one in terms of the other. */
-+struct sigcontext {
-+	mcontext_t regs;
-+	unsigned long __unused[4];
-+};
 +#endif
 +
 +struct sigaltstack {
@@ -119,7 +127,7 @@ index 0000000..a65c434
 +	struct __ucontext *uc_link;
 +	stack_t uc_stack;
 +	sigset_t uc_sigmask;
-+	mcontext_t uc_mcontext;
++	struct sigcontext uc_mcontext;
 +} ucontext_t;
 +
 +#define SA_NOCLDSTOP 1

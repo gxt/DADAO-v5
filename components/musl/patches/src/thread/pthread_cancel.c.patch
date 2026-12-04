@@ -1,0 +1,22 @@
+diff --git a/src/thread/pthread_cancel.c b/src/thread/pthread_cancel.c
+index 139a6fc..f09f116 100644
+--- a/src/thread/pthread_cancel.c
++++ b/src/thread/pthread_cancel.c
+@@ -49,7 +49,7 @@ static void cancel_handler(int sig, siginfo_t *si, void *ctx)
+ {
+ 	pthread_t self = __pthread_self();
+ 	ucontext_t *uc = ctx;
+-	uintptr_t pc = uc->uc_mcontext.MC_PC;
++	uintptr_t pc = uc->uc_mcontext.regs.MC_PC;
+ 
+ 	a_barrier();
+ 	if (!self->cancel || self->canceldisable == PTHREAD_CANCEL_DISABLE) return;
+@@ -62,7 +62,7 @@ static void cancel_handler(int sig, siginfo_t *si, void *ctx)
+ 	}
+ 
+ 	if (pc >= (uintptr_t)__cp_begin && pc < (uintptr_t)__cp_end) {
+-		uc->uc_mcontext.MC_PC = (uintptr_t)__cp_cancel;
++		uc->uc_mcontext.regs.MC_PC = (uintptr_t)__cp_cancel;
+ #ifdef CANCEL_GOT
+ 		uc->uc_mcontext.MC_GOT = CANCEL_GOT;
+ #endif
