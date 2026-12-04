@@ -129,6 +129,9 @@ COMPONENTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "sysroot": ("target sysroot + the musl/picolibc build trees it is built from",
                 (".dadao/dadao-unknown-elf", ".work/source/musl",
                  ".work/source/picolibc")),
+    # The tree itself is fixed here; the `run` path narrows the component to the
+    # *actual* build root before registering (private `DADAO_LINUX_BUILD` root =>
+    # component_of() is None => nothing registered, ISS-m20-552).
     "linux": ("Linux kernel build tree",
               (".work/build/linux",)),
     # m14-linux-030: the busybox build is in-tree (kbuild), so the source tree
@@ -775,13 +778,43 @@ def cmd_run(args: argparse.Namespace) -> int:
         _say("run: no command given")
         return 2
     comps = _clean_components(args.component)
+    # ISS-m20-552: the Makefile keeps `linux` in WRITER_TARGET_COMPONENTS for the
+    # three kernel targets (one table, no Makefile change), but what gets
+    # *registered* must follow the build root the command actually writes --
+    # the same grain as the three self-registering entries (ISS-462): shared
+    # tree (`.work/build/linux`) => "linux"; a private `DADAO_LINUX_BUILD` root
+    # => component_of() is None => register nothing, so a private build runs in
+    # parallel with the shared writer/reader instead of faking a conflict.  The
+    # import is lazy (no writer_guard -> tools.linux dependency; `--help` /
+    # `--self-test` stay standalone) and any failure keeps the shared component
+    # (fail closed, never silently unguarded).  An empty list registers nothing:
+    # `begin` is skipped and the registry is not touched at all, the command
+    # still runs.
+    if "linux" in comps:
+        try:
+            if str(_REPO) not in sys.path:
+                sys.path.insert(0, str(_REPO))
+            from tools.linux import paths as linux_paths  # noqa: WPS433
+
+            derived = component_of(linux_paths.linux_build_dir())
+        except (Exception, SystemExit) as exc:   # no tools.linux / manifest unusable
+            _say(f"WARNING: cannot derive the linux build root ({exc}); keeping "
+                 f"the shared 'linux' component (fail closed)")
+            derived = "linux"
+        if derived != "linux":
+            _say(f"linux build root is not the shared guarded tree "
+                 f"(component_of -> {derived}); not registering a writer for "
+                 f"'linux' (private build roots are parallel-safe)")
+        comps = [c for c in comps if not (c == "linux" and derived != "linux")]
     state = state_dir(args.state_dir)
-    try:
-        paths = begin(state, comps, args.target or cmd[0], args.duration, cmd)
-    except OSError as exc:
-        _say(f"UNAVAILABLE {state}: {exc} -- refusing to run '{args.target}' "
-             f"without a writer registry (rc={EXIT_UNAVAILABLE})")
-        return EXIT_UNAVAILABLE
+    paths: list[Path] = []
+    if comps:                       # nothing to register => registry untouched
+        try:
+            paths = begin(state, comps, args.target or cmd[0], args.duration, cmd)
+        except OSError as exc:
+            _say(f"UNAVAILABLE {state}: {exc} -- refusing to run '{args.target}' "
+                 f"without a writer registry (rc={EXIT_UNAVAILABLE})")
+            return EXIT_UNAVAILABLE
     previous = {}
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         previous[sig] = signal.getsignal(sig)

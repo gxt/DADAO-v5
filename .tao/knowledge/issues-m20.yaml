@@ -1924,9 +1924,9 @@
   scope:
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-034
   title: >-
     【P3】`m20-infra-032` 只把「构建树粒度」落到**入口自登记**（`make_defconfig/vmlinux/initramfs`
     按 `component_of(linux_build_dir())` 派生，私有根 None 不登记）；但 Makefile 目标级

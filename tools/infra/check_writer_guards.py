@@ -31,7 +31,8 @@ Plus the wiring that keeps the above from rotting (mechanical, reachable FAIL):
   S1  every declared batch/evidence entry still calls
       ``writer_guard.start_guard`` *and* ``writer_guard.finish_guard``; the
       kernel suite also re-baselines *after* its own kernel build (ISS-m20-087:
-      the snapshot must not predate the build);
+      the snapshot must not predate the build); every listed entry file still
+      exists (a removed file is a stale inventory row, not a pass);
   S2  ``Makefile``'s ``WRITER_TARGET_COMPONENTS`` covers every gate-locked
       target that writes the shared trees (``build-*`` / ``install-*``), names
       only known components, and every guarded target is gate-locked;
@@ -44,6 +45,12 @@ Plus the wiring that keeps the above from rotting (mechanical, reachable FAIL):
       (``writer_guard.component_of(...)``), never a hardcoded ``"linux"`` --
       a direct call (probe/suite) bypasses the ``make`` wrapper, so the entry
       itself must be the writer.
+  S6  the ``make``-side ``run`` path (``writer_guard.py cmd_run``) applies the
+      same grain to the ``linux`` component: it derives the component from the
+      actual build root before registering, so ``make linux-*`` with a private
+      ``DADAO_LINUX_BUILD`` root registers nothing and runs in parallel with a
+      shared writer/reader (ISS-m20-552).  Both branches are exercised live:
+      private root => no extra record, shared root => an extra record.
 
 Usage:  python3 tools/infra/check_writer_guards.py [--keep] [--verbose]
 Exit:   0 = PASS, 1 = FAIL.
@@ -85,7 +92,10 @@ READER_ENTRIES = [
     "tests/unit/gem5/check_tiny_hmon.py",
     "tests/ee-tiny/run_picolibc_tests_tiny.py",
     "tools/qemu/user_mode_smoke.py",
-    "tools/qemu/semantics_gate.py",
+    # m20-chipyard-018 (fd56e7ac9) retired the YAML execution path of
+    # `tools/qemu/semantics_gate.py`: it now only reaches `--form-check`
+    # (static reads of `components/qemu/patches` + `tools/**` text), never a
+    # guarded binary, so it cannot be a read-guard entry any more.
     "tools/qemu/k0_boot_probe.py",
     # ISS-left-016: the kernel suite reads the shared linux build tree.
     "tools/linux/suite/run_suite.py",
@@ -204,6 +214,16 @@ def _stub_binary(path: Path, marker: Path) -> None:
     path.chmod(0o755)
 
 
+def _function_body(text: str, name: str) -> str:
+    """Source of one top-level ``def <name>`` (up to the next top-level block)."""
+    match = re.search(rf"^def {re.escape(name)}\(", text, re.MULTILINE)
+    if not match:
+        return ""
+    rest = text[match.end():]
+    end = re.search(r"^(def |class |if __name__)", rest, re.MULTILINE)
+    return rest[:end.start()] if end else rest
+
+
 # ---------------------------------------------------------------------------
 # static wiring (S1-S5)
 # ---------------------------------------------------------------------------
@@ -232,6 +252,14 @@ def static_checks(rep: Report) -> None:
     ordered = None not in (build, refresh, boot) and build < refresh < boot
     rep.check("S1b run_suite refresh after own build", ordered,
               f"build={build} refresh={refresh} boot={boot}")
+    # Anti-drift (m20-chipyard-018 removed `semantics_gate.py`'s execution path
+    # but the entry stayed listed => S1 red on master): a listed entry that no
+    # longer exists is a stale inventory row, never a pass.
+    gone = [rel for rel in READER_ENTRIES + WRITER_ENTRIES
+            if not (REPO / rel).is_file()]
+    rep.check("S1c listed-entry-files-exist", not gone,
+              f"lists={len(READER_ENTRIES)}+{len(WRITER_ENTRIES)} (live count), "
+              f"missing-files={gone or 0}")
 
     print("S2 Makefile writer table covers the shared-tree writers", flush=True)
     text = _read(MAKEFILE)
@@ -313,6 +341,65 @@ def static_checks(rep: Report) -> None:
     rep.check("S5c no-hardcoded-linux-component", not hardcoded,
               f"entries={len(WRITER_ENTRIES)} (live count), "
               f"hardcoded={hardcoded or 0}")
+
+
+def check_s6(rep: Report, tmp: Path, env: dict) -> None:
+    """S6: the ``run`` path narrows ``linux`` to the actual build root.
+
+    ``make linux-*`` still hands ``--component linux`` down from
+    ``WRITER_TARGET_COMPONENTS`` (that table is not changed); the registry must
+    nevertheless follow the build root: private ``DADAO_LINUX_BUILD`` root =>
+    nothing registered (parallel-safe), shared tree => registered.  Proven by
+    running the real CLI twice with a live shared writer, each probe asserting
+    from *inside* the run that its own record (non-``linux.json``) is
+    absent/present -- so a regression to unconditional registration flips both.
+    """
+    print("S6 run path derives the linux component from the build root", flush=True)
+    state = Path(env[ENV_STATE])
+    code = "\n".join(line.split("#", 1)[0]
+                     for line in _function_body(_read(GUARD), "cmd_run").splitlines())
+    derivation = "component_of(" in code or "DADAO_LINUX_BUILD" in code
+    rep.check("S6a run-path-derives-linux-from-build-root", derivation,
+              f"cmd_run code lines={len([l for l in code.splitlines() if l.strip()])} "
+              f"(live count), derivation={derivation}")
+
+    for leftover in state.glob("linux*.json"):
+        leftover.unlink()
+    private = tmp / "private-linux-build"
+    private.mkdir(parents=True, exist_ok=True)
+    holder = _spawn_writer(env, "linux", 10.0)
+    try:
+        # inside the run: list the records *this* writer registered (the holder
+        # owns the canonical `linux.json`, a second shared-root writer gets
+        # `linux.<pid>.json`); exit 3 when the observed set is not the wanted one.
+        probe_code = (
+            "import glob, os, sys\n"
+            "want, state = sys.argv[1], sys.argv[2]\n"
+            "extra = sorted(os.path.basename(p) for p in "
+            "glob.glob(os.path.join(state, 'linux*.json'))\n"
+            "               if os.path.basename(p) != 'linux.json')\n"
+            "print('registered-records', extra)\n"
+            "sys.exit(0 if (extra if want == 'some' else not extra) else 3)\n")
+
+        def probe(want: str, extra_env: dict) -> subprocess.CompletedProcess:
+            return _run([sys.executable, str(GUARD), "run",
+                         "--component", "linux", "--target", f"s6-{want}", "--",
+                         sys.executable, "-c", probe_code, want, str(state)],
+                        dict(env, **extra_env))
+
+        p = probe("none", {"DADAO_LINUX_BUILD": str(private)})
+        skipped = "not registering a writer for 'linux'" in p.stderr
+        rep.check("S6b private-root-registers-nothing-and-runs",
+                  p.returncode == 0 and skipped and "REFUSED" not in p.stderr,
+                  f"rc={p.returncode} (want 0), skip-msg={skipped}, "
+                  f"refused={'REFUSED' in p.stderr}")
+        q = probe("some", {})
+        rep.check("S6c shared-root-still-registers",
+                  q.returncode == 0 and "REFUSED" not in q.stderr,
+                  f"rc={q.returncode} (want 0), "
+                  f"refused={'REFUSED' in q.stderr}")
+    finally:
+        holder.wait(timeout=30)
 
 
 # ---------------------------------------------------------------------------
@@ -553,6 +640,7 @@ def main(argv: list[str] | None = None) -> int:
         check_w3(rep, tmp, env)
         check_w4(rep, tmp, env)
         check_w5(rep, tmp, env)
+        check_s6(rep, tmp, env)
     finally:
         if args.keep:
             print(f"temp tree kept: {tmp}", flush=True)
