@@ -26,25 +26,6 @@
 - 已做：`tools/integ/cfx3` → `tools/testcases/integ/cfx3` 随 `m20-integ-010` 迁移（对齐既有文档）。
 
 
-## N1. M12 spec 口径残留（`spec-003`/`spec-004` 未覆盖项，9 条，**待裁**）
-
-> 2026-11-29 整理时**未逐条复核**：#9/#10 可能与 `tests/data/cfx/cfx-register-matrix.tsv` 的 `reserved`/`not-applicable` 口径、以及 spec 0.8.1 已有交叠。裁定前先按现行 spec 复核一遍，再逐条裁。
-
-- #9 `cfx2rd`/`cfx2rc` 到**保留** cfxha ⇒ `ILLI`（`Kaiwu` 现只说「不存在 cfx 寄存器 ⇒ `CFXREG`」，与 `DADAO-12 §5.2(一)` 冲突）
-- #10 reserved 集 —— **已落地（2026-11-29，用户裁「统一写单区间」）**：现行口径 = `6–14、16–31、33–60`；spec/契约/legality 已统一，`contract-see:52` 的 `35`–`61` 笔误一并修正。
-- #6 退出码由 hmon handler 生成（`§7.1` 只定编码、未定生成方）
-- #3 Tiny 的 hmon 镜像装载路径（与 R13 绑定）
-- `excp_cause_info` 覆盖：`Kaiwu §4.4` 5 项 vs `DADAO-13 §2` 11 项
-- `escape` 返回 cfx 取自「异常帧」，但寄存器表无 `prev_cfx` 保存寄存器（实现镜像 QEMU/Node 保持目标 cfx）
-- Tiny `cfx_power` 的 cg7（BootROM start/size）与 `cg8 rc1`（power ctrl，WO）无正文
-- Tiny `switch_run_mode` 写非 hypv 值：寄存器 RW 但无强制路径
-- **`spec-004` 候选**：Vast 的同步异常仍是 staged 机器 fault（`DADAO-12 §5.2(一)` 要求进向量），5 个 arch 探针 oracle 依赖旧口径；统一需同步改 qemu/gem5 + 探针
-
-## N31. 窄 `lr` 的 IDL/执行机不一致（D3，**待裁**）
-
-- **D3**：窄 `lr` 9 条（`.b/.w/.t` 各 `nn/an/ar/nr`）IDL 按用户 2026-11-19 裁定只写低 W 位，而三执行机仍整 64 位零扩展 ⇒ 需确认是否统一为「整 64 位零扩展」并同步 IDL/契约。
-- D1（`jump`/`br.*` 写回 64 位）、D2（8 条 rf 对齐守卫）已由 `m15-idl-021` 收口，不再跟踪。
-
 ## N43. `escape` 重编码提案（**暂缓**，用户 2026-11-24）
 
 **2026-11-24 追加（用户原话，仅记录、暂不讨论）**：`escape` 的格式**可能改为** `escape cfxHA, cgHB, rcHC, immu6`；**后六位（`immu6`）是 one-hot**。
@@ -108,18 +89,11 @@
 - **VERSION 写者（2026-11-28 已定）**：`VERSION=1` 由**宿主测试工具**（`tools/testcases` 的镜像构建/运行脚本，在交付模拟器前写平坦镜像）写入；三平台装载语义不变，天然一致。
 - **已知漏项**：chipyard 的 `fpga/fpga-shells/xilinx/` **没有 Genesys2**（只有 vc707/arty/arty_a7_100/nexys_video/vcu118/zcu102/alinx_axku040）⇒ 需新写 shell。
 
-## N7. cfx 待实现范围（**待裁**）
+## N10. CFX 审计保留的未决项（**部分已解决；仅剩 `cfx_pmem_exist` 待裁**）
 
-- 已实现：umon / jmon / smon / hmon / ptw / pmem / time / hart / power / cache / uart（0.8.1）；`cfx_llc` 已删除；多 hart 已裁「不实现」。
-- **仅剩**：IPI 未定义（全仓无 `cfx_ipi`）。
+> 2026-12-04 审计：IPI（整族删除）、TLB fill（K3 已定并实现）、UART 实例语义（UART32/33 + cg16）均已解决并从本条移除。
 
-## N10. CFX 审计保留的未决项（**待裁**）
-
-- IPI：只有接收端，没有发送服务/寄存器。
-- TLB：此前实现只覆盖 invalid、没有 fill；K3 已定「先定义再实现」。
-- `cfx_pmem_exist`：SEE 与 SBI 语义不一致。
-- UART：实例号/索引语义未定义（Linux 阶段暂缓）。
-- 下一步：确认哪些进入 Linux 前任务；不恢复已删除的审计文件。
+- **仍成立**：`cfx_pmem_exist` 的 SEE/SBI 语义不一致——SEE `DADAO-12 §4.9` 未定义编码/位宽/与 64 个 `pmem_start/size` 槽的对应；SBI `DADAO-22 §PM` 仍写 TODO（按位图统计置 1 位数）；当前只有测试机约定「64 区域全 1」。需定义位图编码（或改为数量字段）。
 
 ## N44. TSI ↔ cfx_power 的交互（**已定 2026-12-01**）
 
@@ -153,11 +127,11 @@
   4. `BLOCKED`/超时语义（host 侧超时，板上不超时）
   5. 与现有 semihosting `SYS_EXIT`/signature 的关系（并存迁移，还是逐步替换）
 
-## N46. cfx_uart 是否开启（**待裁**）
+## N46. `cfx_uart`（**开启已定；仅剩寄存器表待补**）
 
-- **候选**：开"最小轮询版"= `cfxha 62`、`exist=1`、仅 uart0、固定 115200 8N1、TX/RX/status、无中断/多实例；或 M19 不开，继续 TSI + signature。
-- **前置**：`N10` 实例号语义（uart1–31 读什么）、cfx_uart 寄存器表（spec §4.11 只说"参照硬件协议"）、物理 UART 与 TSI 的复用（分时 / 第二根 / 帧复用）。
-- **影响**：`DADAO-12 §4.11`、QEMU/gem5/RTL、测试 console；建议不把测试结果通道绑到 cfx_uart（未裁）。
+> 2026-12-04 审计：开启决定已落地——Vast 实现 `cfx61`（UART32/33 + `cg16` 中断面）、Tiny 不实现；`exist=1` 与矩阵一致；物理 USB-UART 归 TSI，Tiny 不实例化 `cfx_uart`，无复用冲突。
+
+- **仍成立**：`DADAO-12 §4.11` 对 UART32/33 只写「参照硬件协议」，**无寄存器字段/波特率/status 定义**，也没有对应的 UART 契约。Linux 驱动已迁（`m20-linux-001`），但 spec 正文仍空。需补寄存器表并考虑是否新立 UART 契约。
 
 ## N47. fesvr 移植范围与 TSI 64 位/大端口径（**已定 2026-12-01**）
 
@@ -206,11 +180,11 @@
 - **ISS-549（RASOF 用例 tohost 客户端用 `call` 打转）**：选 **A —— 客户端改非 `call` 入口**（直接跳转 + 手工保存返回点），ABI 与仿真 trap 路径不变。任务 `m19-testcases-010`。
 - **100 MHz 收敛**：**现在恢复**（当前 −7.702）。先派 architect 设计两刀（live 译码/写回锥、fpSlow 段 C），再立册实现；不得未设计就立任务。
 
-## N48. 测试向量与三平台迁移（**待办**；用户 2026-11-24）
+## N48. 三平台迁移的遗留（**仅剩 Tiny 动态堆预算**）
 
-- **已定方向**：M16/M17 收尾后统一调整 Tiny 配置与所有测试程序布局；不把 FPGA 与 Verilator 做成两套。存储后端是否必须同构未定（建议功能一致、实现可不同）。
-- **待办**：迁移清单/顺序——`contracts/machine.yaml` → `runtime.yaml` → `machine-tiny.inc`/`.lds`/`tests/inst` 固定偏移 → QEMU/gem5 机器 → RTL → 门控；`+loadmem`/`WumingLoadMem` 是否退役、Verilator 是否改用 `SimTSI`。
-- **待裁**：QEMU/gem5 是否也走 TSI，还是保留各自 loader；256 KiB 下栈/堆的预算（软件布局）。
+> 2026-12-04 审计：迁移清单已完成（`contracts/machine.yaml`/`exec-envs.yaml`/`tests-matrix.yaml`、`runtime.yaml`、`machine-tiny.inc`、`tests_inst_tiny.lds`、三平台几何）。QEMU/gem5 保留各自 loader 已由 `exec-envs.yaml` 的 `load.kind` 固化（TSI 仅用于 Tiny 板上通道）。栈已冻结（Tiny 24 KiB、SP=0x3F000）。
+
+- **仍成立**：Tiny **动态堆（malloc/sbrk）** 在 256 KiB 内的区域/上限与 24 KiB 栈的关系未定；`tests_freestanding_tiny.lds` 明写静态镜像无堆、动态堆需另行布局；`SYS_HEAPINFO` 目前返回 0（Tiny 未定）。
 
 # M20
 
