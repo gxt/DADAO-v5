@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m19-integ-004 | 4–8 h | `cfx_umon`/`cfx_power` 调用点收口（linux/picolibc/tools）｜**等组件写者空闲** |
 | m19-chipyard-025 | 8–16 h | 多放核 re-arm + settle 探测（38 s → 6–8 s/例）｜**等 chipyard-024** |
 | m19-fpga-012 | 4–6 h | Embench-IoT 19 例上板｜**等 fpga-011 + testcases-016** |
 | m19-fpga-013 | 2–4 h | ansibench 4 件 + 两个探针上板｜**等 fpga-011** |
