@@ -10,8 +10,6 @@
 >
 > 标记：**待裁** = 需用户拍板；**待办** = 方向已定、只差执行；**暂缓** = 用户明确要求以后再说。
 
-# 未决项
-
 # M19
 
 > **定位**：FPGA-Tiny（Genesys2 `XC7K325T`，无 DDR、裸机）——先打通 Vivado 流程 + 板上签名回传 + 真实周期/资源实测；**第一次只上 wuming**。任务与状态见 `milestones-m19.md`，open issue 见 `issues-m19.yaml`。
