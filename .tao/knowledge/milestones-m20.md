@@ -27,6 +27,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-linux-018 | 2026-12-04 17:26 | 6–8 h | LTP 阶段 1：mm/fs/syscalls-ipc/sched 267 候选 |
 | m20-linux-017 | 2026-12-04 17:20 | 4–6 h | 内核启动信息清理 + 一键 busybox shell |
 | m20-testcases-056 | 2026-12-04 16:46 | 3–5 h | smoke 代表集按三平台重选 |
 | m20-testcases-057 | 2026-12-04 16:46 | 6–8 h | platforms 迁 profiles（tiny/vast/user） |
