@@ -21,14 +21,14 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-infra-027 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（sa_mask/scope_id/sockopt/MINSIGSTKSZ/shminfo） |
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
-| m20-infra-026 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-026 | 2026-12-04 10:14 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
+| m20-infra-027 | 2026-12-04 10:14 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（D16–D20） |
 
 ## 已验证
 
