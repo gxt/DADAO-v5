@@ -6,7 +6,7 @@
 **可并行分片**：否（单点：`tests/arch.yaml` + `Makefile` `_locked-check-arch-smoke` + `l2_run.py` arch qemu 池 + 文档，单一写者强串行）
 **预估**：3–5 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（QEMU/gem5/chipyard 三承载；chipyard RTL 不进 L2/L3，按需私有 sim 证据）
 
 ## 背景

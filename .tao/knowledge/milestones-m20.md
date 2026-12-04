@@ -29,12 +29,12 @@
 | m20-linux-020 | 2026-12-04 19:24 | 1–2 天 | LTP 阶段 3：其余 60 子集盘点与可跑项执行 |
 | m20-linux-019 | 2026-12-04 19:18 | 1–2 天 | LTP 阶段 2：syscalls 1922 条分批（文件隔离） |
 | m20-linux-018 | 2026-12-04 17:26 | 6–8 h | LTP 阶段 1：mm/fs/syscalls-ipc/sched 267 候选 |
-| m20-testcases-056 | 2026-12-04 16:46 | 3–5 h | smoke 代表集按三平台重选 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-056 | 2026-12-04 20:09 | smoke 代表集按三平台重选（QEMU 11/gem5 2/RTL 2） |
 | m20-chipyard-019 | 2026-12-04 19:47 | canonical hex 回灌 + 共享 sim 重建（关 699） |
 | m20-testcases-059 | 2026-12-04 19:43 | rwii 注释审计 + or.w wp1 掩码 + set.zw 对称补齐 |
 | m20-linux-017 | 2026-12-04 19:08 | 内核启动信息清理 + 一键 busybox shell（make linux-shell） |
