@@ -9,6 +9,12 @@
 #   - `.work/`、`.cache/` 是 gitignore，`clean -fd` 不会删（不加 -x）。
 #   - 节点上若有本地改动，会先打印清单再丢弃（符合「节点不承担仓库修改」）。
 #
+# 并发（ISS-m20-763）：bundle 名带 PID + 纳秒时间戳，本地与节点侧都用这个唯一名；
+# 两个会话同时同步同一节点时互不覆盖（固定名会被 `git bundle` 的 `.lock` 拒绝，
+# 或多个会话 scp/fetch 同一个正在写的文件 ⇒ rc=128）。本地 bundle 退出时删除。
+# 节点侧的 fetch/reset/clean 与组件重放仍共用同一个工作树，故整段用 `flock`
+# 串行化（等待而不是失败；不得靠重试掩盖）。
+#
 # `--reset-components`（ISS-left-017）：**仓库**同步干净不等于**组件源树**可重放。
 # 节点 `.work/source/<c>` 停在旧的 `dadao: <c> patch series` 提交时，
 # `apply_series --component <c>` 会以「HEAD is neither base nor base+1 …」拒绝，整个
@@ -29,7 +35,7 @@
 set -euo pipefail
 
 usage() {
-    sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -53,7 +59,12 @@ cd "$ROOT"
 HOSTS="${HOSTS_ARG:-${DADAO_NODES:-}}"
 REMOTE_REPO="${REPO:-}"
 BUNDLE_DIR="$ROOT/.work/node-sync"
-BUNDLE="$BUNDLE_DIR/DADAO-v5-master.bundle"
+# Unique per process: concurrent sessions must never share a bundle path
+# (ISS-m20-763).  The remote name is derived from it, so the node fetch below
+# reads this run's bundle only.
+BUNDLE_BASENAME="DADAO-v5-master.$$.$(date +%s%N).bundle"
+BUNDLE="$BUNDLE_DIR/$BUNDLE_BASENAME"
+trap 'rm -f "$BUNDLE"' EXIT
 PYTHON="${PYTHON:-python3}"
 
 if [ -z "$HOSTS" ]; then
@@ -84,7 +95,7 @@ mkdir -p "$BUNDLE_DIR"
 LOCAL_HEAD="$(git rev-parse master)"
 echo "sync-node-repo: local master = $LOCAL_HEAD"
 git bundle create "$BUNDLE" master >/dev/null
-echo "sync-node-repo: bundle = $BUNDLE ($(du -h "$BUNDLE" | cut -f1))"
+echo "sync-node-repo: bundle = $BUNDLE ($(du -h "$BUNDLE" | cut -f1)) head=$(git bundle list-heads "$BUNDLE" | awk '{print $1}')"
 
 fail=0
 IFS=',' read -ra ARR <<< "$HOSTS"
@@ -92,18 +103,24 @@ for host in "${ARR[@]}"; do
     host="${host// /}"
     [ -n "$host" ] || continue
     echo "---- $host"
-    scp -q "$BUNDLE" "$host:DADAO-v5-master.bundle"
+    scp -q "$BUNDLE" "$host:$BUNDLE_BASENAME"
     if ! ssh -o BatchMode=yes "$host" \
-        "REMOTE_REPO='$REMOTE_REPO' WANT='$LOCAL_HEAD' COMPONENTS='$COMPONENTS' REBUILD='${REBUILD:-0}' bash -s" <<'EOF'
+        "REMOTE_REPO='$REMOTE_REPO' WANT='$LOCAL_HEAD' BUNDLE='$BUNDLE_BASENAME' COMPONENTS='$COMPONENTS' REBUILD='${REBUILD:-0}' bash -s" <<'EOF'
 set -euo pipefail
+# One writer per node worktree: a second concurrent sync waits here instead of
+# racing the index (`index.lock`) or a component replay (ISS-m20-763).
+exec 9>"$HOME/.dadao-sync.lock"
+flock -w 1800 9
 target="${REMOTE_REPO:-$HOME/DADAO-v5}"
+bundle="$HOME/$BUNDLE"
+trap 'rm -f "$bundle"' EXIT
 cd "$target"
 dirty="$(git status --porcelain -uall | wc -l)"
 if [ "$dirty" -ne 0 ]; then
     echo "  [warn] 节点工作树不干净（$dirty 项），将被 reset+clean 丢弃："
     git status --porcelain -uall | head -10 | sed 's/^/    /'
 fi
-git fetch ~/DADAO-v5-master.bundle master >/dev/null 2>&1
+git fetch "$bundle" master >/dev/null 2>&1
 git reset --hard FETCH_HEAD >/dev/null
 git clean -fd >/dev/null
 node_head="$(git rev-parse HEAD)"

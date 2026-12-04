@@ -6,7 +6,7 @@
 **可并行分片**：否（两处改动集中在 `tools/infra/check_patch_tree.py` + `tools/infra/sync_node_repo.sh` 两个脚本 + `nodes.md §3.4` + issue 台账；同一门控/同步脚本不可并行，且 `运行期 node-sync 目录` 的并发竞态恰是本件要修的）
 **预估**：3–4 h（① source-state 内容断言约 1.5–2 h；③ bundle 并发修复 + 自测约 1 h；④ 文档 + 收尾 0.5 h）
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地（主控机；改 `tools/infra/` 两个脚本 + 文档；可达 FAIL 用私有树伪造，ics160 现状作真实反例佐证）
 
 ## 背景
@@ -41,7 +41,7 @@
 ### 3. `sync_node_repo.sh` bundle 并发修复 + 两会话并发自测
 
 - 把固定 `BUNDLE="$BUNDLE_DIR/DADAO-v5-master.bundle"` 改为**带唯一后缀**（`$$` PID + 时间戳，或 `mktemp` 先写临时文件再原子 `mv` 到唯一名），使两会话并发互不覆盖、不再触发 `Refusing to create empty bundle`。
-- scp 远端文件名随本机 bundle 名派生（或 scp 后远端用固定名）；保持远端 `git fetch ~/DADAO-v5-master.bundle master` 不变（远端文件名可固定，本机 bundle 名唯一即可；若改远端名须同步改远端 fetch 行）。
+- scp 远端文件名随本机 bundle 名派生（或 scp 后远端用固定名）；远端 `git fetch <bundle> master` 行随远端文件名同步（本机 bundle 名唯一；若改远端名须同步改远端 fetch 行）。
 - **并发自测**：两会话（两个 `sync_node_repo.sh` 进程）同时跑同一 host，均 rc=0、各自 bundle 落盘且 md5 一致（同一 master HEAD）；贴两次并发实测输出与 rc。
 - **可达 FAIL**：修前用固定名并发必现 `rc=128`（或至少其一非零），修后两会话都 0（贴两轮对比输出）。
 
@@ -76,14 +76,60 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：证据 `run.sh` 29/29 PASS；`make check-patch-tree` rc=0（`12 patch set(s), 480 patches OK`）；`--source-state` 12/12 `OK content=OK`，wall 3.32–3.47 s（旧 1.12–1.13 s，增量 ≈2.2 s）；全量 check 6.69 s（旧 13.51 s）；`check_tasks`/`check_issues` rc=0。
+**修改文件**：`tools/infra/check_patch_tree.py`、`tools/infra/sync_node_repo.sh`、`.tao/knowledge/nodes.md`、`.tao/knowledge/issues-m20.yaml`（762/763 closed）、`manifests/issues-counts.lock.toml`（--update：m20 open 0 / closed 152）；证据为运行期证据目录内的 `run.sh` 与日志（不入库）。
 **验收结果**：
+- 可达 FAIL：私有树伪造 `base+1` 缺 6 文件（common-semi.h/console.h/linux-user/elfload.c/arm-compat-semi.c/console.c/syscalls.c）⇒ 旧脚本 rc=0 打印 OK、新脚本 rc=1 点名 6 路径；改内容命中 `differs`；cp+md5/tree-hash 还原后回绿。
+- bundle 并发：修前固定名并发第 1 轮 rc=(128,0)，`fatal: Unable to create …DADAO-v5-master.bundle.lock: File exists`；修后 6 轮×2 全部 rc=0、12 条 PASS、12 条节点 head=local master、无 `[fail]`。
+- 正例/反例/回绿与耗时证据见运行期证据目录内的 `run.sh`；除本任务书外改动仅 5 文件（`run.sh` 改动集对账通过）。
 **新发现/坑**：
-**遗留问题**：
+- `git bundle` 字节非确定（同一 master 连续两次创建 md5 不同），md5 不能判「同一 HEAD」；用 `git bundle list-heads` + 节点 HEAD 判。
+- 仅唯一 bundle 名仍会让两会话在节点 `index.lock` 上竞态（旧代码+唯一名实测第 3 轮失败），故节点 fetch/reset/replay 整段 `flock` 串行（等待，不重试）。
+- 内容检查若逐路径起 `cat-file`，`--source-state` 约 10 s；改为一次 `ls-files -s -z` + 一次 `cat-file --batch` 后增量 ≈2.2 s。
+- 期间 master 前进（m20-integ-014）且共享 qemu 源树被并发 replay，门控一度假红；replay 完成后回绿——单写者窗口内跑门控需重试确认。
+- ics160 qemu 源树仍为旧补丁集（tree `119d5b2d`，自 09:19 未再 `--reset-components`）；真实反例的 6 文件形态已在私有树精确复现。
+**第 1 轮返工处置**：阻断=完成区原第 80/84 行具体 `.work/**` 路径（`make check-knowledge-refs` rc=2）；修法=改为「运行期证据目录内 `run.sh`/日志」措辞；复验=`make check-knowledge-refs` rc=0、`check_issues` rc=0。
+**遗留问题**：无（本任务范围）。提醒：节点 qemu 源树需按 `nodes.md §3.4` 做 `--reset-components` 后再用于评测。
+**复核**：第 1 轮 Needs Revision（任务书路径）→ 第 2 轮 Accepted（2026-12-04；29/29、独立注入 return [] ⇒ 4 FAIL/还原绿、content 增量 2.2 s、bundle 6×2 全 0）
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
 
+- 审查范围：`check_patch_tree.py` 全部新增/改动函数、`sync_node_repo.sh` 全脚本、`nodes.md §3.4`、issue 台账与计数锁、`run.sh` 逐检查项。
+- 逻辑：`content_consistency_problems` 与断言④⑥同源（read-tree→apply --check→apply --cached），`--source-state` 只在 `clean && count==expected` 后比对；空 patch set 仍跳过；缺失/内容不符均点名路径。`source_state_verdict` 返回值含 porcelain，避免二次 `git status`。
+- 并发：本地 bundle 唯一名 + 退出删除；远端名由同一 basename 派生，`trap` 清理；`flock -w 1800` 覆盖 fetch/reset/clean 与组件重放（同一工作树单写者）。
+- 证据脚本：根目录按 `git rev-parse --show-toplevel` 推导并拒绝主工作树；默认/注入/并发前/并发后各自独立 phase 目录；断言计数由 manifest 现场派生；注入用 `cp`+md5+tree-hash 还原，未用 `git checkout/restore/stash`。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| 逐路径 `cat-file` 使 `--source-state` 增量约 10 s，超「<5 s 量级」 | ✅已修 | 改用一次 `ls-files -s -z` + 一次 `cat-file --batch` | 全量 `--source-state` 3.32–3.47 s（`m20-infra-036-perf.log`） |
+| 仅本地 bundle 唯一名时，两 scp 仍可能写远端同名文件 | ✅已修 | 远端文件名由本机 basename 派生，fetch 后 `trap` 删除 | 6 轮×2 并发全 rc=0（`concurrent-post/`） |
+| 唯一 bundle 名后两会话仍在节点 `index.lock` 竞态（实测 round3 rc=1） | ✅已修 | 节点侧整段 `flock` 串行化（等待，不重试） | 修后 6 轮×2 全 rc=0；修前对照 round1 rc=128 |
+| 私有树停在旧补丁集时 `private_source.sh` 幂等拒绝，证据脚本不可重复 | ✅已修 | 证据脚本每次先删任务私有树再重建 | `private source ready` rc=0（末次 run.sh） |
+| `usage()` 行号范围与新增头注释错位 | ✅已修 | `sed -n '2,32p'` | `--help` 输出完整、`bash -n` rc=0 |
+
+判决：无未修 finding，证据 29/29，任务置「待验收」。
+
 #### 第 1 轮 reviewer 验收
+
+- **独立重跑（分支树，命令均在仓库根执行）**：
+  - `make check-patch-tree` rc=0，`12 patch set(s), 480 patches OK`、0 problem；python3 全量 6.84 s（master 版 13.74 s）。
+  - `--source-state` 12/12 `OK` + `content=OK`、rc=0、3.40 s；master 版同命令 1.20 s 且 0 处 `content=` ⇒ 增量 ≈2.2 s（<5 s）。
+  - `make check-tasks` rc=0；`python3 tools/infra/check_issues.py` rc=0（3 open / 194 closed）；`--update` 后计数锁 m20 open 0 / closed 152，无额外文件改动。
+  - 运行期证据目录内 `run.sh` 自跑 **29/29 PASS（rc=0）**：私有树缺 6 文件 ⇒ 新脚本 rc=1 点名 6 路径 + `content=FAIL`，`git show master:` 旧脚本同树 rc=0 打印 OK；改内容 ⇒ `differs`；`cp`+md5+tree-hash 还原回绿；修前固定名并发第 1 轮 rc=(0,128) `fatal … .lock: File exists`；修后 6 轮×2 全 rc=0、12 条 `head=b988e0901…`（= 本地 master）、0 条 `[fail]`。
+  - 主工作树里执行同一 `run.sh` ⇒ `refusing to run in the main worktree` **rc=2**（ISS-left-019 判据成立）。
+  - **独立注入**：把 `content_consistency_problems` 改为提前 `return []` ⇒ 同一脚本 25/29、4 项 FAIL（red rc / names 6 / content=FAIL / differs）；`cp`+md5 还原（`b9376724…` 两侧相等）⇒ 回绿 29/29。
+- **约束核验**：`git diff --stat` 仅 6 项（5 文件 + 本任务书），无 apply/export、无其它门控、无 spec/contracts、无版本号；未提交 git；未用 checkout/restore/stash、未用 `pkill -f`；注入与并发各在独立 phase 目录。
+- **issue 与文档**：762/763 `status: closed` / `closed_in: M20` / `resolved_by: m20-infra-036`；`nodes.md §3.4` 已写 `--source-state` 新语义 + `make fetch` 前置 + bundle 并发说明；「md5 不能判 bundle 同一 HEAD」与 ics160 qemu 源树仍旧补丁集（我实测节点 `HEAD^{tree}=119d5b2d…` ≠ 主控期望 `7267b836…`，需按 §3.4 重置）均已落任务书正文，非口头。
+- **阻断（Needs Revision）**：`make check-knowledge-refs` **rc=2 FAIL**（`make check` 亦在该门控 Error 2 中止），而 master 基线同门控 rc=0 PASS；根因是本任务书第 80、84 行写死运行期证据目录的具体路径，命中 ISS-352「具体运行期目录引用一律不可复现」，并违反本任务书第 63 行自身硬约束（该门控在 L1 `_locked-check` 内）。**改法**：两处改回「运行期证据目录内的 `run.sh`」措辞、去掉具体路径，改后 `make check-knowledge-refs` 必须 rc=0。
+- **判决：Needs Revision**（唯一阻断 = 上述门控；内容校验、可达 FAIL、性能、bundle 并发、issue/计数、改动范围均核验通过）。
+
+#### 第 2 轮 reviewer 验收
+
+- **门控**：`make check-knowledge-refs` **rc=0**，`具体路径 (不可复现): 0`、`结果: PASS`（第 1 轮 rc=2 / 2 处）。
+- **路径扫描**：任务书全文无具体运行期/临时/家目录/宿主绝对路径，仅剩第 63 行规则原文与第 91 行返工说明里的 `.work/**` 占位形（非具体路径，门控亦判 0）。
+- **返工范围**：仅本任务书（`git diff --stat` 6 项不变，任务书 +41/−5）；5 个交付文件 md5 与第 1 轮逐一相同——`check_patch_tree.py` `b9376724…`、`sync_node_repo.sh` `eb942a26…`、`nodes.md` `573b3c45…`、`issues-m20.yaml` `e2b3a38b…`、`issues-counts.lock.toml` `3fcc87d3…`。
+- **issue**：`python3 tools/infra/check_issues.py` **rc=0**（3 open / 194 closed，约束 OK）；762/763 仍 `status: closed`、`closed_in: M20`、`resolved_by: m20-infra-036`。
+- 未提交 git；未用 `pkill -f`、`git checkout/restore/stash`；工作区快照 6 项与第 1 轮一致。
+- **判决：Accepted**（第 1 轮唯一阻断已消除，其余结论沿用第 1 轮重跑证据）。

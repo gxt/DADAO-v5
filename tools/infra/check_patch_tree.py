@@ -70,9 +70,13 @@ gitlink, and ``git apply --cached`` on a gitlink path fails with "does not
 exist in index").  The gitlink update lives only in the parent commit
 (assertion 10).
 
-``--source-state`` (E7) exposes assertions 7 and 8 alone as a module self-check
-to be run before and after touching a component: it prints HEAD / commit count /
-cleanliness and exits non-zero unless the E1 invariant holds.  It takes an
+``--source-state`` (E7) exposes assertions 7 and 8 plus the content comparison
+of assertion 6 as a module self-check to be run before and after touching a
+component: it prints HEAD / commit count / cleanliness and exits non-zero unless
+the E1 invariant holds **and** the patch set, applied to the base in a scratch
+index, reproduces the source worktree path by path.  State alone is not enough:
+a clean ``base+1`` tree that is missing part of the master patch set used to
+pass (``ISS-m20-762``), so the content verdict is now part of E7.  It takes an
 optional component name (``--source-state <component>``, ``m20-infra-003``) so a
 merge replay can check just the component it touched.  ``DADAO_SOURCE_ROOT``
 overrides the source root (private-tree checks); without it the root is exactly
@@ -439,6 +443,136 @@ def check_submodule_pin(
         )
 
 
+def content_consistency_problems(
+    label: str,
+    entries: list[str],
+    patches_dir: Path,
+    source: Path,
+    base: str,
+    *,
+    structure: bool,
+) -> list[str]:
+    """Assertions ④ (applies cleanly) and ⑥ (content) against *base*.
+
+    Applies the whole patch set to *base* in a scratch index (``GIT_INDEX_FILE``
+    in a temporary directory, so the caller's worktree/index is untouched), then
+    compares every affected path's blob with the file in *source*.  With
+    *structure* the converged C/C++/… blob is also checked for bracket balance
+    (ISS-left-008); ``--source-state`` passes ``False`` to stay a pure content
+    check without per-file notices.
+
+    Returns the problem strings (empty = OK); shared by ``check_patch_set``
+    (assertions ④/⑥) and ``--source-state`` (E7), ``ISS-m20-762``.
+    """
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory() as scratch:
+        env = dict(os.environ)
+        env["GIT_INDEX_FILE"] = str(Path(scratch) / "index")
+        subprocess.run(
+            ["git", "-C", str(source), "read-tree", base],
+            env=env, check=True, capture_output=True,
+        )
+        args = ["git", "-C", str(source), "apply", "--cached", "--check"]
+        args += [str(patches_dir / item) for item in entries]
+        result = subprocess.run(args, env=env, capture_output=True, text=True)
+        if result.returncode != 0:
+            problems.append(
+                f"assertion ④: patch set does not apply cleanly to base "
+                f"{base[:12]}: {result.stderr.strip()}"
+            )
+            return problems  # skip ⑥ if patches don't apply
+
+        # Re-apply with --cached (not just --check) to actually populate the index.
+        subprocess.run(
+            ["git", "-C", str(source), "read-tree", base],
+            env=env, check=True, capture_output=True,
+        )
+        apply_args = ["git", "-C", str(source), "apply", "--cached"]
+        apply_args += [str(patches_dir / item) for item in entries]
+        apply_result = subprocess.run(
+            apply_args, env=env, capture_output=True, text=True
+        )
+        if apply_result.returncode != 0:
+            # Should not happen since --check passed above, but be defensive.
+            problems.append(
+                f"assertion ⑥: scratch apply failed: {apply_result.stderr.strip()}"
+            )
+            return problems
+
+        affected_paths: list[str] = []
+        for item in entries:
+            patch = patches_dir / item
+            if not patch.is_file():
+                continue
+            _count, targets = patch_targets(patch)
+            affected_paths.extend(targets)
+
+        # One `ls-files` + one `cat-file --batch` for the whole set: spawning
+        # `cat-file` per path made the content check ~10 s on 12 sets
+        # (ISS-m20-762), so the blobs are fetched in a single process.
+        listed = subprocess.run(
+            ["git", "-C", str(source), "ls-files", "-s", "-z", "--", *affected_paths],
+            env=env, capture_output=True,
+        )
+        blob_oids: dict[str, str] = {}
+        for record in listed.stdout.split(b"\0"):
+            if not record:
+                continue
+            meta, _, raw_path = record.partition(b"\t")
+            fields = meta.split()
+            if len(fields) == 3:
+                blob_oids[raw_path.decode("utf-8", errors="surrogateescape")] = \
+                    fields[1].decode("ascii")
+        oids = sorted(set(blob_oids.values()))
+        blobs: dict[str, bytes] = {}
+        if oids:
+            batch = subprocess.run(
+                ["git", "-C", str(source), "cat-file", "--batch"],
+                env=env,
+                input="".join(f"{oid}\n" for oid in oids).encode("ascii"),
+                capture_output=True,
+            )
+            data, pos = batch.stdout, 0
+            for _oid in oids:
+                newline = data.index(b"\n", pos)
+                fields = data[pos:newline].split()
+                pos = newline + 1
+                if len(fields) != 3:
+                    continue  # "<oid> missing"
+                size = int(fields[2])
+                blobs[fields[0].decode("ascii")] = data[pos:pos + size]
+                pos += size + 1  # blob payload + trailing newline
+
+        for target_path in affected_paths:
+            work_file = source / target_path
+            oid = blob_oids.get(target_path)
+            if oid is None:
+                problems.append(
+                    f"assertion ⑥: cannot read :{target_path} from scratch index"
+                )
+                continue
+            if not work_file.exists():
+                problems.append(
+                    f"assertion ⑥: {target_path} exists in patched index "
+                    f"but missing from the source worktree"
+                )
+                continue
+            idx_content = blobs[oid].decode("utf-8", errors="replace")
+            if structure:
+                if Path(target_path).suffix in STRUCTURE_SUFFIXES:
+                    for problem in code_structure_problems(target_path, idx_content):
+                        problems.append(f"assertion ⑥: {problem}")
+                else:
+                    structure_skip_notice(label, target_path)
+            work_content = work_file.read_text(encoding="utf-8", errors="replace")
+            if idx_content != work_content:
+                problems.append(
+                    f"assertion ⑥: {target_path}: patched-index blob "
+                    f"differs from the source worktree (patch does not reproduce worktree)"
+                )
+    return problems
+
+
 def check_patch_set(
     label: str,
     series_path: Path,
@@ -541,84 +675,12 @@ def check_patch_set(
         print(f"check-patch-tree: {label}: empty patch set; assertions ④⑥ skipped")
         return
 
-    # assertion 4: apply cleanly to the pinned base, using a scratch index.
-    with tempfile.TemporaryDirectory() as scratch:
-        env = dict(os.environ)
-        env["GIT_INDEX_FILE"] = str(Path(scratch) / "index")
-        subprocess.run(
-            ["git", "-C", str(source), "read-tree", base],
-            env=env, check=True, capture_output=True,
-        )
-        args = ["git", "-C", str(source), "apply", "--cached", "--check"]
-        args += [str(patches_dir / item) for item in entries]
-        result = subprocess.run(args, env=env, capture_output=True, text=True)
-        if result.returncode != 0:
-            errors.append(
-                f"{label}: patch set does not apply cleanly to base {base[:12]}: "
-                f"{result.stderr.strip()}"
-            )
-            return  # skip assertion 6 if patches don't apply
-
-        # assertion 6: content consistency -- apply patches to scratch index,
-        # then compare each affected path's blob with the worktree.
-        # Re-apply with --cached (not just --check) to actually populate the index.
-        subprocess.run(
-            ["git", "-C", str(source), "read-tree", base],
-            env=env, check=True, capture_output=True,
-        )
-        apply_args = ["git", "-C", str(source), "apply", "--cached"]
-        apply_args += [str(patches_dir / item) for item in entries]
-        apply_result = subprocess.run(apply_args, env=env, capture_output=True, text=True)
-        if apply_result.returncode != 0:
-            # Should not happen since --check passed above, but be defensive.
-            errors.append(
-                f"{label}: scratch apply failed (assertion 6 skipped): "
-                f"{apply_result.stderr.strip()}"
-            )
-            return
-
-        # Collect all affected target paths from patches.
-        affected_paths: list[str] = []
-        for item in entries:
-            patch = patches_dir / item
-            if not patch.is_file():
-                continue
-            _count, targets = patch_targets(patch)
-            affected_paths.extend(targets)
-
-        for target_path in affected_paths:
-            # Read blob from scratch index.
-            idx_result = subprocess.run(
-                ["git", "-C", str(source), "cat-file", "-p", f":{target_path}"],
-                env=env, capture_output=True, text=True,
-            )
-            work_file = source / target_path
-            if idx_result.returncode != 0:
-                # File exists in scratch index but cat-file failed.
-                errors.append(
-                    f"{label}: assertion ⑥: cannot read :{target_path} from scratch index"
-                )
-                continue
-            if not work_file.exists():
-                errors.append(
-                    f"{label}: assertion ⑥: {target_path} exists in patched index "
-                    f"but missing from the source worktree"
-                )
-                continue
-            idx_content = idx_result.stdout
-            if Path(target_path).suffix in STRUCTURE_SUFFIXES:
-                # ISS-left-008: the *converged* blob must be structurally sound;
-                # "patch == worktree" cannot see a tail that was broken already.
-                for problem in code_structure_problems(target_path, idx_content):
-                    errors.append(f"{label}: assertion ⑥: {problem}")
-            else:
-                structure_skip_notice(label, target_path)
-            work_content = work_file.read_text(encoding="utf-8", errors="replace")
-            if idx_content != work_content:
-                errors.append(
-                    f"{label}: assertion ⑥: {target_path}: patched-index blob "
-                    f"differs from the source worktree (patch does not reproduce worktree)"
-                )
+    # assertions 4 & 6: apply to the pinned base and compare content
+    # (shared with ``--source-state``, ISS-m20-762).
+    for problem in content_consistency_problems(
+        label, entries, patches_dir, source, base, structure=True
+    ):
+        errors.append(f"{label}: {problem}")
 
 
 def check_component(name: str, component: dict, errors: list[str], root: Path) -> int:
@@ -676,8 +738,62 @@ def patch_count(component: dict) -> int:
     return total
 
 
+def source_state_verdict(
+    label: str, source: Path, base: str, series_rel: str | None, patch_dir: str | None
+) -> tuple[bool, int, bool, str, list[str], str]:
+    """E1 + content verdict for one patch set (``ISS-m20-762``).
+
+    Returns ``(clean, count, expected, head, content_problems, porcelain)``.  Content is
+    only compared when the state already holds (clean + ``base+expected``);
+    the comparison is assertion ⑥'s scratch-index check with the structural
+    scan disabled, so ``--source-state`` stays a pure content check.
+    """
+    clean, count, porcelain = source_state(source, base)
+    expected = expected_series_commits(series_rel)
+    head = git("rev-parse", "HEAD", cwd=source).stdout.strip()
+    problems: list[str] = []
+    if clean and count == expected and series_rel:
+        series_path = ROOT / series_rel
+        if not series_path.is_file():
+            problems.append(f"assertion ⑥: missing series {series_rel}")
+        else:
+            entries = series_entries(series_path)
+            if entries:
+                problems = content_consistency_problems(
+                    label, entries, ROOT / patch_dir, source, base, structure=False
+                )
+    return clean, count, expected, head, problems, porcelain
+
+
+def report_source_state(
+    label: str, source: Path, base: str, series_rel: str | None, patch_dir: str | None
+) -> bool:
+    """Print one ``--source-state`` verdict (state + content); return True if OK."""
+    clean, count, expected, head, problems, porcelain = source_state_verdict(
+        label, source, base, series_rel, patch_dir
+    )
+    ok = clean and count == expected and not problems
+    print(
+        f"check-patch-tree --source-state: {label}: {'OK' if ok else 'FAIL'} "
+        f"HEAD={head[:12]} count={count} clean={clean} expected={expected} "
+        f"content={'OK' if not problems else 'FAIL'}"
+    )
+    if not clean:
+        print(f"check-patch-tree --source-state: {label}: dirty paths:")
+        for line in porcelain.rstrip().splitlines():
+            print(f"  {line}")
+    for problem in problems:
+        print(f"check-patch-tree --source-state: {label}: {problem}", file=sys.stderr)
+    return ok
+
+
 def run_source_state(enabled: list[dict], root: Path) -> int:
-    """E7: report the E1 invariant (clean + base+expected) for each enabled component."""
+    """E7: report the E1 invariant (clean + base+expected + **content**) per component.
+
+    ``ISS-m20-762``: clean + count alone let a base+1 tree that lacks part of the
+    master patch set pass (ics160 qemu: 66 vs 72 files), so the content check is
+    now part of the verdict.  Problems are named on stderr; rc is non-zero.
+    """
     failed = False
     for component in enabled:
         name = component["name"]
@@ -690,20 +806,13 @@ def run_source_state(enabled: list[dict], root: Path) -> int:
         if not (source / ".git").exists():
             print(f"check-patch-tree --source-state: {name}: source worktree absent; skipped")
             continue
-        clean, count, porcelain = source_state(source, component["commit"])
-        expected = expected_series_commits(component.get("patch_series"))
-        head = git("rev-parse", "HEAD", cwd=source).stdout.strip()
-        ok = clean and count == expected
-        verdict = "OK" if ok else "FAIL"
-        print(
-            f"check-patch-tree --source-state: {name}: {verdict} "
-            f"HEAD={head[:12]} count={count} clean={clean} expected={expected}"
-        )
-        if porcelain.strip():
-            print(f"check-patch-tree --source-state: {name}: dirty paths:")
-            for line in porcelain.rstrip().splitlines():
-                print(f"  {line}")
-        if not ok:
+        if not report_source_state(
+            name,
+            source,
+            component["commit"],
+            component.get("patch_series"),
+            component.get("patch_dir"),
+        ):
             failed = True
         for entry in submodule_patches.patch_sets(component):
             sub_path = entry["path"]
@@ -716,20 +825,9 @@ def run_source_state(enabled: list[dict], root: Path) -> int:
                     "absent; skipped"
                 )
                 continue
-            clean, count, porcelain = source_state(sub_source, base)
-            expected = expected_series_commits(entry["patch_series"])
-            head = git("rev-parse", "HEAD", cwd=sub_source).stdout.strip()
-            ok = clean and count == expected
-            print(
-                f"check-patch-tree --source-state: {label}: "
-                f"{'OK' if ok else 'FAIL'} HEAD={head[:12]} count={count} "
-                f"clean={clean} expected={expected}"
-            )
-            if porcelain.strip():
-                print(f"check-patch-tree --source-state: {label}: dirty paths:")
-                for line in porcelain.rstrip().splitlines():
-                    print(f"  {line}")
-            if not ok:
+            if not report_source_state(
+                label, sub_source, base, entry["patch_series"], entry["patch_dir"]
+            ):
                 failed = True
     return 1 if failed else 0
 
@@ -798,8 +896,9 @@ def main() -> int:
         const="",
         default=None,
         metavar="COMPONENT",
-        help="only report the E1 invariant (clean + base+1) for each component; "
-             "with COMPONENT, only that component (and its submodules)",
+        help="only report the E1 invariant (clean + base+expected + content) "
+             "for each component; with COMPONENT, only that component (and its "
+             "submodules)",
     )
     modes.add_argument(
         "--self-test",

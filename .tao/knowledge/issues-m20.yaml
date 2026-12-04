@@ -2064,9 +2064,9 @@
   scope:
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-036
   title: >-
     【P2】`check_patch_tree.py --source-state <c>` 只验「worktree clean + commit count = base+1」，
     **不验内容**：真实实例 ics160 上 `--source-state qemu` 打印 `OK … count=1 clean=True`，
@@ -2079,9 +2079,9 @@
   scope:
   - infra
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-036
   title: >-
     【P3】`sync_node_repo.sh` 多会话并发共用 `.work/node-sync/DADAO-v5-master.bundle` 时实测
     `rc=128 Refusing to create empty bundle`（一方正在写/清空时另一方进）；调用方 `run.sh` 的
