@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/early_console.c b/arch/dadao/kernel/early_console.c
 new file mode 100644
-index 000000000..ea7566ad0
+index 000000000..358d2524c
 --- /dev/null
 +++ b/arch/dadao/kernel/early_console.c
 @@ -0,0 +1,265 @@
@@ -8,7 +8,7 @@ index 000000000..ea7566ad0
 +/*
 + * DADAO semihosting console — K1 early console (contract-semihosting -).
 + *
-+ * `trap cfx0, 0x3FF00` is the fixed semihosting tag: immu18 only carries
++ * `trap cfx_hmon, 0x3FF00` is the fixed semihosting tag: immu18 only carries
 + * 0x3FF00, the **service number goes in rd16** and the argument-block pointer
 + * in **rb16** ; the scalar result comes back in rd8 and the IP is stepped
 + * past the trap by the responder .
@@ -47,7 +47,7 @@ index 000000000..ea7566ad0
 +	register const void *p __asm__("rb16") = arg;
 +	register unsigned long ret __asm__("rd8");
 +
-+	__asm__ __volatile__("trap cfx0, %1"
++	__asm__ __volatile__("trap cfx_hmon, %1"
 +			     : "=r"(ret)
 +			     : "i"(SEMIHOST_TAG), "r"(n), "r"(p)
 +			     : "memory");
@@ -116,7 +116,7 @@ index 000000000..ea7566ad0
 +
 +/*
 + * Printing from inside an exception frame is illegal on this machine: the
-+ * console is `trap cfx0, 0x3FF00`, and a `trap` sets `inner_cfx_code` to its
++ * console is `trap cfx_hmon, 0x3FF00`, and a `trap` sets `inner_cfx_code` to its
 + * target (spec/DADAO-12 step 6), so the frame's own `escape <cfx>` would
 + * then fail with CFXESC (第 0 步).  The exception handlers therefore raise
 + * `dadao_in_frame` while they run, and messages produced there are **queued**
@@ -171,7 +171,7 @@ index 000000000..ea7566ad0
 +
 +/*
 + * Printing from inside an exception frame is illegal here: the console is
-+ * `trap cfx0, 0x3FF00`, and a `trap` sets `inner_cfx_code` to its target
++ * `trap cfx_hmon, 0x3FF00`, and a `trap` sets `inner_cfx_code` to its target
 + * (spec/DADAO-12 step 6), so the frame's own `escape <cfx>` would fail
 + * with CFXESC (第 0 步).  While `dadao_in_frame` is set, messages are
 + * dropped; the exception handlers record numbers instead and
@@ -187,7 +187,7 @@ index 000000000..ea7566ad0
 +
 +	/*
 +	 * In-frame printing is legal again: `m14-spec-009` makes `escape` restore
-+	 * `inner_cfx_code`, so the `trap cfx0` this console issues no longer
++	 * `inner_cfx_code`, so the `trap cfx_hmon` this console issues no longer
 +	 * strands the frame's own `escape <cfx>` (the mechanism F33/F36 found
 +	 * and 方案 C worked around).  `dadao_in_frame` stays as the flag the
 +	 * fault channel records with.

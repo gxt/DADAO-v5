@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/traps.c b/arch/dadao/kernel/traps.c
 new file mode 100644
-index 000000000..63a6b7518
+index 000000000..8ea04ce2d
 --- /dev/null
 +++ b/arch/dadao/kernel/traps.c
 @@ -0,0 +1,843 @@
@@ -77,7 +77,7 @@ index 000000000..63a6b7518
 +	register const void *addr __asm__("rb16") =
 +		(const void *)((unsigned long)__pa(block) & 0x0000ffffffffffffUL);
 +
-+	__asm__ __volatile__("trap cfx0, %0" : : "i"(SEMIHOST_TAG),
++	__asm__ __volatile__("trap cfx_hmon, %0" : : "i"(SEMIHOST_TAG),
 +			     "r"(nr), "r"(addr) : "memory");
 +
 +	for (;;)

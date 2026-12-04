@@ -71,6 +71,10 @@
   - 摘要：**Tiny 新几何地址图迁移（内容改，版本号未升）**：`cross-dadao.txt` 默认值由旧 Tiny（flash `0xffffffff0000`/64 KiB、ram `0xffffff010100`/`0x7dfe00` ⇒ `__stack=0xffffff7eff00`）改为新几何——flash `0xffffffff0000`/8 KiB、ram `0xffffff002000`/`0x3d000`（应用窗口 = `MAIN_SRAM_BASE+0x2000` 至栈顶 `0x3F000`，MemRAS 4 KiB 在窗口外）⇒ `__stack=0xffffff03f000`、entry `0xffffff002000`；新增 `default_stack_size=0x7000`（guard_lo 4 KiB + STACK 24 KiB）⇒ `__heap_end=0xffffff038000`（堆不进入未映射 guard），`__stack_bottom=0xffffff038000`；`picolibc.ld.in` 增 `__exit_block=0xffffff000030` 绝对符号（EXIT 参数块，退出码 `+0x38`）。`series` **17 不变**（两份既有补丁改）。上游版本/组件锁未改（版本号升级待用户确认）。
   - 执行者：engineer
 
+- **2026-12-05 `m19-integ-004`**
+  - 摘要：**semihosting 桩收口为 `cfx_hmon`**。`libos/semihost/machine/dadao/semihost-dadao.S` 的 `sys_semihost()` 的 semihosting `trap` 目标 cfx 由 `cfx_umon` 改为 `cfx_hmon`（immu18 保持 `0x3FF00`），文件头注释同步为「`cfxha == 3` 且 `immu18[17:8] == 0x3FF`」口径（`contract-semihosting §1`）；`README.md` 的 syscall stub 描述同步。`series` 不变。
+  - 执行者：engineer
+
 ## M20
 
 - **2026-11-30 `m20-testcases-036`**

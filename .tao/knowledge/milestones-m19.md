@@ -29,7 +29,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m19-integ-004 | 2026-12-05 06:25 | 4–8 h | `cfx_umon`/`cfx_power` 调用点收口（linux/picolibc） |
 | m19-integ-005 | 2026-12-05 06:25 | 4–8 h | 仿真三方 semihosting 收紧为 `cfxha==3`（qemu → gem5 → chipyard） |
 | m19-chipyard-022 | 2026-12-04 22:24 | 4–8 h | TSI 失帧重同步：**先根因分析**，方案待裁（RTL 超时丢弃 vs 宿主重试） |
 
@@ -37,6 +36,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-integ-004 | 2026-12-05 06:56 | linux/picolibc 的 semihosting 收口为 `cfx_hmon`（6 文件）；一般 trap 146 行保留 |
 | m19-chipyard-026 | 2026-12-05 06:18 | 100 MHz 第三刀：50 **+2.280**、100 **−3.142**（差 3.142，锥到 `qBeat→nextBeatReg`）；扇出是 runtimeoptimized 造成 |
 | m19-chipyard-025 | 2026-12-05 03:44 | 多放核 + settle + block dump：**5.15 s/例**（原 27.9）；50 +0.270 / 100 −3.634；45 例三方 45/45 |
 | m19-fpga-016 | 2026-12-04 22:43 | `Board.make_dir` 去 `cd` 前缀（`mkdir -p`）；目录不存在不再 SetupError |
