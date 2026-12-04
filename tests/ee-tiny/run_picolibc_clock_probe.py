@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """run_picolibc_clock_probe.py — picolibc ``clock`` 一致性探针（m16-testcases-011）。
 
+板级限制（ISS-m19-002 已关闭，2026-12-04）：FPGA 上 tohost 经 UART，
+semihosting 每次请求约 144 ms，`5%` 一致性判据**只适用于仿真**；板级
+结果按 KNOWN-DIFF 记录（见 m19-fpga-013），不计入板级通过率。
+
 背景
 ----
 ``tests/ee-tiny/picolibc_clock_probe.c`` 只验证 picolibc 的时间口径：
