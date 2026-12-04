@@ -249,9 +249,9 @@
   scope:
   - linux
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-016（多轮 soak 2000+256+128 启与复测均无样本；抓证脚本 capture_softirq.py 已落地并可达 diagnosable=no；用户 2026-12-04 裁定关闭）
   title: '[原 ISS-m18-015] 【P3】`handle_softirqs` `die=0xe4`（`PTWMEM`，坏指针取数）的 `pf-va=0x0`
     变体：`m18-linux-029` 修后 `--soak 300 --soak-strict` 轮1 出现 1/300（`soak boot 94: RED
     (die=0xe4,pf-va=0x0,rc=228,no-exit-row,no probe-cases-done,no-irq-row, kind=other)`），与
