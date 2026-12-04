@@ -25,21 +25,21 @@
 | m20-testcases-058 | 4–6 h | inst 头注释最小字段集（不引入生成器） |
 | m20-testcases-057 | 6–8 h | platforms 迁 profiles（tiny/vast/user，逐条重判） |
 | m20-testcases-056 | 3–5 h | smoke 代表集按三平台重选（用户 11-22 选 A） |
-| m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-028 | 2026-12-04 11:26 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（D01/D02/D06） |
 | m20-spec-015 | 2026-12-04 11:12 | 2–3 h | pmem_exist 位图 + cg12/13/14 条件 CFXREG；删「64 不连续」 |
 | m20-infra-037 | 2026-12-04 10:45 | 4–6 h | 长仿真心跳 A+C（只覆盖长跑入口） |
-| m20-infra-026 | 2026-12-04 10:14 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
 | m20-infra-027 | 2026-12-04 10:14 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（D16–D20） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-026 | 2026-12-04 11:22 | stat64 落地（kernel/musl/picolibc + qemu target_stat） |
 | m20-infra-036 | 2026-12-04 09:40 | --source-state 内容校验 + node bundle 并发（关 762/763） |
 | m20-integ-014 | 2026-12-04 09:20 | handle2→宿主 stderr（裁定 B，关 554） |
 | m20-infra-035 | 2026-12-04 09:18 | 节点验证 left-017/018（ics160 重建后 k0 99/0） |
