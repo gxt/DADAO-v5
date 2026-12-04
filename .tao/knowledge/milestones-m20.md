@@ -27,6 +27,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-linux-021 | 2026-12-04 20:56 | 6–8 h | LTP 镜像环境补全（loop/config.gz/argv/fanotify OOM） |
 | m20-spec-017 | 2026-12-04 20:46 | 2–3 h | initramfs 规格：PA 0x400_0000、上限 64 MiB、保留语义 |
 | m20-integ-016 | 2026-12-04 20:30 | 1–1.5 天 | 外部 initramfs：QEMU -initrd + gem5 initrd + 内核注册（去每片重链） |
 | m20-linux-019 | 2026-12-04 19:18 | 1–2 天 | LTP 阶段 2：syscalls 1922 条分批（文件隔离） |
