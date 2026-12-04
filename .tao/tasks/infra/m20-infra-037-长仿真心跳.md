@@ -27,7 +27,7 @@
 
 在 runner 的进程监控循环里加 60 s 周期写一行 JSONL，字段：`ts`（UTC 或 epoch）/ `task`（任务号）/ `case`（在跑例 ID）/ `cycles_or_utime`（该引擎进程 `/proc/<pid>/stat` 第 14 字段 utime，累计）/ `eta`（无数据标 `n/a`，不猜），并附 `elapsed`（已跑墙钟）与 `semi.out` mtime（chipyard 用，判断半托管输出是否前进）。
 
-- 覆盖 **至少两处**：`tests/arch/run_arch.py`、`tools/linux/suite/run_suite.py`、`tests/ee-tiny/run_inst_tiny.py`（三选二；推荐 `run_arch` + `run_inst_tiny`，两者是长跑批入口；`run_suite` 的 `boot()` 已有 idle/total 监控循环，可作第三处可选）。
+- 覆盖 **只看长跑入口**：`tools/linux/suite/run_suite.py`（kselftest/ltp 长批）、`tests/unit/linux/amb_window_probe.py --soak`（2000 启）、以及 gem5 FS 长跑驱动（按现码选定）。**明确不覆盖** `tests/arch/run_arch.py` 与 `tests/ee-tiny/run_inst_tiny.py`：这两类是短跑/冒烟，跑得慢说明有问题，应查错而不是加心跳（用户 2026-12-04）。
 - **落点**：每批运行目录（`docs/Process-08` §1.1 的 run 目录）下的 `<TASK-ID>-heartbeat.jsonl`，与 runner 现有 `--jsonl-out` 逐例完成行同目录、逐行即写即 flush；**不写** `semi.out`/guest 输出、不写共享源树/安装根。
 - 实现要点：从 `subprocess.Popen` 拿到 pid；在已有的等待/轮询循环里挂一个 60 s 定时器（或 `threading.Timer`）；心跳落点与字段和看板 D 对齐。
 
@@ -55,7 +55,7 @@
 
 ## 接口规范
 
-- 输入：`tests/arch/run_arch.py`、`tools/linux/suite/run_suite.py`、`tests/ee-tiny/run_inst_tiny.py`、`components/gem5/patches/configs/dadao/se.py.patch`（对应源树 `configs/dadao/se.py`）、`tools/testcases/tset/embench/progress.py`、`docs/Process-08`（或 `nodes.md`）、`tools/testcases/README.md`。
+- 输入：`tools/linux/suite/run_suite.py`、`tests/unit/linux/amb_window_probe.py`、gem5 FS 长跑驱动（现码选定）、`components/gem5/patches/configs/dadao/se.py.patch`；**不含** `run_arch.py`/`run_inst_tiny.py`
 - 输出：A 心跳 JSONL（运行期）、C 分块 `curTick()` 打印、D 统一格式 + 看板字段、文档更新、运行期证据目录内 `run.sh`。
 - 约束：
   - 独立 worktree（分支 `m20-infra-037`）；挂死/降速自测用私有树或本地桩进程，不写共享源树/安装根、不派节点。
