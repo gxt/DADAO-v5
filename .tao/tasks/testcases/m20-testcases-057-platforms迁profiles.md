@@ -6,7 +6,7 @@
 **可并行分片**：否（单点：`tests/inst.yaml` + `tests/arch.yaml` + `check_tests_index.py` + `run_arch.py` + 三处文档，单一写者强串行；同改 `check_tests_index.py` 与两份清单，无法按册/按用例切片）
 **预估**：6–8 h
 **档位**：大改（复核 ≤60 min）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地
 
 ## 背景
@@ -53,10 +53,44 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：证据 `run.sh` 13/13 通过；`check-tests-index`/`--self-test`、`validate-vectors`、`run_arch --self-test`、`check-patch-tree`、`check-issues` 全 rc=0；非法组合注入 `[user]`/`[tiny,user]` 各 rc=1，正例 `[vast,user]` rc=0。
+**修改文件**：`tests/inst.yaml`、`tests/arch.yaml`、`tools/testcases/check_tests_index.py`、`tests/arch/run_arch.py`、`docs/Process-09-测试组织规范.md`、`tests/README.md`、`tests/arch/README.md`（7 个）。
+**验收结果**：`make check-tests-index` rc=0（PASS 515 条）；`make validate-vectors` rc=0（275 个 `.S`）；`make check-patch-tree` rc=0（485 patches）；`check_issues.py` rc=0；逐条重判表 325 行（inst 275 + arch 50）落运行期证据 `rejudge.tsv`。
+**新发现/坑**：① inst 现场 **275** 条（任务书写 274、head 旧注释 273 均过期，按现场派生）；② `tools/testcases/inst/merge_fragments.py:75` 仍按 `{id,file,platforms,level,requires}` 校验片段（休眠工具，未改，见遗留）；③ `tests/arch/PLAN.md`/`vast-arch-inventory.md` 有历史 `machine: vast` 示例（规划/迁移快照，非现行口径）；④ `validate_vectors.py`/`machine_profile.py` 确认不消费 case 字段，未改；⑤ 首跑 `check-patch-tree` rc=2（分支基 `e966c906d` 落后 master 的 integ-015 补丁更新，共享源树已是新补丁），`git merge master`（ff→`d075216ed`）后 rc=0（第 1/1 次处置）。
+**遗留问题**：`merge_fragments.py` 片段字段白名单未迁 `profiles`（不在本任务文件集，且当前无 `.fragments/`，休眠）；`tests/arch/PLAN.md`/`vast-arch-inventory.md` 历史示例未改写（不在文件集，非现行规范）。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| `platforms`/`profiles` 若共用全局白名单，inst 残留 `platforms` 不会被判未知 | ✅已修 | `ALLOWED_FIELDS` 改为按 scope 的 dict | `--self-test` case15 PASS |
+| arch 缺 `profiles` 需同时报「缺字段」 | ✅已修 | `REQUIRED_FIELDS` 按 scope 拆分 | `--self-test` case17 PASS |
+| 逐条重判需全量「原值→新值→依据」 | ✅已修 | 生成运行期证据 `rejudge.tsv`（325 行） | `run.sh` rejudge-rows 325==325 |
+| `merge_fragments.py` 仍消费 `platforms` | ⏸延后 | 未改（文件集外、无 `.fragments/` 休眠） | 见完成区遗留 |
+
+### 第 1 轮 reviewer 验收
+
+**判决：Needs Revision**（1 项阻断：证据 `run.sh` 含恒真断言；其余全部通过）
+
+**重跑（均本人执行，退出码取被检命令自身）**
+- `make check-tests-index` rc=0 → `结果: PASS（515 条；…字段·profiles/platforms·level 合法）`
+- `make validate-vectors` rc=0 → `275 .S carriers, 17 non-id carriers`
+- `check_tests_index.py --self-test` rc=0 → `self-test: PASS`（43 case：`[vast,user]` rc=0、`[user]` rc=1、`[tiny,user]` rc=1、arch 非 vast、残留 `machine`/`platforms` 全 PASS）
+- `tests/arch/run_arch.py --self-test` rc=0 → `profiles 全 [vast]`；`make check-patch-tree` rc=0 → `485 patches OK`；`check_issues.py` rc=0 → `4 open, 205 closed … OK`
+- 运行期证据目录内 `run.sh`：仓库根 rc=0 `PASS（13 项检查）`；主工作树 rc=2 `refusing to run in the main worktree`
+- **独立注入（`cp`+md5，禁 git 还原）**：真实 `tests/inst.yaml` 首条 `[user]` → `run.sh` rc=1（FAIL 5 项）；`[tiny,user]` → 脚本 rc=1（`含 user 但缺 vast` / `不能同时含 tiny 与 user`）；正例 `[vast,user]` → rc=0；`[]` rc=1；重复 `[tiny,tiny]` rc=1；`cp` 还原 md5 `42f959a4…` 与注入前一致、回绿 13/13
+
+**语义映射（重点）**
+- inst 275 全 `[tiny]` 成立：载体全为 `.S`（无 `.c/.ll` 用户态程序），唯一执行者 `tests/ee-tiny/run_inst_tiny.py`（`tests_inst_tiny.lds`、`DADAO_TEST_PROFILE=tiny`，chipyard WumingTiny / QEMU kaiwu-tiny / gem5 FS tiny）；L2 `check-inst-asm`、`l2_run`/`l3_run`/`s1_measure` 的 inst 单元全走 tiny；`run_parity` 的 inst scope 已显式退役；全仓无把 inst 载体跑在 vast/user 的活路径 ⇒ 无 Vast-only、无 `vast+user` 用例。
+- arch 50 全 `[vast]` 成立：`run_arch.py` 只在 kaiwu-vast（step5 BootROM）跑，hmon/smon/umon 是 monitor 模式而非「内核+用户态程序」；校验器强制 `profiles == ["vast"]`。
+
+**rejudge.tsv**：325 行 = inst 275 + arch 50，与 yaml 现场条数一致；以 `git show HEAD:` 旧值逐条比对 old_platforms/old_machine/new_profiles/file **0 mismatch**；依据无空值（inst 13 类按册、arch 1 类），抽 10 条（st.b / rol.t / trap_semihosting / br.nn / sc.o / it2ft / trap_ciii / fo2uo / div.sb / shr.st）与载体头注相符。
+
+**约束**：改动恰 7 文件（与完成区一致）；`spec/`、`contracts/`、`.tao/contracts/`、`components/` 零改动；`unit` 187 + `tset` 3 与 HEAD 逐字节相同；未提交 git（HEAD 仍 `d075216ed`）；`.work`/`.dadao` 为主树软链；全程 `cp`+md5 还原、无 `git checkout/restore/stash`、无 `pkill -f`；完成区 5 行 ≤30、无运行期路径。
+
+**阻断（Needs Revision）**：运行期证据 `run.sh` 第 3 段 `md5_before=$(md5sum tests/inst.yaml)` 与紧邻的 `md5_after=$(md5sum tests/inst.yaml)` **之间无任何操作**，且 `md5_before` 取在注入段之后 ⇒ `inst-yaml-untouched` 恒真（两支同源同时刻），**无可达 FAIL 路径**，违反 `AGENTS.md §4`「每条断言有可达 FAIL、禁恒真/两支写同一结果」。**修法**：把 `md5_before` 移到第 2 段 `inject` **之前**取值（注入段只写临时副本，修后即可捕获「注入误写真实索引」的实现 bug），改后重跑 `run.sh` 须仍 13/13 并给出该断言可达 FAIL 的证据；只改此两行顺序，其余勿动。
+
+**非阻断 finding（记录，不返工）**：① `tools/testcases/inst/merge_fragments.py` 仍按 `{id,file,platforms,…}` 校验片段——休眠（无 `.fragments/`、无调用点、文件集外），建议下件顺手迁；② `tests/arch/PLAN.md`、`tests/arch/vast-arch-inventory.md`、`tests/inst/MIGRATION.md`、`.tao/contracts/contract-tlb.md` 仍含历史 `platforms: [system]`/`machine: vast` 示例（规划/盘点/历史/契约文本，文件集外或禁改），`make check-knowledge-refs` rc=0 不受影响；③ `run.sh` 的 `mktemp -d` 依赖临时父目录已存在，缺失时 rc=2 而非自建（可 `mkdir -p` 兜底）。
+
