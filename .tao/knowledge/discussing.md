@@ -214,7 +214,7 @@
 
 # M20
 
-> **派发约束（用户 2026-12-04）**：M19 正在改 `tests/**`（`m19-testcases-*` 在跑），**M20 的 testcases 任务暂缓派发**，等 M19 相关 tests 改动结束再开；已建书但待派的：`m20-testcases-056/057/058`。另 `m20-infra-037`（心跳，要改 `tests/arch/run_arch.py`/`tests/ee-tiny/run_inst_tiny.py`）同样等 M19 结束。`m20-infra-026/027` 不改 `tests/**`，可继续。
+> **派发约束（用户 2026-12-04）**：M19 正在改 `tests/**`（`m19-testcases-*` 在跑），**M20 的 testcases 任务暂缓派发**，等 M19 相关 tests 改动结束再开；已建书但待派的：`m20-testcases-056/057/058`。`m20-infra-037`（心跳）**不暂缓**（用户 2026-12-04），已派单，且只覆盖长跑入口（不含 `run_arch`/`run_inst_tiny`）。`m20-infra-026/027` 不改 `tests/**`，可继续。
 
 > **定位（用户 2026-11-25 重定）**：把当前能修的 issue 修完 + 定四方差分与夜跑基准；原「gem5 Minor + wuqing」已移入「待立册 → 流水线核」。
 >
