@@ -81,11 +81,14 @@ guest 以 `fromhost != 0` 判断完成。
 - `SYS_WRITEC` / `SYS_WRITE0`：参数块 word1 作字符/字符串指针（PA）；
   `SYS_WRITE0` 输出到第一个 NUL（逐字节）。
 - 文件句柄：`0/1/2` 分别映射 stdin/stdout/stderr；`SYS_OPEN` 返回 `>= 3`。
+  `SYS_CLOSE(1)`/`SYS_CLOSE(2)` 对**未打开的标准句柄**是 no-op（返回 `0`，
+  句柄仍可用）；已打开句柄正常关闭（`contract-semihosting.md §3`）。
 - `SYS_EXIT`：只接受 `{0x20026, 子码}`；其它原因码 stderr 报错并退出 1。
   `SYS_EXIT_EXTENDED` 第二字段即退出码。
 - `SYS_SYSTEM` 默认返回 `-1` + stderr，仅 `--allow-system` 放开。
-- `SYS_ELAPSED` 把宿主单调时钟 tick 写入参数块 word1（`SYS_TICKFREQ = 1e9`），
-  仅作实现定义值。
+- `SYS_ELAPSED` 把宿主单调时钟 tick 写入 **word1 指向的调用方 64 位块**
+  （`SYS_TICKFREQ = 1e9`），仅作实现定义值；`SYS_HEAPINFO` 同样写入 word1
+  指向的 4 字块。
 - 未定义服务号：word0 写回 `-1`、stderr 报错、宿主以 rc=1 停止（不静默成功）。
 
 ## 地址白名单

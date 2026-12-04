@@ -106,6 +106,29 @@ regs_fail_16p:
 	set.rd	rd4, 0x00ea
 	jump	[rb0, probe_exit]
 .else
+.ifdef PROBE_OUTBLOCK
+	@@ 输出块白名单（finding ①，可达 FAIL）：两个非法指针都必须 rd8=-1 且
+	@@ 不发请求；一个合法指针必须把 rb5 原值放进参数块 word1（mock 宿主读回）。
+	set.zw	rd16, wp0, 0x0030		@@ SYS_ELAPSED
+	set.rb	rb16, RAM_BASE + 0x0301	@@ 非 8 B 对齐 ⇒ 拒绝
+	SEMI_TOHOST
+	set.rd	rd5, -1
+	cmp.uo	rd4, rd8, rd5
+	br.nz	{rd4}?, [rb0, probe_out_fail]
+	set.zw	rd16, wp0, 0x0016		@@ SYS_HEAPINFO
+	set.rb	rb16, RAM_BASE + RAM_SIZE - 8	@@ ptr+32 > SRAM_END ⇒ 拒绝
+	SEMI_TOHOST
+	cmp.uo	rd4, rd8, rd5
+	br.nz	{rd4}?, [rb0, probe_out_fail]
+	set.zw	rd16, wp0, 0x0030		@@ 合法：8 B 对齐且在块内
+	set.rb	rb16, RAM_BASE + 0x0300
+	SEMI_TOHOST
+	set.rd	rd4, 0x000000000000002d		@@ 两个拒绝 + 一次合法请求（宿主应读到 0x2d）
+	jump	[rb0, probe_exit]
+probe_out_fail:
+	set.rd	rd4, 0x00e2
+	jump	[rb0, probe_exit]
+.else
 .ifdef PROBE_BAD
 	set.zw	rd16, wp0, 0x0004		@@ SYS_WRITE0
 	set.rb	rb16, 0x0000000000001000	@@ 越界指针（主 SRAM 之外）
@@ -126,6 +149,7 @@ probe_ok_bad:
 	br.z	{rd4}?, [rb0, probe_ok]
 	set.rd	rd4, 0x00e1			@@ 返回值不为 0 ⇒ 失败码
 	jump	[rb0, probe_exit]
+.endif
 .endif
 .endif
 probe_ok:

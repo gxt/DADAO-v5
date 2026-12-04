@@ -207,6 +207,24 @@ def case_whitelist(elf: Path) -> None:
     check("probe saw rd8 == -1", host.exit_code == 0x2B, 0x2B, host.exit_code)
 
 
+def case_outblock_whitelist(elf: Path) -> None:
+    print("[case] output-block services: alignment/end checks + pointer passthrough")
+    m = load_probe(elf)
+    host = MockHost(m)
+    host.step_until_idle()
+    outblock = [r for r in host.requests if r["words"][0] in (0x16, 0x30)]
+    check("only the aligned in-range output-block request was sent",
+          len(outblock) == 1, 1, len(outblock))
+    check("total requests = one SYS_ELAPSED + SYS_EXIT",
+          len(host.requests) == 2, 2, len(host.requests))
+    if outblock:
+        req = outblock[0]
+        check("SYS_ELAPSED word1 = caller block pointer",
+              req["words"][1] == RAM + 0x0300, hex(RAM + 0x0300),
+              hex(req["words"][1]))
+    check("probe exit code 0x2d", host.exit_code == 0x2D, 0x2D, host.exit_code)
+
+
 def case_regs(elf: Path) -> None:
     print("[case] registers preserved across a tohost call")
     m = load_probe(elf)
@@ -301,6 +319,7 @@ def main() -> int:
     normal = work / "probe_normal.elf"
     bad = work / "probe_bad.elf"
     regs = work / "probe_regs.elf"
+    outblock = work / "probe_outblock.elf"
     if not assemble(Path(args.llvm_mc), Path(args.ld), src, lds, normal, ()):
         return 2
     if not assemble(Path(args.llvm_mc), Path(args.ld), src, lds, bad,
@@ -309,9 +328,14 @@ def main() -> int:
     if not assemble(Path(args.llvm_mc), Path(args.ld), src, lds, regs,
                     ("-defsym", "PROBE_REGS=1")):
         return 2
+    if not assemble(Path(args.llvm_mc), Path(args.ld), src, lds, outblock,
+                    ("-defsym", "PROBE_OUTBLOCK=1",
+                     "-defsym", "DADAO_SEMIHOST_OUTPUT_BLOCK=1")):
+        return 2
     case_normal(normal)
     case_whitelist(bad)
     case_no_response(normal)
+    case_outblock_whitelist(outblock)
     case_regs(regs)
     case_regs_full(regs, Path(args.llvm_mc).with_name("llvm-nm"))
     print(f"check_semihost_tohost: {CHECKS - FAILS}/{CHECKS} checks passed")

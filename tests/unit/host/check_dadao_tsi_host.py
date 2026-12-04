@@ -509,15 +509,28 @@ def case_misc_services(host: Path, work: Path, big: bool) -> None:
     print("[case] misc table entries: HEAPINFO / ELAPSED / TICKFREQ / SYSTEM")
     case = Case(host, work / "misc", big)
     case.start()
-    heap = case.guest.request(0x16, [0x1111, 0x2222, 0x3333, 0x4444])
-    heap_words = [case.image.get64(PARAM_OFF + i * 8) for i in range(1, 5)]
+    out_off = 0x320
+    sentinels = [0x1111111111111111, 0x2222222222222222,
+                 0x3333333333333333, 0x4444444444444444]
+    for i, value in enumerate(sentinels):
+        case.image.put64(out_off + i * 8, value)
+    before = [case.image.get64(out_off + i * 8) for i in range(4)]
+    check("SYS_HEAPINFO sentinel prefill is non-zero",
+          before == sentinels, sentinels, before)
+    heap = case.guest.request(0x16, [case.image.addr(out_off)])
+    heap_words = [case.image.get64(out_off + i * 8) for i in range(4)]
     check("SYS_HEAPINFO result", heap == 0, 0, heap)
-    check("SYS_HEAPINFO wrote four zero words", heap_words == [0, 0, 0, 0],
-          [0, 0, 0, 0], heap_words)
-    elapsed = case.guest.request(0x30)
-    ticks = case.image.get64(PARAM_OFF + 8)
+    check("SYS_HEAPINFO wrote four zero words at the caller block",
+          heap_words == [0, 0, 0, 0], [0, 0, 0, 0], heap_words)
+    elapsed = case.guest.request(0x30, [case.image.addr(out_off)])
+    ticks = case.image.get64(out_off)
     check("SYS_ELAPSED result", elapsed == 0, 0, elapsed)
-    check("SYS_ELAPSED wrote positive ticks into word1", ticks > 0, "> 0", ticks)
+    check("SYS_ELAPSED wrote positive ticks into the caller cell",
+          ticks > 0, "> 0", ticks)
+    close1 = case.guest.request(0x02, [1])
+    close2 = case.guest.request(0x02, [2])
+    check("SYS_CLOSE(1) unopened standard handle is a no-op", close1 == 0, 0, close1)
+    check("SYS_CLOSE(2) unopened standard handle is a no-op", close2 == 0, 0, close2)
     freq = case.guest.request(0x31)
     check("SYS_TICKFREQ", freq == 1_000_000_000, 1_000_000_000, freq)
     command = b"true"

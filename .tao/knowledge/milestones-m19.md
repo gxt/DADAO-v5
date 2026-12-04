@@ -37,13 +37,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m19-fpga-013 | 2026-12-04 13:17 | 2–4 h | ansibench 4 件 + 两个探针上板 |
 | m19-chipyard-024 | 2026-12-04 07:40 | 8–16 h | FPGA 形态 semihosting：RTL 开关 + hmon 转发 + hex |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-fpga-013 | 2026-12-04 15:44 | ansibench 4 件 + 探针上板 6/6（5 PASS + clock probe KNOWN-DIFF）；修 SYS_CLOSE/ELAPSED/HEAPINFO 与输出块指针 |
 | m19-fpga-011 | 2026-12-04 13:16 | 通用板级 app runner + 共享层；板上 3/3 + inst 4/4；PASS/FAIL/DESYNC/TIMEOUT 可证 |
 | m19-chipyard-023 | 2026-12-04 13:00 | 100 MHz 两刀：50 MHz **+1.627**；100 MHz **−3.455**（未达标，缺口 3.455，锥在 stm 打包读口） |
 | m19-testcases-015 | 2026-12-04 12:02 | 新增 `trap_semihosting`（5 槽，含两端边界）；四方一致；非 hmon 反向槽待 integ-005 |

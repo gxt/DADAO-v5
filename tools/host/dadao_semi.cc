@@ -129,13 +129,16 @@ int64_t semihosting_t::sys_open(const std::array<uint64_t, 8>& w) {
 }
 
 int64_t semihosting_t::sys_close(const std::array<uint64_t, 8>& w) {
-  int fd = fd_for(w[1]);
-  if (fd < 0 || fd <= STDERR_FILENO) {
+  // contract-semihosting.md §3: closing an unopened standard handle 1/2 is a
+  // no-op (return 0, handle stays usable); opened handles still close.
+  if (w[1] == STDOUT_FILENO || w[1] == STDERR_FILENO) return 0;
+  auto it = files_.find(w[1]);
+  if (it == files_.end()) {
     last_errno_ = EBADF;
     return -1;
   }
-  int rc = ::close(fd);
-  files_.erase(w[1]);
+  int rc = ::close(it->second);
+  files_.erase(it);
   if (rc != 0) {
     last_errno_ = errno;
     return -1;
@@ -336,9 +339,11 @@ int64_t semihosting_t::sys_get_cmdline(const std::array<uint64_t, 8>& w) {
 
 int64_t semihosting_t::sys_heapinfo(const std::array<uint64_t, 8>& w,
                                     addr_t block) {
-  (void)w;
-  // The four words are outputs in the parameter block itself (word1..word4).
-  for (int i = 1; i <= 4; i++) mem_.write64(block + i * 8, 0);
+  (void)block;
+  // The ABI parameter is the address of the caller's 4-word output block
+  // (contract-semihosting.md §3 SYS_HEAPINFO), not the host parameter block.
+  for (int i = 0; i < 4; i++)
+    mem_.write64(static_cast<addr_t>(w[1]) + i * 8, 0);
   return 0;
 }
 
@@ -376,10 +381,10 @@ int64_t semihosting_t::sys_synccache() { return 0; }
 
 int64_t semihosting_t::sys_elapsed(const std::array<uint64_t, 8>& w,
                                    addr_t block) {
-  (void)w;
-  // The result is word1 of the parameter block (same in-place convention as
-  // SYS_HEAPINFO); the returned scalars stay in word0.
-  mem_.write64(block + 8, now_ns() - start_ns_);
+  (void)block;
+  // The ABI parameter is the address of the caller's 64-bit tick cell
+  // (contract-semihosting.md §3 SYS_ELAPSED); write it there.
+  mem_.write64(static_cast<addr_t>(w[1]), now_ns() - start_ns_);
   return 0;
 }
 

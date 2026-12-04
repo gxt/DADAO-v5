@@ -173,6 +173,22 @@ __semi_tohost:
 	cmp.uo	rd4, rd6, rd5
 	br.z	{rd4}?, [rb0, __semi_direct]
 
+.ifdef DADAO_SEMIHOST_OUTPUT_BLOCK
+	@@ 输出块服务（contract §3）：SYS_HEAPINFO(0x16) / SYS_ELAPSED(0x30)
+	@@ 的 ABI 参数是**调用方输出块地址**，不是块内容；把 rb5 原值放 word1，
+	@@ 由宿主按地址写回结果。与块服务同一白名单：8 B 对齐、ptr + 块大小
+	@@ （HEAPINFO 32 B / ELAPSED 8 B）不越过 SRAM 上界；不合法 ⇒ `__semi_bad`
+	@@ （返回 -1、不发请求），与同文件其它非法参数一致。
+	@@ 只在应用构建（定义 DADAO_SEMIHOST_OUTPUT_BLOCK=1）时汇编，
+	@@ tests/inst 板级镜像逐字节不变。
+	set.zw	rd5, wp0, 0x0016
+	cmp.uo	rd4, rd6, rd5
+	br.z	{rd4}?, [rb0, __semi_out32]
+	set.zw	rd5, wp0, 0x0030
+	cmp.uo	rd4, rd6, rd5
+	br.z	{rd4}?, [rb0, __semi_out8]
+.endif
+
 	@@ 其余服务：rb5 == 0 ⇒ 无参数（ABI 规定无参数服务的参数寄存器为 0）。
 	rb2rd	{rd5:rd5}, {rb5:rb5}
 	cmp.uo	rd4, rd5, rd0
@@ -220,6 +236,31 @@ __semi_bad:
 	@@ guest 侧白名单拒绝：不发请求、不污染 tohost，返回 -1。
 	set.rd	rd8, -1
 	jump	[rb7, rd0, 0]
+
+.ifdef DADAO_SEMIHOST_OUTPUT_BLOCK
+@@ 输出块检查（只在应用构建汇编）：rb6 = SRAM_END - 块大小。
+__semi_out32:
+	set.rb	rb6, SEMI_SRAM_END - 32
+	jump	[rb0, __semi_outcheck]
+__semi_out8:
+	set.rb	rb6, SEMI_SRAM_END - 8
+__semi_outcheck:
+	rb2rd	{rd5:rd5}, {rb5:rb5}
+	@@ 8 B 对齐。
+	set.zw	rd4, wp0, 0x0007
+	and.o	rd4, rd5, rd4
+	br.nz	{rd4}?, [rb0, __semi_bad]
+	@@ base <= ptr。
+	rb2rd	{rd6:rd6}, {rb4:rb4}
+	cmp.uo	rd4, rd5, rd6
+	br.n	{rd4}?, [rb0, __semi_bad]
+	@@ ptr <= SRAM_END - size（含等于：ptr + size == END 合法）。
+	rb2rd	{rd6:rd6}, {rb6:rb6}
+	cmp.uo	rd4, rd5, rd6
+	br.p	{rd4}?, [rb0, __semi_bad]
+	st.o	rb5, [rb4, SEMI_PARAM_OFF + 0x08]
+	jump	[rb0, __semi_send]
+.endif
 
 __semi_send:
 	@@ 命令字：device=0xFF | cmd=0 | payload=SRAM_BASE+0x140。
