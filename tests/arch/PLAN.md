@@ -332,11 +332,18 @@ python3 tests/arch/run_arch.py \
   权限/semihosting/trap、cfx0 模式环境、cfx4 PTW/权限、cfx5 cache 功能、cfx15
   hart、cfx32 pmem、cfx34 time。已知红（`arch-cache-003/004` 等）改为
   `level: full`，全量仍覆盖，smoke 不背红。
-- **gem5**（含 `gem5`）：cfx4 PTW（命中/权限）+ cfx5 cache 功能，timing/caches
-  覆盖 gem5 独有的时序/TLB/cache 建模（QEMU/RTL 都测不到）。
-- **chipyard**（含 `chipyard`）：cfx4 PTW（clean A/D 回写签名）+ cfx5 cache
-  阵列面，覆盖真实 cfx 通道；cfx0 三模式 env 在 RTL 仍为登记 gap
-  （`umon/rtl-coverage.yaml`），RTL 段暂不含 umon。
+- **gem5**（含 `gem5`）：保留 cfx4 PTW（命中/权限，timing/TLB 建模）+ 异步中断
+  `arch-hart-004`（`lr`→进入→`sc`，25 槽，只出 umon）。异步中断面是三方承载最易
+  分叉的语义面，此前 gem5/RTL smoke 均缺（QEMU 由 `arch-hart-001` 的 TIMER
+  异步进入/escape 覆盖）；`arch-hart-003`（进入-ack-返回 + 精确点
+  搜索）在 gem5 timing 上 64 次 cycle 偏移重试仍无 `jump` 目标边界进入
+  （`0xBAD00002`），故取 004。cfx5 cache 由 QEMU smoke + `check-arch` 全量兜底。
+- **chipyard**（含 `chipyard`）：保留 cfx4 PTW（clean A/D 回写签名）+ 异步中断
+  `arch-hart-004`（25 槽，只出 umon；RTL 承载 `check_hart_rtl.py` 已接 003/004，
+  无需新载体）。cfx5 cache 由 QEMU smoke + `check-arch` 全量兜底，RTL 侧
+  `arch/cache/rtl-coverage.yaml` 的 gap 不受影响。
+- 两条平台代表例的运行模式由 `modes.yaml` 现场派生（有 `hmon` 取 `hmon`，否则取
+  该 case 声明模式），Makefile 不再固定 `--mode hmon`。
 - 三平台**不要求同一集合**；条数不写死——Makefile 按 `smoke_platforms` 现场
   派生，代表集为空 ⇒ 显式 FAIL。
 - **RTL 前置**：共享 sim 的 TLROM 必须与 canonical `bootrom_vast.bin` 在有效

@@ -2086,6 +2086,8 @@ _locked-check-arch-smoke: install-host build-bootrom
 #              PTW 走 timing，cache 用例由 modes.yaml 的 `cache_model: on`
 #              打开 `--caches`（gem5 独有的时序/TLB/cache 建模）；
 #   * chipyard = 含 chipyard 的条目，跑真实 cfx 通道（RTL 仿真不进 L2/L3）。
+# 每条用例的运行模式按 `tests/arch/modes.yaml` **现场派生**（`m20-testcases-060`：
+# 异步中断代表例只出 umon；有 hmon 的仍以 hmon 跑，保持原口径）。
 # 代表集为空 ⇒ 显式 FAIL（不得把空集合当 vacuous 绿灯）。两目标按需调，
 # 不入 `check`/`check-modules`/`check-full`。
 ARCH_SMOKE_GEM5_WORK ?= $(TEST_ARTIFACTS_DIR)/arch/smoke-gem5
@@ -2104,9 +2106,10 @@ _locked-check-arch-smoke-gem5: install-host build-bootrom
 	mkdir -p $(ARCH_SMOKE_LOG_DIR); rm -rf $(ARCH_SMOKE_GEM5_WORK); \
 	rc=0; n=0; for cid in $$ids; do \
 	  n=$$((n+1)); \
-	  echo "check-arch-smoke-gem5: [$$n] $$cid (--cpu-type timing; cache 用例带 caches)"; \
+	  cmode=$$($(PYTHON) -c 'import sys,yaml;m=yaml.safe_load(open("tests/arch/modes.yaml"))["cases"][sys.argv[1]]["modes"];print("hmon" if "hmon" in m else m[0])' $$cid) || exit 2; \
+	  echo "check-arch-smoke-gem5: [$$n] $$cid (--mode $$cmode; --cpu-type timing; cache 用例带 caches)"; \
 	  DADAO_TEST_PROFILE=vast PARITY_GEM5_ARGS="--cpu-type timing" \
-	    $(PYTHON) $(ARCH_DRIVER) --level all --case $$cid --platforms gem5 \
+	    $(PYTHON) $(ARCH_DRIVER) --level all --case $$cid --mode $$cmode --platforms gem5 \
 	      --gem5 $(GEM5_OPT) --gem5-config $(GEM5_FS_CONFIG) \
 	      --qemu $(QEMU_BIN) --llvm-mc $(LLVM_MC_BIN) --llvm-objcopy $(LLVM_OBJCOPY_BIN) \
 	      --bootrom $(STEP5_BOOTROM_DIR)/bootrom_step5.bin \
@@ -2125,8 +2128,9 @@ _locked-check-arch-smoke-chipyard: install-host build-bootrom
 	mkdir -p $(ARCH_SMOKE_LOG_DIR); rm -rf $(ARCH_SMOKE_CHIPYARD_WORK); \
 	rc=0; n=0; for cid in $$ids; do \
 	  n=$$((n+1)); \
-	  echo "check-arch-smoke-chipyard: [$$n] $$cid (Vast RTL)"; \
-	  DADAO_TEST_PROFILE=vast $(PYTHON) $(ARCH_DRIVER) --level all --case $$cid --platforms chipyard \
+	  cmode=$$($(PYTHON) -c 'import sys,yaml;m=yaml.safe_load(open("tests/arch/modes.yaml"))["cases"][sys.argv[1]]["modes"];print("hmon" if "hmon" in m else m[0])' $$cid) || exit 2; \
+	  echo "check-arch-smoke-chipyard: [$$n] $$cid (--mode $$cmode; Vast RTL)"; \
+	  DADAO_TEST_PROFILE=vast $(PYTHON) $(ARCH_DRIVER) --level all --case $$cid --mode $$cmode --platforms chipyard \
 	    --cache-model on --chipyard-sim $(CHIPYARD_SIM) --timeout 300 \
 	    --work-dir $(ARCH_SMOKE_CHIPYARD_WORK)/$$cid \
 	    > $(ARCH_SMOKE_LOG_DIR)/m20-testcases-056-chipyard-$$cid.log 2>&1 || rc=$$?; \

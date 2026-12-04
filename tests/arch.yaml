@@ -416,8 +416,6 @@
   level: smoke
   smoke_platforms:
   - qemu
-  - gem5
-  - chipyard
   requires:
   - qemu
 - id: arch-cache-002
@@ -486,12 +484,19 @@
 # 载体 `arch/hart/cfx15_lrsc.S`，判据 `arch/hart/check_cfx15_lrsc.py`（25 槽）；
 # 只出 user（UMON）实例；同步四路径已由 `tests/inst/12-misc/sc.b.nn_orrr_rd.S`
 # 点 22–25 覆盖，本件不重复。
+# gem5 / chipyard 的 smoke 异步中断代表例（`m20-testcases-060`）：两个平台的 smoke
+# 此前都缺异步中断面（QEMU 由 `arch-hart-001` 覆盖），本件以 `lr`→进入→`sc` 补上；
+# `arch-hart-003` 的精确点搜索在 gem5 上未命中（64 次 cycle 偏移重试仍无 jump
+# 目标边界进入），改用本件。
 - id: arch-hart-004
   file: arch/hart/check_hart.py
   kind: driver
   profiles:
   - vast
   level: full
+  smoke_platforms:
+  - gem5
+  - chipyard
   requires:
   - qemu
 
