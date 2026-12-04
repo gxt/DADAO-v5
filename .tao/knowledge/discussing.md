@@ -89,11 +89,15 @@
 - **VERSION 写者（2026-11-28 已定）**：`VERSION=1` 由**宿主测试工具**（`tools/testcases` 的镜像构建/运行脚本，在交付模拟器前写平坦镜像）写入；三平台装载语义不变，天然一致。
 - **已知漏项**：chipyard 的 `fpga/fpga-shells/xilinx/` **没有 Genesys2**（只有 vc707/arty/arty_a7_100/nexys_video/vcu118/zcu102/alinx_axku040）⇒ 需新写 shell。
 
-## N10. CFX 审计保留的未决项（**部分已解决；仅剩 `cfx_pmem_exist` 待裁**）
+## N10. CFX 审计保留的未决项（**已裁**；`cfx_pmem_exist` 位图 + 条件寄存器）
 
-> 2026-12-04 审计：IPI（整族删除）、TLB fill（K3 已定并实现）、UART 实例语义（UART32/33 + cg16）均已解决并从本条移除。
+> 2026-12-04 审计：IPI、TLB fill、UART 实例语义均已解决。`cfx_pmem_exist` 用户裁定：
 
-- **仍成立**：`cfx_pmem_exist` 的 SEE/SBI 语义不一致——SEE `DADAO-12 §4.9` 未定义编码/位宽/与 64 个 `pmem_start/size` 槽的对应；SBI `DADAO-22 §PM` 仍写 TODO（按位图统计置 1 位数）；当前只有测试机约定「64 区域全 1」。需定义位图编码（或改为数量字段）。
+- **位图**：`cfx_pmem_exist`（cg8 rc0，RO，64 位），bit i = 区域 i 存在；
+- **条件寄存器**：`cg12/13/14` 仅对 exist 置位的 rc 可访问，否则 **CFXREG**（不再固定 64×3 个寄存器）；
+- **删除**「最多支持 64 个不连续 PM 区域」的表述；
+- PM 区域数 = `popcount(pmem_exist)`（SBI TODO 同步定稿）。
+- 落点：`m20-spec-015`（spec）+ 引擎实现任务（待建）。
 
 ## N44. TSI ↔ cfx_power 的交互（**已定 2026-12-01**）
 
