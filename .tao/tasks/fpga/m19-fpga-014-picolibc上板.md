@@ -2,7 +2,7 @@
 
 **模块**：fpga
 **项目里程碑**：M19
-**依赖**：`m19-fpga-011`（通用板级 app runner）、`m19-testcases-016`（tohost 客户端寄存器保护）
+**依赖**：`m19-fpga-011`（通用板级 app runner）、`m19-testcases-016`（tohost 客户端）、`m19-fpga-013`（宿主/输出块修复）、**M19 其它任务全部结束（框架冻结）**
 **可并行分片**：否（板子独占）
 **预估**：4–8 h
 **档位**：中改
@@ -16,6 +16,14 @@
 - 套件：picolibc 上游自测（meson intro-tests）已在 chipyard 上跑通，板上未跑；用例数由 inventory 决定，逐例需重烧（~38 s/例）。
 - 现有仿真驱动：`tests/ee-tiny/run_picolibc_tests_tiny.py`（chipyard/QEMU 上已跑通）
 - 板级 runner：`m19-fpga-011` 提供的通用 app runner
+
+## 恢复要求（用户 2026-12-04 裁定）
+
+上一轮板级跑到 **104/215**（95 PASS / 9 FAIL）后暂停。本轮恢复时**必须**：
+
+1. **重新编译 picolibc 及其测试**（`tests/shared/asm` 客户端、宿主 `tools/host` 已有多次变更：016 的 4 B 入口、013 的输出块指针/HEAPINFO/CLOSE 修复）——不得复用旧镜像。
+2. 7 例 FP 数学（`test-sin` 等）的期望**不得用 QEMU 失败运行（0B/exit=1）**，改用 chipyard/gem5 重取；`test-posix-time` 按合同归一后再比。
+3. 从第 105 例续跑（runner 断点清单），五类计数（PASS/FAIL/ORACLE-UNAVAILABLE/DESYNC/TIMEOUT）加总 = inventory。
 
 ## 目标
 
