@@ -79,9 +79,3 @@
 - **缩小后仍需裁定**：① 扩展优先级顺序（建议先 `cfx_time`/`cfx_uart`/`cfx_pmem`，再 `cfx_hart`/`cfx_ptw`/`cfx_cache`/`cfx_llc`）；② 每扩展的验收平台（QEMU 单平台先行，还是三方一致）；③ 与 RISC-V SBI 扩展清单的取舍。
 - **立册前仍要定**（缩小后仍悬置）：① 参考方式（fork OpenSBI / 只借分层 / 混合）；② 与 RISC-V SBI 扩展清单的关系；③ 目标平台与形态（QEMU / gem5 FS / chipyard RTL / Genesys2；tiny 与 vast 是否同源）；④ 与现有 hmon/smon 的关系（替换/并存/分阶段）；⑤ 交付与验收判据；⑥ 是否新增 `components/opensbi`（锁 + 补丁集 + `.cache` 镜像 + 节点 synced）与许可记录。
 - **另挂**：只有测试专用 provider，生产 provider、`DONE/ERROR` W1C、`WAIT` 属 Linux 集成阶段（原 N9，挂本方向，不再按旧里程碑表述）。
-
-### N57. `ISS-548`（TSI 失帧重同步）选方案 ①（2026-12-05，用户裁定）
-
-- 方案 ①：RTL 兜底——adapter 空闲清 `narrow_beats` + `TSIToTileLink` 非法态/超时回 `s_cmd` 清半包；宿主整帧一次 `write`。
-- ②（协议帧校验）与 ③（仅宿主重试）不采用；③ 可作为 ① 落地前的临时兜底（若需要）。
-- 由 `m19-chipyard-022` 实现，关闭 `ISS-548`。
