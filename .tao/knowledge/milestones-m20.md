@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-infra-036 | 3–4 h | --source-state 内容校验 + node bundle 并发（关 762/763） |
 | m20-infra-027 | 1–1.5 天 | qemu/gem5 ABI 非破坏批（sa_mask/scope_id/sockopt/MINSIGSTKSZ/shminfo） |
 | m20-infra-028 | 1–1.5 天 | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 | m20-infra-026 | 1–1.5 天 | stat64 落地（kernel/musl/picolibc） |
@@ -30,6 +29,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-036 | 2026-12-04 09:22 | 3–4 h | --source-state 内容校验 + node bundle 并发（关 762/763） |
 | m20-integ-014 | 2026-12-04 07:56 | 2–3 h | handle2→宿主 stderr（裁定 B），qemu/gem5 对齐 RTL（关 554） |
 
 ## 已验证
