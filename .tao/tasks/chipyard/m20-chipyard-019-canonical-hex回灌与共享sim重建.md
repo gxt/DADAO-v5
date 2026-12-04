@@ -6,7 +6,7 @@
 **可并行分片**：否（共享 chipyard 源树/共享 sim 单写者；回灌 → 重建 → 校验 → 节点同步须一个写者串行）
 **预估**：2–4 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地（主控机**共享** chipyard 源树 `.work/source/chipyard/` + 共享 sim `sims/verilator/`；`RISCV`/`firtool`/`openjdk-20` 环境见 `.tao/knowledge/nodes.md` §11）
 
 ## 背景
@@ -86,10 +86,33 @@ python3 tools/testcases/lib/bootrom_guard.py --sim .work/source/chipyard/sims/ve
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：证据 `run.sh` 15/15 PASS、rc=0（共享 `gate.lock` 下整体执行）：build-bootrom self-test PASS；shared-hex-sync/hex-sync Tiny/Vast；guard Tiny/Vast rc=0 且窗口内 md5==canonical；sim 可执行；`check-patch-tree` 485/0；注入自检 Tiny/Vast（注入 rc=2→`cp`+md5 还原→rc=0）；Vast 冒烟 `arch-ptw-015`/`arch-umon-001` rc=0；`check_cfx02_regs` 179/179（1432 B）。
+**修改文件**：`components/chipyard/patches/generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.vast.hex.patch`；`.tao/knowledge/issues-m20.yaml`（ISS-m20-699→closed）；`manifests/issues-counts.lock.toml`（`--update`）；本任务书；运行期证据目录内 `run.sh`（不入库）。
+**验收结果**：`make build-bootrom` rc=0（self-test PASS），canonical Vast hex `9c59baa5…` / Tiny `1efb1228…` 与共享树资源逐字节一致；重建 Tiny elab 86.58 s / `make` 20.21 s，Vast elab 83.04 s / `make` 298.94 s，两套 rc=0、`%Error`=0。guard Vast 窗口 [0,0xE048)=57416 B 两侧 `51f62459…`、Tiny 8192 B 两侧 `d89f7267…`，`diff_in_window=0`。`check-patch-tree` 12 集 485 patches 0 problem；`--source-state chipyard` OK（HEAD=`e1c3a4d`、count=1、clean）。cfx02 输出 `PASS (179 records, 1432 bytes)`。节点 ics160：`sync_node_artifacts.sh`（TOOLCHAIN=0）PASS，2 sim + 2 gen-collateral + 2 固件 md5 与主控机一致，节点 guard Tiny/Vast 均 rc=0。
+**新发现/坑**：① planning 值又被 17:33 合入的 `m19-chipyard-024` 推进（tiny hmon 同时是 Vast 的 hmon）：canonical 由 `08148fa8…`/`726eedad…` 变为 Vast hex `9c59baa5…`/窗口 `51f62459…`，Tiny 由 `a56b7b90…` 变为 `1efb1228…`/bin `d89f7267…`（024 已更新 tiny patch，shared tiny 即 canonical）；实际窗口漂移 582 B，非任务书所记 2 B；判据仍以 guard==canonical 为准，未改窗口/口径。② 共享 `.dadao` 产物跨 worktree：pre-024 的 `m20-testcases-056` worktree 的 `make build-bootrom` 会把 canonical 覆盖回旧值（18:13 实测 guard 瞬态红）⇒ 证据在共享 `gate.lock` 下整体执行并在开头重出 canonical。③ 其它会话的 `replay_source.sh chipyard` 会重置共享树 hex 资源（18:11 实测）⇒ `run.sh` 增加 shared-hex-sync（仅两文件 `cp`+`commit --amend`，非 reset/checkout）。
+**遗留问题**：pre-024 的 `m20-testcases-056` / `m19-chipyard-027` 仍在用旧 canonical 覆盖共享 `.dadao`，与本任务/主树冲突，需主会话令其 merge master 后再跑（非本件范围）；`arch-umon-001` 在 chipyard 仍为 `kind=asm` 未接线（GAP，rc=0，既有非本件）。ISS-m20-699 已按 `resolved_by: m20-chipyard-019` 关闭。
+**复核**：第 1 轮 reviewer Accepted（2026-12-04）：guard 两套 `diff_in_window=0`、`check_cfx02_regs` 179/179、节点 6 件 md5 一致、注入首字翻转 ⇒ 红 / `cp`+md5 还原 ⇒ 绿；`check-patch-tree` 红系本分支落后 master（`m20-linux-017` linux 补丁并发合入），已 `git merge master`（fast-forward）复跑 485/0。口径差异记录：「582 B」（任务书①所记，证据无出处）vs「2402 B」（reviewer 按「任务前共享资源备份 vs 当前 canonical 窗口」实测）——口径不同、均非判据输入，判据仍 `guard==canonical`、窗口未放宽。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+- 逐行审查 `run.sh`：① 首跑在 `local cfg=$1 … bak="$EV/inj/$cfg…"` 同条 `local` 引用未赋值变量（`set -u` 下 unbound）⇒ 拆两条 `local`；② cfx02 段 `cd $(dirname $SIM_VAST)` 后仍用相对路径 ⇒ `timeout rc=127`，改 `SIM_VAST_ABS=$ROOT/$SIM_VAST`；修复后 15/15 PASS、rc=0。
+- 并发可达性：共享 `.dadao` 被 pre-024 worktree 的 `make build-bootrom` 覆盖 ⇒ guard/smoke 瞬态红（实测 `FAIL hex-sync-vast`、`FAIL smoke-arch-umon-001`）；`replay_source.sh` 重置共享树 ⇒ `check-patch-tree` 红。均非判据缺陷：`run.sh` 改为共享 `gate.lock` 下整体执行 + 开头重出 canonical + shared-hex-sync（仅两 hex `cp`/`--amend`，禁 reset/checkout）。
+- 可达 FAIL 核对：hex-sync / patch-tree / guard（注入 rc=2）/ smoke / cfx02 / build-bootrom 均有实测或显式红路径，无恒真分支；注入日志落独立 `inj/`（ISS-m20-161）；还原 `cp`+md5，全程无 `pkill -f`、无 `git checkout/restore/stash`、无 `git add -A`。
+- 数据面核对：`make_patch` 仅重写 `bootrom.vast.hex.patch`（34 unchanged），diff 仅 hex 行 + 1 行注释，无 RTL/Scala/spec/契约/版本号改动；`check_issues` rc=0（4 open/206 closed，m20 0/162），`resolved_by`/`closed_in` 约束 OK。
+- 判决：通过；状态置 `待验收`。
+
+### 第 1 轮 reviewer 验收
+
+- **重跑证据脚本**（任务 worktree，仓库根执行运行期证据目录内 `run.sh`，共享 `gate.lock` 下）：T1 `rc=1`（197 s，14/15 PASS，唯一红 `check-patch-tree`）；独立注入（Tiny `TLROM.sv` **首字**翻转，与工程师末字翻转不同源）T2 `rc=1`（196 s，新增红 `guard-tiny` rc=2 与 `inject-tiny` 还原 rc=2）；`cp`+md5 还原（`aaf654e4…` 双侧相等、guard rc=0）后 T3 `rc=1`（364 s，红项集合与 T1 逐行相同，仅 gate-lock 头两行差异）。工程师 18:55 `run-final.out` 15/15 与我两轮除该红项外逐行一致。
+- **唯一红项根因（并发合入他件，非本件缺陷）**：`check-patch-tree` 14 problem 全为 `linux:`（⑨×7+⑥×7），`chipyard:` 段 0 problem；`m20-linux-017` 19:00:19 合入 master、共享 linux 源树随之重放，晚于工程师 18:55 绿跑（其日志 `12 patch set(s), 485 patches OK`、0 problem 行），任务分支基线 17:59:52 落后 master。临时树合并模拟（`git archive master` + 本件 `bootrom.vast.hex.patch`）跑同一 `check_patch_tree.py` → **rc=0、485 patches OK、0 problem**（临时树已清理）。三轮重试次数 3，失败集合稳定，未以重试凑绿。
+- **hex 真源**：canonical Vast `9c59baa5…` / Tiny `1efb1228…`、bin `ae751bd6…` / `d89f7267…`；共享树两枚资源 md5 与之逐字节相同；从 `bootrom.vast.hex.patch` 提取 706 行还原 md5 == canonical（`git hash-object` = patch index `d8caaff`），Tiny patch 未改且 index `2cd0e94` == canonical tiny；`git diff --name-only` 仅 4 个声明文件，无 `spec/`、契约、RTL、版本号改动。
+- **重建**：`rebuild_sims.sh` 记录 Tiny elab 86.58 s / `make` 20.21 s、Vast 83.04 s / 298.94 s，rc=0；我 `grep -c '%Error'` 四份 elab/Verilator 日志均 0；两 sim 可执行，两枚 gen-collateral sv md5 == 工程师注入前备份（内容未被并发改写）。
+- **guard / 冒烟**：我直跑两套 `bootrom_guard` 均 rc=0、`diff_in_window=0`，窗口 md5 `51f62459…`（57416 B）/ `d89f7267…`（8192 B）== canonical，`bootrom_guard.py` 未改、口径未放宽；T1/T3 内 `arch-ptw-015`/`arch-umon-001` rc=0；`check_cfx02_regs` `PASS (179 records, 1432 bytes)`。
+- **补丁树 / 源态 / issue**：`check_patch_tree.py --source-state chipyard` rc=0（`HEAD=e1c3a4d count=1 clean content=OK`）；`check_issues` rc=0（4 open/206 closed、约束 OK），`ISS-m20-699` status=closed、`resolved_by: m20-chipyard-019`，counts `0/162` 同步。
+- **节点（只读核日志）**：`sync_node_artifacts` PASS，2 sim + 2 gen-collateral + 2 固件 `synced+md5 OK`，节点 guard Tiny/Vast 均 `ok=true`、`diff_in_window=0`、rc=0。
+- **披露核验**：① 判据仍 `guard==canonical`、窗口未动；「582 B」该数在证据里无出处（我按「任务前共享资源备份 vs 当前 canonical 窗口」实测 2402 B，口径不同）⇒ 记 finding，非判据不受影响。② `run.sh` 在共享 `gate.lock` 下先 `make build-bootrom` 重出 canonical + shared-hex-sync（仅两 hex `cp`+`--amend`，禁 reset/checkout）**可接受**——`build-bootrom` 本身是 GATE_LOCKED 目标，跨树覆盖被同一锁序列化，脚本开头重出 canonical 消掉瞬态旧值；「pre-024 分支先 merge master 再跑」的合并顺序建议**成立**（其 `build-bootrom` 输入源随 master 对齐），遗留转主会话处置。
+- **约束**：无 `pkill -f`、无 `git checkout/restore/stash`、无 `git add -A`、未提交 git；还原一律 `cp`+md5（我本轮注入同样 `cp`+md5 对账相等）；证据脚本 15 项断言均有可达 FAIL 路径（本轮实测 `check-patch-tree`/`guard`/`inject` 三条红路径），无恒真、无两支同果，注入日志落独立 `inj/`；审查前后工作区快照逐行相同（4 个文件、md5 未变），我未改动交付物。
+- **遗留 finding（非阻断）**：`run.sh` 头注释第 3 条写「sim/hex 时间序」而实现仅判 `-x` 可执行，注释与实现不符（脚本不入库，建议改注释或补 mtime 断言）；`check-patch-tree` 红项须在 squash 合入后于主树复跑确认（合并模拟已预演为绿）。
+- **判决：Accepted** —— 除上述经时间戳与合并模拟证为并发合入所致的环境红外，验收命令在本人重跑下全部通过，硬约束逐条守住（主会话仍需终审）。

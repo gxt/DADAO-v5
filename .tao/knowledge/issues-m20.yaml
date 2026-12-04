@@ -2222,9 +2222,9 @@
   - chipyard
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-019（2026-12-04：`make build-bootrom` 重出 canonical（m19-chipyard-024 合入后 Vast hex `9c59baa5…`/窗口 `51f62459…`、Tiny hex `1efb1228…`/bin `d89f7267…`）→ 回灌共享树资源 + `make_patch` 重导出 `bootrom.vast.hex.patch` → 共享 Tiny/Vast 重建 → `bootrom_guard` 两侧 rc=0、窗口内 md5 == canonical；`check_cfx02_regs` 179/179、`check-patch-tree` 485/0）
   title: >-
     【P2】12-04 11:15 的 env 批（hmon/smon ELF 打印清理）使 canonical Vast 固件窗口 md5 由
     `5acbbc64…` 变为 `726eedad…`，但 `components/chipyard` 的 `bootrom.vast.hex.patch` 未回灌
