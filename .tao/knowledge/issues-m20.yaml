@@ -2247,3 +2247,20 @@
     挂死则是 ISS-m18-005 族。处置：评估增大 guest 内存或限制该例（cgroup/ulimit/跳过需记录依据），
     并在 suite 中把「OOM panic」单列分类，避免与普通 MISSING 混淆。
     来源：m20-linux-019 第 1 轮复核（2026-12-04）。落点：m20-linux-021（LTP 镜像环境补全）。
+
+- id: ISS-m20-701
+  scope:
+  - gem5
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P2】gem5 `--cpu-type timing` 下异步进入未在 `jump` 目标边界命中：`arch-hart-003`
+    的 64 次 cycle 偏移搜索全落空（slot26=`0xBAD00002`，27–31 未写），而同一载体在
+    QEMU（32 槽 PASS）与 gem5 atomic（11/11 PASS）下均能命中。判断为 gem5 timing 的
+    事件投递/cycle 对齐与精确进入边界不一致（非用例/驱动问题）。处置：查 timing 下
+    interrupt 注入与 jump 边界的时间关系，必要时对齐 `initiateAcc`/事件投递点；
+    在修好前 `check-arch-smoke-gem5` 的代表例用 `arch-hart-004`。
+    来源：m20-testcases-060 第 1 轮复核（2026-12-04）。
