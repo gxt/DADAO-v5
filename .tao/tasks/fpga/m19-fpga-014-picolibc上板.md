@@ -25,6 +25,13 @@
 2. 7 例 FP 数学（`test-sin` 等）的期望**不得用 QEMU 失败运行（0B/exit=1）**，改用 chipyard/gem5 重取；`test-posix-time` 按合同归一后再比。
 3. 从第 105 例续跑（runner 断点清单），五类计数（PASS/FAIL/ORACLE-UNAVAILABLE/DESYNC/TIMEOUT）加总 = inventory。
 
+**上一轮（已作废，仅作参考，不算证据）**：板级 104/215（95 PASS / 9 FAIL）。9 例 FAIL 构成：
+
+- 7 例 FP 数学（`test-sin`/`test-sincos-sin`/`test-ccos`/`test-ccosh`/`test-csin`/`test-csinh`/`test-ctan`）：期望来自 **QEMU 的失败运行**（console 0B、exit=1），板上为 164–188B/exit=0 ⇒ oracle 无效，下一轮换 chipyard/gem5。
+- 1 例 `test-posix-time`：40B vs 40B，差在第 22 字节（时间字段），下一轮按合同归一后再比。
+- 计数口径：五类相加 = inventory（235），excluded 7 需逐条写原因。
+
+
 ## 目标
 
 1. 用通用 runner 把本套件**全部**程序跑上板：逐例记录退出码、控制台、签名（如该套件有）、耗时、重烧次数。
