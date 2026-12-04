@@ -106,8 +106,15 @@ def _sha256_file(path: Path) -> str:
 # kernel image
 # ---------------------------------------------------------------------------
 
-def kernel_image_config() -> int:
-    """Land the suite image's config slice in the shared build tree."""
+def kernel_image_config(initrd_mode: str = "embedded") -> int:
+    """Land the suite image's config slice in the shared build tree.
+
+    ``embedded`` (the historical mode) points ``CONFIG_INITRAMFS_SOURCE`` at the
+    suite archive, so every different archive relinks vmlinux.  ``external``
+    keeps the K6 delivery archive embedded (the fallback rootfs) and the suite
+    archive is handed to the boot as ``-initrd``: one kernel, one archive at a
+    time, no relink when the archive changes (user ruling 2026-12-04).
+    """
     cpio = suite_paths.image_cpio()
     if not cpio.is_file():
         raise SetupError(f"{cpio} not found — build the suite image first")
@@ -117,10 +124,18 @@ def kernel_image_config() -> int:
                               "--jobs", JOBS])
         if rc != 0:
             return rc
+    if initrd_mode == "external":
+        embedded = linux_paths.linux_initramfs_dir() / "initramfs.cpio"
+        if not embedded.is_file():
+            raise SetupError(f"{embedded} not found — run "
+                             "'make linux-initramfs' (the embedded fallback)")
+        source = embedded
+    else:
+        source = cpio
     lines = config_pins.config_lines(build_suite.CONFIG_PINS) + [
         SUITE_SHELL_LINE,
         SUITE_TMPFS_LINE,
-        f'CONFIG_INITRAMFS_SOURCE="{cpio}"',
+        f'CONFIG_INITRAMFS_SOURCE="{source}"',
     ]
     return defconfig.apply_config_lines(lines)
 
@@ -145,14 +160,22 @@ def restore_default_initramfs() -> None:
           flush=True)
 
 
-def build_kernel(cpio_sha: str) -> int:
+def build_kernel(cpio_sha: str, initrd_mode: str = "embedded") -> int:
+    """Build vmlinux when the *embedded* archive or the image itself changed.
+
+    ``cpio_sha`` is the archive linked into the kernel (the suite archive in
+    embedded mode, the K6 fallback in external mode).  Switching the runtime
+    archive in external mode never changes it, so no relink happens.
+    """
     record = suite_paths.suite_root() / KERNEL_RECORD
     if record.is_file() and VMLINUX.is_file():
         saved = json.loads(record.read_text(encoding="utf-8"))
         if saved.get("cpio_sha256") == cpio_sha and \
+                saved.get("initrd_mode") == initrd_mode and \
                 saved.get("vmlinux_sha256") == _sha256_file(VMLINUX):
             print(f"[INFO] kernel: unchanged since the last suite image "
-                  f"(cpio sha256={cpio_sha[:12]}) — skipped rebuild")
+                  f"(embedded cpio sha256={cpio_sha[:12]}, "
+                  f"initrd-mode={initrd_mode}) — skipped rebuild")
             return 0
     rc = subprocess.call([sys.executable,
                           str(_REPO_ROOT / "tools" / "linux" / "make_vmlinux.py"),
@@ -162,6 +185,7 @@ def build_kernel(cpio_sha: str) -> int:
     record.write_text(json.dumps({
         "format": 1,
         "cpio_sha256": cpio_sha,
+        "initrd_mode": initrd_mode,
         "vmlinux_sha256": _sha256_file(VMLINUX),
         "jobs": JOBS,
     }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -190,7 +214,8 @@ def firmware() -> str:
     return k0.build_firmware(str(scratch / "bootrom"), name="bootrom_suite.bin")
 
 
-def boot(host_timeout: int) -> tuple[int, str, list[str], str]:
+def boot(host_timeout: int,
+         initrd: Path | None = None) -> tuple[int, str, list[str], str]:
     # ``SUITE_QEMU`` names a different qemu-system-dadao on purpose: the
     # installed binary and the kernel in the shared build tree must implement
     # the same exception-cause model.  Master currently carries an ADR-0062
@@ -212,6 +237,10 @@ def boot(host_timeout: int) -> tuple[int, str, list[str], str]:
            "-chardev", "stdio,id=semi",
            "-semihosting-config", "enable=on,target=native,chardev=semi",
            "-kernel", str(VMLINUX)]
+    if initrd is not None:
+        # External initramfs mode (user ruling 2026-12-04): the suite archive
+        # is a runtime `-initrd`, the kernel keeps the embedded fallback.
+        cmd += ["-initrd", str(initrd)]
 
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -402,20 +431,24 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
         else:
             print("[INFO] build/image: skipped on request", flush=True)
 
+        suite_cpio = suite_paths.image_cpio()
+        cpio_sha = _sha256_file(suite_cpio)
+        external = getattr(args, "initrd_mode", "embedded") == "external"
+        embedded_cpio = suite_cpio if not external else (
+            linux_paths.linux_initramfs_dir() / "initramfs.cpio")
+        embedded_sha = _sha256_file(embedded_cpio)
         if reuse:
             # Node leg: the master built this image *and* the vmlinux that
             # embeds it; touching the kernel build tree here would need the
             # kernel source tree (olddefconfig) and would re-embed the image.
-            cpio = suite_paths.image_cpio()
-            cpio_sha = _sha256_file(cpio) if cpio.is_file() else None
             print("[INFO] kernel: reused the synced vmlinux on request",
                   flush=True)
         else:
-            cpio_sha = _sha256_file(suite_paths.image_cpio())
-            rc = kernel_image_config()
+            rc = kernel_image_config(getattr(args, "initrd_mode", "embedded"))
             if rc != 0:
                 raise SetupError(f"config slice did not apply (rc={rc})")
-            rc = build_kernel(cpio_sha)
+            rc = build_kernel(embedded_sha,
+                              getattr(args, "initrd_mode", "embedded"))
             if rc != 0:
                 raise SetupError(f"kernel build failed (rc={rc})")
         if guard is not None and not reuse:
@@ -438,7 +471,8 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
         _ACTIVE.update(hb=hb, case=label, semiout=live if hb else None,
                        semiout_stream=stream)
         try:
-            rc, console, cmd, stop_reason = boot(host_timeout)
+            rc, console, cmd, stop_reason = boot(
+                host_timeout, suite_cpio if external else None)
         finally:
             _ACTIVE.update(hb=None, semiout=None, semiout_stream=None)
             if stream is not None:
@@ -457,6 +491,7 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
                       "kernel_reused": reuse,
                       "console": str(console_log),
                       "cpio_sha256": cpio_sha,
+                      "initrd_mode": "external" if external else "embedded",
                       "qemu_rc": rc, "host_timeout": host_timeout,
                       "stop_reason": stop_reason,
                       "qemu_cmd": cmd})
@@ -485,6 +520,13 @@ def main() -> int:
                              "(node execution; default: build the kernel here)")
     parser.add_argument("--skip-checks", action="store_true",
                         help="collect results but skip the suite checks")
+    parser.add_argument("--initrd-mode", choices=("embedded", "external"),
+                        default="embedded",
+                        help="embedded: CONFIG_INITRAMFS_SOURCE points at the "
+                             "suite archive (one relink per archive); "
+                             "external: kernel keeps the K6 fallback embedded "
+                             "and the suite archive is a runtime -initrd "
+                             "(no relink when the archive changes)")
     parser.add_argument("--expect", default=None,
                         help="suite definition (default: the named suite's in-repo "
                              "suite.yaml)")

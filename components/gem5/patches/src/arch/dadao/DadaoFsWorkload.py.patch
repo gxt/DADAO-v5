@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/DadaoFsWorkload.py b/src/arch/dadao/DadaoFsWorkload.py
 new file mode 100644
-index 0000000..4a10262
+index 0000000..64715dc
 --- /dev/null
 +++ b/src/arch/dadao/DadaoFsWorkload.py
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,53 @@
 +from m5.objects.Workload import Workload
 +from m5.params import *
 +
@@ -16,6 +16,15 @@ index 0000000..4a10262
 +    profile = Param.String("tiny", "FS machine profile: tiny | node")
 +    bootrom = Param.String("", "flat BootROM image loaded at rom_base")
 +    kernel = Param.String("", "raw or ET_EXEC ELF image (tiny: required)")
++    initrd_filename = Param.String(
++        "",
++        "cpio newc initramfs loaded into the Kaiwu-Vast initramfs window "
++        "(empty = embedded CONFIG_INITRAMFS_SOURCE only)",
++    )
++    initrd_addr = Param.Addr(
++        0x0000_0200_0400_0000,
++        "initramfs load VA (Kaiwu-Vast; PA = VA - 2 TiB = 0x400_0000)",
++    )
 +    semihosting = Param.SimObject(
 +        NULL, "DADAO semihosting object (NULL disables semihosting)"
 +    )

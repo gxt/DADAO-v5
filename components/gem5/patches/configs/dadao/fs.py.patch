@@ -1,9 +1,9 @@
 diff --git a/configs/dadao/fs.py b/configs/dadao/fs.py
 new file mode 100644
-index 0000000..439d91e
+index 0000000..fee6149
 --- /dev/null
 +++ b/configs/dadao/fs.py
-@@ -0,0 +1,596 @@
+@@ -0,0 +1,602 @@
 +#!/usr/bin/env python3
 +# DADAO FS configuration (GEM5-015t Tiny, GEM5-016t Vast).
 +#
@@ -185,6 +185,11 @@ index 0000000..439d91e
 +    parser.add_argument("--bootrom", default="",
 +                        help="flat BootROM image (tiny: the fixed exactly "
 +                             "8 KiB firmware; vast: the 64 KiB image)")
++    parser.add_argument("--initrd", default="",
++                        help="cpio newc initramfs for the Kaiwu-Vast boot, "
++                             "loaded at VA 0x0200_0400_0000 (PA 0x400_0000) and "
++                             "reported in boot info; empty = the embedded "
++                             "CONFIG_INITRAMFS_SOURCE image only")
 +    parser.add_argument("--semihost", choices=("on", "off"), default="off",
 +                        help="serve the Kaiwu semihosting trap "
 +                             "(`trap <any cfxha>, 0x3FFxx`) in FS mode; off "
@@ -378,6 +383,7 @@ index 0000000..439d91e
 +        profile=WORKLOAD_PROFILES[args.profile],
 +        bootrom=args.bootrom,
 +        kernel=args.kernel,
++        initrd_filename=args.initrd,
 +        semihosting=semihosting,
 +        trace_cpu=args.trace_cpu,
 +        rom_base=g["bootrom_base"],

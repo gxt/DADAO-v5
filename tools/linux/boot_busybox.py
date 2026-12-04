@@ -202,16 +202,23 @@ def firmware() -> str:
     return _ROM
 
 
-def qemu_command() -> list[str]:
-    qemu = linux_paths.toolchain_bin() / "qemu-system-dadao"
+def qemu_command(initrd: Path | None = None,
+                 qemu_path: Path | None = None) -> list[str]:
+    qemu = qemu_path if qemu_path is not None else \
+        linux_paths.toolchain_bin() / "qemu-system-dadao"
     # Exactly the arguments `check_k6.py` boots with (m20-linux-017 E4):
     # semihosting console on the host's stdio, no display, no serial port.
-    return [str(qemu),
-            "-machine", f"kaiwu-vast,bootrom-image={firmware()}",
-            "-display", "none", "-serial", "none",
-            "-chardev", "stdio,id=semi",
-            "-semihosting-config", "enable=on,target=native,chardev=semi",
-            "-kernel", str(VMLINUX)]
+    cmd = [str(qemu),
+           "-machine", f"kaiwu-vast,bootrom-image={firmware()}",
+           "-display", "none", "-serial", "none",
+           "-chardev", "stdio,id=semi",
+           "-semihosting-config", "enable=on,target=native,chardev=semi",
+           "-kernel", str(VMLINUX)]
+    if initrd is not None:
+        # External initramfs (user ruling 2026-12-04): a runtime -initrd on top
+        # of the embedded delivery image; the kernel is not relinked.
+        cmd += ["-initrd", str(initrd)]
+    return cmd
 
 
 def feed(command: str) -> str:
@@ -234,16 +241,29 @@ def main() -> int:
                              "include `exit N` to choose the status")
     parser.add_argument("--jobs", default=JOBS,
                         help=f"parallel jobs for --build (default {JOBS})")
+    parser.add_argument("--initrd", default=None, metavar="CPIO",
+                        help="boot with this cpio newc archive as an external "
+                             "-initrd instead of the embedded delivery image "
+                             "(the kernel is not relinked; <= 64 MiB)")
+    parser.add_argument("--qemu", default=None, metavar="PATH",
+                        help="qemu-system-dadao to boot (default: the install "
+                             "root's; a task can point at its private build)")
     args = parser.parse_args()
 
     JOBS = str(args.jobs)
+    initrd = Path(args.initrd) if args.initrd else None
+    qemu = Path(args.qemu) if args.qemu else None
     try:
         if args.build:
             build_image()
         else:
             verify_delivery_image()
         require_artifacts()
-        cmd = qemu_command()
+        if initrd is not None and not initrd.is_file():
+            raise SetupError(f"--initrd {initrd} does not exist")
+        if qemu is not None and not os.access(qemu, os.X_OK):
+            raise SetupError(f"--qemu {qemu} is not executable")
+        cmd = qemu_command(initrd, qemu)
     except SetupError as exc:
         print(f"boot_busybox: {exc}", file=sys.stderr)
         return 2

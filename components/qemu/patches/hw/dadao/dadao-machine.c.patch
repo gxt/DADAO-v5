@@ -1,9 +1,9 @@
 diff --git a/hw/dadao/dadao-machine.c b/hw/dadao/dadao-machine.c
 new file mode 100644
-index 0000000..8378739
+index 0000000..330fba5
 --- /dev/null
 +++ b/hw/dadao/dadao-machine.c
-@@ -0,0 +1,1580 @@
+@@ -0,0 +1,1674 @@
 +/*
 + * DADAO Kaiwu bare-metal test machines for QEMU
 + *
@@ -853,8 +853,8 @@ index 0000000..8378739
 +#define DADAO_K0_RESERVED_END_VA  0x0000020000020000ULL
 +#define DADAO_K0_KERNEL_BASE_VA   0x0000020000100000ULL
 +#define DADAO_K0_KERNEL_END_VA    0x0000020004000000ULL
-+#define DADAO_K0_INITRAMFS_BASE_VA 0x0000020004000000ULL
-+#define DADAO_K0_INITRAMFS_END_VA 0x0000020006000000ULL
++#define DADAO_K0_INITRAMFS_BASE_VA 0x0000020004000000ULL /* PA 0x400_0000 */
++#define DADAO_K0_INITRAMFS_END_VA 0x0000020008000000ULL /* +64 MiB */
 +#define DADAO_K0_PAGE_SHIFT       16
 +#define DADAO_K0_PAGE_SIZE        (1ULL << DADAO_K0_PAGE_SHIFT) /* 64 KiB */
 +#define DADAO_K0_KERNEL_ALIGN     DADAO_K0_PAGE_SIZE
@@ -950,9 +950,12 @@ index 0000000..8378739
 + * `size = 0x60`, everything after `size` up to the page end stays zero (RAM is
 + * zero on reset and no loaded segment may touch this page).  `kernel_size` is
 + * computed by the caller: ELF = max(p_vaddr + p_memsz) - kernel_base, raw =
-+ * the image's byte count.  K1 installs no initramfs (initramfs_size = 0).
++ * the image's byte count.  `initramfs_size` is the byte count of the `-initrd`
++ * archive (0 when the host passed none, which keeps the embedded
++ * CONFIG_INITRAMFS_SOURCE fallback as the only rootfs source).
 + */
-+static void dadao_k0_write_boot_info(const char *filename, uint64_t kernel_size)
++static void dadao_k0_write_boot_info(const char *filename, uint64_t kernel_size,
++                                     uint64_t initramfs_size)
 +{
 +    uint8_t bi[DADAO_K0_BOOTINFO_SIZE];
 +    MemTxResult res;
@@ -966,7 +969,7 @@ index 0000000..8378739
 +    dadao_wr_be64(bi + 0x18, DADAO_K0_KERNEL_BASE_VA);
 +    dadao_wr_be64(bi + 0x20, kernel_size);
 +    dadao_wr_be64(bi + 0x28, DADAO_K0_INITRAMFS_BASE_VA);
-+    dadao_wr_be64(bi + 0x30, 0);                 /* initramfs_size (K1: none) */
++    dadao_wr_be64(bi + 0x30, initramfs_size);    /* initramfs_size (0: none) */
 +    dadao_wr_be64(bi + 0x38, 0);                 /* cmdline_base */
 +    dadao_wr_be64(bi + 0x40, 0);                 /* cmdline_size */
 +    dadao_wr_be64(bi + 0x48, 0);                 /* ptbr (PA; PPN << 16) */
@@ -1197,7 +1200,75 @@ index 0000000..8378739
 +    return kernel_size;
 +}
 +
-+static void dadao_k0_load_elf(const char *filename, const DadaoProfile *prof)
++/*
++ * initramfs (spec/Kaiwu「initramfs」, user ruling 2026-12-04): a cpio newc
++ * archive of at most 64 MiB, placed verbatim at PA 0x400_0000 (the PA of
++ * initramfs_base VA 0x0200_0400_0000) and reported through boot info +0x30.
++ * The byte count itself has no further meaning: the loader only rejects an
++ * archive the window cannot hold.  `filename` NULL means the host passed no
++ * `-initrd`; the size is then 0 and the guest keeps the embedded
++ * CONFIG_INITRAMFS_SOURCE fallback as its only rootfs source.
++ *
++ * FAIL-HOST, never truncation/relocation: a missing file, a non-newc archive
++ * or an archive over the 64 MiB window exits non-zero with the rule named.
++ */
++static uint64_t dadao_k0_load_initramfs(const char *filename)
++{
++    static const char newc_magic[6] = { '0', '7', '0', '7', '0', '1' };
++    uint64_t limit = DADAO_K0_INITRAMFS_END_VA - DADAO_K0_INITRAMFS_BASE_VA;
++    uint8_t magic[sizeof(newc_magic)];
++    Error *err = NULL;
++    int64_t size;
++    ssize_t loaded;
++    int fd;
++
++    if (!filename) {
++        return 0;
++    }
++    size = get_image_size(filename, NULL);
++    if (size < 0) {
++        error_report("dadao: initramfs '%s': INITRAMFS-FORMAT: cannot read the "
++                     "archive", filename);
++        exit(1);
++    }
++    if ((uint64_t)size > limit) {
++        error_report("dadao: initramfs '%s': INITRAMFS-LIMIT: %" PRId64
++                     " bytes exceeds the %#" PRIx64 "-byte initramfs window at "
++                     "VA %#" PRIx64, filename, size, limit,
++                     (uint64_t)DADAO_K0_INITRAMFS_BASE_VA);
++        exit(1);
++    }
++    fd = qemu_open(filename, O_RDONLY | O_BINARY, NULL);
++    if (fd < 0) {
++        error_report("dadao: initramfs '%s': INITRAMFS-FORMAT: cannot open",
++                     filename);
++        exit(1);
++    }
++    if (read(fd, magic, sizeof(magic)) != (ssize_t)sizeof(magic) ||
++        memcmp(magic, newc_magic, sizeof(magic)) != 0) {
++        error_report("dadao: initramfs '%s': INITRAMFS-FORMAT: expected the "
++                     "cpio 'newc' magic 070701", filename);
++        close(fd);
++        exit(1);
++    }
++    close(fd);
++
++    loaded = load_image_targphys_as(filename,
++                                    dadao_k0_pa(DADAO_K0_INITRAMFS_BASE_VA),
++                                    limit, &address_space_memory, &err);
++    if (loaded < 0 || loaded != size) {
++        error_report("dadao: initramfs '%s': INITRAMFS-BASE: could not load at "
++                     "VA %#" PRIx64 " (PA %#" PRIx64 "): %s", filename,
++                     (uint64_t)DADAO_K0_INITRAMFS_BASE_VA,
++                     (uint64_t)dadao_k0_pa(DADAO_K0_INITRAMFS_BASE_VA),
++                     err ? error_get_pretty(err) : "short write");
++        exit(1);
++    }
++    return (uint64_t)size;
++}
++
++static void dadao_k0_load_elf(const char *filename, const DadaoProfile *prof,
++                              const char *initrd_filename)
 +{
 +    uint64_t kernel_size = dadao_k0_check_elf(filename, prof);
 +    uint64_t entry = 0;
@@ -1211,7 +1282,8 @@ index 0000000..8378739
 +                     load_elf_strerror(loaded));
 +        exit(1);
 +    }
-+    dadao_k0_write_boot_info(filename, kernel_size);
++    dadao_k0_write_boot_info(filename, kernel_size,
++                             dadao_k0_load_initramfs(initrd_filename));
 +}
 +
 +/*
@@ -1220,7 +1292,8 @@ index 0000000..8378739
 + * 63 MiB cap and RAW-BSS the kernel's own `.bss` duty (the loader does not
 + * interpret the blob).  The image is placed at the PA of kernel_base.
 + */
-+static void dadao_k0_load_raw(const char *filename, const DadaoProfile *prof)
++static void dadao_k0_load_raw(const char *filename, const DadaoProfile *prof,
++                              const char *initrd_filename)
 +{
 +    Error *err = NULL;
 +    int64_t size = get_image_size(filename, NULL);
@@ -1248,15 +1321,17 @@ index 0000000..8378739
 +                     err ? error_get_pretty(err) : "unknown error");
 +        exit(1);
 +    }
-+    dadao_k0_write_boot_info(filename, (uint64_t)size);
++    dadao_k0_write_boot_info(filename, (uint64_t)size,
++                             dadao_k0_load_initramfs(initrd_filename));
 +}
 +
-+static void dadao_k0_load_kernel(const char *filename, const DadaoProfile *prof)
++static void dadao_k0_load_kernel(const char *filename, const DadaoProfile *prof,
++                                 const char *initrd_filename)
 +{
 +    if (dadao_kernel_is_elf(filename)) {
-+        dadao_k0_load_elf(filename, prof);
++        dadao_k0_load_elf(filename, prof, initrd_filename);
 +    } else {
-+        dadao_k0_load_raw(filename, prof);
++        dadao_k0_load_raw(filename, prof, initrd_filename);
 +    }
 +}
 +
@@ -1321,10 +1396,29 @@ index 0000000..8378739
 +    MemoryRegion *system_memory;
 +    unsigned i;
 +    const char *kernel = machine->kernel_filename;
++    const char *initrd = machine->initrd_filename;
 +    const char *bootrom = ms->bootrom_image;
 +
 +    if (!kernel && !bootrom) {
 +        error_report("dadao: -kernel test.bin is required");
++        exit(1);
++    }
++    if (!kernel && initrd) {
++        error_report("dadao: -initrd '%s' requires -kernel (the initramfs is "
++                     "announced through the kernel's boot info)", initrd);
++        exit(1);
++    }
++    /*
++     * `-initrd` has one meaning on this machine: the Kaiwu-Vast
++     * bootrom-image kernel path publishes it through boot info +0x30
++     * (spec/Kaiwu「initramfs」).  Every other boot path has no channel for it,
++     * so passing one there is FAIL-HOST -- never a silently ignored archive.
++     */
++    if (initrd && !(bootrom && kernel && dadao_k0_contract(prof))) {
++        error_report("dadao: -initrd '%s' is only supported on the "
++                     "Kaiwu-Vast bootrom-image kernel path; this boot path "
++                     "has no initramfs channel (spec/Kaiwu「initramfs」)",
++                     initrd);
 +        exit(1);
 +    }
 +    if (bootrom && machine->firmware) {
@@ -1470,7 +1564,7 @@ index 0000000..8378739
 +        dadao_load_bootrom_image(bootrom, prof);
 +        if (kernel) {
 +            if (dadao_k0_contract(prof)) {
-+                dadao_k0_load_kernel(kernel, prof);
++                dadao_k0_load_kernel(kernel, prof, initrd);
 +            } else if (dadao_kernel_is_elf(kernel)) {
 +                (void)dadao_load_elf_kernel(kernel, prof);
 +            } else {

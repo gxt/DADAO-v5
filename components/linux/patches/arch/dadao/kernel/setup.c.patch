@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/setup.c b/arch/dadao/kernel/setup.c
 new file mode 100644
-index 000000000..b56db87a8
+index 000000000..212b1f32f
 --- /dev/null
 +++ b/arch/dadao/kernel/setup.c
-@@ -0,0 +1,694 @@
+@@ -0,0 +1,811 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO kernel setup — K1: parse the fixed boot info block and enter
@@ -23,6 +23,7 @@ index 000000000..b56db87a8
 + * setup_arch() below takes over.
 + */
 +#include <linux/init.h>
++#include <linux/initrd.h>
 +#include <linux/kernel.h>
 +#include <linux/ioport.h>
 +#include <linux/memblock.h>
@@ -63,6 +64,11 @@ index 000000000..b56db87a8
 +#define FAIL_KERNEL_BASE	0x06	/* kernel_base != the linked entry */
 +#define FAIL_IMAGE_RANGE	0x07	/* [kernel_base, +kernel_size) outside RAM */
 +#define FAIL_NOT_START_KERNEL	0x08	/* the marker is not inside start_kernel() */
++#define FAIL_INITRAMFS_RANGE	0x09	/* [initramfs_base, +size) outside RAM */
++#define FAIL_INITRAMFS_FORMAT	0x0a	/* external archive is not a whole newc */
++
++/* The initramfs window is capped at 64 MiB (user ruling 2026-12-04). */
++#define DADAO_INITRAMFS_MAX_SIZE	0x4000000UL
 +
 +/* Linker-provided: the entry point head.S is linked at (contract), and
 + * the image ends at `_end` (vmlinux.lds.S). */
@@ -130,12 +136,76 @@ index 000000000..b56db87a8
 +	.flags	= IORESOURCE_SYSTEM_RAM | IORESOURCE_BUSY,
 +};
 +
++/* 8-character ASCII hex field of a newc header. */
++static unsigned long __init dadao_newc_hex(const char *p, unsigned int len)
++{
++	unsigned long v = 0;
++	unsigned int i;
++
++	for (i = 0; i < len; i++) {
++		char c = p[i];
++
++		v <<= 4;
++		if (c >= '0' && c <= '9')
++			v |= c - '0';
++		else if (c >= 'a' && c <= 'f')
++			v |= c - 'a' + 10;
++		else if (c >= 'A' && c <= 'F')
++			v |= c - 'A' + 10;
++		else
++			return ~0UL;
++	}
++	return v;
++}
++
++/*
++ * Walk the cpio newc archive the host reports and require that it ends, in
++ * exactly `size` bytes, with the TRAILER!!! entry (trailing zero padding is
++ * tolerated).  The host already refused a malformed archive (INITRAMFS-FORMAT)
++ * and a window it cannot hold (INITRAMFS-LIMIT); this second check is what
++ * turns a *wrong byte count in boot info* into a kernel-side FAIL instead of a
++ * truncated unpack that the generic rootfs initcall would only print about and
++ * then continue with the embedded image.  A size one byte short of a valid
++ * archive is rejected here.
++ */
++static bool __init dadao_initramfs_archive_ok(const char *p, unsigned long size)
++{
++	unsigned long off = 0;
++
++	while (off + 110 <= size) {
++		unsigned long filesize, namesize, hdr_end, data_end;
++
++		if (memcmp(p + off, "070701", 6))
++			return false;
++		filesize = dadao_newc_hex(p + off + 54, 8);
++		namesize = dadao_newc_hex(p + off + 94, 8);
++		if (filesize == ~0UL || namesize == ~0UL || namesize == 0 ||
++		    namesize > 256 || off + 110 + namesize > size)
++			return false;
++		hdr_end = ALIGN(off + 110 + namesize, 4);
++		if (filesize > size || hdr_end > size ||
++		    filesize > size - hdr_end)
++			return false;
++		data_end = ALIGN(hdr_end + filesize, 4);
++		if (data_end > size)
++			return false;
++		if (namesize == sizeof("TRAILER!!!") &&
++		    !memcmp(p + off + 110, "TRAILER!!!", namesize - 1)) {
++			/* Only zero padding may follow the trailer. */
++			while (data_end < size && !p[data_end])
++				data_end++;
++			return data_end == size;
++		}
++		off = data_end;
++	}
++	return false;
++}
++
 +/*
 + * The boot info parse itself: copy the 15 fields out of the block (a VA) and
 + * reject the values K1 relies on when they disagree with the build.  It has no
 + * output of its own so setup_arch() can call it again after K2 resumes.
-+ */
-+static void __init dadao_parse_boot_info(void)
++ */static void __init dadao_parse_boot_info(void)
 +{
 +	const struct dadao_boot_info *bi =
 +		(const struct dadao_boot_info *)boot_info_va;
@@ -153,6 +223,30 @@ index 000000000..b56db87a8
 +	    boot_info.kernel_base + boot_info.kernel_size >
 +		    boot_info.ram_base + boot_info.ram_size)
 +		dadao_bootinfo_reject(FAIL_IMAGE_RANGE, "kernel_size");
++	/*
++	 * External initramfs (user ruling 2026-12-04): a non-zero size means the
++	 * host placed a cpio newc archive at initramfs_base.  Reject a window
++	 * that is not page aligned, is larger than the 64 MiB sanity cap, or
++	 * does not lie inside the RAM window -- the region is later registered
++	 * as the generic initrd and reserved, so a wrong size must never be
++	 * trusted (FAIL-KERNEL, not a silent skip).
++	 */
++	if (boot_info.initramfs_size) {
++		unsigned long irfs = (unsigned long)boot_info.initramfs_base;
++
++		if ((irfs & (PAGE_SIZE - 1)) ||
++		    boot_info.initramfs_size > DADAO_INITRAMFS_MAX_SIZE ||
++		    irfs < boot_info.ram_base ||
++		    boot_info.initramfs_size > boot_info.ram_size ||
++		    irfs + boot_info.initramfs_size >
++			    boot_info.ram_base + boot_info.ram_size)
++			dadao_bootinfo_reject(FAIL_INITRAMFS_RANGE,
++					      "initramfs_size");
++		if (!dadao_initramfs_archive_ok((const char *)irfs,
++						(unsigned long)boot_info.initramfs_size))
++			dadao_bootinfo_reject(FAIL_INITRAMFS_FORMAT,
++					      "initramfs");
++	}
 +
 +	dadao_ram_base = (unsigned long)__pa(boot_info.ram_base);
 +	dadao_ram_size = boot_info.ram_size;
@@ -332,6 +426,29 @@ index 000000000..b56db87a8
 +	 */
 +	memblock_reserve((unsigned long)__pa(_start),
 +			 (unsigned long)(__pa(_end) - __pa(_start)));
++
++	/*
++	 * External initramfs (user ruling 2026-12-04; spec/Kaiwu「initramfs」):
++	 * with initramfs_size > 0 the host loader placed a cpio newc archive at
++	 * initramfs_base (VA).  Register it as the generic initrd so
++	 * CONFIG_BLK_DEV_INITRD's do_populate_rootfs() unpacks it after the
++	 * embedded CONFIG_INITRAMFS_SOURCE image (same-name files from the
++	 * external archive win); initramfs_size == 0 changes nothing and leaves
++	 * the embedded image as the only rootfs.
++	 *
++	 * The window is reserved for the whole run: spec/Kaiwu §6.3.1 requires
++	 * the initramfs area to survive the handover and never be reclaimed by
++	 * the page allocator.  free_initrd_mem() is a no-op in arch/dadao/mm
++	 * for the same reason, so the post-unpack release path cannot undo this.
++	 */
++	if (boot_info.initramfs_size) {
++		unsigned long initrd_pa = (unsigned long)__pa(boot_info.initramfs_base);
++		unsigned long initrd_bytes = boot_info.initramfs_size;
++
++		memblock_reserve(initrd_pa, PAGE_ALIGN(initrd_bytes));
++		initrd_start = (unsigned long)boot_info.initramfs_base;
++		initrd_end = initrd_start + initrd_bytes;
++	}
 +
 +#ifdef CONFIG_DADAO_K5_PAGESZ_SELFTEST
 +	/*

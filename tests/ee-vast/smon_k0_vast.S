@@ -43,7 +43,7 @@
 @@   0xC1 boot info magic or version mismatch
 @@   0xC2 boot info size < 0x60
 @@   0xC3 kernel_base not the fixed base VA / not 64 KiB aligned
-@@   0xC4 initramfs fields out of range (K1 requires size == 0, base fixed)
+@@   0xC4 initramfs fields out of range (size > 64 MiB, or base not fixed)
 @@   0xC5 page-table DMA failed or the PTE read-back differs
 @@   0xC6 PTBR / ptw_enable read-back differs
 @@   0xC7 RAM geometry / page size / hart id mismatch
@@ -77,6 +77,9 @@
 	.endif
 	.ifndef	INITRAMFS_BASE_VA
 	.equ	INITRAMFS_BASE_VA, 0x20004000000
+	.endif
+	.ifndef	INITRAMFS_MAX_SIZE
+	.equ	INITRAMFS_MAX_SIZE, 0x4000000	@@ 64 MiB (user ruling 2026-12-04)
 	.endif
 	.ifndef	BOOTINFO_SIZE
 	.equ	BOOTINFO_SIZE, 0x60
@@ -181,9 +184,11 @@ _start:
 	and.o	rd6, rd20, rd7
 	br.nz	{rd6}?, [rb0, smon_exit_c3]
 
-	@@ initramfs: K1 has none (size == 0, base fixed) (0xC4)
+	@@ initramfs: size <= 64 MiB (0 = embedded rootfs only), base fixed (0xC4)
 	ld.o	rd6, [rb4, 0x30]
-	br.nz	{rd6}?, [rb0, smon_exit_c4]
+	set.rd	rd7, INITRAMFS_MAX_SIZE
+	cmp.uo	rd2, rd6, rd7
+	br.p	{rd2}?, [rb0, smon_exit_c4]
 	ld.o	rd6, [rb4, 0x28]
 	set.rd	rd7, INITRAMFS_BASE_VA
 	cmp.uo	rd2, rd6, rd7

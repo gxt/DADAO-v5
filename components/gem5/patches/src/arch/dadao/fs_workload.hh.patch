@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/fs_workload.hh b/src/arch/dadao/fs_workload.hh
 new file mode 100644
-index 0000000..70f69eb
+index 0000000..7248fe9
 --- /dev/null
 +++ b/src/arch/dadao/fs_workload.hh
-@@ -0,0 +1,143 @@
+@@ -0,0 +1,151 @@
 +// DADAO FS workload: boot image loading and reset for the two FS machines.
 +//
 +// profile="tiny" (Kaiwu-Tiny): the two-piece load contract of
@@ -21,7 +21,10 @@ index 0000000..70f69eb
 +// start) + 1 GiB PA RAM, raw images load at kernel_base with no prefix, ELF
 +// PT_LOAD segments must be in PA RAM or in one of the three mode SRAMs
 +// (umon/smon/hmon, the test-carrier windows of spec/Kaiwu §1.1), and the reset
-+// PC is the BootROM reset vector.
++// PC is the BootROM reset vector.  An optional `initrd_filename` (cpio newc,
++// <= 64 MiB) is placed at VA 0x0200_0400_0000 (PA 0x400_0000) and its byte
++// count published through boot info +0x30; with none, the boot info says 0 and
++// the kernel keeps its embedded CONFIG_INITRAMFS_SOURCE rootfs only.
 +//
 +// Loading is fail-closed: every malformed image is a fatal error naming the
 +// file/segment/field, never a silent relocation or truncation.
@@ -118,12 +121,17 @@ index 0000000..70f69eb
 +    const Addr p_entry;
 +
 +    const std::string kernelPath;
++    const std::string initrdPath;
++    const Addr p_initrd_addr;
 +    const std::string traceCpu;
 +    loader::ObjectFile *kernelObj = nullptr;
 +    loader::SymbolTable symbols;
 +
 +    std::vector<uint8_t> romData;
 +    std::vector<uint8_t> rawData;
++    /** initramfs bytes loaded at p_initrd_addr (0 = none). */
++    std::vector<uint8_t> initrdData;
++    Addr initramfsSize = 0;
 +    /** Loaded kernel image bytes (boot info kernel_size, contract §4). */
 +    Addr kernelImageSize = 0;
 +    Addr entry = 0;

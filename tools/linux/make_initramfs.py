@@ -558,6 +558,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="build the M14 initramfs (newc)")
     parser.add_argument("--inject", choices=("mtime", "mode", "applet"),
                        help="evidence only: break determinism/mode/link on purpose")
+    parser.add_argument("--external-out", default=None, metavar="PATH",
+                       help="also write the verified archive to PATH, for use as "
+                            "an external initrd (qemu -initrd / gem5 --initrd). "
+                            "The image layout and determinism are unchanged; "
+                            "this is only a second export of the same bytes.")
     args = parser.parse_args()
 
     # ISS-462: this entry writes the initramfs staging directory + manifest under
@@ -594,6 +599,14 @@ def main() -> int:
         init_path.chmod(0o755)
         cpio_path = outdir / "initramfs.cpio"
         cpio_path.write_bytes(cpio)
+        if args.external_out:
+            external = Path(args.external_out)
+            external.parent.mkdir(parents=True, exist_ok=True)
+            external.write_bytes(cpio)
+            if external.read_bytes() != cpio:
+                raise CheckError(f"external export {external} differs from "
+                                 f"the built archive")
+            print(f"[INFO] external : {external} (same bytes, for -initrd/--initrd)")
 
         manifest_entries = []
         for entry in entries[:-1]:

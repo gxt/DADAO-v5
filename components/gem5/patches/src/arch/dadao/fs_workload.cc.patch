@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/fs_workload.cc b/src/arch/dadao/fs_workload.cc
 new file mode 100644
-index 0000000..b7af231
+index 0000000..1d6d631
 --- /dev/null
 +++ b/src/arch/dadao/fs_workload.cc
-@@ -0,0 +1,543 @@
+@@ -0,0 +1,611 @@
 +// DADAO FS workload implementation.
 +#include "arch/dadao/fs_workload.hh"
 +
@@ -95,6 +95,10 @@ index 0000000..b7af231
 +constexpr uint64_t kBootRamSize = 0x4000'0000;        // 1 GiB
 +constexpr uint64_t kBootKernelBaseVa = 0x0000'0200'0010'0000;
 +constexpr uint64_t kBootInitramfsBaseVa = 0x0000'0200'0400'0000;
++// 64 MiB sanity cap of the initramfs window (user ruling 2026-12-04; the
++// size itself carries no further semantics -- the loader only rejects an
++// archive the window cannot hold).
++constexpr uint64_t kBootInitramfsSize = 0x0000'0000'0400'0000;
 +constexpr uint32_t kBootPageSizeLog2 = 16;            // 64 KiB pages
 +constexpr uint32_t kBootHartId = 0;                   // K0 is single-hart
 +constexpr uint64_t kBootFlags = 0x1;                  // bit0: semihosting
@@ -138,7 +142,9 @@ index 0000000..b7af231
 +    p_kernel_reserved(p.kernel_reserved), p_image_window(p.image_window),
 +    p_reset_pc(p.reset_pc),
 +    p_entry(p.entry),
-+    kernelPath(p.kernel), traceCpu(p.trace_cpu), semihosting(p.semihosting)
++    kernelPath(p.kernel), initrdPath(p.initrd_filename),
++    p_initrd_addr(p.initrd_addr), traceCpu(p.trace_cpu),
++    semihosting(p.semihosting)
 +{
 +    fatal_if(profileName != "tiny" && profileName != "node",
 +             "DADAO FS: unknown profile %s (tiny|node)", profileName);
@@ -222,6 +228,35 @@ index 0000000..b7af231
 +        loadRaw(kernelFile);
 +    } else {
 +        entry = p_reset_pc;
++    }
++
++    // initramfs (spec/Kaiwu「initramfs」, user ruling 2026-12-04): a cpio newc
++    // archive published at boot info +0x30.  Only the Kaiwu-Vast boot-info
++    // path has that channel, so any other combination is fail-closed rather
++    // than a silently ignored archive.
++    if (!initrdPath.empty()) {
++        fatal_if(!isNode, "DADAO FS: --initrd is only supported on the "
++                 "Kaiwu-Vast (node) profile; the Tiny profile has no initramfs "
++                 "channel");
++        fatal_if(!kernelLoaded, "DADAO FS: --initrd requires --kernel (the "
++                 "archive is announced through the kernel's boot info)");
++        fatal_if(p_initrd_addr != kBootInitramfsBaseVa,
++                 "DADAO FS: initrd_addr %#llx is not the fixed initramfs base "
++                 "%#llx of the K0 boot ABI",
++                 static_cast<unsigned long long>(p_initrd_addr),
++                 static_cast<unsigned long long>(kBootInitramfsBaseVa));
++        initrdData = readFile(initrdPath);
++        fatal_if(initrdData.size() > kBootInitramfsSize,
++                 "DADAO FS: initramfs %s is %zu bytes, larger than the %llu "
++                 "byte window at VA %#llx", initrdPath, initrdData.size(),
++                 static_cast<unsigned long long>(kBootInitramfsSize),
++                 static_cast<unsigned long long>(kBootInitramfsBaseVa));
++        fatal_if(initrdData.size() < 6 ||
++                 !std::equal(initrdData.begin(), initrdData.begin() + 6,
++                             "070701"),
++                 "DADAO FS: initramfs %s is not a cpio newc archive (magic "
++                 "070701)", initrdPath);
++        initramfsSize = initrdData.size();
 +    }
 +}
 +
@@ -312,6 +347,7 @@ index 0000000..b7af231
 +             kernelPath, phentsize, kElf64PhdrSize);
 +
 +    bool sawLoad = false;
++    bool sawBias = false;
 +    bool entryCovered = false;
 +    uint64_t imageEnd = 0;
 +    for (unsigned i = 0; i < phnum; ++i) {
@@ -332,11 +368,21 @@ index 0000000..b7af231
 +            continue;
 +
 +        sawLoad = true;
-+        fatal_if(pvaddr != ppaddr,
++        // Two layouts exist on Kaiwu-Vast: the K0 kernel is linked for the
++        // +2 TiB kernel window (p_vaddr = VA, p_paddr = VA - 2 TiB), while the
++        // bare-metal test carriers keep the identity VA = PA.  The host
++        // loader always writes the PA (gem5's ELF loader uses p_paddr), so
++        // both are accepted here and the entry check below tells them apart;
++        // qemu's dadao_k0_check_elf enforces the same +2 TiB relation for the
++        // kernel.  Tiny keeps the identity rule only.
++        const bool biased = pvaddr == ppaddr + kBootWindowVa;
++        fatal_if(pvaddr != ppaddr && !(isNode && biased),
 +                 "DADAO FS: ELF %s segment %u has p_vaddr %#llx != p_paddr "
-+                 "%#llx", kernelPath, i,
++                 "%#llx (Kaiwu-Vast additionally allows the K0 kernel's "
++                 "+2 TiB window bias)", kernelPath, i,
 +                 static_cast<unsigned long long>(pvaddr),
 +                 static_cast<unsigned long long>(ppaddr));
++        sawBias = sawBias || biased;
 +        fatal_if(pfilesz > pmemsz,
 +                 "DADAO FS: ELF %s segment %u has p_filesz %llu > p_memsz "
 +                 "%llu", kernelPath, i,
@@ -403,10 +449,25 @@ index 0000000..b7af231
 +                 "derive kernel_size for the boot info", kernelPath,
 +                 static_cast<unsigned long long>(p_kernel_base));
 +        kernelImageSize = imageEnd - p_kernel_base;
-+        fatal_if(!nodeLoadable(eentry, 4),
-+                 "DADAO FS: ELF %s e_entry %#llx is outside PA RAM and the "
-+                 "umon/smon/hmon SRAM windows",
-+                 kernelPath, static_cast<unsigned long long>(eentry));
++        // A +2 TiB image is the K0 kernel: its e_entry is the kernel base VA.
++        // An identity image is a test carrier: its e_entry is a PA.
++        if (sawBias) {
++            fatal_if(eentry != kBootKernelBaseVa,
++                     "DADAO FS: ELF %s e_entry %#llx is not the K0 kernel "
++                     "base VA %#llx (contract-linux-boot §4)", kernelPath,
++                     static_cast<unsigned long long>(eentry),
++                     static_cast<unsigned long long>(kBootKernelBaseVa));
++            fatal_if(!nodeLoadable(eentry - kBootWindowVa, 4),
++                     "DADAO FS: ELF %s e_entry %#llx (PA %#llx) is outside "
++                     "PA RAM and the umon/smon/hmon SRAM windows",
++                     kernelPath, static_cast<unsigned long long>(eentry),
++                     static_cast<unsigned long long>(eentry - kBootWindowVa));
++        } else {
++            fatal_if(!nodeLoadable(eentry, 4),
++                     "DADAO FS: ELF %s e_entry %#llx is outside PA RAM and "
++                     "the umon/smon/hmon SRAM windows", kernelPath,
++                     static_cast<unsigned long long>(eentry));
++        }
 +        fatal_if(eentry == p_reset_pc,
 +                 "DADAO FS: ELF %s e_entry %#llx overwrites the reset PC",
 +                 kernelPath, static_cast<unsigned long long>(eentry));
@@ -485,7 +546,7 @@ index 0000000..b7af231
 +    putBe64(bi + 0x18, kBootKernelBaseVa);     // kernel_base (VA)
 +    putBe64(bi + 0x20, kernelImageSize);       // kernel_size (loaded bytes)
 +    putBe64(bi + 0x28, kBootInitramfsBaseVa);  // initramfs_base (VA)
-+    putBe64(bi + 0x30, 0);                     // initramfs_size (K0: none)
++    putBe64(bi + 0x30, initramfsSize);         // initramfs_size (0: none)
 +    putBe64(bi + 0x38, 0);                     // cmdline_base (reserved)
 +    putBe64(bi + 0x40, 0);                     // cmdline_size (reserved)
 +    putBe64(bi + 0x48, 0);                     // ptbr (PA; PPN << 16)
@@ -514,6 +575,13 @@ index 0000000..b7af231
 +    } else if (!rawData.empty()) {
 +        system->physProxy.writeBlob(p_kernel_base, rawData.data(),
 +                                    rawData.size());
++    }
++
++    // initramfs: the archive is placed at the PA its fixed VA maps to, before
++    // the boot info is published, so the guest reads a complete window.
++    if (!initrdData.empty()) {
++        const Addr pa = p_ram_base + (p_initrd_addr - kBootWindowVa);
++        system->physProxy.writeBlob(pa, initrdData.data(), initrdData.size());
 +    }
 +
 +    // Kaiwu-Vast boot hand-off (contract-linux-boot §4): publish the fixed

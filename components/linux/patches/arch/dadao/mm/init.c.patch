@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/mm/init.c b/arch/dadao/mm/init.c
 new file mode 100644
-index 000000000..ef672a264
+index 000000000..66da44d8a
 --- /dev/null
 +++ b/arch/dadao/mm/init.c
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,86 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO memory initialisation (K0: compiles and links; K1 fills the map).
@@ -13,6 +13,7 @@ index 000000000..ef672a264
 + * page allocator.  Growing/replacing the map is K3 work.
 + */
 +#include <linux/init.h>
++#include <linux/initrd.h>
 +#include <linux/kernel.h>
 +#include <linux/memblock.h>
 +#include <linux/mm.h>
@@ -73,4 +74,19 @@ index 000000000..ef672a264
 +		mmap_min_addr = PAGE_ALIGN(mmap_min_addr);
 +	if (dac_mmap_min_addr & ~PAGE_MASK)
 +		dac_mmap_min_addr = PAGE_ALIGN(dac_mmap_min_addr);
++}
++
++/*
++ * The initramfs window is a reserved region of the machine, not reclaimable
++ * memory (spec/Kaiwu §6.3.1, user ruling 2026-12-04): the startup firmware and
++ * the kernel both keep it intact for the whole run.  The generic
++ * do_populate_rootfs() calls this after unpacking the external initrd, which
++ * would hand the archive pages to the page allocator; the DADAO kernel keeps
++ * them, so the arch overrides the weak generic implementation with a no-op.
++ * setup_arch() additionally memblock_reserves the window, so neither path can
++ * return it to the allocator.
++ */
++void __init free_initrd_mem(unsigned long start, unsigned long end)
++{
++	/* retained: the initramfs area stays reserved for the whole run */
 +}
