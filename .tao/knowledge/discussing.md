@@ -297,10 +297,19 @@
   - **D**：三种心跳统一格式 `ts / task / case / cycles_or_utime / eta`，由看板汇总。
 - **判据**：① 心跳不改仿真结果（chipyard 只写 stderr、不进 `semi.out`；gem5 走配置层分块）；② 降速 < 1%（开/关对比）；③ 必须能区分「慢」与「挂死」（最近 N 分钟周期/utime 增量 = 0 ⇒ 判挂）；④ 与单二进制纪律兼容。
 
-### N15. `tests/inst.yaml` 的 `platforms:` 字段去留（**待裁**）
+### N15. `tests/inst.yaml` 的 `platforms:` 字段去留（**已裁 B**；用户 2026-12-04）
 
 - `m15-infra-001` 已把机型/引擎/套件的真源迁到 `contracts/machine.yaml` + `exec-envs.yaml` + `tests-matrix.yaml`，但 `tests/inst.yaml` 里 **273 处 `platforms:`** 仍在，与 `exec-envs.yaml` 的 `engines` 语义重叠。
 - 待裁：① 保留（改名 `engine`/`mode`）还是废弃、用例适用范围统一用 per-case `profiles:`；② `user`（qemu-user / gem5-se）在执行环境契约里已归独立 env，是否还需 per-case 标注。
+
+**裁定（用户 2026-12-04，B + 语义细则）**：废弃 `platforms:`，改 per-case `profiles:`，取值 `tiny` / `vast` / `user`，并逐条重判 `system`（不做批量映射）：
+
+- `tiny`：Kaiwu-Tiny FS，**只能裸机/内核**，不得与 `user` 组合。
+- `vast`（单独）：Vast 上**裸机**跑，不需要内核。
+- `vast` + `user`：**需要在 Vast 上启动内核**后再跑用户态程序（也覆盖 qemu-user / gem5-se 的用户态执行）。
+- `user` 本身隐含 `vast`：校验器须拒绝「只有 `user` 没有 `vast`」；`tiny` + `user` 非法。
+- 引擎/模式不再写在用例上，由 `contracts/exec-envs.yaml` 决定。
+
 
 ### N18. `tests/inst` 头注释模板化（**待裁**）
 
