@@ -125,3 +125,20 @@
   closed_in: M19
   resolved_by: 'm19-testcases-016（待验收）：`SEMI_TOHOST` 调用点收回 1 条 `jump`（4 B，与仿真 `trap` 同宽），桩与共享出口进独立段 `.text.semihost_tohost`；同时客户端保存/恢复 `rd4-rd7`/`rb4-rb6`（017 ABI）。009 工作树已 ff 到 016 后实测：274 个板级镜像 0 构建失败；`st.o_rrii_rb`/`sc.b.nn_orrr_rd` 的 QEMU oracle md5 回到 008 基线 `fc341c8e…`/`2040fc93…`；两处测试补偿已撤回（反向补丁 + md5 == 911a9a05f），症状见本任务完成区与证据目录首轮记录。'
   title: '【P2】`m19-testcases-010` 的 `SEMI_TOHOST` 是 8 B/站点（`set.rb`+`jump`），仿真默认 `trap` 是 4 B/站点 ⇒ 板级镜像比仿真镜像长 4 B/站点、`.text` 布局不再相同。症状（`m19-fpga-009` 首轮全量实测）：① `tests/inst/12-misc/sc.b.nn_orrr_rd.S` 的故障落点 `.org 0x3000/0x3100/0x3200/0x3300` 被板级检查点代码挤穿，`llvm-mc` 报 `invalid .org offset`，该例板级镜像构建失败（其余 273 例可构建）；② `tests/inst/01-load-store/st.o_rrii_rb.S` 的 IP 派生检查点（点 15/16）板/仿真地址不同，与 QEMU oracle 逐字节比较假红（板槽 15/16 = `ffffff002768`/`ffffff0027cc`，008 基线 oracle = `ffffff0026c0`/`ffffff002718`）。③ 016 同时查出 `SEMI_TOHOST` 客户端未保存 `rd4-rd7`/`rb4-rb6` 的 ABI 侧效应。009 曾以「加宽 `.org` 落点 + 钉住 IP 派生点」补偿，在 016 框架下验证为不必要并撤回；根因已由 016 在框架层消除（1 条 `jump` 4 B/站点 + 独立桩段 + 寄存器保存恢复）。'
+- id: ISS-m19-002
+  scope:
+  - fpga
+  - testcases
+  milestone: M19
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P3】FPGA 板上 `picolibc_clock_probe` 的 5% 一致性判据达不到：tohost semihosting 每次请求约 144 ms（一次 `--read=0x0@8` 约 10-15 ms × 每次请求的 8 次参数块读 + 3 次写 + 1 次 tohost 轮询），而探针 10M 次忙等只有 clock≈7.69 s / wall≈8.99 s，wall 括弧内多出约 9 次 semihosting 请求 ⇒ rel≈-14.4%、times-vs-wall≈+8.0%、times-vs-clock≈7.5%，均超 5%。`m19-fpga-013` 板上 6/6 执行、其余 5 例功能 PASS；本例按 KNOWN-DIFF 记录（exit 0、canonical console 与 QEMU 逐字节一致、tck/times_ok/clock_ok/acc 全对）。处置候选：① host 把参数块 8 次 `read64` 合并成 1 次 64 B 批量读、`tohost`/`fromhost` 合并成 1 次 16 B 写（约 4 请求/次，预计 rel <5%）；② 探针用板级构建参数放大忙等（按指令数）；③ 板上保留「已知红 + 原因」。'
+- id: ISS-m19-003
+  scope:
+  - chipyard
+  milestone: M19
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: '【P2】RAS 读侧实现缺陷：`ra` 被做成 3 读口（操作数 + `raTopData`/`raOldestData` 两个专用 tap），而规范只有 1 读 1 写（`ra0` 为 RACNT/MRPTR，`ra1-63` 为 RegRAS、`ra63` 恒为栈顶）。每个 tap 是一整棵 64 位 64:1 mux，代价约 2×1024 LUT 与两根 1025 负载的高扇出网（`_ras_io_topIdx[0]`/`_ras_io_oldestIdx[1]`，100 MHz routed 实测），且模 63 索引折算直接挂在 mux 选择端。top/oldest 可由寄存器维护（写入值已知，POP 用影子寄存器），应回到 1 读口。由 m19-chipyard-027 修复。'
