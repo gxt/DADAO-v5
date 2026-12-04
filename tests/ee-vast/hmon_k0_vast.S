@@ -48,7 +48,7 @@ _start:
 	@@ translation covers the monitor windows).
 	set.rb	rb16, hmon_mark_msg
 	set.rd	rd16, 0x04
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	.endif
 
 	@@ --- 1. trap cause / boot magic (CFXTRAP = 1<<0, magic 0x30001) ---

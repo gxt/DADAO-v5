@@ -29,7 +29,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m19-testcases-019 | 2026-12-05 07:00 | 1–2 h | `tests/ee-vast` 3 处残留 semihosting 收口（`cfx_umon`→`cfx_hmon`，integ-005 后暴露） |
 | m19-integ-005 | 2026-12-05 06:25 | 4–8 h | 仿真三方 semihosting 收紧为 `cfxha==3`（qemu → gem5 → chipyard） |
 | m19-chipyard-022 | 2026-12-04 22:24 | 4–8 h | TSI 失帧重同步：**先根因分析**，方案待裁（RTL 超时丢弃 vs 宿主重试） |
 
@@ -37,6 +36,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-testcases-019 | 2026-12-05 07:23 | ee-vast 3 处 semihosting 改 `cfx_hmon`；tests/ 窗口内 trap 全为 hmon（0 残留） |
 | m19-integ-004 | 2026-12-05 06:56 | linux/picolibc 的 semihosting 收口为 `cfx_hmon`（6 文件）；一般 trap 146 行保留 |
 | m19-chipyard-026 | 2026-12-05 06:18 | 100 MHz 第三刀：50 **+2.280**、100 **−3.142**（差 3.142，锥到 `qBeat→nextBeatReg`）；扇出是 runtimeoptimized 造成 |
 | m19-chipyard-025 | 2026-12-05 03:44 | 多放核 + settle + block dump：**5.15 s/例**（原 27.9）；50 +0.270 / 100 −3.634；45 例三方 45/45 |

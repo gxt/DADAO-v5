@@ -61,7 +61,7 @@ _start:
 	@@ flat ROM segment.  Semicolons aside, nothing here depends on RAM.
 	set.rb	rb16, power_mark_msg
 	set.rd	rd16, 0x04		@@ SYS_WRITE0（0x3FF00 tag，rd16=服务号）
-	trap	cfx_umon, 0x3FF00
+	trap	cfx_hmon, 0x3FF00
 	.endif
 
 	@@ Validate the table and look up the hmon entry (type 1).
