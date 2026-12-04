@@ -164,9 +164,9 @@ memory_map:
     use: "内核镜像区（`kernel_base = 0x0200_0010_0000`，VA）"
   - name: initramfs
     start: 0x20004000000
-    end: 0x20006000000
+    end: 0x20008000000
     pa_start: 0x4000000
-    use: "initramfs 区（上限 32 MiB，VA）"
+    use: "initramfs 区（实际大小 = `initramfs_size`；合理性上限 64 MiB，VA；PA 起点 `0x400_0000`）"
   - name: rest
     start: null
     end: null
@@ -236,10 +236,10 @@ rules:
     rule: "`cpio`「newc」格式"
   - id: INITRAMFS-BASE
     category: initramfs
-    rule: "装入 VA `0x0200_0400_0000`（= `initramfs_base`）"
+    rule: "装入 VA `0x0200_0400_0000`（= `initramfs_base`；PA 起点 = `0x400_0000`，VA = PA + 2 TiB）"
   - id: INITRAMFS-LIMIT
     category: initramfs
-    rule: "长度 ≤ 32 MiB；实际字节数写入 `initramfs_size`（`0` ⇒ 无 initramfs）"
+    rule: "尺寸不作硬性语义；实现如需合理性上限取 64 MiB；实际字节数写入 `initramfs_size`（`0` ⇒ 无 initramfs）"
   - id: FAIL-HOST
     category: fail
     rule: "任一校验失败 ⇒ loader 非零退出；不得静默降级、截断或改址装载"

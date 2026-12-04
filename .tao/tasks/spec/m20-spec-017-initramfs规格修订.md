@@ -6,7 +6,7 @@
 **可并行分片**：否（同一 spec 册 + 同一 `contract-linux-boot.md` + 同一 `linux-boot.yaml` 三方一致性，须单写者串行）
 **预估**：2–3 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地
 
 ## 用户裁定（2026-12-04；spec/ 改动须留授权原话，`docs/Process-06` §2）
@@ -96,16 +96,52 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：通过 17/17（boot 三方 + `--self-test` + 7 门控 + facts + 命中归类 + 2 组注入各含红/还原/回绿）；失败 0。
+**修改文件**：`spec/Kaiwu-测试机运行环境.md`、`.tao/contracts/contract-linux-boot.md`、`contracts/linux-boot.yaml`、`spec/.manifests.toml`、本任务书。
 **验收结果**：
+- `check-linux-boot-contract` rc=0；`--self-test` 8 类注入失败 0。
+- `check-spec-drift`/`-changelog`/`-numbering`/`-manifests-guard`/`-knowledge-refs`/`-contract-spec-facts`/`-spec-refs` 全 rc=0。
+- §6.3 正文 / 契约 / yaml 的「32 MiB」=0、「0x0200_0600_0000」=0；仓库剩余 102/10 行逐条归类 0 未分类；`0x400_0000` 在 §6.3 仅 2 处，boot info `initramfs_base` 语义行无 PA。
+- 注入 yaml `end`→`0x20006000000`、契约 `INITRAMFS-LIMIT`→「≤32 MiB」均 rc=1 红；`cp`+md5 还原（`7f40c1…` / `e3aa72…`）后回绿 rc=0。
+- 版本号未升：spec 0.4.11 / 契约 0.2.2 / yaml 0.2.0；manifest Kaiwu sha256 与现场逐字节一致。
 **新发现/坑**：
-**遗留问题**：
+- 旧地址回潮断言按 `fmt_addr(VA−2TiB)` 派生为 `0x0400_0000`，与裁定书写法 `0x400_0000` 字节不同；若照派生形写会误触 FAIL，本次按裁定原样写。
+- `0x400_0000` 在 `spec`/契约的其它行不出现非法回潮；`free_initrd_mem()` 澄清已同步 spec/契约，yaml 无该叙述位。
+- 证据注入用独立 `run1` / `run1-inj` phase 目录；日志 `<TASK-ID>-<purpose>.log`。
+**遗留问题**：无（不改且已列表：`.tao/adr/adr-0051`、`.tao/archive/M14/**`、`components/linux/changelog.md`、`m20-integ-016`/`m20-linux-010` 任务书、`make_initramfs.py` 4 MiB、REL26/DDLN 的 ±32 MiB）。
+**复核**：第 1 轮 Accepted（2026-12-04；门控 7 项 + run.sh 全绿、注入 yaml 旧上界 → rc=1、还原绿）。
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
-（工程师自审 subagent 的意见、问题、判决及 finding 处置）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| 旧地址回潮断言可能误触 `0x0400_0000` | ✅已修（规避） | 按裁定写 `0x400_0000`，不写派生形 | boot 门控 rc=0；facts 断言 `0x400_0000` 计数=2 |
+| 内存表 `use` 写 PA 是否违规 | ✅已确认 | 检查器仅对含「boot info」的行禁 PA | `check-linux-boot-contract` rc=0 |
+| 注入阶段 `make` 把 checker rc=1 包成 rc=2 | ✅已修 | 注入/还原改直调 `check_boot_contract.py` | 最终证据 rc=1 / rc=0 |
+| 变更记录是否引入 `§`/任务号/章节同步措辞 | ✅已确认 | 条目仅写内容，无禁用词 | `check-spec-changelog` rc=0；facts 断言通过 |
+| 改动范围 | ✅已确认 | 仅 4 个规定文件（+本任务书） | `git status --short` 4 代码/规范文件 + 任务书 |
 
 #### 第 1 轮 reviewer 验收
-（审查者独立验证的重跑记录、约束核验、判决）
+
+**重跑记录**（reviewer 亲自执行，任务 worktree、相对路径；证据 = 运行期证据目录内的 `run.sh`）：
+
+- `python3 tests/unit/linux/check_boot_contract.py` → `rc=0`，`结果：PASS（失败项 0，退出码 0）`；`--self-test` → `rc=0`，`self-test: 8 类注入，失败 0 项`。
+- `make check-spec-drift / -changelog / -numbering / -manifests-guard / -knowledge-refs / -contract-spec-facts / -spec-refs` → 7 项逐条 `rc=0`（各贴 PASS 尾行：`spec drift check: PASS`、`check-spec-changelog: PASS`、`check-numbering: PASS`、`结果: PASS（双向文件/子目录集合一致、sha256 全符）`、`结果: PASS (0 具体 .work/** 引用…)`、`结果: PASS (A 类双侧抽取一致…)`、`结果: PASS (0 violations)`）。
+- 运行期证据目录内的 `run.sh`（任务 worktree 根执行）→ `rc=0`，`m20-spec-017 evidence: PASS（失败 0）`；在主工作树执行 → `rc=2`，`run.sh: refusing to run in the main worktree`。
+- **独立注入（reviewer 自做，非采信）**：`contracts/linux-boot.yaml` `end: 0x20008000000 → 0x20006000000`（md5 `7f40c17a… → 8dc1ae33…`，非空自证）→ 重跑**同一** `run.sh` → `rc=1`，`[FAIL] check-linux-boot-contract rc=2`、`[FAIL] facts rc=1`、`evidence: FAIL（失败 5）`；`cp` 备份还原 → md5 回 `7f40c17a…` → 重跑 `rc=0`。
+- 快照对账：`git status --porcelain -uall` 前后均为 5 项（4 规范/数据文件 + 本任务书），md5 与审查前逐字节相同：spec `f64576af…`、契约 `e3aa72b6…`、yaml `7f40c17a…`、manifest `b691f9c3…`。
+
+**约束核验**：
+
+- 口径：§6.3.1 表 `[0x0200_0400_0000, 0x0200_0800_0000)` / `64 MiB` / PA 起点 `0x400_0000`；`INITRAMFS-BASE` 增 PA；`INITRAMFS-LIMIT`「尺寸不作硬性语义…64 MiB」；`FAIL-HOST` 改「initramfs 超过 64 MiB 合理性上限」；保留语义补 `free_initrd_mem()` 不适用 + memblock 预留 —— spec 与契约逐字一致，门控核过。
+- 三方一致：`check-linux-boot-contract` rc=0（正文表大小列由 yaml `end-start` 现场派生 64 MiB；`--self-test` rc=0）。
+- 版本：spec `0.4.11` / 契约 `0.2.2` / yaml `0.2.0` 均未升（头行未进 diff）；附录新增 1 条、无 `§`/任务号/「章节同步」措辞（脚本断言 + reviewer 独立复算 False/False/False/True）；manifest 现场重算 sha256 `98cbe0fc…` 与清单相等，`check-manifests-guard` rc=0。
+- grep 收口：§6.3 正文 / 契约 / yaml 的「32 MiB」=0、「`0x0200_0600_0000`」=0（spec 仅附录 L663/L700 历史条目）；仓库剩余 `102` / `10` 行逐条归类 `unclassified=0`。
+- 陷阱：boot info `initramfs_base` 行仍 `0x0200_0400_0000` +「（VA）」、无 PA，`语义不得写 PA` PASS；旧地址回潮断言 `0x0400_0000` expected=0 actual=0（按裁定原样写 `0x400_0000`，未误触）；`0x400_0000` 在 §6.3 实为 2 处（L496/L530）。
+- 范围/还原：仅 5 文件改动，与「修改文件」声明一致；注入与还原全程 `cp`+md5，无 `git checkout/restore/stash`、无 `pkill -f`；证据注入用独立 phase 目录（默认段 `run1` / 注入段 `run1-inj`）不复用。
+
+**发现（非阻断，1 条）**：证据 facts 中「§6.3 `0x400_0000` 计数」条件写成 `>=2`（打印 expected=2），偏松；本次现场实数为 2，不影响结论，建议后续收紧为 `==2`。
+
+**判决：Accepted** —— 上述验收命令块在 reviewer 自己的重跑下全部 rc=0、注入反例独立验证 rc=1→还原回绿 rc=0，约束无违反。

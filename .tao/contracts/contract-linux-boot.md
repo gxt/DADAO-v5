@@ -35,11 +35,11 @@ Vast 的内存窗口为 `VA [0, 4 TiB)`（`addr[47:42] = 0`、`VA = addr[41:0]`�
 | `[0x0200_0000_0000, 0x0200_0001_0000)` | 64 KiB | 首张页表页（`PTBR = 0`（PA）；由固件在移交前建立，见 `§6`） |
 | `[0x0200_0001_0000, 0x0200_0002_0000)` | 64 KiB | boot info 页（固定 VA `0x0200_0001_0000`；其余字节为 0） |
 | `[0x0200_0010_0000, 0x0200_0400_0000)` | 63 MiB | 内核镜像区（`kernel_base = 0x0200_0010_0000`，VA） |
-| `[0x0200_0400_0000, 0x0200_0600_0000)` | 32 MiB | initramfs 区（上限 32 MiB，VA） |
+| `[0x0200_0400_0000, 0x0200_0800_0000)` | 64 MiB | initramfs 区（实际大小 = `initramfs_size`；合理性上限 64 MiB，VA；PA 起点 `0x400_0000`） |
 | 其余 | — | 内核 VA 窗口内其余区间归内核页分配器 |
 
 - 首张页表页与 boot info 页合占窗口内的**启动保留区** `[0x0200_0000_0000, 0x0200_0002_0000)`（PA 侧为 `[0, 0x0002_0000)`）；建立页表时**不得**覆盖 boot info 页。[Machine-01 §6.3][spec-decision]
-- 启动保留区 `[0x0200_0000_0000, 0x0200_0002_0000)` 与 initramfs 区在内核接管后**须保留**，不得被页分配器回收或复用。[Machine-01 §6.3][spec-decision]
+- 启动保留区 `[0x0200_0000_0000, 0x0200_0002_0000)` 与 initramfs 区在内核接管后**须保留**，不得被页分配器回收或复用。通用 initrd 解包后的 `free_initrd_mem()` 释放**不适用**于本机：内核须以 memblock 预留（或等价方式）将该区标记为保留，使页分配器不回收。[Machine-01 §6.3][spec-decision]
 
 ## §3 内核装载
 
@@ -70,8 +70,8 @@ Vast 的内存窗口为 `VA [0, 4 TiB)`（`addr[47:42] = 0`、`VA = addr[41:0]`�
 | 规则 | 规定 | 来源 |
 |------|------|------|
 | `INITRAMFS-FORMAT` | `cpio`「newc」格式 | `[Machine-01 §6.3]` `[spec-decision]` |
-| `INITRAMFS-BASE` | 装入 VA `0x0200_0400_0000`（= `initramfs_base`） | `[Machine-01 §6.3]` `[spec-decision]` |
-| `INITRAMFS-LIMIT` | 长度 ≤ 32 MiB；实际字节数写入 `initramfs_size`（`0` ⇒ 无 initramfs） | `[Machine-01 §6.3]` `[spec-decision]` |
+| `INITRAMFS-BASE` | 装入 VA `0x0200_0400_0000`（= `initramfs_base`；PA 起点 = `0x400_0000`，VA = PA + 2 TiB） | `[Machine-01 §6.3]` `[spec-decision]` |
+| `INITRAMFS-LIMIT` | 尺寸不作硬性语义；实现如需合理性上限取 64 MiB；实际字节数写入 `initramfs_size`（`0` ⇒ 无 initramfs） | `[Machine-01 §6.3]` `[spec-decision]` |
 
 ### §3.3 失败语义
 
@@ -145,7 +145,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 - 启动模型 M1 = **预建页表**（64 KiB 页、`VA [0x0200_0000_0000, 0x0200_2000_0000) → PA [0, 0x2000_0000)`、`PTBR = 0`、`ptw_enable = 1`）+ **VA 入口**（`rb16`）。[spec-decision]（用户 2026-11-13 裁定）
 - 内核基址与入口 VA `0x0200_0010_0000`；内核镜像区上限 VA `0x0200_0400_0000`（63 MiB）。[spec-decision]
 - boot info VA `0x0200_0001_0000`、`size = 0x60`、`magic = 0x4442_494E`（`DBIN`）、`version = 1`。[spec-decision]
-- initramfs 区基准 VA `0x0200_0400_0000`，上限 32 MiB（末端 `0x0200_0600_0000`）。[spec-decision]
+- initramfs 区基准 VA `0x0200_0400_0000`，合理性上限 64 MiB（末端 `0x0200_0800_0000`）；PA 起点 `0x400_0000`。[spec-decision]
 - 进入模式 `supv`；`rb17` 承载 boot info VA、`rb16` 承载入口 VA、SP 与其它通用寄存器未定义、其它 hart 状态未定义。[spec-decision]
 - `semihosting` 的参数块指针**不属**本契约的 ABI 地址：按 `contract-semihosting §2` 为 **PA**（不经页表翻译）。[spec-decision]（用户 2026-11-15 裁定）
 - `flags` `bit0` = semihosting 控制台可用；`page_size_log2 = 16`；`hart_id = 0`；`cmdline_base`/`cmdline_size` 为保留字段（`0`）。[spec-decision]

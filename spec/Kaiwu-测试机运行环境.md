@@ -493,11 +493,11 @@ Vast 的内存窗口为 `VA [0, 4 TiB)`（`addr[47:42] = 0`、`VA = addr[41:0]`�
 | `[0x0200_0000_0000, 0x0200_0001_0000)` | 64 KiB | 首张页表页（`PTBR = 0`（PA）；由固件在移交前建立，见 `§6`） |
 | `[0x0200_0001_0000, 0x0200_0002_0000)` | 64 KiB | boot info 页（固定 VA `0x0200_0001_0000`；其余字节为 0） |
 | `[0x0200_0010_0000, 0x0200_0400_0000)` | 63 MiB | 内核镜像区（`kernel_base = 0x0200_0010_0000`，VA） |
-| `[0x0200_0400_0000, 0x0200_0600_0000)` | 32 MiB | initramfs 区（上限 32 MiB，VA） |
+| `[0x0200_0400_0000, 0x0200_0800_0000)` | 64 MiB | initramfs 区（实际大小 = `initramfs_size`；合理性上限 64 MiB，VA；PA 起点 `0x400_0000`） |
 | 其余 | — | 内核 VA 窗口内其余区间归内核页分配器 |
 
 - 首张页表页与 boot info 页合占窗口内的**启动保留区** `[0x0200_0000_0000, 0x0200_0002_0000)`（PA 侧为 `[0, 0x0002_0000)`）；建立页表时**不得**覆盖 boot info 页（`§6`）。[spec-decision]
-- 启动保留区 `[0x0200_0000_0000, 0x0200_0002_0000)` 与 initramfs 区在内核接管后**须保留**，不得被页分配器回收或复用。[spec-decision]
+- 启动保留区 `[0x0200_0000_0000, 0x0200_0002_0000)` 与 initramfs 区在内核接管后**须保留**，不得被页分配器回收或复用。通用 initrd 解包后的 `free_initrd_mem()` 释放**不适用**于本机：内核须以 memblock 预留（或等价方式）将该区标记为保留，使页分配器不回收。[spec-decision]
 
 #### 6.3.2 内核装载
 
@@ -527,12 +527,12 @@ Vast 的内存窗口为 `VA [0, 4 TiB)`（`addr[47:42] = 0`、`VA = addr[41:0]`�
 **initramfs**（3 条规则）：
 
 - **`INITRAMFS-FORMAT`**：`cpio`「newc」格式。[spec-decision]
-- **`INITRAMFS-BASE`**：装入 VA `0x0200_0400_0000`（= `initramfs_base`）。[spec-decision]
-- **`INITRAMFS-LIMIT`**：长度 ≤ 32 MiB；实际字节数写入 boot info 的 `initramfs_size`（`0` ⇒ 无 initramfs）。[spec-decision]
+- **`INITRAMFS-BASE`**：装入 VA `0x0200_0400_0000`（= `initramfs_base`；PA 起点 = `0x400_0000`，VA = PA + 2 TiB）。[spec-decision]
+- **`INITRAMFS-LIMIT`**：尺寸不作硬性语义；实现如需合理性上限取 64 MiB；实际字节数写入 boot info 的 `initramfs_size`（`0` ⇒ 无 initramfs）。[spec-decision]
 
 **失败语义**（host/loader 层，不是 guest fault）：
 
-- **`FAIL-HOST`**：任一校验失败（格式/端序/机器号/`ET_EXEC`、`e_entry` 不符、段越界或重叠、`p_vaddr` 未按页对齐、对齐不足、initramfs 超限、boot info 无法写入）⇒ loader **非零退出**；不得静默降级、截断或改址装载。[spec-decision]
+- **`FAIL-HOST`**：任一校验失败（格式/端序/机器号/`ET_EXEC`、`e_entry` 不符、段越界或重叠、`p_vaddr` 未按页对齐、对齐不足、initramfs 超过 64 MiB 合理性上限、boot info 无法写入）⇒ loader **非零退出**；不得静默降级、截断或改址装载。[spec-decision]
 - **`FAIL-KERNEL`**：boot info 的 `magic`/`version`/`size` 任一不符 ⇒ 内核 `head.S` **显式失败**（semihosting `SYS_EXIT` + 固定失败码；码值属实现，本册不规定），不得猜测或继续（停机协议见 `§5.5`）。[spec-decision]
 
 #### 6.3.3 固定 boot info 结构
@@ -659,6 +659,8 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期，再于其上方新开空 `-rc` 段。
 
 ### 0.4.11（未发布）
+
+- **initramfs 装载口径修订（内容改，版本仍 0.4.11）**：initramfs 区 PA 起点定为 `0x400_0000`（VA `0x0200_0400_0000`，VA = PA + 2 TiB）；取消 32 MiB 硬性上限，实际大小以 `initramfs_size` 为准，实现如需合理性上限取 64 MiB（区末端 `0x0200_0800_0000`）；明确内核对 initramfs 区须保留——通用 initrd 解包后的 `free_initrd_mem()` 释放不适用于本机，须以 memblock 预留或等价方式标记保留，页分配器不得回收。
 
 - **FPGA 形态 `SYS_EXIT` 可返回放核轮询（内容改，版本仍 0.4.11）**：semihosting 一节增两形态退出后行为——仿真形态停机语义不变（译码短路，不适用返回）；FPGA 形态在 `EXIT_BLOCK`（`+0x30`/`+0x38`）、`SIGNATURE` 与控制台输出落定后，允许 `cfx_hmon`/runtime **返回放核轮询**而非永久停机，顺序为「**结果先落定，再返回**」。宿主以「`EXIT_BLOCK` 有效（`+0x30` 原因码非 0）+ 退出请求已在 `tohost`/`fromhost` 应答」判完成，再执行 **`MAILBOX` 撤销**（清为全零）并重写以触发下一例；放核握手可重复，power 须先观察到撤销边沿。`EXIT_BLOCK` 有效性提交字与 `MAILBOX` 重放、握手可重复、退出按形态收尾、退出码等内容同步；版本号不变。
 - **semihosting 未打开标准句柄 `1`/`2` 的写出 sink（内容改，版本仍 0.4.11）**：semihosting 一节明确**未打开的标准句柄 `1` → console（stdout sink，同 `SYS_WRITEC`/`SYS_WRITE0`）、未打开的标准句柄 `2` → 宿主 stderr**；已由 guest 打开的句柄仍以打开者为准、行为不变，`SYS_ISTTY` 的 isatty 语义不受影响。服务号值、其余服务与调用约定不变（用户 2026-12-04 裁定 B）。
