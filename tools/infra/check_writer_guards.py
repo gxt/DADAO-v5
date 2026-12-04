@@ -243,12 +243,15 @@ def static_checks(rep: Report) -> None:
     # the read-guard baseline must be refreshed between that build and the boot;
     # otherwise every rebuild round reports "binary replaced".
     suite = _read(REPO / "tools/linux/suite/run_suite.py").splitlines()
+    # Match by call, not by an exact argument list: the kernel build and the
+    # boot call both gained keyword/variadic arguments (external initrd,
+    # OOM-panic tuple) and a literal single-line match would silently go stale.
     build = next((n for n, line in enumerate(suite)
-                  if "rc = build_kernel(cpio_sha)" in line), None)
+                  if "build_kernel(" in line and "def " not in line), None)
     refresh = next((n for n, line in enumerate(suite)
                     if line.strip() == "guard.refresh()"), None)
     boot = next((n for n, line in enumerate(suite)
-                 if "stop_reason = boot(host_timeout)" in line), None)
+                 if "= boot(" in line), None)
     ordered = None not in (build, refresh, boot) and build < refresh < boot
     rep.check("S1b run_suite refresh after own build", ordered,
               f"build={build} refresh={refresh} boot={boot}")
