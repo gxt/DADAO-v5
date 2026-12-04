@@ -31,6 +31,7 @@
 | m19-fpga-014 | 4–8 h | picolibc 自测套件上板｜**等 fpga-011** |
 | m19-testcases-012 | 1–2 h | inst 签名数据随 `tests/inst` 收口重生成｜**等共享目录静止** |
 | m19-chipyard-022 | 4–8 h | TSI-over-UART 失帧后重同步（ISS-548） |
+| m19-chipyard-026 | 16–24 h | 100 MHz 第三刀：拆译码拍/后译码拍读口 mux（`dLive` 退出后译码读路径，必要时译码拍再切一拍）｜**等 chipyard-024 合入（chipyard 组件单写者）** |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
