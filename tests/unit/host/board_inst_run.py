@@ -39,12 +39,8 @@ here.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import importlib.util
 import json
-import os
-import re
-import shlex
 import subprocess
 import sys
 import time
@@ -53,18 +49,16 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tools" / "infra"))
 sys.path.insert(0, str(REPO / "tests" / "shared"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
 import signature  # noqa: E402
+from board_common import (  # noqa: E402
+    Board, SetupError, md5, run_loaded_case,
+)
 
 DEFAULT_LDS = REPO / "tests/ee-tiny/tests_inst_tiny.lds"
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
 DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
-READ_RE = re.compile(r"^READ 0x([0-9a-fA-F]+) ([0-9]+) ([0-9a-fA-F]*)$")
-TRANSPORT_MARKERS = ("timed out", "tty closed", "uart: send", "uart: receive")
-
-
-def md5(blob: bytes) -> str:
-    return hashlib.md5(blob).hexdigest()
 
 
 def load_scan_source():
@@ -74,145 +68,6 @@ def load_scan_source():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod.scan_source
-
-
-class SetupError(RuntimeError):
-    pass
-
-
-class DesyncError(RuntimeError):
-    """Transport-level failure: the TSI link lost frame sync (ISS-548)."""
-
-
-class RemoteTimeout(RuntimeError):
-    """The guest did not finish within the per-case process budget."""
-
-
-# ---------------------------------------------------------------------------
-# Board access
-# ---------------------------------------------------------------------------
-class Board:
-    def __init__(self, remote: str, directory: str, timeout: int = 240):
-        self.remote = remote
-        self.dir = directory.rstrip("/")
-        self.timeout = timeout
-        # `cd '~/x'` would not expand the tilde; keep $HOME unquoted.
-        if self.dir == "~" or self.dir.startswith("~/"):
-            self._cd = f'cd "$HOME"/{self.dir[2:]}' if self.dir != "~" else 'cd "$HOME"'
-        else:
-            self._cd = f"cd {shlex.quote(self.dir)}" if self.dir else ""
-
-    def _ssh(self, cmd: str, timeout: int | None = None) -> subprocess.CompletedProcess:
-        full = cmd if not self._cd else f"{self._cd} && {cmd}"
-        try:
-            return subprocess.run(["ssh", self.remote, full],
-                                  capture_output=True, timeout=timeout or self.timeout)
-        except subprocess.TimeoutExpired as exc:
-            raise SetupError(f"ssh timed out: {cmd}: {exc}") from exc
-
-    def run(self, cmd: str, timeout: int | None = None) -> subprocess.CompletedProcess:
-        res = self._ssh(cmd, timeout)
-        if res.returncode == 255:
-            raise SetupError("ssh transport failed (rc=255): "
-                             + res.stderr.decode("utf-8", "replace")[-400:])
-        return res
-
-    def run_timed(self, cmd: str, seconds: int) -> subprocess.CompletedProcess:
-        """Run under a remote `timeout` so a hung guest cannot outlive us."""
-        res = self._ssh(f"timeout {seconds}s {cmd}", timeout=seconds + 30)
-        if res.returncode in (124, 137):
-            raise RemoteTimeout(f"guest did not finish within {seconds}s")
-        if res.returncode == 255:
-            raise SetupError("ssh transport failed (rc=255): "
-                             + res.stderr.decode("utf-8", "replace")[-400:])
-        return res
-
-    def make_dir(self) -> None:
-        res = self._ssh(f"mkdir -p {shlex.quote(self.dir)}")
-        if res.returncode != 0:
-            raise SetupError("cannot create board directory: "
-                             + res.stderr.decode("utf-8", "replace")[-400:])
-
-    def _remote_md5(self, name: str) -> str:
-        res = self._ssh(f"md5sum {shlex.quote(name)} 2>/dev/null | cut -d' ' -f1")
-        return res.stdout.decode().strip() if res.returncode == 0 else ""
-
-    def stage(self, local: Path, name: str) -> None:
-        """Upload only when the board copy differs (keeps the payload minimal)."""
-        blob = local.read_bytes()
-        if self._remote_md5(name) == md5(blob):
-            return
-        res = subprocess.run(["scp", "-q", str(local),
-                              f"{self.remote}:{self.dir}/{name}"],
-                             capture_output=True, timeout=self.timeout)
-        if res.returncode != 0:
-            raise SetupError(f"scp {local} failed: "
-                             + res.stderr.decode("utf-8", "replace")[-400:])
-
-    # -- board operations ---------------------------------------------------
-    def reburn(self, vivado_lab: str, tcl: str, bit: str, tag: str) -> str:
-        """Program the bitstream: this is the per-case reset (measured)."""
-        log = f"program-{tag}.log"
-        cmd = (f"{shlex.quote(vivado_lab)} -mode batch -nojournal -log {log} "
-               f"-source {shlex.quote(tcl)} -tclargs {shlex.quote(bit)} "
-               f">program-{tag}.stdout 2>&1; "
-               f"grep -q 'PROGRAM OK' {log}")
-        res = self.run(cmd, timeout=300)
-        if res.returncode != 0:
-            raise SetupError(f"bitstream programming failed (rc={res.returncode})")
-        return log
-
-    def clear_tohost(self, host: str, tty: str, baud: int, timeout_ms: int) -> subprocess.CompletedProcess:
-        return self.run(f"{host} --transport=uart:{tty}:{baud} "
-                        f"--write=zero8.bin@0x110 --write=zero8.bin@0x118 "
-                        f"--uart-timeout-ms={timeout_ms}")
-
-    def drain_tty(self, tty: str, baud: int) -> None:
-        """Drop stale reply bytes after a killed host so the next probe can sync."""
-        self._ssh(f"stty -F {shlex.quote(tty)} raw -echo {baud} 2>/dev/null; "
-                  f"timeout 0.5 cat {shlex.quote(tty)} >/dev/null 2>&1; true",
-                  timeout=20)
-
-    def probe_version(self, host: str, tty: str, baud: int, timeout_ms: int,
-                      expect_zero: bool = True) -> bytes:
-        res = self.run(f"{host} --transport=uart:{tty}:{baud} "
-                       f"--read=0x0@8 --uart-timeout-ms={timeout_ms}")
-        if res.returncode != 0:
-            raise _desync_from(res.stderr)
-        m = READ_RE.match(res.stdout.decode("utf-8", "replace").strip())
-        if not m or int(m.group(2)) != 8:
-            raise DesyncError("VERSION probe returned no READ line")
-        data = bytes.fromhex(m.group(3))
-        if expect_zero and data != b"\x00" * 8:
-            raise DesyncError("VERSION probe after reset is not zero: " + data.hex())
-        return data
-
-    def load(self, host: str, tty: str, baud: int, image: str, timeout_ms: int,
-             proc_timeout_s: int):
-        return self.run_timed(f"{host} --transport=uart:{tty}:{baud} "
-                              f"--load={shlex.quote(image)}@0x2000 "
-                              f"--uart-timeout-ms={timeout_ms}", proc_timeout_s)
-
-    def read_sram(self, host: str, tty: str, baud: int, offset: int, length: int,
-                  timeout_ms: int, proc_timeout_s: int) -> bytes:
-        res = self.run_timed(f"{host} --transport=uart:{tty}:{baud} "
-                             f"--read=0x{offset:x}@{length} --uart-timeout-ms={timeout_ms}",
-                             proc_timeout_s)
-        if res.returncode != 0:
-            raise _desync_from(res.stderr)
-        m = READ_RE.match(res.stdout.decode("utf-8", "replace").strip())
-        if not m or int(m.group(2)) != length:
-            raise DesyncError("--read returned an unexpected line")
-        return bytes.fromhex(m.group(3))
-
-
-def _desync_from(stderr: bytes) -> Exception:
-    text = stderr.decode("utf-8", "replace")
-    if any(marker in text for marker in TRANSPORT_MARKERS):
-        return DesyncError(text.strip().splitlines()[-1] if text.strip() else "uart error")
-    # A host-level error while addressing/loading is a setup problem, not a
-    # guest result; never silently turn it into "case failed".
-    return SetupError("dadao_tsi_host error: " + text.strip()[-400:])
 
 
 # ---------------------------------------------------------------------------
@@ -304,105 +159,61 @@ def run_case(cfg, board: Board, src: Path, record_list) -> dict:
     rec["payload"] = payload.name
     rec["payload_bytes"] = payload.stat().st_size
 
-    tag = stem
-    result = None
-    last_error = ""
-    for attempt in range(1, cfg["max_reburn"] + 1):
-        rec["attempts"] = attempt
-        try:
-            rec["program_log"] = board.reburn(cfg["vivado_lab"], cfg["program_tcl"],
-                                              cfg["bit_name"], f"{tag}-{attempt}")
-            board.clear_tohost(cfg["host_remote"], cfg["tty"], cfg["baud"],
-                               cfg["uart_timeout_ms"])
-            board.probe_version(cfg["host_remote"], cfg["tty"], cfg["baud"],
-                                cfg["uart_timeout_ms"])
-            try:
-                load = board.load(cfg["host_remote"], cfg["tty"], cfg["baud"],
-                                  payload.name, cfg["load_timeout_ms"],
-                                  cfg["proc_timeout_s"])
-            except RemoteTimeout as exc:
-                # The guest neither exited nor answered semihosting.  A live
-                # link (VERSION still readable) means a guest hang = case
-                # failure; a dead link means the timeout wedged the frame.
-                board.drain_tty(cfg["tty"], cfg["baud"])
-                try:
-                    board.probe_version(cfg["host_remote"], cfg["tty"], cfg["baud"],
-                                        cfg["uart_timeout_ms"], expect_zero=False)
-                except DesyncError:
-                    raise DesyncError(str(exc) + " (link probe failed after timeout)")
-                # A live link after the timeout = guest hang.  The signature
-                # may already be complete (all checks ran, only the final
-                # semihosting dump/exits hung); record it so the diagnosis is
-                # "hang", not "wrong result".
-                sig = b""
-                if checks:
-                    try:
-                        sig = board.read_sram(cfg["host_remote"], cfg["tty"], cfg["baud"],
-                                              0x1000, 8 * checks, cfg["uart_timeout_ms"],
-                                              cfg["proc_timeout_s"])
-                    except (RemoteTimeout, DesyncError):
-                        pass
-                    (outdir / f"{stem}.sig.bin").write_bytes(sig)
-                rec.update({"exit": None, "want_exit": 0, "sig_len": 8 * checks,
-                            "sig_got_md5": md5(sig), "sig_ok": sig == want,
-                            "console_len": 0, "console_ok": (b"" == want),
-                            "sig_first_diff": next((i for i, (a, b) in
-                                                    enumerate(zip(sig, want)) if a != b),
-                                                   min(len(sig), len(want))) if sig != want else None})
-                rec["status"] = "FAIL"
-                rec["detail"] = str(exc) + ("; signature matches oracle"
-                                            if rec["sig_ok"] else "; signature differs")
-                rec["wall_s"] = round(time.time() - started, 2)
-                record_list.append(rec)
-                return rec
-            console = load.stdout
-            (outdir / f"{stem}.console").write_bytes(console)
-            (outdir / f"{stem}.stdout.log").write_bytes(load.stderr)
-            if load.returncode != 0:
-                # A clean transport with a non-zero rc is a guest result and is
-                # compared with the oracle; transport markers are a desync.
-                err = _desync_from(load.stderr)
-                if isinstance(err, DesyncError):
-                    raise err
-                if "ERROR:" in load.stderr.decode("utf-8", "replace"):
-                    raise err
-            sig = b""
-            if checks:
-                try:
-                    sig = board.read_sram(cfg["host_remote"], cfg["tty"], cfg["baud"],
-                                          0x1000, 8 * checks, cfg["uart_timeout_ms"],
-                                          cfg["proc_timeout_s"])
-                except RemoteTimeout as exc:
-                    raise DesyncError(f"signature read timed out: {exc}")
-                (outdir / f"{stem}.sig.bin").write_bytes(sig)
-            result = {"exit": load.returncode, "console": console, "sig": sig}
-            break
-        except DesyncError as exc:
-            last_error = str(exc)
-            rec.setdefault("desync_events", []).append(f"attempt {attempt}: {last_error}")
-            if attempt < cfg["max_reburn"]:
-                continue
-            rec["status"] = "DESYNC"
-            rec["detail"] = last_error
-            rec["wall_s"] = round(time.time() - started, 2)
-            record_list.append(rec)
-            return rec
+    def persist_load(load):
+        (outdir / f"{stem}.console").write_bytes(load.stdout)
+        (outdir / f"{stem}.stdout.log").write_bytes(load.stderr)
 
-    if result is None:
-        raise SetupError(f"{rel}: no result after {cfg['max_reburn']} attempts")
+    run = run_loaded_case(board, cfg, image=payload.name, tag=stem,
+                          sig_read=(0x1000, 8 * checks) if checks else None,
+                          on_load=persist_load)
+    rec["attempts"] = run.attempts
+    if run.program_log:
+        rec["program_log"] = run.program_log
+    if run.desync_events:
+        rec["desync_events"] = run.desync_events
 
-    if result["sig"] != want:
-        first = next((i for i, (a, b) in enumerate(zip(result["sig"], want)) if a != b),
-                     min(len(result["sig"]), len(want)))
+    if run.status == "DESYNC":
+        rec["status"] = "DESYNC"
+        rec["detail"] = run.error
+        rec["wall_s"] = round(time.time() - started, 2)
+        record_list.append(rec)
+        return rec
+
+    if run.status == "TIMEOUT":
+        # A live link after the timeout = guest hang = case failure.  The
+        # signature may already be complete (all checks ran, only the final
+        # semihosting dump/exit hung); record it so the diagnosis is "hang",
+        # not "wrong result".
+        sig = run.sig
+        if checks:
+            (outdir / f"{stem}.sig.bin").write_bytes(sig)
+        rec.update({"exit": None, "want_exit": 0, "sig_len": 8 * checks,
+                    "sig_got_md5": md5(sig), "sig_ok": sig == want,
+                    "console_len": 0, "console_ok": (b"" == want),
+                    "sig_first_diff": next((i for i, (a, b) in
+                                            enumerate(zip(sig, want)) if a != b),
+                                           min(len(sig), len(want))) if sig != want else None})
+        rec["status"] = "FAIL"
+        rec["detail"] = run.error + ("; signature matches oracle"
+                                     if rec["sig_ok"] else "; signature differs")
+        rec["wall_s"] = round(time.time() - started, 2)
+        record_list.append(rec)
+        return rec
+
+    if run.sig != want:
+        first = next((i for i, (a, b) in enumerate(zip(run.sig, want)) if a != b),
+                     min(len(run.sig), len(want)))
         rec["sig_first_diff"] = first
-    rec["exit"] = result["exit"]
+    if checks:
+        (outdir / f"{stem}.sig.bin").write_bytes(run.sig)
+    rec["exit"] = run.exit
     rec["want_exit"] = 0
-    rec["console_len"] = len(result["console"])
-    rec["console_md5"] = md5(result["console"])
-    rec["sig_got_md5"] = md5(result["sig"])
-    ok_exit = result["exit"] == 0
-    ok_console = result["console"] == want
-    ok_sig = result["sig"] == want
+    rec["console_len"] = len(run.console)
+    rec["console_md5"] = md5(run.console)
+    rec["sig_got_md5"] = md5(run.sig)
+    ok_exit = run.exit == 0
+    ok_console = run.console == want
+    ok_sig = run.sig == want
     rec.update({"exit_ok": ok_exit, "console_ok": ok_console, "sig_ok": ok_sig})
     rec["status"] = "PASS" if (ok_exit and ok_console and ok_sig) else "FAIL"
     if not ok_sig:
@@ -410,7 +221,7 @@ def run_case(cfg, board: Board, src: Path, record_list) -> dict:
     elif not ok_console:
         rec["detail"] = "console stream differs from oracle"
     elif not ok_exit:
-        rec["detail"] = f"guest exit {result['exit']} != oracle 0"
+        rec["detail"] = f"guest exit {run.exit} != oracle 0"
     rec["wall_s"] = round(time.time() - started, 2)
     record_list.append(rec)
     return rec
