@@ -6,7 +6,7 @@
 **可并行分片**：否（单点改动集中于 `DADAO-12 §4.8` + `DADAO-22 §8` + `spec/.manifests.toml`，跨册互锁同步 + 别名表派生，无独立切片）
 **预估**：2–3 h
 **档位**：中改（复核 ≤40 min；跨册语义 + 别名表派生 + manifest sha 同步）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地（只改 `spec/` 正文 + 派生别名表，不 build、不跑引擎）
 
 ## 背景（用户裁定 2026-12-04，来源 `.tao/knowledge/discussing.md` N10）
@@ -65,17 +65,37 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：证据 `run.sh` 通过（`SUMMARY: failures=0` / `EVIDENCE: PASS`，rc=0）：normal 13 项文本+manifest 断言全 PASS；7 门控 rc=0；`gen_cfx_aliases.py --verify` rc=0（别名表未变）。三轮注入均先 FAIL、`cp`+md5 还原后回绿。
+**修改文件**：`spec/DADAO-12-SEE-主管系统运行环境.md`、`spec/DADAO-22-SBI-主管系统二进制接口.md`、`spec/.manifests.toml`。
 **验收结果**：
+- 顺带修正 pmem 节号误引 2 处：`DADAO-22` §8 第 355/360 行「SEE §4.9 / DADAO-12 §4.9」→ §4.8（`grep -n '§4\.9' spec/DADAO-22*` = 0）。
+- `grep -rn '最多支持 64 个不连续' spec/` ⇒ 0 行（rc=1）；「最多支持 64 个核芯功能扩展」保留 1 处。
+- `make check-spec-drift check-spec-changelog check-spec-numbering check-contract-spec-facts check-manifests-guard check-cfx-aliases check-cfx-alias-table` ⇒ rc=0（PASS：manifest 双向 sha 全符 36 项；cfx aliases byte-identical；alias table 1220 regs in sync）。
+- 两册册头仍 `> **版本：0.8.4**`，`0.8.4` 段各追加「（内容改，版本仍 0.8.4）」一条，版本未升。
+- `spec/.manifests.toml`：DADAO-12 sha=`1b5a30d4…c63e66`、DADAO-22 sha=`f2fa9c5c…66da7c`，与 `sha256sum` 一致。
+- ③ 同类表述：`spec/SimRISC-*`、`contract-see.md`、`legality_rules.yaml` 对 `pmem_exist`/64 区域/64×3 均 **0 命中**；别名表 regname/rc 未变故未重生成。
 **新发现/坑**：
-**遗留问题**：
+- 变更记录若原文复述「最多支持 64 个不连续」会使验收 `grep` ≠0，已改为「PM 区域数量上限的过时表述」；同类文本门控须避免把被删短语写进 changelog。
+- 全局 `grep -c` 统计 CFXREG 触发文本会命中其它节与 changelog（53 处），断言必须限定表格行前缀 `^| 1[234] |` 才是 3 处。
+- 顺带修正既有笔误：`DADAO-22` §8 两处「SEE §4.9 / DADAO-12 §4.9」改为 §4.8（`cfx_pmem` 实为 §4.8，§4.9 是 `cfx_time`）；已加断言 `grep '§4\.9' spec/DADAO-22*`=0 与注入反例。
+**遗留问题**：无。
 
 ## 审阅记录
 
 ### 第 1 轮 engineer 自审
 
-（待填）
+自主逐行审查改动 3 文件，findings 与处置：
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| F1 changelog 复述被删短语导致验收 grep≠0 | ✅已修 | D12 changelog 改写为「PM 区域数量上限的过时表述」 | `COUNT64=0` |
+| F2 证据脚本 CFXREG 断言全局计数命中 53 处 | ✅已修 | 断言限定 `^| 1[234] |` 行前缀 | normal/cfxreg-rows=3；注入后=2 |
+| F3 「存在（pmem_exist 置位）」在 changelog 也出现致计数=2 | ✅已修 | 断言加「第一个**…**的区域」锚点 | normal/d12-exist-match=1 |
+| F4 注入阶段与默认段目录混用 | ✅已修 | 拆 `normal/` 与 `inject-64/`、`inject-cfxreg/`、`inject-sha/` | 注入各段独立目录+md5 还原 |
+| F5 §4.9 既有错误引用 | ✅已修 | D22 §8 两处 → §4.8；manifest sha 重算；run.sh 增 `no-4.9` 断言与注入 | `grep '§4\.9' D22`=0；注入→1→还原 0；drift/manifests/changelog rc=0 |
+
+判决：F1–F5 已修并复验，无未修阻断项 ⇒ 可标「待验收」。
+
 
 ### 第 1 轮 reviewer 验收
 
