@@ -6,7 +6,7 @@
 **可并行分片**：否（单一写者：`tests/inst/**/*.S` 全量 274 文件机械缩减 + `Makefile` 门控 + `check_inst_headers.py` + 文档，强串行；且 M19 正并发改 `tests/**`）
 **预估**：4–6 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（纯静态门控 `check-inst-headers`，不跑 guest；无 QEMU/gem5/chipyard 依赖）
 
 ## 背景
