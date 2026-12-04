@@ -1,20 +1,7 @@
-@@ pseudo_set.fo_imm64.S — 伪指令 `set.fo rfHA, imm64`（立即数源；无 opcode 身份，`00-isa-design` 册）
-@@ 大类：00-isa-design（伪指令的**前端展开**面）；册目录 `tests/inst/00-isa-design/`
-@@ 名字不是 opcode id（`spec/SimRISC-00`：伪指令不是硬件指令）⇒ 在 `tests/inst.yaml` 以
-@@   `inst-00-isa-design-007` 登记，并在 `tools/testcases/{check_tests_index,validate_vectors}.py`
-@@   的 `NON_ID_CARRIERS` 显式登记（逐文件，不做目录级豁免）。
-@@ 语义（真源）：`spec/Toolchain-01`（`set.fo rf, imm64` → `rd2rf rf, rd0`（恒 0，清零目的）
-@@   + 对每个非零 wyde 的 `set.w rf, wpN, <wyde>`；**`set.fo rf, 0` ⇒ 仅 1 条 `rd2rf`**）
-@@   + `spec/SimRISC-03`（双精 1.0 的四条 `set.w` 示例与「加载零 → `rd2rf {rf1}, {rd0}`」示例）。
-@@ 判据：**整 64 位**结果 = 立即数的 64 位位型（双击格式满载 64 位 ⇒ 与 `set.ft` 的窄写不同）；
-@@   `imm = 0` 必须**清零整 64 位**（走 `rd2rf rd0` 特例，旧值（含高 32）全部丢弃）。
-@@ 展开形状（`imm=0` 只有一条 `rd2rf`、无 `set.w`）由证据脚本对反汇编静态断言。
-@@ 用例：encoding 0 / semantic 8 / boundary 6 / overlap 1（链例 15，故障例 0）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；链例逐检查点把实测 8 字节
-@@   写入结果缓冲并逐字节打印 ⇒ 三平台比较的是字节流。
-@@ 探针：目的在 rf ⇒ `rf2rd` 跨组读回完整 64 位再 `__CHECK_RD`（不是被测伪指令）；初值经
-@@   初值经 `set.rd` + `rd2rf` 装配（**不用** `set.fo`/`set.ft`；否则「只写低 32」的坏实现
-@@   会把旧值也写窄，`imm=0` 的清零断言与「旧值被覆盖」断言都退化恒真）。
+@@ id：pseudo_set.fo_imm64.S — 伪指令 `set.fo rfHA, imm64`（立即数源；无 opcode 身份，`00-isa-design` 册）
+@@ 语义：`spec/Toolchain-01`（`set.fo rf, imm64` → `rd2rf rf, rd0`（恒 0，清零目的） + 对每个非零 wyde 的 `set.w rf, wpN, <wyde>`；**`set.fo rf, 0` ⇒ 仅 1 条 `rd2rf`**） + `spec/SimRISC-03`（双精 1.0 的四条 `set.w` 示例与「加载零 → `rd2rf {rf1}, {rd0}`」示例）。
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ 目的在 rf ⇒ `rf2rd` 跨组读回完整 64 位再 `__CHECK_RD`（不是被测伪指令）；初值经 `set.rd` + `rd2rf` 装配（**不用** `set.fo`/`set.ft`；否则「只写低 32」的坏实现 会把旧值也写窄，`imm=0` 的清零断言与「旧值被覆盖」断言都退化恒真）。
 
 	.include "tests/inst/macros/inst_test.inc"
 

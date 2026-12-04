@@ -1,16 +1,7 @@
-@@ cs.eq_rrrr_rd.S — cs.eq {rdHA, rdHB}?, rdHC, rdHD（rrrr, opc 0x66）
-@@ 大类：02-reg-copy（条件赋值，`spec/SimRISC-02`）
-@@ id：cs.eq_rrrr_rd　形式：rrrr　opc：0x66　mask：0xFF000000　value：0x66000000
+@@ id：cs.eq_rrrr_rd.S — cs.eq rrrr
 @@ 语义：rdHA == rdHB ⇒ rdHC = rdHD；否则 rdHC 不变（**目的在第三个操作数** rdHC）
-@@ 合法性：目的 rdHC 为 rd0 ⇒ ILLI（`dst_rd0`）；比较操作数可为 rd0 合法（读出 0）
-@@ 数据块：本文件只用立即数准备寄存器；`tests/inst/macros/inst_test.inc` 的 RDATA 供 rf 变体用
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
-@@ 用例：encoding 2 / semantic 3 / boundary 8 / overlap 2（链例 15 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 注：**比较操作数与目的同名**的快照语义按 C-27 仍 deferred（`inventory.md`）⇒ 目的不与
-@@   比较操作数同名；**比较操作数之一与赋值源同名**由 overlap 点覆盖（spec
-@@   「先比较、再赋值」⇒ 读后写序确定，不涉及 C-27 快照问题）
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ **比较操作数与目的同名**的快照语义按 C-27 仍 deferred（`inventory.md`）⇒ 目的不与 比较操作数同名；**比较操作数之一与赋值源同名**由 overlap 点覆盖（spec 「先比较、再赋值」⇒ 读后写序确定，不涉及 C-27 快照问题）
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/02-reg-copy/02-reg-copy.inc"

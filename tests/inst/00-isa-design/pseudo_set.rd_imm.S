@@ -1,21 +1,7 @@
-@@ pseudo_set.rd_imm.S — 伪指令 `set.rd rdHA, imm64`（立即数源；无 opcode 身份，`00-isa-design` 册）
-@@ 大类：00-isa-design（伪指令的**前端展开**面）；册目录 `tests/inst/00-isa-design/`
-@@ 名字不是 opcode id：`set.*` 是伪指令、不是硬件指令（`spec/SimRISC-00`：伪指令由汇编器
-@@   前端展开为一条或多条真实指令，反汇编器只输出真实指令）⇒ 无 id，在
-@@   `tests/inst.yaml` 以 `inst-00-isa-design-002` 登记（载体↔索引双向断言），并在
-@@   `tools/testcases/{check_tests_index,validate_vectors}.py` 的 `NON_ID_CARRIERS` 显式登记。
-@@ 语义（真源）：`spec/Toolchain-01`（`set.rd rd, imm64` → **最少指令数**，`set.zw`/`set.ow`
-@@   + `or.w`/`andn.w`，≤4 条）+ `spec/SimRISC-03`（wyde 级展开示例与「只能一条
-@@   `set.zw`/`set.ow`」约束）+（`set.zw` 清零其余 48 位、`set.ow` 置 1）。
-@@ 判据（本文件的检查点）：展开是**前端行为**，可观察结果只有一条 —— 目的寄存器最终等于
-@@   立即数的**完整 64 位位型**（不依赖旧值、不依赖展开细节）。期望一律内联自 spec 的立即数
-@@   位型，**不从 qemu/llvm 输出反推**。
-@@ 展开形状（「只能一条 `set.zw`/`set.ow`」「全 0/全 1 ≤1 条」）不能由 guest 观察 ⇒ 由证据脚本
-@@   对 `llvm-objdump` 的反汇编逐例静态断言（本文件头部声明，不在检查点里）。
-@@ 用例：encoding 0 / semantic 12 / boundary 6 / overlap 2（链例 20，故障例 0）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；链例逐检查点把实测 8 字节
-@@   写入结果缓冲并逐字节打印 ⇒ 三平台比较的是字节流。
-@@ 探针：目的在 rd ⇒ `__CHECK_RD` 直接比（不借任何 rwii 指令造期望）。
+@@ id：pseudo_set.rd_imm.S — 伪指令 `set.rd rdHA, imm64`（立即数源；无 opcode 身份，`00-isa-design` 册）
+@@ 语义：`spec/Toolchain-01`（`set.rd rd, imm64` → **最少指令数**，`set.zw`/`set.ow` + `or.w`/`andn.w`，≤4 条）+ `spec/SimRISC-03`（wyde 级展开示例与「只能一条 `set.zw`/`set.ow`」约束）+（`set.zw` 清零其余 48 位、`set.ow` 置 1）。
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ 目的在 rd ⇒ `__CHECK_RD` 直接比（不借任何 rwii 指令造期望）。
 
 	.include "tests/inst/macros/inst_test.inc"
 

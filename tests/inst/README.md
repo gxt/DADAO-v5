@@ -17,6 +17,23 @@ C/IR 探针已**全部退役**、目录已删：`atomics` 五探针 `m13-testcas
 - 覆盖率主键为 `id`（对应 `contracts/opcodes.yaml` 的 `id`，**唯一**）；`format` 为普通字段，不入主键。M1 scope 以
   `contracts/opcodes.yaml` 中 `scope == "m1"` 为唯一判据（**156 条**）。
 
+## 头注释最小字段集（m20-testcases-058）
+
+用户 2026-12-04 裁定 N18 选 A：`.S` 头注释**只统一字段、尽量缩减、不引入生成器**。
+`tests/inst.yaml` 是**唯一真源**——头注释不再重复 `file`/`profiles`/`level`/`requires`、
+`opc`/`mask`/`value`、合法性、数据块、链接布局、用例/点号、覆盖率矩阵等字段。
+每个 `.S` 首个 `.include` 之前只允许以下 3 个必填字段（固定顺序、各 1 行）：
+
+1. `@@ id：<stem>.S — <助记符> <格式>`——身份行；`<stem>` 与 `contracts/opcodes.yaml`
+   的 `id`、`tests/inst.yaml` 的 `file` basename、`tests/inst/inventory.md` 的 `id`
+   列一致。非 opcode 载体（`NON_ID_CARRIERS`）写 `<stem>.S — <说明>`。
+2. `@@ 语义：<一句话>`——被测指令/载体的一句话语义（不回抄契约字段）。
+3. `@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md`
+
+3 字段之后只允许**不带字段标签**的 `@@` 自由注释（人工说明/必要约束，如 GAP、
+初值独立于被测指令、写宽等）；任何短字段标签行 ⇒ L1 `make check-inst-headers` 红。
+门控只读头注释块（首个 `.include` 之前），**不做生成、不比对正文**。
+
 ## 文件
 
 | 文件 | 说明 |

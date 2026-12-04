@@ -1,14 +1,7 @@
-@@ ftsclb_orrr_rf — ftsclb（orrr, opc 0x44 / ha 0x15）
-@@ 大类：07-floating-point（`spec/SimRISC-07`）；册目录 `tests/inst/07-floating-point/`
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 缩放（scaleB，`spec/SimRISC-07`）：ftsclb rfHB, rfHC, rdHD
-@@ 计算 rfHC × 2^rdHD；第三操作数是 rd 组**有符号 64 位整数指数**（rd0 表示 0）
-@@ 舍入模式恒取 rf0[33:32]；NaN/Inf/溢出/下溢按 IEEE 754（UF 仅 tiny 且 inexact）
-@@ 写宽：`ft` 形式只写目的低 32 位、高 32 位保持原值（`spec/SimRISC-07`）
-@@ 期望值由独立参考模型（精确有理数 + 手写 round-and-pack，证据脚本 `fp_ref.py`）按 spec 现算，不手写
-@@ 目的预置 `0xDEADBEEFCAFEF00D`：ft 只写低 32 ⇒ 期望高 32 必须是 `0xDEADBEEF`（写宽回归）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段址见宏层文件头）
+@@ id：ftsclb_orrr_rf.S — ftsclb orrr
+@@ 语义：缩放：ftsclb rfHB, rfHC, rdHD
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ `ft` 形式只写目的低 32 位、高 32 位保持原值（`spec/SimRISC-07`）
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/07-floating-point/07-floating-point.inc"

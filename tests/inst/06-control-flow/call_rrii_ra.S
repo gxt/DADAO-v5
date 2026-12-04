@@ -1,20 +1,7 @@
-@@ call_rrii_ra.S — call [rbHA, rdHB, imms14]（rrii/ra, opc 0x75）
-@@ 大类：06-control-flow（控制流，`spec/SimRISC-06`）；册目录 `tests/inst/06-control-flow/`
-@@ id：call_rrii_ra　形式：rrii（ra）　opc：0x75　mask：0xFF000000　value：0x75000000
-@@ 语义：目标 = rbHA + rdHB + (SX(imms12) << 2)（64 位计算，结果写回 rb0，取低 48 位）；
-@@   同时把**返回地址 = 该 call 指令地址 + 4** 压入 RAS（两种形式一致）；rbHA **仅读**
-@@   特例（`spec/SimRISC-06`）：ha = rb0 时 `rdHB + (imms12 << 2)` 仍是相对跳转
-@@ 合法性：无静态规则；压栈可能触发 **RASOF**（RACNT == 63 且 MRPTR == 0）；目标恒
-@@   4 字节对齐 ⇒ 不会触发 IALIGN；基址可为 0 ⇒ 目标地址 0 ⇒ 取指 CFXMEM
-@@ 编码：字段位域见 `contracts/opcodes.yaml`：rrii = opc | rbha[23:18] | rdhb[17:12] | imms12[11:0]
-@@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rb`/`set.rd` 拼基址与偏移寄存器）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；ENTRY 由 `machine-tiny.inc` 固定）
-@@ 用例：encoding 1 / semantic 11 / overlap 2（链例 14 + 故障例 2）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 探针：call 与 RAS 只读可观测（`ra2rd` 读 ra63/ra0、`aip.si` 取落点 IP）；RA 状态用
-@@   `rd2ra` 建立（`ra0[53:48]` = RACNT、`[47:0]` = MRPTR）；期望值内联
-@@ 布局：槽位（call 本体）与落点/检查块按 **执行顺序** 交替排布，`.org` 钉住地址
+@@ id：call_rrii_ra.S — call rrii
+@@ 语义：目标 = rbHA + rdHB + (SX(imms12) << 2)（64 位计算，结果写回 rb0，取低 48 位）； 同时把**返回地址 = 该 call 指令地址 + 4** 压入 RAS（两种形式一致）；rbHA **仅读** 特例（`spec/SimRISC-06`）：ha = rb0 时 `rdHB + (imms12 << 2)` 仍是相对跳转
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ call 与 RAS 只读可观测（`ra2rd` 读 ra63/ra0、`aip.si` 取落点 IP）；RA 状态用 `rd2ra` 建立（`ra0[53:48]` = RACNT、`[47:0]` = MRPTR）；期望值内联
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/06-control-flow/06-control-flow.inc"

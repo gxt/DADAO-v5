@@ -1,16 +1,6 @@
-@@ st.o_rrii_rd.S — st.o rdHA, [rbHB, imms12]（rrii, opc 0x21）
-@@ 大类：01-load-store（取数存数，`spec/SimRISC-01`）
-@@ id：st.o_rrii_rd　形式：rrii　opc：0x21　mask：0xFF000000
+@@ id：st.o_rrii_rd.S — st.o rrii
 @@ 语义：mem[EA] ← 源寄存器整 64 位；EA = rb[47:0] + imms12（大端）；整 8 字节全部写入
-@@ 对齐：EA 需 8 B 自然对齐，未对齐 ⇒ MALIGN
-@@ 合法性：源 0 号寄存器：rd0 读出 0（合法）；无 dst_0 限制。基址可用 rb0（= 当前指令地址）
-@@ 数据块：`tests/inst/macros/inst_test.inc` 的 TEST_DATA（24 个 8 字节数据单元，字面量见该文件）
-@@ 用例：encoding 2 / legality 5 / semantic 5 / boundary 8 / overlap 2 / rb0 4（链例 22 + 故障例 5；其中 m20 追补：MALIGN 不写存储器 1；镜像 = 每 `.S` 一个：链例 + 全部故障例顺序跑，`-defsym CASE_N=<点号>` = 调试用单例模式）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ rb0 段（`spec/SimRISC-00`：rb0 = 当前指令地址）：本 id 的**数据源在 rd 银行**，
-@@   rb0 只能作**基址**（`rbhb`，role = src）⇒ EA = 本条 st.o 地址 + imms12；`.org` 钉住
-@@   被测指令与零填充槽位，两侧都是链接期常量，落点只写不执行。
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/01-load-store/01-load-store.inc"

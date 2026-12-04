@@ -1,32 +1,6 @@
-@@ swym_oiii_imm.S — swym immu18（oiii, opc 0x47／ha 0x22）
-@@ 大类：12-misc（其它指令 · 空转指令 `spec/SimRISC-12`）；册目录 `tests/inst/12-misc/`
-@@ id：swym_oiii_imm　形式：oiii　opc：0x47／ha 0x22　mask：0xFFFC0000　value：0x47880000　操作数：immu18
-@@ 语义（`m19-spec-001` 定稿，用户 2026-11-27；真源 `spec/SimRISC-12`）：
-@@   * `N = immu18[11:0]`（12 位时延参数，`0 ≤ N ≤ 4095`，无上限）；
-@@   * `swym N` 总时延 = **1 + N 拍**（`swym 0` = 1 拍 NOP）；
-@@   * `immu18[17:12]` 为 **SBZ**，非 0 ⇒ **ILLI**；
-@@   * **原子**：执行期间不取中断（pending 保持），完成后在下一个指令边界取。
-@@ 功能层（本文件）：`swym` 除 IP 自增（+4）外**无任何架构副作用**；QEMU 不建模时延（按 NOP 执行）。
-@@   时延/原子性属实现时序，功能层无观测点（GAP）：1/2/4096 拍由引擎 trace 断言——
-@@   gem5 `tools/gem5/check_swym.py`（周期模型 1+N）与 `check_swym_atomic.py`（guest 实测差
-@@   d(1)−d(0)=1、d(4095)−d(0)=4095）、chipyard `tools/chipyard/swym/`（`swym-done` − `swym` + 1
-@@   = 1/2/4096）；原子性在 Tiny 无中断源的披露口径见 `m19-chipyard-003`（RTL 静态检查）。
-@@ 合法性：`encode_sbz`（`contracts/opcodes.yaml`：`legality: immu18[17:12] == 0`）——
-@@   `immu18[17:12] != 0` ⇒ ILLI。低位 N 全 12 位取值均合法（含 0 与 4095）。
-@@ 编码：oiii = opc | ha[23:18] | immu18[17:0]（imm 字段无 mask 位）；
-@@   高位段 H = immu18[17:12]、低位 N = immu18[11:0] ⇒ word = 0x47880000 | (H << 12) | N。
-@@ IP 观测：`aip.si rb, 0` 取该指令**自身**地址（`spec/SimRISC-05`，低位不清零）⇒ 两次
-@@   `aip.si` 之差 = 中间指令总字节数；`sub.o rdHB, rbHC, rbHD` = rbHC − rbHD（`spec/SimRISC-05`）。
-@@   两条 `aip.si` 之间只放被测 swym（或 `.dd.t32` 原始编码字），差值里再减 4 B（后一条 aip 自身）
-@@   ⇒ 期望一律写成字面量（不依赖链接布局，不用标签算术）
-@@ 数据块：`tests/inst/macros/inst_test.inc` 零区（S0/S1 = TEST_DATA+0x500/0x508，例间不共享）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
-@@ 用例：encoding 2 / semantic 4 / boundary 4 / legality 0（链例）/ overlap 2（oiii 无寄存器
-@@   操作数 ⇒ 以「插入访存序列中间」与「rb 银行哨兵」两类等价观测替代）（链例 11）；
-@@   故障例 4 = immu18[17:12] 高位段 H = 0x1 / 0x20 / 0x3F / 0x20（末条低 12 位合法）⇒ ILLI
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 期望来自 spec/SimRISC-12、contracts/opcodes.yaml（不从实现反推）
+@@ id：swym_oiii_imm.S — swym oiii
+@@ 语义：`N = immu18[11:0]`（12 位时延参数，`0 ≤ N ≤ 4095`，无上限）； * `swym N` 总时延 = **1 + N 拍**（`swym 0` = 1 拍 NOP）； * `immu18[17:12]` 为 **SBZ**，非 0 ⇒ **ILLI**； * **原子**：执行期间不取中断（pending 保持），完成后在下一个指令边界取。
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/12-misc/12-misc.inc"

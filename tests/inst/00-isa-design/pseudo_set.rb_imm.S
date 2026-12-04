@@ -1,29 +1,6 @@
-@@ pseudo_set.rb_imm.S — 伪指令 `set.rb rbHA, imm64`（立即数源；无 opcode 身份，`00-isa-design` 册）
-@@ 大类：00-isa-design（伪指令的**前端展开**面）；册目录 `tests/inst/00-isa-design/`
-@@ 名字不是 opcode id（`spec/SimRISC-00`：伪指令不是硬件指令）⇒ 在 `tests/inst.yaml` 以
-@@   `inst-00-isa-design-004` 登记，并在 `tools/testcases/{check_tests_index,validate_vectors}.py`
-@@   的 `NON_ID_CARRIERS` 显式登记（逐文件，不做目录级豁免）。
-@@ 语义（真源）：`spec/Toolchain-01`（`set.rb rb, imm64` → `set.zw`-rb + `or.w`-rb；
-@@   **不补 `set.ow`-rb**（rb 无该变体））+ `spec/SimRISC-03`（wyde 级展开与「只能一条
-@@   `set.zw`」约束）+（rb 只有 `set.zw`/`or.w`/`andn.w`）。
-@@ 与 `set.rd` 的**形态差异**（与 `pseudo_set.rd_imm.S` 对照）：负值/全 1 在 rd 里可用一条
-@@   `set.ow` 完成（其余 48 位置 1），在 rb 里必须 `set.zw` + 逐 wyde `or.w`（全 1 = 4 条）；
-@@   但**可观察结果相同**：目的寄存器 = 立即数的完整 64 位位型（RB 是整 64 位寄存器，
-@@   作访存基址时才截到 `rb[47:0]`，`spec/SimRISC-00`）。
-@@ 覆盖要求（用户 2026-11-15：「rb 寄存器应该要测到完整 64 位」）：
-@@   * 四个 wyde 各有**单 wyde 非零**的专例（wp3 = bits[63:48]、wp2 = [47:32]、wp1 = [31:16]、
-@@     wp0 = [15:0]），另有多 wyde 组合与「高 32 全 1」形态（验证种子 + `or.w` 修正不会
-@@     误清高半）、稀疏位型（`0x8000000000000001`）、`set.rb rb, 0`（种子 wp0 清其余 48 位）；
-@@   * 校验一律 **64 位**：`st.o` 把 rb 落 8 字节到 SCRATCH，`__CHECK_MEM` 按整 8 字节比
-@@     （比较宽度 = 64 位，非只比低半）；探针不经任何 `set.*` 指令。
-@@ 用例：encoding 0 / semantic 15 / boundary 3 / overlap 2（链例 20，故障例 0）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；链例逐检查点把实测 8 字节
-@@   写入结果缓冲并逐字节打印 ⇒ 三平台比较的是字节流。
-@@ wyde 覆盖表（点号 → 非零 wyde）：
-@@   2: wp0 | 3: wp1 | 4: wp2 | 5: wp3 | 6: wp2+wp1+wp0 | 7: wp3+wp2+wp1+wp0
-@@   8: wp3+wp2+wp1+wp0（高 32 全 1）| 9: wp3+wp2 | 10: 全 1 | 11: 全 1 | 12: 全 1 | 13: wp3+wp0
-@@   1: 全 0 | 14: 全部 | 15: 全部 | 16: wp3+wp1 | 17: wp2+wp0 | 18: wp0 | 19: 全 0（旧值覆盖）
-@@   20: 全部（旧值覆盖）
+@@ id：pseudo_set.rb_imm.S — 伪指令 `set.rb rbHA, imm64`（立即数源；无 opcode 身份，`00-isa-design` 册）
+@@ 语义：`spec/Toolchain-01`（`set.rb rb, imm64` → `set.zw`-rb + `or.w`-rb； **不补 `set.ow`-rb**（rb 无该变体））+ `spec/SimRISC-03`（wyde 级展开与「只能一条 `set.zw`」约束）+（rb 只有 `set.zw`/`or.w`/`andn.w`）。
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 
 	.include "tests/inst/macros/inst_test.inc"
 

@@ -82,7 +82,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 check-linux-memras \
         check-picolibc-tests check-picolibc-tests-full \
         check-modules check-full check-components check-knowledge-refs check-comment-refs \
-        check-inst-asm inst-signature-data check-tests-index check-inst-macro-scope check-arch check-arch-smoke check-arch-self-test \
+        check-inst-asm inst-signature-data check-tests-index check-inst-headers check-inst-macro-scope check-arch check-arch-smoke check-arch-self-test \
         check-unit check-unit-full check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke \
         check-tset-libc-full check-tset-llvm-full check-tset-embench-full \
         clean-tests test-repro night-run check-night-report check-l3-report \
@@ -321,6 +321,7 @@ help:
 	@echo "  make check-components  Component availability smoke (llc/clang --print-targets/qemu; L1)"
 	@echo "  make check-inst-asm    inst .S carriers (all ids, QEMU only; L2; m13-testcases-030)"
 	@echo "  make inst-signature-data  Regenerate tests/data/inst-signature/ from tests/inst/**/*.S (generator only; slot criteria are in check-idl)"
+	@echo "  make check-inst-headers  inst .S header minimal field set: id/语义/清单 only, fixed order (L1; m20-testcases-058)"
 	@echo "  make check-inst-macro-scope  Assembly macro scope: shared=跨册 / 册 .inc=本册 / .S 内=本文件 / 死宏 0 (L1; m15-testcases-002)"
 	@echo "  make check-knowledge-refs  Dangling .work/** reference gate (L1; INFRA-058t)"
 	@echo "  make check-comment-refs  Report numeric section refs (§N) in code/tests/tools/docs (report-only; --check for phase B; m20-infra-022)"
@@ -1309,7 +1310,7 @@ _locked-clean-work:
 # 两条排在 `check-temp-dirs` **之前**：它们在 `$DADAO_TMP`（`check_toolchain.py`
 # 默认建任务临时目录）下跑探针，先跑可让该目录 mtime 保持新鲜，避免陈旧临时
 # 目录误报；`check_k0.py`（L2）另行把 DADAO_TMP 指到自己的 scratch。
-_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-macro-scope check-arch-self-test check-decodetree-repro check-qemu-forms check-dirs check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-pte-writeback check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
+_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-arch-self-test check-decodetree-repro check-qemu-forms check-dirs check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-pte-writeback check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
 	@$(PYTHON) tools/infra/check_issues.py
 	@$(PYTHON) -m compileall -q tools
 	@echo "repository checks (L1): PASS"
@@ -2188,6 +2189,14 @@ check-case-ledger:
 # 载体未入索引 / 索引指向非载体）。
 check-tests-index:
 	@$(PYTHON) tools/testcases/check_tests_index.py
+
+# inst 头注释最小字段集门控 (m20-testcases-058, L1)：`tests/inst/**/*.S` 首个
+# `.include` 之前只允许 3 个必填字段（id / 语义 / 清单），顺序固定、各 1 行；
+# `清单` 为固定指针模板；字段外只允许不带标签的自由注释。`tests/inst.yaml` 是
+# 唯一真源（头注释不重复 file/profiles/level/requires、opc/mask/value/覆盖率等）。
+# `--selfcheck` = 干净基线 + 5 类注入（删字段/加字段/乱序/模板漂移/重复 id）。
+check-inst-headers:
+	@$(PYTHON) tools/testcases/check_inst_headers.py
 
 # 汇编宏作用域门控 (m15-testcases-002, L1)：`tests/inst/**` 的宏按**使用者**分三层
 # —— 跨册（≥2 册）留共享层 `macros/inst_test.inc`、单册放 `tests/inst/<册>/<册>.inc`、

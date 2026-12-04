@@ -1,22 +1,8 @@
-@@ fence_ciii_cfx.S — fence cfxHA, immu18（ciii, opc 0x79）
-@@ 大类：11-cfx（核芯功能扩展，`spec/SimRISC-11`）；册目录 `tests/inst/11-cfx/`
-@@ id：fence_ciii_cfx　形式：ciii　opc：0x79　mask：0xFF000000　value：0x79000000
-@@ 语义：约束本 hart 对所选 cfx 资源域的访问顺序；`cfx0` = all cfx（不是只作用 umon），
-@@   `cfx1`–`cfx63` = 指定 cfx；`immu18 = hb[17:12] | pred[11:6] | succ[5:0]`，
-@@   `pred = succ = 0` 是合法 no-op。异常规则：`hb ≠ 0` ⇒ ILLI；cfxha 为 reserved
-@@   （6–14、16–31、33–60）⇒ ILLI；正常屏障不产生异常（`spec/SimRISC-11`）。
-@@ 编码：ciii = opc[31:24] | cfxha[23:18] | immu18[17:0]；合法 immu18 ⇒ `hb = 0` ⇒ ≤ 0x0FFF
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
-@@ 用例：encoding 2 / semantic 12（链例 14 + 故障例 7；boundary = immu18 上界与 reserved 集）
-@@   链例 13/14 并入原 YAML 的 cfx63 与混合位用例（同一 id 的旧载体）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 探针：合法的 fence 不得改架构状态 ⇒ 每例预置 rd5 并核其不变；屏障的**排序/可见性**在
-@@   Tiny 上不可观测（单 hart、无 DMA/异步观测点）⇒ 只覆盖编码/合法性/无副作用（GAP）
-@@ GAP（不计入链例，见任务书完成区）：0.8.1 起 spec/QEMU/gem5/chipyard 统一 reserved 集
-@@   `6–14、16–31、33–60`（`m20-qemu-001`/`m20-gem5-005`/`m20-chipyard-002`）；`cfx61` 为
-@@   uart、`cfx62` 为 time、`cfx63` 为 power，均合法。故链例用 0/15/62/63 与保留编号
-@@   （6/7/14/19/35），故障例覆盖 6/7/14/19/33（含 33–60 保留带的首号）。
+@@ id：fence_ciii_cfx.S — fence ciii
+@@ 语义：约束本 hart 对所选 cfx 资源域的访问顺序；`cfx0` = all cfx（不是只作用 umon）， `cfx1`–`cfx63` = 指定 cfx；`immu18 = hb[17:12] | pred[11:6] | succ[5:0]`， `pred = succ = 0` 是合法 no-op。异常规则：`hb ≠ 0` ⇒ ILLI；cfxha 为 reserved （6–14、16–31、33–60）⇒ ILLI；正常屏障不产生异常（`spec/SimRISC-11`）。
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ 合法的 fence 不得改架构状态 ⇒ 每例预置 rd5 并核其不变；屏障的**排序/可见性**在 Tiny 上不可观测（单 hart、无 DMA/异步观测点）⇒ 只覆盖编码/合法性/无副作用（GAP）
+@@ 0.8.1 起 spec/QEMU/gem5/chipyard 统一 reserved 集 `6–14、16–31、33–60`（`m20-qemu-001`/`m20-gem5-005`/`m20-chipyard-002`）；`cfx61` 为 uart、`cfx62` 为 time、`cfx63` 为 power，均合法。故链例用 0/15/62/63 与保留编号 （6/7/14/19/35），故障例覆盖 6/7/14/19/33（含 33–60 保留带的首号）。
 
 	.include "tests/inst/macros/inst_test.inc"
 

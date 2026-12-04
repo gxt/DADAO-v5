@@ -1,13 +1,6 @@
-@@ st.o_rrii_ra.S — st.o raHA, [rbHB, imms12]（rrii, opc 0x25）
-@@ 大类：01-load-store（取数存数，`spec/SimRISC-01`）
-@@ id：st.o_rrii_ra　形式：rrii　opc：0x25　mask：0xFF000000
+@@ id：st.o_rrii_ra.S — st.o rrii
 @@ 语义：mem[EA] ← 源寄存器整 64 位；EA = rb[47:0] + imms12（大端）；整 8 字节全部写入
-@@ 对齐：EA 需 8 B 自然对齐，未对齐 ⇒ MALIGN
-@@ 合法性：源 0 号寄存器：ra0 读出完整 64 位（合法）；无 dst_0 限制
-@@ 数据块：`tests/inst/macros/inst_test.inc` 的 TEST_DATA（24 个 8 字节数据单元，字面量见该文件）
-@@ 用例：encoding 2 / legality 3 / semantic 5 / boundary 8 / overlap 2 / rb0 3（链例 21 + 故障例 2；镜像 = 每 `.S` 一个：链例 + 全部故障例顺序跑，`-defsym CASE_N=<点号>` = 调试用单例模式）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/01-load-store/01-load-store.inc"

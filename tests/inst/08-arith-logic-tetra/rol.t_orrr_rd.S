@@ -1,16 +1,7 @@
-@@ rol.t_orrr_rd.S — rol.t rdHB, rdHC, rdHD（orrr, opc 0x41／ha 0x11）
-@@ 大类：08-arith-logic-tetra（32 位数据运算，`spec/SimRISC-08`）；册目录 `tests/inst/08-arith-logic-tetra/`
-@@ id：rol.t_orrr_rd　形式：orrr　opc：0x41／ha 0x11　mask：0xFFFC0000　value：0x41440000　目的银行：RD
+@@ id：rol.t_orrr_rd.S — rol.t orrr
 @@ 语义：rdHB ← 零扩展(rol32(rdHC[31:0], amount))；amount = rdHD[4:0]（对 32 取模、不 ILLI），结果零扩展写满 64 位
-@@ 合法性：目的 rdhb 为 rd0 ⇒ ILLI（`dst_rd0`）；源可为 rd0（结果恒 0）；`rdHB == rdHC` 允许；orrr 的旋转量天然取低 5 位（`SimRISC-08`）
-@@ 边界/覆盖：边界：amount 0/1/31/32/全 1（取模）、循环而非移出、源高位不参与
-@@ 编码：字段位域见 `contracts/opcodes.yaml`：orrr = opc | ha[23:18] | rdhb[17:12] | rdhc[11:6] | rdhd[5:0]
-@@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rd` 拼初值；本册无需内存期望表）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
-@@ 用例：encoding 2 / semantic+boundary+overlap 18（链例 20 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 探针：初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ 初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 
 	.include "tests/inst/macros/inst_test.inc"
 

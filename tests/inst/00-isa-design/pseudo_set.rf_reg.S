@@ -1,27 +1,7 @@
-@@ pseudo_set.rf_reg.S — 伪指令 `set.rf rfHA, rs`（寄存器源 ⇒ `rd2rf`/`rf2rf`；无 opcode 身份）
-@@ 大类：00-isa-design（伪指令的**前端展开**面）；册目录 `tests/inst/00-isa-design/`
-@@ 名字不是 opcode id（`spec/SimRISC-00`：伪指令不是硬件指令）⇒ 在 `tests/inst.yaml` 以
-@@   `inst-00-isa-design-008` 登记，并在 `tools/testcases/{check_tests_index,validate_vectors}.py`
-@@   的 `NON_ID_CARRIERS` 显式登记（逐文件，不做目录级豁免）。
-@@ 语义（真源）：`spec/Toolchain-01` +（`set.rf rf, rs` → `rd2rf`/`rf2rf`；
-@@   **rf 源为整 64 位复制**）+ `spec/SimRISC-02`（`rf2rf` 按
-@@   **整 64 位逐位复制**、源读 64 位/目的写 64 位）+ `spec/SimRISC-00`「例外」段
-@@   （`rf2rf` 不是 ft 结果写入 ⇒ **不做窄写、不保留目的高半**）。
-@@ ★ 写宽对照第二行（本任务核心）：`set.rf rf, rs` 展开为 `rf2rf`（rf 源）/`rd2rf`（rd 源）
-@@   ⇒ 结果 = 源的完整 64 位，**高 32 位被覆盖**（不保留目的旧高半）；`set.ft rf, imm32` 则
-@@   相反（窄写，见 `pseudo_set.ft_imm32.S`）。这正是 `m13-spec-010` 把 FT/FO 同组复制合并为
-@@   `rf2rf` 后的可观察变化 ⇒ 本文件是它的第一道回归。
-@@ 负向判据：若实现把 `set.rf rf, rf` 展开成两条 `set.w`（窄写）或保留目的高半，本文件
-@@   每个检查点都要求「高半 = 源高半」而初值高半一律与源高半不同 ⇒ 必红。
-@@ 用例：encoding 0 / semantic 6 / boundary 4 / overlap 3（链例 13，故障例 0）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；链例逐检查点把实测 8 字节
-@@   写入结果缓冲并逐字节打印 ⇒ 三平台比较的是字节流。
-@@ 探针：目的在 rf ⇒ `rf2rd` 跨组读回完整 64 位再 `__CHECK_RD`（`rf2rd` 不是被测伪指令）；
-@@   源/目的初值经 `set.rd` + `rd2rf` 装配（**不用** `set.rf`/`set.ft`/`set.fo` 造 rf 初值，
-@@   否则「整 64 位 vs 窄写」的对照会自证）。
-@@ 覆盖边界：`rf0` 作**源**的 rf2rf 例（期望运行期取自 rf0 自身）在 `02-reg-copy` 的
-@@   `rf2rf_orri_rf.S`（宏 `TEST_MOV_RF0`）里；`rf2rf` 目的含 `rf0` ⇒ ILLI 属该文件的
-@@   故障例，本文件不重复。
+@@ id：pseudo_set.rf_reg.S — 伪指令 `set.rf rfHA, rs`（寄存器源 ⇒ `rd2rf`/`rf2rf`；无 opcode 身份）
+@@ 语义：`spec/Toolchain-01` +（`set.rf rf, rs` → `rd2rf`/`rf2rf`； **rf 源为整 64 位复制**）+ `spec/SimRISC-02`（`rf2rf` 按 **整 64 位逐位复制**、源读 64 位/目的写 64 位）+ `spec/SimRISC-00`「例外」段 （`rf2rf` 不是 ft 结果写入 ⇒ **不做窄写、不保留目的高半**）。
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ 目的在 rf ⇒ `rf2rd` 跨组读回完整 64 位再 `__CHECK_RD`（`rf2rd` 不是被测伪指令）； 源/目的初值经 `set.rd` + `rd2rf` 装配（**不用** `set.rf`/`set.ft`/`set.fo` 造 rf 初值， 否则「整 64 位 vs 窄写」的对照会自证）。
 
 	.include "tests/inst/macros/inst_test.inc"
 

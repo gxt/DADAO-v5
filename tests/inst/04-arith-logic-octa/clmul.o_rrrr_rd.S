@@ -1,18 +1,7 @@
-@@ clmul.o_rrrr_rd.S — clmul.o {rdHA, rdHB}, rdHC, rdHD（rrrr, opc 0x56）
-@@ 大类：04-arith-logic-octa（64 位数据运算，`spec/SimRISC-04`）；册目录 `tests/inst/04-arith-logic-octa/`
-@@ id：clmul.o_rrrr_rd　形式：rrrr　opc：0x56　mask：0xFF000000　value：0x56000000　目的银行：RD
-@@ 语义：{rdHA, rdHB} ← rdHC ⊗ rdHD（GF(2) 多项式无进位乘，128 位：rdHA 高 / rdHB 低）；
-@@   位间只有「与」和「异或」、无进位（与整数 mul.uo 不同，如 0b11 ⊗ 0b11 = 0b101）
-@@ 合法性：两个目的（rdHA/rdHB）不得同时为 rd0，也不得为同一非 rd0 寄存器 ⇒ ILLI（`dst_dual_same`）；
-@@   其中一个为 rd0 合法（丢弃对应半结果）；源被覆盖前已捕获（先读源后写目的）
-@@ 编码：字段位域见 `contracts/opcodes.yaml`：rrrr = opc | ha[23:18] | hb[17:12] | hc[11:6] | hd[5:0]
-@@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rd` 拼初值；本册无需内存期望表）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
-@@ 用例：encoding 2 / semantic 6 / boundary 9 / legality 2 / combo 3 / overlap 2（链例 24 + 故障例 2）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 探针：初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联；
-@@   双目的用例高半 `__VERIFY_RD` + 低半 `__CHECK_RD`（两条断言共用点号）。
+@@ id：clmul.o_rrrr_rd.S — clmul.o rrrr
+@@ 语义：{rdHA, rdHB} ← rdHC ⊗ rdHD（GF(2) 多项式无进位乘，128 位：rdHA 高 / rdHB 低）； 位间只有「与」和「异或」、无进位（与整数 mul.uo 不同，如 0b11 ⊗ 0b11 = 0b101）
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ 初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联； 双目的用例高半 `__VERIFY_RD` + 低半 `__CHECK_RD`（两条断言共用点号）。
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/04-arith-logic-octa/04-arith-logic-octa.inc"

@@ -1,11 +1,6 @@
-@@ fo2ft_orri_rf — fo2ft（orri, opc 0x44）
-@@ 大类：07-floating-point（`spec/SimRISC-07`）；册目录 `tests/inst/07-floating-point/`
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐检查点把实测 8 字节写进结果缓冲并逐字节打印 ⇒ 三方比较的是字节流；标志与结果共用一个点号
-@@ 期望值由独立参考模型（精确有理数 + 手写 round-and-pack，见证据脚本）按 `SimRISC-07` 现算，不手写
-@@ 格式间转换：fo2ft 六档 + 溢出按方向取 ±Inf/±ft_max、下溢按 tiny∧inexact 置 UF|NX、轻微溢出只置 NX；
-@@ ft2fo 恒精确（SBZ、不置标志）；两者 NaN 结果一律 canonical qNaN、sNaN 入参置 NV。
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段址见宏层文件头）
+@@ id：fo2ft_orri_rf.S — fo2ft orri
+@@ 语义：格式间转换：fo2ft 六档 + 溢出按方向取 ±Inf/±ft_max、下溢按 tiny∧inexact 置 UF|NX、轻微溢出只置 NX；
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/07-floating-point/07-floating-point.inc"

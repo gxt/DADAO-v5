@@ -1,21 +1,7 @@
-@@ call_iiii_ra.S — call [rb0, imms26]（iiii/ra, opc 0x74）
-@@ 大类：06-control-flow（控制流，`spec/SimRISC-06`）；册目录 `tests/inst/06-control-flow/`
-@@ id：call_iiii_ra　形式：iiii（ra）　opc：0x74　mask：0xFF000000　value：0x74000000
-@@ 语义：目标 = rb0 + (SX(imms24) << 2)（64 位计算，结果写回 rb0，取低 48 位为下一条地址）；
-@@   同时把**返回地址 = 该 call 指令地址 + 4** 压入返回地址栈（RAS，`spec/SimRISC-00`），
-@@   条目 = {[63:48] 递归计数（首次压栈 = 1）、[47:0] 返回地址}；RACNT 记在 `ra0[53:48]`
-@@ 合法性：`contracts/legality_rules.yaml`：无静态规则；压栈可能触发 **RASOF**（动态：
-@@   RACNT == 63 且 MRPTR == 0）；目标恒 4 字节对齐 ⇒ 不会触发 IALIGN
-@@ 编码：字段位域见 `contracts/opcodes.yaml`：iiii = opc | imms24[23:0]
-@@ 数据块：`tests/inst/macros/inst_test.inc`（本文件只用寄存器）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；ENTRY 由 `machine-tiny.inc` 固定）
-@@ 用例：encoding 1 / semantic 12 / boundary 5（链例 18 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 探针：call 与返回地址栈都是**只读**可观测（`ra2rd` 读 ra63/ra62/ra0、`aip.si` 取落点 IP）；
-@@   RA 状态用 `rd2ra` 全 64 位写 **建立**（RA 组无 rd0 约束、`ra0` 的 [53:48] = RACNT、
-@@   [47:0] = MRPTR，`spec/SimRISC-00`），期望值内联（链接期地址写 `ENTRY + <偏移>`）
-@@ 布局：槽位（call 本体）与落点/检查块按 **执行顺序** 交替排布，`.org` 钉住地址
+@@ id：call_iiii_ra.S — call iiii
+@@ 语义：目标 = rb0 + (SX(imms24) << 2)（64 位计算，结果写回 rb0，取低 48 位为下一条地址）； 同时把**返回地址 = 该 call 指令地址 + 4** 压入返回地址栈（RAS，`spec/SimRISC-00`）， 条目 = {[63:48] 递归计数（首次压栈 = 1）、[47:0] 返回地址}；RACNT 记在 `ra0[53:48]`
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ call 与返回地址栈都是**只读**可观测（`ra2rd` 读 ra63/ra62/ra0、`aip.si` 取落点 IP）； RA 状态用 `rd2ra` 全 64 位写 **建立**（RA 组无 rd0 约束、`ra0` 的 [53:48] = RACNT、 [47:0] = MRPTR，`spec/SimRISC-00`），期望值内联（链接期地址写 `ENTRY + <偏移>`）
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/06-control-flow/06-control-flow.inc"

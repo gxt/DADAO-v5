@@ -1,16 +1,7 @@
-@@ cs.z_rrrr_rf.S — cs.z {rdHA}?, rfHB, rfHC, rfHD（rrrr, opc 0x63）
-@@ 大类：02-reg-copy（浮点条件赋值，`spec/SimRISC-02`）
-@@ id：cs.z_rrrr_rf　形式：rrrr　opc：0x63　mask：0xFF000000　value：0x63000000
+@@ id：cs.z_rrrr_rf.S — cs.z rrrr
 @@ 语义：rdHA 为零 ⇒ rfHB = rfHC；否则 rfHB = rfHD（条件在 RD 组，目的/候选在 RF 组）
-@@ 合法性：目的 rfHB 为 rf0 ⇒ ILLI（`dst_rf0`）；源 rfHC/rfHD 可为 rf0（读出 FCSR 完整 64 位）；
-@@   条件寄存器 rdHA 为 rd0 合法（读出 0 ⇒ 条件成立）
-@@ 数据块：`tests/inst/macros/inst_test.inc` 的 RDATA（rf 初值经 `ld.o` 装载）/ SCRATCH（落点，rb29 指）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
-@@ 用例：encoding 2 / semantic 3 / legality 2 / boundary 6 / overlap 1（链例 14 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 注：① rf0 作目的时只写 FCSR 的 [33:32]/[4:0] ⇒ 其写内容不断言，只断言「不触发 ILLI」；
-@@   ② 条件寄存器与目的/候选同名的别名语义按 C-27 仍 deferred ⇒ 用例不同名
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ ① rf0 作目的时只写 FCSR 的 [33:32]/[4:0] ⇒ 其写内容不断言，只断言「不触发 ILLI」； ② 条件寄存器与目的/候选同名的别名语义按 C-27 仍 deferred ⇒ 用例不同名
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/02-reg-copy/02-reg-copy.inc"

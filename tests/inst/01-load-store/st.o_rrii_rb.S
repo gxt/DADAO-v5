@@ -1,18 +1,7 @@
-@@ st.o_rrii_rb.S — st.o rbHA, [rbHB, imms12]（rrii, opc 0x23）
-@@ 大类：01-load-store（取数存数，`spec/SimRISC-01`）
-@@ id：st.o_rrii_rb　形式：rrii　opc：0x23　mask：0xFF000000
+@@ id：st.o_rrii_rb.S — st.o rrii
 @@ 语义：mem[EA] ← 源寄存器整 64 位；EA = rb[47:0] + imms12（大端）；整 8 字节全部写入
-@@ 对齐：EA 需 8 B 自然对齐，未对齐 ⇒ MALIGN
-@@ 合法性：源 0 号寄存器：rb0 读出**当前指令地址**（合法，见下方 rb0 段）；无 dst_0 限制
-@@ 数据块：`tests/inst/macros/inst_test.inc` 的 TEST_DATA（24 个 8 字节数据单元，字面量见该文件）
-@@ 用例：encoding 2 / legality 2 / semantic 5 / boundary 8 / overlap 2 / rb0 6（链例 23 + 故障例 2；镜像 = 每 `.S` 一个：链例 + 全部故障例顺序跑，`-defsym CASE_N=<点号>` = 调试用单例模式）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ rb0 段（`spec/SimRISC-00`：rb0 读出 = **当前正在执行的指令地址**，非 PC+4）：
-@@ 期望值不能写链接期常量（llvm-mc 只折装绝对常量，标签差静默折 0，）⇒
-@@   方式一 `aip.si rbX, 0` 取自身 IP + `add.si` 补字节差（探针不借被测 st）；
-@@   方式二 `rb2rb rbX, rb0, 1` 直接拷出 IP；最后一例用 `.org` 钉住地址写绝对常量，
-@@   防止「两条 IP 通路同错也自洽」。
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ 期望值不能写链接期常量（llvm-mc 只折装绝对常量，标签差静默折 0，）⇒ 方式一 `aip.si rbX, 0` 取自身 IP + `add.si` 补字节差（探针不借被测 st）； 方式二 `rb2rb rbX, rb0, 1` 直接拷出 IP；最后一例用 `.org` 钉住地址写绝对常量， 防止「两条 IP 通路同错也自洽」。
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/01-load-store/01-load-store.inc"

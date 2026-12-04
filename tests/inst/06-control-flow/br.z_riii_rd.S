@@ -1,22 +1,7 @@
-@@ br.z_riii_rd.S — br.z {rdHA}?, [rb0, imms20]（riii/rd, opc 0x6A）
-@@ 大类：06-control-flow（控制流，`spec/SimRISC-06`）；册目录 `tests/inst/06-control-flow/`
-@@ id：br.z_riii_rd　形式：riii（rd）　opc：0x6A　mask：0xFF000000　value：0x6A000000
-@@ 语义：条件成立 ⇒ 跳转；目标 = rb0 + (SX(imms18) << 2)（64 位计算，结果写回 rb0，
-@@   取低 48 位为下一条地址）；不成立 ⇒ 顺序执行 rb0 + 4
-@@   判据（`spec/SimRISC-06`）：rdHA == 0（整 64 位零）⇒ 条件成立
-@@   条件按**整 64 位有符号**判（不是 32 位符号扩展后的值）；rd0 读出 0 ⇒ 成立（`spec/SimRISC-06` 明示的恒成立用法）
-@@ 合法性：`contracts/legality_rules.yaml` 对 br.z 无 active 静态规则；源可为 rd0（读出 0）；
-@@   目标恒 4 字节对齐（`imms18 << 2`）⇒ 不会触发 IALIGN；imms18 = ±512 KiB ⇒ 可越过
-@@   Tiny（8 MiB）SRAM 边界（边界例：目标在 SRAM 之下 ⇒ CFXMEM）
-@@ 编码：字段位域见 `contracts/opcodes.yaml`：riii = opc | rdha[23:18] | imms18[17:0]
-@@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rd`/`set.rb` 拼条件寄存器；**不使用数据区**）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；ENTRY 由 `machine-tiny.inc` 固定）
-@@ 用例：encoding 2 / semantic 5 / overlap 2 / boundary 3（链例 12 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 探针：条件寄存器用 `set.rd`/`set.rb` 拼常量（被测分支不参与造初值）、期望内联；跳转/不跳
-@@   由 rd24 的 1/0 标记判（`TEST_BR1`）；跳转**距离与落点地址**用 `.org` 钉住的槽位 +
-@@   `__LAND_IP`（`aip.si` 取 IP）核，期望写 `ENTRY + <字面偏移>`
+@@ id：br.z_riii_rd.S — br.z riii
+@@ 语义：条件成立 ⇒ 跳转；目标 = rb0 + (SX(imms18) << 2)（64 位计算，结果写回 rb0， 取低 48 位为下一条地址）；不成立 ⇒ 顺序执行 rb0 + 4 判据（`spec/SimRISC-06`）：rdHA == 0（整 64 位零）⇒ 条件成立 条件按**整 64 位有符号**判（不是 32 位符号扩展后的值）；rd0 读出 0 ⇒ 成立（`spec/SimRISC-06` 明示的恒成立用法）
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ 条件寄存器用 `set.rd`/`set.rb` 拼常量（被测分支不参与造初值）、期望内联；跳转/不跳 由 rd24 的 1/0 标记判（`TEST_BR1`）；跳转**距离与落点地址**用 `.org` 钉住的槽位 + `__LAND_IP`（`aip.si` 取 IP）核，期望写 `ENTRY + <字面偏移>`
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/06-control-flow/06-control-flow.inc"

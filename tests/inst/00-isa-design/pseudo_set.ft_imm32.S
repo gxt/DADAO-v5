@@ -1,23 +1,7 @@
-@@ pseudo_set.ft_imm32.S — 伪指令 `set.ft rfHA, imm32`（立即数源；无 opcode 身份，`00-isa-design` 册）
-@@ 大类：00-isa-design（伪指令的**前端展开**面）；册目录 `tests/inst/00-isa-design/`
-@@ 名字不是 opcode id（`spec/SimRISC-00`：伪指令不是硬件指令）⇒ 在 `tests/inst.yaml` 以
-@@   `inst-00-isa-design-006` 登记，并在 `tools/testcases/{check_tests_index,validate_vectors}.py`
-@@   的 `NON_ID_CARRIERS` 显式登记（逐文件，不做目录级豁免）。
-@@ 语义（真源）：`spec/Toolchain-01`（`set.ft rf, imm32` → 2 条 `set.w`（wp1/wp0））
-@@   + `spec/SimRISC-03`（`set.w` 只设置对应 16 位、**其余 48 位不变**）
-@@   + `spec/SimRISC-00`（ft 结果「只写低 32 位、高 32 位保持原值」的写法总则）。
-@@ ★ 写宽对照第一行（本册与本任务的核心）：`set.ft rf, imm32` 是**窄写** —— 结果 =
-@@   `(rf 初值 & 0xFFFFFFFF00000000) | imm32`；高 32 位**必须保持写前值**（不扩展、不填 0、
-@@   不填 1）。对照面 = `pseudo_set.rf_reg.S`（`set.rf rf, rs` ⇒ `rd2rf`/`rf2rf` 整 64 位，
-@@   高 32 位**被覆盖**）。
-@@ 负向判据：若实现把 `set.ft` 展开成整 64 位搬移（如 `rd2rf`）或把高半清 0，本文件每个
-@@   检查点的期望都要求高半 = 初值高半（初值高半一律取非 0 且与 imm32 的高半无关）⇒ 必红。
-@@ 用例：encoding 0 / semantic 7 / boundary 6 / overlap 2（链例 15，故障例 0）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；链例逐检查点把实测 8 字节
-@@   写入结果缓冲并逐字节打印 ⇒ 三平台比较的是字节流。
-@@ 探针：目的在 rf ⇒ `rf2rd` 跨组读回完整 64 位再 `__CHECK_RD`（`rf2rd` 不是被测伪指令）；
-@@   初值经 `set.rd` + `rd2rf` 装配（**不用** `set.fo`/`set.ft`；否则「只写低 32」的坏实现
-@@   会把初值高半也写窄，每条「高半保持」断言都退化恒真）。
+@@ id：pseudo_set.ft_imm32.S — 伪指令 `set.ft rfHA, imm32`（立即数源；无 opcode 身份，`00-isa-design` 册）
+@@ 语义：`spec/Toolchain-01`（`set.ft rf, imm32` → 2 条 `set.w`（wp1/wp0）） + `spec/SimRISC-03`（`set.w` 只设置对应 16 位、**其余 48 位不变**） + `spec/SimRISC-00`（ft 结果「只写低 32 位、高 32 位保持原值」的写法总则）。
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ 目的在 rf ⇒ `rf2rd` 跨组读回完整 64 位再 `__CHECK_RD`（`rf2rd` 不是被测伪指令）； 初值经 `set.rd` + `rd2rf` 装配（**不用** `set.fo`/`set.ft`；否则「只写低 32」的坏实现 会把初值高半也写窄，每条「高半保持」断言都退化恒真）。
 
 	.include "tests/inst/macros/inst_test.inc"
 

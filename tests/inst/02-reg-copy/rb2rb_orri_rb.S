@@ -1,15 +1,6 @@
-@@ rb2rb_orri_rb.S — rb2rb {rbHB:rbHB+immu6-1}, {rbHC:rbHC+immu6-1}（orri, opc 0x40, ha 0x34）
-@@ 大类：02-reg-copy（寄存器复制，`spec/SimRISC-02`）
-@@ id：rb2rb_orri_rb　形式：orri　opc：0x40　mask：0xFFFC0000　value：0x40D00000
+@@ id：rb2rb_orri_rb.S — rb2rb orri
 @@ 语义：rb[HB..HB+n-1] ← rb[HC..HC+n-1]，逐元素 64 位二进制不变（n = immu6，1..63）
-@@ 合法性：目的起始为 rb0 ⇒ ILLI（rb0 = 当前 IP）；immu6=0 ⇒ ILLI；起始+immu6>64 ⇒ ILLI（两侧）；
-@@   源/目的范围有任何交集 ⇒ ILLI（`mreg_range_overlap`，含完全重合）—— 寄存器组 64 个、
-@@   两段非重叠 ⇒ 2n ≤ 64 ⇒ 同组复制最多 32 个元素（immu6 有效范围 1..63 不更紧）
-@@ 数据块：`tests/inst/macros/inst_test.inc` 的 RDATA（装载源）/ SCRATCH（组实测落点，rb29 指）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
-@@ 用例：encoding 2 / semantic 4 / boundary 5（链例 11 + 故障例 6）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/02-reg-copy/02-reg-copy.inc"

@@ -1,14 +1,6 @@
-@@ fosgnn_orrr_rf — fosgnn（orrr, opc 0x44 / ha 0x1E）
-@@ 大类：07-floating-point（`spec/SimRISC-07`）；册目录 `tests/inst/07-floating-point/`
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 符号注入（`spec/SimRISC-07`）：fosgnn rfHB, rfHC, rfHD
-@@ copySignNeg：rfHC 除符号位外的位 + rfHD 符号位取反；纯位操作：payload 逐位保留、不置任何标志
-@@ 符号取位：ft = rfHD bit31（只写目的低 32、高 32 保持原值）；fo = rfHD bit63（整 64 位写）
-@@ 特例：rfHD = rf0 ⇒ abs / -abs；rfHC = rfHD ⇒ copy / negate
-@@ 期望值由独立参考模型（精确有理数 + 手写 round-and-pack，证据脚本 `fp_ref.py`）按 spec 现算，不手写
-@@ 目的预置 `0xDEADBEEFCAFEF00D`：ft 只写低 32 ⇒ 期望高 32 必须是 `0xDEADBEEF`（写宽回归）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段址见宏层文件头）
+@@ id：fosgnn_orrr_rf.S — fosgnn orrr
+@@ 语义：符号注入：fosgnn rfHB, rfHC, rfHD
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/07-floating-point/07-floating-point.inc"

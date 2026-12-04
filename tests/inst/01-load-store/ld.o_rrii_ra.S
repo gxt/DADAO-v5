@@ -1,19 +1,6 @@
-@@ ld.o_rrii_ra.S — ld.o raHA, [rbHB, imms12]（rrii, opc 0x24）
-@@ 大类：01-load-store（取数存数，`spec/SimRISC-01`）
-@@ id：ld.o_rrii_ra　形式：rrii　opc：0x24　mask：0xFF000000
+@@ id：ld.o_rrii_ra.S — ld.o rrii
 @@ 语义：目的 ← zero_extend(mem[EA])；EA = rb[47:0] + imms12（大端；64 位零扩展）
-@@ 对齐：EA 需 8 B 自然对齐，未对齐 ⇒ MALIGN
-@@ 合法性：该银行 0 号寄存器可作目的（无 dst_0 限制）；`ra0` 是 **DADAO MemRAS 窗口**：
-@@   `[63:54]` = SBZ（**写无效**）、`[53:48]` = `RACNT`、`[47:0]` = `MRPTR`（`spec/SimRISC-00`）
-@@ 数据块：`tests/inst/macros/inst_test.inc` 的 TEST_DATA（24 个 8 字节数据单元，字面量见该文件）
-@@ 用例：encoding 2 / legality 2 / semantic 5 / boundary 9 / overlap 2 / ra0 7 / rb0 3（链例 28 + 故障例 2；镜像 = 每 `.S` 一个：链例 + 全部故障例顺序跑，`-defsym CASE_N=<点号>` = 调试用单例模式）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ ra0 段（用户 2026-11-13 裁定：读写都测；写时 `[63:54]` 的 SBZ 10 位忽略）：
-@@   写：`ld.o ra0, [rb5, imm]` 写入含 SBZ 置位的值 ⇒ `ra2rd` 读回，`[63:54]` 必为 0、
-@@     `[53:48]`/`[47:0]` 生效（源值就地用 `st.o` 预置，不新增数据区字节）；
-@@   读：`call` 压栈 / `call` 溢出到 MemRAS / `ret` 走 D4b 构造已知 `RACNT`·`MRPTR`，
-@@     再 `ra2rd` 拷到 RD 校验两字段（期望 = 架构常量，落点地址写 `ENTRY + <偏移>`）。
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/01-load-store/01-load-store.inc"

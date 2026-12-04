@@ -1,16 +1,7 @@
-@@ rev.t_orri_rd.S — rev.t rdHB, rdHC, immu6（orri, opc 0x41／ha 0x0C）
-@@ 大类：08-arith-logic-tetra（32 位数据运算，`spec/SimRISC-08`）；册目录 `tests/inst/08-arith-logic-tetra/`
-@@ id：rev.t_orri_rd　形式：orri　opc：0x41／ha 0x0C　mask：0xFFFC0000　value：0x41300000　目的银行：RD
+@@ id：rev.t_orri_rd.S — rev.t orri
 @@ 语义：rdHB ← 把源按 **32 位块**（两块一律处理）各切成 32/k 个 k 位单元、块内单元倒序（单元内位序不变）；k=8 ⇒ bswap32、k=1 ⇒ 块内位反序
-@@ 合法性：目的 rdhb 为 rd0 ⇒ ILLI（`dst_rd0`）；k 须 one-hot 且 k < 32（合法档 1/2/4/8/16）⇒ 0/3/5/…/32/63 触发 ILLI（`encode_onehot`）；源可为 rd0
-@@ 边界/覆盖：边界：两块都处理（高 32 位不是保持/清零）、k=1 不是 64 位整体反序、k=16 半字交换、最高合法档 16
-@@ 编码：字段位域见 `contracts/opcodes.yaml`：orri = opc | ha[23:18] | rdhb[17:12] | rdhc[11:6] | immu6[5:0]
-@@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rd` 拼初值；本册无需内存期望表）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
-@@ 用例：encoding 2 / semantic+boundary+overlap 18（链例 20 + 故障例 6）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 探针：初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ 初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 
 	.include "tests/inst/macros/inst_test.inc"
 

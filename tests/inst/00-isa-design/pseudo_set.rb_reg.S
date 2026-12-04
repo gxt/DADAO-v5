@@ -1,26 +1,6 @@
-@@ pseudo_set.rb_reg.S — 伪指令 `set.rb rbHA, rs`（寄存器源；无 opcode 身份，`00-isa-design` 册）
-@@ 大类：00-isa-design（伪指令的**前端展开**面）；册目录 `tests/inst/00-isa-design/`
-@@ 名字不是 opcode id（`spec/SimRISC-00`：伪指令不是硬件指令）⇒ 在 `tests/inst.yaml` 以
-@@   `inst-00-isa-design-005` 登记，并在 `tools/testcases/{check_tests_index,validate_vectors}.py`
-@@   的 `NON_ID_CARRIERS` 显式登记（逐文件，不做目录级豁免）。
-@@ 语义（真源）：`spec/Toolchain-01`（`set.rb rb, rs` → `rd2rb`/`rb2rb`）
-@@   + `spec/SimRISC-02`（块复制**保持 64 位二进制不变**；源/目的范围不得重叠）。
-@@ 覆盖要求（用户 2026-11-15：「rb 寄存器应该要测到完整 64 位」）：
-@@   * 两种源（`rd2rb`、`rb2rb`）各覆盖，且各至少一例源值**高半非零**
-@@     （`0xDEADBEEFCAFEBABE` / `0xFEDCBA9876543210`）；
-@@   * 四个 wyde（wp3=[63:48]、wp2=[47:32]、wp1=[31:16]、wp0=[15:0]）在**两种源**上都有
-@@     「单 wyde 非零」专例；另有「高 32 全 1」与稀疏位型；
-@@   * 校验一律 **64 位**：`st.o` 落 8 字节到 SCRATCH、`__CHECK_MEM` 整 8 字节比（非只比低半）。
-@@ 用例：encoding 0 / semantic 16 / boundary 3 / overlap 1（链例 20，故障例 0）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；链例逐检查点把实测 8 字节
-@@   写入结果缓冲并逐字节打印 ⇒ 三平台比较的是字节流。
-@@ wyde 覆盖表（点号 → 源银行 / 非零 wyde）：
-@@   1: rd / wp3+wp2+wp1+wp0 | 2: rd / wp3+wp2+wp1+wp0 | 3: rd / wp3+wp2 | 4: rd / wp1
-@@   5: rd / wp0 | 6: rd / wp3 | 7: rd / wp2 | 8: rd0 源（全 0）
-@@   9: rb / wp3+wp2+wp1+wp0 | 10: rb / wp3+wp2+wp1+wp0 | 11: rb / wp3 | 12: rb / wp2
-@@   13: rb / wp1 | 14: rb / wp0 | 15: rb / 全 1 | 16: rb / wp3+wp0（稀疏）
-@@   17: rb63 目的 / rd 源 / wp2 | 18: rb63 目的 / rb 源 / 全部 | 19: rd 源 / wp1+wp0
-@@   20: 全 0（旧值覆盖）
+@@ id：pseudo_set.rb_reg.S — 伪指令 `set.rb rbHA, rs`（寄存器源；无 opcode 身份，`00-isa-design` 册）
+@@ 语义：`spec/Toolchain-01`（`set.rb rb, rs` → `rd2rb`/`rb2rb`） + `spec/SimRISC-02`（块复制**保持 64 位二进制不变**；源/目的范围不得重叠）。
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 
 	.include "tests/inst/macros/inst_test.inc"
 

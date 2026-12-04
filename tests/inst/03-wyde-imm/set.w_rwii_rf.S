@@ -1,17 +1,7 @@
-@@ set.w_rwii_rf.S — set.w rfHA, wpN, immu16（rwii, opc 0x4F）
-@@ 大类：03-wyde-imm（16 位立即数操作，`spec/SimRISC-03`）；册目录 `tests/inst/03-wyde-imm/`
-@@ id：set.w_rwii_rf　形式：rwii　opc：0x4F　mask：0xFF000000　value：0x4F000000　目的银行：RF
+@@ id：set.w_rwii_rf.S — set.w rwii
 @@ 语义：rfHA 的 wyde(wpN) ← immu16，其余 48 位**保持不变**（所以单精 2 条、双精 4 条拼装）
-@@ 合法性：无附加合法性规则（`spec/SimRISC-03 附录 B`）。`set.w rf0` **合法**：写按 SimRISC-00 写语义 ——
-@@   wp2 命中舍入模式 [33:32]、wp0 命中异常状态 [4:0]、wp1/wp3 完全写无效
-@@ 立即数分片：wp0/wp1/wp2/wp3 = bits[15:0]/[31:16]/[47:32]/[63:48]（LSW..MSW，`spec/SimRISC-03`）
-@@ 数据块：`tests/inst/macros/inst_test.inc` 的 WDATA（`_MEM` 期望的来源）/ SCRATCH（rb/rf 实测落点）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
-@@ 用例：encoding 2 / semantic 5 / boundary 9 / overlap 1（链例 17 + 故障例 0）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 探针：目的在 rd 直接比；在 rb/rf 用同组 `st.o` 落到 SCRATCH 再逐字节比 —— 不借被测指令；
-@@   期望内联；`_MEM` 变体的期望从 WDATA 装载（不经任何 rwii 指令）⇒ 期望不由被测指令自证。
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ 目的在 rd 直接比；在 rb/rf 用同组 `st.o` 落到 SCRATCH 再逐字节比 —— 不借被测指令； 期望内联；`_MEM` 变体的期望从 WDATA 装载（不经任何 rwii 指令）⇒ 期望不由被测指令自证。
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/03-wyde-imm/03-wyde-imm.inc"

@@ -1,16 +1,7 @@
-@@ rem.sb_orrr_rd.S — rem.sb rdHB, rdHC, rdHD（orrr, opc 0x43／ha 0x3B）
-@@ 大类：10-arith-logic-byte（8 位数据运算，`spec/SimRISC-10`）；册目录 `tests/inst/10-arith-logic-byte/`
-@@ id：rem.sb_orrr_rd　形式：orrr　opc：0x43／ha 0x3B　mask：0xFFFC0000　value：0x43EC0000　目的银行：RD
-@@ 语义：rdHB ← sign_extend8(s8(rdHC[7:0]) − s8(rdHD[7:0]) × trunc(...))，**余数符号 = 被除数符号**；
-@@   **除零与 INT8_MIN ÷ −1 走定值表**（不触发异常，`spec/SimRISC-04`）：
-@@   除零 ⇒ 被除数（符号扩展写满 64 位）；−128 % −1 ⇒ 0
-@@ 合法性：目的 rdhb 为 rd0 ⇒ ILLI（`dst_rd0`）；源可为 rd0（读出 0，作除数 ⇒ 除零定值）
-@@ 编码：orrr = opc[31:24] | ha[23:18] | rdhb[17:12] | rdhc[11:6] | rdhd[5:0]
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
-@@ 用例：encoding 2 / semantic 5 / boundary 5 / overlap 2（链例 14 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 探针：初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
+@@ id：rem.sb_orrr_rd.S — rem.sb orrr
+@@ 语义：rdHB ← sign_extend8(s8(rdHC[7:0]) − s8(rdHD[7:0]) × trunc(...))，**余数符号 = 被除数符号**； **除零与 INT8_MIN ÷ −1 走定值表**（不触发异常，`spec/SimRISC-04`）： 除零 ⇒ 被除数（符号扩展写满 64 位）；−128 % −1 ⇒ 0
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ 初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 
 	.include "tests/inst/macros/inst_test.inc"
 

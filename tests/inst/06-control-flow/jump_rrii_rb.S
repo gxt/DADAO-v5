@@ -1,21 +1,7 @@
-@@ jump_rrii_rb.S — jump [rbHA, rdHB, imms14]（rrii/rb, opc 0x71）
-@@ 大类：06-control-flow（控制流，`spec/SimRISC-06`）；册目录 `tests/inst/06-control-flow/`
-@@ id：jump_rrii_rb　形式：rrii（rb）　opc：0x71　mask：0xFF000000　value：0x71000000
-@@ 语义：无条件跳转；目标 = rbHA + rdHB + (SX(imms12) << 2)（64 位计算，结果写回 rb0，
-@@   取低 48 位为下一条地址）；rbHA **仅读**（不修改）
-@@   特例（`spec/SimRISC-06`）：ha = rb0 时 `rdHB + (imms12 << 2)` 仍是**相对**跳转
-@@   立即数在汇编层按**字节**书写（`imms14`），编码层 `imms12 = 字节 >> 2`
-@@ 合法性：`contracts/legality_rules.yaml` 对 jump 无 active 静态规则；目标恒 4 字节对齐
-@@   （`imms12 << 2`）⇒ 不会触发 IALIGN；基址可以是任意 RB（含 0）⇒ 目标地址 0 落在
-@@   未映射段 ⇒ 取指 CFXMEM（合法性/故障例）
-@@ 编码：字段位域见 `contracts/opcodes.yaml`：rrii = opc | rbha[23:18] | rdhb[17:12] | imms12[11:0]
-@@ 数据块：`tests/inst/macros/inst_test.inc`（`set.rb`/`set.rd` 拼基址与偏移寄存器）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；ENTRY 由 `machine-tiny.inc` 固定）
-@@ 用例：encoding 1 / semantic 1 / overlap 1 / boundary 4（链例 7 + 故障例 1）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 探针：跳转**距离与落点地址**用 `.org` 钉住的槽位 + `__LAND_IP`（`aip.si` 取 IP）核，
-@@   期望写 `ENTRY + <字面偏移>`（llvm-mc 只折装绝对常量，标签差不进立即数）
+@@ id：jump_rrii_rb.S — jump rrii
+@@ 语义：无条件跳转；目标 = rbHA + rdHB + (SX(imms12) << 2)（64 位计算，结果写回 rb0， 取低 48 位为下一条地址）；rbHA **仅读**（不修改） 特例（`spec/SimRISC-06`）：ha = rb0 时 `rdHB + (imms12 << 2)` 仍是**相对**跳转 立即数在汇编层按**字节**书写（`imms14`），编码层 `imms12 = 字节 >> 2`
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ 跳转**距离与落点地址**用 `.org` 钉住的槽位 + `__LAND_IP`（`aip.si` 取 IP）核， 期望写 `ENTRY + <字面偏移>`（llvm-mc 只折装绝对常量，标签差不进立即数）
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/06-control-flow/06-control-flow.inc"

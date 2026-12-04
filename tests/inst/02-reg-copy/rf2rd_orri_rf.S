@@ -1,15 +1,7 @@
-@@ rf2rd_orri_rf.S — rf2rd {rdHB:rdHB+immu6-1}, {rfHC:rfHC+immu6-1}（orri, opc 0x40, ha 0x3E）
-@@ 大类：02-reg-copy（寄存器复制，`spec/SimRISC-02`）
-@@ id：rf2rd_orri_rf　形式：orri　opc：0x40　mask：0xFFFC0000　value：0x40F80000
+@@ id：rf2rd_orri_rf.S — rf2rd orri
 @@ 语义：rd[HB..HB+n-1] ← rf[HC..HC+n-1]，逐元素 64 位二进制不变（rf0 = FCSR，读完整 64 位）
-@@ 合法性：目的起始为 rd0 ⇒ ILLI；immu6=0 ⇒ ILLI；起始+immu6>64 ⇒ ILLI（两侧）；
-@@   源 rf0 合法；跨组复制（RF → RD）结构上不可能相交 ⇒ `mreg_range_overlap` 不适用
-@@ 数据块：`tests/inst/macros/inst_test.inc` 的 RDATA（rf 初值经 `ld.o` 装载）/ SCRATCH
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；段地址由宏层 `inst_test.inc` 固定）
-@@ 用例：encoding 2 / semantic 5 / boundary 3 / overlap 1（链例 11 + 故障例 4）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 注：rf0 读出的是 FCSR（含只读 qNaN 位型，值不确定）⇒ 含 rf0 的用例只断言同组其它元素
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ rf0 读出的是 FCSR（含只读 qNaN 位型，值不确定）⇒ 含 rf0 的用例只断言同组其它元素
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/02-reg-copy/02-reg-copy.inc"

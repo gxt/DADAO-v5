@@ -1,23 +1,7 @@
-@@ ret_riii_ra.S — ret rdHA, imms18（riii/ra, opc 0x76）
-@@ 大类：06-control-flow（控制流，`spec/SimRISC-06`）；册目录 `tests/inst/06-control-flow/`
-@@ id：ret_riii_ra　形式：riii（ra）　opc：0x76　mask：0xFF000000　value：0x76000000
-@@ 语义：从返回地址栈弹出返回地址并跳转（来源**可能不是 ra63**，取决于 RAS 状态，
-@@   `spec/SimRISC-00`）；同时把 `imms18` 符号扩展到 64 位写进 rdHA（返回值）
-@@   弹栈判定：D1 计数 0 ⇒ RASUF；D2 计数 > 1 ⇒ 计数减 1、RACNT 不变；D3 计数 = 1 ⇒
-@@   弹出栈顶、RACNT 减 1；D4 `RACNT == 0` ⇒ D4a MRPTR = 0 ⇒ RASUF / D4b 读 MemRAS 条目
-@@ 合法性：`dst_rd0_nonzero`（`contracts/legality_rules.yaml`）：rdHA == rd0 时 imms18
-@@   **必须**为 0（汇编期硬报错；运行期执行该非法编码 ⇒ ILLI）；rdHA ≠ rd0 时 imms18 任意
-@@   另：弹栈可能触发 **RASUF**（动态）
-@@ 编码：字段位域见 `contracts/opcodes.yaml`：riii = opc | rdha[23:18] | imms18[17:0]
-@@ 数据块：`tests/inst/macros/inst_test.inc`（MEMRAS = TEST_DATA + 0x1700：D4b 的 MemRAS 条目）
-@@ 链接布局：`tests/ee-tiny/tests_inst_tiny.lds`（全部册共用（00 + 01–12）；ENTRY 由 `machine-tiny.inc` 固定）
-@@ 用例：encoding 2 / semantic 8 / overlap 1 / boundary 7（链例 18 + 故障例 5）
-@@ 失败点号 = 用例序号 = `SYS_EXIT` 参数（`spec/Kaiwu`）；故障例退出码 = `0xF0|异常位索引`
-@@ 链例逐个检查点把实测 8 字节写入结果缓冲并逐字节打印 ⇒ 三方比较的是字节流
-@@ 探针：RA 状态用 `rd2ra` 全 64 位写建立（`ra0[53:48]` = RACNT、`[47:0]` = MRPTR，
-@@   `ra1`–`ra63` = 计数/返回地址）；弹出后落点 IP 用 `aip.si` 取、ra63/ra0 用 `ra2rd` 读
-@@   ⇒ 全部**只读**观测，期望值内联（链接期地址写 `ENTRY + <偏移>`）；
-@@   每个 ret 之后紧跟 `__EXIT <点号>`：ret 若未跳转（弹栈失效）→ 直接按该点号判红
+@@ id：ret_riii_ra.S — ret riii
+@@ 语义：从返回地址栈弹出返回地址并跳转（来源**可能不是 ra63**，取决于 RAS 状态， `spec/SimRISC-00`）；同时把 `imms18` 符号扩展到 64 位写进 rdHA（返回值） 弹栈判定：D1 计数 0 ⇒ RASUF；D2 计数 > 1 ⇒ 计数减 1、RACNT 不变；D3 计数 = 1 ⇒ 弹出栈顶、RACNT 减 1；D4 `RACNT == 0` ⇒ D4a MRPTR = 0 ⇒ RASUF / D4b 读 MemRAS 条目
+@@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
+@@ RA 状态用 `rd2ra` 全 64 位写建立（`ra0[53:48]` = RACNT、`[47:0]` = MRPTR， `ra1`–`ra63` = 计数/返回地址）；弹出后落点 IP 用 `aip.si` 取、ra63/ra0 用 `ra2rd` 读 ⇒ 全部**只读**观测，期望值内联（链接期地址写 `ENTRY + <偏移>`）； 每个 ret 之后紧跟 `__EXIT <点号>`：ret 若未跳转（弹栈失效）→ 直接按该点号判红
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/06-control-flow/06-control-flow.inc"
