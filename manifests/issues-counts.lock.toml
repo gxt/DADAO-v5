@@ -15,6 +15,6 @@ total = 15
 
 [[ledger]]
 file = "issues-m20.yaml"
-open = 0
+open = 1
 closed = 162
-total = 162
+total = 163

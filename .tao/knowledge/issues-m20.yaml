@@ -2232,3 +2232,18 @@
     但两侧 hex 资源同样陈旧（`8663921a…` vs `08148fa8…`、`1efb1228…` vs `a56b7b90…`）。
     处置：按 `m20-chipyard-015` 流程回灌 hex + 重建共享 Tiny/Vast + 节点同步。落点 `m20-chipyard-019`。
     来源：m20-testcases-056 第 1 轮完成区（2026-12-04）。
+
+- id: ISS-m20-700
+  scope:
+  - linux
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P2】LTP `fanotify04` 在 1 GiB guest 下触发 `Kernel panic: System is deadlocked on memory`
+    （OOM 无 killable 进程），一次毁掉同 shard 后续 38 例（全 MISSING）。同批 `getrandom01`
+    挂死则是 ISS-m18-005 族。处置：评估增大 guest 内存或限制该例（cgroup/ulimit/跳过需记录依据），
+    并在 suite 中把「OOM panic」单列分类，避免与普通 MISSING 混淆。
+    来源：m20-linux-019 第 1 轮复核（2026-12-04）。落点：m20-linux-021（LTP 镜像环境补全）。
