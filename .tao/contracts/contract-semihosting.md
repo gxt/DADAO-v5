@@ -81,6 +81,9 @@
 
 - **`SYS_EXIT`（`0x18`）/`SYS_EXIT_EXTENDED`（`0x20`）取代 exit port**（`ADR-0004 D3`）作为停机协议。[ADR-0020 D8][ADR-0004 R2]
 - 常规退出使用原因码 `ADP_Stopped_ApplicationExit`（`0x20026`）；退出码须忠实传播到 host `$?`（沿用 `ADR-0011` 的确定性 halt）。[ADR-0020 D8]
+- **退出后行为按交付形态（同一 ABI）**：**仿真形态**退出语义不变——译码短路、宿主应答者结束该例，不进入 hmon，**不适用**「返回放核轮询」（`§1`/`§4`）；**FPGA 形态**在 `EXIT_BLOCK`（`+0x30` 原因码 / `+0x38` 退出码）、签名与控制台输出**全部落定之后**，允许 `cfx_hmon`/runtime **返回放核轮询**（`Kaiwu §6.2.1` 的 `VERSION` + `MAILBOX` 握手）而非永久停机，由宿主撤销/重写 `MAILBOX` 触发下一例。顺序硬约束：**结果先落定，再返回**。[Machine-01 §5.5][Machine-01 §6.2.1]
+- **宿主判完成**：以「`EXIT_BLOCK` 有效（`+0x30` 原因码非 0；全零 = 未写）+ 退出请求已在 `tohost`/`fromhost` 上应答」判该例完成，之后才执行 **`MAILBOX` 撤销**；重新放核前把 `EXIT_BLOCK` 清为全零（块布局不变）。[Machine-01 §5.5][Machine-01 §6.4]
+- **放核可重复（re-arm）**：一例结束后宿主清 `MAILBOX`（撤销）→ 写下一例 payload → `VERSION = 1` → 低半 → 高半（重写）；power 须先观察到撤销边沿才接受下一次放核，不得凭上一例遗留 magic 立即重放。[Machine-01 §6.2.1]
 - **迁移范围 = 全部**（M1–M4 依赖 exit port 的向量/harness 全迁 `SYS_EXIT`）；迁移完成前 exit port 过渡保留。[ADR-0020 D8][ADR-0020 D15]
 
 ## §6 已知风险
@@ -97,13 +100,14 @@
 | §2 | 传参/返回寄存器（rd16/rb16/rd8）、64 位大端、**指针 = PA（不经页表）** | `ADR-0020 D2`/`D6`/`D14`；`Machine-01 §5.2`；`DADAO-21 §参数寄存器：Parameter registers`；`DADAO-22 §1. 调用约定`；用户裁定 2026-11-15 |
 | §3 | 完整 25 服务表（号值 = Arm 号值） | `ADR-0020 D3`；`Machine-01 §5.3`；Arm Semihosting（Release 2.0） |
 | §4 | 两形态返回（仿真无 `escape`、IP 步进；FPGA 经 hmon `escape` 回 `trap + 4`） | `ADR-0020 D4`；`Machine-01 §5.4` |
-| §5 | `SYS_EXIT` 取代 exit port | `ADR-0020 D8`；`ADR-0004 R2`；`Machine-01 §5.5` |
+| §5 | `SYS_EXIT` 取代 exit port；两形态退出后行为（仿真停机 / FPGA 返回放核轮询、宿主判完成） | `ADR-0020 D8`；`ADR-0004 R2`；`Machine-01 §5.5`/`§6.2.1`；用户裁定 2026-12-04 |
 | §6 | `SYS_SYSTEM` 已知风险 | `ADR-0020 D3`/`D7`；`Machine-01 §5.6` |
 
 ---
 
 ## 附录 B：变更记录（v5 扩展）
 
+- **2026-12-04**：`§5` 增「退出后行为按交付形态」——仿真形态停机语义不变；FPGA 形态在 `EXIT_BLOCK`（`+0x30`/`+0x38`）、签名与控制台输出落定后允许**返回放核轮询**（`MAILBOX` 撤销/重写触发下一例），顺序「结果先落定，再返回」，宿主以「`EXIT_BLOCK` 有效 + `tohost` 应答」判完成；正文同步 `Kaiwu §5.5`/`§6.2.1`/`§6.4`/`§7`。版本不变（用户未认可升号）。
 - **2026-12-04**：semihosting 入口判定收紧为 **`cfxha == 3`（`cfx_hmon`）且 `immu18[17:8] == 0x3FF`**（用户 2026-12-04 裁定），旧「与 `cfxha` 无关」仅留历史对照；`§1` 增交付机制两形态（仿真译码短路 / FPGA 经 hmon 转发，含 hmon 转发四步），`§4` 补两形态返回；正文同步 `Kaiwu §4.1`/`§4.3`/`§5`/`§5.4`/`§6.4`。版本不变（用户未认可升号）。
 - **2026-12-04**：随 SEE/SBI 互锁组升至 0.8.4；`§3` 补 `SYS_CLOSE(1/2)` 未打开标准句柄 no-op（返回 `0`、句柄仍可写）与 `SYS_ELAPSED`/`SYS_TICKFREQ` 逐引擎时基口径（QEMU 宿主时钟 / gem5+chipyard 仿真 tick、不逐秒比对），正文同步 `Kaiwu §5.3`。
 - **2026-12-03**：随 SEE/SBI 互锁组升至 0.8.3；`§3` 补 `SYS_ISTTY` 标准句柄 `0`/`1`/`2` 与已打开文件的真实 isatty 语义（普通文件恒 `0`），正文同步 `Kaiwu §5.3`。

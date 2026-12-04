@@ -353,6 +353,10 @@ semihosting 的 guest 侧返回语义统一为 **跳过 `trap` 到 `trap + 4`**�
 
 - semihosting **`SYS_EXIT`（`0x18`）/`SYS_EXIT_EXTENDED`（`0x20`）取代 exit port** 作为停机协议。
 - 常规应用退出使用原因码 `ADP_Stopped_ApplicationExit`（`0x20026`）；`SYS_EXIT_EXTENDED` 的第二个字段为退出状态码。退出码须忠实传播到 host `$?`，沿用确定性 halt 机制（写入后即锁定退出码）。
+- **退出后行为按交付形态**（同一 ABI，`§5.1` 两形态）：
+  - **仿真形态**：退出语义**不变**——`trap` 由译码短路直接应答（`§5.4`），宿主应答者执行 `SYS_EXIT` 即结束该例；该形态不进入 hmon，**不适用**「返回放核轮询」。
+  - **FPGA 形态**：`SYS_EXIT` 在 `EXIT_BLOCK`（`+0x30` 原因码 / `+0x38` 退出码）、`SIGNATURE`（`+0x1000`）与控制台输出**全部落定之后**（退出请求已在 `tohost`/`fromhost` 上应答，`§6.4`），允许 `cfx_hmon`/runtime **返回监视器的放核轮询（`Kaiwu-Tiny` 为 `§6.2.1` 的 `VERSION` + `MAILBOX` 握手）而非永久停机**，由宿主撤销/重写 `MAILBOX` 触发下一例。顺序为硬约束：**结果先落定，再返回**——结果未写完（含签名/控制台未 flush 或退出请求未应答）不得返回放核轮询。
+- **宿主判完成与 `EXIT_BLOCK` 有效性**：FPGA 形态下宿主以「`EXIT_BLOCK` 有效 + 退出请求已应答」判该例完成，之后才执行 **`MAILBOX` 撤销**（清为全零）并重新放核。`EXIT_BLOCK` 的 `+0x30` 原因码**非 0** 即「有效」，全零（复位值）表示「未写」；宿主在每次重新放核前须把 `EXIT_BLOCK` 清为全零，块布局与字段语义不因形态变化（`§6.2.1`）。
 - **迁移范围 = 全部**：所有依赖 exit port 的向量/harness 已迁 `SYS_EXIT`；exit-port MMIO 设备已于 C1 step2 删除——机器模型不再保留 exit port。
 
 ### 5.6 已知风险（`SYS_SYSTEM`）
@@ -442,8 +446,8 @@ BootROM 镜像的段表两 profile **同格式、大端**（DADAO 为大端）�
 各区的固定偏移以 `§1.1` 的表为准；本节规定各区角色与启动握手（**测试机约定**）。所有多字节字段按机器端序（大端）、自然对齐；`MAIN_SRAM_BASE = 0xffff_ff00_0000`。
 
 - **`VERSION`（`MAIN_SRAM_BASE + 0x0000`，8 B）**：loader 在镜像与头区写完后写 `1`；power 仅在读回 `1` 时继续，其它值（含复位全零）一律视为「未就绪」。宽度**固定 8 B**（与 `MAILBOX`/`EXIT_BLOCK` 的 8 字节对齐一致），不随实现变化。
-- **`MAILBOX`（`+0x0100`，8 B）**：宿主 → power 的握手字；**magic 固定为 `0xDADA_0000_0000_ADAD`**，按大端写满 8 B 后的内存字节序列为 `DA DA 00 00 00 00 AD AD`——高半字 `0xDADA0000` 落在 `+0x100`–`+0x103`、低半字 `0x0000ADAD` 落在 `+0x104`–`+0x107`。该值对端序与写序敏感：两个 32 位半字不同（高半 `0xDADA0000`、低半 `0x0000ADAD`），把两半写序写反、把 32 位半字按小端写入、或把 8 B 逐字节全反转，得到的 8 B 值都不等于 magic，power 不放核、停在轮询，从而提前暴露。loader 的写入顺序固定为 **payload（应用镜像、头区等全部装载内容）→ `VERSION = 1` → `MAILBOX` 低半 `0x0000ADAD`（`+0x104`–`+0x107`）→ `MAILBOX` 高半 `0xDADA0000`（`+0x100`–`+0x103`）**；`MAILBOX` 是**最后提交字**，其之前的全部写入须先对 power 可见。power 只比较完整 8 B 值，不因某一半先到而放核。
-- **`EXIT_BLOCK`（`+0x0030`，16 B）**：semihosting `SYS_EXIT`/`SYS_EXIT_EXTENDED` 的参数块——`+0x30` = 原因码（常规退出 `0x20026` = `ADP_Stopped_ApplicationExit`）、`+0x38` = 退出码；由应用 `crt` 在 `trap` 前写入，宿主在停机后读回。块末 `+0x40`。
+- **`MAILBOX`（`+0x0100`，8 B）**：宿主 → power 的握手字；**magic 固定为 `0xDADA_0000_0000_ADAD`**，按大端写满 8 B 后的内存字节序列为 `DA DA 00 00 00 00 AD AD`——高半字 `0xDADA0000` 落在 `+0x100`–`+0x103`、低半字 `0x0000ADAD` 落在 `+0x104`–`+0x107`。该值对端序与写序敏感：两个 32 位半字不同（高半 `0xDADA0000`、低半 `0x0000ADAD`），把两半写序写反、把 32 位半字按小端写入、或把 8 B 逐字节全反转，得到的 8 B 值都不等于 magic，power 不放核、停在轮询，从而提前暴露。loader 的写入顺序固定为 **payload（应用镜像、头区等全部装载内容）→ `VERSION = 1` → `MAILBOX` 低半 `0x0000ADAD`（`+0x104`–`+0x107`）→ `MAILBOX` 高半 `0xDADA0000`（`+0x100`–`+0x103`）**；`MAILBOX` 是**最后提交字**，其之前的全部写入须先对 power 可见。power 只比较完整 8 B 值，不因某一半先到而放核。**同一会话可多次放核**（FPGA 形态，`§5.5`）：一例结果落定后，宿主把 `MAILBOX` 清为全零（**`MAILBOX` 撤销**）→ 写下一例 payload → `VERSION = 1` → 低半 → 高半（重写）即再次放核；power 每次放核后须先观察到撤销（`MAILBOX` 非 magic）才接受下一次放核。
+- **`EXIT_BLOCK`（`+0x0030`，16 B）**：semihosting `SYS_EXIT`/`SYS_EXIT_EXTENDED` 的参数块——`+0x30` = 原因码（常规退出 `0x20026` = `ADP_Stopped_ApplicationExit`）、`+0x38` = 退出码；由应用 `crt` 在 `trap` 前写入，宿主在结果落定后读回。`+0x30` 是**有效性提交字**：非 0 即整块有效，全零（复位值）表示未写；宿主在每次重新放核前须清为全零（`§5.5`）。块末 `+0x40`。
 - **`tohost`（`+0x0110`，8 B）/ `fromhost`（`+0x0118`，8 B）/ 参数块（`+0x0140`–`+0x017F`，8 × 64 位）**：semihosting-over-tohost 结果通道；命令字位段、参数块字段与请求/完成流程见 `§6.4`。三者复位初值均为全零，`fromhost == 0` 表示无完成。
 - **保留区（`+0x0008`–`+0x002F`、`+0x0040`–`+0x00FF`、`+0x0108`–`+0x010F`、`+0x0120`–`+0x013F`、`+0x0180`–`+0x07FF`）**：全零，不承载数据；原 `MAILBOX` 所在的 `+0x0020`–`+0x002F` 自本版起只作保留，其内容不参与放核判据。
 - **`DUMP_BASE`（`+0x0800`，`DUMP_SIZE = 0x800`）**：寄存器现场转储区，按 `pt_regs` 的四组顺序与组内编号存放，每项 8 B：
@@ -462,7 +466,7 @@ BootROM 镜像的段表两 profile **同格式、大端**（DADAO 为大端）�
 - **`STACK`（`+0x39000`，24 KiB）**：应用栈，向下增长；`SP = MAIN_SRAM_BASE + 0x3F000`（栈区上界，由 `crt` 在入口设置）。栈区下界 `+0x39000` 紧邻 `guard_lo`。
 - **`MemRAS`（`+0x3F000`，4 KiB）**：返回地址栈的存储溢出区（`SimRISC-00 §2.4`），4 KiB = 512 个 8 B 条目；`ra0` 的 `MRPTR` = `MAIN_SRAM_BASE + 0x40000`（区上界，条目向下占用，首个溢出条目落在 `+0x3FFF8`）。`MRPTR` 初值为 0 表示未启用 MemRAS，由 `crt`/测试框架按需置位。
 - **`ENTRY` / raw 基址 / image window（`+0x2000`，`0x2_0000`）**：应用入口与镜像窗口——`kernel_base = MAIN_SRAM_BASE + 0x2000`、`kernel_reserved = 0`、`image_window = 0x2_0000`（128 KiB），窗口覆盖 `+0x2000`–`+0x21FFF`；raw 与 ELF 入口统一为 `+0x2000`。窗口之外的 SRAM（`+0x22000`–`+0x37FFF`）本册不定义，不属固定布局。
-- **放核握手（`VERSION` + `MAILBOX`）**：宿主 loader 先写 payload（应用镜像、头区等全部装载内容），再写 `VERSION = 1`，最后写 `MAILBOX` 两半（先低半 `0x0000ADAD`、后高半 `0xDADA0000`）；`MAILBOX` 写完即「提交」。power 在复制 hmon 与跳转应用前必须**同时**读到 `VERSION == 1` **且** `MAILBOX == 0xDADA_0000_0000_ADAD` 才放核；任一不满足即停在检查循环，**无限等待**——不设超时、不写 park 标记、不放核、不进入 hmon/应用、不静默继续。Tiny 无异步中断、TSI 无中断线，等待只能是轮询。[spec-decision]
+- **放核握手（`VERSION` + `MAILBOX`）**：宿主 loader 先写 payload（应用镜像、头区等全部装载内容），再写 `VERSION = 1`，最后写 `MAILBOX` 两半（先低半 `0x0000ADAD`、后高半 `0xDADA0000`）；`MAILBOX` 写完即「提交」。power 在复制 hmon 与跳转应用前必须**同时**读到 `VERSION == 1` **且** `MAILBOX == 0xDADA_0000_0000_ADAD` 才放核；任一不满足即停在检查循环，**无限等待**——不设超时、不写 park 标记、不放核、不进入 hmon/应用、不静默继续。Tiny 无异步中断、TSI 无中断线，等待只能是轮询。[spec-decision] 握手**可重复**（re-arm）：FPGA 形态下一例结束、runtime 返回本循环后（`§5.5`），power 须**先观察到 `MAILBOX` 已撤销**（非 magic 值，如全零），才把其后重写的 magic 当作下一次提交；不得凭上一例遗留的 magic 立即重放同一例。
 - **宿主访存通道（TSI）的地址过滤**：`Kaiwu-Tiny` 下宿主经 TSI 只允许读写 `cfx_power` 的 SRAM 区间 `0xffff_ff00_0000`–`0xffff_ff03_ffff`（含头区 / `DUMP` / `SIGNATURE` / `ENTRY` / 栈 / `MemRAS`）；对 BootROM（`0xffff_ffff_0000`–`0xffff_ffff_1fff`）、hmon SRAM（`0x0fff_0000_0000`–`0x0fff_0000_1fff`）及其它 cfx 内部空间的读写一律**拒绝**——显式失败（宿主侧报错退出，不静默丢弃写入），宿主不得改固件、不得预置 hmon。[spec-decision]
 
 ### 6.3 `Kaiwu-Vast` 内核装载与启动 ABI
@@ -598,7 +602,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 - **参数块**：word0（`+0x0140`）= semihosting 服务号（`SYS_OPEN`…`SYS_EXIT`，号值与语义见 `§5.3`）；word1–word7（`+0x0148`–`+0x0178`）= 该服务的参数，顺序同 `§5.3` 各服务条目的「参数块〔…〕」。参数块字段均为 64 位、大端、8 字节对齐。
 - **请求与完成（宿主轮询）**：guest 填参数块 → 写 `tohost`（`device = 0xFF`、`cmd = 0`、`payload` = 参数块地址）→ 轮询 `fromhost != 0` 判完成；宿主轮询 `tohost != 0` → 执行服务 → 把返回值写回参数块 word0（`+0x0140`）→ 清 `tohost = 0` → 写 `fromhost`：**原样回显** `device`/`cmd`，`payload = 1`。guest 轮询 `fromhost != 0` 判完成。`fromhost` 只表示「该请求已完成」，不携带服务返回值。
 - **返回值**：服务返回值写参数块 word0（`+0x0140`），不另设返回寄存器。
-- **退出**：`SYS_EXIT(0x18)` / `SYS_EXIT_EXTENDED(0x20)` 仍由应用写 `EXIT_BLOCK`（`+0x0030`）后停机（`§5.5`）；tohost 通道只承载请求与完成，**不使用** payload 最低位携带退出标志的 HTIF 快捷退出码。
+- **退出**：`SYS_EXIT(0x18)` / `SYS_EXIT_EXTENDED(0x20)` 仍由应用写 `EXIT_BLOCK`（`+0x0030`）后**按交付形态收尾**：仿真形态停机（`§5.5`）；FPGA 形态在结果落定后允许**返回放核轮询**（`§5.5`/`§6.2.1`），由宿主**撤销/重写 `MAILBOX`** 触发下一例。tohost 通道只承载请求与完成，**不使用** payload 最低位携带退出标志的 HTIF 快捷退出码。
 - **与 trap 通道的关系**：仿真交付形态的 `trap cfx_hmon, 0x3FF00` 由译码短路直接应答（`§5.4`）；FPGA 交付形态由 `cfx_hmon` 转发到本节的 tohost/fromhost 通道（`§5.1`「hmon 转发四步」），沿用同一命令字与参数块协议、不新增宿主接口。两种形态对 guest 的 ABI 相同；同一请求不得双发。
 - **单请求在途**：同一 SRAM 同一时刻至多一个未完成请求；guest 在 `fromhost != 0` 之前不得改写 `tohost` 或参数块。`tohost`/`fromhost`/参数块初值全零，`fromhost == 0` 表示无完成。
 - **与测试结果通道并存**：`EXIT_BLOCK` 与 `SIGNATURE`（`§6.2.1`）语义不变；tohost/fromhost 只服务 semihosting（及将来的同类宿主接口），测试结果仍可走 EXIT/signature。
@@ -608,6 +612,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 ## 7. 退出
 
 - v5 测试机的程序停机协议为 semihosting **`SYS_EXIT`/`SYS_EXIT_EXTENDED`**（见 `§5.5`），**取代** exit port。
+- **FPGA 形态的 `SYS_EXIT` 可返回放核轮询**（`§5.5`）：结果（`EXIT_BLOCK`/签名/控制台）落定后返回 `§6.2.1` 的放核等待，宿主撤销/重写 `MAILBOX` 触发下一例；仿真形态仍按原停机语义（译码短路、宿主结束该例）。
 - exit-port MMIO 设备已在 C1 step2 **随旧 RAM 段一并删除**。
 
 ### 7.1 退出码（测试机约定）
@@ -653,6 +658,8 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期，再于其上方新开空 `-rc` 段。
 
 ### 0.4.11（未发布）
+
+- **FPGA 形态 `SYS_EXIT` 可返回放核轮询（内容改，版本仍 0.4.11）**：`§5.5` 增两形态退出后行为——仿真形态停机语义不变（译码短路，不适用返回）；FPGA 形态在 `EXIT_BLOCK`（`+0x30`/`+0x38`）、`SIGNATURE` 与控制台输出落定后，允许 `cfx_hmon`/runtime **返回放核轮询**而非永久停机，顺序为「**结果先落定，再返回**」。宿主以「`EXIT_BLOCK` 有效（`+0x30` 原因码非 0）+ 退出请求已在 `tohost`/`fromhost` 应答」判完成，再执行 **`MAILBOX` 撤销**（清为全零）并重写以触发下一例；放核握手可重复，power 须先观察到撤销边沿。`§6.2.1`（`EXIT_BLOCK` 有效性提交字、`MAILBOX` 重放、握手可重复）、`§6.4`（退出按形态收尾）、`§7` 同步；版本号不变。
 
 - **`SYS_CLOSE` 标准句柄与 `SYS_ELAPSED` 时基口径（内容改）**：`§5.3` 明确关闭未打开的标准句柄 `1`/`2` 为 no-op（返回 `0`、句柄仍可写），已打开句柄正常关闭；`SYS_ELAPSED`/`SYS_TICKFREQ` 的 tick 由实现定义（QEMU 可返回宿主时钟，gem5/chipyard 返回仿真 tick），不得作性能/超时判据，测试按指令数/周期自检、不逐秒比对。服务号值、其余服务与调用约定不变。
 

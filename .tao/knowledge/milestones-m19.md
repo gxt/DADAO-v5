@@ -34,7 +34,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m19-spec-008 | 2026-12-04 09:00 | 1–2 h | FPGA 形态下 `SYS_EXIT` 可返回放核轮询（语义） |
 | m19-fpga-011 | 2026-12-04 08:40 | 4–8 h | 通用板级 app runner（任意 Tiny 程序 + 期望对标） |
 | m19-testcases-016 | 2026-12-04 08:00 | 2–4 h | tohost 客户端保存/恢复寄存器（009 暴露 st.o byte118 不一致） |
 | m19-testcases-014 | 2026-12-04 07:40 | 2–4 h | 77 处 semihosting 调用点 `cfx0` → `cfx_hmon` |
@@ -46,6 +45,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-spec-008 | 2026-12-04 08:51 | FPGA 形态 `SYS_EXIT` 结果落定后可返回放核轮询；`MAILBOX` 撤销边沿；仿真形态不变 |
 | m19-spec-007 | 2026-12-04 07:50 | semihosting 限定 `cfxha==3`；交付机制两形态（仿真短路/FPGA 经 hmon 四步） |
 | m19-testcases-013 | 2026-12-04 07:31 | `trap_ciii_cfx` 删 semihosting 段（只测正常 trap）；四方 8 槽 PASS |
 | m19-testcases-010 | 2026-12-04 03:49 | tohost 客户端改非 `call` 入口：`call_iiii/rrii_ra` 板上 exit 0、签名一致；ISS-549 关闭 |
