@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..d1eb1fe
+index 0000000..01ddf42
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,7212 @@
+@@ -0,0 +1,7355 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -26,6 +26,7 @@ index 0000000..d1eb1fe
 +
 +#include <algorithm>
 +#include <cerrno>
++#include <cstddef>
 +#include <cstdint>
 +#include <cstring>
 +#include <deque>
@@ -199,6 +200,40 @@ index 0000000..d1eb1fe
 +constexpr int TgtSockNonblock = 0x800;
 +constexpr size_t GuestSockaddrMax = 128;
 +
++// SOL_SOCKET option numbers (asm-generic uapi asm/socket.h, the values musl's
++// DADAO bits/socket.h publishes).
++constexpr int SolSocket = 1;
++constexpr int SoDebug = 1;
++constexpr int SoReuseAddr = 2;
++constexpr int SoType = 3;
++constexpr int SoError = 4;
++constexpr int SoDontRoute = 5;
++constexpr int SoBroadcast = 6;
++constexpr int SoSndBuf = 7;
++constexpr int SoRcvBuf = 8;
++constexpr int SoKeepAlive = 9;
++constexpr int SoOobInline = 10;
++constexpr int SoNoCheck = 11;
++constexpr int SoPriority = 12;
++constexpr int SoLinger = 13;
++constexpr int SoReusePort = 15;
++constexpr int SoPassCred = 16;
++constexpr int SoPeerCred = 17;
++constexpr int SoRcvLowAt = 18;
++constexpr int SoSndLowAt = 19;
++constexpr int SoTimestamp = 29;
++constexpr int SoAcceptConn = 30;
++constexpr int SoPassSec = 34;
++constexpr int SoTimestampNS = 35;
++constexpr int SoMark = 36;
++constexpr int SoTimestamping = 37;
++constexpr int SoProtocol = 38;
++constexpr int SoDomain = 39;
++constexpr int SoSndBufForce = 32;
++constexpr int SoRcvBufForce = 33;
++constexpr int SoRcvTimeo = 20;
++constexpr int SoSndTimeo = 21;
++
 +
 +// time(2) has no number in the locked asm-generic 64-bit table (musl routes
 +// time() through clock_gettime(CLOCK_REALTIME)); 1062 is the legacy number
@@ -329,7 +364,10 @@ index 0000000..d1eb1fe
 + *  stack for the handler and sigreturn restores it from the frame. */
 +constexpr int SsAutodisarm = static_cast<int>(1u << 31);
 +constexpr int SsFlagBits = SsAutodisarm;
-+constexpr uint64_t MinSigStkSz = 2048; // arch/dadao/bits/signal.h MINSIGSTKSZ
++// musl arch/dadao/bits/signal.h: MINSIGSTKSZ 2376 (the 2376-byte sigframe:
++// 128 B siginfo + 2248 B ucontext).  The generic Linux 2048/2048 floor is not
++// this port's; a 2048..2375 altstack cannot hold one frame.
++constexpr uint64_t MinSigStkSz = 2376;
 +constexpr int SigKill = 9;
 +constexpr int SigSegv = 11;
 +constexpr int SigPipe = 13;
@@ -344,12 +382,17 @@ index 0000000..d1eb1fe
 +constexpr int SiChildExited = 1;
 +constexpr int SiChildKilled = 2;
 +
-+// rt_sigaction's kernel struct on this ABI (musl arch/dadao/ksigaction.h
-+// without SA_RESTORER): handler(8), flags(8), mask[2](8), unused(8) = 32 B.
++// rt_sigaction's kernel struct on this ABI: the DADAO uapi defines
++// SA_RESTORER, so asm-generic's struct sigaction (mirrored by musl
++// src/internal/ksigaction.h) is
++//     handler(8), flags(8), restorer(8), mask[2](8) = 32 B.
++// The mask therefore sits at offset 24; reading it at 16 (the pre-SA_RESTORER
++// generic shape) picked up the guest's sa_restorer pointer instead.
 +constexpr size_t GuestSigactionSize = 32;
 +constexpr size_t GuestSigactionHandler = 0;
 +constexpr size_t GuestSigactionFlags = 8;
-+constexpr size_t GuestSigactionMask = 16;
++constexpr size_t GuestSigactionRestorer = 16;
++constexpr size_t GuestSigactionMask = 24;
 +
 +// struct sigaltstack: ss_sp(8), ss_flags(4)+pad(4), ss_size(8) = 24 B.
 +constexpr size_t GuestStacktSize = 24;
@@ -1021,7 +1064,9 @@ index 0000000..d1eb1fe
 +}
 +
 +/** Guest sa_family (big-endian) -> host order.  Every other sockaddr byte is
-+ *  either opaque (a sockaddr_un path) or already network order. */
++ *  either opaque (a sockaddr_un path) or already network order, with one
++ *  exception: sin6_scope_id is a 32-bit *native-order* field (kernel uapi
++ *  struct sockaddr_in6), so it must be byte-swapped like sa_family. */
 +void
 +sockaddrToHost(uint8_t *raw, size_t len)
 +{
@@ -1029,6 +1074,11 @@ index 0000000..d1eb1fe
 +        return;
 +    const uint16_t family = readBigEndian16(raw);
 +    std::memcpy(raw, &family, sizeof(family));
++    if (family == AfInet6 && len >= sizeof(struct sockaddr_in6)) {
++        constexpr size_t off = offsetof(struct sockaddr_in6, sin6_scope_id);
++        uint32_t scope = readBigEndian32(raw + off);
++        std::memcpy(raw + off, &scope, sizeof(scope));
++    }
 +}
 +
 +void
@@ -1039,6 +1089,12 @@ index 0000000..d1eb1fe
 +    uint16_t family;
 +    std::memcpy(&family, raw, sizeof(family));
 +    writeBigEndian16(raw, family);
++    if (family == AfInet6 && len >= sizeof(struct sockaddr_in6)) {
++        constexpr size_t off = offsetof(struct sockaddr_in6, sin6_scope_id);
++        uint32_t scope;
++        std::memcpy(&scope, raw + off, sizeof(scope));
++        writeBigEndian32(raw + off, scope);
++    }
 +}
 +
 +/** Non-blocking readiness probe used to keep a blocking guest socket call
@@ -3595,6 +3651,7 @@ index 0000000..d1eb1fe
 +        std::memset(raw, 0, sizeof(raw));
 +        writeBigEndian64(raw + GuestSigactionHandler, action.handler);
 +        writeBigEndian64(raw + GuestSigactionFlags, action.flags);
++        writeBigEndian64(raw + GuestSigactionRestorer, action.restorer);
 +        writeBigEndian64(raw + GuestSigactionMask, action.mask);
 +        if (!writeGuestBlob(tc, oldAct, raw, sizeof(raw)))
 +            return static_cast<RegVal>(-EFAULT);
@@ -3605,6 +3662,7 @@ index 0000000..d1eb1fe
 +            return static_cast<RegVal>(-EFAULT);
 +        action.handler = readBigEndian64(raw + GuestSigactionHandler);
 +        action.flags = readBigEndian64(raw + GuestSigactionFlags);
++        action.restorer = readBigEndian64(raw + GuestSigactionRestorer);
 +        action.mask = readBigEndian64(raw + GuestSigactionMask);
 +    }
 +    return 0;
@@ -5096,14 +5154,95 @@ index 0000000..d1eb1fe
 +    return static_cast<RegVal>(received);
 +}
 +
++/** Non-timeval SOL_SOCKET payload shapes the guest and host encode
++ *  differently.  The kernel's option table (net/core/sock.c do_sock_getsockopt
++ *  / do_sock_setsockopt) says which ones are a 32-bit int, a `struct linger`
++ *  or a `struct ucred`; everything else (SO_PEERSEC strings, SO_BINDTODEVICE,
++ *  filter programs) stays an opaque byte string. */
++bool
++sockoptIsInt(int optname)
++{
++    switch (optname) {
++      case SoDebug: case SoReuseAddr: case SoType: case SoError:
++      case SoDontRoute: case SoBroadcast: case SoSndBuf: case SoRcvBuf:
++      case SoKeepAlive: case SoOobInline: case SoNoCheck: case SoPriority:
++      case SoReusePort: case SoPassCred: case SoRcvLowAt: case SoSndLowAt:
++      case SoAcceptConn: case SoProtocol: case SoDomain:
++      case SoSndBufForce: case SoRcvBufForce: case SoTimestamp:
++      case SoTimestampNS: case SoTimestamping: case SoPassSec: case SoMark:
++        return true;
++      default:
++        return false;
++    }
++}
++
++/** Guest big-endian -> host order, in place. */
++void
++sockoptToHost(int level, int optname, uint8_t *raw, size_t len)
++{
++    if (level != SolSocket)
++        return;
++    if (optname == SoLinger) {
++        if (len < sizeof(struct linger))
++            return;
++        for (size_t off = 0; off < sizeof(struct linger); off += 4) {
++            uint32_t v = readBigEndian32(raw + off);
++            std::memcpy(raw + off, &v, sizeof(v));
++        }
++        return;
++    }
++    if (optname == SoPeerCred) {
++        if (len < 12)
++            return;
++        for (size_t off = 0; off < 12; off += 4) {
++            uint32_t v = readBigEndian32(raw + off);
++            std::memcpy(raw + off, &v, sizeof(v));
++        }
++        return;
++    }
++    if (sockoptIsInt(optname) && len >= 4) {
++        uint32_t v = readBigEndian32(raw);
++        std::memcpy(raw, &v, sizeof(v));
++    }
++}
++
++/** Host order -> guest big-endian, in place. */
++void
++sockoptToGuest(int level, int optname, uint8_t *raw, size_t len)
++{
++    if (level != SolSocket)
++        return;
++    if (optname == SoLinger) {
++        if (len < sizeof(struct linger))
++            return;
++        for (size_t off = 0; off < sizeof(struct linger); off += 4) {
++            uint32_t v;
++            std::memcpy(&v, raw + off, sizeof(v));
++            writeBigEndian32(raw + off, v);
++        }
++        return;
++    }
++    if (optname == SoPeerCred) {
++        if (len < 12)
++            return;
++        for (size_t off = 0; off < 12; off += 4) {
++            uint32_t v;
++            std::memcpy(&v, raw + off, sizeof(v));
++            writeBigEndian32(raw + off, v);
++        }
++        return;
++    }
++    if (sockoptIsInt(optname) && len >= 4) {
++        uint32_t v;
++        std::memcpy(&v, raw, sizeof(v));
++        writeBigEndian32(raw, v);
++    }
++}
++
 +RegVal
 +doSetsockopt(ThreadContext *tc, DadaoISA::Process *process, int fd, int level,
 +             int optname, Addr optval, int optlen)
 +{
-+    constexpr int SolSocket = 1;
-+    constexpr int SoRcvTimeo = 20;
-+    constexpr int SoSndTimeo = 21;
-+
 +    int simFd;
 +    if (int status = hostFdOf(process, fd, simFd); status != 0)
 +        return static_cast<RegVal>(status);
@@ -5114,7 +5253,9 @@ index 0000000..d1eb1fe
 +        return static_cast<RegVal>(-EFAULT);
 +
 +    // struct timeval (SO_RCVTIMEO/SO_SNDTIMEO) is two 64-bit fields and the
-+    // guest is big-endian; every other option is an opaque integer/struct.
++    // guest is big-endian; the other typed options are 32-bit ints,
++    // struct linger or struct ucred (sockoptToHost).  Untyped options stay
++    // opaque.
 +    if (level == SolSocket && (optname == SoRcvTimeo || optname == SoSndTimeo) &&
 +        optlen == 16) {
 +        struct timeval tv;
@@ -5125,6 +5266,7 @@ index 0000000..d1eb1fe
 +        return 0;
 +    }
 +
++    sockoptToHost(level, optname, raw.data(), raw.size());
 +    if (::setsockopt(simFd, level, optname, raw.data(), optlen) < 0)
 +        return static_cast<RegVal>(-errno);
 +    return 0;
@@ -5147,6 +5289,7 @@ index 0000000..d1eb1fe
 +    socklen_t len = guestLen;
 +    if (::getsockopt(simFd, level, optname, raw.data(), &len) < 0)
 +        return static_cast<RegVal>(-errno);
++    sockoptToGuest(level, optname, raw.data(), len);
 +    if (len > 0 && !writeGuestBlob(tc, optval, raw.data(), len))
 +        return static_cast<RegVal>(-EFAULT);
 +    return writeGuestSockaddr(tc, 0, optlenAddr, nullptr, len, 0)

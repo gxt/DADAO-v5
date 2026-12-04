@@ -425,3 +425,7 @@
   - 摘要：**Node PTW 的 A/D 写回与 PTE 读对称走 CPU data port（ISS-m20-420）**。`node_tlb.cc` 的 `writePteOr()` 在 `cfxDtags() != nullptr`（`--caches`）时不再用 `physProxy.writeBlobPhys`（绕过 D-cache）：改为与 `readPte` 相同的数据口原子写（`Packet::makeWriteCmd` + `sendAtomic`），使软件写 PTE 留下的脏行在同一条线上完成 `A|D` 的 OR 回写，避免后续 write-back 用旧字覆盖 A/D；`cache-model=off` 仍走 `physProxy`，行为不变。新增 build-free 门控 `check-pte-writeback`（`tools/gem5/check_pte_writeback.py`）核对两侧路径存在且对称。
   - 摘要：**验证**：私有树 scons 重建 `gem5.opt` rc=0；`arch-ptw` 22 个 case 在 gem5 timing+caches 下 rc=0（`run_arch --cfx 4 --platforms gem5 --cache-model on`）；门控对现状（写回走 physProxy）红、修复后绿。
   - 执行者：engineer
+
+- **2026-12-04 `m20-infra-027`**
+  - 摘要：**SE 的 qemu/gem5 ABI 非破坏批 D16/D17/D18/D19（ABI 0.9.5，ADR-0067；不改 spec/契约）**。D16：`GuestSigactionMask` 16→24、新增 `GuestSigactionRestorer=16`（尺寸仍 32 B：`{handler@0,flags@8,restorer@16,mask@24}`，DADAO uapi 定义 SA_RESTORER），`doSigaction()` 读写 restorer、`process.hh::SignalDisposition` 增 `restorer`；原实现把 `sa_mask` 读成 guest `sa_restorer` 指针。D17：`sockaddrToGuest()/sockaddrToHost()` 对 `AF_INET6` 的 `sin6_scope_id`（32 位 native-order）按 `offsetof(sockaddr_in6, sin6_scope_id)` 换序（原先只换 `sa_family`）。D18：`doGetsockopt/doSetsockopt` 对非 timeval 的 `SOL_SOCKET` 载荷按内核形状换序——32 位 int 选项（`SO_TYPE/SO_ERROR/SO_SNDBUF/SO_RCVBUF/...`）、`struct linger`（2×int）、`struct ucred`（`SO_PEERCRED` 3×int）；字符串/opaque 选项保持原样。D19：`MinSigStkSz` 2048→2376（musl `MINSIGSTKSZ`；SE 的 2048..2375 曾误接受）。补丁 2 份改（`src/arch/dadao/se_workload.cc`、`src/arch/dadao/process.hh`），`series` 110 不变。
+  - 执行者：engineer

@@ -2139,3 +2139,80 @@
     无关，且使这两条 L1 门控在基线不为 0。处置：对 embench-iot 跑 `replay_source.sh embench-iot`（重置到 manifest base →
     重放 `tests/tset/embench` 补丁集）并重跑两门控；若补丁内容本身需变，用私有树 `make_patch` 重导出。来源：m20-infra-028
     证据脚本第 5 段基线对照。
+
+- id: ISS-m20-690
+  scope:
+  - qemu
+  - gem5
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-027（2026-12-04：D16）
+  title: >-
+    【P2】`rt_sigaction` 的 kernel struct 布局在 qemu-user 与 gem5 SE 都少了 `sa_restorer` 槽：
+    DADAO uapi 定义 `SA_RESTORER`（m14-linux-046），内核/musl 的 `struct sigaction` 为
+    `{handler@0, flags@8, restorer@16, mask[2]@24}`（32 B），而 qemu `target_sigaction` 按
+    `{handler@0, flags@8, mask@16}`（24 B）、gem5 `GuestSigactionMask=16` 实现——handler 期间屏蔽集
+    读成 guest 的 `sa_restorer` 指针，`sigaction(sig,NULL,&old)` 又把 `old.sa_mask` 写在 restorer 槽
+    （且不写 offset 24）。处置：qemu `linux-user/dadao/target_signal.h` 定义
+    `TARGET_SA_RESTORER 0x04000000`（启用 `TARGET_ARCH_HAS_SA_RESTORER`），gem5 `GuestSigactionMask`
+    16→24 + 新增 `GuestSigactionRestorer=16`、`SignalDisposition.restorer` 读写；探针覆盖 handler 屏蔽集、
+    readback 五字段与 restorer 槽。来源/落点：m20-infra-027。
+- id: ISS-m20-691
+  scope:
+  - qemu
+  - gem5
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-027（2026-12-04：D17）
+  title: >-
+    【P2】`sin6_scope_id` 是 32 位 native-order 字段（内核 uapi `struct sockaddr_in6`），qemu
+    `host_to_target_sockaddr()` 用 `tswap16`（先截 16 位再换序，scope=1 读成 0x00010000），gem5
+    `sockaddrToGuest()/sockaddrToHost()` 完全没换该字段。处置：qemu 改 `tswap32`（与
+    `target_to_host_sockaddr()` 对称）；gem5 在 `AF_INET6 && len >= sizeof(sockaddr_in6)` 时按
+    `offsetof(sin6_scope_id)` 双向换序。来源/落点：m20-infra-027。
+- id: ISS-m20-692
+  scope:
+  - qemu
+  - gem5
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-027（2026-12-04：D18）
+  title: >-
+    【P2】gem5 SE 的 `getsockopt/setsockopt` 只对 `SO_RCVTIMEO/SO_SNDTIMEO` 的 `timeval` 换序，
+    其余 SOL_SOCKET 载荷（32 位 int 的 `SO_TYPE/SO_ERROR/SO_SNDBUF/SO_RCVBUF`、`struct linger`、
+    `SO_PEERCRED` 的 `struct ucred`）原样透传 host 小端字节 ⇒ BE guest 读到字节反转值。处置：
+    gem5 增 `sockoptIsInt/sockoptToHost/sockoptToGuest`，按内核选项形状双向换序，字符串/opaque 选项保持
+    原样。qemu-user 侧经实测其 `get_user_u32/put_user_u32`（大端感知）与 `target_ucred/target_linger`
+    已正确转换，不改代码（避免与上游公共路径无谓分叉）；探针同时跑 qemu/gem5/qemu-system。来源/落点：
+    m20-infra-027。
+- id: ISS-m20-693
+  scope:
+  - qemu
+  - gem5
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-027（2026-12-04：D19；kernel UAPI 侧由 m20-infra-028 D01 处理）
+  title: >-
+    【P2】最小备用信号栈仍是 generic 2048：qemu `TARGET_MINSIGSTKSZ=2048`、gem5
+    `MinSigStkSz=2048`，而 DADAO sigframe 为 2376 B（musl `arch/dadao/bits/signal.h`
+    `MINSIGSTKSZ 2376`）⇒ 2048..2375 在模拟器被接受、在 musl 侧被拒。处置：qemu
+    `linux-user/dadao/target_signal.h` `#undef` 后覆写 2376；gem5 `MinSigStkSz` 2048→2376；
+    探针用 raw `sigaltstack` 验证 2048/2375⇒ENOMEM、2376⇒0，system oracle 用 musl 包装验证同一可见行为。
+    来源/落点：m20-infra-027。
+- id: ISS-m20-694
+  scope:
+  - qemu
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-027（2026-12-04：D20）
+  title: >-
+    【P2】qemu-user 的 `struct target_shminfo` 只有 5 个 `abi_ulong`（40 B），而 64 位内核
+    `struct shminfo64`（`include/uapi/linux/shm.h`）尾含 `__unused[4]`（72 B）；`shmctl(IPC_INFO)`
+    走 `lock_user_struct` 只写 40 B，guest 缓冲尾部保留旧值。处置：补 `abi_ulong __unused[4]` 并把
+    保留尾写 0（内核 `memset` 后 `copy_to_user`，尾恒 0）；探针预填 0xA5 后验证 8 个字段（5 值 + 4 零）。
+    来源/落点：m20-infra-027。

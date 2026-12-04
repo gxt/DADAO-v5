@@ -1,8 +1,20 @@
 diff --git a/linux-user/syscall.c b/linux-user/syscall.c
-index cfa68df..e91ee73 100644
+index cfa68df..7a5ee24 100644
 --- a/linux-user/syscall.c
 +++ b/linux-user/syscall.c
-@@ -3866,7 +3866,12 @@ static inline abi_long target_to_host_ipc_perm(struct ipc_perm *host_ip,
+@@ -1767,7 +1767,10 @@ static inline abi_long host_to_target_sockaddr(abi_ulong target_addr,
+                len >= sizeof(struct target_sockaddr_in6)) {
+         struct target_sockaddr_in6 *target_in6 =
+                (struct target_sockaddr_in6 *)target_saddr;
+-        target_in6->sin6_scope_id = tswap16(target_in6->sin6_scope_id);
++        /* sin6_scope_id is a 32-bit native-order field (kernel uapi
++         * sockaddr_in6); the target_to_host direction above already uses
++         * tswap32. */
++        target_in6->sin6_scope_id = tswap32(target_in6->sin6_scope_id);
+     }
+     unlock_user(target_saddr, target_addr, len);
+ 
+@@ -3866,7 +3869,12 @@ static inline abi_long target_to_host_ipc_perm(struct ipc_perm *host_ip,
      host_ip->gid = tswap32(target_ip->gid);
      host_ip->cuid = tswap32(target_ip->cuid);
      host_ip->cgid = tswap32(target_ip->cgid);
@@ -16,7 +28,7 @@ index cfa68df..e91ee73 100644
      host_ip->mode = tswap32(target_ip->mode);
  #else
      host_ip->mode = tswap16(target_ip->mode);
-@@ -3894,7 +3899,7 @@ static inline abi_long host_to_target_ipc_perm(abi_ulong target_addr,
+@@ -3894,7 +3902,7 @@ static inline abi_long host_to_target_ipc_perm(abi_ulong target_addr,
      target_ip->gid = tswap32(host_ip->gid);
      target_ip->cuid = tswap32(host_ip->cuid);
      target_ip->cgid = tswap32(host_ip->cgid);
@@ -25,7 +37,7 @@ index cfa68df..e91ee73 100644
      target_ip->mode = tswap32(host_ip->mode);
  #else
      target_ip->mode = tswap16(host_ip->mode);
-@@ -3904,6 +3909,7 @@ static inline abi_long host_to_target_ipc_perm(abi_ulong target_addr,
+@@ -3904,6 +3912,7 @@ static inline abi_long host_to_target_ipc_perm(abi_ulong target_addr,
  #else
      target_ip->__seq = tswap16(host_ip->__seq);
  #endif
@@ -33,7 +45,7 @@ index cfa68df..e91ee73 100644
      unlock_user_struct(target_sd, target_addr, 1);
      return 0;
  }
-@@ -4219,6 +4225,7 @@ static inline abi_long do_semtimedop(int semid,
+@@ -4219,6 +4228,7 @@ static inline abi_long do_semtimedop(int semid,
  #define target_time64_t         abi_ullong
  #define target_swap_time64(x)   tswap64(x)
  
@@ -41,7 +53,7 @@ index cfa68df..e91ee73 100644
  struct target_msqid_ds
  {
      struct target_ipc_perm msg_perm;
-@@ -4233,6 +4240,7 @@ struct target_msqid_ds
+@@ -4233,6 +4243,7 @@ struct target_msqid_ds
      abi_ulong __unused4;
      abi_ulong __unused5;
  };
@@ -49,7 +61,38 @@ index cfa68df..e91ee73 100644
  
  static inline abi_long target_to_host_msqid_ds(struct msqid_ds *host_md,
                                                 abi_ulong target_addr)
-@@ -8212,6 +8220,73 @@ static int do_safe_futex(int *uaddr, int op, int val,
+@@ -4495,12 +4506,18 @@ struct  target_shminfo {
+     abi_ulong shmmni;
+     abi_ulong shmseg;
+     abi_ulong shmall;
++    /* The 64-bit kernel's struct shminfo64 (uapi/linux/shm.h) carries four
++     * trailing reserved words, so the object is 72 B, not 40: the kernel's
++     * copy_to_user() writes all 72 bytes and a guest buffer must see the
++     * reserved tail zeroed. */
++    abi_ulong __unused[4];
+ };
+ 
+ static inline abi_long host_to_target_shminfo(abi_ulong target_addr,
+                                               struct shminfo *host_shminfo)
+ {
+     struct target_shminfo *target_shminfo;
++    int i;
+     if (!lock_user_struct(VERIFY_WRITE, target_shminfo, target_addr, 0))
+         return -TARGET_EFAULT;
+     __put_user(host_shminfo->shmmax, &target_shminfo->shmmax);
+@@ -4508,6 +4525,11 @@ static inline abi_long host_to_target_shminfo(abi_ulong target_addr,
+     __put_user(host_shminfo->shmmni, &target_shminfo->shmmni);
+     __put_user(host_shminfo->shmseg, &target_shminfo->shmseg);
+     __put_user(host_shminfo->shmall, &target_shminfo->shmall);
++    for (i = 0; i < ARRAY_SIZE(target_shminfo->__unused); i++) {
++        /* The kernel memsets struct shminfo64 before copy_to_user (IPC_INFO),
++         * so the reserved tail is always zero. */
++        __put_user((abi_ulong)0, &target_shminfo->__unused[i]);
++    }
+     unlock_user_struct(target_shminfo, target_addr, 1);
+     return 0;
+ }
+@@ -8212,6 +8234,73 @@ static int do_safe_futex(int *uaddr, int op, int val,
      return -TARGET_ENOSYS;
  }
  
@@ -123,7 +166,7 @@ index cfa68df..e91ee73 100644
  /* ??? Using host futex calls even when target atomic operations
     are not really atomic probably breaks things.  However implementing
     futexes locally would make futexes shared between multiple processes
-@@ -8281,6 +8356,20 @@ static int do_futex(CPUState *cpu, bool time64, target_ulong uaddr,
+@@ -8281,6 +8370,20 @@ static int do_futex(CPUState *cpu, bool time64, target_ulong uaddr,
              return -TARGET_EFAULT;
          }
      }
@@ -144,7 +187,7 @@ index cfa68df..e91ee73 100644
      return do_safe_futex(g2h(cpu, uaddr), op, val, pts, haddr2, val3);
  }
  #endif
-@@ -9378,7 +9467,7 @@ static int do_getdents64(abi_long dirfd, abi_long arg2, abi_long count)
+@@ -9378,7 +9481,7 @@ static int do_getdents64(abi_long dirfd, abi_long arg2, abi_long count)
  }
  #endif /* TARGET_NR_getdents64 */
  
@@ -153,7 +196,7 @@ index cfa68df..e91ee73 100644
  
  #define RISCV_HWPROBE_KEY_MVENDORID     0
  #define RISCV_HWPROBE_KEY_MARCHID       1
-@@ -10973,11 +11062,24 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -10973,11 +11076,24 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
              /*
               * If we just passed through resource limit settings for memory then
               * they would also apply to QEMU's own allocations, and QEMU will
@@ -182,7 +225,7 @@ index cfa68df..e91ee73 100644
              if (resource != RLIMIT_AS &&
                  resource != RLIMIT_DATA &&
                  resource != RLIMIT_STACK) {
-@@ -10993,6 +11095,18 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -10993,6 +11109,18 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
              int resource = target_to_host_resource(arg1);
              struct target_rlimit *target_rlim;
              struct rlimit rlim;
@@ -201,7 +244,7 @@ index cfa68df..e91ee73 100644
  
              ret = get_errno(getrlimit(resource, &rlim));
              if (!is_error(ret)) {
-@@ -13550,6 +13664,59 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -13550,6 +13678,59 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
                           target_to_host_signal(arg3)));
  
  #ifdef TARGET_NR_set_robust_list
@@ -261,7 +304,7 @@ index cfa68df..e91ee73 100644
      case TARGET_NR_set_robust_list:
      case TARGET_NR_get_robust_list:
          /* The ABI for supporting robust futexes has userspace pass
-@@ -13566,6 +13733,7 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -13566,6 +13747,7 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
           */
          return -TARGET_ENOSYS;
  #endif
@@ -269,7 +312,7 @@ index cfa68df..e91ee73 100644
  
  #if defined(TARGET_NR_utimensat)
      case TARGET_NR_utimensat:
-@@ -14059,6 +14227,51 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -14059,6 +14241,51 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
          struct target_rlimit64 *target_rnew, *target_rold;
          struct host_rlimit64 rnew, rold, *rnewp = 0;
          int resource = target_to_host_resource(arg2);
@@ -321,7 +364,7 @@ index cfa68df..e91ee73 100644
  
          if (arg3 && (resource != RLIMIT_AS &&
                       resource != RLIMIT_DATA &&
-@@ -14477,10 +14690,23 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -14477,10 +14704,23 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
          return ret;
  #endif
  
