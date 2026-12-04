@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/irq.c b/arch/dadao/kernel/irq.c
 new file mode 100644
-index 000000000..20d41d97d
+index 000000000..273f5c5e5
 --- /dev/null
 +++ b/arch/dadao/kernel/irq.c
-@@ -0,0 +1,171 @@
+@@ -0,0 +1,177 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO async vector installation and the per-mode source masks
@@ -81,8 +81,11 @@ index 000000000..20d41d97d
 +	mode = DADAO_CFX_READ(cfx_hart, CFX_HART_CG_ASYNC,
 +			      CFX_HART_RC_ASYNC_SWITCH_MODE) & 0x3;
 +
++#ifdef CONFIG_DADAO_K2_IRQ_TEST
++	/* K2 interrupt-knob evidence only (m20-linux-017: delivery is quiet). */
 +	dadao_early_printf("K2 irq: vec cfx_hart_async_excp_vector=%#lx "
 +			   "want=%#lx mode=%lu\n", vread, vec, mode);
++#endif
 +	if (vread != vec)
 +		dadao_k2_fail(K2_FAIL_ASYNC_VECTOR,
 +			      "cfx_hart async vector read-back");
@@ -170,8 +173,11 @@ index 000000000..20d41d97d
 +	DADAO_CFX_WRITE(cfx_umon, CFX_MON_CG_ASYNC_MASK,
 +			CFX_MON_RC_ASYNC_MASK, umon_mask() & ~bits);
 +
++#ifdef CONFIG_DADAO_K2_IRQ_TEST
++	/* K2 interrupt-knob evidence only (m20-linux-017: delivery is quiet). */
 +	dadao_early_printf("K2 irq: mask cfx_smon_async_intr_mask=%#lx "
 +			   "cfx_umon_async_intr_mask=%#lx "
 +			   "cfxha=%lu bits=%#lx\n", smon_mask(), umon_mask(),
 +			   cfxha, bits);
++#endif
 +}

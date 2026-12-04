@@ -6,7 +6,7 @@
 **可并行分片**：A‖C（A 改 `components/linux/**` 内核私有树，C 改 `tools/linux/**`+`Makefile`，文件不相交）；B 依赖 A（先清完打印才能写 fail-closed 清单）
 **预估**：4–6 h（A 约 2.5–3.5 h 逐打印门控 + 重建验证；B 约 1 h；C 约 1–1.5 h）
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：待验收
 **执行环境**：本地（内核私有树 + qemu Vast；`tools/infra/private_source.sh linux m20-linux-017` 或经 `DADAO_LINUX_SOURCE` 指向自建重放树）
 
 ## 背景（用户 2026-12-04 原话）
@@ -103,12 +103,75 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：证据 `run.sh` 27/27 PASS（rc=0）；重放私有树（`m20-linux-017-verify`，base+1、干净）门控 k0/k1/k2/k5/k6 与 check-config-pins 全 rc=0；check_k6 --selfcheck PASS；注入 probe-line-back 红→cp+md5 还原→回绿。
+**修改文件**：`Makefile`、`components/linux/README.md`、`components/linux/patches/arch/dadao/{kernel/{setup,traps,time,irq,process}.c,mm/{fault,k1_pt}.c}.patch`（7 份补丁重导）、`tests/unit/linux/check_k6.py`、新增 `tools/linux/boot_busybox.py`；证据 = 运行期证据目录内的 `run.sh`（非入库）。
+**master 同步（squash 后 no-op，不随本件提交）**：`git merge master` 因本树未提交 `Makefile` 被拒（唯一重叠，本件 `linux-shell` 与 master `check-inst-headers` 落在不同区域，squash 三方合并自动保留双方）；按「同步未触碰组件」路径 `git archive master components/chipyard | tar -x` 同步 master 前进的 chipyard（m19-chipyard-024，6 补丁 + changelog，`check-patch-tree` 485/0 所需）；其余 master 前进文件（ISS-m20-699/milestones/tests/tools）本件未触碰，squash 三方合并自动保留 master 版本。
 **验收结果**：
+- A 交付镜像（K6_SHELL=y、全探针 off）启动控制台段（`Linux version` 起）62 行，`grep -cE '^(K[0-6]|M4[56])'` = **0**（证据日志整文件含构建输出，口径见遗留）；仍打印 `Linux version`/`Memory:`/`Run /init as init process`/marker/`dadao# ` 且 shell 真执行命令。
+- A 反向：K1 探针镜像（check-linux-k1 PASS 119/119）控制台 25 条 `^K1 ` 行（bootinfo/stack/ptw/…），K1 判据未丢。
+- B：check_k6 新增「版本/内存/initmem 输出 + 无里程碑探针行（^K[0-6]/^M4[56]）」fail-closed；注入 K4 boundary 打印 ⇒ `S 交付镜像无里程碑探针行` 红（实际=`['K4 boundary: alloc=0 zero=0x6a0000 mm=0x0']`），还原 md5 `a203b39c…` 一致、回绿。
+- C：`boot_busybox.py --command 'echo shell-ok; exit 0'` rc=0 输出 `shell-ok`；`--command 'false; exit 7'` rc=**7**（透传）；`make linux-shell LINUX_SHELL_ARGS="--command 'echo make-ok'"` rc=0。
 **新发现/坑**：
+- E2 表外还有两条无门控打印：`K3 pf:`（交付启动 602 行）、`K4 umon fault:`（486 行），一并按消费者门控（K2_TRAP/K4_SELFTEST/K4_COW/M45；K4_SELFTEST）。
+- int 符号陷阱：`defined(CONFIG_DADAO_K4_COW_SELFTEST)` 对 `=0` 为真，必须写 `#if CONFIG_...`；bool 才可用 `defined()`。
+- k5 探针不 pin `CONFIG_INITRAMFS_SOURCE`，私有树首次跑 exec `/init.musl` 得 ENOENT：先 `boot_busybox --build`（cpio 存在后 make_defconfig）再跑 k5。
+- 工具链 cfx 别名表在并发 `install-host` 窗口瞬时不可读（回退到工具链构建前缀路径），重试 1 次（第 1/3）通过；非本任务改动。
+- GNU make 不能把 `-- --command` 透传进 recipe（`--build` 会被当 make 选项），别名用 `LINUX_SHELL_ARGS="..."`。
+**第 1 轮返工处置**（reviewer Needs Revision，均在重放树 `m20-linux-017-verify` 上复验）：
+- ① `K3 pf:` 漏 `k4_stack_probe`（镜像 `K4_STACK_SELFTEST=1`）：`fault.c` 门补 `|| CONFIG_DADAO_K4_STACK_SELFTEST`（int 裸用）；重导补丁。`k4_stack_probe --cases 1` **14/14 rc=0**（S1 want=2 got=2；case1 控制台 4 条 `K3 pf:` 证明门已开）。
+- ② `K4 umon fault:` 只门 `K4_SELFTEST` 使 `mode_switch_probe` S9 恒真：`traps.c` 门补 `|| CONFIG_DADAO_K4_STACK_SELFTEST`；case-9 镜像 `strings vmlinux` 含该判据串，`mode_switch_probe` **PASS(22)**、S9「no umon fault」重新可达。
+- ③ 完成区「修改文件」含具体 `.work/**`：改为「运行期证据目录内的 `run.sh`」；`check-knowledge-refs` **PASS rc=0**。
+- ④ 回归：证据 `run.sh` **27/27 rc=0**、check_k6 **111/111** + `--selfcheck` PASS、check-linux-k1 **119/119**、check-config-pins PASS；`k4_cow`/`k4_fork`/`k2_trap` 与**改前同树基线逐项同红**（见遗留），非本任务回归。
 **遗留问题**：
+- `make check-linux-k6` 被其它会话 `gate.lock`（arch-smoke）拒绝 rc=75，未重跑 make 包装；同一脚本经证据直跑全绿，k6 R 组校验 Makefile 接线。共享源树未改动（`a45f57be5`、clean）。
+- 既有 KNOWN-RED（非本任务，改前同树基线逐项相同）：`k4_cow_probe` rc=1（spec §6.1.1 parse 0 bitmap bits）、`k4_fork_probe` rc=1（`cause-sub.h` 无 `DADAO_SUB_PERM_MASK`，探针/补丁集漂移）、`k2_trap_probe` 92/93（C4 rc2/rc3）；三者均不在 `make` 门控内。
+- 非阻断（reviewer）：`tests/ee-system/run_llvm_ts_system.py` 的 `KERNEL_FAULT_RE` 仍列 `K3 pf:`/`K4 umon fault` 作噪声（交付镜像已不打印，正则待收窄）；`run.sh` 未显式导出 `K6G_TMP`（依赖 check_k6 默认）；交付日志行数口径含构建输出（控制台段自 `Linux version` 起单独统计）。
+**复核**：第 1 轮 Needs Revision（K3/K4 门控漏消费者）→ 第 2 轮 Accepted（2026-12-04；27/0、k4_stack 14/14、check_k6 111/111、check-linux-k1 119/119）
 
 ## 审阅记录
 
-（第 1 轮 engineer 自审 / reviewer 验收在此追加，每轮 ≤40 行）
+### 第 1 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| E2 表外 `K3 pf:`/`K4 umon fault:` 仍刷屏 | ✅已修 | fault.c/traps.c 打印门控到其探针消费者 | 交付控制台 141 行、0 条探针行 |
+| 用 `defined()` 判 int 符号（=0 仍为真） | ✅已修 | fault.c 改 `#if CONFIG_DADAO_K4_COW_SELFTEST` | 交付镜像 K3 pf=0；k4 探针配置仍编译 |
+| `sp` 仅供被门控打印，交付编译告警 unused | ✅已修 | setup.c 把声明移入同一 `#if` | kernel.log 新增告警 0 |
+| 门控 K1 bootinfo 后，R 组 `kernel_text_base` 失去来源 | ✅已修 | check_k6 改从被测 vmlinux ELF `e_entry` 取 kernel base | check_k6 111/111 + 注入回绿 |
+| 注入只断言「S 变红」，须确认红在 fail-closed 判据 | ✅已验 | —（现日志逐字给出红因） | `red=["S 交付镜像无里程碑探针行…K4 boundary…"]` |
+| k5 在私有树首跑 ENOENT（非本改动） | ⏸延后 | 不改 k5；证据先跑 boot_busybox --build 再跑 k5 | k5 150/150（证据 rc=0） |
+
+### 第 1 轮 reviewer 验收（2026-12-04，reviewer 独立重跑，不采信完成区）
+
+**重跑记录（我自己的命令 + 真实输出/退出码）**
+1. 仓库根执行运行期证据目录内的 `run.sh`（全量）跑两次：第 1 次 `现场统计：检查 27 项，失败 0 项`；第 2 次同上并捕获退出码 `RC=0`。
+2. `make check-linux-k6`（`DADAO_LINUX_*` 指重放树）rc=0 → `check_k6: S 21/21 C 49/49 E 4/4 R 37/37 items=111 commands=9` + `111/111 passed`；`check_k6 --selfcheck` rc=0（含新增「里程碑探针行」翻转项）。
+3. 自跑 `tools/linux/boot_busybox.py --command 'echo shell-ok; exit 0'` rc=0（日志含 `shell-ok`）；`--command 'false; exit 7'` rc=**7**；`make linux-shell` 由 run.sh 实测 rc=0。未指重放树时它 fail-closed 退 2（拒绝非交付镜像），行为正确。
+4. A 实测：交付日志 115 行（其中 `Linux version` 起的控制台 62 行），`grep -cE '^(K[0-6]|M4[56])'`=0，`Linux version`/`Memory:`/`Run /init as init process`/initramfs marker/`dadao# ` 各 1；K1 探针镜像 `^K1 ` =**25**（bootinfo3+ptw16+stack1+stage3+start_kernel1+done1），`check-linux-k1` **119/119**。
+5. B 我独立注入（`cp`+md5 备份后把 K4 boundary 的门改成 `#if 1`）：`check_k6 --only S` rc=1，红因逐字 `S 交付镜像无里程碑探针行 … 实际=['K4 boundary: alloc=0 zero=0x6a0000 mm=0x0']`；`cp` 还原 md5 `a203b39c…` 相等 → rc=0、21/21。`kernel_text_base` 已改从被测 vmlinux ELF `e_entry` 派生（R 组 37/37）。
+
+**门控归属（E2 逐条 + 两条刷屏）**
+- K1 bootinfo/stack/ptw 全族 → `K1_EARLY_STOP||K2_EARLY_STOP`：check_k1、k1_boot_probe、k1_pt_probe（K1=y）、k2_trap_probe（K2=y）全覆盖 ✅
+- K2 setup_arch → `K2_EARLY_STOP`（k2_trap）✅；K2 irq → `K2_IRQ_TEST`（全仓无 grep 消费者，不回归）✅；K2 time_init + K5 time cs/ce → `K5_CLOCK_SELFTEST`（k5_clocksource C1、check_k5 T 组，镜像 K5_CLOCK=y）✅
+- K4 boundary / umon vec,irq,ctx / umon fault / fork → `K4_SELFTEST`：k4_fork F3/F5（镜像 K4=y）✅；mode_switch 期望 0，见阻断 2
+- `K3 pf:` → `K2_TRAP||K4_SELFTEST||K4_COW||M45`：k2_trap ✅ k4_cow ✅ k4_fork ✅ amb_window(M45，判据为「无」) ✅ check_k5(`pf_rows` 从未被调用) ✅ check_k6(判据为「无」) ✅ **k4_stack_probe ❌**
+
+**阻断（Needs Revision）**
+1. `K3 pf:` 门漏消费者 `tests/unit/linux/k4_stack_probe.py`（其镜像钉 `K4_STACK_SELFTEST=1`、四个门控符号全 off）：我实跑 `k4_stack_probe --cases 1` → **13/14、rc=1**、`[FAIL] S1 通道报出的 vma 起点 == 故障页，且恰好两次（现场读值）: want='2' got='0'`、`case 1: rc=0 pf=0`；把该门临时改 `#if 1` 后同命令 → **14/14、rc=0、pf=4** ⇒ 回归由本任务引入，非基线红。改法：`components/linux/patches/arch/dadao/mm/fault.c.patch` 条件加 `|| CONFIG_DADAO_K4_STACK_SELFTEST`（int 符号必须裸用、禁 `defined()`），重导补丁后复跑 k4_stack/cow/fork/trap 与五门控。
+2. `K4 umon fault:` 门到 `K4_SELFTEST` 使 `mode_switch_probe` 的 `S9 no umon fault` **恒真**（其镜像 `K4_STACK_SELFTEST=9`、`K4_SELFTEST=n`，该行永不编译）⇒ 断言失去可达 FAIL。改法：`traps.c.patch` 该门同样加 `|| CONFIG_DADAO_K4_STACK_SELFTEST`。
+3. 门控 `make check-knowledge-refs` **rc=2**（基线 master 同命令 rc=0 PASS）：其 ISS-352 判据「具体运行期证据目录引用不可复现」命中本任务书完成区「**修改文件**」句末的**具体运行期证据目录路径**（任务书自包含红线：不得写运行期路径；本任务引入，HEAD 版无此引用；我写入的审阅段无任何运行期路径）。改法：该处改「运行期证据目录内的 `run.sh`」措辞，改后重跑该门控回绿。
+
+**记录（不阻断，交 architect 定夺）**
+- ee-system `run_llvm_ts_system.py` 的 `KERNEL_FAULT_RE` 含 `K3 pf:`，而其镜像按 `check_k6.CONFIG_PINS`（交付镜像）构建 ⇒ 该分类信号失效，建议记遗留。
+- 完成区「控制台 141 行」与我实测 115 行（同命令、增量构建）不一致，差额来自 `--build` 的 make 输出；判据行全一致（按文档数字处理）。基线 1256 行需重建改动前镜像，本轮**采信未复核**。
+- `run.sh` 注入段未设临时目录变量 ⇒ 落到 `check_k6` 的既有默认目录（HEAD 既有行为，非本件改动）；建议补本任务专属值。
+
+**判决**：**Needs Revision** —— 阻断 1 = `K3 pf:` 门控归属漏既有消费者 `k4_stack_probe`（实测 13/14 rc=1，门打开即 14/14，回归由本件引入）；阻断 2 = `K4 umon fault:` 门控使 `mode_switch_probe` 的 S9 断言恒真；阻断 3 = 门控 `make check-knowledge-refs` rc=2（基线 rc=0）。其余核验在我自己的重跑下成立：A 双态、B fail-closed（独立注入红→还原绿）、C 一键（rc=0/7）、五门控与证据脚本（27/27×2、`make check-linux-k6` 111/111、check-config-pins rc=0）、范围（未动 spec/契约/check_k0,k1,k2,k5 判据、无正则删除、注入前后 `git status` 12 行逐行相同）。
+
+### 第 2 轮 reviewer 验收（2026-12-04，reviewer 独立重跑，不采信返工完成区）
+1. **阻断 1 已闭合**：我自跑 `k4_stack_probe --cases 1` → **rc=0、14/14**、`case 1: rc=0 pf=4`、`[PASS] S1 通道报出的 vma 起点 == 故障页，且恰好两次: want='2' got='2'`、case1 控制台 `^K3 pf:` **4 条**；`fault.c.patch` 门 = `… || CONFIG_DADAO_K4_COW_SELFTEST || CONFIG_DADAO_K4_STACK_SELFTEST || defined(M45)`（int 裸用，全仓无 `defined(CONFIG_DADAO_K4_STACK_SELFTEST)`）。
+2. **阻断 2 已闭合**：`traps.c.patch` 门 = `#if defined(CONFIG_DADAO_K4_SELFTEST) || CONFIG_DADAO_K4_STACK_SELFTEST`；我自跑 `mode_switch_probe` → **PASS (22 checks)**、`S9: no umon fault: want=0 got=0`；case-9 镜像 `strings vmlinux` 含 `K4 umon fault: frame=%#lx cause=%#lx`（**1** 处）⇒ 判据在该镜像内可达、非恒真。
+3. **阻断 3 已闭合**：`make check-knowledge-refs` **rc=0**（`0 具体运行期证据目录引用`）；`check_k6 --selfcheck` **rc=0**。
+4. **回归（全部我自己的重跑）**：运行期证据目录内 `run.sh` → **27/27、RC=0**；`check-linux-k1` **119/119**、`check-linux-k6` **111/111**、`check-linux-k0` PASS、`-k2` 88/88、`-k5` 150/150、`check-config-pins` PASS（88 项 0 失败）。三处遗留红**逐项与记录相同**：`k4_cow` rc=1 `§6.1.1 parsed 0 bitmap bits, expected 16: []`；`k4_fork` rc=1 `cause-sub.h has no DADAO_SUB_PERM_MASK`；`k2_trap` **92/93** 仅 `C4 … 期望=cfxHA,ip=rc2 实际=cfxHA,ip=rc3`（其余 92 项绿 ⇒ K1/K2 判据行仍打印，非本件回归）。
+5. **范围**：`git status` 仍 **12 项** = `Makefile` + `components/linux/{README.md,7 份补丁}` + `tests/unit/linux/check_k6.py` + 新增 `tools/linux/boot_busybox.py` + 任务书；未动 spec/契约/check_k0,k1,k2,k5；私有树注入备份残留 **0**、我无遗留进程。
+**第 2 轮判决**：**Accepted** —— 三项阻断均在我自己的重跑下闭合；A/B/C 与五门控全绿；`k4_cow/fork/k2_trap` 三红为既有 KNOWN-RED（逐项同记录、与本件门控无关）；ee-system 正则收窄、`run.sh` 临时目录变量等非阻断项已如实入遗留。本记录不提交 git，留 architect 终审。

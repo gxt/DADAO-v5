@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/mm/k1_pt.c b/arch/dadao/mm/k1_pt.c
 new file mode 100644
-index 000000000..ad73a971c
+index 000000000..b91824e91
 --- /dev/null
 +++ b/arch/dadao/mm/k1_pt.c
-@@ -0,0 +1,342 @@
+@@ -0,0 +1,369 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO K1: build the first-level page table and install it in cfx_ptw_ptbr
@@ -87,7 +87,9 @@ index 000000000..ad73a971c
 +/* Written through the new table, then printed back *by PA*: "K1PT-KW". */
 +#define K1_PT_MARKER	0x4b3150542d4b5700UL
 +
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +static unsigned long k1_pt_marker;
++#endif
 +
 +static void k1_pt_probe_report(struct dadao_fault_probe *probe,
 +			       struct pt_regs *regs, unsigned long info);
@@ -114,12 +116,15 @@ index 000000000..ad73a971c
 +static void k1_pt_probe_report(struct dadao_fault_probe *probe,
 +			       struct pt_regs *regs, unsigned long info)
 +{
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
++	/* K1/K2 evidence only (m20-linux-017): the delivery boot stays quiet. */
 +	unsigned int pos = dadao_ptw_detail_pos(
 +		DADAO_CFX_READ(cfx_ptw, PTW_CG_FAULT, PTW_RC_FAULT));
 +
 +	dadao_early_printf("K1 ptw fault probed cause=%s detail=%s va=%#lx ip=%#lx (resumed)\n",
 +			   dadao_cause_name(probe->cause) ?: "?",
 +			   dadao_ptw_name(pos) ?: "?", info, regs->ip);
++#endif
 +}
 +
 +static void __noreturn k1_pt_reject(unsigned int code, const char *what,
@@ -156,12 +161,15 @@ index 000000000..ad73a971c
 +		swapper_pg_dir[first + i] =
 +			__pgd(k1_pte_super(dadao_ram_base + i * SUPERPAGE_SIZE));
 +
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +	dadao_early_printf("K1 ptw map  ram_pa=%#lx ram_size=%#lx superpages=%lu l1_index=%lu..%lu\n",
 +			   dadao_ram_base, dadao_ram_size, pages, first,
 +			   first + pages - 1);
++#endif
 +}
 +
 +/* VA -> PA through the new table, exactly as step 3/4 describes it. */
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +static unsigned long k1_pt_walk(unsigned long va)
 +{
 +	unsigned long pte = pgd_val(swapper_pg_dir[pgd_index(va)]);
@@ -171,10 +179,12 @@ index 000000000..ad73a971c
 +		return ~0UL;
 +	return (pte & SUPERPAGE_PA_MASK) | (va & ~SUPERPAGE_MASK);
 +}
++#endif
 +
 +/* The entry + every field the spec defines, for a VA the caller cares about. */
 +static void __init k1_pt_report(unsigned long va)
 +{
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +	unsigned long index = pgd_index(va);
 +	unsigned long pte = pgd_val(swapper_pg_dir[index]);
 +	unsigned long frag = (va >> 26) & 0x7;
@@ -192,6 +202,7 @@ index 000000000..ad73a971c
 +			   !!(pte & _PAGE_ACCESSED), !!(pte & _PAGE_DIRTY),
 +			   (pte & _PAGE_PFN_MASK) >> _PAGE_PFN_SHIFT,
 +			   k1_pt_walk(va));
++#endif
 +}
 +
 +/*
@@ -246,11 +257,13 @@ index 000000000..ad73a971c
 +}
 +
 +/* Print @len bytes located at the physical address @pa (semihosting reads PA). */
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +static void __init k1_pt_print_pa(unsigned long pa, unsigned int len)
 +{
 +	while (len--)
 +		dadao_early_write_pa(pa++);
 +}
++#endif
 +
 +/*
 + * The report the acceptance reads: two addresses VA -> PA, checked two ways —
@@ -259,6 +272,7 @@ index 000000000..ad73a971c
 + */
 +static void __init k1_pt_verify_va_pa(void)
 +{
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +	unsigned long va_kernel = (unsigned long)_start;
 +	unsigned long va_bootinfo = (unsigned long)dadao_bootinfo_va;
 +	unsigned long pa_kernel = k1_pt_walk(va_kernel);
@@ -295,28 +309,35 @@ index 000000000..ad73a971c
 +			   va_marker, pa_marker, word, word == K1_PT_MARKER);
 +	k1_pt_print_pa(pa_marker, 7);
 +	dadao_early_printf("\n");
++#endif
 +}
 +
 +void __init dadao_k1_pt_init(void)
 +{
 +	unsigned long base = (unsigned long)__pa(swapper_pg_dir);
-+	unsigned long pre = dadao_ptbr_read();
 +	unsigned long enable = dadao_ptw_enabled();
 +	unsigned long probe_va = K1_PT_PROBE_VA;
 +	unsigned long word = 0;
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
++	unsigned long pre = dadao_ptbr_read();
++#endif
 +	bool mapped;
 +
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +	dadao_early_printf("K1 ptw ids  cfx_smon=%lu cfx_ptw=%lu\n",
 +			   DADAO_CFX_READ(cfx_smon, CFX_CG_ID, CFX_RC_ID),
 +			   DADAO_CFX_READ(cfx_ptw, CFX_CG_ID, CFX_RC_ID));
 +	dadao_early_printf("K1 ptw pre  ptbr=%#lx ptw_enable=%#lx\n", pre, enable);
++#endif
 +	if (!enable)
 +		k1_pt_reject(FAIL_PTW_OFF, "ptw_enable", enable);
 +
 +	/* (2) what the prebuilt table leaves unmapped. */
 +	mapped = k1_pt_peek(probe_va, &word);
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +	dadao_early_printf("K1 ptw old  va=%#lx mapped=%d word=%#lx\n", probe_va,
 +			   mapped, mapped ? word : 0UL);
++#endif
 +	if (mapped)
 +		k1_pt_reject(FAIL_PT_ENTRY, "prebuilt_maps_probe_va", probe_va);
 +
@@ -332,17 +353,23 @@ index 000000000..ad73a971c
 +	 * and the explicit TLB invalidation the spec requires. */
 +	dadao_ptbr_write(base | 0xffffUL);
 +	dadao_tlb_invalidate_all();
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +	dadao_early_printf("K1 ptw post ptbr=%#lx wrote=%#lx low16=%#lx ptw_enable=%#lx\n",
 +			   dadao_ptbr_read(), base | 0xffffUL,
 +			   dadao_ptbr_read() & 0xffffUL, dadao_ptw_enabled());
++#endif
 +
 +	/* (6) the switch took effect: the VA that faulted in (2) resolves now. */
 +	mapped = k1_pt_peek(probe_va, &word);
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +	dadao_early_printf("K1 ptw new  va=%#lx mapped=%d word=%#lx\n", probe_va,
 +			   mapped, mapped ? word : 0UL);
++#endif
 +	if (!mapped)
 +		k1_pt_reject(FAIL_PT_ENTRY, "probe_va_unmapped", probe_va);
 +
 +	k1_pt_verify_va_pa();
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +	dadao_early_printf("K1 ptw done: running on the kernel-built table\n");
++#endif
 +}

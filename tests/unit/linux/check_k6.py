@@ -58,6 +58,7 @@ import hashlib
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -447,6 +448,13 @@ _NOISE_RE = re.compile(
 #: strip SGR sequences before comparing tokens with the manifest.
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
+#: Milestone probe prefixes (`m20-linux-017`).  The delivery image boots with
+#: every probe/boundary symbol off, so none of the kernel's own milestone lines
+#: may reach the console: `^K[0-6]` covers the K1..K6 evidence lines (`K5P`
+#: included), `^M4[56]` the entry/signal probes.  Generic kernel output
+#: (`Linux version`, `Memory:`, `Run /init as init process`) does not match.
+PROBE_LINE_RE = re.compile(r"^(?:K[0-6]|M4[56])")
+
 
 def region(text: str, start: str, end: str) -> list[str] | None:
     """Lines between the echoed command @start and its @end marker."""
@@ -639,6 +647,21 @@ def judge_s(rep: Report, text: str, config: str | None,
     prompt = init_prompt()
     rep.check(g, "内核把 /init 当作 init 进程执行", True,
               "Run /init as init process" in text)
+    # m20-linux-017: the delivery boot still prints the generic kernel lines —
+    # they are what a user recognises as "the kernel started", so they are
+    # asserted rather than merely tolerated.  Both are printed once by
+    # init/main.c's boot path; a missing one means the clean-up removed too much.
+    rep.check(g, "版本横幅 Linux version 出现且只出现一次", 1,
+              len(re.findall(r"^Linux version \S+ ", text, re.MULTILINE)))
+    rep.check(g, "内存汇总行 Memory: 出现且只出现一次", 1,
+              len([line for line in text.splitlines()
+                   if line.startswith("Memory: ")]))
+    rep.check(g, "initmem 释放行（Freeing unused kernel image）出现", True,
+              "Freeing unused kernel image" in text)
+    # Fail-closed: every probe/boundary symbol is off in this image, so a line
+    # carrying a milestone prefix means a print escaped its gate (m20-linux-017).
+    rep.check(g, "交付镜像无里程碑探针行（^K[0-6] / ^M4[56]）", [],
+              [line for line in text.splitlines() if PROBE_LINE_RE.match(line)])
     rep.check(g, "生成器的 /init 启动行出现且只出现一次", 1,
               len([line for line in text.splitlines() if line == marker]))
     banner = len(re.findall(r"^BusyBox v\S+ .*built-in shell \(ash\)$",
@@ -809,10 +832,22 @@ def retirement44_problems(files: dict[str, str | None]) -> list[str]:
     return problems
 
 
-def kernel_text_base(text: str) -> int | None:
-    """``kernel_base`` from the K1 bootinfo line (None when not printed)."""
-    match = re.search(r"K1 bootinfo .*?kernel_base=0x([0-9a-fA-F]+)", text)
-    return int(match.group(1), 16) if match else None
+def kernel_text_base() -> int | None:
+    """Kernel text base, read from the image under test (ELF ``e_entry``).
+
+    ``m20-linux-017`` gated the K1 bootinfo line, so a delivery-image check can
+    no longer parse ``kernel_base`` out of the console.  The image's own ELF
+    header is the replacement source: `contract-linux-boot` pins
+    ``e_entry = kernel_base`` and the big-endian byte order, and ``VMLINUX`` is
+    exactly the image that was booted.
+    """
+    if not VMLINUX.is_file():
+        return None
+    try:
+        header = VMLINUX.read_bytes()[:64]
+        return struct.unpack_from(">Q", header, 24)[0]
+    except (OSError, struct.error):
+        return None
 
 
 def user_die_no_vma(text: str) -> list[str]:
@@ -823,7 +858,7 @@ def user_die_no_vma(text: str) -> list[str]:
     cross the stack's last page); the kernel logs the verdict but no process
     dies.  Only a user IP means a task was terminated.
     """
-    base = kernel_text_base(text)
+    base = kernel_text_base()
     victims = []
     for line in text.splitlines():
         if "die-no-vma" not in line:
@@ -1009,6 +1044,14 @@ INJECTIONS = {
         "group": "S",
         "why": "boot 停在 K4 边界、不进 /init ⇒ S 红",
     },
+    "probe-line-back": {
+        "root": "source", "kind": "kernel",
+        "path": "arch/dadao/kernel/setup.c",
+        "old": "#ifdef CONFIG_DADAO_K4_SELFTEST\n\t/* K4 fork/process-model evidence (k4_fork_probe's F3 anchor). */",
+        "new": "#if 1\n\t/* K4 fork/process-model evidence (k4_fork_probe's F3 anchor). */",
+        "group": "S",
+        "why": "把 K4 boundary 打印放回交付镜像 ⇒ fail-closed 判据红",
+    },
 }
 
 #: Static injection: the §4a "retired wording comes back" path.
@@ -1140,7 +1183,10 @@ def synthetic_console() -> str:
     """A console where every watched fact is right (selfcheck scaffolding)."""
     marker = init_marker()
     prompt = init_prompt()
-    out = [marker, "Run /init as init process"]
+    out = [marker, "Run /init as init process",
+           "Linux version 7.2.10-test (test@host) #1",
+           "Memory: 1035136K/1048576K available",
+           "Freeing unused kernel image (initmem) memory: 192K"]
     if not busybox_quiet_build():
         out.append("BusyBox v1.38.0 (2026-05-13 02:20:15 UTC) "
                    "built-in shell (ash)")
@@ -1201,6 +1247,9 @@ def selfcheck() -> int:
 
     flip("S", "/init 启动行缺失", "生成器的 /init 启动行",
          base.replace(init_marker() + "\n", "", 1))
+    flip("S", "交付镜像打印一条里程碑探针行", "里程碑探针行",
+         base.replace(init_marker(),
+                      "K4 boundary: alloc=0 zero=0x0 mm=0\n" + init_marker(), 1))
     flip("C", "cat 输出缺失", "cat: 输出行", base.replace("payload\n", "", 1))
     flip("C", "ps 空表", "ps 含 PID 1",
          base.replace("    1 root     0:00 sh\n", "", 1))

@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/setup.c b/arch/dadao/kernel/setup.c
 new file mode 100644
-index 000000000..03e0a19fc
+index 000000000..b56db87a8
 --- /dev/null
 +++ b/arch/dadao/kernel/setup.c
-@@ -0,0 +1,678 @@
+@@ -0,0 +1,694 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO kernel setup — K1: parse the fixed boot info block and enter
@@ -158,9 +158,14 @@ index 000000000..03e0a19fc
 +	dadao_ram_size = boot_info.ram_size;
 +}
 +
-+/* The 15 fields, as the kernel read them (independently of the host's view). */
++/*
++ * The 15 fields, as the kernel read them (independently of the host's view).
++ * K1/K2 milestone evidence only: the delivery image has nothing to prove about
++ * the handover and must not print it (m20-linux-017).
++ */
 +static void __init dadao_report_boot_info(void)
 +{
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +	dadao_early_printf("K1 bootinfo magic=%#x version=%#x size=%#x hart=%lu\n",
 +			   boot_info.magic, boot_info.version,
 +			   boot_info.size, (unsigned long)boot_info.hart_id);
@@ -177,12 +182,15 @@ index 000000000..03e0a19fc
 +			   (unsigned long)boot_info.ptbr,
 +			   boot_info.page_size_log2,
 +			   (unsigned long)boot_info.flags);
++#endif
 +}
 +
 +/* C entry from head.S (rb16/rb17 saved in dadao_entry_va/dadao_bootinfo_va). */
 +void __init __noreturn dadao_start_kernel(void)
 +{
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +	unsigned long sp = dadao_stack_pointer();
++#endif
 +
 +	boot_info_va = dadao_bootinfo_va;
 +
@@ -192,11 +200,13 @@ index 000000000..03e0a19fc
 +	/*
 +	 * Stack evidence: rb1 (SP) was undefined on entry; it now points into
 +	 * the early stack head.S built in .bss, and the entry VA (rb16) is
-+	 * still readable.
++	 * still readable.  K1/K2 evidence only (m20-linux-017).
 +	 */
++#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +	dadao_early_printf("K1 stack sp=%#lx early_stack=%#lx..%#lx entry_va=%#lx\n",
 +			   sp, (unsigned long)early_stack,
 +			   (unsigned long)early_stack_top, dadao_entry_va);
++#endif
 +
 +	/*
 +	 * K1 page-table ownership: install the supv exception vector first (a
@@ -355,9 +365,12 @@ index 000000000..03e0a19fc
 +
 +	paging_init();
 +
++#ifdef CONFIG_DADAO_K2_EARLY_STOP
++	/* K2 boundary evidence only (k2_trap_probe's stage anchors). */
 +	dadao_early_printf("K2 setup_arch: memblock_add ram=%#lx size=%#lx cmdline=%#lx\n",
 +			   dadao_ram_base, dadao_ram_size,
 +			   (unsigned long)*cmdline_p);
++#endif
 +
 +#ifdef CONFIG_DADAO_K2_EARLY_STOP
 +	dadao_k2_boundary();
@@ -395,9 +408,12 @@ index 000000000..03e0a19fc
 +	 * `cfx_smon` for the U-mode page-fault hand-over.
 +	 */
 +	dadao_user_entry_install();
++#ifdef CONFIG_DADAO_K4_SELFTEST
++	/* K4 fork/process-model evidence (k4_fork_probe's F3 anchor). */
 +	dadao_early_printf("K4 boundary: alloc=%lu zero=%#lx mm=%#lx\n",
 +			   dadao_pf_alloc_count(), dadao_pf_zero_page_pa(),
 +			   (unsigned long)(current->mm ? 1 : 0));
++#endif
 +
 +#ifdef CONFIG_DADAO_K6_SHELL
 +	/*

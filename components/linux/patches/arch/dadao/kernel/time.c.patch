@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/time.c b/arch/dadao/kernel/time.c
 new file mode 100644
-index 000000000..3cf7ac63e
+index 000000000..1d497f305
 --- /dev/null
 +++ b/arch/dadao/kernel/time.c
-@@ -0,0 +1,955 @@
+@@ -0,0 +1,968 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO time base and single-hart timer.
@@ -682,9 +682,16 @@ index 000000000..3cf7ac63e
 +	 */
 +	lpj_fine = freq / HZ;
 +
++#ifdef CONFIG_DADAO_K5_CLOCK_SELFTEST
++	/*
++	 * K5 clock evidence only (k5_clocksource_probe C1 reads this line and
++	 * compares it with the `K5 time:` pair).  m20-linux-017: the delivery
++	 * image has no milestone line on its boot path.
++	 */
 +	dadao_early_printf("K2 time_init: freq=%lu hz=%u period=%lu n_ticks=%u "
 +			   "first=%lu\n", freq, (unsigned int)HZ, dadao_period,
 +			   (unsigned int)DADAO_K2_TIME_TICKS, first);
++#endif
 +
 +#ifndef CONFIG_DADAO_K2_TIME_STOP
 +	/*
@@ -714,6 +721,11 @@ index 000000000..3cf7ac63e
 +	dadao_clock_event_device.cpumask = cpumask_of(smp_processor_id());
 +	clockevents_config_and_register(&dadao_clock_event_device, freq, 100,
 +					~0UL);
++#ifdef CONFIG_DADAO_K5_CLOCK_SELFTEST
++	/*
++	 * K5 clock evidence only (check_k5 T group / k5_clocksource_probe):
++	 * registered devices as the generic time core sees them.
++	 */
 +	dadao_early_printf("K5 time: cs=%s rating=%d mask=%#lx freq=%lu hz=%u "
 +			   "period=%lu\n", dadao_clocksource.name,
 +			   dadao_clocksource.rating,
@@ -725,6 +737,7 @@ index 000000000..3cf7ac63e
 +			   (unsigned long)dadao_clock_event_device.features,
 +			   dadao_clock_event_device.event_handler != NULL,
 +			   dadao_clock_event_device.min_delta_ticks);
++#endif
 +#endif
 +}
 +

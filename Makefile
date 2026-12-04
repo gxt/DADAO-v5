@@ -76,7 +76,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         build-builtins build-qemu build-qemu-reconfig build-gem5 check-gem5-decode check-wuming-cycles check-chipyard-decode check-pte-writeback check-tiny-hmon build-bootrom build-picolibc \
         build-musl build-musl-shared test-picolibc-smoke install-host install-cfx-aliases \
         install-host-private check-module check-module-gates docker-image docker-shell check \
-        linux-defconfig linux-vmlinux linux-initramfs \
+        linux-defconfig linux-vmlinux linux-initramfs linux-shell \
         check-linux-toolchain check-linux-boot-contract check-config-pins \
         check-linux-k0 check-linux-k1 \
         check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 check-linux-memras \
@@ -284,6 +284,7 @@ help:
 	@echo "  make linux-defconfig  Configure the Linux kernel for dadao (M14; glibc-free defconfig; script lands in a later m14-linux task)"
 	@echo "  make linux-vmlinux   Build the Linux kernel image (M14; JOBS= parallel make; script lands later)"
 	@echo "  make linux-initramfs Build the initramfs image (M14; script lands later)"
+	@echo "  make linux-shell     Boot the K6 delivery image to a busybox shell (m20-linux-017; interactive console; LINUX_SHELL_ARGS=\"--build --command '...'\" for CI)"
 	@echo "  make check-linux-toolchain  Check the dadao cross toolchain can build the kernel (L1; M14)"
 	@echo "  make check-linux-boot-contract  Check the boot ABI contract against spec/Kaiwu (L1; M14)"
 	@echo "  make check-config-pins  Every gate's CONFIG_PINS == all config DADAO_* of Kconfig.debug (slice derived from it, fail-closed; L1; ISS-470/m15-infra-008)"
@@ -1223,6 +1224,14 @@ _locked-linux-vmlinux:
 
 _locked-linux-initramfs:
 	@JOBS=$(JOBS) $(PYTHON) tools/linux/make_initramfs.py
+
+# linux-shell（m20-linux-017）：一条命令启动到 busybox shell（K6 交付镜像）。
+# 用法：make linux-shell [LINUX_SHELL_ARGS="--build --command 'echo hi'"]
+# 交互时 console 直连终端；--command 非交互喂 stdin，shell 的 `exit N` 即本目标
+# 退出码。**不占 gate.lock**：它不写共享安装根，只增量构建本树 .work 产物
+# （与门控并行时把 DADAO_LINUX_SOURCE/DADAO_LINUX_BUILD 指到私有树）。
+linux-shell:
+	@$(PYTHON) tools/linux/boot_busybox.py $(LINUX_SHELL_ARGS)
 
 # build-busybox（m14-linux-030）：K6 的静态 musl busybox（最小 applet 集，真源
 # = components/busybox/config.min）。前置：install-host 工具链 + build-musl 的

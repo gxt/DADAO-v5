@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/process.c b/arch/dadao/kernel/process.c
 new file mode 100644
-index 000000000..c343455fd
+index 000000000..0895357c7
 --- /dev/null
 +++ b/arch/dadao/kernel/process.c
-@@ -0,0 +1,894 @@
+@@ -0,0 +1,906 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO process model (K4, m14-linux-016).
@@ -388,8 +388,11 @@ index 000000000..c343455fd
 +			dadao_early_exit(0x33);
 +		}
 +		dadao_flog_report();
++#ifdef CONFIG_DADAO_K4_SELFTEST
++		/* K4 process-model evidence only (m20-linux-017). */
 +		dadao_early_printf("K4 fork: kernel thread exec'd ip=%#lx sp=%#lx "
 +				   "rb3=%#lx\n", regs->ip, regs->rb[1], regs->rb[3]);
++#endif
 +	} else {
 +		/*
 +		 * A fork/clone child of a *user* task: its frame is the parent's
@@ -454,10 +457,13 @@ index 000000000..c343455fd
 +		DADAO_CFX_WRITE(cfx_umon, DADAO_IRQ_CG_USER,
 +				DADAO_IRQ_RC_USER_CFX_INTR_MASK,
 +				mask & ~DADAO_IRQ_SOURCE_BITS);
++#ifdef CONFIG_DADAO_K4_SELFTEST
++		/* K4 process-model evidence only (m20-linux-017). */
 +		dadao_early_printf("K4 umon irq: user_mask=%#lx bits=%#lx\n",
 +				   DADAO_CFX_READ(cfx_umon, DADAO_IRQ_CG_USER,
 +						  DADAO_IRQ_RC_USER_CFX_INTR_MASK),
 +				   DADAO_IRQ_SOURCE_BITS);
++#endif
 +	}
 +
 +	/*
@@ -535,6 +541,8 @@ index 000000000..c343455fd
 +		ti->task = current;
 +	}
 +
++#ifdef CONFIG_DADAO_K4_SELFTEST
++	/* K4 process-model evidence only (m20-linux-017). */
 +	dadao_early_printf("K4 umon vec user_mode=%#lx user_vector=%#lx "
 +			   "supv_mode=%#lx smon_trap=%#lx smon_reg=%#lx\n",
 +			   DADAO_CFX_READ(cfx_umon, UMON_CG_USER,
@@ -547,6 +555,7 @@ index 000000000..c343455fd
 +					  UMON_RC_TRAP_MASK),
 +			   DADAO_CFX_READ(cfx_smon, UMON_CG_SUPV,
 +					  UMON_RC_REG_MASK));
++#endif
 +
 +	if (!DADAO_CFX_READ(cfx_umon, UMON_CG_USER, UMON_RC_EXCP_VECTOR))
 +		dadao_early_exit(K4_FAIL_UMON_NO_ZERO);
@@ -571,11 +580,14 @@ index 000000000..c343455fd
 +	 * mode decides) and escapes back into this context.
 +	 */
 +	dadao_umon_bootstrap();
++#ifdef CONFIG_DADAO_K4_SELFTEST
++	/* K4 process-model evidence only (m20-linux-017). */
 +	dadao_early_printf("K4 umon ctx: current mode=%#lx cfx=%#lx\n",
 +			   DADAO_CFX_READ(cfx_hart, CFX_HART_CG_STATE,
 +					  CFX_HART_RC_STATE_CURRENT_RUN_MODE) & 0x3,
 +			   DADAO_CFX_READ(cfx_hart, CFX_HART_CG_STATE,
 +					  CFX_HART_RC_STATE_CURRENT_CFX) & 0x3f);
++#endif
 +}
 +
 +/*

@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/mm/fault.c b/arch/dadao/mm/fault.c
 new file mode 100644
-index 000000000..feb31704b
+index 000000000..3b5d0329e
 --- /dev/null
 +++ b/arch/dadao/mm/fault.c
-@@ -0,0 +1,1132 @@
+@@ -0,0 +1,1141 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO demand paging: the page-table fault channel (K3, m14-linux-012).
@@ -1060,6 +1060,14 @@ index 000000000..feb31704b
 +		}
 +	}
 +#endif
++#if defined(CONFIG_DADAO_K2_TRAP_SELFTEST) || defined(CONFIG_DADAO_K4_SELFTEST) || \
++	CONFIG_DADAO_K4_COW_SELFTEST || CONFIG_DADAO_K4_STACK_SELFTEST || \
++	defined(CONFIG_DADAO_M45_ENTRY_SELFTEST)
++	/*
++	 * The fault channel's one-line verdict is milestone evidence: the K2 trap
++	 * probe and the K4 (selftest/cow/stack) and M45 probes read it
++	 * (m20-linux-017 keeps the delivery console free of `K[0-6]` lines).
++	 */
 +	dadao_early_printf("K3 pf: n=%lu id=%#lx cause=%s sub=%s ip=%#lx va=%#lx "
 +			   "vma=%#lx-%#lx pte=%#lx pool=%lu try=%lu result=%s\n",
 +			   dadao_pf_entries, DADAO_CAUSE_PTWFAULT,
@@ -1069,6 +1077,7 @@ index 000000000..feb31704b
 +			   rep_pte,
 +			   dadao_pf_pages,
 +			   dadao_pf_streak, result);
++#endif
 +	return policy;
 +}
 +
