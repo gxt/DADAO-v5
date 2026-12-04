@@ -6,7 +6,7 @@
 **可并行分片**：否（两处改动集中在 `tools/infra/check_patch_tree.py` + `tools/infra/sync_node_repo.sh` 两个脚本 + `nodes.md §3.4` + issue 台账；同一门控/同步脚本不可并行，且 `运行期 node-sync 目录` 的并发竞态恰是本件要修的）
 **预估**：3–4 h（① source-state 内容断言约 1.5–2 h；③ bundle 并发修复 + 自测约 1 h；④ 文档 + 收尾 0.5 h）
 **档位**：中改（复核 ≤40 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（主控机；改 `tools/infra/` 两个脚本 + 文档；可达 FAIL 用私有树伪造，ics160 现状作真实反例佐证）
 
 ## 背景
