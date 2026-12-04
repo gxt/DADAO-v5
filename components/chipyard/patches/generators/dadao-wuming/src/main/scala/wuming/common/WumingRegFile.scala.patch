@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
 new file mode 100644
-index 0000000..03953dc
+index 0000000..281837d
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
-@@ -0,0 +1,260 @@
+@@ -0,0 +1,358 @@
 +// See LICENSE for license details.
 +//
 +// DADAO register file: four *independent* banks, each a pure 64x64 array with
@@ -12,7 +12,7 @@ index 0000000..03953dc
 +//   rd  data registers      2 read ports, 1 write port
 +//   rb  base registers      2 read ports, 1 write port
 +//   rf  floating registers  2 read ports, 1 write port (per-byte mask)
-+//   ra  return stack        1 operand read port (+ two control taps), 1 write
++//   ra  return stack        1 read port, 1 write port (operand read only)
 +//
 +// The module is deliberately free of architectural special cases.  It does not
 +// know that `rd0` is zero, that `rb0` is the IP, that `ra0` is the RAS pointer
@@ -21,8 +21,10 @@ index 0000000..03953dc
 +// layer drops the non-storable destinations, `WumingFcsr` owns `rf0` and
 +// `WumingRas` owns `ra0` plus the RAS state.
 +//
-+// The two extra `ra` reads are control taps for the RAS (top and oldest entry)
-+// and are not operand ports; they keep `call`/`ret` single-cycle as specified.
++// m19-chipyard-027: `ra` is a plain 1-read/1-write array.  The RAS top,
++// previous-top and oldest values are shadow registers inside `WumingRas`, so
++// the array needs no control taps and the logical->physical (mod 63) fold stays
++// off the read-data path.
 +package wuming.common
 +
 +import chisel3._
@@ -53,11 +55,37 @@ index 0000000..03953dc
 +  * `racnt`/`mrptr` live here (they used to live in `WumingRegFile`).  The RA
 +  * data array itself stays a pure array in `WumingRegFile`; this module only
 +  * produces the physical read/write addresses of the hidden ring layout
-+  * (ADR-0012 D7.5, same as QEMU `ra_phys()`), the operation's write, and the
-+  * two control-tap addresses.  Software writes to `ra0` arrive on
-+  * `swWriteEn`/`swWriteData` (`[53:48]` = RACNT, `[47:0]` = MRPTR, `[63:54]`
-+  * = SBZ); every other `ra` write goes straight to the array in the core's
-+  * write-back layer.
++  * (ADR-0012 D7.5, same as QEMU `ra_phys()`) and the operation's write.  Software
++  * writes to `ra0` arrive on `swWriteEn`/`swWriteData` (`[53:48]` = RACNT,
++  * `[47:0]` = MRPTR, `[63:54]` = SBZ); every other `ra` write goes straight to
++  * the array in the core's write-back layer.
++  *
++  * m19-chipyard-027: the architectural `ra` has **one** operand read port plus
++  * one write port (spec/SimRISC-00 §2.4: `ra0` = RACNT/MRPTR, `ra1`-`ra63` =
++  * RegRAS with `ra63` the top).  The RAS used to read the top and the oldest
++  * entry through two dedicated taps, which cost two extra 64:1 muxes (≈2×1024
++  * LUT) and two ~1025-load nets.  The three values it needs are shadow
++  * registers instead:
++  *
++  *   - `topReg` = logical `ra63`.  Every operation that rewrites the top knows
++  *     its new value (PUSH/FOLD/DEC/SPILL/REFILL), and a software write of
++  *     `ra63` is forwarded by physical-index comparison.
++  *   - `prevTop` = logical `ra62`, the entry a POP restores as the new top.
++  *     A shift-up push makes it the old top; after a POP the *next* `ra62` is
++  *     unknown, so the pop re-reads it on the (idle) operand port in its own
++  *     commit cycle and registers it.  Removing this shadow would make a
++  *     second consecutive pop restore a stale top.
++  *   - `oldestReg` = logical `ra[64 - RACNT]`, only consumed by the MemRAS
++  *     spill.  It changes value only when the ring wraps (a push to 63 entries,
++  *     where the bottom entry is pushed out) or when a pop removes the top;
++  *     both are refreshed by reading `ra[1]` in the commit cycle — the pop
++  *     itself cannot spare the port (it refreshes `prevTop`), but a spill can
++  *     only be reached again through the push that fills the ring and that push
++  *     refreshes it.
++  *
++  * The shadow reads use the operand read port in the write-back commit cycle,
++  * where the FSM has no decode/execute stage (`rEn` has no `sWb` term), so the
++  * port is free and the array is still a plain 1-read/1-write array.
 +  */
 +class WumingRas extends Module {
 +  val io = IO(new Bundle {
@@ -66,11 +94,19 @@ index 0000000..03953dc
 +    val rasPushCount = Input(UInt(16.W))
 +    val rasMemAddr   = Input(UInt(48.W))
 +
-+    // Raw RA-array entries at the two control-tap addresses.
-+    val topData    = Input(UInt(64.W))
-+    val oldestData = Input(UInt(64.W))
-+    val topIdx     = Output(UInt(6.W))
-+    val oldestIdx  = Output(UInt(6.W))
++    // Software write into the RA array (logical index in `physWrIn`): the
++    // shadows above follow it, so a restored `ra63`/`ra62`/oldest entry is
++    // seen by the next call/ret/spill.
++    val swArrWriteEn   = Input(Bool())
++    val swArrWriteData = Input(UInt(64.W))
++
++    // Shadow refresh read: the core muxes this address onto the operand read
++    // port and returns the array data.  Asserted only in the commit cycle of
++    // an operation that cannot derive the new value (`POP`/`SPILL`/full-ring
++    // `PUSH`/`ra0` software write).
++    val rdOvEn  = Output(Bool())
++    val rdOvIdx = Output(UInt(6.W))
++    val rdData  = Input(UInt(64.W))
 +
 +    // RAS operation write into the RA array.
 +    val raWEn   = Output(Bool())
@@ -117,16 +153,25 @@ index 0000000..03953dc
 +  val rasBaseInc = Mux(rasBase === 62.U, 0.U(6.W), (rasBase + 1.U)(5, 0))
 +  val rasBaseDec = Mux(rasBase === 0.U, 62.U(6.W), (rasBase - 1.U)(5, 0))
 +
-+  io.topIdx := raPhys(63.U)
-+  io.oldestIdx := Mux(racnt === 0.U, 0.U(6.W),
-+    raPhys((64.U - racnt)(5, 0)))
++  // Physical slots of the three shadowed logical entries.  `top`/`prev` are the
++  // logical `ra63`/`ra62`; the oldest entry is `ra[64 - RACNT]` (1-based), which
++  // is the bottom of the valid range.
++  val oldestIdx = (64.U - racnt)(5, 0)
++  val topPhys    = raPhys(63.U)
++  val prevPhys   = raPhys(62.U)
++  val oldestPhys = raPhys(oldestIdx)
++
++  // m19-chipyard-027 shadow registers (see the class comment).
++  val topReg    = RegInit(0.U(64.W))
++  val prevTop   = RegInit(0.U(64.W))
++  val oldestReg = RegInit(0.U(64.W))
 +
 +  io.racnt := racnt
 +  io.mrptr := mrptr
 +  io.ra0 := Cat(0.U(10.W), racnt, mrptr)
-+  io.topCount := io.topData(63, 48)
-+  io.topAddr := io.topData(47, 0)
-+  io.oldest := Mux(racnt === 0.U, 0.U(64.W), io.oldestData)
++  io.topCount := topReg(63, 48)
++  io.topAddr := topReg(47, 0)
++  io.oldest := Mux(racnt === 0.U, 0.U(64.W), oldestReg)
 +
 +  // ---- RAS operation ------------------------------------------------------
 +  val raWEn   = WireDefault(false.B)
@@ -135,42 +180,74 @@ index 0000000..03953dc
 +  val racntNext = WireDefault(racnt)
 +  val mrptrNext = WireDefault(mrptr)
 +  val rasBaseNext = WireDefault(rasBase)
++  // Shadow next values and the optional refresh read of this commit cycle.
++  val topNext    = WireDefault(topReg)
++  val prevNext   = WireDefault(prevTop)
++  val oldestNext = WireDefault(oldestReg)
++  val rdOvEn     = WireDefault(false.B)
++  val rdOvIdx    = WireDefault(0.U(6.W))
++
++  /** New entry value of a push/spill (`递归计数 = 1` + return address). */
++  def pushedEntry: UInt = Cat(1.U(16.W), io.rasPushAddr)
 +
 +  switch(io.rasOp) {
 +    is(WumingRasOp.PUSH) {
++      topNext := pushedEntry
++      prevNext := topReg
 +      when(racnt === 0.U) {
 +        raWEn := true.B
 +        raWIdx := raPhys(63.U)
-+        raWData := Cat(1.U(16.W), io.rasPushAddr)
++        raWData := pushedEntry
 +        racntNext := 1.U
++        oldestNext := pushedEntry   // the only valid entry is also the oldest
 +      }.otherwise {
 +        rasBaseNext := rasBaseInc
 +        raWEn := true.B
 +        raWIdx := raPhysOf(rasBaseInc, 63.U)
-+        raWData := Cat(1.U(16.W), io.rasPushAddr)
++        raWData := pushedEntry
 +        racntNext := racnt + 1.U
++        when(racnt === 62.U) {
++          // Filling the ring: the bottom entry (`ra1` after the shift) is the
++          // next spill source, and no earlier shadow holds it.
++          rdOvEn := true.B
++          rdOvIdx := raPhysOf(rasBaseInc, 1.U)
++          oldestNext := io.rdData
++        }
 +      }
 +    }
 +    is(WumingRasOp.FOLD) {
 +      raWEn := true.B
 +      raWIdx := raPhys(63.U)
 +      raWData := Cat(io.topCount + 1.U, io.topAddr)
++      topNext := raWData
 +    }
 +    is(WumingRasOp.SPILL) {
 +      rasBaseNext := rasBaseInc
 +      raWEn := true.B
 +      raWIdx := raPhysOf(rasBaseInc, 63.U)
-+      raWData := Cat(1.U(16.W), io.rasPushAddr)
++      raWData := pushedEntry
 +      mrptrNext := mrptr - 8.U
++      topNext := pushedEntry
++      prevNext := topReg
++      // The spilled-out entry leaves the ring: the new bottom is `ra1`.
++      rdOvEn := true.B
++      rdOvIdx := raPhysOf(rasBaseInc, 1.U)
++      oldestNext := io.rdData
 +    }
 +    is(WumingRasOp.POP) {
 +      rasBaseNext := rasBaseDec
 +      racntNext := racnt - 1.U
++      topNext := prevTop
++      // `ra62` of the shifted-down view is `ra61` of the current one.
++      rdOvEn := true.B
++      rdOvIdx := raPhysOf(rasBaseDec, 62.U)
++      prevNext := io.rdData
 +    }
 +    is(WumingRasOp.DEC) {
 +      raWEn := true.B
 +      raWIdx := raPhys(63.U)
 +      raWData := Cat(io.topCount - 1.U, io.topAddr)
++      topNext := raWData
 +    }
 +    is(WumingRasOp.REFILL) {
 +      raWEn := true.B
@@ -178,6 +255,8 @@ index 0000000..03953dc
 +      raWData := Cat(io.rasPushCount, io.rasMemAddr)
 +      racntNext := 1.U
 +      mrptrNext := mrptr + 8.U
++      topNext := raWData
++      oldestNext := raWData       // RACNT = 1: the refilled entry is the only one
 +    }
 +    is(WumingRasOp.CONSUME) {
 +      mrptrNext := mrptr + 8.U
@@ -186,15 +265,38 @@ index 0000000..03953dc
 +
 +  // Software writes to `ra0` update the pointer pair.  They never coincide
 +  // with a RAS operation (the instructions that write `ra0` are not call/ret);
-+  // the core asserts that.
++  // the core asserts that.  RACNT selects the oldest logical entry, so a new
++  // RACNT makes the shadow re-read it (the array itself is not written).
 +  when(io.swWriteEn) {
 +    racntNext := io.swWriteData(53, 48)
 +    mrptrNext := io.swWriteData(47, 0)
++    when(io.swWriteData(53, 48) =/= 0.U) {
++      rdOvEn := true.B
++      rdOvIdx := raPhys((64.U - io.swWriteData(53, 48))(5, 0))
++      oldestNext := io.rdData
++    }
++  }
++
++  // A software `ra_i` write that lands on a shadowed slot must be forwarded.
++  // The top (`ra63`) and previous-top (`ra62`) slots are fixed, so the compare
++  // holds for any RACNT; the oldest slot depends on RACNT (`ra[64 - RACNT]`)
++  // and is only meaningful while the stack is non-empty.
++  when(io.swArrWriteEn) {
++    when(io.physWrOut === topPhys)  { topNext := io.swArrWriteData }
++    when(io.physWrOut === prevPhys) { prevNext := io.swArrWriteData }
++    when(racnt =/= 0.U && io.physWrOut === oldestPhys) {
++      oldestNext := io.swArrWriteData
++    }
 +  }
 +
 +  io.raWEn := raWEn
 +  io.raWIdx := raWIdx
 +  io.raWData := raWData
++  io.rdOvEn := rdOvEn
++  io.rdOvIdx := rdOvIdx
++  topReg := topNext
++  prevTop := prevNext
++  oldestReg := oldestNext
 +  racnt := racntNext
 +  mrptr := mrptrNext
 +  rasBase := rasBaseNext
@@ -223,11 +325,9 @@ index 0000000..03953dc
 +    val rfWEn = Input(Bool()); val rfWIdx = Input(UInt(6.W))
 +    val rfWData = Input(UInt(64.W)); val rfWMask = Input(UInt(8.W))
 +
-+    // ra: 1 operand read, 1 write.  The two control taps below are read-only
-+    // ports for `WumingRas` (top/oldest), not operand ports.
++    // ra: one operand read port, one write port -- no control taps
++    // (m19-chipyard-027); the RAS keeps its top/prev-top/oldest shadows itself.
 +    val raRIdx = Input(UInt(6.W)); val raRData = Output(UInt(64.W))
-+    val raTopIdx = Input(UInt(6.W)); val raTopData = Output(UInt(64.W))
-+    val raOldestIdx = Input(UInt(6.W)); val raOldestData = Output(UInt(64.W))
 +    val raWEn = Input(Bool()); val raWIdx = Input(UInt(6.W))
 +    val raWData = Input(UInt(64.W))
 +  })
@@ -250,8 +350,6 @@ index 0000000..03953dc
 +  io.rfR0Data := rfWord(io.rfR0Idx)
 +  io.rfR1Data := rfWord(io.rfR1Idx)
 +  io.raRData := ra(io.raRIdx)
-+  io.raTopData := ra(io.raTopIdx)
-+  io.raOldestData := ra(io.raOldestIdx)
 +
 +  when(io.rdWEn) { rd(io.rdWIdx) := io.rdWData }
 +  when(io.rbWEn) { rb(io.rbWIdx) := io.rbWData }

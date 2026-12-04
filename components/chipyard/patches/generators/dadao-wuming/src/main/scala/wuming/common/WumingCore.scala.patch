@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..7fabc5c
+index 0000000..1790bc0
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3220 @@
+@@ -0,0 +1,3228 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -489,10 +489,10 @@ index 0000000..7fabc5c
 +  // `m19-chipyard-016`: the RAS operation is committed out of the write-back
 +  // stage (see `wb` / `wbRasOp`), so the producer wires above are not wired
 +  // straight to the module.
-+  ras.io.topData := rf.io.raTopData
-+  ras.io.oldestData := rf.io.raOldestData
-+  rf.io.raTopIdx := ras.io.topIdx
-+  rf.io.raOldestIdx := ras.io.oldestIdx
++  // m19-chipyard-027: the RAS keeps the top/prev-top/oldest entries in its own
++  // shadow registers.  The only array read it asks for is a refresh in a commit
++  // cycle, served by the (idle, see `rEn`) operand read port below; the `ra`
++  // array itself stays at one read port.
 +  fcsr.io.fflags := 0.U(5.W)
 +
 +  // ---- fetch queue (fetchDepth consecutive beats) -------------------------
@@ -684,7 +684,13 @@ index 0000000..7fabc5c
 +  rf.io.rdR0Idx := rdPortIdx(0); rf.io.rdR1Idx := rdPortIdx(1)
 +  rf.io.rbR0Idx := rbPortIdx(0); rf.io.rbR1Idx := rbPortIdx(1)
 +  ras.io.physRdIn := raPortIdx(0)
-+  rf.io.raRIdx := Mux(raPortIdx(0) === 0.U, 0.U(6.W), ras.io.physRdOut)
++  // m19-chipyard-027: a RAS commit that must read an array entry (pop -> new
++  // `ra62`, spill/full-ring push -> `ra1`, `ra0` write -> new oldest) drives the
++  // same operand read port.  `rEn` has no `sWb` term, so the port is idle in
++  // every commit cycle; the data is registered inside `WumingRas`.
++  rf.io.raRIdx := Mux(ras.io.rdOvEn, ras.io.rdOvIdx,
++    Mux(raPortIdx(0) === 0.U, 0.U(6.W), ras.io.physRdOut))
++  ras.io.rdData := rf.io.raRData
 +  rf.io.rfR0Idx := rfPortIdx(0); rf.io.rfR1Idx := rfPortIdx(1)
 +
 +  def bankSlot(ord: Seq[UInt], data0: UInt, data1: UInt): Seq[UInt] =
@@ -1650,6 +1656,8 @@ index 0000000..7fabc5c
 +
 +  ras.io.swWriteEn := wbValid && wbRa0En
 +  ras.io.swWriteData := wbRa0Data
++  ras.io.swArrWriteEn := wbValid && wbRaEn
++  ras.io.swArrWriteData := wbRaData
 +  ras.io.physWrIn := wbRaIdx
 +  ras.io.rasOp := Mux(wbValid, wbRasOp, WumingRasOp.NONE)
 +  ras.io.rasPushAddr := wbRasPushAddr
