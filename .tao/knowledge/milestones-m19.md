@@ -34,12 +34,12 @@
 | m19-chipyard-026 | 2026-12-04 22:24 | 16–24 h | 100 MHz 第三刀：拆读口 mux + 地址前移 + 控制分片复制（含 flatten=none 诊断） |
 | m19-chipyard-022 | 2026-12-04 22:24 | 4–8 h | TSI 失帧重同步：**先根因分析**，方案待裁（RTL 超时丢弃 vs 宿主重试） |
 | m19-testcases-018 | 2026-12-04 21:49 | 3–5 h | Tiny 动态堆方案 B（堆向上长、封顶 0x38000 + 4 KiB guard，sbrk 封顶） |
-| m19-testcases-017 | 2026-12-04 21:42 | 1–2 h | `trap_semihosting` 三条哨兵按交付形态收口（FPGA 正向断言帧） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-testcases-017 | 2026-12-04 22:29 | `trap_semihosting` 按形态收口（`DADAO_SEMIHOST_VIA_HMON`）；master 用例原样上板 5 槽 |
 | m19-chipyard-027 | 2026-12-04 22:20 | RAS 读口收敛：`ra` 1 读 1 写，1025 网→0，LUT −1606；50 MHz +0.924（放置主导，交 026） |
 | m19-chipyard-028 | 2026-12-04 21:55 | `uartpty*` 落 `DADAO_UARTPTY_DIR`（缺省 /tmp），根目录残留由 `check-dirs` 判 FAIL |
 | m19-fpga-010 | 2026-12-04 21:42 | 新 semihosting bitstream（WNS **+0.819**，`b30943d3…`）+ 板级 5 槽 + inst 12/12 |
