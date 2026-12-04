@@ -297,12 +297,6 @@
   - **D**：三种心跳统一格式 `ts / task / case / cycles_or_utime / eta`，由看板汇总。
 - **判据**：① 心跳不改仿真结果（chipyard 只写 stderr、不进 `semi.out`；gem5 走配置层分块）；② 降速 < 1%（开/关对比）；③ 必须能区分「慢」与「挂死」（最近 N 分钟周期/utime 增量 = 0 ⇒ 判挂）；④ 与单二进制纪律兼容。
 
-### N13. `tools/` 脚本台账与孤儿清理口径（**待裁**）
-
-- 现状：`tools/**` 下约 260 个 py/sh；仅 `tools/testcases/README.md` 一份索引且只登记 3 个（该目录 120 个 ⇒ 117 无索引）；其余 7 个模块无 README，也无 `tools/README.md`；约 53 个零外部引用。
-- 待用户选口径：**A 归档到 `.tao/archive/tools/`（不删除，建议）/ B 直接删除 / C 只报告不动**。
-- 建议任务形状（1–2 h）：8 模块补索引（路径/用途/入口/调用者）+ 零引用者逐个处置 + 新增 L1 `check-tools-index`（只报告不删除）。
-
 ### N15. `tests/inst.yaml` 的 `platforms:` 字段去留（**待裁**）
 
 - `m15-infra-001` 已把机型/引擎/套件的真源迁到 `contracts/machine.yaml` + `exec-envs.yaml` + `tests-matrix.yaml`，但 `tests/inst.yaml` 里 **273 处 `platforms:`** 仍在，与 `exec-envs.yaml` 的 `engines` 语义重叠。
