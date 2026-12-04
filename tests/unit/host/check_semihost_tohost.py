@@ -16,7 +16,11 @@ Covered:
     the next request (single request in flight);
   * guest-side SRAM whitelist: an out-of-SRAM pointer returns -1 and sends no
     request;
-  * no response: the client stays in the fromhost poll (no false completion).
+  * no response: the client stays in the fromhost poll (no false completion);
+  * register preservation: every register the client writes (rd4/rd5/rd6 +
+    rb4/rb5/rb6), the return point rb7, the untouched rb18 and SP (rb1) keep
+    their caller values; the inputs rd16/rb16 are unchanged and only rd8 (the
+    return value) differs -- checked for the whole rd/rb/ra/rf banks.
 
 Exit 0 iff every check passes; 1 otherwise.
 """
@@ -203,6 +207,67 @@ def case_whitelist(elf: Path) -> None:
     check("probe saw rd8 == -1", host.exit_code == 0x2B, 0x2B, host.exit_code)
 
 
+def case_regs(elf: Path) -> None:
+    print("[case] registers preserved across a tohost call")
+    m = load_probe(elf)
+    host = MockHost(m)
+    host.step_until_idle()
+    check("two requests (WRITE0 + SYS_EXIT)", len(host.requests) == 2, 2,
+          len(host.requests))
+    check("WRITE0 console bytes", bytes(host.console) == b"hello-tohost\n",
+          b"hello-tohost\n", bytes(host.console))
+    check("every sentinel preserved (exit 0x2c)", host.exit_code == 0x2C, 0x2C,
+          host.exit_code)
+
+
+def _symtab(nm: Path, elf: Path) -> dict:
+    out = subprocess.run([str(nm), str(elf)], capture_output=True, text=True)
+    syms = {}
+    for line in out.stdout.splitlines():
+        parts = line.split()
+        if len(parts) == 3:
+            try:
+                syms[parts[2]] = int(parts[0], 16)
+            except ValueError:
+                pass
+    return syms
+
+
+def case_regs_full(elf: Path, nm: Path) -> None:
+    """Whole rd0:rd63 / rb0:rb63 (and ra/rf) equality across the call."""
+    print("[case] full rd/rb banks unchanged across a tohost call")
+    syms = _symtab(nm, elf)
+    call, ret = syms.get("regs_call"), syms.get("regs_ret")
+    check("regs_call/regs_ret symbols present", call is not None and ret is not None,
+          "present", (call, ret))
+    if call is None or ret is None:
+        return
+    m = load_probe(elf)
+    host = MockHost(m)
+    before = after = None
+    steps = 0
+    while not host.exited and steps < 200000:
+        if m.ip == call and before is None:
+            before = {b: list(m.banks[b]) for b in ("rd", "rb", "ra", "rf")}
+        if m.ip == ret and before is not None and after is None:
+            after = {b: list(m.banks[b]) for b in ("rd", "rb", "ra", "rf")}
+        if not m.step():
+            break
+        steps += 1
+        host.poll()
+    check("snapshot taken before and after the call",
+          before is not None and after is not None, "both", (before is not None, after is not None))
+    if before is None or after is None:
+        return
+    diffs = []
+    for bank in ("rd", "rb", "ra", "rf"):
+        for i, (a, b) in enumerate(zip(before[bank], after[bank])):
+            if a != b and not (bank == "rd" and i == 8):
+                diffs.append(f"{bank}{i}:{a:#x}->{b:#x}")
+    check("only rd8 may differ", not diffs, "no diffs", diffs[:6])
+    check("rd8 = SYS_WRITE0 return value", after["rd"][8] == 0, 0, after["rd"][8])
+
+
 def case_no_response(elf: Path) -> None:
     print("[case] no fromhost response: client must keep polling")
     m = load_probe(elf)
@@ -235,14 +300,20 @@ def main() -> int:
     src = REPO / "tests/unit/host/semihost_tohost_probe.S"
     normal = work / "probe_normal.elf"
     bad = work / "probe_bad.elf"
+    regs = work / "probe_regs.elf"
     if not assemble(Path(args.llvm_mc), Path(args.ld), src, lds, normal, ()):
         return 2
     if not assemble(Path(args.llvm_mc), Path(args.ld), src, lds, bad,
                     ("-defsym", "PROBE_BAD=1")):
         return 2
+    if not assemble(Path(args.llvm_mc), Path(args.ld), src, lds, regs,
+                    ("-defsym", "PROBE_REGS=1")):
+        return 2
     case_normal(normal)
     case_whitelist(bad)
     case_no_response(normal)
+    case_regs(regs)
+    case_regs_full(regs, Path(args.llvm_mc).with_name("llvm-nm"))
     print(f"check_semihost_tohost: {CHECKS - FAILS}/{CHECKS} checks passed")
     return 0 if FAILS == 0 else 1
 

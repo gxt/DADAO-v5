@@ -36,7 +36,6 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m19-fpga-011 | 2026-12-04 08:40 | 4–8 h | 通用板级 app runner（任意 Tiny 程序 + 期望对标） |
-| m19-testcases-016 | 2026-12-04 08:00 | 2–4 h | tohost 客户端保存/恢复寄存器（009 暴露 st.o byte118 不一致） |
 | m19-chipyard-024 | 2026-12-04 07:40 | 8–16 h | FPGA 形态 semihosting：RTL 开关 + hmon 转发 + hex |
 | m19-fpga-009 | 2026-12-04 07:00 | 4–5 h | 全量 274 复跑（`ISS-549` 修复后，预期 273/274） |
 | m19-chipyard-023 | 2026-12-03 20:44 | 16–24 h | 100 MHz 收敛两刀：关断 live 译码/写回锥（0 拍）+ fpSlow 段 C（+1 拍） |
@@ -45,7 +44,8 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
-| m19-testcases-014 | 2026-12-04 11:20 | semihosting 调用点收口为 `cfx_hmon`（`tests/` 49 文件；含 API 形态 `signature.py`），签名与基线一致 |
+| m19-testcases-016 | 2026-12-04 11:16 | tohost 客户端保存/恢复（1 条 4 B `jump` 保布局，64 B 私有暂存区，不碰 SP）；板上 5/5 |
+| m19-testcases-014 | 2026-12-04 11:15 | semihosting 调用点收口为 `cfx_hmon`（`tests/` 49 文件；含 API 形态 `signature.py`），签名与基线一致 |
 | m19-spec-008 | 2026-12-04 08:51 | FPGA 形态 `SYS_EXIT` 结果落定后可返回放核轮询；`MAILBOX` 撤销边沿；仿真形态不变 |
 | m19-spec-007 | 2026-12-04 07:50 | semihosting 限定 `cfxha==3`；交付机制两形态（仿真短路/FPGA 经 hmon 四步） |
 | m19-testcases-013 | 2026-12-04 07:31 | `trap_ciii_cfx` 删 semihosting 段（只测正常 trap）；四方 8 槽 PASS |

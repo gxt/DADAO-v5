@@ -281,6 +281,6 @@ bb2382d4c3d9027cc87dee3073dca9c111735af809009ddc3e83095fadc2b71f  tests/inst/12-
 2ddd722473eea4eaa3ff150952d376586677d4cf2b04a22726b13deb15346b82  tests/inst/12-misc/sc.w.nn_orrr_rd.S
 3e4e566db564f5911ab17acc12cb6817858b6363eb705fbb8f62bb4c7cb80957  tests/inst/12-misc/sc.w.nr_orrr_rd.S
 290d69505f092791d1c6480ce03de8f9f3f199cfe70adffb5f6b33d9e4c8c78c  tests/inst/12-misc/swym_oiii_imm.S
-f740afe6559a0bc2d52d50a3526a881e01e2122c844d91781d49ade4b32d5cac  tests/inst/macros/inst_test.inc
+220389252f6c847570b28212f9aa336e12d3144ba0a2ac873ba90656e794cc64  tests/inst/macros/inst_test.inc
 ccfdac638f6aa14926bbc328b5ba668d740ac2ae933780fbc0ed39ae5a814891  tests/shared/asm/machine-tiny.inc
 0770cd509596ea9f59a8e91267b81fda14594dabfb2640a0eae3eaf455de1627  tests/shared/asm/signature.inc

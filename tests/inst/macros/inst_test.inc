@@ -209,7 +209,7 @@
 	st.o	rd4, [rb16, 8]
 	set.zw	rd16, wp0, SYS_EXIT
 .ifdef	DADAO_SEMIHOST_TOHOST
-	SEMI_TOHOST
+	SEMI_TOHOST_EXIT
 	swym	0
 .else
 	trap	cfx_hmon, (SEMIHOST_TAG + SYS_EXIT)
@@ -594,7 +594,7 @@ __pad_fail:
 	st.o	rd23, [rb16, 8]
 	set.zw	rd16, wp0, SYS_EXIT
 .ifdef	DADAO_SEMIHOST_TOHOST
-	SEMI_TOHOST
+	SEMI_TOHOST_EXIT
 	swym	0
 .else
 	trap	cfx_hmon, (SEMIHOST_TAG + SYS_EXIT)
