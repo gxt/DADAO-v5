@@ -329,39 +329,10 @@
 - 同文件冲突时，后完成者以 master 为 base **重导出补丁**（整文件补丁禁手工拼接）。
 - 节点综合可并行，但槽位 owner 分开、载荷目录不同。
 
+## 已转任务（索引）
 
-## 已转任务（归档）
+> 原「待立任务」的条目已全部转任务；这里只留一行索引（正文在任务书里，不重复）。
 
-> 2026-12-04 从「待立任务」移入；内容仅为追溯，任务本身见各条 `→`。
-
-### N12. 长仿真「证明它还在跑」的心跳（**待办**，已裁 A+C）
-
-- **问题**：单例内部零信息（只有 `ps` 和完成行），无法区分「慢」与「挂死」。已核事实：chipyard/Verilator 的 `trace_count`/`+cycle-count` 只在结束时打印，`+verbose` 是逐周期 printf（代价过高）；gem5 stats 只在结束时写 `m5out/stats.txt`。
-- **已裁（用户 2026-11-29）**：**不允许改 chipyard `TestDriver.v`**（B 否决，sim md5 与冻结基线不动）；采用 **A + C**，频率 **60 s**，落运行期日志。
-  - **A**：宿主 runner 每 60 s 写一行 JSONL（在跑例 + 已跑时长 + `/proc/<pid>/stat` utime + `semi.out` mtime）；
-  - **C**：gem5 `configs/dadao/se_timing.py` 用分块 `m5.simulate(chunk)` 循环，每块打印 `curTick()`（零 C++ 改动）；
-  - **D**：三种心跳统一格式 `ts / task / case / cycles_or_utime / eta`，由看板汇总。
-- **判据**：① 心跳不改仿真结果（chipyard 只写 stderr、不进 `semi.out`；gem5 走配置层分块）；② 降速 < 1%（开/关对比）；③
-**→ 已转 `m20-infra-037`（已验证）** 必须能区分「慢」与「挂死」（最近 N 分钟周期/utime 增量 = 0 ⇒ 判挂）；④ 与单二进制纪律兼容。
-
-### N15. `tests/inst.yaml` 的 `platforms:` 字段去留（**已裁 B**；用户 2026-12-04）
-
-- `m15-infra-001` 已把机型/引擎/套件的真源迁到 `contracts/machine.yaml` + `exec-envs.yaml` + `tests-matrix.yaml`，但 `tests/inst.yaml` 里 **273 处 `platforms:`** 仍在，与 `exec-envs.yaml` 的 `engines` 语义重叠。
-- 待裁：① 保留（改名 `engine`/`mode`）还是废弃、用例适用范围统一用 per-case `profiles:`；② `user`（qemu-user / gem5-se）在执行环境契约里已归独立 env，是否还需 per-case 标注。
-
-**裁定（用户 2026-12-04，B + 语义细则）**：废弃 `platforms:`，改 per-case `profiles:`，取值 `tiny` / `vast` / `user`，并逐条重判 `system`（不做批量映射）：
-
-- `tiny`：Kaiwu-Tiny FS，**只能裸机/内核**，不得与 `user` 组合。
-- `vast`（单独）：Vast 上**裸机**跑，不需要内核。
-- `vast` + `user`：**需要在 Vast 上启动内核**后再跑用户态程序（也覆盖 qemu-user / gem5-se 的用户态执行）。
-- `user` 本身隐含 `vast`：校验器须拒绝「只有 `user` 没有 `vast`」；`tiny` + `user` 非法。
-- 引擎/模式不再写在用例上，由 `contracts/exec-envs.yaml` 决定。
-**→ 已转 `m20-testcases-057`（已验证）**
-
-### N18. `tests/inst` 头注释模板化（**已裁 A**；用户 2026-12-04）
-
-- 272 个文件的头注释重复约 3,780 行（占 13%）；收益最大但会引入生成器。
-- 需用户先定「只统一字段」还是「加自动生成」。
-
-**裁定（用户 2026-12-04）**：**只统一字段、尽量缩减、不引入生成器**。字段名/顺序/必填项统一，用静态检查保一致；头注释
-**→ 已转 `m20-testcases-058`（已验证）**保留人工说明，不做生成。落点 `m20-testcases-058`。
+- N12 长仿真心跳 A+C → `m20-infra-037`（已验证）
+- N15 `tests/inst.yaml` 的 `platforms:` 去留 → `m20-testcases-057`（已验证）
+- N18 `tests/inst` 头注释模板化 → `m20-testcases-058`（已验证）
