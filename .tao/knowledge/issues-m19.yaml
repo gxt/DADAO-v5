@@ -138,7 +138,7 @@
   scope:
   - chipyard
   milestone: M19
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M19
+  resolved_by: 'm19-chipyard-027（已验证）：删除 `raTopData`/`raOldestData` 两个专用 tap，`top`/`oldest` 改为 `topReg`/`prevTop`/`oldestReg` 寄存器维护，`ra` 回到 1 读 1 写。routed 实测两根 1025 网 → 0，LUT −1606、FF +205；功能 58/58、周期 21 类 +0、RASOF/RASUF 精确异常。50 MHz +0.924（改前同 flow +1.489，放置主导）留 m19-chipyard-026 收敛。'
   title: '【P2】RAS 读侧实现缺陷：`ra` 被做成 3 读口（操作数 + `raTopData`/`raOldestData` 两个专用 tap），而规范只有 1 读 1 写（`ra0` 为 RACNT/MRPTR，`ra1-63` 为 RegRAS、`ra63` 恒为栈顶）。每个 tap 是一整棵 64 位 64:1 mux，代价约 2×1024 LUT 与两根 1025 负载的高扇出网（`_ras_io_topIdx[0]`/`_ras_io_oldestIdx[1]`，100 MHz routed 实测），且模 63 索引折算直接挂在 mux 选择端。top/oldest 可由寄存器维护（写入值已知，POP 用影子寄存器），应回到 1 读口。由 m19-chipyard-027 修复。'
