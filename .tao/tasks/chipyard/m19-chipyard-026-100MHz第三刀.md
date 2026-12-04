@@ -118,6 +118,14 @@
 - **验收**：`aluSel`、`E[0]`、`_ras_io_*Idx` 等控制网在 routed 后 **≤256 负载**；关键路径上无 `fo > 256`；面积增量记录（LUT 增幅 ≤3%）
 - **`_GEN_120`（gewu，1023 负载）**：`causeId` 比较位（驱动 `sourceMask`/`asyncIntrMask`/`scratch` 等宽掩码的更新）。已核查 `sourceMask` 的 8 个实例（`_0_0…_1_3`）是 **8 个独立 64 位掩码（512 FF；D 共享、CE 各自不同）**，**不是重复存储，不可合并**；只复制条件驱动 LUT，不改 D/CE 结构。
 
+**重要：上述名字都是「重建层次」后的网表名，不是 RTL 端口/信号名**
+
+- 合成用 `synth_design -top DigitalTop -part xc7k325tffg900-2 -directive runtimeoptimized`，**未指定 `-flatten_hierarchy` ⇒ 默认 `rebuilt`**：Vivado 先整体展平优化再重建边界，**模块端口 ≠ RTL 端口**
+- 证据：`core/gewu` 的边界端口里出现 `E[0]`（1 位，驱动 463 个 `wb*_reg/CE`）、`state[0]_i_2_0`、`qCount[3]_i_150` 这类名字；`GewuFile` 的 RTL IO 里**没有** `E`
+- ⇒ `aluSel`/`E[0]`/`_GEN_120`/1025 网都是**优化后**的网；追 RTL 名字无意义，修复必须在网表/约束层：`max_fanout` 打在**驱动 cell**上、或对 `GewuFile`/`WumingRegFile` 加 `keep_hierarchy`（会牺牲部分优化）
+- **本刀必做的一次诊断实验**：用 `-flatten_hierarchy none` 重综合一次（只出报告，不做完整 P&R），确认这些高扇出在 RTL 边界下是否仍存在；若主要来自 `rebuilt` 的跨模块合并，则策略应改为「控制合并 + 分片复制」而不是纯 RTL 改写
+- 另：`runtimeoptimized` 只是编译时间优先，**从未在本设计上做过 synthesis directive 扫描**；本刀应至少比较 `default` / `PerformanceOptimized` / `AreaOptimized` 三种（同一 RTL，看 WNS 与 LUT）
+
 ### RAS 读口收敛（用户 2026-12-04 裁定为实现缺陷 → 由 `m19-chipyard-027` 承接，本刀之前必须完成）
 
 > 「`ra` 为什么是三读？不是一读吗？」
