@@ -302,6 +302,11 @@ def build_and_run(prog, tools, work_dir, timeout, verbose=False):
         if os.path.exists(stale):
             os.remove(stale)
     machine_args = ["-machine", "kaiwu-vast,bootrom-image=" + tools["bootrom"]]
+    # `-d cpu` needs a bounded window (ISS-465 / run_group.check_debug_window).
+    # Keep the reset/bootrom window and the loaded body window: check_bootrom()
+    # needs both the RESET_PC block and a RAM/hypv block.
+    dfilter = "0x%x+0x%x,0x%x+0x%x" % (
+        RESET_PC, PROFILE["bootrom_size"], PROFILE.entry, 0x20000)
     cmd = [
         tools["qemu"],
         *machine_args,
@@ -311,6 +316,7 @@ def build_and_run(prog, tools, work_dir, timeout, verbose=False):
         "-display", "none",
         "-nographic",
         "-d", "cpu",
+        "-dfilter", dfilter,
         "-D", cpu_log,
     ]
     res.cmdline = " ".join(cmd)

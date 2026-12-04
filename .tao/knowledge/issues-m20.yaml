@@ -1686,7 +1686,7 @@
   milestone: M20
   status: closed
   closed_in: M20
-  resolved_by: m20-chipyard-018（2026-12-04，部分关闭：定位为改前 bootrom 只 `cfx2rd cg15 rc4` 轮询、未 W1C ack 源 pending；hmon_vast.S 与 node_probe_prelude 在 DMA 完成后写 `cfx_pmem cg16 rc18` 清 bit0 两处修复 + 静态注入红/绿；QEMU `dadao_async_pending_summary` 注释明确 `dma_status` W1C 不是 ack（ADR-0064 D3）。运行时 bit32 复测因共享 qemu 二进制现场行为与源不一致，明确转入 open 的 `ISS-m20-720`（标题点名 450 探针、落点写明重建后复测））
+  resolved_by: m20-chipyard-018（2026-12-04，静态修复：定位为改前 bootrom 只 `cfx2rd cg15 rc4` 轮询、未 W1C ack 源 pending；hmon_vast.S 与 node_probe_prelude 在 DMA 完成后写 `cfx_pmem cg16 rc18` 清 bit0 两处修复 + 静态注入红/绿；QEMU `dadao_async_pending_summary` 注释明确 `dma_status` W1C 不是 ack（ADR-0064 D3）。运行时 bit32 复测因共享 qemu 二进制现场行为与源不一致，明确转入 open 的 `ISS-m20-720`（标题点名 450 探针、落点写明重建后复测））；运行时复测通过（m20-qemu-009，2026-12-04）：共享 qemu 按源重建（`helper.c` 强制重编译+重链，md5 前后同为 `8fb1d5bb…`）后，自建 PMEM DMA 探针读 `cfx_hart cg15 rc5` bit32 ack 前 = `0x1_0000_0000`、`cfx_pmem cg16 rc18` W1C 后 = 0，`cg16 rc17` ack 前 1/后 0；等价的 bootrom-无-ack 变体使入口 bit32 置位（复现原残留），恢复 ack 后归零 ⇒ **完全关闭**（静态修复与运行时行为一致）
   title: '【P3】async `src_pending`（cfx_hart cg15 rc5）的 bit32（PMEM_DMA）在 ack / 进入后仍有残留：
     m20-qemu-007 探针 async 段读到 `src_pending` 带 bit32 且 `cg16 rc18` ack 后仍在，疑似 bootrom 遗留
     pending。当前被「进入后 mask 全 1」封住、不触发重入，不影响本任务断言，但属待定位的模型/交付状态残留。
@@ -1996,7 +1996,7 @@
 - id: ISS-m20-720
   scope: ['qemu', 'infra']
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-qemu-009（2026-12-04：按源重建共享 `.work/build/qemu/qemu-system-dadao`（`make build-qemu` + 强制重编译 `target/dadao/helper.c` 并重链，md5 前后同为 `8fb1d5bbd937e459c44f777f417bfa60`）后复测：`cfx_pmem cg16 rc17` 自建 DMA 完成后按源置 1、W1C ack 后归 0，`cfx_hart cg15 rc5` bit32 随之置/清，未再出现「读数串位」；原「二进制与源不一致」判断不成立（重建产物前后 md5 相同），018 观察到的入口残留实为 bootrom 未 ack，018 静态修复后运行时入口 bit32 已为 0。证据：运行期证据 `run.sh` 的 bootrom-无-ack 与 probe-无-ack 两段注入红/绿）
   title: 【P3】主控机共享 qemu 二进制（`.work/build/qemu/qemu-system-dadao`，2026-12-03 21:12）对 `cfx_pmem cg16` 的现场行为与 `.work/source/qemu` 源不一致：源里 `dadao_pmem_dma_complete` 置 `pmem_dma_pending`、`cg16 rc17` 读回该字段（`helper.c:2561/2744`），但同一二进制上自建 DMA 完成后读 `cg16 rc17` 返回 0、`cg16 rc16/rc17` 读数像串到别的寄存器；`tests/arch/pmem` 的 ack 槽仍全绿（说明至少写路径/部分读路径可用）。调用方（`m20-chipyard-018` 的 ISS-450 探针）因此无法复现 bootrom 遗留 pending。落点：qemu 单写者按 manifest base `replay_source.sh qemu`→`build-qemu`→`install-host` 重建共享二进制后复测；若重建后仍不一致，按源/二进制对读定位。
