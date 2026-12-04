@@ -12,90 +12,15 @@
 
 # 未决项
 
-## `check-arch-smoke` 与 `check-arch` 的代表集重选（**待办**；用户 2026-11-22 选 A）
-
-- 现状：smoke/arch 共用同一代表集，`cache-model=off`；cfx5 的 `on` 用例走按需 `check-arch-vast`，RTL 仿真不进 L2/L3。
-- 待办：`tests/arch` 成型后重选 smoke 代表集——不需要多、覆盖面稍广、**三个平台分开**（QEMU/gem5/RTL 各自代表），并控制时长（QEMU smoke ≤5 min）；选完由用户确认再立任务，现在不预选。
-
 # M19
 
 > **定位**：FPGA-Tiny（Genesys2 `XC7K325T`，无 DDR、裸机）——先打通 Vivado 流程 + 板上签名回传 + 真实周期/资源实测；**第一次只上 wuming**。任务与状态见 `milestones-m19.md`，open issue 见 `issues-m19.yaml`。
-
-## 已定口径
-
-- **spec 变更记录写法（用户 2026-12-04）**：版本与变更记录条目**不写章节号**（禁 `§x.y`）、**不写「某章节同步」**；只写改了什么内容。门控由 `check_spec_changelog` 断言。落点 `m20-spec-016`。
-
-- **目标板卡 / 器件**：Genesys2（Digilent），`XC7K325T-2FFG900C`（Kintex-7，-2 速度等级）；**50,950 logic slices**（≈203,800 LUT6 / 407,600 FF）、**445 × RAMB36 = 16,020 Kb ≈ 1.91 MiB**、840 DSP、板载 **1 GiB DDR3**（32-bit / 1800 Mbps）、32 MiB 配置 Flash。
-- **BRAM 记账（64 位宽：1 块 RAMB36 = 4 KiB）**：主 SRAM 256 KiB = 64 块 + ROM 8 KiB = 2 块 + hmon SRAM 8 KiB = 2 块 ⇒ **68 / 445（15.3%）**，余 377 块。
-- **Tiny 软件布局（2026-11-27 已定）**：
-  - **Boot = TL ROM 8 KiB**（`0xFFFF_FFFF_0000`）：power `0x0000–0x07FF`、hmon 源 `0x0800–0x13FF`、table `0x1F00`；不是 ITCM 取指口；
-  - **hmon SRAM 8 KiB**（`0x0FFF_0000_0000`）：code `0x0000–0x0BFF`、data `0x0C00–0x0CFF`、stack `0x0D00–0x1FFF`（SP=`0x2000`）；
-  - **主 SRAM 256 KiB**（`0xFFFF_FF00_0000`）：VERSION@0x00、MAILBOX@0x20、EXIT_BLOCK@0x30、DUMP@0x800（0x800，`pt_regs`）、SIGNATURE@0x1000（0x800）、**ENTRY/raw@0x2000**；
-  - guard_lo `0x38000–0x39000`、**STACK `0x39000–0x3F000`（24 KiB，SP=`0x3F000`）**、**MemRAS `0x3F000–0x40000`（4 KiB，MRPTR=`0x40000`）**；MemRAS 与栈之间不设 guard_hi。
-- **空间预算（实测/估计）**：`tests/inst` 单镜像 ≈40 KiB；Embench 实测最大 **66.2 KiB**（`nsichneu` O0）；栈建议 16 KiB、堆建议 32 KiB ⇒ 峰值 ≈ **114 KiB < 256 KiB**。
-- **目标时钟（2026-11-29 已定）**：目标是 **100 MHz**；综合/时序评测同时给 **50 MHz 与 100 MHz** 两档，100 MHz WNS ≥ 0 为通过判据（50 MHz 为回退档）。
-- **特殊 0 号移出寄存器堆（2026-11-30 已定）**：`rd0`/`rb0`/`rf0`/`ra0` 的特殊语义**不放在寄存器堆内部**；寄存器堆只做纯阵列，特殊语义在操作数选择/写回层单独处理（RAS 状态归 RAS 模块，FCSR 独立模块）。纳入 `m19-chipyard-013`。
-- **寄存器堆端口（2026-11-30 已定）**：四个 bank **完全分开**（bank 专用端口），`rd`/`rf`/`rb` 为 **2 读 1 写**、`ra` 为 **1 读 1 写**；超预算的冷指令（`cs.*` 三读、`rrrr` 双写、FMA 三读）用 +1 拍串行化。评测任务 `m19-chipyard-013`。
-
-- **VERSION 写者（2026-11-28 已定）**：`VERSION=1` 由**宿主测试工具**（`tools/testcases` 的镜像构建/运行脚本，在交付模拟器前写平坦镜像）写入；三平台装载语义不变，天然一致。
-- **已知漏项**：chipyard 的 `fpga/fpga-shells/xilinx/` **没有 Genesys2**（只有 vc707/arty/arty_a7_100/nexys_video/vcu118/zcu102/alinx_axku040）⇒ 需新写 shell。
-
-## N10. CFX 审计保留的未决项（**已裁**；`cfx_pmem_exist` 位图 + 条件寄存器）
-
-> 2026-12-04 审计：IPI、TLB fill、UART 实例语义均已解决。`cfx_pmem_exist` 用户裁定：
-
-- **位图**：`cfx_pmem_exist`（cg8 rc0，RO，64 位），bit i = 区域 i 存在；
-- **条件寄存器**：`cg12/13/14` 仅对 exist 置位的 rc 可访问，否则 **CFXREG**（不再固定 64×3 个寄存器）；
-- **删除**「最多支持 64 个不连续 PM 区域」的表述；
-- PM 区域数 = `popcount(pmem_exist)`（SBI TODO 同步定稿）。
-- 落点：`m20-spec-015`（spec）+ 引擎实现任务（待建）。
-
-## N44. TSI ↔ cfx_power 的交互（**已定 2026-12-01**）
-
-- **已定（用户 2026-12-01）**：
-  - 选 **A = SRAM mailbox**：host 经 TSI 写 SRAM 握手字，power 轮询；不新增 TL 从口/CSR 窗口。
-  - **magic = `0xDADA_0000_0000_ADAD`**（64 位，写满 `MAILBOX` 8 B；用户 2026-12-01 最终值）。**刻意不用对称值**：高半 `0xDADA0000`、低半 `0x0000ADAD`：字序写反、字内字节序反、乃至逐字节全反转都会得到不同值，从而**提早暴露**、停在轮询；内存字节序（大端）= `DA DA 00 00 00 00 AD AD`。
-  - **`VERSION` 宽度 = 8 B**（用户 2026-12-01 确认，spec 原「推定」转正）。
-  - **轮询不到时无限等待**（不设超时、不 park 标记）。
-  - **Kaiwu-Tiny 下 TSI 只允许读写 `cfx_power` 的 SRAM**；BootROM / hmon SRAM / 其它 cfx 一律拒绝（host 不得改固件）。
-- **写入顺序（spec 已写死）**：payload → `VERSION=1` → `MAILBOX` 低半 `0x0000ADAD` → 高半 `0xDADA0000`；`MAILBOX` 是最后提交字，power 只比较完整 8 B；未满足则停在轮询，不复制 hmon、不跳应用。
-- **约束**：TSI 是 TL master，不能直接写 cfx cg/rc；Tiny 无 MMIO 窗口；TSI 无中断线，power 只能轮询。
 
 ## N46. `cfx_uart`（**开启已定；仅剩寄存器表待补**）
 
 > 2026-12-04 审计：开启决定已落地——Vast 实现 `cfx61`（UART32/33 + `cg16` 中断面）、Tiny 不实现；`exist=1` 与矩阵一致；物理 USB-UART 归 TSI，Tiny 不实例化 `cfx_uart`，无复用冲突。
 
 - **仍成立**：`DADAO-12 §4.11` 对 UART32/33 只写「参照硬件协议」，**无寄存器字段/波特率/status 定义**，也没有对应的 UART 契约。Linux 驱动已迁（`m20-linux-001`），但 spec 正文仍空。需补寄存器表并考虑是否新立 UART 契约。
-
-## M19 目标调整：50 MHz 优先，尽快打通 FPGA 上板通道（用户 2026-12-02）
-
-- **已定**：M19 的近期目标改为 **50 MHz 打通 Genesys2 上板测试通道**；100 MHz 收敛**暂缓**（数值保留，不作为当前判据）。
-- **依据**：018（fpSlow rounder `split=2`）落地后，无 shell 50 MHz 已 **+0.147**（TNS 0）；带 shell + Explore 在 017 RTL 上是 +0.024，018 合入后预计 ~+0.8 ns，足够支撑上板。
-- **优先级重排**：① 018 合入后的 50 MHz 单档重测；② `m19-fpga-002`（板级构建）收尾；③ TSI 端口配置（`m19-chipyard-019`）；④ UART 引脚接线 + 宿主工具真机往返（`m19-fpga-004`）；⑤ power 握手固件 + 端到端（`m19-fpga-005`）。
-- **100 MHz 相关的三刀（live 译码/写回锥、fpSlow 段 C、写回 mux 重组）登记为后续，不排进当前批次。**
-
-## M19 时序收敛批次：暂停点（用户 2026-12-02）
-
-- **已定**：`m19-chipyard-018`（fpSlow rounder split=2）的 100 MHz 结果回来后，**不立刻派下一个时序任务**（019）；等 **M20 的 chipyard 任务完成**后再继续。
-- **本批次可收尾的部分**：018 仍走完「复核 → 合入 → 台账」，不新派 019。
-- **继续条件**：M20 `m20-chipyard-008`（Vast power 超时/孤儿进程）与 `m20-chipyard-009`（Vast cfx_power cg6 块 1，等 `m19-chipyard-016`——已于 2026-12-02 合入，依赖已解除）全部完成。
-- **期间可做（不新增 RTL 任务）**：契约批量更新（`ISS-546`，等 018 周期定稿）、docs/知识沉淀、issue 复核。
-
-## N49. Genesys2 上板：参考复用与目录（用户 2026-12-02）
-
-- **`.cache/refs/vivado-risc-v` 的代码允许复用**（用户明确放开；该仓库 MIT，保留版权声明）。借鉴其工程组织：`board/<板名>/` 放板级常量（part/board part/flash/时钟）+ 每版本的 Vivado Tcl + XDC；顶层用 Tcl 建工程。
-- **不照搬其 Block Design**：它是 BD + RocketChip IP + MIG/DDR + AXI SmartConnect；Tiny 无 DDR、无 PCIe，只需 `DigitalTop` + 时钟 + UART。
-- **时钟用原语不用 IP**：`IBUFDS` + `MMCME2_ADV`（chipyard `Series7MMCM` 同款），200 MHz 差分（AD12/AD11）→ 目标频率；避免 clk_wiz IP 与 BD。
-- **TSI over UART 不需要厂商 UART IP**：testchipip `UARTToSerial`（`UARTRx`/`UARTTx` + `div = clockFreq/baud`）+ `TSIToTileLink` + `SerialWidthAdapter` 均为纯 RTL；宿主 `uart_tsi` 按 8N1 直连。参考仓库的 `uart.v` 是 AXI4-Lite 控制台 UART，与 TSI 无关，Tiny 也不需要（`cfx_uart` 已自带 MMIO UART）。
-- **目录**：仓库根 `fpga/genesys2/`（板级常量、XDC、薄 wrapper、build/program tcl、README、NOTICE）；chipyard 侧只加 config fragment（`WithUARTTSIClient`）到 `DadaoConfigs.scala.patch`。
-- **板级事实（来自该仓库 `board/genesys2/`）**：器件 `xc7k325tffg900-2`、board part `digilentinc.com:genesys2:part0:1.1`、系统差分时钟 AD12/AD11 200 MHz（LVDS）、复位 R19、风扇 W19、USB-UART TXD=Y23/RXD=Y20（LVCMOS33）、Flash `s25fl256s` 32 MiB SPIx4。
-
-## N50. 板上 semihosting 通路：A（guest 直接写 tohost）（用户 2026-12-03）
-
-- **先选 B（hmon 转发），后改 A**。改的理由是 B 在现语义下**没有触发入口**：spec `Kaiwu §4.3` 规定 semihosting（`immu18 ∈ [0x3FF00,0x3FFFF]`）在**译码阶段短路**、根本不进任何 cfx 向量，hmon 收不到它；要在 hmon 转发就得改 ABI 或改译码短路语义。
-- **A 的实现口径**：guest 侧运行时直接写 `tohost@0x110`（device `0xFF`、大端、参数块 `0x140` 8×64）并轮询 `fromhost@0x118`；**不进 trap 路径**。仿真侧保持 trap/DPI（两条路并存，与 `m19-spec-005` 一致）。
-- **板上语义**：`dpi_stubs` 的 `resp_valid=0` 只在「板上仍走 trap semihosting」时才会死锁；A 方案下板上不产生这种状态。该限制已在 `fpga/README.md` 的 Known pitfalls 里写明。
-- **验收边界**：A 的端到端只能在板上验（`m19-fpga-004/005`）；仿真侧用单元级 mock（内存镜像 + 应答桩）验客户端逻辑。
 
 ## N51. M19 剩余三条裁定（用户 2026-12-03）
 
@@ -111,8 +36,6 @@
 
 # M20
 
-> **派发约束（用户 2026-12-04）**：M19 正在改 `tests/**`（`m19-testcases-*` 在跑），**M20 的 testcases 任务暂缓派发**（2026-12-04 已解除：M19 相关 tests/inst 改动已收尾，056/057 已派；058 待 057 合入后派，避免同改 `tests/inst`）。`m20-infra-037`（心跳）**不暂缓**（用户 2026-12-04），已派单，且只覆盖长跑入口（不含 `run_arch`/`run_inst_tiny`）。`m20-infra-026/027` 不改 `tests/**`，可继续。
-
 > **定位（用户 2026-11-25 重定）**：把当前能修的 issue 修完 + 定四方差分与夜跑基准；原「gem5 Minor + wuqing」已移入「待立册 → 流水线核」。
 >
 > 本册**当前无待裁项**：任务面与状态见 `milestones-m20.md`；open issue 见 `issues-m20.yaml` 与 `issues-left.yaml`。
@@ -120,7 +43,7 @@
 # 待立册
 
 > 两类：**方向**（还缺里程碑或前置条件）与**待立任务**（已定方向/已批准，只差任务书）。
-> **2026-12-04 起**：「待立任务」不再常驻——已定事项当场立册；确有短暂中间态时写在本节，**当天必须转任务或删**。历史条目见文末「已转任务（归档）」。
+> **2026-12-04 起**：「待立任务」不再常驻——已定事项当场立册；确有短暂中间态时写在本节，**当天必须转任务或删**。
 
 ## 方向（等里程碑）
 
@@ -189,9 +112,7 @@
 
 ## 裁定与索引
 
-> 2026-12-04 清账：原「待立任务」节的 N12/N15/N18 已全部转任务并验证，条目移到文末「已转任务（归档）」；本节只保留裁定与索引。
-
-> 2026-12-04 核对：本节原有 3 项（N12/N15/N18）均已转任务并验证，见各条末尾 `→`；本节现在应为空，新的「已定方向、只差任务书」事项才写入。
+> 本节只记**仍有效**的裁定；已落 spec/任务书且执行完毕的条目一律删除（git 历史可回溯）。
 
 ### N50. M20 收尾口径（2026-12-03，用户裁定）
 
@@ -199,24 +120,6 @@
 - `m20-linux-010`（defconfig 缺 SYSVIPC/NET，`ISS-100`）在 M20 做。
 - 只有「需用户裁定 / 外部依赖 / 明确不可修」的 issue 才可留到 M21，并逐条写明理由。
 - `raise-race` livelock 已立 `ISS-m20-380`。
-
-### N51. M20 待建任务 backlog（2026-12-03，防丢）
-
-判据：用户要求「能修的 issue 全修」+ ABI 审计裁定。以下任务书已于 2026-12-03 建好并合入（`N51` 保留为索引）：
-
-1. `ISS-m20-161`（futex 证据脚本注入覆盖默认日志）
-2. `ISS-m20-301`（`check_cfx02_regs.py` 期望表旧寄存器图）
-3. `ISS-m20-281`（`SYS_ISTTY(1/2)` 三平台不一致）
-4. **qemu/gem5 ABI 非破坏批**（D16 `sigaction.sa_mask`、D17 `sin6_scope_id`、D18 `getsockopt` 端序、D19 `MINSIGSTKSZ`（qemu/gem5 侧）、D20 `target_shminfo`）——一份任务书
-5. **kernel/musl/picolibc 收尾批**（D01 `MINSIGSTKSZ`（kernel）、D02 `ucontext_t` 对齐、D06 picolibc `rusage`）——一份任务书
-
-已有任务书但未派：`m20-gem5-017/018`、`m20-infra-026`、`m20-llvm-010`。
-
-### N52. 语义裁定（2026-12-03，用户）
-
-- **`SYS_CLOSE(1/2)`：A = no-op**——关闭标准句柄返回 0，句柄仍可写；qemu/gem5 改为不释放，chipyard 现状即 no-op。落 `contract-semihosting §3`。
-- **`SYS_ELAPSED`/`TICKFREQ`：A = 允许宿主时钟**——契约明确 QEMU 可返回宿主时钟、gem5/chipyard 返回仿真 tick；测试侧改按指令数/周期自检，不逐秒比对。
-- 两者并入 `m20-integ-012`，SEE/SBI 组 **0.8.3 → 0.8.4**（Kaiwu 随 chipyard-013 的 0.4.10-rc 后再升 0.4.11-rc）。
 
 ### N53. 主会话执行纪律：禁止「说了不做」（2026-12-04，用户两次点名）
 
@@ -234,13 +137,7 @@
 - 用户裁定：**先停，做其它任务**。恢复条件与入口：从第 105 例续跑（runner 断点清单），7 例 FP 改用 chipyard/gem5 重取 oracle；板级载荷已清。
 - **2026-12-04 追加裁定**：`m19-fpga-014` **退回「未开工」**；等 M19 其它任务全部结束后，先**重新编译 picolibc 及其测试**，再上板；上轮 104/215 只作参考，不承认为证据。
 
-### N55. 100 MHz 任务单列（2026-12-04，用户裁定）
-
-- `m19-chipyard-026`（100 MHz 第三刀）**单列独占**：从派单到合入，chipyard 组件不得并行其它任务（028 uartpty、022 TSI、025 多放核、integ-005 的 chipyard 部分全部后置）。
-- qemu/gem5 侧（integ-005 的 qemu+gem5 部分）不受限，可并行。
-- 节点槽位只归 026；重跑综合前先确认无其它 chipyard 综合在跑。
-
-### N56. 修正 N55：026 可与其它 chipyard 任务并行（2026-12-04，用户裁定）
+### N56. 100 MHz 的 026 可与其它 chipyard 任务并行（2026-12-04，用户裁定）
 
 - 撤销「026 单列独占」；改为**按文件/补丁不相交并行**：026（`WumingCore`/`WumingRegFile`）可与 028（`testchipip uart.cc`）、022（TSI）、025（power/BootROM）同时进行。
 - 同文件冲突时，后完成者以 master 为 base **重导出补丁**（整文件补丁禁手工拼接）。
