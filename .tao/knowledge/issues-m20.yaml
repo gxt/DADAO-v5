@@ -1977,9 +1977,9 @@
   - gem5
   - spec
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: 'M20'
+  resolved_by: m20-integ-014
   title: >-
     【P3】semihosting 标准句柄 1/2 的 **sink 归属未在契约中定义**：RTL 侧 `SYS_WRITE(handle 2)`
     落宿主 stderr，而 qemu/gem5 把 handle 1/2 都写 `--console-out`（同 `SYS_WRITEC`）。
@@ -1990,6 +1990,9 @@
     来源：m20-gem5-018 第 1 轮复核（2026-12-04）。
     【2026-12-04 用户裁定 B：handle 1 → console、handle 2 → 宿主 stderr。RTL 现行为即 B 不改；
     qemu/gem5 的 handle2 改为宿主 stderr，契约写明，测试两路断言。落点 m20-integ-014。】
+    【m20-integ-014 闭合：`contract-semihosting §3` + `Kaiwu §5.3` 写明 B（版本不变）；qemu
+    `common_semi_std_out` 拆为 1→console/2→宿主 stderr，gem5 `callDadaoWrite` 未打开 2→`stderr`；
+    三平台两路探针 console 比 handle1、stderr 比 handle2，注入回 console ⇒ 红、还原 ⇒ 绿。】
 
 - id: ISS-m20-800
   scope:

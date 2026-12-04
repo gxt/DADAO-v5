@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/semihosting.cc b/src/arch/dadao/semihosting.cc
 new file mode 100644
-index 0000000..c17ff1a
+index 0000000..f551845
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.cc
 @@ -0,0 +1,239 @@
@@ -137,13 +137,13 @@ index 0000000..c17ff1a
 +{
 +    // A handle the guest actually opened always wins, so SYS_OPEN(":tt") (or
 +    // any other file) keeps working and the fallback cannot hijack it.  Only
-+    // an *unopened* stdout/stderr handle 1/2 is the console, i.e. the sink
-+    // named by --console-out, exactly where SYS_WRITEC / SYS_WRITE0 put their
-+    // bytes.  This is a lookup fallback, not a reservation: SYS_OPEN still
-+    // allocates its first handle from 1, so the guest-visible handle numbering
-+    // is unchanged (same ruling as m20-qemu-005; contract-semihosting §3 fixes
-+    // the SYS_WRITE parameter block but leaves the standard-handle mapping
-+    // implicit, it is the standard 0/1/2 model of the chipyard responder).
++    // an *unopened* standard handle falls back: handle 1 -> the console sink
++    // named by --console-out (exactly where SYS_WRITEC / SYS_WRITE0 put their
++    // bytes), handle 2 -> the host's stderr (contract-semihosting §3, user
++    // ruling 2026-12-04 variant B, same split as the chipyard RTL responder's
++    // WumingSemi init_gfiles()).  This is a lookup fallback, not a
++    // reservation: SYS_OPEN still allocates its first handle from 1, so the
++    // guest-visible handle numbering is unchanged.
 +    if (handle < files.size() && files[handle])
 +        return BaseSemihosting::callWrite(tc, handle, addr, size);
 +    if (handle != 1 && handle != 2)
@@ -157,9 +157,9 @@ index 0000000..c17ff1a
 +    std::vector<uint8_t> buffer(size);
 +    portProxy(tc).readBlob(addr, buffer.data(), buffer.size());
 +    DDUMP(Semihosting, buffer.data(), buffer.size());
-+    const size_t written =
-+            std::fwrite(buffer.data(), 1, buffer.size(), console);
-+    std::fflush(console);
++    FILE *sink = (handle == 2) ? stderr : console;
++    const size_t written = std::fwrite(buffer.data(), 1, buffer.size(), sink);
++    std::fflush(sink);
 +    return RetErrno(size - written, written == size ? 0 : EIO);
 +}
 +
