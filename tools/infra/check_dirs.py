@@ -239,6 +239,33 @@ def check_residue(errors: list[str], root: Path | None = None) -> None:
                 break
 
 
+def check_uartpty_links(errors: list[str]) -> None:
+    """Repository root must not hold ``uartpty<N>`` symlinks.
+
+    The testchipip UART bridge creates ``uartpty<N>`` in its process working
+    directory.  A simulation started at the repository root therefore left the
+    link in the tree (seen repeatedly); hiding it behind ``.gitignore`` is not
+    allowed.  The bridge now honours ``DADAO_UARTPTY_DIR`` (default
+    ``${TMPDIR:-/tmp}/dadao-uartpty``), so such a link at the root means a run
+    either used an old simulator or deliberately set the directory to ``.``
+    there.  Either way it is residue: report it (``iterdir`` also lists a
+    dangling symlink).
+    """
+    try:
+        entries = list(ROOT.iterdir())
+    except OSError as exc:
+        errors.append(f"cannot scan the repository root for uartpty links: {exc}")
+        return
+    for entry in entries:
+        if entry.name.startswith("uartpty"):
+            errors.append(
+                f"uartpty residue in the repository root: {entry.name} "
+                f"(a UART PTY link was written to the cwd; set "
+                f"DADAO_UARTPTY_DIR to a directory outside the tree -- "
+                f"m19-chipyard-028)"
+            )
+
+
 def _worktree_paths() -> list[Path]:
     result = subprocess.run(["git", "worktree", "list", "--porcelain"],
                             capture_output=True, text=True, cwd=ROOT)
@@ -408,6 +435,7 @@ def main() -> int:
         check_ref_paths(errors)
         check_symlink_prefix(errors)
         check_b7_ref_imports(errors)
+        check_uartpty_links(errors)
         check_task_worktree_links(errors, strict=args.strict_worktrees)
 
     if errors:

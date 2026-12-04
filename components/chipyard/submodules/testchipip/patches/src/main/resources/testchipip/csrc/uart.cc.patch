@@ -1,0 +1,86 @@
+diff --git a/src/main/resources/testchipip/csrc/uart.cc b/src/main/resources/testchipip/csrc/uart.cc
+index e119f11..f842390 100644
+--- a/src/main/resources/testchipip/csrc/uart.cc
++++ b/src/main/resources/testchipip/csrc/uart.cc
+@@ -3,11 +3,62 @@
+ #include "uart.h"
+ #include <sys/stat.h>
+ #include <fcntl.h>
++#include <errno.h>
+ 
+ #define _XOPEN_SOURCE
+ #include <stdlib.h>
+ #include <stdio.h>
+ 
++// m19-chipyard-028: the `uartpty<N>` symlink must not be created in the
++// process working directory -- a Verilator run started at the repository root
++// used to leave it there, and hiding that behind .gitignore is not an option.
++// The link directory is DADAO_UARTPTY_DIR, default ${TMPDIR:-/tmp}/dadao-uartpty;
++// it is created when missing and the resolved path is printed below.  Set
++// DADAO_UARTPTY_DIR=. only for an interactive run that wants ./uartpty<N>.
++static std::string uartpty_dir() {
++    std::string dir;
++    const char* env = getenv("DADAO_UARTPTY_DIR");
++    if (env && *env) {
++        dir = env;
++    } else {
++        const char* tmp = getenv("TMPDIR");
++        dir = (tmp && *tmp) ? tmp : "/tmp";
++        dir += "/dadao-uartpty";
++    }
++    while (dir.size() > 1 && dir.back() == '/')
++        dir.pop_back();
++    return dir;
++}
++
++// mkdir -p for the link directory (POSIX; this file already uses posix_openpt).
++static bool uartpty_make_dirs(const std::string& path) {
++    if (path.empty() || path == ".")
++        return true;
++    std::string current;
++    size_t pos = 0;
++    if (path[0] == '/') {
++        current = "/";
++        pos = 1;
++    }
++    while (pos <= path.size()) {
++        size_t slash = path.find('/', pos);
++        if (slash == std::string::npos)
++            slash = path.size();
++        if (slash > pos) {
++            if (!current.empty() && current.back() != '/')
++                current += '/';
++            current += path.substr(pos, slash - pos);
++            if (mkdir(current.c_str(), 0777) != 0 && errno != EEXIST) {
++                printf("[UART_ERR] cannot create uart pty directory %s: %s\n",
++                       current.c_str(), strerror(errno));
++                return false;
++            }
++        }
++        pos = slash + 1;
++    }
++    return true;
++}
++
+ #ifndef _WIN32
+ #include <unistd.h>
+ 
+@@ -66,7 +117,17 @@ uart_t::uart_t(const char* filename_prefix, int uartno, bool use_pty)
+         ptsname_r(ptyfd, ptyname, PTYNAMELEN);
+ 
+         // create symlink for reliable location to find uart pty
+-        std::string symlinkname = std::string("uartpty") + std::to_string(uartno);
++        std::string symlinkdir = uartpty_dir();
++        if (!uartpty_make_dirs(symlinkdir)) {
++            exit(1);
++        }
++        std::string symlinkprefix;
++        if (symlinkdir != ".") {
++            symlinkprefix = symlinkdir;
++            if (symlinkprefix.back() != '/')
++                symlinkprefix += '/';
++        }
++        std::string symlinkname = symlinkprefix + "uartpty" + std::to_string(uartno);
+         // remove in case symlink already exists
+         remove(symlinkname.c_str());
+         if(symlink(ptyname, symlinkname.c_str())) {

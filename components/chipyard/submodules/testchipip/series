@@ -1,2 +1,3 @@
 src/main/resources/testchipip/csrc/SimDRAM.cc.patch
+src/main/resources/testchipip/csrc/uart.cc.patch
 src/main/resources/testchipip/vsrc/SimDRAM.v.patch

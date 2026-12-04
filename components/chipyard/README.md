@@ -18,6 +18,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - `src/main/resources/testchipip/csrc/SimDRAM.cc`：`loadmem_memif_t::get_target_endianness()` 原固定返回 `endianness_little`，fesvr 开 `--enable-dual-endian` 后大端 ELF 仍会命中「system uses a little-endian memory system」并 throw。改为 **`+loadmem_be` plusarg 显式打开**才返回 `endianness_big`；**默认保持 little**，stock RISC-V 配置（小端）行为不变。
 - `src/main/resources/testchipip/vsrc/SimDRAM.v`：`MEM_BASE` 参数原为无位宽默认值 `0`（按 32 位有符号推断），48 位基址经 DPI 传 `longint mem_base` 会被截断；改为 `64'h0` 使其为 64 位。
 - 用途：把 `+loadmem=<elf>` 的预装通路接到 DADAO 的大端 ELF；本阶段 Tiny 配置不用 stock `SimDRAM`（主存是 banked scratchpad，见下节），补丁是为后续带 AXI 后备内存的配置准备。
+- `src/main/resources/testchipip/csrc/uart.cc`（`m19-chipyard-028`）：`uartpty<N>` 软链原建在**进程 cwd**，Verilator 仿真在仓库根启动就会留下垃圾。改为由 `DADAO_UARTPTY_DIR` 指定目录（缺省 `${TMPDIR:-/tmp}/dadao-uartpty`，目录不存在则创建），**不再写 cwd**，打印实际路径；需要 `./uartpty<N>` 的交互场景设 `DADAO_UARTPTY_DIR=.`。仓库根出现 `uartpty*` 由 L1 `check-dirs` 判 FAIL（检测，不用 `.gitignore` 隐藏）。firechip 的同名 bridge（`generators/firechip/bridgestubs/**`）不参与 Tiny/Vast Verilator 构建（生成物中没有它），未改。
 
 ## 地址图（`Kaiwu-Tiny`，`spec/Kaiwu「核内地址空间划分（测试机约定）」`）
 

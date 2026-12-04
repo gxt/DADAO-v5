@@ -353,3 +353,8 @@
   - 摘要：**Tiny `trap cfx_power` 走通用 CFXTRAP + `rfRows` 位图对齐契约（ISS-433/448）**。`WumingCore` 的 Tiny（`!useVM`）`sTrap` 分支不再把非 `cfx_hmon` 目标一律判 ILLI：保留 monitor 分支后按「reserved 或本 profile 未实现（ILLI）→ `trapDenied`（CFXPERM）→ `enterTrapTo`」阶梯（未实现含 cfx0/1/2/4/5/32，保持 Kaiwu 的 Tiny 口径；与 qemu 一致），使 `trap cfx_power` 进入 power 的 `<mode>_excp_vector`（`spec/Kaiwu`、`DADAO-12 §5.2`），与 QEMU/gem5 一致。`WumingDecoder` 的 `rfRows[2]/[3]` 由 `0x7F` 改 `0xFF`（`ftsgnj`/`fosgnj` 两格在 `contracts/opcodes.yaml` 已定义；行为原无差异，仅位图与契约不一致）。新增 L1 门控 `check-chipyard-decode`（`tools/chipyard/check_decode_bitmap.py`）：从 `contracts/opcodes.yaml` 逐 `ha` 派生 6 个 opc 行的 4 张子表位图并与补丁镜像对账，注入 `0x7F` ⇒ 红。
   - 摘要：**验证**：私有树 Tiny/Vast sim 重建（`make verilog`+Verilator，`JOBS=32`）rc=0；Tiny `trap cfx_power` 探针（向量指向落点后 trap，链例 1 点）rc=0，回退 Tiny 分支为 ILLI 的注入重建后该探针红，`cp`+md5 还原重建回绿。`check-patch-tree` chipyard 段 0 problem。
   - 执行者：engineer
+
+- **2026-12-04 `m19-chipyard-028`**
+  - 摘要：**`uartpty<N>` 不再落进程 cwd**（用户 2026-12-04：检测但不许用 `.gitignore` 隐藏）。子模块 `testchipip` 的 `csrc/uart.cc` 里 PTY 软链目录改由 `DADAO_UARTPTY_DIR` 指定，缺省 `${TMPDIR:-/tmp}/dadao-uartpty`（不存在则 `mkdir -p`），打印实际路径；设 `DADAO_UARTPTY_DIR=.` 回到 cwd（交互兼容）。firechip 同名 bridge 不参与 Tiny/Vast Verilator 构建，未改（生成物无该源文件）。L1 `check-dirs` 新增仓库根 `uartpty*` 检测（任何类型/悬空软链均 FAIL）。
+  - 摘要：**验证**：私有树 Tiny sim 重建（`make verilog` + Verilator，`JOBS=32`）后，在仓库根跑 `+uart-pty`：根目录无 `uartpty*`，链接出现在 `$TMPDIR/dadao-uartpty/uartpty0`；`DADAO_UARTPTY_DIR=.` 时回到 `./uartpty0`（据此注入 ⇒ `check-dirs` rc=1，删除后 rc=0）。`check-patch-tree`（`DADAO_SOURCE_ROOT`=私有树）/`--source-state`/`check-index-blobs`/`check-component-changelog` rc=0。
+  - 执行者：engineer

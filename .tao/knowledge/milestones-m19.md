@@ -35,13 +35,13 @@
 | --- | --- | --- | --- |
 | m19-testcases-018 | 2026-12-04 21:49 | 3–5 h | Tiny 动态堆方案 B（堆向上长、封顶 0x38000 + 4 KiB guard，sbrk 封顶） |
 | m19-testcases-017 | 2026-12-04 21:42 | 1–2 h | `trap_semihosting` 三条哨兵按交付形态收口（FPGA 正向断言帧） |
-| m19-chipyard-028 | 2026-12-04 21:26 | 2–4 h | `uartpty*` 落盘改到 `DADAO_UARTPTY_DIR`（不再写仓库根）+ 根目录检测 |
 | m19-chipyard-027 | 2026-12-04 17:42 | 6–10 h | RAS 读口收敛：`ra` 回到 1 读 1 写（top/oldest 寄存器化，ISS-m19-003） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-chipyard-028 | 2026-12-04 21:55 | `uartpty*` 落 `DADAO_UARTPTY_DIR`（缺省 /tmp），根目录残留由 `check-dirs` 判 FAIL |
 | m19-fpga-010 | 2026-12-04 21:42 | 新 semihosting bitstream（WNS **+0.819**，`b30943d3…`）+ 板级 5 槽 + inst 12/12 |
 | m19-testcases-012 | 2026-12-04 21:21 | 签名数据收口核对：`--write` 幂等（无 diff），275 镜像/4700 槽；净变化逐条归因 |
 | m19-integ-006 | 2026-12-04 21:17 | `tools/` 45 处 semihosting 收口为 cfx_hmon（35 文件）；fma/div 探针恢复退出 |
