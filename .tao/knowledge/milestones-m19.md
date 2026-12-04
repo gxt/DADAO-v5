@@ -32,6 +32,8 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-spec-008 | 2026-12-04 09:00 | 1–2 h | FPGA 形态下 `SYS_EXIT` 可返回放核轮询（语义） |
+| m19-chipyard-025 | 8–16 h | 多放核 re-arm + settle 探测（38 s → 6–8 s/例）｜**等 chipyard-024** |
 | m19-fpga-011 | 2026-12-04 08:40 | 4–8 h | 通用板级 app runner（任意 Tiny 程序 + 期望对标） |
 | m19-testcases-016 | 2026-12-04 08:00 | 2–4 h | tohost 客户端保存/恢复寄存器（009 暴露 st.o byte118 不一致） |
 | m19-testcases-014 | 2026-12-04 07:40 | 2–4 h | 77 处 semihosting 调用点 `cfx0` → `cfx_hmon` |
