@@ -161,7 +161,7 @@ def exit_seq(code):
                or_w_rb(16, 0, 0xF000), or_w_rb(16, 2, RAM_W2)]
             + load_rd(8, ADP_STOPPED_APPLICATION_EXIT) + [st_o(8, 16, 0)]
             + load_rd(9, code) + [st_o(9, 16, 8)]
-            + load_rd(16, 0x18) + [trap(0, SEMIHOST_TAG)])
+            + load_rd(16, 0x18) + [trap(3, SEMIHOST_TAG)])
 
 
 def words_to_bytes(ws):

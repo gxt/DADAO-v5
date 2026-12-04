@@ -133,7 +133,7 @@ def semi_exit(code_rd):
             + [st_o_rd(8, 16, 0)]
             + [st_o_rd(code_rd, 16, 8)]
             + [encode_rwii(0x4C, 16, 0, 0x0018)]
-            + [encode_riii(0x7F, 0, SEMIHOST_TAG)])
+            + [encode_riii(0x7F, 3, SEMIHOST_TAG)])
 
 
 # ── Assertion block (same proven pattern as 030t) ───────────────────────

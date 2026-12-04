@@ -151,7 +151,7 @@ def asm_sys_exit(code):
     words += load_rd(15, code)
     words.append(enc_st_o_rd(15, SEMI_RD, 8))
     words.append(enc_set_zw_rd(SEMI_RD, 0, SYS_EXIT))
-    words.append(enc_trap(0, SEMIHOST_TAG | SYS_EXIT))
+    words.append(enc_trap(3, SEMIHOST_TAG | SYS_EXIT))
     return words
 
 

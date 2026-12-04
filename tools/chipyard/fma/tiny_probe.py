@@ -104,7 +104,7 @@ TAIL = """
 \tset.rd\trd4, 0
 \tst.o\trd4, [rb16, 8]
 \tset.zw\trd16, wp0, 0x18
-\ttrap\tcfx0, 0x3FF18
+\ttrap\tcfx_hmon, 0x3FF18
 \t.dd.t32\t0
 \t.section .note.GNU-stack, "", @progbits
 """

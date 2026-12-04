@@ -35,7 +35,6 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m19-testcases-012 | 2026-12-04 21:08 | 1–2 h | inst 签名数据随 `tests/inst` 收口重生成 |
-| m19-integ-006 | 2026-12-04 20:46 | 1–2 h | `tools/` 侧 semihosting 调用点收口（fma/div 探针在 master 上不退出） |
 | m19-fpga-010 | 2026-12-04 18:38 | 4–8 h | 新 semihosting（经 hmon）bitstream 重建 + 板级端到端 |
 | m19-chipyard-027 | 2026-12-04 17:42 | 6–10 h | RAS 读口收敛：`ra` 回到 1 读 1 写（top/oldest 寄存器化，ISS-m19-003） |
 
@@ -43,6 +42,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-integ-006 | 2026-12-04 21:17 | `tools/` 45 处 semihosting 收口为 cfx_hmon（35 文件）；fma/div 探针恢复退出 |
 | m19-fpga-012 | 2026-12-04 18:34 | Embench 19 例上板 19/19；判据改为逐例 obs（result/correct/bss FNV），golden 变异可达 FAIL |
 | m19-chipyard-024 | 2026-12-04 17:33 | FPGA semihosting 经 hmon 转发（`cfxha==3 && 0x3FF`，开关默认仿真短路）；50 MHz +0.309 / 100 MHz −6.922 |
 | m19-fpga-013 | 2026-12-04 15:44 | ansibench 4 件 + 探针上板 6/6（5 PASS + clock probe KNOWN-DIFF）；修 SYS_CLOSE/ELAPSED/HEAPINFO 与输出块指针 |

@@ -126,8 +126,8 @@ SEMI_BLOCK = EXIT_BLOCK       # {reason, code} block inside RAM (16 MiB)
 SEMIHOST_TAG = 0x3FF00              # immu18[17:8] == 0x3FF (0x3FF00-0x3FFFF) -> semihosting trap
 
 def trap_sys_exit():
-    """trap cfx_umon, 0x3FF00 — semihosting tag (immu18[17:8]==0x3FF (0x3FF00-0x3FFFF))."""
-    return struct.pack('>I', (0x7F << 24) | (SEMIHOST_TAG & 0x3FFFF))
+    """trap cfx_hmon, 0x3FF00 — semihosting tag (immu18[17:8]==0x3FF (0x3FF00-0x3FFFF))."""
+    return struct.pack('>I', (0x7F << 24) | (3 << 18) | (SEMIHOST_TAG & 0x3FFFF))
 
 def semi_exit(code_rd):
     return [st_o_rd(code_rd, 16, 8), trap_sys_exit()]

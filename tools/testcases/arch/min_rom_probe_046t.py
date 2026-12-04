@@ -15,8 +15,8 @@ value.
 
 Spec sources (expectations derived by hand from spec/ + contracts/, never from
 the QEMU implementation):
-  - spec/Kaiwu (semihosting: entry tag immu18[17:8]==0x3FF
-    (0x3FF00-0x3FFFF), calling convention rd16/rb16/rd8, the authoritative
+  - spec/Kaiwu (semihosting: cfxha==3 (cfx_hmon) and entry tag
+    immu18[17:8]==0x3FF (0x3FF00-0x3FFFF), calling convention rd16/rb16/rd8, the authoritative
     25-service table, pc+=4 return, SYS_EXIT replaces the legacy MMIO halt).
   - .tao/adr/adr-0020-see-semihosting.md D1/D2/D3/D4/D5/D6/D8/D10/D14.
   - .tao/contracts/contract-semihosting.md -.
@@ -145,7 +145,7 @@ def exit_seq(code):
     return _prelude.exit_seq(code)
 
 
-def sh_call(num, blk_addr, cfxha=0):
+def sh_call(num, blk_addr, cfxha=3):
     """rd16 = service number; rb16 = argument-block pointer; semihosting trap."""
     return load_rd(16, num) + set_addr(16, blk_addr) + [trap(cfxha, TAG)]
 
@@ -268,15 +268,14 @@ def _semihost_tag_path():
     return build_rom(prog), b"", exp
 
 
-# -- acc 2: the semihosting tag is independent of cfxha ---------------------
-@case("semihost_cfxha_agnostic",
-      "semihosting tag is honoured with a reserved cfxha (7)",
+# -- acc 2: semihosting requires the hmon cfxha ----------------------------
+@case("semihost_cfx_hmon",
+      "semihosting tag is honoured with cfx_hmon (cfxha=3)",
       services=[0x31])
-def _semihost_cfxha_agnostic():
-    # cfxha 7 is reserved (SimRISC-11: reserved => ILLI) for a general trap.
-    # With the semihosting tag it must still be served, proving the tag decides
-    # and cfxha is irrelevant (Machine-01 / ADR-0020 D1).
-    prog = sh_call(0x31, 0, cfxha=7)
+def _semihost_cfx_hmon():
+    # contract-semihosting §1: semihosting = cfxha == 3 (cfx_hmon) AND
+    # immu18[17:8] == 0x3FF.  Other cfxha values are a general trap.
+    prog = sh_call(0x31, 0, cfxha=3)
     prog += exit_seq(0x1E)
     exp = {"exit": 0x1E, "rd8": 1000000000}
     return build_rom(prog), b"", exp
@@ -302,7 +301,7 @@ def _bank_num_rd16():
     # rd16 = TICKFREQ (0x31); rd17 = TIME (0x11).  If the hook read the wrong
     # register the responder would dispatch TIME and rd8 would not be 1e9.
     prog = load_rd(17, 0x11) + load_rd(16, 0x31)
-    prog += set_addr(16, 0) + [trap(0, TAG)]
+    prog += set_addr(16, 0) + [trap(3, TAG)]
     prog += exit_seq(0x1B)
     exp = {"exit": 0x1B, "rd8": 1000000000}
     return build_rom(prog), b"", exp
@@ -317,7 +316,7 @@ def _bank_arg_rb16():
     prog = load_rd(16, 0x08)
     prog += set_addr(16, RAM_BASE + K_SVC)
     prog += set_addr(17, RAM_BASE + K_BUF)
-    prog += [trap(0, TAG)]
+    prog += [trap(3, TAG)]
     prog += exit_seq(0x1C)
     exp = {"exit": 0x1C, "rd8": 1}
     data = {K_SVC: blk(0xFFFFFFFFFFFFFFFF), K_BUF: blk(0)}

@@ -181,8 +181,8 @@ def swym():
     return encode_oiii(0x47, 0x22, 0)
 
 def trap_sys_exit():
-    """trap cfx_umon, 0x3FF00 — semihosting tag (immu18[17:8]==0x3FF (0x3FF00-0x3FFFF))."""
-    return encode_oiii(0x7F, 0x00, SEMIHOST_TAG)
+    """trap cfx_hmon, 0x3FF00 — semihosting tag (immu18[17:8]==0x3FF (0x3FF00-0x3FFFF))."""
+    return encode_oiii(0x7F, 0x03, SEMIHOST_TAG)
 
 # ── Semihosting SYS_EXIT (ADR-0020 D8: exit port removed) ──────────────
 # The trampoline sets rb16 = SEMI_BLOCK, writes block[0] = 0x20026 and sets

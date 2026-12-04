@@ -323,7 +323,7 @@ def _ram_exec():
     # The fragment executed from RAM is the semihosting SYS_EXIT trap: the
     # main program pre-loads rd16 = 0x18, rb16 = SEMI_BLOCK and the {0x20026,
     # 0x1A} block, then stores the trap word into RAM and jumps to it.
-    fragment_word = trap(0, SEMIHOST_TAG)    # SYS_EXIT trap, executed from RAM
+    fragment_word = trap(3, SEMIHOST_TAG)    # SYS_EXIT trap, executed from RAM
     prog = load_rd(8, ADP_STOPPED_APPLICATION_EXIT)
     prog += load_rb(16, SEMI_BLOCK) + [st_o(8, 16, 0)]     # block[0] = 0x20026
     prog += load_rd(9, 0x1A) + [st_o(9, 16, 8)]            # block[1] = 0x1A

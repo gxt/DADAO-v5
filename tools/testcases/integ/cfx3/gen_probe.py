@@ -526,13 +526,13 @@ ASM_DUMP = """	@@ 签名流整段输出（SYS_WRITE，失败逐字节回退）�
 	set.rd	rd20, SIG_SLOT * SIG_SLOTS
 	st.o	rd20, [rb16, 16]
 	set.zw	rd16, wp0, 5
-	trap	cfx0, 0x3FF05
+	trap	cfx_hmon, 0x3FF05
 	br.z	{rd8}?, [rb0, __dump_done]
 	set.rb	rb16, SIG_BUF
 	set.zw	rd16, wp0, 3
 	set.rd	rd17, SIG_SLOT * SIG_SLOTS
 __dump_loop:
-	trap	cfx0, 0x3FF03
+	trap	cfx_hmon, 0x3FF03
 	add.si	rb16, 1
 	add.si	rd17, -1
 	br.nz	{rd17}?, [rb0, __dump_loop]
@@ -572,7 +572,7 @@ ASM_EXIT = """	@@ SYS_EXIT(0)（参数块 {ADP_Stopped_ApplicationExit, 0}）。
 	st.o	rd20, [rb16, 0]
 	st.o	rd0, [rb16, 8]
 	set.zw	rd16, wp0, 0x18
-	trap	cfx0, 0x3FF18
+	trap	cfx_hmon, 0x3FF18
 	swym	0
 """
 
@@ -594,12 +594,12 @@ ASM_RESERVED_HEAD = """
 	set.rd	rd20, \\ln
 	st.o	rd20, [rb16, 16]
 	set.zw	rd16, wp0, 5
-	trap	cfx0, 0x3FF05
+	trap	cfx_hmon, 0x3FF05
 	br.z	{rd8}?, [rb0, 8f]
 	set.rb	rb16, MSGBUF
 	set.rd	rd17, \\ln
 7:	set.zw	rd16, wp0, 3
-	trap	cfx0, 0x3FF03
+	trap	cfx_hmon, 0x3FF03
 	add.si	rb16, 1
 	add.si	rd17, -1
 	br.nz	{rd17}?, [rb0, 7b]
@@ -639,7 +639,7 @@ res_fail_print:
 	st.o	rd20, [rb16, 0]
 	st.o	rd12, [rb16, 8]
 	set.zw	rd16, wp0, 0x18
-	trap	cfx0, 0x3FF18
+	trap	cfx_hmon, 0x3FF18
 	swym	0
 
 @@ 运行期入口：任何同步异常落在 cfx_hmon cg4，记录后回落到本点的 landing。

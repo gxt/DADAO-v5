@@ -135,7 +135,7 @@ def semi_exit(code_rd):
             + [encode_st_o(8, 16, 0)]
             + [encode_st_o(code_rd, 16, 8)]
             + load_imm64_rd(16, 0x18)
-            + [encode_trap(0, SEMIHOST_TAG)])
+            + [encode_trap(3, SEMIHOST_TAG)])
 
 def build_probe_jump_taken():
     """Probe: jump taken → rb0 should be target address (64-bit).

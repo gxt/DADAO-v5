@@ -167,7 +167,7 @@ def code_set_semi_block():
 
 def code_exit(code):
     return (code_set_semi_block() + imm64_rd(9, code & 0xFF) + [st_o_rd(9, 16, 8)]
-            + imm64_rd(16, 0x18) + [trap(0, SEMIHOST_TAG)])
+            + imm64_rd(16, 0x18) + [trap(3, SEMIHOST_TAG)])
 
 def code_data_checks(data_vaddr, checks):
     """acc(rd18) = OR over XOR(expected, memory); FAIL(1) if acc != 0."""
@@ -179,8 +179,8 @@ def code_data_checks(data_vaddr, checks):
         words.append(ld_o_rd(17, 17, off))
         words.append(xor_o(16, 16, 17))
         words.append(or_o(18, 18, 16))
-    pass_arm = imm64_rd(16, 0) + [st_o_rd(16, 16, 8)] + imm64_rd(16, 0x18) + [trap(0, SEMIHOST_TAG)]
-    fail_arm = imm64_rd(16, 1) + [st_o_rd(16, 16, 8)] + imm64_rd(16, 0x18) + [trap(0, SEMIHOST_TAG)]
+    pass_arm = imm64_rd(16, 0) + [st_o_rd(16, 16, 8)] + imm64_rd(16, 0x18) + [trap(3, SEMIHOST_TAG)]
+    fail_arm = imm64_rd(16, 1) + [st_o_rd(16, 16, 8)] + imm64_rd(16, 0x18) + [trap(3, SEMIHOST_TAG)]
     words.append(br_nz(18, 1 + len(pass_arm)))   # -> fail arm
     words += pass_arm                            # PASS (exit 0)
     words += fail_arm                            # FAIL (exit 1)

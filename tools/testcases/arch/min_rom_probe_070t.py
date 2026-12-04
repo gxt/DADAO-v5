@@ -211,7 +211,7 @@ def semi_exit(code_rd):
             [st_o_rd(8, 16, 0)] +
             [st_o_rd(code_rd, 16, 8)] +
             load_imm64_rd(16, 0x18) +
-            [trap_ciii(0, SEMIHOST_TAG)])
+            [trap_ciii(3, SEMIHOST_TAG)])
 
 
 # ── ROM assembly ───────────────────────────────────────────────────────

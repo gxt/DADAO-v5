@@ -508,7 +508,7 @@ def emit_sys_exit(code_rd):
     words.append(encode_st_o_rd(code_rd, 16, 8))
     # rd16 = SYS_EXIT; trap with the semihosting tag
     words.extend(emit_load_imm64_rd(16, SYS_EXIT))
-    words.append(encode_trap(0, SEMIHOST_TAG))
+    words.append(encode_trap(3, SEMIHOST_TAG))
     return words
 
 # ---------------------------------------------------------------------------

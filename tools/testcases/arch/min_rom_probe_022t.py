@@ -121,7 +121,7 @@ def semi_exit(code_rd):
             + [st_o_rd(8, 16, 0)]
             + [st_o_rd(code_rd, 16, 8)]
             + [set_zw_rd(16, 0x0018)]
-            + [trap(0, SEMIHOST_TAG)])
+            + [trap(3, SEMIHOST_TAG)])
 
 # ── Terminators and ROM builder ───────────────────────────────────────
 

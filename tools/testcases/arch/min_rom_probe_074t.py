@@ -153,7 +153,7 @@ def fence():
 
 
 def trap_sys_exit():
-    return encode_oiii(0x7F, 0x00, SEMIHOST_TAG)
+    return encode_oiii(0x7F, 0x03, SEMIHOST_TAG)
 
 
 def load_imm64_rd(rd, val):
