@@ -233,3 +233,11 @@
 - **2026-12-03 `m20-linux-009`**
   - 摘要：**用户返回前再建立 cfx 上下文（`ISS-m20-086`；同根消除 `ISS-m20-110` 的用户返回 `0x82`）**。`inner_cfx_code` 是 hart 属性、软件不可写：睡在 S-mode handler（页故障通道取 `mmap_read_lock`/`GFP_KERNEL`）的任务把 hart 留在 `cfx_smon`，下一个返回用户的任务在寄存器文件已是用户现场后才被 `escape cfx_umon` 以 CFXESC 拒绝，supv 入口只能具名停机（`die mode=2 code=0x82`，用户 SP）。`dadao_umon_enter_user` 在写出口意图前读 `cfx_hart cg8 rc1`；若为 `cfx_smon`/`cfx_hart`，先以 supv→supv `escape` 回到 `cfx_umon`（与一次性 `dadao_umon_bootstrap` 同一转移），再恢复现场并 `escape cfx_umon`；未知 cfx 交给原路径具名。新增 K4 stack S8 与 `mode_switch_probe.py`：把 hart 留在 `cfx_smon` 后进用户，要求用户态的 trap 回来说明 `prev_run_mode=user`；回退再建立 ⇒ `cause=CFXESC` + `die mode=2 code=0x82`，`cp`+md5 还原回绿。生产路径仍无 `trap` 返回，ADR-0066 D1/D2 不变。
   - 执行者：engineer
+
+- **2026-12-04 `m20-linux-016`**
+  - 摘要：**M45 E4 按 ADR-0066 D5 重定期望；K5P 补 exec 后 `mmap_base` 页对齐（`ISS-m20-551` / `ISS-left-012`）**。`kernel/m45_entry_selftest.c`：`e4-irq-from-kernel` 由「硬 ≥1」改为 D5 不变量（内核态异步计数恒 0，非零即模型被破坏），新增 `e4-bad-user-frame`（用户态投递的帧必须是 `task_pt_regs(current)`，即 user→kernel 交接已发布被中断帧）；E1/E2/E3 覆盖不变。`kernel/k5_pagesz_selftest.c`：A6 在 A1 的 `execve` 之后断言活的 `mm->mmap_base` 非零、64 KiB 页对齐且等于 `TASK_UNMAPPED_BASE`（A2 走 `mm_alloc()` 不经 exec，覆盖不到）。
+  - 执行者：engineer
+
+- **2026-12-04 `m20-linux-016`（阶段 2）**
+  - 摘要：**smon 睡眠任务恢复前的 cfx 再建立（`ISS-m20-114`）**。`kernel/trap.S` 的 `DADAO_TRAP_RESTORE_AND_ESCAPE` 在写 `cfx_smon` 出口意图前，先读 `cfx_hart cg8 rc1`（ADR-0065 D5 只读 current-cfx）；若 hart 被另一任务经 `dadao_umon_enter_user()` 移回 `cfx_umon`（m20-linux-009），先以 supv→supv `escape`（umon/hart）回到 `cfx_smon`，再恢复现场并 `escape cfx_smon`；未知 cfx 仍交给原路径具名。新增 K4 stack S9（`mm/k4_stack_selftest.c`、`Kconfig.debug` range 0..9、`kernel/traps.c` 测试钩子）：A 在 smon 处理器 `schedule()` 睡眠、B 返回用户把 hart 移回 umon、A 恢复；`mode_switch_probe.py` 增 S9 与注入（去掉再建立 ⇒ 恢复路径不完成）。
+  - 执行者：engineer

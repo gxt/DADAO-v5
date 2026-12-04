@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/k5_pagesz_selftest.c b/arch/dadao/kernel/k5_pagesz_selftest.c
 new file mode 100644
-index 000000000..c8b111e17
+index 000000000..9881bef7e
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_pagesz_selftest.c
-@@ -0,0 +1,864 @@
+@@ -0,0 +1,897 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * K5 user-visible 64 KiB page ABI probe (CONFIG_DADAO_K5_PAGESZ_SELFTEST,
@@ -33,6 +33,13 @@ index 000000000..c8b111e17
 + *   A5  `/proc/buddyinfo` reports one column per buddy order, so the largest
 + *       order is `ARCH_FORCE_MAX_ORDER`, and an allocation of exactly that
 + *       order succeeds - 2^13 x 64 KiB = 512 MiB, one `SPF` superpage.
++ *   A6  the `execve` in A1 also settles `mm->mmap_base`: this port has no
++ *       `HAVE_ARCH_PICK_MMAP_LAYOUT` and no top-down default, so
++ *       `arch_pick_mmap_layout()` assigns `TASK_UNMAPPED_BASE` verbatim.  That
++ *       base is what `generic_get_unmapped_area()` can hand back as an mmap
++ *       address, and `__get_unmapped_area()` rejects a non-page address, so
++ *       the probe pins the alignment (and the value) of the live
++ *       `mm->mmap_base` after `execve` (R1 of m14-linux-028, ISS-left-012).
 + *
 + * Everything printed is derived from `PAGE_SIZE`, `MAX_PAGE_ORDER`, the ELF
 + * file, or a live kernel structure; no page size or order is spelled out here.
@@ -75,6 +82,7 @@ index 000000000..c8b111e17
 +#include <asm/mmu_context.h>
 +#include <asm/page.h>
 +#include <asm/pgalloc.h>
++#include <asm/processor.h>
 +#include <asm/ptrace.h>
 +#include <asm/setup.h>
 +#include <asm/syscall.h>
@@ -91,6 +99,7 @@ index 000000000..c8b111e17
 +#define K5P_FAIL_A3		0x73	/* a PT_LOAD is not mapped page-aligned */
 +#define K5P_FAIL_A4		0x74	/* brk is not page-based */
 +#define K5P_FAIL_A5		0x75	/* the allocator's largest order is wrong */
++#define K5P_FAIL_A6		0x76	/* exec's mmap_base is not the page base */
 +
 +/*
 + * fs/namespace.c's kernel-side mount (init/do_mounts.c uses it too).  It takes
@@ -710,6 +719,30 @@ index 000000000..c8b111e17
 +		   K5P_FAIL_A1);
 +	if (rc)
 +		return;
++	/*
++	 * A6 (R1 of m14-linux-028, ISS-left-012): the exec has just run
++	 * `arch_pick_mmap_layout()`, which on this port (no
++	 * HAVE_ARCH_PICK_MMAP_LAYOUT, no top-down default) assigns
++	 * `TASK_UNMAPPED_BASE` verbatim.  That value is handed back as a
++	 * mapping address by `generic_get_unmapped_area()`, and
++	 * `__get_unmapped_area()` rejects a non-page address - so a
++	 * non-aligned base breaks every non-MAP_FIXED mmap.  A2 cannot cover
++	 * this: it builds its mm with `mm_alloc()` and never execs.
++	 */
++	{
++		unsigned long base = current->mm->mmap_base;
++
++		dadao_early_printf("K5P mmap: base=%#lx task_size=%#lx "
++				   "unmapped_base=%#lx\n", base,
++				   (unsigned long)TASK_SIZE,
++				   (unsigned long)TASK_UNMAPPED_BASE);
++		k5p_expect("a6_exec_mmap_base_present", 1, base != 0,
++			   K5P_FAIL_A6);
++		k5p_expect("a6_exec_mmap_base_aligned", 0,
++			   base & (PAGE_SIZE - 1), K5P_FAIL_A6);
++		k5p_expect("a6_exec_mmap_base_value", TASK_UNMAPPED_BASE, base,
++			   K5P_FAIL_A6);
++	}
 +	k5p_expect("a1_entry_ip", eh->e_entry, task_pt_regs(current)->ip,
 +		   K5P_FAIL_A1);
 +	sp = task_pt_regs(current)->rb[1];

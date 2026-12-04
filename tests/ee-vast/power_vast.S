@@ -39,12 +39,30 @@
 	.equ	POWER_RTL_BODY, 0
 	.endif
 
+@@ ISS-left-011: a one-line semihosting stage marker, default off so the
+@@ shipped QEMU/gem5 image AND the chipyard RTL image (assembled from this same
+@@ source with POWER_RTL_BODY=1) stay byte-identical.  Only the K1 gate turns it
+@@ on (`k0_boot_probe.build_firmware(power_defs=("POWER_MARK=1",))`), which is
+@@ what lets check-linux-k1 observe the power -> hmon -> smon order directly
+@@ instead of inferring it from the index table and per-stage artefacts.
+	.ifndef	POWER_MARK
+	.equ	POWER_MARK, 0
+	.endif
+
 	.text
 	.globl	_start
 
 _start:
 	@@ power has no stack requirement, but the handoff contract sets rbsp.
 	set.rb rb1, SP
+
+	.if POWER_MARK
+	@@ K1 stage marker (ISS-left-011): SYS_WRITE0 with a PA pointer into this
+	@@ flat ROM segment.  Semicolons aside, nothing here depends on RAM.
+	set.rb	rb16, power_mark_msg
+	set.rd	rd16, 0x04		@@ SYS_WRITE0（0x3FF00 tag，rd16=服务号）
+	trap	cfx_umon, 0x3FF00
+	.endif
 
 	@@ Validate the table and look up the hmon entry (type 1).
 	set.rd rd1, 0x0000000000000001
@@ -120,6 +138,11 @@ power_exit:
 	set.rd rd16, 0x0000000000000018
 	trap	cfx_umon, 0x3FF00
 	swym	0
+
+	.if POWER_MARK
+power_mark_msg:
+	.asciz	"K1 stage power\n"
+	.endif
 
 @@ ===================================================================
 @@ rom_validate_table — validate the BootROM image index table and find one

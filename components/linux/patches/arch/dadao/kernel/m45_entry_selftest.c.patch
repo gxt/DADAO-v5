@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/m45_entry_selftest.c b/arch/dadao/kernel/m45_entry_selftest.c
 new file mode 100644
-index 000000000..ec67e1704
+index 000000000..37b3cdd43
 --- /dev/null
 +++ b/arch/dadao/kernel/m45_entry_selftest.c
-@@ -0,0 +1,423 @@
+@@ -0,0 +1,450 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Entry/exit work-loop probe (CONFIG_DADAO_M45_ENTRY_SELFTEST, m14-linux-045).
@@ -31,10 +31,17 @@ index 000000000..ec67e1704
 + *       delivery notes both, and the verdict is "no delivery saw a false
 + *       `in_hardirq()` and none saw `get_irq_regs() != its own frame`".
 + *
-+ *   E4  `user_mode(regs)`: a user-mode `trap cfx_umon` frame is true, a frame
-+ *       taken from the kernel (the tick that hits kernel code) is false.  Both
-+ *       counters must be non-zero, i.e. the evidence is the *two* entry kinds,
-+ *       not one frame judged twice.
++ *   E4  `user_mode(regs)` on the asynchronous frame.  Under ADR-0066 D5 every
++ *       asynchronous source is masked while the hart runs in supv
++ *       (`smon cg15 rc2` stays all-ones), so a delivery is only ever taken
++ *       from user mode; the handler still has to publish the interrupted
++ *       task's own frame (`get_irq_regs() == task_pt_regs(current)`, E3's
++ *       frame check).  The verdict is therefore "at least one delivery, all
++ *       of them from user mode, each carrying the task's frame" — and the
++ *       kernel-mode counter is an **invariant** that must stay 0: a non-zero
++ *       value means D5 was violated, not that a case is missing.  The old
++ *       "both counters non-zero" wording assumed a kernel-mode delivery that
++ *       D5 makes structurally impossible (ISS-m20-551).
 + *
 + * Nothing here is part of a milestone image: the hooks it needs
 + * (`m45_note_irq()`, `m45_note_exit_to_user()`, `dadao_m45_user_trap()`) are
@@ -131,6 +138,8 @@ index 000000000..ec67e1704
 +static unsigned int m45_irq_kernel;
 +static unsigned int m45_irq_bad_hardirq;
 +static unsigned int m45_irq_bad_regs;
++/* User deliveries whose frame is not the interrupted task's own frame. */
++static unsigned int m45_irq_bad_frame;
 +static unsigned int m45_exit_user;
 +static unsigned int m45_exit_kernel;
 +static unsigned int m45_trap_probe_hits;
@@ -170,10 +179,14 @@ index 000000000..ec67e1704
 + * ------------------------------------------------------------------------- */
 +
 +/*
-+ * One asynchronous delivery (kernel/time.c).  `in_hardirq()` is checked against
-+ * the hard-IRQ accounting `irq_enter_rcu()` added, `get_irq_regs()` against the
-+ * frame the handler was handed, and `user_mode()` against the context the frame
-+ * came from — both kinds must show up in one run.
++ * One asynchronous delivery (kernel/entry_common.c's user upper half; the
++ * kernel-context half in kernel/time.c exists but D5 keeps it unreachable).
++ * `in_hardirq()` is checked against the hard-IRQ accounting `irq_enter_rcu()`
++ * added, `get_irq_regs()` against the frame the handler was handed, and
++ * `user_mode()` against the context the frame came from.  A delivery from
++ * user mode must additionally have adopted that very frame into
++ * `task_pt_regs(current)`: that is the user->kernel hand-over the E4 verdict
++ * now cares about (ISS-m20-551).
 + */
 +void m45_note_signal(void)
 +{
@@ -189,10 +202,13 @@ index 000000000..ec67e1704
 +		m45_irq_bad_hardirq++;
 +	if (get_irq_regs() != regs)
 +		m45_irq_bad_regs++;
-+	if (user_mode(regs))
++	if (user_mode(regs)) {
 +		m45_irq_user++;
-+	else
++		if (task_pt_regs(current) != regs)
++			m45_irq_bad_frame++;
++	} else {
 +		m45_irq_kernel++;
++	}
 +}
 +
 +/* One return to user mode (kernel/entry_common.c). */
@@ -386,9 +402,12 @@ index 000000000..ec67e1704
 +			   m45_b_ran_at, m45_signal_sent, m45_trap_probe_hits);
 +	dadao_early_printf("M45 selftest: sig_calls=%u irq_user=%u "
 +			   "irq_kernel=%u bad_hardirq=%u bad_regs=%u "
-+			   "exit_user=%u exit_kernel=%u sigflags=%#lx sigpend=%u\n", m45_sig_calls,
++			   "bad_frame=%u exit_user=%u exit_kernel=%u "
++			   "sigflags=%#lx sigpend=%u\n", m45_sig_calls,
 +			   m45_irq_user, m45_irq_kernel, m45_irq_bad_hardirq,
-+			   m45_irq_bad_regs, m45_exit_user, m45_exit_kernel);
++			   m45_irq_bad_regs, m45_irq_bad_frame, m45_exit_user,
++			   m45_exit_kernel, m45_sig_last_flags,
++			   m45_sig_last_pending);
 +	dadao_early_printf("M45 exit: child=%d state=%u status=%#lx code=%lu "
 +			   "rounds=%d\n", m45_child_pid, state, exit_code,
 +			   exit_code >> 8, rounds);
@@ -406,9 +425,17 @@ index 000000000..ec67e1704
 +	m45_expect("e3-bad-irq-regs", 0, m45_irq_bad_regs, M45_FAIL_E1);
 +	m45_expect_ge("e3-deliveries", 1, m45_irq_user + m45_irq_kernel,
 +		      M45_FAIL_E1);
-+	/* E4: the same `user_mode()` answered both ways, from two entry kinds. */
++	/*
++	 * E4 (ADR-0066 D5, ISS-m20-551): asynchronous sources are masked in
++	 * supv, so every delivery is taken from user mode and must carry the
++	 * interrupted task's own frame.  The kernel-mode counter is an
++	 * invariant, not a missing case: a non-zero value means the mask model
++	 * was violated.  `e4-irq-from-kernel` used to assert >= 1 here, which
++	 * D5 makes structurally unsatisfiable.
++	 */
 +	m45_expect_ge("e4-irq-from-user", 1, m45_irq_user, M45_FAIL_E1);
-+	m45_expect_ge("e4-irq-from-kernel", 1, m45_irq_kernel, M45_FAIL_E1);
++	m45_expect("e4-no-irq-from-kernel", 0, m45_irq_kernel, M45_FAIL_E1);
++	m45_expect("e4-bad-user-frame", 0, m45_irq_bad_frame, M45_FAIL_E1);
 +	m45_expect_ge("e4-umon-frame-user", 1, m45_exit_user, M45_FAIL_E1);
 +	m45_expect("e4-umon-frame-kernel", 0, m45_exit_kernel, M45_FAIL_E1);
 +	/* The non-syscall umon tail (irqentry_*) really ran. */

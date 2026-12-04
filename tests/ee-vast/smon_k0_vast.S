@@ -91,11 +91,24 @@
 	.equ	HART_ID, 0
 	.endif
 
+@@ ISS-left-011: default-off stage marker; check-linux-k1 assembles this
+@@ source with SMON_MARK=1.
+	.ifndef	SMON_MARK
+	.equ	SMON_MARK, 0
+	.endif
+
 	.text
 	.globl	_start
 
 _start:
 	set.rb rb1, SMON_BASE + 0x0ff0	@@ smon rbsp (SYS_EXIT block)
+
+	.if SMON_MARK
+	@@ SYS_WRITE0 with a PA pointer into smon SRAM.
+	set.rb	rb16, smon_mark_msg
+	set.rd	rd16, 0x04
+	trap	cfx_umon, 0x3FF00
+	.endif
 
 	@@ --- 1. trap cause / boot magic (CFXTRAP = 1<<0, magic 0x30001) ---
 	cfx2rd	cfx_smon, cg4, rc4, rd6		@@ excp_cause_id（新布局 rc4）
@@ -383,3 +396,8 @@ smon_exit:
 	set.rd	rd16, 0x18
 	trap	cfx_umon, 0x3FF00
 	swym	0
+
+	.if SMON_MARK
+smon_mark_msg:
+	.asciz	"K1 stage smon\n"
+	.endif

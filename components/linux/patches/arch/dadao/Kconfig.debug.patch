@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/Kconfig.debug b/arch/dadao/Kconfig.debug
 new file mode 100644
-index 000000000..618fd2ef9
+index 000000000..13e6ffc9e
 --- /dev/null
 +++ b/arch/dadao/Kconfig.debug
-@@ -0,0 +1,461 @@
+@@ -0,0 +1,465 @@
 +# SPDX-License-Identifier: GPL-2.0
 +# DADAO debug options.
 +#
@@ -148,7 +148,7 @@ index 000000000..618fd2ef9
 +config DADAO_K4_STACK_SELFTEST
 +	int "K4 user-stack growth self-test case (0 = off)"
 +	default 0
-+	range 0 8
++	range 0 9
 +	help
 +	  Exercise the page-fault channel's stack-growth branch (see
 +	  mm/k4_stack_selftest.c): a missing-class fault below a VM_GROWSDOWN
@@ -173,6 +173,10 @@ index 000000000..618fd2ef9
 +	    8 S8: return to user with the hart left in cfx_smon — the return path
 +	       must re-establish cfx_umon first, and the program must trap back
 +	       from user mode (m20-linux-009, ISS-m20-086).
++	    9 S9: a task that slept in the S-mode handler resumes after the hart
++	       moved back to cfx_umon — the restore path must re-establish the
++	       entry's own cfx before `escape cfx_smon` (m20-linux-016,
++	       ISS-m20-114).
 +
 +	  The fault is raised in supv mode (a kernel load/store to a user VA).
 +	  A real user process pressing on its stack is the K5 closure's (s1/s6

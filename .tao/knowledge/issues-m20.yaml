@@ -1836,9 +1836,9 @@
   - gem5
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-016
   title: >-
     【P3】`regression/raise-race` 在 gem5 SE 上 livelock：用例主线程发 100 次
     `pthread_kill(SIGRTMIN+1)`、handler 内 `fork()` 计数 `c1`，最后 `while (c1<100);`
@@ -1846,13 +1846,31 @@
     `c1` 卡在 3/5 且 spins 持续增长 ⇒ 不是慢而是丢信号/不前进（gem5 SE 的
     fork-in-signal-handler 路径）。来源：m20-gem5-012 收尾（`raise-probe/`）。
     落点：定位 gem5 SE DADAO 的 RT signal 投递与 fork 交互，修后重跑 100 次原例。 2026-12-03 以三态收口：71 例分片 missing=[]（gem5 67 pass + nbench/XSBench 48h 后 pass = 69，lua/mafft 按用户裁定 aborted）；raise-race 单列 blocked 并另立 ISS-m20-380；用户 2026-12-01 裁定不要求 72 例全 pass。
+
+    【M20-12-04 m20-linux-016 阶段 2 定位：根因 = gem5 SE 把实时信号 pending 记成 bitmask，
+    同一信号在被阻塞期间的多次到达合并（`se_workload.cc::queueThreadSignal` 只 `pending |= bit`），
+    raise-race 的 handler 期间连发的 `SIGRTMIN+1` 丢实例 ⇒ `c1` 卡 3–5、`while(c1<100)` livelock。
+    队列探针实测（阻塞时连发 5 次）：qemu 5、gem5 master **1**、修复后 5；私有树修复 =
+    `pendingCount[65]` 逐实例计数 + `se.py` 默认 `--num-threads` 64→128（64 < ~100 并发 fork 子进程，
+    修复排队后会 EAGAIN）。原例在私有树修复后退出 0（5 连跑 0 失败，master 上 150 s 超时）。
+    **未落地** `components/gem5/**`（受阶段 2「先告知」约束）：待用户裁定后导出补丁；证据
+    `380-rootcause.md`（运行期证据目录）。】
+
+
+    【M20-12-04 收尾：已落地】gem5 侧最小修复（`pendingCount[65]` 逐实例计数）经私有树重建验证后
+    导出为 `components/gem5/patches/src/arch/dadao/{process.hh,se_workload.cc}.patch`；
+    `--num-threads 128` 按用户裁定**不改 gem5 默认**，改为跑法参数
+    （`tests/ee-user/run_libc_test_user.py::GEM5_SE_SIM_ARGS`，经 `gem5_se_engine.sim_args` 透传）。
+    验收：原例 harness PASS、5 连跑 0 失败；回退排队改动 ⇒ 150 s 超时（红），`cp`+md5 还原 ⇒ 退出 0；
+    `check-patch-tree` 私有树 0 problem、gem5 重建通过。】
+
 - id: ISS-m20-114
   scope:
   - linux
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-016
   title: >-
     【P2】mode-switch 同根的另一实例未修（m20-linux-009 登记）：睡在 `cfx_smon` 的任务在
     hart 被移回 `cfx_umon` 后，恢复自身时仍执行 `escape cfx_smon`；其 SP 在内核栈、不会出现
@@ -1907,9 +1925,9 @@
   - linux
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-016
   title: >-
     【P2】M45 自检项 `e4-irq-from-kernel` 在 ADR-0066 D5 下**结构性不可满足**：
     `m45_note_irq()` 只在 `entry_common.c:247` 的**用户态异步入口**调用
@@ -1992,6 +2010,44 @@
     `CLOCKS_PER_SEC`），并补一条 ELF 级断言；预估 1 h。
     来源：m20-integ-013 阶段 1（2026-12-04）。
     【m20-integ-013 闭合：4 处链接点均改 semihost-first；smoke clock stage 与 picolibc `semihost-times` 实测 1e6。】
+
+- id: ISS-m20-760
+  scope:
+  - linux
+  - testcases
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-016
+  title: >-
+    【P3】`tests/unit/linux/k4_stack_probe.py` 的 case 3/4/6 判据写死退出码 `0xe1`（CFXMEM 段），
+    但现场是 `dadao: die mode=2 code=0xef`（PTWFAULT，§7.1 index 15）。
+    `m20-linux-016` 阶段 2 用 **master 源树**独立重建 case 3 复现同样 `0xef` ⇒ 基线红、与本件
+    cfx 恢复路径无关（case 3/4/6 在 dispatch 阶段 die，未到 restore）。该探针不在 Makefile 门控内，
+    长期未被发现。处置：把三条判据改为按 spec 派生 PTWFAULT 段（`0xc0|mode<<4|__ffs(cause)`），
+    或改为具名原因断言；来源：m20-linux-016 阶段 2（2026-12-04）。
+
+- id: ISS-m20-761
+  scope:
+  - linux
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-016
+  title: >-
+    【P3】cfx_umon 上下文里执行非法 `escape cfx_smon` 时，CFXESC 被投到 **umon** 入口，
+    `dadao_user_fault_umon()` 把非 CFXTRAP 的 cause 当作用户故障处理，现场打印
+    `K4 umon fault: ... ip=0x0 info=0x0` 后继续/误导，而不是具名停机。m20-linux-016 阶段 2 的
+    ISS-114 注入（去掉 restore 的 cfx 再建立）实测该形态；修复后该路径不可达，但诊断上会把
+    「错误 cfx 的 escape」误报成用户页故障。处置：umon 入口对 CFXESC（及表外 cause）走具名
+    停机/日志，不套用户故障映射；来源：m20-linux-016 阶段 2（2026-12-04）。
+
+
+    【M20-12-04 复核（m20-linux-016 收尾）：原判「CFXESC 被当用户故障」**不成立**。实测（S9 去掉
+    cfx 再建立的注入）umon 入口收到的是 `cause=PTWFAULT`、`ip=0x0`，且帧是 user_mode（`!user_mode`
+    候选改动实测不触发，已回退，未改内核）；即坏 exit intent 把恢复地址变成 0，后续 fetch 按用户故障
+    处理。该路径只在注入下可达（生产已由 ISS-m20-114 的再建立消除）。按误诊关闭，无代码改动；
+    若后续要改善该注入形态的可诊断性，另立 QEMU/模型侧任务。】
 
 - id: ISS-m20-720
   scope: ['qemu', 'infra']

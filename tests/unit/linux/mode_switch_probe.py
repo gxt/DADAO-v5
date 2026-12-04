@@ -16,11 +16,19 @@ cfx_smon through a legal supv->supv `escape cfx_umon`, enters user mode, and
 requires the program to trap back from **user** mode.  The entry record must
 say `prev_run_mode = user`.
 
+Case 9 is the same root's second instance (m20-linux-016, ISS-m20-114): a task
+that *slept in the S-mode handler* resumes after another task returned to user
+and moved the hart back to cfx_umon (through the case-8 path).  Its
+`DADAO_TRAP_RESTORE_AND_ESCAPE` must re-establish cfx_smon before
+`escape cfx_smon`; without that the resume escapes from cfx_umon and the
+continuation never runs.
+
 `--inject` removes the cfx re-establishment from `kernel/trap.S` (backup with
-`cp`, restore with `cp` + md5), rebuilds, and requires the named stop back:
-`dadao: supv entry frame off the kernel stack cause=CFXESC(0x8)` with the user
-SP, then `die mode=2 code=0x82`.  The restored source rebuilds and runs green
-again.
+`cp`, restore with `cp` + md5), rebuilds, and requires the failures back:
+case 8 gives `dadao: supv entry frame off the kernel stack cause=CFXESC(0x8)`
+with the user SP and `die mode=2 code=0x82`; case 9 never reaches
+`K4 resume2: path done` (the resume escapes from cfx_umon and faults).  The
+restored source rebuilds and runs green again.
 
 Exit status: 0 = every check passed; 1 = a FAIL; 2 = setup (source/build).
 """
@@ -127,6 +135,75 @@ def restore(path: Path, backup: Path, digest: str) -> None:
     print(f"[PASS] restore {path.name} md5={got}", flush=True)
 
 
+#: S9 (ISS-m20-114): the restore-path re-establishment, called from
+#: `DADAO_TRAP_RESTORE_AND_ESCAPE`.
+RESTORE_CFX_CALL = "\tDADAO_RESTORE_CFX \\tag\n"
+S9_RESUME = "K4 resume2: A resumed cfx="
+S9_PATH = "K4 resume2: path done cfx="
+S9_DONE = "K4 resume2 done"
+
+
+def judge_s9_green(rep: Report, rc: int, text: str) -> None:
+    rep.check("S9: case 9 reached", 1, text.count("K4 stack: begin case=9"))
+    # Construction valid: the sleeper entered from cfx_smon...
+    rep.check("S9: sleeper entered in cfx_smon", 1,
+              text.count("K4 resume2: A in smon handler cfx=0x2"))
+    # ...the boot task returned to user while the hart was still in smon...
+    rep.check("S9: boot task entered user from cfx_smon", 1,
+              text.count("K4 resume2: boot enters user cfx=0x2"))
+    # ...and the sleeper resumed with the hart already back in cfx_umon.
+    rep.check("S9: sleeper resumed with cfx_umon", 1,
+              text.count(S9_RESUME + "0x0"))
+    rep.check("S9: kernel check line (resume cfx) is ok", 1,
+              text.count("K4 check resume2-resume-cfx-umon"))
+    rep.check("S9: restore path completed in cfx_umon", 1,
+              text.count(S9_PATH + "0x0"))
+    rep.check("S9: kernel check line (return cfx) is ok", 1,
+              text.count("K4 check resume2-return-cfx-umon want=0x0 got=0x0 ok"))
+    rep.check("S9: boot task saw the resumed task", 1,
+              text.count("K4 check resume2-a-resumed want=0x2 got=0x2 ok"))
+    rep.check("S9: probe ended by name", 1, text.count(S9_DONE))
+    rep.check("S9: no named stop", 0, text.count("dadao: die"))
+    rep.check("S9: no umon fault", 0, text.count("K4 umon fault"))
+    rep.check("S9: whole boot rc == 0", 0, rc)
+
+
+def judge_s9_red(rep: Report, rc: int, text: str) -> None:
+    """Removing the restore-path re-establishment must break the resume."""
+    rep.check("inject S9: construction still reached", 1,
+              text.count("K4 stack: begin case=9"))
+    rep.check("inject S9: the resume did happen with cfx_umon", 1,
+              text.count(S9_RESUME + "0x0"))
+    # The point of the revert: `escape cfx_smon` runs from cfx_umon, so the
+    # frame is never restored at the continuation.
+    rep.check("inject S9: restore path did NOT complete", 0,
+              text.count(S9_PATH))
+    rep.check("inject S9: boot did NOT finish green", 0, text.count(S9_DONE))
+    rep.check("inject S9: no clean return-cfx check", 0,
+              text.count("K4 check resume2-return-cfx-umon want=0x0 got=0x0 ok"))
+    # The bad escape's exit intent resumes at a corrupt address: the resumed
+    # task never reaches its continuation, so the S9 handshake never reports
+    # its verdict.  The boot's own rc is not asserted here: once the resumed
+    # task faults, the engine's response (a signal to that task, the boot task
+    # still parked) is not the probe's criterion — the criterion is that the
+    # S9 completion lines are absent while the handshake was entered.
+    rep.check("inject S9: boot task reached the fault hook", 1,
+              text.count("K4 resume2: boot task in umon fault path"))
+
+
+def revert_s9(path: Path, scratch: Path) -> tuple[Path, str]:
+    backup = scratch / "trap.S.s9.pre"
+    shutil.copy2(path, backup)
+    digest = md5(path)
+    text = path.read_text()
+    if text.count(RESTORE_CFX_CALL) != 1:
+        raise SystemExit(f"inject S9: anchor count={text.count(RESTORE_CFX_CALL)}")
+    path.write_text(text.replace(RESTORE_CFX_CALL, "", 1))
+    if md5(path) == digest:
+        raise SystemExit("inject S9: the revert did not change the file")
+    return backup, digest
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--inject", action="store_true")
@@ -147,25 +224,45 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         rc = k4s.build_image(8, "mode-switch")
-        rep.check("B: image builds", 0, rc)
+        rep.check("B: S8 image builds", 0, rc)
         if rc != 0:
             return 1
         rc, text = k4s.boot("modesw", rom)
         judge_green(rep, rc, text)
 
+        rc = k4s.build_image(9, "smon-resume")
+        rep.check("B: S9 image builds", 0, rc)
+        if rc != 0:
+            return 1
+        rc, text = k4s.boot("modesw-s9", rom)
+        judge_s9_green(rep, rc, text)
+
         if args.inject:
             backup, digest = revert(trap, scratch)
             try:
                 rc = k4s.build_image(8, "mode-switch-inject")
-                rep.check("inject: image builds", 0, rc)
+                rep.check("inject: S8 image builds", 0, rc)
                 rc, text = k4s.boot("modesw-inject", rom)
                 judge_red(rep, rc, text)
             finally:
                 restore(trap, backup, digest)
             rc = k4s.build_image(8, "mode-switch-restored")
-            rep.check("restored: image builds", 0, rc)
+            rep.check("restored: S8 image builds", 0, rc)
             rc, text = k4s.boot("modesw-restored", rom)
             judge_green(rep, rc, text)
+
+            backup, digest = revert_s9(trap, scratch)
+            try:
+                rc = k4s.build_image(9, "smon-resume-inject")
+                rep.check("inject S9: image builds", 0, rc)
+                rc, text = k4s.boot("modesw-s9-inject", rom)
+                judge_s9_red(rep, rc, text)
+            finally:
+                restore(trap, backup, digest)
+            rc = k4s.build_image(9, "smon-resume-restored")
+            rep.check("restored S9: image builds", 0, rc)
+            rc, text = k4s.boot("modesw-s9-restored", rom)
+            judge_s9_green(rep, rc, text)
     finally:
         if md5(trap) != trap_md5:
             shutil.copy2(delivered, trap)

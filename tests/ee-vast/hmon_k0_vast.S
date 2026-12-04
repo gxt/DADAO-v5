@@ -31,11 +31,25 @@
 	.equ	BOOT_INFO_PA, 0x10000
 	.endif
 
+@@ ISS-left-011: default-off stage marker; the K1 gate assembles this source
+@@ with HMON_MARK=1 (see tools/qemu/k0_boot_probe.build_firmware).
+	.ifndef	HMON_MARK
+	.equ	HMON_MARK, 0
+	.endif
+
 	.text
 	.globl	_start
 
 _start:
 	set.rb rb1, SP
+
+	.if HMON_MARK
+	@@ SYS_WRITE0 with a PA pointer into hmon SRAM (the debug identity
+	@@ translation covers the monitor windows).
+	set.rb	rb16, hmon_mark_msg
+	set.rd	rd16, 0x04
+	trap	cfx_umon, 0x3FF00
+	.endif
 
 	@@ --- 1. trap cause / boot magic (CFXTRAP = 1<<0, magic 0x30001) ---
 	cfx2rd	cfx_hmon, cg4, rc4, rd6		@@ excp_cause_id（新布局 rc4）
@@ -219,3 +233,8 @@ hmon_exit:
 	set.rd rd16, 0x0000000000000018
 	trap	cfx_umon, 0x3FF00
 	swym	0
+
+	.if HMON_MARK
+hmon_mark_msg:
+	.asciz	"K1 stage hmon\n"
+	.endif

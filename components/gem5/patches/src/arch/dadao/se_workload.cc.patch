@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..17eb9bb
+index 0000000..d1eb1fe
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,7200 @@
+@@ -0,0 +1,7212 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -3557,7 +3557,11 @@ index 0000000..17eb9bb
 +        const bool unblockable = (sig == SigKill || sig == SigStop);
 +        if (!unblockable && (thread.blocked & bit))
 +            continue;
-+        thread.pending &= ~bit;
++        // Consume one queued instance; the bit only clears with the last one.
++        if (thread.pendingCount[sig] > 0)
++            --thread.pendingCount[sig];
++        if (thread.pendingCount[sig] == 0)
++            thread.pending &= ~bit;
 +        if (sig == SigKill) {
 +            terminateWithSignal(tc, SigKill);
 +            return;
@@ -4181,6 +4185,8 @@ index 0000000..17eb9bb
 +                  int sig, int siCode)
 +{
 +    thread.pending |= signalBit(sig);
++    if (thread.pendingCount[sig] < 0x7fffffff)
++        ++thread.pendingCount[sig];
 +    thread.pendingCode[sig] = siCode;
 +    syncPendingSignal(process, thread);
 +
@@ -4205,13 +4211,19 @@ index 0000000..17eb9bb
 +        // The interrupted syscall returns -EINTR, but only after the handler
 +        // has run: build the frame now, resume after the trap on sigreturn.
 +        tc->setReg(rd(8), static_cast<RegVal>(-EINTR));
-+        thread.pending &= ~signalBit(sig);
++        if (thread.pendingCount[sig] > 0)
++            --thread.pendingCount[sig];
++        if (thread.pendingCount[sig] == 0)
++            thread.pending &= ~signalBit(sig);
 +        const Addr resumePc = tc->pcState().instAddr();
 +        deliverSignal(tc, process, sig, resumePc, siCode);
 +    } else if (interruptNanosleep(tc, process, thread)) {
 +        // Same shape for nanosleep(2): EINTR plus the remaining time, and the
 +        // handler resumes after the trap (the PC has not advanced yet).
-+        thread.pending &= ~signalBit(sig);
++        if (thread.pendingCount[sig] > 0)
++            --thread.pendingCount[sig];
++        if (thread.pendingCount[sig] == 0)
++            thread.pending &= ~signalBit(sig);
 +        const Addr resumePc = tc->pcState().instAddr() + 4;
 +        deliverSignal(tc, process, sig, resumePc, siCode);
 +    }

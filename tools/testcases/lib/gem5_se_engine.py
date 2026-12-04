@@ -363,7 +363,7 @@ def _read_bytes(path: str) -> bytes:
 
 def run_gem5_se(elf, outdir, *, gem5, config, timeout, argv=(),
                 stdin_path=None, cwd=None, max_insts=0, interp_dir=None,
-                redirect=()):
+                redirect=(), sim_args=()):
     """Run one ELF on gem5 SE; return the raw observation dict.
 
     Guest fd 1/2 are redirected to files inside ``outdir`` (the simulator's
@@ -385,7 +385,10 @@ def run_gem5_se(elf, outdir, *, gem5, config, timeout, argv=(),
             except OSError:
                 pass
 
-    cmd = [gem5, "--outdir", m5out, config, "--binary", elf,
+    # `sim_args` are simulator/configuration options of an individual case
+    # (e.g. raise-race needs more thread contexts than the default, ISS-m20-380);
+    # they are never a corpus expectation and the default run passes none.
+    cmd = [gem5, "--outdir", m5out, config, *sim_args, "--binary", elf,
            "--guest-stdout", guest_out, "--guest-stderr", guest_err,
            "--guest-stdin", stdin_path or os.devnull]
     if argv:
@@ -487,7 +490,7 @@ def gap_evidence(run, musl_root):
 
 def evaluate(elf, outdir, *, gem5, config, timeout, musl_root, argv=(),
              stdin_path=None, cwd=None, max_insts=0, interp_dir=None,
-             redirect=()):
+             redirect=(), sim_args=()):
     """Run the SE path and normalise the outcome.
 
     Returned dict:
@@ -514,7 +517,7 @@ def evaluate(elf, outdir, *, gem5, config, timeout, musl_root, argv=(),
     run = run_gem5_se(elf, outdir, gem5=gem5, config=config, timeout=timeout,
                       argv=argv, stdin_path=stdin_path, cwd=cwd,
                       max_insts=max_insts, interp_dir=interp_dir,
-                      redirect=redirect)
+                      redirect=redirect, sim_args=sim_args)
     result.update(stdout=run["stdout"], stderr=run["stderr"],
                   seconds=run["seconds"], cmd=run["cmd"],
                   sim_log=run["sim_log"], m5out=run["m5out"],

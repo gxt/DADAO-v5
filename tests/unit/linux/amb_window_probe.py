@@ -239,7 +239,9 @@ def boot_verdict(text: str, rc: int) -> tuple[bool, str]:
         why.append("no-irq-row")
     green = (not died and pf is None and rc != 124 and exitrow and done
              and irq is not None and int(irq.group(1)) > 0
-             and int(irq.group(2)) > 0)
+             # ADR-0066 D5 (ISS-m20-551): supv never receives asynchronous
+             # delivery, so a kernel-mode count above 0 is the broken case.
+             and int(irq.group(2)) == 0)
     text_why = ",".join(why) or "ok"
     # ISS-m18-001 has two documented shapes: the `handle_softirqs` `die 0xe4`
     # / `va=0x10` (or `va=0x204002130f4`) load fault, and the silent `rc=124`

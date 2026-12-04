@@ -54,10 +54,11 @@ restoring it: ``cp`` + md5):
   K10 the switch is live: the previously unmapped VA resolves, and the two
       VA->PA readbacks (image word, boot info magic) plus the marker
       round-trip go through the new table
-  K11 stage order + one-shot: kernel entry -> boot info -> stack -> ptw
-      announce -> table -> install -> post-switch -> start_kernel marker ->
-      exit, each exactly once and in that order; the PTE report covers exactly
-      the two derived VAs
+  K11 stage order + one-shot: the firmware's power -> hmon -> smon markers
+      (ISS-left-011, semihosting SYS_WRITE0, only this gate turns them on),
+      then kernel entry -> boot info -> stack -> ptw announce -> table ->
+      install -> post-switch -> start_kernel marker -> exit, each exactly once
+      and in that order; the PTE report covers exactly the two derived VAs
   K12 stop point: ``start_kernel`` marker once, ``ra`` inside
       ``[start_kernel, next symbol)``, and the exit line is the **last** line
   K13 reverse assertions: no ``panic``/``oops``/``BUG``/``Call Trace``; no
@@ -538,7 +539,8 @@ def check_semihost_pa(rep: Report, rc: int, console: bytes) -> None:
                      "（该 PA 作为 VA 未映射）", True,
               mark_ok in console and mark_bad not in console)
     rep.check("K14", "控制台字节 == 探针源文件推导的 oracle",
-              payload + long_payload + chars + mark_ok, console)
+              payload + long_payload + chars + mark_ok,
+              without_stage_marks(console))
     rep.check("K14", "SYS_EXIT：参数块经 PA 读取（guest rc）", 0, rc)
 
 
@@ -656,7 +658,7 @@ def check_semihost_readc(rep: Report, rc: int, console: bytes,
     rep.check("K15", "SYS_READC：取字缓冲按 PA 命名（读回喂入的字节；"
                      "0xE3/0xE5=前提不成立，0xE4=取字不符）", 0, rc)
     rep.check("K15", "SYS_READC 读回的字符经 SYS_WRITEC 回显 == 喂入字符",
-              READC_CHAR, console)
+              READC_CHAR, without_stage_marks(console))
 
 
 # ---------------------------------------------------------------------------
@@ -664,6 +666,9 @@ def check_semihost_readc(rep: Report, rc: int, console: bytes,
 # ---------------------------------------------------------------------------
 
 STAGE_ANCHORS = (
+    ("rom-power", r"^K1 stage power$"),
+    ("rom-hmon", r"^K1 stage hmon$"),
+    ("rom-smon", r"^K1 stage smon$"),
     ("kernel-entry", r"^K1 bootinfo magic="),
     ("bootinfo", r"^K1 stack sp="),
     ("ptw-announce", r"^K1 ptw vec  supv_excp_vector="),
@@ -676,6 +681,9 @@ STAGE_ANCHORS = (
 
 #: Lines that must appear exactly once (kind -> pattern).
 ONE_SHOT = {
+    "mark-power": r"^K1 stage power$",
+    "mark-hmon": r"^K1 stage hmon$",
+    "mark-smon": r"^K1 stage smon$",
     "bootinfo1": r"^K1 bootinfo magic=",
     "bootinfo2": r"^K1 bootinfo kernel_base=",
     "bootinfo3": r"^K1 bootinfo initramfs=",
@@ -711,6 +719,16 @@ POST_K1_PATTERN = (r"(Run /|init process|\bsyscall\b|\bIRQ\b|\btimer\b|\btick\b|
 def line_indexes(text: str, pattern: str) -> list[int]:
     return [index for index, line in enumerate(text.splitlines())
             if re.match(pattern, line)]
+
+
+#: ISS-left-011: the three firmware stage markers are bootrom output, not
+#: probe payload; the K14/K15 byte-for-byte oracles drop those lines.
+STAGE_MARK_PREFIX = b"K1 stage "
+
+
+def without_stage_marks(console: bytes) -> bytes:
+    return b"".join(line for line in console.splitlines(keepends=True)
+                    if not line.startswith(STAGE_MARK_PREFIX))
 
 
 def check_all(ctx: Ctx, rc: int, text: str, cmd: list[str], rep: Report) -> None:
@@ -884,7 +902,7 @@ def check_all(ctx: Ctx, rc: int, text: str, cmd: list[str], rep: Report) -> None
         rep.check("K11", f"阶段 {stage} 出现 1 次", 1, len(hits))
         if hits:
             firsts.append((stage, hits[0]))
-    rep.check("K11", "阶段锚点齐全且顺序为 入口→报告→PTW→建表→安装→切换后→start_kernel→退出",
+    rep.check("K11", "阶段锚点齐全且顺序为 固件 power→hmon→smon→内核入口→报告→PTW→建表→安装→切换后→start_kernel→退出",
               [stage for stage, _ in STAGE_ANCHORS],
               [stage for stage, _ in firsts])
     rep.check("K11", "锚点行号严格递增", True,
@@ -962,12 +980,22 @@ def build() -> int:
 
 
 def firmware() -> Path:
-    """Assemble power + hmon + smon into the shared Vast BootROM (scratch)."""
+    """Assemble power + hmon + smon into the shared Vast BootROM (scratch).
+
+    ISS-left-011: the three one-line stage markers are enabled only here, so
+    the K11 ordering assertion observes each stage directly; every other
+    builder omits the defsyms and gets the byte-identical shipped image.
+    """
     k0.load_contract()
     if not k0.ABI:
         raise SystemExit("check_k1: the boot contract projection is empty")
     SCRATCH.mkdir(parents=True, exist_ok=True)
-    return Path(k0.build_firmware(str(SCRATCH / "bootrom")))
+    return Path(k0.build_firmware(
+        str(SCRATCH / "bootrom"),
+        power_defs=["--defsym", "POWER_MARK=1"],
+        hmon_defs=["--defsym", "HMON_MARK=1"],
+        smon_defs=["--defsym", "SMON_MARK=1"],
+    ))
 
 
 def gate(kernel: Path, qemu: str, bootrom: Path, rep: Report) -> tuple[int, str]:

@@ -1254,6 +1254,16 @@ def attribute_guest_exit(case, rc, stdout, stderr):
     return case
 
 
+#: Per-case simulator configuration for the gem5 SE engine.  Not a corpus
+#: expectation and not a platform default: raise-race keeps ~100 short-lived
+#: fork children alive at once while it waits for the last RT signal, and the
+#: SE default of 64 thread contexts turns the 65th fork(2) into EAGAIN
+#: (ISS-m20-380).  Every other case keeps the default.
+GEM5_SE_SIM_ARGS = {
+    "regression/raise-race": ("--num-threads", "128"),
+}
+
+
 def run_gem5_se_case(case, cfg, outdir, run_cwd=None):
     """Run one libc-test ELF on gem5 SE and classify it (GEM5-021t).
 
@@ -1270,7 +1280,8 @@ def run_gem5_se_case(case, cfg, outdir, run_cwd=None):
         case.elf, os.path.join(outdir, "gem5-se"),
         gem5=cfg["gem5"], config=cfg["gem5_config"],
         timeout=cfg["gem5_timeout"], musl_root=cfg["musl_root"],
-        cwd=run_cwd, **loader)
+        cwd=run_cwd, sim_args=GEM5_SE_SIM_ARGS.get(case.cid, ()),
+        **loader)
     case.run_cmd = res["cmd"]
     case.gap = res["gap"]
     case.seconds = res["seconds"]

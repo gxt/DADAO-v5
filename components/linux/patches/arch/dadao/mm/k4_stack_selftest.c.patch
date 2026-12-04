@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/mm/k4_stack_selftest.c b/arch/dadao/mm/k4_stack_selftest.c
 new file mode 100644
-index 000000000..8ec2124e9
+index 000000000..f55027455
 --- /dev/null
 +++ b/arch/dadao/mm/k4_stack_selftest.c
-@@ -0,0 +1,469 @@
+@@ -0,0 +1,642 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * K4 user-stack growth self-test (m14-linux-019's S1-S6, probe image only).
@@ -38,6 +38,7 @@ index 000000000..8ec2124e9
 + * value of CONFIG_DADAO_K4_STACK_SELFTEST builds one image — the same shape as
 + * the K3 page-fault cases.
 + */
++#include <linux/completion.h>
 +#include <linux/init.h>
 +#include <linux/kernel.h>
 +#include <linux/mm.h>
@@ -369,14 +370,6 @@ index 000000000..8ec2124e9
 + * stops with `die mode=2 code=0x82` (CFXESC's "other cfx" segment, mode supv,
 + * user SP off the kernel stack).
 + */
-+#if CONFIG_DADAO_K4_STACK_SELFTEST == 8
-+#define ST_MODESW_CODE_VA	ST_VA(8)
-+#define ST_MODESW_IMMU18	0x4b00
-+
-+extern const char dadao_k4_modesw_stub[];
-+extern const char dadao_k4_modesw_stub_end[];
-+extern void dadao_k4_force_smon(void);
-+
 +/* Map @pa at @va in this task's table, with the caller's permission bits. */
 +static void st_map_page(unsigned long va, unsigned long pa, unsigned long prot)
 +{
@@ -394,6 +387,14 @@ index 000000000..8ec2124e9
 +	set_pte(ptep, __pte((pa & _PAGE_PFN_MASK) | _PAGE_PRESENT |
 +			    _PAGE_FRAG_ALL | prot));
 +}
++
++#if CONFIG_DADAO_K4_STACK_SELFTEST == 8
++#define ST_MODESW_CODE_VA	ST_VA(8)
++#define ST_MODESW_IMMU18	0x4b00
++
++extern const char dadao_k4_modesw_stub[];
++extern const char dadao_k4_modesw_stub_end[];
++extern void dadao_k4_force_smon(void);
 +
 +int dadao_k4_modesw_trap(struct pt_regs *regs, unsigned long immu18,
 +			 unsigned long *policy);
@@ -451,6 +452,176 @@ index 000000000..8ec2124e9
 +}
 +#endif /* case 8 */
 +
++#if CONFIG_DADAO_K4_STACK_SELFTEST == 9
++/* -------------------------------------------------------------------------
++ * S9: a task that slept in the S-mode handler resumes after the hart moved
++ * back to cfx_umon (m20-linux-016, ISS-m20-114).
++ *
++ * The first instance (S8, m20-linux-009) is the *returning* task: it sees the
++ * hart still in cfx_smon and re-establishes cfx_umon before escaping.  This
++ * case is the task that was left behind: a probe thread faults in kernel
++ * context, the S-mode handler parks in `schedule()` (the page-fault channel
++ * does the same), and while it sleeps the boot task returns to user — which
++ * moves the hart to cfx_umon through the m20-linux-009 path.  Resuming the
++ * sleeping task then reaches `DADAO_TRAP_RESTORE_AND_ESCAPE` with the hart in
++ * cfx_umon; `escape cfx_smon` is refused (CFXESC, `die code=0x82`) unless the
++ * restore path re-establishes the entry's own cfx first.
++ *
++ * The probe thread's fault is redirected by `dadao_k4r2_trap_hook()` (called
++ * before the dispatcher) once it resumes; the resume address is a kernel
++ * continuation, so the fault instruction itself is never retried.
++ */
++#define ST_R2_CODE_VA		ST_VA(9)
++/* 2 TiB + 2 GiB: outside the 1 GiB direct map, inside the kernel window, never
++ * mapped by this probe's page table (the mm the boot task builds). */
++#define ST_R2_FAULT_VA		((1UL << 41) + (2UL << 30))
++
++extern const char dadao_k4_resume2_stub[];
++extern const char dadao_k4_resume2_stub_end[];
++
++static struct task_struct *st_r2_task;
++static struct completion st_r2_slept;		/* A parked in the handler */
++static struct completion st_r2_resumed;		/* A finished the restore path */
++static unsigned int st_r2_stage;
++static unsigned int st_r2_boot_armed;
++
++static unsigned long st_r2_current_cfx(void)
++{
++	return DADAO_CFX_READ(cfx_hart, CFX_HART_CG_STATE,
++			      CFX_HART_RC_STATE_CURRENT_CFX) & 0x3f;
++}
++
++static void __noreturn st_r2_resumed_path(void)
++{
++	unsigned long cfx = st_r2_current_cfx();
++
++	dadao_early_printf("K4 resume2: path done cfx=%#lx\n", cfx);
++	st_expect("resume2-return-cfx-umon", DADAO_CFX_UMON, cfx, ST_FAIL_SETUP);
++	st_expect("resume2-stage", 2, st_r2_stage, ST_FAIL_SETUP);
++	complete(&st_r2_resumed);
++	/*
++	 * Park instead of exiting: the boot task is the one that ends the boot
++	 * (it is waiting on st_r2_resumed), and this task must not consume the
++	 * single hart while the boot task prints its verdict.
++	 */
++	for (;;) {
++		set_current_state(TASK_UNINTERRUPTIBLE);
++		schedule();
++	}
++}
++
++/*
++ * Called from kernel/traps.c before the dispatcher, with the entry's frame.
++ * Only this probe's own thread is redirected; every other supv exception keeps
++ * the normal dispatch.
++ */
++int dadao_k4r2_trap_hook(struct pt_regs *regs, unsigned long cause,
++			 unsigned long *policy)
++{
++	unsigned long cfx;
++
++	if (!st_r2_task || current != st_r2_task || st_r2_stage != 0)
++		return 0;
++	st_r2_stage = 1;
++	cfx = st_r2_current_cfx();
++	dadao_early_printf("K4 resume2: A in smon handler cfx=%#lx cause=%#lx\n",
++			   cfx, cause);
++	st_expect("resume2-entry-cfx-smon", DADAO_CFX_SMON, cfx, ST_FAIL_SETUP);
++	set_current_state(TASK_INTERRUPTIBLE);
++	complete(&st_r2_slept);
++	schedule();
++	__set_current_state(TASK_RUNNING);
++	cfx = st_r2_current_cfx();
++	dadao_early_printf("K4 resume2: A resumed cfx=%#lx\n", cfx);
++	st_expect("resume2-resume-cfx-umon", DADAO_CFX_UMON, cfx, ST_FAIL_SETUP);
++	st_r2_stage = 2;
++	regs->ip = (unsigned long)st_r2_resumed_path;
++	*policy = 0;			/* RETRY: resume at regs->ip exactly */
++	return 1;
++}
++
++/*
++ * Called from the umon user-fault path (kernel/traps.c, before the fault
++ * channel): the boot task's stub takes a user page fault on purpose, and this
++ * hook parks here until the resumed task has run its restore path.  A user
++ * fault is used instead of a probe-only umon function so the S9 probe needs no
++ * change in kernel/process.c (the umon trap dispatch there stays untouched).
++ */
++int dadao_k4r2_user_fault_hook(struct pt_regs *regs)
++{
++	(void)regs;
++	if (!st_r2_task || !st_r2_boot_armed)
++		return 0;		/* not this probe's handshake */
++	st_r2_boot_armed = 0;
++	dadao_early_printf("K4 resume2: boot task in umon fault path\n");
++	wake_up_process(st_r2_task);
++	wait_for_completion(&st_r2_resumed);
++	st_expect("resume2-a-resumed", 2, st_r2_stage, ST_FAIL_SETUP);
++	dadao_early_printf("K4 resume2 done\n");
++	dadao_early_exit(0);
++}
++
++static int st_r2_thread(void *unused)
++{
++	(void)unused;
++	/* Fault in kernel context; the hook above redirects this frame. */
++	(void)st_load(ST_R2_FAULT_VA);
++	st_fail(ST_FAIL_SETUP, ST_R2_FAULT_VA, 0);
++	return 0;
++}
++
++static void st_case_resume2(void)
++{
++	unsigned long n = (unsigned long)(dadao_k4_resume2_stub_end -
++					  dadao_k4_resume2_stub);
++	struct page *page;
++	struct pt_regs *frame;
++
++	st_setup_mm();
++	page = alloc_page(GFP_KERNEL | __GFP_ZERO);
++	if (!page)
++		st_fail(ST_FAIL_SETUP, 1, 0);
++	memcpy(page_address(page), dadao_k4_resume2_stub, n);
++	st_map_page(ST_R2_CODE_VA, page_to_phys(page),
++		    _PAGE_READ | _PAGE_EXEC | _PAGE_U);
++
++	init_completion(&st_r2_slept);
++	init_completion(&st_r2_resumed);
++	/*
++	 * The K4 boundary runs inside `start_kernel()`, before `rest_init()`
++	 * creates `kthreadd`; `kthread_create()` would return NULL (it can only
++	 * be serviced through kthreadd).  Create the task directly with
++	 * `kernel_thread()`, the same primitive `rest_init()` itself uses.
++	 */
++	{
++		struct kernel_clone_args args = {
++			.flags = 0,
++			.exit_signal = SIGCHLD,
++			.fn = st_r2_thread,
++			.name = "k4-resume2",
++		};
++		pid_t pid = kernel_clone(&args);
++
++		if (pid < 0)
++			st_fail(ST_FAIL_SETUP, 2, (unsigned long)-pid);
++		st_r2_task = find_get_task_by_vpid(pid);
++		if (!st_r2_task)
++			st_fail(ST_FAIL_SETUP, 3, pid);
++	}
++
++	/* A parks in the S-mode handler; the hart is cfx_smon here. */
++	wait_for_completion(&st_r2_slept);
++	dadao_early_printf("K4 resume2: boot enters user cfx=%#lx\n",
++			   st_r2_current_cfx());
++	frame = task_pt_regs(current);
++	memset(frame, 0, sizeof(*frame));
++	frame->ip = ST_R2_CODE_VA;
++	frame->rb[1] = ST_R2_CODE_VA + PAGE_SIZE;
++	st_r2_boot_armed = 1;
++	dadao_enter_user(frame);
++}
++#endif /* case 9 */
++
 +void __init __noreturn dadao_k4_stack_selftest(void)
 +{
 +	dadao_early_printf("K4 stack: begin case=%d page=%lu\n",
@@ -468,8 +639,10 @@ index 000000000..8ec2124e9
 +	st_case_user_sp();
 +#elif CONFIG_DADAO_K4_STACK_SELFTEST == 8
 +	st_case_modesw();
++#elif CONFIG_DADAO_K4_STACK_SELFTEST == 9
++	st_case_resume2();
 +#else
-+#error "CONFIG_DADAO_K4_STACK_SELFTEST: 1, 3, 4, 6, 7 or 8"
++#error "CONFIG_DADAO_K4_STACK_SELFTEST: 1, 3, 4, 6, 7, 8 or 9"
 +#endif
 +	st_fail(ST_FAIL_SETUP, 0, 0);	/* every case ends by exiting */
 +}

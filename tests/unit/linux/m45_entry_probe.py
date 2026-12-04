@@ -22,9 +22,12 @@ What each case proves, and where its expectation comes from:
   E3  `in_hardirq()` and `get_irq_regs()` inside every asynchronous delivery:
       no delivery may see a false `in_hardirq()` or a `get_irq_regs()` that is
       not its own frame.
-  E4  `user_mode(regs)`: a user-mode `trap cfx_umon` frame is true, a frame the
-      tick took from kernel code is false — both counters must be non-zero, so
-      the evidence is two entry kinds, not one frame judged twice.
+  E4  `user_mode(regs)` on the asynchronous frame.  ADR-0066 D5 masks every
+      asynchronous source in supv, so every delivery is taken from user mode;
+      the handler must also publish the interrupted task's own frame
+      (`get_irq_regs() == task_pt_regs(current)`).  The kernel-mode counter is
+      an invariant that stays 0 — the old "both counters non-zero" shape was
+      structurally unsatisfiable (ISS-m20-551).
 
 The expectations that are facts about the *source* (the criterion's shape, the
 entry stubs writing `status`, the generic call sites) are asserted statically in
@@ -286,8 +289,14 @@ def judge(rep: Report, text: str, rc: int, suffix: str = "") -> None:
                   int(irq.get("irq_kernel", "0"), 0) > 0)
         rep.check(f"E4{s}", "中断取自用户态（user_mode 真）", True,
                   int(irq.get("irq_user", "0"), 0) > 0)
-        rep.check(f"E4{s}", "中断取自内核态（user_mode 假）", True,
-                  int(irq.get("irq_kernel", "0"), 0) > 0)
+        # ADR-0066 D5 (ISS-m20-551): supv never receives asynchronous
+        # delivery, so `irq_kernel > 0` is the *broken* case; the old
+        # expectation (>=1) was structurally unsatisfiable.
+        rep.check(f"E4{s}", "D5 不变量：没有一次投递取自内核态（user_mode 假恒 0）",
+                  "0", irq.get("irq_kernel"))
+        rep.check(f"E4{s}", "用户态投递的帧就是被中断任务自己的帧"
+                            "（get_irq_regs == task_pt_regs）", "0",
+                  irq.get("bad_frame"))
         rep.check(f"E4{s}", "umon 帧 user_mode 全真", True,
                   int(irq.get("exit_user", "0"), 0) > 0)
         rep.check(f"E4{s}", "umon 帧 user_mode 没有一次假", 0,
@@ -344,8 +353,8 @@ def static_recon(rep: Report, snap: dict | None) -> None:
     rep.check("E4", "user_mode 判据 = (status & 0x3) != 0", True,
               "(regs->status & 0x3) != 0" in ptrace_h)
     entry_h = kernel_text("arch/dadao/include/asm/entry.h")
-    rep.check("E4", "入口宏从 cg5 rc0（excp_prev_run_mode）写 status", True,
-              "DADAO_SAVE_STATUS" in entry_h and "cg5, rc0" in entry_h)
+    rep.check("E4", "入口宏从 cg4 rc0（excp_prev_run_mode，ADR-0065）写 status",
+              True, "DADAO_SAVE_STATUS" in entry_h and "cg4, rc0" in entry_h)
     for rel, tag in (("arch/dadao/kernel/trap.S", "supv/umon 桩"),
                      ("arch/dadao/kernel/async_trap.S", "异步桩")):
         text = kernel_text(rel)
@@ -383,13 +392,15 @@ def static_recon(rep: Report, snap: dict | None) -> None:
               and "enter_from_user_mode(regs)" in common)
     # E3: the asynchronous handler publishes its frame and runs in hard-IRQ
     # context.
-    # The rework rule: this task must not carry a hunk in the generic tree.
+    # The rework rule: this task must not carry a hunk in the generic entry
+    # tree.  (`mm/` is no longer a blanket ban: mm/vma_exec.c carries the
+    # accepted DADAO-21 stack-gap hunk from m20-linux-015, which is not this
+    # probe's to police.)
     series = (_REPO / "components" / "linux" / "series").read_text(encoding="utf-8")
-    rep.check("B", "补丁集不含通配目录 hunk（kernel/entry、mm/）", True,
+    rep.check("B", "补丁集不含通用 entry 树 hunk（kernel/entry）", True,
               "kernel/entry/common.c.patch" not in series
               and not (_REPO / "components" / "linux" / "patches" / "kernel"
-                       / "entry").exists()
-              and not (_REPO / "components" / "linux" / "patches" / "mm").exists())
+                       / "entry").exists())
 
     time_c = kernel_text("arch/dadao/kernel/time.c")
     rep.check("E3", "异步处理器 set_irq_regs(regs)", True,

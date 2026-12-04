@@ -416,6 +416,11 @@
   - 摘要：**验证**：同一 guest 探针（handle1 单写/三段写/2048 B 块写、handle2、SYS_WRITEC 循环、handle0 丢弃）在 qemu-system（Vast bootrom-image）、gem5 FS（私有树 `gem5.opt`）、chipyard RTL（WumingVastConfig oracle）三引擎实跑：qemu/gem5 console 均 2136 B 且逐字节等于独立期望；RTL console 2117 B 等于期望去掉 handle2（RTL 的 handle2 落宿主 stderr），拼接 RTL stderr 中同一条 handle2 消息后与 qemu 逐字节一致；handle0 未出现在任何 console。注入（关掉 handle1 回退）⇒ gem5 console 只剩 handle2+WRITEC 41 B（红），`cp`+md5 还原（`12aea5f9…`）后重建 ⇒ 2136 B 回绿、私有树 clean。`check-patch-tree`（gem5 段 110 patches，0 problem）、`check-tset-libc-smoke` rc=0。
   - 执行者：engineer
 
+- **2026-12-04 `m20-linux-016`**
+  - 摘要：**SE 实时信号按实例排队（ISS-m20-380）**。`src/arch/dadao/process.hh` 的 `ThreadState` 新增 `pendingCount[65]`，`se_workload.cc::queueThreadSignal()` 每到达一次 `++pendingCount[sig]`（`pending` bitmask 仍为消费方接口），`maybeDeliverSignals()` 每投递一次消费一个实例、减到 0 才清 bit；futex/nanosleep 被信号唤醒的两条“立即投递”分支同样各消费一个。POSIX 实时信号在被阻塞期间的重复到达不再被 bitmask 合并。gem5 全局默认（`--num-threads` 等）未改；`raise-race` 需要的额外 thread context 由跑法显式传 `--num-threads 128`。补丁 2 份改（`process.hh`/`se_workload.cc`），`make_patch.py` 重导出，`series` 110 不变。
+  - 摘要：**验证**：队列探针（阻塞时连发 5 次 `SIGRTMIN+1`）qemu=5 / gem5 修前=1 / 修后=5；原例 `regression/raise-race`（100 kill + handler 内 fork）在 gem5 SE 上退出 0，5 连跑 0 失败；回退排队改动重建 ⇒ 150 s 超时（红），`cp`+md5 还原 ⇒ 退出 0。私有树 base+1 clean、重建通过；`check-patch-tree` gem5 段 0 problem；qemu/RTL/spec/契约未动。
+  - 执行者：engineer
+
 - **2026-12-04 m20-chipyard-018**
   - 摘要：**Node PTW 的 A/D 写回与 PTE 读对称走 CPU data port（ISS-m20-420）**。`node_tlb.cc` 的 `writePteOr()` 在 `cfxDtags() != nullptr`（`--caches`）时不再用 `physProxy.writeBlobPhys`（绕过 D-cache）：改为与 `readPte` 相同的数据口原子写（`Packet::makeWriteCmd` + `sendAtomic`），使软件写 PTE 留下的脏行在同一条线上完成 `A|D` 的 OR 回写，避免后续 write-back 用旧字覆盖 A/D；`cache-model=off` 仍走 `physProxy`，行为不变。新增 build-free 门控 `check-pte-writeback`（`tools/gem5/check_pte_writeback.py`）核对两侧路径存在且对称。
   - 摘要：**验证**：私有树 scons 重建 `gem5.opt` rc=0；`arch-ptw` 22 个 case 在 gem5 timing+caches 下 rc=0（`run_arch --cfx 4 --platforms gem5 --cache-model on`）；门控对现状（写回走 physProxy）红、修复后绿。

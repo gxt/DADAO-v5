@@ -121,6 +121,10 @@ CASES = {
     "A5": ("a5_reserved_chunk", "a5_chunk_aligned", "a5_proc_mount",
            "a5_top_order_free", "a5_alloc_largest", "a5_alloc_aligned",
            "a5_alloc_bytes", "a5_buddyinfo_read", "a5_buddyinfo_orders"),
+    # A6 (ISS-left-012): the exec-time `mm->mmap_base`, which A2 cannot see
+    # (`mm_alloc()` never goes through `arch_pick_mmap_layout()`).
+    "A6": ("a6_exec_mmap_base_present", "a6_exec_mmap_base_aligned",
+           "a6_exec_mmap_base_value"),
 }
 
 #: Per-`PT_LOAD` checks (one set per segment).
@@ -481,7 +485,8 @@ def judge(rep: Report, text: str, rc: int, oracle: list[int] | None = None,
     # Echo the two console lines the derived values are compared with, so the
     # evidence log carries the kernel's own numbers next to the verdicts.
     for line in text.splitlines():
-        if line.startswith(("K5P auxv:", "K5P alloc:", "K5P buddyinfo:")):
+        if line.startswith(("K5P auxv:", "K5P alloc:", "K5P buddyinfo:",
+                            "K5P mmap:")):
             rep.info(f"console: {line.strip()}")
 
     # A1/A5: the page size the auxv carries is the machine's (spec + .config),
@@ -621,6 +626,16 @@ INJECTIONS = {
         "\tnewbrk = PAGE_ALIGN(brk);\n",
         "\tnewbrk = PAGE_ALIGN(brk) - PAGE_SIZE;   /* one page short */\n",
         "A4", "brk 的增长少映射一页（不按页取整）⇒ 堆尾 VMA 与断点不符，A4 红"),
+    # ISS-left-012 / R1: the exec-time `mm->mmap_base` is `TASK_UNMAPPED_BASE`
+    # verbatim on this port, so nudging that macro by one byte is exactly the
+    # "drop the page alignment" corruption A6 exists to catch.  mm_alloc()
+    # (A2's path) never runs arch_pick_mmap_layout(), so no other case can
+    # see it.
+    "mmap-base-unaligned": (
+        "arch/dadao/include/asm/processor.h",
+        "#define TASK_UNMAPPED_BASE\tPAGE_ALIGN(TASK_SIZE / 3)\n",
+        "#define TASK_UNMAPPED_BASE\t(PAGE_ALIGN(TASK_SIZE / 3) + 1)\n",
+        "A6", "exec 后 mmap_base 不按 64 KiB 页对齐 ⇒ A6 红"),
 }
 
 

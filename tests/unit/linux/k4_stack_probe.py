@@ -356,8 +356,25 @@ def judge_stop(rep: Report, text: str, rc: int, case: int) -> None:
               [line.strip() for line in text.splitlines()
                if line.startswith("K4 stack FAIL")])
     rep.check(str(case), "整机以终止结束（rc != 0）", True, rc != 0)
-    rep.check(str(case), "终止原因 == CFXMEM 的 supv 分段（§7.1）", "0xe1",
-              f"0x{(rc & 0xff):x}" if rc not in (0, 124) else f"0x{rc:x}")
+    # The exit code is the monitor segment `0xc0 | (mode << 4) | index`
+    # (spec/Kaiwu §7.1), where `index = __ffs(cause) & 0xf`.  Derive it from
+    # the console's own die line and the last fault cause instead of pinning a
+    # literal: a stale `0xe1` (CFXTRAP's slot) was here for years while the
+    # actual PTWFAULT path exits `0xef` (ISS-m20-760).
+    die = one(text, "dadao: die")
+    rep.check(str(case), "die 行存在", True, die is not None)
+    if die is not None:
+        rep.check(str(case), "die mode == supv(2)", "2", die.get("mode"))
+    if die is not None and pf:
+        rep.check(str(case), "最后故障 cause == PTWFAULT",
+                  hex(0x8000), pf[-1].get("id"))
+        cause = int(pf[-1].get("id", "0"), 0)
+        index = (cause & -cause).bit_length() - 1 if cause else 0
+        mode = int(die.get("mode", "-1"), 0)
+        want = 0xC0 | ((mode & 0x3) << 4) | (index & 0xF)
+        rep.check(str(case),
+                  "终止码 == §7.1 monitor 段（现场 cause/mode 派生）",
+                  hex(want), f"0x{(rc & 0xff):x}" if rc not in (0, 124) else f"0x{rc:x}")
 
 
 def judge_off_stack(rep: Report, text: str, rc: int) -> None:

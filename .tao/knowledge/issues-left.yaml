@@ -261,7 +261,9 @@
     【M20-11-29 复核：M18 后无新样本，代码侧未见该路径改动；原文的复现要求（逐启 console 归档、抓 ip/rb4/va 与 handle_softirqs
     percpu 基址）仍适用。建议落点：linux soak 复现时按此抓证】
 
-    【M20-11-30 复核 c：无新样本——components/linux/patches 最近触碰为 m20-linux-004（11-30 01:07）与 m20-linux-005（08:44），未涉 handle_softirqs 该路径。建议落点：并入下次 linux soak，按原文抓 ip/rb4/va 与 percpu 基址；预估 0（随 soak）】'
+    【M20-11-30 复核 c：无新样本——components/linux/patches 最近触碰为 m20-linux-004（11-30 01:07）与 m20-linux-005（08:44），未涉 handle_softirqs 该路径。建议落点：并入下次 linux soak，按原文抓 ip/rb4/va 与 percpu 基址；预估 0（随 soak）】
+
+    【M20-12-04 复测（m20-linux-016 阶段 1）：256 启 soak（逐启 console 归档）+ 128 子样本，die=0/256、die=0xe4=0、无 `K3 pf:` 行（pf-va 直方图空）⇒ 无新样本。抓证可复现：证据脚本 `capture_softirq.py` 从 die 帧取 ip/rb4、从 `K3 pf:` 取 va、按镜像派生 `handle_softirqs` 的 per-cpu 基址（本端口 `!CONFIG_SMP` ⇒ per-cpu 变量在 `.data`、无 `__per_cpu_offset`，基址 0），并以「不抓基址 ⇒ diagnosable=no」自检可达 FAIL。保留 open（无复现，计数见证据目录）。】'
 - id: ISS-left-010
   scope:
   - infra
@@ -282,9 +284,9 @@
   - linux
   - infra
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-016
   title: '[原 ISS-444] 【P3】K1 门控的「阶段顺序」证据是**间接**的：共享 BootROM 固件的 power/hmon/smon **不打印任何东西**，而
     K1 任务禁 `-d` 逐指令日志，故 `check-linux-k1` 只能用「镜像索引表（hmon<smon 各 1 条）+ 各阶段唯一产物」（boot
     info 15 字段 = hmon；`ptw_enable`/传入 PTBR/预建表 1 超页/`rb16+rb17` = smon）证明**三阶段都跑过**，**不能直接观测三阶段的相对顺序**（`m14-linux-005`
@@ -303,9 +305,9 @@
   scope:
   - linux
   milestone: null
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-016
   title: '[原 ISS-488] 【P3】`m14-linux-028` 复核的三条非阻断 finding：R1 `TASK_UNMAPPED_BASE`
     页对齐这半个修复无断言覆盖（A2 用 `mm_alloc()` 的 mm、不经 exec，只覆盖 `mmap_min_addr` 那半）⇒ 应补「exec
     后 `mm->mmap_base` 页对齐」断言；R2 完成区遗留①「18 条 musl」计数/归属不准（实为 musl 8 + 其它 11），且全局 `check-patch-tree`

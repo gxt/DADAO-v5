@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/traps.c b/arch/dadao/kernel/traps.c
 new file mode 100644
-index 000000000..9f82b78c2
+index 000000000..c0fd6b125
 --- /dev/null
 +++ b/arch/dadao/kernel/traps.c
-@@ -0,0 +1,812 @@
+@@ -0,0 +1,836 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO traps — the supv synchronous-exception channel (K2).
@@ -456,12 +456,21 @@ index 000000000..9f82b78c2
 +	force_sig_fault(sig, code, addr);
 +}
 +
++#if CONFIG_DADAO_K4_STACK_SELFTEST == 9
++/* S9's boot-task handshake (mm/k4_stack_selftest.c, ISS-m20-114): parks the
++ * umon fault path until the resumed smon task has run its restore. */
++int dadao_k4r2_user_fault_hook(struct pt_regs *regs);
++#endif
++
 +unsigned long dadao_user_fault_umon(struct pt_regs *regs, unsigned long cause,
 +				    unsigned long info)
 +{
 +	unsigned long policy, detail;
 +	unsigned int pos;
 +
++#if CONFIG_DADAO_K4_STACK_SELFTEST == 9
++	dadao_k4r2_user_fault_hook(regs);
++#endif
 +	dadao_early_printf("K4 umon fault: frame=%#lx cause=%#lx ip=%#lx "
 +			   "info=%#lx\n", (unsigned long)regs, cause,
 +			   (unsigned long)regs->ip, info);
@@ -685,6 +694,14 @@ index 000000000..9f82b78c2
 + * architecture (trap saves `excp_prev_cfx_code`, escape restores
 + * `inner_cfx_code`), so the workaround is gone and a frame may be interrupted.
 + */
++#if CONFIG_DADAO_K4_STACK_SELFTEST == 9
++/* The smon-resume probe's pre-dispatch hook (mm/k4_stack_selftest.c, S9,
++ * ISS-m20-114): redirects the probe task's own fault after it slept in the
++ * S-mode handler, so the fault never reaches the fatal kernel-fault path. */
++int dadao_k4r2_trap_hook(struct pt_regs *regs, unsigned long cause,
++			 unsigned long *policy);
++#endif
++
 +unsigned long dadao_trap_handler(struct pt_regs *regs, unsigned long cause,
 +				 unsigned long info)
 +{
@@ -716,7 +733,14 @@ index 000000000..9f82b78c2
 +		dadao_selfcheck(K2_FAIL_RECURSIVE, "recursive supv exception",
 +				regs, cause, info);
 +	}
++#if CONFIG_DADAO_K4_STACK_SELFTEST == 9
++	if (dadao_k4r2_trap_hook(regs, cause, &policy))
++		goto trap_release;
++#endif
 +	policy = dadao_trap_dispatch(regs, cause, info);
++#if CONFIG_DADAO_K4_STACK_SELFTEST == 9
++trap_release:
++#endif
 +	if (boot)
 +		dadao_trap_busy = 0;
 +	else

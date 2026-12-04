@@ -223,15 +223,18 @@ def elf_kernel_size(buf):
 
 
 # ── firmware / kernel build ────────────────────────────────────────────────
-def build_firmware(out_dir, neg_case=0, *, hmon_src=None, hmon_defs=(),
-                   smon_defs=(), name=None):
+def build_firmware(out_dir, neg_case=0, *, hmon_src=None, power_defs=(),
+                   hmon_defs=(), smon_defs=(), name=None):
     """Assemble power (step5, unchanged) + k0 hmon/smon and pack the BootROM.
 
     The keyword arguments are the K1 hook of this tool (``m14-linux-003``): a
     caller may assemble a *variant* hmon/smon with extra ``--defsym`` values
     (e.g. ``BOOTINFO_MAGIC``/``BOOTINFO_SIZE``) so a deliberately corrupted
     boot info can be pushed past smon's own validation and left for the
-    kernel to reject.  The committed sources are never modified.
+    kernel to reject.  ``power_defs`` is the same hook for the power stage
+    (``POWER_MARK=1``, ISS-left-011); its default is empty, so the shipped
+    image and the chipyard ``POWER_RTL_BODY=1`` build stay byte-identical.
+    The committed sources are never modified.
     """
     os.makedirs(out_dir, exist_ok=True)
     mc, lld, objcopy, nm = (tool("llvm-mc"), tool("ld.lld"),
@@ -249,7 +252,8 @@ def build_firmware(out_dir, neg_case=0, *, hmon_src=None, hmon_defs=(),
 
     assemble(os.path.join(STEP5_DIR, "power_vast.S"),
              os.path.join(out_dir, "power.o"),
-             os.path.join(STEP5_DIR, "power_vast.lds"))
+             os.path.join(STEP5_DIR, "power_vast.lds"),
+             list(power_defs))
     run([objcopy, "-O", "binary", os.path.join(out_dir, "power.elf"),
          os.path.join(out_dir, "power.bin")])
     assemble(hmon_src or os.path.join(K0_DIR, "hmon_k0_vast.S"),
