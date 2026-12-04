@@ -404,6 +404,12 @@ def check_config(build: Path) -> list[str]:
 # ---------------------------------------------------------------------------
 
 def library_stamp(state: dict, prepared: dict) -> dict:
+    # The musl archive is linked into libltp.a and every case; it must be part
+    # of the stamp, otherwise a rebuilt libc (e.g. an ABI change merged after
+    # the LTP binaries were linked) leaves every case running the old libc.
+    # m20-linux-018 hit exactly that: stale cases SIGSEGVed at exit while the
+    # kernel was current.
+    musl = linux_paths.component_source_dir("musl")
     return {
         "base": state["base"],
         "head": state["head"],
@@ -411,6 +417,7 @@ def library_stamp(state: dict, prepared: dict) -> dict:
         "config_mk": _sha256_file(prepared["build"] / "include" / "mk" / "config.mk"),
         "features_mk": _sha256_file(prepared["build"] / "include" / "mk" / "features.mk"),
         "wrapper": _sha256_file(prepared["wrapper"]),
+        "musl_libc": _sha256_file(musl / "lib" / "libc.a"),
         "filter_out": FILTER_OUT_LIBSRCS,
     }
 

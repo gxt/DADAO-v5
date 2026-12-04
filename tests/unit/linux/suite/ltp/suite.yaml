@@ -22,6 +22,23 @@ format: 1
 # by this slice -- that is a result, not a dropped item.
 cases:
   # ---- file I/O -----------------------------------------------------------
+
+  # ---- mmap / munmap on 64 KiB pages -------------------------------------
+
+  # ---- memory locking (page accounting) ----------------------------------
+
+  # ---- signals / wait / clock / new API ----------------------------------
+
+  # ---- close-on-exec across exec() (was SUITE_ENV: no PATH) --------------
+
+  # ---- mlockall() error paths (was SUITE_ENV: no /etc/passwd) ------------
+  # Its setup() calls getpwnam("nobody") and dereferences the result.  The
+  # image now ships /etc/passwd, so the test reaches its real assertions and
+  # passes (ENOMEM/EPERM/EINVAL).  The old `die-no-vma va=0x10` was the NULL
+  # pointer access on the missing passwd entry -- the kernel delivered SIGSEGV
+  # correctly; it was not a kernel defect.  Own boot so a future delivery
+  # regression cannot take the other cases down.
+
   - id: ltp-fcntl01
     kind: ltp
     dir: kernel/syscalls/fcntl
@@ -55,8 +72,6 @@ cases:
     expect: PASS
     note: >-
       fstat() on a file and a pipe: st_mode/st_size/uid/gid bookkeeping.
-
-  # ---- mmap / munmap on 64 KiB pages -------------------------------------
   - id: ltp-mmap01
     kind: ltp
     dir: kernel/syscalls/mmap
@@ -89,8 +104,6 @@ cases:
     note: >-
       getpagesize() == sysconf(_SC_PAGESIZE) -- the user-visible page-size ABI
       on a 64 KiB port (AT_PAGESZ path).
-
-  # ---- memory locking (page accounting) ----------------------------------
   - id: ltp-mlockall01
     kind: ltp
     dir: kernel/syscalls/mlockall
@@ -100,8 +113,6 @@ cases:
     note: >-
       mlockall(MCL_CURRENT|MCL_FUTURE) then unlock: page-locking accounting on
       64 KiB pages. Requires root (the suite runs every case as PID 1's uid 0).
-
-  # ---- signals / wait / clock / new API ----------------------------------
   - id: ltp-sigaction01
     kind: ltp
     dir: kernel/syscalls/sigaction
@@ -142,8 +153,6 @@ cases:
       SIGUSR1 to the parent needs the signal-frame ABI (m18-infra-003) and the
       harness's waitpid retry (components/ltp/patches/lib/safe_macros.c.patch:
       this port has no syscall restart, so a signalled wait returns EINTR).
-
-  # ---- close-on-exec across exec() (was SUITE_ENV: no PATH) --------------
   - id: ltp-fcntl07
     kind: ltp
     dir: kernel/syscalls/fcntl
@@ -155,14 +164,6 @@ cases:
       `execlp(TCID, ...)`.  The supervisor now exports a PATH whose first
       entry is the case's own image directory (plus /bin), so the child finds
       itself and the CLOEXEC flag is checked across exec() as written.
-
-  # ---- mlockall() error paths (was SUITE_ENV: no /etc/passwd) ------------
-  # Its setup() calls getpwnam("nobody") and dereferences the result.  The
-  # image now ships /etc/passwd, so the test reaches its real assertions and
-  # passes (ENOMEM/EPERM/EINVAL).  The old `die-no-vma va=0x10` was the NULL
-  # pointer access on the missing passwd entry -- the kernel delivered SIGSEGV
-  # correctly; it was not a kernel defect.  Own boot so a future delivery
-  # regression cannot take the other cases down.
   - id: ltp-mlockall02
     kind: ltp
     dir: kernel/syscalls/mlockall
@@ -173,3 +174,724 @@ cases:
     note: >-
       mlockall() error paths (ENOMEM/EPERM/EINVAL); setup() needs
       getpwnam("nobody") from the image's /etc/passwd.  Three TPASS, no die.
+  # ---- stage 1 expansion (m20-linux-018) --------------------------------
+  - id: ltp-mmap21_01
+    kind: ltp
+    dir: kernel/syscalls/mmap
+    prog: mmap21
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 2); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-mmap21_02
+    kind: ltp
+    dir: kernel/syscalls/mmap
+    prog: mmap21
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 6); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-mtest01
+    kind: ltp
+    dir: kernel/mem/mtest01
+    prog: mtest01
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 8); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-mtest01w
+    kind: ltp
+    dir: kernel/mem/mtest01
+    prog: mtest01
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 9); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-mtest06_2
+    kind: ltp
+    dir: kernel/mem/mtest06
+    prog: mmap2
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 14); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-mtest06_3
+    kind: ltp
+    dir: kernel/mem/mtest06
+    prog: mmap3
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 15); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-page01
+    kind: ltp
+    dir: kernel/mem/page
+    prog: page01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 21); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-page02
+    kind: ltp
+    dir: kernel/mem/page
+    prog: page02
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 22); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-data_space
+    kind: ltp
+    dir: kernel/mem/vmtests
+    prog: data_space
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 24); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-stack_space
+    kind: ltp
+    dir: kernel/mem/vmtests
+    prog: stack_space
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 25); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmt02
+    kind: ltp
+    dir: kernel/mem/shmt
+    prog: shmt02
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 27); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmt03
+    kind: ltp
+    dir: kernel/mem/shmt
+    prog: shmt03
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 28); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmt04
+    kind: ltp
+    dir: kernel/mem/shmt
+    prog: shmt04
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 29); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmt05
+    kind: ltp
+    dir: kernel/mem/shmt
+    prog: shmt05
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 30); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmt07
+    kind: ltp
+    dir: kernel/mem/shmt
+    prog: shmt07
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 31); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmt08
+    kind: ltp
+    dir: kernel/mem/shmt
+    prog: shmt08
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 32); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-mmapstress01
+    kind: ltp
+    dir: kernel/mem/mmapstress
+    prog: mmapstress01
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 39); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-mmapstress04
+    kind: ltp
+    dir: kernel/mem/mmapstress
+    prog: mmapstress04
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 42); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-mmap10
+    kind: ltp
+    dir: kernel/syscalls/mmap
+    prog: mmap10
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 50); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-mmap10_1
+    kind: ltp
+    dir: kernel/syscalls/mmap
+    prog: mmap10
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 51); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-vma01
+    kind: ltp
+    dir: kernel/mem/vma
+    prog: vma01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 85); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-max_map_count
+    kind: ltp
+    dir: kernel/mem/tunable
+    prog: max_map_count
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 98); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-stream01
+    kind: ltp
+    dir: kernel/fs/stream
+    prog: stream01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 46); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-stream02
+    kind: ltp
+    dir: kernel/fs/stream
+    prog: stream02
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 47); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-stream03
+    kind: ltp
+    dir: kernel/fs/stream
+    prog: stream03
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 48); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-stream04
+    kind: ltp
+    dir: kernel/fs/stream
+    prog: stream04
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 49); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-stream05
+    kind: ltp
+    dir: kernel/fs/stream
+    prog: stream05
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 50); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-ftest01
+    kind: ltp
+    dir: kernel/fs/ftest
+    prog: ftest01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 51); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-ftest06
+    kind: ltp
+    dir: kernel/fs/ftest
+    prog: ftest06
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 56); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-lftest01
+    kind: ltp
+    dir: kernel/fs/lftest
+    prog: lftest
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 60); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-writetest01
+    kind: ltp
+    dir: kernel/io/writetest
+    prog: writetest
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 61); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgctl01
+    kind: ltp
+    dir: kernel/syscalls/msgctl
+    prog: msgctl01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 1); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgctl02
+    kind: ltp
+    dir: kernel/syscalls/msgctl
+    prog: msgctl02
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 2); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgctl03
+    kind: ltp
+    dir: kernel/syscalls/msgctl
+    prog: msgctl03
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 3); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgctl04
+    kind: ltp
+    dir: kernel/syscalls/msgctl
+    prog: msgctl04
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 4); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgctl06
+    kind: ltp
+    dir: kernel/syscalls/msgctl
+    prog: msgctl06
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 6); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgctl12
+    kind: ltp
+    dir: kernel/syscalls/msgctl
+    prog: msgctl12
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 7); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgget01
+    kind: ltp
+    dir: kernel/syscalls/msgget
+    prog: msgget01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 11); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgget02
+    kind: ltp
+    dir: kernel/syscalls/msgget
+    prog: msgget02
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 12); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgget03
+    kind: ltp
+    dir: kernel/syscalls/msgget
+    prog: msgget03
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 13); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgrcv01
+    kind: ltp
+    dir: kernel/syscalls/msgrcv
+    prog: msgrcv01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 17); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgrcv02
+    kind: ltp
+    dir: kernel/syscalls/msgrcv
+    prog: msgrcv02
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 18); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgrcv05
+    kind: ltp
+    dir: kernel/syscalls/msgrcv
+    prog: msgrcv05
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 20); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgrcv06
+    kind: ltp
+    dir: kernel/syscalls/msgrcv
+    prog: msgrcv06
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 21); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgrcv07
+    kind: ltp
+    dir: kernel/syscalls/msgrcv
+    prog: msgrcv07
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 22); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgrcv08
+    kind: ltp
+    dir: kernel/syscalls/msgrcv
+    prog: msgrcv08
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 23); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgsnd01
+    kind: ltp
+    dir: kernel/syscalls/msgsnd
+    prog: msgsnd01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 25); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgsnd02
+    kind: ltp
+    dir: kernel/syscalls/msgsnd
+    prog: msgsnd02
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 26); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgsnd05
+    kind: ltp
+    dir: kernel/syscalls/msgsnd
+    prog: msgsnd05
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 27); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-msgsnd06
+    kind: ltp
+    dir: kernel/syscalls/msgsnd
+    prog: msgsnd06
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 28); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-semctl01
+    kind: ltp
+    dir: kernel/syscalls/semctl
+    prog: semctl01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 30); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-semctl02
+    kind: ltp
+    dir: kernel/syscalls/semctl
+    prog: semctl02
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 31); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-semctl04
+    kind: ltp
+    dir: kernel/syscalls/semctl
+    prog: semctl04
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 33); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-semctl05
+    kind: ltp
+    dir: kernel/syscalls/semctl
+    prog: semctl05
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 34); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-semctl06
+    kind: ltp
+    dir: kernel/syscalls/semctl
+    prog: semctl06
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 35); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-semctl07
+    kind: ltp
+    dir: kernel/syscalls/semctl
+    prog: semctl07
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 36); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-semget01
+    kind: ltp
+    dir: kernel/syscalls/semget
+    prog: semget01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 40); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-semget02
+    kind: ltp
+    dir: kernel/syscalls/semget
+    prog: semget02
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 41); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-semget05
+    kind: ltp
+    dir: kernel/syscalls/semget
+    prog: semget05
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 42); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-semop01
+    kind: ltp
+    dir: kernel/syscalls/semop
+    prog: semop01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 44); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-semop03
+    kind: ltp
+    dir: kernel/syscalls/semop
+    prog: semop03
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 46); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmat01
+    kind: ltp
+    dir: kernel/syscalls/shmat
+    prog: shmat01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 48); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmat02
+    kind: ltp
+    dir: kernel/syscalls/shmat
+    prog: shmat02
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 49); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmat04
+    kind: ltp
+    dir: kernel/syscalls/shmat
+    prog: shmat04
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 50); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmctl01
+    kind: ltp
+    dir: kernel/syscalls/shmctl
+    prog: shmctl01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 52); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmctl02
+    kind: ltp
+    dir: kernel/syscalls/shmctl
+    prog: shmctl02
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 53); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmctl03
+    kind: ltp
+    dir: kernel/syscalls/shmctl
+    prog: shmctl03
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 54); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmctl04
+    kind: ltp
+    dir: kernel/syscalls/shmctl
+    prog: shmctl04
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 55); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmctl05
+    kind: ltp
+    dir: kernel/syscalls/shmctl
+    prog: shmctl05
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 56); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmctl07
+    kind: ltp
+    dir: kernel/syscalls/shmctl
+    prog: shmctl07
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 58); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmctl08
+    kind: ltp
+    dir: kernel/syscalls/shmctl
+    prog: shmctl08
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 59); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmdt01
+    kind: ltp
+    dir: kernel/syscalls/shmdt
+    prog: shmdt01
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 61); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmdt02
+    kind: ltp
+    dir: kernel/syscalls/shmdt
+    prog: shmdt02
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 62); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmget03
+    kind: ltp
+    dir: kernel/syscalls/shmget
+    prog: shmget03
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 65); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-shmget04
+    kind: ltp
+    dir: kernel/syscalls/shmget
+    prog: shmget04
+    timeout: 60
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 66); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-pth_str01
+    kind: ltp
+    dir: kernel/sched/pthreads
+    prog: pth_str01
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 2); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-pth_str02
+    kind: ltp
+    dir: kernel/sched/pthreads
+    prog: pth_str02
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 3); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-pth_str03
+    kind: ltp
+    dir: kernel/sched/pthreads
+    prog: pth_str03
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 4); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-hackbench01
+    kind: ltp
+    dir: kernel/sched/cfs-scheduler
+    prog: hackbench
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 10); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).
+  - id: ltp-hackbench02
+    kind: ltp
+    dir: kernel/sched/cfs-scheduler
+    prog: hackbench
+    timeout: 180
+    expect: PASS
+    note: >-
+      Stage-1 runtest entry (line 11); PASS in two
+      consecutive stage-1 rounds (m20-linux-018).

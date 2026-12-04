@@ -43,7 +43,11 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#define MAX_CASES 64
+/* The LTP subset grew from 14 hand-picked cases to the stage-1 runtest
+ * expansion (m20-linux-018); the supervisor must carry the whole expanded
+ * suite in one boot.  512 lines x ~100 B is well under the 64 KiB /cases
+ * buffer and the guest's 1 GiB RAM. */
+#define MAX_CASES 512
 #define MAX_ARGS 8
 #define LINE_MAX_LEN 512
 

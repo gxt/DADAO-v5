@@ -1,0 +1,3008 @@
+format: 1
+# Stage-1 LTP candidates (m20-linux-018).  Derived mechanically from the
+# locked LTP tree's runtest/{mm,fs,syscalls-ipc,sched}; every entry has
+# its verdict and, when not a stable PASS, a four-class triage row.
+# `args` is the runtest parameter string: it is recorded for stage 2,
+# not forwarded (the suite supervisor passes no per-case argv).
+# Shell scripts / LTP-install-tree programs are excluded as SUITE_ENV;
+# their ids therefore carry no suite verdict.
+derived_from:
+  runtest: [mm, fs, syscalls-ipc, sched]
+  rule: "runtest line -> tag/id, second field -> prog, remaining tokens -> args (recorded, not forwarded: the suite supervisor has no per-case argv), program source -> dir"
+  timeouts: "60 s; 180 s for stress-pattern tags"
+counts:
+  candidates: 218
+  buildable: 201
+  env_excluded: 17
+  build_failed: 47
+  stage1_ran: 154
+  stable_pass: 80
+cases:
+- id: ltp-mmap21_01
+  subset: mm
+  runtest_line: 2
+  tag: mmap21_01
+  dir: kernel/syscalls/mmap
+  prog: mmap21
+  timeout: 60
+  args: -m 10000
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-mmap21_02
+  subset: mm
+  runtest_line: 6
+  tag: mmap21_02
+  dir: kernel/syscalls/mmap
+  prog: mmap21
+  timeout: 60
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-mtest01
+  subset: mm
+  runtest_line: 8
+  tag: mtest01
+  dir: kernel/mem/mtest01
+  prog: mtest01
+  timeout: 180
+  args: mtest01 -p80
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-mtest01w
+  subset: mm
+  runtest_line: 9
+  tag: mtest01w
+  dir: kernel/mem/mtest01
+  prog: mtest01
+  timeout: 180
+  args: -p80 -w
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-mtest05
+  subset: mm
+  runtest_line: 12
+  tag: mtest05
+  dir: kernel/mem/mtest05
+  prog: mmstress
+  timeout: 180
+  helpers:
+  - mmstress_dummy
+  verdict: SIGNAL
+  verdict_round2: SIGNAL
+  class: SUITE_ENV
+  evidence: "round1 SIGNAL rc=137: mmstress    0  \e[1;34mTINFO\e[0m  :  run tests/kernel/mem/mtest05/mmstress\
+    \ -h for all options; mmstress    0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_mmsJMocnO as tmpdir (ramfs\
+    \ filesystem); mmstress    0  \e[1;34mTINFO\e[0m  :  test1: Test case tests the race condition between\
+    \ simultaneous read faults in the same address space."
+  recheck: run with more RAM or vm.overcommit_memory=1; mmstress itself passed tests 1-2
+  note: mmstress overcommits until the 1 GiB guest OOM-kills it (SIGKILL 137) at test3; not a case failure
+    but a memory-budget limit
+- id: ltp-mtest06
+  subset: mm
+  runtest_line: 13
+  tag: mtest06
+  dir: kernel/mem/mtest06
+  prog: mmap1
+  timeout: 180
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: KERNEL_BUG
+  evidence: "round1 TBROK rc=3: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_mmafFeePJ as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3105 Fri Dec  4 19:39:43 CST 2026\
+    \ dadao"
+  recheck: after mm TLB/VMA fixes, run mmap1 three times; it must not report a mapped SIGSEGV
+  note: 'mmap1 reports "got sigsegv while mapped": the race detector saw SIGSEGV in an area it had mapped
+    (known mm/mmap race detector)'
+- id: ltp-mtest06_2
+  subset: mm
+  runtest_line: 14
+  tag: mtest06_2
+  dir: kernel/mem/mtest06
+  prog: mmap2
+  timeout: 180
+  args: -a -p
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-mtest06_3
+  subset: mm
+  runtest_line: 15
+  tag: mtest06_3
+  dir: kernel/mem/mtest06
+  prog: mmap3
+  timeout: 180
+  args: -p
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-mem02
+  subset: mm
+  runtest_line: 19
+  tag: mem02
+  dir: kernel/mem/mem
+  prog: mem02
+  timeout: 60
+  args: mem02
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: 'mem02 includes <sys/user.h>; musl has no bits/user.h for this target (fatal error: bits/user.h
+    file not found)'
+  recheck: when the target libc provides the user-area header or mem02 is built without it
+- id: ltp-page01
+  subset: mm
+  runtest_line: 21
+  tag: page01
+  dir: kernel/mem/page
+  prog: page01
+  timeout: 60
+  args: page01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-page02
+  subset: mm
+  runtest_line: 22
+  tag: page02
+  dir: kernel/mem/page
+  prog: page02
+  timeout: 60
+  args: page02
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-data_space
+  subset: mm
+  runtest_line: 24
+  tag: data_space
+  dir: kernel/mem/vmtests
+  prog: data_space
+  timeout: 60
+  args: data_space
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-stack_space
+  subset: mm
+  runtest_line: 25
+  tag: stack_space
+  dir: kernel/mem/vmtests
+  prog: stack_space
+  timeout: 60
+  args: stack_space
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmt02
+  subset: mm
+  runtest_line: 27
+  tag: shmt02
+  dir: kernel/mem/shmt
+  prog: shmt02
+  timeout: 60
+  args: shmt02
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmt03
+  subset: mm
+  runtest_line: 28
+  tag: shmt03
+  dir: kernel/mem/shmt
+  prog: shmt03
+  timeout: 60
+  args: shmt03
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmt04
+  subset: mm
+  runtest_line: 29
+  tag: shmt04
+  dir: kernel/mem/shmt
+  prog: shmt04
+  timeout: 60
+  args: shmt04
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmt05
+  subset: mm
+  runtest_line: 30
+  tag: shmt05
+  dir: kernel/mem/shmt
+  prog: shmt05
+  timeout: 60
+  args: shmt05
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmt07
+  subset: mm
+  runtest_line: 31
+  tag: shmt07
+  dir: kernel/mem/shmt
+  prog: shmt07
+  timeout: 60
+  args: shmt07
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmt08
+  subset: mm
+  runtest_line: 32
+  tag: shmt08
+  dir: kernel/mem/shmt
+  prog: shmt08
+  timeout: 60
+  args: shmt08
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmt09
+  subset: mm
+  runtest_line: 33
+  tag: shmt09
+  dir: kernel/mem/shmt
+  prog: shmt09
+  timeout: 60
+  args: shmt09
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: SUITE_ENV
+  evidence: "round1 FAIL rc=1: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_shmnoiiOM as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3106 Fri Dec  4 19:39:57 CST 2026\
+    \ dadao"
+  recheck: musl brk() is implemented (or the tests switch to mmap), then re-run
+  note: the old test asks brk/sbrk for a large heap; musl's brk stub on this port returns ENOMEM (errno
+    12), the known musl brk limitation already recorded for brk01
+- id: ltp-shmt10
+  subset: mm
+  runtest_line: 34
+  tag: shmt10
+  dir: kernel/mem/shmt
+  prog: shmt10
+  timeout: 60
+  args: shmt10
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: KERNEL_BUG
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_shmEoeCKc as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3106 Fri Dec  4 19:39:57 CST 2026\
+    \ dadao"
+  recheck: after SysV shm fixes, run shmt10 again; child must exit 0
+  note: parent/child shm attach/detach loop ends with "Test killed by SIGSEGV" (child dies while cycling
+    SHMAT/SHMDT)
+- id: ltp-shm_test01
+  subset: mm
+  runtest_line: 36
+  tag: shm_test01
+  dir: kernel/mem/mtest07
+  prog: shm_test
+  timeout: 180
+  args: -l 10 -t 2
+  verdict: HOST_TIMEOUT
+  verdict_round2: HOST_TIMEOUT
+  class: KERNEL_BUG
+  evidence: 'round1 HOST_TIMEOUT rc=None: no assertion output (rc=None)'
+  recheck: after SysV shm fixes, run shm_test again
+  note: 'the shm_test program wedges the guest: no console progress, host cuts the boot at the idle timeout
+    (HOST_TIMEOUT)'
+- id: ltp-mallocstress01
+  subset: mm
+  runtest_line: 37
+  tag: mallocstress01
+  dir: kernel/mem/mtest07
+  prog: mallocstress
+  timeout: 180
+  verdict: TIMEOUT
+  verdict_round2: TIMEOUT
+  class: SUITE_ENV
+  evidence: "round1 TIMEOUT rc=124: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_malLnnKgj as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3106 Fri Dec  4 19:39:57 CST 2026\
+    \ dadao"
+  recheck: raise the timeout for the stress case and give it a memory budget
+  note: 10.5 min internal budget, guest alarm 124 at 180 s; the stress agent is also OOM-limited
+- id: ltp-mmapstress01
+  subset: mm
+  runtest_line: 39
+  tag: mmapstress01
+  dir: kernel/mem/mmapstress
+  prog: mmapstress01
+  timeout: 180
+  args: mmapstress01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-mmapstress02
+  subset: mm
+  runtest_line: 40
+  tag: mmapstress02
+  dir: kernel/mem/mmapstress
+  prog: mmapstress02
+  timeout: 180
+  args: mmapstress02
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: SUITE_ENV
+  evidence: 'round1 FAIL rc=1: __vm_enough_memory: 41 callbacks suppressed; __vm_enough_memory: pid: 58,
+    comm: mallocstress, bytes: 1073807360 not enough memory for the allocation; __vm_enough_memory: pid:
+    68, comm: mallocstress, bytes: 1953169408 not enough memory for the allocation'
+  recheck: musl brk() is implemented (or the tests switch to mmap), then re-run
+  note: the old test asks brk/sbrk for a large heap; musl's brk stub on this port returns ENOMEM (errno
+    12), the known musl brk limitation already recorded for brk01
+- id: ltp-mmapstress03
+  subset: mm
+  runtest_line: 41
+  tag: mmapstress03
+  dir: kernel/mem/mmapstress
+  prog: mmapstress03
+  timeout: 180
+  args: mmapstress03
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: SUITE_ENV
+  evidence: "round1 FAIL rc=1: mmapstress03    0  \e[1;34mTINFO\e[0m  :  uname.machine=dadao kernel is\
+    \ 32bit; mmapstress03: errno = 12: couldn't brk large space for segments; mmapstress03    1  \e[1;31mTFAIL\e\
+    [0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/mem/mmapstress/mmapstress03.c:212: Test\
+    \ failed"
+  recheck: musl brk() is implemented (or the tests switch to mmap), then re-run
+  note: the old test asks brk/sbrk for a large heap; musl's brk stub on this port returns ENOMEM (errno
+    12), the known musl brk limitation already recorded for brk01
+- id: ltp-mmapstress04
+  subset: mm
+  runtest_line: 42
+  tag: mmapstress04
+  dir: kernel/mem/mmapstress
+  prog: mmapstress04
+  timeout: 180
+  args: mmapstress04
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-mmapstress05
+  subset: mm
+  runtest_line: 43
+  tag: mmapstress05
+  dir: kernel/mem/mmapstress
+  prog: mmapstress05
+  timeout: 180
+  args: mmapstress05
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: SUITE_ENV
+  evidence: "round1 FAIL rc=1: mmapstress05    0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_mmaFAaNIC as tmpdir\
+    \ (ramfs filesystem); tests/kernel/mem/mmapstress/mmapstress05:  errno = 12; couldn't round up brk;\
+    \ mmapstress05    1  \e[1;31mTFAIL\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/mem/mmapstress/mmapstress05.c:214:\
+    \ Test failed"
+  recheck: musl brk() is implemented (or the tests switch to mmap), then re-run
+  note: the old test asks brk/sbrk for a large heap; musl's brk stub on this port returns ENOMEM (errno
+    12), the known musl brk limitation already recorded for brk01
+- id: ltp-mmapstress06
+  subset: mm
+  runtest_line: 44
+  tag: mmapstress06
+  dir: kernel/mem/mmapstress
+  prog: mmapstress06
+  timeout: 180
+  args: mmapstress06
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_mmaCPIoBn as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-mmapstress07
+  subset: mm
+  runtest_line: 45
+  tag: mmapstress07
+  dir: kernel/mem/mmapstress
+  prog: mmapstress07
+  timeout: 180
+  args: $TMPFILE
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: SUITE_ENV
+  evidence: 'round1 FAIL rc=5: __vm_enough_memory: 47 callbacks suppressed; __vm_enough_memory: pid: 82,
+    comm: mallocstress, bytes: 1073807360 not enough memory for the allocation; Usage: mmapstress07 filename
+    holesize e_pageskip sparseoff'
+  recheck: add per-case argv forwarding
+  note: the runtest line supplies the test arguments; the suite supervisor forwards no per-case argv,
+    so the program prints usage and fails
+- id: ltp-mmapstress08
+  subset: mm
+  runtest_line: 46
+  tag: mmapstress08
+  dir: kernel/mem/mmapstress
+  prog: mmapstress08
+  timeout: 180
+  args: mmapstress08
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: TEST_ADAPT
+  evidence: "round1 TCONF rc=32: mmapstress08    1  \e[1;33mTCONF\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/mem/mmapstress/mmapstress08.c:122:\
+    \ Test is only applicable for IA-32 and x86-64.; mmapstress08    2  \e[1;33mTCONF\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/mem/mmapstress/mmapstress08.c:122:\
+    \ Remaining cases not appropriate for configuration"
+  recheck: an architecture-independent variant exists
+  note: the test is explicitly IA-32/x86-64 only (TCONF)
+- id: ltp-mmapstress09
+  subset: mm
+  runtest_line: 47
+  tag: mmapstress09
+  dir: kernel/mem/mmapstress
+  prog: mmapstress09
+  timeout: 180
+  args: mmapstress09 -p 20 -t 0.2
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: SUITE_ENV
+  evidence: "round1 FAIL rc=1: usage: tests/kernel/mem/mmapstress/mmapstress09 -p nprocs [-t minutes -s\
+    \ mapsize -m -r -d]; mmapstress09    1  \e[1;31mTFAIL\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/mem/mmapstress/mmapstress09.c:496:\
+    \ Test failed"
+  recheck: add per-case argv forwarding
+  note: the runtest line supplies the test arguments; the suite supervisor forwards no per-case argv,
+    so the program prints usage and fails
+- id: ltp-mmapstress10
+  subset: mm
+  runtest_line: 48
+  tag: mmapstress10
+  dir: kernel/mem/mmapstress
+  prog: mmapstress10
+  timeout: 180
+  args: mmapstress10 -p 20 -t 0.2
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: SUITE_ENV
+  evidence: "round1 FAIL rc=1: mmapstress10    0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_mmalDkoAc as tmpdir\
+    \ (ramfs filesystem); usage: tests/kernel/mem/mmapstress/mmapstress10 -p nprocs [-t minutes -w nbytes\
+    \ -s secs -f fsize -S sparseoffset -r -o -m -l -d]"
+  recheck: add per-case argv forwarding
+  note: the runtest line supplies the test arguments; the suite supervisor forwards no per-case argv,
+    so the program prints usage and fails
+- id: ltp-mmap10
+  subset: mm
+  runtest_line: 50
+  tag: mmap10
+  dir: kernel/syscalls/mmap
+  prog: mmap10
+  timeout: 180
+  args: mmap10
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-mmap10_1
+  subset: mm
+  runtest_line: 51
+  tag: mmap10_1
+  dir: kernel/syscalls/mmap
+  prog: mmap10
+  timeout: 180
+  args: -i 60
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-kallsyms
+  subset: mm
+  runtest_line: 53
+  tag: kallsyms
+  dir: kernel/security/kallsyms
+  prog: kallsyms
+  timeout: 60
+  args: kallsyms
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_kalaGIpLK as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-ksm01
+  subset: mm
+  runtest_line: 55
+  tag: ksm01
+  dir: kernel/mem/ksm
+  prog: ksm01
+  timeout: 180
+  args: ksm01
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_ksmmolpGO as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-ksm01_1
+  subset: mm
+  runtest_line: 56
+  tag: ksm01_1
+  dir: kernel/mem/ksm
+  prog: ksm01
+  timeout: 180
+  args: -u 128
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_ksmGFAbjb as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-ksm02
+  subset: mm
+  runtest_line: 57
+  tag: ksm02
+  dir: kernel/mem/ksm
+  prog: ksm02
+  timeout: 180
+  args: ksm02
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no CONFIG_KSM/CONFIG_NUMA; the build also fails earlier because LTP config.h
+    does not define NUMA_ERROR_MSG
+  recheck: CONFIG_KSM/NUMA land in the kernel and the LTP NUMA config macro is added to config.h
+- id: ltp-ksm02_1
+  subset: mm
+  runtest_line: 58
+  tag: ksm02_1
+  dir: kernel/mem/ksm
+  prog: ksm02
+  timeout: 180
+  args: -u 128
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no CONFIG_KSM/CONFIG_NUMA; the build also fails earlier because LTP config.h
+    does not define NUMA_ERROR_MSG
+  recheck: CONFIG_KSM/NUMA land in the kernel and the LTP NUMA config macro is added to config.h
+- id: ltp-ksm03
+  subset: mm
+  runtest_line: 59
+  tag: ksm03
+  dir: kernel/mem/ksm
+  prog: ksm03
+  timeout: 180
+  args: ksm03
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_ksmOLFJfe as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-ksm03_1
+  subset: mm
+  runtest_line: 60
+  tag: ksm03_1
+  dir: kernel/mem/ksm
+  prog: ksm03
+  timeout: 180
+  args: -u 128
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_ksmDHjmIi as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-ksm04
+  subset: mm
+  runtest_line: 61
+  tag: ksm04
+  dir: kernel/mem/ksm
+  prog: ksm04
+  timeout: 180
+  args: ksm04
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no CONFIG_KSM/CONFIG_NUMA; the build also fails earlier because LTP config.h
+    does not define NUMA_ERROR_MSG
+  recheck: CONFIG_KSM/NUMA land in the kernel and the LTP NUMA config macro is added to config.h
+- id: ltp-ksm04_1
+  subset: mm
+  runtest_line: 62
+  tag: ksm04_1
+  dir: kernel/mem/ksm
+  prog: ksm04
+  timeout: 180
+  args: -u 128
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no CONFIG_KSM/CONFIG_NUMA; the build also fails earlier because LTP config.h
+    does not define NUMA_ERROR_MSG
+  recheck: CONFIG_KSM/NUMA land in the kernel and the LTP NUMA config macro is added to config.h
+- id: ltp-ksm05
+  subset: mm
+  runtest_line: 63
+  tag: ksm05
+  dir: kernel/mem/ksm
+  prog: ksm05
+  timeout: 180
+  args: ksm05
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: UNSUPPORTED
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1429: \e[1;33mTCONF:\
+    \ \e[0mno MADV_MERGEABLE found."
+  recheck: CONFIG_KSM and CONFIG_TRANSPARENT_HUGEPAGE are enabled
+  note: 'KSM/THP not enabled in the kernel (TCONF: no MADV_MERGEABLE / THP not enabled / no huge pages)'
+- id: ltp-ksm06
+  subset: mm
+  runtest_line: 64
+  tag: ksm06
+  dir: kernel/mem/ksm
+  prog: ksm06
+  timeout: 180
+  args: ksm06
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no CONFIG_KSM/CONFIG_NUMA; the build also fails earlier because LTP config.h
+    does not define NUMA_ERROR_MSG
+  recheck: CONFIG_KSM/NUMA land in the kernel and the LTP NUMA config macro is added to config.h
+- id: ltp-ksm06_1
+  subset: mm
+  runtest_line: 65
+  tag: ksm06_1
+  dir: kernel/mem/ksm
+  prog: ksm06
+  timeout: 180
+  args: -n 10
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no CONFIG_KSM/CONFIG_NUMA; the build also fails earlier because LTP config.h
+    does not define NUMA_ERROR_MSG
+  recheck: CONFIG_KSM/NUMA land in the kernel and the LTP NUMA config macro is added to config.h
+- id: ltp-ksm06_2
+  subset: mm
+  runtest_line: 66
+  tag: ksm06_2
+  dir: kernel/mem/ksm
+  prog: ksm06
+  timeout: 180
+  args: -n 8000
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no CONFIG_KSM/CONFIG_NUMA; the build also fails earlier because LTP config.h
+    does not define NUMA_ERROR_MSG
+  recheck: CONFIG_KSM/NUMA land in the kernel and the LTP NUMA config macro is added to config.h
+- id: ltp-ksm07
+  subset: mm
+  runtest_line: 67
+  tag: ksm07
+  dir: kernel/mem/ksm
+  prog: ksm07
+  timeout: 180
+  args: ksm07
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_ksmHHcLMn as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-cpuset01
+  subset: mm
+  runtest_line: 69
+  tag: cpuset01
+  dir: kernel/mem/cpuset
+  prog: cpuset01
+  timeout: 180
+  args: cpuset01
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no CONFIG_CGROUPS/CPUSETS; build stops at the undefined NUMA_ERROR_MSG
+  recheck: cgroup/cpuset support lands and the LTP NUMA config macro is available
+- id: ltp-cpuset02
+  subset: mm
+  runtest_line: 70
+  tag: cpuset02
+  dir: kernel/mem/cpuset
+  prog: cpuset02
+  timeout: 180
+  args: cpuset02
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no CONFIG_CGROUPS/CPUSETS; build stops at the undefined NUMA_ERROR_MSG
+  recheck: cgroup/cpuset support lands and the LTP NUMA config macro is available
+- id: ltp-oom01
+  subset: mm
+  runtest_line: 72
+  tag: oom01
+  dir: kernel/mem/oom
+  prog: oom01
+  timeout: 180
+  args: oom01
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: TEST_ADAPT
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_oomPchGOD as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kernel.c:91:\
+    \ \e[1;34mTINFO: \e[0muname.machine=dadao kernel is 32bit; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1490:\
+    \ \e[1;33mTCONF: \e[0mNot supported in 32-bit compat mode"
+  recheck: LTP tst_kernel learns the dadao machine string (or a patch adds it)
+  note: LTP tst_kernel classifies the machine as 32-bit because uname machine is "dadao" (no "64" in the
+    string), so the test takes the 32-bit compat TCONF arm on a 64-bit port
+- id: ltp-oom02
+  subset: mm
+  runtest_line: 73
+  tag: oom02
+  dir: kernel/mem/oom
+  prog: oom02
+  timeout: 180
+  args: oom02
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no OOM/NUMA control (NUMA_ERROR_MSG undefined at build time)
+  recheck: NUMA/OOM control support lands and the LTP NUMA config macro is available
+- id: ltp-oom03
+  subset: mm
+  runtest_line: 74
+  tag: oom03
+  dir: kernel/mem/oom
+  prog: oom03
+  timeout: 180
+  args: oom03
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no OOM/NUMA control (NUMA_ERROR_MSG undefined at build time)
+  recheck: NUMA/OOM control support lands and the LTP NUMA config macro is available
+- id: ltp-oom04
+  subset: mm
+  runtest_line: 75
+  tag: oom04
+  dir: kernel/mem/oom
+  prog: oom04
+  timeout: 180
+  args: oom04
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no OOM/NUMA control (NUMA_ERROR_MSG undefined at build time)
+  recheck: NUMA/OOM control support lands and the LTP NUMA config macro is available
+- id: ltp-oom05
+  subset: mm
+  runtest_line: 76
+  tag: oom05
+  dir: kernel/mem/oom
+  prog: oom05
+  timeout: 180
+  args: oom05
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no OOM/NUMA control (NUMA_ERROR_MSG undefined at build time)
+  recheck: NUMA/OOM control support lands and the LTP NUMA config macro is available
+- id: ltp-swapping01
+  subset: mm
+  runtest_line: 78
+  tag: swapping01
+  dir: kernel/mem/swapping
+  prog: swapping01
+  timeout: 180
+  args: swapping01 -i 5
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_swanNMKEH as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-thp01
+  subset: mm
+  runtest_line: 80
+  tag: thp01
+  dir: kernel/mem/thp
+  prog: thp01
+  timeout: 180
+  args: thp01
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_thpEDbjIL as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3108 Fri Dec  4 19:40:25 CST 2026\
+    \ dadao"
+  recheck: ship /bin/true or use a bare fork path
+  note: 'execs "true" for its child processes; the suite image has no /bin/true (TBROK: execvp("true"):
+    ENOENT)'
+- id: ltp-thp02
+  subset: mm
+  runtest_line: 81
+  tag: thp02
+  dir: kernel/mem/thp
+  prog: thp02
+  timeout: 180
+  args: thp02
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: UNSUPPORTED
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_thplKbAOf as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3108 Fri Dec  4 19:40:25 CST 2026\
+    \ dadao"
+  recheck: CONFIG_KSM and CONFIG_TRANSPARENT_HUGEPAGE are enabled
+  note: 'KSM/THP not enabled in the kernel (TCONF: no MADV_MERGEABLE / THP not enabled / no huge pages)'
+- id: ltp-thp03
+  subset: mm
+  runtest_line: 82
+  tag: thp03
+  dir: kernel/mem/thp
+  prog: thp03
+  timeout: 180
+  args: thp03
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: UNSUPPORTED
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_thpadGdNl as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3108 Fri Dec  4 19:40:25 CST 2026\
+    \ dadao"
+  recheck: CONFIG_KSM and CONFIG_TRANSPARENT_HUGEPAGE are enabled
+  note: 'KSM/THP not enabled in the kernel (TCONF: no MADV_MERGEABLE / THP not enabled / no huge pages)'
+- id: ltp-thp04
+  subset: mm
+  runtest_line: 83
+  tag: thp04
+  dir: kernel/mem/thp
+  prog: thp04
+  timeout: 180
+  args: thp04
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: UNSUPPORTED
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_thpHmlgdD as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3108 Fri Dec  4 19:40:25 CST 2026\
+    \ dadao"
+  recheck: CONFIG_KSM and CONFIG_TRANSPARENT_HUGEPAGE are enabled
+  note: 'KSM/THP not enabled in the kernel (TCONF: no MADV_MERGEABLE / THP not enabled / no huge pages)'
+- id: ltp-vma01
+  subset: mm
+  runtest_line: 85
+  tag: vma01
+  dir: kernel/mem/vma
+  prog: vma01
+  timeout: 60
+  args: vma01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-vma02
+  subset: mm
+  runtest_line: 86
+  tag: vma02
+  dir: kernel/mem/vma
+  prog: vma02
+  timeout: 60
+  args: vma02
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no CONFIG_KSM/CONFIG_NUMA; the build also fails earlier because LTP config.h
+    does not define NUMA_ERROR_MSG
+  recheck: CONFIG_KSM/NUMA land in the kernel and the LTP NUMA config macro is added to config.h
+- id: ltp-vma03
+  subset: mm
+  runtest_line: 87
+  tag: vma03
+  dir: kernel/mem/vma
+  prog: vma03
+  timeout: 60
+  args: vma03
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: TEST_ADAPT
+  evidence: "round1 TCONF rc=32: vma03       1  \e[1;33mTCONF\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/mem/vma/vma03.c:147:\
+    \ __NR_mmap2 is not defined on your system; vma03       2  \e[1;33mTCONF\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/mem/vma/vma03.c:147:\
+    \ Remaining cases not appropriate for configuration"
+  recheck: the test is adapted to the 64-bit mmap path
+  note: uses __NR_mmap2, a 32-bit syscall not defined on this port (TCONF)
+- id: ltp-vma04
+  subset: mm
+  runtest_line: 88
+  tag: vma04
+  dir: kernel/mem/vma
+  prog: vma04
+  timeout: 60
+  args: vma04
+  verdict: SKIP
+  class: UNSUPPORTED
+  evidence: kernel .config has no CONFIG_KSM/CONFIG_NUMA; the build also fails earlier because LTP config.h
+    does not define NUMA_ERROR_MSG
+  recheck: CONFIG_KSM/NUMA land in the kernel and the LTP NUMA config macro is added to config.h
+- id: ltp-vma05
+  subset: mm
+  runtest_line: 89
+  tag: vma05
+  dir: ''
+  prog: vma05.sh
+  timeout: 60
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: shell script; needs the LTP install tree (LTPROOT) or datafiles, which the suite image does
+    not ship
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-overcommit_memory01
+  subset: mm
+  runtest_line: 91
+  tag: overcommit_memory01
+  dir: kernel/mem/tunable
+  prog: overcommit_memory
+  timeout: 180
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: TEST_ADAPT
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_oveJChaKb as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kernel.c:91:\
+    \ \e[1;34mTINFO: \e[0muname.machine=dadao kernel is 32bit; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1490:\
+    \ \e[1;33mTCONF: \e[0mNot supported in 32-bit compat mode"
+  recheck: LTP tst_kernel learns the dadao machine string (or a patch adds it)
+  note: LTP tst_kernel classifies the machine as 32-bit because uname machine is "dadao" (no "64" in the
+    string), so the test takes the 32-bit compat TCONF arm on a 64-bit port
+- id: ltp-overcommit_memory02
+  subset: mm
+  runtest_line: 92
+  tag: overcommit_memory02
+  dir: kernel/mem/tunable
+  prog: overcommit_memory
+  timeout: 180
+  args: -R 0
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: TEST_ADAPT
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_oveEKabme as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kernel.c:91:\
+    \ \e[1;34mTINFO: \e[0muname.machine=dadao kernel is 32bit; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1490:\
+    \ \e[1;33mTCONF: \e[0mNot supported in 32-bit compat mode"
+  recheck: LTP tst_kernel learns the dadao machine string (or a patch adds it)
+  note: LTP tst_kernel classifies the machine as 32-bit because uname machine is "dadao" (no "64" in the
+    string), so the test takes the 32-bit compat TCONF arm on a 64-bit port
+- id: ltp-overcommit_memory03
+  subset: mm
+  runtest_line: 93
+  tag: overcommit_memory03
+  dir: kernel/mem/tunable
+  prog: overcommit_memory
+  timeout: 180
+  args: -R 30
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: TEST_ADAPT
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_oveCoBfPh as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kernel.c:91:\
+    \ \e[1;34mTINFO: \e[0muname.machine=dadao kernel is 32bit; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1490:\
+    \ \e[1;33mTCONF: \e[0mNot supported in 32-bit compat mode"
+  recheck: LTP tst_kernel learns the dadao machine string (or a patch adds it)
+  note: LTP tst_kernel classifies the machine as 32-bit because uname machine is "dadao" (no "64" in the
+    string), so the test takes the 32-bit compat TCONF arm on a 64-bit port
+- id: ltp-overcommit_memory04
+  subset: mm
+  runtest_line: 94
+  tag: overcommit_memory04
+  dir: kernel/mem/tunable
+  prog: overcommit_memory
+  timeout: 180
+  args: -R 80
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: TEST_ADAPT
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_oveDboFDk as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kernel.c:91:\
+    \ \e[1;34mTINFO: \e[0muname.machine=dadao kernel is 32bit; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1490:\
+    \ \e[1;33mTCONF: \e[0mNot supported in 32-bit compat mode"
+  recheck: LTP tst_kernel learns the dadao machine string (or a patch adds it)
+  note: LTP tst_kernel classifies the machine as 32-bit because uname machine is "dadao" (no "64" in the
+    string), so the test takes the 32-bit compat TCONF arm on a 64-bit port
+- id: ltp-overcommit_memory05
+  subset: mm
+  runtest_line: 95
+  tag: overcommit_memory05
+  dir: kernel/mem/tunable
+  prog: overcommit_memory
+  timeout: 180
+  args: -R 100
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: TEST_ADAPT
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_ovebkgegm as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kernel.c:91:\
+    \ \e[1;34mTINFO: \e[0muname.machine=dadao kernel is 32bit; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1490:\
+    \ \e[1;33mTCONF: \e[0mNot supported in 32-bit compat mode"
+  recheck: LTP tst_kernel learns the dadao machine string (or a patch adds it)
+  note: LTP tst_kernel classifies the machine as 32-bit because uname machine is "dadao" (no "64" in the
+    string), so the test takes the 32-bit compat TCONF arm on a 64-bit port
+- id: ltp-overcommit_memory06
+  subset: mm
+  runtest_line: 96
+  tag: overcommit_memory06
+  dir: kernel/mem/tunable
+  prog: overcommit_memory
+  timeout: 180
+  args: -R 200
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: TEST_ADAPT
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_oveolnoPB as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kernel.c:91:\
+    \ \e[1;34mTINFO: \e[0muname.machine=dadao kernel is 32bit; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1490:\
+    \ \e[1;33mTCONF: \e[0mNot supported in 32-bit compat mode"
+  recheck: LTP tst_kernel learns the dadao machine string (or a patch adds it)
+  note: LTP tst_kernel classifies the machine as 32-bit because uname machine is "dadao" (no "64" in the
+    string), so the test takes the 32-bit compat TCONF arm on a 64-bit port
+- id: ltp-max_map_count
+  subset: mm
+  runtest_line: 98
+  tag: max_map_count
+  dir: kernel/mem/tunable
+  prog: max_map_count
+  timeout: 180
+  args: max_map_count -i 10
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-min_free_kbytes
+  subset: mm
+  runtest_line: 100
+  tag: min_free_kbytes
+  dir: kernel/mem/tunable
+  prog: min_free_kbytes
+  timeout: 180
+  args: min_free_kbytes
+  verdict: TIMEOUT
+  verdict_round2: TIMEOUT
+  class: SUITE_ENV
+  evidence: "round1 TIMEOUT rc=124: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_mincOggLm as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3108 Fri Dec  4 19:40:25 CST 2026\
+    \ dadao"
+  recheck: raise the timeout and run it with the sysctl side effects accounted for
+  note: writes vm.min_free_kbytes/overcommit_memory and then sleeps; guest alarm 124 at 180 s
+- id: ltp-gf01
+  subset: fs
+  runtest_line: 2
+  tag: gf01
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf01 -b -e 1 -u -i 0 -L 20 -w -C 1 -l -I r -T 10 -f glseek20 -S 2 -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf02
+  subset: fs
+  runtest_line: 3
+  tag: gf02
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf02 -b -e 1 -L 10 -i 100 -I p -S 2 -u -f gf03_ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf03
+  subset: fs
+  runtest_line: 4
+  tag: gf03
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf03 -b -e 1 -g 1 -i 1 -S 150 -u -f gf05_ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf04
+  subset: fs
+  runtest_line: 5
+  tag: gf04
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf04 -b -e 1 -g 4090 -i 500 -t 39000 -u -f gf06_ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf05
+  subset: fs
+  runtest_line: 6
+  tag: gf05
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf05 -b -e 1 -g 5000 -i 500 -t 49900 -T10 -c9 -I p -u -f gf07_ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf06
+  subset: fs
+  runtest_line: 7
+  tag: gf06
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf06 -b -e 1 -u -r 1-5000 -R 0--1 -i 0 -L 30 -C 1 -f g_rand10 -S 2 -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf07
+  subset: fs
+  runtest_line: 8
+  tag: gf07
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf07 -b -e 1 -u -r 1-5000 -R 0--2 -i 0 -L 30 -C 1 -I p -f g_rand13 -S 2 -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf08
+  subset: fs
+  runtest_line: 9
+  tag: gf08
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf08 -b -e 1 -u -r 1-5000 -R 0--2 -i 0 -L 30 -C 1 -f g_rand11 -S 2 -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf09
+  subset: fs
+  runtest_line: 10
+  tag: gf09
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf09 -b -e 1 -u -r 1-5000 -R 0--1 -i 0 -L 30 -C 1 -I p -f g_rand12 -S 2 -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf10
+  subset: fs
+  runtest_line: 11
+  tag: gf10
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf10 -b -e 1 -u -r 1-5000 -i 0 -L 30 -C 1 -I l -f g_lio14 -S 2 -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf11
+  subset: fs
+  runtest_line: 12
+  tag: gf11
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf11 -b -e 1 -u -r 1-5000 -i 0 -L 30 -C 1 -I L -f g_lio15 -S 2 -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf12
+  subset: fs
+  runtest_line: 13
+  tag: gf12
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -b -W gf12 -e 1 -u -i 0 -L 30 $TMPDIR/gffifo17
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf13
+  subset: fs
+  runtest_line: 14
+  tag: gf13
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -b -W gf13 -e 1 -u -i 0 -L 30 -I r -r 1-4096 $TMPDIR/gffifo18
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf14
+  subset: fs
+  runtest_line: 15
+  tag: gf14
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf14 -b -e 1 -u -i 0 -L 20 -w -l -C 1 -T 10 -f glseek19 -S 2 -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf15
+  subset: fs
+  runtest_line: 16
+  tag: gf15
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf15 -b -e 1 -u -r 1-49600 -I r -u -i 0 -L 120 -f Lgfile1 -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf16
+  subset: fs
+  runtest_line: 17
+  tag: gf16
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf16 -b -e 1 -i 0 -L 120 -u -g 4090 -T 101 -t 408990 -l -C 10 -c 1000 -S 10 -f Lgf02_ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf17
+  subset: fs
+  runtest_line: 18
+  tag: gf17
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf17 -b -e 1 -i 0 -L 120 -u -g 5000 -T 101 -t 499990 -l -C 10 -c 1000 -S 10 -f Lgf03_ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf18
+  subset: fs
+  runtest_line: 19
+  tag: gf18
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf18 -b -e 1 -i 0 -L 120 -w -u -r 10-5000 -I r -l -S 2 -f Lgf04_ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf19
+  subset: fs
+  runtest_line: 20
+  tag: gf19
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf19 -b -e 1 -g 5000 -i 500 -t 49900 -T10 -c9 -I p -o O_RDWR,O_CREAT,O_TRUNC -u -f gf08i_ -d
+    $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf20
+  subset: fs
+  runtest_line: 21
+  tag: gf20
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf20 -D 0 -b -i 0 -L 60 -u -B 1000b -e 1 -r 1-256000:512 -R 512-256000 -T 4 -f gfbigio-$$ -d
+    $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf21
+  subset: fs
+  runtest_line: 22
+  tag: gf21
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf21 -D 0 -b -i 0 -L 60 -u -B 1000b -e 1 -g 20480 -T 10 -t 20480 -f gf-bld-$$ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf22
+  subset: fs
+  runtest_line: 23
+  tag: gf22
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf22 -D 0 -b -i 0 -L 60 -u -B 1000b -e 1 -g 20480 -T 10 -t 20480 -f gf-bldf-$$ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf23
+  subset: fs
+  runtest_line: 24
+  tag: gf23
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf23 -D 0 -b -i 0 -L 60 -u -B 1000b -e 1 -r 512-64000:1024 -R 1-384000 -T 4 -f gf-inf-$$ -d
+    $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf24
+  subset: fs
+  runtest_line: 25
+  tag: gf24
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf24 -D 0 -b -i 0 -L 60 -u -B 1000b -e 1 -g 20480 -f gf-jbld-$$ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf25
+  subset: fs
+  runtest_line: 26
+  tag: gf25
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf25 -D 0 -b -i 0 -L 60 -u -B 1000b -e 1 -r 1024000-2048000:2048 -R 4095-2048000 -T 1 -f gf-large-gs-$$
+    -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf26
+  subset: fs
+  runtest_line: 27
+  tag: gf26
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf26 -D 0 -b -i 0 -L 60 -u -B 1000b -e 1 -r 128-32768:128 -R 512-64000 -T 4 -f gfsmallio-$$
+    -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf27
+  subset: fs
+  runtest_line: 28
+  tag: gf27
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf27 -b -D 0 -w -g 8b -C 1 -b -i 1000 -u -f gfsparse-1-$$ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf28
+  subset: fs
+  runtest_line: 29
+  tag: gf28
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf28 -b -D 0 -w -g 16b -C 1 -b -i 1000 -u -f gfsparse-2-$$ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf29
+  subset: fs
+  runtest_line: 30
+  tag: gf29
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf29 -b -D 0 -r 1-4096 -R 0-33554432 -i 0 -L 60 -C 1 -u -f gfsparse-3-$$ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-gf30
+  subset: fs
+  runtest_line: 31
+  tag: gf30
+  dir: kernel/fs/doio
+  prog: growfiles
+  timeout: 180
+  args: -W gf30 -D 0 -b -i 0 -L 60 -u -B 1000b -e 1 -o O_RDWR,O_CREAT,O_SYNC -g 20480 -T 10 -t 20480 -f
+    gf-sync-$$ -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: growfiles lives in the legacy tlibio interface that build_ltp.py filters out of libltp (FILTER_OUT_LIBSRCS);
+    its runtest arguments (-W/-d $TMPDIR) are not forwarded either
+  recheck: build libtio for the growfiles path and add per-case argv forwarding; then run the gf* lines
+    with their runtest args
+- id: ltp-rwtest01
+  subset: fs
+  runtest_line: 32
+  tag: rwtest01
+  dir: ''
+  prog: rwtest
+  timeout: 180
+  args: -N rwtest01 -c -q -i 60s -f sync 10%25000:$TMPDIR/rw-sync-$$
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: installed helper/script outside the testcases build (LTP install tree), not built by the suite
+    builder
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-rwtest02
+  subset: fs
+  runtest_line: 33
+  tag: rwtest02
+  dir: ''
+  prog: rwtest
+  timeout: 180
+  args: -N rwtest02 -c -q -i 60s -f buffered 10%25000:$TMPDIR/rw-buffered-$$
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: installed helper/script outside the testcases build (LTP install tree), not built by the suite
+    builder
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-rwtest03
+  subset: fs
+  runtest_line: 34
+  tag: rwtest03
+  dir: ''
+  prog: rwtest
+  timeout: 180
+  args: -N rwtest03 -c -q -i 60s -n 2 -f buffered -s mmread,mmwrite -m random -Dv 10%25000:$TMPDIR/mm-buff-$$
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: installed helper/script outside the testcases build (LTP install tree), not built by the suite
+    builder
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-rwtest04
+  subset: fs
+  runtest_line: 35
+  tag: rwtest04
+  dir: ''
+  prog: rwtest
+  timeout: 180
+  args: -N rwtest04 -c -q -i 60s -n 2 -f sync -s mmread,mmwrite -m random -Dv 10%25000:$TMPDIR/mm-sync-$$
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: installed helper/script outside the testcases build (LTP install tree), not built by the suite
+    builder
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-rwtest05
+  subset: fs
+  runtest_line: 36
+  tag: rwtest05
+  dir: ''
+  prog: rwtest
+  timeout: 180
+  args: -N rwtest05 -c -q -i 50 -T 64b 500b:$TMPDIR/rwtest01%f
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: installed helper/script outside the testcases build (LTP install tree), not built by the suite
+    builder
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-iogen01
+  subset: fs
+  runtest_line: 40
+  tag: iogen01
+  dir: ''
+  prog: rwtest
+  timeout: 180
+  args: -N iogen01 -i 120s -s read,write -Da -Dv -n 2 500b:$TMPDIR/doio.f1.$$ 1000b:$TMPDIR/doio.f2.$$
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: installed helper/script outside the testcases build (LTP install tree), not built by the suite
+    builder
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-fs_inod01
+  subset: fs
+  runtest_line: 42
+  tag: fs_inod01
+  dir: ''
+  prog: fs_inod
+  timeout: 180
+  args: $TMPDIR 10 10 10
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: installed helper/script outside the testcases build (LTP install tree), not built by the suite
+    builder
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-linker01
+  subset: fs
+  runtest_line: 43
+  tag: linker01
+  dir: ''
+  prog: linktest.sh
+  timeout: 60
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: shell script; needs the LTP install tree (LTPROOT) or datafiles, which the suite image does
+    not ship
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-openfile01
+  subset: fs
+  runtest_line: 44
+  tag: openfile01
+  dir: kernel/fs/openfile
+  prog: openfile
+  timeout: 60
+  args: -f10 -t10
+  verdict: SIGNAL
+  verdict_round2: SIGNAL
+  class: SUITE_ENV
+  evidence: "round1 SIGNAL rc=139: openfile01    0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_opeOGEcfc as\
+    \ tmpdir (ramfs filesystem); Creating Reading Threads; openfile01    1  \e[1;32mTPASS\e[0m  :  Threads\
+    \ are done reading"
+  recheck: rebuild musl from the current source and run openfile01 three rounds; if the post-TPASS SIGSEGV
+    persists, file it against musl/native threads
+  note: 'threaded case: TPASSes "Threads are done reading" then SIGSEGVs in thread teardown/exit; it passed
+    in one earlier round and fails in two later ones after the musl rebuild, so the run is unstable (not
+    a stable PASS)'
+- id: ltp-inode01
+  subset: fs
+  runtest_line: 45
+  tag: inode01
+  dir: kernel/fs/inode
+  prog: inode01
+  timeout: 60
+  args: inode01
+  verdict: SIGNAL
+  verdict_round2: SIGNAL
+  class: SUITE_ENV
+  evidence: "round1 SIGNAL rc=139: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_inoaMKHml as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_device.c:154:\
+    \ \e[1;34mTINFO: \e[0mNo free devices found; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_device.c:450:\
+    \ \e[1;31mTBROK: \e[0mFailed to acquire device"
+  recheck: ship a loop/block device in the suite image
+  note: needs a free block device (loop device) to mkfs/mount; the suite image has none, TBROK "Failed
+    to acquire device", then SIGSEGV in the test cleanup
+- id: ltp-stream01
+  subset: fs
+  runtest_line: 46
+  tag: stream01
+  dir: kernel/fs/stream
+  prog: stream01
+  timeout: 60
+  args: stream01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-stream02
+  subset: fs
+  runtest_line: 47
+  tag: stream02
+  dir: kernel/fs/stream
+  prog: stream02
+  timeout: 60
+  args: stream02
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-stream03
+  subset: fs
+  runtest_line: 48
+  tag: stream03
+  dir: kernel/fs/stream
+  prog: stream03
+  timeout: 60
+  args: stream03
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-stream04
+  subset: fs
+  runtest_line: 49
+  tag: stream04
+  dir: kernel/fs/stream
+  prog: stream04
+  timeout: 60
+  args: stream04
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-stream05
+  subset: fs
+  runtest_line: 50
+  tag: stream05
+  dir: kernel/fs/stream
+  prog: stream05
+  timeout: 60
+  args: stream05
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-ftest01
+  subset: fs
+  runtest_line: 51
+  tag: ftest01
+  dir: kernel/fs/ftest
+  prog: ftest01
+  timeout: 60
+  args: ftest01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-ftest02
+  subset: fs
+  runtest_line: 52
+  tag: ftest02
+  dir: kernel/fs/ftest
+  prog: ftest02
+  timeout: 60
+  args: ftest02
+  verdict: SIGNAL
+  verdict_round2: SIGNAL
+  class: SUITE_ENV
+  evidence: "round1 SIGNAL rc=139: ftest02     0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_ftedhOBag as tmpdir\
+    \ (ramfs filesystem); ftest02     1  \e[1;32mTPASS\e[0m  :  Test passed in fork-wait part.; ftest02\
+    \     0  \e[1;34mTINFO\e[0m  :  CAUTION - ftest02, '/tmp/LTP_ftedhOBag/ftest02h.27' may not have been\
+    \ removed."
+  recheck: ship /bin/rm (busybox) or adapt the cleanup to unlink()
+  note: cleanup path execs /bin/rm, which the suite image does not ship (CAUTION lines), then the process
+    takes SIGSEGV
+- id: ltp-ftest03
+  subset: fs
+  runtest_line: 53
+  tag: ftest03
+  dir: kernel/fs/ftest
+  prog: ftest03
+  timeout: 60
+  args: ftest03
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: KERNEL_BUG
+  evidence: "round1 FAIL rc=1: ftest03     0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_fteOPaFmF as tmpdir\
+    \ (ramfs filesystem); ftest03     1  \e[1;31mTFAIL\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/fs/ftest/ftest03.c:211:\
+    \ \tTest{39} failed, expected 0 exit.; ftest03     0  \e[1;34mTINFO\e[0m  :  CAUTION - ftest03, '/tmp/LTP_fteOPaFmF/ftest03.35'\
+    \ may not be removed"
+  recheck: reproduce with one child and capture the child signal; if a test assumption is found, reclassify
+    as TEST_ADAPT
+  note: 'a ftest child exits with a non-zero status and no TFAIL line (parent: Test{N} failed, expected
+    0 exit); ftest01/06 pass on the same harness, so the child death is unattributed'
+- id: ltp-ftest04
+  subset: fs
+  runtest_line: 54
+  tag: ftest04
+  dir: kernel/fs/ftest
+  prog: ftest04
+  timeout: 60
+  args: ftest04
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: KERNEL_BUG
+  evidence: "round1 FAIL rc=1: ftest04     0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_ftembnChH as tmpdir\
+    \ (ramfs filesystem); ftest04     1  \e[1;31mTFAIL\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/fs/ftest/ftest04.c:173:\
+    \ \tExpected 0 exit status - failed.; ftest04     2  \e[1;31mTFAIL\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/fs/ftest/ftest04.c:99:\
+    \ Test failed."
+  recheck: reproduce with one child and capture the child signal; if a test assumption is found, reclassify
+    as TEST_ADAPT
+  note: 'a ftest child exits with a non-zero status and no TFAIL line (parent: Test{N} failed, expected
+    0 exit); ftest01/06 pass on the same harness, so the child death is unattributed'
+- id: ltp-ftest05
+  subset: fs
+  runtest_line: 55
+  tag: ftest05
+  dir: kernel/fs/ftest
+  prog: ftest05
+  timeout: 60
+  args: ftest05
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: KERNEL_BUG
+  evidence: "round1 FAIL rc=1: ftest05     0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_fteCPepfh as tmpdir\
+    \ (ramfs filesystem); ftest05     1  \e[1;31mTFAIL\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/fs/ftest/ftest05.c:195:\
+    \ \tTest{49} failed, expected 0 exit.; ftest05     0  \e[1;34mTINFO\e[0m  :  CAUTION - ftest05, './ftest05.48'\
+    \ may not be removed"
+  recheck: reproduce with one child and capture the child signal; if a test assumption is found, reclassify
+    as TEST_ADAPT
+  note: 'a ftest child exits with a non-zero status and no TFAIL line (parent: Test{N} failed, expected
+    0 exit); ftest01/06 pass on the same harness, so the child death is unattributed'
+- id: ltp-ftest06
+  subset: fs
+  runtest_line: 56
+  tag: ftest06
+  dir: kernel/fs/ftest
+  prog: ftest06
+  timeout: 60
+  args: ftest06
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-ftest07
+  subset: fs
+  runtest_line: 57
+  tag: ftest07
+  dir: kernel/fs/ftest
+  prog: ftest07
+  timeout: 60
+  args: ftest07
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: KERNEL_BUG
+  evidence: "round1 FAIL rc=1: ftest07     0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_ftedfmMcA as tmpdir\
+    \ (ramfs filesystem); ftest07     1  \e[1;31mTFAIL\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/fs/ftest/ftest07.c:212:\
+    \ \tTest{67} failed, expected 0 exit.; ftest07     0  \e[1;34mTINFO\e[0m  :  CAUTION - ftest07, '/tmp/LTP_ftedfmMcA/ftest07.64'\
+    \ may not be removed"
+  recheck: reproduce with one child and capture the child signal; if a test assumption is found, reclassify
+    as TEST_ADAPT
+  note: 'a ftest child exits with a non-zero status and no TFAIL line (parent: Test{N} failed, expected
+    0 exit); ftest01/06 pass on the same harness, so the child death is unattributed'
+- id: ltp-ftest08
+  subset: fs
+  runtest_line: 58
+  tag: ftest08
+  dir: kernel/fs/ftest
+  prog: ftest08
+  timeout: 60
+  args: ftest08
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: KERNEL_BUG
+  evidence: "round1 FAIL rc=1: ftest08     0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_ftenbBLBe as tmpdir\
+    \ (ramfs filesystem); ftest08     1  \e[1;31mTFAIL\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/fs/ftest/ftest08.c:186:\
+    \ \tExpected 0 exit status - failed.; ftest08     2  \e[1;31mTFAIL\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/fs/ftest/ftest08.c:106:\
+    \ Test failed."
+  recheck: reproduce with one child and capture the child signal; if a test assumption is found, reclassify
+    as TEST_ADAPT
+  note: 'a ftest child exits with a non-zero status and no TFAIL line (parent: Test{N} failed, expected
+    0 exit); ftest01/06 pass on the same harness, so the child death is unattributed'
+- id: ltp-lftest01
+  subset: fs
+  runtest_line: 60
+  tag: lftest01
+  dir: kernel/fs/lftest
+  prog: lftest
+  timeout: 60
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-writetest01
+  subset: fs
+  runtest_line: 61
+  tag: writetest01
+  dir: kernel/io/writetest
+  prog: writetest
+  timeout: 60
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-fs_di
+  subset: fs
+  runtest_line: 64
+  tag: fs_di
+  dir: ''
+  prog: fs_di
+  timeout: 180
+  args: fs_di -d $TMPDIR
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: installed helper/script outside the testcases build (LTP install tree), not built by the suite
+    builder
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-proc01
+  subset: fs
+  runtest_line: 69
+  tag: proc01
+  dir: kernel/fs/proc
+  prog: proc01
+  timeout: 60
+  args: proc01 -m 128
+  verdict: TIMEOUT
+  verdict_round2: TIMEOUT
+  class: SUITE_ENV
+  evidence: "round1 TIMEOUT rc=124: proc01      0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_projKLBEF as\
+    \ tmpdir (ramfs filesystem); proc01      0  \e[1;34mTINFO\e[0m  :  /proc/sys/net/ipv6/conf/all/stable_secret:\
+    \ known issue: errno=EIO(5): I/O error; proc01      0  \e[1;34mTINFO\e[0m  :  /proc/sys/net/ipv6/conf/default/stable_secret:\
+    \ known issue: errno=EIO(5): I/O error"
+  recheck: raise the case timeout (e.g. 300 s) and re-run
+  note: reading every /proc file (incl. /proc/sys/net/ipv6) exceeds the 60 s guest timeout
+- id: ltp-read_all_dev
+  subset: fs
+  runtest_line: 71
+  tag: read_all_dev
+  dir: kernel/fs/read_all
+  prog: read_all
+  timeout: 60
+  args: -d /dev -p -q -r 3
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_reaIdgNbF as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3111 Fri Dec  4 19:41:11 CST 2026\
+    \ dadao"
+  recheck: add per-case argv forwarding to the suite definition/supervisor
+  note: 'the runtest line passes -d /dev|/proc|/sys, but the suite supervisor forwards no per-case argv
+    (TBROK: directory argument (-d) is required)'
+- id: ltp-read_all_proc
+  subset: fs
+  runtest_line: 72
+  tag: read_all_proc
+  dir: kernel/fs/read_all
+  prog: read_all
+  timeout: 60
+  args: -d /proc -q -r 3
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_reaIleABL as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3111 Fri Dec  4 19:41:11 CST 2026\
+    \ dadao"
+  recheck: add per-case argv forwarding to the suite definition/supervisor
+  note: 'the runtest line passes -d /dev|/proc|/sys, but the suite supervisor forwards no per-case argv
+    (TBROK: directory argument (-d) is required)'
+- id: ltp-read_all_sys
+  subset: fs
+  runtest_line: 73
+  tag: read_all_sys
+  dir: kernel/fs/read_all
+  prog: read_all
+  timeout: 60
+  args: -d /sys -q -r 3
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_reapLmBnO as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3111 Fri Dec  4 19:41:11 CST 2026\
+    \ dadao"
+  recheck: add per-case argv forwarding to the suite definition/supervisor
+  note: 'the runtest line passes -d /dev|/proc|/sys, but the suite supervisor forwards no per-case argv
+    (TBROK: directory argument (-d) is required)'
+- id: ltp-fs_racer
+  subset: fs
+  runtest_line: 76
+  tag: fs_racer
+  dir: ''
+  prog: fs_racer.sh
+  timeout: 180
+  args: -t 5
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: shell script; needs the LTP install tree (LTPROOT) or datafiles, which the suite image does
+    not ship
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-quota_remount_test01
+  subset: fs
+  runtest_line: 79
+  tag: quota_remount_test01
+  dir: ''
+  prog: quota_remount_test01.sh
+  timeout: 60
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: shell script; needs the LTP install tree (LTPROOT) or datafiles, which the suite image does
+    not ship
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-isofs
+  subset: fs
+  runtest_line: 81
+  tag: isofs
+  dir: ''
+  prog: isofs.sh
+  timeout: 60
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: shell script; needs the LTP install tree (LTPROOT) or datafiles, which the suite image does
+    not ship
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-fs_fill
+  subset: fs
+  runtest_line: 83
+  tag: fs_fill
+  dir: kernel/fs/fs_fill
+  prog: fs_fill
+  timeout: 180
+  args: fs_fill
+  verdict: SIGNAL
+  verdict_round2: SIGNAL
+  class: SUITE_ENV
+  evidence: "round1 SIGNAL rc=137: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_fs_CIBppC as tmpdir (ramfs filesystem); fs_fill invoked oom-killer: gfp_mask=0x140cc2(GFP_HIGHUSER|__GFP_COMP),\
+    \ order=0, oom_score_adj=0; CPU: 0 UID: 0 PID: 26 Comm: fs_fill Tainted: G        W           7.2.10-00001-g9fa6a6d51ffb\
+    \ #3125 VOLUNTARY"
+  recheck: mount tmpfs (size-limited) for /tmp in the suite supervisor, then fs_fill can reach its ENOSPC
+    assertions
+  note: /tmp is ramfs (the supervisor mounts ramfs first), which has no size limit, so filling it invokes
+    the OOM killer (SIGKILL 137) instead of returning ENOSPC
+- id: ltp-binfmt_misc01
+  subset: fs
+  runtest_line: 85
+  tag: binfmt_misc01
+  dir: ''
+  prog: binfmt_misc01.sh
+  timeout: 60
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: shell script; needs the LTP install tree (LTPROOT) or datafiles, which the suite image does
+    not ship
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-binfmt_misc02
+  subset: fs
+  runtest_line: 86
+  tag: binfmt_misc02
+  dir: ''
+  prog: binfmt_misc02.sh
+  timeout: 60
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: shell script; needs the LTP install tree (LTPROOT) or datafiles, which the suite image does
+    not ship
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-squashfs01
+  subset: fs
+  runtest_line: 88
+  tag: squashfs01
+  dir: kernel/fs/squashfs
+  prog: squashfs01
+  timeout: 60
+  args: squashfs01
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: UNSUPPORTED
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_squCmIcLk as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: CONFIG_SQUASHFS lands and the case completes
+  note: kernel has no squashfs support; the case now fails fast with TBROK rc=2 (no mount/fs support)
+    instead of wedging the guest
+- id: ltp-acl_user_obj01
+  subset: fs
+  runtest_line: 91
+  tag: acl_user_obj01
+  dir: kernel/fs/acl
+  prog: acl_user_obj01
+  timeout: 60
+  args: acl_user_obj01
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: SUITE_ENV
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1429: \e[1;33mTCONF:\
+    \ \e[0msys/xattr.h is not available"
+  recheck: ACL/xattr support is enabled in the kernel and LTP is built with the xattr header probe on
+  note: 'kernel has no ACL/xattr support (CONFIG_ACL absent) and the LTP config.h does not define HAVE_SYS_XATTR_H
+    (TCONF: sys/xattr.h is not available)'
+- id: ltp-acl_mask01
+  subset: fs
+  runtest_line: 92
+  tag: acl_mask01
+  dir: kernel/fs/acl
+  prog: acl_mask01
+  timeout: 60
+  args: acl_mask01
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: SUITE_ENV
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1429: \e[1;33mTCONF:\
+    \ \e[0msys/xattr.h is not available"
+  recheck: ACL/xattr support is enabled in the kernel and LTP is built with the xattr header probe on
+  note: 'kernel has no ACL/xattr support (CONFIG_ACL absent) and the LTP config.h does not define HAVE_SYS_XATTR_H
+    (TCONF: sys/xattr.h is not available)'
+- id: ltp-acl_other01
+  subset: fs
+  runtest_line: 93
+  tag: acl_other01
+  dir: kernel/fs/acl
+  prog: acl_other01
+  timeout: 60
+  args: acl_other01
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: SUITE_ENV
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1429: \e[1;33mTCONF:\
+    \ \e[0msys/xattr.h is not available"
+  recheck: ACL/xattr support is enabled in the kernel and LTP is built with the xattr header probe on
+  note: 'kernel has no ACL/xattr support (CONFIG_ACL absent) and the LTP config.h does not define HAVE_SYS_XATTR_H
+    (TCONF: sys/xattr.h is not available)'
+- id: ltp-acl_inherit01
+  subset: fs
+  runtest_line: 94
+  tag: acl_inherit01
+  dir: kernel/fs/acl
+  prog: acl_inherit01
+  timeout: 60
+  args: acl_inherit01
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: SUITE_ENV
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1429: \e[1;33mTCONF:\
+    \ \e[0msys/xattr.h is not available"
+  recheck: ACL/xattr support is enabled in the kernel and LTP is built with the xattr header probe on
+  note: 'kernel has no ACL/xattr support (CONFIG_ACL absent) and the LTP config.h does not define HAVE_SYS_XATTR_H
+    (TCONF: sys/xattr.h is not available)'
+- id: ltp-acl_file_ops01
+  subset: fs
+  runtest_line: 95
+  tag: acl_file_ops01
+  dir: kernel/fs/acl
+  prog: acl_file_ops01
+  timeout: 60
+  args: acl_file_ops01
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: SUITE_ENV
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1429: \e[1;33mTCONF:\
+    \ \e[0msys/xattr.h is not available"
+  recheck: ACL/xattr support is enabled in the kernel and LTP is built with the xattr header probe on
+  note: 'kernel has no ACL/xattr support (CONFIG_ACL absent) and the LTP config.h does not define HAVE_SYS_XATTR_H
+    (TCONF: sys/xattr.h is not available)'
+- id: ltp-acl_link01
+  subset: fs
+  runtest_line: 96
+  tag: acl_link01
+  dir: kernel/fs/acl
+  prog: acl_link01
+  timeout: 60
+  args: acl_link01
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: SUITE_ENV
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1429: \e[1;33mTCONF:\
+    \ \e[0msys/xattr.h is not available"
+  recheck: ACL/xattr support is enabled in the kernel and LTP is built with the xattr header probe on
+  note: 'kernel has no ACL/xattr support (CONFIG_ACL absent) and the LTP config.h does not define HAVE_SYS_XATTR_H
+    (TCONF: sys/xattr.h is not available)'
+- id: ltp-msgctl01
+  subset: syscalls-ipc
+  runtest_line: 1
+  tag: msgctl01
+  dir: kernel/syscalls/msgctl
+  prog: msgctl01
+  timeout: 60
+  args: msgctl01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgctl02
+  subset: syscalls-ipc
+  runtest_line: 2
+  tag: msgctl02
+  dir: kernel/syscalls/msgctl
+  prog: msgctl02
+  timeout: 60
+  args: msgctl02
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgctl03
+  subset: syscalls-ipc
+  runtest_line: 3
+  tag: msgctl03
+  dir: kernel/syscalls/msgctl
+  prog: msgctl03
+  timeout: 60
+  args: msgctl03
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgctl04
+  subset: syscalls-ipc
+  runtest_line: 4
+  tag: msgctl04
+  dir: kernel/syscalls/msgctl
+  prog: msgctl04
+  timeout: 60
+  args: msgctl04
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgctl05
+  subset: syscalls-ipc
+  runtest_line: 5
+  tag: msgctl05
+  dir: kernel/syscalls/msgctl
+  prog: msgctl05
+  timeout: 60
+  args: msgctl05
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: TEST_ADAPT
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1429: \e[1;33mTCONF:\
+    \ \e[0mtest requires struct msqid64_ds to have the time_high fields"
+  recheck: the test is adapted to the musl structure layout
+  note: the test requires the glibc time_high fields in struct msqid64_ds/semid64_ds/shmid64_ds; musl
+    does not define them (TCONF)
+- id: ltp-msgctl06
+  subset: syscalls-ipc
+  runtest_line: 6
+  tag: msgctl06
+  dir: kernel/syscalls/msgctl
+  prog: msgctl06
+  timeout: 60
+  args: msgctl06
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgctl12
+  subset: syscalls-ipc
+  runtest_line: 7
+  tag: msgctl12
+  dir: kernel/syscalls/msgctl
+  prog: msgctl12
+  timeout: 60
+  args: msgctl12
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgstress01
+  subset: syscalls-ipc
+  runtest_line: 9
+  tag: msgstress01
+  dir: kernel/ipc/msgstress
+  prog: msgstress01
+  timeout: 180
+  args: msgstress01
+  verdict: TIMEOUT
+  verdict_round2: TIMEOUT
+  class: SUITE_ENV
+  evidence: "round1 TIMEOUT rc=124: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_msgkePhED as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3113 Fri Dec  4 19:41:46 CST 2026\
+    \ dadao"
+  recheck: raise the timeout and run without the cgroup pids probe
+  note: stress run with 939 message slots exceeds the 180 s guest alarm; also reads missing cgroup pids
+    limits
+- id: ltp-msgget01
+  subset: syscalls-ipc
+  runtest_line: 11
+  tag: msgget01
+  dir: kernel/syscalls/msgget
+  prog: msgget01
+  timeout: 60
+  args: msgget01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgget02
+  subset: syscalls-ipc
+  runtest_line: 12
+  tag: msgget02
+  dir: kernel/syscalls/msgget
+  prog: msgget02
+  timeout: 60
+  args: msgget02
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgget03
+  subset: syscalls-ipc
+  runtest_line: 13
+  tag: msgget03
+  dir: kernel/syscalls/msgget
+  prog: msgget03
+  timeout: 60
+  args: msgget03
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgget04
+  subset: syscalls-ipc
+  runtest_line: 14
+  tag: msgget04
+  dir: kernel/syscalls/msgget
+  prog: msgget04
+  timeout: 60
+  args: msgget04
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_msgJbIdhN as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-msgget05
+  subset: syscalls-ipc
+  runtest_line: 15
+  tag: msgget05
+  dir: kernel/syscalls/msgget
+  prog: msgget05
+  timeout: 60
+  args: msgget05
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_msgmiIIeb as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-msgrcv01
+  subset: syscalls-ipc
+  runtest_line: 17
+  tag: msgrcv01
+  dir: kernel/syscalls/msgrcv
+  prog: msgrcv01
+  timeout: 60
+  args: msgrcv01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgrcv02
+  subset: syscalls-ipc
+  runtest_line: 18
+  tag: msgrcv02
+  dir: kernel/syscalls/msgrcv
+  prog: msgrcv02
+  timeout: 60
+  args: msgrcv02
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgrcv03
+  subset: syscalls-ipc
+  runtest_line: 19
+  tag: msgrcv03
+  dir: kernel/syscalls/msgrcv
+  prog: msgrcv03
+  timeout: 60
+  args: msgrcv03
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_msgkJlBMb as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-msgrcv05
+  subset: syscalls-ipc
+  runtest_line: 20
+  tag: msgrcv05
+  dir: kernel/syscalls/msgrcv
+  prog: msgrcv05
+  timeout: 60
+  args: msgrcv05
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgrcv06
+  subset: syscalls-ipc
+  runtest_line: 21
+  tag: msgrcv06
+  dir: kernel/syscalls/msgrcv
+  prog: msgrcv06
+  timeout: 60
+  args: msgrcv06
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgrcv07
+  subset: syscalls-ipc
+  runtest_line: 22
+  tag: msgrcv07
+  dir: kernel/syscalls/msgrcv
+  prog: msgrcv07
+  timeout: 60
+  args: msgrcv07
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgrcv08
+  subset: syscalls-ipc
+  runtest_line: 23
+  tag: msgrcv08
+  dir: kernel/syscalls/msgrcv
+  prog: msgrcv08
+  timeout: 60
+  args: msgrcv08
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgsnd01
+  subset: syscalls-ipc
+  runtest_line: 25
+  tag: msgsnd01
+  dir: kernel/syscalls/msgsnd
+  prog: msgsnd01
+  timeout: 60
+  args: msgsnd01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgsnd02
+  subset: syscalls-ipc
+  runtest_line: 26
+  tag: msgsnd02
+  dir: kernel/syscalls/msgsnd
+  prog: msgsnd02
+  timeout: 60
+  args: msgsnd02
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgsnd05
+  subset: syscalls-ipc
+  runtest_line: 27
+  tag: msgsnd05
+  dir: kernel/syscalls/msgsnd
+  prog: msgsnd05
+  timeout: 60
+  args: msgsnd05
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-msgsnd06
+  subset: syscalls-ipc
+  runtest_line: 28
+  tag: msgsnd06
+  dir: kernel/syscalls/msgsnd
+  prog: msgsnd06
+  timeout: 60
+  args: msgsnd06
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-semctl01
+  subset: syscalls-ipc
+  runtest_line: 30
+  tag: semctl01
+  dir: kernel/syscalls/semctl
+  prog: semctl01
+  timeout: 60
+  args: semctl01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-semctl02
+  subset: syscalls-ipc
+  runtest_line: 31
+  tag: semctl02
+  dir: kernel/syscalls/semctl
+  prog: semctl02
+  timeout: 60
+  args: semctl02
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-semctl03
+  subset: syscalls-ipc
+  runtest_line: 32
+  tag: semctl03
+  dir: kernel/syscalls/semctl
+  prog: semctl03
+  timeout: 60
+  args: semctl03
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_semCPmKgO as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3114 Fri Dec  4 19:42:03 CST 2026\
+    \ dadao"
+  recheck: run the syscall-only variant; if libc semctl is the fault, adapt the test
+  note: libc semctl variant TPASSes the invalid-command assertion, then the process takes SIGSEGV (TBROK
+    Test killed by SIGSEGV)
+- id: ltp-semctl04
+  subset: syscalls-ipc
+  runtest_line: 33
+  tag: semctl04
+  dir: kernel/syscalls/semctl
+  prog: semctl04
+  timeout: 60
+  args: semctl04
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-semctl05
+  subset: syscalls-ipc
+  runtest_line: 34
+  tag: semctl05
+  dir: kernel/syscalls/semctl
+  prog: semctl05
+  timeout: 60
+  args: semctl05
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-semctl06
+  subset: syscalls-ipc
+  runtest_line: 35
+  tag: semctl06
+  dir: kernel/syscalls/semctl
+  prog: semctl06
+  timeout: 60
+  args: semctl06
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-semctl07
+  subset: syscalls-ipc
+  runtest_line: 36
+  tag: semctl07
+  dir: kernel/syscalls/semctl
+  prog: semctl07
+  timeout: 60
+  args: semctl07
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-semctl08
+  subset: syscalls-ipc
+  runtest_line: 37
+  tag: semctl08
+  dir: kernel/syscalls/semctl
+  prog: semctl08
+  timeout: 60
+  args: semctl08
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: TEST_ADAPT
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1429: \e[1;33mTCONF:\
+    \ \e[0mtest requires struct semid64_ds to have the time_high fields"
+  recheck: the test is adapted to the musl structure layout
+  note: the test requires the glibc time_high fields in struct msqid64_ds/semid64_ds/shmid64_ds; musl
+    does not define them (TCONF)
+- id: ltp-semctl09
+  subset: syscalls-ipc
+  runtest_line: 38
+  tag: semctl09
+  dir: kernel/syscalls/semctl
+  prog: semctl09
+  timeout: 60
+  args: semctl09
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: TEST_ADAPT
+  evidence: "round1 FAIL rc=33: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_sempdphem as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3115 Fri Dec  4 19:42:19 CST 2026\
+    \ dadao"
+  recheck: confirm the returned struct field-by-field; if the kernel copy is wrong this becomes KERNEL_BUG
+  note: SEM_STAT_ANY returns a buffer the test does not accept; the check is on the kernel-copied struct
+    layout (musl vs kernel semid64_ds on a big-endian 64-bit port)
+- id: ltp-semget01
+  subset: syscalls-ipc
+  runtest_line: 40
+  tag: semget01
+  dir: kernel/syscalls/semget
+  prog: semget01
+  timeout: 60
+  args: semget01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-semget02
+  subset: syscalls-ipc
+  runtest_line: 41
+  tag: semget02
+  dir: kernel/syscalls/semget
+  prog: semget02
+  timeout: 60
+  args: semget02
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-semget05
+  subset: syscalls-ipc
+  runtest_line: 42
+  tag: semget05
+  dir: kernel/syscalls/semget
+  prog: semget05
+  timeout: 60
+  args: semget05
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-semop01
+  subset: syscalls-ipc
+  runtest_line: 44
+  tag: semop01
+  dir: kernel/syscalls/semop
+  prog: semop01
+  timeout: 60
+  args: semop01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-semop02
+  subset: syscalls-ipc
+  runtest_line: 45
+  tag: semop02
+  dir: kernel/syscalls/semop
+  prog: semop02
+  timeout: 60
+  args: semop02
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: KERNEL_BUG
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_semOODFAh as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3115 Fri Dec  4 19:42:19 CST 2026\
+    \ dadao"
+  recheck: check that semtimedop honours its timeout; then re-run
+  note: semop02 passes the E2BIG/EACCES assertions, then blocks past LTP's 30 s watchdog (TBROK Test killed!
+    timeout?) at the timed-wait cases; semtimedop timeout handling is the prime suspect
+- id: ltp-semop03
+  subset: syscalls-ipc
+  runtest_line: 46
+  tag: semop03
+  dir: kernel/syscalls/semop
+  prog: semop03
+  timeout: 60
+  args: semop03
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmat01
+  subset: syscalls-ipc
+  runtest_line: 48
+  tag: shmat01
+  dir: kernel/syscalls/shmat
+  prog: shmat01
+  timeout: 60
+  args: shmat01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmat02
+  subset: syscalls-ipc
+  runtest_line: 49
+  tag: shmat02
+  dir: kernel/syscalls/shmat
+  prog: shmat02
+  timeout: 60
+  args: shmat02
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmat04
+  subset: syscalls-ipc
+  runtest_line: 50
+  tag: shmat04
+  dir: kernel/syscalls/shmat
+  prog: shmat04
+  timeout: 60
+  args: shmat04
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmctl01
+  subset: syscalls-ipc
+  runtest_line: 52
+  tag: shmctl01
+  dir: kernel/syscalls/shmctl
+  prog: shmctl01
+  timeout: 60
+  args: shmctl01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmctl02
+  subset: syscalls-ipc
+  runtest_line: 53
+  tag: shmctl02
+  dir: kernel/syscalls/shmctl
+  prog: shmctl02
+  timeout: 60
+  args: shmctl02
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmctl03
+  subset: syscalls-ipc
+  runtest_line: 54
+  tag: shmctl03
+  dir: kernel/syscalls/shmctl
+  prog: shmctl03
+  timeout: 60
+  args: shmctl03
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmctl04
+  subset: syscalls-ipc
+  runtest_line: 55
+  tag: shmctl04
+  dir: kernel/syscalls/shmctl
+  prog: shmctl04
+  timeout: 60
+  args: shmctl04
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmctl05
+  subset: syscalls-ipc
+  runtest_line: 56
+  tag: shmctl05
+  dir: kernel/syscalls/shmctl
+  prog: shmctl05
+  timeout: 60
+  args: shmctl05
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmctl06
+  subset: syscalls-ipc
+  runtest_line: 57
+  tag: shmctl06
+  dir: kernel/syscalls/shmctl
+  prog: shmctl06
+  timeout: 60
+  args: shmctl06
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: TEST_ADAPT
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:1429: \e[1;33mTCONF:\
+    \ \e[0mtest requires struct shmid64_ds to have the time_high fields"
+  recheck: the test is adapted to the musl structure layout
+  note: the test requires the glibc time_high fields in struct msqid64_ds/semid64_ds/shmid64_ds; musl
+    does not define them (TCONF)
+- id: ltp-shmctl07
+  subset: syscalls-ipc
+  runtest_line: 58
+  tag: shmctl07
+  dir: kernel/syscalls/shmctl
+  prog: shmctl07
+  timeout: 60
+  args: shmctl07
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmctl08
+  subset: syscalls-ipc
+  runtest_line: 59
+  tag: shmctl08
+  dir: kernel/syscalls/shmctl
+  prog: shmctl08
+  timeout: 60
+  args: shmctl08
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmdt01
+  subset: syscalls-ipc
+  runtest_line: 61
+  tag: shmdt01
+  dir: kernel/syscalls/shmdt
+  prog: shmdt01
+  timeout: 60
+  args: shmdt01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmdt02
+  subset: syscalls-ipc
+  runtest_line: 62
+  tag: shmdt02
+  dir: kernel/syscalls/shmdt
+  prog: shmdt02
+  timeout: 60
+  args: shmdt02
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmget02
+  subset: syscalls-ipc
+  runtest_line: 64
+  tag: shmget02
+  dir: kernel/syscalls/shmget
+  prog: shmget02
+  timeout: 60
+  args: shmget02
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_shmIDlEGe as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3116 Fri Dec  4 19:42:33 CST 2026\
+    \ dadao"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-shmget03
+  subset: syscalls-ipc
+  runtest_line: 65
+  tag: shmget03
+  dir: kernel/syscalls/shmget
+  prog: shmget03
+  timeout: 60
+  args: shmget03
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmget04
+  subset: syscalls-ipc
+  runtest_line: 66
+  tag: shmget04
+  dir: kernel/syscalls/shmget
+  prog: shmget04
+  timeout: 60
+  args: shmget04
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-shmget05
+  subset: syscalls-ipc
+  runtest_line: 67
+  tag: shmget05
+  dir: kernel/syscalls/shmget
+  prog: shmget05
+  timeout: 60
+  args: shmget05
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_shmHhOlld as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-shmget06
+  subset: syscalls-ipc
+  runtest_line: 68
+  tag: shmget06
+  dir: kernel/syscalls/shmget
+  prog: shmget06
+  timeout: 60
+  args: shmget06
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_shmOLBhgh as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-pth_str01
+  subset: sched
+  runtest_line: 2
+  tag: pth_str01
+  dir: kernel/sched/pthreads
+  prog: pth_str01
+  timeout: 180
+  args: pth_str01
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-pth_str02
+  subset: sched
+  runtest_line: 3
+  tag: pth_str02
+  dir: kernel/sched/pthreads
+  prog: pth_str02
+  timeout: 180
+  args: pth_str02 -n1000
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-pth_str03
+  subset: sched
+  runtest_line: 4
+  tag: pth_str03
+  dir: kernel/sched/pthreads
+  prog: pth_str03
+  timeout: 180
+  args: pth_str03
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-time-schedule01
+  subset: sched
+  runtest_line: 6
+  tag: time-schedule01
+  dir: kernel/sched/tool
+  prog: time-schedule
+  timeout: 60
+  verdict: FAIL
+  verdict_round2: FAIL
+  class: UNSUPPORTED
+  evidence: "round1 FAIL rc=1: Error changing to RT class\tFunction not implemented"
+  recheck: RT scheduling classes are implemented
+  note: 'sched_setscheduler(SCHED_FIFO/RR) returns ENOSYS (Error changing to RT class: Function not implemented)'
+- id: ltp-trace_sched01
+  subset: sched
+  runtest_line: 7
+  tag: trace_sched01
+  dir: kernel/sched/tool
+  prog: trace_sched
+  timeout: 60
+  args: -c 1
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: 'round1 TBROK rc=255: ERROR: Enter a value for the number of CPUS; Usage: tests/kernel/sched/tool/trace_sched
+    -c NCPU -h -p [fifo:rr:other] -t THREADS -v; -c Number of CUPS in the machine. User MUST provide'
+  recheck: add per-case argv forwarding
+  note: needs -c <NCPU> from the runtest line; no per-case argv is forwarded (TBROK usage, rc=255)
+- id: ltp-cfs_bandwidth01
+  subset: sched
+  runtest_line: 9
+  tag: cfs_bandwidth01
+  dir: kernel/sched/cfs-scheduler
+  prog: cfs_bandwidth01
+  timeout: 180
+  args: cfs_bandwidth01 -i 5
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_cfsFAGfbD as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-hackbench01
+  subset: sched
+  runtest_line: 10
+  tag: hackbench01
+  dir: kernel/sched/cfs-scheduler
+  prog: hackbench
+  timeout: 180
+  args: 50 process 1000
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-hackbench02
+  subset: sched
+  runtest_line: 11
+  tag: hackbench02
+  dir: kernel/sched/cfs-scheduler
+  prog: hackbench
+  timeout: 180
+  args: 20 thread 1000
+  verdict: PASS
+  verdict_round2: PASS
+- id: ltp-starvation
+  subset: sched
+  runtest_line: 12
+  tag: starvation
+  dir: kernel/sched/cfs-scheduler
+  prog: starvation
+  timeout: 180
+  args: starvation
+  verdict: HOST_TIMEOUT
+  verdict_round2: HOST_TIMEOUT
+  class: UNSUPPORTED
+  evidence: 'round1 HOST_TIMEOUT rc=None: no assertion output (rc=None)'
+  recheck: RT scheduling is implemented and the case completes
+  note: 'RT starvation test wedges the guest: no console progress and the host cuts the boot at the idle
+    timeout (HOST_TIMEOUT)'
+- id: ltp-proc_sched_rt01
+  subset: sched
+  runtest_line: 14
+  tag: proc_sched_rt01
+  dir: kernel/sched/sysctl
+  prog: proc_sched_rt01
+  timeout: 180
+  args: proc_sched_rt01
+  verdict: TBROK
+  verdict_round2: TBROK
+  class: SUITE_ENV
+  evidence: "round1 TBROK rc=2: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_proMiaKAI as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:73:\
+    \ \e[1;34mTINFO: \e[0mCouldn't locate kernel config!; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_kconfig.c:289:\
+    \ \e[1;31mTBROK: \e[0mCannot parse kernel .config"
+  recheck: ship the kernel .config in the suite image (CONFIG_IKCONFIG or a /boot/config-<release> file)
+    and re-run; the case then reaches its real assertions
+  note: 'LTP tst_kconfig finds no kernel config in the image: TINFO "Couldn''t locate kernel config!"
+    then TBROK "Cannot parse kernel .config" (no /proc/config.gz, no /boot/config-<release>)'
+- id: ltp-sched_cli_serv
+  subset: sched
+  runtest_line: 16
+  tag: sched_cli_serv
+  dir: ''
+  prog: run_sched_cliserv.sh
+  timeout: 180
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: shell script; needs the LTP install tree (LTPROOT) or datafiles, which the suite image does
+    not ship
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-sched_stress
+  subset: sched
+  runtest_line: 18
+  tag: sched_stress
+  dir: ''
+  prog: sched_stress.sh
+  timeout: 180
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: shell script; needs the LTP install tree (LTPROOT) or datafiles, which the suite image does
+    not ship
+  recheck: ship an LTP install tree (LTPROOT + datafiles) in the suite image, or rebuild the case as a
+    self-contained testcase program
+- id: ltp-autogroup01
+  subset: sched
+  runtest_line: 20
+  tag: autogroup01
+  dir: kernel/sched/autogroup
+  prog: autogroup01
+  timeout: 60
+  args: autogroup01
+  verdict: TCONF
+  verdict_round2: TCONF
+  class: UNSUPPORTED
+  evidence: "round1 TCONF rc=32: /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_tmpdir.c:309: \e[1;34mTINFO:\
+    \ \e[0mUsing /tmp/LTP_autfDHHmk as tmpdir (ramfs filesystem); /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2067:\
+    \ \e[1;34mTINFO: \e[0mLTP version: 20260930; /mnt/tao/DADAO-v5/.work/source/ltp/lib/tst_test.c:2070:\
+    \ \e[1;34mTINFO: \e[0mTested kernel: 7.2.10-00001-g9fa6a6d51ffb #3120 Fri Dec  4 19:43:21 CST 2026\
+    \ dadao"
+  recheck: CONFIG_SCHED_AUTOGROUP is enabled
+  note: kernel has no autogroup scheduling (TCONF autogroup not supported)
+- id: ltp-sched_football
+  subset: sched
+  runtest_line: 22
+  tag: sched_football
+  dir: realtime/func/sched_football
+  prog: sched_football
+  timeout: 180
+  args: sched_football
+  verdict: SKIP
+  class: SUITE_ENV
+  evidence: links -lrealtime from testcases/realtime/lib, which the suite builder does not build
+  recheck: build the LTP realtime library and add it to the link line
