@@ -1,9 +1,9 @@
 diff --git a/hw/dadao/dadao-machine.c b/hw/dadao/dadao-machine.c
 new file mode 100644
-index 0000000..330fba5
+index 0000000..a8d607a
 --- /dev/null
 +++ b/hw/dadao/dadao-machine.c
-@@ -0,0 +1,1674 @@
+@@ -0,0 +1,1675 @@
 +/*
 + * DADAO Kaiwu bare-metal test machines for QEMU
 + *
@@ -37,7 +37,7 @@ index 0000000..330fba5
 + *   SRAM:       0xffff_ff00_0000 .. 0xffff_ff03_ffff (256 KiB, RWX) with the
 + *               fixed layout of spec/Kaiwu「核内地址空间划分（测试机约定）」/「Kaiwu-Tiny 的主 SRAM 布局与放核握手」: header
 + *               (VERSION/MAILBOX/EXIT_BLOCK), DUMP 0x0800, SIGNATURE 0x1000,
-+ *               ENTRY 0x2000, guard_lo 0x38000 (unmapped), STACK 0x39000,
++ *               ENTRY 0x2000, guard_lo 0x38000 (reserved, ordinary SRAM), STACK 0x39000,
 + *               MemRAS 0x3F000
 + *   hmon SRAM:  0x0fff_0000_0000 (8 KiB, cfx3); written only by the power
 + *               stub inside the fixed BootROM firmware (spec/Kaiwu「Kaiwu-Tiny 的 BootROM 布局与 hmon 装载契约」)
@@ -1438,8 +1438,9 @@ index 0000000..330fba5
 +    system_memory = get_system_memory();
 +
 +    /* RAM (profile geometry): Vast 1 GiB at PA 0, Tiny 256 KiB at
-+     * 0xffff_ff00_0000 (spec/Kaiwu「核内地址空间划分（测试机约定）」).  The guest cannot reach the Tiny
-+     * guard_lo hole; tlb_fill reports it as unmapped (spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」). */
++     * 0xffff_ff00_0000 (spec/Kaiwu「核内地址空间划分（测试机约定）」).  The Tiny main SRAM is one
++     * contiguous window with no address decode; guard_lo is reserved but maps
++     * like the rest of RAM (spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」, m19-spec-009). */
 +    ram = g_new(MemoryRegion, 1);
 +    memory_region_init_ram(ram, NULL, "dadao-ram", prof->ram_size,
 +                           &error_fatal);

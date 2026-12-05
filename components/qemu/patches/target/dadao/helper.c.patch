@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..efe30bb
+index 0000000..c7b300d
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4269 @@
+@@ -0,0 +1,4258 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -253,13 +253,6 @@ index 0000000..efe30bb
 +        return prof->ptw_supported && (env->ptw_enable & 1);
 +    }
 +    if (vec >= prof->ram_base && vec - prof->ram_base < prof->ram_size) {
-+        /* The main-SRAM guard hole cannot be a monitor vector. */
-+        if (prof->ram_guard_size &&
-+            vec - prof->ram_base >= prof->ram_guard_offset &&
-+            vec - prof->ram_base < prof->ram_guard_offset +
-+                                    prof->ram_guard_size) {
-+            return false;
-+        }
 +        return true;
 +    }
 +    if (vec >= prof->rom_base && vec - prof->rom_base < prof->rom_size) {
@@ -1283,14 +1276,10 @@ index 0000000..efe30bb
 +    }
 +
 +    /* RAM (profile geometry): Vast 1 GiB at PA 0, Tiny 256 KiB at
-+     * 0xffff_ff00_0000 (spec/Kaiwu「核内地址空间划分（测试机约定）」).  Kaiwu-Tiny's guard_lo is a 4 KiB
-+     * hole inside that range: it is not mapped, so an access/fetch there is
-+     * an unmapped access (CFXMEM, spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」) like any other. */
-+    if (addr >= prof->ram_base && addr < prof->ram_base + prof->ram_size &&
-+        !(prof->ram_guard_size &&
-+          addr - prof->ram_base >= prof->ram_guard_offset &&
-+          addr - prof->ram_base < prof->ram_guard_offset +
-+                                  prof->ram_guard_size)) {
++     * 0xffff_ff00_0000 (spec/Kaiwu「核内地址空间划分（测试机约定）」).  The Tiny main SRAM is a
++     * contiguous window with no address decode, so guard_lo is ordinary RAM
++     * (spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」, m19-spec-009). */
++    if (addr >= prof->ram_base && addr < prof->ram_base + prof->ram_size) {
 +        prot = PAGE_READ | PAGE_WRITE | PAGE_EXEC;
 +        paddr = addr;
 +        goto map;

@@ -503,6 +503,10 @@
   - 摘要：**Tiny 装载路径写放核握手字（`m19-fpga-005` 的 `VERSION`/`MAILBOX` 轮询，`spec/Kaiwu §6.2.1`）**。`hw/dadao/dadao-machine.c`：新增 `dadao_tiny_release_handshake(prof)`，在两个 Tiny 装载成功分支（`bootrom-image` 与 `-bios` 固件）返回前调用；payload 已装载完，先大端写 `SRAM+0x0000 = 1`，再按 spec 写序提交 `MAILBOX`（低半 `0x0000ADAD` @ `+0x104`、高半 `0xDADA0000` @ `+0x100`），写失败 `MEMTX_*` 即 `error_report` + exit。Vast/K0 路径不变。`target/dadao/cpu.h`：`DADAO_TINY_MAILBOX_OFF` 由旧 `0x0020` 订正为 `0x0100`，新增 `DADAO_TINY_MAILBOX_MAGIC`。补丁 2 份改（`hw/dadao/dadao-machine.c`、`target/dadao/cpu.h`），`series` 70 不变。
   - 执行者：engineer
 
+- **2026-12-05 `m19-qemu-004`**
+  - 摘要：**删除 QEMU Tiny 的 `ram_guard` 人工洞（`m19-spec-009` 用户裁定 ①：`guard_lo` 是保留区，主 SRAM 无地址解码）**。`target/dadao/{cpu.h,cpu.c,helper.c}`：删除 `DadaoProfile.ram_guard_offset/ram_guard_size`、`DADAO_TINY_GUARD_LO_SIZE` 与「guard 洞」`_Static_assert`；`tlb_fill` 的 RAM 分支、debug/semihosting 物理视图、monitor 向量可达性均不再排除 `+0x38000..0x39000`（256 KiB 连续映射，与 RTL 一致）；`hw/dadao/dadao-machine.c` 注释同步（`guard_lo` 只保留地址、映射为普通 SRAM）。`0x38FF8`/`0x39000` 写读正常。补丁 4 份改，`series` 72 不变。
+  - 执行者：engineer
+
 ## M20
 
 - **2026-11-29 `m20-qemu-001`**
