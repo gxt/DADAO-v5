@@ -5,9 +5,10 @@ For every given `.S`:
 
   1. build two ELFs from the same source:
        * default image  -> semihosting `trap` path (the *sim oracle*, QEMU);
-       * `-defsym DADAO_SEMIHOST_TOHOST=1 -defsym DADAO_SEMIHOST_VIA_HMON=1`
-         -> board image (path A for signature/exit, m19-fpga-005; FPGA/hmon
-         delivery form for cases that branch on it, m19-testcases-017);
+       * `-defsym DADAO_SEMIHOST_TOHOST=1`
+         -> board image (path A for signature/exit, m19-fpga-005; the case
+         body still fires the raw `trap` and the hmon frame is asserted,
+         m19-chipyard-030);
   2. capture the oracle signature stream by running the default image on
      `qemu-system-dadao -M kaiwu-tiny` (the same oracle as L2 `check-inst-asm`);
      its length is `8 * <checkpoints>` derived from the `.S` by
@@ -85,10 +86,9 @@ def build_image(toolbin: Path, src: Path, lds: Path, outdir: Path, stem: str,
     if board:
         # Board = FPGA delivery form (contract-semihosting §1): a semihosting
         # `trap` enters the hmon vector instead of being short-circuited.
-        # TOHOST supplies the guest-side signature/exit client; VIA_HMON is
-        # the form switch for cases that assert the hmon frame (testcases-017).
-        cmd += ["-defsym", "DADAO_SEMIHOST_TOHOST=1",
-                "-defsym", "DADAO_SEMIHOST_VIA_HMON=1"]
+        # TOHOST supplies the guest-side signature/exit client; the case body
+        # always fires a raw `trap` (m19-chipyard-030 removed the form switch).
+        cmd += ["-defsym", "DADAO_SEMIHOST_TOHOST=1"]
     cmd += [str(src), "-o", str(obj)]
     for step in (cmd,
                  [str(toolbin / "ld.lld"), "-T", str(lds), str(obj), "-o", str(elf)]):

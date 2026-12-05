@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..3b898b3
+index 0000000..fb0fd17
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 @@ -0,0 +1,3351 @@
@@ -605,9 +605,9 @@ index 0000000..3b898b3
 +  // dcache, so it keeps the mux.
 +  private val pushWord: UInt =
 +    if (params.useVM) pushData else addressOrder(io.imem.d.bits.data)
-+  val decEven = Module(new WumingDecoder(params.semiHostShortCircuit))
++  val decEven = Module(new WumingDecoder(params.semiHostDirect))
 +  decEven.io.inst := pushWord(63, 32) // byte +0 of the beat (ip(2) == 0)
-+  val decOdd = Module(new WumingDecoder(params.semiHostShortCircuit))
++  val decOdd = Module(new WumingDecoder(params.semiHostDirect))
 +  decOdd.io.inst := pushWord(31, 0)   // byte +4 of the beat (ip(2) == 1)
 +
 +  val headBeat = qBeat(qHead)
@@ -634,7 +634,7 @@ index 0000000..3b898b3
 +  val instLive = Mux(ip(2), beatData(31, 0), beatData(63, 32))
 +
 +  // ---- decode ------------------------------------------------------------
-+  val dec = Module(new WumingDecoder(params.semiHostShortCircuit))
++  val dec = Module(new WumingDecoder(params.semiHostDirect))
 +  dec.io.inst := instLive
 +  val dLive = dec.io.dec
 +  // The operand descriptor of the instruction at the queue head, precomputed

@@ -281,6 +281,11 @@
   - 摘要：**Tiny FPGA 配置带出 UART-TSI 端口**。`DadaoConfigs.scala` 新增 `WithDadaoFPGA50MHz`（`WithUniformBusFrequencies(50.0)`，Genesys2 单核时钟）与 `WumingTinyFPGAConfig`（在 `WumingTinyConfig` 上叠加 `testchipip.tsi.WithUARTTSIClient(115200)`）；`AbstractConfig` 已有的 `WithUARTTSIPunchthrough` 把 `uart_tsi` 打到 `DigitalTop`。`make verilog CONFIG=WumingTinyFPGAConfig` rc=0，顶层端口 `uart_tsi_io_uart_txd`/`uart_tsi_io_uart_rxd`，`FrontBus.sv` 内 `UARTToSerial` 实例 `div = 16'h1B2 = 434`（50 MHz / 115200，`50_000_000 / 115200 = 434.03` 截断）；`WumingTinyConfig`/`WumingVastConfig` 生成物 358/318 文件 md5 逐字节不变（`diff -r` 空）。注入 `initBaudRate = 9600` ⇒ `div = 16'h1458 = 5208` 判据红，`cp`+md5 还原重建后回 434。资源增量见任务书完成区。
   - 执行者：engineer
 
+- **2026-12-05 `m19-chipyard-030`**
+  - 摘要：**semihosting 单形态收敛：Tiny 仿真也走 hmon → tohost，删除 `semiHostShortCircuit`**（用户 2026-12-05 裁定「DPI 短路只是过渡」）。`WumingCoreParams` 改为 `semiHostDirect`（默认 false；仅 `WumingVastParams` 暂置 true，因其 hmon 尚无 tohost 转发器）+ `semiMailbox: Option[(tohost, fromhost)]`；`WumingTinyConfig` 去掉形态参数并设 `semiMailbox = (SRAM+0x110, SRAM+0x118)`，`WumingTinyFPGAConfig` 只叠加 `WithDadaoFPGA50MHz` + `WithUARTTSIClient`。`WumingSemi` 在 mailbox 模式每 8 拍轮询 `tohost`、复用 `WumingSemi.cc` 服务引擎（参数块 word1..7 → block 语义、WRITEC/WRITE0/ELAPSED 取 word1 值），写回 word0、清 `tohost`、置 `fromhost`；首次轮询前清零邮箱（SRAM 复位值不确定）。`trap_semihosting.S` 删除 `DADAO_SEMIHOST_VIA_HMON`，调用点永远发原始 `trap`，帧断言按运行期哨兵区分（hmon 路径断言 CFXTRAP+指令编码，QEMU/gem5 跳过）；`board_inst_run.py` 只留 `DADAO_SEMIHOST_TOHOST=1`。
+  - 摘要：**验证**：私有树 Tiny elab+Verilator rc=0；`trap_semihosting` 三平台（qemu/gem5/chipyard）40 B 签名流逐字节一致、rc=0，chipyard 日志逐请求 `(tohost)` 且 hmon 帧检查通过；`check-idl` 275/275；注入 hmon 不转发 ⇒ chipyard 红、还原回绿；补丁 8 文件重导出，`check-patch-tree`/`--source-state`/`check-index-blobs` rc=0。
+  - 执行者：engineer
+
 ## M20
 
 - **2026-12-03 `m20-chipyard-011`**

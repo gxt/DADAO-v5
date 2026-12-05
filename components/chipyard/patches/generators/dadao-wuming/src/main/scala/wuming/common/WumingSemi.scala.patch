@@ -1,32 +1,36 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala
 new file mode 100644
-index 0000000..dc08075
+index 0000000..27cb67c
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala
-@@ -0,0 +1,153 @@
+@@ -0,0 +1,176 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuming" harness-side semihosting responder (m12-chipyard-004).
++// DADAO "wuming" harness-side semihosting responder (m12-chipyard-004;
++// mailbox mode m19-chipyard-030).
 +//
-+// Boundary ruling (user, 2026-11-08 / task m12-chipyard-004): the *core* only
-+// lifts a semihosting `trap` to the tile boundary -- it raises
-+// (op, argument/parameter-block pointer, return register, IP) and waits for a
-+// 64-bit scalar.  Every host effect (console bytes, clock, process exit) lives
-+// in `WumingSemi.cc`, which is compiled into the Verilator harness like the
-+// `+loadmem=` model.  The core never calls a host function.
++// The host effect itself is unchanged: every service (console bytes, clock,
++// process exit, guest-memory copies) lives in `WumingSemi.cc`, which is
++// compiled into the Verilator harness like the `+loadmem=` model.  What
++// changed in m19-chipyard-030 is *how a request reaches it*:
 +//
-+// Channel choice = DPI export port, not a reserved MMIO register:
-+//   * the request/response handshake is synchronous, so no polling loop, no
-+//     address-map region and no ordering hazards against the core's own
-+//     fetches;
-+//   * the responder needs to read guest memory (SYS_WRITEC/SYS_WRITE0/
-+//     SYS_WRITE/SYS_EXIT parameter blocks).  A DPI bridge can own a TileLink
-+//     client port like `WumingLoadMem` does, so reads go over the same bus the
-+//     core uses; an MMIO register would still need such a port and would add a
-+//     second protocol on top.
++//   * `semiMailbox = Some((tohost, fromhost))` (Kaiwu-Tiny, simulation and
++//     board alike): the core does not short-circuit the semihosting trap at
++//     decode.  The trap enters the cfx_hmon vector, the Tiny hmon firmware
++//     fills the SRAM parameter block and writes `tohost`; this bridge polls
++//     `tohost` over its TileLink client, runs the service, writes the scalar
++//     result into the block, clears `tohost` and publishes `fromhost`.  This
++//     is the same protocol the board host (`tools/host/dadao_tsi_host.cc`)
++//     speaks, so the harness and the FPGA follow one delivery path.
 +//
-+// The blackbox below is only the DPI bridge and the TileLink read engine; the
-+// service dispatch (op -> action -> result) is table-driven in C++.
++//   * `semiMailbox = None` (Kaiwu-Vast, whose hmon stage has no tohost
++//     forwarder yet): the old direct boundary remains -- the core lifts
++//     (op, argument pointer, return register, IP) and waits for a 64-bit
++//     scalar.
++//
++// The blackbox below is only the DPI bridge and the TileLink word engine; the
++// service dispatch (op -> action -> result) is table-driven in C++.  In
++// mailbox mode it never answers the core's trap directly.
 +
 +package wuming.common
 +
@@ -38,7 +42,7 @@ index 0000000..dc08075
 +import freechips.rocketchip.diplomacy._
 +import freechips.rocketchip.tilelink._
 +
-+/** Request lifted from the core to the harness (no host call in the core). */
++/** Request lifted from the core to the harness (direct mode only). */
 +class WumingSemiReq extends Bundle {
 +  val valid = Bool()
 +  val op = UInt(8.W)      // immu18[7:0] of the semihosting trap
@@ -48,26 +52,39 @@ index 0000000..dc08075
 +  val cycle = UInt(64.W)  // simulation cycle counter at the trap (evidence)
 +}
 +
-+/** Scalar answer: written by the core to `ret`. */
++/** Scalar answer: written by the core to `ret` (direct mode only). */
 +class WumingSemiResp extends Bundle {
 +  val valid = Bool()
 +  val value = UInt(64.W)
 +}
 +
-+/** Guest-memory window the responder may read; supplied by the SoC config. */
-+case class WumingSemiParams(base: BigInt, size: BigInt) {
++/** Guest-memory window the responder may read; supplied by the SoC config.
++  *
++  * `mailbox = Some((tohost, fromhost))` selects the tohost/fromhost protocol;
++  * `None` keeps the direct trap-response channel (Kaiwu-Vast).
++  */
++case class WumingSemiParams(
++  base: BigInt,
++  size: BigInt,
++  mailbox: Option[(BigInt, BigInt)] = None
++) {
 +  require(base > 0, "WumingSemi: MEM_BASE must come from the machine address map")
 +  require(size > 0, "WumingSemi: MEM_SIZE must come from the machine address map")
 +}
 +
-+/** DPI bridge + TileLink read engine; service logic is in `WumingSemi.cc`. */
-+class WumingSemiBlackBox(base: BigInt, size: BigInt) extends BlackBox(Map(
-+  "MEM_BASE" -> IntParam(base),
-+  "MEM_SIZE" -> IntParam(size)
-+)) with HasBlackBoxResource {
++/** DPI bridge + TileLink word engine; service logic is in `WumingSemi.cc`. */
++class WumingSemiBlackBox(base: BigInt, size: BigInt, mailbox: Option[(BigInt, BigInt)])
++    extends BlackBox(Map(
++      "MEM_BASE" -> IntParam(base),
++      "MEM_SIZE" -> IntParam(size),
++      "TOHOST" -> IntParam(mailbox.map(_._1).getOrElse(BigInt(0))),
++      "FROMHOST" -> IntParam(mailbox.map(_._2).getOrElse(BigInt(0))),
++      "HOST_MODE" -> IntParam(if (mailbox.isDefined) 1 else 0)
++    )) with HasBlackBoxResource {
 +  val io = IO(new Bundle {
 +    val clock = Input(Clock())
 +    val reset = Input(Reset())
++    val cycle = Input(UInt(64.W))
 +    val req_valid = Input(Bool())
 +    val req_op = Input(UInt(8.W))
 +    val req_arg = Input(UInt(64.W))
@@ -107,10 +124,16 @@ index 0000000..dc08075
 +    "WumingSemi: the Tiny address map must negotiate >= 48 bits")
 +
 +  val lgSize = log2Ceil(beatBytes).U
-+  val bb = Module(new WumingSemiBlackBox(outer.params.base, outer.params.size))
++  val bb = Module(new WumingSemiBlackBox(
++    outer.params.base, outer.params.size, outer.params.mailbox))
 +  bb.io.clock := clock
 +  bb.io.reset := reset
-+  bb.io.req_valid := semiReq.valid
++  // Free-running diagnostic cycle stamp for the host service log (the mailbox
++  // request has no trapping instruction cycle to report).
++  val hostCycle = RegInit(0.U(64.W))
++  hostCycle := hostCycle + 1.U
++  bb.io.cycle := hostCycle
++  bb.io.req_valid := (if (outer.params.mailbox.isDefined) false.B else semiReq.valid)
 +  bb.io.req_op := semiReq.op
 +  bb.io.req_arg := semiReq.arg
 +  bb.io.req_ret := semiReq.ret

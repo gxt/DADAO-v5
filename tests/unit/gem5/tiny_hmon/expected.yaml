@@ -70,9 +70,6 @@ shared_bootrom_md5: cf101a804ccb249f278ad509d64bd48c
 #   * chipyard: regenerate resources/dadao/bootrom/bootrom.tiny.hex from the
 #     new builder output (the checked-in hex still has the old handler);
 #     tracked by m12-chipyard-028, not by this gem5 case.
-pending_followups:
-  - chipyard: bootrom.tiny.hex == new shared_bootrom_md5
-
 records:
   # 0: power -> hmon handover (CFXTRAP + table boot_magic).  The shared
   # handler saved the hand-over cause registers and escaped through power's

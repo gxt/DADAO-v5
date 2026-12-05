@@ -131,11 +131,11 @@ tests/inst/00-isa-design/pseudo_set.rf_reg.S	10	value	0xdeadbeefcafebabe	0xDEADB
 tests/inst/00-isa-design/pseudo_set.rf_reg.S	11	value	0x0000000000000000	0x0000000000000000	tests/inst/00-isa-design/pseudo_set.rf_reg.S:99
 tests/inst/00-isa-design/pseudo_set.rf_reg.S	12	value	0x0000000000000000	0x0000000000000000	tests/inst/00-isa-design/pseudo_set.rf_reg.S:107
 tests/inst/00-isa-design/pseudo_set.rf_reg.S	13	value	0x00000000ffffffff	0x00000000FFFFFFFF	tests/inst/00-isa-design/pseudo_set.rf_reg.S:115
-tests/inst/00-isa-design/trap_semihosting.S	1	value	0x0000000000000008	0x0000000000000008	tests/inst/00-isa-design/trap_semihosting.S:63
-tests/inst/00-isa-design/trap_semihosting.S	2	value	0x0000000000000000	0x0000000000000000	tests/inst/00-isa-design/trap_semihosting.S:79
-tests/inst/00-isa-design/trap_semihosting.S	3	value	0x0000000000000001	0x0000000000000001	tests/inst/00-isa-design/trap_semihosting.S:87
-tests/inst/00-isa-design/trap_semihosting.S	4	value	0x00000053454d4934	0x53454D4934	tests/inst/00-isa-design/trap_semihosting.S:96
-tests/inst/00-isa-design/trap_semihosting.S	5	value	0x00000053454d4935	0x53454D4935	tests/inst/00-isa-design/trap_semihosting.S:105
+tests/inst/00-isa-design/trap_semihosting.S	1	value	0x0000000000000008	0x0000000000000008	tests/inst/00-isa-design/trap_semihosting.S:55
+tests/inst/00-isa-design/trap_semihosting.S	2	value	0x0000000000000000	0x0000000000000000	tests/inst/00-isa-design/trap_semihosting.S:76
+tests/inst/00-isa-design/trap_semihosting.S	3	value	0x0000000000000001	0x0000000000000001	tests/inst/00-isa-design/trap_semihosting.S:84
+tests/inst/00-isa-design/trap_semihosting.S	4	value	0x00000053454d4934	0x53454D4934	tests/inst/00-isa-design/trap_semihosting.S:93
+tests/inst/00-isa-design/trap_semihosting.S	5	value	0x00000053454d4935	0x53454D4935	tests/inst/00-isa-design/trap_semihosting.S:102
 tests/inst/01-load-store/ld.o_rrii_ra.S	1	value	0x0123456789abcdef	0x0123456789ABCDEF	tests/inst/01-load-store/ld.o_rrii_ra.S:24
 tests/inst/01-load-store/ld.o_rrii_ra.S	2	value	0x0011223344556677	0x0011223344556677	tests/inst/01-load-store/ld.o_rrii_ra.S:25
 tests/inst/01-load-store/ld.o_rrii_ra.S	3	value	0x0123456789abcdef	0x0123456789ABCDEF	tests/inst/01-load-store/ld.o_rrii_ra.S:28

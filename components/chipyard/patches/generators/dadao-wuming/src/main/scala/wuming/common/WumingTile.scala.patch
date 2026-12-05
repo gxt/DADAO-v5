@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
 new file mode 100644
-index 0000000..61addd2
+index 0000000..2229aa7
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,206 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile skeleton (m12-chipyard-001).
@@ -108,9 +108,11 @@ index 0000000..61addd2
 +    paBase = paBase,
 +    paSize = paSize)))
 +
-+  // m12-004: the semihosting responder is a host model (DPI) that reads guest
-+  // memory over its own TL client port.  It shares the tile's port xbar with
-+  // the core and the loader; the core only sees request/response wires.
++  // m12-004 / m19-chipyard-030: the semihosting responder is a host model
++  // (DPI) that reads guest memory over its own TL client port.  It shares the
++  // tile's port xbar with the core and the loader.  On Kaiwu-Tiny it polls the
++  // SRAM tohost mailbox (same protocol as the board host); on Kaiwu-Vast the
++  // core still lifts the trap to a request/response wire pair.
 +  //
 +  // m20-chipyard-004: with one window per run mode the responder keeps a
 +  // single window, the bounding span of the loadable windows; the TileLink map
@@ -120,7 +122,7 @@ index 0000000..61addd2
 +  private val semiBase = loadWindows.map(_.base).min
 +  private val semiEnd = loadWindows.map(w => w.base + w.size).max
 +  val semi: WumingSemi = LazyModule(new WumingSemi(
-+    WumingSemiParams(semiBase, semiEnd - semiBase)))
++    WumingSemiParams(semiBase, semiEnd - semiBase, wumingParams.semiMailbox)))
 +
 +  private val portXbar = TLXbar()
 +  portXbar := fetchMasterNode

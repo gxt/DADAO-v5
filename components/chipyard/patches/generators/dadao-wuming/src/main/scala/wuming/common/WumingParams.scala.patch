@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..824105d
+index 0000000..cb42e2b
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
-@@ -0,0 +1,653 @@
+@@ -0,0 +1,662 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile parameters (m12-chipyard-001).
@@ -66,11 +66,17 @@ index 0000000..824105d
 +  smonSize: Option[BigInt] = None,
 +  bootromBase: Option[BigInt] = None,
 +  bootromSize: Option[BigInt] = None,
-+  // m19-chipyard-024: build-time choice between the simulation decode-time
-+  // short circuit and the board path (trap -> hmon vector -> tohost).  The
-+  // default keeps every existing simulation configuration byte-identical;
-+  // `WumingTinyFPGAConfig` sets it to false.
-+  semiHostShortCircuit: Boolean = true,
++  // m19-chipyard-030: decode-time semihosting answer.  Kaiwu-Tiny always
++  // leaves this false, so a semihosting `trap` enters the cfx_hmon vector and
++  // the handler forwards it over tohost (the same path as the board).
++  // Kaiwu-Vast is the one temporary exception: its hmon stage has no tohost
++  // forwarder yet, so it keeps the harness-side direct answer.
++  semiHostDirect: Boolean = false,
++  // m19-chipyard-030: the simulation-side tohost/fromhost mailbox
++  // `(tohost, fromhost)` addresses.  When set, the harness responder polls
++  // tohost and publishes the reply on fromhost instead of answering the core's
++  // trap directly.  `None` keeps the direct path (Kaiwu-Vast).
++  semiMailbox: Option[(BigInt, BigInt)] = None,
 +  // m16-chipyard-006: does the memory window (`addr[47:42] = 0`) translate?
 +  //
 +  //   * `false` (`Kaiwu-Tiny`): no `cfx_ptw` on the machine, so the window is
@@ -484,6 +490,9 @@ index 0000000..824105d
 +    bootromBase = Some(bootromBase),
 +    bootromSize = Some(bootromSize),
 +    useVM = true,
++    // m19-chipyard-030: Vast has no tohost forwarder in its hmon stage yet,
++    // so it keeps the harness-side direct answer (the only remaining user).
++    semiHostDirect = true,
 +    paRamBase = Some(paRamBase),
 +    paRamSize = Some(paRamSize),
 +    ptwBase = Some(ptwBase),

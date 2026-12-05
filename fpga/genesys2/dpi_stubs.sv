@@ -18,11 +18,12 @@
 // LoadMem stub: never issues a TileLink request and reports done=1 at once, so
 // the tile's `initDone` releases the core out of reset (the FPGA flow loads
 // memory through its own boot path, not through the Verilator loader).
-// Semi stub: resp_valid is tied 0 and no TileLink access is issued.  This is
-// NOT a usable FPGA semihosting path: WumingCore cannot leave its semihosting
-// state (sSemi) without io_semi_resp_valid, so a DPI/host-style request would
-// deadlock on the board.  This task does not wire UART/TSI; the board path is
-// the tohost/fromhost polling channel (spec/Kaiwu-测试机运行环境.md section 6.4).
+// Semi stub: resp_valid is tied 0 and no TileLink access is issued.  Tiny no
+// longer enters the core's sSemi state on the board: the semihosting `trap`
+// goes through the cfx_hmon vector and the firmware forwards it over
+// tohost/fromhost (spec/Kaiwu-测试机运行环境.md section 6.4), answered by the
+// TSI host.  The simulation-only mailbox responder (m19-chipyard-030) is stubbed
+// here and never sees a request, so there is no DPI drain to wait for.
 // LoadMem stub: no TileLink request, done=1 at once, simulation-only.
 
 module WumingLoadMemBlackBox #(
@@ -80,10 +81,15 @@ endmodule
 
 module WumingSemiBlackBox #(
     parameter [63:0] MEM_BASE = 64'h0,
-    parameter [63:0] MEM_SIZE = 64'h0
+    parameter [63:0] MEM_SIZE = 64'h0,
+    parameter [63:0] TOHOST   = 64'h0,
+    parameter [63:0] FROMHOST = 64'h0,
+    parameter integer HOST_MODE = 0,
+    parameter integer POLL_INTERVAL = 8
 ) (
     input             clock,
     input             reset,
+    input      [63:0] cycle,
     input             req_valid,
     input      [7:0]  req_op,
     input      [63:0] req_arg,

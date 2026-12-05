@@ -1,29 +1,42 @@
 diff --git a/generators/dadao-wuming/src/main/resources/wuming/vsrc/WumingSemi.v b/generators/dadao-wuming/src/main/resources/wuming/vsrc/WumingSemi.v
 new file mode 100644
-index 0000000..aa3a47a
+index 0000000..6259f54
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/resources/wuming/vsrc/WumingSemi.v
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,182 @@
 +// WumingSemi.v — DPI bridge for the harness-side semihosting responder
-+// (m12-chipyard-004).
++// (m12-chipyard-004; tohost/fromhost mailbox m19-chipyard-030).
 +//
-+// The core lifts a semihosting trap as `req_*` (op / argument pointer /
-+// return register / IP); this module calls the C++ dispatcher in
-+// `WumingSemi.cc` and returns one 64-bit scalar on `resp_*`.  When a service
-+// needs guest memory (`SYS_WRITEC`, `SYS_WRITE0`, `SYS_WRITE`, `SYS_EXIT`) the
-+// dispatcher asks for one 8-byte word at a time via `mem_valid`/`mem_addr`;
-+// the surrounding Scala LazyModule performs the TileLink read and feeds the
-+// word back on `mem_rdata` together with `mem_fire`.
++// Two request channels share one service engine in `WumingSemi.cc`:
++//
++//   * HOST_MODE != 0 (Kaiwu-Tiny): poll the SRAM `tohost` word every
++//     POLL_INTERVAL cycles.  A non-zero request is a device 0xFF / cmd 0
++//     command whose payload is the 8-byte-aligned parameter block; the engine
++//     runs the service, writes the scalar result to block word 0, clears
++//     `tohost` and publishes `fromhost`.  This is the board protocol
++//     (`tools/host/dadao_tsi_host.cc`), so simulation and FPGA agree.
++//
++//   * HOST_MODE == 0 (Kaiwu-Vast, no hmon tohost forwarder yet): the core
++//     lifts `req_*` (op / argument pointer / return register / IP) and waits
++//     for one 64-bit scalar on `resp_*`.
 +//
 +// Nothing here executes a host service itself: all policy (service table,
 +// console bytes, clock, exit status, unimplemented-service error) is in C++.
++// Guest memory is read/written one 8-byte word at a time through TileLink;
++// the surrounding Scala module performs the bus transaction and feeds the
++// word back on `mem_rdata` with `mem_fire`.
 +
 +module WumingSemiBlackBox #(
 +    parameter [63:0] MEM_BASE = 64'h0,
-+    parameter [63:0] MEM_SIZE = 64'h0
++    parameter [63:0] MEM_SIZE = 64'h0,
++    parameter [63:0] TOHOST   = 64'h0,
++    parameter [63:0] FROMHOST = 64'h0,
++    parameter integer HOST_MODE = 0,
++    parameter integer POLL_INTERVAL = 8
 +)(
 +    input             clock,
 +    input             reset,
++    input      [63:0] cycle,
 +    input             req_valid,
 +    input      [7:0]  req_op,
 +    input      [63:0] req_arg,
@@ -43,7 +56,10 @@ index 0000000..aa3a47a
 +
 +    import "DPI-C" function void wuming_semi_init(
 +        input longint base,
-+        input longint size
++        input longint size,
++        input longint tohost,
++        input longint fromhost,
++        input int host_mode
 +    );
 +    import "DPI-C" function int wuming_semi_begin(
 +        input int op,
@@ -55,7 +71,11 @@ index 0000000..aa3a47a
 +    import "DPI-C" function int wuming_semi_mem_write();
 +    import "DPI-C" function longint wuming_semi_mem_wdata();
 +    import "DPI-C" function int wuming_semi_word(input longint data);
++    import "DPI-C" function int wuming_semi_host_step(input longint cycle);
++    import "DPI-C" function int wuming_semi_host_word(input longint data);
 +    import "DPI-C" function longint wuming_semi_result();
++
++    localparam HOST = (HOST_MODE != 0);
 +
 +    localparam [1:0] S_IDLE = 2'd0;
 +    localparam [1:0] S_REQ  = 2'd1;
@@ -64,6 +84,7 @@ index 0000000..aa3a47a
 +    reg        started;
 +    reg        busy;
 +    reg [1:0]  st;
++    reg [31:0] poll_cnt;
 +    integer    status;
 +
 +    always @(posedge clock) begin
@@ -71,6 +92,7 @@ index 0000000..aa3a47a
 +            started    <= 1'b0;
 +            busy       <= 1'b0;
 +            st         <= S_IDLE;
++            poll_cnt   <= 32'd0;
 +            resp_valid <= 1'b0;
 +            resp_value <= 64'd0;
 +            mem_valid  <= 1'b0;
@@ -78,18 +100,33 @@ index 0000000..aa3a47a
 +            mem_write  <= 1'b0;
 +            mem_wdata  <= 64'd0;
 +        end else if (!started) begin
-+            wuming_semi_init(MEM_BASE, MEM_SIZE);
++            wuming_semi_init(MEM_BASE, MEM_SIZE, TOHOST, FROMHOST, HOST_MODE);
 +            started <= 1'b1;
 +        end else begin
-+            // A response is consumed by the core when it leaves its semihosting
-+            // state; drop it as soon as the request is gone.
-+            if (resp_valid && !req_valid) begin
++            // Direct mode: a response is consumed by the core when it leaves
++            // its semihosting state; drop it as soon as the request is gone.
++            if (!HOST && resp_valid && !req_valid) begin
 +                resp_valid <= 1'b0;
 +            end
 +
 +            case (st)
 +                S_IDLE: begin
-+                    if (req_valid && !busy && !resp_valid) begin
++                    if (HOST) begin
++                        if (poll_cnt + 32'd1 >= POLL_INTERVAL) begin
++                            status = wuming_semi_host_step(cycle);
++                            if (status == 0) begin
++                                poll_cnt <= 32'd0;
++                            end else begin
++                                mem_addr  <= wuming_semi_word_addr();
++                                mem_write <= (wuming_semi_mem_write() != 0);
++                                mem_wdata <= wuming_semi_mem_wdata();
++                                mem_valid <= 1'b1;
++                                st        <= S_REQ;
++                            end
++                        end else begin
++                            poll_cnt <= poll_cnt + 32'd1;
++                        end
++                    end else if (req_valid && !busy && !resp_valid) begin
 +                        busy <= 1'b1;
 +                        status = wuming_semi_begin(req_op, req_arg, req_pc, req_cycle);
 +                        if (status == 0) begin
@@ -113,18 +150,33 @@ index 0000000..aa3a47a
 +                end
 +                S_WAIT: begin
 +                    if (mem_fire) begin
-+                        status = wuming_semi_word(mem_rdata);
-+                        if (status == 0) begin
-+                            resp_value <= wuming_semi_result();
-+                            resp_valid <= 1'b1;
-+                            busy       <= 1'b0;
-+                            st         <= S_IDLE;
++                        if (HOST) begin
++                            status = wuming_semi_host_word(mem_rdata);
++                            if (status == 0) begin
++                                busy     <= 1'b0;
++                                poll_cnt <= 32'd0;
++                                st       <= S_IDLE;
++                            end else begin
++                                mem_addr  <= wuming_semi_word_addr();
++                                mem_write <= (wuming_semi_mem_write() != 0);
++                                mem_wdata <= wuming_semi_mem_wdata();
++                                mem_valid <= 1'b1;
++                                st        <= S_REQ;
++                            end
 +                        end else begin
-+                            mem_addr  <= wuming_semi_word_addr();
-+                            mem_write <= (wuming_semi_mem_write() != 0);
-+                            mem_wdata <= wuming_semi_mem_wdata();
-+                            mem_valid <= 1'b1;
-+                            st        <= S_REQ;
++                            status = wuming_semi_word(mem_rdata);
++                            if (status == 0) begin
++                                resp_value <= wuming_semi_result();
++                                resp_valid <= 1'b1;
++                                busy       <= 1'b0;
++                                st         <= S_IDLE;
++                            end else begin
++                                mem_addr  <= wuming_semi_word_addr();
++                                mem_write <= (wuming_semi_mem_write() != 0);
++                                mem_wdata <= wuming_semi_mem_wdata();
++                                mem_valid <= 1'b1;
++                                st        <= S_REQ;
++                            end
 +                        end
 +                    end
 +                end

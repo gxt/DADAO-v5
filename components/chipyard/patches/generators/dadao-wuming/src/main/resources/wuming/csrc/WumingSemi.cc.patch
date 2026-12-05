@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingSemi.cc b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingSemi.cc
 new file mode 100644
-index 0000000..7454675
+index 0000000..b39cab1
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingSemi.cc
-@@ -0,0 +1,907 @@
+@@ -0,0 +1,1098 @@
 +// WumingSemi.cc — harness-side semihosting responder for Kaiwu-Tiny
 +// (m12-chipyard-004; the service set was completed in m12-chipyard-016).
 +//
@@ -75,6 +75,25 @@ index 0000000..7454675
 +const char* kTag = "[WumingSemi]";
 +const uint64_t kNoReturnMark = 0xdeadbeefULL;  // gem5/QEMU no-return convention
 +const uint64_t kAdpStoppedApplicationExit = 0x20026ULL;
++// Same completion word as the board host (`dadao_tsi_host.cc`): device 0xFF,
++// cmd 0, flag 1.  The guest only tests it against zero.
++const uint64_t kFromhostDone = 0xff00000000000001ULL;
++
++// m19-chipyard-030: tohost/fromhost mailbox (Kaiwu-Tiny).  The host model
++// polls `tohost`, runs the service, writes the scalar result to block word 0,
++// clears `tohost` and only then publishes `fromhost` (clearing first avoids
++// losing a guest's next request, which may follow immediately).
++uint64_t host_tohost = 0;
++uint64_t host_fromhost = 0;
++bool host_mode = false;
++enum class HostState {
++  InitToHost, InitFromHost, Idle, ToHost, Block, Arg, Service, WriteResult,
++  ClearToHost, SetFromHost
++};
++HostState host_state = HostState::InitToHost;
++uint64_t host_payload = 0;
++uint64_t host_cycle = 0;
++uint8_t host_op = 0;
 +
 +uint64_t mem_base = 0;
 +uint64_t mem_size = 0;
@@ -807,11 +826,19 @@ index 0000000..7454675
 +
 +}  // namespace
 +
-+extern "C" void wuming_semi_init(long long base, long long size) {
++extern "C" void wuming_semi_init(long long base, long long size,
++                                 long long tohost, long long fromhost,
++                                 int mailbox_mode) {
 +  if (initialised) return;
 +  initialised = true;
 +  mem_base = static_cast<uint64_t>(base);
 +  mem_size = static_cast<uint64_t>(size);
++  host_mode = (mailbox_mode != 0);
++  host_tohost = static_cast<uint64_t>(tohost);
++  host_fromhost = static_cast<uint64_t>(fromhost);
++  if (host_mode && (host_tohost == 0 || host_fromhost == 0)) {
++    fail("mailbox mode needs the tohost/fromhost addresses");
++  }
 +  // Guest console sink.  `+semiout=<file>` isolates guest bytes from the
 +  // simulator's own stdout so a run's console output is byte-exact.
 +  console = stdout;
@@ -836,8 +863,9 @@ index 0000000..7454675
 +  init_gfiles();
 +  std::fprintf(stderr,
 +               "%s init: guest-memory window [0x%" PRIx64 ", 0x%" PRIx64
-+               "); console=%s; cmdline=\"%s\"; %zu services\n",
++               "); %s; console=%s; cmdline=\"%s\"; %zu services\n",
 +               kTag, mem_base, mem_base + mem_size,
++               host_mode ? "tohost/fromhost mailbox" : "direct trap answer",
 +               console == stdout ? "stdout" : "+semiout file",
 +               guest_cmdline.c_str(),
 +               sizeof(kServices) / sizeof(kServices[0]));
@@ -910,4 +938,167 @@ index 0000000..7454675
 +
 +extern "C" long long wuming_semi_result() {
 +  return static_cast<long long>(S.result);
++}
++
++// ---------------------------------------------------------------------------
++// tohost/fromhost mailbox (m19-chipyard-030, Kaiwu-Tiny)
++// ---------------------------------------------------------------------------
++//
++// One request is in flight at a time.  `wuming_semi_host_step` is called when
++// the bridge's poll counter expires: it reads `tohost` through the TileLink
++// word engine.  Every following word (block, string bytes, writes) is fed
++// back through `wuming_semi_host_word`, which advances the same state machine.
++//
++// The guest client (`tests/shared/asm/semihost_tohost.inc`) turns the trap
++// parameters into this block layout:
++//   block word0 = service, words 1..7 = the guest's parameter words 0..6
++// so a *block* service's parameter block lives at `payload + 8`, while the
++// char/string pointer of SYS_WRITEC/SYS_WRITE0 and the output-block pointer of
++// SYS_ELAPSED are the value of word 1 (one extra word read).  This mirrors
++// `tools/host/dadao_tsi_host.cc` / `dadao_semi.cc`.
++extern "C" int wuming_semi_host_step(long long cycle) {
++  if (!host_mode) return 0;
++  host_cycle = static_cast<uint64_t>(cycle);
++  // The SRAM is not zeroed on reset; the board host clears both mailbox words
++  // before it starts polling (`dadao_tsi_host.cc`).  Do the same on the first
++  // step so the uninitialised word cannot be mistaken for a request.
++  if (host_state == HostState::InitToHost) {
++    ask_write(host_tohost, 0);
++    return 1;
++  }
++  if (host_state != HostState::Idle) {
++    fail("host_step called while a mailbox request is still in flight");
++  }
++  host_state = HostState::ToHost;
++  ask_read(host_tohost);
++  return 1;
++}
++
++namespace {
++bool host_direct_arg(uint8_t op) {
++  return op == 0x03 || op == 0x04 || op == 0x30;  // char/string/output-block pointer
++}
++bool host_no_arg(uint8_t op) {
++  return op == 0x07 || op == 0x10 || op == 0x11 || op == 0x13 ||
++         op == 0x19 || op == 0x31;
++}
++}  // namespace
++
++// Queue the first memory word of a service; called with host_state == Service.
++extern "C" int wuming_semi_host_word(long long data) {
++  const uint64_t word = static_cast<uint64_t>(data);
++  // The word just completed the read/write that `ask_*` issued; drop the
++  // pending marker before the service engine issues its next request.
++  if (pend && pend_kind == MemKind::Read) {
++    cache.addr = pend_addr;
++    cache.data = word;
++    cache.valid = true;
++  } else {
++    cache.valid = false;
++  }
++  pend = false;
++  for (;;) {
++    switch (host_state) {
++      case HostState::InitToHost:
++        ask_write(host_fromhost, 0);
++        host_state = HostState::InitFromHost;
++        return 1;
++      case HostState::InitFromHost:
++        host_state = HostState::Idle;
++        return 0;
++      case HostState::ToHost: {
++        if (word == 0) {
++          host_state = HostState::Idle;
++          return 0;
++        }
++        const uint8_t device = static_cast<uint8_t>(word >> 56);
++        const uint8_t cmd = static_cast<uint8_t>((word >> 48) & 0xff);
++        if (device != 0xff || cmd != 0) {
++          fail("unsupported tohost command device=" + hex(device) +
++               " cmd=" + hex(cmd) + " (only device 0xFF/cmd 0)");
++        }
++        host_payload = word & 0x0000ffffffffffffULL;
++        if ((host_payload & 7) != 0 || host_payload < mem_base ||
++            host_payload - mem_base > mem_size - 64) {
++          fail("tohost payload " + hex(host_payload) +
++               " is not an 8-byte-aligned 8-word block inside the memory window");
++        }
++        host_state = HostState::Block;
++        ask_read(host_payload);
++        return 1;
++      }
++      case HostState::Block: {
++        const uint8_t op = static_cast<uint8_t>(word & 0xff);
++        const Service* svc = lookup(op);
++        if (svc == nullptr) {
++          fail("semihosting op " + hex(op) +
++               " is not implemented (tohost mailbox)");
++        }
++        host_op = op;
++        if (host_direct_arg(op)) {
++          // word 1 holds the guest pointer itself.
++          host_state = HostState::Arg;
++          ask_read(host_payload + 8);
++          return 1;
++        }
++        S = Ctx();
++        S.op = op;
++        S.arg = host_no_arg(op) ? 0 : host_payload + 8;
++        S.pc = 0;
++        S.cycle = host_cycle;
++        S.step = svc->step;
++        std::fprintf(stderr,
++                     "%s %s op=0x%02x block=0x%" PRIx64 " cycle=%" PRIu64
++                     " (tohost)\n",
++                     kTag, svc->name, op, host_payload, host_cycle);
++        std::fflush(stderr);
++        host_state = HostState::Service;
++        if (pump() != 0) {
++          report(*svc);
++          ask_write(host_payload, S.result);
++          host_state = HostState::WriteResult;
++        }
++        return 1;
++      }
++      case HostState::Arg: {
++        S = Ctx();
++        S.op = host_op;
++        S.arg = word;
++        S.pc = 0;
++        S.cycle = host_cycle;
++        S.step = lookup(host_op)->step;
++        host_state = HostState::Service;
++        if (pump() != 0) {
++          report(*lookup(host_op));
++          ask_write(host_payload, S.result);
++          host_state = HostState::WriteResult;
++        }
++        return 1;
++      }
++      case HostState::Service:
++        if (pump() != 0) {
++          const Service* svc = lookup(S.op);
++          if (svc != nullptr) report(*svc);
++          ask_write(host_payload, S.result);
++          host_state = HostState::WriteResult;
++        }
++        return 1;
++      case HostState::WriteResult:
++        // The result is in block word 0; clear the request before publishing
++        // completion so the guest's next request cannot be cleared by us.
++        ask_write(host_tohost, 0);
++        host_state = HostState::ClearToHost;
++        return 1;
++      case HostState::ClearToHost:
++        ask_write(host_fromhost, kFromhostDone);
++        host_state = HostState::SetFromHost;
++        return 1;
++      case HostState::SetFromHost:
++        host_state = HostState::Idle;
++        return 0;
++      case HostState::Idle:
++      default:
++        fail("host_word with no mailbox request in flight");
++    }
++  }
 +}
