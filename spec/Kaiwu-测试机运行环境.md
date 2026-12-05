@@ -51,8 +51,8 @@ v5 测试机使用的核内地址空间按 profile 划分如下（均为 48 位�
 | `0x0800` | 0x800 | `DUMP_BASE` | 寄存器现场转储（`pt_regs` 顺序） |
 | `0x1000` | 0x800 | `SIGNATURE` | 测试签名区 |
 | `0x1800`–`0x1FFF` | 0x800 | 保留 | 全零 |
-| `0x2000` | 0x2_0000 | `ENTRY` / raw 基址 / image window | 应用入口与镜像窗口（`kernel_reserved = 0`） |
-| `0x22000`–`0x37FFF` | 0x16000 | 未分配 | 本册不定义 |
+| `0x2000` | 0x3_2000 | `ENTRY` / raw 基址 / image window | 应用入口与镜像窗口（`kernel_reserved = 0`）；覆盖 `+0x2000`–`+0x33FFF` |
+| `0x34000`–`0x37FFF` | 0x4000 | 堆（heap） | 堆区，上界 `__heap_end = 0x38000` |
 | `0x38000` | 0x1000 | `guard_lo` | 保留区（4 KiB），软件不得读写/取指；不做地址解码，访问/取指按普通 SRAM 行为 |
 | `0x39000` | 0x6000 | `STACK` | 24 KiB；`SP = 0x3F000` |
 | `0x3F000` | 0x1000 | `MemRAS` | 4 KiB；`MRPTR = 0x40000` |
@@ -466,7 +466,7 @@ BootROM 镜像的段表两 profile **同格式、大端**（DADAO 为大端）�
 - **`guard_lo`（`+0x38000`，4 KiB）**：**保留区**，软件不得读写/取指；主 SRAM 连续、不做地址解码，访问/取指按普通 SRAM 行为（正常落入 SRAM，不报异常），硬件不提供栈下溢保护。栈区与 `MemRAS` 之间**不设 `guard_hi`**。
 - **`STACK`（`+0x39000`，24 KiB）**：应用栈，向下增长；`SP = MAIN_SRAM_BASE + 0x3F000`（栈区上界，由 `crt` 在入口设置）。栈区下界 `+0x39000` 紧邻 `guard_lo`。
 - **`MemRAS`（`+0x3F000`，4 KiB）**：返回地址栈的存储溢出区（`SimRISC-00 §2.4`），4 KiB = 512 个 8 B 条目；`ra0` 的 `MRPTR` = `MAIN_SRAM_BASE + 0x40000`（区上界，条目向下占用，首个溢出条目落在 `+0x3FFF8`）。`MRPTR` 初值为 0 表示未启用 MemRAS，由 `crt`/测试框架按需置位。
-- **`ENTRY` / raw 基址 / image window（`+0x2000`，`0x2_0000`）**：应用入口与镜像窗口——`kernel_base = MAIN_SRAM_BASE + 0x2000`、`kernel_reserved = 0`、`image_window = 0x2_0000`（128 KiB），窗口覆盖 `+0x2000`–`+0x21FFF`；raw 与 ELF 入口统一为 `+0x2000`。窗口之外的 SRAM（`+0x22000`–`+0x37FFF`）本册不定义，不属固定布局。
+- **`ENTRY` / raw 基址 / image window（`+0x2000`，`0x3_2000`）**：应用入口与镜像窗口——`kernel_base = MAIN_SRAM_BASE + 0x2000`、`kernel_reserved = 0`、`image_window = 0x3_2000`（200 KiB），窗口覆盖 `+0x2000`–`+0x33FFF`；raw 与 ELF 入口统一为 `+0x2000`。窗口之外的 SRAM 中，`+0x34000`–`+0x37FFF` 为**堆区**（16 KiB，堆上界 `__heap_end = 0x38000`，与 freestanding 链接脚本一致），`+0x38000`–`+0x38FFF` 为 `guard_lo` 保留区（4 KiB）；超过 200 KiB 的镜像由装载器**显式拒绝**（报错退出，不截断、不静默继续）。
 - **放核握手（`VERSION` + `MAILBOX`）**：宿主 loader 先写 payload（应用镜像、头区等全部装载内容），再写 `VERSION = 1`，最后写 `MAILBOX` 两半（先低半 `0x0000ADAD`、后高半 `0xDADA0000`）；`MAILBOX` 写完即「提交」。power 在复制 hmon 与跳转应用前必须**同时**读到 `VERSION == 1` **且** `MAILBOX == 0xDADA_0000_0000_ADAD` 才放核；任一不满足即停在检查循环，**无限等待**——不设超时、不写 park 标记、不放核、不进入 hmon/应用、不静默继续。Tiny 无异步中断、TSI 无中断线，等待只能是轮询。[spec-decision] 握手**可重复**（re-arm）：FPGA 形态下一例结束、runtime 返回本循环后（`§5.5`），power 须**先观察到 `MAILBOX` 已撤销**（非 magic 值，如全零），才把其后重写的 magic 当作下一次提交；不得凭上一例遗留的 magic 立即重放同一例。
 - **宿主访存通道（TSI）的地址过滤**：`Kaiwu-Tiny` 下宿主经 TSI 只允许读写 `cfx_power` 的 SRAM 区间 `0xffff_ff00_0000`–`0xffff_ff03_ffff`（含头区 / `DUMP` / `SIGNATURE` / `ENTRY` / 栈 / `MemRAS`）；对 BootROM（`0xffff_ffff_0000`–`0xffff_ffff_1fff`）、hmon SRAM（`0x0fff_0000_0000`–`0x0fff_0000_1fff`）及其它 cfx 内部空间的读写一律**拒绝**——显式失败（宿主侧报错退出，不静默丢弃写入），宿主不得改固件、不得预置 hmon。[spec-decision]
 
@@ -659,6 +659,8 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期，再于其上方新开空 `-rc` 段。
 
 ### 0.4.11（未发布）
+
+- **`image_window` 放大到 200 KiB（内容改，版本仍 0.4.11）**：`Kaiwu-Tiny` 的镜像窗口由 `0x2_0000`（128 KiB）放大为 **`0x3_2000`（200 KiB）**，覆盖 `+0x2000`–`+0x33FFF`；取值依据是 7 例 picolibc 镜像 145–197 KB，最大 197,440 B（`0x30340`），200 KiB 尚余 7.2 KiB。窗口之后的 `+0x34000`–`+0x37FFF`（16 KiB）定为**堆区**，堆上界 `__heap_end = 0x38000`；`+0x38000`–`+0x38FFF` 为 `guard_lo` 保留区（4 KiB）。超过 200 KiB 的镜像由装载器显式拒绝。地址表与主 SRAM 布局的相关表述一并更新；版本号不变（用户 2026-12-05 裁定）。
 
 - **`guard_lo` 改为保留区、不做地址解码（内容改，版本仍 0.4.11）**：主 SRAM 是连续 256 KiB、无地址翻译，`guard_lo`（`+0x38000`，4 KiB）改为**保留区**——软件不得读写/取指；硬件不做地址解码，访问/取指按普通 SRAM 行为（正常落入 SRAM、不报异常），栈向下溢出的检测由软件承担。原文「访问该区间触发访存异常」的旧口径撤销，该区间与其前后 SRAM 行为一致。地址表与主 SRAM 布局的相关表述一并更新；版本号不变（用户 2026-12-05 裁定 ①）。
 
