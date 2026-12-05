@@ -38,6 +38,10 @@
 3. **可达 FAIL**：注入错误判据（如把某个 PASS 例判成挂起）⇒ 断言红；还原回绿。
 4. 不接电/拔插；烧录/复位走 `--max-reburn 3`；不改 spec 正文、不升版本号、不提交 git；完成区 ≤30 行。
 
+## fread-fwrite 追加测试（用户 2026-12-05）
+
+1800 s 仍超时则读文件/console/tohost 进度；若仍在推进，**预算再翻倍到 3600 s** 测一次，据此判 slow 或 hang。
+
 ## 约束
 
 独立 `git worktree`；板上操作串行、每例记录 `attempts`；临时件与证据放任务目录；禁 `pkill -f`、禁 `git add -A`、禁 `git checkout/restore/stash` 还原；`fire` 隧道断开时留现场并记录，不无限重试。
