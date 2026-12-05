@@ -265,7 +265,9 @@ def semihost_service(rec, fields, banks_before):
     if rec is None or rec.get("mnemonic") != "trap":
         return None
     immu18 = fields.get("immu18", 0)
-    if (immu18 >> 8) & 0x3FF != 0x3FF:
+    # contract-semihosting §1: semihosting = `cfxha == 3` + tag; a non-hmon
+    # trap in the window is an ordinary trap, not a service call.
+    if fields.get("cfxha", 0) != 3 or (immu18 >> 8) & 0x3FF != 0x3FF:
         return None
     return banks_before["rd"][16] & 0xFF
 

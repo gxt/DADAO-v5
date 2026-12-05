@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..c7b300d
+index 0000000..f9f467e
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4258 @@
+@@ -0,0 +1,4260 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -3643,11 +3643,12 @@ index 0000000..c7b300d
 +    }
 +}
 +
-+/* trap cfxha, immu18 : general trap (not the semihosting tag) ->「异常进入与异常退出」 flow.
-+ * Semihosting (immu18[17:8] == 0x3FF, i.e. 0x3FF00-0x3FFFF) is handled by the
-+ * decode-layer short-circuit (trans_trap_ciii_cfx -> DADAO_EXCP_SEMIHOST,
-+ * QEMU-046t/ADR-0038 D4) and therefore never reaches this helper; the tag
-+ * check below is a defensive explicit failure only. */
++/* trap cfxha, immu18 : general trap (not the semihosting entry) ->「异常进入与异常退出」 flow.
++ * Semihosting (`cfxha == 3` and immu18[17:8] == 0x3FF, i.e. 0x3FF00-0x3FFFF;
++ * contract-semihosting §1) is handled by the decode-layer short-circuit
++ * (trans_trap_ciii_cfx -> DADAO_EXCP_SEMIHOST, QEMU-046t/ADR-0038 D4) and
++ * therefore never reaches this helper; the check below is a defensive explicit
++ * failure only.  Every other cfxha in the window is an ordinary trap. */
 +void helper_cfx_trap(CPUDADAOState *env, uint32_t cfxha, uint32_t immu18,
 +                     uint64_t pc)
 +{
@@ -3657,11 +3658,12 @@ index 0000000..c7b300d
 +    int target;
 +    int ci;
 +
-+    if (immu18 >= 0x3FF00) {
-+        /* Semihosting tag (immu18[17:8] == 0x3FF, ADR-0038 D1): short-circuited
-+         * at the decode layer (trans_trap_ciii_cfx -> DADAO_EXCP_SEMIHOST) and
-+         * must never reach this general-trap helper.  Fail explicitly (ILLI)
-+         * if it does, rather than silently entering a cfx vector. */
++    if (cfxha == DADAO_CFXHA_HMON && immu18 >= 0x3FF00) {
++        /* Semihosting entry (`cfxha == 3` + tag, contract-semihosting §1):
++         * short-circuited at the decode layer (trans_trap_ciii_cfx ->
++         * DADAO_EXCP_SEMIHOST) and must never reach this general-trap helper.
++         * Fail explicitly (ILLI) if it does, rather than silently entering a
++         * cfx vector. */
 +        cfx_raise(env, DADAO_CAUSE_ILLI, env->inner_run_mode, pc, info);
 +        return;
 +    }

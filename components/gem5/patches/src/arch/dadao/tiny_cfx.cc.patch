@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/tiny_cfx.cc b/src/arch/dadao/tiny_cfx.cc
 new file mode 100644
-index 0000000..94a8102
+index 0000000..ecb99c1
 --- /dev/null
 +++ b/src/arch/dadao/tiny_cfx.cc
-@@ -0,0 +1,574 @@
+@@ -0,0 +1,577 @@
 +// DADAO Tiny machine model: cfx_power (cfx63) + cfx3 hmon.
 +#include "arch/dadao/tiny_cfx.hh"
 +
@@ -397,9 +397,12 @@ index 0000000..94a8102
 +                          uint64_t(immu18 & 0x3FFFF);
 +    const Addr pc = currentPc(tc);
 +
-+    // The semihosting tag is short-circuited by DadaoInst::execute() before
-+    // this hook; reaching here means an unsupported tag => ILLI.
-+    if (immu18 >= 0x3FF00) {
++    // A cfx_hmon window trap is the semihosting entry and is short-circuited
++    // by DadaoInst::execute() before this hook (contract-semihosting §1);
++    // reaching it here is an explicit failure.  Every other cfxha in the
++    // window is an ordinary trap: an unimplemented cfx is ILLI below, while
++    // cfx63 (power) enters its vector.
++    if (cfxha == TinyCfxhaHmon && immu18 >= 0x3FF00) {
 +        tinyCfxRaise(tc, s, TinyCauseIlli, -1, pc, info);
 +        return;
 +    }

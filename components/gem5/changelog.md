@@ -429,3 +429,7 @@
 - **2026-12-04 `m20-infra-027`**
   - 摘要：**SE 的 qemu/gem5 ABI 非破坏批 D16/D17/D18/D19（ABI 0.9.5，ADR-0067；不改 spec/契约）**。D16：`GuestSigactionMask` 16→24、新增 `GuestSigactionRestorer=16`（尺寸仍 32 B：`{handler@0,flags@8,restorer@16,mask@24}`，DADAO uapi 定义 SA_RESTORER），`doSigaction()` 读写 restorer、`process.hh::SignalDisposition` 增 `restorer`；原实现把 `sa_mask` 读成 guest `sa_restorer` 指针。D17：`sockaddrToGuest()/sockaddrToHost()` 对 `AF_INET6` 的 `sin6_scope_id`（32 位 native-order）按 `offsetof(sockaddr_in6, sin6_scope_id)` 换序（原先只换 `sa_family`）。D18：`doGetsockopt/doSetsockopt` 对非 timeval 的 `SOL_SOCKET` 载荷按内核形状换序——32 位 int 选项（`SO_TYPE/SO_ERROR/SO_SNDBUF/SO_RCVBUF/...`）、`struct linger`（2×int）、`struct ucred`（`SO_PEERCRED` 3×int）；字符串/opaque 选项保持原样。D19：`MinSigStkSz` 2048→2376（musl `MINSIGSTKSZ`；SE 的 2048..2375 曾误接受）。补丁 2 份改（`src/arch/dadao/se_workload.cc`、`src/arch/dadao/process.hh`），`series` 110 不变。
   - 执行者：engineer
+
+- **2026-12-05 `m19-integ-005`**
+  - 摘要：**semihosting 入口收紧为 `cfxha == 3 && immu18[17:8] == 0x3FF`（`contract-semihosting §1`，与 QEMU / chipyard RTL 同口径）**。`src/arch/dadao/inst.cc` 的短路判定增 `cfxha == 3`（`TinyCfxhaHmon`）；`node_cfx.cc`/`tiny_cfx.cc` 的窗口 ILLI 只对 `cfxha == 3` 生效，其它 cfxha 落窗口按一般 trap（Tiny 未实现 ⇒ ILLI，Vast 进对应 cfx 向量）。补丁 3 份改，`series` 110 不变。
+  - 执行者：engineer

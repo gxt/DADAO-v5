@@ -2475,8 +2475,10 @@ def _op_cfx2r(m, insn):
 @sem("trap_ciii_cfx")
 def _op_trap(m, insn):
     immu18, cfxha = insn["immu18"], insn["cfxha"]
-    if (immu18 >> 8) & 0x3FF == 0x3FF:
-        m._semihost(immu18)               # semihosting 短路（contract §1）
+    # semihosting 入口 = `cfxha == 3`（cfx_hmon）且 immu18[17:8] == 0x3FF
+    # （contract-semihosting §1）；其它 cfxha 落窗口 ⇒ 一般 trap（Tiny 未实现 ⇒ ILLI）。
+    if cfxha == 3 and (immu18 >> 8) & 0x3FF == 0x3FF:
+        m._semihost(immu18)
         return
     if cfxha in RESERVED_CFX:
         raise Fault("Illegal")

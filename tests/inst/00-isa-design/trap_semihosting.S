@@ -2,7 +2,7 @@
 @@ 语义：semihosting 通路（`trap cfx_hmon, 0x3FFxx`）
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ semihosting 控制台与签名流在四方实现里是**同一 chardev**（QEMU `-semihosting-config chardev=semi`、gem5 `--console-out`、chipyard `+semiout`）， 非空 SYS_WRITE0 输出会前插到签名流、破坏「长度 = 8 × 槽数」的判据 ⇒ 本文件的 WRITE0 用 NUL 字符串（输出 0 字节）；输出腿由 host 侧「流仍恰为 5×8 = 40 B」判。
-@@ 非 `cfx_hmon`（如 cfx0）落在 0x3FF00–0x3FFFF 时 `contract-semihosting §1` 判「非 semihosting ⇒ Tiny ILLI」，但当前 QEMU（`immu18 >= 0x3FF00` 即短路）/ gem5 / chipyard（`isSemi := imm18(17,8) === 0x3FF`）仍与 cfxha 无关 ⇒ 该反向断言四方必红；待实现收口后另立一槽。
+@@ 非 `cfx_hmon`（如 cfx0）落在 0x3FF00–0x3FFFF 时 `contract-semihosting §1` 判「非 semihosting ⇒ 一般 trap（Tiny：cfx0 未实现 ⇒ ILLI）」；`m19-integ-005` 已把 IDL/QEMU/gem5/chipyard 四处统一为 `cfxha==3 && immu18[17:8]==0x3FF`，反向槽（故障例 6）走 ILLI 落点、与正向 1–5 槽分开。
 @@ 交付形态（`contract-semihosting §1/§4`）：仿真形态译码短路、`IP += 4`、不进 hmon 向量
 @@ ⇒ 本文件的「帧哨兵不变」断言成立；FPGA 形态执行原始 `trap` 进入 hmon 向量
 @@ （CFXTRAP），硬件把 `cause_id`/`cause_info` 写成 CFXTRAP 与指令编码
@@ -110,5 +110,12 @@ __case5:
 .endif
 
 	__TEST_END
+
+	@@ ---- 反向槽（故障例 6）：非 `cfx_hmon` 落 semihosting tag 窗口 ⇒ 一般 trap ----
+	@@ `trap cfx_umon, 0x3FF00`（编码 0x7F03FF00）：cfxha=0 未实现 ⇒ Tiny ILLI，
+	@@ 故障链落点核 one-hot `0x0100` 后正常收尾。若某平台仍只看 immu18（不看
+	@@ cfxha）⇒ 短路成 semihosting、跳过落点 ⇒ 执行本体的 `__EXIT 6`，判红。
+	@@ 槽位/失败点号与正向槽 1–5 分开（正向槽值见 case-ledger 的 5 条 `__CHECK_*`）。
+	TEST_FAULT_ENC  6, ILLI, 0x7F03FF00, rb12, TEST_DATA, rd11, 0
 
 	__TEST_SECTIONS

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_cfx.cc b/src/arch/dadao/node_cfx.cc
 new file mode 100644
-index 0000000..4dbf36e
+index 0000000..236abea
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.cc
-@@ -0,0 +1,2046 @@
+@@ -0,0 +1,2051 @@
 +// DADAO Node machine model -- cfx register file, monitor flow, DMA, counters.
 +#include "arch/dadao/node_cfx.hh"
 +
@@ -1663,7 +1663,12 @@ index 0000000..4dbf36e
 +                          uint64_t(immu18 & 0x3FFFF);
 +    const Addr pc = currentPc(tc);
 +
-+    if (immu18 >= 0x3FF00) {
++    // A cfx_hmon window trap is the semihosting entry and is short-circuited
++    // by DadaoInst::execute() before this hook (contract-semihosting §1);
++    // reaching it here is an explicit failure.  Every other cfxha in the
++    // window is an ordinary trap and falls through to the vector route below
++    // (Vast implements the target cfx).
++    if (cfxha == DadaoISA::TinyCfxhaHmon && immu18 >= 0x3FF00) {
 +        nodeCfxRaise(tc, s, CauseIlli, s.runMode, pc, info);
 +        return;
 +    }

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..e98c1a9
+index 0000000..7092fb7
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1075 @@
+@@ -0,0 +1,1080 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -936,9 +936,11 @@ index 0000000..e98c1a9
 +        return std::make_shared<DadaoISA::IllegalInstruction>(word);
 +    }
 +
-+    // Semihosting entry (contract-semihosting): `trap <any cfxha>,
++    // Semihosting entry (contract-semihosting §1): only `trap cfx_hmon,
 +    // 0x3FFxx` is short-circuited before any cfx/vector handling.  The service
-+    // number is rd16; the tag itself only selects the semihosting path.
++    // number is rd16; the tag itself only selects the semihosting path.  Every
++    // other cfxha in the window is an ordinary trap (Tiny -> ILLI, Vast ->
++    // that cfx's vector).
 +    //
 +    // m16-gem5-007: the responder is resolved through the workload, so an SE
 +    // run can carry one as well (DadaoSEWorkload.semihosting; NULL by
@@ -946,7 +948,10 @@ index 0000000..e98c1a9
 +    // trap reaches the execution core, which panics as before.
 +    if (semihostTrap) {
 +        uint64_t immu18 = 0;
++        uint64_t cfxha = 0;
 +        if (exec::fieldValue(decoded, "immu18", immu18) &&
++            exec::fieldValue(decoded, "cfxha", cfxha) &&
++            cfxha == DadaoISA::TinyCfxhaHmon &&
 +            (immu18 & 0x3FF00) == 0x3FF00) {
 +            Workload *workload = tc->getSystemPtr()->workload;
 +            auto *semi = workload != nullptr
