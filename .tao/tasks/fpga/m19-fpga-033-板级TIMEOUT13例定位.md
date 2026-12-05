@@ -11,11 +11,13 @@
 
 ## 背景（用户 2026-12-05 裁定）
 
-`m19-fpga-014` 板级 197 例中 **13 例 120 s 未退**（同 ELF 在 QEMU 0.02–0.2 s 通过）：
+`m19-fpga-014` 板级 197 例中 **13 例 120 s 未退**。同 ELF 在 QEMU 上 **13/13 rc=0 且 console 逐字节一致**，但耗时并非都极短：6 例 0.020–0.156 s、`memcpy-1` 0.371 s、`long-long` 四例约 8.2–8.6 s、`memset` 14.97 s、`fread-fwrite` **53.48 s**。gem5 覆盖 10/13：
 
-- gem5 也通过（**板级专属**，优先）：`test-raise`、`test-iswctype`、`test-sincos-cos`、`test-round`、`test-fgets-eof`
-- gem5 未完成（等 032 定性）：`test-memset`、`test-fread-fwrite`、`test-long-long`、`test-long-long-float`
-- gem5 未测（等 031）：`test-long-long-long`、`test-long-long-int`、`atexit`、`memcpy-1`
+- gem5 通过（**板级专属**，优先）：`test-raise`、`test-iswctype`、`test-sincos-cos`、`test-round`、`test-fgets-eof`
+- gem5 未完成（等 032 定性，5 例）：`test-memset`、`test-fread-fwrite`、`test-long-long`、`test-long-long-float`、`test-long-long-long`（terminated 无退出码）
+- gem5 未测（等 031，3 例）：`test-long-long-int`、`atexit`、`memcpy-1`
+
+已登记 **ISS-m19-006** 跟踪这 13 例板级超时。
 
 ## 目标
 

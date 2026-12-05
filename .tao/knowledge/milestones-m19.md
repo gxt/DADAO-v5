@@ -28,8 +28,8 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m19-testcases-031 | 2026-12-05 14:46 | 1–2 h | gem5 补跑 4 例未测 TIMEOUT（long-long-long/int、atexit、memcpy-1） |
-| m19-gem5-032 | 2026-12-05 14:46 | 4–8 h | gem5 慢/挂 4 例定位（memset/fread-fwrite/long-long/long-long-float） |
+| m19-testcases-031 | 2026-12-05 14:46 | 1–2 h | gem5 补跑 3 例未测 TIMEOUT（long-long-int、atexit、memcpy-1） |
+| m19-gem5-032 | 2026-12-05 14:46 | 4–8 h | gem5 慢/挂 5 例定位（memset/fread-fwrite/long-long/float/long-long-long） |
 | m19-fpga-014 | 2026-12-05 09:34 | 4–8 h | picolibc 上板：先重编译+离线 oracle（板级等 029 RTL 冻结/新 bitstream） |
 | m19-chipyard-029 | 2026-12-05 09:24 | 8–16 h | 控制转移拍按流水模型重排（目标/下一 IP 同拍、输入全寄存），周期表按实测重生成 |
 

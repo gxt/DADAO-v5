@@ -3,9 +3,9 @@ format = 1
 
 [[ledger]]
 file = "issues-m19.yaml"
-open = 0
+open = 1
 closed = 17
-total = 17
+total = 18
 
 [[ledger]]
 file = "issues-m20.yaml"
