@@ -11,7 +11,9 @@ What it does, in order:
    ``CONFIG_INITRAMFS_SOURCE`` at the suite archive, ``make vmlinux`` through
    ``tools/linux/make_vmlinux.py`` (skipped when the archive and the built
    ``vmlinux`` are unchanged — the hash is the record);
-4. boot QEMU ``-M kaiwu-vast`` and read the console until the guest prints
+4. boot the guest (``--platform qemu``: QEMU ``-M kaiwu-vast``;
+   ``--platform gem5``: the gem5 FS atomic model, ``$SUITE_GEM5`` /
+   ``$SUITE_GEM5_CONFIG``) and read the console until the guest prints
    ``SUITE DONE`` (the host kill is only liveness; a case that overruns is
    killed *in the guest* by ``suite_init``'s kernel-tick alarm).  A qemu whose
    ``VmRSS`` exceeds ``DADAO_QEMU_RSS_LIMIT_MB`` (default 16384 MiB) is killed
@@ -222,9 +224,22 @@ def firmware() -> str:
     return k0.build_firmware(str(scratch / "bootrom"), name="bootrom_suite.bin")
 
 
+def gem5_paths() -> tuple[Path, Path]:
+    """``(gem5.opt, configs/dadao/fs.py)`` of the FS platform (``SUITE_GEM5``)."""
+    if os.environ.get("SUITE_GEM5"):
+        gem5 = Path(os.environ["SUITE_GEM5"])
+    else:
+        gem5 = linux_paths.component_source_dir("gem5") / "build" / "DADAO" / "gem5.opt"
+    config = Path(os.environ["SUITE_GEM5_CONFIG"]) if os.environ.get(
+        "SUITE_GEM5_CONFIG") else gem5.resolve().parents[2] / "configs" / "dadao" / "fs.py"
+    return gem5, config
+
+
 def boot(host_timeout: int,
          initrd: Path | None = None,
-         smaps_out: Path | None = None) -> tuple[int, str, list[str], str, str]:
+         smaps_out: Path | None = None,
+         platform: str = "qemu",
+         outdir: Path | None = None) -> tuple[int, str, list[str], str, str]:
     # ``SUITE_QEMU`` names a different qemu-system-dadao on purpose: the
     # installed binary and the kernel in the shared build tree must implement
     # the same exception-cause model.  Master currently carries an ADR-0062
@@ -235,21 +250,45 @@ def boot(host_timeout: int,
     # used is recorded in ``results.json`` (``qemu_cmd``) — never silent.
     # Default stays the install root, so the day the kernel decodes the bitmap
     # this override can be dropped without touching the suite.
-    qemu = Path(os.environ["SUITE_QEMU"]) if os.environ.get("SUITE_QEMU") \
-        else linux_paths.toolchain_bin() / "qemu-system-dadao"
-    if not os.access(qemu, os.X_OK):
-        raise SetupError(f"{qemu} missing — run 'make install-host'")
     if not VMLINUX.is_file():
         raise SetupError(f"{VMLINUX} missing — build the kernel first")
-    cmd = [str(qemu), "-machine", f"kaiwu-vast,bootrom-image={firmware()}",
-           "-display", "none", "-serial", "none",
-           "-chardev", "stdio,id=semi",
-           "-semihosting-config", "enable=on,target=native,chardev=semi",
-           "-kernel", str(VMLINUX)]
-    if initrd is not None:
-        # External initramfs mode (user ruling 2026-12-04): the suite archive
-        # is a runtime `-initrd`, the kernel keeps the embedded fallback.
-        cmd += ["-initrd", str(initrd)]
+    if platform == "gem5":
+        # gem5 FS (atomic) boots the same firmware/kernel/initrd as qemu; its
+        # semihosting console defaults to stdout, so the reader below sees the
+        # guest bytes on the process pipe exactly like qemu's `-chardev stdio`.
+        # ``--max-insts`` is the liveness cap: hitting it is not a guest exit
+        # and the DONE marker still decides (a guest that parks after SUITE
+        # DONE never reaches it).  The budget is instruction-counted because
+        # the atomic CPU retires one instruction per cycle at the 1 GHz clock.
+        gem5, config = gem5_paths()
+        if not os.access(gem5, os.X_OK):
+            raise SetupError(f"{gem5} missing — build the gem5 FS binary")
+        if not config.is_file():
+            raise SetupError(f"{config} missing — no gem5 FS config script")
+        max_insts = int(os.environ.get("SUITE_GEM5_MAX_INSTS", "2000000000"))
+        cmd = [str(gem5)]
+        if outdir is not None:
+            cmd += ["--outdir", str(outdir)]
+        cmd += [str(config), "--profile", "vast", "--kernel", str(VMLINUX),
+                "--bootrom", firmware(), "--semihost", "on",
+                "--max-insts", str(max_insts), "--max-ticks", str(max_insts * 1000)]
+        if initrd is not None:
+            cmd += ["--initrd", str(initrd)]
+    else:
+        qemu = Path(os.environ["SUITE_QEMU"]) if os.environ.get("SUITE_QEMU") \
+            else linux_paths.toolchain_bin() / "qemu-system-dadao"
+        if not os.access(qemu, os.X_OK):
+            raise SetupError(f"{qemu} missing — run 'make install-host'")
+        cmd = [str(qemu), "-machine", f"kaiwu-vast,bootrom-image={firmware()}",
+               "-display", "none", "-serial", "none",
+               "-chardev", "stdio,id=semi",
+               "-semihosting-config", "enable=on,target=native,chardev=semi",
+               "-kernel", str(VMLINUX)]
+        if initrd is not None:
+            # External initramfs mode (user ruling 2026-12-04): the suite
+            # archive is a runtime `-initrd`, the kernel keeps the embedded
+            # fallback.
+            cmd += ["-initrd", str(initrd)]
 
     # RSS guard (m20-infra-039): a runaway qemu can eat host memory before the
     # wall-clock deadline; the ceiling is the shared rss_guard mechanism.
@@ -499,7 +538,14 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
             # Node leg: the master built this image *and* the vmlinux that
             # embeds it; touching the kernel build tree here would need the
             # kernel source tree (olddefconfig) and would re-embed the image.
-            cpio_sha = _sha256_file(suite_cpio) if suite_cpio.is_file() else None
+            # The image itself may still be (re)built here (e.g. `--only`);
+            # node runs pass --skip-build and reuse the synced archive.
+            if not args.skip_build:
+                make_image.build_image(cases=group)
+            elif not suite_cpio.is_file():
+                raise SetupError(f"{suite_cpio} missing — build "
+                                 f"the suite image first")
+            cpio_sha = _sha256_file(suite_cpio)
             print("[INFO] kernel: reused the synced vmlinux on request",
                   flush=True)
         else:
@@ -545,7 +591,9 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
         try:
             rc, console, cmd, stop_reason, panic_case = boot(
                 host_timeout, suite_cpio if external else None,
-                smaps_out=smaps_out)
+                smaps_out=smaps_out,
+                platform=getattr(args, "platform", "qemu"),
+                outdir=run_dir / f"gem5-boot-{index}")
         finally:
             _ACTIVE.update(hb=None, semiout=None, semiout_stream=None)
             if stream is not None:
@@ -564,6 +612,7 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
             records.append(record)
         boots.append({"cases": [case.id for case in group],
                       "kind": kind,
+                      "platform": getattr(args, "platform", "qemu"),
                       "kernel_reused": reuse,
                       "console": str(console_log),
                       "cpio_sha256": cpio_sha,
@@ -587,6 +636,10 @@ def main() -> int:
     parser.add_argument("--suite", default="kselftest",
                         choices=sorted(suite_cases.SUITES),
                         help="which suite definition to run (default: kselftest)")
+    parser.add_argument("--platform", choices=("qemu", "gem5"), default="qemu",
+                        help="which machine runs the guest: qemu-system-dadao "
+                             "(default) or the gem5 FS atomic model "
+                             "($SUITE_GEM5 / $SUITE_GEM5_CONFIG)")
     parser.add_argument("--only", action="append", default=[],
                         help="build/run only these case ids (evidence)")
     parser.add_argument("--skip-build", action="store_true",
