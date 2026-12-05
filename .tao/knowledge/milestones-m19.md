@@ -29,7 +29,6 @@
 | --- | --- | --- | --- |
 | m19-integ-008 | 2026-12-05 10:58 | 2–3 h | `image_window` 200 KiB 贯通（profile/qemu/gem5/构建器 + 超窗拒绝） |
 | m19-chipyard-030 | 2026-12-05 09:40 | 8–16 h | semihosting 单形态收敛：仿真也走 hmon，去掉 DPI 短路开关 |
-| m19-infra-004 | 2026-12-05 09:20 | 1–2 h | 共享 Tiny/Vast sim 重建 + `shared_bootrom_md5` 同步 |
 | m19-fpga-014 | 2026-12-05 09:34 | 4–8 h | picolibc 上板：先重编译+离线 oracle（板级等 029 RTL 冻结/新 bitstream） |
 | m19-chipyard-029 | 2026-12-05 09:24 | 8–16 h | 控制转移拍按流水模型重排（目标/下一 IP 同拍、输入全寄存），周期表按实测重生成 |
 
@@ -37,6 +36,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-infra-004 | 2026-12-05 11:12 | 共享 Tiny/Vast sim 重建 + 固件 md5 同步（Vast hex 回灌）；四方槽 5、306 checks |
 | m19-idl-003 | 2026-12-05 11:00 | IDL 补 `SYS_GET_CMDLINE(0x15)`（串+长度，按合同 §3）；7 例越过启动 |
 | m19-spec-010 | 2026-12-05 10:58 | `image_window` → 0x3_2000（200 KiB，窗口 +0x2000..+0x33FFF），版本不升 |
 | m19-integ-005 | 2026-12-05 09:14 | QEMU/gem5 收紧 `cfxha==3` + IDL 同步；反向槽四方一致（chipyard 024 已收紧） |

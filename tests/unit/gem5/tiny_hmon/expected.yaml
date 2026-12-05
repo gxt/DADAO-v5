@@ -61,7 +61,10 @@ profile:
 # forwarder (`immu18[17:8] == 0x3FF` -> tohost, escape to trap+4), so the
 # shared BootROM digest moved again; the handler's normal trap path is
 # unchanged (the application's cause records and the +0x18 landing still hold).
-shared_bootrom_md5: d89f7267ee473320599858aa0480b929
+# m19-chipyard-025 (2026-12-04): the power re-arm handshake and the shared
+# semihost_tohost client changed the same 8 KiB image (power 400 -> 412 B), so
+# the digest moved to cf101a80…; the hmon cause records are unchanged.
+shared_bootrom_md5: cf101a804ccb249f278ad509d64bd48c
 
 # Not yet executable in this task:
 #   * chipyard: regenerate resources/dadao/bootrom/bootrom.tiny.hex from the
