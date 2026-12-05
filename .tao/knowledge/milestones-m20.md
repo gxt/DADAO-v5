@@ -28,12 +28,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-qemu-011 | 2026-12-05 14:45 | 5–7 h | QEMU 建模 `swym N`（虚拟时钟 +N+1 ns，不动 icount）+ 轮询改 swym 4095/1024 |
-| m20-qemu-010 | 2026-12-05 14:11 | 4–6 h | 修 guest shell EOF 触发的 QEMU 128 MB 匿名块泄漏 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-qemu-010 | 2026-12-05 15:56 | 修 semihosting 阻塞读 GSList 泄漏（has_work/cpu_exec_halt 对齐），RSS 平稳 |
 | m20-infra-040 | 2026-12-05 15:05 | Process-07 §5e：gem5 必须 `--outdir`，禁在仓库根跑（根上出现 `m5out/` 由 `check-root-entries` 判红） |
 | m20-testcases-062 | 2026-12-05 14:47 | 轮询上界三平台实测（数据并入 qemu-011；代码方案被 swym 取代，不提交） |
 | m20-infra-039 | 2026-12-05 14:10 | qemu 内存护栏：VmRSS 超限（默认 16 GiB）留 smaps + kill |

@@ -1,9 +1,9 @@
 diff --git a/target/dadao/cpu.c b/target/dadao/cpu.c
 new file mode 100644
-index 0000000..4401e86
+index 0000000..ab868da
 --- /dev/null
 +++ b/target/dadao/cpu.c
-@@ -0,0 +1,754 @@
+@@ -0,0 +1,763 @@
 +/*
 + * DADAO CPU for QEMU
 + *
@@ -177,8 +177,17 @@ index 0000000..4401e86
 +#ifndef CONFIG_USER_ONLY
 +static bool dadao_cpu_has_work(CPUState *cs)
 +{
-+    /* M1 always has work (no interrupt model, no WFI) */
-+    return true;
++    /*
++     * M1 has no WFI/HLT, so the only halted state is the semihosting console
++     * block (qemu_semihosting_console_block_until_ready).  Report work only
++     * when a deliverable async source has raised CPU_INTERRUPT_HARD: the
++     * helper is also `.cpu_exec_halt`, which must return "leave halt" only
++     * with real work (include/accel/tcg/cpu-ops.h).  Returning true
++     * unconditionally un-halted the vCPU on every pass and re-executed the
++     * parked SYS_READC forever, growing the semihosting waiter list without
++     * bound (m20-qemu-010: ~100 MB/s of 128 MB glibc heaps -> oom-killer).
++     */
++    return cpu_test_interrupt(cs, CPU_INTERRUPT_HARD);
 +}
 +#endif
 +

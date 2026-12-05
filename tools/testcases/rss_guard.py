@@ -40,6 +40,7 @@ Usage::
 from __future__ import annotations
 
 import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -75,6 +76,18 @@ def matches_qemu(cmd) -> bool:
         return False
     base = os.path.basename(str(cmd[0]))
     return base == QEMU_NAME or base.startswith(QEMU_NAME)
+
+
+def console_stdin(cmd):
+    """``stdin`` for a launched guest console (m20-qemu-010 defence in depth).
+
+    A qemu with ``-chardev stdio`` that gets ``/dev/null`` sees EOF on its
+    read side; an idle guest shell then sat in a read path that (before the
+    dadao ``.cpu_exec_halt`` fix) grew host memory without bound.  A pipe kept
+    open by the launcher gives it a blocking input instead.  Every other
+    command keeps ``DEVNULL`` (``/dev/null`` is the expected EOF for them).
+    """
+    return subprocess.PIPE if matches_qemu(cmd) else subprocess.DEVNULL
 
 
 def _read(path: str) -> str | None:

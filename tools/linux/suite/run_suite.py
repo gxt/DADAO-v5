@@ -267,7 +267,10 @@ def boot(host_timeout: int,
         print("[INFO] qemu rss guard: not a qemu-system-dadao command "
               "(guard idle)", flush=True)
 
-    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
+    # m20-qemu-010 defence in depth: never hand the guest console an EOF
+    # (``rss_guard.console_stdin`` keeps a pipe open for qemu, DEVNULL for
+    # everything else).  The root fix is the dadao ``.cpu_exec_halt``.
+    proc = subprocess.Popen(cmd, stdin=rss_guard.console_stdin(cmd),
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     lines: list[str] = []
     done = threading.Event()
@@ -341,6 +344,11 @@ def boot(host_timeout: int,
     except subprocess.TimeoutExpired:
         proc.kill()
         proc.wait(timeout=10)
+    if proc.stdin is not None:
+        try:
+            proc.stdin.close()
+        except (OSError, ValueError):
+            pass  # the guest already closed its read end
     thread.join(timeout=5)
     if panic["oom"]:
         reason = "oom"

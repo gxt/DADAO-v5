@@ -293,9 +293,14 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
         out_file = log_file
     else:
         out_file = tempfile.TemporaryFile()
+    proc = None
     try:
+        # m20-qemu-010 defence in depth: a qemu console stdin that is a closed
+        # /dev/null makes an idle guest read hit EOF; ``console_stdin`` keeps a
+        # pipe open so the read blocks instead.  The root fix is the dadao
+        # ``.cpu_exec_halt``.
         proc = start(cmd, stdout=out_file, stderr=subprocess.STDOUT,
-                     stdin=subprocess.DEVNULL, env=env, cwd=cwd,
+                     stdin=rss_guard.console_stdin(cmd), env=env, cwd=cwd,
                      preexec_fn=preexec_fn)
         try:
             pgid = os.getpgid(proc.pid)
@@ -332,6 +337,11 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
         else:
             output = b""
     finally:
+        if proc is not None and proc.stdin is not None:
+            try:
+                proc.stdin.close()
+            except (OSError, ValueError):
+                pass  # the child already closed its read end
         if log_file is None:
             out_file.close()
         else:

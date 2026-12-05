@@ -1,5 +1,5 @@
 diff --git a/semihosting/console.c b/semihosting/console.c
-index 91e5d50..0ff1db0 100644
+index 91e5d50..87c2f06 100644
 --- a/semihosting/console.c
 +++ b/semihosting/console.c
 @@ -24,6 +24,10 @@
@@ -13,7 +13,31 @@ index 91e5d50..0ff1db0 100644
  #include "qemu/main-loop.h"
  #include "qapi/error.h"
  #include "qemu/fifo8.h"
-@@ -118,6 +122,40 @@ int qemu_semihosting_console_write(void *buf, int len)
+@@ -65,6 +69,7 @@ static void console_read(void *opaque, const uint8_t *buf, int size)
+         fifo8_push(&c->fifo, *buf++);
+     }
+     g_slist_foreach(c->sleeping_cpus, console_wake_up, NULL);
++    g_slist_free(c->sleeping_cpus);
+     c->sleeping_cpus = NULL;
+ }
+ 
+@@ -84,7 +89,14 @@ void qemu_semihosting_console_block_until_ready(CPUState *cs)
+ 
+     /* Block if the fifo is completely empty. */
+     if (fifo8_is_empty(&c->fifo)) {
+-        c->sleeping_cpus = g_slist_prepend(c->sleeping_cpus, cs);
++        /*
++         * One waiter per CPU.  A spurious wake (timer/interrupt) may re-enter
++         * here before console_read() drains the list, and a duplicate entry
++         * would leak one list node per wake (m20-qemu-010).
++         */
++        if (!g_slist_find(c->sleeping_cpus, cs)) {
++            c->sleeping_cpus = g_slist_prepend(c->sleeping_cpus, cs);
++        }
+         cs->halted = 1;
+         cs->exception_index = EXCP_HALTED;
+         cpu_loop_exit(cs);
+@@ -118,6 +130,40 @@ int qemu_semihosting_console_write(void *buf, int len)
      }
  }
  

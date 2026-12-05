@@ -564,3 +564,7 @@
 - **2026-12-05 `m19-integ-005`**
   - 摘要：**semihosting 入口收紧为 `cfxha == 3 && immu18[17:8] == 0x3FF`（`contract-semihosting §1`，与 `m19-chipyard-024` RTL 同口径）**。`target/dadao/insn_trans/trans_ctrl.c.inc` 的译码短路加 `a->ha == DADAO_CFXHA_HMON`；`target/dadao/helper.c` 的防御性 ILLI 只在 `cfxha == 3` 生效，其它 cfxha 落窗口继续一般 trap（Tiny 未实现 ⇒ ILLI，Vast 进对应 cfx 向量）。另 `make_patch` 刷新了 3 份未改文件的 `index` 行（内容与共享树逐字节相同，仅旧 index 行已失效）。补丁 2 份改，`series` 72 不变。
   - 执行者：engineer
+
+- **2026-12-05 `m20-qemu-010`**
+  - 摘要：**修 guest 控制台空读时的宿主匿名内存失控（~100 MB/s 的 128 MB 匿名堆 → oom-killer）**。根因：`dadao_cpu_has_work()` 恒返回 true，而它同时是 `.cpu_exec_halt`；semihosting 控制台阻塞读（`qemu_semihosting_console_block_until_ready` 置 halted + `cpu_loop_exit`）在下一轮 `cpu_exec` 被立刻解除、重执行同一条 `SYS_READC`，每次 `g_slist_prepend` 一个等待者节点且 fifo 一直为空 ⇒ 列表无界增长，glibc 每满一个 arena 就新增 128 MB 匿名堆（实测 2M→5M 节点、105–125 MB/s）。`target/dadao/cpu.c`：`has_work` 改为 `cpu_test_interrupt(cs, CPU_INTERRUPT_HARD)`（只报告真正可投递的异步源，与 `.cpu_exec_halt` 的语义一致；修后 5 min RSS 稳定 81 MB、0% CPU）。`semihosting/console.c`：等待者按 CPU 去重（`g_slist_find`）、唤醒后 `g_slist_free`，杜绝伪唤醒逐个泄漏节点。补丁 2 份改（`target/dadao/cpu.c`、`semihosting/console.c`），`series` 72 不变。
+  - 执行者：engineer

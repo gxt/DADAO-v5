@@ -260,6 +260,12 @@ def _run_guarded(cmd: list[str], stdin_text: str | None = None) -> int:
     kwargs = {}
     if stdin_text is not None:
         kwargs.update(stdin=subprocess.PIPE, text=True)
+    else:
+        # Interactive shell: feed the guest console from the terminal.  main()
+        # refuses a non-tty stdin, so this is never /dev/null -- an EOF there
+        # would make an idle shell read spin (m20-qemu-010; the qemu root fix
+        # is the dadao ``.cpu_exec_halt``, this is defence in depth).
+        kwargs.update(stdin=sys.stdin)
     proc = subprocess.Popen(cmd, cwd=str(_REPO), **kwargs)
     try:
         if stdin_text is not None and proc.stdin is not None:
