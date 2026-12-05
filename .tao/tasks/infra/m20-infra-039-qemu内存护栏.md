@@ -6,7 +6,7 @@
 **可并行分片**：否（新增一份共享 RSS 助手，`run_group.py`/`run_suite.py`/`boot_busybox.py` 三处都依赖其接口先定稿；且 `run_group.run()` 是被 `runlimit.py` 广泛复用的核心路径，`GroupResult` 字段变更须一次协调，不宜并行分片）
 **预估**：2–3 h（共享助手 + run_group 轮询与标记约 1–1.5 h；run_suite boot 循环 + boot_busybox 两模式约 1 h；证据 `run.sh` 与注入/还原约 0.5 h）
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地（主控机；只改 runner 脚本、不碰 qemu 组件代码，注入自测用私有树/本地短启动，不派节点）
 
 ## 背景（2026-12-05 事故 + 用户裁定）
@@ -93,18 +93,49 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：证据 `run.sh` 26/26 通过（rc=0）；`check-patch-tree` / `check_issues.py` / `check-linux-k6` / `check-arch-smoke` 均 rc=0；`rss_guard --self-test` 14/14、`run_group --self-test` 10/10。
+**修改文件**：新增 `tools/testcases/rss_guard.py`；改 `tools/testcases/run_group.py`、`tests/arch/common/runlimit.py`、`tools/linux/suite/run_suite.py`、`tools/linux/suite/suite_cases.py`（VERDICTS 加 `RSS_LIMIT`）、`tools/linux/boot_busybox.py`、`tests/arch/common/check_mode_env.py`、`tests/arch/time/check_time.py`、`tests/arch/power/power_vast.py`、`tests/arch/umon/umon_fence.py`、`tests/arch/cache/check_cache.py`、`tests/arch/ptw/ptw_carrier_tlb.py`、`tools/testcases/arch/node_probe_prelude.py`、`tools/testcases/arch/run_m5_e2e.py`；`docs/Process-08` 1 行命名登记；本任务书。
+**验收结果**：注入 64 MB：`boot_busybox` rc=3 + `RSS_LIMIT qemu pid … VmRSS 65704 kB > 64 MB`、smaps 落证据（VmRSS>65536）；suite 单例 verdict `RSS_LIMIT`、stop_reason `rss-limit`、run_dir 留 `<TASK-ID>-rss-limit.smaps.txt`；还原默认 16 GiB：boot rc=0/BOOTOK、suite `PASS` rc=0、无 smaps。真实 qemu 峰值 **81024 kB**（62 采样）≪16384 MB。gem5.opt/其它 qemu 不命中。
+**新发现/坑**：① 护栏必须读 `VmRSS` 而非 `VmSize`：真实启动 smaps `VmSize≈2.18 GiB`（实测 2282508 kB）、`VmRSS≈65 MB`（guest RAM lazy 映射）。② qemu 在 `stdin=/dev/null` 下 guest shell 收到 EOF 空转，RSS 3.5 s 涨到 ~118 MB（6 s ~437 MB）——是 guest 行为非护栏误判，探针须喂脚本并 drain console（实测 81 MB）。③ `runlimit` 调用方无 dump 时（如 `check_hart`）不产 smaps 文件，仅在 stderr 打 `RSS_LIMIT` 行。
+**遗留问题**：`boot_busybox` 交互模式需 tty，本机无 tty 未实跑（代码路径与 `--command` 共用 `_run_guarded`，仅 stdio 继承不同）。多 boot 均命中时 run_dir 内 smaps 同名覆盖（按任务书固定命名）。
+
+**关联（reviewer 复现结论）**：`stdin=/dev/null` + guest shell EOF 空转 ⇒ QEMU 宿主侧匿名内存**线性增长 ~105–125 MB/s、无平台期**（15 s 1.56 GB / 165 s 19.2 GB / 外推 114 GiB ≈ 17 min，与 12-05 10:49 事故形态吻合）；本护栏默认 16 GiB 约 **137 s** 兜住；根因在 qemu 组件侧，**另立修复任务**（runner 侧可先规避：不把 `stdin=/dev/null` 留给 guest shell）。
+
+**复核**：第 1 轮 Accepted（2026-12-05；run.sh 26/26、注入 64 MB 触发 RSS_LIMIT、还原绿、三入口实测、VmRSS vs VmSize 35×）
 
 ## 审阅记录
 
 按轮次追加，每次返工新增一轮，避免多轮记录混杂。
 
 #### 第 1 轮 engineer 自审
-（工程师自审 subagent 的意见、问题、判决及 finding 处置）
+
+逐行自审 14 个 runner 文件 + 证据脚本；另跑了 3 类注入/还原与 4 个门控。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 任务书接口清单只列 4 个入口，但 §2 要求「arch 驱动标记 RSS_LIMIT」；8 个 driver 有 `dump_capped` 分支 | ✅已修（判为范围内：driver 是 runner 侧，非组件/spec） | 各加 `elif res.rss_capped`（ptw/node_probe 并入条件）；`runlimit` 自动派生 `<dump>.rss-limit.smaps.txt` | run.sh 26/26；arch-smoke PASS |
+| F2 `RSS_LIMIT` 不在 `suite_cases.VERDICTS`，triage 覆盖（NON_PASS）会漏 | ✅已修 | `VERDICTS` 加 `RSS_LIMIT` + docstring 词表 | suite 注入 verdict 进 results.json；run.sh PASS |
+| F3 自写探针用 stdin/stdout=DEVNULL，guest 空转致 RSS 虚高到 437 MB，会误当「正常峰值」 | ✅已修 | `probe_peak_rss.py` 改为喂 `exit` 脚本 + 线程 drain console | 峰值 81024 kB，与主会话 85 MB 同量级 |
+| F4 `run_group` 的 `0`/负值禁用与非法值路径无外部证据 | ✅已修 | `probe_run_group.py` 增 disabled + invalid 两项断言 | probe 9/9 PASS（含 stderr 禁用行） |
+| F5 runlimit 对无 dump 调用方无 smaps 文件 | ❌不修（记录） | — | 有 dump 的调用方均落 `<dump>.rss-limit.smaps.txt`；无 dump 者仅 stderr 行（见遗留） |
+
+范围越界披露：`docs/Process-08` 加 1 行命名登记（任务书 §5 要求）；`suite_cases.py` 为词表一致性（非 spec/contract）。
 
 #### 第 1 轮 reviewer 验收
-（审查者独立验证的重跑记录、约束核验、判决；Needs Revision 返工后，下一轮标 `第 2 轮`）
+
+**重跑记录**（全部本机实跑，命令在任务 worktree 内；证据 = 运行期证据目录内 `run.sh`）
+- `run.sh` 第 1 次 **rc=0，26/26 PASS**（108 s）；在主工作树执行 **rc=2 拒绝运行**（`run.sh: refusing to run in the main worktree`）。
+- **独立反例注入**（`cp`+md5 备份 `rss_guard.py`，把 `limit_mb()` 改为忽略 `DADAO_QEMU_RSS_LIMIT_MB`）⇒ 同一脚本 **rc=1、6 FAIL**：`qemu/inj` exit 3→**0**、`suite/inj` verdict=**PASS**、stop_reason=**guest-done**、self-test、run_group inj/green 各 1 项；`cp` 还原后 md5 `2b0e5864…` 与注入前相等 ⇒ 重跑 **rc=0、26/26**。
+- **门控自跑 rc**：`check-arch-smoke`=**0**（PASS 三段）、`check-linux-k6`=**0**（111/111）、`check-patch-tree`=**0**（12 set/486 patches）、`check_issues.py`=**0**（2 open/214 closed）、`check-knowledge-refs`=**0**。
+- 单测自跑：`rss_guard --self-test` **14/14**、`run_group --self-test` **10/10**（含 `-4`+smaps 先于 kill、默认上限只走 timeout）。
+
+**约束核验**
+- **护栏语义**：`read_rss_kb()` 只匹配 `VmRSS:`（`VmSize` 仅进 `capture_smaps` 摘要）；实测注入现场 `VmSize 2282508 kB` vs `VmRSS 65672 kB`（35×）——读错字段必然误杀，**字段正确**。默认 16384、`DADAO_QEMU_RSS_LIMIT_MB` 覆盖、`0`/负值禁用（stderr 打「RSS guard disabled」显式行）、非整数抛 `RssGuardError`→显式失败；`matches_qemu` 对 `gem5.opt`/`qemu-system-riscv64`/`bash` 为 False（probe 正反例齐）。
+- **三入口**：`run_group` 先 `capture_smaps` 再 `kill_group`、`rc=RC_RSS_LIMIT=-4` 且与 `-2/-3` 互斥、`GroupResult.rss_capped/rss_limit_mb`；`run_suite.boot` `reason="rss-limit"`、`verdict_of`→`RSS_LIMIT`（且已进 `suite_cases.VERDICTS`，`suite_checks.NON_PASS` 由其派生）、run_dir 留 `<TASK-ID>-rss-limit.smaps.txt`；`boot_busybox` 轮询 + `RSS_LIMIT_RC=3`、smaps 落 boot scratch。**先取证后杀**三处均成立。
+- **注入/回绿**：64 MB ⇒ boot rc=3（`VmRSS 65784 kB > 64 MB`）、suite `verdict=RSS_LIMIT`+`stop_reason=rss-limit`、两份 smaps `VmRSS 65672/68560 kB > 65536`；默认 16 GiB ⇒ boot rc=0+`BOOTOK`、suite `PASS`、无 smaps；真实峰值 **81032 kB**（62 采样）。
+- **范围**：`git diff master`+未跟踪 = **16 路径**，与完成区声明逐条一致；无 `spec/`、`.tao/contracts/`、`components/`、`check_k6.py`、无版本号；8 个 driver 补 `rss_capped` 分支属任务书 §2（`ptw`/`node_probe` 标签为自由文本 `RSS-LIMIT`）。`.work`/`.dadao` 仍为主树软链；分支无新提交；**验收前后 `git status` 快照逐行相同**、注入后 `rss_guard.py` md5 还原相等；无 `pkill`/`checkout`。
+
+**第 5 项独立复现（与 114 GiB 事故关联）**：`stdin=/dev/null` + guest shell EOF 空转 ⇒ `VmRSS` **线性 ~105–125 MB/s、无平台期**：15 s 1.56 GB、60 s 7.0 GB、120 s 14.4 GB、165 s **19.2 GB**（16 GiB 约在 **137 s** 被越过；线性外推 114 GiB ≈ **17 min**，与 12-05 10:49 形态吻合）。**判因＝guest 空转触发的 qemu 宿主侧匿名泄漏，不是输出缓冲/TCG 汇吐**：`stdout=/dev/null`（控制台 **0 字节**）同样增长；喂 `sleep` 脚本的对照组 20 s 稳在 79 MB；增量全部是新增 **128 MB `rw-p` 匿名映射**（`RssAnon`/`Private_Dirty` 同步涨），而 guest RAM 仅 1 GiB ⇒ 也不是 guest RAM lazy touch。**本件默认 16 GiB 护栏能在 ~2.5 min 内兜住该场景**；根因在 qemu 组件侧（本件明确不改组件代码），**建议另立修复任务**（runner 侧可先规避：不把 `stdin=/dev/null` 留给 guest shell）。
+
+**判决：Accepted** —— 验收命令块在我的重跑下全绿（26/26 ×2 + 反例 rc=1 + 还原回绿），硬约束无违反。
+**文档级小错（不阻断，收尾提交改）**：完成区「`VmSize≈2.28 GiB`」实测 2282508 kB = 2229 MiB ≈ **2.18 GiB**（2.28 是十进制 GB），单位笔误。

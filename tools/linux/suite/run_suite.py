@@ -13,7 +13,10 @@ What it does, in order:
    ``vmlinux`` are unchanged — the hash is the record);
 4. boot QEMU ``-M kaiwu-vast`` and read the console until the guest prints
    ``SUITE DONE`` (the host kill is only liveness; a case that overruns is
-   killed *in the guest* by ``suite_init``'s kernel-tick alarm);
+   killed *in the guest* by ``suite_init``'s kernel-tick alarm).  A qemu whose
+   ``VmRSS`` exceeds ``DADAO_QEMU_RSS_LIMIT_MB`` (default 16384 MiB) is killed
+   with its ``smaps_rollup``/``status`` kept in the run dir and the cases
+   labelled ``RSS_LIMIT`` (m20-infra-039);
 5. attribute every case by its ``SUITE CASE BEGIN/END`` markers, write
    ``results.json`` + ``summary.txt``, then run the suite checks
    (``suite_checks.py``): baseline verdicts, triage ledger, patch manifest,
@@ -53,6 +56,7 @@ from tools.linux.suite import suite_cases             # noqa: E402
 from tools.linux.suite import suite_checks            # noqa: E402
 from tools.linux.suite import suite_paths             # noqa: E402
 from tools.qemu import k0_boot_probe as k0           # noqa: E402
+from tools.testcases import rss_guard                # noqa: E402
 
 JOBS = os.environ.get("JOBS", "32")
 HOST_TIMEOUT_BASE = int(os.environ.get("SUITE_HOST_TIMEOUT", "600"))
@@ -219,7 +223,8 @@ def firmware() -> str:
 
 
 def boot(host_timeout: int,
-         initrd: Path | None = None) -> tuple[int, str, list[str], str, str]:
+         initrd: Path | None = None,
+         smaps_out: Path | None = None) -> tuple[int, str, list[str], str, str]:
     # ``SUITE_QEMU`` names a different qemu-system-dadao on purpose: the
     # installed binary and the kernel in the shared build tree must implement
     # the same exception-cause model.  Master currently carries an ADR-0062
@@ -245,6 +250,22 @@ def boot(host_timeout: int,
         # External initramfs mode (user ruling 2026-12-04): the suite archive
         # is a runtime `-initrd`, the kernel keeps the embedded fallback.
         cmd += ["-initrd", str(initrd)]
+
+    # RSS guard (m20-infra-039): a runaway qemu can eat host memory before the
+    # wall-clock deadline; the ceiling is the shared rss_guard mechanism.
+    try:
+        limit_mb = rss_guard.limit_mb()
+    except rss_guard.RssGuardError as exc:
+        raise SetupError(str(exc)) from exc
+    guard = limit_mb is not None and rss_guard.matches_qemu(cmd)
+    if limit_mb is None:
+        print("[INFO] qemu rss guard: disabled "
+              "(DADAO_QEMU_RSS_LIMIT_MB <= 0)", flush=True)
+    elif guard:
+        print(f"[INFO] qemu rss guard: limit {limit_mb} MB", flush=True)
+    else:
+        print("[INFO] qemu rss guard: not a qemu-system-dadao command "
+              "(guard idle)", flush=True)
 
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -291,6 +312,15 @@ def boot(host_timeout: int,
     while True:
         if done.wait(1.0):
             break
+        if guard:
+            # 1 Hz: a /proc status read; on a hit capture first, then stop the
+            # boot below (the guest console is read from the pipe until it ends).
+            rss_kb = rss_guard.read_rss_kb(proc.pid)
+            if rss_kb is not None and rss_kb > limit_mb * 1024:
+                if smaps_out is not None:
+                    rss_guard.capture_smaps(proc.pid, smaps_out)
+                reason = "rss-limit"
+                break
         hb = _ACTIVE["hb"]
         if hb is not None:
             hb.maybe(case=_ACTIVE["case"], pid=proc.pid,
@@ -405,14 +435,17 @@ def verdict_of(record: dict, kind: str = "kselftest",
                stop_reason: str = "guest-done") -> str:
     status = record["status"]
     if status == "missing":
-        # A boot that ended in an OOM panic never reached the case.  Reporting
-        # it as plain MISSING hides the boot-level cause and lets it be counted
-        # with genuinely absent cases (m20-linux-021).
-        return "OOM_PANIC" if stop_reason == "oom" else "MISSING"
+        # A boot that ended in an OOM panic / rss-limit kill never reached the
+        # case.  Reporting it as plain MISSING hides the boot-level cause and
+        # lets it be counted with genuinely absent cases (m20-linux-021,
+        # m20-infra-039).
+        if stop_reason == "oom":
+            return "OOM_PANIC"
+        return "RSS_LIMIT" if stop_reason == "rss-limit" else "MISSING"
     if status == "timeout":
         return "TIMEOUT"
     if status == "not-finished":
-        return "HOST_TIMEOUT"
+        return "RSS_LIMIT" if stop_reason == "rss-limit" else "HOST_TIMEOUT"
     if status == "signal":
         return "SIGNAL"
     if status != "exit":
@@ -500,9 +533,11 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
             stream = live.open("a", encoding="utf-8")
         _ACTIVE.update(hb=hb, case=label, semiout=live if hb else None,
                        semiout_stream=stream)
+        smaps_out = run_dir / f"{args.task_id}-rss-limit.smaps.txt"
         try:
             rc, console, cmd, stop_reason, panic_case = boot(
-                host_timeout, suite_cpio if external else None)
+                host_timeout, suite_cpio if external else None,
+                smaps_out=smaps_out)
         finally:
             _ACTIVE.update(hb=None, semiout=None, semiout_stream=None)
             if stream is not None:
@@ -529,6 +564,8 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
                       "stop_reason": stop_reason,
                       "panic_case": panic_case,
                       "qemu_cmd": cmd})
+        if stop_reason == "rss-limit":
+            boots[-1]["rss_smaps"] = str(smaps_out)
     return records, boots
 
 
@@ -662,6 +699,8 @@ def _run(args, guard=None) -> int:
             detail = ""
             if record["verdict"] == "OOM_PANIC":
                 detail = f"  (OOM panic during {record.get('oom_during', '?')})"
+            elif record["verdict"] == "RSS_LIMIT":
+                detail = "  (qemu killed by the rss guard; smaps in the run dir)"
             summary.append(f"  {record['verdict']:12s} {record['id']:28s} "
                            f"rc={record['rc']} status={record['status']}{detail}")
         summary_path = run_dir / "summary.txt"

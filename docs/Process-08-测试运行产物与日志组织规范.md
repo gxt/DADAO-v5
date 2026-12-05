@@ -23,6 +23,7 @@
 - 目录名时间戳 = **UTC**，格式 `YYYYMMDDTHHMMSSZ`；档 = `static` / `dynamic` / `both` 轮次中的单档。
 - `meta.json` **必须**含：`command`（非空）、`started_utc`、`finished_utc`、`toolchain`；`toolchain` 的 `clang` / `qemu` / `libc` **必须**各带**非空** `sha256`（或 `md5`），`lld` 与 `libc.a` / `libc.so` 两味一并记录。
 - **禁止**两次跑写同一目录。同秒碰撞由驱动等待到下一秒，**不得**复用目录或改目录名形状。
+- 运行期失败现场与结果同目录：qemu RSS 超限时写 `<TASK-ID>-rss-limit.smaps.txt`（`smaps_rollup` 全文 + `status` 的 `VmRSS`/`RssAnon` 等摘要；`m20-infra-039`）。
 - 默认 `--work-dir` = `manifests/install-dirs.lock.toml` 的 `test_artifacts_dir`（当前 `.dadao/tests`）下的套件子目录；`--json-out` 相对路径按**调用者 CWD** 解析。
 
 ### 1.2 权威跑

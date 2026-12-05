@@ -293,6 +293,9 @@ def run_mode(case_id, mode, args, tools, work):
     elif res.dump_capped:
         problems.append("`-d cpu` dump %d B 超过上限 %d B（已终止）"
                         % (res.dump_bytes, runlimit.max_dump_bytes()))
+    elif res.rss_capped:
+        problems.append("qemu RSS 超过上限 %s MB（RSS_LIMIT，已终止）"
+                        % res.rss_limit_mb)
     elif rc != 0:
         problems.append("模拟器退出码 %d" % rc)
 

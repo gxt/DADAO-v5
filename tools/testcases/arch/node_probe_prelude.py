@@ -529,10 +529,11 @@ def run(rom, workdir=None, qemu=None, timeout=TIMEOUT, dump=True,
     else:
         blob = res.output
     rc = res.rc
-    if res.timed_out or res.dump_capped:
-        # 失败路径：超时/dump 超上限 ⇒ 截断 dump 并显式报原因（不是 guest 退出码）。
+    if res.timed_out or res.dump_capped or res.rss_capped:
+        # 失败路径：超时/dump 超上限/RSS 超限 ⇒ 截断 dump 并显式报原因（不是 guest 退出码）。
         runlimit.finish_dump(lp if dump else None, res)
-        reason = "TIMEOUT" if res.timed_out else "DUMP-CAPPED"
+        reason = ("TIMEOUT" if res.timed_out else
+                  "DUMP-CAPPED" if res.dump_capped else "RSS-LIMIT")
         return ((None, reason, b"") if console_out is not None
                 else (None, reason))
     if rc >= 0:

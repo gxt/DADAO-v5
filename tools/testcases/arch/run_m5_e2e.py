@@ -330,6 +330,11 @@ def build_and_run(prog, tools, work_dir, timeout, verbose=False):
                       f"{runlimit.max_dump_bytes()} B (terminated)")
         runlimit.finish_dump(cpu_log, guarded)
         return res
+    if guarded.rss_capped:
+        res.reason = (f"qemu RSS > {guarded.rss_limit_mb} MB (RSS_LIMIT, "
+                      f"terminated; smaps next to {cpu_log})")
+        runlimit.finish_dump(cpu_log, guarded)
+        return res
     rc = guarded.rc
     res.actual = rc
     if rc is None:

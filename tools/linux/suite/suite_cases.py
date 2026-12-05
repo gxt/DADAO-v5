@@ -25,11 +25,13 @@ case):
                                   # (LTP runtest tags like `float_bessel ... -v`)
 
 Verdict vocabulary (results, not triage classes):
-  PASS / FAIL / SKIP / TIMEOUT / SIGNAL / MISSING / HOST_TIMEOUT / OOM_PANIC
+  PASS / FAIL / SKIP / TIMEOUT / SIGNAL / MISSING / HOST_TIMEOUT / OOM_PANIC /
+  RSS_LIMIT
   plus the LTP result classes TCONF (every sub-test was skipped: the facility or
   environment is missing) and TBROK (the test broke) for ``kind: ltp`` cases.
   OOM_PANIC means the boot ended in a kernel OOM panic before this case ran; it
-  is deliberately not folded into MISSING (m20-linux-021).
+  is deliberately not folded into MISSING (m20-linux-021).  RSS_LIMIT means the
+  host RSS guard killed qemu before this case ran (m20-infra-039).
   PASS means rc=0 **and** at least one sub-test really passed; a program that
   only skips (rc=0 with ``# Totals: pass:0 skip:N`` or rc=4) is SKIP, so a
   skipped case can never be reported as a real pass.
@@ -68,7 +70,7 @@ SUITES = {
 KINDS = ("kselftest", "ltp")
 
 VERDICTS = ("PASS", "FAIL", "SKIP", "TIMEOUT", "SIGNAL", "MISSING",
-            "HOST_TIMEOUT", "TCONF", "TBROK", "OOM_PANIC")
+            "HOST_TIMEOUT", "TCONF", "TBROK", "OOM_PANIC", "RSS_LIMIT")
 CLASSES = ("KERNEL_BUG", "TEST_ADAPT", "UNSUPPORTED", "SUITE_ENV")
 
 _CASE_KEYS = {"id", "kind", "dir", "prog", "timeout", "expect", "note",

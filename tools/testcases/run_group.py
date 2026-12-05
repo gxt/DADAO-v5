@@ -27,7 +27,10 @@ arbitrary commands):
    driver cannot reintroduce it.
 
 rc convention: the child's exit code; ``RC_TIMEOUT = -2`` when the deadline hit,
-``RC_DUMP_CAPPED = -3`` when the dump exceeded ``max_dump``.
+``RC_DUMP_CAPPED = -3`` when the dump exceeded ``max_dump``, ``RC_RSS_LIMIT = -4``
+when ``qemu-system-dadao`` exceeded ``DADAO_QEMU_RSS_LIMIT_MB`` (default 16384
+MiB, ``0``/negative disables) -- the group is killed and ``smaps_out`` (when
+given) holds the RSS evidence captured *before* the kill (m20-infra-039).
 
 Usage::
 
@@ -43,10 +46,16 @@ from __future__ import annotations
 import os
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+
+try:                                    # imported as ``tools.testcases.run_group``
+    from . import rss_guard
+except ImportError:                     # executed as ``python3 tools/testcases/run_group.py``
+    import rss_guard                    # noqa: F401
 
 DEFAULT_KILL_AFTER = 3.0
 KILL_AFTER_ENV = "DADAO_KILL_AFTER"
@@ -57,6 +66,7 @@ SURVIVOR_GRACE = 1.0
 
 RC_TIMEOUT = -2
 RC_DUMP_CAPPED = -3
+RC_RSS_LIMIT = -4
 
 HAS_PROC = os.path.isdir("/proc")
 
@@ -79,6 +89,8 @@ class GroupResult:
     timeout: float
     survivors: list[int] = field(default_factory=list)
     pgid: int | None = None
+    rss_capped: bool = False
+    rss_limit_mb: int | None = None
 
 
 def _env_float(name: str, default: float, minimum: float = 0.0) -> float:
@@ -229,19 +241,41 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
         cwd: str | os.PathLike | None = None,
         require_debug_window: bool = True,
         log: str | os.PathLike | None = None,
-        preexec_fn=None) -> GroupResult:
+        preexec_fn=None,
+        rss_limit_mb: int | None = None,
+        smaps_out: str | os.PathLike | None = None) -> GroupResult:
     """Run *cmd* in its own group with a hard deadline and a survivor check.
 
     ``log`` (when given) receives stdout+stderr; ``output`` is then empty and the
     caller reads the file.  Without ``log`` the combined output is returned.
     ``preexec_fn`` is forwarded to ``Popen`` (``runlimit`` uses it for the
     ``RLIMIT_FSIZE`` hard cap that survives an externally killed driver).
+
+    ``rss_limit_mb``: the qemu RSS ceiling in MiB; ``None`` (default) reads
+    ``DADAO_QEMU_RSS_LIMIT_MB`` (16384, ``0``/negative disables).  The guard
+    only applies when ``argv[0]`` is ``qemu-system-dadao``.  On a hit the
+    process group is killed, ``rc`` is ``RC_RSS_LIMIT`` and, when ``smaps_out``
+    is given, the smaps/status evidence is written **before** the kill.
     """
     timeout = float(timeout)
     if timeout <= 0:
         raise RunGroupError(f"timeout must be > 0, got {timeout!r}")
     if require_debug_window:
         check_debug_window(cmd)
+    if rss_limit_mb is None:
+        try:
+            rss_limit = rss_guard.limit_mb()
+        except rss_guard.RssGuardError as exc:
+            raise RunGroupError(str(exc)) from exc
+    else:
+        rss_limit = int(rss_limit_mb)
+        rss_limit = rss_limit if rss_limit > 0 else None
+    guard = rss_limit is not None and rss_guard.matches_qemu(cmd)
+    if rss_limit is None and rss_guard.matches_qemu(cmd):
+        # qemu with the guard explicitly disabled: stay visible, not silent.
+        print("run_group: RSS guard disabled (DADAO_QEMU_RSS_LIMIT_MB<=0) "
+              f"for {cmd[0]}", file=sys.stderr)
+    smaps_path = Path(smaps_out) if smaps_out is not None else None
     dump_path = Path(dump) if dump is not None else None
     if dump_path is not None:
         dump_path.parent.mkdir(parents=True, exist_ok=True)
@@ -250,6 +284,7 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
     limit = max_dump_bytes() if max_dump is None else max_dump
     timed_out = False
     dump_capped = False
+    rss_capped = False
     log_file = None
     if log is not None:
         log_path = Path(log)
@@ -270,6 +305,16 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
         while True:
             if proc.poll() is not None:
                 break
+            if guard:
+                # Polled every loop (50 ms): a /proc status read is a few us.
+                rss_kb = rss_guard.read_rss_kb(proc.pid)
+                if rss_kb is not None and rss_kb > rss_limit * 1024:
+                    rss_capped = True
+                    if smaps_path is not None:
+                        # First the evidence -- a dead process has no /proc.
+                        rss_guard.capture_smaps(proc.pid, smaps_path)
+                    kill_group(proc, kill_after_s)
+                    break
             if (dump_path is not None and dump_path.is_file()
                     and dump_path.stat().st_size > limit):
                 dump_capped = True
@@ -298,7 +343,9 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
         # (ISS-465/ISS-m20-050).  The caller sees the pre-clean list.
         kill_pgid(pgid)
     rc = proc.returncode
-    if dump_capped:
+    if rss_capped:
+        rc = RC_RSS_LIMIT
+    elif dump_capped:
         rc = RC_DUMP_CAPPED
     elif timed_out:
         rc = RC_TIMEOUT
@@ -306,7 +353,8 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
                   if dump_path is not None and dump_path.is_file() else 0)
     return GroupResult(rc=rc, output=output, timed_out=timed_out,
                        dump_capped=dump_capped, dump_bytes=dump_bytes,
-                       timeout=timeout, survivors=survivors, pgid=pgid)
+                       timeout=timeout, survivors=survivors, pgid=pgid,
+                       rss_capped=rss_capped, rss_limit_mb=rss_limit)
 
 
 def _self_test() -> int:
@@ -398,6 +446,41 @@ def _self_test() -> int:
     verdict("normal exit with a live child: leak reported and cleaned",
             bool(res.survivors) and group_members(res.pgid) == [],
             f"reported={res.survivors} live={group_members(res.pgid)}")
+
+    # 7/8: RSS guard (m20-infra-039).  A throwaway "qemu-system-dadao" script
+    #    grows its RSS past a tiny limit: the run must report RC_RSS_LIMIT and
+    #    leave the smaps evidence *taken while the process was alive*.  The
+    #    same script under the default ceiling must not be touched (the guard
+    #    only trips on the env limit, not on some always-true condition).
+    with tempfile.TemporaryDirectory() as tmp:
+        fake = Path(tmp) / "qemu-system-dadao"
+        fake.write_text(
+            "#!/usr/bin/env python3\n"
+            "import time\n"
+            "block = bytearray(32 << 20)\n"
+            "for offset in range(0, len(block), 4096):\n"
+            "    block[offset] = 1\n"
+            "time.sleep(30)\n", encoding="utf-8")
+        fake.chmod(0o755)
+        smaps = Path(tmp) / "rss-limit.smaps.txt"
+        res = run([str(fake)], timeout=10, require_debug_window=False,
+                  rss_limit_mb=8, smaps_out=smaps)
+        text = smaps.read_text(encoding="utf-8") if smaps.is_file() else ""
+        rss_value = 0
+        for line in text.splitlines():
+            if line.startswith("VmRSS:"):
+                rss_value = int(line.split()[1])
+        verdict("rss guard: qemu over the limit -> RC_RSS_LIMIT + smaps",
+                res.rss_capped and res.rc == RC_RSS_LIMIT and not res.timed_out
+                and "## smaps_rollup" in text and rss_value > 8 * 1024,
+                f"rc={res.rc} capped={res.rss_capped} smaps_VmRSS={rss_value} kB")
+        before = time.monotonic()
+        res = run([str(fake)], timeout=1, require_debug_window=False,
+                  rss_limit_mb=rss_guard.DEFAULT_LIMIT_MB)
+        verdict("rss guard: under the default ceiling -> only the timeout",
+                res.timed_out and res.rc == RC_TIMEOUT and not res.rss_capped,
+                f"rc={res.rc} timed_out={res.timed_out} "
+                f"capped={res.rss_capped} after={time.monotonic()-before:.2f}s")
 
     print(f"run-group: --self-test {'PASS' if bad == 0 else 'FAIL'} "
           f"({bad} unexpected outcome(s))")

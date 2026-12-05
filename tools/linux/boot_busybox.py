@@ -34,7 +34,9 @@ status (the shell's ``exit N`` is the QEMU process status, exactly as
 ``check-linux-k6`` judges it); without it the console is the terminal.
 
 Exit status: QEMU's (0 = shell exit 0); 2 = a product/prerequisite is missing
-or the image is not the delivery configuration.
+or the image is not the delivery configuration; 3 = the qemu process was killed
+by the RSS guard (``DADAO_QEMU_RSS_LIMIT_MB``, default 16384 MiB, ``0``/negative
+disables; smaps evidence under the boot scratch dir -- m20-infra-039).
 """
 from __future__ import annotations
 
@@ -43,6 +45,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -54,6 +57,7 @@ from tools.linux import make_defconfig as defconfig      # noqa: E402
 from tools.linux import make_initramfs as initramfs      # noqa: E402
 from tools.linux import paths as linux_paths             # noqa: E402
 from tools.qemu import k0_boot_probe as k0               # noqa: E402
+from tools.testcases import rss_guard                    # noqa: E402
 
 SOURCE = linux_paths.linux_source_dir()
 BUILD = linux_paths.linux_build_dir()
@@ -99,6 +103,10 @@ JOBS = os.environ.get("JOBS", str(max(1, (os.cpu_count() or 2) // 2)))
 
 class SetupError(Exception):
     """A product or prerequisite is missing: exit 2, never a silent fallback."""
+
+
+#: The qemu process was killed by the RSS guard (m20-infra-039).
+RSS_LIMIT_RC = 3
 
 
 def initramfs_cpio() -> Path:
@@ -229,6 +237,65 @@ def feed(command: str) -> str:
     return text
 
 
+def _run_guarded(cmd: list[str], stdin_text: str | None = None) -> int:
+    """Run qemu with the host RSS guard; return its exit status (or 3 on a cap).
+
+    ``stdin_text`` is fed on a pipe (``--command`` mode); ``None`` keeps the
+    terminal's stdin/stdout/stderr connected (interactive ``sh``).  The guard is
+    the shared ``rss_guard`` mechanism: only a ``qemu-system-dadao`` argv is
+    watched, the ceiling is ``DADAO_QEMU_RSS_LIMIT_MB`` (default 16384 MiB), and
+    on a hit the smaps evidence is written **before** the kill.
+    """
+    try:
+        limit_mb = rss_guard.limit_mb()
+    except rss_guard.RssGuardError as exc:
+        raise SetupError(str(exc)) from exc
+    guard = limit_mb is not None and rss_guard.matches_qemu(cmd)
+    smaps_out = SCRATCH / "boot-shell-rss-limit.smaps.txt"
+    if limit_mb is None:
+        print("[INFO] qemu rss guard: disabled "
+              "(DADAO_QEMU_RSS_LIMIT_MB <= 0)", flush=True)
+    elif guard:
+        print(f"[INFO] qemu rss guard: limit {limit_mb} MB", flush=True)
+    kwargs = {}
+    if stdin_text is not None:
+        kwargs.update(stdin=subprocess.PIPE, text=True)
+    proc = subprocess.Popen(cmd, cwd=str(_REPO), **kwargs)
+    try:
+        if stdin_text is not None and proc.stdin is not None:
+            try:
+                proc.stdin.write(stdin_text)
+                proc.stdin.close()
+            except (BrokenPipeError, ValueError):
+                pass          # qemu exited before reading: its status decides
+        while proc.poll() is None:
+            if guard:
+                rss_kb = rss_guard.read_rss_kb(proc.pid)
+                if rss_kb is not None and rss_kb > limit_mb * 1024:
+                    rss_guard.capture_smaps(proc.pid, smaps_out)
+                    print(f"boot_busybox: RSS_LIMIT qemu pid {proc.pid} "
+                          f"VmRSS {rss_kb} kB > {limit_mb} MB -- killed; "
+                          f"smaps: {smaps_out}", file=sys.stderr, flush=True)
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait()
+                    return RSS_LIMIT_RC
+            time.sleep(0.2)
+        return proc.wait()
+    except KeyboardInterrupt:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        return 130
+
+
 def main() -> int:
     global JOBS
     parser = argparse.ArgumentParser(
@@ -274,10 +341,16 @@ def main() -> int:
                   "non-interactive run", file=sys.stderr)
             return 2
         print(f"[INFO] booting {VMLINUX} — type 'exit' to leave", flush=True)
-        return subprocess.call(cmd, cwd=str(_REPO))
-    proc = subprocess.run(cmd, cwd=str(_REPO), input=feed(args.command),
-                          text=True)
-    return proc.returncode
+        try:
+            return _run_guarded(cmd)
+        except SetupError as exc:
+            print(f"boot_busybox: {exc}", file=sys.stderr)
+            return 2
+    try:
+        return _run_guarded(cmd, feed(args.command))
+    except SetupError as exc:
+        print(f"boot_busybox: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

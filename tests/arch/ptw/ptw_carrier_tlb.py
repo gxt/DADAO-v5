@@ -2094,8 +2094,10 @@ def run_image(image, qemu, tools, timeout):
            "-semihosting-config", "enable=on,target=native,chardev=semi",
            "-chardev", "file,id=semi,path=%s" % console]
     res = runlimit.run(cmd, timeout=timeout)
-    if res.timed_out or res.dump_capped:
-        return None, ("TIMEOUT" if res.timed_out else "DUMP-CAPPED"), b""
+    if res.timed_out or res.dump_capped or res.rss_capped:
+        reason = ("TIMEOUT" if res.timed_out else
+                  "DUMP-CAPPED" if res.dump_capped else "RSS-LIMIT")
+        return None, reason, b""
     rc = res.rc
     if rc >= 0:
         rc &= 0xFF

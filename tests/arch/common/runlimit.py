@@ -20,10 +20,16 @@
     `ISS-m20-050`）；`-d`/`-D` 调试 dump 缺窗口（`-dfilter` /
     `--debug-start`+`--debug-end`）⇒ `RunLimitError`，不静默放行；
   * **失败即截断**：超时/超限/非零退出后把 dump 截断到头部 `HEAD_BYTES`
-    （保留最小失败现场），通过时保留完整 dump 作证据。
+    （保留最小失败现场），通过时保留完整 dump 作证据；
+  * **RSS 上限**（`m20-infra-039`）：`qemu-system-dadao` 的 `VmRSS` 按轮询
+    监视，超过 `DADAO_QEMU_RSS_LIMIT_MB`（默认 16384 MiB；`0`/负值禁用）即
+    先落 `smaps_rollup`/`status` 现场、再组杀，`rc = -4`（`res.rss_capped`）；
+    dump 旁自动生成 `<dump>.rss-limit.smaps.txt`（`smaps_out` 可覆盖）。
+    机制本身在 `tools/testcases/rss_guard.py`，本模块只负责透传。
 
-`rc` 约定（沿用各驱动既有约定，新增 `-3`）：`-2` = 超时、`-3` = dump 超限
-（进程已被终止）；其余 = 进程自身退出码。
+`rc` 约定（沿用各驱动既有约定，新增 `-3`/`-4`）：`-2` = 超时、`-3` = dump
+超限（进程已被终止）、`-4` = qemu RSS 超限（进程已被终止，现场在 smaps
+文件）；其余 = 进程自身退出码。
 
 用法：
 
@@ -34,6 +40,8 @@
     elif res.dump_capped:
         problems.append("`-d cpu` dump %d B 超过上限 %d B（已终止并截断）"
                         % (res.dump_bytes, runlimit.max_dump_bytes()))
+    elif res.rss_capped:
+        problems.append("qemu RSS 超过上限 %s MB（已终止）" % res.rss_limit_mb)
     elif res.rc != 0:
         problems.append("模拟器退出码 %d" % res.rc)
     ...
@@ -106,6 +114,8 @@ class RunResult:
     dump_bytes: int
     timeout: int
     survivors: list = field(default_factory=list)
+    rss_capped: bool = False
+    rss_limit_mb: int | None = None
 
 
 def _set_fsize_limit(limit):
@@ -118,30 +128,42 @@ def _set_fsize_limit(limit):
     return _apply
 
 
-def run(cmd, *, timeout, dump=None, env=None, cwd=None):
-    """跑一条模拟器命令，带时限与 dump 上限；返回 `RunResult`。"""
+def run(cmd, *, timeout, dump=None, env=None, cwd=None,
+        rss_limit_mb=None, smaps_out=None):
+    """跑一条模拟器命令，带时限、dump 上限与 qemu RSS 上限；返回 `RunResult`。
+
+    `smaps_out` 缺省时落在 dump 旁（`<dump>.rss-limit.smaps.txt`），保证
+    RSS 现场与失败 dump 在同一证据目录；`rss_limit_mb` 缺省读环境变量。
+    """
     timeout = int(timeout)
     if timeout <= 0:
         raise RunLimitError("timeout 必须 > 0（收到 %r）" % timeout)
     dump_path = Path(dump) if dump is not None else None
     if dump_path is not None:
         dump_path.parent.mkdir(parents=True, exist_ok=True)
+    if smaps_out is None and dump_path is not None:
+        smaps_out = dump_path.with_name(dump_path.name + ".rss-limit.smaps.txt")
     limit = max_dump_bytes()
     # 内核上限略高于轮询上限：让轮询先命中，保留 FAIL 形态可判。
     preexec = _set_fsize_limit(limit + HEAD_BYTES) if dump_path is not None else None
     try:
         res = run_group.run(cmd, timeout=timeout, dump=dump_path, max_dump=limit,
                             env=env, cwd=cwd, require_debug_window=True,
-                            preexec_fn=preexec)
+                            preexec_fn=preexec, rss_limit_mb=rss_limit_mb,
+                            smaps_out=smaps_out)
     except run_group.RunGroupError as exc:
         # 无窗口的 `-d`/`-D` dump 是 usage 错误（也可由 max()/timeout() 抛出）。
         raise RunLimitError(str(exc)) from exc
     if res.survivors:
         print("runlimit: LEAK leftover pid(s) %s after %s"
               % (res.survivors, cmd[0]), file=sys.stderr)
+    if res.rss_capped:
+        print("runlimit: RSS_LIMIT qemu %s exceeded %s MB (killed; smaps=%s)"
+              % (cmd[0], res.rss_limit_mb, smaps_out), file=sys.stderr)
     return RunResult(rc=res.rc, output=res.output, timed_out=res.timed_out,
                      dump_capped=res.dump_capped, dump_bytes=res.dump_bytes,
-                     timeout=int(res.timeout), survivors=res.survivors)
+                     timeout=int(res.timeout), survivors=res.survivors,
+                     rss_capped=res.rss_capped, rss_limit_mb=res.rss_limit_mb)
 
 
 def finish_dump(path, res, head=HEAD_BYTES):
