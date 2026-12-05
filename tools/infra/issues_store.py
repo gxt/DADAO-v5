@@ -3,8 +3,8 @@
 The issue ledger used to be one global file (``issues.yaml``).  It is now split
 per milestone (user ruling 2026-11-25):
 
-* ``.tao/knowledge/issues-left.yaml``   — no live milestone owns it (M14/M15
-  closed items, ``milestone: null`` backlog, and M20 for now)
+* (retired 2026-12-05) ``issues-left.yaml`` — its 33 ``closed_in: M20`` items
+  were merged into ``issues-m20.yaml``; the ``ISS-left-`` ID prefix stays frozen
 * ``.tao/knowledge/issues-m16.yaml`` … ``issues-m19.yaml`` — owned by the
   session that runs that milestone
 
@@ -46,7 +46,7 @@ def paths() -> list[Path]:
 
 
 def file_key(path: Path) -> str:
-    """``issues-m16.yaml`` -> ``m16``; ``issues-left.yaml`` -> ``left``."""
+    """``issues-m16.yaml`` -> ``m16`` (legacy ``issues-left.yaml`` -> ``left``)."""
     return path.stem.split("issues-", 1)[1]
 
 

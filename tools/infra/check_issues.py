@@ -38,6 +38,10 @@ DEFAULT_EXPECT = ROOT / "manifests" / "issues-counts.lock.toml"
 #: 分册前就存在的重复编号（用户 2026-11-25 裁定：存量条目不重编）。它们必须
 #: 逐条列在这里，**新增**重复一律失败；一旦某条不再重复（被人工去重）也必须
 #: 从这里删掉，否则判「陈旧登记」——列表因此不能悄悄扩大。
+# ID prefixes frozen at the ledger split: their entries were later moved into
+# a milestone ledger without renumbering (same rule as legacy ISS-<digits>).
+FROZEN_PREFIXES = {"left"}
+
 KNOWN_LEGACY_DUPLICATES = {
 }
 
@@ -198,7 +202,7 @@ def main():
             n_id_shape += 1
             shape_err = (f"  BAD id shape: {issue_id} in {path.name} "
                          f"(expected ISS-<digits> or ISS-<file>-NNN)")
-        elif new and new.group(1) != key:
+        elif new and new.group(1) != key and new.group(1) not in FROZEN_PREFIXES:
             n_id_shape += 1
             shape_err = (f"  BAD id prefix: {issue_id} in {path.name} "
                          f"(new-shape IDs must carry this file's key '{key}')")

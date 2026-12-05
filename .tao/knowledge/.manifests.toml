@@ -12,9 +12,6 @@ owner = "main-session"
 [files."discussing.md"]
 owner = "main-session"
 
-[files."issues-left.yaml"]
-owner = "main-session"
-
 [files."issues-m19.yaml"]
 owner = "m19-session"
 

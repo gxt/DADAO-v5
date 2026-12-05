@@ -2267,3 +2267,556 @@
     interrupt 注入与 jump 边界的时间关系，必要时对齐 `initiateAcc`/事件投递点；
     在修好前 `check-arch-smoke-gem5` 的代表例用 `arch-hart-004`。
     来源：m20-testcases-060 第 1 轮复核（2026-12-04）。
+
+- id: ISS-366
+  scope:
+  - testcases
+  milestone: M20
+  status: closed
+  closed_in: 'M20'
+  resolved_by: 'moot：长尾测量已迁出本工具——docs/Process-09-测试组织规范.md:471（§16.5）明确本工具为套件粒度、仅适合小批量/里程碑门控；夜跑 gem5 SE 成员改用 tests/ee-user/run_gem5se_baseline_user.py（tools/testcases/night_run.py:73，--jobs 8 按 case 并发）。串行循环 tests/ee-user/run_gem5se_ratio_user.py:1134-1135 与该口径一致，非缺陷；若日后回到该工具跑长尾再开新条。'
+  title: '【P2】`run_engine_ratio.py` **逐套件串行**执行（`for suite in selection: for engine:
+    run_driver`）： 当某分片里一个套件只有 1 例时（本仓 dynamic/static 长尾分片各有 1 个 libc-test 例）， 该例会**独占整个预算窗口**（7200
+    s），其余 35 例 llvm-ts 才开始跑 ⇒ 「48 并发」实际只有 1 路。 实测：`m13-testcases-003` 首轮 long static
+    在前 36 分钟只有 1 个 `gem5.opt`（load≈1.0）。 规避：`run.sh` 已改为**按套件并发**（每套件一个进程、各自 work-dir/json），合并在分析侧。
+    建议：在 `run_engine_ratio` 内部支持跨套件并发（或至少按预计耗时排序，短套件先跑）。 【M20-11-29 复核：仍在——tests/ee-user/run_gem5se_ratio_user.py:1117-1127
+    仍 for suite → for engine → run_driver 串行；该脚本现无任何 Makefile/文档引用（孤儿）。建议落点：跨套件并发或短套件优先；若不再用于长尾测量则随
+    N13 孤儿清理归档】'
+- id: ISS-372
+  scope:
+  - testcases
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（m20-integ-008 已删 run_gem5se_pool_user.py；本件核实 tools/ tests/ Makefile 零引用）
+  title: 【P2】`run_pool` 与派单流程 4 项缺陷（`m13-testcases-008` 现场发现）：① 队列键只有 `case`，同一 case
+    的 static/dynamic 两档无法共存，`--resume` 会误跳另一档；② 逐例节点目录硬编码到 005 的 evidence 路径；③ `fingerprint.driver_md5`
+    取主控机驱动 md5，与节点实际执行的不一致，跨节点不可比；④ 派单预检缺「目标节点实时已开始集」核对（本次 Y=0 前提过期即因此，208 白等 9 小时）。建议：键改
+    `(case, link_mode)`；目录参数化；指纹取节点侧 md5；分载任务派单前强制读实时 started 集。 【M20-11-29 复核：①②③仍在（tests/ee-user/run_gem5se_pool_user.py:192
+    队列键仍只有 case；:87 EVIDENCE_DIR 绑 m13-testcases-005；:714 driver_md5 取主控机）；④已解决（:377-400
+    decide_slots 读 remote.py status 的 running，有活跃构建默认 0 槽）。建议落点：①②③按原文】
+
+    【M20-11-30 复核 c：①②③仍在——tests/ee-user/run_gem5se_pool_user.py:86-87 目录仍绑 m13-testcases-005、:192 队列键仍只有 case、:714 driver_md5 取主控机；Makefile/tools/tests/docs 零引用（grep 仅本 issue 与 .tao 归档）。建议落点：归档退役（零引用），若保留则按原文①键改 (case,link_mode) ②目录参数化 ③指纹取节点侧；预估 0.5 h（归档）/2 h（小改）】
+- id: ISS-389
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（check_dirs --require-current-links + build/install 前置 check-worktree-links：非软链当前任务树 rc=1 并给 ln -s 修复命令；dispatch/AGENTS 已固化）
+  title: 【P2】**任务 worktree 的 `.work/` 未软链到主工作树时会从零编 LLVM（13 GB）并撑爆 tmpfs**（`m12-chipyard-012`
+    实测）。主工作树已有 `.work/build`/`.work/source`，任务 worktree 里跑 `make check-*` 会解析到自己的空
+    `.work`，触发全量 LLVM 构建。建议：① 建 worktree 后立即 `ln -s <主树>/.work /tmp/opencode/<task>/.work`（或在
+    `git worktree add` 后由脚本自动建链）；② 在 AGENTS.md 子代理硬约束里加一条「`.work` 必须是软链，禁止在任务树内重建」；③
+    `check-disk` 增加「任务树内 `.work` 非软链」的告警。 【M20-11-29 复核：仍在——全仓无「建 worktree 后把 .work
+    与 .dadao 建成软链」的脚本，AGENTS.md 与 .opencode/agents/ 未写该硬约束，check-temp-dirs 与 check-private-dirs
+    都不检测任务树内 .work 非软链。建议落点：.opencode/commands/dispatch.md 建 worktree 步骤 + check-dirs
+    增一条】
+
+    【M20-11-30 复核 c：仍在——全仓无建 worktree 脚本（grep "git worktree add" tools/、.opencode/、docs/ 为 0），.opencode/commands/dispatch.md 无 .work/.dadao 软链步骤，tools/infra/check_dirs.py 不检测任务树内 .work 非软链。建议落点：dispatch 建树步骤加软链 + check-dirs 增一条；预估 1 h】
+- id: ISS-431
+  scope:
+  - testcases
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（核实 m20-integ-009 已按 DADAO_TASK_ID/pid 派生 work-dir；两批并发目录不同，注入共享路径复现同目录后回绿）
+  title: 【P2】`run_asm_suite.py` 默认共享 work-dir（`harness/inst-asm`）在**两批 suite 并发**时会互相覆盖产物，产生**假红**（`m13-testcases-021`
+    首轮 20 个故障例读回 rc=点号，同参空闲重跑 38/38 全绿、独立 work-dir 三轮全绿；sim/bootrom md5 未变 ⇒ 非 `ISS-429`）。建议：按
+    `<task-id>`/pid 派生 work-dir，或加文件锁；至少在启动时检测 work-dir 已被占用则报错退出。 【M20-11-29 复核：原
+    run_asm_suite.py 已并入 tests/ee-tiny/run_inst_tiny.py，缺陷同形存续——:474-479 默认 work-dir
+    仍是共享 harness/inst-asm，两批并发仍互覆。建议落点：按任务号/pid 派生 work-dir 或加文件锁】
+
+    【M20-11-30 复核 c：仍在——tests/ee-tiny/run_inst_tiny.py:474-475 默认 work-dir 仍是共享 harness/inst-asm，全文无 flock（grep 0）。建议落点：按 task-id/pid 派生 work-dir 或启动加文件锁；预估 1 h】
+- id: ISS-449
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（8 个门控收尾 rmdir 空 scratch 根，非空/任务目录不删；重跑后 5 个根均不存在，check-temp-dirs rc=0）
+  title: 【P3】L1 门控自己在 `/tmp/opencode/<门控ID>/` 建空 scratch 目录却不清，命名又与任务 ID 同形：`check-code-range`(INFRA-106t)、`check-width-sizes`(LLVM-130t)、`check_qemu_trans`/`check_decodetree_repro`(INFRA-102t)、`check_runner_reap`(TESTCASES-085t)、`check_toolchain`(m14-infra-001)
+    跑完各留一个 0 B 空目录；2 h 后 `check-temp-dirs` 把它们判成「非活动临时目录」变红（2026-11-15 晚 `make check`
+    两次因此红、需手工删，曾误以为是历史残留）。处置：门控收尾 `rmdir` 自己的 scratch（或 `check-temp-dirs` 白名单登记门控自有目录），并在命名上区分「门控
+    scratch」与「任务临时目录」。 【M20-11-29 复核：仍在——门控自带 scratch 目录（/tmp/opencode/<门控ID>/）仍存在且为空（INFRA-102t/INFRA-106t/LLVM-130t/TESTCASES-085t），check_temp_dirs.py
+    无门控目录白名单，实测把它们计入陈旧集（rc=1）。建议落点：门控收尾 rmdir 或白名单登记】
+
+    【M20-11-30 复核 c：仍在——tools/llvm/check-width-sizes.py:76 等门控仍自建 /tmp/opencode/<门控ID> scratch；tools/infra/check_temp_dirs.py:64 的 _TASK_ID 只认 mNN-*，无门控白名单（现场 5 个空目录于 14:00 被重跑重建）。建议落点：门控收尾 rmdir 或 check_temp_dirs 白名单；预估 0.5 h】
+- id: ISS-462
+  scope:
+  - infra
+  - linux
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-032
+  title: 【P2】「同组件单写者」按**组件**划分不够，实际冲突发生在**共享构建树**：非 linux 组件任务（如 `m14-qemu-006` 跑
+    `k2_*` 探针）同样会写 `.work/build/linux/.config` 与内核镜像 ⇒ 与 linux 任务并行时互相打红（`make_defconfig
+    …did not survive olddefconfig`、K1 镜像混入他人的 `CONFIG_DADAO_K2_SELFTEST_UNKNOWN=y`）。`m14-linux-011`
+    复核实测 3 次 `--gates` 有 2 次因此红，只能等安静窗口重跑。处置：把「单写者」的粒度从组件改为**构建树**（linux 构建树 = 独占资源，凡会
+    `make_defconfig`/`build-linux` 的任务都必须串行或按 build-root 分目录）。 【M20-11-29 复核：部分——Makefile:137-144
+    已把 linux-defconfig/linux-vmlinux/linux-initramfs 纳入写者护栏，tools/qemu/k0_boot_probe.py:740
+    以读方登记；但 tests/unit/linux/k2_irq_probe.py:256,264 等仍直接 apply_config_lines + make_vmlinux.py
+    写共享构建树且不登记，探针直调路径缺陷存续。建议落点：make_defconfig/make_vmlinux 入口自身登记】
+
+    【M20-11-30 复核 c（部分）：Makefile:137-144 已把 linux-defconfig/vmlinux/initramfs 纳入写者护栏；但 tests/unit/linux/k2_irq_probe.py:256,264 仍直接 apply_config_lines + make_vmlinux.py 写共享构建树且不登记。建议落点：make_defconfig/make_vmlinux 入口自身登记写者；预估 2 h】
+- id: ISS-464
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-005（手工清理 + clean_work；用户 2026-12-03：该次磁盘满已处理，不再加 build 预检）
+  title: 【P2】构建期撞工作盘 **ENOSPC**（`m14-qemu-004` 实测）：共享构建树 + 运行期证据目录长期累积（`.work` 95
+    G，其中 `.work/evidence` 24 G），一次 qemu 增量构建即把盘写满；任务侧自行清理了 **M9–M13 已归档里程碑**的运行期证据约
+    23 G 才完成构建。处置候选：① `.work/evidence` 按里程碑归档策略自动到期清理（脚本 + 门控）；② 构建前预检 `df`（`make
+    check-disk` 已有，但 `build-*` 未挂前置）；③ 把证据目录默认落到 `/mnt/data` 等大容量盘。 【M20-11-29 复核：仍在——build-*
+    未挂 check-disk 前置（Makefile 仅独立 check-disk 目标），运行期证据目录无到期归档脚本（clean_work.py 不涉证据）。建议落点：build-*
+    前置加 check-disk + 证据归档脚本】
+
+    【M20-11-30 复核 c：仍在——Makefile 仅 :1425 定义 check-disk（无 build-* 前置，grep 仅命中定义与注释）；tools/infra 无证据到期归档脚本（clean_work.py 不涉 evidence）。建议落点：build-* 挂 check-disk 前置 + 证据按里程碑归档脚本；预估 2 h】
+- id: ISS-465
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（runlimit/platform 接 setsid+组杀 kill-after；-d/-D 缺窗口拒绝；实跑 qemu 超时 0 残留）
+  title: 【P2】探针超时后遗留的 **`gem5.opt` 进程 + 巨大 `-D cpu` trace** 把工作盘写满（`m16-gem5-010`
+    实测，与 `ISS-464` 同夜的第二次 ENOSPC）：超时只杀 driver，`gem5.opt` 子进程继续跑并持续写 trace ⇒ 几分钟内写满盘。处置：①
+    证据脚本/门控一律加 `EXIT` trap 杀进程组（该任务已就地加）；② 跑批入口统一 `timeout --kill-after` 或 `setsid`
+    + 组杀；③ `-D <flag>` 类调试日志必须配 `--debug-start/--debug-end` 窗口（AGENTS 已有此规则，缺机械门控）。（2026-11-17
+    追加实测：gem5 跑 `integ042t` 单次 dump **约 7.8 GB**，已停跑清理） 【M20-11-29 复核：部分——跑批入口部分已用
+    start_new_session/组杀（tests/arch/common/runlimit.py:152、tools/testcases/proc_reap.py），但
+    gem5 跑批与证据脚本无统一 kill-after，-D 调试日志仍无 debug-start/debug-end 机械门控（全仓无该串）。建议落点：统一跑批包装
+    + 证据脚本模板断言】
+
+    【M20-11-30 复核 c（部分）：tests/arch/common/runlimit.py:105-119 与 tools/testcases/proc_reap.py 已有组杀；但代码/门控中仍无 kill-after、也无 debug-start/debug-end 断言（grep 为 0；AGENTS 只有文字规则）。建议落点：跑批入口统一 kill-after + -D 调试窗口断言；预估 2 h】
+- id: ISS-407
+  scope:
+  - qemu
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-055（lessons.md 已有「ISS-407」条：两侧状态须探针 dump 同时输出；本次核对存在后关闭）
+  title: 【P3】**覆盖声明与探针状态不一致**（`m13-qemu-004`）：完成区称「另加 sNaN 在右（ft/fo）」两例，但 reviewer
+    用探针 dump 证明两例机器状态**完全相同**（`set.w` 是 wyde 部分写、写序可交换），NaN 实际都在左操作数 ⇒ 代码无缺陷，但**覆盖声明不实**、向量
+    notes 也写成「`ftqcmp(1.0, sNaN)`」。教训：凡声明「左右/先后/边界」的用例，必须由探针 dump 证明两侧状态确实不同，否则只是同一用例跑两遍。
+    【M20-11-29 复核：代码无缺陷（m13-qemu-004 已订正措辞），但「声明左右/先后/边界须由探针 dump 证明两侧状态不同」仍无机械门控，lessons.md
+    也无该条。建议落点：按用户 2026-11-25「事故/流程类一句话进知识库后关闭」，补 lessons.md 一行后关】
+
+    【M20-11-30 复核 c：仍在——.tao/knowledge/lessons.md 无「声明左右/先后/边界须由探针 dump 证明两侧状态不同」条目，亦无机械门控。建议落点：按用户 2026-11-25 口径补 lessons.md 一行后关；预估 10 min】
+- id: ISS-433
+  scope:
+  - chipyard
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（2026-12-04：WumingCore Tiny(!useVM) sTrap 分支对 reserved/未实现/trapDenied 之外的 implemented cfx 走 enterTrapTo；Tiny `trap cfx_power` 探针 rc=0，回退为 ILLI 注入红、还原重建绿）
+  title: 【P2】`trap cfx_power` 三平台不一致：QEMU/gem5 进 power 向量、**chipyard 报 ILLI**。`m13-testcases-027`
+    实测；属 chipyard RTL 与 spec/另两平台的语义分歧，需定位是 RTL 缺实现还是 spec 未明。 【M20-11-29 复核：仍在且责任已明——spec/Kaiwu-测试机运行环境.md:164
+    规定「cfx_power（cfx63）按 DADAO-12 §5.2 通用 trap 规则处理」；现码 chipyard Tiny 分支 WumingCore.scala.patch
+    的 sTrap 中 !useVM 只放 monitorHa、其余 ILLI（同文件 :2043-2053），QEMU/GEM5 走 CFXTRAP。⇒ RTL
+    缺实现。建议落点：该分支对已实现 cfx 调 enterTrapTo】
+
+    【M20-11-30 复核 c（RTL 面）：仍在——components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala.patch:2141-2151 的 Tiny(!useVM) 分支只放 monitorHa、其余一律 ILLI；spec/Kaiwu-测试机运行环境.md:207 规定 cfx_power（cfx63）按 DADAO-12 §5.2 通用 trap。建议落点：Tiny 分支对 implemented cfx 走 enterTrapTo（同文件 :2159 已有）；预估 3 h（含 chipyard 重建）】
+- id: ISS-448
+  scope:
+  - chipyard
+  - spec
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-018（2026-12-04：rfRows[2]/[3] 0x7F→0xFF 按 contracts/opcodes.yaml 派生；新增 L1 `check-chipyard-decode` 机械对账，注入 0x7F 红、还原绿）
+  title: 【P3】`WumingDecoder` 的 `rfRows[2]`/`rfRows[3]` 为 `0x7F`，而 `contracts/opcodes.yaml`
+    同两行为 `0xFF`（`ftsgnj`/`fosgnj` 格）：`m13-chipyard-003` 复核发现，命中的两格在 `WumingDecoder`
+    里有独立 switch 分支 ⇒ **行为无差异**，属位图与契约的表述不一致。处置：以契约为准核对该两格是否真已定义、统一位图（或反向修正 contracts），并加一条
+    RTL 位图 ↔ `opcodes.yaml` 的机械对账（`check-gem5-decode` 只对 gem5 侧做过同类对账）。 【M20-11-29
+    复核：仍在——WumingDecoder.scala.patch:828 rfRows 第 3/4 格仍为 0x7F，contracts/opcodes.yaml
+    对应两格为 0xFF；行为无差异（独立 switch 分支）。建议落点：按「契约为唯一真源」改 RTL 位图并加 RTL 位图↔opcodes 机械对账】
+
+    【M20-11-30 复核 c：仍在——WumingDecoder.scala.patch:828 rfRows[2]/[3]=0x7F；按 contracts/opcodes.yaml 的 opc 0x44 逐 ha 派生行 2/3 应为 0xFF（ftsgnj/fosgnj = ha 0x17/0x1F）。建议落点：改 0xFF + 加 RTL 位图↔opcodes 机械对账；预估 0.5 h（位图）/2 h（对账）】
+- id: ISS-506
+  scope:
+  - picolibc
+  milestone: M20
+  status: closed
+  closed_in: 'M20'
+  resolved_by: m20-integ-013
+  title: 【P3】`m15-infra-010` 修好 `times()` 后，`sysconf(_SC_CLK_TCK)` 仍返回 `SYS_TICKFREQ`（1e9），与
+    `times()` 的 `CLOCKS_PER_SEC`（1e6）单位不一致（ADR-0058 D2 第 2 条后半未落地）。处置：`sysconf(_SC_CLK_TCK)`
+    改回 `CLOCKS_PER_SEC`，随下次触碰 picolibc semihost 时修。 【M20-11-29 复核：仍在——picolibc 上游
+    libos/semihost/common/sysconf.c 的 _SC_CLK_TCK 返回 sys_semihost_tickfreq（1e9），无补丁覆盖；而
+    components/picolibc/patches/libos/semihost/common/times.c.patch:62-63 已缩到 CLOCKS_PER_SEC（1e6）。建议落点：新增
+    sysconf.c.patch 返回 CLOCKS_PER_SEC】
+
+    【M20-11-30 复核 c：仍在——components/picolibc/patches/libos/semihost/common/ 无 sysconf.c.patch（_SC_CLK_TCK 仍返 sys_semihost_tickfreq），同目录 times.c.patch 已缩到 CLOCKS_PER_SEC。建议落点：新增 sysconf.c.patch 返回 CLOCKS_PER_SEC；预估 0.5 h】
+- id: ISS-425
+  scope:
+  - llvm
+  milestone: M20
+  status: closed
+  closed_in: 'M20'
+  resolved_by: m20-integ-013（CodeGen RA 已由 m20-testcases-035 统一为 ra63；本件补机械断言/真实用例/注入证据）
+  title: 【P2】LLVM DADAO **CodeGen 侧** `DADAORegisterInfo.cpp` 仍以 `DADAO::RBSP`（= SP）作
+    RA 寄存器，与 MC 侧（`ra63`，DWARF 255）不一致；当前无消费者（grep 证实），但形态上是同一口径两处真源。建议后续统一并补断言。 【M20-11-29
+    复核：仍在——DADAORegisterInfo.cpp.patch:44 构造仍传 DADAO::RBSP，MCTargetDesc/DADAOMCTargetDesc.cpp.patch:87-95
+    已用 ra63（DWARF 255）；无 getRARegister 消费者。建议落点：统一为 ra63 并加断言】
+
+    【M20-11-30 复核 c：仍在——DADAORegisterInfo.cpp.patch:44 仍传 DADAO::RBSP，MCTargetDesc/DADAOMCTargetDesc.cpp.patch:92 已用 ra63（DWARF 255），且无 getRARegister 消费者。建议落点：统一 ra63 并加断言；预估 1 h】    【m20-integ-013 闭合：`DADAORegisterInfo.cpp` 构造器 RA=ra63 且断言 MC==CodeGen；`check-instrinfo`/`check-cfx-alias-table`/`check-patch-tree` 绿，`check-module llvm` 唯一红为已知 `symdiff-imm-err.s`（ISS-m20-553）。】
+- id: ISS-left-002
+  scope:
+  - idl
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: 'M20'
+  resolved_by: m20-integ-013
+  title: 【P3】`idl/docs/trace-format.md` 仍引用全仓不存在的 `check_trace_parity.py`（`m17-idl-024`
+    复核查出，既有陈旧引用）；同文另有 2026-11-25 的 `249457` 旧记录数（已标日期、非门控值）。处置：随下次 trace 文档维护删/改该引用与旧计数。
+    【M20-11-29 复核：仍在——idl/docs/trace-format.md:78 仍引 check_trace_parity.py，全仓无该文件（tools/idl/
+    亦无）。建议落点：该行改为运行期工具名或不指名】
+
+    【M20-11-30 复核 c：仍在——idl/docs/trace-format.md:78 仍引 check_trace_parity.py，全仓无该文件。建议落点：该行改为运行期工具名或不指名；预估 10 min】
+- id: ISS-left-003
+  scope:
+  - arch
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-055
+  title: '[原 ISS-m18-003] 【P3】`check_power_rtl.py` 的 argparse 不接受 `run_arch.py --platforms
+    chipyard` 传入的 `--signature-out`/`--mode`，`arch-power-001`/`arch-power-002` 在 host
+    侧即 rc=2（未进 RTL）。2026-11-27 `m18-chipyard-002/003` 复核时实测；两任务均未改 `run_arch.py`/`check_power_rtl.py`，判基线既有。影响：power
+    两项无法通过 `run_arch` 聚合跑，只能单跑。处置：二选一——`check_power_rtl.py` 接受并忽略/使用两个参数，或 `run_arch.py`
+    对 power 探测能力后不传。 【M20-11-29 复核：仍在——tests/arch/power/check_power_rtl.py:468-481
+    argparse 无 --signature-out/--mode，而 tests/arch/common/platform.py:188-220 对 RTL
+    承载固定传 --signature-out（多模式再传 --mode）⇒ --platforms chipyard --cfx 63 仍 rc=2；arch-power-001/002
+    已改由 check_power.py 承载，仅 RTL 腿不通。建议落点：同原文二选一】
+
+    【M20-11-30 复核 c：仍在——tests/arch/power/check_power_rtl.py:469-480 的 argparse 无 --signature-out/--mode，而 tests/arch/common/platform.py:210 对 driver 型 RTL 承载固定传 --signature-out（多模式再传 --mode）⇒ --platforms chipyard --cfx 63 仍 rc=2。建议落点：接受并忽略两参数；预估 15 min】'
+- id: ISS-left-008
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-031（断言⑥ 增最终收敛内容的三对括号平衡/嵌套自检 + `--self-test`，注入删 `}` 实测红/还原绿）
+  title: '[原 ISS-m18-013] 【P3】`check_patch_tree.py` 只验「补丁 ↔ 源树一致」，不验「源树本身正确」：`m18-linux-016`
+    重导 gem5 补丁时，`.work/source/gem5` 自身缺 `} // namespace gem5` 闭合行，`make_patch.py gem5`
+    如实导出了缺行补丁，而 `check-patch-tree` **rc=0**（补丁与坏源树一致）⇒ 括号 544:543 不平衡被漏过，靠 architect
+    的提交前 diff 才抓到。影响：任何会话重导补丁都可能把「源树本来就坏」的尾巴固化进补丁；这类错误在编译前不可见。建议：`check_patch_tree`
+    对每个导出补丁加廉价自检——① C/C++ 类补丁的文件尾完整性（与上一版补丁 tail 比对或括号平衡）；② 新增文件的 namespace/brace
+    平衡；③ 补丁 `index` blob 与源树 `git hash-object` 一致（`check-index-blobs` 已覆盖部分）。 【M20-11-29
+    复核：仍在——tools/infra/check_patch_tree.py:284-360 只验 series↔patch↔源树一致，无补丁自身完整性（文件尾/括号平衡/index
+    blob）自检；check-index-blobs 只查 index。建议落点：check_patch_set 增廉价自检】
+
+    【M20-11-30 复核 c：仍在——tools/infra/check_patch_tree.py:284-360 只验 series↔patch↔源树一致，无补丁自身完整性（文件尾/括号平衡/index blob）自检。建议落点：check_patch_set 增廉价自检；预估 2 h】'
+- id: ISS-left-009
+  scope:
+  - linux
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-016（多轮 soak 2000+256+128 启与复测均无样本；抓证脚本 capture_softirq.py 已落地并可达 diagnosable=no；用户 2026-12-04 裁定关闭）
+  title: '[原 ISS-m18-015] 【P3】`handle_softirqs` `die=0xe4`（`PTWMEM`，坏指针取数）的 `pf-va=0x0`
+    变体：`m18-linux-029` 修后 `--soak 300 --soak-strict` 轮1 出现 1/300（`soak boot 94: RED
+    (die=0xe4,pf-va=0x0,rc=228,no-exit-row,no probe-cases-done,no-irq-row, kind=other)`），与
+    `ISS-m18-006` 记录的 `pf-va=0x10`/`0x204002130f4` 同 `die 0xe4` cause、坏指针不同；另 1 例
+    `pf-va=0x10` 归 006。该启 console 未归档（轮1 落共享 scratch 被并发会话覆盖），仅存分类行；`m18-linux-029`
+    起逐启 console 已归档进运行期证据目录。复现时抓 `ip`/`rb4`/`va` 与 `handle_softirqs` 的 percpu 基址，归后续任务。
+    【M20-11-29 复核：M18 后无新样本，代码侧未见该路径改动；原文的复现要求（逐启 console 归档、抓 ip/rb4/va 与 handle_softirqs
+    percpu 基址）仍适用。建议落点：linux soak 复现时按此抓证】
+
+    【M20-11-30 复核 c：无新样本——components/linux/patches 最近触碰为 m20-linux-004（11-30 01:07）与 m20-linux-005（08:44），未涉 handle_softirqs 该路径。建议落点：并入下次 linux soak，按原文抓 ip/rb4/va 与 percpu 基址；预估 0（随 soak）】
+
+    【M20-12-04 复测（m20-linux-016 阶段 1）：256 启 soak（逐启 console 归档）+ 128 子样本，die=0/256、die=0xe4=0、无 `K3 pf:` 行（pf-va 直方图空）⇒ 无新样本。抓证可复现：证据脚本 `capture_softirq.py` 从 die 帧取 ip/rb4、从 `K3 pf:` 取 va、按镜像派生 `handle_softirqs` 的 per-cpu 基址（本端口 `!CONFIG_SMP` ⇒ per-cpu 变量在 `.data`、无 `__per_cpu_offset`，基址 0），并以「不抓基址 ⇒ diagnosable=no」自检可达 FAIL。保留 open（无复现，计数见证据目录）。】'
+- id: ISS-left-010
+  scope:
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: manifests/issues-counts.lock.toml（check_issues 计数基线已落地）
+  title: '[原 ISS-m18-002] 【P3】`issues-*.yaml` 删掉一条 open 条目不会触发任何常驻门控（`m18-infra-004`
+    船后补验实测：删一条 open 分册条目，`check_issues`/`check-knowledge-refs`/`check-milestones-fresh`
+    全 rc=0）。`check_issues` 只校验形状/重复/文件-里程碑一致与计数行，无「条目总数/各册 open 数」基线。处置：在 `check_issues`
+    增总条数与分册计数期望（或 `issues.yaml` 侧加 `--expect` 计数文件），删除/迁移条目必须同步计数；由后续 infra 任务承接。
+    【M20-11-29 复核：仍在——tools/infra/check_issues.py 只校验形状/唯一/分册与字段约束，无总条数或各册 open 数基线，删一条
+    open 不触发任何门控。建议落点：加 --expect 计数文件】
+
+    【M20-11-30 复核 c：仍在——tools/infra/check_issues.py 全文无总条数或分册 open 数基线（只校验形状/唯一/文件-里程碑/字段），删一条 open 不触发门控。建议落点：加 --expect 计数文件；预估 1 h】'
+- id: ISS-left-011
+  scope:
+  - linux
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-016
+  title: '[原 ISS-444] 【P3】K1 门控的「阶段顺序」证据是**间接**的：共享 BootROM 固件的 power/hmon/smon **不打印任何东西**，而
+    K1 任务禁 `-d` 逐指令日志，故 `check-linux-k1` 只能用「镜像索引表（hmon<smon 各 1 条）+ 各阶段唯一产物」（boot
+    info 15 字段 = hmon；`ptw_enable`/传入 PTBR/预建表 1 超页/`rb16+rb17` = smon）证明**三阶段都跑过**，**不能直接观测三阶段的相对顺序**（`m14-linux-005`
+    复核 §4 判定：够用但非直接观测、不阻断）。处置：给共享固件三阶段各加 1 行 semihosting 标记（改 `tests/shared/bootrom/**`，同时影响
+    `check-linux-k0` 与 `k0_boot_probe`），另立任务；补强后门控改为直接断言顺序。**m18-linux-008 复核（未落地，待另立任务）**：①
+    该任务硬约束的 `tests/shared/bootrom/**` **不存在**，共享固件实际在 `tests/ee-vast/{power,hmon_k0_vast,smon_k0_vast}.S`，BootROM
+    构建器在 `tools/qemu/k0_boot_probe.py`（`build_firmware()` 现无 power 阶段 defsym 入口，需新增
+    `power_defs`）；② `check-linux-k0` **不启动 QEMU**，K0 侧只能对 BootROM 镜像做静态断言（三阶段标记字符串各在自己的窗口内），运行期顺序只能由
+    `check-linux-k1` 判；③ 交叉影响：chipyard 侧同源 `power_vast.S`（`POWER_RTL_BODY=1`）与签入的
+    bootrom hex 必须逐字节不变 ⇒ 标记须用 `--defsym`（默认 0）门控，仅 K0/K1 打开。 【M20-11-29 复核：部分——tests/unit/linux/check_k1.py:644-676
+    已对 K1 本体做阶段锚点顺序断言，但固件 power/hmon/smon 三阶段仍只由 BootROM 索引表（:719-735 K3/K4）与各阶段唯一产物间接证明；tests/ee-vast/power_vast.S
+    仍无power 阶段 defsym 入口。建议落点：按原文加 defsym 门控标记 + k0_boot_probe.build_firmware 增 power_defs】
+
+    【M20-11-30 复核 c（部分）：tools/qemu/k0_boot_probe.py 的 build_firmware defs 只有 BOOT_INFO_PA/SMON_NEG_CASE 等，无 power_defs；tests/unit/linux/check_k1.py:644-676 已对 K1 本体做锚点顺序断言。建议落点：power 阶段 defsym 门控标记 + k0_boot_probe 增 power_defs；预估 3 h】'
+- id: ISS-left-012
+  scope:
+  - linux
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-linux-016
+  title: '[原 ISS-488] 【P3】`m14-linux-028` 复核的三条非阻断 finding：R1 `TASK_UNMAPPED_BASE`
+    页对齐这半个修复无断言覆盖（A2 用 `mm_alloc()` 的 mm、不经 exec，只覆盖 `mmap_min_addr` 那半）⇒ 应补「exec
+    后 `mm->mmap_base` 页对齐」断言；R2 完成区遗留①「18 条 musl」计数/归属不准（实为 musl 8 + 其它 11），且全局 `check-patch-tree`
+    rc=1 属在途/基线；R3 证据脚本的补丁树判据只 grep `linux: assertion`、不打印问题总数 ⇒ 补一行现场统计。处置：随下次触碰这些门控/任务书时修。**m18-linux-008
+    处置（2026-11-24）**：R3 已落地（证据脚本从 `check_patch_tree.py` 的输出**现场派生**问题总数与逐组件归属，并校验
+    `total == Σrows`、`rc==0 ⇔ total==0`，另给「一致/不一致」两路解析自检）；R2 的计数口径同源（不再手写组件归属）；**R1
+    未落地**：`exec` 后 `mm->mmap_base` 在用户态不可观测（本端口走 `CONFIG_MMU && !HAVE_ARCH_PICK_MMAP_LAYOUT`
+    的 legazy 布局，`unmapped_area()` 的上取整把 mmap_base 的非对齐掩盖掉），只能由内核侧探针打印（`components/linux`
+    的 `k5_pagesz_selftest`），而本任务禁改组件补丁 ⇒ 待另立任务。 【M20-11-29 复核：R2/R3 已落地（见正文），R1 仍在——components/linux/patches/arch/dadao/include/asm/processor.h.patch:113
+    有 TASK_UNMAPPED_BASE，但无「exec 后 mm->mmap_base 页对齐」断言；用户态不可观测，须内核探针（k5_pagesz_selftest）。建议落点：另立
+    linux 组件任务】
+
+    【M20-11-30 复核 c（R1 仍在）：components/linux/patches/arch/dadao/include/asm/processor.h.patch:113 有 TASK_UNMAPPED_BASE，但全仓无「exec 后 mm->mmap_base 页对齐」断言；用户态不可观测，须内核探针。建议落点：另立 linux 组件任务补 k5_pagesz_selftest；预估 2 h】'
+- id: ISS-left-014
+  scope:
+  - spec
+  - docs
+  - idl
+  milestone: M20
+  status: closed
+  closed_in: 'M20'
+  resolved_by: m20-integ-013
+  title: '[原 ISS-530] 【P3】`m18-spec-005`（ADR-0061 R2）收尾后仍存在的活文档残留：① `spec/SimRISC-11
+    §3.1` 的 `escape_ciii_cfx` IDL 块由 `idl/SimRISC-11.idl` 渲染（禁手改），仍按「cg9 有效帧 + 返回」建模，须随
+    `m18-idl-002` 改语义源并重渲染（同笔更新 `idl/data/exec_anchor.toml` 与 `idl/.manifests.toml`，避免只改锁造成假绿）；②
+    `docs/DDLN/C-资源管理` DD-C008 L9/L47、DD-C009 L66 仍写「低编号 cfx 优先」「两层掩码」，本任务白名单未列；③
+    `DADAO-12`/`DADAO-22`/`Kaiwu`/`IDL-ISA` 变更记录内旧模型条目按「历史记录不改」保留，另需 architect 决定是否补一条互斥说明。
+    【M20-11-29 复核：①已解决（idl/SimRISC-11.idl:10-14 与 spec/SimRISC-11 渲染块已是 imms18=0 新模型）；②仍在——docs/DDLN/C-资源管理/DD-C009-资源管理--外部设备.md:66「两层掩码」、:68「编号小的先处理」与
+    DD-C008:83「不按源编号串行、不做低编号优先」矛盾；③待 architect 定是否补互斥说明。建议落点：改 DD-C009 两行】
+
+    【M20-11-30 复核 c：②仍在——docs/DDLN/C-资源管理/DD-C009-资源管理--外部设备.md:66「两层掩码」/:68「编号小的先处理」仍与 DD-C008 及 m18-spec-005 口径相反；①已解决（idl/SimRISC-11.idl 新模型）；③待 architect 定是否补互斥说明。建议落点：改 DD-C009 两行；预估 0.5 h】'
+- id: ISS-left-016
+  scope:
+  - linux
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（m20-integ-009 已接 writer_guard.start_guard；本件实测有活跃 linux 写者 rc=75、无写者 rc=2）
+  title: '[原 ISS-538] 【P2】`run_suite.py` 跑内核套件时**不取写者锁**：内核写者（如 `m18-linux-023` 重放/重建共享
+    `.work/source/linux`）与套件跑批可并发 ⇒ 跑批落在半改写内核上产生**假红**（`m18-linux-006` 实测：`cause=CFXMEM(0x10000000000002)`、随机
+    `die 0xe1/0xec`、`MALIGN`）。临时绕行 = 私人重放树 + `DADAO_LINUX_SOURCE`/`DADAO_LINUX_BUILD`
+    覆盖。建议：`run_suite.py` 进入与 `gate.lock`/writer 登记一致的互斥，或在检测到源树有写者时拒绝启动。 【M20-11-29
+    复核：仍在——tools/linux/suite/run_suite.py 全文无 writer_guard/start_guard（仅 tools/qemu/k0_boot_probe.py:740
+    登记读方）。建议落点：跑批入口接 writer_guard.start_guard（component=linux）】
+
+    【M20-11-30 复核 c：仍在——tools/linux/suite/run_suite.py 全文无 writer_guard/start_guard（grep 0）。建议落点：跑批入口接 start_guard(component=linux)；预估 1 h】'
+- id: ISS-left-017
+  scope:
+  - infra
+  - qemu
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-035（ics150 实机，2026-12-04）——同步 master 后 qemu 源树漂移（HEAD 既非 base 也非匹配的 base+1），
+    apply_series --component qemu rc=1 报 "HEAD is neither base ... nor base+1 matching the patch set; refusing to apply"；
+    sync_node_repo.sh --reset-components ics150 rc=0 且打印 "[reset] qemu base + master patch set"；
+    重置后 check_patch_tree.py --source-state qemu 打印 OK count=1 clean=True；单例冒烟 user_mode_smoke 94/94 rc=0
+  title: '[原 ISS-427] 【P2】节点组件树（`.work/source/<name>`）的 `dadao: <name> patch series`
+    提交会随主控机补丁集演进而**无法重放**：`apply_series --component <name>` 报 `HEAD is neither base
+    nor base+1 matching the patch set; refusing`（实测 server207 的 qemu `cd44d5f`，主控机
+    `e916acb`）。`sync_node_repo.sh` 只同步仓库、不重置 `.work/source`。可复现处置：节点 `git -C .work/source/<name>
+    fetch origin && git checkout -f <base>`，再 `apply_series --component <name>` 重放。建议在
+    `sync_node_repo.sh` 加一个 `--reset-components` 选项（按 `components.lock.toml` 的 base
+    重置，需重建），或至少在文档里固化该处置。 【M20-11-29 复核：仍在——tools/infra/sync_node_repo.sh 只 reset
+    --hard 仓库、无 --reset-components，也不按 manifest base 重置组件源树。建议落点：加该选项或按原文把手工处置固化进文档】
+
+    【M20-11-30 复核 c：仍在——tools/infra/sync_node_repo.sh 无 --reset-components，也不按 manifest base 重置组件源树。建议落点：加该选项，或把节点手工处置固化进 nodes.md；预估 1 h】 【m20-infra-033 阶段2：--reset-components 已实现（replay_source.sh 重放）并有 --help/无节点报错/注入复核；无节点窗口，保留 open 待实机重放。】'
+- id: ISS-left-018
+  scope:
+  - qemu
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-035（ics160 实机，2026-12-04）——同步 master 后 tools/qemu/k0_boot_probe.py rc=0，
+    输出 "result 99 passed, 0 failed"；-d cpu 的 main.log 为 5758540 行 / 609885498 字节（非 0 字节），
+    guest stderr 为空（main.stderr.log 未生成）；原 server207 的 guest exit 1 / 0 字节 dump 未复现；第 2 轮由内容一致二进制复跑：ics160 源树重置后与 master 期望树 `119d5b2d` 逐 blob 一致（`tree_equal=True missing=0 differing=0`、72/72 目标、`check-patch-tree` 12 patch set 480 OK），由对齐树重建的安装二进制 `v11.1.1-1-g9343fdf` 复跑 k0 仍 `99 passed, 0 failed`
+  title: '[原 ISS-428] 【P2】节点（server207）上 `tools/qemu/k0_boot_probe.py` 复跑失败（`main`
+    段 guest exit 1、`-d cpu` dump 0 字节、`rd*` 全 -1），主控机同源同探针 101/101 全绿。节点二进制含 K1 新串（`strings
+    | grep -c ELF-VA-TO-PA` = 1），说明补丁在；差异点在运行期（疑 `bootrom-image`+`-kernel` 路径在节点触发
+    loader 拒绝后 exit 1，或 semihosting 退出未被接管）。影响：M14 K1 的节点侧验证与后续节点三平台对比暂不可信。需在节点侧抓
+    stderr 与 QEMU 退出路径定位（探针正例目前丢弃 stderr）。 【M20-11-29 复核：节点已于 2026-11-13 重装并引导（.tao/knowledge/nodes.md
+    §3.1：8 步 rc=0、make check rc=0、树 clean），此后未复跑该探针，现无节点侧证据。建议落点：节点上重跑 k0_boot_probe
+    正例并保留 stderr，绿则关】
+
+    【M20-11-30 复核 c：无节点侧新证据——nodes.md §3.1 记 2026-11-13 重装 8 步 rc=0、make check rc=0，此后未复跑该探针。建议落点：节点窗口重跑 k0_boot_probe 正例并保留 stderr；预估 1 h（需节点）】 【m20-infra-033 阶段2：正例已保留 QEMU stderr；主控机复跑 99 passed/0 failed；无节点窗口，保留 open 待节点复跑。】'
+- id: ISS-left-019
+  scope:
+  - infra
+  - linux
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（engineer/reviewer/Process-07 已有 cwd 推根+主树拒跑规则；证据脚本 --guard-only 实测任务树 rc=0、主树 rc=2，注入删守卫后主树 rc=0 复现）
+  title: '[原 ISS-456] 【P2】证据脚本按**脚本自身路径**推仓库根，在任务 worktree 里会经 `.work` 软链解析到**主工作树**，从而把产物误写进
+    `master`：`m14-linux-008` 的 `run.sh` 初版实测误写 6 个文件（已按 HEAD blob 逐文件复原、`git status`
+    干净、md5 与 HEAD 一致）。与 `ISS-389`（worktree `.work` 未软链导致从零编）是同一软链机制的两个反向踩坑。处置：证据脚本一律**按
+    cwd 推仓库根**（`git rev-parse --show-toplevel`）并在解析结果等于 `master` 工作树时**拒绝运行**；或把该约束写进
+    engineer/reviewer 的「一键证据脚本」规范并加一条自检。（2026-11-17 复发：`m16-gem5-010` 复核以证据目录为 cwd
+    ⇒ `make_patch` 写脏主工作树 6 个 patch，已 `cp`+md5 还原） 【M20-11-29 复核：仍在——.opencode/agents/engineer.md
+    与 docs/Process-0*.md 均无「证据脚本按 git rev-parse --show-toplevel 推根、等于主工作树则拒绝」的规则或自检。建议落点：engineer/reviewer
+    规范加一条 + 证据脚本模板自带自检】
+
+    【M20-11-30 复核 c：仍在——.opencode/agents/engineer.md:89-91 有证据脚本规范，但无「按 git rev-parse --show-toplevel 推根、等于主工作树则拒绝运行」，代码中仅 .opencode/watchdog/watchdog.sh:7 与 tools/infra/remote.py:279 用 rev-parse，均非「证据脚本推根」。建议落点：engineer/reviewer 各加一条 + 模板自带自检；预估 0.5 h】'
+- id: ISS-left-020
+  scope:
+  - linux
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-053
+  title: '[原 ISS-m18-004] 【P3】`m18-linux-025` 2000 启样本中 1 次极早停摆（`--soak-strict` 计数
+    1/2000，窗口签名仍 0/2000）：console 停在 `workingset（timestamp_bits）…` 之后、`M45 selftest
+    begin` 之前，`rc=124`，与用户态异步返回窗口（`ISS-m18-001` 已修）签名不同；同一镜像复跑未复现（025 验收累计样本 ≥6000
+    启 0 红；原「2048 启」无存档，按累计口径登记），故按 ≤1/2000 区间登记。复现条件未知（load≈5–8、`/tmp` 85% 时段）；下次复现须抓
+    QEMU monitor `info registers` 与 `cfx_smon/hart` 快照，归后续任务。**m18-linux-029 修后 soak
+    轮1 另见 1 例同形**：`soak boot 100 → RED (rc=124,no-exit-row,no probe-cases-done,no-irq-row,
+    kind=iss)`；该启 console 未归档（轮1 落共享 scratch 被并发会话覆盖），故仅按本 issue 先例登记为**同形未证实**，不作归因；029
+    起逐启 console 已归档进运行期证据目录。 【M20-11-29 复核：无新样本（原文按 ≤1/2000 登记）；console 归档要求已随 m18-linux-029
+    落地。建议落点：linux soak 复现时抓 monitor info registers 与 cfx_smon/hart 快照】
+
+    【M20-11-30 复核 c：无新样本（原文按 ≤1/2000 登记）；逐启 console 归档已随 m18-linux-029 落地。建议落点：复现时抓 QEMU monitor info registers 与 cfx_smon/hart 快照（随 soak）；预估 0】
+
+    【M20-12-03 复测（m20-testcases-053）：当前 master linux 源 dd4a5c3de、qemu 8fb1d5bb…；`amb_window_probe.py
+    --soak 2000 --soak-strict --jobs 48`，2000 启逐启 console 归档：极早停摆（停于 `M45 selftest begin`
+    之前）0/2000、静默自旋（已过 begin 未到结尾）0/2000、die 0/2000，probe 自报 kind=iss=0 与独立计数一致。probe
+    rc=1 仅因 M45 E4 `irq-from-kernel` 2000/2000 红——ADR-0066 D5 下 supv 不收硬件异步（`arch_cpu_idle` 同步轮询、
+    `m45_note_irq` 只由用户态异步上半部调用），该检查结构性不可满足，与本签名无关，另记观察。按「M18 旧签名、M20
+    修复后复测未复现」关闭。】'
+- id: ISS-left-021
+  scope:
+  - linux
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-053
+  title: '[原 ISS-m18-005] 【P3】`m18-linux-025` 全量 `run.sh` 中随机 case 的 `HOST_TIMEOUT`（已见
+    mm-pfnmap / mm-map-populate / futex-wait-timeout，用例名随机、形状一致；guest 无 `SUITE DONE`、`rc=None`、宿主
+    idle 120 s 才杀）。频率约每 2 次全量 1 次。未改判据/未重试；复现时须抓 QEMU monitor `info registers`、`cfx_smon
+    cg15 rc3`、`cg16 rc17` 与 `dadao_ticks`，归后续任务。 【M20-11-29 复核：无新样本，run_suite 的 HOST_TIMEOUT
+    判据未变。建议落点：复现时抓 QEMU monitor info registers、cfx_smon cg15 rc3/cg16 rc17 与 dadao_ticks】
+
+    【M20-11-30 复核 c：无新样本（约每 2 次全量 1 次）；run_suite 的 HOST_TIMEOUT 判据未变。建议落点：复现时抓 monitor info registers、cfx_smon cg15 rc3/cg16 rc17 与 dadao_ticks（随 soak）；预估 0】
+
+    【M20-12-03 复测（m20-testcases-053）：当前 master `run_suite.py` 3 轮 kselftest（10/10 PASS ×3）+ 3 轮 ltp（14/14
+    PASS ×3），共 18 启全部 `SUITE DONE`、rc=0，HOST_TIMEOUT 0/6 轮，逐轮 console/results/summary 归档。另：12:13 的
+    3 例 HOST_TIMEOUT（futex-wait-timeout/timers-nanosleep/timers-nsleep-lat，stop_reason=idle）是 m20-linux-011 合入
+    （12:28）前的样本；合入后（12:29 + 本任务 6 轮）连续 7 次全量 0 例，根因即 `arch_cpu_idle` 同步轮询 pending
+    timer（该任务注入 A 已证：去掉轮询 ⇒ 同三例 HOST_TIMEOUT）。按「M18 旧签名、M20 修复后复测未复现」关闭。】'
+- id: ISS-left-022
+  scope:
+  - linux
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-053
+  title: '[原 ISS-m18-006] 【P3】`handle_softirqs` 内 `die=0xe4`/`pf-va=0x10`（`PTWMEM`，坏指针取数）仍是
+    `ISS-m18-001` 的独立签名：`m18-linux-025` 的注入回绿样本（200 启、32 并发）出现 1 次，`--soak-strict`
+    只判静默自旋后按 1/200 单独计数；修前 024/026 已登记同签名（`va=0x10`/`0x204002130f4`），本任务未改该路径。复现时抓
+    `ip`/`rb4`/`va` 与 `handle_softirqs` 的 percpu 基址，归后续任务。**m18-linux-029 修后 soak
+    轮1 另见 `pf-va=0x0` 变体 1/300**（`soak boot 94`，同 `die=0xe4` cause、不同坏指针），单列 `ISS-m18-015`。
+    【M20-11-29 复核：与 ISS-left-009 同族，无新样本；代码侧未见该路径改动。建议落点：linux soak 复现时抓 ip/rb4/va
+    与 percpu 基址】
+
+    【M20-11-30 复核 c：与 ISS-left-009 同族、无新样本；该路径无改动（见 009 证据）。建议落点：随 soak 一并抓证；预估 0】
+
+    【M20-12-03 复测（m20-testcases-053）：2000 启逐启 console 中 `dadao: die` 0 例、`code=0xe4` 0 例，pf-va
+    样本 0（无 `K3 pf: … va=` 行，直方图为空）；另 6 轮全量 18 启 console 内同样 0 条 die。ADR-0066 D5 后内核态不再
+    收硬件异步（`arch_cpu_idle` 同步轮询），历史触发来源（内核态异步交付）已消失，2000 启未见该签名；按「M18 旧签名、
+    M20 修复后复测未复现」关闭。】'
+- id: ISS-left-023
+  scope:
+  - infra
+  - linux
+  - musl
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-023
+  title: 【P2】共享 musl 静态产物在补丁集重放后未重建时无门控发现：`m18-integ-001` 在 master 上跑 kselftest 两次，`futex-wait-timeout`
+    稳定 FAIL rc=1（`not ok 1 futex_waitv monotonic returned 22`）；根因是 `.work/source/musl/lib/{libc.a,crt1.o}`
+    构建于 2026-11-24 11:13，早于 `m18-linux-016`（11-28 04:14 合入的 `__dadao_argmask` 449=0x09），`syscall()`
+    仍把全部实参放 RD 组 ⇒ 内核读 `nr_futexes=0` 返 EINVAL。私有重放 + `make build-musl`（14:34 重建）后同一
+    master 两轮 14/14 与 8/8 全绿。建议：给静态 libc.a/crt1.o 加「补丁集/源树摘要」戳，由既有 `check-musl-freshness`（或套件跑批入口）校验，落后即红而不是静默用旧库；并在合并动作的组件补丁重放清单里强制重建。
+    【M20-11-29 复核：部分——tools/infra/check_musl_freshness.py 覆盖 libc.so 与 libc_pic.a
+    共 8 项，但不覆盖静态 lib/libc.a 与 lib/crt1.o（本条场景正是静态链接）。建议落点：把两静态产物纳入同一 stamp 校验】
+
+    【M20-11-30 复核 c：仍在——tools/infra/check_musl_freshness.py 只覆盖 lib/libc.so 与 libc_pic.a（:17、:29 项），不含静态 lib/libc.a 与 lib/crt1.o（本条场景正是静态链接）。建议落点：两静态产物纳入同一 stamp 校验；预估 1 h】
+- id: ISS-left-024
+  scope:
+  - linux
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-infra-033（核实 check_k6.build_kernel 已显式钉 CONFIG_INITRAMFS_SOURCE=K6 cpio；--selfcheck 与静态探针绿，注入删表达式红）
+  title: 【P3】`check-linux-k6` 不派生 `CONFIG_INITRAMFS_SOURCE`：它重建 K6 initramfs 后只应用
+    `CONFIG_PINS + CONFIG_DADAO_K6_SHELL=y`，镜像选择依赖构建树里的环境值；若 `.config` 仍指向别的 cpio（实测：切成
+    `/proc` 探针镜像后），门控会静默启动**错误的 /init**，表现为 4 条 S/C/E 失败（启动行/提示符/exit 缺失）而镜像与 busybox
+    检查全 PASS，误导性强。建议：K6 门控在 build_kernel 里显式 `apply_config_lines(CONFIG_INITRAMFS_SOURCE=linux_initramfs_dir()/initramfs.cpio)`，与
+    `run_suite.restore_default_initramfs()` 同口径。 【M20-11-29 复核：仍在——tests/unit/linux/check_k6.py:425-427
+    build_kernel() 只应用 CONFIG_PINS + K6_SHELL_LINE，不写 CONFIG_INITRAMFS_SOURCE；同仓 tools/linux/make_ldso_image.py:832-845
+    已有显式写法可照抄。建议落点：check_k6 增该行】
+
+    【M20-11-30 复核 c：仍在——tests/unit/linux/check_k6.py:427 只应用 CONFIG_PINS + K6_SHELL_LINE，无 CONFIG_INITRAMFS_SOURCE；tools/linux/make_ldso_image.py:832-845 有可照抄写法。建议落点：check_k6 增该行；预估 15 min】
+- id: ISS-429
+  scope:
+  - infra
+  - testcases
+  - chipyard
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-testcases-054
+  title: 【P2】节点上的 chipyard 模拟器在**固件/hex 变更后不会自动失效**：`sims/verilator/simulator-chipyard.harness-WumingTinyConfig` 与 `generated-src/.../gen-collateral/TLROM.sv` 仍是旧固件，三平台跑批会给出**假红**（实测 server207 在 `m12-chipyard-028` 合入后跑 `01-load-store` 得 37/235：chipyard 报点号、qemu/gem5 报 `0xF1`）。判据：`TLROM.sv` 解析的镜像 md5 必须等于 `bootrom_tiny.bin` 的 md5。处置：`rm -rf generated-src/<cfg> .classpath_cache/chipyard.jar` → `make verilog CONFIG=... -jN` → `make CONFIG=... -jN`。建议节点跑批前加一步自动校验（或 `run_asm_suite` 启动时比对 TLROM md5 并报错）。另：**节点无 JVM/JDK**（`java` 不存在、`/usr/lib/jvm` 空）⇒ 节点无法自行 elab/重建 chipyard 模拟器，只能同步主控机已验证的 Verilator 二进制（或先给节点装 JDK，需用户决定）。（M19→M20 移交 2026-12-03：M19 剩余工作集中在 FPGA 上板通道，该条归 M20）
+
+    【M20-11-30 复核 d：**待裁**——现码：tests/ee-tiny/run_inst_tiny.py 无 TLROM/bootrom md5 校验（grep 0），nodes.md 无节点 sim 同步/JDK 口径。选项：A 节点只同步主控机已验证的 Verilator 二进制，并在跑批入口加「TLROM 镜像 md5 == bootrom md5」校验（0.5 h，不需 JDK）；B 给节点装 JDK、允许节点自行 elab/重建】
+- id: ISS-451
+  scope:
+  - qemu
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: by-design：独立构建不保证逐字节相同（用户 2026-12-03）；md5 只用于复制产物一致性，跨构建按 commit+补丁集+工具链+冒烟判等价（AGENTS §3 已固化）
+  title: 【P3】qemu 二进制 md5 依赖**源树 git 状态**：`scripts/qemu-version.sh` 用 `git describe --dirty`，源树脏时版本串带 `-dirty` ⇒ 同一源码重编得到不同 md5（实测：干净树三次全等 `72bc2b04…`；加一行注释变脏后两次均 `4091db00…`）。原先被误报为「链接非位可复现」，已订正。后果：以 md5 作基线/还原证据时必须确认源树干净，否则会出现假差异；处置：基线登记处注明「必须在干净树上取 md5」，或让安装根 md5 不参与判据（只用行为断言）。（M19→M20 移交 2026-12-03：M19 剩余工作集中在 FPGA 上板通道，该条归 M20）
+
+    【M20-11-30 复核 c：仍在——qemu 源树 scripts/qemu-version.sh:12 仍用 git describe --dirty；.tao/knowledge/nodes.md 与 docs/Process-07 均无「基线 md5 须在干净树取」条款（grep 0）。建议落点：文档加一句 + 基线登记处注明；预估 15 min】
+- id: ISS-545
+  scope:
+  - testcases
+  - qemu
+  - gem5
+  milestone: M20
+  status: closed
+  closed_in: 'M20'
+  resolved_by: m20-integ-013（测试侧；契约措辞由 m20-integ-012 定稿并协同关闭）
+  title: 【P3】semihosting `SYS_ELAPSED`/`TICKFREQ` 的时基三平台不可比：QEMU 返回**宿主时钟**、gem5/chipyard 返回**仿真 tick**，测试语料里的「10 s 自检」在后两者不成立 ⇒ ansibench 结果需按「差异分类」而非逐值比对。发现于 `m19-integ-001`（4/4 全部归因该时基）。处置：明确 `SYS_ELAPSED` 的规范口径（是否允许宿主时钟），或测试侧改为按指令数/周期而非秒。（M19→M20 移交 2026-12-03：M19 剩余工作集中在 FPGA 上板通道，该条归 M20）
+
+    【M20-11-30 复核 d：**待裁**——SYS_ELAPSED/TICKFREQ 时基：QEMU 返宿主时钟、gem5/chipyard 返仿真 tick（m19-integ-001 4/4 归因）。选项：A 契约明确允许宿主时钟，测试侧改按指令数/周期自检；B 契约要求仿真时基，QEMU 改为仿真 tick】
+    【m20-integ-013 测试侧闭合：ansibench 判据改为功能标记 + time-valid/time-short 分类 + 同运行相对量；QEMU/gem5 同判据 PASS。契约侧由 m20-integ-012 定稿（本 issue 与其协同关闭）。】
