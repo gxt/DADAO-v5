@@ -22,7 +22,7 @@
 * ``repro``：**产物数 == 0 ⇒ FAIL**（producer 没产出等于没比）；两次文件集不一致
   ⇒ FAIL；任一文件 md5 不一致 ⇒ FAIL。
 * ``repro --inject CMD``：在两次生产之间执行 CMD，用于证明比较**可达 FAIL**。
-* ``repro`` 的 `night` scope 显式拒绝（回归运行报告含时间戳，不可逐字节复现）。
+* ``repro`` 的 `longrace` scope 显式拒绝（回归运行报告含时间戳，不可逐字节复现）。
 
 退出码：0 PASS / 1 FAIL（比较失败、未归属目录、零产物）/ 2 用法或环境错误。
 """
@@ -59,10 +59,10 @@ SCOPE_MAP: dict[str, list[str]] = {
         "libc-test-user", "llvm-ts-user", "llvm-ts-user-050t", "embench-user",
         "m6-embench", "libc-argv-static", "libc-argv-dynamic", "tset",
     ],
-    "night": ["night"],
-    # L2 报告/seed（m20-infra-012）：与 night/L3 同为只读汇总报告。
+    "longrace": ["longrace"],
+    # L2 报告/seed（m20-infra-012）：与 longrace/L3 同为只读汇总报告。
     "l2": ["l2"],
-    # L3 报告（TESTCASES-083t）：与 night 同为只读汇总报告，不可逐字节复现。
+    # L3 报告（TESTCASES-083t）：与 longrace 同为只读汇总报告，不可逐字节复现。
     "l3": ["l3"],
 }
 
@@ -216,11 +216,11 @@ def producer_commands(args: argparse.Namespace) -> list[list[str]]:
 def cmd_repro(args: argparse.Namespace) -> int:
     scope = parse_scope(args.scope)
     if scope == "all":
-        sys.stderr.write("ERROR: test-repro 需要具体 scope（night 报告不可逐字节复现）\n")
+        sys.stderr.write("ERROR: test-repro 需要具体 scope（longrace 报告不可逐字节复现）\n")
         return 2
-    if scope == "night":
+    if scope == "longrace":
         sys.stderr.write(
-            "ERROR: test-repro 不支持 SCOPE=night —— 回归运行报告含时间戳/宿主信息，"
+            "ERROR: test-repro 不支持 SCOPE=longrace —— 回归运行报告含时间戳/宿主信息，"
             "按 docs/Process-08 §1.1 本就不要求逐字节复现。\n")
         return 2
     if scope == "l3":
@@ -378,10 +378,10 @@ def cmd_selftest(args: argparse.Namespace) -> int:
             stderr=subprocess.DEVNULL)
         checks.append(("unknown scope => rc=2", rc == 2, f"rc={rc}"))
 
-        # night 显式拒绝
+        # longrace 显式拒绝
         rc = cmd_repro(argparse.Namespace(
-            scope="night", root=str(root), dry_run=False, producer=None, inject=None))
-        checks.append(("repro night => explicit refuse (rc=2)", rc == 2, f"rc={rc}"))
+            scope="longrace", root=str(root), dry_run=False, producer=None, inject=None))
+        checks.append(("repro longrace => explicit refuse (rc=2)", rc == 2, f"rc={rc}"))
 
         # l3 显式拒绝（TESTCASES-083t）
         rc = cmd_repro(argparse.Namespace(

@@ -85,7 +85,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         check-inst-asm inst-signature-data check-tests-index check-inst-headers check-inst-macro-scope check-arch check-arch-smoke check-arch-self-test \
         check-unit check-unit-full check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke \
         check-tset-libc-full check-tset-llvm-full check-tset-embench-full \
-        clean-tests test-repro night-run check-night-report check-l3-report \
+        clean-tests test-repro longrace marathon night-run check-longrace-report check-night-report check-l3-report \
         validate-vectors check-spec-refs check-spec-drift check-asm-list \
         check-legality-drift check-interface validate-encoding check-opcodes-repro check-scope \
         check-rule-refs check-fp-contract check-instrinfo \
@@ -230,21 +230,21 @@ endef
 $(foreach t,$(GATE_LOCKED_TARGETS),$(eval $(call gate-locked-rule,$(t))))
 .PHONY: $(GATE_LOCKED_TARGETS) $(addprefix _locked-,$(GATE_LOCKED_TARGETS))
 
-# ── 回归运行独立锁 (INFRA-127t；目标仍名 night-run，历史名) ─────────────────────
+# ── 回归运行独立锁 (INFRA-127t；目标仍名 longrace，历史名) ─────────────────────
 # 回归运行是**观测**（只读构建产物、只写自己的报告目录），不是门控 ⇒ 用**独立锁**
-# `.dadao/night.lock`，**不列入** `GATE_LOCKED_TARGETS`，不占共享 `.dadao/gate.lock`：
+# `.dadao/longrace.lock`，**不列入** `GATE_LOCKED_TARGETS`，不占共享 `.dadao/gate.lock`：
 # 回归运行跑一小时期间，L1/L2/L3 与手动构建照常拿 gate.lock，不被回归运行挡住。
-# 外层 gate_lock.py 串行化两次回归运行；子 make 用 `GATE_LOCK=$(NIGHT_LOCK)` 继承，
+# 外层 gate_lock.py 串行化两次回归运行；子 make 用 `GATE_LOCK=$(LONGRACE_LOCK)` 继承，
 # 回归运行成员（`check-tset-*-full` / `check-arch`）经 ancestor 嵌套检测直接放行，
 # 因此成员也不会去抢共享锁。规范见 docs/Process-07 §2。
-NIGHT_LOCK      ?= $(REPO_ROOT)/.dadao/night.lock
-NIGHT_LOCK_WAIT ?= $(GATE_LOCK_WAIT)
-# 只跑一个成员（自测/分片）：NIGHT_MEMBERS='scope:suite=cmd'；空 = 默认 4 成员。
-NIGHT_MEMBERS   ?=
+LONGRACE_LOCK      ?= $(REPO_ROOT)/.dadao/longrace.lock
+LONGRACE_LOCK_WAIT ?= $(GATE_LOCK_WAIT)
+# 只跑一个成员（自测/分片）：LONGRACE_MEMBERS='scope:suite=cmd'；空 = 默认 4 成员。
+LONGRACE_MEMBERS   ?=
 
-night-run:
-	+@$(GATE_LOCK_TOOL) run --lock "$(NIGHT_LOCK)" --wait $(NIGHT_LOCK_WAIT) --failfast $(GATE_LOCK_FAILFAST) --target night-run -- $(MAKE) -f $(firstword $(MAKEFILE_LIST)) --no-print-directory GATE_LOCK=$(NIGHT_LOCK) _locked-night-run
-.PHONY: night-run _locked-night-run
+longrace:
+	+@$(GATE_LOCK_TOOL) run --lock "$(LONGRACE_LOCK)" --wait $(LONGRACE_LOCK_WAIT) --failfast $(GATE_LOCK_FAILFAST) --target longrace -- $(MAKE) -f $(firstword $(MAKEFILE_LIST)) --no-print-directory GATE_LOCK=$(LONGRACE_LOCK) _locked-longrace
+.PHONY: longrace _locked-longrace
 
 # $(call component-enabled,<name>) exits 0 only when <name> is enabled in
 # manifests/components.lock.toml. Build targets use it to refuse to pretend
@@ -300,7 +300,7 @@ help:
 	@echo "  make check-tset-libc-smoke  libc-test user-mode smoke representative set (L2; TESTCASES-075t)"
 	@echo "  make check-tset-llvm-smoke  llvm-test-suite user-mode smoke representative set (L2; TESTCASES-075t)"
 	@echo "  make check-tset-embench-smoke  Embench-IoT user-mode full set -O0/-O2 (L2; TESTCASES-075t)"
-	@echo "  make check-tset-{libc,llvm,embench}-full  tset full set, both link modes (night only; TESTCASES-076t)"
+	@echo "  make check-tset-{libc,llvm,embench}-full  tset full set, both link modes (longrace only; TESTCASES-076t)"
 	@echo "  make check-builtins-freshness  compiler-rt builtins archive must be the one the current clang built (build-id sidecar), in every consumer copy (L1; ISS-293/INFRA-101t)"
 	@echo "  make install-host    Install needed tools: cross toolchain (clang/llc/ld.lld …) into \$$(HOST_TOOLCHAIN_BIN) + host lli into \$$(HOST_TOOLS_BIN); adr-0016 D3/D4/D5/D11"
 	@echo "  make install-host-private COMPONENT=<llvm|qemu|gem5> TASK_ID=<id>  Install that component into the task's private install root (symlink mirror; no shared gate lock); gem5 stages source-tree products + mirrors the llvm toolchain, chipyard is refused rc=2; m20-infra-004/006"
@@ -315,10 +315,13 @@ help:
 	@echo "  make check           Run repository-level structural checks (L1: static + component smoke)"
 	@echo "  make check-modules   Run L2 = four engine paths (qemu/gem5-SE/gem5-FS/chipyard) with seeded corpus samples + existing scope smoke (idl/unit/tset/linux); total <=300 s at 48 jobs, over-budget rc!=0 (m20-infra-012)"
 	@echo "  make check-full      Run L3 = QEMU full (inst+arch) + sampled gem5/chipyard + check-unit-full + test-m6, fanned out to 8 hosts (weighted LPT, case-level shards), report .dadao/tests/l3/<UTC>/ (m20-infra-012)"
-	@echo "  make night-run       Run the regression set (tset full x3 + long arch: QEMU system cfx + gem5 FS inst/arch; gem5 SE static x3) into .dadao/tests/night/<date>/ under its own lock; observation only, does not block gates (setsid nohup; TESTCASES-076t/INFRA-127t/TESTCASES-105t)"
-	@echo "  make check-night-report  Observe: regression report exists + structurally complete (QEMU tset/arch + gem5 SE/FS members) + green (on-demand diagnostics, NOT a milestone gate; TESTCASES-076t/TESTCASES-105t)"
+	@echo "  make longrace       Run the regression set (tset full x3 + long arch: QEMU system cfx + gem5 FS inst/arch; gem5 SE static x3) into .dadao/tests/longrace/<date>/ under its own lock; workspace .longrace (fresh rebuild each launch; LONGRACE_KEEP=1 to reuse); member timeout = last PASS wall x3 (LONGRACE_TIMEOUT_FACTOR 2-3; first run 4 h); observation only (setsid nohup; TESTCASES-076t/INFRA-127t/TESTCASES-105t)"
+	@echo "  make marathon       MARATHON_MODE=list|run: list or run only the singleton-over-threshold long-tail set (user-started; shares --singleton-json/--threshold with longrace)"
+	@echo "  make night-run      DEPRECATED alias of 'make longrace' (kept for existing scripts)"
+	@echo "  make check-night-report  DEPRECATED alias of 'make check-longrace-report'"
+	@echo "  make check-longrace-report  Observe: regression report exists + structurally complete (QEMU tset/arch + gem5 SE/FS members) + green (on-demand diagnostics, NOT a milestone gate; TESTCASES-076t/TESTCASES-105t)"
 	@echo "  make check-l3-report  Gate: the latest L3 report exists, covers four scopes, and is fully green (milestone closure; TESTCASES-083t)"
-	@echo "  make clean-tests     Remove one scope's generated artifacts (SCOPE=inst|arch|unit|tset|night|l3|all; DRY_RUN=1 to list; TESTCASES-076t)"
+	@echo "  make clean-tests     Remove one scope's generated artifacts (SCOPE=inst|arch|unit|tset|longrace|l3|all; DRY_RUN=1 to list; TESTCASES-076t)"
 	@echo "  make test-repro      Prove build products regenerate byte-identically (SCOPE=...; TESTCASES-076t)"
 	@echo "  make check-components  Component availability smoke (llc/clang --print-targets/qemu; L1)"
 	@echo "  make check-inst-asm    inst .S carriers (all ids, QEMU only; L2; m13-testcases-030)"
@@ -340,7 +343,7 @@ help:
 	@echo "  make check-idl-parse  IDL subset parser: 13 sources -> AST + frozen construct signatures + reject/accept sets (L1; m17-idl-002)"
 	@echo "  make check-idl-exec-anchor  Executor provenance lock: per-op body + idl/lib/*.idl sha256 vs @sem impls (L1; m17-idl-017)"
 	@echo "  make check-idl      IDL four-way differential (IDL+QEMU in L2; signature slots + exit codes vs expected.tsv; m17-idl-005)"
-	@echo "  make check-idl-full  IDL full four-way differential (IDL/QEMU/gem5/chipyard; nightly member; not in L1/L2/L3; m17-idl-014)"
+	@echo "  make check-idl-full  IDL full four-way differential (IDL/QEMU/gem5/chipyard; longrace member; not in L1/L2/L3; m17-idl-014)"
 	@echo "  make check-component-changelog  Component changelog list-form/milestone-section gate (L1; INFRA-084t)"
 	@echo "  make check-syscall-abi  syscall argument-bank tables agree across musl C stub / cancellable asm / QEMU host, and cover every syscall musl can issue (L1; ISS-249)"
 	@echo "  make check-contracts-pending  Contract pending markers (待定/待裁定/TODO/TBD) must carry an ADR-/ISS- pointer (L1; 2026-10-17)"
@@ -349,7 +352,7 @@ help:
 	@echo "  make check-semihosting-timebase  Tests must not compare SYS_ELAPSED/SYS_TICKFREQ against seconds/timeouts (ADR-0058 D1; L1; m20-spec-004)"
 	@echo "  make check-milestones-fresh  milestone ledgers three-table gate: class/coverage/length/order/format + per-milestone ledger routing (milestones-m14/15/16.md 存在则校验；M1–M13 台账已归档删除) (L1; INFRA-091t/INFRA-141t/m12-infra-001)"
 	@echo "  make check-archive   .tao/archive/M<i>/ structure + task-book fields + README five sections + issues snapshot (L1; INFRA-116t)"
-	@echo "  make check-milestone  Milestone closure: SIMRISC archive + sha + sync-nonmaskable + ledger-listed task ids exist (m-book mechanism removed 2026-11-10) + L3 report + check-tasks --strict (not L1; night run is observation only)"
+	@echo "  make check-milestone  Milestone closure: SIMRISC archive + sha + sync-nonmaskable + ledger-listed task ids exist (m-book mechanism removed 2026-11-10) + L3 report + check-tasks --strict (not L1; longrace run is observation only)"
 	@echo "  make check-sync-nonmaskable  Sync exception causes must not be maskable (only IPI/TIMER/UART*/… may; SPEC-175t; not L1)"
 	@echo "  make check-interface  Check cross-module interface alignment (L1)"
 	@echo "  make validate-encoding  Validate opcodes.yaml encoding consistency"
@@ -1105,7 +1108,7 @@ _locked-check-tset-embench-smoke:
 
 # ── tset full（回归运行成员；TESTCASES-076t，P6）────────────────────────────────────
 # 「full」= 该套件的**全部可枚举用例 × 两种链接档**（static / dynamic），**只在**
-# `make night-run` 里跑；不进 L2/L3（否则每次 check-full 变成回归运行）。
+# `make longrace` 里跑；不进 L2/L3（否则每次 check-full 变成回归运行）。
 # 三个驱动的 `--link-mode` 口径：libc-test / embench 只接受 static|dynamic，llvm-ts
 # 另有 both —— 这里**逐档各跑一次**，三套件同一口径（日志、rc 逐档记录）。
 TSET_FULL_MODES ?= static dynamic
@@ -1303,10 +1306,10 @@ _locked-clean-work:
 # L3 `make check-full`（m20-infra-012）= **QEMU 全量（inst+arch）+ gem5/chipyard 按
 #   seed 抽样 + check-unit-full + test-m6**，全用例按单例成本降序做加权 LPT 扇出到 8 台
 #   （`tools/testcases/l3_run.py`；只在合并后 master 上跑）。`L3_SEED=<seed>` 透传
-#   seed（可复现）；单例中位 > 90 s 的格归夜跑（报告 `deferred-longtail`），单例硬超时
+#   seed（可复现）；单例中位 > 90 s 的格归longrace（报告 `deferred-longtail`），单例硬超时
 #   `min(max(60,3×中位),120)` s（m20-infra-018）。
-# 回归运行 `make night-run`（小时级）     = tset full×3 + 长 arch + gem5 SE×3 + gem5 FS；报告 `.dadao/tests/night/<date>/`
-# tset（TESTCASES-082t）：smoke 只在 L2（`check-modules`），full 只在回归运行（`night-run`）；
+# 回归运行 `make longrace`（小时级）     = tset full×3 + 长 arch + gem5 SE×3 + gem5 FS；报告 `.dadao/tests/longrace/<date>/`
+# tset（TESTCASES-082t）：smoke 只在 L2（`check-modules`），full 只在回归运行（`longrace`）；
 # L3 不直接列 tset smoke；`test-m6` 的 Embench E2E 属集成步骤（docs/Process-07 §4）。
 # 说明（TESTCASES-076t）：`check-interface`/`check-code-range` 只做静态/合成 fixture 断言
 # ⇒ 按 docs/Process-07 §3 判据 1 归 L1（原在 L2）。FP 探针（原 rnd/minmax/fma/clmul）
@@ -1546,7 +1549,7 @@ clean-evidence:
 # ④ 同步异常不可屏蔽（`check-sync-nonmaskable`，用户 2026-10-26 裁定「同步异常全部不可屏蔽；
 #    仅异步可屏蔽」）——扫 DADAO-12/22/23 异常原因表，异步源（IPI/TIMER/UART*/…）之外出现「可」即红。
 # ⑤ 回归运行**不阻断收口**（用户 2026-11-06 裁定 A）：回归运行 = 观测，成员/期望/known-fail
-#    随演进随时调整；`check-night-report` 保留为**按需诊断**（`make check-night-report`，
+#    随演进随时调整；`check-longrace-report` 保留为**按需诊断**（`make check-longrace-report`，
 #    判据与 `--self-test` 不变），**不列入本目标依赖**。
 # ⑥ L3 报告存在性/结构/四 scope 覆盖/结果（`check-l3-report`，TESTCASES-083t）——没跑
 #    L3 即红（`.dadao/tests/l3/<UTC>/` 三件套 + 四 scope + 全 rc=0 + exit marker 一致）。
@@ -1627,7 +1630,7 @@ check-idl-exec-anchor:
 # 判据 = 签名槽流（8 B/槽，逐槽）与退出码全等，且每方槽值再对独立 oracle
 # `tests/data/inst-signature/expected.tsv` 逐槽比对（四方一致但全错仍红）。
 # 清单集合断言：主清单 == `tests/inst/*/*.S` − `07-floating-point` − `[[pending]]`
-# （现场派生，脚本内 fail-closed）。全四方（+gem5/chipyard）走 nightly 成员
+# （现场派生，脚本内 fail-closed）。全四方（+gem5/chipyard）走 longrace 成员
 # `make check-idl-full`（本文件下方；不进 L1/L2/L3）。
 # 缺 QEMU 安装根/固件 ⇒ ERROR（不静默跳过）。读方护栏：登记 qemu/bootrom/llvm。
 # 规则见 idl/docs/four-way.md + docs/Process-07。
@@ -1644,7 +1647,7 @@ _locked-check-idl:
 	  if [ $$rc -ne 0 ]; then echo "check-idl: FAIL (rc=$$rc)"; exit $$rc; fi; \
 	  echo "check-idl: PASS"
 
-# IDL 全四方门控 (m17-idl-014, **nightly 成员**；**不进** L1/L2/L3): 同一主清单镜像跑
+# IDL 全四方门控 (m17-idl-014, **longrace 成员**；**不进** L1/L2/L3): 同一主清单镜像跑
 # IDL + QEMU + gem5 + chipyard 四方（判据同 check-idl：签名槽流 + 退出码全等，且每方对
 # `tests/data/inst-signature/expected.tsv` 逐槽）。L2 的 `check-idl` 仍只有 IDL+QEMU
 # （主控机不依赖 gem5/Verilator），gem5/RTL 侧漂移由此处常驻守。
@@ -2358,11 +2361,19 @@ SCOPE ?=
 DRY_RUN ?=
 PRODUCER ?=
 INJECT ?=
-NIGHT_DATE ?=
-NIGHT_DRY_RUN ?=
-NIGHT_ALLOW_OVERWRITE ?=
+LONGRACE_DATE ?=
+LONGRACE_DRY_RUN ?=
+LONGRACE_ALLOW_OVERWRITE ?=
+LONGRACE_MACHINE_ID ?=
+LONGRACE_MEMBERS ?=
+LONGRACE_SINGLETONS ?=
+LONGRACE_THRESHOLD ?=
+LONGRACE_ONLY_MEMBER ?=
+LONGRACE_TIMEOUT_FACTOR ?=
+LONGRACE_KEEP ?=
+MARATHON_MODE ?= list
 
-# make clean-tests SCOPE=inst|arch|unit|tset|night|l3|all [DRY_RUN=1]
+# make clean-tests SCOPE=inst|arch|unit|tset|longrace|l3|all [DRY_RUN=1]
 _locked-clean-tests:
 	@$(PYTHON) tools/testcases/manage_tests.py clean --scope "$(SCOPE)" --root "$(TESTS_ROOT)" $(if $(DRY_RUN),--dry-run,)
 
@@ -2371,20 +2382,42 @@ _locked-clean-tests:
 _locked-test-repro:
 	@$(PYTHON) tools/testcases/manage_tests.py repro --scope "$(SCOPE)" --root "$(TESTS_ROOT)" $(if $(DRY_RUN),--dry-run,) $(if $(PRODUCER),--producer "$(PRODUCER)",) $(if $(INJECT),--inject "$(INJECT)",)
 
-# make night-run  —— **由主会话** `setsid nohup make night-run > log 2>&1 &` 启动
+# make longrace  —— **由主会话** `setsid nohup make longrace > log 2>&1 &` 启动
 # （本目标不自带 nohup，避免嵌套）；成员 = tset full×3 + 长 arch + gem5 SE×3 + gem5 FS；报告只读落
-# `<TESTS_ROOT>/night/<YYYY-MM-DD-HH>/`（manifest.tsv / meta.json / run.log）。
-# 独立锁（`NIGHT_LOCK`，不在 `GATE_LOCKED_TARGETS` 内）⇒ 回归运行不阻断 L1/L2/L3。
-# `NIGHT_MEMBERS='scope:suite=cmd'` 只跑单个成员（自测/分片）；`NIGHT_MACHINE_ID`
+# `<TESTS_ROOT>/longrace/<YYYY-MM-DD-HH>/`（manifest.tsv / meta.json / run.log）。
+# 独立锁（`LONGRACE_LOCK`，不在 `GATE_LOCKED_TARGETS` 内）⇒ 回归运行不阻断 L1/L2/L3。
+# `LONGRACE_MEMBERS='scope:suite=cmd'` 只跑单个成员（自测/分片）；`LONGRACE_MACHINE_ID`
 # 覆盖 meta.machine_id（默认 hostname）。
-_locked-night-run:
-	@GATE_LOCK="$(GATE_LOCK)" $(PYTHON) tools/testcases/night_run.py --root "$(TESTS_ROOT)" $(if $(NIGHT_DATE),--date $(NIGHT_DATE),) $(if $(NIGHT_DRY_RUN),--dry-run,) $(if $(NIGHT_ALLOW_OVERWRITE),--allow-overwrite,) $(if $(NIGHT_MEMBERS),--member "$(NIGHT_MEMBERS)",) $(if $(NIGHT_MACHINE_ID),--machine "$(NIGHT_MACHINE_ID)",)
+_locked-longrace:
+	@GATE_LOCK="$(GATE_LOCK)" $(PYTHON) tools/testcases/longrace.py --root "$(TESTS_ROOT)" $(if $(LONGRACE_DATE),--date $(LONGRACE_DATE),) $(if $(LONGRACE_DRY_RUN),--dry-run,) $(if $(LONGRACE_ALLOW_OVERWRITE),--allow-overwrite,) $(if $(LONGRACE_MEMBERS),--member "$(LONGRACE_MEMBERS)",) $(if $(LONGRACE_MACHINE_ID),--machine "$(LONGRACE_MACHINE_ID)",) $(if $(LONGRACE_SINGLETONS),--singleton-json "$(LONGRACE_SINGLETONS)",) $(if $(LONGRACE_THRESHOLD),--threshold "$(LONGRACE_THRESHOLD)",) $(if $(LONGRACE_ONLY_MEMBER),--only-member "$(LONGRACE_ONLY_MEMBER)",) $(if $(LONGRACE_TIMEOUT_FACTOR),--timeout-factor "$(LONGRACE_TIMEOUT_FACTOR)",) $(if $(LONGRACE_KEEP),--keep,)
 
-# make check-night-report —— **按需诊断**（观测口径，**不入**里程碑收口；用户 2026-11-06
+# 兼容别名（deprecated）：旧脚本仍可用，等价于 longrace。
+night-run: longrace
+	@echo "night-run: DEPRECATED — use 'make longrace' (alias kept for existing scripts)" >&2
+.PHONY: night-run
+
+# make marathon —— 只列/只跑「单例墙钟超阈值」的长尾集合（用户单独启动）。
+# MARATHON_MODE=list（默认，打印清单）/ run（执行该集合）。
+# 单例墙钟与阈值来自 --singleton-json / --threshold（与 longrace 同一口径）。
+_locked-marathon:
+	@GATE_LOCK="$(GATE_LOCK)" $(PYTHON) tools/testcases/longrace.py --marathon "$(MARATHON_MODE)" --allow-dirty --root "$(TESTS_ROOT)" $(if $(LONGRACE_DATE),--date $(LONGRACE_DATE),) $(if $(LONGRACE_SINGLETONS),--singleton-json "$(LONGRACE_SINGLETONS)",) $(if $(LONGRACE_THRESHOLD),--threshold "$(LONGRACE_THRESHOLD)",) $(if $(LONGRACE_ONLY_MEMBER),--only-member "$(LONGRACE_ONLY_MEMBER)",) $(if $(LONGRACE_MEMBERS),--member "$(LONGRACE_MEMBERS)",) $(if $(LONGRACE_MACHINE_ID),--machine "$(LONGRACE_MACHINE_ID)",)
+
+marathon:
+	+@$(GATE_LOCK_TOOL) run --lock "$(LONGRACE_LOCK)" --wait $(LONGRACE_LOCK_WAIT) --failfast $(GATE_LOCK_FAILFAST) --target marathon -- $(MAKE) -f $(firstword $(MAKEFILE_LIST)) --no-print-directory GATE_LOCK=$(LONGRACE_LOCK) _locked-marathon
+.PHONY: marathon _locked-marathon
+
+# make check-longrace-report —— **按需诊断**（观测口径，**不入**里程碑收口；用户 2026-11-06
 # 裁定 A）：报告**存在性 + 结构 + 结果**（不跑长套件）；未跑回归运行 ⇒ 明确 FAIL（不是 SKIP）。
-# `NIGHT_DATE=` 指定日期，默认最新。
-check-night-report:
-	@$(PYTHON) tools/testcases/check_night_report.py --root "$(TESTS_ROOT)" $(if $(NIGHT_DATE),--date $(NIGHT_DATE),)
+# `LONGRACE_DATE=` 指定日期，默认最新。
+check-longrace-report:
+	@$(PYTHON) tools/testcases/check_longrace_report.py --root "$(TESTS_ROOT)" $(if $(LONGRACE_DATE),--date $(LONGRACE_DATE),)
+
+# 兼容别名（deprecated）：旧脚本仍可用，等价于 check-longrace-report。
+check-night-report: check-longrace-report
+	@echo "check-night-report: DEPRECATED — use 'make check-longrace-report' (alias kept for existing scripts)" >&2
+.PHONY: check-night-report
+
+# make marathon —— 列/跑 marathon 集合（见 _locked-marathon）。
 
 # make check-l3-report —— 里程碑层：L3 报告**存在性 + 结构 + 四 scope 覆盖 + 结果**
 # （不跑长套件）；未跑 L3 ⇒ 明确 FAIL（不是 SKIP）。`L3_STAMP=` 指定戳，默认最新。

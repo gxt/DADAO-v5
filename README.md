@@ -113,7 +113,7 @@
 - **LLVM 后端**：64 位缺省与 DWARF64；default/large 代码模型与代码跨度门控；窄整数 canonical extension/neg；i64 移位立即数；循环 PHI 的 GPRB；`cmp.u*` 语义；大端 fixup 元数据。
 - **测试与门控**：tests 四 scope 迁移（inst/arch/unit/tset）；生成器 `--check` 与落点守卫；L2/L3 严格分层、L3 报告机检、回归运行观测（含 gem5 SE/FS 成员，独立锁）；runner 孤儿清理；llvm-ts 零 known-fail；libc-test/embench 两档；reserved cfx 向量补齐。
 - **规范收口**：六册 C1–C11 落实（AEE/ABI 0.9.3、SEE/SBI 0.7.2、HEE/HBI 0.1.3）；semihosting 迁 `0x3FF00–0x3FFFF`；删除 SBI 保留值 `0x3FFFF`；`cfx_timer→cfx_time`；`ADR-0017 D10` 数组 stride 修订；open issue 归零。
-- **终局验收**：`night-run` **4/4 PASS**（libc-test / llvm-ts / embench / arch:cfx）；L1/L2/L3 与 `check-milestone` 全绿；`INTEG-052m` 为 M10 里程碑核验册；`INFRA-113t` 为 M10 后清理（不纳入本里程碑）。
+- **终局验收**：`longrace` **4/4 PASS**（libc-test / llvm-ts / embench / arch:cfx）；L1/L2/L3 与 `check-milestone` 全绿；`INTEG-052m` 为 M10 里程碑核验册；`INFRA-113t` 为 M10 后清理（不纳入本里程碑）。
 ### M11（2026-11-09）gem5 SE/FS 收口 + SimRISC 0.5.6 发布
 
 - **SE 基线**：`libc-test` / `llvm-ts` / `embench` static 全量（589 例）在 gem5 SE 与 QEMU user 上逐例对照；预算按套件（300/600/300 s），`timeout` 单列不记能力缺口；1200 s 复测把 23 例转 PASS、72 例仍超时（纯计算量）。
@@ -175,9 +175,9 @@
 ### M17（2026-11-27）IDL 可执行参考模型 + 四方差分
 
 - **定位**：把 M15 结构化的 `.idl` 跑起来，作为 IDL/QEMU/gem5/RTL 四方差分的**参考模型（golden = IDL）**；执行器用 Python，不依赖 Ruby/`idlc`；底座 `tests/inst` **274** 镜像（Kaiwu-Tiny），判据 = 签名槽 + 退出码四方一致。
-- **阶段交付**：语法子集/宽度规则 + Python 解析器 + 执行器核心 + 逐指令 trace（`001`–`004`）；非 FP 222 镜像四方零红 + `pending` 清零（`005`–`012`）；FP 50 镜像纳入、全四方进 `night-run`（`013`–`014`）；cfx 权限轴、RAS 环形缓冲、trace 全 64 槽/入口态计数、`DIV-18` 逐槽例外（`020`–`026`）。
+- **阶段交付**：语法子集/宽度规则 + Python 解析器 + 执行器核心 + 逐指令 trace（`001`–`004`）；非 FP 222 镜像四方零红 + `pending` 清零（`005`–`012`）；FP 50 镜像纳入、全四方进 `longrace`（`013`–`014`）；cfx 权限轴、RAS 环形缓冲、trace 全 64 槽/入口态计数、`DIV-18` 逐槽例外（`020`–`026`）。
 - **关键裁定**：权限异常编码扁平位图（`ADR-0062`，删 `[39]`/`[57]`）；`opcodes.yaml` 单一写者（`ADR-0063`）；四平台统一 RegRAS 环形缓冲 `phys(i)=1+((base+i)%63)`；trace 计数严格相等；Tiny `DIV-18` 不造假常量、不跳过，按槽声明；多 hart 不在范围（2026-11-27）。
-- **终局证据**：`make check-idl-full` **274/274 rc=0**（全四方）；trace **274/274**（249995 条）；`check-idl` 进 L2、`check-idl-full` 为 nightly 成员；`check-idl-parse`/`check-idl-exec-anchor`/`check-opcodes-repro` 进 L1，`check-inst-sig` 退役。
+- **终局证据**：`make check-idl-full` **274/274 rc=0**（全四方）；trace **274/274**（249995 条）；`check-idl` 进 L2、`check-idl-full` 为 longrace 成员；`check-idl-parse`/`check-idl-exec-anchor`/`check-opcodes-repro` 进 L1，`check-inst-sig` 退役。
 - **基线红（非 M17 面）**：L1 `check-patch-tree` 52 problem（linux 51/musl 1，`ISS-left-004`）；L3 `unit:full`/`tset:m6` 的 `stack-protector*.ll` 未归类（`ISS-left-005`）。
 - **归档**：`.tao/archive/M17/`（`README.md` 五节 / `m17-retrospective.md` / `issues-closed.md` 21 条；**46 册已迁入**，`check-archive` PASS）；`milestones-m17.md` 已合并进归档并删除。
 

@@ -31,7 +31,7 @@ Coverage contract (user 2026-11-30 ruling, ``m20-infra-012``)
   case dragging the round is the long-tail deferral plus the per-case hard
   timeout, not this ratio.
 * **Long-tail isolation**: a cell whose single-case median exceeds
-  ``LONGTAIL_MEDIAN_S`` (90 s) is *deferred* to the night run and reported as
+  ``LONGTAIL_MEDIAN_S`` (90 s) is *deferred* to the longrace run and reported as
   ``deferred-longtail``; a single case's hard timeout is
   ``min(max(60 s, 3 x median), 120 s)`` (the case's measured wall when
   ``tests/data/cost-model-cases.yaml`` knows it) and a cut case is recorded as
@@ -283,7 +283,7 @@ def per_case_timeout(cost: dict, key: tuple[str, str, str], cid: str,
 
 
 def is_longtail(cost: dict, corpus: str, engine: str, variant: str) -> bool:
-    """A cell whose single-case median exceeds 90 s is deferred to the night run."""
+    """A cell whose single-case median exceeds 90 s is deferred to the longrace run."""
     return _cost_for(cost, corpus, engine, variant) > LONGTAIL_MEDIAN_S
 
 
@@ -322,7 +322,7 @@ def build_cells(seed: str, measure: dict | None, cost: dict,
         median = _cost_for(cost, corpus, engine, variant)
         if is_longtail(cost, corpus, engine, variant):
             # Long-tail isolation (user 2026-12-01): never let one slow cell set
-            # the L3 wall; it is planned by the night run instead.  The case
+            # the L3 wall; it is planned by the longrace run instead.  The case
             # list is still recorded so the deferral is auditable.
             cells[(corpus, engine, variant)] = {
                 "mode": mode, "applies": True, "deferred": True,

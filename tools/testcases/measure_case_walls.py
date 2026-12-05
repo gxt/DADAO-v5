@@ -119,7 +119,7 @@ def _yaml_dump(payload: dict) -> str:
         "# node ~117 s).  A paper-balanced LPT therefore does NOT imply a measured",
         "# balance: balance is advisory (>1.2 WARNING, >2.0 FAIL).  The actual guard",
         "# against 'one case drags the round' is the long-tail deferral (median >90 s",
-        "# goes to the night run) plus the per-case hard timeout",
+        "# goes to the longrace run) plus the per-case hard timeout",
         "# min(max(60, 3*median), 120) s.",
         "schema: cost-model-cases/1",
         "provenance:",

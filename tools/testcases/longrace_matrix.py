@@ -1,0 +1,414 @@
+#!/usr/bin/env python3
+"""longrace_matrix.py — longrace覆盖矩阵 / 单例阈值 / 预构建表的单一真源。
+
+本模块只描述“有哪些成员、怎么跑、拿什么当单例、什么结构不适用”，
+不含执行逻辑；执行在 ``longrace.py``。矩阵真源 = 用户 2026-12-05 口径
+（``.tao/tasks/infra/m20-infra-042-longrace 重建.md`` 第 4 条）：
+
+* tiny  —— QEMU system / gem5 FS atomic / chipyard Tiny；
+* vast  —— QEMU system / gem5 FS timing / chipyard Vast；
+* user  —— QEMU user / gem5 SE atomic / gem5 SE timing。
+
+每条成员都显式给出环境、引擎、套件、引擎类别（决定单例阈值）与命令。
+**结构不适用**的格子也显式列出（``STRUCTURAL``），不静默消失；依赖未完成的
+成员标 ``pending_dep``（报告单列，不计失败）。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+# 运行时默认路径（运行期目录；仓库内相对路径）。
+WORK = ".longrace/logs/tests"
+TOOLCHAIN = ".dadao/cross-toolchain/bin"
+GEM5 = ".work/source/gem5/build/DADAO/gem5.opt"
+GEM5_FAST = ".work/source/gem5/build/DADAO/gem5.fast"
+GEM5_FS = ".work/source/gem5/configs/dadao/fs.py"
+GEM5_SE = ".work/source/gem5/configs/dadao/se.py"
+CHIPYARD_TINY = (".work/source/chipyard/sims/verilator/"
+                 "simulator-chipyard.harness-WumingTinyConfig")
+CHIPYARD_VAST = (".work/source/chipyard/sims/verilator/"
+                 "simulator-chipyard.harness-WumingVastConfig")
+BOOTROM_TINY = ".dadao/tests/bootrom/tiny/bootrom_tiny.bin"
+
+# 单例墙钟阈值（秒）；用户口径：QEMU < 30 min、gem5 < 60 min、RTL < 120 min。
+ENGINE_CLASSES = ("qemu", "gem5", "rtl")
+DEFAULT_THRESHOLDS = {"qemu": 30 * 60, "gem5": 60 * 60, "rtl": 120 * 60}
+DEFAULT_BUDGET_SECONDS = 8 * 3600
+
+# 结构不适用（env, engine, suite, reason）。矩阵格必须“在场但显式 N/A”，
+# 不允许因为驱动不支持就从清单里消失（用户 2026-12-05 口径）。
+STRUCTURAL = (
+    ("tiny", "gem5-fs", "embench",
+     "run_embench_tiny 只支持 --engine qemu|chipyard；gem5 FS Tiny 无该套件驱动"),
+    ("tiny", "gem5-fs", "picolibc",
+     "run_picolibc_tests_tiny 只支持 --engine qemu|chipyard"),
+    ("tiny", "chipyard", "ansibench",
+     "run_ansibench_tiny 只支持 --engine qemu|gem5（chipyard 无 semihost 文件/计时路径）"),
+    ("user", "qemu-user", "inst",
+     "裸机 inst 语料需要 BootROM + 物理装载，user 模式无该系统态载体"),
+    ("user", "qemu-user", "arch",
+     "裸机 arch 语料（cfx/PTW/cache）需要系统态机器，user 模式结构不适用"),
+    ("user", "qemu-user", "idl",
+     "IDL 四方需要 qemu-system/gem5-fs/chipyard 三方系统态载体"),
+    ("user", "gem5-se", "inst",
+     "裸机 inst 语料需要 BootROM + 物理装载，gem5 SE 无系统态载体"),
+    ("user", "gem5-se", "arch",
+     "裸机 arch 语料需要系统态机器，gem5 SE 结构不适用"),
+    ("user", "gem5-se", "idl",
+     "IDL 四方需要系统态三方载体"),
+    ("vast", "chipyard", "linux-ltp",
+     "chipyard RTL 只跑裸机语料；Linux 需要系统态内存/中断模型，结构不适用"),
+    ("vast", "chipyard", "linux-kselftest",
+     "chipyard RTL 不跑 Linux 套件（结构不适用）"),
+    ("vast", "chipyard", "linux-embench",
+     "chipyard RTL 不跑 Linux 内 tset（结构不适用）"),
+    ("vast", "chipyard", "linux-ansibench",
+     "chipyard RTL 不跑 Linux 内 tset（结构不适用）"),
+    ("vast", "chipyard", "linux-libc-test",
+     "chipyard RTL 不跑 Linux 内 tset（结构不适用）"),
+    # tiny 只有 IDL 四方跨引擎成员；单引擎套件格子已在上方列出。
+)
+
+
+@dataclass(frozen=True)
+class Member:
+    env: str                 # tiny / vast / user
+    engine: str              # qemu-system / qemu-user / gem5-fs / gem5-se / chipyard
+    suite: str               # inst / arch / embench / ...
+    cmd: str                 # 完整命令（相对仓库根）
+    singleton_cmd: str       # 单例探查命令（只跑一个代表 case）
+    engine_class: str        # qemu / gem5 / rtl（阈值档）
+    singleton_case: str      # 单例代表 case id（报告用）
+    singleton_basis: str = "filter"   # filter / member
+    case_source: str = ""    # 运行后落地的 per-case JSON（相对仓库根）
+    case_schema: str = ""    # inst / embench / picolibc / libc / llvm / ansibench / arch / suite
+    pending_dep: str = ""    # 非空 ⇒ PENDING_DEP，不执行
+    pending_reason: str = ""
+    work_dir: str = ""
+    scope_name: str = ""     # --member 覆盖时保留调用者给出的 scope
+    always_run: bool = False # 独立成员：不参与单例筛选/马拉松，longrace 每次跑
+
+    @property
+    def scope(self) -> str:
+        return self.scope_name or f"{self.env}-{self.engine}"
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return (self.scope, self.suite)
+
+
+def _mk(env: str, engine: str, suite: str, cmd: str, singleton_cmd: str,
+        engine_class: str, singleton_case: str, case_schema: str,
+        case_source: str | None = None, singleton_basis: str = "filter",
+        pending_dep: str = "", pending_reason: str = "",
+        scope_name: str = "", always_run: bool = False) -> Member:
+    wd = f"{WORK}/{env}-{engine}/{suite}"
+    return Member(env=env, engine=engine, suite=suite, cmd=cmd,
+                  singleton_cmd=singleton_cmd, engine_class=engine_class,
+                  singleton_case=singleton_case,
+                  singleton_basis=singleton_basis,
+                  case_source=case_source if case_source is not None
+                  else f"{wd}.json",
+                  case_schema=case_schema, work_dir=wd,
+                  pending_dep=pending_dep, pending_reason=pending_reason,
+                  scope_name=scope_name, always_run=always_run)
+
+
+def _tiny_inst(engine: str, platforms: str, engine_class: str) -> Member:
+    wd = f"{WORK}/tiny-{engine}/inst"
+    base = (f"DADAO_TEST_PROFILE=tiny python3 tests/ee-tiny/run_inst_tiny.py"
+            f" --profile tiny --platforms {platforms} --json-out {wd}.json")
+    return _mk("tiny", engine, "inst", base,
+               base + " --vectors tests/inst/01-load-store", engine_class,
+               "01-load-store", "inst", singleton_basis="vectors")
+
+
+def _tiny_embench(engine: str, engine_class: str, sysroot_engine: str) -> Member:
+    wd = f"{WORK}/tiny-{engine}/embench"
+    base = (f"DADAO_TEST_PROFILE=tiny python3 tests/ee-tiny/run_embench_tiny.py"
+            f" --profile tiny --engine {sysroot_engine} --opt O2 --jobs 8"
+            f" --json-out {wd}.json")
+    return _mk("tiny", engine, "embench", base,
+               base + " --only crc32", engine_class, "crc32", "embench")
+
+
+def _tiny_ansibench(engine: str, engine_class: str, drv_engine: str) -> Member:
+    wd = f"{WORK}/tiny-{engine}/ansibench"
+    base = (f"DADAO_TEST_PROFILE=tiny python3 tests/ee-tiny/run_ansibench_tiny.py"
+            f" --profile tiny --engine {drv_engine} --json-out {wd}.json")
+    return _mk("tiny", engine, "ansibench", base,
+               base + " --only coremark --coremark-iterations 1",
+               engine_class, "coremark", "ansibench")
+
+
+def _tiny_picolibc(engine: str, engine_class: str,
+                   drv_engine: str) -> Member:
+    wd = f"{WORK}/tiny-{engine}/picolibc"
+    base = (f"DADAO_TEST_PROFILE=tiny python3 tests/ee-tiny/run_picolibc_tests_tiny.py"
+            f" --profile tiny --engine {drv_engine} --jobs 8 --json {wd}.json")
+    return _mk("tiny", engine, "picolibc", base,
+               base + " --only basename", engine_class, "basename", "picolibc")
+
+
+def _user_suite(suite: str, driver: str, engine: str, engine_class: str,
+                extra: str = "") -> Member:
+    """user 环境 tset 成员：qemu-user / gem5 SE（atomic|timing）。"""
+    wd = f"{WORK}/user-{engine}/{suite}"
+    json_out = f"{wd}.json"
+    if engine.startswith("gem5-se"):
+        ename = "gem5-se"
+        prefix = "DADAO_GEM5_SE_SIM_ARGS='--cpu-type %s' " % (
+            "timing" if engine.endswith("timing") else "atomic")
+    else:
+        ename = "qemu"
+        prefix = ""
+    if suite == "ansibench":
+        base = (f"{prefix}python3 tests/ee-user/run_ansibench_user.py --link-mode static"
+                f" --engine {ename} --jobs 48 --json-out {json_out}{extra}")
+        single = base + " --only coremark"
+    else:
+        base = (f"{prefix}python3 {driver} --link-mode static --engine {ename}"
+                f" --jobs 48 --json-out {json_out}{extra}")
+        single = base + (" --filter 'basename'" if suite == "libc-test" else
+                         (" --filter 'simd'" if suite == "llvm-ts" else
+                          " --filter 'crc32'"))
+    return _mk("user", engine, suite, base, single, engine_class,
+               "coremark" if suite == "ansibench" else
+               ("basename" if suite == "libc-test" else
+                ("simd" if suite == "llvm-ts" else "crc32")),
+               "ansibench" if suite == "ansibench" else
+               ("libc" if suite == "libc-test" else
+                ("llvm" if suite == "llvm-ts" else "embench")))
+
+
+USER_DRIVERS = {
+    "libc-test": "tests/ee-user/run_libc_test_user.py",
+    "llvm-ts": "tests/ee-user/run_llvm_ts_user.py",
+    "embench": "tests/ee-user/run_embench_user.py",
+}
+
+
+def _vast_linux(suite: str, only: str, engine: str, engine_class: str,
+                pending_dep: str, pending_reason: str = "") -> Member:
+    wd = f"{WORK}/vast-{engine}/{suite}"
+    if engine.startswith("gem5"):
+        # gem5 FS 启动 Linux（m20-gem5-021）未完成前，Linux 成员不能执行。
+        base = f"# PENDING_DEP {pending_dep}: gem5 FS Linux console path"
+        return _mk("vast", engine, suite, base, base, engine_class, only,
+                   "suite", pending_dep=pending_dep,
+                   pending_reason=pending_reason)
+    if suite.startswith("linux-"):
+        # Linux 内 tset（embench/ansibench/libc-test）的 guest 装载器随
+        # m20-gem5-021 的 Linux 链交付；此前显式 PENDING_DEP，不静默跳过。
+        base = f"# PENDING_DEP {pending_dep}: {pending_reason or 'Linux 内 tset 装载器未交付'}"
+        return _mk("vast", engine, suite, base, base, engine_class, only,
+                   "suite", pending_dep=pending_dep,
+                   pending_reason=pending_reason or "Linux 内 tset 装载器未交付")
+    base = (f"python3 tools/linux/suite/run_suite.py --suite {suite}"
+            f" --task-id m20-infra-042 --initrd-mode external --skip-checks")
+    return _mk("vast", engine, suite, base,
+               base + f" --only {only}", engine_class, only, "suite",
+               pending_dep=pending_dep, pending_reason=pending_reason)
+
+
+def _vast_arch(engine: str, platforms: str, engine_class: str,
+               env_prefix: str = "") -> Member:
+    wd = f"{WORK}/vast-{engine}/arch"
+    base = (f"{env_prefix}DADAO_TEST_PROFILE=vast python3 tests/arch/run_arch.py"
+            f" --platforms {platforms} --level all --cache-model off"
+            f" --work-dir {wd}")
+    if platforms == "gem5":
+        base += f" --gem5 {GEM5} --gem5-config {GEM5_FS}"
+    elif platforms == "chipyard":
+        base += f" --chipyard-sim {CHIPYARD_VAST}"
+    return _mk("vast", engine, "arch", base, base + " --case arch-umon-001",
+               engine_class, "arch-umon-001", "arch")
+
+
+def build_matrix() -> list[Member]:
+    members: list[Member] = []
+    # ---------------- tiny ----------------
+    members.append(_tiny_inst("qemu-system", "qemu", "qemu"))
+    members.append(_tiny_embench("qemu-system", "qemu", "qemu"))
+    members.append(_tiny_ansibench("qemu-system", "qemu", "qemu"))
+    members.append(_tiny_picolibc("qemu-system", "qemu", "qemu"))
+    members.append(_tiny_inst("gem5-fs", "gem5", "gem5"))
+    members.append(_tiny_ansibench("gem5-fs", "gem5", "gem5"))
+    members.append(_tiny_inst("chipyard", "chipyard", "rtl"))
+    members.append(_tiny_embench("chipyard", "rtl", "chipyard"))
+    members.append(_tiny_picolibc("chipyard", "rtl", "chipyard"))
+    members.append(_mk("tiny", "four-way", "idl", "make check-idl-full",
+                       "make check-idl-full", "rtl", "idl-four-way", "none",
+                       case_source="", singleton_basis="member"))
+    # ---------------- vast ----------------
+    members.append(_vast_arch("qemu-system", "qemu", "qemu"))
+    members.append(_vast_linux("kselftest", "mm-map-fixed-noreplace",
+                               "qemu-system", "qemu", ""))
+    members.append(_vast_linux("ltp", "ltp-fcntl01",
+                               "qemu-system", "qemu", ""))
+    members.append(_vast_arch("gem5-fs", "gem5", "gem5",
+                              env_prefix="PARITY_GEM5_ARGS='--cpu-type timing' "))
+    members.append(_vast_arch("chipyard", "chipyard", "rtl"))
+    members.append(_vast_linux("kselftest", "mm-map-fixed-noreplace",
+                               "gem5-fs", "gem5", "m20-gem5-021",
+                               "gem5 FS 启动 Linux 未完成"))
+    members.append(_vast_linux("ltp", "ltp-fcntl01",
+                               "gem5-fs", "gem5", "m20-gem5-021",
+                               "gem5 FS 启动 Linux 未完成"))
+    for suite in ("linux-embench", "linux-ansibench", "linux-libc-test"):
+        members.append(_vast_linux(suite, "bench", "qemu-system", "qemu",
+                                   "m20-gem5-021",
+                                   "Linux 内 tset 装载器随 gem5 FS Linux 链交付"))
+        members.append(_vast_linux(suite, "bench", "gem5-fs", "gem5",
+                                   "m20-gem5-021",
+                                   "Linux 内 tset 装载器随 gem5 FS Linux 链交付"))
+    # ---------------- user ----------------
+    for suite, driver in USER_DRIVERS.items():
+        members.append(_user_suite(suite, driver, "qemu-user", "qemu"))
+        members.append(_user_suite(suite, driver, "gem5-se-atomic", "gem5"))
+        members.append(_user_suite(suite, driver, "gem5-se-timing", "gem5"))
+    members.append(_user_suite("ansibench", "", "qemu-user", "qemu"))
+    members.append(_user_suite("ansibench", "", "gem5-se-atomic", "gem5"))
+    members.append(_user_suite("ansibench", "", "gem5-se-timing", "gem5"))
+    # HINT: 独立成员（用户 2026-12-05）：不调参、不筛选，longrace 每次跑一遍；
+    # 慢由成员级 timeout 兜底。命令本身仍用 -DRUNTM=0.01 的既有参数。
+    hwd = f"{WORK}/ansibench-hint"
+    hcmd = (f"python3 tests/ee-user/run_ansibench_user.py --link-mode static"
+            f" --engine qemu --only hint --jobs 1 --timeout 14400"
+            f" --work-dir {hwd} --json-out {hwd}/hint.json")
+    members.append(_mk("user", "qemu-user", "hint", hcmd, "true", "qemu",
+                       "hint", "ansibench", case_source=f"{hwd}/hint.json",
+                       singleton_basis="always-run", scope_name="ansibench",
+                       always_run=True))
+    return members
+
+
+DEFAULT_MEMBERS = build_matrix()
+
+
+# 预构建表：组件 + 测试套件。构建在longrace 窗口外执行；每行独立计时、落产物 sha256。
+# ``rebuild`` 行先删除工作目录再跑，证明“不复用旧二进制”。
+PRIVATE = ".longrace"
+
+PREBUILD_COMPONENTS = (
+    {"name": "llvm", "kind": "component",
+     "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh llvm-project m20-infra-042 && "
+             "DADAO_SOURCE_ROOT=" + PRIVATE + "/source "
+             "make build-mc build-lld LLVM_BUILD=" + PRIVATE
+             + "/build/llvm JOBS=32"),
+     "artifacts": [f"{PRIVATE}/build/llvm/bin/clang",
+                   f"{PRIVATE}/build/llvm/bin/lld"]},
+    {"name": "musl", "kind": "component",
+     "cmd": ("# MANUAL: Makefile build-musl 明确拒绝 DADAO_SOURCE_ROOT 私有树；"
+             "Linux suite 以只读方式引用共享 .work/source/musl"),
+     "manual": ("Makefile build-musl 显式拒绝 DADAO_SOURCE_ROOT（脚本仍读共享 "
+                "组件路径）；musl 属 Linux suite 的只读依赖，私有构建不可用，"
+                "以只读方式引用共享树")},
+    {"name": "qemu", "kind": "component",
+     "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh qemu m20-infra-042 && "
+             "DADAO_SOURCE_ROOT=" + PRIVATE + "/source "
+             "make build-qemu QEMU_BUILD=" + PRIVATE + "/build/qemu JOBS=32"),
+     "artifacts": [f"{PRIVATE}/build/qemu/qemu-system-dadao",
+                   f"{PRIVATE}/build/qemu/qemu-dadao"]},
+    {"name": "gem5", "kind": "component",
+     "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh gem5 m20-infra-042 && "
+             "python3 tools/gem5/build_gem5.py --source "
+             + PRIVATE + "/source/gem5 --build " + PRIVATE
+             + "/build/gem5 --jobs 32"),
+     "cmd_fast": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh gem5 m20-infra-042 && "
+                  "python3 tools/gem5/build_gem5.py --source "
+                  + PRIVATE + "/source/gem5 --build " + PRIVATE
+                  + "/build/gem5 --jobs 32 --variant fast"),
+     "artifacts": [f"{PRIVATE}/source/gem5/build/DADAO/gem5.opt"],
+     "artifacts_fast": [f"{PRIVATE}/source/gem5/build/DADAO/gem5.fast"]},
+    {"name": "chipyard-sim", "kind": "component",
+     "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh chipyard m20-infra-042 && "
+             "make -C " + PRIVATE + "/source/chipyard/sims/verilator -j32 "
+             "simulator-chipyard.harness-WumingTinyConfig "
+             "simulator-chipyard.harness-WumingVastConfig"),
+     "manual": ("chipyard Verilator harness 没有私有树构建入口："
+                "private_source.sh 明确说明 chipyard 测试 harness 仍解析共享 "
+                ".work/source/chipyard，且本机无 conda/verilator 自动配置；"
+                "共享 harness 由既有 build 产物提供，夜跑只读")},
+    {"name": "linux-vmlinux", "kind": "component",
+     "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh linux m20-infra-042 && "
+             "DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
+             "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
+             "python3 tools/linux/make_defconfig.py && "
+             "DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
+             "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
+             "python3 tools/linux/make_vmlinux.py && "
+             "DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
+             "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
+             "python3 tools/linux/make_initramfs.py"),
+     "artifacts": [f"{PRIVATE}/build/linux/vmlinux",
+                   f"{PRIVATE}/build/linux/initramfs/initramfs.cpio"],
+     "rebuilt_by": "linux-kselftest,linux-ltp"},
+)
+
+PREBUILD_SUITES = (
+    {"name": "arch", "kind": "suite", "schema": "arch",
+     "cmd": f"DADAO_TEST_PROFILE=vast python3 tests/arch/run_arch.py"
+            f" --platforms qemu --level all --cache-model off"
+            f" --case arch-umon-001 --work-dir {WORK}/prebuild/work-arch",
+     "artifacts": [f"{WORK}/prebuild/work-arch/run.json"],
+     "rebuild": f"{WORK}/prebuild/work-arch"},
+    {"name": "inst", "kind": "suite", "schema": "inst",
+     "cmd": f"DADAO_TEST_PROFILE=tiny python3 tests/ee-tiny/run_inst_tiny.py"
+            f" --platforms qemu --vectors tests/inst/01-load-store"
+            f" --work-dir {WORK}/prebuild/work-inst"
+            f" --json-out {WORK}/prebuild/inst.json",
+     "artifacts": [f"{WORK}/prebuild/inst.json"],
+     "rebuild": f"{WORK}/prebuild/work-inst"},
+    {"name": "embench", "kind": "suite", "schema": "embench",
+     "cmd": f"DADAO_TEST_PROFILE=tiny python3 tests/ee-tiny/run_embench_tiny.py"
+            f" --profile tiny --engine qemu --opt O2 --only crc32 --jobs 1"
+            f" --json-out {WORK}/prebuild/embench.json",
+     "artifacts": [f"{WORK}/prebuild/embench.json"],
+     "rebuild": f"{WORK}/prebuild/work-embench"},
+    {"name": "ansibench", "kind": "suite", "schema": "ansibench",
+     "cmd": f"python3 tests/ee-user/run_ansibench_user.py --link-mode static"
+            f" --engine qemu --only coremark --jobs 1"
+            f" --json-out {WORK}/prebuild/ansibench.json",
+     "artifacts": [f"{WORK}/prebuild/ansibench.json"],
+     "rebuild": f"{WORK}/prebuild/work-ansibench"},
+    {"name": "picolibc", "kind": "suite", "schema": "picolibc",
+     "cmd": f"DADAO_TEST_PROFILE=tiny python3 tests/ee-tiny/run_picolibc_tests_tiny.py"
+            f" --profile tiny --engine qemu --only basename --force"
+            f" --json {WORK}/prebuild/picolibc.json",
+     "artifacts": [f"{WORK}/prebuild/picolibc.json"],
+     "rebuild": f"{WORK}/prebuild/work-picolibc"},
+    {"name": "libc-test", "kind": "suite", "schema": "libc",
+     "cmd": f"python3 tests/ee-user/run_libc_test_user.py --link-mode static"
+            f" --engine qemu --filter basename --jobs 1"
+            f" --json-out {WORK}/prebuild/libc-test.json",
+     "artifacts": [f"{WORK}/prebuild/libc-test.json"],
+     "rebuild": f"{WORK}/prebuild/work-libc-test"},
+    {"name": "llvm-ts", "kind": "suite", "schema": "llvm",
+     "cmd": f"python3 tests/ee-user/run_llvm_ts_user.py --link-mode static"
+            f" --engine qemu --limit 1 --jobs 1"
+            f" --json-out {WORK}/prebuild/llvm-ts.json",
+     "artifacts": [f"{WORK}/prebuild/llvm-ts.json"],
+     "rebuild": f"{WORK}/prebuild/work-llvm-ts"},
+    {"name": "linux-kselftest", "kind": "suite", "schema": "suite",
+     "cmd": ("DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
+             "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
+             "python3 tools/linux/suite/run_suite.py --suite kselftest"
+             " --task-id m20-infra-042 --initrd-mode external"
+             " --only mm-map-fixed-noreplace --skip-checks"),
+     "artifacts": [PRIVATE + "/build/linux-suite/runs/*/results.json"]},
+    {"name": "linux-ltp", "kind": "suite", "schema": "suite",
+     "cmd": ("DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
+             "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
+             "python3 tools/linux/suite/run_suite.py --suite ltp"
+             " --task-id m20-infra-042 --initrd-mode external"
+             " --only ltp-fcntl01 --skip-checks"),
+     "artifacts": [PRIVATE + "/build/linux-suite/runs/*/results.json"]},
+)
+
+PREBUILD = PREBUILD_COMPONENTS + PREBUILD_SUITES
+
+
+def by_key(members: list[Member]) -> dict[tuple[str, str], Member]:
+    return {m.key: m for m in members}

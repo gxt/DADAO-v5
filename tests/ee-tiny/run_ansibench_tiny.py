@@ -77,6 +77,7 @@ dhrystone runs 100000、linpack N 100、whetstone n 20000（200000 实测 101 s�
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -243,6 +244,25 @@ CASES = (
         caps="printf(%f) libm(sin/cos/atan/log/exp/sqrt) time()",
         records=(r"Loops: .*", r"C Converted Double Precision Whetstones: .*"),
     ),
+)
+
+
+# ansibench 全量覆盖声明的结构不适用件（用户 2026-12-05 口径 8：不静默跳过）。
+# 每条都给出语料自身证据；tiny 只有四件可跑，其余在此列明。
+STRUCTURAL_EXCLUSIONS = (
+    ("stream",
+     "默认 STREAM_ARRAY_SIZE=10,000,000 ⇒ a/b/c 三数组 bss ≈ 240 MiB，"
+     "远大于 Tiny image_window（0x3_2000 = 200 KiB）",
+     "stream/src/stream.c:96,180-182；image_window 见 tests/ee-tiny/runtime.yaml"),
+    ("hint",
+     '语料 fopen("data/hint.dat","w") 写文件；Tiny -kernel semihosting 无文件系统',
+     "hint/src/hint.c:103"),
+    ("nbench",
+     "popen/pipe 采集 CPU 信息 + fopen /proc/cpuinfo；Tiny 无 pipe/文件系统",
+     "nbench/src/hardware.c:45,79；nbench/src/nbench0.c:361,463"),
+    ("tripforce",
+     "makefile 链 -lcrypto（OpenSSL）；DADAO sysroot 无 libcrypto",
+     "tripforce/makefile 的 XFLAGS `-lcrypto`；${SYSROOT}/lib 无 libcrypto*"),
 )
 
 
@@ -589,6 +609,8 @@ def main() -> int:
     ap.add_argument("--only", default=None,
                     help="逗号分隔的子集（coremark,dhrystone,linpack,whetstone）")
     ap.add_argument("--work-dir", default=str(DEFAULT_WORK_DIR))
+    ap.add_argument("--json-out", default=None,
+                    help="逐件 JSON（夜跑报告消费；含结构不适用清单）")
     ap.add_argument("--inject", action="store_true",
                     help="反例自检：改坏一条期望后重新判定，必须 FAIL")
     writer_guard.add_arguments(ap)
@@ -678,6 +700,22 @@ def main() -> int:
     passed = [r for r in results if r.ok]
     sys.stdout.write("\nansibench-tiny: %d/%d PASS (逐项现场统计)\n"
                      % (len(passed), len(results)))
+    for name, reason, evidence in STRUCTURAL_EXCLUSIONS:
+        sys.stdout.write("  STRUCTURAL %s: %s（证据：%s）\n"
+                         % (name, reason, evidence))
+    if args.json_out:
+        out = Path(args.json_out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps({
+            "schema": "ansibench-tiny/1", "profile": prof.name,
+            "engine": args.engine, "total": len(results),
+            "structural_excluded": [
+                {"name": n, "reason": r, "evidence": e}
+                for n, r, e in STRUCTURAL_EXCLUSIONS],
+            "cases": [{"name": r.name, "klass": r.status, "exit": r.rc,
+                       "run_seconds": round(r.wall, 3),
+                       "caps": r.caps, "reason": "; ".join(r.reasons)}
+                      for r in results]}, ensure_ascii=False, indent=2) + "\n")
 
     # ---- 内建反例自检（可达 FAIL 的活比较） -----------------------------
     if args.inject:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Shared writer for the machine-readable report trio (night / L3).
 
-Both ``night_run.py`` (``.dadao/tests/night/<date>/``) and ``l3_run.py``
+Both ``longrace.py`` (``.dadao/tests/longrace/<date>/``) and ``l3_run.py``
 (``.dadao/tests/l3/<UTC>/``) emit the same three files with the same manifest
 semantics (docs/Process-09 /):
 

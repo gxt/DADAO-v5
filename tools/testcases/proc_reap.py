@@ -5,7 +5,7 @@ so that a timeout can ``killpg`` the whole emulator, and the libc/embench
 drivers run theirs in the runner's process group.  When an external
 ``SIGTERM``/``SIGINT``/``SIGHUP`` hits the runner, Python's default action
 terminates it *without* running ``finally``/``atexit``, so an own-session
-qemu survives as ``ppid=1`` (a real leak seen in the nightly run).
+qemu survives as ``ppid=1`` (a real leak seen in the longrace run).
 
 This module keeps a registry of the children a runner spawned itself and, on
 those signals, kills them before re-raising the signal with its default

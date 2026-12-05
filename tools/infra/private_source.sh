@@ -67,7 +67,9 @@ print(work_root, commit, f"{work_root}/source")
 PY
 ) || exit $?
 
-PRIVATE_ROOT="$REPO/$WORK_ROOT/private/$TASK_ID"
+# Run-time private workspace override (m20-infra-042): default stays the
+# manifest work_root/<task> layout; a caller may point it at e.g. .longrace.
+PRIVATE_ROOT="${DADAO_PRIVATE_ROOT:-$REPO/$WORK_ROOT/private/$TASK_ID}"
 PRIVATE_SOURCE="$PRIVATE_ROOT/source/$COMPONENT"
 PRIVATE_BUILD="$PRIVATE_ROOT/build/$COMPONENT"
 MIRROR="$REPO/.cache/$COMPONENT.git"

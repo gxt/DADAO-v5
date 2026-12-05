@@ -24,7 +24,7 @@
   `tests/tset/embench/`；门控 `check-tset-{libc,llvm,embench}-smoke`。
 - **P6 收口**（`TESTCASES-076t`）：删旧入口三目录与旧 Make 目标名；共享 glue →
   `tests/shared/{crt0,linker,runtime}/`；集成驱动 → `tools/testcases/{unit,tset}/` +
-  `tools/infra/`；门控重写（L2/L3）+ `night-run` / `clean-tests` / `test-repro`。
+  `tools/infra/`；门控重写（L2/L3）+ `longrace` / `clean-tests` / `test-repro`。
   原顶层 `e2e/` 于 P6 未动；`TESTCASES-084t` 已归 `tests/unit/llvm/e2e/`（工具链 E2E 属 unit）。
 - **执行环境资产（2026-11-17）**：按执行环境重新归口——Tiny 专属脚本/固件/lds →
   `tests/ee-tiny/`（`m15-testcases-011`）；qemu-user / gem5 SE 的脚本、crt0、runtime、
@@ -92,8 +92,9 @@
 make check            # L1：仓库完整性（不跑被测语义）
 make check-modules    # L2：四 scope smoke（inst/arch/unit + tset×3；不含 FP 探针）
 make check-full       # L3：check-arch + check-unit-full + test-m6（慢；inst 由 L2 check-inst-asm 全量跑、tset smoke 仅在 L2、tset full 仅在回归运行）；逐成员报告落 .dadao/tests/l3/<UTC>/
-make night-run        # 回归运行（tset full×3 + 长 arch；独立 night.lock；主会话 setsid nohup 启动；小时级）
-make check-night-report  # 按需诊断：回归运行报告存在性/结构/结果（未跑 ⇒ 明确 FAIL；观测，不阻断收口）
+make longrace        # 回归运行（tset full×3 + 长 arch；独立 longrace.lock；主会话 setsid nohup 启动；小时级）
+make marathon        # 只列/只跑单例超阈值的长尾集合（MARATHON_MODE=list|run；用户单独启动）
+make check-longrace-report  # 按需诊断：回归运行报告存在性/结构/结果（未跑 ⇒ 明确 FAIL；观测，不阻断收口）
 make check-l3-report  # 里程碑层：L3 报告存在性/结构/四 scope 覆盖/全绿（未跑 ⇒ 明确 FAIL）
 
 make check-unit       # unit 代表集（仅 L2：lit + codegen/elf + ir-lli + picolibc fast）
@@ -110,7 +111,7 @@ make check-tset-libc-smoke / check-tset-llvm-smoke / check-tset-embench-smoke   
 ```sh
 make clean-tests SCOPE=inst DRY_RUN=1     # 列出将删的目录（不动盘）
 make clean-tests SCOPE=unit               # 真删（按 Process-09 的 scope→目录映射表）
-make clean-tests SCOPE=l3                 # 删 L3 报告目录（SCOPE=night 删回归运行报告）
+make clean-tests SCOPE=l3                 # 删 L3 报告目录（SCOPE=longrace 删回归运行报告）
 make test-repro  SCOPE=unit               # 两次生产 + 构建产物逐字节比（运行记录排除）
 ```
 

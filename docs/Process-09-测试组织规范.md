@@ -85,7 +85,7 @@
 - `tests/`：341 文件 / 13 个顶层项；`llvm`(216)、`e2e`(45)、`scripts`(30)、`vectors`(25)、`atomics/clmul`、`qemu`(1)。（`fma/minmax/roundint` 探针已于 `m13-testcases-044` 退役）
 - `.dadao/tests/`：**19,967 文件 / 1.13 GB**，18 个子目录；含任务专属目录（如 `llvm-ts-user-050t`）、无 `clean` 目标、约 210 MB 不可重生成。
 - 向量（**历史快照**，2026-10-26 盘点）：1,456 例 / 193 个 opcode 身份 / 22 个 YAML。**YAML 载体已于 `m13-testcases-043` 全退役**：现行载体 = `tests/inst/<册>/<id>.S`（逐条用例身份见 `tests/case-ledger.tsv` 的 `asm` 行；条数现场派生、不写死）。
-- 现行门控（2026-10-27，`TESTCASES-076t`）：`check`（L1）、`check-modules`（L2）、`check-full`（L3）、`night-run`（回归运行，独立锁）、`check-milestone`；tset full 只在回归运行。
+- 现行门控（2026-10-27，`TESTCASES-076t`）：`check`（L1）、`check-modules`（L2）、`check-full`（L3）、`longrace`（回归运行，独立锁）、`check-milestone`；tset full 只在回归运行。
 - 工具分散（迁移前快照，P6 后已删除）：`tests/scripts/`（inst harness）、`tools/testcases/`（生成器/oracle/套件驱动）、`tools/integ/`（集成驱动），有重复（embench runtime、两套 runner）。
 - 平台：宿主 Linux x86-64；guest `qemu-system-dadao` / `qemu-dadao`；**无硬件在环**。
 
@@ -140,7 +140,7 @@ tests/
 ```text
 .dadao/tests/
   <scope 目录>/<YYYYMMDDTHHMMSSZ>-<suite>-<mode>/   # Process-08 三件套
-  night/<本地 YYYY-MM-DD-HH>/manifest.tsv            # 回归运行汇总（只读报告；目录用本地日期，meta 记 UTC）
+  longrace/<本地 YYYY-MM-DD-HH>/manifest.tsv            # 回归运行汇总（只读报告；目录用本地日期，meta 记 UTC）
   l3/<YYYYMMDDTHHMMSSZ>/manifest.tsv                # L3 汇总（只读报告）
 ```
 
@@ -156,7 +156,7 @@ tests/
   | `arch` | `arch/`、`m5-e2e/`、`probes/` |
   | `unit` | `codegen-e2e/`、`codegen-m6/`、`elf-e2e/`、`elf-m6/`、`ir-lli-diff/`、`lit-output/` |
   | `tset` | `libc-test-user/`、`llvm-ts-user/`、`llvm-ts-user-050t/`、`embench-user/`、`m6-embench/`、`libc-argv-static/`、`libc-argv-dynamic/` |
-  | `night` | `night/` |
+  | `longrace` | `longrace/` |
   | `l3` | `l3/` |
 
 - **未归属即红**：`.dadao/tests/` 顶层出现映射表与 `UNSCOPED`（= 构建产物 `bootrom/`）之外
@@ -164,18 +164,18 @@ tests/
   **禁止**任务专属运行目录（如 `llvm-ts-user-050t` 这类历史孤儿已在表内，新任务不得再建）。
 - 运行目录形状、`run.json`/`run.log`/`meta.json`、权威跑，按 `Process-08`。
 - **日志**不进生成物：仍落 `.work/log/<模块>/<任务号>-*.log`（门控自身 `check-<name>.log`）。
-- `make clean-tests SCOPE=inst|arch|unit|tset|night|all [DRY_RUN=1]`：按映射表删目录；
+- `make clean-tests SCOPE=inst|arch|unit|tset|longrace|all [DRY_RUN=1]`：按映射表删目录；
   未知 scope / 未归属目录 ⇒ 非零退出。`SCOPE=all` 连 `bootrom/` 一起删（并打印清单）。
 - **确定性**：只对**构建产物**要求逐字节可重生成；运行记录含时间戳/宿主信息，**不要求**。
   `make test-repro SCOPE=...` 的口径 = **清 → 跑 producer → 快照 → 清 → 再跑 → 快照 →
   逐文件 md5 比**；比较面 = 构建产物后缀白名单（`.o/.bin/.s/.elf/.ll/.mir/.yaml/.a/.so/.d`），
   运行记录（`run.json`/`meta.json`/`*.log`/`.lit_test_times.txt`）天然排除。
-  **产物数 == 0 ⇒ FAIL**（比较不能是空的）；`SCOPE=night` **显式拒绝**（报告不可逐字节复现）。
+  **产物数 == 0 ⇒ FAIL**（比较不能是空的）；`SCOPE=longrace` **显式拒绝**（报告不可逐字节复现）。
   `--inject CMD` 在两次生产之间执行一次注入，用于证明比较可达 FAIL（证据脚本用）。
-- **回归运行报告**（`Process-09「门控分层（一个检查只在一层）」` Night 层）落 `night/<本地 YYYY-MM-DD-HH>/`，三件：
+- **回归运行报告**（`Process-09「门控分层（一个检查只在一层）」` longrace 层）落 `longrace/<本地 YYYY-MM-DD-HH>/`，三件：
   `manifest.tsv`（表头 `scope<TAB>suite<TAB>rc<TAB>log`，逐成员一行）、
   `meta.json`（`command`/`started_utc`/`finished_utc` + `host`/`machine_id`/`git_commit`/`toolchain_id`）、`run.log`（汇总）。
-  同日不覆盖（重跑须换日期或显式 `NIGHT_ALLOW_OVERWRITE=1`）。
+  同日不覆盖（重跑须换日期或显式 `LONGRACE_ALLOW_OVERWRITE=1`）。
 - **L3 报告**（`Process-09「门控分层（一个检查只在一层）」` L3 层，`TESTCASES-083t`）落 `l3/<YYYYMMDDTHHMMSSZ>/`，三件
   同格式：`manifest.tsv`（逐成员 `scope<TAB>suite<TAB>rc<TAB>log`）、`meta.json`
   （`command`/`started_utc`/`finished_utc`/`commit`/`toolchain` 摘要）、`run.log`（汇总 +
@@ -243,11 +243,11 @@ tools/testcases/
     embench/    # run_embench_user.py（L2 跑全量 benchmark）
   gen/          # 向量/oracle 生成器（ISA/rev/bitcnt/atomics/...）
   manage_tests.py       # make clean-tests / test-repro 的实现（scope→目录映射单一真源）
-  night_run.py          # make night-run 的实现（tset full×3 + 长 arch + gem5 SE×3 + gem5 FS → 报告）
-  check_night_report.py # 回归运行报告存在性/结构/结果检查（按需诊断；不阻断收口）
+  longrace.py          # make longrace 的实现（tset full×3 + 长 arch + gem5 SE×3 + gem5 FS → 报告）
+  check_longrace_report.py # 回归运行报告存在性/结构/结果检查（按需诊断；不阻断收口）
   l3_run.py             # make check-full 的实现（L3 逐成员执行 → l3/<UTC>/ 报告）
   check_l3_report.py    # L3 报告存在性/结构/覆盖/结果门控（里程碑层）
-  report_io.py          # night/l3 报告 manifest/meta 格式单一真源
+  report_io.py          # longrace/l3 报告 manifest/meta 格式单一真源
 ```
 
 - **scope 专用脚本随 scope**（2026-11-22，`m16-testcases-004`）：只服务一个 scope 的
@@ -323,8 +323,8 @@ tests/arch/
     **不设例外**（2026-10-27 用户裁定严格化）。
   - **tset 不在 L3 直接列出**（`TESTCASES-082t`，2026-10-27）：`check-tset-{libc,llvm,embench}-smoke`
     只在 **L2**；tset **full** 只在**回归运行**；`test-m6` 的 Embench E2E 属集成步骤，不构成 tset smoke 重复。
-- **里程碑（Milestone）**：`check-milestone` = 归档结构/内容 sha + 同步不可屏蔽 + knowledge 白名单 + `m` 册/任务号 + **L3 报告存在性/结构/四 scope 覆盖/结果**（`check-l3-report`）；**不内联跑长套件**。L3 报告缺失 ⇒ **明确 FAIL**（不是 SKIP）。**回归运行报告不在其中**（观测，按需 `check-night-report`，`INFRA-126t`）。
-- **回归运行（Night）**：`make night-run` = `tset` full ×3（libc-test / llvm-ts / Embench，各 static+dynamic）+ 长 arch（QEMU system `cfx` + gem5 FS `inst/arch`）+ **gem5 SE static ×3**（libc-test / llvm-ts / Embench；复用 `TESTCASES-103t` 驱动，dynamic 全量证据见 `TESTCASES-104t`，成员不重复跑）；由**主会话** `setsid nohup` 启动 + `[exit marker] rc=N`；**独立锁 `.dadao/night.lock`**（`NIGHT_LOCK`/`NIGHT_LOCK_WAIT`，不占 `gate.lock`、不阻断门控）；报告落 `.dadao/tests/night/<本地 YYYY-MM-DD-HH>/`（`manifest.tsv`/`meta.json`/`run.log`；目录用本地日期，meta 记 UTC），供**按需诊断**（`make check-night-report`）消费；报告门控按 `scope:suite` 逐成员判缺（缺成员/空结果/构建失败/超时均 FAIL，超时单列），红项按「真缺陷 / 语料假设过时 / 环境」分诊——**观测结果不阻断收口**（2026-11-06 用户裁定 A，`INFRA-126t`；独立化 `INFRA-127t`；gem5 成员 `TESTCASES-105t`）。
+- **里程碑（Milestone）**：`check-milestone` = 归档结构/内容 sha + 同步不可屏蔽 + knowledge 白名单 + `m` 册/任务号 + **L3 报告存在性/结构/四 scope 覆盖/结果**（`check-l3-report`）；**不内联跑长套件**。L3 报告缺失 ⇒ **明确 FAIL**（不是 SKIP）。**回归运行报告不在其中**（观测，按需 `check-longrace-report`，`INFRA-126t`）。
+- **longrace**：`make longrace` = `tset` full ×3（libc-test / llvm-ts / Embench，各 static+dynamic）+ 长 arch（QEMU system `cfx` + gem5 FS `inst/arch`）+ **gem5 SE static ×3**（libc-test / llvm-ts / Embench；复用 `TESTCASES-103t` 驱动，dynamic 全量证据见 `TESTCASES-104t`，成员不重复跑）；由**主会话** `setsid nohup` 启动 + `[exit marker] rc=N`；**独立锁 `.dadao/longrace.lock`**（`LONGRACE_LOCK`/`LONGRACE_LOCK_WAIT`，不占 `gate.lock`、不阻断门控）；报告落 `.dadao/tests/longrace/<本地 YYYY-MM-DD-HH>/`（`manifest.tsv`/`meta.json`/`run.log`；目录用本地日期，meta 记 UTC），供**按需诊断**（`make check-longrace-report`）消费；私有工作区固定 `.longrace/`（source/build/logs；每次启动默认清空全量重建，`--keep`/`LONGRACE_KEEP=1` 复用；所有成员/预构建/marathon 日志落 `.longrace/logs/`）；成员级兜底 timeout = 上一次成功 wall_s × `--timeout-factor`（默认 3，允许 2–3；首次 4 h，报告 `timeout_basis=default`），超时 rc=124 单列 `TIMEOUT` 不并 FAIL；单例超阈值的长尾清单落 `marathon.tsv`，由 `make marathon`（`MARATHON_MODE=list|run`，用户单独启动）消费；报告门控按 `scope:suite` 逐成员判缺（缺成员/空结果/构建失败/超时均 FAIL，超时单列），红项按「真缺陷 / 语料假设过时 / 环境」分诊——**观测结果不阻断收口**（2026-11-06 用户裁定 A，`INFRA-126t`；独立化 `INFRA-127t`；gem5 成员 `TESTCASES-105t`）。
 
 ---
 
@@ -367,7 +367,7 @@ cmd: python3 tests/ee-tiny/run_inst_tiny.py --id add.si_riii_rd --platforms qemu
 - **P6 收口**（**已完成：`TESTCASES-076t`**）：删旧入口（三个目录 + 旧目标名）；共享 glue →
   `tests/shared/`；门控重写（L2 = 四 scope 代表集、L3 = 四 scope 全量 + `test-m6`；tset
   smoke 后由 `TESTCASES-082t` 收口为「只 L2」、full 只回归运行）；新增
-  `make night-run` / `check-night-report` / `clean-tests` / `test-repro`。
+  `make longrace` / `make marathon` / `check-longrace-report` / `clean-tests` / `test-repro`。
 
 ### 12. 资产 → scope 映射（P0）
 
@@ -391,12 +391,12 @@ cmd: python3 tests/ee-tiny/run_inst_tiny.py --id add.si_riii_rd --platforms qemu
 ## 14. 验收（本册生效时）
 
 - 四 scope 目录/根级 `*.yaml`/生成物固定名落盘；旧目录有明确迁移去向。
-- L1 索引门控、L2 smoke、L3 full、night 四层各就位；一个检查只在一层。
+- L1 索引门控、L2 smoke、L3 full、longrace 四层各就位；一个检查只在一层。
 - `make clean-tests`/`test-repro` 可跑；`case-ledger` 仍 byte-identical。
 - 每个 scope 至少 1 个 smoke 用例端到端绿（inst/arch/unit/tset）。
 - **P6 验收（2026-10-27）**：旧入口零残留（`grep` 无悬空引用，除历史归档/组件 changelog/
   锁定 `spec/README.md`）；`make check` / `check-modules` 绿；`clean-tests` / `test-repro`
-  可跑且**可失败**；`check-night-report` 在无报告时**明确 FAIL**。
+  可跑且**可失败**；`check-longrace-report` 在无报告时**明确 FAIL**。
 
 ## 15. 测试报告归属（人读结论 / 里程碑快照）
 

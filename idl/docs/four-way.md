@@ -123,5 +123,5 @@ YAML 解析失败、`slots` 结构错、同一（`case`, 平台, 槽）重复登
 
 ## 8. M20 基准快照
 
-- 2026-11-30：`make check-idl-full` **274/274**、`make check-idl` 274/274；各引擎 md5 与已知 GAP 的完整清单见 `docs/TestReports/M20-四方差分与夜跑基准.md`。
-- 该报告同时是夜跑（`make night-run`）成员与预算的书面化基准；成员真源仍是 `tools/testcases/night_run.py::DEFAULT_MEMBERS`。
+- 2026-11-30：`make check-idl-full` **274/274**、`make check-idl` 274/274；各引擎 md5 与已知 GAP 的完整清单见 `docs/TestReports/M20-四方差分与longrace基准.md`。
+- 该报告同时是longrace（`make longrace`）成员与预算的书面化基准；成员真源仍是 `tools/testcases/longrace.py::DEFAULT_MEMBERS`。

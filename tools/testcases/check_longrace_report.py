@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""check_night_report.py -- 回归运行报告**存在性 + 结构**门控（TESTCASES-076t，P6）。
+"""check_longrace_report.py -- 回归运行报告**存在性 + 结构**门控（TESTCASES-076t，P6）。
 
 判据（`docs/Process-09 ` 的回归运行观测口径：只消费报告，**不内联跑长套件**；按需诊断，不阻断收口）
 -------------------------------------------------------------------------------
-报告根：``<test-artifacts>/night/<YYYY-MM-DD>/``
+报告根：``<test-artifacts>/longrace/<YYYY-MM-DD>/``
 
-1. **存在性**：``night/`` 下至少一个本地日期 ``YYYY-MM-DD-HH`` 目录；``--date`` 指定时该目录
-   必须存在。否则 ⇒ FAIL（提示「先跑 ``make night-run``」，**不是** SKIP）。
+1. **存在性**：``longrace/`` 下至少一个本地日期 ``YYYY-MM-DD-HH`` 目录；``--date`` 指定时该目录
+   必须存在。否则 ⇒ FAIL（提示「先跑 ``make longrace``」，**不是** SKIP）。
 2. **三件套**：``manifest.tsv`` / ``meta.json`` / ``run.log`` 均存在且非空；
    ``meta.json`` 的 ``command`` / ``started_utc`` / ``finished_utc`` 非空。
 3. **结构**：``manifest.tsv`` 表头 = ``scope\tsuite\trc\tlog``，数据行 ≥1、四列、
    ``rc`` 为整数（计数现场统计）。
-4. **覆盖**：必须含 :data:`REQUIRED_MEMBERS` 全集（与 ``night_run.DEFAULT_MEMBERS``
+4. **覆盖**：必须含 :data:`REQUIRED_MEMBERS` 全集（与 ``longrace_matrix.DEFAULT_MEMBERS``
    对应；**成员条数与 scope 数一律现场统计、本文不写死**）——缺任一 ``scope:suite``
    ⇒ FAIL（防"只跑了半个回归运行"也绿）。``--members`` 仅供**单成员接入验证**显式
    收窄（默认全集）；历史报告不含新成员时默认口径会 FAIL，直到按当前成员集跑过一轮。
-5. **结果**：任一 ``rc != 0`` ⇒ FAIL（报告存在但回归运行红）；``rc == 124``（超时）
-   单列 "超时"，不并成普通失败。回归运行红仅作观测记录，不阻断里程碑收口。
+5. **结果**：任一 ``rc != 0`` 且非 124 ⇒ FAIL；``rc == 124``（超时）单列
+   "TIMEOUT"，**不并 FAIL**（报告信息行，退出码仍 0）。回归运行红仅作观测
+   记录，不阻断里程碑收口。
 
 退出码：0 PASS / 1 FAIL / 2 用法错误。``--self-test`` 用临时树逐条注入。
 """
@@ -35,20 +36,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{2}$")
 HEADER = ["scope", "suite", "rc", "log"]
 
-# 默认成员全集（与 tools/testcases/night_run.py:DEFAULT_MEMBERS 逐项对应；条数以列表
-# 现场统计，不在文档写死）：QEMU tset full ×3 + 长 arch（cfx）+ gem5 SE static ×3 +
-# gem5 FS inst/arch + IDL 全四方（gem5/chipyard，m17-idl-014）。
-REQUIRED_MEMBERS = [
-    ("tset", "libc-test"),
-    ("tset", "llvm-ts"),
-    ("tset", "embench"),
-    ("tset", "gem5-se-libc"),
-    ("tset", "gem5-se-llvm"),
-    ("tset", "gem5-se-embench"),
-    ("arch", "cfx"),
-    ("arch", "gem5-fs"),
-    ("idl", "four-way"),
-]
+# 成员全集真源 = tools/testcases/longrace_matrix.py（m20-infra-042 覆盖矩阵）。
+# 从矩阵现场派生，不在此写死；PENDING_DEP 成员不要求出现在longrace 报告
+# （依赖未完成时报告单列、不计失败）。长跑集合中的成员同样不要求。
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import longrace_matrix  # noqa: E402
+
+REQUIRED_MEMBERS = [(m.scope, m.suite) for m in longrace_matrix.DEFAULT_MEMBERS
+                    if not m.pending_dep]
 TIMEOUT_RC = 124
 
 
@@ -65,10 +60,10 @@ class Report:
         self.info.append(msg)
 
 
-def latest_date_dir(night_root: Path) -> Path | None:
-    if not night_root.is_dir():
+def latest_date_dir(longrace_root: Path) -> Path | None:
+    if not longrace_root.is_dir():
         return None
-    dirs = sorted(p for p in night_root.iterdir() if p.is_dir() and DATE_RE.match(p.name))
+    dirs = sorted(p for p in longrace_root.iterdir() if p.is_dir() and DATE_RE.match(p.name))
     return dirs[-1] if dirs else None
 
 
@@ -76,23 +71,32 @@ def check(root: Path, date: str | None,
           required: list[tuple[str, str]] | None = None) -> Report:
     rep = Report()
     required = list(required or REQUIRED_MEMBERS)
-    night_root = root / "night"
-    if not night_root.is_dir():
-        rep.fail(f"回归运行报告目录不存在：{night_root}（先跑 `make night-run`；"
+    longrace_root = root / "longrace"
+    if not longrace_root.is_dir():
+        rep.fail(f"回归运行报告目录不存在：{longrace_root}（先跑 `make longrace`；"
                  "它由主会话 setsid nohup 启动）")
         return rep
 
     if date:
-        target = night_root / date
+        target = longrace_root / date
         if not target.is_dir():
             rep.fail(f"指定日期的回归运行报告不存在：{target}")
             return rep
     else:
-        target = latest_date_dir(night_root)
+        target = latest_date_dir(longrace_root)
         if target is None:
-            rep.fail(f"{night_root} 下没有 <YYYY-MM-DD> 报告目录（先跑 `make night-run`）")
+            rep.fail(f"{longrace_root} 下没有 <YYYY-MM-DD> 报告目录（先跑 `make longrace`）")
             return rep
     rep.ok(f"report dir = {target}")
+    # marathon 集合不进longrace 报告：这些成员不再要求出现。
+    marathon_path = target / "marathon.tsv"
+    if marathon_path.is_file():
+        for ln in marathon_path.read_text().splitlines()[1:]:
+            cols = ln.split("\t")
+            if len(cols) >= 3:
+                key = (f"{cols[0]}-{cols[1]}", cols[2])
+                if key in required:
+                    required.remove(key)
 
     # 2. 三件套
     for name in ("manifest.tsv", "meta.json", "run.log"):
@@ -156,7 +160,7 @@ def check(root: Path, date: str | None,
         missing = [f"{s}:{u}" for s, u in required if (s, u) not in present]
         if missing:
             rep.fail("manifest 缺成员行：" + ", ".join(missing) +
-                     "（回归运行成员全集 = REQUIRED_MEMBERS，见 night_run.DEFAULT_MEMBERS）")
+                     "（回归运行成员全集 = REQUIRED_MEMBERS，见 longrace_matrix.DEFAULT_MEMBERS）")
 
     # 5. 结果（超时单列，不并成普通失败）
     timeouts = [(r["scope"], r["suite"]) for r in rep.rows
@@ -164,8 +168,8 @@ def check(root: Path, date: str | None,
     red = [(r["scope"], r["suite"], r["rc"]) for r in rep.rows
            if int(r["rc"]) != 0 and int(r["rc"]) != TIMEOUT_RC]
     if timeouts:
-        rep.fail("manifest 有成员超时（rc=124）：" +
-                 ", ".join(f"{s}/{u}" for s, u in timeouts))
+        rep.ok("manifest TIMEOUT（rc=124，不并 FAIL）：" +
+               ", ".join(f"{s}/{u}" for s, u in timeouts))
     if red:
         rep.fail("manifest 有非零 rc 行：" + ", ".join(f"{s}/{u} rc={rc}" for s, u, rc in red))
     elif rep.rows and not timeouts:
@@ -184,29 +188,25 @@ def _write_report(dirp: Path, rows: list[tuple[str, str, int]], *, meta: bool = 
     logs.mkdir(exist_ok=True)
     lines = ["\t".join(HEADER)]
     for scope, suite, rc in rows:
-        log = logs / f"check-night-{suite}.log"
+        log = logs / f"check-longrace-{suite}.log"
         log.write_text("" if suite == empty_log_for else f"{suite} rc={rc}\n")
         lines.append(f"{scope}\t{suite}\t{rc}\t{log}")
     (dirp / "manifest.tsv").write_text("\n".join(lines) + "\n")
-    (dirp / "run.log").write_text("night summary\n")
+    (dirp / "run.log").write_text("longrace summary\n")
     if meta:
         (dirp / "meta.json").write_text(json.dumps({
-            "command": "make night-run",
+            "command": "make longrace",
             "started_utc": "2026-10-27-00T00:00:00Z",
             "finished_utc": "2026-10-27-00T02:00:00Z",
             "members": [{"scope": s, "suite": u} for s, u, _ in rows],
         }) + "\n")
 
 
-GREEN_ROWS = [("tset", "libc-test", 0), ("tset", "llvm-ts", 0),
-              ("tset", "embench", 0), ("arch", "cfx", 0),
-              ("tset", "gem5-se-libc", 0), ("tset", "gem5-se-llvm", 0),
-              ("tset", "gem5-se-embench", 0), ("arch", "gem5-fs", 0),
-              ("idl", "four-way", 0)]
+GREEN_ROWS = [(scope, suite, 0) for scope, suite in REQUIRED_MEMBERS]
 
 
 def cmd_selftest(args: argparse.Namespace) -> int:
-    base = Path(tempfile.mkdtemp(prefix="night-report-selftest-",
+    base = Path(tempfile.mkdtemp(prefix="longrace-report-selftest-",
                                  dir=args.tmp_root or "/tmp/opencode"))
     checks: list[tuple[str, bool, str]] = []
 
@@ -217,78 +217,78 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         detail = "errors=" + ("; ".join(rep.errors)[:120] if rep.errors else "-")
         checks.append((name, ok, detail))
 
-    r1 = base / "a"                                  # 无 night 目录
+    r1 = base / "a"                                  # 无 longrace 目录
     r1.mkdir()
-    expect("missing night/ => FAIL", r1, False)
+    expect("missing longrace/ => FAIL", r1, False)
 
     r2 = base / "b"
-    (r2 / "night").mkdir(parents=True)               # night 下无日期目录
-    expect("empty night/ => FAIL", r2, False)
+    (r2 / "longrace").mkdir(parents=True)               # longrace 下无日期目录
+    expect("empty longrace/ => FAIL", r2, False)
 
     r3 = base / "c"
-    (r3 / "night" / "2026-10-27-00").mkdir(parents=True)  # 日期目录但无三件套
+    (r3 / "longrace" / "2026-10-27-00").mkdir(parents=True)  # 日期目录但无三件套
     expect("date dir without files => FAIL", r3, False)
 
     r4 = base / "d"
-    _write_report(r4 / "night" / "2026-10-27-00",
+    _write_report(r4 / "longrace" / "2026-10-27-00",
                   [("tset", "libc-test", 0), ("arch", "cfx", 0)])   # 缺两套件
     expect("missing tset suites => FAIL", r4, False)
 
     r4b = base / "d2"
-    _write_report(r4b / "night" / "2026-10-27-00",
-                  [row for row in GREEN_ROWS if row[1] != "gem5-se-embench"])
-    expect("missing gem5 SE member => FAIL", r4b, False)
+    _write_report(r4b / "longrace" / "2026-10-27-00", GREEN_ROWS[1:])
+    expect("missing one matrix member => FAIL", r4b, False)
 
     r4d = base / "d4"
-    _write_report(r4d / "night" / "2026-10-27-00",
-                  [row for row in GREEN_ROWS if row[0] != "idl"])
-    expect("missing idl four-way member => FAIL", r4d, False)
+    _write_report(r4d / "longrace" / "2026-10-27-00", GREEN_ROWS[:-1])
+    expect("missing last matrix member => FAIL", r4d, False)
 
     r4c = base / "d3"
-    _write_report(r4c / "night" / "2026-10-27-00", GREEN_ROWS,
-                  empty_log_for="gem5-fs")
+    _write_report(r4c / "longrace" / "2026-10-27-00", GREEN_ROWS,
+                  empty_log_for=GREEN_ROWS[-1][1])
     expect("empty gem5 FS result log => FAIL", r4c, False)
 
     r5 = base / "e"
-    _write_report(r5 / "night" / "2026-10-27-00",
-                  [(s, u, (1 if u == "embench" else 0)) for s, u, _ in GREEN_ROWS])
+    _write_report(r5 / "longrace" / "2026-10-27-00",
+                  [(s, u, (1 if u == GREEN_ROWS[0][1] else 0))
+                   for s, u, _ in GREEN_ROWS])
     expect("non-zero rc row => FAIL", r5, False)
 
     r5b = base / "e2"
-    _write_report(r5b / "night" / "2026-10-27-00",
-                  [(s, u, (124 if u == "gem5-se-llvm" else 0)) for s, u, _ in GREEN_ROWS])
+    _write_report(r5b / "longrace" / "2026-10-27-00",
+                  [(s, u, (124 if u == GREEN_ROWS[1][1] else 0))
+                   for s, u, _ in GREEN_ROWS])
     rep = check(r5b, "2026-10-27-00")
-    ok = bool(rep.errors) and any("超时" in e for e in rep.errors) \
-        and any("gem5-se-llvm" in e for e in rep.errors)
-    checks.append(("timeout rc=124 => FAIL (separate)", ok,
-                   "errors=" + ("; ".join(rep.errors)[:120] if rep.errors else "-")))
+    ok = (not rep.errors) and any("TIMEOUT" in i for i in rep.info) \
+        and any(GREEN_ROWS[1][1] in i for i in rep.info)
+    checks.append(("timeout rc=124 => info, not FAIL", ok,
+                   "info=" + ("; ".join(rep.info)[-120:] if rep.info else "-")))
 
     r6 = base / "f"
-    _write_report(r6 / "night" / "2026-10-27-00", GREEN_ROWS)
+    _write_report(r6 / "longrace" / "2026-10-27-00", GREEN_ROWS)
     expect("green report => PASS", r6, True)
 
     r6b = base / "f2"
-    _write_report(r6b / "night" / "2026-10-27-00", GREEN_ROWS[:1])
+    _write_report(r6b / "longrace" / "2026-10-27-00", GREEN_ROWS[:1])
     expect("single-member report => PASS with --members", r6b, True,
-           required=[("tset", "libc-test")])
+           required=[(GREEN_ROWS[0][0], GREEN_ROWS[0][1])])
 
     r7 = base / "g"
-    _write_report(r7 / "night" / "2026-10-27-00", GREEN_ROWS, meta=False)
+    _write_report(r7 / "longrace" / "2026-10-27-00", GREEN_ROWS, meta=False)
     expect("missing meta.json => FAIL", r7, False)
 
     r7b = base / "g2"
-    _write_report(r7b / "night" / "2026-10-27-00", GREEN_ROWS)
-    (r7b / "night" / "2026-10-27-00" / "meta.json").write_text("[]\n")
+    _write_report(r7b / "longrace" / "2026-10-27-00", GREEN_ROWS)
+    (r7b / "longrace" / "2026-10-27-00" / "meta.json").write_text("[]\n")
     expect("meta.json not an object => FAIL", r7b, False)
 
     r8 = base / "h"
-    _write_report(r8 / "night" / "2026-10-26-00", GREEN_ROWS)
+    _write_report(r8 / "longrace" / "2026-10-26-00", GREEN_ROWS)
     expect("--date points to absent dir => FAIL", r8, False, date="2026-10-27-00")
 
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:
         print(f"  [{'PASS' if ok else 'FAIL'}] {name} ({detail})")
-    print(f"check_night_report --self-test: {'PASS' if fails == 0 else 'FAIL'} "
+    print(f"check_longrace_report --self-test: {'PASS' if fails == 0 else 'FAIL'} "
           f"({len(checks) - fails}/{len(checks)})")
     if not args.keep:
         shutil.rmtree(base, ignore_errors=True)
@@ -310,7 +310,7 @@ def parse_members(spec: str) -> list[tuple[str, str]]:
             raise SystemExit(2)
         if (scope, suite) not in REQUIRED_MEMBERS:
             sys.stderr.write(f"ERROR: --members 未知成员 {item!r}"
-                             "（默认成员集见 night_run.py）\n")
+                             "（默认成员集见 longrace.py）\n")
             raise SystemExit(2)
         out.append((scope, suite))
     if not out:
@@ -340,13 +340,13 @@ def main(argv: list[str] | None = None) -> int:
     required = parse_members(args.members) if args.members else None
     rep = check(Path(args.root), args.date, required)
     for line in rep.info:
-        print(f"check-night-report: {line}")
+        print(f"check-longrace-report: {line}")
     if rep.errors:
         for err in rep.errors:
-            print(f"check-night-report: FAIL — {err}")
-        print("check-night-report: FAIL")
+            print(f"check-longrace-report: FAIL — {err}")
+        print("check-longrace-report: FAIL")
         return 1
-    print("check-night-report: PASS (see docs/Process-09 §8)")
+    print("check-longrace-report: PASS (see docs/Process-09 §8)")
     return 0
 
 

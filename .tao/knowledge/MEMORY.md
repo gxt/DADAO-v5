@@ -7,7 +7,7 @@
 ## 当前交接（滚动；每次会话切换时更新，≤12 行）
 
 - **2026-11-27 基线**：
-  - **已归档**：M14（76 册）、M15（66 册）、**M16（95 册，2026-11-27）**、**M17（46 册，2026-11-27）**、**M18（73 册，2026-11-28；Linux 测试集 + K6）** → `.tao/archive/M14/`、`M15/`、`M16/`、`M17/`、`M18/`；M19（FPGA-Tiny）进行中、M20（issue 收口 + 四方差分/夜跑基准）收口中。
+  - **已归档**：M14（76 册）、M15（66 册）、**M16（95 册，2026-11-27）**、**M17（46 册，2026-11-27）**、**M18（73 册，2026-11-28；Linux 测试集 + K6）** → `.tao/archive/M14/`、`M15/`、`M16/`、`M17/`、`M18/`；M19（FPGA-Tiny）进行中、M20（issue 收口 + 四方差分/longrace基准）收口中。
   - **三方差分收口归 M20**（用户 2026-11-27）：矩阵与三方实测见 `tests/data/cfx/three-way-report.md` 与 `m20-integ-001/002`；`run_arch` 的 4 处工具链缺口已随 `m20-integ-002` 修完（`ISS-left-003` 仍记 `check_power_rtl` 参数面）。
   - **环境（2026-11-30 重放对齐，Vast 新几何后）**：qemu `34ce3010…`（`m20-qemu-004`）、gem5.opt `ac13173f…`（`m20-gem5-008`）、chipyard Vast `32e283ac…` / Tiny `20cabf1e…`（`m20-chipyard-004`）、linux 源树 `3c51cba8…`（`m20-linux-004`）、LLVM 12-01 00:45（clang `71143f9c…`、llc `58999e06…`；`m20-testcases-035` 重放+重建后）。组件补丁合入后必须「`replay_source.sh <c>`→重建→`install-host`」，否则 L2/L3 的绿红都不算证据（**这条 M20 期间被违反两次，均被 `check-patch-tree` 抓到**）。补丁集含 `defconfig.patch`/`Kconfig*` 时，重放后还须 `make linux-defconfig` 再重建（否则 `.config` 旧值 ⇒ 假重建；`m20-infra-010` 实测）。llvm 的构建目标是 **`build-mc`**（无 `build-llvm`）；`install-host` 会拉 `build-mc`，故「install rc=0」不能单独证明构建成功，须看 ninja 输出/产物 mtime。
   - **已知基线红（2026-11-30）**：L1 当前仅 `check-arch-self-test` 一项（`arch-power-001` 的 `expected.yaml` 随 Vast 几何漂移），由 `m20-testcases-029` 收口；其余（`check-patch-tree`/`check-idl` 274/274/`check-tests-index` 509/`check-interface` 89/`check-cfx-aliases`）已绿。

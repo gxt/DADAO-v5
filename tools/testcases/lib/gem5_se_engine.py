@@ -388,7 +388,11 @@ def run_gem5_se(elf, outdir, *, gem5, config, timeout, argv=(),
     # `sim_args` are simulator/configuration options of an individual case
     # (e.g. raise-race needs more thread contexts than the default, ISS-m20-380);
     # they are never a corpus expectation and the default run passes none.
-    cmd = [gem5, "--outdir", m5out, config, *sim_args, "--binary", elf,
+    # The longrace orchestrator picks the SE CPU model for its atomic/timing
+    # members through this opt-in environment variable (no default change).
+    env_args = shlex.split(os.environ.get("DADAO_GEM5_SE_SIM_ARGS", ""))
+    cmd = [gem5, "--outdir", m5out, config, *(env_args + list(sim_args)),
+           "--binary", elf,
            "--guest-stdout", guest_out, "--guest-stderr", guest_err,
            "--guest-stdin", stdin_path or os.devnull]
     if argv:

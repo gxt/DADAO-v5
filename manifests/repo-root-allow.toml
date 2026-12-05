@@ -20,6 +20,10 @@ name = ".work"
 reason = "任务工作区与构建树根（.gitignore 第 2 行）；运行期创建，按任务收尾规则清理。"
 
 [[allow]]
+name = ".longrace"
+reason = "longrace 运行期私有工作区（source/build/logs，每次启动重建）；已 gitignore，不随仓库演进。"
+
+[[allow]]
 name = ".dadao"
 reason = "安装/产物根（ADR-0016 D1，.gitignore 第 8 行）；由 install-host/build-* 生成。"
 

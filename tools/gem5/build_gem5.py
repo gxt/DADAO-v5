@@ -2,7 +2,8 @@
 """Build gem5 with the DADAO ISA (B0 skeleton).
 
 Exit codes:
-  0  gem5.opt built (``build/DADAO/gem5.opt`` under the gem5 worktree)
+  0  gem5.<variant> built (default ``build/DADAO/gem5.opt``; ``--variant
+     fast`` builds ``gem5.fast`` -- **no assertions**, optional acceleration)
   1  build failed or the worktree is not prepared (apply-series missing)
   2  build dependency missing (scons not on PATH) -- BLOCKED, not a pass
 """
@@ -124,6 +125,10 @@ def main() -> int:
     parser.add_argument("--build", type=Path,
                         default=Path(".work/build/gem5"))
     parser.add_argument("--jobs", type=int, default=8)
+    parser.add_argument("--variant", choices=("opt", "fast"), default="opt",
+                        help="gem5 build variant: opt (release+assertions, "
+                             "default) or fast (release without assertions; "
+                             "reports must label it '无断言')")
     parser.add_argument("--scons", default=os.environ.get("SCONS", "scons"))
     parser.add_argument("--no-ccache", action="store_true",
                         help="do not wrap CC/CXX with ccache")
@@ -158,7 +163,8 @@ def main() -> int:
     # Run *inside* the source tree: gem5 computes its build directory from
     # os.getcwd(), and `scons -C` is not equivalent here (it leaves the
     # target path anchored at the launch directory).
-    cmd = [scons_path, "build/DADAO/gem5.opt", f"-j{args.jobs}"]
+    target = f"build/DADAO/gem5.{args.variant}"
+    cmd = [scons_path, target, f"-j{args.jobs}"]
     env = os.environ.copy()
     # gem5's SCons runs `readCommand([CXX, '--version'])`, i.e. CC/CXX must be
     # a single executable -- never a "ccache g++" command string.  Wrap ccache
@@ -195,6 +201,9 @@ def main() -> int:
             if var in env and env[var] != real:
                 env[var] = real
     ccache_dir = env.get("CCACHE_DIR", "ccache default (global cache)")
+    print(f"build-gem5: variant: gem5.{args.variant}"
+          + (" (无断言 / no assertions -- optional acceleration only)"
+             if args.variant == "fast" else " (release + assertions)"))
     print(f"build-gem5: log: {display_path(log)}")
     print(f"build-gem5: ccache: {'on' if use_ccache else 'off'}"
           + (f" (dir={ccache_dir})" if use_ccache else ""))
@@ -209,7 +218,7 @@ def main() -> int:
               f"{display_path(log)}", file=sys.stderr)
         return 1
 
-    binary = source / "build/DADAO/gem5.opt"
+    binary = source / target
     if not binary.exists():
         print(f"build-gem5: scons returned 0 but {binary} is missing",
               file=sys.stderr)

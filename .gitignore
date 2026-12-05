@@ -1,5 +1,7 @@
 # 工作区（一次性）
 .work/
+.longrace/
+.longrace
 
 # 持久对象库（上游 bare mirror）
 .cache/
