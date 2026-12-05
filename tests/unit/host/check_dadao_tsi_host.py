@@ -114,9 +114,10 @@ class Guest:
         self.image = image
         self.last_fromhost = 0
         # The real crt writes EXIT_BLOCK before the SYS_EXIT trap; the host
-        # validates it (spec/Kaiwu §5.5/§6.2.1) and refuses an exit whose
-        # block was not written.  ``skip_exit_block`` is the reachable-FAIL
-        # injection for that check.
+        # validates it (spec/Kaiwu §5.5/§6.2.1).  ``skip_exit_block`` models
+        # a direct sys_semihost_exit call (no crt0 commit): the host accepts
+        # an all-zero block (re-arm cleared it) and commits the request, but
+        # still rejects a non-zero mismatched block.
         self.skip_exit_block = False
 
     def put_bytes(self, off: int, data: bytes) -> None:
@@ -742,14 +743,37 @@ def case_rearm(host: Path, work: Path, big: bool) -> None:
 
 
 def case_exit_block_missing(host: Path, work: Path, big: bool) -> None:
-    print("[case] SYS_EXIT before EXIT_BLOCK was written -> host rejects (FAIL)")
+    # m19-fpga-014: a direct sys_semihost_exit bypasses the crt0 `_exit`
+    # override, so EXIT_BLOCK stays 0/0.  The re-arm cleared it, so 0/0 cannot
+    # be a stale result: the host accepts the request and commits it.  A
+    # non-zero mismatched block must still be rejected (stale/corrupt commit).
+    print("[case] SYS_EXIT without EXIT_BLOCK (0/0) -> accepted and committed")
     case = Case(host, work / "no_exit_block", big)
     case.guest.skip_exit_block = True
     case.start()
     case.guest.request(0x18, [ADP_STOPPED_APPLICATION_EXIT, 0])
     rc, out, err = case.finish()
-    check("exit without EXIT_BLOCK: host rc != 0", rc != 0, "!= 0", rc)
-    check("exit without EXIT_BLOCK: explicit host error",
+    check("exit without EXIT_BLOCK: host rc == 0", rc == 0, 0, rc)
+    check("exit without EXIT_BLOCK: no host error",
+          b"before EXIT_BLOCK was written" not in err, True,
+          err.decode("utf-8", "replace").strip())
+    check("exit without EXIT_BLOCK: block committed",
+          case.image.get64(EXIT_BLOCK_OFF) == ADP_STOPPED_APPLICATION_EXIT
+          and case.image.get64(EXIT_BLOCK_OFF + 8) == 0,
+          ADP_STOPPED_APPLICATION_EXIT,
+          case.image.get64(EXIT_BLOCK_OFF))
+    case.disconnect()
+
+    print("[case] stale non-zero EXIT_BLOCK mismatch -> still rejected (FAIL)")
+    case = Case(host, work / "stale_exit_block", big)
+    case.guest.skip_exit_block = True
+    case.start()
+    case.image.put64(EXIT_BLOCK_OFF, 0xDEAD)
+    case.image.put64(EXIT_BLOCK_OFF + 8, 0xBEEF)
+    case.guest.request(0x18, [ADP_STOPPED_APPLICATION_EXIT, 0])
+    rc, out, err = case.finish()
+    check("stale EXIT_BLOCK: host rc != 0", rc != 0, "!= 0", rc)
+    check("stale EXIT_BLOCK: explicit host error",
           b"before EXIT_BLOCK was written" in err, True,
           err.decode("utf-8", "replace").strip())
     case.disconnect()

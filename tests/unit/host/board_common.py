@@ -113,7 +113,8 @@ class Board:
             self._cd = f"cd {shlex.quote(self.dir)}" if self.dir else ""
 
     def _ssh(self, cmd: str, timeout: int | None = None,
-             cd: bool = True) -> subprocess.CompletedProcess:
+             cd: bool = True,
+             timeout_exc=SetupError) -> subprocess.CompletedProcess:
         full = f"{self._cd} && {cmd}" if cd and self._cd else cmd
         try:
             # `stdin=DEVNULL`: ssh must never consume the caller's stdin (a
@@ -123,7 +124,7 @@ class Board:
                                   stdin=subprocess.DEVNULL,
                                   capture_output=True, timeout=timeout or self.timeout)
         except subprocess.TimeoutExpired as exc:
-            raise SetupError(f"ssh timed out: {cmd}: {exc}") from exc
+            raise timeout_exc(f"ssh timed out: {cmd}: {exc}") from exc
 
     def run(self, cmd: str, timeout: int | None = None) -> subprocess.CompletedProcess:
         res = self._ssh(cmd, timeout)
@@ -133,8 +134,17 @@ class Board:
         return res
 
     def run_timed(self, cmd: str, seconds: int) -> subprocess.CompletedProcess:
-        """Run under a remote `timeout` so a hung guest cannot outlive us."""
-        res = self._ssh(f"timeout {seconds}s {cmd}", timeout=seconds + 30)
+        """Run under a remote `timeout` so a hung guest cannot outlive us.
+
+        If ssh itself outlives the remote ``timeout`` budget (a guest that
+        wedged the UART can keep the channel open), that is still a *guest*
+        timeout -- the module docstring's "live link timeout" -- not a setup
+        error that must abort the whole batch (m19-fpga-014 test-raise:
+        ``timeout 120s`` fired but ssh hung, and the batch stopped at case
+        37).  The caller then drains/probes and re-programs the next case.
+        """
+        res = self._ssh(f"timeout {seconds}s {cmd}", timeout=seconds + 30,
+                        timeout_exc=RemoteTimeout)
         if res.returncode in (124, 137):
             raise RemoteTimeout(f"guest did not finish within {seconds}s")
         if res.returncode == 255:

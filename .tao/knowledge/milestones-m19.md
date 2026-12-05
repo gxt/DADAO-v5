@@ -31,13 +31,13 @@
 | m19-fpga-033 | 2026-12-05 14:56 | 4–8 h | 板级 TIMEOUT 13 例定位（gem5 已过 5 例先用 025 诊断） |
 | m19-testcases-031 | 2026-12-05 14:46 | 1–2 h | gem5 补跑 3 例未测 TIMEOUT（long-long-int、atexit、memcpy-1） |
 | m19-gem5-032 | 2026-12-05 14:46 | 4–8 h | gem5 慢/挂 5 例定位（memset/fread-fwrite/long-long/float/long-long-long） |
-| m19-fpga-014 | 2026-12-05 09:34 | 4–8 h | picolibc 上板：先重编译+离线 oracle（板级等 029 RTL 冻结/新 bitstream） |
 | m19-chipyard-029 | 2026-12-05 09:24 | 8–16 h | 控制转移拍按流水模型重排（目标/下一 IP 同拍、输入全寄存），周期表按实测重生成 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-fpga-014 | 2026-12-05 15:02 | picolibc 上板：197/197 判定（PASS 178/FAIL 0/TIMEOUT 13/NA 44）；EXIT_BLOCK 零值修复 |
 | m19-chipyard-030 | 2026-12-05 13:59 | semihosting 单形态收敛：仿真也走 hmon→tohost；Vast direct 唯一例外 |
 | m19-integ-008 | 2026-12-05 13:22 | `image_window` 200 KiB 贯通（profile/qemu/gem5/chipyard/板级 + 超窗真反例） |
 | m19-infra-004 | 2026-12-05 11:12 | 共享 Tiny/Vast sim 重建 + 固件 md5 同步（Vast hex 回灌）；四方槽 5、306 checks |
