@@ -26,13 +26,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-linux-023 | 2026-12-05 12:45 | 1 h | shell 体验修复：/init 自动展开 applet；arch 选 GENERIC_CPU_DEVICES 修 sysfs WARN |
 | m20-testcases-062 | 2026-12-05 11:19 | 4–6 h | 异步等待/轮询上界：三处无界轮询加上界 + 三平台实测（含 FPGA 时钟） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-linux-023 | 2026-12-05 12:53 | /init 自动展开 applet；arch 选 GENERIC_CPU_DEVICES（修 sysfs topology WARN） |
 | m20-testcases-061 | 2026-12-05 11:18 | picolibc 7 例 FP 根因=镜像超窗（非 FP 差异）；登记 ISS-m20-702/703 |
 | m20-gem5-020 | 2026-12-05 11:17 | 修 ISS-m20-701：异步进入重试窗口统一 4096（cfx15/cfx15_xcut），hart-003 回 gem5 |
 | m20-infra-038 | 2026-12-05 08:19 | L1 `check-root-entries`：仓库根条目白名单，名字含 `:` 一律红 |

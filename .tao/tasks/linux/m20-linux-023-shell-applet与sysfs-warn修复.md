@@ -6,7 +6,7 @@
 **可并行分片**：否（单件补记录 + 复核）
 **预估**：1 h
 **档位**：小改（复核 ≤20 min）
-**状态**：待验收
+**状态**：已验证
 **执行环境**：本地（K6 交付镜像 + qemu Vast；`make linux-shell` / `make check-linux-k6` / `make check-patch-tree` / `make linux-defconfig`）
 
 ## 背景（用户 2026-12-05 报障，主会话已修并提交 `cc154ab40`，本任务书补记录 + 复核）
@@ -54,5 +54,15 @@
 
 ## 审阅记录
 
-### 第 1 轮 reviewer 验收
-（复核者独立重跑 6 项验收标准，贴真实命令输出与退出码）
+### 第 1 轮 reviewer 验收（2026-12-05 12:45 起，reviewer 独立重跑）
+
+说明：任务 worktree/分支已不存在（代码随 `cc154ab40` 合入 master、任务书随 `25f2e101d` 合入后清理），故在仓库根 master 独立复核；前后快照 `git status --porcelain -uall` 均 0 行、diff 为空。
+
+1. 启动实测 `python3 tools/linux/boot_busybox.py --build -c '…'` rc=0：`ls /bin | wc -l` = **426**；`sed/awk/find/zcat/seq` 全 **ok**；`dmesg | grep -c "cut here"` = **0**；`/sys/devices/system/cpu/` 含 **cpu0**。
+2. `grep -c 'CONFIG_GENERIC_CPU_DEVICES=y' .work/build/linux/.config` = **1**；`make linux-defconfig` rc=0 后仍 = **1**；`arch/dadao/configs/defconfig` 与 `make_defconfig.py` grep 均无该符号（rc=1）⇒ 由 `arch/dadao/Kconfig` 的 `select` 派生，未写死。
+3. `make check-patch-tree` rc=0 → `12 patch set(s), 486 patches OK`、problem 计数 **0**；`make check-linux-k6` rc=0 → `S 21/21 C 49/49 E 4/4 R 37/37 items=111`、`111/111 passed`、`[FAIL]` **0**（注入还原后各重跑一次，均同）。
+4. 代码审查 `git show cc154ab40`：仅 2 文件；`make_initramfs.py` 只新增 2 行注释 + `busybox --install -s /bin 2>/dev/null || true`（其余行未动）；`Kconfig.patch` 只新增 4 行注释 + `select GENERIC_CPU_DEVICES`（含 patch 头 index/行数自洽），无其它 hunk。
+5. 可达 FAIL（本人独立注入）：`cp` + md5 备份后把源树 `select GENERIC_CPU_DEVICES` 注释掉 → 重建启动 → `cut here` = **1**、`WARNING: fs/sysfs/group.c:137 … swapper/0/1` **复现**、`cpu0` 消失、`.config` 该符号 0；`cp` 还原（md5 与备份逐字节相等、源树 git status 干净、注入标记 grep rc=1）→ 重建启动 `426 / 0 / cpu0` **回绿**。全程未用 checkout/restore/stash、未用 pkill、未提交 git。
+6. 两目标文件 md5 还原后与注入前快照一致（`md5sum -c` OK）。
+
+**判决：Accepted**（6 项验收标准全部由本人重跑通过；边界——不改 defconfig/busybox 配置/判据口径——均未违反）。
