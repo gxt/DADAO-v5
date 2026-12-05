@@ -481,9 +481,9 @@ def plan(members: list[matrix.Member],
         except (TypeError, ValueError):
             unprobed.append(f"{m.scope}:{m.suite} (no numeric singleton)")
             continue
-        if int(rec.get("rc", 0)) != 0:
-            unprobed.append(f"{m.scope}:{m.suite} (probe rc={rec.get('rc')})")
-            continue
+        # A probe that ran but returned rc!=0 still yields a usable wall clock
+        # (the member itself may legitimately fail).  Keep it selectable and let
+        # the member's own run report the real verdict.
         if seconds >= t:
             marathon_rows.append([m.env, m.engine, m.suite, rec.get("case", ""),
                               rec.get("seconds"), t, m.engine_class,
