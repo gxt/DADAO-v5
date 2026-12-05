@@ -1,4 +1,4 @@
-# m19-chipyard-036: rearm 恢复复位态（RF/cfx），使 one-bitstream + rearm 达到 274/274
+# m19-chipyard-036: rearm 恢复复位态（RF/cfx），使 one-bitstream + rearm 达到 275/275
 
 **模块**：chipyard
 **项目里程碑**：M19
@@ -11,7 +11,7 @@
 
 ## 背景（用户 2026-12-05 裁定 B）
 
-`m19-fpga-015` 全量 275 例在 **one-bitstream + `--rearm`** 协议下为 **PASS 263 / ENV 12 / FAIL 0**。用户裁定：**要求 rearm 协议也达到 274/274**，不接受「逐例重烧推得」的口径。
+`m19-fpga-015` 全量 275 例在 **one-bitstream + `--rearm`** 协议下为 **PASS 263 / ENV 12 / FAIL 0**。用户裁定：**要求 rearm 协议也达到 275/275**，不接受「逐例重烧推得」的口径。
 
 12 例 ENV（`ISS-m19-007`）根因：rearm 只清 mailbox/RACNT，不恢复复位态，导致下一例读到上一例残留：
 
@@ -32,7 +32,7 @@
 
 ## 验收（逐条贴真实 rc/输出）
 
-1. 修复前后对照：12 例 ENV 在 rearm 协议下 **12/12 转 PASS**；全量 275 = PASS 275/FAIL 0（或 274 子集 274/274）。
+1. 修复前后对照：12 例 ENV 在 rearm 协议下 **12/12 转 PASS**；全量 **275 = PASS 275/FAIL 0**。
 2. **可达 FAIL**：去掉修复/注入旧行为 ⇒ 12 例 ENV 重现；还原回绿。
 3. 40 例链 + 13 例慢例（600/300 s 预算）无退化；单例语义不变。
 4. 若改 RTL/固件：`check-patch-tree`（私有源根）、`--source-state`、`check-tiny-hmon`、`check-idl`、`check-chipyard-decode` 全绿；新 bitstream 记录 md5/WNS。
