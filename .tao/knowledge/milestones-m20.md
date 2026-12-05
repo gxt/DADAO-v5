@@ -34,6 +34,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-040 | 2026-12-05 15:05 | Process-07 §5e：gem5 必须 `--outdir`，禁在仓库根跑（根上出现 `m5out/` 由 `check-root-entries` 判红） |
 | m20-testcases-062 | 2026-12-05 14:47 | 轮询上界三平台实测（数据并入 qemu-011；代码方案被 swym 取代，不提交） |
 | m20-infra-039 | 2026-12-05 14:10 | qemu 内存护栏：VmRSS 超限（默认 16 GiB）留 smaps + kill |
 | m20-linux-023 | 2026-12-05 12:53 | /init 自动展开 applet；arch 选 GENERIC_CPU_DEVICES（修 sysfs topology WARN） |
