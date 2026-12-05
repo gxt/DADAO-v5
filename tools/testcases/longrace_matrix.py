@@ -104,6 +104,8 @@ def _mk(env: str, engine: str, suite: str, cmd: str, singleton_cmd: str,
         pending_dep: str = "", pending_reason: str = "",
         scope_name: str = "", always_run: bool = False) -> Member:
     wd = f"{WORK}/{env}-{engine}/{suite}"
+    cmd = f"mkdir -p {wd} && " + cmd
+    singleton_cmd = f"mkdir -p {wd} && " + singleton_cmd
     return Member(env=env, engine=engine, suite=suite, cmd=cmd,
                   singleton_cmd=singleton_cmd, engine_class=engine_class,
                   singleton_case=singleton_case,
@@ -118,7 +120,7 @@ def _mk(env: str, engine: str, suite: str, cmd: str, singleton_cmd: str,
 def _tiny_inst(engine: str, platforms: str, engine_class: str) -> Member:
     wd = f"{WORK}/tiny-{engine}/inst"
     base = (f"DADAO_TEST_PROFILE=tiny python3 tests/ee-tiny/run_inst_tiny.py"
-            f" --profile tiny --platforms {platforms} --json-out {wd}.json")
+            f" --platforms {platforms} --json-out {wd}.json")
     return _mk("tiny", engine, "inst", base,
                base + " --vectors tests/inst/01-load-store", engine_class,
                "01-load-store", "inst", singleton_basis="vectors")
@@ -171,7 +173,7 @@ def _user_suite(suite: str, driver: str, engine: str, engine_class: str,
         base = (f"{prefix}python3 {driver} --link-mode static --engine {ename}"
                 f" --jobs 48 --json-out {json_out}{extra}")
         single = base + (" --filter 'basename'" if suite == "libc-test" else
-                         (" --filter 'simd'" if suite == "llvm-ts" else
+                         (" --limit 1" if suite == "llvm-ts" else
                           " --filter 'crc32'"))
     return _mk("user", engine, suite, base, single, engine_class,
                "coremark" if suite == "ansibench" else
