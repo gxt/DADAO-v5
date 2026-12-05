@@ -27,6 +27,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-fpga-034 | 2026-12-05 15:00 | 1–2 h | 50 MHz bitstream 重建（最新 RTL：含 030/026，不含 029） |
 | m19-fpga-033 | 2026-12-05 14:56 | 4–8 h | 板级 TIMEOUT 13 例定位（gem5 已过 5 例先用 025 诊断） |
 | m19-testcases-031 | 2026-12-05 14:46 | 1–2 h | gem5 补跑 3 例未测 TIMEOUT（long-long-int、atexit、memcpy-1） |
 | m19-gem5-032 | 2026-12-05 14:46 | 4–8 h | gem5 慢/挂 5 例定位（memset/fread-fwrite/long-long/float/long-long-long） |
