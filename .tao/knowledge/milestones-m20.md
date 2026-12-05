@@ -33,6 +33,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-041 | 2026-12-05 16:18 | DDLN `X005 §9`：收尾成本被低估的三类来源 + 四条规矩（收尾单列、先跑门控、issue 二选一、标定时长） |
 | m20-qemu-010 | 2026-12-05 15:56 | 修 semihosting 阻塞读 GSList 泄漏（has_work/cpu_exec_halt 对齐），RSS 平稳 |
 | m20-infra-040 | 2026-12-05 15:05 | Process-07 §5e：gem5 必须 `--outdir`，禁在仓库根跑（根上出现 `m5out/` 由 `check-root-entries` 判红） |
 | m20-testcases-062 | 2026-12-05 14:47 | 轮询上界三平台实测（数据并入 qemu-011；代码方案被 swym 取代，不提交） |
