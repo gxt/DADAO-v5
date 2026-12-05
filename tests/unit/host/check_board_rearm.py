@@ -17,7 +17,11 @@ the board:
   4. reachable FAIL: without the MAILBOX revoke, case 2 must not start (the
      power stub sits in `power_wait` waiting for the de-assert edge);
   5. reachable FAIL: if the guest never returns to `power_wait` (halt), the
-     session above cannot run a second case (the model reports it).
+     session above cannot run a second case (the model reports it);
+  6. 40-release chain with a probe that leaks 3 call frames per release
+     (m19-chipyard-035): without a RAS reset the 22nd release dies in a RASOF
+     fault loop (RACNT reaches 63); with the reset every release starts at
+     RACNT = 0 and all 40 complete.
 
 Exit 0 iff every check passes.
 """
@@ -239,6 +243,30 @@ def session(mc, ld, bootrom: Path, power_wait: int, power_arm: int,
     return host, ok1, False, returned_ip, m.halted
 
 
+def chain_session(bootrom: Path, probe: Path, power_wait: int, power_arm: int,
+                  releases: int):
+    """Run `releases` releases of one payload; return (machine, host, done, racnt)."""
+    profile = idl_exec.load_machine_profiles().load("tiny").to_dict()
+    m = idl_exec.new_machine("tiny", bootrom=bootrom)
+    load_payload(m, probe)
+    m.ip = profile["bootrom_base"]
+    host = RearmHost(m, profile["ram_base"])
+    if not host.step_until(lambda: m.ip == power_arm, 20000):
+        return m, host, 0, []
+    entry_racnt = []
+    for k in range(releases):
+        entry_racnt.append(m.racnt)
+        host.release()
+        if not host.step_until(
+                lambda: len(host.exits) >= k + 1 and m.ip == power_wait, 400000):
+            return m, host, k, entry_racnt
+        if k + 1 < releases:
+            host.revoke()
+            if not host.step_until(lambda: m.ip == power_arm, 20000):
+                return m, host, k + 1, entry_racnt
+    return m, host, releases, entry_racnt
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--llvm-mc", required=True)
@@ -300,6 +328,22 @@ def main() -> int:
           host.exits)
     check("no-revoke: guest is parked in power_wait, not halted",
           not halted and returned_ip == power_wait, "power_wait", returned_ip)
+
+    # 3. 40-release chain, 3 leaked call frames per release (m19-chipyard-035):
+    # the power stub must start every release with a clean RegRAS.
+    probe_leak = work / "probe_leak.elf"
+    assemble(mc, ld, probe_src, probe_lds, probe_leak,
+             ("-defsym", "DADAO_SEMIHOST_TOHOST=1", "-defsym", "EXIT_CODE=0x2a",
+              "-defsym", "LEAK_CALLS=3"))
+    m, host, done, entry_racnt = chain_session(
+        bootrom, probe_leak, power_wait, power_arm, 40)
+    check("40-release chain completes", done == 40, 40, done)
+    check("40-release chain ran 40 exits", len(host.exits) == 40, 40,
+          len(host.exits))
+    check("guest never halted during the chain", not m.halted, False, m.halted)
+    check("every release starts with RACNT=0 (RAS reset on rearm)",
+          len(entry_racnt) == 40 and all(n == 0 for n in entry_racnt),
+          "40 x 0", entry_racnt[:8])
 
     print(f"check_board_rearm: {CHECKS - FAILS}/{CHECKS} checks passed")
     return 0 if FAILS == 0 else 1

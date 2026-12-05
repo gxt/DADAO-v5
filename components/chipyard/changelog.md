@@ -234,6 +234,10 @@
 
 ## M19
 
+- **2026-12-05 `m19-chipyard-035`**
+  - 摘要：**re-arm 时清零 RegRAS 元数据**（`spec/SimRISC-00 §2.4`「进程开始时 RACNT = 0」；`ISS-m19-006` 链挂死根因）。SYS_EXIT 返回复位向量不展开调用链，`call` 压入的返回地址在多次 `--rearm` 间累积；RACNT 到 63 后下一例首个 `call` 触发 RASOF，hmon 默认返回点又跳回 ENTRY ⇒ 永久故障循环（0 console / 0 tohost，新 release 也不回 power_wait）。`cfx_power_tiny.S` 在 re-arm 分支执行 `rd2ra {ra0}, {rd0}`（一次写清 RACNT + MRPTR；首次放核由硬件复位保证）。bootrom 重出（power 文本段 +4 B、hmon 1488 B 不变；镜像 md5 `42a98624…`），hex 由私有树重导（`bootrom.tiny.hex.patch` 1 文件），`tests/unit/gem5/tiny_hmon/expected.yaml` 的 `shared_bootrom_md5` 同步。验证：IDL 模型 40 例链（每例泄漏 3 个 call 帧）40/40，去掉 `rd2ra` 时第 22 例 RASOF 挂死（RACNT 0,3,…,63）；板上 034 bitstream + 探针链复现（第 22 例 RACNT=63 挂）后新 bitstream 40/40；单例语义与 13 例回归见 `m19-chipyard-035` 任务书。
+  - 执行者：engineer
+
 - **2026-12-04 `m19-chipyard-027`**
   - 摘要：**RAS 读口收敛：`ra` 回到 1 读 1 写**（`spec/SimRISC-00 §2.4`；`ISS-m19-003`，用户 2026-12-04 裁定为「实现缺陷，必须做」）。删除 `WumingRegFile` 的两个专用 tap（`raTopIdx`/`raTopData`、`raOldestIdx`/`raOldestData`）⇒ `ra` 只剩操作数读口 + 写口；`WumingRas` 新增 `topReg`/`prevTop`/`oldestReg` 三个影子寄存器：PUSH/FOLD/DEC/SPILL/REFILL 的写入值已知，软件写 `ra63`/`ra62`/当前最旧槽按物理索引写透传；POP 由 `prevTop` 恢复新栈顶，并在同一提交拍用**空闲的操作数读口**把新的 `ra62` 读回（`WumingCore` 仅在 RAS 提交拍复用该口：`rEn` 无 `sWb` 项）；`oldestReg` 在「填满回绕的 PUSH」「SPILL」「`ra0` 软写改变 RACNT」时重读 `ra[1]`/`ra[64−RACNT]`，而 POP 之后的陈旧值由下一次 62→63 的 PUSH 刷新（spill 只能从 racnt==63 进入）。模 63 索引折算随之退出读数据路径。**语义与周期不变**：55 图 + 零号探针 + cfx 探针 + 新增「RAS 影子/精确异常」探针（4 连弹、手建栈 pop/pop/D2、二次 spill 推进最旧、软写 `ra63`/`ra62` 后 fold/pop、`ra0` 重选最旧、RASOF/RASUF 后 RA 不变）与改前 RTL 逐字节相同（0 FAIL）；`arith/fma/mul/fpcvt/div` 计数不变；21 类周期 **21/21 +0**。可达 FAIL 2 路（去 `prevTop` ⇒ 4 连弹回到已弹出地址成环、红；`oldestReg` 不刷新 ⇒ 第二次 spill 重写 `ra1`、红），`cp`+md5+`touch` 还原后 sim md5 回 `529ee00d…`。综合（同 flow/同节点，base 复跑逐位相同 ⇒ flow 确定）：50 MHz **WNS +0.924**（base +1.489，TNS 均 0）、LUT **67876（−1606；synth −1441）**、FF 37655（+205）；100 MHz **WNS −4.526**（TNS −15960，只报数，交 `m19-chipyard-026`）。重开 routed checkpoint 实测 `_ras_io_topIdx`/`_ras_io_oldestIdx` 的 `FLAT_PIN_COUNT` 由 **1025 → 无此网**，三个影子 192 个 FF。**遗留**：50 MHz WNS 未达「不退化」（0.924 < 1.489；同一 `qHead→memData` 锥、logic 3.468→3.176 ns 更短、route 15.129→15.950 ns 更长，两档均 MET）。
   - 执行者：engineer

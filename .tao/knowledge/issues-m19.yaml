@@ -177,3 +177,8 @@
     （gem5 也未完成，rc=124/143/terminated）；`test-long-long-int`/`atexit`/`memcpy-1`（gem5 未测）。
     根因未定（board 侧 TSI/UART/bitstream 或 029 时序均可能）。落点：`m19-testcases-031`（补跑 3 例）、
     `m19-gem5-032`（gem5 5 例定性）、`m19-fpga-033`（板级定位 + 029 后复测）。来源：m19-fpga-014 第 1 轮复核（2026-12-05）。
+    **2026-12-05 更新（`m19-chipyard-035`）**：长 rearm 链挂死根因为 RegRAS 跨放核累积（SYS_EXIT 不展开调用链，
+    picolibc 每例留 3 帧；RACNT=63 后下一例 RASOF 永久循环）；`cfx_power_tiny.S` re-arm 分支 `rd2ra {ra0},{rd0}`
+    清 RACNT/MRPTR 已修（新 BootROM `42a98624…`，新 50 MHz bit `92116653…`）。40 例链板级 40/40；13 例按
+    300/600 s 复跑 **12 PASS + fread 1 TIMEOUT（601 s，I/O 预算）**；raise 189.9 s / memset 163 s 等均 PASS。
+    本 issue 保持 open：仅剩 fread 的 I/O 预算/缩 repeat 与慢例预算口径，不再含 rearm 链根因。

@@ -304,7 +304,8 @@ class FakeBoard:
 
     def __init__(self, *, console=b"", exit_code=0, sig=b"", desync_loads=0,
                  timeout_loads=0, probe_fails_after_timeout=False,
-                 load_stderr=b"", settle_fails=False):
+                 load_stderr=b"", settle_fails=False,
+                 timeout_stdout=b"", timeout_stderr=b""):
         self.console = console
         self.exit_code = exit_code
         self.sig = sig
@@ -313,6 +314,8 @@ class FakeBoard:
         self.probe_fails_after_timeout = probe_fails_after_timeout
         self.load_stderr = load_stderr
         self.settle_fails = settle_fails
+        self.timeout_stdout = timeout_stdout
+        self.timeout_stderr = timeout_stderr
         self.seen_timeout = False
         self.programmed = False
         self.last_settle_ms = None
@@ -351,7 +354,8 @@ class FakeBoard:
         if self.timeout_left > 0:
             self.timeout_left -= 1
             self.seen_timeout = True
-            raise RemoteTimeout("guest did not finish within 3s")
+            raise RemoteTimeout("guest did not finish within 3s",
+                                self.timeout_stdout, self.timeout_stderr)
         return SimpleNamespace(stdout=self.console, stderr=self.load_stderr,
                                returncode=self.exit_code)
 
@@ -449,14 +453,20 @@ def selftest() -> int:
     expect("desync recovered: 2 events", len(run_result.desync_events) == 2,
            run_result.desync_events)
 
-    # 7. live link timeout -> TIMEOUT (not FAIL)
-    board = FakeBoard(timeout_loads=1)
+    # 7. live link timeout -> TIMEOUT (not FAIL); the partial console/stderr
+    # captured before the kill is preserved for the next investigation.
+    board = FakeBoard(timeout_loads=1, timeout_stdout=b"partial-console",
+                      timeout_stderr=b"dadao_tsi_host: rearm: ... cleared\n")
     case = _selftest_case()
     run_result = run(board, case)
     status, detail = classify(run_result, case)
     expect("timeout: status", status == "TIMEOUT", (status, detail))
     expect("timeout: drained tty before the live probe",
            ("drain",) in board.calls, board.calls)
+    expect("timeout: partial console kept", run_result.console == b"partial-console",
+           run_result.console)
+    expect("timeout: partial stderr kept",
+           b"rearm" in run_result.stderr, run_result.stderr)
 
     # 8. timeout with a dead link -> DESYNC
     board = FakeBoard(timeout_loads=99, probe_fails_after_timeout=True)
@@ -833,6 +843,7 @@ def main() -> int:
                     "exit": run.exit, "want_exit": case.want_exit,
                     "console_len": len(run.console),
                     "console_md5": md5(run.console),
+                    "stderr_len": len(run.stderr),
                     "sig_len": len(run.sig), "sig_md5": md5(run.sig),
                     "settle_ms": run.settle_ms,
                     "wall_s": round(time.time() - started, 2)})
@@ -849,6 +860,10 @@ def main() -> int:
         workdir = work / case.name
         workdir.mkdir(parents=True, exist_ok=True)
         (workdir / "console.bin").write_bytes(run.console)
+        if run.stderr:
+            # Keep the host-side diagnostics of a TIMEOUT/DESYNC attempt: the
+            # partial console alone cannot tell "guest hung" from "host died".
+            (workdir / "stderr.txt").write_bytes(run.stderr)
         if case.want_sig is not None:
             (workdir / "sig.bin").write_bytes(run.sig)
         line = (f"[{status:6s}] {case.name} exit={run.exit}/{case.want_exit} "

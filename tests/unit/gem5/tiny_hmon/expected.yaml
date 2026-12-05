@@ -64,7 +64,10 @@ profile:
 # m19-chipyard-025 (2026-12-04): the power re-arm handshake and the shared
 # semihost_tohost client changed the same 8 KiB image (power 400 -> 412 B), so
 # the digest moved to cf101a80…; the hmon cause records are unchanged.
-shared_bootrom_md5: cf101a804ccb249f278ad509d64bd48c
+# m19-chipyard-035 (2026-12-05): the power stub clears `ra0` (RACNT/MRPTR) on
+# every re-arm so each released payload starts as a fresh process; the hmon
+# handler and the cause records are unchanged.
+shared_bootrom_md5: 42a98624687d5e7ebc93e7daef7e69dc
 
 # Not yet executable in this task:
 #   * chipyard: regenerate resources/dadao/bootrom/bootrom.tiny.hex from the

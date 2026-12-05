@@ -45,6 +45,13 @@ _start:
 	cmp.uo	rd9, rb3, rb2
 	br.nz	{rd9}?, [rb0, power_start]	@@ 不是 rearm 魔数 ⇒ 保留 0
 	set.zw	rd31, wp0, 0x0001		@@ 一例返回后的再次放核
+	@@ m19-chipyard-035：每次放核都是一个**新的用户进程**，RAS 元数据必须
+	@@ 归零（spec/SimRISC-00 §2.4：进程开始时 RACNT = 0，MemRAS 由 OS 另设）。
+	@@ 返回路径（SYS_EXIT → reset）不展开上一例的调用链，`call` 帧会在多次
+	@@ rearm 间累积；RACNT 到 63 后下一例首个 `call` 触发 RASOF，而 hmon 的
+	@@ 默认返回点又跳回 ENTRY ⇒ 永久故障循环（0 console / 0 tohost）。
+	@@ `ra0` 是唯一可写入口：清 [53:48] RACNT 与 [47:0] MRPTR。
+	rd2ra	{ra0}, {rd0}
 
 power_start:
 	@@ 常量寄存器（rd 组）

@@ -90,7 +90,19 @@ class DesyncError(RuntimeError):
 
 
 class RemoteTimeout(RuntimeError):
-    """The guest did not finish within the per-case process budget."""
+    """The guest did not finish within the per-case process budget.
+
+    ``stdout``/``stderr`` are the bytes captured before the timeout killed the
+    host process (or the remote ``timeout`` fired).  They are kept so a TIMEOUT
+    still leaves the partial console / diagnostic on disk for the next
+    investigation instead of throwing it away (m19-chipyard-035).
+    """
+
+    def __init__(self, message: str, stdout: bytes = b"",
+                 stderr: bytes = b"") -> None:
+        super().__init__(message)
+        self.stdout = stdout or b""
+        self.stderr = stderr or b""
 
 
 # ---------------------------------------------------------------------------
@@ -124,6 +136,10 @@ class Board:
                                   stdin=subprocess.DEVNULL,
                                   capture_output=True, timeout=timeout or self.timeout)
         except subprocess.TimeoutExpired as exc:
+            out = getattr(exc, "stdout", None) or b""
+            err = getattr(exc, "stderr", None) or b""
+            if timeout_exc is RemoteTimeout:
+                raise RemoteTimeout(f"ssh timed out: {cmd}: {exc}", out, err) from exc
             raise timeout_exc(f"ssh timed out: {cmd}: {exc}") from exc
 
     def run(self, cmd: str, timeout: int | None = None) -> subprocess.CompletedProcess:
@@ -146,7 +162,11 @@ class Board:
         res = self._ssh(f"timeout {seconds}s {cmd}", timeout=seconds + 30,
                         timeout_exc=RemoteTimeout)
         if res.returncode in (124, 137):
-            raise RemoteTimeout(f"guest did not finish within {seconds}s")
+            # Keep whatever the host printed before `timeout` killed it: the
+            # partial console (guest semihosting writes go straight to stdout)
+            # and the host diagnostics are the only evidence of the hang.
+            raise RemoteTimeout(f"guest did not finish within {seconds}s",
+                                res.stdout, res.stderr)
         if res.returncode == 255:
             raise SetupError("ssh transport failed (rc=255): "
                              + res.stderr.decode("utf-8", "replace")[-400:])
@@ -304,6 +324,7 @@ class CaseRun:
     exit: int | None = None
     console: bytes = b""
     sig: bytes = b""
+    stderr: bytes = b""
     desync_events: list[str] = field(default_factory=list)
     error: str = ""
     settle_ms: float | None = None  # measured after a bitstream program
@@ -386,10 +407,16 @@ def run_loaded_case(board, cfg, *, image: str, tag: str,
                     except (RemoteTimeout, DesyncError):
                         pass
                 setattr(board, "programmed", False)
+                err_text = str(exc)
+                if exc.stderr:
+                    err_text += " | stderr=" + exc.stderr.decode(
+                        "utf-8", "replace")[-400:].strip()
                 return CaseRun(status="TIMEOUT", attempts=attempt,
-                               program_log=program_log, exit=None, console=b"",
-                               sig=sig, desync_events=desync_events,
-                               error=str(exc), settle_ms=settle_ms)
+                               program_log=program_log, exit=None,
+                               console=exc.stdout, sig=sig,
+                               stderr=exc.stderr,
+                               desync_events=desync_events,
+                               error=err_text, settle_ms=settle_ms)
             console = load.stdout
             if on_load is not None:
                 on_load(load)
