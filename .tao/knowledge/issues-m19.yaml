@@ -156,7 +156,7 @@
   - chipyard
   - qemu
   milestone: M19
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M19
+  resolved_by: 'm19-spec-009（已验证）：用户 2026-12-05 裁定 ①——`guard_lo` 改为保留区（软件不得使用），不做地址解码、访问按普通 SRAM 行为；删除 spec 的「不映射 ⇒ CFXMEM」。QEMU 侧人工洞由 m19-qemu-004 删除。'
   title: '【P2】spec 的 `guard_lo`（`+0x38000`，4 KiB，「不映射 ⇒ CFXMEM」）与「主 SRAM 是连续 256 KiB、无地址翻译」的机器模型**自相矛盾**：物理上连续 SRAM 不会产生 CFXMEM，除非硬件额外做地址解码挖洞。现状：chipyard RTL 按连续窗口实现（`loadWindows` 整段 0x40000，写入 guard 正常落 SRAM，不报错）——这与物理一致；QEMU 按 spec 字面用 `ram_guard_offset/size` 在 `tlb_fill` 人工挖洞（且 16 KiB 页粒度导致漏检，ISS-m19-004），于是 `0x38FF8` 在 QEMU 启动即挂、在 RTL 不会。需用户裁定：① 改 spec——guard_lo 为「保留区、不做地址解码」（推荐，符合连续 SRAM 模型），删 QEMU 的 ram_guard；② 保留 spec 语义——RTL 增加地址解码把 0x38000..0x39000 挖成洞，并修 QEMU 逐访问判定。'
