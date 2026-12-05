@@ -9,8 +9,8 @@ total = 33
 
 [[ledger]]
 file = "issues-m19.yaml"
-open = 1
-closed = 16
+open = 0
+closed = 17
 total = 17
 
 [[ledger]]
