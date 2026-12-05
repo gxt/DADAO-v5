@@ -89,7 +89,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         validate-vectors check-spec-refs check-spec-drift check-asm-list \
         check-legality-drift check-interface validate-encoding check-opcodes-repro check-scope \
         check-rule-refs check-fp-contract check-instrinfo \
-        check-dirs check-no-residue check-manifests-guard check-cfx-aliases check-asm-prose check-lit \
+        check-dirs check-root-entries check-no-residue check-manifests-guard check-cfx-aliases check-asm-prose check-lit \
         check-idl-parse check-idl check-idl-full \
         check-cfx-alias-table check-cfx-alias-install check-cfx-vectors \
         check-lit-full \
@@ -392,6 +392,7 @@ help:
 	@echo "  make check-cfx-vectors  Re-derive the cfx MC vector encodings from opcodes.yaml + alias contract (L1; LLVM-060t)"
 	@echo "  make check-asm-list-drift  Check assembly-list drift gate (INFRA-027t)"
 	@echo "  make check-dirs      Validate install-dirs paths and symlink prefix guard"
+	@echo "  make check-root-entries  Repo-root entries must be git-tracked or whitelisted in manifests/repo-root-allow.toml (names with ':' always fail; m20-infra-038)"
 	@echo "  make check-no-residue  Detect unexpected untracked temp files"
 	@echo "  make size-report  Report added-component-file sizes (advisory, not a gate)"
 	@echo "  make check-tasks  Report tasks with filled 完成区 but status still 待验收 (advisory; --strict to fail)"
@@ -1322,7 +1323,7 @@ _locked-clean-work:
 # 两条排在 `check-temp-dirs` **之前**：它们在 `$DADAO_TMP`（`check_toolchain.py`
 # 默认建任务临时目录）下跑探针，先跑可让该目录 mtime 保持新鲜，避免陈旧临时
 # 目录误报；`check_k0.py`（L2）另行把 DADAO_TMP 指到自己的 scratch。
-_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-arch-self-test check-decodetree-repro check-qemu-forms check-dirs check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-pte-writeback check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
+_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-arch-self-test check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-pte-writeback check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
 	@$(PYTHON) tools/infra/check_issues.py
 	@$(PYTHON) -m compileall -q tools
 	@echo "repository checks (L1): PASS"
@@ -1785,6 +1786,12 @@ check-cfx-vectors:
 # manifests/install-dirs.lock.toml and scans for symlink prefix violations.
 check-dirs:
 	@$(PYTHON) tools/infra/check_dirs.py --strict-worktrees
+
+# Repository-root entry guard (m20-infra-038): every direct entry at the repo
+# root must be git-tracked or listed in manifests/repo-root-allow.toml; a name
+# containing ':' is an unconditional failure (remote `host:path` leak).
+check-root-entries:
+	@$(PYTHON) tools/infra/check_root_entries.py
 
 # ISS-389: build/install precondition -- the current task worktree must share the
 # main tree's `.work`/`.dadao`; otherwise a from-zero LLVM build fills tmpfs.

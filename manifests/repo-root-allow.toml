@@ -1,0 +1,32 @@
+schema = 1
+# 仓库根**运行期**条目白名单（m20-infra-038）。
+#
+# L1 `check-root-entries` 断言：仓库根的直接条目必须来自「git 跟踪集合 ∪ 本表」，
+# 而本表只允许**运行期**目录（预期：安装根、工作区、镜像缓存、工具元数据等）。
+# **新增运行期目录必须先加白名单，否则 L1 红。**
+# 每条必须带 `reason`，说明「为什么允许出现在仓库根且不被 git 跟踪」；不得用通配
+# 前缀放行。名字含 ':' 或 '/' 的一律被判无条件 FAIL（远端 `host:path` 误落特征，
+# 见 2026-12-04 `mkdir host:path` 事故），写进本表也不能豁免。
+# `git` 跟踪的顶层条目（如 `.tao`、`.opencode`、`components` 等）由跟踪集合自动放行，
+# 不必也不应在本表重复；本表只列**不被 git 跟踪**的运行期条目。
+# `check-root-entries` 只报告、不删除；清理由主会话按裁定执行。
+
+[[allow]]
+name = ".git"
+reason = "Git 元数据（目录或 worktree 的 gitdir 文件），任何检出/工作树都有；永不入库。"
+
+[[allow]]
+name = ".work"
+reason = "任务工作区与构建树根（.gitignore 第 2 行）；运行期创建，按任务收尾规则清理。"
+
+[[allow]]
+name = ".dadao"
+reason = "安装/产物根（ADR-0016 D1，.gitignore 第 8 行）；由 install-host/build-* 生成。"
+
+[[allow]]
+name = ".cache"
+reason = "上游 bare mirror 持久对象库（.gitignore 第 5 行）；仅在有镜像的机器上存在。"
+
+[[allow]]
+name = ".vscode"
+reason = "本地编辑器工作区设置（.gitignore 第 19 行），属个人环境配置、不入库。"
