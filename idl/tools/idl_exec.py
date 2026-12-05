@@ -135,8 +135,12 @@ SYS_WRITEC, SYS_CLOCK, SYS_EXIT, SYS_EXIT_EXTENDED = 0x03, 0x10, 0x18, 0x20
 SYS_WRITE = 0x05
 SYS_WRITE0 = 0x04
 SYS_ISERROR = 0x08
+SYS_GET_CMDLINE = 0x15
 SYS_SYNCCACHE = 0x19
 SEMIHOST_STR_MAX = 1 << 20          # SYS_WRITE0 未遇 NUL 的长度上限（显式失败）
+# SYS_GET_CMDLINE 的宿主命令行：IDL 执行器没有 guest 命令行入口，
+# 与 QEMU 未配置 `-semihosting-config arg=` 时一致，返回空串（NUL）。
+SEMIHOST_CMDLINE = ""
 ADP_STOPPED_APP_EXIT = 0x20026
 
 
@@ -1090,6 +1094,26 @@ class Machine:
             return
         if service == SYS_CLOCK:
             self.set("rd", 8, 0)
+            self.rd8_defined = True
+            self.jumped = False
+            return
+        if service == SYS_GET_CMDLINE:
+            # contract-semihosting §3：参数块〔缓冲区指针, 缓冲区长度〕；
+            # 写入 NUL 结尾命令行、参数块长度字段回写「不含 NUL 的字节数」，
+            # 返回 0；缓冲区不足 ⇒ 返回 -1（Arm Semihosting 语义）。
+            block = self.get("rb", 16) & MASK48
+            buf = self.mem.read_memory(64, block) & MASK48
+            size = self.mem.read_memory(64, block + 8)
+            cmd = SEMIHOST_CMDLINE.encode("ascii")
+            need = len(cmd) + 1
+            if size < need:
+                self.set("rd", 8, MASK64)
+            else:
+                for i, byte in enumerate(cmd):
+                    self.mem.write_memory(8, buf + i, byte)
+                self.mem.write_memory(8, buf + need - 1, 0)
+                self.mem.write_memory(64, block + 8, need - 1)
+                self.set("rd", 8, 0)
             self.rd8_defined = True
             self.jumped = False
             return
@@ -3163,6 +3187,26 @@ def self_test():
     m8._semihost(SEMIHOST_TAG)
     eq("semihost_synccache",
        (m8.get("rd", 8), m8.rd8_defined, m8.halted), (0, False, False))
+
+    # 7c. SYS_GET_CMDLINE：写参数块缓冲区 + 长度字段，返回 0；缓冲区不足 ⇒ -1
+    m9 = _mk_machine()
+    cblock = 0xFFFF_FF01_7800
+    cbuf = 0xFFFF_FF01_7000
+    m9.mem.write_memory(64, cblock, cbuf)
+    m9.mem.write_memory(64, cblock + 8, 16)
+    m9.mem.write_memory(8, cbuf, 0xAA)
+    m9.set("rb", 16, cblock)
+    m9.set("rd", 16, SYS_GET_CMDLINE)
+    m9._semihost(SEMIHOST_TAG)
+    eq("semihost_get_cmdline",
+       (m9.get("rd", 8), m9.mem.read_memory(64, cblock + 8),
+        m9.mem.read_memory(8, cbuf), m9.rd8_defined), (0, 0, 0, True))
+    m9.mem.write_memory(64, cblock + 8, 0)       # 连 NUL 都放不下
+    m9.set("rb", 16, cblock)
+    m9.set("rd", 16, SYS_GET_CMDLINE)
+    m9._semihost(SEMIHOST_TAG)
+    eq("semihost_get_cmdline_e2big",
+       (m9.get("rd", 8), m9.rd8_defined), (MASK64, True))
 
     # 8. cg3/cg4/cg5/cg6/cg7/cg15/cg16 槽位、权限与复位
     #    （spec/DADAO-12 §3.4/§3.5/§3.6/§3.7/§3.8/§4.7/§4.9）

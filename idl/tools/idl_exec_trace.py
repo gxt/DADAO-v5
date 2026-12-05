@@ -36,6 +36,8 @@ _EXIT_SERVICES = (idl_exec.SYS_EXIT, idl_exec.SYS_EXIT_EXTENDED)
 _IMPL_DEFINED_SERVICES = (idl_exec.SYS_WRITEC, idl_exec.SYS_WRITE0,
                           idl_exec.SYS_CLOCK, idl_exec.SYS_SYNCCACHE,
                           idl_exec.SYS_EXIT, idl_exec.SYS_EXIT_EXTENDED)
+# 有确定返回值的服务（`rd8 = 0` / 失败 `-1`）⇒ `rd8` 参与逐指令比对。
+_RETURN_DEFINED_SERVICES = (idl_exec.SYS_GET_CMDLINE,)
 
 
 def _counters(machine):
@@ -90,6 +92,8 @@ def build_trace(elf, bootrom, init_state=None, max_steps=2_000_000,
         service = machine.semihost_service
         if service in _IMPL_DEFINED_SERVICES:
             rd8_taint = True
+        elif service in _RETURN_DEFINED_SERVICES:
+            rd8_taint = False
         elif before["rd"][8] != after["rd"][8]:
             rd8_taint = False
         if rd8_taint:
