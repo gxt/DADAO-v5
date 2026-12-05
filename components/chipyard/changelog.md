@@ -234,6 +234,10 @@
 
 ## M19
 
+- **2026-12-06 —**
+  - 摘要：**`m19-chipyard-036` 合入补记：`bootrom.vast.hex` 同步重出**。Tiny 的 power/hmon 固件变更同样进入 Vast 镜像（hmon ELF 5800→5872 B，hex 706→708 行）；`bootrom.vast.hex.patch` 从 canonical 重导（index `7d59d0a`），共享 Vast sim 重建后 L2 的 BootROM 一致性校验回绿。
+  - 执行者：architect
+
 - **2026-12-05 `m19-chipyard-036`**
   - 摘要：**re-arm 恢复复位态（RF/RD/RB/RA + cfx 控制/权限寄存器）**（`spec/Kaiwu §5.5`/`§6.2.1`；用户 2026-12-05 裁定 B；`ISS-m19-007`）。再次放核按「新的用户进程」处理：`cfx_power` 的 re-arm 分支清零 `rd1–63`/`rb1–63`/`rf0–63`（`rf0` 写 0 = RNE/无异常）、`rd2ra {ra0},{rd0}` 清 RACNT/MRPTR，并把 cfx_power 自身 cg3 rc0–3/rc12/rc14/rc15 与 cg5 rc0–3 写回复位值；hmon 寄存器只能由 hmon 自 cfx 访问复位 ⇒ power 在 hmon 数据页 `+0x78` 置请求字，`cfx_hmon` 入口钩子在分派前把 cg3 rc0–3/rc12/rc14/rc15 与 cg15 rc2 写回复位值并清请求字（即使上一例已置位 cfxtrap/cfxreg 掩码，入口仍经 CFXTRAP/CFXPERM 到达）。只读计数器（cg7 trap/sync/async/escape_num）与 cg4 入口记录不能由软件复位，测试按入口基线取值。BootROM 重出（power 452→1304 B、hmon 1488→1564 B，镜像 md5 `b7bbee6ee42e2533bb53289667ead0e7`），hex 由私有树重导，`tiny_hmon/expected.yaml` md5 同步。验证（IDL 模型 17/17 与 40 例链 40/40；板上 12 例 ENV 链转 PASS、全量见任务书）。
   - 执行者：engineer
