@@ -29,12 +29,12 @@
 | --- | --- | --- | --- |
 | m20-qemu-011 | 2026-12-05 14:45 | 5–7 h | QEMU 建模 `swym N`（虚拟时钟 +N+1 ns，不动 icount）+ 轮询改 swym 4095/1024 |
 | m20-qemu-010 | 2026-12-05 14:11 | 4–6 h | 修 guest shell EOF 触发的 QEMU 128 MB 匿名块泄漏 |
-| m20-testcases-062 | 2026-12-05 11:19 | 4–6 h | 异步等待/轮询上界：三处无界轮询加上界 + 三平台实测（含 FPGA 时钟） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-062 | 2026-12-05 14:47 | 轮询上界三平台实测（数据并入 qemu-011；代码方案被 swym 取代，不提交） |
 | m20-infra-039 | 2026-12-05 14:10 | qemu 内存护栏：VmRSS 超限（默认 16 GiB）留 smaps + kill |
 | m20-linux-023 | 2026-12-05 12:53 | /init 自动展开 applet；arch 选 GENERIC_CPU_DEVICES（修 sysfs topology WARN） |
 | m20-testcases-061 | 2026-12-05 11:18 | picolibc 7 例 FP 根因=镜像超窗（非 FP 差异）；登记 ISS-m20-702/703 |
