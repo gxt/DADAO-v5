@@ -27,6 +27,10 @@
 3. 若根因是 025 bitstream 的时序/TSI 问题，给最小复现与修复方向；若 029 已合入，用新 bitstream 复测全部 13 例。
 4. 结论落任务书：每例「板级挂点 + 证据 + 归属」；需要登记 issue 的给编号建议。
 
+## 预算裁定（用户 2026-12-05）
+
+7 例预算不足（memset / fread-fwrite / long-long / long-long-float / long-long-long / long-long-int / memcpy-1）在 FPGA 测试时**按指令数标定扩展预算**（≥600 s），不得再用 120 s 判超时；扩展预算内完成记 PASS 并备注预算值，仍不完成才记 TIMEOUT。
+
 ## 验收（逐条贴真实 rc/输出）
 
 1. 5 例优先 + 后续例：每例板上最小复现命令、最后 console/帧统计、判定；不得把「120 s 未退」当唯一证据。
