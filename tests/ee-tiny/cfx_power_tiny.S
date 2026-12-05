@@ -33,6 +33,9 @@
 	.include "tests/shared/asm/power_rearm.inc"
 
 	.text
+	@@ 与 `cfx_hmon_tiny.S` 的 HMON_SLOT_REARM 及构建器常量同值（hmon 数据页 +0x78）
+	.equ	HMON_DATA_REARM, 0x78
+
 	.globl	_start
 
 _start:
@@ -44,14 +47,242 @@ _start:
 	set.rb	rb2, POWER_REARM_MAGIC
 	cmp.uo	rd9, rb3, rb2
 	br.nz	{rd9}?, [rb0, power_start]	@@ 不是 rearm 魔数 ⇒ 保留 0
-	set.zw	rd31, wp0, 0x0001		@@ 一例返回后的再次放核
-	@@ m19-chipyard-035：每次放核都是一个**新的用户进程**，RAS 元数据必须
-	@@ 归零（spec/SimRISC-00 §2.4：进程开始时 RACNT = 0，MemRAS 由 OS 另设）。
-	@@ 返回路径（SYS_EXIT → reset）不展开上一例的调用链，`call` 帧会在多次
-	@@ rearm 间累积；RACNT 到 63 后下一例首个 `call` 触发 RASOF，而 hmon 的
-	@@ 默认返回点又跳回 ENTRY ⇒ 永久故障循环（0 console / 0 tohost）。
-	@@ `ra0` 是唯一可写入口：清 [53:48] RACNT 与 [47:0] MRPTR。
+	@@ ---- m19-chipyard-036：rearm 恢复复位态（RF/RD/RB/RA + cfx 控制/权限）----------
+	@@ 再次放核在架构上是**新的用户进程**：硬件复位初始化的可写状态必须由
+	@@ 固件写回复位值（本 stub 是放核前唯一必执行的代码）。范围与依据（任务书
+	@@ 「复位态定义」）：RD/RB/RF 全零（rf0 写 0 = RNE/无异常，只读 NaN 位由硬件
+	@@ 固定）、ra0 的 RACNT/MRPTR 归零、cfx_power 自身的 cg3/cg5 控制/权限/
+	@@ 向量/异步掩码回复位值。SRAM/BootROM 内容与宿主维护的 MAILBOX/EXIT_BLOCK/
+	@@ tohost/fromhost 不在此列（spec/Kaiwu §5.5）；cg7 只读计数器无法写回，测试
+	@@ 按入口基线取值。hmon 的寄存器只能由 hmon 自己（自 cfx 访问）复位 ⇒ 本段
+	@@ 在 hmon 数据页 +0x78 置请求字，hmon 入口钩子执行同样的复位。
+
+	@@ RD 组全零；rd0 恒 0 且只读，跳过
+	set.zw	rd1, wp0, 0
+	set.zw	rd2, wp0, 0
+	set.zw	rd3, wp0, 0
+	set.zw	rd4, wp0, 0
+	set.zw	rd5, wp0, 0
+	set.zw	rd6, wp0, 0
+	set.zw	rd7, wp0, 0
+	set.zw	rd8, wp0, 0
+	set.zw	rd9, wp0, 0
+	set.zw	rd10, wp0, 0
+	set.zw	rd11, wp0, 0
+	set.zw	rd12, wp0, 0
+	set.zw	rd13, wp0, 0
+	set.zw	rd14, wp0, 0
+	set.zw	rd15, wp0, 0
+	set.zw	rd16, wp0, 0
+	set.zw	rd17, wp0, 0
+	set.zw	rd18, wp0, 0
+	set.zw	rd19, wp0, 0
+	set.zw	rd20, wp0, 0
+	set.zw	rd21, wp0, 0
+	set.zw	rd22, wp0, 0
+	set.zw	rd23, wp0, 0
+	set.zw	rd24, wp0, 0
+	set.zw	rd25, wp0, 0
+	set.zw	rd26, wp0, 0
+	set.zw	rd27, wp0, 0
+	set.zw	rd28, wp0, 0
+	set.zw	rd29, wp0, 0
+	set.zw	rd30, wp0, 0
+	set.zw	rd31, wp0, 0
+	set.zw	rd32, wp0, 0
+	set.zw	rd33, wp0, 0
+	set.zw	rd34, wp0, 0
+	set.zw	rd35, wp0, 0
+	set.zw	rd36, wp0, 0
+	set.zw	rd37, wp0, 0
+	set.zw	rd38, wp0, 0
+	set.zw	rd39, wp0, 0
+	set.zw	rd40, wp0, 0
+	set.zw	rd41, wp0, 0
+	set.zw	rd42, wp0, 0
+	set.zw	rd43, wp0, 0
+	set.zw	rd44, wp0, 0
+	set.zw	rd45, wp0, 0
+	set.zw	rd46, wp0, 0
+	set.zw	rd47, wp0, 0
+	set.zw	rd48, wp0, 0
+	set.zw	rd49, wp0, 0
+	set.zw	rd50, wp0, 0
+	set.zw	rd51, wp0, 0
+	set.zw	rd52, wp0, 0
+	set.zw	rd53, wp0, 0
+	set.zw	rd54, wp0, 0
+	set.zw	rd55, wp0, 0
+	set.zw	rd56, wp0, 0
+	set.zw	rd57, wp0, 0
+	set.zw	rd58, wp0, 0
+	set.zw	rd59, wp0, 0
+	set.zw	rd60, wp0, 0
+	set.zw	rd61, wp0, 0
+	set.zw	rd62, wp0, 0
+	set.zw	rd63, wp0, 0
+
+	@@ RB 组全零；rb0 读出即 IP，只读，跳过
+	set.zw	rb1, wp0, 0
+	set.zw	rb2, wp0, 0
+	set.zw	rb3, wp0, 0
+	set.zw	rb4, wp0, 0
+	set.zw	rb5, wp0, 0
+	set.zw	rb6, wp0, 0
+	set.zw	rb7, wp0, 0
+	set.zw	rb8, wp0, 0
+	set.zw	rb9, wp0, 0
+	set.zw	rb10, wp0, 0
+	set.zw	rb11, wp0, 0
+	set.zw	rb12, wp0, 0
+	set.zw	rb13, wp0, 0
+	set.zw	rb14, wp0, 0
+	set.zw	rb15, wp0, 0
+	set.zw	rb16, wp0, 0
+	set.zw	rb17, wp0, 0
+	set.zw	rb18, wp0, 0
+	set.zw	rb19, wp0, 0
+	set.zw	rb20, wp0, 0
+	set.zw	rb21, wp0, 0
+	set.zw	rb22, wp0, 0
+	set.zw	rb23, wp0, 0
+	set.zw	rb24, wp0, 0
+	set.zw	rb25, wp0, 0
+	set.zw	rb26, wp0, 0
+	set.zw	rb27, wp0, 0
+	set.zw	rb28, wp0, 0
+	set.zw	rb29, wp0, 0
+	set.zw	rb30, wp0, 0
+	set.zw	rb31, wp0, 0
+	set.zw	rb32, wp0, 0
+	set.zw	rb33, wp0, 0
+	set.zw	rb34, wp0, 0
+	set.zw	rb35, wp0, 0
+	set.zw	rb36, wp0, 0
+	set.zw	rb37, wp0, 0
+	set.zw	rb38, wp0, 0
+	set.zw	rb39, wp0, 0
+	set.zw	rb40, wp0, 0
+	set.zw	rb41, wp0, 0
+	set.zw	rb42, wp0, 0
+	set.zw	rb43, wp0, 0
+	set.zw	rb44, wp0, 0
+	set.zw	rb45, wp0, 0
+	set.zw	rb46, wp0, 0
+	set.zw	rb47, wp0, 0
+	set.zw	rb48, wp0, 0
+	set.zw	rb49, wp0, 0
+	set.zw	rb50, wp0, 0
+	set.zw	rb51, wp0, 0
+	set.zw	rb52, wp0, 0
+	set.zw	rb53, wp0, 0
+	set.zw	rb54, wp0, 0
+	set.zw	rb55, wp0, 0
+	set.zw	rb56, wp0, 0
+	set.zw	rb57, wp0, 0
+	set.zw	rb58, wp0, 0
+	set.zw	rb59, wp0, 0
+	set.zw	rb60, wp0, 0
+	set.zw	rb61, wp0, 0
+	set.zw	rb62, wp0, 0
+	set.zw	rb63, wp0, 0
+
+	@@ RF 组：rf0 的写只落舍入模式/异常状态（写 0 = 复位值 RNE/无异常），
+	@@ 其余槽整 64 位清零（rd2rf rf, rd0）
+	set.fo	rf0, 0
+	set.fo	rf1, 0
+	set.fo	rf2, 0
+	set.fo	rf3, 0
+	set.fo	rf4, 0
+	set.fo	rf5, 0
+	set.fo	rf6, 0
+	set.fo	rf7, 0
+	set.fo	rf8, 0
+	set.fo	rf9, 0
+	set.fo	rf10, 0
+	set.fo	rf11, 0
+	set.fo	rf12, 0
+	set.fo	rf13, 0
+	set.fo	rf14, 0
+	set.fo	rf15, 0
+	set.fo	rf16, 0
+	set.fo	rf17, 0
+	set.fo	rf18, 0
+	set.fo	rf19, 0
+	set.fo	rf20, 0
+	set.fo	rf21, 0
+	set.fo	rf22, 0
+	set.fo	rf23, 0
+	set.fo	rf24, 0
+	set.fo	rf25, 0
+	set.fo	rf26, 0
+	set.fo	rf27, 0
+	set.fo	rf28, 0
+	set.fo	rf29, 0
+	set.fo	rf30, 0
+	set.fo	rf31, 0
+	set.fo	rf32, 0
+	set.fo	rf33, 0
+	set.fo	rf34, 0
+	set.fo	rf35, 0
+	set.fo	rf36, 0
+	set.fo	rf37, 0
+	set.fo	rf38, 0
+	set.fo	rf39, 0
+	set.fo	rf40, 0
+	set.fo	rf41, 0
+	set.fo	rf42, 0
+	set.fo	rf43, 0
+	set.fo	rf44, 0
+	set.fo	rf45, 0
+	set.fo	rf46, 0
+	set.fo	rf47, 0
+	set.fo	rf48, 0
+	set.fo	rf49, 0
+	set.fo	rf50, 0
+	set.fo	rf51, 0
+	set.fo	rf52, 0
+	set.fo	rf53, 0
+	set.fo	rf54, 0
+	set.fo	rf55, 0
+	set.fo	rf56, 0
+	set.fo	rf57, 0
+	set.fo	rf58, 0
+	set.fo	rf59, 0
+	set.fo	rf60, 0
+	set.fo	rf61, 0
+	set.fo	rf62, 0
+	set.fo	rf63, 0
+
+	@@ ra0：RACNT = 0、MRPTR = 0（回归一个进程开始时的返回地址栈状态）
 	rd2ra	{ra0}, {rd0}
+
+	@@ cfx_power 自身：cg3 rc0-3 同步来源 mask = 0xFFFF_FFFF_FFFF_FFF7（复位值，
+	@@ 自身位忽略）；rc12 deleg 全 1；rc14 switch = 3(hypv)；rc15 向量 = BootROM
+	@@ 起始；cg5 出口意图回 0/0/全1/0（Tiny 的 cfx_power 不实现 cg15 rc2：
+	@@ 那是 cfx0-cfx3 monitor 行，写它 ⇒ CFXREG，硬件复位也无该状态可复位）
+	set.rd	rd63, 0xFFFFFFFFFFFFFFF7
+	cfx2rc	cfx_power, cg3, rc0, rd63
+	cfx2rc	cfx_power, cg3, rc1, rd63
+	cfx2rc	cfx_power, cg3, rc2, rd63
+	cfx2rc	cfx_power, cg3, rc3, rd63
+	set.rd	rd63, -1
+	cfx2rc	cfx_power, cg3, rc12, rd63
+	set.zw	rd63, wp0, 0x0003
+	cfx2rc	cfx_power, cg3, rc14, rd63
+	set.rd	rd63, BOOTROM_BASE
+	cfx2rc	cfx_power, cg3, rc15, rd63
+	set.zw	rd63, wp0, 0x0000
+	cfx2rc	cfx_power, cg5, rc0, rd63
+	cfx2rc	cfx_power, cg5, rc1, rd63
+	set.rd	rd63, -1
+	cfx2rc	cfx_power, cg5, rc2, rd63
+	set.zw	rd63, wp0, 0x0000
+	cfx2rc	cfx_power, cg5, rc3, rd63
+
+
+	@@ rd31 在 RD 组清零之后置位（clear 循环会写 rd31=0）
+	set.zw	rd31, wp0, 0x0001		@@ 一例返回后的再次放核（power_wait 用）
 
 power_start:
 	@@ 常量寄存器（rd 组）
@@ -168,11 +399,21 @@ power_copy:
 	set.rd	rd63, 0x0a0b000000000011	@@ hmon 必须保存/恢复的 rd63
 	set.rb	rb63, 0x0000000000000b0b	@@ hmon 的第二个基址寄存器（原值）
 	set.rb rb7, HMON_BASE + 0x0c00		@@ hmon 数据页基址
+
+	@@ m19-chipyard-036：再次放核时在 hmon 数据页 +0x78 置请求字，hmon 入口
+	@@ 钩子据此把 hmon 自己的 cfx 控制/权限/向量寄存器写回复位值（hmon 的
+	@@ 寄存器只能由 hmon 本身经「自 cfx 访问绕过 cfx 轴」写；power 在上一例
+	@@ 置位 cfxreg/cfxtrap 掩码后会被拒）。首次放核不置（硬件复位即复位值）。
+	br.z	{rd31}?, [rb0, power_no_rearm_req]
+	set.zw	rd12, wp0, 0x0001
+	st.o	rd12, [rb7, HMON_DATA_REARM]
+power_no_rearm_req:
 	@@ rb2rd 读当前 IP（= 本指令地址 X）；布局 rb2rd(X)/add.si(X+4)/
 	@@ st.o(X+8)/trap(X+12) ⇒ trap + 4 = X + 16。
 	rb2rd	rd4, rb0, 1
 	add.si	rd4, 16
 	st.o	rd4, [rb7, 0x18]
+
 
 	@@ ---- power -> hmon 移交（CFXTRAP；boot_magic 与表头一致）
 	@@ 构建器按镜像表的 boot_magic 字段改写下面这条指令的 immu18。
@@ -188,6 +429,7 @@ boot_magic_trap:
 	set.rb	rb13, 0x0000000000000b0b
 	cmp.uo	rd9, rb63, rb13
 	br.nz	{rd9}?, [rb0, power_park]
+	set.zw	rd12, wp0, 0x0000		@@ 还原入口零态（首放核 rd12 同为 0）
 	set.rb rb2, ENTRY
 	jump	[rb2, rd0, 0]
 

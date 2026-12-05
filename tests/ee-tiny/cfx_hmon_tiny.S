@@ -81,6 +81,7 @@
 	.equ	HMON_SLOT_RD7,        0x60
 	.equ	HMON_SLOT_RB17,       0x68
 	.equ	HMON_SLOT_RD8,        0x70	@@ tag 判定临时；正常 trap 恢复
+	.equ	HMON_SLOT_REARM,      0x78	@@ m19-chipyard-036 rearm 自复位请求（power 写 1）
 	.equ	HMON_BODY,            0x500	@@ 处理体起始（见「代码布局」）
 
 	@@ 板上 semihosting 客户端（方案 A，M19）：复用共享实现的 tohost 协议。
@@ -100,6 +101,33 @@ hmon_body:
 	set.rb	rb63, HMON_BASE + HMON_DATA	@@ 0x504/0x508 数据页基址
 	st.o	rd63, [rb63, HMON_SLOT_RD63]	@@ 0xC20 存 rd63 原值
 	st.o	rd8, [rb63, HMON_SLOT_RD8]	@@ 0xC70 存 rd8 原值（tag 判定会用它）
+
+	@@ ---- m19-chipyard-036：rearm 复位态（hmon 自复位）------------------------
+	@@ power 在 rearm 分支把数据页 +0x78 置 1；这里把 hmon 自己的 cfx 控制/权限/
+	@@ 向量/异步掩码写回复位值。必须在分派前做：上一例可能把 hmon 的 cfxtrap/
+	@@ cfxreg 掩码置位，power 侧写会被拒；而 hmon 访问自身 cfx 绕过 cfx 轴。
+	@@ 只写本 profile 实现且 RW 的行（cg3 rc0-3/rc12/rc14/rc15、cg15 rc2）；
+	@@ cg7 计数器（trap/sync/async/escape_num）与 cg4 入口记录是只读/HW 写，
+	@@ 软件无法复位，测试按入口基线取值（见任务书「复位态定义」）。
+	ld.o	rd63, [rb63, HMON_SLOT_REARM]
+	set.zw	rd8, wp0, 0x0001
+	cmp.uo	rd8, rd63, rd8
+	br.nz	{rd8}?, [rb0, hmon_cfx_rearm_done]
+	set.rd	rd63, 0x7FFFFFFFFFFFFFF7	@@ hmon 自身复位值（bit63=0 允许 power）
+	cfx2rc	cfx_hmon, cg3, rc0, rd63
+	cfx2rc	cfx_hmon, cg3, rc1, rd63
+	cfx2rc	cfx_hmon, cg3, rc2, rd63
+	cfx2rc	cfx_hmon, cg3, rc3, rd63
+	set.rd	rd63, -1			@@ deleg = 全 1
+	cfx2rc	cfx_hmon, cg3, rc12, rd63
+	cfx2rc	cfx_hmon, cg15, rc2, rd63	@@ 异步掩码 = 全 1
+	set.zw	rd63, wp0, 0x0003		@@ switch_run_mode = hypv
+	cfx2rc	cfx_hmon, cg3, rc14, rd63
+	set.rd	rd63, HMON_BASE		@@ hypv 向量 = hmon SRAM 起始
+	cfx2rc	cfx_hmon, cg3, rc15, rd63
+	set.zw	rd63, wp0, 0x0000		@@ 清请求字（随后 rd63 被 cause 读取覆盖）
+	st.o	rd63, [rb63, HMON_SLOT_REARM]
+hmon_cfx_rearm_done:
 	cfx2rd	cfx_hmon, cg4, rc4, rd63	@@ cause_id（rc4）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_ID]	@@ 0xC00
 	cfx2rd	cfx_hmon, cg4, rc3, rd63	@@ excp cause ip（rc3）

@@ -234,6 +234,10 @@
 
 ## M19
 
+- **2026-12-05 `m19-chipyard-036`**
+  - 摘要：**re-arm 恢复复位态（RF/RD/RB/RA + cfx 控制/权限寄存器）**（`spec/Kaiwu §5.5`/`§6.2.1`；用户 2026-12-05 裁定 B；`ISS-m19-007`）。再次放核按「新的用户进程」处理：`cfx_power` 的 re-arm 分支清零 `rd1–63`/`rb1–63`/`rf0–63`（`rf0` 写 0 = RNE/无异常）、`rd2ra {ra0},{rd0}` 清 RACNT/MRPTR，并把 cfx_power 自身 cg3 rc0–3/rc12/rc14/rc15 与 cg5 rc0–3 写回复位值；hmon 寄存器只能由 hmon 自 cfx 访问复位 ⇒ power 在 hmon 数据页 `+0x78` 置请求字，`cfx_hmon` 入口钩子在分派前把 cg3 rc0–3/rc12/rc14/rc15 与 cg15 rc2 写回复位值并清请求字（即使上一例已置位 cfxtrap/cfxreg 掩码，入口仍经 CFXTRAP/CFXPERM 到达）。只读计数器（cg7 trap/sync/async/escape_num）与 cg4 入口记录不能由软件复位，测试按入口基线取值。BootROM 重出（power 452→1304 B、hmon 1488→1564 B，镜像 md5 `b7bbee6ee42e2533bb53289667ead0e7`），hex 由私有树重导，`tiny_hmon/expected.yaml` md5 同步。验证（IDL 模型 17/17 与 40 例链 40/40；板上 12 例 ENV 链转 PASS、全量见任务书）。
+  - 执行者：engineer
+
 - **2026-12-05 `m19-chipyard-035`**
   - 摘要：**re-arm 时清零 RegRAS 元数据**（`spec/SimRISC-00 §2.4`「进程开始时 RACNT = 0」；`ISS-m19-006` 链挂死根因）。SYS_EXIT 返回复位向量不展开调用链，`call` 压入的返回地址在多次 `--rearm` 间累积；RACNT 到 63 后下一例首个 `call` 触发 RASOF，hmon 默认返回点又跳回 ENTRY ⇒ 永久故障循环（0 console / 0 tohost，新 release 也不回 power_wait）。`cfx_power_tiny.S` 在 re-arm 分支执行 `rd2ra {ra0}, {rd0}`（一次写清 RACNT + MRPTR；首次放核由硬件复位保证）。bootrom 重出（power 文本段 +4 B、hmon 1488 B 不变；镜像 md5 `42a98624…`），hex 由私有树重导（`bootrom.tiny.hex.patch` 1 文件），`tests/unit/gem5/tiny_hmon/expected.yaml` 的 `shared_bootrom_md5` 同步。验证：IDL 模型 40 例链（每例泄漏 3 个 call 帧）40/40，去掉 `rd2ra` 时第 22 例 RASOF 挂死（RACNT 0,3,…,63）；板上 034 bitstream + 探针链复现（第 22 例 RACNT=63 挂）后新 bitstream 40/40；单例语义与 13 例回归见 `m19-chipyard-035` 任务书。
   - 执行者：engineer

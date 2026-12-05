@@ -182,3 +182,23 @@
     清 RACNT/MRPTR 已修（新 BootROM `42a98624…`，新 50 MHz bit `92116653…`）。40 例链板级 40/40；13 例按
     300/600 s 复跑 **12 PASS + fread 1 TIMEOUT（601 s，I/O 预算）**；raise 189.9 s / memset 163 s 等均 PASS。
     本 issue 保持 open：仅剩 fread 的 I/O 预算/缩 repeat 与慢例预算口径，不再含 rearm 链根因。
+
+- id: ISS-m19-007
+  scope:
+  - chipyard
+  - fpga
+  - testcases
+  milestone: M19
+  status: closed
+  closed_in: M19
+  resolved_by: 'm19-chipyard-036（待验收）：re-arm 恢复软件可写的复位态——power 清零 rd/rb/rf、ra0 的 RACNT/MRPTR、cfx_power 的 cg3/cg5；hmon 入口钩子自复位 cg3/cg15（power 数据页 +0x78 请求字，避开上一例置位的 cfxreg/cfxtrap 掩码）。新 BootROM b7bbee6e…、新 50 MHz bit bdbf4941…。板级 one-bitstream+rearm：12 例 ENV 12/12 PASS、51 例链 51/51、40 例链 40/40、全量 275/275 PASS；旧 035 bit 复现 12/12 红；13 例慢例 12 PASS + fread 预算 TIMEOUT（与 035 同口径）。'
+  title: >-
+    【P1】`m19-fpga-015` one-bitstream + `--rearm` 下 12 例 ENV（PASS 263 / ENV 12 / FAIL 0）：
+    窄写例 `ld.t_rrii_rf`/`ldm.t_rrri_rf`/`lr.{b,t,w}.{ar,an,nn}` 依赖入口 RF/RD 零态，
+    cfx 例 `cfxtrap_deny_cfxperm`/`escape_ciii_cfx` 依赖 hmon 的 cfxtrap/cfxreg 掩码复位值。
+    根因：re-arm 只清 mailbox/RACNT，不恢复复位态，下一例读到上一例残留。落点 `m19-chipyard-036`。
+    **2026-12-05 更新（`m19-chipyard-036` 待验收）**：re-arm 恢复「软件可写的程序员可见复位态」——
+    power 清零 rd/rb/rf、ra0 的 RACNT/MRPTR，并复位 cfx_power 的 cg3/cg5 控制/权限/向量；hmon 的
+    寄存器由 hmon 入口钩子自复位（power 在数据页 +0x78 置请求字，避免上一例置位 cfxreg/cfxtrap
+    掩码后 power 写被拒）。只读计数器（cg7）/cg4 入口记录不复位，测试按基线取值。新 BootROM
+    `b7bbee6e…`、新 50 MHz bitstream `bdbf4941…`；12 例在 one-bitstream + rearm 下转 PASS（证据见任务书）。

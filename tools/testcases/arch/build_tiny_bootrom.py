@@ -109,6 +109,9 @@ HMON_SLOT_RD6 = 0x58
 HMON_SLOT_RD7 = 0x60
 HMON_SLOT_RB17 = 0x68
 HMON_SLOT_RD8 = 0x70
+# m19-chipyard-036: re-arm reset request; power writes 1, the hmon entry hook
+# restores hmon's own cfx control registers and clears it.
+HMON_SLOT_REARM = 0x78
 # e_entry jump target: the handler body (see tests/ee-tiny/cfx_hmon_tiny.lds).
 HMON_BODY = 0x500
 # entry `jump` + 15-instruction body (0x500-0x53C).
@@ -190,7 +193,7 @@ def hmon_layout_problems(hmon):
         HMON_SLOT_RETURN, HMON_SLOT_RD63, HMON_SLOT_RB63,
         HMON_SLOT_ENTRY_MASK, HMON_SLOT_RB4, HMON_SLOT_RB6,
         HMON_SLOT_RD4, HMON_SLOT_RD5, HMON_SLOT_RD6, HMON_SLOT_RD7,
-        HMON_SLOT_RB17, HMON_SLOT_RD8,
+        HMON_SLOT_RB17, HMON_SLOT_RD8, HMON_SLOT_REARM,
     }
     required = {
         (STO_RD, HMON_SLOT_RD63),
@@ -434,7 +437,8 @@ def build(args, max_segment, boot_magic, hmon_flags, out_name):
                             ("semi_rd6", HMON_SLOT_RD6),
                             ("semi_rd7", HMON_SLOT_RD7),
                             ("semi_rb17", HMON_SLOT_RB17),
-                            ("rd8", HMON_SLOT_RD8)):
+                            ("rd8", HMON_SLOT_RD8),
+                            ("rearm", HMON_SLOT_REARM)):
         if slot % 8 or slot + 8 > HMON_DATA_SIZE:
             raise BuildError("internal: data-page slot %s at +%#04x is not an "
                              "8-byte slot inside the %#x-byte page"
