@@ -6,7 +6,7 @@
  * (spec/Kaiwu/, M19 geometry):
  *   SRAM   0xffff_ff00_2000  (application body/data, R-W-X; fixed entry,
  *                            `MAIN_SRAM_BASE + 0x2000`, `kernel_reserved = 0`;
- *                            image_window = 128 KiB, +0x2000..+0x21FFF)
+ *                            image_window = 200 KiB, +0x2000..+0x33FFF)
  *
  * The BootROM (8 KiB at 0xffff_ffff_0000) and the hmon SRAM
  * (0x0fff_0000_0000) are *not* part of this ELF: the host loader only

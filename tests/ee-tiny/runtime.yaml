@@ -14,7 +14,7 @@
 # 与 `tests_inst_tiny.lds` 提供同一 entry。
 entry: 0xFFFF_FF00_2000
 sp: 0xFFFF_FF03_F000
-image_window: 0x2_0000
+image_window: 0x3_2000
 kernel_base: 0xFFFF_FF00_2000
 kernel_reserved: 0
 exit_block: 0xFFFF_FF00_0030

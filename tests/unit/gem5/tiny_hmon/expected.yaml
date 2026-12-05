@@ -30,7 +30,7 @@ profile:
   signature_base: 0xFFFF_FF00_1000
   signature_size: 0x800
   exit_block: 0xFFFF_FF00_0030
-  image_window: 0x2_0000
+  image_window: 0x3_2000
   # spec/Kaiwu: the image index table's boot_magic, patched by the
   # builder into the power stub's `trap cfx_hmon, <boot_magic>`.
   boot_magic: 0x30001

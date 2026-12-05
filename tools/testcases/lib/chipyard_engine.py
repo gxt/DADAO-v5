@@ -65,6 +65,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -73,6 +74,7 @@ _LIB_DIR = os.path.dirname(os.path.abspath(__file__))
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
 import bootrom_guard  # noqa: E402  (同目录；ISS-429 内嵌 BootROM 守卫)
+import machine_profile  # noqa: E402  (同目录；image_window/profile 真源)
 
 # 「仅窗口外不同（稀疏填充，忽略）」的统计只打一次，避免每个用例刷屏。
 _BOOTROM_NOTES = set()
@@ -186,9 +188,83 @@ def _read(path):
         return b""
 
 
+# ---------------------------------------------------------------------------
+# Loader window (spec/Kaiwu: the application image lives in
+# [entry, entry + image_window), profile truth = tests/ee-tiny/runtime.yaml)
+# ---------------------------------------------------------------------------
+_ELF_MAGIC = b"\x7fELF"
+_ELFCLASS64, _ELFDATA2MSB = 2, 2
+_PT_LOAD = 1
+
+
+class ImageWindowError(ValueError):
+    """The ELF would place bytes outside the Tiny application image window."""
+
+
+def elf_entry(elf):
+    """``e_entry`` of a DADAO ELF (big-endian ELF64)."""
+    with open(elf, "rb") as fh:
+        head = fh.read(64)
+    if head[:4] != _ELF_MAGIC:
+        raise ImageWindowError(f"{elf}: not an ELF file")
+    if head[4] != _ELFCLASS64 or head[5] != _ELFDATA2MSB:
+        raise ImageWindowError(
+            f"{elf}: expected ELFCLASS64/ELFDATA2MSB, got "
+            f"class={head[4]} data={head[5]}")
+    (entry,) = struct.unpack_from(">Q", head, 24)
+    return entry
+
+
+def check_image_window(elf, *, profile=None):
+    """Reject an ELF whose PT_LOAD segments leave [entry, entry+image_window).
+
+    The RTL `+loadmem=` loader validates against the SoC window table (the whole
+    SRAM), so it is the *driver* that states the spec-level application window
+    before a simulation is started: an over-window image is never silently run.
+    """
+    prof = profile if profile is not None else machine_profile.load("tiny")
+    entry = prof.entry
+    limit = entry + prof.image_window
+    with open(elf, "rb") as fh:
+        data = fh.read()
+    if data[:4] != _ELF_MAGIC:
+        raise ImageWindowError(f"{elf}: not an ELF file")
+    if data[4] != _ELFCLASS64 or data[5] != _ELFDATA2MSB:
+        raise ImageWindowError(
+            f"{elf}: expected ELFCLASS64/ELFDATA2MSB, got "
+            f"class={data[4]} data={data[5]}")
+    (e_phoff,) = struct.unpack_from(">Q", data, 32)
+    (e_phentsize, e_phnum) = struct.unpack_from(">HH", data, 54)
+    loadable = 0
+    for i in range(e_phnum):
+        off = e_phoff + i * e_phentsize
+        (p_type, _flags, _p_offset, _p_vaddr, p_paddr, _p_filesz, p_memsz,
+         _align) = struct.unpack_from(">IIQQQQQQ", data, off)
+        if p_type != _PT_LOAD:
+            continue
+        loadable += 1
+        start, end = p_paddr, p_paddr + p_memsz
+        if start < entry or end > limit:
+            raise ImageWindowError(
+                f"{elf}: PT_LOAD [{start:#x}, {end:#x}) leaves the Tiny "
+                f"application image window [{entry:#x}, {limit:#x})")
+    if not loadable:
+        raise ImageWindowError(f"{elf}: no PT_LOAD segment to load")
+    return True
+
+
 def run(elf, outdir, *, sim, timeout, max_cycles=DEFAULT_MAX_CYCLES,
-        cmdline=None, env_extra=None, cwd=None, verbose=False):
+        cmdline=None, env_extra=None, cwd=None, verbose=False,
+        image_window_check=None):
     """Run one ELF on the chipyard Tiny harness; return the raw observation."""
+    # Enforce the spec image window only for an ELF whose entry is the Tiny
+    # application entry; the Vast harnesses load into mode SRAMs (hmon/smon)
+    # and have no Tiny window.
+    if image_window_check is None:
+        image_window_check = (
+            elf_entry(elf) == machine_profile.load("tiny").entry)
+    if image_window_check:
+        check_image_window(elf)
     os.makedirs(outdir, exist_ok=True)
     semiout = os.path.join(outdir, "semi.out")
     log_path = os.path.join(outdir, "sim.log")

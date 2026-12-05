@@ -41,7 +41,36 @@ import hashlib
 import re
 import shlex
 import subprocess
+import sys
 from dataclasses import dataclass, field
+from pathlib import Path
+
+_REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(_REPO / "tools" / "testcases" / "lib"))
+import machine_profile  # noqa: E402
+
+# The board loads a flat image at SRAM + 0x2000 (= the fixed application
+# entry).  Its only legal extent is the profile's application image window
+# (`tests/ee-tiny/runtime.yaml`, spec/Kaiwu).  Read the value once from the
+# profile; do not hardcode 128/200 KiB here.
+IMAGE_WINDOW = machine_profile.load("tiny").image_window
+
+
+def check_image_size(path, window: int | None = None) -> int:
+    """Reject a flat image that would leave the application window.
+
+    The board loader (`--load=<image>@0x2000`) would otherwise place the tail
+    of an oversized image outside the window and the core would execute
+    whatever lands there.  This is the board's loader-side rejection; it runs
+    before the upload so a bad case never reaches the FPGA.
+    """
+    limit = IMAGE_WINDOW if window is None else window
+    size = Path(path).stat().st_size
+    if size > limit:
+        raise SetupError(
+            f"{path}: {size} bytes exceeds the {limit:#x}-byte Tiny image "
+            f"window (entry+{limit:#x}); refusing to load")
+    return size
 
 READ_RE = re.compile(r"^READ 0x([0-9a-fA-F]+) ([0-9]+) ([0-9a-fA-F]*)$")
 TRANSPORT_MARKERS = ("timed out", "tty closed", "uart: send", "uart: receive",
@@ -133,8 +162,15 @@ class Board:
         res = self._ssh(f"md5sum {shlex.quote(name)} 2>/dev/null | cut -d' ' -f1")
         return res.stdout.decode().strip() if res.returncode == 0 else ""
 
-    def stage(self, local, name: str) -> None:
-        """Upload only when the board copy differs (keeps the payload minimal)."""
+    def stage(self, local, name: str, *, check_window: bool = False) -> None:
+        """Upload only when the board copy differs (keeps the payload minimal).
+
+        ``check_window`` applies the Tiny application image window to a *case
+        payload*.  Host tools, bitstreams, TCL scripts and zero files are not
+        application images and must not be measured against it.
+        """
+        if check_window:
+            check_image_size(local)
         blob = local.read_bytes()
         if self._remote_md5(name) == md5(blob):
             return

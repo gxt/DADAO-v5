@@ -1,6 +1,6 @@
 diff --git a/configs/dadao/fs.py b/configs/dadao/fs.py
 new file mode 100644
-index 0000000..fee6149
+index 0000000..b41fb62
 --- /dev/null
 +++ b/configs/dadao/fs.py
 @@ -0,0 +1,602 @@
@@ -124,7 +124,7 @@ index 0000000..fee6149
 +        "kernel_base": 0xFFFF_FF00_2000,
 +        "kernel_reserved": 0x0,
 +        "entry": 0xFFFF_FF00_2000,
-+        "image_window": 0x2_0000,
++        "image_window": 0x3_2000,
 +        "sp": 0xFFFF_FF03_F000,
 +        "version": 0xFFFF_FF00_0000,
 +        "mailbox": 0xFFFF_FF00_0020,

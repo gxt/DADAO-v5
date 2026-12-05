@@ -1,6 +1,6 @@
 diff --git a/target/dadao/cpu.c b/target/dadao/cpu.c
 new file mode 100644
-index 0000000..c841edb
+index 0000000..4401e86
 --- /dev/null
 +++ b/target/dadao/cpu.c
 @@ -0,0 +1,754 @@
@@ -140,7 +140,7 @@ index 0000000..c841edb
 +    .kernel_base = DADAO_TINY_KERNEL_BASE,
 +    .kernel_entry = DADAO_TINY_KERNEL_ENTRY,
 +    .kernel_reserved = DADAO_TINY_KERNEL_RESERVED,
-+    .load_window_size = DADAO_TINY_IMAGE_WINDOW,   /* ENTRY + 128 KiB */
++    .load_window_size = DADAO_TINY_IMAGE_WINDOW,   /* ENTRY + 200 KiB */
 +    .bootrom_required = true,       /* spec/Kaiwu「加载与 bootrom」: fixed firmware + app */
 +    .fixed_kernel_entry = true,     /* e_entry must be MAIN_SRAM_BASE+0x2000 */
 +    .switch_run_mode_write_ignored = true,

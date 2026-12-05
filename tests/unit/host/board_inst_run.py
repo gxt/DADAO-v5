@@ -163,7 +163,7 @@ def run_case(cfg, board: Board, src: Path, record_list) -> dict:
     rec["oracle_len"] = len(want)
     rec["oracle_md5"] = md5(want)
 
-    board.stage(payload, payload.name)
+    board.stage(payload, payload.name, check_window=True)
     rec["payload"] = payload.name
     rec["payload_bytes"] = payload.stat().st_size
 

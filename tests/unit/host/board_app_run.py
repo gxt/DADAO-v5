@@ -630,6 +630,47 @@ def selftest() -> int:
     except DesyncError:
         expect("settle: host timeout rc=3 is DESYNC", True)
 
+    # 13. Board.stage: the image window applies to case payloads only.  The
+    # real stage() is exercised (no ssh: _remote_md5 and subprocess.run are
+    # replaced); a 2.3 MB host tool must upload, a 0x32001-byte payload must
+    # not.  Injecting the old unconditional check (`if True:` in stage) makes
+    # the host-tool assertion fail -- a reachable FAIL.
+    with tempfile.TemporaryDirectory(dir=tmp_root) as td:
+        root = Path(td)
+        host = root / "dadao_tsi_host"
+        host.write_bytes(b"\0" * 2_336_952)
+        payload = root / "case.bin"
+        payload.write_bytes(b"\0" * 0x1000)
+        over = root / "over.bin"
+        over.write_bytes(b"\0" * 0x32001)
+        board = Board("fire", "/srv/fpga/case")
+        board._remote_md5 = lambda name: "deadbeef"
+        uploaded = []
+        real_run = subprocess.run
+
+        def fake_run(cmd, **kw):
+            uploaded.append(cmd)
+            return SimpleNamespace(returncode=0, stderr=b"", stdout=b"")
+
+        subprocess.run = fake_run
+        try:
+            try:
+                board.stage(host, host.name)
+                board.stage(payload, "case.bin", check_window=True)
+                ok = True
+            except SetupError:
+                ok = False
+            expect("stage: host tool and small payload accepted", ok, uploaded)
+            try:
+                board.stage(over, "over.bin", check_window=True)
+                over_rejected = False
+            except SetupError:
+                over_rejected = True
+            expect("stage: over-window payload rejected", over_rejected,
+                   over.stat().st_size)
+        finally:
+            subprocess.run = real_run
+
     print(f"SELFTEST: PASS={checks - fails} FAIL={fails}")
     return 0 if fails == 0 else 1
 
@@ -750,7 +791,7 @@ def main() -> int:
         zero.write_bytes(b"\x00" * 8)
         board.stage(zero, "zero8.bin")
         for case in cases:
-            board.stage(case.image, f"{case.name}.bin")
+            board.stage(case.image, f"{case.name}.bin", check_window=True)
     except SetupError as exc:
         print(f"board_app_run: SETUP ERROR: {exc}", file=sys.stderr)
         return 2

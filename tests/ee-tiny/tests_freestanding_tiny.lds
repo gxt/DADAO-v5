@@ -15,7 +15,7 @@
  * Fixed main-SRAM slots (spec/Kaiwu; runtime-written, not in the image):
  *   EXIT_BLOCK  = MAIN_SRAM_BASE + 0x0030  (16 B, code at +0x38)
  *   SIGNATURE   = MAIN_SRAM_BASE + 0x1000  (0x800; tests/inst result buffer)
- *   ENTRY       = MAIN_SRAM_BASE + 0x2000  (image_window = 0x2_0000)
+ *   ENTRY       = MAIN_SRAM_BASE + 0x2000  (image_window = 0x3_2000)
  *   STACK       = MAIN_SRAM_BASE + 0x39000 (24 KiB, SP = +0x3F000)
  *   MemRAS      = MAIN_SRAM_BASE + 0x3F000 (4 KiB, MRPTR = +0x40000)
  *
@@ -107,6 +107,6 @@ SECTIONS
          "tiny app: _start must be the fixed entry 0xffff_ff00_2000")
   /* The image window (spec/Kaiwu) caps the whole application. */
   ASSERT(SIZEOF(.text.start) + SIZEOF(.text) + SIZEOF(.rodata) +
-         SIZEOF(.data) + SIZEOF(.bss) <= 0x20000,
-         "tiny app: sections exceed the 128 KiB image window")
+         SIZEOF(.data) + SIZEOF(.bss) <= 0x32000,
+         "tiny app: sections exceed the 200 KiB image window")
 }

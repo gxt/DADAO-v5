@@ -507,6 +507,10 @@
   - 摘要：**删除 QEMU Tiny 的 `ram_guard` 人工洞（`m19-spec-009` 用户裁定 ①：`guard_lo` 是保留区，主 SRAM 无地址解码）**。`target/dadao/{cpu.h,cpu.c,helper.c}`：删除 `DadaoProfile.ram_guard_offset/ram_guard_size`、`DADAO_TINY_GUARD_LO_SIZE` 与「guard 洞」`_Static_assert`；`tlb_fill` 的 RAM 分支、debug/semihosting 物理视图、monitor 向量可达性均不再排除 `+0x38000..0x39000`（256 KiB 连续映射，与 RTL 一致）；`hw/dadao/dadao-machine.c` 注释同步（`guard_lo` 只保留地址、映射为普通 SRAM）。`0x38FF8`/`0x39000` 写读正常。补丁 4 份改，`series` 72 不变。
   - 执行者：engineer
 
+- **2026-12-05 `m19-integ-008`**
+  - 摘要：**`image_window` 放大到 200 KiB（`m19-spec-010`）**。`target/dadao/cpu.h`：`DADAO_TINY_IMAGE_WINDOW` `0x20000`→`0x32000`（`ENTRY .. +0x33FFF`），`load_window_size` 注释同步；`target/dadao/cpu.c` 的 Tiny profile 注释 `128 KiB`→`200 KiB`。装载窗口检查仍走 `load_window_size`（ELF `[ENTRY, ENTRY+image_window)`、raw 上限），不新增旁路。补丁 2 份改，`series` 72 不变；RTL/spec/版本号未动。
+  - 执行者：engineer
+
 ## M20
 
 - **2026-11-29 `m20-qemu-001`**

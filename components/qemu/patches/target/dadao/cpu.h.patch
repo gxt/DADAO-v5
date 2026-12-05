@@ -1,6 +1,6 @@
 diff --git a/target/dadao/cpu.h b/target/dadao/cpu.h
 new file mode 100644
-index 0000000..fc4f606
+index 0000000..c9b6f5b
 --- /dev/null
 +++ b/target/dadao/cpu.h
 @@ -0,0 +1,966 @@
@@ -200,7 +200,7 @@ index 0000000..fc4f606
 +    uint64_t kernel_entry;      /* raw application entry (base+reserved) */
 +    uint64_t kernel_reserved;   /* leading zero bytes of a raw image */
 +    /* Application load window right after kernel_base (spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」:
-+     * Tiny ENTRY + image_window = 0x2000 + 0x2_0000).  A host loader segment
++     * Tiny ENTRY + image_window = 0x2000 + 0x3_2000).  A host loader segment
 +     * or a raw image may not leave it.  0 => the rest of RAM (Vast). */
 +    uint64_t load_window_size;
 +    /* Tiny: the fixed 8 KiB BootROM firmware is mandatory (spec/Kaiwu
@@ -297,7 +297,7 @@ index 0000000..fc4f606
 +#define DADAO_TINY_DUMP_SIZE        0x800ULL
 +#define DADAO_TINY_SIGNATURE_OFF    0x1000ULL
 +#define DADAO_TINY_SIGNATURE_SIZE   0x800ULL
-+#define DADAO_TINY_IMAGE_WINDOW     0x20000ULL  /* ENTRY .. +0x21FFF */
++#define DADAO_TINY_IMAGE_WINDOW     0x32000ULL  /* ENTRY .. +0x33FFF */
 +#define DADAO_TINY_GUARD_LO_OFF     0x38000ULL  /* reserved; no address decode */
 +#define DADAO_TINY_STACK_OFF        0x39000ULL
 +#define DADAO_TINY_STACK_SIZE       0x6000ULL

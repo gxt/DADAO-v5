@@ -68,8 +68,8 @@ SECTIONS
   } : image
 
   ASSERT(SIZEOF(.testdata) == 0x2000, "inst-tiny: 数据块必须恰为 0x2000 B")
-  /* 镜像窗口（spec/Kaiwu：entry 起 0x2_0000）上界；`.` = 镜像末地址 */
-  ASSERT(. <= 0xffffff002000 + 0x20000, "inst-tiny: 镜像越过 image_window")
+  /* 镜像窗口（spec/Kaiwu：entry 起 0x3_2000）上界；`.` = 镜像末地址 */
+  ASSERT(. <= 0xffffff002000 + 0x32000, "inst-tiny: 镜像越过 image_window")
 
   /DISCARD/ : {
     *(.note.GNU-stack)

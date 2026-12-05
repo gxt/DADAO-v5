@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/DadaoFsWorkload.py b/src/arch/dadao/DadaoFsWorkload.py
 new file mode 100644
-index 0000000..64715dc
+index 0000000..d0650a3
 --- /dev/null
 +++ b/src/arch/dadao/DadaoFsWorkload.py
 @@ -0,0 +1,53 @@
@@ -50,7 +50,7 @@ index 0000000..64715dc
 +    kernel_base = Param.Addr(0xFFFF_FF00_2000, "raw image load address")
 +    kernel_reserved = Param.Addr(0, "raw image reserved zero prefix")
 +    image_window = Param.Addr(
-+        0x2_0000, "Tiny application image window above kernel_base (0 = SRAM end)"
++        0x3_2000, "Tiny application image window above kernel_base (0 = SRAM end)"
 +    )
 +    reset_pc = Param.Addr(0xFFFF_FFFF_0000, "reset vector (PC = rb0)")
 +    entry = Param.Addr(0xFFFF_FF00_2000, "raw application entry")

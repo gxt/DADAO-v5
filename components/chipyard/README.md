@@ -35,8 +35,8 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   `windows = [(SRAM base, 256 KiB, entry 0xffff_ff00_2000)]` 与
   `readOnly = [BootROM, hmon SRAM]`。`e_entry` 必须恰等于窗口的固定入口；每条
   `PT_LOAD` 必须整段落在**一个**可装载窗口（Tiny 即整段 256 KiB SRAM）内，且不得与任何
-  read-only 窗口重叠；`image_window` = 128 KiB，从 entry 起算
-  `[0xffff_ff00_2000, 0xffff_ff02_2000)`（`spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」`）。
+  read-only 窗口重叠；`image_window` = 200 KiB，从 entry 起算
+  `[0xffff_ff00_2000, 0xffff_ff03_4000)`（`spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」`）。
 
 ## Tiny 无一致性 L2（`m19-chipyard-006`）
 
