@@ -29,12 +29,12 @@
 | --- | --- | --- | --- |
 | m20-infra-042 | 2026-12-05 17:30 | 8–12 h | 夜跑重建：独立 worktree/私有树 + 全平台矩阵 + 单例筛选（30/60/120 min） |
 | m20-gem5-021 | 2026-12-05 17:28 | 6–8 h | gem5 FS 启动 Linux（boot 链/console/tick 预算 + 跑通 3 个 LTP） |
-| m20-qemu-011 | 2026-12-05 14:45 | 5–7 h | QEMU 建模 `swym N`（虚拟时钟 +N+1 ns，不动 icount）+ 轮询改 swym 4095/1024 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-qemu-011 | 2026-12-05 18:52 | QEMU 建模 swym（虚拟时钟 N+1 ns）+ 轮询 swym 4095/65536 |
 | m20-infra-041 | 2026-12-05 16:18 | DDLN `X005 §9`：收尾成本被低估的三类来源 + 四条规矩（收尾单列、先跑门控、issue 二选一、标定时长） |
 | m20-qemu-010 | 2026-12-05 15:56 | 修 semihosting 阻塞读 GSList 泄漏（has_work/cpu_exec_halt 对齐），RSS 平稳 |
 | m20-infra-040 | 2026-12-05 15:05 | Process-07 §5e：gem5 必须 `--outdir`，禁在仓库根跑（根上出现 `m5out/` 由 `check-root-entries` 判红） |

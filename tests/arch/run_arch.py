@@ -534,7 +534,12 @@ def run(args) -> int:
 
     results = []
     failures = []
+    # 平台超时：成功路径 <1 s，失败路径由 timeout 兜底；RTL 实测成功 ~80 s，
+    # 默认 600 s（8x+）。`--timeout` 仍可统一覆盖（m20-qemu-011 用户裁定）。
+    platform_timeout = {"qemu": 10, "gem5": 10, "chipyard": 600}
     for platform in platforms:
+        ctx.timeout = (args.timeout if args.timeout is not None
+                       else platform_timeout[platform])
         try:
             platform_results = arch_platform.run(platform, cases, ctx)
         except arch_platform.PlatformError as exc:
@@ -872,7 +877,9 @@ def main(argv=None) -> int:
     ap.add_argument("--chipyard-sim", default=None,
                     help="Vast RTL Verilator 仿真器（缺省 = 构建树的 "
                          "WumingVastConfig）")
-    ap.add_argument("--timeout", type=int, default=180)
+    ap.add_argument("--timeout", type=int, default=None,
+                    help="所有平台统一超时（秒）；缺省按平台：qemu/gem5 10s、"
+                         "chipyard 600s（m20-qemu-011 用户裁定 2026-12-05）")
     ap.add_argument("--self-test", action="store_true",
                     help="不启动模拟器：索引/期望/驱动自检/后端 fail-closed")
     ap.add_argument("--list", action="store_true", help="打印计划表，不执行")

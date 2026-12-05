@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..f9f467e
+index 0000000..742327a
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4260 @@
+@@ -0,0 +1,4311 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -33,7 +33,10 @@ index 0000000..f9f467e
 +#include "system/runstate.h"
 +#include "system/address-spaces.h"
 +#include "system/memory.h"
++#include "qemu/seqlock.h"
++#include "system/cpu-timers-internal.h"
 +#include "exec/translation-block.h"
++#include "exec/icount.h"
 +#endif
 +#include "accel/tcg/cpu-ops.h"
 +#include "accel/tcg/cpu-loop.h"
@@ -2838,6 +2841,54 @@ index 0000000..f9f467e
 +}
 +
 +#endif /* !CONFIG_USER_ONLY */
++
++/* ===================================================================
++ * swym N (spec/SimRISC-12 §2「空转指令」; m20-qemu-011)
++ *
++ * Total architectural latency is 1 + N cycles; the test machine maps one
++ * cycle to one nanosecond of QEMU_CLOCK_VIRTUAL (see dadao_time_now_ns()
++ * below).  Advance that clock by N + 1 ns without executing extra
++ * instructions, so the raw instruction counter (icount_get_raw) and the
++ * per-TB cfx_hart cg8 rc5 counter both keep their +1 per dispatched
++ * instruction.  The clock has two sources:
++ *   - `-icount`: QEMU_CLOCK_VIRTUAL is derived from the instruction count;
++ *     the only way to move it without instructions is its bias field (the
++ *     same field icount_adjust() maintains), incremented under the vm-clock
++ *     seqlock exactly like icount_warp_rt() does.
++ *   - no icount: QEMU_CLOCK_VIRTUAL follows host monotonic time, so waiting
++ *     the N + 1 ns out is the direct way to advance it.
++ * The helper itself neither raises nor samples an interrupt, so nothing is
++ * delivered inside the 1 + N window; pending interrupts stay pending until
++ * the next QEMU TB boundary (QEMU's normal instruction-boundary granularity).
++ * =================================================================== */
++
++void helper_swym_delay(CPUDADAOState *env, uint32_t n)
++{
++#ifdef CONFIG_USER_ONLY
++    /* linux-user has no test-machine virtual clock: swym stays a NOP. */
++    (void)env;
++    (void)n;
++#else
++    const uint64_t delay_ns = (uint64_t)n + 1;
++
++    if (icount_enabled()) {
++        seqlock_write_lock(&timers_state.vm_clock_seqlock,
++                           &timers_state.vm_clock_lock);
++        qatomic_set(&timers_state.qemu_icount_bias,
++                    timers_state.qemu_icount_bias + delay_ns);
++        seqlock_write_unlock(&timers_state.vm_clock_seqlock,
++                             &timers_state.vm_clock_lock);
++        /* Let expired virtual timers (DMA completion, hart timer) run. */
++        qemu_clock_notify(QEMU_CLOCK_VIRTUAL);
++    } else {
++        uint64_t start = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
++
++        while (qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) - start < delay_ns) {
++            /* Host time advances QEMU_CLOCK_VIRTUAL 1:1 here. */
++        }
++    }
++#endif
++}
 +
 +/* ===================================================================
 + * cfx_time (cfxha 62) + single-hart cfx_hart timer (cfxha 15)

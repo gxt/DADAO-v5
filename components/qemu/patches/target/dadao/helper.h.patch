@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.h b/target/dadao/helper.h
 new file mode 100644
-index 0000000..c221237
+index 0000000..ba926f5
 --- /dev/null
 +++ b/target/dadao/helper.h
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,54 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -51,6 +51,9 @@ index 0000000..c221237
 + * trap/escape/cfx2rd/cfx2rc decode routes into these helpers, which run the
 + * DADAO-12「异常进入与异常退出」 exception-entry / exception-exit flow and the cfx register
 + * access rules.  `pc` is the address of the instruction (translate-time). */
++/* m20-qemu-011: swym N total latency = 1 + N cycles, modelled as N + 1 ns of
++ * QEMU_CLOCK_VIRTUAL (see helper.c). */
++DEF_HELPER_2(swym_delay, void, env, i32)
 +DEF_HELPER_4(cfx_trap, void, env, i32, i32, i64)
 +DEF_HELPER_4(cfx_escape, void, env, i32, i32, i64)
 +DEF_HELPER_6(cfx2rd, void, env, i32, i32, i32, i32, i64)

@@ -54,6 +54,20 @@ DMA3 = 3
 CASES = {"arch-pmem-001": ("hmon",), "arch-pmem-002": ("smon", "umon")}
 MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}
 
+# 有界轮询失败标记（`m20-qemu-011`；探针的轮询宏超 `POLL_LIMIT = 65536`
+# 次后各写唯一标记并走 `fail_exit`）。正常路径不会产生这些槽；出现即
+# 明确的「轮询上界耗尽」失败（而不是笼统的 extra-slot）。
+POLL_FAIL_MARKERS = {
+    0xBAD00004: "POLL_BUSY",
+    0xBAD00005: "POLL_PENDING",
+    0xBAD00006: "POLL_UNION",
+}
+
+
+def poll_fail_markers(recs):
+    """签名流里出现的轮询上界标记：[(marker, macro name), ...]。"""
+    return [(v, POLL_FAIL_MARKERS[v]) for v in recs if v in POLL_FAIL_MARKERS]
+
 # 真源解析/编码/符号表复用 `check_pmem`（同一份 spec 解析实现）。
 elf_symbols = base.elf_symbols
 encode = base.encode
@@ -235,6 +249,13 @@ def check(recs, expected_slots):
                              % (i, name, exp & 0xFFFFFFFFFFFFFFFF,
                                 "missing" if act is None else "0x%016x" % act))
     if len(recs) > len(expected_slots):
+        extra = recs[len(expected_slots):]
+        hits = [(v, POLL_FAIL_MARKERS[v]) for v in extra
+                if v in POLL_FAIL_MARKERS]
+        if hits:
+            fails.append("bounded poll limit hit: %s"
+                         % ", ".join("%s (0x%08x)" % (name, v)
+                                     for v, name in hits))
         fails.append("stream has %d extra slot(s): first extra 0x%016x"
                      % (len(recs) - len(expected_slots),
                         recs[len(expected_slots)]))
@@ -279,7 +300,11 @@ def self_test_slots(exp):
         fails.append("truncated stream was accepted")
     if not check(ctl + [0], exp):
         fails.append("stream with an extra slot was accepted")
-    print("  [%s] truncation / extra slot rejected"
+    for marker, name in POLL_FAIL_MARKERS.items():
+        if not check(ctl + [marker], exp):
+            fails.append("bounded-poll marker %s (0x%08x) was accepted"
+                         % (name, marker))
+    print("  [%s] truncation / extra slot / poll marker rejected"
           % ("PASS" if not fails else "FAIL"))
     for fmsg in fails:
         print("  [FAIL] %s" % fmsg)

@@ -48,7 +48,7 @@ ORACLES = {"arch-hart-003": oracle_xcut, "arch-hart-004": oracle_lrsc}
 MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}
 SRC = _HERE.with_name("cfx15.S")
 LDS = _HERE.with_name("cfx15.lds")
-TIMEOUT = 300
+TIMEOUT = 600
 
 
 class SetupError(RuntimeError):

@@ -1,9 +1,9 @@
 diff --git a/target/dadao/insn_trans/trans_ctrl.c.inc b/target/dadao/insn_trans/trans_ctrl.c.inc
 new file mode 100644
-index 0000000..7594b93
+index 0000000..37352e6
 --- /dev/null
 +++ b/target/dadao/insn_trans/trans_ctrl.c.inc
-@@ -0,0 +1,574 @@
+@@ -0,0 +1,582 @@
 +/* SPDX-License-Identifier: GPL-2.0-or-later */
 +
 +/* ── Helper: RegRAS/MemRAS push/pop (ADR-0012 D7) ──────────────────── */
@@ -359,17 +359,25 @@ index 0000000..7594b93
 + *   N  = immu18[11:0]  — delay parameter (architectural latency 1 + N)
 + *   hb = immu18[17:12] — SBZ (non-zero => ILLI, encode_sbz)
 + *
-+ * QEMU has no cycle model, so a legal `swym N` is a pure NOP.  The SBZ
-+ * rule is functional, not timing: a non-zero hb raises ILLI at translate
-+ * time with no side effect (same static shape as fence's hb check below).
++ * The SBZ rule is functional, not timing: a non-zero hb raises ILLI at
++ * translate time with no side effect (same static shape as fence's hb check
++ * below).  A legal `swym N` advances QEMU_CLOCK_VIRTUAL by N + 1 ns
++ * (helper_swym_delay) without touching the instruction counters.  The helper
++ * runs to completion inside this instruction, so no interrupt is sampled
++ * during the delay; pending interrupts are taken at the next TB boundary
++ * (QEMU's instruction-boundary granularity).
 + */
 +static bool trans_swym_oiii_imm(DisasContext *ctx, arg_misc *a)
 +{
++    uint32_t n;
++
 +    if (a->hb != 0) {
 +        gen_exception_illegal(ctx);
 +        return true;
 +    }
-+    return true;    /* swym N: NOP */
++    n = ((uint32_t)a->hc << 6) | (uint32_t)a->hd;   /* immu18[11:0] */
++    gen_helper_swym_delay(tcg_env, tcg_constant_i32(n));
++    return true;
 +}
 +
 +/* ── cfx/trap/escape (QEMU-044t): route into the SEE exception flow and the

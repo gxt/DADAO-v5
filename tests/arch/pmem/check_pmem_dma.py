@@ -195,6 +195,11 @@ def run_case(case_id, mode, args, tools, work):
     except oracle_.OracleError as exc:
         problems.append("签名流: %s" % exc)
     if got is not None:
+        # `m20-qemu-011`: bounded-poll markers are a distinct, actionable
+        # failure (the loop exhausted POLL_LIMIT=65536 iterations).
+        for marker, name in oracle.poll_fail_markers(got):
+            problems.append("bounded poll limit hit: %s (0x%08x)"
+                            % (name, marker))
         problems += oracle_.check(got, exp)
     result = {
         "case": case_id, "mode": mode, "platform": "driver",

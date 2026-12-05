@@ -115,14 +115,26 @@ __spin_\@:
 	br.nz	{\rd}?, [rb0, __spin_\@]
 .endm
 
+@@ 有界轮询（`m20-qemu-011`）：每次迭代 `swym 4095` = 4096 拍 = 4096 ns
+@@ （测试机 1 count = 1 ns），超 `POLL_LIMIT` 次写 0xBAD00006 走 `fail_exit`。
+.equ	POLL_LIMIT, 65536
+
 @@ 等 `cg15 rc5` 同时出现 TIMER 与 PMEM 两位（两源都在 hypv 置位）
 .macro POLL_UNION
+	set.rd	rd9, POLL_LIMIT
 __pollu_\@:
+	swym	4095
 	cfx2rd	cfx_hart, cg15, rc5, rd5
 	set.rd	rd6, SRC_UNION
 	and.o	rd5, rd5, rd6
 	cmp.uo	rd7, rd5, rd6
-	br.nz	{rd7}?, [rb0, __pollu_\@]
+	br.z	{rd7}?, [rb0, __polluok_\@]
+	add.si	rd9, -1
+	br.nz	{rd9}?, [rb0, __pollu_\@]
+	set.rd	rd5, 0xBAD00006
+	REC	rd5
+	jump	[rb0, fail_exit]
+__polluok_\@:
 .endm
 
 @@ ---------------------------------------------------------------------------

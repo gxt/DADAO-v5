@@ -149,22 +149,43 @@
 	PMW	3, \flags
 .endm
 
+@@ 有界轮询（`m20-qemu-011`）：每次迭代 `swym 4095` = 4096 拍 = 4096 ns
+@@ （测试机 1 count = 1 ns），超 `POLL_LIMIT` 次写唯一失败标记走 `fail_exit`。
+@@ 标记：POLL_BUSY 0xBAD00004 / POLL_PENDING 0xBAD00005 / POLL_UNION 0xBAD00006。
+.equ	POLL_LIMIT, 65536
+
 @@ 等 DMA 完成（BUSY = 0）
 .macro POLL_BUSY
+	set.rd	rd9, POLL_LIMIT
 __poll_\@:
+	swym	4095
 	PMR	4, rd5
 	set.rd	rd6, ST_BUSY
 	and.o	rd5, rd5, rd6
-	br.nz	{rd5}?, [rb0, __poll_\@]
+	br.z	{rd5}?, [rb0, __pollok_\@]
+	add.si	rd9, -1
+	br.nz	{rd9}?, [rb0, __poll_\@]
+	set.rd	rd5, 0xBAD00004
+	REC	rd5
+	jump	[rb0, fail_exit]
+__pollok_\@:
 .endm
 
 @@ 等 pending 的源位出现（DMA 在另一运行模式下完成时用）
 .macro POLL_PENDING bit
+	set.rd	rd9, POLL_LIMIT
 __pollp_\@:
+	swym	4095
 	cfx2rd	cfx_hart, cg15, rc5, rd5
 	set.rd	rd6, \bit
 	and.o	rd5, rd5, rd6
-	br.z	{rd5}?, [rb0, __pollp_\@]
+	br.nz	{rd5}?, [rb0, __pollpok_\@]
+	add.si	rd9, -1
+	br.nz	{rd9}?, [rb0, __pollp_\@]
+	set.rd	rd5, 0xBAD00005
+	REC	rd5
+	jump	[rb0, fail_exit]
+__pollpok_\@:
 .endm
 
 @@ cfx_cache 维护命令（D 侧；PA 区间 = [CACHE_PA, CACHE_PA+CACHE_SPAN)）
