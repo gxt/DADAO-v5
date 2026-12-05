@@ -1,7 +1,7 @@
-# m20-chipyard-020: semihosting 单形态收敛（仿真也走 hmon，去掉 DPI 短路开关）
+# m19-chipyard-030: semihosting 单形态收敛（仿真也走 hmon，去掉 DPI 短路开关）
 
 **模块**：chipyard
-**项目里程碑**：M20
+**项目里程碑**：M19
 **依赖**：`m20-chipyard-019`（共享 sim 重建）、`m19-integ-005`、`m19-chipyard-024/025`
 **可并行分片**：否（改 core config + sim harness）
 **预估**：8–16 h
