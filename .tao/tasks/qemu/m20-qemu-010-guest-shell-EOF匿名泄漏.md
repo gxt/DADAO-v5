@@ -132,3 +132,14 @@
 **非阻断 finding（记档，不返工）**：① 完成区 `console.c:91`（及 `cpu.c` 的 `:651/:705`）为补丁前行号，补丁后应为 98/660/714；② 完成区「pipe 空读 +100 MB/s」与 gdb 栈末两帧无归档产物，本人已分别实测（≈60 MB/s）与按代码复核，方向与结论成立；③ `run.sh` 注入段阈值 `≥300000 kB/10 s`（30 MB/s）低于验收「~100 MB/s」口径，本人实测 88.8–91.1 MB/s 满足验收，阈值建议后续对齐。
 
 **判决：Accepted** —— 验收标准 1–7 在本人重跑下全部满足，硬约束无违反（本判决只作 engineer 达标证据，终审归 architect）。
+
+**并发第二实例独立复核（2026-12-05 17:15 追加，与上文判决一致）**：本任务第 1 轮出现**两个 reviewer 实例并行**（本实例 14:38 起独立重跑、另一实例 15:05 起写入上文记录；违反「同一任务同一时刻只允许一个 reviewer」，记档供主会话核查派单）。上文记录已由 architect 于 15:53 合入（`7bdf2e7a1`），任务 worktree 与分支已删；本实例**不新开轮次、不改写上文**，只追加本人自己的证据：
+
+- **重跑**：仓库根执行运行期证据目录内 `run.sh`（`DURATION=300 GATES=1`）→ 退出码 `0`、`failures=0`、`[PASS]` 18/`[FAIL]` 0（含 5 门控 `rc=0`）；注入段 `+898 848 kB/10 s` + 5 个 128 MB `rw-p` 块；固定段 300 采样 `min 65 932 / max 81 140 / span 15 208 kB`（该归档输出随后被并行实例的重跑覆盖，本人首读输出在会话内留档，两次跑均绿）。主工作树执行同一脚本 → `rc=2`（仓库根判据有效）。
+- **独立注入**（本人 `cp` 备份 + md5，非采信自检）：`has_work` 改回 `return true` 且去掉 `console.c` 去重/`g_slist_free` ⇒ `stdin=/dev/null` 10 s `65 972→933 200 kB`（5 块）、**保持打开的 pipe** 10 s `65 860→954 704 kB`（5 块）；`cp` 还原 ⇒ 两文件 md5 与备份逐字相等、私有源 `git status` 空，重建后 15 s 仅暖机 `+15 216 kB`、0 块，5 s CPU tick 增量 `0`（0%）。
+- **根因独立复现**：本人 gdb 直启 + `mmap` 断点，栈 `g_malloc → g_slist_prepend → qemu_semihosting_console_block_until_ready (console.c:91) → qemu_semihosting_console_read → console_read → do_common_semihosting → dadao_cpu_do_interrupt (helper.c:305)`，`console.sleeping_cpus` `0 → 2 074 246`（归档为 2 074 252 → 3 122 826 → 5 219 975）；读码核实 `.has_work` 与 `.cpu_exec_halt` 同挂一个函数、`include/accel/tcg/cpu-ops.h` 要求二者同值、`cpu_handle_halt` 见真即清 `halted`、`cpu_thread_is_idle` 见真不进 `qemu_cond_wait` ⇒ 自旋重执行 `SYS_READC`；DADAO 只投递 `CPU_INTERRUPT_HARD`（`helper.c:3309/3311`），DADAO 侧 `halted=1` 仅 semihosting console 一处、console 唤醒直接清 `halted`+kick ⇒ `cpu_test_interrupt(HARD)` 不漏必要唤醒；`g_slist_free` 在 `console_read` 的 `foreach` 之后、BQL 内、随后置 NULL ⇒ 无 UAF、无双唤醒。
+- **兜底与门控**：坏二进制 + 打开的 pipe 同样 `+888 844 kB/10 s`（5 块）⇒ 仅改 stdin 不能止漏，`rss_guard.console_stdin`（qemu→`PIPE`、其它→`DEVNULL`，实测 `-1`/`-3`）确为防护非修复；`boot_busybox --command` 退出码 `0` 且 guest 输出命中；`check_issues.py`、`check-component-changelog`（44/44）、`check-knowledge-refs` 均 `0`；本任务私有构建残留 qemu 进程 `0`。
+- **快照对账**：验前/验后 `git status -uall` 逐行相同、7 个交付文件 md5 验前 = 验后 = 合入 `7bdf2e7a1` 逐字节一致；未动 `spec/`、`.tao/contracts`、版本号；无 `pkill -f`、无 `checkout/restore/stash`、未提交 git。
+- **非阻断**：① 合入前在任务分支跑全仓口径 `make check-patch-tree` 得 4 problem（分支补丁 vs 共享源 master 旧补丁集），与任务书「合并后 replay」口径一致，合入后主树实测 `0 problem / 486 patches OK`；② 上文「gdb 栈末两帧未截到」可放宽——归档日志与本人 gdb 均含 `do_common_semihosting → dadao_cpu_do_interrupt` 两帧。
+
+**判决：Accepted（并发第二实例，与上文一致；本判决只作 engineer 达标证据，终审归 architect）**
