@@ -2823,3 +2823,39 @@
 
     【M20-11-30 复核 d：**待裁**——SYS_ELAPSED/TICKFREQ 时基：QEMU 返宿主时钟、gem5/chipyard 返仿真 tick（m19-integ-001 4/4 归因）。选项：A 契约明确允许宿主时钟，测试侧改按指令数/周期自检；B 契约要求仿真时基，QEMU 改为仿真 tick】
     【m20-integ-013 测试侧闭合：ansibench 判据改为功能标记 + time-valid/time-short 分类 + 同运行相对量；QEMU/gem5 同判据 PASS。契约侧由 m20-integ-012 定稿（本 issue 与其协同关闭）。】
+- id: ISS-m20-702
+  scope:
+  - chipyard
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P2】Kaiwu-Tiny 装载窗口口径不一致（实现跟踪）：用户 2026-12-05 已裁定 `image_window`
+    放大到 **200 KiB（0x3_2000）**，`m19-spec-010` 改 spec、`m19-integ-008` 把值贯通
+    profile/QEMU/gem5/构建器并给 chipyard/板级**新增**超窗拒绝。实测 7 例 picolibc FP 数学
+    （`test-sin`/`test-sincos-sin`/`test-ccos`/`test-ccosh`/`test-csin`/`test-csinh`/`test-ctan`）
+    的 ELF `p_memsz` 为 146,904–173,432 B：旧 128 KiB 下 QEMU 报 `PT_LOAD ... outside the
+    loadable windows`（exit 1）、gem5 fatal `outside the Tiny image window
+    [0xffffff002000,0xffffff022000)`（rc 125）；chipyard `+loadmem` 的 Tiny 窗口是整段
+    256 KiB SRAM（`DadaoConfigs.scala` 的 `LoadWindow(size=sramSize)`），7/7 接受并逐字节
+    回读一致，板级同此行为（故板上 exit=0）。200 KiB 后 7 例合法（最大镜像 `test-cpow`
+    197,440 B，余 7.2 KiB）；剩余工作：贯通后验证 7 例在 QEMU/gem5 装载并运行，且
+    chipyard/板级对 >200 KiB 镜像**显式拒绝**。`contract-elf §6.1.2` 的 Tiny “8 MiB SRAM”
+    也需同笔订正。来源：m20-testcases-061（2026-12-05）。
+
+- id: ISS-m20-703
+  scope:
+  - idl
+  - testcases
+  milestone: M20
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P2】IDL 执行器缺 semihosting `SYS_GET_CMDLINE(0x15)`：picolibc `crt0-semihost` 启动即调用，
+    7 例 picolibc 数学测试在 IDL 上一条 FP 指令未执行就 `ExecError: semihosting service 0x15
+    未实现（contract-semihosting §3）`，使 IDL 无法参与这些用例的四方差分（不是复数/NaN
+    语义缺口）。需按 `contract-semihosting` 补 0x15（空命令行时 argc=1、argv[0] 可为空串）
+    并加自检。来源：m20-testcases-061（2026-12-05）。
