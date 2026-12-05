@@ -737,8 +737,9 @@ jump_retry:
 	@@ 重试窗口要覆盖平台从「读 cycle」到「jump 目标边界」的开销：QEMU icount
 	@@ ≈ 每指令 1 cycle、RTL 流水线更短，旧的 64 够用；gem5 timing 的每次取指
 	@@ 走 timed memory（cycle table: mem 7 + xbar 2，实测 13 cycle/指令），
-	@@ 本段 6 条指令 ⇒ 约 91 cycle。窗口取 128（有余量，仍是有界失败）。
-	set.rd	rd7, 128
+	@@ 本段 6 条指令 ⇒ 约 91 cycle。取 4096（安全上限，最坏代价
+	@@ ≈4096×13 cycle≈53k cycle 毫秒级，仍是有界失败）。
+	set.rd	rd7, 4096
 	br.eq {rd13, rd7}?, [rb0, jump_fail]
 	add.si	rd9, 1			@@ 晚一个 cycle
 	WCFX_IMM cfx_hart, cg16, rc0, 1

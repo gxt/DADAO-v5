@@ -2256,9 +2256,12 @@
   - gem5
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: m20-gem5-020（2026-12-05：根因非 gem5 投递点——timing 每次取指走 timed
+    memory（实测 16 cycle/指令），读 cycle→jump 目标约 80 cycle，载体 64 次重试窗口
+    未覆盖；修法为 `cfx15_xcut.S` 窗口 64→4096、同族 `cfx15.S` 128→4096（用户裁定统一，
+    判据不变），timing 32/32 PASS，003 加回 gem5 代表集）
   title: >-
     【P2】gem5 `--cpu-type timing` 下异步进入未在 `jump` 目标边界命中：`arch-hart-003`
     的 64 次 cycle 偏移搜索全落空（slot26=`0xBAD00002`，27–31 未写），而同一载体在

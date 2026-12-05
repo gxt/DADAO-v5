@@ -475,6 +475,8 @@
   profiles:
   - vast
   level: full
+  smoke_platforms:
+  - gem5
   requires:
   - qemu
 # S3 `lr`→异步中断进入→`sc`（m20-testcases-026）：`lr` 置保留标记后，TIMER
@@ -485,9 +487,11 @@
 # 只出 user（UMON）实例；同步四路径已由 `tests/inst/12-misc/sc.b.nn_orrr_rd.S`
 # 点 22–25 覆盖，本件不重复。
 # gem5 / chipyard 的 smoke 异步中断代表例（`m20-testcases-060`）：两个平台的 smoke
-# 此前都缺异步中断面（QEMU 由 `arch-hart-001` 覆盖），本件以 `lr`→进入→`sc` 补上；
-# `arch-hart-003` 的精确点搜索在 gem5 上未命中（64 次 cycle 偏移重试仍无 jump
-# 目标边界进入），改用本件。
+# 此前都缺异步中断面（QEMU 由 `arch-hart-001` 覆盖），本件以 `lr`→进入→`sc` 补上。
+# `arch-hart-003` 的 gem5 精确点失败已由 `m20-gem5-020` 定位并修复（载体重试窗口
+# 64→4096，覆盖 timing 的 timed-fetch 节奏），003 亦加回 gem5 代表集：两件语义面
+# 不同（003 跨模式进入-ack-返回/精确点，004 lr→进入→sc），timing 实测各 <1 s，
+# 故并存而不二选一。
 - id: arch-hart-004
   file: arch/hart/check_hart.py
   kind: driver

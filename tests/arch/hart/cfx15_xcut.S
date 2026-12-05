@@ -303,7 +303,12 @@ jump_target:
 
 jump_retry:
 	add.si	rd13, 1
-	set.rd	rd7, 64
+	@@ 重试窗口要覆盖平台从「读 cycle」到「jump 目标边界」的取指开销。反汇编
+	@@ jump_arm=0x1004e0、读 cycle=0x1004e4、jump=0x1004fc、目标=0x100500
+	@@ （`set.rb` 展开 3 条），读→目标共 7 个取指间隔；二分实测 64 FAIL /
+	@@ 96 FAIL / 112 PASS ⇒ 需 ∈(96,111]。取 4096（安全上限，最坏代价
+	@@ ≈4096×16 cycle≈65k cycle 毫秒级，仍是有界失败、不降低精确点判据）。
+	set.rd	rd7, 4096
 	br.eq	{rd13, rd7}?, [rb0, jump_fail]
 	add.si	rd12, 1
 	jump	[rb0, jump_arm]
