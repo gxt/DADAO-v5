@@ -130,6 +130,9 @@ INIT_SCRIPT = (
     b"mount -t sysfs sysfs /sys || { echo \"DADAO initramfs: mount /sys failed (rc=$?)\" >&2; exit 1; }\n"
     b"mount -t tmpfs -o size=16m tmpfs /tmp || { echo \"DADAO initramfs: mount /tmp failed (rc=$?)\" >&2; exit 1; }\n"
     b"grep -q ' /dev devtmpfs ' /proc/mounts || { mount -t devtmpfs devtmpfs /dev || { echo \"DADAO initramfs: mount /dev failed (rc=$?)\" >&2; exit 1; }; }\n"
+    b"# Expand every busybox applet into /bin as symlinks so the shell works\n"
+    b"# without the user running `busybox --install` by hand (user 2026-12-05).\n"
+    b"busybox --install -s /bin 2>/dev/null || true\n"
     b"echo \"DADAO initramfs: /init -> busybox sh\"\n"
     b"exec /bin/sh\n"
 )
