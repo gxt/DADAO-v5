@@ -58,6 +58,7 @@ _REPO_ROOT = _HERE.parents[1]
 sys.path.insert(0, str(_HERE))
 sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
 import longrace_matrix as matrix  # noqa: E402
+import longrace_sched  # noqa: E402
 import report_io  # noqa: E402
 import writer_guard  # noqa: E402
 
@@ -164,6 +165,11 @@ def collect_cases(schema: str, path: Path) -> list[dict]:
         doc = json.loads(path.read_text())
     except (OSError, json.JSONDecodeError):
         return []
+    return collect_cases_doc(schema, doc)
+
+
+def collect_cases_doc(schema: str, doc: dict) -> list[dict]:
+    """Same as :func:`collect_cases` but from an already-parsed JSON doc."""
     rows: list[dict] = []
     if schema == "inst":
         for rec in doc.get("records", []):
@@ -208,6 +214,30 @@ def collect_cases(schema: str, path: Path) -> list[dict]:
         for rec in doc.get("cases", []):
             rows.append({"case": rec.get("id", "?"), "wall_s": None,
                          "verdict": rec.get("verdict", "?")})
+    return rows
+
+
+def _verdict_for_rc(rc: int) -> str:
+    return "PASS" if rc == 0 else ("TIMEOUT" if rc == TIMEOUT_RC else "FAIL")
+
+
+def _rec_case_rows(rec: dict) -> list[dict]:
+    """Normalise a worker record's ``cases`` to ``{case,wall_s,verdict}``.
+
+    The l3 worker emits ``id``/``ok``/``verdict``; the schema-aware fallback
+    (``collect_cases_doc``) emits ``case``/``verdict``.  Both are accepted so a
+    member-level run still fills ``cases.tsv`` on an empty first round.
+    """
+    rows: list[dict] = []
+    for c in rec.get("cases") or []:
+        cid = c.get("id", c.get("case"))
+        if not cid:
+            continue
+        verdict = c.get("verdict") or ("PASS" if c.get("ok") else
+                                       ("TIMEOUT" if c.get("timeout")
+                                        else "FAIL"))
+        rows.append({"case": cid, "wall_s": c.get("wall_s"),
+                     "verdict": verdict})
     return rows
 
 
@@ -618,41 +648,14 @@ def _write_tsv(path: Path, header: list[str], rows: list[list]) -> None:
     path.write_text("\n".join(lines) + "\n")
 
 
-def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
-              run_keys: set[tuple[str, str]] | None,
-              thresholds: dict[str, int], budget_s: int,
-              prebuild_dir: Path | None, singleton_source: str,
-              machine: str | None, log_dir: Path,
-              allow_dirty: bool, marathon_rows: list[list] | None = None,
-              gem5_opt_wall: float | None = None,
-              gem5_fast_wall: float | None = None,
-              command: str = "make longrace",
-              timeout_factor: float = DEFAULT_TIMEOUT_FACTOR) -> int:
-    report.mkdir(parents=True, exist_ok=True)
-    log_dir.mkdir(parents=True, exist_ok=True)
-    started_utc = utc_now()
-    started = time.monotonic()
-
-    # coverage table: every matrix cell is present, N/A included.
-    coverage_rows = []
-    for m in members:
-        if m.pending_dep:
-            coverage_rows.append([m.env, m.engine, m.suite, "pending",
-                                  f"PENDING_DEP {m.pending_dep}: "
-                                  f"{m.pending_reason}"])
-        else:
-            coverage_rows.append([m.env, m.engine, m.suite, "runnable", ""])
-    for env, engine, suite, reason in matrix.STRUCTURAL:
-        coverage_rows.append([env, engine, suite, "not-applicable", reason])
-    _write_tsv(report / "coverage.tsv", ["env", "engine", "suite", "status",
-                                         "reason"], coverage_rows)
-
-    history = load_member_history(report.parent)
-    pending = [m for m in members if m.pending_dep]
-    manifest_rows = []
-    case_rows = []
-    member_rows = []
-
+def _execute_static(repo: Path, report: Path, members: list[matrix.Member],
+                    run_keys: set[tuple[str, str]] | None,
+                    thresholds: dict[str, int], history: dict,
+                    log_dir: Path, timeout_factor: float):
+    """Existing member-at-a-time path (``--scheduler static``)."""
+    manifest_rows: list[list] = []
+    case_rows: list[list] = []
+    member_rows: list[list] = []
     for m in members:
         if m.pending_dep:
             continue
@@ -684,6 +687,220 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
             "PASS" if rc == 0 else ("TIMEOUT" if rc == TIMEOUT_RC else "FAIL")])
         print(f"check-longrace: [{m.scope}:{m.suite}] rc={rc} wall={wall}s "
               f"cases={len(cases)}", flush=True)
+    return manifest_rows, case_rows, member_rows
+
+
+def _case_history(root: Path) -> dict[tuple[str, str], list[tuple[str, float | None]]]:
+    """Latest per-case wall per member from earlier ``cases.tsv`` reports."""
+    hist: dict[tuple[str, str], dict[str, float | None]] = {}
+    if not root.is_dir():
+        return {}
+    for date_dir in sorted(p for p in root.iterdir() if p.is_dir()):
+        path = date_dir / "cases.tsv"
+        if not path.is_file():
+            continue
+        lines = [ln for ln in path.read_text().splitlines() if ln.strip()]
+        if not lines:
+            continue
+        header = lines[0].split("\t")
+        try:
+            i_env = header.index("env")
+            i_eng = header.index("engine")
+            i_suite = header.index("suite")
+            i_case = header.index("case")
+            i_wall = header.index("wall_s")
+        except ValueError:
+            continue
+        need = max(i_env, i_eng, i_suite, i_case, i_wall)
+        for line in lines[1:]:
+            cols = line.split("\t")
+            if len(cols) <= need:
+                continue
+            wall: float | None
+            try:
+                wall = float(cols[i_wall])
+            except ValueError:
+                wall = None
+            key = (f"{cols[i_env]}-{cols[i_eng]}", cols[i_suite])
+            hist.setdefault(key, {})[cols[i_case]] = wall
+    return {key: list(cases.items()) for key, cases in hist.items()}
+
+
+def _write_nodes_tsv(report: Path, sched_report: dict) -> None:
+    rows = [["name", "transport", "cores", "vivado", "slots",
+             "peak_inflight", "queue_depth", "longest_remaining_s",
+             "items", "wall_s"]]
+    for node in sched_report.get("nodes", []):
+        rows.append([node["name"], node["transport"], node["cores"],
+                     str(node["vivado"]).lower(), node["slots"],
+                     node["peak_inflight"], node["queue_depth"],
+                     node["longest_remaining_s"], node["items"],
+                     node["wall_s"]])
+    _write_tsv(report / "nodes.tsv", rows[0], rows[1:])
+
+
+def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
+                       run_keys: set[tuple[str, str]] | None,
+                       thresholds: dict[str, int], history: dict,
+                       log_dir: Path, timeout_factor: float,
+                       options: dict | None):
+    """Global queue + work-stealing path (``--scheduler workqueue``).
+
+    Task items are case-level: short cases are packed into groups whose
+    estimated wall is at most ``short_group_max_s`` (15 min), long cases run as
+    their own item.  A member without a case catalog falls back to one
+    member-level item (never silently dropping cases).
+    """
+    options = options or {}
+    member_est = {}
+    for m in members:
+        rec = history.get((m.env, m.engine, m.suite))
+        if rec:
+            member_est[m.key] = rec[0]
+    items = longrace_sched.items_from_members(
+        members, run_keys, _case_history(report.parent), member_est,
+        lambda m: member_timeout(m, history, timeout_factor)[0],
+        short_group_max_s=int(options.get("short_group_max_s",
+                                          longrace_sched.SHORT_GROUP_MAX_S)),
+        timeout_factor=timeout_factor)
+    nodes = longrace_sched.resolve_nodes(options.get("nodes"),
+                                         bool(options.get("include_local")))
+    executor = longrace_sched.WorkerExecutor(
+        repo, report.name,
+        case_parser=lambda schema, text: collect_cases_doc(
+            schema, json.loads(text)))
+    vivado_root = options.get("vivado_root") or longrace_sched.VIVADO_ROOT_DEFAULT
+    probe = None
+    if options.get("probe", True):
+        probe = lambda node: longrace_sched.probe_node(node, vivado_root)
+    sched = longrace_sched.Scheduler(
+        nodes, executor, probe=probe,
+        probe_interval=int(options.get("slot_probe_interval",
+                                       longrace_sched.SLOT_PROBE_INTERVAL_S)),
+        vivado_root=vivado_root)
+    print(f"check-longrace: scheduler=workqueue nodes={len(nodes)} "
+          f"items={len(items)}", flush=True)
+    try:
+        sched_report = sched.run(items)
+    except longrace_sched.SchedulerError as exc:
+        print(f"check-longrace: workqueue FAIL — {exc}", flush=True)
+        sched_report = {"scheduler": "workqueue", "nodes": [],
+                        "error": str(exc)}
+    _write_nodes_tsv(report, sched_report)
+    (report / "sched.json").write_text(
+        json.dumps(sched_report, ensure_ascii=False, indent=2) + "\n")
+
+    by_item = {item.item_id: item for item in items}
+    by_member: dict[tuple[str, str], list] = {}
+    for rec in sched_report.get("results", []):
+        by_member.setdefault((rec["scope"], rec["suite"]), []).append(rec)
+
+    manifest_rows: list[list] = []
+    case_rows: list[list] = []
+    member_rows: list[list] = []
+    for m in members:
+        if m.pending_dep:
+            continue
+        if run_keys is not None and m.key not in run_keys:
+            continue
+        recs = by_member.get(m.key, [])
+        member_log = log_dir / f"longrace-{report.name}-{m.scope}-{m.suite}.log"
+        timeout_s, timeout_basis = member_timeout(m, history, timeout_factor)
+        if not recs:
+            member_log.write_text(
+                f"longrace workqueue: no item produced for {m.scope}:{m.suite}; "
+                f"scheduler error={sched_report.get('error', '-')}\n")
+            manifest_rows.append([m.scope, m.suite, 1, str(member_log)])
+            member_rows.append([
+                m.env, m.engine, m.suite, 0, 0, "", "", m.engine_class,
+                threshold_for(m, thresholds), timeout_s, timeout_basis, "FAIL"])
+            continue
+        reds = [r for r in recs if int(r["rc"]) not in (0, TIMEOUT_RC)]
+        rc = max(int(r["rc"]) for r in reds) if reds else (
+            TIMEOUT_RC if any(int(r["rc"]) == TIMEOUT_RC for r in recs) else 0)
+        span = round(max(r["finished"] for r in recs)
+                     - min(r["started"] for r in recs), 3)
+        member_log.parent.mkdir(parents=True, exist_ok=True)
+        member_cases: list[dict] = []
+        with member_log.open("w") as fh:
+            fh.write(f"longrace workqueue {report.name} {m.scope}:{m.suite}\n")
+            for r in recs:
+                item = by_item[r["item_id"]]
+                fh.write(f"  item={item.item_id} long={item.long} "
+                         f"cases={len(item.cases)} est={item.est_s}s "
+                         f"rc={r['rc']} wall={r['wall_s']}s log={r['log']}\n")
+                rcases = _rec_case_rows(r)
+                if not rcases:
+                    # The runner artifact was missing/unparsable: fall back to
+                    # the item's declared cases so a real case is never dropped.
+                    for case in item.cases:
+                        rcases.append({
+                            "case": case,
+                            "wall_s": (r["wall_s"]
+                                       if len(item.cases) == 1 else None),
+                            "verdict": _verdict_for_rc(int(r["rc"]))})
+                for c in rcases:
+                    case_rows.append([m.env, m.engine, m.suite, c["case"],
+                                      c["wall_s"], c["verdict"],
+                                      m.case_source or r["log"]])
+                    member_cases.append(c)
+        manifest_rows.append([m.scope, m.suite, rc, str(member_log)])
+        walls = [c["wall_s"] for c in member_cases
+                 if c["wall_s"] is not None]
+        member_rows.append([
+            m.env, m.engine, m.suite, len(member_cases), span,
+            max(walls) if walls else "",
+            round(sum(walls) / len(walls), 3) if walls else "",
+            m.engine_class, threshold_for(m, thresholds), timeout_s,
+            timeout_basis,
+            "PASS" if rc == 0 else ("TIMEOUT" if rc == TIMEOUT_RC else "FAIL")])
+    return manifest_rows, case_rows, member_rows, sched_report
+
+
+def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
+              run_keys: set[tuple[str, str]] | None,
+              thresholds: dict[str, int], budget_s: int,
+              prebuild_dir: Path | None, singleton_source: str,
+              machine: str | None, log_dir: Path,
+              allow_dirty: bool, marathon_rows: list[list] | None = None,
+              gem5_opt_wall: float | None = None,
+              gem5_fast_wall: float | None = None,
+              command: str = "make longrace",
+              timeout_factor: float = DEFAULT_TIMEOUT_FACTOR,
+              scheduler: str = "static",
+              sched_options: dict | None = None) -> int:
+    report.mkdir(parents=True, exist_ok=True)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    started_utc = utc_now()
+    started = time.monotonic()
+
+    # coverage table: every matrix cell is present, N/A included.
+    coverage_rows = []
+    for m in members:
+        if m.pending_dep:
+            coverage_rows.append([m.env, m.engine, m.suite, "pending",
+                                  f"PENDING_DEP {m.pending_dep}: "
+                                  f"{m.pending_reason}"])
+        else:
+            coverage_rows.append([m.env, m.engine, m.suite, "runnable", ""])
+    for env, engine, suite, reason in matrix.STRUCTURAL:
+        coverage_rows.append([env, engine, suite, "not-applicable", reason])
+    _write_tsv(report / "coverage.tsv", ["env", "engine", "suite", "status",
+                                         "reason"], coverage_rows)
+
+    history = load_member_history(report.parent)
+    pending = [m for m in members if m.pending_dep]
+
+    if scheduler == "workqueue":
+        manifest_rows, case_rows, member_rows, sched_report = \
+            _execute_workqueue(repo, report, members, run_keys, thresholds,
+                               history, log_dir, timeout_factor,
+                               sched_options)
+    else:
+        manifest_rows, case_rows, member_rows = _execute_static(
+            repo, report, members, run_keys, thresholds, history, log_dir,
+            timeout_factor)
+        sched_report = {"scheduler": "static", "nodes": []}
 
     finished_utc = utc_now()
     total_wall = round(time.monotonic() - started, 3)
@@ -751,6 +968,8 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
         "singleton_source": singleton_source,
         "prebuild_dir": str(prebuild_dir) if prebuild_dir else "",
         "gem5": gem5_meta,
+        "scheduler": {key: value for key, value in sched_report.items()
+                      if key not in ("timeline", "results")},
         "pending_dep": [{"env": m.env, "engine": m.engine, "suite": m.suite,
                          "dep": m.pending_dep, "reason": m.pending_reason}
                         for m in pending],
@@ -758,10 +977,22 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
                      "engine": m.engine, "cmd": m.cmd,
                      "engine_class": m.engine_class} for m in members],
     })
+    sched_lines = [f"  scheduler={sched_report.get('scheduler', 'static')}"
+                   + (f" queue_depth_max={sched_report['queue_depth_max']}"
+                      if "queue_depth_max" in sched_report else "")]
+    for node in sched_report.get("nodes", []):
+        sched_lines.append(
+            f"  node {node['name']}: slots={node['slots']} "
+            f"vivado={str(node['vivado']).lower()} "
+            f"peak_inflight={node['peak_inflight']} "
+            f"queue_depth={node['queue_depth']} "
+            f"longest_remaining_s={node['longest_remaining_s']} "
+            f"items={node['items']} wall_s={node['wall_s']}")
     (report / "run.log").write_text("\n".join([
         f"check-longrace {report.name}  ({started_utc} .. {finished_utc})",
         f"  total_wall={total_wall}s budget={budget_s}s status={budget_status}",
         *[f"  {r[0]}:{r[1]}\trc={r[2]}\t{r[3]}" for r in manifest_rows],
+        *sched_lines,
         "  pending_dep: " + (", ".join(
             f"{m.scope}:{m.suite}({m.pending_dep})" for m in pending) or "-"),
     ]) + "\n")
@@ -926,6 +1157,88 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     row = (base / "reports2" / "manifest.tsv").read_text().splitlines()[1]
     checks.append(("manifest records rc=1", row.split("\t")[2] == "1", row))
 
+    # 5) workqueue integration: two local fake nodes, same fake member.
+    wq_report = base / "reports" / "longrace" / "2026-12-05-04"
+    wq_rc = run_longrace(
+        repo, wq_report, [fake], run_keys, thresholds, 3600, None, "",
+        "selftest", base / "logs-wq", True, [],
+        scheduler="workqueue",
+        sched_options={"nodes": "fake-a:local@4 fake-b:local@4",
+                       "probe": False})
+    checks.append(("workqueue run rc=0", wq_rc == 0, f"rc={wq_rc}"))
+    wq_meta = json.loads((wq_report / "meta.json").read_text())
+    wq_nodes = wq_meta.get("scheduler", {}).get("nodes", [])
+    checks.append(("workqueue meta records scheduler=workqueue",
+                   wq_meta.get("scheduler", {}).get("scheduler") == "workqueue",
+                   str(wq_meta.get("scheduler", {}).get("scheduler"))))
+    checks.append(("workqueue per-node fields present",
+                   len(wq_nodes) == 2 and all(
+                       {"slots", "vivado", "peak_inflight", "queue_depth",
+                        "longest_remaining_s"} <= set(n) for n in wq_nodes),
+                   json.dumps([sorted(n) for n in wq_nodes])))
+    checks.append(("workqueue writes nodes.tsv",
+                   (wq_report / "nodes.tsv").is_file()
+                   and len((wq_report / "nodes.tsv").read_text().splitlines()) == 3,
+                   "rows"))
+    checks.append(("workqueue manifest keeps one row per member",
+                   len((wq_report / "manifest.tsv").read_text().splitlines()) == 2,
+                   "rows"))
+    wq_sched = json.loads((wq_report / "sched.json").read_text())
+    checks.append(("workqueue timeline has a start event",
+                   any(e["event"] == "start" for e in wq_sched["timeline"]),
+                   "events=%d" % len(wq_sched["timeline"])))
+
+    # 6) empty history => first workqueue round still records per-case rows,
+    #    so the next round schedules at case level (F2 regression guard).
+    runner = repo / "fake_runner.py"
+    runner.write_text(
+        "import json, os, sys\n"
+        "argv = sys.argv\n"
+        "out = argv[argv.index('--json-out') + 1]\n"
+        "os.makedirs(os.path.dirname(out) or '.', exist_ok=True)\n"
+        "cases = [{'name': 'alpha', 'klass': 'pass', 'run_seconds': 1.5},\n"
+        "         {'name': 'beta', 'klass': 'pass', 'run_seconds': 2.5}]\n"
+        "if '--only' in argv:\n"
+        "    want = argv[argv.index('--only') + 1]\n"
+        "    cases = [c for c in cases if c['name'] == want]\n"
+        "json.dump({'cases': cases}, open(out, 'w'))\n")
+    git(repo, "add", "fake_runner.py")
+    git(repo, "commit", "-qm", "fake runner")
+    wsq = matrix.Member(
+        env="selftest", engine="fake", suite="cases",
+        cmd="python3 fake_runner.py --json-out .dadao/wq.json",
+        singleton_cmd="true", engine_class="qemu", singleton_case="alpha",
+        case_source=".dadao/wq.json", case_schema="ansibench")
+    keys_cases = {("selftest-fake", "cases")}
+    empty_root = base / "wq-empty" / "longrace"
+    report5 = empty_root / "2026-12-05-05"
+    rc5 = run_longrace(repo, report5, [wsq], keys_cases, thresholds, 3600,
+                       None, "", "selftest", base / "logs-wq2", True, [],
+                       scheduler="workqueue",
+                       sched_options={"nodes": "fake-a:local@4",
+                                      "probe": False})
+    rows5 = (report5 / "cases.tsv").read_text().splitlines()
+    m5 = (report5 / "members.tsv").read_text().splitlines()[1].split("\t")
+    checks.append(("first workqueue round records per-case rows from the artifact",
+                   len(rows5) > 1 and "alpha" in "\n".join(rows5)
+                   and "beta" in "\n".join(rows5),
+                   "rows=%d" % (len(rows5) - 1)))
+    checks.append(("first round members.tsv cases>0 (feeds case-level next round)",
+                   rc5 == 0 and m5[3] == "2", "cases=%s" % m5[3]))
+    report6 = empty_root / "2026-12-05-06"
+    rc6 = run_longrace(repo, report6, [wsq], keys_cases, thresholds, 3600,
+                       None, "", "selftest", base / "logs-wq2", True, [],
+                       scheduler="workqueue",
+                       sched_options={"nodes": "fake-a:local@4",
+                                      "probe": False})
+    ids6 = [r["item_id"] for r in json.loads(
+        (report6 / "sched.json").read_text())["results"]]
+    checks.append(("second round schedules case-level items (no member fallback)",
+                   rc6 == 0 and bool(ids6)
+                   and all(i.rsplit("-", 1)[-1][:1] != "m" for i in ids6),
+                   "item_ids=%s" % ids6))
+
+
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:
         print(f"  [{'PASS' if ok else 'FAIL'}] {name} ({detail})")
@@ -989,6 +1302,25 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--allow-overwrite", action="store_true")
     ap.add_argument("--machine", default=None)
     ap.add_argument("--log-dir", default=None)
+    ap.add_argument("--scheduler", choices=("static", "workqueue"),
+                    default="workqueue",
+                    help="workqueue（默认）= 全局队列 + Vivado 感知 slot；"
+                         "static = 既有成员级顺序路径（兼容/回退；"
+                         "--member/--marathon 冒烟与长尾路径始终 static）")
+    ap.add_argument("--nodes", default=None,
+                    help="节点清单 name[:local|ssh][@cores]；默认 l3_run 台账"
+                         "去掉 local 主控")
+    ap.add_argument("--include-local", action="store_true",
+                    help="--nodes 未给出时也把 local 主控当评测节点（默认排除）")
+    ap.add_argument("--vivado-root", default=longrace_sched.VIVADO_ROOT_DEFAULT,
+                    help="Vivado 安装根（进程 cmdline 精确匹配；默认 %s）"
+                         % longrace_sched.VIVADO_ROOT_DEFAULT)
+    ap.add_argument("--slot-probe-interval", type=int,
+                    default=longrace_sched.SLOT_PROBE_INTERVAL_S,
+                    help="Vivado 重查间隔秒（默认 60）")
+    ap.add_argument("--short-group-max-s", type=int,
+                    default=longrace_sched.SHORT_GROUP_MAX_S,
+                    help="短 case 打包的每组墙钟上限秒（默认 900）")
     ap.add_argument("--marathon", choices=("list", "run"), default=None,
                     help="marathon 长尾集合：list 打印清单 / run 执行该集合"
                          "（用户单独启动；复用 --singleton-json/--threshold/--member）")
@@ -1022,7 +1354,16 @@ def main(argv: list[str] | None = None) -> int:
     members = matrix.DEFAULT_MEMBERS
     if args.dry_run:
         print(f"check-longrace: DRY-RUN date={date} members={len(members)} "
-              f"repo={repo}")
+              f"repo={repo} scheduler={args.scheduler}")
+        if args.scheduler == "workqueue":
+            try:
+                nodes = longrace_sched.resolve_nodes(args.nodes,
+                                                     args.include_local)
+                print("  nodes: " + ", ".join(
+                    f"{n.name}({n.transport},cores={n.cores},"
+                    f"slots≈{n.slots})" for n in nodes))
+            except longrace_sched.SchedulerError as exc:
+                print(f"  nodes: ERROR — {exc}")
         for m in members:
             status = "PENDING_DEP" if m.pending_dep else "runnable"
             print(f"  {m.scope}:{m.suite}\t{status}\t{m.engine_class}\t"
@@ -1104,7 +1445,14 @@ def main(argv: list[str] | None = None) -> int:
                    Path(args.log_dir) if args.log_dir
                    else repo / ".longrace" / "logs" / "members", args.allow_dirty,
                    marathon_rows, args.gem5_opt_wall, args.gem5_fast_wall,
-                   timeout_factor=args.timeout_factor)
+                   timeout_factor=args.timeout_factor,
+                   scheduler=args.scheduler,
+                   sched_options={
+                       "nodes": args.nodes,
+                       "include_local": args.include_local,
+                       "vivado_root": args.vivado_root,
+                       "slot_probe_interval": args.slot_probe_interval,
+                       "short_group_max_s": args.short_group_max_s})
     if not writer_guard.finish_guard(guard):
         return rc or 1
     if prebuild_dir:
