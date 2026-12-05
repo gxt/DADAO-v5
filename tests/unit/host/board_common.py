@@ -26,6 +26,12 @@ Keeping this block in one module is deliberate: two copies drift, and a drifted
 copy silently changes what a board result means (ISS-548).  This module owns
 only the protocol/transport; the oracle and the verdict stay with each runner.
 
+Batch rule (user 2026-12-05): never toggle
+`/sys/bus/usb/devices/.../authorized` inside a batch.  On 2026-12-05 10:42 that
+toggle dropped the USB-serial link mid-batch (dmesg); recovery is a bitstream
+re-program plus tty re-enumeration, never a sysfs poke.  The host reports a
+transport loss as DESYNC (exit 4) and is never asked to retry a half frame.
+
 `run_loaded_case` returns a `CaseRun` instead of printing, so callers keep
 their own record/JSON shape.
 """
@@ -38,7 +44,8 @@ import subprocess
 from dataclasses import dataclass, field
 
 READ_RE = re.compile(r"^READ 0x([0-9a-fA-F]+) ([0-9]+) ([0-9a-fA-F]*)$")
-TRANSPORT_MARKERS = ("timed out", "tty closed", "uart: send", "uart: receive")
+TRANSPORT_MARKERS = ("timed out", "tty closed", "uart: send", "uart: receive",
+                     "DESYNC")
 
 
 def md5(blob: bytes) -> str:

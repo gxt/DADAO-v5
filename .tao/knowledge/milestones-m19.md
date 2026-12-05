@@ -30,12 +30,12 @@
 | --- | --- | --- | --- |
 | m19-qemu-004 | 2026-12-05 08:25 | 1–2 h | 删 QEMU `ram_guard` 人工洞（随 spec-009） |
 | m19-integ-005 | 2026-12-05 06:25 | 4–8 h | 仿真三方 semihosting 收紧为 `cfxha==3`（qemu → gem5 → chipyard） |
-| m19-chipyard-022 | 2026-12-04 22:24 | 4–8 h | TSI 失帧重同步：**先根因分析**，方案待裁（RTL 超时丢弃 vs 宿主重试） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-chipyard-022 | 2026-12-05 08:24 | TSI 环境符合：整帧写+tcdrain/清残留/余量校验/DESYNC rc=4；50 例 0 DESYNC、51 帧 0 丢字节 |
 | m19-spec-009 | 2026-12-05 08:08 | `guard_lo` 改保留区（不做地址解码、访问按普通 SRAM；删除 CFXMEM 表述），版本不升 |
 | m19-testcases-019 | 2026-12-05 07:23 | ee-vast 3 处 semihosting 改 `cfx_hmon`；tests/ 窗口内 trap 全为 hmon（0 残留） |
 | m19-integ-004 | 2026-12-05 06:56 | linux/picolibc 的 semihosting 收口为 `cfx_hmon`（6 文件）；一般 trap 146 行保留 |

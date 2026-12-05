@@ -69,7 +69,9 @@ void usage(FILE* out) {
       "  -h, --help                   show this help\n"
       "\n"
       "Exit status: SYS_EXIT/SYS_EXIT_EXTENDED propagate the guest code;\n"
-      "host-side protocol/address errors exit 1 or 2 with a message.\n");
+      "host-side protocol/address errors exit 1 or 2 with a message;\n"
+      "a DESYNC (uart timeout / tty closed / response overrun) exits 4 --\n"
+      "the frame is never retried; the runner must re-program the bitstream.\n");
 }
 
 uint64_t parse_number(const std::string& text, const char* what) {
@@ -175,22 +177,26 @@ int settle_probe(const std::string& transport_spec,
   check_range(offset, len, "--settle-probe");
   auto start = std::chrono::steady_clock::now();
   auto deadline = start + std::chrono::milliseconds(timeout_ms);
-  std::unique_ptr<dadao::tsi_transport_t> transport =
-      dadao::make_transport(transport_spec, options);  // open errors: setup
   std::vector<uint8_t> data(len);
+  std::string last_error = "no attempt";
   for (;;) {
     try {
+      // Reopen on every attempt: after a program/reset the tty may not have
+      // re-enumerated yet, and a half-received word must never leak into the
+      // next probe (m19-chipyard-022).
+      std::unique_ptr<dadao::tsi_transport_t> transport =
+          dadao::make_transport(transport_spec, options);
       dadao::dadao_memif_t memif(*transport);
       memif.read_bytes(dadao::kSramBase + offset, len, data.data());
     } catch (const std::exception& e) {
+      last_error = e.what();
       if (std::chrono::steady_clock::now() >= deadline) {
         std::fprintf(stderr,
                      "dadao_tsi_host: settle probe timed out after %d ms: %s\n",
-                     timeout_ms, e.what());
+                     timeout_ms, last_error.c_str());
         return 3;
       }
       ::usleep(static_cast<useconds_t>(interval_ms) * 1000);
-      transport = dadao::make_transport(transport_spec, options);
       continue;
     }
     long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -425,6 +431,9 @@ int run(int argc, char** argv) {
 int main(int argc, char** argv) {
   try {
     return run(argc, argv);
+  } catch (const dadao::desync_error& e) {
+    std::fprintf(stderr, "dadao_tsi_host: DESYNC: %s\n", e.what());
+    return 4;
   } catch (const std::exception& e) {
     std::fprintf(stderr, "dadao_tsi_host: ERROR: %s\n", e.what());
     return 2;

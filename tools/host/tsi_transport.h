@@ -18,11 +18,21 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <string>
 
 #include <fesvr/memif.h>  // addr_t
 
 namespace dadao {
+
+// m19-chipyard-022: a transport-level failure (timeout, tty closed, EIO, a
+// response with an unexpected tail).  The host never retries a half frame; it
+// closes the link and exits with code 4 so the runner can classify the case as
+// DESYNC and re-program the bitstream.
+class desync_error : public std::runtime_error {
+ public:
+  explicit desync_error(const std::string& what) : std::runtime_error(what) {}
+};
 
 class tsi_transport_t {
  public:

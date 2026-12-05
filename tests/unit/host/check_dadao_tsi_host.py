@@ -441,6 +441,57 @@ def case_handshake(host: Path, work: Path, big: bool) -> None:
     image.close()
 
 
+def case_uart_desync(host: Path, work: Path, big: bool) -> None:
+    """m19-chipyard-022: transport failures are DESYNC (rc=4), never retried."""
+    del big, work
+    import pty
+    import select
+    import tty as tty_mod
+
+    print("[case] UART backend: frame atomicity + DESYNC classification")
+
+    def exchange(extra: bytes, timeout_ms: int, respond: bool):
+        master, slave = pty.openpty()
+        tty_mod.setraw(master)
+        slave_name = os.ttyname(slave)
+        proc = subprocess.Popen(
+            [str(host), f"--transport=uart:{slave_name}:115200",
+             "--read=0x0@8", f"--uart-timeout-ms={timeout_ms}"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            # The whole 20-byte frame must arrive in one go (one write).
+            req = b""
+            deadline = time.time() + 5.0
+            while len(req) < 20 and time.time() < deadline:
+                r, _, _ = select.select([master], [], [], 0.2)
+                if r:
+                    req += os.read(master, 20 - len(req))
+            if respond:
+                os.write(master, bytes(range(0x11, 0x19)) + extra)
+            out, err = proc.communicate(timeout=10.0)
+            return proc.returncode, out, err, len(req)
+        finally:
+            proc.kill() if proc.poll() is None else None
+            os.close(master)
+            os.close(slave)
+
+    rc, out, err, n = exchange(b"", 300, respond=False)
+    check("uart timeout rc == 4 (DESYNC)", rc == 4, 4, rc)
+    check("uart timeout says DESYNC", b"DESYNC" in err, True,
+          err.decode("utf-8", "replace").strip()[-120:])
+
+    rc, out, err, n = exchange(b"\xde\xad\xbe", 2000, respond=True)
+    check("request frame arrives as one 20-byte write", n == 20, 20, n)
+    check("uart overrun rc == 4 (DESYNC)", rc == 4, 4, rc)
+    check("uart overrun says DESYNC", b"DESYNC" in err, True,
+          err.decode("utf-8", "replace").strip()[-120:])
+
+    rc, out, err, n = exchange(b"", 2000, respond=True)
+    check("uart normal rc == 0", rc == 0, 0, rc)
+    check("uart normal READ payload", b"1112131415161718" in out, True,
+          out.decode("utf-8", "replace").strip())
+
+
 def case_uart_open_fail(host: Path, work: Path, big: bool) -> None:
     print("[case] UART backend: argument parsing + explicit open failure")
     del big
@@ -750,6 +801,7 @@ CASES = {
     "misc": lambda h, w, b: case_misc_services(h, w, b),
     "sram-probe": lambda h, w, b: case_sram_probe(h, w, b),
     "uart-open-fail": lambda h, w, b: case_uart_open_fail(h, w, b),
+    "uart-desync": lambda h, w, b: case_uart_desync(h, w, b),
 }
 
 

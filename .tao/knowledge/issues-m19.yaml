@@ -94,9 +94,9 @@
   - chipyard
   - fpga
   milestone: M19
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M19
+  resolved_by: 'm19-chipyard-022（用户 2026-12-05 二次裁定「宿主优先」）：根因是 testchipip `tsi/TSIToTileLink.scala:126-139` 的非法命令分支只 assert、不赋 state（上板综合后无兜底）+ `SerialWidthAggregator.narrow_beats` 无 idle 复位（一次错位永久累积），另有 TL 等待无超时；详见任务书「方案修订」。处置：不改 RTL，改宿主——整帧组包一次 `write` + 帧末一次 `tcdrain`（删掉未调用的 per-word 死代码）、打开时 `tcflush` 清残留、读响应 `FIONREAD` 余量校验、超时/tty closed/EIO 归 `desync_error`（退出码 4，不重试半帧）、`--settle-probe` 每轮重开等 USB 重新枚举；runner 已按 DESYNC 自动重烧（≤3 次）并在 `board_common` 固化「禁 toggle USB authorized」。证据：50 例连续 guest 用例 50/50（一次烧录、0 UART DESYNC）+ 16/16 + 51 帧单进程 0 丢字节；9600 注入 ⇒ host rc=4 DESYNC、重烧后 rc=0。① RTL 自动重同步按用户口径降级为可选保险（未实施、不占时序/资源；草案存档未导出），重启用判据：出现正常环境下的 wedge 或不允许重烧的场景。'
   title: 【P3】TSI-over-UART 无重同步：一次失帧（如波特率失配、噪声）后 UART→TSI 接收 FSM 永久卡死，之后所有事务超时，只能重烧 bitstream。实测 2026-12-03：烧后 `uart_bringup.sh` 10/10 PASS，不重烧再跑 7/3 FAIL（失配负例锁死链路）。影响：板级测试必须「一板一次、负例收尾」；生产装载的鲁棒性依赖零误码。处置候选：① 接收超时后自动丢弃并重同步（RTL）；② 增加帧头/长度校验 + 丢弃策略；③ 宿主侧重试并要求重烧（最省）。
 - id: ISS-549
   scope:

@@ -1,6 +1,8 @@
 #include "tsi_transport.h"
 
 #include <cerrno>
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -9,6 +11,7 @@
 
 #include <fcntl.h>
 #include <poll.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <termios.h>
 #include <unistd.h>
@@ -103,11 +106,15 @@ class uart_transport_t : public tsi_transport_t {
   uart_transport_t(const std::string& tty, uint64_t baud,
                    const transport_options& options)
       : desc_("uart:" + tty + ":" + std::to_string(baud)),
-        timeout_ms_(options.uart_timeout_ms) {
+        tty_(tty), timeout_ms_(options.uart_timeout_ms) {
     speed_t speed = baud_constant(baud);
     fd_ = ::open(tty.c_str(), O_RDWR | O_NOCTTY | O_CLOEXEC);
     if (fd_ < 0) throw_errno("uart: cannot open " + tty);
     configure(tty, speed);
+    // m19-chipyard-022: start from a clean tty.  Bytes left over from the
+    // previous process / previous bitstream would otherwise be read as the
+    // first response (seen as a spurious DESYNC right after programming).
+    if (::tcflush(fd_, TCIOFLUSH) != 0) throw_errno("uart: tcflush " + tty);
   }
 
   ~uart_transport_t() override {
@@ -115,28 +122,44 @@ class uart_transport_t : public tsi_transport_t {
       ::tcdrain(fd_);
       ::close(fd_);
     }
+    // m19-chipyard-022: frame-gap statistics.  TSI has no in-frame resync, so
+    // a gap inside a frame is not recoverable at the target; print the
+    // observed inter-frame gaps so a run can show that frames are written
+    // atomically and the link is idle between them.
+    if (!gaps_ms_.empty()) {
+      std::sort(gaps_ms_.begin(), gaps_ms_.end());
+      size_t lt1 = 0;
+      for (double g : gaps_ms_) if (g < 1.0) lt1++;
+      std::fprintf(stderr,
+                   "uart: frames=%zu frame_gap_ms min=%.3f p50=%.3f max=%.3f "
+                   "lt_1ms=%zu\n",
+                   frames_, gaps_ms_.front(),
+                   gaps_ms_[gaps_ms_.size() / 2], gaps_ms_.back(), lt1);
+    }
   }
 
   void read_chunk(addr_t taddr, size_t nbytes, void* dst) override {
     check_word_aligned(taddr, nbytes, "read");
     if (nbytes == 0) return;
-    // One `write` for the whole command header; the target then streams the
-    // payload, so read it in one go (not one poll/read per 4-byte word).  The
-    // old per-word path cost a USB/tty round trip per word and dominated every
-    // semihosting request (m19-chipyard-025 board measurement).
+    // m19-chipyard-022: one frame = one write + one tcdrain.  TSI assumes a
+    // continuous, error-free byte stream; splitting a frame into per-word
+    // writes lets a USB/tty hiccup open a gap in the middle of a frame, which
+    // the FPGA receive path cannot tell from a new frame.
     std::vector<uint8_t> header;
     header.reserve(20);
     append_word(header, kSaiCmdRead);
     append_addr_len(header, taddr, nbytes);
-    write_all(header.data(), header.size(), "uart: send");
-    read_exact(static_cast<uint8_t*>(dst), nbytes, "uart: receive");
+    write_frame(header);
+    uint8_t* out = static_cast<uint8_t*>(dst);
+    read_exact(out, nbytes, "uart: receive");
+    check_no_extra("read");
   }
 
   void write_chunk(addr_t taddr, size_t nbytes, const void* src) override {
     check_word_aligned(taddr, nbytes, "write");
     if (nbytes == 0) return;
-    // Build the command header + payload in one buffer and issue one write:
-    // a 28 KiB --load used to be ~7000 tiny write syscalls.
+    // m19-chipyard-022: header + payload in one buffer, one write, one
+    // tcdrain at the frame end.
     std::vector<uint8_t> buf;
     buf.reserve(20 + nbytes);
     append_word(buf, kSaiCmdWrite);
@@ -147,7 +170,7 @@ class uart_transport_t : public tsi_transport_t {
       std::memcpy(&word, in + i * 4, sizeof(word));
       append_word(buf, word);
     }
-    write_all(buf.data(), buf.size(), "uart: send");
+    write_frame(buf);
   }
 
   const std::string& describe() const override { return desc_; }
@@ -245,35 +268,39 @@ class uart_transport_t : public tsi_transport_t {
     }
   }
 
-  void send_addr_len(addr_t taddr, size_t nbytes) {
-    // TSI sends two 32-bit chunks for the address and two for (len-1),
-    // exactly like fesvr tsi_t::push_addr/push_len.
-    uint64_t len_words_minus_one = nbytes / 4 - 1;
-    send_word(static_cast<uint32_t>(taddr));
-    send_word(static_cast<uint32_t>(taddr >> 32));
-    send_word(static_cast<uint32_t>(len_words_minus_one));
-    send_word(static_cast<uint32_t>(len_words_minus_one >> 32));
+  // m19-chipyard-022: the whole frame goes out in one write, then one
+  // tcdrain.  A frame must never be split: TSI has no in-frame resync.
+  void write_frame(const std::vector<uint8_t>& frame) {
+    // Nothing may be appended to a frame after this point: the whole frame is
+    // one buffer, one write, one tcdrain (TSI has no in-frame resync).
+    auto start = std::chrono::steady_clock::now();
+    if (frames_ > 0) {
+      gaps_ms_.push_back(std::chrono::duration<double, std::milli>(
+                             start - last_frame_end_).count());
+    }
+    size_t done = 0;
+    while (done < frame.size()) {
+      ssize_t w = ::write(fd_, frame.data() + done, frame.size() - done);
+      if (w < 0) {
+        if (errno == EINTR) continue;
+        throw_desync("uart: send");
+      }
+      done += static_cast<size_t>(w);
+    }
+    if (::tcdrain(fd_) != 0 && errno != EINTR) throw_desync("uart: tcdrain");
+    last_frame_end_ = std::chrono::steady_clock::now();
+    frames_++;
   }
 
-  void send_word(uint32_t word) {
-    // chipyard testchip_uart_tsi_t::handle_uart writes [low16, high16] of the
-    // host-order word as little-endian 16-bit halves.
-    uint8_t bytes[4] = {
-        static_cast<uint8_t>(word & 0xff),
-        static_cast<uint8_t>((word >> 8) & 0xff),
-        static_cast<uint8_t>((word >> 16) & 0xff),
-        static_cast<uint8_t>((word >> 24) & 0xff),
-    };
-    write_all(bytes, sizeof(bytes), "uart: send");
-  }
-
-  uint32_t read_word() {
-    uint8_t bytes[4];
-    read_exact(bytes, sizeof(bytes), "uart: receive");
-    return static_cast<uint32_t>(bytes[0]) |
-           (static_cast<uint32_t>(bytes[1]) << 8) |
-           (static_cast<uint32_t>(bytes[2]) << 16) |
-           (static_cast<uint32_t>(bytes[3]) << 24);
+  // A TSI read response has no header: the requested length is the contract.
+  // Bytes beyond it mean the stream is out of sync; report it as DESYNC
+  // instead of letting the next request consume a stale tail.
+  void check_no_extra(const char* what) {
+    int pending = 0;
+    if (::ioctl(fd_, FIONREAD, &pending) == 0 && pending > 0) {
+      throw desync_error(std::string("uart: ") + what + " response overrun: " +
+                         std::to_string(pending) + " unexpected byte(s) DESYNC");
+    }
   }
 
   void write_all(const uint8_t* p, size_t n, const char* what) {
@@ -295,25 +322,36 @@ class uart_transport_t : public tsi_transport_t {
       int rc = ::poll(&pfd, 1, timeout_ms_);
       if (rc < 0) {
         if (errno == EINTR) continue;
-        throw_errno(what);
+        throw_desync(what);   // EIO / ENXIO: the tty went away
       }
       if (rc == 0) {
-        throw std::runtime_error(std::string(what) + " timed out after " +
-                                 std::to_string(timeout_ms_) + " ms");
+        throw desync_error(std::string(what) + " timed out after " +
+                           std::to_string(timeout_ms_) + " ms DESYNC");
       }
       ssize_t r = ::read(fd_, p + done, n - done);
       if (r < 0) {
         if (errno == EINTR) continue;
-        throw_errno(what);
+        throw_desync(what);
       }
       if (r == 0) {
-        throw std::runtime_error(std::string(what) + ": tty closed");
+        throw desync_error(std::string(what) + ": tty closed DESYNC");
       }
       done += static_cast<size_t>(r);
     }
   }
 
+  // A transport-level failure never retries the half-received frame: the
+  // caller must close, let the tty re-enumerate, reopen, and treat the case as
+  // DESYNC (runner re-programs).  Exit code 4 is reserved for this class.
+  void throw_desync(const std::string& what) {
+    throw desync_error(what + ": " + std::strerror(errno) + " DESYNC");
+  }
+
   std::string desc_;
+  std::string tty_;
+  size_t frames_ = 0;
+  std::chrono::steady_clock::time_point last_frame_end_{};
+  std::vector<double> gaps_ms_;
   int timeout_ms_;
   int fd_ = -1;
 };
