@@ -92,6 +92,8 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -254,26 +256,51 @@ def run(cmd, *, timeout=None, env=None, cwd=None):
                           text=True, timeout=timeout, env=env, cwd=cwd)
 
 
+@contextlib.contextmanager
+def meson_lock(exclusive: bool = True):
+    """Process lock around the shared Meson build tree.
+
+    The Meson tree (``TEST_BUILD``) is shared by every per-case item on a node
+    (the tests themselves build into their own ``--work-dir``).  Meson fails
+    immediately with ``Some other Meson process is already using this build
+    directory`` when two items configure concurrently (m20-infra-052: picolibc
+    135/235 ``meson setup failed rc=1``).  Configure holds an exclusive lock,
+    inventory readers a shared one, so a read never overlaps a reconfigure.
+    The kernel releases the lock if a driver dies.
+    """
+    TEST_BUILD.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = TEST_BUILD.parent / (TEST_BUILD.name + ".meson-setup.lock")
+    with open(lock_path, "a+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
 def configure_meson(env) -> None:
     args = [
         "-Dmultilib=false", "-Dtests=true", "-Dpicocrt=true", "-Ddebug=false",
         "-Dio-float-exact=false", "-Dcrt0-test=semihost", "-Doslib-test=semihost",
         "-Dnative-tests=false", "-Dtests-enable-stack-protector=false",
     ]
-    setup = ["meson", "setup"]
-    if (TEST_BUILD / "meson-private" / "coredata.dat").is_file():
-        setup.append("--reconfigure")
-    setup += [str(TEST_BUILD), str(PICOLIBC_SRC), "--cross-file", str(CROSS_FILE), *args]
-    res = run(setup, env=env)
-    if res.returncode != 0:
-        print(f"picolibc-tests: ERROR: meson setup failed rc={res.returncode}\n{res.stdout}",
-              file=sys.stderr)
-        raise SystemExit(2)
+    with meson_lock():
+        setup = ["meson", "setup"]
+        if (TEST_BUILD / "meson-private" / "coredata.dat").is_file():
+            setup.append("--reconfigure")
+        setup += [str(TEST_BUILD), str(PICOLIBC_SRC), "--cross-file",
+                  str(CROSS_FILE), *args]
+        res = run(setup, env=env)
+        if res.returncode != 0:
+            print(f"picolibc-tests: ERROR: meson setup failed rc={res.returncode}\n{res.stdout}",
+                  file=sys.stderr)
+            raise SystemExit(2)
 
 
 def load_inventory():
-    tests = json.loads((TEST_BUILD / "meson-info" / "intro-tests.json").read_text())
-    targets = {t["name"]: t for t in json.loads((TEST_BUILD / "meson-info" / "intro-targets.json").read_text())}
+    with meson_lock(exclusive=False):
+        tests = json.loads((TEST_BUILD / "meson-info" / "intro-tests.json").read_text())
+        targets = {t["name"]: t for t in json.loads((TEST_BUILD / "meson-info" / "intro-targets.json").read_text())}
     inv = []
     for t in tests:
         suite = (t.get("suite") or ["?"])[0]

@@ -111,6 +111,66 @@ _SELECTOR = {
 # 逐 case 命令必须锚定并转义，否则 '.' 之类的 case 字符会多命中别的 case。
 _REGEX_SELECTOR_SCHEMAS = frozenset({"libc", "llvm"})
 
+# ---------------------------------------------------------------------------
+# verdict 词表归一（m20-infra-052）
+#
+# 各套件驱动的 JSON class 词表不一致：libc/llvm 用**小写**
+# ``pass``/``fail``/``blocked``/``known-fail``，picolibc 用 ``pass``，
+# arch 用大写 ``PASS``/``GAP``。成员聚合只认大写 PASS 时，全 pass 的成员被
+# 判红（第三轮 llvm 208/214 rc=0、libc 320/337 rc=0 却整成员红）。
+# 这里做**唯一**归一入口：报告与成员判定都用归一后的词。
+# ---------------------------------------------------------------------------
+VERDICT_PASS = "PASS"
+_VERDICT_ALIASES = {
+    "pass": VERDICT_PASS, "passed": VERDICT_PASS, "ok": VERDICT_PASS,
+    "gap": VERDICT_PASS,          # arch 的声明式通过（与 l3_run.parse 一致）
+    "fail": "FAIL", "failed": "FAIL",
+    "known-fail": "KNOWN-FAIL",   # 有 basis 的**已声明**已知失败，不算红
+    "blocked": "BLOCKED",
+    "excluded": "EXCLUDED", "skipped": "EXCLUDED", "skip": "EXCLUDED",
+    "timeout": "TIMEOUT", "timed-out": "TIMEOUT",
+}
+# 非红判定：只有 PASS / BLOCKED / EXCLUDED / KNOWN-FAIL 不算红；其余
+# （FAIL / TIMEOUT / MISSING / 未知词）一律红，且在报告里点名。
+VERDICT_COUNT_KEYS = ("pass", "fail", "blocked", "timeout", "excluded",
+                      "known_fail")
+_COUNT_BY_VERDICT = {"PASS": "pass", "FAIL": "fail", "BLOCKED": "blocked",
+                     "TIMEOUT": "timeout", "EXCLUDED": "excluded",
+                     "KNOWN-FAIL": "known_fail"}
+
+
+def normalize_verdict(value) -> str:
+    """归一 verdict 词表：大小写/同义词 → 大写判定词；未知值原样大写。"""
+    text = str(value if value is not None else "").strip().lower()
+    text = text.replace("_", "-").replace(" ", "-")
+    if not text:
+        return "UNKNOWN"
+    return _VERDICT_ALIASES.get(text, text.upper())
+
+
+def verdict_counts(cases) -> dict:
+    """Count normalized verdicts; unknown/MISSING words land in ``fail`` (red)."""
+    counts = {key: 0 for key in VERDICT_COUNT_KEYS}
+    for case in cases or []:
+        norm = normalize_verdict(case.get("verdict_norm")
+                                 or case.get("verdict"))
+        counts[_COUNT_BY_VERDICT.get(norm, "fail")] += 1
+    return counts
+
+
+def member_status(counts: dict) -> str:
+    """有 FAIL 才红；TIMEOUT 红；只有 BLOCKED/EXCLUDED/KNOWN-FAIL 不算红。"""
+    if counts.get("fail"):
+        return "FAIL"
+    if counts.get("timeout"):
+        return "TIMEOUT"
+    if counts.get("blocked"):
+        return "BLOCKED"
+    if counts.get("excluded"):
+        return "EXCLUDED"
+    return VERDICT_PASS
+
+
 # 成员「列 case」的统一入口；驱动只做发现、不构建、不执行。
 CATALOG_FLAG = "--list-cases"
 CATALOG_TIMEOUT_S = 600
@@ -361,18 +421,43 @@ def _with_suffix(path: str, suffix: str) -> str:
 _OUTPUT_FLAG_RE = re.compile(
     r"(?P<flag>--json-out|--json|--work-dir)(?P<sep>\s+)(?P<val>\S+)")
 
+# 逐 item 私有 work 目录（m20-infra-052）。矩阵 base 里没有 --work-dir 的
+# 成员（libc-test / llvm-ts / picolibc）曾让同一成员的 116 个并发 item 共用
+# 驱动默认目录（picolibc: meson setup failed rc=1）；这里**无条件**给每个
+# item 一个按 (scope, suite, case) 派生的目录，跨成员同 case 名也不互踩。
+SCHED_WORK_ROOT = ".longrace/logs/sched"
+INST_BOOKS_ROOT = "tests/inst"
 
-def _rewrite_outputs(cmd: str, suffix: str) -> str:
-    """Give each work item private ``--json-out/--json/--work-dir`` paths."""
+
+def _work_dir_for(member, case: str, suffix: str) -> str:
+    key = getattr(member, "scope", "") or ""
+    key = _safe("%s-%s-%s" % (key, getattr(member, "suite", ""), case))
+    return "%s/work-%s" % (SCHED_WORK_ROOT, key or suffix)
+
+
+def _rewrite_outputs(cmd: str, suffix: str,
+                     work_dir: str | None = None) -> str:
+    """Give each work item private ``--json-out/--json`` and ``--work-dir``.
+
+    ``--work-dir`` is **unconditional**: an existing one is overwritten, a
+    missing one is appended, so no two concurrent items share a driver-default
+    work directory.
+    """
+    work = work_dir or ("%s/work-%s" % (SCHED_WORK_ROOT, suffix))
+    seen_work = False
+
     def repl(match: "re.Match[str]") -> str:
+        nonlocal seen_work
         flag = match.group("flag")
         value = match.group("val")
         if flag == "--work-dir":
-            value = value.rstrip("/") + "/" + suffix
-        else:
-            value = _with_suffix(value, suffix)
-        return "%s %s" % (flag, shlex.quote(value))
-    return _OUTPUT_FLAG_RE.sub(repl, cmd)
+            seen_work = True
+            return "%s %s" % (flag, shlex.quote(work))
+        return "%s %s" % (flag, shlex.quote(_with_suffix(value, suffix)))
+    new = _OUTPUT_FLAG_RE.sub(repl, cmd)
+    if not seen_work:
+        new = new.rstrip() + " --work-dir " + shlex.quote(work)
+    return new
 
 
 def _case_command(member, case: str, suffix: str) -> str | None:
@@ -396,9 +481,14 @@ def _case_command(member, case: str, suffix: str) -> str | None:
             or flag == "--filter"):
         target = "^" + re.escape(target) + "$"
     cmd = member.cmd + " " + flag + " " + shlex.quote(target) + extra
-    if member.case_schema == "inst" and "--work-dir" not in cmd:
-        cmd += " --work-dir .longrace/logs/sched/work-" + suffix
-    return _rewrite_outputs(cmd, suffix)
+    if member.case_schema == "inst":
+        # 逐 case 的 --id 要在**全部册**里查找；base 不含 --vectors/
+        # --books-root 时驱动只扫默认册 tests/inst/01-load-store，其它册的
+        # case 直接 "ERROR: 0 个载体"（第三轮 tiny-qemu-system:inst 237/275
+        # rc=2）。显式指向册根，让 --id 覆盖 tests/inst/**。
+        if "--books-root" not in cmd and "--vectors" not in cmd:
+            cmd += " --books-root " + INST_BOOKS_ROOT
+    return _rewrite_outputs(cmd, suffix, _work_dir_for(member, case, suffix))
 
 
 def _cmd(cmd: str, timeout: int, kind: str = "longrace") -> dict:
@@ -1824,7 +1914,8 @@ def case_summary(results: list[dict], items: list["Item"]) -> list[dict]:
                      "timeouts": sum(1 for a in attempts if a.get("timeout")),
                      "threshold_s": threshold,
                      "over_threshold": bool(walls and max(walls) > threshold),
-                     "verdict": attempts[-1].get("verdict")})
+                     "verdict": normalize_verdict(
+                         attempts[-1].get("verdict"))})
     return rows
 
 
@@ -2332,6 +2423,61 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         "crc32/O2", "s")
     checks.append(("user-embench case id => filter bench + single --opt",
                    "--filter '^crc32$' --opt O2" in ubench, ubench[-90:]))
+
+    # 3d2) m20-infra-052: inst per-case command scans **all** books and every
+    #      item gets its own work dir (no shared driver-default directory).
+    inst_cmd = _case_command(
+        _member(scope="tiny-qemu-system", suite="inst", case_schema="inst",
+                selector="--id",
+                cmd="python3 tests/ee-tiny/run_inst_tiny.py --json-out"
+                    " .dadao/x.json"),
+        "add.si_riii_rb", "add.si_riii_rb")
+    checks.append(("inst per-case command adds --books-root tests/inst",
+                   "--books-root tests/inst" in inst_cmd, inst_cmd[-160:]))
+    checks.append(("inst per-case command has a per-item --work-dir",
+                   "--work-dir .longrace/logs/sched/work-"
+                   "tiny-qemu-system-inst-add.si_riii_rb" in inst_cmd,
+                   inst_cmd[-160:]))
+    no_wd = _case_command(
+        _member(scope="user-qemu-user", suite="llvm-ts", case_schema="llvm",
+                selector="--only",
+                cmd="python3 tests/ee-user/run_llvm_ts_user.py --json-out"
+                    " .dadao/y.json"),
+        "simd", "simd")
+    checks.append(("base without --work-dir still gets one (unconditional)",
+                   no_wd.count("--work-dir") == 1
+                   and "--work-dir .longrace/logs/sched/work-"
+                       "user-qemu-user-llvm-ts-simd" in no_wd, no_wd[-140:]))
+    other_wd = _case_command(
+        _member(scope="user-gem5-se-atomic", suite="llvm-ts",
+                case_schema="llvm", selector="--only",
+                cmd="python3 tests/ee-user/run_llvm_ts_user.py --json-out"
+                    " .dadao/z.json"),
+        "simd", "simd")
+    checks.append(("same case in another member => different work-dir",
+                   no_wd.split("--work-dir", 1)[1].split()[0]
+                   != other_wd.split("--work-dir", 1)[1].split()[0],
+                   "%s vs %s" % (no_wd[-60:], other_wd[-60:])))
+
+    # 3d3) verdict 词表归一 + 成员判定（m20-infra-052）。
+    for raw, want in (("pass", "PASS"), ("ok", "PASS"), ("PASS", "PASS"),
+                      ("fail", "FAIL"), ("blocked", "BLOCKED"),
+                      ("excluded", "EXCLUDED"), ("skipped", "EXCLUDED"),
+                      ("known-fail", "KNOWN-FAIL"), ("timeout", "TIMEOUT"),
+                      ("MISSING", "MISSING")):
+        got = normalize_verdict(raw)
+        checks.append(("normalize_verdict(%r) = %s" % (raw, want),
+                       got == want, "got=%s" % got))
+    mixed = verdict_counts([{"verdict": "pass"}, {"verdict": "blocked"},
+                            {"verdict": "known-fail"}])
+    checks.append(("pass+blocked+known-fail => BLOCKED (not red)",
+                   member_status(mixed) == "BLOCKED", str(mixed)))
+    fail_mixed = verdict_counts([{"verdict": "pass"}, {"verdict": "fail"}])
+    checks.append(("one lowercase fail => FAIL",
+                   member_status(fail_mixed) == "FAIL", str(fail_mixed)))
+    checks.append(("timeout is red (status TIMEOUT)",
+                   member_status(verdict_counts([{"verdict": "timeout"}]))
+                   == "TIMEOUT", "timeout"))
 
     # 3e) coverage assertion has a reachable FAIL: the idl catalog (tests/inst)
     #     is cross-checked against the four-way manifest; a deletion is red.

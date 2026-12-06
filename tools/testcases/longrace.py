@@ -19,8 +19,9 @@
 报告目录（``<test-artifacts>/longrace/<date>/``）：
 
     manifest.tsv   scope<TAB>suite<TAB>rc<TAB>log
-    cases.tsv      env engine suite case wall_s verdict source
+    cases.tsv      env engine suite case wall_s verdict verdict_norm source ...
     members.tsv    env engine suite cases wall_s longest_case_s mean_case_s ...
+                   ... pass fail blocked timeout excluded known_fail status
     marathon.tsv   env engine suite case singleton_s threshold_s engine_class cause
     coverage.tsv   env engine suite status reason
     build.tsv      预构建行（item kind wall_s rc sha256 log）
@@ -40,7 +41,9 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -823,7 +826,6 @@ def _execute_static(repo: Path, report: Path, members: list[matrix.Member],
         t0 = time.monotonic()
         rc = run_cmd(m.cmd, repo, log, timeout=timeout_s)
         wall = round(time.monotonic() - t0, 3)
-        manifest_rows.append([m.scope, m.suite, rc, str(log), "", "1"])
         cases = []
         if m.case_source:
             src = Path(m.case_source)
@@ -833,13 +835,29 @@ def _execute_static(repo: Path, report: Path, members: list[matrix.Member],
         walls = [c["wall_s"] for c in cases if c["wall_s"] is not None]
         for c in cases:
             case_rows.append([m.env, m.engine, m.suite, c["case"],
-                              c["wall_s"], c["verdict"], m.case_source])
+                              c["wall_s"], c["verdict"],
+                              longrace_sched.normalize_verdict(c["verdict"]),
+                              m.case_source])
+        counts = longrace_sched.verdict_counts(cases)
+        status = (longrace_sched.member_status(counts) if cases
+                  else ("PASS" if rc == 0 else
+                        ("TIMEOUT" if rc == TIMEOUT_RC else "FAIL")))
+        if rc == TIMEOUT_RC:
+            status = "TIMEOUT"
+        elif rc not in (0, 1):
+            # 驱动 rc=2 = setup error；即便留下了部分 PASS 产物也必须红。
+            status = "FAIL"
+        manifest_rc = (TIMEOUT_RC if status == "TIMEOUT"
+                       else (1 if status == "FAIL" else 0))
+        manifest_rows.append([m.scope, m.suite, manifest_rc, str(log), "", "1"])
         member_rows.append([
             m.env, m.engine, m.suite, len(cases), wall,
             max(walls) if walls else "", round(sum(walls) / len(walls), 3)
             if walls else "", m.engine_class, threshold_for(m, thresholds),
             timeout_s, timeout_basis,
-            "PASS" if rc == 0 else ("TIMEOUT" if rc == TIMEOUT_RC else "FAIL")])
+            counts["pass"], counts["fail"], counts["blocked"],
+            counts["timeout"], counts["excluded"], counts["known_fail"],
+            status])
         print(f"check-longrace: [{m.scope}:{m.suite}] rc={rc} wall={wall}s "
               f"cases={len(cases)}", flush=True)
     return manifest_rows, case_rows, member_rows
@@ -1003,7 +1021,7 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
             member_rows.append([
                 m.env, m.engine, m.suite, 0, 0, "", "", m.engine_class,
                 threshold_for(m, thresholds), timeout_s, timeout_basis,
-                "FAIL"])
+                0, 0, 0, 0, 0, 0, "FAIL"])
         return manifest_rows, [], member_rows, sched_report
     nodes = longrace_sched.resolve_nodes(options.get("nodes"),
                                          bool(options.get("include_local")))
@@ -1054,7 +1072,7 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
             member_rows.append([
                 m.env, m.engine, m.suite, 0, 0, "", "", m.engine_class,
                 threshold_for(m, thresholds), timeout_s, timeout_basis,
-                "FAIL"])
+                0, 0, 0, 0, 0, 0, "FAIL"])
         return manifest_rows, [], member_rows, sched_report
 
     preflight_groups = options.get("preflight_groups",
@@ -1152,11 +1170,9 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
                                   cinfo.get("items", "")])
             member_rows.append([
                 m.env, m.engine, m.suite, 0, 0, "", "", m.engine_class,
-                threshold_for(m, thresholds), timeout_s, timeout_basis, "FAIL"])
+                threshold_for(m, thresholds), timeout_s, timeout_basis,
+                0, 0, 0, 0, 0, 0, "FAIL"])
             continue
-        reds = [r for r in recs if int(r["rc"]) not in (0, TIMEOUT_RC)]
-        rc = max(int(r["rc"]) for r in reds) if reds else (
-            TIMEOUT_RC if any(int(r["rc"]) == TIMEOUT_RC for r in recs) else 0)
         span = round(max(r["finished"] for r in recs)
                      - min(r["started"] for r in recs), 3)
         member_log.parent.mkdir(parents=True, exist_ok=True)
@@ -1185,12 +1201,16 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
                         "verdict": (r.get("status") or
                                     _verdict_for_rc(int(r["rc"])))})
                 for c in rcases:
+                    norm = longrace_sched.normalize_verdict(c["verdict"])
                     case_rows.append([
                         m.env, m.engine, m.suite, c["case"], c["wall_s"],
-                        c["verdict"], m.case_source or r["log"],
+                        c["verdict"], norm, m.case_source or r["log"],
                         r["node"], r["worker_id"], r["attempt"],
                         "1" if r["timeout"] else "0", r["timeout_s"]])
-                    member_cases.append(c)
+                    member_cases.append({"case": c["case"],
+                                         "wall_s": c["wall_s"],
+                                         "verdict": c["verdict"],
+                                         "verdict_norm": norm})
             for it in missing:
                 # A case that never came back from a worker is explicit (never
                 # silently absent) and turns the member red.
@@ -1198,11 +1218,37 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
                 for case in (it.cases or ["__missing__"]):
                     case_rows.append([
                         m.env, m.engine, m.suite, case, None, "MISSING",
-                        str(member_log), "", "", 0, "0", it.timeout_s])
+                        "MISSING", str(member_log), "", "", 0, "0",
+                        it.timeout_s])
                     member_cases.append({"case": case, "wall_s": None,
-                                         "verdict": "MISSING"})
-        if missing:
-            rc = 1
+                                         "verdict": "MISSING",
+                                         "verdict_norm": "MISSING"})
+        counts = longrace_sched.verdict_counts(member_cases)
+        status = longrace_sched.member_status(counts)
+        if any(r["timeout"] for r in recs) and status == "PASS":
+            status = "TIMEOUT"
+        if any(int(r["rc"]) not in (0, 1, TIMEOUT_RC) for r in recs):
+            # 驱动 rc=2 = setup error；即便留下部分 PASS 产物也必须红。
+            status = "FAIL"
+        if missing and not counts["fail"]:
+            # 缺 item 必须红：verdict_counts 已把 MISSING 计入 fail，这里只做
+            # 防御（member_cases 为空时不可能走到这里）。
+            status = "FAIL"
+        rc = (TIMEOUT_RC if status == "TIMEOUT"
+              else (1 if status == "FAIL" else 0))
+        with member_log.open("a") as fh:
+            fh.write("  verdicts: pass=%d fail=%d blocked=%d timeout=%d "
+                     "excluded=%d known-fail=%d status=%s\n"
+                     % (counts["pass"], counts["fail"], counts["blocked"],
+                        counts["timeout"], counts["excluded"],
+                        counts["known_fail"], status))
+            noted = [c["case"] for c in member_cases
+                     if longrace_sched.normalize_verdict(
+                         c.get("verdict_norm") or c.get("verdict"))
+                     in ("BLOCKED", "EXCLUDED")]
+            if noted:
+                fh.write("  noted cases (blocked/excluded, not red): %s\n"
+                         % ", ".join(sorted(set(noted))[:20]))
         cinfo = catalog_info.get(m.key) or {}
         manifest_rows.append([m.scope, m.suite, rc, str(member_log),
                               cinfo.get("catalog", ""),
@@ -1215,7 +1261,9 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
             round(sum(walls) / len(walls), 3) if walls else "",
             m.engine_class, threshold_for(m, thresholds), timeout_s,
             timeout_basis,
-            "PASS" if rc == 0 else ("TIMEOUT" if rc == TIMEOUT_RC else "FAIL")])
+            counts["pass"], counts["fail"], counts["blocked"],
+            counts["timeout"], counts["excluded"], counts["known_fail"],
+            status])
     return manifest_rows, case_rows, member_rows, sched_report
 
 
@@ -1287,13 +1335,14 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
     _write_tsv(report / "manifest.tsv", MANIFEST_HEADER, manifest_rows)
     _write_tsv(report / "cases.tsv",
                ["env", "engine", "suite", "case", "wall_s", "verdict",
-                "source", "node", "worker_id", "attempt", "timeout",
-                "timeout_s"], case_rows)
+                "verdict_norm", "source", "node", "worker_id", "attempt",
+                "timeout", "timeout_s"], case_rows)
     _write_tsv(report / "members.tsv",
                ["env", "engine", "suite", "cases", "wall_s",
                 "longest_case_s", "mean_case_s", "engine_class",
-                "threshold_s", "timeout_s", "timeout_basis", "status"],
-               member_rows)
+                "threshold_s", "timeout_s", "timeout_basis",
+                "pass", "fail", "blocked", "timeout", "excluded",
+                "known_fail", "status"], member_rows)
     _write_tsv(report / "marathon.tsv",
                ["env", "engine", "suite", "case", "singleton_s",
                 "threshold_s", "engine_class", "cause"], marathon_rows or [])
@@ -1417,6 +1466,10 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
         sched_lines.append(
             f"  workers: registered={len(workers)} used={done} "
             f"longest_case_s={longest}")
+    noted = ["%s-%s:%s=%s" % (r[0], r[1], r[2], r[-1]) for r in member_rows
+             if r[-1] in ("BLOCKED", "EXCLUDED")]
+    if noted:
+        sched_lines.append("  noted (not red): " + ", ".join(noted))
     (report / "run.log").write_text("\n".join([
         f"check-longrace {report.name}  ({started_utc} .. {finished_utc})",
         f"  total_wall={total_wall}s budget={budget_s}s status={budget_status}",
@@ -1430,6 +1483,10 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
            if int(r[2]) not in (0, TIMEOUT_RC)]
     timed_out = [f"{r[0]}:{r[1]}" for r in manifest_rows
                  if int(r[2]) == TIMEOUT_RC]
+    if noted:
+        # 点名（不算红）：只有 BLOCKED/EXCLUDED 的成员必须在报告里出现。
+        print(f"check-longrace: NOTED — {len(noted)} member(s) with "
+              f"blocked/excluded cases (not red): {', '.join(noted)}")
     if red:
         print(f"check-longrace: FAIL — {len(red)}/{len(manifest_rows)} member(s) "
               f"red: {', '.join(red)}")
@@ -1584,7 +1641,8 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     m4row = (report4 / "manifest.tsv").read_text().splitlines()[1].split("\t")
     checks.append(("member timeout rc=124", m4row[2] == "124", m4row[2]))
     checks.append(("timeout => status TIMEOUT, overall rc=0",
-                   m4[11] == "TIMEOUT" and rc == 0, f"status={m4[11]} rc={rc}"))
+                   m4[-1] == "TIMEOUT" and rc == 0,
+                   f"status={m4[-1]} rc={rc}"))
     checks.append(("timeout basis from 0.1 s history = 1 s",
                    m4[9] == "1", f"timeout_s={m4[9]}"))
 
@@ -1740,6 +1798,81 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    rc6 == 0 and bool(ids6)
                    and all(i.rsplit("-", 1)[-1][:1] != "m" for i in ids6),
                    "item_ids=%s" % ids6))
+
+    # 6b) verdict 词表归一（m20-infra-052）：小写 pass/blocked 不算红，小写
+    #     fail 必须红并点名；cases.tsv 带 verdict_norm 列。
+    runner.write_text(
+        "import json, os, sys\n"
+        "argv = sys.argv\n"
+        "if '--list-cases' in argv:\n"
+        "    print('alpha'); print('gamma'); sys.exit(0)\n"
+        "out = argv[argv.index('--json-out') + 1]\n"
+        "os.makedirs(os.path.dirname(out) or '.', exist_ok=True)\n"
+        "klass = {'alpha': 'pass',\n"
+        "         'gamma': 'fail' if os.environ.get('FAKE_FAIL') == '1'\n"
+        "                  else 'blocked'}\n"
+        "cases = [{'name': k, 'klass': v, 'run_seconds': 1.0}\n"
+        "         for k, v in klass.items()]\n"
+        "if '--only' in argv:\n"
+        "    want = argv[argv.index('--only') + 1]\n"
+        "    cases = [c for c in cases if c['name'] == want]\n"
+        "json.dump({'cases': cases}, open(out, 'w'))\n")
+    norm_member = matrix.Member(
+        env="selftest", engine="fake", suite="norm",
+        cmd="python3 fake_runner.py --json-out .dadao/norm.json",
+        singleton_cmd="true", engine_class="qemu", singleton_case="alpha",
+        case_source=".dadao/norm.json", case_schema="ansibench")
+    norm_keys = {("selftest-fake", "norm")}
+    norm_root = base / "wq-norm" / "longrace"
+    report7 = norm_root / "2026-12-05-07"
+    out7 = io.StringIO()
+    with contextlib.redirect_stdout(out7):
+        rc7 = run_longrace(repo, report7, [norm_member], norm_keys, thresholds,
+                           3600, None, "", "selftest", base / "logs-wq3",
+                           True, [], scheduler="workqueue",
+                           sched_options={"nodes": "fake-a:local@4",
+                                          "preflight_groups": []})
+    head7 = (report7 / "cases.tsv").read_text().splitlines()[0].split("\t")
+    rows7 = (report7 / "cases.tsv").read_text().splitlines()[1:]
+    mhead7 = (report7 / "members.tsv").read_text().splitlines()[0].split("\t")
+    m7 = (report7 / "members.tsv").read_text().splitlines()[1].split("\t")
+    checks.append(("lowercase pass/blocked => member BLOCKED (not red)",
+                   rc7 == 0 and m7[-1] == "BLOCKED"
+                   and m7[mhead7.index("pass")] == "1"
+                   and m7[mhead7.index("blocked")] == "1",
+                   "rc=%d status=%s counts=%s" % (rc7, m7[-1], m7[11:])))
+    checks.append(("verdict_norm column normalizes lowercase classes",
+                   "verdict_norm" in head7
+                   and any("alpha" in row and "\tPASS\t" in row
+                           for row in rows7)
+                   and any("gamma" in row and "\tBLOCKED\t" in row
+                           for row in rows7),
+                   rows7[:2]))
+    checks.append(("blocked member is named in the report (not red)",
+                   "selftest-fake:norm=BLOCKED"
+                   in (report7 / "run.log").read_text(),
+                   "run.log noted line"))
+    os.environ["FAKE_FAIL"] = "1"
+    try:
+        report8 = norm_root / "2026-12-05-08"
+        out8 = io.StringIO()
+        with contextlib.redirect_stdout(out8):
+            rc8 = run_longrace(repo, report8, [norm_member], norm_keys,
+                               thresholds, 3600, None, "", "selftest",
+                               base / "logs-wq3", True, [],
+                               scheduler="workqueue",
+                               sched_options={"nodes": "fake-a:local@4",
+                                              "preflight_groups": []})
+    finally:
+        os.environ.pop("FAKE_FAIL", None)
+    rows8 = (report8 / "cases.tsv").read_text().splitlines()[1:]
+    m8 = (report8 / "members.tsv").read_text().splitlines()[1].split("\t")
+    checks.append(("injected lowercase fail => member FAIL and named",
+                   rc8 != 0 and m8[-1] == "FAIL"
+                   and any("gamma" in row and "\tFAIL\t" in row
+                           for row in rows8)
+                   and "selftest-fake:norm" in out8.getvalue(),
+                   "rc=%d status=%s" % (rc8, m8[-1])))
 
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:
