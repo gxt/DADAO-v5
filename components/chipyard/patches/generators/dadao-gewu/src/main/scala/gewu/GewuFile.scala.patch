@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..0912468
+index 0000000..6e2afb4
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2492 @@
+@@ -0,0 +1,2542 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -2334,8 +2334,16 @@ index 0000000..0912468
 +  private val asyncKickNow: Bool = hartOpt.map { r =>
 +    timerEvent || pmemEvent || hartKickWrite || escapeKick || r.asyncKick
 +  }.getOrElse(false.B)
-+  io.intr.valid := asyncModel.B && asyncKickNow && asyncAllowed =/= 0.U &&
-+    asyncModeAllowed
++  private val asyncEntryNow: Bool = asyncModel.B && asyncKickNow &&
++    asyncAllowed =/= 0.U && asyncModeAllowed
++  // m19-chipyard-041: one-cycle lock across an entry commit (Vast).  A source
++  // that becomes pending between detection and the registered frame/mask
++  // commit must not re-enter before the mask is written; it stays pending (an
++  // entry never consumes source pending, only an ack does), so nothing is
++  // lost.  On Kaiwu-Tiny `asyncModel` is false and this is tied off.
++  private val entryWindow: Bool =
++    RegNext(io.excp.valid || (io.intr.ack && asyncEntryNow), false.B)
++  io.intr.valid := asyncEntryNow && !entryWindow
 +  private val escapeTarget =
 +    Cat(0.U((gp.dataBits - 48).W), escapeIp(viewIdx)(47, 2), 0.U(2.W))
 +  io.escapeTarget := escapeTarget
@@ -2369,22 +2377,44 @@ index 0000000..0912468
 +  private val entryPrevIp = io.excp.causeIp
 +  private val entryPrevMask =
 +    Mux(escapeOk, escapeIntrMask(viewIdx), asyncMaskByMode)
++
++  // ---- m19-chipyard-041: registered entry commit (hidden +1 cycle) --------
++  // The detecting cycle still redirects to `entryVector` (the core's
++  // `ipNext`/`continueAt`), so the instruction count is unchanged: the
++  // vector's first instruction only reaches `sDec`/`sExec` (register stages)
++  // after the redirect, so a frame committed one cycle later is still ahead of
++  // it.  The frame (cg4/cg5), the post-entry monitor mask and the entry
++  // counter commit from these latched values instead of the live
++  // `d_cfxHa -> entrySel/permDenied -> excp.valid` combinatorics, which turns
++  // the 51/22/10 shared fanout nets (m19-chipyard-040) into a short
++  // `entryPulse -> state` arc.  The 8-bit run-mode / current-cfx switch stays
++  // in the detecting cycle (not on the entry fanout cone).
++  private val entryPulse = RegInit(false.B)
++  private val entryIdxR = RegInit(0.U(log2Ceil(gp.cfx.size).W))
++  private val entryHaR = RegInit(0.U(6.W))
++  private val entryPostModeR = RegInit(gp.hypvMode.U(gp.modeBits.W))
++  private val entryCauseR = RegInit(0.U(gp.dataBits.W))
++  private val entryInfoR = RegInit(0.U(gp.dataBits.W))
++  private val entryPrevModeR = RegInit(0.U(gp.modeBits.W))
++  private val entryPrevCfxR = RegInit(0.U(gp.dataBits.W))
++  private val entryPrevIpR = RegInit(0.U(gp.dataBits.W))
++  private val entryPrevMaskR = RegInit(allOnes)
++  entryPulse := io.excp.valid
 +  when(io.excp.valid) {
-+    // step 4: entry record rc0-rc5 + a hardware copy into the exit intent
-+    // rc0-rc3.  `prev_cfx_code` is sampled before step 6 rewrites it.
-+    prevMode(entryIdx) := entryPrevMode
-+    prevCfx(entryIdx) := entryPrevCfx
-+    prevIp(entryIdx) := entryPrevIp
-+    prevIntrMask(entryIdx) := entryPrevMask
-+    causeId(entryIdx) := io.excp.cause
-+    causeInfo(entryIdx) := io.excp.info
-+    escapeRunMode(entryIdx) := entryPrevMode
-+    escapeCfx(entryIdx) := entryPrevCfx
-+    escapeIp(entryIdx) := Cat(0.U((gp.dataBits - 48).W),
-+      entryPrevIp(47, 2), 0.U(2.W))
-+    escapeIntrMask(entryIdx) := entryPrevMask
-+    // step 6: the new run mode is the entry target's `<mode>` switch
-+    // value; without the mode routing (Tiny) it stays hypv as before.
++    entryIdxR := entryIdx
++    entryHaR := entryHa
++    entryPostModeR := postEntryMode
++    entryCauseR := io.excp.cause
++    entryInfoR := io.excp.info
++    entryPrevModeR := entryPrevMode
++    entryPrevCfxR := entryPrevCfx
++    entryPrevIpR := entryPrevIp
++    entryPrevMaskR := entryPrevMask
++  }
++
++  // step 6: the new run mode is the entry target's `<mode>` switch value;
++  // without the mode routing (Tiny) it stays hypv as before.
++  when(io.excp.valid) {
 +    runMode := (if (gp.modeEntry) perModeSwitch(entryIdx)
 +      else gp.hypvMode.U(gp.modeBits.W))
 +    curCfx := entryHa
@@ -2392,6 +2422,21 @@ index 0000000..0912468
 +    // steps 1/2: restore the run mode and current cfx from the exit intent.
 +    runMode := escapeRunMode(viewIdx)
 +    curCfx := escapeCfx(viewIdx)(5, 0)
++  }
++  // step 4: entry record rc0-rc5 + a hardware copy into the exit intent
++  // rc0-rc3.  `prev_cfx_code` is sampled before step 6 rewrites it.
++  when(entryPulse) {
++    prevMode(entryIdxR) := entryPrevModeR
++    prevCfx(entryIdxR) := entryPrevCfxR
++    prevIp(entryIdxR) := entryPrevIpR
++    prevIntrMask(entryIdxR) := entryPrevMaskR
++    causeId(entryIdxR) := entryCauseR
++    causeInfo(entryIdxR) := entryInfoR
++    escapeRunMode(entryIdxR) := entryPrevModeR
++    escapeCfx(entryIdxR) := entryPrevCfxR
++    escapeIp(entryIdxR) := Cat(0.U((gp.dataBits - 48).W),
++      entryPrevIpR(47, 2), 0.U(2.W))
++    escapeIntrMask(entryIdxR) := entryPrevMaskR
 +  }
 +
 +  // step 3: `rc2` is written **whole-word** into the target mode
@@ -2406,12 +2451,15 @@ index 0000000..0912468
 +
 +  // step 5 (`ADR-0065` D1): after saving the pre-entry mask into the
 +  // entry record, the **post-entry run mode's** monitor `cg15 rc2` is set to
-+  // all ones, in the same cycle as the mode/cfx switch and the vector jump.
-+  // `trap` follows the same rule.  This connect is placed after the `escape`
-+  // restore so that on the coincident IALIGN-escape cycle the mask the new
-+  // entry installs wins, matching the "restore, then raise" order above.
++  // all ones.  `m19-chipyard-041` commits it from the latched post-entry mode
++  // (`entryPulse`, one cycle after detection): the vector's first instruction
++  // is a register stage away, so the mask is still established before it
++  // executes (m19-chipyard-040 C4).  `trap` follows the same rule.  This
++  // connect is placed after the `escape` restore so that on the coincident
++  // IALIGN-escape cycle the mask the new entry installs wins, matching the
++  // "restore, then raise" order above.
 +  for ((c, i) <- gp.cfx.zipWithIndex) {
-+    when(io.excp.valid && postEntryMode.pad(6) === c.id.U(6.W)) {
++    when(entryPulse && entryPostModeR.pad(6) === c.id.U(6.W)) {
 +      asyncIntrMask(i) := allOnes
 +    }
 +  }
@@ -2465,8 +2513,10 @@ index 0000000..0912468
 +  // every other synchronous entry, `excp_async_num` a delivered asynchronous
 +  // source and `escape_num` legal `escape` returns from this cfx.
 +  for (e <- cfxEntries) {
-+    when(io.excp.valid && entryHa === e.c.id.U(6.W)) {
-+      when(io.excp.cause(0)) { e.regs.trapNum := e.regs.trapNum + 1.U }
++    // m19-chipyard-041: count from the registered entry commit (C5), so the
++    // `d_cfxHa -> entryHa -> counter/CE` cone becomes `entryPulse -> counter`.
++    when(entryPulse && entryHaR === e.c.id.U(6.W)) {
++      when(entryCauseR(0)) { e.regs.trapNum := e.regs.trapNum + 1.U }
 +        .otherwise { e.regs.syncNum := e.regs.syncNum + 1.U }
 +    }
 +    // Asynchronous deliveries are always into `cfx_hart` (`ADR-0060` D1).

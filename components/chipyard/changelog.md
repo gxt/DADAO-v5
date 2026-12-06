@@ -234,6 +234,10 @@
 
 ## M19
 
+- **2026-12-06 `m19-chipyard-041`**
+  - 摘要：**同步异常/异步中断入口 +1 拍寄存提交 + mask 先行**（用户 2026-12-06 裁定「优先 +1 拍、先 mask 新中断源」；`m19-chipyard-040` C1/C2/C4/C5）。`GewuFile` 新增 `entryPulse` 及 `entryIdxR/entryHaR/entryPostModeR/entryCauseR/entryInfoR/entryPrevModeR/entryPrevCfxR/entryPrevIpR/entryPrevMaskR`：入口检测拍仍由核心 `ipNext := gewu.io.entryVector` + `continueAt` 重定向（**指令拍数不变**，向量首条指令至少隔一个寄存级），帧（cg4/cg5）、入口后 `cg15 rc2` 全 1 掩码、`trap_num/sync_num++` 改在下一拍从锁存值提交，砍掉 `d_cfxHa → entrySel/permDenied → excpValid → {frame/D, mask/S, counter/CE}` 共享扇出网；8 位 `runMode/curCfx` 切换仍留检测拍。Vast 异步入口加 `entryWindow`：同步/异步入口后一拍内 `io.intr.valid` 封锁，窗口内新到的 pending 不重入、不清 pending（`ADR-0064` D3 粘滞；arch-hart-001 覆盖异步入口/pending）。**验证**：功能 57/58（55 图 + zero/cfx/RAS 探针，`cfxtrap_deny_cfxperm` 为 merged base 既有 known-red）；周期 21/21 delta 0；`trap_semihosting` 5 槽、`trap_ciii_cfx` 8 槽；arch 4/4（Vast）；`check_tiny_hmon` 306；`entry-comb` 注入（去掉 +1 寄存器）⇒ `trap_ciii_cfx` 超时（功能红），还原重建回绿。**timing（merged RTL=029 v9+030/036，zzx202）**：100 MHz AltSpread routed WNS **−1.255** / TNS −2012.4，worst 为 `nextBeatReg+1` 35 级深锥（039 族）、次 `qData CE`（038 族）；入口写族（040 A/cerep 51/22/10 + ip 4）在 top-100 **全部消失**，仅余 `entry:mode-cfx/D 6@−1.221`；50 MHz routed WNS **+2.535**（≥+2.280）TNS 0。`check-patch-tree` 486 OK / `--source-state` chipyard OK（HEAD=2901a6f base+1）/ `check-index-blobs` 365 OK / `check-component-changelog` PASS / `check-wuming-cycles` rc=0。主族转 038/039，按交接记录。
+  - 执行者：engineer
+
 - **2026-12-06 —**
   - 摘要：**`m19-chipyard-036` 合入补记：`bootrom.vast.hex` 同步重出**。Tiny 的 power/hmon 固件变更同样进入 Vast 镜像（hmon ELF 5800→5872 B，hex 706→708 行）；`bootrom.vast.hex.patch` 从 canonical 重导（index `7d59d0a`），共享 Vast sim 重建后 L2 的 BootROM 一致性校验回绿。
   - 执行者：architect
