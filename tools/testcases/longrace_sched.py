@@ -195,11 +195,11 @@ def required_products(items: list["Item"]) -> list[str]:
                 # 045 新 sysroot 名：picolibc = .dadao/dadao-unknown-elf。
                 req.add(".dadao/dadao-unknown-elf/lib/libc.a")
             if "tools/linux/suite/run_suite.py" in text:
-                req.add(".work/build/linux/vmlinux")
+                req.add(".longrace/build/linux/vmlinux")
                 req.add(".dadao/cross-toolchain/bin/clang")
             if "gem5" in text:
-                req.add(".work/source/gem5/build/DADAO/gem5.opt")
-                req.add(".work/source/gem5/configs/dadao/se.py")
+                req.add(".longrace/source/gem5/build/DADAO/gem5.opt")
+                req.add(".longrace/source/gem5/configs/dadao/se.py")
             if any(tool in text for tool in (
                     "run_inst_tiny", "run_arch", "run_picolibc_tests_tiny",
                     "run_embench_tiny", "run_ansibench_tiny")):
