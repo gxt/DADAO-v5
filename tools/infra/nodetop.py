@@ -4,7 +4,9 @@
 Each pane is one node: a header line (cores, 1-min load, memory, disk, how many
 test processes are running, ssh latency) followed by the **hottest processes**
 (default 10).  A node that times out shows ``ERR`` and keeps its last good
-numbers, so one dead node never blanks the grid.
+numbers (marked ``~``, and never judged red), so one dead node never blanks the
+grid.  Rows are sized in **display columns** (CJK = 2) so a red ``满载`` marker
+cannot wrap and push the frame off the screen.
 
 ``clab`` is the controlling machine and is probed locally (no ssh); ``zzx`` is
 the reverse-tunnel evaluation node (ssh alias ``zzx202``).
@@ -33,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import time
+import unicodedata
 
 # Grid is filled row-major (4 per row): the local/controller group sits on the top
 # row, the four ics evaluation nodes on the bottom row.
@@ -147,7 +150,63 @@ def fmt_kb(kb: float) -> str:
 
 
 def fit(text: str, width: int) -> str:
-    return text if len(text) <= width else text[: max(0, width - 1)] + "…"
+    """Truncate to `width` display columns, marking the cut with ``…``."""
+    if width <= 0:
+        return ""
+    if dwidth(text) <= width:
+        return text
+    return _cut(text, width - 1) + "…"
+
+
+ANSI_RE = re.compile(r"\033\[[0-9;]*m")
+
+
+def ch_width(ch: str) -> int:
+    """Terminal columns of one char: CJK/emoji are double width, combining 0."""
+    if unicodedata.combining(ch):
+        return 0
+    return 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+
+
+def dwidth(text: str) -> int:
+    """Display columns of `text` (ANSI SGR sequences have zero width)."""
+    return sum(ch_width(ch) for ch in ANSI_RE.sub("", text))
+
+
+def _cut(text: str, width: int) -> str:
+    """Longest prefix of `text` whose display width fits in `width` columns."""
+    out, used = [], 0
+    for ch in ANSI_RE.sub("", text):
+        w = ch_width(ch)
+        if used + w > width:
+            break
+        out.append(ch)
+        used += w
+    return "".join(out)
+
+
+def dpad(text: str, width: int) -> str:
+    """Pad/truncate to exactly `width` display columns (CJK-aware ljust)."""
+    text = fit(text, width)
+    return text + " " * max(0, width - dwidth(text))
+
+
+RED, YEL, DIM, OFF = "\033[31m", "\033[33m", "\033[2m", "\033[0m"
+
+
+def paint_cell(cell: str, width: int) -> str:
+    """Pad one pane cell and colour it by *that pane's* own state only.
+
+    Colouring used to be applied to the whole 4-pane row, so a single loaded
+    node painted its three idle neighbours red — the row then looked red no
+    matter which node actually recovered (user 2026-12-06: "红了之后不会恢复").
+    """
+    text = dpad(cell, width)
+    if "满载" in cell or "磁盘!" in cell:
+        return RED + text + OFF
+    if "ERR" in cell:
+        return YEL + text + OFF
+    return text
 
 
 def fmt_vsz(kb: int) -> str:
@@ -221,6 +280,11 @@ def pane(s: Sample | None, host: str, w: int, nlines: int, now: float) -> list[s
         return lines + [""] * nlines
     loadpct = (s.load1 / s.cores * 100) if s.cores else 0.0
     diskpct = (s.du / s.dt * 100) if s.dt else 0.0
+    # Severity (red) must come from a *live* sample only: a failed probe keeps
+    # the last good numbers, and painting them red is what made a node look
+    # permanently "满载" long after its load dropped.  Stale numbers are marked
+    # with a leading ``~`` and never turn the row red.
+    stale = "~" if s.err else ""
     state = ""
     if s.err:
         state = f" ERR {s.err}({max(0, now - s.stamp):.0f}s前)"
@@ -228,8 +292,8 @@ def pane(s: Sample | None, host: str, w: int, nlines: int, now: float) -> list[s
         state = " 满载"
     elif diskpct >= 90:
         state = " 磁盘!"
-    head = (f"{host} {s.cores}c L{s.load1:.1f}({loadpct:.0f}%) "
-            f"M{fmt_kb(s.mem_avail)} D{diskpct:.0f}% T{s.tests} "
+    head = (f"{host} {s.cores}c L{stale}{s.load1:.1f}({loadpct:.0f}%) "
+            f"M{fmt_kb(s.mem_avail)} D{stale}{diskpct:.0f}% T{s.tests} "
             f"ssh{s.latency:.2f}s{state}")
     lines = [fit(head, w)]
     for cpu, vsz, etime, name, detail in s.procs[:nlines]:
@@ -269,7 +333,11 @@ def render_grid(hosts, state, w, h, nlines, color, tick, interval) -> str:
         chunk = panes[r * cols:(r + 1) * cols]
         for line_i in range(1 + nlines):
             cells = [c[line_i] if line_i < len(c) else "" for c in chunk]
-            row = ("│" * gutter).join(cell.ljust(pane_w) for cell in cells)
+            if color:
+                row = ("│" * gutter).join(paint_cell(cell, pane_w)
+                                          for cell in cells)
+            else:
+                row = ("│" * gutter).join(dpad(cell, pane_w) for cell in cells)
             out.append(fit(row, w))
         if r < rows - 1:
             out.append("┼" * w)
@@ -277,19 +345,23 @@ def render_grid(hosts, state, w, h, nlines, color, tick, interval) -> str:
     out.append(fit("进程行：CPU% ｜ 虚存 ｜ 已运行 ｜ 进程名   "
                    "阈值：LOAD% ≥100% 红｜DISK% ≥90% 先清｜节点可多任务共占", w))
     out = out[:h]          # hard cap: never scroll the top rows off the screen
+    # Fill to the full terminal height: a row left unpainted would keep whatever
+    # the previous (possibly red) frame drew there.  Pad with spaces (not empty
+    # strings) so the joined frame does not end in a newline — that extra LF on
+    # an exactly-full screen scrolls the title line away every refresh.
+    while len(out) < h:
+        out.append(" " * w)
     text = "\n".join(out)
     if not color:
         return text
-    RED, YEL, DIM, OFF = "\033[31m", "\033[33m", "\033[2m", "\033[0m"
     painted = []
-    for ln in text.splitlines():
+    # ``split("\n")`` (not ``splitlines()``) keeps the trailing blank rows that
+    # pad the frame to the terminal height; dropping them left the bottom screen
+    # row unpainted, so an old coloured line could survive there forever.
+    for ln in text.split("\n"):
         if ln.startswith("nodetop") or ln.startswith("-") or ln.startswith("┼") \
                 or ln.startswith("进程行"):
             painted.append(DIM + ln + OFF)
-        elif "满载" in ln or "磁盘!" in ln:
-            painted.append(RED + ln + OFF)
-        elif "ERR" in ln:
-            painted.append(YEL + ln + OFF)
         else:
             painted.append(ln)
     return "\n".join(painted)
