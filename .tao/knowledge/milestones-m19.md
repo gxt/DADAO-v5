@@ -21,13 +21,13 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m19-chipyard-047 | 4–8 h | 100M `qHead→memData` 族（qBeat 影子/descLive 读口寄存；等 046 合入） |
-| m19-chipyard-048 | 4–8 h | 100M `d_cfxHa→entryPrevCfxR/R` 帧写族（041 入口帧；等 046 合入） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-chipyard-047 | 2026-12-07 06:40 | 4–8 h | 100M `qHead→memData` 族（qBeat 影子/descLive 读口寄存） |
+| m19-chipyard-048 | 2026-12-07 06:40 | 4–8 h | 100M `d_cfxHa→entryPrevCfxR/R` 帧写族（041 入口帧） |
 
 
 ## 已验证
