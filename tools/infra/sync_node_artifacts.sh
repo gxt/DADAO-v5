@@ -93,7 +93,7 @@ DIRS=(
   ".work/source/musl/lib"
   ".work/source/musl/obj"
   ".work/source/gem5/configs"
-  ".work/build/linux-suite/image"
+  ".longrace/build/linux-suite/image"
 )
 [ "$TOOLCHAIN" = "1" ] && DIRS+=(".dadao/cross-toolchain/bin" ".dadao/cross-toolchain/lib")
 # `.longrace` 私有树**默认同步**（用户 2026-12-06 硬裁定）；LONGRACE_PRIVATE=0 关闭。
@@ -121,15 +121,17 @@ md5_local() { md5sum "$1" 2>/dev/null | cut -d' ' -f1 || true; }
 
 fail=0
 IFS=',' read -ra ARR <<< "$HOSTS"
-for host in "${ARR[@]}"; do
+LOG_DIR=$(mktemp -d "${TMPDIR:-/tmp}/sync-node-XXXXXX")
+sync_one() {
+    local host="$1"
     echo "---- $host"
     if ! ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" true 2>/dev/null; then
-        echo "  ssh FAIL"; fail=1; continue
+        echo "  ssh FAIL"; return
     fi
     # 节点 chipyard env 根：优先 .work/conda/chipyard，否则树内 .conda-env
     env_rel=$(ssh -o BatchMode=yes "$host" \
         "if [ -d '$REMOTE_REPO/.work/conda/chipyard/riscv-tools/lib' ]; then echo .work/conda/chipyard; else echo $CY/.conda-env; fi" </dev/null) || env_rel=""
-    if [ -z "$env_rel" ]; then echo "  env probe FAIL"; fail=1; continue; fi
+    if [ -z "$env_rel" ]; then echo "  env probe FAIL"; return; fi
     echo "  chipyard env: $env_rel"
     mapfile -t ENTRIES < <(entries_for "$env_rel")
     # 只建真正要写的目录（逐件 rsync 不会自建父目录）
@@ -191,7 +193,19 @@ for host in "${ARR[@]}"; do
             fi
         done
     fi
+}
+
+pids=()
+for host in "${ARR[@]}"; do
+    sync_one "$host" > "$LOG_DIR/$host.log" 2>&1 &
+    pids+=($!)
 done
+wait "${pids[@]}"
+for host in "${ARR[@]}"; do
+    cat "$LOG_DIR/$host.log"
+    grep -q "FAIL" "$LOG_DIR/$host.log" && fail=1
+done
+rm -rf "$LOG_DIR"
 
 [ "$fail" = "0" ] && echo "sync_node_artifacts: PASS" || echo "sync_node_artifacts: FAIL"
 exit "$fail"
