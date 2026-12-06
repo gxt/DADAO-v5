@@ -981,19 +981,39 @@ class Scheduler:
         # shrink makes idle threads stop picking (in-flight items finish) and a
         # grow lets the waiting threads resume — no per-resize thread churn and
         # no slot-accounting leak.
-        threads = []
+        # Priority start (user 2026-12-06): the ics nodes are first in line
+        # (they have no Vivado), then the server nodes, then zzx202.  Start
+        # each priority group and give it a moment to claim its share of the
+        # queue; otherwise the first two large-slot nodes swallow every item
+        # and the rest stay idle (observed 68/68 on server207+208).
+        def _prio(name: str) -> int:
+            if name.startswith("ics"):
+                return 0
+            if name.startswith("server"):
+                return 1
+            return 2
+
+        groups: dict[int, list] = {0: [], 1: [], 2: []}
         for node in self.nodes:
-            width = max(1, node.slots, slots_for(node.cores, False))
-            threads.extend(
-                threading.Thread(target=self._node_loop, args=(node,),
-                                 name="sched-%s-%02d" % (node.name, idx),
-                                 daemon=True)
-                for idx in range(width))
+            groups[_prio(node.name)].append(node)
+        threads = []
+        for pri in (0, 1, 2):
+            group_threads = []
+            for node in groups[pri]:
+                width = max(1, node.slots, slots_for(node.cores, False))
+                group_threads.extend(
+                    threading.Thread(target=self._node_loop, args=(node,),
+                                     name="sched-%s-%02d" % (node.name, idx),
+                                     daemon=True)
+                    for idx in range(width))
+            for thread in group_threads:
+                thread.start()
+            threads.extend(group_threads)
+            if pri < 2 and group_threads and self.queue:
+                time.sleep(1.0)
         monitor = threading.Thread(target=self._monitor, args=(done,),
                                    name="sched-monitor", daemon=True)
         monitor.start()
-        for thread in threads:
-            thread.start()
         for thread in threads:
             thread.join()
         done.set()
