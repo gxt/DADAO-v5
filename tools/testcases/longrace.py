@@ -912,7 +912,7 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
         lambda m: member_timeout(m, history, timeout_factor)[0],
         short_group_max_s=int(options.get("short_group_max_s",
                                           longrace_sched.SHORT_GROUP_MAX_S)),
-        timeout_factor=timeout_factor)
+        timeout_factor=timeout_factor, repo=repo)
     nodes = longrace_sched.resolve_nodes(options.get("nodes"),
                                          bool(options.get("include_local")))
     executor = longrace_sched.WorkerExecutor(

@@ -491,11 +491,41 @@ def _pack_short(cases: list[tuple[str, float]], limit_s: int
     return bins
 
 
+def catalog_cases(member, repo) -> list[str]:
+    """Derive the static case catalog for a member (user 2026-12-06).
+
+    ``inst`` and ``arch`` have a repository-level catalog (``tests/inst/**/*.S``
+    and ``tests/arch.yaml``), so a member without any per-case history can still
+    be split into one item per case instead of one giant member-level item.
+    Suites whose catalog is only knowable from the driver keep the conservative
+    member-level fallback.
+    """
+    repo = Path(repo)
+    schema = getattr(member, "case_schema", "")
+    if schema == "inst":
+        root = repo / "tests" / "inst"
+        if not root.is_dir():
+            return []
+        return sorted(p.stem for p in root.rglob("*.S"))
+    if schema == "arch":
+        index = repo / "tests" / "arch.yaml"
+        if not index.is_file():
+            return []
+        try:
+            import yaml
+            data = yaml.safe_load(index.read_text(encoding="utf-8")) or {}
+        except Exception:
+            return []
+        cases = data.get("cases") if isinstance(data, dict) else data
+        return sorted(str(c.get("id")) for c in (cases or []) if c.get("id"))
+    return []
+
+
 def items_from_members(members, run_keys, case_history: dict,
                        member_est: dict, member_timeout,
                        short_group_max_s: int = SHORT_GROUP_MAX_S,
                        timeout_factor: float = CASE_TIMEOUT_FACTOR,
-                       ) -> list[Item]:
+                       repo=None) -> list[Item]:
     """Build case-level work items for the longrace run set.
 
     ``case_history`` maps ``Member.key`` to ``[(case, wall_s|None)]`` (from a
@@ -515,6 +545,12 @@ def items_from_members(members, run_keys, case_history: dict,
         est = float(member_est.get(member.key, MEMBER_EST_FALLBACK_S))
         cases = [] if member.always_run else list(case_history.get(member.key)
                                                   or [])
+        if not cases and not member.always_run and repo is not None:
+            # No per-case history yet: split by the static catalog so a single
+            # heavy case cannot hold a whole member (user 2026-12-06).
+            catalog = catalog_cases(member, repo)
+            if catalog and _SELECTOR.get(member.case_schema) is not None:
+                cases = [(case, None) for case in catalog]
         if (member.always_run or not cases
                 or _SELECTOR.get(member.case_schema) is None):
             items.append(_member_item(member, seq, est, timeout_s))
