@@ -27,12 +27,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-infra-053 | 2026-12-07 02:55 | 1–2 h | 逐 case 命令补驱动内部单例超时（对齐平台 1800/3600/7200）+ F1/F3 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-053 | 2026-12-07 03:55 | 逐 case 命令按平台补驱动单例超时（--timeout 1800/3600/7200、picolibc scale 30/120、gem5 专属预算） |
 | m20-infra-052 | 2026-12-07 02:52 | 逐 case 派单三处缺陷：inst 载体根、逐 item work-dir（picolibc 加 meson 锁）、verdict 归一（pass/blocked 不再误红） |
 | m20-infra-051 | 2026-12-06 22:48 | `ansibench:hint` 移出 longrace（qemu 实测 30 min 未完成，超 case 超时，不设例外） |
 | m20-infra-049 | 2026-12-06 22:40 | longrace 逐 case 分发（3656 items，无整成员项）+ 前置 8 lanes 并行（456→224 s）+ 测试产物落 .dadao/tests |
