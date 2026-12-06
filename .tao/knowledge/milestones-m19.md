@@ -21,6 +21,8 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m19-chipyard-038 | 4–8 h | 100M 前端控制族：per-entry CE / valid+!qFull（v9 base） |
+| m19-chipyard-039 | 4–8 h | 100M 数据通路族：nextBeat low12/high33 + memData 窄化/拆拍 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
