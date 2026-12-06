@@ -155,7 +155,7 @@ env_supv_fault:
 	SIG_BEGIN ENV_SIG_BUF, ENV_SIG_SLOTS
 	cfx2rd	cfx_hmon, cg4, rc3, rd5
 	SIGUPD	rd5
-	SIG_DUMP_CHARS ENV_SIG_BUF, ENV_SIG_SLOTS
+	SIG_DUMP ENV_SIG_BUF, ENV_SIG_SLOTS
 	set.rd	rd9, 0xE1
 	jump	[rb0, env_exit_code]
 
@@ -172,7 +172,7 @@ env_hypv_return:
 	jump	[rb9, rd0, 0]
 
 env_smon_dump:
-	SIG_DUMP_CHARS ENV_SIG_BUF, ENV_SIG_SLOTS
+	SIG_DUMP ENV_SIG_BUF, ENV_SIG_SLOTS
 	set.rd	rd9, 0x0
 
 	.globl	env_exit_code

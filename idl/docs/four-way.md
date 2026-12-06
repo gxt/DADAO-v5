@@ -44,8 +44,9 @@
   `rd8_defined = true`；
 - guest 的 `SIG_DUMP` 据此走 `SYS_WRITEC` 逐字节回退，字节写进执行器既有的
   `output` 观测面（`--image-out` 落盘）；
-- 因此 IDL 与 QEMU/gem5 的实测路径一致：本任务的 `tests/inst` 载体本身用
-  `SIG_DUMP_CHARS`（纯逐字节），两条路径的字节流相同。
+- 因此 IDL 与 QEMU/gem5 的实测路径一致：本任务的 `tests/inst` 载体用 `SIG_DUMP`
+  （先 `SYS_WRITE` 块写、未写完再 `SYS_WRITEC` 逐字节回退，见上）；IDL 因
+  `SYS_WRITE` 不可用走逐字节回退，两条路径的字节流相同。
 
 `tests/inst` 的镜像**不预填**哨兵，合法槽值本身可为 `0x00000000deadbeef`；
 解析统一 `sentinel=False`，「漏跑」由 `expected.tsv` 的 `kind=unwritten` 静态判。

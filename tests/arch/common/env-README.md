@@ -32,8 +32,8 @@ common/
 - `ENV_SIG_BUF` / `ENV_SIG_SLOTS`：签名区首地址与槽数，由驱动按 profile 用
   `--defsym` 传入（缺省 `0x6200_0000` / 8，均在 L1[3]）；body 用
   `tests/shared/asm/signature.inc` 的 `SIG_BEGIN` 预填并 `SIGUPD` 逐槽写；
-- body 末尾 `jump [rb6, rd0, 0]`：环境负责整段输出签名（`SIG_DUMP_CHARS`，
-  semihosting `SYS_WRITEC`）并 `SYS_EXIT(0)`。
+- body 末尾 `jump [rb6, rd0, 0]`：环境负责整段输出签名（`SIG_DUMP`：先一次
+  semihosting `SYS_WRITE` 块写，宿主未打开 handle 1 时回退 `SYS_WRITEC` 逐字节）并 `SYS_EXIT(0)`。
 - `ENV_SIG_BUF + 0x1000` 起 `0x120` 字节是**权限准备的原值保存区**（每 cfx
   40 B + 1 个 8 B 的向量槽），body 不得使用（未声明 `cfx_access` 时不写）。
 

@@ -191,7 +191,7 @@ env_user_fault:
 	SIGUPD	rd5
 	cfx2rd	cfx_umon, cg4, rc4, rd6
 	SIGUPD	rd6
-	SIG_DUMP_CHARS ENV_SIG_BUF, ENV_SIG_SLOTS
+	SIG_DUMP ENV_SIG_BUF, ENV_SIG_SLOTS
 	set.rd	rd9, 0xE0
 	jump	[rb0, env_exit_code]
 
@@ -202,7 +202,7 @@ env_hypv_return:
 	jump	[rb9, rd0, 0]
 
 env_umon_dump:
-	SIG_DUMP_CHARS ENV_SIG_BUF, ENV_SIG_SLOTS
+	SIG_DUMP ENV_SIG_BUF, ENV_SIG_SLOTS
 	set.rd	rd9, 0x0
 
 	.globl	env_exit_code

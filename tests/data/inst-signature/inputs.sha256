@@ -1,4 +1,4 @@
-a1cd9f8b358da4f2d971d30a398aabe4b61bf2450eaa9577c8ca997cfca6482d  tests/ee-tiny/tests_inst_tiny.lds
+e6bcdc787393dac1a8739b5e52317e0338f030e9e0d469dec80ac5eea681694f  tests/ee-tiny/tests_inst_tiny.lds
 394bac26aa382c7c02f0492f831f0bb36e7eb213150cf5df9a92ec2aeb432a4b  tests/inst/00-isa-design/atomic_rmw.S
 d6738a59ca274d199cc5b2e66dec0a49b54b2b2e96bf628367880c4b367a9f7a  tests/inst/00-isa-design/pseudo_set.fo_imm64.S
 7a9586c82a8dab59faa38e3907e2f245cbc8d992473910930acda0853e820e07  tests/inst/00-isa-design/pseudo_set.ft_imm32.S
@@ -282,6 +282,6 @@ fa06fb546a742ebce056268487fa66e0f27b85c5433b16672e38a457ae6046bb  tests/inst/12-
 245e5cfc835d924270ccae4950d2337119fe5c2a5e4a85e0b981f98e4882751e  tests/inst/12-misc/sc.w.nn_orrr_rd.S
 b29765acab8de4dee58477d08d4d15875061c0aef73c21c24787ebf332d892c1  tests/inst/12-misc/sc.w.nr_orrr_rd.S
 5b81aef0ca03c9525179f0b195ee71477df9a64d9d874a6c48b83713949be1b3  tests/inst/12-misc/swym_oiii_imm.S
-9af792e861f343f1c6f8d06a17cdca390cec6c7cbb9dfac5474a65ea6fa85c85  tests/inst/macros/inst_test.inc
+a444de485c60b1db1a1ebbb22a68e3aec298970057e623cf21e4e6413895876f  tests/inst/macros/inst_test.inc
 ccfdac638f6aa14926bbc328b5ba668d740ac2ae933780fbc0ed39ae5a814891  tests/shared/asm/machine-tiny.inc
-0770cd509596ea9f59a8e91267b81fda14594dabfb2640a0eae3eaf455de1627  tests/shared/asm/signature.inc
+f839e73a74d411e3f2eb31d8467b45598c5480bbf032301a0c95bd922ea39109  tests/shared/asm/signature.inc

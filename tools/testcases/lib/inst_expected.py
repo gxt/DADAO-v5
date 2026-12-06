@@ -19,7 +19,7 @@
   * `unwritten` —— 源码里该检查点没有写槽入口（`__NCHECK` 加一但无 `SIGUPD`）
                    ⇒ 门控按「槽 N 未写」判红（漏跑可见）。
 
-槽数 = `__NCHECK` 的现场累加（= 收尾 `SIG_DUMP_CHARS TEST_BUF, __NCHECK` 的槽数），
+槽数 = `__NCHECK` 的现场累加（= 收尾 `SIG_DUMP TEST_BUF, __NCHECK` 的槽数），
 **不写死**；镜像集 = `tests/inst/` 下含 `.S` 的册目录（现场派生）。
 
 数据产物（`tests/data/inst-signature/`，`render_*` 生成，勿手改）

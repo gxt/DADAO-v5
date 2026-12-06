@@ -162,8 +162,8 @@
 	.include "tests/shared/asm/semihost_tohost.inc"
 
 @@ 签名流机制（写槽 / 整段 dump）由共享层提供（`m16-testcases-002`）：
-@@ `SIGUPD` = 本文件旧 `__REC` 的写入口，`SIG_DUMP_CHARS` = 旧 `__PRINT` 的逐字节打印；
-@@ 两条展开逐字节相同 ⇒ 现有镜像的指令流与输出都不变。`tests/arch` 与 host 侧
+@@ `SIGUPD` = 本文件旧 `__REC` 的写入口，`SIG_DUMP` = 收尾的批量打印；
+@@ 两种入口的签名输出字节相同 ⇒ 现有镜像的签名流不变。`tests/arch` 与 host 侧
 @@ （`tools/testcases/lib/signature.py`）复用同一槽宽/哨兵口径。
 	.include "tests/shared/asm/signature.inc"
 
@@ -611,11 +611,11 @@ __fault_chain:
 __fault_finish:
 .if CASE_N == 0
 	.if __NCHECK > 0
-	@@ 仿真路径保持逐字节 `SYS_WRITEC`：与旧 `__PRINT` 展开逐字节相同 ⇒
-	@@ 镜像指令流/周期基线不变。FPGA 板级（`DADAO_SEMIHOST_TOHOST`）改走
-	@@ `SIG_DUMP` 的一次 block `SYS_WRITE`：console 字节与逐字节流完全相同，
-	@@ 但把 `8*__NCHECK` 次 tohost 请求降为 1 次（m19-chipyard-025 实测单次
-	@@ tohost ~160 ms，逐字节 dump 是每例 ~25 s 的瓶颈）。
+	@@ 收尾整段 dump 一律先用 `SIG_DUMP` 的一次 block `SYS_WRITE`：console
+	@@ 字节与逐字节流完全相同，但把 `8*__NCHECK` 次 semihosting 请求降为 1 次
+	@@ （m20-chipyard-020：trap→hmon→tohost 单形态下逐字节 dump 是 inst 例
+	@@ 2.6–3.8× 的瓶颈）。块写未生效的宿主（如 gem5 未打开 handle 1）由
+	@@ `SIG_DUMP` 内部回退 `SIG_DUMP_CHARS`，字节流不变。
 .ifdef	DADAO_SEMIHOST_TOHOST
 	@@ 板级 block dump（无回退：宿主 fd 1 恒为 console）：一次 SYS_WRITE
 	@@ 写完 8*__NCHECK 字节。逐字节回退只用于仿真/其它宿主，板级不产码，
@@ -630,7 +630,7 @@ __fault_finish:
 	set.zw	rd16, wp0, SYS_WRITE
 	SEMI_TOHOST
 .else
-	SIG_DUMP_CHARS	TEST_BUF, __NCHECK
+	SIG_DUMP	TEST_BUF, __NCHECK
 .endif
 	.endif
 .endif

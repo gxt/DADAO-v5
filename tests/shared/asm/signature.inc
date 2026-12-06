@@ -23,7 +23,8 @@
 @@      **句柄语义**：chipyard 预置 handle 1；QEMU（`m20-qemu-005` 起）把**未打开**的 handle 1/2
 @@      直接映射 semihosting console；gem5 仍只在宿主先 `SYS_OPEN(":tt", w)` 后有效，未打开
 @@      时返回「未写」⇒ 自动回退。回退与块写 host 收到的字节流一致。
-@@      `SIG_DUMP_CHARS` 直接走逐字节路径（`tests/inst` 用它保持指令流/周期基线不变）。
+@@      `SIG_DUMP_CHARS` 只是本文件的逐字节回退（不再有直接调用点；`m20-chipyard-020`
+@@      起 inst/arch 收尾一律先走 `SIG_DUMP` 一次块写）。
 
 	.equ	SIG_SLOT,      8
 	.equ	SIG_UNWRITTEN, 0xdeadbeef
@@ -59,6 +60,7 @@
 .endm
 
 @@ 逐字节输出 `count` 个槽（SYS_WRITEC；`contract-semihosting`）。
+@@   只作 `SIG_DUMP` 的块写失败回退（`m20-chipyard-020` 起无直接调用点）。
 @@   `count == 0` 直接不产码：循环是 do-while（先发一字节再减一），零长进循环会
 @@   把 `rd17` 减成负数并永久循环 ⇒ 在宏内判掉（任意调用点都安全）。
 .macro SIG_DUMP_CHARS buf, count

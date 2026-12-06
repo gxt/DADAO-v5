@@ -351,6 +351,6 @@ env_perm_fail:
 	SIGUPD	rd12
 	SIGUPD	rd5
 	SIGUPD	rd6
-	SIG_DUMP_CHARS ENV_SIG_BUF, ENV_SIG_SLOTS
+	SIG_DUMP ENV_SIG_BUF, ENV_SIG_SLOTS
 	set.rd	rd9, ENV_PERM_FAIL
 	jump	[rb0, env_exit_code]

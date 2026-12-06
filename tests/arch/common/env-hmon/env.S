@@ -77,7 +77,7 @@ env_finish:
 	jump	[rb9, rd0, 0]
 
 hmon_dump:
-	SIG_DUMP_CHARS ENV_SIG_BUF, ENV_SIG_SLOTS
+	SIG_DUMP ENV_SIG_BUF, ENV_SIG_SLOTS
 	set.rd	rd9, 0x0
 
 	.globl	env_exit_code
