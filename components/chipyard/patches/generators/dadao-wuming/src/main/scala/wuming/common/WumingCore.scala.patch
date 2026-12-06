@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..26fe7cf
+index 0000000..c89f920
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3421 @@
+@@ -0,0 +1,3472 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -580,7 +580,19 @@ index 0000000..26fe7cf
 +  // Beat index of the next entry to push.  Kept explicitly because the queue can
 +  // be empty (after a flush or the `waitBeat` hand-over) while prefetch requests
 +  // are still in flight: `qBeat(qHead)` is meaningless then.
-+  val nextBeatReg = RegInit(0.U(beatBits.W))
++  // m19-chipyard-039: the beat index lives in two registers, `nextBeatLow`
++  // (12 bits) and `nextBeatHigh` (33 bits).  A push advances only the low half
++  // (3 CARRY4); the high half takes the carry once per 4096 beats (32 KiB).
++  // The `+1` is applied to the *register*, not to the `pushBeat` select mux: a
++  // push always stores exactly `nextBeat` (the prefetch path compares
++  // `pfOldBeat === nextBeat` before pushing, and the demand path's
++  // `demandBeat` is written in the same `sFreq` cycle as the rebase, from the
++  // same `ip`), so `nextBeat + 1` is independent of the `d_cfxHa`/state cone.
++  // The assertion at the end of the queue block pins that invariant.
++  private val nbLowBits = 12
++  val nextBeatLow = RegInit(0.U(nbLowBits.W))
++  val nextBeatHigh = RegInit(0.U((beatBits - nbLowBits).W))
++  def nextBeat: UInt = Cat(nextBeatHigh, nextBeatLow)
 +  val qFull = qCount === fetchDepth.U
 +
 +  // Single write port for the queue: every producer goes through these wires so
@@ -1299,9 +1311,28 @@ index 0000000..26fe7cf
 +  val rasExecFault = Mux(d.isCall, callRasOf, d.isRet && retRasUf)
 +  val retDeferred = d.isRet && retMem
 +
-+  val memElemAddr = memBase + (memElem << memWidthLat)
-+  val memElemInBeat = memElem < memCount && memElemAddr(63, 3) === memBeat(63, 3)
-+  val memElemOff = memElemAddr(2, 0)
++  // m19-chipyard-039: narrow the element address.  `memElem < 64` and
++  // `memWidthLat <= 3`, so the element offset is < 512 (9 bits): only the low
++  // 12 bits of `memBase` can carry, and the high 52 bits of the element
++  // address are `memBase(63,12)` plus that one carry.  The beat compare is
++  // therefore a 12-bit low compare plus a high-half compare that is
++  // precomputed from the two registers (`memBaseHighEq`/`Eq1`); the carry only
++  // selects it.  Before, a 64-bit add fed a 61-bit compare in series.
++  private val elemLowBits = 12
++  private val memElemOffset = (memElem << memWidthLat).pad(elemLowBits)
++  private val memElemLoSum = memBase(elemLowBits - 1, 0) +& memElemOffset
++  private val memElemLo = memElemLoSum(elemLowBits - 1, 0)
++  private val memElemCarry = memElemLoSum(elemLowBits)
++  private val memBaseHigh = memBase(63, elemLowBits)
++  private val memBaseHighEq = memBaseHigh === memBeat(63, elemLowBits)
++  private val memBaseHighEq1 = (memBaseHigh + 1.U) === memBeat(63, elemLowBits)
++  // Only the printer and the scoreboard read the full address; the datapath
++  // uses the halves below.
++  val memElemAddr = Cat(Mux(memElemCarry, memBaseHigh + 1.U, memBaseHigh), memElemLo)
++  val memElemInBeat = memElem < memCount &&
++    memElemLo(elemLowBits - 1, 3) === memBeat(elemLowBits - 1, 3) &&
++    Mux(memElemCarry, memBaseHighEq1, memBaseHighEq)
++  val memElemOff = memElemLo(2, 0)
 +  val memElemBytes = (1.U << memWidthLat)(3, 0)
 +  // Byte-enable for the element: `memElemBytes` lanes starting at the element's
 +  // address offset (bit o = address byte o).
@@ -1871,7 +1902,12 @@ index 0000000..26fe7cf
 +  val pfLiveV = VecInit((0 until pfSlots).map(i => pfValid(i) && !pfStale(i)))
 +  val pfLive = PopCount(pfLiveV)
 +  val pfBusy = PopCount(pfValid)
-+  val pfBeat = nextBeatReg + pfLive // beat index of the next prefetch
++  // m19-chipyard-039: `nextBeat + pfLive` (pfLive <= 4) with the same split:
++  // the low half adds, the high half takes the carry, so no 45-bit adder is in
++  // the prefetch address cone.
++  private val pfBeatLowSum = nextBeatLow +& pfLive
++  val pfBeat = Cat(Mux(pfBeatLowSum(nbLowBits), nextBeatHigh + 1.U, nextBeatHigh),
++    pfBeatLowSum(nbLowBits - 1, 0)) // beat index of the next prefetch
 +
 +  // The launch register: a prefetch is prepared in one cycle and then held on
 +  // the A channel until the handshake, so `a.valid` is never retracted and the
@@ -2025,7 +2061,8 @@ index 0000000..26fe7cf
 +  // re-fetches it) and when the demand path is not re-filling the queue.
 +  val pfPushOk = pfRespOk && !pfOldStale && !fifoFlush && !qFull && !imemD.denied &&
 +    state =/= sFreq && (state =/= sFwait || waitBeat)
-+  when(pfPushOk && pfOldBeat === nextBeatReg) {
++  when(pfPushOk && pfOldBeat(nbLowBits - 1, 0) === nextBeatLow &&
++       pfOldBeat(beatBits - 1, nbLowBits) === nextBeatHigh) {
 +    fifoPush := true.B
 +    pushBeat := pfOldBeat
 +    pushData := addressOrder(imemD.data)
@@ -3225,7 +3262,12 @@ index 0000000..26fe7cf
 +    val tail = (qHead + qCount)(ptrBits - 1, 0)
 +    qBeat(tail) := pushBeat
 +    qData(tail) := pushData
-+    nextBeatReg := pushBeat + 1.U
++    // m19-chipyard-039: `pushBeat === nextBeat` here (see the split comment),
++    // so the increment starts at the register; `pushBeat` itself only feeds
++    // the queue entry.
++    nextBeatLow := nextBeatLow + 1.U
++    nextBeatHigh := Mux(nextBeatLow === ((1 << nbLowBits) - 1).U,
++      nextBeatHigh + 1.U, nextBeatHigh)
 +  }
 +  // m19-chipyard-026: the descriptor array is written *every* cycle at the free
 +  // slot `qHead + qCount`, not only on a push.  The free slot is outside the
@@ -3242,7 +3284,16 @@ index 0000000..26fe7cf
 +    qDesc(freeTail)(1) := WumingOpndDesc(decOdd.io.dec)
 +  }
 +  // A demand fetch re-bases the stream on the current instruction's beat.
-+  when(state === sFreq && fetchFire) { nextBeatReg := ip(addrBits - 1, 3) }
++  when(state === sFreq && fetchFire) {
++    val ipBeat = ip(addrBits - 1, 3)
++    nextBeatLow := ipBeat(nbLowBits - 1, 0)
++    nextBeatHigh := ipBeat(beatBits - 1, nbLowBits)
++  }
++  // m19-chipyard-039: the split push increment assumes the pushed beat is the
++  // stream's next beat.  Simulation catches any corner that breaks it (a
++  // silent misalignment would only surface every 4096 beats).
++  assert(!fifoPush || pushBeat === nextBeat,
++    "WumingCore: a queue push must carry the current nextBeat")
 +
 +  // ---- legality assertions ------------------------------------------------
 +  // Only a backed beat ever reaches the data A channel: the EXEC precheck
