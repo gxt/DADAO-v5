@@ -66,12 +66,6 @@
 - **现在要定的六条口径**（不定会返工）：① 大端 + musl 动态链接器路径；② `/init` 形态（busybox `sh` 脚本 vs 开 `CONFIG_INIT` 用 inittab）；③ console 设备号（现 `c 240 0` semihosting，将来 UART 变了要同步 `dev/`）；④ 可写性（只读 + tmpfs vs 可写 ext4）；⑤ 大小预算（Vast 1 GiB 里给 rootfs 留多少，含 initramfs 上限——`check-linux-k6` 已在卡）；⑥ 可复现口径（禁构建时间戳）。
 - **状态**：**未立册**（方向）；立册/立任务前先定上面六条口径中的 ②④⑤。
 
-### 大文件存储（原 LFS 条目，保留待裁）
-
-> 原 `### LFS` 指 **Large File Storage**（构建缓存 / 大文件载体），与 Linux From Scratch 无关；2026-12-06 该小节位置改作 `userland`，本条移到这里保留。不需要可直接删。
-
-- **立项时需补**：定位（构建缓存 / 大文件载体）、与 `.cache/` + `manifests/` 锁的关系、容量与清理策略。
-
 ### FPGA-Vast（不预留里程碑号）
 
 - **内容**：DDR3（MIG）接入、cache（256/512 KiB）、Linux 外设（UART/定时器/设备树）、资源预算实测后校正。
