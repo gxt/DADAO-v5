@@ -26,6 +26,14 @@
 5. **心跳**：worker 存活期间每 3 分钟发一次心跳给调度器；调度器据此判断 worker 存活（超时未心跳判死并重新分配其 case）。
 6. 调度器同时安排 116 个 worker 及其 case，直到全部跑完。
 
+**口径变更（用户 2026-12-06 17:10 / 17:20，覆盖上面第 1 条）**
+
+- ① IDL **只跑 golden 对照 + qemu**（`idl_four_way.py --platforms qemu`），不含 gem5/chipyard；
+- ② `qemu-system-tiny` + `tests/inst`；③ `qemu-system-vast` + `tests/arch`（不变）；
+- 再各加 **1 例 smoke**：④ gem5 + `tests/inst` 单例、⑤ chipyard + `tests/inst` 单例；
+- smoke 用例取首轮有实测墙钟且 PASS 的短例，**避开** `cfxtrap_deny_cfxperm`（= `ISS-m19-008`，open）；
+- 五组都 fail-closed，结果写 `preflight.tsv`（group/desc/rc/wall_s/status/log）。
+
 已核实事实（现码证据，勿重复查证）：
 
 - **并发/退出根因**：`longrace_sched.py` `Scheduler.run()`（line 1005）按优先级组起线程、`_node_loop`（line 971）「`_pick_locked` → `_take_locked` → 执行 → `_finish_locked`」循环，退出条件 `if self.stopping and not self.queue: return`（line 982）；`stopping` 在 `run()` 起线程前即置 True（line 1009）。
