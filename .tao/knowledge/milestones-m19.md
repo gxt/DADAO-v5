@@ -27,13 +27,13 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m19-chipyard-046 | 2026-12-07 01:20 | 4–8 h | 100M `curCfx→pfBeatV/CE` 族收敛（045 后下一族；本族 only） |
-| m19-chipyard-044 | 2026-12-07 00:10 | 1–2 h | 100M 合入后关键路径族复查（只读；不背总账） |
 
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-chipyard-044 | 2026-12-07 01:29 | 合入后族表：curCfx→pfBeatV/CE 52、qHead→memData 22、nextBeatHigh/CE 17；只读 |
 | m19-chipyard-045 | 2026-12-07 01:26 | 合并实测：100M −0.960（worst qHead→memData）、50M +2.498；主族 curCfx→pfBeatV/CE |
 | m19-chipyard-043 | 2026-12-07 01:02 | 窗口注入 testbench 55/55；异步 +1 不实施（Tiny 无异步端口）；func58/arch/hmon 全绿 |
 | m19-chipyard-038 | 2026-12-06 23:46 | 前端控制族：CE 0/100；B Default place −1.831、50M +2.420；合并补丁功能 57/58 |
