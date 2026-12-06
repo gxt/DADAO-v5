@@ -43,11 +43,7 @@
    - `manage_tests.SCOPE_MAP` 登记新目录（`clean-tests` 能清、`repro` 能覆盖）；
    - longrace 的 prebuild / 矩阵命令里给用例传的 `--work-dir` 同步改到 `.dadao/tests/...`（组件构建仍在 `.longrace`）；
    - 加机械门控：这些驱动的默认 work-dir 表达式里出现 `.work` ⇒ FAIL（可脚本化 grep/import 断言）。
-8. **前置新鲜度检查（用户 2026-12-06 20:43 追加）**：判断「工具链与库 / 各平台产物 / 测试程序生成物」是否最新，**fail-closed**。
-   - **不用 mtime 做主判据**（checkout/复制会骗人），用**指纹**：工具链 = `.dadao/cross-toolchain` 的 clang/lld 版本行 + sha256；库 = musl/picolibc 的 sysroot digest（复用 `build_musl.py` 的 `obj/.dadao-musl-source-stamp`、`build_picolibc.py` 的戳记，缺失即 UNSTAMPED）；组件源 = 源树 `git rev-parse HEAD` + 组件补丁集 md5（`check-patch-tree` 同口径）；组件产物 = qemu 二进制 / `gem5.opt` / chipyard sim / vmlinux 的 sha256；测试生成物 = 源清单 md5（`tests/inst/**/*.S`、各套件源）+ 编译器 md5 + 关键产物 sha256。
-   - longrace `--prebuild` 成功后写 `<.dadao/tests>/longrace-prebuild/stamp.json`：每单元 `{fingerprint, artifact_sha256, built_at, git_commit}`。
-   - 前置新增 `freshness` 步骤：现场重算指纹与 stamp 比对 ⇒ `PASS` / `STALE <unit>` / `UNSTAMPED <unit>`；`STALE`/`UNSTAMPED` 默认 **fail-closed**，可用 `--allow-stale` / `--allow-unstamped` 显式降级为 WARN。
-   - 报告（`preflight.tsv` + `meta.json`）列出每单元 `expected_fp / actual_fp / status`；`inst`/`arch` 这类「运行期现场编译」的用例以**源清单 md5** 参与比对。
+8. ~~前置新鲜度检查~~ —— **移出到 `m20-infra-050`**（用户 2026-12-06 21:20 裁定：049 范围冻结，先落地再谈新鲜度与构建缓存）。
 9. **前置 11 组改并行（用户 2026-12-06 21:08 裁定：wall 不需要准确，完全可以并行）**：`run_preflight()` 由顺序循环改为**有界并发**（`ThreadPoolExecutor`，并发数可配 `LONGRACE_PREFLIGHT_JOBS`，默认 4）；
    - 保留每组独立 timeout 与 chipyard 共享树成对等待（`SKIP(shared-tree-busy)` 仍不算 FAIL）；
    - **fail-closed 不变**：全部跑完后，任一组 `rc != 0` 即 FAIL、不派单（不再做「首个失败即取消其余」的语义，改为全部跑完再判）；
@@ -64,19 +60,9 @@
 4. 不再出现任何 `cases=0` 的 item（除非在 `single_case=True` 名单内）。
 5. `longrace --self-test` / `longrace_sched --self-test` 全绿；证据脚本「运行期证据目录内 `run.sh`」，正例 PASS + 注入 FAIL。
 
-## 追加验收（前置新鲜度）
+## 追加验收（已移出）
 
-- 改一个组件源文件**不重建** ⇒ 前置报 `STALE <unit>` 并 FAIL；重建后 PASS；
-- 改 `tests/inst` 里任一 `.S` ⇒ 报 `STALE inst`（源清单 md5 变），重建后 PASS；
-- 删掉 `stamp.json` ⇒ `UNSTAMPED` 红；`--allow-unstamped` 降级 WARN；
-- 干净树上连跑两次 ⇒ 两次都 PASS（无假阳性）；
-- 注入「把某单元 fingerprint 写错」⇒ 红并指名单元；还原回绿。
-
-## 追加验收（测试产物落点）
-
-- 4 类驱动不带 `--work-dir` 实跑单例，产物落在 `.dadao/tests/{picolibc-tests,ansibench-tiny,ansibench-user,linux-suite}`；
-- 门控可失败：把任一默认值改回 `.work` ⇒ 门控红并指名文件；还原回绿；
-- `manage_tests clean --scope tset --dry-run` 能列出新目录。
+新鲜度与构建缓存见 `m20-infra-050`，不在本任务验收。
 
 ## 约束
 
