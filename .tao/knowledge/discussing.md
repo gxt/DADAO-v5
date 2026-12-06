@@ -55,16 +55,16 @@
 
 - **定位**：`userland/` 管「**怎么把一堆组件组装成一个能启动的镜像**」——包选择、FHS 布局、init 形态、符号链接、打包脚本、镜像配方。
   与 `components/<c>/` 的分界：组件管「上游是谁（commit）+ 改了什么（补丁集）+ 怎么编（`config.min`）」；`userland/` 只**引用**组件产物，**不复制**补丁（busybox/musl 仍在 `components/`）。
-- **三种形态**：① **initramfs（cpio，常驻内存）**——现在就在用；② **块设备镜像（ext4 / erofs / squashfs）**——只有 Vast（1 GiB DDR3/PA RAM）放得下；③ **只读 rootfs + tmpfs overlay**——上板最省心。**Tiny 只有 256 KiB SRAM，rootfs 只能是 Vast 的事**。
-- **三阶段**：
-  - **P1 minifs**：定死 FHS 子集（`bin/ etc/ lib/ dev/ proc/ sys/ tmp/ var/`）、`/init` 形态、`/etc/inittab`、`/etc/fstab`，并用 manifest 锁逐文件 sha256；**沿用** `tools/linux/make_initramfs.py` 的确定性口径（`SOURCE_DATE_EPOCH=0`、`-ffile-prefix-map`、`--build-id=none`、cpio mtime/uid/gid 0、字典序、4 字节对齐、`--inject` 反例）。
-  - **P2 可装包**：引 **Buildroot**（external toolchain = 我们的 clang + musl sysroot）产出 rootfs 目录树；包只挑真需要的；仍需两次构建 sha256 一致。**不做在线包管理**（镜像即交付物，便于 manifest 锁）。
-  - **P3 块设备镜像**：ext4 或只读 erofs + tmpfs overlay；分区布局参考 `vivado-risc-v`（1 MiB 偏移 + 64 MiB FAT16 BOOT + ext4 根区），配 **virtio-blk**（QEMU/gem5）或 SD（FPGA 上板）。
+- **两个产物（不是阶段，用途与载体都不同）**：
+  - **minifs** = **busybox 放在 ramfs/initramfs 里**（cpio，常驻内存）+ 少量**测试向量**：静态 musl 的 busybox + 最小 FHS（`bin/ dev/ proc/ sys/ tmp/`），不挂载、不 dd，随内核镜像一起加载。定位 = **验证内核与 ISA**（启动、K6、向量自检、快速回归）；**Tiny 与 Vast 都能用**（Tiny 需裁剪到 256 KiB 预算内）。构建沿用 `tools/linux/make_initramfs.py` 的确定性 + manifest 口径（`SOURCE_DATE_EPOCH=0`、`-ffile-prefix-map`、`--build-id=none`、cpio mtime/uid/gid 0、字典序、4 字节对齐、`--inject` 反例）。
+  - **rootfs** = **较完整的文件系统**，目标是能跑 **SPEC 这类真实负载**（动态链接器 + 额外库/工具 + 可写的 `/tmp` `/var`，百 MB 级）；**必须以块设备镜像存在**（ext4，或只读 erofs + tmpfs overlay），**挂载或 dd 到 SD 卡才能用**。**仅 Vast**（Tiny 256 KiB 放不下）。构建方式才需要 Buildroot（external toolchain = 我们的 clang + musl sysroot）或自建配方；产物同样用 manifest 逐文件 sha256 锁定，**不做在线包管理**。
+  - 一句话区别：**minifs 验"核与 ISA 对不对"，rootfs 验"真实程序能不能跑"**；前者在内存里、按 KB 计，后者在块设备上、按百 MB 计，两者共用 `userland/` 与同一套 manifest/可复现口径。
+- **载体通道**：QEMU/gem5 用 **virtio-blk**，FPGA 用 **SD**；分区布局可参考 `vivado-risc-v`（1 MiB 偏移 + 64 MiB FAT16 引导区 + ext4 根区），但**不照抄它的启动链**（它靠 U-Boot/OpenSBI 从 SD 起，我们仍是 TSI/semihosting + 内核自带的块设备）。
 - **可复用资产**：`tools/linux/make_initramfs.py`（确定性 + manifest + syscall 表现场派生）、`components/busybox/config.min`（K6 已跑通 82/82）、musl 动态链接器 `/lib/ld-musl-dadao.so.1`（`make_ldso_image.py` 已跑通）、`tests/unit/linux/suite/`（LTP/kselftest 骨架作镜像判据）。
 - **参考体系对比**（用户已做过 LFS）：**LFS = 教程**（讲清最小 rootfs 由什么组成，但手工、无门控，默认 glibc/小端，命令不能照抄）；**Buildroot = 一次性出镜像的构建系统**（贴合我们当前规模，支持外部工具链，需加 DADAO 大端 arch）；**Yocto = 长期发行版框架**（多板型 / SDK / 在线升级，过重，暂不上）。一句话：**LFS 用来学、Buildroot 用来做、Yocto 用来养**。
 - **`userland/` 建议结构**：`packages/<pkg>/{version.lock,build.sh,patches/}`（仅「无上游组件仓库」的包才带 patches）、`images/{minifs,rootfs}/`、`configs/`、`README.md`（含「components 索引表 + 引用不复制」规则）。
-- **现在要定的六条口径**（不定会返工）：① 大端 + musl 动态链接器路径；② `/init` 形态（busybox `sh` 脚本 vs 开 `CONFIG_INIT` 用 inittab）；③ console 设备号（现 `c 240 0` semihosting，将来 UART 变了要同步 `dev/`）；④ 可写性（只读 + tmpfs vs 可写 ext4）；⑤ 大小预算（Vast 1 GiB 里给 rootfs 留多少，含 initramfs 上限——`check-linux-k6` 已在卡）；⑥ 可复现口径（禁构建时间戳）。
-- **状态**：**未立册**（方向）；立册/立任务前先定上面六条口径中的 ②④⑤。
+- **现在要定的口径**（不定会返工）：① 大端 + musl 动态链接器路径 `/lib/ld-musl-dadao.so.1`；② **minifs 随带哪些测试向量**、大小上限（现由 `check-linux-k6` 卡）；③ **rootfs 的包集合与 libc**（musl 动态；SPEC 需要的库/工具）；④ rootfs 可写性（可写 ext4 vs 只读 + tmpfs overlay）与掉电安全；⑤ console 设备号（现 `c 240 0` semihosting，将来 UART 变了要同步 `dev/`）；⑥ 可复现口径（禁构建时间戳）。
+- **状态**：**未立册**（方向）；立册/立任务前先定上面口径中的 ②③④（minifs 向量与大小上限、rootfs 包集合、rootfs 可写性）。
 
 ### FPGA-Vast（不预留里程碑号）
 
