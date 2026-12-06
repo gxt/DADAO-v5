@@ -88,6 +88,7 @@ class Member:
     work_dir: str = ""
     scope_name: str = ""     # --member 覆盖时保留调用者给出的 scope
     always_run: bool = False # 独立成员：不参与单例筛选/马拉松，longrace 每次跑
+    selector: str = ""       # case 选择开关（覆盖 schema 默认；tiny/user 同名套件不同）
 
     @property
     def scope(self) -> str:
@@ -102,7 +103,8 @@ def _mk(env: str, engine: str, suite: str, cmd: str, singleton_cmd: str,
         engine_class: str, singleton_case: str, case_schema: str,
         case_source: str | None = None, singleton_basis: str = "filter",
         pending_dep: str = "", pending_reason: str = "",
-        scope_name: str = "", always_run: bool = False) -> Member:
+        scope_name: str = "", always_run: bool = False,
+        selector: str = "") -> Member:
     wd = f"{WORK}/{env}-{engine}/{suite}"
     cmd = f"mkdir -p {wd} && " + cmd
     singleton_cmd = f"mkdir -p {wd} && " + singleton_cmd
@@ -114,7 +116,8 @@ def _mk(env: str, engine: str, suite: str, cmd: str, singleton_cmd: str,
                   else f"{wd}.json",
                   case_schema=case_schema, work_dir=wd,
                   pending_dep=pending_dep, pending_reason=pending_reason,
-                  scope_name=scope_name, always_run=always_run)
+                  scope_name=scope_name, always_run=always_run,
+                  selector=selector)
 
 
 def _tiny_inst(engine: str, platforms: str, engine_class: str) -> Member:
@@ -181,7 +184,9 @@ def _user_suite(suite: str, driver: str, engine: str, engine_class: str,
                 ("simd" if suite == "llvm-ts" else "crc32")),
                "ansibench" if suite == "ansibench" else
                ("libc" if suite == "libc-test" else
-                ("llvm" if suite == "llvm-ts" else "embench")))
+                ("llvm" if suite == "llvm-ts" else "embench")),
+               selector="--only" if suite in ("llvm-ts", "ansibench")
+               else "--filter")
 
 
 USER_DRIVERS = {
@@ -208,7 +213,8 @@ def _vast_linux(suite: str, only: str, engine: str, engine_class: str,
                    "suite", pending_dep=pending_dep,
                    pending_reason=pending_reason or "Linux 内 tset 装载器未交付")
     base = (f"python3 tools/linux/suite/run_suite.py --suite {suite}"
-            f" --task-id m20-infra-042 --initrd-mode external --skip-checks")
+            f" --task-id m20-infra-042 --initrd-mode external --skip-checks"
+            f" --json-out {wd}.json")
     return _mk("vast", engine, suite, base,
                base + f" --only {only}", engine_class, only, "suite",
                pending_dep=pending_dep, pending_reason=pending_reason)
@@ -219,7 +225,7 @@ def _vast_arch(engine: str, platforms: str, engine_class: str,
     wd = f"{WORK}/vast-{engine}/arch"
     base = (f"{env_prefix}DADAO_TEST_PROFILE=vast python3 tests/arch/run_arch.py"
             f" --platforms {platforms} --level all --cache-model off"
-            f" --work-dir {wd}")
+            f" --work-dir {wd} --json-out {wd}.json")
     if platforms == "gem5":
         base += f" --gem5 {GEM5} --gem5-config {GEM5_FS}"
     elif platforms == "chipyard":
@@ -293,27 +299,49 @@ DEFAULT_MEMBERS = build_matrix()
 # ``rebuild`` 行先删除工作目录再跑，证明“不复用旧二进制”。
 PRIVATE = ".longrace"
 
+# 预构建分区（用户 2026-12-06 三条硬裁定）：
+#   shared   —— 只读复用 `.dadao` 已安装内容 + md5 锁，**不在 longrace 重建**；
+#   private  —— longrace 在 `.longrace/source|build` 真构建，**不引用 `.work` 产物**。
+SHARED_FROM_DADAO = ("llvm", "musl", "picolibc")
+PRIVATE_BUILD = ("linux", "busybox", "qemu", "gem5", "chipyard")
+
 PREBUILD_COMPONENTS = (
-    {"name": "llvm", "kind": "component",
-     "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh llvm-project m20-infra-042 && "
-             "DADAO_SOURCE_ROOT=" + PRIVATE + "/source "
-             "make build-mc build-lld LLVM_BUILD=" + PRIVATE
-             + "/build/llvm JOBS=32"),
-     "artifacts": [f"{PRIVATE}/build/llvm/bin/clang",
-                   f"{PRIVATE}/build/llvm/bin/lld"]},
-    {"name": "musl", "kind": "component",
-     "cmd": ("# MANUAL: Makefile build-musl 明确拒绝 DADAO_SOURCE_ROOT 私有树；"
-             "Linux suite 以只读方式引用共享 .work/source/musl"),
-     "manual": ("Makefile build-musl 显式拒绝 DADAO_SOURCE_ROOT（脚本仍读共享 "
-                "组件路径）；musl 属 Linux suite 的只读依赖，私有构建不可用，"
-                "以只读方式引用共享树")},
-    {"name": "qemu", "kind": "component",
+    # B 方案（用户 2026-12-06）：llvm 只读复用共享 `.dadao/cross-toolchain` 与
+    # `.work/{source,build}/llvm`，**不私有重建**（旧行会把 build/llvm 复制成
+    # 46 GiB 的私有树并造成断链）；`shared=True` 行只做软链 + md5 锁定。
+    {"name": "llvm", "kind": "component", "shared": True,
+     "cmd": ("# SHARED: 只读引用 .dadao/cross-toolchain + .work/source/llvm-project"
+             " + .work/build/llvm（md5 锁定），不重建"),
+     "manual": ("llvm 复用共享工具链（B 方案）：.longrace/{source/llvm-project,"
+                "build/llvm} 软链到主工作树，clang/lld 取 .dadao/cross-toolchain"),
+     "artifacts": [".dadao/cross-toolchain/bin/clang",
+                   ".dadao/cross-toolchain/bin/lld"]},
+    {"name": "musl", "kind": "component", "shared": True,
+     "cmd": "# SHARED: musl 安装于 .dadao/dadao-linux-musl（只读 + md5）",
+     "manual": ("musl 复用 .dadao/dadao-linux-musl（crt0*/libc.a/libc.so）；"
+                "不在 longrace 重建"),
+     "artifacts": [".dadao/dadao-linux-musl/lib/libc.a",
+                   ".dadao/dadao-linux-musl/lib/crt1.o"]},
+    {"name": "picolibc", "kind": "component", "shared": True,
+     "cmd": "# SHARED: picolibc 安装于 .dadao/dadao-unknown-elf（只读 + md5）",
+     "manual": ("picolibc 复用 .dadao/dadao-unknown-elf（include + lib）；"
+                "主控机 build-picolibc 后安装，节点同步；不在 longrace 重建"),
+     "artifacts": [".dadao/dadao-unknown-elf/lib/libc.a",
+                   ".dadao/dadao-unknown-elf/lib/picolibc.ld"]},
+    {"name": "busybox", "kind": "component", "private": True,
+     "cmd": ("mkdir -p " + PRIVATE + "/source && cp -a .work/source/busybox "
+             + PRIVATE + "/source/busybox && "
+             "DADAO_BUSYBOX_SOURCE=" + PRIVATE + "/source/busybox "
+             "DADAO_BUSYBOX_BUILD=" + PRIVATE + "/build/busybox "
+             "make build-busybox JOBS=32"),
+     "artifacts": [f"{PRIVATE}/build/busybox/busybox"]},
+    {"name": "qemu", "kind": "component", "private": True,
      "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh qemu m20-infra-042 && "
              "DADAO_SOURCE_ROOT=" + PRIVATE + "/source "
              "make build-qemu QEMU_BUILD=" + PRIVATE + "/build/qemu JOBS=32"),
      "artifacts": [f"{PRIVATE}/build/qemu/qemu-system-dadao",
                    f"{PRIVATE}/build/qemu/qemu-dadao"]},
-    {"name": "gem5", "kind": "component",
+    {"name": "gem5", "kind": "component", "private": True,
      "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh gem5 m20-infra-042 && "
              "python3 tools/gem5/build_gem5.py --source "
              + PRIVATE + "/source/gem5 --build " + PRIVATE
@@ -324,16 +352,17 @@ PREBUILD_COMPONENTS = (
                   + "/build/gem5 --jobs 32 --variant fast"),
      "artifacts": [f"{PRIVATE}/source/gem5/build/DADAO/gem5.opt"],
      "artifacts_fast": [f"{PRIVATE}/source/gem5/build/DADAO/gem5.fast"]},
-    {"name": "chipyard-sim", "kind": "component",
-     "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh chipyard m20-infra-042 && "
-             "make -C " + PRIVATE + "/source/chipyard/sims/verilator -j32 "
+    {"name": "chipyard-sim", "kind": "component", "private": True,
+     "cmd": ("mkdir -p " + PRIVATE + "/source && cp -a .work/source/chipyard "
+             + PRIVATE + "/source/chipyard && make -C " + PRIVATE
+             + "/source/chipyard/sims/verilator -j32 "
              "simulator-chipyard.harness-WumingTinyConfig "
              "simulator-chipyard.harness-WumingVastConfig"),
-     "manual": ("chipyard Verilator harness 没有私有树构建入口："
-                "private_source.sh 明确说明 chipyard 测试 harness 仍解析共享 "
-                ".work/source/chipyard，且本机无 conda/verilator 自动配置；"
-                "共享 harness 由既有 build 产物提供，夜跑只读")},
-    {"name": "linux-vmlinux", "kind": "component",
+     "artifacts": [f"{PRIVATE}/source/chipyard/sims/verilator/"
+                   "simulator-chipyard.harness-WumingTinyConfig",
+                   f"{PRIVATE}/source/chipyard/sims/verilator/"
+                   "simulator-chipyard.harness-WumingVastConfig"]},
+    {"name": "linux-vmlinux", "kind": "component", "private": True,
      "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh linux m20-infra-042 && "
              "DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "

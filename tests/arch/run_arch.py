@@ -803,13 +803,16 @@ def run(args) -> int:
         failures.append(msg)
 
     summary = work / "run.json"
-    summary.write_text(json.dumps(
-        {"level": args.level, "cfx": cfx, "platforms": platforms,
-         "cache_model": args.cache_model, "mode": args.mode,
-         "cases": [c["id"] for c in cases], "results": results,
-         "cross_platform": cross, "failures": failures},
-        ensure_ascii=False, indent=2),
-        encoding="utf-8")
+    doc = {"level": args.level, "cfx": cfx, "platforms": platforms,
+           "cache_model": args.cache_model, "mode": args.mode,
+           "cases": [c["id"] for c in cases], "results": results,
+           "cross_platform": cross, "failures": failures}
+    text = json.dumps(doc, ensure_ascii=False, indent=2)
+    summary.write_text(text, encoding="utf-8")
+    if args.json_out:
+        extra = Path(args.json_out)
+        extra.parent.mkdir(parents=True, exist_ok=True)
+        extra.write_text(text, encoding="utf-8")
     print("-" * 72)
     if failures:
         for failure in failures:
@@ -864,6 +867,9 @@ def main(argv=None) -> int:
                          "排除则退出 2（fail-closed）")
     ap.add_argument("--case", default=None, help="只跑指定 case id")
     ap.add_argument("--work-dir", default=None, help="运行期证据目录")
+    ap.add_argument("--json-out", default=None,
+                    help="把 run.json（结果 + 跨平台判定）额外写到该路径；"
+                         "longrace worker 据此回填 per-case 行")
     ap.add_argument("--qemu", default=None)
     ap.add_argument("--gem5", default=None,
                     help="gem5.opt（缺省 = $PARITY_GEM5 或 .work/source/gem5/"

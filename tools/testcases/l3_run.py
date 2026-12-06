@@ -750,7 +750,13 @@ REPO = Path(os.environ.get("L3_REPO", ".")).resolve()
 
 
 def parse(kind, path, ids, cmd_wall=0.0):
-    """Per-case outcome from a runner artifact; returns list of dicts."""
+    """Per-case outcome from a runner artifact; returns list of dicts.
+
+    The suite runners emit several artifact schemas (``inst`` records,
+    ``results`` with ``status``/``verdict``, and ``cases`` keyed by
+    ``benchmark``/``name``/``case``/``case_id``).  Recognize them all so a
+    member-level run yields per-case rows (m20-infra-044).
+    """
     p = Path(path)
     if not p.is_file():
         return []
@@ -758,6 +764,15 @@ def parse(kind, path, ids, cmd_wall=0.0):
         data = json.loads(p.read_text())
     except Exception:
         return []
+
+    def wall(*values):
+        for value in values:
+            try:
+                return round(float(value), 2)
+            except (TypeError, ValueError):
+                continue
+        return round(float(cmd_wall or 0.0), 2)
+
     out = []
     if kind == "inst":
         for rec in data.get("records", []):
@@ -769,6 +784,46 @@ def parse(kind, path, ids, cmd_wall=0.0):
                         "rc": max(rcs or [0]),
                         "wall_s": round(max(walls or [0.0]), 2),
                         "timeout": any(r == -2 for r in rcs)})
+    elif kind in ("embench", "ansibench", "libc", "llvm"):
+        for rec in data.get("cases", []):
+            name = (rec.get("case") or rec.get("case_id")
+                    or rec.get("benchmark") or rec.get("name"))
+            if name and rec.get("opt"):
+                name = "%s(-%s)" % (name, rec["opt"])
+            klass = rec.get("klass") or rec.get("status") or "?"
+            out.append({"id": name,
+                        "ok": str(klass).upper() in ("PASS", "PASSED", "GAP"),
+                        "rc": rec.get("rc", rec.get("exit", 0)) or 0,
+                        "verdict": klass,
+                        "wall_s": wall(rec.get("run_seconds"),
+                                       rec.get("seconds")),
+                        "timeout": klass in ("timeout", "TIMEOUT")
+                        or rec.get("timeout") is True})
+    elif kind == "picolibc":
+        for rec in data.get("results", []):
+            status = rec.get("status") or "?"
+            out.append({"id": rec.get("name"),
+                        "ok": str(status).lower() == "pass",
+                        "rc": rec.get("rc", 0) or 0, "verdict": status,
+                        "wall_s": wall(rec.get("seconds")), "timeout": False})
+    elif kind == "arch":
+        grouped = {}
+        for rec in data.get("results", []):
+            grouped.setdefault(rec.get("case"), []).append(rec)
+        for name, recs in grouped.items():
+            ok = all(r.get("verdict") in ("PASS", "GAP") for r in recs)
+            walls = [r.get("wall_s") for r in recs
+                     if r.get("wall_s") is not None]
+            out.append({"id": name, "ok": ok, "rc": 0 if ok else 1,
+                        "verdict": "PASS" if ok else "FAIL",
+                        "wall_s": wall(*walls), "timeout": False})
+    elif kind == "suite":
+        for rec in data.get("cases", []):
+            verdict = rec.get("verdict") or "?"
+            out.append({"id": rec.get("id"), "ok": verdict in ("PASS", "GAP"),
+                        "rc": rec.get("rc", 0) or 0, "verdict": verdict,
+                        "wall_s": wall(rec.get("wall_s")),
+                        "timeout": verdict in ("timeout", "TIMEOUT")})
     else:
         for rec in data.get("results", []):
             out.append({"id": rec.get("case"), "ok": rec.get("verdict") in ("PASS", "GAP"),

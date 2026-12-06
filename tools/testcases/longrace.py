@@ -183,8 +183,9 @@ def collect_cases_doc(schema: str, doc: dict) -> list[dict]:
         for rec in doc.get("cases", []):
             wall = _num(rec.get("run_seconds", rec.get("seconds")))
             verdict = rec.get("klass") or rec.get("status") or "?"
-            name = rec.get("benchmark") or rec.get("name") or rec.get("case")
-            if rec.get("opt"):
+            name = (rec.get("case") or rec.get("case_id")
+                    or rec.get("benchmark") or rec.get("name"))
+            if name and rec.get("opt"):
                 name = f"{name}(-{rec['opt']})"
             rows.append({"case": name, "wall_s": wall, "verdict": verdict})
     elif schema == "picolibc":
@@ -245,11 +246,159 @@ def _rec_case_rows(rec: dict) -> list[dict]:
 # prebuild
 # ---------------------------------------------------------------------------
 
+# 三条硬裁定（用户 2026-12-06）：
+#   SHARED_FROM_DADAO = {llvm, musl, picolibc} —— 只读复用 `.dadao` 已安装内容
+#     （md5 锁），**不在 longrace 重建**；
+#   PRIVATE_BUILD = {linux, busybox, qemu, gem5, chipyard} —— longrace 在
+#     `.longrace/source|build` 真构建，**不引用共享 `.work` 产物**；
+#   `.longrace` 内**不得出现 `.work` 引用**（软链/路径/报告字段），启动扫描
+#   fail-closed。软链指向 `.dadao` 稳定路径与主工作树，绝不指向任务 worktree
+#   （首轮断链根因：指向已删除的 m20-infra-042 worktree）。
+# sysroot 命名按 m20-infra-045：musl → `.dadao/dadao-linux-musl`，
+# picolibc → `.dadao/dadao-unknown-elf`（不再使用 `.dadao/picolibc`）。
+SHARED_LINKS = (
+    ("source/llvm", ".dadao/host-tools"),
+    ("build/llvm", ".dadao/cross-toolchain"),
+    ("source/musl", ".dadao/dadao-linux-musl"),
+    ("source/picolibc", ".dadao/dadao-unknown-elf"),
+)
+SHARED_ARTIFACTS = (
+    ".dadao/cross-toolchain/bin/clang",
+    ".dadao/cross-toolchain/bin/lld",
+    ".dadao/host-tools/bin/lli",
+)
+PRIVATE_PATHS = (
+    "source/linux", "source/busybox", "source/qemu", "source/gem5",
+    "source/chipyard", "build/linux", "build/busybox", "build/qemu",
+    "build/gem5", "build/chipyard",
+)
+
+
+def main_worktree(repo: Path) -> Path:
+    """First worktree in ``git worktree list`` — the stable producer root."""
+    res = git(repo, "worktree", "list", "--porcelain")
+    if res.returncode == 0:
+        for line in res.stdout.splitlines():
+            if line.startswith("worktree "):
+                return Path(line.split(" ", 1)[1])
+    return repo
+
+
+def _md5(path: Path) -> str:
+    digest = hashlib.md5()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def ensure_shared_workspace(repo: Path) -> dict:
+    """Point toolchain links at the main worktree and lock them by md5.
+
+    Fail-closed: a broken link or missing product names the path instead of
+    letting a runner fail later with a silent rc=2.  Legacy private copies
+    (llvm/musl) under ``.longrace`` are replaced by links (read-only reuse).
+    """
+    ws = repo / ".longrace"
+    ws.mkdir(parents=True, exist_ok=True)
+    main = main_worktree(repo)
+    if not (main / ".dadao" / "cross-toolchain").is_dir():
+        # Self-test / minimal tree: no producer toolchain to reuse.
+        return {"main_worktree": str(main), "available": False,
+                "shared_links": [], "shared_artifacts": [], "private": []}
+    allowed = {rel for rel, _ in SHARED_LINKS}
+    # Drop legacy `.work` shortcuts (busybox/llvm-project from older layouts).
+    for sub in ("source", "build"):
+        base = ws / sub
+        if not base.is_dir():
+            continue
+        for child in list(base.iterdir()):
+            rel = "%s/%s" % (sub, child.name)
+            if rel in allowed or not child.is_symlink():
+                continue
+            target = os.readlink(child)
+            if "/.work/" in target or target.startswith(".work/"):
+                child.unlink()
+    links = []
+    for rel, target_rel in SHARED_LINKS:
+        target = Path(os.path.realpath(main / target_rel))
+        link = ws / rel
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if link.is_symlink():
+            if Path(os.path.realpath(link)) != target:
+                link.unlink()
+                link.symlink_to(target)
+        elif link.exists():
+            # A real private copy/dir from an older layout: replace with a link
+            # (only inside .longrace; never touches the shared tree).
+            shutil.rmtree(link)
+            link.symlink_to(target)
+        else:
+            link.symlink_to(target)
+        if not link.exists():
+            raise SystemExit(
+                "check-longrace: FAIL — 共享软链不可解析：%s -> %s（缺 %s）"
+                % (link, target, target_rel))
+        links.append({"link": str(link), "target": str(target),
+                      "md5": _md5(target) if target.is_file() else ""})
+    artifacts = []
+    for rel in SHARED_ARTIFACTS:
+        path = main / rel
+        if not path.exists():
+            raise SystemExit(
+                "check-longrace: FAIL — 共享工具链缺 %s（B 方案只读复用）" % rel)
+        artifacts.append({"path": str(path), "md5": _md5(path)})
+    work_refs = scan_no_work_refs(ws)
+    if work_refs:
+        raise SystemExit(
+            "check-longrace: FAIL — `.longrace` 内存在 `.work` 引用（硬裁定 3）："
+            + "; ".join(work_refs[:8]))
+    return {"main_worktree": str(main), "shared_links": links,
+            "shared_artifacts": artifacts, "private": list(PRIVATE_PATHS),
+            "work_refs": "none (symlinks scanned; runtime logs excluded)"}
+
+
+def scan_no_work_refs(ws: Path) -> list[str]:
+    """Reject ``.work`` in the parts of ``.longrace`` that drive execution.
+
+    Criterion (reviewer round 1): **symlinks and generated scripts/paths** must
+    not contain ``.work``.  Upstream sources under ``source/`` (read-only) and
+    runtime logs/evidence under ``logs/`` are exempt historical text; generated
+    build wrappers (e.g. ``build/**/cc-ltp.sh``) are not.
+    """
+    bad = []
+    for path in ws.rglob("*"):
+        rel = path.relative_to(ws)
+        top = rel.parts[0] if rel.parts else ""
+        if top == "logs" or top == "source":
+            if path.is_symlink():
+                target = os.readlink(path)
+                if "/.work/" in target or target.startswith(".work/"):
+                    bad.append("%s -> %s" % (rel, target))
+            continue
+        if path.is_symlink():
+            target = os.readlink(path)
+            if "/.work/" in target or target.startswith(".work/"):
+                bad.append("%s -> %s" % (rel, target))
+            continue
+        if path.is_file() and path.suffix in (".sh", ".py", ".mk"):
+            try:
+                if path.stat().st_size > 2_000_000:
+                    continue
+                text = path.read_text(errors="ignore")
+            except OSError:
+                continue
+            if "/.work/" in text:
+                bad.append("%s (script references .work)" % rel)
+    return bad
+
+
 def reset_workspace(repo: Path, keep: bool) -> Path:
     """Fresh longrace workspace unless ``--keep``.
 
     Every launch starts from an empty ``.longrace/{source,build,logs,tmp}`` and
     rebuilds in place (user 2026-12-05); ``--keep`` reuses the previous one.
+    Shared toolchain links (musl/busybox/llvm) are re-established afterwards.
     """
     ws = repo / ".longrace"
     if not keep:
@@ -258,14 +407,7 @@ def reset_workspace(repo: Path, keep: bool) -> Path:
     ws.mkdir(parents=True, exist_ok=True)
     (ws / "source").mkdir(parents=True, exist_ok=True)
     (ws / "build").mkdir(parents=True, exist_ok=True)
-    # musl/busybox are read-only dependencies of the Linux suite: their own
-    # private builds are explicitly unsupported, so mirror the shared products
-    # into the private layout (read-only; never written by longrace).
-    for rel, target in (("source/musl", repo / ".work/source/musl"),
-                        ("build/busybox", repo / ".work/build/busybox")):
-        link = ws / rel
-        if target.is_dir() and not link.exists() and not link.is_symlink():
-            link.symlink_to(target)
+    ensure_shared_workspace(repo)
     return ws
 
 
@@ -309,11 +451,17 @@ def cmd_prebuild(args: argparse.Namespace, repo: Path, date: str) -> int:
         if getattr(args, "prebuild_plan", False):
             continue
         if item.get("manual"):
+            sha = {}
+            for rel in item.get("artifacts", []):
+                path = Path(rel) if Path(rel).is_absolute() else repo / rel
+                sha[rel] = sha256_file(path) if path.is_file() else ""
             rows.append({"item": item["name"], "kind": item["kind"],
                          "cmd": cmd, "wall_s": 0.0, "rc": 0,
-                         "status": "MANUAL", "reason": item["manual"],
-                         "variant": "", "assertions": "",
-                         "sha256": {}, "log": str(log)})
+                         "status": "SHARED" if item.get("shared") else "MANUAL",
+                         "shared": bool(item.get("shared")),
+                         "private": bool(item.get("private")),
+                         "reason": item["manual"], "variant": "",
+                         "assertions": "", "sha256": sha, "log": str(log)})
             continue
         # Force a real rebuild: remove the suite work dir and old artifacts,
         # so every row's mtime/sha is produced by this run (never reused).
@@ -352,6 +500,8 @@ def cmd_prebuild(args: argparse.Namespace, repo: Path, date: str) -> int:
         rows.append({"item": item["name"], "kind": item["kind"],
                      "cmd": cmd, "wall_s": wall, "rc": rc,
                      "status": "OK" if rc == 0 else "FAIL",
+                     "shared": bool(item.get("shared")),
+                     "private": bool(item.get("private")),
                      "reason": f"retries={retries}" if retries else "", 
                      "variant": args.variant if item["name"] == "gem5" else "",
                      "assertions": variant_note if item["name"] == "gem5" and
@@ -780,12 +930,28 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
         vivado_root=vivado_root)
     print(f"check-longrace: scheduler=workqueue nodes={len(nodes)} "
           f"items={len(items)}", flush=True)
+    sync_mode = options.get("sync_artifacts", "auto")
+    sync_info: dict = {"ran": False, "reason": "disabled"}
+    preflight: dict = {}
+    required: list[str] = []
     try:
+        if sync_mode != "never":
+            sync_info = longrace_sched.sync_node_artifacts(
+                repo, nodes, log_dir)
+            print(f"check-longrace: sync-artifacts ran={sync_info.get('ran')} "
+                  f"nodes={sync_info.get('nodes')} "
+                  f"wall={sync_info.get('wall_s')}s "
+                  f"rc={sync_info.get('rc')}", flush=True)
+        required = longrace_sched.required_products(items)
+        preflight = longrace_sched.preflight_products(repo, nodes, required)
         sched_report = sched.run(items)
     except longrace_sched.SchedulerError as exc:
         print(f"check-longrace: workqueue FAIL — {exc}", flush=True)
         sched_report = {"scheduler": "workqueue", "nodes": [],
                         "error": str(exc)}
+    sched_report["sync"] = sync_info
+    sched_report["preflight"] = {"required": required,
+                                 "missing": preflight}
     _write_nodes_tsv(report, sched_report)
     (report / "sched.json").write_text(
         json.dumps(sched_report, ensure_ascii=False, indent=2) + "\n")
@@ -839,6 +1005,13 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
                             "wall_s": (r["wall_s"]
                                        if len(item.cases) == 1 else None),
                             "verdict": _verdict_for_rc(int(r["rc"]))})
+                if not rcases:
+                    # A member-level item (no case catalog yet) that died before
+                    # writing an artifact would otherwise vanish from cases.tsv.
+                    # Emit one explicit adjudication row: never silently absent.
+                    rcases.append({
+                        "case": "__member__", "wall_s": r["wall_s"],
+                        "verdict": _verdict_for_rc(int(r["rc"]))})
                 for c in rcases:
                     case_rows.append([m.env, m.engine, m.suite, c["case"],
                                       c["wall_s"], c["verdict"],
@@ -871,6 +1044,7 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
               sched_options: dict | None = None) -> int:
     report.mkdir(parents=True, exist_ok=True)
     log_dir.mkdir(parents=True, exist_ok=True)
+    workspace_info = ensure_shared_workspace(repo)
     started_utc = utc_now()
     started = time.monotonic()
 
@@ -901,6 +1075,14 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
             repo, report, members, run_keys, thresholds, history, log_dir,
             timeout_factor)
         sched_report = {"scheduler": "static", "nodes": []}
+
+    if "sync" in sched_report:
+        sync_info = sched_report.get("sync") or {}
+        _write_tsv(report / "sync.tsv",
+                   ["step", "nodes", "wall_s", "rc", "log"],
+                   [["sync-artifacts", ",".join(sync_info.get("nodes") or []),
+                     sync_info.get("wall_s", ""), sync_info.get("rc", ""),
+                     sync_info.get("log", "")]])
 
     finished_utc = utc_now()
     total_wall = round(time.monotonic() - started, 3)
@@ -967,6 +1149,10 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
         "default_member_timeout_s": DEFAULT_MEMBER_TIMEOUT_S,
         "singleton_source": singleton_source,
         "prebuild_dir": str(prebuild_dir) if prebuild_dir else "",
+        "workspace": workspace_info,
+        "prebuild_partition": {
+            "shared_from_dadao": list(matrix.SHARED_FROM_DADAO),
+            "private_build": list(matrix.PRIVATE_BUILD)},
         "gem5": gem5_meta,
         "scheduler": {key: value for key, value in sched_report.items()
                       if key not in ("timeline", "results")},
@@ -980,6 +1166,18 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
     sched_lines = [f"  scheduler={sched_report.get('scheduler', 'static')}"
                    + (f" queue_depth_max={sched_report['queue_depth_max']}"
                       if "queue_depth_max" in sched_report else "")]
+    if "sync" in sched_report:
+        sync_info = sched_report.get("sync") or {}
+        sched_lines.append(
+            f"  sync-artifacts: ran={sync_info.get('ran')} "
+            f"nodes={','.join(sync_info.get('nodes') or []) or '-'} "
+            f"wall={sync_info.get('wall_s')}s rc={sync_info.get('rc')} "
+            f"log={sync_info.get('log') or '-'}")
+    pre = sched_report.get("preflight") or {}
+    if pre.get("required"):
+        sched_lines.append(
+            "  preflight-products: required=%d missing=%s"
+            % (len(pre["required"]), pre.get("missing") or "none"))
     for node in sched_report.get("nodes", []):
         sched_lines.append(
             f"  node {node['name']}: slots={node['slots']} "
@@ -1318,6 +1516,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--slot-probe-interval", type=int,
                     default=longrace_sched.SLOT_PROBE_INTERVAL_S,
                     help="Vivado 重查间隔秒（默认 60）")
+    ap.add_argument("--sync-artifacts", choices=("auto", "always", "never"),
+                    default="auto",
+                    help="评测前把主控机构建产物同步到远端节点（生产者-消费者；"
+                         "auto=有远端节点就同步，local-only 跳过；never=不同步）")
     ap.add_argument("--short-group-max-s", type=int,
                     default=longrace_sched.SHORT_GROUP_MAX_S,
                     help="短 case 打包的每组墙钟上限秒（默认 900）")
@@ -1452,7 +1654,8 @@ def main(argv: list[str] | None = None) -> int:
                        "include_local": args.include_local,
                        "vivado_root": args.vivado_root,
                        "slot_probe_interval": args.slot_probe_interval,
-                       "short_group_max_s": args.short_group_max_s})
+                       "short_group_max_s": args.short_group_max_s,
+                       "sync_artifacts": args.sync_artifacts})
     if not writer_guard.finish_guard(guard):
         return rc or 1
     if prebuild_dir:

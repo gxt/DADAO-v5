@@ -666,6 +666,9 @@ def main() -> int:
                         default=os.environ.get("DADAO_TASK_ID", "suite"),
                         help="task prefix for the heartbeat JSONL file "
                              "(default $DADAO_TASK_ID or 'suite')")
+    parser.add_argument("--json-out", default=None,
+                        help="also write the per-case results JSON to this "
+                             "path (longrace worker reads it for cases.tsv)")
     parser.add_argument("--no-heartbeat", action="store_true",
                         help="disable the 60 s heartbeat (slowdown comparison; "
                              "DADAO_HEARTBEAT=0 also disables it)")
@@ -748,8 +751,12 @@ def _run(args, guard=None) -> int:
             (run_dir / "image-manifest.json").write_text(
                 suite_paths.image_manifest().read_text(encoding="utf-8"),
                 encoding="utf-8")
-        results_path.write_text(json.dumps(results, indent=2, sort_keys=True) + "\n",
-                                encoding="utf-8")
+        results_text = json.dumps(results, indent=2, sort_keys=True) + "\n"
+        results_path.write_text(results_text, encoding="utf-8")
+        if getattr(args, "json_out", None):
+            extra = Path(args.json_out)
+            extra.parent.mkdir(parents=True, exist_ok=True)
+            extra.write_text(results_text, encoding="utf-8")
 
         summary = [f"suite run {stamp} ({results['suite']})",
                    f"boots: {len(boots)} ({', '.join(b['stop_reason'] for b in boots)})",

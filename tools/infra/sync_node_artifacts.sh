@@ -68,6 +68,12 @@ FILES=(
   ".dadao/dadao-linux-musl/lib/libc_pic.a"
   ".dadao/dadao-unknown-elf/lib/libc.a"
   ".dadao/dadao-unknown-elf/lib/libsemihost.a"
+  # 私有五件套产物（longrace 自建）；缺项跳过，由 preflight 显式报缺。
+  ".longrace/build/qemu/qemu-system-dadao"
+  ".longrace/source/gem5/build/DADAO/gem5.opt"
+  ".longrace/build/linux/vmlinux"
+  ".longrace/build/linux-suite/image/initramfs.cpio"
+  ".longrace/build/busybox/busybox"
 )
 # chipyard 运行库（相对 env 根）：节点 env 根逐节点探测
 LIBS=(
@@ -79,8 +85,28 @@ LIBS=(
 # 主控机的 env 根（2026-11-28 起迁到 .work/conda/<env>；旧布局兜底）
 LOCAL_ENV=".work/conda/chipyard"
 [ -d "$LOCAL_ENV/riscv-tools/lib" ] || LOCAL_ENV="$CY/.conda-env"
-DIRS=(".dadao/dadao-linux-musl" ".dadao/dadao-unknown-elf")
+DIRS=(
+  ".dadao/dadao-linux-musl"
+  ".dadao/dadao-unknown-elf"
+  ".dadao/host-tools"
+  # user 驱动链接/编译所需 musl 生成头（public 头 + obj 生成头）。
+  ".work/source/musl/lib"
+  ".work/source/musl/obj"
+  ".work/source/gem5/configs"
+  ".work/build/linux-suite/image"
+)
 [ "$TOOLCHAIN" = "1" ] && DIRS+=(".dadao/cross-toolchain/bin" ".dadao/cross-toolchain/lib")
+# `.longrace` 私有树**默认同步**（用户 2026-12-06 硬裁定）；LONGRACE_PRIVATE=0 关闭。
+# 共享软链（musl/llvm/picolibc）不外传：节点上的绝对目标是主控机路径，传过去会断链。
+RSYNC_EXCLUDES=(--exclude='*.tmp.*')
+if [ "${LONGRACE_PRIVATE:-1}" = "1" ]; then
+  DIRS+=(".longrace/source" ".longrace/build")
+  # 每个 DIRS 以 `$d/` 为 rsync 传输根，排除式必须锚到该根（不是仓库相对
+  # 的 `source/musl`，那永远匹配不到）。`/musl` 只匹配根下的 musl。
+  RSYNC_EXCLUDES+=(
+    --exclude='/musl' --exclude='/llvm' --exclude='/picolibc'
+  )
+fi
 
 # 组装 "src|dst"（dst = 节点相对路径）；env_rel 由逐节点探测给出
 entries_for() {  # $1 = 节点 env 根
@@ -135,7 +161,7 @@ for host in "${ARR[@]}"; do
         if [ "$DRY" = "1" ]; then echo "  [dry-run] rsync $d/ -> $host:$REMOTE_REPO/$d/"; continue; fi
         # 排除 atomic-install 的中断残留（`clang.tmp.<pid>` 之类，见过 2.4 GB）：
         # 它们不是产物，同步过去只会拖慢节点（ISS-m20-180）。
-        if rsync -a --delete --exclude='*.tmp.*' "$d/" "$host:$REMOTE_REPO/$d/" >/dev/null 2>&1; then
+        if rsync -a --delete "${RSYNC_EXCLUDES[@]}" "$d/" "$host:$REMOTE_REPO/$d/" >/dev/null 2>&1; then
             echo "  synced dir: $d"
         else
             echo "  rsync FAIL (dir): $d"; fail=1

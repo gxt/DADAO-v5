@@ -170,6 +170,140 @@ def probe_local(vivado_root: str = VIVADO_ROOT_DEFAULT,
     return {"cores": int(cores), "vivado": vivado}
 
 
+def required_products(items: list["Item"]) -> list[str]:
+    """Artifacts a run set needs on every remote node (producer→consumer).
+
+    The nodes are execution consumers: they must receive the controller's build
+    products (musl/sysroot/kernel/gem5/QEMU/bootrom), otherwise a runner exits
+    with a fast rc=2 that looks like a real failure (m20-infra-044).  Derive the
+    set from the actual item commands so a qemu-only round never demands gem5.
+    """
+    req: set[str] = set()
+    for item in items:
+        for cmd in item.commands:
+            text = " ".join(cmd.get("argv") or [])
+            req.add(".dadao/cross-toolchain/bin/clang")
+            if "tests/ee-user/" in text or "--link-mode" in text:
+                req.add(".work/source/musl/lib/crt1.o")
+                req.add(".work/source/musl/obj/include/bits/alltypes.h")
+                req.add(".work/source/musl/obj/src/internal/version.h")
+                # 045 新 sysroot 名：musl 独立在 .dadao/dadao-linux-musl；
+                # 编译器 target sysroot 仍是 .dadao/dadao-unknown-elf。
+                req.add(".dadao/dadao-linux-musl/lib/libc.a")
+                req.add(".dadao/dadao-unknown-elf/lib/libc.a")
+            if "run_picolibc_tests_tiny" in text:
+                # 045 新 sysroot 名：picolibc = .dadao/dadao-unknown-elf。
+                req.add(".dadao/dadao-unknown-elf/lib/libc.a")
+            if "tools/linux/suite/run_suite.py" in text:
+                req.add(".work/build/linux/vmlinux")
+                req.add(".dadao/cross-toolchain/bin/clang")
+            if "gem5" in text:
+                req.add(".work/source/gem5/build/DADAO/gem5.opt")
+                req.add(".work/source/gem5/configs/dadao/se.py")
+            if any(tool in text for tool in (
+                    "run_inst_tiny", "run_arch", "run_picolibc_tests_tiny",
+                    "run_embench_tiny", "run_ansibench_tiny")):
+                req.add(".work/build/qemu/qemu-system-dadao")
+                req.add(".dadao/tests/bootrom/tiny/bootrom_tiny.bin")
+                req.add(".dadao/tests/bootrom/step5/bootrom_step5.bin")
+            if "chipyard" in text:
+                req.add(".work/source/chipyard/sims/verilator/"
+                        "simulator-chipyard.harness-WumingTinyConfig")
+    return sorted(req)
+
+
+def sync_node_artifacts(repo, nodes, log_dir, timeout: int = 3600) -> dict:
+    """Producer→consumer sync: push controller build products to remote nodes.
+
+    Reuses ``tools/infra/sync_node_artifacts.sh`` (idempotent md5/rsync) so there
+    is one artifact inventory.  The step and its wall time are recorded in the
+    report.  Local-only rounds are a no-op.
+    """
+    names = [n.name for n in nodes if n.transport != "local"]
+    if not names:
+        return {"ran": False, "reason": "local-only"}
+    script = Path(repo) / "tools" / "infra" / "sync_node_artifacts.sh"
+    log = Path(log_dir) / "m20-infra-044-sync-artifacts.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
+    try:
+        proc = subprocess.run(["bash", str(script), ",".join(names)],
+                              cwd=str(repo), capture_output=True, text=True,
+                              timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        log.write_text("%s: %s\n" % (type(exc).__name__, exc))
+        return {"ran": True, "nodes": names,
+                "wall_s": round(time.monotonic() - started, 3), "rc": 127,
+                "log": str(log), "reason": str(exc)}
+    log.write_text(proc.stdout + proc.stderr)
+    return {"ran": True, "nodes": names,
+            "wall_s": round(time.monotonic() - started, 3),
+            "rc": proc.returncode, "log": str(log)}
+
+
+def _md5_file(path: Path) -> str:
+    import hashlib
+    digest = hashlib.md5()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def preflight_products(repo, nodes, required: list[str],
+                       remote_repo: str | None = None) -> dict:
+    """Fail-closed check: existence **and md5** per product, named per node.
+
+    Only remote nodes are checked — the controller is the producer and owns the
+    local trees.  A missing/different product is reported as
+    ``节点 X 缺/异 Y`` instead of letting the runner exit with a silent rc=2.
+    Returns ``{node: [problem...]}`` (empty = OK); raises ``SchedulerError`` on
+    any mismatch.
+    """
+    if not required:
+        return {}
+    local = {}
+    for rel in required:
+        path = Path(repo) / rel
+        local[rel] = _md5_file(path) if path.is_file() else None
+    base = (remote_repo or l3_run.REMOTE_REPO).rstrip("/")
+    checks = "; ".join(
+        "if [ -e {q} ]; then md5sum {q}; else echo MISSING {q}; fi".format(
+            q=shlex.quote(rel)) for rel in required)
+    problems: dict[str, list[str]] = {}
+    for node in nodes:
+        if node.transport == "local":
+            continue
+        proc = _node_bash(node, "cd %s 2>/dev/null || exit 9; %s"
+                          % (base, checks), timeout=120)
+        if proc.returncode != 0:
+            raise SchedulerError("%s: 缺产物校验失败（cd %s rc=%d）%s"
+                                 % (node.name, base, proc.returncode,
+                                    (proc.stderr or proc.stdout).strip()[:160]))
+        got: dict[str, str | None] = {}
+        for line in proc.stdout.splitlines():
+            if line.startswith("MISSING "):
+                got[line[len("MISSING "):].strip()] = None
+                continue
+            parts = line.split()
+            if len(parts) >= 2:
+                got[parts[-1].lstrip("*")] = parts[0]
+        bad = []
+        for rel in required:
+            if rel not in got or got[rel] is None:
+                bad.append("缺 %s" % rel)
+            elif local[rel] and got[rel] != local[rel]:
+                bad.append("md5 不符 %s (node=%s local=%s)"
+                           % (rel, got[rel][:8], local[rel][:8]))
+        if bad:
+            problems[node.name] = bad
+    if problems:
+        raise SchedulerError("节点产物校验失败 — " + "; ".join(
+            "%s: %s" % (name, "；".join(items))
+            for name, items in sorted(problems.items())))
+    return problems
+
+
 def _host_dict(node) -> dict:
     """Coerce a ``Node`` (or already-dict host) to l3_run's dict protocol."""
     if isinstance(node, dict):
@@ -262,36 +396,32 @@ def _with_suffix(path: str, suffix: str) -> str:
     return str(p.parent / (p.name + "." + suffix))
 
 
+_OUTPUT_FLAG_RE = re.compile(
+    r"(?P<flag>--json-out|--json|--work-dir)(?P<sep>\s+)(?P<val>\S+)")
+
+
 def _rewrite_outputs(cmd: str, suffix: str) -> str:
     """Give each work item private ``--json-out/--json/--work-dir`` paths.
 
     Concurrent items of the same member may land on one node; without a
-    per-item suffix their runner artifacts would overwrite each other.
+    per-item suffix their runner artifacts would overwrite each other.  A
+    token-level ``shlex.split``/``join`` would quote the shell's ``&&`` and
+    turn ``mkdir -p X && python3 ...`` into ``mkdir -p X '&&' python3``
+    (m20-infra-044 regression), so rewrite the value in place instead.
     """
-    try:
-        tokens = shlex.split(cmd)
-    except ValueError:
-        return cmd
-    out: list[str] = []
-    i = 0
-    while i < len(tokens):
-        token = tokens[i]
-        if token in ("--json-out", "--json", "--work-dir") and i + 1 < len(tokens):
-            value = tokens[i + 1]
-            if token == "--work-dir":
-                value = value.rstrip("/") + "/" + suffix
-            else:
-                value = _with_suffix(value, suffix)
-            out.extend([token, value])
-            i += 2
-            continue
-        out.append(token)
-        i += 1
-    return shlex.join(out)
+    def repl(match: "re.Match[str]") -> str:
+        flag = match.group("flag")
+        value = match.group("val")
+        if flag == "--work-dir":
+            value = value.rstrip("/") + "/" + suffix
+        else:
+            value = _with_suffix(value, suffix)
+        return "%s %s" % (flag, shlex.quote(value))
+    return _OUTPUT_FLAG_RE.sub(repl, cmd)
 
 
 def _case_command(member, case: str, suffix: str) -> str | None:
-    flag = _SELECTOR.get(member.case_schema)
+    flag = getattr(member, "selector", "") or _SELECTOR.get(member.case_schema)
     if flag is None:
         return None
     cmd = member.cmd + " " + flag + " " + shlex.quote(case)
@@ -843,9 +973,22 @@ class Scheduler:
             self.stopping = True
             self.lock.notify_all()
         done = threading.Event()
-        threads = [threading.Thread(target=self._node_loop, args=(node,),
-                                    name="sched-%s" % node.name, daemon=True)
-                   for node in self.nodes]
+        # Per-node concurrency (m20-infra-044): one worker thread cannot keep a
+        # node's slots busy (take → execute → take serialises every item).  Spawn
+        # a **fixed upper bound** of workers per node = the widest slot count the
+        # node can offer (Vivado absent).  Live concurrency stays bounded by
+        # ``_pick_locked``/``_take_locked`` against ``node.slots``, so a Vivado
+        # shrink makes idle threads stop picking (in-flight items finish) and a
+        # grow lets the waiting threads resume — no per-resize thread churn and
+        # no slot-accounting leak.
+        threads = []
+        for node in self.nodes:
+            width = max(1, node.slots, slots_for(node.cores, False))
+            threads.extend(
+                threading.Thread(target=self._node_loop, args=(node,),
+                                 name="sched-%s-%02d" % (node.name, idx),
+                                 daemon=True)
+                for idx in range(width))
         monitor = threading.Thread(target=self._monitor, args=(done,),
                                    name="sched-monitor", daemon=True)
         monitor.start()
@@ -898,6 +1041,17 @@ def _timeline_events(report: dict, event: str) -> list[dict]:
     return [row for row in report["timeline"] if row["event"] == event]
 
 
+def _same_node_overlap(timeline: list[dict]) -> int:
+    """Max number of items in flight at once on any single node."""
+    live: dict[str, int] = {}
+    peak = 0
+    for row in sorted(timeline, key=lambda r: (r["t"], r["event"] != "end")):
+        node = row["node"]
+        live[node] = live.get(node, 0) + (1 if row["event"] == "start" else -1)
+        peak = max(peak, live[node])
+    return peak
+
+
 def cmd_selftest(args: argparse.Namespace) -> int:
     tmp_root = Path(args.tmp_root) if args.tmp_root else None
     if tmp_root is not None:
@@ -931,6 +1085,13 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     checks.append(("job command records --json-out artifact path",
                    art_cmd["json_out"] == ".dadao/x.json",
                    "json_out=%r" % art_cmd["json_out"]))
+    compound = ("mkdir -p .longrace/logs/x && python3 r.py "
+                "--json-out .longrace/x.json --only a")
+    rewritten = _rewrite_outputs(compound, "s1")
+    checks.append(("compound command keeps `&&` a shell operator, not an arg",
+                   "mkdir -p .longrace/logs/x && python3 r.py" in rewritten
+                   and "'&&'" not in rewritten
+                   and ".longrace/x.json.s1" in rewritten, rewritten))
 
 
     # 2) Vivado probe: a real (fake-binary) process under a fake Xilinx root.
@@ -988,10 +1149,12 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    sched._pick_locked(node_a) is None,
                    "slots=1 inflight=1"))
 
-    # 4) work-stealing timeline: one 20 s task + three 1 s tasks, 2×1-slot.
+    # 4) per-node concurrency: one 20 s task + three 1 s tasks on 2×3-slot
+    #    nodes.  peak_inflight must be >1 **within one node** (the old
+    #    one-thread-per-node loop gave exactly 1 everywhere).
     repo = base / "fake-repo"
     repo.mkdir()
-    nodes = resolve_nodes("fake-a:local@2 fake-b:local@2")
+    nodes = resolve_nodes("fake-a:local@4 fake-b:local@4")
     executor = WorkerExecutor(repo, "selftest")
     sched = Scheduler(nodes, executor, probe=None)
     items = [_item("long", 20, 20), _item("s1", 1, 1), _item("s2", 1, 1),
@@ -1019,6 +1182,18 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         inflight_peak = max(inflight_peak, overlap)
     checks.append(("work stealing keeps 2 slots busy",
                    inflight_peak >= 2, "peak=%d" % inflight_peak))
+    per_node_peak = {}
+    for row in report["nodes"]:
+        per_node_peak[row["name"]] = row["peak_inflight"]
+    checks.append(("one node runs ≥2 items concurrently (peak_inflight>1)",
+                   max(per_node_peak.values(), default=0) >= 2,
+                   "peak=%s slots=%s" % (
+                       per_node_peak,
+                       {n["name"]: n["slots"] for n in report["nodes"]})))
+    checks.append(("timeline shows same-node start overlap",
+                   _same_node_overlap(report["timeline"]) >= 2,
+                   "max_same_node_overlap=%d"
+                   % _same_node_overlap(report["timeline"])))
     checks.append(("wall ≈ 20 s, not serial 23 s",
                    wall < 22.5, "wall=%ss" % wall))
     checks.append(("every node reports the new fields",
@@ -1055,10 +1230,25 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     checks.append(("Vivado exits => slots grow back to 3",
                    history and history[-1] == 3,
                    "slots_history=%s" % history))
-    checks.append(("shrink never over-dispatches a node",
-                   all(r["inflight"] <= r["slots"]
-                       for r in starts + dyn_report["timeline"]),
-                   "invariant checked"))
+    # A shrink cannot evict in-flight items, so ``end`` rows may briefly show
+    # inflight > slots; the dispatch invariant is on every **start** row (the
+    # hard assertion in ``_take_locked``).  Also prove the assertion itself by
+    # forcing an over-capacity take and expecting SchedulerError.
+    dyn_starts = [r for r in dyn_report["timeline"] if r["event"] == "start"]
+    checks.append(("shrink never over-dispatches a node (start rows respect slots)",
+                   all(r["inflight"] <= r["slots"] for r in dyn_starts),
+                   "starts=%d" % len(dyn_starts)))
+    probe_node = dyn[0]
+    probe_node.slots = 1
+    probe_item = _item("hard", 1, 0.1)
+    probe_node.inflight = {"x": {"item": probe_item, "start": time.monotonic()}}
+    try:
+        dyn_sched._take_locked(probe_node, probe_item)
+        raised = False
+    except SchedulerError:
+        raised = True
+    checks.append(("_take_locked hard assertion rejects over-capacity dispatch",
+                   raised, "raised=%s" % raised))
 
     # 6) items_from_members: short packing + long case separately.
     class _M:
@@ -1090,6 +1280,38 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    bool(group_cmds) and all("-g01" in cmd for cmd in group_cmds)
                    and all("--work-dir" in cmd for cmd in group_cmds),
                    "commands=%d" % len(group_cmds)))
+
+    # 7) worker parse() recognizes every artifact schema (per-case backfill).
+    worker_ns: dict = {"__name__": "longrace-worker-selftest"}
+    exec(compile(l3_run.WORKER_SRC, "worker.py", "exec"), worker_ns)
+    schemas = {
+        "embench": ({"cases": [{"case_id": "embench/crc32-O2",
+                                "status": "PASS", "seconds": 1.5}]},
+                    "embench/crc32-O2", True),
+        "ansibench": ({"cases": [{"name": "coremark", "klass": "PASS",
+                                  "run_seconds": 2.0}]}, "coremark", True),
+        "libc": ({"cases": [{"case": "functional/basename", "klass": "pass",
+                             "run_seconds": 1.0}]}, "functional/basename", True),
+        "llvm": ({"cases": [{"case": "MultiSource/x", "klass": "fail",
+                             "run_seconds": 1.0}]}, "MultiSource/x", False),
+        "picolibc": ({"results": [{"name": "basename", "status": "pass",
+                                   "seconds": 0.5}]}, "basename", True),
+        "arch": ({"results": [
+            {"case": "arch-umon-001", "platform": "qemu", "verdict": "PASS"},
+            {"case": "arch-umon-001", "platform": "gem5", "verdict": "PASS"}]},
+            "arch-umon-001", True),
+        "suite": ({"cases": [{"id": "mm-map-fixed-noreplace",
+                              "verdict": "PASS", "rc": 0}]},
+                  "mm-map-fixed-noreplace", True),
+    }
+    for kind, (doc, want_id, want_ok) in schemas.items():
+        art = base / ("artifact-%s.json" % kind)
+        art.write_text(json.dumps(doc))
+        rows = worker_ns["parse"](kind, str(art), [], 1.0)
+        got = next((r for r in rows if r["id"] == want_id), None)
+        checks.append(("worker parse(%s) yields per-case %s" % (kind, want_id),
+                       got is not None and bool(got["ok"]) is want_ok,
+                       "rows=%s" % rows))
 
     fails = sum(0 if ok else 1 for _name, ok, _detail in checks)
     for name, ok, detail in checks:
