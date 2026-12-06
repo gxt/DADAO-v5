@@ -244,6 +244,31 @@ def _capture_qemu(image, bootrom, out, log, timeout, qemu="qemu-system-dadao"):
     return run(cmd, out=out, staging=staged, log=log, timeout=timeout)
 
 
+CYCLE_TABLE = (Path(__file__).resolve().parents[2]
+               / "contracts" / "wuming-cycles.yaml")
+
+
+def _with_cycle_table(extra) -> list:
+    """Add an absolute ``--cycle-table`` when ``--cpu-type timing`` is used.
+
+    gem5 ``fs.py``/``se.py`` exit non-zero for ``--cpu-type timing`` without a
+    cycle table, and the config default (``contracts/wuming-cycles.yaml``) is
+    relative to gem5's ``--outdir`` cwd, so it only works when the caller
+    exports ``DADAO_WUMING_CYCLE_TABLE``.  Drivers that pass timing through
+    ``--gem5-args`` (l2/l3/s1) would otherwise be red; make the table explicit
+    and absolute (path is derived from this file, not from the cwd).
+    """
+    args = list(extra)
+    timing = ("timing" in args
+              or any(a == "--cpu-type=timing" for a in args))
+    if not timing:
+        return args
+    if ("--cycle-table" in args
+            or any(a.startswith("--cycle-table=") for a in args)):
+        return args
+    return args + ["--cycle-table", str(CYCLE_TABLE)]
+
+
 def _capture_gem5(image, config, bootrom, out, log, outdir, timeout, extra=(),
                   gem5="gem5.opt", semihost_args=()):
     staged = staging_path(out)
@@ -251,7 +276,7 @@ def _capture_gem5(image, config, bootrom, out, log, outdir, timeout, extra=(),
            "--profile", "tiny", "--bootrom", str(bootrom),
            "--kernel", str(image), "--semihost", "on",
            "--console-out", str(staged)]
-    cmd += list(extra)
+    cmd += _with_cycle_table(extra)
     # guest argv（ansibench 等需要参数的应用）；每个元素一个 --semihost-arg。
     for arg in semihost_args:
         cmd += ["--semihost-arg", str(arg)]

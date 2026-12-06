@@ -163,8 +163,16 @@ def _user_suite(suite: str, driver: str, engine: str, engine_class: str,
     json_out = f"{wd}.json"
     if engine.startswith("gem5-se"):
         ename = "gem5-se"
-        prefix = "DADAO_GEM5_SE_SIM_ARGS='--cpu-type %s' " % (
-            "timing" if engine.endswith("timing") else "atomic")
+        if engine.endswith("timing"):
+            # gem5 SE timing exits 1 without a cycle table (se.py requires
+            # --cycle-table or the three explicit latencies).  The value must be
+            # an **absolute** path expanded at run time: the worker runs
+            # `cd <repo> && bash -c <cmd>`, so $(pwd) is the repo root.  Double
+            # quotes (not single) are required for $(pwd) to expand.
+            prefix = ('DADAO_GEM5_SE_SIM_ARGS="--cpu-type timing'
+                      ' --cycle-table $(pwd)/contracts/wuming-cycles.yaml" ')
+        else:
+            prefix = "DADAO_GEM5_SE_SIM_ARGS='--cpu-type atomic' "
     else:
         ename = "qemu"
         prefix = ""

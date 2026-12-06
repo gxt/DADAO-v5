@@ -454,9 +454,12 @@ def main() -> int:
     ap.add_argument("--log-dir", default=None)
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 1) * 3 // 4),
                     help="并发镜像数（默认 = 核数 × 3/4；64 核 -> 48、40 核 -> 30）")
-    ap.add_argument("--timeout-qemu", type=int, default=120)
-    ap.add_argument("--timeout-gem5", type=int, default=300)
-    ap.add_argument("--timeout-chipyard", type=int, default=900)
+    ap.add_argument("--timeout-qemu", type=int, default=1800,
+                    help="单例 QEMU 超时秒（默认 1800 = 单例阈值 30 min）")
+    ap.add_argument("--timeout-gem5", type=int, default=3600,
+                    help="单例 gem5 超时秒（默认 3600 = 单例阈值 60 min）")
+    ap.add_argument("--timeout-chipyard", type=int, default=7200,
+                    help="单例 chipyard/RTL 超时秒（默认 7200 = 单例阈值 120 min）")
     ap.add_argument("--json-out", default=None)
     ap.add_argument("--scan-only", action="store_true",
                     help="只做现场统计与点号/上限断言（不建镜像、不跑）")

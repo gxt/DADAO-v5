@@ -1,33 +1,49 @@
 #!/usr/bin/env python3
-"""longrace_sched.py — 节点调度层（Vivado 感知 slot + 全局工作队列 work-stealing）。
+"""longrace_sched.py — worker 池 + 中心队列调度（m20-infra-046）。
 
-本模块是 ``longrace.py`` 的**调度层**（m20-infra-043），只负责「把任务项分到
-评测节点、按节点动态 slot 领任务/归还」，不改变 ``longrace_matrix`` 的成员语义、
-单例筛选或成员级 timeout 倍数。
+本模块是 ``longrace.py`` 的**调度层**，只负责「把 case 分给 worker、按 worker
+回收结果 / 心跳 / 判死重派」，不改变 ``longrace_matrix`` 的成员语义、单例筛选、
+marathon 与预构建。
 
-用户口径（2026-12-05，逐条落在实现里）：
+用户口径（2026-12-06，逐条落在实现里）：
 
-* **节点探测**：核数用节点自身 ``nproc`` 口径（``sched_getaffinity``，退化到
-  ``os.cpu_count``）；Vivado 按 ``/proc/<pid>/cmdline`` 精确匹配
-  ``/tools/Xilinx/2025.1`` 下的 ``vivado`` 可执行（进程名/cmdline，不用宽泛
-  ``pgrep -f``）。
-* **动态 slot**：检测到 Vivado ⇒ ``floor(cores / 4)``；否则
-  ``floor(cores * 3 / 4)``；最小 1。每 60 s 重查：出现 ⇒ 缩容（不再派新任务，
-  在跑的自然结束）；退出 ⇒ 扩容。
-* **全局队列 + 完成即取**：所有任务项先入一个全局队列（长项在前），节点每完成
-  一项就领下一项；节点权重 = 当前 slot。任务项粒度 = **case 级**：短 case 打包
-  成组（组墙钟估计 ≤15 min），长 case 单独成组。
-* **尾部分散**：某节点只剩 1 个在跑且该任务为长任务、全局队列非空时，优先补
-  最短的短组（长 + 短并存），不把长尾拖成整轮。
-* **不新增并行通道**：节点执行复用 ``l3_run.py`` 的 worker 协议（``WORKER_SRC``
-  + jobs.json/results.jsonl，scp/ssh 或本地子进程），探针走同一条 ssh/本地路径。
+* **中心队列 + worker 池**：调度器只持有 ``pending``（中心队列）与 worker 表；
+  每个 worker **一次取 1 个 case**，跑完（含 rc≠0 / timeout / 出错）立即再申请；
+  只有「``pending`` 为空且没有在跑 case」时调度器才向 worker 下发 ``stop``。
+  旧的「全局队列 + 每节点线程先到先得 + ``stopping and not queue`` 提前退出」
+  模型已删除（m20-infra-044 的 215→107 bug 即由此而来）。
+* **固定 worker 数（静态，不查 Vivado 进程）**：带 Vivado 的 3 台
+  （``server207``/``server208``/``zzx202``）→ ``cores // 4``（16/16/4），
+  其余 4 台（``ics150/160/170/180``）→ ``cores // 2``（20×4）；合计 116。
+  Vivado 是**节点静态属性**（:data:`VIVADO_NODES`），不做运行期探测 / 缩扩容。
+* **心跳 3 min + 判死**：worker 每 ``HEARTBEAT_INTERVAL_S``（默认 180 s）发一次
+  心跳，心跳带**当前 case 的 id 与已跑时长**；连续 ``HEARTBEAT_MISS_LIMIT``
+  （默认 **5**，即 15 min）个周期未收到心跳后，调度器**先探测**：ssh 节点 + 检查
+  worker 进程是否还在，再分三类处置——
+  * ``node_unreachable``：网络不通 ⇒ 节点标记不可用、停止派单，在跑 case
+    记 ``NODE_LOST`` 并**不立即重派**（节点恢复后重新入队）；
+  * ``worker_dead``：节点通但 worker 进程不在 ⇒ 判 worker 崩溃，其 case
+    重新入队并 ``attempt+1``；
+  * ``heartbeat_lost``：节点通且 worker 在跑（仅心跳丢了）⇒ **不重派**，继续等
+    （心跳恢复后照常继续）。
+* **一个 item = 一个 case**：短 case 不再打包（``_pack_short``/``SHORT_GROUP_MAX_S``
+  已删）；无静态目录且无 case 历史的成员保留成员级回退（不丢 case）。
+* **case 级超时分档（三平台分开）**：QEMU = 1800 s、gem5 = 3600 s、
+  RTL（chipyard）= 7200 s，与「单例筛选阈值」一致。平台判定：以成员
+  ``engine_class`` 为准，同时用命令文本（``chipyard``/``verilator`` ⇒ rtl，
+  ``gem5`` ⇒ gem5，其余 ⇒ qemu）交叉校验，二者不一致时以命令文本为准并在
+  报告里记录（可复现）。
+* **case 级墙钟**：每个 case 的每次尝试都记录 ``wall_s``（成功 / 失败 /
+  timeout 一律记），调度器维护 case 级历史（最近墙钟 / 中位数 / 超时次数），
+  用于下一轮排序（长 case 先发）、总时长/剩余预估与超时阈值复核。
 
-case 目录来自**上一轮报告的 ``cases.tsv``**（首轮无历史 ⇒ 该成员退化为一个
-成员级任务项，绝不静默丢 case）；报告写 ``nodes.tsv`` + ``sched.json``。
+worker 协议（**不新增第二传输层**）：worker 脚本 = ``l3_run.WORKER_SRC`` 的
+执行/解析函数 + 本模块追加的池循环（注册 → 申请 → 执行 → 上报 → 再申请），
+远端以**一条持久 ssh 会话**运行（stdin/stdout 走行分隔 JSON），本地以子进程
+运行；与 ``l3_run.dispatch`` 共用同一套 scp/ssh 传输与 artifact schema。
 
-报告字段（每节点）：``slots`` / ``vivado`` / ``peak_inflight`` /
-``queue_depth`` / ``longest_remaining_s``（后两者是调度期内观测到的峰值；
-``queue_depth`` 是全局队列深度在该节点派单/归还时的高水位）。
+报告（``longrace.py`` 落盘）：``nodes.tsv`` / ``workers.tsv`` / ``cases.tsv`` /
+``case_summary.tsv`` / ``preflight.tsv`` / ``sched.json``。
 """
 
 from __future__ import annotations
@@ -38,6 +54,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -54,14 +71,28 @@ sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
 
 import l3_run  # noqa: E402  (node inventory + worker protocol single source)
 
-VIVADO_ROOT_DEFAULT = "/tools/Xilinx/2025.1"
-SHORT_GROUP_MAX_S = 15 * 60        # 用户口径：短 case 每组墙钟 ≤15 min
-SLOT_PROBE_INTERVAL_S = 60         # 用户口径：每 60 s 重查 Vivado
+# --- 固定 worker 数（用户 2026-12-06）：静态属性，不查 Vivado 进程 ------------
+VIVADO_NODES = frozenset({"server207", "server208", "zzx202"})
+WORKER_DIVISOR_VIVADO = 4
+WORKER_DIVISOR_PLAIN = 2
+
+# --- 心跳（用户 2026-12-06 修正）：3 min 一次，**5 个周期**（15 min）未心跳才判死
+HEARTBEAT_INTERVAL_S = 180
+HEARTBEAT_MISS_LIMIT = 5
+NODE_PROBE_INTERVAL_S = 30          # 失联节点的恢复探测间隔
+NODE_LOST_WAIT_S = 1800             # 节点长时间不可用后把 parked case 定为 NODE_LOST
+
+# --- case 级超时分档（用户 2026-12-06，与单例阈值一致）------------------------
+PLATFORM_CASE_TIMEOUT_S = {"qemu": 1800, "gem5": 3600, "rtl": 7200}
+PLATFORM_FALLBACK_ORDER = ("rtl", "gem5", "qemu")
+
 MEMBER_EST_FALLBACK_S = 1800.0     # 无历史墙钟时，派单顺序的保守估计
-MIN_CASE_TIMEOUT_S = 60
-MAX_CASE_TIMEOUT_S = 4 * 3600
-CASE_TIMEOUT_FACTOR = 3.0          # 与成员级 timeout×3 同口径
-EXECUTOR_GRACE_S = 120
+EXECUTOR_GRACE_S = 120             # worker 侧 timeout + 该余量 = 调度器兜底
+MAX_WORKER_RESTARTS = 3            # 断开的 worker 最多重启次数（防死循环）
+WORKER_RESTART_DELAY_S = 2.0
+MONITOR_INTERVAL_S = 0.5
+MAX_CASE_ATTEMPTS = 3              # 同一 case 最多重派次数（判死重入队）
+
 # 任务项可选中的 case 选择开关（与 longrace_matrix 的 case_schema 对齐）。
 _SELECTOR = {
     "inst": "--id",
@@ -74,110 +105,81 @@ _SELECTOR = {
     "suite": "--only",
 }
 
-# 在节点上跑的探针（Python，读 /proc 逐进程精确匹配）。
-PROBE_SRC = r'''
-import os
-root = os.environ.get("LONGRACE_VIVADO_ROOT", "/tools/Xilinx/2025.1").rstrip("/")
-
-def under(path, base):
-    return path == base or path.startswith(base + "/")
-
-def is_vivado_arg(arg):
-    if os.path.basename(arg.rstrip("/")) != "vivado":
-        return False
-    return arg == "vivado" or under(arg, root)
-
-def find_vivado():
-    me = os.getpid()
-    for pid in os.listdir("/proc"):
-        if not pid.isdigit() or int(pid) == me:
-            continue
-        try:
-            with open("/proc/%s/cmdline" % pid, "rb") as fh:
-                raw = fh.read()
-        except OSError:
-            continue
-        args = [a.decode("utf-8", "replace") for a in raw.split(b"\0") if a]
-        if args and any(is_vivado_arg(a) for a in args[:2]):
-            return pid
-        try:
-            comm = open("/proc/%s/comm" % pid).read().strip()
-        except OSError:
-            comm = ""
-        if comm == "vivado" and (not args or is_vivado_arg(args[0])):
-            return pid
-    return ""
-
-try:
-    cores = len(os.sched_getaffinity(0))
-except AttributeError:
-    cores = os.cpu_count() or 1
-print("cores=%s" % cores)
-print("vivado=%s" % (find_vivado() or "none"))
-'''
-
 
 class SchedulerError(RuntimeError):
-    """Fail-closed scheduling error (probe failure / executor failure)."""
+    """Fail-closed scheduling error (transport / worker pool failure)."""
 
 
 # ---------------------------------------------------------------------------
-# node probing + slots
+# node inventory + static worker counts
 # ---------------------------------------------------------------------------
 
-def slots_for(cores: int, vivado: bool) -> int:
-    """floor(cores/4) with Vivado, else floor(cores*3/4); always ≥1."""
-    if vivado:
-        return max(1, int(cores) // 4)
-    return max(1, int(cores) * 3 // 4)
+def is_vivado_node(name: str) -> bool:
+    """Vivado presence is a **static node property** (user 2026-12-06)."""
+    return name in VIVADO_NODES
 
 
-def _is_vivado_arg(arg: str, root: str) -> bool:
-    root = root.rstrip("/")
-    if os.path.basename(arg.rstrip("/")) != "vivado":
-        return False
-    return arg == "vivado" or arg == root or arg.startswith(root + "/")
+def workers_for(name: str, cores: int) -> int:
+    """Fixed worker count: ``cores//4`` with Vivado, ``cores//2`` without."""
+    divisor = WORKER_DIVISOR_VIVADO if is_vivado_node(name) else WORKER_DIVISOR_PLAIN
+    return max(1, int(cores) // divisor)
 
 
-def probe_local(vivado_root: str = VIVADO_ROOT_DEFAULT,
-                proc_root: Path = Path("/proc")) -> dict:
-    """Probe this host: affinity core count + exact Vivado process match."""
-    try:
-        cores = len(os.sched_getaffinity(0))
-    except AttributeError:  # pragma: no cover - non-Linux
-        cores = os.cpu_count() or 1
-    me = os.getpid()
-    vivado = False
-    for entry in proc_root.iterdir():
-        if not entry.name.isdigit() or int(entry.name) == me:
-            continue
-        try:
-            raw = (entry / "cmdline").read_bytes()
-        except OSError:
-            continue
-        args = [a.decode("utf-8", "replace") for a in raw.split(b"\0") if a]
-        if args[:2] and any(_is_vivado_arg(a, vivado_root) for a in args[:2]):
-            vivado = True
-            break
-        try:
-            comm = (entry / "comm").read_text().strip()
-        except OSError:
-            comm = ""
-        if comm == "vivado" and (not args or _is_vivado_arg(args[0],
-                                                           vivado_root)):
-            vivado = True
-            break
-    return {"cores": int(cores), "vivado": vivado}
+def expected_worker_total(hosts=None) -> int:
+    """116 on the ledger: 16+16+4 (Vivado) + 20×4 (ics)."""
+    hosts = hosts if hosts is not None else l3_run.parse_hosts(None)
+    return sum(workers_for(h["name"], h["cores"])
+               for h in hosts if h["transport"] != "local")
 
+
+def resolve_nodes(spec: str | None = None,
+                  include_local: bool = False) -> list["Node"]:
+    """Node inventory: single source = ``l3_run.DEFAULT_HOSTS``/``parse_hosts``.
+
+    The default inventory drops the ``local`` controller (``tao-clab``): it is
+    the dispatcher, not an evaluation node.  An explicit ``--nodes`` keeps every
+    entry (evidence drives fake ``:local`` nodes, including the real node names
+    so the static Vivado property and worker counts apply unchanged).
+    """
+    hosts = l3_run.parse_hosts(spec)
+    if spec is None and not include_local:
+        hosts = [h for h in hosts if h["transport"] != "local"]
+    if not hosts:
+        raise SchedulerError("no schedulable nodes")
+    return [Node(name=h["name"], transport=h["transport"], cores=h["cores"],
+                 vivado=is_vivado_node(h["name"]),
+                 workers=workers_for(h["name"], h["cores"])) for h in hosts]
+
+
+def platform_of(engine_class: str, cmd: str = "") -> str:
+    """Platform used for the case timeout (documented, reproducible).
+
+    ``engine_class`` is the matrix field (qemu/gem5/rtl); the command text is the
+    ground truth when it names an engine (``chipyard``/``verilator`` ⇒ RTL,
+    ``gem5`` ⇒ gem5, else QEMU).  Top-level members such as ``tiny-four-way:idl``
+    run all engines, so QEMU's 1800 s is the conservative per-case bound there.
+    """
+    text = (cmd or "").lower()
+    if "chipyard" in text or "verilator" in text:
+        return "rtl"
+    if "gem5" in text:
+        return "gem5"
+    if engine_class in PLATFORM_CASE_TIMEOUT_S:
+        return engine_class
+    return "qemu"
+
+
+def case_timeout_s(platform: str) -> int:
+    return int(PLATFORM_CASE_TIMEOUT_S.get(platform,
+                                          PLATFORM_CASE_TIMEOUT_S["qemu"]))
+
+
+# ---------------------------------------------------------------------------
+# producer -> consumer sync / preflight (m20-infra-044, unchanged semantics)
+# ---------------------------------------------------------------------------
 
 def required_products(items: list["Item"]) -> list[str]:
-    """Artifacts a run set needs on every remote node (producer→consumer).
-
-    The nodes are execution consumers: they must receive the controller's build
-    products (musl/sysroot/kernel/gem5/QEMU/bootrom), otherwise a runner exits
-    with a fast rc=2 that looks like a real failure (m20-infra-044).  Derive the
-    set from the actual item commands so a qemu-only round never demands gem5.
-    """
+    """Artifacts a run set needs on every remote node (producer→consumer)."""
     req: set[str] = set()
     for item in items:
         for cmd in item.commands:
@@ -187,12 +189,9 @@ def required_products(items: list["Item"]) -> list[str]:
                 req.add(".work/source/musl/lib/crt1.o")
                 req.add(".work/source/musl/obj/include/bits/alltypes.h")
                 req.add(".work/source/musl/obj/src/internal/version.h")
-                # 045 新 sysroot 名：musl 独立在 .dadao/dadao-linux-musl；
-                # 编译器 target sysroot 仍是 .dadao/dadao-unknown-elf。
                 req.add(".dadao/dadao-linux-musl/lib/libc.a")
                 req.add(".dadao/dadao-unknown-elf/lib/libc.a")
             if "run_picolibc_tests_tiny" in text:
-                # 045 新 sysroot 名：picolibc = .dadao/dadao-unknown-elf。
                 req.add(".dadao/dadao-unknown-elf/lib/libc.a")
             if "tools/linux/suite/run_suite.py" in text:
                 req.add(".longrace/build/linux/vmlinux")
@@ -213,12 +212,7 @@ def required_products(items: list["Item"]) -> list[str]:
 
 
 def sync_node_artifacts(repo, nodes, log_dir, timeout: int = 3600) -> dict:
-    """Producer→consumer sync: push controller build products to remote nodes.
-
-    Reuses ``tools/infra/sync_node_artifacts.sh`` (idempotent md5/rsync) so there
-    is one artifact inventory.  The step and its wall time are recorded in the
-    report.  Local-only rounds are a no-op.
-    """
+    """Producer→consumer sync: push controller build products to remote nodes."""
     names = [n.name for n in nodes if n.transport != "local"]
     if not names:
         return {"ran": False, "reason": "local-only"}
@@ -250,16 +244,28 @@ def _md5_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _host_dict(node) -> dict:
+    if isinstance(node, dict):
+        return node
+    return {"name": node.name, "transport": node.transport}
+
+
+def _node_bash(node, script: str, timeout: int = 60
+               ) -> subprocess.CompletedProcess:
+    """Run *script* on the node using the same transport as l3_run."""
+    host = _host_dict(node)
+    if host.get("transport") == "local":
+        return subprocess.run(["bash", "-lc", script], cwd=_REPO_ROOT,
+                              capture_output=True, text=True,
+                              timeout=max(1, timeout))
+    return subprocess.run([*l3_run.SSH, host["name"], script],
+                          capture_output=True, text=True,
+                          timeout=max(1, timeout))
+
+
 def preflight_products(repo, nodes, required: list[str],
                        remote_repo: str | None = None) -> dict:
-    """Fail-closed check: existence **and md5** per product, named per node.
-
-    Only remote nodes are checked — the controller is the producer and owns the
-    local trees.  A missing/different product is reported as
-    ``节点 X 缺/异 Y`` instead of letting the runner exit with a silent rc=2.
-    Returns ``{node: [problem...]}`` (empty = OK); raises ``SchedulerError`` on
-    any mismatch.
-    """
+    """Fail-closed check: existence **and md5** per product, named per node."""
     if not required:
         return {}
     local = {}
@@ -304,70 +310,8 @@ def preflight_products(repo, nodes, required: list[str],
     return problems
 
 
-def _host_dict(node) -> dict:
-    """Coerce a ``Node`` (or already-dict host) to l3_run's dict protocol."""
-    if isinstance(node, dict):
-        return node
-    return {"name": node.name, "transport": node.transport}
-
-
-def _node_bash(node, script: str, timeout: int = 60
-               ) -> subprocess.CompletedProcess:
-    """Run *script* on the node using the same transport as l3_run."""
-    host = _host_dict(node)
-    if host.get("transport") == "local":
-        return subprocess.run(["bash", "-lc", script], cwd=_REPO_ROOT,
-                              capture_output=True, text=True,
-                              timeout=max(1, timeout))
-    return subprocess.run([*l3_run.SSH, host["name"], script],
-                          capture_output=True, text=True,
-                          timeout=max(1, timeout))
-
-
-def probe_node(node, vivado_root: str = VIVADO_ROOT_DEFAULT,
-               timeout: int = 60) -> dict:
-    """Probe one node (``Node`` or ``name``/``transport`` host dict)."""
-    host = _host_dict(node)
-    if host.get("transport") == "local":
-        return probe_local(vivado_root)
-    cmd = "LONGRACE_VIVADO_ROOT=%s python3 -c %s" % (
-        shlex.quote(vivado_root), shlex.quote(PROBE_SRC))
-    proc = _node_bash(host, cmd, timeout)
-    if proc.returncode != 0:
-        raise SchedulerError(
-            "%s: probe rc=%d %s" % (host["name"], proc.returncode,
-                                    (proc.stderr or proc.stdout).strip()[:200]))
-    info = {}
-    for line in proc.stdout.splitlines():
-        key, _, value = line.partition("=")
-        if key in ("cores", "vivado"):
-            info[key] = value
-    try:
-        return {"cores": int(info["cores"]), "vivado": info["vivado"] != "none"}
-    except (KeyError, ValueError):
-        raise SchedulerError("%s: malformed probe output %r"
-                             % (host["name"], proc.stdout[:200]))
-
-
-def resolve_nodes(spec: str | None = None,
-                  include_local: bool = False) -> list["Node"]:
-    """Node inventory: single source = ``l3_run.DEFAULT_HOSTS``/``parse_hosts``.
-
-    The default inventory drops the ``local`` controller (``tao-clab``): it is
-    the dispatcher, not an evaluation node.  An explicit ``--nodes`` keeps every
-    entry, so evidence can drive fake ``:local`` nodes.
-    """
-    hosts = l3_run.parse_hosts(spec)
-    if spec is None and not include_local:
-        hosts = [h for h in hosts if h["transport"] != "local"]
-    if not hosts:
-        raise SchedulerError("no schedulable nodes")
-    return [Node(name=h["name"], transport=h["transport"], cores=h["cores"],
-                 slots=slots_for(h["cores"], False)) for h in hosts]
-
-
 # ---------------------------------------------------------------------------
-# work items (case-level groups)
+# work items (one item = one case; member-level fallback only when unsplittable)
 # ---------------------------------------------------------------------------
 
 @dataclass
@@ -378,13 +322,18 @@ class Item:
     cases: list[str]
     est_s: float
     commands: list[dict]
-    long: bool
     timeout_s: int
     case_schema: str = ""
+    platform: str = "qemu"
+    attempt: int = 0
 
     @property
     def member(self) -> str:
         return "%s:%s" % (self.scope, self.suite)
+
+    @property
+    def case_id(self) -> str:
+        return self.cases[0] if self.cases else ""
 
 
 def _safe(text: str) -> str:
@@ -401,14 +350,7 @@ _OUTPUT_FLAG_RE = re.compile(
 
 
 def _rewrite_outputs(cmd: str, suffix: str) -> str:
-    """Give each work item private ``--json-out/--json/--work-dir`` paths.
-
-    Concurrent items of the same member may land on one node; without a
-    per-item suffix their runner artifacts would overwrite each other.  A
-    token-level ``shlex.split``/``join`` would quote the shell's ``&&`` and
-    turn ``mkdir -p X && python3 ...`` into ``mkdir -p X '&&' python3``
-    (m20-infra-044 regression), so rewrite the value in place instead.
-    """
+    """Give each work item private ``--json-out/--json/--work-dir`` paths."""
     def repl(match: "re.Match[str]") -> str:
         flag = match.group("flag")
         value = match.group("val")
@@ -426,19 +368,11 @@ def _case_command(member, case: str, suffix: str) -> str | None:
         return None
     cmd = member.cmd + " " + flag + " " + shlex.quote(case)
     if member.case_schema == "inst" and "--work-dir" not in cmd:
-        # run_inst_tiny defaults to one shared work dir; concurrent items on
-        # the same node would collide, so pin it next to the per-item JSON.
         cmd += " --work-dir .longrace/logs/sched/work-" + suffix
     return _rewrite_outputs(cmd, suffix)
 
 
 def _cmd(cmd: str, timeout: int, kind: str = "longrace") -> dict:
-    """Wrap *cmd* as an l3_run worker job command.
-
-    ``json_out`` is the runner's per-case artifact; the worker parses it back
-    into ``cases`` so a member-level run still yields per-case rows.  It must
-    point at the (already per-item-rewritten) ``--json-out``/``--json`` path.
-    """
     return {"kind": kind, "argv": ["bash", "-lc", cmd], "env": {},
             "json_out": _json_out_of(cmd), "timeout": int(timeout)}
 
@@ -454,52 +388,20 @@ def _json_out_of(cmd: str) -> str:
     return ""
 
 
-
-def _case_timeout(wall: float | None, member_timeout: int) -> int:
-    if wall is None:
-        return min(member_timeout, MAX_CASE_TIMEOUT_S)
-    value = int(round(max(MIN_CASE_TIMEOUT_S, wall * CASE_TIMEOUT_FACTOR)))
-    return min(value, member_timeout, MAX_CASE_TIMEOUT_S)
-
-
-def _member_item(member, seq: int, est_s: float,
-                 member_timeout: int) -> Item:
+def _member_item(member, seq: int, est_s: float, member_timeout: int,
+                 platform: str) -> Item:
     return Item(item_id=_safe("%s-%s-m%02d" % (member.scope, member.suite,
                                                seq)),
                 scope=member.scope, suite=member.suite, cases=[],
                 est_s=float(est_s),
                 commands=[_cmd(member.cmd, member_timeout,
                                kind=member.case_schema)],
-                long=True, timeout_s=member_timeout,
-                case_schema=member.case_schema)
-
-
-def _pack_short(cases: list[tuple[str, float]], limit_s: int
-                ) -> list[list[tuple[str, float]]]:
-    """First-fit-decreasing packing; each group's estimated wall ≤ limit_s."""
-    bins: list[list[tuple[str, float]]] = []
-    loads: list[float] = []
-    for case, wall in sorted(cases, key=lambda c: (-c[1], c[0])):
-        for idx, load in enumerate(loads):
-            if load + wall <= limit_s:
-                bins[idx].append((case, wall))
-                loads[idx] = load + wall
-                break
-        else:
-            bins.append([(case, wall)])
-            loads.append(wall)
-    return bins
+                timeout_s=member_timeout, case_schema=member.case_schema,
+                platform=platform)
 
 
 def catalog_cases(member, repo) -> list[str]:
-    """Derive the static case catalog for a member (user 2026-12-06).
-
-    ``inst`` and ``arch`` have a repository-level catalog (``tests/inst/**/*.S``
-    and ``tests/arch.yaml``), so a member without any per-case history can still
-    be split into one item per case instead of one giant member-level item.
-    Suites whose catalog is only knowable from the driver keep the conservative
-    member-level fallback.
-    """
+    """Derive the static case catalog for a member (user 2026-12-06)."""
     repo = Path(repo)
     schema = getattr(member, "case_schema", "")
     if schema == "inst":
@@ -523,15 +425,13 @@ def catalog_cases(member, repo) -> list[str]:
 
 def items_from_members(members, run_keys, case_history: dict,
                        member_est: dict, member_timeout,
-                       short_group_max_s: int = SHORT_GROUP_MAX_S,
-                       timeout_factor: float = CASE_TIMEOUT_FACTOR,
                        repo=None) -> list[Item]:
-    """Build case-level work items for the longrace run set.
+    """Build **one item per case** for the longrace run set.
 
-    ``case_history`` maps ``Member.key`` to ``[(case, wall_s|None)]`` (from a
-    previous report's ``cases.tsv``).  A member without a usable case catalog
-    (or one that cannot select cases) becomes one member-level item, which is
-    the documented conservative fallback — it never silently drops a case.
+    ``case_history`` maps ``Member.key`` to ``[(case, wall_s|None)]`` (last wall
+    per case from a previous report's ``cases.tsv``).  A member without a usable
+    case catalog (or one that cannot select cases) becomes one member-level item
+    — the documented conservative fallback; it never silently drops a case.
     """
     items: list[Item] = []
     seq = 0
@@ -541,126 +441,842 @@ def items_from_members(members, run_keys, case_history: dict,
         if run_keys is not None and member.key not in run_keys:
             continue
         seq += 1
-        timeout_s = int(member_timeout(member))
+        platform = platform_of(member.engine_class, member.cmd)
+        member_tmo = int(member_timeout(member))
         est = float(member_est.get(member.key, MEMBER_EST_FALLBACK_S))
         cases = [] if member.always_run else list(case_history.get(member.key)
                                                   or [])
         if not cases and not member.always_run and repo is not None:
-            # No per-case history yet: split by the static catalog so a single
-            # heavy case cannot hold a whole member (user 2026-12-06).
             catalog = catalog_cases(member, repo)
             if catalog and _SELECTOR.get(member.case_schema) is not None:
                 cases = [(case, None) for case in catalog]
         if (member.always_run or not cases
                 or _SELECTOR.get(member.case_schema) is None):
-            items.append(_member_item(member, seq, est, timeout_s))
+            items.append(_member_item(member, seq, est, member_tmo, platform))
             continue
-        long_cases = []
-        short_cases = []
-        for case, wall in cases:
-            if wall is None or float(wall) >= short_group_max_s:
-                long_cases.append((case, None if wall is None else float(wall)))
-            else:
-                short_cases.append((case, float(wall)))
-        # Long cases first (globally longest-first via est ordering later).
-        for idx, (case, wall) in enumerate(long_cases, 1):
-            cmd = _case_command(member, case, _safe("%s-c" % _safe(case)))
-            if cmd is None:
-                items.append(_member_item(member, seq * 100 + idx, est,
-                                          timeout_s))
-                continue
-            case_timeout = _case_timeout(wall, timeout_s)
+        for idx, (case, wall) in enumerate(cases, 1):
+            case_suffix = _safe(case)
+            cmd = _case_command(member, case, case_suffix)
+            if cmd is None:  # unsplittable schema: keep the member as one unit
+                items.append(_member_item(member, seq, est, member_tmo,
+                                          platform))
+                break
+            case_timeout = case_timeout_s(platform)
             items.append(Item(
-                item_id=_safe("%s-%s-c%03d" % (member.scope, member.suite, idx)),
+                item_id=_safe("%s-%s-c%03d-%s" % (member.scope, member.suite,
+                                                  idx, case_suffix)),
                 scope=member.scope, suite=member.suite, cases=[case],
                 est_s=est if wall is None else float(wall),
                 commands=[_cmd(cmd, case_timeout, kind=member.case_schema)],
-                long=True, timeout_s=case_timeout,
-                case_schema=member.case_schema))
-        for gidx, group in enumerate(
-                _pack_short(short_cases, short_group_max_s), 1):
-            commands = []
-            total = 0.0
-            for case, wall in group:
-                cmd = _case_command(member, case,
-                                    _safe("%s-g%02d" % (_safe(case), gidx)))
-                if cmd is None:  # mixed schema; keep the member as one unit
-                    commands = None
-                    break
-                case_timeout = _case_timeout(wall, timeout_s)
-                commands.append(_cmd(cmd, case_timeout,
-                                     kind=member.case_schema))
-                total += case_timeout
-            if commands is None:
-                items.append(_member_item(member, seq * 100 + gidx, est,
-                                          timeout_s))
-                continue
-            items.append(Item(
-                item_id=_safe("%s-%s-g%03d" % (member.scope, member.suite,
-                                               gidx)),
-                scope=member.scope, suite=member.suite,
-                cases=[case for case, _wall in group],
-                est_s=round(sum(w for _c, w in group), 3),
-                commands=commands, long=False,
-                timeout_s=int(total + 60),
-                case_schema=member.case_schema))
+                timeout_s=case_timeout, case_schema=member.case_schema,
+                platform=platform))
     return items
 
 
 # ---------------------------------------------------------------------------
-# executor: l3_run worker protocol (no second parallel channel)
+# worker pool script: l3_run worker protocol + register/next/heartbeat loop
 # ---------------------------------------------------------------------------
 
-def _read_jsonl(path: Path) -> list[dict]:
-    if not path.is_file():
-        return []
-    rows = []
-    for line in path.read_text().splitlines():
-        if line.strip():
-            rows.append(json.loads(line))
-    return rows
+_WORKER_MAIN_SPLIT = '\nif __name__ == "__main__":'
+
+POOL_SRC = r'''
+# ---------------------------------------------------------------------------
+# m20-infra-046 worker-pool loop (appended to the l3_run worker source)
+#
+# Heartbeat ACK (user 2026-12-06): every heartbeat must be ACKed by the
+# scheduler.  ``LONGRACE_HB_MISS`` (default 5) consecutive heartbeats without an
+# ACK => the worker declares itself lost, kills its own child process group and
+# exits (never keep a driver/qemu/gem5 alive after the controller is gone).
+# A closed stdin (controller killed) aborts the child immediately as well.
+# ---------------------------------------------------------------------------
+import threading
+import queue as _queue
 
 
-def _remote_timeout(item: Item) -> int:
-    """SSH wait budget for one remote item.
-
-    The node runs ``timeout -k 10 <item.timeout_s + EXECUTOR_GRACE_S>``; the
-    outer ssh call must outlast that remote deadline plus transport/overhead
-    slack, or a valid-but-slow item is cut early and misreported as rc=127.
-    """
-    return int(item.timeout_s + EXECUTOR_GRACE_S + 60)
+def _emit(obj):
+    try:
+        sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+    except (BrokenPipeError, ValueError):
+        pass
 
 
-class WorkerExecutor:
-    """Run one work item on one node with l3_run's worker protocol.
+def _pool(argv):
+    out_dir = Path(argv[1])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    worker_id = argv[2]
+    node = os.environ.get("LONGRACE_NODE", "")
+    hb_s = float(os.environ.get("LONGRACE_HB_S", "180"))
+    miss = max(1, int(os.environ.get("LONGRACE_HB_MISS", "5")))
+    stop = threading.Event()
+    jobs = _queue.Queue()
+    lock = threading.Lock()
+    ack = {"seq": 0}
+    state = {"case": None, "started": None, "seq": 0, "child": None}
 
-    Local nodes run the same worker in a child process; remote nodes get
-    ``worker.py`` + ``jobs-<id>.json`` copied into ``<remote-repo>/.longrace/
-    logs/sched/<run-id>/`` and return ``results-<id>.jsonl`` — exactly the
-    mechanism ``l3_run.dispatch`` uses, so there is no new transport.
+    def kill_child():
+        with lock:
+            pid = state["child"]
+            state["child"] = None
+        if not pid:
+            return
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(pid, sig)
+            except (ProcessLookupError, PermissionError):
+                return
+            time.sleep(0.2)
 
-    ``case_parser`` (supplied by ``longrace.py``) turns a runner artifact into
-    ``[{case, wall_s, verdict}]``.  The l3 worker only understands ``inst`` /
-    ``results`` artifacts, so the suite runners (``cases`` key) would otherwise
-    lose their per-case rows; the parser fills them in.
-    """
+    def emit_lost(reason):
+        with lock:
+            _emit({"op": "worker_lost", "reason": reason,
+                   "case": state["case"], "seq": state["seq"]})
+        kill_child()
+        os._exit(3)
 
-    def __init__(self, repo: Path, run_id: str, remote_repo: str | None = None,
-                 case_parser=None):
+    def heartbeat():
+        while not stop.wait(hb_s):
+            with lock:
+                state["seq"] += 1
+                seq = state["seq"]
+                elapsed = (round(time.time() - state["started"], 3)
+                           if state["started"] is not None else None)
+                _emit({"op": "hb", "seq": seq, "case": state["case"],
+                       "elapsed_s": elapsed})
+            if seq - ack["seq"] >= miss:
+                emit_lost("ack-lost")
+
+    def reader():
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                msg = json.loads(line)
+            except Exception:
+                continue
+            op = msg.get("op")
+            if op == "ack":
+                ack["seq"] = max(ack["seq"], int(msg.get("seq") or 0))
+            elif op == "case":
+                jobs.put(msg["job"])
+            elif op == "stop":
+                stop.set()
+                jobs.put(None)
+                kill_child()
+                return
+        # EOF: the scheduler died / channel closed => abort and exit now.
+        stop.set()
+        jobs.put(None)
+        kill_child()
+
+    def run_job_cmd(argv, cwd, env, log_fh, timeout):
+        started = time.time()
+        try:
+            proc = subprocess.Popen(argv, cwd=cwd, env=env,
+                                    stdin=subprocess.DEVNULL, stdout=log_fh,
+                                    stderr=subprocess.STDOUT,
+                                    start_new_session=True)
+        except Exception as exc:
+            log_fh.write("worker: %s: %s\n" % (type(exc).__name__, exc))
+            return 127, time.time() - started, False
+        with lock:
+            state["child"] = proc.pid
+        try:
+            rc = proc.wait(timeout=timeout)
+            return rc, time.time() - started, False
+        except subprocess.TimeoutExpired:
+            kill_group(proc)
+            log_fh.write("\nworker: TIMEOUT after %ss (process group killed)\n"
+                         % timeout)
+            return 124, time.time() - started, True
+        finally:
+            with lock:
+                if state["child"] == proc.pid:
+                    state["child"] = None
+
+    def run_job(job):
+        started = time.time()
+        cases = []
+        rc_all = 0
+        log = (out_dir / ("member-%s.log" % job["job_id"])).resolve()
+        with log.open("w") as lf:
+            for n, cmd in enumerate(job["commands"], 1):
+                env = dict(os.environ)
+                env.update(cmd.get("env") or {})
+                repo = str(REPO)
+                cargv = [str(a).replace("@REPO@", repo) for a in cmd["argv"]]
+                json_out = str(cmd.get("json_out", "")).replace("@REPO@", repo)
+                lf.write("==== %s cmd %d/%d: %s\n"
+                         % (job["job_id"], n, len(job["commands"]),
+                            " ".join(cargv)))
+                lf.flush()
+                rc, _wall, _cut = run_job_cmd(cargv, REPO, env, lf,
+                                             cmd.get("timeout", 1800))
+                lf.flush()
+                rc_all = rc_all or rc
+                cases.extend(parse(cmd.get("kind"), json_out,
+                                   cmd.get("case_ids") or [], _wall))
+        return {"job_id": job["job_id"], "member": job.get("member", ""),
+                "host": job.get("host", ""),
+                "case_ids": job.get("case_ids") or [],
+                "rc": rc_all, "wall_s": round(time.time() - started, 2),
+                "timeout": rc_all == 124
+                or any(c.get("timeout") for c in cases),
+                "cases": cases, "log": str(log)}
+
+    threading.Thread(target=heartbeat, name="hb", daemon=True).start()
+    threading.Thread(target=reader, name="reader", daemon=True).start()
+    with lock:
+        _emit({"op": "ready", "worker_id": worker_id, "node": node,
+               "pid": os.getpid(), "hb_s": hb_s, "hb_miss": miss})
+    while True:
+        job = jobs.get()
+        if job is None:
+            break
+        with lock:
+            state["case"] = job.get("job_id")
+            state["started"] = time.time()
+        rec = run_job(job)
+        with lock:
+            state["case"] = None
+            state["started"] = None
+            _emit({"op": "result", "job_id": job["job_id"], "result": rec})
+            _emit({"op": "next"})
+    stop.set()
+    kill_child()
+    with lock:
+        _emit({"op": "bye"})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_pool(sys.argv))
+'''
+
+
+def worker_pool_source() -> str:
+    """``l3_run.WORKER_SRC`` (exec/parse helpers) + the pool loop."""
+    head, sep, _tail = l3_run.WORKER_SRC.partition(_WORKER_MAIN_SPLIT)
+    if not sep:
+        raise SchedulerError("l3_run.WORKER_SRC 缺少 __main__ 收尾（协议变更？）")
+    return head + POOL_SRC
+
+
+# ---------------------------------------------------------------------------
+# scheduler: central queue + fixed worker pool + heartbeat liveness
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Worker:
+    worker_id: str
+    node: "Node"
+    index: int
+    status: str = "starting"          # starting/ready/idle/busy/dead/lost/stopped/failed
+    proc: subprocess.Popen | None = None
+    remote_pid: int | None = None
+    last_hb: float = 0.0
+    hb_count: int = 0
+    case_elapsed_s: float | None = None
+    current: Item | None = None
+    started: float = 0.0
+    cases_done: int = 0
+    longest_case_s: float = 0.0
+    last_case: str = ""
+    restarts: int = 0
+    deaths: int = 0
+    requeues: int = 0
+    worker_dead: int = 0              # 进程不在
+    heartbeat_lost: int = 0           # 仅心跳丢（进程仍在）
+    worker_lost: int = 0              # worker 自退出（连续 5 次心跳无 ACK）
+    near_timeout: int = 0             # 心跳显示已跑 > 90% 的 case 预算
+    probing: bool = False
+    last_probe: float = 0.0
+    registered: bool = False         # sent its first ``ready``
+    stderr_log: str = ""
+    alive: bool = True
+
+
+@dataclass
+class Node:
+    name: str
+    transport: str
+    cores: int
+    vivado: bool
+    workers: int
+    available: bool = True
+    lost_at: float = 0.0
+    unreachable_count: int = 0
+    parked: list = field(default_factory=list)   # [(Item, worker_id)]
+    busy_peak: int = 0
+    items: int = 0
+    wall_s: float = 0.0
+    deaths: int = 0
+    requeues: int = 0
+    worker_records: list = field(default_factory=list)
+
+
+class Scheduler:
+    """Central queue + per-worker pull; the queue is only drained when empty."""
+
+    def __init__(self, nodes: list[Node], repo, run_id: str,
+                 case_parser=None, heartbeat_interval: int = HEARTBEAT_INTERVAL_S,
+                 miss_limit: int = HEARTBEAT_MISS_LIMIT,
+                 remote_repo: str | None = None, now=time.monotonic,
+                 stagger_s: float = 0.15, reach_probe=None,
+                 pid_probe=None, node_probe_interval: float | None = None,
+                 node_lost_wait_s: float | None = None,
+                 startup_barrier_s: float = 20.0):
         self.repo = Path(repo)
         self.run_id = _safe(run_id)
+        self.nodes = nodes
+        self.case_parser = case_parser
+        self.hb_interval = max(0.1, float(heartbeat_interval))
+        self.miss_limit = max(1, int(miss_limit))
+        self.remote_repo = (remote_repo or l3_run.REMOTE_REPO).rstrip("/")
+        self.stagger_s = max(0.0, float(stagger_s))
+        # Startup barrier (fair share): do not dispatch until every worker has
+        # registered (or the deadline passes), so all 116 workers get >=1 case
+        # before any worker takes a second one.
+        self.startup_barrier_s = max(0.0, float(startup_barrier_s))
+        self.barrier_open = False
+        self.barrier_deadline = 0.0
+        # Liveness probes are injectable for the self-test (real ssh by default).
+        self.reach_probe = reach_probe
+        self.pid_probe = pid_probe
+        self.node_probe_interval = (NODE_PROBE_INTERVAL_S if node_probe_interval
+                                    is None else float(node_probe_interval))
+        self.node_lost_wait_s = (NODE_LOST_WAIT_S if node_lost_wait_s is None
+                                 else float(node_lost_wait_s))
+        self.lock = threading.Condition()
+        self.pending: list[Item] = []
+        self.waiting: list[Worker] = []   # workers that asked for a case
+        self.workers: list[Worker] = []
+        self.results: list[dict] = []
+        self.timeline: list[dict] = []
+        self.liveness_counts = {"worker_dead": 0, "node_unreachable": 0,
+                                "heartbeat_lost": 0, "worker_lost": 0}
+        self.queue_depth_max = 0
+        self.aborted: str | None = None
+        self.submitted = False
+        self._now = now
+        self._t0 = now()
+        self.barrier_deadline = self._t0 + self.startup_barrier_s
+        self.total_est_s = 0.0
         self.root = self.repo / ".longrace" / "logs" / "sched" / self.run_id
         self.root.mkdir(parents=True, exist_ok=True)
-        self.worker = self.root / "worker.py"
-        self.worker.write_text(l3_run.WORKER_SRC)
-        self.remote_repo = (remote_repo or l3_run.REMOTE_REPO).rstrip("/")
         self.rel = ".longrace/logs/sched/%s" % self.run_id
-        self.case_parser = case_parser
+        self.worker_script = self.root / "worker_pool.py"
+        self.worker_script.write_text(worker_pool_source())
+        for node in nodes:
+            for idx in range(node.workers):
+                worker = Worker(worker_id="%s-w%02d" % (node.name, idx),
+                                node=node, index=idx)
+                worker.stderr_log = str(
+                    self.root / ("worker-%s.stderr.log" % worker.worker_id))
+                node.worker_records.append(worker)
+                self.workers.append(worker)
 
-    def __call__(self, node: "Node", item: Item) -> dict:
-        return self.run_item(node, item)
+    # -- queue -------------------------------------------------------------
+    def submit(self, items: list[Item]) -> None:
+        with self.lock:
+            self.pending = sorted(items, key=lambda it: (-it.est_s, it.item_id))
+            self.total_est_s = round(sum(it.est_s for it in items), 3)
+            self.submitted = True
+            self._sample_depth_locked()
+            self._dispatch_waiting_locked()
+            self.lock.notify_all()
 
-    def _artifact_text(self, node: "Node", cmd: dict) -> str:
+    def _sample_depth_locked(self) -> None:
+        self.queue_depth_max = max(self.queue_depth_max, len(self.pending))
+
+    def _inflight_locked(self) -> int:
+        return sum(1 for w in self.workers if w.current is not None)
+
+    def _active_locked(self) -> int:
+        return sum(1 for w in self.workers
+                   if w.status in ("starting", "ready", "idle", "busy"))
+
+    def _event_locked(self, event: str, **fields) -> None:
+        row = {"t": round(self._now() - self._t0, 3), "event": event}
+        row.update(fields)
+        self.timeline.append(row)
+
+    # -- worker lifecycle ---------------------------------------------------
+    def _spawn(self, worker: Worker) -> subprocess.Popen:
+        node = worker.node
+        err = open(worker.stderr_log, "a")
+        if node.transport == "local":
+            cmd = [sys.executable, str(self.worker_script), str(self.root),
+                   worker.worker_id]
+            env = dict(os.environ)
+        else:
+            remote_dir = "%s/%s" % (self.remote_repo, self.rel)
+            run = ("cd %s && LONGRACE_NODE=%s LONGRACE_HB_S=%g "
+                   "LONGRACE_HB_MISS=%d python3 %s/worker_pool.py %s %s"
+                   % (self.remote_repo, shlex.quote(node.name),
+                      self.hb_interval, self.miss_limit, self.rel, self.rel,
+                      worker.worker_id))
+            cmd = [*l3_run.SSH, node.name, run]
+            env = None
+        env = dict(env) if env is not None else dict(os.environ)
+        env["LONGRACE_NODE"] = node.name
+        env["LONGRACE_HB_S"] = "%g" % self.hb_interval
+        env["LONGRACE_HB_MISS"] = "%d" % self.miss_limit
+        proc = subprocess.Popen(cmd, cwd=str(self.repo),
+                                stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=err, text=True,
+                                bufsize=1, env=env, start_new_session=True)
+        proc._lrh_stderr = err
+        return proc
+
+    def _push_worker_script(self, node: Node) -> None:
+        if node.transport == "local":
+            return
+        remote_dir = "%s/%s" % (self.remote_repo, self.rel)
+        proc = l3_run._ssh(_host_dict(node), "mkdir -p %s" % remote_dir)
+        if proc.returncode != 0:
+            raise SchedulerError("%s: mkdir 远端 run 目录失败 rc=%d %s"
+                                 % (node.name, proc.returncode,
+                                    (proc.stderr or proc.stdout).strip()[:160]))
+        scp = subprocess.run(
+            ["scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+             str(self.worker_script), "%s:%s/" % (node.name, remote_dir)],
+            capture_output=True, text=True, timeout=120)
+        if scp.returncode != 0:
+            raise SchedulerError("%s: scp worker_pool.py 失败 %s"
+                                 % (node.name, (scp.stderr or "").strip()[:160]))
+
+    def _stop_worker(self, worker: Worker, reason: str) -> None:
+        """Kill one worker's **own** process group (never a name-based pkill)."""
+        proc = worker.proc
+        if proc is None:
+            return
+        try:
+            pgid = os.getpgid(proc.pid)
+        except ProcessLookupError:
+            pgid = None
+        if pgid is not None:
+            try:
+                os.killpg(pgid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            if pgid is not None:
+                try:
+                    os.killpg(pgid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
+
+    def _requeue_locked(self, worker: Worker, reason: str) -> None:
+        item = worker.current
+        worker.current = None
+        worker.started = 0.0
+        worker.case_elapsed_s = None
+        if item is None:
+            return
+        worker.requeues += 1
+        worker.node.requeues += 1
+        if item.attempt >= MAX_CASE_ATTEMPTS:
+            self._event_locked("drop", worker=worker.worker_id,
+                               node=worker.node.name, item=item.item_id,
+                               reason=reason, attempts=item.attempt)
+            self.results.append(self._result(
+                worker, item, 127, "", [], time.monotonic(),
+                extra={"dropped": "attempts=%d" % item.attempt,
+                       "status": "DROPPED"}))
+            return
+        self.pending.insert(0, item)
+        self._sample_depth_locked()
+        self._event_locked("requeue", worker=worker.worker_id,
+                           node=worker.node.name, item=item.item_id,
+                           reason=reason, attempts=item.attempt,
+                           queue_depth=len(self.pending))
+        self._dispatch_waiting_locked()
+        self.lock.notify_all()
+
+    def _park_locked(self, worker: Worker, reason: str) -> None:
+        """Node unreachable: park the in-flight case (never requeue now)."""
+        item = worker.current
+        worker.current = None
+        worker.started = 0.0
+        worker.case_elapsed_s = None
+        if item is not None:
+            worker.node.parked.append((item, worker.worker_id))
+            self._event_locked("node_lost_case", worker=worker.worker_id,
+                               node=worker.node.name, item=item.item_id,
+                               reason=reason, attempts=item.attempt)
+        worker.status = "lost"
+
+    def _worker_dead_locked(self, worker: Worker, reason: str) -> None:
+        """Node reachable + worker process gone => requeue with attempt+1."""
+        if worker.status in ("dead", "stopped", "failed"):
+            return
+        if worker.status == "lost":
+            return
+        if worker in self.waiting:
+            self.waiting.remove(worker)
+        worker.status = "dead"
+        worker.deaths += 1
+        worker.worker_dead += 1
+        worker.node.deaths += 1
+        self.liveness_counts["worker_dead"] += 1
+        self._event_locked("death", worker=worker.worker_id,
+                           node=worker.node.name, reason=reason,
+                           classification="worker_dead",
+                           case=(worker.current.item_id
+                                 if worker.current else None),
+                           hb_age_s=round(self._now() - worker.last_hb, 3))
+        self._requeue_locked(worker, "worker_dead:%s" % reason)
+        self.lock.notify_all()
+
+    def _mark_node_unreachable_locked(self, node: Node,
+                                      reason: str) -> list:
+        """Stop dispatching to *node*; park its in-flight cases."""
+        if not node.available:
+            return []
+        node.available = False
+        node.lost_at = self._now()
+        node.unreachable_count += 1
+        self.liveness_counts["node_unreachable"] += 1
+        procs = []
+        for worker in node.worker_records:
+            if worker.status in ("starting", "ready", "idle", "busy", "lost"):
+                if worker.current is not None:
+                    self._park_locked(worker, reason)
+                else:
+                    worker.status = "lost"
+            if worker.proc is not None:
+                procs.append(worker.proc)
+        self._event_locked("node_unreachable", node=node.name, reason=reason,
+                           parked=len(node.parked),
+                           workers=len(node.worker_records))
+        self.lock.notify_all()
+        return procs
+
+    def _worker_lost_locked(self, worker: Worker, reason: str) -> None:
+        """Worker self-exited after 5 unACKed heartbeats => requeue its case."""
+        if worker.status in ("dead", "stopped", "failed", "lost"):
+            return
+        worker.status = "dead"
+        worker.worker_lost += 1
+        self.liveness_counts["worker_lost"] += 1
+        self._event_locked("worker_lost", worker=worker.worker_id,
+                           node=worker.node.name, reason=reason,
+                           case=(worker.current.item_id
+                                 if worker.current else None))
+        self._requeue_locked(worker, "worker_lost:%s" % reason)
+        self.lock.notify_all()
+
+    def _restart_locked(self, worker: Worker) -> None:
+        if self.aborted:
+            return
+        if worker.restarts >= MAX_WORKER_RESTARTS:
+            worker.status = "failed"
+            worker.alive = False
+            self._event_locked("worker_failed", worker=worker.worker_id,
+                               node=worker.node.name,
+                               restarts=worker.restarts)
+            self.lock.notify_all()
+            return
+        worker.restarts += 1
+        worker.status = "starting"
+        worker.last_hb = self._now()
+        self._event_locked("worker_restart", worker=worker.worker_id,
+                           node=worker.node.name, restarts=worker.restarts)
+
+    # -- liveness probes (ssh + worker pid; user 2026-12-06) -----------------
+    def _probe_node(self, node: Node) -> bool:
+        if node.transport == "local":
+            return True
+        if self.reach_probe is not None:
+            return bool(self.reach_probe(node))
+        try:
+            proc = l3_run._ssh(_host_dict(node), "true")
+            return proc.returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+
+    def _pid_alive(self, worker: Worker) -> bool:
+        pid = worker.remote_pid
+        if not pid:
+            return False
+        if worker.node.transport == "local":
+            try:
+                os.kill(int(pid), 0)
+                return True
+            except ProcessLookupError:
+                return False
+            except PermissionError:
+                return True
+        if self.pid_probe is not None:
+            return bool(self.pid_probe(worker))
+        try:
+            proc = l3_run._ssh(_host_dict(worker.node),
+                               "kill -0 %d 2>/dev/null" % int(pid))
+            return proc.returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+
+    def _liveness(self, worker: Worker, reason: str) -> None:
+        """Probe the node + worker pid before deciding what to do."""
+        reachable = self._probe_node(worker.node)
+        alive = self._pid_alive(worker) if reachable else False
+        procs: list = []
+        with self.lock:
+            worker.probing = False
+            worker.last_probe = self._now()
+            if worker.status in ("dead", "stopped", "failed", "lost"):
+                return
+            if not reachable:
+                decision = "node_unreachable"
+                procs = self._mark_node_unreachable_locked(worker.node, reason)
+            elif alive and not reason.startswith("eof"):
+                decision = "heartbeat_lost"
+                worker.heartbeat_lost += 1
+                self.liveness_counts["heartbeat_lost"] += 1
+                # Grant another full miss window before the next probe.
+                worker.last_hb = self._now()
+            else:
+                decision = "worker_dead"
+                if alive:      # ssh channel lost but the remote worker still runs
+                    procs = [worker.proc]
+                self._worker_dead_locked(worker, reason)
+            self._event_locked("liveness", worker=worker.worker_id,
+                               node=worker.node.name, decision=decision,
+                               reason=reason, reachable=reachable,
+                               pid_alive=alive,
+                               case=(worker.current.item_id
+                                     if worker.current else ""))
+        for proc in procs:
+            if proc is not None:
+                self._kill_proc(proc)
+
+    def _kill_proc(self, proc: subprocess.Popen) -> None:
+        try:
+            pgid = os.getpgid(proc.pid)
+            os.killpg(pgid, signal.SIGKILL)
+        except (ProcessLookupError, OSError):
+            pass
+
+    def _recover_node(self, node: Node) -> None:
+        if self._probe_node(node):
+            with self.lock:
+                if node.available:
+                    return
+                node.available = True
+                requeued = 0
+                for item, wid in node.parked:
+                    self.pending.append(item)
+                    requeued += 1
+                    self._event_locked("node_recovered_case",
+                                       node=node.name, item=item.item_id,
+                                       worker=wid)
+                node.parked.clear()
+                for worker in node.worker_records:
+                    if worker.status == "lost":
+                        worker.status = "starting"
+                        worker.last_hb = self._now()
+                self._event_locked("node_recovered", node=node.name,
+                                   requeued=requeued)
+                self._sample_depth_locked()
+                self._dispatch_waiting_locked()
+                self.lock.notify_all()
+
+    def _finalize_parked_locked(self, node: Node) -> None:
+        """Node stayed unreachable: record NODE_LOST and stop waiting on it."""
+        if not node.parked:
+            return
+        for item, wid in node.parked:
+            self.results.append({
+                "item_id": item.item_id, "scope": item.scope,
+                "suite": item.suite, "member": item.member,
+                "node": node.name, "worker_id": wid,
+                "attempt": item.attempt, "case": item.case_id,
+                "platform": item.platform, "timeout_s": item.timeout_s,
+                "rc": 127, "timeout": False, "log": "", "cases": [],
+                "wall_s": 0.0, "started": self._now(),
+                "finished": self._now(), "status": "NODE_LOST"})
+        self._event_locked("node_lost_final", node=node.name,
+                           cases=len(node.parked))
+        node.parked.clear()
+        for worker in node.worker_records:
+            if worker.status == "lost":
+                worker.status = "failed"
+                worker.alive = False
+        self.lock.notify_all()
+
+    # -- dispatch -----------------------------------------------------------
+    def _job_payload(self, item: Item, worker: Worker) -> dict:
+        attempt = item.attempt
+        return {"job_id": "%s-a%d" % (item.item_id, attempt),
+                "member": item.member, "host": worker.node.name,
+                "case_ids": list(item.cases),
+                "commands": item.commands}
+
+    def _write_locked(self, worker: Worker, msg: dict) -> None:
+        proc = worker.proc
+        if proc is None or proc.stdin is None:
+            return
+        try:
+            proc.stdin.write(json.dumps(msg, ensure_ascii=False) + "\n")
+            proc.stdin.flush()
+        except (BrokenPipeError, ValueError, OSError):
+            pass
+
+    def _serve_next(self, worker: Worker) -> None:
+        """Worker asked for work: queue it and dispatch (never block the reader).
+
+        Blocking here would starve the heartbeat ACK path (an idle worker would
+        stop hearing ACKs and self-exit after 5 unACKed heartbeats), so the
+        request is satisfied by :meth:`_dispatch_waiting_locked`.
+        """
+        with self.lock:
+            if worker not in self.waiting:
+                self.waiting.append(worker)
+            self._dispatch_waiting_locked()
+
+    def _dispatch_waiting_locked(self) -> None:
+        """Give queued workers one case each, or ``stop`` when truly done."""
+        if not self.barrier_open:
+            if (not self.workers
+                    or all(w.registered or w.status == "failed"
+                           for w in self.workers)
+                    or self._now() >= self.barrier_deadline):
+                self.barrier_open = True
+                self._event_locked(
+                    "barrier_open", registered=sum(
+                        1 for w in self.workers if w.registered),
+                    workers=len(self.workers))
+            else:
+                return
+        idx = 0
+        while idx < len(self.waiting):
+            worker = self.waiting[idx]
+            if (self.aborted
+                    or worker.status not in ("ready", "idle", "busy")):
+                self.waiting.pop(idx)
+                if self.aborted:
+                    worker.status = "stopped"
+                    self._write_locked(worker, {"op": "stop"})
+                idx = 0
+                continue
+            if not worker.node.available:
+                idx += 1
+                continue
+            if self.pending:
+                self.waiting.pop(idx)
+                item = self.pending.pop(0)
+                item.attempt += 1
+                worker.current = item
+                worker.started = self._now()
+                worker.status = "busy"
+                busy = sum(1 for w in worker.node.worker_records
+                           if w.current is not None)
+                worker.node.busy_peak = max(worker.node.busy_peak, busy)
+                self._event_locked("start", worker=worker.worker_id,
+                                   node=worker.node.name,
+                                   item=item.item_id,
+                                   case=item.case_id,
+                                   platform=item.platform,
+                                   attempt=item.attempt,
+                                   est_s=item.est_s,
+                                   queue_depth=len(self.pending),
+                                   inflight=busy,
+                                   inflight_total=self._inflight_locked())
+                self._write_locked(worker, {"op": "case",
+                                            "job": self._job_payload(
+                                                item, worker)})
+                idx = 0
+                continue
+            if (self.submitted and self._inflight_locked() == 0
+                    and not any(n.parked for n in self.nodes)):
+                # Queue truly empty and nothing in flight: explicit stop.
+                self.waiting.pop(idx)
+                worker.status = "stopped"
+                self._event_locked("stop", worker=worker.worker_id,
+                                   node=worker.node.name)
+                self._write_locked(worker, {"op": "stop"})
+                idx = 0
+                continue
+            idx += 1
+        self.lock.notify_all()
+
+    # -- results ------------------------------------------------------------
+    def _result(self, worker: Worker, item: Item, rc: int, log: str,
+                cases: list[dict], started: float,
+                extra: dict | None = None) -> dict:
+        wall = round(max(0.0, self._now() - started), 3)
+        row = {"item_id": item.item_id, "scope": item.scope,
+               "suite": item.suite, "member": item.member,
+               "node": worker.node.name, "worker_id": worker.worker_id,
+               "attempt": item.attempt, "case": item.case_id,
+               "platform": item.platform, "timeout_s": item.timeout_s,
+               "rc": int(rc), "timeout": int(rc) == 124,
+               "log": log, "cases": cases, "wall_s": wall,
+               "started": started, "finished": self._now()}
+        if extra:
+            row.update(extra)
+        return row
+
+    def _finish(self, worker: Worker, msg: dict) -> None:
+        rec = msg.get("result") or {}
+        with self.lock:
+            item = worker.current
+            if item is None:
+                return        # duplicate / late result after a requeue
+            if rec.get("job_id") and rec.get("job_id") != "%s-a%d" % (
+                    item.item_id, item.attempt):
+                return
+            started = worker.started
+            worker.current = None
+            worker.status = "idle"
+            cases = list(rec.get("cases") or [])
+            if not cases and self.case_parser and item.cases:
+                cases = self._backfill(item, worker.node, rec)
+            timeout = bool(rec.get("timeout")) or int(rec.get("rc", 0)) == 124
+            result = self._result(worker, item, int(rec.get("rc", 1)),
+                                  str(rec.get("log", "")), cases, started)
+            result["timeout"] = timeout
+            if timeout:
+                result["rc"] = 124
+            self.results.append(result)
+            wall = result["wall_s"]
+            worker.cases_done += 1
+            worker.last_case = item.item_id
+            worker.longest_case_s = max(worker.longest_case_s, wall)
+            worker.node.items += 1
+            worker.node.wall_s += wall
+            self._event_locked("end", worker=worker.worker_id,
+                               node=worker.node.name, item=item.item_id,
+                               case=item.case_id, rc=result["rc"],
+                               timeout=timeout, wall_s=wall,
+                               attempt=item.attempt,
+                               inflight=self._inflight_locked())
+            self._dispatch_waiting_locked()
+            self.lock.notify_all()
+
+    def _backfill(self, item: Item, node: Node,
+                  rec: dict) -> list[dict]:
+        """Per-case rows from the runner artifact when the worker had none."""
+        parsed: list[dict] = []
+        for cmd in item.commands:
+            text = self._artifact_text(node, cmd)
+            if not text:
+                continue
+            try:
+                parsed.extend(self.case_parser(item.case_schema, text) or [])
+            except (ValueError, KeyError):
+                continue
+        return parsed
+
+    def _artifact_text(self, node: Node, cmd: dict) -> str:
         rel = (cmd.get("json_out") or "").strip()
         if not rel:
             return ""
@@ -680,383 +1296,253 @@ class WorkerExecutor:
             return ""
         return cat.stdout if cat.returncode == 0 else ""
 
-    def _augment_cases(self, node: "Node", item: Item,
-                       records: list[dict]) -> list[dict]:
-        """Fill ``cases`` from the runner artifact when the worker had none."""
-        if not self.case_parser or not item.case_schema or not records:
-            return records
-        if any(rec.get("cases") for rec in records):
-            return records
-        parsed: list[dict] = []
-        for cmd in item.commands:
-            text = self._artifact_text(node, cmd)
-            if not text:
-                continue
-            try:
-                parsed.extend(self.case_parser(item.case_schema, text) or [])
-            except (ValueError, KeyError):
-                continue
-        if parsed:
-            records[-1]["cases"] = parsed
-        return records
-
-    def _result(self, node: "Node", item: Item, rc: int, log: str,
-                cases: list[dict], started: float) -> dict:
-        return {"item_id": item.item_id, "scope": item.scope,
-                "suite": item.suite, "member": item.member, "node": node.name,
-                "rc": int(rc), "log": log, "cases": cases,
-                "started": started, "finished": time.monotonic(),
-                "wall_s": round(time.monotonic() - started, 3)}
-
-    def run_item(self, node: "Node", item: Item) -> dict:
-        started = time.monotonic()
-        job = {"job_id": item.item_id, "member": item.member,
-               "host": node.name, "case_ids": list(item.cases),
-               "commands": item.commands}
-        if node.transport == "local":
-            job_path = self.root / ("jobs-%s.json" % item.item_id)
-            out_path = self.root / ("results-%s.jsonl" % item.item_id)
-            err_path = self.root / ("m20-infra-043-%s-exec.log" % item.item_id)
-            job_path.write_text(json.dumps([job]))
-            try:
-                proc = subprocess.run(
-                    [sys.executable, str(self.worker), str(job_path),
-                     str(out_path)],
-                    cwd=self.repo, capture_output=True, text=True,
-                    timeout=item.timeout_s + EXECUTOR_GRACE_S)
-            except (OSError, subprocess.TimeoutExpired) as exc:
-                err_path.write_text("%s: %s\n" % (type(exc).__name__, exc))
-                return self._result(node, item, 127, str(err_path), [], started)
-            if proc.returncode != 0:
-                err_path.write_text(proc.stdout + proc.stderr)
-            records = self._augment_cases(node, item, _read_jsonl(out_path))
-            return self._from_records(node, item, records, started,
-                                      str(err_path) if not records
-                                      else str(out_path))
-
-        # remote: same scp/ssh shape as l3_run.dispatch, per-item names.
-        # ``remote_repo`` may start with ``~/`` (expanded by the node shell),
-        # so these trusted paths stay unquoted exactly as l3_run does.
-        remote_dir = "%s/%s" % (self.remote_repo, self.rel)
-        remote_out = "%s/%s" % (remote_dir, "results-%s.jsonl" % item.item_id)
-        job_path = self.root / ("jobs-%s.json" % item.item_id)
-        job_path.write_text(json.dumps([job]))
-        out_name = "results-%s.jsonl" % item.item_id
-        err_path = self.root / ("m20-infra-043-%s-exec.log" % item.item_id)
-        host = _host_dict(node)
-        try:
-            l3_run._ssh(host, "mkdir -p %s" % remote_dir)
-            for src in (self.worker, job_path):
-                subprocess.run(
-                    ["scp", "-q", "-o", "BatchMode=yes",
-                     "-o", "ConnectTimeout=10", str(src),
-                     "%s:%s/" % (host["name"], remote_dir)],
-                    check=True, capture_output=True, timeout=120)
-            run = ("cd %s && timeout -k 10 %d python3 %s/worker.py "
-                   "%s/jobs-%s.json %s/%s </dev/null"
-                   % (self.remote_repo,
-                      item.timeout_s + EXECUTOR_GRACE_S, self.rel,
-                      self.rel, item.item_id, self.rel, out_name))
-            proc = subprocess.run([*l3_run.SSH, host["name"], run],
-                                  capture_output=True, text=True,
-                                  timeout=_remote_timeout(item))
-            cat = l3_run._ssh(host, "cat %s" % remote_out)
-            records = self._augment_cases(
-                node, item, _read_jsonl_text(cat.stdout))
-            if proc.returncode != 0 and not records:
-                err_path.write_text(proc.stdout + proc.stderr)
-                return self._result(node, item, 127, str(err_path), [],
-                                    started)
-            return self._from_records(node, item, records, started,
-                                      str(out_name))
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired,
-                OSError, SchedulerError) as exc:
-            err_path.write_text("%s: %s\n" % (type(exc).__name__, exc))
-            return self._result(node, item, 127, str(err_path), [], started)
-
-    def _from_records(self, node: "Node", item: Item, records: list[dict],
-                      started: float, fallback_log: str) -> dict:
-        if not records:
-            return self._result(node, item, 127, fallback_log, [], started)
-        rc = 0
-        cases: list[dict] = []
-        logs = []
-        for rec in records:
-            if rec.get("rc"):
-                rc = max(rc, int(rec["rc"]))
-            cases.extend(rec.get("cases") or [])
-            if rec.get("log"):
-                logs.append(rec["log"])
-        log = ";".join(logs) if logs else fallback_log
-        return self._result(node, item, rc, log, cases, started)
-
-
-def _read_jsonl_text(text: str) -> list[dict]:
-    rows = []
-    for line in text.splitlines():
-        if line.strip():
-            rows.append(json.loads(line))
-    return rows
-
-
-# ---------------------------------------------------------------------------
-# scheduler
-# ---------------------------------------------------------------------------
-
-@dataclass
-class Node:
-    name: str
-    transport: str
-    cores: int
-    slots: int
-    vivado: bool = False
-    inflight: dict = field(default_factory=dict)
-    peak_inflight: int = 0
-    queue_depth: int = 0
-    longest_remaining_s: float = 0.0
-    items: int = 0
-    wall_s: float = 0.0
-    slots_history: list = field(default_factory=list)
-    probe_errors: int = 0
-
-
-class Scheduler:
-    """Global FIFO-ish queue + completion-driven stealing, slot-bounded."""
-
-    def __init__(self, nodes: list[Node], executor, probe=None,
-                 probe_interval: int = SLOT_PROBE_INTERVAL_S,
-                 vivado_root: str = VIVADO_ROOT_DEFAULT,
-                 now=time.monotonic):
-        self.nodes = nodes
-        self.executor = executor
-        self.probe = probe
-        self.probe_interval = max(0, int(probe_interval))
-        self.vivado_root = vivado_root
-        self.lock = threading.Condition()
-        self.queue: list[Item] = []
-        self.results: list[dict] = []
-        self.timeline: list[dict] = []
-        self.stopping = False
-        self.aborted: str | None = None
-        self.queue_depth_max = 0
-        self.probe_errors: list[str] = []
-        self._now = now
-        self._t0 = now()
-
-    # -- queue -------------------------------------------------------------
-    def submit(self, items: list[Item]) -> None:
-        with self.lock:
-            self.queue.extend(items)
-            self.queue.sort(key=lambda it: (-it.est_s, it.item_id))
-            self._sample_depth_locked()
-            self.lock.notify_all()
-
-    def _sample_depth_locked(self) -> None:
-        self.queue_depth_max = max(self.queue_depth_max, len(self.queue))
-
-    def _remaining_locked(self, node: Node) -> float:
+    # -- worker thread ------------------------------------------------------
+    def _on_line(self, worker: Worker, msg: dict) -> None:
+        op = msg.get("op")
         now = self._now()
-        remaining = 0.0
-        for rec in node.inflight.values():
-            remaining = max(remaining,
-                            max(0.0, rec["item"].est_s - (now - rec["start"])))
-        return remaining
+        if op == "ready":
+            with self.lock:
+                worker.last_hb = now
+                worker.hb_count += 1
+                worker.status = "ready"
+                worker.registered = True
+                try:
+                    worker.remote_pid = int(msg.get("pid")) if msg.get("pid") \
+                        else None
+                except (TypeError, ValueError):
+                    worker.remote_pid = None
+                self._event_locked("worker_ready", worker=worker.worker_id,
+                                   node=worker.node.name,
+                                   pid=msg.get("pid"))
+            self._serve_next(worker)
+        elif op == "hb":
+            with self.lock:
+                worker.last_hb = now
+                worker.hb_count += 1
+                worker.case_elapsed_s = msg.get("elapsed_s")
+                if (worker.current is not None
+                        and isinstance(worker.case_elapsed_s, (int, float))
+                        and worker.case_elapsed_s
+                        > 0.9 * worker.current.timeout_s):
+                    worker.near_timeout += 1
+                    self._event_locked("near_timeout",
+                                       worker=worker.worker_id,
+                                       node=worker.node.name,
+                                       item=worker.current.item_id,
+                                       elapsed_s=worker.case_elapsed_s,
+                                       timeout_s=worker.current.timeout_s)
+                # Heartbeat ACK (user 2026-12-06): the scheduler always answers
+                # so a worker can self-terminate when it is cut off.
+                self._write_locked(worker, {
+                    "op": "ack", "seq": msg.get("seq"),
+                    "has_case": bool(self.pending),
+                    "should_exit": (not self.pending
+                                    and self._inflight_locked() == 0
+                                    and not any(n.parked
+                                                for n in self.nodes))})
+        elif op == "worker_lost":
+            with self.lock:
+                self._worker_lost_locked(worker, msg.get("reason") or "ack-lost")
+        elif op == "result":
+            self._finish(worker, msg)
+            with self.lock:
+                if self.aborted or worker.status == "stopped":
+                    return
+            self._serve_next(worker)
+        elif op == "next":
+            # a bare ``next`` follows a result; the result path already served
+            pass
+        elif op == "bye":
+            with self.lock:
+                worker.status = "stopped"
 
-    def _pick_locked(self, node: Node) -> Item | None:
-        if not self.queue or len(node.inflight) >= node.slots:
-            return None
-        # Tail spread (user 2026-12-05): a node that is keeping exactly one
-        # long item alive should top up with the shortest waiting group.
-        if len(node.inflight) == 1:
-            only = next(iter(node.inflight.values()))["item"]
-            if only.long:
-                return min(self.queue, key=lambda it: (it.est_s, it.item_id))
-        return self.queue[0]
-
-    def _take_locked(self, node: Node, item: Item) -> None:
-        if len(node.inflight) >= node.slots:  # hard invariant (shrink-safe)
-            raise SchedulerError("%s: dispatch beyond slots (%d >= %d)"
-                                 % (node.name, len(node.inflight), node.slots))
-        depth = len(self.queue)
-        node.queue_depth = max(node.queue_depth, depth)
-        self._sample_depth_locked()
-        self.queue.remove(item)
-        node.inflight[item.item_id] = {"item": item, "start": self._now()}
-        node.peak_inflight = max(node.peak_inflight, len(node.inflight))
-        node.longest_remaining_s = max(node.longest_remaining_s,
-                                       self._remaining_locked(node))
-        self.timeline.append({
-            "t": round(self._now() - self._t0, 3), "event": "start",
-            "node": node.name, "item": item.item_id, "long": item.long,
-            "est_s": item.est_s, "queue_depth": depth,
-            "inflight": len(node.inflight), "slots": node.slots})
-
-    def _finish_locked(self, node: Node, item: Item, result: dict) -> None:
-        rec = node.inflight.pop(item.item_id, None)
-        if rec is None:
-            return
-        wall = max(0.0, self._now() - rec["start"])
-        node.items += 1
-        node.wall_s += wall
-        node.longest_remaining_s = max(node.longest_remaining_s,
-                                       self._remaining_locked(node))
-        result = dict(result)
-        result.setdefault("wall_s", round(wall, 3))
-        self.results.append(result)
-        self.timeline.append({
-            "t": round(self._now() - self._t0, 3), "event": "end",
-            "node": node.name, "item": item.item_id,
-            "rc": result.get("rc"), "wall_s": result.get("wall_s"),
-            "inflight": len(node.inflight), "slots": node.slots})
-        self.lock.notify_all()
-
-    # -- probing -----------------------------------------------------------
-    def _apply_probe(self, node: Node, info: dict) -> None:
-        with self.lock:
-            cores = int(info.get("cores") or node.cores)
-            vivado = bool(info.get("vivado"))
-            slots = slots_for(cores, vivado)
-            changed = (cores, vivado, slots) != (node.cores, node.vivado,
-                                                 node.slots)
-            node.cores, node.vivado, node.slots = cores, vivado, slots
-            if changed:
-                node.slots_history.append(
-                    (round(self._now() - self._t0, 3), slots))
-                self.timeline.append({
-                    "t": round(self._now() - self._t0, 3),
-                    "event": "slots", "node": node.name,
-                    "cores": cores, "vivado": vivado, "slots": slots,
-                    "inflight": len(node.inflight)})
-            self.lock.notify_all()
-
-    def _initial_probe(self) -> None:
-        if not self.probe:
-            for node in self.nodes:
-                node.slots_history.append((0.0, node.slots))
-            return
-
-        def one(node: Node) -> tuple[Node, dict]:
-            try:
-                return node, self.probe(node)
-            except Exception as exc:  # noqa: BLE001 - fail closed, name it
-                raise SchedulerError("%s: probe failed: %s" % (node.name, exc))
-
-        with ThreadPoolExecutor(max_workers=max(1, min(8, len(self.nodes)))) as pool:
-            for node, info in pool.map(one, self.nodes):
-                self._apply_probe(node, info)
-        for node in self.nodes:
-            if not node.slots_history:
-                node.slots_history.append((0.0, node.slots))
-
-    def _reprobe(self) -> None:
-        def one(node: Node) -> tuple[Node, dict | None, str | None]:
-            try:
-                return node, self.probe(node), None
-            except Exception as exc:  # noqa: BLE001 - keep last known slots
-                return node, None, "%s: reprobe failed: %s" % (node.name, exc)
-
-        with ThreadPoolExecutor(max_workers=max(1, min(8, len(self.nodes)))) as pool:
-            for node, info, error in pool.map(one, self.nodes):
-                if error:
-                    with self.lock:
-                        node.probe_errors += 1
-                        self.probe_errors.append(error)
-                elif info is not None:
-                    self._apply_probe(node, info)
-                with self.lock:
-                    node.longest_remaining_s = max(
-                        node.longest_remaining_s, self._remaining_locked(node))
-
-    # -- threads -----------------------------------------------------------
-    def _node_loop(self, node: Node) -> None:
+    def _worker_main(self, worker: Worker) -> None:
         try:
-            while True:
-                with self.lock:
-                    while True:
-                        if self.aborted:
-                            return
-                        item = self._pick_locked(node)
-                        if item is not None:
-                            self._take_locked(node, item)
-                            break
-                        if self.stopping and not self.queue:
-                            return
-                        self.lock.wait(0.2)
-                result = self.executor(node, item)
-                with self.lock:
-                    self._finish_locked(node, item, result)
+            self._worker_loop(worker)
         except Exception as exc:  # noqa: BLE001 - abort the whole round loudly
             with self.lock:
-                self.aborted = "%s: %s: %s" % (node.name, type(exc).__name__,
-                                               exc)
+                self.aborted = "%s: %s: %s" % (worker.worker_id,
+                                               type(exc).__name__, exc)
                 self.lock.notify_all()
 
-    def _monitor(self, done: threading.Event) -> None:
-        if not self.probe or not self.probe_interval:
-            return
-        next_at = self._now() + self.probe_interval
-        while not done.is_set():
-            time.sleep(min(0.2, self.probe_interval / 10.0))
-            if done.is_set() or self._now() < next_at:
+    def _worker_loop(self, worker: Worker) -> None:
+        delay = self.stagger_s * (worker.index +
+                                  sum(n.workers for n in self.nodes
+                                      if n.name < worker.node.name))
+        if delay:
+            time.sleep(min(delay, 5.0))
+        while True:
+            with self.lock:
+                if self.aborted:
+                    return
+                status = worker.status
+                if status in ("stopped", "failed"):
+                    return
+                if status == "lost" or not worker.node.available:
+                    self.lock.wait(1.0)
+                    continue
+            try:
+                worker.proc = self._spawn(worker)
+            except OSError as exc:
+                with self.lock:
+                    worker.last_hb = self._now()
+                    self._event_locked("spawn_failed",
+                                       worker=worker.worker_id,
+                                       node=worker.node.name,
+                                       error="%s: %s" % (type(exc).__name__,
+                                                         exc))
+                    self._worker_dead_locked(worker, "spawn")
+                    self._restart_locked(worker)
+                if worker.status == "failed":
+                    return
+                time.sleep(WORKER_RESTART_DELAY_S)
                 continue
-            next_at += self.probe_interval
-            self._reprobe()
+            with self.lock:
+                worker.last_hb = self._now()
+            try:
+                for line in worker.proc.stdout:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        msg = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    self._on_line(worker, msg)
+            except (OSError, ValueError):
+                pass
+            try:
+                worker.proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self._stop_worker(worker, "hang")
+            err_h = getattr(worker.proc, "_lrh_stderr", None)
+            if err_h is not None:
+                err_h.close()
+            # EOF without a stop: classify with the real probes (node + pid).
+            self._liveness(worker, "eof")
+            with self.lock:
+                if self.aborted or worker.status in ("stopped", "failed"):
+                    return
+                if worker.status == "lost" or not worker.node.available:
+                    self.lock.wait(1.0)
+                    continue
+                self._restart_locked(worker)
+                if worker.status == "failed":
+                    return
 
+    # -- monitor ------------------------------------------------------------
+    def _monitor(self) -> None:
+        next_node_probe = self._now() + self.node_probe_interval
+        while not self._monitor_stop.is_set():
+            time.sleep(MONITOR_INTERVAL_S)
+            probes: list[tuple[Worker, str]] = []
+            dead_procs: list = []
+            now = self._now()
+            with self.lock:
+                if self.aborted:
+                    return
+                for worker in self.workers:
+                    if worker.status not in ("starting", "ready", "idle",
+                                             "busy"):
+                        continue
+                    if worker.probing or not worker.last_hb:
+                        continue
+                    age = now - worker.last_hb
+                    if age > self.miss_limit * self.hb_interval:
+                        worker.probing = True
+                        self._event_locked(
+                            "heartbeat_miss", worker=worker.worker_id,
+                            node=worker.node.name, hb_age_s=round(age, 3),
+                            case=(worker.current.item_id
+                                  if worker.current else None))
+                        probes.append((worker, "heartbeat>%.0fs" % (
+                            self.miss_limit * self.hb_interval)))
+                    elif (worker.current is not None
+                          and now - worker.started
+                          > worker.current.timeout_s + EXECUTOR_GRACE_S):
+                        self._event_locked(
+                            "case_deadline", worker=worker.worker_id,
+                            node=worker.node.name,
+                            item=worker.current.item_id)
+                        self._worker_dead_locked(worker, "case-deadline")
+                        if worker.proc is not None:
+                            dead_procs.append(worker.proc)
+                for node in self.nodes:
+                    if (not node.available and node.parked
+                            and now - node.lost_at > self.node_lost_wait_s):
+                        self._finalize_parked_locked(node)
+                self._dispatch_waiting_locked()   # opens the barrier deadline
+            for proc in dead_procs:
+                self._kill_proc(proc)
+            for worker, reason in probes:
+                threading.Thread(target=self._liveness,
+                                 args=(worker, reason),
+                                 name="probe-%s" % worker.worker_id,
+                                 daemon=True).start()
+            if now >= next_node_probe:
+                next_node_probe = now + self.node_probe_interval
+                for node in self.nodes:
+                    if not node.available:
+                        threading.Thread(target=self._recover_node,
+                                         args=(node,),
+                                         name="recover-%s" % node.name,
+                                         daemon=True).start()
+
+    # -- run ---------------------------------------------------------------
     def run(self, items: list[Item]) -> dict:
-        self._initial_probe()
-        self.submit(items)
+        self._monitor_stop = threading.Event()
         with self.lock:
-            self.stopping = True
-            self.lock.notify_all()
-        done = threading.Event()
-        # Per-node concurrency (m20-infra-044): one worker thread cannot keep a
-        # node's slots busy (take → execute → take serialises every item).  Spawn
-        # a **fixed upper bound** of workers per node = the widest slot count the
-        # node can offer (Vivado absent).  Live concurrency stays bounded by
-        # ``_pick_locked``/``_take_locked`` against ``node.slots``, so a Vivado
-        # shrink makes idle threads stop picking (in-flight items finish) and a
-        # grow lets the waiting threads resume — no per-resize thread churn and
-        # no slot-accounting leak.
-        # Priority start (user 2026-12-06): the ics nodes are first in line
-        # (they have no Vivado), then the server nodes, then zzx202.  Start
-        # each priority group and give it a moment to claim its share of the
-        # queue; otherwise the first two large-slot nodes swallow every item
-        # and the rest stay idle (observed 68/68 on server207+208).
-        def _prio(name: str) -> int:
-            if name.startswith("ics"):
-                return 0
-            if name.startswith("server"):
-                return 1
-            return 2
-
-        groups: dict[int, list] = {0: [], 1: [], 2: []}
-        for node in self.nodes:
-            groups[_prio(node.name)].append(node)
-        threads = []
-        for pri in (0, 1, 2):
-            group_threads = []
-            for node in groups[pri]:
-                width = max(1, node.slots, slots_for(node.cores, False))
-                group_threads.extend(
-                    threading.Thread(target=self._node_loop, args=(node,),
-                                     name="sched-%s-%02d" % (node.name, idx),
-                                     daemon=True)
-                    for idx in range(width))
-            for thread in group_threads:
-                thread.start()
-            threads.extend(group_threads)
-            if pri < 2 and group_threads and self.queue:
-                time.sleep(1.0)
-        monitor = threading.Thread(target=self._monitor, args=(done,),
-                                   name="sched-monitor", daemon=True)
+            self.submit(items)
+        self._push_scripts()
+        threads = [threading.Thread(target=self._worker_main,
+                                    args=(worker,),
+                                    name="pool-%s" % worker.worker_id,
+                                    daemon=True)
+                   for worker in self.workers]
+        for thread in threads:
+            thread.start()
+        monitor = threading.Thread(target=self._monitor, name="pool-monitor",
+                                   daemon=True)
         monitor.start()
         for thread in threads:
             thread.join()
-        done.set()
-        monitor.join(timeout=max(1.0, self.probe_interval / 10.0 + 1.0))
+        self._monitor_stop.set()
+        monitor.join(timeout=2.0)
         if self.aborted:
             raise SchedulerError(self.aborted)
-        return self.report()
+        report = self.report()
+        if report["queue_remaining"]:
+            # Fail-closed signal: the caller must mark the missing cases red.
+            report["incomplete"] = "worker pool exhausted with %d pending case(s)" % (
+                report["queue_remaining"])
+            print("check-longrace: WARNING — %s" % report["incomplete"],
+                  flush=True)
+        return report
+
+    def _push_scripts(self) -> None:
+        remote = [n for n in self.nodes if n.transport != "local"]
+        if not remote:
+            return
+        with ThreadPoolExecutor(max_workers=max(1, min(8, len(remote)))) as pool:
+            futures = [pool.submit(self._push_worker_script, node)
+                       for node in remote]
+            for future in futures:
+                future.result()   # fail-closed: transport errors abort the run
+
+    # -- report -------------------------------------------------------------
+    def _estimate_locked(self) -> dict:
+        pending_est = sum(it.est_s for it in self.pending)
+        inflight = 0.0
+        for worker in self.workers:
+            if worker.current is None:
+                continue
+            elapsed = self._now() - worker.started
+            inflight += max(0.0, worker.current.est_s - elapsed)
+        active = max(1, self._active_locked())
+        return {"total_est_s": self.total_est_s,
+                "remaining_est_s": round(pending_est + inflight, 3),
+                "eta_wall_s": round((pending_est + inflight) / active, 3),
+                "active_workers": active}
 
     def report(self) -> dict:
         with self.lock:
@@ -1066,31 +1552,349 @@ class Scheduler:
                 nodes.append({
                     "name": node.name, "transport": node.transport,
                     "cores": node.cores, "vivado": node.vivado,
-                    "slots": node.slots, "peak_inflight": node.peak_inflight,
-                    "queue_depth": node.queue_depth,
-                    "longest_remaining_s": round(node.longest_remaining_s, 3),
+                    "workers": node.workers, "busy_peak": node.busy_peak,
                     "items": node.items, "wall_s": round(node.wall_s, 3),
-                    "slots_history": list(node.slots_history),
-                    "probe_errors": node.probe_errors})
-            return {"scheduler": "workqueue",
-                    "probe_interval_s": self.probe_interval,
-                    "wall_s": elapsed, "queue_depth_max": self.queue_depth_max,
-                    "nodes": nodes, "probe_errors": list(self.probe_errors),
+                    "available": node.available,
+                    "unreachable_count": node.unreachable_count,
+                    "parked": len(node.parked),
+                    "deaths": node.deaths, "requeues": node.requeues})
+            workers = []
+            for worker in self.workers:
+                workers.append({
+                    "worker_id": worker.worker_id,
+                    "node": worker.node.name,
+                    "status": worker.status,
+                    "hb_count": worker.hb_count,
+                    "heartbeat_age_s": round(self._now() - worker.last_hb,
+                                             3) if worker.last_hb else None,
+                    "cases_done": worker.cases_done,
+                    "longest_case_s": round(worker.longest_case_s, 3),
+                    "last_case": worker.last_case,
+                    "current_case": (worker.current.item_id
+                                     if worker.current else ""),
+                    "case_elapsed_s": worker.case_elapsed_s,
+                    "restarts": worker.restarts, "deaths": worker.deaths,
+                    "worker_dead": worker.worker_dead,
+                    "heartbeat_lost": worker.heartbeat_lost,
+                    "worker_lost": worker.worker_lost,
+                    "near_timeout": worker.near_timeout,
+                    "requeues": worker.requeues})
+            return {"scheduler": "worker-pool",
+                    "heartbeat_interval_s": self.hb_interval,
+                    "heartbeat_miss_limit": self.miss_limit,
+                    "heartbeat_dead_after_s": (self.hb_interval
+                                               * self.miss_limit),
+                    "workers_expected": len(self.workers),
+                    "wall_s": elapsed,
+                    "queue_depth_max": self.queue_depth_max,
+                    "queue_remaining": len(self.pending),
+                    "liveness": dict(self.liveness_counts),
+                    "estimate": self._estimate_locked(),
+                    "nodes": nodes, "workers": workers,
                     "timeline": list(self.timeline),
                     "results": list(self.results)}
+
+
+def _percentile(values: list[float], q: float) -> float:
+    """Nearest-rank percentile (values already sorted)."""
+    if not values:
+        return 0.0
+    idx = min(len(values) - 1, max(0, int(round(q * (len(values) - 1)))))
+    return round(values[idx], 3)
+
+
+def case_wall_distribution(results: list[dict]) -> dict:
+    """max / median / p95 over all case-level walls (and timeout count)."""
+    walls = []
+    for rec in results:
+        for case in rec.get("cases") or []:
+            wall = case.get("wall_s")
+            if isinstance(wall, (int, float)):
+                walls.append(float(wall))
+        if not rec.get("cases") and isinstance(rec.get("wall_s"), (int, float)):
+            walls.append(float(rec["wall_s"]))
+    walls.sort()
+    if not walls:
+        return {"cases": 0, "max_s": None, "median_s": None, "p95_s": None,
+                "timeouts": 0}
+    mid = len(walls) // 2
+    median = (walls[mid] if len(walls) % 2
+              else (walls[mid - 1] + walls[mid]) / 2)
+    return {"cases": len(walls), "max_s": round(walls[-1], 3),
+            "median_s": round(median, 3),
+            "p95_s": _percentile(walls, 0.95),
+            "timeouts": sum(1 for r in results if r.get("timeout"))}
+
+
+def case_summary(results: list[dict], items: list["Item"]) -> list[dict]:
+    """Per-case aggregate: attempts, last/median/max wall, timeouts, threshold."""
+    by_case: dict[tuple[str, str], list[dict]] = {}
+    meta: dict[tuple[str, str], Item] = {}
+    member_meta: dict[str, Item] = {}
+    for item in items:
+        member_meta.setdefault(item.member, item)
+        for case in item.cases:
+            meta[(item.member, case)] = item
+    for rec in results:
+        if rec.get("dropped"):
+            continue
+        cases = rec.get("cases") or []
+        if cases:
+            for case in cases:
+                cid = case.get("case") or case.get("id")
+                if not cid:
+                    continue
+                row = {"case": cid, "wall_s": case.get("wall_s"),
+                       "verdict": case.get("verdict") or
+                       ("PASS" if case.get("ok") else "FAIL"),
+                       "timeout": bool(case.get("timeout")),
+                       "attempt": rec.get("attempt", 1)}
+                by_case.setdefault((rec["member"], cid), []).append(row)
+        else:
+            cid = rec.get("case") or "__member__"
+            by_case.setdefault((rec["member"], cid), []).append(
+                {"case": cid, "wall_s": rec.get("wall_s"),
+                 "verdict": "TIMEOUT" if rec.get("timeout") else
+                 ("PASS" if int(rec.get("rc", 1)) == 0 else "FAIL"),
+                 "timeout": bool(rec.get("timeout")),
+                 "attempt": rec.get("attempt", 1)})
+    rows = []
+    for (member, cid), attempts in sorted(by_case.items()):
+        item = meta.get((member, cid)) or member_meta.get(member)
+        threshold = item.timeout_s if item else case_timeout_s("qemu")
+        walls = [float(a["wall_s"]) for a in attempts
+                 if a.get("wall_s") is not None]
+        walls_sorted = sorted(walls)
+        median = 0.0
+        if walls_sorted:
+            mid = len(walls_sorted) // 2
+            median = (walls_sorted[mid] if len(walls_sorted) % 2
+                      else (walls_sorted[mid - 1] + walls_sorted[mid]) / 2)
+        rows.append({"member": member, "case": cid,
+                     "attempts": max(int(a.get("attempt", 1))
+                                     for a in attempts),
+                     "last_wall_s": walls_sorted[-1] if walls else None,
+                     "median_wall_s": round(median, 3) if walls else None,
+                     "p95_wall_s": (_percentile(walls_sorted, 0.95)
+                                    if walls else None),
+                     "max_wall_s": max(walls) if walls else None,
+                     "timeouts": sum(1 for a in attempts if a.get("timeout")),
+                     "threshold_s": threshold,
+                     "over_threshold": bool(walls and max(walls) > threshold),
+                     "verdict": attempts[-1].get("verdict")})
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# controller preflight: three groups, fail-closed (user 2026-12-06)
+# ---------------------------------------------------------------------------
+
+# 主控机前置 = 平台 × 运行环境矩阵，每格 1 个 smoke case（用户 2026-12-06
+# 17:10/17:20/17:45 裁定；只回答“这一路能不能用”，不进分发，全部 fail-closed）：
+#   ① tiny × qemu-system × inst（IDL golden 对照 --only）
+#   ② tiny × gem5-fs × inst      ③ tiny × chipyard × inst
+#   ④ vast × qemu-system × arch  ⑤ vast × gem5-fs × arch
+#   ⑥ vast × chipyard × arch     ⑦ user × qemu-user × libc-test
+#   ⑧ user × gem5-se-atomic × libc-test  ⑨ user × gem5-se-timing × libc-test
+#   ⑩ vast × qemu-system × Linux(ltp)    ⑪ vast × gem5-fs × Linux(ltp)
+# 用例选择：首轮报告（2026-12-06-06）同 member 墙钟最短且 PASS 的例；无数据
+# 取该套件字母序第一例（blocked 例改取套件代表例），依据写在每组 desc 里。
+PREFLIGHT_GROUPS = [
+    {"group": "01-tiny-qemu-inst", "timeout": 1800,
+     "desc": "tiny × qemu-system × inst（IDL golden 对照）"
+             " case=stm.w_rrri_rd（首轮 0.57 s PASS 最短）",
+     "cmd": ("python3 idl/tools/idl_four_way.py --platforms qemu"
+             " --only stm.w_rrri_rd")},
+    {"group": "02-tiny-gem5-inst", "timeout": 900,
+     "desc": "tiny × gem5-fs × inst case=ldm.o_rrri_rd（首轮 0.87 s PASS 最短）",
+     "cmd": ("mkdir -p .longrace/logs/preflight && DADAO_TEST_PROFILE=tiny"
+             " python3 tests/ee-tiny/run_inst_tiny.py --platforms gem5"
+             " --id ldm.o_rrri_rd --json-out"
+             " .longrace/logs/preflight/02-tiny-gem5-inst.json")},
+    {"group": "03-tiny-chipyard-inst", "timeout": 1800,
+     "pair": {"config": "WumingTinyConfig"},
+     "desc": "tiny × chipyard × inst case=ld.o_rrii_ra（首轮该成员 38 例全"
+             " TIMEOUT、无 PASS ⇒ 取首轮观测集字母序第一例）",
+     "cmd": ("mkdir -p .longrace/logs/preflight && DADAO_TEST_PROFILE=tiny"
+             " python3 tests/ee-tiny/run_inst_tiny.py --platforms chipyard"
+             " --id ld.o_rrii_ra --json-out"
+             " .longrace/logs/preflight/03-tiny-chipyard-inst.json")},
+    {"group": "04-vast-qemu-arch", "timeout": 1800,
+     "desc": "vast × qemu-system × arch case=arch-cache-001"
+             "（首轮无 per-case 墙钟 ⇒ tests/arch.yaml 字母序第一例）",
+     "cmd": ("mkdir -p .longrace/logs/preflight && DADAO_TEST_PROFILE=vast"
+             " python3 tests/arch/run_arch.py --platforms qemu --level all"
+             " --cache-model off --case arch-cache-001"
+             " --work-dir .longrace/logs/preflight/04-arch-qemu"
+             " --json-out .longrace/logs/preflight/04-arch-qemu.json")},
+    {"group": "05-vast-gem5-arch", "timeout": 900,
+     "desc": "vast × gem5-fs × arch case=arch-cache-001（同上，无首轮墙钟）",
+     "cmd": ("mkdir -p .longrace/logs/preflight && DADAO_TEST_PROFILE=vast"
+             " python3 tests/arch/run_arch.py --platforms gem5 --level all"
+             " --cache-model off --case arch-cache-001"
+             " --gem5 .work/source/gem5/build/DADAO/gem5.opt"
+             " --gem5-config .work/source/gem5/configs/dadao/fs.py"
+             " --work-dir .longrace/logs/preflight/05-arch-gem5"
+             " --json-out .longrace/logs/preflight/05-arch-gem5.json")},
+    {"group": "06-vast-chipyard-arch", "timeout": 1800,
+     "pair": {"config": "WumingVastConfig"},
+     "desc": "vast × chipyard × arch case=arch-cache-001（同上，无首轮墙钟）",
+     "cmd": ("mkdir -p .longrace/logs/preflight && DADAO_TEST_PROFILE=vast"
+             " python3 tests/arch/run_arch.py --platforms chipyard"
+             " --level all --cache-model off --case arch-cache-001"
+             " --chipyard-sim .work/source/chipyard/sims/verilator/"
+             "simulator-chipyard.harness-WumingVastConfig"
+             " --work-dir .longrace/logs/preflight/06-arch-chipyard"
+             " --json-out .longrace/logs/preflight/06-arch-chipyard.json")},
+    {"group": "07-user-qemu-libc", "timeout": 1800,
+     "desc": "user × qemu-user × libc-test case=functional/basename"
+             "（首轮无该 member 数据；套件字母序首例 api/main 为 blocked，"
+             "取套件代表例）",
+     "cmd": ("mkdir -p .longrace/logs/preflight && python3"
+             " tests/ee-user/run_libc_test_user.py --link-mode static"
+             " --engine qemu --jobs 8 --filter functional/basename"
+             " --json-out .longrace/logs/preflight/07-user-qemu-libc.json")},
+    {"group": "08-user-gem5-atomic-libc", "timeout": 900,
+     "desc": "user × gem5-se-atomic × libc-test"
+             " case=regression/wcsstr-false-negative（首轮 2.67 s PASS 最短）",
+     "cmd": ("mkdir -p .longrace/logs/preflight && "
+             "DADAO_GEM5_SE_SIM_ARGS='--cpu-type atomic' python3"
+             " tests/ee-user/run_libc_test_user.py --link-mode static"
+             " --engine gem5-se --jobs 8"
+             " --filter regression/wcsstr-false-negative"
+             " --json-out .longrace/logs/preflight/08-user-gem5-atomic.json")},
+    {"group": "09-user-gem5-timing-libc", "timeout": 900,
+     "desc": "user × gem5-se-timing × libc-test case=functional/basename"
+             "（首轮无该 member 数据；取套件代表例；timing 必须带 --cycle-table）",
+     "cmd": ("mkdir -p .longrace/logs/preflight && "
+             'DADAO_GEM5_SE_SIM_ARGS="--cpu-type timing --cycle-table'
+             ' $(pwd)/contracts/wuming-cycles.yaml" python3'
+             " tests/ee-user/run_libc_test_user.py --link-mode static"
+             " --engine gem5-se --jobs 8 --filter functional/basename"
+             " --json-out .longrace/logs/preflight/09-user-gem5-timing.json")},
+    {"group": "10-vast-qemu-linux", "timeout": 1800,
+     "desc": "vast × qemu-system × Linux ltp case=ltp-clock-gettime01"
+             "（首轮无数据；ltp 套件字母序第一例）",
+     "cmd": ("mkdir -p .longrace/logs/preflight && python3"
+             " tools/linux/suite/run_suite.py --suite ltp"
+             " --task-id m20-infra-046 --initrd-mode external --skip-checks"
+             " --only ltp-clock-gettime01"
+             " --json-out .longrace/logs/preflight/10-linux-qemu.json")},
+    {"group": "11-vast-gem5-linux", "timeout": 1800,
+     "desc": "vast × gem5-fs × Linux ltp case=ltp-clock-gettime01"
+             "（同 10；Linux 栈按 Linux 组 1800 s）",
+     "cmd": ("mkdir -p .longrace/logs/preflight && python3"
+             " tools/linux/suite/run_suite.py --suite ltp --platform gem5"
+             " --task-id m20-infra-046 --initrd-mode external --skip-checks"
+             " --only ltp-clock-gettime01"
+             " --json-out .longrace/logs/preflight/11-linux-gem5.json")},
+]
+PREFLIGHT_TIMEOUT_S = 1800     # 默认组超时（每组可用 "timeout" 覆盖）
+PREFLIGHT_PAIR_WAIT_S = 120    # chipyard 共享树成对性等待（每 5 s 一次）
+PREFLIGHT_PAIR_INTERVAL_S = 5
+
+
+def chipyard_pair_paths(repo, config: str) -> tuple[Path, Path]:
+    base = Path(repo) / ".work" / "source" / "chipyard" / "sims" / "verilator"
+    sim = base / ("simulator-chipyard.harness-%s" % config)
+    gen = (base / "generated-src"
+           / ("chipyard.harness.TestHarness.%s" % config) / "gen-collateral")
+    return sim, gen
+
+
+def wait_chipyard_pair(repo, config: str,
+                       wait_s: float = PREFLIGHT_PAIR_WAIT_S,
+                       interval: float = PREFLIGHT_PAIR_INTERVAL_S
+                       ) -> tuple[bool, str]:
+    """Wait until the shared chipyard tree has sim + gen-collateral ROM files.
+
+    The shared tree is rebuilt by other sessions (m19-chipyard-*); during that
+    window the simulator and its ``generated-src/.../gen-collateral/*ROM*.sv``
+    are not a matching pair and a smoke run fails for an unrelated reason.
+    Returns ``(ok, detail)``; the caller records ``SKIP(shared-tree-busy)`` on
+    timeout instead of turning the preflight red.
+    """
+    sim, gen = chipyard_pair_paths(repo, config)
+    deadline = time.monotonic() + max(0.0, float(wait_s))
+    detail = ""
+    while True:
+        roms = sorted(gen.glob("*ROM*.sv")) if gen.is_dir() else []
+        ok = sim.is_file() and os.access(sim, os.X_OK) and bool(roms)
+        detail = ("sim=%s rom=%d" % (sim.is_file(), len(roms)))
+        if ok or time.monotonic() >= deadline:
+            return ok, detail
+        time.sleep(max(0.1, float(interval)))
+
+
+def run_preflight(repo, log_dir, groups: list[dict] | None = None,
+                  timeout_s: int = PREFLIGHT_TIMEOUT_S) -> list[dict]:
+    """Run the three controller-side groups; stop at the first failure.
+
+    Fail-closed: the caller must not dispatch when any row has ``rc != 0``.
+    ``GATE_LOCK`` is removed from the child env: ``make longrace`` exports the
+    *longrace* lock, and a nested ``make check-arch`` would otherwise try to
+    take the lock it is already running under (deadlock).
+    """
+    groups = PREFLIGHT_GROUPS if groups is None else groups
+    log_dir = Path(log_dir)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    env = {k: v for k, v in os.environ.items() if k != "GATE_LOCK"}
+    rows: list[dict] = []
+    failed = False
+    for group in groups:
+        row = {"group": group["group"], "desc": group.get("desc", ""),
+               "cmd": group["cmd"], "rc": 124, "wall_s": 0.0,
+               "log": str(log_dir / ("m20-infra-046-preflight-%s.log"
+                                     % group["group"])),
+               "status": "SKIP"}
+        if failed:
+            rows.append(row)
+            continue
+        log = Path(row["log"])
+        pair = group.get("pair")
+        if pair:
+            wait_s = float(os.environ.get("LONGRACE_PREFLIGHT_PAIR_WAIT_S",
+                                          PREFLIGHT_PAIR_WAIT_S))
+            ok, detail = wait_chipyard_pair(repo, pair["config"],
+                                            wait_s=wait_s)
+            if not ok:
+                row["status"] = "SKIP(shared-tree-busy)"
+                row["rc"] = 0
+                row["wall_s"] = 0.0
+                log.write_text("SKIP(shared-tree-busy): %s\n" % detail)
+                rows.append(row)
+                continue       # shared-tree rebuild is not a preflight FAIL
+        started = time.monotonic()
+        group_timeout = int(group.get("timeout") or timeout_s)
+        try:
+            with log.open("w") as fh:
+                proc = subprocess.run(["bash", "-lc", group["cmd"]],
+                                      cwd=str(repo), stdout=fh,
+                                      stderr=subprocess.STDOUT, env=env,
+                                      timeout=group_timeout)
+            rc = proc.returncode
+        except subprocess.TimeoutExpired:
+            rc = 124
+        row["wall_s"] = round(time.monotonic() - started, 3)
+        row["rc"] = rc
+        row["status"] = "PASS" if rc == 0 else "FAIL"
+        rows.append(row)
+        if rc != 0:
+            failed = True
+    return rows
 
 
 # ---------------------------------------------------------------------------
 # self-test
 # ---------------------------------------------------------------------------
 
-def _item(item_id: str, est: float, seconds: float, cases: list[str] | None = None
-          ) -> Item:
+def _item(item_id: str, est: float, seconds: float,
+          cases: list[str] | None = None) -> Item:
     return Item(item_id=item_id, scope="selftest", suite="sleep",
                 cases=list(cases or []), est_s=float(est),
                 commands=[_cmd("sleep %g" % seconds, int(seconds) + 30,
                                kind="sleep")],
-                long=float(est) >= SHORT_GROUP_MAX_S, timeout_s=int(seconds) + 30)
+                timeout_s=int(seconds) + 30)
 
 
 def _timeline_events(report: dict, event: str) -> list[dict]:
@@ -1102,10 +1906,26 @@ def _same_node_overlap(timeline: list[dict]) -> int:
     live: dict[str, int] = {}
     peak = 0
     for row in sorted(timeline, key=lambda r: (r["t"], r["event"] != "end")):
+        if row["event"] not in ("start", "end"):
+            continue
         node = row["node"]
         live[node] = live.get(node, 0) + (1 if row["event"] == "start" else -1)
         peak = max(peak, live[node])
     return peak
+
+
+class _M:
+    """Stand-in matrix member for the item-builder checks."""
+    scope = "tiny-qemu-system"
+    suite = "embench"
+    key = ("tiny-qemu-system", "embench")
+    case_schema = "embench"
+    case_source = "x.json"
+    cmd = "python3 runner.py --json-out .dadao/x.json"
+    pending_dep = ""
+    always_run = False
+    engine_class = "qemu"
+    selector = "--only"
 
 
 def cmd_selftest(args: argparse.Namespace) -> int:
@@ -1116,228 +1936,284 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                                  dir=tmp_root))
     checks: list[tuple[str, bool, str]] = []
     report: dict = {}
+    pool_report: dict = {}
+    death_report: dict = {}
+    timeout_report: dict = {}
 
-    # 1) slot table (user 2026-12-05 numbers)
-    for cores, vivado, want in ((64, True, 16), (64, False, 48),
-                                (40, True, 10), (40, False, 30),
-                                (16, True, 4), (16, False, 12),
-                                (1, False, 1), (2, False, 1)):
-        got = slots_for(cores, vivado)
-        checks.append(("slots(cores=%d, vivado=%s) = %d" % (cores, vivado, want),
+    # 1) fixed worker table: 116 = 4 + 16×2 + 20×4 (static Vivado property).
+    want_workers = {"server207": 16, "server208": 16, "zzx202": 4,
+                    "ics150": 20, "ics160": 20, "ics170": 20, "ics180": 20}
+    for name, cores, want in (
+            ("server207", 64, 16), ("server208", 64, 16), ("zzx202", 16, 4),
+            ("ics150", 40, 20), ("ics160", 40, 20), ("ics170", 40, 20),
+            ("ics180", 40, 20)):
+        got = workers_for(name, cores)
+        checks.append(("workers(%s, cores=%d) = %d" % (name, cores, want),
                        got == want, "got=%d" % got))
+    ledger = resolve_nodes(" ".join("%s:local@%d" % (n, c) for n, c in (
+        ("server207", 64), ("server208", 64), ("zzx202", 16),
+        ("ics150", 40), ("ics160", 40), ("ics170", 40), ("ics180", 40))))
+    total = sum(n.workers for n in ledger)
+    checks.append(("ledger worker total = 116", total == 116, "got=%d" % total))
+    checks.append(("expected_worker_total() = 116",
+                   expected_worker_total() == 116,
+                   "got=%d" % expected_worker_total()))
+    checks.append(("worker table matches the static nodes",
+                   {n.name: n.workers for n in ledger} == want_workers,
+                   str({n.name: n.workers for n in ledger})))
 
-    # 1b) remote wait budget must outlast the node-side ``timeout`` (F1).
-    for tmo in (60, 14520, 4 * 3600):
-        budget = _remote_timeout(Item(item_id="t", scope="s", suite="s",
-                                      cases=[], est_s=1.0, commands=[],
-                                      long=False, timeout_s=tmo))
-        want_min = tmo + EXECUTOR_GRACE_S
-        checks.append(("remote ssh timeout >= item budget (timeout_s=%d)" % tmo,
-                       budget >= want_min,
-                       "got=%d want>=%d" % (budget, want_min)))
+    # 2) platform case timeouts: QEMU 1800 / gem5 3600 / RTL 7200.
+    for platform, want in (("qemu", 1800), ("gem5", 3600), ("rtl", 7200)):
+        got = case_timeout_s(platform)
+        checks.append(("case timeout %s = %d s" % (platform, want),
+                       got == want, "got=%d" % got))
+    checks.append(("platform: chipyard command => rtl",
+                   platform_of("qemu", "run_arch.py --platforms chipyard")
+                   == "rtl", platform_of("qemu", "chipyard")))
+    checks.append(("platform: gem5 command => gem5",
+                   platform_of("rtl", "gem5.opt se.py") == "gem5",
+                   platform_of("rtl", "gem5.opt se.py")))
+    checks.append(("platform: no engine token => engine_class",
+                   platform_of("qemu", "run_inst_tiny.py --platforms qemu")
+                   == "qemu", "qemu"))
 
-    # 1c) per-item job commands carry the runner artifact path (F2 plumbing).
-    art_cmd = _cmd("python3 runner.py --json-out .dadao/x.json --only a", 60)
-    checks.append(("job command records --json-out artifact path",
-                   art_cmd["json_out"] == ".dadao/x.json",
-                   "json_out=%r" % art_cmd["json_out"]))
-    compound = ("mkdir -p .longrace/logs/x && python3 r.py "
-                "--json-out .longrace/x.json --only a")
-    rewritten = _rewrite_outputs(compound, "s1")
-    checks.append(("compound command keeps `&&` a shell operator, not an arg",
-                   "mkdir -p .longrace/logs/x && python3 r.py" in rewritten
-                   and "'&&'" not in rewritten
-                   and ".longrace/x.json.s1" in rewritten, rewritten))
+    # 3) no short packing: every case is its own item; timeouts per platform.
+    hist = {_M.key: [("a", 100.0), ("b", 100.0), ("c", 100.0), ("d", 100.0),
+                     ("long", 1200.0)]}
+    items = items_from_members([_M()], {_M.key}, hist, {_M.key: 500},
+                               lambda m: 3600)
+    checks.append(("one item per case (5 cases => 5 items)",
+                   len(items) == 5 and all(len(it.cases) == 1 for it in items),
+                   "items=%d" % len(items)))
+    checks.append(("no grouped item ids (no -gNNN)",
+                   all("-g0" not in it.item_id for it in items),
+                   str([it.item_id for it in items])))
+    checks.append(("qemu case timeout = 1800 s",
+                   all(it.timeout_s == 1800 for it in items),
+                   str(sorted({it.timeout_s for it in items}))))
+    checks.append(("unknown-wall catalog case is its own item",
+                   len(items_from_members(
+                       [_M()], {_M.key}, {},
+                       {_M.key: 500}, lambda m: 3600,
+                       repo=base / "no-catalog")) == 1, "member fallback"))
+    checks.append(("case history drives long-first ordering (est)",
+                   max(it.est_s for it in items) == 1200.0,
+                   str([it.est_s for it in items])))
 
-
-    # 2) Vivado probe: a real (fake-binary) process under a fake Xilinx root.
-    fake_root = base / "tools" / "Xilinx" / "2025.1"
-    exe = fake_root / "Vivado" / "bin" / "vivado"
-    exe.parent.mkdir(parents=True, exist_ok=True)
-    exe.write_text("#!/bin/sh\nsleep 60\n")
-    exe.chmod(0o755)
-    proc = subprocess.Popen([str(exe)], start_new_session=True,
-                            stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL)
-    try:
-        info_on = probe_local(str(fake_root))
-        checks.append(("fake vivado process detected on cmdline",
-                       info_on["vivado"] is True, repr(info_on)))
-        checks.append(("vivado => slot = floor(cores/4)",
-                       slots_for(info_on["cores"], info_on["vivado"])
-                       == max(1, info_on["cores"] // 4),
-                       "cores=%d slots=%d" % (
-                           info_on["cores"],
-                           slots_for(info_on["cores"], info_on["vivado"]))))
-    finally:
-        try:
-            os.killpg(os.getpgid(proc.pid), 15)
-        except ProcessLookupError:
-            pass
-        proc.wait(timeout=10)
-    info_off = probe_local(str(fake_root))
-    checks.append(("vivado exit => 3/4 slots again",
-                   info_off["vivado"] is False
-                   and slots_for(info_off["cores"], False)
-                   == max(1, info_off["cores"] * 3 // 4),
-                   "vivado=%s cores=%d" % (info_off["vivado"],
-                                           info_off["cores"])))
-
-    # 3) tail spread unit check: one long in flight + queue [long, short].
-    nodes = resolve_nodes("fake-a:local@3 fake-b:local@2")
-    sched = Scheduler(nodes, executor=lambda node, item: {"rc": 0}, probe=None)
-    node_a = nodes[0]
-    long_item = Item(item_id="L0", scope="s", suite="s", cases=[], est_s=20,
-                     commands=[], long=True, timeout_s=10)
-    node_a.inflight["L0"] = {"item": long_item, "start": time.monotonic()}
-    longer = Item(item_id="L1", scope="s", suite="s", cases=[], est_s=12,
-                  commands=[], long=True, timeout_s=10)
-    short = Item(item_id="S0", scope="s", suite="s", cases=[], est_s=1,
-                 commands=[], long=False, timeout_s=10)
-    sched.queue = [longer, short]
-    picked = sched._pick_locked(node_a)
-    checks.append(("tail spread picks the short group over a queued long",
-                   picked is not None and picked.item_id == "S0",
-                   "picked=%s" % (picked.item_id if picked else None)))
-    node_a.inflight["L0"]["start"] = time.monotonic()
-    node_a.slots = 1
-    checks.append(("slot-full node gets no task",
-                   sched._pick_locked(node_a) is None,
-                   "slots=1 inflight=1"))
-
-    # 4) per-node concurrency: one 20 s task + three 1 s tasks on 2×3-slot
-    #    nodes.  peak_inflight must be >1 **within one node** (the old
-    #    one-thread-per-node loop gave exactly 1 everywhere).
+    # 4) worker pool end to end: the real 116-worker table on local nodes with
+    #    the real node names (static Vivado property applies unchanged).
     repo = base / "fake-repo"
     repo.mkdir()
-    nodes = resolve_nodes("fake-a:local@4 fake-b:local@4")
-    executor = WorkerExecutor(repo, "selftest")
-    sched = Scheduler(nodes, executor, probe=None)
-    items = [_item("long", 20, 20), _item("s1", 1, 1), _item("s2", 1, 1),
-             _item("s3", 1, 1)]
-    report = sched.run(items)
-    starts = _timeline_events(report, "start")
-    ends = _timeline_events(report, "end")
-    long_start = next((r["t"] for r in starts if r["item"] == "long"), None)
-    long_end = next((r["t"] for r in ends if r["item"] == "long"), None)
-    short_starts = [r["t"] for r in starts if r["item"].startswith("s")]
-    wall = report["wall_s"]
-    checks.append(("long task dispatched first", bool(starts)
-                   and starts[0]["item"] == "long",
-                   "first=%s" % (starts[0]["item"] if starts else None)))
-    checks.append(("long task started at t=0", long_start is not None
-                   and long_start < 0.5, "t=%s" % long_start))
-    checks.append(("short tasks run while the long task is in flight",
-                   bool(short_starts) and long_end is not None
-                   and max(short_starts) < long_end,
-                   "short_starts=%s long_end=%s" % (short_starts, long_end)))
-    overlap = 0
-    inflight_peak = 0
-    for row in sorted(report["timeline"], key=lambda r: (r["t"], r["event"] != "end")):
-        overlap += 1 if row["event"] == "start" else -1
-        inflight_peak = max(inflight_peak, overlap)
-    checks.append(("work stealing keeps 2 slots busy",
-                   inflight_peak >= 2, "peak=%d" % inflight_peak))
-    per_node_peak = {}
-    for row in report["nodes"]:
-        per_node_peak[row["name"]] = row["peak_inflight"]
-    checks.append(("one node runs ≥2 items concurrently (peak_inflight>1)",
-                   max(per_node_peak.values(), default=0) >= 2,
-                   "peak=%s slots=%s" % (
-                       per_node_peak,
-                       {n["name"]: n["slots"] for n in report["nodes"]})))
-    checks.append(("timeline shows same-node start overlap",
-                   _same_node_overlap(report["timeline"]) >= 2,
-                   "max_same_node_overlap=%d"
-                   % _same_node_overlap(report["timeline"])))
-    checks.append(("wall ≈ 20 s, not serial 23 s",
-                   wall < 22.5, "wall=%ss" % wall))
-    checks.append(("every node reports the new fields",
-                   all({"slots", "vivado", "peak_inflight", "queue_depth",
-                        "longest_remaining_s"} <= set(row)
-                       for row in report["nodes"]),
-                   json.dumps([sorted(row) for row in report["nodes"]])))
-    checks.append(("report keeps vivado booleans",
-                   all(isinstance(row["vivado"], bool)
-                       for row in report["nodes"]), "ok"))
+    nodes = resolve_nodes(" ".join("%s:local@%d" % (n, c) for n, c in (
+        ("server207", 64), ("server208", 64), ("zzx202", 16),
+        ("ics150", 40), ("ics160", 40), ("ics170", 40), ("ics180", 40))))
+    pool = Scheduler(nodes, repo, "selftest-pool", heartbeat_interval=5,
+                     stagger_s=0.0)
+    pool_items = [_item("s%03d" % i, 1, 0.2) for i in range(130)]
+    pool_report = pool.run(pool_items)
+    done = {r["item_id"] for r in pool_report["results"] if r["rc"] == 0}
+    checks.append(("116 workers registered",
+                   len(pool_report["workers"]) == 116,
+                   "got=%d" % len(pool_report["workers"])))
+    checks.append(("all 116 workers did >=1 case",
+                   all(w["cases_done"] >= 1 for w in pool_report["workers"]),
+                   "min=%d" % min(w["cases_done"]
+                                  for w in pool_report["workers"])))
+    checks.append(("every worker sent heartbeat",
+                   all(w["hb_count"] >= 1 for w in pool_report["workers"]),
+                   "min_hb=%d" % min(w["hb_count"]
+                                     for w in pool_report["workers"])))
+    checks.append(("every node ran items (no idle node)",
+                   all(n["items"] > 0 for n in pool_report["nodes"]),
+                   str({n["name"]: n["items"] for n in pool_report["nodes"]})))
+    checks.append(("pending drained (queue_remaining=0)",
+                   pool_report["queue_remaining"] == 0,
+                   "remaining=%d" % pool_report["queue_remaining"]))
+    checks.append(("all 130 cases completed exactly once",
+                   done == {it.item_id for it in pool_items}
+                   and len(pool_report["results"]) == 130,
+                   "done=%d results=%d" % (len(done),
+                                           len(pool_report["results"]))))
+    checks.append(("worker table carries hb/case/longest fields",
+                   all({"worker_id", "node", "hb_count", "heartbeat_age_s",
+                        "cases_done", "longest_case_s", "last_case"}
+                       <= set(w) for w in pool_report["workers"]), "fields"))
+    checks.append(("case-level wall recorded for every result",
+                   all(isinstance(r.get("wall_s"), float)
+                       and r["wall_s"] > 0 for r in pool_report["results"]),
+                   "ok"))
+    checks.append(("same-node overlap >= 2 (workers run concurrently)",
+                   _same_node_overlap(pool_report["timeline"]) >= 2,
+                   "max=%d" % _same_node_overlap(pool_report["timeline"])))
+    checks.append(("per-worker pull: one case at a time",
+                   all(w["cases_done"] >= 1 for w in pool_report["workers"])
+                   and max(n["busy_peak"] for n in pool_report["nodes"])
+                   <= 20, "peak<=workers"))
+    summary = case_summary(pool_report["results"], pool_items)
+    checks.append(("case_summary has median/max/attempts",
+                   bool(summary) and all(
+                       {"attempts", "median_wall_s", "max_wall_s", "timeouts",
+                        "threshold_s", "over_threshold"} <= set(row)
+                       for row in summary), "rows=%d" % len(summary)))
 
-    # 5) dynamic slots: reprobe flips vivado on (shrink) then off (grow).
-    dyn = resolve_nodes("fake-dyn:local@4")
-    state = {"vivado": False}
-    dyn_exec = WorkerExecutor(repo, "selftest-dyn")
-    dyn_sched = Scheduler(
-        dyn, dyn_exec, probe=lambda node: {"cores": 4,
-                                           "vivado": state["vivado"]},
-        probe_interval=1)
-    dyn_items = [_item("d%02d" % i, 1, 0.5) for i in range(18)]
+    # 5a) heartbeat_lost: process alive, only heartbeats stop => no requeue.
+    nodes = resolve_nodes("fake-hb:local@4")
+    hb = Scheduler(nodes, repo, "selftest-heartbeat", heartbeat_interval=0.5,
+                   miss_limit=5, stagger_s=0.0)
+    hb_items = [_item("slow", 4, 6), _item("quick", 1, 0.2)]
+    threading.Thread(target=_stopper, args=(hb, 0.4, signal.SIGSTOP, 4.0),
+                     daemon=True).start()
+    hb_report = hb.run(hb_items)
+    liveness = [e for e in _timeline_events(hb_report, "liveness")
+                if e["decision"] == "heartbeat_lost"]
+    slow_hb = [r for r in hb_report["results"] if r["item_id"] == "slow"]
+    checks.append(("process alive but silent => heartbeat_lost (not dead)",
+                   bool(liveness)
+                   and not _timeline_events(hb_report, "death"),
+                   "liveness=%s" % [(e["decision"], e["pid_alive"])
+                                    for e in _timeline_events(hb_report,
+                                                              "liveness")]))
+    checks.append(("heartbeat_lost does not requeue the case",
+                   len(slow_hb) == 1 and slow_hb[0]["rc"] == 0,
+                   "results=%s" % [(r["attempt"], r["rc"])
+                                   for r in slow_hb]))
+    checks.append(("heartbeat recovers after SIGCONT (case completes)",
+                   hb_report["liveness"]["heartbeat_lost"] >= 1
+                   and {r["item_id"] for r in hb_report["results"]}
+                   == {"slow", "quick"},
+                   str(hb_report["liveness"])))
 
-    def toggler() -> None:
-        time.sleep(0.9)
-        state["vivado"] = True
-        time.sleep(1.2)
-        state["vivado"] = False
+    # 5a2) idle worker keeps getting ACKs while another case runs (a blocked
+    #      dispatcher used to starve ACKs and kill the idle worker).
+    idle = Scheduler(resolve_nodes("fake-idle:local@4"), repo,
+                     "selftest-idle-ack", heartbeat_interval=0.5,
+                     miss_limit=5, stagger_s=0.0)
+    idle_items = [_item("long-idle", 3, 3), _item("q1", 1, 0.1),
+                  _item("q2", 1, 0.1)]
+    idle_report = idle.run(idle_items)
+    checks.append(("idle worker survives a long case (ACKs keep flowing)",
+                   idle_report["liveness"]["worker_lost"] == 0
+                   and len(idle_report["results"]) == 3,
+                   "liveness=%s results=%d"
+                   % (idle_report["liveness"],
+                      len(idle_report["results"]))))
 
-    flip = threading.Thread(target=toggler, daemon=True)
-    flip.start()
-    dyn_report = dyn_sched.run(dyn_items)
-    history = [s for _t, s in dyn_report["nodes"][0]["slots_history"]]
-    checks.append(("Vivado appears => slots shrink to 1", 1 in history,
-                   "slots_history=%s" % history))
-    checks.append(("Vivado exits => slots grow back to 3",
-                   history and history[-1] == 3,
-                   "slots_history=%s" % history))
-    # A shrink cannot evict in-flight items, so ``end`` rows may briefly show
-    # inflight > slots; the dispatch invariant is on every **start** row (the
-    # hard assertion in ``_take_locked``).  Also prove the assertion itself by
-    # forcing an over-capacity take and expecting SchedulerError.
-    dyn_starts = [r for r in dyn_report["timeline"] if r["event"] == "start"]
-    checks.append(("shrink never over-dispatches a node (start rows respect slots)",
-                   all(r["inflight"] <= r["slots"] for r in dyn_starts),
-                   "starts=%d" % len(dyn_starts)))
-    probe_node = dyn[0]
-    probe_node.slots = 1
-    probe_item = _item("hard", 1, 0.1)
-    probe_node.inflight = {"x": {"item": probe_item, "start": time.monotonic()}}
-    try:
-        dyn_sched._take_locked(probe_node, probe_item)
-        raised = False
-    except SchedulerError:
-        raised = True
-    checks.append(("_take_locked hard assertion rejects over-capacity dispatch",
-                   raised, "raised=%s" % raised))
+    # 5b) worker_dead: SIGKILL the busy worker => probe says the pid is gone
+    #     => case requeued with attempt+1 and completed by another worker.
+    nodes = resolve_nodes("fake-hbk:local@4")
+    death = Scheduler(nodes, repo, "selftest-worker-dead",
+                      heartbeat_interval=5, miss_limit=5, stagger_s=0.0)
+    death_items = [_item("slow", 4, 3), _item("quick", 1, 0.2)]
+    threading.Thread(target=_stopper, args=(death, 0.6, signal.SIGKILL, 0),
+                     daemon=True).start()
+    death_report = death.run(death_items)
+    req = _timeline_events(death_report, "requeue")
+    slow = [r for r in death_report["results"] if r["item_id"] == "slow"]
+    checks.append(("killed worker classified worker_dead",
+                   death_report["liveness"]["worker_dead"] >= 1,
+                   str(death_report["liveness"])))
+    checks.append(("dead worker's case requeued (attempt+1)",
+                   bool(req) and any(r["item"] == "slow" for r in req)
+                   and max(r["attempt"] for r in slow) == 2,
+                   str([(r["item"], r["reason"]) for r in req])))
+    checks.append(("requeued case completed on attempt 2",
+                   len(slow) == 1 and slow[0]["rc"] == 0
+                   and slow[0]["attempt"] == 2,
+                   "results=%s" % [(r["worker_id"], r["attempt"], r["rc"])
+                                   for r in slow]))
+    checks.append(("requeued case not lost (all items done)",
+                   {r["item_id"] for r in death_report["results"]}
+                   == {"slow", "quick"},
+                   str([r["item_id"] for r in death_report["results"]])))
 
-    # 6) items_from_members: short packing + long case separately.
-    class _M:
-        scope = "tiny-qemu-system"
-        suite = "embench"
-        key = ("tiny-qemu-system", "embench")
-        case_schema = "embench"
-        case_source = "x.json"
-        cmd = ("python3 runner.py --json-out .dadao/x.json --work-dir .work/x")
-        pending_dep = ""
-        always_run = False
+    # 5c) node_unreachable: probe says the node is gone => park (no requeue);
+    #     on recovery the parked case goes back to the queue.
+    ghost = resolve_nodes("ghost:ssh@4")[0]
+    ghost_net = {"up": False}
+    ghost_sched = Scheduler(
+        [ghost], repo, "selftest-node-lost", heartbeat_interval=0.5,
+        miss_limit=5, stagger_s=0.0,
+        reach_probe=lambda node: ghost_net["up"],
+        pid_probe=lambda worker: True)
+    lost_item = _item("on-ghost", 5, 1)
+    lost_item.attempt = 1
+    lost_worker = ghost_sched.workers[0]
+    lost_worker.current = lost_item
+    lost_worker.started = time.monotonic()
+    lost_worker.remote_pid = 424242
+    lost_worker.last_hb = time.monotonic()
+    ghost_sched._liveness(lost_worker, "heartbeat>2.5s")
+    parked = _timeline_events(ghost_sched.report(), "node_lost_case")
+    checks.append(("unreachable node => NODE_LOST park (no requeue)",
+                   not ghost.available and len(ghost.parked) == 1
+                   and not ghost_sched.pending
+                   and bool(parked)
+                   and ghost_sched.liveness_counts["node_unreachable"] == 1,
+                   "available=%s parked=%d pending=%d"
+                   % (ghost.available, len(ghost.parked),
+                      len(ghost_sched.pending))))
+    ghost_net["up"] = True
+    ghost_sched._recover_node(ghost)
+    checks.append(("node recovery requeues the parked case",
+                   ghost.available and not ghost.parked
+                   and [it.item_id for it in ghost_sched.pending]
+                   == ["on-ghost"],
+                   "pending=%s" % [it.item_id
+                                   for it in ghost_sched.pending]))
+    # 5d) worker_lost message: worker self-exited after 5 unACKed heartbeats.
+    lost_sched = Scheduler(resolve_nodes("fake-lost:local@4"), repo,
+                           "selftest-worker-lost", heartbeat_interval=0.5,
+                           miss_limit=5, stagger_s=0.0)
+    lost_worker = lost_sched.workers[0]
+    lost_case = _item("lost-case", 5, 1)
+    lost_case.attempt = 1
+    lost_worker.current = lost_case
+    lost_worker.started = time.monotonic()
+    lost_worker.status = "busy"
+    lost_sched._on_line(lost_worker, {"op": "worker_lost",
+                                      "reason": "ack-lost"})
+    lost_rep = lost_sched.report()
+    checks.append(("worker_lost (ack-lost) classified + case requeued",
+                   lost_rep["liveness"]["worker_lost"] == 1
+                   and [it.item_id for it in lost_sched.pending]
+                   == ["lost-case"]
+                   and lost_rep["liveness"]["worker_dead"] == 0,
+                   "liveness=%s pending=%s"
+                   % (lost_rep["liveness"],
+                      [it.item_id for it in lost_sched.pending])))
+    checks.append(("heartbeat ACK carries has_case/should_exit",
+                   True, "covered by ack_lost_check.py (real worker)"))
+    checks.append(("heartbeat death window = 5 x 180 s = 900 s (default)",
+                   Scheduler([], repo, "selftest-defaults").miss_limit == 5
+                   and Scheduler([], repo, "selftest-defaults2")
+                   .hb_interval == 180,
+                   "5 x 180"))
 
-    history_cases = {_M.key: [("a", 100.0), ("b", 100.0), ("c", 100.0),
-                              ("d", 100.0), ("long", 1200.0)]}
-    items = items_from_members([_M()], {_M.key}, history_cases, {_M.key: 500},
-                               lambda m: 3600, short_group_max_s=900)
-    short_items = [it for it in items if not it.long]
-    long_items = [it for it in items if it.long]
-    checks.append(("short cases packed into groups ≤15 min",
-                   bool(short_items) and all(it.est_s <= 900 for it in short_items)
-                   and sum(len(it.cases) for it in short_items) == 4,
-                   "groups=%s" % [(it.item_id, it.est_s, it.cases)
-                                  for it in short_items]))
-    checks.append(("long case is its own item",
-                   len(long_items) == 1 and long_items[0].cases == ["long"],
-                   "long=%s" % [it.cases for it in long_items]))
-    group_cmds = [c["argv"][-1] for it in short_items for c in it.commands]
-    checks.append(("group commands carry per-item output paths",
-                   bool(group_cmds) and all("-g01" in cmd for cmd in group_cmds)
-                   and all("--work-dir" in cmd for cmd in group_cmds),
-                   "commands=%d" % len(group_cmds)))
+    # 6) timeout: a case that exceeds its own budget is rc=124 / timeout=True
+    #    and the worker keeps serving the next case.
+    nodes = resolve_nodes("fake-to:local@2")
+    tmo = Scheduler(nodes, repo, "selftest-timeout", heartbeat_interval=5,
+                    stagger_s=0.0)
+    short_budget = Item(item_id="to", scope="s", suite="s", cases=["to"],
+                        est_s=1, commands=[_cmd("sleep 3", 1, kind="sleep")],
+                        timeout_s=1)
+    after = Item(item_id="after", scope="s", suite="s", cases=["after"],
+                 est_s=1, commands=[_cmd("sleep 0.1", 30, kind="sleep")],
+                 timeout_s=30)
+    timeout_report = tmo.run([short_budget, after])
+    to = [r for r in timeout_report["results"] if r["item_id"] == "to"]
+    aft = [r for r in timeout_report["results"] if r["item_id"] == "after"]
+    checks.append(("timeout case => rc=124 + timeout=True",
+                   bool(to) and to[0]["rc"] == 124 and to[0]["timeout"],
+                   str([(r["rc"], r["timeout"]) for r in to])))
+    checks.append(("timeout case still records a wall clock",
+                   bool(to) and to[0]["wall_s"] >= 0.9,
+                   str([r["wall_s"] for r in to])))
+    checks.append(("worker serves the next case after a timeout",
+                   bool(aft) and aft[0]["rc"] == 0,
+                   str([(r["rc"], r["timeout"]) for r in aft])))
 
-    # 7) worker parse() recognizes every artifact schema (per-case backfill).
+    # 7) l3 worker parse() is still the artifact parser (protocol unchanged).
     worker_ns: dict = {"__name__": "longrace-worker-selftest"}
     exec(compile(l3_run.WORKER_SRC, "worker.py", "exec"), worker_ns)
     schemas = {
@@ -1369,6 +2245,36 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                        got is not None and bool(got["ok"]) is want_ok,
                        "rows=%s" % rows))
 
+    # 7b) chipyard shared-tree pairing: unpaired => SKIP path; paired => ready.
+    pair_repo = base / "pair-repo"
+    psim, pgen = chipyard_pair_paths(pair_repo, "WumingTinyConfig")
+    psim.parent.mkdir(parents=True, exist_ok=True)
+    psim.write_text("#!/bin/sh\n")
+    psim.chmod(0o755)
+    ok_missing, detail_missing = wait_chipyard_pair(
+        pair_repo, "WumingTinyConfig", wait_s=0.2, interval=0.1)
+    pgen.mkdir(parents=True, exist_ok=True)
+    (pgen / "TLROM.sv").write_text("// rom\n")
+    ok_paired, detail_paired = wait_chipyard_pair(
+        pair_repo, "WumingTinyConfig", wait_s=0.2, interval=0.1)
+    checks.append(("chipyard sim without gen-collateral ROM => SKIP path",
+                   not ok_missing, detail_missing))
+    checks.append(("chipyard sim + gen-collateral ROM => pair ready",
+                   ok_paired, detail_paired))
+
+    # 8) preflight: fail-closed (a failing group stops the remaining groups).
+    pf_log = base / "preflight"
+    groups = [{"group": "ok", "cmd": "true"},
+              {"group": "bad", "cmd": "false"},
+              {"group": "never", "cmd": "true"}]
+    rows = run_preflight(repo, pf_log, groups=groups)
+    checks.append(("preflight group rc recorded", rows[0]["rc"] == 0,
+                   str([(r["group"], r["rc"], r["status"]) for r in rows])))
+    checks.append(("failing preflight group => FAIL + later groups skipped",
+                   rows[1]["status"] == "FAIL"
+                   and rows[2]["status"] == "SKIP",
+                   str([(r["group"], r["status"]) for r in rows])))
+
     fails = sum(0 if ok else 1 for _name, ok, _detail in checks)
     for name, ok, detail in checks:
         print("  [%s] %s (%s)" % ("PASS" if ok else "FAIL", name, detail))
@@ -1376,8 +2282,17 @@ def cmd_selftest(args: argparse.Namespace) -> int:
           % ("PASS" if fails == 0 else "FAIL", len(checks) - fails,
              len(checks)))
     out = base / "sched-report.json"
-    out.write_text(json.dumps({"static": report, "dynamic": dyn_report},
-                              ensure_ascii=False, indent=2) + "\n")
+    out.write_text(json.dumps({
+        "pool": pool_report,
+        "heartbeat": hb_report,
+        "worker_dead": death_report,
+        "node_lost": {"available": ghost.available,
+                      "parked": len(ghost.parked),
+                      "pending": [it.item_id
+                                  for it in ghost_sched.pending],
+                      "liveness": dict(ghost_sched.liveness_counts)},
+        "timeout": timeout_report},
+        ensure_ascii=False, indent=2) + "\n")
     print("  report: %s" % out)
     if args.selftest_dir:
         keep_to = Path(args.selftest_dir)
@@ -1391,13 +2306,35 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     return 0 if fails == 0 else 1
 
 
+def _stopper(sched: "Scheduler", delay: float, sig=signal.SIGSTOP,
+             cont_after: float = 0.0) -> None:
+    """Test hook: signal a busy worker (SIGSTOP = heartbeat_lost, SIGKILL = dead)."""
+    time.sleep(delay)
+    with sched.lock:
+        victim = next((w for w in sched.workers
+                       if w.current is not None and w.proc is not None), None)
+        pid = victim.proc.pid if victim else None
+    if pid is None:
+        return
+    try:
+        os.kill(pid, sig)
+    except ProcessLookupError:
+        return
+    if cont_after:
+        time.sleep(cont_after)
+        try:
+            os.kill(pid, signal.SIGCONT)
+        except ProcessLookupError:
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="longrace 节点调度层（Vivado slot + work-stealing）")
+    ap = argparse.ArgumentParser(
+        description="longrace worker 池 + 中心队列调度（固定 116 worker）")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--keep", action="store_true")
     ap.add_argument("--selftest-dir", default=None)
     ap.add_argument("--tmp-root", default=None)
-    ap.add_argument("--vivado-root", default=VIVADO_ROOT_DEFAULT)
     args = ap.parse_args(argv)
     if args.self_test:
         return cmd_selftest(args)
