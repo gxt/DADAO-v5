@@ -26,7 +26,7 @@
 1. **nextBeat low12/high33 拆分**：每拍只对低 12 位 `+1`（3 个 CARRY4）；high33 仅在低 12 位回绕（4096 beat = 32 KiB）时进位；`high+1` 的预计算可后置，先做拆分。
    - 所有读点重组：`pfBeat=nextBeat+pfLive`、`pfOldBeat===nextBeat`、`sFreq` 重定基、打印/比较；漏一处会错位一个 beat。
 2. **memData/访存地址窄化**：把 `memElemAddr` 的 64 位加 + 61 位比较拆成 **12 位低段 + 预计算高段相等**（carry12 修正）；`extractElem/laneOrder` 的 64 位 mux 若仍差，拆到独立拍（访存类 +1 拍）。
-3. **100 MHz 目标**：WNS ≥0；50 MHz 不退化（≥ +2.280）。
+3. **本族收敛**：本任务只负责本族；**总 100 MHz WNS ≥0 由 `m19-chipyard-044` 在合并后统一判定**；50 MHz 不退化（≥ +2.280）。
 4. top-100 族统计与 038 共用一份；若 CE 族仍更差，先等 038 合入后再 rebase。
 
 ## 验收（逐条贴真实 rc/输出）

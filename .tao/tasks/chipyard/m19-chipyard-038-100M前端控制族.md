@@ -33,7 +33,7 @@
    - `qBeat/qData` 在 tail 处按 `!qFull` 写（或 +1 项后无条件写），push 只置 `valid(tail)`、pop 清 `valid(head)`、flush 全清
    - 把 `d_cfxHa/flush` 从 CE 前面拿掉；读口按 valid 检查
 3. **top-100 路径族统计**：按源族/目的族/CE-D/跨域、CARRY4、route 占比分类，给出 A/B 后下一族建议。
-4. **100 MHz 目标**：WNS ≥0；50 MHz 不退化（≥ +2.280）。
+4. **本族收敛**：本任务只负责本族（CE 或 nextBeat/memData）；**总 100 MHz WNS ≥0 由 `m19-chipyard-044` 在合并后统一判定**；50 MHz 不退化（≥ +2.280）。
 5. 若 A+B 仍差，记录下一族并交接（不得无界扩大本任务）。
 
 ## 验收（逐条贴真实 rc/输出）
