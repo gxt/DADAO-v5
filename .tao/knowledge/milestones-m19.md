@@ -30,14 +30,13 @@
 | --- | --- | --- | --- |
 | m19-chipyard-038 | 2026-12-06 15:05 | 4–8 h | 100M 前端控制族：per-entry CE / valid+!qFull |
 | m19-chipyard-039 | 2026-12-06 15:05 | 4–8 h | 100M 数据通路族：low12/high33 + memData |
-| m19-chipyard-042 | 2026-12-06 17:10 | 2–4 h | chipyard `cfxtrap_deny_cfxperm` 挂起定位（030/036 交互；ISS-m19-008） |
 
-> 注：`m19-chipyard-042` 于 **2026-12-06 17:10** 由主会话派单（唯一 worktree/分支/engineer session）；并行会话勿重复派单，改动请走同一任务书。
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-chipyard-042 | 2026-12-06 19:45 | cfxtrap 挂起引入=030（删 semihosting 短路）；用例回写 hmon mask（4→5 检查点）；板级单例+rearm 275/275；ISS-m19-008 关闭 |
 | m19-chipyard-041 | 2026-12-06 18:22 | 入口 +1 拍/先 mask：入口族 51/22/10/4→0；50M +2.535；主族交 038/039 |
 | m19-chipyard-029 | 2026-12-06 16:31 | v9 控制转移拍重排（功能/周期；pre-030 100M −0.702 参考，最终 timing 交 038/039/041） |
 | m19-chipyard-040 | 2026-12-06 12:04 | 异常/中断入口 10ns 分析：A 后主族 asyncIntrMask/trapNum（21 级、route 87.6%）；C1–C5 交接 |
