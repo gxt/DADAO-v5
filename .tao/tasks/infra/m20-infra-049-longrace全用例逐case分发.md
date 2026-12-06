@@ -38,7 +38,7 @@
 5. **覆盖断言（fail-closed）**：`Σ items 的 case 数 == Σ catalog(member) 大小`；不等即 FAIL，并在 `manifest.tsv`/`coverage.tsv` 落每成员 catalog 大小与 item 数。
 6. **`idl` 成员**：按 `tests/inst` 的 case id 逐个 `--only` 拆（当前整成员 274 例）。
 
-7. **测试程序统一落到 `.dadao/tests`（用户 2026-12-06 20:39 追加）**：审计发现 4 类不在其中（picolibc 218 elfs 在 `.work/build/picolibc-tests-run`、ansibench-tiny 在 `.work/build/ansibench-tiny`、ansibench-user 在 `.work/tests/ansibench-user`、Linux 套件 728 MB 在 `.work/build/linux-suite`）：
+7. **测试程序统一落到 `.dadao/tests`（用户 2026-12-06 20:39 追加）**：审计发现 4 类不在其中（picolibc 218 elfs 在 `.work/build/picolibc-tests-run`、ansibench-tiny 在 `.work/build/ansibench-tiny`、ansibench-user 在 `.work/tests/ansibench-*`、Linux 套件 728 MB 在 `.work/build/linux-suite`）：
    - 各驱动默认 `--work-dir` 改为 `paths.test_artifacts_dir()/<name>`（picolibc-tests / ansibench-tiny / ansibench-user / linux-suite）；
    - `manage_tests.SCOPE_MAP` 登记新目录（`clean-tests` 能清、`repro` 能覆盖）；
    - longrace 的 prebuild / 矩阵命令里给用例传的 `--work-dir` 同步改到 `.dadao/tests/...`（组件构建仍在 `.longrace`）；
