@@ -44,12 +44,12 @@
    - longrace 的 prebuild / 矩阵命令里给用例传的 `--work-dir` 同步改到 `.dadao/tests/...`（组件构建仍在 `.longrace`）；
    - 加机械门控：这些驱动的默认 work-dir 表达式里出现 `.work` ⇒ FAIL（可脚本化 grep/import 断言）。
 8. ~~前置新鲜度检查~~ —— **移出到 `m20-infra-050`**（用户 2026-12-06 21:20 裁定：049 范围冻结，先落地再谈新鲜度与构建缓存）。
-9. **前置 11 组改并行（用户 2026-12-06 21:08 裁定：wall 不需要准确，完全可以并行）**：`run_preflight()` 由顺序循环改为**有界并发**（`ThreadPoolExecutor`，并发数可配 `LONGRACE_PREFLIGHT_JOBS`，默认 4）；
-   - 保留每组独立 timeout 与 chipyard 共享树成对等待（`SKIP(shared-tree-busy)` 仍不算 FAIL）；
-   - **fail-closed 不变**：全部跑完后，任一组 `rc != 0` 即 FAIL、不派单（不再做「首个失败即取消其余」的语义，改为全部跑完再判）；
-   - `preflight.tsv` 行序仍按组号；wall_s 只作参考（并发下会偏大）；
-   - 并行安全性已核实：`writer_guard` 的 `live_records(..., exclude_ancestors=True)` 让同一父进程下的子组不互判 foreign，且各组的 `--work-dir` 互不相同。
-
+9. **前置并行：按「资源冲突」分道，冲突的串行（用户 2026-12-06 21:22）**：
+   - 每组的 `PREFLIGHT_GROUPS` 条目显式声明 `res`（它独占的构建/工作资源），例如 `libc-test-user`、`linux-suite`、`chipyard-tiny-sim`；
+   - 调度按**冲突图**分 lane：资源共享的组必须落在同一 lane（lane 内串行），不冲突的 lane 并行；默认并发数 = lane 数（可 `--preflight-jobs` 覆盖，但**不得超过 lane 数**）；
+   - 运行期断言：任意时刻并发的两组 `res` 不相交（违反即 FAIL 并指名两组）；
+   - `preflight.tsv` 增加 `lane` 列；`desc` 注明「lane 内串行、lane 间并行，wall 不可横比」；
+   - 组内独立 timeout、chipyard 成对等待 `SKIP(shared-tree-busy)`、整体 fail-closed 语义均不变。
 
 
 ## 验收
