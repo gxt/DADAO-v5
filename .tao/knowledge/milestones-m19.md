@@ -35,6 +35,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-chipyard-040 | 2026-12-06 12:04 | 异常/中断入口 10ns 分析：A 后主族 asyncIntrMask/trapNum（21 级、route 87.6%）；C1–C5 交接 |
 | m19-fpga-037 | 2026-12-06 02:51 | fread 3600 s 预算 PASS（3469.5 s）；1800 s 未完成但持续推进；repeat 可降到 1000–1500 |
 | m19-fpga-015 | 2026-12-06 01:07 | 全量 275：rearm 275/275（036 新 bit）；12 例 ENV 全转 PASS，22.2 min |
 | m19-chipyard-036 | 2026-12-05 23:58 | rearm 恢复 RF/cfx 复位态；rearm 全量 275/275，新 bit bdbf4941、BootROM b7bbee6e |
