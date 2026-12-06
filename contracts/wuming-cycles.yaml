@@ -5,7 +5,7 @@
 schema: 1
 generated_by: tools/gem5/gen_wuming_cycles.py
 source_doc: docs/core-wuming-cycle-model.md
-source_doc_sha256: '5561d6cb1962d25fb9a68da1b64e36599329ffe6797ed23ac8df03e5ae0af927'
+source_doc_sha256: '3454ebed002650c2cc32904569b48076715b9c8cc2f24745bc4f4d3c55d0824e'
 instruction_count: 263
 static_rows: 206
 dynamic_rows: 57

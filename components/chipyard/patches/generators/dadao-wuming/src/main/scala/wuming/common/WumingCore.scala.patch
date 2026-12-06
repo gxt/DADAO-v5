@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..fb0fd17
+index 0000000..26fe7cf
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3351 @@
+@@ -0,0 +1,3421 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -612,10 +612,43 @@ index 0000000..fb0fd17
 +
 +  val headBeat = qBeat(qHead)
 +  val curBeat = ip(addrBits - 1, 3)
-+  val curOff = curBeat - headBeat
-+  val queueHit = qCount =/= 0.U && curOff < qCount
++  // m19-chipyard-029: the same narrow-offset scheme as the commit's
++  // `continueAt`.  `curOff` only feeds `queueHit` (compared with the <= 8-entry
++  // `qCount`) and the low `ptrBits` of `instIdx`, so the 45-bit beat-index
++  // subtract can be replaced by an 11-bit low difference plus a high-block
++  // equality test.  A window that crosses the 1024-beat block boundary reports
++  // "not queued" and takes the (correct) flush/refetch path; a negative
++  // difference keeps the sign bit and is never `< qCount`.
++  private val offLowBits = 11
++  val curOff = Cat(0.U(1.W), curBeat(offLowBits - 1, 0)) -
++    Cat(0.U(1.W), headBeat(offLowBits - 1, 0))
++  val curSameBlock = curBeat(beatBits - 1, offLowBits) ===
++    headBeat(beatBits - 1, offLowBits)
++  val queueHit = qCount =/= 0.U && curSameBlock && curOff < qCount
 +  val instIdx = (qHead + curOff)(ptrBits - 1, 0)
 +  val beatData = qData(instIdx)
++
++  // m19-chipyard-029: the commit cycle (`continueAt`) must take its queue-head
++  // beat from a register, not from the `qBeat(qHead)` mux: that mux + the
++  // 45-bit `nextIp - headBeat` subtract + the queue decision was the 100 MHz
++  // worst cone (`qBeat -> ... -> nextBeatReg`, 13.0 ns, 35 CARRY4).  `qHead`
++  // does not move between `sDec` and the commit of the same instruction (only
++  // `continueAt` pops, and that is the commit itself), so latching the head
++  // beat at the `sDec`->`sExec` boundary is exact and adds no cycle.  Exception
++  // entries keep the live value (their vector is outside the stream and the
++  // path ends in `ipNext`/`state`, not in the queue).
++  val headBeatLat = RegInit(0.U(beatBits.W))
++
++  // m19-chipyard-029: `gewu`'s escape target and legality are pure functions of
++  // its registered cfx / run-mode / exit-intent state, but the `curCfx`-indexed
++  // mux + checks were still in the commit cycle (new 100 MHz worst path
++  // `curCfx -> escape legal/target -> state -> prefetch -> nextBeatReg`).
++  // Evaluate them in the decode stage's live view and latch them with the rest
++  // of the instruction: the commit then starts from registers, like the jump
++  // target does.
++  val escLegalLat = RegInit(false.B)
++  val escTargetLat = RegInit(0.U(64.W))
++
 +
 +  // TileLink puts byte k of a beat in bits [8k+7, 8k] (little-endian lanes);
 +  // DADAO is big-endian, so re-assemble the beat in address order.
@@ -664,8 +697,11 @@ index 0000000..fb0fd17
 +  gewu.io.addr.rc := d.cfxRc
 +  // `escape cfxHA` is an architectural event: the core states the instruction's
 +  // `cfxha` and `gewu` decides whether it is legal (the decoder already turned
-+  // a non-zero `imms18` into ILLI).
-+  gewu.io.escape.ha := d.cfxHa
++  // a non-zero `imms18` into ILLI).  `m19-chipyard-029`: the decode stage also
++  // asks for `escapeLegal` (to latch the decision one stage early), so during
++  // `sDec` the port carries the *live* decode's `cfxha`; every other state
++  // keeps the registered `d.cfxHa` the commit uses.
++  gewu.io.escape.ha := Mux(state === sDec, dLive.cfxHa, d.cfxHa)
 +  gewu.io.escape.valid := false.B
 +  // Two-axis authority (`DADAO-12`「异常进入流程」 (一), `m16-chipyard-020`; every run
 +  // mode since `m17-chipyard-001`): the target cfx's `<mode>_cfxreg` source
@@ -2027,12 +2063,29 @@ index 0000000..fb0fd17
 +    state := sFreq
 +  }
 +
-+  def continueAt(nextIp: UInt): Unit = {
-+    val off = nextIp(addrBits - 1, 3) - headBeat
-+    when(qCount =/= 0.U && off < qCount) {
++  // m19-chipyard-029: a continuation target is at most `fetchDepth + pfSlots`
++  // beats ahead, so only the low `offLowBits` bits of the beat index need a
++  // subtract; the high part is a (cheaper) equality test.  `offLowBits` is set
++  // to 11 (1024 beats = 8 KiB of code), so a target inside the queue/prefetch
++  // window never crosses the block boundary except in the last 12 beats of the
++  // block; that case is treated as "far" and falls back to a demand fetch —
++  // semantically exact, only the rarer round trip.  The low difference carries
++  // one extra sign bit, so a backward target reads as >= 2^11 and never matches
++  // the (<= 12) window limits.
++  private val offWindow = fetchDepth + pfSlots
++  require(offWindow < (1 << offLowBits),
++    "WumingCore: the fetch window must fit the narrow continuation offset")
++
++  def continueAt(nextIp: UInt, headBeatValue: UInt = headBeat): Unit = {
++    val nextBeat = nextIp(addrBits - 1, 3)
++    val off = Cat(0.U(1.W), nextBeat(offLowBits - 1, 0)) -
++      Cat(0.U(1.W), headBeatValue(offLowBits - 1, 0))
++    val sameBlock = nextBeat(beatBits - 1, offLowBits) ===
++      headBeatValue(beatBits - 1, offLowBits)
++    when(sameBlock && qCount =/= 0.U && off < qCount) {
 +      fifoPop := off(cntBits - 1, 0) // sequential prefetch keeps the rest valid
 +      state := sDec
-+    }.elsewhen(off < (qCount +& pfLive)) {
++    }.elsewhen(sameBlock && off < (qCount +& pfLive)) {
 +      // The beat is still in the prefetch pipeline: wait for it instead of
 +      // throwing the queue away and paying for a demand round trip.  Beats
 +      // older than the one we need are dropped, so the arriving prefetches stay
@@ -2073,7 +2126,8 @@ index 0000000..fb0fd17
 +    * frame and the monitor for a handler frame).
 +    */
 +  def enterHmon(causeIpValue: UInt, causeOneHot: UInt, info: UInt,
-+                toCurrent: Boolean = false): Unit = {
++                toCurrent: Boolean = false,
++                headBeatValue: UInt = headBeat): Unit = {
 +    val causeId = causeOneHot.pad(64)
 +    printf(p"WumingCore: excp cause=0x${Hexadecimal(causeId)} cause_ip=0x${Hexadecimal(causeIpValue(47, 0))} info=0x${Hexadecimal(info)} vector=0x${Hexadecimal(gewu.io.entryVector(47, 0))} cycle=${cycles}\n")
 +    excpValid := true.B
@@ -2087,7 +2141,10 @@ index 0000000..fb0fd17
 +    resvValid := false.B
 +    ipNext := gewu.io.entryVector
 +    if (params.useVM) { vx.get.fetchDone := false.B }
-+    continueAt(gewu.io.entryVector)
++    // m19-chipyard-029: the commit-cycle exceptions (cfx/trap in `sExec`)
++    // pass the latched head beat so the entry decision does not start at the
++    // queue mux; `qHead` cannot move between `sDec` and this point.
++    continueAt(gewu.io.entryVector, headBeatValue)
 +  }
 +
 +  /**
@@ -2162,7 +2219,9 @@ index 0000000..fb0fd17
 +      // `excp_cause_ip`/`excp_cause_info` carry it (spec/Kaiwu「同步异常进入 hmon（Kaiwu-Tiny）」).
 +      enterHmon(nextIp, (1.U << IALIGN_BIT).pad(64), nextIp)
 +    }.otherwise {
-+      continueAt(nextIp)
++      // m19-chipyard-029: the commit reads the latched head beat (see
++      // `headBeatLat`) so the queue-head mux is not in the commit cone.
++      continueAt(nextIp, headBeatLat)
 +    }
 +  }
 +
@@ -2301,6 +2360,12 @@ index 0000000..fb0fd17
 +        srcA := srcALive
 +        srcB := readB
 +        readCLat := readC
++        // m19-chipyard-029: freeze the queue-head beat for the commit cycle.
++        headBeatLat := headBeat
++        // m19-chipyard-029: latch the escape decision/target (registered cfx
++        // state) so the commit cycle does not start at `curCfx`.
++        escLegalLat := dLive.isEscape && gewu.io.escapeLegal
++        escTargetLat := gewu.io.escapeTarget
 +        state := sExec
 +      }
 +    }
@@ -2331,11 +2396,13 @@ index 0000000..fb0fd17
 +          // `cg3 rc12` delegation bitmap): plain `CFXPERM`, `cause_info` = the
 +          // triggering instruction address, to the current run-mode monitor
 +          // (`DADAO-12「异常进入流程」 (一)`, `ADR-0045 D6`, `ADR-0062` D3/D4).
-+          enterHmon(ip, (1.U << CFXPERM_BIT).pad(64), ip)
++          enterHmon(ip, (1.U << CFXPERM_BIT).pad(64), ip,
++            headBeatValue = headBeatLat)
 +        }.otherwise {
 +          // Unsupported cfx register access -> CFXREG to the current monitor
 +          // (DADAO-12「异常进入流程」(一)).
-+          enterHmon(ip, (1.U << CFXREG_BIT).pad(64), inst.pad(64))
++          enterHmon(ip, (1.U << CFXREG_BIT).pad(64), inst.pad(64),
++            headBeatValue = headBeatLat)
 +        }
 +      }.elsewhen(d.isTrap) {
 +        // Every `trap` enters sTrap; the semihosting window (immu18[17:8] ==
@@ -2542,14 +2609,17 @@ index 0000000..fb0fd17
 +        // current cfx's `cg5 rc3` and writes `rc2` whole-word into the target
 +        // monitor's `cg15 rc2`.  All checks and the restore live in `gewu`.
 +        gewu.io.escape.valid := true.B
-+        when(!gewu.io.escapeOk) {
++        // m19-chipyard-029: the decision and target were latched at the
++        // `sDec`->`sExec` boundary (all their inputs are registered cfx state),
++        // so this branch does not start at `curCfx` in the commit cycle.
++        when(!escLegalLat) {
 +          // CFXESC lands in the *current* cfx ( step 0), not in the
 +          // monitor: an application frame's escape error is handled by the cfx
 +          // that issued it (cfx_power for an application).
 +          enterHmon(ip, (1.U << CFXESC_BIT).pad(64), inst.pad(64),
 +            toCurrent = true)
 +        }.otherwise {
-+          finish(gewu.io.escapeTarget)
++          finish(escTargetLat)
 +        }
 +      }.elsewhen(d.isCfx2) {
 +        // cfx2rd writes rd through the normal write-back path (the decoder

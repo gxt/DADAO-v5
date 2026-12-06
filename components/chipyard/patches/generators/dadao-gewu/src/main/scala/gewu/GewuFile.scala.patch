@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..c6f56d9
+index 0000000..0912468
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2485 @@
+@@ -0,0 +1,2492 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -672,6 +672,11 @@ index 0000000..c6f56d9
 +  /** The `escape` is legal: `ha` is the current cfx, the target cfx and its
 +    * monitor are implemented, and the target mode does not escalate. */
 +  val escapeOk = Output(Bool())
++  /** `escapeOk` without the one-cycle `escape.valid` gate: a pure function of
++    * the registered cfx/run-mode/exit-intent state, so the core can evaluate
++    * the escape decision one stage earlier (`m19-chipyard-029`) and keep the
++    * commit cycle free of the `curCfx -> exit intent` cone. */
++  val escapeLegal = Output(Bool())
 +  /** `escape` return address = the current cfx's `cg5 rc3` (`escape ip`,
 +    *「异常退出流程」 step 2); exposed separately so the core's redirect never routes
 +    * through the entry-vector mux (which would close a combinational loop
@@ -2311,10 +2316,12 @@ index 0000000..c6f56d9
 +    VecInit(gp.cfx.map(c => c.id.U(6.W) === escapeTargetCfx)).asUInt.orR
 +  private val escapeTargetMonitorOk: Bool =
 +    VecInit(gp.cfx.map(c => c.id.U(6.W) === escapeTargetMode.pad(6))).asUInt.orR
-+  private val escapeOk =
-+    io.escape.valid && curImplemented && io.escape.ha === curCfx &&
++  private val escapeLegal =
++    curImplemented && io.escape.ha === curCfx &&
 +      escapeTargetCfxOk && escapeTargetMonitorOk &&
 +      escapeTargetMode <= runMode
++  private val escapeOk = io.escape.valid && escapeLegal
++  io.escapeLegal := escapeLegal
 +  io.escapeOk := escapeOk
 +  /** Probe arming (`ADR-0064` D4): source pending is sticky, so the entry is
 +    * only re-evaluated after a source event or a write that can unblock one
