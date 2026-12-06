@@ -48,6 +48,12 @@
    - longrace `--prebuild` 成功后写 `<.dadao/tests>/longrace-prebuild/stamp.json`：每单元 `{fingerprint, artifact_sha256, built_at, git_commit}`。
    - 前置新增 `freshness` 步骤：现场重算指纹与 stamp 比对 ⇒ `PASS` / `STALE <unit>` / `UNSTAMPED <unit>`；`STALE`/`UNSTAMPED` 默认 **fail-closed**，可用 `--allow-stale` / `--allow-unstamped` 显式降级为 WARN。
    - 报告（`preflight.tsv` + `meta.json`）列出每单元 `expected_fp / actual_fp / status`；`inst`/`arch` 这类「运行期现场编译」的用例以**源清单 md5** 参与比对。
+9. **前置 11 组改并行（用户 2026-12-06 21:08 裁定：wall 不需要准确，完全可以并行）**：`run_preflight()` 由顺序循环改为**有界并发**（`ThreadPoolExecutor`，并发数可配 `LONGRACE_PREFLIGHT_JOBS`，默认 4）；
+   - 保留每组独立 timeout 与 chipyard 共享树成对等待（`SKIP(shared-tree-busy)` 仍不算 FAIL）；
+   - **fail-closed 不变**：全部跑完后，任一组 `rc != 0` 即 FAIL、不派单（不再做「首个失败即取消其余」的语义，改为全部跑完再判）；
+   - `preflight.tsv` 行序仍按组号；wall_s 只作参考（并发下会偏大）；
+   - 并行安全性已核实：`writer_guard` 的 `live_records(..., exclude_ancestors=True)` 让同一父进程下的子组不互判 foreign，且各组的 `--work-dir` 互不相同。
+
 
 
 ## 验收
