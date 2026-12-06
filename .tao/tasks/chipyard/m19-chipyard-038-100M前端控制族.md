@@ -17,6 +17,10 @@
 - top-100 中 **96/100 同源**，端点为 `qData/qBeat/qDesc` 的写 CE
 - 根因：`qData/qBeat/qDesc` 共约 900+ 触发器共享 `fifoPush && !fifoFlush`，且 flush 依赖译码字段与中断/flush 逻辑
 
+## 范围边界（用户 2026-12-06）
+
+038 只做队列写 CE/valid；**同步异常/异步中断入口族交 `m19-chipyard-041`**（+1 拍、先 mask），不要在 038 里混做。
+
 ## 目标
 
 1. **方案 A：per-entry CE**（先做，语义零变化）
