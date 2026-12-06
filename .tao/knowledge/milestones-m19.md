@@ -21,15 +21,15 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m19-chipyard-038 | 4–8 h | 100M 前端控制族：per-entry CE / valid+!qFull（v9 base） |
-| m19-chipyard-039 | 4–8 h | 100M 数据通路族：nextBeat low12/high33 + memData 窄化/拆拍 |
-| m19-chipyard-041 | 4–8 h | 异常/中断入口 +1 拍（先 mask 新中断源；040 分析输入） |
 | m19-chipyard-042 | 2–4 h | chipyard `cfxtrap_deny_cfxperm` 挂起定位（030/036 交互；ISS-m19-008） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m19-chipyard-038 | 2026-12-06 15:05 | 4–8 h | 100M 前端控制族：per-entry CE / valid+!qFull |
+| m19-chipyard-039 | 2026-12-06 15:05 | 4–8 h | 100M 数据通路族：low12/high33 + memData |
+| m19-chipyard-041 | 2026-12-06 15:05 | 4–8 h | 异常/中断入口 +1 拍（先 mask） |
 | m19-chipyard-029 | 2026-12-05 09:24 | 8–16 h | 控制转移拍按流水模型重排（目标/下一 IP 同拍、输入全寄存），周期表按实测重生成 |
 
 ## 已验证
