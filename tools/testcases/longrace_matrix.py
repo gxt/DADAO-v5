@@ -296,16 +296,12 @@ def build_matrix() -> list[Member]:
     members.append(_user_suite("ansibench", "", "qemu-user", "qemu"))
     members.append(_user_suite("ansibench", "", "gem5-se-atomic", "gem5"))
     members.append(_user_suite("ansibench", "", "gem5-se-timing", "gem5"))
-    # HINT: 独立成员（用户 2026-12-05）：不调参、不筛选，longrace 每次跑一遍；
-    # 慢由成员级 timeout 兜底。命令本身仍用 -DRUNTM=0.01 的既有参数。
-    hwd = f"{WORK}/ansibench-hint"
-    hcmd = (f"python3 tests/ee-user/run_ansibench_user.py --link-mode static"
-            f" --engine qemu --only hint --jobs 1 --timeout 14400"
-            f" --work-dir {hwd} --json-out {hwd}/hint.json")
-    members.append(_mk("user", "qemu-user", "hint", hcmd, "true", "qemu",
-                       "hint", "ansibench", case_source=f"{hwd}/hint.json",
-                       singleton_basis="always-run", scope_name="ansibench",
-                       always_run=True, single_case=True))
+    # HINT 已移出 longrace 阵容（用户 2026-12-06 22:47）：实测 qemu-user 单例
+    # `--only hint -DRUNTM=0.01` 跑到 30 min 仍未结束（> qemu case 超时 1800 s），
+    # gem5/RTL 只会更慢；按「超时就不放进 longrace」的裁定整体移除，不设超时例外。
+    # `run_ansibench_user.SEPARATE_MEMBERS` 仍把 hint 排除在 ansibench catalog 外，
+    # 避免它作为普通 case 重新进来后被 1800 s 掐死。
+    #   ~/DADAO 的 ansibench-hint 历史数据保留在运行期证据目录，供后续单独立项。
     return members
 
 

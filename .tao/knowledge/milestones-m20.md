@@ -32,6 +32,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-051 | 2026-12-06 22:48 | `ansibench:hint` 移出 longrace（qemu 实测 30 min 未完成，超 case 超时，不设例外） |
 | m20-infra-049 | 2026-12-06 22:40 | longrace 逐 case 分发（3656 items，无整成员项）+ 前置 8 lanes 并行（456→224 s）+ 测试产物落 .dadao/tests |
 | m20-infra-048 | 2026-12-06 20:20 | sync_node_repo 在脏节点静默失败（pipefail+SIGPIPE），补容错；7 节点同步 PASS |
 | m20-infra-046 | 2026-12-06 19:49 | longrace worker 池调度：116 worker 中心队列 + 心跳 5×180 s 失联自退 + 平台超时 + 前置 11 组 smoke + timing cycle-table |
