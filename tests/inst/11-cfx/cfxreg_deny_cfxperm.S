@@ -4,7 +4,7 @@
 @@ 跨 `cfx2rc`（置位）与 `cfx2rd`（被拒）与异常进入，无单一 opcode 身份； 索引 id = `inst-11-cfx-006`（非 id 载体，`check_tests_index.NON_ID_CARRIERS` 登记）。
 @@ 应用跑在 `cfx_power(63)`（`spec/Kaiwu`）；hmon 的 hypv `cfxreg` mask 复位值 `0x7FFF_FFFF_FFFF_FFF7`（`spec/DADAO-13`）⇒ bit63 = 0（允许 power），bit3 = 0（自身，恒忽略）。
 @@ 拒绝后的 cause_id / cause_ip / cause_info 由**平台固件** hmon 的「保存-跳转」写进 hmon 数据页 `+0x00/+0x08/+0x10`（`spec/Kaiwu`；`HMON_FRAME_*`），本文件的落点块（`.org 0x880`）逐项核对； 触发指令地址用 `aip.si` 运行期派生（期望值不写死 `.text` 偏移）。
-@@ bit63 置 1 后，任何从 cfx_power 到 cfx_hmon 的 `cfx2rd`/`cfx2rc` 都被拒 ⇒ 本例不再回写 mask（无需恢复：其后只走 semihosting 短路 `trap cfx_hmon`，不经 cfx 掩码）。
+@@ bit63 置 1 后，任何从 cfx_power 到 cfx_hmon 的 `cfx2rd`/`cfx2rc` 都被拒（本轴 = `cfxreg`）⇒ 本例不再回写本 mask；但 `m19-chipyard-030` 起 semihosting 走真实 `trap cfx_hmon`、由 **`cfxtrap` 轴**判定，本轴 bit63 不拦它 ⇒ 收尾不经本轴、无需恢复（与 `cfxtrap_deny_cfxperm.S` 需恢复 cfxtrap mask 不同）。
 @@ IDL/QEMU/ gem5/RTL 都在全运行模式判权（含 hypv），`CFXPERM` 的 `cause_info` 都是 触发指令地址（已修；`DIV-07` 已关闭）。
 
 	.include "tests/inst/macros/inst_test.inc"

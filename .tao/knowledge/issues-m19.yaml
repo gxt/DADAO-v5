@@ -208,9 +208,9 @@
   - chipyard
   - testcases
   milestone: M19
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: 'M19'
+  resolved_by: 'm19-chipyard-042：引入点=030（semihosting 单形态后收尾 trap 受 cfxtrap 约束）；用例侧最小修复（cfxtrap_deny_cfxperm.S 在拒绝断言后把 hmon hypv cfxtrap mask 写回复位值并回读断言），无 RTL/固件/共享 sim 重建；chipyard/qemu/gem5 单例 + 四方 + 58/58 + check_tiny_hmon 306 + check-idl 275 + cfxreg_deny/escape_ciii 链全绿。'
   title: >-
     【P2】merged master（`m19-chipyard-030` + `m19-chipyard-036`）的 chipyard Tiny 仿真在
     `cfxtrap_deny_cfxperm` 挂起：`rc=1`、`no SYS_EXIT line`、8,000,001 cycles 后 `TestDriver $stop`；

@@ -4156,9 +4156,11 @@ tests/inst/11-cfx/cfx2rd_crrr_cfx.S	22	value	0x000000000000003f	0x3F	tests/inst/
 tests/inst/11-cfx/cfxreg_deny_cfxperm.S	1	value	0x7ffffffffffffff7	0x7FFFFFFFFFFFFFF7	tests/inst/11-cfx/cfxreg_deny_cfxperm.S:19
 tests/inst/11-cfx/cfxreg_deny_cfxperm.S	2	value	0x7ffffffffffffff6	0x7FFFFFFFFFFFFFF6	tests/inst/11-cfx/cfxreg_deny_cfxperm.S:25
 tests/inst/11-cfx/cfxreg_deny_cfxperm.S	3	value	0x7ffffffffffffff7	0x7FFFFFFFFFFFFFF7	tests/inst/11-cfx/cfxreg_deny_cfxperm.S:29
-tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	1	value	0x7ffffffffffffff7	0x7FFFFFFFFFFFFFF7	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S:19
-tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	2	value	0x7ffffffffffffff6	0x7FFFFFFFFFFFFFF6	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S:25
-tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	3	value	0x7ffffffffffffff7	0x7FFFFFFFFFFFFFF7	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S:29
+tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	1	value	0x7ffffffffffffff7	0x7FFFFFFFFFFFFFF7	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S:20
+tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	2	value	0x7ffffffffffffff6	0x7FFFFFFFFFFFFFF6	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S:26
+tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	3	value	0x7ffffffffffffff7	0x7FFFFFFFFFFFFFF7	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S:30
+tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	4	value	0x0000000000000080	0x0000000000000080	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S:45
+tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	5	value	0x7ffffffffffffff7	0x7FFFFFFFFFFFFFF7	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S:63
 tests/inst/11-cfx/escape_ciii_cfx.S	1	value	0x0000000000000003	3	tests/inst/11-cfx/escape_ciii_cfx.S:226
 tests/inst/11-cfx/escape_ciii_cfx.S	2	value	0x000000000000003f	0x000000000000003F	tests/inst/11-cfx/escape_ciii_cfx.S:227
 tests/inst/11-cfx/escape_ciii_cfx.S	3	value	0x0000000000000001	1	tests/inst/11-cfx/escape_ciii_cfx.S:233
