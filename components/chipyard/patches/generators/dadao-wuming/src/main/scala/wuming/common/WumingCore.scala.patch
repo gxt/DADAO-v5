@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..c89f920
+index 0000000..b455323
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3472 @@
+@@ -0,0 +1,3482 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -3259,15 +3259,25 @@ index 0000000..c89f920
 +  }
 +  qHead := qHead + fifoPop(ptrBits - 1, 0)
 +  when(fifoPush && !fifoFlush) {
-+    val tail = (qHead + qCount)(ptrBits - 1, 0)
-+    qBeat(tail) := pushBeat
-+    qData(tail) := pushData
-+    // m19-chipyard-039: `pushBeat === nextBeat` here (see the split comment),
-+    // so the increment starts at the register; `pushBeat` itself only feeds
-+    // the queue entry.
++    // m19-chipyard-039: pushBeat === nextBeat (assert below); increment low12, carry high
 +    nextBeatLow := nextBeatLow + 1.U
 +    nextBeatHigh := Mux(nextBeatLow === ((1 << nbLowBits) - 1).U,
 +      nextBeatHigh + 1.U, nextBeatHigh)
++  }
++  // m19-chipyard-038 (plan B): write the free slot every cycle while the queue
++  // is not full, so the deep push/flush cone is not in any qBeat/qData clock
++  // enable (only in `nextBeatReg`).  The free slot `qHead + qCount` is outside
++  // the valid window, so a write on a non-push cycle is harmless; on a push it
++  // is exactly the appended entry.  The `!qFull` guard matters: at full the
++  // free slot wraps onto the head entry.  Same shape as the 026 `qDesc`
++  // sidecar.  `pushWord` is the D-channel beat in the Tiny profile, which is
++  // exactly what every Tiny push producer supplies (`fetchRespData` is the same
++  // expression); the Vast profile keeps the push-data mux.
++  private val qDataNow: UInt = if (params.useVM) pushData else pushWord
++  when(!qFull) {
++    val freeTail = (qHead + qCount)(ptrBits - 1, 0)
++    qBeat(freeTail) := pushBeat
++    qData(freeTail) := qDataNow
 +  }
 +  // m19-chipyard-026: the descriptor array is written *every* cycle at the free
 +  // slot `qHead + qCount`, not only on a push.  The free slot is outside the
