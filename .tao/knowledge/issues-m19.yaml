@@ -202,3 +202,19 @@
     寄存器由 hmon 入口钩子自复位（power 在数据页 +0x78 置请求字，避免上一例置位 cfxreg/cfxtrap
     掩码后 power 写被拒）。只读计数器（cg7）/cg4 入口记录不复位，测试按基线取值。新 BootROM
     `b7bbee6e…`、新 50 MHz bitstream `bdbf4941…`；12 例在 one-bitstream + rearm 下转 PASS（证据见任务书）。
+
+- id: ISS-m19-008
+  scope:
+  - chipyard
+  - testcases
+  milestone: M19
+  status: open
+  closed_in: null
+  resolved_by: null
+  title: >-
+    【P2】merged master（`m19-chipyard-030` + `m19-chipyard-036`）的 chipyard Tiny 仿真在
+    `cfxtrap_deny_cfxperm` 挂起：`rc=1`、`no SYS_EXIT line`、8,000,001 cycles 后 `TestDriver $stop`；
+    同一镜像在板上（015 rearm 275/275）PASS。029 v9 分支与「master+030/036、不带 029 delta」的基线 sim
+    同镜像同失败（readback fnv1a64 `46560853…`）⇒ 非 029 回归，疑 036 的 hmon 入口自复位/`+0x78`
+    请求字与 030 mailbox 的交互。落点：`m19-chipyard-042`（先 A/B 定位 030/036，再最小修复）。
+    来源：m19-chipyard-029 第 2 轮复核（2026-12-06）。
