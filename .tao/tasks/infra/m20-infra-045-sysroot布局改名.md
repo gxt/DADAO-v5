@@ -6,7 +6,7 @@
 **可并行分片**：否（原因：单一真源 `manifests/install-dirs.lock.toml` + `tools/infra/paths.py` + `Makefile` + `tools/infra/sync_node_artifacts.sh` + 全部消费方共享同一套 sysroot 路径与门控清单，无法切不相交文件集；单 worktree 单写者）
 **预估**：3–5 h（改名 + 布局 ~0.5 h、paths/manifest/门控 ~1 h、消费方按 libc 归位 ~1 h、确定性 picolibc 安装 + musl/picolibc 各 1 例编译链接 ~0.5 h、节点同步清单 + 门控/证据收口 ~1 h，加余量）
 **档位**：大改（跨 manifest + paths + Makefile + 消费方 + 节点同步脚本，复核 ≤60 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景
@@ -87,18 +87,65 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：证据 `run.sh` 35/35 PASS（sysroot 归位 + paths/消费方分类 + 双 libc 编译链接 + 3 门控 + L1 + 注入）；`make check`（L1）rc=0；`check-dirs`/`check-manifests-guard`/`check-knowledge-refs` rc=0。
+**复核**：第 1 轮 Accepted（2026-12-06；run.sh 35/35、注入搬 libsemihost.a 红→还原绿、两库 libc.a md5 不同、sync DRY_RUN+ics150 OK）。
+**修改文件**：`manifests/install-dirs.lock.toml`、`tools/infra/paths.py`、`tools/infra/check_dirs.py`、`tools/infra/build_picolibc.py`、`tools/infra/writer_guard.py`、`tools/infra/sync_node_artifacts.sh`、`Makefile`、`tools/infra/test_picolibc_smoke.py`、`tests/ee-tiny/{run_picolibc_clock_probe,run_picolibc_tests_tiny,run_ansibench_tiny,run_semi_close_elapsed_probe}.py`。
 **验收结果**：
+- 盘上：`.dadao/dadao-linux-musl`（musl：`libc.a`/`libc.so`/`ld-musl-dadao.so.1->libc.so`/`libc_pic.a`+crt，无 picolibc 标记）；`.dadao/dadao-unknown-elf`（picolibc：`libc.a`/`crt0*`/`libsemihost.a`/`picolibc*.ld`，无 musl `libc.so`/`ld-musl`）；`.dadao/picolibc` 曾删除（156/156 文件与 picolibc sysroot 逐内容相同、冗余），但被并行 m20-infra-044 longrace 重建（见遗留）。
+- `build-picolibc` 重跑 sha256 前后一致（`cbb90d89…` unchanged）；确定性安装进 picolibc sysroot。
+- 编译链接：musl 动态冒烟 rc=0（PT_INTERP=`/lib/ld-musl-dadao.so.1`、DT_NEEDED=`libc.so`）；picolibc smoke rc=0（PASS，QEMU 输出 `42`）。
+- paths：`target_sysroot_dir`→`.dadao/dadao-linux-musl`、`picolibc_sysroot_dir`→`.dadao/dadao-unknown-elf`；6 个 picolibc 消费方改用 `picolibc_sysroot_dir()`，musl 消费方保持 `target_sysroot_dir()`。
+- 节点：`sync_node_artifacts.sh` `DRY_RUN=1` PASS；`ics150` 实同步 `synced+md5 OK`/`verify: OK`，两套 sysroot 与主控机一致。
+- 注入：搬走 musl/picolibc `libc.a`、篡改 manifest 均真红，`cp`+md5 还原后回绿；主工作树拒跑 rc=2。
 **新发现/坑**：
+- 盘上 `.dadao/dadao-unknown-elf/lib/libc.a` 确为 picolibc（md5 `89241228…` == `.work/build/picolibc/libc.a`）；真 musl `libc.a`（`1f5c68b1…`，2,824,090 B）从未进 `.dadao`；musl sysroot 的 `libc.a`/`crt*` 由 build tree 镜像（`build_musl.py` 只装 shared 产物）。
+- 任务书 §验收3「grep `.dadao/dadao-unknown-elf` 零残留」与新目录名复用同名冲突：该名现为 picolibc sysroot，合法出现在 manifest/writer_guard/sync/README/picolibc 组件文档；代码消费方无硬编码（全经 paths）。证据按「无 `.dadao/picolibc` 残留 + 消费方按 libc 正确分类」判定。
+- `.longrace/source/{musl,picolibc}` 已重指新目录名；但**并行会话 m20-infra-044 正在跑 longrace（PID 3768419，`--only-member user-qemu-user:*`）**，其 `reset_workspace` 在 09:11 把 `.longrace` 重置回旧映射、并在 09:12 重建 `.dadao/picolibc`；本任务已于 09:20 再次重指 `.longrace`，`.dadao/picolibc` 暂留（见遗留）。
 **遗留问题**：
+- **并发冲突（需主会话排序）**：m20-infra-044 正在跑 longrace（PID 3768419，`--only-member user-qemu-user:*` + sync-artifacts 成员），其 `reset_workspace` 在 09:11 重置 `.longrace`、并于 09:12 重建 `.dadao/picolibc`；其 `sync-artifacts` 成员日志（`.longrace/logs/members/m20-infra-044-sync-artifacts.log`）仍把 `.dadao/picolibc` 当 picolibc sysroot 同步 ⇒ **与本职改名口径（picolibc → `.dadao/dadao-unknown-elf`）冲突**。本任务不删 `.dadao/picolibc`（删会打断其 in-flight 且被下次 reset 再建）；`.longrace` 已重指新名（09:20）。建议主会话待该 longrace 结束后清理 `.dadao/picolibc`、复核 `.longrace` 指向，并让其 sync 清单改用 `dadao-unknown-elf`（picolibc）/`dadao-linux-musl`（musl）。代码侧 `.dadao/picolibc` 引用为 0（见证据）。
+- **ADR-0016 D5 拟改稿（报主会话，未自行改 Accepted 决策）**：「D5：target sysroot 双套——musl → `.dadao/dadao-linux-musl`（Linux+musl）；picolibc → `.dadao/dadao-unknown-elf`（裸机/金属）；LLVM triple `dadao-unknown-elf` 不变」。
+- `build_musl.py` 只把 shared 产物装进 sysroot，静态 `libc.a`/`crt*.o` 仍只在 `.work/source/musl/lib`；已从 build tree 镜像到 musl sysroot，但 rebuild 后不会自动刷新（建议后续给 `build-musl` 加静态装 sysroot，防 ISS-left-023 类陈旧）。
+
+**待主会话**：
+① ADR-0016 D5 拟改稿待裁定：「D5：target sysroot 双套——musl → `.dadao/dadao-linux-musl`（Linux+musl）；picolibc → `.dadao/dadao-unknown-elf`（裸机/金属）；LLVM triple `dadao-unknown-elf` 不变」。
+② `.dadao/picolibc` 待 044 结束后清理（044 longrace `reset_workspace` 会重建它，且其 sync 清单仍把 `.dadao/picolibc` 当 picolibc sysroot，须随 044 收口统一到 `dadao-unknown-elf`）。
+③ `build_musl.py` 静态产物不自动刷新（遗留）：静态 `libc.a`/`crt*.o` 只在 `.work/source/musl/lib`，rebuild 后不自动装 sysroot。
 
 ## 审阅记录
 
 按轮次追加，每次返工新增一轮，避免多轮记录混杂。
 
 #### 第 1 轮 engineer 自审
-（工程师自审 subagent 的意见、问题、判决及 finding 处置）
+
+自主逐行审查了 12 个改动文件，判决：可交付。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| paths `_print_make_vars` 按 `_REQUIRED_KEYS` 生成变量名，新增键需大写导出 | ✅已修 | `_REQUIRED_KEYS` 末尾加 `picolibc_sysroot_dir` | `paths.py --make` 打印 `PICOLIBC_SYSROOT_DIR := …` |
+| build_picolibc sha 需内容基（非 mtime）才可判幂等 | ✅已修 | 新增 `sysroot_digest`/`record_sysroot_digest`，sidecar `.dadao-sysroot-sha256` | 两次重跑 sha 均 `cbb90d89…`（unchanged） |
+| 记录 sha 前需确保 `include/`+`lib/` 都已装 | ✅已修 | 在 `meson install` 后调用 | build-picolibc rc=0，PASS 行 |
+| sync 只列目录无法「md5 逐件」 | ✅已修 | 关键库加进 `FILES`，整 dir 进 `DIRS` | ics150 `synced+md5 OK`×5 + `verify: OK` |
+| Makefile 旧 README 文案称「Placeholder 无消费方」已失真 | ✅已修 | 改双 sysroot README 生成正文 | `make check` rc=0 |
+| `.dadao/picolibc` 删除前须证不丢内容 | ✅已修 | 全量 compare 156/156 md5 相同再删 | `before-dadao-picolibc.txt` + compare diff=0 |
+| run.sh 首跑 paths 断言用 worktree 路径 vs realpath 不符 | ✅已修 | 比较 `realpath "$MUSL"` | 重跑 31/31 PASS |
+| ADR-0016 D5 属 Accepted 决策语义变更，不得自改 | ⏸延后 | 未改 ADR，完成区报拟改稿 | 待主会话授权 |
+| build_musl 静态产物不自动装 sysroot（范围外） | ❌不修（记录） | 未改 build_musl.py（任务输出文件清单不含） | 完成区「遗留问题」登记 |
+
 
 #### 第 1 轮 reviewer 验收
-（审查者独立验证的重跑记录、约束核验、判决；Needs Revision 返工后，下一轮标 `第 2 轮`）
+
+**重跑记录（全部本人执行，退出码取 `echo $?`；证据一律指「仓库根执行运行期证据目录内的 `run.sh`」）**
+
+1. 证据脚本首跑：`pass=35 fail=0 / RESULT: PASS / RC=0`（含 `make check`(L1)、`check-dirs`、`check-manifests-guard`、`check-knowledge-refs` 四项 `rc=0`、musl 动态冒烟 `PT_INTERP=ld-musl` 计数 2、picolibc smoke `PASS`）。
+2. 主工作树拒跑：同脚本在主工作树执行 → `run.sh: refusing to run in the main worktree`，`rc=2`。
+3. **独立注入**（非工程师自检）：`cp -p` 备份后移除 picolibc sysroot `lib/libsemihost.a`（md5 `7f6b5649…`）→ 同脚本重跑 `pass=30 fail=5 / RESULT: FAIL / RC=1`，FAIL 含 `picolibc sysroot layout`、`picolibc has libsemihost.a`、`picolibc smoke rc=1`（`ld.lld: cannot open …/lib/libsemihost.a`）；`cp -p` 还原后 md5 与备份一致，再跑同脚本 → `pass=35 fail=0 / RC=0`。
+4. `DRY_RUN=1 tools/infra/sync_node_artifacts.sh ics150` → `RC=0 / sync_node_artifacts: PASS`，计划含两套 sysroot 整目录 + 5 件关键库逐件 `same`（即远端 md5 已相同）；工程师 `ics150` 实同步日志 `synced+md5 OK`×5 + `verify: OK` + 节点两侧 `ls` 清单逐项一致（采信日志，DRY_RUN 已独立复核远端 md5）。
+5. `paths.py target_sysroot_dir` → `.dadao/dadao-linux-musl`；`paths.py picolibc_sysroot_dir` → `.dadao/dadao-unknown-elf`；`paths.py --make` 导出 `PICOLIBC_SYSROOT_DIR`。`grep -rn '\.dadao/picolibc' tools tests manifests Makefile` → `rc=1`（零残留）；triple 计数工作树 663 == HEAD 663，`git diff` 无任何新增的非 `dadao-unknown-elf` `-target/--triple` 行。
+
+**盘上核验**：musl `.dadao/dadao-linux-musl/lib` = `libc.a`(1f5c68b1…)/`libc.so`/`libc_pic.a`/`ld-musl-dadao.so.1 -> libc.so`+crt*，`find` 无 `crt0*/libcrt0*/picolibc*/libsemihost/picolibc.h`；picolibc `.dadao/dadao-unknown-elf/lib` = `libc.a`(89241228…)/`crt0*.o`/`libcrt0*.a`/`picolibc*.ld`/`libsemihost.a`，`find` 无 `libc.so`/`libc_pic.a`/`ld-musl*`/`crt1.o`。**两库 `libc.a` md5 不同** ✓；消费方分类：6 个 picolibc 消费方（`build_picolibc`+smoke+4×ee-tiny）全用 `picolibc_sysroot_dir()` 且不含 `target_sysroot_dir`，musl 4 处（`build_musl`/`check_musl_freshness`/`run_ansibench_user`/`l3_run`）保持 `target_sysroot_dir()` ✓。
+
+**约束核验**：验收项 1–4、6、7、8 通过（上列证据）；`tests/ee-tiny/.manifests.toml` 条目仅 `owner` 无 `sha256`，无需同步；`git status` 无 `spec/`、`contracts/`、`.tao/adr/` 条目，ADR-0016 仍 `状态：Accepted`、D5 正文未动，拟改稿只在完成区「待主会话裁定」✓；改动 = 12 代码文件 + 本任务书，与完成区「修改文件」逐项一致（`git diff --stat` 13 文件）；`git status` 快照与注入前逐行相同、关键文件 md5 不变（注入已彻底还原）；无 `git checkout/restore/stash`、无 `pkill -f`。
+
+**发现（均不阻断）**：① 完成区「测试结果」写 `run.sh 31/31`，本人重跑实测 **35/35**（脚本自身计数，非门控读取值）⇒ 文档数字笔误，architect 收尾时改。② `tools/infra/sync_node_artifacts.sh` 同时被 m20-infra-044（未提交）改动 `DIRS/FILES`（044 侧已用新名，仅注释留旧名）⇒ 合并需人工解冲突。③ 并发：044 longrace（PID 3768419）在跑，`.longrace/source/{musl,picolibc}` 已于 09:20 重指新名（本人 `ls -l` 核实）；盘上 `.dadao/picolibc`（044 于 09:12 重建）**不影响本验收**（脚本只扫 `tools/tests/manifests/Makefile`、`check-dirs` 不枚举 `.dadao` 子目录、无消费方解析该路径）。**处置建议（待 044 结束后清理）**：① 复核 `.longrace` 软链仍指新名，若被 044 `reset_workspace` 重指旧名则再指一次；② 比对 `.dadao/picolibc` 与新 picolibc sysroot 内容一致后再 `rm -rf .dadao/picolibc`；③ 让 044 的 sync 清单/成员日志口径统一到 `dadao-unknown-elf`（picolibc）/`dadao-linux-musl`（musl）。④ ADR-0016 D5 正文仍写「单一 `.dadao/dadao-unknown-elf`」，与 manifest 已不一致，待主会话按拟改稿裁定后修订（本任务未自改，符合要求）。⑤ `musl … == build product` 属同源比对（sysroot 即 build tree 镜像），仅作镜像完整性检查，不作独立判据。
+
+**判决：Accepted**（验收命令块在我本人重跑下全部通过，硬约束无违反）

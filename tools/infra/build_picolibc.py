@@ -4,8 +4,13 @@
 This is the build half of the picolibc port (INFRA-057t).  It drives the
 upstream Meson build with the DADAO cross file
 (``scripts/cross-dadao.txt``, part of the component patch set) and installs the
-result into the target sysroot (``target_sysroot_dir()``: headers under
-``include/``, libraries under ``lib/``).
+result into the **picolibc** target sysroot (``picolibc_sysroot_dir()``: headers
+under ``include/``, libraries under ``lib/``).  The musl sysroot
+(``target_sysroot_dir()``) is a separate directory and must not be written here.
+
+The installed ``include/`` + ``lib/`` content digest is printed and recorded in
+the build tree (``.dadao-sysroot-sha256``) so a re-run can show it is
+byte-for-byte idempotent.
 
 Idempotent: re-running reconfigures the same build tree and rebuilds only what
 changed; the install step refreshes the sysroot.
@@ -37,6 +42,7 @@ host binutils.  ``meson`` and ``ninja`` must be on PATH.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
@@ -52,7 +58,7 @@ WORK_ROOT = REPO_ROOT / ".work"
 SOURCE = WORK_ROOT / "source" / "picolibc"
 BUILD = WORK_ROOT / "build" / "picolibc"
 CROSS_FILE = SOURCE / "scripts" / "cross-dadao.txt"
-SYSROOT = paths.target_sysroot_dir()
+SYSROOT = paths.picolibc_sysroot_dir()
 
 # ── toolchain staleness guard (ISS-248) ─────────────────────────────────────
 # See the module docstring.  The stamp lives inside the Meson build tree, which
@@ -60,6 +66,7 @@ SYSROOT = paths.target_sysroot_dir()
 # the git tree, so check-no-residue/check-source-state are unaffected.
 STAMP_TOOLS = ("clang", "clang++", "ld.lld")
 STAMP_REL = Path(".dadao-toolchain-stamp")
+SYSROOT_SHA_REL = Path(".dadao-sysroot-sha256")
 
 MESON_ARGS = [
     "-Dmultilib=false",
@@ -91,6 +98,43 @@ def run(cmd: list[str], *, env: dict[str, str], cwd: Path | None = None) -> None
 def need_tool(name: str, *, what: str) -> None:
     if shutil.which(name) is None:
         sys.exit(f"build-picolibc: ERROR: {name!r} not found on PATH ({what})")
+
+
+def sysroot_digest(root: Path) -> str:
+    """Content digest of ``root/{include,lib}`` (paths + per-file sha256).
+
+    Content-based (not mtime/inode), so an idempotent ``meson install`` gives
+    the same value on every run.
+    """
+    digest = hashlib.sha256()
+    for sub in ("include", "lib"):
+        base = root / sub
+        if not base.is_dir():
+            continue
+        for path in sorted(p for p in base.rglob("*") if p.is_file()):
+            digest.update(path.relative_to(root).as_posix().encode())
+            digest.update(b"\0")
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def record_sysroot_digest() -> str:
+    """Record and return the installed sysroot digest; announce a change."""
+    digest = sysroot_digest(SYSROOT)
+    sha_path = BUILD / SYSROOT_SHA_REL
+    previous = sha_path.read_text().strip() if sha_path.is_file() else None
+    sha_path.parent.mkdir(parents=True, exist_ok=True)
+    sha_path.write_text(digest + "\n")
+    if previous is None:
+        print(f"build-picolibc: sysroot sha256 = {digest} (first record)",
+              flush=True)
+    elif previous == digest:
+        print(f"build-picolibc: sysroot sha256 = {digest} (unchanged)",
+              flush=True)
+    else:
+        print(f"build-picolibc: sysroot sha256 = {digest} (was {previous})",
+              flush=True)
+    return digest
 
 
 def toolchain_stamp() -> str:
@@ -197,6 +241,8 @@ def main() -> int:
 
     run(["ninja", f"-j{args.jobs}", "-C", str(BUILD)], env=env)
     run(["meson", "install", "-C", str(BUILD), "--no-rebuild"], env=env)
+
+    record_sysroot_digest()
 
     libc = SYSROOT / "lib" / "libc.a"
     semihost = SYSROOT / "lib" / "libsemihost.a"

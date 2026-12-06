@@ -16,6 +16,8 @@
 #     主控机在 .work/conda/chipyard/{riscv-tools/lib,lib}；节点可能在树内
 # .conda-env/…⇒ 逐节点探测后落到该节点实际用的那个根。
 #   .dadao/cross-toolchain/{bin,lib}            （默认同步；TOOLCHAIN=0 可跳过）
+#   .dadao/dadao-linux-musl/                    （musl target sysroot，恒同步）
+#   .dadao/dadao-unknown-elf/                   （picolibc target sysroot，恒同步）
 #
 # 用法:
 #   tools/infra/sync_node_artifacts.sh                       # 用 $DADAO_NODES
@@ -60,6 +62,12 @@ FILES=(
   ".dadao/tests/bootrom/step5/bootrom_step5_inst.bin"
   ".dadao/tests/bootrom/step5/bootrom_vast.bin"
   ".dadao/tests/bootrom/step5/power.bin"
+  # 两套 target sysroot 的关键库（md5 逐件校验；整目录由 DIRS 再同步一次）
+  ".dadao/dadao-linux-musl/lib/libc.a"
+  ".dadao/dadao-linux-musl/lib/libc.so"
+  ".dadao/dadao-linux-musl/lib/libc_pic.a"
+  ".dadao/dadao-unknown-elf/lib/libc.a"
+  ".dadao/dadao-unknown-elf/lib/libsemihost.a"
 )
 # chipyard 运行库（相对 env 根）：节点 env 根逐节点探测
 LIBS=(
@@ -71,8 +79,8 @@ LIBS=(
 # 主控机的 env 根（2026-11-28 起迁到 .work/conda/<env>；旧布局兜底）
 LOCAL_ENV=".work/conda/chipyard"
 [ -d "$LOCAL_ENV/riscv-tools/lib" ] || LOCAL_ENV="$CY/.conda-env"
-DIRS=()
-[ "$TOOLCHAIN" = "1" ] && DIRS=(".dadao/cross-toolchain/bin" ".dadao/cross-toolchain/lib")
+DIRS=(".dadao/dadao-linux-musl" ".dadao/dadao-unknown-elf")
+[ "$TOOLCHAIN" = "1" ] && DIRS+=(".dadao/cross-toolchain/bin" ".dadao/cross-toolchain/lib")
 
 # 组装 "src|dst"（dst = 节点相对路径）；env_rel 由逐节点探测给出
 entries_for() {  # $1 = 节点 env 根

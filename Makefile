@@ -17,10 +17,11 @@ HOST_TOOLCHAIN_DIR := $(shell $(PYTHON) tools/infra/paths.py host_toolchain_dir)
 HOST_TOOLCHAIN_BIN := $(shell $(PYTHON) tools/infra/paths.py host_toolchain_bin)
 HOST_TOOLS_BIN     := $(shell $(PYTHON) tools/infra/paths.py host_tools_bin)
 TARGET_SYSROOT_DIR := $(shell $(PYTHON) tools/infra/paths.py target_sysroot_dir)
+PICOLIBC_SYSROOT_DIR := $(shell $(PYTHON) tools/infra/paths.py picolibc_sysroot_dir)
 TEST_ARTIFACTS_DIR := $(shell $(PYTHON) tools/infra/paths.py test_artifacts_dir)
 
 # Non-empty guard: abort if any path variable is empty (manifest missing/corrupt).
-_install_dir_vars = REPO_ROOT SDK_DIR HOST_TOOLCHAIN_DIR HOST_TOOLCHAIN_BIN HOST_TOOLS_BIN TARGET_SYSROOT_DIR TEST_ARTIFACTS_DIR
+_install_dir_vars = REPO_ROOT SDK_DIR HOST_TOOLCHAIN_DIR HOST_TOOLCHAIN_BIN HOST_TOOLS_BIN TARGET_SYSROOT_DIR PICOLIBC_SYSROOT_DIR TEST_ARTIFACTS_DIR
 $(foreach v,$(_install_dir_vars),$(if $($v),,$(error $v is empty — check manifests/install-dirs.lock.toml and tools/infra/paths.py)))
 
 # Component source/build trees (all under the disposable .work/ root). The
@@ -851,8 +852,9 @@ _locked-install-host: install-cfx-aliases build-mc build-lld build-qemu build-bu
 	@$(call atomic-install,$(BUILTINS_ARCHIVE_SRC),$(BUILTINS_ARCHIVE_DST))
 	@$(PYTHON) tools/infra/check_install_tools.py
 	@$(PYTHON) tools/llvm/check_cfx_alias_install.py
-	@mkdir -p $(TARGET_SYSROOT_DIR)/include $(TARGET_SYSROOT_DIR)/lib
-	@printf '%s\n' '# DADAO target sysroot (dadao-unknown-elf)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — target C headers (populated when a target libc/toolchain lands)' '- lib/     — target libraries' '' 'Placeholder only: there is no header/library consumer yet, so no content is' 'fabricated here. Consumers must resolve this path from' 'manifests/install-dirs.lock.toml via tools/infra/paths.py' '(target_sysroot_dir()), never hardcode it.' > $(TARGET_SYSROOT_DIR)/README.md
+	@mkdir -p $(TARGET_SYSROOT_DIR)/include $(TARGET_SYSROOT_DIR)/lib $(PICOLIBC_SYSROOT_DIR)/include $(PICOLIBC_SYSROOT_DIR)/lib
+	@printf '%s\n' '# DADAO musl target sysroot (dadao-linux-musl)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — musl headers (the compiler input is the source tree)' '- lib/     — musl libraries (libc.a, crt1.o, libc.so, libc_pic.a, ld-musl-dadao.so.1)' '' 'Consumers resolve this path from manifests/install-dirs.lock.toml via' 'tools/infra/paths.py (target_sysroot_dir()), never hardcode it.' > $(TARGET_SYSROOT_DIR)/README.md
+	@printf '%s\n' '# DADAO picolibc target sysroot (dadao-unknown-elf)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — picolibc headers' '- lib/     — picolibc libraries (libc.a, crt0*.o, picolibc*.ld, libsemihost.a)' '' "Installed by 'make build-picolibc'. Consumers resolve this path from" 'manifests/install-dirs.lock.toml via tools/infra/paths.py' '(picolibc_sysroot_dir()), never hardcode it.' > $(PICOLIBC_SYSROOT_DIR)/README.md
 	@echo "install-host: PASS"
 else
 _locked-install-host:
@@ -1019,12 +1021,12 @@ _locked-build-bootrom:
 	@echo "build-bootrom: PASS (outputs under $(BOOTROM_DIR))"
 
 # build-picolibc (INFRA-057t): build the DADAO port of picolibc with Meson and
-# install it into the target sysroot (headers under $(TARGET_SYSROOT_DIR)/
-# include, libraries under .../lib).  The cross file, the machine directory and
-# the semihosting syscall stubs live in the component patch set
-# (components/picolibc/patches/**); run 'make fetch apply-series' first.
-# The target is idempotent (Meson reconfigure + incremental Ninja + install).
-# Requires the install-root clang (run 'make install-host' first).
+# install it into the picolibc target sysroot (headers under
+# $(PICOLIBC_SYSROOT_DIR)/include, libraries under .../lib).  The cross file,
+# the machine directory and the semihosting syscall stubs live in the component
+# patch set (components/picolibc/patches/**); run 'make fetch apply-series'
+# first.  The target is idempotent (Meson reconfigure + incremental Ninja +
+# install).  Requires the install-root clang (run 'make install-host' first).
 _locked-build-picolibc:
 	@test -x $(HOST_TOOLCHAIN_BIN)/clang || { echo "build-picolibc: ERROR: $(HOST_TOOLCHAIN_BIN)/clang not found — run 'make install-host' first"; exit 1; }
 	@$(call guard_private_source_root,build-picolibc)$(PYTHON) tools/infra/build_picolibc.py --jobs $(JOBS)

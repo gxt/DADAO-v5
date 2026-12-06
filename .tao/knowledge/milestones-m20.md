@@ -27,13 +27,13 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-chipyard-020 | 2026-12-06 09:34 | 4–8 h | 仿真签名 dump 批量化（去逐字节 hmon+tohost 往返） |
-| m20-infra-045 | 2026-12-06 09:10 | 3–5 h | sysroot 改名：musl→dadao-linux-musl、picolibc→dadao-unknown-elf（修误装） |
 | m20-infra-044 | 2026-12-06 07:45 | 6–8 h | longrace 首轮修复：每节点按 slots 并发 + 18 个 rc=2 + per-case 全覆盖 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-045 | 2026-12-06 09:37 | sysroot 改名：musl→dadao-linux-musl、picolibc→dadao-unknown-elf（修覆盖） |
 | m20-infra-043 | 2026-12-06 03:24 | longrace 节点调度（case 级队列 ≤15 min 组 + Vivado 感知 slot） |
 | m20-infra-042 | 2026-12-06 01:32 | longrace/marathon 重建（.longrace 私有树 + 全平台矩阵 + 单例筛选 + timeout×3） |
 | m20-gem5-021 | 2026-12-05 19:47 | gem5 FS 启动 Linux（K0 BootROM，零组件改动）+ 3 LTP 双引擎一致 |

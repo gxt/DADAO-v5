@@ -31,7 +31,9 @@ _THIS = Path(__file__).resolve()          # real path of this file
 _REPO_ROOT = _THIS.parents[2]            # repo root (two levels up from tools/infra/)
 _MANIFEST = _REPO_ROOT / "manifests" / "install-dirs.lock.toml"
 
-_REQUIRED_KEYS = ("sdk_dir", "host_toolchain_dir", "host_tools_dir", "target_sysroot_dir", "test_artifacts_dir")
+_REQUIRED_KEYS = ("sdk_dir", "host_toolchain_dir", "host_tools_dir",
+                  "target_sysroot_dir", "picolibc_sysroot_dir",
+                  "test_artifacts_dir")
 
 _INSTALL_ROOT_ENV = "DADAO_INSTALL_ROOT"
 
@@ -171,8 +173,13 @@ def host_tools_bin() -> Path:
 
 
 def target_sysroot_dir() -> Path:
-    """Absolute path to the target sysroot."""
+    """Absolute path to the **musl** target sysroot (Linux + musl)."""
     return _resolve_key("target_sysroot_dir", _load_manifest())
+
+
+def picolibc_sysroot_dir() -> Path:
+    """Absolute path to the **picolibc** target sysroot (bare-metal/elf)."""
+    return _resolve_key("picolibc_sysroot_dir", _load_manifest())
 
 
 def test_artifacts_dir() -> Path:
@@ -189,6 +196,7 @@ _GETTERS: dict[str, callable] = {  # type: ignore[type-arg]
     "host_tools_dir": host_tools_dir,
     "host_tools_bin": host_tools_bin,
     "target_sysroot_dir": target_sysroot_dir,
+    "picolibc_sysroot_dir": picolibc_sysroot_dir,
     "test_artifacts_dir": test_artifacts_dir,
 }
 

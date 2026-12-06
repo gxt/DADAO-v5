@@ -32,8 +32,11 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "manifests" / "install-dirs.lock.toml"
 REFS_MANIFEST = ROOT / "manifests" / "references.lock.toml"
 
-REQUIRED_KEYS = ("sdk_dir", "host_toolchain_dir", "host_tools_dir", "target_sysroot_dir", "test_artifacts_dir")
-CHILD_KEYS = ("host_toolchain_dir", "host_tools_dir", "target_sysroot_dir", "test_artifacts_dir")
+REQUIRED_KEYS = ("sdk_dir", "host_toolchain_dir", "host_tools_dir",
+                 "target_sysroot_dir", "picolibc_sysroot_dir",
+                 "test_artifacts_dir")
+CHILD_KEYS = ("host_toolchain_dir", "host_tools_dir", "target_sysroot_dir",
+              "picolibc_sysroot_dir", "test_artifacts_dir")
 
 # Patterns to scan for symlink prefix violations
 SCAN_GLOBS = [

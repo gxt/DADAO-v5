@@ -113,7 +113,7 @@ import machine_profile  # noqa: E402
 
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN_BIN = paths.host_toolchain_bin()
-SYSROOT = paths.target_sysroot_dir()
+SYSROOT = paths.picolibc_sysroot_dir()
 PICOLIBC_SRC = REPO_ROOT / ".work" / "source" / "picolibc"
 CROSS_FILE = PICOLIBC_SRC / "scripts" / "cross-dadao.txt"
 TEST_BUILD = REPO_ROOT / ".work" / "build" / "picolibc-tests"

@@ -73,7 +73,7 @@ import machine_profile  # noqa: E402
 
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN_BIN = paths.host_toolchain_bin()
-SYSROOT = paths.target_sysroot_dir()
+SYSROOT = paths.picolibc_sysroot_dir()
 # 资产归属（m15-testcases-011/012）：crt0 在 `tests/ee-user/`，Tiny lds 在
 # `tests/ee-tiny/`；公共段已内联进 lds。
 CRT0 = REPO_ROOT / "tests" / "ee-tiny" / "crt0_tiny_picolibc.S"

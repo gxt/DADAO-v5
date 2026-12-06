@@ -126,9 +126,9 @@ COMPONENTS: dict[str, tuple[str, tuple[str, ...]]] = {
                  (".work/source/chipyard",)),
     "bootrom": ("SEE bootrom images under the artifacts root",
                 (".dadao/tests/bootrom",)),
-    "sysroot": ("target sysroot + the musl/picolibc build trees it is built from",
-                (".dadao/dadao-unknown-elf", ".work/source/musl",
-                 ".work/source/picolibc")),
+    "sysroot": ("target sysroots + the musl/picolibc build trees they are built from",
+                (".dadao/dadao-linux-musl", ".dadao/dadao-unknown-elf",
+                 ".work/source/musl", ".work/source/picolibc")),
     # The tree itself is fixed here; the `run` path narrows the component to the
     # *actual* build root before registering (private `DADAO_LINUX_BUILD` root =>
     # component_of() is None => nothing registered, ISS-m20-552).

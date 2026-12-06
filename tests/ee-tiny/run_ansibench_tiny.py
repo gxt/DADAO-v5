@@ -99,7 +99,7 @@ import signature  # noqa: E402
 
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN_BIN = paths.host_toolchain_bin()
-SYSROOT = paths.target_sysroot_dir()
+SYSROOT = paths.picolibc_sysroot_dir()
 ANSIBENCH_SRC = REPO_ROOT / ".work" / "source" / "ansibench"
 CRT0_STUB = REPO_ROOT / "tests" / "ee-tiny" / "crt0_tiny_picolibc.S"
 PICOLIBC_LDS = SYSROOT / "lib" / "picolibc_noflash.ld"
