@@ -118,7 +118,10 @@ cd "$target"
 dirty="$(git status --porcelain -uall | wc -l)"
 if [ "$dirty" -ne 0 ]; then
     echo "  [warn] 节点工作树不干净（$dirty 项），将被 reset+clean 丢弃："
-    git status --porcelain -uall | head -10 | sed 's/^/    /'
+    # ``|| true``: with ``set -o pipefail``, ``head`` closing the pipe makes
+    # ``git status`` die on SIGPIPE (141) ⇒ the pipeline fails and ``set -e``
+    # aborted the sync right after printing the warning (dirty node ⇒ no sync).
+    git status --porcelain -uall | head -10 | sed 's/^/    /' || true
 fi
 git fetch "$bundle" master >/dev/null 2>&1
 git reset --hard FETCH_HEAD >/dev/null

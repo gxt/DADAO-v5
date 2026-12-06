@@ -31,6 +31,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-048 | 2026-12-06 20:20 | sync_node_repo 在脏节点静默失败（pipefail+SIGPIPE），补容错；7 节点同步 PASS |
 | m20-infra-046 | 2026-12-06 19:49 | longrace worker 池调度：116 worker 中心队列 + 心跳 5×180 s 失联自退 + 平台超时 + 前置 11 组 smoke + timing cycle-table |
 | m20-infra-047 | 2026-12-06 16:08 | nodetop 红状态不恢复（按格配色 + CJK 宽感知 + 满帧重绘 + 失联不判红） |
 | m20-infra-044 | 2026-12-06 11:35 | longrace 首轮修复（每节点 slots 并发 + 节点同步 + per-case 全覆盖） |
