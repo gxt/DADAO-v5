@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m19-chipyard-042 | 2–4 h | chipyard `cfxtrap_deny_cfxperm` 挂起定位（030/036 交互；ISS-m19-008） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
@@ -30,6 +29,7 @@
 | m19-chipyard-038 | 2026-12-06 15:05 | 4–8 h | 100M 前端控制族：per-entry CE / valid+!qFull |
 | m19-chipyard-039 | 2026-12-06 15:05 | 4–8 h | 100M 数据通路族：low12/high33 + memData |
 | m19-chipyard-041 | 2026-12-06 15:05 | 4–8 h | 异常/中断入口 +1 拍（先 mask） |
+| m19-chipyard-042 | 2026-12-06 17:10 | 2–4 h | chipyard `cfxtrap_deny_cfxperm` 挂起定位（030/036 交互；ISS-m19-008） |
 
 ## 已验证
 
