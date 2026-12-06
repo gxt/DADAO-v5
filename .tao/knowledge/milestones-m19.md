@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | m19-chipyard-038 | 4–8 h | 100M 前端控制族：per-entry CE / valid+!qFull（v9 base） |
 | m19-chipyard-039 | 4–8 h | 100M 数据通路族：nextBeat low12/high33 + memData 窄化/拆拍 |
-| m19-chipyard-041 | 4–8 h | 异常/中断入口 +1 拍（先 mask 新中断源；014? 040 分析输入） |
+| m19-chipyard-041 | 4–8 h | 异常/中断入口 +1 拍（先 mask 新中断源；040 分析输入） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
