@@ -26,23 +26,28 @@
 5. **心跳**：worker 存活期间每 3 分钟发一次心跳给调度器；调度器据此判断 worker 存活（超时未心跳判死并重新分配其 case）。
 6. 调度器同时安排 116 个 worker 及其 case，直到全部跑完。
 
-**口径变更（用户 2026-12-06 17:10 / 17:20，覆盖上面第 1 条）**
+**口径变更（用户 2026-12-06 17:10 / 17:20 / 17:45，覆盖上面第 1 条）**
 
-- ① IDL **只跑 golden 对照 + qemu**（`idl_four_way.py --platforms qemu`），不含 gem5/chipyard；
-- ② `qemu-system-tiny` + `tests/inst`；③ `qemu-system-vast` + `tests/arch`（不变）；
-- 再各加 **1 例 smoke**：④ gem5 + `tests/inst` 单例、⑤ chipyard + `tests/inst` 单例；
-- smoke 用例取首轮有实测墙钟且 PASS 的短例，**避开** `cfxtrap_deny_cfxperm`（= `ISS-m19-008`，open）；
-- 五组都 fail-closed，结果写 `preflight.tsv`（group/desc/rc/wall_s/status/log）。
+前置不再跑套件，改为**平台 × 运行环境矩阵，每格 1 个简单 case**，只回答「这一路能不能用」：
 
-已核实事实（现码证据，勿重复查证）：
+| # | 环境 | 引擎 | 套件 | 例数 |
+| --- | --- | --- | --- | --- |
+| 1 | tiny | qemu-system | inst（IDL golden 对照，`--only`） | 1 |
+| 2 | tiny | gem5-fs | inst | 1 |
+| 3 | tiny | chipyard | inst | 1 |
+| 4 | vast | qemu-system | arch | 1 |
+| 5 | vast | gem5-fs | arch | 1 |
+| 6 | vast | chipyard | arch | 1 |
+| 7 | user | qemu-user | libc-test | 1 |
+| 8 | user | gem5-se-atomic | libc-test | 1 |
+| 9 | user | gem5-se-timing | libc-test | 1 |
+| 10 | vast | qemu-system | Linux 栈（ltp/kselftest 任选 1 例） | 1 |
+| 11 | vast | gem5-fs | Linux 栈 | 1 |
 
-- **并发/退出根因**：`longrace_sched.py` `Scheduler.run()`（line 1005）按优先级组起线程、`_node_loop`（line 971）「`_pick_locked` → `_take_locked` → 执行 → `_finish_locked`」循环，退出条件 `if self.stopping and not self.queue: return`（line 982）；`stopping` 在 `run()` 起线程前即置 True（line 1009）。
-- **slot 现口径**：`slots_for(cores, vivado)`（line 128）= Vivado ⇒ `cores//4`，否则 `cores*3//4`；动态探测 `_monitor`/`_reprobe`/`_apply_probe`（line 914–968）每 60 s 重查 Vivado 缩/扩容。本任务改为**静态固定 worker 数**（见口径 3），不查 Vivado 进程。
-- **节点清单**：`l3_run.py` `DEFAULT_HOSTS`（line 167）= `tao-clab` local 64（主控不参与）、`server207/208` 64、`ics150/160/170/180` 40、`zzx202` 16；Vivado 装在 `zzx202`/`server207`/`server208`（`/tools/Xilinx/2025.1/`）。
-- **case 拆单现状**：`items_from_members`（line 524）无历史时经 `catalog_cases`（line 494）按静态清单拆单（`inst`= `tests/inst/**/*.S` 275 例、`arch`= `tests/arch.yaml` 50 例），其余套件无目录可拆退成员级；长 case 单独成组、短 case 经 `_pack_short`（line 477）+ `SHORT_GROUP_MAX_S=900`（line 58）打包——本任务去掉打包。
-- **超时现状**：`_case_timeout`（line 458）= `max(MIN_CASE_TIMEOUT_S=60, wall × CASE_TIMEOUT_FACTOR=3)` 上钳 `member_timeout`/`MAX_CASE_TIMEOUT_S=4*3600`；首轮 `ld.o_rrii_ra` 900.07 s timeout 被掐（RTL 单 case 900 s 不够）。
-- **worker 协议**：`WorkerExecutor.run_item`（line 711）本地子进程 / 远端 scp `worker.py`+`jobs-<id>.json` 再 `ssh "cd <remote_repo> && timeout -k 10 <timeout+GRACE> python3 worker.py …"`，`cat` 回 `results-<id>.jsonl`；`_remote_timeout`（line 624）= `timeout_s + EXECUTOR_GRACE_S(120) + 60`；`l3_run.WORKER_SRC`（l3_run.py line 732）只认 `inst`/`results` artifact。
-- **主控机三组前置对应**：`make check-idl-full`（Makefile line 1659，`idl_four_way.py --platforms qemu,gem5,chipyard`）；`run_inst_tiny.py`（tests/ee-tiny，`DADAO_TEST_PROFILE=tiny --platforms qemu`）；`make check-arch`（Makefile line 2159，`run_arch.py --level all --mode {hmon,smon,umon} --platforms qemu`，DADAO_TEST_PROFILE=vast）。
+- 用例选择：优先取首轮 `cases.tsv` 里同 member 墙钟最短且 PASS 的例；无数据时取该套件按字母序第一例，并把选择依据写进日志；
+- 每组 timeout：RTL 1800 s、gem5 900 s、qemu/Linux 1800 s；实测墙钟写 `preflight.tsv`；
+- 11 组全部 fail-closed（任一 FAIL ⇒ 不派单）；结果列 `group/desc/rc/wall_s/status/log`；
+- 原「整套 IDL 274 例」「tiny+inst 全量」「check-arch 全量」三组取消，避免小时级前置与冗余。
 
 ## 范围
 
