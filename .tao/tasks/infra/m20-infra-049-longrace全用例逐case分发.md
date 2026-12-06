@@ -38,6 +38,12 @@
 5. **覆盖断言（fail-closed）**：`Σ items 的 case 数 == Σ catalog(member) 大小`；不等即 FAIL，并在 `manifest.tsv`/`coverage.tsv` 落每成员 catalog 大小与 item 数。
 6. **`idl` 成员**：按 `tests/inst` 的 case id 逐个 `--only` 拆（当前整成员 274 例）。
 
+7. **测试程序统一落到 `.dadao/tests`（用户 2026-12-06 20:39 追加）**：审计发现 4 类不在其中（picolibc 218 elfs 在 `.work/build/picolibc-tests-run`、ansibench-tiny 在 `.work/build/ansibench-tiny`、ansibench-user 在 `.work/tests/ansibench-user`、Linux 套件 728 MB 在 `.work/build/linux-suite`）：
+   - 各驱动默认 `--work-dir` 改为 `paths.test_artifacts_dir()/<name>`（picolibc-tests / ansibench-tiny / ansibench-user / linux-suite）；
+   - `manage_tests.SCOPE_MAP` 登记新目录（`clean-tests` 能清、`repro` 能覆盖）；
+   - longrace 的 prebuild / 矩阵命令里给用例传的 `--work-dir` 同步改到 `.dadao/tests/...`（组件构建仍在 `.longrace`）；
+   - 加机械门控：这些驱动的默认 work-dir 表达式里出现 `.work` ⇒ FAIL（可脚本化 grep/import 断言）。
+
 ## 验收
 
 1. dry-run 打印的 item 数 == 现场派生期望值（inst 275×3 + arch 50×3 + libc-test 367×3 + 其余套件 catalog 之和）；给出每个成员的 `catalog 大小 / item 数` 表。
@@ -45,6 +51,12 @@
 3. 抽 3 个代表成员（`user-qemu-user:libc-test`、`tiny-qemu-system:embench`、`vast-qemu-system:kselftest`）各跑 1 个单 case item，rc 与日志正确。
 4. 不再出现任何 `cases=0` 的 item（除非在 `single_case=True` 名单内）。
 5. `longrace --self-test` / `longrace_sched --self-test` 全绿；证据脚本「运行期证据目录内 `run.sh`」，正例 PASS + 注入 FAIL。
+
+## 追加验收（测试产物落点）
+
+- 4 类驱动不带 `--work-dir` 实跑单例，产物落在 `.dadao/tests/{picolibc-tests,ansibench-tiny,ansibench-user,linux-suite}`；
+- 门控可失败：把任一默认值改回 `.work` ⇒ 门控红并指名文件；还原回绿；
+- `manage_tests clean --scope tset --dry-run` 能列出新目录。
 
 ## 约束
 
