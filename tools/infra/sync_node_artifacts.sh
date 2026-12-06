@@ -149,7 +149,7 @@ for host in "${ARR[@]}"; do
             continue
         fi
         if [ "$DRY" = "1" ]; then echo "  [dry-run] rsync $f -> $host:$REMOTE_REPO/${dst%/*}/"; continue; fi
-        if rsync -a "$f" "$host:$REMOTE_REPO/${dst%/*}/" >/dev/null 2>&1; then
+        if rsync -a --checksum "$f" "$host:$REMOTE_REPO/${dst%/*}/" >/dev/null 2>&1; then
             after=$(ssh -o BatchMode=yes "$host" "md5sum '$REMOTE_REPO/$dst' | cut -d' ' -f1")
             if [ "$after" = "$src_md5" ]; then echo "  synced+md5 OK: $dst"; else echo "  md5 MISMATCH: $dst"; fail=1; fi
         else
@@ -161,7 +161,7 @@ for host in "${ARR[@]}"; do
         if [ "$DRY" = "1" ]; then echo "  [dry-run] rsync $d/ -> $host:$REMOTE_REPO/$d/"; continue; fi
         # 排除 atomic-install 的中断残留（`clang.tmp.<pid>` 之类，见过 2.4 GB）：
         # 它们不是产物，同步过去只会拖慢节点（ISS-m20-180）。
-        if rsync -a --delete "${RSYNC_EXCLUDES[@]}" "$d/" "$host:$REMOTE_REPO/$d/" >/dev/null 2>&1; then
+        if rsync -a --checksum --delete "${RSYNC_EXCLUDES[@]}" "$d/" "$host:$REMOTE_REPO/$d/" >/dev/null 2>&1; then
             echo "  synced dir: $d"
         else
             echo "  rsync FAIL (dir): $d"; fail=1
