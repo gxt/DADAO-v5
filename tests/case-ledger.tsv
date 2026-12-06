@@ -4730,9 +4730,11 @@ asm	tests/inst/11-cfx/cfx2rd_crrr_cfx.S	__CHECK_RD  22, rd5, 0x3F	1
 asm	tests/inst/11-cfx/cfxreg_deny_cfxperm.S	__CHECK_RD   1, rd5, 0x7FFFFFFFFFFFFFF7	1
 asm	tests/inst/11-cfx/cfxreg_deny_cfxperm.S	__CHECK_RD   2, rd6, 0x7FFFFFFFFFFFFFF6	1
 asm	tests/inst/11-cfx/cfxreg_deny_cfxperm.S	__CHECK_RD   3, rd6, 0x7FFFFFFFFFFFFFF7	1
+asm	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	__CHECK_MEM 4, HMON_DATA_BASE, HMON_FRAME_CAUSE_ID, 0x0000000000000080	1
 asm	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	__CHECK_RD   1, rd5, 0x7FFFFFFFFFFFFFF7	1
 asm	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	__CHECK_RD   2, rd6, 0x7FFFFFFFFFFFFFF6	1
 asm	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	__CHECK_RD   3, rd6, 0x7FFFFFFFFFFFFFF7	1
+asm	tests/inst/11-cfx/cfxtrap_deny_cfxperm.S	__CHECK_RD   5, rd6, 0x7FFFFFFFFFFFFFF7	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  29, CFXREG, 0x7B0C4005, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  30, CFXREG, 0x7B0C4045, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/escape_ciii_cfx.S	TEST_FAULT_ENC  31, CFXREG, 0x7B0C4085, rb12, TEST_DATA, rd11, 0	1
