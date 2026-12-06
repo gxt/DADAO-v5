@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..b455323
+index 0000000..ef6c609
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3482 @@
+@@ -0,0 +1,3507 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -660,6 +660,18 @@ index 0000000..b455323
 +  // target does.
 +  val escLegalLat = RegInit(false.B)
 +  val escTargetLat = RegInit(0.U(64.W))
++  // m19-chipyard-046: the CFXESC target vector is a pure function of `curCfx`
++  // and the registered cfx vector table, so latch it with the escape
++  // decision; the illegal-escape entry in `sExec` then starts at a flop.
++  val escCurrentVecLat = RegInit(0.U(64.W))
++
++  // m19-chipyard-046: `trapDenied` is also a pure function of the registered
++  // instruction/cfx state (`d.cfxHa`, `curCfx`, `runMode`, the masks), so the
++  // `trap` handoff latches it at the `sExec` boundary and `sTrap` starts at the
++  // flop.  The entry target/flush/prefetch cone then no longer starts at
++  // `curCfx` (`curCfx -> trapDenied -> entry vector -> state/fifoFlush ->
++  // prefetch/nextBeat` write enables).
++  val trapDeniedLat = RegInit(false.B)
 +
 +
 +  // TileLink puts byte k of a beat in bits [8k+7, 8k] (little-endian lanes);
@@ -2164,9 +2176,18 @@ index 0000000..b455323
 +    */
 +  def enterHmon(causeIpValue: UInt, causeOneHot: UInt, info: UInt,
 +                toCurrent: Boolean = false,
-+                headBeatValue: UInt = headBeat): Unit = {
++                targetExplicit: Boolean = false,
++                headBeatValue: UInt = headBeat,
++                vectorOverride: Option[UInt] = None): Unit = {
 +    val causeId = causeOneHot.pad(64)
-+    printf(p"WumingCore: excp cause=0x${Hexadecimal(causeId)} cause_ip=0x${Hexadecimal(causeIpValue(47, 0))} info=0x${Hexadecimal(info)} vector=0x${Hexadecimal(gewu.io.entryVector(47, 0))} cycle=${cycles}\n")
++    // m19-chipyard-046: the monitor and explicit-trap vectors are fixed-select
++    // gewu outputs (no `targetSel`/`curCfx` in their cones); `CFXESC` uses the
++    // current-cfx vector, which the caller passes latched from `sDec`.
++    val entryVec = vectorOverride.getOrElse(
++      if (toCurrent) gewu.io.entryVector
++      else if (targetExplicit) gewu.io.entryVectorExplicit
++      else gewu.io.entryVectorMonitor)
++    printf(p"WumingCore: excp cause=0x${Hexadecimal(causeId)} cause_ip=0x${Hexadecimal(causeIpValue(47, 0))} info=0x${Hexadecimal(info)} vector=0x${Hexadecimal(entryVec(47, 0))} cycle=${cycles}\n")
 +    excpValid := true.B
 +    excpTargetSel := Mux(toCurrent.B, 1.U, 0.U)
 +    excpTargetHa := 0.U
@@ -2176,12 +2197,12 @@ index 0000000..b455323
 +    // Any exception entry clears the reservation (spec/SimRISC-12「LR-SC指令」): an
 +    // `sc` after an exception handler must fail.
 +    resvValid := false.B
-+    ipNext := gewu.io.entryVector
++    ipNext := entryVec
 +    if (params.useVM) { vx.get.fetchDone := false.B }
 +    // m19-chipyard-029: the commit-cycle exceptions (cfx/trap in `sExec`)
 +    // pass the latched head beat so the entry decision does not start at the
 +    // queue mux; `qHead` cannot move between `sDec` and this point.
-+    continueAt(gewu.io.entryVector, headBeatValue)
++    continueAt(entryVec, headBeatValue)
 +  }
 +
 +  /**
@@ -2195,7 +2216,7 @@ index 0000000..b455323
 +    */
 +  def enterTrapTo(ha: UInt, causeIpValue: UInt, causeOneHot: UInt,
 +                  info: UInt): Unit = {
-+    enterHmon(causeIpValue, causeOneHot, info)
++    enterHmon(causeIpValue, causeOneHot, info, targetExplicit = true)
 +    excpTargetSel := 2.U
 +    excpTargetHa := ha
 +  }
@@ -2403,6 +2424,7 @@ index 0000000..b455323
 +        // state) so the commit cycle does not start at `curCfx`.
 +        escLegalLat := dLive.isEscape && gewu.io.escapeLegal
 +        escTargetLat := gewu.io.escapeTarget
++        escCurrentVecLat := gewu.io.currentEntryVector
 +        state := sExec
 +      }
 +    }
@@ -2442,6 +2464,9 @@ index 0000000..b455323
 +            headBeatValue = headBeatLat)
 +        }
 +      }.elsewhen(d.isTrap) {
++        // m19-chipyard-046: latch the handoff target's denial; `sTrap` must not
++        // re-derive it from `curCfx` in its entry/flush cycle.
++        trapDeniedLat := gewu.io.trapDenied
 +        // Every `trap` enters sTrap; the semihosting window (immu18[17:8] ==
 +        // 0x3FF) is the one that goes to the host responder, every other
 +        // `trap cfx_hmon` is the CFXTRAP handoff (DADAO-12「异常进入流程」).
@@ -2654,7 +2679,7 @@ index 0000000..b455323
 +          // monitor: an application frame's escape error is handled by the cfx
 +          // that issued it (cfx_power for an application).
 +          enterHmon(ip, (1.U << CFXESC_BIT).pad(64), inst.pad(64),
-+            toCurrent = true)
++            toCurrent = true, vectorOverride = Some(escCurrentVecLat))
 +        }.otherwise {
 +          finish(escTargetLat)
 +        }
@@ -2881,7 +2906,7 @@ index 0000000..b455323
 +          when(d.cfxHa === gewu.io.monitorHa) {
 +            // The target's `<mode>_cfxtrap` source mask is enforced here too
 +            // (`m17-chipyard-001`; Kaiwu-Tiny runs as `cfx_power` in hypv).
-+            when(gewu.io.trapDenied) {
++            when(trapDeniedLat) {
 +              enterHmon(ip, (1.U << CFXPERM_BIT).pad(64), ip)
 +            }.otherwise {
 +              enterHmon(ip, (1.U << CFXTRAP_BIT).pad(64), inst.pad(64))
@@ -2892,7 +2917,7 @@ index 0000000..b455323
 +            // -- ILLI, exactly as qemu does.  Only an implemented cfx with an
 +            // allocated vector reaches the generic trap path below.
 +            enterHmon(ip, (1.U << ILLI_BIT).pad(64), inst.pad(64))
-+          }.elsewhen(gewu.io.trapDenied) {
++          }.elsewhen(trapDeniedLat) {
 +            enterHmon(ip, (1.U << CFXPERM_BIT).pad(64), ip)
 +          }.otherwise {
 +            enterTrapTo(d.cfxHa, ip, (1.U << CFXTRAP_BIT).pad(64), inst.pad(64))
@@ -2902,7 +2927,7 @@ index 0000000..b455323
 +            enterHmon(ip, (1.U << ILLI_BIT).pad(64), inst.pad(64))
 +          }.elsewhen(!gewu.io.implemented) {
 +            enterHmon(ip, (1.U << CFXREG_BIT).pad(64), inst.pad(64))
-+          }.elsewhen(gewu.io.trapDenied) {
++          }.elsewhen(trapDeniedLat) {
 +            // `CFXPERM` with `cause_info` = the triggering instruction address
 +            // (`ADR-0062` D3/D4).
 +            enterHmon(ip, (1.U << CFXPERM_BIT).pad(64), ip)

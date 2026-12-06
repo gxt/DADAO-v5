@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..6e2afb4
+index 0000000..fd4231b
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2542 @@
+@@ -0,0 +1,2566 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -703,6 +703,16 @@ index 0000000..6e2afb4
 +  /** `excp_vector` of the cfx this exception entry targets: the monitor, or
 +    * the current cfx when `excp.toCurrent` is set (`DADAO-12`「异常进入流程」 step 7). */
 +  val entryVector = Output(UInt(gp.dataBits.W))
++  /** `excp_vector` of the exception-time run-mode monitor (`targetSel` 0).
++    * Separate from `entryVector` so the fault/trap entry vector has no
++    * `targetSel`/`curCfx` select in its cone (`m19-chipyard-046`). */
++  val entryVectorMonitor = Output(UInt(gp.dataBits.W))
++  /** `excp_vector` of the explicit `trap` target (`targetSel` 2), falling
++    * back to the monitor when that cfx is not implemented. */
++  val entryVectorExplicit = Output(UInt(gp.dataBits.W))
++  /** `excp_vector` of the current cfx (`CFXESC` only); the core latches it a
++    * stage early so the illegal-escape entry does not start at `curCfx`. */
++  val currentEntryVector = Output(UInt(gp.dataBits.W))
 +  /** `excp_cause_id != 0`: a frame exists (`escape` may return from it). */
 +  val frameValid = Output(Bool())
 +  val causeId = Output(UInt(gp.dataBits.W))
@@ -2072,6 +2082,14 @@ index 0000000..6e2afb4
 +      Mux(io.excp.targetSel === 2.U && explicitImplemented, hitExplicit, modeSel))
 +  private val entryIdx = PriorityEncoder(entrySel)
 +  private val entryHa = Mux1H(entrySel, gp.cfx.map(c => c.id.U(6.W)))
++  // m19-chipyard-046: the normal entry (`targetSel` 0/2) never selects the
++  // current cfx, so its vector must not carry the `hitCur`/`curImplemented`
++  // cone *or* the branch-condition-selected `targetSel`.  The core reads one
++  // of these fixed-select vectors for every fault/trap entry; only `CFXESC`
++  // (which passes `toCurrent`) keeps `entryVector`.
++  private val modeSelIdx = PriorityEncoder(modeSel)
++  private val explicitSel = Mux(explicitImplemented, hitExplicit, modeSel)
++  private val explicitIdx = PriorityEncoder(explicitSel)
 +  // The frame the core observes and `escape` returns from is the current
 +  // cfx's; an unimplemented current code has no frame (fall back to the monitor
 +  // for the traces only).
@@ -2116,6 +2134,12 @@ index 0000000..6e2afb4
 +  io.vector := vector(monitor)
 +  io.entryVector := (if (gp.modeEntry) perModeVector(entryIdx)
 +    else vector(entryIdx))
++  io.entryVectorMonitor := (if (gp.modeEntry) perModeVector(modeSelIdx)
++    else vector(modeSelIdx))
++  io.entryVectorExplicit := (if (gp.modeEntry) perModeVector(explicitIdx)
++    else vector(explicitIdx))
++  io.currentEntryVector := (if (gp.modeEntry) perModeVector(curIdx)
++    else vector(curIdx))
 +  // Trace-only: `cause_id != 0` says a frame was entered.  `escape` does **not**
 +  // use it as a validity gate (`ADR-0061` R3-D5: no frame-valid bit).
 +  io.frameValid := hasFrame
