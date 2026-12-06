@@ -96,6 +96,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         check-lit-full \
         check-run-artifacts \
         check-test-reports \
+        check-test-artifacts \
         check-temp-dirs \
         check-private-dirs \
         check-writer-guards \
@@ -333,6 +334,7 @@ help:
 	@echo "  make check-comment-refs  Report numeric section refs (§N) in code/tests/tools/docs (report-only; --check for phase B; m20-infra-022)"
 	@echo "  make check-run-artifacts  Run-directory three-piece set + .work/log new-name gate (L1; INFRA-093t)"
 	@echo "  make check-test-reports  docs/TestReports/ naming/layout + no runtime paths + snapshot marker + header four items gate (L1; m13-testcases-004)"
+	@echo "  make check-test-artifacts  Test programs/artifacts land under .dadao/tests (picolibc/ansibench/linux-suite defaults + scope registration; L1; m20-infra-049)"
 	@echo "  make check-temp-dirs  Stale task temp dirs (non-active worktree, in-use task exempt, mtime > 2 h) + stale large files (> 100 MiB) + /tmp usage > 70% gate; report only, never delete (L1; INFRA-145t/146t)"
 	@echo "  make check-private-dirs  Stale .work/private/<task-id>/ dirs (in-use task book exempt, verified/unknown/non-task + mtime > 2 h FAIL); report only, never delete (L1; m20-infra-005)"
 	@echo "  make check-writer-guards  Shared build-tree/install-root writer guard self-test: active writer refuses batch entries, replacement mid-batch FAILs, stale records cleaned, normal path unharmed + wiring assertions (L1; ISS-373)"
@@ -1328,7 +1330,7 @@ _locked-clean-work:
 # 两条排在 `check-temp-dirs` **之前**：它们在 `$DADAO_TMP`（`check_toolchain.py`
 # 默认建任务临时目录）下跑探针，先跑可让该目录 mtime 保持新鲜，避免陈旧临时
 # 目录误报；`check_k0.py`（L2）另行把 DADAO_TMP 指到自己的 scratch。
-_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-arch-self-test check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-pte-writeback check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
+_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-arch-self-test check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-pte-writeback check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-test-artifacts check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
 	@$(PYTHON) tools/infra/check_issues.py
 	@$(PYTHON) -m compileall -q tools
 	@echo "repository checks (L1): PASS"
@@ -1479,6 +1481,13 @@ check-run-artifacts:
 # `--self-test` 逐条注入可达 FAIL。`README.md` 为规则册，R1/R2/R4 不检查它。
 check-test-reports:
 	@$(PYTHON) tools/infra/check_test_reports.py
+
+# 测试程序/产物落点门控 (m20-infra-049, L1; 用户 2026-12-06 20:39): 4 类驱动
+# （picolibc-tests / ansibench-tiny / ansibench-user / linux-suite）的默认 work-dir
+# 必须在 `<test-artifacts>`（`.dadao/tests`）下、已在 manage_tests.SCOPE_MAP 登记、
+# `.dadao/tests` 顶层无未归属目录；longrace 用例 work-dir/json 不得回 `.work`。
+check-test-artifacts:
+	@$(PYTHON) tools/testcases/check_test_artifacts.py
 
 # 陈旧临时目录 / 陈旧大文件 + /tmp 占用门控 (INFRA-145t/146t, L1): 扫 `/tmp/opencode`
 # 与 `$TMPDIR/opencode` 的**直接子目录**，排除 `git worktree list` 的活动 worktree；

@@ -1325,7 +1325,8 @@ def attribute_port_gaps(case, mode):
 def main() -> int:
     ap = argparse.ArgumentParser(
         description="libc-test user-mode suite (TESTCASES-047t)")
-    ap.add_argument("--link-mode", choices=("static", "dynamic"), required=True,
+    ap.add_argument("--link-mode", choices=("static", "dynamic"),
+                    required=False,
                     help="exactly one link mode per invocation (no default)")
     ap.add_argument("--clang", default=DEFAULT_CLANG)
     ap.add_argument("--ldlld", default=DEFAULT_LDLD)
@@ -1344,6 +1345,10 @@ def main() -> int:
                          "host and abort qemu itself")
     ap.add_argument("--filter", default=None,
                     help="only cases whose id matches this regex (pilots)")
+    ap.add_argument("--list-cases", dest="list_cases", action="store_true",
+                    help="print the discovered runnable case ids (one per "
+                         "line) and exit: discovery only, nothing is built or "
+                         "run (longrace scheduling)")
     ap.add_argument("--engine", choices=gem5_se_engine.ENGINES, default="qemu",
                     help="run engine: qemu-user (default) or gem5 syscall "
                          "emulation (GEM5-021t; static ET_EXEC, or a dynamic "
@@ -1362,8 +1367,9 @@ def main() -> int:
                     help="parallel cases (default: $JOBS or 1).  Only the "
                          "per-case build/run is parallel; results are emitted "
                          "in enumeration order, so --jobs cannot change them")
-    ap.add_argument("--json-out", required=True,
-                    help="per-case JSON result file (required; relative paths "
+    ap.add_argument("--json-out", required=False,
+                    help="per-case JSON result file (required for a run; "
+                         "relative paths "
                          "resolve against the caller's CWD).  The driver also "
                          "creates <work-dir>/<UTC>-libc-test-user-<mode>/ with "
                          "run.json/run.log/meta.json (INFRA-093t)")
@@ -1372,6 +1378,36 @@ def main() -> int:
                          "--json-out with a .log extension)")
     writer_guard.add_arguments(ap)
     args = ap.parse_args()
+    if args.list_cases:
+        # Discovery only (no toolchain, no work dir, nothing built/run): the
+        # scheduler consumes this list as the member's case catalog.
+        src_root = os.path.join(abspath(args.src), "src")
+        if not os.path.isdir(src_root):
+            sys.stderr.write(f"ERROR: libc-test corpus root not found: "
+                             f"{src_root} (run 'make fetch' first)\n")
+            return 2
+        cases, _excluded, census = discover(
+            src_root, dynamic=(args.link_mode == "dynamic"))
+        if not census.get("census_ok", False):
+            sys.stderr.write("ERROR: discover() census is inconsistent\n")
+            return 2
+        selected = cases
+        if args.filter:
+            rx = re.compile(args.filter)
+            selected = [c for c in cases if rx.search(c.cid)]
+            if not selected:
+                sys.stderr.write(f"ERROR: no case matches --filter "
+                                 f"{args.filter!r}\n")
+                return 2
+        for case in selected:
+            print(case.cid)
+        return 0
+    if not args.link_mode:
+        sys.stderr.write("ERROR: --link-mode is required (static|dynamic)\n")
+        return 2
+    if not args.json_out:
+        sys.stderr.write("ERROR: --json-out is required for a run\n")
+        return 2
     # TESTCASES-085t: reap children when an external signal kills the runner
     # (must precede any spawn).
     proc_reap.install()

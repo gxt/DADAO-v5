@@ -3296,7 +3296,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(
         description="llvm-test-suite user-mode suite (TESTCASES-048t)")
     ap.add_argument("--link-mode", choices=("static", "dynamic", "both"),
-                    required=True,
+                    required=False,
                     help="one link mode per round (no default); 'both' runs "
                          "static to completion, then dynamic, over the same "
                          "enumeration snapshot")
@@ -3332,6 +3332,10 @@ def main() -> int:
     ap.add_argument("--list", action="store_true",
                     help="print scope A/B/C census and per-unit derived "
                          "configuration, build nothing")
+    ap.add_argument("--list-cases", dest="list_cases", action="store_true",
+                    help="print the discovered runnable case ids (one per "
+                         "line) and exit: discovery only, nothing is built or "
+                         "run (longrace scheduling)")
     ap.add_argument("--snapshot-runs", default=None, metavar="DIR",
                     help="opt-in: after a case's run directory is prepared "
                          "(unit copy + llvm_test_data + test glue + generated "
@@ -3340,8 +3344,9 @@ def main() -> int:
                          "(qemu-system) runs the case in this exact input "
                          "tree instead of re-deriving the preparation.  The "
                          "default (no flag) is unchanged")
-    ap.add_argument("--json-out", required=True,
-                    help="per-case JSON result file (required; relative paths "
+    ap.add_argument("--json-out", required=False,
+                    help="per-case JSON result file (required for a run; "
+                         "relative paths "
                          "resolve against the caller's CWD).  With "
                          "--link-mode both the mode suffix is appended once "
                          "(<stem>-static.json / <stem>-dynamic.json).  Each "
@@ -3356,6 +3361,42 @@ def main() -> int:
                          "corrupt the expectation of matching cases so the "
                          "normal comparison must FAIL (proves the FAIL path)")
     args = ap.parse_args()
+    if args.list_cases:
+        # Discovery only (no toolchain, no work dir, nothing built/run).
+        suite_root = abspath(args.suite_src)
+        if not os.path.isdir(suite_root):
+            sys.stderr.write(f"ERROR: llvm-test-suite source not found: "
+                             f"{suite_root} (run 'make fetch' first)\n")
+            return 2
+        cases, _excluded, census = discover(suite_root)
+        if not census.get("a_census_ok", False):
+            sys.stderr.write("ERROR: discover() scope-A census is "
+                             "inconsistent\n")
+            return 2
+        selected = cases
+        if args.only:
+            patterns = [re.compile(p) for p in args.only]
+            selected = [c for c in cases
+                        if any(p.search(c.cid) for p in patterns)]
+            if not selected:
+                sys.stderr.write(f"ERROR: no case matches --only "
+                                 f"{args.only}\n")
+                return 2
+        if args.limit is not None:
+            selected = selected[:args.limit]
+            if not selected:
+                sys.stderr.write("ERROR: --limit selected no case\n")
+                return 2
+        for case in selected:
+            print(case.cid)
+        return 0
+    if not args.link_mode:
+        sys.stderr.write("ERROR: --link-mode is required "
+                         "(static|dynamic|both)\n")
+        return 2
+    if not args.json_out:
+        sys.stderr.write("ERROR: --json-out is required for a run\n")
+        return 2
     # TESTCASES-085t: reap own-session qemu children when an external
     # SIGTERM/SIGINT/SIGHUP kills this runner (must precede any spawn).
     proc_reap.install()

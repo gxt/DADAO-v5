@@ -114,7 +114,7 @@ LLVM_SIZE = TOOLCHAIN_BIN / "llvm-size"
 QEMU = TOOLCHAIN_BIN / "qemu-system-dadao"
 
 DEFAULT_TIMEOUT = 300
-DEFAULT_WORK_DIR = REPO_ROOT / ".work" / "build" / "ansibench-tiny"
+DEFAULT_WORK_DIR = paths.test_artifacts_dir() / "ansibench-tiny"
 DEFAULT_GEM5 = REPO_ROOT / ".work" / "source" / "gem5" / "build" / "DADAO" / "gem5.opt"
 DEFAULT_GEM5_CONFIG = REPO_ROOT / ".work" / "source" / "gem5" / "configs" / "dadao" / "fs.py"
 
@@ -608,6 +608,9 @@ def main() -> int:
                     help="coremark 迭代数覆盖（跨引擎短跑用；默认沿用 CASES）")
     ap.add_argument("--only", default=None,
                     help="逗号分隔的子集（coremark,dhrystone,linpack,whetstone）")
+    ap.add_argument("--list-cases", dest="list_cases", action="store_true",
+                    help="打印可执行 case id（一行一个）后退出：只做发现，"
+                         "不构建、不执行（longrace 调度用）")
     ap.add_argument("--work-dir", default=str(DEFAULT_WORK_DIR))
     ap.add_argument("--json-out", default=None,
                     help="逐件 JSON（夜跑报告消费；含结构不适用清单）")
@@ -615,6 +618,21 @@ def main() -> int:
                     help="反例自检：改坏一条期望后重新判定，必须 FAIL")
     writer_guard.add_arguments(ap)
     args = ap.parse_args()
+
+    if args.list_cases:
+        # 只做发现（不查工具、不建目录）：longrace 的 case catalog。
+        selected = [c for c in CASES]
+        if args.only:
+            wanted = {x.strip() for x in args.only.split(",") if x.strip()}
+            unknown = wanted - {c.name for c in CASES}
+            if unknown:
+                sys.stderr.write("ansibench-tiny: ERROR: --only 未知项：%s\n"
+                                 % ", ".join(sorted(unknown)))
+                return 2
+            selected = [c for c in CASES if c.name in wanted]
+        for case in selected:
+            print(case.name)
+        return 0
 
     prof = machine_profile.load(args.profile)
     if prof.name != "tiny":

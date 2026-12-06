@@ -119,6 +119,9 @@ CROSS_FILE = PICOLIBC_SRC / "scripts" / "cross-dadao.txt"
 TEST_BUILD = REPO_ROOT / ".work" / "build" / "picolibc-tests"
 CRT0_STUB = REPO_ROOT / "tests" / "ee-tiny" / "crt0_tiny_picolibc.S"
 PICOLIBC_LDS = SYSROOT / "lib" / "picolibc_noflash.ld"
+# Test programs/artifacts live under <test-artifacts>/ (`.dadao/tests/...`), not
+# under the component build tree (user 2026-12-06 20:39).
+DEFAULT_WORK_DIR = paths.test_artifacts_dir() / "picolibc-tests"
 
 CLANG = TOOLCHAIN_BIN / "clang"
 CLANGXX = TOOLCHAIN_BIN / "clang++"
@@ -730,10 +733,15 @@ def main() -> int:
                     help="multiply every per-test time budget (default: 1 for "
                          "qemu, %g for chipyard)" % DEFAULT_TIMEOUT_SCALE)
     ap.add_argument("--jobs", type=int, default=DEFAULT_JOBS)
-    ap.add_argument("--work-dir", default=str(REPO_ROOT / ".work" / "build" / "picolibc-tests-run"))
+    ap.add_argument("--work-dir", default=str(DEFAULT_WORK_DIR))
     ap.add_argument("--only", default=None, help="comma-separated test names")
     ap.add_argument("--skip", default=None,
                     help="comma-separated test names to leave out of this run")
+    ap.add_argument("--list-cases", dest="list_cases", action="store_true",
+                    help="print the test inventory ids (one per line) and "
+                         "exit: reads the existing Meson inventory only, "
+                         "nothing is configured/built/run (longrace "
+                         "scheduling)")
     ap.add_argument("--json", default=None, help="write full per-test report JSON here")
     ap.add_argument("--force", "--no-reuse", dest="force", action="store_true",
                     help="re-run selected cases even when a .done verdict with "
@@ -743,6 +751,31 @@ def main() -> int:
     ap.add_argument("--inject-test", default="basename")
     writer_guard.add_arguments(ap)
     args = ap.parse_args()
+    if args.list_cases:
+        # Discovery only: the inventory is the authoritative test set the
+        # Meson configuration already produced.  A missing inventory is a setup
+        # error (fail closed), never a silent empty catalog.
+        tests_json = TEST_BUILD / "meson-info" / "intro-tests.json"
+        if not tests_json.is_file():
+            print(f"picolibc-tests: ERROR: test inventory not found: "
+                  f"{tests_json}\n  run the driver once (it configures Meson) "
+                  f"or 'make build-picolibc'", file=sys.stderr)
+            return 2
+        try:
+            inv, _targets = load_inventory()
+        except (OSError, ValueError) as exc:
+            print(f"picolibc-tests: ERROR: cannot read the test inventory: "
+                  f"{exc}", file=sys.stderr)
+            return 2
+        if args.skip:
+            dropped = set(args.skip.split(","))
+            inv = [e for e in inv if e["name"] not in dropped]
+        if args.only:
+            wanted = set(args.only.split(","))
+            inv = [e for e in inv if e["name"] in wanted]
+        for entry in inv:
+            print(entry["name"])
+        return 0
     prof = machine_profile.load(args.profile)
     if not machine_profile.suite_enabled(prof, "unit/picolibc"):
         print("picolibc-tests: ERROR: profile %r does not run picolibc "

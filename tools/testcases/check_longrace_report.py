@@ -9,7 +9,9 @@
    必须存在。否则 ⇒ FAIL（提示「先跑 ``make longrace``」，**不是** SKIP）。
 2. **三件套**：``manifest.tsv`` / ``meta.json`` / ``run.log`` 均存在且非空；
    ``meta.json`` 的 ``command`` / ``started_utc`` / ``finished_utc`` 非空。
-3. **结构**：``manifest.tsv`` 表头 = ``scope\tsuite\trc\tlog``，数据行 ≥1、四列、
+3. **结构**：``manifest.tsv`` 表头 = ``scope\tsuite\trc\tlog\tcatalog\titems``
+   （后两列 = 该成员 case catalog 大小与逐 case item 数，m20-infra-049），
+   数据行 ≥1、六列、
    ``rc`` 为整数（计数现场统计）。
 4. **覆盖**：必须含 :data:`REQUIRED_MEMBERS` 全集（与 ``longrace_matrix.DEFAULT_MEMBERS``
    对应；**成员条数与 scope 数一律现场统计、本文不写死**）——缺任一 ``scope:suite``
@@ -34,7 +36,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{2}$")
-HEADER = ["scope", "suite", "rc", "log"]
+HEADER = ["scope", "suite", "rc", "log", "catalog", "items"]
 
 # 成员全集真源 = tools/testcases/longrace_matrix.py（m20-infra-042 覆盖矩阵）。
 # 从矩阵现场派生，不在此写死；PENDING_DEP 成员不要求出现在longrace 报告
@@ -190,7 +192,7 @@ def _write_report(dirp: Path, rows: list[tuple[str, str, int]], *, meta: bool = 
     for scope, suite, rc in rows:
         log = logs / f"check-longrace-{suite}.log"
         log.write_text("" if suite == empty_log_for else f"{suite} rc={rc}\n")
-        lines.append(f"{scope}\t{suite}\t{rc}\t{log}")
+        lines.append(f"{scope}\t{suite}\t{rc}\t{log}\t1\t1")
     (dirp / "manifest.tsv").write_text("\n".join(lines) + "\n")
     (dirp / "run.log").write_text("longrace summary\n")
     if meta:

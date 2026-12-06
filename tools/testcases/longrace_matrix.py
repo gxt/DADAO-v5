@@ -18,8 +18,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-# 运行时默认路径（运行期目录；仓库内相对路径）。
-WORK = ".longrace/logs/tests"
+# 运行时默认路径（运行期目录；仓库内相对路径）。测试程序/产物统一落
+# `.dadao/tests`（用户 2026-12-06 20:39）；组件私有构建仍在 `.longrace`。
+WORK = ".dadao/tests/longrace-members"
+TEST_ARTIFACTS = ".dadao/tests"
 TOOLCHAIN = ".dadao/cross-toolchain/bin"
 GEM5 = ".work/source/gem5/build/DADAO/gem5.opt"
 GEM5_FAST = ".work/source/gem5/build/DADAO/gem5.fast"
@@ -89,6 +91,7 @@ class Member:
     scope_name: str = ""     # --member 覆盖时保留调用者给出的 scope
     always_run: bool = False # 独立成员：不参与单例筛选/马拉松，longrace 每次跑
     selector: str = ""       # case 选择开关（覆盖 schema 默认；tiny/user 同名套件不同）
+    single_case: bool = False  # 整个成员就是一个用例（逐一点名，禁止默认兜底）
 
     @property
     def scope(self) -> str:
@@ -104,7 +107,7 @@ def _mk(env: str, engine: str, suite: str, cmd: str, singleton_cmd: str,
         case_source: str | None = None, singleton_basis: str = "filter",
         pending_dep: str = "", pending_reason: str = "",
         scope_name: str = "", always_run: bool = False,
-        selector: str = "") -> Member:
+        selector: str = "", single_case: bool = False) -> Member:
     wd = f"{WORK}/{env}-{engine}/{suite}"
     cmd = f"mkdir -p {wd} && " + cmd
     singleton_cmd = f"mkdir -p {wd} && " + singleton_cmd
@@ -117,7 +120,7 @@ def _mk(env: str, engine: str, suite: str, cmd: str, singleton_cmd: str,
                   case_schema=case_schema, work_dir=wd,
                   pending_dep=pending_dep, pending_reason=pending_reason,
                   scope_name=scope_name, always_run=always_run,
-                  selector=selector)
+                  selector=selector, single_case=single_case)
 
 
 def _tiny_inst(engine: str, platforms: str, engine_class: str) -> Member:
@@ -254,9 +257,15 @@ def build_matrix() -> list[Member]:
     members.append(_tiny_inst("chipyard", "chipyard", "rtl"))
     members.append(_tiny_embench("chipyard", "rtl", "chipyard"))
     members.append(_tiny_picolibc("chipyard", "rtl", "chipyard"))
-    members.append(_mk("tiny", "four-way", "idl", "make check-idl-full",
-                       "make check-idl-full", "rtl", "idl-four-way", "none",
-                       case_source="", singleton_basis="member"))
+    # IDL 四方：`--only <tests/inst case id>` 逐 case 拆（m20-infra-049）。
+    # 直接调驱动（`make check-idl-full` 不接受 --only，无法逐 case 分发）；
+    # 三方平台与 jobs 与原 make 目标一致。
+    idl_cmd = ("python3 idl/tools/idl_four_way.py "
+               "--platforms qemu,gem5,chipyard --jobs 48")
+    members.append(_mk("tiny", "four-way", "idl", idl_cmd,
+                       idl_cmd + " --only ld.o_rrii_rd", "rtl",
+                       "ld.o_rrii_rd", "idl", case_source="",
+                       singleton_basis="filter", selector="--only"))
     # ---------------- vast ----------------
     members.append(_vast_arch("qemu-system", "qemu", "qemu"))
     members.append(_vast_linux("kselftest", "mm-map-fixed-noreplace",
@@ -296,7 +305,7 @@ def build_matrix() -> list[Member]:
     members.append(_mk("user", "qemu-user", "hint", hcmd, "true", "qemu",
                        "hint", "ansibench", case_source=f"{hwd}/hint.json",
                        singleton_basis="always-run", scope_name="ansibench",
-                       always_run=True))
+                       always_run=True, single_case=True))
     return members
 
 
@@ -436,14 +445,14 @@ PREBUILD_SUITES = (
              "python3 tools/linux/suite/run_suite.py --suite kselftest"
              " --task-id m20-infra-042 --initrd-mode external"
              " --only mm-map-fixed-noreplace --skip-checks"),
-     "artifacts": [PRIVATE + "/build/linux-suite/runs/*/results.json"]},
+     "artifacts": [TEST_ARTIFACTS + "/linux-suite/runs/*/results.json"]},
     {"name": "linux-ltp", "kind": "suite", "schema": "suite",
      "cmd": ("DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
              "python3 tools/linux/suite/run_suite.py --suite ltp"
              " --task-id m20-infra-042 --initrd-mode external"
              " --only ltp-fcntl01 --skip-checks"),
-     "artifacts": [PRIVATE + "/build/linux-suite/runs/*/results.json"]},
+     "artifacts": [TEST_ARTIFACTS + "/linux-suite/runs/*/results.json"]},
 )
 
 PREBUILD = PREBUILD_COMPONENTS + PREBUILD_SUITES

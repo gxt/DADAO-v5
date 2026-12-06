@@ -57,6 +57,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tomllib
 import tempfile
 import threading
 import time
@@ -98,12 +99,24 @@ _SELECTOR = {
     "inst": "--id",
     "arch": "--case",
     "libc": "--filter",
-    "llvm": "--filter",
+    "llvm": "--only",
     "embench": "--only",
     "ansibench": "--only",
     "picolibc": "--only",
     "suite": "--only",
+    "idl": "--only",
 }
+
+# 正则选择器（libc 的 --filter、llvm 的 --only、user-embench 的 --filter）：
+# 逐 case 命令必须锚定并转义，否则 '.' 之类的 case 字符会多命中别的 case。
+_REGEX_SELECTOR_SCHEMAS = frozenset({"libc", "llvm"})
+
+# 成员「列 case」的统一入口；驱动只做发现、不构建、不执行。
+CATALOG_FLAG = "--list-cases"
+CATALOG_TIMEOUT_S = 600
+
+# idl 四方成员的独立清单（与 tests/inst 的 case 全集相等，四way驱动自校验）。
+IDL_MANIFEST_REL = ("idl", "data", "idl_exec_cases.toml")
 
 
 class SchedulerError(RuntimeError):
@@ -363,10 +376,26 @@ def _rewrite_outputs(cmd: str, suffix: str) -> str:
 
 
 def _case_command(member, case: str, suffix: str) -> str | None:
+    """One command that runs **exactly** this one case.
+
+    Regex selectors (``libc --filter`` / ``llvm --only`` / user-embench
+    ``--filter``) are anchored and escaped so a case id such as
+    ``.../Fhourstones-3.1`` cannot select a second case.  A user-embench case
+    id is ``<benchmark>/<opt>`` (its JSON case unit); it is selected with
+    ``--filter '^<benchmark>$' --opt <level>``.
+    """
     flag = getattr(member, "selector", "") or _SELECTOR.get(member.case_schema)
     if flag is None:
         return None
-    cmd = member.cmd + " " + flag + " " + shlex.quote(case)
+    target = case
+    extra = ""
+    if member.case_schema == "embench" and "/" in case:
+        target, opt = case.rsplit("/", 1)
+        extra = " --opt " + shlex.quote(opt)
+    if (member.case_schema in _REGEX_SELECTOR_SCHEMAS
+            or flag == "--filter"):
+        target = "^" + re.escape(target) + "$"
+    cmd = member.cmd + " " + flag + " " + shlex.quote(target) + extra
     if member.case_schema == "inst" and "--work-dir" not in cmd:
         cmd += " --work-dir .longrace/logs/sched/work-" + suffix
     return _rewrite_outputs(cmd, suffix)
@@ -400,11 +429,20 @@ def _member_item(member, seq: int, est_s: float, member_timeout: int,
                 platform=platform)
 
 
-def catalog_cases(member, repo) -> list[str]:
-    """Derive the static case catalog for a member (user 2026-12-06)."""
-    repo = Path(repo)
+class CatalogError(RuntimeError):
+    """Fail-closed case-catalog error.
+
+    A runnable member that cannot be enumerated per case must stop the run with
+    the member name and the exact command.  There is **no** silent fallback to
+    one whole-member item: that is what used to hide 275-case members behind a
+    single timeout.
+    """
+
+
+def _static_catalog(member, repo: Path) -> list[str] | None:
+    """Case ids from an in-repo static inventory (None ⇒ ask the driver)."""
     schema = getattr(member, "case_schema", "")
-    if schema == "inst":
+    if schema in ("inst", "idl"):
         root = repo / "tests" / "inst"
         if not root.is_dir():
             return []
@@ -420,18 +458,105 @@ def catalog_cases(member, repo) -> list[str]:
             return []
         cases = data.get("cases") if isinstance(data, dict) else data
         return sorted(str(c.get("id")) for c in (cases or []) if c.get("id"))
-    return []
+    return None
+
+
+def catalog_command(member) -> str:
+    """The discovery-only command used to enumerate this member's cases."""
+    return member.cmd.rstrip() + " " + CATALOG_FLAG
+
+
+def catalog_cases(member, repo) -> list[str]:
+    """Enumerate the member's case catalog (fail-closed, user 2026-12-06).
+
+    * ``inst`` / ``idl`` — static inventory ``tests/inst/**/*.S``;
+    * ``arch``            — static ``tests/arch.yaml`` case ids;
+    * everything else    — the member's own driver with ``--list-cases``
+      (discovery only: no build, no run), so the ids are exactly the keys that
+      driver's selector accepts.
+
+    Raises :class:`CatalogError` (never returns a partial/empty list) when the
+    inventory is missing, the command fails/times out, or the ids are empty or
+    duplicated.
+    """
+    repo = Path(repo)
+    label = "%s:%s" % (member.scope, member.suite)
+    static = _static_catalog(member, repo)
+    if static is not None:
+        if not static:
+            raise CatalogError("%s: 静态 case 清单为空（schema=%r）"
+                               % (label, member.case_schema))
+        cmd = "static:%s" % (
+            "tests/inst/**/*.S" if member.case_schema in ("inst", "idl")
+            else "tests/arch.yaml")
+        ids = list(static)
+    else:
+        cmd = catalog_command(member)
+        try:
+            proc = subprocess.run(["bash", "-lc", cmd], cwd=str(repo),
+                                  capture_output=True, text=True,
+                                  timeout=CATALOG_TIMEOUT_S)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise CatalogError("%s: catalog 命令无法执行（%s），命令：$ %s"
+                               % (label, exc, cmd)) from exc
+        if proc.returncode != 0:
+            tail = ((proc.stderr or "") + (proc.stdout or "")).strip()
+            tail = " | ".join(tail.splitlines()[-3:])[:400] or "(no output)"
+            raise CatalogError(
+                "%s: %s rc=%d，命令：$ %s；输出：%s"
+                % (label, CATALOG_FLAG, proc.returncode, cmd, tail))
+        ids = [line.strip() for line in proc.stdout.splitlines()
+               if line.strip()]
+        if not ids:
+            raise CatalogError("%s: %s 输出为空（catalog 不能为空），命令：$ %s"
+                               % (label, CATALOG_FLAG, cmd))
+    dup = sorted({cid for cid in ids if ids.count(cid) > 1})
+    if dup:
+        raise CatalogError("%s: catalog 有重复 case id：%s（命令：$ %s）"
+                           % (label, ", ".join(dup[:5]), cmd))
+    return ids
+
+
+def catalog_expected(member, repo) -> int | None:
+    """Independent case count when a second in-repo source exists.
+
+    Only ``idl`` has one: the four-way driver's manifest
+    (``idl/data/idl_exec_cases.toml`` ``[[case]]``) is asserted by its own gate
+    to equal the ``tests/inst`` image set.  Comparing the two live sources
+    makes the coverage assertion able to fail on a catalog deletion.
+    """
+    if getattr(member, "case_schema", "") != "idl":
+        return None
+    path = Path(repo).joinpath(*IDL_MANIFEST_REL)
+    label = "%s:%s" % (member.scope, member.suite)
+    if not path.is_file():
+        raise CatalogError("%s: 独立清单缺失：%s" % (label, path))
+    try:
+        doc = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise CatalogError("%s: 独立清单不可读：%s（%s）"
+                           % (label, path, exc)) from exc
+    return len(doc.get("case") or [])
 
 
 def items_from_members(members, run_keys, case_history: dict,
                        member_est: dict, member_timeout,
-                       repo=None) -> list[Item]:
+                       repo=None, catalog_info: dict | None = None) -> list[Item]:
     """Build **one item per case** for the longrace run set.
 
-    ``case_history`` maps ``Member.key`` to ``[(case, wall_s|None)]`` (last wall
-    per case from a previous report's ``cases.tsv``).  A member without a usable
-    case catalog (or one that cannot select cases) becomes one member-level item
-    — the documented conservative fallback; it never silently drops a case.
+    Enumeration comes from :func:`catalog_cases` only — never from a previous
+    round's ``cases.tsv``.  ``case_history`` maps ``Member.key`` to
+    ``[(case, wall_s|None)]`` and is used **only** to seed each item's wall
+    estimate (so long cases are dispatched first); a case missing from history
+    still gets its own item.
+
+    ``catalog_info`` (optional out-param) is filled with
+    ``key -> {"catalog": n, "items": m, "single_case": bool}`` for the report.
+
+    Fail-closed: a member whose catalog cannot be obtained, or whose item count
+    does not equal its catalog size, raises :class:`CatalogError` naming the
+    member; there is no whole-member fallback (except ``single_case`` members,
+    named explicitly in the matrix).
     """
     items: list[Item] = []
     seq = 0
@@ -441,26 +566,30 @@ def items_from_members(members, run_keys, case_history: dict,
         if run_keys is not None and member.key not in run_keys:
             continue
         seq += 1
+        label = "%s:%s" % (member.scope, member.suite)
         platform = platform_of(member.engine_class, member.cmd)
         member_tmo = int(member_timeout(member))
         est = float(member_est.get(member.key, MEMBER_EST_FALLBACK_S))
-        cases = [] if member.always_run else list(case_history.get(member.key)
-                                                  or [])
-        if not cases and not member.always_run and repo is not None:
-            catalog = catalog_cases(member, repo)
-            if catalog and _SELECTOR.get(member.case_schema) is not None:
-                cases = [(case, None) for case in catalog]
-        if (member.always_run or not cases
-                or _SELECTOR.get(member.case_schema) is None):
+        if getattr(member, "single_case", False):
+            # Named in the matrix as "the whole member is exactly one case".
             items.append(_member_item(member, seq, est, member_tmo, platform))
+            if catalog_info is not None:
+                catalog_info[member.key] = {"catalog": 1, "items": 1,
+                                            "single_case": True}
             continue
-        for idx, (case, wall) in enumerate(cases, 1):
+        if repo is None:
+            raise CatalogError("%s: 缺少 repo，无法取得 case catalog" % label)
+        catalog = catalog_cases(member, repo)
+        history = dict(case_history.get(member.key) or [])
+        produced = 0
+        for idx, case in enumerate(catalog, 1):
             case_suffix = _safe(case)
             cmd = _case_command(member, case, case_suffix)
-            if cmd is None:  # unsplittable schema: keep the member as one unit
-                items.append(_member_item(member, seq, est, member_tmo,
-                                          platform))
-                break
+            if cmd is None:
+                raise CatalogError(
+                    "%s: case %r 无法构造逐 case 命令（selector 缺失；"
+                    "schema=%r）" % (label, case, member.case_schema))
+            wall = history.get(case)
             case_timeout = case_timeout_s(platform)
             items.append(Item(
                 item_id=_safe("%s-%s-c%03d-%s" % (member.scope, member.suite,
@@ -470,6 +599,20 @@ def items_from_members(members, run_keys, case_history: dict,
                 commands=[_cmd(cmd, case_timeout, kind=member.case_schema)],
                 timeout_s=case_timeout, case_schema=member.case_schema,
                 platform=platform))
+            produced += 1
+        expected = catalog_expected(member, repo)
+        if expected is not None and expected != len(catalog):
+            raise CatalogError(
+                "覆盖断言 FAIL：%s catalog=%d != 独立清单=%d"
+                % (label, len(catalog), expected))
+        if produced != len(catalog):
+            raise CatalogError(
+                "覆盖断言 FAIL：%s item cased=%d != catalog=%d"
+                % (label, produced, len(catalog)))
+        if catalog_info is not None:
+            catalog_info[member.key] = {"catalog": len(catalog),
+                                        "items": produced,
+                                        "single_case": False}
     return items
 
 
@@ -1700,18 +1843,18 @@ def case_summary(results: list[dict], items: list["Item"]) -> list[dict]:
 # 用例选择：首轮报告（2026-12-06-06）同 member 墙钟最短且 PASS 的例；无数据
 # 取该套件字母序第一例（blocked 例改取套件代表例），依据写在每组 desc 里。
 PREFLIGHT_GROUPS = [
-    {"group": "01-tiny-qemu-inst", "timeout": 1800,
+    {"group": "01-tiny-qemu-inst", "res": "idl-qemu", "timeout": 1800,
      "desc": "tiny × qemu-system × inst（IDL golden 对照）"
              " case=stm.w_rrri_rd（首轮 0.57 s PASS 最短）",
      "cmd": ("python3 idl/tools/idl_four_way.py --platforms qemu"
              " --only stm.w_rrri_rd")},
-    {"group": "02-tiny-gem5-inst", "timeout": 900,
+    {"group": "02-tiny-gem5-inst", "res": "inst-gem5-tiny", "timeout": 900,
      "desc": "tiny × gem5-fs × inst case=ldm.o_rrri_rd（首轮 0.87 s PASS 最短）",
      "cmd": ("mkdir -p .longrace/logs/preflight && DADAO_TEST_PROFILE=tiny"
              " python3 tests/ee-tiny/run_inst_tiny.py --platforms gem5"
              " --id ldm.o_rrri_rd --json-out"
              " .longrace/logs/preflight/02-tiny-gem5-inst.json")},
-    {"group": "03-tiny-chipyard-inst", "timeout": 1800,
+    {"group": "03-tiny-chipyard-inst", "res": "inst-chipyard-tiny", "timeout": 1800,
      "pair": {"config": "WumingTinyConfig"},
      "desc": "tiny × chipyard × inst case=ld.o_rrii_ra（首轮该成员 38 例全"
              " TIMEOUT、无 PASS ⇒ 取首轮观测集字母序第一例）",
@@ -1719,7 +1862,7 @@ PREFLIGHT_GROUPS = [
              " python3 tests/ee-tiny/run_inst_tiny.py --platforms chipyard"
              " --id ld.o_rrii_ra --json-out"
              " .longrace/logs/preflight/03-tiny-chipyard-inst.json")},
-    {"group": "04-vast-qemu-arch", "timeout": 1800,
+    {"group": "04-vast-qemu-arch", "res": "arch-qemu", "work": ".longrace/logs/preflight/04-arch-qemu", "timeout": 1800,
      "desc": "vast × qemu-system × arch case=arch-cache-001"
              "（首轮无 per-case 墙钟 ⇒ tests/arch.yaml 字母序第一例）",
      "cmd": ("mkdir -p .longrace/logs/preflight && DADAO_TEST_PROFILE=vast"
@@ -1727,7 +1870,7 @@ PREFLIGHT_GROUPS = [
              " --cache-model off --case arch-cache-001"
              " --work-dir .longrace/logs/preflight/04-arch-qemu"
              " --json-out .longrace/logs/preflight/04-arch-qemu.json")},
-    {"group": "05-vast-gem5-arch", "timeout": 900,
+    {"group": "05-vast-gem5-arch", "res": "arch-gem5", "work": ".longrace/logs/preflight/05-arch-gem5", "timeout": 900,
      "desc": "vast × gem5-fs × arch case=arch-cache-001（同上，无首轮墙钟）",
      "cmd": ("mkdir -p .longrace/logs/preflight && DADAO_TEST_PROFILE=vast"
              " python3 tests/arch/run_arch.py --platforms gem5 --level all"
@@ -1736,7 +1879,7 @@ PREFLIGHT_GROUPS = [
              " --gem5-config .work/source/gem5/configs/dadao/fs.py"
              " --work-dir .longrace/logs/preflight/05-arch-gem5"
              " --json-out .longrace/logs/preflight/05-arch-gem5.json")},
-    {"group": "06-vast-chipyard-arch", "timeout": 1800,
+    {"group": "06-vast-chipyard-arch", "res": "arch-chipyard", "work": ".longrace/logs/preflight/06-arch-chipyard", "timeout": 1800,
      "pair": {"config": "WumingVastConfig"},
      "desc": "vast × chipyard × arch case=arch-cache-001（同上，无首轮墙钟）",
      "cmd": ("mkdir -p .longrace/logs/preflight && DADAO_TEST_PROFILE=vast"
@@ -1746,7 +1889,7 @@ PREFLIGHT_GROUPS = [
              "simulator-chipyard.harness-WumingVastConfig"
              " --work-dir .longrace/logs/preflight/06-arch-chipyard"
              " --json-out .longrace/logs/preflight/06-arch-chipyard.json")},
-    {"group": "07-user-qemu-libc", "timeout": 1800,
+    {"group": "07-user-qemu-libc", "res": "libc-test-user", "work": ".dadao/tests/libc-test-user", "timeout": 1800,
      "desc": "user × qemu-user × libc-test case=functional/basename"
              "（首轮无该 member 数据；套件字母序首例 api/main 为 blocked，"
              "取套件代表例）",
@@ -1754,7 +1897,7 @@ PREFLIGHT_GROUPS = [
              " tests/ee-user/run_libc_test_user.py --link-mode static"
              " --engine qemu --jobs 8 --filter functional/basename"
              " --json-out .longrace/logs/preflight/07-user-qemu-libc.json")},
-    {"group": "08-user-gem5-atomic-libc", "timeout": 900,
+    {"group": "08-user-gem5-atomic-libc", "res": "libc-test-user", "work": ".dadao/tests/libc-test-user", "timeout": 900,
      "desc": "user × gem5-se-atomic × libc-test"
              " case=regression/wcsstr-false-negative（首轮 2.67 s PASS 最短）",
      "cmd": ("mkdir -p .longrace/logs/preflight && "
@@ -1763,7 +1906,7 @@ PREFLIGHT_GROUPS = [
              " --engine gem5-se --jobs 8"
              " --filter regression/wcsstr-false-negative"
              " --json-out .longrace/logs/preflight/08-user-gem5-atomic.json")},
-    {"group": "09-user-gem5-timing-libc", "timeout": 900,
+    {"group": "09-user-gem5-timing-libc", "res": "libc-test-user", "work": ".dadao/tests/libc-test-user", "timeout": 900,
      "desc": "user × gem5-se-timing × libc-test case=functional/basename"
              "（首轮无该 member 数据；取套件代表例；timing 必须带 --cycle-table）",
      "cmd": ("mkdir -p .longrace/logs/preflight && "
@@ -1772,7 +1915,7 @@ PREFLIGHT_GROUPS = [
              " tests/ee-user/run_libc_test_user.py --link-mode static"
              " --engine gem5-se --jobs 8 --filter functional/basename"
              " --json-out .longrace/logs/preflight/09-user-gem5-timing.json")},
-    {"group": "10-vast-qemu-linux", "timeout": 1800,
+    {"group": "10-vast-qemu-linux", "res": "linux-suite", "work": ".dadao/tests/linux-suite", "timeout": 1800,
      "desc": "vast × qemu-system × Linux ltp case=ltp-clock-gettime01"
              "（首轮无数据；ltp 套件字母序第一例）",
      "cmd": ("mkdir -p .longrace/logs/preflight && python3"
@@ -1780,7 +1923,7 @@ PREFLIGHT_GROUPS = [
              " --task-id m20-infra-046 --initrd-mode external --skip-checks"
              " --only ltp-clock-gettime01"
              " --json-out .longrace/logs/preflight/10-linux-qemu.json")},
-    {"group": "11-vast-gem5-linux", "timeout": 1800,
+    {"group": "11-vast-gem5-linux", "res": "linux-suite", "work": ".dadao/tests/linux-suite", "timeout": 1800,
      "desc": "vast × gem5-fs × Linux ltp case=ltp-clock-gettime01"
              "（同 10；Linux 栈按 Linux 组 1800 s）",
      "cmd": ("mkdir -p .longrace/logs/preflight && python3"
@@ -1792,6 +1935,7 @@ PREFLIGHT_GROUPS = [
 PREFLIGHT_TIMEOUT_S = 1800     # 默认组超时（每组可用 "timeout" 覆盖）
 PREFLIGHT_PAIR_WAIT_S = 120    # chipyard 共享树成对性等待（每 5 s 一次）
 PREFLIGHT_PAIR_INTERVAL_S = 5
+PREFLIGHT_WALL_NOTE = "（lane 内串行、lane 间并行；wall 不可横比）"
 
 
 def chipyard_pair_paths(repo, config: str) -> tuple[Path, Path]:
@@ -1826,11 +1970,69 @@ def wait_chipyard_pair(repo, config: str,
         time.sleep(max(0.1, float(interval)))
 
 
-def run_preflight(repo, log_dir, groups: list[dict] | None = None,
-                  timeout_s: int = PREFLIGHT_TIMEOUT_S) -> list[dict]:
-    """Run the three controller-side groups; stop at the first failure.
+def preflight_lanes(groups: list[dict]) -> dict[str, list[dict]]:
+    """Group by ``res``: same resource ⇒ same lane, executed serially."""
+    lanes: dict[str, list[dict]] = {}
+    for group in groups:
+        lanes.setdefault(group.get("res") or group["group"], []).append(group)
+    return lanes
 
-    Fail-closed: the caller must not dispatch when any row has ``rc != 0``.
+
+def preflight_resource_problems(groups: list[dict]) -> list[str]:
+    """Mechanical lane check (deterministic, user 2026-12-06 21:22).
+
+    Every group declares ``res`` (the build/work resource it exclusively uses),
+    and two groups that share the same effective ``work`` directory must be in
+    the same lane (same ``res``) — otherwise the lane scheduler would run them
+    concurrently and rewrite each other's ``libtest.a`` / suite ``image``.
+    """
+    problems: list[str] = []
+    by_work: dict[str, dict] = {}
+    for group in groups:
+        res = group.get("res")
+        if not res:
+            problems.append("preflight %s: 缺 res（无法分道）" % group["group"])
+        work = group.get("work", "")
+        if not work:
+            continue
+        other = by_work.get(work)
+        if other is not None and other.get("res") != res:
+            problems.append(
+                "preflight 资源冲突：%s 与 %s 同时使用 %s（res=%r / %r）"
+                % (other["group"], group["group"], work,
+                   other.get("res"), res))
+        by_work[work] = group
+    return problems
+
+
+def preflight_jobs(groups: list[dict], jobs: int | None = None) -> int:
+    """Bounded concurrency = number of lanes (user 2026-12-06 21:22).
+
+    ``LONGRACE_PREFLIGHT_JOBS`` or an explicit ``jobs`` may lower it but never
+    raises it above the lane count (two groups of one lane must stay serial).
+    """
+    lanes = len(preflight_lanes(groups))
+    if jobs is None:
+        raw = os.environ.get("LONGRACE_PREFLIGHT_JOBS")
+        jobs = int(raw) if raw else lanes
+    return max(1, min(int(jobs), max(1, lanes)))
+
+
+def run_preflight(repo, log_dir, groups: list[dict] | None = None,
+                  timeout_s: int = PREFLIGHT_TIMEOUT_S,
+                  jobs: int | None = None) -> list[dict]:
+    """Run the controller-side preflight groups on **resource lanes**.
+
+    Groups are bucketed by ``res``; one lane runs its groups serially, lanes run
+    in parallel (default concurrency = number of lanes, never more).  Every
+    group still runs to completion (no first-failure cancellation) and the
+    result rows stay in group order.  A runtime guard additionally fails any
+    attempt to run two groups that share a ``work`` directory at the same time
+    (``preflight 资源冲突：<A> 与 <B> 同时使用 <res>``).
+
+    Fail-closed judgment is the caller's: any row with ``rc != 0`` (a
+    ``SKIP(shared-tree-busy)`` row carries ``rc=0``) means the run must not
+    dispatch.  ``wall_s`` is only informational (lane-heavy groups look slower).
     ``GATE_LOCK`` is removed from the child env: ``make longrace`` exports the
     *longrace* lock, and a nested ``make check-arch`` would otherwise try to
     take the lock it is already running under (deadlock).
@@ -1838,50 +2040,94 @@ def run_preflight(repo, log_dir, groups: list[dict] | None = None,
     groups = PREFLIGHT_GROUPS if groups is None else groups
     log_dir = Path(log_dir)
     log_dir.mkdir(parents=True, exist_ok=True)
+    problems = preflight_resource_problems(groups)
+    if problems:
+        raise SchedulerError("；".join(problems))
+    lanes = preflight_lanes(groups)
+    jobs = preflight_jobs(groups, jobs)
+    if len(lanes) and jobs < len(lanes):
+        print("longrace-preflight: concurrency limited to %d (lanes=%d)"
+              % (jobs, len(lanes)), flush=True)
     env = {k: v for k, v in os.environ.items() if k != "GATE_LOCK"}
-    rows: list[dict] = []
-    failed = False
-    for group in groups:
-        row = {"group": group["group"], "desc": group.get("desc", ""),
-               "cmd": group["cmd"], "rc": 124, "wall_s": 0.0,
-               "log": str(log_dir / ("m20-infra-046-preflight-%s.log"
-                                     % group["group"])),
-               "status": "SKIP"}
-        if failed:
-            rows.append(row)
-            continue
+    state_lock = threading.Lock()
+    # 纵深防御：常规路径由静态断言（同 work ⇒ 同 res）与「同 res 分 lane 串行」
+    # 保证；本 active[work] 守卫只兜底（例如有人绕过分道直接并发调用）。
+    active: dict[str, str] = {}       # work dir -> running group
+    conflicts: list[str] = []
+
+    def _row(group: dict) -> dict:
+        desc = group.get("desc", "")
+        return {"group": group["group"],
+                "lane": group.get("res", ""),
+                "desc": (desc + PREFLIGHT_WALL_NOTE) if desc
+                        else PREFLIGHT_WALL_NOTE.strip("（）"),
+                "cmd": group["cmd"], "rc": 124, "wall_s": 0.0,
+                "log": str(log_dir / ("m20-infra-046-preflight-%s.log"
+                                      % group["group"])),
+                "status": "SKIP"}
+
+    def _one(group: dict) -> dict:
+        row = _row(group)
         log = Path(row["log"])
-        pair = group.get("pair")
-        if pair:
-            wait_s = float(os.environ.get("LONGRACE_PREFLIGHT_PAIR_WAIT_S",
-                                          PREFLIGHT_PAIR_WAIT_S))
-            ok, detail = wait_chipyard_pair(repo, pair["config"],
-                                            wait_s=wait_s)
-            if not ok:
-                row["status"] = "SKIP(shared-tree-busy)"
-                row["rc"] = 0
-                row["wall_s"] = 0.0
-                log.write_text("SKIP(shared-tree-busy): %s\n" % detail)
-                rows.append(row)
-                continue       # shared-tree rebuild is not a preflight FAIL
-        started = time.monotonic()
-        group_timeout = int(group.get("timeout") or timeout_s)
+        work = group.get("work", "")
+        with state_lock:
+            if work and work in active:
+                message = ("preflight 资源冲突：%s 与 %s 同时使用 %s"
+                           % (active[work], group["group"], work))
+                conflicts.append(message)
+                row["rc"] = 1
+                row["status"] = "FAIL"
+                row["desc"] += " " + message
+                log.write_text(message + "\n")
+                return row
+            if work:
+                active[work] = group["group"]
         try:
-            with log.open("w") as fh:
-                proc = subprocess.run(["bash", "-lc", group["cmd"]],
-                                      cwd=str(repo), stdout=fh,
-                                      stderr=subprocess.STDOUT, env=env,
-                                      timeout=group_timeout)
-            rc = proc.returncode
-        except subprocess.TimeoutExpired:
-            rc = 124
-        row["wall_s"] = round(time.monotonic() - started, 3)
-        row["rc"] = rc
-        row["status"] = "PASS" if rc == 0 else "FAIL"
-        rows.append(row)
-        if rc != 0:
-            failed = True
-    return rows
+            pair = group.get("pair")
+            if pair:
+                wait_s = float(os.environ.get(
+                    "LONGRACE_PREFLIGHT_PAIR_WAIT_S", PREFLIGHT_PAIR_WAIT_S))
+                ok, detail = wait_chipyard_pair(repo, pair["config"],
+                                                wait_s=wait_s)
+                if not ok:
+                    row["status"] = "SKIP(shared-tree-busy)"
+                    row["rc"] = 0
+                    row["wall_s"] = 0.0
+                    log.write_text("SKIP(shared-tree-busy): %s\n" % detail)
+                    return row   # shared-tree rebuild is not a preflight FAIL
+            started = time.monotonic()
+            group_timeout = int(group.get("timeout") or timeout_s)
+            try:
+                with log.open("w") as fh:
+                    proc = subprocess.run(["bash", "-lc", group["cmd"]],
+                                          cwd=str(repo), stdout=fh,
+                                          stderr=subprocess.STDOUT,
+                                          stdin=subprocess.DEVNULL, env=env,
+                                          timeout=group_timeout)
+                rc = proc.returncode
+            except subprocess.TimeoutExpired:
+                rc = 124
+            row["wall_s"] = round(time.monotonic() - started, 3)
+            row["rc"] = rc
+            row["status"] = "PASS" if rc == 0 else "FAIL"
+            return row
+        finally:
+            with state_lock:
+                if work:
+                    active.pop(work, None)
+
+    def _lane(lane_groups: list[dict]) -> list[dict]:
+        return [_one(group) for group in lane_groups]
+
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = [pool.submit(_lane, lane_groups)
+                   for lane_groups in lanes.values()]
+        results = [row for future in futures for row in future.result()]
+    order = {group["group"]: index for index, group in enumerate(groups)}
+    results.sort(key=lambda row: order[row["group"]])
+    if conflicts:
+        raise SchedulerError("；".join(sorted(set(conflicts))))
+    return results
 
 
 # ---------------------------------------------------------------------------
@@ -1921,11 +2167,25 @@ class _M:
     key = ("tiny-qemu-system", "embench")
     case_schema = "embench"
     case_source = "x.json"
-    cmd = "python3 runner.py --json-out .dadao/x.json"
+    cmd = "python3 cat_driver.py --json-out .dadao/x.json"
     pending_dep = ""
     always_run = False
+    single_case = False
     engine_class = "qemu"
     selector = "--only"
+
+
+def _member(**overrides):
+    """A throwaway member stand-in (only the attributes the builder reads)."""
+    base = dict(scope="selftest-x", suite="s", case_schema="embench",
+                case_source="", cmd="true", pending_dep="", always_run=False,
+                single_case=False, engine_class="qemu", selector="--only")
+    base.update(overrides)
+    obj = type("M", (), {})()
+    for key, value in base.items():
+        setattr(obj, key, value)
+    obj.key = (base["scope"], base["suite"])
+    return obj
 
 
 def cmd_selftest(args: argparse.Namespace) -> int:
@@ -1977,12 +2237,22 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    platform_of("qemu", "run_inst_tiny.py --platforms qemu")
                    == "qemu", "qemu"))
 
-    # 3) no short packing: every case is its own item; timeouts per platform.
+    # 3) one item per case, enumerated from the live catalog (never history):
+    #    timeouts per platform, estimates from history only.
+    cat_repo = base / "catalog-repo"
+    cat_repo.mkdir()
+    (cat_repo / "cat_driver.py").write_text(
+        "import sys\n"
+        "if '--list-cases' in sys.argv:\n"
+        "    for name in ('a', 'b', 'c', 'd', 'long'):\n"
+        "        print(name)\n"
+        "    sys.exit(0)\n"
+        "sys.exit(0)\n")
     hist = {_M.key: [("a", 100.0), ("b", 100.0), ("c", 100.0), ("d", 100.0),
                      ("long", 1200.0)]}
     items = items_from_members([_M()], {_M.key}, hist, {_M.key: 500},
-                               lambda m: 3600)
-    checks.append(("one item per case (5 cases => 5 items)",
+                               lambda m: 3600, repo=cat_repo)
+    checks.append(("catalog drives enumeration: 5 cases => 5 items",
                    len(items) == 5 and all(len(it.cases) == 1 for it in items),
                    "items=%d" % len(items)))
     checks.append(("no grouped item ids (no -gNNN)",
@@ -1991,14 +2261,106 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     checks.append(("qemu case timeout = 1800 s",
                    all(it.timeout_s == 1800 for it in items),
                    str(sorted({it.timeout_s for it in items}))))
-    checks.append(("unknown-wall catalog case is its own item",
-                   len(items_from_members(
-                       [_M()], {_M.key}, {},
-                       {_M.key: 500}, lambda m: 3600,
-                       repo=base / "no-catalog")) == 1, "member fallback"))
+    checks.append(("history does not decide the scope (empty history => 5)",
+                   len(items_from_members([_M()], {_M.key}, {},
+                                          {_M.key: 500}, lambda m: 3600,
+                                          repo=cat_repo)) == 5,
+                   "empty history"))
     checks.append(("case history drives long-first ordering (est)",
                    max(it.est_s for it in items) == 1200.0,
                    str([it.est_s for it in items])))
+    info: dict = {}
+    items_from_members([_M()], {_M.key}, hist, {_M.key: 500},
+                       lambda m: 3600, repo=cat_repo, catalog_info=info)
+    checks.append(("catalog_info records catalog size and item count",
+                   info.get(_M.key, {}).get("catalog") == 5
+                   and info[_M.key]["items"] == 5, str(info)))
+
+    # 3b) fail-closed catalog: a failing/empty --list-cases is an error that
+    #     names the member, the command and the rc (no whole-member fallback).
+    (cat_repo / "bad_driver.py").write_text(
+        "import sys\nsys.stderr.write('boom-catalog\\n')\nsys.exit(3)\n")
+    bad = _member(cmd="python3 bad_driver.py --json-out .dadao/x.json")
+    try:
+        items_from_members([bad], None, {}, {}, lambda m: 3600, repo=cat_repo)
+        bad_err = ""
+    except CatalogError as exc:
+        bad_err = str(exc)
+    checks.append(("failing --list-cases => CatalogError names member/command",
+                   "selftest-x:s" in bad_err
+                   and "python3 bad_driver.py" in bad_err
+                   and "rc=3" in bad_err and "boom-catalog" in bad_err,
+                   bad_err[:200]))
+    (cat_repo / "empty_driver.py").write_text("import sys\nsys.exit(0)\n")
+    empty = _member(scope="selftest-y",
+                    cmd="python3 empty_driver.py --json-out .dadao/x.json")
+    try:
+        items_from_members([empty], None, {}, {}, lambda m: 3600, repo=cat_repo)
+        empty_err = ""
+    except CatalogError as exc:
+        empty_err = str(exc)
+    checks.append(("empty --list-cases => CatalogError (catalog cannot be empty)",
+                   "selftest-y:s" in empty_err and "输出为空" in empty_err,
+                   empty_err[:160]))
+
+    # 3c) single_case members are named explicitly: one member-level item, no
+    #     catalog lookup (they carry no per-case selector by construction).
+    single = _member(scope="selftest-z", suite="hint", single_case=True,
+                     cmd="true")
+    single_items = items_from_members([single], None, {}, {},
+                                      lambda m: 3600)
+    checks.append(("single_case => exactly one member-level item",
+                   len(single_items) == 1 and not single_items[0].cases,
+                   "items=%d" % len(single_items)))
+
+    # 3d) per-case command builds exactly one case: regex selectors are
+    #     anchored/escaped; a user-embench id carries its optimisation level.
+    libc_case = _case_command(_member(case_schema="libc", selector=""),
+                              "functional/basename", "s")
+    checks.append(("libc case command anchors the regex filter",
+                   "--filter '^functional/basename$'" in libc_case,
+                   libc_case[-80:]))
+    llvm_case = _case_command(
+        _member(case_schema="llvm", selector="--only"),
+        "MultiSource/Benchmarks/Fhourstones-3.1", "s")
+    checks.append(("llvm case command anchors/escapes the id",
+                   "--only " + shlex.quote(
+                       "^" + re.escape("MultiSource/Benchmarks/Fhourstones-3.1")
+                       + "$") in llvm_case, llvm_case[-120:]))
+    ubench = _case_command(
+        _member(case_schema="embench", selector="--filter"),
+        "crc32/O2", "s")
+    checks.append(("user-embench case id => filter bench + single --opt",
+                   "--filter '^crc32$' --opt O2" in ubench, ubench[-90:]))
+
+    # 3e) coverage assertion has a reachable FAIL: the idl catalog (tests/inst)
+    #     is cross-checked against the four-way manifest; a deletion is red.
+    idl_repo = base / "idl-repo"
+    (idl_repo / "tests" / "inst" / "01").mkdir(parents=True)
+    (idl_repo / "tests" / "inst" / "01" / "x.S").write_text("main:\n")
+    (idl_repo / "tests" / "inst" / "01" / "y.S").write_text("main:\n")
+    (idl_repo / "idl" / "data").mkdir(parents=True)
+    (idl_repo / "idl" / "data" / "idl_exec_cases.toml").write_text(
+        "[[case]]\nimage = \"tests/inst/01/x.S\"\ncategory = \"x\"\n")
+    idl_member = _member(scope="tiny-four-way", suite="idl",
+                         case_schema="idl", selector="--only",
+                         cmd="python3 idl/tools/idl_four_way.py")
+    try:
+        items_from_members([idl_member], None, {}, {}, lambda m: 3600,
+                           repo=idl_repo)
+        cov_err = ""
+    except CatalogError as exc:
+        cov_err = str(exc)
+    checks.append(("coverage assertion names the member when catalog drifts",
+                   "tiny-four-way:idl" in cov_err and "覆盖断言" in cov_err
+                   and "catalog=2" in cov_err and "独立清单=1" in cov_err,
+                   cov_err[:200]))
+    # green: one [[case]] per image => no error
+    (idl_repo / "tests" / "inst" / "01" / "y.S").unlink()
+    checks.append(("coverage assertion green when catalog matches",
+                   len(items_from_members([idl_member], None, {}, {},
+                                          lambda m: 3600,
+                                          repo=idl_repo)) == 1, "1 item"))
 
     # 4) worker pool end to end: the real 116-worker table on local nodes with
     #    the real node names (static Vivado property applies unchanged).
@@ -2262,19 +2624,86 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     checks.append(("chipyard sim + gen-collateral ROM => pair ready",
                    ok_paired, detail_paired))
 
-    # 8) preflight: fail-closed (a failing group stops the remaining groups).
+    # 8) preflight: every group runs (no first-failure cancellation), order is
+    #    preserved, default concurrency = len(groups), SKIP is not FAIL.
     pf_log = base / "preflight"
-    groups = [{"group": "ok", "cmd": "true"},
-              {"group": "bad", "cmd": "false"},
-              {"group": "never", "cmd": "true"}]
+    groups = [
+        {"group": "ok", "res": "r1", "cmd": "true", "desc": "d0"},
+        {"group": "bad", "res": "r2", "cmd": "false", "desc": "d1"},
+        {"group": "later", "res": "r3", "cmd": "true", "desc": "d2"}]
     rows = run_preflight(repo, pf_log, groups=groups)
-    checks.append(("preflight group rc recorded", rows[0]["rc"] == 0,
+    checks.append(("preflight keeps group order and records rc",
+                   [r["group"] for r in rows] == ["ok", "bad", "later"]
+                   and [r["rc"] for r in rows] == [0, 1, 0],
                    str([(r["group"], r["rc"], r["status"]) for r in rows])))
-    checks.append(("failing preflight group => FAIL + later groups skipped",
-                   rows[1]["status"] == "FAIL"
-                   and rows[2]["status"] == "SKIP",
+    checks.append(("a failing group does not cancel the later groups",
+                   rows[1]["status"] == "FAIL" and rows[2]["status"] == "PASS",
                    str([(r["group"], r["status"]) for r in rows])))
-
+    checks.append(("preflight desc warns wall is not comparable",
+                   all("不可横比" in r["desc"] for r in rows),
+                   str([r["desc"] for r in rows])))
+    os.environ.pop("LONGRACE_PREFLIGHT_JOBS", None)
+    checks.append(("default preflight jobs = number of groups",
+                   preflight_jobs(groups) == len(groups),
+                   "jobs=%d groups=%d" % (preflight_jobs(groups), len(groups))))
+    slow = [{"group": "s%d" % i, "res": "slow%d" % i,
+             "cmd": "python3 -c 'import time;time.sleep(0.5)'"}
+            for i in range(3)]
+    t0 = time.monotonic()
+    run_preflight(repo, pf_log, groups=slow, jobs=1)
+    serial_wall = time.monotonic() - t0
+    t0 = time.monotonic()
+    run_preflight(repo, pf_log, groups=slow)
+    parallel_wall = time.monotonic() - t0
+    checks.append(("bounded concurrency (3x0.5 s): parallel wall < serial/2",
+                   parallel_wall * 2 < serial_wall,
+                   "serial=%.2fs parallel=%.2fs"
+                   % (serial_wall, parallel_wall)))
+    skip_repo = base / "skip-repo"
+    skip_repo.mkdir()
+    skip_rows = run_preflight(skip_repo, pf_log, groups=[
+        {"group": "pair", "res": "pair", "cmd": "true",
+         "pair": {"config": "WumingTinyConfig"}}])
+    checks.append(("SKIP(shared-tree-busy) is rc=0, not FAIL",
+                   skip_rows[0]["status"] == "SKIP(shared-tree-busy)"
+                   and skip_rows[0]["rc"] == 0,
+                   str([(r["group"], r["status"], r["rc"])
+                        for r in skip_rows])))
+    # 8b) lanes: same res => one serial lane; a shared work dir with two
+    #     different res labels is a reachable FAIL naming both groups.
+    lanes = preflight_lanes([{"group": "a", "res": "x"},
+                             {"group": "b", "res": "x"},
+                             {"group": "c", "res": "y"}])
+    checks.append(("same res => one serial lane",
+                   sorted(len(v) for v in lanes.values()) == [1, 2]
+                   and preflight_jobs([{"group": "a", "res": "x"},
+                                       {"group": "b", "res": "x"}]) == 1,
+                   str({k: [g["group"] for g in v]
+                        for k, v in lanes.items()})))
+    shared_work = str(base / "libtest-shared")
+    try:
+        run_preflight(repo, pf_log, groups=[
+            {"group": "g07", "res": "libc", "work": shared_work,
+             "cmd": "true"},
+            {"group": "g08", "res": "libc-other", "work": shared_work,
+             "cmd": "true"}])
+        lane_err = ""
+    except SchedulerError as exc:
+        lane_err = str(exc)
+    checks.append(("shared work dir with different res => FAIL names both",
+                   "g07" in lane_err and "g08" in lane_err
+                   and "同时使用" in lane_err, lane_err[:200]))
+    checks.append(("same work dir + same res => no problem",
+                   not preflight_resource_problems([
+                       {"group": "g07", "res": "libc", "work": shared_work},
+                       {"group": "g08", "res": "libc", "work": shared_work}]),
+                   "ok"))
+    checks.append(("jobs override never exceeds the lane count",
+                   preflight_jobs([{"group": "a", "res": "x"},
+                                   {"group": "b", "res": "x"}], 8) == 1,
+                   "jobs=%d" % preflight_jobs(
+                       [{"group": "a", "res": "x"},
+                        {"group": "b", "res": "x"}], 8)))
     fails = sum(0 if ok else 1 for _name, ok, _detail in checks)
     for name, ok, detail in checks:
         print("  [%s] %s (%s)" % ("PASS" if ok else "FAIL", name, detail))

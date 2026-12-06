@@ -642,9 +642,19 @@ def main() -> int:
                              "($SUITE_GEM5 / $SUITE_GEM5_CONFIG)")
     parser.add_argument("--only", action="append", default=[],
                         help="build/run only these case ids (evidence)")
+    parser.add_argument("--list-cases", dest="list_cases", action="store_true",
+                        help="print the suite definition's case ids (one per "
+                             "line) and exit: reads the in-repo suite.yaml "
+                             "only, nothing is built or run (longrace "
+                             "scheduling)")
     parser.add_argument("--skip-build", action="store_true",
                         help="reuse built binaries and the current image "
                              "(single-boot debugging only)")
+    parser.add_argument("--work-dir", default=None,
+                        help="suite work root (image/scratch/runs/build); "
+                             "default <test-artifacts>/linux-suite.  Concurrent "
+                             "runs (e.g. longrace preflight groups) must each "
+                             "pass their own, otherwise image/scratch collide")
     parser.add_argument("--reuse-kernel", action="store_true",
                         help="reuse the vmlinux already in the build tree (the "
                              "master synced it next to the image) and run the "
@@ -673,6 +683,32 @@ def main() -> int:
                         help="disable the 60 s heartbeat (slowdown comparison; "
                              "DADAO_HEARTBEAT=0 also disables it)")
     args = parser.parse_args()
+
+    if args.work_dir:
+        # One suite root per invocation (the layout functions read the env).
+        os.environ["DADAO_SUITE_ROOT"] = str(Path(args.work_dir).resolve())
+
+    if args.list_cases:
+        # Discovery only: the suite definition is in-repo data, so listing it
+        # needs no kernel build, image, or boot.
+        try:
+            suite_path = Path(args.expect) if args.expect else \
+                suite_cases.suite_yaml(args.suite)
+            cases = suite_cases.load_cases(suite_path)
+        except (SetupError, suite_cases.SuiteError) as exc:
+            print(f"run_suite: ERROR: {exc}", file=sys.stderr)
+            return 2
+        if args.only:
+            wanted = set(args.only)
+            unknown = wanted - {case.id for case in cases}
+            if unknown:
+                print(f"run_suite: ERROR: unknown case id(s) "
+                      f"{sorted(unknown)}", file=sys.stderr)
+                return 2
+            cases = [case for case in cases if case.id in wanted]
+        for case in cases:
+            print(case.id)
+        return 0
 
     guard = writer_guard.start_guard(args, [str(VMLINUX)], label="run_suite")
     rc = _run(args, guard)

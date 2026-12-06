@@ -612,6 +612,10 @@ def main():
                     help="+max-cycles budget; tripping it is a FAIL")
     ap.add_argument("--only", default=None,
                     help="comma-separated benchmark names to run (sharding)")
+    ap.add_argument("--list-cases", dest="list_cases", action="store_true",
+                    help="print the discovered benchmark case ids (one per "
+                         "line) and exit: discovery only, nothing is built or "
+                         "run (longrace scheduling)")
     ap.add_argument("--jobs", type=int, default=1,
                     help="concurrent (bench, opt) cases (default 1; the "
                          "chipyard engine wants ~cores/2)")
@@ -628,6 +632,38 @@ def main():
                          "against a wrong expected value and require FAIL")
     writer_guard.add_arguments(ap)
     args = ap.parse_args()
+    if args.list_cases:
+        # Discovery only (no toolchain, no work dir, nothing built/run).
+        embench_src = _abspath(args.embench_src)
+        src_root = os.path.join(embench_src, "src")
+        if not os.path.isdir(src_root):
+            sys.stderr.write(f"ERROR: benchmark source root not found: "
+                             f"{src_root} (run 'make fetch' first)\n")
+            return 2
+        benchmarks = discover_benchmarks(src_root)
+        if args.only:
+            wanted = [b.strip() for b in args.only.split(",") if b.strip()]
+            unknown = [b for b in wanted if b not in benchmarks]
+            if unknown:
+                sys.stderr.write("ERROR: --only names not in the corpus: %s\n"
+                                 % ", ".join(unknown))
+                return 2
+            benchmarks = [b for b in benchmarks if b in set(wanted)]
+        if not benchmarks:
+            sys.stderr.write(f"ERROR: no benchmarks found under {src_root}\n")
+            return 2
+        # One item must be one case: a case here is (benchmark, opt), and
+        # --only cannot pick an optimisation level, so a multi-level request
+        # cannot be enumerated per case (fail closed instead of emitting an id
+        # that would run several cases).
+        opts = [o.strip().lstrip("-") for o in args.opt.split(",") if o.strip()]
+        if len(opts) != 1:
+            sys.stderr.write("ERROR: --list-cases needs exactly one --opt "
+                             "level (got %r)\n" % (opts,))
+            return 2
+        for benchmark in benchmarks:
+            print(benchmark)
+        return 0
     prof = machine_profile.load(args.profile)
     if not machine_profile.suite_enabled(prof, "tset/embench"):
         sys.stderr.write("ERROR: profile %r does not run embench "

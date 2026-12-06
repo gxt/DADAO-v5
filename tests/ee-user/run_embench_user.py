@@ -507,7 +507,8 @@ def run_gem5_se_case(res, cfg, outdir):
 def main() -> int:
     ap = argparse.ArgumentParser(
         description="Embench-IoT user-mode suite (TESTCASES-046t)")
-    ap.add_argument("--link-mode", choices=("static", "dynamic"), required=True,
+    ap.add_argument("--link-mode", choices=("static", "dynamic"),
+                    required=False,
                     help="exactly one link mode per invocation (no default)")
     ap.add_argument("--clang", default=DEFAULT_CLANG)
     ap.add_argument("--ldlld", default=DEFAULT_LDLD)
@@ -527,6 +528,12 @@ def main() -> int:
                     help="only benchmarks whose name matches this regex "
                          "(pilots; the executed set is then a declared "
                          "subset, never a silent exclusion)")
+    ap.add_argument("--list-cases", dest="list_cases", action="store_true",
+                    help="print the enumerated case ids (one per line) and "
+                         "exit: discovery only, nothing is built or run.  A "
+                         "case here is (benchmark, optimisation level), so the "
+                         "id is '<benchmark>/<opt>' (select it with --filter "
+                         "^<benchmark>$ --opt <level>); longrace scheduling")
     ap.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT,
                     help="per-case timeout in seconds (124/timeout => blocked)")
     ap.add_argument("--engine", choices=gem5_se_engine.ENGINES, default="qemu",
@@ -543,8 +550,9 @@ def main() -> int:
                          "verdict)")
     ap.add_argument("--jobs", type=int, default=None,
                     help="parallel (benchmark, opt) cases (default: $JOBS or 1)")
-    ap.add_argument("--json-out", required=True,
-                    help="per-case JSON result file (required; relative paths "
+    ap.add_argument("--json-out", required=False,
+                    help="per-case JSON result file (required for a run; "
+                         "relative paths "
                          "resolve against the caller's CWD).  The driver also "
                          "creates <work-dir>/<UTC>-embench-user-<mode>/ with "
                          "run.json/run.log/meta.json (INFRA-093t)")
@@ -553,6 +561,41 @@ def main() -> int:
                          "--json-out with a .log extension)")
     writer_guard.add_arguments(ap)
     args = ap.parse_args()
+    if args.list_cases:
+        # Discovery only (no toolchain, no work dir, nothing built/run).
+        embench_src = abspath(args.embench_src)
+        src_root = os.path.join(embench_src, "src")
+        if not os.path.isdir(src_root):
+            sys.stderr.write(f"ERROR: benchmark source root not found: "
+                             f"{src_root} (run 'make fetch' first)\n")
+            return 2
+        benchmarks, _excluded = discover(src_root)
+        opts = [o.strip().lstrip("-") for o in args.opt.split(",") if o.strip()]
+        if not opts:
+            sys.stderr.write("ERROR: no optimisation levels requested\n")
+            return 2
+        if args.filter:
+            try:
+                pattern = re.compile(args.filter)
+            except re.error as exc:
+                sys.stderr.write(f"ERROR: bad --filter regex "
+                                 f"{args.filter!r}: {exc}\n")
+                return 2
+            benchmarks = [b for b in benchmarks if pattern.search(b)]
+            if not benchmarks:
+                sys.stderr.write(f"ERROR: --filter {args.filter!r} matched no "
+                                 f"benchmark\n")
+                return 2
+        for bench in benchmarks:
+            for opt in opts:
+                print(f"{bench}/{opt}")
+        return 0
+    if not args.link_mode:
+        sys.stderr.write("ERROR: --link-mode is required (static|dynamic)\n")
+        return 2
+    if not args.json_out:
+        sys.stderr.write("ERROR: --json-out is required for a run\n")
+        return 2
     # TESTCASES-085t: reap children when an external signal kills the runner
     # (must precede any spawn).
     proc_reap.install()

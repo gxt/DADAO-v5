@@ -57,7 +57,8 @@ QEMU = TOOLCHAIN / "qemu-dadao"
 DYNAMIC_LINKER = "/lib/ld-musl-dadao.so.1"
 DEFAULT_TIMEOUT = 600
 DEFAULT_GEM5_TIMEOUT = 1800
-DEFAULT_WORK = Path(".work/tests/ansibench-user")
+# Test programs/artifacts live under <test-artifacts>/ (`.dadao/tests/...`).
+DEFAULT_WORK = paths.test_artifacts_dir() / "ansibench-user"
 
 
 @dataclass(frozen=True)
@@ -320,9 +321,12 @@ def main(argv: list[str] | None = None) -> int:
                     default="static")
     ap.add_argument("--engine", choices=gem5_se_engine.ENGINES,
                     default="qemu")
-    ap.add_argument("--json-out", required=True)
+    ap.add_argument("--json-out", required=False)
     ap.add_argument("--only", default=None,
                     help="逗号分隔的声明子集（单例探查用）")
+    ap.add_argument("--list-cases", dest="list_cases", action="store_true",
+                    help="打印可执行 case id（一行一个）后退出：只做发现，"
+                         "不构建、不执行（longrace 调度用）")
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
     ap.add_argument("--gem5-timeout", type=int, default=DEFAULT_GEM5_TIMEOUT)
@@ -336,6 +340,25 @@ def main(argv: list[str] | None = None) -> int:
 
     structural_names = {name for name, _ in STRUCTURAL}
     separate_names = set(SEPARATE_MEMBERS)
+    if args.list_cases:
+        # 只做发现（不建目录、不查工具）：longrace 的 case catalog。
+        selected = [b for b in BENCHES
+                    if b.name not in structural_names
+                    and b.name not in separate_names]
+        if args.only:
+            wanted = {x.strip() for x in args.only.split(",") if x.strip()}
+            unknown = wanted - {b.name for b in BENCHES}
+            if unknown:
+                sys.stderr.write(f"ERROR: --only 未知项：{sorted(unknown)}\n")
+                return 2
+            selected = [b for b in BENCHES if b.name in wanted]
+        for bench in selected:
+            print(bench.name)
+        return 0
+    if args.json_out is None:
+        sys.stderr.write("ERROR: --json-out 是运行所需参数\n")
+        return 2
+
     selected = [b for b in BENCHES
                 if b.name not in structural_names and b.name not in separate_names]
     if args.only:

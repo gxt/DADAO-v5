@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Runtime paths of the kselftest suite (``tools/linux/suite/**``).
 
-Every suite artefact is disposable and lives under ``work_root`` (resolved by
-``tools/linux/paths.py`` from ``manifests/components.lock.toml``); nothing here
-is a repo file and no host path is written into a delivered document.  The
-*record* of a suite image is its manifest (``manifest.json`` next to the
-archive), exactly like the K6 image (``tools/linux/make_initramfs.py``).
+Every suite artefact is disposable and lives under the test-artifacts root
+(``.dadao/tests/linux-suite``, resolved by ``tools/infra/paths.py`` from
+``manifests/install-dirs.lock.toml``); nothing here is a repo file and no host
+path is written into a delivered document.  The *record* of a suite image is
+its manifest (``manifest.json`` next to the archive), exactly like the K6 image
+(``tools/linux/make_initramfs.py``).
 
-Layout (all under ``linux_build_dir().parent / "linux-suite"``):
+Layout (all under ``test_artifacts_dir() / "linux-suite"``):
 
   cc-static.sh        cross-CC wrapper: static musl link for guest programs
   hdrs/usr/include    kernel uapi headers (``make headers_install``)
@@ -20,6 +21,7 @@ Layout (all under ``linux_build_dir().parent / "linux-suite"``):
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -27,12 +29,22 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from tools.linux import paths as linux_paths  # noqa: E402
+from tools.infra import paths as install_paths  # noqa: E402
 
 
 def suite_root() -> Path:
-    """Disposable suite work root (sibling of the kernel build tree)."""
-    return linux_paths.linux_build_dir().parent / "linux-suite"
+    """Disposable suite work root: ``<test-artifacts>/linux-suite``.
+
+    Test programs/artifacts live under ``.dadao/tests`` (user 2026-12-06 20:39);
+    the kernel build tree itself stays under the component work root.
+    ``DADAO_SUITE_ROOT`` overrides it: concurrent preflight groups (or a
+    private replay) each need their own image/scratch directory, otherwise the
+    ``image/`` and ``scratch/`` trees are rewritten under each other.
+    """
+    override = os.environ.get("DADAO_SUITE_ROOT")
+    if override:
+        return Path(override).resolve()
+    return install_paths.test_artifacts_dir() / "linux-suite"
 
 
 def cc_wrapper() -> Path:

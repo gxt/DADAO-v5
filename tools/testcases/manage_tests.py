@@ -52,14 +52,20 @@ SCOPE_MAP: dict[str, list[str]] = {
     "inst": ["harness", "smoke", "inst"],
     "arch": ["arch", "m5-e2e", "probes"],
     "unit": [
-        "codegen-e2e", "codegen-m6", "elf-e2e", "elf-m6",
-        "ir-lli-diff", "lit-output", "unit",
+        "codegen-e2e", "codegen-e2e-elf", "codegen-m6", "elf-e2e", "elf-m6",
+        "ir-lli-diff", "k6-shell", "lit-output", "tiny-hmon", "unit",
     ],
     "tset": [
         "libc-test-user", "llvm-ts-user", "llvm-ts-user-050t", "embench-user",
-        "m6-embench", "libc-argv-static", "libc-argv-dynamic", "tset",
+        "m6-embench", "m6-embench-direct", "libc-argv-static",
+        "libc-argv-dynamic", "tset",
+        # 测试程序/产物统一落 `.dadao/tests`（用户 2026-12-06 20:39）：
+        "picolibc-tests", "ansibench-tiny", "ansibench-user", "linux-suite",
     ],
-    "longrace": ["longrace"],
+    "longrace": [
+        "longrace", "longrace-members", "marathon", "night", "prebuild",
+        "preflight",
+    ],
     # L2 报告/seed（m20-infra-012）：与 longrace/L3 同为只读汇总报告。
     "l2": ["l2"],
     # L3 报告（TESTCASES-083t）：与 longrace 同为只读汇总报告，不可逐字节复现。
