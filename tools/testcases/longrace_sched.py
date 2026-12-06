@@ -111,6 +111,13 @@ _SELECTOR = {
 # 逐 case 命令必须锚定并转义，否则 '.' 之类的 case 字符会多命中别的 case。
 _REGEX_SELECTOR_SCHEMAS = frozenset({"libc", "llvm"})
 
+# 平台 case 超时下发给驱动的单例预算（m20-infra-053）。这 7 个驱动把单例
+# 预算默认成 60/300/600 s，而调度器按平台给 1800/3600/7200 s；逐 case 命令
+# 不传就会被驱动自己的默认值掐死（第三轮 38 个 embench 60.0 s TIMEOUT）。
+_TIMEOUT_SCHEMAS = frozenset({"embench", "ansibench", "libc", "llvm"})
+_TIMEOUT_SCALE_SCHEMAS = frozenset({"picolibc"})
+PICOLIBC_CASE_BASE_S = 60   # picolibc 的 `--timeout-scale` 基线（每例 60 s）
+
 # ---------------------------------------------------------------------------
 # verdict 词表归一（m20-infra-052）
 #
@@ -460,6 +467,46 @@ def _rewrite_outputs(cmd: str, suffix: str,
     return new
 
 
+def _has_flag(cmd: str, flag: str) -> bool:
+    """True when ``flag`` is already an argv token (``--timeout-gem5`` ≠ it)."""
+    return re.search(r"(?:^|\s)%s(?:[=\s]|$)" % re.escape(flag), cmd) is not None
+
+
+def _gem5_timeout_flag(member) -> str:
+    """The gem5-specific budget flag of this driver (gem5 ignores --timeout)."""
+    return ("--timeout-gem5" if "run_ansibench_tiny.py" in member.cmd
+            else "--gem5-timeout")
+
+
+def _timeout_args(member) -> str:
+    """Per-case budget flag that matches the scheduler's platform timeout.
+
+    ``embench``/``ansibench``/``libc``/``llvm`` take an absolute ``--timeout``;
+    ``picolibc`` takes ``--timeout-scale`` whose baseline is 60 s per test.  On
+    gem5 the drivers read a dedicated budget (``--gem5-timeout`` /
+    ``--timeout-gem5``) instead of ``--timeout``, so that flag is aligned too.
+    An explicit same-named flag already in the base command (diagnostic/
+    override) is left untouched rather than appended a second time.
+    """
+    schema = getattr(member, "case_schema", "")
+    if schema not in _TIMEOUT_SCHEMAS and schema not in _TIMEOUT_SCALE_SCHEMAS:
+        return ""
+    platform = platform_of(member.engine_class, member.cmd)
+    budget = case_timeout_s(platform)
+    args: list[str] = []
+    if schema in _TIMEOUT_SCHEMAS:
+        if not _has_flag(member.cmd, "--timeout"):
+            args.append("--timeout %d" % budget)
+        if platform == "gem5":
+            flag = _gem5_timeout_flag(member)
+            if not _has_flag(member.cmd, flag):
+                args.append("%s %d" % (flag, budget))
+    elif not _has_flag(member.cmd, "--timeout-scale"):
+        scale = budget / float(PICOLIBC_CASE_BASE_S)
+        args.append("--timeout-scale %g" % scale)
+    return (" " + " ".join(args)) if args else ""
+
+
 def _case_command(member, case: str, suffix: str) -> str | None:
     """One command that runs **exactly** this one case.
 
@@ -467,7 +514,8 @@ def _case_command(member, case: str, suffix: str) -> str | None:
     ``--filter``) are anchored and escaped so a case id such as
     ``.../Fhourstones-3.1`` cannot select a second case.  A user-embench case
     id is ``<benchmark>/<opt>`` (its JSON case unit); it is selected with
-    ``--filter '^<benchmark>$' --opt <level>``.
+    ``--filter '^<benchmark>$' --opt <level>``.  The driver's own per-case
+    budget is aligned with the platform timeout (m20-infra-053).
     """
     flag = getattr(member, "selector", "") or _SELECTOR.get(member.case_schema)
     if flag is None:
@@ -481,6 +529,7 @@ def _case_command(member, case: str, suffix: str) -> str | None:
             or flag == "--filter"):
         target = "^" + re.escape(target) + "$"
     cmd = member.cmd + " " + flag + " " + shlex.quote(target) + extra
+    cmd += _timeout_args(member)
     if member.case_schema == "inst":
         # 逐 case 的 --id 要在**全部册**里查找；base 不含 --vectors/
         # --books-root 时驱动只扫默认册 tests/inst/01-load-store，其它册的
@@ -536,7 +585,17 @@ def _static_catalog(member, repo: Path) -> list[str] | None:
         root = repo / "tests" / "inst"
         if not root.is_dir():
             return []
-        return sorted(p.stem for p in root.rglob("*.S"))
+        stems = [p.stem for p in root.rglob("*.S")]
+        # `--id <stem>` filters **all** books.  A stem repeated across books
+        # would run two tests for one case, so it is fail-closed (m20-infra-052
+        # F3; the current inventory has 0 duplicates).
+        dup = sorted({s for s in stems if stems.count(s) > 1})
+        if dup:
+            label = "%s:%s" % (member.scope, member.suite)
+            raise CatalogError(
+                "%s: tests/inst 跨册同名 stem（--id 会双跑同一 case）：%s"
+                % (label, ", ".join(dup[:5])))
+        return sorted(stems)
     if schema == "arch":
         index = repo / "tests" / "arch.yaml"
         if not index.is_file():
@@ -2458,6 +2517,99 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    no_wd.split("--work-dir", 1)[1].split()[0]
                    != other_wd.split("--work-dir", 1)[1].split()[0],
                    "%s vs %s" % (no_wd[-60:], other_wd[-60:])))
+
+    # 3d4) m20-infra-053: per-case command carries the platform timeout into the
+    #      driver (defaults are 60/300/600 s and used to cut long cases short).
+    def _tmo_cmd(schema, cmd, case="c", engine_class="qemu", selector="--only"):
+        return _case_command(_member(case_schema=schema, cmd=cmd,
+                                     engine_class=engine_class,
+                                     selector=selector), case, "s")
+
+    for schema, ec, cmd, want in (
+            ("embench", "qemu", "python3 tests/ee-tiny/run_embench_tiny.py",
+             "--timeout 1800"),
+            ("embench", "rtl",
+             "python3 tests/ee-tiny/run_embench_tiny.py --engine chipyard",
+             "--timeout 7200"),
+            ("ansibench", "gem5",
+             "python3 tests/ee-tiny/run_ansibench_tiny.py --engine gem5",
+             "--timeout 3600"),
+            ("libc", "qemu", "python3 tests/ee-user/run_libc_test_user.py",
+             "--timeout 1800"),
+            ("llvm", "gem5",
+             "python3 tests/ee-user/run_llvm_ts_user.py --engine gem5-se",
+             "--timeout 3600")):
+        built = _tmo_cmd(schema, cmd, engine_class=ec, selector="--filter")
+        checks.append(("%s/%s per-case carries %s" % (schema, ec, want),
+                       want in built and built.count("--timeout ") == 1,
+                       built[-90:]))
+    for ec, cmd, want in (
+            ("qemu", "python3 tests/ee-tiny/run_picolibc_tests_tiny.py",
+             "--timeout-scale 30"),
+            ("rtl",
+             "python3 tests/ee-tiny/run_picolibc_tests_tiny.py"
+             " --engine chipyard", "--timeout-scale 120")):
+        built = _tmo_cmd("picolibc", cmd, engine_class=ec)
+        checks.append(("picolibc/%s per-case carries %s" % (ec, want),
+                       want in built and built.count("--timeout-scale") == 1,
+                       built[-90:]))
+    kept = _tmo_cmd("embench", "python3 x.py --timeout 99", "c", "rtl")
+    checks.append(("explicit --timeout is not appended twice",
+                   kept.count("--timeout ") == 1
+                   and "--timeout 99" in kept and "7200" not in kept,
+                   kept[-60:]))
+    g5 = _tmo_cmd("ansibench",
+                  "python3 tests/ee-tiny/run_ansibench_tiny.py --engine gem5",
+                  engine_class="gem5")
+    checks.append(("gem5 ansibench aligns its own --timeout-gem5",
+                   "--timeout-gem5 3600" in g5
+                   and "--timeout-gem5" in g5, g5[-110:]))
+    g5u = _tmo_cmd("embench",
+                   "python3 tests/ee-user/run_embench_user.py --engine gem5-se",
+                   engine_class="gem5")
+    checks.append(("gem5 user embench aligns its own --gem5-timeout",
+                   "--gem5-timeout 3600" in g5u, g5u[-110:]))
+    checks.append(("qemu member gets no gem5-specific budget",
+                   "--gem5-timeout" not in _tmo_cmd(
+                       "embench", "python3 tests/ee-user/run_embench_user.py")
+                   and "--timeout-gem5" not in _tmo_cmd(
+                       "ansibench",
+                       "python3 tests/ee-tiny/run_ansibench_tiny.py"),
+                   "qemu"))
+    for other in ("inst", "arch", "suite", "idl"):
+        built = _tmo_cmd(other, "python3 x.py")
+        checks.append(("%s gets no driver timeout flag" % other,
+                       "--timeout " not in built
+                       and "--timeout-scale" not in built, built[-50:]))
+    kept_scale = _tmo_cmd(
+        "picolibc",
+        "python3 tests/ee-tiny/run_picolibc_tests_tiny.py --timeout-scale 7",
+        "c", "rtl")
+    checks.append(("explicit --timeout-scale is not appended twice",
+                   kept_scale.count("--timeout-scale") == 1
+                   and "--timeout-scale 7" in kept_scale,
+                   kept_scale[-60:]))
+
+    # 3d5) m20-infra-053 F3: `--id` scans all books by stem; a stem repeated
+    #      across books must fail closed and name the duplicate.
+    repo_root = Path(__file__).resolve().parents[2]
+    real_stems = [p.stem for p in (repo_root / "tests" / "inst").rglob("*.S")]
+    checks.append(("tests/inst stems are globally unique (real inventory)",
+                   len(real_stems) == len(set(real_stems)),
+                   "%d stems, %d unique" % (len(real_stems),
+                                            len(set(real_stems)))))
+    dup_repo = base / "dup-stem-repo"
+    for book in ("01", "02"):
+        (dup_repo / "tests" / "inst" / book).mkdir(parents=True)
+        (dup_repo / "tests" / "inst" / book / "same.S").write_text("main:\n")
+    try:
+        catalog_cases(_member(scope="tiny-qemu-system", suite="inst",
+                              case_schema="inst", selector="--id"), dup_repo)
+        dup_err = ""
+    except CatalogError as exc:
+        dup_err = str(exc)
+    checks.append(("cross-book duplicate stem => CatalogError names it",
+                   "same" in dup_err and "同名 stem" in dup_err, dup_err[:160]))
 
     # 3d3) verdict 词表归一 + 成员判定（m20-infra-052）。
     for raw, want in (("pass", "PASS"), ("ok", "PASS"), ("PASS", "PASS"),
