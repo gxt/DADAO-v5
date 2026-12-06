@@ -21,12 +21,12 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-chipyard-020 | 4–8 h | 仿真签名 dump 批量化（去掉逐字节 hmon+tohost 往返；030 后 1.69–3.78×） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-chipyard-020 | 2026-12-06 09:34 | 4–8 h | 仿真签名 dump 批量化（去逐字节 hmon+tohost 往返） |
 | m20-infra-045 | 2026-12-06 09:10 | 3–5 h | sysroot 改名：musl→dadao-linux-musl、picolibc→dadao-unknown-elf（修误装） |
 | m20-infra-044 | 2026-12-06 07:45 | 6–8 h | longrace 首轮修复：每节点按 slots 并发 + 18 个 rc=2 + per-case 全覆盖 |
 
