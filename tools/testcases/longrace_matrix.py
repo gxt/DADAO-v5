@@ -224,9 +224,17 @@ def _vast_linux(suite: str, only: str, engine: str, engine_class: str,
         return _mk("vast", engine, suite, base, base, engine_class, only,
                    "suite", pending_dep=pending_dep,
                    pending_reason=pending_reason or "Linux 内 tset 装载器未交付")
-    base = (f"python3 tools/linux/suite/run_suite.py --suite {suite}"
-            f" --task-id m20-infra-042 --initrd-mode external --skip-checks"
-            f" --json-out {wd}.json")
+    # Node leg (m20-infra-057): the controller builds the kernel
+    # (`linux-vmlinux` prebuild, `.longrace/build/linux/vmlinux`) and syncs it;
+    # the node reuses it (`--reuse-kernel`, no shared-tree write) and builds
+    # only this case's archive in its private --work-dir.  Without the reuse
+    # flag every concurrent per-case item would rebuild `.work/build/linux`
+    # and the writer guard refuses the siblings (measured: rc=75), which is a
+    # different red than the case's own verdict.
+    base = (f"DADAO_LINUX_BUILD=.longrace/build/linux "
+            f"python3 tools/linux/suite/run_suite.py --suite {suite}"
+            f" --task-id m20-infra-042 --initrd-mode external --reuse-kernel"
+            f" --skip-checks --json-out {wd}.json")
     return _mk("vast", engine, suite, base,
                base + f" --only {only}", engine_class, only, "suite",
                pending_dep=pending_dep, pending_reason=pending_reason)

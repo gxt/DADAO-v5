@@ -12,6 +12,8 @@
 #                                                           （同上：canonical 固件）
 #   .work/build/qemu/qemu-system-dadao
 #   .work/source/gem5/build/DADAO/gem5.opt
+#   .longrace/build/linux/vmlinux              （suite 节点腿 --reuse-kernel 的内核）
+#   .dadao/tests/linux-suite/image/            （Linux 套件引导镜像；049 落点，m20-infra-057）
 #   chipyard 运行库（ISS-m20-140）：libriscv.so / libdramsim.so / libatomic.so.1*
 #     主控机在 .work/conda/chipyard/{riscv-tools/lib,lib}；节点可能在树内
 # .conda-env/…⇒ 逐节点探测后落到该节点实际用的那个根。
@@ -72,7 +74,12 @@ FILES=(
   ".longrace/build/qemu/qemu-system-dadao"
   ".longrace/source/gem5/build/DADAO/gem5.opt"
   ".longrace/build/linux/vmlinux"
-  ".longrace/build/linux-suite/image/initramfs.cpio"
+  # Linux suite boot image: the 049 delivery landing (`.dadao/tests/linux-suite`),
+  # not the retired `.longrace/build/linux-suite` copy.  `run_suite.py` boots
+  # this archive (`suite_paths.boot_image()`); md5 is verified like every FILES
+  # entry (m20-infra-057).
+  ".dadao/tests/linux-suite/image/initramfs.cpio"
+  ".dadao/tests/linux-suite/image/manifest.json"
   ".longrace/build/busybox/busybox"
 )
 # chipyard 运行库（相对 env 根）：节点 env 根逐节点探测
@@ -93,7 +100,7 @@ DIRS=(
   ".work/source/musl/lib"
   ".work/source/musl/obj"
   ".work/source/gem5/configs"
-  ".longrace/build/linux-suite/image"
+  ".dadao/tests/linux-suite/image"
 )
 [ "$TOOLCHAIN" = "1" ] && DIRS+=(".dadao/cross-toolchain/bin" ".dadao/cross-toolchain/lib")
 # `.longrace` 私有树**默认同步**（用户 2026-12-06 硬裁定）；LONGRACE_PRIVATE=0 关闭。

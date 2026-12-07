@@ -112,6 +112,46 @@ def _sha256_file(path: Path) -> str:
 # kernel image
 # ---------------------------------------------------------------------------
 
+def embedded_archive(initrd_mode: str = "embedded") -> Path:
+    """The archive ``CONFIG_INITRAMFS_SOURCE`` links into the kernel.
+
+    ``embedded``: this run's own archive — the one it is about to build, so the
+    ``.config`` (shipped inside the image, m20-linux-021) names the image it
+    will boot.
+
+    ``external``: the delivered 049 landing archive, so a per-run archive never
+    relinks the kernel (user ruling 2026-12-04).  A controller with no landing
+    archive yet embeds its own — the only rootfs it has (m20-infra-057; the K6
+    delivery archive is no longer part of the suite's boot path).
+    """
+    if initrd_mode == "external":
+        landing = suite_paths.landing_image_cpio()
+        if landing.is_file():
+            return landing
+    return suite_paths.image_cpio()
+
+
+def suite_image() -> tuple[Path, Path, str]:
+    """The boot archive ``(cpio, manifest, origin)``, fail-closed when absent.
+
+    One resolver for every mode and every caller (m20-infra-057): this run's own
+    image when it exists, otherwise the 049 landing image
+    (``<test-artifacts>/linux-suite/image``) the controller builds and the nodes
+    sync.  The K6 delivery tree (``linux_initramfs_dir()``) is no longer
+    consulted: it is a different rootfs and the nodes do not carry it.
+    """
+    cpio, manifest, origin = suite_paths.boot_image()
+    if not cpio.is_file():
+        expected = suite_paths.landing_image_cpio()
+        raise SetupError(
+            f"suite boot image missing: expected the 049 landing archive at "
+            f"{expected} (this run's own image would be {cpio}) — build it on "
+            f"the controller with 'python3 tools/linux/suite/run_suite.py "
+            f"--suite <suite> --only <case>', and sync it to a node with "
+            f"'tools/infra/sync_node_artifacts.sh <nodes>'")
+    return cpio, manifest, origin
+
+
 def kernel_image_config(initrd_mode: str = "embedded") -> int:
     """Land the suite image's config slice in the shared build tree.
 
@@ -123,9 +163,9 @@ def kernel_image_config(initrd_mode: str = "embedded") -> int:
 
     ``embedded`` (the historical mode) points ``CONFIG_INITRAMFS_SOURCE`` at the
     suite archive, so every different archive relinks vmlinux.  ``external``
-    keeps the K6 delivery archive embedded (the fallback rootfs) and the suite
-    archive is handed to the boot as ``-initrd``: one kernel, one archive at a
-    time, no relink when the archive changes (user ruling 2026-12-04).
+    keeps the delivered archive built in as the fallback rootfs and hands the
+    run's archive to the boot as ``-initrd``: one kernel, one archive at a
+    time, no relink when a per-run archive changes (user ruling 2026-12-04).
     """
     if not (BUILD / ".config").is_file():
         rc = subprocess.call([sys.executable,
@@ -133,15 +173,9 @@ def kernel_image_config(initrd_mode: str = "embedded") -> int:
                               "--jobs", JOBS])
         if rc != 0:
             return rc
-    if initrd_mode == "external":
-        embedded = linux_paths.linux_initramfs_dir() / "initramfs.cpio"
-        if not embedded.is_file():
-            raise SetupError(f"{embedded} not found — run "
-                             "'make linux-initramfs' (the embedded fallback)")
-        source = embedded
-    else:
-        cpio = suite_paths.image_cpio()
-        source = cpio
+    source = embedded_archive(initrd_mode)
+    print(f"[INFO] kernel built-in initramfs: {source} "
+          f"(initrd-mode={initrd_mode})", flush=True)
     lines = config_pins.config_lines(build_suite.CONFIG_PINS) + [
         SUITE_SHELL_LINE,
         SUITE_TMPFS_LINE,
@@ -159,11 +193,18 @@ def restore_default_initramfs() -> None:
     built from this tree (e.g. ``make check-linux-k6``) embed the suite rootfs:
     the gate would then boot ``suite_init`` and report 19 false failures.  The
     suite owns that mutation, so it also reverts it — always, success or not.
+
+    This is the shared tree's *K6 default*, not the suite's boot image: the
+    suite itself no longer reads this path (m20-infra-057), so a missing K6
+    archive never blocks a suite run — it only leaves the tree at the suite
+    archive until the K6 image is built again.
     """
     k6_cpio = linux_paths.linux_initramfs_dir() / "initramfs.cpio"
     if not k6_cpio.is_file():
-        print("[WARN] no K6 initramfs archive to restore "
-              f"({k6_cpio}); the build tree keeps the suite image", flush=True)
+        print("[WARN] no K6 delivery initramfs to restore the shared build tree "
+              f"to ({k6_cpio}); the suite itself does not use it — build one "
+              "with 'make linux-initramfs' if a later K6 gate needs it",
+              flush=True)
         return
     rc = defconfig.apply_config_lines([f'CONFIG_INITRAMFS_SOURCE="{k6_cpio}"'])
     print(f"[INFO] shared build tree: CONFIG_INITRAMFS_SOURCE -> K6 image (rc={rc})",
@@ -173,9 +214,9 @@ def restore_default_initramfs() -> None:
 def build_kernel(cpio_sha: str, initrd_mode: str = "embedded") -> int:
     """Build vmlinux when the *embedded* archive or the image itself changed.
 
-    ``cpio_sha`` is the archive linked into the kernel (the suite archive in
-    embedded mode, the K6 fallback in external mode).  Switching the runtime
-    archive in external mode never changes it, so no relink happens.
+    ``cpio_sha`` is the archive linked into the kernel.  In both modes it is the
+    delivered suite archive (049 landing image, m20-infra-057), so rebuilding a
+    per-run archive in external mode never relinks vmlinux.
     """
     record = suite_paths.suite_root() / KERNEL_RECORD
     if record.is_file() and VMLINUX.is_file():
@@ -251,7 +292,10 @@ def boot(host_timeout: int,
     # Default stays the install root, so the day the kernel decodes the bitmap
     # this override can be dropped without touching the suite.
     if not VMLINUX.is_file():
-        raise SetupError(f"{VMLINUX} missing — build the kernel first")
+        raise SetupError(
+            f"{VMLINUX} missing — build the kernel (`make linux-vmlinux`) or "
+            f"run a node leg with --reuse-kernel against the synced kernel "
+            f"(DADAO_LINUX_BUILD points at the tree it lives in)")
     if platform == "gem5":
         # gem5 FS (atomic) boots the same firmware/kernel/initrd as qemu; its
         # semihosting console defaults to stdout, so the reader below sees the
@@ -533,19 +577,14 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
             print("[INFO] build/image: skipped on request", flush=True)
 
         external = getattr(args, "initrd_mode", "embedded") == "external"
-        suite_cpio = suite_paths.image_cpio()
         if reuse:
-            # Node leg: the master built this image *and* the vmlinux that
-            # embeds it; touching the kernel build tree here would need the
-            # kernel source tree (olddefconfig) and would re-embed the image.
-            # The image itself may still be (re)built here (e.g. `--only`);
-            # node runs pass --skip-build and reuse the synced archive.
+            # Node leg: the master built the vmlinux and the delivered image;
+            # touching the kernel build tree here would need the kernel source
+            # tree (olddefconfig) and would re-embed the image.  The image
+            # itself may still be (re)built here (e.g. `--only`); node runs
+            # pass --skip-build and reuse the synced archive.
             if not args.skip_build:
                 make_image.build_image(cases=group)
-            elif not suite_cpio.is_file():
-                raise SetupError(f"{suite_cpio} missing — build "
-                                 f"the suite image first")
-            cpio_sha = _sha256_file(suite_cpio)
             print("[INFO] kernel: reused the synced vmlinux on request",
                   flush=True)
         else:
@@ -557,17 +596,22 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
                 raise SetupError(f"config slice did not apply (rc={rc})")
             if not args.skip_build:
                 make_image.build_image(cases=group)
-            elif not suite_cpio.is_file():
-                raise SetupError(f"{suite_cpio} missing — build "
-                                 f"the suite image first")
-            cpio_sha = _sha256_file(suite_cpio)
-            embedded_cpio = suite_cpio if not external else (
-                linux_paths.linux_initramfs_dir() / "initramfs.cpio")
-            embedded_sha = _sha256_file(embedded_cpio)
-            rc = build_kernel(embedded_sha,
+            embedded = embedded_archive(getattr(args, "initrd_mode", "embedded"))
+            if not embedded.is_file():
+                raise SetupError(
+                    f"kernel initramfs {embedded} not found — build the suite "
+                    f"image first (m20-infra-057: the suite no longer embeds "
+                    f"the K6 delivery archive)")
+            rc = build_kernel(_sha256_file(embedded),
                               getattr(args, "initrd_mode", "embedded"))
             if rc != 0:
                 raise SetupError(f"kernel build failed (rc={rc})")
+        # Resolve after the build: a run that built its own archive boots
+        # *that* one; a --skip-build node leg boots the synced 049 landing
+        # archive.  One resolver for both, fail-closed when neither exists.
+        suite_cpio, _image_manifest, image_origin = suite_image()
+        cpio_sha = _sha256_file(suite_cpio)
+        print(f"[INFO] suite image: {suite_cpio} ({image_origin})", flush=True)
         if guard is not None and not reuse:
             # The kernel build above is this run's own write; make it the new
             # baseline so finish() only catches a *foreign* mid-run change.
@@ -756,6 +800,10 @@ def _run(args, guard=None) -> int:
         counts: dict[str, int] = {}
         for record in records:
             counts[record["verdict"]] = counts.get(record["verdict"], 0) + 1
+        # The manifest of the archive this run actually booted (own image or the
+        # synced 049 landing one) — never the per-run ``image/`` blindly, which
+        # a node leg with a private --work-dir does not have (m20-infra-057).
+        _image_cpio, image_manifest, image_origin = suite_image()
         results = {
             "format": 1,
             "generated_at": _dt.datetime.now().isoformat(timespec="seconds"),
@@ -767,8 +815,10 @@ def _run(args, guard=None) -> int:
                        "sha256": _sha256_file(VMLINUX),
                        "reused": bool(args.reuse_kernel)},
             "image": {"cpio_sha256": boots[-1]["cpio_sha256"],
-                      "manifest_sha256": (_sha256_file(suite_paths.image_manifest())
-                                          if suite_paths.image_manifest().is_file()
+                      "origin": image_origin,
+                      "path": str(_image_cpio),
+                      "manifest_sha256": (_sha256_file(image_manifest)
+                                          if image_manifest.is_file()
                                           else None)},
             "idle_timeout": IDLE_TIMEOUT,
             "boots": boots,
@@ -783,9 +833,9 @@ def _run(args, guard=None) -> int:
         # reason that has nothing to do with it (F-R1).  ``suite_checks`` uses
         # this snapshot when it exists; the live file stays the fallback for
         # runs made before snapshots existed.
-        if suite_paths.image_manifest().is_file():
+        if image_manifest.is_file():
             (run_dir / "image-manifest.json").write_text(
-                suite_paths.image_manifest().read_text(encoding="utf-8"),
+                image_manifest.read_text(encoding="utf-8"),
                 encoding="utf-8")
         results_text = json.dumps(results, indent=2, sort_keys=True) + "\n"
         results_path.write_text(results_text, encoding="utf-8")
