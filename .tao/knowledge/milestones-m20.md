@@ -26,7 +26,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-infra-060 | 2026-12-07 20:10 | 1–2 h | 报告一致性：qemu-user libc 墙钟全 0 + embench case id 跨引擎不一致 |
 | m20-testcases-067 | 2026-12-07 20:10 | 4–6 h | gem5 实测墙钟（llvm-ts 排除 5 个、ansibench 排除 nbench） |
 | m20-infra-057 | 2026-12-07 18:30 | 1–2 h | Linux 套件 initramfs 路径对齐 049 落点（ltp 31 + kselftest 10 红因） |
 
@@ -34,6 +33,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-060 | 2026-12-07 20:47 | 报告一致性：qemu-user libc 墙钟回传 + embench canonical id（`embench/<bench>-<opt>`）+ 跨引擎 id 集合断言 |
 | m20-infra-058 | 2026-12-07 20:45 | chipyard 引擎路径绝对化（修 +loadmem 相对路径打不开 → 140 例 blocked） |
 | m20-infra-059 | 2026-12-07 20:45 | 平台 case 超时扩为 qemu 2h / gem5 4h / RTL 8h（picolibc scale 120/480） |
 | m20-testcases-065 | 2026-12-07 20:30 | gem5 失败 triage：34 例 = D19/E6/G9、归并 9 根因（stat 布局、timing fork、dup3、pmem caches、pcompress2 等） |
