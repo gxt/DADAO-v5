@@ -26,6 +26,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-064 | 2026-12-07 21:18 | 1 h | `inst`/`arch` 逐 case 命令也带平台超时（对齐 3h/6h/9h） |
 | m20-gem5-022 | 2026-12-07 20:55 | 3–5 h | gem5 SE stat 布局 128→144 B（nlink 64-bit）+ doDup3 fd 顺序（7 例） |
 | m20-gem5-023 | 2026-12-07 20:55 | 3–5 h | gem5 timing fork（num-threads=1 EAGAIN）+ t64 completeIfetch 断言（11 例） |
 | m20-gem5-024 | 2026-12-07 20:55 | 4–6 h | gem5 FS timing+D-cache 与 cfx_pmem DMA 不一致 / pcompress2 CFX11（4 例） |
