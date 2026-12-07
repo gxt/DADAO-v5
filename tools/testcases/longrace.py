@@ -1502,6 +1502,19 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
             "  liveness: worker_dead=%s node_unreachable=%s heartbeat_lost=%s"
             % (live.get("worker_dead", 0), live.get("node_unreachable", 0),
                live.get("heartbeat_lost", 0)))
+    if "ssh_mux" in sched_report:
+        transport = sched_report.get("transport") or {}
+        sched_lines.append(
+            "  startup transport: ssh_mux=%s spawn_max_per_node=%s "
+            "connection_closed=%s ssh_refused_total=%s registered=%s/%s "
+            "startup_ready_s=%s"
+            % (str(sched_report.get("ssh_mux")).lower(),
+               sched_report.get("spawn_max_per_node"),
+               transport.get("connection_closed", 0),
+               transport.get("total", 0),
+               sched_report.get("registered"),
+               sched_report.get("workers_expected"),
+               sched_report.get("startup_ready_s")))
     dist = sched_report.get("case_wall_distribution") or {}
     if dist:
         sched_lines.append(

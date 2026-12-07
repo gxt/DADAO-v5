@@ -80,6 +80,17 @@ import case_ids  # noqa: E402  (canonical embench case id, m20-infra-060)
 import l3_run  # noqa: E402  (node inventory + worker protocol single source)
 import node_corpora  # noqa: E402  (corpus list shared with sync_node_repo.sh)
 
+
+def _env_int(name: str, default: int) -> int:
+    """Env override for the startup knobs (evidence injection, m20-infra-065)."""
+    raw = os.environ.get(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
 # --- 固定 worker 数（用户 2026-12-06）：静态属性，不查 Vivado 进程 ------------
 VIVADO_NODES = frozenset({"server207", "server208", "zzx202"})
 WORKER_DIVISOR_VIVADO = 4
@@ -101,6 +112,34 @@ MAX_WORKER_RESTARTS = 3            # 断开的 worker 最多重启次数（防�
 WORKER_RESTART_DELAY_S = 2.0
 MONITOR_INTERVAL_S = 0.5
 MAX_CASE_ATTEMPTS = 3              # 同一 case 最多重派次数（判死重入队）
+
+# --- worker 启动并发 + ssh 连接复用（m20-infra-065，用户 2026-12-07）---------
+# 节点 sshd 默认 ``MaxStartups 10:30:100``：10 并发 ssh 0 失败、20 并发 3/4
+# 失败（m20-infra-061 复核实测）。046 的 worker 池每节点同时起 16–20 条
+# ssh，正好压在 sshd 认证阶段的并发上限上（``Connection closed``）。对策：
+#   * 连接复用（优先）：每节点预建 ceil(workers/8) 条 ControlMaster
+#     （sshd ``MaxSessions`` 默认 10，一条连接最多 10 条会话），worker 的
+#     持久 ssh 会话按序号分摊 ⇒ 20 worker 只 3 次握手；
+#   * 分批兜底：每节点同时最多 SPAWN_MAX_PER_NODE 个「已发起未注册」的
+#     worker，其余排队（复用建不起来时仍不超过 sshd 的安全并发）；
+#   * 开关都可被环境变量覆盖，证据脚本据此注入旧行为（20 并发/关复用）。
+SPAWN_MAX_PER_NODE = _env_int("LONGRACE_SPAWN_MAX_PER_NODE", 6)
+SSH_MUX = _env_int("LONGRACE_SSH_MUX", 1) != 0
+SSH_MUX_PERSIST_S = _env_int("LONGRACE_SSH_MUX_PERSIST_S", 600)
+# sshd 默认 MaxSessions=10：一条 ControlMaster 连接最多承载 10 条会话。
+# 20 worker/节点的节点需要 3 条 mux 连接（≤8 会话/连接），仍只 3 次握手。
+MUX_SESSIONS_PER_MASTER = max(1, _env_int("LONGRACE_MUX_SESSIONS_PER_MASTER", 8))
+# ControlPath 是 unix socket，路径上限 ~108 字节；默认落在本次 run 目录。
+# 仓库路径过长（如深目录 worktree）时可用 LONGRACE_CM_DIR 指到短目录。
+CM_DIR = os.environ.get("LONGRACE_CM_DIR") or ""
+# sshd 认证阶段被拒 / mux 会话超限时 ssh 客户端写进 stderr 的固定串。
+_TRANSPORT_ERROR_MARKERS = {
+    "connection_closed": ("Connection closed", "Connection reset by peer"),
+    # mux 会话超过 sshd MaxSessions 时客户端报这两个（必须计数，不得靠重试掩盖）
+    "mux_refused": ("Session open refused by peer",
+                    "administratively prohibited"),
+    "kex": ("kex_exchange_identification", "ssh_exchange_identification"),
+}
 
 # 任务项可选中的 case 选择开关（与 longrace_matrix 的 case_schema 对齐）。
 _SELECTOR = {
@@ -1253,6 +1292,11 @@ class Worker:
     registered: bool = False         # sent its first ``ready``
     stderr_log: str = ""
     alive: bool = True
+    transport_errors: int = 0        # ssh 握手被拒次数（启动阶段，m20-infra-065）
+    stderr_offset: int = 0           # 本次 spawn 的 stderr 起始偏移（只数新增）
+    spawn_slot: bool = False         # 持有本节点的启动并发名额
+    spawn_started: float = 0.0
+    mux_index: int = 0               # 本 worker 复用的 ControlMaster 序号
 
 
 @dataclass
@@ -1272,6 +1316,9 @@ class Node:
     deaths: int = 0
     requeues: int = 0
     lane_waits: int = 0                          # lane-serialized deferrals
+    transport_errors: int = 0        # 本节点 ssh 握手被拒次数（m20-infra-065）
+    ssh_mux: bool = False            # 本节点至少一条 ControlMaster 就绪
+    mux_ready: set = field(default_factory=set)   # 就绪的 master 序号
     worker_records: list = field(default_factory=list)
 
 
@@ -1285,7 +1332,9 @@ class Scheduler:
                  stagger_s: float = 0.15, reach_probe=None,
                  pid_probe=None, node_probe_interval: float | None = None,
                  node_lost_wait_s: float | None = None,
-                 startup_barrier_s: float = 20.0):
+                 startup_barrier_s: float = 20.0,
+                 spawn_max_per_node: int | None = None,
+                 ssh_mux: bool | None = None):
         self.repo = Path(repo)
         self.run_id = _safe(run_id)
         self.nodes = nodes
@@ -1294,6 +1343,16 @@ class Scheduler:
         self.miss_limit = max(1, int(miss_limit))
         self.remote_repo = (remote_repo or l3_run.REMOTE_REPO).rstrip("/")
         self.stagger_s = max(0.0, float(stagger_s))
+        # 启动并发（m20-infra-065）：只约束远程节点（sshd 侧限制）；本地
+        # 子进程没有 MaxStartups 问题，但统一走同一门控便于自检。
+        self.spawn_gate = max(1, int(SPAWN_MAX_PER_NODE
+                                     if spawn_max_per_node is None
+                                     else spawn_max_per_node))
+        self.ssh_mux = bool(SSH_MUX if ssh_mux is None else ssh_mux)
+        self.spawn_sems = {node.name: threading.Semaphore(self.spawn_gate)
+                           for node in nodes}
+        self.transport_counts = {"total": 0, "connection_closed": 0,
+                                 "mux_refused": 0, "kex": 0}
         # Startup barrier (fair share): do not dispatch until every worker has
         # registered (or the deadline passes), so all 116 workers get >=1 case
         # before any worker takes a second one.
@@ -1327,12 +1386,17 @@ class Scheduler:
         self.root = self.repo / ".longrace" / "logs" / "sched" / self.run_id
         self.root.mkdir(parents=True, exist_ok=True)
         self.rel = ".longrace/logs/sched/%s" % self.run_id
+        self.cm_dir = Path(CM_DIR) if CM_DIR else (self.root / "cm")
+        if self.ssh_mux:
+            self.cm_dir.mkdir(parents=True, exist_ok=True)
         self.worker_script = self.root / "worker_pool.py"
         self.worker_script.write_text(worker_pool_source())
         for node in nodes:
             for idx in range(node.workers):
                 worker = Worker(worker_id="%s-w%02d" % (node.name, idx),
-                                node=node, index=idx)
+                                node=node, index=idx,
+                                mux_index=(idx % self._mux_count(node)
+                                           if self.ssh_mux else 0))
                 worker.stderr_log = str(
                     self.root / ("worker-%s.stderr.log" % worker.worker_id))
                 node.worker_records.append(worker)
@@ -1364,9 +1428,157 @@ class Scheduler:
         self.timeline.append(row)
 
     # -- worker lifecycle ---------------------------------------------------
+    def _mux_count(self, node: Node) -> int:
+        """ControlMasters per node: sshd MaxSessions=10 limits one connection."""
+        if not self.ssh_mux:
+            return 0
+        return max(1, (node.workers + MUX_SESSIONS_PER_MASTER - 1)
+                   // MUX_SESSIONS_PER_MASTER)
+
+    def _mux_socket(self, node: Node, idx: int = 0) -> str:
+        return str(self.cm_dir / ("%s-%d.sock" % (node.name, idx)))
+
+    def _ssh_opts(self, node: Node, idx: int = 0) -> list[str]:
+        """Mux options for master *idx* of *node* when that master is up."""
+        if not (self.ssh_mux and idx in node.mux_ready):
+            return []
+        return ["-o", "ControlMaster=auto",
+                "-o", "ControlPath=" + self._mux_socket(node, idx),
+                "-o", "ControlPersist=%d" % SSH_MUX_PERSIST_S]
+
+    def _start_one_master(self, node: Node, idx: int) -> bool:
+        sock = self._mux_socket(node, idx)
+        if len(sock) > 100:      # unix socket path limit; fall back to batching
+            with self.lock:
+                self._event_locked("ssh_master", node=node.name, index=idx,
+                                   ok=False, reason="control_path_too_long",
+                                   path=sock)
+            return False
+        try:
+            check = subprocess.run(
+                ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+                 "-o", "ControlPath=" + sock, "-O", "check", node.name],
+                capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            check = None
+        if check is not None and check.returncode == 0:
+            return True
+        try:                     # stale socket from a dead master: clear it
+            Path(sock).unlink()
+        except OSError:
+            pass
+        log = self.root / ("ssh-master-%s-%d.log" % (node.name, idx))
+        with open(log, "a") as fh:
+            try:
+                proc = subprocess.run(
+                    ["ssh", "-o", "BatchMode=yes",
+                     "-o", "ConnectTimeout=10", "-o", "ControlMaster=yes",
+                     "-o", "ControlPath=" + sock,
+                     "-o", "ControlPersist=%d" % SSH_MUX_PERSIST_S,
+                     "-fN", node.name],
+                    stdout=fh, stderr=fh, timeout=60)
+                rc = proc.returncode
+            except (OSError, subprocess.TimeoutExpired):
+                rc = 1
+        with self.lock:
+            self._event_locked("ssh_master", node=node.name, index=idx,
+                               ok=rc == 0, rc=rc)
+        return rc == 0
+
+    def _ensure_ssh_master(self, node: Node) -> bool:
+        """Establish the node's ControlMasters (ceil(workers/8), max 3/节点).
+
+        A single master is capped by sshd ``MaxSessions`` (default 10), so 20
+        workers/node need 3 connections (<=8 sessions each).  Each connection
+        is one handshake: below ``MaxStartups 10`` even for 20 workers.
+        """
+        if node.transport == "local" or not self.ssh_mux:
+            return False
+        ok = 0
+        for idx in range(self._mux_count(node)):
+            if self._start_one_master(node, idx):
+                node.mux_ready.add(idx)
+                ok += 1
+        node.ssh_mux = ok > 0
+        return node.ssh_mux
+
+    def _close_ssh_masters(self) -> None:
+        if not self.ssh_mux:
+            return
+        for node in self.nodes:
+            if node.transport == "local":
+                continue
+            for idx in range(self._mux_count(node)):
+                sock = self._mux_socket(node, idx)
+                try:
+                    subprocess.run(
+                        ["ssh", "-o", "BatchMode=yes",
+                         "-o", "ControlPath=" + sock, "-O", "exit",
+                         node.name],
+                        capture_output=True, text=True, timeout=20)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+                try:
+                    Path(sock).unlink()
+                except OSError:
+                    pass
+
+    def _acquire_spawn_slot(self, worker: Worker) -> bool:
+        """Wait for a per-node startup slot (released on ``ready``/exit)."""
+        sem = self.spawn_sems.get(worker.node.name)
+        if sem is None:
+            return True
+        while True:
+            if sem.acquire(timeout=1.0):
+                with self.lock:
+                    worker.spawn_slot = True
+                    worker.spawn_started = self._now()
+                return True
+            with self.lock:
+                if (self.aborted
+                        or worker.status in ("stopped", "failed", "lost")
+                        or not worker.node.available):
+                    return False
+
+    def _release_spawn_slot(self, worker: Worker) -> None:
+        sem = self.spawn_sems.get(worker.node.name)
+        if sem is None:
+            return
+        with self.lock:
+            if not worker.spawn_slot:
+                return
+            worker.spawn_slot = False
+        sem.release()
+
+    def _count_transport_errors(self, worker: Worker) -> int:
+        """Count *this spawn's* ssh refusals in the worker stderr log."""
+        try:
+            with open(worker.stderr_log, errors="replace") as fh:
+                fh.seek(worker.stderr_offset)
+                text = fh.read()
+        except OSError:
+            return 0
+        counts = {cat: sum(text.count(marker) for marker in markers)
+                  for cat, markers in _TRANSPORT_ERROR_MARKERS.items()}
+        n = sum(counts.values())
+        if n:
+            with self.lock:
+                worker.transport_errors += n
+                worker.node.transport_errors += n
+                self.transport_counts["total"] += n
+                for cat, c in counts.items():
+                    if c:
+                        self.transport_counts[cat] += c
+                self._event_locked("transport_error", worker=worker.worker_id,
+                                   node=worker.node.name, count=n,
+                                   detail={cat: c for cat, c in counts.items()
+                                           if c})
+        return n
+
     def _spawn(self, worker: Worker) -> subprocess.Popen:
         node = worker.node
         err = open(worker.stderr_log, "a")
+        worker.stderr_offset = err.tell()
         if node.transport == "local":
             cmd = [sys.executable, str(self.worker_script), str(self.root),
                    worker.worker_id]
@@ -1378,7 +1590,8 @@ class Scheduler:
                    % (self.remote_repo, shlex.quote(node.name),
                       self.hb_interval, self.miss_limit, self.rel, self.rel,
                       worker.worker_id))
-            cmd = [*l3_run.SSH, node.name, run]
+            cmd = [*l3_run.SSH, *self._ssh_opts(node, worker.mux_index),
+                   node.name, run]
             env = None
         env = dict(env) if env is not None else dict(os.environ)
         env["LONGRACE_NODE"] = node.name
@@ -1395,13 +1608,17 @@ class Scheduler:
         if node.transport == "local":
             return
         remote_dir = "%s/%s" % (self.remote_repo, self.rel)
-        proc = l3_run._ssh(_host_dict(node), "mkdir -p %s" % remote_dir)
+        proc = subprocess.run(
+            [*l3_run.SSH, *self._ssh_opts(node), node.name,
+             "mkdir -p %s" % remote_dir],
+            capture_output=True, text=True, timeout=120)
         if proc.returncode != 0:
             raise SchedulerError("%s: mkdir 远端 run 目录失败 rc=%d %s"
                                  % (node.name, proc.returncode,
                                     (proc.stderr or proc.stdout).strip()[:160]))
         scp = subprocess.run(
             ["scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+             *self._ssh_opts(node),
              str(self.worker_script), "%s:%s/" % (node.name, remote_dir)],
             capture_output=True, text=True, timeout=120)
         if scp.returncode != 0:
@@ -1922,7 +2139,11 @@ class Scheduler:
                     worker.remote_pid = None
                 self._event_locked("worker_ready", worker=worker.worker_id,
                                    node=worker.node.name,
-                                   pid=msg.get("pid"))
+                                   pid=msg.get("pid"),
+                                   startup_s=round(
+                                       now - worker.spawn_started, 3)
+                                   if worker.spawn_started else None)
+            self._release_spawn_slot(worker)
             self._serve_next(worker)
         elif op == "hb":
             with self.lock:
@@ -1990,9 +2211,12 @@ class Scheduler:
                 if status == "lost" or not worker.node.available:
                     self.lock.wait(1.0)
                     continue
+            if not self._acquire_spawn_slot(worker):
+                return
             try:
                 worker.proc = self._spawn(worker)
             except OSError as exc:
+                self._release_spawn_slot(worker)
                 with self.lock:
                     worker.last_hb = self._now()
                     self._event_locked("spawn_failed",
@@ -2027,6 +2251,12 @@ class Scheduler:
             err_h = getattr(worker.proc, "_lrh_stderr", None)
             if err_h is not None:
                 err_h.close()
+            refused = self._count_transport_errors(worker)
+            if refused:
+                print("check-longrace: WARNING — %s ssh 握手被拒 %d 次"
+                      "（见 %s）" % (worker.worker_id, refused,
+                                    worker.stderr_log), flush=True)
+            self._release_spawn_slot(worker)
             # EOF without a stop: classify with the real probes (node + pid).
             self._liveness(worker, "eof")
             with self.lock:
@@ -2102,7 +2332,11 @@ class Scheduler:
         self._monitor_stop = threading.Event()
         with self.lock:
             self.submit(items)
-        self._push_scripts()
+        try:
+            self._push_scripts()
+        except Exception:
+            self._close_ssh_masters()
+            raise
         threads = [threading.Thread(target=self._worker_main,
                                     args=(worker,),
                                     name="pool-%s" % worker.worker_id,
@@ -2113,10 +2347,14 @@ class Scheduler:
         monitor = threading.Thread(target=self._monitor, name="pool-monitor",
                                    daemon=True)
         monitor.start()
-        for thread in threads:
-            thread.join()
-        self._monitor_stop.set()
-        monitor.join(timeout=2.0)
+        try:
+            for thread in threads:
+                thread.join()
+            self._monitor_stop.set()
+            monitor.join(timeout=2.0)
+        finally:
+            # Never leave a multiplexing master (or its socket) behind.
+            self._close_ssh_masters()
         if self.aborted:
             raise SchedulerError(self.aborted)
         report = self.report()
@@ -2132,6 +2370,12 @@ class Scheduler:
         remote = [n for n in self.nodes if n.transport != "local"]
         if not remote:
             return
+        # Connection reuse first: one ControlMaster per node, so the workers'
+        # persistent ssh sessions share a single handshake (m20-infra-065).
+        if self.ssh_mux:
+            with ThreadPoolExecutor(
+                    max_workers=max(1, min(8, len(remote)))) as pool:
+                list(pool.map(self._ensure_ssh_master, remote))
         with ThreadPoolExecutor(max_workers=max(1, min(8, len(remote)))) as pool:
             futures = [pool.submit(self._push_worker_script, node)
                        for node in remote]
@@ -2167,7 +2411,10 @@ class Scheduler:
                     "unreachable_count": node.unreachable_count,
                     "parked": len(node.parked),
                     "deaths": node.deaths, "requeues": node.requeues,
-                    "lane_waits": node.lane_waits})
+                    "lane_waits": node.lane_waits,
+                    "ssh_mux": node.ssh_mux,
+                    "ssh_masters": len(node.mux_ready),
+                    "transport_errors": node.transport_errors})
             workers = []
             for worker in self.workers:
                 workers.append({
@@ -2188,13 +2435,23 @@ class Scheduler:
                     "heartbeat_lost": worker.heartbeat_lost,
                     "worker_lost": worker.worker_lost,
                     "near_timeout": worker.near_timeout,
-                    "requeues": worker.requeues})
+                    "requeues": worker.requeues,
+                    "transport_errors": worker.transport_errors})
+            ready_times = [e["t"] for e in self.timeline
+                           if e["event"] == "worker_ready"]
             return {"scheduler": "worker-pool",
                     "heartbeat_interval_s": self.hb_interval,
                     "heartbeat_miss_limit": self.miss_limit,
                     "heartbeat_dead_after_s": (self.hb_interval
                                                * self.miss_limit),
                     "workers_expected": len(self.workers),
+                    "registered": sum(1 for w in self.workers
+                                      if w.registered),
+                    "startup_ready_s": (round(max(ready_times), 3)
+                                        if ready_times else None),
+                    "ssh_mux": self.ssh_mux,
+                    "spawn_max_per_node": self.spawn_gate,
+                    "transport": dict(self.transport_counts),
                     "wall_s": elapsed,
                     "queue_depth_max": self.queue_depth_max,
                     "queue_remaining": len(self.pending),
@@ -3116,6 +3373,44 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    all({"worker_id", "node", "hb_count", "heartbeat_age_s",
                         "cases_done", "longest_case_s", "last_case"}
                        <= set(w) for w in pool_report["workers"]), "fields"))
+    checks.append(("startup transport fields reported (m20-infra-065)",
+                   pool_report.get("spawn_max_per_node") == SPAWN_MAX_PER_NODE
+                   and pool_report.get("registered") == 116
+                   and isinstance(pool_report.get("startup_ready_s"), float)
+                   and (pool_report.get("transport") or {}).get(
+                       "connection_closed") == 0,
+                   "cap=%s registered=%s closed=%s"
+                   % (pool_report.get("spawn_max_per_node"),
+                      pool_report.get("registered"),
+                      (pool_report.get("transport") or {}).get(
+                          "connection_closed"))))
+    # Spawn gate really blocks: 3rd concurrent handshake waits for a slot.
+    gate_sched = Scheduler(resolve_nodes("gate:local@8"), repo,
+                           "selftest-spawn-gate", heartbeat_interval=5,
+                           stagger_s=0.0, spawn_max_per_node=2)
+    gate_w = gate_sched.workers
+    got = {}
+    held = (gate_sched._acquire_spawn_slot(gate_w[0])
+            and gate_sched._acquire_spawn_slot(gate_w[1]))
+    gate_th = threading.Thread(
+        target=lambda: got.setdefault("r",
+                                      gate_sched._acquire_spawn_slot(gate_w[2])),
+        daemon=True)
+    gate_th.start()
+    gate_th.join(0.3)
+    blocked = gate_th.is_alive() and "r" not in got
+    gate_sched._release_spawn_slot(gate_w[0])
+    gate_th.join(2.0)
+    checks.append(("spawn gate caps concurrent handshakes (3rd waits)",
+                   held and blocked and got.get("r") is True,
+                   "held=%s blocked=%s acquired_after_release=%s"
+                   % (held, blocked, got.get("r"))))
+    gate_sched._release_spawn_slot(gate_w[1])
+    gate_sched._release_spawn_slot(gate_w[2])
+    checks.append(("startup knobs honor constructor override",
+                   gate_sched.spawn_gate == 2 and gate_sched.ssh_mux is True,
+                   "gate=%d mux=%s" % (gate_sched.spawn_gate,
+                                       gate_sched.ssh_mux)))
     checks.append(("case-level wall recorded for every result",
                    all(isinstance(r.get("wall_s"), float)
                        and r["wall_s"] > 0 for r in pool_report["results"]),
