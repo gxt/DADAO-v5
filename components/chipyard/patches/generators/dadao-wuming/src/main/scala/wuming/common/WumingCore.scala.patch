@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..ef6c609
+index 0000000..ee4bf84
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3507 @@
+@@ -0,0 +1,3522 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -706,7 +706,6 @@ index 0000000..ef6c609
 +  val d = RegInit(0.U.asTypeOf(chiselTypeOf(dLive)))
 +  val srcA = RegInit(0.U(64.W))
 +  val srcB = RegInit(0.U(64.W))
-+  val readCLat = RegInit(0.U(64.W))
 +
 +  // ---- cfx register file access (m12-019, ADR-0053) -----------------------
 +  // The address decode, the authority check and the read data live in `gewu`;
@@ -799,11 +798,22 @@ index 0000000..ef6c609
 +  // m19-chipyard-023: the block loops read *one element ahead* (the element
 +  // written back this cycle is the previous cycle's read) and `cs` reads its
 +  // third source in `sExec`; both use the port that is otherwise free there.
++  // m19-chipyard-047: the semi's third operand used to be read on the C slot
++  // in `sDec` (`descLive.cEn`/`.cIdx`).  That single `state === sDec` select
++  // kept the whole `qHead -> qBeat(qHead) -> curOff -> instIdx -> qDesc ->
++  // descLive` cone on the C-port address/data nets, and the *same* `readC`
++  // net is the store element source in `sMreq` — the reported
++  // `qHead -> memData/D` family.  The value the semi needs is the registered
++  // instruction's third operand, so the read moves to `sExec` (the C slot is
++  // free there: it only carries `cs`/the FMA third source) and `semiArg` is
++  // taken from `readC` in the same cycle.  No cycle is added: `sDec` never
++  // consumed the value except through the `sExec` latch, and nothing writes
++  // the operand array between the two stages.
 +  val rEn = VecInit(Seq(
 +    inCopy || inCls || state === sDec || (state === sExec && (d.isCopy || d.isCls)),
 +    state === sDec,
-+    (state === sDec && descLive.cEn) || state === sCs || state === sFmaSrc ||
-+      r2ElemReq || (state === sExec && d.isCs)))
++    state === sCs || state === sFmaSrc || r2ElemReq ||
++      (state === sExec && (d.isCs || d.isSemi))))
 +  // m19-chipyard-023: a narrow `lr` needs its destination's old value for the
 +  // byte/half/word merge.  It is read in `sDec` on the free B slot (the base
 +  // is the only other operand) and held in `lrOld`, so the write-back mux no
@@ -817,14 +827,15 @@ index 0000000..ef6c609
 +        Mux(inCopy, (copySrcStart + copyIdx + 1.U)(5, 0), d.srcAIdx))),
 +    Mux(state === sDec, Mux(descLive.lrNarrow, descLive.ldDst, descLive.bIdx),
 +      d.srcBIdx),
-+    Mux(r2ElemReq, r2ElemIdx, Mux(state === sDec, descLive.cIdx, d.srcCIdx))))
++    // m19-chipyard-047: no `sDec` term (the semi C read is in `sExec`).
++    Mux(r2ElemReq, r2ElemIdx, d.srcCIdx)))
 +  val rBank = VecInit(Seq(
 +    Mux(state === sDec, descLive.aBank,
 +      Mux(inCls, WumingBank.RF,
 +        Mux(inCopy, copySrcBankL, d.srcABank))),
 +    Mux(state === sDec, Mux(descLive.lrNarrow, descLive.ldBank, descLive.bBank),
 +      d.srcBBank),
-+    Mux(r2ElemReq, r2ElemBank, Mux(state === sDec, descLive.cBank, d.srcCBank))))
++    Mux(r2ElemReq, r2ElemBank, d.srcCBank)))
 +
 +  // Assign each bank's ports in slot order (A -> B -> C) and return the data
 +  // each slot sees.  `ord` is the slot's position among the enabled requests
@@ -1504,7 +1515,10 @@ index 0000000..ef6c609
 +  fpArith.io.mode := WumingRoundMode.fromFcsr(fcsr.io.mode)
 +  fpArith.io.a := srcA
 +  fpArith.io.b := srcB
-+  fpArith.io.c := readCLat
++  // m19-chipyard-047: this unit ignores `c` (only `a`/`b` are used); the
++  // former `readCLat` register existed solely for the semi third operand,
++  // which is now read in `sExec` straight into `semiArg`.
++  fpArith.io.c := 0.U(64.W)
 +
 +  // ---- divide / root / remainder (m12-chipyard-014) ----------------------
 +  // The three multi-cycle operations share one unit: `start` is asserted for
@@ -2417,7 +2431,6 @@ index 0000000..ef6c609
 +        d := dLive
 +        srcA := srcALive
 +        srcB := readB
-+        readCLat := readC
 +        // m19-chipyard-029: freeze the queue-head beat for the commit cycle.
 +        headBeatLat := headBeat
 +        // m19-chipyard-029: latch the escape decision/target (registered cfx
@@ -2474,7 +2487,9 @@ index 0000000..ef6c609
 +        // immediate holds only the tag.  rd16 arrives on the r0 read port (see
 +        // WumingDecoder), the parameter pointer rb16 on r2.
 +        semiOp := srcA(7, 0)
-+        semiArg := readCLat
++        // m19-chipyard-047: the C slot is read here (the port is free in
++        // `sExec` for a semi) instead of in `sDec`.
++        semiArg := readC
 +        semiPc := ip
 +        semiIsHost := d.isSemi
 +        state := sTrap
@@ -3374,7 +3389,7 @@ index 0000000..ef6c609
 +    printf(p"WumingCore: exec ip=0x${Hexadecimal(ip(47, 0))} inst=0x${Hexadecimal(inst)} cycle=${cycles}\n")
 +  }
 +  when(state === sExec && d.isSemi) {
-+    printf(p"WumingCore: semihost ip=0x${Hexadecimal(ip(47, 0))} op=0x${Hexadecimal(srcA(7, 0))} arg=0x${Hexadecimal(readCLat)} ret=rd${semiRetReg} cycle=${cycles}\n")
++    printf(p"WumingCore: semihost ip=0x${Hexadecimal(ip(47, 0))} op=0x${Hexadecimal(srcA(7, 0))} arg=0x${Hexadecimal(readC)} ret=rd${semiRetReg} cycle=${cycles}\n")
 +  }
 +  when(state === sSemi && io.semi.resp.valid) {
 +    printf(p"WumingCore: semihost 0x${Hexadecimal(semiOp)} -> rd${semiRetReg}=0x${Hexadecimal(io.semi.resp.value)} cycle=${cycles}\n")
