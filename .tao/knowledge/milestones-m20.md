@@ -26,13 +26,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-gem5-022 | 2026-12-07 20:55 | 3–5 h | gem5 SE stat 布局 128→144 B（nlink 64-bit）+ doDup3 fd 顺序（7 例） |
 | m20-testcases-067 | 2026-12-07 20:10 | 4–6 h | gem5 实测墙钟（llvm-ts 排除 5 个、ansibench 排除 nbench） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-gem5-022 | 2026-12-07 23:40 | gem5 SE stat 144 B/64-bit nlink + doDup3 原地替换（7 例 + pcompress2 随修） |
 | m20-infra-065 | 2026-12-07 22:40 | worker 启动 ControlMaster 复用 + 每节点分批 6 + 拒绝分类计数（116 注册 6.1 s、0 拒绝） |
 | m20-gem5-024 | 2026-12-07 22:27 | gem5 FS semihosting 改走 CPU data port（caches 下读到脏行）；pcompress2 归 022 的 stat 修复 |
 | m20-spec-018 | 2026-12-07 22:12 | `contract-semihosting` 与 `Kaiwu` spec 正文由「两形态」改为「Tiny 单形态 + Vast/模拟器直答」（版本号不动，用户裁定） |
