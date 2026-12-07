@@ -56,7 +56,7 @@
 ## 口径
 
 - 判据用**布线后** WNS/TNS（`Process-07 §5c`），非综合后；阶段延迟读 `DATAPATH_DELAY`，与 slack 分列不换算（`10−slack ≠ delay`）。
-- 「100 MHz WNS ≥ 0」为通过；50 MHz 为回退档，两档并测；100 MHz 必须用 `place_design -directive AltSpreadLogic_high`（默认放置 262 overlaps 布不通，`timing-m19.md` 已固化）。
+- 「100 MHz WNS ≥ 0」为通过；50 MHz 为回退档，两档并测；100 MHz 必须用 `place_design -directive AltSpreadLogic_high`（默认放置 262 overlaps 布不通，判据已并入 `docs/DDLN/E-核芯设计/DD-E006`）。
 - 周期契约由主会话统一更新（engineer 只给实测值）；本刀不得升版本号、不改 spec/契约语义。
 
 ## 周期变化表（预期，实测为准）

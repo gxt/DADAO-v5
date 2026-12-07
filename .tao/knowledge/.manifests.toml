@@ -21,8 +21,8 @@ owner = "m20-session"
 [files."milestones-m19.md"]
 owner = "main-session"
 
-[files."timing-m19.md"]
-owner = "m19-session"
+[files."milestones-m21.md"]
+owner = "main-session"
 
 [files."milestones-m20.md"]
 owner = "main-session"
