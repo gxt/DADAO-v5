@@ -29,7 +29,6 @@
 | m20-infra-059 | 2026-12-07 20:10 | 30 min | 平台 case 超时扩为 qemu 2 h / gem5 4 h / RTL 8 h |
 | m20-infra-060 | 2026-12-07 20:10 | 1–2 h | 报告一致性：qemu-user libc 墙钟全 0 + embench case id 跨引擎不一致 |
 | m20-testcases-067 | 2026-12-07 20:10 | 4–6 h | gem5 实测墙钟（llvm-ts 排除 5 个、ansibench 排除 nbench） |
-| m20-testcases-066 | 2026-12-07 19:50 | 30–60 min | wyde 家族补「wp0 + 0x0001」语义例 3 条（set.ow / set.w / andn.w） |
 | m20-infra-058 | 2026-12-07 19:40 | 1–2 h | 相对路径传给模拟器导致 +loadmem 打不开（chipyard picolibc 140 blocked）→ 路径绝对化 |
 | m20-infra-057 | 2026-12-07 18:30 | 1–2 h | Linux 套件 initramfs 路径对齐 049 落点（ltp 31 + kselftest 10 红因） |
 | m20-testcases-065 | 2026-12-07 18:30 | 2–3 h | gem5 失败 triage（arch 7 / libc 21 / llvm 6，先判断不修） |
@@ -38,6 +37,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-066 | 2026-12-07 20:12 | wyde 家族补「wp0 + 0x0001」语义例 3 条（set.ow / set.w / andn.w） |
 | m20-testcases-064 | 2026-12-07 17:18 | 关 ISS-m20-702/703：0x15 已实现并 7 例 IDL PASSED、200 KiB 六处口径核齐（M20 open 归零） |
 | m20-infra-055 | 2026-12-07 16:13 | 节点语料源树就绪门控（前置 nodes-source-state 逐节点×语料；同步默认 replay 语料） |
 | m20-infra-050 | 2026-12-07 15:35 | 套件构建缓存（内容指纹键、flock + 原子 rename，20 并发 1 建 19 命中） |
