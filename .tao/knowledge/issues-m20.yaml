@@ -2867,3 +2867,36 @@
     未实现（contract-semihosting §3）`，使 IDL 无法参与这些用例的四方差分（不是复数/NaN
     语义缺口）。需按 `contract-semihosting` 补 0x15（空命令行时 argc=1、argv[0] 可为空串）
     并加自检。来源：m20-testcases-061（2026-12-05）。
+
+- id: ISS-453
+  scope:
+  - chipyard
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: components/chipyard/README.md:358 已固化处置口径「md5 只作记录、身份判据取行为」（该行明引 ISS-453）并给出重建后的行为判据（tests/inst/11-cfx 5/5）。字节差异根因（Verilator 生成物）未追；按本条处置口径（注明可比范围）收口。
+  title: >-
+    【P3】chipyard sim 二进制的 md5 只在**同一时段/同一环境**内可复现：`m16-chipyard-002` 复核从同一改前源码（`983612df` 补丁态）独立重建得 `3efebd252c04888b175bfc7cac5ff77b`，而工程师当晚登记的是 `4e072a71…`（更早任务登记值）——行为（37 镜像 output/cycle）全等，仅字节不同。后果：`sim md5` 作「单二进制基线」时须同时记录**构建时段/环境**，跨时段比较 md5 会得到假差异（与 `ISS-451` 的 qemu `git describe --dirty` 同类但成因待查）。处置：查清字节差异来源（Verilator 生成的绝对路径/时间戳/随机种子/`printf` 次序），或在基线登记处注明「md5 仅在同一构建环境内可比」。
+
+- id: ISS-474
+  scope:
+  - chipyard
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: components/chipyard/README.md:358 已固化本条的构建口径：.conda-env 的 PATH + RISCV 必须导出、系统 java 21 的 sbt 报错、firtool 随 .conda-env、cp -p 带回旧 mtime 导致不重编。本条正文的「另：nohup 起的构建被回收」附注未落文档，另立 ISS-m20-053 承接。
+  title: >-
+    【P3】chipyard 构建必须用 chipyard 自带 conda 环境（`components/chipyard/README.md:197` 已写明，我未照做，连续失败 4 次）：① 系统 `java` 是 **21**，`sbt 1.8.2`+`Scala 2.12.17` 读不了 Java 21 的 class 版本 ⇒ `bad constant pool index: 0` / `NoClassDefFoundError: sbt.internal.parser.SbtParser$`；② 换系统 JDK 17 能过 sbt，但 `make verilog` 报 **`Error: firtool not found in PATH`** —— `firtool`/`verilator`/`riscv-tools` 都在 `.work/source/chipyard/.conda-env/` 里。**正确口径**：`export PATH=<chipyard>/.conda-env/bin:$PATH` + `export RISCV=<chipyard>/.conda-env/riscv-tools`，直接用它自带的 java 20（实测 `make verilog` rc=0），无需系统 JDK 17。另：`nohup ... &` 起的构建会随工具壳层退出被回收（日志停在 `[info] done compiling`、无进程），须用 harness 后台任务。
+
+- id: ISS-544
+  scope:
+  - chipyard
+  - spec
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-011
+  title: >-
+    【P1】CFXMEM 的 `excp_cause_ip` 三平台不一致：QEMU/gem5 记录**指令地址**（如 `0xffffff00201c`），chipyard RTL 记录**出错的有效地址 EA**（`0x1000`）——`WumingCore.enterMemFault(addr) → enterHmonMem(addr, addr)`。`cause_id`/`cause_info` 三方相同，所以既有故障链未暴露。发现于 `m19-integ-001`（DUMP/CFXMEM 帧比对）；未改 RTL（该任务约束）。处置：先由 `spec` 明确 `cause_ip` 对 CFXMEM 的口径（触发指令 vs EA），再定 chipyard 改 RTL 还是 qemu/gem5 改模型；需单立任务。

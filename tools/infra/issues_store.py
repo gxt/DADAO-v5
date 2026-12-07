@@ -5,7 +5,7 @@ per milestone (user ruling 2026-11-25):
 
 * (retired 2026-12-05) ``issues-left.yaml`` — its 33 ``closed_in: M20`` items
   were merged into ``issues-m20.yaml``; the ``ISS-left-`` ID prefix stays frozen
-* ``.tao/knowledge/issues-m16.yaml`` … ``issues-m19.yaml`` — owned by the
+* ``.tao/knowledge/issues-m20.yaml``（历史分册见 ``.tao/archive/``） — owned by the
   session that runs that milestone
 
 Two ID shapes coexist and both must keep working forever:
