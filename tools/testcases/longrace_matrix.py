@@ -138,7 +138,8 @@ def _tiny_embench(engine: str, engine_class: str, sysroot_engine: str) -> Member
             f" --profile tiny --engine {sysroot_engine} --opt O2 --jobs 8"
             f" --json-out {wd}.json")
     return _mk("tiny", engine, "embench", base,
-               base + " --only crc32", engine_class, "crc32", "embench")
+               base + " --only crc32", engine_class, "embench/crc32-O2",
+               "embench")
 
 
 def _tiny_ansibench(engine: str, engine_class: str, drv_engine: str) -> Member:
@@ -192,7 +193,7 @@ def _user_suite(suite: str, driver: str, engine: str, engine_class: str,
     return _mk("user", engine, suite, base, single, engine_class,
                "coremark" if suite == "ansibench" else
                ("basename" if suite == "libc-test" else
-                ("simd" if suite == "llvm-ts" else "crc32")),
+                ("simd" if suite == "llvm-ts" else "embench/crc32-O2")),
                "ansibench" if suite == "ansibench" else
                ("libc" if suite == "libc-test" else
                 ("llvm" if suite == "llvm-ts" else "embench")),

@@ -97,6 +97,7 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
 import paths as _dadao_paths  # noqa: E402
 import writer_guard  # noqa: E402
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases", "lib"))
+import case_ids  # noqa: E402  (m20-infra-060: canonical embench case id)
 import chipyard_engine  # noqa: E402
 import machine_profile  # noqa: E402
 import suite_build_cache  # noqa: E402  (m20-infra-050: shared support/runtime)
@@ -188,6 +189,32 @@ def discover_benchmarks(src_root: str):
     return found
 
 
+def _select_only(raw: str, benchmarks: list[str],
+                 opts: list[str]) -> tuple[set[str], list[str]]:
+    """Resolve ``--only`` tokens to benchmark names.
+
+    A token is either a bare benchmark name (the historical sharding form) or
+    the canonical case id printed by ``--list-cases`` / found in ``cases.tsv``
+    (``embench/<bench>-<opt>``, m20-infra-060).  A canonical id whose opt is
+    not among the requested levels fails closed: ``--only`` cannot pick a
+    level, so silently running every requested level would run more than the
+    selected case.
+    """
+    wanted: set[str] = set()
+    errors: list[str] = []
+    for token in (t.strip() for t in raw.split(",")):
+        if not token:
+            continue
+        bench, opt = case_ids.parse_embench_case_id(token)
+        if bench not in benchmarks:
+            errors.append(token)
+        elif opt is not None and opt not in opts:
+            errors.append("%s (opt %s not requested)" % (token, opt))
+        else:
+            wanted.add(bench)
+    return wanted, errors
+
+
 def format_budget(seconds):
     """Display form of a ``--timeout`` budget, derived live (never hardcoded).
 
@@ -228,7 +255,7 @@ class CaseResult:
         self.passed = False
         self.reason = ""
         self.profile = profile
-        self.case_id = "embench/%s-%s" % (bench, opt)
+        self.case_id = case_ids.embench_case_id(bench, opt)
         self.engine = "qemu"
         self.cycles = None
         self.seconds = None
@@ -666,11 +693,12 @@ def main():
                                 or 2000000000),
                     help="+max-cycles budget; tripping it is a FAIL")
     ap.add_argument("--only", default=None,
-                    help="comma-separated benchmark names to run (sharding)")
+                    help="comma-separated benchmark names or canonical case "
+                         "ids (embench/<bench>-<opt>) to run (sharding)")
     ap.add_argument("--list-cases", dest="list_cases", action="store_true",
-                    help="print the discovered benchmark case ids (one per "
-                         "line) and exit: discovery only, nothing is built or "
-                         "run (longrace scheduling)")
+                    help="print the discovered case ids, one canonical "
+                         "'embench/<bench>-<opt>' per line, and exit: discovery "
+                         "only, nothing is built or run (longrace scheduling)")
     ap.add_argument("--jobs", type=int, default=1,
                     help="concurrent (bench, opt) cases (default 1; the "
                          "chipyard engine wants ~cores/2)")
@@ -696,28 +724,25 @@ def main():
                              f"{src_root} (run 'make fetch' first)\n")
             return 2
         benchmarks = discover_benchmarks(src_root)
-        if args.only:
-            wanted = [b.strip() for b in args.only.split(",") if b.strip()]
-            unknown = [b for b in wanted if b not in benchmarks]
-            if unknown:
-                sys.stderr.write("ERROR: --only names not in the corpus: %s\n"
-                                 % ", ".join(unknown))
-                return 2
-            benchmarks = [b for b in benchmarks if b in set(wanted)]
-        if not benchmarks:
-            sys.stderr.write(f"ERROR: no benchmarks found under {src_root}\n")
-            return 2
-        # One item must be one case: a case here is (benchmark, opt), and
-        # --only cannot pick an optimisation level, so a multi-level request
-        # cannot be enumerated per case (fail closed instead of emitting an id
-        # that would run several cases).
         opts = [o.strip().lstrip("-") for o in args.opt.split(",") if o.strip()]
         if len(opts) != 1:
             sys.stderr.write("ERROR: --list-cases needs exactly one --opt "
                              "level (got %r)\n" % (opts,))
             return 2
+        if args.only:
+            wanted, errors = _select_only(args.only, benchmarks, opts)
+            if errors:
+                sys.stderr.write("ERROR: --only names not in the corpus: %s\n"
+                                 % ", ".join(errors))
+                return 2
+            benchmarks = [b for b in benchmarks if b in wanted]
+        if not benchmarks:
+            sys.stderr.write(f"ERROR: no benchmarks found under {src_root}\n")
+            return 2
+        # One item must be one case: the id is (benchmark, opt), so the
+        # catalog uses the same canonical id as the artifact and cases.tsv.
         for benchmark in benchmarks:
-            print(benchmark)
+            print(case_ids.embench_case_id(benchmark, opts[0]))
         return 0
     prof = machine_profile.load(args.profile)
     if not machine_profile.suite_enabled(prof, "tset/embench"):
@@ -787,19 +812,19 @@ def main():
         sys.stderr.write(f"ERROR: benchmark source root not found: {src_root}\n")
         sys.exit(2)
     benchmarks = discover_benchmarks(src_root)
-    if args.only:
-        wanted = [b.strip() for b in args.only.split(",") if b.strip()]
-        unknown = [b for b in wanted if b not in benchmarks]
-        if unknown:
-            sys.stderr.write("ERROR: --only names not in the corpus: %s\n"
-                             % ", ".join(unknown))
-            return 2
-        benchmarks = [b for b in benchmarks if b in set(wanted)]
-    if not benchmarks:
-        sys.stderr.write(f"ERROR: no benchmarks found under {src_root}\n")
-        sys.exit(2)
+    opts = [o.strip().lstrip("-") for o in args.opt.split(",") if o.strip()]
     if not opts:
         sys.stderr.write("ERROR: no optimisation levels requested\n")
+        sys.exit(2)
+    if args.only:
+        wanted, errors = _select_only(args.only, benchmarks, opts)
+        if errors:
+            sys.stderr.write("ERROR: --only names not in the corpus: %s\n"
+                             % ", ".join(errors))
+            return 2
+        benchmarks = [b for b in benchmarks if b in wanted]
+    if not benchmarks:
+        sys.stderr.write(f"ERROR: no benchmarks found under {src_root}\n")
         sys.exit(2)
 
     os.makedirs(work_dir, exist_ok=True)

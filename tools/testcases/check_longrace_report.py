@@ -37,6 +37,12 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{2}$")
 HEADER = ["scope", "suite", "rc", "log", "catalog", "items"]
+CASES_HEADER = ["env", "engine", "suite", "case", "wall_s", "verdict"]
+CASES_REQUIRED = ("env", "engine", "suite", "case")
+QEMU_ENGINES = frozenset({"qemu-system", "qemu-user"})
+#: A canonical embedded-benchmark case id (m20-infra-060): the drivers,
+#: --list-cases, --only/--filter and cases.tsv all spell it this way.
+EMBENCH_ID_RE = re.compile(r"^embench/.+-[A-Za-z0-9_.]+$")
 
 # 成员全集真源 = tools/testcases/longrace_matrix.py（m20-infra-042 覆盖矩阵）。
 # 从矩阵现场派生，不在此写死；PENDING_DEP 成员不要求出现在longrace 报告
@@ -67,6 +73,81 @@ def latest_date_dir(longrace_root: Path) -> Path | None:
         return None
     dirs = sorted(p for p in longrace_root.iterdir() if p.is_dir() and DATE_RE.match(p.name))
     return dirs[-1] if dirs else None
+
+
+def engine_family(engine: str) -> str | None:
+    """qemu / gem5 for the engines this assertion compares; None otherwise."""
+    if engine in QEMU_ENGINES:
+        return "qemu"
+    if engine.startswith("gem5"):
+        return "gem5"
+    return None
+
+
+def load_cases(path: Path, rep: "Report") -> list[dict[str, str]]:
+    """Read cases.tsv and validate its shape; [] on a structural failure."""
+    lines = [ln for ln in path.read_text().splitlines() if ln.strip()]
+    if not lines:
+        rep.fail("cases.tsv 为空（vacuous）")
+        return []
+    header = lines[0].split("\t")
+    missing = [c for c in CASES_REQUIRED if c not in header]
+    if missing:
+        rep.fail(f"cases.tsv 表头缺列 {missing}，实际 {header}")
+        return []
+    rows: list[dict[str, str]] = []
+    for n, ln in enumerate(lines[1:], start=2):
+        cols = ln.split("\t")
+        if len(cols) != len(header):
+            rep.fail(f"cases.tsv:{n} 列数 {len(cols)} != {len(header)}")
+            continue
+        rows.append(dict(zip(header, cols)))
+    if not rows:
+        rep.fail("cases.tsv 只有表头、没有数据行（vacuous）")
+    return rows
+
+
+def check_case_ids(rows: list[dict[str, str]], rep: "Report") -> None:
+    """Case-id consistency assertions (m20-infra-060).
+
+    * every embedded-benchmark row uses the canonical ``embench/<bench>-<opt>``
+      spelling (the same id --list-cases prints and --only/--filter accept);
+    * for a suite that ran on both a QEMU and a gem5 engine, the per-engine
+      case-id sets are identical — a renamed/absent/extra id is a FAIL.
+    """
+    bad = sorted({r["case"] for r in rows
+                  if r["suite"] == "embench"
+                  and not EMBENCH_ID_RE.match(r["case"])})
+    if bad:
+        rep.fail("cases.tsv 有非规范 embench case id（应为 "
+                 "embench/<bench>-<opt>）：" + ", ".join(bad[:8]))
+    else:
+        emb = {r["case"] for r in rows if r["suite"] == "embench"}
+        if emb:
+            rep.ok(f"embench case ids canonical (N={len(emb)})")
+
+    by_suite: dict[tuple[str, str], dict[str, dict[str, set[str]]]] = {}
+    for row in rows:
+        fam = engine_family(row["engine"])
+        if fam is None:
+            continue
+        key = (row["env"], row["suite"])
+        by_suite.setdefault(key, {}).setdefault(fam, {}).setdefault(
+            row["engine"], set()).add(row["case"])
+    for (env, suite), fams in sorted(by_suite.items()):
+        if "qemu" not in fams or "gem5" not in fams:
+            continue
+        qemu_ids = set().union(*fams["qemu"].values())
+        for engine, ids in sorted(fams["gem5"].items()):
+            if ids == qemu_ids:
+                rep.ok(f"{env}:{suite} qemu/gem5 case ids identical "
+                       f"(N={len(qemu_ids)})")
+                continue
+            missing = sorted(qemu_ids - ids)[:5]
+            extra = sorted(ids - qemu_ids)[:5]
+            rep.fail(f"{env}:{suite} qemu/gem5 case id 集合不一致："
+                     f"{engine} 缺 {missing or '-'}，多 {extra or '-'} "
+                     f"(qemu N={len(qemu_ids)}, {engine} N={len(ids)})")
 
 
 def check(root: Path, date: str | None,
@@ -156,6 +237,16 @@ def check(root: Path, date: str | None,
                 rep.rows.append(row)
             rep.ok(f"manifest rows = {len(rep.rows)}")
 
+    # 3b. per-case id consistency (m20-infra-060): canonical embench ids and
+    #     identical qemu/gem5 case-id sets for the same suite.
+    cases_p = target / "cases.tsv"
+    if not cases_p.is_file() or cases_p.stat().st_size == 0:
+        rep.fail(f"缺少/空的报告文件：{cases_p}")
+    else:
+        case_rows = load_cases(cases_p, rep)
+        if case_rows:
+            check_case_ids(case_rows, rep)
+
     # 4. 覆盖（按 scope:suite 逐成员判，缺任一即 FAIL）
     if rep.rows:
         present = {(r["scope"], r["suite"]) for r in rep.rows}
@@ -183,8 +274,21 @@ def check(root: Path, date: str | None,
 # self-test
 # ---------------------------------------------------------------------------
 
+def _default_cases(rows: list[tuple[str, str, int]]) -> list[tuple[str, str, str, str]]:
+    """One synthetic canonical case set per member, identical across engines."""
+    out = []
+    for scope, suite, _rc in rows:
+        env, _, engine = scope.partition("-")
+        ids = (["embench/selftest-a-O2", "embench/selftest-b-O2"]
+               if suite == "embench" else ["selftest-1", "selftest-2"])
+        for cid in ids:
+            out.append((env, engine or "engine", suite, cid))
+    return out
+
+
 def _write_report(dirp: Path, rows: list[tuple[str, str, int]], *, meta: bool = True,
-                  empty_log_for: str | None = None) -> None:
+                  empty_log_for: str | None = None,
+                  cases: list[tuple[str, str, str, str]] | None = None) -> None:
     dirp.mkdir(parents=True, exist_ok=True)
     logs = dirp / "logs"
     logs.mkdir(exist_ok=True)
@@ -194,6 +298,11 @@ def _write_report(dirp: Path, rows: list[tuple[str, str, int]], *, meta: bool = 
         log.write_text("" if suite == empty_log_for else f"{suite} rc={rc}\n")
         lines.append(f"{scope}\t{suite}\t{rc}\t{log}\t1\t1")
     (dirp / "manifest.tsv").write_text("\n".join(lines) + "\n")
+    case_lines = ["\t".join(CASES_HEADER)]
+    for env, engine, suite, cid in (cases if cases is not None
+                                    else _default_cases(rows)):
+        case_lines.append("\t".join([env, engine, suite, cid, "0.1", "PASS"]))
+    (dirp / "cases.tsv").write_text("\n".join(case_lines) + "\n")
     (dirp / "run.log").write_text("longrace summary\n")
     if meta:
         (dirp / "meta.json").write_text(json.dumps({
@@ -268,6 +377,24 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     r6 = base / "f"
     _write_report(r6 / "longrace" / "2026-10-27-00", GREEN_ROWS)
     expect("green report => PASS", r6, True)
+
+    r6c = base / "f3"
+    _write_report(
+        r6c / "longrace" / "2026-10-27-00", GREEN_ROWS,
+        cases=[(e, g, s, ("embench/selftest-b-O3"
+                          if (e, g, s, c) == ("user", "gem5-se-atomic",
+                                              "embench",
+                                              "embench/selftest-b-O2") else c))
+               for e, g, s, c in _default_cases(GREEN_ROWS)])
+    expect("qemu/gem5 embench case renamed => FAIL", r6c, False)
+
+    r6d = base / "f4"
+    _write_report(
+        r6d / "longrace" / "2026-10-27-00", GREEN_ROWS,
+        cases=[(e, g, s, (c[len("embench/"):].rsplit("-", 1)[0]
+                          if s == "embench" else c))
+               for e, g, s, c in _default_cases(GREEN_ROWS)])
+    expect("legacy bare embench id => FAIL", r6d, False)
 
     r6b = base / "f2"
     _write_report(r6b / "longrace" / "2026-10-27-00", GREEN_ROWS[:1])

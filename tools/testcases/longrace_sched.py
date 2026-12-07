@@ -68,8 +68,10 @@ from pathlib import Path
 _HERE = Path(__file__).resolve().parent
 _REPO_ROOT = _HERE.parents[1]
 sys.path.insert(0, str(_HERE))
+sys.path.insert(0, str(_HERE / "lib"))
 sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
 
+import case_ids  # noqa: E402  (canonical embench case id, m20-infra-060)
 import l3_run  # noqa: E402  (node inventory + worker protocol single source)
 import node_corpora  # noqa: E402  (corpus list shared with sync_node_repo.sh)
 
@@ -687,23 +689,29 @@ def _case_command(member, case: str, suffix: str) -> str | None:
 
     Regex selectors (``libc --filter`` / ``llvm --only`` / user-embench
     ``--filter``) are anchored and escaped so a case id such as
-    ``.../Fhourstones-3.1`` cannot select a second case.  A user-embench case
-    id is ``<benchmark>/<opt>`` (its JSON case unit); it is selected with
-    ``--filter '^<benchmark>$' --opt <level>``.  The driver's own per-case
-    budget is aligned with the platform timeout (m20-infra-053).
+    ``.../Fhourstones-3.1`` cannot select a second case.  An embench case id is
+    the canonical ``embench/<benchmark>-<opt>`` (m20-infra-060); it is selected
+    with ``--only <benchmark> --opt <level>`` (tiny) or ``--filter
+    '^<benchmark>$' --opt <level>`` (user).  The driver's own per-case budget
+    is aligned with the platform timeout (m20-infra-053).
     """
     flag = getattr(member, "selector", "") or _SELECTOR.get(member.case_schema)
     if flag is None:
         return None
     target = case
-    extra = ""
-    if member.case_schema == "embench" and "/" in case:
-        target, opt = case.rsplit("/", 1)
-        extra = " --opt " + shlex.quote(opt)
+    opt = None
+    if member.case_schema == "embench":
+        target, opt = case_ids.parse_embench_case_id(case)
     if (member.case_schema in _REGEX_SELECTOR_SCHEMAS
             or flag == "--filter"):
         target = "^" + re.escape(target) + "$"
-    cmd = member.cmd + " " + flag + " " + shlex.quote(target) + extra
+    cmd = member.cmd + " " + flag + " " + shlex.quote(target)
+    if opt:
+        if _has_flag(cmd, "--opt"):
+            cmd = re.sub(r"(?<![\w-])--opt(?:=|\s+)\S+",
+                         "--opt " + shlex.quote(opt), cmd)
+        else:
+            cmd += " --opt " + shlex.quote(opt)
     if member.case_schema == "arch":
         # The case's own mode, never the member's fixed default (see
         # _arch_case_mode: arch-pmem-002 is smon/umon-only).  A fixed --mode
@@ -2709,9 +2717,18 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                        + "$") in llvm_case, llvm_case[-120:]))
     ubench = _case_command(
         _member(case_schema="embench", selector="--filter"),
-        "crc32/O2", "s")
-    checks.append(("user-embench case id => filter bench + single --opt",
+        "embench/crc32-O2", "s")
+    checks.append(("canonical embench case id => filter bench + single --opt",
                    "--filter '^crc32$' --opt O2" in ubench, ubench[-90:]))
+    tbench = _case_command(
+        _member(case_schema="embench", selector="--only",
+                cmd="python3 tests/ee-tiny/run_embench_tiny.py --opt O0"
+                    " --json-out .dadao/t.json"),
+        "embench/crc32-O2", "s")
+    checks.append(("canonical id selects the tiny case and replaces --opt",
+                   "--only crc32" in tbench and "--opt O2" in tbench
+                   and "--opt O0" not in tbench
+                   and tbench.count("--opt") == 1, tbench[-110:]))
 
     # 3d2) m20-infra-052: inst per-case command scans **all** books and every
     #      item gets its own work dir (no shared driver-default directory).
@@ -3201,6 +3218,19 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         checks.append(("worker parse(%s) yields per-case %s" % (kind, want_id),
                        got is not None and bool(got["ok"]) is want_ok,
                        "rows=%s" % rows))
+    # m20-infra-060: a user-embench record names benchmark+opt, not the id; the
+    # worker must spell it canonically (and must never double-suffix an id).
+    art = base / "artifact-embench-user.json"
+    art.write_text(json.dumps({"cases": [
+        {"benchmark": "crc32", "opt": "O2", "klass": "pass",
+         "run_seconds": 1.0},
+        {"case_id": "embench/aha-mont64-O2", "benchmark": "aha-mont64",
+         "opt": "O2", "klass": "pass", "run_seconds": 1.0}]}))
+    rows = worker_ns["parse"]("embench", str(art), [], 1.0)
+    ids = [r["id"] for r in rows]
+    checks.append(("worker parse builds/keeps canonical embench id",
+                   ids == ["embench/crc32-O2", "embench/aha-mont64-O2"],
+                   str(ids)))
     ltp_log = base / "missing-ltp.log"
     ltp_log.write_text(
         "run_suite: SETUP ERROR: /repo/.work/source/ltp is not the LTP tree "

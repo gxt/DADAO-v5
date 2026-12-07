@@ -152,6 +152,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 
 REPO_ROOT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
@@ -1202,7 +1203,11 @@ def build_and_run(case, cfg, work_dir, api_inc=None):
         cmd += ["-R", cfg["reserved_va"]]
     cmd += [elf]
     case.run_cmd = cmd
+    started = time.monotonic()
     rc, stdout, stderr, timed = run(cmd, timeout=cfg["timeout"], cwd=run_cwd)
+    # m20-infra-060: the per-case artifact must carry the same wall clock the
+    # gem5 path reports; without this every qemu-user libc row was wall_s=0.0.
+    case.seconds = round(time.monotonic() - started, 3)
     case.stdout = stdout
     if timed:
         case.klass = "blocked"
@@ -1681,7 +1686,8 @@ def main() -> int:
         act = "?" if case.exit is None else str(case.exit)
         base = "?" if case.min_pt_load is None else hex(case.min_pt_load)
         emit(f"  {case.klass.upper():10s} {case.cid} exit={act} base={base} "
-             f"thread={int(case.uses_thread)}  ({case.reason})")
+             f"thread={int(case.uses_thread)} wall={case.seconds}s  "
+             f"({case.reason})")
         if case.klass == "known-fail":
             emit(f"             known-fail basis: {case.known_fail_basis} "
                  f"-- {case.known_fail_evidence}")

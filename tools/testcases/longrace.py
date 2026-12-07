@@ -59,7 +59,9 @@ from pathlib import Path
 _HERE = Path(__file__).resolve().parent
 _REPO_ROOT = _HERE.parents[1]
 sys.path.insert(0, str(_HERE))
+sys.path.insert(0, str(_HERE / "lib"))
 sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
+import case_ids  # noqa: E402
 import longrace_matrix as matrix  # noqa: E402
 import longrace_sched  # noqa: E402
 import report_io  # noqa: E402
@@ -191,10 +193,16 @@ def collect_cases_doc(schema: str, doc: dict) -> list[dict]:
         for rec in doc.get("cases", []):
             wall = _num(rec.get("run_seconds", rec.get("seconds")))
             verdict = rec.get("klass") or rec.get("status") or "?"
-            name = (rec.get("case") or rec.get("case_id")
-                    or rec.get("benchmark") or rec.get("name"))
-            if name and rec.get("opt"):
-                name = f"{name}(-{rec['opt']})"
+            # Prefer the id the driver already emitted (m20-infra-060): the
+            # consumers must not re-spell it (``crc32`` / ``crc32/O2`` /
+            # ``crc32(-O2)`` used to leak into cases.tsv).  Only a record that
+            # carries no id is given the canonical embench form.
+            name = rec.get("case") or rec.get("case_id")
+            if not name:
+                bench = rec.get("benchmark") or rec.get("name")
+                opt = rec.get("opt")
+                name = (case_ids.embench_case_id(bench, opt)
+                        if schema == "embench" and bench and opt else bench)
             rows.append({"case": name, "wall_s": wall, "verdict": verdict})
     elif schema == "picolibc":
         for rec in doc.get("results", []):
@@ -1591,6 +1599,18 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                                  dir=selftest_root))
     checks: list[tuple[str, bool, str]] = []
     repo = _selftest_repo(base)
+
+    # m20-infra-060: the report reader must not re-spell an embench case id; a
+    # record without one gets the canonical embench/<bench>-<opt> form.
+    ecols = collect_cases_doc("embench", {"cases": [
+        {"benchmark": "crc32", "opt": "O2", "klass": "pass",
+         "run_seconds": 1.0},
+        {"case_id": "embench/aha-mont64-O2", "benchmark": "aha-mont64",
+         "opt": "O2", "klass": "pass", "run_seconds": 1.0}]})
+    checks.append(("collect_cases canonical embench ids",
+                   [c["case"] for c in ecols] == ["embench/crc32-O2",
+                                                  "embench/aha-mont64-O2"],
+                   str([c["case"] for c in ecols])))
 
     # 1) dirty tree refusal / restore
     (repo / "dirty.tmp").write_text("x\n")

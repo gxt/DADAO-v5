@@ -786,10 +786,16 @@ def parse(kind, path, ids, cmd_wall=0.0):
                         "timeout": any(r == -2 for r in rcs)})
     elif kind in ("embench", "ansibench", "libc", "llvm"):
         for rec in data.get("cases", []):
-            name = (rec.get("case") or rec.get("case_id")
-                    or rec.get("benchmark") or rec.get("name"))
-            if name and rec.get("opt"):
-                name = "%s(-%s)" % (name, rec["opt"])
+            # Prefer the driver's own id; never re-spell it (m20-infra-060).
+            # A driver record that only names a benchmark+opt gets the
+            # canonical embench/<bench>-<opt> spelling used by the drivers,
+            # --list-cases, --only/--filter and cases.tsv.
+            name = rec.get("case") or rec.get("case_id")
+            if not name:
+                bench = rec.get("benchmark") or rec.get("name")
+                opt = rec.get("opt")
+                name = ("embench/%s-%s" % (bench, opt)
+                        if kind == "embench" and bench and opt else bench)
             klass = rec.get("klass") or rec.get("status") or "?"
             out.append({"id": name,
                         "ok": str(klass).upper() in ("PASS", "PASSED", "GAP"),

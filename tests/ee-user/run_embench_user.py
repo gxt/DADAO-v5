@@ -96,6 +96,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 
 REPO_ROOT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
@@ -110,6 +111,7 @@ import run_artifacts as _run_artifacts  # noqa: E402
 import proc_reap  # noqa: E402  (TESTCASES-085t: reap qemu on external signals)
 import gem5_se_engine  # noqa: E402  (GEM5-021t: second engine, driver layer)
 import suite_build_cache  # noqa: E402  (m20-infra-050: shared support objects)
+import case_ids  # noqa: E402  (m20-infra-060: canonical embench case id)
 
 TOOLCHAIN_BIN = str(_paths.host_toolchain_bin())
 
@@ -261,6 +263,23 @@ def discover(src_root: str):
     return benchmarks, excluded
 
 
+def select_pairs(benchmarks: list[str], opts: list[str],
+                 pattern) -> list[tuple[str, str]]:
+    """(benchmark, opt) pairs selected by ``--filter``.
+
+    The regex is matched against the bare benchmark name (historical form) and
+    against the canonical case id ``embench/<bench>-<opt>`` (m20-infra-060), so
+    the id printed by ``--list-cases`` (and found in ``cases.tsv``) selects
+    exactly that case.
+    """
+    pairs = [(b, o) for o in opts for b in benchmarks]
+    if pattern is None:
+        return pairs
+    return [(b, o) for b, o in pairs
+            if pattern.search(b)
+            or pattern.search(case_ids.embench_case_id(b, o))]
+
+
 class Case:
     __slots__ = ("bench", "opt", "klass", "exit", "reason", "elf",
                  "min_pt_load", "interp", "markers", "link_cmd", "outdir",
@@ -286,7 +305,8 @@ class Case:
         self.sim_log = ""
 
     def as_dict(self, mode):
-        return dict(mode=mode, benchmark=self.bench, opt=self.opt,
+        return dict(mode=mode, case_id=self.case_id,
+                    benchmark=self.bench, opt=self.opt,
                     klass=self.klass, exit=self.exit, reason=self.reason,
                     elf=self.elf, min_pt_load=(None if self.min_pt_load is None
                                                else hex(self.min_pt_load)),
@@ -295,6 +315,11 @@ class Case:
                     run_seconds=self.seconds, sim_log=self.sim_log,
                     link_cmd=self.link_cmd, run_cmd=self.run_cmd,
                     work_dir=self.outdir)
+
+    @property
+    def case_id(self) -> str:
+        """Canonical id, shared with --list-cases / --filter / cases.tsv."""
+        return case_ids.embench_case_id(self.bench, self.opt)
 
 
 def iss246_hit(text: str):
@@ -465,7 +490,11 @@ def build_and_run(bench, opt, cfg, work_dir):
         cmd += ["-L", cfg["guest_root"]]
     cmd += [elf]
     res.run_cmd = cmd
+    started = time.monotonic()
     rc, stdout, stderr, timed = run(cmd, timeout=cfg["timeout"])
+    # m20-infra-060: report the real wall clock on the qemu path too; the gem5
+    # path already carries it (``out["seconds"]``).
+    res.seconds = round(time.monotonic() - started, 3)
     res.markers = [m.decode() for m in BOARD_MARKERS if m in stdout.encode()]
     if timed:
         res.klass = "blocked"
@@ -575,15 +604,16 @@ def main() -> int:
     ap.add_argument("--opt", default=DEFAULT_OPTS,
                     help="comma-separated optimisation levels (default O0,O2)")
     ap.add_argument("--filter", default=None,
-                    help="only benchmarks whose name matches this regex "
-                         "(pilots; the executed set is then a declared "
-                         "subset, never a silent exclusion)")
+                    help="only cases whose benchmark name or canonical case id "
+                         "(embench/<bench>-<opt>) matches this regex (pilots; "
+                         "the executed set is then a declared subset, never a "
+                         "silent exclusion)")
     ap.add_argument("--list-cases", dest="list_cases", action="store_true",
                     help="print the enumerated case ids (one per line) and "
                          "exit: discovery only, nothing is built or run.  A "
-                         "case here is (benchmark, optimisation level), so the "
-                         "id is '<benchmark>/<opt>' (select it with --filter "
-                         "^<benchmark>$ --opt <level>); longrace scheduling")
+                         "case here is (benchmark, optimisation level) and its "
+                         "id is 'embench/<bench>-<opt>' (the same id --filter "
+                         "accepts and cases.tsv carries); longrace scheduling")
     ap.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT,
                     help="per-case timeout in seconds (124/timeout => blocked)")
     ap.add_argument("--engine", choices=gem5_se_engine.ENGINES, default="qemu",
@@ -631,14 +661,15 @@ def main() -> int:
                 sys.stderr.write(f"ERROR: bad --filter regex "
                                  f"{args.filter!r}: {exc}\n")
                 return 2
-            benchmarks = [b for b in benchmarks if pattern.search(b)]
-            if not benchmarks:
+            selected = select_pairs(benchmarks, opts, pattern)
+            if not selected:
                 sys.stderr.write(f"ERROR: --filter {args.filter!r} matched no "
                                  f"benchmark\n")
                 return 2
-        for bench in benchmarks:
-            for opt in opts:
-                print(f"{bench}/{opt}")
+        else:
+            selected = select_pairs(benchmarks, opts, None)
+        for bench, opt in selected:
+            print(case_ids.embench_case_id(bench, opt))
         return 0
     if not args.link_mode:
         sys.stderr.write("ERROR: --link-mode is required (static|dynamic)\n")
@@ -720,17 +751,20 @@ def main() -> int:
             raise SetupError("no optimisation levels requested")
         # A pilot declares its subset explicitly; the closure check below then
         # compares the executed set against *this* set, so a filtered run can
-        # never hide a benchmark that silently did not run.
-        selected = benchmarks
+        # never hide a case that silently did not run.  The filter matches the
+        # bare benchmark name and the canonical embench/<bench>-<opt> id.
         if args.filter:
             try:
                 pattern = re.compile(args.filter)
             except re.error as exc:
                 raise SetupError(f"bad --filter regex {args.filter!r}: {exc}")
-            selected = [b for b in benchmarks if pattern.search(b)]
-            if not selected:
+            selected_pairs = select_pairs(benchmarks, opts, pattern)
+            if not selected_pairs:
                 raise SetupError(f"--filter {args.filter!r} matched no "
                                  f"benchmark (discovered {len(benchmarks)})")
+        else:
+            selected_pairs = select_pairs(benchmarks, opts, None)
+        selected = sorted({b for b, _o in selected_pairs})
 
         if mode == "dynamic":
             # Guest root: qemu-dadao resolves PT_INTERP relative to -L.
@@ -759,8 +793,9 @@ def main() -> int:
         lines.append(text)
 
     emit(f"run_embench_user_suite: mode={mode} engine={cfg['engine']} "
-         f"{len(selected)}/{len(benchmarks)} benchmark(s) x {len(opts)} opt "
-         f"level(s) {opts} (现场统计, 非写死)")
+         f"{len(selected_pairs)} case(s) = {len(selected)}/"
+         f"{len(benchmarks)} benchmark(s) x opt level(s) {opts} "
+         f"(现场统计, 非写死)")
     if args.filter:
         emit(f"  --filter {args.filter!r}: pilot subset (declared, not a "
              f"silent exclusion); executed set is checked against it")
@@ -777,7 +812,7 @@ def main() -> int:
     emit(f"  link base: lld default (no -T / no linker script)")
     emit(f"  work dir: {work_dir}")
 
-    progress = {"n": 0, "total": len(selected) * len(opts)}
+    progress = {"n": 0, "total": len(selected_pairs)}
 
     def run_one(pair):
         bench, opt = pair
@@ -788,7 +823,8 @@ def main() -> int:
         sys.stderr.flush()
         return res
 
-    pairs = [(b, o) for o in opts for b in selected]
+    pair_set = set(selected_pairs)
+    pairs = [(b, o) for o in opts for b in selected if (b, o) in pair_set]
     if jobs <= 1:
         results = [run_one(p) for p in pairs]
     else:
@@ -798,13 +834,14 @@ def main() -> int:
     for res in results:
         act = "?" if res.exit is None else str(res.exit)
         base = "?" if res.min_pt_load is None else hex(res.min_pt_load)
-        emit(f"  {res.klass.upper():10s} {res.bench} (-{res.opt}) exit={act} "
-             f"base={base} markers={len(res.markers)}/3  ({res.reason})")
+        emit(f"  {res.klass.upper():10s} {res.case_id} exit={act} "
+             f"base={base} markers={len(res.markers)}/3 "
+             f"wall={res.seconds}s  ({res.reason})")
 
     # Structural closure: executed set == selected set (per opt level); a
     # filtered pilot therefore cannot hide a benchmark that did not run.
     executed = sorted({(r.bench, r.opt) for r in results})
-    expected_set = sorted((b, o) for o in opts for b in selected)
+    expected_set = sorted(selected_pairs)
     closure_ok = executed == expected_set
     if not closure_ok:
         emit(f"[FAIL] closure: executed {len(executed)} case(s) != selected "
