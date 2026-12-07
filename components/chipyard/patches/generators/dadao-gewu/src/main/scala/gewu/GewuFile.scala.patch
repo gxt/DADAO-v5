@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..fd4231b
+index 0000000..4d51e57
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2566 @@
+@@ -0,0 +1,2583 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -551,6 +551,24 @@ index 0000000..fd4231b
 +    */
 +  modeEntry: Boolean = false
 +) {
++  // ---- single width source of the cfx register fields (m19-chipyard-050) ----
++  // Every stored field keeps the spec's natural width; the 64-bit cfx register
++  // word is only the read/write boundary, so a read zero-extends and a write
++  // truncates.  `dataBits` remains the width of the register word itself and of
++  // the genuinely 64-bit fields (masks, scratch, descriptors, `cause_info`).
++  /** `cfxha` / `inner_cfx_code` / `prev_cfx_code`: a 6-bit cfx number
++    * (`DADAO-12「cg7 - 核芯功能扩展配置与暂存寄存器」`). */
++  val cfxHaBits: Int = 6
++  /** Core address (`excp_vector`, `escape_ip`, `excp_cause_ip`): VA 48
++    * (`DADAO-13「cg3 - hypv mode 寄存器」`, `DADAO-12「cg4 - 同步异常现场寄存器」`). */
++  val vaBits: Int = 48
++  /** Physical address (`cfx_pmem dma_src`/`dma_dst`): PA 56
++    * (`DADAO-12「cfx_pmem - pmem dma」`, same as `cfx_cache_addr_start`). */
++  val paBits: Int = 56
++  /** `excp_cause_id`: only `[15:0]` is defined, `[63:16]` reserved zero
++    * (`DADAO-12「cg4 - 同步异常现场寄存器」`). */
++  val causeIdBits: Int = 16
++
 +  require(cfx.nonEmpty, "Gewu: at least one cfx must be implemented")
 +  require(cfx.map(_.id).distinct.length == cfx.length,
 +    "Gewu: the implemented cfx ids must be unique")
@@ -934,20 +952,21 @@ index 0000000..fd4231b
 +  // real there, it is just never evaluated (`asyncModel` below).
 +  val asyncIntrMask = RegInit(VecInit(gp.cfx.map(_ => allOnes)))
 +  // cg3 rc15: the cfx's own base (`DADAO-13`「cg3 - hypv mode 寄存器」).
-+  val vector = RegInit(VecInit(gp.cfx.map(c => c.vectorBase.U(gp.dataBits.W))))
++  val vector = RegInit(VecInit(gp.cfx.map(c => c.vectorBase.U(gp.vaBits.W))))
 +  // cg5 exception frame (`DADAO-12`「cg5 - 退出异常现场寄存器」, `ADR-0061` R3-D2):
 +  //   rc0-rc3 entry record (HW-written, software read-only),
 +  //   rc4/rc5 cause id / info (HW-written),
 +  //   rc0-rc3 exit intent (HW-copied at entry, software-writable).
++  // The narrow fields store their natural width (`m19-chipyard-050`).
 +  val prevMode = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.modeBits.W))))
-+  val prevCfx = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.dataBits.W))))
-+  val prevIp = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.dataBits.W))))
++  val prevCfx = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.cfxHaBits.W))))
++  val prevIp = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.vaBits.W))))
 +  val prevIntrMask = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.dataBits.W))))
-+  val causeId = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.dataBits.W))))
++  val causeId = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.causeIdBits.W))))
 +  val causeInfo = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.dataBits.W))))
 +  val escapeRunMode = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.modeBits.W))))
-+  val escapeCfx = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.dataBits.W))))
-+  val escapeIp = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.dataBits.W))))
++  val escapeCfx = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.cfxHaBits.W))))
++  val escapeIp = RegInit(VecInit(gp.cfx.map(_ => 0.U(gp.vaBits.W))))
 +  // `rc3` resets all ones: fail-safe, every asynchronous source masked.
 +  val escapeIntrMask = RegInit(VecInit(gp.cfx.map(_ => allOnes)))
 +  val runMode = RegInit(gp.runModeReset.U(gp.modeBits.W))
@@ -1039,7 +1058,7 @@ index 0000000..fd4231b
 +    // cg15: asynchronous entry record / capture buffer (, `ADR-0064` D5).
 +    val asyncPrevMode = RegInit(0.U(gp.modeBits.W))   // rc0 HW/RO
 +    val asyncPrevCfx = RegInit(0.U(6.W))              // rc1 HW/RO
-+    val asyncCauseIp = RegInit(0.U(gp.dataBits.W))    // rc2 HW/RO
++    val asyncCauseIp = RegInit(0.U(gp.vaBits.W))      // rc2 HW/RO, VA 48
 +    val asyncPrevMask = RegInit(0.U(gp.dataBits.W))   // rc3 HW/RO
 +    val asyncSrcFrame = RegInit(0.U(gp.dataBits.W))   // rc4 HW/RO
 +    /** rc14 `async_switch_run_mode`: RW 2-bit, reset 2 = supv ; an
@@ -1047,7 +1066,7 @@ index 0000000..fd4231b
 +      * upper bound of the entry (`m18-spec-009`). */
 +    val asyncSwitch = RegInit(2.U(gp.modeBits.W))
 +    /** rc15 `async_excp_vector`: RW, 4-byte aligned . */
-+    val asyncVector = RegInit(0.U(gp.dataBits.W))
++    val asyncVector = RegInit(0.U(gp.vaBits.W))
 +  }
 +
 +  private val hartRegs: Option[HartRegs] = hartId.map(_ => new HartRegs)
@@ -1069,8 +1088,8 @@ index 0000000..fd4231b
 +    val size = RegInit(VecInit(Seq.fill(64)(0.U(gp.dataBits.W))))
 +    val attr = RegInit(VecInit(Seq.fill(64)(0.U(gp.dataBits.W))))
 +    // cg15: DMA command registers.
-+    val dmaSrc = RegInit(0.U(gp.dataBits.W))
-+    val dmaDst = RegInit(0.U(gp.dataBits.W))
++    val dmaSrc = RegInit(0.U(gp.paBits.W))
++    val dmaDst = RegInit(0.U(gp.paBits.W))
 +    val dmaSize = RegInit(0.U(30.W))
 +    val dmaDir = RegInit(false.B)        // bit1 DIR (0 = CFX→PA)
 +    // cg15 rc4: sticky DONE / ERROR and the one-hot ERR_CODE (`[15:3]`).
@@ -1146,10 +1165,10 @@ index 0000000..fd4231b
 +      * the hypv→U/S hand-off (`trap` with a software-chosen switch value, the
 +      * three-mode environment) is expressible. */
 +    val switchMode = RegInit(VecInit(Seq(
-+      2.U(gp.dataBits.W), 2.U(gp.dataBits.W), 2.U(gp.dataBits.W),
-+      3.U(gp.dataBits.W))))
++      2.U(gp.modeBits.W), 2.U(gp.modeBits.W), 2.U(gp.modeBits.W),
++      3.U(gp.modeBits.W))))
 +    /** cg0-cg2 rc15: `excp_vector` resets to 0 (`「cg0 - user mode 寄存器」`-`「cg2 - supv mode 寄存器」`). */
-+    val vector = RegInit(VecInit(Seq.fill(3)(0.U(gp.dataBits.W))))
++    val vector = RegInit(VecInit(Seq.fill(3)(0.U(gp.vaBits.W))))
 +
 +    /** cg3 rc12 `hypv_cg_reg_deleg`; bit3 is hardware-fixed 1 (`「cg3 - hypv mode 寄存器」`). */
 +    val deleg = RegInit(Fill(gp.dataBits, 1.U(1.W)))
@@ -1601,16 +1620,16 @@ index 0000000..fd4231b
 +  private val baseRdata = Mux(isAsyncMask, asyncMaskData,
 +    Mux(isMask, maskData,
 +    Mux(isSwitchMode, gp.switchModeValue.U(gp.dataBits.W),
-+      Mux(isVector, vector(sel),
++      Mux(isVector, vector(sel).pad(gp.dataBits),
 +        Mux(isPrevMode, prevMode(sel).pad(gp.dataBits),
-+          Mux(isPrevCfx, prevCfx(sel),
-+            Mux(isPrevIp, prevIp(sel),
++          Mux(isPrevCfx, prevCfx(sel).pad(gp.dataBits),
++            Mux(isPrevIp, prevIp(sel).pad(gp.dataBits),
 +              Mux(isPrevIntrMask, prevIntrMask(sel),
-+                Mux(isCauseId, causeId(sel),
++                Mux(isCauseId, causeId(sel).pad(gp.dataBits),
 +                  Mux(isCauseInfo, causeInfo(sel),
 +                    Mux(isEscapeMode, escapeRunMode(sel).pad(gp.dataBits),
-+                      Mux(isEscapeCfx, escapeCfx(sel),
-+                        Mux(isEscapeIp, escapeIp(sel),
++                      Mux(isEscapeCfx, escapeCfx(sel).pad(gp.dataBits),
++                        Mux(isEscapeIp, escapeIp(sel).pad(gp.dataBits),
 +                          Mux(isEscapeIntrMask, escapeIntrMask(sel),
 +                            cg6Rdata))))))))))))))
 +
@@ -1668,12 +1687,12 @@ index 0000000..fd4231b
 +                          Mux(rows.isAsyncPrevMode, regs.asyncPrevMode.pad(gp.dataBits),
 +                            Mux(rows.isAsyncPrevCfx, regs.asyncPrevCfx.pad(gp.dataBits),
 +                              Mux(rows.isAsyncPrevMask, regs.asyncPrevMask,
-+                                Mux(rows.isAsyncCauseIp, regs.asyncCauseIp,
++                                Mux(rows.isAsyncCauseIp, regs.asyncCauseIp.pad(gp.dataBits),
 +                                  Mux(rows.isAsyncSrcFrame, regs.asyncSrcFrame,
 +                                    Mux(rows.isAsyncSrcPending, pendingSummary,
 +                                      Mux(rows.isAsyncSwitch,
 +                                        regs.asyncSwitch.pad(gp.dataBits),
-+                                        Mux(rows.isAsyncVector, regs.asyncVector,
++                                        Mux(rows.isAsyncVector, regs.asyncVector.pad(gp.dataBits),
 +                                          0.U(gp.dataBits.W)))))))))))))))))))
 +  }
 +
@@ -1695,8 +1714,8 @@ index 0000000..fd4231b
 +    Mux(rows.isStart, regs.start(io.addr.rc),
 +      Mux(rows.isPmSize, regs.size(io.addr.rc),
 +        Mux(rows.isAttr, regs.attr(io.addr.rc),
-+          Mux(rows.isDmaSrc, regs.dmaSrc,
-+            Mux(rows.isDmaDst, regs.dmaDst,
++          Mux(rows.isDmaSrc, regs.dmaSrc.pad(gp.dataBits),
++            Mux(rows.isDmaDst, regs.dmaDst.pad(gp.dataBits),
 +              Mux(rows.isDmaSize, regs.dmaSize.pad(gp.dataBits),
 +                Mux(rows.isDmaCtrl,
 +                  Cat(0.U((gp.dataBits - 2).W), regs.dmaDir, 0.U(1.W)),
@@ -1757,9 +1776,9 @@ index 0000000..fd4231b
 +      val scratchIdx = Mux(e.isScratch,
 +        (63.U - io.addr.rc)(log2Ceil(e.c.scratchRegs) - 1, 0), 0.U)
 +      Mux(e.isMask, r.mask(e.mode)(rcIdx),
-+        Mux(e.isSwitch, r.switchMode(e.mode),
-+          Mux(e.isHypvSwitch, r.switchMode(3.U),
-+            Mux(e.isVector, r.vector(e.mode),
++        Mux(e.isSwitch, r.switchMode(e.mode).pad(gp.dataBits),
++          Mux(e.isHypvSwitch, r.switchMode(3.U).pad(gp.dataBits),
++            Mux(e.isVector, r.vector(e.mode).pad(gp.dataBits),
 +              Mux(e.isDeleg, r.deleg,
 +                Mux(e.isCfg, MuxLookup(io.addr.rc, 0.U(gp.dataBits.W))(Seq(
 +                  0.U -> e.c.id.U(gp.dataBits.W),
@@ -1780,17 +1799,16 @@ index 0000000..fd4231b
 +      sourceMask(sel)(rcMaskIndex) := io.wdata
 +    }.elsewhen(isVector) {
 +      // `DADAO-13`「cg3 - hypv mode 寄存器」: the vector is 4-byte aligned, writes drop the low bits.
-+      vector(sel) := Cat(io.wdata(gp.dataBits - 1, 2), 0.U(2.W))
++      vector(sel) := Cat(io.wdata(gp.vaBits - 1, 2), 0.U(2.W))
 +    }.elsewhen(isEscapeMode) {
 +      // `cg5 rc0`: 2-bit target run mode (`DADAO-12`「cg5 - 退出异常现场寄存器」).
 +      escapeRunMode(sel) := io.wdata(gp.modeBits - 1, 0)
 +    }.elsewhen(isEscapeCfx) {
 +      // `cg5 rc1`: 6-bit target cfxha; reads back zero-extended.
-+      escapeCfx(sel) := io.wdata(5, 0)
++      escapeCfx(sel) := io.wdata(gp.cfxHaBits - 1, 0)
 +    }.elsewhen(isEscapeIp) {
 +      // `cg5 rc3`: 48-bit return ip, low two bits dropped (4-byte aligned).
-+      escapeIp(sel) := Cat(0.U((gp.dataBits - 48).W),
-+        io.wdata(47, 2), 0.U(2.W))
++      escapeIp(sel) := Cat(io.wdata(gp.vaBits - 1, 2), 0.U(2.W))
 +    }.elsewhen(isEscapeIntrMask) {
 +      // `cg5 rc3`: whole 64-bit source mask restored by `escape`.
 +      escapeIntrMask(sel) := io.wdata
@@ -1815,15 +1833,15 @@ index 0000000..fd4231b
 +      when(e.isMask) {
 +        r.mask(e.mode)(rcIdx) := io.wdata
 +      }.elsewhen(e.isSwitch) {
-+        r.switchMode(e.mode) := io.wdata
++        r.switchMode(e.mode) := io.wdata(gp.modeBits - 1, 0)
 +      }.elsewhen(e.isHypvSwitch) {
 +        // `spec/Kaiwu「运行模式」`: Kaiwu-Tiny keeps the single `hypv` run mode, so the
 +        // write is accepted and ignored — the saved value stays 3 and reads
 +        // back as 3.  Kaiwu-Vast has a real `hypv_switch_run_mode` register.
-+        when(gp.modeEntry.B) { r.switchMode(3.U) := io.wdata }
++        when(gp.modeEntry.B) { r.switchMode(3.U) := io.wdata(gp.modeBits - 1, 0) }
 +      }.elsewhen(e.isVector) {
 +        // Same alignment rule as cg3 rc14/rc15 (`DADAO-12「cg3 - hypv mode 寄存器」`).
-+        r.vector(e.mode) := Cat(io.wdata(gp.dataBits - 1, 2), 0.U(2.W))
++        r.vector(e.mode) := Cat(io.wdata(gp.vaBits - 1, 2), 0.U(2.W))
 +      }.elsewhen(e.isDeleg) {
 +        // `cg_reg_deleg` bit3 is hardware-fixed 1 (`DADAO-12「cg3 - hypv mode 寄存器」`).
 +        r.deleg := io.wdata | 8.U
@@ -1941,8 +1959,7 @@ index 0000000..fd4231b
 +        regs.asyncSwitch := io.wdata(gp.modeBits - 1, 0)
 +      }.elsewhen(rows.isAsyncVector) {
 +        // `async_excp_vector` (rc15): 48-bit core address, 4-byte aligned.
-+        regs.asyncVector := Cat(0.U((gp.dataBits - 48).W),
-+          io.wdata(47, 2), 0.U(2.W))
++        regs.asyncVector := Cat(io.wdata(gp.vaBits - 1, 2), 0.U(2.W))
 +      }
 +      // `cg15 rc0`-`rc5` are the HW-written capture group (, `ADR-0064`
 +      // D5): software writes are accepted but ignored, the value reads back
@@ -2018,9 +2035,9 @@ index 0000000..fd4231b
 +        // `BUSY` freezes the whole cg15 group (`DADAO-12`「cfx_time - 全局时间计数器」).  START itself
 +        // is not stored: reading `dma_ctrl` always shows 0 there.
 +        when(rows.isDmaSrc) {
-+          regs.dmaSrc := io.wdata
++          regs.dmaSrc := io.wdata(gp.paBits - 1, 0)
 +        }.elsewhen(rows.isDmaDst) {
-+          regs.dmaDst := io.wdata
++          regs.dmaDst := io.wdata(gp.paBits - 1, 0)
 +        }.elsewhen(rows.isDmaSize) {
 +          regs.dmaSize := io.wdata(29, 0)
 +        }.elsewhen(rows.isDmaCtrl) {
@@ -2049,8 +2066,8 @@ index 0000000..fd4231b
 +  // The DMA command port to the core's byte mover.
 +  for (b <- io.pmem; regs <- pmemRegs) {
 +    b.start := pmemStartOk
-+    b.src := regs.dmaSrc
-+    b.dst := regs.dmaDst
++    b.src := regs.dmaSrc.pad(gp.dataBits)
++    b.dst := regs.dmaDst.pad(gp.dataBits)
 +    b.size := regs.dmaSize
 +    // The START write carries this transfer's DIR, so the launch uses the
 +    // written bit rather than the value latched a cycle earlier.
@@ -2112,11 +2129,11 @@ index 0000000..fd4231b
 +  private val perModeSwitches: Seq[UInt] = gp.cfx.map { c =>
 +    if (c.commonRows) {
 +      val e = commonById(c.id)
-+      MuxLookup(runMode, gp.switchModeValue.U(gp.dataBits.W))(Seq(
++      MuxLookup(runMode, gp.switchModeValue.U(gp.modeBits.W))(Seq(
 +        0.U -> e.regs.switchMode(0), 1.U -> e.regs.switchMode(1),
 +        2.U -> e.regs.switchMode(2), 3.U -> e.regs.switchMode(3)))
 +    } else {
-+      gp.switchModeValue.U(gp.dataBits.W)
++      gp.switchModeValue.U(gp.modeBits.W)
 +    }
 +  }
 +  private def perModeVector(idx: UInt): UInt = VecInit(perModeVectors)(idx)
@@ -2131,23 +2148,23 @@ index 0000000..fd4231b
 +
 +  private val hasFrame = causeId(viewIdx) =/= 0.U
 +  io.monitorHa := gp.cfx(monitor).id.U(6.W)
-+  io.vector := vector(monitor)
++  io.vector := vector(monitor).pad(gp.dataBits)
 +  io.entryVector := (if (gp.modeEntry) perModeVector(entryIdx)
-+    else vector(entryIdx))
++    else vector(entryIdx)).pad(gp.dataBits)
 +  io.entryVectorMonitor := (if (gp.modeEntry) perModeVector(modeSelIdx)
-+    else vector(modeSelIdx))
++    else vector(modeSelIdx)).pad(gp.dataBits)
 +  io.entryVectorExplicit := (if (gp.modeEntry) perModeVector(explicitIdx)
-+    else vector(explicitIdx))
++    else vector(explicitIdx)).pad(gp.dataBits)
 +  io.currentEntryVector := (if (gp.modeEntry) perModeVector(curIdx)
-+    else vector(curIdx))
++    else vector(curIdx)).pad(gp.dataBits)
 +  // Trace-only: `cause_id != 0` says a frame was entered.  `escape` does **not**
 +  // use it as a validity gate (`ADR-0061` R3-D5: no frame-valid bit).
 +  io.frameValid := hasFrame
-+  io.causeId := causeId(viewIdx)
-+  io.causeIp := prevIp(viewIdx)
++  io.causeId := causeId(viewIdx).pad(gp.dataBits)
++  io.causeIp := prevIp(viewIdx).pad(gp.dataBits)
 +  io.causeInfo := causeInfo(viewIdx)
 +  io.prevMode := prevMode(viewIdx)
-+  io.prevCfx := prevCfx(viewIdx)
++  io.prevCfx := prevCfx(viewIdx).pad(gp.dataBits)
 +  io.runMode := runMode
 +  io.curCfx := curCfx
 +
@@ -2283,7 +2300,8 @@ index 0000000..fd4231b
 +    runMode <= r.asyncSwitch
 +  }.getOrElse(false.B)
 +  io.intr.frame := asyncAllowed
-+  io.intr.vector := hartOpt.map(_.asyncVector).getOrElse(0.U(gp.dataBits.W))
++  io.intr.vector := hartOpt.map(_.asyncVector.pad(gp.dataBits))
++    .getOrElse(0.U(gp.dataBits.W))
 +
 +  // Source pending latches (`ADR-0064` D3): an event sets it, only the source
 +  // ack (W1C) clears it, an asynchronous entry does not touch it.  A same-cycle
@@ -2335,7 +2353,7 @@ index 0000000..fd4231b
 +  // implemented, and that mode's monitor implemented.  There is **no**
 +  // frame-valid gate (repeated `escape` is software's responsibility).
 +  private val escapeTargetMode: UInt = escapeRunMode(viewIdx)
-+  private val escapeTargetCfx: UInt = escapeCfx(viewIdx)(5, 0)
++  private val escapeTargetCfx: UInt = escapeCfx(viewIdx)
 +  private val escapeTargetCfxOk: Bool =
 +    VecInit(gp.cfx.map(c => c.id.U(6.W) === escapeTargetCfx)).asUInt.orR
 +  private val escapeTargetMonitorOk: Bool =
@@ -2369,10 +2387,11 @@ index 0000000..fd4231b
 +    RegNext(io.excp.valid || (io.intr.ack && asyncEntryNow), false.B)
 +  io.intr.valid := asyncEntryNow && !entryWindow
 +  private val escapeTarget =
-+    Cat(0.U((gp.dataBits - 48).W), escapeIp(viewIdx)(47, 2), 0.U(2.W))
++    Cat(0.U((gp.dataBits - gp.vaBits).W),
++      escapeIp(viewIdx)(gp.vaBits - 1, 2), 0.U(2.W))
 +  io.escapeTarget := escapeTarget
-+  private val escapeCause: UInt = causeId(viewIdx)
-+  private val escapeCauseIp: UInt = prevIp(viewIdx)
++  private val escapeCause: UInt = causeId(viewIdx).pad(gp.dataBits)
++  private val escapeCauseIp: UInt = prevIp(viewIdx).pad(gp.dataBits)
 +
 +  io.redirect.valid := io.excp.valid || escapeOk
 +  // The target must not depend on `excp.valid`: the core feeds it back into its
@@ -2397,8 +2416,8 @@ index 0000000..fd4231b
 +  // values (the QEMU model has the same order: restore, then raise).
 +  private val entryPrevMode = Mux(escapeOk, escapeRunMode(viewIdx), runMode)
 +  private val entryPrevCfx =
-+    Mux(escapeOk, escapeCfx(viewIdx), curCfx.pad(gp.dataBits))
-+  private val entryPrevIp = io.excp.causeIp
++    Mux(escapeOk, escapeCfx(viewIdx), curCfx)
++  private val entryPrevIp = io.excp.causeIp(gp.vaBits - 1, 0)
 +  private val entryPrevMask =
 +    Mux(escapeOk, escapeIntrMask(viewIdx), asyncMaskByMode)
 +
@@ -2417,18 +2436,18 @@ index 0000000..fd4231b
 +  private val entryIdxR = RegInit(0.U(log2Ceil(gp.cfx.size).W))
 +  private val entryHaR = RegInit(0.U(6.W))
 +  private val entryPostModeR = RegInit(gp.hypvMode.U(gp.modeBits.W))
-+  private val entryCauseR = RegInit(0.U(gp.dataBits.W))
++  private val entryCauseR = RegInit(0.U(gp.causeIdBits.W))
 +  private val entryInfoR = RegInit(0.U(gp.dataBits.W))
 +  private val entryPrevModeR = RegInit(0.U(gp.modeBits.W))
-+  private val entryPrevCfxR = RegInit(0.U(gp.dataBits.W))
-+  private val entryPrevIpR = RegInit(0.U(gp.dataBits.W))
++  private val entryPrevCfxR = RegInit(0.U(gp.cfxHaBits.W))
++  private val entryPrevIpR = RegInit(0.U(gp.vaBits.W))
 +  private val entryPrevMaskR = RegInit(allOnes)
 +  entryPulse := io.excp.valid
 +  when(io.excp.valid) {
 +    entryIdxR := entryIdx
 +    entryHaR := entryHa
 +    entryPostModeR := postEntryMode
-+    entryCauseR := io.excp.cause
++    entryCauseR := io.excp.cause(gp.causeIdBits - 1, 0)
 +    entryInfoR := io.excp.info
 +    entryPrevModeR := entryPrevMode
 +    entryPrevCfxR := entryPrevCfx
@@ -2445,7 +2464,7 @@ index 0000000..fd4231b
 +  }.elsewhen(escapeOk) {
 +    // steps 1/2: restore the run mode and current cfx from the exit intent.
 +    runMode := escapeRunMode(viewIdx)
-+    curCfx := escapeCfx(viewIdx)(5, 0)
++    curCfx := escapeCfx(viewIdx)
 +  }
 +  // step 4: entry record rc0-rc5 + a hardware copy into the exit intent
 +  // rc0-rc3.  `prev_cfx_code` is sampled before step 6 rewrites it.
@@ -2458,8 +2477,7 @@ index 0000000..fd4231b
 +    causeInfo(entryIdxR) := entryInfoR
 +    escapeRunMode(entryIdxR) := entryPrevModeR
 +    escapeCfx(entryIdxR) := entryPrevCfxR
-+    escapeIp(entryIdxR) := Cat(0.U((gp.dataBits - 48).W),
-+      entryPrevIpR(47, 2), 0.U(2.W))
++    escapeIp(entryIdxR) := Cat(entryPrevIpR(gp.vaBits - 1, 2), 0.U(2.W))
 +    escapeIntrMask(entryIdxR) := entryPrevMaskR
 +  }
 +
@@ -2501,8 +2519,7 @@ index 0000000..fd4231b
 +      val hartIdx = cfxIndexById(gp.hart.get.cfxId)
 +      r.asyncKick := false.B
 +      val prevMaskNow = asyncMaskByMode
-+      val causedIp = Cat(0.U((gp.dataBits - 48).W),
-+        io.intr.causeIp(47, 2), 0.U(2.W))
++      val causedIp = Cat(io.intr.causeIp(gp.vaBits - 1, 2), 0.U(2.W))
 +      r.asyncPrevMode := runMode
 +      r.asyncPrevCfx := curCfx
 +      r.asyncCauseIp := causedIp

@@ -27,7 +27,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m19-chipyard-050 | 2026-12-07 08:52 | 4–8 h | cfx 寄存器窄字段按自然位宽存储、读写边界截断/扩展 |
 | m19-chipyard-048 | 2026-12-07 06:40 | 4–8 h | `d_cfxHa→entryPrevCfxR/R` 帧写族（暂停：本族归 0，但整体 −1.473 更差；等 050） |
 | m19-chipyard-047 | 2026-12-07 06:40 | 4–8 h | 100M `qHead→memData` 族（qBeat 影子/descLive 读口寄存） |
 
@@ -36,6 +35,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m19-chipyard-050 | 2026-12-07 11:53 | cfx 窄字段自然位宽（FF −906/LUT −2540）；`entryPrevCfxR` 族 54→0；100M −1.289、50M +2.072 |
 | m19-chipyard-046 | 2026-12-07 06:35 | `curCfx→pfBeatV/CE` 78→0；post-place +0.251；50M +2.908；总账 −1.086（qHead/entryPrev 顶上） |
 | m19-chipyard-044 | 2026-12-07 01:29 | 合入后族表：curCfx→pfBeatV/CE 52、qHead→memData 22、nextBeatHigh/CE 17；只读 |
 | m19-chipyard-045 | 2026-12-07 01:26 | 合并实测：100M −0.960（worst qHead→memData）、50M +2.498；主族 curCfx→pfBeatV/CE |
