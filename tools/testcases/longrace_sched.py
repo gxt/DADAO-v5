@@ -121,6 +121,14 @@ _TIMEOUT_SCHEMAS = frozenset({"embench", "ansibench", "libc", "llvm"})
 _TIMEOUT_SCALE_SCHEMAS = frozenset({"picolibc"})
 PICOLIBC_CASE_BASE_S = 60   # picolibc 的 `--timeout-scale` 基线（每例 60 s）
 
+# `inst`/`idl` 驱动按平台各有一把预算标志（`run_inst_tiny.py` 缺省 1800/
+# 3600/7200 s，`idl_four_way.py` 120/300/900 s）；`arch` 用统一 `--timeout`
+# （缺省 qemu/gem5 10 s、rtl 600 s）。逐 case 命令不显式传值，驱动内部就会
+# 用自带默认值先杀掉长例，与调度器 10800/21600/32400 s 的口径不一致
+# （m20-infra-064）。
+_PLATFORM_TIMEOUT_FLAGS = {"qemu": "--timeout-qemu", "gem5": "--timeout-gem5",
+                           "rtl": "--timeout-chipyard"}
+
 # ---------------------------------------------------------------------------
 # verdict 词表归一（m20-infra-052）
 #
@@ -631,16 +639,30 @@ def _timeout_args(member) -> str:
     ``picolibc`` takes ``--timeout-scale`` whose baseline is 60 s per test.  On
     gem5 the drivers read a dedicated budget (``--gem5-timeout`` /
     ``--timeout-gem5``) instead of ``--timeout``, so that flag is aligned too.
+    ``inst`` uses one flag per platform (``--timeout-qemu/-gem5/-chipyard``) and
+    ``arch`` a single ``--timeout``; ``idl`` runs all three engines, so every
+    platform flag of the four-way driver gets the conservative member budget.
     An explicit same-named flag already in the base command (diagnostic/
     override) is left untouched rather than appended a second time.
     """
     schema = getattr(member, "case_schema", "")
-    if schema not in _TIMEOUT_SCHEMAS and schema not in _TIMEOUT_SCALE_SCHEMAS:
+    if not (schema in _TIMEOUT_SCHEMAS or schema in _TIMEOUT_SCALE_SCHEMAS
+            or schema in ("inst", "idl", "arch")):
         return ""
     platform = platform_of(member.engine_class, member.cmd)
     budget = case_timeout_s(platform)
     args: list[str] = []
-    if schema in _TIMEOUT_SCHEMAS:
+    if schema in ("inst", "idl"):
+        flags = ([_PLATFORM_TIMEOUT_FLAGS[platform]] if schema == "inst"
+                 else [_PLATFORM_TIMEOUT_FLAGS[p]
+                       for p in ("qemu", "gem5", "rtl")])
+        for flag in flags:
+            if not _has_flag(member.cmd, flag):
+                args.append("%s %d" % (flag, budget))
+    elif schema == "arch":
+        if not _has_flag(member.cmd, "--timeout"):
+            args.append("--timeout %d" % budget)
+    elif schema in _TIMEOUT_SCHEMAS:
         if not _has_flag(member.cmd, "--timeout"):
             args.append("--timeout %d" % budget)
         if platform == "gem5":
@@ -2823,12 +2845,52 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                        "ansibench",
                        "python3 tests/ee-tiny/run_ansibench_tiny.py"),
                    "qemu"))
-    for other in ("inst", "arch", "suite", "idl"):
-        case = "arch-umon-001" if other == "arch" else "c"
-        built = _tmo_cmd(other, "python3 x.py", case=case)
-        checks.append(("%s gets no driver timeout flag" % other,
-                       "--timeout " not in built
-                       and "--timeout-scale" not in built, built[-50:]))
+    built = _tmo_cmd("suite", "python3 x.py")
+    checks.append(("suite gets no driver timeout flag",
+                   "--timeout " not in built
+                   and "--timeout-scale" not in built, built[-50:]))
+    # m20-infra-064: `inst` maps the platform to its own flag (the driver's
+    # defaults 1800/3600/7200 s are narrower than 10800/21600/32400 s).
+    for ec, cmd, want in (
+            ("qemu", "python3 tests/ee-tiny/run_inst_tiny.py",
+             "--timeout-qemu 10800"),
+            ("gem5", "python3 tests/ee-tiny/run_inst_tiny.py --platforms gem5",
+             "--timeout-gem5 21600"),
+            ("rtl",
+             "python3 tests/ee-tiny/run_inst_tiny.py --platforms chipyard",
+             "--timeout-chipyard 32400")):
+        built = _tmo_cmd("inst", cmd, engine_class=ec, selector="--id")
+        flag = want.split()[0]
+        checks.append(("inst/%s per-case carries %s" % (ec, want),
+                       want in built and built.count(flag) == 1, built[-90:]))
+    # arch uses one `--timeout` (default qemu/gem5 10 s, rtl 600 s).
+    for ec, cmd, want in (
+            ("qemu", "python3 tests/arch/run_arch.py", "--timeout 10800"),
+            ("gem5", "python3 tests/arch/run_arch.py --platforms gem5",
+             "--timeout 21600"),
+            ("rtl", "python3 tests/arch/run_arch.py --platforms chipyard",
+             "--timeout 32400")):
+        built = _tmo_cmd("arch", cmd, case="arch-umon-001",
+                         engine_class=ec, selector="--case")
+        checks.append(("arch/%s per-case carries %s" % (ec, want),
+                       want in built and built.count("--timeout ") == 1,
+                       built[-90:]))
+    # The four-way idl driver runs all three engines => every platform budget.
+    idl_built = _tmo_cmd(
+        "idl", "python3 idl/tools/idl_four_way.py --platforms"
+               " qemu,gem5,chipyard --jobs 48", case="ld.o_rrii_rd",
+        engine_class="rtl")
+    checks.append(("idl per-case aligns all three platform budgets",
+                   all("--timeout-%s 32400" % p in idl_built
+                       for p in ("qemu", "gem5", "chipyard")), idl_built[-130:]))
+    inst_kept = _tmo_cmd("inst",
+                         "python3 tests/ee-tiny/run_inst_tiny.py"
+                         " --timeout-qemu 60", engine_class="qemu",
+                         selector="--id")
+    checks.append(("explicit --timeout-qemu is not appended twice",
+                   inst_kept.count("--timeout-qemu") == 1
+                   and "--timeout-qemu 60" in inst_kept
+                   and "10800" not in inst_kept, inst_kept[-70:]))
 
     # 3d6) m20-infra-054: arch passes the case's own --mode (a fixed hmon made
     #      every smon/umon-only case rc=2); --jobs is forced to 1 per case.
