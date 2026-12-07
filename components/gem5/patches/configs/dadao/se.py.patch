@@ -164,9 +164,8 @@ index 0000000..3139d03
 +                             "(GEM5-025t/GEM5-026t).  The corpus reaches 11 "
 +                             "live threads (pthread_cond-smasher) and ~100 "
 +                             "short-lived fork children (raise-race), so the "
-+                             "default is 64 for --cpu-type atomic and 1 for "
-+                             "--cpu-type timing (the timing model's historical "
-+                             "default)")
++                             "default is 64 for both --cpu-type atomic and "
++                             "--cpu-type timing (m20-gem5-023)")
 +    # --- timing-only options ------------------------------------------------
 +    parser.add_argument("--cycle-table", default=None,
 +                        help="[timing] generated cycle table that carries the "
