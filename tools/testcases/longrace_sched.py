@@ -71,6 +71,7 @@ sys.path.insert(0, str(_HERE))
 sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
 
 import l3_run  # noqa: E402  (node inventory + worker protocol single source)
+import node_corpora  # noqa: E402  (corpus list shared with sync_node_repo.sh)
 
 # --- 固定 worker 数（用户 2026-12-06）：静态属性，不查 Vivado 进程 ------------
 VIVADO_NODES = frozenset({"server207", "server208", "zzx202"})
@@ -392,6 +393,145 @@ def preflight_products(repo, nodes, required: list[str],
             "%s: %s" % (name, "；".join(items))
             for name, items in sorted(problems.items())))
     return problems
+
+
+# ---------------------------------------------------------------------------
+# node corpus source-state preflight (m20-infra-055)
+# ---------------------------------------------------------------------------
+
+def _manifest_component_meta(repo) -> dict[str, dict]:
+    path = Path(repo) / "manifests" / "components.lock.toml"
+    if not path.is_file():              # self-test repos carry no manifest
+        return {}
+    with path.open("rb") as fh:
+        manifest = tomllib.load(fh)
+    return {c["name"]: c for c in manifest.get("component", [])
+            if c.get("enabled")}
+
+
+def _cd_expr(path: str) -> str:
+    """Shell expression for ``cd`` that also expands a leading ``~/``."""
+    if path == "~":
+        return '"$HOME"'
+    if path.startswith("~/"):
+        return '"$HOME"/' + shlex.quote(path[2:])
+    return shlex.quote(path)
+
+
+def _source_state_script(corpus: "node_corpora.Corpus", base: str) -> str:
+    """One node-side check: absent tree => NA, else ``--source-state``."""
+    git_dir = shlex.quote(corpus.source_rel + "/.git")
+    lines = [
+        "cd %s 2>/dev/null || { echo NODE-BASE-MISSING; exit 9; }"
+        % _cd_expr(base),
+        "if [ ! -e %s ]; then echo CORPUS-ABSENT; exit 0; fi" % git_dir,
+    ]
+    if corpus.probe:
+        lines.append(
+            "if [ ! -d %s ]; then echo CORPUS-ABSENT; exit 0; fi"
+            % shlex.quote(corpus.source_rel + "/" + corpus.probe))
+    lines.append(
+        "DADAO_SOURCE_ROOT=%s python3 tools/infra/check_patch_tree.py "
+        "--source-state %s"
+        % (shlex.quote(corpus.source_root), shlex.quote(corpus.component)))
+    return "\n".join(lines)
+
+
+def preflight_nodes_source_state(repo, log_dir, nodes,
+                                 remote_repo: str | None = None,
+                                 timeout: int = 300,
+                                 jobs: int | None = None) -> list[dict]:
+    """Fail-closed gate: every node's **corpus source trees** match master.
+
+    One row per (node, corpus), shaped like :func:`run_preflight` rows so the
+    caller appends them to ``preflight.tsv`` unchanged.  A tree that is absent
+    is ``NOT-APPLICABLE（缺源树）`` (rc=0, not red, consistent with
+    ``m20-infra-054``); a present tree whose patch set is not reproduced is a
+    FAIL whose group/desc name the node and corpus plus expected/actual, and
+    the raw ``check_patch_tree --source-state`` output is in the row's log.
+    """
+    repo = Path(repo).resolve()
+    log_dir = Path(log_dir)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    meta = _manifest_component_meta(repo)
+    remote_base = remote_repo or l3_run.REMOTE_REPO
+    tasks = []
+    for node in nodes:
+        base = str(repo) if node.transport == "local" else remote_base
+        for corpus in node_corpora.CORPORA:
+            tasks.append((node, corpus, base))
+
+    def _check(task) -> dict:
+        node, corpus, base = task
+        comp = meta.get(corpus.component, {})
+        commit = str(comp.get("commit") or "")
+        expected = ("patchless（无补丁集，只验存在）" if comp.get("patchless")
+                    else "content=OK（base %s）" % commit[:12])
+        started = time.monotonic()
+        output, rc, head, content = "", 124, "?", "?"
+        note = ""
+        try:
+            proc = _node_bash(node,
+                              _source_state_script(corpus, base),
+                              timeout=timeout)
+            output = (proc.stdout or "") + (proc.stderr or "")
+            rc = proc.returncode
+            absent = "CORPUS-ABSENT" in output
+            base_missing = "NODE-BASE-MISSING" in output
+            if absent:
+                verdict, ok, rc = "NOT-APPLICABLE（缺源树）", True, 0
+                note = "缺源树，不判红"
+            elif base_missing:
+                verdict, ok = "FAIL", False
+                rc = rc if rc != 0 else 9
+                note = "节点仓库不可达（%s）" % base
+            elif "patchless; skipped" in output:
+                ok = rc == 0
+                verdict = "OK" if ok else "FAIL"
+                head, content, note = "-", "patchless", "patchless"
+            else:
+                match = re.search(
+                    r"--source-state: \S+: (OK|FAIL) HEAD=(\S+) count=(\d+) "
+                    r"clean=(\w+) expected=(\d+) content=(OK|FAIL)", output)
+                if match:
+                    head, content = match.group(2), match.group(6)
+                    ok = match.group(1) == "OK" and rc == 0
+                    verdict = "OK" if ok else "FAIL"
+                    note = ("count=%s/%s clean=%s"
+                            % (match.group(3), match.group(5),
+                               match.group(4)))
+                else:
+                    ok = rc == 0
+                    verdict = "OK" if ok else "FAIL"
+                    note = "输出无法解析（rc=%d）" % rc
+        except subprocess.TimeoutExpired:
+            output = "check timed out after %ss" % timeout
+            verdict, ok = "FAIL", False
+            note = "超时"
+        except OSError as exc:          # ssh missing / local spawn failure
+            output = "%s: %s" % (type(exc).__name__, exc)
+            verdict, ok = "FAIL", False
+            note = "无法执行检查"
+
+        safe = re.sub(r"[^A-Za-z0-9_.-]+", "_",
+                      "%s-%s" % (node.name, corpus.label))
+        log = log_dir / ("m20-infra-055-nodes-source-state-%s.log" % safe)
+        log.write_text(output or ("rc=%d\n" % rc))
+        return {"group": "nodes-source-state:%s:%s"
+                         % (node.name, corpus.label),
+                "lane": "node:%s" % node.name,
+                "desc": ("节点 %s 语料 %s（%s） 期望 %s；实际 HEAD=%s "
+                         "content=%s verdict=%s %s"
+                         % (node.name, corpus.label, corpus.source_rel,
+                            expected, head, content, verdict, note)).strip(),
+                "cmd": _source_state_script(corpus, base),
+                "rc": rc, "wall_s": round(time.monotonic() - started, 3),
+                "log": str(log),
+                "status": "PASS" if ok else "FAIL"}
+
+    workers = jobs if jobs else min(16, max(1, len(tasks)))
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(tasks)))) as pool:
+        return list(pool.map(_check, tasks))
 
 
 # ---------------------------------------------------------------------------
@@ -3179,6 +3319,81 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    "jobs=%d" % preflight_jobs(
                        [{"group": "a", "res": "x"},
                         {"group": "b", "res": "x"}], 8)))
+
+    # 8c) node corpus source-state gate (m20-infra-055): present => content
+    # check, absent => NOT-APPLICABLE, mismatch => FAIL naming node+corpus.
+    corpus_repo = base / "corpus-repo"
+    (corpus_repo / "tools" / "infra").mkdir(parents=True)
+    (corpus_repo / "manifests").mkdir()
+    (corpus_repo / "tools" / "infra" / "check_patch_tree.py").write_text(
+        "#!/usr/bin/env python3\n"
+        "import sys\n"
+        "from pathlib import Path\n"
+        "root = Path(__file__).resolve().parents[2]\n"
+        "comp = sys.argv[sys.argv.index('--source-state') + 1]\n"
+        "fake = root / '.fake'\n"
+        "if (fake / (comp + '.patchless')).exists():\n"
+        "    print('check-patch-tree --source-state: %s: patchless; skipped' % comp)\n"
+        "    raise SystemExit(0)\n"
+        "if (fake / (comp + '.fail')).exists():\n"
+        "    print('check-patch-tree --source-state: %s: FAIL HEAD=deadbeef "
+        "count=1 clean=True expected=1 content=FAIL' % comp)\n"
+        "    print('check-patch-tree --source-state: %s: assertion 6: x.c "
+        "differs' % comp, file=sys.stderr)\n"
+        "    raise SystemExit(1)\n"
+        "print('check-patch-tree --source-state: %s: OK HEAD=deadbeef "
+        "count=1 clean=True expected=1 content=OK' % comp)\n")
+    names = [c.component for c in node_corpora.CORPORA]
+    (corpus_repo / "manifests" / "components.lock.toml").write_text(
+        "format = 1\nwork_root = '.work'\n\n"
+        + "".join(
+            "[[component]]\nname = \"%s\"\nenabled = true\n"
+            "commit = \"%s\"\n%s\n"
+            % (name, "0123456789abcdef" * 2 + "01234567",
+               "patchless = true\n" if name == "llvm-test-suite" else "")
+            for name in names))
+    (corpus_repo / ".fake").mkdir()
+    (corpus_repo / ".fake" / "llvm-test-suite.patchless").write_text("")
+    for corpus in node_corpora.CORPORA:
+        if corpus.label == "picolibc":       # absent => NOT-APPLICABLE
+            continue
+        src = corpus_repo / corpus.source_rel
+        (src / ".git").mkdir(parents=True)
+        if corpus.probe:
+            (src / corpus.probe).mkdir(parents=True)
+    corpus_node = Node("fake-corpus", "local", 4, False, 2)
+    crows = preflight_nodes_source_state(
+        corpus_repo, base / "corpus-pf", [corpus_node], jobs=4)
+    by_label = {r["group"].rsplit(":", 1)[-1]: r for r in crows}
+    checks.append(("node corpus: matching tree => PASS content=OK",
+                   by_label["embench-iot"]["status"] == "PASS"
+                   and "content=OK" in by_label["embench-iot"]["desc"],
+                   by_label["embench-iot"]["desc"][:120]))
+    checks.append(("node corpus: absent tree => NOT-APPLICABLE, not red",
+                   by_label["picolibc"]["status"] == "PASS"
+                   and by_label["picolibc"]["rc"] == 0
+                   and "NOT-APPLICABLE" in by_label["picolibc"]["desc"],
+                   by_label["picolibc"]["desc"][:120]))
+    checks.append(("node corpus: patchless tree => named, not faked content",
+                   by_label["llvm-ts"]["status"] == "PASS"
+                   and "patchless" in by_label["llvm-ts"]["desc"],
+                   by_label["llvm-ts"]["desc"][:120]))
+    (corpus_repo / ".fake" / "embench-iot.fail").write_text("")
+    frows = preflight_nodes_source_state(
+        corpus_repo, base / "corpus-pf-fail", [corpus_node], jobs=4)
+    fbad = {r["group"].rsplit(":", 1)[-1]: r for r in frows}
+    checks.append(("node corpus: content mismatch => FAIL names node+corpus",
+                   fbad["embench-iot"]["status"] == "FAIL"
+                   and fbad["embench-iot"]["rc"] != 0
+                   and "fake-corpus" in fbad["embench-iot"]["group"]
+                   and "embench-iot" in fbad["embench-iot"]["group"]
+                   and "FAIL" in fbad["embench-iot"]["desc"],
+                   fbad["embench-iot"]["desc"][:140]))
+    checks.append(("node corpus: one mismatch does not red the other corpora",
+                   fbad["libc-test"]["status"] == "PASS"
+                   and fbad["ltp"]["status"] == "PASS",
+                   "libc=%s ltp=%s" % (fbad["libc-test"]["status"],
+                                       fbad["ltp"]["status"])))
     fails = sum(0 if ok else 1 for _name, ok, _detail in checks)
     for name, ok, detail in checks:
         print("  [%s] %s (%s)" % ("PASS" if ok else "FAIL", name, detail))

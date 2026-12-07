@@ -990,8 +990,13 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
     """Worker pool + central queue path (``--scheduler workqueue``).
 
     Bootstrap order (fail-closed): controller preflight (three groups) →
-    artifact sync → product md5 preflight → dispatch.  A failing preflight
-    group stops the run before any worker is spawned.
+    artifact sync → node corpus source-state → product md5 preflight →
+    dispatch.  A failing preflight group stops the run before any worker is
+    spawned.  The node corpus gate (``m20-infra-055``) catches a stale
+    ``.work/source/<corpus>`` that would otherwise pass the product-only md5
+    check and then reboot/timeout inside the guest; it runs after the artifact
+    sync because the private ``.longrace/source/linux`` (kselftest) copy is
+    refreshed there.
     """
     options = options or {}
     member_est = {}
@@ -1061,6 +1066,8 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
         """Fail-closed stop before any worker: record it and mark all red."""
         sched_report["dispatch"] = "skipped-" + kind
         sched_report["error"] = error
+        if preflight_rows:
+            sched_report["preflight_groups"] = preflight_rows
         print(f"check-longrace: workqueue FAIL — {kind} FAIL，分发不启动",
               flush=True)
         _write_nodes_tsv(report, sched_report)
@@ -1129,6 +1136,26 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
                   f"nodes={sync_info.get('nodes')} "
                   f"wall={sync_info.get('wall_s')}s "
                   f"rc={sync_info.get('rc')}", flush=True)
+        # m20-infra-055: gate the corpus source trees **after** the artifact
+        # sync (the private .longrace/source/linux copy is rsynced there, so
+        # checking it before would fail a tree the sync is about to repair).
+        # Only the controller-preflight-enabled path runs it: the self-test /
+        # fake-node paths pass ``preflight_groups=[]`` on purpose.
+        if preflight_groups:
+            node_rows = longrace_sched.preflight_nodes_source_state(
+                repo, log_dir, nodes)
+            for row in node_rows:
+                print(f"check-longrace: preflight[{row['group']}] "
+                      f"{row['status']} rc={row['rc']} "
+                      f"wall={row['wall_s']}s", flush=True)
+            preflight_rows += node_rows
+            _write_preflight_tsv(report, preflight_rows)
+            bad_nodes = [r["group"] for r in node_rows if r["rc"] != 0]
+            if bad_nodes:
+                return _skip_dispatch(
+                    "nodes-source-state",
+                    "node corpus source-state FAIL (" + ", ".join(bad_nodes)
+                    + ")")
         required = longrace_sched.required_products(items)
         preflight_products = longrace_sched.preflight_products(
             repo, nodes, required)
@@ -2033,8 +2060,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="评测前把主控机构建产物同步到远端节点（生产者-消费者；"
                          "auto=有远端节点就同步，local-only 跳过；never=不同步）")
     ap.add_argument("--preflight-run", action="store_true",
-                    help="只跑主控机三组前置（IDL+inst / tiny+inst / vast+arch），"
-                         "写 preflight.tsv 后退出（fail-closed）")
+                    help="只跑前置（主控机三组 IDL+inst / tiny+inst / vast+arch "
+                         "+ 节点语料源树 nodes-source-state），写 preflight.tsv "
+                         "后退出（fail-closed）")
     ap.add_argument("--preflight-dir", default=None,
                     help="--preflight-run 的报告目录（默认 .longrace/logs/preflight/<date>）")
     ap.add_argument("--preflight-jobs", type=int, default=None,
@@ -2076,6 +2104,10 @@ def main(argv: list[str] | None = None) -> int:
         try:
             rows = longrace_sched.run_preflight(repo, out_dir,
                                                 jobs=args.preflight_jobs)
+            nodes = longrace_sched.resolve_nodes(args.nodes,
+                                                 args.include_local)
+            rows += longrace_sched.preflight_nodes_source_state(
+                repo, out_dir, nodes)
         except longrace_sched.SchedulerError as exc:
             print(f"check-longrace: preflight FAIL — {exc}")
             return 1

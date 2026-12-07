@@ -15,6 +15,14 @@
 # 节点侧的 fetch/reset/clean 与组件重放仍共用同一个工作树，故整段用 `flock`
 # 串行化（等待而不是失败；不得靠重试掩盖）。
 #
+# 测试语料源树默认对齐（m20-infra-055）：节点只需要测试语料源树，不需要
+# qemu/gem5/chipyard/linux/musl/busybox 的构建源（那些由主控机 .longrace 私有树
+# 构建后只同步产物）。默认对每个**存在且可重放**的 `.work/source/<corpus>`
+# （embench-iot / libc-test / picolibc / ltp）跑 `replay_source.sh <corpus>`；
+# 缺树只告警、不判错（节点可只跑不需要该语料的成员）。llvm-ts 无补丁集、
+# kselftest 在私有 `.longrace/source/linux`，两者由 longrace 门控只验存在/内容。
+# 清单与 longrace 前置共用 `tools/infra/node_corpora.py`，避免一边加、一边漏。
+#
 # `--reset-components`（ISS-left-017）：**仓库**同步干净不等于**组件源树**可重放。
 # 节点 `.work/source/<c>` 停在旧的 `dadao: <c> patch series` 提交时，
 # `apply_series --component <c>` 会以「HEAD is neither base nor base+1 …」拒绝，整个
@@ -35,7 +43,7 @@
 set -euo pipefail
 
 usage() {
-    sed -n '2,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -91,6 +99,21 @@ PY
     echo "sync-node-repo: --reset-components: $COMPONENTS"
 fi
 
+# m20-infra-055: corpus source trees are aligned on every sync (no flag to
+# remember).  The list is the same one longrace's nodes-source-state gate uses.
+CORPUS_COMPONENTS="$("$PYTHON" - "$ROOT" <<'PY'
+import sys
+from pathlib import Path
+
+repo = Path(sys.argv[1])
+sys.path.insert(0, str(repo / "tools" / "infra"))
+import node_corpora
+
+print(" ".join(node_corpora.shared_replayable()))
+PY
+)"
+echo "sync-node-repo: corpus sources default-aligned: $CORPUS_COMPONENTS"
+
 mkdir -p "$BUNDLE_DIR"
 LOCAL_HEAD="$(git rev-parse master)"
 echo "sync-node-repo: local master = $LOCAL_HEAD"
@@ -105,7 +128,7 @@ for host in "${ARR[@]}"; do
     echo "---- $host"
     scp -q "$BUNDLE" "$host:$BUNDLE_BASENAME"
     if ! ssh -o BatchMode=yes "$host" \
-        "REMOTE_REPO='$REMOTE_REPO' WANT='$LOCAL_HEAD' BUNDLE='$BUNDLE_BASENAME' COMPONENTS='$COMPONENTS' REBUILD='${REBUILD:-0}' bash -s" <<'EOF'
+        "REMOTE_REPO='$REMOTE_REPO' WANT='$LOCAL_HEAD' BUNDLE='$BUNDLE_BASENAME' COMPONENTS='$COMPONENTS' CORPUS_COMPONENTS='$CORPUS_COMPONENTS' REBUILD='${REBUILD:-0}' bash -s" <<'EOF'
 set -euo pipefail
 # One writer per node worktree: a second concurrent sync waits here instead of
 # racing the index (`index.lock`) or a component replay (ISS-m20-763).
@@ -131,6 +154,19 @@ left="$(git status --porcelain -uall | wc -l)"
 echo "  head=$node_head dirty=$left"
 [ "$left" -eq 0 ] || { echo "  [fail] 清理后仍不干净" >&2; exit 1; }
 [ "$node_head" = "$WANT" ] || { echo "  [fail] HEAD 与主控机不一致（want $WANT）" >&2; exit 1; }
+
+# Corpus source trees: present => replay the master patch set by default; a
+# node that does not have a corpus tree simply cannot run that suite, which is
+# NOT-APPLICABLE at run time, so warn and skip (do not fail the sync).
+for c in $CORPUS_COMPONENTS; do
+    case " $COMPONENTS " in *" $c "*) continue ;; esac
+    if [ -e "$target/.work/source/$c/.git" ]; then
+        echo "  [corpus] $c: present -> replay master patch set"
+        "$target/tools/infra/replay_source.sh" "$c"
+    else
+        echo "  [warn] corpus source .work/source/$c absent; skipped (NA)" >&2
+    fi
+done
 
 rebuild_target() {
     case "$1" in
