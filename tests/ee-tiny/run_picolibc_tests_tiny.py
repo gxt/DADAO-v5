@@ -112,6 +112,7 @@ import writer_guard  # noqa: E402
 sys.path.insert(0, str(_REPO_ROOT / "tools" / "testcases" / "lib"))
 import chipyard_engine  # noqa: E402
 import machine_profile  # noqa: E402
+import suite_build_cache  # noqa: E402  (m20-infra-050: shared crt0 prelude)
 
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN_BIN = paths.host_toolchain_bin()
@@ -720,21 +721,44 @@ def representative_names(inv):
     return out
 
 
-def build_prelude(out_dir, variant, env):
+def _build_prelude_into(outdir, variant, env):
     """Assemble the stack stub and the renamed picolibc crt0 variant."""
-    wrap = out_dir / f"picolibc_test_crt0.{variant}.o"
+    outdir = Path(outdir)
+    wrap = outdir / f"picolibc_test_crt0.{variant}.o"
     res = run([str(LLVM_MC), "--triple=dadao-unknown-elf", "-filetype=obj",
                str(CRT0_STUB), "-o", str(wrap)], env=env)
     if res.returncode != 0:
         print(f"picolibc-tests: ERROR: assembling {CRT0_STUB.name}: {res.stdout}", file=sys.stderr)
         raise SystemExit(2)
     src = SYSROOT / "lib" / (f"crt0-{variant}.o" if variant != "semihost" else "crt0-semihost.o")
-    crt = out_dir / f"crt0-{variant}-renamed.o"
+    crt = outdir / f"crt0-{variant}-renamed.o"
     res = run([str(LLVM_OBJCOPY), "--redefine-sym", "_start=_picolibc_start", str(src), str(crt)], env=env)
     if res.returncode != 0:
         print(f"picolibc-tests: ERROR: renaming crt0 {src.name}: {res.stdout}", file=sys.stderr)
         raise SystemExit(2)
-    return [wrap, crt]
+
+
+def build_prelude(out_dir, variant, env):
+    """Return the crt0 prelude from the node-wide build cache (m20-infra-050).
+
+    The same two objects are needed by every per-case item; building them per
+    item made 20 concurrent drivers assemble the same crt0 20 times.
+    """
+    src = SYSROOT / "lib" / (f"crt0-{variant}.o" if variant != "semihost" else "crt0-semihost.o")
+    crt0_includes = [REPO_ROOT / "tests" / "shared" / "asm" / name
+                     for name in ("machine-tiny.inc", "power_rearm.inc")]
+    key, _manifest = suite_build_cache.fingerprint(
+        sources=[CRT0_STUB, src] + crt0_includes,
+        compilers=[LLVM_MC, LLVM_OBJCOPY],
+        options=["--triple=dadao-unknown-elf", "redefine-sym _start=_picolibc_start",
+                 "variant=" + variant],
+        extra={"suite": "picolibc", "kind": "prelude"})
+    entry = suite_build_cache.get_or_build(
+        "picolibc", key,
+        lambda out: _build_prelude_into(out, variant, env),
+        log=lambda msg: sys.stderr.write(msg + "\n"))
+    return [entry.path / f"picolibc_test_crt0.{variant}.o",
+            entry.path / f"crt0-{variant}-renamed.o"]
 
 
 def main() -> int:

@@ -99,6 +99,7 @@ import writer_guard  # noqa: E402
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases", "lib"))
 import chipyard_engine  # noqa: E402
 import machine_profile  # noqa: E402
+import suite_build_cache  # noqa: E402  (m20-infra-050: shared support/runtime)
 
 _TARGET_BIN = str(_dadao_paths.host_toolchain_bin())
 
@@ -255,18 +256,79 @@ def verdict(rc, expected):
     return False, "non-zero guest exit"
 
 
+def _shared_sources(tools):
+    """The support TUs / runtimes / crt0 that every benchmark reuses."""
+    src_root = tools["embench_src"]
+    return [
+        os.path.join(src_root, "support", "main.c"),
+        os.path.join(src_root, "support", "beebsc.c"),
+        os.path.join(src_root, "examples", "dadao", "boardsupport.c"),
+        tools["runtime"],
+        tools["mem_runtime"],
+        tools["crt0"],
+    ]
+
+
+def _shared_cflags(opt):
+    return [
+        "-target", "dadao-unknown-elf", "-" + opt, "-ffreestanding",
+        "-fno-builtin", "-std=gnu99", "-DWARMUP_HEAT=1",
+        "-DGLOBAL_SCALE_FACTOR=1",
+    ]
+
+
+def _build_shared(opt, tools, outdir):
+    """Build support + freestanding/mem runtime + crt0 into ``outdir``.
+
+    These objects depend on the optimisation level but not on the benchmark,
+    so the per-item rebuild was pure waste (m20-infra-050).  ``outdir`` is the
+    cache builder's private temp directory.
+    """
+    out = str(outdir)
+    cf = _shared_cflags(opt)
+    src_root = tools["embench_src"]
+    inc_dirs = [tools["include"], os.path.join(src_root, "support"),
+                os.path.join(src_root, "examples", "dadao")]
+    incs = [f for d in inc_dirs for f in ("-I", d)]
+    for src in _shared_sources(tools)[:3]:
+        obj = os.path.join(out, os.path.splitext(os.path.basename(src))[0] + ".o")
+        rc, _o, err, timed = _run([tools["clang"], *cf, *incs, "-c", src,
+                                   "-o", obj])
+        if timed or rc != 0:
+            raise RuntimeError(
+                f"clang failed on {os.path.basename(src)} (rc={rc}): "
+                f"{err.strip()[:200]}")
+
+    rc, _o, err, timed = _run(
+        [tools["clang"], "-target", "dadao-unknown-elf", "-" + opt,
+         "-ffreestanding", "-fno-builtin", "-std=gnu99",
+         "-I", tools["include"], "-c", tools["runtime"],
+         "-o", os.path.join(out, "embench_runtime.o")]
+    )
+    if timed or rc != 0:
+        raise RuntimeError(f"clang failed on embench_runtime.c (rc={rc}): "
+                           f"{err.strip()[:200]}")
+
+    rc, _o, err, timed = _run(
+        [tools["llc"], "-march=dadao", "-O0", "-filetype=obj",
+         tools["mem_runtime"], "-o", os.path.join(out, "mem_runtime.o")]
+    )
+    if timed or rc != 0:
+        raise RuntimeError(f"llc failed (rc={rc}): {err.strip()[:200]}")
+
+    rc, _o, err, timed = _run(
+        [tools["llvm_mc"], "--triple=dadao", "-filetype=obj", tools["crt0"],
+         "-o", os.path.join(out, "crt0.o")]
+    )
+    if timed or rc != 0:
+        raise RuntimeError(f"llvm-mc failed on crt0 (rc={rc}): "
+                           f"{err.strip()[:200]}")
+
+
 def build_and_run(bench, opt, tools, work_dir, timeout, verbose=False):
     """Build one (benchmark, opt) through the fixed pipeline; run under QEMU."""
     res = CaseResult(bench, opt, 0, budget_seconds=timeout)
     res.profile = tools.get("profile", "tiny")
-    outdir = os.path.join(work_dir, opt, bench)
-    shutil.rmtree(outdir, ignore_errors=True)
-    os.makedirs(outdir, exist_ok=True)
-
-    cf = [
-        "-target", "dadao-unknown-elf", "-" + opt, "-ffreestanding",
-        "-fno-builtin", "-std=gnu99", "-DWARMUP_HEAT=1", "-DGLOBAL_SCALE_FACTOR=1",
-    ]
     src_root = tools["embench_src"]
     inc_dirs = [
         tools["include"],
@@ -275,13 +337,35 @@ def build_and_run(bench, opt, tools, work_dir, timeout, verbose=False):
         os.path.join(src_root, "src", bench),
     ]
     incs = [f for d in inc_dirs for f in ("-I", d)]
+    shared_incs = [f for d in inc_dirs[:3] for f in ("-I", d)]
+    cf = _shared_cflags(opt)
 
-    # 1. compile every translation unit of the benchmark + support.
-    sources = [
-        os.path.join(src_root, "support", "main.c"),
-        os.path.join(src_root, "support", "beebsc.c"),
-        os.path.join(src_root, "examples", "dadao", "boardsupport.c"),
-    ] + sorted(glob.glob(os.path.join(src_root, "src", bench, "*.c")))
+    # Shared build (support TUs + runtimes + crt0): one build per
+    # (source manifest, compiler, opt) on the node, reused read-only.
+    shared_key, _manifest = suite_build_cache.fingerprint(
+        sources=_shared_sources(tools),
+        source_roots=[tools["include"], os.path.join(src_root, "support"),
+                      os.path.join(src_root, "examples", "dadao"),
+                      os.path.join(REPO_ROOT, "tests", "shared", "asm")],
+        compilers=[tools["clang"], tools["llc"], tools["llvm_mc"]],
+        options=cf + shared_incs + ["shared: support + runtime + crt0"],
+        extra={"suite": "embench", "kind": "shared", "opt": opt})
+    try:
+        shared = suite_build_cache.get_or_build(
+            "embench", shared_key,
+            lambda out: _build_shared(opt, tools, out),
+            log=lambda msg: sys.stderr.write(msg + "\n"))
+    except RuntimeError as exc:
+        res.reason = str(exc)
+        return res
+    shared_objs = [str(p) for p in sorted(shared.path.glob("*.o"))]
+
+    outdir = os.path.join(work_dir, opt, bench)
+    shutil.rmtree(outdir, ignore_errors=True)
+    os.makedirs(outdir, exist_ok=True)
+
+    # 1. compile every translation unit of the benchmark itself.
+    sources = sorted(glob.glob(os.path.join(src_root, "src", bench, "*.c")))
     for src in sources:
         obj = os.path.join(outdir, os.path.splitext(os.path.basename(src))[0] + ".o")
         rc, _o, err, timed = _run([tools["clang"]] + cf + incs + ["-c", src, "-o", obj])
@@ -289,38 +373,9 @@ def build_and_run(bench, opt, tools, work_dir, timeout, verbose=False):
             res.reason = f"clang failed on {os.path.basename(src)} (rc={rc}): {err.strip()[:200]}"
             return res
 
-    # 2. freestanding runtime (C).
-    rc, _o, err, timed = _run(
-        [tools["clang"], "-target", "dadao-unknown-elf", "-" + opt,
-         "-ffreestanding", "-fno-builtin", "-std=gnu99",
-         "-I", tools["include"], "-c", tools["runtime"],
-         "-o", os.path.join(outdir, "embench_runtime.o")]
-    )
-    if timed or rc != 0:
-        res.reason = f"clang failed on embench_runtime.c (rc={rc}): {err.strip()[:200]}"
-        return res
-
-    # 3. memory runtime (.ll -> .o via llc).
-    rc, _o, err, timed = _run(
-        [tools["llc"], "-march=dadao", "-O0", "-filetype=obj",
-         tools["mem_runtime"], "-o", os.path.join(outdir, "mem_runtime.o")]
-    )
-    if timed or rc != 0:
-        res.reason = f"llc failed (rc={rc}): {err.strip()[:200]}"
-        return res
-
-    # 4. crt0 stub (assembly -> .o).
-    rc, _o, err, timed = _run(
-        [tools["llvm_mc"], "--triple=dadao", "-filetype=obj", tools["crt0"],
-         "-o", os.path.join(outdir, "crt0.o")]
-    )
-    if timed or rc != 0:
-        res.reason = f"llvm-mc failed on crt0 (rc={rc}): {err.strip()[:200]}"
-        return res
-
-    # 5. link (ld.lld).
+    # 5. link (ld.lld): benchmark objects + the shared support/runtime set.
     elf = os.path.join(outdir, bench + ".elf")
-    objs = sorted(glob.glob(os.path.join(outdir, "*.o")))
+    objs = sorted(glob.glob(os.path.join(outdir, "*.o"))) + shared_objs
     rc, _o, err, timed = _run([tools["ldlld"], "-L", os.path.dirname(tools["lds"]),
                               "-T", tools["lds"]] + objs + ["-o", elf])
     if timed or rc != 0:

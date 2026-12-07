@@ -96,6 +96,7 @@ sys.path.insert(0, str(_REPO_ROOT / "tools" / "testcases" / "lib"))
 sys.path.insert(0, str(_REPO_ROOT / "tests" / "shared"))
 import machine_profile  # noqa: E402
 import signature  # noqa: E402
+import suite_build_cache  # noqa: E402  (m20-infra-050: shared crt0 prelude)
 
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN_BIN = paths.host_toolchain_bin()
@@ -324,8 +325,9 @@ def builtins_archive() -> Path:
     return path
 
 
-def build_prelude(out_dir: Path) -> list[Path]:
-    """栈桩 + 改名的 picolibc crt0（每次运行重建，随源码变化）。"""
+def _build_prelude_into(out_dir: Path) -> None:
+    """栈桩 + 改名的 picolibc crt0（写进缓存构建的临时目录）。"""
+    out_dir = Path(out_dir)
     stub = out_dir / "crt0_tiny_picolibc.o"
     rc, out, _ = run([str(LLVM_MC), "--triple=dadao-unknown-elf",
                       "-filetype=obj", "-I", str(REPO_ROOT),
@@ -342,7 +344,28 @@ def build_prelude(out_dir: Path) -> list[Path]:
         sys.stderr.write("ansibench-tiny: ERROR: 改名 crt0-semihost.o 失败 "
                          "rc=%s\n%s\n" % (rc, out))
         raise SystemExit(2)
-    return [stub, crt]
+
+
+def build_prelude(out_dir: Path) -> list[Path]:
+    """crt0 prelude from the node-wide build cache (m20-infra-050).
+
+    It depends only on the stub + the installed crt0 + llvm-mc/objcopy, not on
+    the case, so per-item assembly was duplicate work.
+    """
+    key, _manifest = suite_build_cache.fingerprint(
+        sources=[CRT0_STUB, SYSROOT / "lib" / "crt0-semihost.o"]
+                + [REPO_ROOT / "tests" / "shared" / "asm" / name
+                   for name in ("machine-tiny.inc", "power_rearm.inc")],
+        compilers=[LLVM_MC, LLVM_OBJCOPY],
+        options=["--triple=dadao-unknown-elf",
+                 "-I " + str(REPO_ROOT),
+                 "redefine-sym _start=_picolibc_start"],
+        extra={"suite": "ansibench", "kind": "tiny-prelude"})
+    entry = suite_build_cache.get_or_build(
+        "ansibench", key, _build_prelude_into,
+        log=lambda msg: sys.stderr.write(msg + "\n"))
+    return [entry.path / "crt0_tiny_picolibc.o",
+            entry.path / "crt0-semihost-renamed.o"]
 
 
 def compile_case(case: Case, obj_dir: Path):

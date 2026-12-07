@@ -373,6 +373,7 @@ import run_artifacts as _run_artifacts  # noqa: E402
 import proc_reap  # noqa: E402  (TESTCASES-085t: reap qemu on external signals)
 import gem5_se_engine  # noqa: E402  (GEM5-021t: second engine, driver layer)
 import gem5se_ref_split_user as ref_split  # noqa: E402  (per-channel reference split, TESTCASES-006)
+import suite_build_cache  # noqa: E402  (m20-infra-050: shared fpcmp cache)
 
 TOOLCHAIN_BIN = str(_paths.host_toolchain_bin())
 
@@ -1051,13 +1052,25 @@ def build_fpcmp(suite_root: str, work_dir: str):
     cc = shutil.which("cc") or shutil.which("gcc")
     if not cc:
         return None, "host cc/gcc not found"
-    out = os.path.join(work_dir, "fpcmp")
-    rc, _out, err_b, timed = run_bytes([cc, "-O2", "-o", out, source, "-lm"],
-                                      timeout=120)
-    if timed or rc != 0:
-        return None, ("fpcmp build failed rc="
-                      f"{rc}: {err_b.decode('utf-8', 'replace')[:160]}")
-    return out, ""
+
+    def build(outdir):
+        out = os.path.join(str(outdir), "fpcmp")
+        rc, _o, err_b, timed = run_bytes(
+            [cc, "-O2", "-o", out, source, "-lm"], timeout=120)
+        if timed or rc != 0:
+            raise RuntimeError("fpcmp build failed rc=%s: %s"
+                               % (rc, err_b.decode("utf-8", "replace")[:160]))
+
+    key, _manifest = suite_build_cache.fingerprint(
+        sources=[source], compilers=[cc], options=["-O2", "-lm"],
+        extra={"suite": "llvm-ts", "kind": "fpcmp"})
+    try:
+        entry = suite_build_cache.get_or_build(
+            "llvm-ts", key, build,
+            log=lambda msg: sys.stderr.write(msg + "\n"))
+    except RuntimeError as exc:
+        return None, str(exc)
+    return str(entry.path / "fpcmp"), ""
 
 
 def require_file(path: str, what: str) -> None:

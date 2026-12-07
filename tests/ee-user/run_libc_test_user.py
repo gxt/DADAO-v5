@@ -165,6 +165,7 @@ import writer_guard  # noqa: E402
 import run_artifacts as _run_artifacts  # noqa: E402
 import proc_reap  # noqa: E402  (TESTCASES-085t: reap qemu on external signals)
 import gem5_se_engine  # noqa: E402  (GEM5-021t: second engine, driver layer)
+import suite_build_cache  # noqa: E402  (m20-infra-050: shared harness cache)
 
 TOOLCHAIN_BIN = str(_paths.host_toolchain_bin())
 
@@ -993,7 +994,8 @@ def build_common_lib(cfg, work_dir):
     """
     src_common = os.path.join(cfg["src"], "src", "common")
     outdir = os.path.join(work_dir, "common")
-    shutil.rmtree(outdir, ignore_errors=True)
+    # No rmtree: the caller points ``work_dir`` at a private temp dir (cache
+    # build) or the cache entry itself is never rebuilt in place (m20-infra-050).
     os.makedirs(outdir, exist_ok=True)
     objs = []
     for path in sorted(glob.glob(os.path.join(src_common, "*.c"))):
@@ -1519,8 +1521,42 @@ def main() -> int:
                    cfg["libc"]], label="run_libc_test_user_suite")
 
         os.makedirs(work_dir, exist_ok=True)
-        cfg["libtest"], common_objs = build_common_lib(cfg, work_dir)
-        api_inc, options_defines = gen_api_options_h(cfg, work_dir)
+        # m20-infra-050: the harness (libtest.a + generated options.h) is built
+        # once per (source manifest, compiler, options) on the node and reused
+        # read-only by every per-case item; concurrent misses serialise on a
+        # flock inside suite_build_cache.  The generated api include dir rides
+        # along, so `api/main` compiles against the same options.h.
+        src_common = os.path.join(cfg["src"], "src", "common")
+        harness_inputs = [os.path.join(src_common, "options.h.in")]
+        harness_inputs += [p for p in sorted(
+            glob.glob(os.path.join(src_common, "*.c")))
+            if os.path.basename(p) != "runtest.c"]
+        # The harness TUs include mtest.h / test.h from the same directory;
+        # a header-only change must miss the cache too (reviewer finding).
+        harness_inputs += sorted(glob.glob(os.path.join(src_common, "*.h")))
+        harness_key, _manifest = suite_build_cache.fingerprint(
+            sources=harness_inputs,
+            source_roots=[os.path.join(musl, d)
+                          for d in MUSL_USER_INCLUDE_DIRS],
+            compilers=[cfg["clang"], shutil.which("ar")],
+            options=["-target", "dadao-unknown-elf"]
+                    + list(BASE_CFLAGS) + list(cfg["musl_incs"])
+                    + ["archive src/common/*.c minus runtest.c",
+                       "generate src/common/options.h.in"],
+            extra={"suite": "libc-test", "kind": "harness"})
+        harness = suite_build_cache.get_or_build(
+            "libc-test", harness_key,
+            lambda out: (build_common_lib(cfg, str(out)),
+                         gen_api_options_h(cfg, str(out))),
+            log=lambda msg: sys.stderr.write(msg + "\n"))
+        cfg["libtest"] = os.path.join(harness.path, "libtest.a")
+        common_objs = sorted(os.path.basename(p) for p in
+                             glob.glob(os.path.join(harness.path, "common",
+                                                    "*.o")))
+        api_inc = os.path.join(harness.path, "include")
+        options_defines = sum(
+            1 for line in read_text(os.path.join(api_inc, "options.h")).splitlines()
+            if line.startswith("#define"))
 
         cases, excluded, census = discover(src_root, dynamic=(mode == "dynamic"))
         if mode == "dynamic":

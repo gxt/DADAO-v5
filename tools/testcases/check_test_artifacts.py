@@ -45,6 +45,16 @@ DRIVER_DEFAULTS = (
      "ansibench-user"),
 )
 
+# m20-infra-050: suites whose public build goes through the shared cache.
+CACHE_USERS = (
+    "tests/ee-user/run_libc_test_user.py",
+    "tests/ee-user/run_llvm_ts_user.py",
+    "tests/ee-tiny/run_embench_tiny.py",
+    "tests/ee-user/run_embench_user.py",
+    "tests/ee-tiny/run_picolibc_tests_tiny.py",
+    "tests/ee-tiny/run_ansibench_tiny.py",
+)
+
 # 用例命令里指向测试产物的参数（组件构建路径不在此列）。
 CASE_PATH_FLAGS = ("--work-dir", "--json-out", "--json", "--jsonl-out", "--work")
 
@@ -106,6 +116,47 @@ def check_driver_defaults(problems: list[str]) -> list[str]:
     return seen
 
 
+def check_build_cache(problems: list[str]) -> None:
+    """m20-infra-050: the suite build cache lives under `.dadao/tests`.
+
+    Mechanical assertions: (1) ``cache_root()`` resolves to
+    ``<test-artifacts>/suite-build-cache``; (2) the cache module's key is
+    content-based -- no mtime reads at all; (3) every suite driver that has a
+    public build actually calls ``get_or_build`` (otherwise the cache silently
+    stops covering a suite).
+    """
+    try:
+        from tools.testcases.lib import suite_build_cache  # noqa: E402
+    except Exception as exc:  # noqa: BLE001 - report, never crash
+        problems.append(f"suite_build_cache 无法导入（{type(exc).__name__}: {exc}）")
+        return
+    want = (TEST_ROOT / "suite-build-cache").resolve()
+    got = suite_build_cache.cache_root().resolve()
+    if got != want:
+        problems.append(f"suite_build_cache.cache_root()={got} != 期望 {want}")
+    else:
+        print(f"  [PASS] suite_build_cache.cache_root() -> {got}")
+
+    module_path = REPO_ROOT / "tools/testcases/lib/suite_build_cache.py"
+    text = module_path.read_text(encoding="utf-8")
+    dirty = [token for token in ("st_mtime", "getmtime", "st_ctime")
+             if token in text]
+    if dirty:
+        problems.append(f"{module_path}: 缓存键读了 mtime/ctime（{', '.join(dirty)}）")
+    elif "md5_file" not in text:
+        problems.append(f"{module_path}: 未见内容 md5（md5_file）")
+    else:
+        print("  [PASS] suite_build_cache key is content-only (no mtime reads)")
+
+    for rel in CACHE_USERS:
+        driver = REPO_ROOT / rel
+        body = driver.read_text(encoding="utf-8")
+        if "suite_build_cache" not in body or "get_or_build" not in body:
+            problems.append(f"{rel}: 未接入 suite_build_cache.get_or_build")
+        else:
+            print(f"  [PASS] {rel}: uses the shared suite build cache")
+
+
 def check_suite_root(problems: list[str]) -> None:
     from tools.linux.suite import suite_paths  # noqa: E402
     resolved = suite_paths.suite_root().resolve()
@@ -125,7 +176,7 @@ def check_registration(problems: list[str]) -> None:
              for name in names}
     owned |= set(manage_tests.UNSCOPED)
     for name in ("picolibc-tests", "ansibench-tiny", "ansibench-user",
-                 "linux-suite"):
+                 "linux-suite", "suite-build-cache"):
         if name not in owned:
             problems.append(
                 f"tools/testcases/manage_tests.py: SCOPE_MAP 未登记 {name}")
@@ -249,6 +300,7 @@ def run() -> int:
     problems: list[str] = []
     print("check_test_artifacts: 测试程序/产物落点（.dadao/tests）")
     check_driver_defaults(problems)
+    check_build_cache(problems)
     check_suite_root(problems)
     check_registration(problems)
     check_longrace_case_paths(problems)

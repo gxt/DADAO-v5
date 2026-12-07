@@ -61,6 +61,8 @@ SCOPE_MAP: dict[str, list[str]] = {
         "libc-argv-dynamic", "tset",
         # 测试程序/产物统一落 `.dadao/tests`（用户 2026-12-06 20:39）：
         "picolibc-tests", "ansibench-tiny", "ansibench-user", "linux-suite",
+        # 套件公共构建缓存（m20-infra-050）：同节点共享、只读复用。
+        "suite-build-cache",
     ],
     "longrace": [
         "longrace", "longrace-members", "marathon", "night", "prebuild",

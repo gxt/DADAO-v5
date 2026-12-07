@@ -109,6 +109,7 @@ import writer_guard  # noqa: E402
 import run_artifacts as _run_artifacts  # noqa: E402
 import proc_reap  # noqa: E402  (TESTCASES-085t: reap qemu on external signals)
 import gem5_se_engine  # noqa: E402  (GEM5-021t: second engine, driver layer)
+import suite_build_cache  # noqa: E402  (m20-infra-050: shared support objects)
 
 TOOLCHAIN_BIN = str(_paths.host_toolchain_bin())
 
@@ -306,6 +307,41 @@ def iss246_hit(text: str):
     return None
 
 
+def _shared_sources(cfg):
+    src_root = cfg["embench_src"]
+    return [os.path.join(src_root, "support", "main.c"),
+            os.path.join(src_root, "support", "beebsc.c"),
+            cfg["shim"]]
+
+
+def _shared_cflags(cfg, opt):
+    src_root = cfg["embench_src"]
+    incs = []
+    for d in (cfg["musl_include_dirs"]
+              + [os.path.join(src_root, "support"),
+                 os.path.join(src_root, "examples", "dadao")]):
+        incs += ["-I", d]
+    return (["-target", "dadao-unknown-elf", "-" + opt, "-nostdinc"]
+            + incs
+            + ["-std=gnu99", "-ffreestanding", "-fno-builtin",
+               "-DWARMUP_HEAT=1", "-DGLOBAL_SCALE_FACTOR=1"])
+
+
+def _build_shared(cfg, opt, outdir):
+    """support/main.c + beebsc.c + the hosted board shim (m20-infra-050).
+
+    None of these depend on the benchmark; they were rebuilt for every case.
+    """
+    for idx, src in enumerate(_shared_sources(cfg)):
+        obj = os.path.join(str(outdir),
+                           f"{idx:02d}_{os.path.splitext(os.path.basename(src))[0]}.o")
+        rc, _o, err, timed = run([cfg["clang"]] + _shared_cflags(cfg, opt)
+                                 + ["-c", src, "-o", obj])
+        if timed or rc != 0:
+            raise RuntimeError(f"clang failed on {os.path.basename(src)} "
+                               f"(rc={rc}): {err.strip()[:200]}")
+
+
 def build_and_run(bench, opt, cfg, work_dir):
     res = Case(bench, opt)
     outdir = os.path.join(work_dir, cfg["mode"], opt, bench)
@@ -320,17 +356,30 @@ def build_and_run(bench, opt, cfg, work_dir):
                  os.path.join(src_root, "examples", "dadao"),
                  os.path.join(src_root, "src", bench)]):
         incs += ["-I", d]
-    cflags = (["-target", "dadao-unknown-elf", "-" + opt, "-nostdinc"]
-              + incs
-              + ["-std=gnu99", "-ffreestanding", "-fno-builtin",
-                 "-DWARMUP_HEAT=1", "-DGLOBAL_SCALE_FACTOR=1"])
+    cflags = _shared_cflags(cfg, opt) + ["-I", os.path.join(src_root, "src", bench)]
 
-    sources = [os.path.join(src_root, "support", "main.c"),
-               os.path.join(src_root, "support", "beebsc.c"),
-               cfg["shim"]] + sorted(glob.glob(
-                   os.path.join(src_root, "src", bench, "*.c")))
+    shared_key, _manifest = suite_build_cache.fingerprint(
+        sources=_shared_sources(cfg),
+        source_roots=list(cfg["musl_include_dirs"])
+                     + [os.path.join(src_root, "support"),
+                        os.path.join(src_root, "examples", "dadao")],
+        compilers=[cfg["clang"]],
+        options=_shared_cflags(cfg, opt) + ["shared: support/main + beebsc + board shim"],
+        extra={"suite": "embench-user", "kind": "shared", "opt": opt})
+    try:
+        shared = suite_build_cache.get_or_build(
+            "embench", shared_key,
+            lambda out: _build_shared(cfg, opt, out),
+            log=lambda msg: sys.stderr.write(msg + "\n"))
+    except RuntimeError as exc:
+        res.klass = "blocked"
+        res.reason = str(exc)
+        return res
+    shared_objs = [str(p) for p in sorted(shared.path.glob("*.o"))]
+
+    sources = sorted(glob.glob(os.path.join(src_root, "src", bench, "*.c")))
     objs = []
-    for idx, src in enumerate(sources):
+    for idx, src in enumerate(sources, start=len(shared_objs)):
         obj = os.path.join(outdir, f"{idx:02d}_{os.path.splitext(os.path.basename(src))[0]}.o")
         rc, _o, err, timed = run([cfg["clang"]] + cflags + ["-c", src, "-o", obj])
         if timed or rc != 0:
@@ -349,6 +398,7 @@ def build_and_run(bench, opt, cfg, work_dir):
                               f"{os.path.basename(src)}: {first[:200]}")
             return res
         objs.append(obj)
+    objs = shared_objs + objs
 
     if cfg["mode"] == "static":
         link = ([cfg["ldlld"], "-o", os.path.join(outdir, bench + ".elf"),
