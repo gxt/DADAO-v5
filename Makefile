@@ -1732,9 +1732,10 @@ check-install-tools:
 # （一本都没有 ⇒ 本目标 vacuous，由 `check_archive` 承担归档校验）；`--file` 选台账，任一红即红。
 MILESTONES_M20 := .tao/knowledge/milestones-m20.md
 MILESTONES_M21 := .tao/knowledge/milestones-m21.md
+MILESTONES_M22 := .tao/knowledge/milestones-m22.md
 
 check-milestones-fresh:
-	@for f in "$(MILESTONES_M20)" "$(MILESTONES_M21)"; do \
+	@for f in "$(MILESTONES_M20)" "$(MILESTONES_M21)" "$(MILESTONES_M22)"; do \
 	  if [ -f "$$f" ]; then \
 	    $(PYTHON) tools/infra/check_milestones_fresh.py --file "$$f"; rc=$$?; \
 	    [ $$rc -eq 0 ] || exit $$rc; \

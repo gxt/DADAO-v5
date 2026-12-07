@@ -66,11 +66,18 @@
 - **现在要定的口径**（不定会返工）：① 大端 + musl 动态链接器路径 `/lib/ld-musl-dadao.so.1`；② **minifs 随带哪些测试向量**、大小上限（现由 `check-linux-k6` 卡）；③ **rootfs 的包集合与 libc**（musl 动态；SPEC 需要的库/工具）；④ rootfs 可写性（可写 ext4 vs 只读 + tmpfs overlay）与掉电安全；⑤ console 设备号（现 `c 240 0` semihosting，将来 UART 变了要同步 `dev/`）；⑥ 可复现口径（禁构建时间戳）。
 - **状态**：**未立册**（方向）；立册/立任务前先定上面口径中的 ②③④（minifs 向量与大小上限、rootfs 包集合、rootfs 可写性）。
 
-### FPGA-Vast（不预留里程碑号）
+### M22 技术待议（FPGA-Vast；已立册 `milestones-m22.md`，立任务前定）
 
-- **内容**：DDR3（MIG）接入、cache（256/512 KiB）、Linux 外设（UART/定时器/设备树）、资源预算实测后校正。
+> 完成边界已落册（Linux 启动级、SD 引导 + 物理 UART、不保留 TSI、频率不设下限、C 终态合并、1 拍范围测试后裁、板级只验 Linux + 通道自检）；本节只留未裁的技术项。
+
+- **SD 控制器与两级引导**：是否借鉴参考 `vivado-risc-v` 的 SDIO 控制器（MIT，25 MB/s，4 线）；64 KiB BootROM 放不下完整 FatFs ⇒ 「最小 SD 读 + 二级 loader」的分层与镜像格式待定。
+- **SD 镜像格式与内核搬运**：SD 卡分区/固定偏移、内核+initramfs 的容器格式、loader 在 smon/DDR 的驻留方式。
+- **cache 容量与资源预算**：256 vs 512 KiB；与 BootROM（16 块）、cfx SRAM、MIG/SD/UART 的 BRAM/LUT 总账（见下 BRAM 记账）。
+- **回正轨验收载体**：周期表、四方差分（IDL/QEMU/gem5/RTL）、`ld/st` 与 `cfx2rd/cfx2rc` 握手向量；「1 拍范围」先测后裁。
+- **M22 终局证据清单**：板上 Linux + 通道自检、回正轨周期/握手验收、合并终态复测。
+- **N36 DDR 接法**（见下）。
+
 - **前端/IBuf（用户 2026-12-06 记录）**：Vast 将带 **ICache（256/512 KiB）**；届时可借鉴 Rocket `IBuf` 的形态——**浅 fetch-word 缓冲 + 计数/valid + 单写口**，替代 Tiny 当前的「8 项宽寄存器队列 + 全局 CE」。Tiny 无 cache，仍保留深队列；当前 100 MHz 的 CE 锥（`d_cfxHa → qData/qBeat/CE`，900+ 扇出）先用 **per-entry CE**（方案 A）收敛，不改微架构。
-- **前置**：M19 的 Genesys2 shell 与资源实测（复用同一 shell 骨架）、`m16-chipyard-009/010`、M18 的 Linux 套件。
 - **存储划分（用户 2026-11-19 纠正）**：Vast **不设主 SRAM**——主存就是 DDR3（PA RAM 从 2 GiB 缩到 **1 GiB**），BootROM 从 4 MiB 缩到 **64 KiB**；片上 SRAM 只给各 cfx 使用（合计约 **512 KiB**）；此外要加 **TLB + cache**（256 或 512 KiB）。
 - **BRAM 记账**：BootROM 64 KiB = 16 块；cfx SRAM 512 KiB = 128 块；cache 256 KiB = 64 块 ⇒ 208/445（47%）；cache 512 KiB = 128 块 ⇒ 272/445（61%）。余量还要容纳核（~2 万 LUT）、**MIG**（DDR3 控制器 + FIFO）、UART、调试。
 - **地址图改造（原条目不编号；是否立 ADR 待详细讨论）**：`m16-chipyard-007` 已把 Vast 的 PA RAM `[0,2 GiB)` 从 AXI4 + `SimDRAM` 改为 **TileLink 从端口**（理由：`+loadmem` 同时喂 fesvr；TL→AXI 单拍写会触发 ToAXI4 计数断言），RISC-V 外设移出/去掉（Vast 侧已无 debug/UART），`+loadmem` 改为双窗口装载（实测 9 段、7925/7925 字回读一致）。改动本身照现状保留；是否立 ADR 及 D1–D3（PA RAM 接入方式 / 外设取舍 / `+loadmem` 双窗口契约）等你得空讨论后再定。
@@ -83,7 +90,7 @@
 - **`cfx_uart` 寄存器表（Vast；原条目不编号）**：开启已定（Vast 实现 `cfx61`，Tiny 不实现）。
   2026-12-04 审计：开启决定已落地——Vast 实现 `cfx61`（UART32/33 + `cg16` 中断面）、Tiny 不实现；`exist=1` 与矩阵一致；物理 USB-UART 归 TSI，Tiny 不实例化 `cfx_uart`，无复用冲突。
 
-  - **仍成立**：`DADAO-12 §4.11` 对 UART32/33 只写「参照硬件协议」，**无寄存器字段/波特率/status 定义**，也没有对应的 UART 契约。Linux 驱动已迁（`m20-linux-001`），但 spec 正文仍空。需补寄存器表并考虑是否新立 UART 契约。
+  - **仍成立**：`DADAO-12 §4.10` 对 UART32/33 只写「参照硬件协议」，**无寄存器字段/波特率/status 定义**，也没有对应的 UART 契约。Linux 驱动已迁（`m20-linux-001`），但 spec 正文仍空。需补寄存器表并考虑是否新立 UART 契约。
 ### SBI 的设计与开发（里程碑号待用户定）
 
 - **裁定（用户 2026-11-24）**：新增里程碑「SBI（主管系统二进制接口）的设计与开发」，**参考 OpenSBI**；**号位由用户定**（当前活册用到 M20，M21 不自动占用）。
@@ -104,7 +111,7 @@
 - 结构探索：`020` 写回 mux 重组（负结论）
 - 族收敛与实测：`038` 前端控制族、`039` 数据通路族、`040` 10 ns 分析、`044` 族复查、`045`/`049` 合并实测、`046` `curCfx` 族、`047` `qHead→memData` 族、`048` 入口帧写族
 
-**M22（FPGA-Vast + wuming 回正轨）**：① 增加外设与 DDR，做 FPGA-Vast；② 把 wuming 调回设计初衷——**常见运算 1 拍**、`ld/st` 按存储返回状态判就绪、`cfx2rd/cfx2rc` 归 Gewu 并按完成状态判就绪；**频率由实测决定，不预设 100 MHz**。这三项此前从未立过任务，M22 立册时再建。
+**M22（FPGA-Vast + wuming 回正轨）**：① 增加外设与 DDR，做 FPGA-Vast；② 把 wuming 调回设计初衷——**常见运算 1 拍**、`ld/st` 按存储返回状态判就绪、`cfx2rd/cfx2rc` 归 Gewu 并按完成状态判就绪；**频率由实测决定，不预设 100 MHz**。这三项此前从未立过任务，M22 立册时再建（边界见本文件「M22 边界与技术待议」节）。
 
 **留在 M19 的（含"不确定"按用户规则一律留）**：`003`/`004`/`006`/`015`（几何与资源）、`009`/`011`/`013`/`027`（寄存器堆端口）、`019`/`021`/`022`/`024`/`025`/`028`（流程与板上）、`030`/`035`/`036`/`042`（功能正确性）、`043`（+1 拍未实施，testbench 可复用）、`050`（cfx 字段宽度属寄存器实现，非指令握手）。
 
