@@ -2828,9 +2828,13 @@
   - chipyard
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: >-
+    m19-integ-008（2026-12-05 贯通 profile/QEMU/gem5/构建器 + chipyard/板级超窗拒绝）+
+    m20-testcases-064（2026-12-07 逐消费方复核：profile/QEMU/gem5/chipyard/构建器/板级
+    六处均 0x32000=200 KiB；7 例 QEMU/gem5 rc=0 PASSED、IDL 跑至 SYS_EXIT 判定；
+    chipyard 接受并执行 SYS_GET_CMDLINE=0；未改 spec 值/版本号）
   title: >-
     【P2】Kaiwu-Tiny 装载窗口口径不一致（实现跟踪）：用户 2026-12-05 已裁定 `image_window`
     放大到 **200 KiB（0x3_2000）**，`m19-spec-010` 改 spec、`m19-integ-008` 把值贯通
@@ -2850,9 +2854,13 @@
   - idl
   - testcases
   milestone: M20
-  status: open
-  closed_in: null
-  resolved_by: null
+  status: closed
+  closed_in: M20
+  resolved_by: >-
+    m19-idl-003（2026-12-05 实现 SYS_GET_CMDLINE(0x15) + 自检）+
+    m20-testcases-064（2026-12-07 复核：7 例首个 served=0x15、resume=trap+4、
+    首个 FP 可达且 7/7 跑至 SYS_EXIT=PASSED；注入删实现 ⇒ 7 例重新 ExecError，
+    还原回绿；self-test 全过、check-idl 275/275）
   title: >-
     【P2】IDL 执行器缺 semihosting `SYS_GET_CMDLINE(0x15)`：picolibc `crt0-semihost` 启动即调用，
     7 例 picolibc 数学测试在 IDL 上一条 FP 指令未执行就 `ExecError: semihosting service 0x15
