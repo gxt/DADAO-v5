@@ -165,7 +165,8 @@ index 0000000..3139d03
 +                             "live threads (pthread_cond-smasher) and ~100 "
 +                             "short-lived fork children (raise-race), so the "
 +                             "default is 64 for both --cpu-type atomic and "
-+                             "--cpu-type timing (m20-gem5-023)")
++                             "--cpu-type timing (before m20-gem5-023 the "
++                             "timing model used 1 as a workaround)")
 +    # --- timing-only options ------------------------------------------------
 +    parser.add_argument("--cycle-table", default=None,
 +                        help="[timing] generated cycle table that carries the "
