@@ -39,8 +39,18 @@
 4. `grep -c "两形态" contract-semihosting.md` ⇒ 仅剩 **1** 处，位于 2026-12-04 的历史版本记录条目（历史不改写）；
 5. 文本事实与本仓实现一致：`components/chipyard` 的 `semiHostShortCircuit` 计数为 0（`m19-chipyard-030` 完成区已核）。
 
-## 待裁定（需用户）
+## 正文同步（已完成，版本号不动）
 
-**`spec/Kaiwu-测试机运行环境.md §5` 正文仍是旧口径**（`§5.1` 表格「仿真交付 ⇒ 译码短路」、`§5.1` 末段「仿真交付形态则译码短路」、`§5.4`「仿真形态：译码短路」）。要与之同步必须改 spec 正文并升 `0.4.11 → 0.4.12-rc`——**版本号须用户明确认可**（`AGENTS §1`），本任务不擅自升号，故本轮只改合约。
+用户 2026-12-07 裁定「**不必动版本号**」⇒ `spec/Kaiwu-测试机运行环境.md` 就地改写、**版本仍 0.4.11**：
 
-建议：用户认可后另派一件（改 Kaiwu §5.1/§5.4/§5.5 + 版本记录 + `spec/.manifests.toml` sha256），并在同一件里同步 `Kaiwu §4.3` 的入口表。
+- `4.1` 判定表：两行「仿真交付 / FPGA 交付」改为「**Tiny 交付（仿真与 FPGA 相同）**」+「**直答交付（Vast / QEMU / gem5）**」；
+- `5` 引子与 `5.1` 判定节：删「仿真译码短路」表述，改为 Tiny 单形态 + Vast/模拟器直答；「hmon 转发四步」限定为 Tiny；
+- `5.4` 返回机制、`5.5` 停机：按 Tiny / 直答两种形态重排（Tiny 经 hmon `escape` 回 `trap+4`；直答 `IP += 4`、无 `escape`）；
+- `6.4` 与 trap 通道关系、`6.2.1` 的 `SYS_EXIT` 返回放核段：同步为 Tiny / 直答；
+- 变更记录 0.4.11 段新增条目，注明「内容改，版本仍 0.4.11（用户 2026-12-07）」；
+- `spec/.manifests.toml` 的 sha256 更新为 `c3fd9828…`。
+
+## 补充验收
+
+- `check-spec-changelog` / `check-spec-drift` / `check-contract-spec-facts` / `check-spec-purity` / `check-spec-numbering` / `check-manifests-guard` / `check-knowledge-refs` / `check-contracts-pending` **全 PASS**；
+- `grep "译码短路"` 在 `spec/Kaiwu-测试机运行环境.md` 只剩历史变更记录条目（不改写）。

@@ -35,7 +35,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
-| m20-spec-018 | 2026-12-07 22:12 | `contract-semihosting` §1/§4/§5 由「两形态」改为「Tiny 单形态 + Vast/模拟器直答」；Kaiwu spec 正文待升号后方可同步 |
+| m20-spec-018 | 2026-12-07 22:12 | `contract-semihosting` 与 `Kaiwu` spec 正文由「两形态」改为「Tiny 单形态 + Vast/模拟器直答」（版本号不动，用户裁定） |
 | m20-infra-061 | 2026-12-07 21:47 | Linux lane 单写者：同节点 lane 排他、被挡项留队按序等待（104/3655 项，跨节点并行） |
 | m20-gem5-023 | 2026-12-07 21:45 | gem5 timing fork 修复（fetchEvent 仅 Idle 排程，断言保留）+ timing num-threads 默认 64 |
 | m20-infra-064 | 2026-12-07 21:37 | `inst`/`arch`/`idl` 逐 case 命令补平台超时（10800/21600/32400） |

@@ -221,7 +221,7 @@ TLB 属 `cfx_ptw`，其匹配键、命中检查、填充条件、A/D 维护与�
 
 当 `trap` **不是 semihosting 调用**时——即 **`cfxha != 3`（非 `cfx_hmon`）或 `immu18[17:8] != 0x3FF`**（`§5.1`）——为**一般 trap**：先过权限检查，允许后**走 `DADAO-12 §5` 异常进入流程**（步骤 1–10，含步骤 10「跳转至异常向量」`inner_inst_pointer <= cfx_⟨cfxname⟩_<mode>_excp_vector`）——即**进入该 cfx 的异常向量**。[DADAO-12 §5. 异常进入与异常退出]
 
-`Kaiwu-Tiny` 的一般 trap：`cfxha = 3`（`cfx_hmon`）且 `immu18[17:8] != 0x3FF` 时按本节进入 hmon 向量（`CFXTRAP`，见 `§3`/`§4.4`）；`cfxha != 3` 且为未实现 cfx ⇒ `ILLI`（同步异常进 hmon 向量，见 `§4.4`；落在 `0x3FF00–0x3FFFF` 的 `immu18` 不再豁免）；`cfx_power`（cfx63）按 `DADAO-12 §5.2` 的通用 trap 规则处理。FPGA 交付形态下，semihosting 的 `trap cfx_hmon` 也按本节进入 hmon 向量、由 `cfx_hmon` 转发（`§5.1`）；仿真交付形态则译码短路、不进入向量。
+`Kaiwu-Tiny` 的一般 trap：`cfxha = 3`（`cfx_hmon`）且 `immu18[17:8] != 0x3FF` 时按本节进入 hmon 向量（`CFXTRAP`，见 `§3`/`§4.4`）；`cfxha != 3` 且为未实现 cfx ⇒ `ILLI`（同步异常进 hmon 向量，见 `§4.4`；落在 `0x3FF00–0x3FFFF` 的 `immu18` 不再豁免）；`cfx_power`（cfx63）按 `DADAO-12 §5.2` 的通用 trap 规则处理。Tiny 交付形态下（仿真与 FPGA 相同），semihosting 的 `trap cfx_hmon` 也按本节进入 hmon 向量、由 `cfx_hmon` 转发（`§5.1`）；直答交付形态（Vast/模拟器）不进向量、由实现层直接应答。
 
 ### 4.2 `escape` → 异常退出流程
 
@@ -236,10 +236,10 @@ TLB 属 `cfx_ptw`，其匹配键、命中检查、填充条件、A/D 维护与�
 | 路径 | 触发条件 | 处理 | 返回 |
 |------|----------|------|------|
 | **一般 trap** | 非 semihosting：`cfxha != 3` **或** `immu18[17:8] != 0x3FF` | 走 `DADAO-12 §5` 异常进入流程，**进入目标 cfx 向量**（`cfxha` 为未实现 cfx ⇒ `ILLI`） | 由被调方 `escape` 返回 |
-| **semihosting（仿真交付）** | `cfxha == 3`（`cfx_hmon`）**且** `immu18[17:8] == 0x3FF` | 实现层**译码短路**，**不进入向量**（同构 RISC-V `RISCV_EXCP_SEMIHOST`） | 直接 **IP 步进**返回（见 `§5.4`） |
-| **semihosting（FPGA 交付）** | 同上 | 按一般 trap **进入 hmon 向量**（`CFXTRAP`），由 `cfx_hmon` 判窗口并转发（见 `§5.1`） | `cfx_hmon` 以 `escape cfx_hmon` 返回 `trap + 4`（见 `§4.2`/`§5.4`） |
+| **semihosting（Tiny 交付：仿真与 FPGA 相同）** | `cfxha == 3`（`cfx_hmon`）**且** `immu18[17:8] == 0x3FF` | 按一般 trap **进入 hmon 向量**（`CFXTRAP`），由 `cfx_hmon` 判窗口并转发（见 `§5.1`） | `cfx_hmon` 以 `escape cfx_hmon` 返回 `trap + 4`（见 `§4.2`/`§5.4`） |
+| **semihosting（直答交付：Vast / QEMU / gem5）** | 同上 | 实现层直接应答，**不进入向量**（Vast 的 hmon 无 tohost 转发器；模拟器不跑 BootROM） | 直接 **IP 步进**返回（见 `§5.4`） |
 
-一般 trap 与 semihosting 的判定互斥：**只有 `cfxha == 3` 且 `immu18[17:8] == 0x3FF` 才是 semihosting**，其它 `trap` 一律走一般 trap（不得把非 semihosting 的 `trap` 短路）。semihosting 的两种交付形态对 guest ABI 相同，见 `§5.1`「交付机制」；`Kaiwu-Tiny` 的一般 trap 判定见 `§4.1`。
+一般 trap 与 semihosting 的判定互斥：**只有 `cfxha == 3` 且 `immu18[17:8] == 0x3FF` 才是 semihosting**，其它 `trap` 一律走一般 trap（不得把非 semihosting 的 `trap` 短路）。semihosting 各交付形态对 guest ABI 相同（Tiny 经 hmon，Vast 与模拟器直答），见 `§5.1`「交付机制」；`Kaiwu-Tiny` 的一般 trap 判定见 `§4.1`。
 
 ### 4.4 同步异常进入 hmon（`Kaiwu-Tiny`）
 
@@ -267,7 +267,7 @@ TLB 属 `cfx_ptw`，其匹配键、命中检查、填充条件、A/D 维护与�
 semihosting 是 v5 测试机提供的「guest 经 `trap` 请求宿主 I/O」机制；本节为其**规范正文**（服务号值语义取自 Arm Semihosting；v5 特有部分标测试机约定）。
 
 - **两 profile 均提供 semihosting**。统一入口为 **`trap cfx_hmon, 0x3FF00`**：判定 = **`cfxha == 3`（`cfx_hmon`）且 `immu18[17:8] == 0x3FF`**（`§5.1`）。其它 `cfxha` 落在同一 `immu18` 窗口内**不再是 semihosting**，按一般 trap 规则处理（`§4.1`）。
-- **交付机制两形态**（详见 `§5.1`）：**仿真**保持译码短路——宿主应答者/DPI 在译码阶段直接应答，行为不变；**FPGA** 正常执行 `trap` 进入 hmon 向量，由 `cfx_hmon` 判 `immu18[17:8] == 0x3FF`：是则经 `tohost`/`fromhost`（`§6.4`）与宿主通信，否则按正常 trap 流程处理。
+- **交付机制（按平台不同，ABI 相同；Tiny 已单形态）**（详见 `§5.1`）：**Tiny** 的仿真与 FPGA 走同一条路——正常执行 `trap` 进入 hmon 向量，由 `cfx_hmon` 判 `immu18[17:8] == 0x3FF`：是则经 `tohost`/`fromhost`（`§6.4`）与宿主通信，否则按正常 trap 流程处理（`m19-chipyard-030` 起仿真不再译码短路）；**Vast** 与 **QEMU/gem5** 由实现层直答（不进入向量）。
 - **`Kaiwu-Tiny`**：semihosting 统一写 `trap cfx_hmon`（`§5.1`）；非 semihosting 的 `trap cfx_hmon` 进入 hmon 向量（`§4.4`），与 semihosting **无冲突**。Tiny 只用 semihosting 完成控制台与退出闭环（控制台/调试输出与 `SYS_EXIT`）；运行期同步异常由 hmon 处理（`§4.4`）。`Kaiwu-Vast` 同样以 semihosting 作宿主 I/O 与停机协议。
 
 ### 5.1 判定（入口 tag）
@@ -277,15 +277,15 @@ semihosting 是 v5 测试机提供的「guest 经 `trap` 请求宿主 I/O」机�
 - **语义/理由说明（架构自定义）**：该 tag 判定**无上游 spec 依据、属 v5 架构自定义**——`spec/DADAO-22` 只规定 `cfxha` 为服务提供者、`immu18` 为功能编号；`spec/SimRISC-11` 只规定 `immu18` 为功能编号；二者**均无 semihosting 语义**。故本机制在 v5 中由测试机定义，guest/实现共同遵守此 tag。[DADAO-22 §1. 调用约定][SimRISC-11]
 - **历史对照（已废止）**：旧口径「判定只看 `immu18`、**与 `cfxha` 无关**，任意 `cfxha` 等效」是 2026-10-11/2026-10-26 的早期约定；用户 2026-12-04 裁定收紧为 `cfxha == 3`。旧口径不再生效，仅作历史对照保留。理由：FPGA 交付形态需要 semihosting 有可进入的 cfx 向量（hmon），「任意 `cfxha`」在板上无实现入口。
 - **两条路**：同时满足 `cfxha == 3` 与 `immu18[17:8] == 0x3FF` 的 `trap` 走 semihosting（本节）；其余 `trap` 走一般 trap 进入目标 cfx 向量（见 `§4.1`）——`Kaiwu-Tiny` 的启动移交目标为 `cfx_hmon`（`cfxha=3`），`cfxha` 为未实现 cfx ⇒ `ILLI`（见 `§3`/`§4.4`）。
-- **交付机制（两形态，同一 ABI）**：
-  - **仿真**：实现层**译码短路**，不进入向量；宿主应答者（DPI/共享层）直接执行服务并前移 IP（`§5.4`）——**行为不变**。
-  - **FPGA**：正常执行 `trap`，按一般 trap 进入 hmon 向量（`CFXTRAP`，`§4.4`）；`cfx_hmon` 在向量入口判 `immu18[17:8] == 0x3FF`：**是**则按下述「hmon 转发四步」经 `tohost`/`fromhost`（`§6.4`）与宿主通信；**否**则按正常 trap 流程处理（如 HBI 服务或按 cause 分派）。
-- **hmon 转发四步（FPGA 形态，`cfx_hmon` 职责）**：
+- **交付机制（按平台不同，同一 ABI）**：
+  - **Tiny（仿真与 FPGA 相同）**：正常执行 `trap`，按一般 trap 进入 hmon 向量（`CFXTRAP`，`§4.4`）；`cfx_hmon` 在向量入口判 `immu18[17:8] == 0x3FF`：**是**则按下述「hmon 转发四步」经 `tohost`/`fromhost`（`§6.4`）与宿主通信；**否**则按正常 trap 流程处理（如 HBI 服务或按 cause 分派）。
+  - **Vast / QEMU / gem5（直答）**：实现层直接执行服务并前移 IP（`§5.4`），**不进入向量**（Vast 的 hmon 无 tohost 转发器；模拟器不跑 BootROM）。
+- **hmon 转发四步（Tiny 形态，`cfx_hmon` 职责）**：
   1. 从 `cfx_hmon_excp_cause_info`（进入原因为 `CFXTRAP` 时，`info` = 触发指令字）取 `immu18 = info & 0x3FFFF`，判 `immu18[17:8] == 0x3FF`；不等则转正常 trap 流程。[DADAO-12 §4.1 cfx_umon - user monitor]
   2. 服务号取 **`rd16`**、参数指针取 **`rb16`**（`§5.2`）。
   3. 按 `§6.4` 的命令字/参数块协议，把服务号与入参放入当前运行模式对应的结果通道参数块（word0 = 服务号、word1–7 = 入参），写 `tohost`（`device = 0xFF`、`cmd = 0`、`payload` = 参数块地址）并轮询 `fromhost != 0`；宿主执行服务后把返回值写回参数块 word0。
   4. 把返回值写 **`rd8`**，把 `cfx_hmon_excp_escape_ip` 写成 `cfx_hmon_excp_cause_ip + 4`，执行 `escape cfx_hmon` 返回 **`trap + 4`**（`§4.2`）。
-- **与 `§6.4` 的关系**：FPGA 形态的 hmon 转发沿用同一命令字与参数块协议、不新增宿主接口；仿真形态的 DPI 应答者直接消费 `rd16`/`rb16`。两种形态对 guest 的 ABI 相同。
+- **与 `§6.4` 的关系**：Tiny 形态的 hmon 转发沿用同一命令字与参数块协议、不新增宿主接口；直答形态（Vast/模拟器）由宿主应答者直接消费 `rd16`/`rb16`。各形态对 guest 的 ABI 相同。
 
 ### 5.2 调用约定（传参/返回寄存器）
 
@@ -345,19 +345,19 @@ v5 semihosting **服务集 = 完整 25 个**，号值采用 **Arm Semihosting �
 
 ### 5.4 返回机制
 
-semihosting 的 guest 侧返回语义统一为 **跳过 `trap` 到 `trap + 4`**，两种交付形态的实现方式不同：
+semihosting 的 guest 侧返回语义统一为 **跳过 `trap` 到 `trap + 4`**，不同交付形态的实现方式不同：
 
-- **仿真形态**：**无 `escape` 指令**——服务完成后由实现层直接**前移 IP**（`IP += 4`，跳过 `trap`）并写回返回寄存器（`rd8`）；guest 侧不需 `escape` 返回。该机制与一般 trap 的 `escape cfxha` 返回（`§4.2`）不同：译码短路不进入向量，故不适用通用 `escape` 返回约定。[DADAO-22 §1. 调用约定]
-- **FPGA 形态**：semihosting 经 hmon 转发（`§5.1`「hmon 转发四步」），由 `cfx_hmon` 在 `escape cfx_hmon` 前把 `cfx_hmon_excp_escape_ip` 写成 `cfx_hmon_excp_cause_ip + 4`；`escape` 的返回效果同为 **`trap + 4`**（`§4.2`），guest 侧仍不需 `escape`。
+- **直答形态（Vast / QEMU / gem5）**：**无 `escape` 指令**——服务完成后由实现层直接**前移 IP**（`IP += 4`，跳过 `trap`）并写回返回寄存器（`rd8`）；guest 侧不需 `escape` 返回。该机制与一般 trap 的 `escape cfxha` 返回（`§4.2`）不同：直答不进入向量，故不适用通用 `escape` 返回约定。[DADAO-22 §1. 调用约定]
+- **Tiny 形态（仿真与 FPGA 相同）**：semihosting 经 hmon 转发（`§5.1`「hmon 转发四步」），由 `cfx_hmon` 在 `escape cfx_hmon` 前把 `cfx_hmon_excp_escape_ip` 写成 `cfx_hmon_excp_cause_ip + 4`；`escape` 的返回效果同为 **`trap + 4`**（`§4.2`），guest 侧仍不需 `escape`。
 
 ### 5.5 停机（`SYS_EXIT` 取代 exit port）
 
 - semihosting **`SYS_EXIT`（`0x18`）/`SYS_EXIT_EXTENDED`（`0x20`）取代 exit port** 作为停机协议。
 - 常规应用退出使用原因码 `ADP_Stopped_ApplicationExit`（`0x20026`）；`SYS_EXIT_EXTENDED` 的第二个字段为退出状态码。退出码须忠实传播到 host `$?`，沿用确定性 halt 机制（写入后即锁定退出码）。
-- **退出后行为按交付形态**（同一 ABI，`§5.1` 两形态）：
-  - **仿真形态**：退出语义**不变**——`trap` 由译码短路直接应答（`§5.4`），宿主应答者执行 `SYS_EXIT` 即结束该例；该形态不进入 hmon，**不适用**「返回放核轮询」。
-  - **FPGA 形态**：`SYS_EXIT` 在 `EXIT_BLOCK`（`+0x30` 原因码 / `+0x38` 退出码）、`SIGNATURE`（`+0x1000`）与控制台输出**全部落定之后**（退出请求已在 `tohost`/`fromhost` 上应答，`§6.4`），允许 `cfx_hmon`/runtime **返回监视器的放核轮询（`Kaiwu-Tiny` 为 `§6.2.1` 的 `VERSION` + `MAILBOX` 握手）而非永久停机**，由宿主撤销/重写 `MAILBOX` 触发下一例。顺序为硬约束：**结果先落定，再返回**——结果未写完（含签名/控制台未 flush 或退出请求未应答）不得返回放核轮询。
-- **宿主判完成与 `EXIT_BLOCK` 有效性**：FPGA 形态下宿主以「`EXIT_BLOCK` 有效 + 退出请求已应答」判该例完成，之后才执行 **`MAILBOX` 撤销**（清为全零）并重新放核。`EXIT_BLOCK` 的 `+0x30` 原因码**非 0** 即「有效」，全零（复位值）表示「未写」；宿主在每次重新放核前须把 `EXIT_BLOCK` 清为全零，块布局与字段语义不因形态变化（`§6.2.1`）。
+- **退出后行为按交付形态**（同一 ABI，`§5.1` 交付机制）：
+  - **直答形态（Vast / QEMU / gem5）**：退出语义**不变**——`trap` 由实现层直接应答（`§5.4`），宿主应答者执行 `SYS_EXIT` 即结束该例；该形态不进入 hmon，**不适用**「返回放核轮询」。
+  - **Tiny 形态（仿真与 FPGA 相同）**：`SYS_EXIT` 在 `EXIT_BLOCK`（`+0x30` 原因码 / `+0x38` 退出码）、`SIGNATURE`（`+0x1000`）与控制台输出**全部落定之后**（退出请求已在 `tohost`/`fromhost` 上应答，`§6.4`），允许 `cfx_hmon`/runtime **返回监视器的放核轮询（`Kaiwu-Tiny` 为 `§6.2.1` 的 `VERSION` + `MAILBOX` 握手）而非永久停机**，由宿主撤销/重写 `MAILBOX` 触发下一例。顺序为硬约束：**结果先落定，再返回**——结果未写完（含签名/控制台未 flush 或退出请求未应答）不得返回放核轮询。
+- **宿主判完成与 `EXIT_BLOCK` 有效性**：Tiny 形态下宿主以「`EXIT_BLOCK` 有效 + 退出请求已应答」判该例完成，之后才执行 **`MAILBOX` 撤销**（清为全零）并重新放核。`EXIT_BLOCK` 的 `+0x30` 原因码**非 0** 即「有效」，全零（复位值）表示「未写」；宿主在每次重新放核前须把 `EXIT_BLOCK` 清为全零，块布局与字段语义不因形态变化（`§6.2.1`）。
 - **迁移范围 = 全部**：所有依赖 exit port 的向量/harness 已迁 `SYS_EXIT`；exit-port MMIO 设备已于 C1 step2 删除——机器模型不再保留 exit port。
 
 ### 5.6 已知风险（`SYS_SYSTEM`）
@@ -603,8 +603,8 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 - **参数块**：word0（`+0x0140`）= semihosting 服务号（`SYS_OPEN`…`SYS_EXIT`，号值与语义见 `§5.3`）；word1–word7（`+0x0148`–`+0x0178`）= 该服务的参数，顺序同 `§5.3` 各服务条目的「参数块〔…〕」。参数块字段均为 64 位、大端、8 字节对齐。
 - **请求与完成（宿主轮询）**：guest 填参数块 → 写 `tohost`（`device = 0xFF`、`cmd = 0`、`payload` = 参数块地址）→ 轮询 `fromhost != 0` 判完成；宿主轮询 `tohost != 0` → 执行服务 → 把返回值写回参数块 word0（`+0x0140`）→ 清 `tohost = 0` → 写 `fromhost`：**原样回显** `device`/`cmd`，`payload = 1`。guest 轮询 `fromhost != 0` 判完成。`fromhost` 只表示「该请求已完成」，不携带服务返回值。
 - **返回值**：服务返回值写参数块 word0（`+0x0140`），不另设返回寄存器。
-- **退出**：`SYS_EXIT(0x18)` / `SYS_EXIT_EXTENDED(0x20)` 仍由应用写 `EXIT_BLOCK`（`+0x0030`）后**按交付形态收尾**：仿真形态停机（`§5.5`）；FPGA 形态在结果落定后允许**返回放核轮询**（`§5.5`/`§6.2.1`），由宿主**撤销/重写 `MAILBOX`** 触发下一例。tohost 通道只承载请求与完成，**不使用** payload 最低位携带退出标志的 HTIF 快捷退出码。
-- **与 trap 通道的关系**：仿真交付形态的 `trap cfx_hmon, 0x3FF00` 由译码短路直接应答（`§5.4`）；FPGA 交付形态由 `cfx_hmon` 转发到本节的 tohost/fromhost 通道（`§5.1`「hmon 转发四步」），沿用同一命令字与参数块协议、不新增宿主接口。两种形态对 guest 的 ABI 相同；同一请求不得双发。
+- **退出**：`SYS_EXIT(0x18)` / `SYS_EXIT_EXTENDED(0x20)` 仍由应用写 `EXIT_BLOCK`（`+0x0030`）后**按交付形态收尾**：直答形态（Vast/模拟器）停机（`§5.5`）；Tiny 形态在结果落定后允许**返回放核轮询**（`§5.5`/`§6.2.1`），由宿主**撤销/重写 `MAILBOX`** 触发下一例。tohost 通道只承载请求与完成，**不使用** payload 最低位携带退出标志的 HTIF 快捷退出码。
+- **与 trap 通道的关系**：直答交付形态（Vast/模拟器）的 `trap cfx_hmon, 0x3FF00` 由实现层直接应答（`§5.4`）；Tiny 交付形态（仿真与 FPGA 相同）由 `cfx_hmon` 转发到本节的 tohost/fromhost 通道（`§5.1`「hmon 转发四步」），沿用同一命令字与参数块协议、不新增宿主接口。各形态对 guest 的 ABI 相同；同一请求不得双发。
 - **单请求在途**：同一 SRAM 同一时刻至多一个未完成请求；guest 在 `fromhost != 0` 之前不得改写 `tohost` 或参数块。`tohost`/`fromhost`/参数块初值全零，`fromhost == 0` 表示无完成。
 - **与测试结果通道并存**：`EXIT_BLOCK` 与 `SIGNATURE`（`§6.2.1`）语义不变；tohost/fromhost 只服务 semihosting（及将来的同类宿主接口），测试结果仍可走 EXIT/signature。
 
@@ -613,7 +613,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 ## 7. 退出
 
 - v5 测试机的程序停机协议为 semihosting **`SYS_EXIT`/`SYS_EXIT_EXTENDED`**（见 `§5.5`），**取代** exit port。
-- **FPGA 形态的 `SYS_EXIT` 可返回放核轮询**（`§5.5`）：结果（`EXIT_BLOCK`/签名/控制台）落定后返回 `§6.2.1` 的放核等待，宿主撤销/重写 `MAILBOX` 触发下一例；仿真形态仍按原停机语义（译码短路、宿主结束该例）。
+- **Tiny 形态的 `SYS_EXIT` 可返回放核轮询**（`§5.5`）：结果（`EXIT_BLOCK`/签名/控制台）落定后返回 `§6.2.1` 的放核等待，宿主撤销/重写 `MAILBOX` 触发下一例；直答形态（Vast/模拟器）仍按原停机语义（实现层应答、宿主结束该例）。
 - exit-port MMIO 设备已在 C1 step2 **随旧 RAM 段一并删除**。
 
 ### 7.1 退出码（测试机约定）
@@ -659,6 +659,8 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期，再于其上方新开空 `-rc` 段。
 
 ### 0.4.11（未发布）
+
+- **semihosting 交付机制对齐「Tiny 单形态」（内容改，版本仍 0.4.11）**：`m19-chipyard-030`（用户 2026-12-05 裁定「chipyard DPI 短路只是过渡」）之后，**Kaiwu-Tiny 的仿真与 FPGA 走同一条路径**（`trap` → hmon → `tohost`/`fromhost`，`semiHostShortCircuit` 已删除），不再有「仿真译码短路」形态；**Vast**（hmon 无 tohost 转发器）与 **QEMU/gem5**（模拟器不跑 BootROM）为**直答**形态。「4.1 判定表」与「5 semihosting」「5.1 判定」「5.4 返回」「5.5 停机」「6.4 结果通道」各节分别改写；guest ABI 不变。**版本号不动**（用户 2026-12-07「不必动版本号」）。
 
 - **`image_window` 放大到 200 KiB（内容改，版本仍 0.4.11）**：`Kaiwu-Tiny` 的镜像窗口由 `0x2_0000`（128 KiB）放大为 **`0x3_2000`（200 KiB）**，覆盖 `+0x2000`–`+0x33FFF`；取值依据是 7 例 picolibc 镜像 145–197 KB，最大 197,440 B（`0x30340`），200 KiB 尚余 7.2 KiB。窗口之后的 `+0x34000`–`+0x37FFF`（16 KiB）定为**堆区**，堆上界 `__heap_end = 0x38000`；`+0x38000`–`+0x38FFF` 为 `guard_lo` 保留区（4 KiB）。超过 200 KiB 的镜像由装载器显式拒绝。地址表与主 SRAM 布局的相关表述一并更新；版本号不变（用户 2026-12-05 裁定）。
 
