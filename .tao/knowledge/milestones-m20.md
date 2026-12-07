@@ -27,7 +27,6 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-infra-065 | 2026-12-07 21:36 | 2–3 h | worker 启动分批/连接复用（sshd MaxStartups 默认 10:30:100，20 并发失败 75%） |
-| m20-infra-064 | 2026-12-07 21:18 | 1 h | `inst`/`arch` 逐 case 命令也带平台超时（对齐 3h/6h/9h） |
 | m20-gem5-022 | 2026-12-07 20:55 | 3–5 h | gem5 SE stat 布局 128→144 B（nlink 64-bit）+ doDup3 fd 顺序（7 例） |
 | m20-gem5-023 | 2026-12-07 20:55 | 3–5 h | gem5 timing fork（num-threads=1 EAGAIN）+ t64 completeIfetch 断言（11 例） |
 | m20-gem5-024 | 2026-12-07 20:55 | 4–6 h | gem5 FS timing+D-cache 与 cfx_pmem DMA 不一致 / pcompress2 CFX11（4 例） |
@@ -38,6 +37,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-064 | 2026-12-07 21:37 | `inst`/`arch`/`idl` 逐 case 命令补平台超时（10800/21600/32400） |
 | m20-infra-062 | 2026-12-07 21:20 | 夹具：arch gem5 单例预算 10→60 s；cond-smasher per-case `--num-threads 64` |
 | m20-infra-063 | 2026-12-07 21:15 | 平台 case 超时再放大：qemu 3h / gem5 6h / RTL 9h（picolibc scale 180/540） |
 | m20-infra-057 | 2026-12-07 20:48 | Linux 套件引导镜像统到 `.dadao/tests/linux-suite`（external 不再强制 K6 路径；节点腿 reuse kernel） |
