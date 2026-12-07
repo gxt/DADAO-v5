@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..01ddf42
+index 0000000..405e1c4
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,7355 @@
+@@ -0,0 +1,7384 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -311,23 +311,28 @@ index 0000000..01ddf42
 +// uapi; contract-abi: every multi-byte field is big-endian). The
 +// offsets are written out explicitly because the guest kernel ABI, not the
 +// host compiler's padding, defines them.
-+constexpr size_t GuestStatSize = 128;
++//
++// struct stat is the DADAO uapi layout (arch/dadao/include/uapi/asm/stat.h,
++// ABI 0.9.5): asm-generic ordering with the two 32-bit compromises widened to
++// 64 bits (st_nlink, st_blksize).  That puts a 4-byte hole after st_mode and a
++// second one after __pad2, and makes sizeof == 144.
++constexpr size_t GuestStatSize = 144;
 +constexpr size_t GuestStatDev = 0;
 +constexpr size_t GuestStatIno = 8;
 +constexpr size_t GuestStatMode = 16;
-+constexpr size_t GuestStatNlink = 20;
-+constexpr size_t GuestStatUid = 24;
-+constexpr size_t GuestStatGid = 28;
-+constexpr size_t GuestStatRdev = 32;
-+constexpr size_t GuestStatSizeField = 48;
-+constexpr size_t GuestStatBlksize = 56;
-+constexpr size_t GuestStatBlocks = 64;
-+constexpr size_t GuestStatAtime = 72;
-+constexpr size_t GuestStatAtimeNsec = 80;
-+constexpr size_t GuestStatMtime = 88;
-+constexpr size_t GuestStatMtimeNsec = 96;
-+constexpr size_t GuestStatCtime = 104;
-+constexpr size_t GuestStatCtimeNsec = 112;
++constexpr size_t GuestStatNlink = 24;
++constexpr size_t GuestStatUid = 32;
++constexpr size_t GuestStatGid = 36;
++constexpr size_t GuestStatRdev = 40;
++constexpr size_t GuestStatSizeField = 56;
++constexpr size_t GuestStatBlksize = 64;
++constexpr size_t GuestStatBlocks = 80;
++constexpr size_t GuestStatAtime = 88;
++constexpr size_t GuestStatAtimeNsec = 96;
++constexpr size_t GuestStatMtime = 104;
++constexpr size_t GuestStatMtimeNsec = 112;
++constexpr size_t GuestStatCtime = 120;
++constexpr size_t GuestStatCtimeNsec = 128;
 +
 +constexpr size_t GuestStatfsSize = 120;
 +constexpr size_t GuestStatfsBlocks = 16;
@@ -1335,12 +1340,12 @@ index 0000000..01ddf42
 +    writeBigEndian64(out + GuestStatDev, host.st_dev);
 +    writeBigEndian64(out + GuestStatIno, host.st_ino);
 +    writeBigEndian32(out + GuestStatMode, host.st_mode);
-+    writeBigEndian32(out + GuestStatNlink, host.st_nlink);
++    writeBigEndian64(out + GuestStatNlink, host.st_nlink);
 +    writeBigEndian32(out + GuestStatUid, host.st_uid);
 +    writeBigEndian32(out + GuestStatGid, host.st_gid);
 +    writeBigEndian64(out + GuestStatRdev, host.st_rdev);
 +    writeBigEndian64(out + GuestStatSizeField, host.st_size);
-+    writeBigEndian32(out + GuestStatBlksize, host.st_blksize);
++    writeBigEndian64(out + GuestStatBlksize, host.st_blksize);
 +    writeBigEndian64(out + GuestStatBlocks, host.st_blocks);
 +    writeBigEndian64(out + GuestStatAtime, host.st_atim.tv_sec);
 +    writeBigEndian64(out + GuestStatAtimeNsec, host.st_atim.tv_nsec);
@@ -1773,7 +1778,10 @@ index 0000000..01ddf42
 +    return guest_fd < 0 ? static_cast<RegVal>(guest_fd) : guest_fd;
 +}
 +
-+/** dup3(2). */
++/** dup3(2).  Linux semantics: the target descriptor is replaced *in place*, so
++ *  the call never needs a spare descriptor -- it succeeds even when the fd
++ *  table (guest and host) is full, which is exactly what a shell's
++ *  `exec 2>&1`-style redirection relies on. */
 +RegVal
 +doDup3(DadaoISA::Process *process, int old_fd, int new_fd, uint64_t flags)
 +{
@@ -1791,19 +1799,40 @@ index 0000000..01ddf42
 +
 +    std::shared_ptr<FDEntry> clone = entry->clone();
 +    clone->setCOE(flags & TgtOCloexec);
-+    if (auto host_entry = std::dynamic_pointer_cast<HBFDEntry>(clone)) {
-+        int sim_fd = ::dup(host_entry->getSimFD());
-+        if (sim_fd < 0)
-+            return static_cast<RegVal>(-errno);
-+        host_entry->setSimFD(sim_fd);
 +
-+        if ((*process->fds)[new_fd])
-+            process->fds->closeFDEntry(new_fd);
-+        process->fds->setFDEntry(new_fd, clone);
-+        return new_fd;
++    // What the target slot holds now, if anything; dup2 closes it.
++    const std::shared_ptr<FDEntry> replaced = (*process->fds)[new_fd];
++    const auto replaced_host = std::dynamic_pointer_cast<HBFDEntry>(replaced);
++
++    bool host_reused = false;
++    if (auto host_entry = std::dynamic_pointer_cast<HBFDEntry>(clone)) {
++        int sim_fd;
++        if (replaced_host) {
++            // Take over the target's host descriptor number with dup2(2): the
++            // host closes it and hands the same number back, so no free host
++            // fd is consumed.  (Dup'ing first and closing the target
++            // afterwards returned EMFILE on a full host fd table.)
++            const int target_sim_fd = replaced_host->getSimFD();
++            if (::dup2(host_entry->getSimFD(), target_sim_fd) < 0)
++                return static_cast<RegVal>(-errno);
++            sim_fd = target_sim_fd;
++            host_reused = true;
++        } else {
++            // The target holds a pipe end or nothing: a pipe owns no host
++            // descriptor, so duplicating first is safe (and a full guest table
++            // with a full host table cannot happen here -- both slots come
++            // from the same host fd budget).
++            sim_fd = ::dup(host_entry->getSimFD());
++            if (sim_fd < 0)
++                return static_cast<RegVal>(-errno);
++        }
++        host_entry->setSimFD(sim_fd);
 +    }
 +
-+    if ((*process->fds)[new_fd])
++    // Release the replaced slot.  When dup2(2) reused its host descriptor that
++    // descriptor already belongs to the new entry, so the slot is overwritten
++    // without another close; a pipe end just drops its slot.
++    if (replaced && !host_reused)
 +        process->fds->closeFDEntry(new_fd);
 +    process->fds->setFDEntry(new_fd, clone);
 +    return new_fd;

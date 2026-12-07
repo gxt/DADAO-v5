@@ -219,9 +219,15 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   即 `futimens`）/`readlinkat`/`unlinkat`/`mkdirat`。guest fd 表复用
   `FDArray`/`FileFDEntry`（guest fd → 宿主 fd 透传），路径按
   `Process::tgtCwd`/redirect 解析并支持 dirfd 相对路径组合；`stat`/
-  `statfs`/`linux_dirent64`/`timespec` 按 `contract-abi` 大端和
-  asm-generic 64-bit 布局打包；错误码取宿主 `errno`（`EBADF`/`ENOENT`/
-  `EISDIR`/`ENOTDIR`/`EEXIST`/`EINVAL`/`EMFILE`…）。**已知限制**：无权限
+  `statfs`/`linux_dirent64`/`timespec` 按 `contract-abi` 大端打包。`stat`
+  是 DADAO uapi 的 **144 B** 布局（`arch/dadao/include/uapi/asm/stat.h`，
+  ABI 0.9.5：`nlink@24`/`uid@32`/`size@56`/`blksize@64`/`mtime@104`，
+  `st_nlink`/`st_blksize` 均为 64 位；`fstat`/`newfstatat`/pipe 合成 stat
+  共用同一 packer），`statfs`/`linux_dirent64` 仍为 asm-generic 64-bit；
+  错误码取宿主 `errno`（`EBADF`/`ENOENT`/
+  `EISDIR`/`ENOTDIR`/`EEXIST`/`EINVAL`/`EMFILE`…）。`dup3`/`dup2` 是 Linux
+  的**原地替换**语义：目标槽已占用时用宿主 `dup2` 接管该 fd 号、不占新
+  descriptor（fd 表满仍成功），不是「先 `dup` 再关目标」。**已知限制**：无权限
   模型，宿主权限透传；`fcntl` 只实现 tset 用到的命令，其余 `fatal`；
   `getdents64` 的本机转换假定宿主 `linux_dirent64` 与 guest 同宽（64 位
   宿主成立）；`faccessat`/`faccessat2` 支持 `AT_EMPTY_PATH`（空路径按 fd
