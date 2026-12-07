@@ -50,10 +50,14 @@
 	@@ 目的=隐式源：旧值被整体丢弃
 	TEST_WI_RD          14, set.ow, rd18, wp2, 0x1234, 0xA5A55A5A0F0FF0F0, 0xFFFF1234FFFFFFFF
 
+	@@ ---- boundary ----
+	@@ 最小非零立即数：wp0 bit0 单置，其余 48 位仍置 1（可抓 imm|0xFFFE / 符号扩展）
+	TEST_WI_RD          15, set.ow, rd19, wp0, 0x0001, 0x0000000000000000, 0xFFFFFFFFFFFF0001
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 	@@ 目的 rd0 ⇒ ILLI（dst_rd0；汇编器放行该编码）
-	TEST_FAULT_WI       15, set.ow, rd0, ILLI, wp2, 0x0004
+	TEST_FAULT_WI       16, set.ow, rd0, ILLI, wp2, 0x0004
 
 	__TEST_SECTIONS

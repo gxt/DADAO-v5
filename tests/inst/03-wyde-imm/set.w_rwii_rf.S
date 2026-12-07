@@ -124,6 +124,10 @@ __r0w_\@:
 	@@ 目的=隐式源：其余 48 位保持
 	TEST_WI_RF          17, set.w, rf15, wp2, 0x1234, 0xA5A55A5A0F0FF0F0, 0xA5A512340F0FF0F0
 
+	@@ ---- boundary ----
+	@@ 最小非零立即数：wp0 bit0 单置，其余 48 位保持（可抓 imm|0xFFFE / 符号扩展）
+	TEST_WI_RF          18, set.w, rf19, wp0, 0x0001, 0x0123456789ABCDEF, 0x0123456789AB0001
+
 	__TEST_END
 
 	__TEST_SECTIONS

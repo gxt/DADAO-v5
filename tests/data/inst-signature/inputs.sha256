@@ -68,11 +68,11 @@ fbb2076a7aac752d97536dafa2e3163308bebfc89f18857a03987628761d32c0  tests/inst/02-
 83e89651e7fa99fc27bff67536855144417f96d880ea1cc9396ce008d9dcb998  tests/inst/02-reg-copy/rf2rf_orri_rf.S
 32007a5867a359e7589cd8b56e7392ce061da83ea0cb9a45ca20f3909bb04568  tests/inst/03-wyde-imm/03-wyde-imm.inc
 4a7fe19f2fb8d71c8f283247c0ce5862c2a978869cfa847287ff29f7277e7b6a  tests/inst/03-wyde-imm/andn.w_rwii_rb.S
-4ad837af81c76ce0ae287d11997e2ef9f8dc93bee558363f200fbee9a8c4102c  tests/inst/03-wyde-imm/andn.w_rwii_rd.S
+1fc1548c63a64e7d3689949a3b5e36f6be1cc31c581fab8603cc83deeab11157  tests/inst/03-wyde-imm/andn.w_rwii_rd.S
 9c022fcbd955164ed5dda39e2b1142331b831cdf4bce056a21a04c987f56fb0a  tests/inst/03-wyde-imm/or.w_rwii_rb.S
 e89e0aba1d329359ebce8d1a96e8d3dad702b3eae3c0a4cdc8c83af7878d8052  tests/inst/03-wyde-imm/or.w_rwii_rd.S
-b6abc00c83327a8aeba2b834b7841a4086f89b8773a2e9e35c3bfc0f82211b1a  tests/inst/03-wyde-imm/set.ow_rwii_rd.S
-c6324dde976c8a158f0b9acdb1318facf93a4d3a1404eee745f7a94150f52cad  tests/inst/03-wyde-imm/set.w_rwii_rf.S
+a5b7925557d4c95233d72dcdd210fe2e440337f395217f57444b753bb2d5f589  tests/inst/03-wyde-imm/set.ow_rwii_rd.S
+861ea4ac3b56006cbf37ddd3c7e3c7e31b717f84e8ca62e9389b49c109263dc7  tests/inst/03-wyde-imm/set.w_rwii_rf.S
 3c99a80f30e9071368a87e7a62a95752e0895966c7f4f06c66d8a05d9b1d2e3e  tests/inst/03-wyde-imm/set.zw_rwii_rb.S
 f4860121ea754f4c7e250a9528e4dadd759af52d677a0ba83fbe925f87678a45  tests/inst/03-wyde-imm/set.zw_rwii_rd.S
 628f73760082b60456cbd8683afe46959c8ea236a3adcf4eff7841fe3329596d  tests/inst/04-arith-logic-octa/04-arith-logic-octa.inc

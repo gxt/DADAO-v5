@@ -1447,7 +1447,7 @@ asm	tests/inst/03-wyde-imm/andn.w_rwii_rb.S	TEST_WI_RB          14, andn.w, rb18
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rb.S	TEST_WI_RB_MEM       7, andn.w, rb14, wp1, 0xFFFF, 0x0123456789ABCDEF, 0x58	1
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rb.S	__CHECK_MEM          1, SCRATCH, 0, 0xFFFFFFFFFF00FFFF	1
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rb.S	__CHECK_MEM          2, SCRATCH, 0, 0x0000456789ABCDEF	1
-asm	tests/inst/03-wyde-imm/andn.w_rwii_rd.S	TEST_FAULT_WI       15, andn.w, rd0, ILLI, wp0, 0x0001	1
+asm	tests/inst/03-wyde-imm/andn.w_rwii_rd.S	TEST_FAULT_WI       16, andn.w, rd0, ILLI, wp0, 0x0001	1
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rd.S	TEST_WI_RD           3, andn.w, rd10, wp0, 0x00FF, 0x0123456789ABCDEF, 0x0123456789ABCD00	1
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rd.S	TEST_WI_RD           4, andn.w, rd11, wp1, 0x0F0F, 0x0123456789ABCDEF, 0x0123456780A0CDEF	1
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rd.S	TEST_WI_RD           5, andn.w, rd12, wp2, 0xFF00, 0x0123456789ABCDEF, 0x0123006789ABCDEF	1
@@ -1459,6 +1459,7 @@ asm	tests/inst/03-wyde-imm/andn.w_rwii_rd.S	TEST_WI_RD          11, andn.w, rd9,
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rd.S	TEST_WI_RD          12, andn.w, rd15, wp0, 0xFFFF, 0xDEADBEEFCAFEF00D, 0xDEADBEEFCAFE0000	1
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rd.S	TEST_WI_RD          13, andn.w, rd17, wp1, 0x00FF, 0x00000000FFFFFFFF, 0x00000000FF00FFFF	1
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rd.S	TEST_WI_RD          14, andn.w, rd18, wp0, 0xF0F0, 0xA5A55A5A0F0FF0F0, 0xA5A55A5A0F0F0000	1
+asm	tests/inst/03-wyde-imm/andn.w_rwii_rd.S	TEST_WI_RD          15, andn.w, rd19, wp0, 0x0001, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFE	1
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rd.S	TEST_WI_RD_MEM       7, andn.w, rd14, wp1, 0xFFFF, 0x0123456789ABCDEF, 0x58	1
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rd.S	__CHECK_RD           1, rd5, 0xFFFFFFFFFFFFFF00	1
 asm	tests/inst/03-wyde-imm/andn.w_rwii_rd.S	__CHECK_RD           2, rd63, 0x0000456789ABCDEF	1
@@ -1494,7 +1495,7 @@ asm	tests/inst/03-wyde-imm/or.w_rwii_rd.S	TEST_WI_RD          15, or.w, rd18, wp
 asm	tests/inst/03-wyde-imm/or.w_rwii_rd.S	TEST_WI_RD_MEM       7, or.w, rd14, wp0, 0x1111, 0x0123456789ABCDEF, 0x50	1
 asm	tests/inst/03-wyde-imm/or.w_rwii_rd.S	__CHECK_RD           1, rd5, 0x0000FF0000000000	1
 asm	tests/inst/03-wyde-imm/or.w_rwii_rd.S	__CHECK_RD           2, rd63, 0x0001000000000000	1
-asm	tests/inst/03-wyde-imm/set.ow_rwii_rd.S	TEST_FAULT_WI       15, set.ow, rd0, ILLI, wp2, 0x0004	1
+asm	tests/inst/03-wyde-imm/set.ow_rwii_rd.S	TEST_FAULT_WI       16, set.ow, rd0, ILLI, wp2, 0x0004	1
 asm	tests/inst/03-wyde-imm/set.ow_rwii_rd.S	TEST_WI_RD           3, set.ow, rd10, wp0, 0x1234, 0x0000000000000000, 0xFFFFFFFFFFFF1234	1
 asm	tests/inst/03-wyde-imm/set.ow_rwii_rd.S	TEST_WI_RD           4, set.ow, rd11, wp1, 0x8000, 0x0000000000000000, 0xFFFFFFFF8000FFFF	1
 asm	tests/inst/03-wyde-imm/set.ow_rwii_rd.S	TEST_WI_RD           5, set.ow, rd12, wp2, 0xFFFF, 0x0123456789ABCDEF, 0xFFFFFFFFFFFFFFFF	1
@@ -1506,6 +1507,7 @@ asm	tests/inst/03-wyde-imm/set.ow_rwii_rd.S	TEST_WI_RD          11, set.ow, rd9,
 asm	tests/inst/03-wyde-imm/set.ow_rwii_rd.S	TEST_WI_RD          12, set.ow, rd15, wp3, 0x8000, 0x0123456789ABCDEF, 0x8000FFFFFFFFFFFF	1
 asm	tests/inst/03-wyde-imm/set.ow_rwii_rd.S	TEST_WI_RD          13, set.ow, rd17, wp0, 0x7FFF, 0x0000000000000000, 0xFFFFFFFFFFFF7FFF	1
 asm	tests/inst/03-wyde-imm/set.ow_rwii_rd.S	TEST_WI_RD          14, set.ow, rd18, wp2, 0x1234, 0xA5A55A5A0F0FF0F0, 0xFFFF1234FFFFFFFF	1
+asm	tests/inst/03-wyde-imm/set.ow_rwii_rd.S	TEST_WI_RD          15, set.ow, rd19, wp0, 0x0001, 0x0000000000000000, 0xFFFFFFFFFFFF0001	1
 asm	tests/inst/03-wyde-imm/set.ow_rwii_rd.S	TEST_WI_RD_MEM       7, set.ow, rd14, wp2, 0x1234, 0x0000000000000000, 0x48	1
 asm	tests/inst/03-wyde-imm/set.ow_rwii_rd.S	__CHECK_RD           1, rd5, 0xFFFF1234FFFFFFFF	1
 asm	tests/inst/03-wyde-imm/set.ow_rwii_rd.S	__CHECK_RD           2, rd63, 0x0001FFFFFFFFFFFF	1
@@ -1518,6 +1520,7 @@ asm	tests/inst/03-wyde-imm/set.w_rwii_rf.S	TEST_WI_RF           9, set.w, rf7, w
 asm	tests/inst/03-wyde-imm/set.w_rwii_rf.S	TEST_WI_RF          10, set.w, rf8, wp3, 0x8000, 0x0000000000000000, 0x8000000000000000	1
 asm	tests/inst/03-wyde-imm/set.w_rwii_rf.S	TEST_WI_RF          11, set.w, rf9, wp3, 0x0001, 0x0000000000000000, 0x0001000000000000	1
 asm	tests/inst/03-wyde-imm/set.w_rwii_rf.S	TEST_WI_RF          17, set.w, rf15, wp2, 0x1234, 0xA5A55A5A0F0FF0F0, 0xA5A512340F0FF0F0	1
+asm	tests/inst/03-wyde-imm/set.w_rwii_rf.S	TEST_WI_RF          18, set.w, rf19, wp0, 0x0001, 0x0123456789ABCDEF, 0x0123456789AB0001	1
 asm	tests/inst/03-wyde-imm/set.w_rwii_rf.S	TEST_WI_RF0_NOOP    13, wp1, 0xFFFF	1
 asm	tests/inst/03-wyde-imm/set.w_rwii_rf.S	TEST_WI_RF0_NOOP    14, wp3, 0x0000	1
 asm	tests/inst/03-wyde-imm/set.w_rwii_rf.S	TEST_WI_RF0_WRITE   15, wp2, 0x03FF	1

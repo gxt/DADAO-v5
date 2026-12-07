@@ -50,10 +50,14 @@
 	@@ 目的=隐式源：旧 wyde 参与 AND-NOT
 	TEST_WI_RD          14, andn.w, rd18, wp0, 0xF0F0, 0xA5A55A5A0F0FF0F0, 0xA5A55A5A0F0F0000
 
+	@@ ---- boundary ----
+	@@ 最小非零立即数：wp0 只清 bit0，其余 48 位不变（可抓 imm|0xFFFE / 符号扩展）
+	TEST_WI_RD          15, andn.w, rd19, wp0, 0x0001, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFE
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 	@@ 目的 rd0 ⇒ ILLI（dst_rd0；汇编器放行该编码）
-	TEST_FAULT_WI       15, andn.w, rd0, ILLI, wp0, 0x0001
+	TEST_FAULT_WI       16, andn.w, rd0, ILLI, wp0, 0x0001
 
 	__TEST_SECTIONS
