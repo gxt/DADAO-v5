@@ -27,7 +27,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m19-chipyard-048 | 2026-12-07 06:40 | 4–8 h | `d_cfxHa→entryPrevCfxR/R` 帧写族（暂停：本族归 0，但整体 −1.473 更差；等 050） |
+| m19-chipyard-048 | 2026-12-07 11:58 | 4–8 h | `d_cfxHa→entryPrevCfxR/R` 帧写族（恢复：A+B 变体；等 100M/50M） |
 | m19-chipyard-047 | 2026-12-07 06:40 | 4–8 h | 100M `qHead→memData` 族（qBeat 影子/descLive 读口寄存） |
 
 
