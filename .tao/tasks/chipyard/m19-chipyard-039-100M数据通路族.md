@@ -1,7 +1,7 @@
 # m19-chipyard-039: 100M 数据通路族收敛（nextBeat low12/high33 + memData 窄化/拆拍）
 
 **模块**：chipyard
-**项目里程碑**：M19
+**项目里程碑**：M21
 **依赖**：`m19-chipyard-029`（控制转移重排 v9，合入后作为 base）
 **可并行分片**：否（与 `m19-chipyard-038` 同改 `WumingCore.scala.patch`，合并串行）
 **预估**：4–8 h

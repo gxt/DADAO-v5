@@ -1,7 +1,7 @@
 # m19-chipyard-018: fpSlow 舍入切段（div/rem/sqrt rounder 拆 2 级）
 
 **模块**：chipyard
-**项目里程碑**：M19
+**项目里程碑**：M21
 **依赖**：`m19-chipyard-017`（译码/操作数读切段）
 **可并行分片**：否（与 016/017 同改 `WumingCore` 状态机族，本刀改 `WumingFP`，串行）
 **预估**：12–20 h

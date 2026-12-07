@@ -1,7 +1,7 @@
 # m19-chipyard-026: 100 MHz 收敛第三刀（拆译码拍/后译码拍读口 mux，dLive 退出后译码读路径）
 
 **模块**：chipyard
-**项目里程碑**：M19
+**项目里程碑**：M21
 **依赖**：`m19-chipyard-023`（已验证，100 MHz 两刀合入）、`m19-chipyard-017`（译码/操作数读切段，读口共享 mux 的引入者）、**`m19-chipyard-027`（RAS 读口收敛，必须先做）**
 **可并行分片**：是（**用户 2026-12-04 裁定：可与其它 chipyard 任务并行**）。并行按「文件/补丁不相交」切片：本刀改 `WumingCore`/`WumingRegFile` 读口 mux，可与 `028`（testchipip uart.cc）、`022`（TSI）、`025`（power/BootROM）并行；同文件冲突时后完成者 rebase 并重导出补丁
 **预估**：16–24 h

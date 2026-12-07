@@ -1,7 +1,7 @@
 # m19-chipyard-023: 100 MHz 收敛两刀（关断 live 译码/写回锥 + fpSlow 段 C 切段）
 
 **模块**：chipyard
-**项目里程碑**：M19
+**项目里程碑**：M21
 **依赖**：`m19-chipyard-018`（fpSlow rounder split=2，已合入）、`m19-chipyard-020`（写回 mux 重组，负结论·未合并，作反例参考）
 **可并行分片**：否（本刀自含两处顺序改动，均属 chipyard 组件同一写者；且与任何其它 chipyard 任务互斥）
 **预估**：16–24 h

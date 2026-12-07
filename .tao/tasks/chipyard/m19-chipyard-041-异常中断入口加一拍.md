@@ -1,7 +1,7 @@
 # m19-chipyard-041: 同步异常/异步中断入口加一拍收敛（先 mask 新中断源）
 
 **模块**：chipyard
-**项目里程碑**：M19
+**项目里程碑**：M21
 **依赖**：`m19-chipyard-029`（v9 base）、`m19-chipyard-040`（入口 10 ns 分析）
 **可并行分片**：否（与 038/039 同改 `WumingCore.scala.patch`，合并串行）
 **预估**：4–8 h

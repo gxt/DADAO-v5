@@ -1,7 +1,7 @@
 # m19-chipyard-038: 100M 前端控制族收敛（per-entry CE / valid+!qFull）
 
 **模块**：chipyard
-**项目里程碑**：M19
+**项目里程碑**：M21
 **依赖**：`m19-chipyard-029`（控制转移重排 v9，合入后作为 base）
 **可并行分片**：否（与 `m19-chipyard-039` 同改 `WumingCore.scala.patch`，合并串行）
 **预估**：4–8 h

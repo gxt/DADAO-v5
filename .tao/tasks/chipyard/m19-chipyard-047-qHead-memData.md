@@ -1,7 +1,7 @@
 # m19-chipyard-047: 100M `qHead→memData` 族收敛（qBeat 影子 / descLive 读口寄存）
 
 **模块**：chipyard
-**项目里程碑**：M19
+**项目里程碑**：M21
 **依赖**：`m19-chipyard-045`（合并实测）、`m19-chipyard-046`（同文件串行）
 **可并行分片**：否（与 046 同改 `WumingCore`，合并串行）
 **预估**：4–8 h

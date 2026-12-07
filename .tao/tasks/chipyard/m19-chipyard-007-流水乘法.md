@@ -1,7 +1,7 @@
 # m19-chipyard-007: 流水化 FP FMA（HardFloat MulAddRecFN）+ 整数乘法
 
 **模块**：chipyard
-**项目里程碑**：M19
+**项目里程碑**：M21
 **依赖**：`m19-chipyard-005`、`m19-fpga-001`
 **可并行分片**：否
 **预估**：8–16 h
