@@ -26,7 +26,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-infra-065 | 2026-12-07 21:36 | 2–3 h | worker 启动分批/连接复用（sshd MaxStartups 默认 10:30:100，20 并发失败 75%） |
 | m20-gem5-022 | 2026-12-07 20:55 | 3–5 h | gem5 SE stat 布局 128→144 B（nlink 64-bit）+ doDup3 fd 顺序（7 例） |
 | m20-testcases-067 | 2026-12-07 20:10 | 4–6 h | gem5 实测墙钟（llvm-ts 排除 5 个、ansibench 排除 nbench） |
 
@@ -34,6 +33,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-065 | 2026-12-07 22:40 | worker 启动 ControlMaster 复用 + 每节点分批 6 + 拒绝分类计数（116 注册 6.1 s、0 拒绝） |
 | m20-gem5-024 | 2026-12-07 22:27 | gem5 FS semihosting 改走 CPU data port（caches 下读到脏行）；pcompress2 归 022 的 stat 修复 |
 | m20-spec-018 | 2026-12-07 22:12 | `contract-semihosting` 与 `Kaiwu` spec 正文由「两形态」改为「Tiny 单形态 + Vast/模拟器直答」（版本号不动，用户裁定） |
 | m20-infra-061 | 2026-12-07 21:47 | Linux lane 单写者：同节点 lane 排他、被挡项留队按序等待（104/3655 项，跨节点并行） |
