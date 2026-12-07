@@ -21,12 +21,12 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-testcases-066 | 30–60 min | wyde 家族补「wp0 + 0x0001」语义例 3 条（set.ow / set.w / andn.w；set.zw、or.w 已有）——等 065 合入 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-066 | 2026-12-07 19:50 | 30–60 min | wyde 家族补「wp0 + 0x0001」语义例 3 条（set.ow / set.w / andn.w） |
 | m20-infra-058 | 2026-12-07 19:40 | 1–2 h | 相对路径传给模拟器导致 +loadmem 打不开（chipyard picolibc 140 blocked）→ 路径绝对化 |
 | m20-infra-057 | 2026-12-07 18:30 | 1–2 h | Linux 套件 initramfs 路径对齐 049 落点（ltp 31 + kselftest 10 红因） |
 | m20-testcases-065 | 2026-12-07 18:30 | 2–3 h | gem5 失败 triage（arch 7 / libc 21 / llvm 6，先判断不修） |
