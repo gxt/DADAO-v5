@@ -26,6 +26,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-061 | 2026-12-07 20:50 | 2–3 h | Linux lane 单写者（同节点串行化 headers_install / LTP 并发写） |
 | m20-testcases-067 | 2026-12-07 20:10 | 4–6 h | gem5 实测墙钟（llvm-ts 排除 5 个、ansibench 排除 nbench） |
 
 ## 已验证
