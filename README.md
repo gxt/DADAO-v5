@@ -39,7 +39,7 @@
 | M16 | 2026-11-27 | gem5 Timing / chipyard wuming 与 `tests/arch` 三方载体对齐（Tiny + Vast；cfx 0/2/3/4/5/15/32/34/63） |
 | M17 | 2026-11-27 | IDL 可执行参考模型 + 四方差分（IDL/QEMU/gem5/RTL，golden = IDL）：274 镜像零红 |
 | M18 | 2026-11-28 | Linux 测试集（选择与修复）+ K6：busybox/K6 82/82、kselftest 两轮一致、LTP 两轮 14/14 |
-| M19 | 2026-12-07 | FPGA-Tiny 上板：一次烧录 rearm 跑完 275/275、与 QEMU 逐字节一致；50 MHz +3.165、100 MHz −1.569（未达，转 M21） |
+| M19 | 2026-12-07 | 测试搬上 FPGA 板：`tests/inst` 275/275、`tests/ee-tiny` 191 例判定全 PASS，签名流与 QEMU 逐字节一致；50 MHz +3.165、100 MHz −1.569（转 M21） |
 
 ### M1（2026-09-22）MC + QEMU 标量核心 + MC↔QEMU 集成
 
@@ -191,11 +191,12 @@
 - **基线红（非 M18 面）**：L1 `check-patch-tree` 52 problem（linux 51/musl 1，`ISS-left-004`）；L3 `unit:full`/`tset:m6` 的 `stack-protector*.ll` 未归类（`ISS-left-005`）。
 - **归档**：`.tao/archive/M18/`（`README.md` 五节 / `m18-retrospective.md` / `issues-closed.md` 21 条；**73 册已迁入**，`check-archive` PASS）；`milestones-m18.md` 已合并进归档并删除。
 
-### M19（2026-12-07）FPGA-Tiny：Vivado 流程 + 板上签名回传 + 周期/资源实测
+### M19（2026-12-07）FPGA-Tiny：把测试搬上板
 
-- **定位**：把 Kaiwu-Tiny 从仿真搬到 Genesys2 板（无 DDR、裸机，只上 wuming）——打通 Vivado 流程、板上签名流回传与真实周期/资源实测。2026-12-07 重定义：只保留这三项、不再新增任务；期间 23 件时序任务迁 M21（流水线），wuming 回正轨归 M22（FPGA-Vast）。
-- **关键修复链（板级 13 例超时）**：单例大多能过、连成一批必挂 → 返回地址栈跨复位累积（`chipyard-035`）→ re-arm 补齐 RF/cfx 复位态，使「一次烧录 + 反复复位」达到 275/275（`036`）→ semihosting 单形态后收尾 `trap` 需回写 hmon mask（`042`）。
-- **交付**：Vivado 流程与 TSI 回传打通；多放核 + settle 把单例 27.9 s 压到 **5.15 s**（`025`）；板上 rearm 全量 **275/275**，与 QEMU 逐字节一致（`015`）；`fread` 慢例 3600 s 下 PASS（3469.5 s，`037`）。
-- **实测**：50 MHz **+3.165**（post-place +3.326）；100 MHz **−1.569**（post-place −1.067，主族 `qHead→memData` 63 条，**未达标**）；资源 LUT 68551 / FF 37858 / BRAM36 64 / DSP 38。
+- **定位**：把 Kaiwu-Tiny 从仿真搬到 Genesys2 板（无 DDR、裸机，只上 wuming）。用户 2026-12-04 定：除 `tests/inst` 指令向量外，`tests/ee-tiny` 上**能跑的程序都要上板**。
+- **上板结果（本里程碑的核心）**：`tests/inst` **275/275 PASS**（one-bitstream + `--rearm`，签名流与 QEMU 逐字节一致）；`tests/ee-tiny`（picolibc）清单 235 例，板上 **191 例判定全 PASS**（178 直接过 + 13 例慢例扩展预算后过），44 例不适用（QEMU oracle 不可得/排除）。
+- **关键修复链（13 例超时）**：单例大多能过、连成一批必挂 → 返回地址栈跨复位累积（`chipyard-035`）→ re-arm 补齐 RF/cfx 复位态（`036`）→ semihosting 单形态后收尾 `trap` 需回写 hmon mask（`042`）；`fread` 预算递进到 3600 s、实测 3469.5 s PASS（`037`）。
+- **流程与吞吐**：Vivado 流程、TSI 回传、`+loadmem` 握手打通；多放核 + settle 把单例 27.9 s 压到 **5.15 s**，全量 275 例约 22 min 跑完。
+- **频率（未达成，已转 M21）**：50 MHz **+3.165**；100 MHz **−1.569**（post-place −1.067，主族 `qHead→memData`）；资源 LUT 68551 / FF 37858 / BRAM36 64 / DSP 38。
 - **终局证据**：功能 57 PASS + 1 KNOWN-RED；周期 21/21；`check-tiny-hmon` 306；`check-idl` 275/275；`issues-m19` open=0。
-- **归档**：`.tao/archive/M19/`（`README.md` / `m19-retrospective.md` / `issues-closed.md` 18 条；**95 册已迁入**，`check-archive` PASS）；判据与教训并入 `docs/DDLN/E-核芯设计/DD-E006` §7。
+- **归档**：`.tao/archive/M19/`（三件套 + 95 册，`check-archive` PASS）；判据与教训并入 `docs/DDLN/E-核芯设计/DD-E006` §7。
