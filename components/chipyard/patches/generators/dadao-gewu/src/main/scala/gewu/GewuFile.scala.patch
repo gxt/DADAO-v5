@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..4d51e57
+index 0000000..5f28b80
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2583 @@
+@@ -0,0 +1,2603 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -686,6 +686,11 @@ index 0000000..4d51e57
 +  val escape = new Bundle {
 +    val valid = Input(Bool())
 +    val ha = Input(UInt(6.W))
++    /** The `escape` legality decision the core registered at the
++      * `sDec`->`sExec` boundary (`m19-chipyard-048`).  The frame capture uses
++      * this registered bit instead of the live `escapeOk`, so `d_cfxHa` does
++      * not reach the entry-frame registers through `escapeLegal`. */
++    val legalLat = Input(Bool())
 +  }
 +  /** The `escape` is legal: `ha` is the current cfx, the target cfx and its
 +    * monitor are implemented, and the target mode does not escalate. */
@@ -2414,12 +2419,21 @@ index 0000000..4d51e57
 +  // ( step 2 restores mode/cfx) and the resulting `IALIGN` enters
 +  // afterwards, so the frame this entry writes must record the *restored*
 +  // values (the QEMU model has the same order: restore, then raise).
-+  private val entryPrevMode = Mux(escapeOk, escapeRunMode(viewIdx), runMode)
++  //
++  // m19-chipyard-048: the frame values are captured *unconditionally* below
++  // (a shadow of the pre-entry state), and the escape override keys on the
++  // core's registered legality bit rather than the live `escapeOk`.  Both
++  // remove `d_cfxHa -> escapeLegal/permDenied -> frame register` from the
++  // capture clock-enable/reset cone; the values are the same, only ready a
++  // cycle earlier (`entryPulse` still writes the frame from the previous
++  // cycle's shadow, matching 041's hidden +1 commit).
++  private val escapePrev = io.escape.valid && io.escape.legalLat
++  private val entryPrevMode = Mux(escapePrev, escapeRunMode(viewIdx), runMode)
 +  private val entryPrevCfx =
-+    Mux(escapeOk, escapeCfx(viewIdx), curCfx)
++    Mux(escapePrev, escapeCfx(viewIdx), curCfx)
 +  private val entryPrevIp = io.excp.causeIp(gp.vaBits - 1, 0)
 +  private val entryPrevMask =
-+    Mux(escapeOk, escapeIntrMask(viewIdx), asyncMaskByMode)
++    Mux(escapePrev, escapeIntrMask(viewIdx), asyncMaskByMode)
 +
 +  // ---- m19-chipyard-041: registered entry commit (hidden +1 cycle) --------
 +  // The detecting cycle still redirects to `entryVector` (the core's
@@ -2443,17 +2457,23 @@ index 0000000..4d51e57
 +  private val entryPrevIpR = RegInit(0.U(gp.vaBits.W))
 +  private val entryPrevMaskR = RegInit(allOnes)
 +  entryPulse := io.excp.valid
-+  when(io.excp.valid) {
-+    entryIdxR := entryIdx
-+    entryHaR := entryHa
-+    entryPostModeR := postEntryMode
-+    entryCauseR := io.excp.cause(gp.causeIdBits - 1, 0)
-+    entryInfoR := io.excp.info
-+    entryPrevModeR := entryPrevMode
-+    entryPrevCfxR := entryPrevCfx
-+    entryPrevIpR := entryPrevIp
-+    entryPrevMaskR := entryPrevMask
-+  }
++  // m19-chipyard-048: the capture is an unconditional shadow register.
++  // `entryPulse` is `RegNext(io.excp.valid)`, so the frame write below
++  // observes the values latched on the *detecting* cycle (non-blocking
++  // update); an unconditional shadow therefore removes `io.excp.valid` (and
++  // with it the `d_cfxHa -> permDenied` cone) from this register bank's
++  // clock-enable/reset pins without changing which cycle's request is
++  // committed.  On a cycle with no entry the shadow captures idleness and is
++  // ignored.
++  entryIdxR := entryIdx
++  entryHaR := entryHa
++  entryPostModeR := postEntryMode
++  entryCauseR := io.excp.cause(gp.causeIdBits - 1, 0)
++  entryInfoR := io.excp.info
++  entryPrevModeR := entryPrevMode
++  entryPrevCfxR := entryPrevCfx
++  entryPrevIpR := entryPrevIp
++  entryPrevMaskR := entryPrevMask
 +
 +  // step 6: the new run mode is the entry target's `<mode>` switch value;
 +  // without the mode routing (Tiny) it stays hypv as before.

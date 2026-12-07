@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..ee4bf84
+index 0000000..56922a0
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3522 @@
+@@ -0,0 +1,3526 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -725,6 +725,10 @@ index 0000000..ee4bf84
 +  // `sDec` the port carries the *live* decode's `cfxha`; every other state
 +  // keeps the registered `d.cfxHa` the commit uses.
 +  gewu.io.escape.ha := Mux(state === sDec, dLive.cfxHa, d.cfxHa)
++  // m19-chipyard-048: the legality decision registered at the `sDec`->`sExec`
++  // boundary.  The frame capture uses it (not a live `d_cfxHa` cone) to pick
++  // the escape-restored values on the coincident IALIGN entry.
++  gewu.io.escape.legalLat := escLegalLat
 +  gewu.io.escape.valid := false.B
 +  // Two-axis authority (`DADAO-12`「异常进入流程」 (一), `m16-chipyard-020`; every run
 +  // mode since `m17-chipyard-001`): the target cfx's `<mode>_cfxreg` source
