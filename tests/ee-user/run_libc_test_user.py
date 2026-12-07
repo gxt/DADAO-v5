@@ -1264,10 +1264,14 @@ def attribute_guest_exit(case, rc, stdout, stderr):
 #: Per-case simulator configuration for the gem5 SE engine.  Not a corpus
 #: expectation and not a platform default: raise-race keeps ~100 short-lived
 #: fork children alive at once while it waits for the last RT signal, and the
-#: SE default of 64 thread contexts turns the 65th fork(2) into EAGAIN
-#: (ISS-m20-380).  Every other case keeps the default.
+#: SE atomic default of 64 thread contexts turns the 65th fork(2) into EAGAIN
+#: (ISS-m20-380).  ``pthread_cond-smasher`` starts its worker threads at phase
+#: 0 and blocks forever when timing has only one ThreadContext (m20-testcases-
+#: 065: default timing --num-threads=1, 64 makes it pass); declaring it here
+#: keeps the blast radius to this case instead of widening every timing run.
 GEM5_SE_SIM_ARGS = {
     "regression/raise-race": ("--num-threads", "128"),
+    "regression/pthread_cond-smasher": ("--num-threads", "64"),
 }
 
 

@@ -535,8 +535,10 @@ def run(args) -> int:
     results = []
     failures = []
     # 平台超时：成功路径 <1 s，失败路径由 timeout 兜底；RTL 实测成功 ~80 s，
-    # 默认 600 s（8x+）。`--timeout` 仍可统一覆盖（m20-qemu-011 用户裁定）。
-    platform_timeout = {"qemu": 10, "gem5": 10, "chipyard": 600}
+    # 默认 600 s（8x+）。gem5 的 cache 例在并行负载下实测 10.33–10.56 s，
+    # 10 s 会被误判 rc=-2（m20-testcases-065），故与 RTL 同口径给 60 s
+    # （60x 余量）；`--timeout` 仍可统一覆盖（m20-qemu-011 用户裁定）。
+    platform_timeout = {"qemu": 10, "gem5": 60, "chipyard": 600}
     for platform in platforms:
         ctx.timeout = (args.timeout if args.timeout is not None
                        else platform_timeout[platform])
@@ -884,8 +886,9 @@ def main(argv=None) -> int:
                     help="Vast RTL Verilator 仿真器（缺省 = 构建树的 "
                          "WumingVastConfig）")
     ap.add_argument("--timeout", type=int, default=None,
-                    help="所有平台统一超时（秒）；缺省按平台：qemu/gem5 10s、"
-                         "chipyard 600s（m20-qemu-011 用户裁定 2026-12-05）")
+                    help="所有平台统一超时（秒）；缺省按平台：qemu 10s、gem5 "
+                         "60s、chipyard 600s（m20-qemu-011 用户裁定 "
+                         "2026-12-05；gem5 10s→60s 见 m20-infra-062）")
     ap.add_argument("--self-test", action="store_true",
                     help="不启动模拟器：索引/期望/驱动自检/后端 fail-closed")
     ap.add_argument("--list", action="store_true", help="打印计划表，不执行")
