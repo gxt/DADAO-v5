@@ -39,7 +39,7 @@
 | M16 | 2026-11-27 | gem5 Timing / chipyard wuming 与 `tests/arch` 三方载体对齐（Tiny + Vast；cfx 0/2/3/4/5/15/32/34/63） |
 | M17 | 2026-11-27 | IDL 可执行参考模型 + 四方差分（IDL/QEMU/gem5/RTL，golden = IDL）：274 镜像零红 |
 | M18 | 2026-11-28 | Linux 测试集（选择与修复）+ K6：busybox/K6 82/82、kselftest 两轮一致、LTP 两轮 14/14 |
-| M19 | 2026-12-07 | FPGA-Tiny：Vivado 流程 + 板上签名回传 + 周期/资源实测；板上 275/275、50 MHz +3.165、100 MHz −1.569（时序收敛迁 M21） |
+| M19 | 2026-12-07 | 把核心第一次真正放上 FPGA 板跑通：一次烧录跑完 275 个测试、结果与 QEMU 逐字节一致；50 MHz 有余量，100 MHz 没做到（这部分转 M21） |
 
 ### M1（2026-09-22）MC + QEMU 标量核心 + MC↔QEMU 集成
 
@@ -191,11 +191,16 @@
 - **基线红（非 M18 面）**：L1 `check-patch-tree` 52 problem（linux 51/musl 1，`ISS-left-004`）；L3 `unit:full`/`tset:m6` 的 `stack-protector*.ll` 未归类（`ISS-left-005`）。
 - **归档**：`.tao/archive/M18/`（`README.md` 五节 / `m18-retrospective.md` / `issues-closed.md` 21 条；**73 册已迁入**，`check-archive` PASS）；`milestones-m18.md` 已合并进归档并删除。
 
-### M19（2026-12-07）FPGA-Tiny：Vivado 流程 + 板上签名回传 + 周期/资源实测
+### M19（2026-12-07）把核心放上 FPGA 板跑起来
 
-- **定位**：FPGA-Tiny（Genesys2 `XC7K325T`，无 DDR、裸机），只上 wuming；打通 Vivado 流程、板上签名流回传与真实周期/资源实测。**2026-12-07 重定义**：M19 只保留这三项、不再新增任务；期间 23 件时序任务迁 M21（流水线：gem5 Minor + rtl-wuqing），wuming 回正轨（常见运算 1 拍等）归 M22（FPGA-Vast）。
-- **板级交付**：one-bitstream + rearm 协议 **275/275**（`m19-fpga-015`）；多放核 + settle 把单例从 27.9 s 压到 **5.15 s**（`025`）；6 例板级专属、7 例慢例经 `033`/`037` 定性（`fread` 3600 s PASS，实测 3469.5 s）。
-- **关键修复链**：13 例 120 s TIMEOUT（`fpga-014`）→ rearm 链 RegRAS 跨例累积（`chipyard-035`）→ re-arm 恢复 RF/cfx 复位态使 275/275（`036`）→ semihosting 单形态后收尾 `trap` 需回写 hmon mask（`042`）。
-- **实测**：50 MHz **+3.165**（post-place +3.326，达标）；100 MHz **−1.569**（post-place −1.067，主族 `qHead→memData` 63 条，**未达标**）；资源 LUT 68551 / FF 37858 / BRAM36 64 / DSP 38。
-- **终局证据**：功能 57 PASS + 1 KNOWN-RED；周期 21/21 delta 0；`check-tiny-hmon` 306；`check-idl` 275/275；`issues-m19` open=0。
-- **归档**：`.tao/archive/M19/`（`README.md` 五节 / `m19-retrospective.md` / `issues-closed.md` 18 条；**95 册已迁入**，`check-archive` PASS）；`milestones-m19.md` 与 `issues-m19.yaml` 已删除；时序判据与两条硬教训并入 `docs/DDLN/E-核芯设计/DD-E006` §7。
+M19 要解决的不是"再实现几条指令"，而是**能不能把已经写好的核真正搬到板子上、并且相信它跑出来的结果**。在此之前，验证都发生在仿真器里；M19 第一次让同一个核心在 Genesys2 上跑完整测试集，并把结果从板上传回来与 QEMU 对照。
+
+流程上先把"路"修通：时钟与 UART 打通、镜像能装进 SRAM、运行结果能回传。真正的瓶颈在运行方式——每跑一个用例都重新烧一次板，整套测试要跑一整天。改成"一次烧录 + 软件反复复位"之后，配合板上多放核与等待稳定，单个用例从近 28 秒降到 5 秒，275 个用例二十分钟左右跑完。
+
+最花时间的是一个假象：有 13 个用例在板上超时，看起来像"太慢"。逐个复跑时它们大多能过，只有连成一批才必挂——最后定位到返回地址栈在多次复位之间没有清空，攒到一定次数后下一次调用就再也回不来。修掉它、并把复位时的寄存器与 cfx 状态恢复补齐之后，275 个用例全部通过，且板上输出与 QEMU 逐字节一致。
+
+频率是另一半故事：50 MHz 一直有余量，100 MHz 始终没做到。做法是把关键路径一段一段切短、换布局策略，每切一刀都有收益，但收益会转移到别的路径上；最后差 1.5 ns 左右，几个改动合并后甚至更差。复盘后判定这类"为了跑得更快而加的流水级"不属于本里程碑——它们被移到 M21（流水线方向），而"让 wuming 回到设计初衷"（常见运算一拍完成等）留给 M22。
+
+所以 M19 的产出可以概括成三句话：**流程通了，结果可信，测量可重复**。性能留给后面。
+
+- 归档：`.tao/archive/M19/`（任务清单、回顾与 issue 快照）；时序判据与两条教训见 `docs/DDLN/E-核芯设计/DD-E006` §7。
