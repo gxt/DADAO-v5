@@ -135,15 +135,17 @@ _VERDICT_ALIASES = {
     "known-fail": "KNOWN-FAIL",   # 有 basis 的**已声明**已知失败，不算红
     "blocked": "BLOCKED",
     "excluded": "EXCLUDED", "skipped": "EXCLUDED", "skip": "EXCLUDED",
+    "not-applicable": "NOT-APPLICABLE", "n/a": "NOT-APPLICABLE",
     "timeout": "TIMEOUT", "timed-out": "TIMEOUT",
 }
-# 非红判定：只有 PASS / BLOCKED / EXCLUDED / KNOWN-FAIL 不算红；其余
-# （FAIL / TIMEOUT / MISSING / 未知词）一律红，且在报告里点名。
+# 非红判定：只有 PASS / BLOCKED / EXCLUDED / KNOWN-FAIL / NOT-APPLICABLE 不算红；
+# 其余（FAIL / TIMEOUT / MISSING / 未知词）一律红，且在报告里点名。
 VERDICT_COUNT_KEYS = ("pass", "fail", "blocked", "timeout", "excluded",
-                      "known_fail")
+                      "known_fail", "not_applicable")
 _COUNT_BY_VERDICT = {"PASS": "pass", "FAIL": "fail", "BLOCKED": "blocked",
                      "TIMEOUT": "timeout", "EXCLUDED": "excluded",
-                     "KNOWN-FAIL": "known_fail"}
+                     "KNOWN-FAIL": "known_fail",
+                     "NOT-APPLICABLE": "not_applicable"}
 
 
 def normalize_verdict(value) -> str:
@@ -175,6 +177,8 @@ def member_status(counts: dict) -> str:
         return "BLOCKED"
     if counts.get("excluded"):
         return "EXCLUDED"
+    if counts.get("not_applicable"):
+        return "NOT-APPLICABLE"
     return VERDICT_PASS
 
 
@@ -507,6 +511,37 @@ def _timeout_args(member) -> str:
     return (" " + " ".join(args)) if args else ""
 
 
+_ARCH_MODES: dict | None = None
+
+
+def _arch_case_mode(case: str) -> str:
+    """The case's own run mode: hmon > smon > umon (``tests/arch/modes.yaml``).
+
+    ``run_arch --case X`` rejects ``--mode`` when X does not declare it, so a
+    member-wide fixed ``hmon`` made every smon/umon-only case rc=2
+    (``arch-pmem-002``).  Fail closed when the case declares no usable mode.
+    """
+    global _ARCH_MODES
+    if _ARCH_MODES is None:
+        import yaml
+        path = _REPO_ROOT / "tests" / "arch" / "modes.yaml"
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError) as exc:
+            raise CatalogError("cannot read %s: %s" % (path, exc)) from exc
+        _ARCH_MODES = {str(cid): list((meta or {}).get("modes") or [])
+                       for cid, meta in (data.get("cases") or {}).items()}
+    modes = _ARCH_MODES.get(case) or []
+    for want in ("hmon", "smon", "umon"):
+        if want in modes:
+            return want
+    raise CatalogError("arch case %s declares no usable mode: %r"
+                       % (case, modes))
+
+
+_JOBS_RE = re.compile(r"(?<![\w-])--jobs(?:=|\s+)\S+")
+
+
 def _case_command(member, case: str, suffix: str) -> str | None:
     """One command that runs **exactly** this one case.
 
@@ -529,6 +564,19 @@ def _case_command(member, case: str, suffix: str) -> str | None:
             or flag == "--filter"):
         target = "^" + re.escape(target) + "$"
     cmd = member.cmd + " " + flag + " " + shlex.quote(target) + extra
+    if member.case_schema == "arch":
+        # The case's own mode, never the member's fixed default (see
+        # _arch_case_mode: arch-pmem-002 is smon/umon-only).  A fixed --mode
+        # already in the base is replaced, not duplicated.
+        mode = shlex.quote(_arch_case_mode(case))
+        if _has_flag(cmd, "--mode"):
+            cmd = re.sub(r"(?<![\w-])--mode(?:=|\s+)\S+", "--mode " + mode,
+                         cmd)
+        else:
+            cmd += " --mode " + mode
+    # One case in flight: --jobs > 1 only oversubscribes (20 workers x 48 =
+    # 960 parallel builds against 40 cores) and measured slower than jobs=1.
+    cmd = _JOBS_RE.sub("--jobs 1", cmd)
     cmd += _timeout_args(member)
     if member.case_schema == "inst":
         # 逐 case 的 --id 要在**全部册**里查找；base 不含 --vectors/
@@ -806,18 +854,31 @@ def _pool(argv):
     ack = {"seq": 0}
     state = {"case": None, "started": None, "seq": 0, "child": None}
 
-    def kill_child():
-        with lock:
+    def kill_child(use_lock=True):
+        if use_lock:
+            with lock:
+                pid = state["child"]
+                state["child"] = None
+        else:                       # signal handler: never re-enter the lock
             pid = state["child"]
             state["child"] = None
         if not pid:
             return
-        for sig in (signal.SIGTERM, signal.SIGKILL):
-            try:
-                os.killpg(pid, sig)
-            except (ProcessLookupError, PermissionError):
-                return
-            time.sleep(0.2)
+        leaks = kill_tree(pid)
+        if leaks:
+            sys.stderr.write("worker: LEAK leftover pid(s) %s after stop\\n"
+                             % leaks)
+            sys.stderr.flush()
+
+    def _on_signal(signo, _frame):
+        # A direct SIGTERM/SIGINT (scheduler stop, operator) must not leave the
+        # driver's session tree (simulator) behind: reap it, then die by signal.
+        kill_child(use_lock=False)
+        signal.signal(signo, signal.SIG_DFL)
+        os.kill(os.getpid(), signo)
+
+    for _sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(_sig, _on_signal)
 
     def emit_lost(reason):
         with lock:
@@ -871,17 +932,23 @@ def _pool(argv):
                                     start_new_session=True)
         except Exception as exc:
             log_fh.write("worker: %s: %s\n" % (type(exc).__name__, exc))
-            return 127, time.time() - started, False
+            return 127, time.time() - started, False, []
         with lock:
             state["child"] = proc.pid
         try:
             rc = proc.wait(timeout=timeout)
-            return rc, time.time() - started, False
+            return rc, time.time() - started, False, []
         except subprocess.TimeoutExpired:
-            kill_group(proc)
-            log_fh.write("\nworker: TIMEOUT after %ss (process group killed)\n"
+            leaks = kill_tree(proc.pid)
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
+            log_fh.write("\nworker: TIMEOUT after %ss (process tree killed)\n"
                          % timeout)
-            return 124, time.time() - started, True
+            if leaks:
+                log_fh.write("worker: LEAK leftover pid(s) %s\n" % leaks)
+            return 124, time.time() - started, True, leaks
         finally:
             with lock:
                 if state["child"] == proc.pid:
@@ -891,6 +958,8 @@ def _pool(argv):
         started = time.time()
         cases = []
         rc_all = 0
+        leaks = []
+        not_applicable = ""
         log = (out_dir / ("member-%s.log" % job["job_id"])).resolve()
         with log.open("w") as lf:
             for n, cmd in enumerate(job["commands"], 1):
@@ -903,19 +972,33 @@ def _pool(argv):
                          % (job["job_id"], n, len(job["commands"]),
                             " ".join(cargv)))
                 lf.flush()
-                rc, _wall, _cut = run_job_cmd(cargv, REPO, env, lf,
-                                             cmd.get("timeout", 1800))
+                rc, _wall, _cut, _leaks = run_job_cmd(cargv, REPO, env, lf,
+                                                      cmd.get("timeout", 1800))
                 lf.flush()
+                leaks.extend(_leaks)
                 rc_all = rc_all or rc
                 cases.extend(parse(cmd.get("kind"), json_out,
                                    cmd.get("case_ids") or [], _wall))
+                if rc != 0 and not not_applicable:
+                    reason = _missing_source_reason(log)
+                    if reason:
+                        not_applicable = reason
+                        cases.append({
+                            "id": (cmd.get("case_ids") or
+                                   [job["job_id"]])[0],
+                            "ok": False, "rc": rc,
+                            "verdict": "NOT-APPLICABLE",
+                            "wall_s": round(_wall, 2), "timeout": False,
+                            "reason": reason})
         return {"job_id": job["job_id"], "member": job.get("member", ""),
                 "host": job.get("host", ""),
                 "case_ids": job.get("case_ids") or [],
                 "rc": rc_all, "wall_s": round(time.time() - started, 2),
                 "timeout": rc_all == 124
                 or any(c.get("timeout") for c in cases),
-                "cases": cases, "log": str(log)}
+                "cases": cases, "log": str(log),
+                "leaks": sorted(set(leaks)),
+                "not_applicable": not_applicable}
 
     threading.Thread(target=heartbeat, name="hb", daemon=True).start()
     threading.Thread(target=reader, name="reader", daemon=True).start()
@@ -1512,7 +1595,8 @@ class Scheduler:
                "platform": item.platform, "timeout_s": item.timeout_s,
                "rc": int(rc), "timeout": int(rc) == 124,
                "log": log, "cases": cases, "wall_s": wall,
-               "started": started, "finished": self._now()}
+               "started": started, "finished": self._now(),
+               "leaks": [], "not_applicable": ""}
         if extra:
             row.update(extra)
         return row
@@ -1536,6 +1620,12 @@ class Scheduler:
             result = self._result(worker, item, int(rec.get("rc", 1)),
                                   str(rec.get("log", "")), cases, started)
             result["timeout"] = timeout
+            result["leaks"] = sorted(set(rec.get("leaks") or []))
+            result["not_applicable"] = str(rec.get("not_applicable") or "")
+            if result["leaks"]:
+                self._event_locked("leak", worker=worker.worker_id,
+                                   node=worker.node.name,
+                                   item=item.item_id, pids=result["leaks"])
             if timeout:
                 result["rc"] = 124
             self.results.append(result)
@@ -2577,10 +2667,38 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                        "python3 tests/ee-tiny/run_ansibench_tiny.py"),
                    "qemu"))
     for other in ("inst", "arch", "suite", "idl"):
-        built = _tmo_cmd(other, "python3 x.py")
+        case = "arch-umon-001" if other == "arch" else "c"
+        built = _tmo_cmd(other, "python3 x.py", case=case)
         checks.append(("%s gets no driver timeout flag" % other,
                        "--timeout " not in built
                        and "--timeout-scale" not in built, built[-50:]))
+
+    # 3d6) m20-infra-054: arch passes the case's own --mode (a fixed hmon made
+    #      every smon/umon-only case rc=2); --jobs is forced to 1 per case.
+    mode_pmem = _tmo_cmd("arch", "python3 tests/arch/run_arch.py",
+                         case="arch-pmem-002")
+    checks.append(("arch-pmem-002 (smon/umon only) => --mode smon",
+                   "--mode smon" in mode_pmem, mode_pmem[-90:]))
+    mode_umon = _tmo_cmd("arch", "python3 tests/arch/run_arch.py",
+                         case="arch-umon-001")
+    checks.append(("arch-umon-001 (hmon) => --mode hmon",
+                   "--mode hmon" in mode_umon, mode_umon[-90:]))
+    fixed = _tmo_cmd("arch", "python3 tests/arch/run_arch.py --mode hmon",
+                     case="arch-pmem-002")
+    checks.append(("a fixed member --mode is replaced, not duplicated",
+                   "--mode smon" in fixed and fixed.count("--mode") == 1
+                   and "--mode hmon" not in fixed, fixed[-90:]))
+    jobs_cmd = _tmo_cmd("embench", "python3 tests/ee-tiny/run_embench_tiny.py"
+                        " --jobs 48", case="crc32")
+    checks.append(("per-case command forces --jobs 1 (48 => 1)",
+                   "--jobs 1" in jobs_cmd and "--jobs 48" not in jobs_cmd,
+                   jobs_cmd[-90:]))
+    jobs_eq = _tmo_cmd("picolibc",
+                       "python3 tests/ee-tiny/run_picolibc_tests_tiny.py"
+                       " --jobs=8", case="basename")
+    checks.append(("--jobs=8 form is also forced to 1",
+                   "--jobs 1" in jobs_eq and "--jobs=8" not in jobs_eq,
+                   jobs_eq[-90:]))
     kept_scale = _tmo_cmd(
         "picolibc",
         "python3 tests/ee-tiny/run_picolibc_tests_tiny.py --timeout-scale 7",
@@ -2616,6 +2734,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                       ("fail", "FAIL"), ("blocked", "BLOCKED"),
                       ("excluded", "EXCLUDED"), ("skipped", "EXCLUDED"),
                       ("known-fail", "KNOWN-FAIL"), ("timeout", "TIMEOUT"),
+                      ("not-applicable", "NOT-APPLICABLE"),
                       ("MISSING", "MISSING")):
         got = normalize_verdict(raw)
         checks.append(("normalize_verdict(%r) = %s" % (raw, want),
@@ -2630,6 +2749,10 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     checks.append(("timeout is red (status TIMEOUT)",
                    member_status(verdict_counts([{"verdict": "timeout"}]))
                    == "TIMEOUT", "timeout"))
+    na_only = verdict_counts([{"verdict": "NOT-APPLICABLE"}])
+    checks.append(("not-applicable is not red (status NOT-APPLICABLE)",
+                   member_status(na_only) == "NOT-APPLICABLE"
+                   and na_only.get("not_applicable") == 1, str(na_only)))
 
     # 3e) coverage assertion has a reachable FAIL: the idl catalog (tests/inst)
     #     is cross-checked against the four-way manifest; a deletion is red.
@@ -2860,7 +2983,41 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     after = Item(item_id="after", scope="s", suite="s", cases=["after"],
                  est_s=1, commands=[_cmd("sleep 0.1", 30, kind="sleep")],
                  timeout_s=30)
-    timeout_report = tmo.run([short_budget, after])
+    # The simulator shape (tests/shared/signature.py): the driver spawns a
+    # grandchild with setsid.  killpg(driver) alone leaves it alive.
+    sim_pidfile = base / "sim-child.pid"
+    (repo / "sim_driver.py").write_text(
+        "import subprocess, sys, time\n"
+        "child = subprocess.Popen(['sleep', '300'], start_new_session=True)\n"
+        "open(sys.argv[1], 'w').write(str(child.pid))\n"
+        "time.sleep(300)\n")
+    spawn = Item(item_id="spawn", scope="s", suite="s", cases=["spawn"],
+                 est_s=2, commands=[_cmd(
+                     "python3 sim_driver.py %s" % sim_pidfile, 1, kind="sleep")],
+                 timeout_s=1)
+    timeout_report = tmo.run([short_budget, spawn, after])
+    sim_pid = int(sim_pidfile.read_text().strip()) if sim_pidfile.is_file() else 0
+    alive = False
+    if sim_pid:
+        try:
+            os.kill(sim_pid, 0)
+            alive = True
+        except (ProcessLookupError, PermissionError):
+            alive = False
+    if alive:                                   # never leave it behind
+        try:
+            os.kill(sim_pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    spawn_rec = [r for r in timeout_report["results"]
+                 if r["item_id"] == "spawn"]
+    checks.append(("setsid grandchild (simulator) is killed on timeout",
+                   sim_pid > 0 and not alive,
+                   "pid=%d alive=%s" % (sim_pid, alive)))
+    checks.append(("timeout records no leftover pids (leaks empty)",
+                   bool(spawn_rec) and spawn_rec[0]["rc"] == 124
+                   and spawn_rec[0].get("leaks") == [],
+                   str([(r["rc"], r.get("leaks")) for r in spawn_rec])))
     to = [r for r in timeout_report["results"] if r["item_id"] == "to"]
     aft = [r for r in timeout_report["results"] if r["item_id"] == "after"]
     checks.append(("timeout case => rc=124 + timeout=True",
@@ -2904,6 +3061,26 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         checks.append(("worker parse(%s) yields per-case %s" % (kind, want_id),
                        got is not None and bool(got["ok"]) is want_ok,
                        "rows=%s" % rows))
+    ltp_log = base / "missing-ltp.log"
+    ltp_log.write_text(
+        "run_suite: SETUP ERROR: /repo/.work/source/ltp is not the LTP tree "
+        "— run 'make fetch' first\n")
+    reason = worker_ns["_missing_source_reason"](str(ltp_log))
+    checks.append(("LTP tree absent => not-applicable reason (缺源树)",
+                   "ltp 缺源树" in reason and "make fetch" in reason,
+                   reason[:120]))
+    kst_log = base / "missing-kst.log"
+    kst_log.write_text(
+        "build_suite: SETUP ERROR: /repo/.work/source/linux/tools/testing/"
+        "selftests not found — run 'make fetch' first\n")
+    kst = worker_ns["_missing_source_reason"](str(kst_log))
+    checks.append(("kselftest tree absent => not-applicable reason (缺源树)",
+                   "kselftest 缺源树" in kst, kst[:120]))
+    other_log = base / "other-setup.log"
+    other_log.write_text("SETUP ERROR: something else — run 'make fetch' first\n")
+    checks.append(("unrelated setup error is not excused as not-applicable",
+                   worker_ns["_missing_source_reason"](str(other_log)) == "",
+                   "empty"))
 
     # 7b) chipyard shared-tree pairing: unpaired => SKIP path; paired => ready.
     pair_repo = base / "pair-repo"

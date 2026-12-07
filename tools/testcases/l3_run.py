@@ -834,26 +834,114 @@ def parse(kind, path, ids, cmd_wall=0.0):
     return [r for r in out if r["id"] in want or not want]
 
 
-def kill_group(proc):
-    """Terminate the child's *own* process group (SIGTERM, then SIGKILL)."""
+def _proc_rows():
+    """``pid -> {ppid,pgrp,sid,start,state}`` from /proc (empty without it)."""
+    rows = {}
     try:
-        pgid = os.getpgid(proc.pid)
-    except ProcessLookupError:
-        return
-    for sig in (signal.SIGTERM, signal.SIGKILL):
-        try:
-            os.killpg(pgid, sig)
-        except ProcessLookupError:
-            return
-        try:
-            proc.wait(timeout=5)
-            return
-        except subprocess.TimeoutExpired:
+        names = os.listdir("/proc")
+    except OSError:
+        return rows
+    for name in names:
+        if not name.isdigit():
             continue
+        try:
+            with open("/proc/%s/stat" % name, "r") as fh:
+                data = fh.read()
+        except OSError:
+            continue
+        cut = data.rfind(")")
+        if cut < 0:
+            continue
+        fields = data[cut + 2:].split()
+        if len(fields) < 20:
+            continue
+        try:
+            rows[int(name)] = {"ppid": int(fields[1]),
+                               "pgrp": int(fields[2]),
+                               "sid": int(fields[3]),
+                               "start": int(fields[19]),
+                               "state": fields[0]}
+        except ValueError:
+            continue
+    return rows
+
+
+def _tree_snapshot(leader):
+    """Leader plus every descendant and every group/session it owns.
+
+    A simulator started with ``setsid`` (``tests/shared/signature.py``) lives
+    in its **own** process group/session, so ``killpg(driver)`` alone leaves it
+    alive.  Collect the ppid tree *before* killing: once the driver dies the
+    simulator is reparented and the ancestry is gone.
+    """
+    rows = _proc_rows()
+    children = {}
+    for pid, rec in rows.items():
+        children.setdefault(rec["ppid"], []).append(pid)
+    targets = {leader: rows.get(leader)}
+    stack = [leader]
+    while stack:
+        cur = stack.pop()
+        for child in children.get(cur, ()):
+            if child in targets:
+                continue
+            targets[child] = rows.get(child)
+            stack.append(child)
+    return targets
+
+
+def kill_tree(pid, grace=2.0):
+    """Kill ``pid``'s process group *and* its whole session tree.
+
+    Returns the pids that survived (``[]`` on a clean kill).  Every target's
+    group is ``SIGTERM``ed, then ``SIGKILL``ed after *grace*; the survivors are
+    re-scanned from ``/proc`` with the original starttime so a recycled pid is
+    never reported.  The worker's own group is never signalled.
+    """
+    try:
+        own_pgrp = os.getpgrp()
+    except OSError:
+        own_pgrp = -1
+    targets = _tree_snapshot(pid)
+    groups = set()
+    for target, rec in targets.items():
+        if rec is None or rec["pgrp"] <= 1 or rec["pgrp"] == own_pgrp:
+            continue
+        groups.add(rec["pgrp"])
+    for sig, wait in ((signal.SIGTERM, grace), (signal.SIGKILL, 2.0)):
+        for pgrp in sorted(groups):
+            try:
+                os.killpg(pgrp, sig)
+            except OSError:
+                pass
+        for target in targets:
+            if target == pid:
+                continue
+            try:
+                os.kill(target, sig)
+            except OSError:
+                pass
+        time.sleep(min(wait, 2.0) if sig == signal.SIGTERM else 0.1)
+    survivors = []
+    rows = _proc_rows()
+    for target, rec in targets.items():
+        live = rows.get(target)
+        if live is None or live["state"] == "Z":
+            continue
+        if rec is None or live["start"] == rec["start"]:
+            survivors.append(target)
+    # A process may have forked between the snapshot and SIGKILL: re-scan the
+    # signalled groups as well.
+    for pgrp in groups:
+        for target, rec in rows.items():
+            if rec["pgrp"] == pgrp and rec["state"] != "Z" \
+                    and target not in survivors:
+                survivors.append(target)
+    return sorted(set(survivors))
 
 
 def run_cmd(argv, cwd, env, log_fh, timeout):
-    """Run one command, stream into the member log; return (rc, wall, cut)."""
+    """Run one command; return ``(rc, wall, cut, leftover_pids)``."""
     started = time.time()
     try:
         proc = subprocess.Popen(argv, cwd=cwd, env=env,
@@ -862,14 +950,51 @@ def run_cmd(argv, cwd, env, log_fh, timeout):
                                 start_new_session=True)
     except Exception as exc:  # missing binary / bad argv
         log_fh.write("worker: %s: %s\n" % (type(exc).__name__, exc))
-        return 127, time.time() - started, False
+        return 127, time.time() - started, False, []
     try:
         rc = proc.wait(timeout=timeout)
-        return rc, time.time() - started, False
+        return rc, time.time() - started, False, []
     except subprocess.TimeoutExpired:
-        kill_group(proc)
-        log_fh.write("\nworker: TIMEOUT after %ss (process group killed)\n" % timeout)
-        return 124, time.time() - started, True
+        leaks = kill_tree(proc.pid)
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        log_fh.write("\nworker: TIMEOUT after %ss (process tree killed)\n"
+                     % timeout)
+        if leaks:
+            log_fh.write("worker: LEAK leftover pid(s) %s\n" % leaks)
+        return 124, time.time() - started, True, leaks
+
+
+# A suite member whose source tree is absent on this node is **not applicable**
+# there, not a test failure: the driver reports a SETUP error ending in
+# "run 'make fetch' first".  Recognise only those two locked components.
+_MISSING_SOURCE_MARKERS = (
+    ("is not the LTP tree", "ltp"),
+    ("tools/testing/selftests not found", "kselftest"),
+)
+
+
+def _log_tail(path, limit=8192):
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            fh.seek(max(0, fh.tell() - limit))
+            return fh.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+def _missing_source_reason(path):
+    tail = _log_tail(path)
+    for marker, name in _MISSING_SOURCE_MARKERS:
+        if marker in tail and "make fetch" in tail:
+            for line in tail.splitlines():
+                if marker in line:
+                    return "%s 缺源树（run 'make fetch' first）：%s" % (
+                        name, line.strip()[:160])
+    return ""
 
 
 def main(argv):
@@ -881,6 +1006,7 @@ def main(argv):
             started = time.time()
             cases = []
             rc_all = 0
+            leaks = []
             member_log = (out_path.parent / ("member-%s.log" % job["job_id"])).resolve()
             member_log.parent.mkdir(parents=True, exist_ok=True)
             with member_log.open("w") as lf:
@@ -894,9 +1020,10 @@ def main(argv):
                              % (job["job_id"], n, len(job["commands"]),
                                 " ".join(cargv)))
                     lf.flush()
-                    rc, _wall, _cut = run_cmd(cargv, REPO, env, lf,
-                                              cmd.get("timeout", 1800))
+                    rc, _wall, _cut, _leaks = run_cmd(cargv, REPO, env, lf,
+                                                      cmd.get("timeout", 1800))
                     lf.flush()
+                    leaks.extend(_leaks)
                     rc_all = rc_all or rc
                     cases.extend(parse(cmd.get("kind"), json_out,
                                        cmd.get("case_ids") or [], _wall))
@@ -904,7 +1031,8 @@ def main(argv):
                    "host": job["host"], "case_ids": job["case_ids"],
                    "rc": rc_all, "wall_s": round(time.time() - started, 2),
                    "cases": cases, "log": str(member_log),
-                   "logs": [str(member_log)]}
+                   "logs": [str(member_log)],
+                   "leaks": sorted(set(leaks))}
             fh.write(json.dumps(rec) + "\n")
             fh.flush()
     return 0

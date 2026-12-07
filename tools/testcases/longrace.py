@@ -230,6 +230,24 @@ def _verdict_for_rc(rc: int) -> str:
     return "PASS" if rc == 0 else ("TIMEOUT" if rc == TIMEOUT_RC else "FAIL")
 
 
+def member_final_status(counts: dict, recs: list[dict]) -> str:
+    """Member status from verdict counts + worker records (single place).
+
+    * a leftover pid after the process-tree kill is a tooling failure => FAIL;
+    * driver rc outside {0,1,124} is a setup error => FAIL, unless the worker
+      explained it as NOT-APPLICABLE (missing source tree on that node).
+    """
+    status = longrace_sched.member_status(counts)
+    if any(r.get("timeout") for r in recs) and status == "PASS":
+        status = "TIMEOUT"
+    if any(r.get("leaks") for r in recs):
+        status = "FAIL"
+    if any(int(r.get("rc", 0)) not in (0, 1, TIMEOUT_RC)
+           and not r.get("not_applicable") for r in recs):
+        status = "FAIL"
+    return status
+
+
 def _rec_case_rows(rec: dict) -> list[dict]:
     """Normalise a worker record's ``cases`` to ``{case,wall_s,verdict}``.
 
@@ -1186,6 +1204,13 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
                          f"worker={r['worker_id']} rc={r['rc']} "
                          f"timeout={r['timeout']} wall={r['wall_s']}s "
                          f"log={r['log']}\n")
+                if r.get("leaks"):
+                    fh.write(f"  LEAK item={r['item_id']} node={r['node']} "
+                             f"pid(s)={r['leaks']} (process-tree kill "
+                             f"left survivors; red)\n")
+                if r.get("not_applicable"):
+                    fh.write(f"  NOT-APPLICABLE item={r['item_id']} "
+                             f"node={r['node']}: {r['not_applicable']}\n")
                 rcases = _rec_case_rows(r)
                 if not rcases:
                     declared = item.cases if item else []
@@ -1224,12 +1249,7 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
                                          "verdict": "MISSING",
                                          "verdict_norm": "MISSING"})
         counts = longrace_sched.verdict_counts(member_cases)
-        status = longrace_sched.member_status(counts)
-        if any(r["timeout"] for r in recs) and status == "PASS":
-            status = "TIMEOUT"
-        if any(int(r["rc"]) not in (0, 1, TIMEOUT_RC) for r in recs):
-            # 驱动 rc=2 = setup error；即便留下部分 PASS 产物也必须红。
-            status = "FAIL"
+        status = member_final_status(counts, recs)
         if missing and not counts["fail"]:
             # 缺 item 必须红：verdict_counts 已把 MISSING 计入 fail，这里只做
             # 防御（member_cases 为空时不可能走到这里）。
@@ -1249,6 +1269,15 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
             if noted:
                 fh.write("  noted cases (blocked/excluded, not red): %s\n"
                          % ", ".join(sorted(set(noted))[:20]))
+            na = [c["case"] for c in member_cases
+                  if longrace_sched.normalize_verdict(
+                      c.get("verdict_norm") or c.get("verdict"))
+                  == "NOT-APPLICABLE"]
+            if na:
+                reason = next((r.get("not_applicable") for r in recs
+                               if r.get("not_applicable")), "")
+                fh.write("  not-applicable cases (not red): %s  reason=%s\n"
+                         % (", ".join(sorted(set(na))[:20]), reason))
         cinfo = catalog_info.get(m.key) or {}
         manifest_rows.append([m.scope, m.suite, rc, str(member_log),
                               cinfo.get("catalog", ""),
@@ -1467,9 +1496,15 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
             f"  workers: registered={len(workers)} used={done} "
             f"longest_case_s={longest}")
     noted = ["%s-%s:%s=%s" % (r[0], r[1], r[2], r[-1]) for r in member_rows
-             if r[-1] in ("BLOCKED", "EXCLUDED")]
+             if r[-1] in ("BLOCKED", "EXCLUDED", "NOT-APPLICABLE")]
     if noted:
         sched_lines.append("  noted (not red): " + ", ".join(noted))
+    na_reasons = sorted({"%s: %s" % (r.get("member"), r["not_applicable"])
+                         for r in sched_report.get("results") or []
+                         if r.get("not_applicable")})
+    if na_reasons:
+        sched_lines.append("  not-applicable (not red): "
+                           + " | ".join(na_reasons))
     (report / "run.log").write_text("\n".join([
         f"check-longrace {report.name}  ({started_utc} .. {finished_utc})",
         f"  total_wall={total_wall}s budget={budget_s}s status={budget_status}",
@@ -1486,7 +1521,8 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
     if noted:
         # 点名（不算红）：只有 BLOCKED/EXCLUDED 的成员必须在报告里出现。
         print(f"check-longrace: NOTED — {len(noted)} member(s) with "
-              f"blocked/excluded cases (not red): {', '.join(noted)}")
+              f"blocked/excluded/not-applicable cases (not red): "
+              f"{', '.join(noted)}")
     if red:
         print(f"check-longrace: FAIL — {len(red)}/{len(manifest_rows)} member(s) "
               f"red: {', '.join(red)}")
@@ -1873,6 +1909,47 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                            for row in rows8)
                    and "selftest-fake:norm" in out8.getvalue(),
                    "rc=%d status=%s" % (rc8, m8[-1])))
+
+    # 6c) source tree absent on the node => NOT-APPLICABLE: not red, not silent.
+    na_member = matrix.Member(
+        env="selftest", engine="fake", suite="ltp",
+        cmd=("echo \"SETUP ERROR: /repo/.work/source/ltp is not the LTP tree "
+             "— run 'make fetch' first\" >&2; exit 2"),
+        singleton_cmd="true", engine_class="qemu", singleton_case="ltp-x",
+        single_case=True)
+    na_root = base / "wq-na" / "longrace"
+    report9 = na_root / "2026-12-05-09"
+    na_keys = {("selftest-fake", "ltp")}
+    out9 = io.StringIO()
+    with contextlib.redirect_stdout(out9):
+        rc9 = run_longrace(repo, report9, [na_member], na_keys, thresholds,
+                           3600, None, "", "selftest", base / "logs-wq-na",
+                           True, [], scheduler="workqueue",
+                           sched_options={"nodes": "fake-a:local@2",
+                                          "preflight_groups": []})
+    m9 = (report9 / "members.tsv").read_text().splitlines()[1].split("\t")
+    man9 = (report9 / "manifest.tsv").read_text().splitlines()[1].split("\t")
+    log9 = (report9 / "run.log").read_text()
+    checks.append(("missing source tree => NOT-APPLICABLE, not red",
+                   rc9 == 0 and m9[-1] == "NOT-APPLICABLE"
+                   and man9[2] == "0", "rc=%d status=%s rc_col=%s"
+                   % (rc9, m9[-1], man9[2])))
+    checks.append(("not-applicable is named with its reason (not silent)",
+                   "缺源树" in log9 and "ltp" in log9,
+                   [ln for ln in log9.splitlines() if "缺源树" in ln][:1]))
+    pass_counts = longrace_sched.verdict_counts([{"verdict": "PASS"}])
+    checks.append(("leftover pid after tree kill => member FAIL (red)",
+                   member_final_status(
+                       pass_counts,
+                       [{"rc": 124, "timeout": True, "leaks": [123]}])
+                   == "FAIL", "leaks => FAIL"))
+    checks.append(("not-applicable record is not forced red by rc=2",
+                   member_final_status(
+                       longrace_sched.verdict_counts(
+                           [{"verdict": "NOT-APPLICABLE"}]),
+                       [{"rc": 2, "timeout": False,
+                         "not_applicable": "缺源树"}])
+                   == "NOT-APPLICABLE", "na => NOT-APPLICABLE"))
 
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:
