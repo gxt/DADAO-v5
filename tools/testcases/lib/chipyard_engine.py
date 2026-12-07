@@ -121,6 +121,19 @@ def abspath(repo_root, path):
     return path if os.path.isabs(path) else os.path.join(str(repo_root), path)
 
 
+def _abs(path):
+    """Resolve a caller-relative path against the caller's current directory.
+
+    ``run()`` starts the simulator with ``cwd=<case dir>``; any relative path on
+    its command line (``+loadmem=`` / ``+semiout=``) would then be re-resolved
+    against the case dir and fail to open (``m20-infra-058``: a relative
+    ``--work-dir`` made every chipyard picolibc case ``blocked`` with
+    ``[WumingLoadMem] ERROR: +loadmem file cannot be opened``).  The simulator
+    binary itself is resolved here too: it may also be handed in relative.
+    """
+    return os.path.abspath(str(path))
+
+
 def verbose_requested(verbose=False):
     """Whether this run should pass ``+verbose`` to the simulator.
 
@@ -257,6 +270,14 @@ def run(elf, outdir, *, sim, timeout, max_cycles=DEFAULT_MAX_CYCLES,
         cmdline=None, env_extra=None, cwd=None, verbose=False,
         image_window_check=None):
     """Run one ELF on the chipyard Tiny harness; return the raw observation."""
+    # Absolute before anything touches the filesystem: the simulator runs with
+    # cwd=<case dir>, so a relative +loadmem/+semiout is resolved there and
+    # cannot be opened (m20-infra-058).
+    elf = _abs(elf)
+    sim = _abs(sim)
+    outdir = _abs(outdir)
+    if cwd is not None:
+        cwd = _abs(cwd)
     # Enforce the spec image window only for an ELF whose entry is the Tiny
     # application entry; the Vast harnesses load into mode SRAMs (hmon/smon)
     # and have no Tiny window.
@@ -362,6 +383,13 @@ def evaluate(elf, outdir, *, sim, timeout, sim_md5=None,
               "gap": None, "semiout": b"", "md5": None, "seconds": 0.0,
               "cmd": [], "log": None, "max_cycles": int(max_cycles),
               "cycles_exhausted": False, "bootrom": None}
+    # Same rule as run(): resolve caller-relative paths before the bootrom
+    # guard reads the simulator (m20-infra-058).
+    elf = _abs(elf)
+    sim = _abs(sim)
+    outdir = _abs(outdir)
+    if cwd is not None:
+        cwd = _abs(cwd)
     # ISS-429：先判「内嵌 BootROM == canonical 固件」（按 ROM 有效窗口），再做
     # 任何运行。旧 elab 的仿真器会把旧固件和 QEMU/gem5 的新固件一起比，产出假红
     # —— 属平台缺陷，判 FAIL 并把两侧 md5/窗口/路径写进 reason（不静默继续）。

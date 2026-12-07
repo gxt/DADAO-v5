@@ -834,7 +834,8 @@ def main() -> int:
               file=sys.stderr)
         return 2
 
-    sim = Path(args.chipyard) if args.chipyard else Path(CHIPYARD_SIM)
+    sim = (Path(os.path.abspath(args.chipyard)) if args.chipyard
+           else Path(CHIPYARD_SIM))
     need = [CLANG, CLANGXX, LLVM_MC, LLVM_OBJCOPY, LLD]
     if args.engine == "qemu":
         need.append(QEMU)
@@ -876,7 +877,12 @@ def main() -> int:
     configure_meson(env)
     inv, targets = load_inventory()
 
-    out_dir = Path(args.work_dir)
+    # The chipyard engine starts the simulator with cwd=<case dir>; a relative
+    # --work-dir would make every +loadmem/+semiout path relative to that dir
+    # and unopenable (m20-infra-058: 140 picolibc cases blocked).  Resolve once
+    # here so the ELF, the per-case dirs and _elf_running's argv needle all
+    # carry the same absolute path.
+    out_dir = Path(os.path.abspath(args.work_dir))
     out_dir.mkdir(parents=True, exist_ok=True)
     preludes = {
         "semihost": build_prelude(out_dir, "semihost", env),
@@ -953,7 +959,9 @@ def main() -> int:
                   f"max={max(cyc)} sum={sum(cyc)}; summed wall {secs:.1f}s; "
                   f"sim md5={sim_md5}")
     if args.json:
-        Path(args.json).write_text(json.dumps(
+        json_path = Path(os.path.abspath(args.json))
+        json_path.parent.mkdir(parents=True, exist_ok=True)
+        json_path.write_text(json.dumps(
             {"stage": args.stage, "engine": args.engine, "counts": counts,
              "total": len(results), "inject": bool(args.inject),
              "force": bool(args.force),
