@@ -29,12 +29,12 @@
 | --- | --- | --- | --- |
 | m20-infra-055 | 2026-12-07 08:45 | 2–3 h | 节点组件输入就绪门控：逐组件 check-patch-tree --source-state 进前置 + 同步默认对源树 |
 | m20-infra-054 | 2026-12-07 08:20 | 3–5 h | 长跑运行时正确性：超时杀整棵进程树（孤儿模拟器）、arch 逐 case mode、--jobs 1、节点 LTP 源树 |
-| m20-testcases-063 | 2026-12-07 08:20 | 2–4 h | embench 在 ics 节点慢 31×（同源 ELF 不同）：定位构建差异 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-063 | 2026-12-07 09:25 | embench「慢 31×」根因=节点 embench-iot 输入陈旧（cfx_umon 应为 cfx_hmon）；重放后 ELF 一致、1.31× |
 | m20-infra-053 | 2026-12-07 03:55 | 逐 case 命令按平台补驱动单例超时（--timeout 1800/3600/7200、picolibc scale 30/120、gem5 专属预算） |
 | m20-infra-052 | 2026-12-07 02:52 | 逐 case 派单三处缺陷：inst 载体根、逐 item work-dir（picolibc 加 meson 锁）、verdict 归一（pass/blocked 不再误红） |
 | m20-infra-051 | 2026-12-06 22:48 | `ansibench:hint` 移出 longrace（qemu 实测 30 min 未完成，超 case 超时，不设例外） |
