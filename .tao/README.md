@@ -12,6 +12,7 @@
 - `tasks/<module>/` — 任务文件 `<PREFIX>-nnn<suffix>-描述.md`（按模块分子目录）——M7 及以前的活跃任务书均已归档 `archive/<里程碑>/`
 - 其余各子目录（`knowledge/`、`contracts/`、`adr/`、`archive/<里程碑>/`）的**职责与真源索引**见 `.tao/knowledge/MEMORY.md`「入口指针」（`issues-{left,m16…m19}.yaml` = **issue 台账**，按里程碑分册、各自会话独占写）
 - `archive/<里程碑>/` — **历史归档**（`Process-04` 里程碑归档规范）：任务书按模块子目录（`git mv` 保留 `R`）+ `README.md` + `m<i>-retrospective.md` + `issues-closed.md`；现有 `M1`–`M11`（`M11` 为 2026-11-09 归档；`M10` 为 2026-11-01 归档；`M8` 为 2026-10-19 收尾归档；`M7` 为 2026-10-13）
+- **完成区禁止运行期路径（L1 门控）** — 任务书「完成区」「自审表」「遗留」里**不得写具体 `.work/**`、`/tmp`、`~/`、`/home/`、`/mnt/` 路径**，一律写「运行期证据目录内的 `run.sh`」或「任务树软链 `.work`/`.dadao`」；写完必须重跑 `make check-knowledge-refs`（017 教训：M20 有 4 个任务因此被判 Needs Revision）。
 - **任务收尾自查** — 提交前可跑 `make check-tasks`（报告型，默认退出码 `0`；`--strict` 仅对第一清单命中 >0 时非零）：列出「`## 完成区` 已填但 `**状态**` 仍为 `待验收`」的任务书（自查漏 `/complete`）与「已立但仍 `待开始`」的任务书（队列可见性，`k`/`m` 类亦计入；不影响退出码）；**不并入** `make check` 阻断路径
 
 ## 模块与任务编号
