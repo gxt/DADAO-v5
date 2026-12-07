@@ -17,6 +17,15 @@
 
 根因：`sync_node_repo.sh` 默认只同步**仓库**（git bundle + reset + clean），组件源树要 `--reset-components` 才重放补丁集；而 longrace 前置的「产物 md5」只校验**产物**，不校验**源树**。于是「仓库对、源树旧、产物旧或行为异常」可以静默通过。
 
+
+## 范围修正（2026-12-07 09:04 实测）
+
+`sync_node_repo.sh --reset-components` 在 5/7 台节点失败于 `missing shared source .work/source/busybox — run 'make fetch' first`。核实：**节点不需要组件源树**（qemu/gem5/chipyard/linux/musl/busybox 的构建由主控机 `.longrace` 私有树完成，节点只用产物），节点真正需要的是**测试语料源树**（embench-iot、libc-test、llvm-ts、picolibc、ltp/kselftest）。
+
+因此门控对象改为**测试语料源树**（按 `manifests/components.lock.toml` 里 kind=test 的条目，或显式清单），而不是全部组件；对缺源的语料，前置按 `NOT-APPLICABLE（缺源树）` 记录（与 `m20-infra-054` 的口径一致），不判红。
+
+已完成的手工修复（本任务只补门控，不重复）：7 台节点 `embench-iot` 已重放到 master 补丁集，全部 `content=OK HEAD=faaa9911cdb8`。
+
 ## 范围
 
 1. **前置新增节点源树校验**：longrace 前置（或 `sync_node_repo.sh` 的就绪判定）逐节点、逐 enabled 组件跑 `check-patch-tree --source-state`，`content` 不一致即 fail-closed 并指名「节点 + 组件 + 期望/实际」。
