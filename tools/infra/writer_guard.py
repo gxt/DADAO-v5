@@ -73,7 +73,21 @@ CLI::
     writer_guard.py check --component C [--allow-concurrent] [--state-dir D]
     writer_guard.py read-run --component C --binary PATH [--binary PATH ...]
                         [--allow-concurrent] [--state-dir D] -- CMD...
+    writer_guard.py [--refresh-digests] <mode> ...
     writer_guard.py --self-test [--keep]
+
+Content digests (``md5_of``/``snapshot``) are **cached** (m20-infra-056): the
+key is ``(realpath, size, mtime_ns, inode)``, so any change to the file's
+identity or metadata forces a recompute; an unchanged file is hashed once and
+served from ``<writer-state>/digests/cache.json`` afterwards (in-process memory
++ cross-process).  The semantics are unchanged -- the guard still judges the
+*current* content, the cache only avoids re-reading an unchanged multi-GiB
+toolchain binary per item -- the read-guard start/finish comparison still
+re-stats and re-hashes whenever the key moved.  A missing/corrupt cache is
+fail-open (recompute + log, never crash).  Writers of the cache hold a
+``flock`` and publish through an atomic ``os.replace``.  ``--refresh-digests``
+(env ``DADAO_REFRESH_DIGESTS=1``) forces a full recompute, for the first run
+after a toolchain changed out-of-band.
 
 Exit codes: ``check``/``read-run`` refuse with 75 (``EX_TEMPFAIL``, same code as
 ``gate_lock.py`` busy) when a live writer exists; the read guard fails with 1
@@ -83,6 +97,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+import fcntl
 import hashlib
 import json
 import os
@@ -105,7 +120,9 @@ EXIT_MISMATCH = 1       # binary changed between start and finish
 SCHEMA = "dadao-writer/1"
 ENV_STATE_DIR = "DADAO_WRITER_STATE_DIR"
 ENV_ALLOW_CONCURRENT = "DADAO_ALLOW_CONCURRENT"
+ENV_REFRESH_DIGESTS = "DADAO_REFRESH_DIGESTS"
 DEFAULT_DURATION = 4 * 3600
+DIGEST_SCHEMA = "dadao-digest-cache/1"
 PROC_AVAILABLE = Path("/proc/self/stat").is_file()
 
 # Components and the trees each one owns (repo-relative).  Longest prefix wins,
@@ -285,8 +302,8 @@ def derive_components(paths: list[str]) -> list[str]:
     return sorted(c for c in found if c)
 
 
-def md5_of(path: str | os.PathLike) -> str:
-    """``md5:<hex>`` / ``missing`` / ``unreadable:<errno>`` (never raises)."""
+def _hash_file(path: str) -> str:
+    """Stream one file and return ``md5:<hex>`` / ``missing`` / ``unreadable``."""
     try:
         with open(path, "rb") as fh:
             digest = hashlib.md5()
@@ -297,6 +314,211 @@ def md5_of(path: str | os.PathLike) -> str:
         return "missing"
     except OSError as exc:
         return "unreadable:%s" % (exc.errno,)
+
+
+# ---------------------------------------------------------------------------
+# content-digest cache (m20-infra-056)
+#
+# Every item of a batch hashes the same multi-GiB toolchain binaries twice
+# (read-guard start + finish); with ~20 concurrent items that is the bulk of
+# the batch CPU (12 GiB toolchain => ~1092 s/batch).  The guard's *semantics*
+# stay "the current content": the key carries every cheap identity field of the
+# file, so a replaced/rebuilt binary (new size/mtime/inode) always misses and
+# is re-read.  Only an unchanged file is served from the cache.
+# ---------------------------------------------------------------------------
+
+_DIGEST_MEM: dict[tuple[str, int, int, int], str] = {}
+_DIGEST_DIR: Path | None = None
+_DIGEST_NOTES: set[str] = set()
+_FORCE_REFRESH_DIGESTS = False
+
+
+def digest_cache_dir() -> Path:
+    """``<writer-state>/digests`` -- never ``<state>/*.json``.
+
+    ``_record_paths`` globs ``<state>/*.json``: a cache file sitting directly
+    there would be read as a garbled *writer record* and (fail closed) block
+    every reader.  A subdirectory keeps the two namespaces apart, and it lives
+    under ``.dadao/writers/`` as the task requires.
+    """
+    global _DIGEST_DIR
+    if _DIGEST_DIR is None:
+        _DIGEST_DIR = state_dir() / "digests"
+    return _DIGEST_DIR
+
+
+def _reset_digest_state(cache_dir: Path | None = None) -> None:
+    """Drop in-process cache state and re-resolve the cache dir (self-test)."""
+    global _DIGEST_DIR
+    _DIGEST_MEM.clear()
+    _DIGEST_NOTES.clear()
+    _DIGEST_DIR = cache_dir
+
+
+def _digest_refresh_requested() -> bool:
+    if _FORCE_REFRESH_DIGESTS:
+        return True
+    raw = os.environ.get(ENV_REFRESH_DIGESTS, "").strip().lower()
+    return raw not in ("", "0", "false", "no")
+
+
+def _digest_note(kind: str, message: str) -> None:
+    """One log line per process for a cache problem; fail-open, never raise."""
+    if kind in _DIGEST_NOTES:
+        return
+    _DIGEST_NOTES.add(kind)
+    _say(f"digest-cache: {message} (recomputing; fail-open)")
+
+
+def _load_digest_cache(cache: Path) -> dict[str, dict]:
+    """Parsed ``entries`` map; missing/corrupt => empty map + one log line."""
+    try:
+        raw = cache.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        _digest_note("missing", f"{cache} not found")
+        return {}
+    except OSError as exc:
+        _digest_note("unreadable", f"cannot read {cache}: {exc}")
+        return {}
+    try:
+        data = json.loads(raw)
+    except ValueError as exc:
+        _digest_note("corrupt", f"cannot parse {cache}: {exc}")
+        return {}
+    entries = data.get("entries") if isinstance(data, dict) else None
+    if not isinstance(entries, dict):
+        _digest_note("corrupt", f"{cache} has no 'entries' object")
+        return {}
+    return {k: v for k, v in entries.items() if isinstance(v, dict)}
+
+
+def _cache_hit(entries: dict[str, dict],
+               key: tuple[str, int, int, int]) -> str | None:
+    """Digest from the cache only when *every* key field still matches."""
+    path, size, mtime_ns, inode = key
+    entry = entries.get(path)
+    if not isinstance(entry, dict):
+        return None
+    if (entry.get("size") != size or entry.get("mtime_ns") != mtime_ns
+            or entry.get("inode") != inode):
+        return None
+    digest = entry.get("digest")
+    if isinstance(digest, str) and len(digest) == 36 and digest.startswith("md5:"):
+        return digest
+    return None
+
+
+def _write_digest_cache(cache: Path, entries: dict[str, dict]) -> None:
+    """Atomic publish: temp file in the same dir, then ``os.replace``."""
+    tmp = cache.with_name(f".{cache.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+    payload = {"schema": DIGEST_SCHEMA, "entries": entries}
+    try:
+        tmp.write_text(json.dumps(payload, indent=1, sort_keys=True) + "\n",
+                       encoding="utf-8")
+        os.replace(tmp, cache)
+    except OSError as exc:
+        _digest_note("unwritable", f"cannot write {cache}: {exc}")
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+
+
+def _prune_digest_entries(entries: dict[str, dict]) -> None:
+    """Drop entries whose file no longer exists (cheap stat, bounded map)."""
+    for cached_path in list(entries):
+        try:
+            os.stat(cached_path)
+        except OSError:
+            entries.pop(cached_path, None)
+
+
+def _compute_and_store(key: tuple[str, int, int, int], refresh: bool) -> str:
+    """Hash one file under the cross-process cache lock, then publish it.
+
+    A single lock (not per path) also prevents lost updates from concurrent
+    read-modify-write of the JSON map, and makes the 20 concurrent items of a
+    batch hash a binary *once*: the others wait, then hit the fresh entry.
+    """
+    real = key[0]
+    cache_dir = digest_cache_dir()
+    cache = cache_dir / "cache.json"
+    lock_path = cache_dir / "cache.lock"
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        lock_fh = open(lock_path, "a+", encoding="utf-8")
+    except OSError as exc:
+        _digest_note("unwritable", f"cannot open {lock_path}: {exc}")
+        return _hash_file(real)          # fail-open: recompute, skip the cache
+    with lock_fh:
+        fcntl.flock(lock_fh, fcntl.LOCK_EX)
+        try:
+            entries = _load_digest_cache(cache)
+            if not refresh:
+                hit = _cache_hit(entries, key)
+                if hit is not None:
+                    return hit
+            try:
+                before = os.stat(real)
+            except FileNotFoundError:
+                return "missing"
+            except OSError as exc:
+                return "unreadable:%s" % (exc.errno,)
+            digest = _hash_file(real)
+            if digest.startswith("md5:"):
+                try:
+                    after = os.stat(real)
+                except OSError:
+                    after = None
+                # Cache only a stable read: a file being rewritten while we hash
+                # (size/mtime/inode moved) must not poison the entry.
+                if after is not None and (
+                        (after.st_size, after.st_mtime_ns, after.st_ino)
+                        == (before.st_size, before.st_mtime_ns, before.st_ino)):
+                    entries[real] = {
+                        "size": after.st_size,
+                        "mtime_ns": after.st_mtime_ns,
+                        "inode": after.st_ino,
+                        "digest": digest,
+                        "computed_at": _fmt(_utc_now()),
+                    }
+                    _prune_digest_entries(entries)
+                    _write_digest_cache(cache, entries)
+            return digest
+        finally:
+            fcntl.flock(lock_fh, fcntl.LOCK_UN)
+
+
+def md5_of(path: str | os.PathLike) -> str:
+    """``md5:<hex>`` / ``missing`` / ``unreadable:<errno>`` (never raises).
+
+    Cached on ``(realpath, size, mtime_ns, inode)`` (m20-infra-056): identical
+    file => same digest without re-reading it; any key field moved => recompute
+    from the file.  ``--refresh-digests`` / ``DADAO_REFRESH_DIGESTS=1`` skips
+    the cache reads and rewrites every entry.
+    """
+    real = _real(path)
+    try:
+        st = os.stat(real)
+    except FileNotFoundError:
+        return "missing"
+    except OSError as exc:
+        return "unreadable:%s" % (exc.errno,)
+    key = (real, st.st_size, st.st_mtime_ns, st.st_ino)
+    refresh = _digest_refresh_requested()
+    if not refresh:
+        hit = _DIGEST_MEM.get(key)
+        if hit is not None:
+            return hit
+        hit = _cache_hit(_load_digest_cache(digest_cache_dir() / "cache.json"),
+                         key)
+        if hit is not None:
+            _DIGEST_MEM[key] = hit
+            return hit
+    digest = _compute_and_store(key, refresh)
+    if digest.startswith("md5:"):
+        _DIGEST_MEM[key] = digest
+    return digest
 
 
 def snapshot(paths: list[str]) -> dict[str, str]:
@@ -1076,7 +1298,56 @@ def cmd_self_test(keep: bool) -> int:
                and not (state / "gem5.json").exists(),
                f"rc={p.returncode}, nested={'nested:' in p.stderr}, "
                f"leftover={(state / 'gem5.json').exists()}")
+
+        # 8) content-digest cache (m20-infra-056): warm hit, invalidation on
+        #    content change, touch (metadata only) keeps the digest, corrupt
+        #    cache falls back, forced refresh bypasses a poisoned entry.
+        _reset_digest_state(state / "digests")
+        cached = tmp / "digest-cache-probe.bin"
+        cached.write_bytes(b"A" * 4096)
+        d1 = md5_of(cached)
+        cache_file = digest_cache_dir() / "cache.json"
+        d2 = md5_of(cached)
+        report("digest-cache-warm-hit",
+               d1 == d2 and cache_file.is_file()
+               and d1 in cache_file.read_text(encoding="utf-8"),
+               f"d1={d1} d2={d2} cache={cache_file.is_file()}")
+
+        cached.write_bytes(b"B" * 4096)
+        d3 = md5_of(cached)
+        report("digest-cache-invalidates-on-content", d3 != d1,
+               f"{d1} -> {d3}")
+        entry = json.loads(cache_file.read_text(encoding="utf-8"))["entries"]
+        probe_entry = entry.get(_real(cached), {})
+        report("digest-cache-key-fields",
+               {"size", "mtime_ns", "inode", "digest"} <= set(probe_entry),
+               f"fields={sorted(probe_entry)}")
+
+        stamp = os.stat(cached).st_mtime_ns
+        os.utime(cached, ns=(stamp + 2_000_000_000, stamp + 2_000_000_000))
+        d4 = md5_of(cached)
+        report("digest-cache-touch-keeps-digest", d4 == d3,
+               f"content-digest {d3} -> {d4} after touch")
+
+        _reset_digest_state(state / "digests")   # force a real cache read
+        cache_file.write_text("{not json", encoding="utf-8")
+        d5 = md5_of(cached)
+        report("digest-cache-corrupt-falls-back", d5 == d3,
+               f"digest after corrupt cache={d5} (want {d3}), raised=False")
+
+        data = json.loads(cache_file.read_text(encoding="utf-8"))
+        data["entries"][_real(cached)]["digest"] = "md5:" + "0" * 32
+        cache_file.write_text(json.dumps(data), encoding="utf-8")
+        _DIGEST_MEM.clear()
+        poisoned = md5_of(cached)
+        os.environ[ENV_REFRESH_DIGESTS] = "1"
+        refreshed = md5_of(cached)
+        os.environ.pop(ENV_REFRESH_DIGESTS, None)
+        report("digest-cache-refresh-bypasses",
+               poisoned == "md5:" + "0" * 32 and refreshed == d3,
+               f"cached({poisoned}) refreshed({refreshed}) want {d3}")
     finally:
+        _reset_digest_state()
         if keep:
             print(f"self-test tmp kept: {tmp}", flush=True)
         else:
@@ -1095,6 +1366,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="run the injection self-test and exit")
     parser.add_argument("--keep", action="store_true",
                         help="keep the self-test temp dir")
+    parser.add_argument("--refresh-digests", action="store_true",
+                        help="recompute every content digest instead of serving "
+                             "it from the cache (same as "
+                             f"{ENV_REFRESH_DIGESTS}=1); use after a toolchain "
+                             "change that did not move size/mtime/inode")
     sub = parser.add_subparsers(dest="mode")
 
     def add_state(p):
@@ -1145,6 +1421,9 @@ def main(argv: list[str] | None = None) -> int:
     rr_p.add_argument("cmd", nargs=argparse.REMAINDER)
 
     args = parser.parse_args(argv)
+    if args.refresh_digests:
+        global _FORCE_REFRESH_DIGESTS
+        _FORCE_REFRESH_DIGESTS = True
     if args.self_test:
         return cmd_self_test(args.keep)
     dispatch = {
