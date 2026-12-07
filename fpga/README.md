@@ -93,14 +93,14 @@ node directory.  Nothing is written into the node's git repository.
 
 Placement defaults to `AltSpreadLogic_high` and routing to `Explore`, the same
 values in `vivado.tcl`, `run_flow.sh` and `build.sh`.  Both defaults are
-measured, not guessed: in the `m19-chipyard-018` payload, 100 MHz with the
+measured, not guessed: in the `m21-chipyard-009` payload, 100 MHz with the
 plain `place_design -directive Default` leaves **262 node overlaps**
 (high-fanout reset-synchronizer and register-file nets) after 5 h 14 m and
 `route_design` aborts, while `AltSpreadLogic_high` places legally and routes to
 WNS -7.702 ns; at 50 MHz (this board build) it is also the best of the three
 measured directives.  Override with `--place-dir` / `--route-dir` if needed.
 
-50 MHz, routed, 104,369 endpoints, shell included, after `m19-chipyard-018`:
+50 MHz, routed, 104,369 endpoints, shell included, after `m21-chipyard-009`:
 
 - `Default` / `Default` - WNS +0.032, TNS 0.000, 0 failing
 - `Explore` / `Explore` - WNS +0.138, TNS 0.000, 0 failing
@@ -108,7 +108,7 @@ measured directives.  Override with `--place-dir` / `--route-dir` if needed.
 
 The +0.550 ns margin clears the 0.5 ns target by 0.05 ns.  The worst path is
 the writeback producer mux (`qBeat_7_reg[0] -> wbRaData_reg[4]/D`, 19.078 ns,
-79% route), which is what `m19-chipyard-020` is meant to shorten.
+79% route), which is what `m21-chipyard-010` is meant to shorten.
 
 50 MHz, routed, `WumingTinyFPGAConfig` with the UART-TSI port wired to the
 board pins (m19-fpga-004; same `AltSpreadLogic_high` / `Explore` flow):

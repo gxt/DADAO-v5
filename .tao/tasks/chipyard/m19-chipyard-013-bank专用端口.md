@@ -2,7 +2,7 @@
 
 **模块**：chipyard
 **项目里程碑**：M19
-**依赖**：`m19-chipyard-012`、`m19-chipyard-011`
+**依赖**：`m21-chipyard-005`、`m19-chipyard-011`
 **可并行分片**：否
 **预估**：8–16 h
 **档位**：大改
@@ -47,11 +47,11 @@
 
 ## 合入顺序
 
-`m19-chipyard-012`（转换/缩放切段）先合入，再合本任务；两者都改 `WumingCore`，合并时以本任务的端口布线为准、保留 012 的切段实现与 010 的 m20-004 地址图改动。
+`m21-chipyard-005`（转换/缩放切段）先合入，再合本任务；两者都改 `WumingCore`，合并时以本任务的端口布线为准、保留 012 的切段实现与 010 的 m20-004 地址图改动。
 
 ## 完成区
 
-**合并 master 后版本**：分支 `m19-chipyard-013`，合并提交 `7cc00776e`（master `046244ebb`，含 `m19-chipyard-012` 4 级转换切段与 `m19-chipyard-014` 5 级 DSP48 乘法）。
+**合并 master 后版本**：分支 `m19-chipyard-013`，合并提交 `7cc00776e`（master `046244ebb`，含 `m21-chipyard-005` 4 级转换切段与 `m21-chipyard-006` 5 级 DSP48 乘法）。
 **冲突处置**：仅 `WumingCore.scala.patch` 冲突。enum 取并集 `Enum(26)`：`sMul=22`、`sCs=23`、`sFmaSrc=24`、`sDual=25`；写回 mux 保留 014 的 `mulW0/mulW1`（含 `imul.io.hi/lo` 与 `mulW0Sel`）、012 的 `cvtLast`，并叠加 013 的双写/特殊 0 号 bank 路由；`sMul done` 在双目的时复用 `sDual`（mul 6/双写 7）；`WumingRegFile` 以 013 纯阵列为准；`WumingALU`/`WumingMul` 取 master（ALU 无 `*`）。
 **修改文件**：合并提交 `7cc00776e` 内的 `components/chipyard/patches/.../{WumingCore,WumingRegFile}.scala.patch`；`tools/chipyard/{arith,fma,fpcvt,mul}` 周期参考/oracle（单拍参考改 `add.si`、FMA 11、mul 6/双写 7、转换 5）；`fma/check_fma.py` 的 `sFmaSrc` 原子性静态断言；本任务书。无 spec/契约/版本改动。
 **端口口径**：架构读口 rd/rf/rb 各 2、ra 1；ra 另有 2 个 RAS 内部只读控制抽头（top/oldest，call/ret 单拍所需），不算架构端口。

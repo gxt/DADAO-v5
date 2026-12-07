@@ -1,8 +1,8 @@
-# m19-chipyard-014: 整数乘法的 DSP48 流水（消 rf 写回锥）
+# m21-chipyard-006: 整数乘法的 DSP48 流水（消 rf 写回锥）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-012`、`m19-chipyard-011`
+**依赖**：`m21-chipyard-005`、`m19-chipyard-011`
 **可并行分片**：否
 **预估**：8–16 h
 **档位**：大改
@@ -10,7 +10,7 @@
 
 ## 背景（012 的 routed 实测）
 
-`m19-chipyard-012` 把转换/缩放改成 4 级切段后，100 MHz routed WNS 从 −25.059 改善到 **−20.965**（50 MHz −13.435）；**转换族已离开 top 路径**。剩余 100 MHz 最坏路径：
+`m21-chipyard-005` 把转换/缩放改成 4 级切段后，100 MHz routed WNS 从 −25.059 改善到 **−20.965**（50 MHz −13.435）；**转换族已离开 top 路径**。剩余 100 MHz 最坏路径：
 
 - `qBeat_5_reg[0] → rf/ra_28_reg[59]`：**30.751 ns / 51 级**
 - 链上 `core/alu/io_lo12__5..8` 为 **4×DSP48E1 级联** ⇒ **整数 ALU 的 64×64 乘法写回 rf**
@@ -35,7 +35,7 @@
 
 ## 约束
 
-独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m19-chipyard-014` 的私有树，共享树只读；完成区不写具体 `.work/**` 路径。
+独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m21-chipyard-006` 的私有树，共享树只读；完成区不写具体 `.work/**` 路径。
 
 ## 合并顺序
 
@@ -90,7 +90,7 @@
 - reviewer 独立注入（S2 列和 `col3` 的 `+&`→`+`，与两路不同源）：重建后 `run.sh func` rc=1 真红 → `cp`+md5 对账+`touch` 还原、树净、重建后 `func` rc=0 回绿，sim md5 复原为 `c3ab8d459390e377c8169a35cc44588a`。
 - 未重跑 `prep/launch/wait/collect`（会覆盖已采集报告且约 1 h），改为 `report`/`check` 重解析 + 上述原始报告直查。
 
-**约束核验**：ALU 4 个 `*`（mulU128/mulS128/mulU/mulS）连同 4 个 `is()` 分支已删、全文无整数乘法式、`CLMUL128` 保留；`WumingMul` 5 级（16 个 16×16→列和→半和→合并→输出，`Latency=5`、`done=v5`），有符号修正 `yc=yComb−(a<0?b:0)−(b<0?a:0)` 数学与实现一致（968 项逐值过）；`execW0/w1En` 排除 `imulOp`，`sMul` 块内无 `intrAck`/`gewu.io.intr`，`done` 拍 w0=hi/w1=lo；两份 oracle 的 sim md5 分别为 007 期基线与改前 sim（改前 sim 内无 `mul-done ip=` 串），非同源自比；8 张 `tests/inst` 签名随 oracle 比对且本分支 `tests/` 0 diff；spec/契约、changelog、manifests 全 0 diff（未升版）、不接板；私有树 `check-source-state` base+1 clean rc=0，任务分支 + 私有树根 `check-patch-tree` chipyard 34 patches / 468 OK / 0 problem rc=0；两节点 `~m19-chipyard-014-*` 已无残留、014 无 Vivado 进程（现存 013/033 进程属他会话，未动）；合并处置（013 端口布线+特殊 0 号外移 ∪ 012 切段 ∪ 本件乘法，冲突点 = `WumingCore` enum/写回 mux/状态机）已写清。
+**约束核验**：ALU 4 个 `*`（mulU128/mulS128/mulU/mulS）连同 4 个 `is()` 分支已删、全文无整数乘法式、`CLMUL128` 保留；`WumingMul` 5 级（16 个 16×16→列和→半和→合并→输出，`Latency=5`、`done=v5`），有符号修正 `yc=yComb−(a<0?b:0)−(b<0?a:0)` 数学与实现一致（968 项逐值过）；`execW0/w1En` 排除 `imulOp`，`sMul` 块内无 `intrAck`/`gewu.io.intr`，`done` 拍 w0=hi/w1=lo；两份 oracle 的 sim md5 分别为 007 期基线与改前 sim（改前 sim 内无 `mul-done ip=` 串），非同源自比；8 张 `tests/inst` 签名随 oracle 比对且本分支 `tests/` 0 diff；spec/契约、changelog、manifests 全 0 diff（未升版）、不接板；私有树 `check-source-state` base+1 clean rc=0，任务分支 + 私有树根 `check-patch-tree` chipyard 34 patches / 468 OK / 0 problem rc=0；两节点 `~m21-chipyard-006-*` 已无残留、014 无 Vivado 进程（现存 013/033 进程属他会话，未动）；合并处置（013 端口布线+特殊 0 号外移 ∪ 012 切段 ∪ 本件乘法，冲突点 = `WumingCore` enum/写回 mux/状态机）已写清。
 
 **发现**
 1. 【阻断·退出码】运行期证据目录内 `inject.sh` 退出码恒为 1：`run_round` 的 `rc` 取的是「目标检查」退出码（注入后本就应为 1），期望 FAIL 已确认的分支从未归零，末尾 `return $rc` ⇒ 打印全 PASS 仍 rc=1，退出码失去判别力（`run.sh all` 因此恒红）。改法：在 `if [ $rc -ne 0 ] && grep -q "$want" …` 的成立分支加 `rc=0`（或改用独立 verdict 变量）；预期 `inject.sh stage`/`sem` 打印不变且 rc=0，删掉期望行后仍 rc=1，随后重跑两路贴 rc。

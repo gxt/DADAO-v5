@@ -79,7 +79,7 @@
   status: closed
   closed_in: M19
   resolved_by: m19-spec-006
-  title: 【P2】周期契约与 RTL 暂不一致：`m19-chipyard-005` 已把 `div/rem` 从 1 拍改成 **9/17/33/65 拍**（按 8/16/32/64 位），但 `docs/core-wuming-cycle-model.md` 与 `contracts/wuming-cycles.yaml` 仍记 1 拍，gem5 的周期模型也未同步。原因：`m19-chipyard-007`（FP FMA/整数乘流水）会再次改周期，计划一次批量更新；期间以 RTL 实测为准。处置：007 定稿后由主会话统一改文档→重生成契约→重导出 gem5 表，并跑 `check-wuming-cycles`。（2026-12-03 `m19-spec-006` 收口：文档→契约→gem5 两步生成物同源重生成，`check-wuming-cycles` rc=0。）
+  title: 【P2】周期契约与 RTL 暂不一致：`m21-chipyard-001` 已把 `div/rem` 从 1 拍改成 **9/17/33/65 拍**（按 8/16/32/64 位），但 `docs/core-wuming-cycle-model.md` 与 `contracts/wuming-cycles.yaml` 仍记 1 拍，gem5 的周期模型也未同步。原因：`m21-chipyard-002`（FP FMA/整数乘流水）会再次改周期，计划一次批量更新；期间以 RTL 实测为准。处置：007 定稿后由主会话统一改文档→重生成契约→重导出 gem5 表，并跑 `check-wuming-cycles`。（2026-12-03 `m19-spec-006` 收口：文档→契约→gem5 两步生成物同源重生成，`check-wuming-cycles` rc=0。）
 - id: ISS-547
   scope:
   - chipyard
@@ -88,7 +88,7 @@
   status: closed
   closed_in: M19
   resolved_by: m19-testcases-008
-  title: 【P3】`m19-chipyard-017` 把异常判定拆成两段（ILLI/UNDI 与 cfx 地址/权限在 `sDec`，RAS/MALIGN/CFXESC/TLB 在 `sExec`），但 45 张 oracle 图不含 `tests/inst/11-cfx/*` 与 ILLI/UNDI，该语义改动只有源码核对 + `static` 断言覆盖、无功能回归。处置：补 `tests/inst` 异常类用例（非法指令、未定义指令、cfx 越权/地址异常各一条）进代表集，并在后续时序任务中作为固定回归。
+  title: 【P3】`m21-chipyard-008` 把异常判定拆成两段（ILLI/UNDI 与 cfx 地址/权限在 `sDec`，RAS/MALIGN/CFXESC/TLB 在 `sExec`），但 45 张 oracle 图不含 `tests/inst/11-cfx/*` 与 ILLI/UNDI，该语义改动只有源码核对 + `static` 断言覆盖、无功能回归。处置：补 `tests/inst` 异常类用例（非法指令、未定义指令、cfx 越权/地址异常各一条）进代表集，并在后续时序任务中作为固定回归。
 - id: ISS-548
   scope:
   - chipyard
@@ -140,7 +140,7 @@
   milestone: M19
   status: closed
   closed_in: M19
-  resolved_by: 'm19-chipyard-027（已验证）：删除 `raTopData`/`raOldestData` 两个专用 tap，`top`/`oldest` 改为 `topReg`/`prevTop`/`oldestReg` 寄存器维护，`ra` 回到 1 读 1 写。routed 实测两根 1025 网 → 0，LUT −1606、FF +205；功能 58/58、周期 21 类 +0、RASOF/RASUF 精确异常。50 MHz +0.924（改前同 flow +1.489，放置主导）留 m19-chipyard-026 收敛。'
+  resolved_by: 'm19-chipyard-027（已验证）：删除 `raTopData`/`raOldestData` 两个专用 tap，`top`/`oldest` 改为 `topReg`/`prevTop`/`oldestReg` 寄存器维护，`ra` 回到 1 读 1 写。routed 实测两根 1025 网 → 0，LUT −1606、FF +205；功能 58/58、周期 21 类 +0、RASOF/RASUF 精确异常。50 MHz +0.924（改前同 flow +1.489，放置主导）留 m21-chipyard-012 收敛。'
   title: '【P2】RAS 读侧实现缺陷：`ra` 被做成 3 读口（操作数 + `raTopData`/`raOldestData` 两个专用 tap），而规范只有 1 读 1 写（`ra0` 为 RACNT/MRPTR，`ra1-63` 为 RegRAS、`ra63` 恒为栈顶）。每个 tap 是一整棵 64 位 64:1 mux，代价约 2×1024 LUT 与两根 1025 负载的高扇出网（`_ras_io_topIdx[0]`/`_ras_io_oldestIdx[1]`，100 MHz routed 实测），且模 63 索引折算直接挂在 mux 选择端。top/oldest 可由寄存器维护（写入值已知，POP 用影子寄存器），应回到 1 读口。由 m19-chipyard-027 修复。'
 - id: ISS-m19-004
   scope:
@@ -221,4 +221,4 @@
     同一镜像在板上（015 rearm 275/275）PASS。029 v9 分支与「master+030/036、不带 029 delta」的基线 sim
     同镜像同失败（readback fnv1a64 `46560853…`）⇒ 非 029 回归，疑 036 的 hmon 入口自复位/`+0x78`
     请求字与 030 mailbox 的交互。落点：`m19-chipyard-042`（先 A/B 定位 030/036，再最小修复）。
-    来源：m19-chipyard-029 第 2 轮复核（2026-12-06）。
+    来源：m21-chipyard-013 第 2 轮复核（2026-12-06）。

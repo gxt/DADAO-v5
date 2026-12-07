@@ -3,7 +3,7 @@
 **模块**：chipyard
 **项目里程碑**：M20
 **依赖**：`m20-spec-008`（ADR-0065 已合入）、`m20-chipyard-009`（power 块 1，可并行）
-**可并行分片**：**是（用户 2026-12-02 裁定）**：私有 `private_source.sh chipyard <task>` 树、**不综合/不跑 Vivado**，可与 `m19-chipyard-018` 并行；合并顺序由主会话串行
+**可并行分片**：**是（用户 2026-12-02 裁定）**：私有 `private_source.sh chipyard <task>` 树、**不综合/不跑 Vivado**，可与 `m21-chipyard-009` 并行；合并顺序由主会话串行
 **预估**：1–2 天
 **档位**：大改（复核 ≤60 min）
 **状态**：已验证
@@ -81,7 +81,7 @@
 
 **外部遗留核实（陈述属实，不计本件失败）**：① canonical `make build-bootrom` 报 `step5: FAIL: hmon ELF is 7248 bytes; it passes the smon offset 0x4420`（未改 Makefile/tool，独立于本件；已入 `ISS-m20-480`）；② `perm_hypv.inc` 仍按 `cg5 rc2` 放行、`moderows.S`/`check_moderows.py` 仍按 `cg15 rc3`（`ISS-m20-481`）；③ `check_hart_rtl arch-hart-001` 首行 `RTL 超时（600s）`、124 槽全 missing（`ISS-m20-482`，与 master 同红，testcases-029 已记）。三 issue 已在 master 台账 `issues-m20.yaml` 落档。
 
-**与 m19-chipyard-018 合并**：018 现只改 `WumingFP.scala.patch`（其任务书亦声明文件面不相交），本件对 `WumingCore`/`WumingParams` 仅注释 ⇒ 无语义冲突。建议**先合 010、后合 018**：010 已 Verilator 取证、复核成本低；018 若把 `io.done/flags` 对齐改到 `WumingCore`，只需在该 `.patch` 的 `index` 行与注释 hunk 上 rebase（区域不重叠，保留 018 的 done/flags 对齐）。
+**与 m21-chipyard-009 合并**：018 现只改 `WumingFP.scala.patch`（其任务书亦声明文件面不相交），本件对 `WumingCore`/`WumingParams` 仅注释 ⇒ 无语义冲突。建议**先合 010、后合 018**：010 已 Verilator 取证、复核成本低；018 若把 `io.done/flags` 对齐改到 `WumingCore`，只需在该 `.patch` 的 `index` 行与注释 hunk 上 rebase（区域不重叠，保留 018 的 done/flags 对齐）。
 
 **finding（不阻断）**：探针只读“进入后那一行”的 `cg15 rc2`，从未读 Vast `umon`/`smon` 行 ⇒ “不是所有行”目前由 RTL 单行 guard + id 唯一性证明；建议 testcases 后续补一条“进入后读 `smon`/`umon cg15 rc2` 保持前值”的断言。
 

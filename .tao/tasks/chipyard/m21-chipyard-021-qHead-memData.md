@@ -1,13 +1,13 @@
-# m19-chipyard-047: 100M `qHead→memData` 族收敛（qBeat 影子 / descLive 读口寄存）
+# m21-chipyard-021: 100M `qHead→memData` 族收敛（qBeat 影子 / descLive 读口寄存）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-045`（合并实测）、`m19-chipyard-046`（同文件串行）
+**依赖**：`m21-chipyard-019`（合并实测）、`m21-chipyard-020`（同文件串行）
 **可并行分片**：否（与 046 同改 `WumingCore`，合并串行）
 **预估**：4–8 h
 **档位**：大改（复核 ≤60 min）
 **状态**：已验证
-**派发条件**：`m19-chipyard-046` 合入（同文件单写者）
+**派发条件**：`m21-chipyard-020` 合入（同文件单写者）
 
 ## 背景（045 合并实测）
 
@@ -40,7 +40,7 @@
 
 **测试结果**：功能 **57 PASS + 1 KNOWN-RED**（`cfxtrap_deny_cfxperm`，与 base 同；`check: 0 FAIL (55 images + zero/cfx/ras 探针)`）；周期 **21/21 delta +0**；`trap_semihosting` 5 槽 / `trap_ciii_cfx` 8 槽 PASS；arch **4/4**；`check_tiny_hmon` **306**；`check-idl` **275/275**。
 **修改文件**：`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala.patch`、`components/chipyard/changelog.md`、本任务书。**未提交 git、未接板。**
-**验收结果**（server207，`synth=default / place=AltSpreadLogic_high / route=Default`；证据 `m19-chipyard-047/`）：
+**验收结果**（server207，`synth=default / place=AltSpreadLogic_high / route=Default`；证据 `m21-chipyard-021/`）：
 - **最终交付 = v1（C 读口 `sDec`→`sExec`，0 拍）**：**100M WNS −0.712 / TNS −132.344 / 667 failing**（046 −1.086/−581.341 ⇒ **+0.374 ns**；LUT 69420 / FF 38650 / BRAM 68 / DSP 38；wall 4385 s）；`qHead→memData/D` **19（046）→ 0**，同锥以 `qBeat_3_reg[0]→memData/D` **57 条 @−0.712** 留 top-100。
 - **50M（v1）WNS +2.981 / TNS 0**（046 +2.908；LUT 68142 / FF 38622）；`qHead→memData` 45 条 @+2.981。
 - **v2 对照（未交付，证据 `v2/`）**：`headBeatReg` 影子把队列族清成 **0/0**，但 100M **−1.275 / TNS −672.959 / 1916 failing**（新主族 `memBase→memData` 52 @−1.275，35 级/15 CARRY4；`d_cfxHa→headBeatReg/CE` 22 @−0.993），50M **+3.066**。按「取 100M 更优者」交付 v1。

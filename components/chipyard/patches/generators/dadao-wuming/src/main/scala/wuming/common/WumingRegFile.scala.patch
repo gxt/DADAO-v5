@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
 new file mode 100644
-index 0000000..2227f0b
+index 0000000..4e92c8e
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
 @@ -0,0 +1,377 @@
@@ -304,7 +304,7 @@ index 0000000..2227f0b
 +
 +/** Four independent, architecturally neutral 64x64 register arrays.
 +  *
-+  * m19-chipyard-026: row 0 of `rd`/`rb`/`rf` is the virtual special row
++  * m21-chipyard-012: row 0 of `rd`/`rb`/`rf` is the virtual special row
 +  * (`rd0 = 0`, `rb0 = IP`, `rf0 = FCSR`).  The write-back layer never stores an
 +  * index-0 value (`WumingCore.storeRd`), so the row is free; the core drives
 +  * `rb0`/`rf0` every cycle.  Reads of index 0 then take the ordinary array
@@ -373,7 +373,7 @@ index 0000000..2227f0b
 +  }
 +  when(io.raWEn) { ra(io.raWIdx) := io.raWData }
 +
-+  // Virtual special row 0 (m19-chipyard-026).  `rd(0)` is never written (the
++  // Virtual special row 0 (m21-chipyard-012).  `rd(0)` is never written (the
 +  // write-back layer drops every index-0 store), so it stays at its reset 0;
 +  // `rb0`/`rf0` follow `ip`/`fcsr.read` and are read on the plain array path.
 +  rb(0) := io.rb0

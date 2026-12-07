@@ -2,7 +2,7 @@
 
 **模块**：integ
 **项目里程碑**：M19
-**依赖**：`m19-chipyard-013`、`m19-chipyard-014`、`m19-chipyard-012`
+**依赖**：`m19-chipyard-013`、`m21-chipyard-006`、`m21-chipyard-005`
 **可并行分片**：否
 **预估**：4–8 h
 **档位**：中改

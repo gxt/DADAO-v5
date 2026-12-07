@@ -145,7 +145,7 @@
 - `保留-补丁`（`.patch`，归组件任务）：259/3073/3721
 - `保留-规范/契约/IDL/ADR/tasks/archive`：247/4010/6239
 - 校验：三类 in-scope 行数 4090+42+1334+257+3721 = **8796**、处数 **11059**，与报告总数相等；in-scope 去重文件 1095。
-**新发现/坑**：① 机器数据不能按注释清扫：`tests/data/GEM5-002t-semantic-matrix.tsv` 的 `contract_ref` 列被 `tools/gem5/{check_b6,check_b7,gen_decode_table,refresh_matrix_notes}.py` 消费，`components/gem5/decode-assertions.tsv` 与 `decode_*.inc.patch` 由其生成 ⇒ 阶段 B 排除，补丁清理归组件任务。② 工具自身文字写具体数字引用会自指命中；用 `§N`/`\u00a7` 拼装（首版曾因 docstring 示例多计 1 处）。③ `.patch` 259 文件/3721 处是最大单一来源，本任务不手改。④ 实跑 `make check` rc=2 停在无关的 `check-temp-dirs`（他人陈旧临时目录 `m19-chipyard-017`/`m19-017-backup`），全输出 0 次提及本工具；未删他人目录。
+**新发现/坑**：① 机器数据不能按注释清扫：`tests/data/GEM5-002t-semantic-matrix.tsv` 的 `contract_ref` 列被 `tools/gem5/{check_b6,check_b7,gen_decode_table,refresh_matrix_notes}.py` 消费，`components/gem5/decode-assertions.tsv` 与 `decode_*.inc.patch` 由其生成 ⇒ 阶段 B 排除，补丁清理归组件任务。② 工具自身文字写具体数字引用会自指命中；用 `§N`/`\u00a7` 拼装（首版曾因 docstring 示例多计 1 处）。③ `.patch` 259 文件/3721 处是最大单一来源，本任务不手改。④ 实跑 `make check` rc=2 停在无关的 `check-temp-dirs`（他人陈旧临时目录 `m21-chipyard-008`/`m19-017-backup`），全输出 0 次提及本工具；未删他人目录。
 **合入状态**：阶段 A 已合入（本提交）；阶段 B（按 `docs/` → `tests/arch`/`tools` → 其它，清注释/文档正文数字 `§`）**待派**。
 **遗留问题**：阶段 B 按新范围分批：`docs/` 388 处 → `tests/arch`/`tools` 注释 → 其它；排除 `.tsv`/`tests/data` 生成数据、changelog/历史 README、`.patch`。不承诺一次清零，不新增 issue（本任务跟踪）。
 - 非阻断 finding（第 2 轮，终审后归档）：① `--classify` 的 `IN-SCOPE-TOTAL files=` 是「扫描文件数」（2194）而非「命中文件数」（1095），口径易误读，建议改名或另打 `hit-files=`；② `keep-generated` 以 `.tsv` 后缀兜底、`keep-history` 只匹配 `changelog.md`，阶段 B 排除的「历史 README」未覆盖，动手前按实际文件复核口径；③ `keep-normative`（247/4010/6239）不在扫描面内、无断言，且不可与 in-scope 五桶相加。

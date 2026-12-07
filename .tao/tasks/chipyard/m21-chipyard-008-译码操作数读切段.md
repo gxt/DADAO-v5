@@ -1,8 +1,8 @@
-# m19-chipyard-017: 译码/操作数读切段（sExec 拆两拍，消取指→异常控制锥）
+# m21-chipyard-008: 译码/操作数读切段（sExec 拆两拍，消取指→异常控制锥）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-016`（写回级寄存）
+**依赖**：`m21-chipyard-007`（写回级寄存）
 **可并行分片**：否（与 015/016 同改 `WumingCore` 状态机，串行）
 **预估**：16–24 h
 **档位**：大改
@@ -10,7 +10,7 @@
 
 ## 背景（016 落地后的 routed 实测）
 
-`m19-chipyard-016` 写回级寄存落地后，rf 写回锥已离开 top-100。100 MHz routed 最坏路径（布线报告路径 1）：
+`m21-chipyard-007` 写回级寄存落地后，rf 写回锥已离开 top-100。100 MHz routed 最坏路径（布线报告路径 1）：
 
 - 起点 `core/qHead_reg[1]/C`（fetch 队列头指针，扇出 **104**），终点 `core/gewu/causeInfo_0_reg[63]/D`（异常 cause_info 向量）
 - **23.660 ns** = logic 4.495（19%）+ route 19.165（81%），**63 级**（CARRY4=13、LUT6=26、LUT5=6、LUT4=5、LUT3=2、LUT2=6、MUXF7=3、MUXF8=2）
@@ -81,7 +81,7 @@
 
 ## 约束
 
-独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m19-chipyard-017` 的私有树，共享树只读；综合按 `§5c`；完成区不写具体 `.work/**` 路径。
+独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m21-chipyard-008` 的私有树，共享树只读；综合按 `§5c`；完成区不写具体 `.work/**` 路径。
 
 ## 待裁定
 

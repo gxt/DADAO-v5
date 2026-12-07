@@ -2,7 +2,7 @@
 
 **模块**：integ
 **项目里程碑**：M19
-**依赖**：`m19-chipyard-018`（当前 100 MHz RTL）
+**依赖**：`m21-chipyard-009`（当前 100 MHz RTL）
 **可并行分片**：是（3 个节点各一臂，互不干扰）
 **预估**：4–6 h
 **档位**：中改
@@ -10,7 +10,7 @@
 
 ## 背景
 
-100 MHz 现在 **−7.702 ns**（018 的 RTL，`AltSpreadLogic_high` + `Explore` 才布通）。但**默认 flow 会布不通**：`m19-chipyard-018` 实测默认 `place_design` 跑 **5 h 14 m** 后仍报 `262 node overlaps`（`ERROR [Route 35-2]`），只能放弃。`m19-fpga-003` 又在带 shell 的构建上确认 `AltSpreadLogic_high` 稳定布通。
+100 MHz 现在 **−7.702 ns**（018 的 RTL，`AltSpreadLogic_high` + `Explore` 才布通）。但**默认 flow 会布不通**：`m21-chipyard-009` 实测默认 `place_design` 跑 **5 h 14 m** 后仍报 `262 node overlaps`（`ERROR [Route 35-2]`），只能放弃。`m19-fpga-003` 又在带 shell 的构建上确认 `AltSpreadLogic_high` 稳定布通。
 
 Vivado 的全局布局是迭代搜索，**没有用户可设的迭代上限**；能控制的是：① 选 directive（决定搜索策略）；② 外部 wall-clock 超时；③ 布局结束立刻写 `placed.dcp`（此后中断可续 route）。
 
@@ -34,7 +34,7 @@ Vivado 的全局布局是迭代搜索，**没有用户可设的迭代上限**；
 4. 给结论：**当前 RTL 在最好用的策略下 100 MHz 的下界是多少**、哪条 directive 值得固化进 flow 默认值。
 5. 附一次**受控反例**：在任一节点上用 `place_design -directive Default` + **2 h** 超时跑一次。
    - 目的分两层：**2 h 内不完成 ⇒ 记 `TIMEOUT(place)`**，说明默认策略远慢于 `AltSpreadLogic_high`（后者 ~1–2 h 内合法布通）；
-   - 「最终是否合法」这一层**不重跑**：`m19-chipyard-018` 已有实测（5 h 14 m 后 `262 node overlaps`、`ERROR [Route 35-2]`），引用该记录即可。
+   - 「最终是否合法」这一层**不重跑**：`m21-chipyard-009` 已有实测（5 h 14 m 后 `262 node overlaps`、`ERROR [Route 35-2]`），引用该记录即可。
    - **不要**为复现非法状态烧 5 h。
 
 ## 验收（逐条贴真实 rc/输出）
@@ -62,7 +62,7 @@ Vivado 的全局布局是迭代搜索，**没有用户可设的迭代上限**；
 - **受控反例 @server207 `Default` place + Explore route、总 2 h**：**TIMEOUT(route)**（route 分到 5349 s、`EXIT=124`、最后 `overlaps=783`）；「最终非法」引用 018 的 5 h14 m/262 overlaps，不重跑。
 - **与 018（−7.702）对比**：S1 **+0.764 ns**、S3 **+1.317 ns**（S3 比 S1 好 0.553）。**结论：100 MHz 下界 −6.385 ns；建议固化 `ExtraTimingOpt`（备选 `AltSpreadLogic_high`）**；`Explore` 放置与默认放置 2 h 内均未布通，不宜作默认。
 - 合法性口径：四臂 place 均 `PLACE_DONE=1`/`EXIT=0` 且**立即写 `placed.dcp`**；`node overlaps` 只在 router 阶段出现，故放入口只声明「placer 无错完成」，最终合法性一律由 route 判定（非法/超时不进下一步已由阶段退出码保证）。
-**节点与排期**（与原计划不同，如实记录）：`zzx-NF5280` 期间 DNS 不可解析，第三台实际为 **`zzx202`**（16 核）；`zzx202` 21:10–21:45 被 `m19-chipyard-023` 100 MHz 占用，S3 等其释放后才于 21:47 启动。**CEX 23:12:01 在 server207 启动时 S2 仍在 server208 跑（S2 23:43:22 退出，重叠 31 min；不同节点，故「每节点同一时刻只一臂」仍成立）**。CEX 的 2 h 窗口同时与 023 的 100 MHz 在 server207 争用（两份 32 线程 / 64 核）⇒ **反例的墙钟数字只在「仍超时」这一层可信，不能当作独立测得的耗时**；「最终非法」结论仍引 018 的 5 h14 m，不受影响。
+**节点与排期**（与原计划不同，如实记录）：`zzx-NF5280` 期间 DNS 不可解析，第三台实际为 **`zzx202`**（16 核）；`zzx202` 21:10–21:45 被 `m21-chipyard-011` 100 MHz 占用，S3 等其释放后才于 21:47 启动。**CEX 23:12:01 在 server207 启动时 S2 仍在 server208 跑（S2 23:43:22 退出，重叠 31 min；不同节点，故「每节点同一时刻只一臂」仍成立）**。CEX 的 2 h 窗口同时与 023 的 100 MHz 在 server207 争用（两份 32 线程 / 64 核）⇒ **反例的墙钟数字只在「仍超时」这一层可信，不能当作独立测得的耗时**；「最终非法」结论仍引 018 的 5 h14 m，不受影响。
 **新发现/坑**：① Vivado 2025.1 `get_property IS_PLACED` 对全部 cell 返回空、`LOC!=""` 天然漏 GND/VCC/BUFG（459 个）⇒ 放置边界无法用 cell 计数判合法，首版探针把 128k 全判 unplaced 并误停三臂（已删探针、全部重跑）；② Vivado 会回显 `puts` 原文，marker 计数须按行锚定否则翻倍（S1 `FLOW_OK=2`）；③ `set -u` 下 `local a=$1 b=$a` 会因展开先于赋值报 unbound；④ 槽位须在 collect 后释放，否则同节点反例抢不到；⑤ `pgrep -f` 会匹配自身命令行，计数须用 `[.]` 断字并限定 `run_flow.sh`/`flow_*` 指纹。
 **遗留问题**：S2 的 Explore 放置 2 h 未完成布线（最后 149 overlaps，接近收敛），如需其 WNS 须另给更长 route 窗口；WNS 单次布局存在 ~0.7 ns 级 run-to-run 漂移（S1 vs 018 即 +0.764），「ExtraTimingOpt 优于 AltSpread」宜再跑一次确认后再固化。
 
@@ -85,7 +85,7 @@ Vivado 的全局布局是迭代搜索，**没有用户可设的迭代上限**；
 | F3 `collect` 的 `local … out="$COLLECT/$arm"` 在 `set -u` 下 unbound | ✅已修 | 拆成两步赋值 | `collect s1/s2/s3/dflt` 均 rc=0 |
 | F4 臂结束后槽位未释放，CEX 抢不到 | ✅已修 | collect 末尾 `slot_release`；dflt 先释放再取 | `dflt server207` 成功启动 |
 | F5 cleanup 的自匹配进程被判残留（procs=2） | ✅已修 | 精确指纹 + `[.]` 断字 | `cleanup rc=0`（三节点 dirs=0 procs=0） |
-| F6 `zzx-NF5280` DNS 失败且后选节点被占 | ✅已修 | 改用 `zzx202`，等 `m19-chipyard-023` 释放后启动 S3 | S3 `node=zzx202`、`EXIT=0` |
+| F6 `zzx-NF5280` DNS 失败且后选节点被占 | ✅已修 | 改用 `zzx202`，等 `m21-chipyard-011` 释放后启动 S3 | S3 `node=zzx202`、`EXIT=0` |
 | F7 受控反例 route 用了 Explore 而非 Default | ✅已修(披露) | 报告/完成区写明「Default place + Explore route、总 2 h」；默认 route 的非法结论引 018 | `report.md §4`、本区反例行 |
 | F8 `check` 未校验超时臂的 place 是否完成 | ✅已修 | 124 分支加 `PLACE_DONE=1`/`place.EXIT=0` 断言 | `check` PASS |
 

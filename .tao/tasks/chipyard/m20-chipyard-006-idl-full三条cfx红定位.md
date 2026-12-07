@@ -58,7 +58,7 @@
 - **`DIV-18` 关闭**：003 已实现 Tiny 的 `cfx0`–`cfx3 cg15 rc3` 与 `cg7` 计数行，8 条逐槽例外全部失效 ⇒ 删除 `DIV-18`；`expected.tsv` 未改。
 - **注入/还原**：还原两处修复（私有源 md5 `da925fe1…`→`e671944b…`、`git diff` 非空）重建 ⇒ `escape` rc=4、`cfx2rc` rc=7 重新红；`cp`+md5 还原（源 md5 回 `da925fe1…`、私有树 status 空）重建 ⇒ 3/3 回绿。
 **新发现/坑**：`m20-chipyard-003` 的 `commonRows` 打开了真实存储，但写入/快照两处未按单模式口径收口；gem5 存在 `cfxReserved` 与 `tinyCfxReserved` 两套保留集且未同步；证据脚本把 conda `bin` 全局前置会遮蔽系统 `python3`（3.10 无 `tomllib`），须仅在构建子 shell 前置；M19 前的旧 sim 树入口仍是 `0xffffff010100`，不能直接用于定位；同源重建 sim 的 md5 会漂移（`ISS-453`），身份以行为判据。
-**遗留问题**：gem5 保留集（`ISS-m20-048`）未修（其它引擎，按约束不改）；共享 Tiny sim 仍是修复前二进制，合并后须按 `Process-01` replay/重建并 `install-host`，再跑 `make check-idl-full`（届时仍将仅剩 fence/gem5 一项）；L1 `check-private-dirs`/`check-temp-dirs` 报的是其它任务陈旧目录（`m19-chipyard-010/011` 等），非本件，按纪律未清理。
+**遗留问题**：gem5 保留集（`ISS-m20-048`）未修（其它引擎，按约束不改）；共享 Tiny sim 仍是修复前二进制，合并后须按 `Process-01` replay/重建并 `install-host`，再跑 `make check-idl-full`（届时仍将仅剩 fence/gem5 一项）；L1 `check-private-dirs`/`check-temp-dirs` 报的是其它任务陈旧目录（`m21-chipyard-004/011` 等），非本件，按纪律未清理。
 
 ## 审阅记录
 

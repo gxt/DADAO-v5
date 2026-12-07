@@ -2,7 +2,7 @@
 
 **模块**：chipyard
 **项目里程碑**：M20
-**依赖**：**`m19-chipyard-005`（迭代除法 RTL）合入后再派**（同一 chipyard 组件写者，避免与 M19 冲突；暂不派）
+**依赖**：**`m21-chipyard-001`（迭代除法 RTL）合入后再派**（同一 chipyard 组件写者，避免与 M19 冲突；暂不派）
 **可并行分片**：否（chipyard 组件写者）
 **预估**：4–8 h
 **档位**：大改（RTL，复核 ≤60 min）
@@ -32,7 +32,7 @@ RTL 的 mode/共享面缺口（`m20-integ-002` 实测，477 条已登记差异�
 
 ## 约束
 
-1. 独立 `git worktree`（分支 = `m20-chipyard-003`）；**暂不派，等 `m19-chipyard-005` 合入后再派**；不提交 git。
+1. 独立 `git worktree`（分支 = `m20-chipyard-003`）；**暂不派，等 `m21-chipyard-001` 合入后再派**；不提交 git。
 2. 届时用私有树：`tools/infra/private_source.sh chipyard m20-chipyard-003` → 改补丁 → 删源树 → fetch → apply_series → rebuild；判据 `check-patch-tree` chipyard 段 0 problem + 探针；不改 qemu/gem5/linux/LLVM/spec/契约。
 3. 期望值以 `DADAO-12 §3.1–§3.3` + `tests/data/cfx/three-way-report.md` + 矩阵（cfx1 已 not-applicable）为准。
 

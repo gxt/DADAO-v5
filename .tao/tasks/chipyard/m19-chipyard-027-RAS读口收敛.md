@@ -2,12 +2,12 @@
 
 **模块**：chipyard
 **项目里程碑**：M19
-**依赖**：`m19-chipyard-023`（已验证）、`ISS-m19-003`
+**依赖**：`m21-chipyard-011`（已验证）、`ISS-m19-003`
 **可并行分片**：否（chipyard 组件单写者）
 **预估**：6–10 h
 **档位**：中改（复核 ≤40 min）
 **状态**：已验证
-**派发条件**：`m19-chipyard-024` 合入（同组件单写者），且先于 `m19-chipyard-026`
+**派发条件**：`m19-chipyard-024` 合入（同组件单写者），且先于 `m21-chipyard-012`
 
 ## 背景（用户 2026-12-04 裁定：实现缺陷，必须做）
 
@@ -80,7 +80,7 @@
 **约束核验**：RTL `WumingRegFile` 仅 `raRIdx/raRData`+写口，`raTop*/raOldest*` grep 0 命中；综合侧 `RAS_TAP_NETS/RAS_IDX_NETS=0`、routed census `ras_tap_nets 386→0`、`FLAT_PIN_COUNT 1025→0`、`shadow_ffs=192`；改动 = 4 文件与完成区一致（`git show --stat 51beec4f9`）、两树 `git status --porcelain -uall` 空、未动 spec/版本号、不接板；`check-patch-tree`（`DADAO_SOURCE_ROOT`=私有源树，485 patches OK）、`--source-state`（chipyard `HEAD=9d27d83` base+1 clean）、`check-component-changelog`、`check-index-blobs`、`check-no-residue` 全 rc=0；`git merge-tree` 对当前 master 干净（lock 的 chipyard base 与 master 一致）。
 **语义推演**：PUSH(空/满环)/FOLD/DEC/SPILL/REFILL/POP/CONSUME 的 `topReg`/`prevTop`/`oldestReg` 更新时机与 ra63/ra62/最旧槽写透传逐条核对成立；oldest fold `(b−1+64−(racnt−1)) ≡ (b+64−racnt)` ⇒ **POP 不改变最旧槽**——完成区/changelog「POP 后陈旧、由 62→63 PUSH 刷新」叙述有误而实现恰好正确（文档级，不阻断）；刷新读与 RAS 写不同槽、数组读前写同拍安全；commit 拍 = `sWb`、`rEn` 无 `sWb` 项且 `wbValid`↔`sWb` 成对断言 ⇒ 刷新读不劫持操作数读；RASOF/RASUF 走 `enterHmon(ip,…)` 不置 rasOp、不发访存 ⇒ RA+内存不变、IP=call/ret（用例断言 cause onehot + RA 回读，**未直接断言 cause_ip**——建议补，非本刀回归）。
 **周期**：21 类 +0 我重跑复现；cs.eq 不在 21 类内，另核 **58/58 镜像总周期改前/改后逐字节一致**（cs.eq 45700==45700）。
-**综合判定（50 MHz +0.924 vs 改前 +1.489）**：报告实测 base `18.597 = logic 3.468 + route 15.129`、新 `19.126 = 3.176 + 15.950`，skew 0.088→0.051 ⇒ 0.565 = 路径 0.529 + skew 0.036 分解闭合；同 flow（两版 flow.tcl 仅差 2 行报告过滤）、同节点 server208、同默认 place/route 指令、base 复跑仅 Date 行不同（流确定）；同一锥 `qHead→memData`，路径 Location 显示该锥细胞由 X48–54 聚簇散至 X18…X82（fo=1 网 0.921、fo=6 网 1.269 ns）⇒ **placement/route 主导的归因证据充分**；两档 MET（50 TNS 0 / 100 −15960）⇒ 判可接受：已如实披露为遗留并交 `m19-chipyard-026`（依赖本刀、拥有该锥）收敛，不因该条打回。
+**综合判定（50 MHz +0.924 vs 改前 +1.489）**：报告实测 base `18.597 = logic 3.468 + route 15.129`、新 `19.126 = 3.176 + 15.950`，skew 0.088→0.051 ⇒ 0.565 = 路径 0.529 + skew 0.036 分解闭合；同 flow（两版 flow.tcl 仅差 2 行报告过滤）、同节点 server208、同默认 place/route 指令、base 复跑仅 Date 行不同（流确定）；同一锥 `qHead→memData`，路径 Location 显示该锥细胞由 X48–54 聚簇散至 X18…X82（fo=1 网 0.921、fo=6 网 1.269 ns）⇒ **placement/route 主导的归因证据充分**；两档 MET（50 TNS 0 / 100 −15960）⇒ 判可接受：已如实披露为遗留并交 `m21-chipyard-012`（依赖本刀、拥有该锥）收敛，不因该条打回。
 **坑复核**：`tools/chipyard/fma/tiny_probe.py:107`、`tools/chipyard/div/gen_div_probe.py:115` 尾部仍 `trap cfx0, 0x3FF18`，024 起短路要求 `cfxha==3`（WumingDecoder 已核）⇒ master 上 helper 镜像不退出——**事实确认，建议转小任务改尾**（reviewer 不修）。
 **快照对账**：任务树 `git status --porcelain -uall` 起点/收尾均空；主树起点 2 个 untracked census 副本（与证据目录内文件 md5 相同）→ 收尾已空（期间他方清理，reviewer 未动主树其它文件）；完成区「修改文件」4 项 = 提交 `51beec4f9` 的 4 项。
 **判决：Accepted**——唯一红项为 50 MHz WNS 不退化，归因证据充分、已披露留 026；其余验收命令在我自己的重跑下全绿；architect 终审可对该条单独裁定。

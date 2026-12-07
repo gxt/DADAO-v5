@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..56922a0
+index 0000000..06c073c
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 @@ -0,0 +1,3526 @@
@@ -119,27 +119,27 @@ index 0000000..56922a0
 +// instruction that divides costs `sigWidth + 3` cycles and a remainder costs
 +// `sigWidth + (ea - eb) + 3` (both measured, see the task's evidence script).
 +//
-+// m19-chipyard-005 replaces the combinational integer `div`/`rem` cone (the
++// m21-chipyard-001 replaces the combinational integer `div`/`rem` cone (the
 +// only critical path in `m19-fpga-001`) with the iterative `WumingDiv` unit:
 +// `EXEC` starts it and the core waits in `sDiv` (17 states -> 18) for `done`,
 +// which is also the write-back cycle.  One quotient bit per cycle: width
 +// 8/16/32/64 costs 9/17/33/65 cycles (`W + 1`).  `sDiv` samples no asynchronous
 +// source, so the instruction is atomic like `sSwym`.
 +//
-+// m19-chipyard-007 pipelines the fused multiply-add (`WumingMulAddRecFN`, the
-+// 145-level / 63.2 ns path left by `m19-chipyard-005`): `ftfma`/`fofma` start
++// m21-chipyard-002 pipelines the fused multiply-add (`WumingMulAddRecFN`, the
++// 145-level / 63.2 ns path left by `m21-chipyard-001`): `ftfma`/`fofma` start
 +// `WumingFma` in `EXEC` and wait in the new `sFma` state (18 states -> 19) for
 +// `done`, which is the write-back cycle.  The pipeline latency is fixed
 +// (`WumingMulAddRecFN.Latency`), so `ftfma`/`fofma` cost `Latency + 1` cycles.
 +// `sFma` samples no asynchronous source, so the instruction is atomic like
 +// `sSwym`.
 +//
-+// m19-chipyard-008 cuts the FP add/sub and multiply cones the same way
++// m21-chipyard-003 cuts the FP add/sub and multiply cones the same way
 +// (`WumingFpAdd`/`WumingFpMul`) and adds `sFpAdd`/`sFpMul` (19 states -> 21);
 +// both wait states are atomic for the same reason.
 +//
-+// m19-chipyard-014 moves the integer product off the single-cycle register-file
-+// write cone (`m19-chipyard-012`: the 64x64 `*` in `WumingALU` was the
++// m21-chipyard-006 moves the integer product off the single-cycle register-file
++// write cone (`m21-chipyard-005`: the 64x64 `*` in `WumingALU` was the
 +// 30.751 ns / 51-level `qBeat -> rf` path, four cascaded `DSP48E1`).  `EXEC`
 +// starts the fixed-latency `WumingMul` pipeline and the core waits in the new
 +// `sMul` state (21 states -> 22) for `done`, which is the write-back cycle of
@@ -147,7 +147,7 @@ index 0000000..56922a0
 +// width/sign form costs `WumingMul.Latency + 1` cycles, and `sMul` samples no
 +// asynchronous source, so the instruction is atomic like `sDiv`/`sFma`.
 +//
-+// m19-chipyard-016 inserts a write-back stage between the write-back mux and
++// m21-chipyard-007 inserts a write-back stage between the write-back mux and
 +// the register-file write port (data, per-bank write enable and index, plus
 +// the `rf0`/`ra0`/RAS special writes).  The producing cycle latches the beat;
 +// the new `sWb` state applies it and retires the instruction in the next cycle
@@ -164,7 +164,7 @@ index 0000000..56922a0
 +import freechips.rocketchip.tilelink.{TLBundle, TLEdgeOut}
 +import gewu.{GewuCauseId, GewuFile, GewuPtwDetail}
 +
-+/** m19-chipyard-026: the register-file read addressing of one instruction word.
++/** m21-chipyard-012: the register-file read addressing of one instruction word.
 +  *
 +  * Computed in the fetch-queue push cycle from the same `WumingDecoder` the
 +  * `sDec` stage uses, so it is bit-for-bit the decode's operand view.  The
@@ -265,7 +265,7 @@ index 0000000..56922a0
 +
 +  // ---- architectural state ----------------------------------------------
 +  val ip = RegInit(0.U(64.W)) // address of the instruction being executed
-+  // m19-chipyard-026: the explicit next value.  The virtual `rb0` row of the
++  // m21-chipyard-012: the explicit next value.  The virtual `rb0` row of the
 +  // register file is written from it, so an instruction that reads `rb0` in the
 +  // cycle after a redirect sees its *own* address (the same value the former
 +  // special-case mux took from the updated `ip`).
@@ -474,9 +474,9 @@ index 0000000..56922a0
 +    (ha >= 6.U && ha <= 14.U) || (ha >= 16.U && ha <= 31.U) ||
 +      (ha >= 33.U && ha <= 60.U)
 +
-+  // m19-chipyard-014 adds `sMul`; m19-chipyard-013 adds `sCs`/`sFmaSrc`/`sDual`;
-+  // m19-chipyard-016 adds `sWb` (the write-back commit cycle);
-+  // m19-chipyard-017 adds `sDec` (fetch + decode + operand read).
++  // m21-chipyard-006 adds `sMul`; m19-chipyard-013 adds `sCs`/`sFmaSrc`/`sDual`;
++  // m21-chipyard-007 adds `sWb` (the write-back commit cycle);
++  // m21-chipyard-008 adds `sDec` (fetch + decode + operand read).
 +  private val states = Enum(28)
 +  val sIdle = states(0); val sFreq = states(1); val sFwait = states(2)
 +  val sExec = states(3); val sTrap = states(4); val sSemi = states(5)
@@ -536,7 +536,7 @@ index 0000000..56922a0
 +  val rasPushAddr = WireDefault(0.U(48.W))
 +  val rasPushCount = WireDefault(0.U(16.W))
 +  val rasMemAddr = WireDefault(0.U(48.W))
-+  // `m19-chipyard-016`: the RAS operation is committed out of the write-back
++  // `m21-chipyard-007`: the RAS operation is committed out of the write-back
 +  // stage (see `wb` / `wbRasOp`), so the producer wires above are not wired
 +  // straight to the module.
 +  // m19-chipyard-027: the RAS keeps the top/prev-top/oldest entries in its own
@@ -545,7 +545,7 @@ index 0000000..56922a0
 +  // array itself stays at one read port.
 +  fcsr.io.fflags := 0.U(5.W)
 +
-+  // ---- operand descriptor precompute (m19-chipyard-026) -------------------
++  // ---- operand descriptor precompute (m21-chipyard-012) -------------------
 +  // The register-file read address used to be derived from the *live* decode
 +  // (`dLive.src*Idx`/`dLive.src*Bank`) inside the same cycle as the queue read.
 +  // That put the whole queue-data mux + instruction decoder in front of the
@@ -580,7 +580,7 @@ index 0000000..56922a0
 +  // Beat index of the next entry to push.  Kept explicitly because the queue can
 +  // be empty (after a flush or the `waitBeat` hand-over) while prefetch requests
 +  // are still in flight: `qBeat(qHead)` is meaningless then.
-+  // m19-chipyard-039: the beat index lives in two registers, `nextBeatLow`
++  // m21-chipyard-015: the beat index lives in two registers, `nextBeatLow`
 +  // (12 bits) and `nextBeatHigh` (33 bits).  A push advances only the low half
 +  // (3 CARRY4); the high half takes the carry once per 4096 beats (32 KiB).
 +  // The `+1` is applied to the *register*, not to the `pushBeat` select mux: a
@@ -603,7 +603,7 @@ index 0000000..56922a0
 +  val pushBeat = WireDefault(0.U(beatBits.W))
 +  val pushData = WireDefault(0.U(64.W))
 +
-+  // m19-chipyard-026: decode both instruction words of a pushed beat once, in
++  // m21-chipyard-012: decode both instruction words of a pushed beat once, in
 +  // the push cycle, and store their operand descriptors with the beat.  Only
 +  // the address fields of `decEven`/`decOdd` are used, so synthesis prunes them
 +  // to the address cone; the `sDec` decoder below still produces the full
@@ -624,7 +624,7 @@ index 0000000..56922a0
 +
 +  val headBeat = qBeat(qHead)
 +  val curBeat = ip(addrBits - 1, 3)
-+  // m19-chipyard-029: the same narrow-offset scheme as the commit's
++  // m21-chipyard-013: the same narrow-offset scheme as the commit's
 +  // `continueAt`.  `curOff` only feeds `queueHit` (compared with the <= 8-entry
 +  // `qCount`) and the low `ptrBits` of `instIdx`, so the 45-bit beat-index
 +  // subtract can be replaced by an 11-bit low difference plus a high-block
@@ -640,7 +640,7 @@ index 0000000..56922a0
 +  val instIdx = (qHead + curOff)(ptrBits - 1, 0)
 +  val beatData = qData(instIdx)
 +
-+  // m19-chipyard-029: the commit cycle (`continueAt`) must take its queue-head
++  // m21-chipyard-013: the commit cycle (`continueAt`) must take its queue-head
 +  // beat from a register, not from the `qBeat(qHead)` mux: that mux + the
 +  // 45-bit `nextIp - headBeat` subtract + the queue decision was the 100 MHz
 +  // worst cone (`qBeat -> ... -> nextBeatReg`, 13.0 ns, 35 CARRY4).  `qHead`
@@ -651,7 +651,7 @@ index 0000000..56922a0
 +  // path ends in `ipNext`/`state`, not in the queue).
 +  val headBeatLat = RegInit(0.U(beatBits.W))
 +
-+  // m19-chipyard-029: `gewu`'s escape target and legality are pure functions of
++  // m21-chipyard-013: `gewu`'s escape target and legality are pure functions of
 +  // its registered cfx / run-mode / exit-intent state, but the `curCfx`-indexed
 +  // mux + checks were still in the commit cycle (new 100 MHz worst path
 +  // `curCfx -> escape legal/target -> state -> prefetch -> nextBeatReg`).
@@ -660,12 +660,12 @@ index 0000000..56922a0
 +  // target does.
 +  val escLegalLat = RegInit(false.B)
 +  val escTargetLat = RegInit(0.U(64.W))
-+  // m19-chipyard-046: the CFXESC target vector is a pure function of `curCfx`
++  // m21-chipyard-020: the CFXESC target vector is a pure function of `curCfx`
 +  // and the registered cfx vector table, so latch it with the escape
 +  // decision; the illegal-escape entry in `sExec` then starts at a flop.
 +  val escCurrentVecLat = RegInit(0.U(64.W))
 +
-+  // m19-chipyard-046: `trapDenied` is also a pure function of the registered
++  // m21-chipyard-020: `trapDenied` is also a pure function of the registered
 +  // instruction/cfx state (`d.cfxHa`, `curCfx`, `runMode`, the masks), so the
 +  // `trap` handoff latches it at the `sExec` boundary and `sTrap` starts at the
 +  // flop.  The entry target/flush/prefetch cone then no longer starts at
@@ -682,7 +682,7 @@ index 0000000..56922a0
 +  def laneOrder(value: UInt): UInt =
 +    Cat((0 until beatBytes).reverse.map(i => value(63 - 8 * i, 56 - 8 * i)))
 +
-+  // m19-chipyard-017: `sDec` is the fetch/decode/operand-read stage and `sExec`
++  // m21-chipyard-008: `sDec` is the fetch/decode/operand-read stage and `sExec`
 +  // the execution/exception stage.  The word selected out of the queue is fed
 +  // to the decoder and the decode result plus both operand values are
 +  // registered at the `sDec`→`sExec` boundary, so the execution cone starts at
@@ -710,7 +710,7 @@ index 0000000..56922a0
 +  // ---- cfx register file access (m12-019, ADR-0053) -----------------------
 +  // The address decode, the authority check and the read data live in `gewu`;
 +  // the core supplies the decoded address and the write data/commit strobe.
-+  // m19-chipyard-023: every state (the decode stage included) presents the
++  // m21-chipyard-011: every state (the decode stage included) presents the
 +  // *registered* instruction (`d`/`srcA`), so the fetch-queue head no longer
 +  // reaches `gewu`'s read mux or, through the write-back selection, the
 +  // write-back registers.  The permission/validity check runs in `sExec`
@@ -720,12 +720,12 @@ index 0000000..56922a0
 +  gewu.io.addr.rc := d.cfxRc
 +  // `escape cfxHA` is an architectural event: the core states the instruction's
 +  // `cfxha` and `gewu` decides whether it is legal (the decoder already turned
-+  // a non-zero `imms18` into ILLI).  `m19-chipyard-029`: the decode stage also
++  // a non-zero `imms18` into ILLI).  `m21-chipyard-013`: the decode stage also
 +  // asks for `escapeLegal` (to latch the decision one stage early), so during
 +  // `sDec` the port carries the *live* decode's `cfxha`; every other state
 +  // keeps the registered `d.cfxHa` the commit uses.
 +  gewu.io.escape.ha := Mux(state === sDec, dLive.cfxHa, d.cfxHa)
-+  // m19-chipyard-048: the legality decision registered at the `sDec`->`sExec`
++  // m21-chipyard-022: the legality decision registered at the `sDec`->`sExec`
 +  // boundary.  The frame capture uses it (not a live `d_cfxHa` cone) to pick
 +  // the escape-restored values on the coincident IALIGN entry.
 +  gewu.io.escape.legalLat := escLegalLat
@@ -735,7 +735,7 @@ index 0000000..56922a0
 +  // mask / `cg3 rc12` delegation is checked **before** the row's own validity,
 +  // and a denial is plain `CFXPERM` (`ADR-0062` D3), not `CFXREG`.
 +  //
-+  // m19-chipyard-023: the check moved from `sDec` to `sExec` and now runs on
++  // m21-chipyard-011: the check moved from `sDec` to `sExec` and now runs on
 +  // the registered instruction (`d`); it is still a precise fault: the
 +  // exception branch precedes every cfx side effect, so the destination
 +  // register is not modified (DADAO-12「异常进入与异常退出」 "目标寄存器/内存/RA 未更新").
@@ -793,16 +793,16 @@ index 0000000..56922a0
 +  val r2ElemIdx = WireDefault(0.U(6.W))
 +  val r2ElemBank = WireDefault(WumingBank.RD)
 +
-+  // m19-chipyard-017: the A/B slots are read in the decode stage (`sDec`) and
++  // m21-chipyard-008: the A/B slots are read in the decode stage (`sDec`) and
 +  // registered, so `sFpCvt`/`sDiv`/`sFpSlow` read stable instruction operands
 +  // (nothing writes the arrays while the instruction is in flight).  The
 +  // values are registered before `sExec`.  `cs`/FMA still read their third
 +  // source one cycle later (`sCs`/`sFmaSrc`) because rd/rf have only two read
 +  // ports, and the block loops / memory element port read per element.
-+  // m19-chipyard-023: the block loops read *one element ahead* (the element
++  // m21-chipyard-011: the block loops read *one element ahead* (the element
 +  // written back this cycle is the previous cycle's read) and `cs` reads its
 +  // third source in `sExec`; both use the port that is otherwise free there.
-+  // m19-chipyard-047: the semi's third operand used to be read on the C slot
++  // m21-chipyard-021: the semi's third operand used to be read on the C slot
 +  // in `sDec` (`descLive.cEn`/`.cIdx`).  That single `state === sDec` select
 +  // kept the whole `qHead -> qBeat(qHead) -> curOff -> instIdx -> qDesc ->
 +  // descLive` cone on the C-port address/data nets, and the *same* `readC`
@@ -818,11 +818,11 @@ index 0000000..56922a0
 +    state === sDec,
 +    state === sCs || state === sFmaSrc || r2ElemReq ||
 +      (state === sExec && (d.isCs || d.isSemi))))
-+  // m19-chipyard-023: a narrow `lr` needs its destination's old value for the
++  // m21-chipyard-011: a narrow `lr` needs its destination's old value for the
 +  // byte/half/word merge.  It is read in `sDec` on the free B slot (the base
 +  // is the only other operand) and held in `lrOld`, so the write-back mux no
 +  // longer starts from the live operand read.
-+  // m19-chipyard-026: the read address of `sDec` comes from the precomputed
++  // m21-chipyard-012: the read address of `sDec` comes from the precomputed
 +  // operand descriptor (`descLive`), not from the live decode, so `dLive` is
 +  // no longer in any read-port address mux (decode or post-decode).
 +  val rIdx = VecInit(Seq(
@@ -831,7 +831,7 @@ index 0000000..56922a0
 +        Mux(inCopy, (copySrcStart + copyIdx + 1.U)(5, 0), d.srcAIdx))),
 +    Mux(state === sDec, Mux(descLive.lrNarrow, descLive.ldDst, descLive.bIdx),
 +      d.srcBIdx),
-+    // m19-chipyard-047: no `sDec` term (the semi C read is in `sExec`).
++    // m21-chipyard-021: no `sDec` term (the semi C read is in `sExec`).
 +    Mux(r2ElemReq, r2ElemIdx, d.srcCIdx)))
 +  val rBank = VecInit(Seq(
 +    Mux(state === sDec, descLive.aBank,
@@ -862,7 +862,7 @@ index 0000000..56922a0
 +  val (rfPortIdx, rfOrd) = bankRoute(WumingBank.RF, 2)
 +  rf.io.rdR0Idx := rdPortIdx(0); rf.io.rdR1Idx := rdPortIdx(1)
 +  rf.io.rbR0Idx := rbPortIdx(0); rf.io.rbR1Idx := rbPortIdx(1)
-+  // m19-chipyard-026: virtual row 0 of `rb`/`rf` (see WumingRegFile).  The
++  // m21-chipyard-012: virtual row 0 of `rb`/`rf` (see WumingRegFile).  The
 +  // write-back layer never stores index 0, so these two rows are free.
 +  rf.io.rb0 := ipNext
 +  rf.io.rf0 := fcsr.io.readNext
@@ -900,7 +900,7 @@ index 0000000..56922a0
 +  def slotValue(s: Int): UInt = {
 +    val idx = rIdx(s)
 +    val raw = rawRead(s)
-+    // m19-chipyard-026: `rd0`/`rb0`/`rf0` are virtual array row 0 inside
++    // m21-chipyard-012: `rd0`/`rb0`/`rf0` are virtual array row 0 inside
 +    // `WumingRegFile` (row 0 is never written by the write-back layer), so the
 +    // read returns the special value on the normal array path: `rd0 = 0`,
 +    // `rb0 = ip` (written every cycle), `rf0 = fcsr`.  `ra0` stays a RAS value
@@ -916,7 +916,7 @@ index 0000000..56922a0
 +  // is stable from `sDec` to `sExec` (only commit/exception redirect it).
 +  val srcALive = Mux(descLive.aIsIp, ip, readA)
 +
-+  // m19-chipyard-023: the write-back mux must not start from the live operand
++  // m21-chipyard-011: the write-back mux must not start from the live operand
 +  // read.  `sExec` prefetches the first block element (the operand ports are
 +  // free: A/B were latched in `sDec`) and each `sCopy`/`sCls` cycle reads the
 +  // *next* element, so the element written back that cycle is a register
@@ -969,7 +969,7 @@ index 0000000..56922a0
 +  val dualW1Bank = RegInit(WumingBank.RD)
 +  val dualW1Data = RegInit(0.U(64.W))
 +
-+  // ---- iterative divide/remainder (m19-chipyard-005) ----------------------
++  // ---- iterative divide/remainder (m21-chipyard-001) ----------------------
 +  // `div.*`/`rem.*` start the `WumingDiv` restoring loop in `EXEC` and wait in
 +  // `sDiv`; the result is written back in the `done` cycle.  The unit is a
 +  // multi-cycle replacement for the former combinational `/`/`%` (the only
@@ -999,7 +999,7 @@ index 0000000..56922a0
 +  val divW0Bank = RegInit(WumingBank.RD)
 +  val divW0Ft = RegInit(false.B)
 +
-+  // ---- pipelined fused multiply-add (m19-chipyard-007) --------------------
++  // ---- pipelined fused multiply-add (m21-chipyard-002) --------------------
 +  // `ftfma`/`fofma` start the fixed-latency pipeline in `EXEC` and wait in
 +  // `sFma`; the result, its flags and the write-back port are latched with the
 +  // operation (the decode is not re-read at the `done` cycle).  No asynchronous
@@ -1019,7 +1019,7 @@ index 0000000..56922a0
 +  val fmaW0Bank = RegInit(WumingBank.RF)
 +  val fmaW0Ft = RegInit(false.B)
 +
-+  // ---- pipelined add/sub and multiply (m19-chipyard-008) ------------------
++  // ---- pipelined add/sub and multiply (m21-chipyard-003) ------------------
 +  // Same shape as the FMA: `start` in `EXEC`, wait in `sFpAdd`/`sFpMul`, and
 +  // write back in the `done` cycle.  Neither state samples an asynchronous
 +  // source, so the instruction is atomic like `sSwym`.
@@ -1051,7 +1051,7 @@ index 0000000..56922a0
 +  val fpmW0Bank = RegInit(WumingBank.RF)
 +  val fpmW0Ft = RegInit(false.B)
 +
-+  // ---- pipelined integer multiply (m19-chipyard-014) ----------------------
++  // ---- pipelined integer multiply (m21-chipyard-006) ----------------------
 +  // `mul.*` no longer runs in the ALU: the same shape as the FP pipelines, a
 +  // fixed-latency unit started in `EXEC` and written back in its `done` cycle.
 +  // The four forms share the pipeline (one `Latency` for every width/sign), and
@@ -1084,7 +1084,7 @@ index 0000000..56922a0
 +  // multi-cycle path; the wrapper only serves min/max/compare now.
 +  val fpPipeOp = fmaOp || addOp || mulOp
 +
-+  // `m19-chipyard-012`: the conversion family (`isCvt`, and `ftrnd`/`ftsclb`
++  // `m21-chipyard-005`: the conversion family (`isCvt`, and `ftrnd`/`ftsclb`
 +  // through `WumingFpMisc`) is now a real 4-stage pipeline inside the units
 +  // (`WumingFpCvtPipe`), not a `set_multicycle_path` window: 010's MCP anchor
 +  // did not survive `opt_design` (the inlined copy escaped, 011 measured the
@@ -1338,7 +1338,7 @@ index 0000000..56922a0
 +  val rasExecFault = Mux(d.isCall, callRasOf, d.isRet && retRasUf)
 +  val retDeferred = d.isRet && retMem
 +
-+  // m19-chipyard-039: narrow the element address.  `memElem < 64` and
++  // m21-chipyard-015: narrow the element address.  `memElem < 64` and
 +  // `memWidthLat <= 3`, so the element offset is < 512 (9 bits): only the low
 +  // 12 bits of `memBase` can carry, and the high 52 bits of the element
 +  // address are `memBase(63,12)` plus that one carry.  The beat compare is
@@ -1477,7 +1477,7 @@ index 0000000..56922a0
 +  // `(old & ~mask) | (elem & mask)`.  `lr.o` (memWidthLat 3) stays a plain
 +  // 64-bit write.
 +  val lrNarrowW0 = memElemWrite && memAux === 1.U && memWidthLat =/= 3.U
-+  // m19-chipyard-023: `lrOld` was read in `sDec`; nothing writes the
++  // m21-chipyard-011: `lrOld` was read in `sDec`; nothing writes the
 +  // destination before this instruction's write-back, so the merge is exact.
 +  val memLdElemNarrow =
 +    (lrOld & ~memElemValueMask) | (memLdElem & memElemValueMask)
@@ -1490,7 +1490,7 @@ index 0000000..56922a0
 +  // read on the r0 port and the class bits are written through w0.
 +  val fpClassify = Module(new WumingClassify)
 +  fpClassify.io.isFo := Mux(state === sCls, clsFo, d.clsFo)
-+  // m19-chipyard-023: the element held by `loopData` (see the operand read).
++  // m21-chipyard-011: the element held by `loopData` (see the operand read).
 +  fpClassify.io.in := loopData
 +
 +  // ---- format conversions (m12-chipyard-012) ------------------------------
@@ -1519,7 +1519,7 @@ index 0000000..56922a0
 +  fpArith.io.mode := WumingRoundMode.fromFcsr(fcsr.io.mode)
 +  fpArith.io.a := srcA
 +  fpArith.io.b := srcB
-+  // m19-chipyard-047: this unit ignores `c` (only `a`/`b` are used); the
++  // m21-chipyard-021: this unit ignores `c` (only `a`/`b` are used); the
 +  // former `readCLat` register existed solely for the semi third operand,
 +  // which is now read in `sExec` straight into `semiArg`.
 +  fpArith.io.c := 0.U(64.W)
@@ -1566,7 +1566,7 @@ index 0000000..56922a0
 +  // `m16-chipyard-020`: an asynchronous delivery taken at this instruction
 +  // boundary must not let the fetched instruction commit anything (write-back,
 +  // cfx write strobe, FP flags, reservation flag).
-+  // m19-chipyard-017: the instruction boundary is `sDec` (nothing has executed
++  // m21-chipyard-008: the instruction boundary is `sDec` (nothing has executed
 +  // yet); `sExec` still samples once so an interrupt that arrives between the
 +  // decode and execution stages is not delayed past this instruction.  Both
 +  // points are taken before any architectural write, so either is exact.
@@ -1638,10 +1638,10 @@ index 0000000..56922a0
 +  val fmaW0 = state === sFma && fma.io.done
 +  val fpaW0 = state === sFpAdd && fpa.io.done
 +  val fpmW0 = state === sFpMul && fpm.io.done
-+  // `m19-chipyard-014`: integer multiply done.
++  // `m21-chipyard-006`: integer multiply done.
 +  val mulW0 = state === sMul && imul.io.done
 +  val mulW1 = mulW0 && mulW1En
-+  // `m19-chipyard-012`: the conversion family's last pipeline cycle.
++  // `m21-chipyard-005`: the conversion family's last pipeline cycle.
 +  val cvtW0 = cvtLast
 +  // `m19-chipyard-013`: second write of a dual `rrrr` destination.
 +  val dualW0 = state === sDual
@@ -1717,7 +1717,7 @@ index 0000000..56922a0
 +  // rrrr: w0 = high half (w0Sel = 1), w1 = low half (m12-005 shape).  When
 +  // both destinations are real the second write is deferred to `sDual`
 +  // (rd has a single write port); a `rd0` destination is dropped and costs no
-+  // extra cycle.  `m19-chipyard-014`'s integer multiply uses the same rule.
++  // extra cycle.  `m21-chipyard-006`'s integer multiply uses the same rule.
 +  val dualBothExec = state === sExec && !execFault && !cfxFault && !aluIsSlow &&
 +    !divIsSlow && !imulOp && !asyncTake && d.w1En && d.w0Idx =/= 0.U && d.w1Idx =/= 0.U
 +  val slowDual = state === sSlow && slowW0En && slowW1En &&
@@ -1734,7 +1734,7 @@ index 0000000..56922a0
 +  val w1DataLog = Mux(state === sMul, imul.io.lo, alu.io.lo)
 +
 +  // ---- write-back -> bank-dedicated write ports --------------------------
-+  // `m19-chipyard-016`: the write-back mux and the register-file write port
++  // `m21-chipyard-007`: the write-back mux and the register-file write port
 +  // are separated by one pipeline stage.  Every write that reaches an
 +  // architectural register goes through it: the four arrays (rd/rb/rf/ra), the
 +  // two special registers `rf0` (FCSR) and `ra0` (RAS pointer pair), and the
@@ -1932,7 +1932,7 @@ index 0000000..56922a0
 +  val pfLiveV = VecInit((0 until pfSlots).map(i => pfValid(i) && !pfStale(i)))
 +  val pfLive = PopCount(pfLiveV)
 +  val pfBusy = PopCount(pfValid)
-+  // m19-chipyard-039: `nextBeat + pfLive` (pfLive <= 4) with the same split:
++  // m21-chipyard-015: `nextBeat + pfLive` (pfLive <= 4) with the same split:
 +  // the low half adds, the high half takes the carry, so no 45-bit adder is in
 +  // the prefetch address cone.
 +  private val pfBeatLowSum = nextBeatLow +& pfLive
@@ -2130,7 +2130,7 @@ index 0000000..56922a0
 +    state := sFreq
 +  }
 +
-+  // m19-chipyard-029: a continuation target is at most `fetchDepth + pfSlots`
++  // m21-chipyard-013: a continuation target is at most `fetchDepth + pfSlots`
 +  // beats ahead, so only the low `offLowBits` bits of the beat index need a
 +  // subtract; the high part is a (cheaper) equality test.  `offLowBits` is set
 +  // to 11 (1024 beats = 8 KiB of code), so a target inside the queue/prefetch
@@ -2198,7 +2198,7 @@ index 0000000..56922a0
 +                headBeatValue: UInt = headBeat,
 +                vectorOverride: Option[UInt] = None): Unit = {
 +    val causeId = causeOneHot.pad(64)
-+    // m19-chipyard-046: the monitor and explicit-trap vectors are fixed-select
++    // m21-chipyard-020: the monitor and explicit-trap vectors are fixed-select
 +    // gewu outputs (no `targetSel`/`curCfx` in their cones); `CFXESC` uses the
 +    // current-cfx vector, which the caller passes latched from `sDec`.
 +    val entryVec = vectorOverride.getOrElse(
@@ -2217,7 +2217,7 @@ index 0000000..56922a0
 +    resvValid := false.B
 +    ipNext := entryVec
 +    if (params.useVM) { vx.get.fetchDone := false.B }
-+    // m19-chipyard-029: the commit-cycle exceptions (cfx/trap in `sExec`)
++    // m21-chipyard-013: the commit-cycle exceptions (cfx/trap in `sExec`)
 +    // pass the latched head beat so the entry decision does not start at the
 +    // queue mux; `qHead` cannot move between `sDec` and this point.
 +    continueAt(entryVec, headBeatValue)
@@ -2280,7 +2280,7 @@ index 0000000..56922a0
 +    * count the retirement and continue the fetch stream (or raise the IALIGN
 +    * exception the target address asks for).
 +    *
-+    * `m19-chipyard-016`: this is the *commit* half of `finish`.  It runs in the
++    * `m21-chipyard-007`: this is the *commit* half of `finish`.  It runs in the
 +    * write-back commit cycle (`sWb`) or directly in the producing cycle when
 +    * the instruction writes no register, so a register write and the
 +    * instruction's retirement always happen in the same cycle.
@@ -2295,7 +2295,7 @@ index 0000000..56922a0
 +      // `excp_cause_ip`/`excp_cause_info` carry it (spec/Kaiwu「同步异常进入 hmon（Kaiwu-Tiny）」).
 +      enterHmon(nextIp, (1.U << IALIGN_BIT).pad(64), nextIp)
 +    }.otherwise {
-+      // m19-chipyard-029: the commit reads the latched head beat (see
++      // m21-chipyard-013: the commit reads the latched head beat (see
 +      // `headBeatLat`) so the queue-head mux is not in the commit cone.
 +      continueAt(nextIp, headBeatLat)
 +    }
@@ -2406,12 +2406,12 @@ index 0000000..56922a0
 +      }
 +    }
 +    is(sDec) {
-+      // m19-chipyard-017: fetch, decode and operand read, one stage before
++      // m21-chipyard-008: fetch, decode and operand read, one stage before
 +      // execution.  The word comes out of the fetch queue (`qHead` + `ip`'s
 +      // offset), is decoded (`instLive`/`dLive`), the register-file read ports
 +      // are addressed from that decode and the results are registered for
 +      // `sExec`.  The decode-class ILLI/UNDI faults are decided here; the cfx
-+      // address/permission check moved to `sExec` (m19-chipyard-023) and
++      // address/permission check moved to `sExec` (m21-chipyard-011) and
 +      // `/step 3` of the table still runs there on the registered instruction.
 +      when(asyncTakeDec) {
 +        // Instruction boundary: an asynchronous source is delivered before the
@@ -2435,9 +2435,9 @@ index 0000000..56922a0
 +        d := dLive
 +        srcA := srcALive
 +        srcB := readB
-+        // m19-chipyard-029: freeze the queue-head beat for the commit cycle.
++        // m21-chipyard-013: freeze the queue-head beat for the commit cycle.
 +        headBeatLat := headBeat
-+        // m19-chipyard-029: latch the escape decision/target (registered cfx
++        // m21-chipyard-013: latch the escape decision/target (registered cfx
 +        // state) so the commit cycle does not start at `curCfx`.
 +        escLegalLat := dLive.isEscape && gewu.io.escapeLegal
 +        escTargetLat := gewu.io.escapeTarget
@@ -2460,7 +2460,7 @@ index 0000000..56922a0
 +        fifoFlush := true.B
 +        state := sFreq
 +      }.elsewhen(cfxFault) {
-+        // m19-chipyard-023: the cfx authority/validity check runs one cycle
++        // m21-chipyard-011: the cfx authority/validity check runs one cycle
 +        // after the former `sDec` point, on the registered instruction.  It
 +        // stays ahead of every cfx side effect: the `d.isCfx2` branch below
 +        // never runs (no write strobe, no TLB/cache command), so the
@@ -2481,7 +2481,7 @@ index 0000000..56922a0
 +            headBeatValue = headBeatLat)
 +        }
 +      }.elsewhen(d.isTrap) {
-+        // m19-chipyard-046: latch the handoff target's denial; `sTrap` must not
++        // m21-chipyard-020: latch the handoff target's denial; `sTrap` must not
 +        // re-derive it from `curCfx` in its entry/flush cycle.
 +        trapDeniedLat := gewu.io.trapDenied
 +        // Every `trap` enters sTrap; the semihosting window (immu18[17:8] ==
@@ -2491,7 +2491,7 @@ index 0000000..56922a0
 +        // immediate holds only the tag.  rd16 arrives on the r0 read port (see
 +        // WumingDecoder), the parameter pointer rb16 on r2.
 +        semiOp := srcA(7, 0)
-+        // m19-chipyard-047: the C slot is read here (the port is free in
++        // m21-chipyard-021: the C slot is read here (the port is free in
 +        // `sExec` for a semi) instead of in `sDec`.
 +        semiArg := readC
 +        semiPc := ip
@@ -2535,7 +2535,7 @@ index 0000000..56922a0
 +        fpmW0Ft := d.w0Ft
 +        state := sFpMul
 +      }.elsewhen(imulOp) {
-+        // Pipelined integer multiply (m19-chipyard-014): the unit was started
++        // Pipelined integer multiply (m21-chipyard-006): the unit was started
 +        // this cycle; the write-back fields of both `rd` halves are latched
 +        // with it, because `sMul` only re-reads them when `done` arrives.
 +        mulW0Idx := d.w0Idx
@@ -2547,7 +2547,7 @@ index 0000000..56922a0
 +        mulW1Bank := d.w1Bank
 +        state := sMul
 +      }.elsewhen(cvtOp) {
-+        // `m19-chipyard-012`: the conversion family is a 4-stage pipeline; the
++        // `m21-chipyard-005`: the conversion family is a 4-stage pipeline; the
 +        // operands stay in place while `sFpCvt` counts down and the write-back
 +        // and the flags happen in its last cycle.
 +        cvtCycle := 0.U
@@ -2690,7 +2690,7 @@ index 0000000..56922a0
 +        // current cfx's `cg5 rc3` and writes `rc2` whole-word into the target
 +        // monitor's `cg15 rc2`.  All checks and the restore live in `gewu`.
 +        gewu.io.escape.valid := true.B
-+        // m19-chipyard-029: the decision and target were latched at the
++        // m21-chipyard-013: the decision and target were latched at the
 +        // `sDec`->`sExec` boundary (all their inputs are registered cfx state),
 +        // so this branch does not start at `curCfx` in the commit cycle.
 +        when(!escLegalLat) {
@@ -3202,7 +3202,7 @@ index 0000000..56922a0
 +      finish(ip + 4.U)
 +    }
 +    is(sWb) {
-+      // `m19-chipyard-016`: write-back commit cycle.  The stage registers drive
++      // `m21-chipyard-007`: write-back commit cycle.  The stage registers drive
 +      // the register-file / FCSR / RAS ports this cycle; the instruction
 +      // retires here, so an asynchronous source is only sampled at the next
 +      // instruction boundary (`sExec`/`sFreq`) — never with a write in flight.
@@ -3231,7 +3231,7 @@ index 0000000..56922a0
 +      when(fpm.io.done) { finish(ip + 4.U) }
 +    }
 +    is(sMul) {
-+      // Pipelined integer multiply (m19-chipyard-014): `done` is the last
++      // Pipelined integer multiply (m21-chipyard-006): `done` is the last
 +      // stage.  The high/low halves share the single rd write port, so a
 +      // dual `mul.uo`/`mul.so` with two real destinations writes the first
 +      // half here and the second in `sDual` (m19-chipyard-013).  Like
@@ -3303,12 +3303,12 @@ index 0000000..56922a0
 +  }
 +  qHead := qHead + fifoPop(ptrBits - 1, 0)
 +  when(fifoPush && !fifoFlush) {
-+    // m19-chipyard-039: pushBeat === nextBeat (assert below); increment low12, carry high
++    // m21-chipyard-015: pushBeat === nextBeat (assert below); increment low12, carry high
 +    nextBeatLow := nextBeatLow + 1.U
 +    nextBeatHigh := Mux(nextBeatLow === ((1 << nbLowBits) - 1).U,
 +      nextBeatHigh + 1.U, nextBeatHigh)
 +  }
-+  // m19-chipyard-038 (plan B): write the free slot every cycle while the queue
++  // m21-chipyard-014 (plan B): write the free slot every cycle while the queue
 +  // is not full, so the deep push/flush cone is not in any qBeat/qData clock
 +  // enable (only in `nextBeatReg`).  The free slot `qHead + qCount` is outside
 +  // the valid window, so a write on a non-push cycle is harmless; on a push it
@@ -3323,7 +3323,7 @@ index 0000000..56922a0
 +    qBeat(freeTail) := pushBeat
 +    qData(freeTail) := qDataNow
 +  }
-+  // m19-chipyard-026: the descriptor array is written *every* cycle at the free
++  // m21-chipyard-012: the descriptor array is written *every* cycle at the free
 +  // slot `qHead + qCount`, not only on a push.  The free slot is outside the
 +  // valid window, so a spurious write is harmless (the entry only becomes
 +  // readable after a push has written both `qData` and `qDesc`), and dropping
@@ -3343,7 +3343,7 @@ index 0000000..56922a0
 +    nextBeatLow := ipBeat(nbLowBits - 1, 0)
 +    nextBeatHigh := ipBeat(beatBits - 1, nbLowBits)
 +  }
-+  // m19-chipyard-039: the split push increment assumes the pushed beat is the
++  // m21-chipyard-015: the split push increment assumes the pushed beat is the
 +  // stream's next beat.  Simulation catches any corner that breaks it (a
 +  // silent misalignment would only surface every 4096 beats).
 +  assert(!fifoPush || pushBeat === nextBeat,
@@ -3369,7 +3369,7 @@ index 0000000..56922a0
 +  // "This cycle commits a cfx register write": `gewu` applies it only when the
 +  // addressed register is writable, so a rejected write stays a precise CFXREG.
 +  // `writeOk` also checks the `cfx_cache_ctrl` operand encoding (`CACHE-14`);
-+  // both the check (in `sExec`, m19-chipyard-023) and the commit pass the
++  // both the check (in `sExec`, m21-chipyard-011) and the commit pass the
 +  // registered operand, so the check sees the same value as before (the
 +  // instruction's own operand) and the fetch-queue head is off the cone.
 +  gewu.io.wdata := srcA
@@ -3442,13 +3442,13 @@ index 0000000..56922a0
 +  when(state === sSwym && swymLeft === 0.U) {
 +    printf(p"WumingCore: swym-done ip=0x${Hexadecimal(ip(47, 0))} n=${swymN} cycle=${cycles}\n")
 +  }
-+  // m19-chipyard-016: the write-back commit cycle (exactly one per instruction
++  // m21-chipyard-007: the write-back commit cycle (exactly one per instruction
 +  // that writes a register).  `wb-apply` names the destination so the per-class
 +  // cycle measurements can be taken from the same trace as the other markers.
 +  when(state === sWb) {
 +    printf(p"WumingCore: wb-apply ip=0x${Hexadecimal(ip(47, 0))} rd=${wbRdEn}/${wbRdIdx} rb=${wbRbEn}/${wbRbIdx} rf=${wbRfEn}/${wbRfIdx} ra=${wbRaEn}/${wbRaIdx} fcsr=${wbFcsrEn} ra0=${wbRa0En} rasop=${wbRasOp} cycle=${cycles}\n")
 +  }
-+  // m19-chipyard-005: start/done of the iterative divide/remainder.  The
++  // m21-chipyard-001: start/done of the iterative divide/remainder.  The
 +  // instruction's cost is `div-done.cycle - div.cycle + 1` (the start cycle is
 +  // the `EXEC` cycle, the done cycle is the `sDiv` write-back cycle).
 +  when(state === sExec && divIsSlow && !execFault && !cfxFault && !asyncTake) {
@@ -3468,7 +3468,7 @@ index 0000000..56922a0
 +  when(state === sExec && d.isFpSlow && !execFault && !cfxFault) {
 +    printf(p"WumingCore: fpslow ip=0x${Hexadecimal(ip(47, 0))} kind=${d.fpSlowKind} fo=${d.fpFo} start cycle=${cycles}\n")
 +  }
-+  // m19-chipyard-007: start/done of the pipelined FMA.  The instruction's cost
++  // m21-chipyard-002: start/done of the pipelined FMA.  The instruction's cost
 +  // is `fma-done.cycle - fma.cycle + 1` (start cycle = the `EXEC` cycle).
 +  when(state === sExec && fmaOp && !execFault && !cfxFault && !asyncTake) {
 +    printf(p"WumingCore: fma ip=0x${Hexadecimal(ip(47, 0))} fo=${d.fpFo} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(srcB)} c=0x${Hexadecimal(readC)} mode=${fma.io.mode} cycle=${cycles}\n")
@@ -3476,7 +3476,7 @@ index 0000000..56922a0
 +  when(fmaW0) {
 +    printf(p"WumingCore: fma-done ip=0x${Hexadecimal(ip(47, 0))} fo=${!fmaW0Ft} result=0x${Hexadecimal(fma.io.out)} flags=0x${Hexadecimal(fma.io.flags)} cycle=${cycles}\n")
 +  }
-+  // m19-chipyard-008: start/done of the pipelined add/sub and multiply.
++  // m21-chipyard-003: start/done of the pipelined add/sub and multiply.
 +  when(state === sExec && addOp && !execFault && !cfxFault && !asyncTake) {
 +    printf(p"WumingCore: fpadd ip=0x${Hexadecimal(ip(47, 0))} fo=${d.fpFo} sub=${d.fpKind === WumingFPArithOp.SUB} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(srcB)} mode=${fpa.io.mode} cycle=${cycles}\n")
 +  }
@@ -3492,7 +3492,7 @@ index 0000000..56922a0
 +  when(state === sFpSlow && fpSlow.io.done) {
 +    printf(p"WumingCore: fpslow-done ip=0x${Hexadecimal(ip(47, 0))} kind=${d.fpSlowKind} out=0x${Hexadecimal(fpSlow.io.out)} flags=0x${Hexadecimal(fpSlow.io.flags)} cycle=${cycles}\n")
 +  }
-+  // m19-chipyard-014: start/done of the pipelined integer multiply.  The
++  // m21-chipyard-006: start/done of the pipelined integer multiply.  The
 +  // instruction's cost is `mul-done.cycle - mul.cycle + 1` (start cycle = the
 +  // `EXEC` cycle), and it is the same for every width/sign form.
 +  when(state === sExec && imulOp && !execFault && !cfxFault && !asyncTake) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared plumbing for the `tools/chipyard/{fma,mul}` probes (m19-chipyard-007).
+"""Shared plumbing for the `tools/chipyard/{fma,mul}` probes (m21-chipyard-002).
 
 The probes are Kaiwu-Tiny images that write one 8-byte slot per measured value
 into a result buffer; the harness prints the buffer through the semihosting

@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala
 new file mode 100644
-index 0000000..4fa5c5e
+index 0000000..8f37b03
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala
 @@ -0,0 +1,258 @@
@@ -9,8 +9,8 @@ index 0000000..4fa5c5e
 +// DADAO integer ALU (m12-chipyard-005, extended by m12-chipyard-010).
 +//
 +// Combinational, one operation per instruction (except `div.*`/`rem.*`, which
-+// run in the iterative `WumingDiv` unit since m19-chipyard-005, and `mul.*`,
-+// which run in the pipelined `WumingMul` unit since m19-chipyard-014).  Semantics are
++// run in the iterative `WumingDiv` unit since m21-chipyard-001, and `mul.*`,
++// which run in the pipelined `WumingMul` unit since m21-chipyard-006).  Semantics are
 +// taken from spec/SimRISC-04 (64-bit data operations), spec/SimRISC-05 (64-bit
 +// address operations), spec/SimRISC-08/09/10 (32/16/8-bit data operations) and
 +// spec/SimRISC-12「位扫描与位计数 ctlz/cttz/ctpop（orri 格式）」 (bit scan / bit count); nothing is borrowed from RISC-V:
@@ -18,7 +18,7 @@ index 0000000..4fa5c5e
 +//   * arithmetic on the `rrrr` dual-destination forms produces a full 128-bit
 +//     result: `hi` is the carry/borrow (unsigned variants) or the high 64 bits
 +//     (signed variants); `lo` is the low 64 bits.  (`mul.uo`/`mul.so` form
-+//     their product in `WumingMul`, m19-chipyard-014; the rules are the same.)
++//     their product in `WumingMul`, m21-chipyard-006; the rules are the same.)
 +//   * narrow (byte/wyde/tetra) results are written with the value semantics of
 +//     the manual: zero/sign extension of the narrow result to all 64 bits.
 +//   * div/rem use the spec's fixed values for divide-by-zero and for the
@@ -131,10 +131,10 @@ index 0000000..4fa5c5e
 +  val subS  = (a128s - b128s)(127, 0).asUInt
 +
 +  // ---- 128-bit multiply and narrow multiply -----------------------------
-+  // `m19-chipyard-014`: the products are NOT here any more.  `mul.uo`/`mul.so`
++  // `m21-chipyard-006`: the products are NOT here any more.  `mul.uo`/`mul.so`
 +  // and the narrow `mul.{u,s}{w,t,b}` run in the pipelined `WumingMul` unit
 +  // (the ALU's 64x64 `*` was the 30.751 ns register-file write cone of
-+  // `m19-chipyard-012`: four cascaded `DSP48E1` on one combinational path).
++  // `m21-chipyard-005`: four cascaded `DSP48E1` on one combinational path).
 +
 +  // ---- carry-less multiply (clmul.o) -----------------------------------
 +  // sum over i of (b[i] ? a << i : 0) with XOR between the terms: bit i of b
@@ -145,7 +145,7 @@ index 0000000..4fa5c5e
 +  }.reduce(_ ^ _)
 +
 +  // ---- divide / remainder ----------------------------------------------
-+  // `div.*`/`rem.*` are NOT combinational here (m19-chipyard-005): the
++  // `div.*`/`rem.*` are NOT combinational here (m21-chipyard-001): the
 +  // iterative `WumingDiv` unit owns them, the core starts it in `EXEC` and
 +  // writes its result back in `sDiv`.  Keeping a `/` or `%` in this box would
 +  // put the 64-bit divide back on the EXEC critical path.
@@ -228,8 +228,8 @@ index 0000000..4fa5c5e
 +    is(WumingAluOp.SUB128_S) { hi := subS(127, 64); lo := subS(63, 0) }
 +    is(WumingAluOp.CLMUL128) { hi := clmul(127, 64); lo := clmul(63, 0) }
 +    // MUL128_U/MUL128_S/MUL_U/MUL_S are produced by `WumingMul`
-+    // (m19-chipyard-014); DIV_U/DIV_S/REM_U/REM_S by `WumingDiv`
-+    // (m19-chipyard-005).  The ALU leaves `lo`/`hi` at their default 0.
++    // (m21-chipyard-006); DIV_U/DIV_S/REM_U/REM_S by `WumingDiv`
++    // (m21-chipyard-001).  The ALU leaves `lo`/`hi` at their default 0.
 +    is(WumingAluOp.AND)   { lo := io.a & io.b }
 +    is(WumingAluOp.OR)    { lo := io.a | io.b }
 +    is(WumingAluOp.XOR)   { lo := io.a ^ io.b }

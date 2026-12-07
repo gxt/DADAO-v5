@@ -10,7 +10,7 @@
 //   * fire the timer in the same cycle as a synchronous exception entry.  The
 //     source is pending at the first cycle of the entry's +1 commit window, and
 //     the pre-entry monitor mask would still allow it -- so the window lock
-//     (`entryWindow`, m19-chipyard-041) is the only thing that keeps
+//     (`entryWindow`, m21-chipyard-017) is the only thing that keeps
 //     `intr.valid` low until the mask-first write lands;
 //   * assert, on that window cycle, that `intr.valid` is 0, the frame is still
 //     not committed (the registered +1 commit) and the source pending bit is

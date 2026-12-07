@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """check_cycles — per-instruction cycle cost for the FP add/mul/FMA families
-(m19-chipyard-008).
+(m21-chipyard-003).
 
 Two independent measurements of the same images:
 
@@ -90,7 +90,7 @@ DIV_KINDS = ("ftdiv", "fodiv")
 def emit(name, path):
     insn = IMAGES[name]
     body = list(SETUP) + [insn] * REPS
-    P.emit_image(path, ["@@ cycle probe %s (%d reps) - m19-chipyard-008"
+    P.emit_image(path, ["@@ cycle probe %s (%d reps) - m21-chipyard-003"
                         % (name, REPS)], 0, body)
 
 

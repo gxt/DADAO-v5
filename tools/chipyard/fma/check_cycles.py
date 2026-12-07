@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_cycles — per-instruction cycle cost (m19-chipyard-007).
+"""check_cycles — per-instruction cycle cost (m21-chipyard-002).
 
 Two independent measurements of the same images:
 
@@ -76,7 +76,7 @@ TRACE_RE = {
 def emit(name, path):
     insn = IMAGES[name]
     body = list(SETUP) + [insn] * REPS
-    P.emit_image(path, ["@@ cycle probe %s (%d reps) - m19-chipyard-007"
+    P.emit_image(path, ["@@ cycle probe %s (%d reps) - m21-chipyard-002"
                         % (name, REPS)], 0, body)
 
 

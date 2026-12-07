@@ -1,8 +1,8 @@
-# m19-chipyard-044: 100M 合入后关键路径族复查（只读，不做总账）
+# m21-chipyard-018: 100M 合入后关键路径族复查（只读，不做总账）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-038`、`m19-chipyard-039`、`m19-chipyard-041`（均已合入）
+**依赖**：`m21-chipyard-014`、`m21-chipyard-015`、`m21-chipyard-017`（均已合入）
 **可并行分片**：否（合并后的总测量）
 **预估**：2–4 h
 **档位**：大改（复核 ≤60 min）
@@ -70,8 +70,8 @@
 ## 完成区
 
 **测试结果**：`run.sh all` rc=0（045 100/50 各 100 条，family sum=100，WNS 解析通过）；`run.sh inject` rc=0（baseline 0 / injected 1 / restored 0）；主树 `run.sh all` rc=2、非 git 目录 rc=2。未跑功能/门控（只读派单修正，无 RTL 改动）。
-**修改文件**：`.tao/tasks/chipyard/m19-chipyard-044-100M总收敛.md`；运行期证据目录 `m19-chipyard-044/`（`run.sh`/`analyze.py`/`check.py`/`out/`/`logs/`）。
-**验收结果**：045 100M WNS −0.960 / TNS −494.820（1279 failing），50M +2.498 / TNS 0；EXIT=0、FLOW_OK×2；100M worst `qHead[2]→memData[31]` 10.648 ns（2.415/8.233，25 级/CARRY4=2）；50M worst `qBeat_6[0]→memData[61]` 17.413 ns（26 级）。top-100 族表见「结论」；运行期证据 `m19-chipyard-045/{100,50}/out/{timing_summary,top100-full}.rpt`，`out/` 含 per-run family TSV、`final-family-045-100.md`、`diff-vs-standalone.md`。
+**修改文件**：`.tao/tasks/chipyard/m21-chipyard-018-100M总收敛.md`；运行期证据目录 `m21-chipyard-018/`（`run.sh`/`analyze.py`/`check.py`/`out/`/`logs/`）。
+**验收结果**：045 100M WNS −0.960 / TNS −494.820（1279 failing），50M +2.498 / TNS 0；EXIT=0、FLOW_OK×2；100M worst `qHead[2]→memData[31]` 10.648 ns（2.415/8.233，25 级/CARRY4=2）；50M worst `qBeat_6[0]→memData[61]` 17.413 ns（26 级）。top-100 族表见「结论」；运行期证据 `m21-chipyard-019/{100,50}/out/{timing_summary,top100-full}.rpt`，`out/` 含 per-run family TSV、`final-family-045-100.md`、`diff-vs-standalone.md`。
 **新发现/坑**：① 041 完成区/审阅称入口族全消失，但其 `collected/100` 仍有 `d_cfxHa→gewu/entryPrevCfxR/MaskR` 25 条 + `curCfx` 6；045 合并后不在 top-100，不能把「消失」归因于 041 单独。② 038-B 用 Default place，039/041/045 用 AltSpread，数字不可逐项相加。③ 045 的 100M WNS −0.960 比 039 单独 −0.838 差 0.122 ns，但 039 是 `clk_core`、045 是板级 `mmcm_clkout0`（`dut/` 包装），非同一报告口径。④ 045 剩余 78/100 是 curCfx 锥，22/100 是 qHead→memData；038 的 per-entry CE 只清 qData/qBeat CE，未覆盖 curCfx 预取控制。
 **遗留问题**：总 WNS ≥0 判定与后续切法立项不在本任务；`gewu/curCfx→pfBeatV/nextBeatHigh` 与 `qHead→memData` 的 RTL 方案待主会话决定；功能/周期/门控未执行（只读派单）。
 
@@ -93,7 +93,7 @@
 ### 第 1 轮 reviewer 验收（2026-12-07）
 
 **重跑（全部本人实跑，rc 为本人所取）**
-1. 仓库根执行运行期证据目录 `m19-chipyard-044/` 内 `run.sh all` ⇒ **rc=0**（65 CHECK 全 PASS / 0 FAIL，12 个 run 各 paths=100、family sum=100）；同目录 `run.sh inject` ⇒ **rc=0**（baseline rc=0 / injected rc=1 / restored rc=0）。
+1. 仓库根执行运行期证据目录 `m21-chipyard-018/` 内 `run.sh all` ⇒ **rc=0**（65 CHECK 全 PASS / 0 FAIL，12 个 run 各 paths=100、family sum=100）；同目录 `run.sh inject` ⇒ **rc=0**（baseline rc=0 / injected rc=1 / restored rc=0）。
 2. 主工作树 cwd 执行同一 `run.sh all` ⇒ `refusing to run in the main worktree` **rc=2**；非 git 目录执行 ⇒ `run.sh: not a git tree` **rc=2**。
 3. 族表直读（045 `top100-full.rpt` 本人按 Destination 重数 100 条）：`pfBeatV` 52（`_0` 35 + `_1` 17）、`memData` 22、`nextBeatHigh` 17、`qBeat` 6、`state` 3（含 `state_reg[0]_rep`）＝100；逐块核 worst：memData −0.960 / 10.648 ns（2.415/8.233、25 级、CARRY4=2）、pfBeatV −0.905（1.650/9.036、23 级、CARRY4=2）、nextBeatHigh −0.836、qBeat −0.827、state −0.769（1.917/8.561、24 级、CARRY4=4）——与任务书表逐格一致；源族现场重算 `qHead×22`、`gewu/curCfx_reg[4]×52/17/6/3` 一致。
 4. WNS/TNS/failing：045-100 `-0.960 / -494.820 / 1279`、045-50 `2.498 / 0.000 / 0`；`vivado_*.EXIT`=0、`FLOW_OK freq=100` 与 `freq=50`；两档 Path Group `mmcm_clkout0`、跨域 0；045 `directives synth=default place=AltSpreadLogic_high route=Default`。

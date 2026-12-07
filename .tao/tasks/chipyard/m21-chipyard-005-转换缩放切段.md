@@ -1,8 +1,8 @@
-# m19-chipyard-012: FP 转换/缩放的切段（替代 MCP），移出 rf 写数据锥
+# m21-chipyard-005: FP 转换/缩放的切段（替代 MCP），移出 rf 写数据锥
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-010`、`m19-chipyard-011`
+**依赖**：`m21-chipyard-004`、`m19-chipyard-011`
 **可并行分片**：否
 **预估**：8–16 h
 **档位**：大改
@@ -17,13 +17,13 @@
 - C（2R2W）：−27.704（更差）、LUT 91863
 - D（2R1W）：−25.628、LUT 87296（−8771）；worst 35.3，fcsr_cone 157 + write_sel
 
-结论：降端口只能换来 **1.2–1.6 ns**，真正的锥是 **FCSR 逻辑 + FP 缩放/舍入（`fp_scale_round`）**——也就是 `m19-chipyard-010` 用 MCP 处理的那批转换/缩放逻辑。`opt_design` 把它们内联进 `rf/fcsr` 的写数据路径，MCP 锚在原实例上，副本逃逸，于是仍按单拍计时（requirement 10 ns）。
+结论：降端口只能换来 **1.2–1.6 ns**，真正的锥是 **FCSR 逻辑 + FP 缩放/舍入（`fp_scale_round`）**——也就是 `m21-chipyard-004` 用 MCP 处理的那批转换/缩放逻辑。`opt_design` 把它们内联进 `rf/fcsr` 的写数据路径，MCP 锚在原实例上，副本逃逸，于是仍按单拍计时（requirement 10 ns）。
 
 ## 目标
 
 1. 把转换/缩放族（`INToRecFN`/`RecFNToIN`/`F2F`/`sclb` 及 FCSR 舍入/标志更新）从 **MCP** 改为 **切段**（2–4 级，按实测每级 ≤8 ns），让它们不再以整块组合逻辑落在 rf 写数据锥上。
 2. 若 FCSR 的舍入/标志逻辑本身就在写路径上，同样切段或把它移出写路径（在 done 拍单独更新）。
-3. 保留 `m19-chipyard-010` 的功能语义（转换结果、舍入方向、NaN/溢出/标志），只改实现方式与周期。
+3. 保留 `m21-chipyard-004` 的功能语义（转换结果、舍入方向、NaN/溢出/标志），只改实现方式与周期。
 4. 复测 50/100 MHz；若 100 MHz 仍不过，给出剩余锥（预期转向 `decode_gewu`/写选择）与缺口。
 5. 端口方案（B 或 D）留作本任务之后的独立一步，不与本任务混做。
 
@@ -38,7 +38,7 @@
 
 ## 约束
 
-独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m19-chipyard-012` 的私有树，共享树只读；综合派 `server207/208`、`zzx202`（两档并行），跑完清临时目录并核对无残留 Vivado；完成区不写具体 `.work/**` 路径。
+独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m21-chipyard-005` 的私有树，共享树只读；综合派 `server207/208`、`zzx202`（两档并行），跑完清临时目录并核对无残留 Vivado；完成区不写具体 `.work/**` 路径。
 
 ## 审阅记录
 

@@ -1,13 +1,13 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPTimingHarness.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPTimingHarness.scala
 new file mode 100644
-index 000000000..3f08953e9
+index 000000000..d2cd765b7
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPTimingHarness.scala
 @@ -0,0 +1,260 @@
 +// See LICENSE for license information.
 +//
 +// Bench-only reg-to-reg wrappers for the independent delay measurements of
-+// m19-chipyard-010 (FP compare / min-max / conversion / classify / scaleB).
++// m21-chipyard-004 (FP compare / min-max / conversion / classify / scaleB).
 +// Nothing in the SoC instantiates this file: `WumingFPTimingEmit` writes one
 +// SystemVerilog file per unit, each with input and output registers, so a
 +// standalone synthesis measures the unit's own register-to-register delay

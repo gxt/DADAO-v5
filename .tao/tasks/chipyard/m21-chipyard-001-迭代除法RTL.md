@@ -1,4 +1,4 @@
-# m19-chipyard-005: 迭代移位减除法（B3 多周期）
+# m21-chipyard-001: 迭代移位减除法（B3 多周期）
 
 **模块**：chipyard
 **项目里程碑**：M21
@@ -40,7 +40,7 @@
 
 ## 约束
 
-独立 `git worktree`；**不提交 git**；组件构建在 `tools/infra/private_source.sh chipyard m19-chipyard-005` 的私有树里做，**共享 `.work/source/chipyard` 只读**；综合/实现可派 `server207/208`、`zzx202`；完成区不写具体 `.work/**` 路径。
+独立 `git worktree`；**不提交 git**；组件构建在 `tools/infra/private_source.sh chipyard m21-chipyard-001` 的私有树里做，**共享 `.work/source/chipyard` 只读**；综合/实现可派 `server207/208`、`zzx202`；完成区不写具体 `.work/**` 路径。
 
 ## 完成区
 

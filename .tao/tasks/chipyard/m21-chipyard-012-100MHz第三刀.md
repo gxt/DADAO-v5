@@ -1,14 +1,14 @@
-# m19-chipyard-026: 100 MHz 收敛第三刀（拆译码拍/后译码拍读口 mux，dLive 退出后译码读路径）
+# m21-chipyard-012: 100 MHz 收敛第三刀（拆译码拍/后译码拍读口 mux，dLive 退出后译码读路径）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-023`（已验证，100 MHz 两刀合入）、`m19-chipyard-017`（译码/操作数读切段，读口共享 mux 的引入者）、**`m19-chipyard-027`（RAS 读口收敛，必须先做）**
+**依赖**：`m21-chipyard-011`（已验证，100 MHz 两刀合入）、`m21-chipyard-008`（译码/操作数读切段，读口共享 mux 的引入者）、**`m19-chipyard-027`（RAS 读口收敛，必须先做）**
 **可并行分片**：是（**用户 2026-12-04 裁定：可与其它 chipyard 任务并行**）。并行按「文件/补丁不相交」切片：本刀改 `WumingCore`/`WumingRegFile` 读口 mux，可与 `028`（testchipip uart.cc）、`022`（TSI）、`025`（power/BootROM）并行；同文件冲突时后完成者 rebase 并重导出补丁
 **预估**：16–24 h
 **档位**：大改
 **状态**：已验证
 
-## 背景（023 落地后的 routed 实测，见 `m19-chipyard-023` 完成区与证据 top_paths.rpt）
+## 背景（023 落地后的 routed 实测，见 `m21-chipyard-011` 完成区与证据 top_paths.rpt）
 
 - 100 MHz 最坏 **WNS −3.455**（ETO 布局；AltSpread −3.611），TNS −9563.8；50 MHz **+1.627** 已收敛。
 - 剩余锥：**55/47 条** top-100 落在 `qHead/qBeat → dLive → rIdx(2) → RF 读 → memData`（stm 元素打包，13.34–13.50 ns、route ≈ 80%）；另有少量 `srcA`（sDec 操作数读，#10，−3.53）等。`wb*Data` 端点已 0；fpSlow 段 A/B/C/D 全部 <10 ns。
@@ -83,7 +83,7 @@
 
 ## 约束
 
-独立 `git worktree`（分支 = 任务号）；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m19-chipyard-026` 的私有树，共享树只读；综合按 `§5c`；完成区不写具体 `.work/**` 路径；**同一组件（chipyard）同一时刻单写者**（开工前确认 `m19-chipyard-024` 已合入、无其它 chipyard 任务在跑）。
+独立 `git worktree`（分支 = 任务号）；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m21-chipyard-012` 的私有树，共享树只读；综合按 `§5c`；完成区不写具体 `.work/**` 路径；**同一组件（chipyard）同一时刻单写者**（开工前确认 `m19-chipyard-024` 已合入、无其它 chipyard 任务在跑）。
 
 ## 节点使用与槽位约定
 

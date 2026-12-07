@@ -193,7 +193,7 @@ chipyard 时序任务（`m19-chipyard-015` 起的 `func` 判据）不跑全部 `
   `from inst_representative import load`。
 - 清单只决定「跑哪些镜像」，不携带期望值；每个镜像的期望仍内联在 `.S`，由 `spec/`
   独立派生（见上「汇编载体」）。
-- `m19-testcases-008`在既有 45 张后补 4 张异常类图，使 `m19-chipyard-017`
+- `m19-testcases-008`在既有 45 张后补 4 张异常类图，使 `m21-chipyard-008`
   的 `sDec` 两段异常判定（ILLI/UNDI/CFXREG/CFXPERM）进入固定回归：
   `fence_ciii_cfx.S`（ILLI）、`undi_reserved.S`（UNDI）、`cfx2rc_crrr_cfx.S`
   （CFXREG）、`cfxreg_deny_cfxperm.S`（CFXPERM）。

@@ -2,7 +2,7 @@
 
 **模块**：chipyard
 **项目里程碑**：M19
-**依赖**：`m19-chipyard-009`、`m19-chipyard-008`
+**依赖**：`m19-chipyard-009`、`m21-chipyard-003`
 **可并行分片**：否
 **预估**：2–4 h
 **档位**：小改
@@ -38,7 +38,7 @@
 
 ## 待裁定
 
-**端口方案（B/D）与 `m19-chipyard-012` 一起做，还是分开？**
+**端口方案（B/D）与 `m21-chipyard-005` 一起做，还是分开？**
 
 - 数据：B（3R1W）比同代 3R2W 省 5247 LUT、换 **+1.745 ns**；D（2R1W）省 11497 LUT、换 **+1.435 ns**；C（2R2W）不换 WNS。100 MHz 缺口仍有 ~25 ns，端口不是收敛手段；若目标是 LUT（47% → 42%）或后续更小器件，B/D 才有独立价值。
 - 一起做：012 处理 FCSR/fp_scale_round 时顺带降端口，一次综合看组合效果；代价是两者的收益混在一起，且 B/D 要求双写/三读指令加拍，需同步改周期契约与 gem5/chipyard。
@@ -59,7 +59,7 @@
 - 对同代控 CF：B **+1.745 ns / −5247 LUT**；D **+1.435 ns / −11497 LUT**；C **−0.641 ns / −6930 LUT**
 - 对 A（跨代，含 m20-chipyard-003 的 `GewuFile` 改动）：B +1.556 / −2521；D +1.246 / −8771；C −0.830 / −4204；CF −0.189 / +2726
 - B/C/D 与 CF 的 gen-collateral 只差 `WumingCore.sv`（md5 各异），端口改动真实生效；LUT 排序 D<C<B<CF，与 009「D 省最多」一致（B/C 在 SoC 级互换：C 保留双写口的解码/FF 开销）
-**结论**：端口只能换 **1.2–1.7 ns**（写口有效、读口无效）；真锥仍是 `FCSR+fp_scale_round`（worst 路 route 占 76–82%、73–103 级，起点 `qBeat_*`、终点 `rf/*_reg/D`），须由 `m19-chipyard-012` 处理。
+**结论**：端口只能换 **1.2–1.7 ns**（写口有效、读口无效）；真锥仍是 `FCSR+fp_scale_round`（worst 路 route 占 76–82%、73–103 级，起点 `qBeat_*`、终点 `rf/*_reg/D`），须由 `m21-chipyard-005` 处理。
 **可达 FAIL**：CF 臂即反例（r2 接回真实端口 ⇒ 净效果为零，`WumingCore.sv` md5 与未改动源相同）；`inject.py` 再把 CF 数字换成 C 的 ⇒ 3 条 LUT 断言红、还原回绿。
 **新发现/坑**：① B/C/D/CF 的 netlist 生成于 23:03，夹在 A（16:30）与本次之间的是 **m20-chipyard-003**（11-29 16:56 合入，`GewuFile.scala.patch` 新增 `asyncIntrMask`），不是 010（010 当晚 23:02 才派单、次日 03:24 才提交，不在 master，且不碰 `GewuFile`）；表现为 +2726 LUT / −0.189 ns，故「对 A」的表会把 003 算进端口收益，已改以同代 CF 为控（A 的 md5 只锁 `WumingCore/DigitalTop/WumingRegFile` 三个文件，未含 `GewuFile`，正是漏检原因）。② Vivado 再次启动会把旧 `vivado.log` 轮转为 `vivado_<pid>.backup.log`，CF 的 `FLOW_OK` 与 stage times 在轮转文件里（检查/解析脚本已按 `vivado*.log` 取）；`collected/CF/logs/driver.log` 的 `Terminated` 是 01:06 那次中断尝试的残留，与 03:45 完成的 `EXIT=0` 无关。③ `variants.py` 的 “byte-identical to A” 实指「与未改动的输入源相同」，不等于与 008 的 A 同代，措辞易误读。
 **遗留问题**：无判据缺口；AR 臂为上一轮已跑完未 collect（节点 `EXIT=0`、10208 s），本轮回补。建议另立小改修正 `variants.py` 的日志措辞（本任务不动证据生成器）。

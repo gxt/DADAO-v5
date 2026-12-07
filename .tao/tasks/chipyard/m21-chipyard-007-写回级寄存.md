@@ -1,8 +1,8 @@
-# m19-chipyard-016: 写回级寄存（rf 写数据/写使能前插一拍）
+# m21-chipyard-007: 写回级寄存（rf 写数据/写使能前插一拍）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-013`、`m19-chipyard-014`、`m19-chipyard-006`
+**依赖**：`m19-chipyard-013`、`m21-chipyard-006`、`m19-chipyard-006`
 **可并行分片**：否
 **预估**：8–16 h
 **档位**：大改
@@ -39,7 +39,7 @@
 
 ## 约束
 
-独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m19-chipyard-016` 的私有树，共享树只读；综合按 `§5c`；完成区不写具体 `.work/**` 路径。
+独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m21-chipyard-007` 的私有树，共享树只读；综合按 `§5c`；完成区不写具体 `.work/**` 路径。
 
 ## 合并顺序
 
@@ -110,7 +110,7 @@
 1. `changelog.md`「状态数 22 → 23」与源码不符（实测 26 → 27；完成区「Enum 26→27」正确）
 2. `changelog.md`「43 个代表例 + 零号探针（44/44）」与实测 45+1=46 不符（完成区「46/46」正确）
 3. 完成区「综合判据 8/10」：实测 flowcheck 2 + `check.py` 9 = 11 项、9 绿 2 红（两条 WNS）
-4. `top_paths.py` 产物标题仍写「m19-chipyard-014…」、页脚仍称「Every endpoint is the register-file write port (`rf`)」，与本次 top-100（0 个 rf 端点）矛盾
+4. `top_paths.py` 产物标题仍写「m21-chipyard-006…」、页脚仍称「Every endpoint is the register-file write port (`rf`)」，与本次 top-100（0 个 rf 端点）矛盾
 5. 私有树（综合与功能基线）切于 015 合入前、**不含 015 的 Tiny 配置瘦身**（`DadaoConfigs` 无 `WithDadaoNoAtomicNoInterrupts`）⇒ 两档时序刻画的是 016 单独，合并后未复测（任务书写明两者可任意顺序合入，故不阻断）
 
 **判决**：**Accepted** —— 验收命令块在我自己的重跑下全绿（`check` 的两条 WNS 红是真实测量结果、非链路故障），RTL / 功能等价 / 周期 / 综合 / 注入还原 / 合并面 / 约束逐条核过；5 条 findings 均为文档级与披露项，不改判。

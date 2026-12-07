@@ -1,13 +1,13 @@
-# m19-chipyard-038: 100M 前端控制族收敛（per-entry CE / valid+!qFull）
+# m21-chipyard-014: 100M 前端控制族收敛（per-entry CE / valid+!qFull）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-029`（控制转移重排 v9，合入后作为 base）
-**可并行分片**：否（与 `m19-chipyard-039` 同改 `WumingCore.scala.patch`，合并串行）
+**依赖**：`m21-chipyard-013`（控制转移重排 v9，合入后作为 base）
+**可并行分片**：否（与 `m21-chipyard-015` 同改 `WumingCore.scala.patch`，合并串行）
 **预估**：4–8 h
 **档位**：大改（复核 ≤60 min）
 **状态**：已验证
-**派发条件**：`m19-chipyard-029` 合入
+**派发条件**：`m21-chipyard-013` 合入
 
 ## 背景（用户 2026-12-06 裁定，方案 A）
 
@@ -19,7 +19,7 @@
 
 ## 范围边界（用户 2026-12-06）
 
-038 只做队列写 CE/valid；**同步异常/异步中断入口族交 `m19-chipyard-041`**（+1 拍、先 mask），不要在 038 里混做。
+038 只做队列写 CE/valid；**同步异常/异步中断入口族交 `m21-chipyard-017`**（+1 拍、先 mask），不要在 038 里混做。
 
 
 > **数据口径（2026-12-06）**：029 v9 的 100M −0.702 / 50M +2.913 是 **pre-030** 参考值；本任务在**合并后的 RTL**（含 030）上重新测量，最终 timing 以本任务/后续测量为准。
@@ -33,12 +33,12 @@
    - `qBeat/qData` 在 tail 处按 `!qFull` 写（或 +1 项后无条件写），push 只置 `valid(tail)`、pop 清 `valid(head)`、flush 全清
    - 把 `d_cfxHa/flush` 从 CE 前面拿掉；读口按 valid 检查
 3. **top-100 路径族统计**：按源族/目的族/CE-D/跨域、CARRY4、route 占比分类，给出 A/B 后下一族建议。
-4. **本族收敛**：本任务只负责本族（CE 或 nextBeat/memData）；**总 100 MHz WNS ≥0 由 `m19-chipyard-044` 在合并后统一判定**；50 MHz 不退化（≥ +2.280）。
+4. **本族收敛**：本任务只负责本族（CE 或 nextBeat/memData）；**总 100 MHz WNS ≥0 由 `m21-chipyard-018` 在合并后统一判定**；50 MHz 不退化（≥ +2.280）。
 5. 若 A+B 仍差，记录下一族并交接（不得无界扩大本任务）。
 
 ## 验收（逐条贴真实 rc/输出）
 
-> **验收修订（用户 2026-12-06）**：100 MHz 总目标不再由本任务承担（`m19-chipyard-044` 负责 038+039+041 合并后的总测量与 ≥0 判定）。本任务验收 = **本族收敛**：`d_cfxHa → qData/qBeat/CE` 不再是最坏族；记录本族 100/50 MHz WNS 与 top-100 中 CE 条数；**不要求**单独把总 WNS 推到 ≥0。A/B 结果已够，不再为总目标加新实验。
+> **验收修订（用户 2026-12-06）**：100 MHz 总目标不再由本任务承担（`m21-chipyard-018` 负责 038+039+041 合并后的总测量与 ≥0 判定）。本任务验收 = **本族收敛**：`d_cfxHa → qData/qBeat/CE` 不再是最坏族；记录本族 100/50 MHz WNS 与 top-100 中 CE 条数；**不要求**单独把总 WNS 推到 ≥0。A/B 结果已够，不再为总目标加新实验。
 
 1. 本族收敛：100/50 MHz routed WNS/TNS，top-100 中 `qData/qBeat` CE 条数与最坏路径（源/目的/级数/CARRY4/route）；资源。
 2. 功能：58/58、21 类 delta 表、`trap_semihosting` 5 槽、`trap_ciii_cfx` 8 槽、arch 4、`check_tiny_hmon` 306。
@@ -55,16 +55,16 @@
 
 **测试结果**：功能 **57/57**（54 图 + zero/cfx/ras 探针，0 FAIL；`cfxtrap_deny_cfxperm` 在合并 RTL 为 known-red：本 B sim 与 v9 基线 sim（同私有树、无 B）都跑到 SYS_EXIT code=0，且签名同为比 oracle 多一个 `…0080` 槽；master 基线 sim 则 8M 拍超时（029 reviewer 实测）——非 B 引入，未改 RTL）；21 类周期 **21/21 +0**；`trap_semihosting` 5 槽 / `trap_ciii_cfx` 8 槽 PASS；arch **4/4** PASS（本任务私有 Vast sim，canonical BootROM guard OK）；`check_tiny_hmon` **306** PASS；`arith/fma/mul/fpcvt/div` 0 FAIL。
 **修改文件**：`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala.patch`、`components/chipyard/changelog.md`、本任务书。**未提交 git、未接板。**
-**验收结果**（同 flow、同节点 server207，**Default place**（实测；非 AltSpread，与 023/026/029/039/041 的 AltSpread 数字不可直接比较）+ 默认 route；证据目录 `m19-chipyard-038/collected/`）：
+**验收结果**（同 flow、同节点 server207，**Default place**（实测；非 AltSpread，与 023/026/029/039/041 的 AltSpread 数字不可直接比较）+ 默认 route；证据目录 `m21-chipyard-014/collected/`）：
 - **本族收敛（交付 B：自由槽写 + `!qFull` 门）**：100 MHz top-100 中 `qData/qBeat` CE **0 条**、`d_cfxHa` 源仍 40 条但端点已变为 `nextBeatReg/D`（−1.824）；`d_cfxHa → qData/qBeat/CE` 不再出现。50 MHz 队列 CE 也 **0 条**（CE 端点是入口族 `trapNum/syncNum` 48 条）。
 - **100 MHz：WNS −1.831 / TNS −1786.6**；worst `memElem_reg[4] → memData_reg[60]` 11.541 ns（logic 3.454 / route 8.087 = 70.1%），39 级，CARRY4=18；LUT 67,127 / FF 37,882 / BRAM36 64 / DSP 38。
 - **50 MHz：WNS +2.420 / TNS 0**；worst `d_cfxHa_reg[3] → nextBeatReg_reg[42]/D` 17.235 ns（logic 2.857 / route 14.378 = 83.4%）；LUT 66,109 / FF 37,828。
 - **对照**（同 flow）：A（per-entry CE + `dontTouch`）100 MHz −1.886；合并 RTL 基线（无 038 改动）**−1.897** 且 top-100 队列 CE 已为 0（030 后该族已离开 top-100）。**B 相对基线 +0.066 ns（放置噪声内）**，结构收益是把 900+ 触发器的 flush CE 拆掉。
 - **可达 FAIL**：注入 `b-drop-write`（删自由槽写）⇒ static 红（2 条断言：variant 缺失）+ **功能红**（zero 探针无 SYS_EXIT）；`cp`+md5 还原后 sim md5 `13cfb3c4…` 前后相同、static 0 FAIL、3 图功能回绿。
 - 门控：`static`/`func`/`cyc`/`regress`/`semihost` rc=0；`check-patch-tree` 486 patches rc=0、`check-source-state` chipyard OK（HEAD `857358c`，content=OK）、`check-index-blobs` rc=0、`check-wuming-cycles` rc=0、`check-component-changelog` PASS、`check-knowledge-refs` rc=0。`check-milestones-fresh` 在任务树红（分支台账落后 master：038/039/042 行），**主树 rc=0**，非本任务缺陷。
-- 证据脚本 `m19-chipyard-038/run.sh`：主树执行 rc=2、非 git 目录 rc=2；`inject-check b-drop-write` 自检 rc=0（红→还原→绿）。
+- 证据脚本 `m21-chipyard-014/run.sh`：主树执行 rc=2、非 git 目录 rc=2；`inject-check b-drop-write` 自检 rc=0（红→还原→绿）。
 **新发现/坑**：① 030/036 后队列 CE 族在合并基线已退出 top-100（0 条），本任务实际收益是结构性 + 0.066 ns，不是总 WNS。② Vivado stub 缺 030 新增的 `FROMHOST/HOST_MODE/TOHOST` 参数与 `cycle` 端口，合成直接失败；已补运行期 `stubs/dpi_blackboxes.sv`（不入库）。③ 运行中编辑 `run.sh` 会让 bash 读到错位字节（两次语法错误）——证据脚本先冻结再跑。④ `cfxtrap_deny_cfxperm` 在合并 RTL 为 known-red：B 与 v9 基线 sim 输出逐字相同（多一个 `…0080` 槽），master 基线 sim 8M 拍超时；确认非 B 引入，issue 待立。
-**遗留问题**：本任务不背 100 MHz 总目标（交 `m19-chipyard-044`）。剩余主族：`memElem → memData/srcA/srcB/lrOld`（38+22 条，交 `m19-chipyard-039`）、`d_cfxHa → nextBeatReg/D`（40 条，队列 push 决策）、50 MHz `ip → trapNum/syncNum/CE`（48 条，交 `m19-chipyard-041`）。
+**遗留问题**：本任务不背 100 MHz 总目标（交 `m21-chipyard-018`）。剩余主族：`memElem → memData/srcA/srcB/lrOld`（38+22 条，交 `m21-chipyard-015`）、`d_cfxHa → nextBeatReg/D`（40 条，队列 push 决策）、50 MHz `ip → trapNum/syncNum/CE`（48 条，交 `m21-chipyard-017`）。
 
 ## 审阅记录
 

@@ -2,7 +2,7 @@
 
 **模块**：fpga
 **项目里程碑**：M19
-**依赖**：`m19-chipyard-030`（semihosting 单形态，已合入）、`m19-chipyard-026`（已合入）
+**依赖**：`m19-chipyard-030`（semihosting 单形态，已合入）、`m21-chipyard-012`（已合入）
 **可并行分片**：否（综合占节点）
 **预估**：1–2 h（gen verilog 约 2–5 min + Vivado 50 MHz 约 32 min + 回收/校验）
 **档位**：大改（复核 ≤60 min）
@@ -11,7 +11,7 @@
 
 ## 背景（用户 2026-12-05 裁定）
 
-现用板级 bitstream 是 `m19-chipyard-025` 的 50 MHz 产物（md5 `52c3692c…`，构建于 01:07），**早于** master 的 `m19-chipyard-026`（06:18，改 WumingCore）与 `m19-chipyard-030`（13:59，semihosting 单形态，改 core 参数与 `fpga/genesys2/dpi_stubs.sv`）。
+现用板级 bitstream 是 `m19-chipyard-025` 的 50 MHz 产物（md5 `52c3692c…`，构建于 01:07），**早于** master 的 `m21-chipyard-012`（06:18，改 WumingCore）与 `m19-chipyard-030`（13:59，semihosting 单形态，改 core 参数与 `fpga/genesys2/dpi_stubs.sv`）。
 
 用户裁定：**030 很重要，应该用最新的 chipyard**；029 是 100 MHz 问题，不等它，直接用当前 master 重建 50 MHz bitstream，供 `m19-fpga-033` 复测与 `m19-fpga-015` 全量 274 使用。
 
@@ -71,7 +71,7 @@
 5. 独立复算：bitstream md5 `cd7cc68fac9ce601845ea4ab54f0dcee`、6,573,587 B（≠ 025 `52c3692c…`，后者实测 7,142,551 B）；自行解析 TLROM `_GEN` ⇒ 8192 B `cf101a804ccb249f278ad509d64bd48c` == 仓内 canonical `bootrom_tiny.bin`（8192 B 同 md5）。
 6. 报告直读：Design Timing Summary `2.075 0.000 0 108197 0.054 0.000 0 …` + `All user specified timing constraints are met`；util_route `Slice LUTs 71702 / Slice Registers 38502 / Block RAM Tile 68 / DSPs 38`；drc `Checks found: 101` 全 Warning、0 Error；route finalize `Number of Failed Nets = 0`；最坏锥 `curCfx_reg[2]/C → nextBeatReg_reg[44]/D`、Data Path 17.788 ns（route 78.260%）；`mmcm_clkout0 5.000 ns / 50.000 MHz`；EXIT 文件 0、wall 1868 s。
 7. 来源独立复跑（运行期私有源根）：`check_patch_tree.py` ⇒ `12 patch set(s), 486 patches OK` rc=0；`--source-state` ⇒ chipyard `HEAD=138e1d1bce59 count=1 clean=True content=OK`、testchipip `content=OK` rc=0；私有树 `git log` = `138e1d1` ← `0acc1e1`（manifest base），`git status` 0 行。
-8. 不含 029：`git log --oneline master..m19-chipyard-029` = **0 行**（029 无独有提交、任务未开工）；`dpi_stubs.sv` 工作树 == `git show HEAD:` == payload manifest 行 `0c9659e9…`；证据三件（TLROM/DigitalTop/UARTToSerial）md5 逐件 == payload manifest 行；`semiHostShortCircuit` 0 命中、`16'h1B2` 2 命中（=434）。
+8. 不含 029：`git log --oneline master..m21-chipyard-013` = **0 行**（029 无独有提交、任务未开工）；`dpi_stubs.sv` 工作树 == `git show HEAD:` == payload manifest 行 `0c9659e9…`；证据三件（TLROM/DigitalTop/UARTToSerial）md5 逐件 == payload manifest 行；`semiHostShortCircuit` 0 命中、`16'h1B2` 2 命中（=434）。
 9. 节点 server207 `ls ~/m19/<payload id>` ⇒ `No such file or directory`（按 id 已清，未动他人目录）。
 10. 门控（主树）：`make check-knowledge-refs` rc=0（0 具体 `.work/**` 引用 / 0 悬空）、`make check-tests-index` rc=0（515 条）、`make check-milestones-fresh` rc=0（本记录写入后已复跑 knowledge-refs）。
 11. 范围：任务 worktree `git status -uall` 仅本任务书（+27 行）；主树开审/收审 `git status -uall` 均 0 行；分支 HEAD 仍为派单提交（未新提交）；无 RTL/spec/版本号改动、未烧板。

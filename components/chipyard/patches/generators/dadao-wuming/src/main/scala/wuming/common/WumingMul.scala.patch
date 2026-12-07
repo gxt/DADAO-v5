@@ -1,14 +1,14 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingMul.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMul.scala
 new file mode 100644
-index 0000000..3137265
+index 0000000..ba8e771
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMul.scala
 @@ -0,0 +1,172 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuming" pipelined integer multiplier (`m19-chipyard-014`).
++// DADAO "wuming" pipelined integer multiplier (`m21-chipyard-006`).
 +//
-+// `m19-chipyard-012` left the 64x64 -> 128 product of `mul.uo`/`mul.so` (and
++// `m21-chipyard-005` left the 64x64 -> 128 product of `mul.uo`/`mul.so` (and
 +// the truncated 64x64 of `mul.uw/sw/ut/st/ub/sb`) on the single-cycle register
 +// -file write cone: `qBeat_5_reg[0] -> rf/ra_28_reg[59]` was 30.751 ns over 51
 +// levels at 100 MHz, and the ALU's four cascaded `DSP48E1` (a `*` on 64-bit
@@ -49,7 +49,7 @@ index 0000000..3137265
 +//
 +// `Latency` is a register count: the consumer starts the unit in its `EXEC`
 +// cycle and samples `lo`/`hi` in the `done` cycle, so an instruction costs
-+// `Latency + 1` cycles (`m19-chipyard-014` measured 6 for every form).
++// `Latency + 1` cycles (`m21-chipyard-006` measured 6 for every form).
 +// `clmul.o` is *not* handled here: it is a GF(2) XOR tree (`WumingALU`), already
 +// two cycles behind `sSlow`, and the routed report shows no DSP in its cone.
 +

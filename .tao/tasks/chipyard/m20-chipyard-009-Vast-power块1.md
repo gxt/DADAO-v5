@@ -2,8 +2,8 @@
 
 **模块**：chipyard
 **项目里程碑**：M20
-**依赖**：`m19-chipyard-016`（已完成）、`m20-spec-006`（几何/口径已定）
-**可并行分片**：**是（用户 2026-12-02 裁定）**：私有 `private_source.sh chipyard <task>` 树、**不综合/不跑 Vivado**，可与 `m19-chipyard-018` / `m20-chipyard-010` 并行；合并顺序由主会话串行
+**依赖**：`m21-chipyard-007`（已完成）、`m20-spec-006`（几何/口径已定）
+**可并行分片**：**是（用户 2026-12-02 裁定）**：私有 `private_source.sh chipyard <task>` 树、**不综合/不跑 Vivado**，可与 `m21-chipyard-009` / `m20-chipyard-010` 并行；合并顺序由主会话串行
 **预估**：2–4 h
 **档位**：小改（复核 ≤20 min）
 **状态**：已验证

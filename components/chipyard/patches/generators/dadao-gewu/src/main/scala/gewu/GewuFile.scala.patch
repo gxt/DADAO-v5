@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..5f28b80
+index 0000000..aac2c52
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 @@ -0,0 +1,2603 @@
@@ -687,7 +687,7 @@ index 0000000..5f28b80
 +    val valid = Input(Bool())
 +    val ha = Input(UInt(6.W))
 +    /** The `escape` legality decision the core registered at the
-+      * `sDec`->`sExec` boundary (`m19-chipyard-048`).  The frame capture uses
++      * `sDec`->`sExec` boundary (`m21-chipyard-022`).  The frame capture uses
 +      * this registered bit instead of the live `escapeOk`, so `d_cfxHa` does
 +      * not reach the entry-frame registers through `escapeLegal`. */
 +    val legalLat = Input(Bool())
@@ -697,7 +697,7 @@ index 0000000..5f28b80
 +  val escapeOk = Output(Bool())
 +  /** `escapeOk` without the one-cycle `escape.valid` gate: a pure function of
 +    * the registered cfx/run-mode/exit-intent state, so the core can evaluate
-+    * the escape decision one stage earlier (`m19-chipyard-029`) and keep the
++    * the escape decision one stage earlier (`m21-chipyard-013`) and keep the
 +    * commit cycle free of the `curCfx -> exit intent` cone. */
 +  val escapeLegal = Output(Bool())
 +  /** `escape` return address = the current cfx's `cg5 rc3` (`escape ip`,
@@ -728,7 +728,7 @@ index 0000000..5f28b80
 +  val entryVector = Output(UInt(gp.dataBits.W))
 +  /** `excp_vector` of the exception-time run-mode monitor (`targetSel` 0).
 +    * Separate from `entryVector` so the fault/trap entry vector has no
-+    * `targetSel`/`curCfx` select in its cone (`m19-chipyard-046`). */
++    * `targetSel`/`curCfx` select in its cone (`m21-chipyard-020`). */
 +  val entryVectorMonitor = Output(UInt(gp.dataBits.W))
 +  /** `excp_vector` of the explicit `trap` target (`targetSel` 2), falling
 +    * back to the monitor when that cfx is not implemented. */
@@ -2104,7 +2104,7 @@ index 0000000..5f28b80
 +      Mux(io.excp.targetSel === 2.U && explicitImplemented, hitExplicit, modeSel))
 +  private val entryIdx = PriorityEncoder(entrySel)
 +  private val entryHa = Mux1H(entrySel, gp.cfx.map(c => c.id.U(6.W)))
-+  // m19-chipyard-046: the normal entry (`targetSel` 0/2) never selects the
++  // m21-chipyard-020: the normal entry (`targetSel` 0/2) never selects the
 +  // current cfx, so its vector must not carry the `hitCur`/`curImplemented`
 +  // cone *or* the branch-condition-selected `targetSel`.  The core reads one
 +  // of these fixed-select vectors for every fault/trap entry; only `CFXESC`
@@ -2383,7 +2383,7 @@ index 0000000..5f28b80
 +  }.getOrElse(false.B)
 +  private val asyncEntryNow: Bool = asyncModel.B && asyncKickNow &&
 +    asyncAllowed =/= 0.U && asyncModeAllowed
-+  // m19-chipyard-041: one-cycle lock across an entry commit (Vast).  A source
++  // m21-chipyard-017: one-cycle lock across an entry commit (Vast).  A source
 +  // that becomes pending between detection and the registered frame/mask
 +  // commit must not re-enter before the mask is written; it stays pending (an
 +  // entry never consumes source pending, only an ack does), so nothing is
@@ -2420,7 +2420,7 @@ index 0000000..5f28b80
 +  // afterwards, so the frame this entry writes must record the *restored*
 +  // values (the QEMU model has the same order: restore, then raise).
 +  //
-+  // m19-chipyard-048: the frame values are captured *unconditionally* below
++  // m21-chipyard-022: the frame values are captured *unconditionally* below
 +  // (a shadow of the pre-entry state), and the escape override keys on the
 +  // core's registered legality bit rather than the live `escapeOk`.  Both
 +  // remove `d_cfxHa -> escapeLegal/permDenied -> frame register` from the
@@ -2435,7 +2435,7 @@ index 0000000..5f28b80
 +  private val entryPrevMask =
 +    Mux(escapePrev, escapeIntrMask(viewIdx), asyncMaskByMode)
 +
-+  // ---- m19-chipyard-041: registered entry commit (hidden +1 cycle) --------
++  // ---- m21-chipyard-017: registered entry commit (hidden +1 cycle) --------
 +  // The detecting cycle still redirects to `entryVector` (the core's
 +  // `ipNext`/`continueAt`), so the instruction count is unchanged: the
 +  // vector's first instruction only reaches `sDec`/`sExec` (register stages)
@@ -2443,7 +2443,7 @@ index 0000000..5f28b80
 +  // it.  The frame (cg4/cg5), the post-entry monitor mask and the entry
 +  // counter commit from these latched values instead of the live
 +  // `d_cfxHa -> entrySel/permDenied -> excp.valid` combinatorics, which turns
-+  // the 51/22/10 shared fanout nets (m19-chipyard-040) into a short
++  // the 51/22/10 shared fanout nets (m21-chipyard-016) into a short
 +  // `entryPulse -> state` arc.  The 8-bit run-mode / current-cfx switch stays
 +  // in the detecting cycle (not on the entry fanout cone).
 +  private val entryPulse = RegInit(false.B)
@@ -2457,7 +2457,7 @@ index 0000000..5f28b80
 +  private val entryPrevIpR = RegInit(0.U(gp.vaBits.W))
 +  private val entryPrevMaskR = RegInit(allOnes)
 +  entryPulse := io.excp.valid
-+  // m19-chipyard-048: the capture is an unconditional shadow register.
++  // m21-chipyard-022: the capture is an unconditional shadow register.
 +  // `entryPulse` is `RegNext(io.excp.valid)`, so the frame write below
 +  // observes the values latched on the *detecting* cycle (non-blocking
 +  // update); an unconditional shadow therefore removes `io.excp.valid` (and
@@ -2513,10 +2513,10 @@ index 0000000..5f28b80
 +
 +  // step 5 (`ADR-0065` D1): after saving the pre-entry mask into the
 +  // entry record, the **post-entry run mode's** monitor `cg15 rc2` is set to
-+  // all ones.  `m19-chipyard-041` commits it from the latched post-entry mode
++  // all ones.  `m21-chipyard-017` commits it from the latched post-entry mode
 +  // (`entryPulse`, one cycle after detection): the vector's first instruction
 +  // is a register stage away, so the mask is still established before it
-+  // executes (m19-chipyard-040 C4).  `trap` follows the same rule.  This
++  // executes (m21-chipyard-016 C4).  `trap` follows the same rule.  This
 +  // connect is placed after the `escape` restore so that on the coincident
 +  // IALIGN-escape cycle the mask the new entry installs wins, matching the
 +  // "restore, then raise" order above.
@@ -2574,7 +2574,7 @@ index 0000000..5f28b80
 +  // every other synchronous entry, `excp_async_num` a delivered asynchronous
 +  // source and `escape_num` legal `escape` returns from this cfx.
 +  for (e <- cfxEntries) {
-+    // m19-chipyard-041: count from the registered entry commit (C5), so the
++    // m21-chipyard-017: count from the registered entry commit (C5), so the
 +    // `d_cfxHa -> entryHa -> counter/CE` cone becomes `entryPulse -> counter`.
 +    when(entryPulse && entryHaR === e.c.id.U(6.W)) {
 +      when(entryCauseR(0)) { e.regs.trapNum := e.regs.trapNum + 1.U }

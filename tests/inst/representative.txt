@@ -6,14 +6,14 @@
 # `spec/` 独立派生（`tests/inst/README.md`「汇编载体」）。本文件只登记「哪些镜像
 # 进时序回归」，不携带任何实测值。
 #
-# 运行时另加一个集中零号寄存器探针（由任务证据脚本生成，`m19-chipyard-016`），
+# 运行时另加一个集中零号寄存器探针（由任务证据脚本生成，`m21-chipyard-007`），
 # 因此 `func` 的镜像总数 = 本文件行数 + 1。
 #
 # 新增/删除镜像时同步更新本文件；`python3 tools/testcases/inst_representative.py --check`
 # 校验每行都是 `tests/inst/` 下真实存在的 `.S` 且无重复。
 #
 # 2026-12-03 `m19-testcases-008`：在 45 张既有图后补 4 张异常类图，
-# 覆盖 `m19-chipyard-017` 的 `sDec` 两段异常判定：
+# 覆盖 `m21-chipyard-008` 的 `sDec` 两段异常判定：
 #   ILLI   → 11-cfx/fence_ciii_cfx.S（译码合法性：hb≠0 / 保留 cfxha）
 #   UNDI   → 00-isa-design/undi_reserved.S（保留编码 QFC 空格）
 #   CFXREG → 11-cfx/cfx2rc_crrr_cfx.S（非法 cfx 寄存器地址 / 只读行）

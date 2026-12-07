@@ -112,7 +112,7 @@
 - 报告：`workers.tsv`/`nodes.tsv`/`cases.tsv`（wall_s/timeout/attempt/node/worker）/`case_summary.tsv`（last/median/p95/max/timeouts/threshold/over_threshold）/`preflight.tsv`/`sched.json`/`meta.json`（总墙钟 + case-wall 分布）。
 - 门控：`make check` 仅 `check-temp-dirs`/`check-private-dirs` 红（与 master 基线逐字相同、外部残留）；`check-patch-tree`/`check-knowledge-refs`/`check_issues`/`check_longrace_report --self-test` rc=0。
 **新发现/坑**：① 空闲 worker 若阻塞在派单等待里会收不到 ACK，5 周期后自退（已改非阻塞 waiting 队列 + 自检）；② 116 人公平性需启动栅栏，否则先注册者可抢第二例（已加，超时 20 s）；③ gem5-se **timing** 必须带 `--cycle-table <abs>`，否则 `no GEM5_EXIT_CAUSE`（成因：配置默认是相对 outdir 的路径；matrix 4 成员与 `signature.capture` 均已补绝对路径）；④ chipyard 共享树重建窗口内 sim 与 gen-collateral 不成对，两组改成对等待 + SKIP；⑤ `--help` 给自定义 help 时 argparse 不打印 default，证据改读源码默认值。
-**遗留问题**：① `check-temp-dirs`/`check-private-dirs` 的外部残留（m20-infra-044/m20-chipyard-020/m19-chipyard-029-rb 等，非本任务，基线逐字相同）待各自任务清理；② `cfxtrap_deny_cfxperm` 挂起由 m19-chipyard-042 处理，与本任务无关。
+**遗留问题**：① `check-temp-dirs`/`check-private-dirs` 的外部残留（m20-infra-044/m20-chipyard-020/m21-chipyard-013-rb 等，非本任务，基线逐字相同）待各自任务清理；② `cfxtrap_deny_cfxperm` 挂起由 m19-chipyard-042 处理，与本任务无关。
 
 ## 审阅记录
 
@@ -126,7 +126,7 @@
 
 #### 第 1 轮 reviewer 验收
 - 重跑（独立 `git worktree add --detach` 审查树，未改分支、未提交）：运行期证据目录内的 `run.sh` → **EXIT=0**，`FAIL=0 KNOWN_RED=1`；`[PASS]` 91 处、verdict 级 `[FAIL]` 0 处（另有 3 处 `[FAIL]` 全在注入红相，属预期）；关键输出：`RESULT: PASS (PASS=11 SKIP=0 FAIL=0)`、`pool registered 116 / every worker >=1 case (min=1) / queue drained (remaining=0) / all 130 cases`、`heartbeat_lost=1 / worker_dead=1(attempt=2) / node_unreachable=1(parked=0,pending=[on-ghost])`、`run_inst_tiny defaults 1800/3600/7200`、self-test `59/59`、`35/35`、`46/46`。
-- KNOWN_RED 逐行核：`make check-temp-dirs` 主树 rc=2 / 审查树 rc=2，VIOLATION 集合 5 行 `diff` rc=0（全为 m19-chipyard-029-rb 等外部残留，无本任务项）；`check-private-dirs` 两树同 2 条、仅软链前缀差异，`run.sh` 归一化后 cmp 通过；主工作树执行 `run.sh` → rc=2 拒跑（我方独立复跑一次）。
+- KNOWN_RED 逐行核：`make check-temp-dirs` 主树 rc=2 / 审查树 rc=2，VIOLATION 集合 5 行 `diff` rc=0（全为 m21-chipyard-013-rb 等外部残留，无本任务项）；`check-private-dirs` 两树同 2 条、仅软链前缀差异，`run.sh` 归一化后 cmp 通过；主工作树执行 `run.sh` → rc=2 拒跑（我方独立复跑一次）。
 - 独立注入①（心跳失联）：worker 源码把 `if seq - ack["seq"] >= miss:` 改为 `if False and ...` → `ack_lost_check` **rc=1**（phase A FAIL：11.03 s 未自退、子进程残留）→ `cp`+md5 还原（md5 相等）→ **rc=0**（5.11 s 自退、无孤儿；SIGKILL 相 0.10 s），无残留进程。
 - 独立注入②（preflight FAIL 不派单）：`idl_four_way.py --platforms qemu`→`--platforms bogus` → longrace **rc=1**、`dispatch=skipped-preflight`、`workers=0 nodes=0` → `cp`+md5 还原（相等）→ self-test `59/59` + 第 1 组 preflight **PASS rc=0**。
 - 范围对账：`git diff --stat` 仅 6 文件（任务书 + longrace_sched/longrace/longrace_matrix/signature/run_inst_tiny）；未动 `spec/`、`.tao/contracts/`、版本号、`l3_run.py`；无 `pkill/pgrep -f`（仅 `killpg` 自己的进程组）。`signature._with_cycle_table` 实测：atomic → 原样返回、显式 `--cycle-table` → 原样保留、timing → 追加绝对路径 ⇒ atomic/显式表路径行为零变化。

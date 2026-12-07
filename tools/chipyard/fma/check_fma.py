@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_fma — `ftfma`/`fofma` independent verdict (m19-chipyard-007).
+"""check_fma — `ftfma`/`fofma` independent verdict (m21-chipyard-002).
 
 Observed on the Kaiwu-Tiny Verilator harness:
   A. the two probe images (`gen_fma_probe.py`): 72 operand/mode vectors each,

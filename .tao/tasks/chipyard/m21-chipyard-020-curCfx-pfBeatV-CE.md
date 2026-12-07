@@ -1,8 +1,8 @@
-# m19-chipyard-046: 100M `curCfx→pfBeatV/CE` 族收敛（合并实测后的下一族）
+# m21-chipyard-020: 100M `curCfx→pfBeatV/CE` 族收敛（合并实测后的下一族）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-045`（合并实测）、`m19-chipyard-038/039/041`
+**依赖**：`m21-chipyard-019`（合并实测）、`m21-chipyard-014/039/041`
 **可并行分片**：否（与其它 RTL 任务同文件串行）
 **预估**：4–8 h
 **档位**：大改（复核 ≤60 min）
@@ -41,7 +41,7 @@
 
 **测试结果**：功能 **57 PASS + 1 KNOWN-RED**（`cfxtrap_deny_cfxperm`，与 base 同；`check: 0 FAIL (55 images + zero/cfx/ras 探针)`）；周期 **21/21 delta +0**；`trap_semihosting` 5 槽 / `trap_ciii_cfx` 8 槽 PASS；arch **4/4**；`check_tiny_hmon` **306** PASS；`check-idl` **275/275** PASS。
 **修改文件**：`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala.patch`、`components/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch`、`components/chipyard/changelog.md`、本任务书。**未提交 git、未接板。**
-**验收结果**（同 flow、server207，`synth=default / place=AltSpreadLogic_high / route=Default`，证据目录 `m19-chipyard-046/`）：
+**验收结果**（同 flow、server207，`synth=default / place=AltSpreadLogic_high / route=Default`，证据目录 `m21-chipyard-020/`）：
 - **100 MHz**：WNS **−1.086** / TNS −581.341（045 基线 −0.960/−494.8）；worst `qHead_reg[1] → memData_reg[60]/D` 10.806 ns（logic 2.418/route 8.388，23 级，CARRY4=2）；LUT 70440 / FF 38875 / BRAM36 64 / DSP 38。**本族 `curCfx→pfBeatV/CE` 0 条（045：52+17 nextBeatHigh+6 qBeat+3 state=78）**；post-place WNS −0.704→**−0.453**（+0.251）。新主族 `d_cfxHa→entryPrevCfxR/R` 54@−0.891（041 帧写，route 89%），交后续。
 - **50 MHz**：WNS **+2.908** / TNS 0（045 +2.498，不退化）；worst `qHead_reg[1]→memData_reg[62]/D` 16.847 ns（logic 2.682/route 14.165，30 级）；LUT 69744 / FF 38766；top-100 无 `curCfx`。
 - **可达 FAIL**：同一 `check.py` 跑 045 基线 ⇒ `curCfx` 78 条 FAIL、rc=1；本结果 0 条 PASS。`inject-static`（去掉向量三路拆分）⇒ static 红 → `cp`+md5 还原 → 绿；`inject-rtl`（强制 `trapDeniedLat` 反相）⇒ `trap_ciii_cfx` 0/1（rc=-2）→ 还原重建 → 1/1 绿。`run.sh` 主树 **rc=2**、`inject-evidence` baseline=0/directive_inj=1/family_inj=1。

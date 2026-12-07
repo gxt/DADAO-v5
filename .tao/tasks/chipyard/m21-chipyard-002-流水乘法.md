@@ -1,8 +1,8 @@
-# m19-chipyard-007: 流水化 FP FMA（HardFloat MulAddRecFN）+ 整数乘法
+# m21-chipyard-002: 流水化 FP FMA（HardFloat MulAddRecFN）+ 整数乘法
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-005`、`m19-fpga-001`
+**依赖**：`m21-chipyard-001`、`m19-fpga-001`
 **可并行分片**：否
 **预估**：8–16 h
 **档位**：大改
@@ -10,7 +10,7 @@
 
 ## 背景（已按复核结论修正）
 
-`m19-chipyard-005` 把组合除法改成迭代后，50 MHz WNS 从 −142.8 ns 改善到 **−43.1 ns**，关键路径离开除法，路径 145 级 / 63.2 ns。
+`m21-chipyard-001` 把组合除法改成迭代后，50 MHz WNS 从 −142.8 ns 改善到 **−43.1 ns**，关键路径离开除法，路径 145 级 / 63.2 ns。
 
 **复核纠正了一处归因**：这条新关键路径**不是整数 `mul.*`**，而是 **FP FMA 的尾数乘**——`fpArith/fmaFo` 上的 `WumingMulAddRecFN_1`（3×DSP48E1），属于 **`ftfma`/`fofma`（B4，契约现为 1 拍）**。整数乘法是否也在热路径上，需本任务实测确认（可能在第二位）。
 
@@ -37,14 +37,14 @@
 
 ## 约束
 
-独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m19-chipyard-007` 的私有树，共享树只读；综合可派 `server207/208`、`zzx202`（两档并行），跑完清临时目录；完成区不写具体 `.work/**` 路径。
+独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m21-chipyard-002` 的私有树，共享树只读；综合可派 `server207/208`、`zzx202`（两档并行），跑完清临时目录；完成区不写具体 `.work/**` 路径。
 
 ## 完成区
 
 **测试结果**：功能 `check_fma` **630 PASS/0 FAIL**（ftfma/fofma 各 19 形状 × 4 舍入方向 = 76 向量 × 2 槽 = 152 槽、14 个 07 册镜像、8 项 `sFma` 中断原子静态判据；三方 = 独立 IEEE 模型 = **改前 RTL** 的 `fma_oracle.json`），`check_mul` **808 PASS/0 FAIL**（8 形式 × 40 向量 + 8 个乘册镜像）。周期（两条独立测法：退休差 / 芯内 trace，逐条相等）：`ftfma`/`fofma` **8 拍**（原 1）、`mul.uo`/`mul.uw` **1 拍**（不变）、`ftdiv`/`fodiv` **28/57**（与改前完全一致，不回归）。`run.sh func` rc=0、`run.sh cyc` rc=0。
 **修改文件**：`components/chipyard/patches/.../wuming/common/{WumingFP,WumingCore,WumingFPUnitHarness}.scala.patch`、`components/chipyard/changelog.md`、`tools/chipyard/fp_unit/tb_fp_unit.cpp`；新增 `tools/chipyard/fma/{tiny_probe.py,ieee_fma.py,gen_fma_probe.py,check_fma.py,check_cycles.py,probe.lds,fma_oracle.json,cycles_expect.json}`、`tools/chipyard/mul/{gen_mul_probe.py,check_mul.py,mul_oracle.json}`；本任务书。
 **验收结果**：① 私有树 `make verilog`+Verilator rc=0、`%Error`=0（sim md5 `6410a677…`，仅记录；oracle 用另一棵 **改前**私有树的 sim md5 `dd0a31aa…`）；② 7 级流水 S1 解包/指数、S2 精确尾数乘、S3 `place`、S4 窗口加减、S5 `normalise`、S6 舍入原语、S7 编码，`Latency=7`、`ftfma` 8 拍，算术逐位不变；`WumingFPArith` 删 FMA 组、`WumingFma` 包装（格式随操作锁存）、`WumingCore` 第 19 态 `sFma`；③ **每级延迟**（pipelined 单元单独 routed，10 ns 约束）：S1 **9.78**、S2 <7.2、S3 **7.95**、S4 <7.2、S5 **8.83**、S6 **11.54**（最深 ⇒ FMA 单级上限 ≈ 87 MHz，还需拆 S6）、S7 走端口；改前组合单元 40.294 ns / 125 级；④ 综合（Vivado 2025.1、`xc7k325tffg900-2`、`-directive runtimeoptimized`、DPI stub、207/208 并行、route rc=0）：**100 MHz WNS −46.431 ns**（TNS −1333561.5，53354/96972 端点）、**50 MHz WNS −37.874 ns**（TNS −901093.25，42278/96972）；50 MHz：LUT **101163**（49.64%）、LUTRAM 1342、FF **30290**（7.43%）、BRAM36 **192**、DSP **74**；100 MHz：LUT **102058**（50.08%）、FF 30290、BRAM36 192、DSP 74；⑤ 剩余关键路径**已不在 FMA**，而是组合双精 FP 加减 `WumingAddRecFN`（`fpArith/addFo` @50 MHz、`fpArith/subFo` @100 MHz）——50 MHz 57.922 ns / 142 级 / 59 CARRY4、100 MHz 56.157 ns / 143 级 / 56 CARRY4，其中 route 42.9–45.1 ns（76–78%）、logic 仅 12.8–13.3 ns；10 条路径的 cell 归属 48–50 个在 `fpArith`、其次 `rf`。所以 50 MHz 由改前的 −43.106 ns 改善到 **−37.874 ns**（最差路径 63.232 → 57.922 ns、LUT −1689、FF +1534），但这条 ~57 ns 的锥与频率无关地同时卡住两档；整数乘 standalone 13.18 ns（`mul.uo`/`clmul` 同锥）、不在 top-100 ⇒ 未流水化（按任务书「记录而非改」）；⑥ 单元 bench（`WumingFPUnitHarness` + `tb_fp_unit.cpp`，`WumingFPUnitEmit` elaborate rc=0、Verilator 模型 rc=0）：`fma ft/fo` 各 1545 向量 vs hardfloat 值/标志 diff 均为 0、vs IDL 精确模型 diff 0，`fma ovf` 96 向量全对，`TOTAL failed=0`；⑦ 可达 FAIL：少一级流水 ⇒ 周期红（`ftfma`/`fofma`=7，4 条断言）+功能绿；去窗口 sticky ⇒ 功能红（20 槽）+周期绿；均 `cp`+md5+`touch` 还原并**真重建**回绿（sim md5 回 `6410a677…`）；⑧ 门控：`check-patch-tree` rc=0（12 集 466 patches、私有树 apply 0 problem）、`--source-state` chipyard OK（base+1 clean）、`check-component-changelog` rc=0、`check-gem5-decode` rc=0（263/263、391/391、30/30、2/2）、`check-dirs`/`check-no-residue`/`check-tests-index`/`check-knowledge-refs`/`check-contracts-pending` rc=0。
-**新发现/坑**：① **100 MHz 的拦路者不是乘法**：FMA 流水化后最差路径立刻变成**同一族**的组合双精加减 `WumingAddRecFN`（56.157 ns；`m19-chipyard-005` 的「唯一关键路径 = FMA」归因不完整——加减/乘/min/max 各 lane 与 FMA 同深，只是被 FMA 挡住）；② `WumingFPArith` 若保留 FMA 组，组合 FMA 仍会经 `MuxLookup` 挂在 `sExec` 的写回 mux 上（综合无法证明 `kind≠FMA`）⇒ 必须整组删；③ 舍入原语那一级（S6）11.54 ns 是 FMA 内最深的级，7 级不足以单方满足 100 MHz；④ 07 册有 5 个镜像（`fosub`/`fosgnj`/`fosgnn`/`fosclb`/`foscmp`）在**改前基线**的 chipyard 上就到不了 `SYS_EXIT`（跑满 `+max-cycles`）⇒ 不能当载体，`check_fma.py` 里写明；⑤ 操作纪律两坑：`run.sh launch` 复用节点目录并 `rm -rf`，会冲掉正在跑的同一频率记录（加 `DIRSUF`）；`pgrep -f <pattern>` 的模式出现在自己命令行里会**杀掉自己的 shell**（改成脚本内按 `/proc/<pid>/cmdline` 过滤）；⑥ `make_patch` 要求私树 HEAD=base+1，我的改动 commit 后成了 base+2 ⇒ 用 `git reset --soft` 压成一个 commit（只用 soft，工作树无损）。
+**新发现/坑**：① **100 MHz 的拦路者不是乘法**：FMA 流水化后最差路径立刻变成**同一族**的组合双精加减 `WumingAddRecFN`（56.157 ns；`m21-chipyard-001` 的「唯一关键路径 = FMA」归因不完整——加减/乘/min/max 各 lane 与 FMA 同深，只是被 FMA 挡住）；② `WumingFPArith` 若保留 FMA 组，组合 FMA 仍会经 `MuxLookup` 挂在 `sExec` 的写回 mux 上（综合无法证明 `kind≠FMA`）⇒ 必须整组删；③ 舍入原语那一级（S6）11.54 ns 是 FMA 内最深的级，7 级不足以单方满足 100 MHz；④ 07 册有 5 个镜像（`fosub`/`fosgnj`/`fosgnn`/`fosclb`/`foscmp`）在**改前基线**的 chipyard 上就到不了 `SYS_EXIT`（跑满 `+max-cycles`）⇒ 不能当载体，`check_fma.py` 里写明；⑤ 操作纪律两坑：`run.sh launch` 复用节点目录并 `rm -rf`，会冲掉正在跑的同一频率记录（加 `DIRSUF`）；`pgrep -f <pattern>` 的模式出现在自己命令行里会**杀掉自己的 shell**（改成脚本内按 `/proc/<pid>/cmdline` 过滤）；⑥ `make_patch` 要求私树 HEAD=base+1，我的改动 commit 后成了 base+2 ⇒ 用 `git reset --soft` 压成一个 commit（只用 soft，工作树无损）。
 **遗留问题**：① **100 MHz 判据未达（−46.431 ns，缺口 46.4 ns）**、50 MHz 亦未达（−37.874 ns）；根因是本任务范围外的组合 FP 加减 `WumingAddRecFN`（及同族 mul/min/max lane），需按同一口径流水化（建议 4–5 级、`sFpAdd` 等待态、周期契约同步）；② FMA 自身 S6（11.54 ns）> 10 ns，需再拆两级；③ 周期契约待主会话更新：`docs/core-wuming-cycle-model.md` 第 74 行 B4 行与 `contracts/wuming-cycles.yaml` 的 `ftfma_rrrr_rf`/`fofma_rrrr_rf` 仍记 1 拍（应为 8；B4 行已混装 add/sub/mul/min/max，需拆行）；④ 未接板、未跑 shell；Vivado 仅到 route；⑤ 本任务未提交 git、未改 spec、版本号未升。
 
 ## 审阅记录
@@ -73,7 +73,7 @@
 
 **重跑记录**（仓库根执行运行期证据目录内的 `run.sh` 及各门控；下列均为本人终端真实输出/退出码）：
 - `run.sh func` rc=0：`check_fma: 630 PASS, 0 FAIL (… atomicity 8 static)`、`check_mul: 808 PASS, 0 FAIL`；`run.sh cyc` rc=0：`check_cycles: 0 FAIL (add=1, fodiv=57, fofma=8, ftdiv=28, ftfma=8, mul.uo=1, mul.uw=1)` ⇒ 两法（退休差/芯内 trace）一致、`ftdiv`/`fodiv` 28/57 与改前相同。
-- oracle 来源非同源：改前私有树的 wuming 源码与 `m19-chipyard-005` 私树**逐字节相同**、与改后树不同，其 sim md5 = 两件 oracle 记录的 `dd0a31aa…`；本人 `--pin` 重钉 `fma_oracle.json`/`mul_oracle.json`，md5 与入库件**全等**（`6c381ad2…`/`317b2d1b…`）。
+- oracle 来源非同源：改前私有树的 wuming 源码与 `m21-chipyard-001` 私树**逐字节相同**、与改后树不同，其 sim md5 = 两件 oracle 记录的 `dd0a31aa…`；本人 `--pin` 重钉 `fma_oracle.json`/`mul_oracle.json`，md5 与入库件**全等**（`6c381ad2…`/`317b2d1b…`）。
 - `check_fma/check_mul/check_cycles --self-test` 均 rc=0（模型/oracle/镜像/原子 5 项、少一级 4 项、div 回归 1 项均有可达 FAIL）。
 - `run.sh report` rc=0；`run.sh check` **rc=1**：`criterion 100MHz WNS >= 0 actual=-46.431 rc=1`、`criterion 50MHz WNS > 0 actual=-37.874 rc=1`。
 - 原始报告独立复算：50 MHz WNS **−37.874**/TNS −901093.250/42278 of 96972；100 MHz **−46.431**/−1333561.500/53354；LUT 99821+1342=**101163**、100716+1342=**102058**；FF **30290**、BRAM36 **192**（tile 200 = 192×36+16×18）、DSP **74** ⇒ 与完成区逐项相同；对账 005：WNS −43.106→−37.874、LUT 102852→101163（−1689）、FF 28756→30290（+1534）、最差路径 63.232→57.922/142 级。

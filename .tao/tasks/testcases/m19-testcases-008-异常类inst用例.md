@@ -2,7 +2,7 @@
 
 **模块**：testcases
 **项目里程碑**：M19
-**依赖**：`m19-chipyard-017`
+**依赖**：`m21-chipyard-008`
 **可并行分片**：否
 **预估**：2–4 h
 **档位**：小改
@@ -11,7 +11,7 @@
 
 ## 背景
 
-`ISS-547`：`m19-chipyard-017` 把异常判定拆成两段（`ILLI`/`UNDI` 与 cfx 地址/权限在 `sDec`；RAS/MALIGN/CFXESC/TLB 在 `sExec`），但 45 张 oracle 图不含 `tests/inst/11-cfx/*` 与 `ILLI`/`UNDI`，该语义改动目前**只有源码核对 + `static` 断言覆盖、没有功能回归**。后续每一刀都可能再动这条路径，缺一条固定回归。
+`ISS-547`：`m21-chipyard-008` 把异常判定拆成两段（`ILLI`/`UNDI` 与 cfx 地址/权限在 `sDec`；RAS/MALIGN/CFXESC/TLB 在 `sExec`），但 45 张 oracle 图不含 `tests/inst/11-cfx/*` 与 `ILLI`/`UNDI`，该语义改动目前**只有源码核对 + `static` 断言覆盖、没有功能回归**。后续每一刀都可能再动这条路径，缺一条固定回归。
 
 ## 目标
 
@@ -69,7 +69,7 @@
 ### 第 1 轮 reviewer 验收
 
 **重跑记录（命令 + 真实输出/退出码，均我在任务 worktree 亲跑）**
-- 覆盖：`python3 tools/testcases/inst_representative.py --check` rc=0「49 images (+1 zero probe = 50 func images)」；`--list | wc -l`=49；`--self-test` rc=0（empty/duplicate/missing/outside/traversal 5 反例均 FAIL-as-expected）。清单尾部 4 例 = ILLI `11-cfx/fence_ciii_cfx.S`、UNDI `00-isa-design/undi_reserved.S`、CFXREG `11-cfx/cfx2rc_crrr_cfx.S`、CFXPERM `11-cfx/cfxreg_deny_cfxperm.S`；m19-chipyard-017 证据脚本注释「45 representative」⇒ 45+4=49+1=50，与任务书口径一致。
+- 覆盖：`python3 tools/testcases/inst_representative.py --check` rc=0「49 images (+1 zero probe = 50 func images)」；`--list | wc -l`=49；`--self-test` rc=0（empty/duplicate/missing/outside/traversal 5 反例均 FAIL-as-expected）。清单尾部 4 例 = ILLI `11-cfx/fence_ciii_cfx.S`、UNDI `00-isa-design/undi_reserved.S`、CFXREG `11-cfx/cfx2rc_crrr_cfx.S`、CFXPERM `11-cfx/cfxreg_deny_cfxperm.S`；m21-chipyard-008 证据脚本注释「45 representative」⇒ 45+4=49+1=50，与任务书口径一致。
 - spec 派生核对（我逐条对 spec，未采信完成区）：ILLI one-hot `0x0100=1<<8`、UNDI `0x0200=1<<9`、CFXREG `0x0004=1<<2`、CFXPERM `0x80=1<<7` ↔ `spec/DADAO-12 §4.1` 异常原因表；位索引 8/9/2/7 ⇒ `0xF8/0xF9/0xF2/0xF7` ↔ `spec/Kaiwu §7.1` monitor 段（Tiny 恒 hypv）；失败码=点号 ↔ guest FAIL 段 `0x01–0x7F`；`cfxreg_deny` 落点断言 cause_info=触发指令地址 ↔ §4.1「cfx2rd/cfx2rc 拒绝 = 触发指令地址」；ILLI/UNDI 语义 ↔ `SimRISC-11 §5`/`SimRISC-00 §2.9`。四 `.S` 本分支未改（commit 仅 6 文件）。
 - 实测：仓库根运行期证据目录内的 `run.sh func` rc=0，4/4 PASS、chipyard=qemu 逐字节：fence `3d8017be…`112B、undi `d41d8cd9…`0B、cfx2rc `01ae6479…`112B、deny `2bbaff33…`24B，与完成区数字一致。
 - 我的独立注入（脚本未内置；`cp`+md5 备份后改被测产物）：`cfxreg_deny_cfxperm.S` 期望 cause_id `0x…80→0x…81`（md5 `b08b4ef0…→7875d1e5…`）⇒ 同一 `run.sh func` rc=1、该例双平台 rc=4 红（签名 24B→0B）、余 3 例绿；`cp` 还原 md5 回 `b08b4ef0…` ⇒ 重跑 `run.sh func` rc=0 4/4 绿。

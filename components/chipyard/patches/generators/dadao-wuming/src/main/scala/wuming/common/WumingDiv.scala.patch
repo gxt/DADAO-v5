@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala
 new file mode 100644
-index 0000000..06b5a48
+index 0000000..81dd0a7
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala
 @@ -0,0 +1,132 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuming" iterative divide/remainder unit (`m19-chipyard-005`).
++// DADAO "wuming" iterative divide/remainder unit (`m21-chipyard-001`).
 +//
 +// The former combinational `/` and `%` in `WumingALU` were the only critical
 +// path of the core (`m19-fpga-001`: 1170-1206 levels, 162.8-170.5 ns).  This

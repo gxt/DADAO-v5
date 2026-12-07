@@ -1,17 +1,17 @@
-# m19-chipyard-041: 同步异常/异步中断入口加一拍收敛（先 mask 新中断源）
+# m21-chipyard-017: 同步异常/异步中断入口加一拍收敛（先 mask 新中断源）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-029`（v9 base）、`m19-chipyard-040`（入口 10 ns 分析）
+**依赖**：`m21-chipyard-013`（v9 base）、`m21-chipyard-016`（入口 10 ns 分析）
 **可并行分片**：否（与 038/039 同改 `WumingCore.scala.patch`，合并串行）
 **预估**：4–8 h
 **档位**：大改（复核 ≤60 min）
 **状态**：已验证
-**派发条件**：`m19-chipyard-029` 合入（v9 base）
+**派发条件**：`m21-chipyard-013` 合入（v9 base）
 
 ## 背景（用户 2026-12-06 裁定）
 
-`m19-chipyard-040` 已证明：入口族的 `asyncIntrMask/S` 51 条 + `trapNum/CE` 22 + frame/D 10 + ip/CE 4 **共享同一个 21 级锥**，但 **logic 仅 1.284 ns、route 9.110 ns（87.6%）、CARRY4=0**，扇出网 fo=511/173/113/100/86——是**宽选择/使能网 + 布线**，不是逻辑深度。
+`m21-chipyard-016` 已证明：入口族的 `asyncIntrMask/S` 51 条 + `trapNum/CE` 22 + frame/D 10 + ip/CE 4 **共享同一个 21 级锥**，但 **logic 仅 1.284 ns、route 9.110 ns（87.6%）、CARRY4=0**，扇出网 fo=511/173/113/100/86——是**宽选择/使能网 + 布线**，不是逻辑深度。
 
 用户裁定：
 - **同步异常和异步中断都不需要卡在一拍内完成**；
@@ -47,7 +47,7 @@
 
 **测试结果**：功能 **57/58**（54 图 + zero/cfx/RAS 探针 = 0 FAIL；`cfxtrap_deny_cfxperm` 在 merged base（029 v9 + 030/036）同样挂起，属 030/036 与 hmon 掩码交互的既有 known-red，不计回归）；周期 **21/21 delta +0**（入口 +1 为隐藏拍，指令拍数不变）；`trap_semihosting` 5 槽、`trap_ciii_cfx` 8 槽；arch **4/4**（Vast，含 `arch-hart-001` timer 异步入口与 pending 粘滞）；`check_tiny_hmon` **306** PASS。
 **修改文件**：`components/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch`、`components/chipyard/changelog.md`、本任务书。
-**验收结果**（证据目录 `m19-chipyard-041/collected/`，节点 **zzx202** / 12 线程，payload `53caf475…`）：
+**验收结果**（证据目录 `m21-chipyard-017/collected/`，节点 **zzx202** / 12 线程，payload `53caf475…`）：
 - **100 MHz（标准 AltSpreadLogic_high）routed WNS −1.255 / TNS −2012.4**；worst `d_cfxHa_reg[1] → nextBeatReg_reg[42]/D`（11.154 ns，logic 2.875 / route 8.279，**35 级 / CARRY4=14**）＝ 040 §2.2 判定的 nextBeat+1 深锥（**039 族**）；次 `qData_7_reg[17]/CE`（10.957 ns，logic 1.842 / route 9.115，23 级）＝ **038 族**。
 - **入口族**：top-100 中 `asyncIntrMask/S`、`trapNum/syncNum/CE`、`entry:frame/D` **全部消失**（040 A/cerep 基线 51@−1.018 / 22@−0.850 / 10@−0.932 + ip 4）；仅余 `entry:mode-cfx/D 6@−1.221`。⇒ 主族已转 039/038，按任务裁定记录并交接；**041 单独不闭合 100M ≥0**（需 038+039 合入 RTL）。
 - **50 MHz（Default）routed WNS +2.535 / TNS 0**（≥ 任务阈值 +2.280；v9 pre-030 参考 +2.913）。
@@ -68,7 +68,7 @@
 ### 第 1 轮 reviewer 验收（2026-12-06）
 
 **重跑记录（全部本人实跑，rc 为本人所取）**
-1. 仓库根执行运行期证据目录 `m19-chipyard-041/` 内 `run.sh verify` ⇒ `VERIFY RESULT: rc=0`：static PASS(0 failing)、func `check: 0 FAIL (55 images + zero/cfx/ras 探针)`（含 1 KNOWN-RED `cfxtrap_deny_cfxperm`）、cyc `21/21 PASS` delta 0、semihost 5 槽/8 槽 PASS、inject 三路 static 红→还原后 `static: rc=0`。
+1. 仓库根执行运行期证据目录 `m21-chipyard-017/` 内 `run.sh verify` ⇒ `VERIFY RESULT: rc=0`：static PASS(0 failing)、func `check: 0 FAIL (55 images + zero/cfx/ras 探针)`（含 1 KNOWN-RED `cfxtrap_deny_cfxperm`）、cyc `21/21 PASS` delta 0、semihost 5 槽/8 槽 PASS、inject 三路 static 红→还原后 `static: rc=0`。
 2. 主工作树执行同一 `run.sh verify` ⇒ `refusing to run in the main worktree` **rc=2**。
 3. 时序原报告直读：100M `Slack (VIOLATED) -1.255`、TNS −2012.437（3338 failing endpoints）、`vivado.EXIT=0`、FLOW_OK×2/route_done×2、collected `md5-reports.txt` 逐项 md5sum -c rc=0（100/50 各一次）、`run.sh flowcheck` rc=0；worst 11.154 ns（logic 2.875/route 8.279、35 级、CARRY4=14）`d_cfxHa_reg[1]→nextBeatReg_reg[42]/D`；次 `qData_7_reg[17]/CE` 10.957 ns（1.842/9.115、23 级）；50M `Slack (MET) 2.535`、TNS 0 ⇒ ≥ +2.280。
 4. top-100 按 Destination 自行重数 100 条：`asyncIntrMask/trapNum/syncNum/prev*/cause*/escape*/entryVector` **全 0**；`curCfx` 6（−1.221）、`nextBeatReg` 12（−1.255）、`qData` 32+`qBeat` 17=49（−1.244）⇒ 主族转 039/038；040 基线 51/22/10/4 有据（040 分析 §2.2）。

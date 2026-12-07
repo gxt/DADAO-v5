@@ -2,7 +2,7 @@
 
 **模块**：fpga
 **项目里程碑**：M19
-**依赖**：`m19-testcases-031`（gem5 结果）、`m19-gem5-032`（gem5 慢/挂结论）、`m19-chipyard-029`（RTL 冻结/新 bitstream）
+**依赖**：`m19-testcases-031`（gem5 结果）、`m19-gem5-032`（gem5 慢/挂结论）、`m21-chipyard-013`（RTL 冻结/新 bitstream）
 **可并行分片**：否（板级单通道）
 **预估**：4–8 h
 **档位**：大改（复核 ≤60 min）

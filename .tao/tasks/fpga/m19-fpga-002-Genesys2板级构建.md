@@ -2,7 +2,7 @@
 
 **模块**：fpga
 **项目里程碑**：M19
-**依赖**：`m19-fpga-001`（资源/时序基线）、`m19-chipyard-017`（当前 RTL）
+**依赖**：`m19-fpga-001`（资源/时序基线）、`m21-chipyard-008`（当前 RTL）
 **可并行分片**：否
 **预估**：6–10 h
 **档位**：大改
@@ -71,7 +71,7 @@ Genesys2 上板的板级文件此前没有落点。用户 2026-12-02 定：仓�
 
 **新发现/坑**：① `DigitalTop` 输出悬空时 `opt_design` 会把整核裁掉（synth 仍报 73k LUT）；须对输出 `KEEP` + 实例 `DONT_TOUCH`，否则 routed util 为 0。② MMCM VCO 由约束反推：2.5 ns 输入使 VCO=2000 MHz 触发 `PDRC-34`，不会生成 bitstream；合法可观测的「不可达时钟」取 3.5 ns（VCO 1429，核心 14 ns）。③ 不存在的 `PACKAGE_PIN AD99` 只报 critical warning 并被丢弃，不构成硬失败；重复引脚才触发 `NSTD-1/UCIO-1`。④ MMCM 输出时钟 `mmcm_clkout0` 自动派生，无需手写 generated clock。⑤ **板上 DPI/host 型 semihosting 不可用**：`dpi_stubs.sv` 把 `WumingSemi.resp_valid` 恒 0，而 `WumingCore` 离开 `sSemi` 必须 `io_semi_resp_valid`，走 DPI 会**死锁**；`WumingLoadMem` 同理仅服务仿真。板上必须走 `tohost/fromhost` 轮询通道（`spec/Kaiwu-测试机运行环境.md` §6.4），由 `m19-chipyard-019`（TSI 端口）、`fpga-004`（接线）、`fpga-005`（tohost 放核与结果回传）承接。
 
-**遗留问题**：① **余量 ≥0.5 ns 未达成**——按用户 2026-12-03 口径，属 `m19-chipyard-018`（fpSlow rounder `split=2`，无 shell 50 MHz −0.636→+0.147）依赖；018 合入后需重测 50 MHz 单档（~40 min），本任务不改 RTL/约束/策略。② **两次确定性未取回**——restored Explore 已启动，但节点反隧道于 01:46 起中断（`server207`/`server208` 端口不可达），结果未能回收；该确定性项转 **`m19-fpga-003`**（fpga-003 目标 3），恢复后补跑并核对 WNS 差 <0.5 ns、资源完全相同。③ 100 MHz 仅作附加数据点，WNS −10.611 不要求收敛。④ 运行期节点目录（restored Explore 载荷）待取回并删除（隧道中断）。
+**遗留问题**：① **余量 ≥0.5 ns 未达成**——按用户 2026-12-03 口径，属 `m21-chipyard-009`（fpSlow rounder `split=2`，无 shell 50 MHz −0.636→+0.147）依赖；018 合入后需重测 50 MHz 单档（~40 min），本任务不改 RTL/约束/策略。② **两次确定性未取回**——restored Explore 已启动，但节点反隧道于 01:46 起中断（`server207`/`server208` 端口不可达），结果未能回收；该确定性项转 **`m19-fpga-003`**（fpga-003 目标 3），恢复后补跑并核对 WNS 差 <0.5 ns、资源完全相同。③ 100 MHz 仅作附加数据点，WNS −10.611 不要求收敛。④ 运行期节点目录（restored Explore 载荷）待取回并删除（隧道中断）。
 
 ## 审阅记录
 

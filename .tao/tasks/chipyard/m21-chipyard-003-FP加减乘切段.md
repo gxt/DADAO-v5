@@ -1,8 +1,8 @@
-# m19-chipyard-008: FP 加减/乘切段 + FMA 舍入级再切（冲 100 MHz）
+# m21-chipyard-003: FP 加减/乘切段 + FMA 舍入级再切（冲 100 MHz）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-007`、`m19-fpga-001`
+**依赖**：`m21-chipyard-002`、`m19-fpga-001`
 **可并行分片**：否
 **预估**：8–16 h
 **档位**：大改
@@ -12,7 +12,7 @@
 
 按 `.tao/knowledge/timing-m19.md` 的分类（角色判据，超周期倍数只作校核）：
 
-- `m19-chipyard-007` 把 FP FMA 切成 7 段（8 拍）后，关键路径转到 **FP 加减 `WumingAddRecFN`（56–58 ns，142–143 级）**；FMA 自身 S6（舍入）单级 **11.54 ns**，把单级上限压到 ≈87 MHz。
+- `m21-chipyard-002` 把 FP FMA 切成 7 段（8 拍）后，关键路径转到 **FP 加减 `WumingAddRecFN`（56–58 ns，142–143 级）**；FMA 自身 S6（舍入）单级 **11.54 ns**，把单级上限压到 ≈87 MHz。
 - 目标 **100 MHz**（50 MHz 回退档），两档并测，**100 MHz WNS ≥ 0** 为通过判据。
 - 用户 2026-11-29：按 DDLN D011 的判据，FP 加减/乘属「复用 + FP 主路径」⇒ **切段**，不用 MCP。
 
@@ -36,14 +36,14 @@
 
 ## 约束
 
-独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m19-chipyard-008` 的私有树，共享树只读；综合可派 `server207/208`、`zzx202`（两档并行），跑完清临时目录；完成区不写具体 `.work/**` 路径。
+独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m21-chipyard-003` 的私有树，共享树只读；综合可派 `server207/208`、`zzx202`（两档并行），跑完清临时目录；完成区不写具体 `.work/**` 路径。
 
 ## 完成区
 
 **测试结果**：`run.sh self` rc=0（两组 self-test 均 PASS）；`run.sh func` rc=0：`check_arith` **11237 PASS/0 FAIL**（6 类 × 117 对 × 4 舍入方向 = 24 个 ≤124 向量镜像（702 对 / 2808 向量）；独立模型 + **改前 RTL** `arith_oracle.json`，sim md5 `0aeebfb3…`）、`check_fma` **630 PASS**（FMA 回归）、`check_mul` **808 PASS**（整数乘回归）；`run.sh cyc` rc=0：`ftadd/ftsub/foadd/fosub/ftmul/fomul` **7** 拍（原 1）、`ftfma/fofma` **10** 拍（原 8）、`ftdiv/fodiv` **28/57**（不回归），退休差与芯内 trace 两法逐条相等；`run.sh unit` rc=0：`TOTAL failed=0`（add/sub/mul 各 3995 向量、fma 5370 向量，vs hardfloat + 精确 oracle；measured latency 仅列 div/rem）。
 **修改文件**：`components/chipyard/patches/.../wuming/common/{WumingFP,WumingCore,WumingFPUnitHarness}.scala.patch`、`components/chipyard/changelog.md`、`tools/chipyard/fp_unit/tb_fp_unit.cpp`；新增 `tools/chipyard/arith/{ieee_arith.py,gen_arith_probe.py,check_arith.py,check_cycles.py,arith_oracle.json,cycles_expect.json}`；本任务书。证据脚本为运行期证据目录内 `run.sh`/`inject.sh`。
 **验收结果**：① 综合（Vivado 2025.1、`xc7k325tffg900-2`、`-directive runtimeoptimized`、DPI stub、207/208 并行，两档 `FLOW_OK`）：**100 MHz WNS −26.874 ns**（TNS −937291.938）、**50 MHz WNS −16.885 ns**（TNS −423230.094；改前 −37.874，改善 20.99 ns）；LUT 96067/94952、LUTRAM 1342、FF **32293**（007 为 30290）、BRAM36 192、DSP 74。② **100 MHz 判据未达（缺口 26.874 ns）**：top-100 全部为 `qHead/qBeat → rf`（100 MHz worst 36.702 ns、104 级、44 CARRY4，logic 9.91/route 26.79；端点 `rf/ra_13_reg`，cell 全在 `gewu`+`rf/fcsr` 的读地址/索引锥）。**cell 级归属只核到 worst 10**（`worst_route.rpt`：这 10 条无任何 `WumingAddRecFN`/`WumingMulRecFN`/`WumingMulAddRecFN`/`fpArith`）；top-100 的 startpoint/slack 与 worst 10 同族（`qHead/qBeat→rf`，slack 带宽仅约 0.1–0.2 ns），据此**推断** top-100 亦无 FP 单元，未逐条做 cell 归属 ⇒ 剩余路径属本任务范围外（007 的 top-100 起点同样是 qHead/qBeat→rf）。③ 每级延迟（独立 10 ns 约束、routed）：add 6 级 S1 8.82 / **S2 9.56** / 舍入 A2 8.15（余 <7.6）；mul 6 级最深 **7.52**（乘积专用规格化后）；fma 9 级 S1 **9.41**、S3 **9.19**、S4 8.31、S5 8.27、舍入 A2 8.01（原 S6 **11.54 → <7.3/8.01**）。④ 可达 FAIL：少一级流水 ⇒ func rc=1 + cyc rc=1；舍入/NaN 语义改错 ⇒ func rc=1、cyc rc=0；两路均 `cp`+md5+`touch`（注入时补丁态 `2e384ded…`）真重建后回绿（func/cyc rc=0，sim md5 `48c78add…`）。F4 订正仅改注释：最终源 `a97530f…`，备份已刷新，重建后 sim md5 仍 `48c78add…`，func/cyc 复跑 rc=0。⑤ 中断原子性为**静态判据**：`sFma` 由 `check_fma` 的 8 项 atomicity 静态断言覆盖；`sFpAdd`/`sFpMul` 另由补丁文本核对覆盖（两个等待态均不采样 `gewu.io.intr`、不置 `intrAck`，只在 `done` 后 `finish`），**未作行为验证**（Tiny 无中断源）。⑥ 门控：`check-patch-tree` rc=0（12 集 466 patches、私有树 apply 0 problem）、`check-component-changelog` rc=0、`check-gem5-decode` rc=0（263/263、391/391、30/30、2/2）、`check-dirs`/`check-no-residue`/`check-tests-index`/`check-knowledge-refs`/`check-contracts-pending` rc=0。⑦ 不改 spec/契约、版本号未升、未接板、未提交 git。
-**新发现/坑**：① 100 MHz 的新拦路者是**既有** `qHead/qBeat → rf` 读地址/解码锥（36.7 ns，与 FP 无关）；FP 加减/乘/FMA 已全部离开 top-100。② `SIG_BEGIN` 的槽地址是 12 位有符号偏移（≤255 槽/镜像）⇒ 探针必须按 ≤124 向量分片。③ 组合用户与流水用户必须共用同一舍入原语：`split=0` 保持旧语义、`split=2` 才插寄存器；否则转换/除法语义会变。④ 两个归一化尾数之积的 MSB 只有 `2s-2/2s-1` 两个位置，S3 可用常数移位取代 106 位 CLZ（mul S3 8.72→<6.2）。⑤ 单元 bench 的 add/mul 走 `slowStart/done` 后，`tb_fp_unit.cpp` 的 `is_slow` **和** `has_hf` 都要纳入 25–27/29–31，且 `io.hfValid` 要拉高，否则 hardfloat 侧恒为 0。⑥ 钉 oracle 必须用**未改动的**独立私树（本次 `m19-chipyard-008-pin`）：在原私树里边编译边改源码会使 pre-change 构建失败。⑦ `inject.sh` 的 clean 备份原先只在首次生成：同一证据目录再跑注入时，`save_clean` 会把手工改过的源树还原到陈旧中间版（F4）。已改为：源 == clean 时每次刷新备份，源 != clean 时拒绝注入并提示先 `restore`。
+**新发现/坑**：① 100 MHz 的新拦路者是**既有** `qHead/qBeat → rf` 读地址/解码锥（36.7 ns，与 FP 无关）；FP 加减/乘/FMA 已全部离开 top-100。② `SIG_BEGIN` 的槽地址是 12 位有符号偏移（≤255 槽/镜像）⇒ 探针必须按 ≤124 向量分片。③ 组合用户与流水用户必须共用同一舍入原语：`split=0` 保持旧语义、`split=2` 才插寄存器；否则转换/除法语义会变。④ 两个归一化尾数之积的 MSB 只有 `2s-2/2s-1` 两个位置，S3 可用常数移位取代 106 位 CLZ（mul S3 8.72→<6.2）。⑤ 单元 bench 的 add/mul 走 `slowStart/done` 后，`tb_fp_unit.cpp` 的 `is_slow` **和** `has_hf` 都要纳入 25–27/29–31，且 `io.hfValid` 要拉高，否则 hardfloat 侧恒为 0。⑥ 钉 oracle 必须用**未改动的**独立私树（本次 `m21-chipyard-003-pin`）：在原私树里边编译边改源码会使 pre-change 构建失败。⑦ `inject.sh` 的 clean 备份原先只在首次生成：同一证据目录再跑注入时，`save_clean` 会把手工改过的源树还原到陈旧中间版（F4）。已改为：源 == clean 时每次刷新备份，源 != clean 时拒绝注入并提示先 `restore`。
 **遗留问题**：① 100 MHz WNS 未达（−26.874），剩余关键路径是 `qHead/qBeat→rf` 读地址/解码锥，需在后续任务（009/010）流水/重定时该锥或改写 rf 读地址选择；本任务范围内再加流水级不会改变该路径。② add S2（9.56）、FMA S1/S3（9.41/9.19）在单元级 10 ns 约束下略超 8 ns 目标，但均不在 SoC 关键路径上；如后续复查需要，可在 add 的 place/add 与 FMA 的 S1、S3 各再插一级（会再 +1/+2 拍）。③ 周期契约（`contracts/wuming-cycles.yaml`、`docs/core-wuming-cycle-model.md`、gem5 周期模型）待主会话按 ISS-546 批量更新：add/sub/mul 7、fma 10。④ 未接板、未跑 shell；Vivado 仅到 route。
 
 
@@ -53,7 +53,7 @@
 
 | finding | 处置 | 改了什么 | 复验证据 |
 |---|---|---|---|
-| pre-change oracle 没有独立树：在原私树里一边编译一边改源码，首轮 `make verilog` 在 16:01 编译到半改的 `WumingCore` 而失败 | ✅已修 | 新建 `m19-chipyard-008-pin` 私树（manifest base + 入库补丁）专门钉 oracle；改动的树另建 | pin sim md5 `0aeebfb3…`；`check_arith --pin` 与 `check_cycles --pin` rc=0，pre-change 周期 1/1/8/28/57 |
+| pre-change oracle 没有独立树：在原私树里一边编译一边改源码，首轮 `make verilog` 在 16:01 编译到半改的 `WumingCore` 而失败 | ✅已修 | 新建 `m21-chipyard-003-pin` 私树（manifest base + 入库补丁）专门钉 oracle；改动的树另建 | pin sim md5 `0aeebfb3…`；`check_arith --pin` 与 `check_cycles --pin` rc=0，pre-change 周期 1/1/8/28/57 |
 | `SIG_BEGIN` 1096 槽超出 12 位有符号偏移（`st.o` 8688 outside imms12） | ✅已修 | 探针按 31 对/镜像分片（≤124 向量），24 个镜像；`gen_arith_probe` 增 `parts()` | pin + check 全部镜像跑通；11237 PASS |
 | 模型把 `ftsub` 当 `add` 且 ft 高半写入用错（`PRESET>>32` 未左移）⇒ 首轮 1917 FAIL 全是模型错、非 RTL 错 | ✅已修 | `CLASSES` 的 ftsub/fosub 用 `sub` op；`high_half=PRESET` | 重跑 11237 PASS/0 FAIL；oracle 未变（只比 observed slots） |
 | 舍入级切一刀后 A 半仍 9.45 ns（>8） | ✅已修 | `split: Int` 改为 0/2 两级内部寄存器：A1 对齐+drop、A2 掩码+增量、B pegging/编码 | add/fma 的 A2 8.15/8.01，A1/B 均低于报告截断；FMA 原 S6 11.54→两半 |

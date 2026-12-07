@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
 new file mode 100644
-index 0000000..d060ce6
+index 0000000..55958f9
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
 @@ -0,0 +1,763 @@
@@ -77,7 +77,7 @@ index 0000000..d060ce6
 +// (or the hardfloat twin's `outValid`) marks the cycle whose `outLo`/`outHi`/
 +// `flags` -- `hfOutLo`/`hfOutHi`/`hfFlags` -- are the result.  The TB holds the
 +// clock for the combinational ops and ticks it for these.  Ops 28/32 (`fma`)
-+// use the same handshake since `m19-chipyard-007`: their unit is the
++// use the same handshake since `m21-chipyard-002`: their unit is the
 +// fixed-latency `WumingFma` pipeline, not a combinational lane.
 +//
 +// `hfOut`/`hfFlags` carry the hardfloat result of the same operation for ops
@@ -305,7 +305,7 @@ index 0000000..d060ce6
 +  arith.io.c := io.inExtra
 +  arith.io.mode := io.mode
 +
-+  // `m19-chipyard-007:` the fused multiply-add left `WumingFPArith` -- it is the
++  // `m21-chipyard-002:` the fused multiply-add left `WumingFPArith` -- it is the
 +  // fixed-latency `WumingFma` pipeline, so the bench drives it through the same
 +  // `slowStart`/`slowDone` handshake as the clocked divide family (the TB
 +  // reports its measured latency like theirs).
@@ -318,7 +318,7 @@ index 0000000..d060ce6
 +  fma.io.b := in(127, 64)
 +  fma.io.c := io.inExtra
 +
-+  // `m19-chipyard-008:` add/sub and multiply are fixed-latency pipelines too,
++  // `m21-chipyard-003:` add/sub and multiply are fixed-latency pipelines too,
 +  // with the same start/done handshake.
 +  val addOps = (io.op === 25.U) || (io.op === 26.U) ||
 +    (io.op === 29.U) || (io.op === 30.U)

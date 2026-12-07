@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gen_mul_probe — integer multiply probe images (m19-chipyard-007).
+"""gen_mul_probe — integer multiply probe images (m21-chipyard-002).
 
 One class per `mul.*` form: `mul.uo`/`mul.so` (rrrr, 128-bit result in the two
 `rd` destinations) and the narrow `mul.{u,s}{w,t,b}` (orrr, 64-bit `rd`
@@ -95,7 +95,7 @@ def mnemonic(klass):
 
 
 def vectors_ext(klass):
-    """m19-chipyard-014: the limb-boundary / signed-correction vectors.
+    """m21-chipyard-006: the limb-boundary / signed-correction vectors.
 
     The pipelined multiplier splits each operand into 16-bit limbs and
     subtracts a two's-complement correction from the high half for the signed
@@ -161,7 +161,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--class", dest="klass", action="append", default=None)
     ap.add_argument("--ext", action="store_true",
-                    help="emit the m19-chipyard-014 limb/sign vectors instead")
+                    help="emit the m21-chipyard-006 limb/sign vectors instead")
     args = ap.parse_args()
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

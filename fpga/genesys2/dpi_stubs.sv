@@ -1,5 +1,5 @@
 // Board-build synthesis stubs for the two DPI-only simulation bridges.
-// (Originally introduced by m19-chipyard-012; kept here so the FPGA payload is
+// (Originally introduced by m21-chipyard-005; kept here so the FPGA payload is
 // self-contained.)
 //
 // chipyard's WumingTile instantiates WumingLoadMem (host-side +loadmem ELF

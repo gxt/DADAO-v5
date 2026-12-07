@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gen_div_probe — 生成 div/rem 全宽度探针（`m19-chipyard-005`）。
+"""gen_div_probe — 生成 div/rem 全宽度探针（`m21-chipyard-001`）。
 
 每个 (宽度, 有无符号, div/rem) 一个镜像：48 个向量顺序执行，结果经
 `tests/shared/asm/signature.inc` 的签名流逐槽输出（8 字节/槽）。

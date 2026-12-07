@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """check_cycles — per-instruction cycle cost of the FP compare / conversion /
-classify / scaleB family (m19-chipyard-010).
+classify / scaleB family (m21-chipyard-004).
 
 One image per instruction: 16 identical instructions in a row; the cost of one
 is `(cycles(test) - cycles(reference)) / 16 + 1`, where the reference image is
@@ -24,7 +24,7 @@ sys.path.insert(0, str(HERE.parent / "fma"))
 import tiny_probe as P  # noqa: E402
 
 ORACLE = HERE / "cycles_expect.json"
-# `m19-chipyard-012`: the conversion family's stall window is now 4 cycles
+# `m21-chipyard-005`: the conversion family's stall window is now 4 cycles
 # (5-cycle instruction).  With the old 64/128 images the pipeline-fill offset
 # (~6 cycles) did not cancel and the marginal rate read 5.094; at 256/512 it
 # is exactly 5.000 (measured, see the task evidence).  The self-test is
@@ -80,7 +80,7 @@ IMAGES = {
 def emit(name, path, reps):
     insn = "\tadd.si\trd5, 0" if name == "add" else IMAGES[name]
     body = list(SETUP) + [insn] * reps
-    P.emit_image(path, ["@@ cycle probe %s (%d reps) - m19-chipyard-010"
+    P.emit_image(path, ["@@ cycle probe %s (%d reps) - m21-chipyard-004"
                         % (name, reps)], 0, body)
 
 

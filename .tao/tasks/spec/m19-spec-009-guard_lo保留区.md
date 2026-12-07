@@ -11,7 +11,7 @@
 
 ## 背景（用户裁定）
 
-主 SRAM 是**连续 256 KiB、无地址翻译**；spec 现写 `guard_lo`（`+0x38000`，4 KiB）「不映射 ⇒ CFXMEM」与机器模型矛盾——没有地址解码就没有「不映射」。`m19-chipyard-026/027` 的 RTL 按连续窗口实现（写入正常落 SRAM）；QEMU 按 spec 字面用 `ram_guard_*` 人工挖洞，导致 `0x38FF8` 在 QEMU 挂、RTL 不挂（`ISS-m19-004/005`）。
+主 SRAM 是**连续 256 KiB、无地址翻译**；spec 现写 `guard_lo`（`+0x38000`，4 KiB）「不映射 ⇒ CFXMEM」与机器模型矛盾——没有地址解码就没有「不映射」。`m21-chipyard-012/027` 的 RTL 按连续窗口实现（写入正常落 SRAM）；QEMU 按 spec 字面用 `ram_guard_*` 人工挖洞，导致 `0x38FF8` 在 QEMU 挂、RTL 不挂（`ISS-m19-004/005`）。
 
 用户 2026-12-05 选 **①**：`guard_lo` 改为**保留区（软件不得使用）**，不做地址解码、访问不报 CFXMEM。
 

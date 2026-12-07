@@ -1,23 +1,23 @@
-# m19-chipyard-023: 100 MHz 收敛两刀（关断 live 译码/写回锥 + fpSlow 段 C 切段）
+# m21-chipyard-011: 100 MHz 收敛两刀（关断 live 译码/写回锥 + fpSlow 段 C 切段）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-018`（fpSlow rounder split=2，已合入）、`m19-chipyard-020`（写回 mux 重组，负结论·未合并，作反例参考）
+**依赖**：`m21-chipyard-009`（fpSlow rounder split=2，已合入）、`m21-chipyard-010`（写回 mux 重组，负结论·未合并，作反例参考）
 **可并行分片**：否（本刀自含两处顺序改动，均属 chipyard 组件同一写者；且与任何其它 chipyard 任务互斥）
 **预估**：16–24 h
 **档位**：大改
 **状态**：已验证
 
-## 背景（018 落地后的 routed 实测，见 `m19-chipyard-018` 完成区）
+## 背景（018 落地后的 routed 实测，见 `m21-chipyard-009` 完成区）
 
 - 100 MHz WNS **−7.702**（TNS −74,096），最坏路径 `qHead_reg[1] → wbRbData_reg[8]/D` = **17.294 ns、46 级、route 主导**（起点 `qHead_reg[1]`/`qBeat_6_reg[2]`，终点全为 `wb*Data_reg`）。
 - 次锥：fpSlow 段 C `midR → fNFromRecFN → fpSlow mux → wb mux` = **11.107 ns**（超 1.78 ns；018 三段 `DATAPATH_DELAY` A 9.770 / B 9.430 / C 11.107）。
 - 50 MHz **+0.147**（TNS 0）已收敛；本刀只对 100 MHz 生效，50 MHz 作回退档并测。
-- 反例（**不要重复**）：`m19-chipyard-020` 把写回 mux 压平（独热 + 按 bank 树）→ 50 MHz −0.058、100 MHz −0.372、LUT +374，无收益（已入 DDLN E006 §6）：**瓶颈在扇出/布局，不在选择级深度**。本刀不重写写回选择逻辑。
+- 反例（**不要重复**）：`m21-chipyard-010` 把写回 mux 压平（独热 + 按 bank 树）→ 50 MHz −0.058、100 MHz −0.372、LUT +374，无收益（已入 DDLN E006 §6）：**瓶颈在扇出/布局，不在选择级深度**。本刀不重写写回选择逻辑。
 
 ## 问题根源（已读 018 后 `WumingCore.scala` 源码定位）
 
-`WumingCore` 是单发射状态机核。`m19-chipyard-017` 新增 `sDec`（取指+译码+操作数读一级，`sExec` 拆两拍）时，为保 `sDec` 的 **cfx 权限/合法性判定** 与 **CACHE-14 编码检查** 落在「有操作数的那一拍」，保留了从 fetch 队列头一路到写回 mux 的 **live 译码路径**：
+`WumingCore` 是单发射状态机核。`m21-chipyard-008` 新增 `sDec`（取指+译码+操作数读一级，`sExec` 拆两拍）时，为保 `sDec` 的 **cfx 权限/合法性判定** 与 **CACHE-14 编码检查** 落在「有操作数的那一拍」，保留了从 fetch 队列头一路到写回 mux 的 **live 译码路径**：
 
 **`sDec` 里仍 live（组合自 `qHead`）的信号：**
 
@@ -45,7 +45,7 @@
 ## 候选切法（fpSlow 段 C，11.107 ns）
 
 - **D（加拍，推荐）rounder 输出寄存**：`WumingFP.scala` 的 `WumingDivSqrtRecFN`/`WumingRemRecFN`（6 单元：divFt/divFo/sqrtFt/sqrtFo/remFt/remFo）在 `WumingRoundAnyRawFNToRecFN` 输出后加一级寄存（`split` 升 3，或在各单元 `io.out` 前 `RegNext(rounder.io.out)` 再 `fNFromRecFN`），`io.done := ShiftRegister(doneReg, 2→3)` 同步延拍。把 `midR → round+pack → fNFromRecFN → fpSlow mux → wb mux`（11.107 ns）切成 `midR → round+pack`（~5–6 ns）与 `rounder.io.out → fNFromRecFN → wb`（~4–5 ns）两段。**fpSlow 族 +1 拍**（018 的 +2 基础上再 +1 = +3；相对 M19 起点 +5）。
-- **E（不加拍，不推荐）与写回 mux 并刀**：`m19-chipyard-020` 已证写回 mux 压平无收益（DDLN E006 §6）；段 C 的 route 占比高、源端是 `midR` 的高扇出网，不加拍难有效。记录为负例，不做。
+- **E（不加拍，不推荐）与写回 mux 并刀**：`m21-chipyard-010` 已证写回 mux 压平无收益（DDLN E006 §6）；段 C 的 route 占比高、源端是 `midR` 的高扇出网，不加拍难有效。记录为负例，不做。
 
 ## 推荐组合：**先 A 后 D**
 
@@ -88,7 +88,7 @@
 
 ## 约束
 
-独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m19-chipyard-023` 的私有树，共享树只读；综合按 `§5c`；完成区不写具体 `.work/**` 路径；同一组件同一时刻只允许一个写者。
+独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m21-chipyard-011` 的私有树，共享树只读；综合按 `§5c`；完成区不写具体 `.work/**` 路径；同一组件同一时刻只允许一个写者。
 
 ## 待裁定
 
@@ -111,7 +111,7 @@
 - 门控：`check-patch-tree` 477 patches OK（chipyard 35 段 0 problem）、`--source-state` chipyard `HEAD=3528d94` base+1 clean、`patched` 578 blobs 与重放树一致、`check-component-changelog`/`check-index-blobs`/`check-no-residue`/`check-knowledge-refs` rc=0；未改 spec/契约、未升版本、不接板、未提交 git。
 **新发现/坑**：① 017 的 live 译码锥不止 wb 一条：共享读口地址 mux 含 `dLive`，任何后译码消费者（copy/cls/cs/窄 lr/stm 打包/fma 第三源）都带「qHead→该寄存器 D」的 ~13–18 ns 路径；寄存化只把端点后移、不缩短锥——**根因是「译码拍与后译码拍共用读口地址 mux」**，彻底修需拆/加读口。② 本 RTL 上 `Explore` route 在两种布局都不收敛（018 的 Explore 83 min 可布通；`integ-003` S2 也 2 h TIMEOUT）；默认 router 1–1.5 h 合法（同 netlist）。③ 100 MHz 频点槽位在 23:12 与 `integ-003` 的 CEX 在 server207 并发约 2 h（只影响墙钟，不影响 STA）。④ 收集器 `wait` 300 min 超时会在 route 中途收走 payload，导致一次无效采集；已用 `placed.dcp`+独立目录重跑（教训：collect 前先核 `vivado.EXIT`）。
 **遗留问题**：100 MHz WNS ≥ 0 未达（−3.455，缺口 3.455 ns）；剩余锥 = `qHead/qBeat → dLive → rIdx(2) → RF 读 → memData`（stm 打包，两臂各占 top-100 的 55/47 条），属 017 共享读口的结构性路径，第三刀需「拆译码拍/后译码拍读口或加读口」（或把 stm 元素流水的**地址**也寄存）。周期契约终值（fpSlow 族 +1）由主会话批量更新。
-**返工记录（F5 合并冲突 · 补丁重导出）**：master 前进（`8ac19a205` cfx0 无 SRAM、`fd56e7ac9` m20-chipyard-018 trap 路径）后，旧 base 的「整文件 new file」补丁与 master add/add 冲突。以当前 master 补丁集在私有树 `m19-chipyard-023-rebase` 重放（`private_source.sh` → 同一脚本施加两刀，anchor 全唯一 rc=0）→ amend 为 base+1 → `make_patch` 重导出；`git merge master` 仅 `WumingCore.scala.patch` 冲突，用重导出文件覆盖。证据：`git diff master <resolved-tree> --name-only` = 3 文件（两补丁 + 本任务书）；旧/新私有树 RTL 净 diff 仅 master 的 3 个 hunk（umon 窗口 ~956、trap 路径 ~2639/2647），不触两刀区域；`WumingFP.scala` 与新树逐字节相同；`static` 15/15（`BASE_REF=master`）、`patched` 578 blobs、`--source-state` HEAD=`fd2c147` base+1 clean content=OK、`check-patch-tree` 485 OK、`cyc_cmp` 21/21（`cycles_*.json` 与 sim md5 `2421b383…` 未变）。**语义等价依据**：两刀 hunk 由同一脚本在同名 anchor 生成（anchor 唯一、rc=0），净 diff 只含两刀；master 新增改动（trap/窗口表）与两刀锥无关；综合数字沿用。
+**返工记录（F5 合并冲突 · 补丁重导出）**：master 前进（`8ac19a205` cfx0 无 SRAM、`fd56e7ac9` m20-chipyard-018 trap 路径）后，旧 base 的「整文件 new file」补丁与 master add/add 冲突。以当前 master 补丁集在私有树 `m21-chipyard-011-rebase` 重放（`private_source.sh` → 同一脚本施加两刀，anchor 全唯一 rc=0）→ amend 为 base+1 → `make_patch` 重导出；`git merge master` 仅 `WumingCore.scala.patch` 冲突，用重导出文件覆盖。证据：`git diff master <resolved-tree> --name-only` = 3 文件（两补丁 + 本任务书）；旧/新私有树 RTL 净 diff 仅 master 的 3 个 hunk（umon 窗口 ~956、trap 路径 ~2639/2647），不触两刀区域；`WumingFP.scala` 与新树逐字节相同；`static` 15/15（`BASE_REF=master`）、`patched` 578 blobs、`--source-state` HEAD=`fd2c147` base+1 clean content=OK、`check-patch-tree` 485 OK、`cyc_cmp` 21/21（`cycles_*.json` 与 sim md5 `2421b383…` 未变）。**语义等价依据**：两刀 hunk 由同一脚本在同名 anchor 生成（anchor 唯一、rc=0），净 diff 只含两刀；master 新增改动（trap/窗口表）与两刀锥无关；综合数字沿用。
 
 ## 审阅记录
 

@@ -1,13 +1,13 @@
-# m19-chipyard-048: 100M `d_cfxHa→entryPrevCfxR/R` 帧写族收敛（041 入口帧）
+# m21-chipyard-022: 100M `d_cfxHa→entryPrevCfxR/R` 帧写族收敛（041 入口帧）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-045/046`、`m19-chipyard-041`
+**依赖**：`m21-chipyard-019/046`、`m21-chipyard-017`
 **可并行分片**：否（与 046/047 同文件，合并串行）
 **预估**：4–8 h
 **档位**：大改（复核 ≤60 min）
 **状态**：已验证
-**派发条件**：`m19-chipyard-046` 合入
+**派发条件**：`m21-chipyard-020` 合入
 
 ## 背景（046 100M 实测）
 
@@ -99,7 +99,7 @@ AltSpread flow，payload `c5247e9ec866`，`EXIT=0/FLOW_OK`）：
 
 ## 恢复（2026-12-07 11:58，主会话/用户裁定）
 
-**rebase**：任务分支 `m19-chipyard-048` 以 `git merge --ff-only master` 到 **265984605**
+**rebase**：任务分支 `m21-chipyard-022` 以 `git merge --ff-only master` 到 **265984605**
 （含 `m19-chipyard-050` 合入 `dc7567df1`）；任务书本地改动保留，未用 checkout/restore/stash。
 私有源树**重建**：旧 V2-pre050 树改名保留在
 `.work/private/<task-id>-v2-pre050/`；新树由 manifest base + 当前 master 补丁集
@@ -120,19 +120,19 @@ AltSpread flow，payload `c5247e9ec866`，`EXIT=0/FLOW_OK`）：
 `entryPrevCfxR` 0 条，post-place −0.941；V1 50M 被中止、无结果，不再补。
 **V2 本轮**：100M/50M 各一次（208，同 AltSpread flow），随后只对最终交付树跑全套门控。
 
-**二次 rebase（2026-12-07 14:xx）**：`m19-chipyard-047` 已合入 master（`b8fc711d1`），任务分支
+**二次 rebase（2026-12-07 14:xx）**：`m21-chipyard-021` 已合入 master（`b8fc711d1`），任务分支
 与私有源树再次重建到当前 master（HEAD `f5516d5ee`，含 047/050）。048 只在 `GewuFile` 加
 `legalLat`/捕获结构、在 `WumingCore` 加一行 `gewu.io.escape.legalLat := escLegalLat`；
 047 的 `semiArg := readC`、删除 `readCLat`、`fpArith.io.c := 0.U` 全部保持（静态检查有断言）。
 **口径**：正文 V2 的 100/50 计时来自 **050+048（pre-047）** 树；最终 **047+048+050** 合并树的
-100/50 实测由 `m19-chipyard-049` 承担（其验收即合并后数字）。
+100/50 实测由 `m21-chipyard-023` 承担（其验收即合并后数字）。
 
 
 ## 完成区
 
 **测试结果**：功能 57 PASS + 1 KNOWN-RED（`cfxtrap_deny_cfxperm`，与 base 同；`check: 0 FAIL (55 images + 3 probes)`）；周期 **21/21** delta +0；semihost 5/8；arch **4/4**；`check_tiny_hmon` **306**；`check-idl` **275/275**。
 **修改文件**：`components/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch`、`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala.patch`、`components/chipyard/changelog.md`、本任务书。**未提交 git、未接板。**
-**验收结果**（最终交付 **V2 = 050 宽度 + B + 寄存 escape 选择**；补丁已 rebase 到含 047 的 master `f5516d5ee`，047 的 `semiArg:=readC`/删 `readCLat` 保持。下列 100/50 计时来自 **050+048（pre-047）** 树；`047+048+050` 合并实测由 `m19-chipyard-049` 承担。server208，`synth=default/place=AltSpreadLogic_high/route=Default`，payload `19dff3ccd1d2`，证据目录 `m19-chipyard-048/`）：
+**验收结果**（最终交付 **V2 = 050 宽度 + B + 寄存 escape 选择**；补丁已 rebase 到含 047 的 master `f5516d5ee`，047 的 `semiArg:=readC`/删 `readCLat` 保持。下列 100/50 计时来自 **050+048（pre-047）** 树；`047+048+050` 合并实测由 `m21-chipyard-023` 承担。server208，`synth=default/place=AltSpreadLogic_high/route=Default`，payload `19dff3ccd1d2`，证据目录 `m21-chipyard-022/`）：
 - **100M**：WNS **−0.868** / TNS **−520.210**（1628 failing），post-place **−0.812**；worst `memBase_reg[12]→srcA_reg[32]` 30 级（logic 2.938/route 7.664）；LUT 69723 / FF 37909 / BRAM36 64 / DSP 38；bit md5 `7d460c39…`。
 - **50M**：WNS **+2.998** / TNS **0**，post-place **+2.341**；worst `qHead_reg[1]→memData_reg[52]` 27 级；LUT 68093 / FF 37887；bit md5 `3146ddcf…`。
 - **本族** `d_cfxHa→gewu/entryPrevCfxR/R`：**0 条**（046 54 @−0.891；050 0）；`entryPrevMaskR` 0 条。100M 新主族 `memBase→srcA/memData`（−0.868）与 `runMode→pfBeatV/CE` 31@−0.727，均无 `d_cfxHa`。
@@ -180,7 +180,7 @@ AltSpread flow，payload `c5247e9ec866`，`EXIT=0/FLOW_OK`）：
 
 **可达 FAIL（reviewer 独立注入，非 engineer 自检）**：① `escapePrev = escapeOk` ⇒ `run.sh static` **rc=1**（`gewu escapePrev uses legalLat FAIL`）；② `entryPrevCfxR := 0.U` ⇒ 重建后 `escape_ciii_cfx` **rc=1** `[FAIL] 检查点 28 / 0 B / rc -2`（static 亦 1 failing）。两次均 `cp` + `md5sum -c` 还原（`OK`、与备份 `cmp` 一致）→ `rebuild-tiny` rc=0 → `escape_ciii_cfx` `[PASS] 检查点 28 / 224 B / rc 0`、`static` rc=0、`run.sh all` rc=0。
 
-**findings**：F-R1 **已修**——初查 `components/chipyard/changelog.md` 删掉 master 已合入的 `m19-chipyard-047` 条目（−4 行），engineer 补回后复核 `git diff master -- components/chipyard/changelog.md` = **5 增 0 删**、047 块与 master `diff` rc=0。F-R2 完成区「B 本身 ≈0 ns / routed +0.421 主要来自布线」：同口径**成立**（同 `synth=default/place=AltSpreadLogic_high/route=Default`、同 server208、同 Vivado 2025.1 build 6140274、同 period、同 pre-047 base，各单次运行一次），但对比量同时含 B 与 `escapePrev` 两个改动、无重复运行估噪声，且 50M post-place 差 **+0.875**（+2.341 vs +1.466）与 100M 的 +0.035 方向不一致 ⇒ **该结论只能作参考，不作为定量结论**。F-R3（措辞）changelog/任务书写 `entryPulse := RegNext(io.excp.valid)`，实为 `RegInit` + `:=`，语义等价。
+**findings**：F-R1 **已修**——初查 `components/chipyard/changelog.md` 删掉 master 已合入的 `m21-chipyard-021` 条目（−4 行），engineer 补回后复核 `git diff master -- components/chipyard/changelog.md` = **5 增 0 删**、047 块与 master `diff` rc=0。F-R2 完成区「B 本身 ≈0 ns / routed +0.421 主要来自布线」：同口径**成立**（同 `synth=default/place=AltSpreadLogic_high/route=Default`、同 server208、同 Vivado 2025.1 build 6140274、同 period、同 pre-047 base，各单次运行一次），但对比量同时含 B 与 `escapePrev` 两个改动、无重复运行估噪声，且 50M post-place 差 **+0.875**（+2.341 vs +1.466）与 100M 的 +0.035 方向不一致 ⇒ **该结论只能作参考，不作为定量结论**。F-R3（措辞）changelog/任务书写 `entryPulse := RegNext(io.excp.valid)`，实为 `RegInit` + `:=`，语义等价。
 
 **约束核验**：独立 worktree、未提交 git（暂存区空）、未接板、未重跑综合、完成区 12 行 ≤30、证据脚本主树 rc=2、注入还原只用 `cp`+md5（未用 checkout/restore/stash）、变更集 = 完成区声明的 4 文件。
 

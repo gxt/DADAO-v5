@@ -1,8 +1,8 @@
-# m19-chipyard-018: fpSlow 舍入切段（div/rem/sqrt rounder 拆 2 级）
+# m21-chipyard-009: fpSlow 舍入切段（div/rem/sqrt rounder 拆 2 级）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-017`（译码/操作数读切段）
+**依赖**：`m21-chipyard-008`（译码/操作数读切段）
 **可并行分片**：否（与 016/017 同改 `WumingCore` 状态机族，本刀改 `WumingFP`，串行）
 **预估**：12–20 h
 **档位**：中改
@@ -10,7 +10,7 @@
 
 ## 背景（017 落地后的 routed 实测）
 
-`m19-chipyard-017` 落地后，取指/异常锥已离开 top-100。当前最坏路径（布线报告路径 1，两档同族）：
+`m21-chipyard-008` 落地后，取指/异常锥已离开 top-100。当前最坏路径（布线报告路径 1，两档同族）：
 
 - 100 MHz：`core/fpSlow/divFo/sigZ_reg[48]/C` → `core/wbRa0Data_reg[36]/D`，**20.421 ns** = logic 6.231（30.5%）+ route 14.190（69.5%），**64 级**（CARRY4=26、LUT6=19、LUT5=8、LUT4=4、LUT3=2、LUT2=4、MUXF7=1）
 - 50 MHz：`core/fpSlow/remFo/rmagZ_reg[6]` → `core/wbRa0Data_reg[0]`，同锥，仅差 **0.636 ns**
@@ -76,7 +76,7 @@
 
 ## 约束
 
-独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m19-chipyard-018` 的私有树，共享树只读；综合按 `§5c`；完成区不写具体 `.work/**` 路径。
+独立 `git worktree`；**不提交 git**；组件构建用 `tools/infra/private_source.sh chipyard m21-chipyard-009` 的私有树，共享树只读；综合按 `§5c`；完成区不写具体 `.work/**` 路径。
 
 ## 待裁定
 
@@ -179,6 +179,6 @@ STATIC only allowed files changed PASS
 - 干净态：仓库根执行运行期证据目录内的 `run.sh static` → **9/9 PASS，rc=0**。
 - 未提交态：给 `components/chipyard/.../WumingCore.scala.patch` 追加 1 字符（`1f59159f…`→`7defa443…`，不提交）⇒ `core patch untouched FAIL` + `only allowed files changed FAIL`（列出该路径），rc=1；`cp`+md5 还原（回 `1f59159f…`）⇒ 9/9，rc=0。
 - 未跟踪态：`touch components/chipyard/r3_probe.txt`（porcelain `??` 可见）⇒ `only allowed files changed FAIL`（列出该路径），rc=1；`rm` 后 ⇒ 9/9，rc=0。首支探针 `*.tmp` 被 `.gitignore:23` 忽略、git 不可见故不红——探针选名问题非脚本缺陷；被忽略文件不入变更集，与 `check-no-residue` 分工一致。
-- 允许集（含中文任务书名）：`git diff --name-only 79271844c..HEAD` 现为 3 文件且全在允许集（含 `.tao/tasks/chipyard/m19-chipyard-018-fpSlow舍入切段.md`）而干净态第 9 条 PASS ⇒ diff 分支允许集匹配成功；本记录写入后任务书转未提交修改，`static` 仍 9/9 rc=0 ⇒ `status --porcelain` 分支的中文/引号剥壳正确。
+- 允许集（含中文任务书名）：`git diff --name-only 79271844c..HEAD` 现为 3 文件且全在允许集（含 `.tao/tasks/chipyard/m21-chipyard-009-fpSlow舍入切段.md`）而干净态第 9 条 PASS ⇒ diff 分支允许集匹配成功；本记录写入后任务书转未提交修改，`static` 仍 9/9 rc=0 ⇒ `status --porcelain` 分支的中文/引号剥壳正确。
 - 提交维度回归：`BASE_REF=14ffd912f` ⇒ `core patch untouched FAIL` + `only allowed files changed FAIL`，rc=1（并集改动未削弱原判据）。
 - 复跑：`func` rc=0（46/46 逐字节）、`cyc` rc=0（21/21，fpSlow 族 +2 数值同前）；`check-knowledge-refs` 写后重跑 rc=0；证据文件未动（`run.sh` md5 `47c672a9…`，summary/rpt/oracle/cycles 数值与前两轮一致）。

@@ -1,13 +1,13 @@
-# m19-chipyard-039: 100M 数据通路族收敛（nextBeat low12/high33 + memData 窄化/拆拍）
+# m21-chipyard-015: 100M 数据通路族收敛（nextBeat low12/high33 + memData 窄化/拆拍）
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m19-chipyard-029`（控制转移重排 v9，合入后作为 base）
-**可并行分片**：否（与 `m19-chipyard-038` 同改 `WumingCore.scala.patch`，合并串行）
+**依赖**：`m21-chipyard-013`（控制转移重排 v9，合入后作为 base）
+**可并行分片**：否（与 `m21-chipyard-014` 同改 `WumingCore.scala.patch`，合并串行）
 **预估**：4–8 h
 **档位**：大改（复核 ≤60 min）
 **状态**：已验证
-**派发条件**：`m19-chipyard-029` 合入
+**派发条件**：`m21-chipyard-013` 合入
 
 ## 背景（用户 2026-12-06 裁定）
 
@@ -26,7 +26,7 @@
 1. **nextBeat low12/high33 拆分**：每拍只对低 12 位 `+1`（3 个 CARRY4）；high33 仅在低 12 位回绕（4096 beat = 32 KiB）时进位；`high+1` 的预计算可后置，先做拆分。
    - 所有读点重组：`pfBeat=nextBeat+pfLive`、`pfOldBeat===nextBeat`、`sFreq` 重定基、打印/比较；漏一处会错位一个 beat。
 2. **memData/访存地址窄化**：把 `memElemAddr` 的 64 位加 + 61 位比较拆成 **12 位低段 + 预计算高段相等**（carry12 修正）；`extractElem/laneOrder` 的 64 位 mux 若仍差，拆到独立拍（访存类 +1 拍）。
-3. **本族收敛**：本任务只负责本族；**总 100 MHz WNS ≥0 由 `m19-chipyard-044` 在合并后统一判定**；50 MHz 不退化（≥ +2.280）。
+3. **本族收敛**：本任务只负责本族；**总 100 MHz WNS ≥0 由 `m21-chipyard-018` 在合并后统一判定**；50 MHz 不退化（≥ +2.280）。
 4. top-100 族统计与 038 共用一份；若 CE 族仍更差，先等 038 合入后再 rebase。
 
 ## 验收（逐条贴真实 rc/输出）
@@ -45,7 +45,7 @@
 ## 完成区
 
 > **口径调整（2026-12-06，主会话转达用户裁定）**：100 MHz 是 M19 总目标，**不再由本任务背**；
-> 新任务 `m19-chipyard-044` 负责 038+039+041 合并后的总测量与 ≥0 判定。本任务验收改为
+> 新任务 `m21-chipyard-018` 负责 038+039+041 合并后的总测量与 ≥0 判定。本任务验收改为
 > **本族收敛**（nextBeat low12/high33 与 memData/memElem 族被压下 + 记录本族 100/50 WNS 与
 > top-100 条数），不要求单独把总 WNS 推到 ≥0。判据落在证据目录 `check.py`（4 条，各可达 FAIL）。
 
@@ -90,7 +90,7 @@
 
 ### 第 1 轮 reviewer 验收（2026-12-06，独立重跑）
 
-**重跑记录**（命令在任务 worktree 仓库根执行；证据取运行期证据目录 `m19-chipyard-039/` 内的 `run.sh`；下列 rc 均为我实测）
+**重跑记录**（命令在任务 worktree 仓库根执行；证据取运行期证据目录 `m21-chipyard-015/` 内的 `run.sh`；下列 rc 均为我实测）
 - `run.sh self` **rc=0**（三脚本 self-test PASS）；**在主工作树执行 `run.sh check` → rc=2**（仓库根判据拒绝，ISS-left-019 实测）。
 - `run.sh check` **rc=0**：FLOW 50/100 PASS；4 判据全 PASS（100M −0.838 > −1.877、50M 2.357 ≥ 2.280、nextBeat 0/100、memData 21 ≤ 27）。
 - **独立注入①**（改收集件：100M WNS→−2.5、50M→2.0、top1 端点改 `nextBeatHigh_reg`）→ `run.sh check` **rc=1（3 FAIL）** → `cp`+md5 还原 → **rc=0**，两文件 md5 与注入前逐字节相同。

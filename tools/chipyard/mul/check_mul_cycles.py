@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """check_mul_cycles — per-instruction cycle cost of the integer multiplier
-(m19-chipyard-014).
+(m21-chipyard-006).
 
 The multiplier left the single-cycle ALU cone: `WumingMul` is a fixed-latency
 pipeline started in `EXEC`, and the core writes its result back in the `done`
@@ -49,7 +49,7 @@ import tiny_probe as P  # noqa: E402
 
 ORACLE = HERE / "mul_cycles_expect.json"
 REPS = 16
-MUL_LATENCY = 5          # WumingMul stage registers (m19-chipyard-014)
+MUL_LATENCY = 5          # WumingMul stage registers (m21-chipyard-006)
 MUL_COST = MUL_LATENCY + 1       # single-destination forms
 MUL_DUAL_COST = MUL_LATENCY + 2  # two real destinations: + sDual (013)
 DESIGN = {k: MUL_COST for k in ("mul.uw", "mul.sw", "mul.ut", "mul.st", "mul.ub", "mul.sb")}
@@ -83,7 +83,7 @@ TRACE_DONE = re.compile(r"WumingCore: mul-done .*cycle=\s*(\d+)")
 
 def emit(name, insn, path):
     body = list(SETUP) + [insn] * REPS
-    P.emit_image(path, ["@@ cycle probe %s (%d reps) - m19-chipyard-014"
+    P.emit_image(path, ["@@ cycle probe %s (%d reps) - m21-chipyard-006"
                         % (name, REPS)], 0, body)
 
 
