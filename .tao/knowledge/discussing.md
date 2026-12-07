@@ -73,7 +73,7 @@
 - **SD 控制器与两级引导**：是否借鉴参考 `vivado-risc-v` 的 SDIO 控制器（MIT，25 MB/s，4 线）；64 KiB BootROM 放不下完整 FatFs ⇒ 「最小 SD 读 + 二级 loader」的分层与镜像格式待定。
 - **SD 镜像格式与内核搬运**：SD 卡分区/固定偏移、内核+initramfs 的容器格式、loader 在 smon/DDR 的驻留方式。
 - **cache 容量与资源预算**：256 vs 512 KiB；与 BootROM（16 块）、cfx SRAM、MIG/SD/UART 的 BRAM/LUT 总账（见下 BRAM 记账）。
-- **回正轨验收载体**：周期表、四方差分（IDL/QEMU/gem5/RTL）、`ld/st` 与 `cfx2rd/cfx2rc` 握手向量；「1 拍范围」先测后裁。
+- **回正轨验收载体**：周期表、四方差分（IDL/QEMU/gem5/RTL）、`ld/st` 与 `cfx2rd/cfx2rc` 握手向量；「1 拍范围」已测（`m22-chipyard-001`：窄档 50M +1.917 可行；中/宽约 20–21 MHz），仍待用户裁定。
 - **M22 终局证据清单**：板上 Linux + 通道自检、回正轨周期/握手验收、合并终态复测。
 - **N36 DDR 接法**（见下）。
 
