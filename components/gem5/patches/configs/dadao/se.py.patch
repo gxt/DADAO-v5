@@ -1,9 +1,9 @@
 diff --git a/configs/dadao/se.py b/configs/dadao/se.py
 new file mode 100644
-index 0000000..bfe84da
+index 0000000..3139d03
 --- /dev/null
 +++ b/configs/dadao/se.py
-@@ -0,0 +1,423 @@
+@@ -0,0 +1,428 @@
 +#!/usr/bin/env python3
 +# DADAO syscall-emulation configuration.
 +#
@@ -227,7 +227,12 @@ index 0000000..bfe84da
 +                         + ", ".join(given))
 +
 +    if args.num_threads is None:
-+        args.num_threads = 1 if timing else 64
++        # fork(2)/clone(2) need a free ThreadContext for the child; the old
++        # timing default of 1 turned every fork into EAGAIN.  Timing once
++        # could not run a forked child (activateContext scheduled a second
++        # fetch while the clone syscall's instruction was still completing);
++        # with that fixed it uses the same pool as atomic.
++        args.num_threads = 64
 +    if args.semihost is None:
 +        args.semihost = "off"
 +    if args.semihost_argv is None:

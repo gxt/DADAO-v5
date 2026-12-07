@@ -437,3 +437,8 @@
 - **2026-12-05 `m19-integ-005`**
   - 摘要：**semihosting 入口收紧为 `cfxha == 3 && immu18[17:8] == 0x3FF`（`contract-semihosting §1`，与 QEMU / chipyard RTL 同口径）**。`src/arch/dadao/inst.cc` 的短路判定增 `cfxha == 3`（`TinyCfxhaHmon`）；`node_cfx.cc`/`tiny_cfx.cc` 的窗口 ILLI 只对 `cfxha == 3` 生效，其它 cfxha 落窗口按一般 trap（Tiny 未实现 ⇒ ILLI，Vast 进对应 cfx 向量）。补丁 3 份改，`series` 110 不变。
   - 执行者：engineer
+
+- **2026-12-07 m20-gem5-023**
+  - 摘要：**SE timing 模式 fork 可用**。`src/cpu/simple/timing.cc::activateContext()` 只在 CPU 处于 `Idle` 时排 `fetchEvent`：clone(2) 在 syscall 指令执行中激活子进程的 ThreadContext 时，原来的无条件排程会让同一 tick 出现两个在途取指（`IcachePort`/`completeIfetch` 只支持一个），第二个响应触发 `assert(_status == IcacheWaitResponse)`（timing.cc:837）；运行中的 CPU 由 `advanceInst()`/`fetch()` 自行续取并轮转 `activeThreads`。`configs/dadao/se.py` 的 `--num-threads` 默认改为 64（原 timing=1 ⇒ fork 无空闲 ThreadContext，EAGAIN）。补丁 2 份改。
+  - 摘要：**验证**：私有树 scons 重建 `gem5.opt` rc=0；fork 探针默认 timing 配置 rc=0（子进程执行并 `waitpid` 得到 status=42）；065 的 8 例 libc-test 中 7 例 PASS（fcntl/ipc_msg/ipc_sem/ipc_shm/daemon-failure/fflush-exit/pthread_exit-dtor），`functional/vfork` 仍因 SE guest root 无 DADAO `/bin/sh` 返回 ENOEXEC（065 的 G 类，与 CPU 模式无关）；全部 sim 日志无 `IcacheWaitResponse` 断言。注入：旧 timing 默认 `--num-threads 1` ⇒ `fork errno=11`；修复前 `gem5.opt` + t64 ⇒ rc=134 断言；修复后回绿。`check-patch-tree`（`DADAO_SOURCE_ROOT` 指向私有树）gem5 段 0 problem。
+  - 执行者：engineer

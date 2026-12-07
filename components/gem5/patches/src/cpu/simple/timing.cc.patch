@@ -1,8 +1,34 @@
 diff --git a/src/cpu/simple/timing.cc b/src/cpu/simple/timing.cc
-index dcc88e7..6d620ec 100644
+index dcc88e7..f5bcfcb 100644
 --- a/src/cpu/simple/timing.cc
 +++ b/src/cpu/simple/timing.cc
-@@ -812,7 +812,12 @@ TimingSimpleCPU::advanceInst(const Fault &fault)
+@@ -212,12 +212,21 @@ TimingSimpleCPU::activateContext(ThreadID thread_num)
+     assert(thread_num < numThreads);
+ 
+     threadInfo[thread_num]->execContextStats.notIdleFraction = 1;
+-    if (_status == BaseSimpleCPU::Idle)
++    if (_status == BaseSimpleCPU::Idle) {
+         _status = BaseSimpleCPU::Running;
+ 
+-    // kick things off by initiating the fetch of the next instruction
+-    if (!fetchEvent.scheduled())
+-        schedule(fetchEvent, clockEdge(Cycles(0)));
++        // Kick things off by initiating the fetch of the next instruction.
++        // Only an idle CPU needs this: a running CPU is already inside (or
++        // between) instructions, where advanceInst() either has a fetch event
++        // queued or will call fetch() itself, and fetch() rotates
++        // activeThreads.  Scheduling a second fetch here is what happens when
++        // clone(2) activates a forked child from inside the syscall
++        // instruction: it puts two instruction fetches in flight, but the
++        // IcachePort and completeIfetch() assume exactly one packet, so the
++        // second response trips `assert(_status == IcacheWaitResponse)`.
++        if (!fetchEvent.scheduled())
++            schedule(fetchEvent, clockEdge(Cycles(0)));
++    }
+ 
+     if (std::find(activeThreads.begin(), activeThreads.end(), thread_num)
+          == activeThreads.end()) {
+@@ -812,7 +821,12 @@ TimingSimpleCPU::advanceInst(const Fault &fault)
          // kick off fetch of next instruction... callback from icache
          // response will cause that instruction to be executed,
          // keeping the CPU running.

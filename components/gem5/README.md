@@ -462,7 +462,8 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `--mem-latency`/`--xbar-latency`/`--beat-bytes`（覆盖表值）、
   `--mem-base`（Tiny SRAM 窗口；默认 0）、`--semihost {off,on}`（默认 off）+
   `--semihost-argv`/`--console-out`、`--wuming-cycles`。
-  `--num-threads` 默认 timing = 1、atomic = 64。
+  `--num-threads` 默认 64（atomic/timing 相同；fork(2)/clone(2) 的子进程需要空闲
+  ThreadContext，m20-gem5-023 起 timing 不再用 1）。
 - **退出因**：guest 退出（`exiting with last active thread context`）与
   semihosting `SYS_EXIT`（`semi:<ADP code>`）按 guest 码退出，其余 125。
 - **命名迁移（m16-gem5-017，用户 2026-11-19 裁定）**：原先独立成文件的 SE
