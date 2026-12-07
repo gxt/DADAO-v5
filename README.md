@@ -39,6 +39,7 @@
 | M16 | 2026-11-27 | gem5 Timing / chipyard wuming 与 `tests/arch` 三方载体对齐（Tiny + Vast；cfx 0/2/3/4/5/15/32/34/63） |
 | M17 | 2026-11-27 | IDL 可执行参考模型 + 四方差分（IDL/QEMU/gem5/RTL，golden = IDL）：274 镜像零红 |
 | M18 | 2026-11-28 | Linux 测试集（选择与修复）+ K6：busybox/K6 82/82、kselftest 两轮一致、LTP 两轮 14/14 |
+| M19 | 2026-12-07 | FPGA-Tiny：Vivado 流程 + 板上签名回传 + 周期/资源实测；板上 275/275、50 MHz +3.165、100 MHz −1.569（时序收敛迁 M21） |
 
 ### M1（2026-09-22）MC + QEMU 标量核心 + MC↔QEMU 集成
 
@@ -189,3 +190,12 @@
 - **终局证据**：`check-linux-k6` 82/82；`check-patch-tree` 12 patch set / 464 patches 0 problem；`issues-m18` open=0（关闭 3、迁 18 到 `issues-left`、新增 6）。
 - **基线红（非 M18 面）**：L1 `check-patch-tree` 52 problem（linux 51/musl 1，`ISS-left-004`）；L3 `unit:full`/`tset:m6` 的 `stack-protector*.ll` 未归类（`ISS-left-005`）。
 - **归档**：`.tao/archive/M18/`（`README.md` 五节 / `m18-retrospective.md` / `issues-closed.md` 21 条；**73 册已迁入**，`check-archive` PASS）；`milestones-m18.md` 已合并进归档并删除。
+
+### M19（2026-12-07）FPGA-Tiny：Vivado 流程 + 板上签名回传 + 周期/资源实测
+
+- **定位**：FPGA-Tiny（Genesys2 `XC7K325T`，无 DDR、裸机），只上 wuming；打通 Vivado 流程、板上签名流回传与真实周期/资源实测。**2026-12-07 重定义**：M19 只保留这三项、不再新增任务；期间 23 件时序任务迁 M21（流水线：gem5 Minor + rtl-wuqing），wuming 回正轨（常见运算 1 拍等）归 M22（FPGA-Vast）。
+- **板级交付**：one-bitstream + rearm 协议 **275/275**（`m19-fpga-015`）；多放核 + settle 把单例从 27.9 s 压到 **5.15 s**（`025`）；6 例板级专属、7 例慢例经 `033`/`037` 定性（`fread` 3600 s PASS，实测 3469.5 s）。
+- **关键修复链**：13 例 120 s TIMEOUT（`fpga-014`）→ rearm 链 RegRAS 跨例累积（`chipyard-035`）→ re-arm 恢复 RF/cfx 复位态使 275/275（`036`）→ semihosting 单形态后收尾 `trap` 需回写 hmon mask（`042`）。
+- **实测**：50 MHz **+3.165**（post-place +3.326，达标）；100 MHz **−1.569**（post-place −1.067，主族 `qHead→memData` 63 条，**未达标**）；资源 LUT 68551 / FF 37858 / BRAM36 64 / DSP 38。
+- **终局证据**：功能 57 PASS + 1 KNOWN-RED；周期 21/21 delta 0；`check-tiny-hmon` 306；`check-idl` 275/275；`issues-m19` open=0。
+- **归档**：`.tao/archive/M19/`（`README.md` 五节 / `m19-retrospective.md` / `issues-closed.md` 18 条；**95 册已迁入**，`check-archive` PASS）；`milestones-m19.md` 与 `issues-m19.yaml` 已删除；时序判据与两条硬教训并入 `docs/DDLN/E-核芯设计/DD-E006` §7。
