@@ -28,6 +28,11 @@ marathon 与预构建。
     （心跳恢复后照常继续）。
 * **一个 item = 一个 case**：短 case 不再打包（``_pack_short``/``SHORT_GROUP_MAX_S``
   已删）；无静态目录且无 case 历史的成员保留成员级回退（不丢 case）。
+* **共享写点按节点串行（lane，m20-infra-061）**：``Item.lane`` 非空的 item（Linux
+  套件的 ``headers_install`` / 非 reuse 的内核构建写共享内核构建树；未给私有
+  ``--work-dir`` 时 LTP 构建与镜像写共享 suite 根）在同一节点上**同时最多一个**；
+  被挡住的 item 留在中心队列里按原顺序等 lane 释放后再派，**不是**失败后重试。
+  不同节点、不同 lane 仍并行。
 * **case 级超时分档（三平台分开）**：QEMU = 10800 s、gem5 = 21600 s、
   RTL（chipyard）= 32400 s（用户 2026-12-07 两次扩大，当前 3/6/9 h）。平台判定：以成员
   ``engine_class`` 为准，同时用命令文本（``chipyard``/``verilator`` ⇒ rtl，
@@ -560,6 +565,12 @@ class Item:
     case_schema: str = ""
     platform: str = "qemu"
     attempt: int = 0
+    # Shared-write lane (m20-infra-061): non-empty => at most one in-flight item
+    # of this lane per **node**.  The Linux suite writes the node's shared kernel
+    # build tree (headers_install; the kernel build without --reuse-kernel) and
+    # its shared suite root, so two concurrent items corrupt each other.  The
+    # scheduler serializes them structurally (never a retry).
+    lane: str = ""
 
     @property
     def member(self) -> str:
@@ -783,7 +794,8 @@ def _member_item(member, seq: int, est_s: float, member_timeout: int,
                 commands=[_cmd(member.cmd, member_timeout,
                                kind=member.case_schema)],
                 timeout_s=member_timeout, case_schema=member.case_schema,
-                platform=platform)
+                platform=platform,
+                lane=getattr(member, "shared_lane", "") or "")
 
 
 class CatalogError(RuntimeError):
@@ -965,7 +977,8 @@ def items_from_members(members, run_keys, case_history: dict,
                 est_s=est if wall is None else float(wall),
                 commands=[_cmd(cmd, case_timeout, kind=member.case_schema)],
                 timeout_s=case_timeout, case_schema=member.case_schema,
-                platform=platform))
+                platform=platform,
+                lane=getattr(member, "shared_lane", "") or ""))
             produced += 1
         expected = catalog_expected(member, repo)
         if expected is not None and expected != len(catalog):
@@ -1258,6 +1271,7 @@ class Node:
     wall_s: float = 0.0
     deaths: int = 0
     requeues: int = 0
+    lane_waits: int = 0                          # lane-serialized deferrals
     worker_records: list = field(default_factory=list)
 
 
@@ -1302,6 +1316,8 @@ class Scheduler:
         self.liveness_counts = {"worker_dead": 0, "node_unreachable": 0,
                                 "heartbeat_lost": 0, "worker_lost": 0}
         self.queue_depth_max = 0
+        self.lane_waits = 0
+        self._lane_wait_seen: set[str] = set()   # (node,item) already logged
         self.aborted: str | None = None
         self.submitted = False
         self._now = now
@@ -1658,6 +1674,41 @@ class Scheduler:
         self.lock.notify_all()
 
     # -- dispatch -----------------------------------------------------------
+    def _lanes_in_flight_locked(self, node: Node) -> set[str]:
+        """Lanes currently held by this node's in-flight items (m20-infra-061)."""
+        return {w.current.lane for w in node.worker_records
+                if w.current is not None and w.current.lane}
+
+    def _note_lane_wait_locked(self, node: Node, item: Item) -> None:
+        """Record the first time an item was deferred for its lane (timeline)."""
+        key = "%s/%s" % (node.name, item.item_id)
+        if key in self._lane_wait_seen:
+            return
+        self._lane_wait_seen.add(key)
+        node.lane_waits += 1
+        self.lane_waits += 1
+        self._event_locked("lane_wait", node=node.name, item=item.item_id,
+                           lane=item.lane,
+                           blocked_by=sorted(self._lanes_in_flight_locked(node)))
+
+    def _pick_item_locked(self, worker: Worker) -> tuple[int, Item] | None:
+        """First queued item this worker's node may start **now**.
+
+        Items sharing a non-empty ``lane`` are exclusive per node: while this
+        node runs one, the remaining lane items are passed over (they stay in
+        the queue in order and are dispatched when the lane is released).  This
+        is the structural fix for the Linux suite's shared-tree writes
+        (headers_install / kernel build / LTP build): the collision window is
+        never entered, so nothing has to be retried.
+        """
+        busy = self._lanes_in_flight_locked(worker.node)
+        for pos, item in enumerate(self.pending):
+            if item.lane and item.lane in busy:
+                self._note_lane_wait_locked(worker.node, item)
+                continue
+            return pos, item
+        return None
+
     def _job_payload(self, item: Item, worker: Worker) -> dict:
         attempt = item.attempt
         return {"job_id": "%s-a%d" % (item.item_id, attempt),
@@ -1715,9 +1766,11 @@ class Scheduler:
             if not worker.node.available:
                 idx += 1
                 continue
-            if self.pending:
+            picked = self._pick_item_locked(worker)
+            if picked is not None:
+                pos, item = picked
                 self.waiting.pop(idx)
-                item = self.pending.pop(0)
+                del self.pending[pos]
                 item.attempt += 1
                 worker.current = item
                 worker.started = self._now()
@@ -1730,6 +1783,7 @@ class Scheduler:
                                    item=item.item_id,
                                    case=item.case_id,
                                    platform=item.platform,
+                                   lane=item.lane,
                                    attempt=item.attempt,
                                    est_s=item.est_s,
                                    queue_depth=len(self.pending),
@@ -1740,7 +1794,8 @@ class Scheduler:
                                                 item, worker)})
                 idx = 0
                 continue
-            if (self.submitted and self._inflight_locked() == 0
+            if (self.submitted and not self.pending
+                    and self._inflight_locked() == 0
                     and not any(n.parked for n in self.nodes)):
                 # Queue truly empty and nothing in flight: explicit stop.
                 self.waiting.pop(idx)
@@ -1762,6 +1817,7 @@ class Scheduler:
                "suite": item.suite, "member": item.member,
                "node": worker.node.name, "worker_id": worker.worker_id,
                "attempt": item.attempt, "case": item.case_id,
+               "lane": item.lane,
                "platform": item.platform, "timeout_s": item.timeout_s,
                "rc": int(rc), "timeout": int(rc) == 124,
                "log": log, "cases": cases, "wall_s": wall,
@@ -1808,6 +1864,7 @@ class Scheduler:
             self._event_locked("end", worker=worker.worker_id,
                                node=worker.node.name, item=item.item_id,
                                case=item.case_id, rc=result["rc"],
+                               lane=item.lane,
                                timeout=timeout, wall_s=wall,
                                attempt=item.attempt,
                                inflight=self._inflight_locked())
@@ -2109,7 +2166,8 @@ class Scheduler:
                     "available": node.available,
                     "unreachable_count": node.unreachable_count,
                     "parked": len(node.parked),
-                    "deaths": node.deaths, "requeues": node.requeues})
+                    "deaths": node.deaths, "requeues": node.requeues,
+                    "lane_waits": node.lane_waits})
             workers = []
             for worker in self.workers:
                 workers.append({
@@ -2140,6 +2198,7 @@ class Scheduler:
                     "wall_s": elapsed,
                     "queue_depth_max": self.queue_depth_max,
                     "queue_remaining": len(self.pending),
+                    "lane_waits": self.lane_waits,
                     "liveness": dict(self.liveness_counts),
                     "estimate": self._estimate_locked(),
                     "nodes": nodes, "workers": workers,
@@ -2567,6 +2626,23 @@ def _same_node_overlap(timeline: list[dict]) -> int:
         node = row["node"]
         live[node] = live.get(node, 0) + (1 if row["event"] == "start" else -1)
         peak = max(peak, live[node])
+    return peak
+
+
+def lane_overlap(timeline: list[dict], lane: str) -> int:
+    """Max number of **same-lane** items in flight at once on one node.
+
+    ``1`` means the lane is exclusive per node (m20-infra-061); ``>=2`` is the
+    corruption window (two Linux items writing the same shared tree).
+    """
+    live: dict[tuple[str, str], int] = {}
+    peak = 0
+    for row in sorted(timeline, key=lambda r: (r["t"], r["event"] != "end")):
+        if row["event"] not in ("start", "end") or row.get("lane") != lane:
+            continue
+        key = (row["node"], lane)
+        live[key] = live.get(key, 0) + (1 if row["event"] == "start" else -1)
+        peak = max(peak, live[key])
     return peak
 
 
@@ -3057,6 +3133,88 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                        {"attempts", "median_wall_s", "max_wall_s", "timeouts",
                         "threshold_s", "over_threshold"} <= set(row)
                        for row in summary), "rows=%d" % len(summary)))
+
+    # 4b) m20-infra-061: a shared lane is exclusive **per node**.  Two Linux
+    #     items on one node used to write the same kernel build tree
+    #     (headers_install) and the same suite root (LTP build) at once
+    #     (unifdef ... .tmp / libltp.a did not build).  The blocked item must
+    #     stay queued and be dispatched when the lane is released (no retry,
+    #     no drop); items on *other* nodes still run in parallel.
+    lane_nodes = resolve_nodes("fake-lane:local@4 fake-lane2:local@4")
+    lane_sched = Scheduler(lane_nodes, repo, "selftest-lane",
+                           heartbeat_interval=5, stagger_s=0.0)
+    lane_items = []
+    for i in range(3):
+        for node_name in ("fake-lane", "fake-lane2"):
+            item = _item("lane-%s-r%02d" % (node_name, i), 1, 0.4,
+                         cases=["c"])
+            item.lane = "unit-lane"
+            lane_items.append(item)
+    free_item = _item("free", 1, 0.4, cases=["f"])
+    lane_report = lane_sched.run(lane_items + [free_item])
+    lane_spans: dict[str, list[float]] = {}
+    for row in lane_report["timeline"]:
+        if row.get("lane") != "unit-lane" or row["event"] not in (
+                "start", "end"):
+            continue
+        span = lane_spans.setdefault(row["node"], [row["t"], row["t"]])
+        span[0] = min(span[0], row["t"])
+        span[1] = max(span[1], row["t"])
+    overlap_s = 0.0
+    if len(lane_spans) == 2:
+        (a0, a1), (b0, b1) = sorted(lane_spans.values())
+        overlap_s = min(a1, b1) - max(a0, b0)
+    lane_done_all = {r["item_id"]: r["rc"] for r in lane_report["results"]}
+    lane_done = {k: v for k, v in lane_done_all.items()
+                 if k in {it.item_id for it in lane_items}}
+    checks.append(("lane items never overlap on one node (lane_overlap=1)",
+                   lane_overlap(lane_report["timeline"], "unit-lane") == 1,
+                   "max=%d" % lane_overlap(lane_report["timeline"],
+                                           "unit-lane")))
+    checks.append(("lane is per node (both nodes' lane spans overlap)",
+                   len(lane_spans) == 2 and overlap_s > 0.2,
+                   "spans=%s overlap=%.3fs" % (lane_spans, overlap_s)))
+    checks.append(("blocked lane item is deferred, not failed (lane_wait)",
+                   lane_report["lane_waits"] >= 1
+                   and bool([e for e in lane_report["timeline"]
+                             if e["event"] == "lane_wait"
+                             and e.get("lane") == "unit-lane"
+                             and e.get("blocked_by")]),
+                   "lane_waits=%d" % lane_report["lane_waits"]))
+    checks.append(("all lane items complete exactly once (no retry needed)",
+                   lane_done == {it.item_id: 0 for it in lane_items}
+                   and len(lane_done_all) == len(lane_items) + 1,
+                   "results=%s" % sorted(lane_done.items())))
+    checks.append(("a non-lane item still runs beside the lane on one node",
+                   _same_node_overlap(lane_report["timeline"]) >= 2
+                   and lane_done_all.get("free") == 0,
+                   "same_node_peak=%d free_rc=%s"
+                   % (_same_node_overlap(lane_report["timeline"]),
+                      lane_done_all.get("free"))))
+
+    # 4c) matrix wiring: every vast-linux member carries the lane, and the
+    #     per-case items of the runnable ltp member carry it too.
+    import longrace_matrix as matrix  # noqa: WPS433 (selftest-local import)
+    lane_members = [m for m in matrix.DEFAULT_MEMBERS if m.shared_lane]
+    checks.append(("all 10 vast Linux members declare the shared lane",
+                   {m.shared_lane for m in lane_members}
+                   == {"linux-shared-tree"} and len(lane_members) == 10,
+                   "members=%d" % len(lane_members)))
+    checks.append(("non-Linux members carry no lane",
+                   not [m for m in matrix.DEFAULT_MEMBERS
+                        if not m.suite.startswith(("ltp", "kselftest",
+                                                   "linux-"))
+                        and m.shared_lane],
+                   "ok"))
+    ltp_member = next(m for m in matrix.DEFAULT_MEMBERS
+                      if m.scope == "vast-qemu-system" and m.suite == "ltp")
+    ltp_items = items_from_members([ltp_member], None, {}, {},
+                                   lambda m: 3600, repo=repo_root)
+    checks.append(("every real ltp per-case item carries the lane (%d items)"
+                   % len(ltp_items),
+                   bool(ltp_items) and all(
+                       it.lane == "linux-shared-tree" for it in ltp_items),
+                   "lanes=%s" % sorted({it.lane for it in ltp_items})))
 
     # 5a) heartbeat_lost: process alive, only heartbeats stop => no requeue.
     nodes = resolve_nodes("fake-hb:local@4")

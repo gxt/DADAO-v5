@@ -92,6 +92,12 @@ class Member:
     always_run: bool = False # 独立成员：不参与单例筛选/马拉松，longrace 每次跑
     selector: str = ""       # case 选择开关（覆盖 schema 默认；tiny/user 同名套件不同）
     single_case: bool = False  # 整个成员就是一个用例（逐一点名，禁止默认兜底）
+    # 共享写点：非空 ⇒ 该成员的 item 在**同一节点**上必须串行（m20-infra-061）。
+    # 调度器按 (node, lane) 排他；不同节点仍并行。Linux 套件每例都会
+    # `make headers_install` 写**共享内核构建树**（非 reuse 的内核构建也写它），
+    # 未给私有 --work-dir 时 LTP 构建/镜像还写共享 suite 根；并发会互相踩坏
+    # （实测 unifdef ... .tmp / libltp.a did not build）。
+    shared_lane: str = ""
 
     @property
     def scope(self) -> str:
@@ -107,7 +113,8 @@ def _mk(env: str, engine: str, suite: str, cmd: str, singleton_cmd: str,
         case_source: str | None = None, singleton_basis: str = "filter",
         pending_dep: str = "", pending_reason: str = "",
         scope_name: str = "", always_run: bool = False,
-        selector: str = "", single_case: bool = False) -> Member:
+        selector: str = "", single_case: bool = False,
+        shared_lane: str = "") -> Member:
     wd = f"{WORK}/{env}-{engine}/{suite}"
     cmd = f"mkdir -p {wd} && " + cmd
     singleton_cmd = f"mkdir -p {wd} && " + singleton_cmd
@@ -120,7 +127,8 @@ def _mk(env: str, engine: str, suite: str, cmd: str, singleton_cmd: str,
                   case_schema=case_schema, work_dir=wd,
                   pending_dep=pending_dep, pending_reason=pending_reason,
                   scope_name=scope_name, always_run=always_run,
-                  selector=selector, single_case=single_case)
+                  selector=selector, single_case=single_case,
+                  shared_lane=shared_lane)
 
 
 def _tiny_inst(engine: str, platforms: str, engine_class: str) -> Member:
@@ -211,19 +219,26 @@ USER_DRIVERS = {
 def _vast_linux(suite: str, only: str, engine: str, engine_class: str,
                 pending_dep: str, pending_reason: str = "") -> Member:
     wd = f"{WORK}/vast-{engine}/{suite}"
+    # Every Linux-suite member writes the **shared** kernel build tree
+    # (headers_install; the kernel build when the node leg does not pass
+    # --reuse-kernel) and may write the shared suite root (LTP build/image).
+    # Two such items on one node corrupt each other, so the scheduler runs at
+    # most one per node (m20-infra-061: `shared_lane`).
+    lane = "linux-shared-tree"
     if engine.startswith("gem5"):
         # gem5 FS 启动 Linux（m20-gem5-021）未完成前，Linux 成员不能执行。
         base = f"# PENDING_DEP {pending_dep}: gem5 FS Linux console path"
         return _mk("vast", engine, suite, base, base, engine_class, only,
                    "suite", pending_dep=pending_dep,
-                   pending_reason=pending_reason)
+                   pending_reason=pending_reason, shared_lane=lane)
     if suite.startswith("linux-"):
         # Linux 内 tset（embench/ansibench/libc-test）的 guest 装载器随
         # m20-gem5-021 的 Linux 链交付；此前显式 PENDING_DEP，不静默跳过。
         base = f"# PENDING_DEP {pending_dep}: {pending_reason or 'Linux 内 tset 装载器未交付'}"
         return _mk("vast", engine, suite, base, base, engine_class, only,
                    "suite", pending_dep=pending_dep,
-                   pending_reason=pending_reason or "Linux 内 tset 装载器未交付")
+                   pending_reason=pending_reason or "Linux 内 tset 装载器未交付",
+                   shared_lane=lane)
     # Node leg (m20-infra-057): the controller builds the kernel
     # (`linux-vmlinux` prebuild, `.longrace/build/linux/vmlinux`) and syncs it;
     # the node reuses it (`--reuse-kernel`, no shared-tree write) and builds
@@ -237,7 +252,8 @@ def _vast_linux(suite: str, only: str, engine: str, engine_class: str,
             f" --skip-checks --json-out {wd}.json")
     return _mk("vast", engine, suite, base,
                base + f" --only {only}", engine_class, only, "suite",
-               pending_dep=pending_dep, pending_reason=pending_reason)
+               pending_dep=pending_dep, pending_reason=pending_reason,
+               shared_lane=lane)
 
 
 def _vast_arch(engine: str, platforms: str, engine_class: str,
