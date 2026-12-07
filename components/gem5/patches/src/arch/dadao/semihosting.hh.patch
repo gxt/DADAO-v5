@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/semihosting.hh b/src/arch/dadao/semihosting.hh
 new file mode 100644
-index 0000000..a74b524
+index 0000000..8b6cfc0
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.hh
-@@ -0,0 +1,258 @@
+@@ -0,0 +1,283 @@
 +// DADAO FS semihosting (Kaiwu-Tiny): the DADAO ISA adaptor over gem5's
 +// generic BaseSemihosting.
 +//
@@ -22,9 +22,12 @@ index 0000000..a74b524
 +
 +#include "arch/dadao/fs_machine.hh"
 +#include "arch/dadao/fs_workload.hh"
++#include "arch/dadao/isa.hh"
 +#include "arch/dadao/regs/int.hh"
 +#include "arch/generic/semihosting.hh"
 +#include "base/bitfield.hh"
++#include "cpu/base.hh"
++#include "mem/port.hh"
 +#include "mem/translating_port_proxy.hh"
 +#include "params/DadaoSemihosting.hh"
 +#include "sim/guest_abi.hh"
@@ -125,11 +128,33 @@ index 0000000..a74b524
 +        // contract-semihosting §2: service pointers -- the rb16 argument
 +        // block and the SYS_WRITEC / SYS_WRITE0 character / string pointers --
 +        // are physical addresses (PA) and must not be translated through the
-+        // page table.  The FS machines (Kaiwu-Tiny / Kaiwu-Vast) therefore go
-+        // straight to the system's physical proxy.
++        // page table.  The FS machines (Kaiwu-Tiny / Kaiwu-Vast) therefore
++        // address the PA directly, never through a page-table walk.
 +        System *system = tc->getSystemPtr();
-+        if (dynamic_cast<FsWorkload *>(system->workload) != nullptr)
++        if (dynamic_cast<FsWorkload *>(system->workload) != nullptr) {
++            // With the classic L1 D cache wired (cache-model=on) a guest
++            // store is architecturally complete while its line may still be
++            // dirty in the cache.  The CPU's own data port is the only
++            // functional path that observes that line; the system proxy would
++            // read the stale memory word.  The packet still carries the PA
++            // as its address (PortProxy does not translate), so the contract
++            // stays "PA, not translated".  Without a D cache both paths are
++            // the same address route and the no-cache machine is unchanged.
++            auto *isa = dynamic_cast<ISA *>(tc->getIsaPtr());
++            if (isa != nullptr && isa->cfxDtags() != nullptr) {
++                auto *port = dynamic_cast<const RequestPort *>(
++                        &tc->getCpuPtr()->getDataPort());
++                panic_if(port == nullptr,
++                         "DADAO semihosting: CPU has no data RequestPort");
++                static std::unique_ptr<PortProxy> proxy;
++                if (!proxy) {
++                    proxy.reset(
++                            new PortProxy(*port, system->cacheLineSize()));
++                }
++                return *proxy;
++            }
 +            return system->physProxy;
++        }
 +
 +        // SE keeps the translating proxy: its guest passes virtual addresses
 +        // (the signature channel and the Tiny board shims call semihosting
