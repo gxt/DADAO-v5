@@ -54,7 +54,7 @@ if str(_REPO) not in sys.path:
 
 from tools.linux import config_pins as pins              # noqa: E402
 from tools.linux import make_defconfig as defconfig      # noqa: E402
-from tools.linux import make_initramfs as initramfs      # noqa: E402
+from userland.images.minifs import make_initramfs as initramfs      # noqa: E402
 from tools.linux import paths as linux_paths             # noqa: E402
 from tools.qemu import k0_boot_probe as k0               # noqa: E402
 from tools.testcases import rss_guard                    # noqa: E402
@@ -144,7 +144,8 @@ def build_image() -> None:
                    "--jobs", JOBS)
     run_script("busybox", _REPO / "tools" / "linux" / "build_busybox.py",
                "--jobs", JOBS)
-    run_script("initramfs", _REPO / "tools" / "linux" / "make_initramfs.py")
+    run_script("initramfs", _REPO / "userland" / "images" / "minifs"
+               / "make_initramfs.py")
     rc = defconfig.apply_config_lines(
         pins.config_lines(delivery_pins())
         + [K6_SHELL_LINE,

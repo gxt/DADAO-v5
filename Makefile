@@ -1234,7 +1234,7 @@ _locked-linux-vmlinux:
 	@JOBS=$(JOBS) $(PYTHON) tools/linux/make_vmlinux.py
 
 _locked-linux-initramfs:
-	@JOBS=$(JOBS) $(PYTHON) tools/linux/make_initramfs.py
+	@JOBS=$(JOBS) $(PYTHON) userland/images/minifs/make_initramfs.py
 
 # linux-shell（m20-linux-017）：一条命令启动到 busybox shell（K6 交付镜像）。
 # 用法：make linux-shell [LINUX_SHELL_ARGS="--build --command 'echo hi'"]

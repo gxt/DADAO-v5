@@ -26,8 +26,8 @@ inputs.  ``--inject`` breaks one property on purpose so the verifier below has a
 reachable FAIL.
 
 The archive writer helpers (``_newc_entry`` / ``parse_newc``) are imported from
-``tools/linux/make_initramfs.py`` on purpose: one newc writer for both images, so
-a fix to the format cannot drift between them.
+``userland/images/minifs/make_initramfs.py`` on purpose: one newc writer for
+both images, so a fix to the format cannot drift between them.
 
 Usage:
   python3 tools/linux/suite/make_image.py
@@ -49,7 +49,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from tools.linux import make_initramfs as newc  # noqa: E402
+from userland.images.minifs import make_initramfs as newc  # noqa: E402
 from tools.linux import paths as linux_paths     # noqa: E402
 from tools.linux.suite import build_suite        # noqa: E402
 from tools.linux.suite import suite_cases        # noqa: E402

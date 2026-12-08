@@ -92,7 +92,7 @@ if str(ROOT) not in sys.path:
 
 from tools.linux import config_pins  # noqa: E402
 from tools.linux import make_defconfig as defconfig  # noqa: E402
-from tools.linux import make_initramfs  # noqa: E402
+from userland.images.minifs import make_initramfs  # noqa: E402
 from tools.linux import paths as linux_paths  # noqa: E402
 
 CONTRACT_REL = Path("contracts/linux-boot.yaml")
@@ -101,7 +101,7 @@ COMPONENTS_LOCK_REL = Path("manifests/components.lock.toml")
 TOOLCHAIN_SCRIPT_REL = Path("tests/unit/linux/check_toolchain.py")
 BOOT_CONTRACT_SCRIPT_REL = Path("tests/unit/linux/check_boot_contract.py")
 APPLY_SERIES_SCRIPT_REL = Path("tools/infra/apply_series.py")
-INITRAMFS_SCRIPT_REL = Path("tools/linux/make_initramfs.py")
+INITRAMFS_SCRIPT_REL = Path("userland/images/minifs/make_initramfs.py")
 
 #: ELF constants the contract names by symbol (the numbers are the ELF ones, the
 #: contract's prose is asserted to point at them -- see `Projection`).

@@ -25,7 +25,7 @@
  * Two builds come out of this one source:
  *
  *   * target build (default): linked with musl `crt1.o` + `libc.a` by
- *     `tools/linux/make_initramfs.py`; runs under the Linux kernel.
+ *     `userland/images/minifs/make_initramfs.py`; runs under the Linux kernel.
  *   * host build (`-DHOST_TEST`, driven by `tests/shared/init/host_test.c`):
  *     the three kernel calls are replaced by injectable shims so the error
  *     logic is unit-testable on the host build machine (the target ELF cannot

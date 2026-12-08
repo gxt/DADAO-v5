@@ -156,7 +156,8 @@ def run_logged(label: str, cmd: list[str]) -> int:
 
 def build_image() -> int:
     rc = run_logged("initramfs", [sys.executable,
-                                  str(_REPO / "tools/linux/make_initramfs.py")])
+                                  str(_REPO / "userland/images/minifs"
+                                      / "make_initramfs.py")])
     if rc != 0:
         return rc
     rc = defconfig.apply_config_lines(

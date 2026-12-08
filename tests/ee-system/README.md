@@ -13,7 +13,7 @@ guest 侧监督器；它**不重新定义任何语料口径**：
 
 | 文件 | 作用 |
 | --- | --- |
-| `system_lib.py` | 公共层：静态 musl guest 监督器编译、`newc` 镜像组装（复用 `tools/linux/make_initramfs.py` 的 writer）、**私有** `O=` 内核树（`DADAO_LINUX_BUILD` 指向运行期目录，绝不写共享 `.work/build/linux`）、QEMU 启动（`run_group` 独立 session / group kill / 存活检查）、控制台 marker 解析、逐例判定 |
+| `system_lib.py` | 公共层：静态 musl guest 监督器编译、`newc` 镜像组装（复用 `userland/images/minifs/make_initramfs.py` 的 writer）、**私有** `O=` 内核树（`DADAO_LINUX_BUILD` 指向运行期目录，绝不写共享 `.work/build/linux`）、QEMU 启动（`run_group` 独立 session / group kill / 存活检查）、控制台 marker 解析、逐例判定 |
 | `system_init.c` | guest PID 1：挂 `/proc` `/sys` `/tmp`，读 `/plan`，**每例独立进程 + 独立 alarm + 独立进程组**；超时 `kill(-pid, SIGKILL)`；打印 `SYS CASE BEGIN/END` 与 `SYS DONE`；一例卡死/崩溃不中断整批 |
 | `run_libc_test_system.py` | libc-test `static`/`dynamic` 两档：调 user 驱动 → 组镜像 → 启动 → 逐例与 qemu-user 基线比较 |
 | `run_embench_system.py` | Embench 19 × `-O0/-O2`：同上；PASS = guest exit 0 **且** 三个 board marker；计时只记录不断言 |

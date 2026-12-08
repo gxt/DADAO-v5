@@ -452,7 +452,7 @@ PREBUILD_COMPONENTS = (
              "python3 tools/linux/make_vmlinux.py && "
              "DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
-             "python3 tools/linux/make_initramfs.py"),
+             "python3 userland/images/minifs/make_initramfs.py"),
      "artifacts": [f"{PRIVATE}/build/linux/vmlinux",
                    f"{PRIVATE}/build/linux/initramfs/initramfs.cpio"],
      "rebuilt_by": "linux-kselftest,linux-ltp"},

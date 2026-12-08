@@ -33,8 +33,8 @@ Groups (the group letter is what ``--selfcheck``/``--inject`` flip):
 
 Every expectation is derived, never restated:
 
-  * `/init` marker, prompt, `exec /bin/sh` -> ``tools/linux/make_initramfs.py``
-                                              (the generator's own constants)
+  * `/init` marker, prompt, `exec /bin/sh` ->
+    ``userland/images/minifs/make_initramfs.py`` (the generator's own constants)
   * applet links / busybox sha256           -> the built ``manifest.json`` and
                                               the build product on disk
   * applet set / count                     -> ``components/busybox/config.min``
@@ -69,7 +69,7 @@ if str(_REPO) not in sys.path:
 
 from tools.linux import config_pins as pins                   # noqa: E402
 from tools.linux import make_defconfig as defconfig          # noqa: E402
-from tools.linux import make_initramfs as initramfs          # noqa: E402
+from userland.images.minifs import make_initramfs as initramfs          # noqa: E402
 from tools.linux import paths as linux_paths                 # noqa: E402
 from tools.qemu import k0_boot_probe as k0                   # noqa: E402
 
@@ -532,7 +532,8 @@ def build_image() -> tuple[int, str | None, dict | None]:
     if rc != 0:
         return rc, None, None
     rc = run_logged("initramfs", [sys.executable,
-                                  str(_REPO / "tools" / "linux" / "make_initramfs.py")])
+                                  str(_REPO / "userland" / "images" / "minifs"
+                                      / "make_initramfs.py")])
     if rc != 0:
         return rc, None, None
     rc, config = build_kernel()
@@ -997,7 +998,7 @@ def judge_r(rep: Report, run: dict) -> None:
 INJECTIONS = {
     "init-no-shell": {
         "root": "repo", "kind": "initramfs",
-        "path": "tools/linux/make_initramfs.py",
+        "path": "userland/images/minifs/make_initramfs.py",
         "old": '    b"exec /bin/sh\\n"\n',
         "new": '    b"exit 0\\n"\n',
         "group": "S",
@@ -1005,7 +1006,7 @@ INJECTIONS = {
     },
     "prompt-changed": {
         "root": "repo", "kind": "initramfs",
-        "path": "tools/linux/make_initramfs.py",
+        "path": "userland/images/minifs/make_initramfs.py",
         "old": "    b\"PS1='dadao# '\\n\"\n",
         "new": "    b\"PS1='k6# '\\n\"\n",
         "group": "S",
@@ -1013,7 +1014,7 @@ INJECTIONS = {
     },
     "applet-cat-missing": {
         "root": "repo", "kind": "initramfs",
-        "path": "tools/linux/make_initramfs.py",
+        "path": "userland/images/minifs/make_initramfs.py",
         "old": 'APPLETS = ("cat", "cp",',
         "new": 'APPLETS = ("cp",',
         "group": "C",
@@ -1021,7 +1022,7 @@ INJECTIONS = {
     },
     "init-no-proc": {
         "root": "repo", "kind": "initramfs",
-        "path": "tools/linux/make_initramfs.py",
+        "path": "userland/images/minifs/make_initramfs.py",
         "old": '    b"mount -t proc proc /proc || { echo \\"DADAO initramfs: '
                'mount /proc failed (rc=$?)\\" >&2; exit 1; }\\n"\n',
         "new": '    b"# procfs mount removed by injection\\n"\n',
@@ -1085,8 +1086,8 @@ def rebuild(kind: str) -> int:
     """
     if kind == "initramfs":
         rc = run_logged("initramfs", [sys.executable,
-                                      str(_REPO / "tools" / "linux" /
-                                          "make_initramfs.py")])
+                                      str(_REPO / "userland" / "images" /
+                                          "minifs" / "make_initramfs.py")])
         if rc != 0:
             return rc
     return build_kernel()[0]

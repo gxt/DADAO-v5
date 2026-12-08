@@ -8,8 +8,9 @@ kernel image once, and read the per-case verdicts back from the guest
 supervisor's markers.  This module is the common part:
 
   * the guest supervisor (``system_init.c``) builder;
-  * the ``newc`` image builder (reuses ``tools/linux/make_initramfs.py``'s
-    writer, so the format cannot drift between the K6 image and this one);
+  * the ``newc`` image builder (reuses
+    ``userland/images/minifs/make_initramfs.py``'s writer, so the format cannot
+    drift between the K6 image and this one);
   * the **private** kernel build (a separate ``O=`` tree under the runtime
     root; the shared ``.work/build/linux`` is never written);
   * the QEMU boot with ``run_group`` (own session, group kill, survivor check);
@@ -77,7 +78,7 @@ def musl_src() -> Path:
 
 
 def busybox_product() -> Path:
-    from tools.linux import make_initramfs
+    from userland.images.minifs import make_initramfs
     return make_initramfs.busybox_product()
 
 
@@ -283,11 +284,12 @@ def build_image(entries: list[Entry], image_path: Path) -> dict:
     """Write one deterministic newc archive and verify it by re-parsing.
 
     Every payload is a build product of the same inputs, so the writer reuses
-    ``tools/linux/make_initramfs.py``'s ``_newc_entry`` (mtime 0, uid/gid 0,
-    lexicographic order) and then reads the bytes back.  A silently dropped
-    entry (e.g. a case ELF) fails here instead of producing a half image.
+    ``userland/images/minifs/make_initramfs.py``'s ``_newc_entry``
+    (mtime 0, uid/gid 0, lexicographic order) and then reads the bytes back.
+    A silently dropped entry (e.g. a case ELF) fails here instead of producing
+    a half image.
     """
-    from tools.linux import make_initramfs as newc
+    from userland.images.minifs import make_initramfs as newc
     # Duplicate names are legal in newc but the last one wins on extraction;
     # deduplicate explicitly so a DSO shared by two cases cannot silently
     # shadow a different file.

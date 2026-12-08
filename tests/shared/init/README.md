@@ -14,7 +14,7 @@ K0 MVP is scoped to (`.tao/contracts/contract-syscall.md`):
 | `exit_group` | exit 0 (via musl `_Exit`) | same |
 
 The C source never hardcodes a number: it uses the musl `<sys/syscall.h>`
-macros, and `tools/linux/make_initramfs.py` derives the manifest's
+macros, and `userland/images/minifs/make_initramfs.py` derives the manifest's
 `syscall_numbers` from the locked kernel table and fails if the two carriers
 disagree.
 

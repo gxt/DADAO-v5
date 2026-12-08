@@ -28,7 +28,7 @@ Facts judged (each from a `SIGFRAME <key>=<value>` line; a missing line FAILs):
     sigset_t 128 B, SA_RESTORER 0x04000000.
 
 The user program is compiled and linked here (musl's own flags from
-tools/linux/make_initramfs.py); the kernel is configured with
+userland/images/minifs/make_initramfs.py); the kernel is configured with
 CONFIG_INITRAMFS_SOURCE pointing at the probe image and built through
 tools/linux/make_vmlinux.py.
 

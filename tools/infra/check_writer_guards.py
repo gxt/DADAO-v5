@@ -109,7 +109,7 @@ READER_ENTRIES = [
 WRITER_ENTRIES = [
     "tools/linux/make_defconfig.py",
     "tools/linux/make_vmlinux.py",
-    "tools/linux/make_initramfs.py",
+    "userland/images/minifs/make_initramfs.py",
 ]
 
 

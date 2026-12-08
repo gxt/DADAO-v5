@@ -42,8 +42,8 @@ the musl-generated `<bits/syscall.h>` the compiler actually uses, so a drifted
 carrier fails the build instead of silently diverging.
 
 Usage:
-  python3 tools/linux/make_initramfs.py
-  python3 tools/linux/make_initramfs.py --inject mtime|mode|applet   # evidence
+  python3 userland/images/minifs/make_initramfs.py
+  python3 userland/images/minifs/make_initramfs.py --inject mtime|mode|applet   # evidence
 
 `--inject` deliberately breaks one determinism/attribute property so the
 evidence script can prove its checks are live: the built archive is re-parsed
@@ -70,7 +70,7 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
+_REPO_ROOT = Path(__file__).resolve().parents[3]  # userland/images/minifs/<this file>
 sys.path.insert(0, str(_REPO_ROOT))
 
 from tools.infra import writer_guard  # noqa: E402
