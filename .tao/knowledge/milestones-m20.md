@@ -27,12 +27,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-gem5-025 | 2026-12-08 05:40 | 4–6 h | gem5 timing `did not translate` panic（13 例，atomic 正常） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-gem5-025 | 2026-12-08 18:55 | SE timing 数据读改 `translateAtomic`（惰性 fixup）+ 删 panic；13 例 0 panic（obsequi 6 h 超时） |
 | m20-testcases-069 | 2026-12-08 14:15 | gem5 SE guest root 提供 DADAO `/bin`（最小静态 sh/echo），修 5 例 environment 失败 |
 | m20-infra-067 | 2026-12-08 12:46 | `check-run-artifacts` A1 接受 `required=True` 或 `required=False`+AST 守卫（修 049 引入的 L1 红） |
 | m20-infra-066 | 2026-12-08 12:36 | longrace 按引擎逐 case 剔除（gem5 17 条，excluded.tsv；items 3655→3638） |
