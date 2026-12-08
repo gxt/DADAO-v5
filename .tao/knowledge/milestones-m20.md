@@ -27,12 +27,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-testcases-071 | 2026-12-08 20:32 | 1.5–2.5 h | ClamAV 参考 split 不完整（LibClamAV 警告误入 stdout） |
-| m20-gem5-027 | 2026-12-08 20:32 | 0.5–1 h | `exec/cfx_alloc.inc` 生成物漂移（注释行；check-gem5-decode 红） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-gem5-027 | 2026-12-08 20:43 | 重导出 `cfx_alloc.inc`（仅来源注释），`check-gem5-decode` 恢复 rc=0 |
 | m20-gem5-026 | 2026-12-08 20:30 | SE 补 `fsync/fdatasync/sync/syncfs`（81/82/83/267，三侧探针一致；ClamAV 转 exit=0） |
 | m20-testcases-070 | 2026-12-08 19:36 | add.si 等 9 个单目的文件头注释订正 + add/sub/mul 双目的单源 rd0 各 2 条（12 条） |
 | m20-gem5-025 | 2026-12-08 18:55 | SE timing 数据读改 `translateAtomic`（惰性 fixup）+ 删 panic；13 例 0 panic（obsequi 6 h 超时） |
