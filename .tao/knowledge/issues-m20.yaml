@@ -2906,7 +2906,9 @@
   - gem5
   - testcases
   milestone: M20
-  status: open
+  status: closed
+  resolved_by: m20-gem5-025（2026-12-08：SE timing 数据读改 translateAtomic，惰性 fixup；13 例 0 panic，Burg 等两引擎 PASS）
+  closed_in: M20
   title: >-
     【P1】gem5 SE timing 下 13 例 llvm-ts panic `src/arch/dadao/inst.cc:494:
     DADAO timing data read of N B at 0x… did not translate`（atomic 同例全 PASS）。
@@ -2921,7 +2923,9 @@
   - gem5
   - testcases
   milestone: M20
-  status: open
+  status: closed
+  resolved_by: m20-gem5-026（2026-12-08：补 fsync/fdatasync/sync/syncfs 81/82/83/267；三侧探针一致，ClamAV exit=0）
+  closed_in: M20
   title: >-
     【P2】gem5 SE 未实现 `fsync`（syscall 82）：`llvm-ts MultiSource/Applications/ClamAV`
     在 atomic 下 482.4 s 后 `gem5 fatal: DADAO SE: syscall 82 (fsync) not implemented`
