@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..405e1c4
+index 0000000..8a9fc36
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,7384 @@
+@@ -0,0 +1,7462 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -134,6 +134,13 @@ index 0000000..405e1c4
 +constexpr uint64_t SysFchmod = 52;
 +constexpr uint64_t SysFchmodat = 53;
 +constexpr uint64_t SysFchmodat2 = 452;
++// Flush family (GEM5-026t).  The locked asm-generic table numbers them
++// 81/82/83/267 -- the same rows QEMU's dadao syscall.tbl carries.  (x86-64
++// uses 162/74/75/306; those numbers are not guest ABI here.)
++constexpr uint64_t SysSync = 81;
++constexpr uint64_t SysFsync = 82;
++constexpr uint64_t SysFdatasync = 83;
++constexpr uint64_t SysSyncfs = 267;
 +// IPC / socket / multi-process (GEM5-025t); numbers from the same locked
 +// asm-generic table (musl arch/dadao/bits/syscall.h.in).
 +constexpr uint64_t SysPipe2 = 59;
@@ -1732,6 +1739,60 @@ index 0000000..405e1c4
 +    if (process->fds->closeFDEntry(fd) < 0)
 +        return static_cast<RegVal>(-errno);
 +    return 0;
++}
++
++/** fsync(2) / fdatasync(2): flush the file behind a guest descriptor.
++ *
++ *  SE forwards to the host call, exactly what user-mode QEMU does, so the
++ *  errno matches (Linux returns EINVAL for a pipe, socket or device fd, not
++ *  0).  A guest pipe has no host descriptor; the host answer for a pipe is
++ *  EINVAL, so that is modelled instead of silently succeeding.
++ */
++RegVal
++doFsync(DadaoISA::Process *process, int fd, bool data_only)
++{
++    std::shared_ptr<FDEntry> entry;
++    if (int status = guestFdEntry(process, fd, entry); status != 0)
++        return static_cast<RegVal>(status);
++    if (std::dynamic_pointer_cast<DadaoPipeFDEntry>(entry))
++        return static_cast<RegVal>(-EINVAL);
++    auto host_entry = std::dynamic_pointer_cast<HBFDEntry>(entry);
++    if (!host_entry)
++        return static_cast<RegVal>(-EBADF);
++
++    const int host_fd = host_entry->getSimFD();
++    const int rc = data_only ? ::fdatasync(host_fd) : ::fsync(host_fd);
++    return rc < 0 ? static_cast<RegVal>(-errno) : static_cast<RegVal>(0);
++}
++
++/** sync(2): Linux schedules a write-back of every dirty inode and always
++ *  returns 0.  SE has no guest kernel to schedule against, so the host call
++ *  is the write-back (QEMU user mode does the same); there is no fd to
++ *  validate and no failure return. */
++RegVal
++doSync()
++{
++    ::sync();
++    return 0;
++}
++
++/** syncfs(2): flush the filesystem holding a guest descriptor.  The fd must
++ *  be open (-EBADF otherwise); like Linux, a valid fd on a filesystem-less
++ *  object (a guest pipe) is a no-op that succeeds. */
++RegVal
++doSyncfs(DadaoISA::Process *process, int fd)
++{
++    std::shared_ptr<FDEntry> entry;
++    if (int status = guestFdEntry(process, fd, entry); status != 0)
++        return static_cast<RegVal>(status);
++    if (std::dynamic_pointer_cast<DadaoPipeFDEntry>(entry))
++        return 0;
++    auto host_entry = std::dynamic_pointer_cast<HBFDEntry>(entry);
++    if (!host_entry)
++        return static_cast<RegVal>(-EBADF);
++
++    return ::syncfs(host_entry->getSimFD()) < 0 ?
++        static_cast<RegVal>(-errno) : static_cast<RegVal>(0);
 +}
 +
 +/** lseek(2). */
@@ -6941,6 +7002,23 @@ index 0000000..405e1c4
 +
 +      case SysClose: {
 +        result = doClose(process, static_cast<int>(args[0]));
++        break;
++      }
++
++      case SysSync: {
++        result = doSync();
++        break;
++      }
++
++      case SysFsync:
++      case SysFdatasync: {
++        result = doFsync(process, static_cast<int>(args[0]),
++                         nr == SysFdatasync);
++        break;
++      }
++
++      case SysSyncfs: {
++        result = doSyncfs(process, static_cast<int>(args[0]));
 +        break;
 +      }
 +

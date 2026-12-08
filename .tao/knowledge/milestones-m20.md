@@ -28,12 +28,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-gem5-026 | 2026-12-08 18:58 | 1.5–2 h | gem5 SE `fsync`(82) 未实现（ClamAV atomic 撞到） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-gem5-026 | 2026-12-08 20:30 | SE 补 `fsync/fdatasync/sync/syncfs`（81/82/83/267，三侧探针一致；ClamAV 转 exit=0） |
 | m20-testcases-070 | 2026-12-08 19:36 | add.si 等 9 个单目的文件头注释订正 + add/sub/mul 双目的单源 rd0 各 2 条（12 条） |
 | m20-gem5-025 | 2026-12-08 18:55 | SE timing 数据读改 `translateAtomic`（惰性 fixup）+ 删 panic；13 例 0 panic（obsequi 6 h 超时） |
 | m20-testcases-069 | 2026-12-08 14:15 | gem5 SE guest root 提供 DADAO `/bin`（最小静态 sh/echo），修 5 例 environment 失败 |
