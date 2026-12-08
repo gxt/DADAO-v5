@@ -2942,3 +2942,16 @@
     （`CONFIG_FEATURE_SUID=y`）启动即调用二者 ⇒ `gem5 fatal`，`echo`/`sh` 均不可用。
     `m20-testcases-069` 因此退化为自编最小静态 `sh`/`echo` 测试资产。语料当前不需要
     busybox，不阻塞 M20；若后续要跑真实 userland 需补齐（含 `setresuid`/`setgroups` 等同族）。
+
+- id: ISS-m20-804
+  scope:
+  - chipyard
+  - testcases
+  milestone: M20
+  status: open
+  title: >-
+    【P2】chipyard tiny picolibc 单例实测 4–6 h（`max_cycles` 约 3000 万；如
+    `test-atan` 30,908,736 cycles），而第六轮这些用例是 BLOCKED（未真正执行）。
+    第七轮起它们真跑 ⇒ 整轮被拉长到 10 h 以上（2026-12-09 07:00 仍在跑）。
+    需裁定：把 `tiny-chipyard:picolibc` 移入 marathon / 降 `max_cycles` / 保留长跑，
+    并核对「30M cycles 是算法性还是等待环」。
