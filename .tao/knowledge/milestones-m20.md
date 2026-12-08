@@ -21,13 +21,13 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-infra-066 | 1.5–2 h | longrace 按引擎逐 case 剔除（gem5 17 条，报告 excluded.tsv） |
 | m20-gem5-026 | 1.5–2 h | gem5 SE `fsync`(82) 未实现（ClamAV atomic 撞到；等 025 释放组件写者） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-066 | 2026-12-08 11:55 | 1.5–2 h | longrace 按引擎逐 case 剔除（gem5 17 条，报告 excluded.tsv） |
 | m20-testcases-069 | 2026-12-08 11:45 | 2–3 h | gem5 SE guest root 提供 DADAO /bin 工具（修 5 例 environment 失败） |
 | m20-gem5-025 | 2026-12-08 05:40 | 4–6 h | gem5 timing `did not translate` panic（13 例，atomic 正常） |
 
