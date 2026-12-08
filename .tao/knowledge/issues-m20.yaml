@@ -2900,3 +2900,30 @@
   resolved_by: m20-chipyard-011
   title: >-
     【P1】CFXMEM 的 `excp_cause_ip` 三平台不一致：QEMU/gem5 记录**指令地址**（如 `0xffffff00201c`），chipyard RTL 记录**出错的有效地址 EA**（`0x1000`）——`WumingCore.enterMemFault(addr) → enterHmonMem(addr, addr)`。`cause_id`/`cause_info` 三方相同，所以既有故障链未暴露。发现于 `m19-integ-001`（DUMP/CFXMEM 帧比对）；未改 RTL（该任务约束）。处置：先由 `spec` 明确 `cause_ip` 对 CFXMEM 的口径（触发指令 vs EA），再定 chipyard 改 RTL 还是 qemu/gem5 改模型；需单立任务。
+
+- id: ISS-m20-801
+  scope:
+  - gem5
+  - testcases
+  milestone: M20
+  status: open
+  title: >-
+    【P1】gem5 SE timing 下 13 例 llvm-ts panic `src/arch/dadao/inst.cc:494:
+    DADAO timing data read of N B at 0x… did not translate`（atomic 同例全 PASS）。
+    根因：SE+timing 数据读走 `SETranslatingPortProxy`（guestAccess=false），
+    `TLB::translate` 因此跳过 `growDown`/`fixupFault`，匿名 mmap 页未惰性建页。
+    实测（m20-testcases-067/068）：067 12 例 → 068 新二进制 11 例复现 +
+    新增 `JM/lencod`、`CoMD`；`pcompress2` 已由 m20-gem5-022 修好。
+    处置：m20-gem5-025。
+
+- id: ISS-m20-802
+  scope:
+  - gem5
+  - testcases
+  milestone: M20
+  status: open
+  title: >-
+    【P2】gem5 SE 未实现 `fsync`（syscall 82）：`llvm-ts MultiSource/Applications/ClamAV`
+    在 atomic 下 482.4 s 后 `gem5 fatal: DADAO SE: syscall 82 (fsync) not implemented`
+    （qemu-user 同例 PASS）。m20-testcases-068 用新二进制实测暴露。
+    处置：m20-gem5-026（`fdatasync`/`sync`/`syncfs` 同批核查）。
