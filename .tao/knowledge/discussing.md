@@ -26,7 +26,7 @@
     4. **wuqing 与 gewu 功能边界**：按 `ADR-0053` D1–D7——Gewu = cfx 寄存器堆 + 判权/帧/escape/power/hmon + redirect 请求（非流水级）；wuqing = PC/取指/译码/执行/访存/写回/退休 + 四组寄存器 + RAS + 冒险/冲刷，译码留核内；Gewu 不驱 PC/flush；`cfx2rd/cfx2rc` 归 Gewu 时需扩 request/done 握手但写回仍由 wuqing 寄存器堆完成；PTW/cache 数组是核状态、Gewu 只有寄存器面（`ADR-0069` D3）。
   - **拍板（已确认，2026-12-08）**：**D5① 开关式默认 off**——两阶段由配置开关控制，`TimingSimpleCPU` 默认 off（functionalMem + 周期表值，`m16-gem5-006/012/018` 基线保留）、`Minor` on；开关 on 时 C/D 类访存表值同一开关清零（`001` 实现开关+清零钩子、`004` 负责重标，无 001-b、`m16` 基线不作废）。
   - **验收**：`golden = wuming RTL`（逐指令 trace 逐字段比对）；周期按 RTL 实测（不作 gem5 反推）；比值报告不设阈值。
-  - **停止点**：不 push；不改 `spec/`/契约版本号；wuqing 首期不扩 cache/MMU；`ADR-0068`（Proposed）D5①/D7 已确认、D1/D2/D3/D4/D5② 待确认；`ADR-0069`（Proposed）D1 已确认、D2–D5 待确认。
+  - **停止点**：不 push；不改 `spec/`/契约版本号；wuqing 首期不扩 cache/MMU；`ADR-0068`（Proposed）D1/D3/D4/D5①/D7 已确认、D2/D5②/D6 待确认；`ADR-0069`（Proposed）D1 已确认、D2–D5 待确认。
 - **wuqing 微架构规格**（`m21-chipyard-024`，注册不派单）：参考 Rocket 五级 + DADAO 差异 + 与 Minor 参数同源表 + 50/100 MHz 频率预算。规格细节与 generator 骨架（原 `m20-chipyard-001`，估 5–7 天）待 wuqing 线启动后另立；前置 `m16-chipyard-010`、M19 的 FPGA 资源实测。
 - **周期表重标**：已由本批授权（`m21-gem5-004`，Minor 侧；`m21-gem5-001` 实现开关+清零钩子）；wuqing 侧周期表待 wuqing 规格定稿后另标。现有 **263 id**（206 静态 + 57 动态）按 `TimingSimpleCPU` + Wuming SRAM 标定、不能直接搬到 Minor/wuqing（仍成立）。
 - **随机指令流差分（待派，`m21-testcases-001`）**：用户裁定「先调研分析，再决定规模/形态/语言」；只出结论（落 `.tao/knowledge/m21-random-diff-research.md`），不写生成器/执行器代码。
