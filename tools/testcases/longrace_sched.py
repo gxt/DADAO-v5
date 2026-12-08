@@ -78,6 +78,7 @@ sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
 
 import case_ids  # noqa: E402  (canonical embench case id, m20-infra-060)
 import l3_run  # noqa: E402  (node inventory + worker protocol single source)
+import longrace_matrix as matrix  # noqa: E402  (CASE_EXCLUDE single source)
 import node_corpora  # noqa: E402  (corpus list shared with sync_node_repo.sh)
 
 
@@ -879,6 +880,15 @@ def _static_catalog(member, repo: Path) -> list[str] | None:
     return None
 
 
+def case_exclusions() -> dict:
+    """Case-level exclusion table ``(scope, case) -> reason`` (m20-infra-066).
+
+    Read from :data:`longrace_matrix.CASE_EXCLUDE` at call time so the
+    self-test can swap a table in without polluting the real one.
+    """
+    return getattr(matrix, "CASE_EXCLUDE", {}) or {}
+
+
 def catalog_command(member) -> str:
     """The discovery-only command used to enumerate this member's cases."""
     return member.cmd.rstrip() + " " + CATALOG_FLAG
@@ -969,21 +979,38 @@ def items_from_members(members, run_keys, case_history: dict,
     still gets its own item.
 
     ``catalog_info`` (optional out-param) is filled with
-    ``key -> {"catalog": n, "items": m, "single_case": bool}`` for the report.
+    ``key -> {"catalog": n, "items": m, "excluded": [case, ...],
+    "single_case": bool}`` for the report.
 
     Fail-closed: a member whose catalog cannot be obtained, or whose item count
-    does not equal its catalog size, raises :class:`CatalogError` naming the
-    member; there is no whole-member fallback (except ``single_case`` members,
-    named explicitly in the matrix).
+    plus the excluded cases does not equal its catalog size, raises
+    :class:`CatalogError` naming the member; there is no whole-member fallback
+    (except ``single_case`` members, named explicitly in the matrix).
+
+    Case-level exclusion (m20-infra-066): cases listed in
+    :data:`longrace_matrix.CASE_EXCLUDE` under this member's scope are skipped
+    (never dispatched) and recorded with a reason.  An empty reason always
+    fails; a case that is not in the catalog is fail-closed whenever the whole
+    matrix is enumerated (``run_keys is None``: dry-run/full run); a subset run
+    cannot attribute a key to one suite, so that check is skipped there.
     """
     items: list[Item] = []
     seq = 0
+    exclude = case_exclusions()
+    for (exc_scope, exc_case), reason in exclude.items():
+        if not str(reason or "").strip():
+            raise CatalogError(
+                "CASE_EXCLUDE(%s, %r): 剔除理由缺失（fail-closed）"
+                % (exc_scope, exc_case))
+    seen_cases: dict[str, set[str]] = {}
+    processed_scopes: set[str] = set()
     for member in members:
         if member.pending_dep:
             continue
         if run_keys is not None and member.key not in run_keys:
             continue
         seq += 1
+        processed_scopes.add(member.scope)
         label = "%s:%s" % (member.scope, member.suite)
         platform = platform_of(member.engine_class, member.cmd)
         member_tmo = int(member_timeout(member))
@@ -998,9 +1025,14 @@ def items_from_members(members, run_keys, case_history: dict,
         if repo is None:
             raise CatalogError("%s: 缺少 repo，无法取得 case catalog" % label)
         catalog = catalog_cases(member, repo)
+        seen_cases.setdefault(member.scope, set()).update(catalog)
         history = dict(case_history.get(member.key) or [])
         produced = 0
+        excluded: list[str] = []
         for idx, case in enumerate(catalog, 1):
+            if (member.scope, case) in exclude:
+                excluded.append(case)
+                continue
             case_suffix = _safe(case)
             cmd = _case_command(member, case, case_suffix)
             if cmd is None:
@@ -1024,14 +1056,25 @@ def items_from_members(members, run_keys, case_history: dict,
             raise CatalogError(
                 "覆盖断言 FAIL：%s catalog=%d != 独立清单=%d"
                 % (label, len(catalog), expected))
-        if produced != len(catalog):
+        if produced + len(excluded) != len(catalog):
             raise CatalogError(
-                "覆盖断言 FAIL：%s item cased=%d != catalog=%d"
-                % (label, produced, len(catalog)))
+                "覆盖断言 FAIL：%s item=%d + excluded=%d != catalog=%d"
+                % (label, produced, len(excluded), len(catalog)))
         if catalog_info is not None:
             catalog_info[member.key] = {"catalog": len(catalog),
                                         "items": produced,
+                                        "excluded": excluded,
                                         "single_case": False}
+    if run_keys is None:
+        # Full enumeration: a table entry naming a case absent from every
+        # catalog of its scope is a typo, never a silent no-op.
+        for (exc_scope, exc_case) in exclude:
+            if exc_scope not in processed_scopes:
+                continue
+            if exc_case not in seen_cases.get(exc_scope, set()):
+                raise CatalogError(
+                    "CASE_EXCLUDE 未知 case：%s:%s 不在该 scope 的 catalog"
+                    "（fail-closed）" % (exc_scope, exc_case))
     return items
 
 
@@ -3019,6 +3062,63 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    info.get(_M.key, {}).get("catalog") == 5
                    and info[_M.key]["items"] == 5, str(info)))
 
+    # 3a) m20-infra-066: CASE_EXCLUDE keyed (scope, case) skips exactly those
+    #     cases, records them, keeps `items + excluded == catalog`, applies
+    #     only to the named scope, and fails closed on a missing reason or an
+    #     unknown case.
+    saved_exclude = matrix.CASE_EXCLUDE
+    try:
+        matrix.CASE_EXCLUDE = {
+            (_M.key[0], "a"): "selftest: 6 h timeout",
+            (_M.key[0], "long"): "selftest: 6 h timeout"}
+        exc_info: dict = {}
+        exc_items = items_from_members([_M()], {_M.key}, hist, {_M.key: 500},
+                                       lambda m: 3600, repo=cat_repo,
+                                       catalog_info=exc_info)
+        cinfo_exc = exc_info.get(_M.key) or {}
+        checks.append(
+            ("exclusion: 5 catalog - 2 excluded => 3 items, none excluded",
+             len(exc_items) == 3
+             and not ({it.cases[0] for it in exc_items} & {"a", "long"})
+             and sorted(cinfo_exc.get("excluded") or []) == ["a", "long"],
+             "items=%d excluded=%s" % (len(exc_items),
+                                       cinfo_exc.get("excluded"))))
+        checks.append(
+            ("exclusion: coverage is items+excluded == catalog (not <)",
+             cinfo_exc.get("items", -1) + len(cinfo_exc.get("excluded") or [])
+             == cinfo_exc.get("catalog", -2),
+             "items=%s excluded=%s catalog=%s"
+             % (cinfo_exc.get("items"), len(cinfo_exc.get("excluded") or []),
+                cinfo_exc.get("catalog"))))
+        # Scope-local: the same case under a qemu scope still gets its item.
+        matrix.CASE_EXCLUDE = {("user-gem5-se-atomic", "a"):
+                               "selftest: 6 h timeout"}
+        qemu_member = _member(scope="user-qemu-user", suite="llvm-ts",
+                              case_schema="llvm", selector="--only",
+                              cmd="python3 cat_driver.py")
+        qemu_items = items_from_members([qemu_member], None, {}, {},
+                                        lambda m: 3600, repo=cat_repo)
+        checks.append(("exclusion only applies to the named scope "
+                       "(qemu keeps the case)",
+                       len(qemu_items) == 5
+                       and any(it.cases == ["a"] for it in qemu_items),
+                       "items=%d" % len(qemu_items)))
+        for label, table, run_keys, needle in (
+                ("missing reason => CatalogError",
+                 {(_M.key[0], "a"): None}, None, "理由缺失"),
+                ("unknown case => CatalogError",
+                 {(_M.key[0], "no-such-case"): "selftest"}, None, "未知 case")):
+            matrix.CASE_EXCLUDE = table
+            try:
+                items_from_members([_M()], run_keys, hist, {_M.key: 500},
+                                   lambda m: 3600, repo=cat_repo)
+                exc_err = ""
+            except CatalogError as exc:
+                exc_err = str(exc)
+            checks.append((label, needle in exc_err, exc_err[:160]))
+    finally:
+        matrix.CASE_EXCLUDE = saved_exclude
+
     # 3b) fail-closed catalog: a failing/empty --list-cases is an error that
     #     names the member, the command and the rc (no whole-member fallback).
     (cat_repo / "bad_driver.py").write_text(
@@ -3489,7 +3589,6 @@ def cmd_selftest(args: argparse.Namespace) -> int:
 
     # 4c) matrix wiring: every vast-linux member carries the lane, and the
     #     per-case items of the runnable ltp member carry it too.
-    import longrace_matrix as matrix  # noqa: WPS433 (selftest-local import)
     lane_members = [m for m in matrix.DEFAULT_MEMBERS if m.shared_lane]
     checks.append(("all 10 vast Linux members declare the shared lane",
                    {m.shared_lane for m in lane_members}

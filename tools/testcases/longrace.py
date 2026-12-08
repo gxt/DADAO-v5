@@ -24,6 +24,7 @@
                    ... pass fail blocked timeout excluded known_fail status
     marathon.tsv   env engine suite case singleton_s threshold_s engine_class cause
     coverage.tsv   env engine suite status reason
+    excluded.tsv   scope suite case reason（CASE_EXCLUDE 逐 case 剔除名单）
     build.tsv      预构建行（item kind wall_s rc sha256 log）
     meta.json      commit / 四产物 sha256 / 预算 / 阈值 / PENDING_DEP
     run.log        human summary
@@ -1366,6 +1367,17 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
     # coverage table: every matrix cell is present, N/A included, plus the
     # per-member case coverage (catalog size / items built from it).
     catalog_info = sched_report.get("catalog") or {}
+    excluded_rows: list[list] = []
+    for m in members:
+        if m.pending_dep:
+            continue
+        if run_keys is not None and m.key not in run_keys:
+            continue
+        cinfo = catalog_info.get(f"{m.scope}:{m.suite}") or {}
+        for case in cinfo.get("excluded") or []:
+            excluded_rows.append([
+                m.scope, m.suite, case,
+                matrix.CASE_EXCLUDE.get((m.scope, case), "")])
     coverage_rows = []
     for m in members:
         cinfo = catalog_info.get(f"{m.scope}:{m.suite}") or {}
@@ -1383,6 +1395,8 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
         coverage_rows.append([env, engine, suite, "not-applicable", reason,
                               "", ""])
     _write_tsv(report / "coverage.tsv", COVERAGE_HEADER, coverage_rows)
+    _write_tsv(report / "excluded.tsv",
+               ["scope", "suite", "case", "reason"], excluded_rows)
 
     if "sync" in sched_report:
         sync_info = sched_report.get("sync") or {}
@@ -1456,6 +1470,7 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
         "total_wall_s": total_wall,
         "thresholds": thresholds,
         "timeout_factor": timeout_factor,
+        "excluded_cases": len(excluded_rows),
         "default_member_timeout_s": DEFAULT_MEMBER_TIMEOUT_S,
         "singleton_source": singleton_source,
         "prebuild_dir": str(prebuild_dir) if prebuild_dir else "",
@@ -1476,6 +1491,9 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
     sched_lines = [f"  scheduler={sched_report.get('scheduler', 'static')}"
                    + (f" queue_depth_max={sched_report['queue_depth_max']}"
                       if "queue_depth_max" in sched_report else "")]
+    sched_lines.append(
+        f"  excluded: {len(excluded_rows)} case(s) skipped by CASE_EXCLUDE "
+        f"(excluded.tsv)")
     for row in sched_report.get("preflight_groups") or []:
         sched_lines.append(
             f"  preflight[{row['group']}]: {row['status']} rc={row['rc']} "
@@ -1688,7 +1706,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    and meta["git_commit"] == clean_head,
                    meta["budget_status"]))
     fields = {"cases.tsv", "members.tsv", "coverage.tsv", "manifest.tsv",
-              "meta.json", "run.log", "marathon.tsv"}
+              "meta.json", "run.log", "marathon.tsv", "excluded.tsv"}
     checks.append(("report fields complete",
                    all((report / f).is_file() for f in fields),
                    str(sorted(fields))))
@@ -1970,6 +1988,58 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    and "selftest-fake:norm" in out8.getvalue(),
                    "rc=%d status=%s" % (rc8, m8[-1])))
 
+    # 6b2) CASE_EXCLUDE (m20-infra-066): an excluded case never reaches
+    #      cases.tsv and is reported with its reason + count.
+    runner.write_text(
+        "import json, os, sys\n"
+        "argv = sys.argv\n"
+        "if '--list-cases' in argv:\n"
+        "    print('alpha'); print('beta'); sys.exit(0)\n"
+        "out = argv[argv.index('--json-out') + 1]\n"
+        "os.makedirs(os.path.dirname(out) or '.', exist_ok=True)\n"
+        "cases = [{'name': 'alpha', 'klass': 'pass', 'run_seconds': 1.0},\n"
+        "         {'name': 'beta', 'klass': 'pass', 'run_seconds': 1.0}]\n"
+        "if '--only' in argv:\n"
+        "    want = argv[argv.index('--only') + 1]\n"
+        "    cases = [c for c in cases if c['name'] == want]\n"
+        "json.dump({'cases': cases}, open(out, 'w'))\n")
+    git(repo, "add", "fake_runner.py")
+    git(repo, "commit", "-qm", "fake runner with excludable case")
+    excl_member = matrix.Member(
+        env="selftest", engine="fake", suite="excl",
+        cmd="python3 fake_runner.py --json-out .dadao/excl.json",
+        singleton_cmd="true", engine_class="gem5", singleton_case="alpha",
+        case_source=".dadao/excl.json", case_schema="ansibench")
+    saved_exclude = matrix.CASE_EXCLUDE
+    matrix.CASE_EXCLUDE = {("selftest-fake", "beta"): "selftest: excluded"}
+    try:
+        excl_report = base / "reports" / "longrace" / "2026-12-05-10"
+        excl_rc = run_longrace(
+            repo, excl_report, [excl_member], {("selftest-fake", "excl")},
+            thresholds, 3600, None, "", "selftest", base / "logs-excl", True,
+            [], scheduler="workqueue",
+            sched_options={"nodes": "fake-a:local@4", "preflight_groups": []})
+    finally:
+        matrix.CASE_EXCLUDE = saved_exclude
+    excl_tsv = (excl_report / "excluded.tsv").read_text().splitlines()
+    excl_cases = (excl_report / "cases.tsv").read_text().splitlines()[1:]
+    excl_meta = json.loads((excl_report / "meta.json").read_text())
+    checks.append(("excluded case reported in excluded.tsv with reason",
+                   excl_rc == 0 and len(excl_tsv) == 2
+                   and excl_tsv[1].split("\t")[2] == "beta"
+                   and excl_tsv[1].split("\t")[3] == "selftest: excluded",
+                   str(excl_tsv[1:])))
+    checks.append(("excluded case never reaches cases.tsv",
+                   bool(excl_cases)
+                   and not any("\tbeta\t" in row for row in excl_cases)
+                   and any("\talpha\t" in row for row in excl_cases),
+                   "cases=%s" % [r.split("\t")[3] for r in excl_cases]))
+    checks.append(("meta/run.log carry the excluded count",
+                   excl_meta.get("excluded_cases") == 1
+                   and "excluded: 1 case(s)" in (
+                       excl_report / "run.log").read_text(),
+                   "meta=%s" % excl_meta.get("excluded_cases")))
+
     # 6c) source tree absent on the node => NOT-APPLICABLE: not red, not silent.
     na_member = matrix.Member(
         env="selftest", engine="fake", suite="ltp",
@@ -2188,7 +2258,8 @@ def main(argv: list[str] | None = None) -> int:
             if not m.pending_dep:
                 ci = info.get(m.key) or {}
                 print(f"      catalog={ci.get('catalog', '-')} "
-                      f"items={ci.get('items', '-')}"
+                      f"items={ci.get('items', '-')} "
+                      f"excluded={len(ci.get('excluded') or [])}"
                       + (" (single_case)" if ci.get("single_case") else ""))
                 print(f"      $ {m.cmd}")
         if args.scheduler == "workqueue":
@@ -2198,6 +2269,9 @@ def main(argv: list[str] | None = None) -> int:
                   f"{sum(len(it.cases) or 1 for it in items)}; "
                   f"zero-case items: {len(zero)}"
                   + (f" {zero}" if zero else ""))
+            print("  excluded total: %d"
+                  % sum(len((ci or {}).get("excluded") or [])
+                        for ci in info.values()))
         print(f"check-longrace: structural cells = {len(matrix.STRUCTURAL)}")
         for env, engine, suite, reason in matrix.STRUCTURAL:
             print(f"  {env}-{engine}:{suite}\tnot-applicable\t{reason}")

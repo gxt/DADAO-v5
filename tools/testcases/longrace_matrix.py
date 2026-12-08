@@ -72,6 +72,44 @@ STRUCTURAL = (
     # tiny 只有 IDL 四方跨引擎成员；单引擎套件格子已在上方列出。
 )
 
+# 逐 case 剔除（m20-infra-066）：键 = ``(scope, case)``，值 = 理由。
+# 只影响列出的 scope（当前仅 gem5 SE 的 atomic/timing 两个 user scope），
+# 同 case 在其它 scope（如 qemu-user）仍照常枚举。名单来自
+# ``m20-testcases-068`` 的 6 h（21600 s）复测：17 条仍超时（atomic 7 + timing 10），
+# 见该任务书完成区/审阅记录。调度器枚举时跳过并记 ``catalog_info[key]
+# ["excluded"]``；覆盖断言 = ``items + excluded == catalog``。
+_EXC_068_6H = "m20-testcases-068：6 h（21600 s）预算内未完成"
+CASE_EXCLUDE = {
+    # atomic 7
+    ("user-gem5-se-atomic", "MultiSource/Applications/aha"): _EXC_068_6H,
+    ("user-gem5-se-atomic", "MultiSource/Applications/obsequi"): _EXC_068_6H,
+    ("user-gem5-se-atomic",
+     "MultiSource/Benchmarks/DOE-ProxyApps-C/Pathfinder"): _EXC_068_6H,
+    ("user-gem5-se-atomic",
+     "MultiSource/Benchmarks/MiBench/automotive-basicmath"): _EXC_068_6H,
+    ("user-gem5-se-atomic", "MultiSource/Benchmarks/SciMark2-C"): _EXC_068_6H,
+    ("user-gem5-se-atomic",
+     "SingleSource/Benchmarks/BenchmarkGame/fannkuch"): _EXC_068_6H,
+    ("user-gem5-se-atomic", "linpack"): _EXC_068_6H,
+    # timing 10
+    ("user-gem5-se-timing", "MultiSource/Applications/aha"): _EXC_068_6H,
+    ("user-gem5-se-timing",
+     "MultiSource/Benchmarks/DOE-ProxyApps-C/Pathfinder"): _EXC_068_6H,
+    ("user-gem5-se-timing",
+     "MultiSource/Benchmarks/DOE-ProxyApps-C/miniGMG"): _EXC_068_6H,
+    ("user-gem5-se-timing", "MultiSource/Benchmarks/Ptrdist/ks"): _EXC_068_6H,
+    ("user-gem5-se-timing", "MultiSource/Benchmarks/SciMark2-C"): _EXC_068_6H,
+    ("user-gem5-se-timing",
+     "SingleSource/Benchmarks/BenchmarkGame/fannkuch"): _EXC_068_6H,
+    ("user-gem5-se-timing",
+     "SingleSource/Benchmarks/BenchmarkGame/puzzle"): _EXC_068_6H,
+    ("user-gem5-se-timing",
+     "SingleSource/Benchmarks/Linpack/linpack-pc"): _EXC_068_6H,
+    ("user-gem5-se-timing", "SingleSource/Benchmarks/Misc/fbench"): _EXC_068_6H,
+    ("user-gem5-se-timing",
+     "SingleSource/Benchmarks/Misc/fp-convert"): _EXC_068_6H,
+}
+
 
 @dataclass(frozen=True)
 class Member:
