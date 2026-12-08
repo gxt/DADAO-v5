@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/isa.hh b/src/arch/dadao/isa.hh
 new file mode 100644
-index 0000000..024f944
+index 0000000..1e5cad3
 --- /dev/null
 +++ b/src/arch/dadao/isa.hh
-@@ -0,0 +1,209 @@
+@@ -0,0 +1,241 @@
 +// DADAO ISA object (B0 skeleton + B6 LR/SC reservation state).
 +#ifndef __ARCH_DADAO_ISA_HH__
 +#define __ARCH_DADAO_ISA_HH__
@@ -160,6 +160,30 @@ index 0000000..024f944
 +     *  records it before the instruction can move any register. */
 +    void noteWumingInstAddr(Addr addr) { wumingInstAddr = addr; }
 +
++    /** Two-phase data access switch (M21).  Off by default: the
++     *  TimingSimpleCPU keeps the functional data path + cycle-table figures
++     *  (the m16-gem5-006/012/018 baseline).  On: single ld/st and the
++     *  ldm/stm microops issue real memory packets and the cycle hook zeroes
++     *  the C/D memory rows (the memory system accounts for them). */
++    bool twoPhaseEnabled() const { return twoPhase; }
++    void setTwoPhase(bool enabled) { twoPhase = enabled; }
++
++    /** Unified two-phase predicate used by `DadaoInst::initiateAcc` and by the
++     *  cycle-table C/D zeroing hook in `extraExecLatency`.
++     *
++     *  True on a timing-mode thread when `enable_two_phase` is set, or when the
++     *  CPU is not one of gem5's simple CPUs (Minor/O3: their LSQ drives
++     *  `initiateAcc`/`completeAcc`, so the ISA must not fall back to the
++     *  synchronous functional path).  Using one predicate on both sides keeps
++     *  a Minor CPU from paying both the real packet and the C/D table rows. */
++    bool twoPhaseAccess(ThreadContext *tc) const;
++
++    /** A macroop's remaining elements are skipped after an instruction-boundary
++     *  interrupt/signal was taken on its first microop (DadaoInst).  Per
++     *  thread; cleared by the last microop. */
++    bool macroAborted() const { return microAborted; }
++    void setMacroAborted(bool aborted) { microAborted = aborted; }
++
 +  private:
 +    /** Guest data-memory accesses retired by the exec cores (m16-gem5-006). */
 +    statistics::Scalar dataMemReads;
@@ -174,6 +198,14 @@ index 0000000..024f944
 +
 +    /** Wuming per-instruction cycle table switch (M16, off by default). */
 +    bool wumingCycles = false;
++
++    /** Two-phase data access switch (M21, off by default).  See
++     *  twoPhaseEnabled(). */
++    bool twoPhase = false;
++
++    /** A macroop's remaining elements are skipped after a boundary
++     *  interrupt/signal (see macroAborted()). */
++    bool microAborted = false;
 +
 +    /** Optional gem5 TimingExpr for the B1/B2 multiplier latency (m16-gem5-004;
 +     *  NULL keeps the generated table default). */

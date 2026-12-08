@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/DadaoISA.py b/src/arch/dadao/DadaoISA.py
 new file mode 100644
-index 0000000..1506973
+index 0000000..d126fad
 --- /dev/null
 +++ b/src/arch/dadao/DadaoISA.py
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,55 @@
 +from m5.objects.BaseISA import BaseISA
 +from m5.params import *
 +
@@ -30,6 +30,17 @@ index 0000000..1506973
 +    # instruction.
 +    enable_wuming_cycles = Param.Bool(
 +        False, "Drive ISA::extraExecLatency from the wuming cycle table (M16)")
++
++    # M21 two-phase data access (ADR-0057 D1-D3, ADR-0068 D5①).  Off by
++    # default: the TimingSimpleCPU keeps the functional data path and the cycle
++    # table's C/D memory rows, so the m16-gem5-006/012/018 baseline is
++    # unchanged.  On: single ld/st and the ldm/stm microops issue real
++    # initiateAcc/completeAcc packets and the C/D memory rows are zeroed (the
++    # memory system accounts for the round trip), avoiding double counting.
++    # A MinorCPU/O3CPU forces the two-phase path regardless of this parameter
++    # (its LSQ calls initiateAcc/completeAcc); only TimingSimpleCPU consults it.
++    enable_two_phase = Param.Bool(
++        False, "Enable the real two-phase ld/st + ldm/stm data path (M21)")
 +
 +    # B1/B2 multiplication latency is a hardware configuration (R2: initial 3,
 +    # configurable 1/2/3).  When set, this gem5 TimingExpr overrides the table

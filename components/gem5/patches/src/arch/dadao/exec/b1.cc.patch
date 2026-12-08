@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/exec/b1.cc b/src/arch/dadao/exec/b1.cc
 new file mode 100644
-index 0000000..1681705
+index 0000000..769e45f
 --- /dev/null
 +++ b/src/arch/dadao/exec/b1.cc
-@@ -0,0 +1,341 @@
+@@ -0,0 +1,414 @@
 +// DADAO gem5 B1 execution core -- implementation.
 +//
 +// The 38 B1 ids are dispatched through the table below (no mnemonic guessing:
@@ -217,7 +217,7 @@ index 0000000..1681705
 +}
 +
 +Fault
-+executeB1(const decode::DecodedInst &inst, B1Context &ctx)
++b1Prepare(const decode::DecodedInst &inst, B1Context &ctx, B1Access &out)
 +{
 +    if (!inst.ok() || inst.entry->batch != 1)
 +        return Fault::NotB1;
@@ -316,25 +316,98 @@ index 0000000..1681705
 +        return Fault::Malign;
 +    }
 +
-+    // ---- element loop: increasing i, each element read/write in order -----
-+    for (unsigned i = 0; i < count; ++i) {
-+        const unsigned idx = dst + i;
-+        const uint64_t addr = (ea + uint64_t(i) * width) & kVaMask;
++    out.spec = spec;
++    out.dst = dst;
++    out.count = count;
++    out.width = width;
++    out.ea = ea;
++    return Fault::None;
++}
 +
-+        if (spec->access == Access::Load) {
++uint64_t
++b1ElementAddr(const B1Access &access, unsigned element)
++{
++    return (access.ea + uint64_t(element) * access.width) & kVaMask;
++}
++
++uint64_t
++b1LoadedValue(const B1Access &access, const uint8_t *bytes)
++{
++    const uint64_t raw = beToHost(bytes, access.width);
++    return access.spec->signExtend
++        ? static_cast<uint64_t>(decode::signExtend(raw, access.width * 8))
++        : raw;
++}
++
++uint64_t
++b1DestinationRaw(B1Context &ctx, const B1Access &access, unsigned element)
++{
++    return readSource(ctx, access.spec->target, access.dst + element);
++}
++
++void
++b1StoreBytes(B1Context &ctx, const B1Access &access, unsigned element,
++             uint8_t *bytes)
++{
++    const uint64_t value =
++        readSource(ctx, access.spec->target, access.dst + element);
++    hostToBe(value, access.width, bytes);
++}
++
++void
++b1WriteLoaded(B1Context &ctx, const B1Access &access, unsigned element,
++              uint64_t value)
++{
++    writeDestination(ctx, access.spec->target, access.dst + element, value,
++                     access.width);
++}
++
++Fault
++b1ExecuteElement(const decode::DecodedInst &inst, B1Context &ctx,
++                 unsigned element)
++{
++    B1Access access;
++    const Fault prepared = b1Prepare(inst, ctx, access);
++    if (prepared != Fault::None)
++        return prepared;
++    if (element >= access.count)
++        return Fault::Illegal;
++
++    const uint64_t addr = b1ElementAddr(access, element);
++    if (access.spec->access == Access::Load) {
++        uint8_t buf[8] = {};
++        if (!ctx.readMem(addr, access.width, buf))
++            return Fault::Memory;
++        b1WriteLoaded(ctx, access, element, b1LoadedValue(access, buf));
++    } else {
++        uint8_t buf[8] = {};
++        b1StoreBytes(ctx, access, element, buf);
++        if (!ctx.writeMem(addr, buf, access.width))
++            return Fault::Memory;
++    }
++    return Fault::None;
++}
++
++Fault
++executeB1(const decode::DecodedInst &inst, B1Context &ctx)
++{
++    B1Access access;
++    const Fault prepared = b1Prepare(inst, ctx, access);
++    if (prepared != Fault::None)
++        return prepared;
++
++    // ---- element loop: increasing i, each element read/write in order -----
++    for (unsigned i = 0; i < access.count; ++i) {
++        const uint64_t addr = b1ElementAddr(access, i);
++        if (access.spec->access == Access::Load) {
 +            uint8_t buf[8] = {};
-+            if (!ctx.readMem(addr, width, buf))
++            if (!ctx.readMem(addr, access.width, buf))
 +                return Fault::Memory;
-+            const uint64_t raw = beToHost(buf, width);
-+            const uint64_t value = spec->signExtend
-+                ? static_cast<uint64_t>(decode::signExtend(raw, width * 8))
-+                : raw;
-+            writeDestination(ctx, spec->target, idx, value, width);
++            b1WriteLoaded(ctx, access, i, b1LoadedValue(access, buf));
 +        } else {
-+            const uint64_t value = readSource(ctx, spec->target, idx);
 +            uint8_t buf[8] = {};
-+            hostToBe(value, width, buf);
-+            if (!ctx.writeMem(addr, buf, width))
++            b1StoreBytes(ctx, access, i, buf);
++            if (!ctx.writeMem(addr, buf, access.width))
 +                return Fault::Memory;
 +        }
 +    }

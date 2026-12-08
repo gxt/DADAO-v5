@@ -1,9 +1,9 @@
 diff --git a/configs/dadao/se.py b/configs/dadao/se.py
 new file mode 100644
-index 0000000..9b98012
+index 0000000..045599b
 --- /dev/null
 +++ b/configs/dadao/se.py
-@@ -0,0 +1,428 @@
+@@ -0,0 +1,441 @@
 +#!/usr/bin/env python3
 +# DADAO syscall-emulation configuration.
 +#
@@ -184,6 +184,13 @@ index 0000000..9b98012
 +    parser.add_argument("--wuming-cycles", action="store_true",
 +                        help="[timing] enable the wuming cycle table (DadaoISA "
 +                             "enable_wuming_cycles); off = upstream 1-cycle")
++    parser.add_argument("--two-phase", action="store_true",
++                        help="[timing] enable the real two-phase data path "
++                             "(DadaoISA enable_two_phase): single ld/st and the "
++                             "ldm/stm microops issue initiateAcc/completeAcc "
++                             "packets and the cycle table's C/D memory rows are "
++                             "zeroed; off = functional data + table (M16 "
++                             "baseline)")
 +    parser.add_argument("--mem-base", default="0",
 +                        help="[timing] physical base of the flat memory "
 +                             "(default 0). A Kaiwu-Tiny image is linked at the "
@@ -222,6 +229,8 @@ index 0000000..9b98012
 +            given.insert(0, "--mem-base")
 +        if args.wuming_cycles:
 +            given.insert(0, "--wuming-cycles")
++        if args.two_phase:
++            given.insert(0, "--two-phase")
 +        if given:
 +            parser.error("--cpu-type atomic does not take the timing options: "
 +                         + ", ".join(given))
@@ -366,6 +375,10 @@ index 0000000..9b98012
 +        # before m5.instantiate() constructs the C++ objects.
 +        for isa in system.cpu.isa:
 +            isa.enable_wuming_cycles = True
++
++    if timing and args.two_phase:
++        for isa in system.cpu.isa:
++            isa.enable_two_phase = True
 +
 +    if args.max_insts > 0:
 +        system.cpu.max_insts_any_thread = args.max_insts

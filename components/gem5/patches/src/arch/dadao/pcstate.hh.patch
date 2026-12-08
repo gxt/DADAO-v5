@@ -1,14 +1,17 @@
 diff --git a/src/arch/dadao/pcstate.hh b/src/arch/dadao/pcstate.hh
 new file mode 100644
-index 0000000..9db6e8e
+index 0000000..0a9687a
 --- /dev/null
 +++ b/src/arch/dadao/pcstate.hh
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,37 @@
 +// DADAO PC state (B0 skeleton).
 +#
 +// DADAO is fixed 32-bit and big-endian; IP is the current instruction address
-+// (not PC+4), so the generic SimplePCState<4> advance is correct for
-+// sequential instructions.  Branch/RA semantics belong to B5.
++// (not PC+4), so the generic UPCState<4> advance is correct for sequential
++// instructions.  UPCState (not SimplePCState) is required because the B1
++// multi-element forms `ldm`/`stm` are expanded into microops (ADR-0057 D3):
++// the micro-PC names the element and only the last microop advances the
++// regular PC.  Branch/RA semantics belong to B5.
 +#ifndef __ARCH_DADAO_PCSTATE_HH__
 +#define __ARCH_DADAO_PCSTATE_HH__
 +
@@ -20,10 +23,10 @@ index 0000000..9db6e8e
 +namespace DadaoISA
 +{
 +
-+class PCState : public GenericISA::SimplePCState<4>
++class PCState : public GenericISA::UPCState<4>
 +{
 +  public:
-+    using GenericISA::SimplePCState<4>::SimplePCState;
++    using GenericISA::UPCState<4>::UPCState;
 +
 +    PCStateBase *clone() const override { return new PCState(*this); }
 +

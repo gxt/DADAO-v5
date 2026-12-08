@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/isa.cc b/src/arch/dadao/isa.cc
 new file mode 100644
-index 0000000..6e4ca83
+index 0000000..e2103ca
 --- /dev/null
 +++ b/src/arch/dadao/isa.cc
-@@ -0,0 +1,550 @@
+@@ -0,0 +1,588 @@
 +// DADAO ISA object (B0 skeleton) -- implementation.
 +#include "arch/dadao/isa.hh"
 +
@@ -19,9 +19,11 @@ index 0000000..6e4ca83
 +#include "arch/dadao/regs/int.hh"
 +#include "arch/dadao/wuming_latency.hh"
 +#include "base/logging.hh"
++#include "cpu/simple/base.hh"
 +#include "cpu/thread_context.hh"
 +#include "cpu/timing_expr.hh"
 +#include "debug/CCRegs.hh"
++#include "debug/DadaoTwoPhase.hh"
 +#include "debug/MatRegs.hh"
 +#include "debug/VecPredRegs.hh"
 +#include "debug/VecRegs.hh"
@@ -145,6 +147,7 @@ index 0000000..6e4ca83
 +               "guest data-memory writes retired by the exec cores"),
 +      wumingCycles(p.enable_wuming_cycles),
 +      wumingMulExpr(p.wuming_mul_expr),
++      twoPhase(p.enable_two_phase),
 +      cfxITagsStore(p.cfx_itags),
 +      cfxDTagsStore(p.cfx_dtags)
 +{
@@ -278,6 +281,22 @@ index 0000000..6e4ca83
 +    return true;
 +}
 +
++bool
++ISA::twoPhaseAccess(ThreadContext *tc) const
++{
++    if (tc == nullptr)
++        return twoPhase;
++    if (tc->getSystemPtr()->getMemoryMode() != enums::timing)
++        return false;
++    if (twoPhase)
++        return true;
++    // Minor/O3: the LSQ calls initiateAcc/completeAcc, so the ISA must use the
++    // real two-phase path even without the explicit parameter (and the C/D
++    // cycle rows are zeroed by the same predicate below).  Any non-simple
++    // timing CPU is in that class.
++    return dynamic_cast<BaseSimpleCPU *>(tc->getCpuPtr()) == nullptr;
++}
++
 +Cycles
 +ISA::extraExecLatency(const StaticInst *inst) const
 +{
@@ -289,12 +308,31 @@ index 0000000..6e4ca83
 +    const auto *dadao = dynamic_cast<const DadaoISAInst::DadaoInst *>(inst);
 +    if (dadao == nullptr)
 +        return Cycles(0);
++    // A block transfer is expanded into one microop per element (ADR-0057
++    // D3): the whole instruction still charges once, on its last microop.
++    // The earlier microops run in the same tick and must not add the D/D'
++    // figure again (otherwise the m16 timing baseline would multiply by N).
++    if (dadao->isMicroop() && !dadao->isLastMicroop())
++        return Cycles(0);
 +    const char *id = dadao->contractId();
 +    if (id == nullptr)
 +        return Cycles(0);
 +    const wuming::CycleRow *row = wuming::byId(std::string_view(id));
 +    if (row == nullptr)
 +        return Cycles(0);
++
++    // Two-phase (M21): the memory system now accounts for the data round trip,
++    // so the C (single ld/st) and D (ldm/stm) rows must not be charged as well.
++    // Non-memory rows keep the model; D' (register block copy) is not a memory
++    // access and stays.
++    if (twoPhaseAccess(tc) &&
++        (row->classMask &
++         ((1u << static_cast<unsigned>(wuming::CycleClass::C)) |
++          wuming::kDClassMask)) != 0) {
++        DPRINTF(DadaoTwoPhase, "cycle-zero %s class=0x%x\n", id,
++                row->classMask);
++        return Cycles(0);
++    }
 +
 +    // RAS kind: the document's MemRAS figures are the overflow/underflow
 +    // paths, i.e. the call/ret that actually touched MemRAS.  Compare the

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..539f69c
+index 0000000..142c303
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1095 @@
+@@ -0,0 +1,1370 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -26,9 +26,11 @@ index 0000000..539f69c
 +#include "arch/dadao/se_workload.hh"
 +#include "arch/generic/mmu.hh"
 +#include "base/cprintf.hh"
++#include "base/trace.hh"
 +#include "cpu/exec_context.hh"
 +#include "cpu/simple/exec_context.hh"
 +#include "cpu/thread_context.hh"
++#include "debug/DadaoTwoPhase.hh"
 +#include "mem/packet.hh"
 +#include "mem/port.hh"
 +#include "mem/port_proxy.hh"
@@ -152,6 +154,47 @@ index 0000000..539f69c
 +        isa->clearReservations();
 +}
 +
++/** Byte enables of one DADAO element access: 1, 2, 4 or 8 bytes, all on.
++ *
++ * The tables are static: gem5's ExecContext takes the byte enables by const
++ * reference, and building a fresh vector on every load/store was one heap
++ * allocation per memory instruction. */
++const std::vector<bool> &
++allBytes(unsigned bytes)
++{
++    static const std::vector<bool> b1(1, true);
++    static const std::vector<bool> b2(2, true);
++    static const std::vector<bool> b4(4, true);
++    static const std::vector<bool> b8(8, true);
++    switch (bytes) {
++      case 1: return b1;
++      case 2: return b2;
++      case 4: return b4;
++      case 8: return b8;
++      default:
++        panic("DADAO exec: %u-byte memory access is not an element size",
++              bytes);
++    }
++}
++
++/** Is the real (packet-producing) two-phase path active on this thread?
++ *
++ * The decision lives on the ISA object (`ISA::twoPhaseAccess`) so the
++ * `initiateAcc`/`completeAcc` path and the cycle-table zeroing hook in
++ * `extraExecLatency` use exactly one predicate: the `enable_two_phase`
++ * Parameter, or any timing-class CPU that is not one of gem5's simple CPUs
++ * (Minor/O3, whose LSQ calls initiateAcc/completeAcc).  The memory mode alone
++ * cannot make that distinction.  AtomicSimpleCPU never reaches here (its
++ * memory mode is atomic). */
++bool
++twoPhaseActive(ThreadContext *tc)
++{
++    if (tc == nullptr)
++        return false;
++    auto *isa = dynamic_cast<DadaoISA::ISA *>(tc->getIsaPtr());
++    return isa != nullptr && isa->twoPhaseAccess(tc);
++}
++
 +class Gem5B1Context : public exec::B7Context
 +{
 +  private:
@@ -184,28 +227,6 @@ index 0000000..539f69c
 +    floatReg(unsigned idx)
 +    {
 +        return RegId(DadaoISA::floatRegClass, idx);
-+    }
-+
-+    static const std::vector<bool> &
-+    allBytes(unsigned bytes)
-+    {
-+        // A DADAO element access is 1, 2, 4 or 8 bytes, and every byte of it
-+        // is enabled.  The tables are static: gem5's ExecContext takes the
-+        // byte enables by const reference, and building a fresh vector on
-+        // every load/store was one heap allocation per memory instruction.
-+        static const std::vector<bool> b1(1, true);
-+        static const std::vector<bool> b2(2, true);
-+        static const std::vector<bool> b4(4, true);
-+        static const std::vector<bool> b8(8, true);
-+        switch (bytes) {
-+          case 1: return b1;
-+          case 2: return b2;
-+          case 4: return b4;
-+          case 8: return b8;
-+          default:
-+            panic("DADAO exec: %u-byte memory access is not an element size",
-+                  bytes);
-+        }
 +    }
 +
 +    DadaoISA::ISA *
@@ -392,7 +413,13 @@ index 0000000..539f69c
 +     *  access is simply not *timed*: the ld/st round trip is accounted for by
 +     *  the wuming cycle model (wuming_latency.hh) instead of by the memory
 +     *  system.  m16-gem5-006 records that split; m20-gem5-025 fixed the SE
-+     *  side to translate with the atomic path's guest semantics. */
++     *  side to translate with the atomic path's guest semantics.
++     *
++     *  This is the *synchronous legacy* selector only.  The two-phase
++     *  decision for B1 ld/st and the ldm/stm microops is twoPhaseActive()
++     *  (ISA parameter / CPU type), and that path never calls accessMem().
++     *  The remaining timing callers here are B5 MemRAS (not a guest LSU
++     *  access) and B6 LR/SC, whose two-phase form is the deferred T1 item. */
 +    bool
 +    functionalMem() const
 +    {
@@ -859,46 +886,76 @@ index 0000000..539f69c
 +        flags[IsLoad] = isLoadWord(decoded);
 +        flags[IsStore] = isStoreWord(decoded);
 +        flags[IsAtomic] = isAtomicWord(decoded);
++
++        // B1 multi-element forms are macroops: one microop per element, each
++        // with its own initiateAcc/completeAcc (ADR-0057 D3).  The fetch is
++        // shared (`fetchMicroop`), so N elements cost one instruction fetch.
++        memSpec = exec::specForId(decoded.entry->id);
++        if (memSpec != nullptr && memSpec->shape == exec::Shape::Multi) {
++            uint64_t count = 0;
++            exec::fieldValue(decoded, "immu6", count);
++            // An illegal count must still fault: keep one microop so
++            // b1Prepare() returns ILLI instead of building an empty macroop.
++            elementCount = static_cast<unsigned>(count == 0 ? 1 : count);
++            if (elementCount > 64)
++                elementCount = 64;
++            flags[IsMacroop] = true;
++            microOps.reserve(elementCount);
++            for (unsigned i = 0; i < elementCount; ++i) {
++                microOps.emplace_back(new DadaoInst(w, decoded, memSpec, i,
++                                                    elementCount));
++            }
++        }
 +    } else {
 +        flags[IsInvalid] = true;
 +        flags[IsNonSpeculative] = true;
 +    }
 +}
 +
++DadaoInst::DadaoInst(DadaoISA::ExtMachInst w,
++                     const DadaoISA::decode::DecodedInst &decoded,
++                     const DadaoISA::exec::B1Spec *spec, unsigned element,
++                     unsigned count) :
++    StaticInst(mnemonicOf(w),
++               spec->access == exec::Access::Load ? MemReadOp : MemWriteOp),
++    word(w), decoded(decoded), micro(true), element(element),
++    elementCount(count), memSpec(spec)
++{
++    size(4);
++    flags[IsMicroop] = true;
++    if (element == 0)
++        flags[IsFirstMicroop] = true;
++    if (element + 1 == count)
++        flags[IsLastMicroop] = true;
++    flags[IsInteger] = std::string(this->decoded.entry->scope) != "fp";
++    flags[IsFloating] = !flags[IsInteger];
++    flags[IsLoad] = spec->access == exec::Access::Load;
++    flags[IsStore] = spec->access == exec::Access::Store;
++}
++
++StaticInstPtr
++DadaoInst::fetchMicroop(MicroPC upc) const
++{
++    panic_if(!isMacroop(), "DADAO: fetchMicroop() on a non-macroop %s",
++             mnemonic);
++    panic_if(upc >= microOps.size(),
++             "DADAO: microPC %u out of range for %s (%zu elements)", upc,
++             mnemonic, microOps.size());
++    return microOps[upc];
++}
++
 +std::string
 +DadaoInst::generateDisassembly(Addr, const loader::SymbolTable *) const
 +{
++    if (micro)
++        return csprintf("%s 0x%08x [%u]", mnemonic, word, element);
 +    return csprintf("%s 0x%08x", mnemonic, word);
 +}
 +
 +Fault
-+DadaoInst::initiateAcc(ExecContext *xc, trace::InstRecord *traceData) const
++DadaoInst::beginInstruction(ThreadContext *tc, bool &done) const
 +{
-+    Fault fault = execute(xc, traceData);
-+    if (fault == NoFault && !isMicroop()) {
-+        // TimingSimpleCPU's memory branch calls postExecute() but not
-+        // countInst() (an upstream ISA completes later in completeAcc()).
-+        // DADAO completes the functional access inside execute() and never
-+        // sees a packet, so mirror BaseSimpleCPU::countInst() here: without
-+        // it totalInsts() and --max-insts would skip every load/store.
-+        if (auto *simple = dynamic_cast<SimpleExecContext *>(xc)) {
-+            simple->numInst++;
-+            simple->numOp++;
-+        }
-+    }
-+    return fault;
-+}
-+
-+bool
-+DadaoInst::fieldValue(const char *name, uint64_t &value) const
-+{
-+    return exec::fieldValue(decoded, std::string_view(name), value);
-+}
-+
-+Fault
-+DadaoInst::execute(ExecContext *xc, trace::InstRecord *) const
-+{
-+    ThreadContext *tc = xc->tcBase();
++    done = false;
 +    const bool fs = DadaoISA::isFsMachine(tc);
 +
 +    // Node instruction-boundary bookkeeping: count instructions, emit the
@@ -927,8 +984,10 @@ index 0000000..539f69c
 +                                  control);
 +        }
 +        node.insnCount++;
-+        if (DadaoISA::nodeDeliverAsync(tc, node))
++        if (DadaoISA::nodeDeliverAsync(tc, node)) {
++            done = true;
 +            return NoFault;
++        }
 +    }
 +
 +    // Asynchronous signal delivery (GEM5-026t): a queued, unblocked signal is
@@ -939,9 +998,225 @@ index 0000000..539f69c
 +    if (!fs && isa != nullptr && isa->hasPendingSignal()) {
 +        auto *seWorkload = dynamic_cast<DadaoISA::SEWorkload *>(
 +                tc->getSystemPtr()->workload);
-+        if (seWorkload != nullptr && seWorkload->deliverPendingSignal(tc))
++        if (seWorkload != nullptr && seWorkload->deliverPendingSignal(tc)) {
++            done = true;
 +            return NoFault;
++        }
 +    }
++    return NoFault;
++}
++
++Fault
++DadaoInst::executeMicro(ExecContext *xc, ThreadContext *tc) const
++{
++    auto *isa = static_cast<DadaoISA::ISA *>(tc->getIsaPtr());
++    if (isFirstMicroop()) {
++        bool done = false;
++        const Fault fault = beginInstruction(tc, done);
++        if (fault != NoFault)
++            return fault;
++        if (done) {
++            // An interrupt/signal was taken before the first element; skip
++            // the remaining elements and let the last microop finish the
++            // macroop (pcState's uEnd keeps the handler vector).
++            if (isa != nullptr)
++                isa->setMacroAborted(true);
++            if (isLastMicroop() && isa != nullptr)
++                isa->setMacroAborted(false);
++            return NoFault;
++        }
++    } else if (isa != nullptr && isa->macroAborted()) {
++        if (isLastMicroop())
++            isa->setMacroAborted(false);
++        return NoFault;
++    }
++
++    Gem5B1Context ctx(xc);
++    const exec::Fault coreFault =
++        exec::b1ExecuteElement(decoded, ctx, element);
++    const Fault fault = mapExecFault(1, coreFault, ctx, word, decoded);
++    if (isLastMicroop() && isa != nullptr)
++        isa->setMacroAborted(false);
++    return fault;
++}
++
++Fault
++DadaoInst::initiateElement(ExecContext *xc, ThreadContext *tc) const
++{
++    Gem5B1Context ctx(xc);
++    exec::B1Access access;
++    const exec::Fault prepared = exec::b1Prepare(decoded, ctx, access);
++    if (prepared != exec::Fault::None)
++        return mapExecFault(1, prepared, ctx, word, decoded);
++
++    const unsigned elem = micro ? element : 0;
++    panic_if(elem >= access.count,
++             "DADAO: element %u outside access count %u", elem, access.count);
++    const uint64_t addr = exec::b1ElementAddr(access, elem);
++
++    if (access.spec->access == exec::Access::Load) {
++        DPRINTF(DadaoTwoPhase,
++                "initiate %s pc=%#x elem=%u addr=%#x width=%u dst=%#x "
++                "old=%#x\n", mnemonic, tc->pcState().instAddr(), elem, addr,
++                access.width, access.dst + elem,
++                exec::b1DestinationRaw(ctx, access, elem));
++        return xc->initiateMemRead(addr, access.width, Request::Flags(0),
++                                   allBytes(access.width));
++    }
++
++    uint8_t buf[8] = {};
++    exec::b1StoreBytes(ctx, access, elem, buf);
++    DPRINTF(DadaoTwoPhase,
++            "initiate %s pc=%#x elem=%u addr=%#x width=%u dst=%#x src=%#x\n",
++            mnemonic, tc->pcState().instAddr(), elem, addr, access.width,
++            access.dst + elem, exec::b1DestinationRaw(ctx, access, elem));
++    return xc->writeMem(buf, access.width, addr, Request::Flags(0), nullptr,
++                        allBytes(access.width));
++}
++
++Fault
++DadaoInst::completeElement(Packet *pkt, ExecContext *xc,
++                           ThreadContext *tc) const
++{
++    panic_if(!twoPhaseActive(tc),
++             "DADAO: completeAcc() without an outstanding two-phase access");
++    auto *isa = static_cast<DadaoISA::ISA *>(tc->getIsaPtr());
++    if (micro && isa != nullptr && isa->macroAborted()) {
++        if (isLastMicroop())
++            isa->setMacroAborted(false);
++        return NoFault;
++    }
++
++    Gem5B1Context ctx(xc);
++    exec::B1Access access;
++    const exec::Fault prepared = exec::b1Prepare(decoded, ctx, access);
++    panic_if(prepared != exec::Fault::None,
++             "DADAO: completeAcc() b1Prepare failed (fault %u) for %s",
++             static_cast<unsigned>(prepared), mnemonic);
++
++    if (access.spec->access == exec::Access::Load) {
++        const unsigned elem = micro ? element : 0;
++        const uint64_t old = exec::b1DestinationRaw(ctx, access, elem);
++        const uint64_t value =
++            exec::b1LoadedValue(access, pkt->getPtr<uint8_t>());
++        exec::b1WriteLoaded(ctx, access, elem, value);
++        DPRINTF(DadaoTwoPhase,
++                "complete %s pc=%#x elem=%u dst=%#x old=%#x new=%#x\n",
++                mnemonic, tc->pcState().instAddr(), elem, access.dst + elem,
++                old, value);
++    }
++
++    if (isLastMicroop() && isa != nullptr)
++        isa->setMacroAborted(false);
++    return NoFault;
++}
++
++void
++DadaoInst::countInstMirror(ExecContext *xc) const
++{
++    auto *simple = dynamic_cast<SimpleExecContext *>(xc);
++    if (simple == nullptr)
++        return;
++    if (!isMicroop() || isLastMicroop())
++        simple->numInst++;
++    simple->numOp++;
++}
++
++Fault
++DadaoInst::initiateAcc(ExecContext *xc, trace::InstRecord *traceData) const
++{
++    ThreadContext *tc = xc->tcBase();
++
++    if (isMacroop())
++        panic("DADAO: initiateAcc() on the %s macroop itself", mnemonic);
++
++    // Two-phase only for a real B1 access under the switch (or under a
++    // Minor/O3 timing CPU).  With the switch off the data side stays
++    // functional (the M16 baseline, m16-gem5-006/015).  B6 LR/SC are a
++    // single-element memory access but their reservation/ordering semantics
++    // belong with the deferred Minor LSQ question (task T1); they keep the
++    // synchronous path here.
++    if (!twoPhaseActive(tc) || memSpec == nullptr) {
++        const Fault fault = execute(xc, traceData);
++        if (fault == NoFault)
++            countInstMirror(xc);
++        return fault;
++    }
++
++    auto *isa = static_cast<DadaoISA::ISA *>(tc->getIsaPtr());
++    if (isMicroop()) {
++        if (isFirstMicroop()) {
++            bool done = false;
++            const Fault fault = beginInstruction(tc, done);
++            if (fault != NoFault)
++                return fault;
++            if (done) {
++                // An interrupt/signal was taken before the first element; the
++                // CPU gets NoFault back with no packet, so the framework's
++                // countInst() never runs: mirror it here (same rule as the
++                // synchronous fallback and completeAcc).
++                countInstMirror(xc);
++                if (isa != nullptr)
++                    isa->setMacroAborted(true);
++                if (isLastMicroop() && isa != nullptr)
++                    isa->setMacroAborted(false);
++                return NoFault;
++            }
++        } else if (isa != nullptr && isa->macroAborted()) {
++            // Remaining elements of an aborted macroop: no packet either, so
++            // they are counted like any other microop.
++            countInstMirror(xc);
++            if (isLastMicroop())
++                isa->setMacroAborted(false);
++            return NoFault;
++        }
++    } else {
++        bool done = false;
++        const Fault fault = beginInstruction(tc, done);
++        if (fault != NoFault)
++            return fault;
++        if (done) {
++            countInstMirror(xc);
++            return NoFault;
++        }
++    }
++    return initiateElement(xc, tc);
++}
++
++Fault
++DadaoInst::completeAcc(Packet *pkt, ExecContext *xc,
++                       trace::InstRecord *) const
++{
++    if (isMacroop())
++        panic("DADAO: completeAcc() on the %s macroop itself", mnemonic);
++    return completeElement(pkt, xc, xc->tcBase());
++}
++
++bool
++DadaoInst::fieldValue(const char *name, uint64_t &value) const
++{
++    return exec::fieldValue(decoded, std::string_view(name), value);
++}
++
++Fault
++DadaoInst::execute(ExecContext *xc, trace::InstRecord *) const
++{
++    ThreadContext *tc = xc->tcBase();
++
++    if (isMacroop())
++        panic("DADAO: execute() on the %s macroop itself", mnemonic);
++    if (isMicroop())
++        return executeMicro(xc, tc);
++
++    const bool fs = DadaoISA::isFsMachine(tc);
++
++    bool done = false;
++    const Fault preFault = beginInstruction(tc, done);
++    if (preFault != NoFault)
++        return preFault;
++    if (done)
++        return NoFault;
++    auto *isa = static_cast<DadaoISA::ISA *>(tc->getIsaPtr());
 +
 +    if (!decoded.ok()) {
 +        // No opcode-table id: UNDI on the FS machine, ILLI (panic) in SE.

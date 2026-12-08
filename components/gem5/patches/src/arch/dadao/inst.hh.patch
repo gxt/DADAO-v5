@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.hh b/src/arch/dadao/inst.hh
 new file mode 100644
-index 0000000..2b9de1f
+index 0000000..7f652dc
 --- /dev/null
 +++ b/src/arch/dadao/inst.hh
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,156 @@
 +// DADAO StaticInst (B0 decode + B1/B2/B3/B4/B5/B6/B7 execution).
 +#
 +// One instruction class carries the decode result.  Batches B1 (load/store),
@@ -13,10 +13,17 @@ index 0000000..2b9de1f
 +// LR/SC) and B7 (the 55 floating-point ids) execute; every other decoded batch
 +// and every illegal encoding returns an explicit fault (unimplemented / ILLI),
 +// so there is no silent success.
++//
++// The B1 multi-element forms (`ldm`/`stm`) are macroops (ADR-0057 D3): one
++// 32-bit instruction moves N elements, but gem5 allows only one
++// `initiateAcc`/`completeAcc` per StaticInst, so the constructor expands them
++// into N microops (`microPC` = element index, `fetchMicroop` reuses the single
++// fetch).  Every other id stays a single StaticInst.
 +#ifndef __ARCH_DADAO_INST_HH__
 +#define __ARCH_DADAO_INST_HH__
 +
 +#include <string>
++#include <vector>
 +
 +#include "arch/dadao/decode/decode.hh"
 +#include "arch/dadao/pcstate.hh"
@@ -25,6 +32,15 @@ index 0000000..2b9de1f
 +
 +namespace gem5
 +{
++
++namespace DadaoISA
++{
++namespace exec
++{
++struct B1Spec;
++} // namespace exec
++} // namespace DadaoISA
++
 +namespace DadaoISAInst
 +{
 +
@@ -40,6 +56,43 @@ index 0000000..2b9de1f
 +     *  on the SE interpreter's hot path. */
 +    bool semihostTrap = false;
 +
++    /** Block-transfer expansion (B1 Shape::Multi).  A macroop owns one
++     *  DadaoInst per element; each microop knows its element index and the
++     *  decoded B1 row, so it can run its own initiateAcc/completeAcc. */
++    bool micro = false;
++    unsigned element = 0;
++    unsigned elementCount = 0;
++    const DadaoISA::exec::B1Spec *memSpec = nullptr;
++    std::vector<StaticInstPtr> microOps;
++
++    /** Microop constructor (used only by the macroop constructor below). */
++    DadaoInst(DadaoISA::ExtMachInst word,
++              const DadaoISA::decode::DecodedInst &decoded,
++              const DadaoISA::exec::B1Spec *spec, unsigned element,
++              unsigned count);
++
++    /** Instruction-boundary bookkeeping (M16 node trace/count and the
++     *  asynchronous enter paths).  `done` is set when an async source was
++     *  delivered and the instruction must not run; the PC is already on the
++     *  handler.  For a macroop this runs once, on the first microop, and the
++     *  remaining elements are skipped (see isa.hh macroAborted()). */
++    Fault beginInstruction(ThreadContext *tc, bool &done) const;
++
++    Fault executeMicro(ExecContext *xc, ThreadContext *tc) const;
++    Fault initiateElement(ExecContext *xc, ThreadContext *tc) const;
++    Fault completeElement(Packet *pkt, ExecContext *xc,
++                          ThreadContext *tc) const;
++
++    /** Mirror `BaseSimpleCPU::countInst()` for an `initiateAcc` path that
++     *  returns NoFault without a packet.
++     *
++     *  TimingSimpleCPU's memory branch calls postExecute() but not countInst()
++     *  (an upstream ISA completes later in completeAcc()); a packet-less
++     *  return therefore has to count here, exactly like the legacy synchronous
++     *  fallback.  numInst counts once per architectural instruction (only the
++     *  last microop), numOp once per executed op. */
++    void countInstMirror(ExecContext *xc) const;
++
 +    std::string generateDisassembly(
 +            Addr pc, const loader::SymbolTable *symtab) const override;
 +
@@ -48,20 +101,30 @@ index 0000000..2b9de1f
 +
 +    Fault execute(ExecContext *xc, trace::InstRecord *traceData) const override;
 +
-+    /** TimingSimpleCPU runs a memory reference through initiateAcc() instead
-+     *  of execute().  The DADAO cores read memory synchronously inside
-+     *  execute() (the data side is functional in timing mode, m16-gem5-006/
-+     *  015), so the whole instruction completes here: there is no outstanding
-+     *  packet and completeAcc() is never reached.  The per-instruction count
-+     *  that timing's non-memory path performs is mirrored so totalInsts() and
-+     *  --max-insts keep counting memory instructions too. */
++    /** TimingSimpleCPU/Minor run a memory reference through initiateAcc() and
++     *  completeAcc().  With the two-phase switch off (default) the data side
++     *  stays functional and the whole instruction completes in execute()
++     *  (m16-gem5-006/015).  With it on, initiateAcc sends the packet and the
++     *  destination register is written only in completeAcc(). */
 +    Fault initiateAcc(ExecContext *xc,
 +                      trace::InstRecord *traceData) const override;
++    Fault completeAcc(Packet *pkt, ExecContext *xc,
++                      trace::InstRecord *traceData) const override;
++
++    /** Macroop interface for `ldm`/`stm` (microPC = element index). */
++    StaticInstPtr fetchMicroop(MicroPC upc) const override;
 +
 +    void
 +    advancePC(PCStateBase &pc) const override
 +    {
-+        pc.as<DadaoISA::PCState>().advance();
++        auto &state = pc.as<DadaoISA::PCState>();
++        if (!micro) {
++            state.advance();
++        } else if (isLastMicroop()) {
++            state.uEnd();
++        } else {
++            state.uAdvance();
++        }
 +    }
 +
 +    std::unique_ptr<PCStateBase>
