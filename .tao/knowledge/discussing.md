@@ -17,13 +17,19 @@
 - 族收敛与实测：`038` 前端控制族、`039` 数据通路族、`040` 10 ns 分析、`044` 族复查、`045`/`049` 合并实测、`046` `curCfx` 族、`047` `qHead→memData` 族、`048` 入口帧写族
 
 - **本批授权（2026-12-08 用户裁定）——先派 gem5 Minor 线**：
-  - **范围**：`m21-gem5-001`（两阶段访存 + `ldm/stm` 宏操作）、`m21-gem5-002`（`DadaoMinorCPU` 类 + SE/FS 接入）、`m21-gem5-003`（Minor 功能对拍，golden=wuming RTL trace）、`m21-gem5-004`（Minor 周期表分层与重标）、`m21-testcases-001`（随机差分调研，只调研）。
-  - **口径**（6 条裁定）：① wuqing 首期只面向 Tiny，无 cache/MMU；② 频率保 50 MHz、冲 100 MHz；③ 随机差分先调研分析再决定规模/形态/语言；④ gem5 Minor 的 timing 若 SE/FS 可复用则两者都支持；⑤ wuqing 与 Minor 的周期表都要重新标定；⑥ 先派 gem5 Minor。
+  - **范围**：`m21-gem5-001`（两阶段访存 + `ldm/stm` 宏操作）、`m21-gem5-002`（`DadaoMinorCPU` 类 + SE/FS 接入）、`m21-gem5-003`（Minor 功能对拍，golden=wuming RTL trace）、`m21-gem5-004`（Minor 周期表分层与重标）、`m21-chipyard-025`（RTL golden trace producer）、`m21-testcases-001`（随机差分调研，只调研）；`m21-chipyard-024`（wuqing 规格）**注册不派单**。
+  - **口径（6 条裁定）**：① wuqing 首期只面向 Tiny，无 cache/MMU；② 频率保 50 MHz、冲 100 MHz；③ 随机差分先调研分析再决定规模/形态/语言；④ gem5 Minor 的 timing 若 SE/FS 可复用则两者都支持；⑤ wuqing 与 Minor 的周期表都要重新标定；⑥ 先派 gem5 Minor。
+  - **4 条设计口径（2026-12-08 追加）**：
+    1. **Kaiwu-Tiny 没有 memory，只有 SRAM**：8 KiB BootROM + 256 KiB 主 SRAM + 8 KiB hmon（`spec/Kaiwu` + `contracts/machine.yaml`），无 DDR/cache/PTW/MMU；gem5 Tiny 用 `NoncoherentXBar + SimpleMemory` 模拟 SRAM（`sram_round_trip=4`/`xbar_latency=4`/`beat_bytes=8`/`fetch_beats=8`）。任务书/ADR 的「内存系统」=「Tiny 的 SRAM（`SimpleMemory`）」，`system.mem` 包数=「SRAM 端口包数」。
+    2. **Minor 与 wuqing 关系（已拍板）**：一份共享微架构规格 + 两套实现 + 最后比值对时序；功能 golden = wuming RTL；Minor 结构时序参考、不承诺逐拍一致；比值不设逐拍相等阈值（`ADR-0068` D7 / `ADR-0069` D1）。
+    3. **rtl-wuqing 参考 Rocket 流水线**（只结构参考，不复制代码）：`m21-chipyard-024`（wuqing 规格）+ `ADR-0069`（Proposed）承载；F1/F2/IBuf/ID/EX/MEM/WB 五级 + DADAO 差异（四组寄存器、`rd/rb/rf` 2R1W + `ra` 1R1W、`rrrr` 双目的/`ldm`/`stm` 多写回写回队列、IP=当前指令、大端、16 位立即数、RAS 架构状态、Tiny 无 cache/MMU、多周期单元 scoreboard）。
+    4. **wuqing 与 gewu 功能边界**：按 `ADR-0053` D1–D7——Gewu = cfx 寄存器堆 + 判权/帧/escape/power/hmon + redirect 请求（非流水级）；wuqing = PC/取指/译码/执行/访存/写回/退休 + 四组寄存器 + RAS + 冒险/冲刷，译码留核内；Gewu 不驱 PC/flush；`cfx2rd/cfx2rc` 归 Gewu 时需扩 request/done 握手但写回仍由 wuqing 寄存器堆完成；PTW/cache 数组是核状态、Gewu 只有寄存器面（`ADR-0069` D3）。
+  - **拍板（已确认，2026-12-08）**：**D5① 开关式默认 off**——两阶段由配置开关控制，`TimingSimpleCPU` 默认 off（functionalMem + 周期表值，`m16-gem5-006/012/018` 基线保留）、`Minor` on；开关 on 时 C/D 类访存表值同一开关清零（`001` 实现开关+清零钩子、`004` 负责重标，无 001-b、`m16` 基线不作废）。
   - **验收**：`golden = wuming RTL`（逐指令 trace 逐字段比对）；周期按 RTL 实测（不作 gem5 反推）；比值报告不设阈值。
-  - **停止点**：不 push；不改 `spec/`/契约版本号；wuqing 首期不扩 cache/MMU；`ADR-0068`（Proposed）逐条 decision 待用户确认后方可实施 `m21-gem5-002` 起涉及 Minor 结构/周期表口径的实现。
-- **wuqing 微架构规格与 generator 骨架**（原 `m20-chipyard-001`，估 5–7 天）：规格先行；资源与 Genesys2 预算对账。前置：`m16-chipyard-010`、M19 的 FPGA 资源实测。**未裁**（首期只 Tiny、无 cache/MMU，见上；规格细节待定）。
-- **周期表重标**：已由本批授权（`m21-gem5-004`，Minor 侧）；wuqing 侧周期表待 wuqing 规格定稿后另标。现有 264 行按 `TimingSimpleCPU` + Wuming SRAM 标定、不能直接搬到 Minor/wuqing（仍成立）。
-- **随机指令流差分（调研中，`m21-testcases-001`）**：用户裁定「先调研分析，再决定规模/形态/语言」；只出结论，不写生成器/执行器代码。
+  - **停止点**：不 push；不改 `spec/`/契约版本号；wuqing 首期不扩 cache/MMU；`ADR-0068`（Proposed）D5①/D7 已确认、D1/D2/D3/D4/D5② 待确认；`ADR-0069`（Proposed）D1 已确认、D2–D5 待确认。
+- **wuqing 微架构规格**（`m21-chipyard-024`，注册不派单）：参考 Rocket 五级 + DADAO 差异 + 与 Minor 参数同源表 + 50/100 MHz 频率预算。规格细节与 generator 骨架（原 `m20-chipyard-001`，估 5–7 天）待 wuqing 线启动后另立；前置 `m16-chipyard-010`、M19 的 FPGA 资源实测。
+- **周期表重标**：已由本批授权（`m21-gem5-004`，Minor 侧；`m21-gem5-001` 实现开关+清零钩子）；wuqing 侧周期表待 wuqing 规格定稿后另标。现有 **263 id**（206 静态 + 57 动态）按 `TimingSimpleCPU` + Wuming SRAM 标定、不能直接搬到 Minor/wuqing（仍成立）。
+- **随机指令流差分（待派，`m21-testcases-001`）**：用户裁定「先调研分析，再决定规模/形态/语言」；只出结论（落 `.tao/knowledge/m21-random-diff-research.md`），不写生成器/执行器代码。
   - **TestRIG**（RISC-V International 官方项目，比 `riscv-dv` 更接近我们要的形态）：QuickCheck 生成随机指令流，经 **DII 接口**喂两个实现，比对 **RVFI** 式逐指令 trace，不一致时**自动收缩**出最小反例。可借两点：① RVFI 式逐指令 trace 作比对载体（能定位到哪条指令、哪个字段）；② 属性测试 + 自动收缩。
   - 调研须给结论：合法性约束来源（从 `contracts/opcodes.yaml` + `legality_rules.yaml` 派生，**不照抄 RISC-V 约束**）；比对模型组合；谁是 golden；**是否先立 infra 任务定义「DII 等价接口 + 逐指令 trace 格式」**；语言选择（规模上到 >10⁷ 步/例或需并行 fuzz 再换 Rust，否则不引入）。
 

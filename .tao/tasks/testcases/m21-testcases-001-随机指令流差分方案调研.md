@@ -4,7 +4,7 @@
 **项目里程碑**：M21
 **依赖**：无（可独立并行；是 Minor/wuqing 接入**之前**要具备「随机生成合法指令流 + 多模型逐指令比对」的前置调研）
 **可并行分片**：否（单一结论 + 单一任务书；内部按 TestRIG/DII/RVFI 三方向阅读可并行）
-**预估**：3–4 h（粗估）
+**预估**：3–4 h（无同类实测中位数、粗估；纯只读调研，不涉及构建/跑批）
 **档位**：中改（复核 ≤40 min）
 **状态**：待开始
 **执行环境**：本地（只读调研 + 读盘上契约）
@@ -25,7 +25,7 @@
 ## 接口规范
 
 - 输入：`contracts/opcodes.yaml` + `contracts/legality_rules.yaml` + `idl/docs/trace-format.md` + TestRIG/DII/RVFI 公开资料（须有盘上/可溯源引用，不凭记忆）。
-- 输出：调研结论文档（落点按「新增文档三问」：可门控则只加门控+指针、与既有重复则改既有、只服务本任务则落运行期；否则 `.tao/knowledge/`）+ 推荐方案 + 后续任务拆分。
+- 输出：调研结论文档**写死落点 `.tao/knowledge/m21-random-diff-research.md`** + 推荐方案 + 后续任务拆分（含逐件预估）。
 - 约束：**不写生成器/执行器代码**；语言选择（Python vs Rust）只给结论不落地。
 
 ## 验收标准
@@ -34,6 +34,7 @@
 2. 合法性约束清单逐条溯源到 `contracts/opcodes.yaml` + `contracts/legality_rules.yaml`（不出现 RISC-V 约束原文照抄）。
 3. 推荐方案含：**规模**（步数/例数）、**形态**（QuickCheck 属性 vs 直接随机 vs 覆盖驱动）、**语言**（Python vs Rust，含 >10⁷ 步/例或需并行 fuzz 的边界条件）、**比对模型组合**（谁做 golden）。
 4. 后续任务拆分含逐件预估 + 依赖 + 可并行分片。
+5. **注入 → FAIL → 还原 → 回绿（文档级，禁恒真）**：给结论文档的「合法性约束清单」**故意删/错一条**（如漏掉 `dst_rd0` 或把某 SBZ 规则改错）⇒ 逐条溯源校验 FAIL（清单与 `contracts/opcodes.yaml` + `legality_rules.yaml` 的 rule_refs 对不上）；`cp`+md5 还原 ⇒ 回绿。该断言证明「清单确实派生自契约」而非抄 RISC-V/凭记忆。
 
 ## 约束
 

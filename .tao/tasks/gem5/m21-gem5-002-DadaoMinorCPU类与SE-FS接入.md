@@ -18,14 +18,14 @@
 
 ## 范围
 
-1. `src/arch/dadao/DadaoCPU.py` 新增 **`DadaoMinorCPU`**（`BaseMinorCPU` + `DadaoCPU` 混入），MMU 复用现有 `DadaoMMU`（SE）/`DadaoFsMMU`（Tiny FS）/`DadaoNodeMMU`（Vast FS），**不新建第二套 TLB**。
-2. `configs/dadao/se.py` 的 `--cpu-type choices` 加 `minor`；`configs/dadao/fs.py` 的 `CPU_TYPES` 加 `minor`；复用现有 Tiny/Vast profile 与 MMU/TLB 类。
+1. `src/arch/dadao/DadaoCPU.py` 新增 **三个 CPU 类**（按 atomic 现有模式）：**`DadaoMinorCPU`**（`BaseMinorCPU` + `DadaoCPU` 混入，SE 用 `DadaoMMU`）、**`DadaoFsMinorCPU`**（Tiny FS 用 `DadaoFsMMU`）、**`DadaoNodeMinorCPU`**（Vast FS 用 `DadaoNodeMMU`）——SE / Tiny FS / Vast FS 三套 MMU 各一，**不新建第二套 TLB**。
+2. `configs/dadao/se.py` 的 `--cpu-type choices` 加 `minor`；`configs/dadao/fs.py` 的 `CPU_TYPES` 加 `minor`；**并补 `mem_mode='timing'` 与时序内存系统接线**——只加 `--cpu-type minor` 会因 `system.mem_mode = "minor"`（无此枚举）直接 fatal，必须显式设 `mem_mode='timing'` 并接 `NoncoherentXBar + SimpleMemory`（复用 SE timing 的 `read_memory_system` 与 `DadaoTimingSimpleCPU` 的内存接线）。
 3. 核对/补齐 `DadaoInst` 的分类接口（`isControl`/`isMemRef`/`isUncondCtrl`/`isDirectCtrl`/`isIndirectCtrl` 等），供 Minor 前端与分支预测使用。
 
 ## 接口规范
 
 - 输入：现有 `DadaoCPU.py` + `se.py` + `fs.py` + `inst.hh`（分类接口）+ `m21-gem5-001` 的两阶段 `StaticInst`。
-- 输出：`DadaoMinorCPU` 类 + `se.py`/`fs.py` 的 `minor` choices + 补全的分类接口。
+- 输出：`DadaoMinorCPU`/`DadaoFsMinorCPU`/`DadaoNodeMinorCPU` 三个类 + `se.py`/`fs.py` 的 `minor` choices 与 `mem_mode='timing'` 接线 + 补全的分类接口。
 - 约束：复用现有 MMU/TLB/profile，不新建配置；不改 `spec/`、`.tao/contracts/`、版本号。
 
 ## 验收标准（含「注入 → FAIL → 还原 → 回绿」）
