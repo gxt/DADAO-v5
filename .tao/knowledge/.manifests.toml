@@ -6,6 +6,9 @@ recursive = false
 [files."MEMORY.md"]
 owner = "main-session"
 
+[files."m21-random-diff-research.md"]
+owner = "testcases"
+
 [files."discussing.md"]
 owner = "main-session"
 
