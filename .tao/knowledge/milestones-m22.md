@@ -4,19 +4,18 @@
 
 > **本页只维护 M22 任务台账**：历史任务见 `.tao/archive/`；当前讨论/规划见 `.tao/knowledge/discussing.md`。
 
-> **M22 定位（用户 2026-12-07 裁定）**：**FPGA-Vast + wuming 回正轨**。
-> ① **FPGA-Vast**：SD 引导 + 物理 UART + DDR3（MIG）+ cache/资源实测，Linux 启动到用户态。
-> ② **wuming 回正轨**：常见运算 1 拍、`ld/st` 按存储返回状态判就绪、`cfx2rd/cfx2rc` 归 Gewu 并按完成状态判就绪；**频率由实测决定，不预设 100 MHz**。
-> **完成边界（用户 2026-12-07 讨论裁定）**：
-> - 完成深度 = **B Linux 启动级**：内核 + initramfs 启动到 `dadao# `（`DADAO initramfs: /init -> busybox sh`），并能执行命令返回；**rootfs 后置**到下一个里程碑。
-> - 启动链 = **方案 3：SD 引导 + 物理 UART**；**不保留 TSI**（Vast 配置不带 TSI，板载 USB-UART 直接给 `cfx_uart`）。
-> - 频率 = **不设下限**，以实测报告为准。
-> - 组合 = **C 并行、终态合并**：M22 终态 = 回正轨 RTL 在 Vast 上跑 Linux。
-> - 「1 拍运算」范围 = **测试后再说**（先测各单元关键路径与恢复 1 拍的频率影响，再由用户裁定）。
-> - 板级验收 = **只验 Linux + 通道自检**（SD 重放、DDR 读写、UART 双向）；inst 全量留在仿真。
-> **由裁定推出的硬结论**：SD 引导需二级结构（64 KiB BootROM 放不下完整 FatFs ⇒ 最小 SD 读 + 二级 loader）；Linux 从 S 态起，需 smon 建页表、SD 读入内核到 DDR 先于内核；M19 的 275 例板级 runner 依赖 TSI，**不适用于 Vast**；终态合并要求两套 RTL（M21 切段版与回正轨版）都能构建。
-> **前置**：M19 FPGA-Tiny 流程/板上/资源实测（已归档 `archive/M19/`）；M20 Vast 地址图与 10 SRAM；M21 时序结论（`milestones-m21.md`）。
-> **立任务前仍要定（技术待议，见 `discussing.md`）**：SD 控制器与两级引导细节、SD 镜像格式与内核搬运、cache 容量（256/512 KiB）与资源预算、回正轨验收载体、M22 终局证据清单、N36 DDR 接法（A/B）。
+> **M22 定位（用户 2026-12-09 重定，**取代** 2026-12-07 的「FPGA-Vast + wuming 回正轨」边界）**：**先把 Gewu 的 cfx 逐一完善，再在 RTL 与 FPGA 上分别验证各 cfx，最后启动 Linux**。
+> **顺序（用户 2026-12-09 裁定）**：
+> ① **阶段 0 盘点**：每个 cfx × {spec、RTL/Gewu、QEMU、gem5、`tests/arch` 载体、板级} 六列对账，产出缺口清单与验证矩阵（只读）。
+> ② **阶段 1 Gewu cfx 完善**：逐 cfx 补寄存器面、异常/子原因、中断面、复位与权限语义；每件配 `tests/arch` 用例与门控。
+> ③ **阶段 2 RTL 验证**：每个 cfx 在 chipyard 仿真跑通（补齐目前 fail-closed 的 RTL 承载）。
+> ④ **阶段 3 FPGA 验证**：新增 Vast FPGA 配置**带 TSI**（保留 TSI），复用 M19 裸机 runner，每个 cfx 上板、签名回传；Tiny 的 hmon/power 继续保留。
+> ⑤ **阶段 4 DDR/MIG（独立阶段）**：PA RAM 后端接入；验收点是 `cfx_ptw`/`cfx_cache`/`cfx_pmem` 过 DDR 的访问与 DMA 正确。
+> ⑥ **阶段 5 Linux 启动（终态）**：在「cfx 全过 + DDR 通」之上启动 Linux。
+> **已作废的旧边界**：SD 引导 + 物理 UART、不保留 TSI、rootfs 后置等 2026-12-07 裁定**作废**；**现阶段不从 TSI 改为 UART**（用户 2026-12-09）。
+> **暂挂**：wuming 回正轨（1 拍运算、`ld/st`/cfx 就绪握手）——`m22-chipyard-001` 的测量结论保留，范围仍待裁。
+> **范围**：Vast 的 cfx 0/2/3/4/5/15/32/61/62/63 + Tiny 的 cfx3/cfx63。
+> **前置**：M19 Tiny 板级流程与 runner（已归档）；M20 Vast 地址图与 10 SRAM；M21 时序结论。
 
 本页分三张**任务表**，**表位置 = 任务状态**（不另设状态列）：
 
@@ -44,6 +43,6 @@
 
 ## 本批说明
 
-- **已完成本册首件**：`m22-chipyard-001` 回正轨「1 拍运算」范围测量（待开始）；测量结果用于裁定「窄/中/宽」范围。
-- **其余任务待定**：等 `discussing.md`「M22 技术待议」中的 SD 引导链、cache/资源预算、N36 等口径裁定后，再按依赖拆任务并落本册三表。
-- **顺序约束**：Vast 通路（壳/配置 → SD/MIG/UART → Linux）与回正轨（测量 → 裁定 1 拍范围 → 实现）可并行；终态合并要求在回正轨 RTL 上复测 Linux 与周期/握手。
+- **本册已按 2026-12-09 新定位重写**：旧「FPGA-Vast（SD/UART/Linux）」边界作废；`m22-chipyard-001` 属暂挂的 wuming 回正轨输入，保留在已验证表。
+- **首批任务尚未建**：阶段 0 盘点是后续所有拆任务的输入；盘点落点与判据见 `discussing.md`「M22 技术待议」。
+- **依赖**：阶段 0 → 阶段 1（逐 cfx）→ 阶段 2（RTL）；阶段 3（FPGA）依赖阶段 2 与 Vast FPGA 配置；阶段 4（DDR）与 cfx 主线解耦，但 Linux 启动依赖两者；阶段 5 最后。

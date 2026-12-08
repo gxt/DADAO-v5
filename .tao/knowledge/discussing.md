@@ -33,21 +33,24 @@
   - **TestRIG**（RISC-V International 官方项目，比 `riscv-dv` 更接近我们要的形态）：QuickCheck 生成随机指令流，经 **DII 接口**喂两个实现，比对 **RVFI** 式逐指令 trace，不一致时**自动收缩**出最小反例。可借两点：① RVFI 式逐指令 trace 作比对载体（能定位到哪条指令、哪个字段）；② 属性测试 + 自动收缩。
   - 调研须给结论：合法性约束来源（从 `contracts/opcodes.yaml` + `legality_rules.yaml` 派生，**不照抄 RISC-V 约束**）；比对模型组合；谁是 golden；**是否先立 infra 任务定义「DII 等价接口 + 逐指令 trace 格式」**；语言选择（规模上到 >10⁷ 步/例或需并行 fuzz 再换 Rust，否则不引入）。
 
-## M22（FPGA-Vast + wuming 回正轨）
+## M22（Gewu cfx 完善 + RTL/FPGA 验证 → Linux）
 
-> 已立册 `milestones-m22.md`；完成边界已落册（Linux 启动级、SD 引导 + 物理 UART、不保留 TSI、频率不设下限、C 终态合并、1 拍范围测试后裁、板级只验 Linux + 通道自检）；本节只留未裁的技术项。
+> 已立册 `milestones-m22.md`；**2026-12-09 重定**（取代 2026-12-07 的 FPGA-Vast 边界）：先把 Gewu 的 cfx 逐一完善，再在 RTL 与 FPGA 上分别验证各 cfx，最后启动 Linux。**现阶段不从 TSI 改为 UART（保留 TSI）**。本节只留未裁技术项。
 
-**M22（FPGA-Vast + wuming 回正轨）**：① 增加外设与 DDR，做 FPGA-Vast；② 把 wuming 调回设计初衷——**常见运算 1 拍**、`ld/st` 按存储返回状态判就绪、`cfx2rd/cfx2rc` 归 Gewu 并按完成状态判就绪；**频率由实测决定，不预设 100 MHz**。这三项此前从未立过任务，M22 立册时再建（边界见本文件「M22 边界与技术待议」节）。
+**顺序**：① 盘点（六列对账）→ ② 逐 cfx 完善（寄存器/异常/中断/权限/复位）→ ③ RTL 验证（chipyard，补 fail-closed 承载）→ ④ FPGA 验证（Vast FPGA 配置带 TSI + 板级 cfx runner）→ ⑤ DDR/MIG 独立阶段 → ⑥ Linux 启动（终态）。
 
-**已知口径**：1 拍与 100 MHz 不能同时成立（切段前单拍关键路径 25.6 ns ≈ 39 MHz）；M22 以实测频率为准。
+**暂挂**：wuming 回正轨（1 拍运算等）——`m22-chipyard-001` 已测（窄档 50M +1.917 可行；中/宽约 20–21 MHz），范围仍待裁；1 拍与 100 MHz 不能同时成立（切段前 25.6 ns ≈ 39 MHz）。
 
+**范围**：Vast cfx 0/2/3/4/5/15/32/61/62/63 + Tiny cfx3/63。
 
-- **SD 控制器与两级引导**：是否借鉴参考 `vivado-risc-v` 的 SDIO 控制器（MIT，25 MB/s，4 线）；64 KiB BootROM 放不下完整 FatFs ⇒ 「最小 SD 读 + 二级 loader」的分层与镜像格式待定。
-- **SD 镜像格式与内核搬运**：SD 卡分区/固定偏移、内核+initramfs 的容器格式、loader 在 smon/DDR 的驻留方式。
-- **cache 容量与资源预算**：256 vs 512 KiB；与 BootROM（16 块）、cfx SRAM、MIG/SD/UART 的 BRAM/LUT 总账（见下 BRAM 记账）。
-- **回正轨验收载体**：周期表、四方差分（IDL/QEMU/gem5/RTL）、`ld/st` 与 `cfx2rd/cfx2rc` 握手向量；「1 拍范围」已测（`m22-chipyard-001`：窄档 50M +1.917 可行；中/宽约 20–21 MHz），仍待用户裁定。
-- **M22 终局证据清单**：板上 Linux + 通道自检、回正轨周期/握手验收、合并终态复测。
-- **N36 DDR 接法**（见下）。
+**待议（立任务前定）**：
+
+- **盘点口径与落点**：六列（spec / RTL / QEMU / gem5 / `tests/arch` / 板级）怎么记、落哪个文件；已知漂移：`tests/arch/time` 仍写 cfxha 34 而 spec/RTL 是 62。
+- **每 cfx「完善」判据**：寄存器面/异常/中断/权限/复位，spec-first；`cfx_uart` 的寄存器表（见下）与 `cfx_time` 编号先修。
+- **RTL 验证载体**：`tests/arch` 的 RTL driver 目前只覆盖 cfx4/5/15/32/34/63（cfx61 缺），需补齐清单与 fail-closed 例外。
+- **FPGA 验证载体**：Vast FPGA 配置带 TSI（M19 `WithUARTTSIClient` 先例）、板级 cfx runner（复用 M19）、U/S/H 载体落点（umon VA / smon / hmon）。
+- **DDR/MIG**：N36 A/B（见下）；DDR 阶段验收点 = `cfx_ptw`/`cfx_cache`/`cfx_pmem` 过 DDR。
+- **Linux 启动深度**：到用户态（`dadao#` + 执行命令）还是含 rootfs；rootfs 是否归 M23（userland 已立册）。
 
 - **前端/IBuf（用户 2026-12-06 记录）**：Vast 将带 **ICache（256/512 KiB）**；届时可借鉴 Rocket `IBuf` 的形态——**浅 fetch-word 缓冲 + 计数/valid + 单写口**，替代 Tiny 当前的「8 项宽寄存器队列 + 全局 CE」。Tiny 无 cache，仍保留深队列；当前 100 MHz 的 CE 锥（`d_cfxHa → qData/qBeat/CE`，900+ 扇出）先用 **per-entry CE**（方案 A）收敛，不改微架构。
 - **存储划分（用户 2026-11-19 纠正）**：Vast **不设主 SRAM**——主存就是 DDR3（PA RAM 从 2 GiB 缩到 **1 GiB**），BootROM 从 4 MiB 缩到 **64 KiB**；片上 SRAM 只给各 cfx 使用（合计约 **512 KiB**）；此外要加 **TLB + cache**（256 或 512 KiB）。
