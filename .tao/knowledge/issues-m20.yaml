@@ -2927,3 +2927,14 @@
     在 atomic 下 482.4 s 后 `gem5 fatal: DADAO SE: syscall 82 (fsync) not implemented`
     （qemu-user 同例 PASS）。m20-testcases-068 用新二进制实测暴露。
     处置：m20-gem5-026（`fdatasync`/`sync`/`syncfs` 同批核查）。
+
+- id: ISS-m20-803
+  scope:
+  - gem5
+  milestone: M20
+  status: open
+  title: >-
+    【P3】gem5 SE 未实现 DADAO `setgid`(144)/`setuid`(146) 一族：静态 musl busybox
+    （`CONFIG_FEATURE_SUID=y`）启动即调用二者 ⇒ `gem5 fatal`，`echo`/`sh` 均不可用。
+    `m20-testcases-069` 因此退化为自编最小静态 `sh`/`echo` 测试资产。语料当前不需要
+    busybox，不阻塞 M20；若后续要跑真实 userland 需补齐（含 `setresuid`/`setgroups` 等同族）。
