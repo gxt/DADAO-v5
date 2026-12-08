@@ -21,13 +21,13 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-testcases-071 | 1.5–2.5 h | ClamAV 参考 per-channel split 不完整（LibClamAV 警告落在 stdout；改分通道工具 + 重生成） |
-| m20-gem5-027 | 0.5–1 h | `exec/cfx_alloc.inc` 生成物漂移（注释行；`make check-gem5-decode` 红；等 026） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-071 | 2026-12-08 20:32 | 1.5–2.5 h | ClamAV 参考 split 不完整（LibClamAV 警告误入 stdout） |
+| m20-gem5-027 | 2026-12-08 20:32 | 0.5–1 h | `exec/cfx_alloc.inc` 生成物漂移（注释行；check-gem5-decode 红） |
 
 ## 已验证
 
