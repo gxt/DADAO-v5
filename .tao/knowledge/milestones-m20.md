@@ -27,13 +27,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-testcases-070 | 2026-12-08 19:25 | 2–3 h | add.si 头注释订正（9 个单目的文件）+ add/sub/mul 双目的单源 rd0 用例各 2 条 |
 | m20-gem5-026 | 2026-12-08 18:58 | 1.5–2 h | gem5 SE `fsync`(82) 未实现（ClamAV atomic 撞到） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-070 | 2026-12-08 19:36 | add.si 等 9 个单目的文件头注释订正 + add/sub/mul 双目的单源 rd0 各 2 条（12 条） |
 | m20-gem5-025 | 2026-12-08 18:55 | SE timing 数据读改 `translateAtomic`（惰性 fixup）+ 删 panic；13 例 0 panic（obsequi 6 h 超时） |
 | m20-testcases-069 | 2026-12-08 14:15 | gem5 SE guest root 提供 DADAO `/bin`（最小静态 sh/echo），修 5 例 environment 失败 |
 | m20-infra-067 | 2026-12-08 12:46 | `check-run-artifacts` A1 接受 `required=True` 或 `required=False`+AST 守卫（修 049 引入的 L1 红） |
