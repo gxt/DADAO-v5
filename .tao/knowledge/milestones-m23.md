@@ -20,8 +20,14 @@
 > - 命令集首期 = `INFO / READ / WRITE / FLUSH`，单请求、无队列。
 > - **自带 DMA**（改 `spec/DADAO-12 §4.8` 的「不设 per-cfx DMA」）；DMA 地址 56 位 PA、8 字节对齐，长度 = 扇区数 × 扇区大小。
 > - 完成通知 = 状态位（BUSY/DONE/ERROR）+ `cg16` 中断（mask/pending/ack，异步进 `cfx_hart`），与 `cfx_pmem` 同构。
-> - 错误 = `ERROR` + `ERR_CODE` **分两类 one-hot**（请求错误 / 介质错误）。
-> **未定（立任务前逐个裁定，见 `discussing.md`）**：`cfx_blk` 寄存器表细节与 DMA/D-cache 一致性条款、Buildroot 版本与下载源、Buildroot 与 `components/busybox` 的关系、rootfs init 形态与 overlay 结构、内核配置集。
+> - 错误 = `ERROR` + `ERR_CODE` **单寄存器双位段**（bit0–7 请求错误 one-hot、bit8–15 介质错误 one-hot）。
+> - `cg8 rc0 = exist`；`version` 用 `cg7` 通用寄存器，不另设。
+> - 版本号：`DADAO-12` 与 `DADAO-22`（SBI）同升 **0.8.5-rc**（用户 2026-12-08 认可）。
+> - 寄存器布局 = **`cg8`（INFO/几何：exist、扇区大小、总扇区数、flags、最大传输）+ `cg15`（命令/DMA：LBA、扇区数、DMA 地址、命令+START、status/err）+ `cg16`（中断 mask/pending/ack）**，与 `cfx_pmem` 同构。
+> - INFO 结果 = **固定字段寄存器**（INFO START 后设备把 4 个值装入 `cg8` 的固定 rc，CPU 直接读）。
+> - `FLUSH` = **介质 flush**（之前的写落介质后 DONE；无写缓存可立即 DONE）。
+> - LBA = **64 位**（`cg15` 两个 rc：lo/hi）。
+> **未定（见 `discussing.md`）**：Buildroot 版本与下载源、Buildroot 与 `components/busybox` 的关系、rootfs init 形态与 overlay 结构、内核配置集；`cfx_blk` 只剩 rc 编号/位名等机械细节，随 `m23-spec-001` 草案化确认。
 > **前置**：M22 Linux 启动级（minifs 启动到 shell）；musl/busybox 组件已跑通；QEMU `kaiwu-vast` / gem5 FS 可用。
 
 本页分三张**任务表**，**表位置 = 任务状态**（不另设状态列）：
@@ -36,12 +42,12 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m23-spec-001 | 8–16 h | cfx_blk（cfxha 33）契约与寄存器表草案：命令/DMA/cg16/错误，版本号待认可 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m23-spec-001 | 2026-12-09 07:03 | 8–16 h | cfx_blk（cfxha 33）契约与寄存器表：cg8/cg15/cg16、错误双位段、版本升 0.8.5-rc |
 
 ## 已验证
 

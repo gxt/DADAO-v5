@@ -79,6 +79,15 @@
 
 **注意**：`tests/**` 的多数是审计数据（如 `tests/unit/linux/suite/ltp/suite.yaml` 81 处记录"用例为何排除/已知失败"），不能盲删；裸三位数字（全仓 7257 处）混有字节数/地址/寄存器号，禁止脚本盲替。
 
+## M23（userland）
+
+> 已立册 `milestones-m23.md`（边界：组装层 + QEMU/gem5 可启动 rootfs；minifs 已迁入 `userland/images/minifs`；rootfs 用 Buildroot；只读 erofs + tmpfs overlay；user 模式宿主目录直挂；Vast 走 SD + `cfx_blk`（cfxha 33），FPGA 通道后置）。本节只留未裁技术项；**立任务前逐个裁定，不预先拆全链任务**。
+
+- **Buildroot 接入**：版本与下载源（大文件下载须用户确定）、大端 arch 如何进 Buildroot（custom arch vs external toolchain wrapper）、Buildroot 内部 busybox 与 `components/busybox` 补丁集的关系。
+- **rootfs init 形态与 overlay**：busybox init + inittab，还是沿用 `/init` 脚本；`/tmp`、`/var` 的 tmpfs overlay 结构（单 overlay vs 分挂）。
+- **内核新配置**：`EROFS`、`OVERLAY_FS` 与 `cfx_blk` 驱动的最小配置集（内核源树已含 erofs；宿主当前无 `mkfs.erofs`）。
+- **`cfx_blk` 落 spec 的机械细节**：rc 编号、错误位名、命令字编码、DMA/D-cache 条款并入 `§4.8` 的写法；随 `m23-spec-001` 草案化确认（已定口径见台账）。
+
 # 待立册
 
 > 两类：**方向**（还缺里程碑或前置条件）与**待立任务**（已定方向/已批准，只差任务书）。
@@ -108,17 +117,6 @@
 - **候选用途（未裁定）**：① 密码/PQC（含 NTT 蝶形）；② 内存搬移（`memcpy`/`memset`/页清零/`uaccess`）；③ 窄整数点积；④ 字符串与位操作；⑤ 端序转换（本核大端）；⑥ 数据库类过滤与 compress；⑦ 浮点向量（二期）。
 - **立项时必须同时定的三件**：① **状态保存**——向量寄存器组是否进 `switch_to` 与信号帧、是否惰性保存；② **ABI**——caller/callee-saved 划分（需立 ADR）；③ **异常语义**——部分生效、越界 lane、非对齐访问的 fault 口径逐条进 spec。
 - **评价要点**：两类向量来源都只覆盖**算法结果**，不覆盖**向量 ISA 自身**（编码/掩码/越界/原子性）——后者仍须自建（一能力一向量）。Wycheproof 多落在算法 API 的输入校验层，用处是等密码库跑起来后验「拒绝路径」。
-
-## M23（userland）
-
-> 已立册 `milestones-m23.md`（边界：组装层 + QEMU/gem5 可启动 rootfs；minifs 迁移维持现状；rootfs 用 Buildroot；只读 erofs + tmpfs overlay；user 模式宿主目录直挂；Vast 走 SD + 设备功能扩展，与 FPGA 对齐）。本节只留未裁技术项；**立任务前逐个裁定，不预先拆全链任务**。
-
-- **`cfx_blk` 落 spec 的细节（已定口径见台账）**：寄存器表（cg8+ 分配、64 位字段的大端高低位顺序、INFO 多字段如何取回）、DMA 与 D-cache 一致性条款如何并入 `§4.8`（clean/invalidate 时机、`BUSY` 期间可见性）、`FLUSH` 对无写缓存的设备如何返回、保留区间文本从「33–60」改为「34–60」。**spec 版本号升级须用户认可**；是否先立 ADR 待定。
-- **Vast 侧窗口与发现方式**：固定 MMIO 窗口 vs 扩展 boot info（当前 `size=0x60` 无设备字段）；是否与 M22 的 SD 引导链共用同一窗口。
-- **Buildroot 接入**：版本与下载源（大文件下载须用户确定）、大端 arch 如何进 Buildroot（custom arch vs external toolchain wrapper）、Buildroot 内部 busybox 与 `components/busybox` 补丁集的关系。
-- **rootfs init 形态与 overlay**：busybox init + inittab，还是沿用 `/init` 脚本；`/tmp`、`/var` 的 tmpfs overlay 结构（单 overlay vs 分挂）。
-- **内核新配置**：`EROFS`、`OVERLAY_FS` 与块设备驱动的最小配置集（内核源树已含 erofs；宿主当前无 `mkfs.erofs`）。
-- **minifs 迁移门控**：`check-linux-k6` 指向 `userland/images/minifs` 后，manifest/路径断言如何保持可达 FAIL。
 
 ### SBI 的设计与开发（里程碑号待用户定）
 
