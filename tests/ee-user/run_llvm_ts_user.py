@@ -2543,12 +2543,14 @@ def _build_and_run(case: Case, cfg, work_dir):
         # (TESTCASES-006): each one is compared against its own reference
         # channel, never merged into one document.
         # A dynamic round also hands the loader the guest root (`--interp-dir`
-        # + a `/lib`-only `--redirect`; GEM5-027t): the redirect rewrites the
-        # library directory only, so the cwd and every other absolute path
-        # stay on the host exactly as on the qemu path.
+        # + `/lib` and `/bin` redirects; GEM5-027t / m20-testcases-069): the
+        # cwd and every other absolute path stay on the host exactly as on
+        # the qemu path.
         case.run_timeout = cfg["gem5_timeout"]
+        # m20-testcases-069: static runs need the /bin redirect too.
         loader = (gem5_se_engine.loader_args(cfg["guest_root"])
-                  if cfg["mode"] == "dynamic" else {})
+                  if cfg["mode"] == "dynamic"
+                  else gem5_se_engine.static_loader_args(cfg["guest_root"]))
         run_started = time.monotonic()
         se = gem5_se_engine.evaluate(
             elf, os.path.join(outdir, "gem5-se"),
@@ -3609,13 +3611,24 @@ def main() -> int:
                                    "libc.a" if mode == "static"
                                    else "libc.so")
         cfg["crt1"] = os.path.join(musl, "lib", "crt1.o")
+        # m20-testcases-069: the SE guest root carries DADAO /bin tools in
+        # both link modes -- the corpus execve()s /bin/sh and /bin/echo, and
+        # gem5 SE cannot load the host's x86 binaries those names resolve to.
+        guest_root = os.path.join(work_dir, mode, "root")
+        os.makedirs(guest_root, exist_ok=True)
+        try:
+            gem5_se_engine.provision_guest_bin(
+                guest_root, clang=cfg["clang"], ldlld=cfg["ldlld"],
+                musl_root=cfg["musl_root"])
+        except RuntimeError as exc:
+            sys.stderr.write(f"ERROR: {exc}\n")
+            return 2
         if mode == "dynamic":
-            guest_root = os.path.join(work_dir, mode, "root")
             os.makedirs(os.path.join(guest_root, "lib"), exist_ok=True)
             shutil.copyfile(cfg["libc"],
                             os.path.join(guest_root, "lib",
                                          "ld-musl-dadao.so.1"))
-            cfg["guest_root"] = guest_root
+        cfg["guest_root"] = guest_root
         # INFRA-093t: each round (and therefore each mode) owns its directory;
         # the timestamp is taken before the round starts.
         round_started = _run_artifacts.iso_utc()

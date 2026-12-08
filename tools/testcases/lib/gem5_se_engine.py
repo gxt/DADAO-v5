@@ -332,22 +332,113 @@ def loader_args(guest_root):
     """SE loader options for a dynamically linked image (GEM5-027t).
 
     ``interp_dir`` is the host prefix gem5 prepends to ``PT_INTERP``;
-    ``redirect`` maps **only** the guest library directory.  gem5 normalises
-    every redirect entry with a trailing ``/`` and matches it as a plain
-    prefix, in table order (``Process::checkPathRedirect``): a ``("/", root)``
-    entry would therefore hijack *every* absolute guest path -- ``/dev/null``,
-    ``/dev/zero``, ``/tmp/...`` -- into a root that only holds ``lib/``.
-    QEMU's ``-L`` rewrites the interpreter/library search only and leaves
-    ``/dev``/``/tmp`` on the host, so ``("/lib", <root>/lib)`` is the same
-    contract; every other path falls through to the host filesystem exactly
-    as it did on the static path.
+    ``redirect`` maps the guest library **and tool** directories.  gem5
+    normalises every redirect entry with a trailing ``/`` and matches it as a
+    plain prefix, in table order (``Process::checkPathRedirect``): a
+    ``("/", root)`` entry would therefore hijack *every* absolute guest path --
+    ``/dev/null``, ``/dev/zero``, ``/tmp/...`` -- into a root that only holds
+    ``lib/`` and ``bin/``.  QEMU's ``-L`` rewrites interpreter/library opens
+    and leaves ``/dev``/``/tmp`` on the host, so ``("/lib", <root>/lib)`` is
+    the same contract; every other path falls through to the host filesystem
+    exactly as it did on the static path.
+
+    ``/bin`` is redirected because the corpus ``execve``s guest absolute names
+    (``/bin/sh``, ``/bin/echo``) and gem5 SE cannot run the host's x86 ELFs
+    those names resolve to (``ENOEXEC``, m20-testcases-069).
     """
     if not guest_root:
         raise ValueError("a dynamic gem5 SE run needs the guest root "
                          "(--interp-dir); none was configured")
     root = os.path.abspath(guest_root)
     return dict(interp_dir=root,
-                redirect=[("/lib", os.path.join(root, "lib"))])
+                redirect=[("/lib", os.path.join(root, "lib")),
+                          ("/bin", os.path.join(root, "bin"))])
+
+
+def static_loader_args(guest_root):
+    """SE path redirection for a *static* ET_EXEC (m20-testcases-069).
+
+    A static image has no ``PT_INTERP`` and opens no library, so the dynamic
+    path's ``--interp-dir`` / ``/lib`` redirect is unnecessary.  It still
+    ``execve``s guest absolute names, and gem5 SE cannot load the host's x86
+    ``/bin/sh`` / ``/bin/echo``; redirect only ``/bin`` so ``/dev``, ``/tmp``,
+    ``/usr`` and every other absolute path keep the host semantics.
+    """
+    if not guest_root:
+        raise ValueError("a gem5 SE run needs the guest root; none was "
+                         "configured")
+    root = os.path.abspath(guest_root)
+    return dict(redirect=[("/bin", os.path.join(root, "bin"))])
+
+
+#: Source of the guest ``sh``/``echo`` (see :func:`provision_guest_bin`).
+GUEST_SH_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "guest_sh.c")
+GUEST_SH_MUSL_INCS = ("arch/dadao", "arch/generic", "obj/include", "include")
+
+
+def _tool_step(cmd, what):
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc.returncode != 0:
+        tail = proc.stderr.decode("utf-8", "replace").strip().splitlines()
+        detail = " | ".join(tail[-3:]) or "(no stderr)"
+        raise RuntimeError(f"guest tool {what} failed (rc={proc.returncode}): "
+                           f"{detail}")
+
+
+def provision_guest_bin(guest_root, *, clang, ldlld, musl_root,
+                        builtins=None):
+    """Install the guest ``bin/sh`` and ``bin/echo`` (m20-testcases-069).
+
+    The DADAO busybox from ``make build-busybox`` cannot be used here: its
+    ``CONFIG_FEATURE_SUID=y`` startup calls ``setgid``/``setuid`` for every
+    applet, and 144/146 are outside the SE syscall set, so the first applet
+    invocation is a gem5 fatal (measured on both ``echo`` and ``sh``).  The
+    guest root instead gets a self-contained ``sh``/``echo`` built from
+    ``guest_sh.c`` (static musl, ``-c`` with ``;``/``&&``/``||``/``{}``,
+    quotes, ``$VAR``/``$?``/``$$``, builtins read/test/[/echo/exit/kill and
+    exec of a missing command as 127).
+
+    The same root is what a dynamic QEMU round receives via ``-L``; QEMU's
+    ``execve`` path is host-side, so these files only change gem5's view,
+    never the verdict the two engines must agree on.
+    """
+    root = os.path.abspath(guest_root)
+    bin_dir = os.path.join(root, "bin")
+    os.makedirs(bin_dir, exist_ok=True)
+    build = os.path.join(root, ".guest-tool-build")
+    shutil.rmtree(build, ignore_errors=True)
+    os.makedirs(build)
+    try:
+        musl = os.path.abspath(musl_root)
+        incs = ["-nostdinc"]
+        for d in GUEST_SH_MUSL_INCS:
+            incs += ["-I", os.path.join(musl, d)]
+        obj = os.path.join(build, "guest_sh.o")
+        exe = os.path.join(build, "guest_sh")
+        _tool_step([clang, "-target", "dadao-unknown-elf", "-std=c99"]
+                   + incs + ["-c", GUEST_SH_SRC, "-o", obj], "compile")
+        if not builtins:
+            proc = subprocess.run(
+                [clang, "-target", "dadao-unknown-elf",
+                 "-print-libgcc-file-name"],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            builtins = proc.stdout.decode("utf-8", "replace").strip()
+            if proc.returncode != 0 or not builtins:
+                raise RuntimeError("guest tool builtins lookup failed: "
+                                   + proc.stderr.decode("utf-8", "replace")
+                                   .strip()[:300])
+        _tool_step([ldlld, "-o", exe,
+                    os.path.join(musl, "lib", "crt1.o"), obj,
+                    "--start-group", os.path.join(musl, "lib", "libc.a"),
+                    builtins, "--end-group"], "link")
+        for name in ("sh", "echo"):
+            dest = os.path.join(bin_dir, name)
+            if os.path.lexists(dest):
+                os.unlink(dest)
+            shutil.copy(exe, dest)
+    finally:
+        shutil.rmtree(build, ignore_errors=True)
 
 
 # ---------------------------------------------------------------------------
