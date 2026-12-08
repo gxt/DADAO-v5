@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
 new file mode 100644
-index 0000000..4e92c8e
+index 0000000..8d86f61
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
-@@ -0,0 +1,377 @@
+@@ -0,0 +1,414 @@
 +// See LICENSE for license details.
 +//
 +// DADAO register file: four *independent* banks, each a pure 64x64 array with
@@ -87,6 +87,20 @@ index 0000000..4e92c8e
 +  * where the FSM has no decode/execute stage (`rEn` has no `sWb` term), so the
 +  * port is free and the array is still a plain 1-read/1-write array.
 +  */
++object WumingRaRing {
++  /** Physical slot of logical RA register `idx` under ring base `b`.
++    *
++    * `spec/SimRISC-00 §2.4.3`: `phys(i) = 1 + ((b + i) % 63)`, i.e. slot 0 is
++    * never an entry.  Shared by `WumingRas` and the `m21-chipyard-025` field
++    * trace so both use the one definition.
++    */
++  def phys(b: UInt, idx: UInt): UInt = {
++    val sum = (b +& idx)(6, 0)
++    val folded = Mux(sum >= 63.U, (sum - 63.U)(6, 0), sum)
++    (folded(5, 0) + 1.U)(5, 0)
++  }
++}
++
 +class WumingRas extends Module {
 +  val io = IO(new Bundle {
 +    val rasOp        = Input(UInt(3.W))
@@ -130,6 +144,12 @@ index 0000000..4e92c8e
 +    val topCount = Output(UInt(16.W))
 +    val topAddr  = Output(UInt(48.W))
 +    val oldest   = Output(UInt(64.W))
++
++    // m21-chipyard-025 field trace: the hidden ring base before/after this
++    // cycle and the pointer pair the cycle commits.  Observation only.
++    val rasBase     = Output(UInt(6.W))
++    val rasBaseNext = Output(UInt(6.W))
++    val ra0Next     = Output(UInt(64.W))
 +  })
 +
 +  val racnt = RegInit(0.U(6.W))   // valid entries, 0..63
@@ -139,11 +159,7 @@ index 0000000..4e92c8e
 +  val rasBase = RegInit(0.U(6.W)) // 0..62
 +
 +  /** Physical slot of logical RA register `idx` under ring base `b`. */
-+  def raPhysOf(b: UInt, idx: UInt): UInt = {
-+    val sum = (b +& idx)(6, 0)
-+    val folded = Mux(sum >= 63.U, (sum - 63.U)(6, 0), sum)
-+    (folded(5, 0) + 1.U)(5, 0)
-+  }
++  def raPhysOf(b: UInt, idx: UInt): UInt = WumingRaRing.phys(b, idx)
 +
 +  def raPhys(idx: UInt): UInt = raPhysOf(rasBase, idx)
 +
@@ -294,6 +310,11 @@ index 0000000..4e92c8e
 +  io.raWData := raWData
 +  io.rdOvEn := rdOvEn
 +  io.rdOvIdx := rdOvIdx
++  // m21-chipyard-025 field-trace observation: the ring view before the cycle
++  // and the pointer pair the cycle commits.
++  io.rasBase := rasBase
++  io.rasBaseNext := rasBaseNext
++  io.ra0Next := Cat(0.U(10.W), racntNext, mrptrNext)
 +  topReg := topNext
 +  prevTop := prevNext
 +  oldestReg := oldestNext
@@ -341,6 +362,15 @@ index 0000000..4e92c8e
 +    val raRIdx = Input(UInt(6.W)); val raRData = Output(UInt(64.W))
 +    val raWEn = Input(Bool()); val raWIdx = Input(UInt(6.W))
 +    val raWData = Input(UInt(64.W))
++
++    // m21-chipyard-025: whole-array observation taps for the simulation-only
++    // field trace.  They are pure wiring from the register arrays; the trace
++    // configuration is the only consumer, and an unused tap is removed by
++    // synthesis (no logic on any functional path).
++    val dumpRd = Output(Vec(64, UInt(64.W)))
++    val dumpRb = Output(Vec(64, UInt(64.W)))
++    val dumpRf = Output(Vec(64, UInt(64.W)))
++    val dumpRa = Output(Vec(64, UInt(64.W)))
 +  })
 +
 +  val rd = RegInit(VecInit(Seq.fill(64)(0.U(64.W))))
@@ -372,6 +402,13 @@ index 0000000..4e92c8e
 +    }
 +  }
 +  when(io.raWEn) { ra(io.raWIdx) := io.raWData }
++
++  // m21-chipyard-025 observation taps (see the IO comment above).  The register
++  // read below is the pre-cycle value: a synchronous write lands after it.
++  io.dumpRd := rd
++  io.dumpRb := rb
++  io.dumpRf := VecInit((0 until 64).map(i => rfWord(i.U)))
++  io.dumpRa := ra
 +
 +  // Virtual special row 0 (m21-chipyard-012).  `rd(0)` is never written (the
 +  // write-back layer drops every index-0 store), so it stays at its reset 0;

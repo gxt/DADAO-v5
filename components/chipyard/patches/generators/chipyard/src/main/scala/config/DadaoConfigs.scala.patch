@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..2c3ca78
+index 0000000..ae84748
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,501 @@
+@@ -0,0 +1,513 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -176,7 +176,7 @@ index 0000000..2c3ca78
 +  case PLICKey => None
 +})
 +
-+class WumingTinyConfig extends Config(
++class WumingTinyBaseConfig(traceField: Boolean) extends Config(
 +  // BootROM geometry / reset vector / image name (`spec/Kaiwu「核内地址空间划分（测试机约定）」`).
 +  new chipyard.config.WithBootROM(
 +    address = WumingTinyAddressMap.bootROMBase,
@@ -218,8 +218,20 @@ index 0000000..2c3ca78
 +    bootromBase = Some(WumingTinyAddressMap.bootROMBase),
 +    bootromSize = Some(BigInt(WumingTinyAddressMap.bootROMSize)),
 +    semiMailbox = Some((WumingTinyAddressMap.sramBase + 0x110,
-+                       WumingTinyAddressMap.sramBase + 0x118)))) ++
++                       WumingTinyAddressMap.sramBase + 0x118)),
++    traceField = traceField)) ++
 +  new chipyard.config.AbstractConfig)
++
++// `WumingTinyConfig` must keep a real no-argument constructor: the chipyard
++// generator instantiates `CONFIG=<name>` by Java reflection
++// (`WumingTinyConfig.<init>()`), which Scala default arguments do not provide.
++class WumingTinyConfig extends WumingTinyBaseConfig(false)
++
++// m21-chipyard-025: the same machine with the simulation-only per-instruction
++// field trace (`pc/insn/dst/val/exc`) compiled in.  Production configs keep
++// `traceField = false`, so neither the shadow register file nor the comparators
++// exist in the FPGA flow; run this build with `+trace-field=1` to print.
++class WumingTinyTraceConfig extends WumingTinyBaseConfig(true)
 +
 +// ---------------------------------------------------------------------------
 +// m19-chipyard-019: Kaiwu-Tiny for the Genesys2 board (TSI-over-UART)

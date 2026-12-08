@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..06c073c
+index 0000000..933ea7f
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3526 @@
+@@ -0,0 +1,3643 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -162,6 +162,7 @@ index 0000000..06c073c
 +import chisel3._
 +import chisel3.util._
 +import freechips.rocketchip.tilelink.{TLBundle, TLEdgeOut}
++import freechips.rocketchip.util.PlusArg
 +import gewu.{GewuCauseId, GewuFile, GewuPtwDetail}
 +
 +/** m21-chipyard-012: the register-file read addressing of one instruction word.
@@ -3375,6 +3376,122 @@ index 0000000..06c073c
 +  gewu.io.wdata := srcA
 +  gewu.io.wEn := state === sExec && d.isCfx2 && d.cfxWrite && !cfxFault &&
 +    !gewu.io.permDenied && !asyncTake
++
++  // ---- m21-chipyard-025: simulation-only per-instruction field trace ------
++  // `pc`/`insn` from the executing instruction, `dst`/`val` from the write
++  // events (only value-changing writes are printed), `exc` from the exception
++  // entry — the field projection `idl/docs/trace-format.md` defines; `id`/`mn`
++  // are decoded offline from `insn` with `contracts/opcodes.yaml` (T2).
++  //
++  // Compiled only into `wuming.common.WumingTinyTraceConfig` (`params.traceField`)
++  // and printed only with `+trace-field=1`.  方案 A: a simulation-only shadow
++  // register file receives exactly the same writes as `rf`, so the pre-write
++  // value is read without adding a port to the functional register file.
++  if (params.traceField) {
++    val rfTrace = Module(new WumingRegFile)
++    rfTrace.io.rdWEn := rf.io.rdWEn
++    rfTrace.io.rdWIdx := rf.io.rdWIdx
++    rfTrace.io.rdWData := rf.io.rdWData
++    rfTrace.io.rbWEn := rf.io.rbWEn
++    rfTrace.io.rbWIdx := rf.io.rbWIdx
++    rfTrace.io.rbWData := rf.io.rbWData
++    rfTrace.io.rfWEn := rf.io.rfWEn
++    rfTrace.io.rfWIdx := rf.io.rfWIdx
++    rfTrace.io.rfWData := rf.io.rfWData
++    rfTrace.io.rfWMask := rf.io.rfWMask
++    rfTrace.io.raWEn := rf.io.raWEn
++    rfTrace.io.raWIdx := rf.io.raWIdx
++    rfTrace.io.raWData := rf.io.raWData
++    rfTrace.io.rb0 := 0.U(64.W)
++    rfTrace.io.rf0 := 0.U(64.W)
++    // Pre-write values at the index being written this cycle.
++    rfTrace.io.rdR0Idx := rf.io.rdWIdx
++    // The secondary read port exposes rd16 for the semihosting-exit tag.
++    rfTrace.io.rdR1Idx := 16.U
++    rfTrace.io.rbR0Idx := rf.io.rbWIdx
++    rfTrace.io.rbR1Idx := 0.U
++    rfTrace.io.rfR0Idx := rf.io.rfWIdx
++    rfTrace.io.rfR1Idx := 0.U
++    rfTrace.io.raRIdx := rf.io.raWIdx
++
++    val traceOn =
++      PlusArg("trace-field", 0, "WumingCore per-instruction field trace", width = 1) === 1.U
++    // `sDec` has not latched the instruction word yet (and is where a decode
++    // fault is raised), so the record uses the live word there.
++    val traceInsn = Mux(state === sDec, instLive, inst)
++    val tracePc = ip(47, 0)
++
++    def traceWrite(bank: String, en: Bool, idx: UInt, oldValue: UInt,
++                   newValue: UInt): Unit = {
++      when(traceOn && en && idx =/= 0.U && oldValue =/= newValue) {
++        printf(p"WumingCore: trace-wr pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} bank=" + bank + p" idx=${idx} old=0x${Hexadecimal(oldValue)} val=0x${Hexadecimal(newValue)} cycle=${cycles}\n")
++      }
++    }
++
++    traceWrite("rd", rf.io.rdWEn, rf.io.rdWIdx, rfTrace.io.rdR0Data, rf.io.rdWData)
++    traceWrite("rb", rf.io.rbWEn, rf.io.rbWIdx, rfTrace.io.rbR0Data, rf.io.rbWData)
++    // `rf` writes are byte-masked (single precision keeps the upper half).
++    val rfMask64 = Cat((0 until 8).reverse.map(i =>
++      Mux(rf.io.rfWMask(i), "hff".U(8.W), "h00".U(8.W))))
++    val rfOldValue = rfTrace.io.rfR0Data
++    val rfNewValue = (rfOldValue & ~rfMask64) | (rf.io.rfWData & rfMask64)
++    traceWrite("rf", rf.io.rfWEn, rf.io.rfWIdx, rfOldValue, rfNewValue)
++
++    // `rf0` is the FCSR: it changes on an explicit write or when an FP result
++    // raises fflags (`readNext` is the value the cycle commits).
++    when(traceOn && fcsr.io.read =/= fcsr.io.readNext) {
++      printf(p"WumingCore: trace-wr pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} bank=rf idx=0 old=0x${Hexadecimal(fcsr.io.read)} val=0x${Hexadecimal(fcsr.io.readNext)} cycle=${cycles}\n")
++    }
++
++    // RA: a RAS operation moves the hidden ring base, so the whole logical view
++    // is compared before/after (`spec/SimRISC-00 §2.4.3`), not only the written
++    // slot.  This is the same all-slot by-value delta as IDL/QEMU `reg_delta`.
++    val raWrite = rf.io.raWEn
++    val raOldArr = rfTrace.io.dumpRa
++    val raNewArr = VecInit((0 until 64).map(i =>
++      Mux(raWrite && rf.io.raWIdx === i.U, rf.io.raWData, raOldArr(i))))
++    val raTraceFire = raWrite || (wbValid && (wbRasOp =/= WumingRasOp.NONE || wbRa0En))
++    for (i <- 1 until 64) {
++      val oldValue = raOldArr(WumingRaRing.phys(ras.io.rasBase, i.U))
++      val newValue = raNewArr(WumingRaRing.phys(ras.io.rasBaseNext, i.U))
++      when(traceOn && raTraceFire && oldValue =/= newValue) {
++        printf(p"WumingCore: trace-wr pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} bank=ra idx=${i.U} old=0x${Hexadecimal(oldValue)} val=0x${Hexadecimal(newValue)} cycle=${cycles}\n")
++      }
++    }
++    // `ra0` = {SBZ, RACNT, MRPTR} is an architectural slot (`reg_delta` lists
++    // it by value; only `rb0`/`rd0` are excluded).
++    when(traceOn && raTraceFire && ras.io.ra0 =/= ras.io.ra0Next) {
++      printf(p"WumingCore: trace-wr pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} bank=ra idx=0 old=0x${Hexadecimal(ras.io.ra0)} val=0x${Hexadecimal(ras.io.ra0Next)} cycle=${cycles}\n")
++    }
++
++    // One record per retirement (or per exception entry).  Fetch-side faults
++    // have no instruction word and are folded into the previous record by the
++    // trace contract (E2), so they emit nothing here.
++    val traceExcHere = excpValid &&
++      state =/= sFreq && state =/= sFwait && state =/= sXlate && state =/= sIdle
++    // m21-chipyard-025 D3: the terminating semihosting exit is the
++    // *pre-execution end point* of both reference producers — IDL pops its
++    // final exit record and QEMU has no post-state record for it.  The RTL
++    // producer drops it too, so the three app traces end on the same
++    // instruction.  Only `trap cfx_hmon, 0x3FFxx` with rd16 = SYS_EXIT
++    // (0x18) / SYS_EXIT_EXTENDED (0x20) is affected; a real synchronous
++    // exception (this image's CFXMEM path) is still recorded with `exc`.
++    val traceSemiExit = d.isTrap && d.cfxHa === 3.U &&
++      inst(17, 8) === "h3ff".U && excpCause(CFXTRAP_BIT) &&
++      (rfTrace.io.rdR1Data(7, 0) === "h18".U ||
++        rfTrace.io.rdR1Data(7, 0) === "h20".U)
++    val traceRecordFire =
++      (retirePulse || traceExcHere) && !(traceExcHere && traceSemiExit)
++    val traceCfx = Mux(excpTargetSel === 2.U, excpTargetHa,
++      Mux(excpTargetSel === 1.U, gewu.io.curCfx, gewu.io.monitorHa))
++    when(traceOn && traceRecordFire) {
++      when(excpValid) {
++        printf(p"WumingCore: trace-retire pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} exc=1 cfx=${traceCfx} cause=0x${Hexadecimal(excpCause)} excip=0x${Hexadecimal(excpCauseIp)} info=0x${Hexadecimal(excpInfo)} cycle=${cycles}\n")
++      }.otherwise {
++        printf(p"WumingCore: trace-retire pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} exc=0 cycle=${cycles}\n")
++      }
++    }
++  }
 +
 +  // ---- observability ------------------------------------------------------
 +  when(state === sIdle && io.bootEnable) {

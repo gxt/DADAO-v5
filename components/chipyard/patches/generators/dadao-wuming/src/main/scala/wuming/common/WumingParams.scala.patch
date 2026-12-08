@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..cb42e2b
+index 0000000..623f862
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
-@@ -0,0 +1,662 @@
+@@ -0,0 +1,668 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile parameters (m12-chipyard-001).
@@ -72,6 +72,12 @@ index 0000000..cb42e2b
 +  // Kaiwu-Vast is the one temporary exception: its hmon stage has no tohost
 +  // forwarder yet, so it keeps the harness-side direct answer.
 +  semiHostDirect: Boolean = false,
++  // m21-chipyard-025: include the simulation-only per-instruction field trace
++  // (`pc/insn/dst/val/exc` projection + its shadow register file).  False in
++  // every production config, so the trace logic is never synthesised for the
++  // FPGA flow; `WumingTinyTraceConfig` turns it on for the golden-trace runs.
++  // The runtime `+trace-field=1` switch gates the printing inside that build.
++  traceField: Boolean = false,
 +  // m19-chipyard-030: the simulation-side tohost/fromhost mailbox
 +  // `(tohost, fromhost)` addresses.  When set, the harness responder polls
 +  // tohost and publishes the reply on fromhost instead of answering the core's
