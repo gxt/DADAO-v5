@@ -79,6 +79,8 @@ STRUCTURAL = (
 # 见该任务书完成区/审阅记录。调度器枚举时跳过并记 ``catalog_info[key]
 # ["excluded"]``；覆盖断言 = ``items + excluded == catalog``。
 _EXC_068_6H = "m20-testcases-068：6 h（21600 s）预算内未完成"
+_EXC_025_6H = ("m20-gem5-025：TLB 修复后 timing 实测 21601 s 超 6 h"
+               "（atomic 同例 17030 s，中位比 1.39 ⇒ 约 6.6 h）")
 CASE_EXCLUDE = {
     # atomic 7
     ("user-gem5-se-atomic", "MultiSource/Applications/aha"): _EXC_068_6H,
@@ -108,6 +110,8 @@ CASE_EXCLUDE = {
     ("user-gem5-se-timing", "SingleSource/Benchmarks/Misc/fbench"): _EXC_068_6H,
     ("user-gem5-se-timing",
      "SingleSource/Benchmarks/Misc/fp-convert"): _EXC_068_6H,
+    # timing 补 1（m20-gem5-025 修复后才可跑，实测仍超 6 h）
+    ("user-gem5-se-timing", "MultiSource/Applications/obsequi"): _EXC_025_6H,
 }
 
 
