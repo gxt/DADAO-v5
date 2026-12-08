@@ -4,7 +4,11 @@
 Assertions (rules = docs/Process-08-测试运行产物与日志组织规范.md):
 
 A1  the three user-mode drivers have no fixed output fallback
-    - ``--json-out`` is ``required=True`` (argparse)
+    - ``--json-out`` is either ``required=True`` (argparse) or
+      ``required=False`` **with** a run-time guard (``if not args.json_out``
+      whose body writes to stderr and returns/exits non-zero); this keeps
+      ``--list-cases`` discovery valid while the run path still rejects a
+      missing ``--json-out`` (``m20-infra-049``; fail-closed otherwise)
     - ``DEFAULT_LOG_DIR`` no longer appears in the source
     - ``--report-out`` is derived from ``--json-out`` (same stem + ``.log``)
     - the driver uses the per-run directory helper (``create_run_dir``)
@@ -89,6 +93,80 @@ def _driver_dir(root: str | None) -> str:
     return REPO_ROOT
 
 
+def _is_sys_stderr(node: ast.AST) -> bool:
+    return (isinstance(node, ast.Attribute) and node.attr == "stderr"
+            and isinstance(node.value, ast.Name) and node.value.id == "sys")
+
+
+def _writes_stderr(node: ast.AST) -> bool:
+    """True if the subtree writes to stderr (``sys.stderr.write`` or
+    ``print(..., file=sys.stderr)``)."""
+    for sub in ast.walk(node):
+        if not isinstance(sub, ast.Call):
+            continue
+        func = sub.func
+        if (isinstance(func, ast.Attribute) and func.attr == "write"
+                and _is_sys_stderr(func.value)):
+            return True
+        if isinstance(func, ast.Name) and func.id == "print":
+            for kw in sub.keywords:
+                if kw.arg == "file" and _is_sys_stderr(kw.value):
+                    return True
+    return False
+
+
+def _nonzero_int(node: ast.AST) -> bool:
+    return (isinstance(node, ast.Constant) and isinstance(node.value, int)
+            and not isinstance(node.value, bool) and node.value != 0)
+
+
+def _returns_nonzero(node: ast.AST) -> bool:
+    """True if the subtree returns/exits/raises with a non-zero code."""
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Return) and _nonzero_int(sub.value):
+            return True
+        if (isinstance(sub, ast.Call) and sub.args
+                and isinstance(sub.func, (ast.Attribute, ast.Name))
+                and (getattr(sub.func, "attr", None) == "exit"
+                     or getattr(sub.func, "id", None) == "exit")
+                and _nonzero_int(sub.args[0])):
+            return True
+        if (isinstance(sub, ast.Raise) and isinstance(sub.exc, ast.Call)
+                and isinstance(sub.exc.func, ast.Name)
+                and sub.exc.func.id == "SystemExit" and sub.exc.args
+                and _nonzero_int(sub.exc.args[0])):
+            return True
+    return False
+
+
+def _json_out_guard(tree: ast.AST) -> bool:
+    """True if the driver rejects a missing ``--json-out`` at run time.
+
+    Form (b) of A1: ``if not args.json_out:`` whose **body** both writes to
+    stderr and returns/exits non-zero.  This lets discovery mode
+    (``--list-cases``) parse without ``--json-out`` while a real run still
+    fails closed (``m20-infra-049``).
+    """
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.If):
+            continue
+        test = node.test
+        if not (isinstance(test, ast.UnaryOp)
+                and isinstance(test.op, ast.Not)):
+            continue
+        operand = test.operand
+        if not (isinstance(operand, ast.Attribute)
+                and operand.attr == "json_out"
+                and isinstance(operand.value, ast.Name)
+                and operand.value.id == "args"):
+            continue
+        body_writes = any(_writes_stderr(stmt) for stmt in node.body)
+        body_returns = any(_returns_nonzero(stmt) for stmt in node.body)
+        if body_writes and body_returns:
+            return True
+    return False
+
+
 # ---------------------------------------------------------------------------
 # A1 -- drivers have no fixed default output path
 # ---------------------------------------------------------------------------
@@ -136,10 +214,14 @@ def check_a1(root: str | None, out) -> list[str]:
             for kw in json_arg.keywords:
                 if kw.arg == "required" and isinstance(kw.value, ast.Constant):
                     required = kw.value.value
-            if required is not True:
+            # Form (a) required=True; or form (b) required=False plus a
+            # run-time guard.  Anything else fails closed.
+            if required is not True and not _json_out_guard(tree):
                 local.append(
-                    f"A1 {name}: --json-out is not required=True "
-                    f"(required={required!r})")
+                    f"A1 {name}: --json-out is neither required=True nor "
+                    f"required=False with a run-time guard "
+                    f"(required={required!r}; expected 'if not "
+                    f"args.json_out:' writing stderr and returning non-zero)")
         if "DEFAULT_LOG_DIR" in text:
             local.append(
                 f"A1 {name}: DEFAULT_LOG_DIR is still present "
@@ -447,6 +529,12 @@ def self_test(base: str) -> int:
         stamp = time.time() - seconds
         os.utime(path, (stamp, stamp))
 
+    # A1 运行期守卫原文（m20-infra-049；三个驱动一致），供注入取用。
+    guard = ('    if not args.json_out:\n'
+             '        sys.stderr.write("ERROR: --json-out is required '
+             'for a run\\n")\n'
+             '        return 2\n')
+
     # 1. clean baseline must be green.
     tree = fresh()
     out = []
@@ -454,18 +542,33 @@ def self_test(base: str) -> int:
     outcomes.append(("clean baseline", 0, rc))
     shutil.rmtree(tree, ignore_errors=True)
 
-    # 2. A1: --json-out loses required=True.
+    # 2. A1: required=False but the run-time guard is deleted => FAIL
+    #    (fail-closed: must not pass merely because required=False).
     tree = fresh()
     path = os.path.join(tree, "tests", "ee-user",
                         "run_libc_test_user.py")
     text = _read(path)
-    injected = text.replace('"--json-out", required=True',
-                            '"--json-out", default=None', 1)
-    assert injected != text, "A1 injection did not apply"
+    injected = text.replace(guard, "", 1)
+    assert injected != text, "A1 guard-removal injection did not apply"
     _write(path, injected)
     out = []
     rc = 1 if run_checks(tree, out.append) else 0
-    outcomes.append(("A1 required=True removed", 1, rc))
+    outcomes.append(("A1 guard removed (required=False)", 1, rc))
+    shutil.rmtree(tree, ignore_errors=True)
+
+    # 2b. A1 form (a): required=True alone (guard gone) => PASS.
+    tree = fresh()
+    path = os.path.join(tree, "tests", "ee-user",
+                        "run_llvm_ts_user.py")
+    text = _read(path)
+    injected = text.replace('"--json-out", required=False',
+                            '"--json-out", required=True', 1)
+    injected = injected.replace(guard, "", 1)
+    assert injected != text, "A1 required=True injection did not apply"
+    _write(path, injected)
+    out = []
+    rc = 1 if run_checks(tree, out.append) else 0
+    outcomes.append(("A1 required=True form", 0, rc))
     shutil.rmtree(tree, ignore_errors=True)
 
     # 3. A1: a fixed DEFAULT_LOG_DIR fallback reappears.

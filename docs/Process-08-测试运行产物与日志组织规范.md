@@ -42,7 +42,7 @@
 
 三个 user-mode 驱动（`tests/ee-user/run_{libc_test_user_suite,llvm_ts_user,embench_user_suite}.py`；`m15-testcases-012` 迁入，`tools/testcases/run_*.py` 为薄 wrapper、命令行等价）：
 
-- `--json-out` **必填**；未给 ⇒ argparse **报错、非 0 退出**。**不得**存在 `DEFAULT_LOG_DIR` 一类的固定默认回落。
+- `--json-out` **运行路径必填**：发现模式（`--list-cases`）可解析但不需要它（返回枚举后 `rc=0`）；真正的运行路径上未给 ⇒ **写 stderr 后非 0 退出**（驱动内显式守卫 `if not args.json_out:`），argparse 层可用 `required=True` 或 `required=False` + 该守卫两种等价形态。**不得**存在 `DEFAULT_LOG_DIR` 一类的固定默认回落。
 - `--report-out` 缺省 = 与 `--json-out` **同目录、同名换 `.log`**；不得回落到固定目录。
 - `llvm-ts-user` 的 `--link-mode both` 只在调用者给定的 `--json-out` 词干后**追加一次**档后缀（`-static` / `-dynamic`），不得叠加两次。
 - 驱动**必须**按第 1 条建运行目录（三件套）；即使调用者给了 `--json-out` 也不例外。
@@ -113,12 +113,14 @@
 
 ### A1 驱动无固定默认输出（源码级）
 
-- 三个驱动的 `--json-out` **必须** `required=True`；
+- 三个驱动的 `--json-out` 必须满足**两种等价形态之一**（fail-closed，缺一即 FAIL）：
+  - a) argparse `required=True`；或
+  - b) `required=False` **且**运行路径有显式守卫——`if not args.json_out:` 分支内**同时**「写 stderr」与「返回非零」（AST 检出，用于 `--list-cases` 发现模式与运行路径共存）；
 - 源码**不得**再出现 `DEFAULT_LOG_DIR`（固定回落已删除）；
 - `--report-out` 缺省**必须**由 `--json-out` 派生（`os.path.splitext(json_out)[0] + ".log"`）；
 - 驱动**必须**调用运行目录助手 `run_artifacts.create_run_dir`。
 
-反例注入：把 `required=True` 改回 `default=None`，或重新引入 `DEFAULT_LOG_DIR` ⇒ **FAIL**。
+反例注入：删除运行期守卫（只剩 `required=False`）、或既非 `required=True` 又无守卫、或重新引入 `DEFAULT_LOG_DIR` ⇒ **FAIL**；`required=True` 形态、以及 `required=False` + 守卫形态 ⇒ **PASS**。
 
 ### A2 运行目录三件套
 
