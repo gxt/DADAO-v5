@@ -454,3 +454,7 @@
   - 摘要：**SE 补齐 `fsync`(82)/`fdatasync`(83)/`sync`(81)/`syncfs`(267)（asm-generic 号，与 qemu dadao syscall.tbl 同）**。`src/arch/dadao/se_workload.cc` 新增 `doFsync`/`doSync`/`doSyncfs` 与四个 dispatch 臂：`fsync`/`fdatasync` 转发宿主调用（与 qemu-user 同口径：常规文件 0，管道/字符设备 `-EINVAL`，非法 fd `-EBADF`），guest pipe 按内核语义 `-EINVAL`/`syncfs` 0；`sync()` 调宿主 `::sync()` 返 0。补丁 1 份改（`se_workload.cc`），`series` 110 不变。
   - 摘要：**验证**：同一静态探针（`fsync(1)`、文件、写好后再 `fsync`/`fdatasync`、管道、`/dev/null`、非法/已关闭 fd、`sync`、`syncfs`）在 qemu-user、gem5-SE 与宿主 x86-64 oracle 三侧逐行一致（含 errno）；`MultiSource/Applications/ClamAV` atomic PASS（068 的 `syscall 82` fatal 消失）；libc-test `functional/{fcntl,stat,utime,fdopen}` + `regression/lseek-large` 两引擎 5/5 PASS。注入（fsync 臂改回 fatal）⇒ 探针 FAIL（`syscall 82 not implemented`、rc=1），`cp`+md5 还原重建 ⇒ 回绿；`check-patch-tree`（私有源根）与 `--source-state gem5`、`check-component-changelog` rc=0。
   - 执行者：engineer
+- **2026-12-08 `m20-gem5-027`**
+  - 摘要：**`exec/cfx_alloc.inc` 生成物漂移修复（仅注释行）**。`tools/gem5/gen_decode_table.py` 现在输出 `// Source: .tao/contracts/contract-cfx-aliases.md §1 (spec/DADAO-12 §1),`，补丁内生成物仍是旧措辞；在私有树重放 master 补丁集后重跑生成器，用 `make_patch.py` 重导出 `src/arch/dadao/exec/cfx_alloc.inc.patch`（1 written / 109 unchanged，`series` 110 不变）：`kCfxAllocated` 表与其余内容逐字节不变，仅该注释行及派生的 `index` 哈希变；生成器逻辑、`spec/`、契约、版本号零改动。
+  - 摘要：**验证**：`make check-gem5-decode`（私有源根）rc=0，`gen_decode_table --check` 无 drift，断言 `263/391/30/2` 不变；`check-patch-tree`（私有源根）0 problem、`--source-state gem5` OK（content=OK）、`check-index-blobs` 全量 365 个 new-file 补丁 OK、`check-component-changelog` PASS。
+  - 执行者：engineer
