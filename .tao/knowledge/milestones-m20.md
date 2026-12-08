@@ -28,12 +28,12 @@
 | --- | --- | --- | --- |
 | m20-testcases-069 | 2026-12-08 11:45 | 2–3 h | gem5 SE guest root 提供 DADAO /bin 工具（修 5 例 environment 失败） |
 | m20-gem5-025 | 2026-12-08 05:40 | 4–6 h | gem5 timing `did not translate` panic（13 例，atomic 正常） |
-| m20-testcases-068 | 2026-12-08 05:20 | 6–8 h | 6 h 预算复测边界例（29 超时 + 16 条 3–4h + 12 SIGABRT，新 gem5 二进制） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-068 | 2026-12-08 11:50 | 6 h 复测：84 条，54 完成、17 仍超 6 h、13 例 timing panic（`inst.cc:494`，另立 025） |
 | m20-testcases-067 | 2026-12-08 05:15 | gem5 实测墙钟：422 条，4h 内 393、超时 29、≥4h 23 例、3–4h 16 条、timing SIGABRT 12 例 |
 | m20-gem5-022 | 2026-12-07 23:40 | gem5 SE stat 144 B/64-bit nlink + doDup3 原地替换（7 例 + pcompress2 随修） |
 | m20-infra-065 | 2026-12-07 22:40 | worker 启动 ControlMaster 复用 + 每节点分批 6 + 拒绝分类计数（116 注册 6.1 s、0 拒绝） |
