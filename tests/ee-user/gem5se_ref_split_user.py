@@ -14,7 +14,10 @@ using the program's own sources as the authority:
 2. every ``fprintf``/``vfprintf``/``fputs`` call whose stream argument is
    ``stderr`` (directly or through a ``#define X stderr`` alias) contributes a
    byte pattern built from its format string; a ``#define NAME "text"`` macro
-   used as the format is resolved to its literal text;
+   used as the format is resolved to its literal text; a printf-style wrapper
+   whose macro assembles the line with ``vsnprintf`` and writes the *buffer*
+   to stderr (libclamav's ``MSGCODE``/``cli_warnmsg``) contributes its
+   literal prefix plus every literal format passed to the wrapper;
 3. the body is scanned left to right: at each position the patterns are tried
    longest-regex-first and the first *allowed* match wins; its bytes go to the
    stderr channel, every other byte goes to stdout.  Order inside each channel
@@ -77,6 +80,28 @@ _CALL = re.compile(
 _SIMPLE_CALL = re.compile(rb"\b(fputs|fputc|putc)\s*\(\s*", re.S)
 _FWRITE_CALL = re.compile(
     rb"\b(fwrite)\s*\([^;{}]*?,\s*([A-Za-z_]\w*)\s*\)", re.S)
+# A printf-style wrapper can hide the stderr write one layer down: a
+# function-like macro assembles the line from the caller's format and hands the
+# *buffer* to ``fputs(buff, stderr)``, with a literal prefix copied in front.
+# Scanning ``fputs`` alone then sees only the non-literal ``buff`` and loses
+# the whole class of messages (libclamav's ``MSGCODE`` / ``cli_warnmsg``).
+_FUNC_HEAD = re.compile(
+    rb"(?m)^[A-Za-z_][\w \t*]*?\b([A-Za-z_]\w*)\s*\(([^;{}]*?)\)\s*\{")
+_DEFINE = re.compile(rb"^\s*#\s*define\b")
+_DEFINE_FUNC = re.compile(
+    rb"^\s*#\s*define\s+([A-Za-z_]\w*)\s*\(([^)]*)\)(.*)$", re.S)
+_VSNPRINTF = re.compile(rb"\bvsnprintf\s*\(")
+_VA_START = re.compile(
+    rb"\bva_start\s*\(\s*[A-Za-z_]\w*\s*,\s*([A-Za-z_]\w*)\s*\)")
+_FPUTS_ARG = re.compile(
+    rb"\bfputs\s*\(\s*([^,;{}]*?)\s*,\s*([A-Za-z_]\w*)\s*\)", re.S)
+_FPRINTF_ARG = re.compile(rb"\bvf?printf\s*\(\s*([A-Za-z_]\w*)\s*,", re.S)
+_C_KEYWORDS = {b"if", b"while", b"for", b"switch", b"return", b"sizeof",
+               b"do", b"else", b"case"}
+_TYPE_WORDS = {b"const", b"void", b"char", b"int", b"unsigned", b"signed",
+               b"long", b"short", b"float", b"double", b"static", b"extern",
+               b"struct", b"union", b"enum", b"FILE", b"register",
+               b"volatile"}
 _CHAR_LITERAL = re.compile(rb"'(?:[^'\\]|\\.)+'")
 _BLOCK_COMMENT = re.compile(rb"/\*.*?\*/", re.S)
 _LINE_COMMENT = re.compile(rb"//[^\n]*")
@@ -319,6 +344,119 @@ def _format_argument(blob: bytes, pos: int, macros):
     return [], False
 
 
+def _balanced_brace(blob: bytes, pos: int):
+    """Index just past the ``}`` matching the ``{`` at ``pos`` (or None)."""
+    depth = 0
+    i = pos
+    quote = b""
+    while i < len(blob):
+        c = blob[i:i + 1]
+        if quote:
+            i += 2 if c == b"\\" else 1
+            if c == quote:
+                quote = b""
+            continue
+        if c in (b'"', b"'"):
+            quote = c
+        elif c == b"{":
+            depth += 1
+        elif c == b"}":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return None
+
+
+def _function_bodies(blob: bytes):
+    """Yield ``(name, params, body, name_pos)`` for top-level definitions."""
+    for m in _FUNC_HEAD.finditer(blob):
+        name = m.group(1)
+        if name in _C_KEYWORDS:
+            continue
+        end = _balanced_brace(blob, m.end() - 1)
+        if end is None:
+            continue
+        yield name, m.group(2), blob[m.end():end], m.start(1)
+
+
+def _function_macros(blob: bytes):
+    """Yield ``(name, params, body)`` for function-like ``#define``s."""
+    lines = blob.split(b"\n")
+    i = 0
+    while i < len(lines):
+        buf = lines[i]
+        i += 1
+        if not _DEFINE.match(buf):
+            continue
+        while buf.rstrip().endswith(b"\\") and i < len(lines):
+            buf = buf.rstrip()[:-1] + b"\n" + lines[i]
+            i += 1
+        m = _DEFINE_FUNC.match(buf)
+        if not m:
+            continue
+        params = [p.strip() for p in m.group(2).split(b",") if p.strip()]
+        yield m.group(1), params, m.group(3)
+
+
+def _assembled_stderr_write(body: bytes, aliases) -> bool:
+    """Does a macro assemble a buffer (``vsnprintf``) and write it to stderr?"""
+    if not _VSNPRINTF.search(body):
+        return False
+    for m in _FPUTS_ARG.finditer(body):
+        if m.group(2) in aliases and not m.group(1).startswith(b'"'):
+            return True
+    for m in _FPRINTF_ARG.finditer(body):
+        if m.group(1) in aliases:
+            return True
+    return False
+
+
+def _stderr_prefix_sinks(texts, aliases):
+    """Derive ``(sink name, literal prefix)`` from printf wrappers.
+
+    Shape (libclamav's ``MSGCODE`` / ``cli_warnmsg`` is the reference case)::
+
+        #define MSG(x) ... vsnprintf(buff + len, ..., str, args); \\
+                               fputs(buff, stderr);
+        void warn(const char *str, ...) { MSG("Prefix: "); }
+
+    Every ``warn("text\\n")`` then writes ``Prefix: text\\n`` to stderr.  Only
+    that shape is accepted: the macro must assemble the line with a
+    ``vsnprintf``, write a *non-literal* buffer to an alias of stderr, and its
+    ``va_start`` format parameter must be the sink's first parameter; anything
+    else stays underivable instead of guessed.
+    """
+    macros = {}                       # macro -> [format parameter names]
+    for blob in texts.values():
+        for name, params, body in _function_macros(blob):
+            if len(params) != 1 or not _assembled_stderr_write(body, aliases):
+                continue
+            va = _VA_START.search(body)
+            if va:
+                macros.setdefault(name, []).append(va.group(1))
+    if not macros:
+        return []
+    sinks = []
+    for blob in texts.values():
+        for name, params, body, _pos in _function_bodies(blob):
+            if b"..." not in params:
+                continue
+            words = re.findall(rb"[A-Za-z_]\w*", params.split(b",")[0])
+            if not words:
+                continue
+            fmt_param = words[-1]
+            for macro_name, fmt_params in macros.items():
+                if fmt_param not in fmt_params:
+                    continue
+                for call in re.finditer(
+                        rb"\b" + re.escape(macro_name) + rb"\s*\(", body):
+                    literal, ok, _end = _literal_at(body, call.end())
+                    if ok:
+                        sinks.append((name, literal))
+    return sinks
+
+
 def stderr_formats(sources, unit_dir, include_dirs=(), extra=None):
     """Collect stderr format strings from the case's include closure."""
     files = _include_closure(sources, include_dirs)
@@ -341,8 +479,22 @@ def stderr_formats(sources, unit_dir, include_dirs=(), extra=None):
                 macros.setdefault(m.group(1), set()).add(literal)
     out = StderrFormats()
     out.files = [os.path.basename(p) for p in files]
+    sinks = _stderr_prefix_sinks(texts, aliases)
     for path, blob in texts.items():
         where = os.path.basename(path)
+        for name, prefix in sinks:
+            for m in re.finditer(rb"\b" + re.escape(name) + rb"\s*\(", blob):
+                literals, ok = _format_argument(blob, m.end(), macros)
+                if not ok:
+                    # Declarations (``void f(const char *fmt, ...)``) are not
+                    # calls; a real call with a variable format is recorded.
+                    tok = re.match(rb"([A-Za-z_]\w*)",
+                                   blob[m.end():].lstrip(b" \t\r\n"))
+                    if tok and tok.group(1) not in _TYPE_WORDS:
+                        out.add(where, b"not-a-format", opaque=True)
+                    continue
+                for literal in literals:
+                    out.add(where, prefix + literal)
         for m in _CALL.finditer(blob):
             if m.group(2) not in aliases:
                 continue

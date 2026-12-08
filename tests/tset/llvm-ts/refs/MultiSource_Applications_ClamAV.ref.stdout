@@ -1,7 +1,3 @@
-LibClamAV Warning: **************************************************
-LibClamAV Warning: ***  The virus database is older than 7 days!  ***
-LibClamAV Warning: ***   Please update it as soon as possible.    ***
-LibClamAV Warning: **************************************************
 Initializing the engine (devel-20071218)
 
 Initializing phishcheck module
@@ -1007,12 +1003,10 @@ Recognized %s file
 
 clam.exe.bz2: OK
 Scanning clam-v2.rar
-LibClamAV Warning: RAR code not compiled-in
 Recognized %s file
 
 clam-v2.rar: OK
 Scanning clam-v3.rar
-LibClamAV Warning: RAR code not compiled-in
 Recognized %s file
 
 clam-v3.rar: OK
