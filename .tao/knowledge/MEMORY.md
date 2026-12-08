@@ -6,7 +6,7 @@
 
 ## 当前交接（滚动；每次会话切换时更新，≤12 行）
 
-- **里程碑重切（用户 2026-12-07）**：M19 = Vivado 流程 + 板上签名回传 + 周期/资源实测（只 wuming+tiny，不再新增任务）；M19 期间 23 件时序任务迁 **M21**（`milestones-m21.md`，流水线：gem5 Minor + rtl-wuqing）；**M22** = FPGA-Vast + wuming 回正轨，**已立册 `milestones-m22.md`**（边界：Linux 启动级、SD 引导 + 物理 UART、不保留 TSI、频率不设下限、终态合并）；首批任务待技术待议裁定后建。
+- **里程碑重切（用户 2026-12-07 / 12-08）**：M19 = Vivado 流程 + 板上签名回传 + 周期/资源实测（只 wuming+tiny，不再新增任务）；M19 期间 23 件时序任务迁 **M21**（`milestones-m21.md`，流水线：gem5 Minor + rtl-wuqing）；**M22** = FPGA-Vast + wuming 回正轨，**已立册 `milestones-m22.md`**（边界：Linux 启动级、SD 引导 + 物理 UART、不保留 TSI、频率不设下限、终态合并）；**M23** = userland，**已立册 `milestones-m23.md`**（minifs 迁移 + Buildroot rootfs 只读 erofs + tmpfs overlay；user 模式宿主目录直挂、Vast 走 SD + 一个待命名的设备功能扩展，FPGA 通道后置）⇒ SBI 方向号位需另定 M24+。
 - **2026-11-27 基线**：
   - **已归档**：M14（76 册）、M15（66 册）、**M16（95 册，2026-11-27）**、**M17（46 册，2026-11-27）**、**M18（73 册，2026-11-28；Linux 测试集 + K6）**、**M19（95 册，2026-12-07；FPGA-Tiny 流程/上板/实测）** → `.tao/archive/M14/`、`M15/`、`M16/`、`M17/`、`M18/`；M19（FPGA-Tiny）进行中、M20（issue 收口 + 四方差分/longrace基准）收口中。
   - **三方差分收口归 M20**（用户 2026-11-27）：矩阵与三方实测见 `tests/data/cfx/three-way-report.md` 与 `m20-integ-001/002`；`run_arch` 的 4 处工具链缺口已随 `m20-integ-002` 修完（`ISS-left-003` 仍记 `check_power_rtl` 参数面）。
@@ -22,7 +22,7 @@
 | 主题 | 真源 |
 | --- | --- |
 | 项目总览 / 里程碑 / 版本号 | 根 `README.md` |
-| 当前进度 / 任务台账（待开始·进行中·已验证） / 裁定 | `.tao/knowledge/milestones-m20.md`–`milestones-m22.md`（活册）；M18 及以前已归档（`.tao/archive/M18/`…`M11/`） |
+| 当前进度 / 任务台账（待开始·进行中·已验证） / 裁定 | `.tao/knowledge/milestones-m20.md`–`milestones-m23.md`（活册）；M18 及以前已归档（`.tao/archive/M18/`…`M11/`） |
 | M18 归档 / 回顾 / 关闭 issue（Linux 测试集 + K6） | `.tao/archive/M18/`（`README.md` / `m18-retrospective.md` / `issues-closed.md`） |
 | M17 归档 / 回顾 / 关闭 issue（IDL 可执行参考模型 + 四方差分，golden = IDL） | `.tao/archive/M17/`（`README.md` / `m17-retrospective.md` / `issues-closed.md`） |
 | M16 归档 / 回顾 / 关闭 issue（gem5 Timing + chipyard wuming + `tests/arch` 三方载体） | `.tao/archive/M16/`（`README.md` / `m16-retrospective.md` / `issues-closed.md`） |

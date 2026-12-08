@@ -109,26 +109,20 @@
 - **立项时必须同时定的三件**：① **状态保存**——向量寄存器组是否进 `switch_to` 与信号帧、是否惰性保存；② **ABI**——caller/callee-saved 划分（需立 ADR）；③ **异常语义**——部分生效、越界 lane、非对齐访问的 fault 口径逐条进 spec。
 - **评价要点**：两类向量来源都只覆盖**算法结果**，不覆盖**向量 ISA 自身**（编码/掩码/越界/原子性）——后者仍须自建（一能力一向量）。Wycheproof 多落在算法 API 的输入校验层，用处是等密码库跑起来后验「拒绝路径」。
 
-### userland（用户态软件包与镜像）
+## M23（userland）
 
-> 2026-12-06 用户提出：仓库根新起 `userland/`，放这一类软件包的构建脚本与必要 patch；minifs 与 rootfs 是它的两种产物。
+> 已立册 `milestones-m23.md`（边界：组装层 + QEMU/gem5 可启动 rootfs；minifs 迁移维持现状；rootfs 用 Buildroot；只读 erofs + tmpfs overlay；user 模式宿主目录直挂；Vast 走 SD + 设备功能扩展，与 FPGA 对齐）。本节只留未裁技术项；**立任务前逐个裁定，不预先拆全链任务**。
 
-- **定位**：`userland/` 管「**怎么把一堆组件组装成一个能启动的镜像**」——包选择、FHS 布局、init 形态、符号链接、打包脚本、镜像配方。
-  与 `components/<c>/` 的分界：组件管「上游是谁（commit）+ 改了什么（补丁集）+ 怎么编（`config.min`）」；`userland/` 只**引用**组件产物，**不复制**补丁（busybox/musl 仍在 `components/`）。
-- **两个产物（不是阶段，用途与载体都不同）**：
-  - **minifs** = **busybox 放在 ramfs/initramfs 里**（cpio，常驻内存）+ 少量**测试向量**：静态 musl 的 busybox + 最小 FHS（`bin/ dev/ proc/ sys/ tmp/`），不挂载、不 dd，随内核镜像一起加载。定位 = **验证内核与 ISA**（启动、K6、向量自检、快速回归）；**Tiny 与 Vast 都能用**（Tiny 需裁剪到 256 KiB 预算内）。构建沿用 `tools/linux/make_initramfs.py` 的确定性 + manifest 口径（`SOURCE_DATE_EPOCH=0`、`-ffile-prefix-map`、`--build-id=none`、cpio mtime/uid/gid 0、字典序、4 字节对齐、`--inject` 反例）。
-  - **rootfs** = **较完整的文件系统**，目标是能跑 **SPEC 这类真实负载**（动态链接器 + 额外库/工具 + 可写的 `/tmp` `/var`，百 MB 级）；**必须以块设备镜像存在**（ext4，或只读 erofs + tmpfs overlay），**挂载或 dd 到 SD 卡才能用**。**仅 Vast**（Tiny 256 KiB 放不下）。构建方式才需要 Buildroot（external toolchain = 我们的 clang + musl sysroot）或自建配方；产物同样用 manifest 逐文件 sha256 锁定，**不做在线包管理**。
-  - 一句话区别：**minifs 验"核与 ISA 对不对"，rootfs 验"真实程序能不能跑"**；前者在内存里、按 KB 计，后者在块设备上、按百 MB 计，两者共用 `userland/` 与同一套 manifest/可复现口径。
-- **载体通道**：QEMU/gem5 用 **virtio-blk**，FPGA 用 **SD**；分区布局可参考 `vivado-risc-v`（1 MiB 偏移 + 64 MiB FAT16 引导区 + ext4 根区），但**不照抄它的启动链**（它靠 U-Boot/OpenSBI 从 SD 起，我们仍是 TSI/semihosting + 内核自带的块设备）。
-- **可复用资产**：`tools/linux/make_initramfs.py`（确定性 + manifest + syscall 表现场派生）、`components/busybox/config.min`（K6 已跑通 82/82）、musl 动态链接器 `/lib/ld-musl-dadao.so.1`（`make_ldso_image.py` 已跑通）、`tests/unit/linux/suite/`（LTP/kselftest 骨架作镜像判据）。
-- **参考体系对比**（用户已做过 LFS）：**LFS = 教程**（讲清最小 rootfs 由什么组成，但手工、无门控，默认 glibc/小端，命令不能照抄）；**Buildroot = 一次性出镜像的构建系统**（贴合我们当前规模，支持外部工具链，需加 DADAO 大端 arch）；**Yocto = 长期发行版框架**（多板型 / SDK / 在线升级，过重，暂不上）。一句话：**LFS 用来学、Buildroot 用来做、Yocto 用来养**。
-- **`userland/` 建议结构**：`packages/<pkg>/{version.lock,build.sh,patches/}`（仅「无上游组件仓库」的包才带 patches）、`images/{minifs,rootfs}/`、`configs/`、`README.md`（含「components 索引表 + 引用不复制」规则）。
-- **现在要定的口径**（不定会返工）：① 大端 + musl 动态链接器路径 `/lib/ld-musl-dadao.so.1`；② **minifs 随带哪些测试向量**、大小上限（现由 `check-linux-k6` 卡）；③ **rootfs 的包集合与 libc**（musl 动态；SPEC 需要的库/工具）；④ rootfs 可写性（可写 ext4 vs 只读 + tmpfs overlay）与掉电安全；⑤ console 设备号（现 `c 240 0` semihosting，将来 UART 变了要同步 `dev/`）；⑥ 可复现口径（禁构建时间戳）。
-- **状态**：**未立册**（方向）；立册/立任务前先定上面口径中的 ②③④（minifs 向量与大小上限、rootfs 包集合、rootfs 可写性）。
+- **`cfx_blk` 落 spec 的细节（已定口径见台账）**：寄存器表（cg8+ 分配、64 位字段的大端高低位顺序、INFO 多字段如何取回）、DMA 与 D-cache 一致性条款如何并入 `§4.8`（clean/invalidate 时机、`BUSY` 期间可见性）、`FLUSH` 对无写缓存的设备如何返回、保留区间文本从「33–60」改为「34–60」。**spec 版本号升级须用户认可**；是否先立 ADR 待定。
+- **Vast 侧窗口与发现方式**：固定 MMIO 窗口 vs 扩展 boot info（当前 `size=0x60` 无设备字段）；是否与 M22 的 SD 引导链共用同一窗口。
+- **Buildroot 接入**：版本与下载源（大文件下载须用户确定）、大端 arch 如何进 Buildroot（custom arch vs external toolchain wrapper）、Buildroot 内部 busybox 与 `components/busybox` 补丁集的关系。
+- **rootfs init 形态与 overlay**：busybox init + inittab，还是沿用 `/init` 脚本；`/tmp`、`/var` 的 tmpfs overlay 结构（单 overlay vs 分挂）。
+- **内核新配置**：`EROFS`、`OVERLAY_FS` 与块设备驱动的最小配置集（内核源树已含 erofs；宿主当前无 `mkfs.erofs`）。
+- **minifs 迁移门控**：`check-linux-k6` 指向 `userland/images/minifs` 后，manifest/路径断言如何保持可达 FAIL。
 
 ### SBI 的设计与开发（里程碑号待用户定）
 
-- **裁定（用户 2026-11-24）**：新增里程碑「SBI（主管系统二进制接口）的设计与开发」，**参考 OpenSBI**；**号位由用户定**（当前活册已用到 M22，M23 不自动占用）。
+- **裁定（用户 2026-11-24）**：新增里程碑「SBI（主管系统二进制接口）的设计与开发」，**参考 OpenSBI**；**号位由用户定**（M23 已归 userland，SBI 从 M24 起待用户指定）。
 - **现状**：`spec/DADAO-22-SBI`（0.8.0-rc）已给出调用约定与 umon/jmon、smon、`cfx_ptw`、`cfx_cache`、`cfx_hart`、`cfx_llc`、`cfx_pmem`、`cfx_time`、`cfx_uart` 各节，但**只有规范 + 最小探针**；仓库无独立固件层实现，OpenSBI 仅出现在 chipyard 子模块锁与只读参考 `.cache/refs/vivado-risc-v`，**未作为 `components/` 组件接入**。
 - **首期范围（用户 2026-11-24 二次裁定）**：**先做扩展层，不做独立固件**——按 `DADAO-22-SBI` 把各核芯功能扩展的调用语义逐条做实，挂在现有 monitor/探针路径上验证；不做 M-mode 固件、不改引导链、不 fork OpenSBI（只作设计参考）。
 - **缩小后仍需裁定**：① 扩展优先级顺序（建议先 `cfx_time`/`cfx_uart`/`cfx_pmem`，再 `cfx_hart`/`cfx_ptw`/`cfx_cache`/`cfx_llc`）；② 每扩展的验收平台（QEMU 单平台先行，还是三方一致）；③ 与 RISC-V SBI 扩展清单的取舍。

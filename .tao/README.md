@@ -30,5 +30,6 @@
 | `linux` | `LINUX` / `mNN-linux` | Linux 内核移植（`arch/dadao`、启动 ABI、initramfs、K0–K5） |
 | `idl` | `mNN-idl` | ISA 语义结构化（IDL 语法/抽取/门控）+ 可执行参考模型（M15/M16） |
 | `gem5` | `GEM5` | gem5：功能模型（SE/FS 已实现）+ 时序模型（wuming 待建） |
+| `userland` | `USERLAND` | 用户态软件包与镜像：`userland/` 组装层、minifs/rootfs 配方与 manifest |
 
 **文档三分界**：`spec/`（技术规范正文）/ `docs/`（工程流程规范 + 索引 + `DDLN/`）/ `.tao/knowledge/`（结论·设计·口径）——主判据与落点见 `AGENTS.md`「文档分层与单一真源」。
