@@ -27,7 +27,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-infra-066 | 2026-12-08 11:55 | 1.5–2 h | longrace 按引擎逐 case 剔除（gem5 17 条，报告 excluded.tsv） |
 | m20-testcases-069 | 2026-12-08 11:45 | 2–3 h | gem5 SE guest root 提供 DADAO /bin 工具（修 5 例 environment 失败） |
 | m20-gem5-025 | 2026-12-08 05:40 | 4–6 h | gem5 timing `did not translate` panic（13 例，atomic 正常） |
 
@@ -35,6 +34,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-infra-066 | 2026-12-08 12:36 | longrace 按引擎逐 case 剔除（gem5 17 条，excluded.tsv；items 3655→3638） |
 | m20-testcases-068 | 2026-12-08 11:50 | 6 h 复测：84 条，54 完成、17 仍超 6 h、13 例 timing panic（`inst.cc:494`，另立 025） |
 | m20-testcases-067 | 2026-12-08 05:15 | gem5 实测墙钟：422 条，4h 内 393、超时 29、≥4h 23 例、3–4h 16 条、timing SIGABRT 12 例 |
 | m20-gem5-022 | 2026-12-07 23:40 | gem5 SE stat 144 B/64-bit nlink + doDup3 原地替换（7 例 + pcompress2 随修） |
