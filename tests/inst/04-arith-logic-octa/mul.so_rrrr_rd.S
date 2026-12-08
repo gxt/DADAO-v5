@@ -79,14 +79,20 @@
 	@@   = 0x36C0 × 2^64 + 0x1240 ⇒ 高半 0x36C0、低半 0x1240（与 [16] 只差 bit6/位型对齐）
 	TEST_AR_DUAL        17, mul.so, rd5, rd6, 0x0000000000000000, 0x0000000000000000, rd7, 0x0000000000007FC0, rd8, 0x6DB6DB6DB6DB6DB7, 0x00000000000036C0, 0x0000000000001240
 
+	@@ rd0 作 C 源读出 0：0 × 5 = 0（有符号 128 位积；高半 0、低半 0；两半旧值全 1 被覆盖）
+	TEST_AR_DUAL        18, mul.so, rd5, rd6, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd8, 0x0000000000000005, 0x0000000000000000, 0x0000000000000000
+
+	@@ rd0 作 D 源读出 0：2 × 0 = 0（有符号 128 位积；高半 0、低半 0；两半旧值全 1 被覆盖）
+	TEST_AR_DUAL        19, mul.so, rd5, rd6, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF, rd7, 0x0000000000000002, rd0, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_dual_same：两个目的同为 rd0
-	TEST_FAULT_DUAL     18, mul.so, ILLI, rd0, rd0, rd7, rd8
+	TEST_FAULT_DUAL     20, mul.so, ILLI, rd0, rd0, rd7, rd8
 
 	@@ dst_dual_same：两个目的为同一非 rd0 寄存器
-	TEST_FAULT_DUAL     19, mul.so, ILLI, rd5, rd5, rd7, rd8
+	TEST_FAULT_DUAL     21, mul.so, ILLI, rd5, rd5, rd7, rd8
 
 	__TEST_SECTIONS

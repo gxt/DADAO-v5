@@ -62,14 +62,20 @@
 	@@ 两源同名：x - x = 0
 	TEST_AR_DUAL        14, sub.so, rd10, rd11, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF, rd13, 0x8000000000000000, rd13, 0x8000000000000000, 0x0000000000000000, 0x0000000000000000
 
+	@@ rd0 作 C 源读出 0：0 - 5 = -5（有符号；高半全 1、低半 0xFFFF..FFFB；目的初值非零且不同）
+	TEST_AR_DUAL        15, sub.so, rd5, rd6, 0x1111111111111111, 0x2222222222222222, rd0, 0x0000000000000000, rd8, 0x0000000000000005, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFB
+
+	@@ rd0 作 D 源读出 0：2 - 0 = 2（有符号；高半 0、低半 2；两半旧值全 1 被覆盖）
+	TEST_AR_DUAL        16, sub.so, rd5, rd6, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF, rd7, 0x0000000000000002, rd0, 0x0000000000000000, 0x0000000000000000, 0x0000000000000002
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_dual_same：两个目的同为 rd0
-	TEST_FAULT_DUAL     15, sub.so, ILLI, rd0, rd0, rd7, rd8
+	TEST_FAULT_DUAL     17, sub.so, ILLI, rd0, rd0, rd7, rd8
 
 	@@ dst_dual_same：两个目的为同一非 rd0 寄存器
-	TEST_FAULT_DUAL     16, sub.so, ILLI, rd5, rd5, rd7, rd8
+	TEST_FAULT_DUAL     18, sub.so, ILLI, rd5, rd5, rd7, rd8
 
 	__TEST_SECTIONS

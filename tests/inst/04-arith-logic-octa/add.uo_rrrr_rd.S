@@ -65,14 +65,20 @@
 	@@ 0x8000..0 + 0x7FFF..F = 全 1：进位 0（进位阈值下沿）
 	TEST_AR_DUAL        15, add.uo, rd5, rd6, 0x0000000000000000, 0x0000000000000000, rd7, 0x8000000000000000, rd8, 0x7FFFFFFFFFFFFFFF, 0x0000000000000000, 0xFFFFFFFFFFFFFFFF
 
+	@@ rd0 作 C 源读出 0：0 + 5 = 5（无符号；无进位 ⇒ 高半 0、低半 5；两半旧值全 1 被覆盖）
+	TEST_AR_DUAL        16, add.uo, rd5, rd6, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd8, 0x0000000000000005, 0x0000000000000000, 0x0000000000000005
+
+	@@ rd0 作 D 源读出 0：2 + 0 = 2（无符号；无进位 ⇒ 高半 0、低半 2；两半旧值全 1 被覆盖）
+	TEST_AR_DUAL        17, add.uo, rd5, rd6, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF, rd7, 0x0000000000000002, rd0, 0x0000000000000000, 0x0000000000000000, 0x0000000000000002
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_dual_same：两个目的同为 rd0
-	TEST_FAULT_DUAL     16, add.uo, ILLI, rd0, rd0, rd7, rd8
+	TEST_FAULT_DUAL     18, add.uo, ILLI, rd0, rd0, rd7, rd8
 
 	@@ dst_dual_same：两个目的为同一非 rd0 寄存器
-	TEST_FAULT_DUAL     17, add.uo, ILLI, rd5, rd5, rd7, rd8
+	TEST_FAULT_DUAL     19, add.uo, ILLI, rd5, rd5, rd7, rd8
 
 	__TEST_SECTIONS

@@ -1,7 +1,7 @@
 @@ id：div.so_orrr_rd.S — div.so orrr
 @@ 语义：rdHB ← rdHC ÷ rdHD（有符号，truncate-toward-zero）；**÷0 ⇒ 全 1**；INT64_MIN ÷ −1 ⇒ INT64_MIN
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
-@@ 初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联； 双目的用例高半 `__VERIFY_RD` + 低半 `__CHECK_RD`（两条断言共用点号）。
+@@ 初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/04-arith-logic-octa/04-arith-logic-octa.inc"

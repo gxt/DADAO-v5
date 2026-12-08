@@ -1333,6 +1333,8 @@ tests/inst/04-arith-logic-octa/add.so_rrrr_rd.S	13	value	0x0000000000000000	0x00
 tests/inst/04-arith-logic-octa/add.so_rrrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/add.so_rrrr_rd.S:63
 tests/inst/04-arith-logic-octa/add.so_rrrr_rd.S	15	value	0x0000000000000001	0x0000000000000001	tests/inst/04-arith-logic-octa/add.so_rrrr_rd.S:66
 tests/inst/04-arith-logic-octa/add.so_rrrr_rd.S	16	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/add.so_rrrr_rd.S:69
+tests/inst/04-arith-logic-octa/add.so_rrrr_rd.S	17	value	0x0000000000000005	0x0000000000000005	tests/inst/04-arith-logic-octa/add.so_rrrr_rd.S:72
+tests/inst/04-arith-logic-octa/add.so_rrrr_rd.S	18	value	0x0000000000000002	0x0000000000000002	tests/inst/04-arith-logic-octa/add.so_rrrr_rd.S:75
 tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S	1	value	0x0000000000000082	0x0000000000000082	tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S:19
 tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S	2	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S:27
 tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S	3	value	0x0000000000000082	0x0000000000000082	tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S:30
@@ -1348,6 +1350,8 @@ tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S	12	value	0x0000000000000000	0x00
 tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S	13	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S:60
 tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S	14	value	0x0000000000000001	0x0000000000000001	tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S:63
 tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S	15	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S:66
+tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S	16	value	0x0000000000000005	0x0000000000000005	tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S:69
+tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S	17	value	0x0000000000000002	0x0000000000000002	tests/inst/04-arith-logic-octa/add.uo_rrrr_rd.S:72
 tests/inst/04-arith-logic-octa/and.o_orrr_rd.S	1	value	0xaaaaaaaa00000000	0xAAAAAAAA00000000	tests/inst/04-arith-logic-octa/and.o_orrr_rd.S:17
 tests/inst/04-arith-logic-octa/and.o_orrr_rd.S	2	value	0x0f0f0f0f0f0f0f0f	0x0F0F0F0F0F0F0F0F	tests/inst/04-arith-logic-octa/and.o_orrr_rd.S:25
 tests/inst/04-arith-logic-octa/and.o_orrr_rd.S	3	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/and.o_orrr_rd.S:28
@@ -1563,6 +1567,8 @@ tests/inst/04-arith-logic-octa/mul.so_rrrr_rd.S	14	value	0x0000000000000001	0x00
 tests/inst/04-arith-logic-octa/mul.so_rrrr_rd.S	15	value	0x000000000000ff7f	0x000000000000FF7F	tests/inst/04-arith-logic-octa/mul.so_rrrr_rd.S:70
 tests/inst/04-arith-logic-octa/mul.so_rrrr_rd.S	16	value	0x0000000000001200	0x0000000000001200	tests/inst/04-arith-logic-octa/mul.so_rrrr_rd.S:75
 tests/inst/04-arith-logic-octa/mul.so_rrrr_rd.S	17	value	0x0000000000001240	0x0000000000001240	tests/inst/04-arith-logic-octa/mul.so_rrrr_rd.S:80
+tests/inst/04-arith-logic-octa/mul.so_rrrr_rd.S	18	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/mul.so_rrrr_rd.S:83
+tests/inst/04-arith-logic-octa/mul.so_rrrr_rd.S	19	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/mul.so_rrrr_rd.S:86
 tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S	1	value	0x0000000000000bb8	0x0000000000000BB8	tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S:19
 tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S	2	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S:27
 tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S	3	value	0x0000000000000bb8	0x0000000000000BB8	tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S:30
@@ -1579,6 +1585,8 @@ tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S	13	value	0x000000000000000f	0x00
 tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S	14	value	0xdca5e20890f2a521	0xDCA5E20890F2A521	tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S:63
 tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S	15	value	0x000000000000ff7f	0x000000000000FF7F	tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S:69
 tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S	16	value	0xcf3cf3cf3cf3cf3d	0xCF3CF3CF3CF3CF3D	tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S:74
+tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S	17	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S:77
+tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S	18	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S:80
 tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	1	value	0xffffffffaaaaaaaa	0xFFFFFFFFAAAAAAAA	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S:17
 tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	2	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S:25
 tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	3	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S:28
@@ -1776,6 +1784,8 @@ tests/inst/04-arith-logic-octa/sub.so_rrrr_rd.S	11	value	0x0000000000000000	0x00
 tests/inst/04-arith-logic-octa/sub.so_rrrr_rd.S	12	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/04-arith-logic-octa/sub.so_rrrr_rd.S:57
 tests/inst/04-arith-logic-octa/sub.so_rrrr_rd.S	13	value	0x0000000000000004	0x0000000000000004	tests/inst/04-arith-logic-octa/sub.so_rrrr_rd.S:60
 tests/inst/04-arith-logic-octa/sub.so_rrrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/sub.so_rrrr_rd.S:63
+tests/inst/04-arith-logic-octa/sub.so_rrrr_rd.S	15	value	0xfffffffffffffffb	0xFFFFFFFFFFFFFFFB	tests/inst/04-arith-logic-octa/sub.so_rrrr_rd.S:66
+tests/inst/04-arith-logic-octa/sub.so_rrrr_rd.S	16	value	0x0000000000000002	0x0000000000000002	tests/inst/04-arith-logic-octa/sub.so_rrrr_rd.S:69
 tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S	1	value	0x0000000000000046	0x0000000000000046	tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S:19
 tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S	2	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S:27
 tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S	3	value	0x0000000000000046	0x0000000000000046	tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S:30
@@ -1790,6 +1800,8 @@ tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S	11	value	0x0000000000000001	0x00
 tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S	12	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S:57
 tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S	13	value	0x0000000000000004	0x0000000000000004	tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S:60
 tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S:63
+tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S	15	value	0xfffffffffffffffb	0xFFFFFFFFFFFFFFFB	tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S:66
+tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S	16	value	0x0000000000000002	0x0000000000000002	tests/inst/04-arith-logic-octa/sub.uo_rrrr_rd.S:69
 tests/inst/04-arith-logic-octa/xnor.o_orrr_rd.S	1	value	0xaaaaaaaa55555555	0xAAAAAAAA55555555	tests/inst/04-arith-logic-octa/xnor.o_orrr_rd.S:17
 tests/inst/04-arith-logic-octa/xnor.o_orrr_rd.S	2	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/xnor.o_orrr_rd.S:25
 tests/inst/04-arith-logic-octa/xnor.o_orrr_rd.S	3	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/xnor.o_orrr_rd.S:28
