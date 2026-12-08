@@ -27,6 +27,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-infra-067 | 2026-12-08 12:45 | 1–1.5 h | `check-run-artifacts` A1 口径对齐（`--json-out` 运行期守卫，修 049 引入的红） |
 | m20-testcases-069 | 2026-12-08 11:45 | 2–3 h | gem5 SE guest root 提供 DADAO /bin 工具（修 5 例 environment 失败） |
 | m20-gem5-025 | 2026-12-08 05:40 | 4–6 h | gem5 timing `did not translate` panic（13 例，atomic 正常） |
 
