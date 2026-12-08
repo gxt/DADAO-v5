@@ -21,11 +21,13 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m21-gem5-001 | 6–8 h | Minor 前置：真正两阶段访存（`initiateAcc`/`completeAcc`）+ `ldm/stm` 宏操作展开（粗估） |
-| m21-gem5-002 | 3–4 h | `DadaoMinorCPU` 类 + SE/FS 配置接入（复用现有 MMU/TLB/profile；粗估） |
-| m21-gem5-003 | 8–12 h | Minor 功能对拍（逐指令 trace，golden=wuming RTL；粗估） |
+| m21-gem5-001 | 6–8 h | Minor 前置：两阶段访存 + `ldm/stm` 宏操作 + 开关/清零钩子（开关默认 off；粗估） |
+| m21-gem5-002 | 3–4 h | `DadaoMinorCPU`/`DadaoFsMinorCPU`/`DadaoNodeMinorCPU` 三类 + `mem_mode` 接线（粗估） |
+| m21-gem5-003 | 6–8 h | Minor 功能对拍（gem5 侧 trace + ≥20 例，golden=wuming RTL；粗估） |
 | m21-gem5-004 | 4–6 h | Minor 周期表分层与重标（核型号 × 指令族；访存交 LSQ；粗估） |
 | m21-testcases-001 | 3–4 h | 随机指令流差分方案调研（只调研，不实现；粗估） |
+| m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
+| m21-chipyard-025 | 4–6 h | wuming RTL 逐指令 trace producer（golden 侧；无依赖；粗估） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
