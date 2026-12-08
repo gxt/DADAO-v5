@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..7092fb7
+index 0000000..539f69c
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1080 @@
+@@ -0,0 +1,1095 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -33,7 +33,6 @@ index 0000000..7092fb7
 +#include "mem/port.hh"
 +#include "mem/port_proxy.hh"
 +#include "mem/request.hh"
-+#include "mem/se_translating_port_proxy.hh"
 +#include "sim/system.hh"
 +#include "sim/faults.hh"
 +
@@ -386,13 +385,14 @@ index 0000000..7092fb7
 +     *
 +     *  The DADAO exec cores (exec/b1..b7) are one-shot functions that read
 +     *  memory in the middle of `execute()`, so this side must keep the
-+     *  synchronous contract.  In timing mode it therefore reaches the same
-+     *  backing store through a **functional** access -- exactly the mechanism
-+     *  the SE syscall layer and the ELF loader already use
-+     *  (SETranslatingPortProxy).  Semantics are unchanged (same page table,
-+     *  same memory); the access is simply not *timed*: the ld/st round trip is
-+     *  accounted for by the wuming cycle model (wuming_latency.hh) instead of
-+     *  by the memory system.  m16-gem5-006 records that split. */
++     *  synchronous contract.  In timing mode it therefore translates through
++     *  the guest MMU and then reaches the same backing store through a
++     *  **functional** physical access.  Semantics are unchanged (same page
++     *  table, same lazy allocation, same guest faults, same memory); the
++     *  access is simply not *timed*: the ld/st round trip is accounted for by
++     *  the wuming cycle model (wuming_latency.hh) instead of by the memory
++     *  system.  m16-gem5-006 records that split; m20-gem5-025 fixed the SE
++     *  side to translate with the atomic path's guest semantics. */
 +    bool
 +    functionalMem() const
 +    {
@@ -493,14 +493,29 @@ index 0000000..7092fb7
 +        if (functionalMem()) {
 +            if (fsMachineActive())
 +                return functionalFsAccess(addr, buf, bytes, write, flags);
-+            SETranslatingPortProxy proxy(tc);
-+            const bool ok = write ? proxy.tryWriteBlob(addr, buf, bytes)
-+                                  : proxy.tryReadBlob(addr, buf, bytes);
-+            if (!ok)
-+                panic("DADAO timing data %s of %u B at %#x did not translate; "
-+                      "the exec cores read memory synchronously (inst.cc "
-+                      "|functionalMem|)", write ? "write" : "read", bytes,
-+                      addr);
++            // SE: take the same *guest* translation the atomic path takes
++            // (`TLB::translateAtomic`: lazy page allocation, protection
++            // checks and guest faults), then touch the backing store
++            // functionally.  The old `SETranslatingPortProxy` path translated
++            // with `guestAccess = false`, which skips
++            // `MemState::fixupFault`, so the first read of a mapped but not
++            // yet faulted page (BSS, anonymous mmap, the stack) failed and
++            // aborted the simulator.  Only the timing is absent, exactly as
++            // `functionalFsAccess` does for FS.
++            RequestPtr req = std::make_shared<Request>(
++                    addr, bytes, flags, tc->getCpuPtr()->dataRequestorId(),
++                    tc->pcState().instAddr(), tc->contextId());
++            const Fault fault = tc->getMMUPtr()->translateAtomic(
++                    req, tc, write ? BaseMMU::Write : BaseMMU::Read);
++            if (fault != NoFault) {
++                memFault = fault;
++                return false;
++            }
++            PortProxy phys(tc, tc->getSystemPtr()->cacheLineSize());
++            if (write)
++                phys.writeBlobPhys(req->getPaddr(), flags, buf, bytes);
++            else
++                phys.readBlobPhys(req->getPaddr(), flags, buf, bytes);
 +            if (DadaoISA::ISA *isa = dadaoIsa(); isa != nullptr)
 +                isa->noteDataAccess(write);
 +            return true;
