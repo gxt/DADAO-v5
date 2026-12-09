@@ -22,7 +22,6 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
-| m21-gem5-010 | 4–6 h | Minor FS semihosting store 可见性（196 fail_sig0 + SYS_EXIT code 风险；P1） |
 | m21-gem5-011 | 2–4 h | `atomic_rmw` 点号 4 在 Minor 下失败（P2；先验是否与 010 同源） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
@@ -30,6 +29,7 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m21-gem5-008 | 2026-12-09 15:15 | 4 h | gem5 Minor SE 完整度：libc-test 337 + llvm-ts 30 + embench/ansibench |
+| m21-gem5-010 | 2026-12-09 15:52 | 4–6 h | Minor FS semihosting store 可见性（196 fail_sig0；P1；修后全量复测 275） |
 
 ## 已验证
 
