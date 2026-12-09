@@ -19,3 +19,66 @@
     【P2】`atomic_rmw` 在 gem5 Minor 下 `__CHECK_RD 4` 失败（rc=4，点号 4 = fetch_sub），
     atomic/timing 通过（120 B）。先验是否与 ISS-m21-001（semihosting store 可见性）同源，
     同源则并入、独立则修。跟进：`m21-gem5-011`。
+
+- id: ISS-m21-003
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P1】Minor SE `regression/statvfs` 失败：Minor 下 `f_bsize=0`/`f_blocks=0`，
+    atomic 通过（reviewer 双侧各 2 次复现）。跟进：`m21-gem5-012`。
+
+- id: ISS-m21-004
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P1】gem5-SE 未对齐 guest 访问在 `faults.hh:81` panic host abort，不投递 guest MALIGN；
+    4 例（pthread_cancel/flockfile-list/pthread_cond_wait-cancel_ignored/raise-race），
+    atomic 同样 panic（非 Minor 专属）。跟进：`m21-gem5-013`。
+
+- id: ISS-m21-005
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P2】SE syscall 缺口：`ppoll`(73)、`linkat`(37) 未实现（minor/atomic 同）。无单独任务，
+    挂已有 SE syscall 汇总。
+
+- id: ISS-m21-006
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P2】`vfork` 触 `mem_pool.cc:100` 默认 256 MiB OOM。
+
+- id: ISS-m21-007
+  scope:
+  - testcases
+  milestone: M21
+  status: open
+  title: >-
+    【P3】`api/main` 编译失败：`signal.c:97` `mcontext_t*` vs `struct sigcontext*`
+    （工具链/libc 不匹配，非引擎缺陷）。
+
+- id: ISS-m21-008
+  scope:
+  - testcases
+  milestone: M21
+  status: open
+  title: >-
+    【P2】`tests/ee-user/run_libc_test_user.py` 的 `FAULT_NAMES` 覆盖 128–255 全域，
+    `elif rc > 128` 为死分支，所有 guest signal 死亡被标 `CFX<..>`。跟进：`m21-testcases-003`。
+
+- id: ISS-m21-009
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P3】性能：`functional/string_memcpy` atomic 72 s vs Minor >180 s（64 上下文吞吐），
+    并入 Minor `--num-threads`/吞吐评估，不单立缺陷。
