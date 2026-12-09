@@ -92,3 +92,14 @@
     【P2】其它 3 个 driver 仍是 `range(0x80,0xC0)` 全域 `FAULT_NAMES`：`tests/ee-tiny/run_embench_tiny.py`、
     `tests/ee-user/run_embench_user.py`、`tests/ee-user/run_llvm_ts_user.py`，guest signal 可能被误标 `CFX<..>`
     （与 `m21-testcases-003` 修的 `run_libc_test_user.py` 同模式）。跟进：`m21-testcases-004`。
+
+- id: ISS-m21-011
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P1/P2】FS semihosting **写**方向同类风险：`m21-gem5-010` 只对 FS semihosting **读**
+    （参数块/缓冲区）做 pending-store overlay；**写**方向（semihosting 写 guest 缓冲被 pending
+    store 覆盖）未覆盖。`m21-gem5-012` 的 `statvfs` 已在 SE 侧实证（降序清零 store 覆盖 off8/off16）。
+    跟进：`m21-gem5-014`。

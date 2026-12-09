@@ -36,6 +36,7 @@
 - **Minor FS 完整度测试结果（`m21-gem5-009`，Accepted）**：275 镜像全量 78 pass（有效签名 77 + 1 个 0 检查点 `undi_reserved`）/ 197 fail——196 个 `fail_sig0`（semihosting store 可见性）+ 1 个 `atomic_rmw` rc=4。立两条 open issue + 任务（优先级 **P1 > P2**）：**`ISS-m21-001`** P1「Minor FS semihosting store 可见性（`SYS_EXIT` code 掩 0 风险）」→ **`m21-gem5-010`**；**`ISS-m21-002`** P2「`atomic_rmw` 点号 4 失败」→ **`m21-gem5-011`**（先验是否与 010 同源）。
 - **Minor SE 完整度测试结果（`m21-gem5-008`，Accepted）**：SE 侧发现 7 条 issue——`ISS-m21-003` P1 `statvfs` 失败 → `m21-gem5-012`；`ISS-m21-004` P1 未对齐访问 `faults.hh:81` panic → `m21-gem5-013`；`ISS-m21-005` P2 `ppoll`/`linkat` 缺口（挂 SE syscall 汇总）；`ISS-m21-006` P2 `vfork` 256 MiB OOM；`ISS-m21-007` P3 `api/main` 编译失败（工具链/libc）；`ISS-m21-008` P2 libc driver `FAULT_NAMES`/`rc>128` 死分支 → `m21-testcases-003`；`ISS-m21-009` P3 `string_memcpy` 性能（并入 Minor 吞吐评估）。优先级 **P1 > P2 > P3**。
 - **driver `FAULT_NAMES` 全域收缩（`m21-testcases-003` 发现）**：003 修了 `run_libc_test_user.py`；reviewer 确认全仓还有 3 处同模式（`run_embench_tiny.py` / `run_embench_user.py` / `run_llvm_ts_user.py`）⇒ 登记 `ISS-m21-010`（P2）→ **`m21-testcases-004`**（3 driver 同口径收缩）。
+- **FS semihosting 写方向可见性（`m21-gem5-012` 实证）**：010 只对 FS semihosting **读**做 pending-store overlay；**写**方向（semihosting 写 guest 缓冲被 pending store 覆盖）同类风险未覆盖，012 的 `statvfs` 已在 SE 侧实证 ⇒ 登记 `ISS-m21-011`（P1/P2）→ **`m21-gem5-014`**（FS semihosting 写方向可见性，可与 013 串行）。
 
 ## M22（Gewu cfx 完善 + RTL/FPGA 验证 → Linux）
 
