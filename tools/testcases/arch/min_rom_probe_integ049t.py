@@ -452,16 +452,20 @@ def _write_cfxreg():
 
 # -- 11: unimplemented cfx still raises CFXREG ----------------------------
 
-@case("unimpl_cfx", "cfx33 (llc, unimplemented) cg7 rc0 read => CFXREG")
+@case("unimpl_cfx", "cfx1 (jmon, allocated/unimplemented) cg7 rc0 read => CFXREG")
 def _unimpl_cfx():
+    # The former "allocated but unimplemented" control (cfxha 33, blk) is
+    # implemented on Kaiwu-Vast since m23-qemu-001, so it can no longer serve
+    # that role.  cfx1/jmon is allocated (non-reserved) and implemented in
+    # neither profile...
     body = probe_base()
     fault_idx = len(body)
-    body += [cfx2rd(33, 7, 0, 30)] + exit_seq(0x00)
+    body += [cfx2rd(1, 7, 0, 30)] + exit_seq(0x00)
     rom = build_rom(body, {HAND_OFF: handler()})
     # ci < 0 is raised with target = the current run mode (hypv => cfx_hmon).
     return one(rom, {"exit": 0x2C, "cid:3": CFXREG,
                      "cip:3": ROM_BASE + BODY_OFF + 4 * fault_idx,
-                     "cinfo:3": info_rd(33, 7, 0, 30), "syncn:3": 1})
+                     "cinfo:3": info_rd(1, 7, 0, 30), "syncn:3": 1})
 
 
 # -- 12: reads have no side effects ---------------------------------------
