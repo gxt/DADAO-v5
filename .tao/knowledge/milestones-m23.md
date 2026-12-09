@@ -48,6 +48,8 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m23-infra-002 | 2026-12-09 18:23 | 2–4 h | profile 实现范围门控：Kaiwu/contract-see ↔ 矩阵 applied 集合 |
+| m23-testcases-004 | 2026-12-09 18:23 | 1–2 h | cfx-coverage 快照定位：历史标注 vs 按当前 master 重生成 |
 
 ## 已验证
 
