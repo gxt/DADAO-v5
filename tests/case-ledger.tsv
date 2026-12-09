@@ -1174,7 +1174,8 @@ asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_CS2          10, cs.eq, rd1, -1,
 asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_CS2          11, cs.eq, rd1, 0x2A, rd2, 0x63, rd3, 0x0000000000000000, rd5, 0xBBBBBBBBBBBBBBBB, 0x0000000000000000	1
 asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_CS2          12, cs.eq, rd1, 0x7FFFFFFFFFFFFFFF, rd2, 0xFFFFFFFFFFFFFFFF, rd3, 0x1111111111111111, rd5, 0xBBBBBBBBBBBBBBBB, 0x1111111111111111	1
 asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_CS2          13, cs.eq, rd1, 1, rd2, 1, rd3, 0x1111111111111111, rd5, 0x5555555555555555, 0x5555555555555555	1
-asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_FAULT_CS2        16, cs.eq, rd0, ILLI, rd1, rd2, rd4	1
+asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_CS2          16, cs.eq, rd1, 0x2A, rd1, 0x2A, rd3, 0x1111111111111111, rd5, 0xBBBBBBBBBBBBBBBB, 0xBBBBBBBBBBBBBBBB	1
+asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_FAULT_CS2        17, cs.eq, rd0, ILLI, rd1, rd2, rd4	1
 asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	__CHECK_RD          2, rd7, 0x2222222222222222	1
 asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	__CHECK_RD          3, rd3, 0xBBBBBBBBBBBBBBBB	1
 asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	__CHECK_RD         14, rd3, 0x000000000000BBBB	1
@@ -1190,7 +1191,8 @@ asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_CS1          10, cs.n, rd1, -1, r
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_CS1          11, cs.n, rd1, 0, rd2, 0x1111111111111111, rd3, 0xAAAAAAAAAAAAAAAA, rd5, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_CS1          12, cs.n, rd1, -1, rd2, 0x1111111111111111, rd3, 0x5555555555555555, rd5, 0x5555555555555555, 0x5555555555555555	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_CS1          13, cs.n, rd1, -1, rd2, 0xBBBBBBBBBBBBBBBB, rd3, 0xAAAAAAAAAAAAAAAA, rd5, 0xBBBBBBBBBBBBBBBB, 0xAAAAAAAAAAAAAAAA	1
-asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_FAULT_CS         16, cs.n, rd0, ILLI, rd1, rd3, rd4	1
+asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_CS1          16, cs.n, rd1, -1, rd2, 0x1111111111111111, rd3, 0xDDDDDDDDDDDDDDDD, rd3, 0xDDDDDDDDDDDDDDDD, 0xDDDDDDDDDDDDDDDD	1
+asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_FAULT_CS         17, cs.n, rd0, ILLI, rd1, rd3, rd4	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	__CHECK_RD          2, rd6, 0x2222222222222222	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	__CHECK_RD          3, rd2, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	__CHECK_RD         14, rd2, 0x000000000000BBBB	1
@@ -1205,7 +1207,8 @@ asm	tests/inst/02-reg-copy/cs.n_rrrr_rf.S	TEST_CS1_RF        9, cs.n, rd1, 0, rf
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rf.S	TEST_CS1_RF       10, cs.n, rd1, -1, rf10, 0x48, rf11, 0x50, rf12, 0x50, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rf.S	TEST_CS1_RF       11, cs.n, rd1, -1, rf10, 0x48, rf11, 0x30, rf12, 0x48, 0x8000000000000000	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rf.S	TEST_CS1_RF       12, cs.n, rd0, 0, rf10, 0x00, rf11, 0x30, rf12, 0x40, 0x0123456789ABCDEF	1
-asm	tests/inst/02-reg-copy/cs.n_rrrr_rf.S	TEST_FAULT_ENC        15, ILLI, 0x610400C4, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/cs.n_rrrr_rf.S	TEST_CS1_RF       15, cs.n, rd1, -1, rf10, 0x00, rf11, 0x30, rf11, 0x30, 0x8000000000000000	1
+asm	tests/inst/02-reg-copy/cs.n_rrrr_rf.S	TEST_FAULT_ENC        16, ILLI, 0x610400C4, rb3, TEST_DATA, rd19, 0x000	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rf.S	__CHECK_MEM         2, SCRATCH, 0, 0x2222222222222222	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rf.S	__CHECK_MEM         3, SCRATCH, 0, 0x8000000000000000	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rf.S	__CHECK_MEM        13, SCRATCH, 0, 0x0123456789ABCDEF	1
@@ -1221,7 +1224,8 @@ asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_CS2          10, cs.ne, rd1, 0x2
 asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_CS2          11, cs.ne, rd1, 0x2A, rd2, 0x2A, rd3, 0x0000000000000000, rd5, 0xBBBBBBBBBBBBBBBB, 0x0000000000000000	1
 asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_CS2          12, cs.ne, rd1, 0x7FFFFFFFFFFFFFFF, rd2, 0xFFFFFFFFFFFFFFFF, rd3, 0x1111111111111111, rd5, 0xBBBBBBBBBBBBBBBB, 0xBBBBBBBBBBBBBBBB	1
 asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_CS2          13, cs.ne, rd1, 1, rd2, 1, rd3, 0x1111111111111111, rd5, 0x5555555555555555, 0x1111111111111111	1
-asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_FAULT_CS2        16, cs.ne, rd0, ILLI, rd1, rd2, rd4	1
+asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_CS2          16, cs.ne, rd1, 0x2A, rd1, 0x2A, rd3, 0x1111111111111111, rd5, 0xBBBBBBBBBBBBBBBB, 0x1111111111111111	1
+asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_FAULT_CS2        17, cs.ne, rd0, ILLI, rd1, rd2, rd4	1
 asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	__CHECK_RD          2, rd7, 0x2222222222222222	1
 asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	__CHECK_RD          3, rd3, 0xBBBBBBBBBBBBBBBB	1
 asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	__CHECK_RD         14, rd3, 0x000000000000BBBB	1
@@ -1237,7 +1241,8 @@ asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_CS1          10, cs.p, rd1, 1, rd
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_CS1          11, cs.p, rd1, 0, rd2, 0x1111111111111111, rd3, 0xAAAAAAAAAAAAAAAA, rd5, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_CS1          12, cs.p, rd1, 1, rd2, 0x1111111111111111, rd3, 0x5555555555555555, rd5, 0x5555555555555555, 0x5555555555555555	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_CS1          13, cs.p, rd1, 1, rd2, 0xBBBBBBBBBBBBBBBB, rd3, 0xAAAAAAAAAAAAAAAA, rd5, 0xBBBBBBBBBBBBBBBB, 0xAAAAAAAAAAAAAAAA	1
-asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_FAULT_CS         16, cs.p, rd0, ILLI, rd1, rd3, rd4	1
+asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_CS1          16, cs.p, rd1, 1, rd2, 0x1111111111111111, rd3, 0xCCCCCCCCCCCCCCCC, rd3, 0xCCCCCCCCCCCCCCCC, 0xCCCCCCCCCCCCCCCC	1
+asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_FAULT_CS         17, cs.p, rd0, ILLI, rd1, rd3, rd4	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	__CHECK_RD          2, rd6, 0x2222222222222222	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	__CHECK_RD          3, rd2, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	__CHECK_RD         14, rd2, 0x000000000000BBBB	1
@@ -1253,7 +1258,8 @@ asm	tests/inst/02-reg-copy/cs.p_rrrr_rf.S	TEST_CS1_RF       10, cs.p, rd1, 0, rf
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rf.S	TEST_CS1_RF       11, cs.p, rd1, 1, rf10, 0x48, rf11, 0x50, rf12, 0x50, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rf.S	TEST_CS1_RF       12, cs.p, rd1, 1, rf10, 0x40, rf11, 0x30, rf12, 0x40, 0x8000000000000000	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rf.S	TEST_CS1_RF       13, cs.p, rd0, 0, rf10, 0x00, rf11, 0x30, rf12, 0x40, 0x0123456789ABCDEF	1
-asm	tests/inst/02-reg-copy/cs.p_rrrr_rf.S	TEST_FAULT_ENC        16, ILLI, 0x650400C4, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/cs.p_rrrr_rf.S	TEST_CS1_RF       16, cs.p, rd1, 1, rf10, 0x00, rf11, 0x30, rf11, 0x30, 0x8000000000000000	1
+asm	tests/inst/02-reg-copy/cs.p_rrrr_rf.S	TEST_FAULT_ENC        17, ILLI, 0x650400C4, rb3, TEST_DATA, rd19, 0x000	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rf.S	__CHECK_MEM         2, SCRATCH, 0, 0x2222222222222222	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rf.S	__CHECK_MEM         3, SCRATCH, 0, 0x8000000000000000	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rf.S	__CHECK_MEM        14, SCRATCH, 0, 0x0123456789ABCDEF	1
@@ -1269,7 +1275,8 @@ asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_CS1          10, cs.z, rd1, 1, rd
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_CS1          11, cs.z, rd1, 0, rd2, 0x1111111111111111, rd3, 0x5555555555555555, rd5, 0x5555555555555555, 0x5555555555555555	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_CS1          12, cs.z, rd1, -1, rd2, 0xAAAAAAAAAAAAAAAA, rd3, 0xAAAAAAAAAAAAAAAA, rd5, 0xBBBBBBBBBBBBBBBB, 0xBBBBBBBBBBBBBBBB	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_CS1          13, cs.z, rd1, 0, rd2, 0x1111111111111111, rd3, 0xFFFFFFFFFFFFFFFF, rd5, 0xBBBBBBBBBBBBBBBB, 0xFFFFFFFFFFFFFFFF	1
-asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_FAULT_CS         16, cs.z, rd0, ILLI, rd1, rd3, rd4	1
+asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_CS1          16, cs.z, rd1, 0, rd2, 0x1111111111111111, rd3, 0xEEEEEEEEEEEEEEEE, rd3, 0xEEEEEEEEEEEEEEEE, 0xEEEEEEEEEEEEEEEE	1
+asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_FAULT_CS         17, cs.z, rd0, ILLI, rd1, rd3, rd4	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	__CHECK_RD          2, rd6, 0x2222222222222222	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	__CHECK_RD          3, rd2, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	__CHECK_RD         14, rd2, 0x000000000000BBBB	1
@@ -1284,7 +1291,8 @@ asm	tests/inst/02-reg-copy/cs.z_rrrr_rf.S	TEST_CS1_RF        9, cs.z, rd1, 1, rf
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rf.S	TEST_CS1_RF       10, cs.z, rd1, 0, rf10, 0x48, rf11, 0x50, rf12, 0x50, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rf.S	TEST_CS1_RF       11, cs.z, rd1, -1, rf10, 0x50, rf11, 0x50, rf12, 0x40, 0x0123456789ABCDEF	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rf.S	TEST_CS1_RF       12, cs.z, rd0, 0, rf10, 0x00, rf11, 0x30, rf12, 0x40, 0x8000000000000000	1
-asm	tests/inst/02-reg-copy/cs.z_rrrr_rf.S	TEST_FAULT_ENC        15, ILLI, 0x630400C4, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/cs.z_rrrr_rf.S	TEST_CS1_RF       15, cs.z, rd1, 0, rf10, 0x00, rf11, 0x30, rf11, 0x30, 0x8000000000000000	1
+asm	tests/inst/02-reg-copy/cs.z_rrrr_rf.S	TEST_FAULT_ENC        16, ILLI, 0x630400C4, rb3, TEST_DATA, rd19, 0x000	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rf.S	__CHECK_MEM         2, SCRATCH, 0, 0x2222222222222222	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rf.S	__CHECK_MEM         3, SCRATCH, 0, 0x8000000000000000	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rf.S	__CHECK_MEM        13, SCRATCH, 0, 0x0123456789ABCDEF	1
@@ -1652,8 +1660,9 @@ asm	tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S	TEST_AR_DUAL        18, clm
 asm	tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S	TEST_AR_DUAL        19, clmul.o, rd1, rd2, 0xAAAAAAAAAAAAAAAA, 0xFEDCBA9876543210, rd3, 0x0123456789ABCDEF, rd2, 0xFEDCBA9876543210, 0x00E038D8688850B0, 0x40A0789828C810F0	1
 asm	tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S	TEST_AR_DUAL        23, clmul.o, rd5, rd6, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd8, 0x0123456789ABCDEF, 0x0000000000000000, 0x0000000000000000	1
 asm	tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S	TEST_AR_DUAL        24, clmul.o, rd5, rd6, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF, rd7, 0x0123456789ABCDEF, rd0, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000	1
-asm	tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S	TEST_FAULT_ENC      25, ILLI, 0x560000C4, rb3, TEST_DATA, rd7, 0x000	1
-asm	tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S	TEST_FAULT_ENC      26, ILLI, 0x561450C4, rb3, TEST_DATA, rd7, 0x000	1
+asm	tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S	TEST_AR_DUAL        25, clmul.o, rd5, rd6, 0x0000000000000000, 0x0000000000000000, rd7, 0x0123456789ABCDEF, rd7, 0x0123456789ABCDEF, 0x0001040510111415, 0x4041444550515455	1
+asm	tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S	TEST_FAULT_ENC      26, ILLI, 0x560000C4, rb3, TEST_DATA, rd7, 0x000	1
+asm	tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S	TEST_FAULT_ENC      27, ILLI, 0x561450C4, rb3, TEST_DATA, rd7, 0x000	1
 asm	tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S	__CHECK_RD   1, rd2, 0x4041444550515455	1
 asm	tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S	__CHECK_RD   2, rd63, 0x00E13CDD789944A5	1
 asm	tests/inst/04-arith-logic-octa/clmul.o_rrrr_rd.S	__CHECK_RD  20, rd11, 0x01C071B0D110A160	@@ clmulr = 积的 p[126:63]	1
@@ -1968,7 +1977,8 @@ asm	tests/inst/04-arith-logic-octa/rol.o_orrr_rd.S	TEST_AR_ORRR        12, rol.o
 asm	tests/inst/04-arith-logic-octa/rol.o_orrr_rd.S	TEST_AR_ORRR        13, rol.o, rd9, 0x0123456789ABCDEF, rd9, 0x0123456789ABCDEF, rd10, 0x0000000000000008, 0x23456789ABCDEF01	1
 asm	tests/inst/04-arith-logic-octa/rol.o_orrr_rd.S	TEST_AR_ORRR        14, rol.o, rd9, 0x0000000000000025, rd10, 0x0123456789ABCDEF, rd9, 0x0000000000000025, 0x3579BDE02468ACF1	1
 asm	tests/inst/04-arith-logic-octa/rol.o_orrr_rd.S	TEST_AR_ORRR        15, rol.o, rd5, 0x0000000000000000, rd6, 0xA5C396F1DEADBEEF, rd7, 0xFFFFFFFFFFFFFFC1, 0x4B872DE3BD5B7DDF	1
-asm	tests/inst/04-arith-logic-octa/rol.o_orrr_rd.S	TEST_FAULT_ALU3     17, rol.o, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/04-arith-logic-octa/rol.o_orrr_rd.S	TEST_AR_ORRR        17, rol.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xA5C396F1DEADBEEF, rd6, 0xA5C396F1DEADBEEF, 0xDF77D2E1CB78EF56	1
+asm	tests/inst/04-arith-logic-octa/rol.o_orrr_rd.S	TEST_FAULT_ALU3     18, rol.o, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/04-arith-logic-octa/rol.o_orrr_rd.S	__CHECK_RD   1, rd5, 0xB872DE3BD5B7DDF4	1
 asm	tests/inst/04-arith-logic-octa/rol.o_orrr_rd.S	__CHECK_RD   2, rd63, 0xDEADBEEFA5C396F1	1
 asm	tests/inst/04-arith-logic-octa/rol.o_orrr_rd.S	__CHECK_RD  16, rd9, 0x01EFCDAB89674523	1
