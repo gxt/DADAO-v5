@@ -14,7 +14,7 @@
   `cg0–63 × rc0–63` 被**恰好一行**覆盖；行可以覆盖 rc/cg 区间或数组（`[i]`）。
 - `cfx-platform-applicability.tsv`：cfx 级平台适用性（Tiny / Vast / QEMU user），
   以及 reserved cfxha 段（6–14、16–31、34–60）。
-- 检查器：`tools/testcases/integ/check_cfx_coverage.py`（只读上表 + spec/契约，退出码 0/1）；其中 `profile-ranges` 把 `spec/Kaiwu §3` + `contract-see §3` 的 Tiny/Vast 实现范围与本表 `tiny/vast=implemented` 双向比对（少、多、解析失败均红）。
+- 检查器：`tools/testcases/integ/check_cfx_coverage.py`（只读上表 + spec/契约，退出码 0/1）；其中 `profile-ranges` 把 `spec/Kaiwu §3` 与 `contract-see §3` 的 Tiny/Vast 实现范围**分别**与本表 `tiny/vast=implemented` 双向比对——两文档各自少、多、解析失败均红，不取并集（并集会掩盖「单文档缺失、另一文档补偿」的漂移）。
 - `three-way-report.md`：`m20-integ-002` 初版、`m20-integ-005` 随 Vast 新几何
   复核的 QEMU/gem5/RTL × Vast/Tiny 实测报告（覆盖统计、差异清单、不可断言
   复位项的逐类依据）。

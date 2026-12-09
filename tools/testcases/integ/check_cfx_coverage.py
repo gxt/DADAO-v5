@@ -24,8 +24,9 @@ Checks (each has a reachable FAIL path; counts are derived live):
   consistency     implemented on one platform => implemented elsewhere or explicit basis;
                   implemented on no platform => explicit basis on every platform
   sources         every row source resolves to a real spec/contract section + anchor
-  profile-ranges  Kaiwu §3 + contract-see §3 Tiny/Vast implemented cfx sets ==
-                  applicability tiny/vast=implemented (both directions)
+  profile-ranges  Kaiwu §3 and contract-see §3 Tiny/Vast implemented cfx sets
+                  each == applicability tiny/vast=implemented (per document,
+                  both directions; no union)
 
 Exit: 0 = all checks pass; 1 = any check fails; 2 = unreadable input.
 """
@@ -510,11 +511,6 @@ def main() -> int:
     def profile_ranges():
         derived = {name: parse_profile_ranges(name)
                    for name in ("Kaiwu", "contract-see")}
-        # Kaiwu §3 and contract-see §3 are both normative statements of the
-        # test-machine scope; take their union (either may lag on a new cfx)
-        # and require the applicability table to match it exactly.
-        declared = {prof: set().union(*(derived[name][prof] for name in derived))
-                    for prof in ("Tiny", "Vast")}
         matrix = {p: set() for p in ("tiny", "vast")}
         for a in applic:
             ids = [int(x) for x in a["cfxha"].split("-")] if "-" in a["cfxha"] else \
@@ -522,18 +518,27 @@ def main() -> int:
             for p in matrix:
                 if a[p] == "implemented":
                     matrix[p].update(range(ids[0], ids[-1] + 1))
+        # Kaiwu §3 and contract-see §3 are both normative statements of the
+        # test-machine scope.  Compare each document on its own: a union would
+        # hide one document lagging while the other covers the cfx (reviewer F1
+        # on m23-infra-002).
         problems = []
-        for prof, key in (("Tiny", "tiny"), ("Vast", "vast")):
-            got, want = declared[prof], matrix[key]
-            if got != want:
-                problems.append(
-                    f"{key} §3 {fmt_ids(got)} != applicability {fmt_ids(want)} "
-                    f"(missing {fmt_ids(want - got)}, extra {fmt_ids(got - want)}; "
-                    f"Kaiwu={fmt_ids(derived['Kaiwu'][prof])}, "
-                    f"contract-see={fmt_ids(derived['contract-see'][prof])})")
+        labels = {"Kaiwu": "kaiwu", "contract-see": "contract"}
+        for name in ("Kaiwu", "contract-see"):
+            for prof, key in (("Tiny", "tiny"), ("Vast", "vast")):
+                got, want = derived[name][prof], matrix[key]
+                if got != want:
+                    problems.append(
+                        f"{labels[name]}-{key}: §3 {fmt_ids(got)} != "
+                        f"applicability {fmt_ids(want)} "
+                        f"(missing {fmt_ids(want - got)}, extra {fmt_ids(got - want)})")
         if problems:
-            raise Failure(f"{len(problems)} problem(s): " + " | ".join(problems[:3]))
-        return f"tiny={fmt_ids(matrix['tiny'])} vast={fmt_ids(matrix['vast'])}"
+            raise Failure(f"{len(problems)} problem(s): " + " | ".join(problems[:4]))
+        return (f"kaiwu tiny={fmt_ids(derived['Kaiwu']['Tiny'])} "
+                f"vast={fmt_ids(derived['Kaiwu']['Vast'])}; contract tiny="
+                f"{fmt_ids(derived['contract-see']['Tiny'])} vast="
+                f"{fmt_ids(derived['contract-see']['Vast'])}; applicability tiny="
+                f"{fmt_ids(matrix['tiny'])} vast={fmt_ids(matrix['vast'])}")
 
     def partition():
         problems = []
