@@ -8,7 +8,7 @@
 >
 > **定位**：本册是 v5 自定规范，定义 **DADAO-v5 测试机（`kaiwu-tiny` / `kaiwu-vast`）运行环境与 semihosting** 的规范正文——面向 QEMU 机器模型、bootrom 固件、harness 与测试向量。上游 `spec/DADAO-*` 与 `spec/SimRISC-*` 仍为**上游基线**；本册不改其架构语义。
 >
-> **标注约定**：正文中「**测试机约定**」项**无上游 spec 依据**，属 v5 架构自定义；有上游出处的语义给出 `[DADAO-NN §x]`/`[SimRISC-NN §x]` 引用。`cfx0/1/2/3/63` 等实现范围一律为**测试机约定**，不构成对上游 `DADAO-12`/`DADAO-13` 的架构限制。
+> **标注约定**：正文中「**测试机约定**」项**无上游 spec 依据**，属 v5 架构自定义；有上游出处的语义给出 `[DADAO-NN §x]`/`[SimRISC-NN §x]` 引用。`cfx0`/`cfx2`/`cfx3`/`cfx63` 等实现范围一律为**测试机约定**，不构成对上游 `DADAO-12`/`DADAO-13` 的架构限制。
 
 ---
 
@@ -180,7 +180,7 @@ DADAO 定义四种运行模式（两位编码）：`user`（`0b00`）、`jail`�
 
 - **测试机 cfx 实现范围（按 profile）**：
   - **`Kaiwu-Tiny`**：实现 **`cfx_power`（cfx63，启动移交）** 与 **`cfx3`（`hmon`，同步异常向量）**，提供其 cg0–cg7 共有寄存器与异常向量；`cfx_power`（cfx63）用于启动移交（`power → hmon`）。**不实现 `cfx2`（smon）/`cfx32`（pmem）/`cfx4`（ptw）/`cfx5`（cache）/`cfx62`（time）等其它 cfx**。cfx 寄存器访问与 `cfx2rd`/`cfx2rc` 对未实现 cfx ⇒ `CFXREG`；非 semihosting 的 `trap cfx_hmon`（`cfxha=3`，`immu18[17:8] != 0x3FF`）按 `DADAO-12 §5.2` 进入 hmon 向量（`CFXTRAP`）；`trap`/`escape` 到未实现 cfx ⇒ `ILLI`（进入 hmon 向量，见 `§4.4`）。**semihosting 判定 = `cfxha == 3`（`cfx_hmon`）且 `immu18[17:8] == 0x3FF`（`§5.1`）**。
-  - **`Kaiwu-Vast`**：实现 **`cfx0`/`cfx1`/`cfx2`/`cfx3`/`cfx63`**（`umon`/`jmon`/`smon`/`hmon`/`power`）以及 **`cfx4`（`ptw`）的 PTW/TLB 寄存器**（`cfx_ptw_ptbr`、`cfx_ptw_enable`、`cfx_ptw_tlb_*`）、**页表步进**、**TLB 命中/填充/失效**与 **A/D 回写**（`DADAO-12 §2.2`、`§4.5`）；并实现 **`cfx32`（`pmem`）的 8 KiB SRAM 与 `cg15` DMA**（`DADAO-12 §2.1`、`§4.8`）、**`cfx5`（`cache`）的寄存器与维护命令**（`DADAO-12 §4.6`；本机约定见 `§3.2`）、**`cfx15`（`hart`）的单 hart 定时器与 `cg16` 中断面**、**`cfx61`（`uart`）的 UART32/UART33 与 `cg16` 中断面**、**`cfx62`（`time`）的全局时钟**（`DADAO-12 §4.7`/`§4.9`/`§4.10`）。各已实现 cfx（`cfx0` 除外）的 SRAM 几何与内部布局按 `§1.1`。
+  - **`Kaiwu-Vast`**：实现 **`cfx0`/`cfx2`/`cfx3`/`cfx63`**（`umon`/`smon`/`hmon`/`power`）以及 **`cfx4`（`ptw`）的 PTW/TLB 寄存器**（`cfx_ptw_ptbr`、`cfx_ptw_enable`、`cfx_ptw_tlb_*`）、**页表步进**、**TLB 命中/填充/失效**与 **A/D 回写**（`DADAO-12 §2.2`、`§4.5`）；并实现 **`cfx32`（`pmem`）的 8 KiB SRAM 与 `cg15` DMA**（`DADAO-12 §2.1`、`§4.8`）、**`cfx5`（`cache`）的寄存器与维护命令**（`DADAO-12 §4.6`；本机约定见 `§3.2`）、**`cfx15`（`hart`）的单 hart 定时器与 `cg16` 中断面**、**`cfx61`（`uart`）的 UART32/UART33 与 `cg16` 中断面**、**`cfx62`（`time`）的全局时钟**（`DADAO-12 §4.7`/`§4.9`/`§4.10`）。各已实现 cfx（`cfx0` 除外）的 SRAM 几何与内部布局按 `§1.1`。**不实现 `cfx1`（`jmon`）**——用户 2026-11-29 裁定；`jail` 两 profile 均不启用，故 `jail` 目标无 monitor、`escape` 的目标模式为 `jail` ⇒ `CFXESC`，`cfx1` 的寄存器访问与 `cfx2rd`/`cfx2rc` ⇒ `CFXREG`。
   - 上述范围为**测试机约定**（控制首版成本），**不构成对上游 `DADAO-12`/`DADAO-13` 架构的 cfx 数量/编号限制**。[DADAO-12 §1. 运行模式与核芯功能扩展]
 - **测试机 `cfx_pmem` DMA 约定（仅 Vast）**：DMA 只在 `cfx_pmem` SRAM 与物理存储器之间搬运，异步完成（软件须轮询 `dma_status.BUSY`，或使用 `cg16 rc16` mask / `rc17` pending / `rc18` ack 中断面）；DMA 可读 RAM 与 boot ROM、只可写 RAM，其余 PA 属 `PA_FAULT`；`PMEM_DMA` 的源身份 = `cfx_pmem` 的 cfxha 32（**不占 `excp_cause_id`**），统一在本 hart 的 `cfx_hart`（cfxha 15，单 hart）执行异步进入。[DADAO-12 §4.8 cfx_pmem - physical memory management]
 - 对**不存在**的核芯功能扩展（其 cfx 寄存器）的访问触发 **`CFXREG`**；reserved cfxha（集见 `§1.2`）的 `trap`/`escape`/`cfx2rd`/`cfx2rc` 仍按 `§1.2`/`§5` 触发当前运行模式 monitor 的 `ILLI`（口径见本节「两条互斥口径」）。[DADAO-22 §3. 系统信息（smon）][DADAO-12 §5. 异常进入与异常退出]
@@ -606,7 +606,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 | `0xC0`–`0xFF` | monitor | `bit7=1, bit6=1, bit5:4=运行模式, bit3:0=异常位索引` | 当前运行模式 monitor 的同步异常退出码 |
 
 - **guest 段编码**：PASS 只有 `0x00` 一个值；FAIL 取 `0x01`–`0x7F`，值即**失败点序号**（1–127）——一个测试镜像内最多 127 个检查点，哪个检查点失败就报它的号。
-- **monitor 段编码**：`bit5:4` 为运行模式——`user`=`00`、`jail`=`01`、`supv`=`10`、`hypv`=`11`；当前运行模式对应 monitor：`user→cfx0`（`umon`）、`jail→cfx1`（`jmon`）、`supv→cfx2`（`smon`）、`hypv→cfx3`（`hmon`）。[DADAO-12 §5.2 异常进入流程]
+- **monitor 段编码**：`bit5:4` 为运行模式——`user`=`00`、`jail`=`01`、`supv`=`10`、`hypv`=`11`；当前运行模式对应 monitor：`user→cfx0`（`umon`）、`jail→cfx1`（`jmon`）、`supv→cfx2`（`smon`）、`hypv→cfx3`（`hmon`）（本机两 profile 均不启用 `jail`，且 Vast 不实现 `cfx1` ⇒ `jail→cfx1` 不可达，见 `§3`）。[DADAO-12 §5.2 异常进入流程]
 - **monitor 段异常位索引（11 项）**：`bit3:0` 取 DADAO 异常位索引，逐项如下；每行使用 `0xC0`–`0xFF` 的 monitor 范围。
 
 | 位索引 | 范围 | 位域 | 含义 |
@@ -636,6 +636,8 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期，再于其上方新开空 `-rc` 段。
 
 ### 0.4.11（未发布）
+
+- **`Kaiwu-Vast` 实现范围移除 `cfx1`（`jmon`）（内容改，版本仍 0.4.11）**：「测试机 cfx 实现范围」的 Vast 条目由 `cfx0/1/2/3/63` 改为 `cfx0/2/3/63`，并明确**不实现 `cfx1`（`jmon`）**（用户 2026-11-29 裁定）——`jail` 两 profile 均不启用，`jail` 目标无 monitor ⇒ `CFXESC`，`cfx1` 的寄存器访问与 `cfx2rd`/`cfx2rc` ⇒ `CFXREG`；「monitor 段编码」的 `jail→cfx1` 行注记不可达。与 QEMU/RTL/`tests/data/cfx` 矩阵的 `cfx1 = not-applicable` 一致；版本号不变。
 
 - **BootROM 镜像删除镜像段表、改构建期段常量（内容改，版本仍 0.4.11）**：`Kaiwu-Tiny` 与 `Kaiwu-Vast` 的 BootROM 镜像改为 **flat 段按 8 字节对齐顺序拼接**——Tiny = `power` + `hmon`，Vast = `power` + `hmon` + `smon`；各段由 `objcopy` 等工具从链接产物导出，段偏移与段大小由构建器计算并以 `--defsym` / 常量头写入加载代码，运行期不解析任何表或镜像头。删除原镜像段表整节、Tiny 布局中的表项与保留尾、以及 Vast 布局的表/载荷偏移表述；新增两 profile 共用的段拼接契约与构建期容量断言。hmon SRAM 内部分区、`power → hmon` 移交与放核握手语义不变。用户 2026-12-09 裁定。
 
