@@ -22,6 +22,8 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
+| m21-gem5-008 | 4 h | gem5 Minor SE 完整度：libc-test 337 + llvm-ts 30 + embench/ansibench（并行 009） |
+| m21-gem5-009 | 4 h | gem5 Minor FS Tiny 完整度：275 inst 镜像（并行 008） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
