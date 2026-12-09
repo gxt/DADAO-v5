@@ -22,14 +22,14 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
-| m21-gem5-013 | 4–6 h | SE 未对齐访问 MALIGN 投递（faults.hh:81 panic；P1） |
-| m21-testcases-004 | 1–2 h | 其它 3 个 driver（embench/llvm-ts）全域 `FAULT_NAMES` 收缩（ISS-m21-010） |
 | m21-gem5-014 | 3–5 h | FS semihosting 写方向可见性（ISS-m21-011；010 只做读 overlay） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-gem5-013 | 2026-12-09 20:35 | 4–6 h | SE 未对齐访问 MALIGN 投递（faults.hh:81 panic；P1） |
+| m21-testcases-004 | 2026-12-09 20:35 | 1–2 h | 其它 3 个 driver（embench/llvm-ts）全域 `FAULT_NAMES` 收缩 |
 
 ## 已验证
 
