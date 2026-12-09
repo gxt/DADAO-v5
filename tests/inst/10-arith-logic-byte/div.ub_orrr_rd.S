@@ -61,11 +61,15 @@
 	@@ rd0 作源 C（读出 0）：0 ÷ 1 = 0
 	TEST_AR_ORRR        14, div.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0x0000000000000000
 
+	@@ ---- same source（同寄存器同值 c==d）----
+	@@ 0x5A ÷ 0x5A = 1（同源同值，取非 0、非边界值 0x5A）
+	TEST_AR_ORRR        15, div.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x000000000000005A, rd6, 0x000000000000005A, 0x0000000000000001
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ legality（dst_rd0）：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     15, div.ub, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     16, div.ub, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

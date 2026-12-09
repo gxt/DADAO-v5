@@ -29,12 +29,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m20-testcases-074 | 2026-12-09 20:18 | 2–3 h | 同源寄存器用例：册 02-reg-copy 8 + 04 2（10 文件） |
-| m20-testcases-076 | 2026-12-09 20:18 | 1.5–2 h | 同源寄存器用例：册 10-arith-logic-byte（4 文件） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-076 | 2026-12-09 20:44 | 10-byte 4 个同源寄存器用例（div/rem sb/ub） |
 | m20-testcases-075 | 2026-12-09 20:42 | 07 浮点 10 个同源寄存器用例（fofma/ftfma/max/min/rem/sub） |
 | m20-testcases-073 | 2026-12-09 20:14 | inst 同源寄存器覆盖检测器（113 组 / 24 reg 缺口 / 2 imm / 4 note） |
 | m20-testcases-072 | 2026-12-09 17:55 | 七轮 FAIL/BLOCKED triage：test-stat/死 claim/should_fail 修复，11 条声明 + gem5 libc 4 known-fail |
