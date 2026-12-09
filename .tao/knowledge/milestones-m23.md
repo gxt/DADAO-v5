@@ -50,6 +50,7 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m23-linux-001 | 2026-12-09 14:21 | 24–40 h | 内核 cfx_blk 块设备驱动：INFO/读写/错误/defconfig（QEMU+gem5 Vast） |
+| m23-testcases-003 | 2026-12-09 15:19 | 1–2 h | BootROM hmon_k0_vast.S 向 smon 开放 cfx_blk（内核驱动前置） |
 
 ## 已验证
 
