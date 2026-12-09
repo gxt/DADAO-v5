@@ -50,12 +50,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m23-infra-002 | 2026-12-09 18:23 | 2–4 h | profile 实现范围门控：Kaiwu/contract-see ↔ 矩阵 applied 集合 |
-| m23-testcases-004 | 2026-12-09 18:23 | 1–2 h | cfx-coverage 快照定位：历史标注 vs 按当前 master 重生成 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-testcases-004 | 2026-12-09 18:36 | cfx-coverage 快照定位：标注历史快照（基线 ebee64362） |
 | m23-spec-004 | 2026-12-09 18:12 | Vast 的 cfx1/jmon 实现范围对齐（Kaiwu §3 + contract-see §3） |
 | m23-linux-001 | 2026-12-09 17:43 | 内核 cfx_blk 块设备驱动：INFO/读写/错误/defconfig（QEMU+gem5 Vast） |
 | m23-testcases-003 | 2026-12-09 16:22 | BootROM hmon_k0_vast.S 向 smon 开放 cfx_blk（内核驱动前置） |
