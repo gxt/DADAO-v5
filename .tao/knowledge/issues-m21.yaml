@@ -155,3 +155,14 @@
     【P3】Minor 两套 pending-store 辅助（`overlayPendingStores`/`hasPendingStores`）三队列遍历重复；
     SE semihosting 写方向当前不可达未门控；FS field trace 激活时写方向 retry 走 `fieldTraceAbort` 丢记录。
     三项合并记录、无任务。
+
+- id: ISS-m21-017
+  scope:
+  - testcases
+  milestone: M21
+  status: open
+  title: >-
+    【P2】`tests/shared/signature.py:78 fault_name` 仍对 0x80–0xBF 全域造 `CFX<..>`，活调用方
+    `run_ansibench_tiny.py:492`、`run_picolibc_clock_probe.py:246`。另记 005 观察：三 e2e 的
+    `guest_signal_death` 证据源在 qemu 下恒无，靠 `128<rc<=192` 兜底，将来接 gem5 需改 sim log。
+    跟进：`m21-testcases-007`。
