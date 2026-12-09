@@ -2,7 +2,7 @@
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`ADR-0069`（wuqing 微架构，Proposed）；`docs/core-implementation-tiers.md §2`（wuqing 定义）
+**依赖**：`ADR-0069`（wuqing 微架构，Accepted 2026-12-10）；`docs/core-implementation-tiers.md §2`（wuqing 定义）
 **可并行分片**：否（单一规格文档，单写者）
 **预估**：4–6 h（无同类、粗估；纯设计文档，不涉及 RTL 编码）
 **档位**：大改（复核 ≤60 min）
@@ -18,7 +18,7 @@
 
 ## 范围（只出规格，不写 RTL）
 
-1. 写出 **F1/F2/IBuf/ID/EX/MEM/WB 五级划分**（参考 Rocket 的 fetch1/fetch2/decode/execute/memory/writeback，逐级列职责、入/出寄存器、控制信号）。
+1. 写出 **F1/F2/IBuf/ID/EX/MEM/WB 五级划分**（参考 Rocket 的 fetch1/fetch2/decode/execute/memory/writeback，逐级列职责、入/出寄存器、控制信号）；初版**关分支预测器**、**单发射宽度 1**（参数化，可扩多发射，`ADR-0069` D2）。
 2. 列出 **DADAO 差异**（相对 Rocket 的结构差异，逐条写明语义来源）：
    - 四组寄存器：`rd`/`rb`/`rf` 为 **2R1W**、`ra` 为 **1R1W**（环形 + 隐藏 base，`ADR-0012` D7.5）；
    - `rrrr` 双目的（128 位双写）与 `ldm`/`stm` 多元素多写回的**写回队列**（一次退休多目的）；
@@ -26,7 +26,9 @@
    - **大端**取指/访存；**16 位立即数**分片（`immu18`/`imms18`/`immu6` 等）；
    - **RAS 是架构状态**（`ra` 组 + `call`/`ret` 的硬件栈与 MemRAS，`spec/SimRISC-00 §2.4`）；
    - **Tiny 无 cache/MMU**（SRAM 主存，`contracts/machine.yaml`）；
-   - **多周期单元 scoreboard**（除法/FP 除开方/乘等长延迟单元的发射-完成握手，参考 wuming 的 `WumingMul`/`WumingDiv`/`fpSlow` 形态）。
+   - **多周期单元 scoreboard**（除法/FP 除开方/乘等长延迟单元的发射-完成握手，参考 wuming 的 `WumingMul`/`WumingDiv`/`fpSlow` 形态）；
+   - **首期含 FPU**（`rf` 组 + FP 运算单元，wuming 已实现，`ADR-0069` D5）；
+   - **`cfx2rd`/`cfx2rc` 首期按 `ADR-0053` 组合读 + 由 wuqing 写回**（M22 request/done 握手后置，`ADR-0069` D3）。
 3. 写清**与 Rocket 的对应关系**（哪一级对哪一级、哪些 Rocket 部件被替换/删除、哪些 DADAO 特有——只结构参考，不复制代码）。
 4. 写清**频率预算**：50/100 MHz 下的关键路径与切段点（参照 M19 的 100 MHz 时序族收敛结论：`qHead→memData` 主族、译码/写回/入口切段）。
 
@@ -48,11 +50,13 @@
 
 只写规格文档（`docs/core-wuqing-microarch.md` + 本任务书）；不写 RTL/generator 代码；不改 `spec/`、`contracts/`、`Makefile`；Rocket 参考只读（`.cache/refs/**` 不写回、不复制代码）。
 
-## 待裁定
+## 已确认（2026-12-10，`ADR-0069` D2–D5）
 
-- **T1**：wuqing 首期是否带分支预测器（Rocket 有 BP；建议初版静态/关，与 Minor 初版关 BP 对齐——`ADR-0068` D1）。
-- **T2**：发射宽度参数化从 1 起步（`core-implementation-tiers.md §2` 已定单发射→可扩多发射），规格是否预留宽度参数（建议预留）。
-- **T3**：多周期单元 scoreboard 是否复用 wuming 的 `WumingMul`/`WumingDiv`/`fpSlow` 形态，还是为流水线重写（结构参考，不复制代码）。
+- 五级 F1/F2/IBuf/ID/EX/MEM/WB；初版**关分支预测器**、**单发射宽度 1**（参数化，可扩多发射）——D2。
+- Gewu 边界：`cfx2rd`/`cfx2rc` 首期**按 `ADR-0053` 组合读 + 由 wuqing 写回**；M22 request/done 握手后置——D3。
+- 频率：保 50 MHz、冲 100 MHz；100 MHz 切段沿用 M19 结论（`qHead→memData` 主族、译码/写回/入口切段）——D4。
+- 首期只 Tiny（无 cache/MMU）、**含 FPU**（`rf` 组 + FP 运算单元，wuming 已实现）——D5。
+- （多周期单元 scoreboard 复用 wuming `WumingMul`/`WumingDiv`/`fpSlow` 形态 vs 流水线重写，属规格内设计决策，非用户裁定。）
 
 ## 完成区
 
