@@ -1,8 +1,8 @@
 diff --git a/src/cpu/minor/lsq.hh b/src/cpu/minor/lsq.hh
-index e30a615..15d1294 100644
+index e30a615..d29631a 100644
 --- a/src/cpu/minor/lsq.hh
 +++ b/src/cpu/minor/lsq.hh
-@@ -730,6 +730,16 @@ class LSQ : public Named
+@@ -730,6 +730,25 @@ class LSQ : public Named
      /** Return the raw-bindable port */
      MinorCPU::MinorCPUPort &getDcachePort() { return dcachePort; }
  
@@ -15,6 +15,15 @@ index e30a615..15d1294 100644
 +     *  to it and this is the visibility bridge for them. */
 +    void overlayPendingStores(Addr addr, uint8_t *data, size_t size,
 +                              ThreadID tid) const;
++
++    /** Does thread `tid` still have a store somewhere in the pipeline's
++     *  queues (not yet issued, or issued but not yet acknowledged by the
++     *  memory system)?  A functional access only sees what has reached
++     *  memory, so a caller that must observe program order (an in-core
++     *  syscall) has to wait until this is false: an earlier store still
++     *  queued here would otherwise write back *after* the functional access
++     *  and undo it. */
++    bool hasPendingStores(ThreadID tid) const;
 +
      void minorTrace() const;
  };

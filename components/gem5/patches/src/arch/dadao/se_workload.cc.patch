@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..8a9fc36
+index 0000000..cd7b4f6
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,7462 @@
+@@ -0,0 +1,7480 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -46,6 +46,7 @@ index 0000000..8a9fc36
 +#include "base/intmath.hh"
 +#include "base/loader/elf_object.hh"
 +#include "base/logging.hh"
++#include "cpu/minor/cpu.hh"
 +#include "cpu/thread_context.hh"
 +#include "mem/se_translating_port_proxy.hh"
 +#include "sim/core.hh"
@@ -6687,6 +6688,23 @@ index 0000000..8a9fc36
 +{
 +    auto *process = dynamic_cast<DadaoISA::Process *>(tc->getProcessPtr());
 +    fatal_if(process == nullptr, "DADAO SE: syscall on a non-DADAO process");
++
++    // Guest memory is reached through functional accesses (translating port
++    // proxies), which only see what has already reached memory.  An in-order
++    // pipeline (Minor) has executed the guest stores that set a syscall's
++    // buffers up -- musl zeroes the struct right before statfs -- but a
++    // queued store writes back *after* the functional access and undoes it
++    // (statvfs read f_bsize/f_blocks as 0, m21-gem5-012), and a functional
++    // read would miss the data just stored.  Re-execute the trap until this
++    // thread has no store left in flight, so the functional path sees
++    // program order; the same visibility gap the FS semihosting overlay
++    // closes in the other direction (m21-gem5-010).
++    if (auto *minor = dynamic_cast<MinorCPU *>(tc->getCpuPtr());
++        minor != nullptr &&
++        minor->hasPendingStores(static_cast<ThreadID>(tc->threadId()))) {
++        syscallRetry = true;
++        return; // re-execute the trap (SyscallRetryFault, see inst.cc)
++    }
 +
 +    // Statistics only; the base implementation does no dispatch.
 +    process->gem5::Process::syscall(tc);

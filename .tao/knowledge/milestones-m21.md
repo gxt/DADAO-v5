@@ -24,17 +24,18 @@
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
 | m21-gem5-013 | 4–6 h | SE 未对齐访问 MALIGN 投递（faults.hh:81 panic；P1） |
 | m21-testcases-004 | 1–2 h | 其它 3 个 driver（embench/llvm-ts）全域 `FAULT_NAMES` 收缩（ISS-m21-010） |
+| m21-gem5-014 | 3–5 h | FS semihosting 写方向可见性（ISS-m21-011；010 只做读 overlay） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-gem5-012 | 2026-12-09 19:17 | 2–4 h | Minor SE `statvfs` 失败（f_bsize/f_blocks=0；atomic 通过；P1） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-012 | 2026-12-09 20:34 | Minor SE `statvfs`：syscallRetry 等 pending store；337 308/8/5/16（仅 statvfs fail→pass） |
 | m21-testcases-003 | 2026-12-09 19:57 | libc driver `FAULT_NAMES`/`rc>128`：`popen` 141→signal 13；CFX 例保持；337 分类对照 |
 | m21-gem5-011 | 2026-12-09 19:16 | Minor LR/SC 走 LSQ：`atomic_rmw` 120 B；275 镜像三 CPU 各 275/275（196 sig0=0） |
 | m21-gem5-008 | 2026-12-09 17:58 | Minor SE：libc 307/9/1/20、llvm 20/10、embench 24/14、ansibench 0/6；7 条 issue 已落账 |

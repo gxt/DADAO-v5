@@ -1,5 +1,5 @@
 diff --git a/src/cpu/minor/lsq.cc b/src/cpu/minor/lsq.cc
-index 4b31b26..b32d6fa 100644
+index 4b31b26..44bf0fd 100644
 --- a/src/cpu/minor/lsq.cc
 +++ b/src/cpu/minor/lsq.cc
 @@ -37,6 +37,8 @@
@@ -11,7 +11,7 @@ index 4b31b26..b32d6fa 100644
  #include <iomanip>
  #include <sstream>
  
-@@ -1669,6 +1671,52 @@ LSQ::pushFailedRequest(MinorDynInstPtr inst)
+@@ -1669,6 +1671,78 @@ LSQ::pushFailedRequest(MinorDynInstPtr inst)
      requests.push(request);
  }
  
@@ -59,6 +59,32 @@ index 4b31b26..b32d6fa 100644
 +        overlay(request);
 +    for (const auto &request : requests.elements())
 +        overlay(request);
++}
++
++bool
++LSQ::hasPendingStores(ThreadID tid) const
++{
++    auto pending = [tid](LSQRequestPtr request) {
++        if (request == nullptr || request->isLoad || request->skipped)
++            return false;
++        if (!request->inst || request->inst->id.threadId != tid)
++            return false;
++        return true;
++    };
++
++    /* A store in the store buffer has been issued but the slot only goes
++     * away with the memory system's response, so an entry here means the
++     * write may still land after a functional access. */
++    for (const auto &request : storeBuffer.slots)
++        if (pending(request))
++            return true;
++    for (const auto &request : transfers.elements())
++        if (pending(request))
++            return true;
++    for (const auto &request : requests.elements())
++        if (pending(request))
++            return true;
++    return false;
 +}
 +
  void

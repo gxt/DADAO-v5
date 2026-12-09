@@ -1,8 +1,8 @@
 diff --git a/src/cpu/minor/cpu.hh b/src/cpu/minor/cpu.hh
-index 2d31dbb..649dabb 100644
+index 2d31dbb..102c861 100644
 --- a/src/cpu/minor/cpu.hh
 +++ b/src/cpu/minor/cpu.hh
-@@ -131,6 +131,15 @@ class MinorCPU : public BaseCPU
+@@ -131,6 +131,21 @@ class MinorCPU : public BaseCPU
  
      ~MinorCPU();
  
@@ -14,6 +14,12 @@ index 2d31dbb..649dabb 100644
 +     *  in-core semihosting call) must go through this hook. */
 +    void overlayExecutedStores(Addr paddr, uint8_t *data, size_t size,
 +                               ThreadID tid) const;
++
++    /** Is a store of thread `tid` still queued in this CPU's pipeline (not
++     *  yet issued, or issued but not yet acknowledged)?  While it is, a
++     *  functional write can be undone by the store's later write-back and a
++     *  functional read can miss it. */
++    bool hasPendingStores(ThreadID tid) const;
 +
    public:
      /** Starting, waking and initialisation */
