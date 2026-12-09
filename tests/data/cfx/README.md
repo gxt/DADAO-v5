@@ -12,7 +12,7 @@
 - `cfx-register-matrix.tsv`：寄存器行矩阵。每个**非 reserved cfxha**（11 个）的
   `cg0–63 × rc0–63` 被**恰好一行**覆盖；行可以覆盖 rc/cg 区间或数组（`[i]`）。
 - `cfx-platform-applicability.tsv`：cfx 级平台适用性（Tiny / Vast / QEMU user），
-  以及 reserved cfxha 段（6–14、16–31、33–60）。
+  以及 reserved cfxha 段（6–14、16–31、34–60）。
 - 检查器：`tools/testcases/integ/check_cfx_coverage.py`（只读上表 + spec/契约，退出码 0/1）。
 - `three-way-report.md`：`m20-integ-002` 初版、`m20-integ-005` 随 Vast 新几何
   复核的 QEMU/gem5/RTL × Vast/Tiny 实测报告（覆盖统计、差异清单、不可断言
@@ -106,7 +106,7 @@
   见待裁定。`cfx1` 的 `arch` 仍为 `implemented`（`DADAO-12` 定义了该 cfx），但
   当前三平台均不实现，属“spec 定义、无测试机实现”的显式状态。
 - **QEMU user**：全部不适用（`machine#user` / `exec-envs#user`）。
-- **reserved cfxha**（6–14、16–31、33–60）：无寄存器面，四类指令 ⇒ `ILLI`。
+- **reserved cfxha**（6–14、16–31、34–60）：无寄存器面，四类指令 ⇒ `ILLI`。
 
 ## 用法
 

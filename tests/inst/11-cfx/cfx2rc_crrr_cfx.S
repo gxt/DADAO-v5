@@ -92,7 +92,7 @@
 	__TEST_END
 
 	@@ ---- 故障例（同镜像故障链）----
-	@@ reserved cfxha ⇒ ILLI（编号 6/16 分属两个保留段；33..60 为 0.8.1 的保留带）
+	@@ reserved cfxha ⇒ ILLI（编号 6/16 分属两个保留段；34..60 为当前保留带（33 = cfx_blk 已分配））
 	TEST_FAULT_ENC  15, ILLI,   0x7B183105, rb12, TEST_DATA, rd11, 0
 	TEST_FAULT_ENC  16, ILLI,   0x7B403105, rb12, TEST_DATA, rd11, 0
 

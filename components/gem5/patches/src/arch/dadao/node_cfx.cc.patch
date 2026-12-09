@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/node_cfx.cc b/src/arch/dadao/node_cfx.cc
 new file mode 100644
-index 0000000..236abea
+index 0000000..2a70951
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.cc
 @@ -0,0 +1,2051 @@
@@ -273,7 +273,7 @@ index 0000000..236abea
 +nodeCfxReserved(uint64_t cfxha)
 +{
 +    return (cfxha >= 6 && cfxha <= 14) || (cfxha >= 16 && cfxha <= 31) ||
-+           (cfxha >= 33 && cfxha <= 60);
++           (cfxha >= 34 && cfxha <= 60);
 +}
 +
 +void

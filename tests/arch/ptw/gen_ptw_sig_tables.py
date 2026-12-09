@@ -287,7 +287,7 @@ def opcode_word(ident: str, **fields) -> int:
 def _spec_reserved_ranges() -> set:
     """`spec/DADAO-12` 的 reserved cfxha 集合（三处出现必须同集合）。
 
-    形如 `reserved 核芯功能扩展（6-14、16-31、33-60）` 与
+    形如 `reserved 核芯功能扩展（6-14、16-31、34-60）` 与
     `reserved（`6–14`、…）`（连字符有 ASCII `-` 与 en dash `–` 两种写法）。
     """
     text = (_REPO / ptw_geometry.SPEC).read_text(encoding="utf-8")
@@ -314,22 +314,28 @@ def _spec_reserved_ranges() -> set:
 def _legal_cfxha(op: dict) -> set:
     """`op` 的 `legality` 里 `cfxha` 项 ⇒ 合法 cfxha 集合（0..63）。
 
-    只支持本册用到的三种比较（`<=`/`==`/`>=`）与 `||` 连接；遇到别的形态即失败
-    （不猜）。
+    支持本册用到的形态：`<=`/`==`/`>=` 单比较，以及 `cfxha >= lo && cfxha <= hi`
+    区间（`||` 连接，可带外层括号）；遇到别的形态即失败（不猜）。
     """
     preds = []
     for rule in op.get("legality") or []:
         for leg in str(rule).split("||"):
-            leg = leg.strip()
+            leg = leg.strip().strip("()").strip()
             if not leg.startswith("cfxha"):
                 continue
             m = re.fullmatch(r"cfxha\s*(<=|==|>=)\s*(\d+)", leg)
-            if not m:
-                raise SystemExit("gen_ptw_sig_tables: legality %r 不支持" % leg)
-            opnd, value = m.group(1), int(m.group(2))
-            preds.append({"<=": lambda v, n=value: v <= n,
-                          ">=": lambda v, n=value: v >= n,
-                          "==": lambda v, n=value: v == n}[opnd])
+            if m:
+                opnd, value = m.group(1), int(m.group(2))
+                preds.append({"<=": lambda v, n=value: v <= n,
+                              ">=": lambda v, n=value: v >= n,
+                              "==": lambda v, n=value: v == n}[opnd])
+                continue
+            rng = re.fullmatch(r"cfxha\s*>=\s*(\d+)\s*&&\s*cfxha\s*<=\s*(\d+)", leg)
+            if rng:
+                lo, hi = int(rng.group(1)), int(rng.group(2))
+                preds.append(lambda v, a=lo, b=hi: a <= v <= b)
+                continue
+            raise SystemExit("gen_ptw_sig_tables: legality %r 不支持" % leg)
     if not preds:
         raise SystemExit("gen_ptw_sig_tables: legality 里没有 cfxha 项")
     return {v for v in range(64) if any(p(v) for p in preds)}
@@ -338,7 +344,7 @@ def _legal_cfxha(op: dict) -> set:
 def reserved_cfxha() -> int:
     """reserved `cfxha` 的最小值；spec 与 `contracts/opcodes.yaml` 双向互校。
 
-    `spec/DADAO-12`：reserved = `6–14`、`16–31`、`33–60`；
+    `spec/DADAO-12`：reserved = `6–14`、`16–31`、`34–60`；
     `contracts/opcodes.yaml` 的 `trap_ciii_cfx.legality`：合法 = `cfxha <= 5 ||
 cfxha == 15 || cfxha == 32 || cfxha >= 61`。两份来源在 0..63 上必须给出同一个
     保留集合，否则现场失败。

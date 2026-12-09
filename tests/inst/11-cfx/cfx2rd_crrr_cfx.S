@@ -1,5 +1,5 @@
 @@ id：cfx2rd_crrr_cfx.S — cfx2rd crrr
-@@ 语义：rdHD ← cfx_<cfxHA>_cgHB_rcHC（cfx 寄存器 → rd 寄存器组；`spec/SimRISC-11`） 目标 cfx 为 reserved（6–14、16–31、33–60）⇒ ILLI；目标为已分配但本 profile 未实现的 cfx（Tiny：cfx0/1/2/4/5/32/33/34…）或已实现 cfx 的未定义/只写 cg·rc ⇒ CFXREG （`spec/Kaiwu`；`contracts/legality_rules.yamlencode_cfx_reserved`）。
+@@ 语义：rdHD ← cfx_<cfxHA>_cgHB_rcHC（cfx 寄存器 → rd 寄存器组；`spec/SimRISC-11`） 目标 cfx 为 reserved（6–14、16–31、34–60）⇒ ILLI；目标为已分配但本 profile 未实现的 cfx（Tiny：cfx0/1/2/4/5/32/33/34…）或已实现 cfx 的未定义/只写 cg·rc ⇒ CFXREG （`spec/Kaiwu`；`contracts/legality_rules.yamlencode_cfx_reserved`）。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 被读寄存器取 Tiny 已实现的 cfx3(hmon)/cfx63(power) 的 cg3/cg4/cg6（`spec/Kaiwu`）； 期望值按 `spec/DADAO-12`、与 `spec/Kaiwu` 的地址图内联
 @@ cfx 共有寄存器 cg0–cg2、cg4 rc4/rc5（cause id/info）、 cg5（出口意图）、cg7（配置/计数/scratch）、cg15 rc2（`cfx_<monitor>_async_intr_mask`，

@@ -273,7 +273,7 @@ def probe_table():
     # --- 保留面（arch-umon-013）-----------------------------------------
     for cfx in (16, 17, 18):
         add("reserved_cfx%d" % cfx, cfx, "cr", why="保留集采样")
-    for cfx in (6, 14, 31, 33, 60):
+    for cfx in (6, 14, 31, 34, 60):
         add("reserved_boundary_cfx%d" % cfx, cfx, "cw",
             why="保留集边界采样")
     table.append(("hb_bit12", 0, 1, 0, 0, "hb = immu18[12] = 1（非 0）"))

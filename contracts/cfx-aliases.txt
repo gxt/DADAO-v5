@@ -7,7 +7,7 @@
 #          reg    <name> <cfxha> <cg> <rc-base> <rc-count> [canonical]
 #          array  <name-base> <cfxha> <cg> <rc-base> <count> <stride> [canonical]
 # Read at run time from <exe-dir>/../share/dadao/cfx-aliases.txt (or $DADAO_CFX_ALIAS_FILE / --dadao-cfx-alias=).
-# scalars=11 regs=1220
+# scalars=12 regs=1343
 scalar cfx_umon 0 canonical
 scalar cfx_jmon 1 canonical
 scalar cfx_smon 2 canonical
@@ -16,6 +16,7 @@ scalar cfx_ptw 4 canonical
 scalar cfx_cache 5 canonical
 scalar cfx_hart 15 canonical
 scalar cfx_pmem 32 canonical
+scalar cfx_blk 33 canonical
 scalar cfx_uart 61 canonical
 scalar cfx_time 62 canonical
 scalar cfx_power 63 canonical
@@ -432,6 +433,69 @@ reg cfx_pmem_dma_status 32 15 4 1 canonical
 reg cfx_pmem_dma_mask 32 16 16 1 canonical
 reg cfx_pmem_dma_pending 32 16 17 1 canonical
 reg cfx_pmem_dma_ack 32 16 18 1 canonical
+reg cfx_blk_user_cfxtrap 33 0 0 1 canonical
+reg cfx_blk_user_cfxmem 33 0 1 1 canonical
+reg cfx_blk_user_cfxreg 33 0 2 1 canonical
+reg cfx_blk_user_cfxexe 33 0 3 1 canonical
+reg cfx_blk_user_switch_run_mode 33 0 14 1 canonical
+reg cfx_blk_user_excp_vector 33 0 15 1 canonical
+reg cfx_blk_jail_cfxtrap 33 1 0 1 canonical
+reg cfx_blk_jail_cfxmem 33 1 1 1 canonical
+reg cfx_blk_jail_cfxreg 33 1 2 1 canonical
+reg cfx_blk_jail_cfxexe 33 1 3 1 canonical
+reg cfx_blk_jail_switch_run_mode 33 1 14 1 canonical
+reg cfx_blk_jail_excp_vector 33 1 15 1 canonical
+reg cfx_blk_supv_cfxtrap 33 2 0 1 canonical
+reg cfx_blk_supv_cfxmem 33 2 1 1 canonical
+reg cfx_blk_supv_cfxreg 33 2 2 1 canonical
+reg cfx_blk_supv_cfxexe 33 2 3 1 canonical
+reg cfx_blk_supv_switch_run_mode 33 2 14 1 canonical
+reg cfx_blk_supv_excp_vector 33 2 15 1 canonical
+reg cfx_blk_hypv_cfxtrap 33 3 0 1 canonical
+reg cfx_blk_hypv_cfxmem 33 3 1 1 canonical
+reg cfx_blk_hypv_cfxreg 33 3 2 1 canonical
+reg cfx_blk_hypv_cfxexe 33 3 3 1 canonical
+reg cfx_blk_hypv_cg_reg_deleg 33 3 12 1 canonical
+reg cfx_blk_hypv_switch_run_mode 33 3 14 1 canonical
+reg cfx_blk_hypv_excp_vector 33 3 15 1 canonical
+reg cfx_blk_excp_prev_run_mode 33 4 0 1 canonical
+reg cfx_blk_excp_prev_cfx_code 33 4 1 1 canonical
+reg cfx_blk_excp_prev_intr_mask 33 4 2 1 canonical
+reg cfx_blk_excp_cause_ip 33 4 3 1 canonical
+reg cfx_blk_excp_cause_id 33 4 4 1 canonical
+reg cfx_blk_excp_cause_info 33 4 5 1 canonical
+reg cfx_blk_excp_escape_run_mode 33 5 0 1 canonical
+reg cfx_blk_excp_escape_cfx_code 33 5 1 1 canonical
+reg cfx_blk_excp_escape_intr_mask 33 5 2 1 canonical
+reg cfx_blk_excp_escape_ip 33 5 3 1 canonical
+array cfx_blk_space_desc 33 6 0 16 4 canonical
+array cfx_blk_space_start 33 6 1 16 4 canonical
+array cfx_blk_space_size 33 6 2 16 4 canonical
+array cfx_blk_space_attr 33 6 3 16 4 canonical
+reg cfx_blk_cfx_id 33 7 0 1 canonical
+reg cfx_blk_version 33 7 1 1 canonical
+reg cfx_blk_trap_num 33 7 2 1 canonical
+reg cfx_blk_excp_sync_num 33 7 3 1 canonical
+reg cfx_blk_excp_async_num 33 7 4 1 canonical
+reg cfx_blk_escape_num 33 7 5 1 canonical
+reg cfx_blk_scratch_regs_num 33 7 6 1 canonical
+reg cfx_blk_exist 33 8 0 1 canonical
+reg cfx_blk_sector_size 33 8 1 1 canonical
+reg cfx_blk_total_sectors_lo 33 8 2 1 canonical
+reg cfx_blk_total_sectors_hi 33 8 3 1 canonical
+reg cfx_blk_flags 33 8 4 1 canonical
+reg cfx_blk_max_transfer 33 8 5 1 canonical
+reg cfx_blk_lba_lo 33 15 0 1 canonical
+reg cfx_blk_lba_hi 33 15 1 1 canonical
+reg cfx_blk_count 33 15 2 1 canonical
+reg cfx_blk_dma_addr_lo 33 15 3 1 canonical
+reg cfx_blk_dma_addr_hi 33 15 4 1 canonical
+reg cfx_blk_cmd 33 15 5 1 canonical
+reg cfx_blk_status 33 15 6 1 canonical
+reg cfx_blk_err_code 33 15 7 1 canonical
+reg cfx_blk_irq_mask 33 16 16 1 canonical
+reg cfx_blk_irq_pending 33 16 17 1 canonical
+reg cfx_blk_irq_ack 33 16 18 1 canonical
 reg cfx_uart_user_cfxtrap 61 0 0 1 canonical
 reg cfx_uart_user_cfxmem 61 0 1 1 canonical
 reg cfx_uart_user_cfxreg 61 0 2 1 canonical

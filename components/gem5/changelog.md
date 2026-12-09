@@ -458,3 +458,10 @@
   - 摘要：**`exec/cfx_alloc.inc` 生成物漂移修复（仅注释行）**。`tools/gem5/gen_decode_table.py` 现在输出 `// Source: .tao/contracts/contract-cfx-aliases.md §1 (spec/DADAO-12 §1),`，补丁内生成物仍是旧措辞；在私有树重放 master 补丁集后重跑生成器，用 `make_patch.py` 重导出 `src/arch/dadao/exec/cfx_alloc.inc.patch`（1 written / 109 unchanged，`series` 110 不变）：`kCfxAllocated` 表与其余内容逐字节不变，仅该注释行及派生的 `index` 哈希变；生成器逻辑、`spec/`、契约、版本号零改动。
   - 摘要：**验证**：`make check-gem5-decode`（私有源根）rc=0，`gen_decode_table --check` 无 drift，断言 `263/391/30/2` 不变；`check-patch-tree`（私有源根）0 problem、`--source-state gem5` OK（content=OK）、`check-index-blobs` 全量 365 个 new-file 补丁 OK、`check-component-changelog` PASS。
   - 执行者：engineer
+
+## M23
+
+- **2026-12-09 `m23-spec-001`**
+  - 摘要：**cfx 保留集随 SEE 0.8.5-rc 收为 `34–60`**（`spec/DADAO-12` 新增 `cfx_blk` = cfxha 33）。`src/arch/dadao/node_cfx.cc` 的 `nodeCfxReserved` 与 `src/arch/dadao/tiny_cfx.cc` 的 `tinyCfxReserved` 由 `33–60` 改为 `34–60`（33 已分配、不再 ILLI；未实现行为按 spec「未实现 cfx」处理）。补丁 2 份改，`series` 110 不变。
+  - 摘要：**验证**：私有树 `build_gem5.py --jobs 32` rc=0（`build/DADAO/gem5.opt` md5 `163d5e19…`）；`run_inst_tiny.py --platforms gem5 --id ld.o_rrii_ra`（私有 `gem5.opt` + 私有 `configs/dadao/fs.py`）PASS（1/1 镜像、224 B、rc=0）；`make_patch.py` 重导出 2 written / 108 unchanged。
+  - 执行者：engineer

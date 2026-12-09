@@ -421,3 +421,10 @@
   - 摘要：**入口帧影子自由运行 + `escape` 合法性用 `sDec` 寄存位**（在 050 的字段宽度之上，不改宽度）。`GewuFile` 的 `entryIdxR/entryHaR/entryPostModeR/entryCauseR/entryInfoR/entryPrev*R` 去掉 `when(io.excp.valid)` 捕获使能（自由运行影子；帧提交仍 `when(entryPulse)`，`entryPulse := RegNext(io.excp.valid)`，语义为「提交 detect 周期那一拍的值」）；`entryPrevMode/Cfx/Mask` 的 escape 覆盖改吃 `io.escape.valid && io.escape.legalLat`（`legalLat` = `WumingCore` 在 `sDec`→`sExec` 边界寄存的 `escLegalLat`），不再从 live `escapeOk`/`d_cfxHa` 起锥。050 的 `entryPrevCfxR`=6 / `entryPrevIpR`=48 / `entryCauseR`=16 / 帧写无 pad 全部保持。
   - 摘要：**验证**：功能 57 PASS + 1 KNOWN-RED（`cfxtrap_deny_cfxperm`，与 base 同）；周期 21/21 +0；semihost 5/8；arch 4/4；`check_tiny_hmon` 306；`check-idl` 275/275。100M **−0.868**/TNS −520.210（050 −1.289；post-place −0.812 vs 050 −0.847；**050+048 pre-047 树，047+048 合并实测见 `m21-chipyard-023`**）、`d_cfxHa→entryPrevCfxR/R` **0 条**（046 54 @−0.891）；50M **+2.998**/TNS 0（050 +2.072）。可达 FAIL：重加捕获使能 ⇒ static 红；强制 escape 覆盖 ⇒ `escape_ciii_cfx` 红（rc=−2、0 B）→ 还原重建回绿；046 基线报告族 54 ⇒ `check.py` 红。
   - 执行者：engineer
+
+## M23
+
+- **2026-12-09 `m23-spec-001`**
+  - 摘要：**cfx 保留集随 SEE 0.8.5-rc 收为 `34–60`**（`spec/DADAO-12` 新增 `cfx_blk` = cfxha 33）。`generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala` 的 `isReservedCfx` 由 `ha >= 33` 改为 `ha >= 34`（33 已分配、不再 ILLI；未实现行为按 spec「未实现 cfx」处理），注释同步为 `6-14, 16-31, 34-60`。补丁 1 份改，`series` 35 不变（testchipip 子模块补丁 3 份不变）。
+  - 摘要：**验证**：私有树 `make -C sims/verilator CONFIG=WumingTinyConfig -j32` rc=0（产物 `sims/verilator/simulator-chipyard.harness-WumingTinyConfig`，md5 `08556af3…`）；`run_inst_tiny.py --books-root tests/inst --platforms chipyard --id fence_ciii_cfx` PASS（1/1 镜像、14 检查点、112 B、rc=0；故障链含 `cfx34` 保留 ⇒ ILLI）；`make_patch.py` 重导出 1 written / 34 unchanged。
+  - 执行者：engineer

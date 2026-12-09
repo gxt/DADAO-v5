@@ -1,6 +1,6 @@
 diff --git a/target/dadao/cpu.h b/target/dadao/cpu.h
 new file mode 100644
-index 0000000..c9b6f5b
+index 0000000..2682bdb
 --- /dev/null
 +++ b/target/dadao/cpu.h
 @@ -0,0 +1,966 @@
@@ -401,11 +401,11 @@ index 0000000..c9b6f5b
 +#define DADAO_NUM_CFX 10
 +extern const int dadao_cfxha_map[DADAO_NUM_CFX]; /* defined in helper.c */
 +
-+/* DADAO-12「运行模式与核芯功能扩展」 cfxha table (0.8.1): 61 uart / 62 time / 63 power; 33-34 and
-+ * 35-60 are reserved, as are 6-14 and 16-31. */
++/* DADAO-12「运行模式与核芯功能扩展」 cfxha table (0.8.5-rc): 32 pmem / 33 blk /
++ * 61 uart / 62 time / 63 power; 34-60 are reserved, as are 6-14 and 16-31. */
 +#define DADAO_CFX_IS_RESERVED(h)  (((h) >= 6 && (h) <= 14) || \
 +                                   ((h) >= 16 && (h) <= 31) || \
-+                                   ((h) >= 33 && (h) <= 60))
++                                   ((h) >= 34 && (h) <= 60))
 +
 +/* Exception cause ids (one-hot, DADAO-12「专有寄存器设计规范」 monitor exception table). */
 +#define DADAO_CAUSE_CFXTRAP   (1ULL << 0)

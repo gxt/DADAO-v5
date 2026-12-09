@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..933ea7f
+index 0000000..67a36c3
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 @@ -0,0 +1,3643 @@
@@ -470,10 +470,10 @@ index 0000000..933ea7f
 +  val IALIGN_BIT  = 13
 +  val PTWFAULT_BIT = GewuCauseId.PTWFAULT_BIT
 +
-+  /** Reserved `cfxha` set (`DADAO-12`「运行模式与核芯功能扩展」: 6-14, 16-31, 33-34, 35-60). */
++  /** Reserved `cfxha` set (`DADAO-12`「运行模式与核芯功能扩展」: 6-14, 16-31, 34-60). */
 +  private def isReservedCfx(ha: UInt): Bool =
 +    (ha >= 6.U && ha <= 14.U) || (ha >= 16.U && ha <= 31.U) ||
-+      (ha >= 33.U && ha <= 60.U)
++      (ha >= 34.U && ha <= 60.U)
 +
 +  // m21-chipyard-006 adds `sMul`; m19-chipyard-013 adds `sCs`/`sFmaSrc`/`sDual`;
 +  // m21-chipyard-007 adds `sWb` (the write-back commit cycle);

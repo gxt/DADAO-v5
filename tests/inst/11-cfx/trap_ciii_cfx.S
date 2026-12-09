@@ -1,5 +1,5 @@
 @@ id：trap_ciii_cfx.S — trap ciii
-@@ 语义：把控制权转移到 cfxHA 的异常向量——按 `spec/DADAO-12` 的 CFXTRAP 进入流程 （`trap_num += 1`，保存 `excp_prev_run_mode`/`excp_cause_ip`/`excp_cause_id`（= 1<<0）/ `excp_cause_info`（= 指令编码），跳到该 cfx 的 `<mode>_excp_vector`）。 reserved cfxha（6–14、16–31、33–60）⇒ ILLI；已分配但本 profile 未实现的 cfx （Tiny：cfx0/1/2/4/5/32…）⇒ ILLI（`spec/Kaiwu`）；`immu18[17:8] == 0x3FF` （0x3FF00–0x3FFFF）为 semihosting 短路、**不进向量**（`spec/Kaiwu`）。
+@@ 语义：把控制权转移到 cfxHA 的异常向量——按 `spec/DADAO-12` 的 CFXTRAP 进入流程 （`trap_num += 1`，保存 `excp_prev_run_mode`/`excp_cause_ip`/`excp_cause_id`（= 1<<0）/ `excp_cause_info`（= 指令编码），跳到该 cfx 的 `<mode>_excp_vector`）。 reserved cfxha（6–14、16–31、34–60）⇒ ILLI；已分配但本 profile 未实现的 cfx （Tiny：cfx0/1/2/4/5/32…）⇒ ILLI（`spec/Kaiwu`）；`immu18[17:8] == 0x3FF` （0x3FF00–0x3FFFF）为 semihosting 短路、**不进向量**（`spec/Kaiwu`）。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 一般 trap 经固件 hmon 的「保存-跳转」落到 `.org` 钉住的落点块 （`spec/Kaiwu`），用例读数据页 +0x00/+0x08/+0x10 三个槽逐字节核 （`spec/DADAO-13`：cause_info = 指令编码）；trap 指令地址用 `aip.si` 运行期派生
 @@ ① `trap_num` 计数（`cfx_hmon cg7 rc2`；早期 chipyard RTL 无该行 ⇒ CFXREG， QEMU/gem5 读成功；本文件不据此构造链例）； ② `trap cfx_power`（cfx63，`immu18 < 0x3FF00`）——spec 判「进 power 的异常向量」， 实测 QEMU/gem5 进入（把 power 的 `hypv_excp_vector` 改到落点即可观测），但 chipyard 报 ILLI（与 spec 不符）；且不改向量时该向量 = BootROM 复位入口 ⇒ 表现为重启。 三方不一致 ⇒ 不构造该维度的用例

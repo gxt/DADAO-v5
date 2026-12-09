@@ -568,3 +568,10 @@
 - **2026-12-05 `m20-qemu-010`**
   - 摘要：**修 guest 控制台空读时的宿主匿名内存失控（~100 MB/s 的 128 MB 匿名堆 → oom-killer）**。根因：`dadao_cpu_has_work()` 恒返回 true，而它同时是 `.cpu_exec_halt`；semihosting 控制台阻塞读（`qemu_semihosting_console_block_until_ready` 置 halted + `cpu_loop_exit`）在下一轮 `cpu_exec` 被立刻解除、重执行同一条 `SYS_READC`，每次 `g_slist_prepend` 一个等待者节点且 fifo 一直为空 ⇒ 列表无界增长，glibc 每满一个 arena 就新增 128 MB 匿名堆（实测 2M→5M 节点、105–125 MB/s）。`target/dadao/cpu.c`：`has_work` 改为 `cpu_test_interrupt(cs, CPU_INTERRUPT_HARD)`（只报告真正可投递的异步源，与 `.cpu_exec_halt` 的语义一致；修后 5 min RSS 稳定 81 MB、0% CPU）。`semihosting/console.c`：等待者按 CPU 去重（`g_slist_find`）、唤醒后 `g_slist_free`，杜绝伪唤醒逐个泄漏节点。补丁 2 份改（`target/dadao/cpu.c`、`semihosting/console.c`），`series` 72 不变。
   - 执行者：engineer
+
+## M23
+
+- **2026-12-09 `m23-spec-001`**
+  - 摘要：**cfx 保留集随 SEE 0.8.5-rc 收为 `34–60`**（`spec/DADAO-12` 新增 `cfx_blk` = cfxha 33）。`target/dadao/cpu.h` 的 `DADAO_CFX_IS_RESERVED` 由 `33–60` 改为 `34–60`（33 已分配、不再 ILLI；未实现行为按 spec「未实现 cfx」处理），注释同步为当前 cfxha 表（32 pmem / 33 blk / 61 uart / 62 time / 63 power）。补丁 1 份改（`target/dadao/cpu.h`），`series` 72 不变。
+  - 摘要：**验证**：私有树 `make -j32`（configure + 全量构建）rc=0；`tests/ee-tiny/run_inst_tiny.py --platforms qemu --id ld.o_rrii_ra`（私有 `qemu-system-dadao`）PASS（1/1 镜像，链例 28 检查点 / 224 B / rc=0）；`make_patch.py` 重导出 1 written / 71 unchanged；`check-patch-tree`（私有源根）见完成区。
+  - 执行者：engineer

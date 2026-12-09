@@ -2,7 +2,7 @@
 @@
 @@ Capability / permission counter-example: a general `trap` whose cfxha is a
 @@ reserved code (6-14, 16-31, 33-60) must fail with ILLI, redirected to the current-mode
-@@ monitor (contract-see.md "reserved cfxha (6-14, 16-31, 33-60) 触发 ILLI";
+@@ monitor (contract-see.md "reserved cfxha (6-14, 16-31, 34-60) 触发 ILLI";
 @@ DADAO-12; SimRISC-11 指令域与执行条件). cfxha 7 is reserved (contract-cfx-aliases
 @@ lists only umon/jmon/smon/hmon/ptw/cache/hart/pmem/time/uart/power).
 @@
