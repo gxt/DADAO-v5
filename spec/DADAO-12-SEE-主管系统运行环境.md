@@ -1265,6 +1265,9 @@ if temp_allowed != 0 and inner_run_mode <= cfx_hart_async_switch_run_mode:
 通过 `escape cfxHA` 完成异常退出；`cfxha` 必须是当前执行的核芯功能扩展（`inner_cfx_code`）。同步与异步**共用**这一出口：同步帧的出口意图在目标 cfx 的 `cg5 rc0`–`rc3`，异步帧的在 `cfx_hart cg5 rc0`–`rc3`（§5.2、§5.4）；`cg15` 是入口记录/捕获缓冲，不承担返回角色。编码与合法性检查统一见 §5.1。下面的步骤和伪代码描述硬件的退出语义：
 
 0. **检查编码与目标**：若 `imms18 != 0`（SBZ 非零），触发 ILLI；若 `cfxha` 为 reserved，触发 ILLI；若 `cfxha != inner_cfx_code`（目标错误）、目标 cfx（`rc1`）未实现、目标运行模式（`rc0`）**高于**当前 `inner_run_mode`（升权）、或目标模式没有对应的 monitor（如 `jail` 的 `jmon` 不存在），触发当前 cfx 的 `CFXESC`——全部在切换任何状态前判定。
+
+   > **测试机例外（`Kaiwu-Tiny`）**：`Kaiwu-Tiny` 对**已分配但未实现**的 cfx 执行 `escape`（指令 `cfxha` 指向该 cfx）⇒ `ILLI`（依据 `Kaiwu §3`/`§4.4`，与 `trap` 到未实现 cfx 同规，均进 hmon 向量）。出口意图 `rc1` 的返回目标 cfx 未实现**不属本例外**，仍按本步 ⇒ `CFXESC`。该例外**只适用于 `Kaiwu-Tiny`**；`Kaiwu-Vast` 不适用，未实现 cfx 仍按本步 ⇒ `CFXESC`。`cfxha` 为 reserved 的 `ILLI` 判定（本步第二支）不变，仍**先于**本例外。
+
 1. **恢复运行模式与当前 cfx**：`inner_run_mode ← cg5 rc0`、`inner_cfx_code ← cg5 rc1`。
 2. **更新退出计数并跳转**：`cfx_⟨cfxname⟩_escape_num` 递增 1；`inner_inst_pointer ← cg5 rc3`（返回地址精确取该值）。
 3. **恢复来源掩码（与切模式/切 cfx/跳转原子）**：把 `cg5 rc2` **整字**写入目标运行模式 monitor 的 `cg15 rc2`（user→umon、supv→smon、hypv→hmon）；写入在 `rc3` 的第一条指令前生效。跨模式 continuation 时软件须在 `escape` 前重写出口意图（`rc0`–`rc3`），不把入口保存的旧 mask 套到目标模式行。
@@ -1331,6 +1334,7 @@ temp_monitor.cg15_rc2    <= cfx_⟨cfxname⟩_excp_escape_intr_mask
 - **DMA 条款增加 `cfx_blk` 例外**：保留「各 cfx 不设通用的 per-cfx DMA」，`cfx_blk` 自带 DMA 与 `cfx_pmem` 同套 D-cache 一致性规则——硬件不 snoop；`START` 前 `clean`、完成后 `invalidate`；`BUSY` 期间中间内容无保证；`fence` 不替代维护。
 - **保留 cfx 区间由 `33–60` 改为 `34–60`**（`cfx_blk` 占用 33）；异步源新增块设备命令完成（源 cfxha 33）。
 - **随 SEE/SBI 互锁组升 0.8.5-rc**（与 SBI 同号）：本册既有运行模式、异常、寄存器与地址空间语义不变。
+- **异常退出补测试机例外注记**：`Kaiwu-Tiny` 对已分配但未实现的 cfx 执行 `escape`（指令 `cfxha` 指向该 cfx）⇒ `ILLI`（依据 `Kaiwu` 测试机约定，与 `trap` 到未实现 cfx 同规）；出口意图返回目标 cfx 未实现不属该例外，仍 `CFXESC`；`Kaiwu-Vast` 不适用；reserved 的 `ILLI` 判定不变。本册版本号不变。
 
 ### 0.8.4（2026-12-04）
 

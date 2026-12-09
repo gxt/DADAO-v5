@@ -6,7 +6,7 @@
 **可并行分片**：否（单点 spec 正文）
 **预估**：1–2 h
 **档位**：中改（复核 ≤20 min）
-**状态**：待开始
+**状态**：待验收
 
 ## 背景
 
@@ -46,16 +46,37 @@
 
 ## 完成区
 
-**测试结果**：
+**测试结果**：通过 21/21（运行期证据目录内的 `run.sh` 全绿，SCRIPT_RC=0）；无失败。
 **修改文件**：
+- `spec/DADAO-12-SEE-主管系统运行环境.md`（§5.4 步骤 0 后加测试机例外注记；0.8.5-rc 变更记录追加一行）。
+- `spec/.manifests.toml`（清单 sha256 同步：DADAO-12 更新为 `8b8c48a2…`；数据同步，非 spec 语义）。
 **验收结果**：
-**新发现/坑**：
-**遗留问题**：
+- 三态 grep：Tiny ⇒ `ILLI`、Vast ⇒ `CFXESC`、reserved 仍 `ILLI`，三项均命中（rc=0）。
+- `check-spec-drift`/`check-spec-changelog`/`check-spec-numbering`/`check-spec-refs` rc=0。
+- 版本号未变：册头仍 `0.8.5-rc`；`git diff spec/` 无新增 `> **版本` 行。
+- 注入删除注记行 ⇒ `tiny-note-count` 由 1 变 0、grep 断言红；`cp`+md5 还原后回绿（前后 md5 一致）。
+- `check-tasks`/`check-knowledge-refs`/`check-dirs` rc=0。
+**新发现/坑**：`edit`/`write` 工具按会话 cwd（主工作树）解析相对路径，非任务 worktree；须用绝对路径，改后立即 `git -C <worktree> status` 核对（本轮曾误改主工作树，已 `cp` 还原并用 md5 对账，主工作树 clean）。
+**遗留问题**：无。
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
-（待填）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| 初稿把例外只挂在 `rc1`「返回目标未实现」支；而 `escape cfx33` 实际走 `cfxha != inner_cfx_code` 支 | ✅已修 | 注记改为覆盖两类分支（`cfxha` 指向未实现 cfx、返回目标 `rc1` 为未实现 cfx） | 三态 grep + 4 个 spec 门控 rc=0 |
+| 相对路径编辑落点错误（命中主工作树） | ✅已修 | 还原主工作树文件并与任务 worktree 原件 md5 对账；后续编辑改用绝对路径 | 主工作树 `git status` clean、md5 与 clean 件一致 |
+| 版本号/契约/实现越界风险 | ✅核对 | 未升版本、未改 `Kaiwu`/契约/实现 | `git diff --stat` 仅 1 个 spec 文件 |
+| 注记范围过宽：把「`rc1` 返回目标未实现」也纳入 Tiny ⇒ `ILLI`，与用户裁定/`Kaiwu` 只覆盖 `cfxha` 不符 | ✅已修 | 注记收窄为仅「指令 `cfxha` 指向未实现 cfx ⇒ `ILLI`」，明确 `rc1` 返回目标未实现仍 `CFXESC`；变更记录同步收窄；证据脚本加 `rc1-target-not-exempt` 断言 | `run.sh` 21/21；注入删注记仍红、`cp`+md5 还原回绿 |
 
 #### 第 1 轮 reviewer 验收
 （待填）
+
+#### 提交审计（architect）
+
+- 档位：`WIP:`（reviewer 未验收 ⇒ WIP）。
+- 文件集对账：`git status -uall --short` 实改 3 项 = 任务书完成区声明（`spec/DADAO-12-SEE-…md`、`spec/.manifests.toml`）+ 任务书自身；无漏提/多提/越界。
+- 门控：`check-manifests-guard` 首跑 FAIL（DADAO-12 sha256 不符）⇒ 按实际值更新 `spec/.manifests.toml` ⇒ 复跑 rc=0；`check-spec-drift`/`check-spec-changelog`/`check-spec-numbering`/`check-spec-refs`/`check-tasks`/`check-knowledge-refs`/`check-dirs` 均 rc=0。
+- 版本号核验：册头仍 `0.8.5-rc`；`git diff` 无新增 `**版本` 行（仅变更记录一条，末句「本册版本号不变」）。
+- 提交：`WIP: m23-spec-002 DADAO-12 测试机 escape 例外注记`。
