@@ -4793,7 +4793,7 @@ asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  17, ILLI, 0x79180000, rb1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  18, ILLI, 0x791C0000, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  19, ILLI, 0x79380000, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  20, ILLI, 0x794C0000, rb12, TEST_DATA, rd11, 0	1
-asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  21, ILLI, 0x79840000, rb12, TEST_DATA, rd11, 0	1
+asm	tests/inst/11-cfx/fence_ciii_cfx.S	TEST_FAULT_ENC  21, ILLI, 0x79880000, rb12, TEST_DATA, rd11, 0	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	__CHECK_RD   1, rd5, 0x0123456789ABCDEF	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	__CHECK_RD   2, rd5, 0x0123456789ABCDEF	1
 asm	tests/inst/11-cfx/fence_ciii_cfx.S	__CHECK_RD   3, rd5, 0x0123456789ABCDEF	1
