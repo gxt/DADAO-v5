@@ -465,3 +465,8 @@
   - 摘要：**cfx 保留集随 SEE 0.8.5-rc 收为 `34–60`**（`spec/DADAO-12` 新增 `cfx_blk` = cfxha 33）。`src/arch/dadao/node_cfx.cc` 的 `nodeCfxReserved` 与 `src/arch/dadao/tiny_cfx.cc` 的 `tinyCfxReserved` 由 `33–60` 改为 `34–60`（33 已分配、不再 ILLI；未实现行为按 spec「未实现 cfx」处理）。补丁 2 份改，`series` 110 不变。
   - 摘要：**验证**：私有树 `build_gem5.py --jobs 32` rc=0（`build/DADAO/gem5.opt` md5 `163d5e19…`）；`run_inst_tiny.py --platforms gem5 --id ld.o_rrii_ra`（私有 `gem5.opt` + 私有 `configs/dadao/fs.py`）PASS（1/1 镜像、224 B、rc=0）；`make_patch.py` 重导出 2 written / 108 unchanged。
   - 执行者：engineer
+
+- **2026-12-09 `m23-gem5-001`**
+  - 摘要：**cfx 分配生成物随 `cfx_blk`（cfxha 33）刷新**。私有树重跑 `tools/gem5/gen_decode_table.py`（非 `--check`）：`kCfxAllocated[33]` 由 false 改为 true（34 仍 false），`trap`/`escape`/`cfx2rd`/`cfx2rc`/`fence` 的 cfxha legality 由 `cfxha == 32` 改为 `(cfxha >= 32 && cfxha <= 33)`；`decode_table.inc`/`decode_assertions.inc`/`cfx_alloc.inc` 与 `components/gem5/decode-assertions.tsv`（84–88 行）随之更新，`decode-negative.tsv` 不变。`b6_test.cc` 把 33 移出 reserved 列表，新增「33 = 已分配未实现 ⇒ 到达平台 hook（Vast 为 CFXREG），非 ILLI」的 trap/escape/cfx2rd/cfx2rc 正例；`tools/gem5/check_node_cfx_m20.py` 的 reserved 体新增 33 的 trap/cfx2rd = CFXREG（对照 34 = ILLI）。补丁 4 份改，`series` 113 不变。
+  - 摘要：**验证**：私有树 `build_gem5.py --jobs 32` rc=0；`gen_decode_table.py --check` rc=0（263 行）；`check_decode.py` rc=0；`check_b6.py` rc=0（30/30、0 FAIL）；Vast 探针 `check_node_cfx_m20.py` 的 `reserved` 体 PASS（33 ⇒ CFXREG、34 ⇒ ILLI）。
+  - 执行者：engineer

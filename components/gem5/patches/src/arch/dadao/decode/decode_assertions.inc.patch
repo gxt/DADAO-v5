@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/decode/decode_assertions.inc b/src/arch/dadao/decode/decode_assertions.inc
 new file mode 100644
-index 0000000..7ced484
+index 0000000..64614b1
 --- /dev/null
 +++ b/src/arch/dadao/decode/decode_assertions.inc
 @@ -0,0 +1,805 @@
@@ -141,15 +141,15 @@ index 0000000..7ced484
 +inline constexpr const char *kAssertRules67[] = {"dst_rd0"};
 +inline constexpr const char *kAssertLegality82[] = {"!(rdha == rd0 && imms18 != 0)"};
 +inline constexpr const char *kAssertRules82[] = {"dst_rd0_nonzero"};
-+inline constexpr const char *kAssertLegality83[] = {"cfxha <= 5 || cfxha == 15 || cfxha == 32 || cfxha >= 61"};
++inline constexpr const char *kAssertLegality83[] = {"cfxha <= 5 || cfxha == 15 || (cfxha >= 32 && cfxha <= 33) || cfxha >= 61"};
 +inline constexpr const char *kAssertRules83[] = {"encode_cfx_reserved"};
-+inline constexpr const char *kAssertLegality84[] = {"cfxha <= 5 || cfxha == 15 || cfxha == 32 || cfxha >= 61"};
++inline constexpr const char *kAssertLegality84[] = {"cfxha <= 5 || cfxha == 15 || (cfxha >= 32 && cfxha <= 33) || cfxha >= 61"};
 +inline constexpr const char *kAssertRules84[] = {"encode_cfx_reserved"};
-+inline constexpr const char *kAssertLegality85[] = {"imms18 == 0", "cfxha <= 5 || cfxha == 15 || cfxha == 32 || cfxha >= 61"};
++inline constexpr const char *kAssertLegality85[] = {"imms18 == 0", "cfxha <= 5 || cfxha == 15 || (cfxha >= 32 && cfxha <= 33) || cfxha >= 61"};
 +inline constexpr const char *kAssertRules85[] = {"encode_sbz", "encode_cfx_reserved"};
-+inline constexpr const char *kAssertLegality86[] = {"cfxha <= 5 || cfxha == 15 || cfxha == 32 || cfxha >= 61"};
++inline constexpr const char *kAssertLegality86[] = {"cfxha <= 5 || cfxha == 15 || (cfxha >= 32 && cfxha <= 33) || cfxha >= 61"};
 +inline constexpr const char *kAssertRules86[] = {"encode_cfx_reserved"};
-+inline constexpr const char *kAssertLegality87[] = {"immu18[17:12] == 0", "cfxha <= 5 || cfxha == 15 || cfxha == 32 || cfxha >= 61"};
++inline constexpr const char *kAssertLegality87[] = {"immu18[17:12] == 0", "cfxha <= 5 || cfxha == 15 || (cfxha >= 32 && cfxha <= 33) || cfxha >= 61"};
 +inline constexpr const char *kAssertRules87[] = {"encode_sbz", "encode_cfx_reserved"};
 +inline constexpr const char *kAssertLegality88[] = {"immu18[17:12] == 0"};
 +inline constexpr const char *kAssertRules88[] = {"encode_sbz"};

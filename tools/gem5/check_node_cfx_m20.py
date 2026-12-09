@@ -12,7 +12,8 @@ Criterion source (independent oracle, never a gem5 observation):
     16-bit one-hot detail in `cfx_ptw cg8 rc4` (`MISSDGP` = bit4);
   * //: `cfx_time` = 62, `cfx_uart` = 61 (UART32/UART33 at
     `cg32`/`cg33`, source bits 32/33), `cfx_power` = 63;
-  * : 33–34 are reserved (`trap`/register access ⇒ `ILLI`).
+  * : cfxha 33 is allocated (`cfx_blk`, SEE 0.8.5-rc) but unimplemented
+    on Vast, so `trap`/register access ⇒ `CFXREG`; 34 is reserved ⇒ `ILLI`.
 
 Probe shape (reuses the shared Vast ROM assembly of
 `tools/testcases/arch/node_probe_prelude.py`; body runs in hmon/hypv):
@@ -226,6 +227,10 @@ def _reserved_body():
     # reserved cfxha 34: trap and cfx2rd are both ILLI
     cause_case(P.trap(34, 0), 0x100, "f5f")
     cause_case(P.cfx2rd(34, 8, 0, 10), 0x100, "f5g")
+    # cfxha 33 is allocated (cfx_blk) but unimplemented on Vast: trap and
+    # cfx2rd reach the unimplemented path => CFXREG, not ILLI.
+    cause_case(P.trap(33, 0), 0x4, "f5m")
+    cause_case(P.cfx2rd(33, 8, 0, 10), 0x4, "f5n")
     # cfx1 (jmon) is not implemented on Vast (user ruling 2026-11-29;
     # cfx-platform-applicability `not-applicable` / effect CFXREG): any cg/rc
     # read or write is CFXREG, never ILLI and never a usable value.
@@ -249,7 +254,8 @@ def _reserved_body():
     for name, code in (("f5a", 0x51), ("f5b", 0x52), ("f5c", 0x53),
                        ("f5d", 0x54), ("f5e", 0x55), ("f5f", 0x56),
                        ("f5g", 0x57), ("f5h", 0x58), ("f5i", 0x59),
-                       ("f5j", 0x5A), ("f5k", 0x5B), ("f5l", 0x5C)):
+                       ("f5j", 0x5A), ("f5k", 0x5B), ("f5l", 0x5C),
+                       ("f5m", 0x5D), ("f5n", 0x5E)):
         seq.mark(name)
         seq.e(*P.exit_seq(code))
         seq.e(P.jump_rel(0))

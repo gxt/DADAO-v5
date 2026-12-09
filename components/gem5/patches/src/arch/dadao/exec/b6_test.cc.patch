@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/exec/b6_test.cc b/src/arch/dadao/exec/b6_test.cc
 new file mode 100644
-index 0000000..dff9bfa
+index 0000000..f916dc0
 --- /dev/null
 +++ b/src/arch/dadao/exec/b6_test.cc
-@@ -0,0 +1,1903 @@
+@@ -0,0 +1,1967 @@
 +/*
 + * DADAO gem5 B6 execution assertions (GEM5-011t).
 + *
@@ -23,6 +23,9 @@ index 0000000..dff9bfa
 + *     write counts are asserted to be zero on the fault paths);
 + *   * MALIGN, CFXREG, CFXESC and Memory are precise: zero architectural
 + *     writes, and the reservation is only consumed by a completed sc.
++ *   * cfxha 33 is allocated (cfx_blk, SEE 0.8.5-rc) but unimplemented on this
++ *     core: the cfx instructions reach the platform hook (which raises
++ *     CFXREG), never the reserved-cfx ILLI reserved for 34-60.
 + */
 +#include <cinttypes>
 +#include <climits>
@@ -1161,7 +1164,7 @@ index 0000000..dff9bfa
 +    }
 +
 +    // Reserved cfx numbers -> ILLI.
-+    for (unsigned cfxha : {6u, 14u, 16u, 31u, 33u, 34u, 35u, 60u}) {
++    for (unsigned cfxha : {6u, 14u, 16u, 31u, 34u, 35u, 60u}) {
 +        MockContext ctx;
 +        initContext(ctx);
 +        resetCounters(ctx);
@@ -1176,8 +1179,8 @@ index 0000000..dff9bfa
 +              "fence cfx%u: ordering not called, zero writes", cfxha);
 +    }
 +
-+    // Legal boundary numbers: 0-5, 15, 32, 61-63.
-+    for (unsigned cfxha : {0u, 5u, 15u, 32u, 61u, 62u, 63u}) {
++    // Legal boundary numbers: 0-5, 15, 32-33, 61-63.
++    for (unsigned cfxha : {0u, 5u, 15u, 32u, 33u, 61u, 62u, 63u}) {
 +        MockContext ctx;
 +        initContext(ctx);
 +        resetCounters(ctx);
@@ -1675,7 +1678,7 @@ index 0000000..dff9bfa
 +    }
 +
 +    // Reserved cfx numbers -> ILLI before the cfx access.
-+    for (unsigned cfxha : {6u, 14u, 16u, 31u, 33u, 34u, 35u, 60u}) {
++    for (unsigned cfxha : {6u, 14u, 16u, 31u, 34u, 35u, 60u}) {
 +        for (const char *id : {"cfx2rd_crrr_cfx", "cfx2rc_crrr_cfx"}) {
 +            MockContext ctx;
 +            initContext(ctx);
@@ -1693,6 +1696,33 @@ index 0000000..dff9bfa
 +                      ctx.writes.empty(),
 +                  "%s cfx%u: cfx access not attempted", id, cfxha);
 +        }
++    }
++
++    // cfxha 33 is allocated (cfx_blk) but unimplemented on this core: the
++    // reserved check passes, the access reaches the cfx hook, and the missing
++    // register row is reported as CFXREG -- never the reserved-cfx ILLI.
++    {
++        MockContext ctx;
++        initContext(ctx);
++        resetCounters(ctx);
++        WordSpec w;
++        w.cfxha = 33;
++        w.cghb = 1;
++        w.rchc = 2;
++        w.rdhd = 6;
++        const exec::Fault rdFault = runWord(ctx, "cfx2rd_crrr_cfx", w);
++        check(rdFault == exec::Fault::CfxReg && ctx.cfxReads == 1 &&
++                  ctx.cfxMisses == 1,
++              "cfx2rd cfx33 (allocated, unimplemented) -> CfxReg (%s)",
++              faultName(rdFault));
++        MockContext ctx2;
++        initContext(ctx2);
++        resetCounters(ctx2);
++        const exec::Fault wrFault = runWord(ctx2, "cfx2rc_crrr_cfx", w);
++        check(wrFault == exec::Fault::CfxReg && ctx2.cfxWrites == 1 &&
++                  ctx2.cfxMisses == 1,
++              "cfx2rc cfx33 (allocated, unimplemented) -> CfxReg (%s)",
++              faultName(wrFault));
 +    }
 +
 +    // cfx2rd with a rd0 destination: the write is discarded, not ILLI.
@@ -1754,7 +1784,7 @@ index 0000000..dff9bfa
 +              "trap cfx32, %" PRIu64 ": no GPR/memory access", value);
 +    }
 +
-+    for (unsigned cfxha : {6u, 14u, 16u, 31u, 33u, 34u, 35u, 60u}) {
++    for (unsigned cfxha : {6u, 14u, 16u, 31u, 34u, 35u, 60u}) {
 +        MockContext ctx;
 +        initContext(ctx);
 +        resetCounters(ctx);
@@ -1767,6 +1797,23 @@ index 0000000..dff9bfa
 +              faultName(fault));
 +        check(ctx.trapCalls == 0 && ctx.writes.empty(),
 +              "trap cfx%u: no control transfer and no write", cfxha);
++    }
++
++    // cfxha 33 is allocated but unimplemented: trap is not ILLI; it reaches
++    // the platform hook, which decides (Vast raises CFXREG there).
++    {
++        MockContext ctx;
++        initContext(ctx);
++        resetCounters(ctx);
++        WordSpec w;
++        w.cfxha = 33;
++        w.immu18 = 1;
++        const exec::Fault fault = runWord(ctx, "trap_ciii_cfx", w);
++        check(fault == exec::Fault::None && ctx.trapCalls == 1 &&
++                  ctx.trapCfx == 33 && ctx.trapImm == 1,
++              "trap cfx33 (allocated, unimplemented): platform hook (%s)",
++              faultName(fault));
++        check(ctx.writes.empty(), "trap cfx33: no architectural write");
 +    }
 +
 +    // R3: `escape cfxHA` has no offset; imms18 is SBZ and only 0 is legal.
@@ -1822,7 +1869,7 @@ index 0000000..dff9bfa
 +              "escape CFXESC: no state change, no control transfer");
 +    }
 +
-+    for (unsigned cfxha : {6u, 14u, 16u, 31u, 33u, 34u, 35u, 60u}) {
++    for (unsigned cfxha : {6u, 14u, 16u, 31u, 34u, 35u, 60u}) {
 +        MockContext ctx;
 +        initContext(ctx);
 +        resetCounters(ctx);
@@ -1834,6 +1881,23 @@ index 0000000..dff9bfa
 +              "escape cfx%u (reserved) -> Illegal (%s)", cfxha,
 +              faultName(fault));
 +        check(ctx.escapeCalls == 0, "escape cfx%u: hook not called", cfxha);
++    }
++
++    // cfxha 33 is allocated but unimplemented: escape is not ILLI; it reaches
++    // the platform hook (a rejected target is the platform's CFXESC).
++    {
++        MockContext ctx;
++        initContext(ctx);
++        resetCounters(ctx);
++        WordSpec w;
++        w.cfxha = 33;
++        w.imms18 = 0;
++        const exec::Fault fault = runWord(ctx, "escape_ciii_cfx", w);
++        check(fault == exec::Fault::None && ctx.escapeCalls == 1 &&
++                  ctx.escapeCfx == 33,
++              "escape cfx33 (allocated, unimplemented): platform hook (%s)",
++              faultName(fault));
++        check(ctx.writes.empty(), "escape cfx33: no architectural write");
 +    }
 +}
 +
