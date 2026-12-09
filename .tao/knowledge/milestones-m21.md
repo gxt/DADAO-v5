@@ -30,13 +30,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-gem5-008 | 2026-12-09 15:15 | 4 h | gem5 Minor SE 完整度：libc-test 337 + llvm-ts 30 + embench/ansibench |
 | m21-gem5-011 | 2026-12-09 17:43 | 2–4 h | `atomic_rmw` 点号 4 在 Minor 下失败（P2；先验是否与 010 同源） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-008 | 2026-12-09 17:58 | Minor SE：libc 307/9/1/20、llvm 20/10、embench 24/14、ansibench 0/6；7 条 issue 已落账 |
 | m21-gem5-010 | 2026-12-09 17:42 | Minor FS semihosting pending-store overlay：196 sig0→0、274/275；atomic/timing 275/275 |
 | m21-gem5-009 | 2026-12-09 15:48 | Minor FS 275 镜像：78 pass/197 fail（196 sig0 根因 semihosting store 可见性；1 atomic_rmw） |
 | m21-gem5-004 | 2026-12-09 15:11 | Minor 周期表分层：访存 C/D/E 表值=0、非访存 1.00；minor-memory-zero 机械断言；比值无阈值 |
