@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m21-gem5-003 | 6–8 h | Minor 功能对拍（gem5 侧 trace + ≥20 例，golden=wuming RTL；粗估） |
 | m21-gem5-004 | 4–6 h | Minor 周期表分层与重标（核型号 × 指令族；访存交 LSQ；粗估） |
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
 
@@ -30,6 +29,7 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m21-gem5-002 | 2026-12-09 07:20 | 3–4 h | `DadaoMinorCPU`（SE）+ `DadaoFsMinorCPU`（Tiny FS）+ `mem_mode` 接线；BP off |
+| m21-gem5-003 | 2026-12-09 08:04 | 6–8 h | Minor 功能对拍（gem5 侧 trace + ≥20 例，golden=wuming RTL；stacked 002） |
 
 ## 已验证
 
