@@ -59,9 +59,13 @@
 	@@ 单 NaN 的第二源分支（sNaN 在后）：min(1.0, sNaN) = 1.0 + NV（结果为数也置 NV）
 	TEST_FP3	21, fo, fomin, rf5, rf6, 0x3FF0000000000000, rf7, 0x7FF0000000000001, 0, 0x3FF0000000000000, 0x01
 
+	@@ ---- 同源补点（m20-testcases-075）：两源同一寄存器、同值（rf6 = −2.5）----
+	@@ 相等（x == y 且同号）⇒ 返回该位型：min(−2.5, −2.5) = −2.5，不置标志（§2.4 第 3 条）
+	TEST_FP3	22, fo, fomin, rf5, rf6, 0xC004000000000000, rf6, 0xC004000000000000, 0, 0xC004000000000000, 0x00
+
 	@@ ---- legality ----
 	@@ 目的 rf0 ⇒ ILLI（dst_rf0）
-	TEST_FAULT_FP	22, ILLI, 0x44B80083
+	TEST_FAULT_FP	23, ILLI, 0x44B80083
 
 	__TEST_END
 

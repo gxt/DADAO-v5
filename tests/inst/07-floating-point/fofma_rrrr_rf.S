@@ -86,9 +86,13 @@
 	@@ +fo_max × 2 + 0 在 RDN 下 ⇒ +fo_max + OF|NX（溢出 ≠ Inf）
 	TEST_FP4	33, fo, fofma, rf5, rf6, 0x7FEFFFFFFFFFFFFF, rf7, 0x4000000000000000, rf8, 0x0000000000000000, 2, 0x7FEFFFFFFFFFFFFF, 0x14
 
+	@@ ---- 同源补点（m20-testcases-075）：两乘数同一寄存器、同值（rf6 = 1.5）----
+	@@ 1.5 × 1.5 + (−1.0) = 2.25 − 1 = 1.25（精确，单次舍入无舍入误差）⇒ 1.25、不置标志
+	TEST_FP4	34, fo, fofma, rf5, rf6, 0x3FF8000000000000, rf6, 0x3FF8000000000000, rf8, 0xBFF0000000000000, 0, 0x3FF4000000000000, 0x00
+
 	@@ ---- legality ----
 	@@ 目的 rf0 ⇒ ILLI（dst_rf0）
-	TEST_FAULT_FP	34, ILLI, 0x5F0020C4
+	TEST_FAULT_FP	35, ILLI, 0x5F0020C4
 
 	__TEST_END
 

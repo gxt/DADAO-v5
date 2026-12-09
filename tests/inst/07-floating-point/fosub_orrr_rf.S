@@ -51,9 +51,13 @@
 	@@ 目的 = 源D（rf9 = rf6 - rf9）
 	TEST_FP3	18, fo, fosub, rf9, rf6, 0x4000000000000000, rf9, 0x3FF8000000000000, 0, 0x3FE0000000000000, 0x00
 
+	@@ ---- 同源补点（m20-testcases-075）：两源同一寄存器、同值（rf6 = 3.75）----
+	@@ x − x = 精确零；RNE 下零符号取 +0 ⇒ +0，不置标志（§「精确和为零」零符号规则）
+	TEST_FP3	19, fo, fosub, rf5, rf6, 0x400E000000000000, rf6, 0x400E000000000000, 0, 0x0000000000000000, 0x00
+
 	@@ ---- legality ----
 	@@ 目的 rf0 ⇒ ILLI（dst_rf0）
-	TEST_FAULT_FP	19, ILLI, 0x44640083
+	TEST_FAULT_FP	20, ILLI, 0x44640083
 
 	__TEST_END
 

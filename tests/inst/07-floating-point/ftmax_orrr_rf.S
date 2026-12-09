@@ -57,9 +57,13 @@
 	@@ max(+Inf, −Inf) = +Inf（第 6 条）
 	TEST_FP3	20, ft, ftmax, rf5, rf6, 0x000000007F800000, rf7, 0x00000000FF800000, 0, 0x000000007F800000, 0x00
 
+	@@ ---- 同源补点（m20-testcases-075）：两源同一寄存器、同值（rf6 = 2.5）----
+	@@ 相等（x == y 且同号）⇒ 返回该位型：ftmax(2.5, 2.5) = 2.5，不置标志（§2.4 第 3 条）
+	TEST_FP3	21, ft, ftmax, rf5, rf6, 0x0000000040200000, rf6, 0x0000000040200000, 0, 0x0000000040200000, 0x00
+
 	@@ ---- legality ----
 	@@ 目的 rf0 ⇒ ILLI（dst_rf0）
-	TEST_FAULT_FP	21, ILLI, 0x449C0083
+	TEST_FAULT_FP	22, ILLI, 0x449C0083
 
 	__TEST_END
 
