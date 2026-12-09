@@ -28,12 +28,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-gem5-028 | 2026-12-10 03:15 | 3–5 h | gem5 SE 回归：popen/spawn 子进程 SIGSEGV、fcntl 锁失效（第七轮后引入） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-gem5-028 | 2026-12-10 04:15 | 线程切换清空 `curMacroStaticInst`（修 m21-gem5-001 引入的 SE fork 宏操作跨线程；popen/spawn/fcntl 回绿） |
 | m20-testcases-077 | 2026-12-09 21:22 | 同源寄存器检测接 L1：`--check-reg` 只卡 reg 缺口（现状 reg 0 / imm 2 / note 4） |
 | m20-testcases-074 | 2026-12-09 21:00 | 02/04 10 个同源寄存器用例（cs 系 8 + clmul/rol） |
 | m20-testcases-076 | 2026-12-09 20:44 | 10-byte 4 个同源寄存器用例（div/rem sb/ub） |

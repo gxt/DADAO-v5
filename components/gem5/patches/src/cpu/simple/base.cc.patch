@@ -1,0 +1,29 @@
+diff --git a/src/cpu/simple/base.cc b/src/cpu/simple/base.cc
+index e2ea96a..6acbcef 100644
+--- a/src/cpu/simple/base.cc
++++ b/src/cpu/simple/base.cc
+@@ -139,9 +139,22 @@ BaseSimpleCPU::swapActiveThread()
+              !threadInfo[curThread]->stayAtPC) {
+             // Swap active threads
+             if (!activeThreads.empty()) {
+-                curThread = activeThreads.front();
++                const ThreadID nextThread = activeThreads.front();
+                 activeThreads.pop_front();
+-                activeThreads.push_back(curThread);
++                activeThreads.push_back(nextThread);
++                // A macroop belongs to the thread that is executing it, but
++                // curMacroStaticInst is state of the (single) CPU: handing it
++                // to the next thread makes that thread execute the other
++                // thread's microop with its own PC and registers.  DADAO's
++                // `ldm`/`stm` are macroops, so an SE fork(2) child that starts
++                // while the parent is in a `ldm` prologue used to run the
++                // parent's microop -- a misaligned effective address and a
++                // guest SIGBUS (m20-gem5-028).  Dropping the cached pointer is
++                // lossless: the resuming thread re-decodes the macroop from its
++                // own PC, and UPCState carries the element index (microPC).
++                if (nextThread != curThread)
++                    curMacroStaticInst = nullStaticInstPtr;
++                curThread = nextThread;
+             }
+         }
+     }

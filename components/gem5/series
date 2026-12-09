@@ -112,6 +112,7 @@ src/cpu/minor/lsq.cc.patch
 src/cpu/minor/lsq.hh.patch
 src/cpu/minor/pipeline.hh.patch
 src/cpu/simple/AtomicSimpleCPU.py.patch
+src/cpu/simple/base.cc.patch
 src/cpu/simple/timing.cc.patch
 src/cpu/simple/timing.hh.patch
 src/sim/Process.py.patch
