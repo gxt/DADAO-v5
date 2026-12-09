@@ -34,6 +34,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-spec-001 | 2026-12-09 14:47 | 2–4 h | BootROM 去 image index table（Tiny/Vast）：无表、8 字节对齐、偏移/大小构建期写入代码（只改 spec/ADR） |
 | m22-fpga-001 | 2026-12-09 08:02 | 8–16 h | Vast FPGA 平台铺路：WumingVastFPGAConfig + 壳 + TSI + 板级 runner；最小 ELF 上板冒烟，不验 cfx 语义 |
 
 ## 已验证
