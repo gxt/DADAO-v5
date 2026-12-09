@@ -145,3 +145,13 @@
   status: open
   title: >-
     【P3】IALIGN 未覆盖（`m21-gem5-013` 只修数据侧 MALIGN）。无任务。
+
+- id: ISS-m21-016
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P3】Minor 两套 pending-store 辅助（`overlayPendingStores`/`hasPendingStores`）三队列遍历重复；
+    SE semihosting 写方向当前不可达未门控；FS field trace 激活时写方向 retry 走 `fieldTraceAbort` 丢记录。
+    三项合并记录、无任务。
