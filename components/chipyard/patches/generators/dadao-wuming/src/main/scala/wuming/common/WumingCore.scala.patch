@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..67a36c3
+index 0000000..eef7738
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3643 @@
+@@ -0,0 +1,3685 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -1126,6 +1126,10 @@ index 0000000..67a36c3
 +  val memStart = RegInit(0.U(6.W))
 +  val memElem = RegInit(0.U(6.W))
 +  val memBeat = RegInit(0.U(64.W))
++  // m21-chipyard-026: first element address of the current beat.  Kept beside
++  // `memBeat` so a mid-transfer bus fault (`dataRespError` in `sMwait`) reports
++  // the failing element's address rather than the raw 8-byte beat address.
++  val memBeatElem = RegInit(0.U(64.W))
 +  val memData = RegInit(0.U(64.W))  // address-ordered beat payload
 +  val memMask = RegInit(0.U(8.W))   // byte enable per address offset
 +  val memPacked = RegInit(false.B)
@@ -1137,7 +1141,6 @@ index 0000000..67a36c3
 +  val memBytesNow = (1.U << d.memWidth)(3, 0)
 +  val memAlignMask = (memBytesNow - 1.U)(2, 0)
 +  val memAlignFail = (memAddrNow & memAlignMask) =/= 0.U
-+  val memEndNow = memAddrNow + (memCountNow << d.memWidth) - 1.U
 +
 +  // m12-008: the *architectural* backing test is the machine's core-internal
 +  // window table (`spec/Kaiwu「核内地址空间划分（测试机约定）」`; m20-chipyard-004 lists every window the
@@ -1230,9 +1233,22 @@ index 0000000..67a36c3
 +    specBacked(x) && dataEdge.manager.supportsGetSafe(x(addrBits - 1, 0), lgSize)
 +  def dataPutLegal(x: UInt): Bool =
 +    specBacked(x) && dataEdge.manager.supportsPutPartialSafe(x(addrBits - 1, 0), lgSize)
-+  val memGetLegalNow = dataGetLegal(beatOf(memAddrNow)) && dataGetLegal(beatOf(memEndNow))
-+  val memPutLegalNow = dataPutLegal(beatOf(memAddrNow)) && dataPutLegal(beatOf(memEndNow))
-+  val memRangeLegalNow = Mux(d.isSt || d.isStm, memPutLegalNow, memGetLegalNow)
++  // m21-chipyard-026: the backing test is per **beat** of the transfer, not a
++  // whole-range first/last check.  `advanceBeat` re-checks the beat of the next
++  // element before the bus is touched again, so the end of a window — or any
++  // hole between the first and last beat — faults at the first element that is
++  // not backed, after the earlier beats have taken effect (`DADAO-12 §5` allows
++  // partial effect; this is also what gem5/IDL do element by element).  The
++  // exec-time test covers element 0 only, so an unbacked first element still
++  // faults before any effect and single `ld`/`st` stays precise.
++  val memFirstLegalNow =
++    Mux(d.isSt || d.isStm, dataPutLegal(beatOf(memAddrNow)),
++      dataGetLegal(beatOf(memAddrNow)))
++  // Legality of the beat an element address falls in (a beat is the unit the
++  // bus can back; verified windows are beat-aligned, so all elements of one
++  // beat share the answer).  `memStore` selects the read/write capability.
++  private def memBeatLegal(x: UInt): Bool =
++    Mux(memStore, dataPutLegal(beatOf(x)), dataGetLegal(beatOf(x)))
 +
 +  // ---- lr/sc decision (spec/SimRISC-12「原子指令」) -------------------------------
 +  // `lr`/`sc` share the single-element address arithmetic (`rbHD` + 0) and the
@@ -1273,9 +1289,18 @@ index 0000000..67a36c3
 +    * one extra lookup.
 +    */
 +  private def advanceBeat(): Unit = {
++    // m21-chipyard-026: before the next beat is requested (read or write),
++    // require its first element's beat to be backed.  `memElem` is the first
++    // element of the next beat here (the beat loop only advances past a beat
++    // once every element of the current beat is done), so `memElemAddr` is the
++    // **first failing element address** the CFXMEM `info` must carry.
++    val nextUnbacked = !xlateRoute(memElemAddr) && !memBeatLegal(memElemAddr)
 +    if (params.useVM) {
-+      when(memBeat(15, 3) === "h1fff".U(13.W)) {
++      when(nextUnbacked) {
++        enterMemFault(memElemAddr)
++      }.elsewhen(memBeat(15, 3) === "h1fff".U(13.W)) {
 +        memBeat := memBeat + 8.U
++        memBeatElem := memElemAddr
 +        ptwReqValid := true.B
 +        ptwReqVa := memBeat + 8.U
 +        ptwReqFetch := false.B
@@ -1286,12 +1311,18 @@ index 0000000..67a36c3
 +        state := sXlate
 +      }.otherwise {
 +        memBeat := memBeat + 8.U
++        memBeatElem := memElemAddr
 +        vx.get.memPaBeat := vx.get.memPaBeat + 8.U
 +        state := sMreq
 +      }
 +    } else {
-+      memBeat := memBeat + 8.U
-+      state := sMreq
++      when(!memBeatLegal(memElemAddr)) {
++        enterMemFault(memElemAddr)
++      }.otherwise {
++        memBeat := memBeat + 8.U
++        memBeatElem := memElemAddr
++        state := sMreq
++      }
 +    }
 +  }
 +
@@ -2592,6 +2623,7 @@ index 0000000..67a36c3
 +            memStart := 0.U
 +            memElem := 0.U
 +            memBeat := spillBeat
++            memBeatElem := (mrptr - 8.U).pad(64)
 +            memData := ras.io.oldest
 +            memMask := "hff".U(8.W)
 +            memPacked := true.B
@@ -2646,6 +2678,7 @@ index 0000000..67a36c3
 +            memStart := 0.U
 +            memElem := 0.U
 +            memBeat := retMemBeat
++            memBeatElem := mrptr.pad(64)
 +            memData := 0.U
 +            memMask := 0.U
 +            memPacked := true.B
@@ -2782,6 +2815,7 @@ index 0000000..67a36c3
 +          memStart := Mux(d.isLr, d.ldDst, d.srcBIdx)
 +          memElem := 0.U
 +          memBeat := beatOf(lrscAddr)
++          memBeatElem := lrscAddr
 +          memData := 0.U
 +          memMask := 0.U
 +          memPacked := true.B
@@ -2844,11 +2878,14 @@ index 0000000..67a36c3
 +          // MALIGN: address generated and checked before any bus request;
 +          // `cause_info` is the access address (spec/Kaiwu「同步异常进入 hmon（Kaiwu-Tiny）」).
 +          enterHmon(ip, (1.U << MALIGN_BIT).pad(64), memAddrNow)
-+        }.elsewhen(!xlateRoute(memAddrNow) && !memRangeLegalNow) {
-+          // CFXMEM: no manager backs the access (whole `ldm`/`stm` range is
-+          // checked here, before the first beat, so the fault is precise).
-+          // A memory-window access on a translating machine is judged by the
-+          // walk instead (it runs before the first beat as well).
++        }.elsewhen(!xlateRoute(memAddrNow) && !memFirstLegalNow) {
++          // CFXMEM: element 0 has no backing manager (a memory-window access
++          // on a translating machine is judged by the walk instead).  The
++          // whole-range check is gone (`m21-chipyard-026`): later beats are
++          // checked per element in `advanceBeat`, so an interior/end fault
++          // reports the first failing element address after the earlier
++          // elements took effect (`DADAO-12 §5`).  `info` here is the base
++          // itself, which is element 0's address.
 +          enterMemFault(memAddrNow)
 +        }.otherwise {
 +          memStore := d.isSt || d.isStm
@@ -2861,6 +2898,7 @@ index 0000000..67a36c3
 +          memStart := Mux(isMulti, d.mregStart, d.ldDst)
 +          memElem := 0.U
 +          memBeat := beatOf(memAddrNow)
++          memBeatElem := memAddrNow
 +          memData := 0.U
 +          memMask := 0.U
 +          memPacked := !(d.isSt || d.isStm)
@@ -2998,7 +3036,11 @@ index 0000000..67a36c3
 +          // instruction.  `corrupt` is the same architectural outcome
 +          // (design note: denied/corrupt are one CFXMEM fallback).  The
 +          // same holds for a MemRAS access: the RAS state is untouched.
-+          enterHmonMem(ip, memBeat)
++          // m21-chipyard-026: `info` is the failing element's address
++          // (`memBeatElem`, the first element of the beat — the element
++          // counter has not advanced into this beat yet), not the beat
++          // address.
++          enterHmonMem(ip, memBeatElem)
 +        }.elsewhen(rasMemKind === 1.U) {
 +          // C3b spill accepted: commit MRPTR -= 8 and the shift-push.
 +          rasOp := WumingRasOp.SPILL
@@ -3516,7 +3558,7 @@ index 0000000..67a36c3
 +    printf(p"WumingCore: semihost 0x${Hexadecimal(semiOp)} -> rd${semiRetReg}=0x${Hexadecimal(io.semi.resp.value)} cycle=${cycles}\n")
 +  }
 +  when(state === sExec && (d.isLd || d.isSt || d.isLdm || d.isStm) &&
-+    !execFault && !cfxFault && !memAlignFail && memRangeLegalNow) {
++    !execFault && !cfxFault && !memAlignFail && memFirstLegalNow) {
 +    // Kind: 0 = ld, 1 = st, 2 = ldm, 3 = stm.  `count` is the element count
 +    // (1 for single ld/st) and `width` the log2 of the access size.
 +    val kind = Mux(d.isSt, 1.U, Mux(d.isLdm, 2.U, Mux(d.isStm, 3.U, 0.U)))

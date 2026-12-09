@@ -24,18 +24,19 @@
 | m21-gem5-004 | 4–6 h | Minor 周期表分层与重标（核型号 × 指令族；访存交 LSQ；粗估） |
 | m21-gem5-007 | 3–4 h | `escape` 的 CFXESC 语义对齐（gem5 vs RTL；粗估） |
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
+| m21-testcases-002 | 2–3 h | MemRAS 故障基址初始化：四侧读到同一值，复跑 003/005 比较器（粗估） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m21-gem5-006 | 2026-12-09 12:17 | 3–4 h | `ret [ra0,0]` / RAS / MemRAS 语义对齐（gem5 vs RTL） |
-| m21-chipyard-026 | 2026-12-09 12:17 | 3–4 h | wuming RTL `ldm/stm` 多元素 CFXMEM：逐元素预检 + `info`=首个失败元素地址 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-026 | 2026-12-09 13:15 | RTL `ldm/stm` CFXMEM：逐元素预检 + `info`=首个失败元素地址；RTL aligned（ldm 值比较交 testcases-002） |
 | m21-gem5-005 | 2026-12-09 12:17 | `ldm/stm` CFXMEM 判定：gem5 对、RTL 错（info=首个失败元素地址）；gem5 0 改，RTL 交 026 |
 | m21-gem5-003 | 2026-12-09 10:46 | Minor 逐指令 trace + 22/26 FS PASS（4 KNOWN-DIFF/3 根因）+ SE 26/26；137 checks |
 | m21-gem5-002 | 2026-12-09 08:07 | DadaoMinorCPU/DadaoFsMinorCPU + `mem_mode` 接线 + BP off（3 个通用 minor 预测开关补丁；series 113） |
