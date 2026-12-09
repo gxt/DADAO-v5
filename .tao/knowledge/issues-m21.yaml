@@ -33,7 +33,9 @@
   scope:
   - gem5
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-gem5-013（2026-12-09：SE MALIGN 改投 SIGBUS/BUS_ADRALN；4 例无 host panic）
   title: >-
     【P1】gem5-SE 未对齐 guest 访问在 `faults.hh:81` panic host abort，不投递 guest MALIGN；
     4 例（pthread_cancel/flockfile-list/pthread_cond_wait-cancel_ignored/raise-race），
@@ -114,3 +116,30 @@
     （`FAULT_CODES` 全域，733 行按 `machine fault CFX<..>` 判 blocked，注释把 0x86 当 CFX6）、
     `tools/testcases/arch/run_m5_e2e.py`、`tools/testcases/unit/run_codegen_e2e.py`、
     `tools/testcases/unit/run_elf_e2e.py`（全域 `range(0x80,0xC0)`）。跟进：`m21-testcases-005`。
+
+- id: ISS-m21-013
+  scope:
+  - testcases
+  milestone: M21
+  status: open
+  title: >-
+    【P2】`tests/ee-user` 的 ISS255 known-fail 判据只认 qemu host SIGBUS / gem5 non-guest end；
+    `m21-gem5-013` 修复后 `flockfile-list` 变 guest SIGBUS 7（rc=135）会成 fail，需 tests 侧扩展判据。
+    跟进：`m21-testcases-006`。
+
+- id: ISS-m21-014
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P3】QEMU 与 gem5 在 `pthread_cancel`/`pthread_cond_wait-cancel_ignored`/`raise-race` 三例执行路径
+    差异未查（QEMU 0 vs gem5 135）。仅记录、无任务。
+
+- id: ISS-m21-015
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P3】IALIGN 未覆盖（`m21-gem5-013` 只修数据侧 MALIGN）。无任务。
