@@ -30,12 +30,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-gem5-011 | 2026-12-09 17:43 | 2–4 h | `atomic_rmw` 点号 4 在 Minor 下失败（P2；先验是否与 010 同源） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-011 | 2026-12-09 19:16 | Minor LR/SC 走 LSQ：`atomic_rmw` 120 B；275 镜像三 CPU 各 275/275（196 sig0=0） |
 | m21-gem5-008 | 2026-12-09 17:58 | Minor SE：libc 307/9/1/20、llvm 20/10、embench 24/14、ansibench 0/6；7 条 issue 已落账 |
 | m21-gem5-010 | 2026-12-09 17:42 | Minor FS semihosting pending-store overlay：196 sig0→0、274/275；atomic/timing 275/275 |
 | m21-gem5-009 | 2026-12-09 15:48 | Minor FS 275 镜像：78 pass/197 fail（196 sig0 根因 semihosting store 可见性；1 atomic_rmw） |

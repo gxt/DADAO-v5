@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..b94d117
+index 0000000..184aaf7
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1685 @@
+@@ -0,0 +1,1847 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -1044,7 +1044,12 @@ index 0000000..b94d117
 +        // IntAluOp and AtomicSimpleCPU still executes it inline.
 +        flags[IsLoad] = isLoadWord(decoded) || isRetWord(decoded);
 +        flags[IsStore] = isStoreWord(decoded);
-+        flags[IsAtomic] = isAtomicWord(decoded);
++        // `isAtomic` is kept only for LR.  gem5's Minor store path zeroes the
++        // data it copies into the request for an atomic store (it assumes an
++        // AMO operand); SC must reach the LSQ as an ordinary store with its
++        // real data now that it is modelled two-phase, so only the load half
++        // keeps the classification.
++        flags[IsAtomic] = isAtomicWord(decoded) && !isStoreWord(decoded);
 +
 +        // Control class (D21 of the gem5 difference inventory / ADR-0068 D1):
 +        // `isControl()` is the front-end event the Minor fetch2 stage reacts
@@ -1294,6 +1299,130 @@ index 0000000..b94d117
 +    return NoFault;
 +}
 +
++Fault
++DadaoInst::initiateAtomic(ExecContext *xc, ThreadContext *) const
++{
++    const auto *spec = b6SpecOf(decoded);
++    panic_if(spec == nullptr || !isAtomicWord(decoded),
++             "DADAO: %s is not a B6 LR/SC id", mnemonic);
++
++    Gem5B1Context ctx(xc);
++
++    auto fieldOf = [this](const char *name) {
++        uint64_t value = 0;
++        if (name == nullptr || !fieldValue(name, value))
++            panic("DADAO: B6 %s misses field %s", mnemonic,
++                  name == nullptr ? "(null)" : name);
++        return value;
++    };
++
++    // Static legality first: lr's hb is SBZ, sc's result register may not be
++    // rd0.  Both are ILLI before any register or memory access.
++    if (spec->op == exec::B6Op::Lr) {
++        if (fieldOf("rdhb") != 0)
++            return mapExecFault(6, exec::Fault::Illegal, ctx, word, decoded);
++    } else if (fieldOf(spec->dstField) == 0) {
++        return mapExecFault(6, exec::Fault::Illegal, ctx, word, decoded);
++    }
++
++    constexpr uint64_t kVaMask = (uint64_t(1) << 48) - 1;
++    const uint64_t addr =
++        ctx.readInt(exec::Bank::Rb,
++                    static_cast<unsigned>(fieldOf(spec->baseField))) &
++        kVaMask;
++    const unsigned width = spec->width;
++    if (width > 1 && (addr & (uint64_t(width) - 1)) != 0) {
++        ctx.reportMalign(addr, width);
++        return mapExecFault(6, exec::Fault::Malign, ctx, word, decoded);
++    }
++
++    if (spec->op == exec::B6Op::Lr) {
++        const Fault fault = xc->initiateMemRead(addr, width,
++                                                Request::Flags(0),
++                                                allBytes(width));
++        // The reservation is installed when the LR is issued, not when its
++        // data returns: a second LR still in flight must already own the slot
++        // by the time a following SC tests it (contract-isa: any lr takes the
++        // one slot), and the LSQ issues the pair in program order.
++        if (fault == NoFault)
++            ctx.setReservation(addr, width);
++        return fault;
++    }
++
++    // SC: the reservation must match address and width.  A mismatch sends no
++    // packet (Minor completes it through the failed-request path) and writes
++    // rdHB = 1 in completeAcc(); a match goes through the LSQ as an ordinary
++    // store, so later loads forward it or read it back.
++    if (!ctx.hasReservation(addr, width)) {
++        xc->setMemAccPredicate(false);
++        return NoFault;
++    }
++    const uint64_t value = ctx.readInt(
++            exec::Bank::Rd, static_cast<unsigned>(fieldOf(spec->srcField)));
++    uint8_t buf[8] = {};
++    for (unsigned i = 0; i < width; ++i)
++        buf[i] = (value >> (8 * (width - 1 - i))) & 0xFF;
++    return xc->writeMem(buf, width, addr, Request::Flags(0), nullptr,
++                        allBytes(width));
++}
++
++Fault
++DadaoInst::completeAtomic(Packet *pkt, ExecContext *xc,
++                          ThreadContext *tc) const
++{
++    const auto *spec = b6SpecOf(decoded);
++    panic_if(spec == nullptr || !isAtomicWord(decoded),
++             "DADAO: %s is not a B6 LR/SC id", mnemonic);
++
++    Gem5B1Context ctx(xc);
++
++    auto fieldOf = [this](const char *name) {
++        uint64_t value = 0;
++        if (name == nullptr || !fieldValue(name, value))
++            panic("DADAO: B6 %s misses field %s", mnemonic,
++                  name == nullptr ? "(null)" : name);
++        return value;
++    };
++
++    const unsigned width = spec->width;
++    if (spec->op == exec::B6Op::Lr) {
++        panic_if(pkt == nullptr, "DADAO: %s completed without a packet",
++                 mnemonic);
++        const unsigned rd = static_cast<unsigned>(fieldOf(spec->dstField));
++        const uint8_t *bytes = pkt->getPtr<uint8_t>();
++        uint64_t value = 0;
++        for (unsigned i = 0; i < width; ++i)
++            value = (value << 8) | bytes[i];
++        if (rd != 0) {
++            if (width == 8) {
++                ctx.writeInt(exec::Bank::Rd, rd, value);
++            } else {
++                // .t/.w/.b: replace only the low bytes (spec/SimRISC-12).
++                const uint64_t mask = (uint64_t(1) << (8 * width)) - 1;
++                const uint64_t old = ctx.readInt(exec::Bank::Rd, rd);
++                ctx.writeInt(exec::Bank::Rd, rd,
++                             (old & ~mask) | (value & mask));
++            }
++        }
++        return NoFault;
++    }
++
++    // Every completed SC consumes the reservation; success is the presence of
++    // a store packet (a failed SC sent none and is completed with a null
++    // packet through Minor's failed-request path).
++    const unsigned rd = static_cast<unsigned>(fieldOf(spec->dstField));
++    ctx.clearReservations();
++    if (pkt != nullptr) {
++        // A successful SC is an ordinary guest store: it clears every other
++        // hart's reservation for the same exact address and width
++        // (contract-isa §LR-SC).  The functional path did this in
++        // writeMemOrdered(); the LSQ store path must do it here.
++        invalidatePeerReservations(tc, pkt->req->getVaddr(), width);
++    }
++    ctx.writeInt(exec::Bank::Rd, rd, pkt != nullptr ? 0 : 1);
++    return NoFault;
++}
++
 +void
 +DadaoInst::countInstMirror(ExecContext *xc) const
 +{
@@ -1392,12 +1521,38 @@ index 0000000..b94d117
 +        return NoFault;
 +    }
 +
++    // B6 LR/SC on an LSQ CPU: issue the pair as a real load / conditional
++    // store so it is ordered against earlier guest stores by the same queue
++    // every other access uses.  Without this they reach the backing store
++    // functionally while an older store is still live in the Minor store
++    // buffer, and a following load forwards that stale copy over the SC's
++    // write (m21-gem5-011; the in-guest `ld.o` after `sc` read the value the
++    // initialising store wrote, not the fetched value).
++    if (twoPhaseActive(tc) && isAtomicWord(decoded)) {
++        auto *isa = static_cast<DadaoISA::ISA *>(tc->getIsaPtr());
++        bool done = false;
++        const Fault pre = beginInstruction(tc, done);
++        if (pre != NoFault) {
++            if (isa != nullptr && isa->fieldTracing())
++                fieldTraceFinish(isa, tc, pre);
++            return pre;
++        }
++        if (done) {
++            // The interrupt/signal consumed the instruction: no packet, so no
++            // register may be written and completeAcc() must not run.
++            countInstMirror(xc);
++            return NoFault;
++        }
++        const Fault fault = initiateAtomic(xc, tc);
++        if (fault != NoFault && isa != nullptr && isa->fieldTracing())
++            fieldTraceFinish(isa, tc, fault);
++        return fault;
++    }
++
 +    // Two-phase only for a real B1 access under the switch (or under a
 +    // Minor/O3 timing CPU).  With the switch off the data side stays
-+    // functional (the M16 baseline, m16-gem5-006/015).  B6 LR/SC are a
-+    // single-element memory access but their reservation/ordering semantics
-+    // belong with the deferred Minor LSQ question (task T1); they keep the
-+    // synchronous path here.
++    // functional (the M16 baseline, m16-gem5-006/015).  The remaining B6 ids
++    // (nothing here is LR/SC) keep the synchronous path.
 +    if (!twoPhaseActive(tc) || memSpec == nullptr) {
 +        const Fault fault = execute(xc, traceData);
 +        if (fault == NoFault)
@@ -1472,6 +1627,13 @@ index 0000000..b94d117
 +            pkt != nullptr ? pkt->getPtr<uint8_t>() : nullptr;
 +        const exec::Fault cf = exec::finishRet(decoded, ctx, entry);
 +        const Fault fault = mapExecFault(5, cf, ctx, word, decoded);
++        if (isa != nullptr && isa->fieldTracing())
++            fieldTraceFinish(isa, tc, fault);
++        return fault;
++    }
++
++    if (twoPhaseActive(tc) && isAtomicWord(decoded)) {
++        const Fault fault = completeAtomic(pkt, xc, tc);
 +        if (isa != nullptr && isa->fieldTracing())
 +            fieldTraceFinish(isa, tc, fault);
 +        return fault;

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.hh b/src/arch/dadao/inst.hh
 new file mode 100644
-index 0000000..ac6678e
+index 0000000..486c4cd
 --- /dev/null
 +++ b/src/arch/dadao/inst.hh
-@@ -0,0 +1,157 @@
+@@ -0,0 +1,172 @@
 +// DADAO StaticInst (B0 decode + B1/B2/B3/B4/B5/B6/B7 execution).
 +#
 +// One instruction class carries the decode result.  Batches B1 (load/store),
@@ -83,6 +83,21 @@ index 0000000..ac6678e
 +    Fault initiateElement(ExecContext *xc, ThreadContext *tc) const;
 +    Fault completeElement(Packet *pkt, ExecContext *xc,
 +                          ThreadContext *tc) const;
++
++    /** B6 LR/SC on a CPU with a real load/store queue (Minor/O3).
++     *
++     *  LR is issued as a load and SC as a conditional store, so the pair is
++     *  ordered against earlier guest stores through the LSQ instead of
++     *  touching the backing store out of band (a functional SC write is
++     *  invisible to a following load that still forwards an older store from
++     *  the Minor store buffer).  initiateAtomic() runs the static checks, the
++     *  alignment check and the reservation test; completeAtomic() writes the
++     *  destination register(s) (rdHC for LR, rdHB for SC) and consumes the
++     *  reservation.  A failed SC sends no packet, which is how the result 1
++     *  and the absence of a write are both kept. */
++    Fault initiateAtomic(ExecContext *xc, ThreadContext *tc) const;
++    Fault completeAtomic(Packet *pkt, ExecContext *xc,
++                         ThreadContext *tc) const;
 +
 +    /** Mirror `BaseSimpleCPU::countInst()` for an `initiateAcc` path that
 +     *  returns NoFault without a packet.
