@@ -29,12 +29,14 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m22-testcases-001 | 8–16 h | BootROM 无表生成链：objcopy flat + 8 字节对齐 + defsym 段常量；power/hmon/smon 固件与三平台镜像 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m22-fpga-001 | 2026-12-09 08:02 | 8–16 h | Vast FPGA 平台铺路：WumingVastFPGAConfig + 壳 + TSI + 板级 runner；最小 ELF 上板冒烟，不验 cfx 语义 |
+| m22-testcases-001 | 2026-12-09 15:02 | 8–16 h | BootROM 无表生成链：objcopy flat + 8 字节对齐 + defsym 段常量；power/hmon/smon 固件与三平台镜像 |
 
 ## 已验证
 
