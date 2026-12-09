@@ -28,12 +28,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-testcases-073 | 2026-12-09 19:25 | 1.5–2 h | inst 同源寄存器覆盖检测器（只建清单，不改用例） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-testcases-073 | 2026-12-09 20:14 | inst 同源寄存器覆盖检测器（113 组 / 24 reg 缺口 / 2 imm / 4 note） |
 | m20-testcases-072 | 2026-12-09 17:55 | 七轮 FAIL/BLOCKED triage：test-stat/死 claim/should_fail 修复，11 条声明 + gem5 libc 4 known-fail |
 | m20-testcases-071 | 2026-12-08 22:50 | ClamAV 参考分通道修正（`cli_warnmsg/cli_errmsg` 派生；仅 ClamAV 两份变化，两引擎 PASS） |
 | m20-gem5-027 | 2026-12-08 20:43 | 重导出 `cfx_alloc.inc`（仅来源注释），`check-gem5-decode` 恢复 rc=0 |
