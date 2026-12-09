@@ -23,6 +23,7 @@
 | --- | --- | --- |
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
 | m21-gem5-013 | 4–6 h | SE 未对齐访问 MALIGN 投递（faults.hh:81 panic；P1） |
+| m21-testcases-004 | 1–2 h | 其它 3 个 driver（embench/llvm-ts）全域 `FAULT_NAMES` 收缩（ISS-m21-010） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
