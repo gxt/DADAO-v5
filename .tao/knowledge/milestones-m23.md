@@ -49,12 +49,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-linux-001 | 2026-12-09 14:21 | 24–40 h | 内核 cfx_blk 块设备驱动：INFO/读写/错误/defconfig（QEMU+gem5 Vast） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-linux-001 | 2026-12-09 17:43 | 内核 cfx_blk 块设备驱动：INFO/读写/错误/defconfig（QEMU+gem5 Vast） |
 | m23-testcases-003 | 2026-12-09 16:22 | BootROM hmon_k0_vast.S 向 smon 开放 cfx_blk（内核驱动前置） |
 | m23-qemu-002 | 2026-12-09 14:34 | integ049t 探针旧 cfx33 未实现对照改 cfx1（ISS-465 阻塞实跑） |
 | m23-infra-001 | 2026-12-09 14:03 | A7 异步源门控补 BLK=33（contract-see 已列，门控未覆盖） |
