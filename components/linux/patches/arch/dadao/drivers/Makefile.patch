@@ -1,0 +1,11 @@
+diff --git a/arch/dadao/drivers/Makefile b/arch/dadao/drivers/Makefile
+new file mode 100644
+index 000000000..e1b78aa81
+--- /dev/null
++++ b/arch/dadao/drivers/Makefile
+@@ -0,0 +1,5 @@
++# SPDX-License-Identifier: GPL-2.0
++#
++# DADAO on-chip drivers.
++
++obj-$(CONFIG_DADAO_BLK)		+= dadao_blk.o

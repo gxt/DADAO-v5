@@ -2,10 +2,13 @@ arch/dadao/Kconfig.debug.patch
 arch/dadao/Kconfig.patch
 arch/dadao/Makefile.patch
 arch/dadao/configs/defconfig.patch
+arch/dadao/drivers/Makefile.patch
+arch/dadao/drivers/dadao_blk.c.patch
 arch/dadao/include/asm/Kbuild.patch
 arch/dadao/include/asm/asm-offsets.h.patch
 arch/dadao/include/asm/atomic.h.patch
 arch/dadao/include/asm/bitops.h.patch
+arch/dadao/include/asm/blk.h.patch
 arch/dadao/include/asm/cache.h.patch
 arch/dadao/include/asm/cacheflush.h.patch
 arch/dadao/include/asm/cause-sub.h.patch

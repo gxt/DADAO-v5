@@ -14,6 +14,7 @@ M13 及以前本组件只是**参考输入**（`ADR-0025 D2`：无内核目标�
 - 规范：`docs/Process-01-组件补丁组织与构建编排.md`；上位决策：`ADR-0025`（M8 用户态栈）、`ADR-0006`（浅裸镜像）。
 - **现状（M20）**：106 份补丁 = 100 份 `arch/dadao/**` + 6 份上游文件（`fs/exec.c`、`init/do_mounts.c`、`init/main.c`、`kernel/exit.c`、`kernel/workqueue.c`、`usr/initramfs_data.S`）（K2 起 `arch/dadao/kernel/` 有 `time.c`（`cfx_time`/`cfx_hart` 定时器）、`async_trap.S`（`cfx_hart` 的 supv 异步向量）、`irq.c`（向量安装 + 两条 mask 轴）与 `k2_irq_test.c`（`local_irq_*` 旋钮的探针镜像自检，`CONFIG_DADAO_K2_IRQ_TEST` 默认 n），GPR 保存/恢复在 `include/asm/entry.h` 里由同步与异步两个入口共用；软件 IE 旋钮在 `include/asm/irqflags.h`）。`init/main.c` 的改动有两处：`start_kernel()` 首句插入 `dadao_k1_early_stop()`（`CONFIG_DADAO_K1_EARLY_STOP`，默认 n），以及 `rest_init()` 前接 `dadao_k4_boundary()`（K4：`mm_core_init()` 之后、首个内核线程之前）：K1 的判据边界只到「进入 `start_kernel` 并在开时钟前打印退出」，K2 起关掉该选项即恢复上游调用序列。上游其余文件**未改动**：`ARCH=dadao` 的 target triple 走 `CLANG_TARGET_FLAGS` make 变量，导出表/符号表相关开关走 arch `Makefile` 的编译选项，因此不触碰 `scripts/Makefile.clang`、`include/linux/export.h`。
 - 后续范围：机器/中断/定时器/页表/启动入口按 K1–K3 逐任务落地，具体以各任务书为准。
+- **M23（`m23-linux-001`）**：111 份补丁。新增 `arch/dadao/drivers/dadao_blk.c` + `arch/dadao/include/asm/blk.h`（cfx_blk，blk-mq 单队列，`/dev/dadao-blk0`，轮询 `BUSY/DONE/ERROR`），`arch/dadao/kernel/process.c` 在 umon 上下文建立时打开 cfx_blk 的 supv source 0；defconfig 开 `CONFIG_DADAO_BLK`/`CONFIG_EROFS_FS`/`CONFIG_OVERLAY_FS`。BootROM 侧 cfx33 交接（`tests/ee-vast/hmon_k0_vast.S` 的 `OPEN_SUPV_REGS cfx_blk`）已由 `m23-testcases-003`（master `f3a519d73`）补入。
 
 ## 构建与验证
 

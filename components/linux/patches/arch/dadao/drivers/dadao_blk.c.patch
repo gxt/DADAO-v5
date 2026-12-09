@@ -1,0 +1,382 @@
+diff --git a/arch/dadao/drivers/dadao_blk.c b/arch/dadao/drivers/dadao_blk.c
+new file mode 100644
+index 000000000..86853c32a
+--- /dev/null
++++ b/arch/dadao/drivers/dadao_blk.c
+@@ -0,0 +1,376 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * DADAO cfx_blk block device driver.
++ *
++ * `cfx_blk` (cfxha 33, spec/DADAO-12 §4.12) is a single-command,
++ * sector-addressed block device.  The CPU programs an LBA, a sector count, a
++ * 56-bit physical DMA address and a command; the device moves the sectors
++ * itself (it never touches the CPU's D-cache, §4.8) and signals completion by
++ * clearing BUSY and setting DONE (or ERROR plus ERR_CODE).  The same register
++ * file has a cg16 completion interrupt, but this driver polls: the boot image
++ * has exactly one request in flight and the interrupt path would add a second
++ * completion mechanism without changing what the block layer sees.
++ *
++ * Because the register file is a per-system singleton, requests are
++ * serialized: the tag set has queue depth one and a mutex guards the command
++ * sequence (INFO at probe, READ/WRITE/FLUSH from the queue).
++ *
++ * The physical address handed to the device is the page's PA plus the bvec
++ * offset.  `rq_for_each_segment()` splits the request at page boundaries, so
++ * every command covers one physically contiguous piece (at most one 64 KiB
++ * page on this port) and never crosses a page, which a scatter-gather DMA
++ * without an IOMMU could not do.
++ */
++#include <linux/blk-mq.h>
++#include <linux/blkdev.h>
++#include <linux/delay.h>
++#include <linux/init.h>
++#include <linux/iopoll.h>
++#include <linux/kernel.h>
++#include <linux/log2.h>
++#include <linux/mutex.h>
++#include <linux/slab.h>
++#include <linux/string.h>
++
++#include <asm/blk.h>
++#include <asm/page.h>
++
++#define DRV_NAME	"dadao-blk"
++#define DEV_NAME	"dadao-blk0"
++
++/* One second of guest time is far beyond any medium the machine models. */
++#define DADAO_BLK_POLL_US	10
++#define DADAO_BLK_TIMEOUT_US	1000000
++
++struct dadao_blk {
++	struct blk_mq_tag_set	tag_set;
++	struct gendisk		*disk;
++	struct mutex		lock;		/* serialize the command face */
++	u32			sector_size;	/* bytes, power of two 512..65536 */
++	u64			total_sectors;	/* in device sectors */
++	u32			max_transfer;	/* in device sectors */
++	u64			flags;
++};
++
++static u64 dadao_blk_status(struct dadao_blk *d)
++{
++	(void)d;
++	return DADAO_CFX_READ(cfx_blk, CFX_BLK_CG_CMD, CFX_BLK_RC_STATUS);
++}
++
++/*
++ * Run one command and wait for DONE/ERROR.  Returns 0 when the device
++ * completed (with a possibly non-zero *errp taken from the sticky ERROR
++ * state), or a negative errno if the engine never completed (bounded wait).
++ *
++ * The completion bits are sticky: they are cleared here, before the command
++ * starts, so a stale DONE/ERROR from the previous command can neither satisfy
++ * this wait nor leak into the next request.  W1C while BUSY is ignored by the
++ * device, hence the idle wait first.
++ */
++static int dadao_blk_exec(struct dadao_blk *d, u32 op, u64 lba, u32 count,
++			  dma_addr_t dma, u64 *errp)
++{
++	u64 status;
++	int ret;
++
++	mutex_lock(&d->lock);
++
++	/* BUSY ignores cg15 writes; a previous command must have retired. */
++	ret = read_poll_timeout_atomic(dadao_blk_status, status,
++				       !(status & CFX_BLK_STATUS_BUSY),
++				       DADAO_BLK_POLL_US,
++				       DADAO_BLK_TIMEOUT_US, false, d);
++	if (ret) {
++		pr_err(DRV_NAME ": engine stayed BUSY (status=%#llx)\n",
++		       (unsigned long long)status);
++		mutex_unlock(&d->lock);
++		return -ETIMEDOUT;
++	}
++
++	/* Clear the sticky completion from the previous command. */
++	DADAO_CFX_WRITE(cfx_blk, CFX_BLK_CG_CMD, CFX_BLK_RC_STATUS,
++			CFX_BLK_STATUS_DONE | CFX_BLK_STATUS_ERROR);
++
++	if (op == CFX_BLK_OP_READ || op == CFX_BLK_OP_WRITE) {
++		DADAO_CFX_WRITE(cfx_blk, CFX_BLK_CG_CMD, CFX_BLK_RC_LBA_LO,
++				lower_32_bits(lba));
++		DADAO_CFX_WRITE(cfx_blk, CFX_BLK_CG_CMD, CFX_BLK_RC_LBA_HI,
++				upper_32_bits(lba));
++		DADAO_CFX_WRITE(cfx_blk, CFX_BLK_CG_CMD, CFX_BLK_RC_COUNT,
++				count);
++		DADAO_CFX_WRITE(cfx_blk, CFX_BLK_CG_CMD, CFX_BLK_RC_DMA_LO,
++				lower_32_bits(dma));
++		DADAO_CFX_WRITE(cfx_blk, CFX_BLK_CG_CMD, CFX_BLK_RC_DMA_HI,
++				(upper_32_bits(dma) & CFX_BLK_DMA_HI_MASK));
++	}
++
++	DADAO_CFX_WRITE(cfx_blk, CFX_BLK_CG_CMD, CFX_BLK_RC_CMD,
++			op | CFX_BLK_CMD_START);
++
++	ret = read_poll_timeout_atomic(dadao_blk_status, status,
++				       status & CFX_BLK_STATUS_COMPLETE,
++				       DADAO_BLK_POLL_US,
++				       DADAO_BLK_TIMEOUT_US, false, d);
++	if (ret) {
++		pr_err(DRV_NAME ": command %u timed out (status=%#llx)\n",
++		       op, (unsigned long long)status);
++		mutex_unlock(&d->lock);
++		return -ETIMEDOUT;
++	}
++
++	if (status & CFX_BLK_STATUS_ERROR) {
++		*errp = DADAO_CFX_READ(cfx_blk, CFX_BLK_CG_CMD,
++				       CFX_BLK_RC_ERR_CODE);
++		/* ERROR W1C also clears err_code; the next command does it. */
++	} else {
++		*errp = 0;
++	}
++
++	mutex_unlock(&d->lock);
++	return 0;
++}
++
++static blk_status_t dadao_blk_err_status(u64 err)
++{
++	if (!err)
++		return BLK_STS_OK;
++	/* A medium-side failure is reported as such; the rest is an I/O error. */
++	if (err & (CFX_BLK_ERR_MEDIA_FAULT | CFX_BLK_ERR_NO_MEDIA))
++		return BLK_STS_MEDIUM;
++	return BLK_STS_IOERR;
++}
++
++static blk_status_t dadao_blk_flush(struct dadao_blk *d)
++{
++	u64 err = 0;
++	int ret;
++
++	ret = dadao_blk_exec(d, CFX_BLK_OP_FLUSH, 0, 0, 0, &err);
++	if (ret)
++		return ret == -ETIMEDOUT ? BLK_STS_TIMEOUT : BLK_STS_IOERR;
++	if (err) {
++		pr_err(DRV_NAME ": FLUSH failed, err_code=%#llx\n",
++		       (unsigned long long)err);
++		return dadao_blk_err_status(err);
++	}
++	return BLK_STS_OK;
++}
++
++/*
++ * Map one READ/WRITE request to device commands.  `blk_rq_pos()` counts
++ * 512-byte units, but the device counts its own sectors (INFO's sector size),
++ * so both the LBA and the per-command byte length are scaled by the sector
++ * size.  Segments are already split at page boundaries; a command is further
++ * capped by the device's single-transfer limit.
++ */
++static blk_status_t dadao_blk_rw(struct dadao_blk *d, struct request *rq)
++{
++	u32 op = rq_data_dir(rq) == WRITE ? CFX_BLK_OP_WRITE : CFX_BLK_OP_READ;
++	u32 sector512 = d->sector_size >> 9;	/* 512-byte units per sector */
++	u64 sector512_pos = blk_rq_pos(rq);
++	u64 max_bytes = (u64)d->max_transfer * d->sector_size;
++	struct req_iterator iter;
++	struct bio_vec bv;
++
++	rq_for_each_segment(bv, rq, iter) {
++		phys_addr_t pa = page_to_phys(bv.bv_page) + bv.bv_offset;
++		unsigned int left = bv.bv_len;
++
++		while (left) {
++			u32 chunk = min_t(u64, left, max_bytes);
++			u64 lba = sector512_pos / sector512;
++			u64 err = 0;
++			int ret;
++
++			if (pa & (CFX_BLK_DMA_ALIGN - 1) ||
++			    (pa >> CFX_BLK_PA_BITS)) {
++				pr_err(DRV_NAME ": bad DMA address %#llx "
++				       "(%u bytes)\n",
++				       (unsigned long long)pa, chunk);
++				return BLK_STS_IOERR;
++			}
++
++			ret = dadao_blk_exec(d, op, lba,
++					     chunk / d->sector_size, pa, &err);
++			if (ret)
++				return ret == -ETIMEDOUT ?
++					BLK_STS_TIMEOUT : BLK_STS_IOERR;
++			if (err) {
++				pr_err(DRV_NAME ": %s lba=%llu count=%u failed, "
++				       "err_code=%#llx\n",
++				       op == CFX_BLK_OP_WRITE ? "WRITE" : "READ",
++				       (unsigned long long)lba,
++				       chunk / d->sector_size,
++				       (unsigned long long)err);
++				return dadao_blk_err_status(err);
++			}
++
++			left -= chunk;
++			pa += chunk;
++			sector512_pos += chunk >> 9;
++		}
++	}
++
++	return BLK_STS_OK;
++}
++
++static blk_status_t dadao_blk_queue_rq(struct blk_mq_hw_ctx *hctx,
++				       const struct blk_mq_queue_data *bd)
++{
++	struct request *rq = bd->rq;
++	struct dadao_blk *d = rq->q->queuedata;
++	blk_status_t st;
++
++	blk_mq_start_request(rq);
++
++	switch (req_op(rq)) {
++	case REQ_OP_FLUSH:
++		st = dadao_blk_flush(d);
++		break;
++	case REQ_OP_READ:
++	case REQ_OP_WRITE:
++		st = dadao_blk_rw(d, rq);
++		break;
++	default:
++		st = BLK_STS_NOTSUPP;
++		break;
++	}
++
++	blk_mq_end_request(rq, st);
++	return BLK_STS_OK;
++}
++
++static const struct blk_mq_ops dadao_blk_mq_ops = {
++	.queue_rq	= dadao_blk_queue_rq,
++};
++
++static const struct block_device_operations dadao_blk_fops = {
++	.owner	= THIS_MODULE,
++};
++
++/* Send INFO and load the geometry.  Must run after the command face exists. */
++static int dadao_blk_info(struct dadao_blk *d)
++{
++	u64 err = 0;
++	u64 exist;
++	int ret;
++
++	ret = dadao_blk_exec(d, CFX_BLK_OP_INFO, 0, 0, 0, &err);
++	if (ret)
++		return ret;
++	if (err) {
++		pr_err(DRV_NAME ": INFO failed, err_code=%#llx\n",
++		       (unsigned long long)err);
++		return -EIO;
++	}
++
++	exist = DADAO_CFX_READ(cfx_blk, CFX_BLK_CG_INFO,
++			       CFX_BLK_RC_INFO_EXIST);
++	if (!(exist & CFX_BLK_EXIST_BIT))
++		return -ENODEV;
++
++	d->sector_size = DADAO_CFX_READ(cfx_blk, CFX_BLK_CG_INFO,
++					CFX_BLK_RC_INFO_SECTOR_SIZE);
++	d->total_sectors = DADAO_CFX_READ(cfx_blk, CFX_BLK_CG_INFO,
++					  CFX_BLK_RC_INFO_TOTAL_LO);
++	d->total_sectors |= (u64)DADAO_CFX_READ(cfx_blk, CFX_BLK_CG_INFO,
++						CFX_BLK_RC_INFO_TOTAL_HI) << 32;
++	d->flags = DADAO_CFX_READ(cfx_blk, CFX_BLK_CG_INFO,
++				  CFX_BLK_RC_INFO_FLAGS);
++	d->max_transfer = DADAO_CFX_READ(cfx_blk, CFX_BLK_CG_INFO,
++					 CFX_BLK_RC_INFO_MAX_TRANSFER);
++
++	if (d->sector_size < 512 || d->sector_size > 65536 ||
++	    !is_power_of_2(d->sector_size) || !d->max_transfer) {
++		pr_err(DRV_NAME ": invalid INFO geometry: sector_size=%u "
++		       "max_transfer=%u\n", d->sector_size, d->max_transfer);
++		return -EINVAL;
++	}
++
++	return 0;
++}
++
++static int __init dadao_blk_probe(void)
++{
++	struct queue_limits lim = { };
++	struct dadao_blk *d;
++	struct gendisk *disk;
++	u64 sectors512;
++	u32 sector512;
++	u16 max_segments;
++	int ret;
++
++	d = kzalloc(sizeof(*d), GFP_KERNEL);
++	if (!d)
++		return -ENOMEM;
++	mutex_init(&d->lock);
++
++	/* Keep the completion interrupt masked: this driver polls. */
++	DADAO_CFX_WRITE(cfx_blk, CFX_BLK_CG_IRQ, CFX_BLK_RC_IRQ_MASK,
++			CFX_BLK_IRQ_DONE);
++
++	ret = dadao_blk_info(d);
++	if (ret) {
++		if (ret != -ENODEV)
++			pr_err(DRV_NAME ": INFO probe failed (%d)\n", ret);
++		goto err_free;
++	}
++
++	sector512 = d->sector_size >> 9;
++	sectors512 = d->total_sectors * sector512;
++	if (!sectors512)
++		pr_warn(DRV_NAME ": zero capacity (total_sectors=%llu)\n",
++			(unsigned long long)d->total_sectors);
++
++	lim.logical_block_size = d->sector_size;
++	lim.physical_block_size = d->sector_size;
++	lim.dma_alignment = CFX_BLK_DMA_ALIGN - 1;
++	lim.max_hw_sectors = (unsigned int)min_t(u64,
++						 (u64)d->max_transfer * sector512,
++						 UINT_MAX);
++	lim.max_segment_size = PAGE_SIZE;
++	max_segments = (u16)max_t(u64, 1,
++				  DIV_ROUND_UP_ULL(lim.max_hw_sectors,
++						   PAGE_SIZE >> 9));
++	lim.max_segments = max_segments;
++	lim.features = BLK_FEAT_WRITE_CACHE;
++
++	ret = blk_mq_alloc_sq_tag_set(&d->tag_set, &dadao_blk_mq_ops, 1,
++				      BLK_MQ_F_BLOCKING);
++	if (ret)
++		goto err_free;
++
++	disk = blk_mq_alloc_disk(&d->tag_set, &lim, d);
++	if (IS_ERR(disk)) {
++		ret = PTR_ERR(disk);
++		goto err_tag_set;
++	}
++	d->disk = disk;
++	disk->fops = &dadao_blk_fops;
++	disk->private_data = d;
++	strscpy(disk->disk_name, DEV_NAME, DISK_NAME_LEN);
++	set_capacity(disk, sectors512);
++	if (d->flags & (CFX_BLK_FLAG_READ_ONLY | CFX_BLK_FLAG_WRITE_PROTECT))
++		set_disk_ro(disk, true);
++
++	ret = device_add_disk(NULL, disk, NULL);
++	if (ret)
++		goto err_disk;
++
++	pr_info(DRV_NAME ": %s: %llu sectors of %u bytes, max %u sectors, "
++		"flags %#llx\n", DEV_NAME,
++		(unsigned long long)d->total_sectors, d->sector_size,
++		d->max_transfer, (unsigned long long)d->flags);
++	pr_info(DRV_NAME ": /dev/%s ready\n", DEV_NAME);
++	return 0;
++
++err_disk:
++	put_disk(disk);
++err_tag_set:
++	blk_mq_free_tag_set(&d->tag_set);
++err_free:
++	kfree(d);
++	return ret;
++}
++device_initcall(dadao_blk_probe);

@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/process.c b/arch/dadao/kernel/process.c
 new file mode 100644
-index 000000000..0895357c7
+index 000000000..f7c7eb170
 --- /dev/null
 +++ b/arch/dadao/kernel/process.c
-@@ -0,0 +1,906 @@
+@@ -0,0 +1,913 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO process model (K4, m14-linux-016).
@@ -522,6 +522,13 @@ index 000000000..0895357c7
 +	DADAO_OPEN_SUPV(cfx_ptw);
 +	DADAO_OPEN_SUPV(cfx_hart);
 +	DADAO_OPEN_SUPV(cfx_time);
++#if IS_ENABLED(CONFIG_DADAO_BLK)
++	/* cfx_blk block device (M23): the driver runs with the kernel body in
++	 * cfx_umon, so its supv register face must allow source 0 before the
++	 * first INFO/READ/WRITE.  The same early pass also keeps source 2 (the
++	 * pre-bootstrap smon context) usable. */
++	DADAO_OPEN_SUPV(cfx_blk);
++#endif
 +#undef DADAO_OPEN_SUPV
 +
 +	/*

@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/Kconfig b/arch/dadao/Kconfig
 new file mode 100644
-index 000000000..2be93c7ee
+index 000000000..d91081436
 --- /dev/null
 +++ b/arch/dadao/Kconfig
-@@ -0,0 +1,146 @@
+@@ -0,0 +1,166 @@
 +# SPDX-License-Identifier: GPL-2.0
 +#
 +# DADAO (v5 test machine "Vast") architecture.
@@ -134,6 +134,26 @@ index 000000000..2be93c7ee
 +	  initramfs `/init`, which hands PID 1 to busybox `sh` on the
 +	  semihosting console (SYS_WRITEC/SYS_READC).  Off by default so no
 +	  K0-K5 image changes behaviour.
++
++config DADAO_BLK
++	bool "DADAO cfx_blk block device"
++	depends on BLOCK
++	default n
++	help
++	  Register the machine's cfx_blk block device (cfxha 33,
++	  spec/DADAO-12 §4.12) as a blk-mq disk (`/dev/dadao-blk0`).  The
++	  geometry, READ/WRITE/FLUSH commands and the single-transfer limit
++	  come from the device's INFO command; data is moved by the device's
++	  own DMA between the medium and physical memory, so no cache
++	  maintenance is required while the D-cache is off (§4.8).
++
++	  The driver probes with an INFO command at device_initcall and
++	  registers the disk only when the device reports `exist=1`.  It
++	  polls BUSY/DONE and keeps the cg16 completion interrupt masked.
++
++	  The boot SEE must hand cfx33's supv register face to the kernel
++	  (the same way it hands cfx_pmem/ptw/smon/hart/time over); without
++	  that the probe faults with CFXPERM.
 +
 +menu "Kernel features"
 +source "kernel/Kconfig.hz"

@@ -1,0 +1,95 @@
+diff --git a/arch/dadao/include/asm/blk.h b/arch/dadao/include/asm/blk.h
+new file mode 100644
+index 000000000..59dfe7add
+--- /dev/null
++++ b/arch/dadao/include/asm/blk.h
+@@ -0,0 +1,89 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * DADAO cfx_blk register face (spec/DADAO-12 §4.12, contract-see §3).
++ *
++ * `cfx_blk` (cfxha 33) is a sector-addressed block device.  The CPU only sees
++ * a register face:
++ *
++ *   cg8   INFO/geometry, all read-only, (re)loaded by an INFO command:
++ *         rc0 exist, rc1 sector size (bytes), rc2/rc3 total sectors lo/hi,
++ *         rc4 flags, rc5 max transfer sectors.
++ *   cg15  one command at a time: LBA lo/hi, sector count, DMA address lo/hi
++ *         (56-bit PA, 8-byte aligned), cmd (opcode[2:0] + START bit7),
++ *         status (BUSY RO / DONE W1C / ERROR W1C) and err_code (two one-hot
++ *         segments: request errors in bits 0-7, media errors in bits 8-15).
++ *   cg16  completion interrupt face, same shape as cfx_pmem: mask / pending /
++ *         ack with bit0 = command completion.
++ *
++ * The data itself never goes through these registers: the device DMAs between
++ * the medium and physical memory on its own (spec/DADAO-12 §4.8).
++ */
++#ifndef __ASM_DADAO_BLK_H
++#define __ASM_DADAO_BLK_H
++
++#include <asm/cfx.h>
++
++#define DADAO_CFX_BLK			33
++
++/* cg8 — INFO / geometry (all RO; valid only after INFO completes). */
++#define CFX_BLK_CG_INFO			8
++#define CFX_BLK_RC_INFO_EXIST		0
++#define CFX_BLK_RC_INFO_SECTOR_SIZE	1
++#define CFX_BLK_RC_INFO_TOTAL_LO	2
++#define CFX_BLK_RC_INFO_TOTAL_HI	3
++#define CFX_BLK_RC_INFO_FLAGS		4
++#define CFX_BLK_RC_INFO_MAX_TRANSFER	5
++
++#define CFX_BLK_EXIST_BIT		0x1
++#define CFX_BLK_FLAG_READ_ONLY		0x1	/* whole device is read-only */
++#define CFX_BLK_FLAG_REMOVABLE		0x2
++#define CFX_BLK_FLAG_WRITE_PROTECT	0x4	/* medium write-protected */
++
++/* cg15 — command / DMA / status. */
++#define CFX_BLK_CG_CMD			15
++#define CFX_BLK_RC_LBA_LO		0
++#define CFX_BLK_RC_LBA_HI		1
++#define CFX_BLK_RC_COUNT		2
++#define CFX_BLK_RC_DMA_LO		3
++#define CFX_BLK_RC_DMA_HI		4
++#define CFX_BLK_RC_CMD			5
++#define CFX_BLK_RC_STATUS		6
++#define CFX_BLK_RC_ERR_CODE		7
++
++#define CFX_BLK_OP_INFO			0
++#define CFX_BLK_OP_READ			1
++#define CFX_BLK_OP_WRITE		2
++#define CFX_BLK_OP_FLUSH		3
++#define CFX_BLK_OP_MASK			0x7
++#define CFX_BLK_CMD_START		0x80	/* bit7: write 1 to start, reads 0 */
++
++#define CFX_BLK_STATUS_BUSY		0x1
++#define CFX_BLK_STATUS_DONE		0x2
++#define CFX_BLK_STATUS_ERROR		0x4
++#define CFX_BLK_STATUS_COMPLETE		(CFX_BLK_STATUS_DONE | CFX_BLK_STATUS_ERROR)
++
++/* err_code: request errors (bits 0-7) and media errors (bits 8-15), one-hot. */
++#define CFX_BLK_ERR_BAD_CMD		0x0001
++#define CFX_BLK_ERR_BAD_COUNT		0x0002
++#define CFX_BLK_ERR_LBA_RANGE		0x0004
++#define CFX_BLK_ERR_DMA_ALIGN		0x0008
++#define CFX_BLK_ERR_PA_RANGE		0x0010
++#define CFX_BLK_ERR_PA_FAULT		0x0020
++#define CFX_BLK_ERR_MEDIA_FAULT		0x0100
++#define CFX_BLK_ERR_WRITE_PROTECT	0x0200
++#define CFX_BLK_ERR_NO_MEDIA		0x0400
++
++/* cg16 — completion interrupt, same shape as cfx_pmem (bit0 = command done). */
++#define CFX_BLK_CG_IRQ			16
++#define CFX_BLK_RC_IRQ_MASK		16
++#define CFX_BLK_RC_IRQ_PENDING		17
++#define CFX_BLK_RC_IRQ_ACK		18
++#define CFX_BLK_IRQ_DONE		0x1
++
++/* DMA address high register carries PA[55:32]; bits [31:24] are reserved. */
++#define CFX_BLK_DMA_HI_SHIFT		32
++#define CFX_BLK_DMA_HI_MASK		0x00ffffffUL
++#define CFX_BLK_PA_BITS			56
++#define CFX_BLK_DMA_ALIGN		8
++
++#endif /* __ASM_DADAO_BLK_H */

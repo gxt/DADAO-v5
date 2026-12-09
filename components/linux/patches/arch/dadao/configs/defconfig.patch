@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/configs/defconfig b/arch/dadao/configs/defconfig
 new file mode 100644
-index 000000000..25606523a
+index 000000000..0ffa7113e
 --- /dev/null
 +++ b/arch/dadao/configs/defconfig
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,104 @@
 +# K0 minimal defconfig: single hart, big endian, 64 KiB pages, no SMP,
 +# no device tree, no UART/PCI, semihosting console stub.
 +CONFIG_DADAO=y
@@ -64,6 +64,16 @@ index 000000000..25606523a
 +CONFIG_BLOCK=y
 +CONFIG_BLK_DEV_LOOP=y
 +CONFIG_BLK_DEV_LOOP_MIN_COUNT=8
++# cfx_blk block device (M23, m23-linux-001): the machine's SD-card face
++# (cfxha 33, spec/DADAO-12 §4.12) backed by QEMU `-drive`/gem5 `--sd-image`.
++# The rootfs work (EROFS + overlay, below) consumes this device; the minifs
++# image itself keeps booting from the initramfs.
++CONFIG_DADAO_BLK=y
++# Rootfs filesystems for the M23 userland image: read-only erofs lower layer
++# plus a tmpfs-backed overlay upper layer (M23 positioning, user 2026-12-08).
++# Compiled in now so the integration image can mount them without a rebuild.
++CONFIG_EROFS_FS=y
++CONFIG_OVERLAY_FS=y
 +# /proc/config.gz (m20-linux-021): LTP `tst_kconfig` parses the running
 +# kernel's configuration; without it the case TBROKs before it tests anything.
 +# IKCONFIG embeds the build-time .config and IKCONFIG_PROC exposes it through

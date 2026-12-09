@@ -255,3 +255,9 @@
 - **2026-12-04 `m20-infra-028`**
   - 摘要：**`MINSIGSTKSZ` 2048 → 2376（D01，altstack 越界写回归）**。`arch/dadao/include/uapi/asm/signal.h` 在 `<asm-generic/signal.h>` 之前覆写 `MINSIGSTKSZ` = 2376 与 `SIGSTKSZ` = 8192（`arch/dadao/kernel/signal.c` 的 `_Static_assert(MINSIGSTKSZ >= sizeof(struct rt_sigframe))` 钉住：128 B siginfo + 2248 B ucontext = 2376 恰为一帧）；`sigaltstack(2)` 不再接受会被 `setup_rt_frame()` 越界 328 B 的小栈（裸 syscall 实测 2375 ⇒ `-ENOMEM`、2376 ⇒ 0）。`signal.c` 补 9 行注释 + 断言；补丁改 2（`series` 108 不变）；spec/契约未改。
   - 执行者：engineer
+
+## M23
+
+- **2026-12-09 `m23-linux-001`**
+  - 摘要：**cfx_blk 块设备驱动（cfxha 33，`spec/DADAO-12 §4.12`）**。新增 `arch/dadao/drivers/dadao_blk.c` + `arch/dadao/include/asm/blk.h`：blk-mq 单队列 gendisk `/dev/dadao-blk0`，`device_initcall` 先发 `INFO` 取扇区大小/总扇区数/flags/`max_transfer` 与 `exist`；`READ`/`WRITE` 按 `rq_for_each_segment` 逐页映射 LBA/count/PA（设备 DMA，D-cache 关闭时不做维护），`FLUSH` 走 `REQ_OP_FLUSH`；完成以 `BUSY`/`DONE`/`ERROR` 轮询（1 s 有界，`cg16` 完成中断保持屏蔽），每次启动前 W1C 旧 `DONE/ERROR`，`ERR_CODE` 两段映射为 `BLK_STS_MEDIUM`/`BLK_STS_IOERR`。`arch/dadao/kernel/process.c` 在 umon 上下文建立时 `DADAO_OPEN_SUPV(cfx_blk)`（内核主体在 cfx_umon，须开 source 0；`CONFIG_DADAO_BLK` 门控）。defconfig 打开 `CONFIG_DADAO_BLK`/`CONFIG_EROFS_FS`/`CONFIG_OVERLAY_FS`。补丁 108→111（`series` +3）。**BootROM 前置**：`tests/ee-vast/hmon_k0_vast.S` 的 `OPEN_SUPV_REGS cfx_blk` 由 `m23-testcases-003`（master `f3a519d73`）补入；本分支变基后 K6 111/111 rc=0。
+  - 执行者：engineer
