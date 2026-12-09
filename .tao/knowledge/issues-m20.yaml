@@ -2977,3 +2977,18 @@
     picolibc ELF 在 qemu 全 PASS，chipyard 上 `SYS_OPEN` 返回 -1/ENOENT、
     `SYS_REMOVE` -1、`SYS_WRITEC` 0xdeadbeef，客态 `fopen w` 失败。处置：
     m20-chipyard-021（修后删 3 条 CASE_EXCLUDE）。
+
+- id: ISS-m20-807
+  scope:
+  - testcases
+  - infra
+  milestone: M20
+  status: closed
+  closed_in: M20
+  resolved_by: 2026-12-10 本会话修复：sync_node_artifacts.sh 增补 tiny/step5 的 5 份
+    `*.layout.json` 并推送到 7 节点；主控机与 server207 实跑 IDL 5/5 PASS（含本轮失败过的
+    cs.eq/ldm.o/ftmax）。
+  title: >-
+    【P1】第八轮 longrace 266 例 IDL FAIL：`m22-testcases-001` 把 BootROM 改为无段表后，
+    `idl_exec.py` 依赖 `<image>.layout.json` 预装 hmon 段；`sync_node_artifacts.sh` 未同步该
+    文件，7 台节点缺失 ⇒ IDL 模型 2M 步耗尽（no SYS_EXIT）。跨任务集成缺口。
