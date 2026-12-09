@@ -926,6 +926,17 @@ GUEST_FAULT_NOTES = {
 
 # Machine-fault exits (spec/Kaiwu): monitor 0xC0-0xFF (run mode +
 # cause index) and other cfx 0x80-0xBF (cfxHA).
+#
+# Only the cfx resources SEE defines can be an "other cfx" target
+# (spec/DADAO-12 §1: 0-5, 15, 32, 33, 61-63); 6-14, 16-31, 34-60 are
+# reserved and a reserved cfxha never names an exception target.  A
+# full-range table would invent CFX6..CFX14/CFX16..CFX31/CFX34..CFX60
+# faults, and 0x8D (cfxHA 13) is also the Linux 128+SIGPIPE status gem5 SE
+# uses for a guest killed by an uncaught signal (ISS-m21-010).  Signal
+# deaths are recognised from the simulator log first
+# (``guest_signal_death``), so a real CFX status keeps its name.
+_OTHER_CFX_HA = frozenset((0, 1, 2, 3, 4, 5, 15, 32, 33, 61, 62, 63))
+
 _MONITOR_FAULT_NAMES = {
     0: "CFXTRAP", 1: "CFXMEM", 2: "CFXREG", 3: "CFXESC", 7: "CFXPERM",
     8: "ILLI", 9: "UNDI", 10: "RASOF", 11: "RASUF", 12: "MALIGN",
@@ -935,7 +946,57 @@ FAULT_NAMES = {0xC0 | (mode << 4) | idx: name
                for mode in range(4)
                for idx, name in _MONITOR_FAULT_NAMES.items()}
 FAULT_NAMES.update({code: "CFX%d" % (code & 0x3F)
-                    for code in range(0x80, 0xC0)})
+                    for code in range(0x80, 0xC0)
+                    if (code & 0x3F) in _OTHER_CFX_HA})
+
+#: gem5 SE ends a guest whose last process took an uncaught fatal signal
+#: with the Linux 128+signo status and names the signal in the log.
+GUEST_SIGNAL_RE = re.compile(
+    r"DADAO SE: signal (\d+) terminates the guest \(default action\)")
+
+
+def guest_signal_death(sim_log, rc):
+    """Signal number when ``rc`` is the SE ``128+signo`` guest-death status.
+
+    ``sim_log`` may be a path (gem5 SE engine stores the file name) or raw
+    text; both are accepted, a missing/unreadable log is "no evidence".
+    Only the *last* signal-termination line can explain the final status.
+    """
+    if not sim_log or not 128 < rc <= 128 + 64:
+        return None
+    if os.path.isfile(sim_log):
+        try:
+            with open(sim_log, "r", encoding="utf-8",
+                      errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            return None
+    else:
+        text = sim_log
+    sig = rc - 128
+    last_sig = None
+    for m in GUEST_SIGNAL_RE.finditer(text):
+        last_sig = int(m.group(1))
+    return sig if last_sig == sig else None
+
+
+def exit_code_note(rc, sim_log):
+    """Attribution for a 128..192 exit: signal death vs machine fault.
+
+    Returns ``""`` when the exit code is not in the machine-fault/signal
+    window, so callers can append it unconditionally.
+    """
+    signal = guest_signal_death(sim_log, rc)
+    if signal is not None:
+        return f"guest died from signal {signal}"
+    if rc in FAULT_NAMES:
+        return f"machine fault {FAULT_NAMES[rc]} (0x{rc:02X})"
+    if rc > 128:
+        sig = rc - 128
+        if sig <= 64:
+            return f"guest died from signal {sig}"
+        return f"guest exit 0x{rc:02X} (unrecognised machine-fault code)"
+    return ""
 
 # The scripted base of tests/ee-tiny/tests_freestanding_tiny.lds.
 SCRIPTED_BASE = 0xFC0000000000
@@ -2637,9 +2698,11 @@ def _build_and_run(case: Case, cfg, work_dir):
                            f"verdict; output sha256 recorded")
         else:
             case.klass = "fail"
+            note = exit_code_note(rc, case.sim_log)
             case.reason = (f"guest exit {rc}, expected {case.expected_exit} "
-                           f"(exit-only oracle); first output: "
-                           f"{case.first_error[:200]}")
+                           f"(exit-only oracle)"
+                           + (f"; {note}" if note else "")
+                           + f"; first output: {case.first_error[:200]}")
         return case
 
     if case.oracle_kind == "unsplittable":
@@ -2733,8 +2796,9 @@ def _build_and_run(case: Case, cfg, work_dir):
                           f"{case.stderr_sha256[:16]})")
         if not exit_ok:
             detail.append(f"exit {rc} != {case.expected_exit}")
-        if rc in FAULT_NAMES:
-            detail.append(f"machine fault {FAULT_NAMES[rc]} (0x{rc:02X})")
+        note = exit_code_note(rc, case.sim_log)
+        if note:
+            detail.append(note)
         case.reason = (f"oracle mismatch ({case.oracle_path}): "
                        + "; ".join(detail)
                        + f"; first output: {case.first_error[:160]}")
@@ -2781,10 +2845,12 @@ def compare_md5_oracle(case: Case, rc):
         case.first_error = gap[1] or case.first_error
         return case
     case.klass = "fail"
+    note = exit_code_note(rc, case.sim_log)
     case.reason = (f"oracle mismatch ({case.oracle_path}): "
                    f"md5(channel+exit)={actual} expected {case.expected_hash},"
                    f" exit {rc} (the exit code is inside the hashed document; "
-                   f"the other channel is empty)")
+                   f"the other channel is empty)"
+                   + (f"; {note}" if note else ""))
     return case
 
 

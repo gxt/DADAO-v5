@@ -81,6 +81,7 @@ import datetime
 import glob
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -133,6 +134,18 @@ MARKERS = ("[board:init]", "[board:start]", "[board:stop]")
 # Machine fault exit codes (spec/Kaiwu): monitor 0xC0-0xFF
 # (bit5:4 = run mode, bit3:0 = cause index) and other cfx 0x80-0xBF
 # (bit5:0 = cfxHA).
+#
+# Only the cfx resources SEE defines can be an "other cfx" target
+# (spec/DADAO-12 §1: 0-5, 15, 32, 33, 61-63); 6-14, 16-31, 34-60 are
+# reserved and a reserved cfxha never names an exception target.  Naming
+# the whole 0x80-0xBF range would invent CFX6..CFX14/CFX16..CFX31/
+# CFX34..CFX60 faults the ISA cannot deliver, and 0x8D (cfxHA 13) is also
+# the Linux 128+SIGPIPE status gem5 SE uses for a guest killed by an
+# uncaught signal (ISS-m21-010).  Signal deaths are recognised from the
+# simulator log first (``guest_signal_death``), so a real CFX status keeps
+# its name.
+_OTHER_CFX_HA = frozenset((0, 1, 2, 3, 4, 5, 15, 32, 33, 61, 62, 63))
+
 _MONITOR_FAULT_NAMES = {
     0: "CFXTRAP", 1: "CFXMEM", 2: "CFXREG", 3: "CFXESC", 7: "CFXPERM",
     8: "ILLI", 9: "UNDI", 10: "RASOF", 11: "RASUF", 12: "MALIGN",
@@ -142,7 +155,38 @@ FAULT_NAMES = {0xC0 | (mode << 4) | idx: name
                for mode in range(4)
                for idx, name in _MONITOR_FAULT_NAMES.items()}
 FAULT_NAMES.update({code: "CFX%d" % (code & 0x3F)
-                    for code in range(0x80, 0xC0)})
+                    for code in range(0x80, 0xC0)
+                    if (code & 0x3F) in _OTHER_CFX_HA})
+
+#: gem5 SE ends a guest whose last process took an uncaught fatal signal
+#: with the Linux 128+signo status and names the signal in the log.
+GUEST_SIGNAL_RE = re.compile(
+    r"DADAO SE: signal (\d+) terminates the guest \(default action\)")
+
+
+def guest_signal_death(sim_log, rc):
+    """Signal number when ``rc`` is the SE ``128+signo`` guest-death status.
+
+    ``sim_log`` may be a path (gem5 SE engine stores the file name) or raw
+    text; both are accepted, a missing/unreadable log is "no evidence".
+    Only the *last* signal-termination line can explain the final status.
+    """
+    if not sim_log or not 128 < rc <= 128 + 64:
+        return None
+    if os.path.isfile(sim_log):
+        try:
+            with open(sim_log, "r", encoding="utf-8",
+                      errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            return None
+    else:
+        text = sim_log
+    sig = rc - 128
+    last_sig = None
+    for m in GUEST_SIGNAL_RE.finditer(text):
+        last_sig = int(m.group(1))
+    return sig if last_sig == sig else None
 
 
 def _abspath(path: str) -> str:
@@ -270,16 +314,27 @@ class CaseResult:
         self.gap = False       # build/environment gap (BLOCKED)
 
 
-def verdict(rc, expected):
+def verdict(rc, expected, sim_log=None):
     """(passed, reason) for a guest exit code against an expected value.
 
     Single source of truth for the per-case judgement, so the ``--inject``
-    counter-example self-test exercises exactly the same comparison.
+    counter-example self-test exercises exactly the same comparison.  The
+    SE ``128+signo`` guest-death status is disambiguated by the simulator
+    log (``guest_signal_death``) before a machine-fault name is used.
     """
     if rc == expected:
         return True, "match"
+    signal = guest_signal_death(sim_log, rc)
+    if signal is not None:
+        return False, f"guest died from signal {signal}"
     if rc in FAULT_NAMES:
         return False, f"machine fault {FAULT_NAMES[rc]} (0x{rc:02X})"
+    if rc > 128:
+        sig = rc - 128
+        if sig <= 64:
+            return False, f"guest died from signal {sig}"
+        return False, (f"guest exit 0x{rc:02X} (unrecognised "
+                       f"machine-fault code)")
     return False, "non-zero guest exit"
 
 
@@ -432,7 +487,7 @@ def build_and_run(bench, opt, tools, work_dir, timeout, verbose=False):
         res.reason = f"qemu killed by signal {-rc}"
         return res
     res.actual = rc
-    res.passed, res.reason = verdict(rc, res.expected)
+    res.passed, res.reason = verdict(rc, res.expected, res.sim_log)
     if verbose:
         sys.stdout.write(f"    [steps] clang/llc/mc/ld.lld=0 qemu={rc}\n")
     return res
@@ -481,7 +536,7 @@ def _run_chipyard(res, elf, outdir, tools, timeout, verbose=False):
                       % (obs["exit"], ", ".join(missing)))
         return res
     res.actual = obs["exit"]
-    res.passed, res.reason = verdict(res.actual, res.expected)
+    res.passed, res.reason = verdict(res.actual, res.expected, res.sim_log)
     if verbose:
         sys.stdout.write(f"    [steps] clang/llc/mc/ld.lld=0 chipyard={res.actual} "
                          f"cycles={res.cycles} markers={len(res.markers)}\n")
