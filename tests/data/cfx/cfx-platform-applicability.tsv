@@ -13,6 +13,7 @@ cfxha	cfx	tiny	vast	qemu_user	effect	basis_tiny	basis_vast	basis_qemu_user	note
 5	cache	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3;machine#cache	—	machine#user;exec-envs#user	Tiny 无 cache
 15	hart	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3	—	machine#user;exec-envs#user	Tiny 单 hart 无 cfx15
 32	pmem	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3	—	machine#user;exec-envs#user	—
+33	blk	not-applicable	not-applicable	not-applicable	CFXREG	Kaiwu §3	contract-see §3	machine#user;exec-envs#user	M23 计划在 QEMU/gem5 Vast 实现 cfx_blk；实现落地并随契约补列（含异步源表 BLK）后翻 implemented
 61	uart	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3	—	machine#user;exec-envs#user	contract-see §3 的 Vast 实现范围未列 cfx_uart（待裁定）；本矩阵按 M20 引擎任务（UART 异步源 cfxha61）标 implemented
 62	time	not-applicable	implemented	not-applicable	CFXREG	Kaiwu §3	—	machine#user;exec-envs#user	—
 63	power	implemented	implemented	not-applicable	CFXREG	—	—	machine#user;exec-envs#user	cfx_power_ctrl 行在 Tiny 为 reserved（Kaiwu §3）

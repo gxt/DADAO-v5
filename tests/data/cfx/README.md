@@ -4,12 +4,13 @@
 `.tao/contracts/contract-see.md`、`spec/Kaiwu-测试机运行环境.md` 与
 `contracts/`（`cfx-aliases.txt` / `machine.yaml` / `exec-envs.yaml`）派生，
 **不读引擎实现**，也不运行引擎。`m20-integ-002` 用它逐行核对 QEMU / gem5 / RTL。
+`cfx_blk`（cfxha 33）的行由 `m23-testcases-001` 按 `DADAO-12 §4.12`（0.8.5-rc）补入。
 
 术语：`bank` = 寄存器组（本矩阵不涉及寄存器组，全部为 cfx 寄存器）。
 
 ## 文件
 
-- `cfx-register-matrix.tsv`：寄存器行矩阵。每个**非 reserved cfxha**（11 个）的
+- `cfx-register-matrix.tsv`：寄存器行矩阵。每个**非 reserved cfxha**（12 个）的
   `cg0–63 × rc0–63` 被**恰好一行**覆盖；行可以覆盖 rc/cg 区间或数组（`[i]`）。
 - `cfx-platform-applicability.tsv`：cfx 级平台适用性（Tiny / Vast / QEMU user），
   以及 reserved cfxha 段（6–14、16–31、34–60）。
@@ -27,8 +28,8 @@
 - `access`：`RW`/`RO`/`WO`/`HW`/`HW/RO`/`HW/RW`；reserved 行固定 `CFXREG`
   （即任何读写都触发 `CFXREG`，与 spec 各表的“访问触发 CFXREG”一致）。
 - `class`：复位/语义类别（`sync-mask`、`sync-entry`、`sync-cause`、`exit-intent`、
-  `space-*`、`scratch`、`ptw-*`、`cache-*`、`timer`、`dma`、`uart-*`、`time`、
-  `power-ctrl`、`reserved` 等）；`reserved` 与 `arch=reserved` 双向绑定。
+  `space-*`、`scratch`、`ptw-*`、`cache-*`、`timer`、`dma`、`uart-*`、`blk-*`、
+  `time`、`power-ctrl`、`reserved` 等）；`reserved` 与 `arch=reserved` 双向绑定。
 - `reset`：spec 表给出的复位值/类别；`HW`、`未定义`、`=exist`、`SRAM_start|platform`
   为非数值表述（按 spec 原文）。
 - `arch`：架构层期望，`implemented`（spec 定义了该寄存器）/`reserved`（spec 未定义或
@@ -62,6 +63,26 @@
 `cg7 rc6` 得到 N，再按上式计算窗口，窗口外的 `rc48–61` 才期望 `CFXREG`。
 检查器的 `scratch-window` 断言把这一分界冻结为 N=2 视图（改分界即失败），
 避免把矩阵当作与 N 无关。
+
+### cfx_blk（cfxha 33，M23）
+
+`cfx_blk` 是块设备层，寄存器面与 `cfx_pmem` 同构，投影自 `DADAO-12 §4.12`：
+
+- `cg8`（INFO/几何，全部只读）：`rc0 exist`、`rc1 sector_size`、`rc2/3
+  total_sectors_lo/hi`、`rc4 flags`、`rc5 max_transfer`；`rc6–63` reserved。
+- `cg15`（命令/DMA/状态）：`rc0/1 lba_lo/hi`、`rc2 count`、`rc3/4
+  dma_addr_lo/hi`、`rc5 cmd`、`rc6 status`、`rc7 err_code`；`rc8–63` reserved。
+- `cg16`（中断面）：`rc16 mask`、`rc17 pending`、`rc18 ack`；其余 rc reserved
+  （`cg16` 只在 `cfx_hart`/`cfx_pmem`/`cfx_blk` 实现）。`rc16` 复位值按有效位记
+  `0x1`（spec 写“全 1”，保留位读 0，与 `cfx_pmem`/`cfx_uart` 同口径）。
+- 64 位字段用 **rc 对**：低 rc 存低 32 位、紧随的 rc 存高 32 位
+  （`value = (hi << 32) | lo`）；`lba_hi` 当前 SD 只填低 32 位。
+- `status`：`bit0 BUSY`（RO）、`bit1 DONE`/`bit2 ERROR`（W1C）；`err_code` 只读、
+  `bit0–7` 请求错误与 `bit8–15` 介质错误各自 one-hot，`ERROR` W1C 时一并清除。
+- `cg8` 固定字段在 `INFO` 完成前无保证；`cg15` 写入在 `BUSY=1` 期间被忽略。
+- 平台：当前三平台均 `not-applicable`（访问 ⇒ `CFXREG`）；M23 计划在 QEMU/gem5
+  Vast 实现 `cfx_blk`，实现落地并随 `contract-see §3` 补列（含异步源表 `BLK`）后
+  翻 `implemented`。
 
 ## 平台适用性列
 
@@ -103,8 +124,9 @@
   不改变寄存器面）；`cfx_power_ctrl` 是唯一显式未实现的寄存器（`Kaiwu §3`）。
 - **Vast**：10 个非 reserved cfx 期望实现；`cfx1 jmon` 不实现（用户 2026-11-29
   裁定，寄存器访问 ⇒ `CFXREG`，依据见适用性表 `basis_vast`/`note`）；`cfx61 uart`
-  见待裁定。`cfx1` 的 `arch` 仍为 `implemented`（`DADAO-12` 定义了该 cfx），但
-  当前三平台均不实现，属“spec 定义、无测试机实现”的显式状态。
+  见待裁定。`cfx1` 与 `cfx33 blk` 的 `arch` 仍为 `implemented`（`DADAO-12` 定义了
+  这两个 cfx），但当前三平台均不实现，属“spec 定义、无测试机实现”的显式状态
+  （`cfx33` 待 M23 实现落地后翻状态）。
 - **QEMU user**：全部不适用（`machine#user` / `exec-envs#user`）。
 - **reserved cfxha**（6–14、16–31、34–60）：无寄存器面，四类指令 ⇒ `ILLI`。
 
@@ -124,3 +146,9 @@ python3 tools/testcases/integ/check_cfx_coverage.py   # rc=0 全过；rc=1 有 F
 （cfxha 61），M20 引擎任务（QEMU/gem5/RTL）也按异步源实现。本矩阵按“Vast 实现”
 标注并在适用性表 `note` 记录；若裁定 Vast 不实现该 cfx，需同步改矩阵与
 `contract-see §3`（契约正文归 spec 面）。
+
+`cfx33 blk`：`contract-see §3` 的 Vast 实现范围与异步源表当前均未列 `cfx33`/`BLK`，
+故适用性表按 `not-applicable` 投影（`basis_vast=contract-see §3`，访问 ⇒ `CFXREG`）。
+M23 计划在 QEMU/gem5 Vast 实现 `cfx_blk`；实现落地并随契约补列（Vast 实现范围 +
+异步源表 `BLK`）后，把适用性行改为 `implemented` 并将矩阵 82 行 `vast` 列翻回
+`implemented`/`reserved`（派生规则同其它 cfx；本目录不改契约）。
