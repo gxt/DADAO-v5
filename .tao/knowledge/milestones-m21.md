@@ -30,12 +30,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m21-gem5-012 | 2026-12-09 19:17 | 2–4 h | Minor SE `statvfs` 失败（f_bsize/f_blocks=0；atomic 通过；P1） |
-| m21-testcases-003 | 2026-12-09 19:17 | 1–2 h | libc driver `FAULT_NAMES`/`rc>128` 死分支（P2） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-testcases-003 | 2026-12-09 19:57 | libc driver `FAULT_NAMES`/`rc>128`：`popen` 141→signal 13；CFX 例保持；337 分类对照 |
 | m21-gem5-011 | 2026-12-09 19:16 | Minor LR/SC 走 LSQ：`atomic_rmw` 120 B；275 镜像三 CPU 各 275/275（196 sig0=0） |
 | m21-gem5-008 | 2026-12-09 17:58 | Minor SE：libc 307/9/1/20、llvm 20/10、embench 24/14、ansibench 0/6；7 条 issue 已落账 |
 | m21-gem5-010 | 2026-12-09 17:42 | Minor FS semihosting pending-store overlay：196 sig0→0、274/275；atomic/timing 275/275 |

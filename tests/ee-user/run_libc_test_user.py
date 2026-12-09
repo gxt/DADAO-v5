@@ -101,6 +101,9 @@ Classification (counted live, never hard-coded)
 * ``fail``        built + ran, guest exit != 0 and no declared gap signature
                   explains it: a real defect.  A guest killed by a signal is a
                   ``fail`` too (the program died); the signal number is kept.
+                  The SE ``128+signo`` status overlaps the machine-fault
+                  encoding, so the simulator log is checked before a fault
+                  name is attached (``guest_signal_death``).
 * ``known-fail``  the failure is explained by a row of the **per-case basis
                   table** (``KNOWN_FAIL_BASES``), with that row's evidence
                   recomputed live:  (``__thread``: clang
@@ -550,8 +553,21 @@ API_TU_GAPS = {
          "mismatch, not a target gap"),
 }
 
-# Machine-fault exits (spec/Kaiwu): monitor 0xC0-0xFF (run mode +
-# cause index) and other cfx 0x80-0xBF (cfxHA).
+# Machine-fault exits (spec/Kaiwu §7.1): monitor 0xC0-0xFF (run mode +
+# cause index) and other cfx 0x80-0xBF (bit5:0 = cfxHA).
+#
+# Only the cfx resources SEE actually defines can be the target of an
+# "other cfx" exit (spec/DADAO-12 §1: 0-5, 15, 32, 33, 61-63); 6-14,
+# 16-31 and 34-60 are reserved and a reserved cfxha never names an
+# exception target (`escape` to one is ILLI).  Naming the whole 0x80-0xBF
+# range would claim CFX6..CFX14/CFX16..CFX31/CFX34..CFX60 faults the ISA
+# cannot deliver -- and 0x8D (cfxHA 13, reserved) is also the Linux
+# 128+SIGPIPE status the SE engines use for an uncaught guest signal
+# (ISS-m21-008 / m21-testcases-003).  Signal deaths are recognised from
+# the simulator log first (see ``guest_signal_death``), so a real CFX
+# status still keeps its name.
+_OTHER_CFX_HA = frozenset((0, 1, 2, 3, 4, 5, 15, 32, 33, 61, 62, 63))
+
 _MONITOR_FAULT_NAMES = {
     0: "CFXTRAP", 1: "CFXMEM", 2: "CFXREG", 3: "CFXESC", 7: "CFXPERM",
     8: "ILLI", 9: "UNDI", 10: "RASOF", 11: "RASUF", 12: "MALIGN",
@@ -561,7 +577,17 @@ FAULT_NAMES = {0xC0 | (mode << 4) | idx: name
                for mode in range(4)
                for idx, name in _MONITOR_FAULT_NAMES.items()}
 FAULT_NAMES.update({code: "CFX%d" % (code & 0x3F)
-                    for code in range(0x80, 0xC0)})
+                    for code in range(0x80, 0xC0)
+                    if (code & 0x3F) in _OTHER_CFX_HA})
+
+#: gem5 SE ends a guest whose last process took an uncaught fatal signal
+#: with the Linux/QEMU status 128+signo (``se_workload.cc``
+#: ``terminateWithSignal``) and names the signal in the simulator log.
+#: That status overlaps the 0x80-0xFF machine-fault segment, so the raw
+#: ``rc`` alone cannot tell a fault from a signal death; the log line is
+#: the in-band evidence used to disambiguate.
+GUEST_SIGNAL_RE = re.compile(
+    r"DADAO SE: signal (\d+) terminates the guest \(default action\)")
 
 # The scripted base of tests/ee-tiny/tests_freestanding_tiny.lds.
 SCRIPTED_BASE = 0xFC0000000000
@@ -1316,6 +1342,39 @@ def build_and_run(case, cfg, work_dir, api_inc=None):
     return attribute_guest_exit(case, rc, stdout, stderr)
 
 
+def guest_signal_death(case, rc):
+    """Signal number when ``rc`` is the SE ``128+signo`` guest-death status.
+
+    The gem5 SE log proves which signal took the guest down; the same
+    numeric status is a legal "other cfx"/monitor machine-fault exit code,
+    so only a matching log line may reclassify it.  ``None`` means no such
+    evidence (the caller then keeps the machine-fault name, if any).
+
+    ``case.sim_log`` is a *path* on the gem5 path (``gem5_se_engine``
+    returns the file name) and raw text in classification probes; accept
+    both.  A missing/unreadable log is "no evidence", never an error.
+    """
+    if not case.sim_log or not 128 < rc <= 128 + 64:
+        return None
+    if os.path.isfile(case.sim_log):
+        try:
+            with open(case.sim_log, "r", encoding="utf-8",
+                      errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            return None
+    else:
+        text = case.sim_log
+    sig = rc - 128
+    last_sig = None
+    for m in GUEST_SIGNAL_RE.finditer(text):
+        last_sig = int(m.group(1))
+    # Only the *last* signal-termination line can explain the final status:
+    # an earlier same-number child death followed by another termination (or
+    # by the real CFX status) must not be promoted to this exit's cause.
+    return sig if last_sig == sig else None
+
+
 def attribute_guest_exit(case, rc, stdout, stderr):
     """libc-test verdict from a real guest exit status (same for both engines).
 
@@ -1334,13 +1393,23 @@ def attribute_guest_exit(case, rc, stdout, stderr):
         case.reason = f"library capability gap: {gap[0]} [{gap[1]}]"
         return case
     case.klass = "fail"
-    if rc in FAULT_NAMES:
+    signal = guest_signal_death(case, rc)
+    if signal is not None:
+        case.reason = (f"guest died from signal {signal}; first error: "
+                       f"{case.first_error[:200]}")
+    elif rc in FAULT_NAMES:
         case.reason = (f"guest exit 0x{rc:02X} (machine fault "
                        f"{FAULT_NAMES[rc]}); first error: "
                        f"{case.first_error[:200]}")
     elif rc > 128:
-        case.reason = (f"guest died from signal {rc - 128}; first error: "
-                       f"{case.first_error[:200]}")
+        sig = rc - 128
+        if sig <= 64:
+            case.reason = (f"guest died from signal {sig}; first error: "
+                           f"{case.first_error[:200]}")
+        else:
+            case.reason = (f"guest exit 0x{rc:02X} (unrecognised machine-"
+                           f"fault code); first error: "
+                           f"{case.first_error[:200]}")
     else:
         case.reason = f"guest exit {rc}, expected {EXPECTED_GUEST_EXIT}: " \
                       f"{case.first_error[:240]}"
