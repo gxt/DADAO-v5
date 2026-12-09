@@ -1,6 +1,6 @@
 # Kaiwu：测试机运行环境（v5 自定）
 
-> **状态**：当前（0.4.11，2026-12-04 修订；0.4.10 2026-12-03，0.4.9 2026-12-03，0.4.7 定稿 2026-11-29，0.4.0 发布 2026-11-08，0.3.1 生效于 2026-10-16：正文术语 `PC` → `IP`；完整版本记录见文末「附录：版本与变更记录」）
+> **状态**：当前（0.4.11，2026-12-09 修订；0.4.10 2026-12-03，0.4.9 2026-12-03，0.4.7 定稿 2026-11-29，0.4.0 发布 2026-11-08，0.3.1 生效于 2026-10-16：正文术语 `PC` → `IP`；完整版本记录见文末「附录：版本与变更记录」）
 >
 > **版本与变更记录细则**：版本号 `x.y.z`——**`x=0` 表示尚未正式发布；正式发布后 `x≥1`**；**大改动 `y+1`、有影响的小改 `z+1`**；当前版本见上行「状态」。
 >
@@ -29,7 +29,7 @@ v5 测试机使用的核内地址空间按 profile 划分如下（均为 48 位�
 
 | 区域 | 起始 | 大小 | cfxha / cfxname | 说明 |
 |------|------|------|-----------------|------|
-| **BootROM** | `0xffff_ffff_0000` | 8 KiB | 63 / `power` | 唯一非易失启动源；复位向量 = 起始 = `0xffff_ffff_0000`（镜像偏移 0）；内容是**固定启动固件镜像**（power stub + hmon 源段 + image index table，见 `§6.2`），**hmon 代码/数据编入该镜像**；`0xffff_ffff_2000`–`0xffff_ffff_ffff` 不映射 |
+| **BootROM** | `0xffff_ffff_0000` | 8 KiB | 63 / `power` | 唯一非易失启动源；复位向量 = 起始 = `0xffff_ffff_0000`（镜像偏移 0）；内容是**固定启动固件镜像**（power stub + hmon 源段两段 flat binary 按 8 字节对齐顺序拼接，见 `§6.2`），**hmon 代码/数据编入该镜像**；`0xffff_ffff_2000`–`0xffff_ffff_ffff` 不映射 |
 | **SRAM** | `0xffff_ff00_0000` | 256 KiB | 63 / `power` | 可写主存；应用 `.text/.rodata/.data/.bss` 由宿主 loader 装入，**不塞 BootROM**；内部固定偏移（头区 / 结果通道 / DUMP / signature / 入口 / guard / 栈 / MemRAS）见下表与 `§6.2.1` |
 | **hmon SRAM** | `0x0fff_0000_0000` | 8 KiB | 3 / `hmon` | hmon 运行段目标；由 power 从 BootROM 复制（`§6.2`），宿主不下发；异常向量初值 = 起始地址（`DADAO-12 §3.4`）；内部偏移 `0x3ff_0000_0000`，偏移 `0x2000` 及以上不映射、越界 ⇒ `CFXMEM`；与 BootROM/SRAM 分属不同 cfxha 段，互不重叠 |
 
@@ -157,7 +157,7 @@ DADAO 定义四种运行模式（两位编码）：`user`（`0b00`）、`jail`�
 - **运行模式范围（按 profile）**：`Kaiwu-Tiny` 不提供模式切换路径——复位后即在特权态（名义 `hypv`；复位时 cfxha 63 / `power`，移交后 cfxha 3 / `hmon`）执行，运行模式恒 `hypv`，**不能进入 `user`/`jail`/`supv`**，不实现 smon；`Kaiwu-Vast` 启用 `hypv`、`supv` 与 `user`，`jail` 不启用。
 - **`switch_run_mode`（按 profile）**：`Kaiwu-Vast` 取 `cfx_⟨cfxname⟩_<mode>_switch_run_mode` 的值作为异常进入后的运行模式（上段步骤 6）；`Kaiwu-Tiny`（**测试机约定**）该寄存器的**写入被忽略**（寄存器保存值保持 `3`，`hypv`），**读回为寄存器保存值**；异常进入一律强制 `hypv`（`inner_run_mode ← 3`），运行模式不变。[DADAO-12 §5.2 异常进入流程][DADAO-12 §3.4 cg3 - hypv mode 寄存器]
 - **异常承载（按 profile）**：`Kaiwu-Vast` 由 `hmon`（cfx3）承载 hypv 异常、`smon`（cfx2）承载 supv 异常；`Kaiwu-Tiny` 由 `hmon`（cfx3）承载唯一的 hypv 同步异常（无 smon），异常经 hmon 向量处理（见 `§4.4`）。
-- **启动链（按 profile）**：`Kaiwu-Tiny` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）：BootROM 内的 power stub 把编入同一镜像的 hmon 源段（镜像偏移 `0x0800`）复制到 hmon SRAM（`§6.2`），以 `trap cfx_hmon` 按 `DADAO-12 §5.2` 的 `CFXTRAP` 移交 hmon；hmon 入口校验 magic、按需配置权限后 `escape cfx_hmon` 返回 power stub（返回前把 `cfx_hmon_excp_escape_ip` 写为 `cfx_hmon_excp_cause_ip + 4`），power 跳固定应用入口 `0xffff_ff00_2000`（`§6.2`）。hmon 异常向量初值即 hmon SRAM 起始（`DADAO-12 §3.4`），入口内显式写入同值属幂等、不是向量可用的前提。全程运行模式为 `hypv`，不做模式切换。`Kaiwu-Vast` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）；`power → hmon → smon`（supv/cfx2）路径保留：power 从 BootROM 装载 hmon 并 `trap` 移交；hmon 配置 smon 的 S-mode 向量/权限后 `trap` 移交；smon 建立第一张页表、开启 PTW 并接管运行期。M11 测试不覆盖 smon。
+- **启动链（按 profile）**：`Kaiwu-Tiny` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）：BootROM 内的 power stub 把编入同一镜像的 hmon 源段（镜像内偏移与大小由构建期常量给出）复制到 hmon SRAM（`§6.2`），以 `trap cfx_hmon` 按 `DADAO-12 §5.2` 的 `CFXTRAP` 移交 hmon；hmon 入口校验 magic、按需配置权限后 `escape cfx_hmon` 返回 power stub（返回前把 `cfx_hmon_excp_escape_ip` 写为 `cfx_hmon_excp_cause_ip + 4`），power 跳固定应用入口 `0xffff_ff00_2000`（`§6.2`）。hmon 异常向量初值即 hmon SRAM 起始（`DADAO-12 §3.4`），入口内显式写入同值属幂等、不是向量可用的前提。全程运行模式为 `hypv`，不做模式切换。`Kaiwu-Vast` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）；`power → hmon → smon`（supv/cfx2）路径保留：power 从 BootROM 装载 hmon 并 `trap` 移交；hmon 配置 smon 的 S-mode 向量/权限后 `trap` 移交；smon 建立第一张页表、开启 PTW 并接管运行期。M11 测试不覆盖 smon。
 - **legacy `-bios` 路径**：按各 profile 的 BootROM 大小装载（Tiny 8 KiB、Vast 64 KiB），既有探针/e2e 语义不变。
 
 ---
@@ -370,77 +370,54 @@ semihosting 的 guest 侧返回语义统一为 **跳过 `trap` 到 `trap + 4`**�
 
 M5 的 QEMU 提供**新 bootrom**（固件），用于**初始权限/向量配置**；bootrom 用**自有工具链**编译（LLVM 新指令的首个真实用户）。
 
-- **BootROM（按 profile）**：`Kaiwu-Tiny` 为 8 KiB（`0xffff_ffff_0000`–`0xffff_ffff_1fff`），内容是**固定启动固件镜像**——power 启动 stub、hmon 源段、image index table 三段（布局与容量见 `§6.2`）；**hmon 的代码/数据编入该镜像**，宿主不下发 hmon 段。`Kaiwu-Vast` 为 **64 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_ffff`），复位向量 = 起始；其镜像内布局（image index table、power/ELF 载荷的偏移）须在该 64 KiB 内自洽，本册不冻结固定偏移，由该 profile 的 BootROM 构建约定规定。复位向量两 profile 均为 `0xffff_ffff_0000`（均在各自 BootROM 起始、镜像偏移 0）。[DADAO-12 §2.1 核内地址空间]
+- **BootROM（按 profile）**：`Kaiwu-Tiny` 为 8 KiB（`0xffff_ffff_0000`–`0xffff_ffff_1fff`），内容是**固定启动固件镜像**——`power` 启动 stub 与 `hmon` 源段两段 flat binary 按 8 字节对齐顺序拼接（本章的段拼接契约与 `§6.2`）；**hmon 的代码/数据编入该镜像**，宿主不下发 hmon 段。`Kaiwu-Vast` 为 **64 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_ffff`），复位向量 = 起始；其镜像由 `power`、`hmon`、`smon` 三段 flat binary 按 8 字节对齐顺序拼接（见本章的段拼接契约），各段偏移/大小由构建器计算并写入加载代码，本册不冻结固定偏移。复位向量两 profile 均为 `0xffff_ffff_0000`（均在各自 BootROM 起始、镜像偏移 0）。[DADAO-12 §2.1 核内地址空间]
 - **装载语义 — `Kaiwu-Tiny`**：镜像 = **固定 BootROM 固件 + 应用**两件。固件经 `bootrom-image`（或 legacy `-bios`）原样装入 `0xffff_ffff_0000`，**恰好 8 KiB**；应用（raw 或 ELF）**只装 SRAM**：入口与 raw 镜像基址统一为 `0xffff_ff00_2000`（= `MAIN_SRAM_BASE + 0x2000`，`kernel_reserved = 0`，镜像前无保留字节），`.bss` 由 picolibc `__start` 在 SRAM 清零。**`crt`（启动代码）与测试程序一起链接成同一个应用 ELF，整体落在 SRAM**（BootROM 内不含 crt）；入口 **raw 与 ELF 统一 `0xffff_ff00_2000`**（即 crt 入口）、`SP = 0xffff_ff03_f000`（由 crt 在入口设置）；power stub 在 hmon 移交返回后跳到该固定入口（`§6.2`）。**宿主 loader 不得向 BootROM 或 hmon SRAM 下发 `PT_LOAD`**（前者会覆盖固件、后者会预置 hmon），`e_entry` 不等于 `0xffff_ff00_2000` 亦属装载错误；两者均须**显式失败**，不得静默忽略。主 SRAM 的头区 / DUMP / SIGNATURE / 栈 / MemRAS 固定布局见 `§1.1` 与 `§6.2.1`。Tiny 无 PTW/页表。
-- **装载语义 — `Kaiwu-Vast`**：**64 KiB** BootROM 经 bootrom 镜像装载路径（机器属性 `bootrom-image`）装入；`power` 从 BootROM 把 hmon 装入 hmon SRAM，`power → hmon → smon` 交接后由 smon 建立**首张页表**并开启 PTW（`PTBR` = 页表页 PA、`ptw_enable = 1`）：该表覆盖内核窗口基址起的前 512 MiB（`VA [0x0200_0000_0000, 0x0200_2000_0000) → PA [0, 0x2000_0000)`，`VA = PA + 2 TiB`，在 1 GiB PA RAM 之内，含 `§6.3` 所需的前 96 MiB），窗口内其余区间不映射、由内核按需扩展。页表格式与地址转换按 `DADAO-12 §2.2`。本册只规定该首张页表，不规定**测试镜像**的段布局、起始执行位置或 SP；**内核镜像**的装载路径（VA）、内存窗口分区、boot info 与进入时状态见 `§6.3`。
+- **装载语义 — `Kaiwu-Vast`**：**64 KiB** BootROM 经 bootrom 镜像装载路径（机器属性 `bootrom-image`）装入；`power` 按构建期段常量从 BootROM 把 `hmon` flat 段装入 hmon SRAM，`hmon` 再按构建期段常量把 `smon` flat 段装入 smon SRAM，`power → hmon → smon` 交接后由 smon 建立**首张页表**并开启 PTW（`PTBR` = 页表页 PA、`ptw_enable = 1`）：该表覆盖内核窗口基址起的前 512 MiB（`VA [0x0200_0000_0000, 0x0200_2000_0000) → PA [0, 0x2000_0000)`，`VA = PA + 2 TiB`，在 1 GiB PA RAM 之内，含 `§6.3` 所需的前 96 MiB），窗口内其余区间不映射、由内核按需扩展。页表格式与地址转换按 `DADAO-12 §2.2`。本册只规定该首张页表，不规定**测试镜像**的段布局、起始执行位置或 SP；**内核镜像**的装载路径（VA）、内存窗口分区、boot info 与进入时状态见 `§6.3`。
 - **legacy `-bios` 路径**：按各 profile 的 BootROM 大小装载（起点 `0xffff_ffff_0000`；Tiny 8 KiB、Vast 64 KiB（整个 BootROM））；Tiny 下它与 `bootrom-image` 装载的是**同一固定固件镜像**（应用走 `-kernel` 的 SRAM 段），不再携带应用专用 ROM trampoline。
 - **模式移交**：`Kaiwu-Tiny` 运行模式始终为 `hypv`，但存在 `power → hmon → 测试本体` 的 cfx/启动移交（同 `§2`）；`Kaiwu-Vast` 为 power → hmon → 测试本体（hypv），`power → hmon → smon` 路径保留（同 `§2`）。
 - **并存关系**：`-bios`/`bootrom-image` 固件启动路径与 ELF 单镜像路径**并存、非替代**——两条启动路径各自可自动化（Tiny 的 ELF 路径同样需要固件镜像，见上）。
 
-### 6.1 image index table（两 profile 共用格式）
+### 6.1 BootROM 镜像的段拼接与构建期段常量（两 profile 共用）
 
-BootROM 镜像的段表两 profile **同格式、大端**（DADAO 为大端）；表在镜像内的固定偏移按 profile 规定（`Kaiwu-Tiny` 见 `§6.2`；`Kaiwu-Vast` 随其 64 KiB BootROM 的镜像布局另行规定）。
+BootROM 镜像是**一组 flat 段的顺序拼接**，不含段表、不冻结镜像内偏移与段大小：`power` 启动 stub 在前，其后依次拼接 `hmon` flat 段与（仅 `Kaiwu-Vast`）`smon` flat 段。各段由 `objcopy` 等工具从链接产物导出为无 ELF 头的 flat binary；相邻两段之间按 **8 字节对齐**（不足处以零填充），段间不插入其它结构。
 
-**表头（16 字节）**
-
-| 偏移 | 宽度 | 字段 | 规定 |
-|------|------|------|------|
-| 0 | 4 | `magic` | `0x4442_4F54`（`DBOT`） |
-| 4 | 2 | `version` | `1` |
-| 6 | 2 | `count` | 表项数（Tiny = 1，Vast = 2） |
-| 8 | 4 | `boot_magic` | power 移交 hmon 的 `trap cfx_hmon` 立即数 `immu18`（两 profile 均为 `0x30001`） |
-| 12 | 4 | `reserved` | `0` |
-
-**表项（32 字节 × `count`，自偏移 16 起，按 `type` 升序）**
-
-| 偏移 | 宽度 | 字段 | 规定 |
-|------|------|------|------|
-| 0 | 4 | `type` | `1` = hmon，`2` = smon |
-| 4 | 4 | `flags` | `bit0` = 必需段（缺失即启动失败）、`bit1` = 装入（1 = 复制到目标，0 = 只校验）、`bit2` = 结构校验（1 = 校验 ELF 头/程序头/段边界）；`bit31:3` 必须为 0 |
-| 8 | 8 | `offset` | payload 在镜像内的偏移，16 字节对齐且落在 BootROM 内 |
-| 16 | 8 | `size` | payload 字节数，8 字节对齐 |
-| 24 | 8 | `reserved` | `0` |
-
-- **payload 形态与目标地址**：`Kaiwu-Vast` 的表项是 **ELF 镜像**（power 校验 ELF 头并按 `PT_LOAD` 装入、BSS 清零，目标地址由 ELF 给出）；`Kaiwu-Tiny` 的表项是**扁平分段**（无 ELF 头，按 `offset`/`size` 整段复制到固定目标，见 `§6.2`）。
-- **失败语义**：表头/表项校验失败（`magic`/`version`/`count`/`reserved` 不符、`type`/`flags` 非法、`offset`/`size` 越界或未对齐）⇒ power **停在 BootROM 的 park 循环**（不进入 hmon、不静默继续）；构建器对同一条件报错并以**非零**退出。
+- **段偏移与段大小由构建器计算**：二者不是本册的规范常量，由构建器在生成镜像时确定，并以 `--defsym` / 生成的常量头写入加载代码（`power` 取 `hmon` 段常量，`hmon` 取 `smon` 段常量）。运行期加载代码只读这些构建期常量，**不解析任何段表或镜像头**。
+- **拼接顺序**：`Kaiwu-Tiny` = `power` + `hmon`；`Kaiwu-Vast` = `power` + `hmon` + `smon`。每段内容原样复制到各自目标（Tiny 的 `hmon` 目标与装载顺序见 `§6.2`；Vast 的 `hmon`/`smon` 目标见 `§1.1` 与 `§6` 的启动链）。
+- **复制长度**：等于构建期写入的段大小，按 8 字节对齐（构建器对段尾补齐零填充）；复制按 8 字节对齐的 `ld`/`st` 进行，不做非对齐访问。
+- **容量**：拼接总量受 BootROM 容量约束（`Kaiwu-Tiny` 8 KiB、`Kaiwu-Vast` 64 KiB）。构建器须以链接断言/构建期检查拒绝超限镜像（不截断、不静默继续）。
+- **移交 magic**：`power` → `hmon` 的 `trap cfx_hmon, 0x30001` 与其它启动常量为构建期常量，不经镜像内结构传递。
 
 ### 6.2 `Kaiwu-Tiny` 的 BootROM 布局与 hmon 装载契约
 
 **镜像布局（8 KiB，偏移 0 即复位向量）**
 
-| 镜像偏移 | 内容 | 规定 |
-|----------|------|------|
-| `0x0000`–`0x07FF` | power 启动 stub（扁平分段，链接在复位向量 `0xffff_ffff_0000`） | **上限 2 KiB**；偏移 0 即复位指令 |
-| `0x0800`–`0x13FF` | hmon 源段（扁平分段，链接在 `0x0fff_0000_0000`） | **上限 3 KiB**；段首即 hmon 入口（= hmon SRAM 起始） |
-| `0x1400`–`0x1EFF` | **保留区** | 必须全零；不装入、不执行 |
-| `0x1F00`–`0x1F2F` | image index table（`§6.1` 格式，`count = 1`、`type = 1`） | **48 B** = 表头 16 B + 表项 32 B；表项指向 hmon 源段（`offset = 0x800`、`size ≤ 0x0C00`、`flags = 0x3`）；未用字节为 0 |
-| `0x1F30`–`0x1FFF` | **保留区** | 必须全零；不装入、不执行 |
+BootROM 为 **8 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_1fff`），镜像由两段 flat binary 按 8 字节对齐顺序拼接（见本章开头的段拼接契约）：`power` 启动 stub 在前（链接在复位向量 `0xffff_ffff_0000`，偏移 0 即复位指令），`hmon` 源段紧随其后（链接在 `0x0fff_0000_0000`，段首即 hmon 入口）。**段偏移与段大小不冻结为规范常量**，由构建器计算并写入 power 的加载代码；本册不规定镜像内固定偏移或段间保留区。
 
 **power 的装载与移交顺序**
 
-1. 校验表头与 hmon 表项（`§6.1` 失败语义），取 `offset`/`size`/`flags`；
+1. 读取构建期常量 `hmon` 源段的偏移与大小（`--defsym` / 常量头），**不解析任何表**；
 2. 检查主 SRAM 的放核条件：`VERSION`（`+0x0000`）`== 1` **且** `MAILBOX`（`+0x0100`）`== 0xDADA_0000_0000_ADAD`（`§6.2.1`）；未满足则停在检查循环，**不复制、不进入 hmon、不跳应用**；
-3. **逐 8 字节**把 hmon 源段从 BootROM 复制到 hmon SRAM：源 `0xffff_ffff_0800`、目标 `0x0fff_0000_0000`，长度 = `size`；`size` 8 字节对齐（构建器补零），复制使用 8 字节对齐的 `ld`/`st`（不做非对齐访问）；
+3. **逐 8 字节**把 `hmon` 源段从 BootROM 复制到 hmon SRAM：源 = BootROM 起始 + 构建期偏移，目标 `0x0fff_0000_0000`，长度 = 构建期段大小；长度 8 字节对齐（构建器补零），复制使用 8 字节对齐的 `ld`/`st`（不做非对齐访问）；
 4. **写后取指的可见性（实现义务，不新增指令语义）**：power 须保证该批写入在 hmon 首次取指前对同一 hart 可见——Tiny 无 cache 时自然满足；有 I-cache 的实现须在跳转前自行处理（这是启动期一次性写入，不属自修改代码路径）；
 5. 写 `cfx_hmon_hypv_excp_vector = 0x0fff_0000_0000`；该寄存器初值已等于 hmon SRAM 起始（`DADAO-12 §3.4`），此步幂等、可省；
 6. 写 `cfx_hmon_hypv_switch_run_mode`（Tiny 下写入被忽略、保存值保持 `3`，见 `§2`）；
-7. `trap cfx_hmon, <boot_magic>`（= 表头 `boot_magic`）按 `DADAO-12 §5.2` 的 `CFXTRAP` 进入 hmon 向量；
+7. `trap cfx_hmon, 0x30001` 按 `DADAO-12 §5.2` 的 `CFXTRAP` 进入 hmon 向量；该 magic 为构建期常量；
 8. hmon 入口校验 `CFXTRAP` 与 magic、按需配置权限，`escape cfx_hmon` 返回 power stub（`§4.2`；返回前把 `cfx_hmon_excp_escape_ip` 写为 `cfx_hmon_excp_cause_ip + 4`；`escape` 退出后 `inner_cfx_code` 恢复为异常进入前的值，即 `cfx_power`）；
 9. power 跳固定应用入口 `0xffff_ff00_2000`，不返回。
 
-**hmon SRAM 内部分区（8 KiB，`0x0fff_0000_0000`–`0x0fff_0000_1FFF`）**：代码 `0x0000`–`0x0BFF`（≤3 KiB，由 power 复制的源段占用，段首即入口）、数据 `0x0C00`–`0x0CFF`（256 B，初值 0，宿主与 power 都不装入）、栈 `0x0D00`–`0x1FFF`（`SP = 0x0fff_0000_2000`，向下增长；硬件进入异常不改通用寄存器，hmon 入口须在首次用栈前自行设置 `SP`）。数据区与栈不得被复制的源段覆盖（`size ≤ 0x0C00`）。
+**hmon SRAM 内部分区（8 KiB，`0x0fff_0000_0000`–`0x0fff_0000_1FFF`）**：代码 `0x0000`–`0x0BFF`（≤3 KiB，由 power 复制的源段占用，段首即入口）、数据 `0x0C00`–`0x0CFF`（256 B，初值 0，宿主与 power 都不装入）、栈 `0x0D00`–`0x1FFF`（`SP = 0x0fff_0000_2000`，向下增长；硬件进入异常不改通用寄存器，hmon 入口须在首次用栈前自行设置 `SP`）。数据区与栈不得被复制的源段覆盖。
 
-**复制目标与长度上限**：目标固定为 hmon SRAM 起始 `0x0fff_0000_0000`；单段长度上限 = **3 KiB**（`0x0C00`，即源段区容量；也是 hmon SRAM 的代码区容量）。表项须满足 `size ≤ 0x0C00`、`offset = 0x800`、`offset + size ≤ 0x1400` 且 `size` 8 字节对齐，否则**构建期失败**、power 运行时按 `§6.1` 失败语义 park（不截断、不静默继续）。hmon SRAM 未被复制覆盖的字节（数据区、栈）为 0（宿主不预置）。
+**复制目标与长度约束**：目标固定为 hmon SRAM 起始 `0x0fff_0000_0000`；复制长度 = 构建期 `hmon` 段大小、8 字节对齐；构建器须断言其不超过代码区容量 **3 KiB**（`0x0C00`），超限即构建失败（不截断、不静默继续）。hmon SRAM 未被复制覆盖的字节（数据区、栈）为 0（宿主不预置）。
 
-**容量结论（8 KiB 是否够用）**：够用——预算为 power ≤ 2 KiB（`0x0000`–`0x07FF`）+ hmon 源 ≤ 3 KiB（`0x0800`–`0x13FF`）+ 保留区 2.75 KiB（`0x1400`–`0x1EFF`）+ 表 48 B（`0x1F00`–`0x1F2F`）+ 保留尾 208 B（`0x1F30`–`0x1FFF`）= 8 KiB。**两段上限都是校验阈值（超限即构建失败），不是目标尺寸**。超限的处置属**平台决策**（改 BootROM 尺寸或装载契约），本册不单方面改；构建器须以链接断言/构建期检查强制 power ≤2 KiB、hmon 源 ≤3 KiB 与表固定落在 `0x1F00`。
+**容量结论（8 KiB 是否够用）**：够用——镜像总量 = `power` 段 + `hmon` 段 + 8 字节对齐填充 ≤ 8 KiB；构建器以生成后的实际段长做链接断言，超限的处置属**平台决策**（改 BootROM 尺寸或装载契约），本册不单方面改。`power` 段的可用量为 `hmon` 段让出空间后的剩余容量，属构建期检查，不是本册冻结的规范常量。
 
-**QEMU 先行验证接口（实现顺序约定）**：先在 QEMU 落地并用同一镜像跑通 `power → hmon → 应用`，gem5 / chipyard 复用**同一 BootROM 镜像与同一张表**（不各写一套）。QEMU 侧需要先具备的行为与字段：
+**QEMU 先行验证接口（实现顺序约定）**：先在 QEMU 落地并用同一镜像跑通 `power → hmon → 应用`，gem5 / chipyard 复用**同一 BootROM 镜像与同一组构建期段常量**（不各写一套）。QEMU 侧需要先具备的行为与字段：
 
 1. `bootrom-image` 机器属性对 **Tiny 也生效**：镜像恰好 8 KiB、原样装入 `0xffff_ffff_0000`，复位 `IP` 保持 `0xffff_ffff_0000`（不按应用 `e_entry` 改写）；
 2. `-kernel`（raw 或 ELF）只接受 SRAM 段：`PT_LOAD` 落在 BootROM 或 hmon SRAM ⇒ 报错退出；raw 基址 `0xffff_ff00_2000`、无前置保留字节；
 3. `e_entry` 必须等于 `0xffff_ff00_2000`，否则报错退出；
 4. hmon SRAM 复位为 0 且**对 CPU 可写**（power 复制路径可用），宿主不向该段装任何内容；
-5. **不需要**解析段表——表由 BootROM 内的 power 固件解析；QEMU 只负责原样装入固件与上述装载检查。
+5. **不需要**解析任何表或镜像头——镜像为 flat 段拼接，段偏移/大小为构建期常量；QEMU 只负责原样装入固件与上述装载检查。
 
 #### 6.2.1 `Kaiwu-Tiny` 的主 SRAM 布局与放核握手
 
@@ -515,7 +492,7 @@ Vast 的内存窗口为 `VA [0, 4 TiB)`（`addr[47:42] = 0`、`VA = addr[41:0]`�
 - **`ELF-NO-OVERLAP`**：任何段不得与启动保留区 VA `[0x0200_0000_0000, 0x0200_0002_0000)`、BootROM 或 hmon SRAM 的映射区间重叠。[spec-decision]
 - **`ELF-ENTRY`**：`e_entry == 0x0200_0010_0000`（VA，= `kernel_base`）。[spec-decision]
 
-`p_filesz` 字节取自文件，`p_memsz - p_filesz` 由 loader **零填充**（`.bss`）。[contract-elf §6.1.2]
+`p_filesz` 字节取自文件，`p_memsz - p_filesz` 由 loader **零填充**（`.bss`）。[contract-elf 6.1.2 节]
 
 **raw（loadmem）路径**（扁平镜像，4 条规则）：
 
@@ -660,6 +637,8 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 ### 0.4.11（未发布）
 
+- **BootROM 镜像删除镜像段表、改构建期段常量（内容改，版本仍 0.4.11）**：`Kaiwu-Tiny` 与 `Kaiwu-Vast` 的 BootROM 镜像改为 **flat 段按 8 字节对齐顺序拼接**——Tiny = `power` + `hmon`，Vast = `power` + `hmon` + `smon`；各段由 `objcopy` 等工具从链接产物导出，段偏移与段大小由构建器计算并以 `--defsym` / 常量头写入加载代码，运行期不解析任何表或镜像头。删除原镜像段表整节、Tiny 布局中的表项与保留尾、以及 Vast 布局的表/载荷偏移表述；新增两 profile 共用的段拼接契约与构建期容量断言。hmon SRAM 内部分区、`power → hmon` 移交与放核握手语义不变。用户 2026-12-09 裁定。
+
 - **semihosting 交付机制对齐「Tiny 单形态」（内容改，版本仍 0.4.11）**：`m19-chipyard-030`（用户 2026-12-05 裁定「chipyard DPI 短路只是过渡」）之后，**Kaiwu-Tiny 的仿真与 FPGA 走同一条路径**（`trap` → hmon → `tohost`/`fromhost`，`semiHostShortCircuit` 已删除），不再有「仿真译码短路」形态；**Vast**（hmon 无 tohost 转发器）与 **QEMU/gem5**（模拟器不跑 BootROM）为**直答**形态。「4.1 判定表」与「5 semihosting」「5.1 判定」「5.4 返回」「5.5 停机」「6.4 结果通道」各节分别改写；guest ABI 不变。**版本号不动**（用户 2026-12-07「不必动版本号」）。
 
 - **`image_window` 放大到 200 KiB（内容改，版本仍 0.4.11）**：`Kaiwu-Tiny` 的镜像窗口由 `0x2_0000`（128 KiB）放大为 **`0x3_2000`（200 KiB）**，覆盖 `+0x2000`–`+0x33FFF`；取值依据是 7 例 picolibc 镜像 145–197 KB，最大 197,440 B（`0x30340`），200 KiB 尚余 7.2 KiB。窗口之后的 `+0x34000`–`+0x37FFF`（16 KiB）定为**堆区**，堆上界 `__heap_end = 0x38000`；`+0x38000`–`+0x38FFF` 为 `guard_lo` 保留区（4 KiB）。超过 200 KiB 的镜像由装载器显式拒绝。地址表与主 SRAM 布局的相关表述一并更新；版本号不变（用户 2026-12-05 裁定）。
@@ -695,7 +674,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 - **随 SEE 现场寄存器与 PTW 编码重排（内容改，版本仍 0.4.7-rc）**：共有寄存器改为 cg4 = 同步异常现场、cg5 = 出口异常现场（`rc0`–`rc3`）、cg6 = 内部空间描述、cg7 = 配置/计数与 scratch；PTW 缺失/权限/PTE 访问失败统一为 `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 细节；`cfx_time` = cfx62、`cfx_uart` = cfx61、`cfx_llc` 删除，Tiny 的「不实现 cfx」清单同步。**测试机地址/启动/退出语义不变**。
 
-- **`Kaiwu-Tiny` 硬件几何与启动 ABI 重定**（内容改，版本仍 0.4.7-rc）：BootROM **8 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_1fff`；power ≤2 KiB@`0x0000`、hmon 源 ≤3 KiB@`0x0800`、保留区 `0x1400`–`0x1EFF`、表 48 B@`0x1F00`、保留尾 `0x1F30`–`0x1FFF`），hmon SRAM **8 KiB**（code ≤3 KiB@`0x0000`、data 256 B@`0x0C00`、stack@`0x0D00`–`0x1FFF`、`SP = 0x0fff_0000_2000`），主 SRAM **256 KiB**（`VERSION`@`0x0000`、`MAILBOX`@`0x0100`、`EXIT_BLOCK`@`0x0030`（退出码 `+0x38`）、`DUMP`@`0x0800`（`0x800`，四组 `rd/rb/ra/rf`，`rd0` = status、`rb0` = ip）、`SIGNATURE`@`0x1000`（`0x800`）、`ENTRY`/raw@`0x2000`、`guard_lo`@`0x38000`、`STACK`@`0x39000`（24 KiB，`SP = 0x3F000`）、`MemRAS`@`0x3F000`（4 KiB，`MRPTR = 0x40000`））。应用入口与 raw 基址由 `0xffff_ff01_0100`/`0xffff_ff01_0000` 改为 `0xffff_ff00_2000`（`kernel_reserved = 0`），`SP` 由 `0xffff_ff7e_ff00` 改为 `0xffff_ff03_f000`，`image_window = 0x2_0000`；power 放核前须同时检查 `VERSION == 1` 与 `MAILBOX` magic。地址空间、机器约定与 `cg7` BootROM 块相关内容同步；Tiny 的 8 KiB ROM 与「复位点在 ROM 起始」偏离上游 `DADAO-12` 的 ≥64 KiB 下限与末 64 KiB 复位点，属平台约定，偏离处置不在本册。
+- **`Kaiwu-Tiny` 硬件几何与启动 ABI 重定**（内容改，版本仍 0.4.7-rc）：BootROM **8 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_1fff`；power ≤2 KiB@`0x0000`、hmon 源 ≤3 KiB@`0x0800`、保留区 `0x1400`–`0x1FFF`；该布局的镜像段表已由 0.4.11 删除），hmon SRAM **8 KiB**（code ≤3 KiB@`0x0000`、data 256 B@`0x0C00`、stack@`0x0D00`–`0x1FFF`、`SP = 0x0fff_0000_2000`），主 SRAM **256 KiB**（`VERSION`@`0x0000`、`MAILBOX`@`0x0100`、`EXIT_BLOCK`@`0x0030`（退出码 `+0x38`）、`DUMP`@`0x0800`（`0x800`，四组 `rd/rb/ra/rf`，`rd0` = status、`rb0` = ip）、`SIGNATURE`@`0x1000`（`0x800`）、`ENTRY`/raw@`0x2000`、`guard_lo`@`0x38000`、`STACK`@`0x39000`（24 KiB，`SP = 0x3F000`）、`MemRAS`@`0x3F000`（4 KiB，`MRPTR = 0x40000`））。应用入口与 raw 基址由 `0xffff_ff01_0100`/`0xffff_ff01_0000` 改为 `0xffff_ff00_2000`（`kernel_reserved = 0`），`SP` 由 `0xffff_ff7e_ff00` 改为 `0xffff_ff03_f000`，`image_window = 0x2_0000`；power 放核前须同时检查 `VERSION == 1` 与 `MAILBOX` magic。地址空间、机器约定与 `cg7` BootROM 块相关内容同步；Tiny 的 8 KiB ROM 与「复位点在 ROM 起始」偏离上游 `DADAO-12` 的 ≥64 KiB 下限与末 64 KiB 复位点，属平台约定，偏离处置不在本册。
 
 - **页表权限/缺失故障改为扁平位图**（内容改，版本仍 0.4.7-rc）：按 `DADAO-12`，PTW 权限拒绝只置 `[32]`–`[38]` 之一、PTW 缺失只置 `[48]`–`[55]` 之一、A/D 回写失败只置 `[56]`，低位 cause = 0、`CFXPERM`/`CFXMEM` 均为 0；`cfx` 来源掩码拒绝仍只置 `CFXPERM`。相关内容同步；退出码一节增「适用范围（PTW 故障）」——monitor 退出码按低位 cause 索引编码，不承载 PTW 故障，`Kaiwu-Vast` 直接读 `excp_cause_id` 判因，`Kaiwu-Tiny` 无 PTW 不受影响。
 
@@ -725,9 +704,9 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 - `crt` 与测试程序一起链接、整体落 SRAM（用户 2026-11-10）；BootROM 内不含 crt，入口 `0xffff_ff01_0100`。
 
-- Tiny BootROM 布局按用户 2026-11-10 裁定重划：power stub 8 KiB（`0x0000–0x1FFF`）、hmon 段 8 KiB（`0x2000–0x3FFF`，**校验阈值非目标尺寸**）、保留区 40 KiB 全零（`0x4000–0xDFFF`）、image index table 8 KiB（`0xE000–0xFFFF`）。
+- Tiny BootROM 布局按用户 2026-11-10 裁定重划：power stub 8 KiB（`0x0000–0x1FFF`）、hmon 段 8 KiB（`0x2000–0x3FFF`，**校验阈值非目标尺寸**）、保留区 40 KiB 全零（`0x4000–0xDFFF`）、段表区 8 KiB（后删除）。该 64 KiB 布局与段表已由 0.4.7 的 8 KiB 几何取代，段表由 0.4.11 删除。
 
-- **Tiny hmon 装载契约**：hmon 的代码/数据**编入 BootROM 镜像**（power stub + hmon 运行段 + image index table）；power 把 hmon 段复制到 hmon SRAM 后 `trap` 移交。宿主 loader **不再下发 hmon 段**、也不再向 BootROM 装应用段——应用（raw/ELF）只装 SRAM，入口固定 `0xffff_ff01_0100`；表校验/装载失败即显式失败（park，不静默继续）。容量结论：64 KiB 预算 = power ≤ 4 KiB + hmon ≤ 56 KiB + 表 4 KiB，够用。QEMU 先行验证，gem5/chipyard 共用同一镜像与同一张表。
+- **Tiny hmon 装载契约**：hmon 的代码/数据**编入 BootROM 镜像**（power stub + hmon 运行段 + 段表）；power 把 hmon 段复制到 hmon SRAM 后 `trap` 移交。宿主 loader **不再下发 hmon 段**、也不再向 BootROM 装应用段——应用（raw/ELF）只装 SRAM，入口固定 `0xffff_ff01_0100`；装载失败即显式失败（park，不静默继续）。容量结论：64 KiB 预算够用。QEMU 先行验证，gem5/chipyard 共用同一镜像与同一组构建期段常量。
 - **`cfx2rd`/`cfx2rc` 到不同 cfxha 的口径**：reserved cfxha ⇒ `ILLI`；已分配但未实现的 cfx、以及已实现 cfx 的未定义 cg/rc ⇒ `CFXREG`；两条为编号层/寄存器层判定，互斥不冲突（引 `DADAO-12` 指令行为说明与同步异常路由）。
 - **hmon 异常向量初值**：随 `DADAO-13` 改为「有内部 SRAM 的 cfx 以该 SRAM 起始为初值」；hmon 入口显式写入同值改为幂等、不再是向量可用的前提。
 - **退出码只定编码**：退出码一节删去「落点/由谁产生」类表述，只保留编码表、位域与语义映射；分段、位域与 monitor 位索引逐字不变。

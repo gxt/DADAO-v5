@@ -1,6 +1,6 @@
 # ADR-0043: 启动、power/hmon 分层与 SEE 交接
 
-**状态**：Accepted（rev. 2026-11-02: `D1`/`D2`/`D3`/`D10`/`D12` 按 Tiny/Node 两 profile 就地修订；rev. 2026-11-05: `D10`/`D11`/`D12` 首张页表改低地址线性映射、cfxha 重编号同步；rev. 2026-11-10: `D2`/`D3`/`D14` 按「hmon 编入 BootROM、power 搬运」契约就地修订；rev. 2026-11-10: `D3` 就地修订——Tiny 增加 `power → hmon` 移交链，见 `## 修订`；rev. 2026-11-29: `D3` 的 Vast 几何随 M20 更新，决策本身不变）
+**状态**：Accepted（rev. 2026-11-02: `D1`/`D2`/`D3`/`D10`/`D12` 按 Tiny/Node 两 profile 就地修订；rev. 2026-11-05: `D10`/`D11`/`D12` 首张页表改低地址线性映射、cfxha 重编号同步；rev. 2026-11-10: `D2`/`D3`/`D14` 按「hmon 编入 BootROM、power 搬运」契约就地修订；rev. 2026-11-10: `D3` 就地修订——Tiny 增加 `power → hmon` 移交链，见 `## 修订`；rev. 2026-11-29: `D3` 的 Vast 几何随 M20 更新，决策本身不变；rev. 2026-12-09: `D1`/`D2`/`D3` 删除镜像段表、改构建期段常量，见 `## 修订`）
 **日期**：2026-10-30
 **接受日期**：2026-10-31
 **关联**：ADR-0039（PTBR/PTW）、ADR-0040（PTE）、ADR-0042（cfx_pmem）、ADR-0045（权限）；`spec/DADAO-12` §1/§2
@@ -11,9 +11,9 @@
 
 ## Decision（决策）
 
-- **D1 唯一 BootROM（大小由平台 profile 规定）**：非易失启动源只有 `cfx_power`（cfx63）的 BootROM；hmon 没有独立 ROM。BootROM 自 `2^48` 向下，**大小 ≥64 KiB、由平台规范规定**：`Kaiwu-Tiny` 为 64 KiB（`0xffff_ffff_0000`–`0xffff_ffff_ffff`）、`Kaiwu-Node` 为 4 MiB（`0xffff_ffc0_0000`–`0xffff_ffff_ffff`）；复位向量两 profile 均为末 64 KiB 起点 `0xffff_ffff_0000`。`power` 不设 SRAM 属**本机约定**（非架构禁令）。
-- **D2 BootROM 布局**：`Kaiwu-Vast`：偏移 0 放 image index table；其后放 ELF 镜像；最后 64 KiB（`0xffff_ffff_0000` 起）留给复位/启动代码。`Kaiwu-Tiny`（**2026-11-10 修订**）：64 KiB 为**固定固件镜像**，含 image index table（与 Vast 同格式）——power `0x0000–0x1FFF`（8 KiB）、hmon 段 `0x2000–0x3FFF`（8 KiB）、保留区 `0x4000–0xDFFF`（40 KiB 全零）、表 `0xE000–0xFFFF`（8 KiB）。表项至少 `offset/size/type/flags`，ELF 提供 `e_entry`/`PT_LOAD`/BSS；表和镜像按 8/16 字节对齐。`Kaiwu-Tiny` 的 64 KiB BootROM **无 image index table**，全部为复位/启动 stub。
-- **D3 镜像加载**：`Kaiwu-Node` 下 power 只把 hmon ELF 复制到 hmon SRAM；hmon 配好权限后把 smon ELF 复制到 smon SRAM；smon 再按需加载设备服务。Power 的 SRAM 由平台规范规定（`Kaiwu-Tiny` 不设；`Kaiwu-Vast` 设 8 KiB，见下），复制循环只用寄存器/无栈。`Kaiwu-Tiny`（**2026-11-10 第二次修订**）：hmon 的代码/数据**编入 BootROM 固定固件**，power 校验段表后**复制**到 hmon SRAM（`0x0fff_0000_0000`），再 `trap cfx3` 移交；hmon 配置后 `escape` 回 power stub，power 跳固定应用入口 `0xffff_ff00_2000`。**宿主 loader 只装应用**（`PT_LOAD` 只允许落 SRAM；不得向 BootROM 下发段），应用的 `crt`/启动 stub 随之位于 SRAM。`Kaiwu-Vast` 现行几何（2026-11-29 随 M20 更新）：BootROM 64 KiB（`0xffff_ffff_0000`–`0xffff_ffff_ffff`，复位向量 = 起始）、PA RAM 1 GiB（`[0, 0x4000_0000)`）、umon/smon/hmon 各 64 KiB SRAM（`0x03ff_0000_0000`/`0x0bff_0000_0000`/`0x0fff_0000_0000`）、ptw/cache/hart/pmem/uart/time/power 各 8 KiB SRAM（`0x13ff_...`/`0x17ff_...`/`0x3fff_...`/`0x83ff_...`/`0xf7ff_...`/`0xfbff_...`/`0xffff_...`）、power SRAM `0xffff_0000_0000`；首张页表按 `spec/Kaiwu §6`（内核窗口基址起 1 个 512 MiB 超页）。
+- **D1 唯一 BootROM（大小由平台 profile 规定；2026-12-09 几何更新）**：非易失启动源只有 `cfx_power`（cfx63）的 BootROM；hmon 没有独立 ROM。BootROM 自 `2^48` 向下，大小由平台规范规定：`Kaiwu-Tiny` 为 **8 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_1fff`）、`Kaiwu-Vast` 为 **64 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_ffff`）；复位向量两 profile 均为各自 BootROM 起始 `0xffff_ffff_0000`。`power` 不设 SRAM 属**本机约定**（非架构禁令）。
+- **D2 BootROM 布局（2026-12-09 修订：无段表、构建期段常量）**：两个 profile 的 BootROM 镜像均为 **flat 段的顺序拼接**，按 **8 字节对齐**，不含段表、不冻结镜像内偏移与段大小。`Kaiwu-Tiny` = `power` 启动 stub + `hmon` 源段；`Kaiwu-Vast` = `power` + `hmon` + `smon`。各段由 `objcopy` 等工具从链接产物导出为无 ELF 头的 flat binary；段偏移与段大小由构建器计算并以 `--defsym` / 生成的常量头写入加载代码（power 取 hmon 段常量，hmon 取 smon 段常量），运行期不解析任何表或镜像头。镜像总量受 BootROM 容量约束，超限即构建失败（不截断）。`trap cfx_hmon, 0x30001` 的移交 magic 同为构建期常量。`Kaiwu-Tiny` 的 hmon 源段链接在 `0x0fff_0000_0000`、段首即 hmon 入口。
+- **D3 镜像加载**：`Kaiwu-Vast` 下 power 按构建期段常量把 `hmon` flat 段复制到 hmon SRAM；hmon 配好权限后按构建期段常量把 `smon` flat 段复制到 smon SRAM；smon 再按需加载设备服务。Power 的 SRAM 由平台规范规定（`Kaiwu-Tiny` 不设；`Kaiwu-Vast` 设 8 KiB，见下），复制循环只用寄存器/无栈。`Kaiwu-Tiny`（**2026-11-10 第二次修订**）：hmon 的代码/数据**编入 BootROM 固定固件**，power 按构建期段常量**复制**到 hmon SRAM（`0x0fff_0000_0000`），再 `trap cfx3` 移交；hmon 配置后 `escape` 回 power stub，power 跳固定应用入口 `0xffff_ff00_2000`。**宿主 loader 只装应用**（`PT_LOAD` 只允许落 SRAM；不得向 BootROM 下发段），应用的 `crt`/启动 stub 随之位于 SRAM。`Kaiwu-Vast` 现行几何（2026-11-29 随 M20 更新）：BootROM 64 KiB（`0xffff_ffff_0000`–`0xffff_ffff_ffff`，复位向量 = 起始）、PA RAM 1 GiB（`[0, 0x4000_0000)`）、umon/smon/hmon 各 64 KiB SRAM（`0x03ff_0000_0000`/`0x0bff_0000_0000`/`0x0fff_0000_0000`）、ptw/cache/hart/pmem/uart/time/power 各 8 KiB SRAM（`0x13ff_...`/`0x17ff_...`/`0x3fff_...`/`0x83ff_...`/`0xf7ff_...`/`0xfbff_...`/`0xffff_...`）、power SRAM `0xffff_0000_0000`；首张页表按 `spec/Kaiwu §6`（内核窗口基址起 1 个 512 MiB 超页）。
 - **D4 hmon SRAM**：hmon SRAM 固定 64 KiB，起始 `0x0fff_0000_0000`；H-mode 异常向量默认等于该起始地址；hmon 入口自己设置 `rbsp`。
 - **D5 smon SRAM**：smon SRAM 64 KiB，起始 `0x0bff_0000_0000`；S-mode 异常向量默认等于该起始地址；smon 入口自己设置 `rbsp`。
 - **D6 umon/jmon**：umon 无 SRAM，异常向量 `0x03ff_0000_0000`；jmon 当前不配 SRAM/代码，向量 `0x07ff_0000_0000`；当前不启用 U/J 异常处理代码。
@@ -29,12 +29,12 @@
 
 ## Rationale（理由）
 
-唯一 BootROM 保持启动源单一；power 只负责最小加载/授权；hmon 最小化，smon 负责页表、PTW 和设备。ELF 复用现有工具链，image index table 只做定位；首张页表覆盖启动窗口所需的最小映射（现行几何随 M20 更新，见 `D3`）。
+唯一 BootROM 保持启动源单一；power 只负责最小加载/授权；hmon 最小化，smon 负责页表、PTW 和设备。flat 段由工具链导出，段定位由构建期常量给出，运行期不做表解析；首张页表覆盖启动窗口所需的最小映射（现行几何见 `D3`）。
 
 ## Consequences（影响）
 
 - BootROM 大小与各 cfx 的 SRAM 几何由平台 profile 规定（现行 `Kaiwu-Vast` 几何见 `D3` 与 `spec/Kaiwu §1.1`）；各 monitor 的 SRAM 与异常向量初值需同步地址表。
-- image index table/ELF/BSS/对齐需要工具链生成和 hmon 加载器支持（`Kaiwu-Node`）；Tiny 由宿主 loader 直接按 `PT_LOAD` 装入。
+- flat 段导出/8 字节对齐/构建期段常量需要工具链与 BootROM 构建器支持；Tiny 的应用由宿主 loader 直接按 `PT_LOAD` 装入 SRAM。
 - smon 需要 cfx_pmem DMA、cfx_ptw 寄存器、PTBR/PTW 初始化；hmon 需 trap magic/权限设置。
 - `frame_active`、异步重入同 cfx、jmon 代码、用户态测试仍后置。
 
@@ -73,3 +73,10 @@
   power 在 `trap hmon` 后不 park，hmon `escape` 回 stub 后 power 跳应用入口。其余 decision 不变。
 
 - **2026-11-29（几何随 M20 `m20-spec-003` 更新；决策本身不变）**：`D3` 的 Tiny 应用入口 `0xffff_ff01_0100` → `0xffff_ff00_2000`；补入 `Kaiwu-Vast` 现行几何（BootROM 64 KiB、PA RAM 1 GiB、umon/smon/hmon 64 KiB SRAM + 7 个 8 KiB SRAM、首张页表按 `spec/Kaiwu §6`）。`D1`/`D4`/`D5`/`D6`/`D10` 的旧几何数字保留为历史决策原文，以本条覆盖；不标作废、不重排既有 `D1`–`D15`。
+
+- **2026-12-09（用户裁定：删除镜像段表、改构建期段常量）**：`D1`/`D2`/`D3` 就地修订，其余 decision 不变。
+  - `D1`：几何改为现行值——`Kaiwu-Tiny` 8 KiB（`0xffff_ffff_0000`–`0xffff_ffff_1fff`）、`Kaiwu-Vast` 64 KiB（`0xffff_ffff_0000`–`0xffff_ffff_ffff`），复位向量均为各自起始；「power 不设 SRAM」的本机约定不变。
+  - `D2`：删除镜像段表与固定段偏移/段大小；镜像改为 `power` + `hmon`（+Vast `smon`）flat 段按 8 字节对齐顺序拼接；段偏移/大小由构建器计算并以 `--defsym`/常量头写入加载代码，运行期不解析表；`trap cfx_hmon, 0x30001` 的移交 magic 改记构建期常量。
+  - `D3`：power/hmon 的复制对象由 ELF 改为 flat 段，复制长度取构建期段常量；Tiny 的 hmon 段同样按构建期常量复制。
+  - 理由：段表只为定位，与镜像同源且增加运行期解析与一致性校验；构建期常量把定位前移到构建器，运行期只读常量。
+  - 被否方案：保留段表（需表校验与双份真值）、冻结固定偏移（改布局即改规范常量，脆弱）。
