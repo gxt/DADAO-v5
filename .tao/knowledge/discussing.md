@@ -32,7 +32,7 @@
 - **随机指令流差分（待派，`m21-testcases-001`）**：用户裁定「先调研分析，再决定规模/形态/语言」；只出结论（落 `.tao/knowledge/m21-random-diff-research.md`），不写生成器/执行器代码。
   - **TestRIG**（RISC-V International 官方项目，比 `riscv-dv` 更接近我们要的形态）：QuickCheck 生成随机指令流，经 **DII 接口**喂两个实现，比对 **RVFI** 式逐指令 trace，不一致时**自动收缩**出最小反例。可借两点：① RVFI 式逐指令 trace 作比对载体（能定位到哪条指令、哪个字段）；② 属性测试 + 自动收缩。
   - 调研须给结论：合法性约束来源（从 `contracts/opcodes.yaml` + `legality_rules.yaml` 派生，**不照抄 RISC-V 约束**）；比对模型组合；谁是 golden；**是否先立 infra 任务定义「DII 等价接口 + 逐指令 trace 格式」**；语言选择（规模上到 >10⁷ 步/例或需并行 fuzz 再换 Rust，否则不引入）。
-- **Minor 对拍 follow-up（`m21-gem5-003` 发现，待派）**：003 对拍发现 4 例 KNOWN-DIFF（3 根因）——`ldm/stm` CFXMEM 语义、`ret [ra0,0]`/RAS/MemRAS 语义、`escape` CFXESC 语义；已立 `m21-gem5-005`（ldm/stm）、`m21-gem5-006`（ret/RAS）、`m21-gem5-007`（escape），等 `m21-gem5-003` 合入后按优先级派（三件同 `components/gem5` 单写者，串行/stacked）。
+- **Minor 对拍 follow-up（`m21-gem5-003` 发现）**：003 对拍发现 4 例 KNOWN-DIFF（3 根因）——`ldm/stm` CFXMEM 语义、`ret [ra0,0]`/RAS/MemRAS 语义、`escape` CFXESC 语义；已立 `m21-gem5-005`（ldm/stm）、`m21-gem5-006`（ret/RAS）、`m21-gem5-007`（escape），等 `m21-gem5-003` 合入后按优先级派（三件同 `components/gem5` 单写者，串行/stacked）。**`m21-gem5-005` 语义判定已确认（2026-12-09）：gem5 正确、wuming RTL 错**——003 的 `ldm/stm` 两例在 RTL 修复前暂记「有意偏离」（gem5 不改），RTL 修复另立 `m21-chipyard-026`（ldm/stm 多元素 CFXMEM info/预检对齐），待 `m21-gem5-005` 验收后派。
 
 ## M22（Gewu cfx 完善 + RTL/FPGA 验证 → Linux）
 
