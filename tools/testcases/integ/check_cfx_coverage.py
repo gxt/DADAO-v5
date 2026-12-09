@@ -24,6 +24,8 @@ Checks (each has a reachable FAIL path; counts are derived live):
   consistency     implemented on one platform => implemented elsewhere or explicit basis;
                   implemented on no platform => explicit basis on every platform
   sources         every row source resolves to a real spec/contract section + anchor
+  profile-ranges  Kaiwu §3 + contract-see §3 Tiny/Vast implemented cfx sets ==
+                  applicability tiny/vast=implemented (both directions)
 
 Exit: 0 = all checks pass; 1 = any check fails; 2 = unreadable input.
 """
@@ -62,6 +64,13 @@ SECTION_RE = re.compile(r"^§?\s*([0-9]+(?:\.[0-9]+)*)\.?(?:\s|$)")
 CITE_RE = re.compile(r"([A-Za-z][A-Za-z0-9-]*)\s*(?:§([0-9]+(?:\.[0-9]+)*)|#([A-Za-z0-9_.-]+))")
 DOC_RE = re.compile(r"^([A-Za-z][A-Za-z0-9-]*)\s+§([0-9]+(?:\.[0-9]+)*)$")
 RC_TERM_RE = re.compile(r"^(\d+)(?:-(\d+))?(?:/(\d+))?$")
+PROFILE_HEADER = "测试机 cfx 实现范围"
+PROFILE_MARKERS = {"Tiny": "Kaiwu-Tiny", "Vast": "Kaiwu-Vast"}
+# one cfx id plus optional `/N` shorthand (e.g. cfx0/2/3/63); a letter/digit
+# immediately after the last number means the token is not a cfx id (cfx2rd).
+CFX_TOKEN_RE = re.compile(r"cfx\s*(\d+(?:\s*/\s*(?:cfx\s*)?\d+)*)(?![A-Za-z0-9])")
+NEG_RE = re.compile(r"不实现|未实现|不启用")
+POS_RE = re.compile(r"(?<![不未])实现|(?<!因)为\s*`{0,2}cfx")
 
 
 class Failure(Exception):
@@ -288,6 +297,99 @@ def spec_cfx_table():
     return allocated, reserved
 
 
+def fmt_ids(ids) -> str:
+    return "{" + ",".join(str(x) for x in sorted(ids)) + "}"
+
+
+def enclosing_paren(text: str, idx: int) -> tuple[int, int] | None:
+    """Span of the full-width parenthesis enclosing text[idx], if any."""
+    depth = 0
+    open_at = None
+    for i in range(idx, -1, -1):
+        ch = text[i]
+        if ch == "）":
+            depth += 1
+        elif ch == "（":
+            if depth == 0:
+                open_at = i
+                break
+            depth -= 1
+    if open_at is None:
+        return None
+    depth = 0
+    for j in range(idx, len(text)):
+        ch = text[j]
+        if ch == "（":
+            depth += 1
+        elif ch == "）":
+            if depth == 0:
+                return open_at, j
+            depth -= 1
+    return None
+
+
+def profile_range_region(docname: str) -> str:
+    """The '测试机 cfx 实现范围（按 profile）' bullet and its sub-bullets."""
+    lines = section_text(docname, "3").splitlines()
+    for i, line in enumerate(lines):
+        if PROFILE_HEADER in line and "按 profile" in line:
+            region = [line]
+            for nxt in lines[i + 1:]:
+                if nxt.startswith("- "):
+                    break
+                region.append(nxt)
+            return "\n".join(region)
+    raise Failure(f"{docname} §3: no '{PROFILE_HEADER}（按 profile）' bullet")
+
+
+def profile_impl_set(docname: str, segment: str, profile: str) -> set[int]:
+    """Parsed implemented cfx ids of one profile bullet.
+
+    Positive lists (实现/为 ...) are read; ids inside a negated parenthetical
+    (不实现/未实现/不启用) are dropped, and a bare negation ends the list.
+    """
+    m = POS_RE.search(segment)
+    if not m:
+        raise Failure(f"{docname} §3 {profile}: no implementation clause")
+    start = m.start()
+    neg_spans = []
+    stop_at = len(segment)
+    for neg in NEG_RE.finditer(segment, start):
+        span = enclosing_paren(segment, neg.start())
+        if span is None:
+            stop_at = neg.start()
+            break
+        neg_spans.append(span)
+    ids = set()
+    for tok in CFX_TOKEN_RE.finditer(segment, start, stop_at):
+        if any(lo <= tok.start() <= hi for lo, hi in neg_spans):
+            continue
+        for part in tok.group(1).split("/"):
+            body = re.sub(r"(?i)^cfx\s*", "", part.strip())
+            if not body.isdigit():
+                raise Failure(f"{docname} §3 {profile}: unparsable cfx token {tok.group(0)!r}")
+            ids.add(int(body))
+    if not ids:
+        raise Failure(f"{docname} §3 {profile}: implementation set parsed empty")
+    return ids
+
+
+def parse_profile_ranges(docname: str) -> dict[str, set[int]]:
+    region = profile_range_region(docname)
+    starts = []
+    for profile, marker in PROFILE_MARKERS.items():
+        pos = region.find(marker)
+        if pos < 0:
+            raise Failure(f"{docname} §3: profile marker {marker!r} missing")
+        starts.append((pos, profile))
+    starts.sort()
+    out = {}
+    for k, (pos, profile) in enumerate(starts):
+        end = starts[k + 1][0] if k + 1 < len(starts) else len(region)
+        out[profile] = profile_impl_set(docname, region[pos:end], profile)
+    return out
+
+
 # --------------------------------------------------------------------------
 # check driver
 # --------------------------------------------------------------------------
@@ -404,6 +506,34 @@ def main() -> int:
             raise Failure(f"{len(problems)} problem(s); first: {problems[:3]}")
         return (f"{len(applic)} cfx rows; reserved ranges "
                 f"{sorted(want_reserved)}; allocated {len(alloc_rows)}")
+
+    def profile_ranges():
+        derived = {name: parse_profile_ranges(name)
+                   for name in ("Kaiwu", "contract-see")}
+        # Kaiwu §3 and contract-see §3 are both normative statements of the
+        # test-machine scope; take their union (either may lag on a new cfx)
+        # and require the applicability table to match it exactly.
+        declared = {prof: set().union(*(derived[name][prof] for name in derived))
+                    for prof in ("Tiny", "Vast")}
+        matrix = {p: set() for p in ("tiny", "vast")}
+        for a in applic:
+            ids = [int(x) for x in a["cfxha"].split("-")] if "-" in a["cfxha"] else \
+                  [int(a["cfxha"])]
+            for p in matrix:
+                if a[p] == "implemented":
+                    matrix[p].update(range(ids[0], ids[-1] + 1))
+        problems = []
+        for prof, key in (("Tiny", "tiny"), ("Vast", "vast")):
+            got, want = declared[prof], matrix[key]
+            if got != want:
+                problems.append(
+                    f"{key} §3 {fmt_ids(got)} != applicability {fmt_ids(want)} "
+                    f"(missing {fmt_ids(want - got)}, extra {fmt_ids(got - want)}; "
+                    f"Kaiwu={fmt_ids(derived['Kaiwu'][prof])}, "
+                    f"contract-see={fmt_ids(derived['contract-see'][prof])})")
+        if problems:
+            raise Failure(f"{len(problems)} problem(s): " + " | ".join(problems[:3]))
+        return f"tiny={fmt_ids(matrix['tiny'])} vast={fmt_ids(matrix['vast'])}"
 
     def partition():
         problems = []
@@ -661,6 +791,7 @@ def main() -> int:
     rep.check("machine-caps", machine_caps)
     rep.check("matrix-fields", matrix_fields)
     rep.check("applicability", applicability)
+    rep.check("profile-ranges", profile_ranges)
     rep.check("partition", partition)
     rep.check("alias-bijection", alias_bijection)
     rep.check("reserved", reserved_semantics)
