@@ -103,3 +103,14 @@
     （参数块/缓冲区）做 pending-store overlay；**写**方向（semihosting 写 guest 缓冲被 pending
     store 覆盖）未覆盖。`m21-gem5-012` 的 `statvfs` 已在 SE 侧实证（降序清零 store 覆盖 off8/off16）。
     跟进：`m21-gem5-014`。
+
+- id: ISS-m21-012
+  scope:
+  - testcases
+  milestone: M21
+  status: open
+  title: >-
+    【P2】剩余 4 站同模式 `FAULT_NAMES`/`FAULT_CODES` 全域或误标：`tests/ee-tiny/run_picolibc_tests_tiny.py`
+    （`FAULT_CODES` 全域，733 行按 `machine fault CFX<..>` 判 blocked，注释把 0x86 当 CFX6）、
+    `tools/testcases/arch/run_m5_e2e.py`、`tools/testcases/unit/run_codegen_e2e.py`、
+    `tools/testcases/unit/run_elf_e2e.py`（全域 `range(0x80,0xC0)`）。跟进：`m21-testcases-005`。
