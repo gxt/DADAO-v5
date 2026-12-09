@@ -22,12 +22,12 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
-| m21-testcases-007 | 1 h | `tests/shared/signature.py fault_name` 全域收缩 + 2 调用方（ISS-m21-017） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-testcases-007 | 2026-12-09 23:10 | 1 h | `tests/shared/signature.py fault_name` 全域收缩 + 2 调用方 |
 
 ## 已验证
 
