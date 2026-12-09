@@ -15,6 +15,9 @@ owner = "main-session"
 [files."issues-m20.yaml"]
 owner = "m20-session"
 
+[files."issues-m21.yaml"]
+owner = "m21-session"
+
 [files."milestones-m21.md"]
 owner = "main-session"
 

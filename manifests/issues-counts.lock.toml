@@ -6,3 +6,9 @@ file = "issues-m20.yaml"
 open = 2
 closed = 204
 total = 206
+
+[[ledger]]
+file = "issues-m21.yaml"
+open = 2
+closed = 0
+total = 2

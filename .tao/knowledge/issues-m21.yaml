@@ -1,0 +1,21 @@
+- id: ISS-m21-001
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P1】gem5 Minor FS semihosting store 可见性：`m21-gem5-009` 275 镜像全量 196 个
+    `fail_sig0`（rc=0 但签名 0 B）；`ld.o_rrii_rd` minor 0 B vs atomic/timing 176 B；
+    semihosting 在 `DadaoInst::execute()` 经 functional PortProxy 读参数块，看不到 Minor
+    store buffer 未提交 store（nop16 恢复、nop4 不足），且 `SYS_EXIT` code 也可能被读 0
+    （单看 rc 会假绿）。跟进：`m21-gem5-010`。
+
+- id: ISS-m21-002
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P2】`atomic_rmw` 在 gem5 Minor 下 `__CHECK_RD 4` 失败（rc=4，点号 4 = fetch_sub），
+    atomic/timing 通过（120 B）。先验是否与 ISS-m21-001（semihosting store 可见性）同源，
+    同源则并入、独立则修。跟进：`m21-gem5-011`。
