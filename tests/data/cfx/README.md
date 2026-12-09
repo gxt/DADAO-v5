@@ -80,9 +80,8 @@
 - `status`：`bit0 BUSY`（RO）、`bit1 DONE`/`bit2 ERROR`（W1C）；`err_code` 只读、
   `bit0–7` 请求错误与 `bit8–15` 介质错误各自 one-hot，`ERROR` W1C 时一并清除。
 - `cg8` 固定字段在 `INFO` 完成前无保证；`cg15` 写入在 `BUSY=1` 期间被忽略。
-- 平台：当前三平台均 `not-applicable`（访问 ⇒ `CFXREG`）；M23 计划在 QEMU/gem5
-  Vast 实现 `cfx_blk`，实现落地并随 `contract-see §3` 补列（含异步源表 `BLK`）后
-  翻 `implemented`。
+- 平台：`Vast` 已实现（QEMU/gem5，M23；`contract-see §3` 已列）；`Tiny`/`QEMU user`
+  不适用（访问 ⇒ `CFXREG`）。
 
 ## 平台适用性列
 
@@ -122,11 +121,11 @@
 - **Tiny**：仅 `cfx3 hmon` 与 `cfx63 power`；其余 cfx 不适用（`Kaiwu §3`）。
   `hmon` 的 `cg15 rc3`（`async_intr_mask`）按 `§4.4` 寄存器表存在（无异步源
   不改变寄存器面）；`cfx_power_ctrl` 是唯一显式未实现的寄存器（`Kaiwu §3`）。
-- **Vast**：10 个非 reserved cfx 期望实现；`cfx1 jmon` 不实现（用户 2026-11-29
-  裁定，寄存器访问 ⇒ `CFXREG`，依据见适用性表 `basis_vast`/`note`）；`cfx61 uart`
-  见待裁定。`cfx1` 与 `cfx33 blk` 的 `arch` 仍为 `implemented`（`DADAO-12` 定义了
-  这两个 cfx），但当前三平台均不实现，属“spec 定义、无测试机实现”的显式状态
-  （`cfx33` 待 M23 实现落地后翻状态）。
+- **Vast**：11 个非 reserved cfx 期望实现；`cfx1 jmon` 不实现（用户 2026-11-29
+  裁定，寄存器访问 ⇒ `CFXREG`，依据见适用性表 `basis_vast`/`note`）。`cfx33 blk`
+  由 `m23-testcases-002` 翻为 `implemented`（QEMU/gem5 已实现）；`cfx1` 的
+  `arch` 仍为 `implemented`（`DADAO-12` 定义了该 cfx），但当前三平台均不实现，
+  属“spec 定义、无测试机实现”的显式状态。
 - **QEMU user**：全部不适用（`machine#user` / `exec-envs#user`）。
 - **reserved cfxha**（6–14、16–31、34–60）：无寄存器面，四类指令 ⇒ `ILLI`。
 
@@ -138,17 +137,3 @@ python3 tools/testcases/integ/check_cfx_coverage.py   # rc=0 全过；rc=1 有 F
 
 检查器只打印 `PASS/FAIL <check>: <说明>` 与现场派生的 `INFO` 计数，
 不写任何文件、不依赖构建产物，可在任意副本上离线运行。
-
-## 待裁定
-
-`cfx61 uart`：`contract-see §3` 的 Vast 实现范围未列 `cfx_uart`，但
-`DADAO-12 §4.10` 定义了该 cfx、`contract-see §3/§6.3` 把 UART 列为异步源
-（cfxha 61），M20 引擎任务（QEMU/gem5/RTL）也按异步源实现。本矩阵按“Vast 实现”
-标注并在适用性表 `note` 记录；若裁定 Vast 不实现该 cfx，需同步改矩阵与
-`contract-see §3`（契约正文归 spec 面）。
-
-`cfx33 blk`：`contract-see §3` 的 Vast 实现范围与异步源表当前均未列 `cfx33`/`BLK`，
-故适用性表按 `not-applicable` 投影（`basis_vast=contract-see §3`，访问 ⇒ `CFXREG`）。
-M23 计划在 QEMU/gem5 Vast 实现 `cfx_blk`；实现落地并随契约补列（Vast 实现范围 +
-异步源表 `BLK`）后，把适用性行改为 `implemented` 并将矩阵 82 行 `vast` 列翻回
-`implemented`/`reserved`（派生规则同其它 cfx；本目录不改契约）。
