@@ -185,3 +185,13 @@
   status: open
   title: >-
     【P3】共享 `guest_signal_death`/`classify_exit` 与 005 的 4 driver 内嵌实现同口径未合并（DRY）。无任务。
+
+- id: ISS-m21-020
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P1】Minor 实际 decode/execute/issue/commit 宽度=2（`BaseMinorCPU` 上游默认，`DadaoMinorCPU` 未覆盖），
+    与 `ADR-0069` D2 单发射宽度 1 冲突；`docs/core-wuqing-microarch.md` 同源表 S2 标 ⏳。
+    跟进：`m21-gem5-015`。
