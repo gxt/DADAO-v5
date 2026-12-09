@@ -203,6 +203,33 @@ EXCLUDED = {
                  "un-runnable on this target",
 }
 
+# m20-testcases-072: the same structural class for the upstream test-math
+# vector tests.  With ``-D_TEST_LONG_DOUBLE`` (picolibc's default
+# ``test-long-double=true``) one translation unit carries the f32/f64/binary128
+# vector tables; the numbers below are the ``ld.lld`` region-'ram' overflow
+# from the 2026-12-08 longrace logs (``picolibc_noflash.ld`` ``ram`` LENGTH
+# 0x3d000 = 244 KiB; a 2026-12-09 local re-link reproduces the same class
+# within ~100 B).  ``test-atan2``'s object alone is 281392 B of ``.rodata``;
+# no link flag shrinks the table (upstream only splits ``math_test``) and there
+# is no flash region large enough to hold it, so the image cannot run on
+# Kaiwu-Tiny.
+_TINY_RAM_OVERFLOW = {
+    "test-atan2": 73512,
+    "test-cexp": 32736,
+    "test-pow": 94232,
+    "test-remainder": 76936,
+    "test-fma": 835608,
+    "test-hypot": 73944,
+    "test-math-errhandling": 154824,
+    "test-remquo-quo": 13176,
+}
+for _test, _overflow in _TINY_RAM_OVERFLOW.items():
+    EXCLUDED[_test] = (
+        "single Meson image exceeds Kaiwu-Tiny 244 KiB SRAM: ld.lld reports "
+        "an overflow of %d bytes in region 'ram' (long-double vector tables; "
+        "picolibc_noflash.ld) - structural, no link flag shrinks it"
+        % _overflow)
+
 # Semihost tests invoked with the Meson ``--args 'hello world'`` command line
 # (semihost/meson.build): argv[0] = program-name, argv[1..] = hello world.
 # semihost-no-argv is deliberately *not* here (it expects argc == 1).
@@ -386,7 +413,18 @@ def link_target(name, objs, prelude, defsyms, out_dir):
     return elf, ""
 
 
-def run_qemu(elf, argv=None, timeout=DEFAULT_TIMEOUT):
+def run_qemu(elf, argv=None, timeout=DEFAULT_TIMEOUT, cwd=None):
+    """Run one ELF under qemu-system-dadao (``cwd`` = the case directory).
+
+    m20-testcases-072: semihosting ``target=native`` resolves host paths
+    against the *driver's* working directory.  Tests that create files
+    (``test-stat``/``test-dirent``/... ``fopen(TEST_FILE_NAME, "w")``) therefore
+    wrote into whatever directory the caller happened to use; when that was
+    not writable ``fopen`` returned NULL and the case failed for a reason that
+    is not the target's.  Run every case in its own per-case directory, as the
+    chipyard engine already does (``run_chipyard``), so the test owns its
+    ``TEST_FILE_NAME`` and a read-only checkout cannot fail it.
+    """
     cfg = "enable=on,target=native"
     if argv:
         cfg = ",".join([cfg, *[f"arg={a}" for a in argv]])
@@ -397,7 +435,7 @@ def run_qemu(elf, argv=None, timeout=DEFAULT_TIMEOUT):
            "-kernel", str(elf),
            "-semihosting-config", cfg, "-display", "none", "-nographic", "-monitor", "none"]
     try:
-        res = run(cmd, timeout=timeout)
+        res = run(cmd, timeout=timeout, cwd=cwd)
     except subprocess.TimeoutExpired:
         return None, ""
     return res.returncode, res.stdout
@@ -426,6 +464,16 @@ def input_fingerprint(engine, sim_md5, guard=None):
 
     inputs = {
         "engine": engine,
+        # m20-testcases-072: the harness itself decides every verdict (link
+        # order, argv, cwd, fault/should-fail classification) and the Meson
+        # inventory decides what/with which flags is built, so both are part of
+        # the reuse key.  Without them a verdict written before a harness fix
+        # was reused verbatim: the longrace 2026-12-08 round reported a stale
+        # 2026-12-07 `test-stat` failure ("reused (same input fingerprint)")
+        # even though the same case passes when it actually runs.
+        "harness": fp(Path(__file__).resolve()),
+        "meson-tests": fp(TEST_BUILD / "meson-info" / "intro-tests.json"),
+        "meson-targets": fp(TEST_BUILD / "meson-info" / "intro-targets.json"),
         "libc.a": fp(SYSROOT / "lib" / "libc.a"),
         "libsemihost.a": fp(SYSROOT / "lib" / "libsemihost.a"),
         "picolibc.ld": fp(PICOLIBC_LDS),
@@ -499,10 +547,54 @@ def claim_case(out_dir, name, fingerprint, force=False):
     try:
         fd = os.open(str(claim), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError:
-        return "claimed", None
+        # A claim written by a process that has since died is stale: before
+        # m20-testcases-072 it was only cleared by ``--force``, so one crashed
+        # worker left the case "in flight" for every later round (the longrace
+        # 2026-12-08 round reported five qemu picolibc cases as ``skipped``
+        # from 2026-12-07 claims whose PIDs were long gone).  Take over a dead
+        # claim; a live owner still means another pool owns the case.
+        if not _claim_is_stale(claim):
+            return "claimed", None
+        try:
+            claim.unlink()
+        except OSError:
+            pass
+        try:
+            fd = os.open(str(claim), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            return "claimed", None
     os.write(fd, str(os.getpid()).encode())
     os.close(fd)
     return "ok", None
+
+
+def _claim_is_stale(claim):
+    """True when ``.claim`` names a PID that no longer exists (or is garbage).
+
+    ``PermissionError`` means the PID is alive but owned by someone else --
+    still a live claim, never stolen.  A claim file that cannot be parsed was
+    never written correctly (the owner writes 4-8 bytes then closes), so it is
+    treated as stale.
+    """
+    try:
+        text = claim.read_text().strip()
+    except OSError:
+        return True
+    try:
+        pid = int(text)
+    except ValueError:
+        return True
+    if pid <= 0:
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
+    except OSError:
+        return True
+    return False
 
 
 def _elf_running(elf):
@@ -624,16 +716,24 @@ def classify_test(entry, targets, out_dir, preludes, env, inject_name,
             return "blocked", "QEMU timeout (workload exceeds the test budget)"
         if actual_rc < 0:
             return "blocked", f"QEMU terminated by signal {-actual_rc} (emulator crash)"
-        if actual_rc in FAULT_CODES:
-            return "blocked", f"machine fault {FAULT_CODES[actual_rc]} (0x{actual_rc:02X})"
         if actual_rc == SKIP_CODE:
             msg = out.strip().splitlines()[0] if out.strip() else "no message"
             return "excluded", f"picolibc self-skip (exit 77; Meson SKIP convention): {msg}"
-        if name in UNSUPPORTED_TESTS and actual_rc == 134:
-            return "blocked", UNSUPPORTED_TESTS[name]
         if should_fail:
+            # m20-testcases-072: a ``tests_should_fail`` case may terminate
+            # through the target's fault channel rather than a plain exit --
+            # ``test-abort-failure`` calls abort(), which picolibc's DADAO port
+            # lowers to a trap (monitor fault CFX6 = 0x86).  That is exactly
+            # the non-zero termination the test asks for, so the should_fail
+            # rule must be applied before the machine-fault classification;
+            # only a *zero* exit fails it.  (Host signals above stay blocked:
+            # those mean the emulator died, not the guest.)
             return ("pass" if actual_rc != 0 else "fail",
                     "should_fail: non-zero exit as expected" if actual_rc != 0 else "should_fail test exited 0")
+        if actual_rc in FAULT_CODES:
+            return "blocked", f"machine fault {FAULT_CODES[actual_rc]} (0x{actual_rc:02X})"
+        if name in UNSUPPORTED_TESTS and actual_rc == 134:
+            return "blocked", UNSUPPORTED_TESTS[name]
         if actual_rc == 0:
             return "pass", "exit 0"
         return "fail", f"exit {actual_rc}"
@@ -698,7 +798,9 @@ def classify_test(entry, targets, out_dir, preludes, env, inject_name,
                     "cycles": obs["cycles"], "seconds": obs["seconds"],
                     "sim_md5": obs["md5"]}
     else:
-        rc, out = run_qemu(elf, argv, budget)
+        case_dir = out_dir / "run" / name
+        case_dir.mkdir(parents=True, exist_ok=True)
+        rc, out = run_qemu(elf, argv, budget, cwd=case_dir)
     status, why = verdict(rc, out)
     row = {"name": name, "suite": entry["suite"], "status": status,
            "reason": why, "log": out[-300:], "rc": rc}
@@ -868,13 +970,16 @@ def main() -> int:
                str(SYSROOT / "lib" / "crt0-semihost.o"),
                str(SYSROOT / "lib" / "crt0-minimal.o")],
         label="picolibc_tests")
-    #the `.done` reuse key is the input fingerprint, identical for
-    # both engines; reuse the read guard's hashes (clang is 4 GiB).
-    fingerprint = input_fingerprint(args.engine, sim_md5, guard)
 
     env = dict(os.environ)
     env["PATH"] = str(TOOLCHAIN_BIN) + os.pathsep + env.get("PATH", "")
+    # Configure first: the fingerprint below includes the Meson inventory
+    # (intro-tests/intro-targets), which this step writes.  A fresh node would
+    # otherwise key its first run on "missing" and re-run every case once.
     configure_meson(env)
+    #the `.done` reuse key is the input fingerprint, identical for
+    # both engines; reuse the read guard's hashes (clang is 4 GiB).
+    fingerprint = input_fingerprint(args.engine, sim_md5, guard)
     inv, targets = load_inventory()
 
     # The chipyard engine starts the simulator with cwd=<case dir>; a relative

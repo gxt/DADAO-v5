@@ -73,10 +73,10 @@ STRUCTURAL = (
 )
 
 # 逐 case 剔除（m20-infra-066）：键 = ``(scope, case)``，值 = 理由。
-# 只影响列出的 scope（当前仅 gem5 SE 的 atomic/timing 两个 user scope），
-# 同 case 在其它 scope（如 qemu-user）仍照常枚举。名单来自
+# 只影响列出的 scope；同 case 在其它 scope 仍照常枚举。名单主要来自
 # ``m20-testcases-068`` 的 6 h（21600 s）复测：17 条仍超时（atomic 7 + timing 10），
-# 见该任务书完成区/审阅记录。调度器枚举时跳过并记 ``catalog_info[key]
+# 见该任务书完成区/审阅记录；以及 ``m20-testcases-072``（第七轮 triage）的
+# picolibc 编译器后端口径。调度器枚举时跳过并记 ``catalog_info[key]
 # ["excluded"]``；覆盖断言 = ``items + excluded == catalog``。
 _EXC_068_6H = "m20-testcases-068：6 h（21600 s）预算内未完成"
 _EXC_067_SLOW = ("m20-testcases-067：qemu 墙钟 >120 s，gem5 不跑"
@@ -84,7 +84,41 @@ _EXC_067_SLOW = ("m20-testcases-067：qemu 墙钟 >120 s，gem5 不跑"
                  "第七轮 6 h 实测仍超时")
 _EXC_025_6H = ("m20-gem5-025：TLB 修复后 timing 实测 21601 s 超 6 h"
                "（atomic 同例 17030 s，中位比 1.39 ⇒ 约 6.6 h）")
+# m20-testcases-072: LLVM DADAO 后端在 binary128（long double）codegen 上
+# 直接 fatal error（LegalizeTypes："unsupported library call operation"），
+# 最小复现 = 用 meson 的 target 参数编译 test-ceil.c 并加 -D_TEST_LONG_DOUBLE
+# （去掉该 define 即 rc=0）。这是编译器能力缺口，另立 LLVM 任务修
+# ``DADAOSubtarget.cpp`` 缺失的 f128 libcall（CEIL_F128/NEARBYINT_F128 等）；
+# 在修好前这三个 picolibc 用例不调度（它们是 compiler-gap，不是链接溢出）。
+_EXC_072_F128_BACKEND = (
+    "m20-testcases-072：clang DADAO 后端 f128（long double）codegen 缺口 —— "
+    "LegalizeTypes 报 'unsupported library call operation'"
+    "（-D_TEST_LONG_DOUBLE 的 test-ceil.c 最小复现；RTLIB::CEIL_F128/"
+    "NEARBYINT_F128 未注册）；另立 LLVM 任务")
+_EXC_072_CHIPYARD_RESPONDER = (
+    "m20-testcases-072：chipyard WumingSemi responder 在 SYS_GET_CMDLINE 之后"
+    "弄坏客态参数块/文件名指针（test-stat 第 3 次 SYS_OPEN 对已存在文件报 "
+    "ENOENT、SYS_REMOVE 同报 ENOENT；semihost-times/-gettimeofday 报 "
+    "guest-memory read outside the window）；同一 ELF 在 qemu 全 PASS ⇒ "
+    "引擎侧 gap，另立 chipyard 任务（chipyard picolibc 已 marathon-only）")
 CASE_EXCLUDE = {
+    ("tiny-qemu-system", "test-ceil"): _EXC_072_F128_BACKEND,
+    ("tiny-qemu-system", "test-math-funcs"): _EXC_072_F128_BACKEND,
+    ("tiny-qemu-system", "test-long-double"): _EXC_072_F128_BACKEND,
+    ("tiny-chipyard", "test-ceil"): _EXC_072_F128_BACKEND,
+    ("tiny-chipyard", "test-math-funcs"): _EXC_072_F128_BACKEND,
+    ("tiny-chipyard", "test-long-double"): _EXC_072_F128_BACKEND,
+    # m20-testcases-072: chipyard WumingSemi responder family gap -- after
+    # SYS_GET_CMDLINE the guest's parameter block/filename pointer is corrupted
+    # (test-stat's 3rd SYS_OPEN returns ENOENT while the file exists, then
+    # SYS_REMOVE also ENOENT; semihost-times/-gettimeofday die with
+    # "guest-memory read at 0x… is outside the window").  The identical ELFs
+    # PASS under qemu (semihost-times/-gettimeofday) / qemu test-stat PASSES
+    # with the per-case cwd fix, so the gap is the harness responder, not the
+    # corpus; chipyard picolibc is marathon-only anyway (ISS-m20-804).
+    ("tiny-chipyard", "test-stat"): _EXC_072_CHIPYARD_RESPONDER,
+    ("tiny-chipyard", "semihost-times"): _EXC_072_CHIPYARD_RESPONDER,
+    ("tiny-chipyard", "semihost-gettimeofday"): _EXC_072_CHIPYARD_RESPONDER,
     # atomic 7
     ("user-gem5-se-atomic", "MultiSource/Applications/aha"): _EXC_068_6H,
     ("user-gem5-se-atomic", "MultiSource/Applications/obsequi"): _EXC_068_6H,

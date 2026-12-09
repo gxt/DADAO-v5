@@ -308,9 +308,37 @@ ISS255_ALIGN_LINE = "fault: MALIGN"
 KNOWN_FAIL_BASES = {
     ISS246_ID: "live TLS scan hit + clang thread-local-storage diagnostic",
     ISS251_ID: "musl %s parse-only comment + corpus call site + %s diagnostic",
-    ISS255_ID: ("exact case + host SIGBUS (7) + corpus byte-granular interpose "
-                "malloc (8-byte store can be 4 mod 8)"),
+    ISS255_ID: ("exact case + host termination on the alignment fault "
+                "(qemu SIGBUS 7 / gem5 SE non-guest end) + corpus "
+                "byte-granular interpose malloc (8-byte store can be 4 mod 8)"),
 }
+
+# m20-testcases-072: two gem5 SE blocked rows that are *engine* gaps, not
+# corpus failures.  The corpus cases pass under qemu-user; the gem5 SE syscall
+# table has no implementation for the service they reach, so the guest stops
+# before its own ``t_status`` verdict.  Declared here with the live evidence
+# (engine + exact case + the fatal line naming the missing syscall); the gem5
+# task that implements the service owns the removal of this basis.
+GEM5_SE_SYSCALL_ID = "gem5 SE syscall table gap"
+GEM5_SE_SYSCALL_CASES = {
+    "functional/sem_open",
+    "regression/sem_close-unmap",
+}
+GEM5_SE_SYSCALL_RE = re.compile(
+    r"DADAO SE: syscall (\d+) \((\w+)\) not implemented")
+
+# m20-testcases-072: ``api/main`` is the corpus' POSIX type-conformance
+# executable.  It no longer compiles because the DADAO port deliberately
+# deviates from POSIX here (m20-infra-028 D01/D02): ``ucontext_t.uc_mcontext``
+# is the kernel-shaped ``struct sigcontext`` (2080 B) while ``mcontext_t``
+# remains the 2048 B register image, so libc-test's ``F(mcontext_t,
+# uc_mcontext)`` cannot type-check.  Not a toolchain/corpus bug and not
+# fixable by a local patch: the conflict is the documented ABI.
+ABI_UCONTEXT_ID = "ucontext.uc_mcontext ABI deviation (m20-infra-028)"
+ABI_UCONTEXT_CASE = "api/main"
+ABI_UCONTEXT_DIAGNOSTIC = "incompatible pointer types initializing 'mcontext_t *'"
+ABI_UCONTEXT_HEADER = os.path.join("arch", "dadao", "bits", "signal.h")
+ABI_UCONTEXT_DECL = "struct sigcontext uc_mcontext;"
 
 # Live scan basis for the known-fail table (the task's rule 1: scan every
 # enumerable case's sources for TLS declarations, print the hit list and the
@@ -719,8 +747,9 @@ def iss255_evidence(case, musl_root: str):
 
     Three independent facts, none of them taken from the case's class:
     1. the case is exactly ``regression/flockfile-list``;
-    2. the run died on **host** SIGBUS (signal 7) -- qemu-user's alignment
-       check, i.e. the case never reached its own verdict;
+    2. the run died on a **host termination** before the guest's verdict --
+       qemu-user's alignment check raises SIGBUS (7); gem5 SE aborts the host
+       without a guest status (``non-guest simulation end``, m20-testcases-072);
     3. the corpus source carries the byte-granular interpose allocator: a bump
        pointer over ``static unsigned char buf[1<<20]`` with no rounding to the
        access width, so an 8-byte block can start 4 mod 8, which violates the
@@ -728,9 +757,12 @@ def iss255_evidence(case, musl_root: str):
     """
     if case.cid != ISS255_CASE:
         return False, f"not {ISS255_CASE}"
-    if ISS255_SIGNAL not in (case.first_error or ""):
-        return False, (f"no host SIGBUS observed: "
-                       f"{case.first_error or '(none)'}")
+    first = case.first_error or ""
+    host_signal = ISS255_SIGNAL in first
+    gem5_end = case.engine == "gem5-se" and "non-guest simulation end" in first
+    if not (host_signal or gem5_end):
+        return False, (f"no host termination on the alignment fault observed: "
+                       f"{first or '(none)'}")
     src = case.sources[0]
     try:
         text = read_text(src)
@@ -758,6 +790,56 @@ def iss255_evidence(case, musl_root: str):
     return True, evidence
 
 
+def gem5_se_syscall_evidence(case, musl_root: str):
+    """Recompute the basis for a gem5-SE-only syscall-table gap.
+
+    Facts (none from the class): the run is gem5 SE, the case is one of the
+    declared pair, and the simulator's own fatal line names the missing
+    syscall.  The corpus source is untouched (patchless) and passes under the
+    qemu-user leg; the gap is the SE table's, owned by a gem5 task.
+    """
+    if case.engine != "gem5-se":
+        return False, "not a gem5-se run"
+    if case.cid not in GEM5_SE_SYSCALL_CASES:
+        return False, f"case {case.cid} is not a declared gem5-SE syscall gap"
+    m = GEM5_SE_SYSCALL_RE.search(case.first_error or "")
+    if not m:
+        return False, (f"no missing-syscall fatal line: "
+                       f"{case.first_error or '(none)'}")
+    return True, (f"gem5 SE stopped before the guest verdict: syscall "
+                  f"{m.group(1)} ({m.group(2)}) is not implemented in the SE "
+                  f"syscall table; the same corpus case passes under "
+                  f"qemu-user")
+
+
+def abi_ucontext_evidence(case, musl_root: str):
+    """Recompute the basis for the ``api/main`` compile-time ABI conflict.
+
+    Facts: the case is ``api/main``, the first diagnostic is the
+    ``mcontext_t *`` / ``struct sigcontext *`` type conflict, and the live
+    musl header really declares ``uc_mcontext`` as ``struct sigcontext``
+    (m20-infra-028 D01/D02).  That is the documented deviation, not a
+    toolchain or corpus bug.
+    """
+    if case.cid != ABI_UCONTEXT_CASE:
+        return False, f"not {ABI_UCONTEXT_CASE}"
+    if ABI_UCONTEXT_DIAGNOSTIC not in (case.first_error or ""):
+        return False, (f"no mcontext_t diagnostic: "
+                       f"{case.first_error or '(none)'}")
+    header = os.path.join(musl_root, ABI_UCONTEXT_HEADER)
+    try:
+        text = read_text(header)
+    except OSError:
+        return False, f"musl header missing: {header}"
+    if ABI_UCONTEXT_DECL not in text:
+        return False, (f"{header} no longer declares {ABI_UCONTEXT_DECL!r}")
+    return True, (f"musl {ABI_UCONTEXT_HEADER} declares "
+                  f"'{ABI_UCONTEXT_DECL}' while libc-test's api/signal.c "
+                  f"conformance check assigns it to 'mcontext_t *' "
+                  f"(m20-infra-028 kernel-shaped ucontext; deliberate ABI "
+                  f"deviation, not a build bug)")
+
+
 def attribute_known_fail_bases(case, musl_root: str):
     """Promote a *genuine* failure to ``known-fail`` when a registered basis
     explains it, with that basis' evidence recomputed live.
@@ -766,16 +848,20 @@ def attribute_known_fail_bases(case, musl_root: str):
     failure that no basis explains stays ``fail`` (the audit rejects any
     known-fail row whose basis does not hold, and any leftover ``fail`` row).
 
-is the one basis that also admits a **blocked** row: qemu dies on
-    host SIGBUS before ``regression/flockfile-list`` can report a verdict, and
-    the traceability requirement is met by the basis itself (exact case + host
-    signal + corpus allocator).  Every other blocked row stays blocked -- the
-    ``GAP_SIGNATURES``/host-signal classification is not relaxed.
+    ``ISS255_ID`` is the one basis that also admits a **blocked** row: qemu
+    dies on host SIGBUS before ``regression/flockfile-list`` can report a
+    verdict, and the traceability requirement is met by the basis itself
+    (exact case + host termination + corpus allocator).  ``m20-testcases-072``
+    adds two more blocked bases of the same shape: the gem5 SE syscall-table
+    gap and the documented ``ucontext`` ABI deviation behind ``api/main``'s
+    compile error.  Every other blocked row stays blocked.
     """
     if case.klass == "fail":
         bases = ((ISS251_ID, iss251_evidence),)
     elif case.klass == "blocked":
-        bases = ((ISS255_ID, iss255_evidence),)
+        bases = ((ISS255_ID, iss255_evidence),
+                 (GEM5_SE_SYSCALL_ID, gem5_se_syscall_evidence),
+                 (ABI_UCONTEXT_ID, abi_ucontext_evidence))
     else:
         return
     for basis, evidence_fn in bases:
@@ -1306,7 +1392,14 @@ def run_gem5_se_case(case, cfg, outdir, run_cwd=None):
     if res["status"] == "BLOCKED":
         case.klass = "blocked"
         case.reason = res["reason"]
-        case.first_error = first_error_line(stdout, stderr)
+        # m20-testcases-072: keep the platform's own reason when the process
+        # produced no diagnostic text, so a registered basis can re-check it
+        # (ISS255 now also covers gem5's `non-guest simulation end`, which has
+        # no stdout/stderr line of its own; the same for the SE syscall fatal,
+        # which only the simulator log carries).
+        first = first_error_line(stdout, stderr)
+        case.first_error = (first if first != "(no output)"
+                            else res["reason"])
         return case
     return attribute_guest_exit(case, res["exit"], stdout, stderr)
 
@@ -1742,6 +1835,10 @@ def main() -> int:
             basis_ok, _ev = iss251_evidence(r, musl)
         elif r.known_fail_basis == ISS255_ID:
             basis_ok, _ev = iss255_evidence(r, musl)
+        elif r.known_fail_basis == GEM5_SE_SYSCALL_ID:
+            basis_ok, _ev = gem5_se_syscall_evidence(r, musl)
+        elif r.known_fail_basis == ABI_UCONTEXT_ID:
+            basis_ok, _ev = abi_ucontext_evidence(r, musl)
         else:
             basis_ok = False
         if not basis_ok:

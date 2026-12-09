@@ -115,6 +115,16 @@ _MAX_CYCLES_RE = re.compile(
 _UNIMPLEMENTED_RE = re.compile(
     r"\[WumingSemi\] ERROR: semihosting op 0x([0-9a-fA-F]+) is not implemented")
 _VERILATOR_ERROR_RE = re.compile(r"^%Error", re.MULTILINE)
+# The responder's `fail()` path ($fatal) and Verilator's own fatal lines: the
+# last one is the precise reason the guest never reached SYS_EXIT.
+_SEMI_FATAL_RE = re.compile(
+    r"(?:\[WumingSemi\] ERROR: .*|%Error: .*|\$fatal.*)$", re.MULTILINE)
+
+
+def _semi_fatal_line(sim_text):
+    """Last fatal line the simulator printed when it stopped without SYS_EXIT."""
+    hits = _SEMI_FATAL_RE.findall(sim_text or "")
+    return hits[-1].strip()[:300] if hits else ""
 
 
 def abspath(repo_root, path):
@@ -454,6 +464,14 @@ def evaluate(elf, outdir, *, sim, timeout, sim_md5=None,
         why = ("simulator exited without a guest SYS_EXIT (rc=%s)" % obs["rc"])
         if obs["verilator_error"]:
             why += "; log contains a %Error line"
+        # m20-testcases-072: the responder's own fatal line ($fatal from
+        # ``fail()``) is the precise reason a case never reached SYS_EXIT
+        # (e.g. `[WumingSemi] ERROR: guest-memory read at 0x… is outside the
+        # window`).  Keep it in the reason so a blocked case is classifiable
+        # instead of only "simulator exited".
+        fatal = _semi_fatal_line(obs.get("sim_text") or "")
+        if fatal:
+            why += "; responder: " + fatal
         result.update(status="BLOCKED", reason=why,
                       gap=("simulator/loader", why))
         return result
