@@ -45,6 +45,7 @@
 | --- | --- | --- |
 | m23-qemu-002 | 0.5–1 h | integ049t 探针旧 cfx33 未实现对照改 cfx1（ISS-465 阻塞实跑） |
 | m23-testcases-002 | 1–2 h | cfx33 平台状态翻转：Vast implemented + cfx61 note 修正（依赖 spec-003） |
+| m23-infra-001 | 0.5–1 h | A7 异步源门控补 BLK=33（contract-see 已列，门控未覆盖） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
