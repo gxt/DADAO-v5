@@ -23,6 +23,9 @@
 | --- | --- | --- |
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
 | m21-gem5-011 | 2–4 h | `atomic_rmw` 点号 4 在 Minor 下失败（P2；先验是否与 010 同源） |
+| m21-gem5-012 | 2–4 h | Minor SE `statvfs` 失败（f_bsize/f_blocks=0；atomic 通过；P1） |
+| m21-gem5-013 | 4–6 h | SE 未对齐访问 MALIGN 投递（faults.hh:81 panic；P1） |
+| m21-testcases-003 | 1–2 h | libc driver `FAULT_NAMES`/`rc>128` 死分支（P2） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
