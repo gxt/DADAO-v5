@@ -571,6 +571,11 @@
 
 ## M23
 
+- **2026-12-09 `m23-qemu-001`**
+  - 摘要：**Kaiwu-Vast 实现 `cfx_blk`（cfxha 33，`DADAO-12 §4.12`）**。`target/dadao/{cpu.c,cpu.h,helper.c}`：`dadao_cfxha_map` 加 33（`DADAO_NUM_CFX` 10→11）并把 33 加入 Vast 的 implemented 集合（Tiny 不加）；`cg8` INFO/几何（exist/扇区大小/总扇区数 lo+hi/flags/最大传输，RO，INFO 刷新）、`cg15` 命令/DMA/状态（LBA 64 位、count、DMA PA 56 位、`INFO/READ/WRITE/FLUSH` + START、BUSY/DONE/ERROR、ERR_CODE 请求/介质双段 one-hot）、`cg16` mask/pending/ack（bit0，与 `cfx_pmem` 同构）按 spec 落地；请求错误在 START 判定且不置 BUSY，`BUSY=1` 期间 cg15 写入（含 START 与 W1C）忽略，`ERROR` W1C 清 `err_code`；完成用 `QEMUTimer` 异步、数据用 `dma_memory_read/write`（PA）搬 `count × sector_size`，后端 `BlockBackend`（`-drive if=none,format=raw` + 机器属性 `blk-drive=<id>`）取几何/长度/只读/flush；异步源 bit33 并入现有 `cfx_hart` 仲裁（`BLK`）。无后端 ⇒ `exist=0`、INFO 按可移除缺失完成、请求按判序报错（total=0 ⇒ `LBA_RANGE`）。另按 `spec/Kaiwu §3/§4.4` + 用户 2026-12-09 裁定：Tiny 的 `escape` 到已分配未实现 cfx ⇒ `ILLI`（在 reserved 判定后、`cfxha != inner_cfx_code` 前判定；Vast 维持 `DADAO-12 §5.4`，未实现目标 ⇒ `CFXESC`）。补丁 4 份改（`hw/dadao/dadao-machine.c`、`target/dadao/{cpu.c,cpu.h,helper.c}`），`series` 72 不变。
+  - 摘要：**验证**：私有树 `make build-qemu` rc=0；新增 `tools/testcases/arch/min_rom_probe_m23qemu001.py` 9 例（INFO/READ 字节比对/WRITE+READ+FLUSH/BUSY 忽略/六类请求错误/无后端/cg16 mask+pending+异步进入/Vast trap+escape cfx33 与 escape cfx1 CFXESC/Tiny cfx33 四类访问）全 PASS；同期更新 `min_rom_probe_integ050t.py` 与 `min_rom_probe_044t.py` 的 unimplemented-cfx 回归从 cfx33 改 cfx1（33 已在 Vast 实现）。
+  - 执行者：engineer
+
 - **2026-12-09 `m23-spec-001`**
   - 摘要：**cfx 保留集随 SEE 0.8.5-rc 收为 `34–60`**（`spec/DADAO-12` 新增 `cfx_blk` = cfxha 33）。`target/dadao/cpu.h` 的 `DADAO_CFX_IS_RESERVED` 由 `33–60` 改为 `34–60`（33 已分配、不再 ILLI；未实现行为按 spec「未实现 cfx」处理），注释同步为当前 cfxha 表（32 pmem / 33 blk / 61 uart / 62 time / 63 power）。补丁 1 份改（`target/dadao/cpu.h`），`series` 72 不变。
   - 摘要：**验证**：私有树 `make -j32`（configure + 全量构建）rc=0；`tests/ee-tiny/run_inst_tiny.py --platforms qemu --id ld.o_rrii_ra`（私有 `qemu-system-dadao`）PASS（1/1 镜像，链例 28 检查点 / 224 B / rc=0）；`make_patch.py` 重导出 1 written / 71 unchanged；`check-patch-tree`（私有源根）见完成区。

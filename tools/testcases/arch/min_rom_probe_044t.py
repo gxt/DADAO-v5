@@ -360,10 +360,12 @@ def _reserved_illi():
 
 
 # -- acc 6: unimplemented cfx -> CFXREG -------------------------------------
-@case("cfxreg_unimpl", "unimplemented cfx (cfx33 llc, unallocated) access => CFXREG")
+@case("cfxreg_unimpl", "unimplemented cfx (cfx1 jmon) access => CFXREG")
 def _cfxreg_unimpl():
     prog = load_rd(24, H) + [cfx2rc(3, 3, 15, 24)]
-    prog += [cfx2rd(33, 0, 0, 5)]
+    # cfx33/blk is implemented on Kaiwu-Vast since m23-qemu-001; cfx1/jmon is
+    # allocated but absent from this profile's list.
+    prog += [cfx2rd(1, 0, 0, 5)]
     prog += exit_seq(0x7E)
     exp = {"exit": 0x14, "cid:3": CFXREG, "syncn:3": 1}
     return build_rom(prog, hand(0x100, 0x14)), exp

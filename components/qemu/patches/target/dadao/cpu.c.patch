@@ -1,9 +1,9 @@
 diff --git a/target/dadao/cpu.c b/target/dadao/cpu.c
 new file mode 100644
-index 0000000..ab868da
+index 0000000..22d8b19
 --- /dev/null
 +++ b/target/dadao/cpu.c
-@@ -0,0 +1,763 @@
+@@ -0,0 +1,770 @@
 +/*
 + * DADAO CPU for QEMU
 + *
@@ -59,8 +59,8 @@ index 0000000..ab868da
 + * clear gives the regular rule: trap/register access to cfx1 => CFXREG. */
 +#define DADAO_CFX_IMPL_VAST  ((1ULL << 0) | (1ULL << 2) | \
 +                              (1ULL << 3) | (1ULL << 4) | (1ULL << 15) | \
-+                              (1ULL << 32) | (1ULL << 61) | (1ULL << 62) | \
-+                              (1ULL << 63))
++                              (1ULL << 32) | (1ULL << 33) | (1ULL << 61) | \
++                              (1ULL << 62) | (1ULL << 63))
 +#define DADAO_CFX_IMPL_TINY  ((1ULL << 3) | (1ULL << 63))
 +
 +/* SRAM windows (spec/Kaiwu「核内地址空间划分（测试机约定）」, m20-spec-003).  The umon entry backs the
@@ -435,6 +435,11 @@ index 0000000..ab868da
 +    env->uart_irq_mask = DADAO_UART_EVENT_MASK;
 +    env->uart_irq_pending = 0;
 +
++    /* cfx_blk register face (DADAO-12 §4.12): all registers 0 except the
++     * completion mask (all-1 = masked).  The backend pointer is owned by the
++     * machine and survives reset. */
++    dadao_blk_reset(env);
++
 +    /* cfx_cache register face (contract-cache CACHE-07; m16-qemu-001):
 +     * cache_enable resets to the cache_exist value -- 0b11 with
 +     * `cache-model=on`, 0 with `off` (where cfx5 still answers, but every
@@ -459,6 +464,8 @@ index 0000000..ab868da
 +#ifndef CONFIG_USER_ONLY
 +    /* cfx_pmem DMA completion timer (DADAO-12「cfx_time - 全局时间计数器」; ADR-0042). */
 +    dadao_pmem_dma_init(cs);
++    /* cfx_blk completion timer (DADAO-12 §4.12). */
++    dadao_blk_init(cs);
 +    /* cfx_time epoch + single-hart cfx_hart timer (DADAO-12「cfx_hart - hart management」/「cfx_uart - uart」). */
 +    dadao_hart_timer_init(cs);
 +#endif

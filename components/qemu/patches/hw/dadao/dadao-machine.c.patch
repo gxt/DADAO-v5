@@ -1,9 +1,9 @@
 diff --git a/hw/dadao/dadao-machine.c b/hw/dadao/dadao-machine.c
 new file mode 100644
-index 0000000..a8d607a
+index 0000000..610ada7
 --- /dev/null
 +++ b/hw/dadao/dadao-machine.c
-@@ -0,0 +1,1675 @@
+@@ -0,0 +1,1746 @@
 +/*
 + * DADAO Kaiwu bare-metal test machines for QEMU
 + *
@@ -107,6 +107,8 @@ index 0000000..a8d607a
 +#include "system/address-spaces.h"
 +#include "system/system.h"
 +#include "system/runstate.h"
++#include "system/block-backend.h"
++#include "block/block-io.h"
 +#include "qom/object.h"
 +#include "target/dadao/cpu.h"
 +
@@ -601,6 +603,9 @@ index 0000000..a8d607a
 +    char *bootrom_image;
 +    /* cfx5 cache model; only Kaiwu-Vast accepts ON (CACHE-27/28). */
 +    DadaoCacheModel cache_model;
++    /* cfx_blk backend: the id of a `-drive if=none,...` BlockBackend
++     * (DADAO-12 §4.12; m23-qemu-001).  Empty/NULL => no backend. */
++    char *blk_drive;
 +} DadaoMachineState;
 +
 +/* One registered machine type (M12): the profile is fixed per type. */
@@ -674,6 +679,31 @@ index 0000000..a8d607a
 +    }
 +    error_setg(errp, "invalid cache-model '%s' (expected off|on)",
 +               value ? value : "");
++}
++
++static char *dadao_machine_get_blk_drive(Object *obj, Error **errp)
++{
++    DadaoMachineState *ms = dadao_machine_state(MACHINE(obj));
++
++    return g_strdup(ms->blk_drive);
++}
++
++static void dadao_machine_set_blk_drive(Object *obj, const char *value,
++                                        Error **errp)
++{
++    DadaoMachineState *ms = dadao_machine_state(MACHINE(obj));
++    DadaoMachineClass *dc = dadao_machine_class(MACHINE_GET_CLASS(obj));
++
++    /* cfx_blk (cfxha 33) is a Kaiwu-Vast capability.  Tiny does not
++     * implement the cfx (spec/Kaiwu「cfx 与权限」), so a backend there would be
++     * silently unused; reject it explicitly instead. */
++    if (value && *value && dc->profile != &dadao_profile_vast) {
++        error_setg(errp, "blk-drive= is Kaiwu-Vast only: machine '%s' does "
++                   "not implement cfx_blk (cfxha 33)", dc->profile->name);
++        return;
++    }
++    g_free(ms->blk_drive);
++    ms->blk_drive = g_strdup(value);
 +}
 +
 +/*
@@ -1433,7 +1463,39 @@ index 0000000..a8d607a
 +    /* cfx5 register face is a runtime capability of this machine instance
 +     * (m16-qemu-001); the CPU reset derives cache_enable from it. */
 +    cpu->env.cache_model_on = (ms->cache_model == DADAO_CACHE_MODEL_ON);
++    /* cfx_blk backend (DADAO-12 §4.12): a BlockBackend created by
++     * `-drive if=none,...` and named here.  An unknown id is a start-up
++     * error, never a silently absent device. */
++    if (ms->blk_drive && *ms->blk_drive) {
++        uint64_t perm = BLK_PERM_CONSISTENT_READ;
++        Error *blk_err = NULL;
++
++        cpu->env.blk_bb = blk_by_name(ms->blk_drive);
++        if (!cpu->env.blk_bb) {
++            error_report("dadao: blk-drive='%s' does not name a block backend "
++                         "(use -drive if=none,file=...,format=raw,id=%s)",
++                         ms->blk_drive, ms->blk_drive);
++            exit(1);
++        }
++        /* Claim the backend like a real block device would: an unclaimed
++         * `-drive if=none` stays auto-read-only, and cfx_blk's WRITE must be
++         * able to reach the medium. */
++        if (!blk_bs(cpu->env.blk_bb) ||
++            !bdrv_is_read_only(blk_bs(cpu->env.blk_bb))) {
++            perm |= BLK_PERM_WRITE;
++        }
++        blk_set_perm(cpu->env.blk_bb, perm, BLK_PERM_ALL, &blk_err);
++        if (blk_err) {
++            error_report_err(blk_err);
++            exit(1);
++        }
++    }
 +    qdev_realize_and_unref(DEVICE(cpu), NULL, &error_fatal);
++    /* Cache the backend's medium state/geometry after reset (the block-layer
++     * queries are main-loop coroutine wrappers; INFO refreshes them again). */
++    if (cpu->env.blk_bb) {
++        dadao_blk_configure(&cpu->env);
++    }
 +
 +    system_memory = get_system_memory();
 +
@@ -1645,6 +1707,15 @@ index 0000000..a8d607a
 +        "cfx5 cache model: 'off' (default; cache_exist 0, commands no-op, "
 +        "direct RAM) or 'on' (Kaiwu-Vast I+D, cache_exist 0b11, shadow "
 +        "write-back D-cache)");
++
++    /* cfx_blk backend property (DADAO-12 §4.12; m23-qemu-001): the id of a
++     * `-drive if=none,...` backend, Kaiwu-Vast only. */
++    object_class_property_add_str(oc, "blk-drive",
++                                  dadao_machine_get_blk_drive,
++                                  dadao_machine_set_blk_drive);
++    object_class_property_set_description(oc, "blk-drive",
++        "cfx_blk block backend id (Kaiwu-Vast only; e.g. "
++        "-drive if=none,file=disk.img,format=raw,id=blk0)");
 +}
 +
 +/*

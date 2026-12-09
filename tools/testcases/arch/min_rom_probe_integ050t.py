@@ -1299,7 +1299,7 @@ def _sbi_hart_set_timer():
 
 
 @case("regress_unimpl_cfx",
-      "cfx5 (cache) has a register row; cfx33 (llc) has none => CFXREG")
+      "cfx5 (cache) has a register row; cfx1 (jmon) has none => CFXREG")
 def _regress_unimpl_cfx():
     a = Asm()
     set_vector(a, 3, OFF_FH3)
@@ -1310,9 +1310,10 @@ def _regress_unimpl_cfx():
     a.emit(cfx2rd(CACHE_HA, 8, 0, 5))
     a.emit(cfx2rd(CACHE_HA, 0, 0, 6))
     # A cfx the profile does not implement has no register row: read => CFXREG
-    # (spec/Kaiwu; cfx33/llc is absent from this profile's list).
+    # (spec/Kaiwu; cfx1/jmon is allocated but absent from this profile's list;
+    # cfx33/blk is implemented on Kaiwu-Vast since m23-qemu-001).
     idx = len(a.words)
-    a.emit(cfx2rd(33, 0, 0, 5))
+    a.emit(cfx2rd(1, 0, 0, 5))
     check_frame(a, hmon_addr(0) + idx * 4, 1)
     finish(a)
     return build_rom(a.resolve(), HANDLERS), {

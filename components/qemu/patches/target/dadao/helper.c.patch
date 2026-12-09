@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..742327a
+index 0000000..7de868a
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4311 @@
+@@ -0,0 +1,4817 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -33,6 +33,9 @@ index 0000000..742327a
 +#include "system/runstate.h"
 +#include "system/address-spaces.h"
 +#include "system/memory.h"
++#include "system/dma.h"
++#include "system/block-backend.h"
++#include "block/block-io.h"
 +#include "qemu/seqlock.h"
 +#include "system/cpu-timers-internal.h"
 +#include "exec/translation-block.h"
@@ -2080,7 +2083,7 @@ index 0000000..742327a
 + * =================================================================== */
 +
 +const int dadao_cfxha_map[DADAO_NUM_CFX] =
-+    { 0, 2, 3, 4, 5, 15, 32, 61, 62, 63 };
++    { 0, 2, 3, 4, 5, 15, 32, 33, 61, 62, 63 };
 +
 +/* cfxha -> compact index into env->cfx[], or -1 if the active profile does not
 + * implement that cfx (spec/Kaiwu「cfx 与权限」 per-profile list).  A profile that
@@ -2791,6 +2794,390 @@ index 0000000..742327a
 +    env->pmem_dma_len = 0;
 +}
 +
++/* ===================================================================
++ * cfx_blk (cfxha 33) block device (DADAO-12 §4.12)
++ *
++ * cg8 = INFO geometry (RO, refreshed by INFO), cg15 = command/DMA/status,
++ * cg16 = completion interrupt (same source-side shape as cfx_pmem).  The
++ * backend is the machine's BlockBackend (`-drive if=none,id=...,format=raw`
++ * selected by `-machine kaiwu-vast,blk-drive=<id>`); with no backend the
++ * device exists but has no medium (exist = 0, INFO completes with total = 0;
++ * READ/WRITE hit the request-segment LBA_RANGE check first because total = 0,
++ * FLUSH reaches NO_MEDIA).  The
++ * transfer is asynchronous (virtual-clock timer) so BUSY is observable.
++ * =================================================================== */
++#define DADAO_BLK_COMPLETE_DELAY_NS 1000000ULL   /* 1 ms, like cfx_pmem */
++
++/* One sector is the QEMU block-layer unit: 512 bytes.  Total sectors therefore
++ * equals blk_get_geometry()'s count, and the reported max transfer is the
++ * backend's byte limit divided by the sector size, capped at the device's
++ * fixed upper bound. */
++void dadao_blk_configure(CPUDADAOState *env)
++{
++    BlockBackend *bb = env->blk_bb;
++    uint64_t nb_sectors = 0;
++    uint32_t max_bytes;
++
++    env->blk_sector_size = 512;
++    env->blk_total_sectors = 0;
++    env->blk_flags = 0;
++    env->blk_max_transfer = DADAO_BLK_MAX_XFER_SECTORS;
++    env->blk_inserted = false;
++
++    if (!bb) {
++        env->blk_flags = DADAO_BLK_FLAG_REMOVABLE;
++        return;
++    }
++    if (!blk_is_inserted(bb)) {
++        env->blk_flags = DADAO_BLK_FLAG_REMOVABLE;
++        return;
++    }
++    env->blk_inserted = true;
++    blk_get_geometry(bb, &nb_sectors);
++    env->blk_total_sectors = nb_sectors;
++    if (blk_bs(bb) && bdrv_is_read_only(blk_bs(bb))) {
++        env->blk_flags |= DADAO_BLK_FLAG_RO;
++    }
++    max_bytes = blk_get_max_transfer(bb);
++    env->blk_max_transfer = max_bytes / env->blk_sector_size;
++    if (env->blk_max_transfer == 0) {
++        env->blk_max_transfer = 1;
++    }
++    if (env->blk_max_transfer > DADAO_BLK_MAX_XFER_SECTORS) {
++        env->blk_max_transfer = DADAO_BLK_MAX_XFER_SECTORS;
++    }
++}
++
++/* The DMA window must be inside the profile's writable physical RAM (the
++ * block layer only moves sectors; the ROM and cfx-internal space are not
++ * DMA targets). */
++static bool dadao_blk_pa_ok(CPUDADAOState *env, uint64_t pa, uint64_t len)
++{
++    const DadaoProfile *prof = DADAO_PROFILE(env);
++
++    if (pa < prof->ram_base) {
++        return false;
++    }
++    return len <= prof->ram_size && pa - prof->ram_base <= prof->ram_size - len;
++}
++
++static void dadao_blk_set_error(CPUDADAOState *env, uint64_t err)
++{
++    env->blk_status &= ~DADAO_BLK_STATUS_BUSY;
++    env->blk_status |= DADAO_BLK_STATUS_ERROR;
++    env->blk_err_code = err;
++    env->blk_irq_pending |= DADAO_BLK_IRQ_EVENT;
++    dadao_async_kick(env);
++}
++
++static void dadao_blk_complete(void *opaque)
++{
++    CPUState *cs = opaque;
++    CPUDADAOState *env = cpu_env(cs);
++    g_autofree uint8_t *buf = NULL;
++    uint64_t err = 0;
++    uint64_t op = env->blk_op;
++
++    if (!(env->blk_status & DADAO_BLK_STATUS_BUSY)) {
++        return;                         /* defensive: nothing in flight */
++    }
++
++    switch (op) {
++    case DADAO_BLK_CMD_INFO:
++        if (env->blk_bb && blk_getlength(env->blk_bb) < 0) {
++            err = DADAO_BLK_ERR_MEDIA_FAULT;
++        } else {
++            dadao_blk_configure(env);
++        }
++        break;
++    case DADAO_BLK_CMD_READ:
++        buf = g_malloc(env->blk_lat_len);
++        if (!env->blk_bb ||
++            blk_pread(env->blk_bb,
++                      (int64_t)env->blk_lat_lba * env->blk_sector_size,
++                      env->blk_lat_len, buf, 0) < 0) {
++            err = DADAO_BLK_ERR_MEDIA_FAULT;
++        } else if (dma_memory_write(&address_space_memory, env->blk_lat_pa,
++                                    buf, env->blk_lat_len,
++                                    MEMTXATTRS_UNSPECIFIED) != MEMTX_OK) {
++            err = DADAO_BLK_ERR_PA_FAULT;
++        }
++        break;
++    case DADAO_BLK_CMD_WRITE:
++        buf = g_malloc(env->blk_lat_len);
++        if (dma_memory_read(&address_space_memory, env->blk_lat_pa, buf,
++                            env->blk_lat_len,
++                            MEMTXATTRS_UNSPECIFIED) != MEMTX_OK) {
++            err = DADAO_BLK_ERR_PA_FAULT;
++        } else if (!env->blk_bb ||
++                   blk_pwrite(env->blk_bb,
++                              (int64_t)env->blk_lat_lba * env->blk_sector_size,
++                              env->blk_lat_len, buf, 0) < 0) {
++            err = DADAO_BLK_ERR_MEDIA_FAULT;
++        }
++        break;
++    case DADAO_BLK_CMD_FLUSH:
++        /* A read-only medium / no write cache completes immediately
++         * (DADAO-12 §4.12: 只读介质或设备无写缓存时 FLUSH 直接 DONE). */
++        if (!env->blk_bb) {
++            err = DADAO_BLK_ERR_NO_MEDIA;
++        } else if (!(env->blk_flags & (DADAO_BLK_FLAG_RO |
++                                       DADAO_BLK_FLAG_WP)) &&
++                   blk_flush(env->blk_bb) < 0) {
++            err = DADAO_BLK_ERR_MEDIA_FAULT;
++        }
++        break;
++    default:
++        err = DADAO_BLK_ERR_BAD_CMD;
++        break;
++    }
++
++    if (err) {
++        dadao_blk_set_error(env, err);
++        return;
++    }
++    env->blk_status &= ~DADAO_BLK_STATUS_BUSY;
++    env->blk_status |= DADAO_BLK_STATUS_DONE;
++    env->blk_irq_pending |= DADAO_BLK_IRQ_EVENT;
++    dadao_async_kick(env);
++}
++
++/*
++ * START: request errors are decided here and never start the command (BUSY
++ * stays 0).  Order is BAD_CMD -> BAD_COUNT -> LBA_RANGE -> DMA_ALIGN ->
++ * PA_RANGE -> PA_FAULT, then the media segment (NO_MEDIA before
++ * WRITE_PROTECT).  INFO/FLUSH skip the LBA/count/DMA checks.
++ */
++static void dadao_blk_start(CPUDADAOState *env)
++{
++    uint64_t op = env->blk_op;
++    uint64_t err = 0;
++    uint64_t sec = env->blk_sector_size ? env->blk_sector_size : 512;
++
++    if (op > DADAO_BLK_CMD_FLUSH) {
++        err = DADAO_BLK_ERR_BAD_CMD;
++    } else if (op == DADAO_BLK_CMD_READ || op == DADAO_BLK_CMD_WRITE) {
++        uint64_t count = env->blk_count;
++        uint64_t lba = env->blk_lba;
++        uint64_t pa = env->blk_dma_addr;
++        uint64_t len;
++
++        if (count == 0 || env->blk_max_transfer == 0 ||
++            count > env->blk_max_transfer) {
++            err = DADAO_BLK_ERR_BAD_COUNT;
++        } else if (lba > env->blk_total_sectors ||
++                   count > env->blk_total_sectors - lba) {
++            err = DADAO_BLK_ERR_LBA_RANGE;
++        } else if (pa & 0x7) {
++            err = DADAO_BLK_ERR_DMA_ALIGN;
++        } else if (count > DADAO_BLK_PA_LIMIT / sec) {
++            err = DADAO_BLK_ERR_PA_RANGE;
++        } else {
++            len = count * sec;
++            if (pa >= DADAO_BLK_PA_LIMIT ||
++                len > DADAO_BLK_PA_LIMIT - pa) {
++                err = DADAO_BLK_ERR_PA_RANGE;
++            } else if (!dadao_blk_pa_ok(env, pa, len)) {
++                err = DADAO_BLK_ERR_PA_FAULT;
++            } else {
++                env->blk_lat_lba = lba;
++                env->blk_lat_count = count;
++                env->blk_lat_pa = pa;
++                env->blk_lat_len = len;
++            }
++        }
++    }
++
++    if (err) {
++        dadao_blk_set_error(env, err);
++        return;
++    }
++
++    if (op != DADAO_BLK_CMD_INFO) {
++        if (!env->blk_bb || !env->blk_inserted) {
++            err = DADAO_BLK_ERR_NO_MEDIA;
++        } else if (op == DADAO_BLK_CMD_WRITE &&
++                   (env->blk_flags &
++                    (DADAO_BLK_FLAG_RO | DADAO_BLK_FLAG_WP))) {
++            err = DADAO_BLK_ERR_WRITE_PROTECT;
++        }
++    }
++    if (err) {
++        dadao_blk_set_error(env, err);
++        return;
++    }
++
++    env->blk_status |= DADAO_BLK_STATUS_BUSY;
++    timer_mod(env->blk_timer,
++              qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) +
++              DADAO_BLK_COMPLETE_DELAY_NS);
++}
++
++/* cg8: INFO/geometry (RO). */
++static bool dadao_blk_info_reg_read(CPUDADAOState *env, uint32_t rc,
++                                    uint64_t *val)
++{
++    switch (rc) {
++    case 0: *val = env->blk_bb ? 1 : 0; return true;
++    case 1: *val = env->blk_sector_size; return true;
++    case 2: *val = env->blk_total_sectors & 0xFFFFFFFFULL; return true;
++    case 3: *val = (env->blk_total_sectors >> 32) & 0xFFFFFFFFULL; return true;
++    case 4: *val = env->blk_flags & 0x7; return true;
++    case 5: *val = env->blk_max_transfer; return true;
++    default: return false;              /* reserved rc => CFXREG */
++    }
++}
++
++/* cg15: command/DMA/status. */
++static bool dadao_blk_cmd_reg_read(CPUDADAOState *env, uint32_t rc,
++                                   uint64_t *val)
++{
++    switch (rc) {
++    case 0: *val = env->blk_lba & 0xFFFFFFFFULL; return true;
++    case 1: *val = (env->blk_lba >> 32) & 0xFFFFFFFFULL; return true;
++    case 2: *val = env->blk_count; return true;
++    case 3: *val = env->blk_dma_addr & 0xFFFFFFFFULL; return true;
++    case 4: *val = (env->blk_dma_addr >> 32) & DADAO_BLK_DMA_HI_MASK;
++            return true;
++    case 5: *val = env->blk_cmd & DADAO_BLK_CMD_OPCODE_MASK; return true;
++    case 6: *val = env->blk_status & 0x7; return true;
++    case 7: *val = env->blk_err_code & 0xFFFFULL; return true;
++    default: return false;              /* reserved rc => CFXREG */
++    }
++}
++
++/*
++ * cg15 writes.  While BUSY every rc0-rc7 write (including START and the
++ * DONE/ERROR W1C) is ignored; reads are unaffected (DADAO-12 §4.12).
++ */
++static bool dadao_blk_cmd_reg_write(CPUDADAOState *env, uint32_t rc,
++                                    uint64_t val)
++{
++    bool busy = (env->blk_status & DADAO_BLK_STATUS_BUSY) != 0;
++
++    switch (rc) {
++    case 0:
++        if (!busy) {
++            env->blk_lba = (env->blk_lba & ~0xFFFFFFFFULL) |
++                           (val & 0xFFFFFFFFULL);
++        }
++        return true;
++    case 1:
++        if (!busy) {
++            env->blk_lba = (env->blk_lba & 0xFFFFFFFFULL) |
++                           ((val & 0xFFFFFFFFULL) << 32);
++        }
++        return true;
++    case 2:
++        if (!busy) {
++            env->blk_count = val;
++        }
++        return true;
++    case 3:
++        if (!busy) {
++            env->blk_dma_addr = (env->blk_dma_addr & ~0xFFFFFFFFULL) |
++                                (val & 0xFFFFFFFFULL);
++        }
++        return true;
++    case 4:
++        if (!busy) {
++            env->blk_dma_addr = (env->blk_dma_addr & 0xFFFFFFFFULL) |
++                                ((val & DADAO_BLK_DMA_HI_MASK) << 32);
++        }
++        return true;
++    case 5:
++        if (busy) {
++            return true;
++        }
++        /* START self-clears; opcode is the only stored field. */
++        env->blk_cmd = val & DADAO_BLK_CMD_OPCODE_MASK;
++        if (val & DADAO_BLK_CMD_START) {
++            env->blk_op = env->blk_cmd;
++            dadao_blk_start(env);
++        }
++        return true;
++    case 6:
++        if (busy) {
++            return true;
++        }
++        if (val & DADAO_BLK_STATUS_DONE) {
++            env->blk_status &= ~DADAO_BLK_STATUS_DONE;
++        }
++        if (val & DADAO_BLK_STATUS_ERROR) {
++            env->blk_status &= ~DADAO_BLK_STATUS_ERROR;
++            env->blk_err_code = 0;
++        }
++        return true;
++    case 7:
++        return true;                    /* RO; a direct write is ignored */
++    default:
++        return false;                   /* reserved rc => CFXREG */
++    }
++}
++
++/* cg16: completion interrupt face (mask/pending/ack). */
++static bool dadao_blk_irq_reg_read(CPUDADAOState *env, uint32_t rc,
++                                   uint64_t *val)
++{
++    switch (rc) {
++    case 16: *val = env->blk_irq_mask & DADAO_BLK_IRQ_EVENT; return true;
++    case 17: *val = env->blk_irq_pending & DADAO_BLK_IRQ_EVENT; return true;
++    case 18: *val = 0; return true;     /* W1C reads 0 */
++    default: return false;
++    }
++}
++
++static bool dadao_blk_irq_reg_write(CPUDADAOState *env, uint32_t rc,
++                                    uint64_t val)
++{
++    switch (rc) {
++    case 16:
++        env->blk_irq_mask = val & DADAO_BLK_IRQ_EVENT;
++        dadao_async_kick(env);
++        return true;
++    case 17:
++        return false;                   /* pending is RO => CFXREG */
++    case 18:
++        env->blk_irq_pending &= ~(val & DADAO_BLK_IRQ_EVENT);
++        return true;
++    default:
++        return false;
++    }
++}
++
++void dadao_blk_init(CPUState *cs)
++{
++    CPUDADAOState *env = cpu_env(cs);
++
++    env->blk_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, dadao_blk_complete, cs);
++}
++
++void dadao_blk_reset(CPUDADAOState *env)
++{
++    if (env->blk_timer) {
++        timer_del(env->blk_timer);
++    }
++    /* blk_inserted is a cached backend property, not a register: a reset
++     * keeps the medium state the machine configured. */
++    env->blk_sector_size = 0;
++    env->blk_total_sectors = 0;
++    env->blk_flags = 0;
++    env->blk_max_transfer = 0;
++    env->blk_lba = 0;
++    env->blk_count = 0;
++    env->blk_dma_addr = 0;
++    env->blk_cmd = 0;
++    env->blk_status = 0;
++    env->blk_err_code = 0;
++    env->blk_irq_mask = DADAO_BLK_IRQ_EVENT;
++    env->blk_irq_pending = 0;
++    env->blk_op = 0;
++    env->blk_lat_lba = 0;
++    env->blk_lat_count = 0;
++    env->blk_lat_pa = 0;
++    env->blk_lat_len = 0;
++}
++
 +#else /* CONFIG_USER_ONLY */
 +
 +/*
@@ -2798,6 +3185,63 @@ index 0000000..742327a
 + * the cfx_pmem cg15 interface is withheld explicitly (CFXREG), never a
 + * silent success.
 + */
++static bool dadao_blk_info_reg_read(CPUDADAOState *env, uint32_t rc,
++                                    uint64_t *val)
++{
++    (void)env; (void)rc; (void)val;
++    return false;
++}
++
++static bool dadao_blk_cmd_reg_read(CPUDADAOState *env, uint32_t rc,
++                                   uint64_t *val)
++{
++    (void)env; (void)rc; (void)val;
++    return false;
++}
++
++static bool dadao_blk_cmd_reg_write(CPUDADAOState *env, uint32_t rc,
++                                    uint64_t val)
++{
++    (void)env; (void)rc; (void)val;
++    return false;
++}
++
++static bool dadao_blk_irq_reg_read(CPUDADAOState *env, uint32_t rc,
++                                   uint64_t *val)
++{
++    (void)env; (void)rc; (void)val;
++    return false;
++}
++
++static bool dadao_blk_irq_reg_write(CPUDADAOState *env, uint32_t rc,
++                                    uint64_t val)
++{
++    (void)env; (void)rc; (void)val;
++    return false;
++}
++
++void dadao_blk_reset(CPUDADAOState *env)
++{
++    /* blk_inserted is a cached backend property, not a register: a reset
++     * keeps the medium state the machine configured. */
++    env->blk_sector_size = 0;
++    env->blk_total_sectors = 0;
++    env->blk_flags = 0;
++    env->blk_max_transfer = 0;
++    env->blk_lba = 0;
++    env->blk_count = 0;
++    env->blk_dma_addr = 0;
++    env->blk_cmd = 0;
++    env->blk_status = 0;
++    env->blk_err_code = 0;
++    env->blk_irq_mask = DADAO_BLK_IRQ_EVENT;
++    env->blk_irq_pending = 0;
++    env->blk_op = 0;
++    env->blk_lat_lba = 0;
++    env->blk_lat_count = 0;
++    env->blk_lat_pa = 0;
++    env->blk_lat_len = 0;
++}
 +static bool dadao_pmem_dma_reg_read(CPUDADAOState *env, uint32_t rc,
 +                                    uint64_t *val)
 +{
@@ -3351,6 +3795,9 @@ index 0000000..742327a
 +    if (env->pmem_dma_pending & DADAO_PMEM_DMA_EVENT) {
 +        bits |= DADAO_ASYNC_SRC_PMEM;
 +    }
++    if (env->blk_irq_pending & DADAO_BLK_IRQ_EVENT) {
++        bits |= DADAO_ASYNC_SRC_BLK;
++    }
 +    return bits;
 +}
 +
@@ -3378,9 +3825,10 @@ index 0000000..742327a
 + * capture.  cg15 is a capture buffer, not a live frame: a previous capture
 + * never blocks a new entry, and there is no valid bit. */
 +
-+/* The three sources this machine implements. */
++/* The four sources this machine implements. */
 +#define DADAO_ASYNC_SOURCE_MASK \
-+    (DADAO_ASYNC_SRC_TIMER | DADAO_ASYNC_SRC_PMEM | DADAO_ASYNC_SRC_UART)
++    (DADAO_ASYNC_SRC_TIMER | DADAO_ASYNC_SRC_PMEM | DADAO_ASYNC_SRC_BLK | \
++     DADAO_ASYNC_SRC_UART)
 +
 +/* Bits that may enter a capture at this instruction boundary: source pending
 + * and source mask (cg16 rc16), then the running-mode monitor's mask (cg15
@@ -3412,6 +3860,9 @@ index 0000000..742327a
 +    }
 +    if (env->pmem_dma_pending & ~env->pmem_dma_mask & DADAO_PMEM_DMA_EVENT) {
 +        srcs |= DADAO_ASYNC_SRC_PMEM;
++    }
++    if (env->blk_irq_pending & ~env->blk_irq_mask & DADAO_BLK_IRQ_EVENT) {
++        srcs |= DADAO_ASYNC_SRC_BLK;
 +    }
 +    if (env->uart_irq_pending & ~env->uart_irq_mask & DADAO_UART_EVENT_MASK) {
 +        srcs |= DADAO_ASYNC_SRC_UART;
@@ -3782,6 +4233,16 @@ index 0000000..742327a
 +        cfx_raise(env, DADAO_CAUSE_ILLI, env->inner_run_mode, pc, info);
 +        return;
 +    }
++    /* Kaiwu-Tiny test-machine convention (spec/Kaiwu §3/§4.4): `escape` to an
++     * allocated-but-unimplemented cfx is ILLI, like `trap`.  This must run
++     * after the reserved check (reserved => ILLI) and before the
++     * "cfxha must be the current cfx" rule (which would make it CFXESC).
++     * Kaiwu-Vast keeps DADAO-12 §5.4: an unimplemented target is CFXESC. */
++    if (DADAO_PROFILE(env)->unimpl_cfx_trap_illi &&
++        cfx_idx(env, cfxha) < 0) {
++        cfx_raise(env, DADAO_CAUSE_ILLI, env->inner_run_mode, pc, info);
++        return;
++    }
 +    ci = cfx_idx(env, env->inner_cfx_code);
 +    /* CFXESC: target error (cfxha must be the current cfx). */
 +    if (ci < 0 || cfxha != env->inner_cfx_code) {
@@ -3930,6 +4391,30 @@ index 0000000..742327a
 +        uint64_t v;
 +
 +        if (!dadao_pmem_dma_reg_read(env, rc, &v)) {
++            cfx_raise(env, DADAO_CAUSE_CFXREG, env->inner_run_mode, pc, info);
++            return;
++        }
++        if (rd != 0) {
++            env->rd[rd] = v;
++        }
++        env->pc = pc + 4;
++        env->rb[0] = pc + 4;
++        return;
++    }
++    /* cfx_blk cg8/cg15/cg16 (DADAO-12 §4.12). */
++    if (dadao_cfxha_map[ci] == DADAO_CFXHA_BLK &&
++        (cg == 8 || cg == 15 || cg == 16)) {
++        uint64_t v;
++        bool ok;
++
++        if (cg == 8) {
++            ok = dadao_blk_info_reg_read(env, rc, &v);
++        } else if (cg == 15) {
++            ok = dadao_blk_cmd_reg_read(env, rc, &v);
++        } else {
++            ok = dadao_blk_irq_reg_read(env, rc, &v);
++        }
++        if (!ok) {
 +            cfx_raise(env, DADAO_CAUSE_CFXREG, env->inner_run_mode, pc, info);
 +            return;
 +        }
@@ -4130,6 +4615,27 @@ index 0000000..742327a
 +        uint64_t v = (rd == 0) ? 0 : env->rd[rd];
 +
 +        if (!dadao_pmem_dma_reg_write(env, rc, v)) {
++            cfx_raise(env, DADAO_CAUSE_CFXREG, env->inner_run_mode, pc, info);
++            return;
++        }
++        env->pc = pc + 4;
++        env->rb[0] = pc + 4;
++        return;
++    }
++    /* cfx_blk cg8 is RO; cg15/cg16 follow DADAO-12 §4.12. */
++    if (dadao_cfxha_map[ci] == DADAO_CFXHA_BLK &&
++        (cg == 8 || cg == 15 || cg == 16)) {
++        uint64_t v = (rd == 0) ? 0 : env->rd[rd];
++        bool ok;
++
++        if (cg == 8) {
++            ok = false;                 /* cg8 is read-only => CFXREG */
++        } else if (cg == 15) {
++            ok = dadao_blk_cmd_reg_write(env, rc, v);
++        } else {
++            ok = dadao_blk_irq_reg_write(env, rc, v);
++        }
++        if (!ok) {
 +            cfx_raise(env, DADAO_CAUSE_CFXREG, env->inner_run_mode, pc, info);
 +            return;
 +        }

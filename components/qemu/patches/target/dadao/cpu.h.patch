@@ -1,9 +1,9 @@
 diff --git a/target/dadao/cpu.h b/target/dadao/cpu.h
 new file mode 100644
-index 0000000..2682bdb
+index 0000000..5e4a0a0
 --- /dev/null
 +++ b/target/dadao/cpu.h
-@@ -0,0 +1,966 @@
+@@ -0,0 +1,1045 @@
 +/*
 + * DADAO CPU header for QEMU
 + *
@@ -398,7 +398,7 @@ index 0000000..2682bdb
 + * and answers with `cache_exist` = 0 while `cache-model=off` (user ruling
 + * 2026-11-22: the model decides whether the cache has *effects*, never
 + * whether cfx5 exists; contract-cache CACHE-27; m16-qemu-001/003). */
-+#define DADAO_NUM_CFX 10
++#define DADAO_NUM_CFX 11
 +extern const int dadao_cfxha_map[DADAO_NUM_CFX]; /* defined in helper.c */
 +
 +/* DADAO-12「运行模式与核芯功能扩展」 cfxha table (0.8.5-rc): 32 pmem / 33 blk /
@@ -456,6 +456,7 @@ index 0000000..2682bdb
 +#define DADAO_CFXHA_CACHE      5   /* cfx5 / cache (DADAO-12「cfx_cache - cache organization」) */
 +#define DADAO_CFXHA_HART       15  /* cfx15 / hart (DADAO-12「cfx_hart - hart management」) */
 +#define DADAO_CFXHA_PMEM       32  /* cfx32 / pmem (DADAO-12「运行模式与核芯功能扩展」) */
++#define DADAO_CFXHA_BLK        33  /* cfx33 / blk (DADAO-12 §4.12) */
 +#define DADAO_CFXHA_UART       61  /* cfx61 / uart (DADAO-12「cfx_uart - uart」) */
 +#define DADAO_CFXHA_TIME       62  /* cfx62 / time (DADAO-12「cfx_time - 全局时间计数器」) */
 +
@@ -587,7 +588,47 @@ index 0000000..2682bdb
 +/* UART is the third asynchronous source (DADAO-12「cfx_uart - uart」/「异步中断进入与退出」): source
 + * identity = cfxha 61, sub-events = cg16 bits 32/33 (UART32/UART33). */
 +#define DADAO_ASYNC_SRC_UART  (1ULL << DADAO_CFXHA_UART)    /* bit 61 */
++#define DADAO_ASYNC_SRC_BLK   (1ULL << DADAO_CFXHA_BLK)     /* bit 33 */
 +#define DADAO_PMEM_DMA_EVENT  (1ULL << 0)                   /* cg16 sub-event 0 */
++
++/* ── cfx_blk (cfxha 33) block-device face (DADAO-12 §4.12) ─────────────
++ * cg8 = INFO geometry (RO), cg15 = command/DMA/status, cg16 = completion
++ * interrupt (mask/pending/ack, same shape as cfx_pmem).  The device does its
++ * own DMA between the block backend and physical memory; the register file is
++ * ordinary cfx storage, so no core-internal SRAM window is added. */
++#define DADAO_BLK_STATUS_BUSY    (1ULL << 0)
++#define DADAO_BLK_STATUS_DONE    (1ULL << 1)
++#define DADAO_BLK_STATUS_ERROR   (1ULL << 2)
++#define DADAO_BLK_CMD_OPCODE_MASK 0x7ULL
++#define DADAO_BLK_CMD_START      (1ULL << 7)
++#define DADAO_BLK_CMD_INFO       0
++#define DADAO_BLK_CMD_READ       1
++#define DADAO_BLK_CMD_WRITE      2
++#define DADAO_BLK_CMD_FLUSH      3
++/* ERR_CODE request segment (bits 0-7) and media segment (bits 8-15), one-hot. */
++#define DADAO_BLK_ERR_BAD_CMD        (1ULL << 0)
++#define DADAO_BLK_ERR_BAD_COUNT      (1ULL << 1)
++#define DADAO_BLK_ERR_LBA_RANGE      (1ULL << 2)
++#define DADAO_BLK_ERR_DMA_ALIGN      (1ULL << 3)
++#define DADAO_BLK_ERR_PA_RANGE       (1ULL << 4)
++#define DADAO_BLK_ERR_PA_FAULT       (1ULL << 5)
++#define DADAO_BLK_ERR_MEDIA_FAULT    (1ULL << 8)
++#define DADAO_BLK_ERR_WRITE_PROTECT  (1ULL << 9)
++#define DADAO_BLK_ERR_NO_MEDIA       (1ULL << 10)
++#define DADAO_BLK_ERR_CODE_REQ_MASK  0xFFULL
++#define DADAO_BLK_ERR_CODE_MEDIA_MASK 0xFF00ULL
++/* cg8 flags: bit0 whole-device read-only, bit1 removable, bit2 medium WP. */
++#define DADAO_BLK_FLAG_RO        (1ULL << 0)
++#define DADAO_BLK_FLAG_REMOVABLE (1ULL << 1)
++#define DADAO_BLK_FLAG_WP        (1ULL << 2)
++#define DADAO_BLK_IRQ_EVENT      (1ULL << 0)
++#define DADAO_BLK_PA_MASK        0x00FFFFFFFFFFFFFFULL
++#define DADAO_BLK_PA_LIMIT       (1ULL << 56)
++#define DADAO_BLK_DMA_HI_MASK    0x00FFFFFFULL
++/* Upper bound on one transfer, independent of the backend's own limit.  The
++ * backend's blk_get_max_transfer() is rounded down to this value, so the
++ * reported cg8 rc5 is still derived from the backend. */
++#define DADAO_BLK_MAX_XFER_SECTORS 4096ULL
 +
 +/* ── TLB (DADAO-12「超页的地址转换」/「cfx_ptw - page table walker」; ADR-0041) ─────────────────────────────
 + * The TLB is part of cfx_ptw: there is no separate cfx_tlb, no tlb_enable /
@@ -754,7 +795,7 @@ index 0000000..2682bdb
 +    /* ── SEE/HEE state (QEMU-044t) ── */
 +    uint8_t  inner_run_mode;             /* 0..3 (DADAO-12「运行模式与核芯功能扩展」) */
 +    uint8_t  inner_cfx_code;             /* current cfxha 0..63 */
-+    DADAOCfxRegs cfx[DADAO_NUM_CFX];     /* implemented cfx {0,2,3,4,5,15,32,61,62,63} */
++    DADAOCfxRegs cfx[DADAO_NUM_CFX];     /* implemented cfx {0,2,3,4,5,15,32,33,61,62,63} */
 +
 +    /* Runtime machine profile (QEMU-079t; spec/Kaiwu「内存映射与复位」).  Set by the
 +     * machine before qdev_realize() so reset can derive PC/geometry from it;
@@ -825,6 +866,35 @@ index 0000000..2682bdb
 +    uint64_t pmem_dma_pa;        /* latched physical address */
 +    uint64_t pmem_dma_len;       /* latched byte count */
 +    QEMUTimer *pmem_dma_timer;
++
++    /* ── cfx_blk block device (DADAO-12 §4.12; m23-qemu-001) ──
++     * The backend is a QEMU BlockBackend selected by the machine property
++     * `blk-drive`; NULL means the device exists but has no medium
++     * (cg8 rc0 exist = 0; INFO completes with total = 0, so READ/WRITE report
++     * LBA_RANGE from the request segment and FLUSH reports NO_MEDIA).  cg8 geometry is
++     * refreshed by INFO; cg15 is latched at START so completion never reads
++     * registers that software may have rewritten.  The completion is a
++     * virtual-clock timer, like cfx_pmem, so BUSY is observable. */
++    struct BlockBackend *blk_bb;   /* set by the machine before realize */
++    bool blk_inserted;             /* cached medium presence (main-loop only) */
++    uint64_t blk_sector_size;      /* cg8 rc1 (bytes, INFO-refreshed) */
++    uint64_t blk_total_sectors;    /* cg8 rc2/rc3 */
++    uint64_t blk_flags;            /* cg8 rc4 */
++    uint64_t blk_max_transfer;     /* cg8 rc5 (sectors) */
++    uint64_t blk_lba;              /* cg15 rc0/rc1 */
++    uint64_t blk_count;            /* cg15 rc2 */
++    uint64_t blk_dma_addr;         /* cg15 rc3/rc4 (56-bit PA) */
++    uint64_t blk_cmd;              /* cg15 rc5, START reads 0 */
++    uint64_t blk_status;           /* cg15 rc6 */
++    uint64_t blk_err_code;         /* cg15 rc7 (RO) */
++    uint64_t blk_irq_mask;         /* cg16 rc16 (bit0, reset all-1) */
++    uint64_t blk_irq_pending;      /* cg16 rc17 (bit0, ack-only) */
++    uint64_t blk_op;               /* latched opcode at START */
++    uint64_t blk_lat_lba;          /* latched transfer description */
++    uint64_t blk_lat_count;
++    uint64_t blk_lat_pa;
++    uint64_t blk_lat_len;
++    QEMUTimer *blk_timer;
 +
 +    /* ── cfx_time + cfx_hart timer (DADAO-12「cfx_hart - hart management」/「cfx_uart - uart」; INTEG-050t) ──
 +     * Single hart: time_base_ns is the reset epoch of the virtual clock and
@@ -935,6 +1005,10 @@ index 0000000..2682bdb
 +    ResettablePhases parent_phases;
 +};
 +
++/* cfx_blk register reset also builds for the linux-user target (there is no
++ * backend there, but the register file and its pending bit still exist). */
++void dadao_blk_reset(CPUDADAOState *env);
++
 +#ifndef CONFIG_USER_ONLY
 +void dadao_cpu_do_interrupt(CPUState *cpu);
 +bool dadao_cpu_tlb_fill(CPUState *cs, vaddr address, int size,
@@ -947,6 +1021,11 @@ index 0000000..2682bdb
 +/* cfx_pmem DMA (DADAO-12「cfx_time - 全局时间计数器」; ADR-0042) */
 +void dadao_pmem_dma_init(CPUState *cs);
 +void dadao_pmem_dma_reset(CPUDADAOState *env);
++/* cfx_blk block device (DADAO-12 §4.12).  `configure` runs in the main loop
++ * (machine init / INFO completion) because the block-layer queries it makes
++ * are coroutine wrappers that need an AioContext. */
++void dadao_blk_init(CPUState *cs);
++void dadao_blk_configure(CPUDADAOState *env);
 +/* cfx_time + single-hart cfx_hart timer (DADAO-12「cfx_hart - hart management」/「cfx_uart - uart」; INTEG-050t) */
 +void dadao_hart_timer_init(CPUState *cs);
 +void dadao_hart_timer_reset(CPUDADAOState *env);
