@@ -1,5 +1,6 @@
 # Gewu cfx 六列覆盖盘点（m22-integ-001）
 
+> **历史快照，基线 `ebee64362`；不代表当前状态；当前以 `tests/data/cfx/cfx-register-matrix.tsv` / `contract-see §3` 为准。**
 > 基线：`master` `ebee64362`（2026-12-09）；只读盘点，不改 RTL/QEMU/gem5/spec/用例/契约。
 > 机器可读副本：`tests/arch/cfx-coverage.tsv`（12 个 cfx×平台 × 6 列 = 72 行，现场派生）。
 > 复验：运行期证据目录内的 `run.sh` 全量校验每个「文件:行号」与矩阵行数。

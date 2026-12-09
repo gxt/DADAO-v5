@@ -1,3 +1,4 @@
+# 历史快照，基线 ebee64362；不代表当前状态；当前以 tests/data/cfx/cfx-register-matrix.tsv / contract-see §3 为准。
 cfxha	cfx	platform	column	status	evidence	note
 0	umon	vast	spec	implemented	spec/DADAO-12-SEE-主管系统运行环境.md:457:cfx_umon;spec/DADAO-12-SEE-主管系统运行环境.md:22:umon;.tao/contracts/contract-see.md:56:cfx0/1/2/3/63;tests/data/cfx/cfx-register-matrix.tsv:4:cfx_umon_	matrix_rows=64
 0	umon	vast	rtl	implemented	components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:140:val umon;components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:270:WumingCfxHa.umon;components/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1539:readOk;tests/arch/umon/check_umon_rtl.py:2:cfx0	WumingCfxHa=0
