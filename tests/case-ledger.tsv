@@ -2647,7 +2647,7 @@ asm	tests/inst/07-floating-point/fodiv_orrr_rf.S	TEST_FP3	8, fo, fodiv, rf5, rf6
 asm	tests/inst/07-floating-point/fodiv_orrr_rf.S	TEST_FP3	9, fo, fodiv, rf5, rf6, 0x0000000000000000, rf7, 0x0000000000000000, 0, 0x7FF8000000000000, 0x01	1
 asm	tests/inst/07-floating-point/fodiv_orrr_rf.S	TEST_FPENC	1, fo, 0x446C5187, rf5, rf6, 0x3FF8000000000000, rf7, 0x4002000000000000, 0x3FE5555555555555, 0x10	1
 asm	tests/inst/07-floating-point/fodiv_orrr_rf.S	TEST_FPENC	2, fo, 0x446FFFBD, rf63, rf62, 0x3FF0000000000000, rf61, 0x3FF0000000000000, 0x3FF0000000000000, 0x00	1
-asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FAULT_FP	34, ILLI, 0x5F0020C4	1
+asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FAULT_FP	35, ILLI, 0x5F0020C4	1
 asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	10, fo, fofma, rf5, rf6, 0x7FF8000000000000, rf7, 0x3FF0000000000000, rf8, 0x3FF0000000000000, 0, 0x7FF8000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	11, fo, fofma, rf5, rf6, 0x7FF0000000000001, rf7, 0x3FF0000000000000, rf8, 0x3FF0000000000000, 0, 0x7FF8000000000000, 0x01	1
 asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	12, fo, fofma, rf5, rf6, 0x3FF0000000000000, rf7, 0x3FF0000000000000, rf8, 0xBFF0000000000000, 0, 0x0000000000000000, 0x00	1
@@ -2673,6 +2673,7 @@ asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	30, fo, fofma, rf5, rf
 asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	31, fo, fofma, rf5, rf6, 0xFFEFFFFFFFFFFFFF, rf7, 0x4000000000000000, rf8, 0x0000000000000000, 1, 0xFFEFFFFFFFFFFFFF, 0x14	1
 asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	32, fo, fofma, rf5, rf6, 0xFFEFFFFFFFFFFFFF, rf7, 0x4000000000000000, rf8, 0x0000000000000000, 3, 0xFFEFFFFFFFFFFFFF, 0x14	1
 asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	33, fo, fofma, rf5, rf6, 0x7FEFFFFFFFFFFFFF, rf7, 0x4000000000000000, rf8, 0x0000000000000000, 2, 0x7FEFFFFFFFFFFFFF, 0x14	1
+asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	34, fo, fofma, rf5, rf6, 0x3FF8000000000000, rf6, 0x3FF8000000000000, rf8, 0xBFF0000000000000, 0, 0x3FF4000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	4, fo, fofma, rf5, rf6, 0x3FF0000000000001, rf7, 0x3FEFFFFFFFFFFFFF, rf8, 0xBFF0000000000000, 0, 0x3C9FFFFFFFFFFFFE, 0x00	1
 asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	5, fo, fofma, rf5, rf6, 0xC000000000000000, rf7, 0x4008000000000000, rf8, 0x3FF0000000000000, 0, 0xC014000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	6, fo, fofma, rf5, rf6, 0x3FE0000000000000, rf7, 0x3FE0000000000000, rf8, 0x3FD0000000000000, 0, 0x3FE0000000000000, 0x00	1
@@ -2681,7 +2682,7 @@ asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	8, fo, fofma, rf5, rf6
 asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	9, fo, fofma, rf5, rf6, 0x7FF0000000000000, rf7, 0x4000000000000000, rf8, 0x3FF0000000000000, 0, 0x7FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FPENC4	1, fo, 0x5F1461C8, rf5, rf6, 0x4000000000000000, rf7, 0x4008000000000000, rf8, 0x4010000000000000, 0x4024000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FPENC4	2, fo, 0x5FFFEF7C, rf63, rf62, 0x3FF0000000000000, rf61, 0x3FF0000000000000, rf60, 0xBFF0000000000000, 0x0000000000000000, 0x00	1
-asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FAULT_FP	22, ILLI, 0x44BC0083	1
+asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FAULT_FP	23, ILLI, 0x44BC0083	1
 asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	10, fo, fomax, rf5, rf6, 0x3FF0000000000000, rf7, 0x7FF8000000000000, 0, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	11, fo, fomax, rf5, rf6, 0x7FF0000000000001, rf7, 0x3FF0000000000000, 0, 0x3FF0000000000000, 0x01	1
 asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	12, fo, fomax, rf5, rf6, 0x7FF8000000000001, rf7, 0x7FF8000000000000, 0, 0x7FF8000000000000, 0x00	1
@@ -2694,6 +2695,7 @@ asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	18, fo, fomax, rf5, rf
 asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	19, fo, fomax, rf5, rf6, 0x0000000000000001, rf7, 0x0000000000000000, 0, 0x0000000000000001, 0x00	1
 asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	20, fo, fomax, rf5, rf6, 0x7FF0000000000000, rf7, 0xFFF0000000000000, 0, 0x7FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	21, fo, fomax, rf5, rf6, 0x3FF0000000000000, rf7, 0x7FF0000000000001, 0, 0x3FF0000000000000, 0x01	1
+asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	22, fo, fomax, rf5, rf6, 0x4004000000000000, rf6, 0x4004000000000000, 0, 0x4004000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	3, fo, fomax, rf5, rf6, 0x3FF8000000000000, rf7, 0x4004000000000000, 0, 0x4004000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	4, fo, fomax, rf5, rf6, 0xBFF8000000000000, rf7, 0xC004000000000000, 0, 0xBFF8000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	5, fo, fomax, rf5, rf6, 0x3FF8000000000000, rf7, 0x3FF8000000000000, 0, 0x3FF8000000000000, 0x00	1
@@ -2703,7 +2705,7 @@ asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	8, fo, fomax, rf5, rf6
 asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	9, fo, fomax, rf5, rf6, 0x7FF8000000000000, rf7, 0x3FF0000000000000, 0, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FPENC	1, fo, 0x44BC5187, rf5, rf6, 0x3FF8000000000000, rf7, 0x4004000000000000, 0x4004000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fomax_orrr_rf.S	TEST_FPENC	2, fo, 0x44BFFFBD, rf63, rf62, 0xFFEFFFFFFFFFFFFF, rf61, 0x7FEFFFFFFFFFFFFF, 0x7FEFFFFFFFFFFFFF, 0x00	1
-asm	tests/inst/07-floating-point/fomin_orrr_rf.S	TEST_FAULT_FP	22, ILLI, 0x44B80083	1
+asm	tests/inst/07-floating-point/fomin_orrr_rf.S	TEST_FAULT_FP	23, ILLI, 0x44B80083	1
 asm	tests/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	10, fo, fomin, rf5, rf6, 0x3FF0000000000000, rf7, 0x7FF8000000000000, 0, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	11, fo, fomin, rf5, rf6, 0x7FF0000000000001, rf7, 0x3FF0000000000000, 0, 0x3FF0000000000000, 0x01	1
 asm	tests/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	12, fo, fomin, rf5, rf6, 0x7FF8000000000000, rf7, 0x7FF8000000000001, 0, 0x7FF8000000000000, 0x00	1
@@ -2716,6 +2718,7 @@ asm	tests/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	18, fo, fomin, rf5, rf
 asm	tests/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	19, fo, fomin, rf5, rf6, 0x0000000000000001, rf7, 0x0000000000000000, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	20, fo, fomin, rf5, rf6, 0x7FF0000000000000, rf7, 0xFFF0000000000000, 0, 0xFFF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	21, fo, fomin, rf5, rf6, 0x3FF0000000000000, rf7, 0x7FF0000000000001, 0, 0x3FF0000000000000, 0x01	1
+asm	tests/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	22, fo, fomin, rf5, rf6, 0xC004000000000000, rf6, 0xC004000000000000, 0, 0xC004000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	3, fo, fomin, rf5, rf6, 0x3FF8000000000000, rf7, 0x4004000000000000, 0, 0x3FF8000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	4, fo, fomin, rf5, rf6, 0xBFF8000000000000, rf7, 0xC004000000000000, 0, 0xC004000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	5, fo, fomin, rf5, rf6, 0x3FF8000000000000, rf7, 0x3FF8000000000000, 0, 0x3FF8000000000000, 0x00	1
@@ -2761,7 +2764,7 @@ asm	tests/inst/07-floating-point/foqcmp_orrr_rf.S	TEST_FPCMP	8, foqcmp, rd5, rf6
 asm	tests/inst/07-floating-point/foqcmp_orrr_rf.S	TEST_FPCMP	9, foqcmp, rd5, rf6, 0x0000000000000001, rf7, 0x0000000000000000, 0x0000000000000001, 0x00	1
 asm	tests/inst/07-floating-point/foqcmp_orrr_rf.S	TEST_FPCMP_ENC	1, 0x0000000044A05187, rd5, rf6, 0x3FF0000000000000, rf7, 0x4000000000000000, 0xFFFFFFFFFFFFFFFF, 0x00	1
 asm	tests/inst/07-floating-point/foqcmp_orrr_rf.S	TEST_FPCMP_ENC	2, 0x0000000044A3FFBD, rd63, rf62, 0x3FF0000000000000, rf61, 0x4000000000000000, 0xFFFFFFFFFFFFFFFF, 0x00	1
-asm	tests/inst/07-floating-point/forem_orrr_rf.S	TEST_FAULT_FP	20, ILLI, 0x44700083	1
+asm	tests/inst/07-floating-point/forem_orrr_rf.S	TEST_FAULT_FP	21, ILLI, 0x44700083	1
 asm	tests/inst/07-floating-point/forem_orrr_rf.S	TEST_FP3	10, fo, forem, rf5, rf6, 0x7FF8000000000123, rf7, 0x4000000000000000, 0, 0x7FF8000000000000, 0x00	1
 asm	tests/inst/07-floating-point/forem_orrr_rf.S	TEST_FP3	11, fo, forem, rf5, rf6, 0x7FF0000000000001, rf7, 0x0000000000000000, 0, 0x7FF8000000000000, 0x01	1
 asm	tests/inst/07-floating-point/forem_orrr_rf.S	TEST_FP3	12, fo, forem, rf5, rf6, 0x0000000000000000, rf7, 0x4000000000000000, 0, 0x0000000000000000, 0x00	1
@@ -2772,6 +2775,7 @@ asm	tests/inst/07-floating-point/forem_orrr_rf.S	TEST_FP3	16, fo, forem, rf9, rf
 asm	tests/inst/07-floating-point/forem_orrr_rf.S	TEST_FP3	17, fo, forem, rf9, rf6, 0x4014000000000000, rf9, 0x4000000000000000, 0, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/forem_orrr_rf.S	TEST_FP3	18, fo, forem, rf5, rf6, 0x4010000000000000, rf7, 0x4000000000000000, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/forem_orrr_rf.S	TEST_FP3	19, fo, forem, rf5, rf6, 0xC010000000000000, rf7, 0x4000000000000000, 0, 0x8000000000000000, 0x00	1
+asm	tests/inst/07-floating-point/forem_orrr_rf.S	TEST_FP3	20, fo, forem, rf5, rf6, 0xC014000000000000, rf6, 0xC014000000000000, 0, 0x8000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/forem_orrr_rf.S	TEST_FP3	3, fo, forem, rf5, rf6, 0xC014000000000000, rf7, 0x4000000000000000, 0, 0xBFF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/forem_orrr_rf.S	TEST_FP3	4, fo, forem, rf5, rf6, 0x4014000000000000, rf7, 0xC000000000000000, 0, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/forem_orrr_rf.S	TEST_FP3	5, fo, forem, rf5, rf6, 0x4016000000000000, rf7, 0x4000000000000000, 0, 0xBFE0000000000000, 0x00	1
@@ -2910,7 +2914,7 @@ asm	tests/inst/07-floating-point/fosgnn_orrr_rf.S	TEST_FPSGN	8, fosgnn, rf5, rf6
 asm	tests/inst/07-floating-point/fosgnn_orrr_rf.S	TEST_FPSGN	9, fosgnn, rf5, rf6, 0x7FF0000000000001, rf7, 0xC000000000000000, 0x7FF0000000000001, 0x00	1
 asm	tests/inst/07-floating-point/fosgnn_orrr_rf.S	TEST_FPSGN_ENC	1, 0x44785187, rf5, rf6, 0x3FF8000000000000, rf7, 0xC000000000000000, 0x3FF8000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fosgnn_orrr_rf.S	TEST_FPSGN_ENC	2, 0x447BFFBD, rf63, rf62, 0xBFF8000000000000, rf61, 0x4000000000000000, 0xBFF8000000000000, 0x00	1
-asm	tests/inst/07-floating-point/fosub_orrr_rf.S	TEST_FAULT_FP	19, ILLI, 0x44640083	1
+asm	tests/inst/07-floating-point/fosub_orrr_rf.S	TEST_FAULT_FP	20, ILLI, 0x44640083	1
 asm	tests/inst/07-floating-point/fosub_orrr_rf.S	TEST_FP3	10, fo, fosub, rf5, rf6, 0x7FF0000000000001, rf7, 0x3FF0000000000000, 0, 0x7FF8000000000000, 0x01	1
 asm	tests/inst/07-floating-point/fosub_orrr_rf.S	TEST_FP3	11, fo, fosub, rf5, rf6, 0x7FF0000000000000, rf7, 0x7FF0000000000000, 0, 0x7FF8000000000000, 0x01	1
 asm	tests/inst/07-floating-point/fosub_orrr_rf.S	TEST_FP3	12, fo, fosub, rf5, rf6, 0x7FF0000000000000, rf7, 0x3FF0000000000000, 0, 0x7FF0000000000000, 0x00	1
@@ -2920,6 +2924,7 @@ asm	tests/inst/07-floating-point/fosub_orrr_rf.S	TEST_FP3	15, fo, fosub, rf5, rf
 asm	tests/inst/07-floating-point/fosub_orrr_rf.S	TEST_FP3	16, fo, fosub, rf5, rf6, 0x3FF0000000000000, rf7, 0x3C90000000000000, 2, 0x3FEFFFFFFFFFFFFF, 0x10	1
 asm	tests/inst/07-floating-point/fosub_orrr_rf.S	TEST_FP3	17, fo, fosub, rf9, rf9, 0x3FF8000000000000, rf7, 0x4002000000000000, 0, 0xBFE8000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fosub_orrr_rf.S	TEST_FP3	18, fo, fosub, rf9, rf6, 0x4000000000000000, rf9, 0x3FF8000000000000, 0, 0x3FE0000000000000, 0x00	1
+asm	tests/inst/07-floating-point/fosub_orrr_rf.S	TEST_FP3	19, fo, fosub, rf5, rf6, 0x400E000000000000, rf6, 0x400E000000000000, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fosub_orrr_rf.S	TEST_FP3	3, fo, fosub, rf5, rf6, 0x4000000000000000, rf7, 0x3FF0000000000000, 0, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fosub_orrr_rf.S	TEST_FP3	4, fo, fosub, rf5, rf6, 0xBFF8000000000000, rf7, 0x4002000000000000, 0, 0xC00E000000000000, 0x00	1
 asm	tests/inst/07-floating-point/fosub_orrr_rf.S	TEST_FP3	5, fo, fosub, rf5, rf6, 0x3FB999999999999A, rf7, 0x3FC999999999999A, 0, 0xBFB999999999999A, 0x00	1
@@ -3146,7 +3151,7 @@ asm	tests/inst/07-floating-point/ftdiv_orrr_rf.S	TEST_FP3	8, ft, ftdiv, rf5, rf6
 asm	tests/inst/07-floating-point/ftdiv_orrr_rf.S	TEST_FP3	9, ft, ftdiv, rf5, rf6, 0x0000000000000000, rf7, 0x0000000000000000, 0, 0x000000007FC00000, 0x01	1
 asm	tests/inst/07-floating-point/ftdiv_orrr_rf.S	TEST_FPENC	1, ft, 0x444C5187, rf5, rf6, 0x000000003FC00000, rf7, 0x0000000040100000, 0x000000003F2AAAAB, 0x10	1
 asm	tests/inst/07-floating-point/ftdiv_orrr_rf.S	TEST_FPENC	2, ft, 0x444FFFBD, rf63, rf62, 0x000000003F800000, rf61, 0x000000003F800000, 0x000000003F800000, 0x00	1
-asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FAULT_FP	32, ILLI, 0x5E0020C4	1
+asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FAULT_FP	33, ILLI, 0x5E0020C4	1
 asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FP4	10, ft, ftfma, rf5, rf6, 0x000000007FC00000, rf7, 0x000000003F800000, rf8, 0x000000003F800000, 0, 0x000000007FC00000, 0x00	1
 asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FP4	11, ft, ftfma, rf5, rf6, 0x000000007F800001, rf7, 0x000000003F800000, rf8, 0x000000003F800000, 0, 0x000000007FC00000, 0x01	1
 asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FP4	12, ft, ftfma, rf5, rf6, 0x000000003F800000, rf7, 0x000000003F800000, rf8, 0x00000000BF800000, 0, 0x0000000000000000, 0x00	1
@@ -3170,6 +3175,7 @@ asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FP4	29, ft, ftfma, rf5, rf
 asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FP4	3, ft, ftfma, rf5, rf6, 0x0000000040000000, rf7, 0x0000000040400000, rf8, 0x0000000040800000, 0, 0x0000000041200000, 0x00	1
 asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FP4	30, ft, ftfma, rf5, rf6, 0x00000000007FFFFF, rf7, 0x000000003F800001, rf8, 0x0000000000000000, 1, 0x00000000007FFFFF, 0x18	1
 asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FP4	31, ft, ftfma, rf5, rf6, 0x0000000000000001, rf7, 0x0000000040000000, rf8, 0x0000000000000000, 0, 0x0000000000000002, 0x00	1
+asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FP4	32, ft, ftfma, rf5, rf6, 0x000000003FC00000, rf6, 0x000000003FC00000, rf8, 0x000000003F000000, 0, 0x0000000040300000, 0x00	1
 asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FP4	4, ft, ftfma, rf5, rf6, 0x000000003F800001, rf7, 0x000000003F7FFFFE, rf8, 0x00000000BF800000, 0, 0x00000000A8800000, 0x00	1
 asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FP4	5, ft, ftfma, rf5, rf6, 0x00000000C0000000, rf7, 0x0000000040400000, rf8, 0x000000003F800000, 0, 0x00000000C0A00000, 0x00	1
 asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FP4	6, ft, ftfma, rf5, rf6, 0x000000003F000000, rf7, 0x000000003F000000, rf8, 0x000000003E800000, 0, 0x000000003F000000, 0x00	1
@@ -3178,7 +3184,7 @@ asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FP4	8, ft, ftfma, rf5, rf6
 asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FP4	9, ft, ftfma, rf5, rf6, 0x000000007F800000, rf7, 0x0000000040000000, rf8, 0x000000003F800000, 0, 0x000000007F800000, 0x00	1
 asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FPENC4	1, ft, 0x5E1461C8, rf5, rf6, 0x0000000040000000, rf7, 0x0000000040400000, rf8, 0x0000000040800000, 0x0000000041200000, 0x00	1
 asm	tests/inst/07-floating-point/ftfma_rrrr_rf.S	TEST_FPENC4	2, ft, 0x5EFFEF7C, rf63, rf62, 0x000000003F800000, rf61, 0x000000003F800000, rf60, 0x00000000BF800000, 0x0000000000000000, 0x00	1
-asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FAULT_FP	21, ILLI, 0x449C0083	1
+asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FAULT_FP	22, ILLI, 0x449C0083	1
 asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FP3	10, ft, ftmax, rf5, rf6, 0x000000003F800000, rf7, 0x000000007FC00000, 0, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FP3	11, ft, ftmax, rf5, rf6, 0x000000007F800001, rf7, 0x000000003F800000, 0, 0x000000003F800000, 0x01	1
 asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FP3	12, ft, ftmax, rf5, rf6, 0x000000007FC00001, rf7, 0x000000007FC00000, 0, 0x000000007FC00000, 0x00	1
@@ -3190,6 +3196,7 @@ asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FP3	17, ft, ftmax, rf5, rf
 asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FP3	18, ft, ftmax, rf5, rf6, 0x0000000000000001, rf7, 0x00000000007FFFFF, 0, 0x00000000007FFFFF, 0x00	1
 asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FP3	19, ft, ftmax, rf5, rf6, 0x0000000000000001, rf7, 0x0000000000000000, 0, 0x0000000000000001, 0x00	1
 asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FP3	20, ft, ftmax, rf5, rf6, 0x000000007F800000, rf7, 0x00000000FF800000, 0, 0x000000007F800000, 0x00	1
+asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FP3	21, ft, ftmax, rf5, rf6, 0x0000000040200000, rf6, 0x0000000040200000, 0, 0x0000000040200000, 0x00	1
 asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FP3	3, ft, ftmax, rf5, rf6, 0x000000003FC00000, rf7, 0x0000000040200000, 0, 0x0000000040200000, 0x00	1
 asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FP3	4, ft, ftmax, rf5, rf6, 0x00000000BFC00000, rf7, 0x00000000C0200000, 0, 0x00000000BFC00000, 0x00	1
 asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FP3	5, ft, ftmax, rf5, rf6, 0x000000003FC00000, rf7, 0x000000003FC00000, 0, 0x000000003FC00000, 0x00	1
@@ -3199,7 +3206,7 @@ asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FP3	8, ft, ftmax, rf5, rf6
 asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FP3	9, ft, ftmax, rf5, rf6, 0x000000007FC00000, rf7, 0x000000003F800000, 0, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FPENC	1, ft, 0x449C5187, rf5, rf6, 0x000000003FC00000, rf7, 0x0000000040200000, 0x0000000040200000, 0x00	1
 asm	tests/inst/07-floating-point/ftmax_orrr_rf.S	TEST_FPENC	2, ft, 0x449FFFBD, rf63, rf62, 0x00000000FF7FFFFF, rf61, 0x000000007F7FFFFF, 0x000000007F7FFFFF, 0x00	1
-asm	tests/inst/07-floating-point/ftmin_orrr_rf.S	TEST_FAULT_FP	21, ILLI, 0x44980083	1
+asm	tests/inst/07-floating-point/ftmin_orrr_rf.S	TEST_FAULT_FP	22, ILLI, 0x44980083	1
 asm	tests/inst/07-floating-point/ftmin_orrr_rf.S	TEST_FP3	10, ft, ftmin, rf5, rf6, 0x000000003F800000, rf7, 0x000000007FC00000, 0, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/ftmin_orrr_rf.S	TEST_FP3	11, ft, ftmin, rf5, rf6, 0x000000007F800001, rf7, 0x000000003F800000, 0, 0x000000003F800000, 0x01	1
 asm	tests/inst/07-floating-point/ftmin_orrr_rf.S	TEST_FP3	12, ft, ftmin, rf5, rf6, 0x000000007FC00000, rf7, 0x000000007FC00001, 0, 0x000000007FC00000, 0x00	1
@@ -3211,6 +3218,7 @@ asm	tests/inst/07-floating-point/ftmin_orrr_rf.S	TEST_FP3	17, ft, ftmin, rf5, rf
 asm	tests/inst/07-floating-point/ftmin_orrr_rf.S	TEST_FP3	18, ft, ftmin, rf5, rf6, 0x0000000000000001, rf7, 0x00000000007FFFFF, 0, 0x0000000000000001, 0x00	1
 asm	tests/inst/07-floating-point/ftmin_orrr_rf.S	TEST_FP3	19, ft, ftmin, rf5, rf6, 0x0000000000000001, rf7, 0x0000000000000000, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/ftmin_orrr_rf.S	TEST_FP3	20, ft, ftmin, rf5, rf6, 0x000000007F800000, rf7, 0x00000000FF800000, 0, 0x00000000FF800000, 0x00	1
+asm	tests/inst/07-floating-point/ftmin_orrr_rf.S	TEST_FP3	21, ft, ftmin, rf5, rf6, 0x00000000C0200000, rf6, 0x00000000C0200000, 0, 0x00000000C0200000, 0x00	1
 asm	tests/inst/07-floating-point/ftmin_orrr_rf.S	TEST_FP3	3, ft, ftmin, rf5, rf6, 0x000000003FC00000, rf7, 0x0000000040200000, 0, 0x000000003FC00000, 0x00	1
 asm	tests/inst/07-floating-point/ftmin_orrr_rf.S	TEST_FP3	4, ft, ftmin, rf5, rf6, 0x00000000BFC00000, rf7, 0x00000000C0200000, 0, 0x00000000C0200000, 0x00	1
 asm	tests/inst/07-floating-point/ftmin_orrr_rf.S	TEST_FP3	5, ft, ftmin, rf5, rf6, 0x000000003FC00000, rf7, 0x000000003FC00000, 0, 0x000000003FC00000, 0x00	1
@@ -3256,7 +3264,7 @@ asm	tests/inst/07-floating-point/ftqcmp_orrr_rf.S	TEST_FPCMP	8, ftqcmp, rd5, rf6
 asm	tests/inst/07-floating-point/ftqcmp_orrr_rf.S	TEST_FPCMP	9, ftqcmp, rd5, rf6, 0x0000000000000001, rf7, 0x0000000000000000, 0x0000000000000001, 0x00	1
 asm	tests/inst/07-floating-point/ftqcmp_orrr_rf.S	TEST_FPCMP_ENC	1, 0x0000000044805187, rd5, rf6, 0x000000003F800000, rf7, 0x0000000040000000, 0xFFFFFFFFFFFFFFFF, 0x00	1
 asm	tests/inst/07-floating-point/ftqcmp_orrr_rf.S	TEST_FPCMP_ENC	2, 0x000000004483FFBD, rd63, rf62, 0x000000003F800000, rf61, 0x0000000040000000, 0xFFFFFFFFFFFFFFFF, 0x00	1
-asm	tests/inst/07-floating-point/ftrem_orrr_rf.S	TEST_FAULT_FP	20, ILLI, 0x44500083	1
+asm	tests/inst/07-floating-point/ftrem_orrr_rf.S	TEST_FAULT_FP	21, ILLI, 0x44500083	1
 asm	tests/inst/07-floating-point/ftrem_orrr_rf.S	TEST_FP3	10, ft, ftrem, rf5, rf6, 0x000000007FC00000, rf7, 0x0000000000000000, 0, 0x000000007FC00000, 0x00	1
 asm	tests/inst/07-floating-point/ftrem_orrr_rf.S	TEST_FP3	11, ft, ftrem, rf5, rf6, 0x000000007FC00123, rf7, 0x0000000040000000, 0, 0x000000007FC00000, 0x00	1
 asm	tests/inst/07-floating-point/ftrem_orrr_rf.S	TEST_FP3	12, ft, ftrem, rf5, rf6, 0x000000007F800001, rf7, 0x0000000000000000, 0, 0x000000007FC00000, 0x01	1
@@ -3267,6 +3275,7 @@ asm	tests/inst/07-floating-point/ftrem_orrr_rf.S	TEST_FP3	16, ft, ftrem, rf9, rf
 asm	tests/inst/07-floating-point/ftrem_orrr_rf.S	TEST_FP3	17, ft, ftrem, rf9, rf6, 0x0000000040A00000, rf9, 0x0000000040000000, 0, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/ftrem_orrr_rf.S	TEST_FP3	18, ft, ftrem, rf5, rf6, 0x0000000040800000, rf7, 0x0000000040000000, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/ftrem_orrr_rf.S	TEST_FP3	19, ft, ftrem, rf5, rf6, 0x00000000C0800000, rf7, 0x0000000040000000, 0, 0x0000000080000000, 0x00	1
+asm	tests/inst/07-floating-point/ftrem_orrr_rf.S	TEST_FP3	20, ft, ftrem, rf5, rf6, 0x00000000C0800000, rf6, 0x00000000C0800000, 0, 0x0000000080000000, 0x00	1
 asm	tests/inst/07-floating-point/ftrem_orrr_rf.S	TEST_FP3	3, ft, ftrem, rf5, rf6, 0x00000000C0A00000, rf7, 0x0000000040000000, 0, 0x00000000BF800000, 0x00	1
 asm	tests/inst/07-floating-point/ftrem_orrr_rf.S	TEST_FP3	4, ft, ftrem, rf5, rf6, 0x0000000040A00000, rf7, 0x00000000C0000000, 0, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/ftrem_orrr_rf.S	TEST_FP3	5, ft, ftrem, rf5, rf6, 0x0000000040B00000, rf7, 0x0000000040000000, 0, 0x00000000BF000000, 0x00	1
@@ -3402,7 +3411,7 @@ asm	tests/inst/07-floating-point/ftsgnn_orrr_rf.S	TEST_FPSGN	8, ftsgnn, rf5, rf6
 asm	tests/inst/07-floating-point/ftsgnn_orrr_rf.S	TEST_FPSGN	9, ftsgnn, rf5, rf6, 0x000000007F800001, rf7, 0x00000000C0000000, 0xDEADBEEF7F800001, 0x00	1
 asm	tests/inst/07-floating-point/ftsgnn_orrr_rf.S	TEST_FPSGN_ENC	1, 0x44585187, rf5, rf6, 0x000000003FC00000, rf7, 0x00000000C0000000, 0xDEADBEEF3FC00000, 0x00	1
 asm	tests/inst/07-floating-point/ftsgnn_orrr_rf.S	TEST_FPSGN_ENC	2, 0x445BFFBD, rf63, rf62, 0x00000000BFC00000, rf61, 0x0000000040000000, 0xDEADBEEFBFC00000, 0x00	1
-asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FAULT_FP	19, ILLI, 0x44440083	1
+asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FAULT_FP	20, ILLI, 0x44440083	1
 asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FP3	10, ft, ftsub, rf5, rf6, 0x000000007F800001, rf7, 0x000000003F800000, 0, 0x000000007FC00000, 0x01	1
 asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FP3	11, ft, ftsub, rf5, rf6, 0x000000007F800000, rf7, 0x000000007F800000, 0, 0x000000007FC00000, 0x01	1
 asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FP3	12, ft, ftsub, rf5, rf6, 0x000000007F800000, rf7, 0x000000003F800000, 0, 0x000000007F800000, 0x00	1
@@ -3412,6 +3421,7 @@ asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FP3	15, ft, ftsub, rf5, rf
 asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FP3	16, ft, ftsub, rf5, rf6, 0x000000003F800000, rf7, 0x0000000033000000, 2, 0x000000003F7FFFFF, 0x10	1
 asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FP3	17, ft, ftsub, rf9, rf9, 0x000000003FC00000, rf7, 0x0000000040100000, 0, 0x00000000BF400000, 0x00	1
 asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FP3	18, ft, ftsub, rf9, rf6, 0x0000000040000000, rf9, 0x000000003FC00000, 0, 0x000000003F000000, 0x00	1
+asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FP3	19, ft, ftsub, rf5, rf6, 0x0000000040100000, rf6, 0x0000000040100000, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FP3	3, ft, ftsub, rf5, rf6, 0x0000000040000000, rf7, 0x000000003F800000, 0, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FP3	4, ft, ftsub, rf5, rf6, 0x00000000BFC00000, rf7, 0x0000000040100000, 0, 0x00000000C0700000, 0x00	1
 asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FP3	5, ft, ftsub, rf5, rf6, 0x000000003DCCCCCD, rf7, 0x000000003E4CCCCD, 0, 0x00000000BDCCCCCD, 0x00	1
@@ -4442,7 +4452,8 @@ asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_AR_ORRR        11, div.
 asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_AR_ORRR        12, div.sb, rd5, 0x0000000000000000, rd6, 0x0000000000000080, rd7, 0x0000000000000080, 0x0000000000000001	1
 asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_AR_ORRR        13, div.sb, rd9, 0x0000000000000040, rd9, 0x0000000000000040, rd10, 0x0000000000000008, 0x0000000000000008	1
 asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_AR_ORRR        14, div.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0x0000000000000000	1
-asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_FAULT_ALU3     15, div.sb, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_AR_ORRR        15, div.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x000000000000005A, rd6, 0x000000000000005A, 0x0000000000000001	1
+asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_FAULT_ALU3     16, div.sb, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000008	1
 asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFC0	1
 asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_AR_ORRR         3, div.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000007, rd7, 0x0000000000000002, 0x0000000000000003	1
@@ -4457,7 +4468,8 @@ asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_AR_ORRR        11, div.
 asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_AR_ORRR        12, div.ub, rd5, 0x0000000000000000, rd6, 0x0000000000000080, rd7, 0x0000000000000080, 0x0000000000000001	1
 asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_AR_ORRR        13, div.ub, rd9, 0x0000000000000040, rd9, 0x0000000000000040, rd10, 0x0000000000000008, 0x0000000000000008	1
 asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_AR_ORRR        14, div.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0x0000000000000000	1
-asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_FAULT_ALU3     15, div.ub, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_AR_ORRR        15, div.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x000000000000005A, rd6, 0x000000000000005A, 0x0000000000000001	1
+asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_FAULT_ALU3     16, div.ub, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000008	1
 asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	__CHECK_RD   2, rd63, 0x000000000000007F	1
 asm	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	TEST_AR_ORRR         3, mul.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000001, rd7, 0x000000000000007F, 0x000000000000007F	1
@@ -4504,7 +4516,8 @@ asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_AR_ORRR        11, rem.
 asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_AR_ORRR        12, rem.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000080, rd7, 0x0000000000000080, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_AR_ORRR        13, rem.sb, rd9, 0x0000000000000040, rd9, 0x0000000000000040, rd10, 0x0000000000000008, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_AR_ORRR        14, rem.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0x0000000000000000	1
-asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_FAULT_ALU3     15, rem.sb, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_AR_ORRR        15, rem.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x000000000000005A, rd6, 0x000000000000005A, 0x0000000000000000	1
+asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_FAULT_ALU3     16, rem.sb, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000004	1
 asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFFE	1
 asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_AR_ORRR         3, rem.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000007, rd7, 0x0000000000000002, 0x0000000000000001	1
@@ -4519,7 +4532,8 @@ asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_AR_ORRR        11, rem.
 asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_AR_ORRR        12, rem.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000080, rd7, 0x0000000000000080, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_AR_ORRR        13, rem.ub, rd9, 0x0000000000000040, rd9, 0x0000000000000040, rd10, 0x0000000000000008, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_AR_ORRR        14, rem.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0x0000000000000000	1
-asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_FAULT_ALU3     15, rem.ub, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_AR_ORRR        15, rem.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x000000000000005A, rd6, 0x000000000000005A, 0x0000000000000000	1
+asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_FAULT_ALU3     16, rem.ub, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000004	1
 asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/rev.b_orri_rd.S	TEST_AR_ORRI         3, rev.b, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000001, 1, 0x0000000000000080	1

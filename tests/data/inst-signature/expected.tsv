@@ -2324,6 +2324,7 @@ tests/inst/07-floating-point/fofma_rrrr_rf.S	30	value	0xfff0000000000000	0xFFF00
 tests/inst/07-floating-point/fofma_rrrr_rf.S	31	value	0xffefffffffffffff	0xFFEFFFFFFFFFFFFF	tests/inst/07-floating-point/fofma_rrrr_rf.S:83
 tests/inst/07-floating-point/fofma_rrrr_rf.S	32	value	0xffefffffffffffff	0xFFEFFFFFFFFFFFFF	tests/inst/07-floating-point/fofma_rrrr_rf.S:85
 tests/inst/07-floating-point/fofma_rrrr_rf.S	33	value	0x7fefffffffffffff	0x7FEFFFFFFFFFFFFF	tests/inst/07-floating-point/fofma_rrrr_rf.S:87
+tests/inst/07-floating-point/fofma_rrrr_rf.S	34	value	0x3ff4000000000000	0x3FF4000000000000	tests/inst/07-floating-point/fofma_rrrr_rf.S:91
 tests/inst/07-floating-point/fomax_orrr_rf.S	1	value	0x4004000000000000	0x4004000000000000	tests/inst/07-floating-point/fomax_orrr_rf.S:12
 tests/inst/07-floating-point/fomax_orrr_rf.S	2	value	0x7fefffffffffffff	0x7FEFFFFFFFFFFFFF	tests/inst/07-floating-point/fomax_orrr_rf.S:14
 tests/inst/07-floating-point/fomax_orrr_rf.S	3	value	0x4004000000000000	0x4004000000000000	tests/inst/07-floating-point/fomax_orrr_rf.S:18
@@ -2345,6 +2346,7 @@ tests/inst/07-floating-point/fomax_orrr_rf.S	18	value	0x000fffffffffffff	0x000FF
 tests/inst/07-floating-point/fomax_orrr_rf.S	19	value	0x0000000000000001	0x0000000000000001	tests/inst/07-floating-point/fomax_orrr_rf.S:56
 tests/inst/07-floating-point/fomax_orrr_rf.S	20	value	0x7ff0000000000000	0x7FF0000000000000	tests/inst/07-floating-point/fomax_orrr_rf.S:58
 tests/inst/07-floating-point/fomax_orrr_rf.S	21	value	0x3ff0000000000000	0x3FF0000000000000	tests/inst/07-floating-point/fomax_orrr_rf.S:60
+tests/inst/07-floating-point/fomax_orrr_rf.S	22	value	0x4004000000000000	0x4004000000000000	tests/inst/07-floating-point/fomax_orrr_rf.S:64
 tests/inst/07-floating-point/fomin_orrr_rf.S	1	value	0x3ff8000000000000	0x3FF8000000000000	tests/inst/07-floating-point/fomin_orrr_rf.S:12
 tests/inst/07-floating-point/fomin_orrr_rf.S	2	value	0xffefffffffffffff	0xFFEFFFFFFFFFFFFF	tests/inst/07-floating-point/fomin_orrr_rf.S:14
 tests/inst/07-floating-point/fomin_orrr_rf.S	3	value	0x3ff8000000000000	0x3FF8000000000000	tests/inst/07-floating-point/fomin_orrr_rf.S:18
@@ -2366,6 +2368,7 @@ tests/inst/07-floating-point/fomin_orrr_rf.S	18	value	0x0000000000000001	0x00000
 tests/inst/07-floating-point/fomin_orrr_rf.S	19	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/fomin_orrr_rf.S:56
 tests/inst/07-floating-point/fomin_orrr_rf.S	20	value	0xfff0000000000000	0xFFF0000000000000	tests/inst/07-floating-point/fomin_orrr_rf.S:58
 tests/inst/07-floating-point/fomin_orrr_rf.S	21	value	0x3ff0000000000000	0x3FF0000000000000	tests/inst/07-floating-point/fomin_orrr_rf.S:60
+tests/inst/07-floating-point/fomin_orrr_rf.S	22	value	0xc004000000000000	0xC004000000000000	tests/inst/07-floating-point/fomin_orrr_rf.S:64
 tests/inst/07-floating-point/fomul_orrr_rf.S	1	value	0x400b000000000000	0x400B000000000000	tests/inst/07-floating-point/fomul_orrr_rf.S:12
 tests/inst/07-floating-point/fomul_orrr_rf.S	2	value	0xbff0000000000000	0xBFF0000000000000	tests/inst/07-floating-point/fomul_orrr_rf.S:14
 tests/inst/07-floating-point/fomul_orrr_rf.S	3	value	0x4008000000000000	0x4008000000000000	tests/inst/07-floating-point/fomul_orrr_rf.S:18
@@ -2419,6 +2422,7 @@ tests/inst/07-floating-point/forem_orrr_rf.S	16	value	0x3ff0000000000000	0x3FF00
 tests/inst/07-floating-point/forem_orrr_rf.S	17	value	0x3ff0000000000000	0x3FF0000000000000	tests/inst/07-floating-point/forem_orrr_rf.S:50
 tests/inst/07-floating-point/forem_orrr_rf.S	18	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/forem_orrr_rf.S:54
 tests/inst/07-floating-point/forem_orrr_rf.S	19	value	0x8000000000000000	0x8000000000000000	tests/inst/07-floating-point/forem_orrr_rf.S:56
+tests/inst/07-floating-point/forem_orrr_rf.S	20	value	0x8000000000000000	0x8000000000000000	tests/inst/07-floating-point/forem_orrr_rf.S:60
 tests/inst/07-floating-point/fornd_orri_rf.S	1	value	0x4320000000000000	0x4320000000000000	tests/inst/07-floating-point/fornd_orri_rf.S:13
 tests/inst/07-floating-point/fornd_orri_rf.S	2	value	0xc000000000000000	0xC000000000000000	tests/inst/07-floating-point/fornd_orri_rf.S:15
 tests/inst/07-floating-point/fornd_orri_rf.S	3	value	0x4320000000000000	0x4320000000000000	tests/inst/07-floating-point/fornd_orri_rf.S:19
@@ -2556,6 +2560,7 @@ tests/inst/07-floating-point/fosub_orrr_rf.S	15	value	0x3ff0000000000000	0x3FF00
 tests/inst/07-floating-point/fosub_orrr_rf.S	16	value	0x3fefffffffffffff	0x3FEFFFFFFFFFFFFF	tests/inst/07-floating-point/fosub_orrr_rf.S:46
 tests/inst/07-floating-point/fosub_orrr_rf.S	17	value	0xbfe8000000000000	0xBFE8000000000000	tests/inst/07-floating-point/fosub_orrr_rf.S:50
 tests/inst/07-floating-point/fosub_orrr_rf.S	18	value	0x3fe0000000000000	0x3FE0000000000000	tests/inst/07-floating-point/fosub_orrr_rf.S:52
+tests/inst/07-floating-point/fosub_orrr_rf.S	19	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/fosub_orrr_rf.S:56
 tests/inst/07-floating-point/ft2fo_orri_rf.S	1	value	0x3ff8000000000000	0x3FF8000000000000	tests/inst/07-floating-point/ft2fo_orri_rf.S:10
 tests/inst/07-floating-point/ft2fo_orri_rf.S	2	value	0xc000000000000000	0xC000000000000000	tests/inst/07-floating-point/ft2fo_orri_rf.S:12
 tests/inst/07-floating-point/ft2fo_orri_rf.S	3	value	0x3ff0000000000000	0x3FF0000000000000	tests/inst/07-floating-point/ft2fo_orri_rf.S:14
@@ -2779,6 +2784,7 @@ tests/inst/07-floating-point/ftfma_rrrr_rf.S	28	value	0x000000007fc00000	0x00000
 tests/inst/07-floating-point/ftfma_rrrr_rf.S	29	value	0x0000000000800000	0x0000000000800000	tests/inst/07-floating-point/ftfma_rrrr_rf.S:80
 tests/inst/07-floating-point/ftfma_rrrr_rf.S	30	value	0x00000000007fffff	0x00000000007FFFFF	tests/inst/07-floating-point/ftfma_rrrr_rf.S:82
 tests/inst/07-floating-point/ftfma_rrrr_rf.S	31	value	0x0000000000000002	0x0000000000000002	tests/inst/07-floating-point/ftfma_rrrr_rf.S:84
+tests/inst/07-floating-point/ftfma_rrrr_rf.S	32	value	0x0000000040300000	0x0000000040300000	tests/inst/07-floating-point/ftfma_rrrr_rf.S:88
 tests/inst/07-floating-point/ftmax_orrr_rf.S	1	value	0x0000000040200000	0x0000000040200000	tests/inst/07-floating-point/ftmax_orrr_rf.S:12
 tests/inst/07-floating-point/ftmax_orrr_rf.S	2	value	0x000000007f7fffff	0x000000007F7FFFFF	tests/inst/07-floating-point/ftmax_orrr_rf.S:14
 tests/inst/07-floating-point/ftmax_orrr_rf.S	3	value	0x0000000040200000	0x0000000040200000	tests/inst/07-floating-point/ftmax_orrr_rf.S:18
@@ -2799,6 +2805,7 @@ tests/inst/07-floating-point/ftmax_orrr_rf.S	17	value	0x000000003f800000	0x00000
 tests/inst/07-floating-point/ftmax_orrr_rf.S	18	value	0x00000000007fffff	0x00000000007FFFFF	tests/inst/07-floating-point/ftmax_orrr_rf.S:54
 tests/inst/07-floating-point/ftmax_orrr_rf.S	19	value	0x0000000000000001	0x0000000000000001	tests/inst/07-floating-point/ftmax_orrr_rf.S:56
 tests/inst/07-floating-point/ftmax_orrr_rf.S	20	value	0x000000007f800000	0x000000007F800000	tests/inst/07-floating-point/ftmax_orrr_rf.S:58
+tests/inst/07-floating-point/ftmax_orrr_rf.S	21	value	0x0000000040200000	0x0000000040200000	tests/inst/07-floating-point/ftmax_orrr_rf.S:62
 tests/inst/07-floating-point/ftmin_orrr_rf.S	1	value	0x000000003fc00000	0x000000003FC00000	tests/inst/07-floating-point/ftmin_orrr_rf.S:12
 tests/inst/07-floating-point/ftmin_orrr_rf.S	2	value	0x00000000ff7fffff	0x00000000FF7FFFFF	tests/inst/07-floating-point/ftmin_orrr_rf.S:14
 tests/inst/07-floating-point/ftmin_orrr_rf.S	3	value	0x000000003fc00000	0x000000003FC00000	tests/inst/07-floating-point/ftmin_orrr_rf.S:18
@@ -2819,6 +2826,7 @@ tests/inst/07-floating-point/ftmin_orrr_rf.S	17	value	0x000000003f800000	0x00000
 tests/inst/07-floating-point/ftmin_orrr_rf.S	18	value	0x0000000000000001	0x0000000000000001	tests/inst/07-floating-point/ftmin_orrr_rf.S:54
 tests/inst/07-floating-point/ftmin_orrr_rf.S	19	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/ftmin_orrr_rf.S:56
 tests/inst/07-floating-point/ftmin_orrr_rf.S	20	value	0x00000000ff800000	0x00000000FF800000	tests/inst/07-floating-point/ftmin_orrr_rf.S:58
+tests/inst/07-floating-point/ftmin_orrr_rf.S	21	value	0x00000000c0200000	0x00000000C0200000	tests/inst/07-floating-point/ftmin_orrr_rf.S:62
 tests/inst/07-floating-point/ftmul_orrr_rf.S	1	value	0x0000000040580000	0x0000000040580000	tests/inst/07-floating-point/ftmul_orrr_rf.S:12
 tests/inst/07-floating-point/ftmul_orrr_rf.S	2	value	0x00000000bf800000	0x00000000BF800000	tests/inst/07-floating-point/ftmul_orrr_rf.S:14
 tests/inst/07-floating-point/ftmul_orrr_rf.S	3	value	0x0000000040400000	0x0000000040400000	tests/inst/07-floating-point/ftmul_orrr_rf.S:18
@@ -2872,6 +2880,7 @@ tests/inst/07-floating-point/ftrem_orrr_rf.S	16	value	0x000000003f800000	0x00000
 tests/inst/07-floating-point/ftrem_orrr_rf.S	17	value	0x000000003f800000	0x000000003F800000	tests/inst/07-floating-point/ftrem_orrr_rf.S:50
 tests/inst/07-floating-point/ftrem_orrr_rf.S	18	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/ftrem_orrr_rf.S:54
 tests/inst/07-floating-point/ftrem_orrr_rf.S	19	value	0x0000000080000000	0x0000000080000000	tests/inst/07-floating-point/ftrem_orrr_rf.S:56
+tests/inst/07-floating-point/ftrem_orrr_rf.S	20	value	0x0000000080000000	0x0000000080000000	tests/inst/07-floating-point/ftrem_orrr_rf.S:60
 tests/inst/07-floating-point/ftrnd_orri_rf.S	1	value	0xdeadbeef40000000	0xDEADBEEF40000000	tests/inst/07-floating-point/ftrnd_orri_rf.S:13
 tests/inst/07-floating-point/ftrnd_orri_rf.S	2	value	0xdeadbeefc0000000	0xDEADBEEFC0000000	tests/inst/07-floating-point/ftrnd_orri_rf.S:15
 tests/inst/07-floating-point/ftrnd_orri_rf.S	3	value	0xdeadbeef40000000	0xDEADBEEF40000000	tests/inst/07-floating-point/ftrnd_orri_rf.S:19
@@ -3006,6 +3015,7 @@ tests/inst/07-floating-point/ftsub_orrr_rf.S	15	value	0x000000003f800000	0x00000
 tests/inst/07-floating-point/ftsub_orrr_rf.S	16	value	0x000000003f7fffff	0x000000003F7FFFFF	tests/inst/07-floating-point/ftsub_orrr_rf.S:46
 tests/inst/07-floating-point/ftsub_orrr_rf.S	17	value	0x00000000bf400000	0x00000000BF400000	tests/inst/07-floating-point/ftsub_orrr_rf.S:50
 tests/inst/07-floating-point/ftsub_orrr_rf.S	18	value	0x000000003f000000	0x000000003F000000	tests/inst/07-floating-point/ftsub_orrr_rf.S:52
+tests/inst/07-floating-point/ftsub_orrr_rf.S	19	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/ftsub_orrr_rf.S:56
 tests/inst/07-floating-point/io2fo_orri_rf.S	1	value	0x4008000000000000	0x4008000000000000	tests/inst/07-floating-point/io2fo_orri_rf.S:10
 tests/inst/07-floating-point/io2fo_orri_rf.S	2	value	0x3ff0000000000000	0x3FF0000000000000	tests/inst/07-floating-point/io2fo_orri_rf.S:12
 tests/inst/07-floating-point/io2fo_orri_rf.S	3	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/io2fo_orri_rf.S:14
@@ -3911,6 +3921,7 @@ tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	11	value	0xffffffffffffffff	0xFF
 tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	12	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S:55
 tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	13	value	0x0000000000000008	0x0000000000000008	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S:62
+tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	15	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S:66
 tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	1	value	0x0000000000000008	0x0000000000000008	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	2	value	0x000000000000007f	0x000000000000007F	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	3	value	0x0000000000000003	0x0000000000000003	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:27
@@ -3925,6 +3936,7 @@ tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	11	value	0x0000000000000000	0x00
 tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	12	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:55
 tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	13	value	0x0000000000000008	0x0000000000000008	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:62
+tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	15	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:66
 tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	1	value	0x000000000000002a	0x000000000000002A	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	2	value	0xfffffffffffffffd	0xFFFFFFFFFFFFFFFD	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	3	value	0x000000000000007f	0x000000000000007F	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S:27
@@ -3969,6 +3981,7 @@ tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	11	value	0xffffffffffffffff	0xFF
 tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	12	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S:55
 tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	13	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S:62
+tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	15	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S:66
 tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	1	value	0x0000000000000004	0x0000000000000004	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	2	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	3	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:27
@@ -3983,6 +3996,7 @@ tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	11	value	0x000000000000007f	0x00
 tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	12	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:55
 tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	13	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:62
+tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	15	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:66
 tests/inst/10-arith-logic-byte/rev.b_orri_rd.S	1	value	0x80c4a2e691d5b3f7	0x80C4A2E691D5B3F7	tests/inst/10-arith-logic-byte/rev.b_orri_rd.S:15
 tests/inst/10-arith-logic-byte/rev.b_orri_rd.S	2	value	0x1032547698badcfe	0x1032547698BADCFE	tests/inst/10-arith-logic-byte/rev.b_orri_rd.S:21
 tests/inst/10-arith-logic-byte/rev.b_orri_rd.S	3	value	0x0000000000000080	0x0000000000000080	tests/inst/10-arith-logic-byte/rev.b_orri_rd.S:25
