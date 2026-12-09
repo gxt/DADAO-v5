@@ -49,12 +49,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-gem5-002 | 2026-12-09 11:54 | 16–24 h | gem5 FS cfx_blk（Vast）：寄存器面/DMA/中断/探针，与 QEMU 同语义 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-gem5-002 | 2026-12-09 13:09 | gem5 FS cfx_blk（Vast）：寄存器面/DMA/中断/探针，与 QEMU 同语义 |
 | m23-qemu-001 | 2026-12-09 11:30 | QEMU cfx_blk（Vast）：INFO/READ/WRITE/FLUSH、DMA、cg16 中断、探针 |
 | m23-spec-002 | 2026-12-09 11:30 | DADAO-12 §5.4 补测试机 escape 例外注记（Tiny 未实现 cfx ⇒ ILLI） |
 | m23-gem5-001 | 2026-12-09 09:24 | gem5 生成物刷新：cfx_alloc.inc/decode-assertions 随 cfxha 33 分配重生成 |
