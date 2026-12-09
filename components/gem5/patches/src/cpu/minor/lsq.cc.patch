@@ -1,0 +1,66 @@
+diff --git a/src/cpu/minor/lsq.cc b/src/cpu/minor/lsq.cc
+index 4b31b26..b32d6fa 100644
+--- a/src/cpu/minor/lsq.cc
++++ b/src/cpu/minor/lsq.cc
+@@ -37,6 +37,8 @@
+ 
+ #include "cpu/minor/lsq.hh"
+ 
++#include <algorithm>
++#include <cstring>
+ #include <iomanip>
+ #include <sstream>
+ 
+@@ -1669,6 +1671,52 @@ LSQ::pushFailedRequest(MinorDynInstPtr inst)
+     requests.push(request);
+ }
+ 
++void
++LSQ::overlayPendingStores(Addr addr, uint8_t *data, size_t size,
++                          ThreadID tid) const
++{
++    auto overlay = [&](LSQRequestPtr request) {
++        if (request == nullptr || request->isLoad || request->skipped)
++            return;
++        if (!request->inst || request->inst->id.threadId != tid)
++            return;
++        if (request->request == nullptr ||
++            !request->request->hasPaddr() ||
++            request->request->isCacheMaintenance() ||
++            request->request->isAtomic())
++            return;
++        if (request->packet != nullptr && request->packet->isError())
++            return;
++
++        /* The payload moves into the packet once it is built. */
++        const uint8_t *store_data = request->packet != nullptr
++            ? request->packet->getConstPtr<uint8_t>()
++            : request->data;
++        if (store_data == nullptr)
++            return;
++
++        const Addr store_addr = request->request->getPaddr();
++        const uint64_t store_size = request->request->getSize();
++        const Addr lo = std::max(addr, store_addr);
++        const Addr hi = std::min(addr + size, store_addr + store_size);
++        if (lo < hi) {
++            std::memcpy(data + (lo - addr),
++                        store_data + (lo - store_addr), hi - lo);
++        }
++    };
++
++    /* Oldest first: committed stores in the store buffer, then stores on
++     * their way there, then requests not yet at the head of the queue.
++     * Overlaying in that order lets a younger store win, as program order
++     * requires. */
++    for (const auto &request : storeBuffer.slots)
++        overlay(request);
++    for (const auto &request : transfers.elements())
++        overlay(request);
++    for (const auto &request : requests.elements())
++        overlay(request);
++}
++
+ void
+ LSQ::minorTrace() const
+ {

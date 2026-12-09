@@ -1,0 +1,21 @@
+diff --git a/src/cpu/minor/lsq.hh b/src/cpu/minor/lsq.hh
+index e30a615..15d1294 100644
+--- a/src/cpu/minor/lsq.hh
++++ b/src/cpu/minor/lsq.hh
+@@ -730,6 +730,16 @@ class LSQ : public Named
+     /** Return the raw-bindable port */
+     MinorCPU::MinorCPUPort &getDcachePort() { return dcachePort; }
+ 
++    /** Overlay the data of every executed-but-not-yet-written-back store
++     *  of thread `tid` onto `data`, for the bytes that overlap the physical
++     *  range [addr, addr + size).  Queues are visited oldest first so a
++     *  later store wins, matching program order.  A functional access
++     *  through the port only sees memory (and, with caches, dirty lines);
++     *  an in-order pipeline's requests/transfers/store buffer are invisible
++     *  to it and this is the visibility bridge for them. */
++    void overlayPendingStores(Addr addr, uint8_t *data, size_t size,
++                              ThreadID tid) const;
++
+     void minorTrace() const;
+ };
+ 

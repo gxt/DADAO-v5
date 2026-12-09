@@ -103,8 +103,14 @@ src/base/loader/elf_object.hh.patch
 src/base/loader/object_file.cc.patch
 src/base/loader/object_file.hh.patch
 src/cpu/minor/BaseMinorCPU.py.patch
+src/cpu/minor/buffers.hh.patch
+src/cpu/minor/cpu.cc.patch
+src/cpu/minor/cpu.hh.patch
 src/cpu/minor/fetch2.cc.patch
 src/cpu/minor/fetch2.hh.patch
+src/cpu/minor/lsq.cc.patch
+src/cpu/minor/lsq.hh.patch
+src/cpu/minor/pipeline.hh.patch
 src/cpu/simple/AtomicSimpleCPU.py.patch
 src/cpu/simple/timing.cc.patch
 src/cpu/simple/timing.hh.patch

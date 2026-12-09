@@ -1,0 +1,19 @@
+diff --git a/src/cpu/minor/buffers.hh b/src/cpu/minor/buffers.hh
+index e461a5c..db12dde 100644
+--- a/src/cpu/minor/buffers.hh
++++ b/src/cpu/minor/buffers.hh
+@@ -507,6 +507,14 @@ class Queue : public Named, public Reservable
+     /** Is the queue empty? */
+     bool empty() const { return queue.empty(); }
+ 
++    /** Read-only view of the queued elements, oldest first.  Needed by
++     *  functional accesses that must observe requests still in flight. */
++    const std::deque<ElemType> &
++    elements() const
++    {
++        return queue;
++    }
++
+     void
+     minorTrace() const
+     {

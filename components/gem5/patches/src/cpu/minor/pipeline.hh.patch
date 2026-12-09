@@ -1,0 +1,15 @@
+diff --git a/src/cpu/minor/pipeline.hh b/src/cpu/minor/pipeline.hh
+index b1c85e3..22914bd 100644
+--- a/src/cpu/minor/pipeline.hh
++++ b/src/cpu/minor/pipeline.hh
+@@ -137,6 +137,10 @@ class Pipeline : public Ticked
+     /** Return the DcachePort belonging to Execute for the CPU */
+     MinorCPU::MinorCPUPort &getDataPort();
+ 
++    /** Access the Execute stage (e.g. for a functional read that must also
++     *  observe requests still in its load/store queue). */
++    Execute &getExecute() { return execute; }
++
+     /** To give the activity recorder to the CPU */
+     MinorActivityRecorder *getActivityRecorder() { return &activityRecorder; }
+ };

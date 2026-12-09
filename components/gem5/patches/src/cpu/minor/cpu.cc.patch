@@ -1,0 +1,19 @@
+diff --git a/src/cpu/minor/cpu.cc b/src/cpu/minor/cpu.cc
+index 2e554aa..0585a27 100644
+--- a/src/cpu/minor/cpu.cc
++++ b/src/cpu/minor/cpu.cc
+@@ -309,6 +309,14 @@ MinorCPU::getDataPort()
+     return pipeline->getDataPort();
+ }
+ 
++void
++MinorCPU::overlayExecutedStores(Addr paddr, uint8_t *data, size_t size,
++                                ThreadID tid) const
++{
++    pipeline->getExecute().getLSQ().overlayPendingStores(
++            paddr, data, size, tid);
++}
++
+ Counter
+ MinorCPU::totalInsts() const
+ {

@@ -1,0 +1,20 @@
+diff --git a/src/cpu/minor/cpu.hh b/src/cpu/minor/cpu.hh
+index 2d31dbb..649dabb 100644
+--- a/src/cpu/minor/cpu.hh
++++ b/src/cpu/minor/cpu.hh
+@@ -131,6 +131,15 @@ class MinorCPU : public BaseCPU
+ 
+     ~MinorCPU();
+ 
++    /** Overlay every store this CPU has executed but not yet written back
++     *  onto a functional read of the physical range [paddr, paddr+size).
++     *  A plain functional access only reaches memory/caches; the in-order
++     *  pipeline keeps executed stores in its LSQ until they are committed
++     *  and issued, so callers that need program-order visibility (e.g. an
++     *  in-core semihosting call) must go through this hook. */
++    void overlayExecutedStores(Addr paddr, uint8_t *data, size_t size,
++                               ThreadID tid) const;
++
+   public:
+     /** Starting, waking and initialisation */
+     void init() override;

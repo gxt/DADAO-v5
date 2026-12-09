@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/semihosting.hh b/src/arch/dadao/semihosting.hh
 new file mode 100644
-index 0000000..8b6cfc0
+index 0000000..ddcaa06
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.hh
-@@ -0,0 +1,283 @@
+@@ -0,0 +1,338 @@
 +// DADAO FS semihosting (Kaiwu-Tiny): the DADAO ISA adaptor over gem5's
 +// generic BaseSemihosting.
 +//
@@ -27,6 +27,7 @@ index 0000000..8b6cfc0
 +#include "arch/generic/semihosting.hh"
 +#include "base/bitfield.hh"
 +#include "cpu/base.hh"
++#include "cpu/minor/cpu.hh"
 +#include "mem/port.hh"
 +#include "mem/translating_port_proxy.hh"
 +#include "params/DadaoSemihosting.hh"
@@ -38,6 +39,38 @@ index 0000000..8b6cfc0
 +
 +namespace DadaoISA
 +{
++
++// Functional-access proxy for the Minor in-order pipeline.  A functional
++// read through the CPU's data port reaches memory (and, with caches, a dirty
++// line), but an executed store only leaves the pipeline's load/store queue
++// when it commits and is issued.  The guest stores semihosting arguments
++// right before the trap, so the plain proxy reads a stale parameter block.
++// Overlaying the queued stores on every read restores the program-order view
++// the guest expects; writes/memsets are unchanged.
++class SemihostingPendingStoreProxy : public PortProxy
++{
++  public:
++    SemihostingPendingStoreProxy(ThreadContext *tc,
++                                 const MinorCPU &cpu,
++                                 Addr cache_line_size) :
++        PortProxy(tc, cache_line_size), cpu(cpu),
++        tid(static_cast<ThreadID>(tc->threadId()))
++    {}
++
++    bool
++    tryReadBlob(Addr addr, void *p, uint64_t size) const override
++    {
++        if (!PortProxy::tryReadBlob(addr, p, size))
++            return false;
++        cpu.overlayExecutedStores(addr, static_cast<uint8_t *>(p), size,
++                                  tid);
++        return true;
++    }
++
++  private:
++    const MinorCPU &cpu;
++    const ThreadID tid;
++};
 +
 +class Semihosting : public BaseSemihosting
 +{
@@ -132,6 +165,28 @@ index 0000000..8b6cfc0
 +        // address the PA directly, never through a page-table walk.
 +        System *system = tc->getSystemPtr();
 +        if (dynamic_cast<FsWorkload *>(system->workload) != nullptr) {
++            // An in-order pipeline (Minor) has executed the guest stores
++            // that set up this call but not yet written them back; the
++            // queued stores are invisible to a functional read, so use the
++            // overlay proxy for every Minor CPU.  It reads through the CPU's
++            // own data port (which also sees dirty cache lines when the
++            // classic L1s are wired) without translating, as the contract
++            // requires for the PA service pointers.
++            auto *minor = dynamic_cast<MinorCPU *>(tc->getCpuPtr());
++            if (minor != nullptr) {
++                static std::unique_ptr<PortProxy> proxy;
++                static const MinorCPU *proxy_cpu = nullptr;
++                static ThreadID proxy_tid = 0;
++                const ThreadID tid = static_cast<ThreadID>(tc->threadId());
++                if (!proxy || proxy_cpu != minor || proxy_tid != tid) {
++                    proxy.reset(new SemihostingPendingStoreProxy(
++                            tc, *minor, system->cacheLineSize()));
++                    proxy_cpu = minor;
++                    proxy_tid = tid;
++                }
++                return *proxy;
++            }
++
 +            // With the classic L1 D cache wired (cache-model=on) a guest
 +            // store is architecturally complete while its line may still be
 +            // dirty in the cache.  The CPU's own data port is the only
