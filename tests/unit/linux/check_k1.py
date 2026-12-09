@@ -33,7 +33,7 @@ restoring it: ``cp`` + md5):
 
   K1  incremental build: ``make_vmlinux.py`` rc 0 (``--no-build`` skips)
   K2  ELF: ``e_entry == kernel_base`` (the contract's entry VA)
-  K3  BootROM header: index-table magic/version/count; exactly one entry per
+  K3  BootROM layout: sidecar boot_magic == power trap magic; one flat segment per
       stage, types ordered hmon < smon; the reset vector sits in the power
       window (``reset_pc == bootrom_base + size - 64 KiB``) and that window is
       not blank -- i.e. the power stage is the code at reset
@@ -100,6 +100,7 @@ import contextlib
 import hashlib
 import importlib.util
 import io
+import json
 import os
 import re
 import shutil
@@ -127,16 +128,11 @@ sys.path.insert(0, str(_REPO / "tools" / "testcases" / "lib"))
 import machine_profile                             # noqa: E402
 
 PROFILE = "vast"
-BOOTROM_MAGIC = 0x44424F54            # tests/ee-vast/*_vast.*, image index table
 POWER_WINDOW = 0x10000                # spec/Kaiwu §1: last 64 KiB = reset
-#: 64 KiB BootROM image index-table offset.  Truth source =
-#: tools/testcases/arch/build_step5_bootrom.py::TABLE_OFF (0xE000, m20-spec-003);
-#: reuse k0_boot_probe's shared import instead of a second literal here.
-TABLE_OFF = k0.TABLE_OFF
-#: BootROM index types (spec/Kaiwu §6.3): 1 = hmon, 2 = smon.
-STAGE_TYPES = {1: "hmon", 2: "smon"}
-#: Monitor SRAM windows (spec/Kaiwu §1.1): the image index table names the
-#: ELF each stage is loaded from; power copies them here before the handover.
+#: Stage order in the flat image (spec/Kaiwu §6.1): power, hmon, smon.
+STAGE_NAMES = ("power", "hmon", "smon")
+#: Monitor SRAM windows (spec/Kaiwu §1.1): power copies the flat segments here
+#: before the handover; the builder layout sidecar carries the entry address.
 SPEC_SRAM = {"hmon": 0x0FFF_0000_0000, "smon": 0x0BFF_0000_0000}
 
 #: The image this gate boots: the K1 stop is on and every other milestone
@@ -238,33 +234,48 @@ class Report:
 # ---------------------------------------------------------------------------
 
 def bootrom_table(path: Path) -> dict:
-    """Parse the image index table of a BootROM image (build_step5 format).
+    """Read the builder layout sidecar of a flat BootROM image.
 
-    The table lives at ``TABLE_OFF`` in the 64 KiB BootROM (build_step5 layout),
-    not at image offset 0; a wrong magic is reported explicitly (expected vs
-    actual) instead of surfacing as a ``struct.error`` traceback.
+    m22-testcases-001: the image has no index table.  ``build_step5_bootrom.py``
+    writes ``<image>.layout.json`` next to the image; this gate cross-checks it
+    against the actual bytes (power at offset 0, 8-byte aligned contiguous
+    segments, boot_magic = the power handoff trap immediate).
     """
     img = Path(path).read_bytes()
-    if len(img) < TABLE_OFF + 16:
+    meta_path = Path(os.path.splitext(str(path))[0] + ".layout.json")
+    try:
+        meta = json.loads(meta_path.read_text())
+    except OSError:
         raise SystemExit(
-            f"check_k1: {path} is {len(img)} B, too short for the 16-byte "
-            f"index-table header at {TABLE_OFF:#x}")
-    magic, version, count, boot_magic, reserved = struct.unpack_from(
-        ">IHHII", img, TABLE_OFF)
-    if magic != BOOTROM_MAGIC:
-        raise SystemExit(
-            f"check_k1: {path}: no BootROM index table at {TABLE_OFF:#x}: "
-            f"expected magic {BOOTROM_MAGIC:#010x}, got {magic:#010x}")
+            f"check_k1: {path}: missing layout sidecar {meta_path}")
+    segs = meta.get("segments", {})
+    missing = [n for n in STAGE_NAMES if n not in segs]
+    if missing:
+        raise SystemExit(f"check_k1: {path}: layout missing segments {missing}")
     entries = []
-    for index in range(count):
-        base = TABLE_OFF + 16 + index * 32
-        typ, flags, offset, size = struct.unpack_from(">IIQQ", img, base)
-        (elf_entry,) = struct.unpack_from(">Q", img, offset + 24)
-        entries.append({"type": typ, "flags": flags, "offset": offset,
-                        "size": size, "entry": elf_entry})
-    return {"magic": magic, "version": version, "count": count,
-            "boot_magic": boot_magic, "reserved": reserved,
-            "entries": entries, "image": img}
+    end = 0
+    for name in STAGE_NAMES:
+        seg = segs[name]
+        off, size = seg["offset"], seg["size"]
+        if off % 8 or size % 8 or off != end:
+            raise SystemExit(
+                f"check_k1: {path}: {name} offset/size not 8-byte aligned or "
+                f"not contiguous (offset={off:#x}, size={size:#x}, expected "
+                f"{end:#x})")
+        if off + size > len(img):
+            raise SystemExit(f"check_k1: {path}: {name} runs past the image")
+        entries.append({"type": name, "offset": off, "size": size,
+                        "entry": seg.get("entry")})
+        end = off + size
+    # The power handoff trap immediate must equal the sidecar boot_magic.
+    trap_imm = None
+    for off in range(0, segs["power"]["size"] - 3, 4):
+        w = struct.unpack_from(">I", img, off)[0]
+        if (w >> 24) == 0x7F and ((w >> 18) & 0x3F) == 3 and (w & 0x3FFFF) < 0x3FF00:
+            trap_imm = w & 0x3FFFF
+            break
+    return {"boot_magic": meta.get("boot_magic"), "trap_magic": trap_imm,
+            "entries": entries, "image": img, "meta": meta}
 
 
 @dataclass
@@ -755,26 +766,24 @@ def check_all(ctx: Ctx, rc: int, text: str, cmd: list[str], rep: Report) -> None
 
     # ── K3/K4: the firmware stage order is a property of the image ───────
     table = bootrom_table(ctx.bootrom)
-    rep.check("K3", "BootROM index-table magic", hex(BOOTROM_MAGIC),
-              hex(table["magic"]))
-    rep.check("K3", "index-table 条目数（每阶段一条）", len(STAGE_TYPES),
-              table["count"])
-    rep.check("K3", "条目类型（顺序 hmon<smon，各出现一次）",
-              sorted(STAGE_TYPES), [e["type"] for e in table["entries"]])
-    rep.check("K3", "复位向量落在 power 窗口起点（bootrom_base + size - 64 KiB）",
-              hex(ctx.profile["bootrom_base"] + ctx.profile["bootrom_size"]
-                  - POWER_WINDOW),
-              hex(ctx.profile.reset_pc))
-    reset_offset = ctx.profile.reset_pc - ctx.profile["bootrom_base"]
-    power_window = table["image"][reset_offset:reset_offset + POWER_WINDOW]
-    rep.check("K3", "power 窗口非空（复位处真的有代码）", True,
-              any(power_window))
+    rep.check("K3", "BootROM layout sidecar boot_magic == power trap magic",
+              hex(table["boot_magic"]), hex(table["trap_magic"]))
+    rep.check("K3", "flat 段顺序（power, hmon, smon）", list(STAGE_NAMES),
+              [e["type"] for e in table["entries"]])
+    rep.check("K3", "复位向量 = BootROM 起始（镜像偏移 0）",
+              hex(ctx.profile.reset_pc),
+              hex(ctx.profile["bootrom_base"]
+                  + table["entries"][0]["offset"]))
+    rep.check("K3", "power 段非空（复位处真的有代码）", True,
+              any(table["image"][:table["entries"][0]["size"]]))
     for entry in table["entries"]:
-        stage = STAGE_TYPES[entry["type"]]
+        if entry["type"] == "power":
+            continue
+        stage = entry["type"]
         window = SPEC_SRAM[stage]
         rep.check("K4", f"{stage} 入口落在 {stage} SRAM 内（spec/Kaiwu §1.1）",
                   True, window <= entry["entry"] < window + 0x10000)
-        rep.check("K4", f"{stage} ELF 在镜像内（offset+size 不越界）", True,
+        rep.check("K4", f"{stage} 段在镜像内（offset+size 不越界）", True,
                   entry["offset"] + entry["size"] <= len(table["image"]))
 
     # ── K5: the guest stopped by itself ─────────────────────────────────
@@ -1142,19 +1151,28 @@ def run_selfcheck(qemu: str, bootrom: Path) -> int:
 
     rom = SCRATCH / "selfcheck-bootrom.bin"
     rom.write_bytes(bootrom.read_bytes())
+    shutil.copy2(os.path.splitext(str(bootrom))[0] + ".layout.json",
+                 os.path.splitext(str(rom))[0] + ".layout.json")
     rom_raw = bytearray(rom.read_bytes())
-    rom_raw[TABLE_OFF:TABLE_OFF + 4] = b"\xde\xad\xbe\xef"
+    # change the power handoff magic; the sidecar still says 0x30001 => K3 red
+    psize = json.loads(open(os.path.splitext(str(bootrom))[0]
+                            + ".layout.json").read())["segments"]["power"]["size"]
+    for off in range(0, psize - 3, 4):
+        w = struct.unpack_from(">I", rom_raw, off)[0]
+        if (w >> 24) == 0x7F and ((w >> 18) & 0x3F) == 3 and (w & 0x3FFFF) < 0x3FF00:
+            struct.pack_into(">I", rom_raw, off, (w & ~0x3FFFF) | 0x30002)
+            break
     rom.write_bytes(bytes(rom_raw))
     if not flipped("K3", build_ctx(kernel, qemu, rom), rc, text):
         bad += 1
 
     rom2 = SCRATCH / "selfcheck-bootrom2.bin"
     rom2.write_bytes(bootrom.read_bytes())
-    raw2 = bytearray(rom2.read_bytes())
-    # entry 0 (hmon): move e_entry of the hmon ELF out of its SRAM window
-    (offset,) = struct.unpack_from(">Q", raw2, TABLE_OFF + 16 + 8)
-    raw2[offset + 24:offset + 32] = (0xDEAD_0000).to_bytes(8, "big")
-    rom2.write_bytes(bytes(raw2))
+    meta2 = json.loads(open(os.path.splitext(str(bootrom))[0]
+                            + ".layout.json").read())
+    meta2["segments"]["hmon"]["entry"] = 0xDEAD_0000
+    with open(os.path.splitext(str(rom2))[0] + ".layout.json", "w") as fh:
+        json.dump(meta2, fh)
     if not flipped("K4", build_ctx(kernel, qemu, rom2), rc, text):
         bad += 1
 

@@ -8,14 +8,15 @@
 @@     table belongs to smon alone (`PTBR = 0` is smon's write);
 @@   * it does NOT touch the boot info page — the host loader writes it and
 @@     power/hmon/smon only read it (spec/Kaiwu);
-@@   * it loads the smon ELF (image index table type 2) into smon SRAM with the
-@@     shared ROM `elf_loader`, programs cfx_smon's hypv vector/switch mode and
-@@     opens exactly the supv permissions smon needs, then traps into smon.
+@@   * it copies the smon flat segment from BootROM to smon SRAM using the
+@@     build-time constants (SMON_OFF / SMON_SIZE / SMON_TARGET, injected by
+@@     `build_step5_bootrom.py` with --defsym), programs cfx_smon's hypv
+@@     vector/switch mode and opens exactly the supv permissions smon needs,
+@@     then traps into smon.  No image table / ELF parsing.
 @@
-@@ Failure codes (task, unchanged step5 values): image index table 0xB1/0xB2/
-@@ 0xB6, smon ELF 0xB3-0xB5, trap cause / boot magic mismatch 0xB8.  Every
-@@ failure is a semihosting SYS_EXIT (block in hmon SRAM) and never traps into
-@@ smon: a half-initialised chain must not hand over.
+@@ Failure codes: trap cause / boot magic mismatch 0xB8.  Every failure is a
+@@ semihosting SYS_EXIT (block in hmon SRAM) and never traps into smon: a
+@@ half-initialised chain must not hand over.
 @@
 @@ Test-only negative variants (`--defsym SMON_NEG_CASE=1|2`) DMA-patch one
 @@ boot info field right before the smon trap so the probe can prove smon's
@@ -23,6 +24,18 @@
 @@ assembled with SMON_NEG_CASE=0: the block expands to nothing.
 
 	.include "tests/shared/asm/machine-vast.inc"
+
+@@ Build-time segment constants (spec/Kaiwu §6.1); the builder injects the
+@@ computed values, the defaults keep a standalone build buildable.
+	.ifndef	SMON_OFF
+	.equ	SMON_OFF, 0
+	.endif
+	.ifndef	SMON_SIZE
+	.equ	SMON_SIZE, 0
+	.endif
+	.ifndef	SMON_TARGET
+	.equ	SMON_TARGET, SMON_BASE + 0x2000
+	.endif
 
 	.ifndef	SMON_NEG_CASE
 	.equ	SMON_NEG_CASE, 0
@@ -63,19 +76,21 @@ _start:
 	cmp.uo	rd8, rd6, rd7
 	br.nz	{rd8}?, [rb0, hmon_exit_b8]
 
-	@@ --- 2. look up the smon image (type 2) in the BootROM table ---
-	set.rd rd1, 0x0000000000000002
-	set.rb rb9, RESET_PC + 0x2000	@@ rom_validate_table (shared)
-	call	[rb9, rd0, 0]
-	br.nz	{rd8}?, [rb0, hmon_exit_rd8]
+	@@ --- 2. copy the smon flat segment (build-time constants; 8-byte ld/st) ---
+	set.rb rb6, RESET_PC + SMON_OFF
+	set.rb rb7, SMON_TARGET
+	set.rd rd3, SMON_SIZE
+	shr.uo rd5, rd3, 3
+hmon_copy_smon:
+	ld.o	rd6, [rb6, 0]
+	st.o	rd6, [rb7, 0]
+	add.si	rb6, 8
+	add.si	rb7, 8
+	add.si	rd5, -1
+	br.nz	{rd5}?, [rb0, hmon_copy_smon]
 
-	@@ --- 3. load the smon ELF into smon SRAM (0x0bff_0000_0000) ---
-	set.rb rb2, SMON_BASE
-	set.rb rb9, RESET_PC + 0x2400	@@ elf_loader (shared)
-	call	[rb9, rd0, 0]
-	br.nz	{rd8}?, [rb0, hmon_exit_rd8]
-
-	@@ --- 4. cfx_smon: hypv vector = smon e_entry, switch mode = supv (2) ---
+	@@ --- 3. cfx_smon: hypv vector = smon entry, switch mode = supv (2) ---
+	set.rd rd5, SMON_TARGET
 	cfx2rc	cfx_smon, cg3, rc15, rd5		@@ hypv_excp_vector（原 rc10）
 	set.rd rd6, 0x0000000000000002
 	cfx2rc	cfx_smon, cg3, rc14, rd6		@@ hypv_switch_run_mode（原 rc8）
@@ -137,11 +152,9 @@ _start:
 	@@
 	@@ Only cfx this machine implements are listed.  `spec/Kaiwu §「测试机 cfx
 	@@ 实现范围（按 profile）」` fixes the Kaiwu-Vast set at
-	@@ cfx0/2/3/4/5/15/32/33/61/62/63; cfx34–60 are reserved and cfx5 is the
+	@@ cfx0/2/3/4/5/15/32/61/62/63; cfx33/34 are reserved and cfx5 is the
 	@@ cache.  cfx15 (hart) and cfx62 (time) are the K2 time sources this
-	@@ machine implements (`spec/DADAO-12`/) and are opened below.  cfx33
-	@@ (`cfx_blk`, SEE 0.8.5-rc / ADR-0070) is the M23 kernel block-device
-	@@ face (`spec/DADAO-12 §4.12`); its supv row is opened below too.
+	@@ machine implements (`spec/DADAO-12`/) and are opened below.
 	@@ cfx61 is the UART register face, but it is **not** opened here: the
 	@@ current engine routes every cfx_uart register access through its UART
 	@@ face and rejects the shared cg0–cg7 permission writes with CFXREG, so
@@ -166,9 +179,6 @@ _start:
 	OPEN_SUPV_REGS cfx_hart
 	OPEN_SUPV_REGS cfx_time
 	.endif
-	@@ M23 (m23-testcases-003): the kernel's block driver (m23-linux-001) reads
-	@@ cfx_blk (`spec/DADAO-12 §4.12`); hand its supv row to smon as well.
-	OPEN_SUPV_REGS cfx_blk
 	OPEN_SUPV_REGS cfx_power
 	.endif
 

@@ -12,7 +12,7 @@
 @@ Structure:
 @@
 @@   BootROM (0xffff_ffff_0000, power/cfx63) — shared firmware power stub:
-@@     * validates the image index table, copies the hmon code into the hmon
+@@     * uses the build-time HMON_OFF/HMON_SIZE copy, copies the hmon code into the hmon
 @@       SRAM, writes the default return address (data page +0x18), `trap
 @@       cfx_hmon, 0x30001`
 @@     * jumps to the fixed application entry after the hmon escape

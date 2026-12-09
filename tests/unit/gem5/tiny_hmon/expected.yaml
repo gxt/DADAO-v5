@@ -31,7 +31,7 @@ profile:
   signature_size: 0x800
   exit_block: 0xFFFF_FF00_0030
   image_window: 0x3_2000
-  # spec/Kaiwu: the image index table's boot_magic, patched by the
+  # spec/Kaiwu: the build-time boot_magic, patched by the
   # builder into the power stub's `trap cfx_hmon, <boot_magic>`.
   boot_magic: 0x30001
 
@@ -69,14 +69,17 @@ profile:
 # m19-chipyard-036 (2026-12-05): the re-arm branch also clears rd/rb/rf and
 # restores cfx_power/hmon control registers to their reset values (hmon via
 # the +0x78 request-word hook); the cause records are unchanged.
-shared_bootrom_md5: b7bbee6ee42e2533bb53289667ead0e7
+# m22-testcases-001 (2026-12-09): the BootROM lost its段表; the
+# image is now power+hmon flat segments at 8-byte aligned build-time offsets
+# (power 1080 B, hmon 1568 B) and power copies hmon by --defsym constants.
+shared_bootrom_md5: 849d69c5b6a44c80c543f8b05e96c871
 
 # Not yet executable in this task:
 #   * chipyard: regenerate resources/dadao/bootrom/bootrom.tiny.hex from the
 #     new builder output (the checked-in hex still has the old handler);
 #     tracked by m12-chipyard-028, not by this gem5 case.
 records:
-  # 0: power -> hmon handover (CFXTRAP + table boot_magic).  The shared
+  # 0: power -> hmon handover (CFXTRAP + build-time boot_magic).  The shared
   # handler saved the hand-over cause registers and escaped through power's
   # return slot; the IP is the shared power stub's trap instruction and the
   # return slot is the instruction after it.

@@ -5,8 +5,9 @@
  * 规范：spec/Kaiwu「镜像布局」。power 段链接在复位向量
  * 0xffff_ffff_0000（镜像偏移 0x0000），上限 2 KiB（0x800）；超限是链接期
  * 错误（「构建器须以链接断言/构建期检查强制上述上限」）。8 KiB BootROM 的
- * 其余部分（hmon 源段 0x0800 / 保留区 / 表 0x1F00）由
- * `tools/testcases/arch/build_tiny_bootrom.py` 拼装，不在本脚本内。
+ * hmon 源段紧随 power 段、按 8 字节对齐；其偏移/大小由
+ * `tools/testcases/arch/build_tiny_bootrom.py` 计算并以 --defsym 注入，
+ * 不在本脚本内冻结。
  */
 
 ENTRY(_start)

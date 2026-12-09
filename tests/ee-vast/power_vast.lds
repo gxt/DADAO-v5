@@ -1,14 +1,11 @@
 /*
- * power.lds — INTEG-046t step5 BootROM power flat segment
+ * power.lds — step5 BootROM power flat segment
  *
- * m20-testcases-028: Vast 64 KiB BootROM (contracts/machine.yaml).  The power
+ * m22-testcases-001: Vast 64 KiB BootROM (contracts/machine.yaml).  The power
  * stage starts the image (offset 0) and is linked at the reset vector
- * (RESET_PC = 0xffff_ffff_0000 = BOOTROM_BASE).  The image builder packs the
- * flat bytes at image offset 0; the hmon ELF follows at the fixed offset
- * 0x2800 (m20-chipyard-004), so the power segment must stay within that area.
- *
- * Shared routines are placed at fixed offsets so hmon can call them by
- * absolute address (RESET_PC + 0x2000 / + 0x2400).
+ * (RESET_PC = 0xffff_ffff_0000 = BOOTROM_BASE).  The image builder places the
+ * hmon/smon flat segments at the next 8-byte aligned offsets after this
+ * segment, so no fixed image offset is asserted here.
  */
 
 ENTRY(_start)
@@ -31,11 +28,5 @@ SECTIONS
     *(.note.GNU-stack)
   }
 
-  ASSERT(rom_validate_table == ORIGIN(ROM) + 0x2000,
-         "step5: rom_validate_table must be at ROM offset 0x2000")
-  ASSERT(elf_loader == ORIGIN(ROM) + 0x2400,
-         "step5: elf_loader must be at ROM offset 0x2400")
-  /* The hmon payload starts at image offset 0x2800 (m20-chipyard-004). */
-  ASSERT(SIZEOF(.text) <= 0x2800,
-         "step5 power exceeds its 10 KiB image area (hmon starts at 0x2800)")
+  ASSERT(SIZEOF(.text) <= LENGTH(ROM), "step5 power exceeds the 64 KiB BootROM")
 }

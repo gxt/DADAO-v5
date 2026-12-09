@@ -126,13 +126,11 @@ def hmon_layout_words(bld):
         HMON_BODY: _ldst(ST_O_RB, rb63, 0,
                          page + bld.HMON_SLOT_RB63 - HMON_BODY),
         HMON_BODY + 0x0C: _ldst(ST_O_RD, rd63, rb63, bld.HMON_SLOT_RD63),
-        HMON_BODY + 0x14: _ldst(ST_O_RD, rd63, rb63, bld.HMON_SLOT_CAUSE_ID),
-        HMON_BODY + 0x1C: _ldst(ST_O_RD, rd63, rb63, bld.HMON_SLOT_CAUSE_IP),
-        HMON_BODY + 0x24: _ldst(ST_O_RD, rd63, rb63, bld.HMON_SLOT_CAUSE_INFO),
-        HMON_BODY + 0x2C: _ldst(ST_O_RD, rd63, rb63, bld.HMON_SLOT_ENTRY_MASK),
-        HMON_BODY + 0x30: _ldst(LD_O_RD, rd63, rb63, bld.HMON_SLOT_RETURN),
-        HMON_BODY + 0x38: _ldst(LD_O_RD, rd63, rb63, bld.HMON_SLOT_RD63),
-        HMON_BODY + 0x3C: _ldst(LD_O_RB, rb63, rb63, bld.HMON_SLOT_RB63),
+        HMON_BODY + 0x10: _ldst(ST_O_RD, 8, rb63, bld.HMON_SLOT_RD8),
+        0x600: _ldst(ST_O_RD, rd63, rb63, bld.HMON_SLOT_ENTRY_MASK),
+        0x608: _ldst(LD_O_RD, rd63, rb63, bld.HMON_SLOT_RETURN),
+        0x610: _ldst(LD_O_RD, rd63, rb63, bld.HMON_SLOT_RD63),
+        0x614: _ldst(LD_O_RB, rb63, rb63, bld.HMON_SLOT_RB63),
     }
 PASS_EXIT = 0x21
 # spec/Kaiwu、DADAO-13： hmon SRAM base == initial exception
@@ -171,11 +169,12 @@ def load_builder():
     return mod
 
 
-def assemble(tc, src, obj, includes):
+def assemble(tc, src, obj, includes, defs=()):
     cmd = [os.path.join(tc, "llvm-mc"), "--triple=dadao-unknown-elf",
            "-filetype=obj"]
     for inc in includes:
         cmd += ["-I", inc]
+    cmd += list(defs)
     cmd += [src, "-o", obj]
     r = run(cmd)
     if r.returncode != 0:
@@ -209,31 +208,36 @@ def symbols(tc, elf):
 
 
 def build_firmware(bld, tc, work):
+    out_dir = os.path.join(work, "img")
+    os.makedirs(out_dir, exist_ok=True)
+    cmd = [sys.executable,
+           os.path.join(REPO_ROOT, "tools/testcases/arch/build_tiny_bootrom.py"),
+           "--out-dir", out_dir,
+           "--power-src", os.path.join(TINY_FW, "cfx_power_tiny.S"),
+           "--power-lds", os.path.join(TINY_FW, "cfx_power_tiny.lds"),
+           "--hmon-src", os.path.join(TINY_FW, "cfx_hmon_tiny.S"),
+           "--hmon-lds", os.path.join(TINY_FW, "cfx_hmon_tiny.lds"),
+           "--llvm-mc", os.path.join(tc, "llvm-mc"),
+           "--ld-lld", os.path.join(tc, "ld.lld"),
+           "--llvm-objcopy", os.path.join(tc, "llvm-objcopy"),
+           "--llvm-nm", os.path.join(tc, "llvm-nm"),
+           "--out-name", "bootrom_tiny.bin"]
+    r = run(cmd)
+    path = os.path.join(out_dir, "bootrom_tiny.bin")
+    image = open(path, "rb").read()
+    import json
+    meta = json.load(open(os.path.join(out_dir, "bootrom_tiny.layout.json")))
+    # power.elf is rebuilt here for the symbol table the probe reads.
     power_elf = os.path.join(work, "power.elf")
-    hmon_elf = os.path.join(work, "hmon.elf")
-    assemble(tc, os.path.join(TINY_FW, "cfx_power_tiny.S"), os.path.join(work, "power.o"),
-             [REPO_ROOT])
+    hseg = meta["segments"]["hmon"]
+    assemble(tc, os.path.join(TINY_FW, "cfx_power_tiny.S"),
+             os.path.join(work, "power.o"), [REPO_ROOT],
+             ("-defsym", "HMON_OFF=%d" % hseg["offset"],
+              "-defsym", "HMON_SIZE=%d" % hseg["size"],
+              "-defsym", "HMON_TARGET=%d" % hseg["entry"]))
     link(tc, os.path.join(TINY_FW, "cfx_power_tiny.lds"),
          [os.path.join(work, "power.o")], power_elf)
-    assemble(tc, os.path.join(TINY_FW, "cfx_hmon_tiny.S"), os.path.join(work, "hmon.o"),
-             [REPO_ROOT])
-    link(tc, os.path.join(TINY_FW, "cfx_hmon_tiny.lds"),
-         [os.path.join(work, "hmon.o")], hmon_elf)
-
-    out_dir = os.path.join(work, "img")
-    args = argparse.Namespace(out_dir=out_dir, power_elf=power_elf,
-                              hmon_elf=hmon_elf,
-                              llvm_objcopy=os.path.join(tc, "llvm-objcopy"),
-                              llvm_nm=os.path.join(tc, "llvm-nm"))
-    try:
-        path, image, _ranges, _plen, hlen = bld.build(
-            args, bld.HMON_SEG_MAX, bld.DEFAULT_BOOT_MAGIC,
-            bld.DEFAULT_HMON_FLAGS, "bootrom_tiny.bin")
-        bld.verify_image(image, bld.DEFAULT_BOOT_MAGIC, bld.DEFAULT_HMON_FLAGS)
-    except bld.BuildError as exc:
-        print(f"integ007t: ERROR: BootROM build failed: {exc}", file=sys.stderr)
-        raise SystemExit(2)
-    return path, image, hlen, power_elf
+    return path, image, meta, power_elf
 
 
 def build_app(tc, work):
@@ -244,39 +248,40 @@ def build_app(tc, work):
     return elf
 
 
-def layout_checks(bld, image, hlen):
+def layout_checks(bld, image, meta):
     report(len(image) == bld.BOOTROM_SIZE, "BootROM size", bld.BOOTROM_SIZE,
            len(image))
-    magic = struct.unpack_from(">I", image, bld.TABLE_OFF)[0]
-    version, count = struct.unpack_from(">HH", image, bld.TABLE_OFF + 4)
-    report((magic, version, count) == (bld.MAGIC, bld.VERSION, 1),
-           "image table header", (hex(bld.MAGIC), 1, 1),
-           (hex(magic), version, count))
-    typ, _flags, off, size, _resv = struct.unpack_from(
-        ">IIQQQ", image, bld.TABLE_OFF + bld.TABLE_HDR)
-    report((typ, off, size) == (1, bld.HMON_SEG_OFF, hlen),
-           "hmon table entry", (1, hex(bld.HMON_SEG_OFF), hlen),
-           (typ, hex(off), size))
-    report(size % 8 == 0 and 0 < size <= bld.HMON_SEG_MAX,
-           "hmon segment size", f"8-aligned, <= {bld.HMON_SEG_MAX}", size)
+    power = meta["segments"]["power"]
+    hmon = meta["segments"]["hmon"]
+    hlen = hmon["size"]
+    report(power["offset"] == 0, "power at image offset 0", 0,
+           hex(power["offset"]))
+    report(hmon["offset"] % 8 == 0 and hmon["size"] % 8 == 0,
+           "hmon offset/size 8-byte aligned", "8-aligned",
+           f"{hmon['offset']:#x}/{hmon['size']:#x}")
+    report(hmon["offset"] == (power["size"] + 7) & ~7,
+           "hmon follows power at the aligned end",
+           hex((power["size"] + 7) & ~7), hex(hmon["offset"]))
+    report(hmon["size"] == hlen and 0 < hlen <= bld.HMON_SEG_MAX,
+           "hmon segment size", f"{hlen} (8-aligned, <= {bld.HMON_SEG_MAX:#x})",
+           hlen)
 
-    hmon = image[bld.HMON_SEG_OFF:bld.HMON_SEG_OFF + size]
-    report(len(hmon) >= bld.HMON_CODE_MIN, "hmon code present",
-           f">= {bld.HMON_CODE_MIN} B", f"{len(hmon)} B")
-    report(len(hmon) <= bld.HMON_DATA_BASE, "hmon code stays below data base",
-           f"<= {bld.HMON_DATA_BASE} B", f"{len(hmon)} B")
+    hmon_code = image[hmon["offset"]:hmon["offset"] + hlen]
+    report(len(hmon_code) >= bld.HMON_CODE_MIN, "hmon code present",
+           f">= {bld.HMON_CODE_MIN} B", f"{len(hmon_code)} B")
+    report(len(hmon_code) <= bld.HMON_DATA_BASE, "hmon code stays below data base",
+           f"<= {bld.HMON_DATA_BASE} B", f"{len(hmon_code)} B")
     for off, want in hmon_layout_words(bld).items():
-        got = struct.unpack_from(">I", hmon, off)[0]
+        got = struct.unpack_from(">I", hmon_code, off)[0]
         report(got == want, f"hmon[{off:#04x}] layout word", hex(want), hex(got))
-    report(size <= bld.HMON_DATA_BASE, "power copies only the code region",
-           f"table size <= {bld.HMON_DATA_BASE}", size)
+    report(hlen <= bld.HMON_DATA_BASE, "power copies only the code region",
+           f"size <= {bld.HMON_DATA_BASE}", hlen)
     slots = layout_inc_slots(bld) if os.path.isfile(LAYOUT_INC) else []
     if slots and all(have is not None for _n, have, _w in slots):
         for name, have, want in slots:
             report(have == want, f"tiny_hmon_layout.inc {name}", hex(want),
                    hex(have))
     else:
-        # 该布局头仍是无 HMON_* 常量的旧版 ⇒ 对账随 m19-gem5-003 合入后自动生效。
         print("  [SKIP] tiny_hmon_layout.inc HMON_* 对账"
               "（该文件当前无这些常量；m19-gem5-003 合入后自动启用）")
 
@@ -319,7 +324,7 @@ def main() -> int:
 
     bld = load_builder()
     prof = machine_profile.load("tiny")
-    image_path, image, hlen, power_elf = build_firmware(bld, tc, work)
+    image_path, image, meta, power_elf = build_firmware(bld, tc, work)
     app_elf = build_app(tc, work)
     syms = symbols(tc, app_elf)
     psyms = symbols(tc, power_elf)
@@ -335,7 +340,7 @@ def main() -> int:
         return 2
 
     print("integ007t: layout")
-    layout_checks(bld, image, hlen)
+    layout_checks(bld, image, meta)
 
     print("integ007t: run")
     r = run([qemu, "-machine",

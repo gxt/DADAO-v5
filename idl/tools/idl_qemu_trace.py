@@ -198,17 +198,14 @@ class ImageMap:
         self.hmon = b""
         if bootrom_path:
             image = Path(bootrom_path).read_bytes()
-            table_off = 0x1F00          # spec/Kaiwu §6.2：Tiny 8 KiB 镜像的表固定落在 0x1F00
-            magic, version, count = struct.unpack_from(">IHH", image, table_off)
-            if magic != 0x44424F54 or version != 1:
-                raise SystemExit("bootrom index table: bad magic/version")
-            for i in range(count):
-                ent = table_off + 16 + i * 32
-                etype, _flags, offset, size, _res = struct.unpack_from(
-                    ">IIQQQ", image, ent)
-                if etype == 1:
-                    self.hmon = image[offset:offset + size]
-                    break
+            meta_path = Path(os.path.splitext(str(bootrom_path))[0]
+                             + ".layout.json")
+            try:
+                meta = json.loads(meta_path.read_text())
+            except OSError:
+                raise SystemExit("missing bootrom layout sidecar: %s" % meta_path)
+            seg = meta["segments"]["hmon"]
+            self.hmon = image[seg["offset"]:seg["offset"] + seg["size"]]
 
     def read(self, addr, count):
         for base, blob in self.segments:

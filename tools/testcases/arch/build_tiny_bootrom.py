@@ -1,95 +1,61 @@
 #!/usr/bin/env python3
-"""Build the Kaiwu-Tiny 8 KiB fixed BootROM image (m12-chipyard-007; m19 layout).
+"""Build the Kaiwu-Tiny 8 KiB fixed BootROM image (m22-testcases-001).
 
-Spec source: ``spec/Kaiwu-测试机运行环境.md``
-  * image index table (16-byte big-endian header + 32-byte entries);
-  * Tiny layout and the hmon load contract (M19 8 KiB geometry):
+Spec source: ``spec/Kaiwu-测试机运行环境.md`` §6.1/§6.2 + ``ADR-0043``
+rev. 2026-12-09:
 
-      image offset 0x0000-0x07FF  power boot stub   (flat, reset vector, <=2 KiB)
-                   0x0800-0x13FF  hmon source seg  (flat, hmon SRAM base, <=3 KiB)
-                   0x1400-0x1EFF  reserved          (all zero)
-                   0x1F00-0x1F2F  image index table (count = 1, type = 1, 48 B)
-                   0x1F30-0x1FFF  reserved          (all zero)
+  * the image is ``power`` + ``hmon`` flat binaries, each exported with
+    ``objcopy``, concatenated at the next **8-byte aligned** offset;
+  * there is no image table and no frozen offset: the builder computes
+    ``HMON_OFF/HMON_SIZE`` and injects them into ``power`` with ``--defsym``;
+  * ``power`` copies exactly ``HMON_SIZE`` bytes from ``BOOTROM_BASE +
+    HMON_OFF`` to ``HMON_TARGET``; the runtime never parses a header;
+  * the image is exactly 8 KiB; the hmon segment is <= 3 KiB (hmon SRAM code
+    region) and stops below the 0x0C00 data page.
 
-The builder *packs*; the firmware validates. Every condition / asks the
-builder to enforce is enforced here and makes the tool exit non-zero:
+Two-pass link: link power once with placeholder ``HMON_*`` to learn its flat
+size, then re-link with ``HMON_OFF = align8(power_size)`` and the hmon size.
 
-  * power/hmon segment size <= 2 KiB / 3 KiB (link-time asserts also guard this);
-  * the segments are linked at the addresses the layout implies
-    (power e_entry == BootROM base, hmon e_entry == hmon SRAM base);
-  * the hmon code matches the data-page contract (0x0C00-0x0CFF outside the
-    copied segment): the handler addresses the page through one second base
-    register, whose bootstrap is the only rb0-relative 8-byte ld/st and reaches
-    the page; see ``hmon_layout_problems`` for the exact checks;
-  * the hmon table entry is 8-byte aligned (`offset`/`size`) and points at the
-    hmon segment; `flags` bit31:3 are zero and bit2 is clear (a flat segment has
-    no ELF structure to check,);
-  * `boot_magic` sits below the semihosting tag range and is patched into the
-    power stub's ``trap cfx_hmon, <magic>`` instruction;
-  * the image is exactly 8 KiB; the reserved regions and every unused table
-    byte are zero.
-
-Outputs (``--out-dir``): ``bootrom_tiny.bin`` (the image the SoC boots) and,
-with ``--hex-out``, the checked-in text hex that the chipyard ``wuming``
-resource generator decodes into ``/dadao/bootrom/bootrom.tiny.img`` (a component
-patch set cannot carry binary blobs).  The hex is *sparse*: ``@<offset>`` lines
-set the write offset and byte lines append, so the reserved zeros cost one
-line instead of hundreds.
+The builder writes a ``<image>.layout.json`` sidecar with the computed
+offsets/sizes/entry.  It is build metadata for host-side tools; firmware
+never reads it.
 
 Usage:
-  build_tiny_bootrom.py --out-dir DIR --power-elf P --hmon-elf H \\
-      --llvm-objcopy OBJCOPY --llvm-nm NM [--hex-out FILE] [--self-test]
-  build_tiny_bootrom.py ... --max-segment-size N    # injection / evidence
-  build_tiny_bootrom.py --check-hex IMAGE HEX       # image vs checked-in hex
-  build_tiny_bootrom.py --dump IMAGE                # layout report
+  build_tiny_bootrom.py --out-dir DIR \
+      --power-src P.S --power-lds P.lds \
+      --hmon-src H.S --hmon-lds H.lds \
+      --llvm-mc MC --ld-lld LLD --llvm-objcopy OBJCOPY --llvm-nm NM \
+      [--power-defsym K=V ...] [--hex-out FILE] [--self-test]
+  build_tiny_bootrom.py --check-hex IMAGE HEX
+  build_tiny_bootrom.py --dump IMAGE
 
 Exit code: 0 iff the image was produced and every check passed.
 """
 
 import argparse
+import json
 import os
 import struct
 import subprocess
 import sys
 import tempfile
 
-MAGIC = 0x44424F54  # "DBOT"
-VERSION = 1
-COUNT = 1
-DEFAULT_BOOT_MAGIC = 0x30001
-SEMIHOST_TAG = 0x3FF00
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))), "lib"))
+import machine_profile  # noqa: E402
 
-# spec/Kaiwu — fixed Tiny layout (image offsets, M19 8 KiB geometry).
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__)))))
+
 BOOTROM_SIZE = 0x2000
-POWER_SEG_OFF = 0x0000
-POWER_SEG_MAX = 0x0800
-HMON_SEG_OFF = 0x0800
-HMON_SEG_MAX = 0x0C00
-RESERVED_OFF = 0x1400           # 0x1400-0x1EFF，全零
-TABLE_OFF = 0x1F00
-TABLE_SIZE = 0x30               # 表头 16 B + 1 表项 32 B
-TABLE_HDR = 16
-TABLE_ENT = 32
-# 表后保留尾（0x1F30-0x1FFF）也必须全零。
-TABLE_END = TABLE_OFF + TABLE_SIZE
-
-# spec/DADAO-12 / contracts/machine.yaml (tiny).
-BOOTROM_BASE = 0xFFFF_FFFF_0000
-HMON_BASE = 0x0FFF_0000_0000
-
-# hmon SRAM partitioning (spec/Kaiwu, M19 8 KiB geometry):
-#   code 0x0000-0x0BFF  (<= 3 KiB; occupied by the copied source segment)
-#   data 0x0C00-0x0CFF  (256 B, initial 0; *outside* the image segment --
-#                        power copies only `size` bytes, i.e. the code)
-#   stack 0x0D00-0x1FFF
-HMON_DATA_BASE = 0xC00          # data page start == code region limit
+HMON_SEG_MAX = 0x0C00            # hmon SRAM code region (spec/Kaiwu §6.2)
+HMON_CODE_MIN = 0x40
+HMON_DATA_BASE = 0xC00           # data page start == code region limit
 HMON_DATA_SIZE = 0x100
-#
-# Page layout inside the data area: the firmware/framework contract
-# (m19-testcases-005; `tests/ee-tiny/cfx_hmon_tiny.S` is the source of truth).
-# hmon writes the three cause slots and saves the two registers it clobbers;
-# power writes the default return address; the test framework may overwrite
-# the return slot to redirect `escape`.
+DEFAULT_BOOT_MAGIC = 0x30001
+
+# data-page slots (firmware/framework contract; checked against the produced
+# hmon code below).  Keep in sync with tests/ee-tiny/cfx_hmon_tiny.S.
 HMON_SLOT_CAUSE_ID = 0x00
 HMON_SLOT_CAUSE_IP = 0x08
 HMON_SLOT_CAUSE_INFO = 0x10
@@ -97,10 +63,6 @@ HMON_SLOT_RETURN = 0x18
 HMON_SLOT_RD63 = 0x20
 HMON_SLOT_RB63 = 0x28
 HMON_SLOT_ENTRY_MASK = 0x30
-# m19-chipyard-024: the FPGA semihosting branch saves the registers the shared
-# `tohost` client clobbers.  `rd8` is the result register and is not restored
-# on the semihosting path, but it is saved for the normal-trap path because the
-# tag detector uses it as a scratch register.
 HMON_SLOT_RB4 = 0x38
 HMON_SLOT_RB6 = 0x40
 HMON_SLOT_RD4 = 0x48
@@ -109,26 +71,15 @@ HMON_SLOT_RD6 = 0x58
 HMON_SLOT_RD7 = 0x60
 HMON_SLOT_RB17 = 0x68
 HMON_SLOT_RD8 = 0x70
-# m19-chipyard-036: re-arm reset request; power writes 1, the hmon entry hook
-# restores hmon's own cfx control registers and clears it.
 HMON_SLOT_REARM = 0x78
-# e_entry jump target: the handler body (see tests/ee-tiny/cfx_hmon_tiny.lds).
 HMON_BODY = 0x500
-# entry `jump` + 15-instruction body (0x500-0x53C).
-HMON_CODE_MIN = 0x40
 
-# 8-byte ld/st opcodes carrying a base register (contracts/opcodes.yaml:
-# fields rdha[23:18] / rbhb[17:12] / imms12[11:0]); 0x20/0x21 address an RD
-# register, 0x22/0x23 an RB register.
 LDO_RD, STO_RD, LDO_RB, STO_RB = 0x20, 0x21, 0x22, 0x23
 LDST_OPS = (LDO_RD, STO_RD, LDO_RB, STO_RB)
 JUMP_REL = 0x70
 ESCAPE = 0x7E
 RB0 = 0
-RB_BASE = 63            # the handler's data-page base register (rb63)
-
-FLAG_REQUIRED, FLAG_LOAD, FLAG_VERIFY = 1, 2, 4
-DEFAULT_HMON_FLAGS = FLAG_REQUIRED | FLAG_LOAD  # flat segment: no ELF verify
+RB_BASE = 63
 
 
 class BuildError(Exception):
@@ -165,28 +116,7 @@ def ldst_imm(word):
 
 
 def hmon_layout_problems(hmon):
-    """Static re-read of the hmon code against the data-page contract.
-
-    The handler cannot address 0x0C00 with a single `rb0`-relative ld/st (the
-    immediate is a signed 12-bit field, spec/SimRISC-01) and `rb0` reads as the
-    current IP, so it keeps a second base register (rb63 = HMON_BASE + 0x0C00)
-    and reaches the page with small immediates.  The bootstrap therefore has to
-    be one *IP-relative* store of rb63's previous value into the page.  Checks:
-
-      * word 0 is a relative `jump [rb0, ...]` whose target is the handler body
-        at 0x500 (the fixed layout in `cfx_hmon_tiny.lds`);
-      * exactly one `rb0`-relative 8-byte ld/st: the bootstrap, and its
-        effective address (instruction address + imms12) is +0x28 (saved rb63);
-      * every other 8-byte ld/st uses rb63 (data page), rb4 (main-SRAM base in
-        the tohost client) or rb16 (guest parameter pointer in the client);
-        rb63 immediates are exactly the 8-byte data-page slots below;
-      * the normal path's cause/entry-mask slots (stores), return/rd63 reads,
-        the rd63 save and the final rb63 restore are all present, and the rb63
-        restore is the last rb63 access;
-      * every semihosting client-save slot has both a store and a load (the
-        saved guest registers are restored before `escape`);
-      * the final instruction is `escape cfx_hmon`.
-    """
+    """Static re-read of the hmon code against the data-page contract."""
     problems = []
     allowed_slots = {
         HMON_SLOT_CAUSE_ID, HMON_SLOT_CAUSE_IP, HMON_SLOT_CAUSE_INFO,
@@ -206,12 +136,10 @@ def hmon_layout_problems(hmon):
         (LDO_RD, HMON_SLOT_RETURN),
         (LDO_RD, HMON_SLOT_RD63),
         (LDO_RB, HMON_SLOT_RB63),
-        # semihosting branch: tag detection + trap+4 return
         (LDO_RD, HMON_SLOT_CAUSE_ID),
         (LDO_RD, HMON_SLOT_CAUSE_INFO),
         (LDO_RD, HMON_SLOT_CAUSE_IP),
     }
-    # Every saved client register must have a store *and* a load.
     for slot in (HMON_SLOT_RB4, HMON_SLOT_RB6, HMON_SLOT_RD4,
                  HMON_SLOT_RD5, HMON_SLOT_RD6, HMON_SLOT_RD7,
                  HMON_SLOT_RB17):
@@ -221,7 +149,6 @@ def hmon_layout_problems(hmon):
                                          HMON_SLOT_RB17) else LDO_RD, slot))
 
     words = [be32(hmon, off) for off in range(0, len(hmon) - 3, 4)]
-    # `size` is 8-byte aligned: strip the zero padding the builder appends.
     while words and words[-1] == 0:
         words.pop()
     if not words:
@@ -236,7 +163,6 @@ def hmon_layout_problems(hmon):
         problems.append("entry %s is %#010x, not `jump [rb0, ...]`"
                         % (name(0), entry))
     else:
-        # rb0 of the entry instruction is its own offset (0) ⇒ target = imms24<<2
         entry_target = sign_extend(entry & 0xFFFFFF, 24) * 4
         if entry_target != HMON_BODY:
             problems.append("entry jump target %#x is not the handler body at %#x"
@@ -244,10 +170,6 @@ def hmon_layout_problems(hmon):
 
     rb0_accesses, data_accesses = [], []
     for off, word in enumerate(words):
-        # The shared `SEMI_TOHOST` client (master, m19-fpga-009) now lives in
-        # its own section at 0x100..0x4FF and uses rb0/rb7-relative scratch
-        # stores; that section is not the hmon data-page contract.  Only the
-        # handler body at 0x500+ is checked here.
         if off * 4 < HMON_BODY:
             continue
         if (word >> 24) not in LDST_OPS:
@@ -306,91 +228,45 @@ def hmon_layout_problems(hmon):
     return problems
 
 
-class Elf:
-    """Minimal big-endian ELF64 reader: entry point + load footprint check."""
-
-    def __init__(self, path):
-        self.path = path
-        with open(path, "rb") as f:
-            self.data = f.read()
-        if self.data[:4] != b"\x7fELF":
-            raise BuildError("%s: not an ELF file" % path)
-        if self.data[4] != 2 or self.data[5] != 2:
-            raise BuildError("%s: expected ELFCLASS64/ELFDATA2MSB" % path)
-        self.e_type = be16(self.data, 16)
-        self.e_machine = be16(self.data, 18)
-        self.e_entry = be64(self.data, 24)
-        self.e_phoff = be64(self.data, 32)
-        self.e_flags = be32(self.data, 48)
-        self.e_ehsize = be16(self.data, 52)
-        self.e_phentsize = be16(self.data, 54)
-        self.e_phnum = be16(self.data, 56)
-        if self.e_type != 2:
-            raise BuildError("%s: e_type %d != ET_EXEC" % (path, self.e_type))
-        if self.e_machine != 0x0DA0:
-            raise BuildError("%s: e_machine %#x != EM_DADAO" % (path, self.e_machine))
-        if self.e_flags != 1:
-            raise BuildError("%s: e_flags %#x != 1" % (path, self.e_flags))
-        if self.e_ehsize != 64 or self.e_phentsize != 56:
-            raise BuildError("%s: unexpected Ehdr/Phdr sizes" % path)
-        if self.e_phoff + self.e_phnum * 56 > len(self.data):
-            raise BuildError("%s: program headers outside the file" % path)
-        self.loads = []
-        for i in range(self.e_phnum):
-            off = self.e_phoff + i * 56
-            if be32(self.data, off + 0) != 1:  # PT_LOAD
-                continue
-            p_offset = be64(self.data, off + 8)
-            p_vaddr = be64(self.data, off + 16)
-            p_paddr = be64(self.data, off + 24)
-            p_filesz = be64(self.data, off + 32)
-            p_memsz = be64(self.data, off + 40)
-            if p_filesz > p_memsz:
-                raise BuildError("%s: PT_LOAD p_filesz > p_memsz" % path)
-            if p_offset + p_filesz > len(self.data):
-                raise BuildError("%s: PT_LOAD file range outside the image" % path)
-            if p_vaddr != p_paddr:
-                raise BuildError("%s: PT_LOAD p_vaddr != p_paddr" % path)
-            self.loads.append({"offset": p_offset, "paddr": p_paddr,
-                               "filesz": p_filesz, "memsz": p_memsz})
-        if not self.loads:
-            raise BuildError("%s: no PT_LOAD segment" % path)
-
-    def require_origin(self, base, name):
-        if self.e_entry != base:
-            raise BuildError("%s: e_entry %#x != %#x (%s must start at its load base)"
-                             % (self.path, self.e_entry, base, name))
-        for seg in self.loads:
-            if seg["paddr"] < base:
-                raise BuildError("%s: PT_LOAD %#x is below the %s base %#x"
-                                 % (self.path, seg["paddr"], name, base))
-
-
 def run(cmd):
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, capture_output=True, text=True, cwd=REPO_ROOT)
     if proc.returncode != 0:
         raise BuildError("command failed (%d): %s\n%s" % (
             proc.returncode, " ".join(cmd), proc.stderr.strip()))
     return proc.stdout
 
 
-def flat(elf_path, objcopy, workdir, stem):
-    out = os.path.join(workdir, stem + ".bin")
-    run([objcopy, "-O", "binary", elf_path, out])
-    with open(out, "rb") as f:
-        return f.read()
+def defsym_flags(defs):
+    flags = []
+    for name, value in defs.items():
+        flags += ["--defsym", "%s=%s" % (name, hex(value))]
+    return flags
 
 
-def nm_symbol(elf, nm, symbol):
+def nm_symbol(elf, nm, symbol=None):
     for line in run([nm, elf]).splitlines():
         fields = line.split()
-        if len(fields) == 3 and fields[2] == symbol:
+        if len(fields) == 3 and (symbol is None or fields[2] == symbol):
             return int(fields[0], 16)
+    if symbol is None:
+        raise BuildError("%s: no symbols" % elf)
     raise BuildError("%s: symbol %s not found" % (elf, symbol))
 
 
+def link_flat(src, lds, defs, work, stem, mc, lld, objcopy, nm):
+    obj = os.path.join(work, stem + ".o")
+    elf = os.path.join(work, stem + ".elf")
+    out = os.path.join(work, stem + ".bin")
+    run([mc, "--triple=dadao-unknown-elf", "-filetype=obj",
+         "-I", REPO_ROOT] + defsym_flags(defs) + [src, "-o", obj])
+    run([lld, "-z", "max-page-size=0x1000", "-T", lds, obj, "-o", elf])
+    entry = nm_symbol(elf, nm, "_start")
+    run([objcopy, "-O", "binary", elf, out])
+    with open(out, "rb") as f:
+        return f.read(), entry
+
+
 def patch_power_magic(power_bin, symbol_off, boot_magic):
-    """Set the ``trap cfx_hmon, <boot_magic>`` immediate from the table value."""
     word_off = symbol_off - BOOTROM_BASE
     if word_off < 0 or word_off + 4 > len(power_bin) or word_off % 4:
         raise BuildError("boot_magic_trap symbol outside the flat power segment")
@@ -398,157 +274,150 @@ def patch_power_magic(power_bin, symbol_off, boot_magic):
     if (word >> 24) != 0x7F or ((word >> 18) & 0x3F) != 3:
         raise BuildError("boot_magic_trap is not `trap cfx_hmon, ...` (%#x)" % word)
     if (word & 0x3FFFF) != DEFAULT_BOOT_MAGIC:
-        raise BuildError("boot_magic_trap immediate %#x is not the source boot_magic %#x"
-                         % (word & 0x3FFFF, DEFAULT_BOOT_MAGIC))
+        raise BuildError("boot_magic_trap immediate %#x is not the source "
+                         "boot_magic %#x" % (word & 0x3FFFF, DEFAULT_BOOT_MAGIC))
     patched = (word & ~0x3FFFF) | (boot_magic & 0x3FFFF)
     out = bytearray(power_bin)
     struct.pack_into(">I", out, word_off, patched)
     return bytes(out)
 
 
-def build(args, max_segment, boot_magic, hmon_flags, out_name):
-    power_elf = Elf(args.power_elf)
-    hmon_elf = Elf(args.hmon_elf)
-    power_elf.require_origin(BOOTROM_BASE, "power")
-    hmon_elf.require_origin(HMON_BASE, "hmon")
+BOOTROM_BASE = None
+HMON_BASE = None
 
+
+def apply_profile(name="tiny"):
+    global BOOTROM_BASE, HMON_BASE, BOOTROM_SIZE
+    prof = machine_profile.load(name)
+    BOOTROM_BASE = prof["bootrom_base"]
+    BOOTROM_SIZE = prof["bootrom_size"]
+    HMON_BASE = machine_profile.HMON_BASE
+
+
+def layout(power_src, power_lds, hmon_src, hmon_lds, tools, boot_magic,
+           power_defs, inject_unaligned=False, hmon_off_delta=0,
+           power_hmon_off_delta=0):
+    mc, lld, objcopy, nm = tools
     with tempfile.TemporaryDirectory(prefix="tinyboot-") as td:
-        power_bin = flat(args.power_elf, args.llvm_objcopy, td, "power")
-        hmon_bin = flat(args.hmon_elf, args.llvm_objcopy, td, "hmon")
+        hmon_bin, hmon_entry = link_flat(
+            hmon_src, hmon_lds, {}, td, "hmon", mc, lld, objcopy, nm)
+        if not hmon_bin:
+            raise BuildError("hmon flat segment is empty")
+        hmon_size = align8(len(hmon_bin))
+        if hmon_size > HMON_SEG_MAX:
+            raise BuildError("hmon segment is %d bytes > the 3 KiB code region "
+                             "(%#x)" % (hmon_size, HMON_SEG_MAX))
+        hmon_bin = hmon_bin + b"\x00" * (hmon_size - len(hmon_bin))
+        layout_problems = hmon_layout_problems(hmon_bin)
+        if layout_problems:
+            raise BuildError("hmon code does not match the §6.2 data-page "
+                             "contract: " + "; ".join(layout_problems))
 
-    if len(power_bin) == 0 or len(hmon_bin) == 0:
-        raise BuildError("power/hmon flat segment is empty")
-    if len(power_bin) % 4 or len(hmon_bin) % 4:
-        raise BuildError("power/hmon flat segment is not 4-byte aligned in size")
+        hmon_off = 0
+        power_bin = b""
+        converged = False
+        for _ in range(8):
+            pdefs = dict(power_defs)
+            pdefs.update({"HMON_OFF": hmon_off + power_hmon_off_delta,
+                          "HMON_SIZE": hmon_size,
+                          "HMON_TARGET": hmon_entry})
+            power_bin, _ = link_flat(
+                power_src, power_lds, pdefs, td, "power", mc, lld, objcopy, nm)
+            if not power_bin:
+                raise BuildError("power flat segment is empty")
+            new_off = align8(len(power_bin)) + hmon_off_delta
+            if inject_unaligned:
+                new_off += 4
+            if new_off == hmon_off:
+                converged = True
+                break
+            hmon_off = new_off
+        if not converged and not (inject_unaligned or hmon_off_delta):
+            raise BuildError("Tiny layout did not converge (power segment "
+                             "size oscillates around the aligned hmon offset)")
+        if hmon_off % 8:
+            raise BuildError("hmon offset %#x is not 8-byte aligned "
+                             "(spec/Kaiwu §6.1)" % hmon_off)
+        if hmon_off + hmon_size > BOOTROM_SIZE:
+            raise BuildError("hmon segment [%#x, %#x) overflows the %#x-byte "
+                             "BootROM" % (hmon_off, hmon_off + hmon_size,
+                                          BOOTROM_SIZE))
+        # final relink with the real offset
+        pdefs = dict(power_defs)
+        pdefs.update({"HMON_OFF": hmon_off + power_hmon_off_delta,
+                      "HMON_SIZE": hmon_size,
+                      "HMON_TARGET": hmon_entry})
+        power_bin, _ = link_flat(
+            power_src, power_lds, pdefs, td, "power2", mc, lld, objcopy, nm)
+        if not (inject_unaligned or hmon_off_delta) and \
+                align8(len(power_bin)) != hmon_off:
+            raise BuildError("power size changed after the final link "
+                             "(offset %#x, aligned size %#x)"
+                             % (hmon_off, align8(len(power_bin))))
+        sym = nm_symbol(os.path.join(td, "power2.elf"), nm, "boot_magic_trap")
+        power_bin = patch_power_magic(power_bin, sym, boot_magic)
+    return {
+        "power": {"bin": power_bin, "offset": 0, "size": len(power_bin)},
+        "hmon": {"bin": hmon_bin, "offset": hmon_off, "size": hmon_size,
+                 "entry": hmon_entry},
+    }
 
-    # spec/Kaiwu: the hmon source segment is the *code* region only; the
-    # data page at 0x0C00 must stay outside it (power copies `size` bytes).
-    for slot_name, slot in (("cause_id", HMON_SLOT_CAUSE_ID),
-                            ("cause_ip", HMON_SLOT_CAUSE_IP),
-                            ("cause_info", HMON_SLOT_CAUSE_INFO),
-                            ("return", HMON_SLOT_RETURN),
-                            ("rd63", HMON_SLOT_RD63),
-                            ("rb63", HMON_SLOT_RB63),
-                            ("entry_mask", HMON_SLOT_ENTRY_MASK),
-                            ("semi_rb4", HMON_SLOT_RB4),
-                            ("semi_rb6", HMON_SLOT_RB6),
-                            ("semi_rd4", HMON_SLOT_RD4),
-                            ("semi_rd5", HMON_SLOT_RD5),
-                            ("semi_rd6", HMON_SLOT_RD6),
-                            ("semi_rd7", HMON_SLOT_RD7),
-                            ("semi_rb17", HMON_SLOT_RB17),
-                            ("rd8", HMON_SLOT_RD8),
-                            ("rearm", HMON_SLOT_REARM)):
-        if slot % 8 or slot + 8 > HMON_DATA_SIZE:
-            raise BuildError("internal: data-page slot %s at +%#04x is not an "
-                             "8-byte slot inside the %#x-byte page"
-                             % (slot_name, slot, HMON_DATA_SIZE))
-    if len(hmon_bin) < HMON_CODE_MIN:
-        raise BuildError("hmon segment is %d bytes: code is shorter than %#x"
-                         % (len(hmon_bin), HMON_CODE_MIN))
-    if len(hmon_bin) > HMON_DATA_BASE:
-        raise BuildError("hmon code is %d bytes > the data page at %#x "
-                         "(spec/Kaiwu §6.2: code 0x0000-0x0BFF, data 0x0C00)"
-                         % (len(hmon_bin), HMON_DATA_BASE))
-    layout = hmon_layout_problems(hmon_bin)
-    if layout:
-        raise BuildError("hmon code does not match the §6.2 data-page contract: "
-                         + "; ".join(layout))
-    if len(power_bin) > min(max_segment, POWER_SEG_MAX):
-        raise BuildError("power segment is %d bytes > %d"
-                         % (len(power_bin), min(max_segment, POWER_SEG_MAX)))
-    hmon_raw = len(hmon_bin)
-    hmon_size = align8(hmon_raw)  # entry `size` is 8-byte aligned
-    if hmon_size > min(max_segment, HMON_SEG_MAX):
-        raise BuildError("hmon segment is %d bytes > %d"
-                         % (hmon_size, min(max_segment, HMON_SEG_MAX)))
-    if hmon_size != hmon_raw:
-        hmon_bin = hmon_bin + b"\x00" * (hmon_size - hmon_raw)
 
-    sym = nm_symbol(args.power_elf, args.llvm_nm, "boot_magic_trap")
-    power_bin = patch_power_magic(power_bin, sym, boot_magic)
-
+def assemble_image(seg, max_size):
     image = bytearray(BOOTROM_SIZE)
-    image[POWER_SEG_OFF:POWER_SEG_OFF + len(power_bin)] = power_bin
-    image[HMON_SEG_OFF:HMON_SEG_OFF + hmon_size] = hmon_bin
-    struct.pack_into(">IHHII", image, TABLE_OFF, MAGIC, VERSION, COUNT, boot_magic, 0)
-    struct.pack_into(">IIQQQ", image, TABLE_OFF + TABLE_HDR,
-                     1, hmon_flags, HMON_SEG_OFF, hmon_size, 0)
-    if len(image) != BOOTROM_SIZE:
-        raise BuildError("internal: image is not exactly %d bytes" % BOOTROM_SIZE)
-
-    os.makedirs(args.out_dir, exist_ok=True)
-    out_path = os.path.join(args.out_dir, out_name)
-    with open(out_path, "wb") as f:
-        f.write(image)
-    print("tiny-bootrom: layout power@%#06x(%d) hmon@%#06x(%d, padded %d) "
-          "reserved@%#06x(%d) table@%#06x(count=%d type=1 flags=%#x boot_magic=%#x)"
-          % (POWER_SEG_OFF, len(power_bin), HMON_SEG_OFF, hmon_raw,
-             hmon_size, RESERVED_OFF, TABLE_OFF - RESERVED_OFF, TABLE_OFF, COUNT,
-             hmon_flags, boot_magic))
-    print("tiny-bootrom: wrote %s (%d bytes)" % (out_path, os.path.getsize(out_path)))
-    ranges = [(POWER_SEG_OFF, POWER_SEG_OFF + len(power_bin)),
-              (HMON_SEG_OFF, HMON_SEG_OFF + hmon_size),
-              (TABLE_OFF, TABLE_OFF + TABLE_HDR + COUNT * TABLE_ENT)]
-    return out_path, image, ranges, len(power_bin), hmon_size
+    for name in ("power", "hmon"):
+        s = seg[name]
+        if s["offset"] % 8 or s["size"] % 8:
+            raise BuildError("%s offset/size is not 8-byte aligned" % name)
+        if s["offset"] + s["size"] > BOOTROM_SIZE:
+            raise BuildError("%s overflows the BootROM" % name)
+        image[s["offset"]:s["offset"] + s["size"]] = s["bin"]
+    if len(image) > max_size:
+        raise BuildError("image is %d bytes > %d" % (len(image), max_size))
+    return bytes(image)
 
 
-def verify_image(image, boot_magic, hmon_flags):
-    """Independent re-read of the produced bytes against /."""
-    if len(image) != BOOTROM_SIZE:
+def manifest(seg, boot_magic):
+    return {
+        "profile": "tiny",
+        "bootrom_size": BOOTROM_SIZE,
+        "boot_magic": boot_magic,
+        "segments": {
+            name: {"offset": seg[name]["offset"], "size": seg[name]["size"],
+                   "entry": seg[name].get("entry")}
+            for name in ("power", "hmon")
+        },
+    }
+
+
+def verify_image(image, meta):
+    if len(image) != meta["bootrom_size"]:
         raise BuildError("verify: image is %d bytes, expected %d"
-                         % (len(image), BOOTROM_SIZE))
-    if be32(image, TABLE_OFF) != MAGIC:
-        raise BuildError("verify: header magic mismatch")
-    if be16(image, TABLE_OFF + 4) != VERSION:
-        raise BuildError("verify: header version mismatch")
-    if be16(image, TABLE_OFF + 6) != COUNT:
-        raise BuildError("verify: header count mismatch")
-    if be32(image, TABLE_OFF + 8) != boot_magic:
-        raise BuildError("verify: header boot_magic mismatch")
-    if be32(image, TABLE_OFF + 12) != 0:
-        raise BuildError("verify: header reserved is not zero")
-    typ, flags, off, size, resv = struct.unpack_from(">IIQQQ", image, TABLE_OFF + TABLE_HDR)
-    if typ != 1:
-        raise BuildError("verify: entry type %d != 1 (hmon)" % typ)
-    if flags != hmon_flags:
-        raise BuildError("verify: entry flags %#x != %#x" % (flags, hmon_flags))
-    if flags & ~0x7:
-        raise BuildError("verify: entry flags bit31:3 must be zero")
-    if off % 8 or size % 8 or size == 0:
-        raise BuildError("verify: entry offset/size must be 8-byte aligned and non-zero")
-    if off != HMON_SEG_OFF or off + size > RESERVED_OFF:
-        raise BuildError("verify: entry %#x+%#x is not the hmon segment" % (off, size))
-    if resv != 0:
-        raise BuildError("verify: entry reserved is not zero")
-    if any(image[RESERVED_OFF:TABLE_OFF]):
-        raise BuildError("verify: the reserved region %#x-%#x is not all zero"
-                         % (RESERVED_OFF, TABLE_OFF))
-    if any(image[TABLE_END:BOOTROM_SIZE]):
-        raise BuildError("verify: the reserved tail %#x-%#x is not all zero"
-                         % (TABLE_END, BOOTROM_SIZE))
-    if not any(image[POWER_SEG_OFF:POWER_SEG_OFF + POWER_SEG_MAX]):
-        raise BuildError("verify: power segment is empty")
-    if not any(image[HMON_SEG_OFF:HMON_SEG_OFF + size]):
-        raise BuildError("verify: hmon segment is empty")
-    # spec/Kaiwu: re-read the data-page contract from the produced image.
-    hmon = image[HMON_SEG_OFF:HMON_SEG_OFF + size]
-    if len(hmon) < HMON_CODE_MIN:
-        raise BuildError("verify: hmon code is shorter than %#x" % HMON_CODE_MIN)
-    if len(hmon) > HMON_DATA_BASE:
-        raise BuildError("verify: hmon code reaches the data page at %#x"
-                         % HMON_DATA_BASE)
-    layout = hmon_layout_problems(hmon)
-    if layout:
-        raise BuildError("verify: " + "; ".join(layout))
+                         % (len(image), meta["bootrom_size"]))
+    seg = meta["segments"]
+    if seg["power"]["offset"] != 0:
+        raise BuildError("verify: power is not at image offset 0")
+    end = 0
+    for name in ("power", "hmon"):
+        s = seg[name]
+        if s["offset"] % 8 or s["size"] % 8:
+            raise BuildError("verify: %s offset/size not 8-byte aligned" % name)
+        if s["offset"] != end and name != "power":
+            raise BuildError("verify: %s is not contiguous" % name)
+        if not any(image[s["offset"]:s["offset"] + s["size"]]):
+            raise BuildError("verify: %s segment is empty" % name)
+        end = s["offset"] + s["size"]
+    if seg["hmon"]["size"] > HMON_SEG_MAX:
+        raise BuildError("verify: hmon segment exceeds the 3 KiB code region")
+    if any(image[end:]):
+        raise BuildError("verify: tail after hmon is not zero")
+    hmon = image[seg["hmon"]["offset"]:seg["hmon"]["offset"] + seg["hmon"]["size"]]
+    problems = hmon_layout_problems(hmon)
+    if problems:
+        raise BuildError("verify: " + "; ".join(problems))
 
 
 def to_hex(image, comment_lines, ranges, width=32):
-    """Sparse text form: ``@<offset>`` sets the position, byte lines append.
-
-    Only the payload ranges (power / hmon / table) are written out; the
-    reserved region and the unused table tail stay implicit zeros.
-    """
     lines = ["# " + c if c else "#" for c in comment_lines]
     for start, end in ranges:
         lines.append("@%06x" % start)
@@ -603,84 +472,112 @@ def check_hex(image_path, hex_path):
     return 1
 
 
+def write_manifest(out_dir, out_name, meta):
+    path = os.path.join(out_dir, os.path.splitext(out_name)[0] + ".layout.json")
+    with open(path, "w") as f:
+        json.dump(meta, f, indent=2, sort_keys=True)
+        f.write("\n")
+    return path
+
+
+def do_build(args, boot_magic, out_name, extra_power_defs=()):
+    tools = (args.llvm_mc, args.ld_lld, args.llvm_objcopy, args.llvm_nm)
+    power_defs = dict(args.power_defs)
+    power_defs.update(extra_power_defs)
+    seg = layout(args.power_src, args.power_lds, args.hmon_src, args.hmon_lds,
+                 tools, boot_magic, power_defs,
+                 inject_unaligned=args.inject_unaligned,
+                 hmon_off_delta=args.inject_hmon_off_delta,
+                 power_hmon_off_delta=args.inject_power_hmon_off_delta)
+    image = assemble_image(seg, args.max_segment_size)
+    meta = manifest(seg, boot_magic)
+    verify_image(image, meta)
+    os.makedirs(args.out_dir, exist_ok=True)
+    out_path = os.path.join(args.out_dir, out_name)
+    with open(out_path, "wb") as f:
+        f.write(image)
+    write_manifest(args.out_dir, out_name, meta)
+    print("tiny-bootrom: layout power@%#06x(%d) hmon@%#06x(%d)"
+          % (seg["power"]["offset"], seg["power"]["size"],
+             seg["hmon"]["offset"], seg["hmon"]["size"]))
+    print("tiny-bootrom: wrote %s (%d bytes)" % (out_path, len(image)))
+    return out_path, image, meta
+
+
 def dump(image_path):
+    meta_path = os.path.splitext(image_path)[0] + ".layout.json"
+    try:
+        with open(meta_path) as f:
+            meta = json.load(f)
+    except OSError:
+        raise BuildError("%s: missing layout sidecar %s" % (image_path, meta_path))
     with open(image_path, "rb") as f:
         image = f.read()
     print("dump: %s = %d bytes" % (image_path, len(image)))
-    if len(image) != BOOTROM_SIZE:
-        print("dump: FAIL: size is not %d" % BOOTROM_SIZE, file=sys.stderr)
+    if len(image) != meta["bootrom_size"]:
+        print("dump: FAIL: size is not %d" % meta["bootrom_size"], file=sys.stderr)
         return 1
-    header = "magic=%#x version=%d count=%d boot_magic=%#x reserved=%#x" % (
-        be32(image, TABLE_OFF), be16(image, TABLE_OFF + 4),
-        be16(image, TABLE_OFF + 6), be32(image, TABLE_OFF + 8),
-        be32(image, TABLE_OFF + 12))
-    print("dump: table @%#06x %s" % (TABLE_OFF, header))
-    for i in range(COUNT):
-        typ, flags, off, size, resv = struct.unpack_from(
-            ">IIQQQ", image, TABLE_OFF + TABLE_HDR + i * TABLE_ENT)
-        print("dump: entry %d type=%d flags=%#x offset=%#06x size=%d reserved=%#x"
-              % (i, typ, flags, off, size, resv))
-    print("dump: power[%#06x,%#06x) hmon[%#06x,%#06x) reserved[%#06x,%#06x) "
-          "table[%#06x,%#06x) reserved-tail[%#06x,%#06x)"
-          % (POWER_SEG_OFF, HMON_SEG_OFF, HMON_SEG_OFF, RESERVED_OFF,
-             RESERVED_OFF, TABLE_OFF, TABLE_OFF, TABLE_END,
-             TABLE_END, BOOTROM_SIZE))
+    for name, s in meta["segments"].items():
+        print("dump: %-5s offset=%#06x size=%d entry=%s"
+              % (name, s["offset"], s["size"],
+                 hex(s["entry"]) if s.get("entry") is not None else "-"))
     nonzero = sum(1 for b in image if b)
     print("dump: non-zero bytes = %d of %d" % (nonzero, len(image)))
     return 0
 
 
+def parse_defsym(values):
+    out = {}
+    for item in values or ():
+        if "=" not in item:
+            raise SystemExit("bad --power-defsym %r (expected NAME=VALUE)" % item)
+        name, value = item.split("=", 1)
+        out[name] = int(value, 0)
+    return out
+
+
 def self_test(args):
-    """Build a private copy and prove the size guard and hex check can fail."""
     print("self-test: building a private copy")
     with tempfile.TemporaryDirectory(prefix="tinyboot-selftest-") as td:
         st = argparse.Namespace(**vars(args))
         st.out_dir = td
-        path, image, ranges, _p, _h = build(st, min(POWER_SEG_MAX, HMON_SEG_MAX),
-                                           DEFAULT_BOOT_MAGIC, DEFAULT_HMON_FLAGS,
-                                           "self-test.bin")
-        verify_image(image, DEFAULT_BOOT_MAGIC, DEFAULT_HMON_FLAGS)
-        print("self-test: layout/table verify PASS")
+        path, image, meta = do_build(st, DEFAULT_BOOT_MAGIC, "self-test.bin")
+        seg = meta["segments"]
+        ranges = [(s["offset"], s["offset"] + s["size"])
+                  for s in (seg["power"], seg["hmon"])]
         hex_path = os.path.join(td, "self-test.hex")
         with open(hex_path, "w") as f:
             f.write(to_hex(image, ["self-test"], ranges))
         if check_hex(path, hex_path) != 0:
             raise BuildError("self-test: hex round-trip did not match")
         print("self-test: hex round-trip PASS")
-        # 1) the segment size guard must reject an injected limit.
-        try:
-            build(st, 64, DEFAULT_BOOT_MAGIC, DEFAULT_HMON_FLAGS, "neg-size.bin")
-        except BuildError:
-            print("self-test: injected --max-segment-size=64 rejected PASS")
-        else:
-            raise BuildError("self-test: injected segment size limit was not enforced")
-        # 2) the hex check must reject a one-byte image change.
         bad = bytearray(image)
-        bad[HMON_SEG_OFF] ^= 0xFF
+        bad[seg["hmon"]["offset"]] ^= 0xFF
         bad_hex = os.path.join(td, "bad.hex")
         with open(bad_hex, "w") as f:
             f.write(to_hex(bad, ["injected"], ranges))
         if check_hex(path, bad_hex) == 0:
             raise BuildError("self-test: hex check accepted a corrupted image")
         print("self-test: injected hex corruption rejected PASS")
-        # 3) the reserved-zone check must reject a dirty reserved region.
-        dirty = bytearray(image)
-        dirty[RESERVED_OFF + 16] = 0x5A
+
+        neg = argparse.Namespace(**vars(st))
+        neg.max_segment_size = 64
         try:
-            verify_image(dirty, DEFAULT_BOOT_MAGIC, DEFAULT_HMON_FLAGS)
+            do_build(neg, DEFAULT_BOOT_MAGIC, "neg.bin")
         except BuildError:
-            print("self-test: injected reserved-zone byte rejected PASS")
+            print("self-test: injected --max-segment-size=64 rejected PASS")
         else:
-            raise BuildError("self-test: reserved-zone check did not fire")
-        # 4) a table entry pointing at the wrong segment must be rejected.
-        wrong = bytearray(image)
-        struct.pack_into(">Q", wrong, TABLE_OFF + TABLE_HDR + 8, POWER_SEG_OFF)
+            raise BuildError("self-test: injected size limit was not enforced")
+
+        neg2 = argparse.Namespace(**vars(st))
+        neg2.inject_unaligned = True
         try:
-            verify_image(wrong, DEFAULT_BOOT_MAGIC, DEFAULT_HMON_FLAGS)
-        except BuildError:
-            print("self-test: injected entry offset rejected PASS")
+            do_build(neg2, DEFAULT_BOOT_MAGIC, "unaligned.bin")
+        except BuildError as exc:
+            print("self-test: injected unaligned hmon offset rejected PASS (%s)"
+                  % str(exc).splitlines()[0])
         else:
-            raise BuildError("self-test: entry-offset check did not fire")
+            raise BuildError("self-test: unaligned offset was not rejected")
     print("self-test: PASS")
     return 0
 
@@ -688,24 +585,34 @@ def self_test(args):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out-dir", default=None)
-    ap.add_argument("--power-elf", default=None)
-    ap.add_argument("--hmon-elf", default=None)
+    ap.add_argument("--power-src", default=None)
+    ap.add_argument("--power-lds", default=None)
+    ap.add_argument("--hmon-src", default=None)
+    ap.add_argument("--hmon-lds", default=None)
+    ap.add_argument("--llvm-mc", default=None)
+    ap.add_argument("--ld-lld", default=None)
     ap.add_argument("--llvm-objcopy", default=None)
     ap.add_argument("--llvm-nm", default=None)
+    ap.add_argument("--power-defsym", action="append", default=[],
+                    metavar="NAME=VALUE")
     ap.add_argument("--boot-magic", default=hex(DEFAULT_BOOT_MAGIC))
-    ap.add_argument("--hmon-flags", default=hex(DEFAULT_HMON_FLAGS))
     ap.add_argument("--max-segment-size", type=int,
-                    default=max(POWER_SEG_MAX, HMON_SEG_MAX))
+                    default=max(BOOTROM_SIZE, HMON_SEG_MAX))
+    ap.add_argument("--inject-hmon-off-delta", type=int, default=0,
+                    help=argparse.SUPPRESS)
+    ap.add_argument("--inject-unaligned", action="store_true",
+                    help=argparse.SUPPRESS)
+    ap.add_argument("--inject-power-hmon-off-delta", type=int, default=0,
+                    help=argparse.SUPPRESS)
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--out-name", default="bootrom_tiny.bin")
-    ap.add_argument("--hex-out", default=None,
-                    help="also write the text hex image (checked-in bootrom.tiny.hex)")
-    ap.add_argument("--check-hex", nargs=2, metavar=("IMAGE", "HEX"), default=None,
-                    help="compare a built image against a text hex file and exit")
+    ap.add_argument("--hex-out", default=None)
+    ap.add_argument("--check-hex", nargs=2, metavar=("IMAGE", "HEX"), default=None)
     ap.add_argument("--dump", default=None, help="print a layout report for IMAGE")
     args = ap.parse_args()
 
     try:
+        apply_profile("tiny")
         if args.check_hex:
             return check_hex(args.check_hex[0], args.check_hex[1])
         if args.dump:
@@ -714,39 +621,43 @@ def main():
         print("tiny-bootrom: FAIL: %s" % exc, file=sys.stderr)
         return 1
 
-    missing = [n for n in ("out_dir", "power_elf", "hmon_elf", "llvm_objcopy", "llvm_nm")
+    missing = [n for n in ("out_dir", "power_src", "power_lds", "hmon_src",
+                           "hmon_lds", "llvm_mc", "ld_lld", "llvm_objcopy",
+                           "llvm_nm")
                if getattr(args, n) is None]
     if missing:
         print("tiny-bootrom: FAIL: missing required options: %s"
-              % ", ".join("--" + m.replace("_", "-") for m in missing), file=sys.stderr)
+              % ", ".join("--" + m.replace("_", "-") for m in missing),
+              file=sys.stderr)
         return 2
 
     boot_magic = int(args.boot_magic, 0)
-    hmon_flags = int(args.hmon_flags, 0)
-    if not 0 < boot_magic < SEMIHOST_TAG:
-        print("tiny-bootrom: boot-magic must be non-zero and below the semihosting tag range",
-              file=sys.stderr)
+    if not 0 < boot_magic < 0x3FF00:
+        print("tiny-bootrom: boot-magic must be non-zero and below the "
+              "semihosting tag range", file=sys.stderr)
         return 2
+    args.power_defs = parse_defsym(args.power_defsym)
 
     try:
         if args.self_test:
             return self_test(args)
-        path, image, ranges, power_len, hmon_len = build(
-            args, args.max_segment_size, boot_magic, hmon_flags, args.out_name)
-        verify_image(image, boot_magic, hmon_flags)
+        path, image, meta = do_build(args, boot_magic, args.out_name)
         if args.hex_out:
+            seg = meta["segments"]
+            ranges = [(s["offset"], s["offset"] + s["size"])
+                      for s in (seg["power"], seg["hmon"])]
             with open(args.hex_out, "w") as f:
                 f.write(to_hex(image, [
-                    "Kaiwu-Tiny fixed BootROM image (m12-chipyard-007)",
-                    "Generated by tools/testcases/arch/build_tiny_bootrom.py — do not edit.",
-                    "Layout (spec/Kaiwu §6.2): power %#06x..%#06x, hmon %#06x..%#06x,"
-                    % (POWER_SEG_OFF, HMON_SEG_OFF, HMON_SEG_OFF, RESERVED_OFF),
-                    "reserved %#06x..%#06x (all zero), image index table %#06x..%#06x."
-                    % (RESERVED_OFF, TABLE_OFF, TABLE_OFF, BOOTROM_SIZE),
-                    "power segment = %d B, hmon segment = %d B." % (power_len, hmon_len),
+                    "Kaiwu-Tiny fixed BootROM image (m22-testcases-001)",
+                    "Generated by tools/testcases/arch/build_tiny_bootrom.py"
+                    " — do not edit.",
+                    "Layout: power flat @%#06x (%d B), hmon flat @%#06x (%d B);"
+                    % (seg["power"]["offset"], seg["power"]["size"],
+                       seg["hmon"]["offset"], seg["hmon"]["size"]),
+                    "8-byte aligned, no index table.",
                 ], ranges))
             print("tiny-bootrom: wrote hex %s" % args.hex_out)
-    except BuildError as exc:
+    except (BuildError, TypeError) as exc:
         print("tiny-bootrom: FAIL: %s" % exc, file=sys.stderr)
         return 1
     print("tiny-bootrom: PASS")

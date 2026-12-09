@@ -1,15 +1,14 @@
-@@ cfx_power_tiny.S — Kaiwu-Tiny cfx_power 启动 stub：校验镜像表、把 cfx_hmon_tiny
-@@ 装入 hmon SRAM 并移交，从而构建最初可用的执行环境（m12-chipyard-007；
-@@ M19 8 KiB 几何见 m19-testcases-005）
+@@ cfx_power_tiny.S — Kaiwu-Tiny cfx_power 启动 stub：按构建期常量把
+@@ cfx_hmon_tiny flat 段装入 hmon SRAM 并移交，从而构建最初可用的执行环境
+@@ （m12-chipyard-007；M19 8 KiB 几何见 m19-testcases-005；m22-testcases-001 去表）
 @@
-@@ 规范：spec/Kaiwu（核内地址空间）/（image index table）/
+@@ 规范：spec/Kaiwu（核内地址空间）/（BootROM 段拼接与构建期段常量）/
 @@（Tiny 的 8 KiB BootROM 布局与 hmon 装载契约）/（主 SRAM 布局）。
-@@ 位置：BootROM 镜像偏移 0x0000–0x07FF（上限 2 KiB），链接在复位向量
-@@ 0xffff_ffff_0000；偏移 0 即复位指令。表在镜像偏移 0x1F00。
+@@ 位置：BootROM 镜像偏移 0（复位向量 0xffff_ffff_0000）；hmon 段紧随其后，
+@@ 偏移与大小由 `build_tiny_bootrom.py` 以 HMON_OFF/HMON_SIZE 注入。
 @@
 @@ 顺序（「power 的装载与移交顺序」）：
-@@   1. 校验表头与 hmon 表项（失败 ⇒ park：不进入 hmon、不静默继续）；
-@@      按 8 KiB 几何校验：offset == 0x800、size ≤ 0x0C00、offset + size ≤ 0x1400；
+@@   1. 读取构建期常量 HMON_OFF/HMON_SIZE（不解析任何表或镜像头）；
 @@   2. 放核握手（VERSION/MAILBOX，「主 SRAM 布局」）：宿主 loader 先写 payload，再写
 @@      `VERSION = 1`，最后提交 `MAILBOX`（低半 `0x0000ADAD` → 高半
 @@      `0xDADA0000`）；power 只在 `VERSION == 1` 且 8 B `MAILBOX ==
@@ -35,6 +34,18 @@
 	.text
 	@@ 与 `cfx_hmon_tiny.S` 的 HMON_SLOT_REARM 及构建器常量同值（hmon 数据页 +0x78）
 	.equ	HMON_DATA_REARM, 0x78
+
+@@ 构建期 hmon 段常量（spec/Kaiwu §6.1）：builder 以 --defsym 注入计算值；
+@@ 默认值让独立 assemble/link 仍可构建。
+	.ifndef	HMON_OFF
+	.equ	HMON_OFF, 0
+	.endif
+	.ifndef	HMON_SIZE
+	.equ	HMON_SIZE, 0
+	.endif
+	.ifndef	HMON_TARGET
+	.equ	HMON_TARGET, HMON_BASE
+	.endif
 
 	.globl	_start
 
@@ -285,70 +296,11 @@ _start:
 	set.zw	rd31, wp0, 0x0001		@@ 一例返回后的再次放核（power_wait 用）
 
 power_start:
-	@@ 常量寄存器（rd 组）
-	set.zw	rd20, wp0, 0x0001		@@ 1
-	set.zw	rd21, wp0, 0xffff		@@ 0xffff
-	set.rd rd22, 0x00000000ffffffff	@@ 0x0000_0000_ffff_ffff
-	set.zw	rd23, wp0, 0x0007		@@ 7
-	set.zw	rd30, wp0, 0x0003		@@ 表项 flags = 0x3（必需 + 装入，扁平段不校验）
-	set.rd rd24, 0x0000000000000c00	@@ 表项 size 上限（hmon 源段 ≤ 3 KiB）
-	set.rd rd28, 0x0000000000000800	@@ 表项 offset 固定值
-	set.rd rd26, 0x0000000044424f54	@@ magic "DBOT"
-	set.rd rd27, 0x0000000000030001	@@ boot_magic 0x0003_0001
-
-	@@ ---- 表头（16 字节）：magic(4) version(2) count(2) boot_magic(4) resv(4)
-	set.rb rb3, BOOTROM_BASE + 0x1f00	@@ image index table 固定偏移 0x1F00
-
-	ld.o	rd6, [rb3, 0]			@@ magic | version | count | boot_magic[31:16]
-	shr.uo	rd7, rd6, 32			@@ magic
-	cmp.uo	rd9, rd7, rd26
-	br.nz	{rd9}?, [rb0, power_park]
-	shr.uo	rd7, rd6, 16			@@ version
-	and.o	rd7, rd7, rd21
-	cmp.uo	rd9, rd7, rd20
-	br.nz	{rd9}?, [rb0, power_park]
-	and.o	rd7, rd6, rd21			@@ count（Tiny = 1）
-	cmp.uo	rd9, rd7, rd20
-	br.nz	{rd9}?, [rb0, power_park]
-
-	ld.o	rd6, [rb3, 8]			@@ boot_magic | reserved
-	shr.uo	rd7, rd6, 32			@@ boot_magic
-	cmp.uo	rd9, rd7, rd27
-	br.nz	{rd9}?, [rb0, power_park]
-	and.o	rd7, rd6, rd22			@@ reserved 必须为 0
-	br.nz	{rd7}?, [rb0, power_park]
-
-	@@ ---- hmon 表项（32 字节，自偏移 16）：type(4) flags(4) offset(8) size(8) resv(8)
-	ld.o	rd6, [rb3, 16]			@@ type | flags
-	and.o	rd10, rd6, rd22			@@ flags
-	cmp.uo	rd9, rd10, rd30			@@ flags == 0x3（bit31:3 为 0 由此蕴含）
-	br.nz	{rd9}?, [rb0, power_park]
-	shr.uo	rd11, rd6, 32			@@ type
-	cmp.uo	rd9, rd11, rd20			@@ type == 1（hmon）
-	br.nz	{rd9}?, [rb0, power_park]
-
-	ld.o	rd6, [rb3, 24]			@@ offset
-	and.o	rd7, rd6, rd23			@@ offset 8 字节对齐
-	br.nz	{rd7}?, [rb0, power_park]
-	cmp.uo	rd9, rd6, rd28			@@ offset == 0x800（§6.2 固定 hmon 源段）
-	br.nz	{rd9}?, [rb0, power_park]
-	ld.o	rd3, [rb3, 32]			@@ size
-	br.z	{rd3}?, [rb0, power_park]	@@ size != 0
-	and.o	rd7, rd3, rd23			@@ size 8 字节对齐
-	br.nz	{rd7}?, [rb0, power_park]
-	cmp.uo	rd9, rd3, rd24			@@ size <= 3 KiB
-	br.p	{rd9}?, [rb0, power_park]
-	ld.o	rd7, [rb3, 40]			@@ 表项 reserved 必须为 0
-	br.nz	{rd7}?, [rb0, power_park]
-
-	@@ ---- 段边界：offset + size 落在 hmon 源窗口（0x0800..0x1400）内，
-	@@ 即整体落在 8 KiB 镜像内；src = BOOTROM_BASE + offset 同时备好供复制用
-	set.rb rb6, BOOTROM_BASE
-	add.o	rb6, rb6, rd6			@@ src = BOOTROM_BASE + offset
-	add.o	rb5, rb6, rd3			@@ src_end = src + size
-	set.rb rb7, BOOTROM_BASE + 0x1400	@@ hmon 源窗口末（0x0800 + 0x0C00）
-	cmp.uo	rd9, rb5, rb7
-	br.p	{rd9}?, [rb0, power_park]	@@ src_end > 窗口末
+	@@ 构建期 hmon 段常量（spec/Kaiwu §6.1）：builder 注入 HMON_OFF/HMON_SIZE；
+	@@ 运行期不解析任何表或镜像头。
+	set.zw	rd20, wp0, 0x0001		@@ 1（VERSION 判据）
+	set.rb rb6, BOOTROM_BASE + HMON_OFF	@@ src = hmon flat segment
+	set.rd rd3, HMON_SIZE			@@ length（8 字节对齐，构建器保证）
 
 	@@ ---- 放核握手（§6.2.1）：VERSION == 1 且 MAILBOX == magic 才放核。
 	@@ 写序由宿主 loader 保证（payload → VERSION=1 → MAILBOX 低半 → 高半）；
@@ -380,8 +332,8 @@ power_arm:
 	cmp.uo	rd9, rd6, rd25			@@ == magic？
 	br.nz	{rd9}?, [rb0, power_arm]
 
-	@@ ---- 逐 8 字节复制 hmon 段：dst = hmon SRAM 起始（§6.2 第 3 步）
-	set.rb rb7, HMON_BASE			@@ dst = hmon SRAM 起始
+	@@ ---- 逐 8 字节复制 hmon 段：dst = hmon 段链接基址（§6.2 第 3 步）
+	set.rb rb7, HMON_TARGET			@@ dst = hmon SRAM 入口
 	shr.uo	rd5, rd3, 3			@@ 8 字节字数
 power_copy:
 	ld.o	rd6, [rb6, 0]

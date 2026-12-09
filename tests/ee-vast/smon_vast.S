@@ -13,9 +13,7 @@
 @@      pmem SRAM; the M20 geometry shrinks pmem SRAM to 8 KiB, so the K0/smon
 @@      route needs a chunked rewrite (out of this task's step5 scope);
 @@   3. enables PTW and checks VA->PA in both data directions with DMA;
-@@   4. reads the power BootROM header at its fixed address (hmon opened only
-@@      cfx_power supv cfxmem bit2 for this; the power delegation stays closed);
-@@   5. writes the three chain markers and the poison words into registers
+@@   4. writes the three chain markers and the poison words into registers
 @@      rd5-rd14 for the `-d cpu` dump, then SYS_EXIT(0).
 @@
 @@ Observation registers (probe compares the last dump block):
@@ -31,7 +29,6 @@
 @@   rd14 PTE0 readback via DMA from PA 0 (PTE1-3 kept in rd23-rd25)
 @@   rd15 DMA status of the page-table copy (DONE = 2)
 @@   rd17/rd18/rd19 cg_reg_deleg readback of cfx_ptw/cfx_pmem/cfx_smon (0x8)
-@@   rd20 power BootROM header word at BOOTROM_BASE (0x4442_4f54_0001_0002)
 @@   rd21 cfx_power supv cfxmem (0xffff_ffff_ffff_fff3: only bit2 cleared)
 @@   rd22 cfx_power cg_reg_deleg (all ones: never opened)
 @@
@@ -67,14 +64,14 @@ smon_clear:
 	br.nz	{rd6}?, [rb0, smon_clear]
 	stm.o	{rd8:rd23}, [rb3, rd0]
 
-	@@ --- 2a2. read the image index table header at its fixed offset ---
+	@@ --- 2a2. scratch read of the power segment (sanity: readable) ---
 	@@ Source cfx2/supv; requires cfx_power.supv.cfxmem bit2 = 0 (hmon).
-	@@ The table sits at BootROM offset 0xe000 (m20-chipyard-004 layout), not
-	@@ at the ROM base (which now holds the power reset vector).
+	@@ The image has no table any more (spec/Kaiwu §6.1), so only the power
+	@@ reset word is read and kept as a deterministic observation slot.
 	@@ rd20 is cleared first so a rejected read fails visibly, and it is read
 	@@ after the SRAM clear because the clear loop uses rd8-rd63 as zeros.
 	set.rd rd20, 0x0000000000000000
-	set.rb rb4, BOOTROM_BASE + 0xe000
+	set.rb rb4, BOOTROM_BASE
 	ld.o	rd20, [rb4, 0]
 
 	@@ --- 2b. four L1 PTEs at SRAM offset 0 (L1 index 0-3) ---
@@ -261,9 +258,6 @@ smon_clear:
 	br.nz	{rd2}?, [rb0, smon_fail]
 	set.rd rd1, 0xffffffffffffffff
 	cmp.uo	rd2, rd22, rd1
-	br.nz	{rd2}?, [rb0, smon_fail]
-	set.rd rd1, 0x44424f5400010002	@@ 0x4442_4f54_0001_0002
-	cmp.uo	rd2, rd20, rd1
 	br.nz	{rd2}?, [rb0, smon_fail]
 
 	set.rd rd1, 0x0000000000000000

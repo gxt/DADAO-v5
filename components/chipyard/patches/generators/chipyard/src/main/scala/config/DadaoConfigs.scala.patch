@@ -1,6 +1,6 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..ae84748
+index 0000000..1b79d7b
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 @@ -0,0 +1,513 @@
@@ -80,8 +80,9 @@ index 0000000..ae84748
 +   * blobs; the `wuming` project's `resourceGenerators` decodes it into this
 +   * classpath resource at build time.  m12-007 owns the image content (the
 +   * fixed firmware packed by `tools/testcases/arch/build_tiny_bootrom.py`);
-+   * `m19-chipyard-004` re-froze it to 8 KiB from `m19-spec-002`: power@0x0000,
-+   * hmon source@0x0800, image index table@0x1F00.
++   * `m19-chipyard-004` re-froze it to 8 KiB from `m19-spec-002`;
++   * `m22-testcases-001` uses power+hmon flat segments at 8-byte aligned
++   * build-time offsets (`spec/Kaiwu §6.1`, no table).
 +   */
 +  val bootROMImage: String = "/dadao/bootrom/bootrom.tiny.img"
 +}
@@ -95,8 +96,8 @@ index 0000000..ae84748
 +  * (the SRAM *is* main memory on this machine, and Tiny has no DRAM).
 +  */
 +class WithDadaoTinyAddressMap extends Config((site, here, up) => {
-+  // Tiny's BootROM is the *fixed firmware image* (power stub + hmon segment +
-+  // reserved + image index table, `spec/Kaiwu「Kaiwu-Tiny 的 BootROM 布局与 hmon 装载契约」`), not the stock
++  // Tiny's BootROM is the *fixed firmware image* (flat power + hmon segments,
++  // build-time offsets, `spec/Kaiwu §6.1`), not the stock
 +  // chipyard bootrom: no appended chipyard DTB.
 +  case BootROMLocated(x) => up(BootROMLocated(x), site).map(_.copy(appendDTB = false))
 +
@@ -316,10 +317,9 @@ index 0000000..ae84748
 +  val powerBase: BigInt = BigInt("ffff00000000", 16)
 +  val powerSize: BigInt = 0x2000
 +
-+  /** Vast's 64 KiB image: power flat segment at offset 0 (reset vector),
-+    * image index table at 0xE000, hmon/smon ELFs in between (m20-chipyard-004;
-+    * layout mirrors the Tiny 64 KiB rule until `spec/Kaiwu「image index table（两 profile 共用格式）」` fixes the
-+    * Vast one).  Decoded from the sparse text hex by the `wuming` resource
++  /** Vast's 64 KiB image: power + hmon + smon flat segments at 8-byte
++    * aligned build-time offsets (`spec/Kaiwu §6.1`, m22-testcases-001; no
++    * table).  Decoded from the sparse text hex by the `wuming` resource
 +    * generator, exactly like Tiny's. */
 +  val bootROMImage: String = "/dadao/bootrom/bootrom.vast.img"
 +
@@ -489,7 +489,7 @@ index 0000000..ae84748
 +  // `WumingVastParams` takes the nine SRAM windows plus BootROM/PA RAM (no
 +  // defaults: an absent base is an elaboration error).  Its loader contract is
 +  // derived there: the two 64 KiB mode SRAMs (smon/hmon) are the loadable
-+  // windows (entry `base + 0x2000`, `spec/Kaiwu「image index table（两 profile 共用格式）」` mode layout),
++  // windows (entry `base + 0x2000`, `spec/Kaiwu §1.1` mode-SRAM layout),
 +  // U-mode carriers use the umon reserved area as a memory-window VA
 +  // (`m20-chipyard-013`), and the BootROM plus the seven 8 KiB windows are
 +  // read-only for the host loader.

@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -56,8 +57,6 @@ import yaml  # noqa: E402
 
 CONTRACT = os.path.join(_REPO, "contracts", "linux-boot.yaml")
 K0_DIR = os.path.join(_REPO, "tests", "ee-vast")
-# 64 KiB BootROM image index table offset (m20-spec-003 / build_step5_bootrom).
-TABLE_OFF = 0xE000
 STEP5_DIR = os.path.join(_REPO, "tests", "ee-vast")
 BUILD_STEP5 = os.path.join(_REPO, "tools", "testcases", "arch",
                            "build_step5_bootrom.py")
@@ -225,54 +224,66 @@ def elf_kernel_size(buf):
 # ── firmware / kernel build ────────────────────────────────────────────────
 def build_firmware(out_dir, neg_case=0, *, hmon_src=None, power_defs=(),
                    hmon_defs=(), smon_defs=(), name=None):
-    """Assemble power (step5, unchanged) + k0 hmon/smon and pack the BootROM.
+    """Assemble power (step5) + k0 hmon/smon and pack the flat BootROM.
 
-    The keyword arguments are the K1 hook of this tool (``m14-linux-003``): a
-    caller may assemble a *variant* hmon/smon with extra ``--defsym`` values
-    (e.g. ``BOOTINFO_MAGIC``/``BOOTINFO_SIZE``) so a deliberately corrupted
-    boot info can be pushed past smon's own validation and left for the
-    kernel to reject.  ``power_defs`` is the same hook for the power stage
-    (``POWER_MARK=1``, ISS-left-011); its default is empty, so the shipped
-    image and the chipyard ``POWER_RTL_BODY=1`` build stay byte-identical.
-    The committed sources are never modified.
+    ``m22-testcases-001``: the image is power+hmon+smon flat segments; the
+    builder injects the computed ``*_OFF``/``*_SIZE`` constants with
+    ``--defsym`` (spec/Kaiwu §6.1).  The keyword arguments remain the K1 hook
+    for variant builds (``BOOTINFO_MAGIC``/``POWER_MARK``/``SMON_NEG_CASE``).
     """
     os.makedirs(out_dir, exist_ok=True)
     mc, lld, objcopy, nm = (tool("llvm-mc"), tool("ld.lld"),
                             tool("llvm-objcopy"), tool("llvm-nm"))
-    defs = ["--defsym", "BOOT_INFO_PA=%d" % (ABI["boot_info_va"]
-                                             - ABI["va_pa_offset"])]
+    def norm(items):
+        out, i = [], 0
+        while i < len(items):
+            if items[i] == "--defsym":
+                out.append(items[i + 1])
+                i += 2
+            else:
+                out.append(items[i])
+                i += 1
+        return out
+
+    defs = ["BOOT_INFO_PA=%d" % (ABI["boot_info_va"] - ABI["va_pa_offset"])]
     if neg_case:
-        defs += ["--defsym", "SMON_NEG_CASE=%d" % neg_case]
-
-    def assemble(src, out, lds, extra=()):
-        run([mc, "--triple=dadao-unknown-elf", "-filetype=obj", *extra,
-             src, "-o", out])
-        run([lld, "-z", "max-page-size=0x1000", "-T", lds, out,
-             "-o", out.replace(".o", ".elf")])
-
-    assemble(os.path.join(STEP5_DIR, "power_vast.S"),
-             os.path.join(out_dir, "power.o"),
-             os.path.join(STEP5_DIR, "power_vast.lds"),
-             list(power_defs))
-    run([objcopy, "-O", "binary", os.path.join(out_dir, "power.elf"),
-         os.path.join(out_dir, "power.bin")])
-    assemble(hmon_src or os.path.join(K0_DIR, "hmon_k0_vast.S"),
-             os.path.join(out_dir, "hmon.o"),
-             os.path.join(K0_DIR, "hmon_k0_vast.lds"), list(defs) + list(hmon_defs))
-    assemble(os.path.join(K0_DIR, "smon_k0_vast.S"),
-             os.path.join(out_dir, "smon.o"),
-             os.path.join(K0_DIR, "smon_k0_vast.lds"), list(defs) + list(smon_defs))
+        defs.append("SMON_NEG_CASE=%d" % neg_case)
     if name is None:
         name = ("bootrom_k0_neg%d.bin" % neg_case if neg_case
                 else "bootrom_k0.bin")
-    run([sys.executable, BUILD_STEP5,
-         "--out-dir", out_dir,
-         "--power-elf", os.path.join(out_dir, "power.elf"),
-         "--hmon-elf", os.path.join(out_dir, "hmon.elf"),
-         "--smon-elf", os.path.join(out_dir, "smon.elf"),
-         "--llvm-objcopy", objcopy, "--llvm-nm", nm,
-         "--out-name", name])
+    cmd = [sys.executable, BUILD_STEP5,
+           "--out-dir", out_dir,
+           "--power-src", os.path.join(STEP5_DIR, "power_vast.S"),
+           "--power-lds", os.path.join(STEP5_DIR, "power_vast.lds"),
+           "--hmon-src", hmon_src or os.path.join(K0_DIR, "hmon_k0_vast.S"),
+           "--hmon-lds", os.path.join(K0_DIR, "hmon_k0_vast.lds"),
+           "--smon-src", os.path.join(K0_DIR, "smon_k0_vast.S"),
+           "--smon-lds", os.path.join(K0_DIR, "smon_k0_vast.lds"),
+           "--llvm-mc", mc, "--ld-lld", lld,
+           "--llvm-objcopy", objcopy, "--llvm-nm", nm,
+           "--out-name", name]
+    for d in norm(power_defs):
+        cmd += ["--power-defsym", d]
+    for d in list(defs) + norm(hmon_defs):
+        cmd += ["--hmon-defsym", d]
+    for d in list(defs) + norm(smon_defs):
+        cmd += ["--smon-defsym", d]
+    run(cmd)
     return os.path.join(out_dir, name)
+
+
+def layout_path(bootrom):
+    return os.path.splitext(bootrom)[0] + ".layout.json"
+
+
+def stage_entry(bootrom, name):
+    """Entry address of a flat segment from the builder layout sidecar."""
+    with open(layout_path(bootrom)) as fh:
+        meta = json.load(fh)
+    entry = meta["segments"][name]["entry"]
+    if entry is None:
+        raise SystemExit("BootROM layout has no %s entry" % name)
+    return entry
 
 
 def probe_defs(kernel_size):
@@ -366,8 +377,8 @@ def build_kernel(out_dir):
 def windows(bootrom):
     """Execution windows for -dfilter: power, hmon, smon, kernel."""
     prof = _prof()
-    hmon_entry = _elf_entry(bootrom, 1)
-    smon_entry = _elf_entry(bootrom, 2)
+    hmon_entry = stage_entry(bootrom, "hmon")
+    smon_entry = stage_entry(bootrom, "smon")
     return [
         ("power", prof.reset_pc, 0x10000),
         ("hmon", hmon_entry, 0x10000),
@@ -379,20 +390,6 @@ def windows(bootrom):
 def _prof():
     import machine_profile
     return machine_profile.load("vast")
-
-
-def _elf_entry(bootrom, typ):
-    with open(bootrom, "rb") as fh:
-        img = fh.read()
-    off = None
-    count = be16(img, TABLE_OFF + 6)
-    for i in range(count):
-        base = TABLE_OFF + 16 + i * 32
-        if be32(img, base) == typ:
-            off = be64(img, base + 8)
-    if off is None:
-        raise SystemExit("BootROM image has no entry of type %d" % typ)
-    return be64(img, off + 24)
 
 
 def run_qemu(qemu, bootrom, kernel=None, tag="run", dfilter=None,

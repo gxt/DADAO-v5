@@ -1,8 +1,8 @@
 diff --git a/build.sbt b/build.sbt
-index f56621c..a97344a 100644
+index f56621c..3a7340d 100644
 --- a/build.sbt
 +++ b/build.sbt
-@@ -163,6 +163,76 @@ lazy val rocketchip = freshProject("rocketchip", rocketChipDir)
+@@ -163,6 +163,77 @@ lazy val rocketchip = freshProject("rocketchip", rocketChipDir)
    )
  lazy val rocketLibDeps = (rocketchip / Keys.libraryDependencies)
  
@@ -32,13 +32,14 @@ index f56621c..a97344a 100644
 +    // classpath resource that `WithBootROM` names; the resources ride the
 +    // wuming jar into the elaboration classpath.
 +    //
-+    // m12-007 made the Tiny image the fixed firmware (power stub + hmon
-+    // segment + reserved + image index table, spec/Kaiwu「Kaiwu-Tiny 的 BootROM 布局与 hmon 装载契约」); m19-chipyard-004
-+    // re-froze it to 8 KiB from `m19-spec-002` (power@0, hmon@0x800, image index
-+    // table@0x1F00).  m16-chipyard-025 added the Vast image; m20-chipyard-004
-+    // re-froze it to 64 KiB (power flat segment at offset 0, hmon/smon ELFs and
-+    // the image index table at 0xE000 — the Tiny 64 KiB rule, `m20-spec-003`
-+    // geometry).  Both text forms are *sparse*: `@<offset>` lines set the write
++    // m12-007 made the Tiny image the fixed firmware (power stub + hmon flat
++    // segment, spec/Kaiwu §6.1); m19-chipyard-004 re-froze it to 8 KiB from
++    // `m19-spec-002`.  m22-testcases-001 removed the table-based layout: Tiny is
++    // power+hmon flat segments at 8-byte aligned build-time offsets.  m16-
++    // chipyard-025 added the Vast image; m20-chipyard-004 re-froze it to
++    // 64 KiB and m22-testcases-001 makes it power+hmon+smon flat segments at
++    // 8-byte aligned build-time offsets (`spec/Kaiwu §6.1`, no table).
++    // Both text forms are *sparse*: `@<offset>` lines set the write
 +    // offset and byte lines append, so the zero regions cost one line.
 +    Compile / resourceGenerators += Def.task {
 +      val hexDir = (Compile / resourceDirectory).value / "dadao" / "bootrom"
@@ -79,7 +80,7 @@ index f56621c..a97344a 100644
  
  // -- Chipyard-managed External Projects --
  
-@@ -180,6 +250,7 @@ lazy val chipyard = {
+@@ -180,6 +251,7 @@ lazy val chipyard = {
        testchipip, rocketchip, boom, rocketchip_blocks, rocketchip_inclusive_cache,
        icenet, tracegen,
        constellation, barf, shuttle, rerocc,

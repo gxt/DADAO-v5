@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/fs_workload.hh b/src/arch/dadao/fs_workload.hh
 new file mode 100644
-index 0000000..2be17eb
+index 0000000..836f9fb
 --- /dev/null
 +++ b/src/arch/dadao/fs_workload.hh
 @@ -0,0 +1,155 @@
@@ -8,7 +8,7 @@ index 0000000..2be17eb
 +//
 +// profile="tiny" (Kaiwu-Tiny): the two-piece load contract of
 +// spec/Kaiwu「加载与 bootrom」 -- a fixed, exactly 8 KiB BootROM firmware image
-+// (power stub + hmon source segment + image index table) loaded verbatim at
++// (flat power + hmon segments, `spec/Kaiwu §6.1`) loaded verbatim at
 +// rom_base, plus the application (raw or ELF) in SRAM only.  The host loader
 +// never installs BootROM firmware or hmon from the application image; the
 +// application entry is fixed (params.entry) and the reset PC stays the BootROM

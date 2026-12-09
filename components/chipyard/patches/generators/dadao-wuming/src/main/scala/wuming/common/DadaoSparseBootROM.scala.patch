@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/DadaoSparseBootROM.scala b/generators/dadao-wuming/src/main/scala/wuming/common/DadaoSparseBootROM.scala
 new file mode 100644
-index 0000000..aeae778
+index 0000000..a51e0a3
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/DadaoSparseBootROM.scala
 @@ -0,0 +1,193 @@
@@ -9,8 +9,8 @@ index 0000000..aeae778
 +// DADAO sparse BootROM (m16-chipyard-025).
 +//
 +// The Kaiwu-Vast BootROM window is 4 MiB (`spec/Kaiwu「cfx 与权限」`), but its image is
-+// sparse: the image index table and the hmon/smon ELFs live near offset 0 and
-+// the power flat segment is the last 64 KiB.  Building upstream `TLROM` from
++// sparse: the power, hmon and smon flat segments live near offset 0; the rest
++// of the 64 KiB image is zero.  Building upstream `TLROM` from
 +// the full 4 MiB byte sequence makes firtool emit a 524288-word *packed*
 +// signal (`wire [524287:0][63:0]`), which Verilator cannot reasonably
 +// elaborate (observed: >5 h in model generation, killed by the harness

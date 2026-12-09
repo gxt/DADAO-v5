@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..623f862
+index 0000000..75817c4
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 @@ -0,0 +1,668 @@
@@ -439,7 +439,7 @@ index 0000000..623f862
 +  *
 +  *   * the two 64 KiB **mode SRAMs** (smon/hmon) are the loadable windows —
 +  *     S/H test carriers land in their own SRAM, entry `base + 0x2000`
-+  *     (`spec/Kaiwu「image index table（两 profile 共用格式）」` mode layout).  U-mode
++  *     (`spec/Kaiwu §1.1` mode-SRAM layout).  U-mode
 +  *     carriers use the umon reserved area, a memory-window VA that goes
 +  *     through the page tables (`m20-chipyard-013`), so it is not a loadable
 +  *     core-internal window;
@@ -450,7 +450,7 @@ index 0000000..623f862
 +  *     with no fixed entry.
 +  */
 +object WumingVastParams {
-+  /** Mode-SRAM entry (`spec/Kaiwu「image index table（两 profile 共用格式）」`): `+0x2000` in every 64 KiB window. */
++  /** Mode-SRAM entry (`spec/Kaiwu §1.1`): `+0x2000` in every 64 KiB window. */
 +  private val ModeEntryOffset: BigInt = 0x2000
 +
 +  def apply(

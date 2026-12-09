@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala
 new file mode 100644
-index 0000000..eff0005
+index 0000000..e2ccb23
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDecoder.scala
 @@ -0,0 +1,1231 @@
@@ -30,7 +30,7 @@ index 0000000..eff0005
 +//
 +// m12-chipyard-007 adds exactly what the BootROM firmware needs to make the
 +// `power -> hmon -> application` handoff run on this core (fixed firmware,
-+// spec/Kaiwu「image index table（两 profile 共用格式）」/「Kaiwu-Tiny 的 BootROM 布局与 hmon 装载契约」):
++// spec/Kaiwu §6.1 (flat segments + build-time constants):
 +//
 +//   * `br.n`/`br.nn`/`br.z`/`br.nz`/`br.p`/`br.np` (rd) and `br.z`/`br.nz`
 +//     (rb) — the table-validation/copy loops of the power stub; relative to

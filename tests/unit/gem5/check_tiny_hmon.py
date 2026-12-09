@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import importlib.util
 import shutil
 import struct
@@ -92,10 +93,10 @@ def need_tool(tc: Path, name: str) -> Path:
     return tool
 
 
-def assemble(tc: Path, src: Path, obj: Path) -> None:
+def assemble(tc: Path, src: Path, obj: Path, defs=()) -> None:
     r = run([str(tc / "llvm-mc"), "--triple=dadao-unknown-elf",
              "-filetype=obj", "-I", str(CASE_DIR), "-I", str(SHARED_ASM),
-             str(src), "-o", str(obj)])
+             *defs, str(src), "-o", str(obj)])
     if r.returncode != 0:
         print(r.stdout + r.stderr, file=sys.stderr)
         raise SystemExit(2)
@@ -108,10 +109,11 @@ def link(tc: Path, lds: Path, obj: Path, elf: Path) -> None:
         raise SystemExit(2)
 
 
-def build_elf(tc: Path, src: Path, lds: Path, work: Path, stem: str) -> Path:
+def build_elf(tc: Path, src: Path, lds: Path, work: Path, stem: str,
+              defs=()) -> Path:
     obj = work / f"{stem}.o"
     elf = work / f"{stem}.elf"
-    assemble(tc, src, obj)
+    assemble(tc, src, obj, defs)
     link(tc, lds, obj, elf)
     return elf
 
@@ -161,24 +163,29 @@ def read_records(path: Path) -> list[tuple[int, int, int, int]]:
     return records
 
 
-def build_image(bld, work: Path, tc: Path, power: Path, hmon: Path,
-                name: str) -> tuple[bytes, dict]:
+def build_image(bld, work: Path, tc: Path, name: str) -> tuple[bytes, dict]:
     out_dir = work / f"img-{name}"
-    args = argparse.Namespace(out_dir=str(out_dir),
-                              power_elf=str(power), hmon_elf=str(hmon),
-                              llvm_objcopy=str(tc / "llvm-objcopy"),
-                              llvm_nm=str(tc / "llvm-nm"))
-    try:
-        path, image, _ranges, power_len, hmon_len = bld.build(
-            args, bld.HMON_SEG_MAX, bld.DEFAULT_BOOT_MAGIC,
-            bld.DEFAULT_HMON_FLAGS, f"bootrom_{name}.bin")
-        bld.verify_image(image, bld.DEFAULT_BOOT_MAGIC, bld.DEFAULT_HMON_FLAGS)
-    except bld.BuildError as exc:
-        print(f"check_tiny_hmon: ERROR: {name} BootROM build failed: {exc}",
-              file=sys.stderr)
+    cmd = [sys.executable, str(BUILDER),
+           "--out-dir", str(out_dir),
+           "--power-src", str(TINY_FW / "cfx_power_tiny.S"),
+           "--power-lds", str(TINY_FW / "cfx_power_tiny.lds"),
+           "--hmon-src", str(TINY_FW / "cfx_hmon_tiny.S"),
+           "--hmon-lds", str(TINY_FW / "cfx_hmon_tiny.lds"),
+           "--llvm-mc", str(tc / "llvm-mc"),
+           "--ld-lld", str(tc / "ld.lld"),
+           "--llvm-objcopy", str(tc / "llvm-objcopy"),
+           "--llvm-nm", str(tc / "llvm-nm"),
+           "--out-name", f"bootrom_{name}.bin"]
+    r = run(cmd)
+    if r.returncode != 0:
+        print(r.stdout + r.stderr, file=sys.stderr)
         raise SystemExit(2)
-    return image, {"path": Path(path), "power_len": power_len,
-                   "hmon_len": hmon_len}
+    path = out_dir / f"bootrom_{name}.bin"
+    image = path.read_bytes()
+    meta = json.loads((out_dir / f"bootrom_{name}.layout.json").read_text())
+    return image, {"path": path, "meta": meta,
+                   "power_len": meta["segments"]["power"]["size"],
+                   "hmon_len": meta["segments"]["hmon"]["size"]}
 
 
 def elf_entry_and_loads(path: Path) -> tuple[int, list[dict]]:
@@ -337,8 +344,17 @@ def main() -> int:
     ns: dict[str, object] = dict(prof)
     ns.update(syms)
 
-    shared_img, shared_meta = build_image(bld, work, tc, power_elf, shared_hmon,
-                                          "shared")
+    shared_img, shared_meta = build_image(bld, work, tc, "shared")
+    # Re-link the power ELF with the builder's injected constants so the
+    # oracle symbol addresses (boot_magic_trap) match the image.
+    hseg = shared_meta["meta"]["segments"]["hmon"]
+    power_elf = build_elf(tc, TINY_FW / "cfx_power_tiny.S",
+                          TINY_FW / "cfx_power_tiny.lds", work, "power",
+                          ("-defsym", "HMON_OFF=%d" % hseg["offset"],
+                           "-defsym", "HMON_SIZE=%d" % hseg["size"],
+                           "-defsym", "HMON_TARGET=%d" % hseg["entry"]))
+    syms = symbols(tc, app_elf, power_elf)
+    ns.update(syms)
 
     # ---- shared firmware identity: builder == oracle -----------------------
     report(len(shared_img) == bld.BOOTROM_SIZE, "shared BootROM size",
@@ -350,64 +366,31 @@ def main() -> int:
           f"(code {len(hmon_code)} B), "
           f"power segment = {shared_meta['power_len']} B")
 
-    # ---- image layout (spec/Kaiwu) ---------------------------
-    # Every size/offset below comes from the builder (the single source for
-    # the 8 KiB geometry: bootrom size, table at 0x1F00, hmon at 0x800).
+    # ---- image layout (spec/Kaiwu §6.1/§6.2; no index table) -------------
     img, meta, tag = shared_img, shared_meta, "shared"
+    seg = meta["meta"]["segments"]
     report(len(img) == bld.BOOTROM_SIZE, f"{tag} image size",
            bld.BOOTROM_SIZE, len(img))
-    table_off = bld.TABLE_OFF
-    table_fits = table_off + bld.TABLE_SIZE <= len(img)
-    report(table_fits, f"{tag} table inside image",
-           f"{table_off:#x}+{bld.TABLE_SIZE:#x} <= {len(img):#x}",
-           f"{table_off:#x}+{bld.TABLE_SIZE:#x} <= {len(img):#x}"
-           if table_fits else "outside")
-    if table_fits:
-        magic = struct.unpack_from(">I", img, table_off)[0]
-        version, count = struct.unpack_from(">HH", img, table_off + 4)
-        boot_magic = struct.unpack_from(">I", img, table_off + 8)[0]
-        typ, flags, off, size, resv = struct.unpack_from(
-            ">IIQQQ", img, table_off + bld.TABLE_HDR)
-        hdr_actual = (hex(magic), version, count, hex(boot_magic))
-        ent_actual = (typ, hex(flags), hex(off), resv)
-    else:
-        magic = version = count = boot_magic = None
-        typ = flags = off = size = resv = None
-        hdr_actual = ent_actual = (None, None, None, None)
-    report((magic, version, count, boot_magic) ==
-           (bld.MAGIC, bld.VERSION, bld.COUNT, bld.DEFAULT_BOOT_MAGIC),
-           f"{tag} table header",
-           (hex(bld.MAGIC), bld.VERSION, bld.COUNT,
-            hex(bld.DEFAULT_BOOT_MAGIC)),
-           hdr_actual)
-    report((typ, flags, off, resv) ==
-           (1, bld.DEFAULT_HMON_FLAGS, bld.HMON_SEG_OFF, 0),
-           f"{tag} hmon entry", (1, hex(bld.DEFAULT_HMON_FLAGS),
-                                 hex(bld.HMON_SEG_OFF), 0),
-           ent_actual)
-    report(size == meta["hmon_len"] and size % 8 == 0 and
-           0 < size <= bld.HMON_SEG_MAX, f"{tag} hmon segment size",
-           f"{meta['hmon_len']} B (8-aligned, <= {bld.HMON_SEG_MAX:#x})",
-           f"{size} B")
-    # m19-testcases-005 layout contract: the segment carries only the code
-    # (>= bld.HMON_CODE_MIN, 8-aligned by the builder) and stops below the
-    # 0xC00 data page, so power never copies over the data slots.
+    report(seg["power"]["offset"] == 0, f"{tag} power at image offset 0",
+           0, hex(seg["power"]["offset"]))
+    report(seg["hmon"]["offset"] % 8 == 0 and seg["hmon"]["size"] % 8 == 0,
+           f"{tag} hmon offset/size 8-byte aligned",
+           "8-aligned", f"{seg['hmon']['offset']:#x}/{seg['hmon']['size']:#x}")
+    report(seg["hmon"]["offset"] == (seg["power"]["size"] + 7) & ~7,
+           f"{tag} hmon follows power at the aligned end",
+           hex((seg["power"]["size"] + 7) & ~7), hex(seg["hmon"]["offset"]))
+    report(meta["hmon_len"] == (len(hmon_code) + 7) & ~7,
+           f"{tag} hmon segment length == 8-aligned code length",
+           f"{(len(hmon_code) + 7) & ~7:#x}", f"{meta['hmon_len']:#x}")
     report(bld.HMON_CODE_MIN <= len(hmon_code) <= bld.HMON_DATA_BASE,
            f"{tag} hmon code length",
            f"[{bld.HMON_CODE_MIN:#x}, {bld.HMON_DATA_BASE:#x}]",
            f"{len(hmon_code):#x} B")
-    report(meta["hmon_len"] == (len(hmon_code) + 7) & ~7,
-           f"{tag} hmon segment length == 8-aligned code length",
-           f"{(len(hmon_code) + 7) & ~7:#x}", f"{meta['hmon_len']:#x}")
     report(meta["hmon_len"] % 8 == 0 and
            meta["hmon_len"] <= bld.HMON_DATA_BASE,
            f"{tag} hmon segment stops below the data base",
            f"8-aligned, <= {bld.HMON_DATA_BASE:#x}",
            f"{meta['hmon_len']} B")
-    report(not any(img[bld.RESERVED_OFF:bld.TABLE_OFF]),
-           f"{tag} reserved region is zero", "all zero",
-           "all zero" if not any(img[bld.RESERVED_OFF:bld.TABLE_OFF])
-           else "non-zero")
 
     # ---- application ELF obeys the two-piece load contract ------------------
     entry, loads = elf_entry_and_loads(app_elf)
@@ -448,7 +431,8 @@ def main() -> int:
     if dump_file.is_file():
         sram = dump_file.read_bytes()
         hmon_len = shared_meta["hmon_len"]
-        segment = shared_img[bld.HMON_SEG_OFF:bld.HMON_SEG_OFF + hmon_len]
+        hmon_off = shared_meta["meta"]["segments"]["hmon"]["offset"]
+        segment = shared_img[hmon_off:hmon_off + hmon_len]
         report(len(sram) == prof["hmon_size"], "hmon SRAM dump size",
                prof["hmon_size"], len(sram))
         report(sram[:len(hmon_code)] == hmon_code,

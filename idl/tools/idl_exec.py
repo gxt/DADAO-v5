@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import re
 import struct
 import sys
@@ -2669,28 +2670,26 @@ def new_machine(profile_name="tiny", bootrom=None, elf=None):
 
 
 def _install_bootrom(mem, image_path, profile):
-    """按 spec/Kaiwu §6.1/§6.2 把 Tiny BootROM 的 hmon 段装进 hmon SRAM。"""
+    """按 spec/Kaiwu §6.1/§6.2 把 flat 段 BootROM 镜像装入。
+
+    m22-testcases-001: 镜像不含段表。 直接以 ELF 入口启动（inst/单位测试）时，
+    IDL 模型按构建器写的 `<image>.layout.json` 预装 hmon 段，等价于平台的
+    开机固件已把 hmon 复制到位；从复位向量启动的会话（re-arm/handshake）
+    由 power 自己按构建期常量复制，不受影响。
+    """
     image = image_path.read_bytes()
     if len(image) != profile["bootrom_size"]:
         raise ExecError("bootrom image is %d bytes, profile expects %d"
                         % (len(image), profile["bootrom_size"]))
     mem.load(profile["bootrom_base"], image, force=True)
-    table_off = 0x1F00          # spec/Kaiwu §6.2：Tiny 8 KiB 镜像的表固定落在 0x1F00
-    magic, version, count = struct.unpack_from(">IHH", image, table_off)
-    if magic != 0x44424F54 or version != 1:
-        raise ExecError("bootrom image index table: bad magic/version")
-    for i in range(count):
-        ent = table_off + 16 + i * 32
-        etype, flags, offset, size, _reserved = struct.unpack_from(
-            ">IIQQQ", image, ent)
-        if etype != 1:
-            raise ExecError("bootrom table entry %d: type %d != flat"
-                            % (i, etype))
-        if offset % 8 or size % 8:
-            raise ExecError("bootrom table entry %d: unaligned offset/size" % i)
-        if size > 0x2000:
-            raise ExecError("bootrom table entry %d: segment > 8 KiB" % i)
-        mem.load(mem.regions["hmon"][0], image[offset:offset + size])
+    meta_path = Path(os.path.splitext(str(image_path))[0] + ".layout.json")
+    if meta_path.exists():
+        meta = json.loads(meta_path.read_text())
+        seg = meta["segments"]["hmon"]
+        if seg["offset"] % 8 or seg["size"] % 8:
+            raise ExecError("bootrom hmon segment is not 8-byte aligned")
+        mem.load(mem.regions["hmon"][0],
+                 image[seg["offset"]:seg["offset"] + seg["size"]])
 
 
 def load_elf(machine, elf_path):

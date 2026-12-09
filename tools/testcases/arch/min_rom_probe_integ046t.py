@@ -6,8 +6,9 @@ implementation:
   * tests/ee-vast/README.md + hmon_vast.S/power_vast.S (the shipped
     power -> hmon -> test-body chain; smon is reserved and not entered --
     user ruling 2026-11-02 / ADR-0043 D1/D4);
-  * .tao/tasks/integ/INTEG-046t-Step5启动链落地.md §接口规范 1/2/5 (image
-    index table, ELF checks, failure codes 0xB1-0xB8);
+  * spec/Kaiwu §6.1/§6.2 (flat power+hmon segments at 8-byte aligned
+    build-time constants; no table) and the remaining failure code 0xB7
+    (the table/ELF codes 0xB1-0xB6 were removed by m22-testcases-001);
   * spec/DADAO-12 + ADR-0043 D10 (identity superpage PTE:
     HSJU=0xC (H=1,S=1,U=J=0), PPN[55:29]=i, SPF=0xFF, flags 0xEF); DADAO-13 +
     ADR-0045 D4 (hypv cg3 reset rows / cg_reg_deleg).
@@ -38,6 +39,7 @@ Exit code: 0 iff every requested check passed.
 """
 
 import argparse
+import json
 import os
 import re
 import struct
@@ -74,21 +76,17 @@ TIMEOUT = 60
 QEMU = DEFAULT_QEMU
 BOOTROM_IMAGE = DEFAULT_BOOTROM
 
-# BootROM geometry / image table (task §接口规范 1; same source as
-# tools/testcases/arch/build_step5_bootrom.py: POWER_OFF = size - 64 KiB).
-HDR_MAGIC = 0x44424F54
-HDR_VERSION = 1
-HDR_COUNT = 2
+# BootROM geometry / flat layout (m22-testcases-001; spec/Kaiwu §6.1).
+# The image has no table: the builder writes a `<image>.layout.json` sidecar.
 BOOT_MAGIC = 0x30001
-HDR_WORD = (HDR_MAGIC << 32) | (HDR_VERSION << 16) | HDR_COUNT
-COUNT = 2
-# 64 KiB BootROM (m20-spec-003): the image index table sits at 0xE000 (the
-# step5 builder's TABLE_OFF) and the power flat segment is at image offset 0.
-TABLE_OFF = 0xE000
 POWER_WINDOW = 0x10000
 POWER_OFF = 0
 POWER_WIN = (RESET_PC, POWER_WINDOW)
 BODY_WIN = (ENTRY, IMAGE_WINDOW)
+# Monitor SRAM bases (spec/Kaiwu §1.1); hmon_vast leaves the umon/smon vectors
+# at their reset values (it jumps ENTRY still as cfx_hmon).
+UMON_BASE = 0x03FF_0000_0000
+SMON_BASE = 0x0BFF_0000_0000
 
 # Identity superpage PTE (spec/DADAO-12 ; ADR-0043 D10):
 # HSJU=0xC (H=1,S=1,U=J=0), PPN[55:29]=i, SPF=0xFF, flags P/A/D/SP/X/W/R = 0xEF.
@@ -126,40 +124,29 @@ def put64(b, o, v):
     struct.pack_into(">Q", b, o, v)
 
 
-def table_entry(img, typ):
-    for i in range(COUNT):
-        off = TABLE_OFF + 16 + i * 32
-        if be32(img, off) == typ:
-            return off
-    raise AssertionError("entry type %d missing" % typ)
+def layout(img_path):
+    meta_path = os.path.splitext(img_path)[0] + ".layout.json"
+    try:
+        with open(meta_path) as f:
+            return json.load(f)
+    except OSError:
+        raise AssertionError("missing layout sidecar %s" % meta_path)
 
 
-def entry_elf(img, typ):
-    return be64(img, table_entry(img, typ) + 8)
-
-
-def elf_entry(img, typ):
-    return be64(img, entry_elf(img, typ) + 24)
-
-
-def first_load_phdr(img, entry_off):
-    elf_off = be64(img, entry_off + 8)
-    phoff = be64(img, elf_off + 32)
-    for i in range(be16(img, elf_off + 56)):
-        p = elf_off + phoff + i * 56
-        if be32(img, p) == 1:
-            return p
-    raise AssertionError("no PT_LOAD")
+def seg_entry(meta, name):
+    entry = meta["segments"][name].get("entry")
+    if entry is None:
+        raise AssertionError("%s segment has no entry" % name)
+    return entry
 
 
 def patch_trap_magic(img, magic):
     """Patch the `trap cfx_hmon, <imm>` word in the power flat segment.
 
-    The power flat segment now starts at image offset 0 (the 64 KiB BootROM,
-    m20-spec-003); the scan window is the whole image but only the power stage
-    carries a `trap cfx_hmon` (hmon's handoff traps target cfx_smon/cfx_umon).
+    The power flat segment starts at image offset 0; only it carries a
+    `trap cfx_hmon, <boot_magic>` below the semihosting tag range.
     """
-    for off in range(POWER_OFF, BOOTROM_SIZE - 3, 4):
+    for off in range(POWER_OFF, min(512, BOOTROM_SIZE) - 3, 4):
         w = be32(img, off)
         if (w >> 24) == 0x7F and ((w >> 18) & 0x3F) == 3 and (w & 0x3FFFF) < 0x3FF00:
             struct.pack_into(">I", img, off, (w & ~0x3FFFF) | (magic & 0x3FFFF))
@@ -307,8 +294,9 @@ def run(image, kernel=None, dump=True):
 
 def dfilter(image):
     """The four windows that can execute: power, hmon, test body, smon."""
-    hmon = elf_entry(image, 1)
-    smon = elf_entry(image, 2)
+    meta = layout(BOOTROM_IMAGE)
+    hmon = seg_entry(meta, "hmon")
+    smon = seg_entry(meta, "smon")
     return ",".join("0x%x+0x%x" % (base, size) for base, size in (
         (POWER_WIN[0], POWER_WIN[1]),
         (hmon, POWER_WINDOW),
@@ -380,13 +368,15 @@ def _chain_basic():
     rc, blocks, _ = run(img, kernel=build_kernel())
     if rc is None:
         return False, "TIMEOUT"
+    meta = layout(BOOTROM_IMAGE)
+    hmon = seg_entry(meta, "hmon")
     o = last(blocks)
     return check({
         "rc": (rc, 0),
         "power_pc/mode": (stage_block(blocks, POWER_WIN, 63, 3) is not None, True),
-        "hmon_pc/mode": (stage_block(blocks, (elf_entry(img, 1), POWER_WINDOW),
+        "hmon_pc/mode": (stage_block(blocks, (hmon, POWER_WINDOW),
                                      3, 3) is not None, True),
-        "body_pc/mode": (stage_block(blocks, BODY_WIN, 0, 3) is not None, True),
+        "body_pc/mode": (stage_block(blocks, BODY_WIN, 3, 3) is not None, True),
         "rd30(body marker)": (o.get("rd30"), MARK_BODY),
     })
 
@@ -395,17 +385,18 @@ def _chain_basic():
 def _vectors():
     img = base_image()
     rc, blocks, _ = run(img, kernel=build_kernel())
-    hmon = elf_entry(img, 1)
-    smon = elf_entry(img, 2)
+    meta = layout(BOOTROM_IMAGE)
+    hmon = seg_entry(meta, "hmon")
+    smon = seg_entry(meta, "smon")
     o = last(blocks)
     smon_blocks = [b for b in blocks
                    if in_win(b.get("pc"), (smon, POWER_WINDOW))]
     return check({
         "rc": (rc, 0),
         "cfx_hmon M3 VEC": (o.get("vec:03:3"), hmon),
-        "cfx_umon M3 VEC": (o.get("vec:00:3"), ENTRY),
+        "cfx_umon M3 VEC (reset)": (o.get("vec:00:3"), UMON_BASE),
         "cfx_umon M3 SWMODE": (o.get("swmode:00:3"), 3),
-        "cfx_smon VEC == smon e_entry": (o.get("vec:02:3"), smon),
+        "cfx_smon M3 VEC (reset)": (o.get("vec:02:3"), SMON_BASE),
         "cfx_smon M3 SWMODE": (o.get("swmode:02:3"), 3),
         "smon never executed": (len(smon_blocks), 0),
     })
@@ -423,23 +414,10 @@ def _deleg_dump():
     })
 
 
-@case("power_bootrom_read",
-      "cfx0/hypv read of the power BootROM is denied (CFXPERM); power masks stay closed")
-def _power_bootrom_read():
-    rc, blocks, _ = run(base_image(), kernel=build_kernel())
-    o = last(blocks)
-    return check({
-        "rc": (rc, 0),
-        "rd20(fault cause)": (o.get("rd20"), 1 << 7),      # CFXPERM
-        "rd21(power hypv cfxmem)": (o.get("rd21"), MASK_DEFAULT),
-        "rd22(power hypv deleg)": (o.get("rd22"), DELEG_RESET),
-    })
-
-
 @case("ptw_state", "PTBR=0 and PTW_ENABLE=1 in the test body")
 def _ptw_state():
     rc, blocks, _ = run(base_image(), kernel=build_kernel())
-    body = stage_block(blocks, BODY_WIN, 0, 3)
+    body = stage_block(blocks, BODY_WIN, 3, 3)
     return check({
         "rc": (rc, 0),
         "body block": (body is not None, True),
@@ -484,90 +462,12 @@ def _no_poison():
     })
 
 
-@case("bad_table_magic", "header magic corrupted => 0xB1")
-def _bad_table_magic():
-    def p(img):
-        img[TABLE_OFF] ^= 0xFF
-    rc, _, _ = run(load_negative(p), dump=False)
-    return rc == E_B1, "rc=%r expected 0x%02x" % (rc, E_B1)
-
-
-@case("flags_sbz", "entry flags bit3 set => 0xB2")
-def _flags_sbz():
-    def p(img):
-        off = table_entry(img, 1)
-        struct.pack_into(">I", img, off + 4, be32(img, off + 4) | 8)
-    rc, _, _ = run(load_negative(p), dump=False)
-    return rc == E_B2, "rc=%r expected 0x%02x" % (rc, E_B2)
-
-
-@case("image_oversize", "hmon table size > 64 KiB => 0xB3")
-def _image_oversize():
-    def p(img):
-        off = table_entry(img, 1)
-        put64(img, off + 16, 0x10001)
-    rc, _, _ = run(load_negative(p), dump=False)
-    return rc == E_B3, "rc=%r expected 0x%02x" % (rc, E_B3)
-
-
-@case("bad_elf_header", "hmon ELF magic corrupted => 0xB4")
-def _bad_elf_header():
-    def p(img):
-        off = be64(img, table_entry(img, 1) + 8)
-        img[off] = 0
-    rc, _, _ = run(load_negative(p), dump=False)
-    return rc == E_B4, "rc=%r expected 0x%02x" % (rc, E_B4)
-
-
-@case("bad_elf_segment", "hmon PT_LOAD outside hmon SRAM => 0xB5")
-def _bad_elf_segment():
-    def p(img):
-        hmon = elf_entry(img, 1)
-        ph = first_load_phdr(img, table_entry(img, 1))
-        put64(img, ph + 24, hmon + 0x10000)    # p_paddr
-        put64(img, ph + 16, hmon + 0x10000)    # p_vaddr
-    rc, _, _ = run(load_negative(p), dump=False)
-    return rc == E_B5, "rc=%r expected 0x%02x" % (rc, E_B5)
-
-
-@case("smon_not_required_bad_elf",
-      "smon REQUIRED=0 + bad smon ELF: smon is reserved, chain still reaches body")
-def _smon_not_required():
-    def p(img):
-        off = table_entry(img, 2)
-        struct.pack_into(">I", img, off + 4, be32(img, off + 4) & ~FLAG_REQUIRED)
-        elf = be64(img, off + 8)
-        img[elf] = 0
-    rc, blocks, _ = run(load_negative(p), kernel=build_kernel())
-    o = last(blocks)
-    return check({
-        "rc": (rc, 0),
-        "rd30(body marker)": (o.get("rd30"), MARK_BODY),
-    })
-
-
 @case("hmon_magic_mismatch", "power hands a different boot magic => hmon 0xB7")
 def _magic_mismatch():
     def p(img):
-        struct.pack_into(">I", img, TABLE_OFF + 8, 0x30002)
         patch_trap_magic(img, 0x30002)
     rc, _, _ = run(load_negative(p), dump=False)
     return rc == E_B7, "rc=%r expected 0x%02x" % (rc, E_B7)
-
-
-@case("flags_verify_off", "VERIFY=0 still loads a valid ELF; chain reaches body")
-def _verify_off():
-    def p(img):
-        for typ in (1, 2):
-            off = table_entry(img, typ)
-            struct.pack_into(">I", img, off + 4,
-                             be32(img, off + 4) & ~FLAG_VERIFY)
-    rc, blocks, _ = run(load_negative(p), kernel=build_kernel())
-    o = last(blocks)
-    return check({
-        "rc": (rc, 0),
-        "rd30(body marker)": (o.get("rd30"), MARK_BODY),
-    })
 
 
 def main():

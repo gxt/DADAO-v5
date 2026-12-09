@@ -926,8 +926,8 @@ check-module-gates:
 BOOTROM_DIR = $(TEST_ARTIFACTS_DIR)/bootrom
 STEP5_BOOTROM_DIR = $(BOOTROM_DIR)/step5
 # m12-chipyard-007: Kaiwu-Tiny fixed BootROM firmware image
-# (power stub + hmon segment + reserved + image index table,
-# spec/Kaiwu §6.1/§6.2); the chipyard `wuming` resource is the same image.
+# (power + hmon flat segments, 8-byte aligned, spec/Kaiwu §6.1/§6.2); the
+# chipyard `wuming` resource is the same image.
 TINY_BOOTROM_DIR = $(BOOTROM_DIR)/tiny
 TINY_BOOTROM = $(TINY_BOOTROM_DIR)/bootrom_tiny.bin
 # Kaiwu-Vast 64 KiB BootROM (m20-testcases-028): supplied through the
@@ -943,70 +943,48 @@ _locked-build-bootrom:
 	@test -x $(LLD_BIN) || { echo "build-bootrom: ERROR: $(LLD_BIN) not found — run 'make install-host' first"; exit 1; }
 	@test -x $(LLVM_OBJCOPY_BIN) || { echo "build-bootrom: ERROR: $(LLVM_OBJCOPY_BIN) not found — run 'make install-host' first"; exit 1; }
 	@test -x $(LLVM_NM_BIN) || { echo "build-bootrom: ERROR: $(LLVM_NM_BIN) not found — run 'make install-host' first"; exit 1; }
-	@test -x $(LLVM_STRIP_BIN) || { echo "build-bootrom: ERROR: $(LLVM_STRIP_BIN) not found — run 'make install-host' first"; exit 1; }
-	@mkdir -p $(BOOTROM_DIR) $(STEP5_BOOTROM_DIR)
-	@# m12-chipyard-007: Tiny fixed BootROM — power stub (8 KiB segment at the
-	@# reset vector) + minimal hmon handler (8 KiB segment at hmon SRAM) packed
-	@# into one 64 KiB image with the §6.1 image index table.  Every layout
-	@# limit is a build-time failure (builder + linker asserts).
-	@mkdir -p $(TINY_BOOTROM_DIR)
-	$(LLVM_MC_BIN) --triple=dadao-unknown-elf -filetype=obj tests/ee-tiny/cfx_power_tiny.S -o $(TINY_BOOTROM_DIR)/power.o
-	$(LLD_BIN) -z max-page-size=0x1000 -T tests/ee-tiny/cfx_power_tiny.lds $(TINY_BOOTROM_DIR)/power.o -o $(TINY_BOOTROM_DIR)/power.elf
-	$(LLVM_MC_BIN) --triple=dadao-unknown-elf -filetype=obj tests/ee-tiny/cfx_hmon_tiny.S -o $(TINY_BOOTROM_DIR)/hmon.o
-	$(LLD_BIN) -z max-page-size=0x1000 -T tests/ee-tiny/cfx_hmon_tiny.lds $(TINY_BOOTROM_DIR)/hmon.o -o $(TINY_BOOTROM_DIR)/hmon.elf
+	@mkdir -p $(BOOTROM_DIR) $(STEP5_BOOTROM_DIR) $(TINY_BOOTROM_DIR)
+	@# m22-testcases-001: flat power+hmon(+smon) images, 8-byte aligned, no
+	@# index table.  The builder computes the segment offsets/sizes and
+	@# injects them into the firmware with --defsym (spec/Kaiwu §6.1).
 	$(PYTHON) tools/testcases/arch/build_tiny_bootrom.py \
 	  --out-dir $(TINY_BOOTROM_DIR) \
-	  --power-elf $(TINY_BOOTROM_DIR)/power.elf \
-	  --hmon-elf $(TINY_BOOTROM_DIR)/hmon.elf \
+	  --power-src tests/ee-tiny/cfx_power_tiny.S \
+	  --power-lds tests/ee-tiny/cfx_power_tiny.lds \
+	  --hmon-src tests/ee-tiny/cfx_hmon_tiny.S \
+	  --hmon-lds tests/ee-tiny/cfx_hmon_tiny.lds \
+	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
 	  --hex-out $(TINY_BOOTROM_DIR)/bootrom.tiny.hex
-	@# INTEG-046t step5: 64 KiB BootROM (power flat @0 + hmon ELF @0x2800 +
-	@# smon ELF @0x4420 + image index table @0xE000) and the builder.
-	@# -z max-page-size keeps the small images inside the 64 KiB per-image
-	@# limit (the default 64 KiB page padding would not).
-	$(LLVM_MC_BIN) --triple=dadao-unknown-elf -filetype=obj tests/ee-vast/power_vast.S -o $(STEP5_BOOTROM_DIR)/power.o
-	$(LLD_BIN) -z max-page-size=0x1000 -T tests/ee-vast/power_vast.lds $(STEP5_BOOTROM_DIR)/power.o -o $(STEP5_BOOTROM_DIR)/power.elf
-	$(LLVM_OBJCOPY_BIN) -O binary $(STEP5_BOOTROM_DIR)/power.elf $(STEP5_BOOTROM_DIR)/power.bin
-	$(LLVM_MC_BIN) --triple=dadao-unknown-elf -filetype=obj tests/ee-vast/hmon_vast.S -o $(STEP5_BOOTROM_DIR)/hmon.o
-	$(LLD_BIN) -z max-page-size=0x1000 -T tests/ee-vast/hmon_vast.lds $(STEP5_BOOTROM_DIR)/hmon.o -o $(STEP5_BOOTROM_DIR)/hmon.elf
-	@# TESTCASES-092t: the exit-policy hmon variant (same source, --defsym).
-	$(LLVM_MC_BIN) --triple=dadao-unknown-elf -filetype=obj --defsym HMON_FAULT_POLICY=1 tests/ee-vast/hmon_vast.S -o $(STEP5_BOOTROM_DIR)/hmon_inst.o
-	$(LLD_BIN) -z max-page-size=0x1000 -T tests/ee-vast/hmon_vast.lds $(STEP5_BOOTROM_DIR)/hmon_inst.o -o $(STEP5_BOOTROM_DIR)/hmon_inst.elf
-	$(LLVM_MC_BIN) --triple=dadao-unknown-elf -filetype=obj tests/ee-vast/smon_vast.S -o $(STEP5_BOOTROM_DIR)/smon.o
-	$(LLD_BIN) -z max-page-size=0x1000 -T tests/ee-vast/smon_vast.lds $(STEP5_BOOTROM_DIR)/smon.o -o $(STEP5_BOOTROM_DIR)/smon.elf
 	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
 	  --out-dir $(STEP5_BOOTROM_DIR) \
-	  --power-elf $(STEP5_BOOTROM_DIR)/power.elf \
-	  --hmon-elf $(STEP5_BOOTROM_DIR)/hmon.elf \
-	  --smon-elf $(STEP5_BOOTROM_DIR)/smon.elf \
-	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
-	  --llvm-strip $(LLVM_STRIP_BIN)
+	  --power-src tests/ee-vast/power_vast.S --power-lds tests/ee-vast/power_vast.lds \
+	  --hmon-src tests/ee-vast/hmon_vast.S --hmon-lds tests/ee-vast/hmon_vast.lds \
+	  --smon-src tests/ee-vast/smon_vast.S --smon-lds tests/ee-vast/smon_vast.lds \
+	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
+	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN)
 	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
 	  --out-dir $(STEP5_BOOTROM_DIR) \
-	  --power-elf $(STEP5_BOOTROM_DIR)/power.elf \
-	  --hmon-elf $(STEP5_BOOTROM_DIR)/hmon_inst.elf \
-	  --smon-elf $(STEP5_BOOTROM_DIR)/smon.elf \
+	  --power-src tests/ee-vast/power_vast.S --power-lds tests/ee-vast/power_vast.lds \
+	  --hmon-src tests/ee-vast/hmon_vast.S --hmon-lds tests/ee-vast/hmon_vast.lds \
+	  --smon-src tests/ee-vast/smon_vast.S --smon-lds tests/ee-vast/smon_vast.lds \
+	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
-	  --llvm-strip $(LLVM_STRIP_BIN) \
+	  --hmon-defsym HMON_FAULT_POLICY=1 \
 	  --out-name bootrom_step5_inst.bin
 	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
 	  --compare $(STEP5_BOOTROM_DIR)/bootrom_step5.bin \
 	            $(STEP5_BOOTROM_DIR)/bootrom_step5_inst.bin
-	@# m16-chipyard-025: Vast image for the chipyard RTL harness.  The shared
-	@# power stage is assembled once more with POWER_RTL_BODY=1 (it also loads
-	@# smon and jumps to the hmon mode-SRAM entry 0x0fff_0000_2000 where the
-	@# +loadmem test body lands); hmon is the shared Tiny save-and-jump handler;
-	@# the image is the standard 64 KiB layout (power @0, hmon @0x2800,
-	@# smon @0x4420, index table @0xE000).
-	$(LLVM_MC_BIN) --triple=dadao-unknown-elf -filetype=obj --defsym POWER_RTL_BODY=1 tests/ee-vast/power_vast.S -o $(STEP5_BOOTROM_DIR)/power_rtl.o
-	$(LLD_BIN) -z max-page-size=0x1000 -T tests/ee-vast/power_vast.lds $(STEP5_BOOTROM_DIR)/power_rtl.o -o $(STEP5_BOOTROM_DIR)/power_rtl.elf
+	@# m16-chipyard-025: Vast image for the chipyard RTL harness (power RTL
+	@# body also copies smon; hmon is the shared Tiny save-and-jump handler).
 	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
 	  --out-dir $(STEP5_BOOTROM_DIR) \
-	  --power-elf $(STEP5_BOOTROM_DIR)/power_rtl.elf \
-	  --hmon-elf $(TINY_BOOTROM_DIR)/hmon.elf \
-	  --smon-elf $(STEP5_BOOTROM_DIR)/smon.elf \
+	  --power-src tests/ee-vast/power_vast.S --power-lds tests/ee-vast/power_vast.lds \
+	  --hmon-src tests/ee-tiny/cfx_hmon_tiny.S --hmon-lds tests/ee-tiny/cfx_hmon_tiny.lds \
+	  --smon-src tests/ee-vast/smon_vast.S --smon-lds tests/ee-vast/smon_vast.lds \
+	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
-	  --llvm-strip $(LLVM_STRIP_BIN) \
+	  --power-defsym POWER_RTL_BODY=1 \
 	  --out-name bootrom_vast.bin \
 	  --hex-out $(STEP5_BOOTROM_DIR)/bootrom.vast.hex
 	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
@@ -1014,11 +992,11 @@ _locked-build-bootrom:
 	              $(STEP5_BOOTROM_DIR)/bootrom.vast.hex
 	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
 	  --out-dir $(STEP5_BOOTROM_DIR) \
-	  --power-elf $(STEP5_BOOTROM_DIR)/power.elf \
-	  --hmon-elf $(STEP5_BOOTROM_DIR)/hmon.elf \
-	  --smon-elf $(STEP5_BOOTROM_DIR)/smon.elf \
+	  --power-src tests/ee-vast/power_vast.S --power-lds tests/ee-vast/power_vast.lds \
+	  --hmon-src tests/ee-vast/hmon_vast.S --hmon-lds tests/ee-vast/hmon_vast.lds \
+	  --smon-src tests/ee-vast/smon_vast.S --smon-lds tests/ee-vast/smon_vast.lds \
+	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
-	  --llvm-strip $(LLVM_STRIP_BIN) \
 	  --self-test
 	@echo "build-bootrom: PASS (outputs under $(BOOTROM_DIR))"
 
