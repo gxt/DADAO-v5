@@ -24,17 +24,18 @@
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
 | m21-gem5-014 | 3–5 h | FS semihosting 写方向可见性（ISS-m21-011；010 只做读 overlay） |
 | m21-testcases-005 | 1–2 h | 剩余 4 站 `FAULT_NAMES`/`FAULT_CODES` 收缩（picolibc + 3 tools；ISS-m21-012） |
+| m21-testcases-006 | 1–2 h | ISS255 known-fail 判据容纳 guest SIGBUS 7（ISS-m21-013） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-gem5-013 | 2026-12-09 20:35 | 4–6 h | SE 未对齐访问 MALIGN 投递（faults.hh:81 panic；P1） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-013 | 2026-12-09 21:38 | SE 未对齐 MALIGN 投 SIGBUS/BUS_ADRALN；4 例 135/1、无 host panic；105/105 |
 | m21-testcases-004 | 2026-12-09 20:58 | 其它 3 driver `FAULT_NAMES`：探针 69/69；embench/llvm-ts A/B 零差异 |
 | m21-gem5-012 | 2026-12-09 20:34 | Minor SE `statvfs`：syscallRetry 等 pending store；337 308/8/5/16（仅 statvfs fail→pass） |
 | m21-testcases-003 | 2026-12-09 19:57 | libc driver `FAULT_NAMES`/`rc>128`：`popen` 141→signal 13；CFX 例保持；337 分类对照 |

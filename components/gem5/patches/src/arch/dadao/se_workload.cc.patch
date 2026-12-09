@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..cd7b4f6
+index 0000000..dcf1a2b
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,7480 @@
+@@ -0,0 +1,7506 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -381,6 +381,7 @@ index 0000000..cd7b4f6
 +// 128 B siginfo + 2248 B ucontext).  The generic Linux 2048/2048 floor is not
 +// this port's; a 2048..2375 altstack cannot hold one frame.
 +constexpr uint64_t MinSigStkSz = 2376;
++constexpr int SigBus = 7;
 +constexpr int SigKill = 9;
 +constexpr int SigSegv = 11;
 +constexpr int SigPipe = 13;
@@ -391,6 +392,8 @@ index 0000000..cd7b4f6
 +constexpr int SigWinch = 28;
 +constexpr int SiUser = 0;  // kill(2)
 +constexpr int SiTkill = -6; // tkill(2)/tgkill(2)
++// SIGBUS si_code (include/uapi/asm-generic/siginfo.h: BUS_ADRALN).
++constexpr int SiBusAdraln = 1;
 +// siginfo si_code for a child's death (linux/sched.h: CLD_EXITED, CLD_KILLED).
 +constexpr int SiChildExited = 1;
 +constexpr int SiChildKilled = 2;
@@ -3618,11 +3621,14 @@ index 0000000..cd7b4f6
 +
 +    // siginfo_t: 3 x int, then the union at offset 16.  SIGSEGV/SIGBUS carry
 +    // `si_addr` there (musl's _sigfault.si_addr); the process-directed
-+    // signals carry {si_pid, si_uid} (__si_common.__first.__piduid).
++    // signals carry {si_pid, si_uid} (__si_common.__first.__piduid).  A
++    // SIGBUS queued by kill(2) has no fault address (0) and stays in the
++    // pid/uid form; a MALIGN fault address is never 0 (0 is aligned for
++    // every access width).
 +    writeBigEndian32(siginfo + 0, sig);
 +    writeBigEndian32(siginfo + 4, 0);
 +    writeBigEndian32(siginfo + 8, static_cast<uint32_t>(siCode));
-+    if (sig == SigSegv) {
++    if (sig == SigSegv || (sig == SigBus && faultAddr != 0)) {
 +        writeBigEndian64(siginfo + 16, faultAddr);
 +    } else {
 +        writeBigEndian32(siginfo + 16, process->pid());
@@ -6658,6 +6664,26 @@ index 0000000..cd7b4f6
 +        // instruction silently retry forever.
 +        if (!hasExited)
 +            terminateWithSignal(tc, SigSegv);
++    }
++}
++
++void
++Process::malignFault(ThreadContext *tc, Addr vaddr)
++{
++    if (hasExited)
++        return;
++    const Addr resumePc = tc->pcState().instAddr();
++    // The DADAO kernel maps MALIGN to SIGBUS/BUS_ADRALN with si_addr = the
++    // effective address (arch/dadao/kernel/traps.c); the SE platform raises
++    // the same guest signal.  A handler may return (sigreturn resumes at the
++    // faulting instruction, which faults again, as on Linux); SIG_DFL
++    // terminates the guest with signal 7.
++    if (!deliverSignal(tc, this, SigBus, resumePc, SiBusAdraln, vaddr)) {
++        // SIG_DFL already terminated inside deliverSignal(); ignoring SIGBUS
++        // is undefined on this ABI, so fail closed rather than let the
++        // instruction silently re-fault forever.
++        if (!hasExited)
++            terminateWithSignal(tc, SigBus);
 +    }
 +}
 +

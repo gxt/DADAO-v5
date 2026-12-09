@@ -1,21 +1,23 @@
 diff --git a/src/arch/dadao/faults.hh b/src/arch/dadao/faults.hh
 new file mode 100644
-index 0000000..3697e97
+index 0000000..ed6208f
 --- /dev/null
 +++ b/src/arch/dadao/faults.hh
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,122 @@
 +// DADAO faults (B0 decode + B1 execution).
 +#
 +// ILLI covers illegal/reserved encodings and B1 static legality violations;
 +// MALIGN is the B1 dynamic alignment fault.  B2-B7 still end in
-+// UnimplementedInstruction.  All of them panic loudly; nothing silently
-+// succeeds.
++// UnimplementedInstruction.  FS enters the architectural vector; SE delivers
++// the guest-owned signal (MALIGN = SIGBUS/BUS_ADRALN).  ILLI and the
++// unimplemented batches still panic loudly; nothing silently succeeds.
 +#ifndef __ARCH_DADAO_FAULTS_HH__
 +#define __ARCH_DADAO_FAULTS_HH__
 +
 +#include <string>
 +
 +#include "arch/dadao/fs_machine.hh"
++#include "arch/dadao/process.hh"
 +#include "arch/dadao/types.hh"
 +#include "base/logging.hh"
 +#include "cpu/thread_context.hh"
@@ -55,15 +57,18 @@ index 0000000..3697e97
 +
 +/** Dynamic alignment fault (MALIGN).
 + *
-+ * B1 reports it by panicking with the effective address and access width; the
-+ * B6 trap/vector model will turn it into a real architectural exception.
++ * The B1 cores report it with the effective address and access width.  FS
++ * enters the architectural MALIGN monitor; SE delivers the guest's SIGBUS
++ * (BUS_ADRALN), the mapping the DADAO kernel applies to DADAO_CAUSE_MALIGN.
 + */
 +class MalignInstruction : public FaultBase
 +{
 +  private:
 +    const ExtMachInst machInst;
 +    const uint64_t address;
-+    const unsigned width;
++    /** Access width in bytes (diagnostics; the guest signal carries only the
++     *  effective address, as the kernel's BUS_ADRALN siginfo does). */
++    [[maybe_unused]] const unsigned width;
 +
 +  public:
 +    MalignInstruction(ExtMachInst inst, uint64_t addr, unsigned bytes) :
@@ -84,8 +89,15 @@ index 0000000..3697e97
 +                ->invoke(tc, inst);
 +            return;
 +        }
-+        panic("DADAO MALIGN: %u-byte access at 0x%llx (0x%08x)", width,
-+              static_cast<unsigned long long>(address), machInst);
++        // SE: the misaligned access is the guest's own fault, never a
++        // simulator abort (ISS-m21-004).  The DADAO kernel reports MALIGN as
++        // SIGBUS with BUS_ADRALN and si_addr = the effective address
++        // (arch/dadao/kernel/traps.c: DADAO_CAUSE_MALIGN), and the SE
++        // platform delivers exactly that signal.
++        auto *process = dynamic_cast<DadaoISA::Process *>(tc->getProcessPtr());
++        fatal_if(process == nullptr,
++                 "DADAO SE: MALIGN fault on a non-DADAO process");
++        process->malignFault(tc, address);
 +    }
 +};
 +
