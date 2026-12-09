@@ -104,7 +104,10 @@ __rb0p:
 	@@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM
 	TEST_FAULT_M        26, ldm.o, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000
 	@@ 整段越出地址窗口（首元素在 SRAM 尾、后续元素越界）⇒ CFXMEM
-	TEST_FAULT_M        27, ldm.o, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000
+	@@ 基址字在 Tiny MemRAS 区（`spec/Kaiwu` +0x3F000..+0x40000）、镜像不装载：
+	@@ 触发前先写入已知值 0x0F1E2D3C4B5A6978（rd5 预置 0），使四侧读同一值
+	@@ ⇒ 部分写回 dst=['rd5']、val=已知值 可比（m21-testcases-002）
+	TEST_FAULT_M        27, ldm.o, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000, rd5, 0x0F1E2D3C4B5A6978
 	@@ 保留 cfx 地址空间（addr[47:42]=6）的普通访存 ⇒ CFXMEM
 	TEST_FAULT_M        28, ldm.o, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000
 	@@ overlap：索引 rd7 落在传送范围 rd5..rd8 内 ⇒ ILLI（`ldm` 禁重叠）
