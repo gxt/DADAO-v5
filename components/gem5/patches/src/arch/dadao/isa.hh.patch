@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/isa.hh b/src/arch/dadao/isa.hh
 new file mode 100644
-index 0000000..de23883
+index 0000000..0b7f783
 --- /dev/null
 +++ b/src/arch/dadao/isa.hh
-@@ -0,0 +1,321 @@
+@@ -0,0 +1,339 @@
 +// DADAO ISA object (B0 skeleton + B6 LR/SC reservation state).
 +#ifndef __ARCH_DADAO_ISA_HH__
 +#define __ARCH_DADAO_ISA_HH__
@@ -246,6 +246,24 @@ index 0000000..de23883
 +    /** A macroop's remaining elements are skipped after a boundary
 +     *  interrupt/signal (see macroAborted()). */
 +    bool microAborted = false;
++
++    /** Deferred `ret`s whose boundary interrupt/signal consumed the
++     *  instruction before it could issue its MemRAS load (Minor/O3 two-phase
++     *  path; see DadaoInst::initiateAcc).  Completion walks them in commit
++     *  order and must not execute them. */
++    unsigned retSkipCount = 0;
++
++  public:
++    void addRetSkip() { ++retSkipCount; }
++    bool consumeRetSkip()
++    {
++        if (retSkipCount == 0)
++            return false;
++        --retSkipCount;
++        return true;
++    }
++
++  private:
 +
 +    /** Optional gem5 TimingExpr for the B1/B2 multiplier latency (m16-gem5-004;
 +     *  NULL keeps the generated table default). */

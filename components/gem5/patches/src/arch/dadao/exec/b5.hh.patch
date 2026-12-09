@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/exec/b5.hh b/src/arch/dadao/exec/b5.hh
 new file mode 100644
-index 0000000..660823f
+index 0000000..feb703b
 --- /dev/null
 +++ b/src/arch/dadao/exec/b5.hh
-@@ -0,0 +1,111 @@
+@@ -0,0 +1,143 @@
 +// DADAO gem5 B5 execution core: register block copies, conditional
 +// assignment, control flow and the RegRAS/MemRAS state machine (29 ids).
 +//
@@ -109,6 +109,38 @@ index 0000000..660823f
 + * are precise: no register or memory write happens on the fault path.
 + */
 +Fault executeB5(const decode::DecodedInst &inst, B5Context &ctx);
++
++/** What a `ret` needs from the two-phase memory adapter.
++ *
++ * On Minor/O3 the adapter cannot read guest memory inside execute(): the LSQ
++ * store buffer must be ordered first, so the D4b MemRAS read has to become a
++ * real load.  probeRet() performs only the static checks and the RAS state
++ * read; the caller then issues the load (if `needsMemory`) and hands the eight
++ * bytes to finishRet() when it returns.
++ */
++struct RetProbe
++{
++    bool needsMemory = false;
++    uint64_t address = 0;
++    /** A no-memory pop that must fault (D1 top count 0, or D4a MRPTR == 0).
++     *  The LSQ can only propagate a fault from completeAcc when it has a
++     *  packet, so the adapter raises this one before issuing any request. */
++    Fault fault = Fault::None;
++};
++
++/** Static legality + D4b detection for `ret`; no register or memory write. */
++Fault probeRet(const decode::DecodedInst &inst, B5Context &ctx,
++               RetProbe &probe);
++
++/** Complete a `ret`: pop, write the return-value register, branch.
++ *
++ * `memEntry` is the eight bytes the adapter already loaded from the MemRAS
++ * (D4b).  A null pointer means the pop needs no memory access (D1/D2/D3/D4a)
++ * or the caller is the synchronous one-shot path, which reads through
++ * `B5Context::readMem`.  RASUF/Memory leave RA, rd and memory untouched.
++ */
++Fault finishRet(const decode::DecodedInst &inst, B5Context &ctx,
++                const uint8_t *memEntry);
 +
 +} // namespace exec
 +} // namespace DadaoISA

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/exec/b5.cc b/src/arch/dadao/exec/b5.cc
 new file mode 100644
-index 0000000..016914b
+index 0000000..25fbe15
 --- /dev/null
 +++ b/src/arch/dadao/exec/b5.cc
-@@ -0,0 +1,562 @@
+@@ -0,0 +1,609 @@
 +// DADAO gem5 B5 execution core -- implementation.
 +//
 +// The 29 B5 ids are dispatched through the table below, by `entry->id` (never
@@ -296,9 +296,13 @@ index 0000000..016914b
 +}
 +
 +/** D1/D2/D3/D4a/D4b pop (spec/SimRISC-00). On success the popped
-+ * address is stored in `target`; on RasUnderflow/Memory nothing is committed. */
++ * address is stored in `target`; on RasUnderflow/Memory nothing is committed.
++ *
++ * `memEntry` is the already-loaded MemRAS entry (big-endian, 8 bytes) when the
++ * caller could not read memory synchronously (Minor/O3 LSQ); null means the
++ * caller reads it through `ctx.readMem` (one-shot atomic path). */
 +Fault
-+popRas(B5Context &ctx, uint64_t &target)
++popRas(B5Context &ctx, uint64_t &target, const uint8_t *memEntry)
 +{
 +    const uint64_t ra0 = ctx.readInt(Bank::Ra, 0);
 +    const uint64_t racnt = (ra0 >> 48) & 0x3F;
@@ -329,10 +333,15 @@ index 0000000..016914b
 +        return Fault::RasUnderflow;
 +
 +    // D4b: read the MemRAS entry (MRPTR is not modified before the decision).
++    // A two-phase adapter supplies the bytes; the one-shot path reads here.
 +    uint8_t bytes[8];
-+    if (!ctx.readMem(mrptr, 8, bytes))
-+        return Fault::Memory;
-+    const uint64_t entry = loadBigEndian8(bytes);
++    const uint8_t *raw = memEntry;
++    if (raw == nullptr) {
++        if (!ctx.readMem(mrptr, 8, bytes))
++            return Fault::Memory;
++        raw = bytes;
++    }
++    const uint64_t entry = loadBigEndian8(raw);
 +    const uint64_t count = entry >> 48;
 +    target = entry & kMask48;
 +    if (count == 0)
@@ -507,33 +516,71 @@ index 0000000..016914b
 +        return Fault::None;
 +      }
 +
-+      case B5Op::Ret: {
++      case B5Op::Ret:
 +        // ---- ret (contract-isa) ------------------------
-+        const uint64_t rd = field(inst, "rdha");
-+        const uint64_t imm = field(inst, "imms18");
-+        // ret rd0, imm != 0 is statically illegal (dst_rd0_nonzero);
-+        // ret rd0, 0 is legal and writes nothing.
-+        if (rd == 0 && imm != 0)
-+            return Fault::Illegal;
-+
-+        uint64_t target = 0;
-+        const Fault fault = popRas(ctx, target);
-+        if (fault != Fault::None)
-+            return fault;
-+
-+        // The return value is written only after the pop succeeded, so
-+        // RASUF/Memory leave rdha untouched.
-+        if (rd != 0)
-+            ctx.writeInt(Bank::Rd, rd, signExtendWidth(imm, 18));
-+        ctx.branchTo(target);
-+        return Fault::None;
-+      }
++        return finishRet(inst, ctx, nullptr);
 +    }
 +
 +    internalError("unknown B5 op");
 +}
 +
 +} // anonymous namespace
++
++Fault
++probeRet(const decode::DecodedInst &inst, B5Context &ctx, RetProbe &probe)
++{
++    probe = RetProbe{};
++    const uint64_t rd = field(inst, "rdha");
++    const uint64_t imm = field(inst, "imms18");
++    // Static legality before any register read, exactly as the one-shot path.
++    if (rd == 0 && imm != 0)
++        return Fault::Illegal;
++
++    const uint64_t ra0 = ctx.readInt(Bank::Ra, 0);
++    const uint64_t racnt = (ra0 >> 48) & 0x3F;
++    const uint64_t mrptr = ra0 & kMask48;
++    // D4b is the only pop that touches memory (spec/SimRISC-00 §2.4.2); its
++    // count==0 RASUF is decided when the entry arrives (completeAcc has a
++    // packet there, so Minor propagates the fault).
++    if (racnt == 0 && mrptr != 0) {
++        probe.needsMemory = true;
++        probe.address = mrptr;
++        return Fault::None;
++    }
++    // D1: the top entry claims zero recursive calls; D4a: no RegRAS and no
++    // MemRAS.  Both are precise and must be raised before the packet-less
++    // completeAcc path (Minor ignores a fault returned there).
++    if (racnt > 0) {
++        const uint64_t top = ctx.readInt(Bank::Ra, kNumRaSlots);
++        if (((top >> 48) & 0xFFFF) == 0)
++            probe.fault = Fault::RasUnderflow;
++    } else {
++        probe.fault = Fault::RasUnderflow;      // mrptr == 0
++    }
++    return Fault::None;
++}
++
++Fault
++finishRet(const decode::DecodedInst &inst, B5Context &ctx,
++          const uint8_t *memEntry)
++{
++    const uint64_t rd = field(inst, "rdha");
++    const uint64_t imm = field(inst, "imms18");
++    if (rd == 0 && imm != 0)
++        return Fault::Illegal;
++
++    uint64_t target = 0;
++    const Fault fault = popRas(ctx, target, memEntry);
++    if (fault != Fault::None)
++        return fault;
++
++    // The return value is written only after the pop succeeded, so RASUF or a
++    // MemRAS fault leaves rdha untouched.
++    if (rd != 0)
++        ctx.writeInt(Bank::Rd, rd, signExtendWidth(imm, 18));
++    ctx.branchTo(target);
++    return Fault::None;
++}
 +
 +size_t
 +b5SpecCount()

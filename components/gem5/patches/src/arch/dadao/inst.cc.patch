@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..eb2532e
+index 0000000..b94d117
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1557 @@
+@@ -0,0 +1,1685 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -28,6 +28,7 @@ index 0000000..eb2532e
 +#include "base/cprintf.hh"
 +#include "base/trace.hh"
 +#include "cpu/exec_context.hh"
++#include "cpu/simple/base.hh"
 +#include "cpu/simple/exec_context.hh"
 +#include "cpu/thread_context.hh"
 +#include "debug/DadaoTwoPhase.hh"
@@ -161,6 +162,33 @@ index 0000000..eb2532e
 +    return spec != nullptr &&
 +           (spec->op == DadaoISA::exec::B6Op::Lr ||
 +            spec->op == DadaoISA::exec::B6Op::Sc);
++}
++
++/** `ret` also performs a D4b MemRAS load (spec/SimRISC-00 §2.4.2).  Marking
++ *  it as a memory reference lets Minor/O3 order that load through the LSQ
++ *  behind earlier guest stores instead of reading the backing store
++ *  functionally from execute(); the other pop cases still complete in
++ *  initiateAcc/completeAcc. */
++bool
++isRetWord(const DadaoISA::decode::DecodedInst &decoded)
++{
++    return decoded.ok() &&
++           std::string_view(decoded.entry->id) == "ret_riii_ra";
++}
++
++/** Does this CPU have an LSQ that can order the deferred MemRAS load?
++ *
++ * True for Minor/O3 (not one of gem5's simple CPUs) in timing mode.  On those
++ * CPUs a packet-less initiateAcc still reaches completeAcc (through the LSQ's
++ * failed-request path), so the pop can be completed there; on
++ * TimingSimpleCPU it does not, and the no-memory cases must finish inline.
++ * AtomicSimpleCPU never calls initiateAcc at all. */
++bool
++lsqOrderedCpu(ThreadContext *tc)
++{
++    return tc != nullptr &&
++           tc->getSystemPtr()->getMemoryMode() == enums::timing &&
++           dynamic_cast<BaseSimpleCPU *>(tc->getCpuPtr()) == nullptr;
 +}
 +
 +/** Control-flow class, read from the decode id (SimRISC-06 branch/jump/call/
@@ -1011,7 +1039,10 @@ index 0000000..eb2532e
 +        // initiateAcc().  They do **not** gate the classic caches: with
 +        // AtomicSimpleCPU the data packet is sent by ExecContext::readMem/
 +        // writeMem regardless (measured in m16-gem5-020, see the task book).
-+        flags[IsLoad] = isLoadWord(decoded);
++        // `ret` joins the memory class only so the D4b MemRAS read is ordered
++        // through a real load on Minor/O3 (see isRetWord); its opClass stays
++        // IntAluOp and AtomicSimpleCPU still executes it inline.
++        flags[IsLoad] = isLoadWord(decoded) || isRetWord(decoded);
 +        flags[IsStore] = isStoreWord(decoded);
 +        flags[IsAtomic] = isAtomicWord(decoded);
 +
@@ -1282,6 +1313,85 @@ index 0000000..eb2532e
 +    if (isMacroop())
 +        panic("DADAO: initiateAcc() on the %s macroop itself", mnemonic);
 +
++    if (isRetWord(decoded)) {
++        // `ret` is a memory reference only for the D4b MemRAS load.  Do the
++        // static checks and the RAS state read now; the load (when needed)
++        // goes through the LSQ so earlier guest stores are ordered first.
++        auto *isa = static_cast<DadaoISA::ISA *>(tc->getIsaPtr());
++        bool done = false;
++        const Fault pre = beginInstruction(tc, done);
++        if (pre != NoFault) {
++            if (isa != nullptr && isa->fieldTracing())
++                fieldTraceFinish(isa, tc, pre);
++            return pre;
++        }
++        if (done) {
++            // A boundary interrupt/signal consumed the instruction before it
++            // ran.  On an LSQ CPU a packet-less initiateAcc still reaches
++            // completeAcc through the failed-request path; remember to skip
++            // it there.  TimingSimpleCPU has no such completion: the
++            // interrupt already redirected the PC.
++            if (lsqOrderedCpu(tc)) {
++                if (isa != nullptr)
++                    isa->addRetSkip();
++                // Minor only raises completeAcc(nullptr) for a packet-less
++                // access when the memory predicate is false; that is exactly
++                // the failed-request path used to advance the pop.
++                xc->setMemAccPredicate(false);
++            }
++            // A Simple CPU's memref path does not call countInst() for a
++            // packet-less initiateAcc, so mirror the instruction count here.
++            // On an LSQ CPU this is a no-op (its ExecContext is not
++            // SimpleExecContext) and completeAcc()/commit still count once.
++            countInstMirror(xc);
++            return NoFault;
++        }
++
++        Gem5B1Context ctx(xc);
++        ctx.setCurrentWord(word);
++        exec::RetProbe probe;
++        const exec::Fault pf = exec::probeRet(decoded, ctx, probe);
++        if (pf != exec::Fault::None) {
++            const Fault fault = mapExecFault(5, pf, ctx, word, decoded);
++            if (isa != nullptr && isa->fieldTracing())
++                fieldTraceFinish(isa, tc, fault);
++            return fault;
++        }
++        // A no-memory RASUF must be raised here: Minor discards the return
++        // value of completeAcc() on the packet-less failed-request path.  The
++        // premature PC change is applied by fault->invoke() in commitInst,
++        // after executeMemRefInst() has restored the thread PC.
++        if (probe.fault != exec::Fault::None) {
++            const Fault fault = mapExecFault(5, probe.fault, ctx, word, decoded);
++            if (isa != nullptr && isa->fieldTracing())
++                fieldTraceFinish(isa, tc, fault);
++            return fault;
++        }
++        // Complete the packet-less pop inline unless an LSQ completion will
++        // follow (TimingSimpleCPU skips completeAcc when no packet is sent).
++        if (!probe.needsMemory && !lsqOrderedCpu(tc)) {
++            const exec::Fault cf = exec::finishRet(decoded, ctx, nullptr);
++            const Fault fault = mapExecFault(5, cf, ctx, word, decoded);
++            if (fault == NoFault)
++                countInstMirror(xc);
++            if (isa != nullptr && isa->fieldTracing())
++                fieldTraceFinish(isa, tc, fault);
++            return fault;
++        }
++        if (probe.needsMemory) {
++            const Fault mf = xc->initiateMemRead(
++                    probe.address, 8, Request::Flags(0), allBytes(8));
++            if (mf != NoFault && isa != nullptr && isa->fieldTracing())
++                fieldTraceFinish(isa, tc, mf);
++            return mf;
++        }
++        // LSQ CPU, no memory: completeAcc(nullptr) finishes the pop.  Mark the
++        // access as predicated-off so Minor calls completeAcc for the
++        // packet-less failed request (see handleMemResponse).
++        xc->setMemAccPredicate(false);
++        return NoFault;
++    }
++
 +    // Two-phase only for a real B1 access under the switch (or under a
 +    // Minor/O3 timing CPU).  With the switch off the data side stays
 +    // functional (the M16 baseline, m16-gem5-006/015).  B6 LR/SC are a
@@ -1349,6 +1459,24 @@ index 0000000..eb2532e
 +        panic("DADAO: completeAcc() on the %s macroop itself", mnemonic);
 +    ThreadContext *tc = xc->tcBase();
 +    auto *isa = static_cast<DadaoISA::ISA *>(tc->getIsaPtr());
++
++    if (isRetWord(decoded)) {
++        // Deferred `ret`: either the D4b load came back (pkt) or the pop
++        // needed no memory (pkt == nullptr).  A ret consumed by a boundary
++        // interrupt/signal was counted when it was skipped.
++        if (isa != nullptr && isa->consumeRetSkip())
++            return NoFault;
++        Gem5B1Context ctx(xc);
++        ctx.setCurrentWord(word);
++        const uint8_t *entry =
++            pkt != nullptr ? pkt->getPtr<uint8_t>() : nullptr;
++        const exec::Fault cf = exec::finishRet(decoded, ctx, entry);
++        const Fault fault = mapExecFault(5, cf, ctx, word, decoded);
++        if (isa != nullptr && isa->fieldTracing())
++            fieldTraceFinish(isa, tc, fault);
++        return fault;
++    }
++
 +    const Fault fault = completeElement(pkt, xc, tc);
 +    if (isa != nullptr && isa->fieldTracing() &&
 +        (fault != NoFault || isLastMicroop() || !isMicroop()))

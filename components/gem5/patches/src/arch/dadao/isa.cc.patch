@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/isa.cc b/src/arch/dadao/isa.cc
 new file mode 100644
-index 0000000..c0944af
+index 0000000..6a5cc38
 --- /dev/null
 +++ b/src/arch/dadao/isa.cc
 @@ -0,0 +1,777 @@
@@ -194,6 +194,7 @@ index 0000000..c0944af
 +    // so the ring base must be saved with it or a restore would reinterpret
 +    // the logical view (ADR-0012 D7.5).
 +    SERIALIZE_SCALAR(rasBaseIdx);
++    SERIALIZE_SCALAR(retSkipCount);
 +}
 +
 +void
@@ -201,6 +202,7 @@ index 0000000..c0944af
 +{
 +    BaseISA::unserialize(cp);
 +    UNSERIALIZE_SCALAR(rasBaseIdx);
++    UNSERIALIZE_SCALAR(retSkipCount);
 +    panic_if(rasBaseIdx >= 63,
 +             "DADAO ISA: checkpoint RegRAS ring base %u is outside 0..62",
 +             rasBaseIdx);
