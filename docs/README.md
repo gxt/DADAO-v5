@@ -26,6 +26,7 @@
 | `docs/fp-oracle-design.md` | **FP 独立 oracle 方案**（被 `contract-fp.md`、`contracts/fp_semantics.yaml` 引用） |
 | `docs/core-implementation-tiers.md` | **核实现分层**：三型（`wuming` / `wuqing` / `wuxing`）定义、两条正交轴、平台映射、不变量（实现口径，非 ISA 规范） |
 | `docs/core-wuming-cycle-model.md` | **wuming 核的指令周期模型**：分类周期表、逐册逐族、快路径 CPI、实测回填规则（实现口径，非 ISA 规范） |
+| `docs/gem5-minor-cycle-layering.md` | **gem5 Minor 周期表分层**：`wuming` / `minor` / `wuqing` 三层口径 + 机器生成的比值报告块（实现口径，非 ISA 规范） |
 | `docs/execution-environment-tiers.md` | **执行环境分层**（Draft）：C 库 / syscall 接口 / 内核行为 / 平台四层的分工与选择、平台 × 能力矩阵、测试与基准矩阵（M7 快照，M14 后复审） |
 | `idl/docs/trace-format.md` | **逐指令 trace 格式**（`m17-idl-004`）：JSONL 记录字段、写回/异常口径、与 QEMU `-d cpu` 的比对与四类文档化等价、M20 Minor/wuqing 复用约定；样例 `idl/docs/trace-sample.jsonl` 由脚本生成 |
 | `idl/docs/four-way.md` | **IDL 四方差分口径**（`m17-idl-005`）：签名槽 + 退出码判据、平台集（L2 = IDL+QEMU）、`SYS_WRITE` 不可用回退口径、`[[case]]`/`[[pending]]` 清单集合断言 |

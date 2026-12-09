@@ -58,6 +58,34 @@ DEFAULT_SOURCE = ROOT / ".work/source/gem5"
 CPP_HH = "src/arch/dadao/wuming_cycles.hh"
 CPP_CC = "src/arch/dadao/wuming_cycles.cc"
 
+# ── 核型号分层（m21-gem5-004 / ADR-0068 D5）─────────────────────────────────
+LAYERS_DOC = ROOT / "docs/gem5-minor-cycle-layering.md"
+LAYER_BEGIN = "<!-- BEGIN GENERATED: minor-layering -->"
+LAYER_END = "<!-- END GENERATED: minor-layering -->"
+
+# §2 的**访存类**从文档自己派生：类含义里若点名 `ld`/`st`/`ldm`/`stm`/
+# `lr`/`sc` 助记符，即为访存族（C 单次访存、D 多元素访存、E 原子；A4 的
+# 「MemRAS（需访存）」没有这些助记符，故不计入）。Minor 上这些类的往返由
+# LSQ + 内存系统计费（m21-gem5-001 的两阶段），周期表必须写 0。
+# 这是**规范侧**真源，与下面的清零策略分开；两者不一致即 FAIL。
+MEMORY_MNEMONIC_STEMS = frozenset({"ld", "st", "ldm", "stm", "lr", "sc"})
+
+# Minor 层的清零策略（T1 最小口径）：访存类交 LSQ + 内存系统，表值写 0；
+# 非访存类保留 RTL 实测表值（仍由 extraExecLatency 承载）。口径见
+# docs/gem5-minor-cycle-layering.md §1/§2。改这个策略必须同步改文档，
+# `minor-memory-zero` 断言会比较两者。
+MINOR_ZEROED_CLASSES = ("C", "D", "E")
+
+# 一条访存行被清零后，所有参数化字段都必须回到「不适用」值：
+# int 字段 -1、uint 字段 0（见 policy_fields 的返回约定）。
+ZERO_PARAMS = {
+    "default_cycles": -1, "mem_cycles": -1, "host_cycles": -1,
+    "range_lo": -1, "range_hi": -1, "dyn_base": -1, "dyn_add": -1,
+    "semihost_mask": 0, "semihost_value": 0,
+    "per_element": -1, "per_beat": -1, "n_base": -1, "n_step": -1,
+    "elem_width": 0,
+}
+
 # ── the only hand-written vocabulary ────────────────────────────────────────
 # «指令族» 列的中文操作词 → mnemonic 词干（前缀匹配）。它只回答「这条指令
 # 属于哪种操作」，不含任何拍数；拍数一律来自文档。每个词必须在文档里出现，
@@ -1260,6 +1288,162 @@ def policy_fields(entry, block: "dict | None" = None) -> dict:
     return out
 
 
+# ── core layering (m21-gem5-004) ────────────────────────────────────────────
+def memory_classes(classes) -> list[str]:
+    """§2 里点名为访存族的类（从类含义的助记符派生，不读清零策略）。"""
+    out = []
+    for name, info in classes.items():
+        tokens = re.findall(r"`([^`]*)`", info.meaning)
+        if any(t.split(".")[0] in MEMORY_MNEMONIC_STEMS for t in tokens):
+            out.append(name)
+    return out
+
+
+def is_memory_entry(entry, memory: set[str]) -> bool:
+    """规范侧判据：该行的类是否属于 §2 派生的访存族。"""
+    return bool(set(entry["klass"]) & memory)
+
+
+def minor_layer(entry, block) -> dict:
+    """One table row under the Minor layer.
+
+    Memory rows (the policy set ``MINOR_ZEROED_CLASSES``) are delegated to the
+    LSQ + memory system, so every table figure becomes 0 (and every
+    parameterised field becomes «not applicable»).  Non-memory rows keep the
+    RTL figure unchanged (T1 minimal: still carried by ``extraExecLatency``).
+    """
+    if not (set(entry["klass"]) & set(MINOR_ZEROED_CLASSES)):
+        return {"value": entry["value"], "dynamic": entry["dynamic"],
+                "params": policy_fields(entry, block)}
+    return {"value": 0, "dynamic": None, "params": dict(ZERO_PARAMS)}
+
+
+def check_minor_memory_zero(table, block, classes) -> list[str]:
+    """The gate: every Minor memory row must carry a zero table figure.
+
+    Two independent sources are compared so a policy regression cannot pass:
+
+    * the **spec side** (``memory_classes``, derived from §2 class meanings)
+      must equal the ``MINOR_ZEROED_CLASSES`` policy set;
+    * every row whose classes intersect the spec-side memory set must have
+      effective value 0 and every parameterised field at its «not applicable»
+      value.
+
+    The second clause is what catches a real regression: if the zeroing policy
+    drops a class (or stops zeroing a class's ``per_element``/``n_base``), the
+    computed Minor row keeps a non-zero figure and this check FAILs instead of
+    letting «real LSQ round trip + table value» double count back in.
+    """
+    memory = set(memory_classes(classes))
+    problems: list[str] = []
+    if set(MINOR_ZEROED_CLASSES) != memory:
+        problems.append(
+            "清零策略与 §2 访存类不一致：MINOR_ZEROED_CLASSES="
+            f"{sorted(MINOR_ZEROED_CLASSES)} vs §2 派生={sorted(memory)}")
+    for entry in table:
+        row = minor_layer(entry, block)
+        if is_memory_entry(entry, memory):
+            if row["value"] != 0:
+                problems.append(f"{entry['id']}: Minor 访存行 value={row['value']}（应为 0）")
+            if row["dynamic"] is not None:
+                problems.append(f"{entry['id']}: Minor 访存行 dynamic={row['dynamic']!r}（应为 None）")
+            bad = {k: v for k, v in row["params"].items() if v != ZERO_PARAMS[k]}
+            if bad:
+                problems.append(f"{entry['id']}: Minor 访存行参数未清零 {bad}")
+        else:
+            # T1 minimal: a non-memory row must keep the RTL figure unchanged.
+            if row["value"] != entry["value"] or row["dynamic"] != entry["dynamic"]:
+                problems.append(
+                    f"{entry['id']}: Minor 非访存行被改动 value/dynamic="
+                    f"{row['value']!r}/{row['dynamic']!r} != "
+                    f"{entry['value']!r}/{entry['dynamic']!r}")
+            if row["params"] != policy_fields(entry, block):
+                problems.append(f"{entry['id']}: Minor 非访存行参数被改动")
+    return problems
+
+
+def row_cycle_sums(table, rows) -> dict[int, dict]:
+    """Per §3 row: id count, static-id count and the sum of static figures.
+
+    The attribution mirrors ``row_counts`` (``<width> 全套`` copies the whole
+    book, every other row owns the entries that cite its line).  Dynamic rows
+    contribute no figure; the caller reports them separately.
+    """
+    sums: dict[int, dict] = {}
+    for row in rows:
+        if row.wide:
+            entries = [e for e in table if e["section"] == row.section]
+        else:
+            entries = [e for e in table if row.line in entry_docs(e)]
+        static = [e["value"] for e in entries if isinstance(e["value"], int)]
+        sums[row.line] = {"ids": len(entries), "static": len(static),
+                          "sum": sum(static)}
+    return sums
+
+
+def render_layer_block(table, classes, block, rows) -> str:
+    """The generated markdown block: layer summary + per-family ratio report.
+
+    Every figure is derived from the freshly parsed table above; the block
+    carries no hand-copied number.  "Ratio" is the Minor effective table figure
+    over the RTL table figure (both in numCycles per instruction): non-memory
+    families stay 1.00 (same RTL value), memory families become 0.00 (delegated
+    to the LSQ).  No threshold is applied (ADR-0057 D6 / ADR-0068 D6).
+    """
+    memory = set(memory_classes(classes))
+    sums = row_cycle_sums(table, rows)
+    minor_counts = sum(1 for e in table if is_memory_entry(e, memory))
+    lines = [
+        "### 分层总览（机器生成，勿手改）",
+        "",
+        f"- 源表：`contracts/opcodes.yaml` **{len(table)} 条 id**；`wuming` 层 = 原表"
+        "（`m16-gem5-006/012/018` 基线，开关默认 off 不变）。",
+        f"- `minor` 层：访存类 **{'/'.join(sorted(memory))}** 表值 = **0**"
+        f"（{minor_counts} 行交 LSQ + 内存系统）；其余类保留 RTL 实测表值。",
+        "- `wuqing` 层：**未标定**（RTL 未建，`ADR-0069`）；无表值，不得借用"
+        " `wuming`/`minor` 数字。",
+        "",
+        "### 比值报告（Minor 表值 / RTL 表值，单位 numCycles/指令；不设阈值）",
+        "",
+        "| §3 行 | 族 | 类 | id 数 | 静态 id | RTL 表值和 | Minor 表值和 | 比值 |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for row in rows:
+        if row.section == "00":
+            continue
+        s = sums[row.line]
+        row_memory = bool(set(c.strip() for c in row.klass_cell.split("/"))
+                          & memory)
+        minor_sum = 0 if row_memory else s["sum"]
+        ratio = "—" if s["sum"] == 0 else f"{minor_sum / s['sum']:.2f}"
+        family = strip_code(row.family).replace("\\|", "/").replace("|", "/")
+        if len(family) > 42:
+            family = family[:40] + "…"
+        lines.append(
+            f"| {row.line} | {family} | {row.klass_cell} | {s['ids']} | "
+            f"{s['static']} | {s['sum']} | {minor_sum} | {ratio} |")
+    lines += [
+        "",
+        "> 比值 = Minor 生效表值 / RTL 实测表值（静态行求和；动态行是参数化拍数，"
+        "不计入和）。访存族 C/D/E 的 0.00 即「交 LSQ + 内存系统」后的重标结果。",
+        "> 整跑 `stats.numCycles` 的 Minor/RTL 比值需 Minor 消费本分层表后再测"
+        "（`ADR-0068` D5② 未定）；本件按 T1 最小口径记录**表值比**，不设阈值。",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def update_layers_doc(doc_text: str, block_text: str) -> str:
+    """Replace the marked block in docs/gem5-minor-cycle-layering.md."""
+    start = doc_text.find(LAYER_BEGIN)
+    end = doc_text.find(LAYER_END)
+    if start < 0 or end < 0 or end < start:
+        raise SystemExit(
+            f"{LAYERS_DOC.name}: 缺生成块标记 {LAYER_BEGIN} / {LAYER_END}")
+    head = doc_text[:start + len(LAYER_BEGIN)]
+    tail = doc_text[end:]
+    return head + "\n" + block_text + tail
+
+
 def emit_cc(table, order, block) -> str:
     lines = []
     for entry in sorted(table, key=lambda e: e["id"]):
@@ -1564,15 +1748,32 @@ def main() -> int:
            f"（C 类 {mem['bus_round_trip'][0]}–{mem['bus_round_trip'][1]} 拍、"
            f"§5 行 {mem['lines']['sram']}）")
 
+    # m21-gem5-004: the Minor layer must not carry a memory table figure.
+    memory = set(memory_classes(classes))
+    problems = check_minor_memory_zero(table, block, classes)
+    report("minor-memory-zero", not problems,
+           f"Minor 层访存类 {'/'.join(sorted(memory))} 表值=0"
+           f"（清零策略 {'/'.join(MINOR_ZEROED_CLASSES)}，"
+           f"{sum(1 for e in table if is_memory_entry(e, memory))} 行）" +
+           (f"；问题 {problems[:3]}" if problems else ""))
+
     yaml_text = emit_yaml(table, classes, doc_sha, rows, block, mem)
     hh_text = emit_hh(order, len(table))
     cc_text = emit_cc(table, order, block)
+    layer_block = render_layer_block(table, classes, block, rows)
+    try:
+        layers_text = update_layers_doc(
+            LAYERS_DOC.read_text(encoding="utf-8"), layer_block)
+    except FileNotFoundError:
+        layers_text = None
     source = Path(args.source)
     artifacts = [
         (Path("contracts/wuming-cycles.yaml"), yaml_text),
         (source / CPP_HH, hh_text),
         (source / CPP_CC, cc_text),
     ]
+    if layers_text is not None:
+        artifacts.append((LAYERS_DOC, layers_text))
     def shown(path: Path) -> str:
         try:
             return str(path.resolve().relative_to(ROOT))
@@ -1588,6 +1789,8 @@ def main() -> int:
             report("artifact-up-to-date", same,
                    f"{shown(path)} 与现解析结果"
                    f"{'一致' if same else '不一致（需重跑生成器）'}")
+        if layers_text is None:
+            report("artifact-present", False, f"{shown(LAYERS_DOC)} 不存在")
     else:
         # Fail closed: never write an artifact built from a table that failed a
         # coverage/exactness check (a written file would become the next
