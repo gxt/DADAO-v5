@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/DadaoFsWorkload.py b/src/arch/dadao/DadaoFsWorkload.py
 new file mode 100644
-index 0000000..d0650a3
+index 0000000..32f6249
 --- /dev/null
 +++ b/src/arch/dadao/DadaoFsWorkload.py
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,58 @@
 +from m5.objects.Workload import Workload
 +from m5.params import *
 +
@@ -16,6 +16,11 @@ index 0000000..d0650a3
 +    profile = Param.String("tiny", "FS machine profile: tiny | node")
 +    bootrom = Param.String("", "flat BootROM image loaded at rom_base")
 +    kernel = Param.String("", "raw or ET_EXEC ELF image (tiny: required)")
++    sd_image = Param.String(
++        "",
++        "raw block image for cfx_blk (cfxha 33); empty = no medium "
++        "(exist=0, INFO completes with total=0)",
++    )
 +    initrd_filename = Param.String(
 +        "",
 +        "cpio newc initramfs loaded into the Kaiwu-Vast initramfs window "

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/fs_workload.hh b/src/arch/dadao/fs_workload.hh
 new file mode 100644
-index 0000000..7248fe9
+index 0000000..2be17eb
 --- /dev/null
 +++ b/src/arch/dadao/fs_workload.hh
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,155 @@
 +// DADAO FS workload: boot image loading and reset for the two FS machines.
 +//
 +// profile="tiny" (Kaiwu-Tiny): the two-piece load contract of
@@ -95,6 +95,8 @@ index 0000000..7248fe9
 +    Addr kernelReserved() const { return p_kernel_reserved; }
 +    Addr imageWindow() const { return p_image_window; }
 +    Addr appEntry() const { return p_entry; }
++    /** Raw block image for cfx_blk (cfxha 33); empty = no medium. */
++    const std::string &sdImage() const { return p_sd_image; }
 +    const std::string &traceCpuPath() const { return traceCpu; }
 +
 +  private:
@@ -119,6 +121,8 @@ index 0000000..7248fe9
 +    const Addr p_image_window;
 +    const Addr p_reset_pc;
 +    const Addr p_entry;
++    /** cfx_blk raw image (cfxha 33; empty = no medium). */
++    const std::string p_sd_image;
 +
 +    const std::string kernelPath;
 +    const std::string initrdPath;

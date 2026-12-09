@@ -1,14 +1,20 @@
 diff --git a/src/arch/dadao/node_cfx.cc b/src/arch/dadao/node_cfx.cc
 new file mode 100644
-index 0000000..2a70951
+index 0000000..b4d6524
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.cc
-@@ -0,0 +1,2051 @@
+@@ -0,0 +1,2489 @@
 +// DADAO Node machine model -- cfx register file, monitor flow, DMA, counters.
 +#include "arch/dadao/node_cfx.hh"
 +
++#include <cerrno>
 +#include <cstring>
++#include <string>
 +#include <vector>
++
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <unistd.h>
 +
 +#include "arch/dadao/fs_machine.hh"
 +#include "arch/dadao/isa.hh"
@@ -38,15 +44,16 @@ index 0000000..2a70951
 +{
 +
 +/** cfxha values with a register row (DADAO-12, 0.8.1). cfx_cache (5) is
-+ *  appended last on purpose: the first nine entries keep the index order the
++ *  appended on purpose: the first nine entries keep the index order the
 + *  fixed trace/dump uses (`kTraceCfxha` in isa.cc), and lookups are by value
-+ *  (`nodeCfxIndex`), never by position.  cfx1 (jmon) is absent: Vast does not
++ *  (`nodeCfxIndex`), never by position.  cfx_blk (33) is appended last for the
++ *  same reason (m23-gem5-002).  cfx1 (jmon) is absent: Vast does not
 + *  implement it (user ruling 2026-11-29; cfx-platform-applicability marks it
 + *  `not-applicable` with effect CFXREG), so a cfx1 access takes CFXREG.
 + *  cfx5's generic cg0-cg7 rows carry its trap vector, frame and both-axis
 + *  masks (contract-see); its cg8 register face is decoded separately
 + *  (contract-cache CACHE-03/04). */
-+constexpr int kCfxhaMap[NodeNumCfx] = {0, 2, 3, 4, 15, 32, 61, 62, 63, 5};
++constexpr int kCfxhaMap[NodeNumCfx] = {0, 2, 3, 4, 15, 32, 61, 62, 63, 5, 33};
 +
 +/** Core-internal SRAM internal offset (DADAO-12; one window per
 + *  implemented cfx at the same offset). */
@@ -69,6 +76,41 @@ index 0000000..2a70951
 +constexpr uint64_t kPsPerNs = 1000;
 +constexpr uint64_t kDmaTimerTicks = 1000 * kPsPerNs;
 +
++/** cfx_blk (cfxha 33) constants (spec/DADAO-12 §4.12).  One transfer is
++ *  `count` sectors of `kBlkSectorSize`; the device hard-checks `count` against
++ *  `kBlkMaxTransfer` (4096 sectors, the same fixed upper bound as the QEMU
++ *  backend, independent of the image size). */
++constexpr uint64_t kBlkSectorSize = 512;
++constexpr uint64_t kBlkMaxTransfer = 4096;
++constexpr uint64_t kBlkPaLimit = 1ULL << 56;
++/* cg15 rc5 cmd: opcode[2:0], START bit7 (write-1, self-clearing on read). */
++constexpr uint64_t kBlkCmdOpcode = 0x7;
++constexpr uint64_t kBlkCmdStart = 0x80;
++constexpr uint64_t kBlkDmaHiMask = 0xFFFFFFULL;
++/* cg15 rc6 status bits. */
++constexpr uint64_t kBlkBusy = 1ULL << 0;
++constexpr uint64_t kBlkDone = 1ULL << 1;
++constexpr uint64_t kBlkError = 1ULL << 2;
++/* cg15 rc7 err_code: request segment bit0-7, media segment bit8-15. */
++constexpr uint64_t kBlkErrBadCmd = 1ULL << 0;
++constexpr uint64_t kBlkErrBadCount = 1ULL << 1;
++constexpr uint64_t kBlkErrLbaRange = 1ULL << 2;
++constexpr uint64_t kBlkErrDmaAlign = 1ULL << 3;
++constexpr uint64_t kBlkErrPaRange = 1ULL << 4;
++constexpr uint64_t kBlkErrPaFault = 1ULL << 5;
++constexpr uint64_t kBlkErrMediaFault = 1ULL << 8;
++constexpr uint64_t kBlkErrWriteProtect = 1ULL << 9;
++constexpr uint64_t kBlkErrNoMedia = 1ULL << 10;
++/* cg8 rc4 flags. */
++constexpr uint64_t kBlkFlagRo = 1ULL << 0;
++constexpr uint64_t kBlkFlagRemovable = 1ULL << 1;
++constexpr uint64_t kBlkFlagWriteProtect = 1ULL << 2;
++/* opcodes. */
++constexpr uint64_t kBlkOpInfo = 0;
++constexpr uint64_t kBlkOpRead = 1;
++constexpr uint64_t kBlkOpWrite = 2;
++constexpr uint64_t kBlkOpFlush = 3;
++
 +/** cfx_hart cg16 timer bits (DADAO-12). `timer_ctrl` defines only bit0
 + *  ENABLE; the source sub-event (cg16 rc16/17/18) is bit0 as well. */
 +constexpr uint64_t kHartEnable = 1ULL << 0;
@@ -78,9 +120,11 @@ index 0000000..2a70951
 + *  `cfx_hart cg15` bitmaps index by it. */
 +constexpr unsigned kAsyncTimerBit = CfxhaHart;   /* TIMER      = 15 */
 +constexpr unsigned kAsyncPmemBit = CfxhaPmem;    /* PMEM_DMA   = 32 */
++constexpr unsigned kAsyncBlkBit = CfxhaBlk;      /* BLK        = 33 */
 +constexpr unsigned kAsyncUartBit = CfxhaUart;    /* UART       = 61 */
 +constexpr uint64_t kAsyncTimerSrc = 1ULL << kAsyncTimerBit;
 +constexpr uint64_t kAsyncPmemSrc = 1ULL << kAsyncPmemBit;
++constexpr uint64_t kAsyncBlkSrc = 1ULL << kAsyncBlkBit;
 +constexpr uint64_t kAsyncUartSrc = 1ULL << kAsyncUartBit;
 +
 +/** cfx_uart cg16 sub-event bits: bit32 = UART32, bit33 = UART33
@@ -193,6 +237,21 @@ index 0000000..2a70951
 +    }
 +};
 +
++class NodeBlkEvent : public Event
++{
++  public:
++    ThreadContext *tc = nullptr;
++    NodeState *state = nullptr;
++
++    void process() override { nodeBlkComplete(tc, *state); }
++
++    const char *
++    description() const override
++    {
++        return "DADAO cfx_blk command completion";
++    }
++};
++
 +void
 +reschedule(Event *event, Tick when)
 +{
@@ -247,6 +306,8 @@ index 0000000..2a70951
 +        bits |= kAsyncTimerSrc;
 +    if (s.dma.irqPending & kHartEvent)
 +        bits |= kAsyncPmemSrc;
++    if (s.blk.irqPending & kHartEvent)
++        bits |= kAsyncBlkSrc;
 +    if (s.uart.irqPending & kUartEventMask)
 +        bits |= kAsyncUartSrc;
 +    return bits;
@@ -281,8 +342,14 @@ index 0000000..2a70951
 +{
 +    delete s.dmaEvent;
 +    delete s.timerEvent;
++    delete s.blkEvent;
 +    s.dmaEvent = nullptr;
 +    s.timerEvent = nullptr;
++    s.blkEvent = nullptr;
++    if (s.blk.fd >= 0) {
++        ::close(s.blk.fd);
++        s.blk.fd = -1;
++    }
 +}
 +
 +uint64_t
@@ -341,6 +408,16 @@ index 0000000..2a70951
 +    // (spec/DADAO-12, ADR-0064 D1/D3).
 +    s.dma.irqMask = ~0ULL;
 +    s.dma.irqPending = 0;
++    // cfx_blk (cfxha 33): reset the register face; the host backend (fd /
++    // geometry) is (re)attached by `nodeBlkAttach` after this reset.  Close a
++    // previous handle so a repeated reset does not leak it.
++    if (s.blk.fd >= 0) {
++        ::close(s.blk.fd);
++        s.blk.fd = -1;
++    }
++    s.blk = NodeBlkState();
++    s.blk.irqMask = ~0ULL;
++    s.blk.irqPending = 0;
 +    // cfx_uart: two register groups (cg32/cg33) reset 0; cg16 mask all ones,
 +    // pending 0 (spec/DADAO-12).
 +    s.uart = NodeUartState();
@@ -389,6 +466,14 @@ index 0000000..2a70951
 +        s.timerEvent = event;
 +    } else {
 +        deschedule(s.timerEvent);
++    }
++    if (s.blkEvent == nullptr) {
++        auto *event = new NodeBlkEvent;
++        event->tc = tc;
++        event->state = &s;
++        s.blkEvent = event;
++    } else {
++        deschedule(s.blkEvent);
 +    }
 +
 +    constexpr uint64_t kMaskDefault = 0xFFFFFFFFFFFFFFF7ULL;
@@ -1094,6 +1179,225 @@ index 0000000..2a70951
 +    }
 +}
 +
++/** cfx_blk (cfxha 33) geometry from the host image (spec/DADAO-12 §4.12):
++ *  the sector count is `file size / 512`; a file opened read-only reports the
++ *  whole-device read-only flag.  Returns false on an fstat failure (the INFO
++ *  completion turns that into MEDIA_FAULT). */
++bool
++blkConfigure(NodeState &s)
++{
++    s.blk.sectorSize = kBlkSectorSize;
++    s.blk.maxTransfer = kBlkMaxTransfer;
++    if (s.blk.fd < 0) {
++        s.blk.totalSectors = 0;
++        s.blk.flags = kBlkFlagRemovable;   // no medium, still removable
++        return true;
++    }
++    struct stat st;
++    if (::fstat(s.blk.fd, &st) != 0)
++        return false;
++    s.blk.totalSectors =
++        static_cast<uint64_t>(st.st_size) / kBlkSectorSize;
++    s.blk.flags = s.blk.backendRo ? kBlkFlagRo : 0;
++    return true;
++}
++
++/** DMA window must be inside the machine's PA RAM (the block layer only moves
++ *  sectors; the BootROM and cfx-internal space are not DMA targets), the same
++ *  rule as the QEMU backend (m23-qemu-001). */
++bool
++blkPaOk(const NodeState &s, uint64_t pa, uint64_t len)
++{
++    if (pa < s.ramBase)
++        return false;
++    return len <= s.ramSize && pa - s.ramBase <= s.ramSize - len;
++}
++
++uint64_t
++blkRequestErr(const NodeState &s, uint64_t op)
++{
++    if (op > kBlkOpFlush)
++        return kBlkErrBadCmd;
++    if (op != kBlkOpRead && op != kBlkOpWrite)
++        return 0;   // INFO / FLUSH skip every LBA/count/DMA check
++
++    const uint64_t count = s.blk.count;
++    const uint64_t lba = s.blk.lba;
++    const uint64_t pa = s.blk.dmaAddr;
++    const uint64_t sec = s.blk.sectorSize ? s.blk.sectorSize : kBlkSectorSize;
++
++    if (count == 0 || s.blk.maxTransfer == 0 || count > s.blk.maxTransfer)
++        return kBlkErrBadCount;
++    // 64-bit unsigned, addition overflow counts as out of range.
++    if (lba > s.blk.totalSectors || count > s.blk.totalSectors - lba)
++        return kBlkErrLbaRange;
++    if (pa & 0x7)
++        return kBlkErrDmaAlign;
++    if (count > kBlkPaLimit / sec)
++        return kBlkErrPaRange;
++    const uint64_t len = count * sec;
++    if (pa >= kBlkPaLimit || len > kBlkPaLimit - pa)
++        return kBlkErrPaRange;
++    if (!blkPaOk(s, pa, len))
++        return kBlkErrPaFault;
++    return 0;
++}
++
++/** START-time judgement (spec/DADAO-12 §4.12): request segment first
++ *  (BAD_CMD -> BAD_COUNT -> LBA_RANGE -> DMA_ALIGN -> PA_RANGE -> PA_FAULT),
++ *  then the media segment (NO_MEDIA before WRITE_PROTECT); a failed request
++ *  never sets BUSY. */
++void
++blkStart(ThreadContext *tc, NodeState &s)
++{
++    const uint64_t op = s.blk.op;
++    uint64_t err = blkRequestErr(s, op);
++
++    if (!err && op != kBlkOpInfo) {
++        if (!s.blk.exist)
++            err = kBlkErrNoMedia;
++        else if (op == kBlkOpWrite &&
++                 (s.blk.flags & (kBlkFlagRo | kBlkFlagWriteProtect)))
++            err = kBlkErrWriteProtect;
++    }
++    if (err) {
++        s.blk.errCode = err;
++        s.blk.status |= kBlkError;
++        // A START-time ERROR is a completed command: set the source bit0.
++        s.blk.irqPending |= kHartEvent;
++        s.asyncKick = true;
++        return;
++    }
++
++    if (op == kBlkOpRead || op == kBlkOpWrite) {
++        s.blk.latLba = s.blk.lba;
++        s.blk.latLen = s.blk.count * (s.blk.sectorSize ? s.blk.sectorSize
++                                                        : kBlkSectorSize);
++        s.blk.latPa = s.blk.dmaAddr;
++    }
++    s.blk.status |= kBlkBusy;
++    reschedule(s.blkEvent, curTick() + kDmaTimerTicks);
++    (void)tc;
++}
++
++/** cg8 rc0-rc5 INFO/geometry, read-only; any other rc => CFXREG. */
++bool
++blkInfoRegRead(const NodeState &s, unsigned rc, uint64_t *val)
++{
++    switch (rc) {
++      case 0: *val = s.blk.exist; return true;
++      case 1: *val = s.blk.sectorSize; return true;
++      case 2: *val = s.blk.totalSectors & 0xFFFFFFFFULL; return true;
++      case 3: *val = (s.blk.totalSectors >> 32) & 0xFFFFFFFFULL; return true;
++      case 4: *val = s.blk.flags & 0x7; return true;
++      case 5: *val = s.blk.maxTransfer; return true;
++      default: return false;
++    }
++}
++
++/** cg15 rc0-rc7 command/DMA/status. */
++bool
++blkCmdRegRead(const NodeState &s, unsigned rc, uint64_t *val)
++{
++    switch (rc) {
++      case 0: *val = s.blk.lba & 0xFFFFFFFFULL; return true;
++      case 1: *val = (s.blk.lba >> 32) & 0xFFFFFFFFULL; return true;
++      case 2: *val = s.blk.count; return true;
++      case 3: *val = s.blk.dmaAddr & 0xFFFFFFFFULL; return true;
++      case 4: *val = (s.blk.dmaAddr >> 32) & kBlkDmaHiMask; return true;
++      case 5: *val = s.blk.cmd & kBlkCmdOpcode; return true;
++      case 6: *val = s.blk.status & (kBlkBusy | kBlkDone | kBlkError);
++              return true;
++      case 7: *val = s.blk.errCode & 0xFFFFULL; return true;
++      default: return false;
++    }
++}
++
++/** cg15 writes: while BUSY every rc0-rc7 write (START and DONE/ERROR W1C
++ *  included) is ignored; reads are unaffected (spec/DADAO-12 §4.12). */
++bool
++blkCmdRegWrite(ThreadContext *tc, NodeState &s, unsigned rc, uint64_t val)
++{
++    const bool busy = (s.blk.status & kBlkBusy) != 0;
++
++    switch (rc) {
++      case 0:
++        if (!busy)
++            s.blk.lba = (s.blk.lba & ~0xFFFFFFFFULL) | (val & 0xFFFFFFFFULL);
++        return true;
++      case 1:
++        if (!busy)
++            s.blk.lba = (s.blk.lba & 0xFFFFFFFFULL) |
++                        ((val & 0xFFFFFFFFULL) << 32);
++        return true;
++      case 2:
++        if (!busy)
++            s.blk.count = val;
++        return true;
++      case 3:
++        if (!busy)
++            s.blk.dmaAddr = (s.blk.dmaAddr & ~0xFFFFFFFFULL) |
++                            (val & 0xFFFFFFFFULL);
++        return true;
++      case 4:
++        if (!busy)
++            s.blk.dmaAddr = (s.blk.dmaAddr & 0xFFFFFFFFULL) |
++                            ((val & kBlkDmaHiMask) << 32);
++        return true;
++      case 5:
++        if (busy)
++            return true;
++        // START self-clears; the opcode is the only stored field.
++        s.blk.cmd = val & kBlkCmdOpcode;
++        if (val & kBlkCmdStart) {
++            s.blk.op = s.blk.cmd;
++            blkStart(tc, s);
++        }
++        return true;
++      case 6:
++        if (busy)
++            return true;
++        if (val & kBlkDone)
++            s.blk.status &= ~kBlkDone;
++        if (val & kBlkError) {
++            s.blk.status &= ~kBlkError;
++            s.blk.errCode = 0;
++        }
++        return true;
++      case 7:
++        return true;   // RO; a direct write is ignored
++      default:
++        return false;
++    }
++}
++
++/** cg16 completion source face: rc16 mask, rc17 pending (RO), rc18 ack
++ *  (W1C, reads 0); only bit0 is defined. */
++bool
++blkIrqRegRead(const NodeState &s, unsigned rc, uint64_t *val)
++{
++    switch (rc) {
++      case 16: *val = s.blk.irqMask & kHartEvent; return true;
++      case 17: *val = s.blk.irqPending & kHartEvent; return true;
++      case 18: *val = 0; return true;   // W1C reads 0
++      default: return false;
++    }
++}
++
++bool
++blkIrqRegWrite(NodeState &s, unsigned rc, uint64_t val)
++{
++    switch (rc) {
++      case 16:
++        s.blk.irqMask = val & kHartEvent;
++        s.asyncKick = true;   // a mask open may unblock pending
++        return true;
++      case 17: return false;   // pending is RO => CFXREG
++      case 18: s.blk.irqPending &= ~(val & kHartEvent); return true;
++      default: return false;
++    }
++}
++
 +/** cfx_uart (cfxha 61) cg32/cg33 register groups (spec/DADAO-12):
 + *  UART32/UART33 registers are plain RW storage in this model.  The board has
 + *  no UART device (spec/Kaiwu: Vast carries no debug/UART), so no hardware
@@ -1528,6 +1832,104 @@ index 0000000..2a70951
 +}
 +
 +void
++nodeBlkAttach(NodeState &s, const std::string &path)
++{
++    if (s.blk.fd >= 0) {
++        ::close(s.blk.fd);
++        s.blk.fd = -1;
++    }
++    s.blk.imagePath = path;
++    s.blk.exist = 0;
++    s.blk.sectorSize = kBlkSectorSize;
++    s.blk.totalSectors = 0;
++    s.blk.flags = kBlkFlagRemovable;
++    s.blk.maxTransfer = kBlkMaxTransfer;
++    if (path.empty())
++        return;   // no backend: exist 0, INFO completes with total 0
++
++    // The raw image is a read-write block device; a read-only file is still a
++    // real medium, so fall back to O_RDONLY and report the RO flag.
++    bool readOnly = false;
++    int fd = ::open(path.c_str(), O_RDWR);
++    if (fd < 0) {
++        fd = ::open(path.c_str(), O_RDONLY);
++        readOnly = true;
++    }
++    fatal_if(fd < 0, "DADAO cfx_blk: cannot open --sd-image %s: %s",
++             path, std::strerror(errno));
++    s.blk.fd = fd;
++    s.blk.exist = 1;
++    s.blk.backendRo = readOnly;
++    fatal_if(!blkConfigure(s),
++             "DADAO cfx_blk: cannot stat --sd-image %s", path);
++    if (readOnly)
++        s.blk.flags |= kBlkFlagRo;
++}
++
++void
++nodeBlkComplete(ThreadContext *tc, NodeState &s)
++{
++    if (!(s.blk.status & kBlkBusy))
++        return;
++
++    System *system = tc->getSystemPtr();
++    uint64_t err = 0;
++    const uint64_t op = s.blk.op;
++
++    switch (op) {
++      case kBlkOpInfo:
++        // Refresh the fixed geometry; a stat failure is a media fault.
++        if (!blkConfigure(s))
++            err = kBlkErrMediaFault;
++        break;
++      case kBlkOpRead: {
++        std::vector<uint8_t> buf(s.blk.latLen);
++        const off_t off = static_cast<off_t>(s.blk.latLba * kBlkSectorSize);
++        const ssize_t got = ::pread(s.blk.fd, buf.data(), s.blk.latLen, off);
++        if (got != static_cast<ssize_t>(s.blk.latLen))
++            err = kBlkErrMediaFault;
++        else
++            system->physProxy.writeBlobPhys(s.blk.latPa, 0, buf.data(),
++                                            s.blk.latLen);
++        break;
++      }
++      case kBlkOpWrite: {
++        std::vector<uint8_t> buf(s.blk.latLen);
++        system->physProxy.readBlobPhys(s.blk.latPa, 0, buf.data(),
++                                       s.blk.latLen);
++        const off_t off = static_cast<off_t>(s.blk.latLba * kBlkSectorSize);
++        const ssize_t put = ::pwrite(s.blk.fd, buf.data(), s.blk.latLen, off);
++        if (put != static_cast<ssize_t>(s.blk.latLen))
++            err = kBlkErrMediaFault;
++        break;
++      }
++      case kBlkOpFlush:
++        // A read-only medium / no write cache completes immediately
++        // (spec/DADAO-12 §4.12); NO_MEDIA was already rejected at START.
++        if (s.blk.exist && !(s.blk.flags & (kBlkFlagRo | kBlkFlagWriteProtect))) {
++            if (::fsync(s.blk.fd) != 0)
++                err = kBlkErrMediaFault;
++        }
++        break;
++      default:
++        err = kBlkErrBadCmd;
++        break;
++    }
++
++    s.blk.status &= ~kBlkBusy;
++    if (err) {
++        s.blk.status |= kBlkError;
++        s.blk.errCode = err;
++    } else {
++        s.blk.status |= kBlkDone;
++    }
++    // Transfer end (DONE or ERROR) sets cg16 rc17 bit0, sticky until the
++    // rc18 ack; never cleared by an async entry (spec/DADAO-12 §4.12).
++    s.blk.irqPending |= kHartEvent;
++    s.asyncKick = true;
++}
++
++void
 +nodeTimerExpire(ThreadContext *tc, NodeState &s)
 +{
 +    (void)tc;
@@ -1579,13 +1981,15 @@ index 0000000..2a70951
 +
 +    // Per-source admission: source pending & ~source mask, then the monitor
 +    // mask; TIMER additionally requires ENABLE=1 (ADR-0064 D4).  Source
-+    // identity is the source cfxha: TIMER 15, PMEM_DMA 32, UART 61.
++    // identity is the source cfxha: TIMER 15, PMEM_DMA 32, BLK 33, UART 61.
 +    uint64_t allowed = 0;
 +    if ((s.timerCtrl & kHartEnable) &&
 +        (s.timerPending & ~s.timerMask & kHartEvent))
 +        allowed |= kAsyncTimerSrc;
 +    if (s.dma.irqPending & ~s.dma.irqMask & kHartEvent)
 +        allowed |= kAsyncPmemSrc;
++    if (s.blk.irqPending & ~s.blk.irqMask & kHartEvent)
++        allowed |= kAsyncBlkSrc;
 +    if (s.uart.irqPending & ~s.uart.irqMask & kUartEventMask)
 +        allowed |= kAsyncUartSrc;
 +    allowed &= ~mask;
@@ -1821,6 +2225,25 @@ index 0000000..2a70951
 +        out = value;
 +        return true;
 +    }
++    // cfx_blk (cfxha 33) cg8 INFO/geometry, cg15 command/DMA/status and cg16
++    // completion (spec/DADAO-12 §4.12).  The generic cg0-cg7 rows fall through
++    // to the resolver below; any other cg/rc here => CFXREG.
++    if (cfxha == CfxhaBlk && (cg == 8 || cg == 15 || cg == 16)) {
++        uint64_t value = 0;
++        bool ok;
++        if (cg == 8)
++            ok = blkInfoRegRead(s, rc, &value);
++        else if (cg == 15)
++            ok = blkCmdRegRead(s, rc, &value);
++        else
++            ok = blkIrqRegRead(s, rc, &value);
++        if (!ok) {
++            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
++            return true;
++        }
++        out = value;
++        return true;
++    }
 +    if (cg == 10 && cfxha == CfxhaTime) {
 +        uint64_t value = 0;
 +        if (!timeRegRead(s, rc, &value)) {
@@ -1936,6 +2359,21 @@ index 0000000..2a70951
 +    // write there => CFXREG (the helper returns false).
 +    if (cg == 16 && cfxha == CfxhaPmem) {
 +        if (!pmemIrqRegWrite(s, rc, val)) {
++            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
++            return true;
++        }
++        return true;
++    }
++    // cfx_blk (cfxha 33) cg15 command/DMA/status and cg16 mask/ack; cg8 is
++    // read-only, so a write there => CFXREG (spec/DADAO-12 §4.12).
++    if (cfxha == CfxhaBlk && (cg == 8 || cg == 15 || cg == 16)) {
++        if (cg == 8) {
++            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
++            return true;
++        }
++        const bool ok = (cg == 15) ? blkCmdRegWrite(tc, s, rc, val)
++                                   : blkIrqRegWrite(s, rc, val);
++        if (!ok) {
 +            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
 +            return true;
 +        }

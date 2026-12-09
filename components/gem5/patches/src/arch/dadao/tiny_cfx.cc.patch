@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/tiny_cfx.cc b/src/arch/dadao/tiny_cfx.cc
 new file mode 100644
-index 0000000..5fd1a71
+index 0000000..4ebb4ab
 --- /dev/null
 +++ b/src/arch/dadao/tiny_cfx.cc
-@@ -0,0 +1,577 @@
+@@ -0,0 +1,586 @@
 +// DADAO Tiny machine model: cfx_power (cfx63) + cfx3 hmon.
 +#include "arch/dadao/tiny_cfx.hh"
 +
@@ -436,6 +436,15 @@ index 0000000..5fd1a71
 +    // Step 0 (DADAO-12): reserved cfx => ILLI (a monitor route on Tiny,
 +    // so `-1` names hmon) before any state change.
 +    if (tinyCfxReserved(cfxha)) {
++        tinyCfxRaise(tc, s, TinyCauseIlli, -1, pc, info);
++        return true;
++    }
++    // Kaiwu-Tiny test-machine exception (DADAO-12 §5.4 / spec/Kaiwu §3/§4.4):
++    // `escape` to an allocated-but-unimplemented cfx is ILLI, like `trap`.
++    // This runs after the reserved check (reserved => ILLI) and before the
++    // "cfxha must be the current cfx" rule (which would make it CFXESC).
++    // Kaiwu-Vast keeps the plain CFXESC rule (node_cfx.cc).
++    if (tinyCfxIndex(cfxha) < 0) {
 +        tinyCfxRaise(tc, s, TinyCauseIlli, -1, pc, info);
 +        return true;
 +    }

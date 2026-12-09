@@ -563,11 +563,14 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   SRAM 窗口外、且不属该 cfx 其它空间（如 cfx63 的 BootROM）⇒ `CFXMEM`；
   保留 cfxha 普通 ld/st ⇒ `CFXMEM`；其它未映射 ⇒ `CFXMEM`。cfx 来源掩码拒绝
   只置 `CFXPERM`，`cause_info` 按轴取地址。
-- **cfx/monitor（0.8.1 编号）**：cfx0/2/3/4/5/15/32/61/62/63 寄存器面
+- **cfx/monitor（0.8.1 编号）**：cfx0/2/3/4/5/15/32/33/61/62/63 寄存器面
   （Vast 不实现 cfx1/jmon：任意 cg/rc 的 `cfx2rd`/`cfx2rc` 与 `trap` 目标都取
   `CFXREG`，用户 2026-11-29 裁定、矩阵 `not-applicable`；固定 dump 随之只输出
-  这 9 行 `CFX%02d`。`cfx_time` = 62、`cfx_uart` = 61、`cfx_power` = 63；
-  6–14/16–31/33–60 为 reserved ⇒ `ILLI`）。共有寄存器按 0.8.1 重排：
+  这 9 行 `CFX%02d`（`kTraceCfxha[9]` = {0,2,3,4,15,32,61,62,63}，循环 `i<9`，
+  cfx5 与 cfx33 为 `kCfxhaMap` 末位追加、不入 trace）。`cfx_time` = 62、
+  `cfx_uart` = 61、`cfx_power` = 63；
+  6–14/16–31/34–60 为 reserved ⇒ `ILLI`；`cfx33`（cfx_blk）见下条）。共有
+  寄存器按 0.8.1 重排：
   **cg4** = 同步异常现场（`rc0`–`rc5` 入口记录 + cause，HW/RO，写 ⇒ `CFXREG`）、
   **cg5** = 出口意图（`rc0`–`rc3` HW/RW，`rc3` 复位全 1；`rc4+` reserved）、
   **cg6** = 内部空间描述（16 块 × 4 rc，只读，写 ⇒ `CFXREG`；Vast 块值：
@@ -625,6 +628,21 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   不接 UART 设备（`spec/Kaiwu`：Vast 无 debug/UART），故没有硬件事件置
   pending——寄存器面与源接口按契约实现并在仲裁里参与判定（与 TIMER/DMA 同一
   代码路径），但本机 pending 恒为 0。
+- **cfx_blk（cfx33，`m23-gem5-002`）**：`cg8 rc0`–`rc5`（exist / 扇区大小 /
+  总扇区 lo+hi / flags / max transfer，RO，`INFO` 刷新）、`cg15 rc0`–`rc7`
+  （LBA lo+hi、count、DMA lo+hi（56 位 PA、8 字节对齐）、cmd（opcode[2:0] +
+  START bit7 自清）、status（BUSY RO / DONE W1C / ERROR W1C）、err_code
+  （请求 bit0–7、介质 bit8–15，各段 one-hot，`ERROR` W1C 一并清））、
+  `cg16 rc16/17/18` mask/pending/ack（bit0 = 命令完成，mask 复位全 1、pending
+  RO ack-only）。`INFO`/`READ`/`WRITE`/`FLUSH` 单请求；`BUSY=1` 期间 cg15 写
+  （含 START、DONE/ERROR W1C）全忽略。`START` 先判请求段
+  （`BAD_CMD`→`BAD_COUNT`→`LBA_RANGE`→`DMA_ALIGN`→`PA_RANGE`→`PA_FAULT`），
+  再判介质段（`NO_MEDIA` 先于 `WRITE_PROTECT`），失败不置 BUSY。数据经
+  `system->physProxy` 在 PA 与后端间搬 `count×512` B，异步完成（`NodeBlkEvent`，
+  START 后 1 µs 可观测 BUSY），完成置 `cg16 rc17` bit0 并进异步仲裁（源
+  cfxha 33）。后端 = `configs/dadao/fs.py --sd-image <raw>`（默认空 = 无介质：
+  `exist=0`、`INFO` 完成 `total=0`、removable=1，命令按判序报错）；实现见
+  `src/arch/dadao/node_cfx.cc` 的 `nodeBlkAttach`/`nodeBlkComplete`。
 - **K0 boot info（m20-gem5-017）**：Node profile 装载了 `--kernel` 后（无内核的
   BootROM-only 运行不写，同 qemu），工作负载在
   PA `0x1_0000`（VA `0x0200_0001_0000`）写 `contract-linux-boot §4` 的固定
@@ -635,7 +653,8 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   Node 几何（`ram_base`/`ram_size`/`kernel_base`）与固定 ABI 不符时构造期
   fatal。
 - **CLI**：`--profile {tiny,vast}`（默认 tiny）、`--kernel`（Vast 可选）、
-  `--bootrom`（Vast 必需，恰好 64 KiB）、`--trace-cpu <path>`（QEMU `-d cpu`
+  `--bootrom`（Vast 必需，恰好 64 KiB）、`--sd-image <raw>`（Vast cfx_blk
+  原始镜像；默认空 = 无介质）、`--trace-cpu <path>`（QEMU `-d cpu`
   兼容：`PC:` / `RD[nn]` / `RB[nn]` / `RF[nn]` / `RA[nn]` / `MODE:` / `CFX..`
   块）、`--max-ticks`、
   `--dump-geometry`、semihosting 选项同 Tiny。

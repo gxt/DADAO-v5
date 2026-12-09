@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_cfx.hh b/src/arch/dadao/node_cfx.hh
 new file mode 100644
-index 0000000..3acec97
+index 0000000..e65f5ba
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.hh
-@@ -0,0 +1,556 @@
+@@ -0,0 +1,615 @@
 +// DADAO Node machine model: cfx register file, run modes, monitor entry/exit,
 +// the cfx_pmem DMA engine, cfx_time/cfx_hart counters and async arbitration.
 +//
@@ -16,6 +16,7 @@ index 0000000..3acec97
 +#define __ARCH_DADAO_NODE_CFX_HH__
 +
 +#include <cstdint>
++#include <string>
 +
 +#include "base/types.hh"
 +
@@ -51,14 +52,21 @@ index 0000000..3acec97
 +    CfxhaCache = 5,
 +    CfxhaHart = 15,
 +    CfxhaPmem = 32,
++    /** cfx_blk (cfxha 33): block device (spec/DADAO-12 §4.12).  It keeps the
++     *  generic cg0-cg7 rows and adds cg8 (INFO/geometry), cg15 (command/DMA/
++     *  status) and cg16 (completion interrupt).  The backend is a host file
++     *  (`--sd-image`); data moves through `system->physProxy` under a
++     *  `NodeBlkEvent` (m23-gem5-002). */
++    CfxhaBlk = 33,
 +    CfxhaUart = 61,
 +    CfxhaTime = 62,
 +    CfxhaPower = 63,
 +};
 +
 +/** Number of cfx rows in NodeState::cfx / kCfxhaMap (one per implemented
-+ *  cfxha; cfx_cache included since m16-gem5-024, cfx1 absent on Vast). */
-+inline constexpr int NodeNumCfx = 10;
++ *  cfxha; cfx_cache included since m16-gem5-024, cfx_blk since m23-gem5-002,
++ *  cfx1 absent on Vast). */
++inline constexpr int NodeNumCfx = 11;
 +
 +/** Exception causes (spec/DADAO-12; one-hot). */
 +enum NodeCause : uint64_t
@@ -357,6 +365,41 @@ index 0000000..3acec97
 +    uint64_t addrSize = 0;
 +};
 +
++/** cfx_blk (cfxha 33) state (spec/DADAO-12 §4.12): the `cg8` INFO/geometry,
++ *  the `cg15` command/DMA/status face, the `cg16` completion interrupt and the
++ *  in-flight transfer latched at START.  The backend is the host raw image
++ *  (`imagePath`/`fd`); `exist` is the read-only presence probe (`cg8 rc0`) and
++ *  does not change with INFO. */
++struct NodeBlkState
++{
++    uint64_t exist = 0;
++    uint64_t sectorSize = 512;
++    uint64_t totalSectors = 0;
++    /** bit0 = whole-device read-only, bit1 = removable, bit2 = media WP. */
++    uint64_t flags = 0;
++    uint64_t maxTransfer = 4096;
++    /* cg15 command/parameter face. */
++    uint64_t lba = 0;
++    uint64_t count = 0;
++    uint64_t dmaAddr = 0;
++    uint64_t cmd = 0;              /* opcode only, START reads back 0 */
++    uint64_t status = 0;           /* BUSY | DONE | ERROR */
++    uint64_t errCode = 0;          /* request bits0-7, media bits8-15 */
++    /* cg16 completion source interface. */
++    uint64_t irqMask = ~0ULL;
++    uint64_t irqPending = 0;
++    /* Transfer latched at START (only a legal command reaches here). */
++    uint64_t op = 0;
++    uint64_t latLba = 0;
++    uint64_t latLen = 0;
++    uint64_t latPa = 0;
++    /* Backend: the raw image file (empty path / fd -1 = no medium). */
++    std::string imagePath;
++    int fd = -1;
++    /** The host image was opened read-only (reported as flags bit0). */
++    bool backendRo = false;
++};
++
 +/** Per-thread Node architectural state. */
 +struct NodeState
 +{
@@ -397,6 +440,9 @@ index 0000000..3acec97
 +    uint8_t dtlbSpLru[NodeTlbSuperEntries] = {};
 +
 +    NodeDmaState dma;
++
++    /** cfx_blk (cfxha 33): registers + host raw-image backend. */
++    NodeBlkState blk;
 +
 +    /** cfx_uart (cfxha 61): UART32/UART33 register groups + cg16 interface. */
 +    NodeUartState uart;
@@ -455,6 +501,8 @@ index 0000000..3acec97
 +
 +    Event *dmaEvent = nullptr;
 +    Event *timerEvent = nullptr;
++    /** cfx_blk transfer-completion event (m23-gem5-002). */
++    Event *blkEvent = nullptr;
 +
 +    /** Word of the instruction currently executing.  `ILLI`/`UNDI`/`CFXREG`/
 +     *  `CFXESC` carry the instruction encoding as `excp_cause_info`
@@ -555,6 +603,17 @@ index 0000000..3acec97
 + *  the register reads/writes). */
 +void nodeDmaComplete(ThreadContext *tc, NodeState &s);
 +void nodeTimerExpire(ThreadContext *tc, NodeState &s);
++
++/** cfx_blk (cfxha 33): attach the raw-image backend (spec/DADAO-12 §4.12).
++ *  An empty path leaves `exist = 0` (no medium, `INFO` still completes with
++ *  `total_sectors = 0` and the removable flag); a path that cannot be opened
++ *  is a fatal load error, never a silent no-medium.  Called once per reset
++ *  from `ISA::resetThread()` after `nodeResetState`. */
++void nodeBlkAttach(NodeState &s, const std::string &path);
++
++/** Complete the in-flight cfx_blk command (called by the scheduled
++ *  `NodeBlkEvent`). */
++void nodeBlkComplete(ThreadContext *tc, NodeState &s);
 +
 +} // namespace DadaoISA
 +} // namespace gem5

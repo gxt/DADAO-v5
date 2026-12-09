@@ -1,9 +1,9 @@
 diff --git a/configs/dadao/fs.py b/configs/dadao/fs.py
 new file mode 100644
-index 0000000..5976049
+index 0000000..d137cfb
 --- /dev/null
 +++ b/configs/dadao/fs.py
-@@ -0,0 +1,637 @@
+@@ -0,0 +1,643 @@
 +#!/usr/bin/env python3
 +# DADAO FS configuration (GEM5-015t Tiny, GEM5-016t Vast).
 +#
@@ -196,6 +196,11 @@ index 0000000..5976049
 +                             "loaded at VA 0x0200_0400_0000 (PA 0x400_0000) and "
 +                             "reported in boot info; empty = the embedded "
 +                             "CONFIG_INITRAMFS_SOURCE image only")
++    parser.add_argument("--sd-image", default="",
++                        help="raw block image for cfx_blk (cfxha 33, "
++                             "DADAO-12 §4.12) exposed through the cfx register "
++                             "face; empty (default) = no medium (exist=0).  "
++                             "Vast only; Tiny has no cfx_blk")
 +    parser.add_argument("--semihost", choices=("on", "off"), default="off",
 +                        help="serve the Kaiwu semihosting trap "
 +                             "(`trap <any cfxha>, 0x3FFxx`) in FS mode; off "
@@ -393,6 +398,7 @@ index 0000000..5976049
 +        profile=WORKLOAD_PROFILES[args.profile],
 +        bootrom=args.bootrom,
 +        kernel=args.kernel,
++        sd_image=args.sd_image,
 +        initrd_filename=args.initrd,
 +        semihosting=semihosting,
 +        trace_cpu=args.trace_cpu,

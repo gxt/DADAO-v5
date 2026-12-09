@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/fs_workload.cc b/src/arch/dadao/fs_workload.cc
 new file mode 100644
-index 0000000..1d6d631
+index 0000000..1a0e394
 --- /dev/null
 +++ b/src/arch/dadao/fs_workload.cc
-@@ -0,0 +1,611 @@
+@@ -0,0 +1,612 @@
 +// DADAO FS workload implementation.
 +#include "arch/dadao/fs_workload.hh"
 +
@@ -142,6 +142,7 @@ index 0000000..1d6d631
 +    p_kernel_reserved(p.kernel_reserved), p_image_window(p.image_window),
 +    p_reset_pc(p.reset_pc),
 +    p_entry(p.entry),
++    p_sd_image(p.sd_image),
 +    kernelPath(p.kernel), initrdPath(p.initrd_filename),
 +    p_initrd_addr(p.initrd_addr), traceCpu(p.trace_cpu),
 +    semihosting(p.semihosting)
