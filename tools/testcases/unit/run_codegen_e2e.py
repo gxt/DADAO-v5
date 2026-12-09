@@ -90,7 +90,12 @@ _TOOLCHAIN_BIN = str(_dadao_paths.host_toolchain_bin())
 
 # Machine fault exit codes (spec/Kaiwu): monitor 0xC0-0xFF
 # (bit5:4 = run mode, bit3:0 = cause index) and other cfx 0x80-0xBF
-# (bit5:0 = cfxHA).
+# (bit5:0 = cfxHA).  Only the cfx resources the SEE defines get a CFX<..>
+# name (spec/DADAO-12 section 1: cfxha 0-5, 15, 32, 33, 61-63); 6-14/16-31/
+# 34-60 are reserved -- a 128+signo guest-death status such as 141 must not
+# become CFX13.
+_OTHER_CFX_HA = frozenset((0, 1, 2, 3, 4, 5, 15, 32, 33, 61, 62, 63))
+
 _MONITOR_FAULT_NAMES = {
     0: "CFXTRAP", 1: "CFXMEM", 2: "CFXREG", 3: "CFXESC", 7: "CFXPERM",
     8: "ILLI", 9: "UNDI", 10: "RASOF", 11: "RASUF", 12: "MALIGN",
@@ -100,7 +105,63 @@ FAULT_NAMES = {0xC0 | (mode << 4) | idx: name
                for mode in range(4)
                for idx, name in _MONITOR_FAULT_NAMES.items()}
 FAULT_NAMES.update({code: "CFX%d" % (code & 0x3F)
-                    for code in range(0x80, 0xC0)})
+                    for code in range(0x80, 0xC0)
+                    if (code & 0x3F) in _OTHER_CFX_HA})
+
+#: gem5 SE ends a guest whose last process took an uncaught fatal signal with
+#: the Linux 128+signo status and names the signal in the log.  The qemu
+#: engine never prints this line, so there it is simply "no evidence".
+GUEST_SIGNAL_RE = re.compile(
+    r"DADAO SE: signal (\d+) terminates the guest \(default action\)")
+
+
+def guest_signal_death(sim_log, rc):
+    """Signal number when ``rc`` is the SE ``128+signo`` guest-death status.
+
+    ``sim_log`` may be a path or raw text; both are accepted, a
+    missing/unreadable log is "no evidence".  Only the *last*
+    signal-termination line can explain the final status.
+    """
+    if not sim_log or not 128 < rc <= 128 + 64:
+        return None
+    if os.path.isfile(sim_log):
+        try:
+            with open(sim_log, "r", encoding="utf-8",
+                      errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            return None
+    else:
+        text = sim_log
+    sig = rc - 128
+    last_sig = None
+    for m in GUEST_SIGNAL_RE.finditer(text):
+        last_sig = int(m.group(1))
+    return sig if last_sig == sig else None
+
+
+def classify_rc(rc, expected, sim_log=""):
+    """(passed, reason) for the guest exit-status channel.
+
+    A machine fault is classified *before* the expected-value comparison, so
+    a faulting guest can never be a PASS even if an expected value were wrong
+    (``load_programs`` also rejects such values).
+    """
+    signal = guest_signal_death(sim_log, rc)
+    if signal is not None:
+        return False, f"guest died from signal {signal}"
+    if rc in FAULT_NAMES:
+        return False, f"machine fault {FAULT_NAMES[rc]} (0x{rc:02X})"
+    if rc > 128:
+        sig = rc - 128
+        if sig <= 64:
+            return False, f"guest died from signal {sig}"
+        return False, (f"guest exit 0x{rc:02X} (unrecognised "
+                       "machine-fault code)")
+    if rc == expected:
+        return True, "match"
+    return False, "exit code mismatch"
+
 
 DEFAULT_LLC = os.path.join(_TOOLCHAIN_BIN, "llc")
 DEFAULT_LLVM_MC = os.path.join(_TOOLCHAIN_BIN, "llvm-mc")
@@ -378,7 +439,7 @@ def build_and_run(prog, tools, work_dir, timeout, verbose=False):
         return res
 
     # 5. timeout N qemu-system-dadao ... -> process exit code == guest exit code
-    rc, _out, err, timed = _run(
+    rc, out, err, timed = _run(
         [
             tools["qemu"],
             "-M", "kaiwu-tiny",
@@ -402,13 +463,7 @@ def build_and_run(prog, tools, work_dir, timeout, verbose=False):
     # comparison, so a faulting guest can never be a PASS even if an expected
     # value were wrong (load_programs also rejects such values).  Guest SYS_EXIT
     # codes are 0x00 = PASS and 0x01..0x7F = FAIL (check point index).
-    if rc >= 0x80:
-        res.reason = f"machine fault {FAULT_NAMES.get(rc, 'unknown')} (0x{rc:02X})"
-    elif rc == prog["expected"]:
-        res.passed = True
-        res.reason = "match"
-    else:
-        res.reason = "exit code mismatch"
+    res.passed, res.reason = classify_rc(rc, prog["expected"], out + err)
     if verbose:
         sys.stdout.write(
             f"    [steps] llc=0 llvm-mc=0 llvm-objcopy=0 qemu={rc}\n"

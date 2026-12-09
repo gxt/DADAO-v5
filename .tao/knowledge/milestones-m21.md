@@ -22,17 +22,18 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
+| m21-testcases-007 | 1 h | `tests/shared/signature.py fault_name` 全域收缩 + 2 调用方（ISS-m21-017） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-testcases-005 | 2026-12-09 22:47 | 1–2 h | 剩余 4 站 `FAULT_NAMES`/`FAULT_CODES` 收缩（picolibc + 3 tools） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-testcases-005 | 2026-12-09 23:10 | 剩余 4 站 FAULT_CODES/FAULT_NAMES：探针 111/111；picolibc 代表集 17+3 |
 | m21-gem5-014 | 2026-12-09 22:46 | FS semihosting 写方向：writesGuestMemory + SyscallRetry；275×3 全绿；注入 226/228 |
 | m21-testcases-006 | 2026-12-09 22:44 | ISS255 容纳 gem5 guest SIGBUS 7：flockfile-list known-fail；337 known-fail 5=5 |
 | m21-gem5-013 | 2026-12-09 21:38 | SE 未对齐 MALIGN 投 SIGBUS/BUS_ADRALN；4 例 135/1、无 host panic；105/105 |
