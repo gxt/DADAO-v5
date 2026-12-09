@@ -155,6 +155,9 @@ class Member:
     work_dir: str = ""
     scope_name: str = ""     # --member 覆盖时保留调用者给出的 scope
     always_run: bool = False # 独立成员：不参与单例筛选/马拉松，longrace 每次跑
+    # 非空 ⇒ **强制进 marathon**（用户 2026-12-09 裁定）：常规轮次不跑，
+    # 由 `make marathon` 单独执行；值为理由，写进 marathon.tsv 的 cause 列。
+    marathon_reason: str = ""
     selector: str = ""       # case 选择开关（覆盖 schema 默认；tiny/user 同名套件不同）
     single_case: bool = False  # 整个成员就是一个用例（逐一点名，禁止默认兜底）
     # 共享写点：非空 ⇒ 该成员的 item 在**同一节点**上必须串行（m20-infra-061）。
@@ -179,7 +182,7 @@ def _mk(env: str, engine: str, suite: str, cmd: str, singleton_cmd: str,
         pending_dep: str = "", pending_reason: str = "",
         scope_name: str = "", always_run: bool = False,
         selector: str = "", single_case: bool = False,
-        shared_lane: str = "") -> Member:
+        shared_lane: str = "", marathon_reason: str = "") -> Member:
     wd = f"{WORK}/{env}-{engine}/{suite}"
     cmd = f"mkdir -p {wd} && " + cmd
     singleton_cmd = f"mkdir -p {wd} && " + singleton_cmd
@@ -193,7 +196,7 @@ def _mk(env: str, engine: str, suite: str, cmd: str, singleton_cmd: str,
                   pending_dep=pending_dep, pending_reason=pending_reason,
                   scope_name=scope_name, always_run=always_run,
                   selector=selector, single_case=single_case,
-                  shared_lane=shared_lane)
+                  shared_lane=shared_lane, marathon_reason=marathon_reason)
 
 
 def _tiny_inst(engine: str, platforms: str, engine_class: str) -> Member:
@@ -225,12 +228,13 @@ def _tiny_ansibench(engine: str, engine_class: str, drv_engine: str) -> Member:
 
 
 def _tiny_picolibc(engine: str, engine_class: str,
-                   drv_engine: str) -> Member:
+                   drv_engine: str, marathon_reason: str = "") -> Member:
     wd = f"{WORK}/tiny-{engine}/picolibc"
     base = (f"DADAO_TEST_PROFILE=tiny python3 tests/ee-tiny/run_picolibc_tests_tiny.py"
             f" --profile tiny --engine {drv_engine} --jobs 8 --json {wd}.json")
     return _mk("tiny", engine, "picolibc", base,
-               base + " --only basename", engine_class, "basename", "picolibc")
+               base + " --only basename", engine_class, "basename", "picolibc",
+               marathon_reason=marathon_reason)
 
 
 def _user_suite(suite: str, driver: str, engine: str, engine_class: str,
@@ -346,7 +350,12 @@ def build_matrix() -> list[Member]:
     members.append(_tiny_ansibench("gem5-fs", "gem5", "gem5"))
     members.append(_tiny_inst("chipyard", "chipyard", "rtl"))
     members.append(_tiny_embench("chipyard", "rtl", "chipyard"))
-    members.append(_tiny_picolibc("chipyard", "rtl", "chipyard"))
+    # 用户 2026-12-09 裁定：RTL picolibc 单例 4–7 h（ISS-m20-804），
+    # 常规轮次不跑，移 marathon（`make marathon` 单独执行）。
+    members.append(_tiny_picolibc(
+        "chipyard", "rtl", "chipyard",
+        marathon_reason="ISS-m20-804：单例 4–7 h（3000 万 cycle 级），"
+                        "常规轮次移 marathon（用户 2026-12-09 裁定）"))
     # IDL 四方：`--only <tests/inst case id>` 逐 case 拆（m20-infra-049）。
     # 直接调驱动（`make check-idl-full` 不接受 --only，无法逐 case 分发）；
     # 三方平台与 jobs 与原 make 目标一致。

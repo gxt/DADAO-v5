@@ -656,6 +656,12 @@ def plan(members: list[matrix.Member],
             if include_always_run:
                 run_keys.add(m.key)
             continue
+        if getattr(m, "marathon_reason", ""):
+            # 用户/矩阵显式裁定：常规轮次不跑，归 marathon（m20-testcases-…）。
+            marathon_rows.append([m.env, m.engine, m.suite, m.singleton_case,
+                                  "-", threshold_for(m, thresholds),
+                                  m.engine_class, m.marathon_reason])
+            continue
         rec = singletons.get(m.key)
         t = threshold_for(m, thresholds)
         if rec is None:
