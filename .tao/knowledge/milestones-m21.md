@@ -29,12 +29,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m21-gem5-014 | 2026-12-09 21:39 | 3–5 h | FS semihosting 写方向可见性（ISS-m21-011；010 只做读 overlay） |
-| m21-testcases-006 | 2026-12-09 21:39 | 1–2 h | ISS255 known-fail 判据容纳 guest SIGBUS 7（ISS-m21-013） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-testcases-006 | 2026-12-09 22:44 | ISS255 容纳 gem5 guest SIGBUS 7：flockfile-list known-fail；337 known-fail 5=5 |
 | m21-gem5-013 | 2026-12-09 21:38 | SE 未对齐 MALIGN 投 SIGBUS/BUS_ADRALN；4 例 135/1、无 host panic；105/105 |
 | m21-testcases-004 | 2026-12-09 20:58 | 其它 3 driver `FAULT_NAMES`：探针 69/69；embench/llvm-ts A/B 零差异 |
 | m21-gem5-012 | 2026-12-09 20:34 | Minor SE `statvfs`：syscallRetry 等 pending store；337 308/8/5/16（仅 statvfs fail→pass） |

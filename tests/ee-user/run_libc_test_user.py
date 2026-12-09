@@ -266,8 +266,9 @@ EXPECTED_GUEST_EXIT = 0
 #            the corpus call site, and the case's own ``%s`` diagnostic.
 #corpus alignment: ``regression/flockfile-list`` interposes malloc
 #            as a byte-granular bump allocator, so an 8-byte store can be
-#            4 mod 8 and qemu-user dies on host SIGBUS -- the only admitted
-#            *blocked* row (the case never reaches its verdict).
+#            4 mod 8 and the target raises MALIGN.  qemu-user dies on host
+#            SIGBUS before the verdict (blocked); gem5 SE delivers the guest
+#            SIGBUS/BUS_ADRALN (m21-gem5-013), which is a *guest* signal death.
 # ---------------------------------------------------------------------------
 ISS246_ID = "compile-time TLS gap"
 ISS246_PATTERNS = (
@@ -284,18 +285,23 @@ ISS251_CALL_SITE = re.compile(
     r'checkStrptime\("683078400",\s*"%s",\s*&tm2\)')
 ISS251_DIAGNOSTIC = '"%s": for "683078400"'
 
-#``regression/flockfile-list`` dies on a *host* SIGBUS before it can
+#``regression/flockfile-list`` dies on the alignment fault before it can
 # report a verdict.  The corpus interposes malloc with a byte-granular bump
 # allocator over ``static unsigned char buf[1<<20]`` (it must check that freed
 # blocks are not clobbered, so it cannot reuse memory), and DADAO requires an
 # 8-byte access to be 8-byte aligned: blocks land on arbitrary byte offsets, so
-# an 8-byte store can be 4 mod 8 and qemu's alignment check raises SIGBUS on
-# the host.  This is a corpus property (the source is patchless), not a port
-# defect: the case is admitted as known-fail under the precise conditions
-# below, never by a blanket "host signal" rule.
-ISS255_ID = "host SIGBUS alignment"
+# an 8-byte store can be 4 mod 8 and the target raises MALIGN.  qemu-user's
+# alignment check raises SIGBUS on the *host* (the case never reaches its
+# verdict, ``blocked``); gem5 SE delivers the fault to the *guest* as
+# SIGBUS/BUS_ADRALN (m21-gem5-013), whose default action terminates the guest
+# with the Linux status 128+7 (``fail`` before this basis is applied).  Both
+# engine observations, plus the corpus property, are the admitted evidence --
+# never a blanket "any signal" rule.
+ISS255_ID = "MALIGN SIGBUS alignment"
 ISS255_CASE = "regression/flockfile-list"
 ISS255_SIGNAL = "qemu killed by host signal 7"     # SIGBUS (alignment check)
+ISS255_GUEST_SIGNAL = 7                            # guest SIGBUS (MALIGN action)
+ISS255_GUEST_EXIT = 128 + ISS255_GUEST_SIGNAL      # Linux/QEMU status
 ISS255_SOURCE_MARKERS = (
     "static unsigned char buf[1<<20];",   # the bump-allocator arena
     "void *p = buf + pos;",               # block start = raw byte offset
@@ -311,9 +317,10 @@ ISS255_ALIGN_LINE = "fault: MALIGN"
 KNOWN_FAIL_BASES = {
     ISS246_ID: "live TLS scan hit + clang thread-local-storage diagnostic",
     ISS251_ID: "musl %s parse-only comment + corpus call site + %s diagnostic",
-    ISS255_ID: ("exact case + host termination on the alignment fault "
-                "(qemu SIGBUS 7 / gem5 SE non-guest end) + corpus "
-                "byte-granular interpose malloc (8-byte store can be 4 mod 8)"),
+    ISS255_ID: ("exact case + termination on the alignment fault "
+                "(qemu host SIGBUS 7 / gem5 SE non-guest end / gem5 guest "
+                "SIGBUS 7) + corpus byte-granular interpose malloc "
+                "(8-byte store can be 4 mod 8)"),
 }
 
 # m20-testcases-072: two gem5 SE blocked rows that are *engine* gaps, not
@@ -434,8 +441,10 @@ CASE_NOTES = {
         "interposes malloc with a byte-granular bump allocator over `static "
         "unsigned char buf[1<<20]` (src/regression/flockfile-list.c:15,31,34), "
         "so an 8-byte block can land 4 mod 8; DADAO requires natural alignment "
-        "for an 8-byte access (contracts/legality_rules.yaml MALIGN), and "
-        "qemu-user's alignment check dies on host SIGBUS before the verdict.",
+        "for an 8-byte access (contracts/legality_rules.yaml MALIGN).  "
+        "qemu-user's alignment check dies on host SIGBUS before the verdict; "
+        "gem5 SE delivers the fault to the guest as SIGBUS 7 (m21-gem5-013), "
+        "which terminates it before the case's own t_status.",
     "regression/setenv-oom":
         "root cause: the case sets "
         "RLIMIT_AS and then fills its address space; without `-R` that reached "
@@ -768,14 +777,32 @@ def iss251_evidence(case, musl_root: str):
     return True, evidence
 
 
+def iss255_guest_sigbus(case):
+    """True when gem5 SE ended the guest with the MALIGN SIGBUS (7).
+
+    m21-gem5-013 makes the SE platform deliver a misaligned data access to
+    the guest as SIGBUS/BUS_ADRALN (the kernel's MALIGN mapping) instead of
+    aborting the simulator host.  The guest's default action terminates it
+    with the Linux/QEMU status ``128+7`` and the simulator log names the
+    signal; both are recomputed from the observation, never from the class.
+    """
+    if case.engine != "gem5-se":
+        return False
+    if case.exit != ISS255_GUEST_EXIT:
+        return False
+    return guest_signal_death(case, case.exit) == ISS255_GUEST_SIGNAL
+
+
 def iss255_evidence(case, musl_root: str):
     """Recompute the basis for ``regression/flockfile-list``.
 
     Three independent facts, none of them taken from the case's class:
     1. the case is exactly ``regression/flockfile-list``;
-    2. the run died on a **host termination** before the guest's verdict --
-       qemu-user's alignment check raises SIGBUS (7); gem5 SE aborts the host
-       without a guest status (``non-guest simulation end``, m20-testcases-072);
+    2. the run died on the alignment fault before the corpus verdict --
+       qemu-user's alignment check raises host SIGBUS (7); gem5 SE either
+       aborts the host without a guest status (``non-guest simulation end``,
+       m20-testcases-072) or, since m21-gem5-013, delivers the fault to the
+       guest as SIGBUS (7) and the guest's default action terminates it;
     3. the corpus source carries the byte-granular interpose allocator: a bump
        pointer over ``static unsigned char buf[1<<20]`` with no rounding to the
        access width, so an 8-byte block can start 4 mod 8, which violates the
@@ -786,9 +813,20 @@ def iss255_evidence(case, musl_root: str):
     first = case.first_error or ""
     host_signal = ISS255_SIGNAL in first
     gem5_end = case.engine == "gem5-se" and "non-guest simulation end" in first
-    if not (host_signal or gem5_end):
-        return False, (f"no host termination on the alignment fault observed: "
-                       f"{first or '(none)'}")
+    guest_sigbus = iss255_guest_sigbus(case)
+    if not (host_signal or gem5_end or guest_sigbus):
+        return False, (f"no alignment-fault termination observed: "
+                       f"{first or '(none)'}" + (f" (exit={case.exit})"
+                                                 if case.exit is not None
+                                                 else ""))
+    if host_signal:
+        death = "qemu host signal 7"
+    elif gem5_end:
+        death = "gem5 SE non-guest simulation end"
+    else:
+        death = (f"gem5 guest SIGBUS {ISS255_GUEST_SIGNAL} (exit "
+                 f"{case.exit}; simulator log names signal "
+                 f"{ISS255_GUEST_SIGNAL} as the guest's last termination)")
     src = case.sources[0]
     try:
         text = read_text(src)
@@ -812,7 +850,7 @@ def iss255_evidence(case, musl_root: str):
                 f"buf[1<<20]\" (byte-granular, no width rounding) => an "
                 f"8-byte store can be 4 mod 8; contracts/legality_rules.yaml:"
                 f"{rule_line} declares the MALIGN fault for it; observed: "
-                f"{case.first_error}")
+                f"{death}")
     return True, evidence
 
 
@@ -874,16 +912,19 @@ def attribute_known_fail_bases(case, musl_root: str):
     failure that no basis explains stays ``fail`` (the audit rejects any
     known-fail row whose basis does not hold, and any leftover ``fail`` row).
 
-    ``ISS255_ID`` is the one basis that also admits a **blocked** row: qemu
+    ``ISS255_ID`` admits both a **blocked** and a **fail** row: qemu-user
     dies on host SIGBUS before ``regression/flockfile-list`` can report a
-    verdict, and the traceability requirement is met by the basis itself
-    (exact case + host termination + corpus allocator).  ``m20-testcases-072``
-    adds two more blocked bases of the same shape: the gem5 SE syscall-table
-    gap and the documented ``ucontext`` ABI deviation behind ``api/main``'s
-    compile error.  Every other blocked row stays blocked.
+    verdict (blocked), while gem5 SE delivers the same alignment fault to the
+    guest as SIGBUS 7 after m21-gem5-013 (a guest signal death, i.e. fail).
+    In both cases the traceability requirement is met by the basis itself
+    (exact case + termination on the alignment fault + corpus allocator).
+    ``m20-testcases-072`` adds two more blocked bases of the same shape: the
+    gem5 SE syscall-table gap and the documented ``ucontext`` ABI deviation
+    behind ``api/main``'s compile error.  Every other blocked row stays blocked.
     """
     if case.klass == "fail":
-        bases = ((ISS251_ID, iss251_evidence),)
+        bases = ((ISS251_ID, iss251_evidence),
+                 (ISS255_ID, iss255_evidence))
     elif case.klass == "blocked":
         bases = ((ISS255_ID, iss255_evidence),
                  (GEM5_SE_SYSCALL_ID, gem5_se_syscall_evidence),
@@ -1890,7 +1931,8 @@ def main() -> int:
     # A `known-fail` row is admissible only if its registered basis holds *live*
     # for this very case:= TLS scan hit + the TLS diagnostic;=
     # musl's parse-only `%s` comment + the corpus call site + the case's own `%s`
-    # diagnostic;= the exact case + host SIGBUS + the corpus'
+    # diagnostic;= the exact case + termination on the alignment fault
+    # (qemu host SIGBUS / gem5 guest SIGBUS) + the corpus'
     # byte-granular interpose malloc.  Nothing else may be relabelled into the
     # table.
     bad_known = []
@@ -1943,7 +1985,7 @@ def main() -> int:
         emit(f"[FAIL] live musl parse-only failure(s) not admitted as known-fail: "
              f"{missed_basis}")
     if missed_iss255:
-        emit(f"[FAIL] live host-SIGBUS case(s) not admitted as "
+        emit(f"[FAIL] live MALIGN-SIGBUS case(s) not admitted as "
              f"known-fail: {missed_iss255}")
     if unexplained_fail:
         if cfg["engine"] == "gem5-se":
