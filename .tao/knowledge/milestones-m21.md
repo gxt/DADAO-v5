@@ -22,18 +22,20 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
+| m21-gem5-010 | 4–6 h | Minor FS semihosting store 可见性（196 fail_sig0 + SYS_EXIT code 风险；P1） |
+| m21-gem5-011 | 2–4 h | `atomic_rmw` 点号 4 在 Minor 下失败（P2；先验是否与 010 同源） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m21-gem5-008 | 2026-12-09 15:15 | 4 h | gem5 Minor SE 完整度：libc-test 337 + llvm-ts 30 + embench/ansibench |
-| m21-gem5-009 | 2026-12-09 15:15 | 4 h | gem5 Minor FS Tiny 完整度：275 inst 镜像 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-009 | 2026-12-09 15:48 | Minor FS 275 镜像：78 pass/197 fail（196 sig0 根因 semihosting store 可见性；1 atomic_rmw） |
 | m21-gem5-004 | 2026-12-09 15:11 | Minor 周期表分层：访存 C/D/E 表值=0、非访存 1.00；minor-memory-zero 机械断言；比值无阈值 |
 | m21-gem5-007 | 2026-12-09 14:42 | `escape` CFXESC trace 投影：快照全部 Tiny cfx；pos370/478 与 IDL 全同 |
 | m21-testcases-002 | 2026-12-09 14:14 | MemRAS 故障基址初始化：四侧 `dst/val/info` 全等、`ldm` 值可比（case-ledger 重生成） |
