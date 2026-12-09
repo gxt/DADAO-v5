@@ -28,12 +28,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-gem5-014 | 2026-12-09 21:39 | 3–5 h | FS semihosting 写方向可见性（ISS-m21-011；010 只做读 overlay） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-014 | 2026-12-09 22:46 | FS semihosting 写方向：writesGuestMemory + SyscallRetry；275×3 全绿；注入 226/228 |
 | m21-testcases-006 | 2026-12-09 22:44 | ISS255 容纳 gem5 guest SIGBUS 7：flockfile-list known-fail；337 known-fail 5=5 |
 | m21-gem5-013 | 2026-12-09 21:38 | SE 未对齐 MALIGN 投 SIGBUS/BUS_ADRALN；4 例 135/1、无 host panic；105/105 |
 | m21-testcases-004 | 2026-12-09 20:58 | 其它 3 driver `FAULT_NAMES`：探针 69/69；embench/llvm-ts A/B 零差异 |

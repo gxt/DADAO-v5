@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/semihosting.cc b/src/arch/dadao/semihosting.cc
 new file mode 100644
-index 0000000..f551845
+index 0000000..ecac346
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.cc
-@@ -0,0 +1,239 @@
+@@ -0,0 +1,278 @@
 +// DADAO FS semihosting implementation.
 +#include "arch/dadao/semihosting.hh"
 +
@@ -81,12 +81,33 @@ index 0000000..f551845
 +void
 +Semihosting::call(ThreadContext *tc, uint64_t op)
 +{
++    retryPending_ = false;
 +    auto it = calls.find(op);
 +    if (it == calls.end()) {
 +        // Unknown service: loud failure with the number and the trap PC.  No
 +        // silent -ENOSYS / 0 return (spec/Kaiwu, task rule).
 +        const Addr pc = tc->pcState().instAddr();
 +        fatal("DADAO FS: semihosting op %#x not implemented (pc=%#x)", op, pc);
++    }
++
++    // Write-direction visibility (FS + Minor): a service that fills a guest
++    // buffer writes it functionally, straight to memory (and, with caches, the
++    // data port).  A store the in-order pipeline has executed but not yet
++    // written back is still queued in the LSQ and would cover that buffer
++    // when it retires, so the service must not run yet: wait for the store to
++    // drain by re-executing the trap.  This mirrors the SE syscall gate
++    // (Process::syscall + syscallRetry) and covers SYS_READ, SYS_TMPNAM,
++    // SYS_GET_CMDLINE, SYS_HEAPINFO and SYS_ELAPSED.  A read-only service is
++    // served through the pending-store overlay proxy instead (m21-gem5-010),
++    // so it does not wait.  atomic/timing and SE are untouched.
++    if (writesGuestMemory(op) &&
++        dynamic_cast<FsWorkload *>(tc->getSystemPtr()->workload) != nullptr) {
++        auto *minor = dynamic_cast<MinorCPU *>(tc->getCpuPtr());
++        if (minor != nullptr &&
++            minor->hasPendingStores(static_cast<ThreadID>(tc->threadId()))) {
++            retryPending_ = true;
++            return;
++        }
 +    }
 +
 +    const SemiCall &call = it->second;
@@ -106,6 +127,24 @@ index 0000000..f551845
 +        out += csprintf("0x%02x", entry.first);
 +    }
 +    return out;
++}
++
++bool
++Semihosting::writesGuestMemory(uint64_t op)
++{
++    // The services whose implementation stores into a guest buffer through
++    // the semihosting PortProxy.  Every other service only reads guest memory
++    // (argument block, file name, SYS_WRITE buffer) or touches registers.
++    switch (op) {
++      case SYS_READ:        // fills the caller's read buffer
++      case SYS_TMPNAM:      // writes the resolved temporary-file name
++      case SYS_GET_CMDLINE: // writes the command line and its length
++      case SYS_HEAPINFO:    // writes the four-word heap/stack block
++      case SYS_ELAPSED:     // writes the tick into the argument slot
++        return true;
++      default:
++        return false;
++    }
 +}
 +
 +Semihosting::RetErrno

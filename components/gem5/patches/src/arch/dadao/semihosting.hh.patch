@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/semihosting.hh b/src/arch/dadao/semihosting.hh
 new file mode 100644
-index 0000000..ddcaa06
+index 0000000..6597495
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.hh
-@@ -0,0 +1,338 @@
+@@ -0,0 +1,350 @@
 +// DADAO FS semihosting (Kaiwu-Tiny): the DADAO ISA adaptor over gem5's
 +// generic BaseSemihosting.
 +//
@@ -152,6 +152,14 @@ index 0000000..ddcaa06
 +    /** Execute one semihosting call.  Unknown operations are fatal. */
 +    void call(ThreadContext *tc, uint64_t op);
 +
++    /** True when the last call() did not run because the in-order pipeline
++     *  still held a store that would write back over the service's guest
++     *  buffer; the caller must re-execute the trap once it has drained. */
++    bool retryPending() const { return retryPending_; }
++
++    /** Does `op` store into guest memory (a buffer the service fills)? */
++    static bool writesGuestMemory(uint64_t op);
++
 +    /** Comma-separated service numbers from the live C++ dispatch table. */
 +    std::string dumpServices() const;
 +
@@ -274,6 +282,10 @@ index 0000000..ddcaa06
 +
 +    const bool systemNative;
 +    FILE *console;
++
++    /** Set by call() when a guest-memory-writing service had to wait for the
++     *  pipeline's queued stores; cleared at the start of every call. */
++    bool retryPending_ = false;
 +};
 +
 +} // namespace DadaoISA

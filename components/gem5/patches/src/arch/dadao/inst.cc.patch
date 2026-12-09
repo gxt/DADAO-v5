@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..184aaf7
+index 0000000..a773a26
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1847 @@
+@@ -0,0 +1,1855 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -1735,6 +1735,14 @@ index 0000000..184aaf7
 +                    ((op & 0xff) == 0x18 || (op & 0xff) == 0x20))
 +                    isa->fieldTraceStop();
 +                semi->call(tc, op);
++                // A guest-memory-writing service could not run yet: the
++                // in-order pipeline still holds a store that would write back
++                // over the buffer it just filled.  Re-execute the trap once
++                // that store has drained (the SE syscall path uses the same
++                // fault); the PC stays on the trap, contract-semihosting's
++                // sequential step runs on the retry.
++                if (semi->retryPending())
++                    return std::make_shared<SyscallRetryFault>();
 +                // No `escape`: the PC advances past the trap by the normal
 +                // sequential step (IP += 4, contract-semihosting).
 +                return NoFault;
