@@ -672,14 +672,28 @@ def assert_pte_fields(root: Path, rep: Report) -> None:
 
 
 # ── A7 异步源 cfxha ─────────────────────────────────────────────────────────
+_ASYNC_SRC_NAMES = ("TIMER", "PMEM_DMA", "BLK", "UART")
+_ASYNC_PAIR_RE = re.compile(r"`?(TIMER|PMEM_DMA|BLK|UART)`?\s*[=⇒]\s*(\d+)")
+
+
 def ext_async_pairs(text: str) -> dict[str, int]:
     body = _current_body(text)
     out: dict[str, int] = {}
-    for m in re.finditer(r"`?(TIMER|PMEM_DMA|UART)`?\s*[=⇒]\s*(\d+)", body):
+    for m in _ASYNC_PAIR_RE.finditer(body):
         name, code = m.group(1), int(m.group(2))
         if code <= CFX_CODE_MAX:
             out.setdefault(name, code)
     return out
+
+
+def _incomplete_async_lines(text: str) -> list[tuple[int, list[str]]]:
+    """同一行登记 ≥2 个异步源时，必须四源齐全（防只删一处留下残缺清单）。"""
+    bad: list[tuple[int, list[str]]] = []
+    for lineno, line in enumerate(_current_body(text).splitlines(), 1):
+        got = [m.group(1) for m in _ASYNC_PAIR_RE.finditer(line)]
+        if len(got) >= 2 and set(got) != set(_ASYNC_SRC_NAMES):
+            bad.append((lineno, got))
+    return bad
 
 
 def assert_async_sources(root: Path, rep: Report) -> None:
@@ -687,13 +701,17 @@ def assert_async_sources(root: Path, rep: Report) -> None:
     con = ext_async_pairs(_read(root, CONTRACT_SEE))
     rep.info(f"A7 DADAO-12={spec}")
     rep.info(f"A7 contract-see={con}")
-    rep.check("A7", "TIMER/PMEM_DMA/UART 源 cfxha 相同", bool(spec) and spec == con,
+    rep.check("A7", "TIMER/PMEM_DMA/BLK/UART 源 cfxha 相同", bool(spec) and spec == con,
               f"spec={spec} contract={con}")
     _, alloc, _ = derived_reserved(root)
     expected = {"TIMER": alloc.get("hart"), "PMEM_DMA": alloc.get("pmem"),
-                "UART": alloc.get("uart")}
-    rep.check("A7", "异步源 cfxha == 合约 §1 的 hart/pmem/uart", spec == expected,
+                "BLK": alloc.get("blk"), "UART": alloc.get("uart")}
+    rep.check("A7", "异步源 cfxha == 合约 §1 的 hart/pmem/blk/uart", spec == expected,
               f"spec={spec} expected={expected}")
+    for label, rel in (("DADAO-12", DADAO12), ("contract-see", CONTRACT_SEE)):
+        bad = _incomplete_async_lines(_read(root, rel))
+        rep.check("A7", f"{label} 多源同行异步源清单完整", not bad,
+                  f"残缺行={bad}")
 
 
 # ── A8 profile 能力 ↔ 合约分配 ─────────────────────────────────────────────
@@ -1084,25 +1102,36 @@ def self_test() -> int:
         # 每条 A 类断言注入一处错误 ⇒ 期望 rc=1 且点名对应 group。
         injections = (
             ("A1", CONTRACT_SEE, "`user`（`0b00`）", "`user`（`0b01`）"),
-            ("A2", CONTRACT_SEE, "保留 cfx（6–14、16–31、33–60）",
-             "保留 cfx（6–14、16–31、33–59）"),
+            ("A2", CONTRACT_SEE, "保留 cfx（6–14、16–31、34–60）",
+             "保留 cfx（6–14、16–31、34–59）"),
             ("A3", DADAO12, "`1<<7 CFXPERM`", "`1<<6 CFXPERM`"),
             ("A4", KAIWU, "| `0x80`–`0xBF` |", "| `0x81`–`0xBF` |"),
             ("A5", MACHINE, "size: 0x4_0000", "size: 0x8_0000"),
             ("A6", DADAO12, "| bits[63:60] | 访问模式掩码  | HSJU",
              "| bits[62:59] | 访问模式掩码  | HSJU"),
             ("A7", DADAO12, "PMEM_DMA=32", "PMEM_DMA=31"),
+            ("A7", DADAO12, "TIMER=15", "TIMER=14"),
+            ("A7", DADAO12, "UART=61", "UART=60"),
             ("A8", MACHINE, "llc: false", "llc: true"),
         )
-        for group, rel, old, new in injections:
-            tree = Path(tmp) / f"inj-{group}"
+        for idx, (group, rel, old, new) in enumerate(injections):
+            tree = Path(tmp) / f"inj-{idx}-{group}"
             shutil.copytree(base, tree)
             _mutate(tree / rel, old, new)
             rc, out = _run_quiet(tree)
             case(f"{group} 注入 {rel} ⇒ rc=1 且点名 {group}",
                  rc == 1 and f"[FAIL] {group}" in out)
 
-        # 代码层：合成一条手抄谓词 35–61 ⇒ 非豁免文件判红；改回 33–60 ⇒ 绿。
+        # A7 另验「BLK 某处缺失」：删契约首个多源清单里的 BLK 对（其余处仍在，
+        # 派生字典不变），由「多源同行清单完整」断言点名。
+        tree = Path(tmp) / "inj-A7-blk-missing"
+        shutil.copytree(base, tree)
+        _mutate(tree / CONTRACT_SEE, "`BLK`⇒33、", "")
+        rc, out = _run_quiet(tree)
+        case("A7 删首处 BLK 对 ⇒ rc=1 且点名 A7（残缺）",
+             rc == 1 and "[FAIL] A7" in out and "残缺" in out)
+
+        # 代码层：合成一条手抄谓词 35–61 ⇒ 非豁免文件判红；改回 34–60 ⇒ 绿。
         tree = Path(tmp) / "code-bad"
         shutil.copytree(base, tree)
         (tree / "tests").mkdir(exist_ok=True)
@@ -1115,9 +1144,9 @@ def self_test() -> int:
              rc == 1 and "tests/zz_facts_fixture.py" in out)
         fx.write_text("def isReservedCfx(ha):\n"
                       "    return (ha >= 6 and ha <= 14) or (ha >= 16 and ha <= 31) or \\\n"
-                      "        (ha >= 33 and ha <= 60)\n", encoding="utf-8")
+                      "        (ha >= 34 and ha <= 60)\n", encoding="utf-8")
         rc, _ = _run_quiet(tree)
-        case("A9 代码改回 33–60 ⇒ rc=0", rc == 0)
+        case("A9 代码改回 34–60 ⇒ rc=0", rc == 0)
         fx.write_text("def isReservedCfx(ha):\n"
                       "    return False\n", encoding="utf-8")
         rc, out = _run_quiet(tree)
