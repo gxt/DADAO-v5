@@ -22,14 +22,14 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
-| m21-gem5-012 | 2–4 h | Minor SE `statvfs` 失败（f_bsize/f_blocks=0；atomic 通过；P1） |
 | m21-gem5-013 | 4–6 h | SE 未对齐访问 MALIGN 投递（faults.hh:81 panic；P1） |
-| m21-testcases-003 | 1–2 h | libc driver `FAULT_NAMES`/`rc>128` 死分支（P2） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-gem5-012 | 2026-12-09 19:17 | 2–4 h | Minor SE `statvfs` 失败（f_bsize/f_blocks=0；atomic 通过；P1） |
+| m21-testcases-003 | 2026-12-09 19:17 | 1–2 h | libc driver `FAULT_NAMES`/`rc>128` 死分支（P2） |
 
 ## 已验证
 
