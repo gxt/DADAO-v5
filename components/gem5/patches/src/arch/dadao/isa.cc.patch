@@ -1,13 +1,14 @@
 diff --git a/src/arch/dadao/isa.cc b/src/arch/dadao/isa.cc
 new file mode 100644
-index 0000000..6a5cc38
+index 0000000..76a2f66
 --- /dev/null
 +++ b/src/arch/dadao/isa.cc
-@@ -0,0 +1,779 @@
+@@ -0,0 +1,800 @@
 +// DADAO ISA object (B0 skeleton) -- implementation.
 +#include "arch/dadao/isa.hh"
 +
 +#include <cstdio>
++#include <iterator>
 +#include <string_view>
 +
 +#include "arch/dadao/exec/common.hh"
@@ -37,6 +38,15 @@ index 0000000..6a5cc38
 +
 +namespace
 +{
++
++// Tiny cfx ids whose frame counters the field trace watches, in the order of
++// `FieldTraceState::tinySnapIdx` / `tinyTrapNum` / `tinySyncNum` (isa.hh).
++// Every implemented Tiny cfx must be listed: an exception (CFXESC in
++// particular) enters the current cfx, which is power (63) whenever the guest
++// runs as power.
++constexpr uint64_t tinyTraceCfx[] = {TinyCfxhaHmon, TinyCfxhaPower};
++static_assert(std::size(tinyTraceCfx) == 2,
++              "FieldTraceState::tinySnap* arrays must match tinyTraceCfx");
 +
 +RegClass vecRegClass(VecRegClass, VecRegClassName, 1, debug::VecRegs);
 +RegClass vecElemClass(VecElemClass, VecElemClassName, 1, debug::VecRegs);
@@ -580,13 +590,17 @@ index 0000000..6a5cc38
 +    fieldTraceSnapshot(tc, fieldTrace);
 +
 +    fieldTrace.tinySnapValid = false;
-+    const int hmon = tinyCfxIndex(TinyCfxhaHmon);
-+    if (tiny.active && hmon >= 0) {
-+        const TinyCfxRegs &r = tiny.cfx[hmon];
-+        fieldTrace.tinySnapValid = true;
-+        fieldTrace.tinySnapIdx = hmon;
-+        fieldTrace.tinyTrapNum = r.trapNum;
-+        fieldTrace.tinySyncNum = r.excpSyncNum;
++    if (tiny.active) {
++        for (size_t k = 0; k < std::size(tinyTraceCfx); k++) {
++            const int idx = tinyCfxIndex(tinyTraceCfx[k]);
++            fieldTrace.tinySnapIdx[k] = idx;
++            if (idx < 0)
++                continue;
++            const TinyCfxRegs &r = tiny.cfx[idx];
++            fieldTrace.tinySnapValid = true;
++            fieldTrace.tinyTrapNum[k] = r.trapNum;
++            fieldTrace.tinySyncNum[k] = r.excpSyncNum;
++        }
 +    }
 +}
 +
@@ -594,20 +608,27 @@ index 0000000..6a5cc38
 +ISA::fieldTraceTinyExc(uint64_t &cfx, uint64_t &cause, uint64_t &ip,
 +                       uint64_t &info) const
 +{
-+    if (!fieldTrace.tinySnapValid || fieldTrace.tinySnapIdx < 0)
++    if (!fieldTrace.tinySnapValid)
 +        return false;
-+    const TinyCfxRegs &r = tiny.cfx[fieldTrace.tinySnapIdx];
-+    // Only a monitor entry (trap / synchronous exception) publishes a frame.
-+    // `escape` switches cfx without touching cg4, so its counter is not a
-+    // traceable exception and must not fabricate one from stale frame fields.
-+    if (r.trapNum == fieldTrace.tinyTrapNum &&
-+        r.excpSyncNum == fieldTrace.tinySyncNum)
-+        return false;
-+    cfx = static_cast<uint64_t>(TinyCfxhaHmon);
-+    cause = r.causeId;
-+    ip = r.prevIp;
-+    info = r.causeInfo;
-+    return true;
++    // Only an entry (trap / synchronous exception) publishes a frame, and it
++    // lands on the cfx that took it -- not always hmon.  `escape` switches cfx
++    // without touching cg4, so its counter is not a traceable exception and
++    // must not fabricate one from stale frame fields.
++    for (size_t k = 0; k < std::size(tinyTraceCfx); k++) {
++        const int idx = fieldTrace.tinySnapIdx[k];
++        if (idx < 0)
++            continue;
++        const TinyCfxRegs &r = tiny.cfx[idx];
++        if (r.trapNum == fieldTrace.tinyTrapNum[k] &&
++            r.excpSyncNum == fieldTrace.tinySyncNum[k])
++            continue;
++        cfx = tinyTraceCfx[k];
++        cause = r.causeId;
++        ip = r.prevIp;
++        info = r.causeInfo;
++        return true;
++    }
++    return false;
 +}
 +
 +std::string

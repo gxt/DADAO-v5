@@ -28,12 +28,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-gem5-007 | 2026-12-09 13:44 | 3–4 h | `escape` 的 CFXESC 语义对齐（gem5 vs RTL） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-007 | 2026-12-09 14:42 | `escape` CFXESC trace 投影：快照全部 Tiny cfx；pos370/478 与 IDL 全同 |
 | m21-testcases-002 | 2026-12-09 14:14 | MemRAS 故障基址初始化：四侧 `dst/val/info` 全等、`ldm` 值可比（case-ledger 重生成） |
 | m21-gem5-006 | 2026-12-09 13:41 | `ret` D4b/MemRAS：Minor 走 LSQ；app 410=410、完整 PC 序列一致（RTL/Atomic 对、Minor 错） |
 | m21-chipyard-026 | 2026-12-09 13:15 | RTL `ldm/stm` CFXMEM：逐元素预检 + `info`=首个失败元素地址；RTL aligned（ldm 值比较交 testcases-002） |

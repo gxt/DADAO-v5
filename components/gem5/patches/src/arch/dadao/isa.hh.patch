@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/isa.hh b/src/arch/dadao/isa.hh
 new file mode 100644
-index 0000000..0b7f783
+index 0000000..beb42c3
 --- /dev/null
 +++ b/src/arch/dadao/isa.hh
-@@ -0,0 +1,339 @@
+@@ -0,0 +1,343 @@
 +// DADAO ISA object (B0 skeleton + B6 LR/SC reservation state).
 +#ifndef __ARCH_DADAO_ISA_HH__
 +#define __ARCH_DADAO_ISA_HH__
@@ -310,12 +310,16 @@ index 0000000..0b7f783
 +        std::array<uint64_t, 64> rf{};
 +        std::array<uint64_t, 64> ra{};
 +
-+        // Tiny monitors enter without a gem5 Fault: remember the cfx frame
-+        // counters at instruction start to detect (and project) the entry.
++        // Tiny entries arrive without a gem5 Fault: remember the cfx frame
++        // counters of every implemented Tiny cfx at instruction start, so the
++        // entry is projected onto the cfx that actually took it.  CFXESC is
++        // the current cfx's exception (power, 63, in the escape cases), never
++        // necessarily hmon; watching only hmon reports `exc=null`.
++        // Index order = `tinyTraceCfx` in isa.cc (hmon, power); -1 = absent.
 +        bool tinySnapValid = false;
-+        int tinySnapIdx = -1;
-+        uint64_t tinyTrapNum = 0;
-+        uint64_t tinySyncNum = 0;
++        std::array<int, 2> tinySnapIdx{{-1, -1}};
++        std::array<uint64_t, 2> tinyTrapNum{};
++        std::array<uint64_t, 2> tinySyncNum{};
 +    };
 +
 +    std::FILE *fieldTraceFile = nullptr;
