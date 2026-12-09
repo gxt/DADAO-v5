@@ -29,7 +29,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m22-testcases-001 | 8–16 h | BootROM 无表生成链：objcopy flat + 8 字节对齐 + defsym 段常量；power/hmon/smon 固件与三平台镜像 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
