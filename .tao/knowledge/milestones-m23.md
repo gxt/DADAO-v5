@@ -48,13 +48,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-qemu-001 | 2026-12-09 09:46 | 12–20 h | QEMU cfx_blk（Vast）：INFO/READ/WRITE/FLUSH、DMA、cg16 中断、探针 |
-| m23-spec-002 | 2026-12-09 11:18 | 1–2 h | DADAO-12 §5.4 补测试机 escape 例外注记（Tiny 未实现 cfx ⇒ ILLI） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-qemu-001 | 2026-12-09 11:30 | QEMU cfx_blk（Vast）：INFO/READ/WRITE/FLUSH、DMA、cg16 中断、探针 |
+| m23-spec-002 | 2026-12-09 11:30 | DADAO-12 §5.4 补测试机 escape 例外注记（Tiny 未实现 cfx ⇒ ILLI） |
 | m23-gem5-001 | 2026-12-09 09:24 | gem5 生成物刷新：cfx_alloc.inc/decode-assertions 随 cfxha 33 分配重生成 |
 | m23-testcases-001 | 2026-12-09 09:08 | cfx_blk 寄存器矩阵补行 + 覆盖检查（不新增 L1 门控） |
 | m23-spec-001 | 2026-12-09 08:46 | cfx_blk（cfxha 33）契约与寄存器表：cg8/cg15/cg16、错误双位段、版本升 0.8.5-rc |
