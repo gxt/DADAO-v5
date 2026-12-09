@@ -489,7 +489,7 @@ def judge(case: Case, rc, out: str, symbols: set[str], size: int | None,
     if rc is None:
         return "TIMEOUT", ["主机超时：guest 没给出退出码"], evidence
     if rc != 0:
-        why = signature.fault_name(rc) if rc > 0 else "signal %d" % -rc
+        why = signature.classify_exit(rc, out) if rc > 0 else "signal %d" % -rc
         reasons.append("guest exit %s (%s)" % (rc, why))
     for line in expect:
         if line in out:

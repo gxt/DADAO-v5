@@ -23,7 +23,9 @@
   run(cmd, ...)           -> (rc, blob, log_path)
   staging_path(out)       -> Path（同目录唯一暂存名；`run` 原子 rename 用）
   Emitter(asm)            -> begin/upd/dump（word-builder 形态）
-  fault_name(code)        -> str | None（monitor 段退出码 ⇒ cause 名）
+  fault_name(code)        -> str | None（实有 cfxHA / monitor cause ⇒ 名）
+  guest_signal_death(log, rc) -> int | None（128+signo 且 sim log 有证据）
+  classify_exit(rc, log)  -> str（退出码的人类可读分类，供 reason 串）
 
 `capture` 的 platform：`qemu`（Tiny `-bios`/`-kernel`）、`gem5`（FS
 `--console-out`）、`chipyard`（Verilator harness `+semiout`）、`qemu-bootrom`
@@ -33,6 +35,7 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -60,6 +63,19 @@ SEMIHOST_CFXHA = 3
 EXIT_FAULT_MIN = 0x80
 EXIT_FAULT_MAX = 0xFF
 EXIT_MONITOR_MIN = 0xC0
+
+# `spec/DADAO-12 §1`：只有这些 cfxHA 有定义（其余为 reserved）。0x80–0xBF
+# 退出码的 bit5:0 是 cfxHA，但 reserved（6-14/16-31/34-60）不得造 `CFX<..>`
+# 名——141（128+SIGPIPE 13）不是 CFX13。
+OTHER_CFX_HA = frozenset((0, 1, 2, 3, 4, 5, 15, 32, 33, 61, 62, 63))
+
+# guest 被未捕获信号杀死时，模拟器按 Linux 口径给出 128+signo（signo ∈ 1..64）。
+GUEST_SIGNAL_RC_MIN = 128
+GUEST_SIGNAL_RC_MAX = 128 + 64
+# gem5 SE 在 sim log 里点名终止信号；qemu 不打印该行 ⇒ 那里恒为「无证据」。
+GUEST_SIGNAL_RE = re.compile(
+    r"DADAO SE: signal (\d+) terminates the guest \(default action\)")
+
 MONITOR_FAULT_NAMES = {
     0: "CFXTRAP",
     1: "CFXMEM",
@@ -76,13 +92,60 @@ MONITOR_FAULT_NAMES = {
 
 
 def fault_name(code):
-    """DADAO cause name for a machine-fault exit code (spec/Kaiwu)."""
+    """已知 cause 名；保留/未知段返回 ``None``（不造名）。
+
+    monitor 段（0xC0–0xFF）按 cause index（bit3:0）命名；其它 cfx 段
+    （0x80–0xBF）的 bit5:0 是 cfxHA，只命名 `DADAO-12 §1` 实有者
+    （0-5/15/32/33/61-63），reserved 6-14/16-31/34-60 ⇒ None
+    （例如 141 是 128+SIGPIPE 13，不是 CFX13）。
+    """
     if EXIT_MONITOR_MIN <= code <= EXIT_FAULT_MAX:
-        return MONITOR_FAULT_NAMES.get(code & 0xF,
-                                       "MONITOR(%d)" % (code & 0xF))
+        return MONITOR_FAULT_NAMES.get(code & 0xF)
     if EXIT_FAULT_MIN <= code < EXIT_MONITOR_MIN:
-        return "CFX%d" % (code & 0x3F)
+        cfxha = code & 0x3F
+        if cfxha in OTHER_CFX_HA:
+            return "CFX%d" % cfxha
     return None
+
+
+def guest_signal_death(sim_log, rc):
+    """``rc`` 是 128+signo 的 guest 信号死亡时返回 signo，否则 ``None``。
+
+    ``sim_log`` 可以是路径或原始文本；缺失/不可读 = 无证据。只有**最后一条**
+    signal 终止行能解释最终退出码（更早的行属于被处理掉的信号）。
+    """
+    if not sim_log or not GUEST_SIGNAL_RC_MIN < rc <= GUEST_SIGNAL_RC_MAX:
+        return None
+    if os.path.isfile(sim_log):
+        try:
+            text = Path(sim_log).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return None
+    else:
+        text = sim_log
+    sig = rc - GUEST_SIGNAL_RC_MIN
+    last = None
+    for m in GUEST_SIGNAL_RE.finditer(text):
+        last = int(m.group(1))
+    return sig if last == sig else None
+
+
+def classify_exit(rc, sim_log=""):
+    """退出码的人类可读分类（reason 串用），不造 reserved cfxHA 名。
+
+    顺序：sim log 的信号证据 → monitor 段/实有 cfxHA → 128+signo 兜底 →
+    ``unrecognised``。0x8F 既是 CFX15 又是 128+15：有 signal 日志 ⇒
+    ``signal 15``，无证据 ⇒ ``CFX15``（只有证据充分时才把实有 cfxHA 归为信号）。
+    """
+    sig = guest_signal_death(sim_log, rc)
+    if sig is not None:
+        return "signal %d" % sig
+    name = fault_name(rc)
+    if name is not None:
+        return "machine fault %s (0x%02X)" % (name, rc)
+    if GUEST_SIGNAL_RC_MIN < rc <= GUEST_SIGNAL_RC_MAX:
+        return "signal %d" % (rc - GUEST_SIGNAL_RC_MIN)
+    return "unrecognised machine-fault code (0x%02X)" % rc
 
 
 class SignatureError(Exception):
