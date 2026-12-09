@@ -44,19 +44,19 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m23-qemu-002 | 0.5–1 h | integ049t 探针旧 cfx33 未实现对照改 cfx1（ISS-465 阻塞实跑） |
-| m23-testcases-002 | 1–2 h | cfx33 平台状态翻转：Vast implemented + cfx61 note 修正（依赖 spec-003） |
-| m23-infra-001 | 0.5–1 h | A7 异步源门控补 BLK=33（contract-see 已列，门控未覆盖） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-spec-003 | 2026-12-09 13:21 | 3–5 h | contract-see 补 cfx33 与 BLK 异步源；修 cfx61 旧 note；版本号不变 |
+| m23-testcases-002 | 2026-12-09 13:39 | 1–2 h | cfx33 平台状态翻转：Vast implemented + cfx61 note 修正 |
+| m23-infra-001 | 2026-12-09 13:39 | 0.5–1 h | A7 异步源门控补 BLK=33（contract-see 已列，门控未覆盖） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-spec-003 | 2026-12-09 13:39 | contract-see 补 cfx33 与 BLK 异步源；修 cfx61 旧 note；版本号不变 |
 | m23-gem5-002 | 2026-12-09 13:09 | gem5 FS cfx_blk（Vast）：寄存器面/DMA/中断/探针，与 QEMU 同语义 |
 | m23-qemu-001 | 2026-12-09 11:30 | QEMU cfx_blk（Vast）：INFO/READ/WRITE/FLUSH、DMA、cg16 中断、探针 |
 | m23-spec-002 | 2026-12-09 11:30 | DADAO-12 §5.4 补测试机 escape 例外注记（Tiny 未实现 cfx ⇒ ILLI） |
