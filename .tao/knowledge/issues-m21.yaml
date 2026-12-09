@@ -82,3 +82,13 @@
   title: >-
     【P3】性能：`functional/string_memcpy` atomic 72 s vs Minor >180 s（64 上下文吞吐），
     并入 Minor `--num-threads`/吞吐评估，不单立缺陷。
+
+- id: ISS-m21-010
+  scope:
+  - testcases
+  milestone: M21
+  status: open
+  title: >-
+    【P2】其它 3 个 driver 仍是 `range(0x80,0xC0)` 全域 `FAULT_NAMES`：`tests/ee-tiny/run_embench_tiny.py`、
+    `tests/ee-user/run_embench_user.py`、`tests/ee-user/run_llvm_ts_user.py`，guest signal 可能被误标 `CFX<..>`
+    （与 `m21-testcases-003` 修的 `run_libc_test_user.py` 同模式）。跟进：`m21-testcases-004`。
