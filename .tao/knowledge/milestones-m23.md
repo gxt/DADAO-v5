@@ -23,6 +23,7 @@
 > - 错误 = `ERROR` + `ERR_CODE` **单寄存器双位段**（bit0–7 请求错误 one-hot、bit8–15 介质错误 one-hot）。
 > - `cg8 rc0 = exist`；`version` 用 `cg7` 通用寄存器，不另设。
 > - 版本号：`DADAO-12` 与 `DADAO-22`（SBI）同升 **0.8.5-rc**（用户 2026-12-08 认可）。
+> - **Tiny `escape` 到未实现 cfx ⇒ `ILLI`**（按 `Kaiwu §3/§4.4`，用户 2026-12-09 裁定）；Vast 未实现 cfx 仍 `CFXESC`；`DADAO-12 §5.4` 补测试机例外注记（`m23-spec-002`）。
 > - 寄存器布局 = **`cg8`（INFO/几何：exist、扇区大小、总扇区数、flags、最大传输）+ `cg15`（命令/DMA：LBA、扇区数、DMA 地址、命令+START、status/err）+ `cg16`（中断 mask/pending/ack）**，与 `cfx_pmem` 同构。
 > - INFO 结果 = **固定字段寄存器**（INFO START 后设备把 4 个值装入 `cg8` 的固定 rc，CPU 直接读）。
 > - `FLUSH` = **介质 flush**（之前的写落介质后 DONE；无写缓存可立即 DONE）。
@@ -42,6 +43,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m23-spec-002 | 1–2 h | DADAO-12 §5.4 补测试机 escape 例外注记（Tiny 未实现 cfx ⇒ ILLI） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
