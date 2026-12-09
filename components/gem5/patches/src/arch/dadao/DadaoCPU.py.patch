@@ -1,10 +1,11 @@
 diff --git a/src/arch/dadao/DadaoCPU.py b/src/arch/dadao/DadaoCPU.py
 new file mode 100644
-index 0000000..c2a87d8
+index 0000000..ec650bf
 --- /dev/null
 +++ b/src/arch/dadao/DadaoCPU.py
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,34 @@
 +from m5.objects.BaseAtomicSimpleCPU import BaseAtomicSimpleCPU
++from m5.objects.BaseMinorCPU import BaseMinorCPU
 +from m5.objects.DadaoDecoder import DadaoDecoder
 +from m5.objects.DadaoISA import DadaoISA
 +from m5.objects.DadaoInterrupts import DadaoInterrupts
@@ -20,3 +21,20 @@ index 0000000..c2a87d8
 +
 +class DadaoAtomicSimpleCPU(BaseAtomicSimpleCPU, DadaoCPU):
 +    mmu = DadaoMMU()
++
++
++class DadaoMinorCPU(BaseMinorCPU, DadaoCPU):
++    """gem5's in-order MinorCPU pipeline with the DADAO ISA and the SE MMU.
++
++    First Minor integration (ADR-0068 D1/D3): the branch predictor is switched
++    off (`predictBranches`), so the front end fetches sequentially and Execute
++    resolves every control transfer; the architectural RAS in the ISA is the
++    only RAS.  Early memory issue is off as well: DADAO does not publish
++    register dependencies to Minor's scoreboard, and an early `initiateAcc`
++    would compute an address from a register an earlier instruction has not
++    written yet.  Both are structural-timing choices, not ISA semantics.
++    """
++
++    mmu = DadaoMMU()
++    predictBranches = False
++    executeAllowEarlyMemoryIssue = False

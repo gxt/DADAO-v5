@@ -1,9 +1,9 @@
 diff --git a/configs/dadao/fs.py b/configs/dadao/fs.py
 new file mode 100644
-index 0000000..b41fb62
+index 0000000..281cac1
 --- /dev/null
 +++ b/configs/dadao/fs.py
-@@ -0,0 +1,602 @@
+@@ -0,0 +1,629 @@
 +#!/usr/bin/env python3
 +# DADAO FS configuration (GEM5-015t Tiny, GEM5-016t Vast).
 +#
@@ -26,6 +26,9 @@ index 0000000..b41fb62
 +#   timing            DadaoTimingSimpleCPU (the class of the SE timing config)
 +#                     + NoncoherentXBar + one SimpleMemory per address window;
 +#                     instruction fetch is timed by the memory system.
++#   minor             DadaoFsMinorCPU, gem5's in-order MinorCPU pipeline over
++#                     the same timed memory system (Tiny profile only; the
++#                     Vast MMU/PTW pair has no Minor wiring yet, ADR-0068 D4).
 +#
 +# Timing-mode limits, stated rather than implied (m16-gem5-015):
 +#
@@ -57,6 +60,7 @@ index 0000000..b41fb62
 +
 +import m5
 +from m5.objects import *
++from m5.objects.DadaoFsCPU import DadaoFsMinorCPU
 +
 +_HERE = os.path.dirname(os.path.abspath(__file__))
 +# m16-gem5-017: the SE timing config is `se.py --cpu-type timing`; the class
@@ -68,7 +72,7 @@ index 0000000..b41fb62
 +POWER_PREFIX = "DADAO_POWER_"
 +SEMI_PREFIX = "semi:"
 +NON_GUEST_EXIT = 125
-+CPU_TYPES = ("atomic", "timing")
++CPU_TYPES = ("atomic", "timing", "minor")
 +# The clock the timing latencies are expressed in: the cycle table counts
 +# cycles and one cycle is one nanosecond here (same clock as the SE config).
 +CLOCK = "1GHz"
@@ -179,7 +183,9 @@ index 0000000..b41fb62
 +    parser.add_argument("--cpu-type", choices=CPU_TYPES, default="atomic",
 +                        help="CPU model (default atomic = AtomicSimpleCPU, "
 +                             "unchanged); 'timing' uses the DADAO "
-+                             "TimingSimpleCPU with a timed instruction fetch")
++                             "TimingSimpleCPU with a timed instruction fetch; "
++                             "'minor' uses the in-order MinorCPU pipeline "
++                             "(Tiny profile only)")
 +    parser.add_argument("--kernel", default="",
 +                        help="raw or ET_EXEC DADAO ELF image (tiny: required)")
 +    parser.add_argument("--bootrom", default="",
@@ -440,15 +446,18 @@ index 0000000..b41fb62
 +
 +def build(args, g):
 +    timing = args.cpu_type == "timing"
++    timed = args.cpu_type in ("timing", "minor")
 +    system = System()
-+    system.mem_mode = "timing" if timing else "atomic"
++    # Minor has no memory mode of its own (BaseMinorCPU.memory_mode() ==
++    # "timing"); only the atomic reference uses the atomic mode.
++    system.mem_mode = "timing" if timed else "atomic"
 +    system.cache_line_size = args.l1_line_size
 +
 +    voltage = VoltageDomain()
 +    system.clk_domain = SrcClockDomain(clock=CLOCK, voltage_domain=voltage)
 +
 +    mem_cycles = xbar_cycles = beat_bytes = None
-+    if timing:
++    if timed:
 +        mem_cycles, xbar_cycles, beat_bytes = memory_system_latency(args)
 +        # NonCoherentXBar takes its latencies in *cycles* here (same choice as
 +        # the SE timing config; a ``"0ns"`` Time would be rejected).
@@ -463,7 +472,7 @@ index 0000000..b41fb62
 +    ranges = []
 +
 +    def add_memory(obj_name, base, size):
-+        if timing:
++        if timed:
 +            memory = SimpleMemory(range=AddrRange(base, size=size),
 +                                  latency=f"{mem_cycles * CYCLE_NS:g}ns")
 +        else:
@@ -480,7 +489,11 @@ index 0000000..b41fb62
 +    system.workload = make_workload(args, g, semihosting)
 +
 +    mmu = make_mmu(args.profile, g)
-+    if timing:
++    if args.cpu_type == "minor":
++        # Tiny only: the Vast MMU/TLB + PTW path is not wired for Minor
++        # (ADR-0068 D4), and main() rejects that combination.
++        system.cpu = DadaoFsMinorCPU()
++    elif timing:
 +        # The SE timing class carries the SE MMU as its default; the FS profile
 +        # supplies its own (identity segments / PTW walk), exactly like the
 +        # atomic pair below.
@@ -517,7 +530,7 @@ index 0000000..b41fb62
 +            isa.cfx_itags = icache.tags
 +            isa.cfx_dtags = dcache.tags
 +
-+    if args.wuming_cycles and timing:
++    if args.wuming_cycles and timed:
 +        # createThreads() builds the per-thread ISA vector; set the parameters
 +        # before m5.instantiate() constructs the C++ objects.  The hook is on
 +        # the arch side (ISA::extraExecLatency, driven by timing.cc's
@@ -532,7 +545,7 @@ index 0000000..b41fb62
 +    if args.max_insts > 0:
 +        system.cpu.max_insts_any_thread = args.max_insts
 +
-+    if timing:
++    if timed:
 +        print(f"GEM5_MEM_SYSTEM=NoncoherentXBar(xbar={xbar_cycles}cyc)"
 +              f"+SimpleMemory(mem={mem_cycles}cyc)", file=sys.stderr)
 +
@@ -542,6 +555,20 @@ index 0000000..b41fb62
 +def main():
 +    args = parse_args()
 +    g = PROFILES[args.profile]
++
++    if args.cpu_type == "minor" and args.profile != "tiny":
++        # Explicit refusal, never a silent downgrade (ADR-0068 D4): the Vast
++        # MMU/PTW/TLB pair has no Minor wiring yet.
++        print("gem5 FS: error: --cpu-type minor is wired for --profile tiny "
++              "only; Vast x minor is deferred (ADR-0068 D4)", file=sys.stderr)
++        return 2
++    if args.cpu_type == "minor" and args.wuming_cycles:
++        # The per-instruction cycle hook is TimingSimpleCPU's advanceInst; Minor
++        # does not run it, and its cycle layering is m21-gem5-004.
++        print("gem5 FS: error: --wuming-cycles has no effect with "
++              "--cpu-type minor (the hook is TimingSimpleCPU's advanceInst; "
++              "Minor cycle layering is m21-gem5-004)", file=sys.stderr)
++        return 2
 +
 +    if args.dump_geometry:
 +        for key, value in geometry_lines(args.profile, g):

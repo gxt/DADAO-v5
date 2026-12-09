@@ -1,0 +1,16 @@
+diff --git a/src/cpu/minor/fetch2.hh b/src/cpu/minor/fetch2.hh
+index 562c3ee..bff7351 100644
+--- a/src/cpu/minor/fetch2.hh
++++ b/src/cpu/minor/fetch2.hh
+@@ -91,6 +91,11 @@ class Fetch2 : public Named
+      *  there is room in the output to contain its processed data */
+     bool processMoreThanOneInput;
+ 
++    /** If true, Fetch2 asks the branch predictor for a direction/target.  A
++     *  configuration that turns branch prediction off sets it false and fetches
++     *  sequentially. */
++    bool predictBranches;
++
+     /** Branch predictor passed from Python configuration */
+     branch_prediction::BPredUnit &branchPredictor;
+ 

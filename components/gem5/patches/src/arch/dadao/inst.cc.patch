@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..142c303
+index 0000000..e7596bc
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1370 @@
+@@ -0,0 +1,1447 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -104,6 +104,69 @@ index 0000000..142c303
 +    return spec != nullptr &&
 +           (spec->op == DadaoISA::exec::B6Op::Lr ||
 +            spec->op == DadaoISA::exec::B6Op::Sc);
++}
++
++/** Control-flow class, read from the decode id (SimRISC-06 branch/jump/call/
++ *  ret, SimRISC-11 trap/escape).  The decode table names the families by id
++ *  prefix:
++ *
++ *    br.*            conditional, PC-relative (rb0 + sext(imms)<<2) -> direct
++ *    jump_iiii_rb    unconditional, PC-relative                   -> direct
++ *    jump_rrii_rb    unconditional, rb + rd + imm                 -> indirect
++ *    call_iiii_ra    unconditional direct call
++ *    call_rrii_ra    unconditional indirect call
++ *    ret_riii_ra     unconditional return through the RAS         -> indirect
++ *    trap_ciii_cfx / escape_ciii_cfx
++ *                    unconditional control transfers whose target is the
++ *                    architectural cfx vector, not an encoded or register
++ *                    branch target: control, but neither direct nor indirect
++ *                    (`branchTarget()` is deliberately not defined for them;
++ *                    the PC is set by `trapTo`/`escapeFrom`).
++ *
++ *  Every other id is not control -- in particular a memory reference is a
++ *  memory reference, and neither the Minor front end nor gem5's branch
++ *  statistics may see it as a branch. */
++struct ControlClass
++{
++    bool control = false;
++    bool cond = false;
++    bool direct = false;
++    bool indirect = false;
++    bool call = false;
++    bool ret = false;
++};
++
++ControlClass
++controlClassOf(const DadaoISA::decode::DecodedInst &decoded)
++{
++    ControlClass cls;
++    if (!decoded.ok())
++        return cls;
++    const std::string_view id(decoded.entry->id);
++    auto has = [id](std::string_view prefix) {
++        return id.substr(0, prefix.size()) == prefix;
++    };
++    if (has("br.")) {
++        cls.control = true;
++        cls.cond = true;
++        cls.direct = true;
++    } else if (has("jump_")) {
++        cls.control = true;
++        cls.direct = has("jump_iiii_");
++        cls.indirect = !cls.direct;
++    } else if (has("call_")) {
++        cls.control = true;
++        cls.call = true;
++        cls.direct = has("call_iiii_");
++        cls.indirect = !cls.direct;
++    } else if (has("ret_")) {
++        cls.control = true;
++        cls.ret = true;
++        cls.indirect = true;
++    } else if (has("trap_") || has("escape_")) {
++        cls.control = true;
++    }
++    return cls;
 +}
 +
 +OpClass
@@ -887,6 +950,23 @@ index 0000000..142c303
 +        flags[IsStore] = isStoreWord(decoded);
 +        flags[IsAtomic] = isAtomicWord(decoded);
 +
++        // Control class (D21 of the gem5 difference inventory / ADR-0068 D1):
++        // `isControl()` is the front-end event the Minor fetch2 stage reacts
++        // to; the direct/indirect/call/return/cond split is what a predictor
++        // and the branch statistics consume once prediction is switched on.
++        const ControlClass ctrl = controlClassOf(decoded);
++        flags[IsControl] = ctrl.control;
++        flags[IsCondControl] = ctrl.cond;
++        flags[IsUncondControl] = ctrl.control && !ctrl.cond;
++        flags[IsDirectControl] = ctrl.direct;
++        flags[IsIndirectControl] = ctrl.indirect;
++        flags[IsCall] = ctrl.call;
++        flags[IsReturn] = ctrl.ret;
++
++        // isNop() stays false: the DADAO opcode table has no nop/identity id
++        // (the assembler's `nop` is an ordinary ALU instruction) and `swym` is
++        // a timed yield hint, not a no-op.
++
 +        // B1 multi-element forms are macroops: one microop per element, each
 +        // with its own initiateAcc/completeAcc (ADR-0057 D3).  The fetch is
 +        // shared (`fetchMicroop`), so N elements cost one instruction fetch.
@@ -975,13 +1055,10 @@ index 0000000..142c303
 +        // read-only BootROM) raises ILLI without seeing this word.
 +        node.curInstWord = word;
 +        if (isa->tracing()) {
-+            const std::string_view idv(decoded.ok() ? decoded.entry->id : "");
-+            const bool control =
-+                idv.substr(0, 3) == "br_" || idv.substr(0, 5) == "jump_" ||
-+                idv.substr(0, 5) == "call_" || idv.substr(0, 4) == "ret_" ||
-+                idv.substr(0, 5) == "trap_" || idv.substr(0, 7) == "escape_";
++            // The trace's control flag is the StaticInst classification, not a
++            // second copy of the id-prefix table (D21).
 +            isa->traceInstruction(tc->pcState().instAddr(), node.runMode,
-+                                  control);
++                                  isControl());
 +        }
 +        node.insnCount++;
 +        if (DadaoISA::nodeDeliverAsync(tc, node)) {

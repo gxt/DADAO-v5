@@ -1,9 +1,9 @@
 diff --git a/configs/dadao/se.py b/configs/dadao/se.py
 new file mode 100644
-index 0000000..045599b
+index 0000000..ced9aef
 --- /dev/null
 +++ b/configs/dadao/se.py
-@@ -0,0 +1,441 @@
+@@ -0,0 +1,466 @@
 +#!/usr/bin/env python3
 +# DADAO syscall-emulation configuration.
 +#
@@ -14,6 +14,10 @@ index 0000000..045599b
 +#   --cpu-type timing   TimingSimpleCPU behind a NoncoherentXBar and one flat
 +#                       SimpleMemory (m16-gem5-006); --wuming-cycles turns the
 +#                       per-instruction cycle model on
++#   --cpu-type minor    gem5's in-order MinorCPU pipeline (DadaoMinorCPU) over
++#                       the same timed memory system; the two-phase data path
++#                       is always on, the branch predictor is off and the
++#                       wuming cycle-table hook does not exist (ADR-0068 D1/D5)
 +#
 +# Guest virtual addresses are the ELF p_vaddr values; translation is done by the
 +# DADAO SE TLB through the host page table.  The FS machine model (boot ROM,
@@ -45,7 +49,7 @@ index 0000000..045599b
 +import m5
 +from m5.objects import *
 +from m5.objects.BaseTimingSimpleCPU import BaseTimingSimpleCPU
-+from m5.objects.DadaoCPU import DadaoCPU
++from m5.objects.DadaoCPU import DadaoCPU, DadaoMinorCPU
 +from m5.objects.DadaoMMU import DadaoMMU
 +
 +
@@ -108,12 +112,14 @@ index 0000000..045599b
 +    parser.add_argument("--profile", choices=("user",), default="user",
 +                        help="SE machine profile; `user` is the only one "
 +                             "(the default) and may be omitted")
-+    parser.add_argument("--cpu-type", choices=("atomic", "timing"),
++    parser.add_argument("--cpu-type", choices=("atomic", "timing", "minor"),
 +                        default="atomic",
 +                        help="CPU/memory system model: `atomic` is the "
 +                             "AtomicSimpleCPU reference (default), `timing` "
 +                             "runs a DadaoTimingSimpleCPU behind a "
-+                             "NoncoherentXBar + SimpleMemory")
++                             "NoncoherentXBar + SimpleMemory, `minor` runs "
++                             "the in-order MinorCPU pipeline over the same "
++                             "timed memory system")
 +    parser.add_argument("--binary", required=True,
 +                        help="DADAO ELF to run (ET_EXEC; a PT_INTERP "
 +                             "interpreter is loaded when --interp-dir is given)")
@@ -211,9 +217,9 @@ index 0000000..045599b
 +    if args.sim_chunk_ticks is not None and args.sim_chunk_ticks < 0:
 +        parser.error("--sim-chunk-ticks must be >= 0 (0 disables chunking)")
 +
-+    timing = args.cpu_type == "timing"
-+    if not timing:
-+        # These knobs describe the timing memory system; accepting them under
++    timed = args.cpu_type in ("timing", "minor")
++    if not timed:
++        # These knobs describe the timed memory system; accepting them under
 +        # atomic and ignoring them would be a silent success.
 +        given = [name for name, value in (
 +            ("--cycle-table", args.cycle_table),
@@ -235,6 +241,19 @@ index 0000000..045599b
 +            parser.error("--cpu-type atomic does not take the timing options: "
 +                         + ", ".join(given))
 +
++    if args.cpu_type == "minor":
++        # The two-phase data path is not a switch for Minor (ADR-0068 D5) and
++        # the per-instruction cycle table is scheduled by timing.cc, which
++        # Minor does not run; accepting either switch would be a silent no-op.
++        given = [name for name, value in (
++            ("--wuming-cycles", args.wuming_cycles),
++            ("--two-phase", args.two_phase),
++        ) if value]
++        if given:
++            parser.error("--cpu-type minor always runs the real two-phase data "
++                         "path and has no wuming cycle-table hook: "
++                         + ", ".join(given))
++
 +    if args.num_threads is None:
 +        # fork(2)/clone(2) need a free ThreadContext for the child; the old
 +        # timing default of 1 turned every fork into EAGAIN.  Timing once
@@ -254,8 +273,9 @@ index 0000000..045599b
 +def main():
 +    args = parse_args()
 +    timing = args.cpu_type == "timing"
++    timed = args.cpu_type in ("timing", "minor")
 +
-+    if timing:
++    if timed:
 +        mem_cycles = args.mem_latency
 +        xbar_cycles = args.xbar_latency
 +        beat_bytes = None
@@ -279,8 +299,10 @@ index 0000000..045599b
 +            return f"{cycles * CYCLE_NS:g}ns"
 +
 +    system = System()
-+    system.mem_mode = args.cpu_type
-+    if timing:
++    # Minor has no memory mode of its own: both models run the timed memory
++    # system (BaseMinorCPU.memory_mode() == "timing").
++    system.mem_mode = "timing" if timed else "atomic"
++    if timed:
 +        mem_base = int(str(args.mem_base), 0)
 +        if mem_base == 0:
 +            mem_range = AddrRange(args.mem_size)
@@ -302,7 +324,7 @@ index 0000000..045599b
 +    system.clk_domain = SrcClockDomain(clock=CLOCK,
 +                                       voltage_domain=system.voltage_domain)
 +
-+    if timing:
++    if timed:
 +        system.membus = NoncoherentXBar(frontend_latency=xbar_cycles,
 +                                        forward_latency=xbar_cycles,
 +                                        response_latency=xbar_cycles,
@@ -318,7 +340,7 @@ index 0000000..045599b
 +    # path) into this memory system.
 +    system.system_port = system.membus.cpu_side_ports
 +
-+    if timing and args.semihost == "on":
++    if timed and args.semihost == "on":
 +        system.workload = DadaoSEWorkload(
 +            semihosting=DadaoSemihosting(
 +                cmd_line=args.semihost_argv,
@@ -357,7 +379,9 @@ index 0000000..045599b
 +            for app, host in args.redirect
 +        ]
 +
-+    if timing:
++    if args.cpu_type == "minor":
++        system.cpu = DadaoMinorCPU(numThreads=args.num_threads)
++    elif timing:
 +        system.cpu = DadaoTimingSimpleCPU(numThreads=args.num_threads)
 +    else:
 +        system.cpu = DadaoAtomicSimpleCPU(numThreads=args.num_threads)
@@ -383,16 +407,16 @@ index 0000000..045599b
 +    if args.max_insts > 0:
 +        system.cpu.max_insts_any_thread = args.max_insts
 +
-+    if timing:
++    if timed:
 +        print(f"GEM5_MEM_SYSTEM=NoncoherentXBar(xbar={xbar_cycles}cyc)"
 +              f"+SimpleMemory(mem={mem_cycles}cyc)", file=sys.stderr)
 +
 +    root = Root(full_system=False, system=system)
 +    m5.instantiate()
 +
-+    chunk = 16_000_000_000 if timing and args.sim_chunk_ticks is None \
++    chunk = 16_000_000_000 if timed and args.sim_chunk_ticks is None \
 +        else (args.sim_chunk_ticks or 0)
-+    if timing and chunk > 0:
++    if timed and chunk > 0:
 +        # Chunked simulate (m20-infra-037): every chunk boundary prints a
 +        # heartbeat JSONL line to stderr.  The five fields are the format fixed
 +        # by docs/Process-08; `cycles_or_utime` is m5.curTick() (simulated
@@ -431,11 +455,12 @@ index 0000000..045599b
 +    # A semihosting SYS_EXIT ends the simulation with `semi:<ADP code>`; the
 +    # guest's own exit code is the event's code (m16-gem5-007).
 +    guest_exit = cause == EXIT_CAUSE or (
-+        timing and cause.startswith("semi:"))
++        timed and cause.startswith("semi:"))
 +    if not guest_exit:
 +        # A non-guest exit (max-insts, panic unwinding, ...) must never be
 +        # mistaken for the guest's own status.
-+        label = "gem5 SE timing" if timing else "gem5 SE"
++        label = ("gem5 SE minor" if args.cpu_type == "minor" else
++                 "gem5 SE timing" if timing else "gem5 SE")
 +        print(f"{label}: simulation ended without a guest exit: {cause}",
 +              file=sys.stderr)
 +        sys.exit(125)

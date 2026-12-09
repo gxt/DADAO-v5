@@ -1,0 +1,26 @@
+diff --git a/src/cpu/minor/fetch2.cc b/src/cpu/minor/fetch2.cc
+index 5a557a2..8b49884 100644
+--- a/src/cpu/minor/fetch2.cc
++++ b/src/cpu/minor/fetch2.cc
+@@ -72,6 +72,7 @@ Fetch2::Fetch2(const std::string &name,
+     nextStageReserve(next_stage_input_buffer),
+     outputWidth(params.decodeInputWidth),
+     processMoreThanOneInput(params.fetch2CycleInput),
++    predictBranches(params.predictBranches),
+     branchPredictor(*params.branchPred),
+     fetchInfo(params.numThreads),
+     threadPriority(0), stats(&cpu_)
+@@ -190,6 +191,13 @@ Fetch2::updateBranchPrediction(const BranchData &branch)
+ void
+ Fetch2::predictBranch(MinorDynInstPtr inst, BranchData &branch)
+ {
++    /* Branch prediction disabled by configuration: no prediction is attempted
++     * and no predictor history entry is created.  Execute still reports every
++     * real branch as an UnpredictedBranch and updateBranchPrediction() ignores
++     * those (triedToPredict stays false). */
++    if (!predictBranches)
++        return;
++
+     Fetch2ThreadInfo &thread = fetchInfo[inst->id.threadId];
+ 
+     assert(!inst->predictedTaken);
