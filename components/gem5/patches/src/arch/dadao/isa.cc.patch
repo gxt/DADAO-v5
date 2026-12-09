@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000..6a5cc38
 --- /dev/null
 +++ b/src/arch/dadao/isa.cc
-@@ -0,0 +1,777 @@
+@@ -0,0 +1,779 @@
 +// DADAO ISA object (B0 skeleton) -- implementation.
 +#include "arch/dadao/isa.hh"
 +
