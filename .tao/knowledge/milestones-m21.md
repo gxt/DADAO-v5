@@ -22,7 +22,6 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m21-gem5-004 | 4–6 h | Minor 周期表分层与重标（核型号 × 指令族；访存交 LSQ；粗估） |
-| m21-gem5-005 | 3–4 h | `ldm/stm` 多元素 CFXMEM 语义对齐（gem5 vs RTL；003 的 2 例；粗估） |
 | m21-gem5-006 | 3–4 h | `ret [ra0,0]` / RAS / MemRAS 语义对齐（gem5 vs RTL；粗估） |
 | m21-gem5-007 | 3–4 h | `escape` 的 CFXESC 语义对齐（gem5 vs RTL；粗估） |
 | m21-chipyard-024 | 4–6 h | wuqing 微架构规格（Rocket 参考分区 + Gewu 边界；注册不派单；粗估） |
@@ -31,6 +30,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-gem5-005 | 2026-12-09 10:47 | 3–4 h | `ldm/stm` 多元素 CFXMEM 语义对齐（gem5 vs RTL；003 的 2 例） |
 
 ## 已验证
 
