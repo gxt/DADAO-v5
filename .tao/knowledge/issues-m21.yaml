@@ -160,9 +160,28 @@
   scope:
   - testcases
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-testcases-007（2026-12-09：fault_name 收缩到实有 cfxHA；探针 15/15）
   title: >-
     【P2】`tests/shared/signature.py:78 fault_name` 仍对 0x80–0xBF 全域造 `CFX<..>`，活调用方
     `run_ansibench_tiny.py:492`、`run_picolibc_clock_probe.py:246`。另记 005 观察：三 e2e 的
     `guest_signal_death` 证据源在 qemu 下恒无，靠 `128<rc<=192` 兜底，将来接 gem5 需改 sim log。
     跟进：`m21-testcases-007`。
+
+- id: ISS-m21-018
+  scope:
+  - testcases
+  milestone: M21
+  status: open
+  title: >-
+    【P3】gem5 SE signal 行在 `gem5.log` 而非调用方 console，0x8F 等在 gem5 下按无证据 CFX15；
+    后续需把 log 传入 judge（与 005 F-c 同条）。无任务。
+
+- id: ISS-m21-019
+  scope:
+  - testcases
+  milestone: M21
+  status: open
+  title: >-
+    【P3】共享 `guest_signal_death`/`classify_exit` 与 005 的 4 driver 内嵌实现同口径未合并（DRY）。无任务。
