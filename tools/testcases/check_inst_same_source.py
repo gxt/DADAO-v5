@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
-r"""check_inst_same_source.py — inst 用例「同源寄存器」覆盖检测器（m20-testcases-073）。
+r"""check_inst_same_source.py — inst 用例「同源寄存器」覆盖检测器（m20-testcases-073/077）。
 
 只做**检测与清单**：统计 `tests/inst/**/*.S` 里「两个（或以上）源寄存器」的指令
-是否至少有一条「两源为同一寄存器且数值参数相同」的用例。本工具不改任何 `.S`，
-也不接 L1 门控（现状必有缺口，接进 L1 会直接红）。
+是否至少有一条「两源为同一寄存器且数值参数相同」的用例。本工具不改任何 `.S`。
+
+缺口按**三类判据**分类（`criterion_of`），供 `--check-reg` / `--report` 分别消费：
+  - `reg`  ：同一 bank 的两个寄存器源——同源 = 寄存器名 + 数值实参都相同；**唯一**由
+             L1 `check-inst-same-source` 阻断的类别；
+  - `imm`  ：寄存器位其实是立即数值（`DIVREM_REL` 固定装 rd10/rd11）——永不计同源，
+             只列清单、不阻断（避免 a==b 报假阳性）；
+  - `note` ：跨 bank 双源（`BBD` rb/rd、`FPSCLB` rf/rd）——同一寄存器不可能，只列清单、
+             不阻断（是否改用「同寄存器号」口径留待后续裁定）。
+`--check-reg`（L1 用法）只在 `reg` 缺口 >0 时 rc=1；`imm`/`note` 只打印计数。
+`--check` 保留旧语义（任一缺口 ⇒ rc=1），供人工全量盘查。
 
 口径
 ====
@@ -26,7 +35,8 @@ r"""check_inst_same_source.py — inst 用例「同源寄存器」覆盖检测�
    第 1 个实参。只要出现**任一源对**同源，该 `(file, macro)` 记 `both_same=1`，
    并收集命中的点号。
 4. 缺口 = 某 `(file, macro)` 有调用但 `both_same=0`（含 `reg`/`imm`/`note` 三类）。
-   `--check` 有缺口 rc=1；分类只做机械搬运，不改变 rc/计数。
+   `--check` 任一缺口 rc=1；`--check-reg` 仅 `reg` 缺口 rc=1（`imm`/`note` 只打印计数、
+   不阻断）。分类只做机械搬运，不改变 `--report`/`--tsv` 的计数。
 5. `--report` 打印按册/按宏汇总（按宏表带「判据」列）并追加
    「缺口按判据：reg N / imm M / note K」；`--tsv PATH` 写
    `file<TAB>macro<TAB>both_same<TAB>points`（首行表头，仍四列）。
@@ -48,6 +58,7 @@ r"""check_inst_same_source.py — inst 用例「同源寄存器」覆盖检测�
 ====
     python3 tools/testcases/check_inst_same_source.py --report [--tsv out.tsv]
     python3 tools/testcases/check_inst_same_source.py --check
+    python3 tools/testcases/check_inst_same_source.py --check-reg   # L1
     python3 tools/testcases/check_inst_same_source.py --selfcheck
     python3 tools/testcases/check_inst_same_source.py --root DIR --report
 """
@@ -109,6 +120,11 @@ def criterion_of(name: str) -> str:
     if entry["kind"] == "imm":
         return "imm"
     return "note" if entry.get("note") else "reg"
+
+
+def reg_gap_rc(res: dict) -> int:
+    """`--check-reg` 判定：仅 `kind=reg` 缺口 >0 ⇒ rc=1；imm/note 只计数、不阻断。"""
+    return 1 if res["stats"]["gap_by_criterion"]["reg"] > 0 else 0
 
 
 def _names(reason: str, names: str) -> dict[str, str]:
@@ -467,8 +483,24 @@ def print_errors(errors: list[str]) -> None:
               "未登记宏必须 fail-closed）", file=sys.stderr)
 
 
+def print_check_reg(res: dict) -> int:
+    """`--check-reg` 输出：只阻断 `reg` 缺口；`imm`/`note` 只打印计数。"""
+    by = res["stats"]["gap_by_criterion"]
+    for g in res["gaps"]:
+        if criterion_of(g["macro"]) == "reg":
+            print(f"[GAP-REG] {g['file']} {g['macro']}（调用 {g['calls']} 处，无同源）")
+    if by["reg"]:
+        print(f"check-inst-same-source: FAIL（reg 缺口 {by['reg']} 个；"
+              f"imm {by['imm']} / note {by['note']} 只计数、不阻断）")
+        return 1
+    print(f"check-inst-same-source: PASS（reg 缺口 0；"
+          f"imm {by['imm']} / note {by['note']} 只计数、不阻断）")
+    return 0
+
+
 # ---------------------------------------------------------------------------
-# 自测（4 类：同源命中 / 不同源 / 别名 rd0 与三类判据 reg/imm/note / 未登记 fail-closed）
+# 自测（5 类：同源命中 / 不同源 / 别名 rd0 与三类判据 reg/imm/note / 未登记 fail-closed /
+# --check-reg 门控语义）
 # ---------------------------------------------------------------------------
 FIXTURE_INC = (
     ".macro TEST_AR_ORRR pt, mnem, dst, dstinit, c, cval, d, dval, exp\n"
@@ -598,6 +630,20 @@ def selfcheck() -> int:
         r = analyze(tmp / "t6")
         check("家族豁免不报错", not r["errors"], f"errors={r['errors']}")
         check("非源宏不进清单", r["rows"] == [], f"rows={r['rows']}")
+
+        # ⑥ `--check-reg` 门控语义：仅 reg 缺口阻断；imm/note 只计数不阻断
+        rc_reg = reg_gap_rc(analyze(tmp / "t2"))
+        check("⑥ 模拟 reg 缺口 ⇒ rc=1", rc_reg == 1, f"rc={rc_reg}")
+        _write_tree(tmp / "t8",
+                    "\t.include \"tests/inst/macros/inst_test.inc\"\n"
+                    "\tTEST_AR_DIVREM_REL 8, div.so, rem.so, 7, 8, 1, 0\n"
+                    "\tTEST_AR_BBD 9, m, rb5, rb6, 1, rd6, 1, 0\n")
+        r = analyze(tmp / "t8")
+        gb = r["stats"]["gap_by_criterion"]
+        rc_immnote = reg_gap_rc(r)
+        check("⑥ 只剩 imm/note ⇒ rc=0", rc_immnote == 0
+              and gb["imm"] == 1 and gb["note"] == 1 and gb["reg"] == 0,
+              f"rc={rc_immnote}, stats={gb}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -612,8 +658,10 @@ def main() -> int:
     ap.add_argument("--root", type=Path, default=None, help="检查另一棵树（默认仓库根）")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--report", action="store_true", help="打印按册/按宏汇总（默认）")
-    mode.add_argument("--check", action="store_true", help="有缺口 rc=1")
-    mode.add_argument("--selfcheck", action="store_true", help="4 类自测")
+    mode.add_argument("--check", action="store_true", help="任一缺口 rc=1")
+    mode.add_argument("--check-reg", action="store_true",
+                      help="仅 reg 缺口 rc=1（imm/note 只计数；L1 用法）")
+    mode.add_argument("--selfcheck", action="store_true", help="5 类自测")
     ap.add_argument("--tsv", type=Path, default=None, help="把清单写成 TSV")
     args = ap.parse_args()
 
@@ -640,6 +688,9 @@ def main() -> int:
             return 1
         print("check-inst-same-source: PASS（所有源宏调用均有同源用例）")
         return 0
+
+    if args.check_reg:
+        return print_check_reg(res)
 
     print_report(res)
     if args.tsv:
