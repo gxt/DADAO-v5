@@ -26,6 +26,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-testcases-072 | 2026-12-09 16:15 | 3–4 h | 第七轮剩余 FAIL/BLOCKED triage（test-stat、picolibc link error 20、gem5 libc 4） |
 
 ## 已验证
 
