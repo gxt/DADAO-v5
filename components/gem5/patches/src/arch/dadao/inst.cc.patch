@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..e7596bc
+index 0000000..eb2532e
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1447 @@
+@@ -0,0 +1,1557 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -47,6 +47,63 @@ index 0000000..e7596bc
 +{
 +
 +namespace exec = DadaoISA::exec;
++
++/** Close the pending field-trace record with the architectural exception
++ *  object of `fault` (m21-gem5-003).  FS faults carry their cfx/cause/ip/info
++ *  in MachineFault; the two B1 fault wrappers are mapped to the same frame
++ *  values their invoke() will publish.  A re-executed syscall owns no retired
++ *  record, so it tombstones the pending sequence number instead. */
++void
++fieldTraceFinish(DadaoISA::ISA *isa, ThreadContext *tc, const Fault &fault)
++{
++    if (isa == nullptr || !isa->fieldTracing())
++        return;
++    if (fault == NoFault) {
++        uint64_t cfx = 0, cause = 0, ip = 0, info = 0;
++        if (isa->fieldTraceTinyExc(cfx, cause, ip, info)) {
++            isa->fieldTraceEnd(tc, true, cfx, cause, ip, info);
++        } else {
++            isa->fieldTraceEnd(tc, false, 0, 0, 0, 0);
++        }
++        return;
++    }
++    if (auto *mf = dynamic_cast<DadaoISA::MachineFault *>(fault.get())) {
++        const int target = mf->targetCfxhaValue();
++        const uint64_t cfx = target < 0
++            ? static_cast<uint64_t>(DadaoISA::TinyCfxhaHmon)
++            : static_cast<uint64_t>(target);
++        // MachineFault::invoke treats a zero causeIp as "current PC".
++        const Addr excIp = mf->causeIpValue() != 0 ? mf->causeIpValue()
++                                              : isa->fieldTracePc();
++        isa->fieldTraceEnd(tc, true, cfx, 1ULL << mf->causeIndex(), excIp,
++                           mf->causeInfoValue());
++        return;
++    }
++    if (auto *ii = dynamic_cast<DadaoISA::IllegalInstruction *>(fault.get())) {
++        isa->fieldTraceEnd(tc, true, DadaoISA::TinyCfxhaHmon, 1ULL << 8,
++                           isa->fieldTracePc(), ii->machInstValue());
++        return;
++    }
++    if (auto *mi = dynamic_cast<DadaoISA::MalignInstruction *>(fault.get())) {
++        isa->fieldTraceEnd(tc, true, DadaoISA::TinyCfxhaHmon, 1ULL << 12,
++                           isa->fieldTracePc(), mi->addressValue());
++        return;
++    }
++    if (dynamic_cast<SyscallRetryFault *>(fault.get()) != nullptr) {
++        isa->fieldTraceAbort();
++        isa->fieldTraceEnd(tc, false, 0, 0, 0, 0);
++        return;
++    }
++    // SE has no cfx monitor: a translation fault (or another gem5-side
++    // fault without an architectural frame) has no cfx/cause/ip/info record.
++    // Drop the pending record and warn once: the SE run stops here anyway,
++    // and pretending a frame would fabricate data (the FS golden compare
++    // never takes this path -- every FS fault is a MachineFault).
++    warn("DADAO field trace: fault %s has no architectural frame; record "
++         "dropped", fault->name());
++    isa->fieldTraceAbort();
++    isa->fieldTraceEnd(tc, false, 0, 0, 0, 0);
++}
 +
 +const char *
 +mnemonicOf(DadaoISA::ExtMachInst word)
@@ -862,10 +919,18 @@ index 0000000..e7596bc
 +      case exec::Fault::RasOverflow:
 +      case exec::Fault::RasUnderflow:
 +        if (batch == 5) {
-+            if (fs)
++            if (fs) {
++                // RASOF cause_info = the return address about to be pushed
++                // (contract-see: "准备压栈的返回地址"); a call's return
++                // address is IP + 4.  RASUF carries no information.
++                const uint64_t rasInfo =
++                    fault == exec::Fault::RasOverflow
++                        ? ((ip + 4) & 0x0000ffffffffffffULL) : 0;
 +                return DadaoISA::machineFaultAt(
 +                        fault == exec::Fault::RasOverflow ?
-+                        DadaoISA::FaultRASOF : DadaoISA::FaultRASUF, ip, 0);
++                        DadaoISA::FaultRASOF : DadaoISA::FaultRASUF, ip,
++                        rasInfo);
++            }
 +            panic("DADAO B5: %s raised %s (architectural trap model not "
 +                  "implemented)", id,
 +                  fault == exec::Fault::RasOverflow ? "RASOF" : "RASUF");
@@ -1080,6 +1145,16 @@ index 0000000..e7596bc
 +            return NoFault;
 +        }
 +    }
++
++    // Field trace: snapshot the four register banks before the instruction
++    // runs.  Only an instruction that actually executes gets a sequence
++    // number (an async/signal entry above sets done and no record is owed).
++    if (!done && isa != nullptr)
++        // An un-decodable word has no contract id and no mnemonic; emitting
++        // the generic "illi" here would invent a mnemonic the RTL offline
++        // decode does not have (id and mn are both null there).
++        isa->fieldTraceBegin(tc, tc->pcState().instAddr(), word,
++                             contractId(), decoded.ok() ? mnemonic : nullptr);
 +    return NoFault;
 +}
 +
@@ -1257,7 +1332,13 @@ index 0000000..e7596bc
 +            return NoFault;
 +        }
 +    }
-+    return initiateElement(xc, tc);
++
++    const Fault fault = initiateElement(xc, tc);
++    // A fault at initiate closes the instruction now (no packet will come);
++    // on success the record stays open until completeAcc().
++    if (fault != NoFault && isa != nullptr && isa->fieldTracing())
++        fieldTraceFinish(isa, tc, fault);
++    return fault;
 +}
 +
 +Fault
@@ -1266,7 +1347,13 @@ index 0000000..e7596bc
 +{
 +    if (isMacroop())
 +        panic("DADAO: completeAcc() on the %s macroop itself", mnemonic);
-+    return completeElement(pkt, xc, xc->tcBase());
++    ThreadContext *tc = xc->tcBase();
++    auto *isa = static_cast<DadaoISA::ISA *>(tc->getIsaPtr());
++    const Fault fault = completeElement(pkt, xc, tc);
++    if (isa != nullptr && isa->fieldTracing() &&
++        (fault != NoFault || isLastMicroop() || !isMicroop()))
++        fieldTraceFinish(isa, tc, fault);
++    return fault;
 +}
 +
 +bool
@@ -1276,7 +1363,23 @@ index 0000000..e7596bc
 +}
 +
 +Fault
-+DadaoInst::execute(ExecContext *xc, trace::InstRecord *) const
++DadaoInst::execute(ExecContext *xc, trace::InstRecord *traceData) const
++{
++    ThreadContext *tc = xc->tcBase();
++    auto *isa = static_cast<DadaoISA::ISA *>(tc->getIsaPtr());
++    const Fault fault = executeBody(xc, traceData);
++    // Close the field-trace record at the instruction's architectural end:
++    // a non-micro instruction, a macroop's last microop, or any fault (the
++    // remaining macroop elements are aborted).  The two-phase memory path
++    // does not run execute() at all; completeAcc() closes it there.
++    if (isa != nullptr && isa->fieldTracing() &&
++        (fault != NoFault || !isMicroop() || isLastMicroop()))
++        fieldTraceFinish(isa, tc, fault);
++    return fault;
++}
++
++Fault
++DadaoInst::executeBody(ExecContext *xc, trace::InstRecord *) const
 +{
 +    ThreadContext *tc = xc->tcBase();
 +
@@ -1334,6 +1437,13 @@ index 0000000..e7596bc
 +            } else {
 +                const RegVal op = tc->getReg(RegId(DadaoISA::intRegClass,
 +                        DadaoISA::int_reg::RdBase + 16));
++                // The terminating semihosting exit is the pre-execution end
++                // point of both reference producers (IDL pops it, QEMU has
++                // no post-state); drop the record so the app trace ends on
++                // the same instruction (m21-chipyard-025 D3).
++                if (isa != nullptr && isa->fieldTracing() &&
++                    ((op & 0xff) == 0x18 || (op & 0xff) == 0x20))
++                    isa->fieldTraceStop();
 +                semi->call(tc, op);
 +                // No `escape`: the PC advances past the trap by the normal
 +                // sequential step (IP += 4, contract-semihosting).

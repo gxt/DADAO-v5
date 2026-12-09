@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/DadaoISA.py b/src/arch/dadao/DadaoISA.py
 new file mode 100644
-index 0000000..d126fad
+index 0000000..61aaafc
 --- /dev/null
 +++ b/src/arch/dadao/DadaoISA.py
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,61 @@
 +from m5.objects.BaseISA import BaseISA
 +from m5.params import *
 +
@@ -41,6 +41,12 @@ index 0000000..d126fad
 +    # (its LSQ calls initiateAcc/completeAcc); only TimingSimpleCPU consults it.
 +    enable_two_phase = Param.Bool(
 +        False, "Enable the real two-phase ld/st + ldm/stm data path (M21)")
++
++    # M21 functional cross-check (golden = wuming RTL): one JSONL record per
++    # retired instruction with the idl/docs/trace-format.md fields
++    # pc/insn/id/mn/dst/val/exc.  Empty (default) keeps the producer off.
++    trace_field = Param.String(
++        "", "Write the per-instruction architectural field trace (JSONL)")
 +
 +    # B1/B2 multiplication latency is a hardware configuration (R2: initial 3,
 +    # configurable 1/2/3).  When set, this gem5 TimingExpr overrides the table

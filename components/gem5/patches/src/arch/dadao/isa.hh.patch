@@ -1,16 +1,19 @@
 diff --git a/src/arch/dadao/isa.hh b/src/arch/dadao/isa.hh
 new file mode 100644
-index 0000000..1e5cad3
+index 0000000..de23883
 --- /dev/null
 +++ b/src/arch/dadao/isa.hh
-@@ -0,0 +1,241 @@
+@@ -0,0 +1,321 @@
 +// DADAO ISA object (B0 skeleton + B6 LR/SC reservation state).
 +#ifndef __ARCH_DADAO_ISA_HH__
 +#define __ARCH_DADAO_ISA_HH__
 +
++#include <array>
++#include <cstdint>
 +#include <cstdio>
-+#include <vector>
++#include <map>
 +#include <string>
++#include <vector>
 +
 +#include "arch/dadao/node_cfx.hh"
 +#include "arch/dadao/tiny_cfx.hh"
@@ -109,6 +112,43 @@ index 0000000..1e5cad3
 +     *  forced exception boundary. */
 +    bool tracing() const { return traceFile != nullptr; }
 +    void traceInstruction(Addr pc, unsigned mode, bool control);
++
++    /** Per-instruction architectural field trace (`--trace-field`, M21).
++     *
++     *  One JSONL record per retired instruction with the fields
++     *  `seq/pc/insn/id/mn/dst/val/exc` of idl/docs/trace-format.md.  `dst`
++     *  and `val` are the architectural delta of the four register banks
++     *  (rd1..63, rb1..63, rf0..63, ra0..63 in that fixed order, no
++     *  same-value writes, rb0/rd0 never listed).  `cycle` is not recorded:
++     *  it only participates in reporting, never in the functional compare.
++     *
++     *  The snapshot is taken when the instruction starts (first microop) and
++     *  the record is closed when its effects complete (execute() for
++     *  non-memory / atomic paths, completeAcc() for the two-phase memory
++     *  path).  Records are then emitted in retirement order: Minor may finish
++     *  an independent ALU operation before an earlier load commits, so the
++     *  writer buffers by sequence number and flushes the prefix. */
++    bool fieldTracing() const { return fieldTraceFile != nullptr; }
++    void fieldTraceBegin(ThreadContext *tc, Addr pc, uint32_t insn,
++                         const char *id, const char *mn);
++    /** Address of the in-flight instruction (Minor's thread PC may already
++     *  point at a younger fetch when an older instruction commits). */
++    Addr fieldTracePc() const { return fieldTrace.pc; }
++    void fieldTraceEnd(ThreadContext *tc, bool hasExc, uint64_t cfx,
++                       uint64_t cause, uint64_t ip, uint64_t info);
++    /** Drop the pending record (an instruction that will be re-executed, or
++     *  the terminating semihosting exit both producers drop). */
++    void fieldTraceAbort() { fieldTrace.suppress = true; }
++    /** Stop producing records after the terminating semihosting exit: both
++     *  reference producers end at that instruction (m21-chipyard-025 D3), and
++     *  gem5 may still execute one trailing word before the exit event wins. */
++    void fieldTraceStop() { fieldTraceStopped = true; fieldTrace.suppress = true; }
++    /** Tiny cfx instructions (`trap`/`escape`/...) enter the monitor without
++     *  returning a gem5 Fault, so their exception frame is read from the
++     *  Tiny state (counters changed since the instruction start).  Returns
++     *  false when no monitor entry happened during the instruction. */
++    bool fieldTraceTinyExc(uint64_t &cfx, uint64_t &cause, uint64_t &ip,
++                           uint64_t &info) const;
 +
 +    /** FS reset: Tiny architectural register values and PC = workload entry.
 +     *  SE never calls this (the Process sets its own initial state). */
@@ -235,6 +275,46 @@ index 0000000..1e5cad3
 +    Addr tracePrevPc = 0;
 +    bool tracePrevControl = false;
 +    bool traceStarted = false;
++
++    /** Field-trace state (M21): the in-flight instruction's start snapshot,
++     *  the sequence counters, and the retirement-order replay buffer. */
++    struct FieldTraceState
++    {
++        bool active = false;
++        bool suppress = false;
++        uint64_t seq = 0;
++        Addr pc = 0;
++        uint32_t insn = 0;
++        std::string id;
++        std::string mn;
++        std::array<uint64_t, 64> rd{};
++        std::array<uint64_t, 64> rb{};
++        std::array<uint64_t, 64> rf{};
++        std::array<uint64_t, 64> ra{};
++
++        // Tiny monitors enter without a gem5 Fault: remember the cfx frame
++        // counters at instruction start to detect (and project) the entry.
++        bool tinySnapValid = false;
++        int tinySnapIdx = -1;
++        uint64_t tinyTrapNum = 0;
++        uint64_t tinySyncNum = 0;
++    };
++
++    std::FILE *fieldTraceFile = nullptr;
++    bool fieldTraceStopped = false;
++    FieldTraceState fieldTrace;
++    uint64_t fieldTraceNextSeq = 1;
++    uint64_t fieldTraceNextEmit = 1;
++    std::map<uint64_t, std::string> fieldTracePending;
++
++    /** Read the four architectural register banks (logical RA view). */
++    void fieldTraceSnapshot(ThreadContext *tc, FieldTraceState &s) const;
++    /** Build the JSONL record from the start snapshot and the live state. */
++    std::string fieldTraceRecord(ThreadContext *tc, bool hasExc, uint64_t cfx,
++                                 uint64_t cause, uint64_t ip,
++                                 uint64_t info) const;
++    /** Emit every buffered record whose predecessors have been emitted. */
++    void fieldTraceFlush(bool all = false);
 +
 +  public:
 +

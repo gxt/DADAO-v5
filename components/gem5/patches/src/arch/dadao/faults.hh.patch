@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/faults.hh b/src/arch/dadao/faults.hh
 new file mode 100644
-index 0000000..2e35779
+index 0000000..3697e97
 --- /dev/null
 +++ b/src/arch/dadao/faults.hh
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,110 @@
 +// DADAO faults (B0 decode + B1 execution).
 +#
 +// ILLI covers illegal/reserved encodings and B1 static legality violations;
@@ -35,6 +35,9 @@ index 0000000..2e35779
 +    explicit IllegalInstruction(ExtMachInst inst) : machInst(inst) {}
 +
 +    FaultName name() const override { return "Illegal instruction"; }
++
++    /** Field-trace projection (m21-gem5-003): the encoding is cause_info. */
++    ExtMachInst machInstValue() const { return machInst; }
 +
 +    void
 +    invoke(ThreadContext *tc, const StaticInstPtr &inst) override
@@ -68,6 +71,10 @@ index 0000000..2e35779
 +    {}
 +
 +    FaultName name() const override { return "Misaligned memory access"; }
++
++    /** Field-trace projection (m21-gem5-003): cause_info = the address. */
++    ExtMachInst machInstValue() const { return machInst; }
++    uint64_t addressValue() const { return address; }
 +
 +    void
 +    invoke(ThreadContext *tc, const StaticInstPtr &inst) override

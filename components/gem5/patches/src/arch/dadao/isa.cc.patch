@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/isa.cc b/src/arch/dadao/isa.cc
 new file mode 100644
-index 0000000..e2103ca
+index 0000000..44747da
 --- /dev/null
 +++ b/src/arch/dadao/isa.cc
-@@ -0,0 +1,588 @@
+@@ -0,0 +1,775 @@
 +// DADAO ISA object (B0 skeleton) -- implementation.
 +#include "arch/dadao/isa.hh"
 +
@@ -18,6 +18,7 @@ index 0000000..e2103ca
 +#include "arch/dadao/regs/float.hh"
 +#include "arch/dadao/regs/int.hh"
 +#include "arch/dadao/wuming_latency.hh"
++#include "base/cprintf.hh"
 +#include "base/logging.hh"
 +#include "cpu/simple/base.hh"
 +#include "cpu/thread_context.hh"
@@ -154,11 +155,23 @@ index 0000000..e2103ca
 +    _regClasses = {&intRegClass, &floatRegClass, &vecRegClass,
 +        &vecElemClass, &vecPredRegClass, &matRegClass, &ccRegClass,
 +        &miscRegClass};
++
++    if (!p.trace_field.empty()) {
++        fieldTraceFile = std::fopen(p.trace_field.c_str(), "w");
++        fatal_if(fieldTraceFile == nullptr,
++                 "DADAO ISA: cannot open --trace-field %s",
++                 p.trace_field);
++    }
 +}
 +
 +ISA::~ISA()
 +{
 +    nodeFreeEvents(node);
++    if (fieldTraceFile != nullptr) {
++        fieldTraceFlush(/*all=*/true);
++        std::fclose(fieldTraceFile);
++        fieldTraceFile = nullptr;
++    }
 +    if (traceFile != nullptr)
 +        std::fclose(traceFile);
 +}
@@ -527,6 +540,180 @@ index 0000000..e2103ca
 +                 static_cast<unsigned long long>(node.asyncSwitchRunMode));
 +    std::fprintf(f, "\n");
 +    std::fflush(f);
++}
++
++void
++ISA::fieldTraceSnapshot(ThreadContext *tc, FieldTraceState &s) const
++{
++    for (int i = 0; i < 64; ++i) {
++        s.rd[i] = tc->getReg(
++            RegId(intRegClass, int_reg::RdBase + static_cast<RegIndex>(i)));
++        s.rb[i] = tc->getReg(
++            RegId(intRegClass, int_reg::RbBase + static_cast<RegIndex>(i)));
++        s.rf[i] = tc->getReg(RegId(floatRegClass, static_cast<RegIndex>(i)));
++        // Logical RA view over the hidden ring base: ra0 is the header slot,
++        // ra1..ra63 are 1 + (base + i) % 63 (exec/common.hh ras::phys).
++        s.ra[i] = tc->getReg(RegId(
++            intRegClass,
++            int_reg::RaBase +
++                static_cast<RegIndex>(exec::ras::phys(rasBaseIdx,
++                                                     unsigned(i)))));
++    }
++}
++
++void
++ISA::fieldTraceBegin(ThreadContext *tc, Addr pc, uint32_t insn,
++                     const char *id, const char *mn)
++{
++    if (fieldTraceFile == nullptr || fieldTraceStopped || fieldTrace.active)
++        return;
++
++    fieldTrace.active = true;
++    fieldTrace.suppress = false;
++    fieldTrace.seq = fieldTraceNextSeq++;
++    fieldTrace.pc = pc;
++    fieldTrace.insn = insn;
++    fieldTrace.id = id != nullptr ? id : "";
++    fieldTrace.mn = mn != nullptr ? mn : "";
++    fieldTraceSnapshot(tc, fieldTrace);
++
++    fieldTrace.tinySnapValid = false;
++    const int hmon = tinyCfxIndex(TinyCfxhaHmon);
++    if (tiny.active && hmon >= 0) {
++        const TinyCfxRegs &r = tiny.cfx[hmon];
++        fieldTrace.tinySnapValid = true;
++        fieldTrace.tinySnapIdx = hmon;
++        fieldTrace.tinyTrapNum = r.trapNum;
++        fieldTrace.tinySyncNum = r.excpSyncNum;
++    }
++}
++
++bool
++ISA::fieldTraceTinyExc(uint64_t &cfx, uint64_t &cause, uint64_t &ip,
++                       uint64_t &info) const
++{
++    if (!fieldTrace.tinySnapValid || fieldTrace.tinySnapIdx < 0)
++        return false;
++    const TinyCfxRegs &r = tiny.cfx[fieldTrace.tinySnapIdx];
++    // Only a monitor entry (trap / synchronous exception) publishes a frame.
++    // `escape` switches cfx without touching cg4, so its counter is not a
++    // traceable exception and must not fabricate one from stale frame fields.
++    if (r.trapNum == fieldTrace.tinyTrapNum &&
++        r.excpSyncNum == fieldTrace.tinySyncNum)
++        return false;
++    cfx = static_cast<uint64_t>(TinyCfxhaHmon);
++    cause = r.causeId;
++    ip = r.prevIp;
++    info = r.causeInfo;
++    return true;
++}
++
++std::string
++ISA::fieldTraceRecord(ThreadContext *tc, bool hasExc, uint64_t cfx,
++                      uint64_t cause, uint64_t ip, uint64_t info) const
++{
++    auto hex64 = [](uint64_t v) {
++        return csprintf("0x%016llx", static_cast<unsigned long long>(v));
++    };
++
++    FieldTraceState after;
++    fieldTraceSnapshot(tc, after);
++
++    std::string dst;
++    std::string val;
++    auto add = [&](const char *bank, int idx, uint64_t oldValue,
++                   uint64_t newValue) {
++        if (oldValue == newValue)
++            return;
++        if (!dst.empty()) {
++            dst += ',';
++            val += ',';
++        }
++        dst += csprintf("\"%s%d\"", bank, idx);
++        val += '"';
++        val += hex64(newValue);
++        val += '"';
++    };
++    // trace-format §1: rd -> rb -> rf -> ra, index ascending within a bank;
++    // rb0 (= IP) and rd0 (= constant zero) are never listed.
++    for (int i = 1; i < 64; ++i)
++        add("rd", i, fieldTrace.rd[i], after.rd[i]);
++    for (int i = 1; i < 64; ++i)
++        add("rb", i, fieldTrace.rb[i], after.rb[i]);
++    for (int i = 0; i < 64; ++i)
++        add("rf", i, fieldTrace.rf[i], after.rf[i]);
++    for (int i = 0; i < 64; ++i)
++        add("ra", i, fieldTrace.ra[i], after.ra[i]);
++
++    const std::string exc = !hasExc
++        ? std::string("null")
++        : csprintf("{\"cfx\":%llu,\"cause\":\"%s\",\"ip\":\"%s\","
++                   "\"info\":\"%s\"}",
++                   static_cast<unsigned long long>(cfx),
++                   hex64(cause).c_str(), hex64(ip).c_str(),
++                   hex64(info).c_str());
++
++    std::string id = fieldTrace.id.empty()
++        ? std::string("null")
++        : ("\"" + fieldTrace.id + "\"");
++    std::string mn = fieldTrace.mn.empty()
++        ? std::string("null")
++        : ("\"" + fieldTrace.mn + "\"");
++
++    return csprintf(
++        "{\"seq\":%llu,\"pc\":\"%s\",\"insn\":\"0x%08x\",\"id\":%s,"
++        "\"mn\":%s,\"dst\":[%s],\"val\":[%s],\"exc\":%s}",
++        static_cast<unsigned long long>(fieldTrace.seq),
++        hex64(fieldTrace.pc).c_str(), fieldTrace.insn, id.c_str(),
++        mn.c_str(), dst.c_str(), val.c_str(), exc.c_str());
++}
++
++void
++ISA::fieldTraceFlush(bool all)
++{
++    if (fieldTraceFile == nullptr)
++        return;
++
++    while (!fieldTracePending.empty()) {
++        auto it = fieldTracePending.begin();
++        if (!all && it->first != fieldTraceNextEmit)
++            break;
++        if (!it->second.empty())
++            std::fprintf(fieldTraceFile, "%s\n", it->second.c_str());
++        fieldTraceNextEmit = it->first + 1;
++        fieldTracePending.erase(it);
++    }
++    std::fflush(fieldTraceFile);
++}
++
++void
++ISA::fieldTraceEnd(ThreadContext *tc, bool hasExc, uint64_t cfx,
++                   uint64_t cause, uint64_t ip, uint64_t info)
++{
++    if (fieldTraceFile == nullptr || !fieldTrace.active)
++        return;
++
++    fieldTrace.active = false;
++    const uint64_t seq = fieldTrace.seq;
++    if (fieldTrace.suppress) {
++        // Tombstone: an instruction that was dropped still owns its sequence
++        // number, so later records must be able to pass it.
++        fieldTracePending.emplace(seq, std::string());
++    } else {
++        fieldTracePending.emplace(
++            seq, fieldTraceRecord(tc, hasExc, cfx, cause, ip, info));
++    }
++    fieldTraceFlush();
++
++    // Safety valve: a record whose producer never closed (an unexpected
++    // framework path) must not block every later record forever.  Emitting
++    // out of order is noisy but visible, unlike a silently truncated trace.
++    if (fieldTracePending.size() > 4096) {
++        warn("DADAO field trace: %zu pending records (a producer never "
++             "closed); flushing out of order",
++             fieldTracePending.size());
++        fieldTraceFlush(/*all=*/true);
++    }
 +}
 +
 +void

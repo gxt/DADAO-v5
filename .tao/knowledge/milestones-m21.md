@@ -31,12 +31,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-gem5-003 | 2026-12-09 08:04 | 6–8 h | Minor 功能对拍（gem5 侧 trace + ≥20 例，golden=wuming RTL；stacked 002） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-003 | 2026-12-09 10:46 | Minor 逐指令 trace + 22/26 FS PASS（4 KNOWN-DIFF/3 根因）+ SE 26/26；137 checks |
 | m21-gem5-002 | 2026-12-09 08:07 | DadaoMinorCPU/DadaoFsMinorCPU + `mem_mode` 接线 + BP off（3 个通用 minor 预测开关补丁；series 113） |
 | m21-chipyard-025 | 2026-12-09 07:20 | wuming RTL 逐指令 trace producer（影子 RF；exc/val 三侧交叉验证；+16384 FF/+0 BRAM） |
 | m21-gem5-001 | 2026-12-09 07:17 | 两阶段访存 + `ldm/stm` 宏操作 + 开关/清零钩子（默认 off；F1–F3 已收） |
