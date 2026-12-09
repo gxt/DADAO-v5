@@ -67,10 +67,14 @@
 	st.o	rf6, [rb29, 0]
 	__CHECK_MEM        14, SCRATCH, 0, 0x3333333333333333
 
+	@@ ---- same-source ----
+	@@ 两源同寄存器同偏移同值（rf11 == rf11）：条件为零 ⇒ 取 rfHC ⇒ 目的 = RDATA+0x30 的值
+	TEST_CS1_RF       15, cs.z, rd1, 0, rf10, 0x00, rf11, 0x30, rf11, 0x30, 0x8000000000000000
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 	@@ 目的 rf0 ⇒ ILLI（dst_rf0；汇编器拒绝该编码，故用原始字：rdHA=1, rfHB=0, rfHC=3, rfHD=4）
-	TEST_FAULT_ENC        15, ILLI, 0x630400C4, rb3, TEST_DATA, rd19, 0x000
+	TEST_FAULT_ENC        16, ILLI, 0x630400C4, rb3, TEST_DATA, rd19, 0x000
 
 	__TEST_SECTIONS

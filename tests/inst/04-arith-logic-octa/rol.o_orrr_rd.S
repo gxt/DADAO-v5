@@ -72,11 +72,15 @@
 	__VERIFY_RD 16, rd7, 0x01EFCDAB89674523
 	__CHECK_RD  16, rd9, 0x01EFCDAB89674523
 
+	@@ 两源同寄存器同值（rd6 == rd6）：旋转量 = rd6[5:0] = 0x2F（47）
+	@@   rol(0xA5C396F1DEADBEEF, 47)（= 右旋 17）按 spec §2.2.2 手算 ⇒ 0xDF77D2E1CB78EF56
+	TEST_AR_ORRR        17, rol.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xA5C396F1DEADBEEF, rd6, 0xA5C396F1DEADBEEF, 0xDF77D2E1CB78EF56
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     17, rol.o, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     18, rol.o, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

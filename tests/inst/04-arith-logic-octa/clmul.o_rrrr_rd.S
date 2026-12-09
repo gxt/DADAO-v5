@@ -117,14 +117,18 @@
 	@@ 源 D = rd0（读出 0）⇒ 高/低半都 0
 	TEST_AR_DUAL        24, clmul.o, rd5, rd6, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF, rd7, 0x0123456789ABCDEF, rd0, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000
 
+	@@ 两源同寄存器同值（rd7 == rd7）：x ⊗ x，GF(2) 平方（交叉项 x^i·x^j 成对异或相消）
+	@@   x = 0x0123456789ABCDEF ⇒ 高半 0x0001040510111415、低半 0x4041444550515455（按 spec 多项式乘手算，与点 8 的同值异寄存器结果一致）
+	TEST_AR_DUAL        25, clmul.o, rd5, rd6, 0x0000000000000000, 0x0000000000000000, rd7, 0x0123456789ABCDEF, rd7, 0x0123456789ABCDEF, 0x0001040510111415, 0x4041444550515455
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_dual_same：两个目的同为 rd0（汇编器拒绝该助记符形式 ⇒ 用原始编码字）
-	TEST_FAULT_ENC      25, ILLI, 0x560000C4, rb3, TEST_DATA, rd7, 0x000
+	TEST_FAULT_ENC      26, ILLI, 0x560000C4, rb3, TEST_DATA, rd7, 0x000
 
 	@@ dst_dual_same：两个目的为同一非 rd0 寄存器（同上，原始编码字）
-	TEST_FAULT_ENC      26, ILLI, 0x561450C4, rb3, TEST_DATA, rd7, 0x000
+	TEST_FAULT_ENC      27, ILLI, 0x561450C4, rb3, TEST_DATA, rd7, 0x000
 
 	__TEST_SECTIONS

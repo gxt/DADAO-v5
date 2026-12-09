@@ -68,10 +68,14 @@
 	__VERIFY_RD        15, rd3, 0x2B
 	__CHECK_RD         15, rd2, 0x2B
 
+	@@ ---- same-source ----
+	@@ 两源同寄存器同值（rd1 == rd1）：比较 0 次即相等 ⇒ 不相等不成立 ⇒ 目的保持初值
+	TEST_CS2          16, cs.ne, rd1, 0x2A, rd1, 0x2A, rd3, 0x1111111111111111, rd5, 0xBBBBBBBBBBBBBBBB, 0x1111111111111111
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 	@@ 目的 rdHC = rd0 ⇒ ILLI（dst_rd0；汇编器对 cs.* 放行该编码）
-	TEST_FAULT_CS2        16, cs.ne, rd0, ILLI, rd1, rd2, rd4
+	TEST_FAULT_CS2        17, cs.ne, rd0, ILLI, rd1, rd2, rd4
 
 	__TEST_SECTIONS
