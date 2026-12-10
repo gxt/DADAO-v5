@@ -73,9 +73,9 @@ escape cfx15                            @@ @enc 7e3c0000
 @@ ASM: escape cfx_pmem
 escape cfx_pmem                         @@ @enc 7e800000
 
-@@ escape cfx33: cfxha=33（reserved）-> 7e 84 00 00
-@@ OBJ: {{[0-9a-f]+:}} 7e 84 00 00{{.*}}escape cfx33
-@@ ASM: escape cfx33
+@@ escape cfx33: cfxha=33 = cfx_blk -> 7e 84 00 00
+@@ OBJ: {{[0-9a-f]+:}} 7e 84 00 00{{.*}}escape cfx_blk
+@@ ASM: escape cfx_blk
 escape cfx33                           @@ @enc 7e840000
 
 @@ escape cfx_time: cfxha=62 -> 7e f8 00 00

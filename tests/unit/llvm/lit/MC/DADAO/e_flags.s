@@ -10,7 +10,7 @@
 @@ CHECK:          DataEncoding: BigEndian (0x2)
 @@ CHECK:          OS/ABI:   SystemV (0x0)
 @@ CHECK:        }
-@@ CHECK:        Machine: 0xDA0
+@@ CHECK:        Machine: DADAO (0xDA0)
 @@ CHECK:        Flags [ (0x1)
 @@ CHECK-NEXT:     0x1
 @@ CHECK-NEXT:   ]

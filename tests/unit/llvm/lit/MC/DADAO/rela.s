@@ -11,7 +11,7 @@
 @@   REL20 -> br.n/br.nn/br.z/br.nz/br.p/br.np (riii, imms18)
 @@   REL14 -> br.eq / br.ne (rrii, imms12)
 
-@@ HDR: Machine: 0xDA0
+@@ HDR: Machine: DADAO (0xDA0)
 @@ HDR: Flags [ (0x1)
 
 @@ SEC: Name: .rela.text
