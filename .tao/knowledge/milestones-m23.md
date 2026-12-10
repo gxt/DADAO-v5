@@ -43,7 +43,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m23-userland-002 | 24–40 h | Buildroot 外部树/外部工具链/最小 rootfs（busybox+动态 musl+负载） |
 | m23-userland-003 | 8–16 h | erofs 只读镜像 + /init + tmpfs overlay + SD 原始布局 |
 | m23-integ-001 | 12–24 h | user 直挂 + Vast SD 启动 rootfs 端到端（同一产物） |
 
@@ -51,6 +50,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m23-userland-002 | 2026-12-10 11:00 | 24–40 h | Buildroot 外部树/外部工具链/最小 rootfs（busybox+动态 musl+负载） |
 
 ## 已验证
 
