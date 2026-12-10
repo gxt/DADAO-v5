@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..eef7738
+index 0000000..301d876
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3685 @@
+@@ -0,0 +1,3715 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -365,7 +365,7 @@ index 0000000..eef7738
 +  //
 +  // The data and instruction sides share the `WumingCache` class; only the
 +  // parameters differ (`m16-chipyard-010`).
-+  private val dcache = if (params.useVM) Some(Module(new WumingCache(
++  private val dcache = if (dcOn) Some(              Module(new WumingCache(
 +    WumingCacheParams(writeBack = true, withDirty = true, label = "dcache"),
 +    dataEdge, srcBits))) else None
 +
@@ -1438,14 +1438,14 @@ index 0000000..eef7738
 +  // bus directly (see the `dcache` comment above).  The core parks in `MWAIT`
 +  // while either is in flight, so no two drivers can overlap.
 +  private val memCacheRoute: Bool =
-+    if (params.useVM) memWindow(memBeat) else false.B
++    if (dcOn) memWindow(memBeat) else false.B
 +  private val directAccess = state === sMreq && !memCacheRoute
 +  private val directWait = state === sMwait && !memCacheRoute
 +  private val directValid = state === sMreq && (!memStore || memPacked)
 +  private val dataReqReady: Bool =
-+    if (params.useVM) Mux(memCacheRoute, dcache.get.io.core.req.ready, io.dmem.a.ready)
++    if (dcOn) Mux(memCacheRoute, dcache.get.io.core.req.ready, io.dmem.a.ready)
 +    else io.dmem.a.ready
-+  if (params.useVM) {
++  if (dcOn) {
 +    val dc = dcache.get
 +    dc.io.core.req.valid := directValid && memCacheRoute
 +    dc.io.core.req.bits.addr := memBusBeat
@@ -1467,7 +1467,7 @@ index 0000000..eef7738
 +    // (`m16-chipyard-017`); nothing else may use it.
 +    dc.io.cmd.valid := cm.get.cmdValid && !cm.get.toI
 +    dc.io.cmd.bits := cm.get.cmdBits
-+  } else {
++  } else if (!params.useVM) {
 +    // No cache on this machine: the data port belongs to the memory unit.
 +    io.dmem.a.valid := directValid
 +    io.dmem.a.bits := Mux(memStore, memPutBits, memGetBits)
@@ -1478,17 +1478,17 @@ index 0000000..eef7738
 +  // reversal).  `memCacheRoute` is latched on the beat address and stable
 +  // through `sMwait`, so the view selects the route of the outstanding access.
 +  private val dataRespFire: Bool =
-+    if (params.useVM) Mux(memCacheRoute, dcache.get.io.core.resp.valid, io.dmem.d.fire)
++    if (dcOn)            Mux(memCacheRoute, dcache.get.io.core.resp.valid, io.dmem.d.fire)
 +    else io.dmem.d.fire
 +  private val dataRespError: Bool =
-+    if (params.useVM) Mux(memCacheRoute, dcache.get.io.core.resp.bits.error,
++    if (dcOn)            Mux(memCacheRoute, dcache.get.io.core.resp.bits.error,
 +      io.dmem.d.bits.denied || io.dmem.d.bits.corrupt)
 +    else io.dmem.d.bits.denied || io.dmem.d.bits.corrupt
 +  private val dataRespBeat: UInt =
-+    if (params.useVM) Mux(memCacheRoute, dcache.get.io.core.resp.bits.data,
++    if (dcOn)            Mux(memCacheRoute, dcache.get.io.core.resp.bits.data,
 +      addressOrder(io.dmem.d.bits.data))
 +    else addressOrder(io.dmem.d.bits.data)
-+  for (m <- ptw) {
++  for (m <- ptw if dcOn) {
 +    m.io.mem.req <> dcache.get.io.ptw.req
 +    m.io.mem.resp <> dcache.get.io.ptw.resp
 +  }
@@ -3139,7 +3139,7 @@ index 0000000..eef7738
 +              val op = cs.controlData(1, 0)
 +              val sel = cs.controlData(15, 14)
 +              val pendI = sel(1) && cs.enable(0) && op =/= 1.U
-+              val pendD = sel(0) && cs.enable(1)
++              val pendD = sel(0) && cs.enable(1) && dcOn.B
 +              c.pendI := pendI
 +              c.pendD := pendD
 +              when(op === 0.U || sel === 0.U || (!pendI && !pendD)) {
@@ -3168,11 +3168,11 @@ index 0000000..eef7738
 +            c.cmdBits.scope := c.ctl(3, 2)
 +            c.cmdBits.addr := c.start.pad(64)
 +            c.cmdBits.size := c.size
-+            val ready = Mux(c.toI, icache.get.io.cmd.ready, dcache.get.io.cmd.ready)
++            val ready = if (dcOn) Mux(c.toI, icache.get.io.cmd.ready, dcache.get.io.cmd.ready) else icache.get.io.cmd.ready
 +            when(ready) { c.phase := 3.U }
 +          }.otherwise {
-+            val done = Mux(c.toI, icache.get.io.cmdDone, dcache.get.io.cmdDone)
-+            val err = Mux(c.toI, icache.get.io.cmdError, dcache.get.io.cmdError)
++            val done = if (dcOn) Mux(c.toI, icache.get.io.cmdDone, dcache.get.io.cmdDone) else icache.get.io.cmdDone
++            val err = if (dcOn) Mux(c.toI, icache.get.io.cmdError, dcache.get.io.cmdError) else icache.get.io.cmdError
 +            when(done) {
 +              when(err) {
 +                // A maintenance write-back the bus refused.  `contract-cache`
@@ -3181,8 +3181,8 @@ index 0000000..eef7738
 +                // memory is writable PA RAM, so it is unreachable here); report
 +                // it explicitly instead of pretending the line was cleaned.
 +                enterPtwFault(ip,
-+                  Mux(c.toI, icache.get.io.cmdErrorAddr,
-+                    dcache.get.io.cmdErrorAddr),
++                  if (dcOn) Mux(c.toI, icache.get.io.cmdErrorAddr,
++                    dcache.get.io.cmdErrorAddr) else icache.get.io.cmdErrorAddr,
 +                  GewuPtwDetail.bit(GewuPtwDetail.PTWACCERR))
 +              }.otherwise {
 +                c.phase := 1.U
@@ -3688,4 +3688,34 @@ index 0000000..eef7738
 +  }
 +
 +  io.halted := state === sHalt
++
++  /** m22-fpga-001: the D-cache exists only when the profile asks for it. */
++  private lazy val dcOn = params.useVM && params.withDcache
++
++  // ---- m22-fpga-001: D-cache bypass (`withDcache = false`) ----------------
++  // The FPGA profile drops the D-cache (firtool's two write ports on the
++  // lineStore cannot be inferred by Vivado).  The I-cache and the cfx5
++  // register face stay; translated data accesses and the PTW share the data
++  // TileLink port directly.  The PTW runs only in the translation states and
++  // the core data unit only in sMreq/sMwait, so the two never overlap; PTW
++  // has priority in the mux.
++  if (params.useVM && !params.withDcache) {
++    val m = ptw.get
++    val ptwBusy = RegInit(false.B)
++    val ptwFire = m.io.mem.req.valid && m.io.mem.req.ready
++    val ptwGet = dataEdge.Get(0.U(srcBits.W), m.io.mem.req.bits.addr, 3.U)
++    val ptwPut = dataEdge.Put(0.U(srcBits.W), m.io.mem.req.bits.addr, 3.U,
++      laneOrder(m.io.mem.req.bits.wdata), m.io.mem.req.bits.wmask)
++    io.dmem.a.valid := m.io.mem.req.valid || directValid
++    io.dmem.a.bits := Mux(m.io.mem.req.valid,
++      Mux(m.io.mem.req.bits.write, ptwPut._2, ptwGet._2),
++      Mux(memStore, memPutBits, memGetBits))
++    m.io.mem.req.ready := !ptwBusy && io.dmem.a.ready
++    io.dmem.d.ready := Mux(ptwBusy, true.B, state === sMwait)
++    m.io.mem.resp.valid := ptwBusy && io.dmem.d.valid
++    m.io.mem.resp.bits.data := addressOrder(io.dmem.d.bits.data)
++    m.io.mem.resp.bits.error := io.dmem.d.bits.denied || io.dmem.d.bits.corrupt
++    when(ptwFire) { ptwBusy := true.B }
++    when(ptwBusy && io.dmem.d.valid) { ptwBusy := false.B }
++  }
 +}

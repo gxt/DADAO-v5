@@ -17,6 +17,7 @@ if {![file exists $bitfile]} {
 }
 
 open_hw_manager
+catch {disconnect_hw_server}
 connect_hw_server
 
 set chosen_target ""
@@ -24,6 +25,7 @@ set chosen_dev ""
 foreach target [get_hw_targets] {
     if {[catch {open_hw_target $target} err]} {
         puts "PROGRAM SKIP target $target: $err"
+        catch {close_hw_target}
         continue
     }
     set devs ""

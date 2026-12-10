@@ -10,6 +10,7 @@ generators/dadao-gewu/build.sbt.patch
 generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch
 generators/dadao-wuming/build.sbt.patch
 generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.tiny.hex.patch
+generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.vast.fpga.hex.patch
 generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.vast.hex.patch
 generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc.patch
 generators/dadao-wuming/src/main/resources/wuming/csrc/WumingSemi.cc.patch

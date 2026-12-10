@@ -49,7 +49,7 @@ class mock_transport_t : public tsi_transport_t {
       fd_ = -1;
       throw std::runtime_error("mock: " + path + " is smaller than the " +
                                std::to_string(options.mock_size) +
-                               "-byte Tiny SRAM image");
+                               "-byte mock window image");
     }
   }
 

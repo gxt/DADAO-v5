@@ -22,6 +22,8 @@
 #   --place-dir D      place_design -directive (default AltSpreadLogic_high)
 #   --route-dir D      route_design -directive (default Explore)
 #   --synth-dir D      synth_design -directive (default runtimeoptimized)
+#   --top NAME         board wrapper module/file (default top_genesys2;
+#                      use top_genesys2_vast for WumingVastFPGAConfig)
 #   --keep             keep the node payload directory (default: remove it)
 #
 # The node directory is ~/m19/<payload-id>/<freq>/.  The payload id is the
@@ -39,6 +41,7 @@ OUT_DIR=""
 PLACE_DIR=""
 ROUTE_DIR=""
 SYNTH_DIR=runtimeoptimized
+TOP=top_genesys2
 KEEP=0
 STAGE_ONLY=0
 STAGE_DIR=""
@@ -53,6 +56,7 @@ while [ $# -gt 0 ]; do
         --place-dir) PLACE_DIR=$2; shift 2;;
         --route-dir) ROUTE_DIR=$2; shift 2;;
         --synth-dir) SYNTH_DIR=$2; shift 2;;
+        --top)       TOP=$2; shift 2;;
         --keep)      KEEP=1; shift;;
         --stage-only) STAGE_ONLY=1; shift;;
         --stage-dir)  STAGE_DIR=$2; shift 2;;
@@ -81,21 +85,22 @@ STAGE=$(mktemp -d "$STAGE_ROOT/stage.XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT
 
 mkdir -p "$STAGE/gen-collateral" "$STAGE/logs" "$STAGE/out"
-cp "$HERE/top_genesys2.v" "$HERE/dpi_stubs.sv" "$HERE/genesys2.xdc" \
+[ -f "$HERE/$TOP.v" ] || { echo "build.sh: no wrapper $HERE/$TOP.v" >&2; exit 2; }
+cp "$HERE/$TOP.v" "$HERE/dpi_stubs.sv" "$HERE/genesys2.xdc" \
    "$HERE/vivado.tcl" "$HERE/run_flow.sh" "$STAGE/"
 chmod +x "$STAGE/run_flow.sh"
 
 # Copy the synthesizable gen-collateral subset.  TestHarness/testbench files,
 # Verilator model memories, and the DPI-C black-box modules themselves are
 # excluded; dpi_stubs.sv supplies pin-compatible replacements.
-python3 - "$GEN_DIR" "$STAGE" <<'PY'
+python3 - "$GEN_DIR" "$STAGE" "$TOP" <<'PY'
 import glob
 import os
 import re
 import shutil
 import sys
 
-gen_dir, stage = sys.argv[1], sys.argv[2]
+gen_dir, stage, top = sys.argv[1], sys.argv[2], sys.argv[3]
 drop = re.compile(
     r"^(TestHarness\.sv"
     r"|.*_TestHarness_UNIQUIFIED\.(sv|v)"
@@ -114,7 +119,7 @@ for f in sel:
 with open(os.path.join(stage, "filelist.f"), "w") as fh:
     for f in sel:
         fh.write("gen-collateral/%s\n" % os.path.basename(f))
-    fh.write("top_genesys2.v\n")
+    fh.write(top + ".v\n")
     fh.write("dpi_stubs.sv\n")
 print("build.sh: payload netlist files: %d gen-collateral + 1 stub" % len(sel))
 PY
@@ -154,7 +159,7 @@ if [ "$STAGE_ONLY" -eq 1 ]; then
 fi
 
 set +e
-ssh "$NODE" "cd $REMOTE && ./run_flow.sh $FREQ $THREADS '$SYNTH_DIR' '$PLACE_DIR' '$ROUTE_DIR'"
+ssh "$NODE" "cd $REMOTE && ./run_flow.sh $FREQ $THREADS '$SYNTH_DIR' '$PLACE_DIR' '$ROUTE_DIR' '$TOP'"
 RC=$?
 set -e
 

@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..1b79d7b
+index 0000000..f7c8935
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,513 @@
+@@ -0,0 +1,552 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -323,6 +323,10 @@ index 0000000..1b79d7b
 +    * generator, exactly like Tiny's. */
 +  val bootROMImage: String = "/dadao/bootrom/bootrom.vast.img"
 +
++  /** FPGA board image (`m22-fpga-001`): same 64 KiB layout/protocol as the
++    * simulation image, plus the `VERSION`/`MAILBOX` release poll. */
++  val fpgaBootROMImage: String = "/dadao/bootrom/bootrom.vast.fpga.img"
++
 +  /**
 +   * Physical memory behind the page tables (`spec/Kaiwu「核内地址空间划分（测试机约定）」`: PA RAM
 +   * `[0, 1 GiB)`, reachable only through the translated memory window).
@@ -351,7 +355,7 @@ index 0000000..1b79d7b
 +  * rather than a shared parameterised one: Tiny's elaboration is frozen by its
 +  * regression vectors, and Vast's geometry diverges when the PA RAM lands).
 +  */
-+class WithDadaoVastAddressMap extends Config((site, here, up) => {
++class WithDadaoVastAddressMap(withPaRam: Boolean = true) extends Config((site, here, up) => {
 +  case BootROMLocated(x) => up(BootROMLocated(x), site).map(_.copy(appendDTB = false))
 +
 +  // m16-chipyard-007: PA RAM behind the page tables (`spec/Kaiwu「核内地址空间划分（测试机约定）」`).
@@ -446,23 +450,34 @@ index 0000000..1b79d7b
 +    // PA RAM: the translated memory window (`[0, 1 GiB)`, `spec/Kaiwu「核内地址空间划分（测试机约定）」`).
 +    // A TLRAM slave is address space; the backing store is the simulator's
 +    // sparse heap, so untouched pages cost nothing.
++    //
++    // `withPaRam = false` is the FPGA platform (`m22-fpga-001`): 1 GiB of
++    // on-chip TLRAM cannot be synthesised, and the board has no DDR backend
++    // yet.  The core's translated window then stays closed (`CFXMEM`).
++    ) ++ (if (withPaRam) Seq(
 +    BankedScratchpadParams(
 +      base = WumingVastAddressMap.paRamBase,
 +      size = WumingVastAddressMap.paRamSize,
 +      busWhere = MBUS, banks = 1, subBanks = 1,
-+      name = "kaiwu-vast-pa-ram", dtsEnabled = false))
++      name = "kaiwu-vast-pa-ram", dtsEnabled = false)) else Nil)
 +})
 +
-+/** Kaiwu-Vast: one `wuming` tile with the memory window translated. */
-+class WumingVastConfig extends Config(
++/** Kaiwu-Vast: one `wuming` tile with the memory window translated.
++  *
++  * `withPaRam` is true for every simulation profile.  The FPGA platform
++  * (`m22-fpga-001`) passes false: 1 GiB of on-chip TLRAM cannot be
++  * synthesised and the board has no DDR backend yet. */
++class WumingVastBaseConfig(
++    withPaRam: Boolean,
++    bootROMImage: String = WumingVastAddressMap.bootROMImage, withDcache: Boolean = true) extends Config(
 +  new chipyard.config.WithBootROM(
 +    address = WumingVastAddressMap.bootROMBase,
 +    size = WumingVastAddressMap.bootROMSize,
 +    hang = WumingVastAddressMap.bootROMBase,
-+    contentFileName = Some(WumingVastAddressMap.bootROMImage)) ++
++    contentFileName = Some(bootROMImage)) ++
 +  new chipyard.iobinders.WithWumingCeaseSuccess ++
 +  new chipyard.harness.WithTraceGenSuccess ++
-+  new WithDadaoVastAddressMap ++
++  new WithDadaoVastAddressMap(withPaRam) ++
 +  // No inclusive LLC: the DADAO machine keeps no coherence state (its only
 +  // client is the core, no caches yet) and the LLC's control device would sit
 +  // at 0x0201_0000, inside PA RAM.  A broadcast manager keeps the TileLink
@@ -515,5 +530,29 @@ index 0000000..1b79d7b
 +    bootromBase = WumingVastAddressMap.bootROMBase,
 +    bootromSize = WumingVastAddressMap.bootROMSize,
 +    paRamBase = WumingVastAddressMap.paRamBase,
-+    paRamSize = WumingVastAddressMap.paRamSize)) ++
++    paRamSize = (if (withPaRam) WumingVastAddressMap.paRamSize else BigInt(0)), withDcache = withDcache)) ++
 +  new chipyard.config.AbstractConfig)
++
++class WumingVastConfig extends WumingVastBaseConfig(true)
++
++// ---------------------------------------------------------------------------
++// m22-fpga-001: Kaiwu-Vast for the Genesys2 board (TSI-over-UART, 50 MHz)
++// ---------------------------------------------------------------------------
++//
++// Same shape as `WumingTinyFPGAConfig`: the board shell drives the whole
++// `DigitalTop` from one 50 MHz MMCM output, and `UARTToSerial` derives its
++// divider from the advertised front-bus frequency (50 MHz / 115200 = 434).
++//
++// The board has no DDR backend yet, so this configuration drops the 1 GiB
++// PA RAM TLRAM (`withPaRam = false`): a translated access therefore faults
++// (`CFXMEM`) instead of reaching a memory that cannot exist in fabric.  The
++// nine core-internal SRAMs (smon/hmon 64 KiB, seven 8 KiB) are kept, so the
++// host loader still has the two mode-SRAM windows.  The BootROM is the same
++// upstream `SparseTLROM` path as the simulation profile; only the content file
++// differs (the FPGA image adds the `VERSION`/`MAILBOX` release poll).
++class WumingVastFPGAConfig extends Config(
++  new WithDadaoFPGA50MHz ++
++  new testchipip.tsi.WithUARTTSIClient(initBaudRate = BigInt(115200)) ++
++  new WumingVastBaseConfig(
++    withPaRam = false, withDcache = false,
++    bootROMImage = WumingVastAddressMap.fpgaBootROMImage))

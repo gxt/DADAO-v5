@@ -96,6 +96,29 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   并 `SYS_EXIT(0)`）；Vast 的 RTL 启动链从 `0xffff_ffff_0000` 起、按构建期段常量把 hmon/smon
   装入各自 SRAM，测试体经 `+loadmem` 落 hmon mode SRAM `+0x2000`。
 
+## Kaiwu-Vast FPGA 平台（`m22-fpga-001`）
+
+- `WumingVastFPGAConfig` = `WumingVastBaseConfig(withPaRam = false)` + `WithDadaoFPGA50MHz` +
+  `WithUARTTSIClient(115200)`（`WumingTinyFPGAConfig` 的同形）。50 MHz 下 `UARTToSerial`
+  分频 = `50e6 / 115200 = 434`。
+- **FPGA 配置不实例化 D-cache**：`WumingCoreParams.withDcache = false`（默认 true）；
+  FPGA 配置的数据通路直连数据 TileLink 端口，PTW 与核数据请求在同一端口上串行
+  （PTW 优先），地址翻译/TLB/PA 访问不变。I-cache 与 `cfx5` 寄存器面保留；D 侧
+  cache 阵列的维护在 `cfx5` 阶段再做（当前 D 侧维护命令为 no-op）。
+- **板上无 PA RAM**：1 GiB TLRAM 不能进 fabric，且本阶段没有 DDR 后端，所以
+  `withPaRam = false` 同时去掉 `BankedScratchpadKey` 的 PA RAM 设备并令
+  `WumingVastParams.paRamSize = 0`（翻译窗口关闭 ⇒ `CFXMEM`）。九个核内 SRAM
+  （smon/hmon 64 KiB + 七个 8 KiB）保留，宿主仍有 smon/hmon 两个装载窗口。
+- **FPGA BootROM 内容独立**：`bootrom.vast.fpga.hex` 与仿真镜像同为
+  `m22-testcases-001` 的 flat、无 index table 布局（power/hmon/smon 段，8 字节对齐），
+  另加 hmon 窗口 `+0x0000`/`+0x0100` 的 `VERSION`/`MAILBOX` 放核轮询
+  （`POWER_FPGA_RELEASE=1`，`spec/Kaiwu §6.2.1` 口径）。ROM 本体仍是
+  `DadaoSparseBootROM`/`SparseTLROM`（Vast/Tiny 同一路径）；新镜像非零内容只有几 KiB，
+  稀疏 ROM 只物化约 512 个 word。
+- **`WumingVastBaseConfig`** 是把原 `WumingVastConfig` 的函数体参数化后的基类
+  （`WumingVastConfig extends WumingVastBaseConfig(true)`）；`withPaRam`/`bootROMImage`
+  默认值保持仿真生成物逐字节不变。
+
 ## cfx0（umon）无 SRAM（`m20-chipyard-013`，用户裁定 N28 = C）
 
 - **口径**：`cfx0` 没有 42 位内部空间，`cg6` 16 块全 `exists = 0`（`spec/DADAO-12「cg6 - 内部空间描述寄存器」`、

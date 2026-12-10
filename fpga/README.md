@@ -18,11 +18,12 @@ fpga/
   genesys2/
     Makefile.inc            board/part/flash constants (from vivado-risc-v)
     genesys2.xdc            pin, clock and UART/TSI constraints
-    top_genesys2.v          IBUFDS + MMCME2_ADV + BUFG + reset sync + DigitalTop
+    top_genesys2.v          IBUFDS + MMCME2_ADV + BUFG + reset sync + Tiny DigitalTop
+    top_genesys2_vast.v     same clock tree + Vast DigitalTop (m22-fpga-001)
     dpi_stubs.sv            synthesis stubs for the two DPI-C sim bridges
     vivado.tcl              non-project synth/opt/place/route/bitstream flow
-    run_flow.sh             node-side Vivado entry point
-    build.sh                host-side payload packer / node dispatcher
+    run_flow.sh             node-side Vivado entry point (6th arg = top module)
+    build.sh                host-side payload packer / node dispatcher (--top)
     uart_bringup.sh         user-present TSI-over-UART board checks
     program.tcl             open_hw_manager + program_hw_devices (not run here)
     NOTICE                  MIT source and reuse scope
@@ -126,18 +127,54 @@ Outputs: `top_genesys2_<freq>mhz.bit`, `routed.dcp`, `synth.dcp`,
 `util_*.rpt`, `timing_summary.rpt`, `worst_paths.rpt`, `drc.rpt`,
 `clock_networks.rpt`.
 
+## Kaiwu-Vast board build (m22-fpga-001)
+
+The Vast FPGA configuration (`WumingVastFPGAConfig`) has no debug module, no
+`uart_0` and no JTAG; the wrapper is `top_genesys2_vast.v` and the top-level
+port set is `sys_clk_{p,n}` / `reset_btn_n` / `fan_en` / `usb_uart_{txd,rxd}`
+(the same XDC applies).  It also drops the 1 GiB PA RAM TLRAM (no DDR backend
+yet), so translated accesses fault instead of reaching a memory that cannot
+exist in fabric; the nine core-internal SRAMs are kept.  The D-cache is not
+instantiated (`withDcache = false`): the core data path and the PTW share the
+data TileLink port directly, the I-cache and the `cfx5` register face stay.
+The D-cache array/maintenance is deferred to the `cfx5` stage (D-side commands
+are accepted as no-ops).
+
+```sh
+# private chipyard tree (Process-07 §5c)
+make verilog CONFIG=WumingVastFPGAConfig
+fpga/genesys2/build.sh --gen-dir <...>/WumingVastFPGAConfig/gen-collateral \
+  --top top_genesys2_vast --freq 50 --node server207 \
+  --out-dir <evidence>/vivado/50
+```
+
+The bitstream is `top_genesys2_vast_50mhz.bit`.  The boot image is the separate
+`bootrom.vast.fpga.hex` resource: same **flat, no-index-table** layout as the
+simulation image (power/hmon/smon flat segments, 8-byte aligned), plus the
+`VERSION`/`MAILBOX` release poll at the hmon window (`make build-bootrom`
+builds both).  The ROM itself is the same `DadaoSparseBootROM`/`SparseTLROM`
+path as the simulation profile; the new image is only a few KiB of nonzero
+content, so the sparse ROM materialises ~512 words instead of a 64 KiB mux.
+
+Board smoke (user present): load `tests/unit/host/vast_smoke_app.S`'s flat
+image into hmon `+0x2000`, release, then read `EXIT_BLOCK` (`+0x30`) and
+`SIGNATURE` (`+0x1000`):
+
+```sh
+python3 tests/unit/host/board_vast_smoke.py --remote <board> --board-dir <dir> \
+  --bit <bitstream> --image vast_smoke_app.bin --expect-sig vast_smoke_app.sig
+```
+
 ## Programming (not executed by this task)
 
 ```sh
-vivado -mode batch -source fpga/genesys2/program.tcl \
-       -tclargs out/top_genesys2_50mhz.bit
+vivado_lab -mode batch -source fpga/genesys2/program.tcl \
+       -tclargs out/top_genesys2_vast_50mhz.bit
 ```
 
-This requires a board, a JTAG cable and the user present.  The bitstream is
-volatile (JTAG); SPI flash programming is intentionally not scripted here.
-The m19-fpga-004 50 MHz bitstream is kept in the task's runtime evidence tree
-under `collected/50/out/top_genesys2_50mhz.bit` (size/md5 in the adjacent
-`BITSTREAM.txt`); pass that file to `program.tcl`.
+The bitstream is volatile (JTAG); SPI flash programming is intentionally not
+scripted here.  `board_vast_smoke.py` programs and re-programs the bitstream
+automatically (up to three attempts) and reports `DESYNC`/`TIMEOUT`/`PASS`.
 
 ## Board bring-up (user present)
 

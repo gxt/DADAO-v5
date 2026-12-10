@@ -11,7 +11,7 @@
 #
 # The script is run from the payload root, which contains:
 #   filelist.f        generated netlist source list (chipyard gen-collateral)
-#   top_genesys2.v    board wrapper (this directory)
+#   <top>.v           board wrapper (this directory; default top_genesys2)
 #   dpi_stubs.sv      synthesis stubs for the DPI-C simulation black boxes
 #   genesys2.xdc      pin/clock constraints
 #
@@ -25,6 +25,9 @@ set synth_directive [expr {[llength $argv] > 3 ? [lindex $argv 3] : "runtimeopti
 set place_directive [expr {[llength $argv] > 4 ? [lindex $argv 4] : "AltSpreadLogic_high"}]
 set route_directive [expr {[llength $argv] > 5 ? [lindex $argv 5] : "Explore"}]
 set stop_stage [expr {[llength $argv] > 6 ? [lindex $argv 6] : 0}]
+# m22-fpga-001: the Vast wrapper is a separate top module; default keeps the
+# Tiny flow byte-for-byte compatible (`--top` is optional).
+set top_name [expr {[llength $argv] > 7 ? [lindex $argv 7] : "top_genesys2"}]
 
 set here    [file dirname [file normalize [info script]]]
 set part    "xc7k325tffg900-2"
@@ -57,8 +60,8 @@ read_xdc "$here/genesys2.xdc"
 # ---------------------------------------------------------------------------
 # Synthesis / implementation
 # ---------------------------------------------------------------------------
-puts "M19_FPGA004 synth_design begin"
-synth_design -top top_genesys2 -part $part -generic FREQ_MHZ=$freq -directive $synth_directive
+puts "M19_FPGA004 top=${top_name} synth_design begin"
+synth_design -top $top_name -part $part -generic FREQ_MHZ=$freq -directive $synth_directive
 puts "M19_FPGA004 synth_design done"
 report_utilization -file "$outdir/util_synth.rpt"
 write_checkpoint -force "$outdir/synth.dcp"
@@ -101,7 +104,7 @@ report_timing          -file "$outdir/worst_paths.rpt" -max_paths 10 \
 report_drc             -file "$outdir/drc.rpt"
 write_checkpoint       -force "$outdir/routed.dcp"
 
-set bitfile "$outdir/top_genesys2_${freq}mhz.bit"
+set bitfile "$outdir/${top_name}_${freq}mhz.bit"
 write_bitstream -force $bitfile
 puts "M19_FPGA004 write_bitstream done $bitfile"
 

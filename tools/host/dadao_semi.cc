@@ -89,7 +89,7 @@ int semihosting_t::fd_for(uint64_t handle) {
 }
 
 std::string semihosting_t::read_string(uint64_t addr, uint64_t len) {
-  if (len > kSramSize) throw address_error("semihosting: string too long");
+  if (len > mem_.max_window_size()) throw address_error("semihosting: string too long");
   std::string out(static_cast<size_t>(len), '\0');
   if (len) mem_.read_bytes(static_cast<addr_t>(addr), static_cast<size_t>(len),
                            out.data());
@@ -160,7 +160,7 @@ int64_t semihosting_t::sys_write0(const std::array<uint64_t, 8>& w) {
   uint64_t addr = w[1];
   while (true) {
     if (!mem_.in_sram(static_cast<addr_t>(addr), 1))
-      throw address_error("SYS_WRITE0: string leaves Tiny SRAM");
+      throw address_error("SYS_WRITE0: string leaves the writable SRAM window");
     char c = 0;
     mem_.read_bytes(static_cast<addr_t>(addr), 1, &c);
     if (c == '\0') break;
@@ -180,7 +180,7 @@ int64_t semihosting_t::sys_write(const std::array<uint64_t, 8>& w) {
     return -1;
   }
   size_t len = static_cast<size_t>(w[3]);
-  if (len > kSramSize) throw address_error("SYS_WRITE: length outside SRAM");
+  if (len > mem_.max_window_size()) throw address_error("SYS_WRITE: length outside SRAM");
   std::string buf(len, '\0');
   if (len) mem_.read_bytes(static_cast<addr_t>(w[2]), len, buf.data());
   size_t done = 0;
@@ -203,7 +203,7 @@ int64_t semihosting_t::sys_read(const std::array<uint64_t, 8>& w) {
     return -1;
   }
   size_t len = static_cast<size_t>(w[3]);
-  if (len > kSramSize) throw address_error("SYS_READ: length outside SRAM");
+  if (len > mem_.max_window_size()) throw address_error("SYS_READ: length outside SRAM");
   std::string buf(len, '\0');
   size_t done = 0;
   while (done < len) {
@@ -378,8 +378,8 @@ semi_result_t semihosting_t::sys_exit(const std::array<uint64_t, 8>& w,
   // still all-zero: accept the request itself and commit it.  The re-arm just
   // cleared the block, so 0/0 cannot be a stale previous result; a non-zero
   // but mismatched block stays fatal (stale/corrupt commit).
-  uint64_t block_reason = mem_.read64(kSramBase + kExitBlockOff);
-  uint64_t block_code = mem_.read64(kSramBase + kExitBlockOff + 8);
+  uint64_t block_reason = mem_.read64(mem_.exit_block_addr());
+  uint64_t block_code = mem_.read64(mem_.exit_block_addr() + 8);
   bool unwritten = (block_reason == 0 && block_code == 0);
   if (!unwritten && (block_reason != reason || block_code != status)) {
     std::fprintf(stderr,
@@ -393,8 +393,8 @@ semi_result_t semihosting_t::sys_exit(const std::array<uint64_t, 8>& w,
     result.fatal = true;
     return result;
   }
-  mem_.write64(kSramBase + kExitBlockOff, reason);
-  mem_.write64(kSramBase + kExitBlockOff + 8, static_cast<uint64_t>(code));
+  mem_.write64(mem_.exit_block_addr(), reason);
+  mem_.write64(mem_.exit_block_addr() + 8, static_cast<uint64_t>(code));
   result.exited = true;
   result.exit_code = code;
   return result;

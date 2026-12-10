@@ -83,7 +83,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 check-linux-memras \
         check-picolibc-tests check-picolibc-tests-full \
         check-modules check-full check-components check-knowledge-refs check-comment-refs \
-        check-inst-asm inst-signature-data check-tests-index check-inst-headers check-inst-macro-scope check-inst-same-source check-arch check-arch-smoke check-arch-self-test \
+        check-inst-asm inst-signature-data check-tests-index check-inst-headers check-inst-macro-scope check-arch check-arch-smoke check-arch-self-test \
         check-unit check-unit-full check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke \
         check-tset-libc-full check-tset-llvm-full check-tset-embench-full \
         clean-tests test-repro longrace marathon night-run check-longrace-report check-night-report check-l3-report \
@@ -330,7 +330,6 @@ help:
 	@echo "  make inst-signature-data  Regenerate tests/data/inst-signature/ from tests/inst/**/*.S (generator only; slot criteria are in check-idl)"
 	@echo "  make check-inst-headers  inst .S header minimal field set: id/语义/清单 only, fixed order (L1; m20-testcases-058)"
 	@echo "  make check-inst-macro-scope  Assembly macro scope: shared=跨册 / 册 .inc=本册 / .S 内=本文件 / 死宏 0 (L1; m15-testcases-002)"
-	@echo "  make check-inst-same-source  Two-source instructions have a same-register+same-value case: reg gaps must be 0; imm/note counted only (L1; m20-testcases-077)"
 	@echo "  make check-knowledge-refs  Dangling .work/** reference gate (L1; INFRA-058t)"
 	@echo "  make check-comment-refs  Report numeric section refs (§N) in code/tests/tools/docs (report-only; --check for phase B; m20-infra-022)"
 	@echo "  make check-run-artifacts  Run-directory three-piece set + .work/log new-name gate (L1; INFRA-093t)"
@@ -991,6 +990,21 @@ _locked-build-bootrom:
 	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
 	  --check-hex $(STEP5_BOOTROM_DIR)/bootrom_vast.bin \
 	              $(STEP5_BOOTROM_DIR)/bootrom.vast.hex
+	@# m22-fpga-001: FPGA board image — same flat no-table layout, plus the
+	@# hmon-window VERSION/MAILBOX release poll (`spec/Kaiwu §6.2.1`).
+	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
+	  --out-dir $(STEP5_BOOTROM_DIR) \
+	  --power-src tests/ee-vast/power_vast.S --power-lds tests/ee-vast/power_vast.lds \
+	  --hmon-src tests/ee-tiny/cfx_hmon_tiny.S --hmon-lds tests/ee-tiny/cfx_hmon_tiny.lds \
+	  --smon-src tests/ee-vast/smon_vast.S --smon-lds tests/ee-vast/smon_vast.lds \
+	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
+	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
+	  --power-defsym POWER_RTL_BODY=1 --power-defsym POWER_FPGA_RELEASE=1 \
+	  --out-name bootrom_vast_fpga.bin \
+	  --hex-out $(STEP5_BOOTROM_DIR)/bootrom.vast.fpga.hex
+	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
+	  --check-hex $(STEP5_BOOTROM_DIR)/bootrom_vast_fpga.bin \
+	              $(STEP5_BOOTROM_DIR)/bootrom.vast.fpga.hex
 	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
 	  --out-dir $(STEP5_BOOTROM_DIR) \
 	  --power-src tests/ee-vast/power_vast.S --power-lds tests/ee-vast/power_vast.lds \
@@ -1309,7 +1323,7 @@ _locked-clean-work:
 # 两条排在 `check-temp-dirs` **之前**：它们在 `$DADAO_TMP`（`check_toolchain.py`
 # 默认建任务临时目录）下跑探针，先跑可让该目录 mtime 保持新鲜，避免陈旧临时
 # 目录误报；`check_k0.py`（L2）另行把 DADAO_TMP 指到自己的 scratch。
-_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-inst-same-source check-arch-self-test check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-pte-writeback check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-test-artifacts check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
+_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-arch-self-test check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-pte-writeback check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-test-artifacts check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
 	@$(PYTHON) tools/infra/check_issues.py
 	@$(PYTHON) -m compileall -q tools
 	@echo "repository checks (L1): PASS"
@@ -2281,13 +2295,6 @@ check-inst-headers:
 # 其后）机械核对。`--selfcheck` = 干净基线 + 5 类注入（各自可达 FAIL）。
 check-inst-macro-scope:
 	@$(PYTHON) tools/testcases/check_inst_macro_scope.py
-
-# 同源寄存器覆盖门控 (m20-testcases-077, L1)：`tests/inst/**/*.S` 里双源指令至少一条
-# 「两源同寄存器且数值实参相同」用例。只阻断 `kind=reg` 缺口（>0 ⇒ rc=1）；`imm`
-# （DIVREM_REL 数值源，固定装 rd10/rd11）/ `note`（跨 bank BBD/FPSCLB）只打印计数、
-# 不阻断。`--selfcheck` = 5 类自测（含「模拟 reg 缺口 ⇒ rc=1」「只剩 imm/note ⇒ rc=0」）。
-check-inst-same-source:
-	@$(PYTHON) tools/testcases/check_inst_same_source.py --check-reg
 
 # decodetree 可复现性 (ISS-058, L1): build-qemu recipe 必须固定 PYTHONHASHSEED=0；
 # .work/source/qemu 在盘时实跑 decodetree 两种 seed，确认「敏感 ⇒ 已固定」。

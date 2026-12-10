@@ -79,14 +79,15 @@ def signed64(value: int) -> int:
 
 
 class MockImage:
-    """256 KiB file image shared with the host process."""
+    """Flat file image shared with the host process (default 256 KiB)."""
 
-    def __init__(self, path: Path, big_endian: bool):
+    def __init__(self, path: Path, big_endian: bool, size: int = SRAM_SIZE):
         self.path = path
+        self.size = size
         path.parent.mkdir(parents=True, exist_ok=True)
         self.fmt = ">Q" if big_endian else "<Q"
         self.fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_TRUNC, 0o644)
-        os.ftruncate(self.fd, SRAM_SIZE)
+        os.ftruncate(self.fd, size)
 
     def close(self) -> None:
         os.close(self.fd)
@@ -809,6 +810,124 @@ def case_settle_probe(host: Path, work: Path, big: bool) -> None:
     image.close()
 
 
+def case_vast_profile(host: Path, work: Path, big: bool) -> None:
+    print("[case] Vast profile: hmon/smon windows, boundaries, load window")
+    del big
+    HMON = 0x0FFF_0000_0000
+    SMON = 0x0BFF_0000_0000
+    SIZE = 0x1_0000
+    d = work / "vast-profile"
+    d.mkdir(parents=True, exist_ok=True)
+
+    def img(name: str, base: int) -> MockImage:
+        path = d / name
+        if path.exists():
+            path.unlink()
+        path.write_bytes(b"")
+        # Create the file at the requested base by opening it normally: the
+        # mock transport's `base` is a host-side parameter, the file is flat.
+        return MockImage(path, True, SIZE)
+
+    # 1. hmon window is the default `--load` window: payload + VERSION +
+    #    MAILBOX land at hmon base, and the VERSION read uses that base.
+    image = img("hmon.img", HMON)
+    payload = d / "payload.bin"
+    payload.write_bytes(bytes(range(64)))
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{image.path}",
+                            f"--mock-base={HMON:#x}", f"--mock-size={SIZE:#x}",
+                            "--profile=vast", f"--load={payload}@0x2000",
+                            "--exit-after-release"], timeout=5.0)
+    blob = image.read(0, SIZE)
+    check("vast load rc", rc == 0, 0, rc)
+    check("vast payload at hmon+0x2000", blob[0x2000:0x2040] == bytes(range(64)),
+          "64 bytes", blob[0x2000:0x2040].hex()[:32] + "...")
+    check("vast VERSION=1 at hmon+0x0000", blob[0:8] == b"\x00" * 7 + b"\x01",
+          (b"\x00" * 7 + b"\x01").hex(), blob[0:8].hex())
+    check("vast MAILBOX magic at hmon+0x0100",
+          blob[0x100:0x108] == bytes.fromhex("dada00000000adad"),
+          "dada00000000adad", blob[0x100:0x108].hex())
+    image.close()
+
+    # 2. Window-boundary rejection: one byte past hmon -> rc=2, no transfer.
+    trace = d / "outside.trace"
+    trace.write_bytes(b"")
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{image.path}",
+                            f"--mock-base={HMON:#x}", f"--mock-size={SIZE:#x}",
+                            "--profile=vast", "--read=0x10000@8",
+                            f"--trace={trace}"], timeout=5.0)
+    check("vast outside hmon rc == 2", rc == 2, 2, rc)
+    check("vast outside hmon names the profile",
+          b"vast writable window" in err, True, err.decode("utf-8", "replace").strip())
+    check("vast outside hmon made no transfer", trace.stat().st_size == 0, 0,
+          trace.stat().st_size)
+
+    # 3. Exact boundary: [0xFFF8, 0x10000) is legal, [0xFFFC, +8) is not.
+    trace.write_bytes(b"")
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{image.path}",
+                            f"--mock-base={HMON:#x}", f"--mock-size={SIZE:#x}",
+                            "--profile=vast", "--read=0xfff8@8",
+                            f"--trace={trace}"], timeout=5.0)
+    check("vast last 8 bytes rc", rc == 0, 0, rc)
+    check("vast last 8 bytes read one line",
+          out.decode().count("READ ") == 1, 1, out.decode().strip())
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{image.path}",
+                            f"--mock-base={HMON:#x}", f"--mock-size={SIZE:#x}",
+                            "--profile=vast", "--read=0xfffc@8"], timeout=5.0)
+    check("vast crossing the end rc == 2", rc == 2, 2, rc)
+
+    # 4. smon is a writable window too; --window selects it explicitly.
+    smon = img("smon.img", SMON)
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{smon.path}",
+                            f"--mock-base={SMON:#x}", f"--mock-size={SIZE:#x}",
+                            "--profile=vast", "--window=smon", "--read=0x0@8"],
+                           timeout=5.0)
+    check("vast smon read rc", rc == 0, 0, rc)
+    check("vast smon READ base", f"READ {SMON:#x} 8 ".encode() in out, True,
+          out.decode().strip())
+    smon.close()
+
+    # 5. A window name the profile does not have is an explicit error.
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{image.path}",
+                            f"--mock-base={HMON:#x}", f"--mock-size={SIZE:#x}",
+                            "--profile=vast", "--window=umon", "--read=0x0@8"],
+                           timeout=5.0)
+    check("vast unknown window rc == 2", rc == 2, 2, rc)
+    check("vast unknown window names it", b"no window 'umon'" in err, True,
+          err.decode("utf-8", "replace").strip())
+
+    # 6. --wait-exit: committed EXIT_BLOCK -> one line; zero -> rc=3.
+    img = MockImage(d / "wait-exit.img", True, SIZE)
+    img.write(0x30, (0x20026).to_bytes(8, "big") + (0).to_bytes(8, "big"))
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{img.path}",
+                            f"--mock-base={HMON:#x}", f"--mock-size={SIZE:#x}",
+                            "--profile=vast", "--wait-exit=0x30@1000"],
+                           timeout=10.0)
+    lines = [ln for ln in out.decode().splitlines() if ln.startswith("EXITBLOCK ")]
+    check("vast wait-exit committed rc", rc == 0, 0, rc)
+    check("vast wait-exit line",
+          lines == ["EXITBLOCK " + "0000000000020026" + "0000000000000000"],
+          "one EXITBLOCK line", lines)
+    img.close()
+    zero = MockImage(d / "wait-exit-zero.img", True, SIZE)
+    t0 = time.monotonic()
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{zero.path}",
+                            f"--mock-base={HMON:#x}", f"--mock-size={SIZE:#x}",
+                            "--profile=vast", "--wait-exit=0x30@300"],
+                           timeout=10.0)
+    check("vast wait-exit zero rc == 3", rc == 3, 3, rc)
+    check("vast wait-exit zero waited >= 300 ms",
+          (time.monotonic() - t0) * 1000 >= 280, ">=280 ms",
+          round((time.monotonic() - t0) * 1000, 1))
+    zero.close()
+
+    # 7. Unknown profile must not silently fall back to Tiny.
+    rc, out, err = run_cmd([str(host), f"--transport=mock:{image.path}",
+                            "--profile=bogus", "--read=0x0@8"], timeout=5.0)
+    check("unknown profile rc == 2", rc == 2, 2, rc)
+    check("unknown profile names it", b"unknown profile 'bogus'" in err, True,
+          err.decode("utf-8", "replace").strip())
+
+
 CASES = {
     "rearm": lambda h, w, b: case_rearm(h, w, b),
     "exit-block-missing": lambda h, w, b: case_exit_block_missing(h, w, b),
@@ -826,6 +945,7 @@ CASES = {
     "sram-probe": lambda h, w, b: case_sram_probe(h, w, b),
     "uart-open-fail": lambda h, w, b: case_uart_open_fail(h, w, b),
     "uart-desync": lambda h, w, b: case_uart_desync(h, w, b),
+    "vast-profile": lambda h, w, b: case_vast_profile(h, w, b),
 }
 
 

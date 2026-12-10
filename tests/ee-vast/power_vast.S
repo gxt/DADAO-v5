@@ -24,6 +24,15 @@
 	.equ	POWER_RTL_BODY, 0
 	.endif
 
+@@ m22-fpga-001: the FPGA board has no simulator loader, so the power stage
+@@ owns the Tiny release handshake (`spec/Kaiwu §6.2.1`): wait for the hmon
+@@ mode-SRAM `VERSION == 1` and `MAILBOX == 0xDADA_0000_0000_ADAD` before
+@@ copying the hmon flat segment over them.  QEMU/gem5 and the chipyard
+@@ simulation image keep POWER_FPGA_RELEASE = 0 and stay byte-identical.
+	.ifndef	POWER_FPGA_RELEASE
+	.equ	POWER_FPGA_RELEASE, 0
+	.endif
+
 @@ Build-time segment constants (spec/Kaiwu §6.1).  The builder injects the
 @@ computed values; the defaults keep a standalone assemble/link buildable.
 	.ifndef	HMON_OFF
@@ -59,6 +68,23 @@
 _start:
 	@@ power has no stack requirement, but the handoff contract sets rbsp.
 	set.rb rb1, SP
+
+	.if POWER_FPGA_RELEASE
+	@@ Board release handshake: the host writes the payload at hmon `+0x2000`
+	@@ first, then VERSION/MAILBOX at `+0x0000`/`+0x0100`; a satisfied poll
+	@@ means the image is complete.  The hmon copy below overwrites these
+	@@ words (they are dead after release).
+	set.rb	rb4, HMON_BASE
+	set.rd	rd20, 0x0000000000000001
+	set.rd	rd25, 0xdada00000000adad
+power_wait:
+	ld.o	rd6, [rb4, 0x0000]
+	cmp.uo	rd9, rd6, rd20
+	br.nz	{rd9}?, [rb0, power_wait]
+	ld.o	rd6, [rb4, 0x0100]
+	cmp.uo	rd9, rd6, rd25
+	br.nz	{rd9}?, [rb0, power_wait]
+	.endif
 
 	.if POWER_MARK
 	@@ K1 stage marker (ISS-left-011): SYS_WRITE0 with a PA pointer into this

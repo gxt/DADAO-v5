@@ -34,12 +34,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-fpga-001 | 2026-12-09 08:02 | 8–16 h | Vast FPGA 平台铺路：WumingVastFPGAConfig + 壳 + TSI + 板级 runner；最小 ELF 上板冒烟，不验 cfx 语义 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-fpga-001 | 2026-12-10 09:25 | Vast FPGA 平台铺路：withDcache=false 出 50 MHz bit（WNS +1.427）+ 板上冒烟 PASS；平台先上板 |
 | m22-testcases-001 | 2026-12-09 17:02 | BootROM 无表生成链：objcopy flat + 8 字节对齐 + defsym 段常量；power/hmon/smon 与三平台回归 |
 | m22-spec-001 | 2026-12-09 15:01 | BootROM 去 image index table：Tiny/Vast flat 段、8 字节对齐、偏移/大小构建期写入代码（spec+ADR） |
 | m22-integ-001 | 2026-12-09 07:41 | Gewu cfx 六列盘点：72 行 57/13/2；Vast 板级 10 项全缺、cfx61 无 RTL 载体；缺口 G1–G9 |

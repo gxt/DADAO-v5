@@ -81,6 +81,16 @@ def md5(blob: bytes) -> str:
     return hashlib.md5(blob).hexdigest()
 
 
+def profile_args(profile: str = "tiny", window: str | None = None) -> str:
+    """Host CLI flags that select a profile/window (empty for Tiny)."""
+    if profile not in ("tiny", "vast"):
+        raise SetupError(f"unknown board profile {profile!r}")
+    args = "" if profile == "tiny" else f"--profile={profile} "
+    if window:
+        args += f"--window={window} "
+    return args
+
+
 class SetupError(RuntimeError):
     pass
 
@@ -227,7 +237,8 @@ class Board:
 
     def settle(self, host: str, tty: str, baud: int, timeout_ms: int,
                settle_timeout_ms: int = 120000,
-               settle_interval_ms: int = 20) -> float:
+               settle_interval_ms: int = 20,
+               profile: str = "tiny", window: str | None = None) -> float:
         """Probe the TSI link after a bitstream program; return elapsed ms.
 
         Replaces the old fixed sleep: the host polls one read (VERSION) until
@@ -235,7 +246,8 @@ class Board:
         transport failure (DESYNC); the caller may re-program.
         """
         res = self.run(
-            f"{host} --transport=uart:{tty}:{baud} --settle-probe=0x0@8 "
+            f"{host} {profile_args(profile, window)}--transport=uart:{tty}:{baud} "
+            f"--settle-probe=0x0@8 "
             f"--settle-timeout-ms={settle_timeout_ms} "
             f"--settle-interval-ms={settle_interval_ms} "
             f"--uart-timeout-ms={min(timeout_ms, 500)}",
@@ -255,8 +267,10 @@ class Board:
         raise DesyncError("settle probe returned no SETTLE line")
 
     def clear_tohost(self, host: str, tty: str, baud: int,
-                     timeout_ms: int) -> subprocess.CompletedProcess:
-        return self.run(f"{host} --transport=uart:{tty}:{baud} "
+                     timeout_ms: int, profile: str = "tiny",
+                     window: str | None = None) -> subprocess.CompletedProcess:
+        return self.run(f"{host} {profile_args(profile, window)}"
+                        f"--transport=uart:{tty}:{baud} "
                         f"--write=zero8.bin@0x110 --write=zero8.bin@0x118 "
                         f"--uart-timeout-ms={timeout_ms}")
 
@@ -267,8 +281,10 @@ class Board:
                   timeout=20)
 
     def probe_version(self, host: str, tty: str, baud: int, timeout_ms: int,
-                      expect_zero: bool = True) -> bytes:
-        res = self.run(f"{host} --transport=uart:{tty}:{baud} "
+                      expect_zero: bool = True, profile: str = "tiny",
+                      window: str | None = None) -> bytes:
+        res = self.run(f"{host} {profile_args(profile, window)}"
+                       f"--transport=uart:{tty}:{baud} "
                        f"--read=0x0@8 --uart-timeout-ms={timeout_ms}")
         if res.returncode != 0:
             raise desync_from(res.stderr)
@@ -281,16 +297,26 @@ class Board:
         return data
 
     def load(self, host: str, tty: str, baud: int, image: str, timeout_ms: int,
-             proc_timeout_s: int, rearm: bool = False):
+             proc_timeout_s: int, rearm: bool = False,
+             profile: str = "tiny", window: str | None = None,
+             exit_after_release: bool = False, offset: int = 0x2000,
+             wait_exit_off: int | None = None, wait_exit_ms: int = 0):
         extra = "--rearm " if rearm else ""
-        return self.run_timed(f"{host} --transport=uart:{tty}:{baud} "
-                              f"{extra}"
-                              f"--load={shlex.quote(image)}@0x2000 "
+        exit_flag = "--exit-after-release " if exit_after_release else ""
+        wait = (f"--wait-exit=0x{wait_exit_off:x}@{wait_exit_ms} "
+                if wait_exit_off is not None else "")
+        return self.run_timed(f"{host} {profile_args(profile, window)}"
+                              f"--transport=uart:{tty}:{baud} "
+                              f"{extra}{exit_flag}"
+                              f"--load={shlex.quote(image)}@0x{offset:x} "
+                              f"{wait}"
                               f"--uart-timeout-ms={timeout_ms}", proc_timeout_s)
 
     def read_sram(self, host: str, tty: str, baud: int, offset: int, length: int,
-                  timeout_ms: int, proc_timeout_s: int) -> bytes:
-        res = self.run_timed(f"{host} --transport=uart:{tty}:{baud} "
+                  timeout_ms: int, proc_timeout_s: int,
+                  profile: str = "tiny", window: str | None = None) -> bytes:
+        res = self.run_timed(f"{host} {profile_args(profile, window)}"
+                             f"--transport=uart:{tty}:{baud} "
                              f"--read=0x{offset:x}@{length} --uart-timeout-ms={timeout_ms}",
                              proc_timeout_s)
         if res.returncode != 0:

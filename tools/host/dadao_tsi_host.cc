@@ -26,9 +26,6 @@
 
 namespace {
 
-constexpr uint64_t kToHostAddr = dadao::kSramBase + dadao::kToHostOff;
-constexpr uint64_t kFromHostAddr = dadao::kSramBase + dadao::kFromHostOff;
-
 struct load_spec_t {
   std::string path;
   uint64_t offset;
@@ -44,7 +41,10 @@ void usage(FILE* out) {
       out,
       "usage: dadao_tsi_host --transport=<spec> [options]\n"
       "\n"
-      "  --transport=mock:<file>      256 KiB flat file image (tests)\n"
+      "  --profile=<tiny|vast>        writable-window profile (default tiny)\n"
+      "  --window=<name>              profile window used for load/read/write\n"
+      "                               (vast: smon|hmon; default hmon)\n"
+      "  --transport=mock:<file>      flat file image (tests; see --mock-base/-size)\n"
       "  --transport=uart:<tty>:<baud> TSI over testchipip UART\n"
       "  --load=<file>@<offset>       write payload at SRAM_BASE+offset and\n"
       "                               release (repeatable; 0x or decimal)\n"
@@ -57,6 +57,10 @@ void usage(FILE* out) {
       "                               'SETTLE <ms> <hex>' and continue\n"
       "  --settle-timeout-ms=<n>      settle probe deadline (default 120000)\n"
       "  --settle-interval-ms=<n>     sleep between settle attempts (default 20)\n"
+      "  --wait-exit=<off>@<ms>       after release, poll 16 B at window+off\n"
+      "                               until the first 8 B are non-zero; print\n"
+      "                               'EXITBLOCK <reason> <code>' and exit 0\n"
+      "                               (timeout exits 3)\n"
       "  --write=<file>@<offset>      raw SRAM write at SRAM_BASE+offset, no\n"
       "                               release (repeatable; 4-byte aligned)\n"
       "  --read=<offset>@<len>        read len bytes from SRAM_BASE+offset and\n"
@@ -64,6 +68,8 @@ void usage(FILE* out) {
       "                               (4-byte aligned; repeatable)\n"
       "  --trace=<file>               log TSI reads/writes (R/W addr len)\n"
       "  --uart-timeout-ms=<n>        per-word UART timeout (default 10000)\n"
+      "  --mock-base=<addr>           mock transport base (default Tiny SRAM)\n"
+      "  --mock-size=<n>              mock transport size (default 256 KiB)\n"
       "  --allow-system               enable SYS_SYSTEM (documented risk)\n"
       "  --exit-after-release         load + VERSION + MAILBOX, then exit 0\n"
       "  -h, --help                   show this help\n"
@@ -107,14 +113,19 @@ read_spec_t parse_read(const std::string& arg) {
   return read_spec_t{offset, static_cast<size_t>(len)};
 }
 
-void check_range(uint64_t offset, size_t len, const char* option) {
-  // Bounds-check the offset before adding kSramBase so a wrapping offset can
-  // never land back inside the SRAM.
-  if (offset > dadao::kSramSize || len > dadao::kSramSize - offset) {
+void check_range(const dadao::machine_profile_t& profile, uint64_t offset,
+                 size_t len, const char* option) {
+  // Bounds-check the offset before adding the window base so a wrapping
+  // offset can never land back inside a window.
+  if (offset > profile.size() || len > profile.size() - offset) {
     throw dadao::address_error(std::string(option) + ": " +
                                std::to_string(len) + " bytes at offset " +
-                               std::to_string(offset) +
-                               " is outside the Tiny SRAM (no transfer started)");
+                               std::to_string(offset) + " is outside " +
+                               (profile.name == "tiny"
+                                    ? std::string("the Tiny SRAM (no transfer started)")
+                                    : (profile.name + " writable window(s): " +
+                                       profile.windows_text() +
+                                       " (no transfer started)")));
   }
   if ((offset % 4) != 0 || (len % 4) != 0) {
     throw std::runtime_error(std::string(option) +
@@ -140,9 +151,9 @@ void release_hart(dadao::dadao_memif_t& mem) {
   // The magic 0xDADA_0000_0000_ADAD is big-endian bytes
   // DA DA 00 00 00 00 AD AD: high half 0xDADA0000 at +0x100, low half
   // 0x0000ADAD at +0x104.  Low half is committed first, high half last.
-  mem.write64(dadao::kSramBase + dadao::kVersionOff, 1);
-  mem.write32(dadao::kSramBase + dadao::kMailboxOff + 4, 0x0000ADADu);
-  mem.write32(dadao::kSramBase + dadao::kMailboxOff, 0xDADA0000u);
+  mem.write64(mem.version_addr(), 1);
+  mem.write32(mem.mailbox_addr() + 4, 0x0000ADADu);
+  mem.write32(mem.mailbox_addr(), 0xDADA0000u);
 }
 
 // Multi-release (re-arm) state reset, spec/Kaiwu §5.5/§6.2.1: a session may
@@ -156,13 +167,13 @@ void release_hart(dadao::dadao_memif_t& mem) {
 // is only a handful of instructions, so it reaches the revoke-wait loop before
 // the payload can overwrite the image it is still executing.
 void clear_rearm_state(dadao::dadao_memif_t& mem) {
-  mem.write64(dadao::kSramBase + dadao::kExitBlockOff, 0);
-  mem.write64(dadao::kSramBase + dadao::kExitBlockOff + 8, 0);
-  mem.write64(kToHostAddr, 0);
-  mem.write64(kFromHostAddr, 0);
-  mem.write64(dadao::kSramBase + dadao::kVersionOff, 0);
-  mem.write64(dadao::kSramBase + dadao::kMailboxOff, 0);
-  if (mem.read64(dadao::kSramBase + dadao::kMailboxOff) != 0) {
+  mem.write64(mem.exit_block_addr(), 0);
+  mem.write64(mem.exit_block_addr() + 8, 0);
+  mem.write64(mem.tohost_addr(), 0);
+  mem.write64(mem.fromhost_addr(), 0);
+  mem.write64(mem.version_addr(), 0);
+  mem.write64(mem.mailbox_addr(), 0);
+  if (mem.read64(mem.mailbox_addr()) != 0) {
     throw std::runtime_error("--rearm: MAILBOX clear did not stick");
   }
 }
@@ -172,9 +183,10 @@ void clear_rearm_state(dadao::dadao_memif_t& mem) {
 // interval; the transport is reopened after every failed attempt so a
 // half-received word cannot wedge the next probe.
 int settle_probe(const std::string& transport_spec,
-                 const dadao::transport_options& options, uint64_t offset,
+                 const dadao::transport_options& options,
+                 const dadao::machine_profile_t& profile, uint64_t offset,
                  size_t len, int timeout_ms, int interval_ms) {
-  check_range(offset, len, "--settle-probe");
+  check_range(profile, offset, len, "--settle-probe");
   auto start = std::chrono::steady_clock::now();
   auto deadline = start + std::chrono::milliseconds(timeout_ms);
   std::vector<uint8_t> data(len);
@@ -186,8 +198,8 @@ int settle_probe(const std::string& transport_spec,
       // next probe (m19-chipyard-022).
       std::unique_ptr<dadao::tsi_transport_t> transport =
           dadao::make_transport(transport_spec, options);
-      dadao::dadao_memif_t memif(*transport);
-      memif.read_bytes(dadao::kSramBase + offset, len, data.data());
+      dadao::dadao_memif_t memif(*transport, profile);
+      memif.read_bytes(profile.base() + offset, len, data.data());
     } catch (const std::exception& e) {
       last_error = e.what();
       if (std::chrono::steady_clock::now() >= deadline) {
@@ -217,7 +229,7 @@ int settle_probe(const std::string& transport_spec,
 // without clearing still exits normally.
 void wait_fromhost_cleared(dadao::dadao_memif_t& mem) {
   auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-  while (mem.read64(kFromHostAddr) != 0) {
+  while (mem.read64(mem.fromhost_addr()) != 0) {
     if (std::chrono::steady_clock::now() >= deadline) {
       std::fprintf(stderr,
                    "dadao_tsi_host: warning: fromhost still set 2 s after "
@@ -228,8 +240,60 @@ void wait_fromhost_cleared(dadao::dadao_memif_t& mem) {
   }
 }
 
+// m22-fpga-001: Vast board smoke.  The guest commits EXIT_BLOCK (reason at
+// window + off, code at +8; the first word is the validity commit) and then
+// spins.  Poll it with reopen-per-attempt, like the settle probe: a tty that
+// was re-enumerated or a half frame must not wedge the next attempt.
+int wait_exit_block(const std::string& transport_spec,
+                    const dadao::transport_options& options,
+                    const dadao::machine_profile_t& profile, uint64_t offset,
+                    int timeout_ms, int interval_ms) {
+  check_range(profile, offset, 16, "--wait-exit");
+  auto start = std::chrono::steady_clock::now();
+  auto deadline = start + std::chrono::milliseconds(timeout_ms);
+  std::string last_error = "no attempt";
+  std::array<uint8_t, 16> block{};
+  for (;;) {
+    try {
+      std::unique_ptr<dadao::tsi_transport_t> transport =
+          dadao::make_transport(transport_spec, options);
+      dadao::dadao_memif_t memif(*transport, profile);
+      memif.read_bytes(profile.base() + offset, block.size(), block.data());
+    } catch (const std::exception& e) {
+      last_error = e.what();
+      if (std::chrono::steady_clock::now() >= deadline) {
+        std::fprintf(stderr,
+                     "dadao_tsi_host: --wait-exit timed out after %d ms: %s\n",
+                     timeout_ms, last_error.c_str());
+        return 3;
+      }
+      ::usleep(static_cast<useconds_t>(interval_ms) * 1000);
+      continue;
+    }
+    bool committed = false;
+    for (size_t i = 0; i < 8; i++) {
+      if (block[i] != 0) committed = true;
+    }
+    if (committed) {
+      std::printf("EXITBLOCK ");
+      for (uint8_t b : block) std::printf("%02x", b);
+      std::printf("\n");
+      return 0;
+    }
+    if (std::chrono::steady_clock::now() >= deadline) {
+      std::fprintf(stderr,
+                   "dadao_tsi_host: --wait-exit: EXIT_BLOCK still zero after "
+                   "%d ms\n", timeout_ms);
+      return 3;
+    }
+    ::usleep(static_cast<useconds_t>(interval_ms) * 1000);
+  }
+}
+
 int run(int argc, char** argv) {
   std::string transport_spec;
+  std::string profile_name = "tiny";
+  std::string window_name;
   std::string trace_path;
   std::vector<load_spec_t> loads;
   std::vector<load_spec_t> writes;
@@ -240,6 +304,8 @@ int run(int argc, char** argv) {
   bool rearm = false;
   bool have_settle_probe = false;
   read_spec_t settle_probe_spec{0, 0};
+  bool have_wait_exit = false;
+  read_spec_t wait_exit_spec{0, 0};
   int settle_timeout_ms = 120000;
   int settle_interval_ms = 20;
 
@@ -258,6 +324,15 @@ int run(int argc, char** argv) {
       reads.push_back(parse_read(arg.substr(7)));
     } else if (arg.rfind("--trace=", 0) == 0) {
       trace_path = arg.substr(8);
+    } else if (arg.rfind("--profile=", 0) == 0) {
+      profile_name = arg.substr(10);
+    } else if (arg.rfind("--window=", 0) == 0) {
+      window_name = arg.substr(9);
+    } else if (arg.rfind("--mock-base=", 0) == 0) {
+      options.mock_base = parse_number(arg.substr(12), "--mock-base");
+    } else if (arg.rfind("--mock-size=", 0) == 0) {
+      options.mock_size = static_cast<size_t>(
+          parse_number(arg.substr(12), "--mock-size"));
     } else if (arg.rfind("--uart-timeout-ms=", 0) == 0) {
       options.uart_timeout_ms = static_cast<int>(
           parse_number(arg.substr(18), "--uart-timeout-ms"));
@@ -267,6 +342,9 @@ int run(int argc, char** argv) {
       exit_after_release = true;
     } else if (arg == "--rearm") {
       rearm = true;
+    } else if (arg.rfind("--wait-exit=", 0) == 0) {
+      wait_exit_spec = parse_read(arg.substr(12));
+      have_wait_exit = true;
     } else if (arg.rfind("--settle-probe=", 0) == 0) {
       settle_probe_spec = parse_read(arg.substr(15));
       have_settle_probe = true;
@@ -290,10 +368,19 @@ int run(int argc, char** argv) {
     return 2;
   }
 
+  dadao::machine_profile_t profile;
+  try {
+    profile = dadao::profile_by_name(profile_name);
+    if (!window_name.empty()) profile = dadao::with_window(profile, window_name);
+  } catch (const std::exception& e) {
+    std::fprintf(stderr, "dadao_tsi_host: %s\n", e.what());
+    return 2;
+  }
+
   if (have_settle_probe) {
-    int rc = settle_probe(transport_spec, options, settle_probe_spec.offset,
-                          settle_probe_spec.len, settle_timeout_ms,
-                          settle_interval_ms);
+    int rc = settle_probe(transport_spec, options, profile,
+                          settle_probe_spec.offset, settle_probe_spec.len,
+                          settle_timeout_ms, settle_interval_ms);
     if (rc != 0) return rc;
     // A pure settle probe (no work after it) is a complete operation.
     if (loads.empty() && writes.empty() && reads.empty() && !exit_after_release)
@@ -302,7 +389,7 @@ int run(int argc, char** argv) {
 
   std::unique_ptr<dadao::tsi_transport_t> transport =
       dadao::make_transport(transport_spec, options);
-  dadao::dadao_memif_t memif(*transport);
+  dadao::dadao_memif_t memif(*transport, profile);
 
   FILE* trace = nullptr;
   if (!trace_path.empty()) {
@@ -321,11 +408,14 @@ int run(int argc, char** argv) {
 
   for (const auto& load : loads) {
     std::vector<uint8_t> payload = read_file(load.path);
-    uint64_t addr = dadao::kSramBase + load.offset;
+    uint64_t addr = profile.base() + load.offset;
     if (!memif.in_sram(addr, payload.size())) {
       throw dadao::address_error("--load " + load.path + "@" +
                                  std::to_string(load.offset) +
-                                 " does not fit in the Tiny SRAM");
+                                 (profile.name == "tiny"
+                                      ? " does not fit in the Tiny SRAM"
+                                      : " does not fit in the " + profile.name +
+                                            " writable window"));
     }
     if (!payload.empty()) memif.write_bytes(addr, payload.size(), payload.data());
     std::fprintf(stderr, "dadao_tsi_host: loaded %zu bytes at 0x%llx\n",
@@ -333,8 +423,8 @@ int run(int argc, char** argv) {
   }
   for (const auto& write : writes) {
     std::vector<uint8_t> payload = read_file(write.path);
-    check_range(write.offset, payload.size(), "--write");
-    uint64_t addr = dadao::kSramBase + write.offset;
+    check_range(profile, write.offset, payload.size(), "--write");
+    uint64_t addr = profile.base() + write.offset;
     if (!payload.empty()) memif.write_bytes(addr, payload.size(), payload.data());
     std::fprintf(stderr, "dadao_tsi_host: wrote %zu bytes at 0x%llx\n",
                  payload.size(), static_cast<unsigned long long>(addr));
@@ -350,8 +440,8 @@ int run(int argc, char** argv) {
                  transport->describe().c_str());
   }
   for (const auto& read : reads) {
-    check_range(read.offset, read.len, "--read");
-    uint64_t addr = dadao::kSramBase + read.offset;
+    check_range(profile, read.offset, read.len, "--read");
+    uint64_t addr = profile.base() + read.offset;
     std::vector<uint8_t> data(read.len);
     memif.read_bytes(addr, read.len, data.data());
     std::printf("READ 0x%llx %zu ", static_cast<unsigned long long>(addr),
@@ -360,6 +450,16 @@ int run(int argc, char** argv) {
     std::printf("\n");
   }
   if (!reads.empty()) return 0;
+  // Vast board smoke: wait for the guest's EXIT_BLOCK commit instead of the
+  // Tiny tohost loop.  Only valid after a release (a --load) or with
+  // --exit-after-release; still allowed as a pure observer when the hart was
+  // already released by an earlier invocation.
+  if (have_wait_exit) {
+    return wait_exit_block(transport_spec, options, profile,
+                           wait_exit_spec.offset,
+                           static_cast<int>(wait_exit_spec.len),
+                           settle_interval_ms);
+  }
   // A standalone raw write is a complete operation; do not fall into the
   // semihosting poll loop (only --load / --exit-after-release release).
   if (!writes.empty() && loads.empty()) return 0;
@@ -370,7 +470,7 @@ int run(int argc, char** argv) {
   std::vector<std::string> cmdline(argv, argv + argc);
   dadao::semihosting_t semihosting(memif, allow_system, std::move(cmdline));
   while (true) {
-    uint64_t tohost = memif.read64(kToHostAddr);
+    uint64_t tohost = memif.read64(memif.tohost_addr());
     if (tohost == 0) {
       ::usleep(200);
       continue;
@@ -388,7 +488,7 @@ int run(int argc, char** argv) {
     if ((payload & 7) != 0 || !memif.in_sram(payload, 8 * 8)) {
       std::fprintf(stderr,
                    "dadao_tsi_host: tohost payload 0x%llx is not an 8-byte "
-                   "aligned 8-word block inside the Tiny SRAM; no transfer "
+                   "aligned 8-word block inside the writable SRAM window; no transfer "
                    "was started\n",
                    static_cast<unsigned long long>(payload));
       return 2;
@@ -415,7 +515,7 @@ int run(int argc, char** argv) {
                         (static_cast<uint64_t>(cmd) << 48) | 1ULL;
     for (size_t j = 0; j < 8; j++)
       reply[8 + j] = static_cast<uint8_t>(fromhost >> (56 - 8 * j));
-    memif.write_bytes(kToHostAddr, reply.size(), reply.data());
+    memif.write_bytes(memif.tohost_addr(), reply.size(), reply.data());
     if (result.exited) {
       // Wait until the guest has consumed the exit reply (it clears fromhost
       // in the tohost client) before the caller may start --rearm.

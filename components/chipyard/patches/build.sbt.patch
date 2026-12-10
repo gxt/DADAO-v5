@@ -1,8 +1,8 @@
 diff --git a/build.sbt b/build.sbt
-index f56621c..3a7340d 100644
+index f56621c..1a39c34 100644
 --- a/build.sbt
 +++ b/build.sbt
-@@ -163,6 +163,77 @@ lazy val rocketchip = freshProject("rocketchip", rocketChipDir)
+@@ -163,6 +163,80 @@ lazy val rocketchip = freshProject("rocketchip", rocketChipDir)
    )
  lazy val rocketLibDeps = (rocketchip / Keys.libraryDependencies)
  
@@ -46,7 +46,10 @@ index f56621c..3a7340d 100644
 +      val imgDir = (Compile / resourceManaged).value / "dadao" / "bootrom"
 +      Seq(
 +        ("bootrom.tiny.hex", "bootrom.tiny.img", 8 * 1024),
-+        ("bootrom.vast.hex", "bootrom.vast.img", 64 * 1024)
++        ("bootrom.vast.hex", "bootrom.vast.img", 64 * 1024),
++        // m22-fpga-001: the FPGA content file (same layout/protocol plus the
++        // board release poll); the simulation image above is untouched.
++        ("bootrom.vast.fpga.hex", "bootrom.vast.fpga.img", 64 * 1024)
 +      ).map { case (hexName, imgName, size) =>
 +        val hex = IO.read(hexDir / hexName)
 +        val bytes = Array.fill[Byte](size)(0)
@@ -80,7 +83,7 @@ index f56621c..3a7340d 100644
  
  // -- Chipyard-managed External Projects --
  
-@@ -180,6 +251,7 @@ lazy val chipyard = {
+@@ -180,6 +254,7 @@ lazy val chipyard = {
        testchipip, rocketchip, boom, rocketchip_blocks, rocketchip_inclusive_cache,
        icenet, tracegen,
        constellation, barf, shuttle, rerocc,

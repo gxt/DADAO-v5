@@ -422,6 +422,12 @@
   - 摘要：**验证**：功能 57 PASS + 1 KNOWN-RED（`cfxtrap_deny_cfxperm`，与 base 同）；周期 21/21 +0；semihost 5/8；arch 4/4；`check_tiny_hmon` 306；`check-idl` 275/275。100M **−0.868**/TNS −520.210（050 −1.289；post-place −0.812 vs 050 −0.847；**050+048 pre-047 树，047+048 合并实测见 `m21-chipyard-023`**）、`d_cfxHa→entryPrevCfxR/R` **0 条**（046 54 @−0.891）；50M **+2.998**/TNS 0（050 +2.072）。可达 FAIL：重加捕获使能 ⇒ static 红；强制 escape 覆盖 ⇒ `escape_ciii_cfx` 红（rc=−2、0 B）→ 还原重建回绿；046 基线报告族 54 ⇒ `check.py` 红。
   - 执行者：engineer
 
+## M22
+
+- **2026-12-09 `m22-fpga-001`**
+  - 摘要：**Kaiwu-Vast FPGA 平台（配置 + BootROM 内容 + 板级壳）**。`WumingVastBaseConfig` 参数化 `withPaRam`/`bootROMImage`（默认保持 `WumingVastConfig` 逐字节不变）；`WumingCoreParams` 新增 `withDcache = true`，FPGA 配置传 `false`（不实例化 D-cache，I-cache 与 cfx5 寄存器面保留；PTW/核数据直连数据端口，D 侧维护 no-op，cache 阵列留 cfx5 阶段）。新增 `WumingVastFPGAConfig`：50 MHz + UART-TSI(115200)，`withPaRam = false` 去掉 1 GiB PA RAM（九个核内 SRAM 保留），板上翻译窗口关闭。FPGA BootROM 内容新增 `bootrom.vast.fpga.hex`（与 `m22-testcases-001` 的 flat 无表布局相同，加 hmon `+0x0000/+0x0100` 的 VERSION/MAILBOX 放核轮询，`POWER_FPGA_RELEASE=1`），`build.sbt` 解码；ROM 本体仍是 `DadaoSparseBootROM`/`SparseTLROM`（Vast/Tiny 同路径）。宿主 `dadao_tsi_host` 增加 `--profile=tiny|vast`/`--window`/`--mock-base/-size`/`--wait-exit`；板级新增 `fpga/genesys2/top_genesys2_vast.v` 与 `build.sh --top`。仿真 `WumingVastConfig`/`WumingTinyConfig` 生成物逐字节不变。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**

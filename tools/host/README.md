@@ -26,7 +26,13 @@ tools/host/build.sh
 dadao_tsi_host --transport=mock:<file> [options]
 dadao_tsi_host --transport=uart:<tty>:<baud> [options]
 
-  --load=<file>@<offset>   装载 payload 到 SRAM_BASE+offset 并放核（可重复）
+  --profile=<tiny|vast>    可写窗口 profile（默认 tiny）；
+                           vast = smon/hmon 两个 64 KiB mode SRAM
+  --window=<name>          profile 内用于 --load/--read/--write 的窗口
+                           （vast: smon|hmon，默认 hmon）
+  --mock-base=<addr>       mock 传输的基址（测试；默认 Tiny SRAM 基址）
+  --mock-size=<n>          mock 传输的大小（测试；默认 256 KiB）
+  --load=<file>@<offset>   装载 payload 到窗口基址+offset 并放核（可重复）
   --write=<file>@<offset>  原样写 SRAM_BASE+offset，不放核（可重复；4 字节对齐）
   --read=<offset>@<len>    读 SRAM_BASE+offset 的 len 字节，打印一行
                            `READ <绝对地址> <len> <hex>` 后退出 0
@@ -38,8 +44,12 @@ dadao_tsi_host --transport=uart:<tty>:<baud> [options]
   -h, --help
 ```
 
-`mock:<file>` 是一份 256 KiB 的平坦 SRAM 文件镜像（文件偏移 = TSI 地址 −
-`0xffff_ff00_0000`），供测试与无板验证。`uart:<tty>:<baud>` 是真实板上通道；
+profile 决定 host 的**可写窗口白名单**（见下「地址白名单」）与
+`--load/--read/--write` 的基址。`vast` 的默认窗口是 hmon（Vast 启动链把控制权
+交给 `hmon + 0x2000`）；`--window=smon` 选择另一个 64 KiB mode SRAM。
+
+`mock:<file>` 是一份平坦窗口镜像（文件偏移 = TSI 地址 − `--mock-base`），
+默认基址 = Tiny 主 SRAM `0xffff_ff00_0000`、默认 256 KiB，供测试与无板验证。`uart:<tty>:<baud>` 是真实板上通道；
 Genesys2 上板流程 `fpga/genesys2/uart_bringup.sh` 用 `--read` 连续读
 `VERSION`、用 `--write` + `--read` 做写-读回（≥256 B），并用 SRAM 外地址触发
 白名单拒绝（`--trace` 为空证明没有发起事务）。
@@ -93,9 +103,13 @@ guest 以 `fromhost != 0` 判断完成。
 
 ## 地址白名单
 
-`dadao_memif_t` 对**每一次** TSI 读写检查
-`[0xffff_ff00_0000, 0xffff_ff04_0000)`；BootROM、hmon SRAM、CLINT/PLIC 等一律
-抛错，工具 rc≠0，且不发起该次传输。`tohost` 的 payload 越界时在读参数块之前
+`dadao_memif_t` 对**每一次** TSI 读写按 profile 检查可写窗口：
+
+- `tiny`：`[0xffff_ff00_0000, 0xffff_ff04_0000)`（256 KiB 主 SRAM）；
+- `vast`：smon `[0x0bff_0000_0000, +64 KiB)`、hmon `[0x0fff_0000_0000, +64 KiB)`。
+
+BootROM、其它 cfx 内部窗口与 CLINT/PLIC 一律抛错，工具 rc≠0，且不发起该次
+传输（`--trace` 为空）。`tohost` 的 payload 越界时在读参数块之前
 就失败（参数块本身也必须是 SRAM 内 8 字节对齐的 8 字块）。
 
 ## 放核顺序
