@@ -43,12 +43,14 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m23-userland-004 | 4–8 h | 最小工具集（make/bash/coreutils 等）+ 可再分发基准入 rootfs |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-llvm-001 | 2026-12-10 20:30 | 4–8 h | llvm-readelf 显式显示名 DADAO + Buildroot 同步 + 门控 |
+| m23-llvm-001 | 2026-12-10 20:30 | 4–8 h | llvm-readelf 显式显示名 DADAO + Buildroot 同步 |
+| m23-userland-005 | 2026-12-10 21:21 | 4–8 h | perl/python3 交叉编译可行性验证（不入主线） |
 | m23-gem5-003 | 2026-12-10 17:49 | 8–16 h | gem5 FS Vast 多次 exec / 大读 PTWFAULT（QEMU 无） |
 
 ## 已验证
