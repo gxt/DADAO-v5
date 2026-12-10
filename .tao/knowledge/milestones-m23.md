@@ -43,6 +43,8 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m23-llvm-005 | 1–2 h | DADAO 后端补 LOG10/LOG2 f128 libcall |
+| m23-userland-007 | 2–4 h | 撤掉 -fno-builtin-log* workaround 并重建验证 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
