@@ -346,3 +346,15 @@ cases:
       hmon: "hmon/hypv 的同界多源/覆盖由 arch-pmem-001 覆盖；本 case 补 hypv→user 的 pending 跨模式与双掩码，H 面重复"
       smon: "supv 的单源 DMA 投递由 arch-pmem-002 覆盖；同界多源跨源的跨模式面只定义 U 实例"
 
+
+  arch-hmon-001:
+    modes: [hmon]
+    reasons:
+      smon: "step5 BootROM 只在 hypv 交付 body；cfx_hmon 的专有面（cg15 rc2/cg3）只在 hypv 访问，supv 故障走未装载的 cfx_smon"
+      umon: "body 需读写 RAM（签名区/故障记录槽）；step5 页表 HSJU=0xC（U=0）⇒ user 不可访存"
+
+  arch-hmon-002:
+    modes: [hmon]
+    reasons:
+      smon: "本 case 逐条触发同步异常（CFXREG）；step5 链在 supv/user 下没有同步异常处理程序，只能在 hypv 跑"
+      umon: "同上；user 不可访存（step5 页表 HSJU=0xC）"

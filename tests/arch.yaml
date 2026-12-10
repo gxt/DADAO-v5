@@ -374,6 +374,29 @@
   requires:
   - qemu
 
+# cfx_hmon 基础用例（m22-testcases-003）：载体 `arch/hmon/check_hmon.py`，
+# body 走 env 机制（`arch/hmon/hmon{,_reject}.body.S` + `common/env-hmon`），
+# QEMU 与 gem5 同一份源码；RTL 承载 `arch/hmon/check_hmon_rtl.py`（同一 case、
+# 同一槽序与 `hmon_oracle.py` 期望）。001 = cfx_hmon 寄存器面 / hypv 向量 /
+# 保存-跳转 / 四类同步 mask（27 槽）；002 = 保留 rc 与 RO 写的 `CFXREG`
+# 拒绝面（12 槽）。只 hmon/hypv（排除原因见 `tests/arch/modes.yaml`）。
+- id: arch-hmon-001
+  file: arch/hmon/check_hmon.py
+  kind: driver
+  profiles:
+  - vast
+  level: full
+  requires:
+  - qemu
+- id: arch-hmon-002
+  file: arch/hmon/check_hmon.py
+  kind: driver
+  profiles:
+  - vast
+  level: full
+  requires:
+  - qemu
+
 # cfx_time 基础用例（m16-chipyard-023）：载体 `arch/time/check_time.py`，
 # body 走 env 机制（`arch/time/time{,_reject}.body.S` + `common/env-{hmon,smon,umon}`），
 # QEMU 与 gem5 同一份源码；RTL 承载 `arch/time/check_time_rtl.py`（同一 case、

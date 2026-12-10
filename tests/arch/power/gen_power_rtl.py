@@ -277,6 +277,10 @@ def render_power_action(name: str) -> str:
 # ---------------------------------------------------------------------------
 BOARD_EXIT_REASON = 0x20026
 BOARD_ABORT_CODE = 126
+# 停核用例先写「已执行到停核写」标记，供宿主在超时后独立读回（reviewer F2：
+# 没有 EXIT_BLOCK 也可能只是载荷没跑；标记 + 无提交才证明核执行到停核写后停住）。
+BOARD_HALT_MARK = 0x48414C544D41524B   # "HALTMARK"
+BOARD_HALT_OFF = 0x0BF8                # hmon SRAM 代码窗口尾部（数据页 0xC00 之前）
 
 
 def _board_head(case_note: str) -> list:
@@ -370,6 +374,10 @@ def render_board_action(name: str, semihost: bool = False) -> str:
         "\tset.rb rb20, HMON_DATA_BASE",
         "\tset.rb rb21, abort",
         "\tst.o rb21, [rb20, HMON_FRAME_RETURN]",
+        "\tset.rb rb16, HMON_BASE + %#x\t@@ 停核写之前落标记（宿主超时后回读）"
+        % BOARD_HALT_OFF,
+        "\tset.rd rd5, 0x%016x" % BOARD_HALT_MARK,
+        "\tst.o rd5, [rb16, 0]",
         "\tset.rd rd6, %#x" % value,
         "\tcfx2rc cfx_power, cg8, rc1, rd6\t@@ %s" % name,
         "\tjump [rb0, abort]\t@@ 未停核 ⇒ fail-closed",

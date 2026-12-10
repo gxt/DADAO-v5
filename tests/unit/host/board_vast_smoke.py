@@ -110,7 +110,7 @@ def run_case(board, cfg, *, image: str, expect_exit: int,
                                       f"dead: {exc}")
                 return {"status": "TIMEOUT", "attempts": attempt,
                         "program_log": program_log, "settle_ms": settle_ms,
-                        "desync_events": desync_events,
+                        "desync_events": desync_events, "raw_exitblock": "",
                         "error": "EXIT_BLOCK still zero after "
                                  f"{cfg['case_timeout_s']}s"}
             if load.returncode != 0:
@@ -135,7 +135,7 @@ def run_case(board, cfg, *, image: str, expect_exit: int,
                 setattr(board, "programmed", False)
                 return {"status": "TIMEOUT", "attempts": attempt,
                         "program_log": program_log, "settle_ms": settle_ms,
-                        "desync_events": desync_events,
+                        "desync_events": desync_events, "raw_exitblock": line,
                         "error": "EXIT_BLOCK reason is still zero"}
             sig = b""
             if expect_sig is not None:
@@ -163,6 +163,7 @@ def run_case(board, cfg, *, image: str, expect_exit: int,
                     "program_log": program_log, "settle_ms": settle_ms,
                     "exit": exit_code, "want_exit": expect_exit,
                     "sig": sig, "desync_events": desync_events,
+                    "raw_exitblock": line,
                     "error": detail}
         except DesyncError as exc:
             setattr(board, "programmed", False)

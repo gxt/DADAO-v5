@@ -1,0 +1,64 @@
+# tests/arch/hmon/expected.yaml — `cfx_hmon`（cfxha 3）用例的签名流登记
+# （`m22-testcases-003`）。
+#
+# **登记，不是判据**：期望值的唯一真源是 `tests/arch/hmon/hmon_oracle.py` 的
+# 现场派生（`spec/DADAO-12` §3.4–§3.8/§4.4、`spec/Kaiwu`、`contract-see`）；
+# 本文件的 `signature` 由 QEMU 驱动与 RTL 承载的 `--selfcheck`/`--self-test`
+# 与派生值**双向**核对，`run_arch.py --self-test` 另做结构校验。两者不符即红
+# （不许单侧手改）。
+#
+# 槽里只有**契约常量**与探针算出的**静态谓词**；保存-跳转的 `cause_info`
+# 是触发指令（`cfx2rd cfx_hmon, cg3, rc4, rd6`）的编码字，由
+# `contracts/opcodes.yaml` 的 `cfx2rd_crrr_cfx` 现场派生。
+schema: 1
+cases:
+  - id: arch-hmon-001
+    carrier: arch/hmon/check_hmon.py
+    checks:
+      - label: face
+        note: >-
+          cfx_id = 3；cg6 块 0（hmon 自持 64 KiB SRAM）desc/start/size/attr；
+          块 1/块 15 空（desc = 0）
+        signature: [0x3, 0x3, 0x3ff00000000, 0x10000, 0x7, 0x0, 0x0]
+      - label: regs
+        note: >-
+          cg3 rc15 hypv 向量落在 hmon SRAM 窗口内（step5/RTL 固件把它写在窗口内，
+          其初值=SRAM 起始）；cg3 rc14 = 3；cg3 rc12 deleg 全 1；
+          cg15 rc2 async_intr_mask 全 1
+        signature: [0x1, 0x3, 0xffffffffffffffff, 0xffffffffffffffff]
+      - label: scratch
+        note: cg7 rc63 / rc62 暂存寄存器写后回读（N ∈ 2..16 ⇒ 窗口覆盖）
+        signature: [0xa5c35a3cc3a53c5a, 0x5a3cc3a53c5aa5c3]
+      - label: vector
+        note: >-
+          cg3 rc15 写 0x0fff_0000_2003 ⇒ 读回低 2 位清零；写回原值后读回差 = 0
+        signature: [0xfff00002000, 0x0]
+      - label: savejump
+        note: >-
+          受控 CFXREG（读 cg3 rc4 保留 rc）进入 hmon 向量：cg4 rc4 = CFXREG、
+          cg4 rc0 = hypv、cg4 rc3 归一化到故障指令、cg4 rc5 = 触发指令字、
+          cg7 rc3/rc5 各 +1
+        signature: [0x4, 0x3, 0x0, 0x7a0c3106, 0x1, 0x1]
+      - label: masks
+        note: >-
+          cg3 rc0 初值（hmon 自身 0x7FFF_FFFF_FFFF_FFF7）；rc0..rc3 四类同步 mask
+          写哨兵后读回；写回规范初值后 cg3 rc2 读回同一初值
+        signature: [0x7ffffffffffffff7,
+                    0xf1e2d3c4b5a6900, 0x1e2d3c4b5a697800,
+                    0x2d3c4b5a69788700, 0x3c4b5a6978879600,
+                    0x7ffffffffffffff7]
+
+  - id: arch-hmon-002
+    carrier: arch/hmon/check_hmon.py
+    checks:
+      - label: face
+        note: cfx_id（对照）
+        signature: [0x3]
+      - label: reject
+        note: >-
+          cg3 rc4/rc13/rc16、cg4 rc6、cg4 rc0 写、cg5 rc4、cg6 rc0 写、
+          cg7 rc7、cg15 rc3、cg8 rc1 ⇒ CFXREG（cause_id = 1<<2）
+        signature: [0x4, 0x4, 0x4, 0x4, 0x4, 0x4, 0x4, 0x4, 0x4, 0x4]
+      - label: face_after
+        note: 被拒的访问没有改变 cfx_id
+        signature: [0x3]

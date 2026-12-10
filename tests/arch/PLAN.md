@@ -137,6 +137,10 @@ python3 tests/arch/run_arch.py \
 
 ## 7. Tiny hmon 迁出 arch（方案，不执行）
 
+> **注（`m22-testcases-003`）**：Tiny hmon 已迁至 `tests/unit/gem5/tiny_hmon/`；
+> `arch-hmon-001/002` 现由**Vast cfx3** 用例使用（`tests/arch/hmon/`），与本节
+> 的历史条目无关。
+
 现状冲突：`tests/arch.yaml` 的 `arch-hmon-001`（`tests/arch/hmon/tiny_hmon.S`）跑 gem5
 **Tiny FS**，与 arch 只 Vast 冲突。
 
