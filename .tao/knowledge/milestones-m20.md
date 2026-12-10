@@ -21,13 +21,13 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m20-llvm-012 | 2–4 h | DADAO f128 libcall 缺口（ceil/nearbyint 未注册；等短回归结束再派） |
-| m20-chipyard-021 | 4–8 h | WumingSemi responder 在 GET_CMDLINE 后弄坏客态参数块（3 例；等短回归结束再派） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m20-llvm-012 | 2026-12-10 07:40 | 2–4 h | DADAO f128 libcall 缺口（`CEIL_F128`/`NEARBYINT_F128` 未注册） |
+| m20-chipyard-021 | 2026-12-10 07:40 | 4–8 h | WumingSemi responder 在 `GET_CMDLINE` 后弄坏客态参数块（3 例） |
 
 ## 已验证
 
