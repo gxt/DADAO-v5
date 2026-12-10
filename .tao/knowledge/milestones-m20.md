@@ -26,12 +26,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-gem5-029 | 2026-12-10 18:10 | 1–2 h | gem5 SE 补 `setuid/setgid` 族（ISS-m20-803；busybox 真实可用） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-gem5-029 | 2026-12-10 19:18 | SE 补 `setuid/setgid/setres*/setgroups`（qemu oracle；busybox sh/echo 与 qemu 逐字节一致） |
 | m20-chipyard-021 | 2026-12-10 11:40 | hmon 共享客户端补 `DADAO_SEMIHOST_OUTPUT_BLOCK`（0x16/0x30 按 ABI 传 rb16 地址）+ 三份 BootROM hex 重出 |
 | m20-llvm-012 | 2026-12-10 11:33 | 注册 5 条 f128 libcall（ceill/nearbyintl/fminl/fmaxl/modfl）+ lit/E2E；Tiny RAM 上限的 3 例结构性 EXCLUDED |
 | m20-gem5-028 | 2026-12-10 04:15 | 线程切换清空 `curMacroStaticInst`（修 m21-gem5-001 引入的 SE fork 宏操作跨线程；popen/spawn/fcntl 回绿） |

@@ -1,13 +1,15 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..dcf1a2b
+index 0000000..d4ba1c5
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,7506 @@
+@@ -0,0 +1,7658 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
 +#include <fcntl.h>
++#include <grp.h>
++#include <limits.h>
 +#include <netinet/in.h>
 +#include <poll.h>
 +#include <sys/resource.h>
@@ -122,6 +124,14 @@ index 0000000..dcf1a2b
 +constexpr uint64_t SysGetegid = 177;
 +constexpr uint64_t SysGettid = 178;
 +constexpr uint64_t SysSysinfo = 179;
++// Credentials (GEM5-029t).  The numbers are the locked asm-generic rows
++// (musl arch/dadao/bits/syscall.h.in and qemu linux-user/dadao/syscall.tbl).
++constexpr uint64_t SysSetgid = 144;
++constexpr uint64_t SysSetuid = 146;
++constexpr uint64_t SysSetresuid = 147;
++constexpr uint64_t SysSetresgid = 149;
++constexpr uint64_t SysGetgroups = 158;
++constexpr uint64_t SysSetgroups = 159;
 +constexpr uint64_t SysBrk = 214;
 +constexpr uint64_t SysMunmap = 215;
 +constexpr uint64_t SysMremap = 216;
@@ -4736,6 +4746,114 @@ index 0000000..dcf1a2b
 +    return 0;
 +}
 +
++// --- Credentials (GEM5-029t) ---------------------------------------------
++//
++// qemu-user is the semantic oracle for the SE workload: its setuid/setgid/
++// setres* arms are get_errno(::setuid(...)) and friends (linux-user/syscall.c),
++// and the getuid family above already answers with ::getuid().  Forwarding the
++// set side to the host keeps the guest view identical to qemu-user's on the
++// same machine -- including EPERM when the simulator does not own the requested
++// id.  The static musl busybox path only re-selects the current ids
++// (setgid(getgid())/setuid(getuid())), which a non-root host performs as a
++// no-op.  (Running gem5 itself as root would let a guest really change the
++// simulator process credentials; qemu-user has exactly the same property.)
++
++RegVal
++doSetuid(uint64_t uid)
++{
++    if (::setuid(static_cast<uid_t>(static_cast<uint32_t>(uid))) < 0)
++        return static_cast<RegVal>(-errno);
++    return 0;
++}
++
++RegVal
++doSetgid(uint64_t gid)
++{
++    if (::setgid(static_cast<gid_t>(static_cast<uint32_t>(gid))) < 0)
++        return static_cast<RegVal>(-errno);
++    return 0;
++}
++
++RegVal
++doSetresuid(uint64_t ruid, uint64_t euid, uint64_t suid)
++{
++    if (::setresuid(static_cast<uid_t>(static_cast<uint32_t>(ruid)),
++                    static_cast<uid_t>(static_cast<uint32_t>(euid)),
++                    static_cast<uid_t>(static_cast<uint32_t>(suid))) < 0)
++        return static_cast<RegVal>(-errno);
++    return 0;
++}
++
++RegVal
++doSetresgid(uint64_t rgid, uint64_t egid, uint64_t sgid)
++{
++    if (::setresgid(static_cast<gid_t>(static_cast<uint32_t>(rgid)),
++                    static_cast<gid_t>(static_cast<uint32_t>(egid)),
++                    static_cast<gid_t>(static_cast<uint32_t>(sgid))) < 0)
++        return static_cast<RegVal>(-errno);
++    return 0;
++}
++
++/** qemu-user's size window for the group-list calls: it rejects anything
++ *  outside [0, NGROUPS_MAX] before touching guest memory, whereas the host
++ *  kernel checks permissions/pointers in a different order.  qemu is the
++ *  oracle, so the SE arms use the same window. */
++bool
++validGroupsCount(int64_t count)
++{
++    return count >= 0 && count <= NGROUPS_MAX;
++}
++
++/** getgroups(2).  The list is a big-endian 32-bit gid array; the host call
++ *  happens before the guest copy, exactly like qemu's lock_user order. */
++RegVal
++doGetgroups(ThreadContext *tc, uint64_t size, Addr list)
++{
++    const int64_t count = static_cast<int32_t>(size);
++    if (!validGroupsCount(count))
++        return static_cast<RegVal>(-EINVAL);
++    if (count == 0) {
++        const int n = ::getgroups(0, nullptr);
++        return n < 0 ? static_cast<RegVal>(-errno) : static_cast<RegVal>(n);
++    }
++    std::vector<gid_t> gids(static_cast<size_t>(count));
++    const int n = ::getgroups(static_cast<int>(count), gids.data());
++    if (n < 0)
++        return static_cast<RegVal>(-errno);
++    std::vector<uint8_t> raw(static_cast<size_t>(n) * 4);
++    for (int i = 0; i < n; ++i)
++        writeBigEndian32(raw.data() + 4 * i, static_cast<uint32_t>(gids[i]));
++    if (!writeGuestBlob(tc, list, raw.data(), raw.size()))
++        return static_cast<RegVal>(-EFAULT);
++    return static_cast<RegVal>(n);
++}
++
++/** setgroups(2).  The guest list is read before the host call (qemu's
++ *  lock_user(VERIFY_READ) order), so an unreadable list is EFAULT rather than
++ *  the host's EPERM. */
++RegVal
++doSetgroups(ThreadContext *tc, uint64_t size, Addr list)
++{
++    const int64_t count = static_cast<int32_t>(size);
++    if (!validGroupsCount(count))
++        return static_cast<RegVal>(-EINVAL);
++    std::vector<gid_t> gids;
++    const gid_t *data = nullptr;
++    if (count > 0) {
++        std::vector<uint8_t> raw(static_cast<size_t>(count) * 4);
++        if (!readGuestBlob(tc, list, raw.data(), raw.size()))
++            return static_cast<RegVal>(-EFAULT);
++        gids.resize(static_cast<size_t>(count));
++        for (int64_t i = 0; i < count; ++i)
++            gids[static_cast<size_t>(i)] =
++                static_cast<gid_t>(readBigEndian32(raw.data() + 4 * i));
++        data = gids.data();
++    }
++    if (::setgroups(static_cast<int>(count), data) < 0)
++        return static_cast<RegVal>(-errno);
++    return 0;
++}
++
 +/** The multi-process registry (defined with the syscall surface below): the
 + *  first image loaded becomes the simulation's main process. */
 +void adoptAsMainProcess(DadaoISA::Process *process);
@@ -6935,6 +7053,40 @@ index 0000000..dcf1a2b
 +
 +      case SysGetegid: {
 +        result = ::getegid();
++        break;
++      }
++
++      // Credentials (GEM5-029t).  The identity is the host's (the getuid
++      // family above); qemu-user forwards the set side to the host syscalls,
++      // so SE does the same and the guest sees qemu's answers (EPERM for an
++      // id the simulator does not own, EINVAL for an invalid id).
++      case SysSetuid: {
++        result = doSetuid(args[0]);
++        break;
++      }
++
++      case SysSetgid: {
++        result = doSetgid(args[0]);
++        break;
++      }
++
++      case SysSetresuid: {
++        result = doSetresuid(args[0], args[1], args[2]);
++        break;
++      }
++
++      case SysSetresgid: {
++        result = doSetresgid(args[0], args[1], args[2]);
++        break;
++      }
++
++      case SysGetgroups: {
++        result = doGetgroups(tc, args[0], args[1]);
++        break;
++      }
++
++      case SysSetgroups: {
++        result = doSetgroups(tc, args[0], args[1]);
 +        break;
 +      }
 +

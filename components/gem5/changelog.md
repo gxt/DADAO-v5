@@ -459,6 +459,11 @@
   - 摘要：**验证**：`make check-gem5-decode`（私有源根）rc=0，`gen_decode_table --check` 无 drift，断言 `263/391/30/2` 不变；`check-patch-tree`（私有源根）0 problem、`--source-state gem5` OK（content=OK）、`check-index-blobs` 全量 365 个 new-file 补丁 OK、`check-component-changelog` PASS。
   - 执行者：engineer
 
+- **2026-12-10 `m20-gem5-029`**
+  - 摘要：**SE 补齐 DADAO 凭据族 `setgid`(144)/`setuid`(146)/`setresuid`(147)/`setresgid`(149)/`getgroups`(158)/`setgroups`(159)（asm-generic 号，与 qemu dadao `syscall.tbl`、musl `bits/syscall.h.in` 同）**。`src/arch/dadao/se_workload.cc` 新增 `doSetuid`/`doSetgid`/`doSetresuid`/`doSetresgid`/`doGetgroups`/`doSetgroups` 与六个 dispatch 臂：set 侧转发宿主调用（与 qemu-user 同 oracle，非当前 id ⇒ `EPERM`、非法 id `-1` ⇒ `EINVAL`，`setres*` 的 `-1` 槽为「不改」），getgroups/setgroups 的列表是 32 位大端 gid 数组、尺寸窗口/读写顺序照 qemu（`>NGROUPS_MAX` ⇒ `EINVAL`，setgroups 先读 guest 列表 ⇒ 坏指针 `EFAULT` 先于宿主 `EPERM`）。静态 musl busybox（`CONFIG_FEATURE_SUID`）的 `setgid(getgid())`/`setuid(getuid())` 降权路径因此可用。补丁 1 份改（`se_workload.cc`），`make_patch.py` 重导出（1 written / 119 unchanged），`series` 120 不变。
+  - 摘要：**验证**：同一静态探针（`setuid/setgid/setresuid/setresgid` 的当前值/0/-1、`getgroups(0,NULL)`、`getgroups(n,buf)`/`n-1`、`getgroups(-1/1,NULL)`、`getgroups(n,(gid_t*)1)`、`setgroups(0,NULL)`/`setgroups(1,&gid)`）在 qemu-user、gem5-SE、宿主 x86-64 oracle 三侧逐行一致（含 errno，24 行含身份自检）；qemu-only 边界探针（`getgroups`/`setgroups` 的 `>NGROUPS_MAX`、负尺寸、`NULL`/坏指针）gem5 与 qemu 6/6 一致（宿主内核检查次序不同，故不进三方差分）；`busybox sh -c 'echo hi'` 与 `busybox echo hi` 在 gem5-SE 下 rc=0、stdout 与 qemu 逐字节同（`hi`），`sim.log` 无 `not implemented`；libc-test `functional/{popen,spawn,fcntl}` qemu 3/3、gem5-SE 3/3（028 回归不复发）。注入（setuid/setgid 臂改回 fatal）⇒ gem5 rc=1、探针与 busybox 均红而 qemu 仍绿；`cp`+md5 还原重建 ⇒ 回绿；`check-patch-tree`、`--source-state gem5`、`check-component-changelog`、`check-syscall-abi`（私有源根 86/86）、`check-knowledge-refs` 均 rc=0。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**

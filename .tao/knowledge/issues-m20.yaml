@@ -2936,7 +2936,9 @@
   scope:
   - gem5
   milestone: M20
-  status: open
+  status: closed
+  closed_in: M20
+  resolved_by: m20-gem5-029（2026-12-10：补 setuid/setgid/setresuid/setresgid/setgroups/getgroups，语义以 qemu 实测为 oracle；busybox sh/echo 在 gem5 SE 下与 qemu 逐字节一致）
   title: >-
     【P3】gem5 SE 未实现 DADAO `setgid`(144)/`setuid`(146) 一族：静态 musl busybox
     （`CONFIG_FEATURE_SUID=y`）启动即调用二者 ⇒ `gem5 fatal`，`echo`/`sh` 均不可用。
