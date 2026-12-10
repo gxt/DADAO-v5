@@ -160,6 +160,21 @@ def default_sim(repo_root):
     return abspath(repo_root, os.path.join(DEFAULT_CHIPYARD_ROOT, DEFAULT_SIM))
 
 
+def loadmem_plusarg(sim):
+    """Which plusarg the RTL `WumingLoadMem` must be fed through.
+
+    Kaiwu-Vast's PA RAM is now an AXI4 `ExtMem` port backed by the harness
+    `SimDRAM`, whose own fesvr loader listens on `+loadmem=`.  A Vast test ELF
+    still carries core-internal mode-SRAM segments (hmon/smon) that fesvr
+    cannot address, so the tile loader takes its image through
+    `+wuming_loadmem=` (which the C++ model gives precedence over `+loadmem=`,
+    `m22-chipyard-002`).  Tiny has no `SimDRAM`, so its historical `+loadmem=`
+    command line stays byte-identical.
+    """
+    return ("+wuming_loadmem=" if "WumingVast" in os.path.basename(str(sim))
+            else "+loadmem=")
+
+
 def default_env(repo_root):
     """``LD_LIBRARY_PATH`` the harness binary was linked against.
 
@@ -310,7 +325,7 @@ def run(elf, outdir, *, sim, timeout, max_cycles=DEFAULT_MAX_CYCLES,
         # (m16-gem5-005 finding 3); any other position is dropped by the
         # harness's argument parser.
         cmd.append("+verbose")
-    cmd += ["+loadmem=%s" % elf,
+    cmd += [loadmem_plusarg(sim) + "%s" % elf,
             "+semiout=%s" % semiout, "+max-cycles=%s" % max_cycles]
     if cmdline:
         cmd.append("+semicmdline=%s" % cmdline)

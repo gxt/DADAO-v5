@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..07b5499
+index 0000000..eb51f8a
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,603 @@
+@@ -0,0 +1,617 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -37,7 +37,7 @@ index 0000000..07b5499
 +
 +import org.chipsalliance.cde.config.Config
 +import freechips.rocketchip.devices.tilelink.BootROMLocated
-+import freechips.rocketchip.subsystem.{CoherenceManagerWrapper, ControlBusKey, ExtMem, MBUS, MasterPortParams, MemoryPortParams, PeripheryBusKey, SubsystemBankedCoherenceKey}
++import freechips.rocketchip.subsystem.{CoherenceManagerWrapper, ControlBusKey, ExtMem, MBUS, MasterPortParams, MemoryBusKey, MemoryPortParams, PeripheryBusKey, SubsystemBankedCoherenceKey}
 +import freechips.rocketchip.devices.tilelink.{CLINTKey, PLICKey}
 +import testchipip.boot.TileResetCtrlKey
 +import chipyard.clocking.ChipyardPRCIControlKey
@@ -358,15 +358,27 @@ index 0000000..07b5499
 +class WithDadaoVastAddressMap(withPaRam: Boolean = true) extends Config((site, here, up) => {
 +  case BootROMLocated(x) => up(BootROMLocated(x), site).map(_.copy(appendDTB = false))
 +
-+  // m16-chipyard-007: PA RAM behind the page tables (`spec/Kaiwu「核内地址空间划分（测试机约定）」`).
++  // m22-chipyard-002: PA RAM is the SoC's AXI4 external-memory port, the same
++  // shape as Rocket (`ExtMem` -> `TLToAXI4` -> top-level `MEM_AXI4`).  The
++  // harness binds `WithBlackBoxSimMem`'s `SimDRAM` to it in simulation; the
++  // FPGA backend (MIG) is `m22-fpga-002`.  The address/extent contract is
++  // unchanged: PA `[0, 1 GiB)` (spec/Kaiwu, `WumingVastParams.paRamBase/Size`).
 +  //
-+  // It is a TileLink slave port on the memory bus, like the core-internal
-+  // SRAMs — *not* an AXI4 `ExtMem` + harness `SimDRAM`.  Reasons: the DADAO
-+  // machine has no host-side DRAM loader (its images are streamed by the tile's
-+  // own loader, and fesvr's `load_elf` refuses a non-RISC-V ELF), and the
-+  // TL slave keeps the whole machine on one bus with one address space (the
-+  // walker, the loader and the core all reach PA RAM the same way).
-+  case ExtMem => None
++  // `withPaRam = false` is the FPGA platform before its DDR backend exists
++  // (`m22-fpga-001`): 1 GiB cannot live in fabric, and an AXI port with no
++  // consumer would have to be tied off on the board.  The core's translated
++  // window then stays closed (`CFXMEM`).
++  //
++  // The port keeps the MBUS data width and 4 AXI ID bits.  All MBUS masters
++  // (fetch, data, PTW, pmem DMA, host loader, semihosting) share the tile's
++  // single `requestFifo` client, so one AXI ID would suffice; 4 matches
++  // Rocket's default and leaves room for the Ethernet client (`m22-fpga-002`
++  // owns the DDR width/clock crossing).
++  case ExtMem => if (withPaRam) Some(MemoryPortParams(MasterPortParams(
++      base = WumingVastAddressMap.paRamBase,
++      size = WumingVastAddressMap.paRamSize,
++      beatBytes = site(MemoryBusKey).beatBytes,
++      idBits = 4), 1, None)) else None
 +  case ExtTLMem => None
 +
 +  // The RISC-V CLINT/PLIC and the inclusive LLC's control device sit inside PA
@@ -446,27 +458,18 @@ index 0000000..07b5499
 +      base = WumingVastAddressMap.powerBase,
 +      size = WumingVastAddressMap.powerSize,
 +      busWhere = MBUS, banks = 1, subBanks = 1,
-+      name = "kaiwu-vast-power-sram", dtsEnabled = false),
-+    // PA RAM: the translated memory window (`[0, 1 GiB)`, `spec/Kaiwu「核内地址空间划分（测试机约定）」`).
-+    // A TLRAM slave is address space; the backing store is the simulator's
-+    // sparse heap, so untouched pages cost nothing.
-+    //
-+    // `withPaRam = false` is the FPGA platform (`m22-fpga-001`): 1 GiB of
-+    // on-chip TLRAM cannot be synthesised, and the board has no DDR backend
-+    // yet.  The core's translated window then stays closed (`CFXMEM`).
-+    ) ++ (if (withPaRam) Seq(
-+    BankedScratchpadParams(
-+      base = WumingVastAddressMap.paRamBase,
-+      size = WumingVastAddressMap.paRamSize,
-+      busWhere = MBUS, banks = 1, subBanks = 1,
-+      name = "kaiwu-vast-pa-ram", dtsEnabled = false)) else Nil)
++      name = "kaiwu-vast-power-sram", dtsEnabled = false))
++  // m22-chipyard-002: PA RAM is no longer a `kaiwu-vast-pa-ram` TL slave — it
++  // is the AXI4 `ExtMem` port above (`MEM_AXI4`).  The nine core-internal
++  // cfx SRAMs stay on the MBUS; `withPaRam = false` (FPGA) simply has no
++  // tenth device and no external port.
 +})
 +
 +/** Kaiwu-Vast: one `wuming` tile with the memory window translated.
 +  *
-+  * `withPaRam` is true for every simulation profile.  The FPGA platform
-+  * (`m22-fpga-001`) passes false: 1 GiB of on-chip TLRAM cannot be
-+  * synthesised and the board has no DDR backend yet. */
++  * `withPaRam` is true for every simulation profile (PA RAM is the `ExtMem`
++  * AXI4 port).  The FPGA platform (`m22-fpga-001`) passes false: 1 GiB cannot
++  * live in fabric and the board has no DDR backend yet (`m22-fpga-002`). */
 +class WumingVastBaseConfig(
 +    withPaRam: Boolean,
 +    bootROMImage: String = WumingVastAddressMap.bootROMImage, withDcache: Boolean = true) extends Config(
@@ -478,12 +481,23 @@ index 0000000..07b5499
 +  new chipyard.iobinders.WithWumingCeaseSuccess ++
 +  new chipyard.harness.WithTraceGenSuccess ++
 +  new WithDadaoVastAddressMap(withPaRam) ++
-+  // No inclusive LLC: the DADAO machine keeps no coherence state (its only
-+  // client is the core, no caches yet) and the LLC's control device would sit
-+  // at 0x0201_0000, inside PA RAM.  A broadcast manager keeps the TileLink
-+  // subsystem legal without adding a coherence cache (`m16-chipyard-009/010`
-+  // bring the DADAO's own caches).
-+  new chipyard.config.WithBroadcastManager ++
++  // m22-chipyard-002: the simulation profile (PA RAM = AXI4 ExtMem/SimDRAM)
++  // uses Rocket's inclusive LLC as the coherence root.  The broadcast manager
++  // that `m16-chipyard-007` chose for the TileLink PA-RAM slave does not
++  // tolerate the AXI4 memory port's responses: its inner TLMonitor raises
++  // "'D' channel acknowledged for nothing inflight" (a ReleaseAck with no C)
++  // on the first ExtMem write.  The LLC is the stock Rocket topology and needs
++  // no control device (`ctrlAddr = None`): its default at 0x0201_0000 is
++  // inside PA RAM and the DADAO machine never touches it.
++  //
++  // The FPGA profile (`withPaRam = false`, `m22-fpga-001`) keeps the
++  // bufferless broadcast root: it has no ExtMem port yet, and dropping the
++  // 512 KiB LLC is what keeps the board's BRAM budget.  `m22-fpga-002` brings
++  // the DDR backend and revisits this choice.
++  (if (withPaRam)
++     new freechips.rocketchip.subsystem.WithInclusiveCache(ctrlAddr = None)
++   else
++     new chipyard.config.WithBroadcastManager) ++
 +  // testchipip's boot-address register (0x1000) has no meaning on a machine
 +  // with a fixed entry, and it would sit inside PA RAM.
 +  new testchipip.boot.WithNoBootAddrReg ++

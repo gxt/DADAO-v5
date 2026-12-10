@@ -199,7 +199,7 @@ def run_sim(sim: Path, elf: Path, work: Path, timeout: int) -> bytes:
     out = work / "semiout.bin"
     if out.exists():
         out.unlink()
-    cmd = [str(sim), "+permissive", "+verbose", "+loadmem=" + str(elf),
+    cmd = [str(sim), "+permissive", "+verbose", "+wuming_loadmem=" + str(elf),
            "+semiout=" + str(out), "+max-cycles=20000000"]
     proc = None
     try:

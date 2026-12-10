@@ -127,7 +127,7 @@ def run_case(case_id, mode, args, tools, work):
     if console.exists():
         console.unlink()
     cmd = [str(Path(args.sim).resolve()), "+permissive", "+verbose",
-           "+loadmem=" + str(elf), "+semiout=" + str(console),
+           "+wuming_loadmem=" + str(elf), "+semiout=" + str(console),
            "+max-cycles=8000000", "+permissive-off", "none"]
     # The harness carries the build machine's absolute RPATH; on a node the
     # conda libs live under the node checkout, so export LD_LIBRARY_PATH

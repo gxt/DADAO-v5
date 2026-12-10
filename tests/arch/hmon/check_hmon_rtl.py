@@ -140,7 +140,7 @@ def assemble(t, case_id, work, hfoot=0):
 def run_sim(sim, elf, work, timeout):
     out = work / (elf.stem + ".out")
     log = work / (elf.stem + ".log")
-    cmd = [str(sim), "+permissive", "+verbose", "+loadmem=" + str(elf),
+    cmd = [str(sim), "+permissive", "+verbose", "+wuming_loadmem=" + str(elf),
            "+semiout=" + str(out), "+max-cycles=%d" % MAX_CYCLES,
            "+permissive-off", "none"]
     rc, text = _run(cmd, timeout, cwd=str(work),

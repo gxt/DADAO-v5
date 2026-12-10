@@ -127,7 +127,7 @@ def run_case(args, tools, work):
     if console.exists():
         console.unlink()
     cmd = [str(Path(args.sim).resolve()), "+permissive", "+verbose",
-           "+loadmem=" + str(elf), "+semiout=" + str(console),
+           "+wuming_loadmem=" + str(elf), "+semiout=" + str(console),
            "+max-cycles=2000000", "+permissive-off", "none"]
     try:
         rc, out = _run(cmd, args.timeout, cwd=str(work),

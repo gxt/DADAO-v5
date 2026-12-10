@@ -293,7 +293,8 @@ def command(engine: str, machine: str, layout: str, elf: Path, out: Path, args) 
     sim = args.sim_vast if machine == "vast" else args.sim_tiny
     if not Path(sim).is_file():
         raise RunError("缺 chipyard 仿真器 %s（--sim-%s）" % (sim, machine))
-    return [str(sim), "+permissive", "+loadmem=" + str(elf),
+    loadarg = "+wuming_loadmem=" if machine == "vast" else "+loadmem="
+    return [str(sim), "+permissive", loadarg + str(elf),
             "+semiout=" + str(out),
             "+max-cycles=%d" % const["max_cycles"],
             "+permissive-off", "none"]

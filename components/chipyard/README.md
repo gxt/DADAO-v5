@@ -64,9 +64,9 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   ptw/cache/hart/pmem/uart/time/power 各 8 KiB（见 `WumingVastAddressMap` 常量表；
   `m20-chipyard-013` 删去 cfx0/umon 窗口，`0x03ff_0000_0000` 改按内存窗口 VA 处理）。
   **删除**了模型遗留的 8 MiB `kaiwu-vast-sram` 回归窗口与 `appEntry = 0xffffff010100`。
-- **`BankedScratchpadKey`**：9 个 SRAM + PA RAM（`kaiwu-vast-pa-ram`）共 10 个 TL 从端口，
-  全部 `dtsEnabled = false`（与旧 hmon/smon/pmem 口径一致；机器内存由测试侧运行布局描述，
-  DTS 不再有 `memory` 节点）。
+- **`BankedScratchpadKey`**：9 个核内 SRAM（`m22-chipyard-002` 起 PA RAM 不再是 TL 从端口，
+  见下节「Kaiwu-Vast ExtMem/SimDRAM」），全部 `dtsEnabled = false`（与旧 hmon/smon/pmem 口径一致；
+  机器内存由测试侧运行布局描述，DTS 不再有 `memory` 节点）。
 - **`+loadmem` 多窗口多入口**：`WumingLoadMemParams(windows, readOnly, paBase, paSize)`，
   `LoadWindow(base, size, entry)` 每个窗口带自己的固定入口。
   Vast 实参 = `windows [(smon, smon+0x2000), (hmon, hmon+0x2000)]`（`m20-chipyard-013` 起；
@@ -425,13 +425,48 @@ make check-patch-tree
 - **验证**：`tools/chipyard/excp/prevcfx.S` + `check_prevcfx.py`（判据现场从 `spec/DADAO-12` 解析 `CFXTRAP`/`CFXESC` 位号、从 `.tao/contracts/contract-see.md` 解析 Tiny 的 `cfx_power`/`cfx_hmon` 编号）——断言 `cg5 rc1` boot 值 = 63、RW 往返、hmon 帧 `escape` 回应用、应用再 `escape cfx_hmon` 判 `CFXESC`（cause_ip = 被拦 `escape` 的地址、到达次数 = 2）；同一 ELF 在 chipyard 与 QEMU 上 **48 B 逐字节相同**。`tests/inst/11-cfx` 的 `cfx2rd`/`cfx2rc`/`trap`/`fence` 4 个载体 chipyard↔QEMU 逐字节相同；注入 2 路（不保存 `rc1`、不恢复 `curCfx`）为真实重编后的红，`cp`+md5+`touch` 还原后回绿。
 - **既有差异（非本任务引入）**：`tests/inst/11-cfx/escape_ciii_cfx.S` 链例 12 把 hmon SRAM `+0xC0/+0xC8` 当"未调用/到达计数"哨兵，而本 profile 的 TLRAM 上电不为 0（实测 `+0xC8` = 随机值、QEMU = 0）⇒ 该链例在 chipyard 上结构性红；把两个槽显式清零的同一副本在 chipyard/QEMU 上 **96 B 逐字节全绿**（即语义已对齐，差别只在 SRAM 上电口径）。`tools/chipyard/excp/causeid.S` 自 `m15-testcases-007` 的宏层改造（故障链 + `__TEST_SECTIONS`）后**缺 `__TEST_SECTIONS` ⇒ 链接期 `undefined symbol: __fault_chain`**（与本次改动无关；该载体的 CFXREG 例已从 `cg5 rc1` 换成  明写 reserved 的 `cg5 rc63`）。`trap cfx_power` 仍报 ILLI（`tests/inst/11-cfx/trap_ciii_cfx.S` 已记 GAP），不在本任务范围。
 
+## Kaiwu-Vast ExtMem/SimDRAM（`m22-chipyard-002`）
+
+- **PA RAM = AXI4 `ExtMem`**（Rocket 同构）：`WithDadaoVastAddressMap` 设
+  `ExtMem = Some(MemoryPortParams(MasterPortParams(base = 0, size = 1 GiB,
+  beatBytes = MBUS.beatBytes, idBits = 4), nMemoryChannels = 1))`、`ExtTLMem = None`；
+  `BankedScratchpadKey` 只剩 9 个核内 SRAM，`kaiwu-vast-pa-ram` 删除。
+  `ChipyardSystem` 已有的 `CanHaveMasterAXI4MemPort` 生成 `TLToAXI4`，顶层端口为
+  `DigitalTop.mem_axi4_0_*` / `ChipTop.axi4_mem_0_*`（64 位数据、30 位地址、4 位 ID；
+  地址图 `0 - 0x4000_0000 ARWXC memory@0`）。`WumingVastParams.paRamBase/paRamSize`
+  契约不变（`[0, 1 GiB)`）。`withPaRam = false`（FPGA，`m22-fpga-001`）仍取
+  `ExtMem = None`，板级 MIG 由 `m22-fpga-002` 接入。
+- **一致性根换成 inclusive LLC**：`m16-chipyard-007` 为 TL 从端口选的
+  `WithBroadcastManager` 不能承受 AXI4 内存端口的响应——它的内层 `TLMonitor` 在第一条
+  ExtMem 写就报 `'D' channel acknowledged for nothing inflight`（无 C 的 ReleaseAck）。
+  仿真 profile（`withPaRam = true`）改用 Rocket 默认的 `WithInclusiveCache(ctrlAddr = None)`
+  （控制设备缺省地址 `0x0201_0000` 在 PA RAM 内，DADAO 从不用它）；FPGA profile 保持
+  broadcast 根（无 ExtMem 端口，且省 512 KiB LLC 的 BRAM）。核、PTW、pmem DMA、
+  宿主装载器与 semihosting 仍经同一个 tile 端口和 MBUS 汇聚到 `TLToAXI4`。
+- **仿真后端**：`AbstractConfig` 的 `WithBlackBoxSimMem` 自动把 `SimDRAM` 绑到
+  `AXI4MemPort`（`mems.conf` 1 GiB）。两个宿主装载器按地址域分工：
+  - `+wuming_loadmem=<elf>` → tile 的 `WumingLoadMem`（smon/hmon mode SRAM 窗口；
+    它优先于 `+loadmem=`，避免 stock fesvr 收到核内段）；
+  - `+loadmem=<pa-elf>` / `+loadmem_pa=<pa-elf>` + `+loadmem_be` → fesvr/`SimDRAM`
+    的 PA 装载（`+loadmem_pa` 是本件新增的 PA-only 入口，优先于 `+loadmem`）。
+  `SimDRAM.cc` 的 loadmem memif 现在**越界即拒绝**（段不落在 `[mem_base, +size)` ⇒
+  `[SimDRAM] ERROR: ... outside the memory window`、进程非零退出），不再做无界 `memcpy`。
+  `+loadmem_be` 走 `fpga/fesvr` 的大端 libfesvr（`m22-infra-001`）；不带 `_be` 时
+  `load_elf` 以大端/little 不匹配失败（可达 FAIL）。
+- **测试侧**：`chipyard_engine.run` 与所有 Vast RTL 直调脚本把 `+loadmem=` 换成
+  `+wuming_loadmem=`（Tiny 不变）；`run_arch` 的 Vast 代表集（ptw/pmem/hmon/time/cache/hart）
+  在 SimDRAM 后端 PASS；PA 页表/映射目标由 `WumingLoadMem` 经 TL 写入（与核同一个
+  `TLToAXI4` 路径），或由 `+loadmem_pa` 交给 fesvr 预先装入。
+- **Tiny 不变**：`WumingTinyConfig` 仍是 256 KiB SRAM + hmon SRAM、`ExtMem/ExtTLMem = None`、
+  `+loadmem=`/`WumingLoadMem` 与旧命令行逐字节一致。
+
 ## Kaiwu-Vast 的两级页表走查（`m16-chipyard-007`）
 
 - **条款**（`DADAO-12「超页的地址转换」–「异常检查优先级」`/`「cfx_ptw - page table walker」`，`contract-tlb` TLB-12…TLB-24/TLB-31…TLB-37）：`L1 = VA[41:29]`、`L2 = VA[28:16]`、页内 `VA[15:0]`（**64 KiB 页**）；`SP = 1` 的 L1 条目是 **512 MiB 超页**并在 L1 结束走查（`SPF` 按 `VA[28:26]` 选 64 MiB 片段）；PTE **8 字节大端**；页表访问一律用 PA，且只许落在 PA RAM / BootROM。子原因按 spec 顺序 **缺页 → 小页缺失 → HSJU → R/W/X**，位号只从 `gewu.GewuCauseId` 取（`ADR-0056`，核里没有第二份表）。
 - **形态**：新增 `WumingPtw.scala`（`WumingTile` 里每核一份，**只有 `useVM` 的机器实例化**）。走查器**借用核的数据端口**：核在 `sXlate` 里停住时数据口空闲，因此没有第三条 TileLink 客户端，也不需要地址图协商新端口。L1/L2 各一次 8 字节 `Get`；A/D 只用一次整拍 `Put`（原子 OR 后的 PTE）。
 - **A/D（本地 + 回写）**：每个访问侧一个直通槽（I/D 各一），槽里保存整条叶子 PTE。填充时 `A_local = PTE.A`、`D_local = PTE.D`、挂起位清零（**填充不产生回写**）；访问（命中与触发填充同样）在 `A_local = 0` 时置本地 A 与挂起位，store 另置 D。挂起位只在 **clean / flush / 槽替换**时以原子 OR 回写内存，`invalid` 不回写；回写被总线拒绝 ⇒ `CFXMEM [56] ADWBFAIL`，`cause_info` = **PTE 物理地址**，条目与挂起位保留。`cfx_ptw_tlb_control` 的编码校验在核里（scope=`11` 或 `range`+`size=0` ⇒ `CFXREG`，`TLB-24`），`none` 无条件 no-op（`TLB-22`）；命令在写指令上同步完成（`TLB-37`）。
 - **范围**：本任务只做到「走查 + 一个直通槽」，**不是** `008` 规定的 2×8 + 4 超页 I/D 表；每次访存仍是一次真实的两级走查（命中槽时省略），`008` 直接替换槽的组织。Vast 上**不发射投机预取**（投机取指不应触发走查），逐拍需求取指。
-- **地址图（Vast 物理半边）**：PA RAM `[0, 1 GiB)` 作为 **TileLink 从端口**挂在 MBUS（`BankedScratchpad`，`kaiwu-vast-pa-ram`）——不走 AXI4/`SimDRAM`：本机没有宿主 DRAM 装载路径（镜像由 tile 自己的装载器流入，fesvr 的 `load_elf` 也拒绝非 RISC-V ELF）。为把 `[0, 1 GiB)` 腾出来，RISC-V 的 CLINT/PLIC、inclusive LLC（换 `WithBroadcastManager`）、debug 模块、bus error device、UART、boot-addr 寄存器、PRCI/clock-gater、tile-reset 控制全部移出该窗口或按 profile 去掉（DADAO 核从不访问它们，只有自己的窗口能到总线）。**Tiny 的地址图一字未改**（同一份 `DadaoConfigs.scala` 里另立 `WithDadaoVastAddressMap`）。
+- **地址图（Vast 物理半边）**：PA RAM `[0, 1 GiB)` 作为 **TileLink 从端口**挂在 MBUS（`BankedScratchpad`，`kaiwu-vast-pa-ram`）——这是 `m16-chipyard-007` 当时的选择；**`m22-chipyard-002` 起改为 AXI4 `ExtMem` + `SimDRAM`（见上节）**，本段只保留历史背景。为把 `[0, 1 GiB)` 腾出来，RISC-V 的 CLINT/PLIC、inclusive LLC（当时换 `WithBroadcastManager`；m22 起仿真恢复 LLC）、debug 模块、bus error device、UART、boot-addr 寄存器、PRCI/clock-gater、tile-reset 控制全部移出该窗口或按 profile 去掉（DADAO 核从不访问它们，只有自己的窗口能到总线）。**Tiny 的地址图一字未改**（同一份 `DadaoConfigs.scala` 里另立 `WithDadaoVastAddressMap`）。
 - **装载器**：`+loadmem=` 的 PT_LOAD 落在**可装载窗口表**中的某一个窗口（Tiny 主 SRAM；Vast 的 smon/hmon mode SRAM）或 PA RAM，页表/映射目标因此能在核启动前由宿主装入；另有 `+wuming_loadmem=` 优先别名（给「`+loadmem` 同时会喂 stock SimDRAM」的机器用）。
 - **验证**：`tests/arch/ptw/ptw_walk.S`（+ `ptw_walk.lds`；`m16-chipyard-018` 由 `tools/chipyard/ptw/` 迁入）把 L1/L2/超页/故障表放在 PA 的固定地址，`gen_ptw_walk_tables.py` 是**几何与期望 PTE 值的单一真源**，`check_ptw_walk.py` 现场从 `contract-see` / `ADR-0056` 解析位号并与 `spec/DADAO-12「cg5 - 退出异常现场寄存器」` 互校（`--self-test` 19 条可达 FAIL）。判据：31 条 8 字节记录逐位相等 + 同一 PTE 上**恰好两次** A/D 回写（clean 各一次，值 A=1/D=0 与 A=1/D=1）。实测（同一 ELF）：走查 `VA = PA + 2 TiB` 普通页、512 MiB 超页两片段、经翻译取指；故障 `DGPTRAP`/`DSPTRAP`/`DSPFTRAP`/`DGPFTRAP`、`NHPERM`/`NWPERM`/`NXPERM`、`CFXREG` 逐条与 spec 一致。**`ADWBFAIL` 机器级不可达**（本机 PA RAM 全可写，`contract-tlb「门控建议（13 条 tests/arch 探针；本节只设计，不含实现）」` ⑦），由实现层注入覆盖：强制回写失败 ⇒ 报 `CFXMEM [56]` 且 `cause_info` = PTE PA；同一注入再加「静默丢弃」⇒ 判据红。
 - **Tiny 零增益**：`WumingPtw` 只在 `useVM` 时实例化，Tiny 的 FIRRTL 里 `WumingPtw` 出现 **0** 次；首册 38 个镜像在改前/改后 Tiny 二进制上**逐字节相同**。

@@ -1,8 +1,20 @@
 diff --git a/src/main/resources/testchipip/csrc/SimDRAM.cc b/src/main/resources/testchipip/csrc/SimDRAM.cc
-index 76f6d5d..5361a87 100644
+index 76f6d5d..1d84695 100644
 --- a/src/main/resources/testchipip/csrc/SimDRAM.cc
 +++ b/src/main/resources/testchipip/csrc/SimDRAM.cc
-@@ -9,6 +9,10 @@
+@@ -2,6 +2,11 @@
+ #include <svdpi.h>
+ #include <stdint.h>
+ #include <cassert>
++#include <cinttypes>
++#include <cstdio>
++#include <cstdlib>
++#include <exception>
++#include <string>
+ #include <sys/mman.h>
+ #include <fesvr/memif.h>
+ #include <fesvr/elfloader.h>
+@@ -9,8 +14,20 @@
  #include "mm_dramsim2.h"
  
  bool use_dramsim = false;
@@ -11,18 +23,56 @@ index 76f6d5d..5361a87 100644
 +// Off by default: stock RISC-V configs are little-endian and must keep working.
 +bool loadmem_big_endian = false;
  std::string ini_dir = "dramsim2_ini";
++// `+loadmem=` is the stock chipyard plusarg.  DADAO's Kaiwu-Vast has two host
++// loaders for one image: the tile's RTL `WumingLoadMem` (core-internal mode
++// SRAM windows) and fesvr here (PA RAM behind `ExtMem`).  The RTL loader takes
++// `+wuming_loadmem=` first precisely so it does not feed this one a big-endian,
++// non-RISC-V image with core-internal segments (which fesvr cannot address).
++// `+loadmem_pa=` therefore names the PA-only image this model loads; when it is
++// absent the stock `+loadmem=` behaviour is unchanged.
  std::string loadmem_file = "";
++std::string loadmem_pa_file = "";
  std::vector<std::map<long long int, backing_data_t>> backing_mem_data = {};
-@@ -50,6 +54,8 @@ extern "C" void *memory_init(
+ 
+ // TODO FIX: This doesn't properly handle striped memory across multiple channels
+@@ -50,6 +67,10 @@ extern "C" void *memory_init(
          ini_dir = arg.substr(strlen("+dramsim_ini_dir="));
        if (arg.find("+loadmem=") == 0)
          loadmem_file = arg.substr(strlen("+loadmem="));
++      if (arg.find("+loadmem_pa=") == 0)
++        loadmem_pa_file = arg.substr(strlen("+loadmem_pa="));
 +      if (arg == "+loadmem_be")
 +        loadmem_big_endian = true;
      }
  
      while (chip_id >= backing_mem_data.size()) {
-@@ -73,7 +79,7 @@ extern "C" void *memory_init(
+@@ -63,25 +84,51 @@ extern "C" void *memory_init(
+ 
+       class loadmem_memif_t : public memif_t {
+       public:
+-        loadmem_memif_t(uint8_t* _data, size_t _start) : memif_t(nullptr), data(_data), start(_start) {}
++        loadmem_memif_t(uint8_t* _data, size_t _start, size_t _size)
++          : memif_t(nullptr), data(_data), start(_start), size(_size) {}
+         void write(addr_t taddr, size_t len, const void* src) override
+         {
+-          addr_t addr = taddr - start;
+-          memcpy(data + addr, src, len);
++          // Reject, never wrap: a PA image outside [mem_base, mem_base+size)
++          // is a loader/address-map disagreement (Kaiwu-Vast PA is [0, 1 GiB)).
++          if (taddr < start || taddr - start > size ||
++              len > size - (taddr - start)) {
++            std::fprintf(stderr,
++                         "[SimDRAM] ERROR: +loadmem segment [0x%" PRIx64
++                         ", +0x%zx) is outside the memory window "
++                         "[0x%" PRIx64 ", +0x%zx)\n",
++                         static_cast<uint64_t>(taddr), len,
++                         static_cast<uint64_t>(start), size);
++            std::fflush(stderr);
++            std::exit(1);
++          }
++          memcpy(data + (taddr - start), src, len);
+         }
+         void read(addr_t taddr, size_t len, void* bytes) override {
            assert(false);
          }
          endianness_t get_target_endianness() const override {
@@ -31,3 +81,28 @@ index 76f6d5d..5361a87 100644
          }
        private:
          uint8_t* data;
+         size_t start;
+-      } loadmem_memif(data, mem_base);
+-      if (loadmem_file != "") {
+-        reg_t entry;
+-        load_elf(loadmem_file.c_str(), &loadmem_memif, &entry, 0);
++        size_t size;
++      } loadmem_memif(data, mem_base, mem_size);
++      const std::string& elf_file =
++          loadmem_pa_file.empty() ? loadmem_file : loadmem_pa_file;
++      if (elf_file != "") {
++        reg_t entry = 0;
++        try {
++          load_elf(elf_file.c_str(), &loadmem_memif, &entry, 0);
++        } catch (const std::exception& e) {
++          std::fprintf(stderr, "[SimDRAM] ERROR: +loadmem failed: %s\n", e.what());
++          std::fflush(stderr);
++          std::exit(1);
++        }
++        std::printf("[SimDRAM] loadmem: file=%s entry=0x%" PRIx64
++                    " big_endian=%d\n",
++                    elf_file.c_str(), static_cast<uint64_t>(entry),
++                    loadmem_big_endian ? 1 : 0);
+       }
+ 
+       backing_mem_data[chip_id][mem_base] = {data, mem_size};

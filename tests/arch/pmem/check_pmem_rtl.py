@@ -134,7 +134,7 @@ def run_case(case_id, mode, args, tools, work):
     if console.exists():
         console.unlink()
     cmd = [str(Path(args.sim).resolve()), "+permissive", "+verbose",
-           "+loadmem=" + str(elf), "+semiout=" + str(console),
+           "+wuming_loadmem=" + str(elf), "+semiout=" + str(console),
            "+max-cycles=%d" % MAX_CYCLES, "+permissive-off", "none"]
     rc, out = _run(cmd, args.timeout, cwd=str(work),
                    env=chipyard_libs.env(_REPO))
