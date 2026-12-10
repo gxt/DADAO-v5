@@ -51,12 +51,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-infra-004 | 2026-12-10 09:25 | 4–8 h | userland 迁移 busybox + Buildroot 锁/补丁树/fetch 接入 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-infra-004 | 2026-12-10 11:00 | userland 迁移 busybox + Buildroot 锁/补丁树/fetch 接入 |
 | m23-infra-003 | 2026-12-09 19:19 | profile-ranges 从并集收紧为逐文档一致（Kaiwu/contract-see 各自 vs 矩阵） |
 | m23-spec-005 | 2026-12-09 18:52 | Kaiwu §3 补 cfx33（blk，无 SRAM 窗口）+ manifest sha |
 | m23-infra-002 | 2026-12-09 18:39 | profile 实现范围门控：Kaiwu/contract-see ↔ 矩阵 applied 集合 |
