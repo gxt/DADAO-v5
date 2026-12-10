@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOSubtarget.cpp b/llvm/lib/Target/DADAO/DADAOSubtarget.cpp
 new file mode 100644
-index 000000000..219242051
+index 000000000..a4f2b1b6b
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOSubtarget.cpp
-@@ -0,0 +1,245 @@
+@@ -0,0 +1,261 @@
 +//===-- DADAOSubtarget.cpp - DADAO Subtarget Information --------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -142,6 +142,22 @@ index 000000000..219242051
 +  // libcall (the next consumer-lame failure is the varargs gap of LLVM-102t,
 +  // not a libcall).
 +  Info.setLibcallImpl(RTLIB::LOG10_F64, RTLIB::impl_log10);
++
++  // m23-llvm-002 (evidence m23-userland-005): f32/f64 `log2`.  python3's
++  // `Modules/mathmodule.c` (`math.log2`) reaches codegen as the `llvm.log2.*`
++  // intrinsic in that package's build context, and the ISA has no `flog2`
++  // instruction (`contracts/opcodes.yaml`, scope `fp`), so the DAG node must
++  // lower to an out-of-line call to the standard C routine
++  // (RTLIB::LOG2_F32 -> impl_log2f, RTLIB::LOG2_F64 -> impl_log2).  Without
++  // these two entries codegen aborts with "no libcall available for flog2",
++  // which is why the python3 port carries a `-fno-builtin-log2` workaround in
++  // `userland/buildroot/patches/package/python3/python3.mk.patch`; removing
++  // that flag is a separate userland task, not done here.
++  // Boundary: only the two `log2` entries are added -- `exp2`/`pow`/`sin`/...
++  // stay unregistered until a real source needs them (the same one-at-a-time
++  // rule as the `LOG_F32`/`LOG_F64`/`LOG10_F64` entries above).
++  Info.setLibcallImpl(RTLIB::LOG2_F32, RTLIB::impl_log2f);
++  Info.setLibcallImpl(RTLIB::LOG2_F64, RTLIB::impl_log2);
 +
 +  // LLVM-106t (ADR-0030 D1/D3, ADR-0031 D6): IEEE binary128 soft float.
 +  // `long double` is f128; with no 128-bit FP register the type legalizer

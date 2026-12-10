@@ -626,3 +626,7 @@
 - **2026-12-10 m23-llvm-001**
   - 摘要：**`llvm-readelf`/`llvm-readobj` 显式显示 `Machine: DADAO`**：在 `llvm/tools/llvm-readobj/ELFDumper.cpp` 的 `ElfMachineTypeDefs` 机器名表增加 `{{"DADAO", "DADAO"}, ELF::EM_DADAO}`（GNU/LLVM 两个风格名都设为 `DADAO`；单用 `ENUM_ENT` 会让 LLVM 风格显示 `EM_DADAO`；`0x0DA0` 保持不变）。此前 `EM_DADAO` 未登记，GNU 风格回退为 `toStringOrHex(..., lower=true)` ⇒ `Machine: da0`；现在 GNU 风格输出 `Machine: DADAO`，LLVM 风格输出 `Machine: DADAO (0xDA0)`。补丁新增 1 份（`series` 100）。
   - 执行者：engineer
+
+- **2026-12-10 m23-llvm-002**
+  - 摘要：**补 `log2` libcall（`LOG2_F32`/`LOG2_F64`）**：`DADAOSubtarget::initLibcallLoweringInfo` 追加 `RTLIB::LOG2_F32 -> RTLIB::impl_log2f` 与 `RTLIB::LOG2_F64 -> RTLIB::impl_log2`（ISA 无 `flog2` 指令，`llvm.log2.*` 节点须降级为标准 C 库调用）。缺这两条时 python3 `Modules/mathmodule.c`（`math.log2`）codegen 报 `no libcall available for flog2`，`m23-userland-005` 因此在该包 CFLAGS 里加了 `-fno-builtin-log2` 规避；边界：只补 log2 两项，`exp2`/`pow` 等仍不注册。新增 CodeGen lit `p1-fp-libcall-log2.ll`（f64→`call [rb0, log2]`、f32→`call [rb0, log2f]`）。补丁 1 份改，`series` 100 不变。
+  - 执行者：engineer
