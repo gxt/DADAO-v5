@@ -2344,6 +2344,11 @@ _locked-check-inst-asm:
 	@mkdir -p .work/log/qemu
 	@test -x $(QEMU_BIN) || { echo "check-inst-asm: ERROR: $(QEMU_BIN) not found — run 'make install-host' first"; exit 1; }
 	@test -f $(TINY_BOOTROM) || { echo "check-inst-asm: ERROR: $(TINY_BOOTROM) not found — run 'make build-bootrom' first"; exit 1; }
+	@# m23-testcases-005: the K0/K1 hmon firmware (tests/ee-vast/hmon_k0_vast.S)
+	@# must keep cfx_blk's supv row open (`OPEN_SUPV_REGS cfx_blk`, CFXPERM
+	@# otherwise); the OPEN_SUPV_ALL=0 variant must not carry it.
+	@$(PYTHON) tools/testcases/arch/check_hmon_cfx_perm.py \
+	  || { echo "check-inst-asm: FAIL (hmon cfx_blk permission)"; exit 1; }
 	@DADAO_TEST_PROFILE=tiny $(PYTHON) tests/ee-tiny/run_inst_tiny.py \
 	    --books-root tests/inst --platforms qemu --jobs $(TEST_JOBS) \
 	    > $(INST_ASM_LOG) 2>&1; \
