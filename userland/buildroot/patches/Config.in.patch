@@ -1,0 +1,19 @@
+diff --git a/Config.in b/Config.in
+index 23717f3f..934a8b6b 100644
+--- a/Config.in
++++ b/Config.in
+@@ -786,8 +786,12 @@ config BR2_DOWNLOAD_FORCE_CHECK_HASHES
+ 
+ config BR2_REPRODUCIBLE
+ 	bool "Make the build reproducible (experimental)"
+-	# SOURCE_DATE_EPOCH support in toolchain-wrapper requires GCC 4.4
+-	depends on BR2_TOOLCHAIN_GCC_AT_LEAST_4_4
++	# SOURCE_DATE_EPOCH support in toolchain-wrapper requires GCC 4.4.
++	# DADAO: the external clang toolchain has the same support
++	# (-ffile-prefix-map/-fdebug-prefix-map, __DATE__/__TIME__ from
++	# SOURCE_DATE_EPOCH), but Buildroot only expresses the GCC guard for its
++	# own toolchain, so allow it for BR2_TOOLCHAIN_EXTERNAL too.
++	depends on BR2_TOOLCHAIN_GCC_AT_LEAST_4_4 || BR2_TOOLCHAIN_EXTERNAL
+ 	help
+ 	  This option will remove all sources of non-reproducibility
+ 	  from the build process. For a given Buildroot configuration,

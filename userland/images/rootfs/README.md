@@ -22,6 +22,18 @@ vmlinux（内嵌 boot initramfs：/init 挂 /dev/dadao-blk0、switch_root）┘
 | `boot.py` | QEMU / gem5 FS Vast 启动同一套产物并给 shell 喂脚本 |
 | `build.sh` | 一条命令：target → 镜像（可选 `--kernel`、`--check-repro`） |
 
+## target 软件集
+
+`userland/buildroot/external/configs/dadao_vast_defconfig` 决定 target 内容
+（`m23-userland-004`）：
+
+- **构建工具**：busybox（init/switch_root/基础 applet 仍是默认）、`make`、
+  `bash`、coreutils、util-linux、file、which、tar、gzip、xz、zstd。
+  `BR2_PACKAGE_BUSYBOX_SHOW_OTHERS` 只让完整包在 Kconfig 中可选，不替换 busybox。
+- **可再分发基准**：dhrystone、whetstone、lmbench（musl 无原生 RPC ⇒
+  Buildroot 选 libtirpc）、coremark-pro（Apache-2.0；其 recipe 选目标 perl 跑
+  结果脚本）、stress-ng（GPL-2.0+）。SPEC 后置；镜像不含 ssh/网络设备。
+
 ## 用法
 
 ```sh

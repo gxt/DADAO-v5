@@ -1,0 +1,23 @@
+diff --git a/package/coremark-pro/coremark-pro.mk b/package/coremark-pro/coremark-pro.mk
+index 6a850885..3e6c3ad5 100644
+--- a/package/coremark-pro/coremark-pro.mk
++++ b/package/coremark-pro/coremark-pro.mk
+@@ -59,4 +59,18 @@ define COREMARK_PRO_INSTALL_TARGET_CMDS
+ 		package/coremark-pro/coremark-pro.sh.in >$(TARGET_DIR)/usr/bin/coremark-pro.sh
+ endef
+ 
++# m23-userland-004: the install recipe runs `size $(TARGET_DIR)/usr/bin/<m>`
++# and stores its output, so the absolute host build path ends up in the
++# shipped .size.log files.  Strip the $(TARGET_DIR) prefix so the logs are
++# relocatable and identical across clean trees.
++ifeq ($(BR2_REPRODUCIBLE),y)
++define COREMARK_PRO_STRIP_SIZE_LOG_PATHS
++	cd $(TARGET_DIR) && \
++	for f in usr/share/coremark-pro/logs/*.size.log; do \
++		sed -i 's|$(TARGET_DIR)/||g' $$f; \
++	done
++endef
++COREMARK_PRO_POST_INSTALL_TARGET_HOOKS += COREMARK_PRO_STRIP_SIZE_LOG_PATHS
++endif
++
+ $(eval $(generic-package))

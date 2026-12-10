@@ -1,0 +1,15 @@
+diff --git a/package/lmbench/lmbench.mk b/package/lmbench/lmbench.mk
+index 3d942779..1d080b5f 100644
+--- a/package/lmbench/lmbench.mk
++++ b/package/lmbench/lmbench.mk
+@@ -11,6 +11,10 @@ LMBENCH_LICENSE = lmbench license (based on GPL-2.0)
+ LMBENCH_LICENSE_FILES = COPYING COPYING-2
+ 
+ LMBENCH_CFLAGS = $(TARGET_CFLAGS)
++# lmbench 3.0-a9 is pre-ANSI C and relies on implicit function
++# declarations (e.g. strcpy() in lib_unix.c without <string.h>);
++# clang >= 15 rejects them as errors under C99 and later.
++LMBENCH_CFLAGS += -Wno-implicit-function-declaration
+ 
+ ifeq ($(BR2_PACKAGE_LIBTIRPC),y)
+ LMBENCH_DEPENDENCIES += host-pkgconf libtirpc

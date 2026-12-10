@@ -317,6 +317,12 @@ def run_buildroot(buildroot_src: Path, out: Path, dl: Path, tc_root: Path,
     env["SOURCE_DATE_EPOCH"] = "0"
     env["PATH"] = f"{tc_root / 'bin'}:{env.get('PATH', '')}"
 
+    # The patch-set commit hash changes whenever the series is edited, and
+    # Buildroot's setlocalversion puts it into BR2_VERSION_FULL (then into
+    # perl's Config/my $myuname and /etc/os-release).  Pin the locked tag so
+    # `--check-repro` compares build content, not the local commit id.
+    version = _manifest_component("buildroot").get("shallow_ref", "")
+
     common = [
         "make", "-C", str(buildroot_src), f"O={out}",
         f"BR2_EXTERNAL={EXTERNAL}",
@@ -324,6 +330,8 @@ def run_buildroot(buildroot_src: Path, out: Path, dl: Path, tc_root: Path,
         f"BR2_TOOLCHAIN_EXTERNAL_PATH={tc_root}",
         f"DADAO_EMBENCH_SRC={embench_src}",
     ]
+    if version:
+        common.append(f"BR2_VERSION_FULL={version}")
     local_mk = work / "local.mk"
     if not phase0:
         config = make_busybox_config(busybox_src, work)

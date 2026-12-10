@@ -1,5 +1,17 @@
+Config.in.patch
 arch/Config.in.patch
+package/coremark-pro/coremark-pro.mk.patch
+package/file/0002-link-without-libtool-rpath.patch.patch
+package/file/file.mk.patch
+package/libtirpc/0003-src-Makefile.in-allow-undefined-version-symbols.patch.patch
+package/libtirpc/libtirpc.mk.patch
+package/lmbench/lmbench.mk.patch
 package/perl/perl.mk.patch
+package/pkg-autotools.mk.patch
 package/python3/Config.in.patch
 package/python3/python3.mk.patch
+package/stress-ng/0001-stress-branch-disable-labels-as-values.patch.patch
+package/stress-ng/stress-ng.mk.patch
+package/xz/0002-link-without-libtool-rpath.patch.patch
+package/xz/xz.mk.patch
 support/gnuconfig/config.sub.patch

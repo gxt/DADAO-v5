@@ -1,0 +1,21 @@
+diff --git a/package/libtirpc/libtirpc.mk b/package/libtirpc/libtirpc.mk
+index 7cf0cc80..87936269 100644
+--- a/package/libtirpc/libtirpc.mk
++++ b/package/libtirpc/libtirpc.mk
+@@ -13,6 +13,16 @@ LIBTIRPC_CPE_ID_VALID = YES
+ 
+ LIBTIRPC_INSTALL_STAGING = YES
+ 
++# The DADAO busybox is static (CONFIG_STATIC=y), and package/busybox links
++# libtirpc whenever it is selected; keep a static archive in staging for that
++# link.  The target itself is shared-only, so remove the archive there.
++LIBTIRPC_CONF_OPTS += --enable-static
++
++define LIBTIRPC_REMOVE_STATIC_FROM_TARGET
++	rm -f $(TARGET_DIR)/usr/lib/libtirpc.a
++endef
++LIBTIRPC_POST_INSTALL_TARGET_HOOKS += LIBTIRPC_REMOVE_STATIC_FROM_TARGET
++
+ # getrpcby{number,name} are only provided if 'GQ' is defined
+ LIBTIRPC_CONF_ENV = CFLAGS="$(TARGET_CFLAGS) -DGQ"
+ 

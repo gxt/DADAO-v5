@@ -1,0 +1,40 @@
+diff --git a/package/file/0002-link-without-libtool-rpath.patch b/package/file/0002-link-without-libtool-rpath.patch
+new file mode 100644
+index 00000000..3f7df711
+--- /dev/null
++++ b/package/file/0002-link-without-libtool-rpath.patch
+@@ -0,0 +1,34 @@
++From: DADAO <dadao@example.invalid>
++Date: Thu, 11 Dec 2026 00:00:00 +0800
++Subject: [PATCH] file: link the binary without a build-tree rpath
++
++libtool links the file binary against the uninstalled libmagic.la, which
++adds -Wl,-rpath,<build>/src/.libs.  target-finalize's patchelf empties that
++rpath but keeps a fixed-length "X" pad whose length is the build path length;
++two clean build trees (rootfs vs rootfs-repro) therefore produce different
++usr/bin/file binaries.  Link directly against the just-built libmagic.so so
++no rpath is recorded at all.
++
++Signed-off-by: DADAO <dadao@example.invalid>
++Upstream: no
++---
++--- a/src/Makefile.in
+++++ b/src/Makefile.in
++@@ -373,7 +373,7 @@
++ @MINGW_TRUE@MINGWLIBS = -lgnurx -lshlwapi
++ libmagic_la_LIBADD = -lm $(LTLIBOBJS) $(MINGWLIBS)
++ file_SOURCES = file.c seccomp.c
++-file_LDADD = libmagic.la -lm
+++file_LDADD = -L$(top_builddir)/src/.libs -lmagic -lm
++ CLEANFILES = magic.h
++ EXTRA_DIST = magic.h.in cdf.mk BNF memtest.c
++ HDR = $(top_srcdir)/src/magic.h.in
++@@ -502,7 +502,7 @@
++ 
++ file$(EXEEXT): $(file_OBJECTS) $(file_DEPENDENCIES) $(EXTRA_file_DEPENDENCIES) 
++ 	@rm -f file$(EXEEXT)
++-	$(AM_V_CCLD)$(LINK) $(file_OBJECTS) $(file_LDADD) $(LIBS)
+++	$(AM_V_CCLD)$(CCLD) $(AM_CFLAGS) $(CFLAGS) $(file_LDFLAGS) $(LDFLAGS) -o $@ $(file_OBJECTS) $(file_LDADD) $(LIBS)
++ 
++ mostlyclean-compile:
++ 	-rm -f *.$(OBJEXT)

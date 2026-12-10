@@ -1,8 +1,8 @@
 diff --git a/package/perl/perl.mk b/package/perl/perl.mk
-index b4b2f521..dbc83f61 100644
+index b4b2f521..c9fb02e0 100644
 --- a/package/perl/perl.mk
 +++ b/package/perl/perl.mk
-@@ -54,6 +54,19 @@ ifeq ($(BR2_PACKAGE_GDBM),y)
+@@ -54,6 +54,37 @@ ifeq ($(BR2_PACKAGE_GDBM),y)
  PERL_DEPENDENCIES += gdbm
  endif
  
@@ -19,10 +19,28 @@ index b4b2f521..dbc83f61 100644
 +# -A append once ccflags is set with -D); HAS_NEWLOCALE/HAS_USELOCALE alone
 +# would still turn USE_LOCALE on, so it has to be the compiler define.
 +
++# m23-userland-004: reproducible builds across the two clean trees used by
++# `build.sh --check-repro`.  perl embeds absolute build-host paths in
++# Config.pm/Config_heavy.pl (ar/cc/cpp/config_args point at $(BASE_DIR)) and
++# stamps the build time into usr/bin/perlbug (patchlevel.h mtime).  Map the
++# output dir to the same "buildroot" token the toolchain wrapper uses for
++# object files, and pin the perlbug date.  Only when BR2_REPRODUCIBLE is on.
++ifeq ($(BR2_REPRODUCIBLE),y)
++define PERL_FIX_REPRODUCIBLE_PATHS
++	find $(TARGET_DIR)/usr/lib/perl5 -type f -exec \
++		sed -i 's|$(BASE_DIR)|buildroot|g' {} + ; \
++	for f in perlbug perlthanks; do \
++		sed -i 's|^my .*patchlevel_date = [0-9][0-9]*;|my $$patchlevel_date = 0;|' \
++			$(TARGET_DIR)/usr/bin/$$f; \
++	done
++endef
++PERL_POST_INSTALL_TARGET_HOOKS += PERL_FIX_REPRODUCIBLE_PATHS
++endif
++
  # We have to override LD, because an external multilib toolchain ld is not
  # wrapped to provide the required sysroot options.
  PERL_CONF_OPTS = \
-@@ -61,7 +74,7 @@ PERL_CONF_OPTS = \
+@@ -61,7 +92,7 @@ PERL_CONF_OPTS = \
  	--target-tools-prefix=$(TARGET_CROSS) \
  	--prefix=/usr \
  	-Dld="$(TARGET_CC)" \

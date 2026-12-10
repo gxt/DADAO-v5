@@ -5,6 +5,36 @@
 
 ## M23
 
+- **2026-12-11 `m23-userland-004`**
+  - 摘要：rootfs 增**构建工具集 + 可再分发基准**（`dadao_vast_defconfig`：
+    `BR2_PACKAGE_BUSYBOX_SHOW_OTHERS` + make/bash/coreutils/util-linux/file/
+    which/tar/gzip/xz/zstd，及 dhrystone/whetstone/lmbench/coremark-pro/
+    stress-ng）。新增 `package/libtirpc/0003-…patch`（ld.lld 需要
+    `-Wl,--undefined-version`，lmbench 在 musl 下依赖 libtirpc）、
+    `package/libtirpc/libtirpc.mk.patch`（busybox 静态链接需要 staging 里的
+    `libtirpc.a`）、`package/lmbench/lmbench.mk.patch`（前 ANSI C 的隐式函数
+    声明在 clang ≥15 下是错误）、`package/stress-ng/{stress-ng.mk.patch,0001-…patch}`
+    （DADAO 后端缺 log10/log2 libcall，关 builtin 走 libm；`branch` stressor
+    的 label-as-value 在 PIE/非 PIE 下都撞 lld 未实现的重定位，退化为桩）与
+    `package/pkg-autotools.mk.patch`（autoreconf 后用宿主 automake 的
+    `config.sub` 覆盖了 Buildroot gnuconfig，再补一次，`dadao` 三元组才过）。
+    `toolchain/cc-wrapper.sh.in` 支持 Buildroot toolchain-wrapper 的分离式
+    `--sysroot <path>`，并把 staging sysroot 的 `usr/lib` 纳入 `-L`
+    （readline→ncurses 首次暴露）。为恢复 `--check-repro`：新增
+    `Config.in.patch` 放宽 `BR2_REPRODUCIBLE` 对 GCC 版本的依赖（外部
+    clang 工具链同样支持路径映射），defconfig 打开 `BR2_REPRODUCIBLE`；
+    `package/perl/perl.mk.patch` 追加 `PERL_FIX_REPRODUCIBLE_PATHS`
+    （把 Config*.pl 的 `$(BASE_DIR)` 映射为 buildroot、固定 perlbug 日期），
+    并新增 `package/coremark-pro/coremark-pro.mk.patch`（`.size.log` 去掉
+    绝对构建目录）、`package/{file,xz}/0002-…patch`（绕开 libtool 直接链接
+    `libmagic.so`/`liblzma.so`：patchelf 清 rpath 后留下的 X 填充长度随构建
+    路径变化，是 `file`/`xz` 二进制差异的根因；对应 `.mk` 关掉 AUTORECONF
+    以使用打补丁后的 Makefile.in）。`file.mk` 另声明 `FILE_DEPENDENCIES +=
+    zstd`（configure 自动探测 libzstd，缺依赖时并行顺序决定 libmagic 特性）。
+    构建入口 `build_rootfs.py` 固定 `BR2_VERSION_FULL=<锁 tag>`：patch-set
+    本地 commit 哈希经 Buildroot `setlocalversion` 会进入 perl `Config` 的
+    `myuname` 与 `/etc/os-release`，两棵树每次补丁集改动后都不同。
+  - 执行者：engineer
 - **2026-12-10 `m23-llvm-001`**
   - 摘要：**`BR2_READELF_ARCH_NAME` 改为 `DADAO`**：`patches/arch/Config.in.patch`
     的 `BR2_dadao` 默认值由 `da0` 改为 `DADAO`，使 Buildroot 的 `check-bin-arch`

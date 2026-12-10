@@ -1,0 +1,30 @@
+diff --git a/package/libtirpc/0003-src-Makefile.in-allow-undefined-version-symbols.patch b/package/libtirpc/0003-src-Makefile.in-allow-undefined-version-symbols.patch
+new file mode 100644
+index 00000000..fff575fc
+--- /dev/null
++++ b/package/libtirpc/0003-src-Makefile.in-allow-undefined-version-symbols.patch
+@@ -0,0 +1,24 @@
++From: DADAO <dadao@example.invalid>
++Date: Thu, 11 Dec 2026 00:00:00 +0800
++Subject: [PATCH] src: allow version-script entries for symbols not built
++
++Buildroot configures libtirpc with --disable-gssapi, but the shared-library
++version script still names the GSS/crypt symbols.  GNU ld tolerates such
++unused entries by default; ld.lld (the DADAO toolchain's linker) rejects them
++with "version script assignment of ... failed: symbol not defined".  Pass
++-Wl,--undefined-version so the library links with either linker.
++
++Signed-off-by: DADAO <dadao@example.invalid>
++Upstream: no
++---
++--- a/src/Makefile.in
+++++ b/src/Makefile.in
++@@ -467,7 +467,7 @@
++ 		-D_GNU_SOURCE -Wall -pipe
++ 
++ lib_LTLIBRARIES = libtirpc.la
++-libtirpc_la_LDFLAGS = @LDFLAG_NOUNDEFINED@ -no-undefined \
+++libtirpc_la_LDFLAGS = @LDFLAG_NOUNDEFINED@ -Wl,--undefined-version -no-undefined \
++ 	@PTHREAD_LIBS@ -version-info @LT_VERSION_INFO@ $(am__append_2)
++ libtirpc_la_SOURCES = auth_none.c auth_unix.c authunix_prot.c \
++ 	binddynport.c bindresvport.c clnt_bcast.c clnt_dg.c \

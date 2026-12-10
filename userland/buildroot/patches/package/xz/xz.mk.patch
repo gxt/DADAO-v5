@@ -1,0 +1,15 @@
+diff --git a/package/xz/xz.mk b/package/xz/xz.mk
+index c07152ad..f5ad7bbe 100644
+--- a/package/xz/xz.mk
++++ b/package/xz/xz.mk
+@@ -13,7 +13,9 @@ XZ_LICENSE = 0BSD, GPL-2.0+, GPL-3.0+, LGPL-2.1+, FSFUL, FSFULLR, Public Domain
+ XZ_LICENSE_FILES = COPYING COPYING.0BSD COPYING.GPLv2 COPYING.GPLv3 COPYING.LGPLv2.1
+ XZ_CPE_ID_VENDOR = tukaani
+ # autoreconf needed to fix a musl static build failure
+-XZ_AUTORECONF = YES
++# m23-userland-004: src/*/Makefile.in are patched by 0002-... to link
++# without a libtool build rpath; do not regenerate them.
++XZ_AUTORECONF = NO
+ 
+ # The package is a dependency to ccache so ccache cannot be a dependency
+ HOST_XZ_ADD_CCACHE_DEPENDENCY = NO

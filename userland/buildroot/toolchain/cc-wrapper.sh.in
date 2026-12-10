@@ -59,8 +59,10 @@ case "$me" in
     *-cpp|cpp) preprocess=1 ;;
     *) preprocess=0 ;;
 esac
-for a in "$@"; do
+while [ "$#" -gt 0 ]; do
+    a=$1; shift
     case "$a" in
+        --sysroot) sysroot=$1; shift ;;
         --sysroot=*) sysroot=${a#--sysroot=} ;;
         -c|-E|-S|-M|-MM|-r) link=0 ;;
         -shared) shared=1 ;;
@@ -86,13 +88,17 @@ if [ "$preprocess" = 1 ]; then
     args=(-E "${args[@]}")
 fi
 if [ "$link" = 1 ] && [ "$nostdlib" = 0 ]; then
+    # Buildroot's staging sysroot keeps the external toolchain's libc in lib/
+    # and every package's libraries in usr/lib; both must be searched
+    # (m23-userland-004: readline links -lncurses from usr/lib).
     if [ "$shared" = 1 ]; then
-        extra+=(-L"$sysroot/lib" -L"$SYSROOT/lib" -lc)
+        extra+=(-L"$sysroot/lib" -L"$sysroot/usr/lib" -L"$SYSROOT/lib" -L"$SYSROOT/usr/lib" -lc)
     elif [ "$static" = 1 ]; then
-        extra+=(-x none "$crt" -L"$sysroot/lib" -L"$SYSROOT/lib" -lc)
+        extra+=(-x none "$crt" -L"$sysroot/lib" -L"$sysroot/usr/lib" -L"$SYSROOT/lib" -L"$SYSROOT/usr/lib" -lc)
     else
         extra+=(-x none "$crt" \
-                -L"$sysroot/lib" -L"$SYSROOT/lib" \
+                -L"$sysroot/lib" -L"$sysroot/usr/lib" \
+                -L"$SYSROOT/lib" -L"$SYSROOT/usr/lib" \
                 -Wl,-dynamic-linker,/lib/ld-musl-dadao.so.1 -lc)
     fi
 fi

@@ -1,0 +1,94 @@
+diff --git a/package/xz/0002-link-without-libtool-rpath.patch b/package/xz/0002-link-without-libtool-rpath.patch
+new file mode 100644
+index 00000000..5fcb1ea5
+--- /dev/null
++++ b/package/xz/0002-link-without-libtool-rpath.patch
+@@ -0,0 +1,88 @@
++From: DADAO <dadao@example.invalid>
++Date: Thu, 11 Dec 2026 00:00:00 +0800
++Subject: [PATCH] xz: link tools without a build-tree rpath
++
++Same issue as package/file/file.mk: libtool adds the build-tree rpath for
++the uninstalled liblzma.la; patchelf then leaves a build-path-length "X"
++pad in .dynstr.  Link the four tools against the built liblzma.so directly.
++
++Signed-off-by: DADAO <dadao@example.invalid>
++Upstream: no
++---
++--- a/src/xz/Makefile.in
+++++ b/src/xz/Makefile.in
++@@ -188,9 +188,7 @@
++ am__v_CC_0 = @echo "  CC      " $@;
++ am__v_CC_1 = 
++ CCLD = $(CC)
++-LINK = $(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) \
++-	$(LIBTOOLFLAGS) --mode=link $(CCLD) $(AM_CFLAGS) $(CFLAGS) \
++-	$(AM_LDFLAGS) $(LDFLAGS) -o $@
+++LINK = $(CCLD) $(AM_CFLAGS) $(CFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
++ AM_V_CCLD = $(am__v_CCLD_@AM_V@)
++ am__v_CCLD_ = $(am__v_CCLD_@AM_DEFAULT_V@)
++ am__v_CCLD_0 = @echo "  CCLD    " $@;
++@@ -424,7 +422,7 @@
++ 
++ 
++ # libgnu.a may need these libs, so this must be after libgnu.a.
++-xz_LDADD = $(top_builddir)/src/liblzma/liblzma.la $(am__append_3) \
+++xz_LDADD = -L$(top_builddir)/src/liblzma/.libs -llzma $(am__append_3) \
++ 	$(LTLIBINTL)
++ dist_man_MANS = xz.1
++ xzlinks = unxz xzcat $(am__append_4)
++--- a/src/xzdec/Makefile.in
+++++ b/src/xzdec/Makefile.in
++@@ -146,9 +146,7 @@
++ am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
++ am__v_lt_0 = --silent
++ am__v_lt_1 = 
++-lzmadec_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) \
++-	$(LIBTOOLFLAGS) --mode=link $(CCLD) $(AM_CFLAGS) $(CFLAGS) \
++-	$(lzmadec_LDFLAGS) $(LDFLAGS) -o $@
+++lzmadec_LINK = $(CCLD) $(AM_CFLAGS) $(CFLAGS) $(lzmadec_LDFLAGS) $(LDFLAGS) -o $@
++ am__xzdec_SOURCES_DIST = xzdec.c ../common/tuklib_progname.c \
++ 	../common/tuklib_exit.c xzdec_w32res.rc
++ @COND_W32_TRUE@am__objects_2 = xzdec_w32res.$(OBJEXT)
++@@ -190,9 +188,7 @@
++ am__v_CC_0 = @echo "  CC      " $@;
++ am__v_CC_1 = 
++ CCLD = $(CC)
++-LINK = $(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) \
++-	$(LIBTOOLFLAGS) --mode=link $(CCLD) $(AM_CFLAGS) $(CFLAGS) \
++-	$(AM_LDFLAGS) $(LDFLAGS) -o $@
+++LINK = $(CCLD) $(AM_CFLAGS) $(CFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
++ AM_V_CCLD = $(am__v_CCLD_@AM_V@)
++ am__v_CCLD_ = $(am__v_CCLD_@AM_DEFAULT_V@)
++ am__v_CCLD_0 = @echo "  CCLD    " $@;
++@@ -419,7 +415,7 @@
++ 	-I$(top_srcdir)/src/liblzma/api \
++ 	-I$(top_builddir)/lib
++ 
++-xzdec_LDADD = $(top_builddir)/src/liblzma/liblzma.la $(am__append_2) \
+++xzdec_LDADD = -L$(top_builddir)/src/liblzma/.libs -llzma $(am__append_2) \
++ 	$(LTLIBINTL)
++ lzmadec_SOURCES = xzdec.c ../common/tuklib_progname.c \
++ 	../common/tuklib_exit.c $(am__append_3)
++--- a/src/lzmainfo/Makefile.in
+++++ b/src/lzmainfo/Makefile.in
++@@ -163,9 +163,7 @@
++ am__v_CC_0 = @echo "  CC      " $@;
++ am__v_CC_1 = 
++ CCLD = $(CC)
++-LINK = $(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) \
++-	$(LIBTOOLFLAGS) --mode=link $(CCLD) $(AM_CFLAGS) $(CFLAGS) \
++-	$(AM_LDFLAGS) $(LDFLAGS) -o $@
+++LINK = $(CCLD) $(AM_CFLAGS) $(CFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
++ AM_V_CCLD = $(am__v_CCLD_@AM_V@)
++ am__v_CCLD_ = $(am__v_CCLD_@AM_DEFAULT_V@)
++ am__v_CCLD_0 = @echo "  CCLD    " $@;
++@@ -392,7 +390,7 @@
++ 	-I$(top_srcdir)/src/liblzma/api \
++ 	-I$(top_builddir)/lib
++ 
++-lzmainfo_LDADD = $(top_builddir)/src/liblzma/liblzma.la \
+++lzmainfo_LDADD = -L$(top_builddir)/src/liblzma/.libs -llzma \
++ 	$(am__append_2) $(LTLIBINTL)
++ dist_man_MANS = lzmainfo.1
++ all: all-am

@@ -1,0 +1,38 @@
+diff --git a/package/stress-ng/0001-stress-branch-disable-labels-as-values.patch b/package/stress-ng/0001-stress-branch-disable-labels-as-values.patch
+new file mode 100644
+index 00000000..e9cfdad0
+--- /dev/null
++++ b/package/stress-ng/0001-stress-branch-disable-labels-as-values.patch
+@@ -0,0 +1,32 @@
++From: DADAO <dadao@example.invalid>
++Date: Thu, 11 Dec 2026 00:00:00 +0800
++Subject: [PATCH] stress-branch: do not use labels-as-values on DADAO
++
++A PIE build of stress-branch.c puts the addresses of local labels in a
++static table, which emits R_DADAO_ABS48 relocations against `.Ltmp*`.
++ld.lld (the DADAO toolchain) refuses those in a PIE ("cannot be used
++against symbol .Ltmp0; recompile with -fPIC") and the only alternative,
++a non-PIC binary, needs R_DADAO_COPY relocations for stdout/stderr, which
++the DADAO linker does not implement either.  Build the stressor as the
++upstream "unimplemented" stub; the other CPU stressors (and the rest of
++stress-ng) are unaffected.
++
++Signed-off-by: DADAO <dadao@example.invalid>
++Upstream: no
++---
++--- a/stress-branch.c
+++++ b/stress-branch.c
++@@ -18,10 +18,13 @@
++  *
++  */
++ #include "stress-ng.h"
++ #include "core-arch.h"
++ 
+++#undef HAVE_LABEL_AS_VALUE
+++#define stress_branch_unimplemented 1
+++
++ static const stress_help_t help[] = {
++ 	{ NULL,	"branch N",	"start N workers that force branch misprediction" },
++ 	{ NULL,	"branch-ops N",	"stop after N branch misprediction branches" },
++ 	{ NULL,	NULL,		NULL }
++ };
