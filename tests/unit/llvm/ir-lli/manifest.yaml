@@ -58,7 +58,7 @@ include:
 
 # ---- excluded: registered with class + reason (never silently dropped)
 exclude:
-  # m20-llvm-010 / m23-llvm-002: these two are lit FileCheck modules
+  # m20-llvm-010 / m23-llvm-002: these are lit FileCheck modules
   # (RUN: llc -filetype=asm + FileCheck), not value-level `i64 @main()` kernels,
   # so there is no lli differential value channel.  They were added without the
   # manifest entry and made the structural closure check report "unclassified".
@@ -70,6 +70,10 @@ exclude:
      ir: tests/unit/llvm/lit/CodeGen/DADAO/p1-fp-libcall-log10f.ll,
      class: no-value-entry,
      reason: "lit FileCheck module (llc -filetype=asm), no i64 @main value channel (m23-llvm-004)"}
+  - {name: p1-fp-libcall-log10l-log2l.ll,
+     ir: tests/unit/llvm/lit/CodeGen/DADAO/p1-fp-libcall-log10l-log2l.ll,
+     class: no-value-entry,
+     reason: "lit FileCheck module (llc -filetype=asm), no i64 @main value channel (m23-llvm-005)"}
   - {name: p1-fp-libcall-log2.ll,
      ir: tests/unit/llvm/lit/CodeGen/DADAO/p1-fp-libcall-log2.ll,
      class: no-value-entry,

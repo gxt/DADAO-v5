@@ -638,3 +638,7 @@
 - **2026-12-11 m23-llvm-004**
   - 摘要：**补 f32 `log10` libcall（`LOG10_F32`）**：`DADAOSubtarget::initLibcallLoweringInfo` 追加 `RTLIB::LOG10_F32 -> RTLIB::impl_log10f`。`LOG10_F64` 早已注册、f32 缺失；ISA 无 `flog10` 指令（`contracts/opcodes.yaml` scope `fp`），`llvm.log10.f32` 须降级为标准 C `log10f`。缺此条时 `log10f()` codegen 报 `no libcall available for flog10`，`m23-userland-004` 构建 stress-ng 因此带 `-fno-builtin-log10/log10f/log2/log2f/...` 规避。边界：只补 f32 `log10`；f128 的 `LOG10_F128`/`LOG2_F128` 仍未注册，`log10l`/`log2l` 仍报 `unsupported library call operation`，故 stress-ng 的 `-fno-builtin-log10l`/`log2l` 本次不可撤。新增 CodeGen lit `p1-fp-libcall-log10f.ll`（f32→`call [rb0, log10f]`）。补丁 1 份改，`series` 100 不变。
   - 执行者：engineer
+
+- **2026-12-11 m23-llvm-005**
+  - 摘要：**补 f128 `log10`/`log2` libcall（`LOG10_F128`/`LOG2_F128`）**：`DADAOSubtarget::initLibcallLoweringInfo` 追加 `RTLIB::LOG10_F128 -> RTLIB::impl_log10l_f128` 与 `RTLIB::LOG2_F128 -> RTLIB::impl_log2l_f128`。`LOG_F128` 早已注册、`long double`=binary128 的 `log10l`/`log2l` 缺失；ISA 无 `flog10`/`flog2` 指令（`contracts/opcodes.yaml` scope `fp`），`llvm.log10.f128`/`llvm.log2.f128` 须降级为标准 C `log10l`/`log2l`。缺这两条时 codegen 报 `unsupported library call operation`，`m23-userland-004` 构建 stress-ng 因此带 `-fno-builtin-log10l/log2l` 规避。边界：只补这两项，`expl`/`powl`/`sinl` 等仍不注册。新增 CodeGen lit `p1-fp-libcall-log10l-log2l.ll`（f128→`call [rb0, log10l]`/`[rb0, log2l]`）。补丁 1 份改，`series` 100 不变。
+  - 执行者：engineer

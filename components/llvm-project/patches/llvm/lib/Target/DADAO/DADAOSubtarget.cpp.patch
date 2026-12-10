@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOSubtarget.cpp b/llvm/lib/Target/DADAO/DADAOSubtarget.cpp
 new file mode 100644
-index 000000000..8baf39b73
+index 000000000..164244c42
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOSubtarget.cpp
-@@ -0,0 +1,274 @@
+@@ -0,0 +1,289 @@
 +//===-- DADAOSubtarget.cpp - DADAO Subtarget Information --------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -241,6 +241,21 @@ index 000000000..8baf39b73
 +  Info.setLibcallImpl(RTLIB::FMAX_F128, RTLIB::impl_fmaxl_f128);
 +  Info.setLibcallImpl(RTLIB::MODF_F128, RTLIB::impl_modfl_f128);
 +  Info.setLibcallImpl(RTLIB::LOG_F128, RTLIB::impl_logl_f128);
++  // m23-llvm-005 (evidence m23-userland-004): f128 `log10` / `log2`.  Only
++  // `log` is registered by the entry above; `log10l`/`log2l` (long double =
++  // binary128, ADR-0030) have no ISA instruction either
++  // (`contracts/opcodes.yaml`, scope `fp`), so `llvm.log10.f128` /
++  // `llvm.log2.f128` must lower to an out-of-line call to the standard C
++  // routines (RTLIB::LOG10_F128 -> RTLIB::impl_log10l_f128,
++  // RTLIB::LOG2_F128 -> RTLIB::impl_log2l_f128).  Without these two entries
++  // codegen aborts with "unsupported library call operation", which is why
++  // stress-ng's build carries `-fno-builtin-log10l`/`-fno-builtin-log2l`
++  // (m23-userland-004); dropping those flags is a separate userland task.
++  // Boundary: only these two entries are added -- the remaining f128 math
++  // family (`expl`/`powl`/`sinl`/...) stays unregistered until a real source
++  // needs it (the same one-at-a-time rule as the entries above).
++  Info.setLibcallImpl(RTLIB::LOG10_F128, RTLIB::impl_log10l_f128);
++  Info.setLibcallImpl(RTLIB::LOG2_F128, RTLIB::impl_log2l_f128);
 +  Info.setLibcallImpl(RTLIB::SQRT_F128, RTLIB::impl_sqrtl_f128);
 +  Info.setLibcallImpl(RTLIB::FMA_F128, RTLIB::impl_fmal_f128);
 +  // Comparisons (`softenSetCCOperands`): __eqtf2/__netf2/__getf2/__lttf2/
