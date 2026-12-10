@@ -26,13 +26,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m20-llvm-012 | 2026-12-10 07:40 | 2–4 h | DADAO f128 libcall 缺口（`CEIL_F128`/`NEARBYINT_F128` 未注册） |
 | m20-chipyard-021 | 2026-12-10 07:40 | 4–8 h | WumingSemi responder 在 `GET_CMDLINE` 后弄坏客态参数块（3 例） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m20-llvm-012 | 2026-12-10 11:33 | 注册 5 条 f128 libcall（ceill/nearbyintl/fminl/fmaxl/modfl）+ lit/E2E；Tiny RAM 上限的 3 例结构性 EXCLUDED |
 | m20-gem5-028 | 2026-12-10 04:15 | 线程切换清空 `curMacroStaticInst`（修 m21-gem5-001 引入的 SE fork 宏操作跨线程；popen/spawn/fcntl 回绿） |
 | m20-testcases-077 | 2026-12-09 21:22 | 同源寄存器检测接 L1：`--check-reg` 只卡 reg 缺口（现状 reg 0 / imm 2 / note 4） |
 | m20-testcases-074 | 2026-12-09 21:00 | 02/04 10 个同源寄存器用例（cs 系 8 + clmul/rol） |

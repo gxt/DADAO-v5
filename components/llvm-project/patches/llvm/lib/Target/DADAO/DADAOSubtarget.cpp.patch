@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOSubtarget.cpp b/llvm/lib/Target/DADAO/DADAOSubtarget.cpp
 new file mode 100644
-index 000000000..f5eeabe68
+index 000000000..219242051
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOSubtarget.cpp
-@@ -0,0 +1,224 @@
+@@ -0,0 +1,245 @@
 +//===-- DADAOSubtarget.cpp - DADAO Subtarget Information --------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -190,6 +190,27 @@ index 000000000..f5eeabe68
 +  Info.setLibcallImpl(RTLIB::RINT_F128, RTLIB::impl_rintl_f128);
 +  Info.setLibcallImpl(RTLIB::ROUND_F128, RTLIB::impl_roundl_f128);
 +  Info.setLibcallImpl(RTLIB::TRUNC_F128, RTLIB::impl_truncl_f128);
++  // m20-llvm-012 (m20-testcases-072 follow-up): the two rounding libcalls
++  // picolibc's `-D_TEST_LONG_DOUBLE` math tests still reach, `ceill` and
++  // `nearbyintl`.  With `long double` = binary128 and no 128-bit FP register,
++  // the type legalizer softens `llvm.ceil.f128` / `llvm.nearbyint.f128` to an
++  // out-of-line libm call; with no registration makeLibCall aborts with
++  // "unsupported library call operation" on test-ceil/test-math-funcs/
++  // test-long-double.  A live `-S -emit-llvm` scan of those three TUs reports
++  // this pair plus the three entries below as the missing f128 libcalls
++  // (floor/rint/round/trunc are registered above; sqrt/fma stay latent and
++  // the same lit case covers them).
++  Info.setLibcallImpl(RTLIB::CEIL_F128, RTLIB::impl_ceill_f128);
++  Info.setLibcallImpl(RTLIB::NEARBYINT_F128, RTLIB::impl_nearbyintl_f128);
++  // m20-llvm-012: the remaining f128 libm entries the same TUs reach after
++  // the two rounding ones: `llvm.minnum.f128`/`llvm.maxnum.f128`
++  // (SoftenFloatRes_FMINNUM/FMAXNUM) and `llvm.modf.f128`
++  // (SoftenFloatRes_FMODF -> RTLIB::getMODF).  Also plain libm symbols.
++  // `llvm.copysign.f128` needs no entry: DADAO expands FCOPYSIGN to an exact
++  // sign-bit inject (rf2rd/or/and), so no call is emitted.
++  Info.setLibcallImpl(RTLIB::FMIN_F128, RTLIB::impl_fminl_f128);
++  Info.setLibcallImpl(RTLIB::FMAX_F128, RTLIB::impl_fmaxl_f128);
++  Info.setLibcallImpl(RTLIB::MODF_F128, RTLIB::impl_modfl_f128);
 +  Info.setLibcallImpl(RTLIB::LOG_F128, RTLIB::impl_logl_f128);
 +  Info.setLibcallImpl(RTLIB::SQRT_F128, RTLIB::impl_sqrtl_f128);
 +  Info.setLibcallImpl(RTLIB::FMA_F128, RTLIB::impl_fmal_f128);

@@ -267,6 +267,31 @@ for _test, _overflow in _TINY_RAM_OVERFLOW.items():
         "picolibc_noflash.ld) - structural, no link flag shrinks it"
         % _overflow)
 
+# m20-llvm-012: these three used to fail *before* the linker because the
+# DADAO backend had no f128 CEIL/NEARBYINT/FMIN/FMAX/MODF libcalls.  With that
+# gap fixed they reach ld.lld and turn out to be structurally too large for
+# Kaiwu-Tiny as well; the numbers are the qemu-engine link overflow measured
+# after the fix (``picolibc_noflash.ld`` ram LENGTH 0x3d000 = 244 KiB):
+#   test-ceil        1945320 B (.text alone is 2 170 087 B; the 25 776-entry
+#                    f32/f64/binary128 vector tables are 932 043 B even with
+#                    -D_TEST_LONG_DOUBLE *off*)
+#   test-long-double 1336536 B (1 447 083 B test object)
+#   test-math-funcs  712 B (.bss; the .text also overlaps .stack by 0xA9F)
+# Same structural class as _TINY_RAM_OVERFLOW; no link flag shrinks the
+# tables (upstream split-large-tests only handles math_test), so the driver
+# reports them 'excluded' rather than letting them show up as a FAIL.
+_TINY_F128_FIXED_OVERFLOW = {
+    "test-ceil": 1945320,
+    "test-long-double": 1336536,
+    "test-math-funcs": 712,
+}
+for _test, _overflow in _TINY_F128_FIXED_OVERFLOW.items():
+    EXCLUDED[_test] = (
+        "single Meson image exceeds Kaiwu-Tiny 244 KiB SRAM after the f128 "
+        "libcall gap was fixed: ld.lld reports an overflow of %d bytes in "
+        "region 'ram' (test-math vector tables; picolibc_noflash.ld) - "
+        "structural, no link flag shrinks it" % _overflow)
+
 # Semihost tests invoked with the Meson ``--args 'hello world'`` command line
 # (semihost/meson.build): argv[0] = program-name, argv[1..] = hello world.
 # semihost-no-argv is deliberately *not* here (it expects argc == 1).
