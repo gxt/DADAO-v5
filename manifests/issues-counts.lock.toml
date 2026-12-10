@@ -2,12 +2,6 @@ format = 1
 # ISS-left-010 计数基线：条目增删/迁移必须同步本文件（--update 重写）。
 
 [[ledger]]
-file = "issues-m20.yaml"
-open = 0
-closed = 209
-total = 209
-
-[[ledger]]
 file = "issues-m21.yaml"
 open = 16
 closed = 4

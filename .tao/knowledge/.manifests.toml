@@ -12,9 +12,6 @@ owner = "testcases"
 [files."discussing.md"]
 owner = "main-session"
 
-[files."issues-m20.yaml"]
-owner = "m20-session"
-
 [files."issues-m21.yaml"]
 owner = "m21-session"
 
@@ -26,9 +23,6 @@ owner = "m22-session"
 
 [files."milestones-m23.md"]
 owner = "m23-session"
-
-[files."milestones-m20.md"]
-owner = "main-session"
 
 [files."mirrors.md"]
 owner = "infra"
