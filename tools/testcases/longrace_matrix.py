@@ -144,6 +144,8 @@ CASE_EXCLUDE = {
      "SingleSource/Benchmarks/BenchmarkGame/recursive"): _EXC_067_SLOW,
     ("user-gem5-se-timing", "nbench"): _EXC_067_SLOW,
     ("tiny-gem5-fs", "linpack"): _EXC_067_SLOW,
+    # 第九轮（2026-12-10）6 h 超时（lencod/automotive 已列，此处补 lemon timing）
+    ("user-gem5-se-timing", "MultiSource/Applications/lemon"): _EXC_067_SLOW,
     # 第八轮（2026-12-09）实测 6 h 超时（025 修复后才真正执行的长例）
     ("user-gem5-se-timing", "MultiSource/Benchmarks/MallocBench/cfrac"): _EXC_067_SLOW,
     ("user-gem5-se-timing", "MultiSource/Applications/JM/lencod"): _EXC_067_SLOW,
