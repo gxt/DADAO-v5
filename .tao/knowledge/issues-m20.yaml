@@ -2948,7 +2948,9 @@
   - chipyard
   - testcases
   milestone: M20
-  status: open
+  status: closed
+  closed_in: M20
+  resolved_by: 用户 2026-12-09 裁定「chipyard picolibc 移 marathon」，已实现（Member.marathon_reason，常规轮次不跑；make marathon 单独执行），长轮次由 17 h 降到正常量级
   title: >-
     【P2】chipyard tiny picolibc 单例实测 4–6 h（`max_cycles` 约 3000 万；如
     `test-atan` 30,908,736 cycles），而第六轮这些用例是 BLOCKED（未真正执行）。
