@@ -15,7 +15,7 @@
   - **issue 记账口径（用户 2026-11-29；2026-12-05 修订）**：`issues-left.yaml` 已并入 `issues-m20.yaml` 并删除（33 条 `closed_in: M20`，ID 前缀 `ISS-left-` 保留不重编号）；关闭项记到关闭它的里程碑册（M20 期间的 → `issues-m20.yaml`），归档时再冻结到 `archive/M*/issues-closed.md`。
   - **队列（2026-12-02 15:36，顺序由主会话定）**：迁移期。已合入 `spec-008/009`、`llvm-009`、`qemu-007`、`gem5-013`、`chipyard-009/010`、`spec-010 阶段 A`、`infra-022 阶段 A`、`linux-012`、`testcases-027 阶段 A`；在跑 `m20-linux-013`（rd2/rd3 退出内核、`switch_to` 汇编化、`ra0`/MemRAS/RASOF、补 `last` 门控）。**顺序**：`linux-013` → `spec-010 阶段 B` → `testcases-027 B` → `infra-022 B` → `spec-011`（第五章换序）→ L2/L3 + 节点同步 + 真 L3。`gem5-012` 的 4 个 48 h 长尾在跑（11:53 以正确 `--suites llvm-ts` 重启）；raise-race 在 ics180。**教训**：组件补丁只能由私有树 `make_patch` 重导出，禁手改 `.patch`（linux-012 收尾时手改注释导致 trap.S 补丁头行数错、replay 失败，已修）。
   - **Vast 新几何（`m20-spec-003`）要点**：PA RAM 1 GiB；BootROM 64 KiB；umon/smon/hmon 各 64 KiB SRAM、ptw/cache/hart/pmem/uart/time/power 各 8 KiB；测试载体按运行模式落 U→umon / S→smon / H→hmon；系统态栈 16 KiB 无 guard 无 MemRAS，U 态栈 16 MiB + MemRAS 64 KiB。
-  - **open issue**：86（left 29 / m19 9 / m20 48；closed 83）。
+  - **open issue（2026-12-11 收口）**：M20 **0**（209 条全 closed；271 任务全「已验证」）。L1/L2/L3 全绿（`check-full` 2026-12-10T202319Z rc=0）。
   - **Minor 单发射宽度（`m21-gem5-015`，2026-12-10）**：Minor width=1 使 `regression/raise-race` 落 180 s 超时（blocked，**非 pass**，性能影响已记录）；SE libc Minor 308 pass vs Atomic 328 pass 的 20 例差为既有 SE syscall/线程/内存池限制，非宽度引入。
 
 ## 入口指针
