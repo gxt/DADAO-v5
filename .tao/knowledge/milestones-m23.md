@@ -43,6 +43,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m23-testcases-006 | 1–2 h | lit MC 期望值对齐 DADAO 机器名与 cfx_blk 别名 |
 | m23-llvm-003 | 8–16 h | ld.lld 并行重定位堆损坏（大共享库链接）复现/定位 |
 | m23-userland-004 | 4–8 h | 最小工具集（make/bash/coreutils 等）+ 可再分发基准入 rootfs |
 
