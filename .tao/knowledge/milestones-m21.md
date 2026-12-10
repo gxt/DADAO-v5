@@ -21,17 +21,17 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m21-chipyard-028 | 8–12 h | wuqing 前端 F1/F2/IBuf + ID（译码/操作数读/冒险） |
-| m21-chipyard-029 | 12–16 h | wuqing EX/MEM/WB + 访存 + 写回队列 + RAS + 精确异常 |
-| m21-chipyard-030 | 8–12 h | wuqing FPU + 多周期 scoreboard |
-| m21-chipyard-031 | 8–12 h | wuqing 功能对拍（wuming RTL / Minor） |
-| m21-chipyard-032 | 8–12 h | wuqing 周期标定 + 50/100 MHz 时序收敛 |
+| m21-chipyard-028 | 24–40 h | wuqing 前端 F1/F2/IBuf + ID（译码/操作数读/冒险） |
+| m21-chipyard-029 | 32–56 h | wuqing EX/MEM/WB + 访存 + 写回队列 + RAS + 精确异常 |
+| m21-chipyard-030 | 16–24 h | wuqing FPU + 多周期 scoreboard |
+| m21-chipyard-031 | 16–24 h | wuqing 功能对拍（wuming RTL / Minor） |
+| m21-chipyard-032 | 16–24 h | wuqing 周期标定 + 50/100 MHz 时序收敛 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-chipyard-027 | 2026-12-10 11:02 | 4–6 h | wuqing generator 骨架 + 参数面 + 空流水线 elaborate（首件） |
+| m21-chipyard-027 | 2026-12-10 11:02 | 8–12 h | wuqing generator 骨架 + 参数面 + 空流水线 + harness（首件） |
 
 ## 已验证
 
