@@ -426,6 +426,11 @@
   - 摘要：**验证**：功能 57 PASS + 1 KNOWN-RED（`cfxtrap_deny_cfxperm`，与 base 同）；周期 21/21 +0；semihost 5/8；arch 4/4；`check_tiny_hmon` 306；`check-idl` 275/275。100M **−0.868**/TNS −520.210（050 −1.289；post-place −0.812 vs 050 −0.847；**050+048 pre-047 树，047+048 合并实测见 `m21-chipyard-023`**）、`d_cfxHa→entryPrevCfxR/R` **0 条**（046 54 @−0.891）；50M **+2.998**/TNS 0（050 +2.072）。可达 FAIL：重加捕获使能 ⇒ static 红；强制 escape 覆盖 ⇒ `escape_ciii_cfx` 红（rc=−2、0 B）→ 还原重建回绿；046 基线报告族 54 ⇒ `check.py` 红。
   - 执行者：engineer
 
+- **2026-12-10 `m21-chipyard-027`**
+  - 摘要：**`dadao-wuqing` generator 骨架 + 参数面 + 空流水线 elaborate + Tiny 仿真通路**。新增 in-tree generator（包/项目 `wuqing`，`dependsOn(rocketchip, gewu, wuming)`：T2a 只读复用 `WumingLoadMem`/`WumingSemi`）；`WuqingParams` 落 §1.3/§7 同源初值（`issueWidth=1`、`bpEnable=false`、`fetchBeats=8`、`beatBytes=8`、`sramLatency=4`、`xbarLatency=4`、`wbqDepth=4`、`rasDepth=63`、`mul/div/fpDiv/fma/cfx/ld`=9/67/(32,61)/13/3/8、`stages=7`、`blockModel=(1,5,2)`、`earlyMemIssue=false`、`redirectPenalty=4`、`wbToIdBypass=1`、`memToExBypass=false`、`id/wbSecondCycle=0`、Tiny `useVM/useCache=false`）；`WuqingCore` 七个空级寄存器（F1/F2/IBuf/ID/EX/MEM/WB）+ 级间总线 + `GewuFile` 端口壳，无执行/写口/访存逻辑；`WuqingTinyConfig` 接入 Tiny 地址图、Gewu、`+loadmem`/`+semiout` harness 通路（核在装载回读完成后 cease）。
+  - 摘要：**验证**：`make verilog CONFIG=WuqingTinyConfig` rc=0；参数现场 dump 全项 = 规格值；`simulator-chipyard.harness-WuqingTinyConfig` 构建 rc=0，空载 8 B `PT_LOAD` 镜像 `+loadmem` 回读 3/3 一致、`+semiout` 建立、仿真 rc=0；注入 `issueWidth=2` ⇒ 参数断言 FAIL，`cp`+md5 还原回绿（三阶段独立 phase）。
+  - 执行者：engineer
+
 ## M22
 
 - **2026-12-09 `m22-fpga-001`**

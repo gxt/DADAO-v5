@@ -1,0 +1,337 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
+new file mode 100644
+index 0000000..6989f91
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
+@@ -0,0 +1,331 @@
++// See LICENSE for license details.
++//
++// DADAO "wuqing" sequential pipeline skeleton (m21-chipyard-027).
++//
++// This file is the *structure* of `docs/core-wuqing-microarch.md` §1.2 and §2:
++// seven stage-register points (F1 / F2 / IBuf / ID / EX / MEM / WB) with the
++// inter-stage buses between them, plus the `gewu` (cfx register file) port
++// shell.  It deliberately contains no execution logic: no decoder, no ALU, no
++// register-file write port, no memory request.  The later tasks of the
++// rtl-wuqing chain fill the stages in.
++//
++// Boundaries:
++//
++//   * ADR-0053 D3 / ADR-0069 D3 — Gewu is the cfx register file, not a
++//     pipeline stage.  It is instantiated here and its architectural-event
++//     inputs are tied off until the decode/commit stages land; the redirect
++//     *request* it produces is exposed as a core output so the PC/flush path
++//     stays inside `wuqing` (ADR-0053 D4).
++//   * ADR-0069 D2 — five function stages (fetch/decode/execute/memory/
++//     writeback) expanded into seven register points (F1/F2/IBuf/ID/EX/MEM/WB).
++//   * W9 — the Tiny machine has no cache / MMU; the fetch and data ports are
++//     plain TileLink clients and the stage registers do not carry address
++//     translation state.
++//
++// The stage registers are marked `dontTouch` so the Verilog keeps them even
++// though the skeleton does not yet consume their values; the structure is the
++// deliverable here, and the evidence script checks them by name.
++
++package wuqing
++
++import chisel3._
++import chisel3.util._
++import freechips.rocketchip.tilelink.{TLBundle, TLBundleParameters, TLEdgeOut}
++import freechips.rocketchip.util.DontTouch
++import gewu.GewuFile
++import wuming.common.{WumingSemiReq, WumingSemiResp}
++
++/** ID -> EX inter-stage bus (`docs/core-wuqing-microarch.md` §2.4). */
++class WuqingIdToEx extends Bundle {
++  val valid = Bool()
++  val ip = UInt(64.W)
++  /** Decoded control word; the decoder that fills it lands with the ID task. */
++  val ctrl = UInt(16.W)
++  val srcA = UInt(64.W)
++  val srcB = UInt(64.W)
++  /** Third source (`cs.*` / FMA); read in the ID second cycle (§5.1). */
++  val srcC = UInt(64.W)
++  val imm = UInt(64.W)
++  /** `rrrr` has two destinations; a single-destination instruction leaves
++    * `dst1` equal to `dst0` and `wbCnt` = 1. */
++  val dst0 = UInt(6.W)
++  val dst1 = UInt(6.W)
++  val dstGrp = UInt(2.W)
++  val wbCnt = UInt(3.W)
++  /** Pre-execution exception candidates (ILLI / MALIGN / RASOF / RASUF). */
++  val excPre = UInt(8.W)
++}
++
++/** EX -> MEM inter-stage bus (`docs/core-wuqing-microarch.md` §2.5). */
++class WuqingExToMem extends Bundle {
++  val valid = Bool()
++  val ip = UInt(64.W)
++  val res = UInt(64.W)
++  val dst0 = UInt(6.W)
++  val dst1 = UInt(6.W)
++  val dstGrp = UInt(2.W)
++  val wbCnt = UInt(3.W)
++  /** Memory request shell: the MEM task connects it to the data port. */
++  val memEn = Bool()
++  val memWe = Bool()
++  val memSize = UInt(3.W)
++  val memAddr = UInt(48.W)
++  val stData = UInt(64.W)
++  val exc = UInt(8.W)
++  /** cfx command shell (`cfx2rd` / `cfx2rc` / frame write). */
++  val cfxCmd = UInt(8.W)
++  /** RAS push/pop decision shell. */
++  val rasOp = UInt(4.W)
++}
++
++/** MEM -> WB inter-stage bus (`docs/core-wuqing-microarch.md` §2.6). */
++class WuqingMemToWb extends Bundle {
++  val valid = Bool()
++  val ip = UInt(64.W)
++  val wdata = UInt(64.W)
++  val dst0 = UInt(6.W)
++  val dst1 = UInt(6.W)
++  val dstGrp = UInt(2.W)
++  val wbEn = Bool()
++  val exc = UInt(8.W)
++  /** Gewu commit event shell (cfx write / frame / escape / interrupt ack). */
++  val cfxCommit = UInt(8.W)
++  /** Next architectural IP on a control transfer; 0 means `ip + 4`. */
++  val nextIp = UInt(64.W)
++}
++
++/** The `wuqing` core IO: two TileLink client ports, the machine handshake and
++  * the one control output the skeleton already owns (the Gewu redirect). */
++class WuqingCoreIO(fetchParams: TLBundleParameters, dataParams: TLBundleParameters,
++                   hartidBits: Int, resetVectorBits: Int) extends Bundle {
++  val imem = new TLBundle(fetchParams)
++  val dmem = new TLBundle(dataParams)
++  val hartid = Input(UInt((hartidBits max 1).W))
++  val resetVector = Input(UInt(resetVectorBits.W))
++  val bootEnable = Input(Bool())
++  val halted = Output(Bool())
++  /** Semihosting boundary reused from `wuming` (T2a): the skeleton lifts no
++    * request yet; the port exists so the harness responder is wired and its
++    * `+semiout`/exit path runs on the empty image. */
++  val semi = new Bundle {
++    val req = Output(new WumingSemiReq)
++    val resp = Input(new WumingSemiResp)
++  }
++  /** Gewu's redirect request (ADR-0053 D4): PC and flush are driven here. */
++  val redirect = new Bundle {
++    val valid = Output(Bool())
++    val target = Output(UInt(64.W))
++  }
++}
++
++/** Sequential five-function-stage core; this task lands the empty skeleton. */
++class WuqingCore(
++  fetchEdge: TLEdgeOut,
++  dataEdge: TLEdgeOut,
++  params: WuqingParams,
++  hartidBits: Int,
++  resetVectorBits: Int
++) extends Module with DontTouch {
++  require(fetchEdge.bundle.dataBits == dataEdge.bundle.dataBits,
++    "WuqingCore: the fetch and data ports must negotiate the same beat width")
++  require(fetchEdge.bundle.addressBits == dataEdge.bundle.addressBits,
++    "WuqingCore: the fetch and data ports must negotiate the same address width")
++  require(fetchEdge.bundle.dataBits / 8 == params.beatBytes,
++    "WuqingCore: the negotiated TileLink beat must equal the configured beatBytes")
++
++  val io = IO(new WuqingCoreIO(fetchEdge.bundle, dataEdge.bundle,
++    hartidBits, resetVectorBits))
++  // The skeleton's ports are the deliverable: keep every IO even though no
++  // stage consumes it yet, so the next tasks see the same boundary.
++  dontTouch(io)
++
++  // ---- elaboration-time parameter dump (evidence: §1.3 values) -----------
++  println(
++    s"WuqingCore: params stages=${params.stages} " +
++      s"issueWidth=${params.issueWidth} " +
++      s"bpEnable=${params.bpEnable} fetchBeats=${params.fetchBeats} " +
++      s"beatBytes=${params.beatBytes} sramLatency=${params.sramLatency} " +
++      s"xbarLatency=${params.xbarLatency} wbqDepth=${params.wbqDepth} " +
++      s"rasDepth=${params.rasDepth} mulLatency=${params.mulLatency} " +
++      s"divLatency=${params.divLatency} " +
++      s"fpDivLatency=${params.fpDivLatency._1}/${params.fpDivLatency._2} " +
++      s"fmaLatency=${params.fmaLatency} cfxLatency=${params.cfxLatency} " +
++      s"ldLatency=${params.ldLatency} " +
++      s"blockModel=${params.blockModel._1}/${params.blockModel._2}/${params.blockModel._3} " +
++      s"earlyMemIssue=${params.earlyMemIssue} " +
++      s"redirectPenalty=${params.redirectPenalty} " +
++      s"wbToIdBypass=${params.wbToIdBypass} " +
++      s"memToExBypass=${params.memToExBypass} " +
++      s"idSecondCycle=${if (params.idSecondCycle) 1 else 0} " +
++      s"wbSecondCycle=${if (params.wbSecondCycle) 1 else 0} " +
++      s"useVM=${params.useVM} useCache=${params.useCache} " +
++      s"stageRegs=F1,F2,IBuf,ID,EX,MEM,WB")
++
++  // ---- gewu (cfx register file) port shell (ADR-0053 D3/D5) --------------
++  private val gewuParams = WuqingGewuParams(params)
++  val gewu = Module(new GewuFile(gewuParams))
++  // Keep the cfx port shell visible to the later ID/MEM/WB tasks.
++  dontTouch(gewu.io)
++  println(
++    s"WuqingGewu: cfx=${gewuParams.cfx.map(_.id).mkString(",")} " +
++      s"monitor=${gewuParams.monitor} runModeReset=${gewuParams.runModeReset} " +
++      s"runCfxReset=${gewuParams.runCfxReset}")
++
++  // No decode/commit stage yet, so the cfx architectural-event inputs are
++  // tied off.  A cfx register access, an exception entry and an `escape` are
++  // events the later ID/MEM/WB tasks will drive; tying them low keeps the
++  // Gewu instance structural and side-effect free until then.
++  gewu.io.addr.ha := 0.U
++  gewu.io.addr.cg := 0.U
++  gewu.io.addr.rc := 0.U
++  gewu.io.wEn := false.B
++  gewu.io.wdata := 0.U
++  gewu.io.excp.valid := false.B
++  gewu.io.excp.targetSel := 0.U
++  gewu.io.excp.targetHa := 0.U
++  gewu.io.excp.cause := 0.U
++  gewu.io.excp.causeIp := 0.U
++  gewu.io.excp.info := 0.U
++  gewu.io.escape.valid := false.B
++  gewu.io.escape.ha := 0.U
++  gewu.io.escape.legalLat := false.B
++  gewu.io.intr.causeIp := 0.U
++  gewu.io.intr.ack := false.B
++
++  // PC / flush stay in the core (ADR-0053 D4): Gewu only requests a redirect.
++  io.redirect.valid := gewu.io.redirect.valid
++  io.redirect.target := gewu.io.redirect.target
++
++  // ---- architectural IP and the F1 stage register ------------------------
++  val started = RegInit(false.B)
++  val pc = RegInit(0.U(64.W))
++  when (!started) {
++    started := true.B
++    pc := io.resetVector
++  }.elsewhen (gewu.io.redirect.valid) {
++    pc := gewu.io.redirect.target
++  }.otherwise {
++    pc := pc + 4.U // instructions are 32-bit and 4-byte aligned (W5/W6)
++  }
++
++  val f1_valid = RegInit(false.B)
++  val f1_ip = RegInit(0.U(64.W))
++  f1_valid := started
++  f1_ip := pc
++  dontTouch(f1_valid)
++  dontTouch(f1_ip)
++
++  // ---- F2 (fetch word extract) -------------------------------------------
++  val f2_valid = RegInit(false.B)
++  val f2_inst = RegInit(0.U(32.W))
++  val f2_ip = RegInit(0.U(64.W))
++  f2_valid := f1_valid
++  f2_inst := 0.U // the fetch-response byte selection lands with the frontend task
++  f2_ip := f1_ip
++  dontTouch(f2_valid)
++  dontTouch(f2_inst)
++  dontTouch(f2_ip)
++
++  // ---- IBuf (instruction buffer head) ------------------------------------
++  val ib_valid = RegInit(false.B)
++  val ib_head_inst = RegInit(0.U(32.W))
++  val ib_head_ip = RegInit(0.U(64.W))
++  val ib_head_exc = RegInit(0.U(8.W))
++  ib_valid := f2_valid
++  ib_head_inst := f2_inst
++  ib_head_ip := f2_ip
++  ib_head_exc := 0.U
++  dontTouch(ib_valid)
++  dontTouch(ib_head_inst)
++  dontTouch(ib_head_ip)
++  dontTouch(ib_head_exc)
++
++  // ---- ID -> EX register --------------------------------------------------
++  val id2ex = RegInit(0.U.asTypeOf(new WuqingIdToEx))
++  id2ex.valid := ib_valid
++  id2ex.ip := ib_head_ip
++  id2ex.ctrl := 0.U
++  id2ex.srcA := 0.U
++  id2ex.srcB := 0.U
++  id2ex.srcC := 0.U
++  id2ex.imm := 0.U
++  id2ex.dst0 := 0.U
++  id2ex.dst1 := 0.U
++  id2ex.dstGrp := 0.U
++  id2ex.wbCnt := 0.U
++  id2ex.excPre := ib_head_exc
++  dontTouch(id2ex)
++
++  // ---- EX -> MEM register -------------------------------------------------
++  val ex2mem = RegInit(0.U.asTypeOf(new WuqingExToMem))
++  ex2mem.valid := id2ex.valid
++  ex2mem.ip := id2ex.ip
++  ex2mem.res := 0.U
++  ex2mem.dst0 := id2ex.dst0
++  ex2mem.dst1 := id2ex.dst1
++  ex2mem.dstGrp := id2ex.dstGrp
++  ex2mem.wbCnt := id2ex.wbCnt
++  ex2mem.memEn := false.B
++  ex2mem.memWe := false.B
++  ex2mem.memSize := 0.U
++  ex2mem.memAddr := 0.U
++  ex2mem.stData := 0.U
++  ex2mem.exc := id2ex.excPre
++  ex2mem.cfxCmd := 0.U
++  ex2mem.rasOp := 0.U
++  dontTouch(ex2mem)
++
++  // ---- MEM -> WB register -------------------------------------------------
++  val mem2wb = RegInit(0.U.asTypeOf(new WuqingMemToWb))
++  mem2wb.valid := ex2mem.valid
++  mem2wb.ip := ex2mem.ip
++  mem2wb.wdata := ex2mem.res
++  mem2wb.dst0 := ex2mem.dst0
++  mem2wb.dst1 := ex2mem.dst1
++  mem2wb.dstGrp := ex2mem.dstGrp
++  mem2wb.wbEn := (ex2mem.wbCnt =/= 0.U)
++  mem2wb.exc := ex2mem.exc
++  mem2wb.cfxCommit := ex2mem.cfxCmd
++  mem2wb.nextIp := 0.U
++  dontTouch(mem2wb)
++
++  // ---- WB stage register (write-port shell) ------------------------------
++  // The WB stage is the seventh register point: it holds one write-port entry
++  // at a time (one write per bank per cycle, §2.7).  The arbitration and the
++  // special 0-register writes land with the WB task; the skeleton keeps the
++  // register and its connection to the MEM->WB bus.
++  val wb_en = RegInit(false.B)
++  val wb_ip = RegInit(0.U(64.W))
++  val wb_grp = RegInit(0.U(2.W))
++  val wb_idx = RegInit(0.U(6.W))
++  val wb_data = RegInit(0.U(64.W))
++  wb_en := mem2wb.valid && mem2wb.wbEn
++  wb_ip := mem2wb.ip
++  wb_grp := mem2wb.dstGrp
++  wb_idx := mem2wb.dst0
++  wb_data := mem2wb.wdata
++  dontTouch(wb_en)
++  dontTouch(wb_ip)
++  dontTouch(wb_grp)
++  dontTouch(wb_idx)
++  dontTouch(wb_data)
++
++  // ---- TileLink ports are idle until the frontend / MEM tasks land --------
++  io.imem.a.valid := false.B
++  io.imem.a.bits := 0.U.asTypeOf(io.imem.a.bits)
++  io.imem.d.ready := false.B
++  io.dmem.a.valid := false.B
++  io.dmem.a.bits := 0.U.asTypeOf(io.dmem.a.bits)
++  io.dmem.d.ready := false.B
++
++  // Skeleton cease: there is no fetch/execute logic yet, so the core has
++  // nothing to run after the loader releases it.  Asserting `halted` once
++  // `bootEnable` rises lets the harness exercise the `+loadmem` -> cease ->
++  // `$finish` path on an empty image; the frontend task replaces it with the
++  // real retire/exception cease.
++  io.halted := io.bootEnable
++
++  // No decode/commit stage yet: lift no semihosting request.  The port keeps
++  // the harness responder on the classpath path (T2a).
++  io.semi.req := 0.U.asTypeOf(new WumingSemiReq)
++}

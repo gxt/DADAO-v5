@@ -1,0 +1,345 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
+new file mode 100644
+index 0000000..a5da5f7
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
+@@ -0,0 +1,339 @@
++// See LICENSE for license details.
++//
++// DADAO "wuqing" core parameters (m21-chipyard-027).
++//
++// `wuqing` is the sequential five-function-stage / single-issue core of
++// `docs/core-wuqing-microarch.md` (ADR-0069 D2).  This file is the parameter
++// face only: stage composition, the shared Minor/wuqing values of §1.3 and
++// §7, the Tiny scope (no cache / no MMU, ADR-0069 D5) and the machine address
++// map values the Gewu (cfx register file) profile needs.
++//
++// The values are the frozen specification initial values.  They are the RTL
++// side of the Minor/wuqing same-source table (§7); changing one here without
++// the matching specification change is an invariant violation.
++
++package wuqing
++
++import org.chipsalliance.cde.config._
++import freechips.rocketchip.subsystem._
++import freechips.rocketchip.tile._
++import freechips.rocketchip.rocket.{ICacheParams, DCacheParams, BTBParams, MulDivParams}
++import freechips.rocketchip.prci.ClockSinkParameters
++import freechips.rocketchip.devices.tilelink.{CLINTKey, PLICKey}
++import freechips.rocketchip.interrupts.IntSyncAsyncCrossingSink
++import freechips.rocketchip.diplomacy._
++import gewu.{GewuCfxParams, GewuParams}
++import wuming.common.LoadWindow
++
++/** DADAO `wuqing` core parameters (`docs/core-wuqing-microarch.md` §1.3).
++  *
++  * `issueWidth` / `bpEnable` are the parameterised expansion points of
++  * ADR-0069 D2: the first version is single-issue with the branch predictor
++  * off, and a wider issue / a predictor are later parameter changes, not
++  * structural rewrites.
++  *
++  * The multi-cycle unit latencies are the wuming measured values carried over
++  * by the same-source table (§7 S13-S17); they are not re-measured here.
++  *
++  * `useVM` / `useCache` are the Tiny scope of ADR-0069 D5 / W9: no MMU/TLB/PTW
++  * and no I/D cache, so an address is a core-internal address and memory is
++  * the SRAM.  They are parameters (not compile-time constants) so the later
++  * Vast scope can switch them without touching the core skeleton, but the
++  * Tiny machine requires both false.
++  */
++case class WuqingParams(
++  // ---- §1.3 parameter table ------------------------------------------------
++  /** §7 S1: pipeline register-point count (F1/F2/IBuf/ID/EX/MEM/WB).  Five
++    * function stages expand to seven register points (§1.2); it is a parameter
++    * so the same-source table can be checked from the elaboration dump. */
++  stages: Int = 7,
++  /** Instructions issued per cycle; widening needs ID read ports and IBuf
++    * dequeue width to grow with it (ADR-0069 D2). */
++  issueWidth: Int = 1,
++  /** Branch predictor enable; off for the first version.  RAS is architectural
++    * state and independent of this flag (§1.3). */
++  bpEnable: Boolean = false,
++  /** Fetch buffer depth in `beatBytes` beats (same-source S11). */
++  fetchBeats: Int = 8,
++  /** Fetch / memory bus beat width in bytes (same-source S10). */
++  beatBytes: Int = 8,
++  /** SRAM round-trip latency in cycles (same-source S8). */
++  sramLatency: Int = 4,
++  /** Interconnect latency in cycles (same-source S9). */
++  xbarLatency: Int = 4,
++  /** Write-back queue depth; `sbEntries = wbqDepth` (§5.2). */
++  wbqDepth: Int = 4,
++  /** RegRAS slots (`ra1`-`ra63`, `spec/SimRISC-00 §2.4`). */
++  rasDepth: Int = 63,
++  // ---- multi-cycle unit latencies (§1.3 / §7 S13-S17) ---------------------
++  /** 64-bit integer multiply latency. */
++  mulLatency: Int = 9,
++  /** 64-bit integer divide latency. */
++  divLatency: Int = 67,
++  /** `ft` / `fo` divide and square-root latency. */
++  fpDivLatency: (Int, Int) = (32, 61),
++  /** FP fused multiply-add latency. */
++  fmaLatency: Int = 13,
++  /** `cfx2rd` / `cfx2rc` latency (same-source S17). */
++  cfxLatency: Int = 3,
++  /** Single load calibration upper bound (same-source S12). */
++  ldLatency: Int = 8,
++  /** §7 S18 block-transfer model `(per_element, per_beat, n_base)`: `ldm`/`stm`
++    * cost `1×N + 5×beats + 2` (contract `block_model`). */
++  blockModel: (Int, Int, Int) = (1, 5, 2),
++  // ---- §6.2 second-cycle switches (placeholder, T1) -----------------------
++  /** ID second cycle emergency switch; 0/false now, set by the first timing
++    * task if the ID decode cone exceeds the 100 MHz budget (§6.2). */
++  idSecondCycle: Boolean = false,
++  /** WB second cycle emergency switch (§6.2). */
++  wbSecondCycle: Boolean = false,
++  // ---- bypass / redirect design values (§5, §7 S4-S7) ---------------------
++  /** Issue loads before the memory head; off (§7 S4). */
++  earlyMemIssue: Boolean = false,
++  /** Redirect penalty in cycles (§5.4). */
++  redirectPenalty: Int = 4,
++  /** WB-to-ID bypass latency in cycles (§5.1). */
++  wbToIdBypass: Int = 1,
++  /** EX/MEM-to-EX bypass; off (§5.1). */
++  memToExBypass: Boolean = false,
++  // ---- Tiny scope (ADR-0069 D5 / W9) --------------------------------------
++  /** Translation window enable; the Tiny machine has no MMU/TLB/PTW. */
++  useVM: Boolean = false,
++  /** I/D cache enable; the Tiny machine has no cache. */
++  useCache: Boolean = false,
++  // ---- machine address map for the Gewu profile (no defaults) -------------
++  /** hmon SRAM base/size (cfx_hmon's vector/space anchor). */
++  hmonBase: Option[BigInt] = None,
++  hmonSize: Option[BigInt] = None,
++  /** BootROM base/size (cfx_power's vector/space anchor). */
++  bootromBase: Option[BigInt] = None,
++  bootromSize: Option[BigInt] = None,
++  // ---- application-load + semihosting contract (T2a: wuming reuse) --------
++  /** Loadable windows with their fixed entries (`WumingLoadMemParams`).  No
++    * default: an absent table is an elaboration error, never a silently
++    * mis-placed load (`spec/Kaiwu「加载与 bootrom」`). */
++  loadWindows: Option[Seq[LoadWindow]] = None,
++  /** Windows the host loader must never write (BootROM, monitor SRAM). */
++  loadReadOnly: Option[Seq[(BigInt, BigInt)]] = None,
++  /** Simulation tohost/fromhost mailbox `(tohost, fromhost)` for the harness
++    * semihosting responder; `None` selects the direct answer channel. */
++  semiMailbox: Option[(BigInt, BigInt)] = None,
++  /** Physical-memory window for a translating machine; Tiny has none. */
++  paRamBase: Option[BigInt] = None,
++  paRamSize: Option[BigInt] = None,
++  // ---- tile basics ---------------------------------------------------------
++  xLen: Int = 64,
++  retireWidth: Int = 1,
++  bootFreqHz: BigInt = BigInt(1000000000),
++  nLocalInterrupts: Int = 0
++) {
++  require(issueWidth >= 1, "WuqingParams: issueWidth must be >= 1")
++  require(fetchBeats >= 2,
++    "WuqingParams: the fetch buffer must hold at least two beats")
++  require(beatBytes >= 4 && (beatBytes & (beatBytes - 1)) == 0,
++    "WuqingParams: beatBytes must be a power of two >= 4")
++  require(wbqDepth >= 1, "WuqingParams: wbqDepth must be >= 1")
++  require(rasDepth == 63,
++    "WuqingParams: RegRAS is a 63-slot architectural state (spec/SimRISC-00 §2.4)")
++  require(sramLatency >= 1 && xbarLatency >= 0,
++    "WuqingParams: memory latencies must be non-negative")
++  require(stages == 7,
++    "WuqingParams: the pipeline has seven register points (docs/core-wuqing-microarch.md §1.2)")
++  require(blockModel._1 >= 0 && blockModel._2 >= 0 && blockModel._3 >= 0,
++    "WuqingParams: block_model components must be non-negative")
++  require(!useVM && !useCache,
++    "WuqingParams: the Tiny first version has no MMU/TLB/PTW and no cache " +
++      "(ADR-0069 D5 / docs/core-wuqing-microarch.md W9)")
++  require(!idSecondCycle && !wbSecondCycle,
++    "WuqingParams: the second-cycle switches are 0 until a timing task sets them (§6.2)")
++}
++
++/** The `cfxha` values this machine implements (`DADAO-12`「cg7 - …」).
++  * Tiny has only the two cfx the wuming Tiny profile has: the monitor
++  * (`cfx_hmon`, cfx3) and the reset ROM (`cfx_power`, cfx63). */
++object WuqingCfxHa {
++  val hmon: Int = 3
++  val power: Int = 63
++}
++
++/** Build the `gewu` parameters of the Tiny machine.
++  *
++  * `gewu` carries no machine constant (ADR-0053 D5), so the whole cfx profile
++  * is injected here from the machine address map.  There is deliberately no
++  * default for an address: an absent base is an elaboration error instead of a
++  * silently misplaced vector.
++  *
++  * The two source-mask reset values are the Tiny profile's
++  * (`WumingGewuParams` / `ADR-0045` D4): hmon allows cfx_power and itself,
++  * cfx_power allows itself only; the self bit is ignored by hardware.
++  */
++object WuqingGewuParams {
++  private def required[A](opt: Option[A], what: String): A = opt.getOrElse(
++    throw new IllegalArgumentException(
++      s"WuqingGewuParams: $what must be configured from the machine address map"))
++
++  private val maskInitHmon = BigInt("7ffffffffffffff7", 16)
++  private val maskInitCfx = BigInt("fffffffffffffff7", 16)
++
++  def apply(p: WuqingParams): GewuParams = GewuParams(
++    cfx = Seq(
++      // cfx_hmon: 8 KiB SRAM, R|W|X; hmon owns the exception frame.
++      GewuCfxParams(
++        id = WuqingCfxHa.hmon,
++        vectorBase = required(p.hmonBase, "hmonBase"),
++        spaceDesc = 0x3, // exists | SRAM
++        spaceSize = required(p.hmonSize, "hmonSize"),
++        spaceAttr = 0x7, // R | W | X
++        sourceMaskReset = maskInitHmon,
++        commonRows = true),
++      // cfx_power: the BootROM, R|X; the reset vector lives at its base.
++      GewuCfxParams(
++        id = WuqingCfxHa.power,
++        vectorBase = required(p.bootromBase, "bootromBase"),
++        spaceDesc = 0x5, // exists | ROM
++        spaceSize = required(p.bootromSize, "bootromSize"),
++        spaceAttr = 0x5, // R | X
++        sourceMaskReset = maskInitCfx,
++        commonRows = true)),
++    monitor = 0,
++    dataBits = 64,
++    modeBits = 2,
++    sourceMaskBits = 64,
++    // The Tiny machine starts in hypv and runs as cfx_power until the BootROM
++    // hands over to cfx_hmon (spec/Kaiwu「内存映射与复位」).
++    runModeReset = 3,
++    runCfxReset = WuqingCfxHa.power,
++    hypvMode = 3,
++    switchModeValue = 3,
++    // Tiny has no cfx_ptw / cfx_cache / cfx_hart / cfx_pmem / cfx_time /
++    // cfx_uart, so every optional Gewu face stays absent (CFXREG on access).
++    modeEntry = false)
++}
++
++/** Wiring-only adapter: `TileParams.core` is typed `CoreParams`.  The core
++  * never reads it (see `WumingCompatCoreParams` for the same pattern); every
++  * RISC-V field is a neutral placeholder, not an ISA description. */
++private[wuqing] case class WuqingCompatCoreParams(w: WuqingParams) extends CoreParams {
++  val bootFreqHz = w.bootFreqHz
++  val xLen = w.xLen
++  val retireWidth = w.retireWidth
++  val nLocalInterrupts = w.nLocalInterrupts
++  val useVM = false
++  val useHypervisor = false
++  val useUser = false
++  val useSupervisor = false
++  val useDebug = false
++  val useAtomics = false
++  val useAtomicsOnlyForIO = false
++  val useCompressed = false
++  val useRVE = false
++  val useConditionalZero = false
++  val useZba = false
++  val useZbb = false
++  val useZbs = false
++  val mulDiv: Option[MulDivParams] = None
++  val fpu: Option[FPUParams] = None
++  val fetchWidth = 1
++  val decodeWidth = 1
++  val instBits = 32
++  val useNMI = false
++  val nPMPs = 0
++  val pmpGranularity = 4
++  val nBreakpoints = 0
++  val useBPWatch = false
++  val mcontextWidth = 0
++  val scontextWidth = 0
++  val nPerfCounters = 0
++  val haveBasicCounters = false
++  val haveFSDirty = false
++  val misaWritable = false
++  val haveCFlush = false
++  val nL2TLBEntries = 0
++  val nL2TLBWays = 0
++  val nPTECacheEntries = 0
++  val mtvecInit: Option[BigInt] = None
++  val mtvecWritable = false
++  val traceHasWdata = false
++  val pgLevels = 3
++  val lrscCycles = 1
++}
++
++case class WuqingTileParams(
++  name: Option[String] = Some("wuqing_tile"),
++  tileId: Int = 0,
++  wuqingParams: WuqingParams = WuqingParams()
++) extends InstantiableTileParams[WuqingTile] {
++  val core: CoreParams = WuqingCompatCoreParams(wuqingParams)
++  val baseName: String = name.getOrElse("wuqing_tile")
++  val uniqueName: String = s"${baseName}_$tileId"
++  val icache: Option[ICacheParams] = None
++  val dcache: Option[DCacheParams] = None
++  val btb: Option[BTBParams] = None
++  val blockerCtrlAddr: Option[BigInt] = None
++  val clockSinkParams: ClockSinkParameters = ClockSinkParameters()
++  def instantiate(
++    crossing: HierarchicalElementCrossingParamsLike,
++    lookup: LookupByHartIdImpl
++  )(implicit p: Parameters): WuqingTile =
++    new WuqingTile(this, crossing, lookup)
++}
++
++case class WuqingTileAttachParams(
++  tileParams: WuqingTileParams,
++  crossingParams: HierarchicalElementCrossingParamsLike = RocketCrossingParams()
++) extends CanAttachTile {
++  type TileType = WuqingTile
++
++  /** A CLINT-less / PLIC-less machine places the (constant) interrupt
++    * synchronisers in the tile's own clock domain instead of the absent
++    * device domains (same rule as `WumingTileAttachParams`). */
++  override def connectInterrupts(domain: TilePRCIDomain[TileType],
++                                 context: TileContextType): Unit = {
++    implicit val p: Parameters = context.p
++    val msipScope: LazyScope = if (p(CLINTKey).isEmpty) domain else context.msipDomain
++    val meipScope: LazyScope = if (p(PLICKey).isEmpty) domain else context.meipDomain
++    val seipScope: LazyScope = if (p(PLICKey).isEmpty) domain else context.seipDomain
++
++    domain.element.intInwardNode := domain { IntSyncAsyncCrossingSink(3) } :=
++      context.debugNodes(domain.element.tileId)
++
++    msipScope {
++      domain.crossIntIn(crossingParams.crossingType, domain.element.intInwardNode) :=
++        context.msipNodes(domain.element.tileId)
++    }
++    meipScope {
++      domain.crossIntIn(crossingParams.crossingType, domain.element.intInwardNode) :=
++        context.meipNodes(domain.element.tileId)
++    }
++    if (domain.element.tileParams.core.hasSupervisorMode) {
++      seipScope {
++        domain.crossIntIn(crossingParams.crossingType, domain.element.intInwardNode) :=
++          context.seipNodes(domain.element.tileId)
++      }
++    }
++
++    context.tileToPlicNodes.get(domain.element.tileId).foreach { node =>
++      FlipRendering { implicit p => domain.element.intOutwardNode.foreach { out =>
++        context.toPlicDomain { node := domain.crossIntOut(crossingParams.crossingType, out) }
++      }}
++    }
++
++    domain.element.nmiNode.foreach(_ := context.nmiNodes(domain.element.tileId))
++  }
++}
++
++/** Attach `n` wuqing tiles to the subsystem (single-core for now). */
++class WithNWuqingTiles(n: Int = 1, wuqingParams: WuqingParams = WuqingParams())
++    extends Config((site, here, up) => {
++  case TilesLocated(InSubsystem) =>
++    val prev = up(TilesLocated(InSubsystem), site)
++    val idOffset = up(NumTiles)
++    (0 until n).map { i =>
++      WuqingTileAttachParams(
++        tileParams = WuqingTileParams(tileId = i + idOffset, wuqingParams = wuqingParams)
++      )
++    } ++ prev
++  case NumTiles => up(NumTiles) + n
++}) {
++  require(n >= 1, "WithNWuqingTiles: n must be >= 1")
++}

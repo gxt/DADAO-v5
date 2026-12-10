@@ -1,0 +1,153 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingTile.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingTile.scala
+new file mode 100644
+index 0000000..7eee34c
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingTile.scala
+@@ -0,0 +1,147 @@
++// See LICENSE for license details.
++//
++// DADAO "wuqing" tile shell (m21-chipyard-027).
++//
++// `WuqingTile` borrows `BaseTile`'s wiring abstractions (hartid / reset vector
++// / interrupt / TileLink ports) exactly like `WumingTile`; the core inside is
++// the sequential pipeline of `WuqingCore`.  The tile has no loader and no
++// semihosting responder yet (the skeleton does not execute instructions); the
++// core's two TileLink client ports go straight to the tile's port xbar.
++
++package wuqing
++
++import chisel3._
++import org.chipsalliance.cde.config._
++import freechips.rocketchip.diplomacy._
++import freechips.rocketchip.interrupts._
++import freechips.rocketchip.prci.ClockCrossingType
++import freechips.rocketchip.subsystem._
++import freechips.rocketchip.tile._
++import freechips.rocketchip.tilelink._
++import wuming.common.{WumingLoadMem, WumingLoadMemParams, WumingSemi, WumingSemiParams}
++
++class WuqingTile(
++  val wuqingTileParams: WuqingTileParams,
++  crossing: ClockCrossingType,
++  lookup: LookupByHartIdImpl,
++  q: Parameters
++) extends BaseTile(wuqingTileParams, crossing, lookup, q)
++    with SourcesExternalNotifications {
++
++  // Private constructor ensures the altered LazyModule.p is used implicitly.
++  def this(
++    params: WuqingTileParams,
++    crossing: HierarchicalElementCrossingParamsLike,
++    lookup: LookupByHartIdImpl
++  )(implicit p: Parameters) =
++    this(params, crossing.crossingType, lookup, p)
++
++  // ---- ports required by BaseTile --------------------------------------
++  val intInwardNode = intXbar.intnode :=* IntNameNode("wuqing_int_local")
++  private val intSinkNode = IntSinkNode(IntSinkPortSimple())
++  intSinkNode := intXbar.intnode
++  val intOutwardNode: Option[IntOutwardNode] = None
++
++  // ---- the core's two TileLink master ports -----------------------------
++  // Fetch and data are separate clients (the wuming ruling "取指和访存应该用
++  // 两个 tilelink" carries over): a stalled data access never blocks fetch.
++  // Both are independent *clients*, so their client-local source IDs may both
++  // start at 0; the port xbar remaps them.
++  val fetchMasterNode: TLClientNode = TLClientNode(Seq(TLMasterPortParameters.v1(Seq(
++    TLMasterParameters.v1(
++      name = s"WuqingCoreFetch ${tileId}",
++      sourceId = IdRange(0, 1),
++      requestFifo = true)))))
++  val dataMasterNode: TLClientNode = TLClientNode(Seq(TLMasterPortParameters.v1(Seq(
++    TLMasterParameters.v1(
++      name = s"WuqingCoreData ${tileId}",
++      sourceId = IdRange(0, 1),
++      requestFifo = true)))))
++
++  private val portXbar = TLXbar()
++  portXbar := fetchMasterNode
++  portXbar := dataMasterNode
++
++  // ---- `+loadmem=` boot loader (T2a: reuse `wuming.common.WumingLoadMem`) --
++  // The DADAO machine has no SimDRAM: the loader streams the ELF to the SRAM
++  // over a TileLink client and releases the core only after a byte-exact
++  // readback.  The window table and its read-only complement come from the
++  // SoC configuration (no defaults).
++  private def required[A](opt: Option[A], what: String): A = opt.getOrElse(
++    throw new IllegalArgumentException(
++      s"WuqingTile: $what must be configured from the machine address map"))
++  private val wuqingParams = wuqingTileParams.wuqingParams
++  private val loadWindows = required(wuqingParams.loadWindows, "loadWindows")
++  private val loadReadOnly = required(wuqingParams.loadReadOnly, "loadReadOnly")
++  private val paBase = wuqingParams.paRamBase.getOrElse(BigInt(0))
++  private val paSize = wuqingParams.paRamSize.getOrElse(BigInt(0))
++  val loadMem: WumingLoadMem = LazyModule(new WumingLoadMem(WumingLoadMemParams(
++    windows = loadWindows,
++    readOnly = loadReadOnly,
++    paBase = paBase,
++    paSize = paSize)))
++  portXbar := loadMem.node
++
++  // ---- semihosting responder (T2a: reuse `wuming.common.WumingSemi`) ------
++  // Same harness-side host model the wuming Tiny machine uses; it polls the
++  // SRAM tohost mailbox, so the skeleton's empty image exercises its init /
++  // `+semiout` sink / exit path without the core lifting any request.
++  private val semiBase = loadWindows.map(_.base).min
++  private val semiEnd = loadWindows.map(w => w.base + w.size).max
++  val semi: WumingSemi = LazyModule(new WumingSemi(
++    WumingSemiParams(semiBase, semiEnd - semiBase, wuqingParams.semiMailbox)))
++  portXbar := semi.node
++
++  val masterNode: TLOutwardNode = TLIdentityNode() := visibilityNode := portXbar
++
++  /** Slave port: the tile exposes no memory of its own; main memory is the
++    * system-level SRAM TL slave (same shape as Kaiwu-Tiny). */
++  val slaveNode: TLInwardNode = TLIdentityNode()
++
++  override lazy val module = new WuqingTileModuleImp(this)
++}
++
++class WuqingTileModuleImp(outer: WuqingTile) extends BaseTileModuleImp(outer) {
++  val (fetchTl, fetchEdge) = outer.fetchMasterNode.out(0)
++  val (dataTl, dataEdge) = outer.dataMasterNode.out(0)
++
++  val hartidBits = outer.hartIdSinkNode.bundle.getWidth
++  val resetVectorBits = outer.resetVectorSinkNode.bundle.getWidth
++  val paddrBits = p(TileVisibilityNodeKey).edges.out.head.bundle.addressBits
++
++  println(
++    s"WuqingTile: tileId=${outer.tileId} xLen=${outer.xLen} " +
++      s"usingVM=${outer.usingVM} maxPAddrBits=${outer.maxPAddrBits} " +
++      s"paddrBits=$paddrBits hartidBits=$hartidBits resetVectorBits=$resetVectorBits")
++
++  val core = Module(new WuqingCore(
++    fetchEdge, dataEdge, outer.wuqingTileParams.wuqingParams,
++    hartidBits, resetVectorBits))
++
++  fetchTl.a.valid := core.io.imem.a.valid
++  fetchTl.a.bits := core.io.imem.a.bits
++  core.io.imem.a.ready := fetchTl.a.ready
++  core.io.imem.d.valid := fetchTl.d.valid
++  core.io.imem.d.bits := fetchTl.d.bits
++  fetchTl.d.ready := core.io.imem.d.ready
++
++  dataTl.a.valid := core.io.dmem.a.valid
++  dataTl.a.bits := core.io.dmem.a.bits
++  core.io.dmem.a.ready := dataTl.a.ready
++  core.io.dmem.d.valid := dataTl.d.valid
++  core.io.dmem.d.bits := dataTl.d.bits
++  dataTl.d.ready := core.io.dmem.d.ready
++
++  core.io.hartid := outer.hartIdSinkNode.bundle
++  core.io.resetVector := outer.resetVectorSinkNode.bundle
++  // The loader releases the core only after a clean readback.
++  core.io.bootEnable := outer.loadMem.module.initDone
++
++  // Semihosting boundary: request out of the core, scalar answer back in.
++  outer.semi.module.semiReq := core.io.semi.req
++  core.io.semi.resp := outer.semi.module.semiResp
++
++  outer.reportHalt(None)
++  outer.reportWFI(None)
++  outer.reportCease(Some(core.io.halted))
++}

@@ -1,8 +1,8 @@
 diff --git a/build.sbt b/build.sbt
-index f56621c..1a39c34 100644
+index f56621c..6e2ffa8 100644
 --- a/build.sbt
 +++ b/build.sbt
-@@ -163,6 +163,80 @@ lazy val rocketchip = freshProject("rocketchip", rocketChipDir)
+@@ -163,6 +163,93 @@ lazy val rocketchip = freshProject("rocketchip", rocketChipDir)
    )
  lazy val rocketLibDeps = (rocketchip / Keys.libraryDependencies)
  
@@ -80,14 +80,27 @@ index f56621c..1a39c34 100644
 +    }.taskValue
 +  )
 +
++// -- DADAO "wuqing" sequential pipeline core (m21-chipyard-027) --
++// ADR-0069 D2: the core is the five-function-stage / seven-register-point
++// sequential pipeline.  It reuses the `gewu` cfx register file (ADR-0053 D2:
++// `wuqing -> gewu`, never the other way) and depends on `rocketchip` for the
++// tile/TileLink types.  T2a: it also depends on `wuming` to *reuse* (read-only)
++// the `WumingLoadMem` `+loadmem=` loader and the `WumingSemi` harness
++// responder; no wuming core logic is copied.
++lazy val wuqing = freshProject("wuqing", file("generators/dadao-wuqing"))
++  .dependsOn(rocketchip, gewu, wuming)
++  .settings(chiselSettings)
++  .settings(libraryDependencies ++= rocketLibDeps.value)
++  .settings(commonSettings)
++
  
  // -- Chipyard-managed External Projects --
  
-@@ -180,6 +254,7 @@ lazy val chipyard = {
+@@ -180,6 +267,7 @@ lazy val chipyard = {
        testchipip, rocketchip, boom, rocketchip_blocks, rocketchip_inclusive_cache,
        icenet, tracegen,
        constellation, barf, shuttle, rerocc,
-+      wuming, gewu,
++      wuming, gewu, wuqing,
      ).map(sbt.Project.projectToRef) ++
      (if (useChisel7) Seq() else Seq(sbt.Project.projectToRef(firrtl2_bridge))) ++
      (if (useChisel7) Seq() else Seq(sbt.Project.projectToRef(dsptools), sbt.Project.projectToRef(rocket_dsp_utils)))

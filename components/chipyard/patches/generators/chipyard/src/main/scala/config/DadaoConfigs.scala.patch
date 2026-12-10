@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..f7c8935
+index 0000000..71f2199
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,552 @@
+@@ -0,0 +1,600 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -556,3 +556,51 @@ index 0000000..f7c8935
 +  new WumingVastBaseConfig(
 +    withPaRam = false, withDcache = false,
 +    bootROMImage = WumingVastAddressMap.fpgaBootROMImage))
++
++// ---------------------------------------------------------------------------
++// m21-chipyard-027: wuqing skeleton (sequential pipeline, Tiny only)
++// ---------------------------------------------------------------------------
++//
++// `docs/core-wuqing-microarch.md` (m21-chipyard-024) / ADR-0069 D2/D5: the
++// wuqing core is the sequential five-function-stage pipeline, first version
++// Tiny only (no cache / no MMU) and with the Gewu cfx register file.  This
++// task lands the empty skeleton + parameter face; the stages are filled in by
++// m21-chipyard-028..032.
++//
++// The machine is the same Kaiwu-Tiny SoC the `WumingTinyConfig` uses (same
++// address map, same SRAM geometry, same CLINT/PLIC-less interrupt topology).
++// The BootROM content is chipyard's default image: the skeleton does not
++// execute software yet, so it does not depend on the wuming firmware resource.
++class WuqingTinyConfig extends Config(
++  new chipyard.config.WithBootROM(
++    address = WumingTinyAddressMap.bootROMBase,
++    size = WumingTinyAddressMap.bootROMSize,
++    hang = WumingTinyAddressMap.bootROMBase) ++
++  new chipyard.iobinders.WithWumingCeaseSuccess ++
++  new chipyard.harness.WithTraceGenSuccess ++
++  new WithDadaoTinyAddressMap ++
++  new WithDadaoIncoherentCoherence ++
++  new WithDadaoNoAtomicNoInterrupts ++
++  new testchipip.boot.WithNoCustomBootPin ++
++  new wuqing.WithNWuqingTiles(1, wuqing.WuqingParams(
++    // The Gewu profile's vector/space anchors come from the machine address
++    // map (no defaults): hmon owns the exception frame, the BootROM is
++    // cfx_power.
++    hmonBase = Some(WumingTinyAddressMap.hmonBase),
++    hmonSize = Some(WumingTinyAddressMap.hmonSize),
++    bootromBase = Some(WumingTinyAddressMap.bootROMBase),
++    bootromSize = Some(BigInt(WumingTinyAddressMap.bootROMSize)),
++    // T2a: the `+loadmem=` / semihosting contract reuses
++    // `wuming.common.WumingLoadMem`/`WumingSemi`; the values are the same
++    // Kaiwu-Tiny window table and mailbox the wuming Tiny config uses.
++    loadWindows = Some(Seq(wuming.common.LoadWindow(
++      base = WumingTinyAddressMap.sramBase,
++      size = WumingTinyAddressMap.sramSize,
++      entry = WumingTinyAddressMap.appEntry))),
++    loadReadOnly = Some(Seq(
++      (WumingTinyAddressMap.bootROMBase, BigInt(WumingTinyAddressMap.bootROMSize)),
++      (WumingTinyAddressMap.hmonBase, WumingTinyAddressMap.hmonSize))),
++    semiMailbox = Some((WumingTinyAddressMap.sramBase + 0x110,
++                       WumingTinyAddressMap.sramBase + 0x118)))) ++
++  new chipyard.config.AbstractConfig)
++

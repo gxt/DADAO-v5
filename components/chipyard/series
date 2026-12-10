@@ -34,3 +34,7 @@ generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingTlb.scala.patch
+generators/dadao-wuqing/build.sbt.patch
+generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala.patch
+generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala.patch
+generators/dadao-wuqing/src/main/scala/wuqing/WuqingTile.scala.patch
