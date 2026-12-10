@@ -46,6 +46,9 @@
 
 	@@ 槽数（与 check_cfx15_lrsc.expected() 一一对应；`check_hart.py` 现场核对）
 	.equ	SIG_SLOTS, 25
+	.ifndef	TBOARD
+	.equ	TBOARD, 0			@@ 0 = 仿真（SIG_DUMP + SYS_EXIT）
+	.endif
 
 	@@ 源身份 = 源 cfxha：TIMER = cfx_hart = 15（一））
 	.equ	TIMER_BIT,        0x0000000000008000
@@ -95,6 +98,16 @@ __dump_\@:
 	add.si	rd17, -1
 	br.nz	{rd17}?, [rb0, __dump_\@]
 	EXIT	\code
+.endm
+
+.macro BOARD_EXIT code
+	set.rb	rb16, EXITB
+	set.rd	rd4, 0x20026
+	st.o	rd4, [rb16, 0]
+	set.rd	rd4, \code
+	st.o	rd4, [rb16, 8]
+__board_halt_\@:
+	jump	[rb0, __board_halt_\@]
 .endm
 
 .macro BURN rd, rb
@@ -253,10 +266,18 @@ smon_fault:
 	jump	[rb0, fail_exit]
 
 fail_exit:
+.if	TBOARD
+	BOARD_EXIT 1
+.else
 	DUMP_AND_EXIT 1
+.endif
 
 done_ok:
+.if	TBOARD
+	BOARD_EXIT 0
+.else
 	DUMP_AND_EXIT 0
+.endif
 
 	@@ 放行块（cfx_hmon/hypv 下打开目标 cfx 的 hypv 源掩码）
 	.balign 4

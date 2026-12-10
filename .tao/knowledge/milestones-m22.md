@@ -34,12 +34,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-testcases-005 | 2026-12-10 16:43 | 8–16 h | cfx15 hart：七槽/捕获/掩码/定时器异步进入/escape 对账 + RTL 用例 + board_cfx_run hart case；板上 trace |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-testcases-005 | 2026-12-10 18:40 | cfx15 hart：RTL 4 case 两平台逐字节、板上 2/2（异步进入/escape/lr-sc）；DIV-17 白名单 |
 | m22-testcases-004 | 2026-12-10 16:42 | cfx62 time：RTL 三模式逐字节、板上 3/3 关系判据、34→62 订正 33 处；原始读数落盘 |
 | m22-testcases-003 | 2026-12-10 14:42 | cfx3 hmon：RTL 27/12 槽两平台逐字节、板上 4/4 + HALTED 3/3（marker）；board_cfx_run 注册表化 |
 | m22-testcases-002 | 2026-12-10 11:49 | cfx63 power：RTL 2/2 逐字节、板上 5/5（power_ctrl/HALTED/重烧恢复）；board_cfx_run 通用入口 |

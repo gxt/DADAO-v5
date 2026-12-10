@@ -3,12 +3,14 @@
 
 The reusable board entry requested by M22 (first users: cfx63 power
 `m22-testcases-002`, cfx3 hmon `m22-testcases-003`, cfx62 time
-`m22-testcases-004`).  Cases are dispatched through a **per-cfx registry**
-(`REGISTRY`): each cfx registers its case -> kind map, payload source/generator
-and link script; the load/release/readback/reflash flow is shared.  Payloads
-come from the same oracle as the QEMU/gem5/RTL legs (`tests/arch/power/gen_power_rtl.py
---board`, `tests/arch/hmon/hmon_rtl.S` + `hmon_oracle.py`,
-`tests/arch/time/time_rtl.S` + `time_oracle.py`) and are loaded through the
+`m22-testcases-004`, cfx15 hart `m22-testcases-005`).  Cases are dispatched
+through a **per-cfx registry** (`REGISTRY`): each cfx registers its case ->
+kind map, payload source/generator and link script; the load/release/readback/
+reflash flow is shared.  Payloads come from the same oracle as the QEMU/gem5/
+RTL legs (`tests/arch/power/gen_power_rtl.py --board`,
+`tests/arch/hmon/hmon_rtl.S` + `hmon_oracle.py`,
+`tests/arch/time/time_rtl.S` + `time_oracle.py`,
+`tests/arch/hart/cfx15.S` + `check_cfx15.py`) and are loaded through the
 existing Vast TSI runner (`board_vast_smoke.run_case`: TSI write to hmon
 `+0x2000`, power-stub VERSION/MAILBOX release, `EXIT_BLOCK`/`SIGNATURE`
 readback).
@@ -30,6 +32,12 @@ Payload contract (`spec/Kaiwu`):
   the shared `time_oracle.check_time_value`; the signature itself holds only
   relation predicates + the contract constants (never an absolute time value),
   so a board signature is comparable with the simulator byte for byte.
+* ``hart`` cases read back the **raw capture slots** at `SIGNATURE` and judge
+  them with `check_cfx15.expected` / `check` (the same oracle as the RTL leg;
+  expected values need the built ELF's symbols).  Slots like `cycle`/`insn`
+  are dynamic, so the *raw* stream is judged by predicates and the
+  **normalized** stream (one 1 per slot that passed the oracle) is what is
+  compared byte for byte with the simulator.
 
 Case kinds:
 
@@ -39,14 +47,15 @@ Case kinds:
   **last** and recover by re-programming (``--max-reburn`` <= 3, Process-07
   §5d).
 
-Board directory (Process-07 §5d): ``~/fpga/m22-testcases-004-<attempt>-<date>/``
+Board directory (Process-07 §5d): ``~/fpga/m22-testcases-005-<attempt>-<date>/``
 with only the bitstream, `program.tcl`, `dadao_tsi_host`, the per-case flat
 payloads and a README carrying every md5.  Existing attempt directories are
 never overwritten.
 
-``--selftest`` drives the verdict logic on a scripted fake board (power, hmon
-and time cases, flipped slots, abort code 126, halted core with/without
-marker, time relation re-check both ways) without ssh or hardware.
+``--selftest`` drives the verdict logic on a scripted fake board (power, hmon,
+time and hart cases, flipped slots, abort code 126, halted core with/without
+marker, time relation re-check both ways, hart raw-slot oracle both ways)
+without ssh or hardware.
 
 Exit status: 0 iff every case PASS/HALTED as declared; 1 any FAIL/DESYNC/
 TIMEOUT; 2 setup error.
@@ -62,6 +71,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(REPO / "tools" / "infra"))
+# `check_cfx15_lrsc.py` imports `check_cfx15`; keep the hart oracle dir on the
+# path so the registry can load either oracle by file.
+sys.path.insert(0, str(REPO / "tests" / "arch" / "hart"))
+sys.path.insert(0, str(REPO / "tests" / "arch"))
 from board_common import (  # noqa: E402
     Board, DesyncError, RemoteTimeout, SetupError, md5,
 )
@@ -74,11 +87,16 @@ HMON_ORACLE = REPO / "tests/arch/hmon/hmon_oracle.py"
 TIME_SRC = REPO / "tests/arch/time/time_rtl.S"
 TIME_LDS = REPO / "tests/arch/time/time_rtl.lds"
 TIME_ORACLE = REPO / "tests/arch/time/time_oracle.py"
+HART_SRC = REPO / "tests/arch/hart/cfx15.S"          # 001（H 模式，hypv 交付）
+HART_LRSC_SRC = REPO / "tests/arch/hart/cfx15_lrsc.S"  # 004（U 模式，lr→异步→sc）
+HART_LDS = REPO / "tests/arch/hart/cfx15.lds"
+HART_ORACLE = REPO / "tests/arch/hart/check_cfx15.py"
+HART_LRSC_ORACLE = REPO / "tests/arch/hart/check_cfx15_lrsc.py"
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
 DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
 DEFAULT_BIT = (REPO / ".work/evidence/m22-fpga-001/vivado/50b1/out"
                / "top_genesys2_vast_50mhz.bit")
-TASK = "m22-testcases-004"
+TASK = "m22-testcases-005"
 EXIT_BLOCK_OFF = 0x30
 SIGNATURE_OFF = 0x1000
 TIME_RAW_OFF = SIGNATURE_OFF + 0x400     # t0/t1/t2/cycle，槽流之后
@@ -123,6 +141,25 @@ REGISTRY = {
         # 只有 arch-time-001 的槽体落原始读数（`time_rtl.S` 的 RAWDUMP）；
         # 002 是拒绝面，没有时间读数。
         "raw_cases": ("arch-time-001",),
+    },
+    "hart": {
+        "cases": {
+            "arch-hart-001": "signature",
+            "arch-hart-004": "signature",
+        },
+        "source": HART_SRC,
+        "case_sources": {"arch-hart-004": HART_LRSC_SRC},
+        "lds": HART_LDS,
+        "oracle": HART_ORACLE,
+        "case_oracles": {"arch-hart-004": HART_LRSC_ORACLE},
+        # 板级交付是 cfx_power/hypv（`spec/Kaiwu`）；001 就地跑 H，004 汇编期
+        # 切到 user（`TMODE=0`）。004 的 `lr`→异步→`sc` 是否在板上可达由本
+        # 任务实测，不可达则记「待裁定」，不改槽体。
+        "case_modes": {"arch-hart-001": 3, "arch-hart-004": 0},
+        # raw 槽先过本 cfx 的 oracle（同一份 `expected/check`），再把归一化
+        # 签名（每槽 1）与仿真逐字节比较；`cycle`/`insn` 不能跨平台比原值。
+        "judge": "hart",
+        "defsyms": "hart",
     },
 }
 CASE_INDEX = {case: (cfx, kind)
@@ -169,20 +206,66 @@ def _run(cmd, timeout=120):
         return -2, (exc.stdout or b"").decode("utf-8", "replace")
 
 
-def expected_signature(case_id: str) -> bytes:
+def expected_signature(case_id: str, elf: Path | None = None) -> bytes:
     """Big-endian 8-byte slots, derived from the case's oracle (no fixtures).
 
     Dispatch is registry-driven: a case with an ``oracle`` module uses its
     ``expected(case, REPO)``; the generator-based cfx (power) asks its own
-    carrier (reviewer F1: no per-cfx name branch here).
+    carrier (reviewer F1: no per-cfx name branch here).  A ``judge=hart``
+    case has dynamic slots (`cycle`/`insn`) and no fixed byte stream: it
+    returns the **normalized** stream (one 1 per oracle slot) after the raw
+    slots are judged, so it stays comparable with the simulator leg.
     """
     entry, _cfx, _kind = _registry_entry(case_id)
+    if entry.get("judge") == "hart":
+        return b"".join((1).to_bytes(8, "big")
+                        for _ in _hart_expected(entry, case_id, elf))
     if "oracle" in entry:
         values = _load_module(entry["oracle"], "_board_cfx_oracle").expected(
             case_id, REPO)
     else:
         values = _power_gen().load_carrier().expected_values(case_id)
     return b"".join(v.to_bytes(8, "big") for v in values)
+
+
+def _hart_elf(case_id: str, elf: Path | None) -> Path:
+    if elf is None:
+        raise SetupError(
+            "hart case %r: expected signature needs the built ELF "
+            "(symbols give the exact cause_ip / jump target)" % case_id)
+    if not Path(elf).is_file():
+        raise SetupError("hart case %r: missing ELF %s" % (case_id, elf))
+    return Path(elf)
+
+
+def _hart_expected(entry, case_id: str, elf: Path | None):
+    """`[(slot name, expected)]` from the same oracle the RTL leg uses."""
+    oracle_path = entry.get("case_oracles", {}).get(case_id,
+                                                    entry.get("oracle"))
+    oracle = _load_module(oracle_path, "_board_cfx_hart_oracle")
+    import paths
+    nm = paths.host_toolchain_bin() / "llvm-nm"
+    if not nm.is_file():
+        raise SetupError("missing %s (make install-host)" % nm)
+    syms = oracle.elf_symbols(str(nm), str(_hart_elf(case_id, elf)))
+    mode = entry.get("case_modes", {}).get(case_id, 3)
+    expected = oracle.expected(str(REPO), mode, syms)
+    # The board boot chain delivers like the RTL one (fixed Vast BootROM,
+    # cfx_power/hypv; `spec/Kaiwu §6.2`), so the registered chipyard
+    # delivery divergence (DIV-17: `prev_cfx_code`/`escape_cfx_code` = 63)
+    # applies to the board too.  Slot values stay strict: an actual 3 is a
+    # mismatch, only the declared 63 passes.
+    try:
+        from common import signature as arch_sig
+        div = arch_sig.load_divergence_slots(
+            REPO / "tests/arch/expected-divergences.yaml", case_id, "chipyard")
+    except (ImportError, ValueError) as exc:
+        raise SetupError("hart case %r: divergence registry: %s"
+                         % (case_id, exc))
+    if div:
+        expected = [(name, div[i][1] if i in div else exp)
+                    for i, (name, exp) in enumerate(expected)]
+    return expected
 
 
 def _hmon_defsyms(oracle, case_id, board):
@@ -213,12 +296,32 @@ def _time_defsyms(oracle, case_id, board):
     return out
 
 
+def _defsym(name, value):
+    """`llvm-mc --defsym` pair (values here are small non-negative ints)."""
+    return ["--defsym", "%s=%#x" % (name, value)]
+
+
+def _hart_defsyms(oracle, case_id, board):
+    """`cfx15.S` / `cfx15_lrsc.S` 的汇编期开关：运行模式 + 收尾形态。
+
+    板级交付是 hypv（`spec/Kaiwu`）；`TMODE` 选 001 的 H 或 004 的 U
+    （由注册表 `case_modes` 给出）。`TBOARD=1` 换写 `EXIT_BLOCK` 后自锁。
+    """
+    mode = REGISTRY["hart"]["case_modes"].get(case_id)
+    if mode is None:
+        raise SetupError("hart case %r: no TMODE in registry" % case_id)
+    return (_defsym("TMODE", mode)
+            + _defsym("TBOARD", 1 if board else 0))
+
+
 def _defsyms(entry, oracle, case_id, board):
     kind = entry.get("defsyms")
     if kind == "hmon":
         return _hmon_defsyms(oracle, case_id, board)
     if kind == "time":
         return _time_defsyms(oracle, case_id, board)
+    if kind == "hart":
+        return _hart_defsyms(oracle, case_id, board)
     raise SetupError("case %r: registry entry has no defsyms provider (%r)"
                      % (case_id, kind))
 
@@ -252,7 +355,7 @@ def build(case_id: str, work: Path, semihost: bool = False) -> Path:
                   "-filetype=obj", "-I", str(REPO), str(asm)]
     else:
         oracle = _load_module(entry["oracle"], "_board_cfx_oracle")
-        asm = entry["source"]
+        asm = entry.get("case_sources", {}).get(case_id, entry["source"])
         if not asm.is_file():
             raise SetupError("missing %s" % asm)
         mc_cmd = ([str(llvm_mc), "--triple=dadao-unknown-elf", "-filetype=obj",
@@ -274,6 +377,50 @@ def build(case_id: str, work: Path, semihost: bool = False) -> Path:
     if rc != 0:
         raise SetupError("llvm-objcopy failed rc=%d: %s" % (rc, out[-600:]))
     return flat
+
+
+def hart_judge(entry, case_id: str, elf: Path | None, raw: bytes):
+    """Judge raw `SIGNATURE` slots with the cfx_hart oracle.
+
+    Returns `(problems, normalized, expected_slots)`; `normalized` is empty on
+    a parse error.  This is the **board/RTL same-oracle** verdict: dynamic
+    slots (`cycle`/`insn`) are predicates, not fixed bytes.
+    """
+    oracle_path = entry.get("case_oracles", {}).get(case_id,
+                                                    entry.get("oracle"))
+    oracle = _load_module(oracle_path, "_board_cfx_hart_oracle")
+    expected = _hart_expected(entry, case_id, elf)
+    try:
+        got = oracle.unpack(raw)
+    except oracle.OracleError as exc:
+        return ["签名流: %s" % exc], b"", expected
+    problems = oracle.check(got, expected)
+    normalized = b"".join((1).to_bytes(8, "big") for _ in expected)
+    return problems, normalized, expected
+
+
+def hart_trace(expected, raw: bytes) -> str:
+    """Compact raw capture trace for the board record (names from the oracle)."""
+    got = [int.from_bytes(raw[i:i + 8], "big")
+           for i in range(0, min(len(raw), len(expected) * 8), 8)]
+    wanted = ("async prev_run_mode", "async prev_cfx_code",
+              "async cause ip", "async src_frame",
+              "async src_pending after entry", "async switch read",
+              "ack (cg16 rc18 W1C): pending", "escape_num = 1",
+              "jump target: cause ip", "async rc14=0 from supv: pending kept",
+              # `arch-hart-004` (lr -> async entry -> sc) slot names.
+              "entry prev_run_mode", "entry prev_cfx_code", "entry cause_ip",
+              "entry src_frame", "entry src_pending",
+              "escape intent run_mode", "escape intent ip",
+              "ack: cg16 rc17", "sc fails after async entry",
+              "sc failure does not write", "excp_async_num = 1 after return")
+    parts = []
+    for needle in wanted:
+        for idx, (name, _exp) in enumerate(expected):
+            if needle in name and idx < len(got):
+                parts.append("%s=%#x" % (needle.split(":")[-1].strip(), got[idx]))
+                break
+    return "hart entry: " + " ".join(parts) if parts else ""
 
 
 # ---------------------------------------------------------------------------
@@ -299,12 +446,20 @@ def sim_preflight(sim: Path, work: Path, cases=None) -> int:
         elf = flat.with_suffix(".elf")
         result = chipyard_engine.run(str(elf), str(work / case_id / "sim"),
                                      sim=str(sim), timeout=300)
-        want = expected_signature(case_id)
+        entry, _cfx, _kind = _registry_entry(case_id)
+        want = expected_signature(case_id, elf)
         got = result.get("semiout") or b""
-        if result.get("guest_exit") != 0 or got != want:
-            problems.append("%s: exit=%r bytes=%d want=%d"
+        judge_problems = []
+        if entry.get("judge") == "hart":
+            judge_problems, normalized, _expected = hart_judge(
+                entry, case_id, elf, got)
+            got = normalized
+        if result.get("guest_exit") != 0 or got != want or judge_problems:
+            problems.append("%s: exit=%r bytes=%d want=%d%s"
                             % (case_id, result.get("guest_exit"),
-                               len(got), len(want)))
+                               len(got), len(want),
+                               ("; " + "; ".join(judge_problems))
+                               if judge_problems else ""))
         else:
             print("  PASS  sim-preflight %-22s rc=0 slots=%d"
                   % (case_id, len(got) // 8))
@@ -367,6 +522,45 @@ def read_time_raw(board, cfg) -> bytes:
                            TIME_RAW_OFF, TIME_RAW_BYTES,
                            cfg["uart_timeout_ms"], cfg["proc_timeout_s"],
                            profile="vast")
+
+
+def judge_hart_on_board(board, cfg, rec, entry, case_id, elf) -> dict:
+    """Read back and judge the raw cfx_hart capture slots on the board.
+
+    The payload wrote them straight into `SIGNATURE`; the board verdict is the
+    same `check_cfx15.expected/check` the RTL leg runs (dynamic `cycle`/`insn`
+    slots are predicates).  On success `rec["sig"]` becomes the **normalized**
+    stream (one 1 per slot) so it is byte-comparable with the simulator.
+    """
+    oracle = _load_module(entry.get("case_oracles", {}).get(
+        case_id, entry.get("oracle")), "_board_cfx_hart_oracle")
+    exp = _hart_expected(entry, case_id, elf)
+    nbytes = len(exp) * 8
+    try:
+        raw = board.read_sram(cfg["host_remote"], cfg["tty"], cfg["baud"],
+                              SIGNATURE_OFF, nbytes, cfg["uart_timeout_ms"],
+                              cfg["proc_timeout_s"], profile="vast")
+    except (DesyncError, RemoteTimeout) as exc:
+        rec["status"] = "FAIL"
+        rec["error"] = "hart raw readback failed: %s" % exc
+        return rec
+    rec["raw_sig"] = raw
+    rec["hart_trace"] = hart_trace(exp, raw)
+    try:
+        got = oracle.unpack(raw)
+    except oracle.OracleError as exc:
+        rec["status"] = "FAIL"
+        rec["error"] = "hart raw signature: %s" % exc
+        return rec
+    problems = oracle.check(got, exp)
+    if problems:
+        rec["status"] = "FAIL"
+        rec["error"] = "; ".join(filter(None, [rec.get("error")] + problems))
+        rec["raw_slots"] = got
+        return rec
+    rec["raw_slots"] = got
+    rec["sig"] = b"".join((1).to_bytes(8, "big") for _ in exp)
+    return rec
 
 
 def run_halt_case(board, cfg, *, image: str, tag: str) -> dict:
@@ -620,10 +814,68 @@ def selftest() -> int:
     rec = run_halt_case(fb, _cfg(), image="a.bin", tag="halt-abort")
     expect("abort code 126 FAIL", rec["status"] == "FAIL", rec["status"])
 
-    # 注册表：三个 cfx 的用例都能在 --list 的同一张表里解析。
-    expect("registry covers power+hmon+time",
-           {CASE_INDEX[c][0] for c in ALL_CASES} == {"power", "hmon", "time"},
+    # 注册表：四个 cfx 的用例都能在 --list 的同一张表里解析。
+    expect("registry covers power+hmon+time+hart",
+           {CASE_INDEX[c][0] for c in ALL_CASES}
+           == {"power", "hmon", "time", "hart"},
            sorted({CASE_INDEX[c][0] for c in ALL_CASES}))
+
+    # cfx15 hart：raw 槽必须与 RTL 腿一样过同一 oracle（动态槽是谓词），
+    # 归一化签名才能与仿真逐字节比。两向：合法 raw ⇒ PASS；改坏固定槽 ⇒ FAIL。
+    import shutil
+    import tempfile
+    tmp_base = Path("/tmp/opencode") / TASK
+    tmp_base.mkdir(parents=True, exist_ok=True)
+    hart_work = Path(tempfile.mkdtemp(prefix="board-cfx-hart-", dir=tmp_base))
+    try:
+        def _raw_from(expected):
+            vals = []
+            for _name, exp in expected:
+                if isinstance(exp, tuple):
+                    kind = exp[0]
+                    if kind == ">":
+                        v = exp[1] + 1
+                    elif kind == ">slot":
+                        v = vals[exp[1]] + 1
+                    elif kind == "range":
+                        v = exp[1]
+                    elif kind == "slot":
+                        v = vals[exp[1]]
+                    else:
+                        v = 0
+                else:
+                    v = exp
+                vals.append(v & ((1 << 64) - 1))
+            return b"".join(v.to_bytes(8, "big") for v in vals)
+
+        for case_id in ("arch-hart-001", "arch-hart-004"):
+            entry, _cfx, _kind = _registry_entry(case_id)
+            flat = build(case_id, hart_work / case_id, semihost=False)
+            elf = flat.with_suffix(".elf")
+            expected = _hart_expected(entry, case_id, elf)
+            raw = _raw_from(expected)
+            want = expected_signature(case_id, elf)
+            fb = _FakeBoard([block, raw])
+            rec = S.run_case(fb, _cfg(), image="a.bin", expect_exit=0,
+                             expect_sig=None, tag="hart-pass-%s" % case_id)
+            rec = judge_hart_on_board(fb, _cfg(), rec, entry, case_id, elf)
+            expect("%s raw oracle PASS (%d slots, %d B norm)"
+                   % (case_id, len(expected), len(want)),
+                   rec["status"] == "PASS" and rec.get("sig") == want,
+                   (rec["status"], rec.get("error")))
+            # 固定槽（非谓词）改一位 ⇒ oracle 必红。
+            fixed = next(i for i, (_n, e) in enumerate(expected)
+                         if not isinstance(e, tuple))
+            bad = bytearray(raw)
+            bad[fixed * 8 + 7] ^= 0x1
+            fb = _FakeBoard([block, bytes(bad)])
+            rec = S.run_case(fb, _cfg(), image="a.bin", expect_exit=0,
+                             expect_sig=None, tag="hart-fail-%s" % case_id)
+            rec = judge_hart_on_board(fb, _cfg(), rec, entry, case_id, elf)
+            expect("%s flipped fixed slot %d FAIL" % (case_id, fixed),
+                   rec["status"] == "FAIL", rec["status"])
+    finally:
+        shutil.rmtree(hart_work, ignore_errors=True)
 
     # cfx62 time：板上关系判据的独立复核（两个方向）+ 汇编期开关接线。
     t_oracle = _time_oracle()
@@ -655,6 +907,13 @@ def selftest() -> int:
            "TBOARD=0x1" in board_defs and "TBOARD=0x0" in sim_defs
            and "TCASE=0x1" in board_defs and "TMODE=0x3" in board_defs,
            (board_defs, sim_defs))
+    hart_board = _hart_defsyms(t_oracle, "arch-hart-001", board=True)
+    hart_sim = _hart_defsyms(t_oracle, "arch-hart-001", board=False)
+    hart_u = _hart_defsyms(t_oracle, "arch-hart-004", board=True)
+    expect("hart defsyms TMODE/TBOARD (001=H board, 004=U board)",
+           "TMODE=0x3" in hart_board and "TBOARD=0x1" in hart_board
+           and "TBOARD=0x0" in hart_sim and "TMODE=0x0" in hart_u,
+           (hart_board, hart_sim, hart_u))
     expect("halt cases come last",
            list(ALL_CASES) == ([c for c in ALL_CASES
                                 if CASE_INDEX[c][1] == "signature"]
@@ -789,11 +1048,23 @@ def main(argv=None) -> int:
     raw_dir.mkdir(parents=True, exist_ok=True)
     for case_id in cases:
         image = "%s.bin" % case_id
+        entry = REGISTRY[CASE_INDEX[case_id][0]]
+        elf = built[case_id].with_suffix(".elf")
         try:
             if CASE_INDEX[case_id][1] == "signature":
-                rec = S.run_case(board, cfg, image=image, expect_exit=0,
-                                 expect_sig=expected_signature(case_id),
-                                 tag=case_id)
+                if entry.get("judge") == "hart":
+                    # raw slots are judged after the run; do not compare them
+                    # with the normalized expected stream inside run_case.
+                    rec = S.run_case(board, cfg, image=image, expect_exit=0,
+                                     expect_sig=None, tag=case_id)
+                    if rec["status"] == "PASS":
+                        rec = judge_hart_on_board(board, cfg, rec, entry,
+                                                  case_id, elf)
+                else:
+                    rec = S.run_case(board, cfg, image=image, expect_exit=0,
+                                     expect_sig=expected_signature(case_id,
+                                                                   elf),
+                                     tag=case_id)
             else:
                 rec = run_halt_case(board, cfg, image=image, tag=case_id)
         except SetupError as exc:
@@ -827,9 +1098,10 @@ def main(argv=None) -> int:
                             (readings["t1"] - readings["t0"])
                             & ((1 << 64) - 1)))
         (raw_dir / ("%s.txt" % case_id)).write_text(
-            "status=%s attempts=%d link=%s marker=%r\n%s\n%s\n"
+            "status=%s attempts=%d link=%s marker=%r\n%s\n%s\n%s\n"
             % (rec["status"], rec["attempts"], rec.get("link", ""),
                rec.get("halt_marker"), time_line,
+               rec.get("hart_trace", ""),
                raw_line or "(no EXITBLOCK line)"),
             encoding="utf-8")
         print("[%s] %-16s attempts=%d%s%s"
@@ -841,6 +1113,9 @@ def main(argv=None) -> int:
         if time_line:
             print("        %s  (saved to board_raw/%s.txt)"
                   % (time_line, case_id))
+        if rec.get("hart_trace"):
+            print("        %s  (saved to board_raw/%s.txt)"
+                  % (rec["hart_trace"], case_id))
         if raw_line:
             print("        %s  (saved to board_raw/%s.txt)" % (raw_line,
                                                               case_id))
@@ -852,6 +1127,8 @@ def main(argv=None) -> int:
             item = dict(rec)
             if isinstance(item.get("sig"), (bytes, bytearray)):
                 item["sig"] = item["sig"].hex()
+            if isinstance(item.get("raw_sig"), (bytes, bytearray)):
+                item["raw_sig"] = item["raw_sig"].hex()
             out.append(item)
         Path(args.json_out).write_text(json.dumps(out, indent=2) + "\n")
     print("board_cfx_run: %d case(s), %s"

@@ -53,6 +53,11 @@
 @@ rb3/rb4；rb30 = 签名写指针（任何处理器都不得写）；rd16/rb16 = semihosting；
 @@ rb20 = hmon SRAM 基址（仅 H 的寄存器面探针使用）。
 @@ **只在 `WumingVastConfig` 上跑**（Tiny 无 cfx15、无 U/S 模式）。
+@@
+@@ 板级复用（`m22-testcases-005`）：`--defsym TBOARD=1` 把收尾换成板上形态
+@@ （写 `EXIT_BLOCK` 后自锁），槽体/异步进入-ack-escape 流程与仿真同一份；
+@@ 签名由探针直接写 `SIG_BUF`，宿主在 `board_cfx_run.py` 里用同一 oracle
+@@ 复核后再与仿真归一化签名逐字节比较。
 
 	.include "tests/shared/asm/signature.inc"
 	.include "tests/shared/asm/perm_hypv.inc"
@@ -73,6 +78,9 @@
 
 	.ifndef	TMODE
 	.equ	TMODE, 3
+	.endif
+	.ifndef	TBOARD
+	.equ	TBOARD, 0			@@ 0 = 仿真（SIG_DUMP + SYS_EXIT）
 	.endif
 
 	@@ 每个镜像的签名槽数（与 checker 的 `expected()` 一一对应）
@@ -150,6 +158,18 @@ __spin_\@:
 	add.si	\rb, 1
 	add.si	\rd, -1
 	br.nz	{\rd}?, [rb0, __spin_\@]
+.endm
+
+@@ 板级收尾（`m22-testcases-005`，`board_cfx_run.py` 复用同一槽体）：提交
+@@ `EXIT_BLOCK` 后自锁；Vast FPGA 路径没有 semihosting，签名已在 `SIG_BUF`。
+.macro BOARD_EXIT code
+	set.rb	rb16, EXITB
+	set.rd	rd4, 0x20026
+	st.o	rd4, [rb16, 0]
+	set.rd	rd4, \code
+	st.o	rd4, [rb16, 8]
+__board_halt_\@:
+	jump	[rb0, __board_halt_\@]
 .endm
 
 @@ ---------------------------------------------------------------------------
@@ -916,10 +936,18 @@ smon_fault:
 	jump	[rb0, fail_exit]
 
 fail_exit:
+.if	TBOARD
+	BOARD_EXIT 1
+.else
 	DUMP_AND_EXIT 1
+.endif
 
 done_ok:
+.if	TBOARD
+	BOARD_EXIT 0
+.else
 	DUMP_AND_EXIT 0
+.endif
 
 	@@ 放行块（cfx_hmon/hypv 下打开目标 cfx 的 hypv 源掩码）
 	.balign 4

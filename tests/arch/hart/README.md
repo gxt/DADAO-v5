@@ -70,11 +70,28 @@ R3 出口帧，`m18-gem5-005` 再迁到 **0.8.1-rc 源接口**（`cfx_hart cg15`
 `prev_run_mode` 证明。RTL 由 `m18-chipyard-002/003` 迁到同一模型后
 `arch-hart-001` 124 槽仅 `DIV-17` 的 2 槽（BootROM 交付环境）不同。
 
+## 板级（`m22-testcases-005`）
+
+`tests/unit/host/board_cfx_run.py` 的 `hart` 注册项：`arch-hart-001`（H/hypv）与
+`arch-hart-004`（U/umon，`lr`→异步→`sc`）用 `cfx15.S` / `cfx15_lrsc.S` 的同一
+槽体，`--defsym TBOARD=1` 只把收尾换成写 `EXIT_BLOCK` 后自锁；签名由探针直接
+写 `SIG_BUF`。板上 raw 槽先过 `check_cfx15*.expected/check`（与 RTL 腿同一
+oracle，`cycle`/`insn` 是谓词），通过后写归一化签名（每槽 1）与 QEMU/RTL
+逐字节比较。`DIV-17` 同样适用：板级交付也是固定 BootROM 的
+`cfx_power`/hypv（raw 槽 1/7 = 63），QEMU/gem5 是 `cfx_hmon`（3）。
+实测板级 001（定时器到期→异步进入→ack→`escape` 返回、mask/rc14 上限、覆盖、
+jump 精确点）与 004（`lr`→异步进入清标记→`sc` 必败不写、返回点不重放）
+均 1 次 attempt PASS，归一化签名与两平台逐字节相同。
+
 ## 运行期证据
 
-运行期证据目录内的 `run.sh`：正向两方三模式、归一化流逐槽（`qemu==rtl`
-字节相同）、gem5 预期红、两条注入（“`rc11` 整字恢复” /
-“旧槽位进入”）先红后 `cp`+md5 还原回绿、门控 rc。
+`m18` 证据脚本：正向两方三模式、归一化流逐槽（`qemu==rtl` 字节相同）、gem5
+预期红、两条注入（“`rc11` 整字恢复” / “旧槽位进入”）先红后 `cp`+md5 还原回绿。
+`m22-testcases-005` 的 `run.sh`：正向三模式 `--cfx 15 --platforms
+qemu,chipyard`（4 case 逐槽/逐字节一致）、关键槽按 oracle 槽名取值、板级
+001+004、两条注入（异步捕获槽 `src_frame` 写 0 / 屏蔽期 `timerEvent` 不置
+pending）先红后 `cp`+md5 还原回绿、门控 rc。注入只在任务临时目录的
+仿真器副本上改生成 `GewuFile.sv`，共享源树只读。
 
 ## RTL `escape` 判据探针（`m18-chipyard-002`）
 
