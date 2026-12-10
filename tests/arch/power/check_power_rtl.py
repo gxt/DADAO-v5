@@ -215,6 +215,24 @@ def selfcheck() -> int:
         if "__EXIT\t126" not in text:
             problems.append("%s: 缺 fail-closed 退出（__EXIT 126）" % case_id)
 
+        # 板级载荷（`m22-testcases-002`）：同一槽表、**无 semihosting** 的收尾
+        # （写 EXIT_BLOCK 后自锁）；semihost 变体只用于上板前仿真预演。
+        board = gen.render_board(case_id)
+        if board.count("__REC") != len(table):
+            problems.append("%s: 板级载荷 __REC %d ≠ %d 个槽"
+                            % (case_id, board.count("__REC"), len(table)))
+        if "board_pass:" not in board or "abort:" not in board:
+            problems.append("%s: 板级载荷缺 board_pass/abort 收尾" % case_id)
+        if "SEMIHOST_TAG" in board or "trap\tcfx_hmon" in board:
+            problems.append("%s: 板级载荷含 semihosting（板上无宿主）"
+                            % case_id)
+        preview = gen.render_board(case_id, semihost=True)
+        if "SIG_DUMP" not in preview or "__EXIT\t0" not in preview:
+            problems.append("%s: 板级预演变体缺 SIG_DUMP/SYS_EXIT" % case_id)
+        else:
+            print("  PASS  %s: 板级载荷 %d 槽（EXIT_BLOCK 收尾，无 semihosting）"
+                  % (case_id, len(table)))
+
     # 写侧探针（`m16-chipyard-031`）：写 0 两槽 / 每个动作一槽，目标固定
     # `cfx_power cg8 rc1`，且都带 fail-closed 的 `__EXIT 126`。
     target = "cfx_power, cg8, rc1"
@@ -258,7 +276,15 @@ def selfcheck() -> int:
         if "jump\t[rb0, abort]" not in text or "__EXIT\t126" not in text:
             problems.append("%s: 缺「未结束仿真 ⇒ 126」的 fail-closed 分支"
                             % name)
-        print("  PASS  %s: 写 %#x ⇒ 结束仿真（零槽，含 abort 126）"
+        baction = gen.render_board_action(name)
+        if baction.count("cfx2rc cfx_power, cg8, rc1") != 1:
+            problems.append("%s: 板级 action 缺一次 cfx2rc cfx_power cg8 rc1"
+                            % name)
+        if "jump [rb0, abort]" not in baction or "board_halt:" not in baction:
+            problems.append("%s: 板级 action 缺 abort/board_halt 收尾" % name)
+        if "SEMIHOST_TAG" in baction or "trap\tcfx_hmon" in baction:
+            problems.append("%s: 板级 action 含 semihosting" % name)
+        print("  PASS  %s: 写 %#x ⇒ 结束仿真（零槽，含 abort 126；板级停核）"
               % (name, value))
 
     print("-" * 72)

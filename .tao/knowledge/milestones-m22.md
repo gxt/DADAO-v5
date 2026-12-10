@@ -34,12 +34,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-testcases-002 | 2026-12-10 09:28 | 8–16 h | cfx63 power：寄存器/SRAM 对账 + RTL 用例 + 板级 hmon 探针（含 power_ctrl/重烧）；建立可复用 cfx 板级入口 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-testcases-002 | 2026-12-10 11:49 | cfx63 power：RTL 2/2 逐字节、板上 5/5（power_ctrl/HALTED/重烧恢复）；board_cfx_run 通用入口 |
 | m22-fpga-001 | 2026-12-10 09:25 | Vast FPGA 平台铺路：withDcache=false 出 50 MHz bit（WNS +1.427）+ 板上冒烟 PASS；平台先上板 |
 | m22-testcases-001 | 2026-12-09 17:02 | BootROM 无表生成链：objcopy flat + 8 字节对齐 + defsym 段常量；power/hmon/smon 与三平台回归 |
 | m22-spec-001 | 2026-12-09 15:01 | BootROM 去 image index table：Tiny/Vast flat 段、8 字节对齐、偏移/大小构建期写入代码（spec+ADR） |

@@ -262,6 +262,124 @@ def render_power_action(name: str) -> str:
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------------------
+# 板级载荷（`m22-testcases-002`）：同一张探针表 → hmon `+0x2000` 的 ELF
+#
+# 板级没有仿真器的 semihosting 宿主：结果提交走 `spec/Kaiwu` 的
+# `EXIT_BLOCK`（hmon `+0x30`：+0 reason `0x20026`、+8 code），签名区仍是
+# hmon `+0x1000`；槽体与 RTL 探针**逐字节相同**（同一 `slot_asm`），只有收尾
+# 不同。故障槽沿用固件 hmon 的保存-跳转（数据页 `+0x00` cause、`+0x18`
+# 返回点），与 QEMU/gem5/RTL 同一机制，不需要自带异常向量。
+#
+# `semihost=True` 只用于**上板前**在 chipyard 仿真里预演同一份槽体：
+# 收尾改成 `SIG_DUMP` + `SYS_EXIT(0)`，让仿真器退出并吐出签名流；板级构建
+# 不带这个开关，收尾直接写 `EXIT_BLOCK` 后自锁。
+# ---------------------------------------------------------------------------
+BOARD_EXIT_REASON = 0x20026
+BOARD_ABORT_CODE = 126
+
+
+def _board_head(case_note: str) -> list:
+    return [
+        "@@ 自动生成（tests/arch/power/gen_power_rtl.py --board；"
+        "m22-testcases-002）——禁止手改。",
+        "@@ %s" % case_note,
+        "",
+        "\t.include \"tests/inst/macros/inst_test.inc\"",
+        "",
+    ] + _rtl_vast_layout()
+
+
+def _board_footer(semihost: bool, nslots: int) -> list:
+    """success/abort 收尾：板级写 EXIT_BLOCK 后自锁；预演走 SIG_DUMP + SYS_EXIT。"""
+    if semihost:
+        return [
+            "\t@@ 预演收尾（仅 --board-semihost）：宿主 semihosting。",
+            "\tSIG_DUMP\tTEST_BUF, %d" % nslots,
+            "\t__EXIT\t0",
+            "abort:",
+            "\t__EXIT\t%d" % BOARD_ABORT_CODE,
+            "",
+        ]
+    return [
+        "\t@@ 成功提交：EXIT_BLOCK reason = 0x%x、code = 0，然后自锁。" %
+        BOARD_EXIT_REASON,
+        "board_pass:",
+        "\tset.rb rb16, HMON_BASE + 0x0030",
+        "\tset.rd rd5, 0x%016x" % BOARD_EXIT_REASON,
+        "\tst.o rd5, [rb16, 0]",
+        "\tst.o rd0, [rb16, 8]",
+        "\tjump [rb0, board_halt]",
+        "abort:",
+        "\t@@ 失败（意外异常/写被拒/动作未生效）：code = %d，然后自锁。" %
+        BOARD_ABORT_CODE,
+        "\tset.rb rb16, HMON_BASE + 0x0030",
+        "\tset.rd rd5, 0x%016x" % BOARD_EXIT_REASON,
+        "\tst.o rd5, [rb16, 0]",
+        "\tset.rd rd5, %d" % BOARD_ABORT_CODE,
+        "\tst.o rd5, [rb16, 8]",
+        "board_halt:",
+        "\tjump [rb0, board_halt]",
+        "",
+    ]
+
+
+def render_board(case_id: str, semihost: bool = False) -> str:
+    """板级签名用例（arch-power-001/002）的 `.S`（与 RTL 探针同槽表）。"""
+    carrier = load_carrier()
+    table = carrier.slot_table(case_id)
+    values = carrier.expected_values(case_id)
+    lines = _board_head(
+        "case %s：%d 个槽，期望 %s" % (
+            case_id, len(values),
+            ", ".join("%s=%#x" % (label, value)
+                      for label, value in zip(carrier.slot_labels(case_id),
+                                              values)))) + [
+        "\t__TEST_BEGIN",
+        "\tSIG_BEGIN\tTEST_BUF, %d" % len(table),
+        "\tset.rb rb20, HMON_DATA_BASE\t@@ 固件 hmon 数据页",
+        "\tset.rb rb21, abort",
+        "\tst.o rb21, [rb20, HMON_FRAME_RETURN]\t@@ 意外异常 ⇒ abort",
+        "",
+    ]
+    for idx, (_, label, spec) in enumerate(table):
+        lines.append("\t@@ 槽 %d：%s（期望 %#x）"
+                     % (idx, label, values[idx]))
+        lines.extend(carrier.slot_asm(spec, idx))
+        lines.append("")
+    lines += _board_footer(semihost, len(table))
+    return "\n".join(lines)
+
+
+def render_board_action(name: str, semihost: bool = False) -> str:
+    """板级 action 用例：写 bit0/1/2 ⇒ 核停（无 EXIT_BLOCK 即 PASS）。
+
+    写被拒或动作未生效 ⇒ `abort` 提交 code 126（板上可观测的 FAIL）。
+    """
+    entry = next((e for e in POWER_ACTIONS if e[0] == name), None)
+    if entry is None:
+        raise SystemExit("gen_power_rtl: 未知动作 %r（允许 %s）"
+                         % (name, [e[0] for e in POWER_ACTIONS]))
+    _, value, _ = entry
+    lines = _board_head(
+        "board action %s：写 bit%s ⇒ 核停（不产生 EXIT_BLOCK）。"
+        % (name, "0" if value & 1 else "1" if value & 2 else "2")) + [
+        "\t.text",
+        "\t.globl _start",
+        "_start:",
+        "\tset.rb rb20, HMON_DATA_BASE",
+        "\tset.rb rb21, abort",
+        "\tst.o rb21, [rb20, HMON_FRAME_RETURN]",
+        "\tset.rd rd6, %#x" % value,
+        "\tcfx2rc cfx_power, cg8, rc1, rd6\t@@ %s" % name,
+        "\tjump [rb0, abort]\t@@ 未停核 ⇒ fail-closed",
+    ]
+    # 动作成功时核已停，abort 不会执行；预演需要宿主退出，故 semihost 分支把
+    # 「未停核」也表达成 SYS_EXIT（仿真里动作生效时 harness 直接结束）。
+    lines += _board_footer(semihost, 0)
+    return "\n".join(lines)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--only", default=None,
@@ -269,6 +387,10 @@ def main(argv=None) -> int:
                          "/ soft-reset")
     ap.add_argument("--diagnose", action="store_true",
                     help="渲染未纳入判据的差分探针（写 0/cg7 rc0/cg7 rc63）")
+    ap.add_argument("--board", action="store_true",
+                    help="渲染板级载荷（hmon +0x2000；EXIT_BLOCK 收尾）")
+    ap.add_argument("--board-semihost", action="store_true",
+                    help="板级槽体 + 仿真收尾（上板前在 chipyard 预演）")
     ap.add_argument("--out", default=None, help="输出 .S（缺省 stdout）")
     args = ap.parse_args(argv)
     carrier = load_carrier()
@@ -282,7 +404,22 @@ def main(argv=None) -> int:
     if not args.only:
         print("gen_power_rtl: --only 或 --diagnose 必填", file=sys.stderr)
         return 2
-    if args.only == "write0":
+    if args.board or args.board_semihost:
+        semihost = args.board_semihost
+        if args.only == "write0":
+            print("gen_power_rtl: 板级不单独渲染 write0（arch-power-001 内含）",
+                  file=sys.stderr)
+            return 2
+        if args.only in [e[0] for e in POWER_ACTIONS]:
+            text = render_board_action(args.only, semihost)
+        elif args.only in carrier.CASES:
+            text = render_board(args.only, semihost)
+        else:
+            print("gen_power_rtl: 未知板级 case %r（允许 %s + %s）"
+                  % (args.only, list(carrier.CASES),
+                     "/".join(e[0] for e in POWER_ACTIONS)), file=sys.stderr)
+            return 2
+    elif args.only == "write0":
         text = render_write0()
     elif args.only in [e[0] for e in POWER_ACTIONS]:
         text = render_power_action(args.only)
