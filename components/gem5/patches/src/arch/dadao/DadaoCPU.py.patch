@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/DadaoCPU.py b/src/arch/dadao/DadaoCPU.py
 new file mode 100644
-index 0000000..ec650bf
+index 0000000..ebf0654
 --- /dev/null
 +++ b/src/arch/dadao/DadaoCPU.py
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,45 @@
 +from m5.objects.BaseAtomicSimpleCPU import BaseAtomicSimpleCPU
 +from m5.objects.BaseMinorCPU import BaseMinorCPU
 +from m5.objects.DadaoDecoder import DadaoDecoder
@@ -33,8 +33,19 @@ index 0000000..ec650bf
 +    register dependencies to Minor's scoreboard, and an early `initiateAcc`
 +    would compute an address from a register an earlier instruction has not
 +    written yet.  Both are structural-timing choices, not ISA semantics.
++
++    Single issue/commit (ADR-0069 D2, docs/core-wuqing-microarch.md S2): the
++    upstream Minor defaults are 2-wide for decode/execute/issue/commit, while
++    wuqing's `issueWidth` is 1.  All four limits are pinned to 1 so the gem5
++    model and the RTL share the same width; fetch widths are left at their
++    upstream defaults because they count bytes per fetch line (S11), not
++    instructions per cycle.
 +    """
 +
 +    mmu = DadaoMMU()
 +    predictBranches = False
 +    executeAllowEarlyMemoryIssue = False
++    decodeInputWidth = 1
++    executeInputWidth = 1
++    executeIssueLimit = 1
++    executeCommitLimit = 1

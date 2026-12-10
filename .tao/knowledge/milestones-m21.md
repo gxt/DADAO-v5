@@ -26,12 +26,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-gem5-015 | 2026-12-10 07:25 | 2–4 h | Minor 单发射宽度对齐：decode/execute/issue/commit=1 + S2 同源 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-015 | 2026-12-10 09:59 | Minor 4 宽度/limit=1：S2 PASS；275×3；SE 308/328；注入 width2 FAIL |
 | m21-chipyard-024 | 2026-12-10 07:24 | wuqing 微架构规格（282 行；F1–WB、W1–W13、Rocket 对应、S1–S18 同源表；S2 Minor 宽度待 015） |
 | m21-testcases-007 | 2026-12-09 23:37 | `signature.py fault_name` 收缩：探针 15/15；2 调用方走 classify_exit |
 | m21-testcases-005 | 2026-12-09 23:10 | 剩余 4 站 FAULT_CODES/FAULT_NAMES：探针 111/111；picolibc 代表集 17+3 |
