@@ -8,6 +8,8 @@
 # No kernel is built (D4): BR2_LINUX_KERNEL stays off; the existing vmlinux
 # is used by the boot path.
 BR2_dadao=y
+# BR2_READELF_ARCH_NAME is a promptless arch symbol: Kconfig recomputes it from
+# arch/Config.in's default ("DADAO" in our patch), so it cannot be set here.
 
 # External toolchain: this repo's clang + musl sysroot, exposed as a
 # GCC-shaped wrapper by the build entry.  The wrapper reports a gcc "older"

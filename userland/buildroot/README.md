@@ -27,7 +27,8 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
   应用用 `apply_series.py`，校验用 `check_patch_tree.py`（三者不区分
   `components/` 与 `userland/`，路径全取自 manifest）。
 - **当前补丁**：`arch/Config.in.patch` 增加 DADAO 架构（`BR2_dadao`：64 位、大端、
-  `BR2_READELF_ARCH_NAME="da0"`；上游 2025.02 无该架构）。
+  `BR2_READELF_ARCH_NAME="DADAO"`；上游 2025.02 无该架构）。该符号无 prompt，
+  Kconfig 从 arch 默认值重算，defconfig 不能覆盖（`m23-llvm-001`）。
 
 ## 目录
 

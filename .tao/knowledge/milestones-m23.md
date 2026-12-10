@@ -49,7 +49,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-llvm-001 | 2026-12-10 20:30 | 4–8 h | llvm-readelf 显式显示名 DADAO + Buildroot 同步 |
 | m23-userland-005 | 2026-12-10 21:21 | 4–8 h | perl/python3 交叉编译可行性验证（不入主线） |
 | m23-gem5-003 | 2026-12-10 17:49 | 8–16 h | gem5 FS Vast 多次 exec / 大读 PTWFAULT（QEMU 无） |
 
@@ -57,6 +56,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-llvm-001 | 2026-12-10 21:22 | llvm-readelf 显式显示名 DADAO + Buildroot 同步 |
 | m23-linux-002 | 2026-12-10 19:36 | switch_root 后 PID1 exec 新镜像 PTWFAULT（内核） |
 | m23-integ-001 | 2026-12-10 17:16 | user 直挂 + Vast SD 启动 rootfs 端到端（同一产物） |
 | m23-userland-003 | 2026-12-10 15:45 | erofs 只读镜像 + /init + tmpfs overlay + SD 原始布局 |

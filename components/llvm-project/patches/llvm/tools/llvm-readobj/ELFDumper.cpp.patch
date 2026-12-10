@@ -1,0 +1,12 @@
+diff --git a/llvm/tools/llvm-readobj/ELFDumper.cpp b/llvm/tools/llvm-readobj/ELFDumper.cpp
+index bdc3062f3..3c613d244 100644
+--- a/llvm/tools/llvm-readobj/ELFDumper.cpp
++++ b/llvm/tools/llvm-readobj/ELFDumper.cpp
+@@ -1331,6 +1331,7 @@ constexpr EnumStringDef<unsigned, 2> ElfMachineTypeDefs[] = {
+   ENUM_ENT(EM_BPF,           "EM_BPF"),
+   ENUM_ENT(EM_VE,            "NEC SX-Aurora Vector Engine"),
+   ENUM_ENT(EM_LOONGARCH,     "LoongArch"),
++  {{"DADAO", "DADAO"},       ELF::EM_DADAO},
+   ENUM_ENT(EM_INTELGT,       "Intel Graphics Technology"),
+ };
+ // clang-format on

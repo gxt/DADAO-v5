@@ -1,5 +1,5 @@
 diff --git a/arch/Config.in b/arch/Config.in
-index 6b54c65d..1f53524d 100644
+index 6b54c65d..f09804ab 100644
 --- a/arch/Config.in
 +++ b/arch/Config.in
 @@ -37,6 +37,16 @@ config BR2_arceb
@@ -39,7 +39,7 @@ index 6b54c65d..1f53524d 100644
  # in binutils/readelf.c for the list of possible values.
  config BR2_READELF_ARCH_NAME
  	string
-+	default "da0" if BR2_dadao
++	default "DADAO" if BR2_dadao
  
  if BR2_arcle || BR2_arceb
  source "arch/Config.in.arc"

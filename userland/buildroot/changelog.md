@@ -5,6 +5,12 @@
 
 ## M23
 
+- **2026-12-10 `m23-llvm-001`**
+  - 摘要：**`BR2_READELF_ARCH_NAME` 改为 `DADAO`**：`patches/arch/Config.in.patch`
+    的 `BR2_dadao` 默认值由 `da0` 改为 `DADAO`，使 Buildroot 的 `check-bin-arch`
+    与 LLVM `readelf -h` 的机器名（本任务的 LLVM 枚举补丁）一致。该符号无
+    prompt，Kconfig 会重算默认值，`dadao_vast_defconfig` 的赋值无效（只留注释）。
+  - 执行者：engineer
 - **2026-12-10 `m23-userland-003`**
   - 摘要：rootfs 只读 EROFS 的 Buildroot 侧改动：defconfig 增
     `BR2_PACKAGE_HOST_EROFS_UTILS`（`mkfs.erofs`/`fsck.erofs` 来自 Buildroot host

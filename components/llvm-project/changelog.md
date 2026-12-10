@@ -620,3 +620,9 @@
 - **2026-12-04 m20-llvm-010**
   - 摘要：**128 位 `va_arg`（`__float128`/`__int128`）+ `__int128` 参数/返回 + `SigAtomicType=int`**（ISS-m20-670/671/672，ABI 0.9.5 语义，见 ADR-0030/ADR-0031 D6/D7）：clang `classifyVAArg` 的 `LongDouble` 特判扩展为 `LongDouble || Float128`（RF 双槽/Is16），并新增 `Int128/UInt128` 分支（RD 双槽/Is16，高半在偶号）；`EmitVAArg` 的 `IsScalar` 排除 `Float128/Int128/UInt128`，三个 16 字节标量改走 16 字节内存镜像加载（不再 `CreateIntCast` 崩溃、不再只读 1 槽截断）。后端把 `markF128Halves` 泛化为同时用 `MVT::i128` 标记 `__int128` 两半，新增 `CC_DADAO_I128_Pair`（RD 偶/奇对、16B 对齐栈、不拆半）与 `RetCC_DADAO_I128`（rd8 高/rd9 低，不足退 sret），`DADAOCallingConv.td` 在 i64 规则前加 `CCIfType<[i128]>` 参数/返回路由；`DADAO.h` 的 `SigAtomicType` 由 `SignedLong` 改 `SignedInt`。测试：新增 CodeGen lit `m20-i128-pair.ll`（llc 断言偶号对/栈 16/24/32/返回 rd8/rd9）、E2E `m20_i128_f128_varargs.c` + `.test`（19 项运行期值检查：偶号起/奇数槽跳过/16B 栈对齐/寄存器对/va_arg 寄存器与溢出栈/有符号与无符号 i128/__float128 位型，qemu-system 与 qemu-user 均 rc=0）。补丁 4 份改，`series` 99 不变。
   - 执行者：engineer
+
+## M23
+
+- **2026-12-10 m23-llvm-001**
+  - 摘要：**`llvm-readelf`/`llvm-readobj` 显式显示 `Machine: DADAO`**：在 `llvm/tools/llvm-readobj/ELFDumper.cpp` 的 `ElfMachineTypeDefs` 机器名表增加 `{{"DADAO", "DADAO"}, ELF::EM_DADAO}`（GNU/LLVM 两个风格名都设为 `DADAO`；单用 `ENUM_ENT` 会让 LLVM 风格显示 `EM_DADAO`；`0x0DA0` 保持不变）。此前 `EM_DADAO` 未登记，GNU 风格回退为 `toStringOrHex(..., lower=true)` ⇒ `Machine: da0`；现在 GNU 风格输出 `Machine: DADAO`，LLVM 风格输出 `Machine: DADAO (0xDA0)`。补丁新增 1 份（`series` 100）。
+  - 执行者：engineer
