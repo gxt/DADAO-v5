@@ -1,0 +1,32 @@
+diff --git a/package/python3/Config.in b/package/python3/Config.in
+index cfc08bad..22359eb3 100644
+--- a/package/python3/Config.in
++++ b/package/python3/Config.in
+@@ -7,9 +7,9 @@ config BR2_PACKAGE_PYTHON3
+ 	depends on BR2_USE_WCHAR
+ 	# uses fork()
+ 	depends on BR2_USE_MMU
+-	depends on BR2_TOOLCHAIN_HAS_THREADS # libffi
++	depends on BR2_TOOLCHAIN_HAS_THREADS # threads
+ 	depends on !BR2_STATIC_LIBS
+-	select BR2_PACKAGE_LIBFFI
++	select BR2_PACKAGE_LIBFFI if BR2_PACKAGE_PYTHON3_CTYPES
+ 	select BR2_PACKAGE_BLUEZ5_UTILS_HEADERS if BR2_PACKAGE_BLUEZ5_UTILS
+ 	select BR2_PACKAGE_HOST_PYTHON3
+ 	help
+@@ -64,6 +64,15 @@ config BR2_PACKAGE_PYTHON3_CODECSCJK
+ 	help
+ 	  Chinese/Japanese/Korean codecs module for Python (large).
+ 
++config BR2_PACKAGE_PYTHON3_CTYPES
++	bool "ctypes module"
++	default y
++	select BR2_PACKAGE_LIBFFI
++	help
++	  _ctypes module for Python3 (FFI).  Needs libffi support for
++	  the target architecture; disable it on targets libffi has
++	  not been ported to.
++
+ config BR2_PACKAGE_PYTHON3_CURSES
+ 	bool "curses module"
+ 	select BR2_PACKAGE_NCURSES

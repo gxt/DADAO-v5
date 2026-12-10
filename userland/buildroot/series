@@ -1,1 +1,5 @@
 arch/Config.in.patch
+package/perl/perl.mk.patch
+package/python3/Config.in.patch
+package/python3/python3.mk.patch
+support/gnuconfig/config.sub.patch

@@ -13,6 +13,9 @@
 #     and -D__linux__ (the DADAO kernel is a Linux ABI);
 #   * appends crt1.o + -lc + the musl interpreter on final links;
 #   * translates GCC's -z<word> spelling to -Wl,-z,<word> for lld.
+#   * <prefix>-cpp is the preprocessor only (`clang -E`), as GCC's cpp is;
+#     autoconf's "how to run the C preprocessor" probe would otherwise be a
+#     link and fail with "undefined symbol: main".
 set -eu
 
 CLANG="@CLANG@"
@@ -46,6 +49,16 @@ shared=0
 pie=0
 nostdlib=0
 args=()
+# GCC's <prefix>-cpp is a *preprocessor only*: autoconf's "how to run the C
+# preprocessor" check runs `$CPP conftest.c > conftest.out` and requires stdout
+# to be the preprocessed source.  Without this the wrapper would see a plain
+# compile+link invocation (no -c/-E) and clang would fail with "undefined
+# symbol: main" (m23-userland-005: python3's configure died there).
+me=${0##*/}
+case "$me" in
+    *-cpp|cpp) preprocess=1 ;;
+    *) preprocess=0 ;;
+esac
 for a in "$@"; do
     case "$a" in
         --sysroot=*) sysroot=${a#--sysroot=} ;;
@@ -68,6 +81,10 @@ else
 fi
 
 extra=()
+if [ "$preprocess" = 1 ]; then
+    link=0
+    args=(-E "${args[@]}")
+fi
 if [ "$link" = 1 ] && [ "$nostdlib" = 0 ]; then
     if [ "$shared" = 1 ]; then
         extra+=(-L"$sysroot/lib" -L"$SYSROOT/lib" -lc)
@@ -80,7 +97,6 @@ if [ "$link" = 1 ] && [ "$nostdlib" = 0 ]; then
     fi
 fi
 
-me=${0##*/}
 case "$me" in
     *-g++|*++) cc="$CLANGXX" ;;
     *) cc="$CLANG" ;;

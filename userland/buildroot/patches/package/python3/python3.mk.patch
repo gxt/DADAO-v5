@@ -1,0 +1,32 @@
+diff --git a/package/python3/python3.mk b/package/python3/python3.mk
+index ed49fd6b..1e58d5fb 100644
+--- a/package/python3/python3.mk
++++ b/package/python3/python3.mk
+@@ -41,7 +41,26 @@ HOST_PYTHON3_CONF_ENV += \
+ 	py_cv_module_nis=n/a \
+ 	py_cv_module_ossaudiodev=n/a
+ 
+-PYTHON3_DEPENDENCIES = host-python3 libffi
++PYTHON3_DEPENDENCIES = host-python3
++
++ifeq ($(BR2_PACKAGE_PYTHON3_CTYPES),y)
++PYTHON3_DEPENDENCIES += libffi
++else
++PYTHON3_CONF_ENV += py_cv_module__ctypes=n/a
++endif
++
++# DADAO: clang rewrites log2() to llvm.log2.f64 in this package's CFLAGS
++# context, but the DADAO backend registers no LOG2 libcall (only LOG/LOG10,
++# see DADAOSubtarget.cpp), so codegen aborts with "no libcall available for
++# flog2" (mathmodule.c is the only user).  Keep log2() an ordinary libc call;
++# drop this once the LLVM side registers RTLIB::LOG2_F64/F32.
++PYTHON3_CONF_ENV += CFLAGS="$(TARGET_CFLAGS) -fno-builtin-log2"
++
++# DADAO: ld.lld aborts while writing the shared libpython relocations
++# ("realloc(): invalid old size" -> heap corruption in the parallel relocation
++# scan; the same link succeeds with --threads=1).  Single-threaded linking is
++# the workaround until the lld side is fixed.
++PYTHON3_CONF_ENV += LDFLAGS="$(TARGET_LDFLAGS) -Wl,--threads=1"
+ 
+ HOST_PYTHON3_DEPENDENCIES = \
+ 	host-autoconf-archive \

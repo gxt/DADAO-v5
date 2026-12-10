@@ -1,0 +1,33 @@
+diff --git a/package/perl/perl.mk b/package/perl/perl.mk
+index b4b2f521..dbc83f61 100644
+--- a/package/perl/perl.mk
++++ b/package/perl/perl.mk
+@@ -54,6 +54,19 @@ ifeq ($(BR2_PACKAGE_GDBM),y)
+ PERL_DEPENDENCIES += gdbm
+ endif
+ 
++# DADAO: musl's setlocale(LC_ALL, "") returns its own values-only composite
++# ("C.UTF-8;C;C;C;C;C" -- musl defaults LC_CTYPE to C.UTF-8, the other
++# categories to C), and perl 5.40's locale init parses that return value as
++# glibc's "LC_CTYPE=...;LC_NUMERIC=..." and panics:
++#   panic: 'C.UTF-8;C;C;C;C;C' needs an '=' to split name=value
++# (checked: LC_ALL=C or PERL_SKIP_LOCALE_INIT=1 make it run; the target has no
++# locale data anyway -- musl only ships C/C.UTF-8).  Build with perl's
++# documented NO_LOCALE switch (perl.h); re-enable once perl's LC_ALL
++# parser accepts musl's format (or musl returns names=values).  See the
++# task's follow-ups.  NO_LOCALE goes into ccflags (perl-cross refuses an
++# -A append once ccflags is set with -D); HAS_NEWLOCALE/HAS_USELOCALE alone
++# would still turn USE_LOCALE on, so it has to be the compiler define.
++
+ # We have to override LD, because an external multilib toolchain ld is not
+ # wrapped to provide the required sysroot options.
+ PERL_CONF_OPTS = \
+@@ -61,7 +74,7 @@ PERL_CONF_OPTS = \
+ 	--target-tools-prefix=$(TARGET_CROSS) \
+ 	--prefix=/usr \
+ 	-Dld="$(TARGET_CC)" \
+-	-Dccflags="$(TARGET_CFLAGS)" \
++	-Dccflags="$(TARGET_CFLAGS) -DNO_LOCALE" \
+ 	-Dldflags="$(TARGET_LDFLAGS) -lm $(TARGET_NLS_LIBS)" \
+ 	-Dmydomain="" \
+ 	-Dmyhostname="noname" \

@@ -44,18 +44,18 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m23-userland-004 | 4–8 h | 最小工具集（make/bash/coreutils 等）+ 可再分发基准入 rootfs |
-| m23-userland-006 | 2–4 h | 镜像产物落 .dadao/images（构建树留运行期目录） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-userland-005 | 2026-12-10 21:21 | 4–8 h | perl/python3 交叉编译可行性验证（不入主线） |
+| m23-userland-006 | 2026-12-10 22:56 | 2–4 h | 镜像产物落 .dadao/images（构建树留运行期目录） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-userland-005 | 2026-12-10 23:20 | perl/python3 交叉编译可行（4 补丁，未进主线 defconfig） |
 | m23-gem5-003 | 2026-12-10 21:48 | 归因：非 gem5 缺陷（内核 fork_stack 误标脏，无补丁） |
 | m23-llvm-001 | 2026-12-10 21:22 | llvm-readelf 显式显示名 DADAO + Buildroot 同步 |
 | m23-linux-002 | 2026-12-10 19:36 | switch_root 后 PID1 exec 新镜像 PTWFAULT（内核） |

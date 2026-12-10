@@ -10,6 +10,18 @@
     的 `BR2_dadao` 默认值由 `da0` 改为 `DADAO`，使 Buildroot 的 `check-bin-arch`
     与 LLVM `readelf -h` 的机器名（本任务的 LLVM 枚举补丁）一致。该符号无
     prompt，Kconfig 会重算默认值，`dadao_vast_defconfig` 的赋值无效（只留注释）。
+- **2026-12-10 `m23-userland-005`**
+  - 摘要：perl / python3 交叉编译可行性验证（只验证，不进主线 defconfig）。
+    新增 `support/gnuconfig/config.sub.patch`（`config.sub` 认 `dadao` CPU，
+    否则每个 autotools/perl-cross 的交叉 configure 在主机三元组处就报
+    `machine 'dadao-unknown' not recognized`）、
+    `package/python3/{Config.in,python3.mk}.patch`（`BR2_PACKAGE_PYTHON3_CTYPES`
+    选项，默认 y 保持上游语义；DADAO 无 libffi 后端时关掉即可构建无 `ctypes`
+    的 python3；另加 `-fno-builtin-log2` 与 `-Wl,--threads=1` 两个目标侧规避，
+    成因见补丁注释）与 `package/perl/perl.mk.patch`（`-DNO_LOCALE`：musl 的
+    `setlocale(LC_ALL,"")` 组合串格式与 perl 5.40 的 glibc 式解析不兼容，会让
+    perl 启动即 panic）。`toolchain/cc-wrapper.sh.in` 补 `<prefix>-cpp` 语义
+    （GCC 的 cpp 只做预处理；否则 autoconf 的预处理器探测会走链接而失败）。
   - 执行者：engineer
 - **2026-12-10 `m23-userland-003`**
   - 摘要：rootfs 只读 EROFS 的 Buildroot 侧改动：defconfig 增
