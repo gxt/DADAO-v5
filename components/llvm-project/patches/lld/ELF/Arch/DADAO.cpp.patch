@@ -1,9 +1,9 @@
 diff --git a/lld/ELF/Arch/DADAO.cpp b/lld/ELF/Arch/DADAO.cpp
 new file mode 100644
-index 000000000..8f5f79a25
+index 000000000..6e9018d51
 --- /dev/null
 +++ b/lld/ELF/Arch/DADAO.cpp
-@@ -0,0 +1,846 @@
+@@ -0,0 +1,859 @@
 +//===- DADAO.cpp - DADAO ELF Linker Target ----------------------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -757,8 +757,16 @@ index 000000000..8f5f79a25
 +//     carrying DTPOFF when the symbol is local to this module (musl adds the
 +//     module's own tls_id / tls.offset), otherwise against the symbol so the
 +//     loader resolves the *defining* module.
++//
++// This runs inside the **parallel** relocation scan, so the dynamic
++// relocations it appends must go to the caller's shard: the helpers'
++// sequential forms (`addSymbolReloc` / `addAddendOnlyRelocIfNonPreemptible`)
++// push into the single unsharded `relocs` vector and would corrupt it when
++// several scanners hit a TLS slot at once (m23-llvm-003: `realloc(): invalid
++// old size` while linking a 100+ object shared `libpython3.12.so`).
 +static void scanTLSSlot(Ctx &ctx, InputSectionBase &sec, Symbol &sym,
-+                        RelType type, uint64_t offset, int64_t addend) {
++                        RelType type, uint64_t offset, int64_t addend,
++                        unsigned shard) {
 +  // The slot must be a writable data field: a TLS module id / offset can only
 +  // live in data, and a read-only or executable section would make the loader
 +  // write into text (contract-dynlink.md).
@@ -797,14 +805,19 @@ index 000000000..8f5f79a25
 +    // (a local STT_TLS symbol is not in .dynsym), so the value travels as the
 +    // addend and the loader supplies the module part (musl: REL_DTPMOD writes
 +    // the module's own tls_id, REL_TPOFF adds the module's own tls.offset).
-+    ctx.in.relaDyn->addAddendOnlyRelocIfNonPreemptible(
-+        type, sec, offset, sym, ctx.target->symbolicRel);
++    // Same shape as addAddendOnlyRelocIfNonPreemptible(), but into `shard`.
++    ctx.in.relaDyn->addReloc</*concurrent=*/true>(
++        /*isAgainstSymbol=*/false, type, sec, offset, sym, /*addend=*/0, R_ABS,
++        ctx.target->symbolicRel, shard);
 +    return;
 +  }
 +
 +  // Preemptible: the definition may be in another module, so the loader must
-+  // resolve the symbol and use that module's id / offset.
-+  ctx.in.relaDyn->addSymbolReloc(type, sec, offset, sym, addend);
++  // resolve the symbol and use that module's id / offset.  Same shape as
++  // addSymbolReloc(), but into `shard`.
++  ctx.in.relaDyn->addReloc</*concurrent=*/true>(
++      /*isAgainstSymbol=*/true, type, sec, offset, sym, addend, R_ADDEND,
++      ctx.target->noneRel, shard);
 +}
 +
 +template <class ELFT, class RelTy>
@@ -821,7 +834,7 @@ index 000000000..8f5f79a25
 +    case R_DADAO_TLS_DTPREL:
 +    case R_DADAO_TLS_TPREL: {
 +      Symbol &sym = sec.getFile<ELFT>()->getSymbol(it->getSymbol(false));
-+      scanTLSSlot(ctx, sec, sym, type, it->r_offset, addend);
++      scanTLSSlot(ctx, sec, sym, type, it->r_offset, addend, shard);
 +      continue;
 +    }
 +    default:

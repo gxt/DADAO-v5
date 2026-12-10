@@ -630,3 +630,7 @@
 - **2026-12-10 m23-llvm-002**
   - 摘要：**补 `log2` libcall（`LOG2_F32`/`LOG2_F64`）**：`DADAOSubtarget::initLibcallLoweringInfo` 追加 `RTLIB::LOG2_F32 -> RTLIB::impl_log2f` 与 `RTLIB::LOG2_F64 -> RTLIB::impl_log2`（ISA 无 `flog2` 指令，`llvm.log2.*` 节点须降级为标准 C 库调用）。缺这两条时 python3 `Modules/mathmodule.c`（`math.log2`）codegen 报 `no libcall available for flog2`，`m23-userland-005` 因此在该包 CFLAGS 里加了 `-fno-builtin-log2` 规避；边界：只补 log2 两项，`exp2`/`pow` 等仍不注册。新增 CodeGen lit `p1-fp-libcall-log2.ll`（f64→`call [rb0, log2]`、f32→`call [rb0, log2f]`）。补丁 1 份改，`series` 100 不变。
   - 执行者：engineer
+
+- **2026-12-11 m23-llvm-003**
+  - 摘要：**修 `ld.lld` 并行重定位扫描堆损坏（DADAO TLS GOT 槽）**：`lld/ELF/Arch/DADAO.cpp` 的 `scanTLSSlot` 在**并行** `scanSection` 里调用顺序版 `addSymbolReloc` / `addAddendOnlyRelocIfNonPreemptible`，二者把记录 push 进**未分片**的 `relaDyn->relocs`；多线程同时 push 该 `SmallVector` ⇒ `realloc(): invalid old size` / `double free` / SIGSEGV（gdb：15 个扫描线程都进这两个函数；64 对象共享库链接 3/3 rc=134）。修法：把 `shard` 透传到 `scanTLSSlot`，改用 `addReloc</*concurrent=*/true>(..., shard)`（与两个 helper 的构造逐字段相同），并行输出与 `--threads=1` 逐字节一致；x86_64 同形对照与「无 TLS 槽」对照均绿。补丁 1 份改，`series` 100 不变。
+  - 执行者：engineer
