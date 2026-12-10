@@ -29,13 +29,13 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m22-chipyard-002 | 16–24 h | Vast ExtMem+SimDRAM+loadmem（Rocket 同构）：MEM_AXI4、TLToAXI4、SimDRAM、大端装载；Tiny 不变 |
 | m22-fpga-002 | 16–24 h | Vast DDR3/MIG（Rocket 同构）：MIG 32 位/4:1/800MT/s、ui_clk 200M、SmartConnect、板上自检+pmem DMA |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-chipyard-002 | 2026-12-10 20:51 | 16–24 h | Vast ExtMem+SimDRAM+loadmem（Rocket 同构）：MEM_AXI4、TLToAXI4、SimDRAM、大端装载；Tiny 不变 |
 
 ## 已验证
 
