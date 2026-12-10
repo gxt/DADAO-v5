@@ -102,6 +102,12 @@
 **判决：Accepted**（F1/F2 闭环，验收命令在本人重跑下全绿）。
 - **F3（文档级，不阻断）**：changelog/完成区的「摘要 md5」口径不一 —— tiny 给的是 **bin** md5 `83fbe572…`，vast/vast.fpga 给的是 **hex** md5 `8b418c13…`/`f4cf36a3…`（对应 bin `c4a9c6a8…`/`19b1db49…`），建议注明 bin/hex（`run.sh` 输出两者并列可直接对账）。
 
+### 收尾订正（architect，2026-12-11）
+
+- **vast/vast_fpga hex 不该随本任务重出**：Vast 固件由 `tests/ee-vast/{power,hmon,smon}_vast.S` 构建，与 `cfx_hmon_tiny.S` 的 `DADAO_SEMIHOST_OUTPUT_BLOCK` 无关。reviewer F1 的「改后源构建 8b418c13」是拿 tiny hmon 源套 vast 布局算出来的，属误判；工程师据此重出的两份 vast hex 会与真实 Vast 构建不一致（`check-unit` 的 `build_step5 --self-test` 报 0x80 差异）。
+- 已把 `bootrom.vast.hex.patch` / `bootrom.vast.fpga.hex.patch` 回退到 021 之前版本，changelog 同步订正为「仅 tiny」。
+- `DADAO_SEMIHOST_OUTPUT_BLOCK` 对 Vast 的同类风险仍在（`hmon_vast.S` 未定义该宏），属独立问题，需另立任务评估。
+
 ## 完成区
 
 **测试结果**：运行期证据目录内的 `run.sh --inject` **58 项全绿 / 0 红**（正例 PASS / 注入红 / `cp`+md5 还原回绿；含三份 hex 的 patch↔源构建比对与 phase rc 断言）；`check_tiny_hmon` 304 checks PASS；`longrace --self-test` 49/49；私有组件树（`private_source.sh chipyard` 产物，`DADAO_SOURCE_ROOT` 指它）下 `check-patch-tree` 500 patch / 0 problem、`--source-state chipyard` OK；`check-component-changelog`/`check-index-blobs`(369)/`check-knowledge-refs`/`check-tests-index`(515)/`check-case-ledger`/`check-dirs` rc=0；`check-comment-refs` 本件 0 hit。
