@@ -1,0 +1,9 @@
+# Upstream source of the fesvr patch tree (data only; no dates, no task ids).
+#
+# The commit is deliberately *not* duplicated here: apply.sh reads it from the
+# chipyard submodule lock below and verifies the source tree's HEAD against it.
+# The tree itself is materialised by the existing chipyard fetch/sync flow
+# (offline node bootstrap included) -- this patch tree adds no network access.
+MANIFEST=manifests/chipyard-submodules.lock.toml
+SUBMODULE_PATH=toolchains/riscv-tools/riscv-isa-sim
+SUBTREE=fesvr

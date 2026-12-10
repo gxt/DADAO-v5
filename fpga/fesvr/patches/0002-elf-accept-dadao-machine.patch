@@ -1,0 +1,32 @@
+--- a/fesvr/elf.h
++++ b/fesvr/elf.h
+@@ -9,6 +9,10 @@
+ #define ET_DYN 3
+ #define EM_RISCV 243
+ #define EM_NONE 0
++/* DADAO SimRISC (project-custom, LLVM `ELF::EM_DADAO` = 0x0DA0).  Upstream
++ * accepts an EM_NONE image for bare metal; a DADAO image carries its own
++ * machine id and must not fall into that path by accident. */
++#define EM_DADAO 0x0DA0
+ #define EV_CURRENT 1
+ 
+ #define IS_ELF(hdr) \
+@@ -25,6 +29,7 @@
+ #define IS_ELF_DYN(hdr) (IS_ELF(hdr) && ELF_SWAP((hdr), (hdr).e_type) == ET_DYN)
+ #define IS_ELF_RISCV(hdr) (IS_ELF(hdr) && ELF_SWAP((hdr), (hdr).e_machine) == EM_RISCV)
+ #define IS_ELF_EM_NONE(hdr) (IS_ELF(hdr) && ELF_SWAP((hdr), (hdr).e_machine) == EM_NONE)
++#define IS_ELF_DADAO(hdr) (IS_ELF(hdr) && ELF_SWAP((hdr), (hdr).e_machine) == EM_DADAO)
+ #define IS_ELF_VCURRENT(hdr) (IS_ELF(hdr) && ELF_SWAP((hdr), (hdr).e_version) == EV_CURRENT)
+ 
+ #define PT_LOAD 1
+--- a/fesvr/elfloader.cc
++++ b/fesvr/elfloader.cc
+@@ -43,7 +43,7 @@
+   }
+   assert(IS_ELFLE(*eh64) || IS_ELFBE(*eh64));
+   assert(IS_ELF_EXEC(*eh64) || IS_ELF_DYN(*eh64));
+-  assert(IS_ELF_RISCV(*eh64) || IS_ELF_EM_NONE(*eh64));
++  assert(IS_ELF_RISCV(*eh64) || IS_ELF_EM_NONE(*eh64) || IS_ELF_DADAO(*eh64));
+   assert(IS_ELF_VCURRENT(*eh64));
+ 
+   if (IS_ELF_EXEC(*eh64)) {

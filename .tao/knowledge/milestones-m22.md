@@ -36,12 +36,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-infra-001 | 2026-12-10 19:55 | 8–16 h | fesvr 独立补丁树（fpga/fesvr）：apply/build/link，自建 libfesvr 大端；不依赖 riscv-tools dual-endian |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-infra-001 | 2026-12-10 20:42 | fesvr 独立补丁树：自建 libfesvr 大端（dual-endian + EM_DADAO），真实二进制绑自建库；Tiny 不变 |
 | m22-testcases-005 | 2026-12-10 18:40 | cfx15 hart：RTL 4 case 两平台逐字节、板上 2/2（异步进入/escape/lr-sc）；DIV-17 白名单 |
 | m22-testcases-004 | 2026-12-10 16:42 | cfx62 time：RTL 三模式逐字节、板上 3/3 关系判据、34→62 订正 33 处；原始读数落盘 |
 | m22-testcases-003 | 2026-12-10 14:42 | cfx3 hmon：RTL 27/12 槽两平台逐字节、板上 4/4 + HALTED 3/3（marker）；board_cfx_run 注册表化 |

@@ -1,0 +1,3 @@
+# fesvr patch series, applied in this order by apply.sh (one file name per line).
+0001-elfloader-enable-dual-endian.patch
+0002-elf-accept-dadao-machine.patch

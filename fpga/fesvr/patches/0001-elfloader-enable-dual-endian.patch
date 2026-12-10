@@ -1,0 +1,24 @@
+--- a/fesvr/elfloader.cc
++++ b/fesvr/elfloader.cc
+@@ -115,9 +115,10 @@
+     else
+       LOAD_ELF(Elf64_Ehdr, Elf64_Phdr, Elf64_Shdr, Elf64_Sym, from_le);
+   } else {
+-#ifndef RISCV_ENABLE_DUAL_ENDIAN
+-    throw std::invalid_argument("Specified ELF is big endian.  Configure with --enable-dual-endian to enable support");
+-#else
++    // DADAO (fpga/fesvr): this tree is the `configure --enable-dual-endian`
++    // equivalent.  The Kaiwu-Vast SimDRAM loadmem memif reports
++    // `endianness_big` (`+loadmem_be`), so a big-endian ELF is the matching
++    // input; the bytes in the file are already in target order.
+     if (memif->get_target_endianness() != endianness_big) {
+       throw std::invalid_argument("Specified ELF is big endian, but system uses a little-endian memory system. Rerun with --big-endian");
+     }
+@@ -125,7 +126,6 @@
+       LOAD_ELF(Elf32_Ehdr, Elf32_Phdr, Elf32_Shdr, Elf32_Sym, from_be);
+     else
+       LOAD_ELF(Elf64_Ehdr, Elf64_Phdr, Elf64_Shdr, Elf64_Sym, from_be);
+-#endif
+   }
+ 
+   munmap(buf, size);
