@@ -17,7 +17,8 @@
 #   chipyard 运行库（ISS-m20-140）：libriscv.so / libdramsim.so / libatomic.so.1*
 #     主控机在 .work/conda/chipyard/{riscv-tools/lib,lib}；节点可能在树内
 # .conda-env/…⇒ 逐节点探测后落到该节点实际用的那个根。
-#   .dadao/cross-toolchain/{bin,lib}            （默认同步；TOOLCHAIN=0 可跳过）
+#   .dadao/cross-toolchain/{bin,lib,share/dadao}（默认同步；TOOLCHAIN=0 可跳过；
+#     share/dadao/cfx-aliases.txt 是汇编器运行期别名表，缺它节点会拒绝 cfx_blk 等新别名）
 #   .dadao/dadao-linux-musl/                    （musl target sysroot，恒同步）
 #   .dadao/dadao-unknown-elf/                   （picolibc target sysroot，恒同步）
 #
@@ -107,7 +108,7 @@ DIRS=(
   ".work/source/gem5/configs"
   ".dadao/tests/linux-suite/image"
 )
-[ "$TOOLCHAIN" = "1" ] && DIRS+=(".dadao/cross-toolchain/bin" ".dadao/cross-toolchain/lib")
+[ "$TOOLCHAIN" = "1" ] && DIRS+=(".dadao/cross-toolchain/bin" ".dadao/cross-toolchain/lib" ".dadao/cross-toolchain/share/dadao")
 # `.longrace` 私有树**默认同步**（用户 2026-12-06 硬裁定）；LONGRACE_PRIVATE=0 关闭。
 # 共享软链（musl/llvm/picolibc）不外传：节点上的绝对目标是主控机路径，传过去会断链。
 RSYNC_EXCLUDES=(--exclude='*.tmp.*')
