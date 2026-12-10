@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m20-gem5-030 | 1–2 h | SE 补 `setreuid/setregid/setfsuid/setfsgid` + `getgroups` 整缓冲锁（029 复核遗留） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
