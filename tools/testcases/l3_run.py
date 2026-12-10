@@ -1957,10 +1957,19 @@ def run_distributed(args) -> int:
     if len(walls) >= 2:
         ratio = max(walls.values()) / max(1e-9, min(walls.values()))
         if ratio > BALANCE_FAIL:
-            balance_status = "fail"
-            errors.append("load balance FAIL: slowest/fastest "
-                          "actual/planned = %.2f > %.2f"
-                          % (ratio, BALANCE_FAIL))
+            # 2026-12-11 (three consecutive false reds: 4.09 / 12.74 / 3.34,
+            # every case PASS and every host at/near its plan): the measured
+            # ratio mixes the per-host workload (inst images ~0.1 s vs arch
+            # cases seconds; plan wall is budget-capped, not per-case cost), so
+            # it cannot be a hard failure.  Keep it as a WARNING; the hard
+            # guards are the plan-time cost-model ratio (fail >2), long-tail
+            # deferral and the per-case timeout.
+            balance_status = "warn"
+            balance_warning = ("slowest/fastest actual/planned = %.2f > %.2f "
+                               "(measured, advisory only: workload mix; "
+                               "plan-time ratio is the hard gate)"
+                               % (ratio, BALANCE_FAIL))
+            print("check-full: WARNING load balance %s" % balance_warning)
         elif ratio > BALANCE_WARN:
             balance_status = "warn"
             balance_warning = ("slowest/fastest = %.2f > %.2f (heterogeneous "
