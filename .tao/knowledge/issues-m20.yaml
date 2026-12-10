@@ -2973,12 +2973,17 @@
   scope:
   - chipyard
   milestone: M20
-  status: open
+  status: closed
+  closed_in: M20
+  resolved_by: m20-chipyard-021（2026-12-10 订正归因：不是 GET_CMDLINE 后参数块被弄坏，而是
+    hmon 共享客户端对 SYS_HEAPINFO(0x16)/SYS_ELAPSED(0x30) 走了“块拷贝”分支，word1 传内容
+    而非 ABI 要求的 rb16 地址；responder 按地址写回 ⇒ 越窗或写坏客态 .rodata。
+    修法：cfx_hmon_tiny.S 定义 DADAO_SEMIHOST_OUTPUT_BLOCK，三份 BootROM hex 随 hmon 重出）
   title: >-
-    【P2】WumingSemi responder 在 `SYS_GET_CMDLINE` 之后弄坏客态参数块：同一 tiny
-    picolibc ELF 在 qemu 全 PASS，chipyard 上 `SYS_OPEN` 返回 -1/ENOENT、
-    `SYS_REMOVE` -1、`SYS_WRITEC` 0xdeadbeef，客态 `fopen w` 失败。处置：
-    m20-chipyard-021（修后删 3 条 CASE_EXCLUDE）。
+    【P2】chipyard semihosting 参数块/输出指针损坏（原归因 GET_CMDLINE；实为
+    SYS_HEAPINFO/SYS_ELAPSED 的 word1 传值而非地址）：test-stat 的文件名指针被写坏 ⇒
+    SYS_OPEN/SYS_REMOVE 报 ENOENT、fopen w 失败；semihost-times/-gettimeofday 越窗。
+    同一 ELF 在 qemu PASS。
 
 - id: ISS-m20-807
   scope:

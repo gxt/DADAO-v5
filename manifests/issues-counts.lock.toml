@@ -3,8 +3,8 @@ format = 1
 
 [[ledger]]
 file = "issues-m20.yaml"
-open = 3
-closed = 206
+open = 2
+closed = 207
 total = 209
 
 [[ledger]]
