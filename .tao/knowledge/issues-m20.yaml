@@ -2960,7 +2960,9 @@
   scope:
   - llvm
   milestone: M20
-  status: open
+  status: closed
+  closed_in: M20
+  resolved_by: m20-llvm-012（2026-12-10：注册 ceill/nearbyintl/fminl/fmaxl/modfl；`copysign` 由符号位展开、无需 libcall；3 例 picolibc 超 Tiny 244 KiB SRAM，按既有结构性 EXCLUDED 口径）
   title: >-
     【P2】DADAO 后端 f128 libcall 缺口：带 `-D_TEST_LONG_DOUBLE` 编译 picolibc
     `test-ceil`/`test-math-funcs`/`test-long-double` 时 `unsupported library call
