@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m21-chipyard-028 | 24–40 h | wuqing 前端 F1/F2/IBuf + ID（译码/操作数读/冒险） |
 | m21-chipyard-029 | 32–56 h | wuqing EX/MEM/WB + 访存 + 写回队列 + RAS + 精确异常 |
 | m21-chipyard-030 | 16–24 h | wuqing FPU + 多周期 scoreboard |
 | m21-chipyard-031 | 16–24 h | wuqing 功能对拍（wuming RTL / Minor） |
@@ -31,6 +30,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-chipyard-028 | 2026-12-10 12:04 | 24–40 h | wuqing 前端 F1/F2/IBuf + ID（译码/操作数读/冒险） |
 
 ## 已验证
 
