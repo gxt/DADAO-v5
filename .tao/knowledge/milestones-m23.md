@@ -48,13 +48,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-linux-002 | 2026-12-10 17:49 | 8–16 h | switch_root 后 PID1 exec 新镜像 PTWFAULT（内核） |
 | m23-gem5-003 | 2026-12-10 17:49 | 8–16 h | gem5 FS Vast 多次 exec / 大读 PTWFAULT（QEMU 无） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-linux-002 | 2026-12-10 19:36 | switch_root 后 PID1 exec 新镜像 PTWFAULT（内核） |
 | m23-integ-001 | 2026-12-10 17:16 | user 直挂 + Vast SD 启动 rootfs 端到端（同一产物） |
 | m23-userland-003 | 2026-12-10 15:45 | erofs 只读镜像 + /init + tmpfs overlay + SD 原始布局 |
 | m23-testcases-005 | 2026-12-10 15:32 | 恢复 hmon_k0_vast.S 的 cfx_blk 权限 + 永久门控 |
