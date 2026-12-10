@@ -1,0 +1,6 @@
+menu "DADAO userland"
+
+source "$BR2_EXTERNAL_DADAO_PATH/package/dadao-load/Config.in"
+source "$BR2_EXTERNAL_DADAO_PATH/package/embench/Config.in"
+
+endmenu

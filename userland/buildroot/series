@@ -1,6 +1,1 @@
-# Buildroot v5 patch series (ADR-0071 D2, m23-infra-004).
-# Empty patch set = legal first state (docs/Process-01 §「空补丁集首态」):
-# one `<upstream-relative-path>.patch` per line, sorted lexicographically,
-# entries mirroring `patches/` (<upstream-relative-path>.patch).  Fill it with
-# `tools/infra/make_patch.py buildroot` from a private source tree; never edit
-# the `.patch` files by hand.
+arch/Config.in.patch

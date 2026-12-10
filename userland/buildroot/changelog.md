@@ -5,6 +5,16 @@
 
 ## M23
 
+- **2026-12-10 `m23-userland-002`**
+  - 摘要：Buildroot external tree + 外部工具链适配 + 最小 rootfs。新增
+    `arch/Config.in.patch`（DADAO 64 位大端 arch，`BR2_READELF_ARCH_NAME="da0"`）、
+    `external/**`（`dadao_vast_defconfig`、busybox 复用 `userland/busybox` 的
+    `OVERRIDE_SRCDIR` + `config.min`、coremark/embench/自建 C/C++ 三个负载、
+    `board/dadao/**` overlay 与 post-build 的 `ld-musl-dadao.so.1`）、
+    `toolchain/cc-wrapper.sh.in`（GCC 形状 wrapper → clang/llvm + musl sysroot），
+    以及构建入口 `userland/images/rootfs/{build_rootfs,make_manifest}.py`。
+    不编内核；`SOURCE_DATE_EPOCH=0` + 逐文件 sha256 manifest（无时间戳）。
+  - 执行者：engineer
 - **2026-12-10 `m23-infra-004`**
   - 摘要：**建立 Buildroot 补丁树空首态**（`ADR-0071 D1/D2`）：`patches/.gitkeep` + `series` 零条目（合法首态，`docs/Process-01`「空补丁集首态」）；manifest 新增 `buildroot` 条目（GitLab `buildroot.org/buildroot`，tag `2025.02.20` → peeled commit，`shallow = true`），`patch_dir`/`patch_series` 指向本目录。上游只在 `.cache`/`.work/source`；external tree 与外部工具链适配由后续任务落地。
   - 执行者：engineer

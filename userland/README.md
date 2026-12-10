@@ -9,10 +9,10 @@ busybox 与 Buildroot 属镜像层，其补丁树就放在本目录（`ADR-0071`
 | 目录 | 职责 |
 | --- | --- |
 | `busybox/` | busybox 的补丁树 + `config.min` + README/changelog（`ADR-0071` D3，M23 从组件目录迁入） |
-| `buildroot/` | Buildroot 的补丁树 + external tree（`ADR-0071` D2/D4；上游只在 `.cache`/`.work/source`，不建 `components/buildroot`） |
+| `buildroot/` | Buildroot 的补丁树 + external tree + 外部工具链 wrapper（`ADR-0071` D2/D4；上游只在 `.cache`/`.work/source`，不建 `components/buildroot`） |
 | `packages/<pkg>/` | 单个用户态包的配方：选择、配置、链接方式（M23 后续任务按需建立；尚未建立，不复制组件源码或补丁） |
 | `images/minifs/` | **minifs**（ramfs/initramfs）：`make_initramfs.py` 生成 `/init` + busybox 的确定性 cpio 镜像与 `manifest.json`（`make linux-initramfs`） |
-| `images/rootfs/` | **rootfs**（块设备镜像；Buildroot 外部工具链 = 本仓 clang + musl sysroot；M23 后续任务建立） |
+| `images/rootfs/` | **rootfs**（块设备镜像；Buildroot 外部工具链 = 本仓 clang + musl sysroot）：`build_rootfs.py` 构建入口 + `make_manifest.py`（逐文件 sha256；M23 `m23-userland-002` 建立） |
 | `configs/` | 镜像间共享的配置（applet 选择、FHS 布局、init 形态；M23 后续任务建立） |
 
 两个产物的分工（`.tao/knowledge/milestones-m23.md`）：**minifs** 常驻内存，验证「核与 ISA

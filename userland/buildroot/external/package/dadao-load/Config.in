@@ -1,0 +1,9 @@
+config BR2_PACKAGE_DADAO_LOAD
+	bool "dadao-load (self-built C and C++ loads)"
+	help
+	  Two self-contained benchmark-style loads built by this tree with the
+	  DADAO external toolchain: one C program and one C++ program (linked
+	  without a C++ standard library, -fno-exceptions/-fno-rtti).  They are
+	  the "self-built C/C++" member of the M23 load set (ADR-0071 D5); both
+	  print a deterministic checksum so a QEMU-user run can assert output
+	  and exit status.

@@ -1,0 +1,90 @@
+#!/bin/bash
+# DADAO external-toolchain wrapper (GCC-shaped names -> this repo's clang).
+#
+# Rendered by userland/images/rootfs/build_rootfs.py; @...@ placeholders are
+# replaced with absolute host paths at build time, so this file is a template
+# and must not be run directly.  Why a wrapper at all: Buildroot's external
+# toolchain probing is GCC-shaped (it runs <prefix>-gcc with -dumpmachine,
+# -dumpversion, -print-file-name=libc.a, -v/--with-sysroot and then uses the
+# generated toolchain-wrapper), while the DADAO driver is a freestanding clang
+# (it neither links libc nor ships a GCC-compatible sysroot).  The wrapper:
+#   * answers the GCC queries from the musl sysroot;
+#   * compiles with musl public headers + kernel uapi (the staging sysroot),
+#     and -D__linux__ (the DADAO kernel is a Linux ABI);
+#   * appends crt1.o + -lc + the musl interpreter on final links;
+#   * translates GCC's -z<word> spelling to -Wl,-z,<word> for lld.
+set -eu
+
+CLANG="@CLANG@"
+CLANGXX="@CLANGXX@"
+SYSROOT="@SYSROOT@"
+PREFIX="@PREFIX@"
+
+for a in "$@"; do
+    case "$a" in
+        -print-file-name=*)
+            n=${a#-print-file-name=}
+            if [ -e "$SYSROOT/lib/$n" ]; then printf '%s\n' "$SYSROOT/lib/$n"
+            else printf '%s\n' "$n"; fi
+            exit 0 ;;
+        -dumpmachine) printf '%s\n' "$PREFIX"; exit 0 ;;
+        -dumpversion) printf '%s\n' "@DUMPVERSION@"; exit 0 ;;
+        --version) printf '%s\n' "$PREFIX-gcc (DADAO clang wrapper) @DUMPVERSION@"; exit 0 ;;
+    esac
+done
+if [ "$#" = 1 ] && [ "$1" = "-v" ]; then
+    # check_unusable_toolchain parses this line; keep the GCC shape.
+    echo "Using built-in specs." >&2
+    echo "Configured with: --target=$PREFIX --with-sysroot=$SYSROOT" >&2
+    exit 0
+fi
+
+sysroot="$SYSROOT"
+link=1
+static=0
+shared=0
+pie=0
+nostdlib=0
+args=()
+for a in "$@"; do
+    case "$a" in
+        --sysroot=*) sysroot=${a#--sysroot=} ;;
+        -c|-E|-S|-M|-MM|-r) link=0 ;;
+        -shared) shared=1 ;;
+        -static) static=1 ;;
+        -pie|-fPIE|-fpie) pie=1 ;;
+        -nostdlib) nostdlib=1 ;;
+        -z[A-Za-z]*) args+=("-Wl,-z,${a#-z}"); continue ;;
+    esac
+    args+=("$a")
+done
+
+# PIE links need the PIC crt (musl's Scrt1.o); crt1.o has absolute
+# relocations against main and lld rejects it under -pie.
+if [ "$pie" = 1 ] && [ "$static" = 0 ]; then
+    crt="$SYSROOT/lib/Scrt1.o"
+else
+    crt="$SYSROOT/lib/crt1.o"
+fi
+
+extra=()
+if [ "$link" = 1 ] && [ "$nostdlib" = 0 ]; then
+    if [ "$shared" = 1 ]; then
+        extra+=(-L"$sysroot/lib" -L"$SYSROOT/lib" -lc)
+    elif [ "$static" = 1 ]; then
+        extra+=(-x none "$crt" -L"$sysroot/lib" -L"$SYSROOT/lib" -lc)
+    else
+        extra+=(-x none "$crt" \
+                -L"$sysroot/lib" -L"$SYSROOT/lib" \
+                -Wl,-dynamic-linker,/lib/ld-musl-dadao.so.1 -lc)
+    fi
+fi
+
+me=${0##*/}
+case "$me" in
+    *-g++|*++) cc="$CLANGXX" ;;
+    *) cc="$CLANG" ;;
+esac
+exec "$cc" --target=dadao-unknown-elf -nostdinc -D__linux__ \
+    -isystem "$sysroot/usr/include" -isystem "$SYSROOT/usr/include" \
+    "${args[@]}" ${extra[@]+"${extra[@]}"}

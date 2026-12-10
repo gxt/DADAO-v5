@@ -1,0 +1,39 @@
+# DADAO Vast rootfs defconfig (ADR-0071 D4)
+#
+# Host paths are deliberately absent: the build entry
+# (userland/images/rootfs/build_rootfs.py) supplies, on the make command
+# line, the generated external toolchain path and the busybox config /
+# override file, so this file stays machine independent.
+#
+# No kernel is built (D4): BR2_LINUX_KERNEL stays off; the existing vmlinux
+# is used by the boot path.
+BR2_dadao=y
+
+# External toolchain: this repo's clang + musl sysroot, exposed as a
+# GCC-shaped wrapper by the build entry.  The wrapper reports a gcc "older"
+# version on purpose (it is clang): check_gcc_version is then skipped.
+BR2_TOOLCHAIN_EXTERNAL=y
+BR2_TOOLCHAIN_EXTERNAL_CUSTOM=y
+BR2_TOOLCHAIN_EXTERNAL_PREINSTALLED=y
+BR2_TOOLCHAIN_EXTERNAL_CUSTOM_PREFIX="dadao-unknown-linux-musl"
+BR2_TOOLCHAIN_EXTERNAL_CUSTOM_MUSL=y
+BR2_TOOLCHAIN_EXTERNAL_GCC_OLD=y
+# The locked kernel is newer than the newest series in Buildroot 2025.02;
+# a custom toolchain is checked "loose", so 6.12 is the right floor.
+BR2_TOOLCHAIN_EXTERNAL_HEADERS_6_12=y
+BR2_TOOLCHAIN_EXTERNAL_HAS_SSP=y
+BR2_SHARED_LIBS=y
+
+BR2_TARGET_GENERIC_HOSTNAME="dadao"
+BR2_TARGET_GENERIC_ISSUE="DADAO Vast Linux"
+BR2_INIT_BUSYBOX=y
+BR2_SYSTEM_BIN_SH_BUSYBOX=y
+BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
+
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_DADAO_PATH)/board/dadao/rootfs-overlay"
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_DADAO_PATH)/board/dadao/post-build.sh"
+
+BR2_PACKAGE_BUSYBOX=y
+BR2_PACKAGE_COREMARK=y
+BR2_PACKAGE_DADAO_LOAD=y
+BR2_PACKAGE_EMBENCH=y

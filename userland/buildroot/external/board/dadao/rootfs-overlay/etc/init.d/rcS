@@ -1,0 +1,10 @@
+#!/bin/sh
+# Minimal busybox-init rcS (m23-userland-002).  The erofs /init + tmpfs
+# overlay design belongs to m23-userland-003; this script only guarantees a
+# usable /proc, /sys and /tmp for the image built by this task.
+mount -t proc none /proc 2>/dev/null || true
+mount -t sysfs none /sys 2>/dev/null || true
+mkdir -p /dev/pts /dev/shm /tmp /run
+mount -t devpts none /dev/pts 2>/dev/null || true
+mount -t tmpfs -o mode=1777,nosuid,nodev none /tmp 2>/dev/null || true
+mount -t tmpfs -o mode=0755,nosuid,nodev none /run 2>/dev/null || true

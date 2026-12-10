@@ -1,0 +1,45 @@
+diff --git a/arch/Config.in b/arch/Config.in
+index 6b54c65d..1f53524d 100644
+--- a/arch/Config.in
++++ b/arch/Config.in
+@@ -37,6 +37,16 @@ config BR2_arceb
+ 	  32-bit CPUs that can be used from deeply embedded to high
+ 	  performance host applications. Big endian.
+ 
++config BR2_dadao
++	bool "DADAO (big endian)"
++	select BR2_ARCH_IS_64
++	select BR2_USE_MMU
++	select BR2_ARCH_HAS_NO_TOOLCHAIN_BUILDROOT
++	help
++	  DADAO is a 64-bit big-endian RISC architecture with four
++	  separate register banks (rd/rb/rf/ra) and a 64 KiB page size.
++	  64-bit, big endian, musl userland.
++
+ config BR2_arm
+ 	bool "ARM (little endian)"
+ 	# MMU support is set by the subarchitecture file, arch/Config.in.arm
+@@ -315,12 +325,15 @@ config BR2_ARCH_NEEDS_GCC_AT_LEAST_15
+ # Config.in.$ARCH files
+ config BR2_ARCH
+ 	string
++	default "dadao" if BR2_dadao
+ 
+ config BR2_NORMALIZED_ARCH
+ 	string
++	default "dadao" if BR2_dadao
+ 
+ config BR2_ENDIAN
+ 	string
++	default "BIG" if BR2_dadao
+ 
+ config BR2_GCC_TARGET_ARCH
+ 	string
+@@ -364,6 +377,7 @@ config BR2_BINFMT_SUPPORTS_SHARED
+ # in binutils/readelf.c for the list of possible values.
+ config BR2_READELF_ARCH_NAME
+ 	string
++	default "da0" if BR2_dadao
+ 
+ if BR2_arcle || BR2_arceb
+ source "arch/Config.in.arc"

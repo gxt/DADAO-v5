@@ -1,0 +1,11 @@
+config BR2_PACKAGE_EMBENCH
+	bool "embench-iot (one benchmark: crc32)"
+	help
+	  Build one Embench-iot benchmark (crc32) from the locked embench-iot
+	  checkout.  The suite's own SCons harness is not used: the package
+	  links support/main.c + support/beebsc.c + the benchmark source with a
+	  small Linux board-support shim, which is enough to run and validate
+	  the benchmark under QEMU user mode.
+
+	  The source tree is supplied by DADAO_EMBENCH_SRC (the locked checkout),
+	  so this package is never downloaded from the network.
