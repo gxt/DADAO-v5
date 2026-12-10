@@ -51,12 +51,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m23-userland-005 | 2026-12-10 21:21 | 4–8 h | perl/python3 交叉编译可行性验证（不入主线） |
-| m23-gem5-003 | 2026-12-10 17:49 | 8–16 h | gem5 FS Vast 多次 exec / 大读 PTWFAULT（QEMU 无） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-gem5-003 | 2026-12-10 21:48 | 归因：非 gem5 缺陷（内核 fork_stack 误标脏，无补丁） |
 | m23-llvm-001 | 2026-12-10 21:22 | llvm-readelf 显式显示名 DADAO + Buildroot 同步 |
 | m23-linux-002 | 2026-12-10 19:36 | switch_root 后 PID1 exec 新镜像 PTWFAULT（内核） |
 | m23-integ-001 | 2026-12-10 17:16 | user 直挂 + Vast SD 启动 rootfs 端到端（同一产物） |
