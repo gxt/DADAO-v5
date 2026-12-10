@@ -50,12 +50,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-userland-002 | 2026-12-10 11:00 | 24–40 h | Buildroot 外部树/外部工具链/最小 rootfs（busybox+动态 musl+负载） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-userland-002 | 2026-12-10 13:18 | Buildroot 外部树/外部工具链/最小 rootfs（busybox+动态 musl+负载） |
 | m23-infra-004 | 2026-12-10 11:00 | userland 迁移 busybox + Buildroot 锁/补丁树/fetch 接入 |
 | m23-infra-003 | 2026-12-09 19:19 | profile-ranges 从并集收紧为逐文档一致（Kaiwu/contract-see 各自 vs 矩阵） |
 | m23-spec-005 | 2026-12-09 18:52 | Kaiwu §3 补 cfx33（blk，无 SRAM 窗口）+ manifest sha |
