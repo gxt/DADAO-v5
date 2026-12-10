@@ -6,3 +6,4 @@ host_tools_dir       = ".dadao/host-tools"          # INFRA-050t：host 专用�
 target_sysroot_dir   = ".dadao/dadao-linux-musl"    # D5：target sysroot（Linux + musl）
 picolibc_sysroot_dir = ".dadao/dadao-unknown-elf"   # D5：裸机/金属（picolibc）sysroot
 test_artifacts_dir   = ".dadao/tests"               # D6：测试向量运行产物
+images_dir           = ".dadao/images"              # M23：最终镜像产物（rootfs/sd/vmlinux/initramfs）

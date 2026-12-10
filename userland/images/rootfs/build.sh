@@ -5,14 +5,17 @@
 #
 # Optional:
 #   --build-dir DIR     runtime build root (default .work/build/rootfs)
+#   --out DIR           final product dir (default `paths.py images_dir` = .dadao/images)
 #   --jobs N            parallel jobs (default 32)
 #   --skip-target       reuse <build-dir>/output/target (image only)
 #   --check-repro       build a second clean tree and compare erofs + manifest
 #   --kernel            also build the boot vmlinux (embedded boot initramfs)
 #   --kernel-dir DIR    private kernel build dir (default <build-dir>/linux)
 #
-# Everything under --build-dir is runtime output; the committed sources are the
-# recipes (userland/buildroot/external), the boot initramfs and image builders.
+# Everything under --build-dir is a runtime intermediate; only the five final
+# products (rootfs.erofs, sd.img, manifest.json, initramfs.cpio, vmlinux) go to
+# --out.  The committed sources are the recipes (userland/buildroot/external),
+# the boot initramfs and image builders.
 set -euo pipefail
 
 ROOT=$(git rev-parse --show-toplevel)
@@ -21,6 +24,7 @@ cd "$ROOT"
 BUILD=.work/build/rootfs
 JOBS=${JOBS:-32}
 BUSYBOX_SRC=${BUSYBOX_SRC:-.work/source/busybox}
+IMAGES=$(python3 tools/infra/paths.py images_dir)
 BUILDROOT_SRC=""
 DL_DIR=""
 SKIP_TARGET=0
@@ -35,6 +39,7 @@ usage() {
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --build-dir) BUILD=$2; shift 2 ;;
+        --out) IMAGES=$2; shift 2 ;;
         --jobs) JOBS=$2; shift 2 ;;
         --busybox-src) BUSYBOX_SRC=$2; shift 2 ;;
         --buildroot-src) BUILDROOT_SRC=$2; shift 2 ;;
@@ -48,10 +53,10 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-mkdir -p "$BUILD"
+mkdir -p "$BUILD" "$IMAGES"
 
-build_tree() { # build_tree <dir>
-    local dir=$1
+build_tree() { # build_tree <build-dir> <product-out>
+    local dir=$1 out=$2
     if [ "$SKIP_TARGET" -eq 0 ]; then
         local extra=()
         [ -n "$BUILDROOT_SRC" ] && extra+=(--buildroot-src "$BUILDROOT_SRC")
@@ -60,39 +65,40 @@ build_tree() { # build_tree <dir>
             --build-dir "$dir" --busybox-src "$BUSYBOX_SRC" \
             --jobs "$JOBS" "${extra[@]}"
     fi
+    # initramfs.cpio is a final product; its own manifest stays an intermediate.
     python3 userland/images/rootfs/make_boot_initramfs.py \
-        --out "$dir/boot-initramfs"
+        --out "$out" --manifest "$dir/boot-initramfs/manifest.json"
     python3 userland/images/rootfs/make_image.py \
         --target "$dir/output/target" \
         --mkfs-erofs "$dir/output/host/bin/mkfs.erofs" \
-        --out "$dir/image"
+        --out "$out" --log-dir "$dir/image-logs"
 }
 
-echo "== rootfs image build ($BUILD) =="
-build_tree "$BUILD"
+echo "== rootfs image build ($BUILD -> $IMAGES) =="
+build_tree "$BUILD" "$IMAGES"
 
 if [ "$BUILD_KERNEL" -eq 1 ]; then
     KERNEL_DIR=${KERNEL_DIR:-$BUILD/linux}
     python3 userland/images/rootfs/build_boot_kernel.py \
         --build-dir "$KERNEL_DIR" \
-        --cpio "$BUILD/boot-initramfs/initramfs.cpio" \
-        --jobs "$JOBS"
+        --cpio "$IMAGES/initramfs.cpio" \
+        --jobs "$JOBS" --out "$IMAGES"
 fi
 
 if [ "$CHECK_REPRO" -eq 1 ]; then
     REPRO="$BUILD-repro"
     echo "== reproducibility: second clean build ($REPRO) =="
     rm -rf "$REPRO"
-    build_tree "$REPRO"
-    if ! cmp "$BUILD/image/rootfs.erofs" "$REPRO/image/rootfs.erofs"; then
+    build_tree "$REPRO" "$REPRO/image"
+    if ! cmp "$IMAGES/rootfs.erofs" "$REPRO/image/rootfs.erofs"; then
         echo "build.sh: FAIL: rootfs.erofs differs between clean builds" >&2
         exit 1
     fi
-    if ! cmp "$BUILD/image/manifest.json" "$REPRO/image/manifest.json"; then
+    if ! cmp "$IMAGES/manifest.json" "$REPRO/image/manifest.json"; then
         echo "build.sh: FAIL: manifest.json differs between clean builds" >&2
         exit 1
     fi
-    if ! cmp "$BUILD/boot-initramfs/initramfs.cpio" "$REPRO/boot-initramfs/initramfs.cpio"; then
+    if ! cmp "$IMAGES/initramfs.cpio" "$REPRO/image/initramfs.cpio"; then
         echo "build.sh: FAIL: boot initramfs differs between clean builds" >&2
         exit 1
     fi
@@ -100,11 +106,11 @@ if [ "$CHECK_REPRO" -eq 1 ]; then
 fi
 
 echo "== products =="
-echo "rootfs.erofs: $BUILD/image/rootfs.erofs"
-echo "sd.img:       $BUILD/image/sd.img"
-echo "manifest:     $BUILD/image/manifest.json"
-echo "boot cpio:    $BUILD/boot-initramfs/initramfs.cpio"
+echo "rootfs.erofs: $IMAGES/rootfs.erofs"
+echo "sd.img:       $IMAGES/sd.img"
+echo "manifest:     $IMAGES/manifest.json"
+echo "boot cpio:    $IMAGES/initramfs.cpio"
 if [ "$BUILD_KERNEL" -eq 1 ]; then
-    echo "vmlinux:      ${KERNEL_DIR:-$BUILD/linux}/vmlinux"
+    echo "vmlinux:      $IMAGES/vmlinux"
 fi
 exit 0

@@ -22,11 +22,11 @@ rootfs 负载分别放到两个 user 模式引擎和两个 Vast 引擎上跑，�
 ## 用法
 
 ```sh
-# 产物（运行期目录，不提交；见 userland/images/rootfs/README.md）
+# 产物（根 = `.dadao/images`，经 paths.py 解析；不提交）
 userland/images/rootfs/build.sh --kernel --busybox-src <私有 busybox 树>
 
-# 门控
-make check-userland                       # 默认取 build.sh 的运行期构建目录
+# 门控（默认读 `.dadao/images` 的 sd.img/vmlinux 与构建树的 output/target）
+make check-userland
 python3 tests/unit/userland/check_userland.py --build-dir <dir> --work <dir>
 ```
 

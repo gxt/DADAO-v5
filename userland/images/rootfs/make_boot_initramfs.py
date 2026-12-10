@@ -243,6 +243,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="build the rootfs boot initramfs")
     parser.add_argument("--out", required=True, metavar="DIR",
                         help="output directory for initramfs.cpio + manifest.json")
+    parser.add_argument("--manifest", default=None, metavar="PATH",
+                        help="manifest path (default <out>/manifest.json); pass a "
+                             "path outside <out> when <out> also holds the "
+                             "image manifest.json")
     args = parser.parse_args()
 
     try:
@@ -274,7 +278,9 @@ def main() -> int:
                 for entry in entries[:-1]
             ],
         }
-        (out / "manifest.json").write_text(
+        manifest_path = Path(args.manifest) if args.manifest else out / "manifest.json"
+        manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        manifest_path.write_text(
             json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print(f"boot-initramfs: {cpio_path} ({len(cpio)} B, "
               f"{len(entries) - 1} entries)")

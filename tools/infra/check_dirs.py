@@ -34,9 +34,9 @@ REFS_MANIFEST = ROOT / "manifests" / "references.lock.toml"
 
 REQUIRED_KEYS = ("sdk_dir", "host_toolchain_dir", "host_tools_dir",
                  "target_sysroot_dir", "picolibc_sysroot_dir",
-                 "test_artifacts_dir")
+                 "test_artifacts_dir", "images_dir")
 CHILD_KEYS = ("host_toolchain_dir", "host_tools_dir", "target_sysroot_dir",
-              "picolibc_sysroot_dir", "test_artifacts_dir")
+              "picolibc_sysroot_dir", "test_artifacts_dir", "images_dir")
 
 # Patterns to scan for symlink prefix violations
 SCAN_GLOBS = [

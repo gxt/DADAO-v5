@@ -25,8 +25,8 @@ recorded in the manifest.
 Usage:
   python3 userland/images/rootfs/make_image.py \
       --target .work/build/rootfs/output/target \
-      --mkfs-erofs .work/build/rootfs/output/host/bin/mkfs.erofs \
-      --out .work/build/rootfs/image
+      --mkfs-erofs .work/build/rootfs/output/host/bin/mkfs.erofs
+  # --out defaults to <images_dir> (.dadao/images)
 
 Exit status: 0 = built and self-checked; 1 = a check failed; 2 = setup error.
 """
@@ -49,6 +49,7 @@ if str(_REPO) not in sys.path:
 sys.path.insert(0, str(_HERE))
 
 from build_rootfs import build_manifest  # noqa: E402
+from tools.infra import paths as install_paths  # noqa: E402
 
 #: EROFS start inside sd.img.  0 = the whole block device is the filesystem
 #: (no partition table, no FAT, no reserved area).  Kept as a named constant so
@@ -144,12 +145,14 @@ def check_target(target: Path) -> None:
         raise CheckError(f"target tree is missing required path(s): {missing}")
 
 
-def build_image(target: Path, out: Path, mkfs_erofs: Path) -> dict:
+def build_image(target: Path, out: Path, mkfs_erofs: Path,
+                log_dir: Path | None = None) -> dict:
     if not mkfs_erofs.is_file() or not os.access(mkfs_erofs, os.X_OK):
         raise SetupError(f"{mkfs_erofs} is not executable (Buildroot host package "
                          f"BR2_PACKAGE_HOST_EROFS_UTILS not built?)")
     check_target(target)
     out.mkdir(parents=True, exist_ok=True)
+    logs = log_dir if log_dir is not None else out
     erofs = out / "rootfs.erofs"
     sd = out / "sd.img"
     for stale in (erofs, sd):
@@ -157,7 +160,7 @@ def build_image(target: Path, out: Path, mkfs_erofs: Path) -> dict:
             stale.unlink()
 
     cmd = erofs_command(mkfs_erofs, erofs, target)
-    _run(cmd, log=out / "mkfs-erofs.log")
+    _run(cmd, log=logs / "mkfs-erofs.log")
     if not erofs.is_file():
         raise CheckError(f"mkfs.erofs did not produce {erofs}")
     erofs_bytes = erofs.stat().st_size
@@ -168,7 +171,7 @@ def build_image(target: Path, out: Path, mkfs_erofs: Path) -> dict:
     # the on-disk structures; mkfs exit 0 alone would not do).
     fsck = mkfs_erofs.with_name("fsck.erofs")
     if fsck.is_file() and os.access(fsck, os.X_OK):
-        _run([str(fsck), str(erofs)], log=out / "fsck-erofs.log")
+        _run([str(fsck), str(erofs)], log=logs / "fsck-erofs.log")
     else:
         raise SetupError(f"{fsck} is missing; Buildroot's host-erofs-utils "
                          f"must install fsck.erofs next to mkfs.erofs")
@@ -233,7 +236,11 @@ def main() -> int:
         description="build rootfs.erofs, sd.img and manifest.json")
     parser.add_argument("--target", required=True,
                         help="Buildroot output/target directory")
-    parser.add_argument("--out", required=True, help="output directory")
+    parser.add_argument("--out", default=None,
+                        help="output directory (default: images_dir from "
+                             "manifests/install-dirs.lock.toml via paths.py)")
+    parser.add_argument("--log-dir", default=None,
+                        help="mkfs/fsck log directory (default: <out>)")
     parser.add_argument("--mkfs-erofs", default=None,
                         help="mkfs.erofs path (default: <target>/../host/bin/mkfs.erofs)")
     parser.add_argument("--manifest", default=None,
@@ -241,13 +248,14 @@ def main() -> int:
     args = parser.parse_args()
 
     target = Path(args.target).resolve()
-    out = Path(args.out).resolve()
+    out = Path(args.out).resolve() if args.out else install_paths.images_dir()
+    log_dir = Path(args.log_dir).resolve() if args.log_dir else None
     mkfs = (Path(args.mkfs_erofs).resolve() if args.mkfs_erofs
             else target.parent / "host" / "bin" / "mkfs.erofs")
     manifest_path = Path(args.manifest) if args.manifest else out / "manifest.json"
 
     try:
-        manifest = build_image(target, out, mkfs)
+        manifest = build_image(target, out, mkfs, log_dir)
         manifest_path.parent.mkdir(parents=True, exist_ok=True)
         manifest_path.write_text(
             json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")

@@ -12,9 +12,8 @@ and gem5 prints ``GEM5_EXIT_CODE=N`` on stderr (the FS config's own contract).
 
 Usage:
   python3 userland/images/rootfs/boot.py --engine qemu \
-      --kernel .work/build/rootfs/linux/vmlinux \
-      --sd .work/build/rootfs/image/sd.img \
       --command 'echo hi; exit 0'
+  # --kernel / --sd default to <images_dir>/vmlinux and <images_dir>/sd.img
 
 Exit status: the guest status (0 = its `exit 0`); 2 = setup error; 124 = timeout.
 """
@@ -153,8 +152,10 @@ def run_guarded(cmd: list[str], script: str, timeout: int, log: Path,
 def main() -> int:
     parser = argparse.ArgumentParser(description="boot the rootfs on QEMU/gem5")
     parser.add_argument("--engine", choices=("qemu", "gem5"), required=True)
-    parser.add_argument("--kernel", required=True, help="vmlinux (boot image)")
-    parser.add_argument("--sd", required=True, help="sd.img (cfx_blk medium)")
+    parser.add_argument("--kernel", default=None,
+                        help="vmlinux (default: <images_dir>/vmlinux)")
+    parser.add_argument("--sd", default=None,
+                        help="sd.img (default: <images_dir>/sd.img)")
     parser.add_argument("--command", default=None,
                         help="guest shell script (default: a `mount` probe)")
     parser.add_argument("--timeout", type=int, default=900)
@@ -169,8 +170,10 @@ def main() -> int:
                              "boot initramfs (debugging / A-B evidence)")
     args = parser.parse_args()
 
-    kernel = Path(args.kernel).resolve()
-    sd = Path(args.sd).resolve()
+    kernel = (Path(args.kernel).resolve() if args.kernel
+              else install_paths.images_dir() / "vmlinux")
+    sd = (Path(args.sd).resolve() if args.sd
+          else install_paths.images_dir() / "sd.img")
     if not kernel.is_file():
         print(f"boot: SETUP ERROR: kernel not found: {kernel}", file=sys.stderr)
         return 2

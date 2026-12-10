@@ -67,6 +67,7 @@ from tools.linux import paths as linux_paths           # noqa: E402
 import gem5_se_engine as se                              # noqa: E402
 
 DEFAULT_BUILD = _REPO / ".work" / "build" / "rootfs"
+DEFAULT_IMAGES = install_paths.images_dir()
 DEFAULT_WORK = Path(os.environ.get("CHECK_USERLAND_TMP",
                                    "/tmp/opencode/m23-integ-001/check-userland"))
 
@@ -368,7 +369,7 @@ def main() -> int:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build-dir", default=str(DEFAULT_BUILD),
-                        help="rootfs build directory (target/ + image/ + linux/)")
+                        help="rootfs build directory (target/ stays here)")
     parser.add_argument("--work", default=str(DEFAULT_WORK),
                         help="runtime directory for engine logs (reset each run)")
     parser.add_argument("--target", default=None,
@@ -377,11 +378,12 @@ def main() -> int:
                         help="host root for the dynamic loader (default: target); "
                              "the injection uses a copy without the loader")
     parser.add_argument("--sd", default=None,
-                        help="sd.img (default <build>/image/sd.img)")
+                        help="sd.img (default <images_dir>/sd.img)")
     parser.add_argument("--kernel", default=None,
-                        help="vmlinux (default <build>/linux/vmlinux)")
+                        help="vmlinux (default <images_dir>/vmlinux)")
     parser.add_argument("--image-dir", default=None,
-                        help="image directory (default <build>/image)")
+                        help="image directory (default <images_dir>; "
+                             "images_dir from manifests/install-dirs.lock.toml)")
     parser.add_argument("--engines", default="user-qemu,user-gem5,vast-qemu,vast-gem5",
                         help="comma list of user-qemu,user-gem5,vast-qemu,vast-gem5")
     parser.add_argument("--cases", default=",".join(x["name"] for x in LOADS),
@@ -398,9 +400,9 @@ def main() -> int:
 
     build = Path(args.build_dir).resolve()
     target = Path(args.target).resolve() if args.target else build / "output" / "target"
-    image = Path(args.image_dir).resolve() if args.image_dir else build / "image"
-    sd = Path(args.sd).resolve() if args.sd else image / "sd.img"
-    kernel = Path(args.kernel).resolve() if args.kernel else build / "linux" / "vmlinux"
+    image = Path(args.image_dir).resolve() if args.image_dir else DEFAULT_IMAGES
+    sd = Path(args.sd).resolve() if args.sd else DEFAULT_IMAGES / "sd.img"
+    kernel = Path(args.kernel).resolve() if args.kernel else DEFAULT_IMAGES / "vmlinux"
     user_root = Path(args.user_root).resolve() if args.user_root else target
     work = Path(args.work).resolve()
     engines = [e.strip() for e in args.engines.split(",") if e.strip()]
@@ -441,6 +443,7 @@ def main() -> int:
                LOAD_FNV_EXPECTED, _fnv1a64(1000))
     print(f"check-userland: build={build}")
     print(f"check-userland: target={target}")
+    print(f"check-userland: image={image}")
     print(f"check-userland: user-root={user_root}")
     print(f"check-userland: engines={engines} cases={[s['name'] for s in loads]}")
 

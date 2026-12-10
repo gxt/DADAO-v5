@@ -19,8 +19,9 @@ locked patch series) exactly like the other Linux tools.
 Usage:
   python3 userland/images/rootfs/build_boot_kernel.py \
       --build-dir .work/build/rootfs/linux \
-      --cpio .work/build/rootfs/boot-initramfs/initramfs.cpio \
+      --cpio .dadao/images/initramfs.cpio \
       --jobs 32
+  # vmlinux is copied to <images_dir>/ (override with --out)
 
 Exit status: 0 = built and checked; 1 = build/config check failed; 2 = setup error.
 """
@@ -29,6 +30,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -38,6 +40,7 @@ _REPO = Path(__file__).resolve().parents[3]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
+from tools.infra import paths as install_paths  # noqa: E402
 from tools.linux import boot_busybox as delivery  # noqa: E402
 from tools.linux import config_pins  # noqa: E402
 
@@ -96,10 +99,14 @@ def main() -> int:
                         help="kernel source tree (default: DADAO_LINUX_SOURCE / "
                              "the shared locked checkout)")
     parser.add_argument("--jobs", default=os.environ.get("JOBS", "32"))
+    parser.add_argument("--out", default=None,
+                        help="final vmlinux directory (default: images_dir from "
+                             "manifests/install-dirs.lock.toml via paths.py)")
     args = parser.parse_args()
 
     cpio = Path(args.cpio).resolve()
     build = Path(args.build_dir).resolve()
+    out = Path(args.out).resolve() if args.out else install_paths.images_dir()
     try:
         if not cpio.is_file():
             raise SetupError(f"boot initramfs not found: {cpio} "
@@ -144,7 +151,13 @@ def main() -> int:
         if not vmlinux.is_file():
             raise CheckError(f"{vmlinux} was not produced")
         digest = hashlib.sha256(vmlinux.read_bytes()).hexdigest()
-        print(f"vmlinux: {vmlinux} ({vmlinux.stat().st_size} B, sha256 {digest})")
+        out.mkdir(parents=True, exist_ok=True)
+        final = out / "vmlinux"
+        if final.resolve() != vmlinux.resolve():
+            shutil.copy2(vmlinux, final)
+        print(f"vmlinux: {final} ({final.stat().st_size} B, sha256 {digest})")
+        if final.resolve() != vmlinux.resolve():
+            print(f"vmlinux build tree: {vmlinux}")
         return 0
     except SetupError as exc:
         print(f"build-boot-kernel: SETUP ERROR: {exc}", file=sys.stderr)

@@ -33,7 +33,7 @@ _MANIFEST = _REPO_ROOT / "manifests" / "install-dirs.lock.toml"
 
 _REQUIRED_KEYS = ("sdk_dir", "host_toolchain_dir", "host_tools_dir",
                   "target_sysroot_dir", "picolibc_sysroot_dir",
-                  "test_artifacts_dir")
+                  "test_artifacts_dir", "images_dir")
 
 _INSTALL_ROOT_ENV = "DADAO_INSTALL_ROOT"
 
@@ -187,6 +187,11 @@ def test_artifacts_dir() -> Path:
     return _resolve_key("test_artifacts_dir", _load_manifest())
 
 
+def images_dir() -> Path:
+    """Absolute path to the final image products (rootfs/sd/vmlinux/initramfs)."""
+    return _resolve_key("images_dir", _load_manifest())
+
+
 # Map key names to resolver functions for CLI dispatch.
 _GETTERS: dict[str, callable] = {  # type: ignore[type-arg]
     "repo_root": repo_root,
@@ -198,6 +203,7 @@ _GETTERS: dict[str, callable] = {  # type: ignore[type-arg]
     "target_sysroot_dir": target_sysroot_dir,
     "picolibc_sysroot_dir": picolibc_sysroot_dir,
     "test_artifacts_dir": test_artifacts_dir,
+    "images_dir": images_dir,
 }
 
 

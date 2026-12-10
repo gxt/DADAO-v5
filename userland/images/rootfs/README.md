@@ -29,17 +29,22 @@ vmlinux（内嵌 boot initramfs：/init 挂 /dev/dadao-blk0、switch_root）┘
 make install-host && make fetch
 tools/infra/private_source.sh busybox <task-id>   # 带 v5 补丁集的私有 busybox 树
 
-# 镜像 + 启动内核（运行期目录，不提交）
+# 镜像 + 启动内核
 userland/images/rootfs/build.sh \
     --busybox-src .work/private/<task-id>/source/busybox \
     --kernel --check-repro
 
-# 启动到 shell（QEMU / gem5 同一 sd.img）
+# 启动到 shell（QEMU / gem5 同一 sd.img；--kernel/--sd 默认取 images_dir）
 python3 userland/images/rootfs/boot.py --engine qemu \
-    --kernel .work/build/rootfs/linux/vmlinux \
-    --sd .work/build/rootfs/image/sd.img \
     --command 'mount; touch /tmp/x && echo tmp-ok; exit 0'
 ```
+
+**产物与构建树分离**（`m23-userland-006`）：五个最终产物——`rootfs.erofs`、
+`sd.img`、`manifest.json`（镜像）、`initramfs.cpio`、`vmlinux`——默认写到
+`images_dir`（`manifests/install-dirs.lock.toml` 的 `.dadao/images`，经
+`tools/infra/paths.py` 解析，构建脚本不硬编码），可用 `build.sh --out DIR` 覆盖。
+`--build-dir`（默认 `.work/build/rootfs`）只留运行期中间物：Buildroot 树/`output`、
+boot initramfs 的 manifest、内核构建树与 mkfs/fsck 日志。
 
 `--check-repro` 用第二个干净 build 目录重建并逐字节比较 `rootfs.erofs`、`manifest.json`
 与 boot initramfs。所有运行期路径由命令行给出；提交树里没有宿主路径。
