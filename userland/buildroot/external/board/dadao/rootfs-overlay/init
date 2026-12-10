@@ -1,0 +1,76 @@
+#!/bin/sh
+# DADAO rootfs /init (m23-userland-003).
+#
+# The boot initramfs (userland/images/rootfs/make_boot_initramfs.py) mounts the
+# read-only EROFS image from /dev/dadao-blk0, mounts proc/sys/dev and the tmpfs
+# overlays for /tmp and /var on the new root, and switch_roots into it.  This
+# script is then PID 1 on the erofs root.
+#
+# Why it checks instead of mounting: this kernel faults (PTWFAULT, ip=0) when
+# PID 1 execs a new image in the switched root after it has spawned a child
+# process (m23-userland-003 isolated: mount-then-exec, and any external command
+# then exec, both fault; the same commands before switch_root, and a child
+# exec'ing after them, are fine).  The checks below therefore use shell
+# builtins only (read/case, no fork), so the final `exec /bin/sh` is the same
+# crash-free path as a bare exec.  The contract still belongs to this /init:
+# every required mount is verified by type (root also by the `ro` option) and a
+# missing or wrong mount is a named failure, never a silent half-boot.
+#
+# Overlay choice (userland/images/rootfs/README.md): /tmp and /var are separate
+# tmpfs mounts, not one overlayfs upper layer; the root stays a pure read-only
+# content image.
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin
+PS1='dadao:/ # '
+export PS1
+
+fail() {
+    echo "DADAO rootfs: $*" >&2
+    exit 1
+}
+
+# check_mount MOUNTPOINT FSTYPE [REQUIRED_OPTION]
+# Pure builtins: reads /proc/mounts (already mounted by the boot initramfs)
+# in the current shell -- no child process is forked before the final exec.
+check_mount() {
+    mp=$1
+    want_fs=$2
+    want_opt=${3:-}
+    seen_mp=0
+    seen_fs=0
+    opt_ok=1
+    opts=
+    while read -r _dev mnt fstype rest; do
+        if [ "$mnt" = "$mp" ]; then
+            seen_mp=1
+            seen_fs=0
+            [ "$fstype" = "$want_fs" ] && seen_fs=1
+            opts=$rest
+        fi
+    done < /proc/mounts
+    if [ "$seen_mp" -eq 0 ]; then
+        fail "$mp is not mounted (expected $want_fs; boot initramfs mount missing)"
+    fi
+    if [ "$seen_fs" -eq 0 ]; then
+        fail "$mp is not $want_fs (mount table: $opts)"
+    fi
+    if [ -n "$want_opt" ]; then
+        opt_ok=0
+        case ",$opts," in
+            *",$want_opt,"*) opt_ok=1 ;;
+        esac
+        if [ "$opt_ok" -eq 0 ]; then
+            fail "$mp lacks mount option '$want_opt' (mount table: $opts)"
+        fi
+    fi
+}
+
+check_mount / erofs ro
+check_mount /proc proc
+check_mount /sys sysfs
+check_mount /dev devtmpfs
+check_mount /tmp tmpfs rw
+check_mount /var tmpfs rw
+
+echo "DADAO rootfs: erofs root read-only; tmpfs on /tmp and /var"
+echo "DADAO rootfs: /init -> /bin/sh"
+exec /bin/sh

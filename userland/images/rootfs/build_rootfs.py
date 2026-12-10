@@ -175,10 +175,13 @@ def make_busybox_config(busybox_src: Path, work: Path) -> Path:
 def ensure_queue_h(dl_dir: Path, buildroot_src: Path) -> None:
     """Pre-populate musl-compat-headers/queue.h, hash-verified.
 
-    Buildroot's URL is raw.githubusercontent.com, which is unreachable from
-    this build host; github.com/.../raw/ serves the same pinned bytes.  The
-    hash comes from Buildroot's own .hash file, so the bytes are not trusted
-    on the strength of the mirror.
+    Buildroot's download of musl-compat-headers goes through a URL that is
+    intermittently unreachable from this build host, and a stalled transfer
+    must not hang the build.  The pinned bytes are fetched from the first
+    reachable candidate (`DADAO_QUEUE_H_URL` override first, then Buildroot's
+    own backup mirror and the github paths), with a hard per-request timeout;
+    the hash comes from Buildroot's own .hash file, so the bytes are never
+    trusted on the strength of the mirror.
     """
     hash_file = buildroot_src / "package" / "musl-compat-headers" / "musl-compat-headers.hash"
     expected = None
@@ -192,21 +195,36 @@ def ensure_queue_h(dl_dir: Path, buildroot_src: Path) -> None:
     if dest.is_file() and _sha256(dest) == expected:
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
-    url = os.environ.get("DADAO_QUEUE_H_URL", QUEUE_H_URL)
     curl = shutil.which("curl")
     if curl is None:
         raise BuildError("curl is required to fetch musl-compat-headers/queue.h "
                          f"(set DADAO_QUEUE_H_URL or pre-populate the download cache)")
+    candidates = [os.environ["DADAO_QUEUE_H_URL"]] if os.environ.get("DADAO_QUEUE_H_URL") else []
+    candidates += [
+        # Buildroot's backup mirror holds the exact tarball-member bytes.
+        "https://sources.buildroot.net/musl-compat-headers/queue.h",
+        QUEUE_H_URL,
+        ("https://raw.githubusercontent.com/NetBSD/src/"
+         "03be82a6b173b3c62116b7a186067fed3004dd44/sys/sys/queue.h"),
+    ]
     tmp = dest.with_suffix(".tmp")
-    proc = subprocess.run(
-        [curl, "-fsSL", "--retry", "3", "--connect-timeout", "15", "-o", str(tmp), url],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    if proc.returncode != 0:
-        raise BuildError(f"queue.h download failed: rc={proc.returncode}\n$ curl {url}\n{proc.stdout}")
-    digest = _sha256(tmp)
-    if digest != expected:
-        raise BuildError(f"queue.h hash mismatch from {url}: {digest} != {expected}")
-    tmp.replace(dest)
+    failures = []
+    for url in candidates:
+        proc = subprocess.run(
+            [curl, "-fsSL", "--retry", "2", "--connect-timeout", "15",
+             "--max-time", "60", "-o", str(tmp), url],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if proc.returncode != 0:
+            failures.append(f"{url}: curl rc={proc.returncode} {proc.stdout.strip()[:200]}")
+            continue
+        digest = _sha256(tmp)
+        if digest != expected:
+            failures.append(f"{url}: sha256 {digest} != {expected}")
+            continue
+        tmp.replace(dest)
+        return
+    raise BuildError("queue.h download failed from every candidate:\n  "
+                     + "\n  ".join(failures))
 
 
 # ── manifest ───────────────────────────────────────────────────────────────

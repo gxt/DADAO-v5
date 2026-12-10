@@ -16,5 +16,18 @@ fi
 
 ln -sfn libc.so "$TARGET_DIR/lib/ld-musl-dadao.so.1"
 
-# /init is owned by m23-userland-003 (erofs + tmpfs overlay); this task only
-# provides the busybox-init /etc pieces and leaves /init to that task.
+# /init (m23-userland-003): shipped by the board overlay; the boot initramfs
+# mounts /proc, /sys, /dev and the tmpfs overlays on the read-only erofs root
+# and /init verifies them before exec'ing the shell.  A missing or
+# non-executable /init would be discovered only at boot (kernel panic), so the
+# build fails here instead.
+for path in init tmp var; do
+    if [ ! -e "$TARGET_DIR/$path" ]; then
+        echo "post-build: $TARGET_DIR/$path is missing (rootfs overlay not applied)" >&2
+        exit 1
+    fi
+done
+if [ ! -x "$TARGET_DIR/init" ]; then
+    echo "post-build: $TARGET_DIR/init is not executable" >&2
+    exit 1
+fi

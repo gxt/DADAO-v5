@@ -5,6 +5,15 @@
 
 ## M23
 
+- **2026-12-10 `m23-userland-003`**
+  - 摘要：rootfs 只读 EROFS 的 Buildroot 侧改动：defconfig 增
+    `BR2_PACKAGE_HOST_EROFS_UTILS`（`mkfs.erofs`/`fsck.erofs` 来自 Buildroot host
+    包，不依赖宿主）与 `BR2_PRIMARY_SITE`（Buildroot 备份镜像；上游 github
+    下载在本机会挂死）；`board/dadao/rootfs-overlay/{init,var/.keep}`（只读根 +
+    tmpfs /tmp,/var 的校验型 `/init`）；post-build 断言 `/init` 存在且可执行。
+    镜像/启动入口在 `userland/images/rootfs/`（`build.sh`、`make_image.py`、
+    `make_boot_initramfs.py`、`build_boot_kernel.py`、`boot.py`）。
+  - 执行者：engineer
 - **2026-12-10 `m23-userland-002`**
   - 摘要：Buildroot external tree + 外部工具链适配 + 最小 rootfs。新增
     `arch/Config.in.patch`（DADAO 64 位大端 arch，`BR2_READELF_ARCH_NAME="da0"`）、

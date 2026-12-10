@@ -12,7 +12,7 @@ busybox 与 Buildroot 属镜像层，其补丁树就放在本目录（`ADR-0071`
 | `buildroot/` | Buildroot 的补丁树 + external tree + 外部工具链 wrapper（`ADR-0071` D2/D4；上游只在 `.cache`/`.work/source`，不建 `components/buildroot`） |
 | `packages/<pkg>/` | 单个用户态包的配方：选择、配置、链接方式（M23 后续任务按需建立；尚未建立，不复制组件源码或补丁） |
 | `images/minifs/` | **minifs**（ramfs/initramfs）：`make_initramfs.py` 生成 `/init` + busybox 的确定性 cpio 镜像与 `manifest.json`（`make linux-initramfs`） |
-| `images/rootfs/` | **rootfs**（块设备镜像；Buildroot 外部工具链 = 本仓 clang + musl sysroot）：`build_rootfs.py` 构建入口 + `make_manifest.py`（逐文件 sha256；M23 `m23-userland-002` 建立） |
+| `images/rootfs/` | **rootfs**（块设备镜像；Buildroot 外部工具链 = 本仓 clang + musl sysroot）：`build_rootfs.py`（target）+ `make_image.py`（只读 EROFS + `sd.img` + manifest）+ `make_boot_initramfs.py` / `build_boot_kernel.py`（无 `root=` cmdline 的启动链）+ `boot.py`（QEMU/gem5 Vast）+ `build.sh`（一条命令；M23 `m23-userland-002`/`003`） |
 | `configs/` | 镜像间共享的配置（applet 选择、FHS 布局、init 形态；M23 后续任务建立） |
 
 两个产物的分工（`.tao/knowledge/milestones-m23.md`）：**minifs** 常驻内存，验证「核与 ISA
@@ -32,4 +32,7 @@ busybox 与 Buildroot 属镜像层，其补丁树就放在本目录（`ADR-0071`
 4. **共享构建树的写者自行登记。** 绕过 `make` 包装直接调用（探针/套件）时，脚本自己调用
    `writer_guard.register_writer(...)`，组件由实际构建根派生，不写死。
 5. **尺寸上限。** minifs 的 `INITRAMFS_MAX_BYTES = 4 MiB` 由构建脚本与 `check-linux-k6`
-   双重断言；改上限属于设计变更，须先裁定。
+   双重断言；改上限属于设计变更，须先裁定。boot initramfs 沿用同一上限。
+6. **镜像工具不自带于宿主。** rootfs 的 `mkfs.erofs`/`fsck.erofs` 只能来自 Buildroot
+   host 包（`BR2_PACKAGE_HOST_EROFS_UTILS`），版本记入镜像 manifest；宿主是否装有同名
+   工具不影响构建，也不得成为静默回退。

@@ -37,3 +37,16 @@ BR2_PACKAGE_BUSYBOX=y
 BR2_PACKAGE_COREMARK=y
 BR2_PACKAGE_DADAO_LOAD=y
 BR2_PACKAGE_EMBENCH=y
+
+# Download site: the upstream github release/archive URLs stall on this build
+# host (a request connects but never delivers), which would make a clean build
+# hang.  Buildroot's own backup mirror carries the identical tarballs and every
+# package is still hash-checked against Buildroot's .hash files, so it is used
+# as the primary site; a file missing there falls back to the package URL.
+BR2_PRIMARY_SITE="https://sources.buildroot.net/"
+
+# Buildroot's own host erofs-utils (m23-userland-003): the build host has no
+# mkfs.erofs, and the image must never silently depend on a host package.
+# Version/source are Buildroot 2025.02.20's (1.8.5, kernel.org snapshot);
+# the build entry records it in the image manifest.
+BR2_PACKAGE_HOST_EROFS_UTILS=y
