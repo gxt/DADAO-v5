@@ -104,9 +104,13 @@
 
 ### 收尾订正（architect，2026-12-11）
 
-- **vast/vast_fpga hex 不该随本任务重出**：Vast 固件由 `tests/ee-vast/{power,hmon,smon}_vast.S` 构建，与 `cfx_hmon_tiny.S` 的 `DADAO_SEMIHOST_OUTPUT_BLOCK` 无关。reviewer F1 的「改后源构建 8b418c13」是拿 tiny hmon 源套 vast 布局算出来的，属误判；工程师据此重出的两份 vast hex 会与真实 Vast 构建不一致（`check-unit` 的 `build_step5 --self-test` 报 0x80 差异）。
-- 已把 `bootrom.vast.hex.patch` / `bootrom.vast.fpga.hex.patch` 回退到 021 之前版本，changelog 同步订正为「仅 tiny」。
-- `DADAO_SEMIHOST_OUTPUT_BLOCK` 对 Vast 的同类风险仍在（`hmon_vast.S` 未定义该宏），属独立问题，需另立任务评估。
+- 复核结论：**021 重出的三份 hex 是正确的**。`make build-bootrom` 的 Vast chipyard 镜像用的是
+  `tests/ee-tiny/cfx_hmon_tiny.S`（共享 Tiny hmon 保存/跳转）+ Vast `power_vast.S`/`smon_vast.S`，
+  所以 tiny hmon 的 `DADAO_SEMIHOST_OUTPUT_BLOCK` 修复必须同步进 vast/vast_fpga hex。
+- 期间一度误判「vast hex 不该变」并回退，导致 sim 内嵌旧固件、guard 报 440 B 差异；已恢复 021 的
+  vast/vast_fpga hex 并重建 sim。
+- `check-unit` 里 `build_step5 --self-test` 的 `check-hex: FAIL ... 0x80` 是**注入损坏的负例输出**
+  （随后 `injected hex corruption rejected PASS`），不是真红。
 
 ## 完成区
 
