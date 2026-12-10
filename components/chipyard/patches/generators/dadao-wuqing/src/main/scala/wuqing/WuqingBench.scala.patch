@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..81668c4
+index 0000000..9fb77fc
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,733 @@
+@@ -0,0 +1,808 @@
 +// See LICENSE for license details.
 +//
 +// Bench-only harnesses for `wuqing` (m21-chipyard-028 / -029).
@@ -345,6 +345,16 @@ index 0000000..81668c4
 +    val dbgMemReqWdata = Output(UInt(64.W))
 +    val dbgMemPhase = Output(UInt(2.W))
 +    val dbgCurSpill = Output(UInt(64.W))
++    // m21-chipyard-030 multi-cycle observations
++    // m21-chipyard-030 rework: deterministic program-order tag preload for the
++    // wrap-boundary kill test (bench-only; the core has no such input).
++    val seqInitEn = Input(Bool())
++    val seqInit = Input(UInt(32.W))
++    val mduIdle = Output(Bool())
++    val mduRetired = Output(Bool())
++    val mulBusy = Output(Bool())
++    val divBusy = Output(Bool())
++    val fpBusyOut = Output(Bool())
 +  })
 +
 +  val rf = Module(new WuqingRegFile)
@@ -352,6 +362,7 @@ index 0000000..81668c4
 +  val ex = Module(new WuqingExecute)
 +  val mem = Module(new WuqingMemory(params))
 +  val wb = Module(new WuqingWriteback(params))
++  val mdu = Module(new WuqingMdu(params))
 +  val gewu = Module(new GewuFile(WuqingGewuParams(params)))
 +
 +  val dec = WuqingDecode(io.inInst)
@@ -359,8 +370,13 @@ index 0000000..81668c4
 +
 +  // ---- special state ------------------------------------------------------
 +  val fcsr = RegInit(WuqingFcsr.reset.U(64.W))
-+  when(io.fcsrSetEn) { fcsr := io.fcsrSet }
-+  when(wb.io.fcsrWe) { fcsr := wb.io.fcsrData }
++  when(io.fcsrSetEn) {
++    fcsr := io.fcsrSet
++  }.elsewhen(wb.io.fcsrWe) {
++    fcsr := wb.io.fcsrData
++  }.elsewhen(mdu.io.fcsrWe) {
++    fcsr := (fcsr & ~0x1f.U(64.W)) | (fcsr(4, 0) | mdu.io.fflags).pad(64)
++  }
 +
 +  // ---- RAS ---------------------------------------------------------------
 +  ras.io.r0Idx := 0.U
@@ -475,21 +491,42 @@ index 0000000..81668c4
 +  // ---- id2ex / EX / MEM / WB ---------------------------------------------
 +  val id2exValid = RegInit(false.B)
 +  val id2ex = RegInit(0.U.asTypeOf(new WuqingIdToEx))
++  val seqReg = RegInit(0.U(32.W))
 +  val exRedirect = ex.io.out.valid && ex.io.out.ready && ex.io.out.bits.exRedirect
 +  val wbRedirect = wb.io.redirectValid
 +  val redirectPending = RegInit(false.B)
 +  when(mem.io.flushYoung) { redirectPending := true.B }
 +  when(wbRedirect) { redirectPending := false.B }
 +
++  val sbRmwDest = (dec.alu === WuqingAlu.ADD.U && dec.immKind === WuqingImm.IMMS18.U) ||
++    (dec.alu === WuqingAlu.AIP.U)
++  mdu.io.sbQ0Grp := dec.srcAGrp
++  mdu.io.sbQ0Idx := dec.srcAIdx
++  mdu.io.sbQ1Grp := dec.srcBGrp
++  mdu.io.sbQ1Idx := dec.srcBIdx
++  mdu.io.sbQ2Grp := Mux(sbRmwDest, dec.dst0Grp, dec.srcCGrp)
++  mdu.io.sbQ2Idx := Mux(sbRmwDest, dec.dst0, dec.srcCIdx)
++  def sbWbHit(grp: UInt, idx: UInt): Bool =
++    wb.io.rfWe && wb.io.rfGrp === grp && wb.io.rfIdx === idx
++  val sbBusyA = mdu.io.sbBusy(0) && !sbWbHit(dec.srcAGrp, dec.srcAIdx)
++  val sbBusyB = mdu.io.sbBusy(1) && !sbWbHit(dec.srcBGrp, dec.srcBIdx)
++  val sbBusyC = dec.useSrcC && mdu.io.sbBusy(2) &&
++    !sbWbHit(dec.srcCGrp, dec.srcCIdx)
++  val sbBusyDst = sbRmwDest && mdu.io.sbBusy(2) &&
++    !sbWbHit(dec.dst0Grp, dec.dst0)
++  val mcFire = ex.io.in.fire && ex.io.sbSet
++
 +  val idFire = io.inValid && io.inReady
 +  io.inReady := (!id2exValid || ex.io.in.ready) && !exRedirect && !wbRedirect &&
-+    !redirectPending && !(cfxRd && mem.io.cfxAddrEn)
++    !redirectPending && !(cfxRd && mem.io.cfxAddrEn) &&
++    !sbBusyA && !sbBusyB && !sbBusyC && !sbBusyDst && !mcFire
 +  when(exRedirect || wbRedirect || mem.io.flushYoung) {
 +    id2exValid := false.B
 +  }.elsewhen(idFire) {
 +    id2exValid := true.B
 +    id2ex.ip := io.inIp
 +    id2ex.inst := io.inInst
++    id2ex.seq := seqReg
 +    id2ex.ctrl := dec
 +    id2ex.srcA := Mux(cfxRd, gewu.io.rdata, valA)
 +    id2ex.srcB := valB
@@ -507,9 +544,26 @@ index 0000000..81668c4
 +  }.elsewhen(ex.io.in.fire) {
 +    id2exValid := false.B
 +  }
++  when(io.seqInitEn) {
++    seqReg := io.seqInit
++  }.elsewhen(idFire) {
++    seqReg := seqReg + 1.U
++  }
 +  ex.io.in.valid := id2exValid && !redirectPending && !wbRedirect
 +  ex.io.in.bits := id2ex
 +  ex.io.flush := wbRedirect
++  ex.io.mcFlush := wbRedirect || mem.io.flushYoung
++  ex.io.mc <> mdu.io.issue
++  ex.io.fcsrMode := fcsr(33, 32)
++  ex.io.fpBusy := mdu.io.fpBusy
++  ex.io.rf0InFlight := wb.io.rf0Push || wb.io.rf0Pending || mem.io.curRf0
++  mdu.io.rf0InFlight := wb.io.rf0Push || wb.io.rf0Pending || mem.io.curRf0
++  mdu.io.exDst0Grp := id2ex.dst0Grp
++  mdu.io.exDst0Idx := id2ex.dst0
++  mdu.io.exDst1Grp := id2ex.dst1Grp
++  mdu.io.exDst1Idx := id2ex.dst1
++  ex.io.sbDst0Busy := mdu.io.exDestBusy0
++  ex.io.sbDst1Busy := mdu.io.exDestBusy1
 +  ex.io.rasTop := ras.io.top
 +  ex.io.racnt := ras.io.racnt
 +  ex.io.mrptr := ras.io.mrptr
@@ -519,11 +573,18 @@ index 0000000..81668c4
 +
 +  ex.io.out <> mem.io.in
 +  mem.io.out <> wb.io.in
-+  mem.io.wbqPush <> wb.io.wbqPush
++  val wbqArb = Module(new Arbiter(new WuqingWbEntry, 2))
++  wbqArb.io.in(0) <> mem.io.wbqPush
++  wbqArb.io.in(1) <> mdu.io.wbqPush
++  wbqArb.io.out <> wb.io.wbqPush
 +  mem.io.wbqEmpty := wb.io.wbqEmpty
 +  mem.io.racnt := ras.io.racnt
 +  mem.io.mrptr := ras.io.mrptr
-+  mem.io.auxData := Mux(mem.io.auxGrp === WuqingRegGrp.RA.U, ras.io.r1Data, rf.io.xData)
++  // `rf0` is the FCSR, not the array slot (mirrors `WuqingId.auxData`); a
++  // narrow `ld.t rf0` merge must keep the rounding mode.
++  mem.io.auxData := Mux(mem.io.auxGrp === WuqingRegGrp.RA.U, ras.io.r1Data,
++    Mux(mem.io.auxGrp === WuqingRegGrp.RF.U && mem.io.auxIdx === 0.U,
++      fcsr, rf.io.xData))
 +  mem.io.flush := wbRedirect
 +  mem.io.hold := redirectPending ||
 +    (wb.io.in.valid && (wb.io.in.bits.exc =/= 0.U || wb.io.in.bits.redirectAtWb))
@@ -531,6 +592,13 @@ index 0000000..81668c4
 +  wb.io.racnt := ras.io.racnt
 +  wb.io.mrptr := ras.io.mrptr
 +  wb.io.flush := false.B
++  mdu.io.clrEn := wb.io.rfWe
++  mdu.io.clrGrp := wb.io.rfGrp
++  mdu.io.clrIdx := wb.io.rfIdx
++  val wbSeq = wb.io.in.bits.seq
++  val memSeq = mem.io.curSeq
++  mdu.io.killValid := wbRedirect || mem.io.flushYoung
++  mdu.io.killSeq := Mux(wbRedirect, wbSeq, memSeq)
 +
 +  // Register-file write port: preload wins when the bench drives it.
 +  rf.io.wEn := io.wrEn || wb.io.rfWe
@@ -593,10 +661,16 @@ index 0000000..81668c4
 +
 +  // ---- state read-back ---------------------------------------------------
 +  val rdRa = io.rdGrp === WuqingRegGrp.RA.U
-+  io.rdData := Mux(rdRa, ras.io.r1Data, rf.io.xData)
++  io.rdData := Mux(rdRa, ras.io.r1Data,
++    Mux(io.rdGrp === WuqingRegGrp.RF.U && io.rdIdx === 0.U, fcsr, rf.io.xData))
 +
 +  // ---- observations ------------------------------------------------------
-+  io.done := wb.io.commit
++  io.done := wb.io.commit || mdu.io.retired
++  io.mduIdle := mdu.io.idle
++  io.mduRetired := mdu.io.retired
++  io.mulBusy := mdu.io.mulBusy
++  io.divBusy := mdu.io.divBusy
++  io.fpBusyOut := mdu.io.fpUnitBusy
 +  io.commitIp := wb.io.commitIp
 +  io.commitInst := wb.io.commitInst
 +  io.wbqEmpty := wb.io.wbqEmpty
@@ -621,7 +695,8 @@ index 0000000..81668c4
 +  io.dbgExRes0 := ex.io.out.bits.res0
 +  io.dbgExRes1 := ex.io.out.bits.res1
 +  io.dbgWbqCount := wb.io.wbqCount
-+  io.pipeIdle := mem.io.in.ready && wb.io.wbqEmpty && !mem.io.out.valid && !id2exValid
++  io.pipeIdle := mem.io.in.ready && wb.io.wbqEmpty && !mem.io.out.valid &&
++    !id2exValid && mdu.io.idle
 +  val dbgAddr = RegInit(0.U(48.W))
 +  val dbgWe = RegInit(false.B)
 +  val dbgRdata = RegInit(0.U(64.W))

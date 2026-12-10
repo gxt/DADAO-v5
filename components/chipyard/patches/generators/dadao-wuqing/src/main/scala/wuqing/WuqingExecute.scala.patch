@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
 new file mode 100644
-index 0000000..1e647f2
+index 0000000..4cfec75
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
-@@ -0,0 +1,439 @@
+@@ -0,0 +1,536 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` EX stage (m21-chipyard-029),
@@ -30,6 +30,7 @@ index 0000000..1e647f2
 +
 +import chisel3._
 +import chisel3.util._
++import wuming.common.WumingRoundMode
 +
 +/** Exception cause bits (`DADAO-12`「cg4」/`contract-see`: one-hot low wyde). */
 +object WuqingExc {
@@ -64,6 +65,26 @@ index 0000000..1e647f2
 +class WuqingExecuteIO extends Bundle {
 +  val in = Flipped(Decoupled(new WuqingIdToEx))
 +  val out = Decoupled(new WuqingExToMem)
++  /** Multi-cycle issue (mul/div/rem/fp/fpSlow/FMA); `030` replaces the 029
++    * "explicit ILLI" placeholder. */
++  val mc = Decoupled(new WuqingMcIssue)
++  /** `rf0[33:32]` (the dynamic rounding direction). */
++  val fcsrMode = Input(UInt(2.W))
++  /** Kill a not-yet-issued multi-cycle instruction (a younger fault/trap in
++    * MEM or a commit redirect).  Separate from `flush` to avoid the
++    * `mem.flushYoung -> ex.out.valid -> mem.in.valid` combinational loop. */
++  val mcFlush = Input(Bool())
++  /** An FP op is in flight (`rf0` is implicitly busy). */
++  val fpBusy = Input(Bool())
++  /** A normal `rf0` write is in MEM / in the write-back queue. */
++  val rf0InFlight = Input(Bool())
++  /** Multi-cycle destination busy bits (WAW interlock). */
++  val sbDst0Busy = Input(Bool())
++  val sbDst1Busy = Input(Bool())
++  /** This firing instruction sets a scoreboard busy bit (one ID bubble). */
++  val sbSet = Output(Bool())
++  /** This instruction writes `rf0` (normal path: FCSR serialisation). */
++  val rf0Write = Output(Bool())
 +  // RAS state (architectural state lives in WuqingRas, updated by WB)
 +  val rasTop = Input(UInt(64.W))
 +  val racnt = Input(UInt(6.W))
@@ -293,13 +314,49 @@ index 0000000..1e647f2
 +  val blkCopyOverlap = blkCopy &&
 +    c.srcAGrp === d0g && c.srcAIdx < (d0 + blkCount) &&
 +    d0 < (c.srcAIdx + blkCount)
-+  // `mul`/`div`/`rem`/FP/FMA are the 030 multi-cycle units; executing one here
-+  // must fail explicitly instead of writing a silent zero.
-+  val unsupportedAlu =
-+    (c.alu >= WuqingAlu.MUL.U && c.alu <= WuqingAlu.REM.U) ||
-+      (c.alu >= WuqingAlu.FADD.U && c.alu <= WuqingAlu.FMA.U)
++  // ---- multi-cycle units (m21-chipyard-030) --------------------------------
++  // `mul`/`div`/`rem` and the whole FP family execute in the `WuqingMdu`
++  // block (§5.3).  EX validates the operand-time legality rules, resolves the
++  // rounding direction, and either hands the instruction to the unit or raises
++  // ILLI; it never writes a silent zero.
++  val fpInfo = WuqingFpDecode(in.inst)
++  val isImul = c.alu === WuqingAlu.MUL.U
++  val isIdiv = c.alu === WuqingAlu.DIV.U || c.alu === WuqingAlu.REM.U
++  val isFp = c.alu >= WuqingAlu.FADD.U && c.alu <= WuqingAlu.FMA.U
++  val isMc = isImul || isIdiv || isFp
 +
-+  val ill = c.ill || unsupportedAlu || dstRd0Ill || dstRb0Ill || rrrrSameIll || lrHbIll ||
++  val imm6 = imm(5, 0)
++  val (oneHotOk, oneHotDir) = WumingRoundMode.fromOneHot(imm6, io.fcsrMode)
++  val fpModeFromFcsr = WumingRoundMode.fromFcsr(io.fcsrMode)
++  // `ft2fo`/`*2fo` are exact (SBZ = 0); `fo2ft`/`*2ft`/`*2i*` are rounded and
++  // take their direction from `immu6` (0x20 = dynamic `rf0`).
++  val fpImmIll =
++    (fpInfo.exact && imm6 =/= 0.U) ||
++      (fpInfo.rounded && !oneHotOk) ||
++      (fpInfo.op === WuqingFpOp.ROOT.U && imm6 =/= 2.U)
++  // `ftroot`/`foroot` implement `rootn(x, 2)`; any other n is ILLI
++  // (`spec/SimRISC-07 §2.2`).
++  val fpDstRf0Ill = isFp && c.dst0Grp === WuqingRegGrp.RF.U && c.dst0 === 0.U
++  // `ftcls`/`focls` are block classifications (`immu6` = element count, 1-63)
++  // implemented by MEM over its auxiliary `rf` read port, not by the FPU.
++  val isClassify = isFp && fpInfo.op === WuqingFpOp.CLASS.U
++  val fpClassIll = isClassify &&
++    (imm6 === 0.U || (d0 + imm6) > 64.U)
++  // `rf0` is the FCSR, not a normal destination.
++  val fpCoreIll = fpImmIll || fpDstRf0Ill || fpClassIll
++  val useMdu = isMc && !fpCoreIll && !isClassify
++
++  val fpMode = Mux(fpInfo.exact, WumingRoundMode.RNE,
++    Mux(fpInfo.rounded, oneHotDir, fpModeFromFcsr))
++  val fpExact = fpInfo.op === WuqingFpOp.RND.U && imm6 === 0x20.U
++
++  /** Destination is written architecturally (0-register writes are dropped). */
++  val rf0Write = c.wbEn && !useMdu &&
++    ((c.dst0Grp === WuqingRegGrp.RF.U && c.dst0 === 0.U) ||
++      (c.wbCnt === 2.U && c.dst1Grp === WuqingRegGrp.RF.U && c.dst1 === 0.U) ||
++      (blkCopy && c.dst0 === 0.U))
++
++  val ill = c.ill || fpCoreIll || dstRd0Ill || dstRb0Ill || rrrrSameIll || lrHbIll ||
 +    scRd0Ill || retIll || ldmRangeIll || stmRangeIll || ldmOverlapIll ||
 +    shiftIll || cfxReserved || escapeImmIll || blkCopyZero || blkCopyOverlap
 +
@@ -353,17 +410,56 @@ index 0000000..1e647f2
 +    WuqingAlu.SC.U -> srcA))
 +
 +  // ---- output --------------------------------------------------------------
-+  io.out.valid := io.in.valid && !io.flush
++  // A multi-cycle instruction leaves the EX/MEM flow entirely: it is issued to
++  // the MDU and commits when its result enters the write-back queue (it has no
++  // IP/RAS/redirect side effect of its own).  An invalid multi-cycle op still
++  // travels to MEM as an ILLI so the precise-exception frame is written.
++  io.mc.valid := io.in.valid && useMdu && !io.flush && !io.mcFlush
++  io.mc.bits.alu := c.alu
++  io.mc.bits.fpOp := fpInfo.op
++  io.mc.bits.a := srcA
++  io.mc.bits.b := srcB
++  io.mc.bits.c := srcC
++  io.mc.bits.imm := imm
++  io.mc.bits.mode := fpMode
++  io.mc.bits.exact := fpExact
++  io.mc.bits.signedOp := Mux(isFp, fpInfo.signedOp, c.signed)
++  io.mc.bits.opWidth := c.opWidth
++  io.mc.bits.isFo := fpInfo.isFo
++  io.mc.bits.ftMask := fpInfo.ftMask
++  io.mc.bits.wide := c.wbCnt === 2.U
++  io.mc.bits.cvtKind := fpInfo.cvtKind
++  io.mc.bits.dst0 := d0
++  io.mc.bits.dst0Grp := d0g
++  io.mc.bits.dst1 := d1
++  io.mc.bits.dst1Grp := d1g
++  io.mc.bits.dstOld := in.dstOld
++  io.mc.bits.seq := in.seq
++  io.sbSet := useMdu
++  io.rf0Write := rf0Write
++
++  // Normal-path interlock: a destination still owned by a multi-cycle op is a
++  // WAW (wait for the write), and an `rf0` writer waits for the FCSR to be
++  // stable (an in-flight FP op or a pending normal `rf0` write).
++  val dstStall = io.sbDst0Busy ||
++    (c.wbCnt === 2.U && io.sbDst1Busy)
++  val rf0Stall = rf0Write && (io.fpBusy || io.rf0InFlight)
++  val normalReady = io.out.ready && !(io.rasBusy && (isCall || isRet)) &&
++    !dstStall && !rf0Stall
++
++  io.out.valid := io.in.valid && !useMdu && !io.flush
 +  io.dbgBlkAddr := blkAddr
 +  io.dbgBlkBase := blkBaseSel
 +  io.dbgBlkIndex := blkIndexSel
 +  io.dbgIsBlockStore := isBlockStore
 +  io.dbgAlignMask := alignMask
-+  io.in.ready := io.out.ready && !(io.rasBusy && (isCall || isRet))
++  io.in.ready := Mux(io.in.valid && useMdu,
++    io.mc.ready && !io.flush && !io.mcFlush, normalReady)
 +
 +  val out = io.out.bits
 +  out.ip := ip
 +  out.inst := in.inst
++  out.seq := in.seq
 +  val cfxRead = c.cfx === WuqingCfx.CFX2RD.U
 +  // `ret rdHA, imms18` writes the sign-extended immediate to the return-value
 +  // register in the same instruction that pops the RAS (`spec/SimRISC-06 §4`).
@@ -375,6 +471,7 @@ index 0000000..1e647f2
 +  out.dst1Grp := d1g
 +  out.wbCnt := c.wbCnt
 +  out.alu := c.alu
++  out.opWidth := c.opWidth
 +  out.wbEn := c.wbEn && !isMem && !isBranch && !isJump && !isCall &&
 +    !blkCopy && Mux(c.alu === WuqingAlu.CND.U, cndWrite, true.B)
 +  out.mem := memKind

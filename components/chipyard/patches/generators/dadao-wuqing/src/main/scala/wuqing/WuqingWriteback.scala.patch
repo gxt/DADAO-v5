@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
 new file mode 100644
-index 0000000..3953107
+index 0000000..73f1f0e
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
-@@ -0,0 +1,142 @@
+@@ -0,0 +1,162 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` WB stage (m21-chipyard-029),
@@ -42,6 +42,10 @@ index 0000000..3953107
 +  val fcsr = Input(UInt(64.W))
 +  val fcsrWe = Output(Bool())
 +  val fcsrData = Output(UInt(64.W))
++  /** A normal `rf0` write enters the queue this cycle. */
++  val rf0Push = Output(Bool())
++  /** A normal `rf0` write is queued (not yet drained). */
++  val rf0Pending = Output(Bool())
 +  // RAS update ports
 +  val racnt = Input(UInt(6.W))
 +  val mrptr = Input(UInt(48.W))
@@ -81,6 +85,22 @@ index 0000000..3953107
 +  wbq.io.flush := io.flush
 +  io.wbqEmpty := wbq.io.empty
 +  io.wbqCount := wbq.io.count
++
++  // A normal instruction's `rf0` write is architectural FCSR state: it stays
++  // "in flight" from the queue push until the write drains, so an FP
++  // instruction behind it reads a stable rounding mode / flag field.
++  val rf0PushNow = wbq.io.push.fire &&
++    wbq.io.push.bits.grp === WuqingRegGrp.RF.U && wbq.io.push.bits.idx === 0.U
++  val rf0PopNow = wbq.io.pop.fire &&
++    wbq.io.pop.bits.grp === WuqingRegGrp.RF.U && wbq.io.pop.bits.idx === 0.U
++  val rf0Queued = RegInit(false.B)
++  when(rf0PopNow) {
++    rf0Queued := rf0PushNow
++  }.elsewhen(rf0PushNow) {
++    rf0Queued := true.B
++  }
++  io.rf0Push := rf0PushNow
++  io.rf0Pending := rf0Queued
 +
 +  val entry = wbq.io.pop.bits
 +  val popValid = wbq.io.pop.valid

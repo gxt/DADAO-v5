@@ -28,12 +28,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-chipyard-030 | 2026-12-10 17:30 | 16–24 h | wuqing FPU + 多周期 scoreboard |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-030 | 2026-12-10 22:54 | wuqing FPU + 多周期 scoreboard：189/0、176 定向；seq 32 位回绕 |
 | m21-chipyard-029 | 2026-12-10 17:30 | wuqing EX/MEM/WB + 访存 + 写回队列 + RAS + 精确异常：113/0；028 回归 6607/0 |
 | m21-chipyard-028 | 2026-12-10 14:28 | wuqing 前端 F1/F2/IBuf + ID：263 译码、17613 checks；注入/还原 |
 | m21-chipyard-027 | 2026-12-10 12:04 | wuqing generator 骨架 + 参数面 + 空流水线 + harness：111/111；harness 504/0 |

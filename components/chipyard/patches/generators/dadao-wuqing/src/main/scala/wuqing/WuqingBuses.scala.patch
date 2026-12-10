@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
 new file mode 100644
-index 0000000..0877b80
+index 0000000..2cd4b24
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,143 @@
 +// See LICENSE for license details.
 +//
 +// Inter-stage buses and the small memory / write-back queue records of the
@@ -18,6 +18,8 @@ index 0000000..0877b80
 +class WuqingIdToEx extends Bundle {
 +  val ip = UInt(64.W)
 +  val inst = UInt(32.W)
++  /** Program-order tag (precise-redirect kill boundary, m21-chipyard-030). */
++  val seq = UInt(32.W)
 +  val ctrl = new WuqingCtrl
 +  val srcA = UInt(64.W)
 +  val srcB = UInt(64.W)
@@ -40,6 +42,8 @@ index 0000000..0877b80
 +class WuqingExToMem extends Bundle {
 +  val ip = UInt(64.W)
 +  val inst = UInt(32.W)
++  /** Program-order tag carried to WB for the redirect kill boundary. */
++  val seq = UInt(32.W)
 +  /** `rrrr` results: res0 = high half, res1 = low half. */
 +  val res0 = UInt(64.W)
 +  val res1 = UInt(64.W)
@@ -49,8 +53,11 @@ index 0000000..0877b80
 +  val dst1Grp = UInt(2.W)
 +  val wbCnt = UInt(2.W)
 +  val wbEn = Bool()
-+  /** ALU class (`WuqingAlu`); MEM needs `PASS` to recognise block copies. */
++  /** ALU class (`WuqingAlu`); MEM needs `PASS` to recognise block copies and
++    * `FCLASS` to classify a block of `rf` registers. */
 +  val alu = UInt(6.W)
++  /** Operand width class: 2 = `ft`, 3 = `fo` for `ftcls`/`focls`. */
++  val opWidth = UInt(2.W)
 +  /** Memory kind (`WuqingMem`), element size, address operands. */
 +  val mem = UInt(3.W)
 +  val memSize = UInt(2.W)
@@ -92,6 +99,8 @@ index 0000000..0877b80
 +class WuqingMemToWb extends Bundle {
 +  val ip = UInt(64.W)
 +  val inst = UInt(32.W)
++  /** Program-order tag of this instruction (redirect kill boundary). */
++  val seq = UInt(32.W)
 +  val exc = UInt(16.W)
 +  val excInfo = UInt(64.W)
 +  /** The commit itself redirects and the core must flush the front end. */

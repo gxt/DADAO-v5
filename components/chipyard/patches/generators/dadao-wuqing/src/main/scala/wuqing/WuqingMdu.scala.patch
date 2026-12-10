@@ -1,0 +1,802 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
+new file mode 100644
+index 0000000..0c74df5
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
+@@ -0,0 +1,796 @@
++// See LICENSE for license details.
++//
++// DADAO `wuqing` multi-cycle unit block + scoreboard (m21-chipyard-030),
++// `docs/core-wuqing-microarch.md` §5.3 / §3 W10 / §5.2.
++//
++// This file owns
++//
++//   * the `sb_busy[grp][idx]` bit table (`sbEntries = wbqDepth`) that ID queries
++//     for a source and EX queries for a destination,
++//   * the integer multiply / divide / remainder units (`WumingMul` and
++//     `WumingDiv`, reused read-only through `dependsOn(wuming)`),
++//   * the FP arithmetic / conversion / compare / class / round / scale family
++//     (`WumingFp*`, likewise reused read-only),
++//   * the completion handshake: a unit latches its operands, raises `done` at
++//     its calibrated latency, and the result is pushed into the write-back
++//     queue (`wbq`) so WB's single write port stays the only architectural
++//     writer (§5.2/§5.3),
++//   * the FCSR (`rf0[4:0]`) sticky-flag update: flags are OR-ed in when the FP
++//     result is committed to the wbq, which serialises every FP instruction on
++//     the implicit `rf0` dependency,
++//   * the `seq`-tagged kill of younger in-flight operations when a precise
++//     exception / trap / escape redirects (an operation older than the
++//     redirect keeps running and completes).
++//
++// The instruction-level latencies are the §1.3 parameter-face values carried
++// by `WuqingParams` (`mulLatency`, `divLatency`, `fpDivLatency`, `fmaLatency`);
++// the FP add/multiply/convert/class compare latencies that §1.3 does not name
++// are the `docs/core-wuming-cycle-model.md §3` measured values, kept as named
++// constants here (the four parameter-face values are never hard-coded).
++//
++// Only one operation per unit class is in flight.  The FP class is further
++// serialised on `rf0` because every FP instruction reads/accumulates the one
++// FCSR.  Independent integer instructions (and `mul`/`div` against the FP
++// class) keep flowing through EX while a unit runs: EX only sees a unit as
++// ready again when its destination is free (WAW) and its class is idle.
++
++package wuqing
++
++import chisel3._
++import chisel3.util._
++import wuming.common._
++
++/** Program-order tag helpers for the precise-redirect kill boundary.
++  *
++  * The tag is a 32-bit counter (`seqReg` in the core / harness).  Ordering is
++  * decided on the **modular (two's-complement) distance**, not on the raw
++  * unsigned value: an in-flight operation is younger than `base` when
++  * `seq - base` is a small positive number.  The in-flight window is far below
++  * `2^31`, so the sign bit cleanly separates "younger" from "older" and a
++  * counter wrap cannot reverse the two (m21-chipyard-030 rework). */
++object WuqingSeq {
++  def isYounger(seq: UInt, base: UInt): Bool = {
++    val diff = seq - base
++    (diff =/= 0.U) && !diff(diff.getWidth - 1)
++  }
++}
++
++/** The FP sub-operation a word denotes; decoded from the instruction's fixed
++  * field `inst[31:18]` by [[WuqingFpDecode]]. */
++object WuqingFpOp {
++  val NONE = 0
++  val ADD = 1
++  val SUB = 2
++  val MUL = 3
++  val DIV = 4
++  val REM = 5
++  val SCLB = 6
++  val SGNJ = 7
++  val SGNN = 8
++  val QCMP = 9
++  val SCMP = 10
++  val MIN = 11
++  val MAX = 12
++  val CLASS = 13
++  val F2F = 14
++  val F2I = 15
++  val I2F = 16
++  val RND = 17
++  val ROOT = 18
++  val FMA = 19
++}
++
++/** Decoded FP detail (one row per `contracts/opcodes.yaml` FP entry). */
++class WuqingFpInfo extends Bundle {
++  val op = UInt(5.W)
++  val isFo = Bool()
++  /** The architectural result is an `ft` value: only the low 32 bits are
++    * written and the high 32 bits keep their old value
++    * (`spec/SimRISC-07`「写宽」). */
++  val ftMask = Bool()
++  /** The integer side of a conversion is signed (`it2ft` vs `ut2ft`, ...). */
++  val signedOp = Bool()
++  /** `WumingCvtKind` selector for `F2F`/`F2I`/`I2F`. */
++  val cvtKind = UInt(4.W)
++  /** True for the exact conversions (`ft2fo`, `*2fo`): `immu6` must be 0. */
++  val exact = Bool()
++  /** True for the six-direction conversions: `immu6` is a one-hot direction. */
++  val rounded = Bool()
++}
++
++object WuqingFpDecode {
++  /** Plain (elaboration-time) description of one FP contract row. */
++  final case class Row(op: Int, isFo: Boolean, ftMask: Boolean, signedOp: Boolean,
++                       cvtKind: Int, exact: Boolean, rounded: Boolean)
++
++  private def row(id: String): Row = {
++    val mn = id.takeWhile(_ != '_')
++    def r(op: Int, isFo: Boolean = false, ftMask: Boolean = false,
++          signedOp: Boolean = false, cvt: Int = 0,
++          exact: Boolean = false, rounded: Boolean = false): Row =
++      Row(op, isFo, ftMask, signedOp, cvt, exact, rounded)
++    mn match {
++      case "ftadd" => r(WuqingFpOp.ADD, ftMask = true)
++      case "foadd" => r(WuqingFpOp.ADD, isFo = true)
++      case "ftsub" => r(WuqingFpOp.SUB, ftMask = true)
++      case "fosub" => r(WuqingFpOp.SUB, isFo = true)
++      case "ftmul" => r(WuqingFpOp.MUL, ftMask = true)
++      case "fomul" => r(WuqingFpOp.MUL, isFo = true)
++      case "ftdiv" => r(WuqingFpOp.DIV, ftMask = true)
++      case "fodiv" => r(WuqingFpOp.DIV, isFo = true)
++      case "ftrem" => r(WuqingFpOp.REM, ftMask = true)
++      case "forem" => r(WuqingFpOp.REM, isFo = true)
++      case "ftsclb" => r(WuqingFpOp.SCLB, ftMask = true)
++      case "fosclb" => r(WuqingFpOp.SCLB, isFo = true)
++      case "ftsgnj" => r(WuqingFpOp.SGNJ, ftMask = true)
++      case "fosgnj" => r(WuqingFpOp.SGNJ, isFo = true)
++      case "ftsgnn" => r(WuqingFpOp.SGNN, ftMask = true)
++      case "fosgnn" => r(WuqingFpOp.SGNN, isFo = true)
++      case "ftqcmp" => r(WuqingFpOp.QCMP)
++      case "foqcmp" => r(WuqingFpOp.QCMP, isFo = true)
++      case "ftscmp" => r(WuqingFpOp.SCMP)
++      case "foscmp" => r(WuqingFpOp.SCMP, isFo = true)
++      case "ftmin" => r(WuqingFpOp.MIN, ftMask = true)
++      case "fomin" => r(WuqingFpOp.MIN, isFo = true)
++      case "ftmax" => r(WuqingFpOp.MAX, ftMask = true)
++      case "fomax" => r(WuqingFpOp.MAX, isFo = true)
++      case "ftcls" => r(WuqingFpOp.CLASS)
++      case "focls" => r(WuqingFpOp.CLASS, isFo = true)
++      case "ftfma" => r(WuqingFpOp.FMA, ftMask = true)
++      case "fofma" => r(WuqingFpOp.FMA, isFo = true)
++      case "ftroot" => r(WuqingFpOp.ROOT, ftMask = true)
++      case "foroot" => r(WuqingFpOp.ROOT, isFo = true)
++      case "ftrnd" => r(WuqingFpOp.RND, ftMask = true, rounded = true)
++      case "fornd" => r(WuqingFpOp.RND, isFo = true, rounded = true)
++      case "ft2fo" => r(WuqingFpOp.F2F, cvt = 8, exact = true)
++      case "fo2ft" => r(WuqingFpOp.F2F, isFo = true, ftMask = true,
++        cvt = 9, rounded = true)
++      case "ft2it" => r(WuqingFpOp.F2I, signedOp = true, cvt = 0, rounded = true)
++      case "ft2io" => r(WuqingFpOp.F2I, signedOp = true, cvt = 1, rounded = true)
++      case "ft2ut" => r(WuqingFpOp.F2I, cvt = 0, rounded = true)
++      case "ft2uo" => r(WuqingFpOp.F2I, cvt = 1, rounded = true)
++      case "fo2it" => r(WuqingFpOp.F2I, isFo = true, signedOp = true,
++        cvt = 2, rounded = true)
++      case "fo2io" => r(WuqingFpOp.F2I, isFo = true, signedOp = true,
++        cvt = 3, rounded = true)
++      case "fo2ut" => r(WuqingFpOp.F2I, isFo = true, cvt = 2, rounded = true)
++      case "fo2uo" => r(WuqingFpOp.F2I, isFo = true, cvt = 3, rounded = true)
++      case "it2ft" => r(WuqingFpOp.I2F, ftMask = true, signedOp = true,
++        cvt = 4, rounded = true)
++      case "io2ft" => r(WuqingFpOp.I2F, ftMask = true, signedOp = true,
++        cvt = 5, rounded = true)
++      case "ut2ft" => r(WuqingFpOp.I2F, ftMask = true, cvt = 4, rounded = true)
++      case "uo2ft" => r(WuqingFpOp.I2F, ftMask = true, cvt = 5, rounded = true)
++      case "it2fo" => r(WuqingFpOp.I2F, signedOp = true, cvt = 6, exact = true)
++      case "io2fo" => r(WuqingFpOp.I2F, signedOp = true, cvt = 7, exact = true)
++      case "ut2fo" => r(WuqingFpOp.I2F, cvt = 6, exact = true)
++      case "uo2fo" => r(WuqingFpOp.I2F, cvt = 7, exact = true)
++      case other =>
++        throw new IllegalArgumentException(
++          s"WuqingFpDecode: unhandled FP mnemonic $other")
++    }
++  }
++
++  /** One `(fixed field, decoded row)` pair per FP contract row.  All FP rows
++    * except the `rrrr` FMA forms fix `inst[31:18]` (`mask = 0xfffc0000`); the
++    * two FMA rows are `mask = 0xff000000` (their `ha` is the destination) and
++    * are selected by the opcode byte instead. */
++  private val entries: Seq[(BigInt, Row)] =
++    WuqingDecodeTable.rows
++      .filter(r => r.alu >= WuqingAlu.FADD && r.alu <= WuqingAlu.FMA)
++      .filter(_.mask == BigInt(0xfffc0000L))
++      .map(r => ((r.value >> 18) & 0x3fff, row(r.id)))
++
++  private val fmaFt = row("ftfma_rrrr_rf")
++  private val fmaFo = row("fofma_rrrr_rf")
++
++  def apply(inst: UInt): WuqingFpInfo = {
++    val info = WireDefault(0.U.asTypeOf(new WuqingFpInfo))
++    val key = inst(31, 18)
++    for ((value, entry) <- entries) {
++      when(key === value.U(14.W)) {
++        info.op := entry.op.U
++        info.isFo := entry.isFo.B
++        info.ftMask := entry.ftMask.B
++        info.signedOp := entry.signedOp.B
++        info.cvtKind := entry.cvtKind.U
++        info.exact := entry.exact.B
++        info.rounded := entry.rounded.B
++      }
++    }
++    for ((opc, entry) <- Seq(0x5e -> fmaFt, 0x5f -> fmaFo)) {
++      when(inst(31, 24) === opc.U(8.W)) {
++        info.op := entry.op.U
++        info.isFo := entry.isFo.B
++        info.ftMask := entry.ftMask.B
++        info.signedOp := entry.signedOp.B
++        info.cvtKind := entry.cvtKind.U
++        info.exact := entry.exact.B
++        info.rounded := entry.rounded.B
++      }
++    }
++    info
++  }
++}
++
++/** One instruction issued to the multi-cycle block. */
++class WuqingMcIssue extends Bundle {
++  /** `WuqingAlu` class: `MUL`, `DIV`, `REM`, or a `F*` FP class. */
++  val alu = UInt(6.W)
++  val fpOp = UInt(5.W)
++  val a = UInt(64.W)
++  val b = UInt(64.W)
++  val c = UInt(64.W)
++  val imm = UInt(64.W)
++  /** Resolved rounding direction (`WumingRoundMode`). */
++  val mode = UInt(3.W)
++  /** `roundToIntegralExact` (the `0x20` code). */
++  val exact = Bool()
++  /** Signedness of the integer side of a conversion / `mul` / `div` / `rem`. */
++  val signedOp = Bool()
++  val opWidth = UInt(2.W)
++  val isFo = Bool()
++  val ftMask = Bool()
++  /** `mul.uo`/`mul.so`: 128-bit product in two destinations. */
++  val wide = Bool()
++  val cvtKind = UInt(4.W)
++  val dst0 = UInt(6.W)
++  val dst0Grp = UInt(2.W)
++  val dst1 = UInt(6.W)
++  val dst1Grp = UInt(2.W)
++  /** Old destination value (the high half of an `ft` result is preserved). */
++  val dstOld = UInt(64.W)
++  /** Program-order tag used to kill younger work on a precise redirect. */
++  val seq = UInt(32.W)
++}
++
++class WuqingMduIO(params: WuqingParams) extends Bundle {
++  val issue = Flipped(Decoupled(new WuqingMcIssue))
++
++  // ID scoreboard queries (three semantic sources).
++  val sbQ0Grp = Input(UInt(2.W))
++  val sbQ0Idx = Input(UInt(6.W))
++  val sbQ1Grp = Input(UInt(2.W))
++  val sbQ1Idx = Input(UInt(6.W))
++  val sbQ2Grp = Input(UInt(2.W))
++  val sbQ2Idx = Input(UInt(6.W))
++  val sbBusy = Output(UInt(3.W))
++
++  // EX destination (WAW) queries.
++  val exDst0Grp = Input(UInt(2.W))
++  val exDst0Idx = Input(UInt(6.W))
++  val exDst1Grp = Input(UInt(2.W))
++  val exDst1Idx = Input(UInt(6.W))
++  val exDestBusy0 = Output(Bool())
++  val exDestBusy1 = Output(Bool())
++
++  // Interlocks visible to EX.
++  val fpBusy = Output(Bool())
++  /** A normal `rf0` write is in MEM / in the write-back queue (from WB/MEM). */
++  val rf0InFlight = Input(Bool())
++
++  // Result completion: one write-back queue entry per cycle.
++  val wbqPush = Decoupled(new WuqingWbEntry)
++
++  // FCSR sticky flags of the FP result committed this cycle.
++  val fcsrWe = Output(Bool())
++  val fflags = Output(UInt(5.W))
++
++  // Busy-bit release when WB drains a write.
++  val clrEn = Input(Bool())
++  val clrGrp = Input(UInt(2.W))
++  val clrIdx = Input(UInt(6.W))
++
++  // Kill operations younger than `killSeq` (precise redirect boundary).
++  val killValid = Input(Bool())
++  val killSeq = Input(UInt(32.W))
++
++  // Status / evidence.
++  val idle = Output(Bool())
++  /** Pulse when a multi-cycle instruction's last result enters the wbq. */
++  val retired = Output(Bool())
++  val mulBusy = Output(Bool())
++  val divBusy = Output(Bool())
++  val fpUnitBusy = Output(Bool())
++  val dbgFpResult = Output(UInt(64.W))
++  val dbgFpFlags = Output(UInt(5.W))
++}
++
++class WuqingMdu(params: WuqingParams) extends Module {
++  val io = IO(new WuqingMduIO(params))
++  require(params.wbqDepth >= 1)
++
++  // ---- §1.3 latencies ------------------------------------------------------
++  /** Instruction-level latency (issue -> result) of the integer multiply. */
++  private val mulLatency = params.mulLatency
++  /** 64-bit divide/remainder latency; narrower widths are `W + 3`
++    * (`docs/core-wuming-cycle-model.md` §5, the same source as §7 S14). */
++  private val divLatency64 = params.divLatency
++  private val fpDivFt = params.fpDivLatency._1
++  private val fpDivFo = params.fpDivLatency._2
++  private val fmaLatency = params.fmaLatency
++  /** `docs/core-wuming-cycle-model.md §3` B4 values not named by §1.3. */
++  private val fpAddMulLatency = 9
++  private val fpCvtLatency = 7
++  private val fpClassLatency = 4
++  private val fpShortLatency = 3
++
++  // ---- scoreboard busy table ----------------------------------------------
++  val busy = RegInit(VecInit(Seq.fill(4)(VecInit(Seq.fill(64)(false.B)))))
++  val fpBusyReg = RegInit(false.B)
++
++  /** Architectural destination is written (rd0/rb0 writes are discarded). */
++  def validDst(grp: UInt, idx: UInt): Bool =
++    idx =/= 0.U || grp === WuqingRegGrp.RF.U
++
++  def rawBusy(grp: UInt, idx: UInt): Bool = busy(grp)(idx)
++
++  /** Source busy answer: an FP instruction accumulates `rf0[4:0]`, and a
++    * normal `rf0` write in the wbq is the same architectural state, so both
++    * make `rf0` a busy source even though neither is a plain table entry. */
++  def srcBusy(grp: UInt, idx: UInt): Bool = {
++    val rf0 = grp === WuqingRegGrp.RF.U && idx === 0.U
++    rawBusy(grp, idx) || (rf0 && (fpBusyReg || io.rf0InFlight))
++  }
++
++  io.sbBusy := Cat(srcBusy(io.sbQ2Grp, io.sbQ2Idx),
++    srcBusy(io.sbQ1Grp, io.sbQ1Idx),
++    srcBusy(io.sbQ0Grp, io.sbQ0Idx))
++  io.exDestBusy0 := rawBusy(io.exDst0Grp, io.exDst0Idx)
++  io.exDestBusy1 := rawBusy(io.exDst1Grp, io.exDst1Idx)
++  io.fpBusy := fpBusyReg
++
++  // ---- per-unit pending state ---------------------------------------------
++  // integer multiply
++  val imul = Module(new WumingMul)
++  val mulPend = RegInit(false.B)
++  val mulDone = RegInit(false.B)
++  val mulKilled = RegInit(false.B)
++  val mulCaptured = RegInit(false.B)
++  val mulWait = RegInit(0.U(8.W))
++  val mulWide = RegInit(false.B)
++  val mulSeq = RegInit(0.U(32.W))
++  val mulDst0 = RegInit(0.U(6.W))
++  val mulDst0Grp = RegInit(0.U(2.W))
++  val mulDst1 = RegInit(0.U(6.W))
++  val mulDst1Grp = RegInit(0.U(2.W))
++  val mulLo = RegInit(0.U(64.W))
++  val mulHi = RegInit(0.U(64.W))
++  val mulPushHi = RegInit(false.B)
++
++  // integer divide / remainder
++  val idiv = Module(new WumingDiv)
++  val divPend = RegInit(false.B)
++  val divDone = RegInit(false.B)
++  val divKilled = RegInit(false.B)
++  val divCaptured = RegInit(false.B)
++  val divWait = RegInit(0.U(8.W))
++  val divSeq = RegInit(0.U(32.W))
++  val divDst0 = RegInit(0.U(6.W))
++  val divDst0Grp = RegInit(0.U(2.W))
++  val divResult = RegInit(0.U(64.W))
++
++  // floating point (one operation at a time; FCSR serialises the class)
++  val fpAdd = Module(new WumingFpAdd)
++  val fpMul = Module(new WumingFpMul)
++  val fpFma = Module(new WumingFma)
++  val fpSlow = Module(new WumingFpSlow)
++  val fpArith = Module(new WumingFPArith)
++  val fpClass = Module(new WumingClassify)
++  val fpConvert = Module(new WumingFPConvert)
++  val fpMisc = Module(new WumingFpMisc)
++
++  val fpPend = RegInit(false.B)
++  val fpDone = RegInit(false.B)
++  val fpKilled = RegInit(false.B)
++  val fpCaptured = RegInit(false.B)
++  val fpWait = RegInit(0.U(8.W))
++  val fpSeq = RegInit(0.U(32.W))
++  val fpDst0 = RegInit(0.U(6.W))
++  val fpDst0Grp = RegInit(0.U(2.W))
++  val fpFtMask = RegInit(false.B)
++  val fpDstOld = RegInit(0.U(64.W))
++  val fpResult = RegInit(0.U(64.W))
++  val fpFlagsReg = RegInit(0.U(5.W))
++  val fpUnitOp = RegInit(0.U(5.W))
++  val fpUnitAlu = RegInit(0.U(6.W))
++  val fpShallowR = RegInit(false.B)
++  // Stable operand/control image for the shallow (no `start`/`done`) lanes.
++  val fpAR = RegInit(0.U(64.W))
++  val fpBR = RegInit(0.U(64.W))
++  val fpModeR = RegInit(0.U(3.W))
++  val fpExactR = RegInit(false.B)
++  val fpSignedR = RegInit(false.B)
++  val fpIsFoR = RegInit(false.B)
++  val fpCvtKindR = RegInit(0.U(4.W))
++
++  // ---- issue decode --------------------------------------------------------
++  val ib = io.issue.bits
++  val isMul = ib.alu === WuqingAlu.MUL.U
++  val isDiv = ib.alu === WuqingAlu.DIV.U || ib.alu === WuqingAlu.REM.U
++  val isFp = ib.alu >= WuqingAlu.FADD.U && ib.alu <= WuqingAlu.FMA.U
++
++  val dst0Busy = rawBusy(ib.dst0Grp, ib.dst0) && validDst(ib.dst0Grp, ib.dst0)
++  val dst1Busy = rawBusy(ib.dst1Grp, ib.dst1) && validDst(ib.dst1Grp, ib.dst1)
++  val mulFree = !mulPend && !dst0Busy && !(ib.wide && dst1Busy)
++  val divFree = !divPend && !dst0Busy
++  val fpFree = !fpPend && !fpBusyReg && !io.rf0InFlight && !dst0Busy
++  io.issue.ready := Mux(isMul, mulFree, Mux(isDiv, divFree,
++    Mux(isFp, fpFree, false.B)))
++
++  val issueFire = io.issue.fire
++
++  // ---- integer multiply ----------------------------------------------------
++  /** Width-scaled divide latency: 64-bit = `divLatency`, narrow = `W + 3`. */
++  def divLatencyFor(opWidth: UInt): UInt =
++    (divLatency64.U(8.W) - 64.U(8.W)) + (8.U(8.W) << opWidth)
++
++  val mulLat = mulLatency.U(8.W)
++  val fpLat = Mux(ib.isFo, fpDivFo.U(8.W), fpDivFt.U(8.W))
++
++  imul.io.start := issueFire && isMul
++  imul.io.wide := ib.wide
++  imul.io.signed := ib.signedOp
++  imul.io.opWidth := ib.opWidth
++  imul.io.a := ib.a
++  imul.io.b := ib.b
++
++  idiv.io.start := issueFire && isDiv
++  idiv.io.opWidth := ib.opWidth
++  idiv.io.signed := ib.signedOp
++  idiv.io.rem := ib.alu === WuqingAlu.REM.U
++  idiv.io.a := ib.a
++  idiv.io.b := ib.b
++
++  // ---- FP unit launches ----------------------------------------------------
++  val fpAddOp = ib.fpOp === WuqingFpOp.ADD.U || ib.fpOp === WuqingFpOp.SUB.U
++  val fpMulOp = ib.fpOp === WuqingFpOp.MUL.U
++  val fpFmaOp = ib.fpOp === WuqingFpOp.FMA.U
++  val fpSlowOp = ib.fpOp === WuqingFpOp.DIV.U || ib.fpOp === WuqingFpOp.ROOT.U ||
++    ib.fpOp === WuqingFpOp.REM.U
++  val fpShallow = isFp && !(fpAddOp || fpMulOp || fpFmaOp || fpSlowOp)
++
++  fpAdd.io.start := issueFire && fpAddOp
++  fpAdd.io.isFo := ib.isFo
++  fpAdd.io.subOp := ib.fpOp === WuqingFpOp.SUB.U
++  fpAdd.io.mode := ib.mode
++  fpAdd.io.a := ib.a
++  fpAdd.io.b := ib.b
++
++  fpMul.io.start := issueFire && fpMulOp
++  fpMul.io.isFo := ib.isFo
++  fpMul.io.mode := ib.mode
++  fpMul.io.a := ib.a
++  fpMul.io.b := ib.b
++
++  fpFma.io.start := issueFire && fpFmaOp
++  fpFma.io.isFo := ib.isFo
++  fpFma.io.mode := ib.mode
++  fpFma.io.a := ib.a
++  fpFma.io.b := ib.b
++  fpFma.io.c := ib.c
++
++  fpSlow.io.start := issueFire && fpSlowOp
++  fpSlow.io.kind := MuxLookup(ib.fpOp, WumingFpSlowKind.DIV)(Seq(
++    WuqingFpOp.DIV.U -> WumingFpSlowKind.DIV,
++    WuqingFpOp.ROOT.U -> WumingFpSlowKind.SQRT,
++    WuqingFpOp.REM.U -> WumingFpSlowKind.REM))
++  fpSlow.io.isFo := ib.isFo
++  fpSlow.io.mode := ib.mode
++  fpSlow.io.a := ib.a
++  fpSlow.io.b := ib.b
++
++  // Shallow lanes read the latched operand image below, not the live issue bus.
++  fpArith.io.kind := MuxLookup(fpUnitOp, WumingFPArithOp.MIN)(Seq(
++    WuqingFpOp.MIN.U -> WumingFPArithOp.MIN,
++    WuqingFpOp.MAX.U -> WumingFPArithOp.MAX,
++    WuqingFpOp.QCMP.U -> WumingFPArithOp.QCMP,
++    WuqingFpOp.SCMP.U -> WumingFPArithOp.SCMP))
++  fpArith.io.isFo := fpIsFoR
++  fpArith.io.mode := fpModeR
++  fpArith.io.a := fpAR
++  fpArith.io.b := fpBR
++  fpArith.io.c := 0.U
++
++  fpClass.io.isFo := fpIsFoR
++  fpClass.io.in := fpAR
++
++  fpConvert.io.kind := fpCvtKindR
++  fpConvert.io.mode := fpModeR
++  fpConvert.io.in := fpAR
++  fpConvert.io.signedOp := fpSignedR
++
++  fpMisc.io.op := Mux(fpUnitOp === WuqingFpOp.RND.U,
++    WumingFpMiscOp.RND, WumingFpMiscOp.SCLB)
++  fpMisc.io.isFo := fpIsFoR
++  fpMisc.io.mode := fpModeR
++  fpMisc.io.exact := fpExactR
++  fpMisc.io.a := fpAR
++  fpMisc.io.n := fpBR.asSInt
++
++  // `copySign` / `negate(copySign)`: magnitude of `a`, sign of `b` (inverted
++  // for `sgnn`).  An `ft` result writes the low 32 bits only; the high half is
++  // restored from `dstOld` at the write.
++  def sgnRes(inv: Bool): UInt = {
++    val sign = Mux(fpIsFoR, fpBR(63), fpBR(31)) ^ inv
++    Mux(fpIsFoR, Cat(sign, fpAR(62, 0)),
++      Cat(0.U(32.W), sign, fpAR(30, 0)))
++  }
++
++  val sgnResNow = Mux(fpUnitOp === WuqingFpOp.SGNN.U, sgnRes(true.B), sgnRes(false.B))
++
++  /** The unit `done` pulse of the started FP lane. */
++  val fpStartedDone = MuxLookup(fpUnitAlu, false.B)(Seq(
++    WuqingAlu.FADD.U -> fpAdd.io.done,
++    WuqingAlu.FSUB.U -> fpAdd.io.done,
++    WuqingAlu.FMUL.U -> fpMul.io.done,
++    WuqingAlu.FMA.U -> fpFma.io.done,
++    WuqingAlu.FDIV.U -> fpSlow.io.done,
++    WuqingAlu.FREM.U -> fpSlow.io.done,
++    WuqingAlu.FROOT.U -> fpSlow.io.done))
++  val fpStartedOut = MuxLookup(fpUnitAlu, 0.U(64.W))(Seq(
++    WuqingAlu.FADD.U -> fpAdd.io.out,
++    WuqingAlu.FSUB.U -> fpAdd.io.out,
++    WuqingAlu.FMUL.U -> fpMul.io.out,
++    WuqingAlu.FMA.U -> fpFma.io.out,
++    WuqingAlu.FDIV.U -> fpSlow.io.out,
++    WuqingAlu.FREM.U -> fpSlow.io.out,
++    WuqingAlu.FROOT.U -> fpSlow.io.out))
++  val fpStartedFlags = MuxLookup(fpUnitAlu, 0.U(5.W))(Seq(
++    WuqingAlu.FADD.U -> fpAdd.io.flags,
++    WuqingAlu.FSUB.U -> fpAdd.io.flags,
++    WuqingAlu.FMUL.U -> fpMul.io.flags,
++    WuqingAlu.FMA.U -> fpFma.io.flags,
++    WuqingAlu.FDIV.U -> fpSlow.io.flags,
++    WuqingAlu.FREM.U -> fpSlow.io.flags,
++    WuqingAlu.FROOT.U -> fpSlow.io.flags))
++
++  val fpShallowOut = MuxLookup(fpUnitOp, 0.U(64.W))(Seq(
++    WuqingFpOp.MIN.U -> fpArith.io.out,
++    WuqingFpOp.MAX.U -> fpArith.io.out,
++    WuqingFpOp.QCMP.U -> fpArith.io.out,
++    WuqingFpOp.SCMP.U -> fpArith.io.out,
++    WuqingFpOp.CLASS.U -> fpClass.io.out.pad(64),
++    WuqingFpOp.F2F.U -> fpConvert.io.out,
++    WuqingFpOp.F2I.U -> fpConvert.io.out,
++    WuqingFpOp.I2F.U -> fpConvert.io.out,
++    WuqingFpOp.RND.U -> fpMisc.io.out,
++    WuqingFpOp.SCLB.U -> fpMisc.io.out,
++    WuqingFpOp.SGNJ.U -> sgnResNow,
++    WuqingFpOp.SGNN.U -> sgnResNow))
++  val fpShallowFlags = MuxLookup(fpUnitOp, 0.U(5.W))(Seq(
++    WuqingFpOp.MIN.U -> fpArith.io.flags,
++    WuqingFpOp.MAX.U -> fpArith.io.flags,
++    WuqingFpOp.QCMP.U -> fpArith.io.flags,
++    WuqingFpOp.SCMP.U -> fpArith.io.flags,
++    WuqingFpOp.CLASS.U -> 0.U(5.W),
++    WuqingFpOp.F2F.U -> fpConvert.io.flags,
++    WuqingFpOp.F2I.U -> fpConvert.io.flags,
++    WuqingFpOp.I2F.U -> fpConvert.io.flags,
++    WuqingFpOp.RND.U -> fpMisc.io.flags,
++    WuqingFpOp.SCLB.U -> fpMisc.io.flags,
++    WuqingFpOp.SGNJ.U -> 0.U(5.W),
++    WuqingFpOp.SGNN.U -> 0.U(5.W)))
++
++  /** Instruction-level latency of the shallow FP lanes. */
++  def fpShallowLat(op: UInt): UInt = MuxLookup(op, fpShortLatency.U(8.W))(Seq(
++    WuqingFpOp.CLASS.U -> fpClassLatency.U(8.W),
++    WuqingFpOp.F2F.U -> fpCvtLatency.U(8.W),
++    WuqingFpOp.F2I.U -> fpCvtLatency.U(8.W),
++    WuqingFpOp.I2F.U -> fpCvtLatency.U(8.W),
++    WuqingFpOp.RND.U -> fpCvtLatency.U(8.W),
++    WuqingFpOp.SCLB.U -> fpCvtLatency.U(8.W)))
++
++  // ---- issue capture -------------------------------------------------------
++  when(issueFire) {
++    when(isMul) {
++      mulPend := true.B
++      mulDone := false.B
++      mulKilled := false.B
++      mulCaptured := false.B
++      mulWait := mulLat - 1.U
++      mulWide := ib.wide
++      mulSeq := ib.seq
++      mulDst0 := ib.dst0
++      mulDst0Grp := ib.dst0Grp
++      mulDst1 := ib.dst1
++      mulDst1Grp := ib.dst1Grp
++      mulPushHi := true.B
++    }.elsewhen(isDiv) {
++      divPend := true.B
++      divDone := false.B
++      divKilled := false.B
++      divCaptured := false.B
++      divWait := divLatencyFor(ib.opWidth) - 1.U
++      divSeq := ib.seq
++      divDst0 := ib.dst0
++      divDst0Grp := ib.dst0Grp
++    }.elsewhen(isFp) {
++      fpPend := true.B
++      fpDone := false.B
++      fpKilled := false.B
++      fpCaptured := false.B
++      fpSeq := ib.seq
++      fpDst0 := ib.dst0
++      fpDst0Grp := ib.dst0Grp
++      fpFtMask := ib.ftMask
++      fpDstOld := ib.dstOld
++      fpUnitOp := ib.fpOp
++      fpUnitAlu := ib.alu
++      fpFlagsReg := 0.U
++      fpBusyReg := true.B
++      fpAR := ib.a
++      fpBR := ib.b
++      fpModeR := ib.mode
++      fpExactR := ib.exact
++      fpSignedR := ib.signedOp
++      fpIsFoR := ib.isFo
++      fpCvtKindR := ib.cvtKind
++      fpWait := Mux(fpShallow, fpShallowLat(ib.fpOp),
++        Mux(ib.fpOp === WuqingFpOp.FMA.U, fmaLatency.U(8.W),
++          fpLat)) - 1.U
++      fpShallowR := fpShallow
++    }
++    // busy table: destination(s) of this multi-cycle instruction
++    when(validDst(ib.dst0Grp, ib.dst0)) {
++      busy(ib.dst0Grp)(ib.dst0) := true.B
++    }
++    when(ib.wide && validDst(ib.dst1Grp, ib.dst1)) {
++      busy(ib.dst1Grp)(ib.dst1) := true.B
++    }
++  }
++
++  // ---- kill younger work on a precise redirect -----------------------------
++  when(io.killValid) {
++    when(mulPend && WuqingSeq.isYounger(mulSeq, io.killSeq) && !mulKilled) {
++      mulKilled := true.B
++      when(validDst(mulDst0Grp, mulDst0)) { busy(mulDst0Grp)(mulDst0) := false.B }
++      when(mulWide && validDst(mulDst1Grp, mulDst1)) {
++        busy(mulDst1Grp)(mulDst1) := false.B
++      }
++    }
++    when(divPend && WuqingSeq.isYounger(divSeq, io.killSeq) && !divKilled) {
++      divKilled := true.B
++      when(validDst(divDst0Grp, divDst0)) { busy(divDst0Grp)(divDst0) := false.B }
++    }
++    when(fpPend && WuqingSeq.isYounger(fpSeq, io.killSeq) && !fpKilled) {
++      fpKilled := true.B
++      fpBusyReg := false.B
++      when(validDst(fpDst0Grp, fpDst0)) { busy(fpDst0Grp)(fpDst0) := false.B }
++    }
++  }
++
++  // ---- WB release ----------------------------------------------------------
++  when(io.clrEn && validDst(io.clrGrp, io.clrIdx)) {
++    busy(io.clrGrp)(io.clrIdx) := false.B
++  }
++
++  // ---- unit countdown / completion ----------------------------------------
++  when(mulPend && !mulDone && !mulKilled) {
++    when(imul.io.done) {
++      mulLo := imul.io.lo
++      mulHi := imul.io.hi
++      mulCaptured := true.B
++    }
++    when(mulWait === 0.U && (mulCaptured || imul.io.done)) {
++      mulDone := true.B
++    }.otherwise {
++      when(mulWait =/= 0.U) { mulWait := mulWait - 1.U }
++    }
++  }
++
++  when(divPend && !divDone && !divKilled) {
++    when(idiv.io.done) {
++      divResult := idiv.io.result
++      divCaptured := true.B
++    }
++    when(divWait === 0.U && (divCaptured || idiv.io.done)) {
++      divDone := true.B
++    }.otherwise {
++      when(divWait =/= 0.U) { divWait := divWait - 1.U }
++    }
++  }
++
++  when(fpPend && !fpDone && !fpKilled) {
++    when(fpShallowR) {
++      when(fpWait === 0.U) {
++        fpResult := fpShallowOut
++        fpFlagsReg := fpShallowFlags
++        fpDone := true.B
++      }.otherwise {
++        fpWait := fpWait - 1.U
++      }
++    }.otherwise {
++      when(fpStartedDone) {
++        fpResult := fpStartedOut
++        fpFlagsReg := fpStartedFlags
++        fpCaptured := true.B
++      }
++      when(fpWait === 0.U && (fpCaptured || fpStartedDone)) {
++        fpDone := true.B
++      }.otherwise {
++        when(fpWait =/= 0.U) { fpWait := fpWait - 1.U }
++      }
++    }
++  }
++
++  // ---- killed operations release their unit slot ---------------------------
++  // The result is discarded, but the functional unit still drains; the slot is
++  // freed as soon as its pipeline has finished (or its result was already
++  // latched), so a precise redirect cannot wedge the block.
++  when(mulPend && mulKilled && (mulCaptured || imul.io.done)) {
++    mulPend := false.B
++  }
++  when(divPend && divKilled && (divCaptured || idiv.io.done)) {
++    divPend := false.B
++  }
++  when(fpPend && fpKilled) {
++    when(fpShallowR) {
++      when(fpWait === 0.U) { fpPend := false.B }.otherwise { fpWait := fpWait - 1.U }
++    }.otherwise {
++      when(fpCaptured || fpStartedDone) { fpPend := false.B }
++    }
++  }
++
++  // ---- write-back queue arbitration ---------------------------------------
++  // Fixed priority is enough: each unit holds at most two entries and the wbq
++  // drains one per cycle, so a higher-priority unit cannot starve the others.
++  val mulReady = mulDone && !mulKilled
++  val divReady = divDone && !divKilled
++  val fpReady = fpDone && !fpKilled
++  val anyReady = mulReady || divReady || fpReady
++
++  val mulEntry = Wire(new WuqingWbEntry)
++  val mulPushDst1 = mulWide && !mulPushHi
++  mulEntry.grp := Mux(mulPushDst1, mulDst1Grp, mulDst0Grp)
++  mulEntry.idx := Mux(mulPushDst1, mulDst1, mulDst0)
++  mulEntry.data := Mux(mulPushDst1, mulLo, Mux(mulWide, mulHi, mulLo))
++
++  val divEntry = Wire(new WuqingWbEntry)
++  divEntry.grp := divDst0Grp
++  divEntry.idx := divDst0
++  divEntry.data := divResult
++
++  val fpEntry = Wire(new WuqingWbEntry)
++  fpEntry.grp := fpDst0Grp
++  fpEntry.idx := fpDst0
++  fpEntry.data := Mux(fpFtMask,
++    Cat(fpDstOld(63, 32), fpResult(31, 0)), fpResult)
++
++  io.wbqPush.valid := anyReady
++  io.wbqPush.bits := Mux(fpReady, fpEntry, Mux(divReady, divEntry, mulEntry))
++  val pushFire = io.wbqPush.valid && io.wbqPush.ready
++
++  io.fcsrWe := fpReady && pushFire
++  io.fflags := fpFlagsReg
++
++  io.retired := false.B
++  when(pushFire) {
++    when(fpReady) {
++      fpPend := false.B
++      fpDone := false.B
++      fpBusyReg := false.B
++      io.retired := true.B
++    }.elsewhen(divReady) {
++      divPend := false.B
++      divDone := false.B
++      io.retired := true.B
++    }.otherwise {
++      when(mulWide && mulPushHi) {
++        mulPushHi := false.B
++      }.otherwise {
++        mulPend := false.B
++        mulDone := false.B
++        io.retired := true.B
++      }
++    }
++  }
++
++  // ---- status --------------------------------------------------------------
++  io.idle := !mulPend && !divPend && !fpPend
++  io.mulBusy := mulPend
++  io.divBusy := divPend
++  io.fpUnitBusy := fpPend && !fpShallow
++  io.dbgFpResult := fpResult
++  io.dbgFpFlags := fpFlagsReg
++}

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 new file mode 100644
-index 0000000..6bf3ed2
+index 0000000..a3c82c6
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
-@@ -0,0 +1,255 @@
+@@ -0,0 +1,270 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` decode stage: ID (m21-chipyard-028),
@@ -44,10 +44,11 @@ index 0000000..6bf3ed2
 +  val RF = 3
 +}
 +
-+/** FCSR (`rf0`) reset value: the two read-only quiet-NaN fields are 1, the
-+  * rounding mode and the sticky flags start at 0 (`spec/SimRISC-00 §2.3.1`). */
++/** FCSR (`rf0`) reset value: the two read-only quiet-NaN fields are set, the
++  * rounding mode and the sticky flags start at 0 (`spec/SimRISC-00 §2.3.1`):
++  * `[63:51]` = fo qNaN, `[31:22]` = ft qNaN. */
 +object WuqingFcsr {
-+  val reset: BigInt = BigInt("fff800000ffc0000", 16)
++  val reset: BigInt = BigInt("7ff800007fc00000", 16)
 +}
 +
 +class WuqingIdIO extends Bundle {
@@ -164,7 +165,11 @@ index 0000000..6bf3ed2
 +  rf.io.zGrp := dec.dst0Grp
 +  rf.io.zIdx := dec.dst0
 +  io.auxRaIdx := io.auxIdx
-+  io.auxData := Mux(io.auxGrp === WuqingRegGrp.RA.U, io.auxRaData, rf.io.xData)
++  // `rf0` is the FCSR, not the array slot: a narrow `ld.t`/`ldm.t` merge keeps
++  // the rounding mode and the quiet-NaN fields (`spec/SimRISC-00 §2.3.1`).
++  io.auxData := Mux(io.auxGrp === WuqingRegGrp.RA.U, io.auxRaData,
++    Mux(io.auxGrp === WuqingRegGrp.RF.U && io.auxIdx === 0.U,
++      io.fcsr, rf.io.xData))
 +  io.raRIdx := Mux(second, bankIdx(WuqingRegGrp.RA.U, cSel.srcCGrp, cSel.srcCIdx),
 +                            bankIdx(WuqingRegGrp.RA.U, dec.srcAGrp, dec.srcAIdx))
 +
@@ -204,13 +209,23 @@ index 0000000..6bf3ed2
 +  val busyA = io.sbBusy(0) && !wbHit(dec.srcAGrp, dec.srcAIdx)
 +  val busyB = io.sbBusy(1) && !wbHit(dec.srcBGrp, dec.srcBIdx)
 +  val busyC = cSel.useSrcC && io.sbBusy(2) && !wbHit(cSel.srcCGrp, cSel.srcCIdx)
++  // `add.si`/`aip.si` read their own old destination through the auxiliary
++  // port; the table encodes that operand as absent, so the third query slot
++  // carries the destination here.  This keeps a plain ADD/AIP from sampling a
++  // stale old value while a multi-cycle writer still owns the register.
++  val rmwDest = (dec.alu === WuqingAlu.ADD.U && dec.immKind === WuqingImm.IMMS18.U) ||
++    (dec.alu === WuqingAlu.AIP.U)
++  val busyDst = rmwDest && io.sbBusy(2) &&
++    !wbHit(dec.dst0Grp, dec.dst0)
 +  io.sbQ0Grp := Mux(second, ctrlReg.srcCGrp, dec.srcAGrp)
 +  io.sbQ0Idx := Mux(second, ctrlReg.srcCIdx, dec.srcAIdx)
 +  io.sbQ1Grp := dec.srcBGrp
 +  io.sbQ1Idx := dec.srcBIdx
-+  io.sbQ2Grp := Mux(second, ctrlReg.srcCGrp, dec.srcCGrp)
-+  io.sbQ2Idx := Mux(second, ctrlReg.srcCIdx, dec.srcCIdx)
-+  io.stall := busyA || busyB || busyC
++  io.sbQ2Grp := Mux(rmwDest && !second, dec.dst0Grp,
++    Mux(second, ctrlReg.srcCGrp, dec.srcCGrp))
++  io.sbQ2Idx := Mux(rmwDest && !second, dec.dst0,
++    Mux(second, ctrlReg.srcCIdx, dec.srcCIdx))
++  io.stall := busyA || busyB || busyC || busyDst
 +  io.secondCycle := second
 +
 +  // ---- issue --------------------------------------------------------------
