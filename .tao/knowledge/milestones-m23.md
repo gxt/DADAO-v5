@@ -52,12 +52,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m23-userland-003 | 2026-12-10 13:19 | 8–16 h | erofs 只读镜像 + /init + tmpfs overlay + SD 原始布局 |
-| m23-testcases-005 | 2026-12-10 15:03 | 1–2 h | 恢复 hmon_k0_vast.S 的 cfx_blk 权限 + 永久门控 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-testcases-005 | 2026-12-10 15:32 | 恢复 hmon_k0_vast.S 的 cfx_blk 权限 + 永久门控 |
 | m23-userland-002 | 2026-12-10 13:18 | Buildroot 外部树/外部工具链/最小 rootfs（busybox+动态 musl+负载） |
 | m23-infra-004 | 2026-12-10 11:00 | userland 迁移 busybox + Buildroot 锁/补丁树/fetch 接入 |
 | m23-infra-003 | 2026-12-09 19:19 | profile-ranges 从并集收紧为逐文档一致（Kaiwu/contract-see 各自 vs 矩阵） |
