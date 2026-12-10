@@ -81,6 +81,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         check-linux-toolchain check-linux-boot-contract check-config-pins \
         check-linux-k0 check-linux-k1 \
         check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 check-linux-memras \
+        check-userland \
         check-picolibc-tests check-picolibc-tests-full \
         check-modules check-full check-components check-knowledge-refs check-comment-refs \
         check-inst-asm inst-signature-data check-tests-index check-inst-headers check-inst-macro-scope check-arch check-arch-smoke check-arch-self-test \
@@ -296,6 +297,7 @@ help:
 	@echo "  make check-linux-k2  K2 closure gate: supv exception channel (declared vs undeclared CFXMEM) + clock (freq/time/interval) + IE masking (+1 release) + K0/K1 no regression (L2; m14-linux-009)"
 	@echo "  make check-linux-k5  K5 closure gate: user-mode closure (/init runs, syscall round trip, errno/TLS/frame) + clone/thread + futex/atomics (incl. shared futex on an anon page) + clock + signals/frame round trip + 64 KiB ABI + reverse assertions + §4a/K3 retirement (L2; m14-linux-029)"
 	@echo "  make check-linux-k6  K6 closure gate: busybox sh boots on the semihosting console + representative commands (echo/mkdir/cat/ls/rm + ps/mount/df, incl. failure arms) + shell exit status + initramfs size cap + reverse assertions + §4a/K6 retirement (L2; m18-linux-003/m20-infra-011)"
+	@echo "  make check-userland  M23 userland end-to-end: one Buildroot target + sd.img on qemu-user / gem5-SE and QEMU/gem5 Vast (mount erofs ro + tmpfs, load outputs, manifest reconciliation); on-demand, not in L1-L3; CHECK_USERLAND_ARGS=...; m23-integ-001"
 	@echo "  make test-picolibc-smoke  Compile/link/run a minimal picolibc printf program (QEMU semihosting; INFRA-057t)"
 	@echo "  make check-picolibc-tests  Run the picolibc self-test representative set (L2; TESTCASES-042t)"
 	@echo "  make check-picolibc-tests-full  Run the full picolibc self-test set (opt-in/L3-like; TESTCASES-042t)"
@@ -1272,6 +1274,17 @@ _locked-check-linux-ra0:
 # so it stays off the L1 path like the other end-to-end Linux gates.
 _locked-check-linux-memras:
 	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/memras_probe.py
+
+# ── userland 端到端（M23；m23-integ-001）────────────────────────────────────
+# 按需模块门控（L2 候选，**不进 L1**）：同一 Buildroot target + sd.img 跑
+# user 模式两引擎（qemu-dadao -L / gem5 SE --interp-dir）与 Vast 两引擎
+# （boot.py 的 QEMU -M kaiwu-vast / gem5 FS），并做 manifest 逐文件对账。
+# 它启动内核、跑 gem5 FS（分钟级），不满足 L1 的秒级判据，故不挂进 `check`；
+# 是否并入 L2/L3 由里程碑收尾裁定（tests/unit/userland/README.md）。
+# 产物先由 `userland/images/rootfs/build.sh --kernel` 生成；本目标只读运行期产物。
+# 过滤/注入用的参数经 CHECK_USERLAND_ARGS 透传（例如 --engines user-qemu）。
+check-userland:
+	@$(PYTHON) tests/unit/userland/check_userland.py $(CHECK_USERLAND_ARGS)
 
 check-linux-toolchain:
 	@$(PYTHON) tests/unit/linux/check_toolchain.py
