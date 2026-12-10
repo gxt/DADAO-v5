@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
 new file mode 100644
-index 0000000..baa0be1
+index 0000000..118b578
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
-@@ -0,0 +1,261 @@
+@@ -0,0 +1,287 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` front end: F1 (fetch request) + F2 (word extract) + IBuf
@@ -115,11 +115,19 @@ index 0000000..baa0be1
 +  // reused before they land, so a reload stops issuing until `drain` responses
 +  // have been discarded (a redirect pays the drain, §5.4).
 +  val drain = RegInit(0.U(log2Ceil(depth + 1).W))
++  // Outstanding requests, counted independently of the slot bits: the reload
++  // must discard exactly the requests that are still in flight, and a slot bit
++  // can already be cleared while its response is still on the bus.
++  val inflight = RegInit(0.U(log2Ceil(depth + 2).W))
 +  val slotTag = Reg(Vec(depth, UInt(45.W)))   // beat address (addr[47:3])
 +  val slotData = Reg(Vec(depth, UInt(64.W)))
 +  val excValid = RegInit(false.B)
 +  val excKind = RegInit(WuqingFetchExc.NONE.U(2.W))
 +  val excIp = RegInit(0.U(64.W))
++  // The fetch fault is handed to ID as one synthetic pipeline entry at the
++  // faulting instruction address (ID/EX turn `exc` into the precise
++  // CFXMEM/IALIGN frame); `excDone` keeps it from being delivered twice.
++  val excDone = RegInit(false.B)
 +
 +  // ---- F1: beat requests -------------------------------------------------
 +  val fill = PopCount(slotValid) +& PopCount(slotOut)
@@ -144,6 +152,12 @@ index 0000000..baa0be1
 +    slotTag(freeSlot) := f1Ip(47, lgBeat)
 +    f1Ip := Cat(f1Ip(47, lgBeat) + 1.U, 0.U(lgBeat.W))
 +  }
++  // One update, both terms: separate `when`s would drop one of them in a cycle
++  // that issues and answers together (the count then drifts and the redirect
++  // drain bookkeeping desynchronises).
++  inflight := Mux(io.respValid && !issue,
++    Mux(inflight === 0.U, 0.U, inflight - 1.U),
++    Mux(issue && !io.respValid, inflight + 1.U, inflight))
 +
 +  // ---- fetch responses ----------------------------------------------------
 +  when(io.respValid && drain =/= 0.U) {
@@ -175,17 +189,28 @@ index 0000000..baa0be1
 +  val word = Mux(f2Ip(2), hi, lo)
 +
 +  // A fetch exception stops new requests (F1) but the beats already buffered
-+  // are still delivered, so every fetched instruction reaches ID.
-+  io.out.valid := booted && hit
++  // are still delivered, so every fetched instruction reaches ID.  Once F2
++  // reaches the faulting beat it emits one synthetic entry whose `exc` tells
++  // ID/EX to raise the precise CFXMEM/IALIGN exception (the address is the
++  // faulting IP); the trap redirect then reloads the front end.
++  val excHere = booted && excValid && !excDone &&
++    f2Ip(47, lgBeat) === excIp(47, lgBeat)
++  io.out.valid := (booted && hit && !excHere) || excHere
 +  io.out.bits.ip := f2Ip
 +  io.out.bits.inst := word
-+  io.out.bits.exc := 0.U
++  io.out.bits.exc := Mux(excHere,
++    Mux(excKind === WuqingFetchExc.IALIGN.U,
++      WuqingFetchExc.IALIGN.U(8.W), WuqingFetchExc.BUS.U(8.W)), 0.U(8.W))
 +  when(io.out.valid && io.out.ready) {
-+    f2Ip := f2Ip + 4.U
-+    when(f2Ip(2, 0) === 4.U) {
-+      // The last instruction of this beat left: free its slot.
-+      for (i <- 0 until depth) {
-+        when(present(i)) { slotValid(i) := false.B }
++    when(excHere) {
++      excDone := true.B
++    }.otherwise {
++      f2Ip := f2Ip + 4.U
++      when(f2Ip(2, 0) === 4.U) {
++        // The last instruction of this beat left: free its slot.
++        for (i <- 0 until depth) {
++          when(present(i)) { slotValid(i) := false.B }
++        }
 +      }
 +    }
 +  }
@@ -202,12 +227,13 @@ index 0000000..baa0be1
 +    }
 +    // Every in-flight request answers after the reload and is discarded; the
 +    // one answering in this very cycle is already outside the count.
-+    drain := PopCount(slotOut) -
-+      (io.respValid && slotOut(io.respBits.source)).asUInt
++    drain := Mux(io.respValid,
++      Mux(inflight === 0.U, 0.U, inflight - 1.U), inflight)
 +    // A redirect target must be 4-byte aligned; a misaligned IP is IALIGN.
 +    excValid := loadIp(1, 0) =/= 0.U
 +    excKind := WuqingFetchExc.IALIGN.U
 +    excIp := loadIp
++    excDone := false.B
 +  }
 +
 +  io.flushAll := io.redirectValid || io.flush

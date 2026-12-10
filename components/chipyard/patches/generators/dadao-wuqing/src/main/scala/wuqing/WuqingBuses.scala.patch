@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
 new file mode 100644
-index 0000000..2cd4b24
+index 0000000..0b3ad8f
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
-@@ -0,0 +1,143 @@
+@@ -0,0 +1,147 @@
 +// See LICENSE for license details.
 +//
 +// Inter-stage buses and the small memory / write-back queue records of the
@@ -123,6 +123,10 @@ index 0000000..2cd4b24
 +  val grp = UInt(2.W)
 +  val idx = UInt(6.W)
 +  val data = UInt(64.W)
++  /** Program-order tag of the writing instruction (m21-chipyard-031 trace:
++    * a multi-cycle unit's result drains after the instruction retires, so the
++    * field trace needs the owner tag).  Functional consumers ignore it. */
++  val tag = UInt(32.W)
 +}
 +
 +/** Core-level memory request; the core wraps it into TileLink. */

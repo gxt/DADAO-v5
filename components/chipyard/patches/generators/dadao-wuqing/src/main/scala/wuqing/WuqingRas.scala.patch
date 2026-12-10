@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala
 new file mode 100644
-index 0000000..54702c0
+index 0000000..e8039f9
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala
-@@ -0,0 +1,105 @@
+@@ -0,0 +1,124 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` return-address stack (m21-chipyard-029),
@@ -41,6 +41,12 @@ index 0000000..54702c0
 +  val foldDec = Input(Bool())
 +  val setTop = Input(Bool())
 +  val setTopData = Input(UInt(64.W))
++  /** Full logical view (`ra0`..`ra63`) for the simulation field trace
++    * (m21-chipyard-031): index 0 is `ra0` = `RACNT || MRPTR`, index i is the
++    * value the software sees as `raI` (`spec/SimRISC-00 §2.4.3`). */
++  val dumpRa = Output(Vec(64, UInt(64.W)))
++  /** `ra0` = `RACNT || MRPTR` (48-bit MRPTR in the low half). */
++  val ra0 = Output(UInt(64.W))
 +  /** Logical slot write (`raN`, N = 1..63) or `ra0` when `wIdx == 0`. */
 +  val wEn = Input(Bool())
 +  val wIdx = Input(UInt(6.W))
@@ -62,7 +68,9 @@ index 0000000..54702c0
 +
 +  /** Logical index 1..63 -> physical ring slot. */
 +  def phys(n: UInt): UInt = {
-+    val sum = topPtr + n
++    // The sum must not truncate: `topPtr + n` can reach 125, and a 6-bit `+`
++    // would wrap it before the modulo (m21-chipyard-031: ra1/ra2 aliased).
++    val sum = Cat(0.U(1.W), topPtr) + n
 +    Mux(sum >= 63.U, sum - 63.U, sum)(5, 0)
 +  }
 +
@@ -70,6 +78,11 @@ index 0000000..54702c0
 +  io.r1Data := Mux(io.r1Idx === 0.U, 0.U, entries(phys(io.r1Idx)))
 +  io.racnt := racntReg
 +  io.mrptr := mrptrReg
++  io.ra0 := Cat(racntReg, mrptrReg)
++  io.dumpRa(0) := Cat(racntReg, mrptrReg)
++  for (i <- 1 until 64) {
++    io.dumpRa(i) := entries(phys(i.U))
++  }
 +  io.top := entries(topPtr)
 +  io.bottom := Mux(racntReg === 0.U, 0.U,
 +    entries(phys(Mux(racntReg === 0.U, 1.U, 64.U - racntReg))))
@@ -79,8 +92,14 @@ index 0000000..54702c0
 +  val pushPtr = Mux(pushNext >= 63.U, pushNext - 63.U, pushNext)
 +  val popPtr = Mux(topPtr === 0.U, 62.U, topPtr - 1.U)
 +
++  // `spec/SimRISC-00 §2.4.1 C1`: the first push (RACNT == 0) installs the new
++  // top in place — the hidden base does not move, so the residual logical view
++  // (the `trace-format` "窗口外残留槽") stays identical to the wuming golden.
++  val pushInPlace = io.push && racntReg === 0.U
 +  when(io.setTop) {
 +    entries(topPtr) := io.setTopData
++  }.elsewhen(pushInPlace) {
++    entries(topPtr) := io.pushData
 +  }.elsewhen(io.push) {
 +    entries(pushPtr) := io.pushData
 +  }
@@ -93,7 +112,7 @@ index 0000000..54702c0
 +    entries(phys(io.wIdx)) := io.wData
 +  }
 +
-+  when(io.setTop) {
++  when(io.setTop || pushInPlace) {
 +    topPtr := topPtr
 +  }.elsewhen(io.push) {
 +    topPtr := pushPtr

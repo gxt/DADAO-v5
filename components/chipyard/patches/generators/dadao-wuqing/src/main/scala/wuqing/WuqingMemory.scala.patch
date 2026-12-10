@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
 new file mode 100644
-index 0000000..8f1cfe2
+index 0000000..514552c
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
-@@ -0,0 +1,652 @@
+@@ -0,0 +1,694 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` MEM stage (m21-chipyard-029),
@@ -95,6 +95,12 @@ index 0000000..8f1cfe2
 +  val dbgState = Output(UInt(3.W))
 +  val dbgCurStData = Output(UInt(64.W))
 +  val dbgReqWdata = Output(UInt(64.W))
++  /** Trace-only semihosting-exit pulse (m21-chipyard-031): a `trap cfx_hmon`
++    * in the semihosting window (`immu18[17:8] == 0x3FF`) whose service number
++    * (rd16) is `SYS_EXIT` / `SYS_EXIT_EXTENDED`.  The reference producers stop
++    * before that instruction, so its record is dropped on every side. */
++  val semiExit = Output(Bool())
++  val semiExitSeq = Output(UInt(32.W))
 +}
 +
 +object WuqingMemPhase {
@@ -155,6 +161,14 @@ index 0000000..8f1cfe2
 +  val auxIdx = WireDefault(0.U(6.W))
 +  io.auxGrp := auxGrp
 +  io.auxIdx := auxIdx
++  // The auxiliary read must obey the 0-register rules of `spec/SimRISC-00
++  // §2.1-§2.4` (the ID mux only owns `rf0`): a block copy / block store whose
++  // source is `rb0` reads *this* instruction's IP, `ra0` reads
++  // `RACNT || MRPTR`, and `rd0` reads 0.
++  val auxVal = Mux(auxGrp === WuqingRegGrp.RD.U && auxIdx === 0.U, 0.U(64.W),
++    Mux(auxGrp === WuqingRegGrp.RB.U && auxIdx === 0.U, cur.ip,
++      Mux(auxGrp === WuqingRegGrp.RA.U && auxIdx === 0.U,
++        Cat(0.U(10.W), io.racnt, io.mrptr), io.auxData)))
 +
 +  io.memReq.valid := reqValid && !reqIssued
 +  io.memReq.bits := reqBits
@@ -247,11 +261,12 @@ index 0000000..8f1cfe2
 +    Mux(signed && sign, v | ~m, v & m)
 +  }
 +
-+  def entry(grp: UInt, idx: UInt, data: UInt): WuqingWbEntry = {
++  def entry(grp: UInt, idx: UInt, data: UInt, tag: UInt): WuqingWbEntry = {
 +    val e = Wire(new WuqingWbEntry)
 +    e.grp := grp
 +    e.idx := idx
 +    e.data := data
++    e.tag := tag
 +    e
 +  }
 +
@@ -329,6 +344,22 @@ index 0000000..8f1cfe2
 +  val ib = io.in.bits
 +  val accept = io.in.valid && io.in.ready
 +
++  // m21-chipyard-031: the semihosting `trap` carries its service number in
++  // rd16 (contract-semihosting §2).  A trap uses no source operand, so the
++  // auxiliary read port is free to fetch it in the accept cycle; the two exit
++  // services mark the record the reference producers stop before.
++  val semiWindow = ib.cfx === WuqingCfx.TRAP.U && ib.cfxHa === 3.U &&
++    ib.inst(17, 8) === "h3ff".U
++  val semiExitOp = io.auxData(7, 0)
++  val semiExitNow = semiWindow &&
++    (semiExitOp === "h18".U || semiExitOp === "h20".U)
++  io.semiExit := accept && semiExitNow
++  io.semiExitSeq := ib.seq
++  when(accept && semiWindow) {
++    auxGrp := WuqingRegGrp.RD.U
++    auxIdx := 16.U
++  }
++
 +  when(io.flush) {
 +    state := WuqingMemState.IDLE.U
 +    resValid := false.B
@@ -345,8 +376,10 @@ index 0000000..8f1cfe2
 +      cfxAddrHa := ib.cfxHa
 +      cfxAddrCg := ib.cfxCg
 +      cfxAddrRc := ib.cfxRc
++      // `trap` to a cfx this profile does not implement is ILLI, not CFXREG
++      // (`spec/Kaiwu`; `trap_ciii_cfx` cfx0/5/32 fault cases).
 +      when(!io.cfxImplemented) {
-+        raiseFault(ib.ip, ib.inst, ib.seq, WuqingExc.CFXREG.U, ib.ip)
++        raiseFault(ib.ip, ib.inst, ib.seq, WuqingExc.ILLI.U, ib.inst)
 +      }.elsewhen(io.trapDenied) {
 +        raiseFault(ib.ip, ib.inst, ib.seq, WuqingExc.CFXPERM.U, ib.ip)
 +      }.otherwise {
@@ -354,7 +387,7 @@ index 0000000..8f1cfe2
 +        excpTargetSel := 2.U
 +        excpTargetHa := ib.cfxHa
 +        excpCause := WuqingExc.CFXTRAP.U(64.W)
-+        excpInfo := ib.cfxInfo
++        excpInfo := ib.inst.pad(64)   // cause_info = 指令编码 (DADAO-12 §3.5)
 +        resvValid := false.B
 +        finish(faultResult(ib.ip, ib.inst, ib.seq, WuqingExc.CFXTRAP.U, ib.cfxInfo,
 +          io.entryVectorExplicit))
@@ -366,7 +399,12 @@ index 0000000..8f1cfe2
 +      cfxAddrCg := ib.cfxCg
 +      cfxAddrRc := ib.cfxRc
 +      escapeHa := ib.cfxHa
-+      when(io.escapeLegal) {
++      // The `cfxha` operand must name a cfx this profile implements; an
++      // allocated-but-unimplemented one is ILLI (not CFXESC, which is for a
++      // mode/target/exit-intent problem of an implemented current cfx).
++      when(!io.cfxImplemented) {
++        raiseFault(ib.ip, ib.inst, ib.seq, WuqingExc.ILLI.U, ib.inst)
++      }.elsewhen(io.escapeLegal) {
 +        escapeValid := true.B
 +        resvValid := false.B
 +        finish(faultResult(ib.ip, ib.inst, ib.seq, 0.U, 0.U, io.escapeTarget))
@@ -376,7 +414,7 @@ index 0000000..8f1cfe2
 +        res.nextIp := io.escapeTarget
 +        done()
 +      }.otherwise {
-+        raiseCurrentFault(ib.ip, ib.inst, ib.seq, WuqingExc.CFXESC.U, ib.ip)
++        raiseCurrentFault(ib.ip, ib.inst, ib.seq, WuqingExc.CFXESC.U, ib.inst)
 +      }
 +    }.elsewhen(ib.cfx === WuqingCfx.CFX2RC.U) {
 +      cfxAddrEn := true.B
@@ -386,7 +424,7 @@ index 0000000..8f1cfe2
 +      when(io.cfxPermDenied) {
 +        raiseFault(ib.ip, ib.inst, ib.seq, WuqingExc.CFXPERM.U, ib.ip)
 +      }.elsewhen(!io.cfxWriteOk) {
-+        raiseFault(ib.ip, ib.inst, ib.seq, WuqingExc.CFXREG.U, ib.ip)
++        raiseFault(ib.ip, ib.inst, ib.seq, WuqingExc.CFXREG.U, ib.inst)
 +      }.otherwise {
 +        cfxWEn := true.B
 +        finish(baseResult(ib.ip, ib.inst, ib.seq))
@@ -409,7 +447,7 @@ index 0000000..8f1cfe2
 +        state := WuqingMemState.MEM.U
 +      }.otherwise {
 +        finish(baseResult(ib.ip, ib.inst, ib.seq))
-+        startPush(entry(WuqingRegGrp.RD.U, ib.dst0, 1.U), WuqingMemState.IDLE.U)
++        startPush(entry(WuqingRegGrp.RD.U, ib.dst0, 1.U, ib.seq), WuqingMemState.IDLE.U)
 +      }
 +    }.elsewhen(ib.rasOp === WuqingRasOp.SPILLPUSH.U) {
 +      cur := ib
@@ -441,10 +479,10 @@ index 0000000..8f1cfe2
 +      finish(r)
 +      when(ib.wbEn) {
 +        when(ib.wbCnt === 2.U) {
-+          startPush(entry(ib.dst0Grp, ib.dst0, ib.res0), WuqingMemState.IDLE.U,
-+            Some(entry(ib.dst1Grp, ib.dst1, ib.res1)))
++          startPush(entry(ib.dst0Grp, ib.dst0, ib.res0, ib.seq), WuqingMemState.IDLE.U,
++            Some(entry(ib.dst1Grp, ib.dst1, ib.res1, ib.seq)))
 +        }.otherwise {
-+          startPush(entry(ib.dst0Grp, ib.dst0, ib.res0), WuqingMemState.IDLE.U)
++          startPush(entry(ib.dst0Grp, ib.dst0, ib.res0, ib.seq), WuqingMemState.IDLE.U)
 +        }
 +      }.otherwise {
 +        done()
@@ -478,7 +516,7 @@ index 0000000..8f1cfe2
 +    auxGrp := cur.srcGrp
 +    auxIdx := cur.srcIdx + blkIdx
 +    val last = blkIdx === (cur.blkCount - 1.U)
-+    startPush(entry(cur.dst0Grp, cur.dst0 + blkIdx, io.auxData),
++    startPush(entry(cur.dst0Grp, cur.dst0 + blkIdx, auxVal, cur.seq),
 +      Mux(last, WuqingMemState.IDLE.U, WuqingMemState.COPY.U))
 +    blkIdx := blkIdx + 1.U
 +  }
@@ -488,10 +526,10 @@ index 0000000..8f1cfe2
 +    auxGrp := cur.srcGrp
 +    auxIdx := cur.srcIdx + blkIdx
 +    classifier.io.isFo := cur.opWidth === 3.U
-+    classifier.io.in := io.auxData
++    classifier.io.in := auxVal
 +    val last = blkIdx === (cur.blkCount - 1.U)
 +    startPush(entry(WuqingRegGrp.RD.U, cur.dst0 + blkIdx,
-+      classifier.io.out.pad(64)),
++      classifier.io.out.pad(64), cur.seq),
 +      Mux(last, WuqingMemState.IDLE.U, WuqingMemState.CLASSIFY.U))
 +    blkIdx := blkIdx + 1.U
 +  }
@@ -537,10 +575,14 @@ index 0000000..8f1cfe2
 +      when(cnt === 0.U) {
 +        raiseFault(cur.ip, cur.inst, cur.seq, WuqingExc.RASUF.U, 0.U)
 +      }.otherwise {
++        // `spec/SimRISC-00 §2.4.2 D4b`: count == 1 consumes the entry (return
++        // address = its low 48, `MRPTR += 8`, `RACNT` stays 0); count > 1
++        // pushes the entry back as the top with the count decremented.
 +        val r = baseResult(cur.ip, cur.inst, cur.seq)
-+        r.rasOp := WuqingRasOp.SETTOP.U
-+        r.rasData := Mux(cnt === 1.U, v, v - (1.U << 48))
-+        r.setRacnt := true.B
++        val pushBack = cnt =/= 1.U
++        r.rasOp := Mux(pushBack, WuqingRasOp.SETTOP.U, WuqingRasOp.NONE.U)
++        r.rasData := v - (1.U << 48)
++        r.setRacnt := pushBack
 +        r.racnt := 1.U
 +        r.setMrptr := true.B
 +        r.mrptr := (io.mrptr + 8.U).pad(48)
@@ -558,7 +600,7 @@ index 0000000..8f1cfe2
 +      resvAddr := reqAddr
 +      resvWidth := cur.memSize
 +      finish(baseResult(cur.ip, cur.inst, cur.seq))
-+      startPush(entry(cur.dst0Grp, cur.dst0, merged), WuqingMemState.IDLE.U)
++      startPush(entry(cur.dst0Grp, cur.dst0, merged, cur.seq), WuqingMemState.IDLE.U)
 +    }.elsewhen(isLoad) {
 +      val signedLoad = cur.inst(26, 24) >= 3.U && cur.inst(26, 24) <= 5.U
 +      val v = loadValue(io.memResp.bits.rdata, off, cur.memSize, signedLoad)
@@ -566,11 +608,11 @@ index 0000000..8f1cfe2
 +      val m = widthMask(cur.memSize)
 +      val data = Mux(narrowRf, (io.auxData & ~m) | (v & m), v)
 +      finish(baseResult(cur.ip, cur.inst, cur.seq))
-+      startPush(entry(cur.dst0Grp, cur.dst0, data), WuqingMemState.IDLE.U)
++      startPush(entry(cur.dst0Grp, cur.dst0, data, cur.seq), WuqingMemState.IDLE.U)
 +    }.otherwise {
 +      finish(baseResult(cur.ip, cur.inst, cur.seq))
 +      when(cur.mem === WuqingMem.SC.U) {
-+        startPush(entry(WuqingRegGrp.RD.U, cur.dst0, 0.U), WuqingMemState.IDLE.U)
++        startPush(entry(WuqingRegGrp.RD.U, cur.dst0, 0.U, cur.seq), WuqingMemState.IDLE.U)
 +      }.otherwise {
 +        done()
 +      }
@@ -603,7 +645,7 @@ index 0000000..8f1cfe2
 +      reqBits.we := store
 +      reqBits.size := cur.memSize
 +      reqBits.addr := ea
-+      reqBits.wdata := io.auxData
++      reqBits.wdata := auxVal
 +    }
 +  }
 +
@@ -642,7 +684,7 @@ index 0000000..8f1cfe2
 +        val m = widthMask(cur.memSize)
 +        val data = Mux(narrowRf, (io.auxData & ~m) | (v & m), v)
 +        when(last) { finish(baseResult(cur.ip, cur.inst, cur.seq)) }
-+        startPush(entry(cur.dst0Grp, cur.dst0 + blkIdx, data),
++        startPush(entry(cur.dst0Grp, cur.dst0 + blkIdx, data, cur.seq),
 +          Mux(last, WuqingMemState.IDLE.U, WuqingMemState.BLK.U))
 +        blkIdx := blkIdx + 1.U
 +      }

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala
 new file mode 100644
-index 0000000..9b6e119
+index 0000000..6f1a557
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala
-@@ -0,0 +1,160 @@
+@@ -0,0 +1,186 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` instruction decode (m21-chipyard-028).
@@ -42,6 +42,9 @@ index 0000000..9b6e119
 +  val dec = UInt(9.W)
 +  /** No table row matched: ILLI (`spec/SimRISC-00`「非法指令」). */
 +  val ill = Bool()
++  /** No table row matched *and* the QFC/sub-table cell is blank: UNDI
++    * (`spec/SimRISC-00`「保留编码（UNDI）」; a defined cell is ILLI). */
++  val undi = Bool()
 +  val alu = UInt(6.W)
 +  /** 0 = byte, 1 = wyde, 2 = tetra, 3 = octa. */
 +  val opWidth = UInt(2.W)
@@ -105,6 +108,29 @@ index 0000000..9b6e119
 +
 +    ctrl.dec := Mux(none, illegal.U(9.W), Mux1H(hits, idx))
 +    ctrl.ill := none
++    // Reserved-cell bitmap, identical to the wuming decoder and derived from
++    // `contracts/opcodes.yaml`: a word with no row is UNDI only when its
++    // QFC opcode cell or sub-table cell is blank; a defined cell that this
++    // table does not implement is ILLI.
++    val opc = inst(31, 24)
++    def cellDefined(rows: Seq[Int]): Bool =
++      VecInit(rows.map(_.U(8.W)))(ha(5, 3))(ha(2, 0))
++    val subDefined = MuxLookup(opc, false.B)(Seq(
++      0x40.U -> cellDefined(Seq(0x00, 0x1f, 0x0f, 0x0f, 0x03, 0x7f, 0x7f, 0x7f)),
++      0x41.U -> cellDefined(Seq(0x00, 0x10, 0x0f, 0x0f, 0x03, 0x0f, 0x03, 0x0f)),
++      0x42.U -> cellDefined(Seq(0x00, 0x10, 0x0f, 0x0f, 0x03, 0x0f, 0x03, 0x0f)),
++      0x43.U -> cellDefined(Seq(0x00, 0x10, 0x0f, 0x0f, 0x03, 0x0f, 0x03, 0x0f)),
++      0x44.U -> cellDefined(Seq(0x4b, 0x4b, 0xff, 0xff, 0xc3, 0xc3, 0xff, 0xff)),
++      0x47.U -> cellDefined(Seq(0xff, 0x0f, 0xff, 0x0f, 0xe4, 0x00, 0x00, 0x00))))
++    def opcDefined(o: UInt): Bool =
++      (o >= 0x10.U && o <= 0x1a.U) ||
++      (o >= 0x20.U && o <= 0x32.U) || (o >= 0x38.U && o <= 0x3f.U) ||
++      (o >= 0x40.U && o <= 0x4f.U) ||
++      (o >= 0x50.U && o <= 0x56.U) || (o >= 0x59.U && o <= 0x5f.U) ||
++      (o >= 0x60.U && o <= 0x6f.U) || (o >= 0x70.U && o <= 0x76.U) ||
++      (o >= 0x79.U && o <= 0x7b.U) || o === 0x7e.U || o === 0x7f.U
++    ctrl.undi := none && (!opcDefined(opc) ||
++      ((opc >= 0x40.U && opc <= 0x47.U) && !subDefined))
 +    ctrl.alu := Mux(none, 0.U, pick(_.alu.U(6.W)))
 +    ctrl.opWidth := Mux(none, 3.U, pick(_.width.U(2.W)))
 +    ctrl.signed := pickBool(_.signed)

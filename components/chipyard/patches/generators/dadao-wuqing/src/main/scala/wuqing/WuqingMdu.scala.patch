@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
 new file mode 100644
-index 0000000..0c74df5
+index 0000000..8441ad7
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
-@@ -0,0 +1,796 @@
+@@ -0,0 +1,856 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` multi-cycle unit block + scoreboard (m21-chipyard-030),
@@ -44,6 +44,7 @@ index 0000000..0c74df5
 +
 +import chisel3._
 +import chisel3.util._
++import freechips.rocketchip.util.PlusArg
 +import wuming.common._
 +
 +/** Program-order tag helpers for the precise-redirect kill boundary.
@@ -168,9 +169,9 @@ index 0000000..0c74df5
 +      case "ut2ft" => r(WuqingFpOp.I2F, ftMask = true, cvt = 4, rounded = true)
 +      case "uo2ft" => r(WuqingFpOp.I2F, ftMask = true, cvt = 5, rounded = true)
 +      case "it2fo" => r(WuqingFpOp.I2F, signedOp = true, cvt = 6, exact = true)
-+      case "io2fo" => r(WuqingFpOp.I2F, signedOp = true, cvt = 7, exact = true)
++      case "io2fo" => r(WuqingFpOp.I2F, signedOp = true, cvt = 7, rounded = true)
 +      case "ut2fo" => r(WuqingFpOp.I2F, cvt = 6, exact = true)
-+      case "uo2fo" => r(WuqingFpOp.I2F, cvt = 7, exact = true)
++      case "uo2fo" => r(WuqingFpOp.I2F, cvt = 7, rounded = true)
 +      case other =>
 +        throw new IllegalArgumentException(
 +          s"WuqingFpDecode: unhandled FP mnemonic $other")
@@ -435,18 +436,54 @@ index 0000000..0c74df5
 +  val fpLat = Mux(ib.isFo, fpDivFo.U(8.W), fpDivFt.U(8.W))
 +
 +  imul.io.start := issueFire && isMul
-+  imul.io.wide := ib.wide
-+  imul.io.signed := ib.signedOp
-+  imul.io.opWidth := ib.opWidth
-+  imul.io.a := ib.a
-+  imul.io.b := ib.b
++  // `WumingMul`/`WumingDiv` latch their operands and flags at `start` but keep
++  // using `io.opWidth` *live* for the result's width mask / sign extension, so
++  // the bit width must stay stable until the unit reports `done`.  Driving it
++  // from the (possibly already moved-on) issue port made a running operation
++  // finish under the *next* instruction's width (`m21-chipyard-031`: `div.ub`
++  // by zero returned the 16-bit mask).
++  val mulOpW = RegInit(0.U(2.W))
++  val divOpW = RegInit(0.U(2.W))
++  val mulA = RegInit(0.U(64.W))
++  val mulB = RegInit(0.U(64.W))
++  val mulS = RegInit(false.B)
++  val mulW = RegInit(false.B)
++  val divA = RegInit(0.U(64.W))
++  val divB = RegInit(0.U(64.W))
++  val divS = RegInit(false.B)
++  val divR = RegInit(false.B)
++  when(issueFire && isMul) {
++    mulOpW := ib.opWidth
++    mulA := ib.a
++    mulB := ib.b
++    mulS := ib.signedOp
++    mulW := ib.wide
++  }
++  when(issueFire && isDiv) {
++    divOpW := ib.opWidth
++    divA := ib.a
++    divB := ib.b
++    divS := ib.signedOp
++    divR := ib.alu === WuqingAlu.REM.U
++  }
++  imul.io.opWidth := Mux(mulPend, mulOpW, ib.opWidth)
++  imul.io.a := Mux(mulPend, mulA, ib.a)
++  imul.io.b := Mux(mulPend, mulB, ib.b)
++  imul.io.signed := Mux(mulPend, mulS, ib.signedOp)
++  imul.io.wide := Mux(mulPend, mulW, ib.wide)
 +
 +  idiv.io.start := issueFire && isDiv
-+  idiv.io.opWidth := ib.opWidth
-+  idiv.io.signed := ib.signedOp
-+  idiv.io.rem := ib.alu === WuqingAlu.REM.U
-+  idiv.io.a := ib.a
-+  idiv.io.b := ib.b
++  when(PlusArg("trace-dbg", 0, "wuqing div start debug", width = 1) === 1.U &&
++    issueFire && isDiv) {
++    printf(p"WuqingDivStart: a=0x${Hexadecimal(ib.a)} b=0x${Hexadecimal(ib.b)} " +
++      p"opW=${ib.opWidth} rem=${ib.alu === WuqingAlu.REM.U} " +
++      p"divPend=${divPend} seq=${ib.seq}\n")
++  }
++  idiv.io.opWidth := Mux(divPend, divOpW, ib.opWidth)
++  idiv.io.signed := Mux(divPend, divS, ib.signedOp)
++  idiv.io.rem := Mux(divPend, divR, ib.alu === WuqingAlu.REM.U)
++  idiv.io.a := Mux(divPend, divA, ib.a)
++  idiv.io.b := Mux(divPend, divB, ib.b)
 +
 +  // ---- FP unit launches ----------------------------------------------------
 +  val fpAddOp = ib.fpOp === WuqingFpOp.ADD.U || ib.fpOp === WuqingFpOp.SUB.U
@@ -746,29 +783,52 @@ index 0000000..0c74df5
 +  val fpReady = fpDone && !fpKilled
 +  val anyReady = mulReady || divReady || fpReady
 +
++  // The push can happen in the very cycle the unit reports `done` (the fixed
++  // `*Latency` countdown and the unit's own `width`-cycle done coincide).  The
++  // captured registers only hold the value from the *next* cycle, so the entry
++  // takes the live result when it has not been captured yet
++  // (`m21-chipyard-031`: `div.st INT_MIN/-1` and the narrow `mul.*` forms wrote
++  // a stale zero).
++  val mulLoV = Mux(mulCaptured, mulLo, imul.io.lo)
++  val mulHiV = Mux(mulCaptured, mulHi, imul.io.hi)
 +  val mulEntry = Wire(new WuqingWbEntry)
 +  val mulPushDst1 = mulWide && !mulPushHi
 +  mulEntry.grp := Mux(mulPushDst1, mulDst1Grp, mulDst0Grp)
 +  mulEntry.idx := Mux(mulPushDst1, mulDst1, mulDst0)
-+  mulEntry.data := Mux(mulPushDst1, mulLo, Mux(mulWide, mulHi, mulLo))
++  mulEntry.data := Mux(mulPushDst1, mulLoV, Mux(mulWide, mulHiV, mulLoV))
++  mulEntry.tag := mulSeq
 +
++  val divResultV = Mux(divCaptured, divResult, idiv.io.result)
 +  val divEntry = Wire(new WuqingWbEntry)
 +  divEntry.grp := divDst0Grp
 +  divEntry.idx := divDst0
-+  divEntry.data := divResult
++  divEntry.data := divResultV
++  divEntry.tag := divSeq
 +
++  val fpLiveOut = Mux(fpShallowR, fpShallowOut, fpStartedOut)
++  val fpLiveFlags = Mux(fpShallowR, fpShallowFlags, fpStartedFlags)
++  val fpResultV = Mux(fpCaptured, fpResult, fpLiveOut)
 +  val fpEntry = Wire(new WuqingWbEntry)
 +  fpEntry.grp := fpDst0Grp
 +  fpEntry.idx := fpDst0
 +  fpEntry.data := Mux(fpFtMask,
-+    Cat(fpDstOld(63, 32), fpResult(31, 0)), fpResult)
++    Cat(fpDstOld(63, 32), fpResultV(31, 0)), fpResultV)
++  fpEntry.tag := fpSeq
 +
 +  io.wbqPush.valid := anyReady
 +  io.wbqPush.bits := Mux(fpReady, fpEntry, Mux(divReady, divEntry, mulEntry))
 +  val pushFire = io.wbqPush.valid && io.wbqPush.ready
++  private val pushDbg = PlusArg("trace-dbg", 0, "wuqing mdu push debug", width = 1) === 1.U
++  when(pushDbg && pushFire) {
++    printf(p"WuqingMduPush: fp=${fpReady} div=${divReady} mul=${mulReady} " +
++      p"divCap=${divCaptured} raw=0x${Hexadecimal(idiv.io.result)} " +
++      p"out=0x${Hexadecimal(Mux(fpReady, fpEntry.data, Mux(divReady, divEntry.data, mulEntry.data)))} " +
++      p"seq=${Mux(fpReady, fpSeq, Mux(divReady, divSeq, mulSeq))} " +
++      p"opW=${Mux(fpReady, 0.U, Mux(divReady, divDst0, mulDst0))}\n")
++  }
 +
 +  io.fcsrWe := fpReady && pushFire
-+  io.fflags := fpFlagsReg
++  io.fflags := Mux(fpCaptured, fpFlagsReg, fpLiveFlags)
 +
 +  io.retired := false.B
 +  when(pushFire) {

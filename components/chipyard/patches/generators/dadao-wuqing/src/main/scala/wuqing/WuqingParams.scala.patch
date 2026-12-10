@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
 new file mode 100644
-index 0000000..a5da5f7
+index 0000000..d0bc8eb
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
-@@ -0,0 +1,339 @@
+@@ -0,0 +1,346 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" core parameters (m21-chipyard-027).
@@ -127,6 +127,13 @@ index 0000000..a5da5f7
 +  /** Physical-memory window for a translating machine; Tiny has none. */
 +  paRamBase: Option[BigInt] = None,
 +  paRamSize: Option[BigInt] = None,
++  // ---- simulation-only observability (m21-chipyard-031) -------------------
++  /** Compile in the per-instruction field trace (`pc/insn/dst/val/exc`,
++    * `idl/docs/trace-format.md`): a shadow register file, a shadow RAS and the
++    * trace printfs.  Production configs keep this false, so no shadow state
++    * exists in the FPGA flow; the trace build prints only with
++    * `+trace-field=1`. */
++  traceField: Boolean = false,
 +  // ---- tile basics ---------------------------------------------------------
 +  xLen: Int = 64,
 +  retireWidth: Int = 1,

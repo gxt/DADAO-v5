@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..2d6c07c
+index 0000000..f9ce9df
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,456 @@
+@@ -0,0 +1,751 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core (m21-chipyard-027 skeleton,
@@ -173,10 +173,29 @@ index 0000000..2d6c07c
 +  mdu.io.sbQ1Idx := id.io.sbQ1Idx
 +  mdu.io.sbQ2Grp := id.io.sbQ2Grp
 +  mdu.io.sbQ2Idx := id.io.sbQ2Idx
-+  id.io.sbBusy := mdu.io.sbBusy
 +  id.io.auxGrp := mem.io.auxGrp
 +  id.io.auxIdx := mem.io.auxIdx
 +  mem.io.auxData := id.io.auxData
++
++  // ---- §5.3 normal-instruction destination scoreboard ---------------------
++  // The WB->ID bypass only makes a write visible in the cycle it drains; every
++  // other producer is older than the ID instruction but not yet in the register
++  // file, so its destination must read busy and the consumer stalls in ID.
++  // Bits are set when the instruction leaves ID and cleared by the write-back
++  // drain (write-back queue pop / RAS write); a redirected (killed) instruction
++  // clears its own bits so a leak cannot deadlock the ID.
++  val nbusy = RegInit(VecInit(Seq.fill(4)(VecInit(Seq.fill(64)(false.B)))))
++  // Owner tag per busy bit: a write-back drain clears the bit only when it
++  // belongs to the *newest* writer of that register.  Drains arrive in issue
++  // order, so an older writer's drain must not release a younger writer's bit.
++  val ntag = RegInit(VecInit(Seq.fill(4)(VecInit(Seq.fill(64)(0.U(32.W))))))
++  val idBusyCtrl = id.io.outCtrl
++  val idBlkCount = id.io.outImm(5, 0)
++  val idBlockDst = idBusyCtrl.mem === WuqingMem.BLOCKLOAD.U ||
++    (idBusyCtrl.alu === WuqingAlu.PASS.U &&
++      idBusyCtrl.immKind === WuqingImm.IMMU6.U) ||
++    idBusyCtrl.alu === WuqingAlu.FCLASS.U
++
 +
 +  // ---- id2ex register ----------------------------------------------------
 +  val id2exValid = RegInit(false.B)
@@ -192,8 +211,24 @@ index 0000000..2d6c07c
 +
 +  val idFire = id.io.outValid && id.io.outReady
 +  val mcFire = ex.io.in.fire && ex.io.sbSet
++  // WAW interlock: a second in-flight writer of the same register would make
++  // the per-register busy bit ambiguous (which writer owns it), so the younger
++  // writer waits for the older write to drain.
++  // `lr`'s architectural destination is its `srcAIdx` (the table's `dst0` is a
++  // dummy, the value is even read back as a source for the narrow merge), so
++  // booking/checking the dummy bit let a following consumer read the stale
++  // register (`sc.t.nn rd5, rd2` sampled the value before the `lr` wrote rd2).
++  val idWrDst0 = Mux(idBusyCtrl.mem === WuqingMem.LR.U,
++    idBusyCtrl.srcAIdx, idBusyCtrl.dst0)
++  val dstBusy = idBusyCtrl.wbEn && (
++    nbusy(idBusyCtrl.dst0Grp)(idWrDst0) ||
++      (idBusyCtrl.wbCnt === 2.U && nbusy(idBusyCtrl.dst1Grp)(idBusyCtrl.dst1)))
++  // `RACNT`/`MRPTR` are read in EX (call/ret) and written through the
++  // write-back queue; hold issue while an RA write is still in flight so the
++  // next `call`/`ret` sees the architectural `ra0`.
++  val raBusy = nbusy(WuqingRegGrp.RA.U).asUInt.orR
 +  id.io.outReady := (!id2exValid || ex.io.in.ready) && !exRedirect &&
-+    !wbRedirect && !redirectPending && !mcFire
++    !wbRedirect && !redirectPending && !mcFire && !dstBusy && !raBusy
 +  id.io.flush := exRedirect || wbRedirect || mem.io.flushYoung
 +  when(exRedirect || wbRedirect || mem.io.flushYoung) {
 +    id2exValid := false.B
@@ -273,6 +308,85 @@ index 0000000..2d6c07c
 +  // WB is always older than the MEM instruction in the same cycle, so the
 +  // older (smaller modular distance) boundary is the WB one when both redirect.
 +  mdu.io.killSeq := Mux(killFromWb, wbSeq, memSeq)
++
++  // Drain clear first, then the issue set: when the same register is written by
++  // two in-flight instructions, the younger (latest) writer's bit must win.
++  when(wb.io.rfWe && ntag(wb.io.rfGrp)(wb.io.rfIdx) === wb.io.popTag) {
++    nbusy(wb.io.rfGrp)(wb.io.rfIdx) := false.B
++  }
++  when(ras.io.wEn &&
++    ntag(WuqingRegGrp.RA.U)(ras.io.wIdx) === wb.io.popTag) {
++    nbusy(WuqingRegGrp.RA.U)(ras.io.wIdx) := false.B
++  }
++  // EX-exit release for a write the decoder booked but EX suppressed.  A
++  // conditional write (`cs.*`) whose condition is false never reaches WB, so
++  // the bit ID set would never clear and the next consumer of that register
++  // would stall forever (m21-chipyard-031: `cs.eq rd3,[...]` false left rd3
++  // busy and `st.o rd3,[rb30,0]` hung).  The owner tag makes the release
++  // exact; a later writer's bit is never touched.  Memory-class instructions
++  // also leave EX with `wbEn` false but *do* write through MEM/WB (a bare
++  // `!wbEn` release here cleared the `ld.o` destination of the boot ROM's
++  // hmon copy loop one cycle before the load wrote it, corrupting the copy),
++  // so the release is restricted to the CND class, whose only suppression
++  // reason is the false condition.  `rrrr` clears both destinations.
++  // This block is placed *before* the ID booking below: when a younger block
++  // writer sets the same bit in the same cycle (`dstBusy` only inspects the
++  // block's start slot), Chisel's last-connect rule must let the writer win,
++  // exactly like the per-register tag invariant promises.
++  val exOut = mem.io.in.bits
++  when(mem.io.in.fire && !exOut.wbEn && exOut.alu === WuqingAlu.CND.U) {
++    when(ntag(exOut.dst0Grp)(exOut.dst0) === exOut.seq) {
++      nbusy(exOut.dst0Grp)(exOut.dst0) := false.B
++    }
++    when(exOut.wbCnt === 2.U &&
++      ntag(exOut.dst1Grp)(exOut.dst1) === exOut.seq) {
++      nbusy(exOut.dst1Grp)(exOut.dst1) := false.B
++    }
++  }
++  // A destination in the 0 slot of a bank that discards it (`rd0`, `rb0`)
++  // never reaches the write port, so booking a busy bit would leave it set
++  // forever (`cfx2rd ..., rd0` deadlocked the next reader of rd0).
++  def droppedDst(grp: UInt, idx: UInt): Bool =
++    (grp === WuqingRegGrp.RD.U || grp === WuqingRegGrp.RB.U) && idx === 0.U
++  when(idFire && idBusyCtrl.wbEn) {
++    when(idBlockDst) {
++      for (i <- 0 until 64) {
++        when(idBlkCount =/= 0.U && i.U >= idBusyCtrl.dst0 &&
++          i.U < (idBusyCtrl.dst0 +& idBlkCount) &&
++          !droppedDst(idBusyCtrl.dst0Grp, i.U)) {
++          nbusy(idBusyCtrl.dst0Grp)(i) := true.B
++          ntag(idBusyCtrl.dst0Grp)(i) := seqReg
++        }
++      }
++    }.otherwise {
++      when(!droppedDst(idBusyCtrl.dst0Grp, idWrDst0)) {
++        nbusy(idBusyCtrl.dst0Grp)(idWrDst0) := true.B
++        ntag(idBusyCtrl.dst0Grp)(idWrDst0) := seqReg
++      }
++      when(idBusyCtrl.wbCnt === 2.U &&
++        !droppedDst(idBusyCtrl.dst1Grp, idBusyCtrl.dst1)) {
++        nbusy(idBusyCtrl.dst1Grp)(idBusyCtrl.dst1) := true.B
++        ntag(idBusyCtrl.dst1Grp)(idBusyCtrl.dst1) := seqReg
++      }
++    }
++  }
++  // A redirect empties the pipeline: the redirecting instruction and every
++  // younger one is killed, and a killed instruction never pushes its write, so
++  // its bit must go too — otherwise the ID stalls forever (m21-chipyard-031:
++  // every image with a `trap`/fault/`escape` hung after a few hundred
++  // retirements).  Older writes still in the queue land within `wbqDepth`
++  // cycles, before the re-fetched instruction reaches ID (>= 4 cycle penalty).
++  when(exRedirect || wbRedirect || mem.io.flushYoung) {
++    for (g <- 0 until 4) {
++      for (i <- 0 until 64) { nbusy(g)(i) := false.B }
++    }
++  }
++
++
++  id.io.sbBusy := Cat(
++    mdu.io.sbBusy(2) || nbusy(id.io.sbQ2Grp)(id.io.sbQ2Idx),
++    mdu.io.sbBusy(1) || nbusy(id.io.sbQ1Grp)(id.io.sbQ1Idx),
++    mdu.io.sbBusy(0) || nbusy(id.io.sbQ0Grp)(id.io.sbQ0Idx))
 +
 +  // ---- Gewu --------------------------------------------------------------
 +  // The single register port is shared: ID reads for `cfx2rd`; MEM owns it for
@@ -436,8 +550,10 @@ index 0000000..2d6c07c
 +  when(haltOnExc && wb.io.commit && wb.io.in.bits.exc =/= 0.U) {
 +    haltExc := true.B
 +  }
-+  io.halted := (frontend.io.excValid && frontend.io.fill === 0.U &&
-+    !ibuf.io.out.valid && mdu.io.idle) || haltExc
++  // A fetch fault is delivered to ID as a precise exception entry (see
++  // `WuqingFrontend`), so the core no longer stops here: the trap redirect
++  // runs the handler.  `halt-exc` remains a simulation-only debug stop.
++  io.halted := haltExc
 +  io.semi.req := 0.U.asTypeOf(new WumingSemiReq)
 +
 +  // ---- simulation traces -------------------------------------------------
@@ -458,5 +574,184 @@ index 0000000..2d6c07c
 +      p"size=${mem.io.memReq.bits.size} " +
 +      p"addr=0x${Hexadecimal(mem.io.memReq.bits.addr)} " +
 +      p"data=0x${Hexadecimal(mem.io.memReq.bits.wdata)}\n")
++  }
++
++  // ---- m21-chipyard-031: simulation-only per-instruction field trace ------
++  // `pc`/`insn` at retirement, `dst`/`val` from the write events (only
++  // value-changing writes are printed), `exc` from the Gewu exception frame
++  // MEM raises.  The field projection is `idl/docs/trace-format.md`; `id`/`mn`
++  // are decoded offline from `insn` with `contracts/opcodes.yaml`.
++  //
++  // Compiled only into `wuqing.WuqingTinyTraceConfig` (`params.traceField`) and
++  // printed only with `+trace-field=1`.  A simulation-only shadow register file
++  // and a shadow RAS receive exactly the same writes, so the pre-write value is
++  // read without touching the functional state.  Every write line carries the
++  // writing instruction's `seq`: a multi-cycle unit's result drains from the
++  // write-back queue after the instruction retires, so the record is assembled
++  // by tag (the offline producer), not by print adjacency.
++  if (params.traceField) {
++    val traceOn = PlusArg("trace-field", 0,
++      "WuqingCore per-instruction field trace", width = 1) === 1.U
++    // Cycle stamp for the structural-timing report (`idl/docs/trace-format.md`
++    // §4: `cycle` is report-only and never compared).
++    val traceCycles = RegInit(0.U(64.W))
++    traceCycles := traceCycles + 1.U
++
++    // Shadow register file: same write port as the ID's banked array.
++    val rfTrace = Module(new WuqingRegFile)
++    rfTrace.io.wEn := wb.io.rfWe
++    rfTrace.io.wGrp := wb.io.rfGrp
++    rfTrace.io.wIdx := wb.io.rfIdx
++    rfTrace.io.wData := wb.io.rfData
++    rfTrace.io.rdR0Idx := 0.U
++    rfTrace.io.rdR1Idx := 0.U
++    rfTrace.io.rbR0Idx := 0.U
++    rfTrace.io.rbR1Idx := 0.U
++    rfTrace.io.rfR0Idx := 0.U
++    rfTrace.io.rfR1Idx := 0.U
++    rfTrace.io.zGrp := 0.U
++    rfTrace.io.zIdx := 0.U
++    // The auxiliary read port exposes the pre-write value of the index being
++    // written this cycle.
++    rfTrace.io.xGrp := wb.io.rfGrp
++    rfTrace.io.xIdx := wb.io.rfIdx
++
++    def traceWrite(tag: UInt, bank: String, en: Bool, idx: UInt,
++                   oldValue: UInt, newValue: UInt): Unit = {
++      when(traceOn && en && oldValue =/= newValue) {
++        printf(p"WuqingCore: trace-wr seq=${tag} bank=" + bank +
++          p" idx=${idx} old=0x${Hexadecimal(oldValue)} val=0x${Hexadecimal(newValue)}\n")
++      }
++    }
++
++    // `rd0`/`rb0` writes are dropped by WB; `rf0` is the FCSR (handled below).
++    val wbPopTag = wb.io.popTag
++    traceWrite(wbPopTag, "rd",
++      wb.io.rfWe && wb.io.rfGrp === 0.U && wb.io.rfIdx =/= 0.U,
++      wb.io.rfIdx, rfTrace.io.xData, wb.io.rfData)
++    traceWrite(wbPopTag, "rb",
++      wb.io.rfWe && wb.io.rfGrp === 1.U && wb.io.rfIdx =/= 0.U,
++      wb.io.rfIdx, rfTrace.io.xData, wb.io.rfData)
++    // `rf` writes are byte-masked by the WB unit already (`rfData` is final).
++    traceWrite(wbPopTag, "rf",
++      wb.io.rfWe && wb.io.rfGrp === 3.U && wb.io.rfIdx =/= 0.U,
++      wb.io.rfIdx, rfTrace.io.xData, wb.io.rfData)
++
++    // FCSR (`rf0`) changes on a queued explicit write or on an FP result's
++    // accrued flags.  Same priority as the state update above.
++    val fcsrNext = Mux(wb.io.fcsrWe, wb.io.fcsrData,
++      Mux(mdu.io.fcsrWe,
++        ((fcsr & ~0x1f.U(64.W)) | (fcsr(4, 0) | mdu.io.fflags).pad(64)),
++        fcsr))
++    val fcsrTag = Mux(wb.io.fcsrWe, wbPopTag, mdu.io.wbqPush.bits.tag)
++    when(traceOn && fcsrNext =/= fcsr) {
++      printf(p"WuqingCore: trace-wr seq=${fcsrTag} bank=rf idx=0 " +
++        p"old=0x${Hexadecimal(fcsr)} val=0x${Hexadecimal(fcsrNext)}\n")
++    }
++
++    // Return-address stack: the logical view shifts with the hidden top
++    // pointer, so the trace compares every logical slot before/after a RAS
++    // event (`spec/SimRISC-00 §2.4.3`), exactly like `ra0..ra63`.
++    val rasTrace = Module(new WuqingRas)
++    rasTrace.io.r0Idx := 0.U
++    rasTrace.io.r1Idx := 0.U
++    rasTrace.io.push := ras.io.push
++    rasTrace.io.pushData := ras.io.pushData
++    rasTrace.io.pop := ras.io.pop
++    rasTrace.io.foldInc := ras.io.foldInc
++    rasTrace.io.foldDec := ras.io.foldDec
++    rasTrace.io.setTop := ras.io.setTop
++    rasTrace.io.setTopData := ras.io.setTopData
++    rasTrace.io.wEn := ras.io.wEn
++    rasTrace.io.wIdx := ras.io.wIdx
++    rasTrace.io.wData := ras.io.wData
++    rasTrace.io.setRacnt := ras.io.setRacnt
++    rasTrace.io.racntIn := ras.io.racntIn
++    rasTrace.io.setMrptr := ras.io.setMrptr
++    rasTrace.io.mrptrIn := ras.io.mrptrIn
++    // `setRacnt`/`setMrptr` cover the `D4b` MemRAS consume, which only advances
++    // `MRPTR` (no push/pop/SETTOP).
++    val raEv = ras.io.push || ras.io.pop || ras.io.foldInc || ras.io.foldDec ||
++      ras.io.setTop || ras.io.wEn || ras.io.setRacnt || ras.io.setMrptr
++    // A queued `raN` write belongs to its instruction; a RAS pointer movement
++    // belongs to the instruction committing at WB.
++    val raEvTag = Mux(ras.io.wEn, wb.io.popTag, wb.io.in.bits.seq)
++    val raEvD = RegNext(raEv, false.B)
++    val raTagD = RegNext(raEvTag, 0.U)
++    val raOldD = RegNext(rasTrace.io.dumpRa,
++      VecInit(Seq.fill(64)(0.U(64.W))))
++    val ra0OldD = RegNext(rasTrace.io.ra0, 0.U(64.W))
++    when(traceOn && raEvD) {
++      for (i <- 1 until 64) {
++        val o = raOldD(i)
++        val n = rasTrace.io.dumpRa(i)
++        when(o =/= n) {
++          printf(p"WuqingCore: trace-wr seq=${raTagD} bank=ra idx=${i.U} " +
++            p"old=0x${Hexadecimal(o)} val=0x${Hexadecimal(n)}\n")
++        }
++      }
++      when(ra0OldD =/= rasTrace.io.ra0) {
++        printf(p"WuqingCore: trace-wr seq=${raTagD} bank=ra idx=0 " +
++          p"old=0x${Hexadecimal(ra0OldD)} val=0x${Hexadecimal(rasTrace.io.ra0)}\n")
++      }
++    }
++
++    // Exception frame latch: MEM raises it, the faulting instruction commits at
++    // WB a few cycles later.  The target cfx is resolved the same way the
++    // Gewu entry is (`targetSel` 2 = explicit cfx, 1 = current, 0 = monitor).
++    val excValidR = RegInit(false.B)
++    val excSeqR = RegInit(0.U(32.W))
++    val excCfxR = RegInit(0.U(6.W))
++    val excCauseR = RegInit(0.U(64.W))
++    val excIpR = RegInit(0.U(64.W))
++    val excInfoR = RegInit(0.U(64.W))
++    when(mem.io.excpValid) {
++      excValidR := true.B
++      excSeqR := mem.io.curSeq
++      excCfxR := Mux(mem.io.excpTargetSel === 2.U, mem.io.excpTargetHa,
++        Mux(mem.io.excpTargetSel === 1.U, gewu.io.curCfx, gewu.io.monitorHa))
++      excCauseR := mem.io.excpCause
++      excIpR := mem.io.excpCauseIp
++      excInfoR := mem.io.excpInfo
++    }.elsewhen(wb.io.commit) {
++      excValidR := false.B
++    }
++
++    // One record per retirement.  `seq` lets the offline producer attach the
++    // writes that drain later; `pc` is masked to 48 bits like the wuming
++    // producer (`ip(47, 0)`).
++    // A multi-cycle instruction leaves the EX/MEM flow at issue and commits
++    // through the write-back queue; its retirement record is emitted here so
++    // the record order stays program order (its writes drain later and are
++    // attached by `seq`).
++    when(traceOn && ex.io.mc.fire) {
++      val mcPc = ex.io.in.bits.ip(47, 0)
++      printf(p"WuqingCore: trace-retire seq=${ex.io.in.bits.seq} " +
++        p"pc=0x${Hexadecimal(mcPc)} insn=0x${Hexadecimal(ex.io.in.bits.inst)} " +
++        p"exc=0 cycle=${traceCycles}\n")
++    }
++    when(traceOn && wb.io.commit) {
++      val recSeq = wb.io.in.bits.seq
++      val recPc = wb.io.commitIp(47, 0)
++      val recInsn = wb.io.commitInst
++      when(excValidR && excSeqR === recSeq) {
++        printf(p"WuqingCore: trace-retire seq=${recSeq} " +
++          p"pc=0x${Hexadecimal(recPc)} insn=0x${Hexadecimal(recInsn)} " +
++          p"exc=1 cfx=${excCfxR} " +
++          p"cause=0x${Hexadecimal(excCauseR)} " +
++          p"excip=0x${Hexadecimal(excIpR)} " +
++          p"info=0x${Hexadecimal(excInfoR)} cycle=${traceCycles}\n")
++      }.otherwise {
++        printf(p"WuqingCore: trace-retire seq=${recSeq} " +
++          p"pc=0x${Hexadecimal(recPc)} insn=0x${Hexadecimal(recInsn)} " +
++          p"exc=0 cycle=${traceCycles}\n")
++      }
++    }
++
++    // The reference producers stop *before* the terminating semihosting exit;
++    // the producer drops the record of the tagged instruction on every side.
++    when(traceOn && mem.io.semiExit) {
++      printf(p"WuqingCore: trace-semi seq=${mem.io.semiExitSeq}\n")
++    }
 +  }
 +}

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
 new file mode 100644
-index 0000000..73f1f0e
+index 0000000..72beae8
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,169 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` WB stage (m21-chipyard-029),
@@ -72,6 +72,9 @@ index 0000000..73f1f0e
 +  val redirectTarget = Output(UInt(64.W))
 +  val wbqEmpty = Output(Bool())
 +  val wbqCount = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
++  /** Program-order tag of the queue head (m21-chipyard-031 field trace: every
++    * write the write-back queue drains belongs to that instruction). */
++  val popTag = Output(UInt(32.W))
 +  val flush = Input(Bool())
 +}
 +
@@ -127,6 +130,7 @@ index 0000000..73f1f0e
 +  io.rasWEn := popValid && popIsRa
 +  io.rasWIdx := entry.idx
 +  io.rasWData := entry.data
++  io.popTag := entry.tag
 +
 +  // ---- commit --------------------------------------------------------------
 +  val fire = io.in.valid && io.in.ready
@@ -148,10 +152,13 @@ index 0000000..73f1f0e
 +  io.rasFoldDec := fire && isFoldDec
 +  io.rasSetTop := fire && isSetTop
 +  io.rasSetTopData := c.rasData
-+  io.rasSetRacnt := fire && (isPush || isPop || isSetTop)
++  // The instruction's own request (`MemToWb.setMrptr/setRacnt`) also covers the
++  // `spec/SimRISC-00 §2.4.2 D4b` MemRAS consume, which is neither a spill nor a
++  // SETTOP: it only advances `MRPTR`.
++  io.rasSetRacnt := fire && (c.setRacnt || isPush || isPop || isSetTop)
 +  io.rasRacnt := Mux(isPush, io.racnt + 1.U,
 +    Mux(isPop, io.racnt - 1.U, c.racnt))
-+  io.rasSetMrptr := fire && (isSpill || isSetTop)
++  io.rasSetMrptr := fire && (c.setMrptr || isSpill || isSetTop)
 +  io.rasMrptr := c.mrptr
 +
 +  io.commit := fire

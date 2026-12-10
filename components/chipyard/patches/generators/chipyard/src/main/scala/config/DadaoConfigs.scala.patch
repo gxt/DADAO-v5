@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..eb51f8a
+index 0000000..0dab9fe
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,617 @@
+@@ -0,0 +1,629 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -585,7 +585,7 @@ index 0000000..eb51f8a
 +// address map, same SRAM geometry, same CLINT/PLIC-less interrupt topology).
 +// The BootROM content is chipyard's default image: the skeleton does not
 +// execute software yet, so it does not depend on the wuming firmware resource.
-+class WuqingTinyConfig extends Config(
++class WuqingTinyBaseConfig(traceField: Boolean) extends Config(
 +  new chipyard.config.WithBootROM(
 +    address = WumingTinyAddressMap.bootROMBase,
 +    size = WumingTinyAddressMap.bootROMSize,
@@ -618,6 +618,18 @@ index 0000000..eb51f8a
 +      (WumingTinyAddressMap.bootROMBase, BigInt(WumingTinyAddressMap.bootROMSize)),
 +      (WumingTinyAddressMap.hmonBase, WumingTinyAddressMap.hmonSize))),
 +    semiMailbox = Some((WumingTinyAddressMap.sramBase + 0x110,
-+                       WumingTinyAddressMap.sramBase + 0x118)))) ++
++                       WumingTinyAddressMap.sramBase + 0x118)),
++    traceField = traceField)) ++
 +  new chipyard.config.AbstractConfig)
++
++// `WuqingTinyConfig` keeps a real no-argument constructor (the generator
++// instantiates `CONFIG=<name>` by reflection; Scala default arguments do not
++// provide one).
++class WuqingTinyConfig extends WuqingTinyBaseConfig(false)
++
++// m21-chipyard-031: the same machine with the simulation-only per-instruction
++// field trace (`pc/insn/dst/val/exc`) compiled in.  The production config keeps
++// `traceField = false`, so neither the shadow register file nor the shadow RAS
++// exists in the FPGA flow; run this build with `+trace-field=1` to print.
++class WuqingTinyTraceConfig extends WuqingTinyBaseConfig(true)
 +

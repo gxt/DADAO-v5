@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 new file mode 100644
-index 0000000..a3c82c6
+index 0000000..e2b6728
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
-@@ -0,0 +1,270 @@
+@@ -0,0 +1,273 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` decode stage: ID (m21-chipyard-028),
@@ -178,11 +178,14 @@ index 0000000..a3c82c6
 +  def readValue(grp: UInt, idx: UInt, ip: UInt, raw: UInt): UInt = {
 +    val wbHit = io.wbEn && io.wbGrp === grp && io.wbIdx === idx
 +    val base = Mux(wbHit, io.wbData, raw)
++    // rf0 is the FCSR register: a same-cycle drain of a `set.w`/FP write must
++    // be visible through the bypass just like an array slot, so the next
++    // store/read sees the new rounding mode (not the pre-drain `fcsr`).
 +    val zero = MuxLookup(grp, 0.U(64.W))(Seq(
 +      WuqingRegGrp.RD.U -> 0.U(64.W),
 +      WuqingRegGrp.RB.U -> ip,
 +      WuqingRegGrp.RA.U -> Cat(0.U(10.W), io.racnt, io.mrptr),
-+      WuqingRegGrp.RF.U -> io.fcsr))
++      WuqingRegGrp.RF.U -> Mux(wbHit, io.wbData, io.fcsr)))
 +    Mux(idx === 0.U, zero, base)
 +  }
 +
