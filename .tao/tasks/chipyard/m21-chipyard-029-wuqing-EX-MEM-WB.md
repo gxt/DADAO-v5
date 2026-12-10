@@ -3,8 +3,8 @@
 **模块**：chipyard
 **项目里程碑**：M21
 **依赖**：`m21-chipyard-028`（前端 F1/F2/IBuf + ID）
-**可并行分片**：否（`WuqingCore` 单写者；是 030 的前置）
-**预估**：12–16 h（无同类、粗估；写回队列 + 多元素访存 + 精确异常是大件）
+**可并行分片**：否（`WuqingCore` 单写者；是 030 的前置）。派单时可拆 `029a` EX/控制/异常、`029b` MEM/原子/帧、`029c` WB/wbq/RAS/提交（编号另行），本件不现在重编号
+**预估**：32–56 h（粗估；写回队列 + 多元素访存 + 精确异常是大件）
 **档位**：大改（复核 ≤60 min）
 **状态**：待开始
 **执行环境**：本地（私有 chipyard 树）
@@ -16,8 +16,8 @@
 ## 范围
 
 1. **EX（execute）**：整数 ALU（加/减/逻辑/比较/移位/轮转/位操作/扩展）、地址生成（`rb[47:0]+imms12`）、控制转移目标（`ip+(imms18<<2)` / `rbHA+rdHB+(imms12<<2)`，整 64 位写 `rb0`）、8 种条件判定、RAS 压/弹判定、发射到多周期单元（030 的占位接口）。
-2. **MEM（memory）**：单元素 `ld.*`/`st.*`（大端车道 + MALIGN）、`ldm`/`stm` 多元素迭代（部分生效不造回滚）、`lr`/`sc` 原子（1 项保留 `resv{addr,width}`）、`fence` 排空屏障、`trap` 帧写 + `cfx2rc` 写 + `escape` 出口意图读（Gewu 端口）。
-3. **WB（writeback）**：写口仲裁（每 bank 1 写/拍）、特殊 0 号（`rd0` 丢弃/`rb0` 由 ip 另路/`rf0` 掩码写/`set.w` 等 16 位 lane 写）、**写回队列 `wbq`**（`rrrr` 2 目的、`ldm`/块复制 N 目的摊拍）、RAS 更新（`ra63`/`RACNT`）、提交（`ip` 顺序 +4 / 控制转移、Gewu 提交事件、中断边界、`redirect`）。
+2. **MEM（memory）**：单元素 `ld.*`/`st.*`（大端车道 + MALIGN）、`ldm`/`stm` 多元素迭代（部分生效不造回滚）、`lr`/`sc` 原子（1 项保留 `resv{addr,width}`）、`fence` 排空屏障、`trap` 帧写 + `cfx2rc` 写 + `escape` 出口意图读（Gewu 端口）、**MemRAS**（`ra0.MRPTR≠0` 条目读、`ret` 目标在 MEM 得出）。
+3. **WB（writeback）**：写口仲裁（每 bank 1 写/拍）、特殊 0 号（`rd0` 丢弃/`rb0` 由 ip 另路/`rf0` 掩码写/`set.w` 等 16 位 lane 写）、**写回队列 `wbq`**（`rrrr` 2 目的、`ldm`/块复制 N 目的摊拍）、RAS 更新（`ra63`/`RACNT`）、提交（`ip` 顺序 +4 / 控制转移、Gewu 提交事件、中断边界、`redirect`）、**接收 Gewu `redirectReq`/`redirectTarget` 并在 WB 转 `redirect`/flush**（`ADR-0053` D4）。
 4. **精确异常**：ILLI/MALIGN/RASOF/RASUF/CFXMEM/CFXPERM，三段切（EX 判定 → MEM 写帧 → WB 提交 + flush）。
 
 ## 接口规范
@@ -32,14 +32,16 @@
 2. `ld.*`/`st.*` 访存正确（大端 + 各宽度 + MALIGN 投递）。
 3. `ldm`/`stm` 多元素迭代 + 部分生效（越界先写已处理元素）。
 4. `lr`/`sc` 原子（1 项保留、命中/未命中）。
-5. 控制转移 `br`/`jump`/`call`/`ret` 目标正确 + 冲刷（惩罚 4 拍）。
+5. 控制转移 `br`/`jump`/`call`/`ret` 目标正确 + 冲刷（惩罚 4 拍）；MemRAS 条目读、`ret` 目标 MEM 得出。
 6. 写回队列：`rrrr` 双目的 / `ldm` N 目的正确摊拍写回。
 7. 精确异常：ILLI/MALIGN/RASOF/RASUF 三段切、commit 前指令完成、之后全 flush。
-8. **注入**：回退某修复（如 MALIGN 改回 panic / `rrrr` 单写回）⇒ 断言 FAIL；`cp`+md5 还原 ⇒ 回绿。
+8. **用例集限单周期整数/访存/控制/异常**，排除 `mul/div/rem/fp*/fpSlow/FMA`（030 范围）；撞上按 **KNOWN-GAP** 登记不判红。
+9. 验收引用 `m21-chipyard-027` 的 `WuqingTinyConfig` Verilator harness；§7 参数（`redirectPenalty`/`wbToIdBypass`/`memToExBypass`/`block_model`）按 027 参数面取值、不硬编码；断言固化在运行期证据目录 `run.sh`（现场计数、主工作树拒绝 rc=2、注入段）。
+10. **注入**：回退某修复（如 MALIGN 改回 panic / `rrrr` 单写回）⇒ 断言 FAIL；`cp`+md5 还原 ⇒ 回绿。
 
 ## 约束
 
-只改 `components/chipyard/patches/generators/dadao-wuqing/**`（+ 本任务书）；私有 chipyard 树构建，共享树只读；任务树 `.work`/`.dadao` 软链；`cp`+md5 还原；完成区 ≤30 行、无运行期路径；日志 `<TASK-ID>-<purpose>.log`。
+只改 `components/chipyard/{patches/**,series,changelog.md}`（+ 本任务书）；新增/修改补丁必须登记 `components/chipyard/series`、追加 `components/chipyard/changelog.md`；私有 chipyard 树构建，共享树只读；任务树 `.work`/`.dadao` 软链；`cp`+md5 还原；完成区 ≤30 行、无运行期路径；日志 `<TASK-ID>-<purpose>.log`。
 
 ## 待裁定
 
