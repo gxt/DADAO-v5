@@ -634,3 +634,7 @@
 - **2026-12-11 m23-llvm-003**
   - 摘要：**修 `ld.lld` 并行重定位扫描堆损坏（DADAO TLS GOT 槽）**：`lld/ELF/Arch/DADAO.cpp` 的 `scanTLSSlot` 在**并行** `scanSection` 里调用顺序版 `addSymbolReloc` / `addAddendOnlyRelocIfNonPreemptible`，二者把记录 push 进**未分片**的 `relaDyn->relocs`；多线程同时 push 该 `SmallVector` ⇒ `realloc(): invalid old size` / `double free` / SIGSEGV（gdb：15 个扫描线程都进这两个函数；64 对象共享库链接 3/3 rc=134）。修法：把 `shard` 透传到 `scanTLSSlot`，改用 `addReloc</*concurrent=*/true>(..., shard)`（与两个 helper 的构造逐字段相同），并行输出与 `--threads=1` 逐字节一致；x86_64 同形对照与「无 TLS 槽」对照均绿。补丁 1 份改，`series` 100 不变。
   - 执行者：engineer
+
+- **2026-12-11 m23-llvm-004**
+  - 摘要：**补 f32 `log10` libcall（`LOG10_F32`）**：`DADAOSubtarget::initLibcallLoweringInfo` 追加 `RTLIB::LOG10_F32 -> RTLIB::impl_log10f`。`LOG10_F64` 早已注册、f32 缺失；ISA 无 `flog10` 指令（`contracts/opcodes.yaml` scope `fp`），`llvm.log10.f32` 须降级为标准 C `log10f`。缺此条时 `log10f()` codegen 报 `no libcall available for flog10`，`m23-userland-004` 构建 stress-ng 因此带 `-fno-builtin-log10/log10f/log2/log2f/...` 规避。边界：只补 f32 `log10`；f128 的 `LOG10_F128`/`LOG2_F128` 仍未注册，`log10l`/`log2l` 仍报 `unsupported library call operation`，故 stress-ng 的 `-fno-builtin-log10l`/`log2l` 本次不可撤。新增 CodeGen lit `p1-fp-libcall-log10f.ll`（f32→`call [rb0, log10f]`）。补丁 1 份改，`series` 100 不变。
+  - 执行者：engineer

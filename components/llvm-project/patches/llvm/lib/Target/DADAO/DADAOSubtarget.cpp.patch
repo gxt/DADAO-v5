@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOSubtarget.cpp b/llvm/lib/Target/DADAO/DADAOSubtarget.cpp
 new file mode 100644
-index 000000000..a4f2b1b6b
+index 000000000..8baf39b73
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOSubtarget.cpp
-@@ -0,0 +1,261 @@
+@@ -0,0 +1,274 @@
 +//===-- DADAOSubtarget.cpp - DADAO Subtarget Information --------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -158,6 +158,19 @@ index 000000000..a4f2b1b6b
 +  // rule as the `LOG_F32`/`LOG_F64`/`LOG10_F64` entries above).
 +  Info.setLibcallImpl(RTLIB::LOG2_F32, RTLIB::impl_log2f);
 +  Info.setLibcallImpl(RTLIB::LOG2_F64, RTLIB::impl_log2);
++
++  // m23-llvm-004 (evidence m23-userland-004): f32 `log10`.  The `LOG10_F64`
++  // entry above only covers `double`; a `float` argument to `log10`
++  // (`llvm.log10.f32`, DAG node `flog10`) has no ISA instruction either
++  // (`contracts/opcodes.yaml`, scope `fp`), so it must lower to an out-of-line
++  // call to the standard C `log10f` (RTLIB::LOG10_F32 -> impl_log10f).
++  // Without this entry codegen aborts with "no libcall available for
++  // flog10", which is why stress-ng's build carries a `-fno-builtin-log*`
++  // workaround; removing that flag is a separate userland task, not done here.
++  // Boundary: only the f32 `log10` entry is added -- the remaining f32 math
++  // family (`expf`/`powf`/`sinf`/...) stays unregistered until a real source
++  // needs it (the same one-at-a-time rule as the entries above).
++  Info.setLibcallImpl(RTLIB::LOG10_F32, RTLIB::impl_log10f);
 +
 +  // LLVM-106t (ADR-0030 D1/D3, ADR-0031 D6): IEEE binary128 soft float.
 +  // `long double` is f128; with no 128-bit FP register the type legalizer

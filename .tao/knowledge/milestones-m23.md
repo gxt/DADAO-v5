@@ -48,13 +48,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-llvm-004 | 2026-12-11 03:05 | 1–2 h | DADAO 后端补 LOG10_F32 libcall |
 | m23-userland-004 | 2026-12-11 00:33 | 4–8 h | 最小工具集（make/bash/coreutils 等）+ 可再分发基准入 rootfs |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-llvm-004 | 2026-12-11 03:49 | DADAO 后端补 LOG10_F32 libcall |
 | m23-llvm-003 | 2026-12-11 03:04 | 复现/定位/修复 lld DADAO scanTLSSlot 并发堆损坏 |
 | m23-userland-006 | 2026-12-11 00:32 | 镜像产物落 .dadao/images（构建树留运行期目录） |
 | m23-testcases-006 | 2026-12-11 00:27 | lit MC 期望值对齐 DADAO 机器名与 cfx_blk 别名 |
