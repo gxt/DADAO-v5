@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m21-chipyard-030 | 16–24 h | wuqing FPU + 多周期 scoreboard |
 | m21-chipyard-031 | 16–24 h | wuqing 功能对拍（wuming RTL / Minor） |
 | m21-chipyard-032 | 16–24 h | wuqing 周期标定 + 50/100 MHz 时序收敛 |
 
@@ -29,6 +28,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-chipyard-030 | 2026-12-10 17:30 | 16–24 h | wuqing FPU + 多周期 scoreboard |
 
 ## 已验证
 
