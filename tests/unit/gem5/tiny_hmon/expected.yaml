@@ -72,7 +72,16 @@ profile:
 # m22-testcases-001 (2026-12-09): the BootROM lost its段表; the
 # image is now power+hmon flat segments at 8-byte aligned build-time offsets
 # (power 1080 B, hmon 1568 B) and power copies hmon by --defsym constants.
-shared_bootrom_md5: 849d69c5b6a44c80c543f8b05e96c871
+# m20-chipyard-021 (2026-12-10): the hmon tohost forwarder now assembles the
+# shared client with `DADAO_SEMIHOST_OUTPUT_BLOCK=1`, so SYS_HEAPINFO/
+# SYS_ELAPSED forward rb16 (the caller's output cell address) as parameter
+# word1 instead of the cell's *content*; before this the harness responder
+# wrote the SYS_ELAPSED ticks to a garbage pointer (0x…9383bc2e0…, outside
+# SRAM) and, when it happened to land inside SRAM, destroyed guest .rodata
+# (`test-stat`'s file name -> SYS_OPEN ENOENT).  The client grew inside its
+# fixed 0x100..0x500 region (segment size unchanged, +93 non-zero bytes), so
+# only the digest moves.  Cause records / cause ids are unchanged.
+shared_bootrom_md5: 83fbe572b6be0b3c34bda09afe50b3cf
 
 # Not yet executable in this task:
 #   * chipyard: regenerate resources/dadao/bootrom/bootrom.tiny.hex from the

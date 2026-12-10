@@ -91,24 +91,11 @@ _EXC_025_6H = ("m20-gem5-025：TLB 修复后 timing 实测 21601 s 超 6 h"
 # (``run_picolibc_tests_tiny.py`` -> EXCLUDED), the same mechanism the other
 # oversized test-math images use, so the catalog stays complete.
 
-_EXC_072_CHIPYARD_RESPONDER = (
-    "m20-testcases-072：chipyard WumingSemi responder 在 SYS_GET_CMDLINE 之后"
-    "弄坏客态参数块/文件名指针（test-stat 第 3 次 SYS_OPEN 对已存在文件报 "
-    "ENOENT、SYS_REMOVE 同报 ENOENT；semihost-times/-gettimeofday 报 "
-    "guest-memory read outside the window）；同一 ELF 在 qemu 全 PASS ⇒ "
-    "引擎侧 gap，另立 chipyard 任务（chipyard picolibc 已 marathon-only）")
 CASE_EXCLUDE = {
-    # m20-testcases-072: chipyard WumingSemi responder family gap -- after
-    # SYS_GET_CMDLINE the guest's parameter block/filename pointer is corrupted
-    # (test-stat's 3rd SYS_OPEN returns ENOENT while the file exists, then
-    # SYS_REMOVE also ENOENT; semihost-times/-gettimeofday die with
-    # "guest-memory read at 0x… is outside the window").  The identical ELFs
-    # PASS under qemu (semihost-times/-gettimeofday) / qemu test-stat PASSES
-    # with the per-case cwd fix, so the gap is the harness responder, not the
-    # corpus; chipyard picolibc is marathon-only anyway (ISS-m20-804).
-    ("tiny-chipyard", "test-stat"): _EXC_072_CHIPYARD_RESPONDER,
-    ("tiny-chipyard", "semihost-times"): _EXC_072_CHIPYARD_RESPONDER,
-    ("tiny-chipyard", "semihost-gettimeofday"): _EXC_072_CHIPYARD_RESPONDER,
+    # m20-chipyard-021（2026-12-10）：chipyard semihosting 参数块问题已修
+    # （hmon 共享客户端补 DADAO_SEMIHOST_OUTPUT_BLOCK，0x16/0x30 按 ABI 传
+    # rb16 地址），test-stat/semihost-times/semihost-gettimeofday 三条
+    # CASE_EXCLUDE 已删除，改由正常调度覆盖。
     # atomic 7
     ("user-gem5-se-atomic", "MultiSource/Applications/aha"): _EXC_068_6H,
     ("user-gem5-se-atomic", "MultiSource/Applications/obsequi"): _EXC_068_6H,

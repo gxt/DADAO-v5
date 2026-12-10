@@ -86,6 +86,14 @@
 
 	@@ 板上 semihosting 客户端（方案 A，M19）：复用共享实现的 tohost 协议。
 	.equ	DADAO_SEMIHOST_TOHOST, 1
+	@@ m20-chipyard-021：转发器必须把 0x16/0x30 的参数当作**指针**放进
+	@@ 参数块 word1（contract-semihosting「调用约定」/「服务表」：SYS_HEAPINFO/SYS_ELAPSED
+	@@ 的 rb16 是调用方输出块地址，不是块内容），否则宿主按 ABI 把
+	@@ word1 当指针写回，会写到 guest 的无关内存（实测：写坏 .rodata 里
+	@@ 的文件名 ⇒ 后续 SYS_OPEN/REMOVE 报 ENOENT）。应用侧构建不受影响
+	@@ （本文件只用于 hmon 镜像；开关名见共享客户端的
+	@@ DADAO_SEMIHOST_OUTPUT_BLOCK，应用构建按需自行 -defsym）。
+	.equ	DADAO_SEMIHOST_OUTPUT_BLOCK, 1
 	.include "tests/shared/asm/semihost_tohost.inc"
 
 	.section .text.entry, "ax"
