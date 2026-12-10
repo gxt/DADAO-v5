@@ -1941,9 +1941,16 @@ def run_distributed(args) -> int:
     # / 107 s => 4.09, a sampling artefact, not a scheduling defect).  Compare
     # mean wall per case and only for hosts with a minimally useful sample.
     balance_min_cases = 5
+    # Compare each host's *slowdown factor* against its own planned wall
+    # (actual/planned), not raw per-case wall: hosts run different mixes
+    # (inst images are ~0.1 s, arch cases ~seconds), so a raw per-case mean
+    # measures the mix, not host speed (2026-12-11: 12.74 "imbalance" with
+    # every case passing and every host on plan).  A host that is genuinely
+    # slow/overloaded shows up as actual >> planned.
     active = {n: s for n, s in host_stats.items()
-              if s["ran"] >= balance_min_cases and s["wall_s"] > 0}
-    walls = {n: s["wall_s"] / s["ran"] for n, s in active.items()}
+              if s["ran"] >= balance_min_cases and s["wall_s"] > 0
+              and (s.get("wall_est") or 0.0) > 0}
+    walls = {n: s["wall_s"] / s["wall_est"] for n, s in active.items()}
     ratio = None
     balance_warning = None
     balance_status = "n/a"
@@ -1951,8 +1958,8 @@ def run_distributed(args) -> int:
         ratio = max(walls.values()) / max(1e-9, min(walls.values()))
         if ratio > BALANCE_FAIL:
             balance_status = "fail"
-            errors.append("load balance FAIL: slowest/fastest per-case "
-                          "wall = %.2f > %.2f"
+            errors.append("load balance FAIL: slowest/fastest "
+                          "actual/planned = %.2f > %.2f"
                           % (ratio, BALANCE_FAIL))
         elif ratio > BALANCE_WARN:
             balance_status = "warn"
