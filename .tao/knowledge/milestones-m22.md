@@ -34,6 +34,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-infra-001 | 2026-12-10 19:55 | 8–16 h | fesvr 独立补丁树（fpga/fesvr）：apply/build/link，自建 libfesvr 大端；不依赖 riscv-tools dual-endian |
 
 ## 已验证
 
