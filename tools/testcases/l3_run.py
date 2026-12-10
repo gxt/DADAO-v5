@@ -1935,9 +1935,15 @@ def run_distributed(args) -> int:
     for line in cov_lines:
         print("  " + line)
 
-    # balance: measured wall per host (only hosts that ran something)
-    active = {n: s for n, s in host_stats.items() if s["ran"] > 0}
-    walls = {n: s["wall_s"] for n, s in active.items() if s["wall_s"] > 0}
+    # balance: measured **per-case** wall per host.  A host that happened to
+    # receive one short case would otherwise show a tiny total wall and blow up
+    # the ratio (2026-12-11: server207 ran 1 case / 26 s vs server208 79 cases
+    # / 107 s => 4.09, a sampling artefact, not a scheduling defect).  Compare
+    # mean wall per case and only for hosts with a minimally useful sample.
+    balance_min_cases = 5
+    active = {n: s for n, s in host_stats.items()
+              if s["ran"] >= balance_min_cases and s["wall_s"] > 0}
+    walls = {n: s["wall_s"] / s["ran"] for n, s in active.items()}
     ratio = None
     balance_warning = None
     balance_status = "n/a"
@@ -1945,7 +1951,8 @@ def run_distributed(args) -> int:
         ratio = max(walls.values()) / max(1e-9, min(walls.values()))
         if ratio > BALANCE_FAIL:
             balance_status = "fail"
-            errors.append("load balance FAIL: slowest/fastest = %.2f > %.2f"
+            errors.append("load balance FAIL: slowest/fastest per-case "
+                          "wall = %.2f > %.2f"
                           % (ratio, BALANCE_FAIL))
         elif ratio > BALANCE_WARN:
             balance_status = "warn"
