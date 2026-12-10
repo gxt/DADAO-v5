@@ -284,6 +284,10 @@ _TINY_F128_FIXED_OVERFLOW = {
     "test-ceil": 1945320,
     "test-long-double": 1336536,
     "test-math-funcs": 712,
+    # m20-llvm-012 follow-up (2026-12-10): same class, reached the linker
+    # only after the f128 libcalls existed (ld.lld: .bss/.heap overflowed by
+    # 1947456 B, .rodata overlaps .stack).
+    "test-floor": 1947456,
 }
 for _test, _overflow in _TINY_F128_FIXED_OVERFLOW.items():
     EXCLUDED[_test] = (
