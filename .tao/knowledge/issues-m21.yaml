@@ -190,7 +190,9 @@
   scope:
   - gem5
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-gem5-015（2026-12-10：4 宽度/limit=1；S2 PASS；275×3；SE pass_diff=0）
   title: >-
     【P1】Minor 实际 decode/execute/issue/commit 宽度=2（`BaseMinorCPU` 上游默认，`DadaoMinorCPU` 未覆盖），
     与 `ADR-0069` D2 单发射宽度 1 冲突；`docs/core-wuqing-microarch.md` 同源表 S2 标 ⏳。
