@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..d4ba1c5
+index 0000000..e3734ba
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,7658 @@
+@@ -0,0 +1,7787 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -12,6 +12,7 @@ index 0000000..d4ba1c5
 +#include <limits.h>
 +#include <netinet/in.h>
 +#include <poll.h>
++#include <sys/fsuid.h>
 +#include <sys/resource.h>
 +#include <sys/socket.h>
 +#include <sys/stat.h>
@@ -124,12 +125,18 @@ index 0000000..d4ba1c5
 +constexpr uint64_t SysGetegid = 177;
 +constexpr uint64_t SysGettid = 178;
 +constexpr uint64_t SysSysinfo = 179;
-+// Credentials (GEM5-029t).  The numbers are the locked asm-generic rows
++// Credentials (GEM5-029t/030t).  The numbers are the locked asm-generic rows
 +// (musl arch/dadao/bits/syscall.h.in and qemu linux-user/dadao/syscall.tbl).
++constexpr uint64_t SysSetregid = 143;
 +constexpr uint64_t SysSetgid = 144;
++constexpr uint64_t SysSetreuid = 145;
 +constexpr uint64_t SysSetuid = 146;
 +constexpr uint64_t SysSetresuid = 147;
++constexpr uint64_t SysGetresuid = 148;
 +constexpr uint64_t SysSetresgid = 149;
++constexpr uint64_t SysGetresgid = 150;
++constexpr uint64_t SysSetfsuid = 151;
++constexpr uint64_t SysSetfsgid = 152;
 +constexpr uint64_t SysGetgroups = 158;
 +constexpr uint64_t SysSetgroups = 159;
 +constexpr uint64_t SysBrk = 214;
@@ -4794,6 +4801,89 @@ index 0000000..d4ba1c5
 +    return 0;
 +}
 +
++/** qemu's setreuid/setregid arms are get_errno(::setreuid(...)): the host
++ *  kernel encodes -1 as "leave this id alone", so both--1 is a successful
++ *  no-op and a single current id is re-selected without privilege. */
++RegVal
++doSetreuid(uint64_t ruid, uint64_t euid)
++{
++    if (::setreuid(static_cast<uid_t>(static_cast<uint32_t>(ruid)),
++                   static_cast<uid_t>(static_cast<uint32_t>(euid))) < 0)
++        return static_cast<RegVal>(-errno);
++    return 0;
++}
++
++RegVal
++doSetregid(uint64_t rgid, uint64_t egid)
++{
++    if (::setregid(static_cast<gid_t>(static_cast<uint32_t>(rgid)),
++                   static_cast<gid_t>(static_cast<uint32_t>(egid))) < 0)
++        return static_cast<RegVal>(-errno);
++    return 0;
++}
++
++/** qemu's setfsuid/setfsgid arms are get_errno(::setfsuid(...)): a successful
++ *  call returns the *previous* fsuid/fsgid (not 0), and the kernel does not
++ *  report EPERM for an id the caller may not adopt -- it silently keeps the
++ *  old one.  The guest-visible value is that old id. */
++RegVal
++doSetfsuid(uint64_t uid)
++{
++    const int old = ::setfsuid(static_cast<uid_t>(static_cast<uint32_t>(uid)));
++    if (old < 0)
++        return static_cast<RegVal>(-errno);
++    return static_cast<RegVal>(old);
++}
++
++RegVal
++doSetfsgid(uint64_t gid)
++{
++    const int old = ::setfsgid(static_cast<gid_t>(static_cast<uint32_t>(gid)));
++    if (old < 0)
++        return static_cast<RegVal>(-errno);
++    return static_cast<RegVal>(old);
++}
++
++/** One big-endian 32-bit id output slot for getres*; false means EFAULT. */
++bool
++writeGuestId(ThreadContext *tc, Addr addr, uint32_t id)
++{
++    uint8_t raw[4];
++    writeBigEndian32(raw, id);
++    return writeGuestBlob(tc, addr, raw, sizeof(raw));
++}
++
++/** getresuid(2)/getresgid(2): host read first, then the three output slots in
++ *  argument order (qemu's put_user short-circuits, so slot 0 can be written
++ *  even when slot 1 faults). */
++RegVal
++doGetresuid(ThreadContext *tc, uint64_t ruidAddr, uint64_t euidAddr,
++            uint64_t suidAddr)
++{
++    uid_t ruid, euid, suid;
++    if (::getresuid(&ruid, &euid, &suid) < 0)
++        return static_cast<RegVal>(-errno);
++    if (!writeGuestId(tc, ruidAddr, static_cast<uint32_t>(ruid)) ||
++        !writeGuestId(tc, euidAddr, static_cast<uint32_t>(euid)) ||
++        !writeGuestId(tc, suidAddr, static_cast<uint32_t>(suid)))
++        return static_cast<RegVal>(-EFAULT);
++    return 0;
++}
++
++RegVal
++doGetresgid(ThreadContext *tc, uint64_t rgidAddr, uint64_t egidAddr,
++            uint64_t sgidAddr)
++{
++    gid_t rgid, egid, sgid;
++    if (::getresgid(&rgid, &egid, &sgid) < 0)
++        return static_cast<RegVal>(-errno);
++    if (!writeGuestId(tc, rgidAddr, static_cast<uint32_t>(rgid)) ||
++        !writeGuestId(tc, egidAddr, static_cast<uint32_t>(egid)) ||
++        !writeGuestId(tc, sgidAddr, static_cast<uint32_t>(sgid)))
++        return static_cast<RegVal>(-EFAULT);
++    return 0;
++}
++
 +/** qemu-user's size window for the group-list calls: it rejects anything
 + *  outside [0, NGROUPS_MAX] before touching guest memory, whereas the host
 + *  kernel checks permissions/pointers in a different order.  qemu is the
@@ -4805,9 +4895,15 @@ index 0000000..d4ba1c5
 +}
 +
 +/** getgroups(2).  The list is a big-endian 32-bit gid array; the host call
-+ *  happens before the guest copy, exactly like qemu's lock_user order. */
++ *  happens before the guest copy, exactly like qemu's lock_user order.
++ *
++ *  qemu validates the *whole* gidsetsize*4 buffer (lock_user VERIFY_WRITE)
++ *  even though only the returned n entries are stored there, so a buffer that
++ *  merely covers n entries but ends before gidsetsize*4 is EFAULT -- not a
++ *  short success.  Match that window, not the n*4 copy. */
 +RegVal
-+doGetgroups(ThreadContext *tc, uint64_t size, Addr list)
++doGetgroups(ThreadContext *tc, DadaoISA::Process *process, uint64_t size,
++            Addr list)
 +{
 +    const int64_t count = static_cast<int32_t>(size);
 +    if (!validGroupsCount(count))
@@ -4820,6 +4916,9 @@ index 0000000..d4ba1c5
 +    const int n = ::getgroups(static_cast<int>(count), gids.data());
 +    if (n < 0)
 +        return static_cast<RegVal>(-errno);
++    if (!guestRangeWritable(process, list,
++                            static_cast<uint64_t>(count) * 4))
++        return static_cast<RegVal>(-EFAULT);
 +    std::vector<uint8_t> raw(static_cast<size_t>(n) * 4);
 +    for (int i = 0; i < n; ++i)
 +        writeBigEndian32(raw.data() + 4 * i, static_cast<uint32_t>(gids[i]));
@@ -7080,8 +7179,38 @@ index 0000000..d4ba1c5
 +        break;
 +      }
 +
++      case SysSetreuid: {
++        result = doSetreuid(args[0], args[1]);
++        break;
++      }
++
++      case SysSetregid: {
++        result = doSetregid(args[0], args[1]);
++        break;
++      }
++
++      case SysGetresuid: {
++        result = doGetresuid(tc, args[0], args[1], args[2]);
++        break;
++      }
++
++      case SysGetresgid: {
++        result = doGetresgid(tc, args[0], args[1], args[2]);
++        break;
++      }
++
++      case SysSetfsuid: {
++        result = doSetfsuid(args[0]);
++        break;
++      }
++
++      case SysSetfsgid: {
++        result = doSetfsgid(args[0]);
++        break;
++      }
++
 +      case SysGetgroups: {
-+        result = doGetgroups(tc, args[0], args[1]);
++        result = doGetgroups(tc, process, args[0], args[1]);
 +        break;
 +      }
 +
