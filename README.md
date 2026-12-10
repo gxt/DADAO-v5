@@ -17,7 +17,7 @@
 
 ## 项目里程碑
 
-> 已完成里程碑（M1–M19 已归档）；**进行中**：M20（issue 清仓 + 四方差分基准）、M21（流水线，任务已完成、待归档）、M22（Gewu cfx 完善 + RTL/FPGA 验证 → Linux，已立册）、M23（userland：minifs 迁移 + Buildroot rootfs，已立册、首件已验证）。成就事实取自 `.tao/archive/M*/m*-retrospective.md`。
+> 已完成里程碑（M1–M20 已归档）；**进行中**：M21（流水线，任务已完成、待归档）、M22（Gewu cfx 完善 + RTL/FPGA 验证 → Linux，已立册）、M23（userland：minifs 迁移 + Buildroot rootfs，已立册、首件已验证）。成就事实取自 `.tao/archive/M*/m*-retrospective.md`。
 
 | 里程碑 | 达成日 | 主题 |
 | --- | --- | --- |
@@ -40,6 +40,7 @@
 | M17 | 2026-11-27 | IDL 可执行参考模型 + 四方差分（IDL/QEMU/gem5/RTL，golden = IDL）：274 镜像零红 |
 | M18 | 2026-11-28 | Linux 测试集（选择与修复）+ K6：busybox/K6 82/82、kselftest 两轮一致、LTP 两轮 14/14 |
 | M19 | 2026-12-07 | 测试搬上 FPGA 板：`tests/inst` 275/275、`tests/ee-tiny` 191 例判定全 PASS，签名流与 QEMU 逐字节一致；50 MHz +3.165、100 MHz −1.569（转 M21） |
+| M20 | 2026-12-11 | 引擎缺陷收口 + 7 节点全平台 longrace：gem5 SE stat/timing/semihosting/fork/setuid 等修复、同源寄存器用例补齐、L1/L2/L3 全绿 |
 
 ### M1（2026-09-22）MC + QEMU 标量核心 + MC↔QEMU 集成
 
@@ -200,3 +201,12 @@
 - **频率（未达成，已转 M21）**：50 MHz **+3.165**；100 MHz **−1.569**（post-place −1.067，主族 `qHead→memData`）；资源 LUT 68551 / FF 37858 / BRAM36 64 / DSP 38。
 - **终局证据**：功能 57 PASS + 1 KNOWN-RED；周期 21/21；`check-tiny-hmon` 306；`check-idl` 275/275；`issues-m19` open=0。
 - **归档**：`.tao/archive/M19/`（三件套 + 95 册，`check-archive` PASS）；判据与教训并入 `docs/DDLN/E-核芯设计/DD-E006` §7。
+
+### M20（2026-12-11）引擎缺陷收口 + 7 节点全平台 longrace
+
+- **定位**：「把当前能修的缺陷一次收口」——gem5 功能/时序模型、qemu/RTL 语义对齐、测试基础设施与 7 节点长跑回归。
+- **引擎修复（代表）**：gem5 SE `struct stat` 144 B/64-bit nlink + `dup3`；timing 数据读改 `translateAtomic`（惰性 fixup，删 panic）；FS/SE semihosting 一致性；`fsync` 族；`setuid/setuid/setres*/setgroups`；fork 后 `curMacroStaticInst` 跨线程（子进程 MALIGN）。
+- **RTL/固件**：WumingSemi 转发器按 ABI 传 `rb16` 地址（`DADAO_SEMIHOST_OUTPUT_BLOCK`）+ 三份 BootROM hex 重出；Tiny/Vast sim 与 canonical 固件窗口一致。
+- **测试资产**：inst 向量补单源 rd0 与同源寄存器（24 组）并接入 L1（`--check-inst-same-source`）；longrace 逐 case 分发、按平台超时、长尾剔除、marathon 隔离、节点语料源树门控。
+- **终局证据**：271 任务全部「已验证」、`issues-m20` 209 条全 closed；L1 PASS、L2 PASS、L3 PASS（`2026-12-10T202319Z` rc=0）；longrace 第十轮 3388 items（PASS 3233 / TIMEOUT 0，22 条 FAIL 由节点缺 `cfx-aliases.txt` 引起，修复后定向复验 PASS）。
+- **归档**：`.tao/archive/M20/`（三件套 + 271 册，`check-archive` PASS）。
