@@ -1,21 +1,22 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..d7c9ca0
+index 0000000..81668c4
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,251 @@
+@@ -0,0 +1,733 @@
 +// See LICENSE for license details.
 +//
-+// Bench-only harnesses for the `wuqing` front end and ID (m21-chipyard-028).
++// Bench-only harnesses for `wuqing` (m21-chipyard-028 / -029).
 +//
-+// Nothing in the SoC instantiates these modules: they are emitted on their own
-+// (`sbt "wuqing/runMain wuqing.WuqingFrontEmit <dir>"` /
-+// `... wuqing.WuqingIdEmit <dir> <hmonBase> <hmonSize> <bootromBase> <bootromSize>`)
-+// and driven by the Verilator benches of the evidence directory.  The front
-+// harness carries a beat memory with a fixed `sramLatency` response pipeline so
-+// the bench can present a directed `pc`/instruction image without the SoC; the
-+// ID harness instantiates the real `wuqing.GewuFile` so `cfx2rd` read-back is a
-+// real register-file read.
++// Nothing in the SoC instantiates these modules.  They are emitted on their
++// own and driven by the Verilator benches of the evidence directory:
++//
++//   WuqingFrontHarness  F1/F2/IBuf + beat memory (028).
++//   WuqingIdHarness     ID + the real GewuFile (028).
++//   WuqingPipeHarness   decode + EX/MEM/WB + RAS + Gewu + a beat memory (029).
++//                       One instruction at a time: the bench preloads state,
++//                       pulses `inValid`, waits for `done && wbqEmpty`, and
++//                       reads back the architectural state.
 +
 +package wuqing
 +
@@ -27,22 +28,17 @@ index 0000000..d7c9ca0
 +class WuqingFrontHarness(params: WuqingParams) extends Module {
 +  val beats = 1024
 +  val io = IO(new Bundle {
-+    // memory image: one 8-byte beat per write
 +    val loadEn = Input(Bool())
 +    val loadAddr = Input(UInt(16.W))
 +    val loadData = Input(UInt(64.W))
-+    /** Beat-window base address: `loadAddr` 0 is this address. */
 +    val memBase = Input(UInt(48.W))
-+    // control
 +    val bootEnable = Input(Bool())
 +    val resetVector = Input(UInt(64.W))
 +    val redirectValid = Input(Bool())
 +    val redirectTarget = Input(UInt(64.W))
 +    val flush = Input(Bool())
 +    val outReady = Input(Bool())
-+    /** Freeze the response pipeline (fill the beat buffer). */
 +    val holdResp = Input(Bool())
-+    // observed
 +    val outValid = Output(Bool())
 +    val outIp = Output(UInt(64.W))
 +    val outInst = Output(UInt(32.W))
@@ -69,10 +65,6 @@ index 0000000..d7c9ca0
 +  ib.io.flush := fe.io.flushAll
 +  ib.io.out.ready := io.outReady
 +
-+  // ---- beat memory + in-order response queue ------------------------------
-+  // Requests are queued (so the bench can hold the responses while the front
-+  // end fills its buffer) and served one at a time every `sramLatency` cycles,
-+  // mirroring one outstanding SRAM round trip per beat.
 +  val mem = Reg(Vec(beats, UInt(64.W)))
 +  when(io.loadEn) { mem(io.loadAddr) := io.loadData }
 +
@@ -101,7 +93,6 @@ index 0000000..d7c9ca0
 +  }.elsewhen(timer =/= 0.U && !io.holdResp) {
 +    timer := timer - 1.U
 +  }
-+  // One accept and one serve in the same cycle must cancel, not overwrite.
 +  count := count + accept.asUInt - serve.asUInt
 +
 +  val respAddr = pendAddr(rdPtr)
@@ -131,30 +122,25 @@ index 0000000..d7c9ca0
 +/** ID with the real `GewuFile`. */
 +class WuqingIdHarness(params: WuqingParams) extends Module {
 +  val io = IO(new Bundle {
-+    // instruction stream (one instruction per `inValid` pulse)
 +    val inValid = Input(Bool())
 +    val inIp = Input(UInt(64.W))
 +    val inInst = Input(UInt(32.W))
-+    val inExc = Input(UInt(8.W))
++    val inExc = Input(UInt(16.W))
 +    val outReady = Input(Bool())
-+    // register file preload / WB write port
 +    val wrEn = Input(Bool())
 +    val wrGrp = Input(UInt(2.W))
 +    val wrIdx = Input(UInt(6.W))
 +    val wrData = Input(UInt(64.W))
-+    // special state
 +    val fcsr = Input(UInt(64.W))
 +    val racnt = Input(UInt(6.W))
 +    val mrptr = Input(UInt(48.W))
 +    val raRData = Input(UInt(64.W))
 +    val sbBusy = Input(UInt(3.W))
-+    // Gewu write port (cfx scratch preload)
 +    val gewuWen = Input(Bool())
 +    val gewuHa = Input(UInt(6.W))
 +    val gewuCg = Input(UInt(6.W))
 +    val gewuRc = Input(UInt(6.W))
 +    val gewuWdata = Input(UInt(64.W))
-+    // observed
 +    val outValid = Output(Bool())
 +    val inReady = Output(Bool())
 +    val stall = Output(Bool())
@@ -166,6 +152,7 @@ index 0000000..d7c9ca0
 +    val outSrcB = Output(UInt(64.W))
 +    val outSrcC = Output(UInt(64.W))
 +    val outImm = Output(UInt(64.W))
++    val outExcPre = Output(UInt(16.W))
 +    val raRIdx = Output(UInt(6.W))
 +    val cfxHa = Output(UInt(6.W))
 +    val cfxCg = Output(UInt(6.W))
@@ -181,6 +168,7 @@ index 0000000..d7c9ca0
 +  id.io.inIp := io.inIp
 +  id.io.inInst := io.inInst
 +  id.io.inExc := io.inExc
++  id.io.flush := false.B
 +  id.io.outReady := io.outReady
 +  id.io.wbEn := io.wrEn
 +  id.io.wbGrp := io.wrGrp
@@ -191,8 +179,12 @@ index 0000000..d7c9ca0
 +  id.io.mrptr := io.mrptr
 +  id.io.raRData := io.raRData
 +  id.io.sbBusy := io.sbBusy
++  id.io.auxGrp := 0.U
++  id.io.auxIdx := 0.U
++  id.io.auxRaData := 0.U
++  id.io.cfxPermDenied := gewu.io.permDenied
++  id.io.cfxPortBusy := false.B
 +
-+  // The bench drives the write address; the ID drives the read address.
 +  gewu.io.addr.ha := Mux(io.gewuWen, io.gewuHa, id.io.cfxHa)
 +  gewu.io.addr.cg := Mux(io.gewuWen, io.gewuCg, id.io.cfxCg)
 +  gewu.io.addr.rc := Mux(io.gewuWen, io.gewuRc, id.io.cfxRc)
@@ -209,8 +201,6 @@ index 0000000..d7c9ca0
 +  gewu.io.escape.legalLat := false.B
 +  gewu.io.intr.causeIp := 0.U
 +  gewu.io.intr.ack := false.B
-+  // The write port addresses the scratch row the bench preloads; the ID's
-+  // read address (io.gewuHa/Cg/Rc) is unused by the write path.
 +  id.io.cfxRdata := gewu.io.rdata
 +  id.io.cfxReadOk := gewu.io.readOk
 +
@@ -225,12 +215,489 @@ index 0000000..d7c9ca0
 +  io.outSrcB := id.io.outSrcB
 +  io.outSrcC := id.io.outSrcC
 +  io.outImm := id.io.outImm
++  io.outExcPre := id.io.outExcPre
 +  io.raRIdx := id.io.raRIdx
 +  io.cfxHa := id.io.cfxHa
 +  io.cfxCg := id.io.cfxCg
 +  io.cfxRc := id.io.cfxRc
 +  io.cfxRdata := id.io.cfxRdata
 +  io.cfxReadOk := id.io.cfxReadOk
++}
++
++/** Decode + EX/MEM/WB with a beat memory, RAS and the real GewuFile. */
++class WuqingPipeHarness(params: WuqingParams) extends Module {
++  val beats = 2048
++  val io = IO(new Bundle {
++    // instruction stream (one at a time)
++    val inValid = Input(Bool())
++    val inReady = Output(Bool())
++    val inIp = Input(UInt(64.W))
++    val inInst = Input(UInt(32.W))
++    val done = Output(Bool())
++    val busy = Output(Bool())
++    // register-file / FCSR preload
++    val wrEn = Input(Bool())
++    val wrGrp = Input(UInt(2.W))
++    val wrIdx = Input(UInt(6.W))
++    val wrData = Input(UInt(64.W))
++    val fcsrSetEn = Input(Bool())
++    val fcsrSet = Input(UInt(64.W))
++    // RAS preload / inspection
++    val rasInitEn = Input(Bool())
++    val rasRacnt = Input(UInt(6.W))
++    val rasMrptr = Input(UInt(48.W))
++    val rasTopSetEn = Input(Bool())
++    val rasTopData = Input(UInt(64.W))
++    val rasWrEn = Input(Bool())
++    val rasWrIdx = Input(UInt(6.W))
++    val rasWrData = Input(UInt(64.W))
++    val rasRacntOut = Output(UInt(6.W))
++    val rasMrptrOut = Output(UInt(48.W))
++    val rasTopOut = Output(UInt(64.W))
++    // cfx preload
++    val cfxWrEn = Input(Bool())
++    val cfxWrHa = Input(UInt(6.W))
++    val cfxWrCg = Input(UInt(6.W))
++    val cfxWrRc = Input(UInt(6.W))
++    val cfxWrData = Input(UInt(64.W))
++    // memory image (beat index)
++    val memLoadEn = Input(Bool())
++    val memLoadAddr = Input(UInt(16.W))
++    val memLoadData = Input(UInt(64.W))
++    val memDumpAddr = Input(UInt(16.W))
++    val memDumpData = Output(UInt(64.W))
++    // architectural state read
++    val rdEn = Input(Bool())
++    val rdGrp = Input(UInt(2.W))
++    val rdIdx = Input(UInt(6.W))
++    val rdData = Output(UInt(64.W))
++    // commit / exception observation
++    val commitIp = Output(UInt(64.W))
++    val commitInst = Output(UInt(32.W))
++    val wbqEmpty = Output(Bool())
++    val redirectValid = Output(Bool())
++    val redirectTarget = Output(UInt(64.W))
++    val frontRedirectValid = Output(Bool())
++    val frontRedirectTarget = Output(UInt(64.W))
++    val excCause = Output(UInt(64.W))
++    val excIp = Output(UInt(64.W))
++    val excInfo = Output(UInt(64.W))
++    val gewuCauseId = Output(UInt(64.W))
++    val gewuCauseIp = Output(UInt(64.W))
++    val gewuCauseInfo = Output(UInt(64.W))
++    val gewuPrevMode = Output(UInt(2.W))
++    val gewuPrevCfx = Output(UInt(6.W))
++    val gewuRunMode = Output(UInt(2.W))
++    val gewuCurCfx = Output(UInt(6.W))
++    val gewuRedirectValid = Output(Bool())
++    val gewuRedirectTarget = Output(UInt(64.W))
++    val dbgWbCnt = Output(UInt(2.W))
++    val dbgExWbEn = Output(Bool())
++    val dbgExRes0 = Output(UInt(64.W))
++    val dbgExRes1 = Output(UInt(64.W))
++    val dbgWbqCount = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
++    val pipeIdle = Output(Bool())
++    val dbgLastAddr = Output(UInt(48.W))
++    val dbgLastWe = Output(Bool())
++    val dbgLastRdata = Output(UInt(64.W))
++    val dbgExRedirect = Output(Bool())
++    val dbgExValid = Output(Bool())
++    val dbgMemReady = Output(Bool())
++    val dbgId2ExValid = Output(Bool())
++    val dbgPushValid = Output(Bool())
++    val dbgPushGrp = Output(UInt(2.W))
++    val dbgPushIdx = Output(UInt(6.W))
++    val dbgPushData = Output(UInt(64.W))
++    val dbgCurMem = Output(UInt(3.W))
++    val dbgCurSize = Output(UInt(2.W))
++    val dbgCurDst = Output(UInt(6.W))
++    val dbgCurDstGrp = Output(UInt(2.W))
++    val dbgLoadVal = Output(UInt(64.W))
++    val dbgBeatVal = Output(UInt(64.W))
++    val dbgOff = Output(UInt(3.W))
++    val dbgDecAlu = Output(UInt(6.W))
++    val dbgDecDst0 = Output(UInt(6.W))
++    val dbgDecSrcAIdx = Output(UInt(6.W))
++    val dbgValA = Output(UInt(64.W))
++    val dbgBlkCount = Output(UInt(6.W))
++    val dbgBlkIdx = Output(UInt(6.W))
++    val dbgState = Output(UInt(3.W))
++    val dbgWrBeat = Output(UInt(16.W))
++    val dbgWrData = Output(UInt(64.W))
++    val dbgWrMask = Output(UInt(8.W))
++    val dbgWrEn = Output(Bool())
++    val dbgDecIll = Output(Bool())
++    val dbgExMem = Output(UInt(3.W))
++    val dbgExExc = Output(UInt(16.W))
++    val dbgBlkAddr = Output(UInt(64.W))
++    val dbgBlkBase = Output(UInt(64.W))
++    val dbgBlkIndex = Output(UInt(64.W))
++    val dbgIsBlockStore = Output(Bool())
++    val dbgAlignMask = Output(UInt(64.W))
++    val dbgCfxRdata = Output(UInt(64.W))
++    val dbgCfxReadOk = Output(Bool())
++    val dbgCfxPortBusy = Output(Bool())
++    val dbgIdSrcA = Output(UInt(64.W))
++    val dbgExStData = Output(UInt(64.W))
++    val dbgExMemSize = Output(UInt(2.W))
++    val dbgCurStData = Output(UInt(64.W))
++    val dbgReqWdata = Output(UInt(64.W))
++    val dbgMemReqWdata = Output(UInt(64.W))
++    val dbgMemPhase = Output(UInt(2.W))
++    val dbgCurSpill = Output(UInt(64.W))
++  })
++
++  val rf = Module(new WuqingRegFile)
++  val ras = Module(new WuqingRas)
++  val ex = Module(new WuqingExecute)
++  val mem = Module(new WuqingMemory(params))
++  val wb = Module(new WuqingWriteback(params))
++  val gewu = Module(new GewuFile(WuqingGewuParams(params)))
++
++  val dec = WuqingDecode(io.inInst)
++  val immNow = WuqingDecode.imm(io.inInst, dec)
++
++  // ---- special state ------------------------------------------------------
++  val fcsr = RegInit(WuqingFcsr.reset.U(64.W))
++  when(io.fcsrSetEn) { fcsr := io.fcsrSet }
++  when(wb.io.fcsrWe) { fcsr := wb.io.fcsrData }
++
++  // ---- RAS ---------------------------------------------------------------
++  ras.io.r0Idx := 0.U
++  ras.io.r1Idx := 0.U
++  ras.io.push := wb.io.rasPush
++  ras.io.pushData := wb.io.rasPushData
++  ras.io.pop := wb.io.rasPop
++  ras.io.foldInc := wb.io.rasFoldInc
++  ras.io.foldDec := wb.io.rasFoldDec
++  ras.io.setTop := wb.io.rasSetTop || io.rasTopSetEn
++  ras.io.setTopData := Mux(io.rasTopSetEn, io.rasTopData, wb.io.rasSetTopData)
++  ras.io.wEn := wb.io.rasWEn || io.rasWrEn
++  ras.io.wIdx := Mux(io.rasWrEn, io.rasWrIdx, wb.io.rasWIdx)
++  ras.io.wData := Mux(io.rasWrEn, io.rasWrData, wb.io.rasWData)
++  ras.io.setRacnt := wb.io.rasSetRacnt || io.rasInitEn
++  ras.io.racntIn := Mux(io.rasInitEn, io.rasRacnt, wb.io.rasRacnt)
++  ras.io.setMrptr := wb.io.rasSetMrptr || io.rasInitEn
++  ras.io.mrptrIn := Mux(io.rasInitEn, io.rasMrptr, wb.io.rasMrptr)
++  io.rasRacntOut := ras.io.racnt
++  io.rasMrptrOut := ras.io.mrptr
++  io.rasTopOut := ras.io.top
++
++  // ---- decode + operand read ---------------------------------------------
++  val rdR0 = Mux(dec.srcAGrp === WuqingRegGrp.RD.U, dec.srcAIdx, 0.U)
++  val rdR1 = Mux(dec.srcBGrp === WuqingRegGrp.RD.U, dec.srcBIdx, 0.U)
++  val rbR0 = Mux(dec.srcAGrp === WuqingRegGrp.RB.U, dec.srcAIdx, 0.U)
++  val rbR1 = Mux(dec.srcBGrp === WuqingRegGrp.RB.U, dec.srcBIdx, 0.U)
++  val rfR0 = Mux(dec.srcAGrp === WuqingRegGrp.RF.U, dec.srcAIdx, 0.U)
++  val rfR1 = Mux(dec.srcBGrp === WuqingRegGrp.RF.U, dec.srcBIdx, 0.U)
++
++  // The auxiliary port serves the third source at issue and MEM's element
++  // read otherwise (the bench issues one instruction at a time, so MEM is
++  // idle while the third source is read).
++  val issueAux = io.inValid && !io.done && wb.io.wbqEmpty
++  rf.io.xGrp := Mux(io.rdEn, io.rdGrp,
++    Mux(issueAux, dec.srcCGrp, mem.io.auxGrp))
++  rf.io.xIdx := Mux(io.rdEn, io.rdIdx,
++    Mux(issueAux, dec.srcCIdx, mem.io.auxIdx))
++  rf.io.zGrp := dec.dst0Grp
++  rf.io.zIdx := dec.dst0
++  ras.io.r1Idx := Mux(io.rdEn && io.rdGrp === WuqingRegGrp.RA.U, io.rdIdx,
++    Mux(issueAux && dec.srcCGrp === WuqingRegGrp.RA.U, dec.srcCIdx,
++      Mux(mem.io.auxGrp === WuqingRegGrp.RA.U, mem.io.auxIdx, 0.U)))
++
++  rf.io.rdR0Idx := rdR0
++  rf.io.rdR1Idx := rdR1
++  rf.io.rbR0Idx := rbR0
++  rf.io.rbR1Idx := rbR1
++  rf.io.rfR0Idx := rfR0
++  rf.io.rfR1Idx := rfR1
++  // RA sources
++  ras.io.r0Idx := Mux(dec.srcAGrp === WuqingRegGrp.RA.U, dec.srcAIdx, 0.U)
++
++  def readValue(grp: UInt, idx: UInt, ip: UInt, raw: UInt): UInt = {
++    val wbHit = wb.io.rfWe && wb.io.rfGrp === grp && wb.io.rfIdx === idx
++    val base = Mux(wbHit, wb.io.rfData, raw)
++    val zero = MuxLookup(grp, 0.U(64.W))(Seq(
++      WuqingRegGrp.RD.U -> 0.U(64.W),
++      WuqingRegGrp.RB.U -> ip,
++      WuqingRegGrp.RA.U -> Cat(0.U(10.W), ras.io.racnt, ras.io.mrptr),
++      WuqingRegGrp.RF.U -> fcsr))
++    Mux(idx === 0.U, zero, base)
++  }
++  def rawOf(grp: UInt, rd0: UInt, rb0: UInt, ra0: UInt, rf0: UInt): UInt =
++    MuxLookup(grp, 0.U(64.W))(Seq(
++      WuqingRegGrp.RD.U -> rd0,
++      WuqingRegGrp.RB.U -> rb0,
++      WuqingRegGrp.RA.U -> ra0,
++      WuqingRegGrp.RF.U -> rf0))
++
++  val rawA = rawOf(dec.srcAGrp, rf.io.rdR0Data, rf.io.rbR0Data, ras.io.r0Data, rf.io.rfR0Data)
++  val rawB = rawOf(dec.srcBGrp, rf.io.rdR1Data, rf.io.rbR1Data, 0.U, rf.io.rfR1Data)
++  val rawC = Mux(dec.srcCGrp === WuqingRegGrp.RA.U, ras.io.r1Data, rf.io.xData)
++  val valA = readValue(dec.srcAGrp, dec.srcAIdx, io.inIp, rawA)
++  val valB = readValue(dec.srcBGrp, dec.srcBIdx, io.inIp, rawB)
++  val valC = readValue(dec.srcCGrp, dec.srcCIdx, io.inIp, rawC)
++  val rawDst = Mux(dec.dst0Grp === WuqingRegGrp.RA.U, 0.U(64.W), rf.io.zData)
++  val dstOld = readValue(dec.dst0Grp, dec.dst0, io.inIp, rawDst)
++
++  // ---- Gewu register port -------------------------------------------------
++  val cfxRd = dec.cfx === WuqingCfx.CFX2RD.U
++  gewu.io.addr.ha := Mux(io.cfxWrEn, io.cfxWrHa,
++    Mux(mem.io.cfxAddrEn, mem.io.cfxAddrHa, dec.cfxHa))
++  gewu.io.addr.cg := Mux(io.cfxWrEn, io.cfxWrCg,
++    Mux(mem.io.cfxAddrEn, mem.io.cfxAddrCg, dec.cfxCg))
++  gewu.io.addr.rc := Mux(io.cfxWrEn, io.cfxWrRc,
++    Mux(mem.io.cfxAddrEn, mem.io.cfxAddrRc, dec.cfxRc))
++  gewu.io.wEn := io.cfxWrEn || mem.io.cfxWEn
++  gewu.io.wdata := Mux(io.cfxWrEn, io.cfxWrData, mem.io.cfxWdata)
++  gewu.io.excp.valid := mem.io.excpValid
++  gewu.io.excp.targetSel := mem.io.excpTargetSel
++  gewu.io.excp.targetHa := mem.io.excpTargetHa
++  gewu.io.excp.cause := mem.io.excpCause
++  gewu.io.excp.causeIp := mem.io.excpCauseIp
++  gewu.io.excp.info := mem.io.excpInfo
++  gewu.io.escape.valid := mem.io.escapeValid
++  gewu.io.escape.ha := mem.io.escapeHa
++  gewu.io.escape.legalLat := mem.io.escapeLegal
++  mem.io.escapeLegal := gewu.io.escapeLegal
++  mem.io.escapeOk := gewu.io.escapeOk
++  mem.io.escapeTarget := gewu.io.escapeTarget
++  mem.io.entryVectorMonitor := gewu.io.entryVectorMonitor
++  mem.io.entryVectorExplicit := gewu.io.entryVectorExplicit
++  mem.io.entryVector := gewu.io.entryVector
++  mem.io.trapDenied := gewu.io.trapDenied
++  mem.io.cfxPermDenied := gewu.io.permDenied
++  mem.io.cfxImplemented := gewu.io.implemented
++  mem.io.cfxWriteOk := gewu.io.writeOk
++  gewu.io.intr.causeIp := 0.U
++  gewu.io.intr.ack := false.B
++
++  // ---- id2ex / EX / MEM / WB ---------------------------------------------
++  val id2exValid = RegInit(false.B)
++  val id2ex = RegInit(0.U.asTypeOf(new WuqingIdToEx))
++  val exRedirect = ex.io.out.valid && ex.io.out.ready && ex.io.out.bits.exRedirect
++  val wbRedirect = wb.io.redirectValid
++  val redirectPending = RegInit(false.B)
++  when(mem.io.flushYoung) { redirectPending := true.B }
++  when(wbRedirect) { redirectPending := false.B }
++
++  val idFire = io.inValid && io.inReady
++  io.inReady := (!id2exValid || ex.io.in.ready) && !exRedirect && !wbRedirect &&
++    !redirectPending && !(cfxRd && mem.io.cfxAddrEn)
++  when(exRedirect || wbRedirect || mem.io.flushYoung) {
++    id2exValid := false.B
++  }.elsewhen(idFire) {
++    id2exValid := true.B
++    id2ex.ip := io.inIp
++    id2ex.inst := io.inInst
++    id2ex.ctrl := dec
++    id2ex.srcA := Mux(cfxRd, gewu.io.rdata, valA)
++    id2ex.srcB := valB
++    id2ex.srcC := valC
++    id2ex.imm := immNow
++    id2ex.dstOld := dstOld
++    id2ex.dst0 := dec.dst0
++    id2ex.dst1 := dec.dst1
++    id2ex.dst0Grp := dec.dst0Grp
++    id2ex.dst1Grp := dec.dst1Grp
++    id2ex.wbCnt := dec.wbCnt
++    id2ex.excPre := 0.U
++    id2ex.cfxReadOk := gewu.io.readOk
++    id2ex.cfxPermDenied := gewu.io.permDenied
++  }.elsewhen(ex.io.in.fire) {
++    id2exValid := false.B
++  }
++  ex.io.in.valid := id2exValid && !redirectPending && !wbRedirect
++  ex.io.in.bits := id2ex
++  ex.io.flush := wbRedirect
++  ex.io.rasTop := ras.io.top
++  ex.io.racnt := ras.io.racnt
++  ex.io.mrptr := ras.io.mrptr
++  ex.io.rasBottom := ras.io.bottom
++  ex.io.rasBusy := (mem.io.out.valid && mem.io.out.bits.rasOp =/= WuqingRasOp.NONE.U) ||
++    (wb.io.in.valid && wb.io.in.bits.rasOp =/= WuqingRasOp.NONE.U)
++
++  ex.io.out <> mem.io.in
++  mem.io.out <> wb.io.in
++  mem.io.wbqPush <> wb.io.wbqPush
++  mem.io.wbqEmpty := wb.io.wbqEmpty
++  mem.io.racnt := ras.io.racnt
++  mem.io.mrptr := ras.io.mrptr
++  mem.io.auxData := Mux(mem.io.auxGrp === WuqingRegGrp.RA.U, ras.io.r1Data, rf.io.xData)
++  mem.io.flush := wbRedirect
++  mem.io.hold := redirectPending ||
++    (wb.io.in.valid && (wb.io.in.bits.exc =/= 0.U || wb.io.in.bits.redirectAtWb))
++  wb.io.fcsr := fcsr
++  wb.io.racnt := ras.io.racnt
++  wb.io.mrptr := ras.io.mrptr
++  wb.io.flush := false.B
++
++  // Register-file write port: preload wins when the bench drives it.
++  rf.io.wEn := io.wrEn || wb.io.rfWe
++  rf.io.wGrp := Mux(io.wrEn, io.wrGrp, wb.io.rfGrp)
++  rf.io.wIdx := Mux(io.wrEn, io.wrIdx, wb.io.rfIdx)
++  rf.io.wData := Mux(io.wrEn, io.wrData, wb.io.rfData)
++
++  // ---- beat memory -------------------------------------------------------
++  val memArr = RegInit(VecInit(Seq.fill(beats)(0.U(64.W))))
++  when(io.memLoadEn) { memArr(io.memLoadAddr(10, 0)) := io.memLoadData }
++  io.memDumpData := memArr(io.memDumpAddr(10, 0))
++
++  val memTimer = RegInit(0.U(log2Ceil(params.sramLatency + 1).W))
++  val memBusy = RegInit(false.B)
++  val memReqReg = RegInit(0.U.asTypeOf(new WuqingMemReq))
++  val memRespValid = RegInit(false.B)
++  val memRespBits = RegInit(0.U.asTypeOf(new WuqingMemResp))
++  val memIdx = (memReqReg.addr >> 3)(11, 0)
++  val memOff = memReqReg.addr(2, 0)
++  val memBytes = 1.U << memReqReg.size
++  val memMask = ((1.U(9.W) << memBytes) - 1.U)(7, 0) << memOff
++  val memValueSwap = MuxLookup(memReqReg.size, memReqReg.wdata)(Seq(
++    0.U -> memReqReg.wdata,
++    1.U -> Cat(memReqReg.wdata(7, 0), memReqReg.wdata(15, 8)).pad(64),
++    2.U -> Cat(memReqReg.wdata(7, 0), memReqReg.wdata(15, 8),
++      memReqReg.wdata(23, 16), memReqReg.wdata(31, 24)).pad(64),
++    3.U -> Cat(memReqReg.wdata(7, 0), memReqReg.wdata(15, 8),
++      memReqReg.wdata(23, 16), memReqReg.wdata(31, 24),
++      memReqReg.wdata(39, 32), memReqReg.wdata(47, 40),
++      memReqReg.wdata(55, 48), memReqReg.wdata(63, 56))))
++
++  io.busy := memBusy || memRespValid
++  mem.io.memReq.ready := !memBusy && !memRespValid
++  when(mem.io.memReq.fire) {
++    memReqReg := mem.io.memReq.bits
++    memBusy := true.B
++    memTimer := (params.sramLatency - 1).U
++  }.elsewhen(memBusy) {
++    when(memTimer === 0.U) {
++      memBusy := false.B
++      memRespValid := true.B
++      when(memReqReg.we) {
++        when(memIdx < beats.U) {
++          val beat = memArr(memIdx(10, 0))
++          val mask64 = Cat((0 until 8).reverse.map(i => Fill(8, memMask(i))))
++          memArr(memIdx(10, 0)) := (beat & ~mask64) | (memValueSwap << (memOff << 3))
++        }
++        memRespBits.rdata := 0.U
++      }.otherwise {
++        memRespBits.rdata := Mux(memIdx < beats.U, memArr(memIdx(10, 0)), 0.U)
++      }
++      memRespBits.error := memIdx >= beats.U
++    }.otherwise {
++      memTimer := memTimer - 1.U
++    }
++  }
++  mem.io.memResp.valid := memRespValid
++  mem.io.memResp.bits := memRespBits
++  when(mem.io.memResp.fire) { memRespValid := false.B }
++
++  // ---- state read-back ---------------------------------------------------
++  val rdRa = io.rdGrp === WuqingRegGrp.RA.U
++  io.rdData := Mux(rdRa, ras.io.r1Data, rf.io.xData)
++
++  // ---- observations ------------------------------------------------------
++  io.done := wb.io.commit
++  io.commitIp := wb.io.commitIp
++  io.commitInst := wb.io.commitInst
++  io.wbqEmpty := wb.io.wbqEmpty
++  io.redirectValid := wb.io.redirectValid
++  io.redirectTarget := wb.io.redirectTarget
++  io.frontRedirectValid := exRedirect || wbRedirect
++  io.frontRedirectTarget := Mux(exRedirect, ex.io.out.bits.nextIp, wb.io.redirectTarget)
++  io.excCause := wb.io.in.bits.exc
++  io.excIp := wb.io.in.bits.ip
++  io.excInfo := wb.io.in.bits.excInfo
++  io.gewuCauseId := gewu.io.causeId
++  io.gewuCauseIp := gewu.io.causeIp
++  io.gewuCauseInfo := gewu.io.causeInfo
++  io.gewuPrevMode := gewu.io.prevMode
++  io.gewuPrevCfx := gewu.io.prevCfx
++  io.gewuRunMode := gewu.io.runMode
++  io.gewuCurCfx := gewu.io.curCfx
++  io.gewuRedirectValid := gewu.io.redirect.valid
++  io.gewuRedirectTarget := gewu.io.redirect.target
++  io.dbgWbCnt := id2ex.ctrl.wbCnt
++  io.dbgExWbEn := ex.io.out.bits.wbEn
++  io.dbgExRes0 := ex.io.out.bits.res0
++  io.dbgExRes1 := ex.io.out.bits.res1
++  io.dbgWbqCount := wb.io.wbqCount
++  io.pipeIdle := mem.io.in.ready && wb.io.wbqEmpty && !mem.io.out.valid && !id2exValid
++  val dbgAddr = RegInit(0.U(48.W))
++  val dbgWe = RegInit(false.B)
++  val dbgRdata = RegInit(0.U(64.W))
++  when(mem.io.memReq.fire) {
++    dbgAddr := mem.io.memReq.bits.addr
++    dbgWe := mem.io.memReq.bits.we
++  }
++  when(mem.io.memResp.fire) { dbgRdata := mem.io.memResp.bits.rdata }
++  io.dbgLastAddr := dbgAddr
++  io.dbgLastWe := dbgWe
++  io.dbgLastRdata := dbgRdata
++  io.dbgExRedirect := ex.io.out.bits.exRedirect
++  io.dbgExValid := ex.io.out.valid
++  io.dbgMemReady := mem.io.in.ready
++  io.dbgId2ExValid := id2exValid
++  val dbgPushV = RegInit(false.B)
++  val dbgPushG = RegInit(0.U(2.W))
++  val dbgPushI = RegInit(0.U(6.W))
++  val dbgPushD = RegInit(0.U(64.W))
++  when(mem.io.wbqPush.fire) {
++    dbgPushV := true.B
++    dbgPushG := mem.io.wbqPush.bits.grp
++    dbgPushI := mem.io.wbqPush.bits.idx
++    dbgPushD := mem.io.wbqPush.bits.data
++  }
++  io.dbgPushValid := dbgPushV
++  io.dbgPushGrp := dbgPushG
++  io.dbgPushIdx := dbgPushI
++  io.dbgPushData := dbgPushD
++  io.dbgCurMem := mem.io.dbgCurMem
++  io.dbgCurSize := mem.io.dbgCurSize
++  io.dbgCurDst := mem.io.dbgCurDst
++  io.dbgCurDstGrp := mem.io.dbgCurDstGrp
++  io.dbgLoadVal := mem.io.dbgLoadVal
++  io.dbgBeatVal := mem.io.dbgBeatVal
++  io.dbgOff := mem.io.dbgOff
++  io.dbgDecAlu := dec.alu
++  io.dbgDecDst0 := dec.dst0
++  io.dbgDecSrcAIdx := dec.srcAIdx
++  io.dbgValA := valA
++  io.dbgDecIll := dec.ill
++  io.dbgExMem := ex.io.out.bits.mem
++  io.dbgExExc := ex.io.out.bits.exc
++  io.dbgBlkAddr := ex.io.dbgBlkAddr
++  io.dbgBlkBase := ex.io.dbgBlkBase
++  io.dbgBlkIndex := ex.io.dbgBlkIndex
++  io.dbgIsBlockStore := ex.io.dbgIsBlockStore
++  io.dbgAlignMask := ex.io.dbgAlignMask
++  io.dbgCfxRdata := gewu.io.rdata
++  io.dbgCfxReadOk := gewu.io.readOk
++  io.dbgCfxPortBusy := mem.io.cfxAddrEn
++  io.dbgIdSrcA := id2ex.srcA
++  io.dbgExStData := ex.io.out.bits.stData
++  io.dbgExMemSize := ex.io.out.bits.memSize
++  io.dbgCurStData := mem.io.dbgCurStData
++  io.dbgReqWdata := mem.io.dbgReqWdata
++  io.dbgMemReqWdata := memReqReg.wdata
++  io.dbgMemPhase := mem.io.dbgState
++  io.dbgCurSpill := mem.io.dbgCurStData
++  io.dbgBlkCount := mem.io.dbgBlkCount
++  io.dbgBlkIdx := mem.io.dbgBlkIdx
++  io.dbgState := mem.io.dbgState
++  val dbgWrBeat = RegInit(0.U(16.W))
++  val dbgWrData = RegInit(0.U(64.W))
++  val dbgWrMask = RegInit(0.U(8.W))
++  val dbgWrEn = RegInit(false.B)
++  when(memBusy && memTimer === 0.U && memReqReg.we) {
++    dbgWrBeat := Cat(0.U(4.W), memIdx)
++    dbgWrData := (memArr(memIdx(10, 0)) & ~Cat((0 until 8).reverse.map(i => Fill(8, memMask(i))))) | (memValueSwap << (memOff << 3))
++    dbgWrMask := memMask
++    dbgWrEn := true.B
++  }
++  io.dbgWrBeat := dbgWrBeat
++  io.dbgWrData := dbgWrData
++  io.dbgWrMask := dbgWrMask
++  io.dbgWrEn := dbgWrEn
 +}
 +
 +object WuqingFrontEmit extends App {
@@ -254,4 +721,19 @@ index 0000000..d7c9ca0
 +    new WuqingIdHarness(params),
 +    Array(),
 +    Array("-o", s"$outDir/WuqingIdHarness.sv"))
++}
++
++object WuqingPipeEmit extends App {
++  require(args.length == 5,
++    "usage: WuqingPipeEmit OUTDIR hmonBase hmonSize bootromBase bootromSize (hex)")
++  val outDir = args(0)
++  val params = WuqingParams(
++    hmonBase = Some(BigInt(args(1), 16)),
++    hmonSize = Some(BigInt(args(2), 16)),
++    bootromBase = Some(BigInt(args(3), 16)),
++    bootromSize = Some(BigInt(args(4), 16)))
++  _root_.circt.stage.ChiselStage.emitSystemVerilog(
++    new WuqingPipeHarness(params),
++    Array(),
++    Array("-o", s"$outDir/WuqingPipeHarness.sv"))
 +}

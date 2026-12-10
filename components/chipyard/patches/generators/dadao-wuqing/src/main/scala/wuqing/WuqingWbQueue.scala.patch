@@ -1,0 +1,70 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala
+new file mode 100644
+index 0000000..f70f771
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala
+@@ -0,0 +1,64 @@
++// See LICENSE for license details.
++//
++// DADAO `wuqing` write-back queue (m21-chipyard-029),
++// `docs/core-wuqing-microarch.md §5.2`: a `wbqDepth`-entry FIFO of
++// `{grp, idx, data}` writes.  One instruction may retire several destinations
++// (`rrrr` 2, `ldm`/block copy N); MEM pushes them and WB drains one per cycle
++// into the single write port of each bank, so multi-destination instructions
++// are spread over N cycles instead of widening the write mux.
++//
++// A full queue back-pressures MEM (`wbqPush.ready` low), which in turn stalls
++// EX/ID: the pipeline is single-issue and strictly in order (§5.2).
++
++package wuqing
++
++import chisel3._
++import chisel3.util._
++
++class WuqingWbQueueIO(params: WuqingParams) extends Bundle {
++  val depth = params.wbqDepth
++  val push = Flipped(Decoupled(new WuqingWbEntry))
++  val pop = Decoupled(new WuqingWbEntry)
++  val empty = Output(Bool())
++  val full = Output(Bool())
++  val count = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
++  val flush = Input(Bool())
++}
++
++class WuqingWbQueue(params: WuqingParams) extends Module {
++  val io = IO(new WuqingWbQueueIO(params))
++  val depth = params.wbqDepth
++  require(depth >= 1, "WuqingWbQueue: depth must be >= 1")
++  val ptrBits = math.max(1, log2Ceil(depth))
++  val cntBits = log2Ceil(depth + 1)
++
++  val entries = Reg(Vec(depth, new WuqingWbEntry))
++  val head = RegInit(0.U(ptrBits.W))
++  val tail = RegInit(0.U(ptrBits.W))
++  val count = RegInit(0.U(cntBits.W))
++
++  io.empty := count === 0.U
++  io.full := count === depth.U
++  io.count := count
++  io.pop.valid := count =/= 0.U
++  io.pop.bits := entries(head)
++
++  val doPush = io.push.valid && io.push.ready
++  val doPop = io.pop.valid && io.pop.ready
++  io.push.ready := count < depth.U && !io.flush
++
++  when(io.flush) {
++    head := 0.U
++    tail := 0.U
++    count := 0.U
++  }.otherwise {
++    when(doPush) {
++      entries(tail) := io.push.bits
++      tail := Mux(tail === (depth - 1).U, 0.U, tail + 1.U)
++    }
++    when(doPop) {
++      head := Mux(head === (depth - 1).U, 0.U, head + 1.U)
++    }
++    count := count + doPush.asUInt - doPop.asUInt
++  }
++}

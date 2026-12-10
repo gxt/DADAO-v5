@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 new file mode 100644
-index 0000000..70cced4
+index 0000000..6bf3ed2
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
-@@ -0,0 +1,225 @@
+@@ -0,0 +1,255 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` decode stage: ID (m21-chipyard-028),
@@ -56,7 +56,8 @@ index 0000000..70cced4
 +  val inReady = Output(Bool())
 +  val inIp = Input(UInt(64.W))
 +  val inInst = Input(UInt(32.W))
-+  val inExc = Input(UInt(8.W))
++  val inExc = Input(UInt(16.W))
++  val flush = Input(Bool())
 +  // to EX (captured by the id2ex register)
 +  val outValid = Output(Bool())
 +  val outReady = Input(Bool())
@@ -67,7 +68,9 @@ index 0000000..70cced4
 +  val outSrcB = Output(UInt(64.W))
 +  val outSrcC = Output(UInt(64.W))
 +  val outImm = Output(UInt(64.W))
-+  val outExcPre = Output(UInt(8.W))
++  /** Old destination for `add.si`/`aip.si` (read-modify-write). */
++  val outDstOld = Output(UInt(64.W))
++  val outExcPre = Output(UInt(16.W))
 +  // WB write port (arbitrated by the WB task) and the bypass
 +  val wbEn = Input(Bool())
 +  val wbGrp = Input(UInt(2.W))
@@ -95,6 +98,16 @@ index 0000000..70cced4
 +  val cfxRc = Output(UInt(6.W))
 +  val cfxRdata = Input(UInt(64.W))
 +  val cfxReadOk = Input(Bool())
++  val cfxPermDenied = Input(Bool())
++  val outCfxReadOk = Output(Bool())
++  val outCfxPermDenied = Output(Bool())
++  val cfxPortBusy = Input(Bool())
++  // auxiliary read port for MEM (`stm` element source, `ld.t` rf old value)
++  val auxGrp = Input(UInt(2.W))
++  val auxIdx = Input(UInt(6.W))
++  val auxData = Output(UInt(64.W))
++  val auxRaIdx = Output(UInt(6.W))
++  val auxRaData = Input(UInt(64.W))
 +  // debug / evidence
 +  val stall = Output(Bool())
 +  val secondCycle = Output(Bool())
@@ -120,7 +133,8 @@ index 0000000..70cced4
 +  val immReg = RegInit(0.U(64.W))
 +  val valAReg = RegInit(0.U(64.W))
 +  val valBReg = RegInit(0.U(64.W))
-+  val excReg = RegInit(0.U(8.W))
++  val excReg = RegInit(0.U(16.W))
++  val dstOldReg = RegInit(0.U(64.W))
 +
 +  // ---- read port wiring ---------------------------------------------------
 +  // Phase 0: srcA on port 0, srcB on port 1.  Phase 1: srcC on port 0.
@@ -145,6 +159,12 @@ index 0000000..70cced4
 +  rf.io.rbR1Idx := rbR1
 +  rf.io.rfR0Idx := rfR0
 +  rf.io.rfR1Idx := rfR1
++  rf.io.xGrp := io.auxGrp
++  rf.io.xIdx := io.auxIdx
++  rf.io.zGrp := dec.dst0Grp
++  rf.io.zIdx := dec.dst0
++  io.auxRaIdx := io.auxIdx
++  io.auxData := Mux(io.auxGrp === WuqingRegGrp.RA.U, io.auxRaData, rf.io.xData)
 +  io.raRIdx := Mux(second, bankIdx(WuqingRegGrp.RA.U, cSel.srcCGrp, cSel.srcCIdx),
 +                            bankIdx(WuqingRegGrp.RA.U, dec.srcAGrp, dec.srcAIdx))
 +
@@ -174,6 +194,8 @@ index 0000000..70cced4
 +  val valB = readValue(dec.srcBGrp, dec.srcBIdx, io.inIp, rawB)
 +  val rawC = rawOf(cSel.srcCGrp, rf.io.rdR0Data, rf.io.rbR0Data, rf.io.rfR0Data)
 +  val valC = readValue(cSel.srcCGrp, cSel.srcCIdx, ipReg, rawC)
++  val rawDst = Mux(dec.dst0Grp === WuqingRegGrp.RA.U, 0.U(64.W), rf.io.zData)
++  val dstOld = readValue(dec.dst0Grp, dec.dst0, io.inIp, rawDst)
 +
 +  // ---- scoreboard query + bypass -----------------------------------------
 +  val ipNow = Mux(second, ipReg, io.inIp)
@@ -196,7 +218,8 @@ index 0000000..70cced4
 +  // source) and EX takes it; a third-source instruction accepts and spends
 +  // the next cycle in phase 1.
 +  val issue0 = io.inValid && io.inReady && !dec.useSrcC
-+  io.inReady := !second && !io.stall && (io.outReady || dec.useSrcC)
++  io.inReady := !second && !io.stall && (io.outReady || dec.useSrcC) &&
++    !(dec.cfx === WuqingCfx.CFX2RD.U && io.cfxPortBusy)
 +  io.outValid := issue0 || second
 +  io.outCtrl := Mux(second, ctrlReg, dec)
 +  io.outIp := ipNow
@@ -209,6 +232,7 @@ index 0000000..70cced4
 +  io.outSrcB := Mux(second, valBReg, valB)
 +  io.outSrcC := Mux(second, valC, 0.U)
 +  io.outImm := Mux(second, immReg, immNow)
++  io.outDstOld := Mux(second, dstOldReg, dstOld)
 +  io.outExcPre := Mux(second, excReg, io.inExc)
 +
 +  when(io.inValid && io.inReady && !second) {
@@ -218,9 +242,13 @@ index 0000000..70cced4
 +    immReg := immNow
 +    valAReg := valA
 +    valBReg := valB
++    dstOldReg := dstOld
 +    excReg := io.inExc
 +    second := dec.useSrcC
 +  }.elsewhen(second && io.outReady) {
++    second := false.B
++  }
++  when(io.flush) {
 +    second := false.B
 +  }
 +
@@ -228,4 +256,6 @@ index 0000000..70cced4
 +  io.cfxHa := cSel.cfxHa
 +  io.cfxCg := cSel.cfxCg
 +  io.cfxRc := cSel.cfxRc
++  io.outCfxReadOk := io.cfxReadOk
++  io.outCfxPermDenied := io.cfxPermDenied
 +}

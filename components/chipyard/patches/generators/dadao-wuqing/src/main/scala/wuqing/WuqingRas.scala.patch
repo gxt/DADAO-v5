@@ -1,0 +1,111 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala
+new file mode 100644
+index 0000000..54702c0
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala
+@@ -0,0 +1,105 @@
++// See LICENSE for license details.
++//
++// DADAO `wuqing` return-address stack (m21-chipyard-029),
++// `spec/SimRISC-00 §2.4`: 63 architectural slots (`ra1`-`ra63`, `ra63` is the
++// top), `ra0` = `RACNT || MRPTR`, and the MemRAS spill area addressed by
++// `MRPTR`.  The implementation is a ring buffer plus a hidden top pointer; the
++// software-visible logical index is mapped back on every read
++// (`spec/SimRISC-00 §2.4.3`).
++//
++// The core updates the stack only at WB commit, so an exception detected in
++// EX/MEM leaves both the slots and the memory untouched
++// (`spec/SimRISC-00 §2.4` "精确异常").
++
++package wuqing
++
++import chisel3._
++import chisel3.util._
++
++class WuqingRasIO extends Bundle {
++  /** Logical reads (1..63); index 0 is handled by ID's `ra0` synthesis. */
++  val r0Idx = Input(UInt(6.W))
++  val r0Data = Output(UInt(64.W))
++  val r1Idx = Input(UInt(6.W))
++  val r1Data = Output(UInt(64.W))
++  /** State exported to EX/MEM. */
++  val racnt = Output(UInt(6.W))
++  val mrptr = Output(UInt(48.W))
++  val top = Output(UInt(64.W))
++  val bottom = Output(UInt(64.W))
++  /** WB updates. */
++  val push = Input(Bool())
++  val pushData = Input(UInt(64.W))
++  val pop = Input(Bool())
++  val foldInc = Input(Bool())
++  val foldDec = Input(Bool())
++  val setTop = Input(Bool())
++  val setTopData = Input(UInt(64.W))
++  /** Logical slot write (`raN`, N = 1..63) or `ra0` when `wIdx == 0`. */
++  val wEn = Input(Bool())
++  val wIdx = Input(UInt(6.W))
++  val wData = Input(UInt(64.W))
++  val setRacnt = Input(Bool())
++  val racntIn = Input(UInt(6.W))
++  val setMrptr = Input(Bool())
++  val mrptrIn = Input(UInt(48.W))
++}
++
++class WuqingRas extends Module {
++  val io = IO(new WuqingRasIO)
++
++  require(63 == 63, "WuqingRas: RegRAS is fixed at 63 slots by spec")
++  val entries = RegInit(VecInit(Seq.fill(63)(0.U(64.W))))
++  val topPtr = RegInit(62.U(6.W))
++  val racntReg = RegInit(0.U(6.W))
++  val mrptrReg = RegInit(0.U(48.W))
++
++  /** Logical index 1..63 -> physical ring slot. */
++  def phys(n: UInt): UInt = {
++    val sum = topPtr + n
++    Mux(sum >= 63.U, sum - 63.U, sum)(5, 0)
++  }
++
++  io.r0Data := Mux(io.r0Idx === 0.U, 0.U, entries(phys(io.r0Idx)))
++  io.r1Data := Mux(io.r1Idx === 0.U, 0.U, entries(phys(io.r1Idx)))
++  io.racnt := racntReg
++  io.mrptr := mrptrReg
++  io.top := entries(topPtr)
++  io.bottom := Mux(racntReg === 0.U, 0.U,
++    entries(phys(Mux(racntReg === 0.U, 1.U, 64.U - racntReg))))
++
++  // ---- pointer movement ----------------------------------------------------
++  val pushNext = topPtr + 1.U
++  val pushPtr = Mux(pushNext >= 63.U, pushNext - 63.U, pushNext)
++  val popPtr = Mux(topPtr === 0.U, 62.U, topPtr - 1.U)
++
++  when(io.setTop) {
++    entries(topPtr) := io.setTopData
++  }.elsewhen(io.push) {
++    entries(pushPtr) := io.pushData
++  }
++  when(io.foldInc) {
++    entries(topPtr) := entries(topPtr) + (1.U << 48)
++  }.elsewhen(io.foldDec) {
++    entries(topPtr) := entries(topPtr) - (1.U << 48)
++  }
++  when(io.wEn && io.wIdx =/= 0.U) {
++    entries(phys(io.wIdx)) := io.wData
++  }
++
++  when(io.setTop) {
++    topPtr := topPtr
++  }.elsewhen(io.push) {
++    topPtr := pushPtr
++  }.elsewhen(io.pop) {
++    topPtr := popPtr
++  }
++
++  when(io.wEn && io.wIdx === 0.U) {
++    racntReg := io.wData(53, 48)
++    mrptrReg := io.wData(47, 0)
++  }.otherwise {
++    when(io.setRacnt) { racntReg := io.racntIn }
++    when(io.setMrptr) { mrptrReg := io.mrptrIn }
++  }
++}

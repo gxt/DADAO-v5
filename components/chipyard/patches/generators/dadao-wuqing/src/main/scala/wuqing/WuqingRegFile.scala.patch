@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala
 new file mode 100644
-index 0000000..e461f81
+index 0000000..75bea50
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,77 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` register file (m21-chipyard-028).
@@ -45,6 +45,14 @@ index 0000000..e461f81
 +  val wGrp = Input(UInt(2.W))
 +  val wIdx = Input(UInt(6.W))
 +  val wData = Input(UInt(64.W))
++  /** Auxiliary read port used by MEM (`stm` source, `ld.t` rf old value). */
++  val xGrp = Input(UInt(2.W))
++  val xIdx = Input(UInt(6.W))
++  val xData = Output(UInt(64.W))
++  /** Old-destination read port for `add.si`/`aip.si` read-modify-write. */
++  val zGrp = Input(UInt(2.W))
++  val zIdx = Input(UInt(6.W))
++  val zData = Output(UInt(64.W))
 +}
 +
 +class WuqingRegFile extends Module {
@@ -60,6 +68,14 @@ index 0000000..e461f81
 +  io.rbR1Data := mem(1)(io.rbR1Idx)
 +  io.rfR0Data := mem(3)(io.rfR0Idx)
 +  io.rfR1Data := mem(3)(io.rfR1Idx)
++  io.xData := MuxLookup(io.xGrp, mem(0)(io.xIdx))(Seq(
++    0.U -> mem(0)(io.xIdx),
++    1.U -> mem(1)(io.xIdx),
++    3.U -> mem(3)(io.xIdx)))
++  io.zData := MuxLookup(io.zGrp, mem(0)(io.zIdx))(Seq(
++    0.U -> mem(0)(io.zIdx),
++    1.U -> mem(1)(io.zIdx),
++    3.U -> mem(3)(io.zIdx)))
 +
 +  when(io.wEn && io.wGrp =/= 2.U) {
 +    mem(io.wGrp)(io.wIdx) := io.wData

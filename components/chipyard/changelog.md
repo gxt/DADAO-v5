@@ -436,6 +436,10 @@
   - 摘要：**验证**：运行期证据目录 `run.sh` rc=0（`static` 2894 / `front` 122 / `id` 6607 / `soc` 1333 / `struct` 19 PASS，0 FAIL）。263 条译码逐条对照契约（表行 id/mask/value 与唯一匹配 + 独立 oracle 的类别、操作数选择、立即数、读回值）；SoC 上 027 的 `WuqingTinyConfig` harness 取 BootROM 全 8 KiB，8 KiB 窗口 2048 条 trace（前 662 条/2648 B 对固件 hex，后续零填充按 `dec=511`/`ill=1` 断言，大端、连续 +4），窗口外取指报 `fetch-exc` 后收尾（rc=0）；注入「`add.uo_rrrr_rd` ALU 类 9→10」与「`br.z_riii_rd` `immShift` 2→1」⇒ 对应指令断言 FAIL，`cp`+md5 还原重建回绿；主工作树调用 rc=2。
   - 执行者：engineer
 
+- **2026-12-10 `m21-chipyard-029`**
+  - 摘要：**wuqing EX/MEM/WB + 访存 + 写回队列 + RAS + 精确异常**（`docs/core-wuqing-microarch.md` §2.5–2.7/§5.2/§5.4/§5.5）。新增 `WuqingExecute`（整数 ALU/地址/8 条件/控制转移目标/RAS 压弹判定/ILLI·MALIGN·RASOF·RASUF 预判）、`WuqingMemory`（大端字节车道 `ld/st`、`ldm/stm` 逐元素部分生效、`lr/sc` 1 项保留、`fence` 排空、`trap` 帧/`escape` 出口意图/`cfx2rc` Gewu 端口、MemRAS 读、MEM 侧 MALIGN/CFXMEM/CFXPERM）、`WuqingWbQueue`（`wbqDepth` 深、`rrrr`/`ldm` N 目的摊拍）、`WuqingWriteback`（每 bank 1 写/拍、`rd0`/`rb0` 丢弃、`rf0` 掩码、`ra0` 合成、RAS 更新、提交与 `redirect`/flush）、`WuqingRas`（63 槽环形 + 隐藏基准 + MemRAS 指针）。`WuqingCore` 接成 F1/F2/IBuf/ID/EX/MEM/WB 全流水，数据口 TL 适配器（窗口外核内 denied，big-endian lane 重排/掩码 Put），Gewu 端口由 ID 读/MEM 写/事件共享；`WuqingId` 增辅助读口与 cfx 许可输出；`WuqingBench` 增 `WuqingPipeHarness`（decode+EX/MEM/WB+真实 Gewu+beat memory，定向单指令流）。EX 对 `sb`/`sw`/`st` 有符号 load 与 `aip.si <<12` 按 spec 处理；`add.si`/`aip.si` 的旧目的经 ID 新增 `z` 辅助读口随流水送 EX（028 译码表保持可再生，不改 contracts/oracle）；`ldm/stm` 地址寄存器落入范围按 ILLI。**验证**：运行期证据目录 `run.sh` rc=0（pipe 76/76，SoC BootROM 230 条提交后 `+halt-on-exc` 收尾 rc=0）；注入「MALIGN 关闭」⇒ `FAIL: MALIGN cause`、「`rrrr` 单写回」⇒ `FAIL: add.uo low`，`cp`+md5 还原回绿；主工作树 rc=2。
+  - 执行者：engineer
+
 ## M22
 
 - **2026-12-09 `m22-fpga-001`**

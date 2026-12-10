@@ -1,0 +1,148 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
+new file mode 100644
+index 0000000..3953107
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
+@@ -0,0 +1,142 @@
++// See LICENSE for license details.
++//
++// DADAO `wuqing` WB stage (m21-chipyard-029),
++// `docs/core-wuqing-microarch.md` §2.7 / §5.2 / §5.5.
++//
++// WB is the only stage that changes architectural state:
++//
++//   * it drains the write-back queue one entry per cycle into the single
++//     write port of each bank (rd/rb/rf), including the special 0-register
++//     rules (`rd0`/`rb0` discard, `rf0` masked write, `ra0` = RACNT||MRPTR),
++//   * it applies the RAS push/pop/fold operation at commit,
++//   * it commits the architectural `ip` (`+4` or the control-transfer target)
++//     and raises the redirect/flush for an exception / trap / escape commit,
++//   * it turns the Gewu `redirect` request into the core redirect
++//     (`ADR-0053` D4: PC/flush stay in the core; this is where they are
++//     driven).
++//
++// The write-back queue is what makes `rrrr` (2 destinations) and `ldm`/block
++// copies (N destinations) possible with one write port per bank: MEM pushes,
++// WB pops, the instruction commits once.
++
++package wuqing
++
++import chisel3._
++import chisel3.util._
++
++class WuqingWritebackIO(params: WuqingParams) extends Bundle {
++  val in = Flipped(Decoupled(new WuqingMemToWb))
++  val wbqPush = Flipped(Decoupled(new WuqingWbEntry))
++  // register file write port
++  val rfWe = Output(Bool())
++  val rfGrp = Output(UInt(2.W))
++  val rfIdx = Output(UInt(6.W))
++  val rfData = Output(UInt(64.W))
++  // FCSR (rf0) state
++  val fcsr = Input(UInt(64.W))
++  val fcsrWe = Output(Bool())
++  val fcsrData = Output(UInt(64.W))
++  // RAS update ports
++  val racnt = Input(UInt(6.W))
++  val mrptr = Input(UInt(48.W))
++  val rasPush = Output(Bool())
++  val rasPushData = Output(UInt(64.W))
++  val rasPop = Output(Bool())
++  val rasFoldInc = Output(Bool())
++  val rasFoldDec = Output(Bool())
++  val rasSetTop = Output(Bool())
++  val rasSetTopData = Output(UInt(64.W))
++  val rasWEn = Output(Bool())
++  val rasWIdx = Output(UInt(6.W))
++  val rasWData = Output(UInt(64.W))
++  val rasSetRacnt = Output(Bool())
++  val rasRacnt = Output(UInt(6.W))
++  val rasSetMrptr = Output(Bool())
++  val rasMrptr = Output(UInt(48.W))
++  // commit / redirect
++  val commit = Output(Bool())
++  val commitIp = Output(UInt(64.W))
++  val commitInst = Output(UInt(32.W))
++  val ip = Output(UInt(64.W))
++  val redirectValid = Output(Bool())
++  val redirectTarget = Output(UInt(64.W))
++  val wbqEmpty = Output(Bool())
++  val wbqCount = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
++  val flush = Input(Bool())
++}
++
++class WuqingWriteback(params: WuqingParams) extends Module {
++  val io = IO(new WuqingWritebackIO(params))
++
++  val wbq = Module(new WuqingWbQueue(params))
++  wbq.io.push.valid := io.wbqPush.valid
++  wbq.io.push.bits := io.wbqPush.bits
++  io.wbqPush.ready := wbq.io.push.ready
++  wbq.io.flush := io.flush
++  io.wbqEmpty := wbq.io.empty
++  io.wbqCount := wbq.io.count
++
++  val entry = wbq.io.pop.bits
++  val popValid = wbq.io.pop.valid
++  val popIsRa = entry.grp === WuqingRegGrp.RA.U
++  val commitRas = io.in.valid && io.in.bits.rasOp =/= WuqingRasOp.NONE.U
++  // An older RA-block write at the queue head must be applied before the
++  // committing instruction's RAS operation; stall the commit for that cycle.
++  val rasConflict = popValid && popIsRa && commitRas
++  io.in.ready := !rasConflict
++  wbq.io.pop.ready := true.B
++
++  // ---- write port ----------------------------------------------------------
++  val rf0Mask = (BigInt("000000030000001f", 16)).U(64.W)
++  val isRf0 = entry.grp === WuqingRegGrp.RF.U && entry.idx === 0.U
++  val rf0Data = (io.fcsr & ~rf0Mask) | (entry.data & rf0Mask)
++  io.rfWe := popValid && !popIsRa && (entry.idx =/= 0.U || isRf0)
++  io.rfGrp := entry.grp
++  io.rfIdx := entry.idx
++  io.rfData := Mux(isRf0, rf0Data, entry.data)
++  io.fcsrWe := popValid && isRf0
++  io.fcsrData := rf0Data
++
++  // ---- RAS write port from the queue (raN / ra0) --------------------------
++  io.rasWEn := popValid && popIsRa
++  io.rasWIdx := entry.idx
++  io.rasWData := entry.data
++
++  // ---- commit --------------------------------------------------------------
++  val fire = io.in.valid && io.in.ready
++  val c = io.in.bits
++  val op = c.rasOp
++  val isPush = op === WuqingRasOp.PUSH.U
++  val isFold = op === WuqingRasOp.FOLD.U
++  val isFoldDec = op === WuqingRasOp.FOLDDEC.U
++  val isPop = op === WuqingRasOp.POP.U
++  val isSpill = op === WuqingRasOp.SPILLPUSH.U
++  val isSetTop = op === WuqingRasOp.SETTOP.U
++
++  io.rasPush := fire && (isPush || isSpill)
++  // A freshly pushed entry starts with recursive count = 1
++  // (`spec/SimRISC-00 §2.4.1 C1/C3a`); a spilled entry keeps its own count.
++  io.rasPushData := Mux(isPush || isSpill, Cat(1.U(16.W), c.rasData(47, 0)), c.rasData)
++  io.rasPop := fire && isPop
++  io.rasFoldInc := fire && isFold
++  io.rasFoldDec := fire && isFoldDec
++  io.rasSetTop := fire && isSetTop
++  io.rasSetTopData := c.rasData
++  io.rasSetRacnt := fire && (isPush || isPop || isSetTop)
++  io.rasRacnt := Mux(isPush, io.racnt + 1.U,
++    Mux(isPop, io.racnt - 1.U, c.racnt))
++  io.rasSetMrptr := fire && (isSpill || isSetTop)
++  io.rasMrptr := c.mrptr
++
++  io.commit := fire
++  io.commitIp := c.ip
++  io.commitInst := c.inst
++  io.redirectValid := fire && c.redirectAtWb
++  io.redirectTarget := c.redirectTarget
++
++  val ipReg = RegInit(0.U(64.W))
++  when(fire) {
++    ipReg := c.nextIp
++  }
++  io.ip := ipReg
++}

@@ -1,0 +1,445 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
+new file mode 100644
+index 0000000..1e647f2
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
+@@ -0,0 +1,439 @@
++// See LICENSE for license details.
++//
++// DADAO `wuqing` EX stage (m21-chipyard-029),
++// `docs/core-wuqing-microarch.md` §2.5 / §5.4 / §5.5.
++//
++// EX is combinational: it consumes the ID->EX register and produces the
++// EX->MEM register.  It owns
++//
++//   * the integer ALU (add/sub/logic/compare/shift/rotate/bit ops/extend),
++//   * the address generation `rb[47:0] + imms12` (and the block forms),
++//   * the control-transfer target (`ip + (imms<<2)` / `rbHA + rdHB + (imms<<2)`),
++//   * the eight condition codes (`spec/SimRISC-00 §3.2`),
++//   * the RAS push/pop legality decision (`spec/SimRISC-00 §2.4.1-2.4.2`),
++//   * the pre-execution ILLI checks that need the operand values
++//     (`spec/SimRISC-00/01/04/06/12`).
++//
++// It does **not** write architectural state: the RAS and the register file are
++// updated in WB, so an exception detected later (MEM) leaves them untouched.
++// Multi-cycle units (`mul/div/fp`) are the `030` task; their decode classes are
++// carried through but produce no result here (KNOWN-GAP, not a silent wrong
++// value).
++
++package wuqing
++
++import chisel3._
++import chisel3.util._
++
++/** Exception cause bits (`DADAO-12`「cg4」/`contract-see`: one-hot low wyde). */
++object WuqingExc {
++  val NONE = 0
++  val CFXTRAP = 1 << 0
++  val CFXMEM = 1 << 1
++  val CFXREG = 1 << 2
++  val CFXESC = 1 << 3
++  val CFXPERM = 1 << 7
++  val ILLI = 1 << 8
++  val UNDI = 1 << 9
++  val RASOF = 1 << 10
++  val RASUF = 1 << 11
++  val MALIGN = 1 << 12
++  val IALIGN = 1 << 13
++  val PTWFAULT = 1 << 15
++}
++
++/** RAS operation carried EX -> MEM -> WB; WB applies it at commit. */
++object WuqingRasOp {
++  val NONE = 0
++  val PUSH = 1
++  val FOLD = 2
++  val FOLDDEC = 3
++  val POP = 4
++  /** C3b: spill the oldest entry, `MRPTR -= 8`, push the new top. */
++  val SPILLPUSH = 5
++  /** D4b: the MemRAS entry becomes the new top (`RACNT = 1`, `MRPTR += 8`). */
++  val SETTOP = 6
++}
++
++class WuqingExecuteIO extends Bundle {
++  val in = Flipped(Decoupled(new WuqingIdToEx))
++  val out = Decoupled(new WuqingExToMem)
++  // RAS state (architectural state lives in WuqingRas, updated by WB)
++  val rasTop = Input(UInt(64.W))
++  val racnt = Input(UInt(6.W))
++  val mrptr = Input(UInt(48.W))
++  val rasBottom = Input(UInt(64.W))
++  val rasBusy = Input(Bool())
++  val flush = Input(Bool())
++  val dbgBlkAddr = Output(UInt(64.W))
++  val dbgBlkBase = Output(UInt(64.W))
++  val dbgBlkIndex = Output(UInt(64.W))
++  val dbgIsBlockStore = Output(Bool())
++  val dbgAlignMask = Output(UInt(64.W))
++}
++
++class WuqingExecute extends Module {
++  val io = IO(new WuqingExecuteIO)
++
++  val in = io.in.bits
++  val c = in.ctrl
++  val ip = in.ip
++  val srcA = in.srcA
++  val srcB = in.srcB
++  val srcC = in.srcC
++  val imm = in.imm
++
++  // ---- width helpers -------------------------------------------------------
++  val widthBits = MuxLookup(c.opWidth, 64.U)(Seq(
++    0.U -> 8.U, 1.U -> 16.U, 2.U -> 32.U, 3.U -> 64.U))
++  /** Mask of a `bits`-wide value. */
++  def widthMask(bits: UInt): UInt =
++    ((1.U(65.W) << bits)(63, 0)) - 1.U
++  val mask = widthMask(widthBits)
++  /** Value semantics: truncate to `bits`, then sign- or zero-extend to 64. */
++  def extWidth(v: UInt, bits: UInt, signed: Bool): UInt = {
++    val m = widthMask(bits)
++    val trunc = v & m
++    val sign = v(bits - 1.U)
++    Mux(signed && sign, trunc | ~m, trunc)
++  }
++
++  // ---- operand selection ---------------------------------------------------
++  val srcBValid = c.srcBIdx =/= 4.U
++  /** Second ALU operand: the second source, or the immediate when absent. */
++  val aluB = Mux(srcBValid, srcB, imm)
++  val shiftSrc = Mux(srcBValid, srcB, imm)
++
++  // ---- shift / rotate ------------------------------------------------------
++  val shamt = shiftSrc(5, 0)
++  val shamtOk = shamt < widthBits
++  val shlRes = extWidth(srcA << shamt, widthBits, false.B)
++  val shrRaw = Mux(c.signed, (srcA.asSInt >> shamt).asUInt, srcA >> shamt)
++  val shrRes = extWidth(shrRaw, widthBits, c.signed)
++  val rolRes = extWidth(
++    (srcA << shamt) | (srcA >> (widthBits - shamt)), widthBits, false.B)
++
++  // ---- extend --------------------------------------------------------------
++  val extStart = shiftSrc(5, 0)
++  val extKeep = widthMask(extStart + 1.U)
++  val extBit = (srcA >> extStart)(0)
++  val extRes = Mux(c.signed,
++    (srcA & extKeep) | (~extKeep & Fill(64, extBit)),
++    srcA & extKeep)
++
++  // ---- byte reverse --------------------------------------------------------
++  def revBytes(v: UInt, bytes: Int): UInt =
++    if (bytes == 1) v
++    else Cat((0 until bytes).map(i => v(8 * i + 7, 8 * i)))
++  val revRes = MuxLookup(c.opWidth, revBytes(srcA, 8))(Seq(
++    0.U -> revBytes(srcA, 1),
++    1.U -> revBytes(srcA, 2),
++    2.U -> revBytes(srcA, 4),
++    3.U -> revBytes(srcA, 8)))
++
++  // ---- bit scan / count ----------------------------------------------------
++  val hd = imm(5, 0)
++  val scanBits = hd +& 1.U
++  val scanValid = srcA & widthMask(scanBits)
++  val ctpopRes = PopCount(scanValid).pad(64)
++  val cttzRes = Mux(scanValid === 0.U, scanBits.pad(64),
++    PriorityEncoder(scanValid).pad(64))
++  val highest = 63.U - PriorityEncoder(Reverse(scanValid))
++  val ctlzRes = Mux(scanValid === 0.U, scanBits.pad(64), (hd - highest).pad(64))
++
++  // ---- compare -------------------------------------------------------------
++  val cmpB = Mux(srcBValid, srcB, imm)
++  val cmpAExt = extWidth(srcA, widthBits, c.signed)
++  val cmpBExt = extWidth(cmpB, widthBits, c.signed)
++  val cmpLt = Mux(c.signed, cmpAExt.asSInt < cmpBExt.asSInt,
++    cmpAExt < cmpBExt)
++  val cmpEq = cmpAExt === cmpBExt
++  val cmpRes = Mux(cmpLt, Fill(64, 1.U(1.W)),
++    Mux(cmpEq, 0.U(64.W), 1.U(64.W)))
++
++  // ---- arithmetic ----------------------------------------------------------
++  // `add.si`/`aip.si` are read-modify-write; the decode table keeps the 028
++  // convention (`src0 = 4`, absent), so the old destination arrives on the
++  // separate `dstOld` field read by ID's auxiliary port.
++  val modSrcA = Mux(
++    (c.alu === WuqingAlu.ADD.U && c.immKind === WuqingImm.IMMS18.U) ||
++      c.alu === WuqingAlu.AIP.U, in.dstOld, srcA)
++  val addRes = extWidth(modSrcA + aluB, widthBits, c.signed)
++  val subRes = extWidth(srcA - aluB, widthBits, c.signed)
++  /** `aip.si`: `IP + (imms18 << 12)` (4 KiB units, `spec/SimRISC-05 §4`). */
++  val aipRes = ip + (imm << 12)
++
++  // ---- set / or / andn wyde ------------------------------------------------
++  val wpShift = c.wp << 4
++  val imm16 = imm(15, 0)
++  val lane = imm16 << wpShift
++  val laneMask = 0xffff.U(64.W) << wpShift
++  val setzwRes = lane
++  val setowRes = ~laneMask | lane
++  val setwRes = (srcA & ~laneMask) | lane
++  val orwRes = srcA | lane
++  val andnwRes = srcA & ~lane
++
++  // ---- rrrr / clmul wide results ------------------------------------------
++  val addWide = Cat(0.U(1.W), srcA) + Cat(0.U(1.W), srcB)
++  val addSWide = Cat(srcA(63), srcA) + Cat(srcB(63), srcB)
++  val subWide = Cat(0.U(1.W), srcA) - Cat(0.U(1.W), srcB)
++  val subSWide = Cat(srcA(63), srcA) - Cat(srcB(63), srcB)
++  val clmul128 = (0 until 64).map { i =>
++    Mux(srcB(i), (Cat(0.U(64.W), srcA) << i)(127, 0), 0.U(128.W))
++  }.reduce(_ ^ _)
++  val wideHi = MuxLookup(c.alu, 0.U(64.W))(Seq(
++    WuqingAlu.ADD.U -> Mux(c.signed, Mux(addSWide(64), ~0.U(64.W), 0.U(64.W)), Cat(0.U(63.W), addWide(64))),
++    WuqingAlu.SUB.U -> Mux(c.signed, Mux(subSWide(64), ~0.U(64.W), 0.U(64.W)), Cat(0.U(63.W), subWide(64))),
++    WuqingAlu.CLMUL.U -> clmul128(127, 64)))
++  val wideLo = MuxLookup(c.alu, 0.U(64.W))(Seq(
++    WuqingAlu.ADD.U -> Mux(c.signed, addSWide(63, 0), addWide(63, 0)),
++    WuqingAlu.SUB.U -> Mux(c.signed, subSWide(63, 0), subWide(63, 0)),
++    WuqingAlu.CLMUL.U -> clmul128(63, 0)))
++
++  // ---- condition codes -----------------------------------------------------
++  def condTrue(code: UInt, a: UInt, b: UInt): Bool = MuxLookup(code, false.B)(Seq(
++    1.U -> (a(63) === 1.U),                         // N
++    2.U -> (a(63) === 0.U),                         // NN
++    3.U -> (a === 0.U),                             // Z
++    4.U -> (a =/= 0.U),                             // NZ
++    5.U -> (a(63) === 0.U && a(62, 0) =/= 0.U),     // P
++    6.U -> (a(63) === 1.U || a === 0.U),            // NP
++    7.U -> (a === b),                               // EQ
++    8.U -> (a =/= b)))                              // NE
++  val brTaken = condTrue(c.cond, srcA, srcB)
++
++  // ---- control transfer ----------------------------------------------------
++  val relTarget = ip + imm
++  val absTarget = srcA + srcB + imm
++  val isCall = c.ctrl === WuqingCtrlKind.CALL.U
++  val isJump = c.ctrl === WuqingCtrlKind.JUMP.U
++  val isBranch = c.ctrl === WuqingCtrlKind.BRANCH.U
++  val isRet = c.ctrl === WuqingCtrlKind.RET.U
++
++  // ---- RAS legality --------------------------------------------------------
++  val callRetAddr = ip + 4.U
++  val topCount = io.rasTop(63, 48)
++  val topAddr = io.rasTop(47, 0)
++  val callFold = io.racnt =/= 0.U && callRetAddr(47, 0) === topAddr &&
++    topCount < 0xffff.U
++  val callSpill = io.racnt === 63.U && !callFold
++  val callRasof = callSpill && io.mrptr === 0.U
++  val callOp = Mux(callFold, WuqingRasOp.FOLD.U,
++    Mux(callSpill, WuqingRasOp.SPILLPUSH.U, WuqingRasOp.PUSH.U))
++
++  val retD1 = io.racnt =/= 0.U && topCount === 0.U
++  val retD2 = io.racnt =/= 0.U && topCount > 1.U
++  val retD3 = io.racnt =/= 0.U && topCount === 1.U
++  val retD4 = io.racnt === 0.U
++  val retHasTop = io.racnt =/= 0.U && !retD1
++  val retMemRas = retD4 && io.mrptr =/= 0.U
++  val retRasuf = retD1 || (retD4 && io.mrptr === 0.U)
++  val retTarget = Cat(0.U(16.W), topAddr)
++  val retOp = Mux(retD2, WuqingRasOp.FOLDDEC.U,
++    Mux(retD3, WuqingRasOp.POP.U, WuqingRasOp.NONE.U))
++
++  // ---- memory / block forms ------------------------------------------------
++  val memKind = c.mem
++  val isLoad = memKind === WuqingMem.LOAD.U
++  val isStore = memKind === WuqingMem.STORE.U
++  val isBlockLoad = memKind === WuqingMem.BLOCKLOAD.U
++  val isBlockStore = memKind === WuqingMem.BLOCKSTORE.U
++  val isLr = memKind === WuqingMem.LR.U
++  val isSc = memKind === WuqingMem.SC.U
++  val isMem = memKind =/= WuqingMem.NONE.U
++
++  val blkCount = imm(5, 0)
++  val blkBaseSel = Mux(isBlockStore, srcB, srcA)
++  val blkIndexSel = Mux(isBlockStore, srcC, srcB)
++  val blkAddr = blkBaseSel + blkIndexSel
++
++  val isRrrr = c.wbCnt === 2.U
++  /** `lr`'s architectural destination is `hc` (the table's `src0`), not `hb`. */
++  val lrDest = c.srcAIdx
++  val scDest = c.dst0
++
++  val d0 = c.dst0
++  val d0g = c.dst0Grp
++  val d1 = c.dst1
++  val d1g = c.dst1Grp
++
++  val dstRd0Ill = c.wbEn && !isRrrr && !isRet && !isLr && !isSc &&
++    (!isMem || isLoad || isBlockLoad) &&
++    d0g === WuqingRegGrp.RD.U && d0 === 0.U
++  val dstRb0Ill = c.wbEn && d0g === WuqingRegGrp.RB.U && d0 === 0.U
++  val rrrrSameIll = isRrrr && d0 === d1
++  val lrHbIll = isLr && d0 =/= 0.U
++  val scRd0Ill = isSc && scDest === 0.U
++  val retIll = isRet && d0 === 0.U && imm =/= 0.U
++  val ldmRangeIll = isBlockLoad && (d0 === 0.U || blkCount === 0.U ||
++    (d0 + blkCount) > 64.U)
++  val stmRangeIll = isBlockStore && (blkCount === 0.U ||
++    (d0 + blkCount) > 64.U)
++  val ldmOverlapIll = isBlockLoad && c.srcBGrp === WuqingRegGrp.RD.U &&
++    c.srcBIdx >= d0 && c.srcBIdx < (d0 + blkCount)
++  val shiftIll = (c.alu === WuqingAlu.SHL.U || c.alu === WuqingAlu.ROL.U ||
++    c.alu === WuqingAlu.SHR.U) && !shamtOk
++  // `spec/SimRISC-11 §1`: reserved cfx are 6-14, 16-31, 34-60.  A
++  // non-reserved but unimplemented cfx is CFXREG (not ILLI); `fence cfx0`
++  // means "all cfx" and is legal.
++  val cfxReserved = c.cfx =/= WuqingCfx.NONE.U &&
++    ((c.cfxHa >= 6.U && c.cfxHa <= 14.U) ||
++      (c.cfxHa >= 16.U && c.cfxHa <= 31.U) ||
++      (c.cfxHa >= 34.U && c.cfxHa <= 60.U))
++  val escapeImmIll = c.cfx === WuqingCfx.ESCAPE.U && imm =/= 0.U
++  val blkCopy = c.alu === WuqingAlu.PASS.U && c.immKind === WuqingImm.IMMU6.U
++  val blkCopyZero = blkCopy && blkCount === 0.U
++  val blkCopyOverlap = blkCopy &&
++    c.srcAGrp === d0g && c.srcAIdx < (d0 + blkCount) &&
++    d0 < (c.srcAIdx + blkCount)
++  // `mul`/`div`/`rem`/FP/FMA are the 030 multi-cycle units; executing one here
++  // must fail explicitly instead of writing a silent zero.
++  val unsupportedAlu =
++    (c.alu >= WuqingAlu.MUL.U && c.alu <= WuqingAlu.REM.U) ||
++      (c.alu >= WuqingAlu.FADD.U && c.alu <= WuqingAlu.FMA.U)
++
++  val ill = c.ill || unsupportedAlu || dstRd0Ill || dstRb0Ill || rrrrSameIll || lrHbIll ||
++    scRd0Ill || retIll || ldmRangeIll || stmRangeIll || ldmOverlapIll ||
++    shiftIll || cfxReserved || escapeImmIll || blkCopyZero || blkCopyOverlap
++
++  // ---- alignment -----------------------------------------------------------
++  val alignMask = (1.U << c.memSize) - 1.U
++  val singleBase = Mux(isStore || isSc || isLr, srcB, srcA)
++  val singleAddr = (singleBase + imm)(47, 0)
++  val singleAlignOk = (singleAddr & alignMask) === 0.U
++  val singleMalign = (isLoad || isStore || isLr || isSc) && !singleAlignOk
++  val blkMalignNow = (isBlockLoad || isBlockStore) &&
++    (blkAddr(47, 0) & alignMask) =/= 0.U
++
++  // ---- final ALU result ----------------------------------------------------
++  val cndN = condTrue(1.U, srcA, 0.U)
++  val cndZ = condTrue(3.U, srcA, 0.U)
++  val cndP = condTrue(5.U, srcA, 0.U)
++  val cndEq = srcA === srcB
++  val cndNoElse = c.cond === 7.U || c.cond === 8.U
++  val cndWrite = Mux(cndNoElse, Mux(c.cond === 7.U, cndEq, !cndEq), true.B)
++  val cndRes = Mux(cndNoElse, srcC,
++    MuxLookup(c.cond, srcC)(Seq(
++      1.U -> Mux(cndN, srcB, srcC),
++      3.U -> Mux(cndZ, srcB, srcC),
++      5.U -> Mux(cndP, srcB, srcC))))
++
++  val aluRes = MuxLookup(c.alu, 0.U(64.W))(Seq(
++    WuqingAlu.AND.U -> (srcA & srcB),
++    WuqingAlu.OR.U -> (srcA | srcB),
++    WuqingAlu.XOR.U -> (srcA ^ srcB),
++    WuqingAlu.XNOR.U -> ~(srcA ^ srcB),
++    WuqingAlu.ANDN.U -> (srcA & ~srcB),
++    WuqingAlu.SHL.U -> shlRes,
++    WuqingAlu.ROL.U -> rolRes,
++    WuqingAlu.SHR.U -> shrRes,
++    WuqingAlu.ADD.U -> addRes,
++    WuqingAlu.SUB.U -> subRes,
++    WuqingAlu.CMP.U -> cmpRes,
++    WuqingAlu.EXT.U -> extRes,
++    WuqingAlu.REV.U -> revRes,
++    WuqingAlu.CTPOP.U -> ctpopRes,
++    WuqingAlu.CTLZ.U -> ctlzRes,
++    WuqingAlu.CTTZ.U -> cttzRes,
++    WuqingAlu.AIP.U -> aipRes,
++    WuqingAlu.ORW.U -> orwRes,
++    WuqingAlu.SETZW.U -> setzwRes,
++    WuqingAlu.SETOW.U -> setowRes,
++    WuqingAlu.SETW.U -> setwRes,
++    WuqingAlu.PASS.U -> srcA,
++    WuqingAlu.CND.U -> cndRes,
++    WuqingAlu.LR.U -> srcA,
++    WuqingAlu.SC.U -> srcA))
++
++  // ---- output --------------------------------------------------------------
++  io.out.valid := io.in.valid && !io.flush
++  io.dbgBlkAddr := blkAddr
++  io.dbgBlkBase := blkBaseSel
++  io.dbgBlkIndex := blkIndexSel
++  io.dbgIsBlockStore := isBlockStore
++  io.dbgAlignMask := alignMask
++  io.in.ready := io.out.ready && !(io.rasBusy && (isCall || isRet))
++
++  val out = io.out.bits
++  out.ip := ip
++  out.inst := in.inst
++  val cfxRead = c.cfx === WuqingCfx.CFX2RD.U
++  // `ret rdHA, imms18` writes the sign-extended immediate to the return-value
++  // register in the same instruction that pops the RAS (`spec/SimRISC-06 §4`).
++  out.res0 := Mux(isRet, imm, Mux(cfxRead, srcA, Mux(isRrrr, wideHi, aluRes)))
++  out.res1 := Mux(isRrrr, wideLo, aluRes)
++  out.dst0 := Mux(isLr, lrDest, d0)
++  out.dst1 := d1
++  out.dst0Grp := d0g
++  out.dst1Grp := d1g
++  out.wbCnt := c.wbCnt
++  out.alu := c.alu
++  out.wbEn := c.wbEn && !isMem && !isBranch && !isJump && !isCall &&
++    !blkCopy && Mux(c.alu === WuqingAlu.CND.U, cndWrite, true.B)
++  out.mem := memKind
++  out.memSize := c.memSize
++  out.base := singleBase
++  out.index := Mux(isBlockStore, srcC, srcB)
++  out.stData := srcA
++  out.blkCount := blkCount
++  out.blkStart := Mux(isBlockStore, srcA, d0)
++  out.blkAddr := blkAddr
++  out.singleAddr := singleAddr
++  out.ctrl := c.ctrl
++  out.taken := brTaken
++  val baseNextIp = Mux(isRet, Mux(retHasTop, retTarget, ip + 4.U),
++    Mux(isBranch, Mux(brTaken, relTarget, ip + 4.U),
++      Mux(isJump || isCall, Mux(c.srcBIdx === 4.U, relTarget, absTarget),
++        ip + 4.U)))
++  out.rasOp := Mux(isCall, callOp, Mux(isRet, retOp, WuqingRasOp.NONE.U))
++  out.rasData := Mux(isCall, callRetAddr, 0.U)
++  out.rasSpill := io.rasBottom
++  out.rasSpillAddr := (io.mrptr - 8.U).pad(48)
++  out.cfx := c.cfx
++  out.cfxHa := c.cfxHa
++  out.cfxCg := c.cfxCg
++  out.cfxRc := c.cfxRc
++  out.cfxWdata := srcA
++  out.cfxInfo := imm
++  out.srcIdx := c.srcAIdx
++  out.srcGrp := c.srcAGrp
++  out.cfxReadOk := in.cfxReadOk
++  out.cfxPermDenied := in.cfxPermDenied
++
++  // Exception priority: fetch fault, ILLI, RASOF/RASUF, MALIGN.
++  val rasExc = Mux(isCall && callRasof, WuqingExc.RASOF.U,
++    Mux(isRet && retRasuf, WuqingExc.RASUF.U, WuqingExc.NONE.U))
++  val rasExcInfo = Mux(isCall, callRetAddr, 0.U)
++  val cfxReadExc = Mux(c.cfx === WuqingCfx.CFX2RD.U,
++    Mux(in.cfxPermDenied, WuqingExc.CFXPERM.U,
++      Mux(!in.cfxReadOk, WuqingExc.CFXREG.U, WuqingExc.NONE.U)),
++    WuqingExc.NONE.U)
++  val crExc = Mux(ill, WuqingExc.ILLI.U,
++    Mux(rasExc =/= WuqingExc.NONE.U, rasExc,
++      Mux(singleMalign || blkMalignNow, WuqingExc.MALIGN.U,
++        cfxReadExc)))
++  val crExcInfo = Mux(ill, in.inst.pad(64),
++    Mux(rasExc =/= WuqingExc.NONE.U, rasExcInfo,
++      Mux(singleMalign, Cat(0.U(16.W), singleAddr),
++        Mux(blkMalignNow, Cat(0.U(16.W), blkAddr(47, 0)), 0.U))))
++  val fetchExc = Mux(in.excPre === 1.U, WuqingExc.IALIGN.U,
++    Mux(in.excPre =/= 0.U, WuqingExc.CFXMEM.U, WuqingExc.NONE.U))
++  out.exc := Mux(fetchExc =/= WuqingExc.NONE.U, fetchExc, crExc)
++  out.excInfo := Mux(fetchExc =/= WuqingExc.NONE.U, ip, crExcInfo)
++
++  // An EX redirect must not happen for an instruction that will fault, nor for
++  // a RET whose target comes from MemRAS (MEM resolves it).
++  val exRedirectVal = ((isJump || isCall) ||
++    (isBranch && brTaken) || (isRet && retHasTop)) &&
++    out.exc === WuqingExc.NONE.U && !retMemRas
++  val nextIpVal = Mux(out.exc =/= WuqingExc.NONE.U, ip,
++    Mux(retMemRas, ip + 4.U, baseNextIp))
++  out.exRedirect := exRedirectVal
++  out.nextIp := nextIpVal
++
++  when(out.exc === WuqingExc.RASOF.U || out.exc === WuqingExc.RASUF.U ||
++    out.exc === WuqingExc.ILLI.U) {
++    out.rasOp := WuqingRasOp.NONE.U
++  }
++}
