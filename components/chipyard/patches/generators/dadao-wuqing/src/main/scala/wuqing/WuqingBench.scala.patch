@@ -1,0 +1,257 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
+new file mode 100644
+index 0000000..d7c9ca0
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
+@@ -0,0 +1,251 @@
++// See LICENSE for license details.
++//
++// Bench-only harnesses for the `wuqing` front end and ID (m21-chipyard-028).
++//
++// Nothing in the SoC instantiates these modules: they are emitted on their own
++// (`sbt "wuqing/runMain wuqing.WuqingFrontEmit <dir>"` /
++// `... wuqing.WuqingIdEmit <dir> <hmonBase> <hmonSize> <bootromBase> <bootromSize>`)
++// and driven by the Verilator benches of the evidence directory.  The front
++// harness carries a beat memory with a fixed `sramLatency` response pipeline so
++// the bench can present a directed `pc`/instruction image without the SoC; the
++// ID harness instantiates the real `wuqing.GewuFile` so `cfx2rd` read-back is a
++// real register-file read.
++
++package wuqing
++
++import chisel3._
++import chisel3.util._
++import gewu.GewuFile
++
++/** F1/F2/IBuf with a `sramLatency` beat memory. */
++class WuqingFrontHarness(params: WuqingParams) extends Module {
++  val beats = 1024
++  val io = IO(new Bundle {
++    // memory image: one 8-byte beat per write
++    val loadEn = Input(Bool())
++    val loadAddr = Input(UInt(16.W))
++    val loadData = Input(UInt(64.W))
++    /** Beat-window base address: `loadAddr` 0 is this address. */
++    val memBase = Input(UInt(48.W))
++    // control
++    val bootEnable = Input(Bool())
++    val resetVector = Input(UInt(64.W))
++    val redirectValid = Input(Bool())
++    val redirectTarget = Input(UInt(64.W))
++    val flush = Input(Bool())
++    val outReady = Input(Bool())
++    /** Freeze the response pipeline (fill the beat buffer). */
++    val holdResp = Input(Bool())
++    // observed
++    val outValid = Output(Bool())
++    val outIp = Output(UInt(64.W))
++    val outInst = Output(UInt(32.W))
++    val excValid = Output(Bool())
++    val excKind = Output(UInt(2.W))
++    val excIp = Output(UInt(64.W))
++    val reqValid = Output(Bool())
++    val reqAddr = Output(UInt(48.W))
++    val reqSource = Output(UInt(3.W))
++    val fill = Output(UInt(4.W))
++    val f1Ip = Output(UInt(64.W))
++    val f2Ip = Output(UInt(64.W))
++  })
++
++  val fe = Module(new WuqingFrontend(params))
++  val ib = Module(new WuqingIBuf)
++
++  fe.io.bootEnable := io.bootEnable
++  fe.io.resetVector := io.resetVector
++  fe.io.redirectValid := io.redirectValid
++  fe.io.redirectTarget := io.redirectTarget
++  fe.io.flush := io.flush
++  ib.io.in <> fe.io.out
++  ib.io.flush := fe.io.flushAll
++  ib.io.out.ready := io.outReady
++
++  // ---- beat memory + in-order response queue ------------------------------
++  // Requests are queued (so the bench can hold the responses while the front
++  // end fills its buffer) and served one at a time every `sramLatency` cycles,
++  // mirroring one outstanding SRAM round trip per beat.
++  val mem = Reg(Vec(beats, UInt(64.W)))
++  when(io.loadEn) { mem(io.loadAddr) := io.loadData }
++
++  val pend = 32
++  val pendValid = RegInit(VecInit(Seq.fill(pend)(false.B)))
++  val pendSource = Reg(Vec(pend, UInt(3.W)))
++  val pendAddr = Reg(Vec(pend, UInt(48.W)))
++  val wrPtr = RegInit(0.U(log2Ceil(pend).W))
++  val rdPtr = RegInit(0.U(log2Ceil(pend).W))
++  val count = RegInit(0.U(log2Ceil(pend + 1).W))
++  val timer = RegInit(0.U(log2Ceil(params.sramLatency + 1).W))
++
++  val accept = fe.io.reqValid && fe.io.reqReady
++  when(accept) {
++    pendValid(wrPtr) := true.B
++    pendSource(wrPtr) := fe.io.reqBits.source
++    pendAddr(wrPtr) := fe.io.reqBits.addr
++    wrPtr := wrPtr + 1.U
++  }
++  val busy = count =/= 0.U
++  val serve = busy && timer === 0.U && !io.holdResp
++  when(serve) {
++    pendValid(rdPtr) := false.B
++    rdPtr := rdPtr + 1.U
++    timer := (params.sramLatency - 1).U
++  }.elsewhen(timer =/= 0.U && !io.holdResp) {
++    timer := timer - 1.U
++  }
++  // One accept and one serve in the same cycle must cancel, not overwrite.
++  count := count + accept.asUInt - serve.asUInt
++
++  val respAddr = pendAddr(rdPtr)
++  val respIdx = (respAddr >> 3) - (io.memBase >> 3)
++  val inWin = respAddr >= io.memBase && respIdx < beats.U
++  fe.io.reqReady := true.B
++  fe.io.respValid := serve
++  fe.io.respBits.source := pendSource(rdPtr)
++  fe.io.respBits.data := Mux(inWin, mem(respIdx(9, 0)), 0.U)
++  fe.io.respBits.denied := !inWin
++  fe.io.respBits.corrupt := false.B
++
++  io.outValid := ib.io.out.valid
++  io.outIp := ib.io.out.bits.ip
++  io.outInst := ib.io.out.bits.inst
++  io.excValid := fe.io.excValid
++  io.excKind := fe.io.excKind
++  io.excIp := fe.io.excIp
++  io.reqValid := fe.io.reqValid
++  io.reqAddr := fe.io.reqBits.addr
++  io.reqSource := fe.io.reqBits.source
++  io.fill := fe.io.fill
++  io.f1Ip := fe.io.f1Ip
++  io.f2Ip := fe.io.f2Ip
++}
++
++/** ID with the real `GewuFile`. */
++class WuqingIdHarness(params: WuqingParams) extends Module {
++  val io = IO(new Bundle {
++    // instruction stream (one instruction per `inValid` pulse)
++    val inValid = Input(Bool())
++    val inIp = Input(UInt(64.W))
++    val inInst = Input(UInt(32.W))
++    val inExc = Input(UInt(8.W))
++    val outReady = Input(Bool())
++    // register file preload / WB write port
++    val wrEn = Input(Bool())
++    val wrGrp = Input(UInt(2.W))
++    val wrIdx = Input(UInt(6.W))
++    val wrData = Input(UInt(64.W))
++    // special state
++    val fcsr = Input(UInt(64.W))
++    val racnt = Input(UInt(6.W))
++    val mrptr = Input(UInt(48.W))
++    val raRData = Input(UInt(64.W))
++    val sbBusy = Input(UInt(3.W))
++    // Gewu write port (cfx scratch preload)
++    val gewuWen = Input(Bool())
++    val gewuHa = Input(UInt(6.W))
++    val gewuCg = Input(UInt(6.W))
++    val gewuRc = Input(UInt(6.W))
++    val gewuWdata = Input(UInt(64.W))
++    // observed
++    val outValid = Output(Bool())
++    val inReady = Output(Bool())
++    val stall = Output(Bool())
++    val secondCycle = Output(Bool())
++    val outCtrl = Output(new WuqingCtrl)
++    val outIp = Output(UInt(64.W))
++    val outInst = Output(UInt(32.W))
++    val outSrcA = Output(UInt(64.W))
++    val outSrcB = Output(UInt(64.W))
++    val outSrcC = Output(UInt(64.W))
++    val outImm = Output(UInt(64.W))
++    val raRIdx = Output(UInt(6.W))
++    val cfxHa = Output(UInt(6.W))
++    val cfxCg = Output(UInt(6.W))
++    val cfxRc = Output(UInt(6.W))
++    val cfxRdata = Output(UInt(64.W))
++    val cfxReadOk = Output(Bool())
++  })
++
++  val id = Module(new WuqingId(params))
++  val gewu = Module(new GewuFile(WuqingGewuParams(params)))
++
++  id.io.inValid := io.inValid
++  id.io.inIp := io.inIp
++  id.io.inInst := io.inInst
++  id.io.inExc := io.inExc
++  id.io.outReady := io.outReady
++  id.io.wbEn := io.wrEn
++  id.io.wbGrp := io.wrGrp
++  id.io.wbIdx := io.wrIdx
++  id.io.wbData := io.wrData
++  id.io.fcsr := io.fcsr
++  id.io.racnt := io.racnt
++  id.io.mrptr := io.mrptr
++  id.io.raRData := io.raRData
++  id.io.sbBusy := io.sbBusy
++
++  // The bench drives the write address; the ID drives the read address.
++  gewu.io.addr.ha := Mux(io.gewuWen, io.gewuHa, id.io.cfxHa)
++  gewu.io.addr.cg := Mux(io.gewuWen, io.gewuCg, id.io.cfxCg)
++  gewu.io.addr.rc := Mux(io.gewuWen, io.gewuRc, id.io.cfxRc)
++  gewu.io.wEn := io.gewuWen
++  gewu.io.wdata := io.gewuWdata
++  gewu.io.excp.valid := false.B
++  gewu.io.excp.targetSel := 0.U
++  gewu.io.excp.targetHa := 0.U
++  gewu.io.excp.cause := 0.U
++  gewu.io.excp.causeIp := 0.U
++  gewu.io.excp.info := 0.U
++  gewu.io.escape.valid := false.B
++  gewu.io.escape.ha := 0.U
++  gewu.io.escape.legalLat := false.B
++  gewu.io.intr.causeIp := 0.U
++  gewu.io.intr.ack := false.B
++  // The write port addresses the scratch row the bench preloads; the ID's
++  // read address (io.gewuHa/Cg/Rc) is unused by the write path.
++  id.io.cfxRdata := gewu.io.rdata
++  id.io.cfxReadOk := gewu.io.readOk
++
++  io.outValid := id.io.outValid
++  io.inReady := id.io.inReady
++  io.stall := id.io.stall
++  io.secondCycle := id.io.secondCycle
++  io.outCtrl := id.io.outCtrl
++  io.outIp := id.io.outIp
++  io.outInst := id.io.outInst
++  io.outSrcA := id.io.outSrcA
++  io.outSrcB := id.io.outSrcB
++  io.outSrcC := id.io.outSrcC
++  io.outImm := id.io.outImm
++  io.raRIdx := id.io.raRIdx
++  io.cfxHa := id.io.cfxHa
++  io.cfxCg := id.io.cfxCg
++  io.cfxRc := id.io.cfxRc
++  io.cfxRdata := id.io.cfxRdata
++  io.cfxReadOk := id.io.cfxReadOk
++}
++
++object WuqingFrontEmit extends App {
++  val outDir = if (args.nonEmpty) args(0) else "."
++  _root_.circt.stage.ChiselStage.emitSystemVerilog(
++    new WuqingFrontHarness(WuqingParams()),
++    Array(),
++    Array("-o", s"$outDir/WuqingFrontHarness.sv"))
++}
++
++object WuqingIdEmit extends App {
++  require(args.length == 5,
++    "usage: WuqingIdEmit OUTDIR hmonBase hmonSize bootromBase bootromSize (hex)")
++  val outDir = args(0)
++  val params = WuqingParams(
++    hmonBase = Some(BigInt(args(1), 16)),
++    hmonSize = Some(BigInt(args(2), 16)),
++    bootromBase = Some(BigInt(args(3), 16)),
++    bootromSize = Some(BigInt(args(4), 16)))
++  _root_.circt.stage.ChiselStage.emitSystemVerilog(
++    new WuqingIdHarness(params),
++    Array(),
++    Array("-o", s"$outDir/WuqingIdHarness.sv"))
++}

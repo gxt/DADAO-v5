@@ -431,6 +431,11 @@
   - 摘要：**验证**：`make verilog CONFIG=WuqingTinyConfig` rc=0；参数现场 dump 全项 = 规格值；`simulator-chipyard.harness-WuqingTinyConfig` 构建 rc=0，空载 8 B `PT_LOAD` 镜像 `+loadmem` 回读 3/3 一致、`+semiout` 建立、仿真 rc=0；注入 `issueWidth=2` ⇒ 参数断言 FAIL，`cp`+md5 还原回绿（三阶段独立 phase）。
   - 执行者：engineer
 
+- **2026-12-10 `m21-chipyard-028`**
+  - 摘要：**wuqing 前端 F1/F2/IBuf + ID**（`docs/core-wuqing-microarch.md` §2.1–2.4、§5.1）。新增 `WuqingFrontend`：F1 持 `f1Ip` 每拍向 SRAM 发 1 个 8 B 取指 Get（`fetchBeats` 个源 id 可按序乱序回收、按 beat 地址对槽位），F2 等 beat、按 `f2Ip[2:0]` 选字并做**大端重排**（`bits[31:24]` 在最低地址），`f1_exc` = IALIGN（`ip[1:0]≠0`）与总线错；重定向/冲刷清缓冲并等 `drain` 个在飞响应全部回收后才重新取指。`WuqingIBuf`（2 条、1 条/拍）。`WuqingDecode`+`WuqingDecodeTable`：263 行（`contracts/opcodes.yaml` 顺序，行号 = 契约指令号）出控制包（ALU/位宽/符号/条件码/目的组与数/写使能/访存尺寸/控制转移/cfx 类别/`wp`）与 6 类立即数拼装（+ `immu12`），分支/跳转/call 的字节偏移 `<<2`，`ret`/`add.si`/`aip.si`/`escape` 不移位。`WuqingRegFile`（rd/rb/rf 2R1W）+ `WuqingId`：四组读口与 0 号旁路（`rd0=0`、`rb0`=本条指令 `id_ip`、`rf0`=FCSR、`ra0=RACNT‖MRPTR`）、WB→ID 前推、scoreboard 查询端口（`sbBusy` 恒 0 桩，030 替换）、第三源第二拍、`cfx2rd` 走 Gewu 组合读并落在 `srcA`。`WuqingCore` 接入三段、加取指窗口校验（窗口外请求核内回 denied，不向互连发未映射地址，§2.1 的 fence 前身）；`WuqingTile` 取指源 id 比照 `fetchBeats`；`WuqingTinyConfig` 的 `WithBootROM` 补 `contentFileName`（027 漏传，取到的是 chipyard 的 RISC-V bootrom）。
+  - 摘要：**验证**：运行期证据目录 `run.sh` rc=0（`static` 2894 / `front` 122 / `id` 6607 / `soc` 1333 / `struct` 19 PASS，0 FAIL）。263 条译码逐条对照契约（表行 id/mask/value 与唯一匹配 + 独立 oracle 的类别、操作数选择、立即数、读回值）；SoC 上 027 的 `WuqingTinyConfig` harness 取 BootROM 全 8 KiB，8 KiB 窗口 2048 条 trace（前 662 条/2648 B 对固件 hex，后续零填充按 `dec=511`/`ill=1` 断言，大端、连续 +4），窗口外取指报 `fetch-exc` 后收尾（rc=0）；注入「`add.uo_rrrr_rd` ALU 类 9→10」与「`br.z_riii_rd` `immShift` 2→1」⇒ 对应指令断言 FAIL，`cp`+md5 还原重建回绿；主工作树调用 rc=2。
+  - 执行者：engineer
+
 ## M22
 
 - **2026-12-09 `m22-fpga-001`**

@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..71f2199
+index 0000000..07b5499
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,600 @@
+@@ -0,0 +1,603 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -575,7 +575,10 @@ index 0000000..71f2199
 +  new chipyard.config.WithBootROM(
 +    address = WumingTinyAddressMap.bootROMBase,
 +    size = WumingTinyAddressMap.bootROMSize,
-+    hang = WumingTinyAddressMap.bootROMBase) ++
++    hang = WumingTinyAddressMap.bootROMBase,
++    // m21-chipyard-028: the DADAO fixed firmware, not chipyard's RISC-V
++    // bootrom; the front end fetches this image from the reset vector.
++    contentFileName = Some(WumingTinyAddressMap.bootROMImage)) ++
 +  new chipyard.iobinders.WithWumingCeaseSuccess ++
 +  new chipyard.harness.WithTraceGenSuccess ++
 +  new WithDadaoTinyAddressMap ++

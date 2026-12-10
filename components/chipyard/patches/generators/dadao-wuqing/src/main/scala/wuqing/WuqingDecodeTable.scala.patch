@@ -1,0 +1,388 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecodeTable.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecodeTable.scala
+new file mode 100644
+index 0000000..9fbfb19
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecodeTable.scala
+@@ -0,0 +1,382 @@
++// See LICENSE for license details.
++//
++// DADAO `wuqing` ID decode table (m21-chipyard-028).
++//
++// GENERATED from contracts/opcodes.yaml by the task's generator; one row
++// per contract entry in contract order, so the row index is the stable
++// instruction number of the contract (the ID trace prints it).  The
++// operand halves are 0 = hd, 1 = hc, 2 = hb, 3 = ha, 4 = absent; the
++// register bank codes are 0 = rd, 1 = rb, 2 = ra, 3 = rf.
++//
++// Do not edit by hand: the evidence script compares every row against
++// contracts/opcodes.yaml (mask/value/id) and the per-mnemonic class.
++package wuqing
++
++object WuqingAlu {
++  val NONE = 0
++  val AND = 1
++  val OR = 2
++  val XOR = 3
++  val XNOR = 4
++  val ANDN = 5
++  val SHL = 6
++  val ROL = 7
++  val SHR = 8
++  val ADD = 9
++  val SUB = 10
++  val CMP = 11
++  val MUL = 12
++  val DIV = 13
++  val REM = 14
++  val EXT = 15
++  val REV = 16
++  val CTPOP = 17
++  val CTLZ = 18
++  val CTTZ = 19
++  val CLMUL = 20
++  val AIP = 21
++  val ORW = 22
++  val SETZW = 23
++  val SETOW = 24
++  val SETW = 25
++  val PASS = 26
++  val CND = 27
++  val LR = 28
++  val SC = 29
++  val FADD = 30
++  val FSUB = 31
++  val FMUL = 32
++  val FDIV = 33
++  val FREM = 34
++  val FSCLB = 35
++  val FSGNJ = 36
++  val FSGNN = 37
++  val FQCMP = 38
++  val FSCMP = 39
++  val FMIN = 40
++  val FMAX = 41
++  val FCLASS = 42
++  val F2F = 43
++  val F2I = 44
++  val I2F = 45
++  val FRND = 46
++  val FROOT = 47
++  val FMA = 48
++}
++
++object WuqingCtrlKind {
++  val NONE = 0
++  val BRANCH = 1
++  val JUMP = 2
++  val CALL = 3
++  val RET = 4
++}
++
++object WuqingCfx {
++  val NONE = 0
++  val CFX2RD = 1
++  val CFX2RC = 2
++  val TRAP = 3
++  val ESCAPE = 4
++  val FENCE = 5
++}
++
++object WuqingMem {
++  val NONE = 0
++  val LOAD = 1
++  val STORE = 2
++  val BLOCKLOAD = 3
++  val BLOCKSTORE = 4
++  val LR = 5
++  val SC = 6
++}
++
++object WuqingImm {
++  val NONE = 0
++  val IMMS12 = 1
++  val IMMS18 = 2
++  val IMMU18 = 3
++  val IMMS24 = 4
++  val IMMU6 = 5
++  val IMMU16 = 6
++  val IMMU12 = 7
++}
++
++object WuqingDecodeTable {
++  /** One instruction of the flat table. */
++  final case class Row(
++    id: String, mask: BigInt, value: BigInt,
++    alu: Int, width: Int, signed: Boolean, cond: Int,
++    dst0: Int, dst0Grp: Int, dst1: Int, dst1Grp: Int,
++    src0: Int, src0Grp: Int, src1: Int, src1Grp: Int,
++    src2: Int, src2Grp: Int,
++    wbEn: Boolean, wbCnt: Int,
++    mem: Int, memSize: Int, ctrl: Int, cfx: Int,
++    imm: Int, immShift: Int)
++  /** 263 rows, contracts/opcodes.yaml order. */
++  val rows: Seq[Row] = Seq(
++    Row("ld.ub_rrii_rd", 0xff000000L, 0x10000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 4, 0, 4, 0, true, 1, 1, 0, 0, 0, 1, 0),
++    Row("ld.uw_rrii_rd", 0xff000000L, 0x11000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 4, 0, 4, 0, true, 1, 1, 1, 0, 0, 1, 0),
++    Row("ld.ut_rrii_rd", 0xff000000L, 0x12000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 4, 0, 4, 0, true, 1, 1, 2, 0, 0, 1, 0),
++    Row("ld.sb_rrii_rd", 0xff000000L, 0x13000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 4, 0, 4, 0, true, 1, 1, 0, 0, 0, 1, 0),
++    Row("ld.sw_rrii_rd", 0xff000000L, 0x14000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 4, 0, 4, 0, true, 1, 1, 1, 0, 0, 1, 0),
++    Row("ld.st_rrii_rd", 0xff000000L, 0x15000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 4, 0, 4, 0, true, 1, 1, 2, 0, 0, 1, 0),
++    Row("ld.t_rrii_rf", 0xff000000L, 0x16000000L, 0, 3, false, 0, 3, 3, 4, 0, 2, 1, 4, 0, 4, 0, true, 1, 1, 2, 0, 0, 1, 0),
++    Row("st.t_rrii_rf", 0xff000000L, 0x17000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 3, 2, 1, 4, 0, false, 0, 2, 2, 0, 0, 1, 0),
++    Row("st.b_rrii_rd", 0xff000000L, 0x18000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 0, 2, 1, 4, 0, false, 0, 2, 0, 0, 0, 1, 0),
++    Row("st.w_rrii_rd", 0xff000000L, 0x19000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 0, 2, 1, 4, 0, false, 0, 2, 1, 0, 0, 1, 0),
++    Row("st.t_rrii_rd", 0xff000000L, 0x1a000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 0, 2, 1, 4, 0, false, 0, 2, 2, 0, 0, 1, 0),
++    Row("ld.o_rrii_rd", 0xff000000L, 0x20000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 4, 0, 4, 0, true, 1, 1, 3, 0, 0, 1, 0),
++    Row("st.o_rrii_rd", 0xff000000L, 0x21000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 0, 2, 1, 4, 0, false, 0, 2, 3, 0, 0, 1, 0),
++    Row("ld.o_rrii_rb", 0xff000000L, 0x22000000L, 0, 3, false, 0, 3, 1, 4, 0, 2, 1, 4, 0, 4, 0, true, 1, 1, 3, 0, 0, 1, 0),
++    Row("st.o_rrii_rb", 0xff000000L, 0x23000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 1, 2, 1, 4, 0, false, 0, 2, 3, 0, 0, 1, 0),
++    Row("ld.o_rrii_ra", 0xff000000L, 0x24000000L, 0, 3, false, 0, 3, 2, 4, 0, 2, 1, 4, 0, 4, 0, true, 1, 1, 3, 0, 0, 1, 0),
++    Row("st.o_rrii_ra", 0xff000000L, 0x25000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 2, 2, 1, 4, 0, false, 0, 2, 3, 0, 0, 1, 0),
++    Row("ld.o_rrii_rf", 0xff000000L, 0x26000000L, 0, 3, false, 0, 3, 3, 4, 0, 2, 1, 4, 0, 4, 0, true, 1, 1, 3, 0, 0, 1, 0),
++    Row("st.o_rrii_rf", 0xff000000L, 0x27000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 3, 2, 1, 4, 0, false, 0, 2, 3, 0, 0, 1, 0),
++    Row("ldm.ub_rrri_rd", 0xff000000L, 0x28000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 1, 0, 4, 0, true, 1, 3, 0, 0, 0, 5, 0),
++    Row("ldm.uw_rrri_rd", 0xff000000L, 0x29000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 1, 0, 4, 0, true, 1, 3, 1, 0, 0, 5, 0),
++    Row("ldm.ut_rrri_rd", 0xff000000L, 0x2a000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 1, 0, 4, 0, true, 1, 3, 2, 0, 0, 5, 0),
++    Row("ldm.sb_rrri_rd", 0xff000000L, 0x2b000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 1, 0, 4, 0, true, 1, 3, 0, 0, 0, 5, 0),
++    Row("ldm.sw_rrri_rd", 0xff000000L, 0x2c000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 1, 0, 4, 0, true, 1, 3, 1, 0, 0, 5, 0),
++    Row("ldm.st_rrri_rd", 0xff000000L, 0x2d000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 1, 0, 4, 0, true, 1, 3, 2, 0, 0, 5, 0),
++    Row("ldm.t_rrri_rf", 0xff000000L, 0x2e000000L, 0, 3, false, 0, 3, 3, 4, 0, 2, 1, 1, 0, 4, 0, true, 1, 3, 2, 0, 0, 5, 0),
++    Row("stm.t_rrri_rf", 0xff000000L, 0x2f000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 3, 2, 1, 1, 0, false, 0, 4, 2, 0, 0, 5, 0),
++    Row("stm.b_rrri_rd", 0xff000000L, 0x30000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 0, 2, 1, 1, 0, false, 0, 4, 0, 0, 0, 5, 0),
++    Row("stm.w_rrri_rd", 0xff000000L, 0x31000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 0, 2, 1, 1, 0, false, 0, 4, 1, 0, 0, 5, 0),
++    Row("stm.t_rrri_rd", 0xff000000L, 0x32000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 0, 2, 1, 1, 0, false, 0, 4, 2, 0, 0, 5, 0),
++    Row("ldm.o_rrri_rd", 0xff000000L, 0x38000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 1, 0, 4, 0, true, 1, 3, 3, 0, 0, 5, 0),
++    Row("stm.o_rrri_rd", 0xff000000L, 0x39000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 0, 2, 1, 1, 0, false, 0, 4, 3, 0, 0, 5, 0),
++    Row("ldm.o_rrri_rb", 0xff000000L, 0x3a000000L, 0, 3, false, 0, 3, 1, 4, 0, 2, 1, 1, 0, 4, 0, true, 1, 3, 3, 0, 0, 5, 0),
++    Row("stm.o_rrri_rb", 0xff000000L, 0x3b000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 1, 2, 1, 1, 0, false, 0, 4, 3, 0, 0, 5, 0),
++    Row("ldm.o_rrri_ra", 0xff000000L, 0x3c000000L, 0, 3, false, 0, 3, 2, 4, 0, 2, 1, 1, 0, 4, 0, true, 1, 3, 3, 0, 0, 5, 0),
++    Row("stm.o_rrri_ra", 0xff000000L, 0x3d000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 2, 2, 1, 1, 0, false, 0, 4, 3, 0, 0, 5, 0),
++    Row("ldm.o_rrri_rf", 0xff000000L, 0x3e000000L, 0, 3, false, 0, 3, 3, 4, 0, 2, 1, 1, 0, 4, 0, true, 1, 3, 3, 0, 0, 5, 0),
++    Row("stm.o_rrri_rf", 0xff000000L, 0x3f000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 3, 2, 1, 1, 0, false, 0, 4, 3, 0, 0, 5, 0),
++    Row("or.w_rwii_rd", 0xff000000L, 0x48000000L, 22, 1, false, 0, 3, 0, 4, 0, 3, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 6, 0),
++    Row("andn.w_rwii_rd", 0xff000000L, 0x49000000L, 5, 1, false, 0, 3, 0, 4, 0, 3, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 6, 0),
++    Row("or.w_rwii_rb", 0xff000000L, 0x4a000000L, 22, 1, false, 0, 3, 1, 4, 0, 3, 1, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 6, 0),
++    Row("andn.w_rwii_rb", 0xff000000L, 0x4b000000L, 5, 1, false, 0, 3, 1, 4, 0, 3, 1, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 6, 0),
++    Row("set.zw_rwii_rd", 0xff000000L, 0x4c000000L, 23, 1, false, 0, 3, 0, 4, 0, 3, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 6, 0),
++    Row("set.ow_rwii_rd", 0xff000000L, 0x4d000000L, 24, 1, false, 0, 3, 0, 4, 0, 3, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 6, 0),
++    Row("set.zw_rwii_rb", 0xff000000L, 0x4e000000L, 23, 1, false, 0, 3, 1, 4, 0, 3, 1, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 6, 0),
++    Row("set.w_rwii_rf", 0xff000000L, 0x4f000000L, 25, 1, false, 0, 3, 3, 4, 0, 3, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 6, 0),
++    Row("add.uo_rrrr_rd", 0xff000000L, 0x50000000L, 9, 3, false, 0, 3, 0, 2, 0, 1, 0, 0, 0, 4, 0, true, 2, 0, 0, 0, 0, 0, 0),
++    Row("add.so_rrrr_rd", 0xff000000L, 0x51000000L, 9, 3, true, 0, 3, 0, 2, 0, 1, 0, 0, 0, 4, 0, true, 2, 0, 0, 0, 0, 0, 0),
++    Row("sub.uo_rrrr_rd", 0xff000000L, 0x52000000L, 10, 3, false, 0, 3, 0, 2, 0, 1, 0, 0, 0, 4, 0, true, 2, 0, 0, 0, 0, 0, 0),
++    Row("sub.so_rrrr_rd", 0xff000000L, 0x53000000L, 10, 3, true, 0, 3, 0, 2, 0, 1, 0, 0, 0, 4, 0, true, 2, 0, 0, 0, 0, 0, 0),
++    Row("mul.uo_rrrr_rd", 0xff000000L, 0x54000000L, 12, 3, false, 0, 3, 0, 2, 0, 1, 0, 0, 0, 4, 0, true, 2, 0, 0, 0, 0, 0, 0),
++    Row("mul.so_rrrr_rd", 0xff000000L, 0x55000000L, 12, 3, true, 0, 3, 0, 2, 0, 1, 0, 0, 0, 4, 0, true, 2, 0, 0, 0, 0, 0, 0),
++    Row("clmul.o_rrrr_rd", 0xff000000L, 0x56000000L, 20, 3, false, 0, 3, 0, 2, 0, 1, 0, 0, 0, 4, 0, true, 2, 0, 0, 0, 0, 0, 0),
++    Row("add.si_riii_rd", 0xff000000L, 0x59000000L, 9, 3, true, 0, 3, 0, 4, 0, 4, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 2, 0),
++    Row("aip.si_riii_rb", 0xff000000L, 0x5a000000L, 21, 3, true, 0, 3, 1, 4, 0, 4, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 2, 0),
++    Row("add.si_riii_rb", 0xff000000L, 0x5b000000L, 9, 3, true, 0, 3, 1, 4, 0, 4, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 2, 0),
++    Row("cmp.ui_rrii_rd", 0xff000000L, 0x5c000000L, 11, 3, false, 0, 3, 0, 4, 0, 2, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 7, 0),
++    Row("cmp.si_rrii_rd", 0xff000000L, 0x5d000000L, 11, 3, true, 0, 3, 0, 4, 0, 2, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 1, 0),
++    Row("ftfma_rrrr_rf", 0xff000000L, 0x5e000000L, 48, 2, false, 0, 3, 3, 4, 0, 2, 3, 1, 3, 0, 3, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("fofma_rrrr_rf", 0xff000000L, 0x5f000000L, 48, 3, false, 0, 3, 3, 4, 0, 2, 3, 1, 3, 0, 3, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cs.n_rrrr_rd", 0xff000000L, 0x60000000L, 27, 3, false, 1, 2, 0, 4, 0, 3, 0, 1, 0, 0, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cs.n_rrrr_rf", 0xff000000L, 0x61000000L, 27, 3, false, 1, 2, 3, 4, 0, 3, 0, 1, 3, 0, 3, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cs.z_rrrr_rd", 0xff000000L, 0x62000000L, 27, 3, false, 3, 2, 0, 4, 0, 3, 0, 1, 0, 0, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cs.z_rrrr_rf", 0xff000000L, 0x63000000L, 27, 3, false, 3, 2, 3, 4, 0, 3, 0, 1, 3, 0, 3, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cs.p_rrrr_rd", 0xff000000L, 0x64000000L, 27, 3, false, 5, 2, 0, 4, 0, 3, 0, 1, 0, 0, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cs.p_rrrr_rf", 0xff000000L, 0x65000000L, 27, 3, false, 5, 2, 3, 4, 0, 3, 0, 1, 3, 0, 3, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cs.eq_rrrr_rd", 0xff000000L, 0x66000000L, 27, 3, false, 7, 1, 0, 4, 0, 3, 0, 2, 0, 0, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cs.ne_rrrr_rd", 0xff000000L, 0x67000000L, 27, 3, false, 8, 1, 0, 4, 0, 3, 0, 2, 0, 0, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("br.n_riii_rd", 0xff000000L, 0x68000000L, 0, 3, false, 1, 4, 0, 4, 0, 3, 0, 4, 0, 4, 0, false, 0, 0, 0, 1, 0, 2, 2),
++    Row("br.nn_riii_rd", 0xff000000L, 0x69000000L, 0, 3, false, 2, 4, 0, 4, 0, 3, 0, 4, 0, 4, 0, false, 0, 0, 0, 1, 0, 2, 2),
++    Row("br.z_riii_rd", 0xff000000L, 0x6a000000L, 0, 3, false, 3, 4, 0, 4, 0, 3, 0, 4, 0, 4, 0, false, 0, 0, 0, 1, 0, 2, 2),
++    Row("br.nz_riii_rd", 0xff000000L, 0x6b000000L, 0, 3, false, 4, 4, 0, 4, 0, 3, 0, 4, 0, 4, 0, false, 0, 0, 0, 1, 0, 2, 2),
++    Row("br.p_riii_rd", 0xff000000L, 0x6c000000L, 0, 3, false, 5, 4, 0, 4, 0, 3, 0, 4, 0, 4, 0, false, 0, 0, 0, 1, 0, 2, 2),
++    Row("br.np_riii_rd", 0xff000000L, 0x6d000000L, 0, 3, false, 6, 4, 0, 4, 0, 3, 0, 4, 0, 4, 0, false, 0, 0, 0, 1, 0, 2, 2),
++    Row("br.eq_rrii_rd", 0xff000000L, 0x6e000000L, 0, 3, false, 7, 4, 0, 4, 0, 3, 0, 2, 0, 4, 0, false, 0, 0, 0, 1, 0, 1, 2),
++    Row("br.ne_rrii_rd", 0xff000000L, 0x6f000000L, 0, 3, false, 8, 4, 0, 4, 0, 3, 0, 2, 0, 4, 0, false, 0, 0, 0, 1, 0, 1, 2),
++    Row("jump_iiii_rb", 0xff000000L, 0x70000000L, 0, 3, false, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, false, 0, 0, 0, 2, 0, 4, 2),
++    Row("jump_rrii_rb", 0xff000000L, 0x71000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 1, 2, 0, 4, 0, false, 0, 0, 0, 2, 0, 1, 2),
++    Row("br.z_riii_rb", 0xff000000L, 0x72000000L, 0, 3, false, 3, 4, 0, 4, 0, 3, 1, 4, 0, 4, 0, false, 0, 0, 0, 1, 0, 2, 2),
++    Row("br.nz_riii_rb", 0xff000000L, 0x73000000L, 0, 3, false, 4, 4, 0, 4, 0, 3, 1, 4, 0, 4, 0, false, 0, 0, 0, 1, 0, 2, 2),
++    Row("call_iiii_ra", 0xff000000L, 0x74000000L, 0, 3, false, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, false, 0, 0, 0, 3, 0, 4, 2),
++    Row("call_rrii_ra", 0xff000000L, 0x75000000L, 0, 3, false, 0, 4, 0, 4, 0, 3, 1, 2, 0, 4, 0, false, 0, 0, 0, 3, 0, 1, 2),
++    Row("ret_riii_ra", 0xff000000L, 0x76000000L, 0, 3, false, 0, 3, 0, 4, 0, 4, 0, 4, 0, 4, 0, true, 1, 0, 0, 4, 0, 2, 0),
++    Row("cfx2rd_crrr_cfx", 0xff000000L, 0x7a000000L, 0, 3, false, 0, 0, 0, 4, 0, 4, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 1, 0, 0),
++    Row("cfx2rc_crrr_cfx", 0xff000000L, 0x7b000000L, 0, 3, false, 0, 4, 0, 4, 0, 0, 0, 4, 0, 4, 0, false, 0, 0, 0, 0, 2, 0, 0),
++    Row("escape_ciii_cfx", 0xff000000L, 0x7e000000L, 0, 3, false, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, false, 0, 0, 0, 0, 4, 2, 0),
++    Row("trap_ciii_cfx", 0xff000000L, 0x7f000000L, 0, 3, false, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, false, 0, 0, 0, 0, 3, 3, 0),
++    Row("fence_ciii_cfx", 0xff000000L, 0x79000000L, 0, 3, false, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, false, 0, 0, 0, 0, 5, 3, 0),
++    Row("swym_oiii_imm", 0xfffc0000L, 0x47880000L, 0, 3, false, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, false, 0, 0, 0, 0, 0, 3, 0),
++    Row("lr.o.nn_orrr_rd", 0xfffc0000L, 0x47000000L, 28, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 5, 3, 0, 0, 0, 0),
++    Row("lr.t.nn_orrr_rd", 0xfffc0000L, 0x47040000L, 28, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 5, 2, 0, 0, 0, 0),
++    Row("lr.w.nn_orrr_rd", 0xfffc0000L, 0x47080000L, 28, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 5, 1, 0, 0, 0, 0),
++    Row("lr.b.nn_orrr_rd", 0xfffc0000L, 0x470c0000L, 28, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 5, 0, 0, 0, 0, 0),
++    Row("lr.o.an_orrr_rd", 0xfffc0000L, 0x47100000L, 28, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 5, 3, 0, 0, 0, 0),
++    Row("lr.t.an_orrr_rd", 0xfffc0000L, 0x47140000L, 28, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 5, 2, 0, 0, 0, 0),
++    Row("lr.w.an_orrr_rd", 0xfffc0000L, 0x47180000L, 28, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 5, 1, 0, 0, 0, 0),
++    Row("lr.b.an_orrr_rd", 0xfffc0000L, 0x471c0000L, 28, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 5, 0, 0, 0, 0, 0),
++    Row("lr.o.ar_orrr_rd", 0xfffc0000L, 0x47200000L, 28, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 5, 3, 0, 0, 0, 0),
++    Row("lr.t.ar_orrr_rd", 0xfffc0000L, 0x47240000L, 28, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 5, 2, 0, 0, 0, 0),
++    Row("lr.w.ar_orrr_rd", 0xfffc0000L, 0x47280000L, 28, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 5, 1, 0, 0, 0, 0),
++    Row("lr.b.ar_orrr_rd", 0xfffc0000L, 0x472c0000L, 28, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 5, 0, 0, 0, 0, 0),
++    Row("sc.o.nn_orrr_rd", 0xfffc0000L, 0x47400000L, 29, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 6, 3, 0, 0, 0, 0),
++    Row("sc.t.nn_orrr_rd", 0xfffc0000L, 0x47440000L, 29, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 6, 2, 0, 0, 0, 0),
++    Row("sc.w.nn_orrr_rd", 0xfffc0000L, 0x47480000L, 29, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 6, 1, 0, 0, 0, 0),
++    Row("sc.b.nn_orrr_rd", 0xfffc0000L, 0x474c0000L, 29, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 6, 0, 0, 0, 0, 0),
++    Row("sc.o.nr_orrr_rd", 0xfffc0000L, 0x47500000L, 29, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 6, 3, 0, 0, 0, 0),
++    Row("sc.t.nr_orrr_rd", 0xfffc0000L, 0x47540000L, 29, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 6, 2, 0, 0, 0, 0),
++    Row("sc.w.nr_orrr_rd", 0xfffc0000L, 0x47580000L, 29, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 6, 1, 0, 0, 0, 0),
++    Row("sc.b.nr_orrr_rd", 0xfffc0000L, 0x475c0000L, 29, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 6, 0, 0, 0, 0, 0),
++    Row("sc.o.ar_orrr_rd", 0xfffc0000L, 0x47600000L, 29, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 6, 3, 0, 0, 0, 0),
++    Row("sc.t.ar_orrr_rd", 0xfffc0000L, 0x47640000L, 29, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 6, 2, 0, 0, 0, 0),
++    Row("sc.w.ar_orrr_rd", 0xfffc0000L, 0x47680000L, 29, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 6, 1, 0, 0, 0, 0),
++    Row("sc.b.ar_orrr_rd", 0xfffc0000L, 0x476c0000L, 29, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 1, 4, 0, true, 1, 6, 0, 0, 0, 0, 0),
++    Row("ctpop_orri_rd", 0xfffc0000L, 0x47940000L, 17, 3, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ctlz_orri_rd", 0xfffc0000L, 0x47980000L, 18, 3, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("cttz_orri_rd", 0xfffc0000L, 0x479c0000L, 19, 3, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("and.o_orrr_rd", 0xfffc0000L, 0x40200000L, 1, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("or.o_orrr_rd", 0xfffc0000L, 0x40240000L, 2, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("xor.o_orrr_rd", 0xfffc0000L, 0x40280000L, 3, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("xnor.o_orrr_rd", 0xfffc0000L, 0x402c0000L, 4, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("shl.o_orrr_rd", 0xfffc0000L, 0x40400000L, 6, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rol.o_orrr_rd", 0xfffc0000L, 0x40440000L, 7, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("shr.uo_orrr_rd", 0xfffc0000L, 0x40480000L, 8, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("shr.so_orrr_rd", 0xfffc0000L, 0x404c0000L, 8, 3, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("shl.o_orri_rd", 0xfffc0000L, 0x40600000L, 6, 3, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("rol.o_orri_rd", 0xfffc0000L, 0x40640000L, 7, 3, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("shr.uo_orri_rd", 0xfffc0000L, 0x40680000L, 8, 3, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("shr.so_orri_rd", 0xfffc0000L, 0x406c0000L, 8, 3, true, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ext.uo_orrr_rd", 0xfffc0000L, 0x40800000L, 15, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("ext.so_orrr_rd", 0xfffc0000L, 0x40840000L, 15, 3, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("ext.uo_orri_rd", 0xfffc0000L, 0x40a00000L, 15, 3, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ext.so_orri_rd", 0xfffc0000L, 0x40a40000L, 15, 3, true, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("add.o_orrr_bbd", 0xfffc0000L, 0x40c00000L, 9, 3, false, 0, 2, 1, 4, 0, 1, 1, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("sub.o_orrr_bbd", 0xfffc0000L, 0x40c40000L, 10, 3, false, 0, 2, 1, 4, 0, 1, 1, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cmp.uo_orrr_dbb", 0xfffc0000L, 0x40c80000L, 11, 3, false, 0, 2, 0, 4, 0, 1, 1, 0, 1, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("sub.o_orrr_dbb", 0xfffc0000L, 0x40cc0000L, 10, 3, false, 0, 2, 0, 4, 0, 1, 1, 0, 1, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cmp.uo_orrr_rd", 0xfffc0000L, 0x40a80000L, 11, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cmp.so_orrr_rd", 0xfffc0000L, 0x40ac0000L, 11, 3, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rd2rd_orri_rd", 0xfffc0000L, 0x40b00000L, 26, 3, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("rd2ra_orri_ra", 0xfffc0000L, 0x40b40000L, 26, 3, false, 0, 2, 2, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ra2rd_orri_ra", 0xfffc0000L, 0x40b80000L, 26, 3, false, 0, 2, 0, 4, 0, 1, 2, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("rb2rb_orri_rb", 0xfffc0000L, 0x40d00000L, 26, 3, false, 0, 2, 1, 4, 0, 1, 1, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("rd2rb_orri_rb", 0xfffc0000L, 0x40d40000L, 26, 3, false, 0, 2, 1, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("rb2rd_orri_rb", 0xfffc0000L, 0x40d80000L, 26, 3, false, 0, 2, 0, 4, 0, 1, 1, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("div.uo_orrr_rd", 0xfffc0000L, 0x40e00000L, 13, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("div.so_orrr_rd", 0xfffc0000L, 0x40e40000L, 13, 3, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rem.uo_orrr_rd", 0xfffc0000L, 0x40e80000L, 14, 3, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rem.so_orrr_rd", 0xfffc0000L, 0x40ec0000L, 14, 3, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rd2rf_orri_rf", 0xfffc0000L, 0x40f40000L, 26, 3, false, 0, 2, 3, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("rf2rd_orri_rf", 0xfffc0000L, 0x40f80000L, 26, 3, false, 0, 2, 0, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("rf2rf_orri_rf", 0xfffc0000L, 0x40f00000L, 26, 3, false, 0, 2, 3, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("rev.o_orri_rd", 0xfffc0000L, 0x40300000L, 16, 3, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("shl.t_orrr_rd", 0xfffc0000L, 0x41400000L, 6, 2, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rol.t_orrr_rd", 0xfffc0000L, 0x41440000L, 7, 2, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("shr.ut_orrr_rd", 0xfffc0000L, 0x41480000L, 8, 2, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("shr.st_orrr_rd", 0xfffc0000L, 0x414c0000L, 8, 2, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("shl.t_orri_rd", 0xfffc0000L, 0x41600000L, 6, 2, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("rol.t_orri_rd", 0xfffc0000L, 0x41640000L, 7, 2, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("shr.ut_orri_rd", 0xfffc0000L, 0x41680000L, 8, 2, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("shr.st_orri_rd", 0xfffc0000L, 0x416c0000L, 8, 2, true, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("add.ut_orrr_rd", 0xfffc0000L, 0x41800000L, 9, 2, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("add.st_orrr_rd", 0xfffc0000L, 0x41840000L, 9, 2, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("sub.ut_orrr_rd", 0xfffc0000L, 0x41a00000L, 10, 2, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("sub.st_orrr_rd", 0xfffc0000L, 0x41a40000L, 10, 2, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cmp.ut_orrr_rd", 0xfffc0000L, 0x41a80000L, 11, 2, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cmp.st_orrr_rd", 0xfffc0000L, 0x41ac0000L, 11, 2, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("mul.ut_orrr_rd", 0xfffc0000L, 0x41c00000L, 12, 2, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("mul.st_orrr_rd", 0xfffc0000L, 0x41c40000L, 12, 2, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("div.ut_orrr_rd", 0xfffc0000L, 0x41e00000L, 13, 2, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("div.st_orrr_rd", 0xfffc0000L, 0x41e40000L, 13, 2, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rem.ut_orrr_rd", 0xfffc0000L, 0x41e80000L, 14, 2, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rem.st_orrr_rd", 0xfffc0000L, 0x41ec0000L, 14, 2, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rev.t_orri_rd", 0xfffc0000L, 0x41300000L, 16, 2, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("shl.w_orrr_rd", 0xfffc0000L, 0x42400000L, 6, 1, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rol.w_orrr_rd", 0xfffc0000L, 0x42440000L, 7, 1, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("shr.uw_orrr_rd", 0xfffc0000L, 0x42480000L, 8, 1, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("shr.sw_orrr_rd", 0xfffc0000L, 0x424c0000L, 8, 1, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("shl.w_orri_rd", 0xfffc0000L, 0x42600000L, 6, 1, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("rol.w_orri_rd", 0xfffc0000L, 0x42640000L, 7, 1, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("shr.uw_orri_rd", 0xfffc0000L, 0x42680000L, 8, 1, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("shr.sw_orri_rd", 0xfffc0000L, 0x426c0000L, 8, 1, true, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("add.uw_orrr_rd", 0xfffc0000L, 0x42800000L, 9, 1, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("add.sw_orrr_rd", 0xfffc0000L, 0x42840000L, 9, 1, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("sub.uw_orrr_rd", 0xfffc0000L, 0x42a00000L, 10, 1, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("sub.sw_orrr_rd", 0xfffc0000L, 0x42a40000L, 10, 1, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cmp.uw_orrr_rd", 0xfffc0000L, 0x42a80000L, 11, 1, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cmp.sw_orrr_rd", 0xfffc0000L, 0x42ac0000L, 11, 1, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("mul.uw_orrr_rd", 0xfffc0000L, 0x42c00000L, 12, 1, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("mul.sw_orrr_rd", 0xfffc0000L, 0x42c40000L, 12, 1, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("div.uw_orrr_rd", 0xfffc0000L, 0x42e00000L, 13, 1, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("div.sw_orrr_rd", 0xfffc0000L, 0x42e40000L, 13, 1, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rem.uw_orrr_rd", 0xfffc0000L, 0x42e80000L, 14, 1, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rem.sw_orrr_rd", 0xfffc0000L, 0x42ec0000L, 14, 1, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rev.w_orri_rd", 0xfffc0000L, 0x42300000L, 16, 1, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("shl.b_orrr_rd", 0xfffc0000L, 0x43400000L, 6, 0, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rol.b_orrr_rd", 0xfffc0000L, 0x43440000L, 7, 0, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("shr.ub_orrr_rd", 0xfffc0000L, 0x43480000L, 8, 0, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("shr.sb_orrr_rd", 0xfffc0000L, 0x434c0000L, 8, 0, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("shl.b_orri_rd", 0xfffc0000L, 0x43600000L, 6, 0, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("rol.b_orri_rd", 0xfffc0000L, 0x43640000L, 7, 0, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("shr.ub_orri_rd", 0xfffc0000L, 0x43680000L, 8, 0, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("shr.sb_orri_rd", 0xfffc0000L, 0x436c0000L, 8, 0, true, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("add.ub_orrr_rd", 0xfffc0000L, 0x43800000L, 9, 0, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("add.sb_orrr_rd", 0xfffc0000L, 0x43840000L, 9, 0, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("sub.ub_orrr_rd", 0xfffc0000L, 0x43a00000L, 10, 0, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("sub.sb_orrr_rd", 0xfffc0000L, 0x43a40000L, 10, 0, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cmp.ub_orrr_rd", 0xfffc0000L, 0x43a80000L, 11, 0, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("cmp.sb_orrr_rd", 0xfffc0000L, 0x43ac0000L, 11, 0, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("mul.ub_orrr_rd", 0xfffc0000L, 0x43c00000L, 12, 0, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("mul.sb_orrr_rd", 0xfffc0000L, 0x43c40000L, 12, 0, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("div.ub_orrr_rd", 0xfffc0000L, 0x43e00000L, 13, 0, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("div.sb_orrr_rd", 0xfffc0000L, 0x43e40000L, 13, 0, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rem.ub_orrr_rd", 0xfffc0000L, 0x43e80000L, 14, 0, false, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rem.sb_orrr_rd", 0xfffc0000L, 0x43ec0000L, 14, 0, true, 0, 2, 0, 4, 0, 1, 0, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("rev.b_orri_rd", 0xfffc0000L, 0x43300000L, 16, 0, false, 0, 2, 0, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ftcls_orri_rf", 0xfffc0000L, 0x44000000L, 42, 2, false, 0, 2, 0, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ft2fo_orri_rf", 0xfffc0000L, 0x44040000L, 43, 2, false, 0, 2, 3, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ftroot_orri_rf", 0xfffc0000L, 0x44180000L, 47, 2, false, 0, 2, 3, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("focls_orri_rf", 0xfffc0000L, 0x44200000L, 42, 3, false, 0, 2, 0, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("fo2ft_orri_rf", 0xfffc0000L, 0x44240000L, 43, 3, false, 0, 2, 3, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("foroot_orri_rf", 0xfffc0000L, 0x44380000L, 47, 3, false, 0, 2, 3, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ft2it_orri_rf", 0xfffc0000L, 0x44c00000L, 44, 2, false, 0, 2, 0, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ft2io_orri_rf", 0xfffc0000L, 0x44c40000L, 44, 2, false, 0, 2, 0, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ft2ut_orri_rf", 0xfffc0000L, 0x44c80000L, 44, 2, false, 0, 2, 0, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ft2uo_orri_rf", 0xfffc0000L, 0x44cc0000L, 44, 2, false, 0, 2, 0, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("it2ft_orri_rf", 0xfffc0000L, 0x44d00000L, 45, 2, false, 0, 2, 3, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("io2ft_orri_rf", 0xfffc0000L, 0x44d40000L, 45, 2, false, 0, 2, 3, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ut2ft_orri_rf", 0xfffc0000L, 0x44d80000L, 45, 2, false, 0, 2, 3, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("uo2ft_orri_rf", 0xfffc0000L, 0x44dc0000L, 45, 2, false, 0, 2, 3, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("fo2it_orri_rf", 0xfffc0000L, 0x44e00000L, 44, 3, false, 0, 2, 0, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("fo2io_orri_rf", 0xfffc0000L, 0x44e40000L, 44, 3, false, 0, 2, 0, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("fo2ut_orri_rf", 0xfffc0000L, 0x44e80000L, 44, 3, false, 0, 2, 0, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("fo2uo_orri_rf", 0xfffc0000L, 0x44ec0000L, 44, 3, false, 0, 2, 0, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("it2fo_orri_rf", 0xfffc0000L, 0x44f00000L, 45, 3, false, 0, 2, 3, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("io2fo_orri_rf", 0xfffc0000L, 0x44f40000L, 45, 3, false, 0, 2, 3, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ut2fo_orri_rf", 0xfffc0000L, 0x44f80000L, 45, 3, false, 0, 2, 3, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("uo2fo_orri_rf", 0xfffc0000L, 0x44fc0000L, 45, 3, false, 0, 2, 3, 4, 0, 1, 0, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ftrnd_orri_rf", 0xfffc0000L, 0x440c0000L, 46, 2, false, 0, 2, 3, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("fornd_orri_rf", 0xfffc0000L, 0x442c0000L, 46, 3, false, 0, 2, 3, 4, 0, 1, 3, 4, 0, 4, 0, true, 1, 0, 0, 0, 0, 5, 0),
++    Row("ftadd_orrr_rf", 0xfffc0000L, 0x44400000L, 30, 2, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("ftsub_orrr_rf", 0xfffc0000L, 0x44440000L, 31, 2, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("ftmul_orrr_rf", 0xfffc0000L, 0x44480000L, 32, 2, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("ftdiv_orrr_rf", 0xfffc0000L, 0x444c0000L, 33, 2, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("ftrem_orrr_rf", 0xfffc0000L, 0x44500000L, 34, 2, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("ftsclb_orrr_rf", 0xfffc0000L, 0x44540000L, 35, 2, false, 0, 2, 3, 4, 0, 1, 3, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("ftsgnn_orrr_rf", 0xfffc0000L, 0x44580000L, 37, 2, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("ftsgnj_orrr_rf", 0xfffc0000L, 0x445c0000L, 36, 2, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("foadd_orrr_rf", 0xfffc0000L, 0x44600000L, 30, 3, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("fosub_orrr_rf", 0xfffc0000L, 0x44640000L, 31, 3, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("fomul_orrr_rf", 0xfffc0000L, 0x44680000L, 32, 3, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("fodiv_orrr_rf", 0xfffc0000L, 0x446c0000L, 33, 3, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("forem_orrr_rf", 0xfffc0000L, 0x44700000L, 34, 3, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("fosclb_orrr_rf", 0xfffc0000L, 0x44740000L, 35, 3, false, 0, 2, 3, 4, 0, 1, 3, 0, 0, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("fosgnn_orrr_rf", 0xfffc0000L, 0x44780000L, 37, 3, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("fosgnj_orrr_rf", 0xfffc0000L, 0x447c0000L, 36, 3, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("ftqcmp_orrr_rf", 0xfffc0000L, 0x44800000L, 38, 2, false, 0, 2, 0, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("ftscmp_orrr_rf", 0xfffc0000L, 0x44840000L, 39, 2, false, 0, 2, 0, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("foqcmp_orrr_rf", 0xfffc0000L, 0x44a00000L, 38, 3, false, 0, 2, 0, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("foscmp_orrr_rf", 0xfffc0000L, 0x44a40000L, 39, 3, false, 0, 2, 0, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("ftmin_orrr_rf", 0xfffc0000L, 0x44980000L, 40, 2, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("ftmax_orrr_rf", 0xfffc0000L, 0x449c0000L, 41, 2, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("fomin_orrr_rf", 0xfffc0000L, 0x44b80000L, 40, 3, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++    Row("fomax_orrr_rf", 0xfffc0000L, 0x44bc0000L, 41, 3, false, 0, 2, 3, 4, 0, 1, 3, 0, 3, 4, 0, true, 1, 0, 0, 0, 0, 0, 0),
++  )
++}

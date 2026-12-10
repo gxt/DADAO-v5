@@ -1,0 +1,166 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala
+new file mode 100644
+index 0000000..9b6e119
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala
+@@ -0,0 +1,160 @@
++// See LICENSE for license details.
++//
++// DADAO `wuqing` instruction decode (m21-chipyard-028).
++//
++// The decoder is a flat table lookup over `WuqingDecodeTable` (one row per
++// `contracts/opcodes.yaml` entry, contract order).  It produces the ID control
++// package of `docs/core-wuqing-microarch.md` §2.4:
++//
++//   * ALU operation / width / signedness / condition code;
++//   * destination group and count (a `rrrr` instruction retires two), write
++//     enable, memory kind and size, control-transfer class, cfx class;
++//   * the three source registers in contract field order (`srcA`, `srcB`,
++//     `srcC`; `srcC` is the third source of `cs.*` / FMA, read in the ID
++//     second cycle §5.1);
++//   * the immediate kind and the assembled 64-bit immediate.
++//
++// Immediate assembly (`spec/SimRISC-00 §3.1`, `spec/SimRISC-06`): the 6-bit
++// halves are `ha/hb/hc/hd` (bits [23:18]/[17:12]/[11:6]/[5:0]).  Only the
++// branch/jump/call offsets are byte offsets and shift left by two
++// (`imms12`/`imms18`/`imms24` << 2); `add.si`/`aip.si`/`ret`/`escape` use the
++// raw field value, and the memory `imms12` is a byte offset already.
++//
++// An encoding that no table row matches is an illegal instruction: the ID
++// raises `ill` (ILLI) instead of executing a silent NOP.  The reserved-slot
++// / ILLI split (`UNDI`) needs the sub-table bitmap and is a later task; every
++// `contracts/opcodes.yaml` instruction is implemented here.
++
++package wuqing
++
++import chisel3._
++import chisel3.util._
++
++/** Control package of one decoded instruction (`docs/core-wuqing-microarch.md` §2.4). */
++class WuqingCtrl extends Bundle {
++  /** `WuqingDecodeTable` row index; `WuqingDecodeTable.illegal` for an unallocated word. */
++  val dec = UInt(9.W)
++  /** No table row matched: ILLI (`spec/SimRISC-00`「非法指令」). */
++  val ill = Bool()
++  val alu = UInt(6.W)
++  /** 0 = byte, 1 = wyde, 2 = tetra, 3 = octa. */
++  val opWidth = UInt(2.W)
++  val signed = Bool()
++  /** 0 = none, 1 = N, 2 = NN, 3 = Z, 4 = NZ, 5 = P, 6 = NP, 7 = EQ, 8 = NE. */
++  val cond = UInt(4.W)
++  val dst0 = UInt(6.W)
++  val dst0Grp = UInt(2.W)
++  val dst1 = UInt(6.W)
++  val dst1Grp = UInt(2.W)
++  val wbEn = Bool()
++  /** Destination count (`rrrr` = 2, block transfers = the element count). */
++  val wbCnt = UInt(2.W)
++  val mem = UInt(3.W)
++  val memSize = UInt(2.W)
++  val ctrl = UInt(3.W)
++  val cfx = UInt(3.W)
++  /** `crrr`/`ciii` cfx address fields (`ha`/`hb`/`hc`). */
++  val cfxHa = UInt(6.W)
++  val cfxCg = UInt(6.W)
++  val cfxRc = UInt(6.W)
++  val immKind = UInt(3.W)
++  val immShift = UInt(2.W)
++  /** `rwii` wyde position `hb[5:4]` (`spec/SimRISC-00` §3.1), 0 = wp0. */
++  val wp = UInt(2.W)
++  /** Semantic source operands, contract field order; index 4 = absent. */
++  val srcAIdx = UInt(6.W)
++  val srcAGrp = UInt(2.W)
++  val srcBIdx = UInt(6.W)
++  val srcBGrp = UInt(2.W)
++  val srcCIdx = UInt(6.W)
++  val srcCGrp = UInt(2.W)
++  /** The instruction has a third source (`cs.*`, FMA): ID takes two cycles. */
++  val useSrcC = Bool()
++}
++
++/** Flat-table decoder.  Not a module: the ID instantiates it as a val. */
++object WuqingDecode {
++  /** Row index reported for an unallocated word. */
++  val illegal = 511
++
++  def apply(inst: UInt): WuqingCtrl = {
++    val rows = WuqingDecodeTable.rows
++    val hits = VecInit(rows.map(r => (inst & r.mask.U(32.W)) === r.value.U(32.W)))
++    val none = !hits.asUInt.orR
++    val ctrl = Wire(new WuqingCtrl)
++    def pick(f: WuqingDecodeTable.Row => UInt): UInt =
++      Mux1H(hits, rows.map(r => f(r)))
++    def pickBool(f: WuqingDecodeTable.Row => Boolean): Bool =
++      Mux1H(hits, rows.map(r => f(r).B))
++    val idx = VecInit(rows.indices.map(_.U(9.W)))
++
++    val hd = inst(5, 0)
++    val hc = inst(11, 6)
++    val hb = inst(17, 12)
++    val ha = inst(23, 18)
++    // 4 = operand not present (the table uses 4 for an absent dst/src).
++    def half(sel: UInt): UInt =
++      Mux(sel === 4.U, 4.U(6.W), MuxLookup(sel, 0.U(6.W))(Seq(
++        0.U -> hd, 1.U -> hc, 2.U -> hb, 3.U -> ha)))
++
++    ctrl.dec := Mux(none, illegal.U(9.W), Mux1H(hits, idx))
++    ctrl.ill := none
++    ctrl.alu := Mux(none, 0.U, pick(_.alu.U(6.W)))
++    ctrl.opWidth := Mux(none, 3.U, pick(_.width.U(2.W)))
++    ctrl.signed := pickBool(_.signed)
++    ctrl.cond := Mux(none, 0.U, pick(_.cond.U(4.W)))
++    ctrl.dst0 := half(pick(_.dst0.U))
++    ctrl.dst0Grp := pick(_.dst0Grp.U(2.W))
++    ctrl.dst1 := half(pick(_.dst1.U))
++    ctrl.dst1Grp := pick(_.dst1Grp.U(2.W))
++    ctrl.wbEn := pickBool(_.wbEn)
++    ctrl.wbCnt := Mux(none, 0.U, pick(_.wbCnt.U(2.W)))
++    ctrl.mem := Mux(none, 0.U, pick(_.mem.U(3.W)))
++    ctrl.memSize := pick(_.memSize.U(2.W))
++    ctrl.ctrl := Mux(none, 0.U, pick(_.ctrl.U(3.W)))
++    ctrl.cfx := Mux(none, 0.U, pick(_.cfx.U(3.W)))
++    ctrl.cfxHa := ha
++    ctrl.cfxCg := hb
++    ctrl.cfxRc := hc
++    ctrl.wp := hb(5, 4)
++    ctrl.immKind := Mux(none, 0.U, pick(_.imm.U(3.W)))
++    ctrl.immShift := pick(_.immShift.U(2.W))
++    ctrl.srcAIdx := half(pick(_.src0.U))
++    ctrl.srcAGrp := pick(_.src0Grp.U(2.W))
++    ctrl.srcBIdx := half(pick(_.src1.U))
++    ctrl.srcBGrp := pick(_.src1Grp.U(2.W))
++    ctrl.srcCIdx := half(pick(_.src2.U))
++    ctrl.srcCGrp := pick(_.src2Grp.U(2.W))
++    ctrl.useSrcC := pick(_.src2.U) =/= 4.U
++    ctrl
++  }
++
++  /** Assemble the immediate of `ctrl` from the instruction word.
++    *
++    * `immu16` is the `rwii` split `hb[3:0] ‖ hc ‖ hd`
++    * (`spec/SimRISC-00` §3.1); `imms12`/`immu12` are `hc ‖ hd`, the 18-bit
++    * forms `hb ‖ hc ‖ hd` and the 24-bit form all four halves.  Every kind is
++    * extended statically to 64 bits and only the branch/jump byte-offset shift
++    * (0 or 2) is applied afterwards.
++    */
++  def imm(inst: UInt, ctrl: WuqingCtrl): UInt = {
++    val hd = inst(5, 0)
++    val hc = inst(11, 6)
++    val hb = inst(17, 12)
++    val ha = inst(23, 18)
++    def s(v: UInt, n: Int): UInt = Cat(Fill(64 - n, v(n - 1)), v(n - 1, 0))
++    val w12 = Cat(hc, hd)
++    val w18 = Cat(hb, hc, hd)
++    val w24 = Cat(ha, hb, hc, hd)
++    val w16 = Cat(hb(3, 0), hc, hd)
++    val base = MuxLookup(ctrl.immKind, 0.U(64.W))(Seq(
++      WuqingImm.IMMS12.U -> s(w12, 12),
++      WuqingImm.IMMU12.U -> w12.pad(64),
++      WuqingImm.IMMS18.U -> s(w18, 18),
++      WuqingImm.IMMU18.U -> w18.pad(64),
++      WuqingImm.IMMS24.U -> s(w24, 24),
++      WuqingImm.IMMU6.U -> hd.pad(64),
++      WuqingImm.IMMU16.U -> w16.pad(64)))
++    Mux(ctrl.immShift === 2.U, (base << 2)(63, 0), base)
++  }
++}

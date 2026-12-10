@@ -1,0 +1,67 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala
+new file mode 100644
+index 0000000..e461f81
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala
+@@ -0,0 +1,61 @@
++// See LICENSE for license details.
++//
++// DADAO `wuqing` register file (m21-chipyard-028).
++//
++// `rd` / `rb` / `rf` are 64 x 64-bit arrays with the ID port budget of
++// `docs/core-wuqing-microarch.md` W1 (`m19-chipyard-013`): two combinational
++// read ports and one write port per bank.  `ra` is not here: it is
++// architectural state of the return-address stack (§2.4), read through the ID
++// and written by the WB/RAS task, so this file only owns the three plain
++// arrays.
++//
++// The special 0-register read values (`rd0` = 0, `rb0` = the instruction's own
++// IP, `rf0` = FCSR, `ra0` = `RACNT ‖ MRPTR`) are *not* stored here — they are
++// a read mux in the ID (`WuqingId`), because three of the four are not state of
++// this module at all.  The array slot 0 exists but is never read through this
++// module's ports.
++
++package wuqing
++
++import chisel3._
++import chisel3.util._
++
++/** Two reads + one write of one bank. */
++class WuqingRegFileIO extends Bundle {
++  val rdR0Idx = Input(UInt(6.W))
++  val rdR0Data = Output(UInt(64.W))
++  val rdR1Idx = Input(UInt(6.W))
++  val rdR1Data = Output(UInt(64.W))
++  val rbR0Idx = Input(UInt(6.W))
++  val rbR0Data = Output(UInt(64.W))
++  val rbR1Idx = Input(UInt(6.W))
++  val rbR1Data = Output(UInt(64.W))
++  val rfR0Idx = Input(UInt(6.W))
++  val rfR0Data = Output(UInt(64.W))
++  val rfR1Idx = Input(UInt(6.W))
++  val rfR1Data = Output(UInt(64.W))
++  /** Write port (WB); one write per cycle for every bank (`wbq` arbitration). */
++  val wEn = Input(Bool())
++  val wGrp = Input(UInt(2.W))
++  val wIdx = Input(UInt(6.W))
++  val wData = Input(UInt(64.W))
++}
++
++class WuqingRegFile extends Module {
++  val io = IO(new WuqingRegFileIO)
++
++  // Bank index 0 = rd, 1 = rb, 2 = ra (unused here), 3 = rf; the 64 entries of
++  // each bank are architectural (spec/SimRISC-00 §2).
++  val mem = RegInit(VecInit(Seq.fill(4)(VecInit(Seq.fill(64)(0.U(64.W))))))
++
++  io.rdR0Data := mem(0)(io.rdR0Idx)
++  io.rdR1Data := mem(0)(io.rdR1Idx)
++  io.rbR0Data := mem(1)(io.rbR0Idx)
++  io.rbR1Data := mem(1)(io.rbR1Idx)
++  io.rfR0Data := mem(3)(io.rfR0Idx)
++  io.rfR1Data := mem(3)(io.rfR1Idx)
++
++  when(io.wEn && io.wGrp =/= 2.U) {
++    mem(io.wGrp)(io.wIdx) := io.wData
++  }
++}
