@@ -93,7 +93,7 @@
 
 > 已立册 `milestones-m23.md`（边界：组装层 + QEMU/gem5 可启动 rootfs；minifs 已迁入 `userland/images/minifs`；rootfs 用 Buildroot；只读 erofs + tmpfs overlay；user 模式宿主目录直挂；Vast 走 SD + `cfx_blk`（cfxha 33），FPGA 通道后置）。本节只留未裁技术项；**立任务前逐个裁定，不预先拆全链任务**。
 
-- **Buildroot 接入**：版本与下载源（大文件下载须用户确定）、大端 arch 如何进 Buildroot（custom arch vs external toolchain wrapper）、Buildroot 内部 busybox 与 `components/busybox` 补丁集的关系。
+- **Buildroot 接入**：版本/下载源/补丁树归属/rootfs 形态已定（`ADR-0071` D1–D6，2026-12-10；Buildroot 2025.02.20 LTS @ GitLab，补丁树落 `userland/buildroot`，busybox 已迁 `userland/busybox`）；剩余实现风险 = 大端 custom arch + clang/musl 外部工具链的探测/包装适配（`m23-userland-002` 内先做最小验证）。
 - **rootfs init 形态与 overlay**：busybox init + inittab，还是沿用 `/init` 脚本；`/tmp`、`/var` 的 tmpfs overlay 结构（单 overlay vs 分挂）。
 - **内核新配置**：`EROFS`、`OVERLAY_FS` 与 `cfx_blk` 驱动的最小配置集（内核源树已含 erofs；宿主当前无 `mkfs.erofs`）。
 - **`cfx_blk` 落 spec 的机械细节**：rc 编号、错误位名、命令字编码、DMA/D-cache 条款并入 `§4.8` 的写法；随 `m23-spec-001` 草案化确认（已定口径见台账）。

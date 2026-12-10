@@ -502,6 +502,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=3,
         help="clone/fetch attempts per submodule mirror (default: 3)",
     )
+    parser.add_argument(
+        "components", nargs="*", metavar="component",
+        help="restrict the run to these enabled components (default: all); an "
+             "unknown/disabled name is a caller error, never a silent empty "
+             "selection (same contract as apply_series.py --component; "
+             "m23-infra-004)",
+    )
     return parser
 
 
@@ -516,6 +523,16 @@ def main(argv: list[str] | None = None) -> int:
     if not enabled:
         print("fetch: no components enabled; accept baseline ADRs first")
         return 0
+    if args.components:
+        known = [c["name"] for c in enabled]
+        unknown = [name for name in args.components if name not in known]
+        if unknown:
+            # Never silently drop a requested component: an unknown/disabled
+            # name is a caller error, not an empty selection.
+            raise SystemExit(
+                f"fetch: component(s) {unknown} not enabled (enabled: {known})")
+        wanted = set(args.components)
+        enabled = [c for c in enabled if c["name"] in wanted]
 
     source_root.mkdir(parents=True, exist_ok=True)
     mirror_root.mkdir(parents=True, exist_ok=True)

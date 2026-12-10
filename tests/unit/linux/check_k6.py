@@ -37,8 +37,8 @@ Every expectation is derived, never restated:
     ``userland/images/minifs/make_initramfs.py`` (the generator's own constants)
   * applet links / busybox sha256           -> the built ``manifest.json`` and
                                               the build product on disk
-  * applet set / count                     -> ``components/busybox/config.min``
-                                              ∩ busybox's ``include/applets.h``
+  * applet set / count                     -> ``userland/busybox/config.min``
+                                               ∩ busybox's ``include/applets.h``
                                               table, vs the built ``applets.txt``
   * command names / output / rc             -> ``COMMANDS`` below (the script
                                               this gate feeds and judges)
@@ -308,7 +308,7 @@ def config_enabled(config: str, symbol: str) -> bool:
 #: offset arithmetic: a new non-applet ``CONFIG_*`` cannot inflate the
 #: expectation, and ``sh`` counts through ``SH_IS_ASH``'s own
 #: ``APPLET_ODDNAME(sh, ash, ...)`` row instead of cancelling a hard-coded set.
-BUSYBOX_CONFIG = _REPO / "components" / "busybox" / "config.min"
+BUSYBOX_CONFIG = _REPO / "userland" / "busybox" / "config.min"
 APPLET_TABLE_REL = Path("include") / "applets.h"
 #: One applet row: the nested ``IF_…(`` wrappers that guard it, then the applet
 #: macro and its first argument (the command name).  Only the *leading*

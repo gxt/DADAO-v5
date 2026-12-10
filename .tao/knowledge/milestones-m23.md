@@ -28,7 +28,7 @@
 > - INFO 结果 = **固定字段寄存器**（INFO START 后设备把 4 个值装入 `cg8` 的固定 rc，CPU 直接读）。
 > - `FLUSH` = **介质 flush**（之前的写落介质后 DONE；无写缓存可立即 DONE）。
 > - LBA = **64 位**（`cg15` 两个 rc：lo/hi）。
-> **未定（见 `discussing.md`）**：Buildroot 版本与下载源、Buildroot 与 `components/busybox` 的关系、rootfs init 形态与 overlay 结构、内核配置集；`cfx_blk` 只剩 rc 编号/位名等机械细节，随 `m23-spec-001` 草案化确认。
+> **已定**：Buildroot = 2025.02.20 LTS（GitLab，`ADR-0071` D1），busybox/Buildroot 补丁树落 `userland/`（busybox 已迁 `userland/busybox`）。**未定（见 `discussing.md`）**：rootfs init 形态与 overlay 结构、内核配置集；`cfx_blk` 只剩 rc 编号/位名等机械细节，随 `m23-spec-001` 草案化确认。
 > **前置**：M22 Linux 启动级（minifs 启动到 shell）；musl/busybox 组件已跑通；QEMU `kaiwu-vast` / gem5 FS 可用。
 
 本页分三张**任务表**，**表位置 = 任务状态**（不另设状态列）：

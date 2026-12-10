@@ -3,7 +3,7 @@
 
 The **delivered** image keeps a static busybox (``CONFIG_STATIC=y`` unchanged).
 This driver builds a separate **test** image that also carries a dynamic
-busybox built from the same ``components/busybox/config.min`` (the only delta
+busybox built from the same ``userland/busybox/config.min`` (the only delta
 is the link line, see ``system_lib.build_dynamic_busybox``), and runs:
 
   static  : ``/bin/busybox sh -c 'echo static-ok'`` / ``ls /`` / ``ps``

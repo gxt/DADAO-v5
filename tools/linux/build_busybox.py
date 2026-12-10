@@ -5,7 +5,8 @@ DADAO's Linux image ships a *static* busybox (no ldso, ADR-0052 as revised
 2026-11-17).  K6 started with a minimal applet set; M20 (``ISS-left-028``, user
 ruling 2026-11-30: "能开的 applet 全开") builds a full user land.  This script
 is the one build entry point (``make build-busybox``); the config's *source of
-truth* is ``components/busybox/config.min``.
+truth* is ``userland/busybox/config.min`` (ADR-0071 D3: busybox is part
+of the image assembly layer, so its patch tree + config live under userland/).
 
 What it does
 ------------
@@ -67,7 +68,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 COMPONENT = "busybox"
 TARGET = "dadao-unknown-elf"
 COMPONENTS_LOCK = REPO_ROOT / "manifests" / "components.lock.toml"
-FRAGMENT = REPO_ROOT / "components" / "busybox" / "config.min"
+FRAGMENT = REPO_ROOT / "userland" / "busybox" / "config.min"
 
 # Single source of truth for the toolchain bin/ and the musl build tree
 # (`tools/infra/build_musl.py` owns both paths; no second copy here).
@@ -374,7 +375,7 @@ def assert_config(src: Path, wanted: dict[str, str]) -> None:
     if bad:
         raise SetupError(
             "config: requested symbols did not survive Kconfig dependency "
-            "resolution (enable the missing dependency in components/busybox/"
+            "resolution (enable the missing dependency in userland/busybox/"
             "config.min):\n  " + "\n  ".join(bad))
     leftovers = [f"{sym}={state.get(sym, 'absent')}" for sym in FORBIDDEN
                  if state.get(sym, "n") != "n"]

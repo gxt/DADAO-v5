@@ -1,13 +1,15 @@
 # userland/ — 用户态软件包与镜像的组装层
 
-本目录把 `components/<c>` 的**构建产物**组装成可启动镜像，并锁定每个镜像的内容。
-它**不存在**自己的组件源码与补丁：编译器、musl、busybox、内核都由 `components/`
-（版本与补丁集见 `manifests/components.lock.toml`、组织方式见 `docs/Process-01`）提供。
+本目录把**上游组件的构建产物**组装成可启动镜像，并锁定每个镜像的内容。上游源码一律来自
+`manifests/components.lock.toml` 锁定的 checkout：编译器、musl、内核等由 `components/` 承载；
+busybox 与 Buildroot 属镜像层，其补丁树就放在本目录（`ADR-0071` D2/D3）——本目录不存上游源码。
 
 ## 目录职责
 
 | 目录 | 职责 |
 | --- | --- |
+| `busybox/` | busybox 的补丁树 + `config.min` + README/changelog（`ADR-0071` D3，M23 从组件目录迁入） |
+| `buildroot/` | Buildroot 的补丁树 + external tree（`ADR-0071` D2/D4；上游只在 `.cache`/`.work/source`，不建 `components/buildroot`） |
 | `packages/<pkg>/` | 单个用户态包的配方：选择、配置、链接方式（M23 后续任务按需建立；尚未建立，不复制组件源码或补丁） |
 | `images/minifs/` | **minifs**（ramfs/initramfs）：`make_initramfs.py` 生成 `/init` + busybox 的确定性 cpio 镜像与 `manifest.json`（`make linux-initramfs`） |
 | `images/rootfs/` | **rootfs**（块设备镜像；Buildroot 外部工具链 = 本仓 clang + musl sysroot；M23 后续任务建立） |
@@ -18,9 +20,11 @@
 
 ## 规则
 
-1. **只引用 `components/` 产物，不复制补丁。** 镜像条目一律取自组件的构建产物
-   （如 busybox ELF、musl 的 `crt1.o`/`libc.a`、内核 `scripts/syscall.tbl`）；组件补丁与
-   版本锁定只归 `components/` + `manifests/`，本目录出现补丁副本即为错误。
+1. **补丁树与上游源码各只有一份。** 镜像条目一律取自上游 checkout 的构建产物（如 busybox
+   ELF、musl 的 `crt1.o`/`libc.a`、内核 `scripts/syscall.tbl`）；补丁归 `components/<c>/`，
+   镜像层自有组件（busybox、Buildroot）的补丁归 `userland/<c>/`，两者用同一套
+   `apply_series`/`make_patch`/`check_patch_tree`（路径取自 manifest）；版本锁定只归
+   `manifests/`，同一补丁出现第二份副本即为错误。
 2. **manifest 是镜像的唯一记录。** `manifest.json` 逐条目记录 sha256/size，镜像内容以它
    锁定；不写宿主路径、不写构建时间。
 3. **确定性可复现。** `SOURCE_DATE_EPOCH=0`、`-ffile-prefix-map`、`--build-id=none`、

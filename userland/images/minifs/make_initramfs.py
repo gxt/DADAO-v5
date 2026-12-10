@@ -23,7 +23,7 @@ pseudo-filesystem mount points added by `m20-infra-011`):
 
 `/init` is a **script**, not a symlink to busybox: applet dispatch is by
 `argv[0]`'s basename and `init` is not in the minimal applet set
-(`components/busybox/config.min` keeps `CONFIG_INIT` off), so a symlink
+(`userland/busybox/config.min` keeps `CONFIG_INIT` off), so a symlink
 `init -> bin/busybox` would die with `init: applet not found` (exit 127).
 `binfmt_script` is on in the K0 defconfig (`CONFIG_BINFMT_SCRIPT=y`), and the
 script ends in `exec /bin/sh`, so the shell is entered with its own name.
@@ -230,7 +230,7 @@ def busybox_applets() -> set[str]:
         raise CheckError(
             f"built busybox is missing required applet(s) {missing} "
             f"(has: {' '.join(sorted(names))}) — add them to "
-            f"components/busybox/config.min and rebuild with 'make build-busybox'")
+            f"userland/busybox/config.min and rebuild with 'make build-busybox'")
     return names
 
 

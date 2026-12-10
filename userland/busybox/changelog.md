@@ -23,3 +23,9 @@
 - **2026-12-03 `m20-linux-011`**
   - 摘要：**恢复 ash 的 `SIGCHLD` 处理函数（`ISS-m20-512`）**。`shell/ash.c.patch` 不再把 `SIGCHLD` 设为 `SIG_DFL`：`wait` 内建对后台 job 用 `waitpid(WNOHANG)` + `sigsuspend`，`SIG_DFL` 被内核忽略后父 shell 永不被唤醒（`sh -c 'true & wait'` 确定性挂死）。信令帧往返自 m14-linux-027 起可用；实测同一 K6 镜像 `true & wait` 5/5 输出 `wait-any-rc=0`，注入回退 `SIG_DFL` ⇒ 挂死。`ASH_JOB_CONTROL` 仍关闭。
   - 执行者：engineer
+
+## M23
+
+- **2026-12-10 `m23-infra-004`**
+  - 摘要：**补丁树与 `config.min` 从 `components/busybox` 原样迁入 `userland/busybox`**（`ADR-0071 D3`）：busybox 属镜像组装层，补丁/config 应与 rootfs 配方同处。文件逐字节不变（`patches/`、`series`、`config.min`、README、本台账 md5 迁移前后一致）；manifest 的 `patch_dir`/`patch_series` 改指 `userland/busybox`，`tools/linux/build_busybox.py` 的 fragment 路径与各注释引用同步，`components/.manifests.toml` 移除 `busybox` 子目录。管理机制不变（同一套 `apply_series`/`make_patch`/`check_patch_tree`）。
+  - 执行者：engineer

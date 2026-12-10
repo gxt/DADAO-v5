@@ -14,6 +14,7 @@ Buildroot 上游无 DADAO 架构；本仓工具链是 clang + musl（非 GCC）�
 ## Decision（决策）
 
 - **D1 版本与来源**：Buildroot 用 **2025.02.20 LTS**，官方 GitLab 仓库 `https://gitlab.com/buildroot.org/buildroot.git`，pin commit **`3eae9c69c08fe743b695566ef4813472d2e40631`**（tag `2025.02.20`）；浅取该 tag；上传镜像到 `.cache/buildroot.git`。
+  - **勘误（2026-12-10，m23-infra-004 实现期）**：上文 `3eae9c69…` 是**注解 tag object**（`git ls-remote` 的 tag 行），不是 commit；`manifests/components.lock.toml` 实际记的是 peeled commit **`2f9129e7909bff6d78ae8cfda3d0e73503dfcac6`**（`^{}` 剥离后的 commit，与 qemu/linux/ltp 同例）。`apply_series` 按 peeled commit 与 HEAD 比对，tag-object pin 会被 `head == base` 字符串比较拒绝。本决策其余内容不变。
 - **D2 目录归属**：**不建 `components/buildroot` 源码目录**；上游只存在于 `.cache`/`.work/source/buildroot`。Buildroot 的补丁树在 `userland/buildroot/{patches,series}`，用与 components 相同的 `apply_series`/`make_patch`/`check_patch_tree` 机制（manifest 的 `patch_dir`/`patch_series` 指向 userland）。
 - **D3 busybox 迁移**：`components/busybox` → **`userland/busybox`**（`patches/`、`series`、`config.min`、README、changelog 原样迁移），manifest 路径改指 `userland/busybox`；构建入口 `tools/linux/build_busybox.py` 与门控引用同步。
 - **D4 rootfs 形态**：Buildroot **external tree** 放 `userland/buildroot/external/`；external toolchain = 本仓 clang + musl sysroot（GCC 风格 wrapper/探测适配由实现任务评估）；**Buildroot 不编内核**（用现有 vmlinux）；产物 = **只读 erofs** + `/init` 挂载 tmpfs overlay（`/tmp`、`/var`）；按 manifest 逐文件 sha256、禁构建时间戳。

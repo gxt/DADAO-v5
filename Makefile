@@ -283,7 +283,7 @@ help:
 	@echo "  make build-musl      Build the static musl libc (libc.a + crt) for dadao-unknown-elf in .work/source/musl (INFRA-082t; needs install-host + fetch/apply-series)"
 	@echo "  make build-musl-shared  Build musl shared/PIC libc.so + the PIC static archive libc_pic.a (for -static-pie) + link a dynamic smoke executable (PT_INTERP/DT_NEEDED), and install libc.so + libc_pic.a + the ld-musl-dadao.so.1 symlink into the target sysroot (INFRA-085t stage A1/B1, INFRA-108t; needs install-host + fetch/apply-series)"
 	@echo "  make build-builtins  Rebuild the compiler-rt builtins with the current build-tree clang and stage the archive into that clang's resource dir (ISS-293; needs build-mc + a configured compiler-rt build tree)"
-	@echo "  make build-busybox   Build the static musl busybox 1.38.0 (minimal applet set from components/busybox/config.min) for dadao-unknown-elf (K6; m14-linux-030; needs install-host + build-musl + fetch/apply-series)"
+	@echo "  make build-busybox   Build the static musl busybox 1.38.0 (minimal applet set from userland/busybox/config.min) for dadao-unknown-elf (K6; m14-linux-030; needs install-host + build-musl + fetch/apply-series)"
 	@echo "  make linux-defconfig  Configure the Linux kernel for dadao (M14; glibc-free defconfig; script lands in a later m14-linux task)"
 	@echo "  make linux-vmlinux   Build the Linux kernel image (M14; JOBS= parallel make; script lands later)"
 	@echo "  make linux-initramfs Build the initramfs image (M14; script lands later)"
@@ -1238,7 +1238,7 @@ linux-shell:
 	@$(PYTHON) tools/linux/boot_busybox.py $(LINUX_SHELL_ARGS)
 
 # build-busybox（m14-linux-030）：K6 的静态 musl busybox（最小 applet 集，真源
-# = components/busybox/config.min）。前置：install-host 工具链 + build-musl 的
+# = userland/busybox/config.min）。前置：install-host 工具链 + build-musl 的
 # crt1.o/libc.a + `make fetch`/`apply_series.py --component busybox` 的源树；
 # 缺任一条脚本显式报错（不静默退化）。产物 .work/build/busybox/busybox。
 _locked-build-busybox:

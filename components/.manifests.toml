@@ -3,7 +3,6 @@ owner = "infra"
 recursive = false
 
 subdirs = [
-    "busybox",
     "chipyard",
     "gem5",
     "linux",
@@ -15,7 +14,6 @@ subdirs = [
 ]
 
 [subdir_owners]
-busybox = "linux"
 chipyard = "chipyard"
 gem5 = "gem5"
 linux = "linux"

@@ -212,7 +212,7 @@ def build_dynamic_busybox(log: Path | None = None) -> Path:
     out = RUN_ROOT / "busybox-dynamic" / "busybox"
     stamp = RUN_ROOT / "busybox-dynamic.stamp"
     src_static = _REPO / ".work" / "source" / "busybox"
-    fragment = _REPO / "components" / "busybox" / "config.min"
+    fragment = _REPO / "userland" / "busybox" / "config.min"
     digest = (sha256_file(fragment) + sha256_file(src_static / ".config")
               + sha256_file(musl_src() / "lib" / "libc.so"))
     if out.is_file() and stamp.is_file() and stamp.read_text() == digest:
