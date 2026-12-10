@@ -43,13 +43,13 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m23-linux-002 | 8–16 h | switch_root 后 PID1 exec 新镜像 PTWFAULT（内核） |
-| m23-gem5-003 | 8–16 h | gem5 FS Vast 多次 exec / 大读 PTWFAULT（QEMU 无） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m23-linux-002 | 2026-12-10 17:49 | 8–16 h | switch_root 后 PID1 exec 新镜像 PTWFAULT（内核） |
+| m23-gem5-003 | 2026-12-10 17:49 | 8–16 h | gem5 FS Vast 多次 exec / 大读 PTWFAULT（QEMU 无） |
 
 ## 已验证
 
