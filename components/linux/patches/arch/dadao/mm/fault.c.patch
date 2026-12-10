@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/mm/fault.c b/arch/dadao/mm/fault.c
 new file mode 100644
-index 000000000..3b5d0329e
+index 000000000..cc78c860b
 --- /dev/null
 +++ b/arch/dadao/mm/fault.c
-@@ -0,0 +1,1141 @@
+@@ -0,0 +1,1178 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO demand paging: the page-table fault channel (K3, m14-linux-012).
@@ -70,6 +70,7 @@ index 000000000..3b5d0329e
 +#include <linux/init.h>
 +#include <linux/kernel.h>
 +#include <linux/mm.h>
++#include <linux/page-flags.h>
 +#include <linux/pgtable.h>
 +#include <linux/sched/signal.h>
 +#include <linux/string.h>
@@ -1088,9 +1089,45 @@ index 000000000..3b5d0329e
 + * A user-fault hand-over runs on the static supv frame and must not sleep; the
 + * generic COW may allocate.  Copy every present private writable user page into
 + * the child here (kernel context, where sleeping is legal) and re-enable the
-+ * parent's PTE once the child owns a different PFN, so neither side takes a COW
-+ * fault after the fork.
++ * parent's PTE once the child owns a different PFN (`parent_cow_page()` decides
++ * which pages that may be), so neither side takes a COW fault after the fork.
 + */
++
++/*
++ * May the parent's PTE be handed back its write permission?
++ *
++ * Only for a page the parent owns *privately*: present, read-only, not the
++ * shared zero page, and an anonymous folio (which is what a private COW page
++ * is).  @cptep is the child's entry; it must already be a private writable page
++ * on a *different* physical page, i.e. the child really copied instead of
++ * still sharing the parent's.
++ *
++ * A read-only PTE is not by itself evidence of a COW share: `protection_map[]`
++ * maps a writable *private* mapping read-only, so the parent's PTE for a
++ * page-cache page looks exactly the same, and so does the shared zero page.
++ * Handing either of them `W = 1` lets the parent store into a page it does not
++ * own: the page cache of the read-only rootfs image, or the zero page every
++ * reader shares.  Measured (m23-linux-002): such an EROFS page kept `D` after
++ * the re-enable, and the `mmput()` of the next execve() reached
++ * `folio_mark_dirty()` for it -- erofs is a read-only filesystem and its
++ * `a_ops` has no `dirty_folio`, so the call went to address 0 and the kernel
++ * died as `PTWFAULT(ip=0)` while tearing the old address space down.  Both
++ * kinds therefore stay read-only here: the first write faults (NWPERM) and the
++ * generic `do_wp_page()` makes the copy, the ordinary COW path.
++ */
++static bool parent_cow_page(pte_t *ptep, pte_t *cptep)
++{
++	pte_t optent = *ptep;
++
++	if (!pte_present(optent) || pte_write(optent))
++		return false;
++	if (is_zero_pfn(pte_pfn(optent)) || !pfn_valid(pte_pfn(optent)))
++		return false;
++	if (!PageAnon(pfn_to_page(pte_pfn(optent))))
++		return false;
++	return pte_pfn(*cptep) != pte_pfn(optent);
++}
++
 +void dadao_fork_stack(struct mm_struct *oldmm, struct mm_struct *mm)
 +{
 +	struct vm_area_struct *vma;
@@ -1136,10 +1173,10 @@ index 000000000..3b5d0329e
 +			if (!pte_present(*cptep) || !pte_write(*cptep))
 +				continue;
 +			ptep = pte_offset_kernel(pmd_off(oldmm, addr), addr);
-+			if (pte_present(*ptep) && !pte_write(*ptep) &&
-+			    pte_pfn(*ptep) != pte_pfn(*cptep))
-+				set_pte_at(oldmm, addr, ptep,
-+					   pte_mkwrite_novma(pte_mkdirty(*ptep)));
++			if (!parent_cow_page(ptep, cptep))
++				continue;
++			set_pte_at(oldmm, addr, ptep,
++				   pte_mkwrite_novma(pte_mkdirty(*ptep)));
 +		}
 +	}
 +	flush_tlb_mm(oldmm);
