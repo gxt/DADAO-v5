@@ -19,7 +19,7 @@
 - 共 **72 格**：`implemented` **57** / `missing` **13** / `n-a` **2**（现场按 TSV 统计）。
 - 13 个 missing：Vast 板级 10（无 Vast FPGA 配置与 cfx 板级 runner）+ `tests/arch` 专属载体 3（cfx2 / cfx3 / cfx61）。
 - RTL/QEMU/gem5 三引擎对 12 个 cfx 均有实现（含 cfx61 uart、cfx62 time=62）；缺口集中在**专属验证载体**与**板级**。
-- 已知漂移现场复核：`cfxha 34 vs 62` 只在文档/自检常量中，功能路径已是 62；`cfx61 无 RTL 用例`成立（实现有、载体无）；`Vast 无 FPGA/板级`成立。
+- 已知漂移现场复核：`cfxha 34 vs 62` 只在文档/自检常量中，功能路径已是 62（**已由 `m22-testcases-004` 订正为 62 并加自检钉死**）；`cfx61 无 RTL 用例`成立（实现有、载体无）；`Vast 无 FPGA/板级`成立。
 
 ## 寄存器矩阵现场行数
 
@@ -137,7 +137,7 @@
 | `rtl` | implemented | `components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:155:val time` ; `components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:358:WumingCfxHa.time` ; `components/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1539:readOk` ; `tests/arch/time/check_time_rtl.py:2:cfx_time` | WumingCfxHa=62 |
 | `qemu` | implemented | `components/qemu/patches/target/dadao/cpu.h.patch:460:DADAO_CFXHA_TIME` ; `components/qemu/patches/target/dadao/cpu.c.patch:60:DADAO_CFX_IMPL_VAST` ; `tools/testcases/integ/cfx3/gen_probe.py:47:cfx_time` ; `tools/testcases/integ/cfx3/run_probe.py:10:qemu` | probe=three-way |
 | `gem5` | implemented | `components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:49:kCfxhaMap` ; `components/gem5/patches/src/arch/dadao/node_cfx.hh.patch:55:CfxhaTime` ; `tools/testcases/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
-| `tests-arch` | implemented | `tests/arch.yaml:384:arch-time-001` ; `tests/arch/time/check_time_rtl.py:2:cfx_time` | arch-time-001/002；文档仍写 cfxha 34（功能路径 62） |
+| `tests-arch` | implemented | `tests/arch.yaml:384:arch-time-001` ; `tests/arch/time/check_time_rtl.py:2:cfx_time` | arch-time-001/002；编号 34→62 已订正（`m22-testcases-004`，自检钉 62） |
 | `board` | missing | `absent:components/chipyard/patches/generators/chipyard/src/main/scala/config/DadaoConfigs.scala.patch:WumingVastFPGAConfig` ; `fpga/README.md:3:WumingTinyFPGAConfig` ; `absent:tests/unit/host/board_common.py:vast` | fpga=none |
 
 ### Vast cfx63 power
@@ -175,13 +175,14 @@
 
 ## 已知漂移现场复核
 
-### 1. `tests/arch/time` 的 cfxha 34 vs spec 62
+### 1. `tests/arch/time` 的 cfxha 34 vs spec 62（已订正：`m22-testcases-004`）
 
 - **结论：文档/自检常量漂移，功能路径已是 62。**
 - 功能路径：`tests/arch/run_arch.py:47` 的 `DIR_CFX` 把 `time` 映射为 **62**；`tests/arch/time/time_oracle.py:76` 从 spec cfxha 表现场解析（得 62）；`tests/arch/time/check_time.py:35` 的 `--cfx-access` 用 **62**；载体的 `cfx_time` 是汇编别名，`contracts/cfx-aliases.txt:20` = 62。
 - 漂移面：`tests/arch/run_arch.py:5`、`:859`、`tests/arch/README.md:6`、`tests/arch/time/{README.md:1,check_time.py:2,time_oracle.py:2,time_oracle.py:19,check_time_rtl.py:2,check_time_rtl.py:26,expected.yaml:14,time_rtl.S:1}`、`tests/arch/modes.yaml:233` 仍写 34。
 - 额外 weaken：`tests/arch/time/check_time_rtl.py:333/341` 的自检用合成 `ha=34` 并 `trace_facts(tmp,34,15)`，因此自检**不会**抓到 34→62 漂移。
 - 建议：另立「文档订正」修编号（低风险，不改语义）；阶段 1 之前顺手清理，避免后续按 cfxha 拆任务时误取 34。
+- **处置（`m22-testcases-004`）**：`tests/arch/time/`、`tests/arch/{README,PLAN}.md`、`run_arch.py`、`modes.yaml`、`common/platform.py`、`expected-divergences.yaml`、`tests/arch.yaml` 的文档/注释统一为 62；`time_oracle.facts()` 加「spec §1 cfxha == `contract-cfx-aliases` 行」交叉校验，两个自检显式钉 `cfxha=62`；合成 trace 改用 `ha=62`（旧实现用 34 且 `cfx_hart rc=2`，自检本身是红的）。
 
 ### 2. `cfx61 uart` 无 RTL 用例
 
@@ -212,7 +213,7 @@
 | G4 | `arch-hmon-*` 专属用例缺失（仅进入路径间接覆盖） | Vast 3 | 阶段 1（低优先） |
 | G5 | `arch-umon-011` 的 S/U RTL 腿记 gap（cfx0 cg6 与 QEMU 未同口径） | Vast 0 | 阶段 2 |
 | G6 | `arch-cache-004` 的 `cache-model=off` RTL 腿记 gap（RTL 无开关） | Vast 5 | 阶段 2 |
-| G7 | cfx_time 文档/自检仍写 cfxha 34（功能路径 62） | Vast 62 | 另立修编号（文档订正） |
+| G7 | cfx_time 文档/自检仍写 cfxha 34（功能路径 62） | Vast 62 | **已修**：`m22-testcases-004`（编号订正 + 自检钉 62） |
 | G8 | `check_cfx02_regs.py` / `check_cfx5_*.py` / `pmem.S` 等 RTL 探针未登记进 `tests/arch.yaml` | Vast 2/5/32 | 阶段 2（随 cfx 用例补齐登记） |
 | G9 | `cfx_pmem` DMA 的 DDR 后端未接（当前 SRAM/PA 模型） | Vast 32 | 阶段 4（独立） |
 

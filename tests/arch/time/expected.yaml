@@ -1,4 +1,4 @@
-# tests/arch/time/expected.yaml — `cfx_time`（cfxha 34）用例的签名流登记
+# tests/arch/time/expected.yaml — `cfx_time`（cfxha 62）用例的签名流登记
 # （`m16-chipyard-023`）。
 #
 # **登记，不是判据**：期望值的唯一真源是 `tests/arch/time/time_oracle.py` 的
@@ -11,7 +11,7 @@
 # 由 RTL 承载从 `+verbose` trace 独立复核（`check_time_rtl.py`）。
 #
 # 判据来源：
-#   * `cfx_time` 的 cfxha（34）、`cg = 10`、`rc0 = freq` / `rc1 = value`、两者 RO：
+#   * `cfx_time` 的 cfxha（62）、`cg = 10`、`rc0 = freq` / `rc1 = value`、两者 RO：
 #     `DADAO-12`；
 #   * `time_freq = 1_000_000_000`（1 GHz ⇒ 1 count = 1 ns）、复位后从 0 起算、
 #     与 `cfx_hart cg8 rc4 cycle` 同基准：`contract-see`；

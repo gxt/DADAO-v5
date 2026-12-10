@@ -34,12 +34,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-testcases-004 | 2026-12-10 14:43 | 6–10 h | cfx62 time：RO/单调/同基准对账 + 34→62 编号订正 + board_cfx_run time case；板上关系判据 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-testcases-004 | 2026-12-10 16:42 | cfx62 time：RTL 三模式逐字节、板上 3/3 关系判据、34→62 订正 33 处；原始读数落盘 |
 | m22-testcases-003 | 2026-12-10 14:42 | cfx3 hmon：RTL 27/12 槽两平台逐字节、板上 4/4 + HALTED 3/3（marker）；board_cfx_run 注册表化 |
 | m22-testcases-002 | 2026-12-10 11:49 | cfx63 power：RTL 2/2 逐字节、板上 5/5（power_ctrl/HALTED/重烧恢复）；board_cfx_run 通用入口 |
 | m22-fpga-001 | 2026-12-10 09:25 | Vast FPGA 平台铺路：withDcache=false 出 50 MHz bit（WNS +1.427）+ 板上冒烟 PASS；平台先上板 |

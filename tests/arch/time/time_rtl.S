@@ -1,4 +1,4 @@
-@@ tests/arch/time/time_rtl.S — `cfx_time`（cfxha 34）RTL 探针（m16-chipyard-023）
+@@ tests/arch/time/time_rtl.S — `cfx_time`（cfxha 62）RTL 探针（m16-chipyard-023）
 @@
 @@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证
 @@ `spec/DADAO-12` 的 `cfx_time`：per-system 全局时间计数器、**只读**、
@@ -14,7 +14,7 @@
 @@     单 hart 下读数相等 ⇒ 只判同基准，不判两者不等）。
 @@   `TCASE=2`（`arch-time-002`，6 槽，只 `TMODE=3`）：
 @@     `cg10 rc2`/`rc63` 保留 rc 读、`rc0`/`rc1` 的 RO 写 ⇒ `CFXREG`（cause_id =
-@@     `1 << 2`，`contract-see`）；被拒的写不改 `time_freq`。**cfx34 没有
+@@     `1 << 2`，`contract-see`）；被拒的写不改 `time_freq`。**cfx62 没有
 @@     `timer_cmp`/`timer_ctrl`**，rc2..rc63 的拒绝面就是这条的机械证据。
 @@
 @@ 运行模式：交付状态是 `cfx_power`/hypv（`spec/Kaiwu`）；
@@ -34,7 +34,13 @@
 @@ 寄存器约定：探针体用 rd5–rd15、rb2；rb30 = 签名写指针（`SIG_BEGIN` 另用
 @@ rd20）；rb20 = fault-record 基址（仅 `TCASE=2`）。期望值见
 @@ `tests/arch/time/time_oracle.py`（现场从 `spec/` + `.tao/contracts/` 派生）。
-@@ **只在 `WumingVastConfig` 上跑**（Tiny 无 cfx34、无 S/U 模式）。
+@@ **只在 `WumingVastConfig` 上跑**（Tiny 无 cfx62、无 S/U 模式）。
+@@
+@@ 板级复用（`m22-testcases-004`）：`--defsym TBOARD=1` 把收尾换成板上形态
+@@ （写 `EXIT_BLOCK` 后自锁），槽体与判据不变；`TCASE=1` 另把两次
+@@ `time_value` 与 `cfx_hart cycle` 的**原始读数**写到 `SIG_BUF+0x400`
+@@ （签名区 `+0x1000..+0x17FF` 内、槽流之后），供宿主独立复核关系判据
+@@ （`board_cfx_run.py` 的 `time_oracle.check_time_value`）。
 
 	.include "tests/shared/asm/signature.inc"
 	.include "tests/shared/asm/perm_hypv.inc"
@@ -57,6 +63,9 @@
 	.endif
 	.ifndef	TMODE
 	.equ	TMODE, 3
+	.endif
+	.ifndef	TBOARD
+	.equ	TBOARD, 0			@@ 0 = 仿真（SIG_DUMP + SYS_EXIT）
 	.endif
 	.if	TCASE == 1
 	.equ	SIG_SLOTS, 7
@@ -104,6 +113,16 @@ __dump_\@:
 	add.si	rd17, -1
 	br.nz	{rd17}?, [rb0, __dump_\@]
 	EXIT	\code
+.endm
+
+@@ 原始读数落盘（`TCASE=1`；签名区 +0x400，槽流之后）：宿主据此独立复核
+@@ 「单调 / 严格递增 / 增量有界 / 同基准」，不锁绝对时间值。
+.macro RAWDUMP
+	set.rb	rb16, SIG_BUF + 0x400
+	st.o	rd9,  [rb16, 0]		@@ t0
+	st.o	rd10, [rb16, 8]		@@ t1（隔约 900 条指令后）
+	st.o	rd11, [rb16, 16]	@@ t2（紧邻 cycle 的那次读数）
+	st.o	rd12, [rb16, 24]	@@ cfx_hart cg8 rc4 cycle
 .endm
 
 @@ ---------------------------------------------------------------------------
@@ -235,6 +254,7 @@ t_base_fail:
 t_base_rec:
 	REC	rd5
 
+	RAWDUMP
 	jump	[rb0, done_ok]
 
 @@ ---------------------------------------------------------------------------
@@ -294,7 +314,18 @@ rf_w1:
 
 @@ ---------------------------------------------------------------------------
 done_ok:
+.if	TBOARD
+	@@ 板上形态（`board_cfx_run.py` 复用同一槽体）：提交 `EXIT_BLOCK` 后自锁，
+	@@ 无 semihosting（Vast FPGA 路径没有）。
+	set.rb	rb16, EXITB
+	set.rd	rd4, 0x20026
+	st.o	rd4, [rb16, 0]
+	st.o	rd0, [rb16, 8]
+time_board_halt:
+	jump	[rb0, time_board_halt]
+.else
 	DUMP_AND_EXIT 0
+.endif
 
 	@@ 放行块（以 cfx_hmon / hypv 运行；只碰目标的 cg3 掩码行）
 	.balign 4

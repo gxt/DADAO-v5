@@ -11,7 +11,7 @@ scope。本文件只定义统一入口与 fail-closed 约定：
     `tools/testcases/parity/qemu_gem5_shim.py` 跑（`-machine kaiwu-vast`、
     `--profile vast`；shim 支持 `cache-model=on` → `--caches`，当前 ptw 载体不依赖
     cache）；`kind: asm` 仍未接，显式抛 `PlatformError`（不静默跳过）。
-  * `chipyard`：**cfx4（`m16-chipyard-018`）、cfx34（`m16-chipyard-023`）、
+  * `chipyard`：**cfx4（`m16-chipyard-018`）、cfx62（`m16-chipyard-023`）、
     cfx15（`m16-testcases-013`）与 cfx32（`m16-testcases-014`）已接**：
     `kind: driver` 且本
     cfx 目录有 `check_<cfx>_rtl.py` 时调 RTL 承载（`--only/--sim/--work-dir/
@@ -78,7 +78,7 @@ def ensure_implemented(platform: str) -> None:
             raise PlatformError(
                 "chipyard: Vast arch 载体未实现（RTL cfx4 PTW/TLB 由 "
                 "m16-chipyard-018 接入；cfx5 只有阵列，由 m16-chipyard-016；"
-                "cfx0/2/15/32/34 仍缺）。不得静默跳过或降级。")
+                "cfx0/2 仍缺）。不得静默跳过或降级。")
         return
     raise PlatformError("未知载体 %r（允许 %s）" % (platform, list(BACKENDS)))
 
@@ -92,7 +92,7 @@ def self_test_fail_closed() -> list:
     if not implemented("gem5"):
         problems.append("gem5: GEM5_IMPLEMENTED=False，但 cfx4 driver 承载应由 "
                         "qemu_gem5_shim 提供（m16-testcases-010）")
-    # chipyard：cfx4/cfx34 已接；没有 RTL 承载的 cfx 必须显式 PlatformError。
+    # chipyard：cfx4/cfx62 已接；没有 RTL 承载的 cfx 必须显式 PlatformError。
     if not implemented("chipyard"):
         problems.append("chipyard: CHIPYARD_IMPLEMENTED=False，但 cfx4 RTL 承载"
                         "应由 check_ptw_rtl.py 提供（m16-chipyard-018）")

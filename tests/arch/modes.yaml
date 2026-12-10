@@ -230,7 +230,7 @@ cases:
       smon: "supv 的同步异常进 cfx_smon（本载体只装 cfx_hmon 的 hypv 处理程序）；且 supv 访问 cfx_power 的 cg 受 cg3 rc12 授权约束，拒绝面观测不到 ⇒ fail-closed 排除"
       umon: "user 的同步异常进 cfx_umon 的 user 行，需把处理程序装进 U 页并单独授予执行权限；拒绝面的 cause 取不到 ⇒ 排除"
 
-  # cfx_time（cfx34，m16-chipyard-023）：只读时间面在三种运行模式下各跑一次；
+  # cfx_time（cfx62，m16-chipyard-023）：只读时间面在三种运行模式下各跑一次；
   # 掩码/`cg3 rc12` 授权按目标 cfx 的 `<mode>` 行打开（`cfx_access`）。
   arch-time-001:
     modes: [hmon, smon, umon]

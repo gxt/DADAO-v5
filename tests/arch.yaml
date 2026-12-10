@@ -403,7 +403,7 @@
 # 同一槽序，由 `check-arch-vast` 按需跑三方）。001 = 只读时间面（7 槽，三模式各
 # 跑一次：单调 / 严格递增 / 增量有界 / epoch / 与 `cfx_hart cycle` 同基准）；
 # 002 = 保留 rc 与 RO 写的拒绝面（6 槽，只 hmon，`modes.yaml` 写明排除原因）。
-# **cfx34 没有中断**：两条 case 都不配置/不等待中断。
+# **cfx62 没有中断**：两条 case 都不配置/不等待中断。
 - id: arch-time-001
   file: arch/time/check_time.py
   kind: driver

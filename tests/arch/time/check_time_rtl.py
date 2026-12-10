@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/time/check_time_rtl.py` — `cfx_time`（cfxha 34）的 RTL 承载
+"""`tests/arch/time/check_time_rtl.py` — `cfx_time`（cfxha 62）的 RTL 承载
 （`m16-chipyard-023`）。
 
 与 QEMU/gem5 驱动（`check_time.py`）**共用同一份**槽序与期望
@@ -23,7 +23,7 @@ step5 固件把 cause 写进 profile 的 `FAULT_RECORD` 并从 `cause_ip + 4` �
   1. **签名流**：逐槽等于 `time_oracle.expected()`（契约常量 + 探针谓词）；
   2. **运行模式**：`+verbose` 的 `cfx2 …` trace 里，`ha = cfx_time` 的访问
      `mode=` 必须全部等于请求模式（`spec/Kaiwu` 的编码）——不由探针自述；
-  3. **原始读数复核**：trace 里的 `ha=34 cg=10 rc=1` 读数据（`data=`）按出现
+  3. **原始读数复核**：trace 里的 `ha=62 cg=10 rc=1` 读数据（`data=`）按出现
      顺序取出 `t0/t1/t2`，`ha=15 cg=8 rc=4` 取出 `cycle`，交给
      `time_oracle.check_time_value` **重新判**单调 / 严格递增 / 增量有界 /
      epoch / 同基准（判据函数与 QEMU/gem5 侧共用）。这一条不依赖探针算出的
@@ -287,6 +287,11 @@ def self_test() -> int:
         problems.append(str(exc))
         f = None
     if f:
+        if f["time"] != 62:
+            problems.append("cfx_time 的 cfxha 派生为 %d ≠ 62"
+                            "（`spec/DADAO-12 §1`）" % f["time"])
+        else:
+            print("  PASS  cfxha=62（spec §1 `time` 行 == 汇编别名表）")
         print("  PASS  判据现场派生（cfx_time=%d、freq=%d、CFXREG=%#x、"
               "cycle 行 cg8 rc4）" % (f["time"], f["freq_hz"], f["cfxreg"]))
 
@@ -330,15 +335,15 @@ def self_test() -> int:
           % len(cases))
 
     # trace 解析：合成一行 `+verbose` 输出，必须取出 (mode, data)。
-    synth = ("WumingCore: cfx2 ip=0xffffff002188 ha=34 cg=10 rc= 1 write=0 "
+    synth = ("WumingCore: cfx2 ip=0xffffff002188 ha=62 cg=10 rc= 1 write=0 "
              "ok=1 mode=2 data=0x0000000000001234 wdata=0x0 cycle= 1781\n"
-             "WumingCore: cfx2 ip=0xffffff002190 ha=15 cg= 8 rc= 2 write=0 "
+             "WumingCore: cfx2 ip=0xffffff002190 ha=15 cg= 8 rc= 4 write=0 "
              "ok=1 mode=2 data=0x0000000000001300 wdata=0x0 cycle= 1790\n")
     tmp = _REPO / ".work" / "evidence" / "m16-chipyard-023" / "work" \
         / "rtl" / "selftest-trace.log"
     tmp.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_text(synth, encoding="utf-8")
-    facts = trace_facts(tmp, 34, 15)
+    facts = trace_facts(tmp, 62, 15)
     if facts["modes"] != [2] or facts["times"] != [0x1234] \
             or facts["cycles"] != [0x1300]:
         problems.append("trace 解析未按期望取数: %r" % (facts,))

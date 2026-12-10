@@ -8,7 +8,7 @@
 ## 1. 目标与边界
 
 - arch scope **只测 Kaiwu-Vast**（`system` 平台），不含 Tiny、不含 linux-user；
-  cfx 范围 **0/2/3/4/5/15/32/34/63**（umon/smon/hmon/ptw/cache/hart/pmem/time/power）。
+  cfx 范围 **0/2/3/4/5/15/32/62/63**（umon/smon/hmon/ptw/cache/hart/pmem/time/power）。
 - 判据：**同一用例在三平台逐槽签名一致**；期望值独立派生自 `spec/`/`contract`，
   用户是 oracle；不一致由用户裁定。
 - 仿真**不进常规门控**（L2/L3）；由 `run_arch.py` 按需/里程碑收口调用。
@@ -34,7 +34,7 @@ tests/arch/
   cache/                        # cfx5：dcache/ icache/ 两组阵列探针 + cfx5 命令用例
   hart/                         # cfx15
   pmem/                         # cfx32
-  time/                         # cfx34
+  time/                         # cfx62
   power/                        # cfx63
 ```
 
@@ -105,7 +105,7 @@ python3 tests/arch/run_arch.py \
 | `tools/testcases/arch/min_rom_probe_tlb.py` | `tests/arch/ptw/ptw_carrier_tlb.py` + `check_tlb.py` | 15 条 `arch-ptw-*` driver（`m16-testcases-010` 已完成迁移） |
 | `tools/testcases/arch/min_rom_probe_integ039t.py`、`integ040t.py` | `tests/arch/ptw/` | 页表/TLB 场景 |
 | `tools/testcases/arch/min_rom_probe_integ042t.py`、`integ047t.py` | `tests/arch/pmem/` | SRAM/DMA |
-| `tools/testcases/arch/min_rom_probe_integ050t.py` | `tests/arch/time/` | cfx34 + cfx15 计数 |
+| `tools/testcases/arch/min_rom_probe_integ050t.py` | `tests/arch/time/` | cfx62 + cfx15 计数 |
 | `tools/testcases/arch/min_rom_probe_integ051t.py` | `tests/arch/hart/` | TIMER 仲裁 |
 | `tools/testcases/arch/min_rom_probe_044t.py`、`045t.py` | `tests/arch/umon/` | 寄存器面/权限 |
 | `tools/testcases/arch/min_rom_probe_integ046t.py` | `tests/arch/power/` | step5 启动链 |
@@ -185,7 +185,7 @@ python3 tests/arch/run_arch.py \
 - 新文：
 
   ```text
-    arch/                     # cfx/权限（只测 Kaiwu-Vast；范围 0/2/3/4/5/15/32/34/63）
+    arch/                     # cfx/权限（只测 Kaiwu-Vast；范围 0/2/3/4/5/15/32/62/63）
       umon/ smon/ hmon/ ptw/ cache/ hart/ pmem/ time/ power/
                               # 每 cfx 一目录：用例、.lds、生成器、check_*.py、expected.yaml
       run_arch.py             # arch 驱动（--cfx / --platforms / --cache-model / --self-test）
@@ -313,7 +313,7 @@ python3 tests/arch/run_arch.py \
   是否把承载（engine）提升为索引字段（`engines:`）待用户裁定。
 - **gem5 载体缺口**：gem5 现无任何 Vast cfx 用例（Tiny hmon 除外），三方差分前需先建
   gem5 FS 最小载体（`m16-gem5-020` 之后）。
-- **RTL 缺口**：cfx0/2/15/32/34 在 chipyard 完全缺；cfx5 只有阵列、无命令面
+- **RTL 缺口**：cfx0/2/15/32/62 在 chipyard 完全缺；cfx5 只有阵列、无命令面
   （`m16-chipyard-016`）。
 - **Task 010/011 边界**：`m16-chipyard-010` 的 I-Cache 与 `m16-chipyard-016` 的 cfx5
   命令面可能同文件冲突，实施时串行。
@@ -334,7 +334,7 @@ python3 tests/arch/run_arch.py \
 
 - **QEMU**（`level: smoke`，`smoke_platforms` 必含 `qemu`）：少量覆盖 cfx0
   权限/semihosting/trap、cfx0 模式环境、cfx4 PTW/权限、cfx5 cache 功能、cfx15
-  hart、cfx32 pmem、cfx34 time。已知红（`arch-cache-003/004` 等）改为
+  hart、cfx32 pmem、cfx62 time。已知红（`arch-cache-003/004` 等）改为
   `level: full`，全量仍覆盖，smoke 不背红。
 - **gem5**（含 `gem5`）：保留 cfx4 PTW（命中/权限，timing/TLB 建模）+ 异步中断
   `arch-hart-003`（进入-ack-返回跨模式 + `jump` 精确点，32 槽）与

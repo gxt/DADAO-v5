@@ -2,12 +2,13 @@
 """board_cfx_run -- run one Gewu cfx case on the real Kaiwu-Vast FPGA board.
 
 The reusable board entry requested by M22 (first users: cfx63 power
-`m22-testcases-002`, cfx3 hmon `m22-testcases-003`).  Cases are dispatched
-through a **per-cfx registry** (`REGISTRY`): each cfx registers its
-case -> kind map, payload source/generator and link script; the load/release/
-readback/reflash flow is shared.  Payloads come from the same oracle as the
-QEMU/gem5/RTL legs (`tests/arch/power/gen_power_rtl.py --board`,
-`tests/arch/hmon/hmon_rtl.S` + `hmon_oracle.py`) and are loaded through the
+`m22-testcases-002`, cfx3 hmon `m22-testcases-003`, cfx62 time
+`m22-testcases-004`).  Cases are dispatched through a **per-cfx registry**
+(`REGISTRY`): each cfx registers its case -> kind map, payload source/generator
+and link script; the load/release/readback/reflash flow is shared.  Payloads
+come from the same oracle as the QEMU/gem5/RTL legs (`tests/arch/power/gen_power_rtl.py
+--board`, `tests/arch/hmon/hmon_rtl.S` + `hmon_oracle.py`,
+`tests/arch/time/time_rtl.S` + `time_oracle.py`) and are loaded through the
 existing Vast TSI runner (`board_vast_smoke.run_case`: TSI write to hmon
 `+0x2000`, power-stub VERSION/MAILBOX release, `EXIT_BLOCK`/`SIGNATURE`
 readback).
@@ -22,7 +23,13 @@ Payload contract (`spec/Kaiwu`):
   register write; the host's HALTED verdict requires reading that marker back
   (link alive + marker proves the payload reached the stop write, reviewer F2);
 * the raw host `EXITBLOCK ...` line is returned in the record and saved per
-  case under `board_raw/<case>.txt` (reviewer F3).
+  case under `board_raw/<case>.txt` (reviewer F3);
+* ``time`` cases additionally read back the **raw readings** the payload
+  stores at `SIGNATURE + 0x400` (`t0`, `t1`, `t2`, `cfx_hart cycle`) and
+  re-judge monotonic / strictly-increasing / delta-bounded / same-base with
+  the shared `time_oracle.check_time_value`; the signature itself holds only
+  relation predicates + the contract constants (never an absolute time value),
+  so a board signature is comparable with the simulator byte for byte.
 
 Case kinds:
 
@@ -32,14 +39,14 @@ Case kinds:
   **last** and recover by re-programming (``--max-reburn`` <= 3, Process-07
   §5d).
 
-Board directory (Process-07 §5d): ``~/fpga/m22-testcases-003-<attempt>-<date>/``
+Board directory (Process-07 §5d): ``~/fpga/m22-testcases-004-<attempt>-<date>/``
 with only the bitstream, `program.tcl`, `dadao_tsi_host`, the per-case flat
 payloads and a README carrying every md5.  Existing attempt directories are
 never overwritten.
 
-``--selftest`` drives the verdict logic on a scripted fake board (both cfx,
-flipped slots, abort code 126, halted core with/without marker) without ssh
-or hardware.
+``--selftest`` drives the verdict logic on a scripted fake board (power, hmon
+and time cases, flipped slots, abort code 126, halted core with/without
+marker, time relation re-check both ways) without ssh or hardware.
 
 Exit status: 0 iff every case PASS/HALTED as declared; 1 any FAIL/DESYNC/
 TIMEOUT; 2 setup error.
@@ -64,18 +71,24 @@ POWER_LDS = REPO / "tests/arch/power/power_rtl.lds"
 HMON_SRC = REPO / "tests/arch/hmon/hmon_rtl.S"
 HMON_LDS = REPO / "tests/arch/hmon/hmon_rtl.lds"
 HMON_ORACLE = REPO / "tests/arch/hmon/hmon_oracle.py"
+TIME_SRC = REPO / "tests/arch/time/time_rtl.S"
+TIME_LDS = REPO / "tests/arch/time/time_rtl.lds"
+TIME_ORACLE = REPO / "tests/arch/time/time_oracle.py"
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
 DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
 DEFAULT_BIT = (REPO / ".work/evidence/m22-fpga-001/vivado/50b1/out"
                / "top_genesys2_vast_50mhz.bit")
-TASK = "m22-testcases-003"
+TASK = "m22-testcases-004"
 EXIT_BLOCK_OFF = 0x30
 SIGNATURE_OFF = 0x1000
+TIME_RAW_OFF = SIGNATURE_OFF + 0x400     # t0/t1/t2/cycle，槽流之后
+TIME_RAW_BYTES = 32
 ADP_STOPPED_APPLICATION_EXIT = 0x20026
 ABORT_CODE = 126
 
 # 板级用例注册表（reviewer F4）：每个 cfx 只登记「case → 类型、生成器/源码、
-# 链接脚本、期望签名来源」，装载/放核/回传/重烧的流程共用一份。
+# 链接脚本、汇编期符号（defsyms）与期望签名来源」，装载/放核/回传/重烧的流程
+# 共用一份。
 REGISTRY = {
     "power": {
         "cases": {
@@ -96,6 +109,20 @@ REGISTRY = {
         "source": HMON_SRC,
         "lds": HMON_LDS,
         "oracle": HMON_ORACLE,
+        "defsyms": "hmon",
+    },
+    "time": {
+        "cases": {
+            "arch-time-001": "signature",
+            "arch-time-002": "signature",
+        },
+        "source": TIME_SRC,
+        "lds": TIME_LDS,
+        "oracle": TIME_ORACLE,
+        "defsyms": "time",
+        # 只有 arch-time-001 的槽体落原始读数（`time_rtl.S` 的 RAWDUMP）；
+        # 002 是拒绝面，没有时间读数。
+        "raw_cases": ("arch-time-001",),
     },
 }
 CASE_INDEX = {case: (cfx, kind)
@@ -122,8 +149,8 @@ def _power_gen():
     return _load_module(POWER_GEN, "_board_cfx_power_gen")
 
 
-def _hmon_oracle():
-    return _load_module(HMON_ORACLE, "_board_cfx_hmon_oracle")
+def _time_oracle():
+    return _load_module(TIME_ORACLE, "_board_cfx_time_oracle")
 
 
 def _registry_entry(case_id: str):
@@ -143,22 +170,26 @@ def _run(cmd, timeout=120):
 
 
 def expected_signature(case_id: str) -> bytes:
-    """Big-endian 8-byte slots, derived from the case's oracle (no fixtures)."""
-    entry, cfx, _kind = _registry_entry(case_id)
-    if cfx == "power":
-        carrier = _power_gen().load_carrier()
-        values = carrier.expected_values(case_id)
-    elif cfx == "hmon":
-        values = _hmon_oracle().expected(case_id, REPO)
-    else:  # pragma: no cover - registry is closed above
-        raise SetupError("no oracle for cfx %r" % cfx)
+    """Big-endian 8-byte slots, derived from the case's oracle (no fixtures).
+
+    Dispatch is registry-driven: a case with an ``oracle`` module uses its
+    ``expected(case, REPO)``; the generator-based cfx (power) asks its own
+    carrier (reviewer F1: no per-cfx name branch here).
+    """
+    entry, _cfx, _kind = _registry_entry(case_id)
+    if "oracle" in entry:
+        values = _load_module(entry["oracle"], "_board_cfx_oracle").expected(
+            case_id, REPO)
+    else:
+        values = _power_gen().load_carrier().expected_values(case_id)
     return b"".join(v.to_bytes(8, "big") for v in values)
 
 
-def _hmon_defsyms(oracle, case_id, hfoot):
+def _hmon_defsyms(oracle, case_id, board):
     hcase = 1 if case_id == "arch-hmon-001" else 2
     facts = oracle.facts(REPO)
-    out = oracle.defsym("HCASE", hcase) + oracle.defsym("HFOOT", hfoot)
+    out = (oracle.defsym("HCASE", hcase)
+           + oracle.defsym("HFOOT", 1 if board else 0))
     out += oracle.defsym("HMON_SRAM_BASE", facts["sram_base"])
     out += oracle.defsym("HMON_SRAM_SIZE", facts["sram_size"])
     out += oracle.defsym("HMON_MASK_INIT", facts["mask_init"])
@@ -168,6 +199,28 @@ def _hmon_defsyms(oracle, case_id, hfoot):
     for i, value in enumerate(oracle.MASK_PATTERNS):
         out += oracle.defsym("HMON_PAT%d" % i, value)
     return out
+
+
+def _time_defsyms(oracle, case_id, board):
+    """`time_rtl.S` 的汇编期开关：case、运行模式、收尾形态。
+
+    板级只有 hypv（交付状态 `spec/Kaiwu`）；`TBOARD=1` 换成写 EXIT_BLOCK
+    后自锁，槽体与仿真同一份（`TCASE`/`TMODE` 是**汇编期** `--defsym`）。
+    """
+    tcase = 1 if case_id == "arch-time-001" else 2
+    out = oracle.defsym("TCASE", tcase) + oracle.defsym("TMODE", 3)
+    out += oracle.defsym("TBOARD", 1 if board else 0)
+    return out
+
+
+def _defsyms(entry, oracle, case_id, board):
+    kind = entry.get("defsyms")
+    if kind == "hmon":
+        return _hmon_defsyms(oracle, case_id, board)
+    if kind == "time":
+        return _time_defsyms(oracle, case_id, board)
+    raise SetupError("case %r: registry entry has no defsyms provider (%r)"
+                     % (case_id, kind))
 
 
 def build(case_id: str, work: Path, semihost: bool = False) -> Path:
@@ -204,7 +257,8 @@ def build(case_id: str, work: Path, semihost: bool = False) -> Path:
             raise SetupError("missing %s" % asm)
         mc_cmd = ([str(llvm_mc), "--triple=dadao-unknown-elf", "-filetype=obj",
                    "-I", str(REPO)]
-                  + _hmon_defsyms(oracle, case_id, 0 if semihost else 1)
+                  + _defsyms(entry, oracle, case_id,
+                             board=not semihost)
                   + [str(asm)])
     obj = work / (stem + ".o")
     mc_cmd += ["-o", str(obj)]
@@ -284,6 +338,35 @@ def _halt_marker(board, cfg):
         return None, "marker read failed: %s" % exc
     value = _be64(raw) if len(raw) == 8 else None
     return value, ""
+
+
+def time_raw_problems(raw: bytes, oracle) -> tuple:
+    """Re-judge the board's raw `cfx_time` readings with the shared oracle.
+
+    The payload stores `t0`, `t1`, `t2` (the two gapped readings plus the one
+    taken right before the cycle read) and `cfx_hart cg8 rc4 cycle` at
+    `SIGNATURE + 0x400`.  `time_oracle.check_time_value` is the **same**
+    function the RTL leg uses, so the board verdict is a relation judgement
+    (monotonic / strictly increasing / delta bounded / epoch / same base) and
+    never an absolute time value.
+
+    Returns `(readings, problems)`; an empty problem list means the relations
+    hold.
+    """
+    if len(raw) != TIME_RAW_BYTES:
+        return {}, ["time raw readback %d B != %d B"
+                    % (len(raw), TIME_RAW_BYTES)]
+    t0, t1, t2, cycle = (int.from_bytes(raw[i:i + 8], "big")
+                         for i in range(0, TIME_RAW_BYTES, 8))
+    readings = {"t0": t0, "t1": t1, "t2": t2, "cycle": cycle}
+    return readings, oracle.check_time_value(t0, t1, cycle, t2)
+
+
+def read_time_raw(board, cfg) -> bytes:
+    return board.read_sram(cfg["host_remote"], cfg["tty"], cfg["baud"],
+                           TIME_RAW_OFF, TIME_RAW_BYTES,
+                           cfg["uart_timeout_ms"], cfg["proc_timeout_s"],
+                           profile="vast")
 
 
 def run_halt_case(board, cfg, *, image: str, tag: str) -> dict:
@@ -495,7 +578,9 @@ def selftest() -> int:
              + (0).to_bytes(8, "big"))
     for cfx, case_id, flip_slot in (("power", "arch-power-001", 11),
                                     ("hmon", "arch-hmon-001", 15),
-                                    ("hmon", "arch-hmon-002", 1)):
+                                    ("hmon", "arch-hmon-002", 1),
+                                    ("time", "arch-time-001", 3),
+                                    ("time", "arch-time-002", 1)):
         want = expected_signature(case_id)
         fb = _FakeBoard([block, want])
         rec = S.run_case(fb, _cfg(), image="a.bin", expect_exit=0,
@@ -535,10 +620,41 @@ def selftest() -> int:
     rec = run_halt_case(fb, _cfg(), image="a.bin", tag="halt-abort")
     expect("abort code 126 FAIL", rec["status"] == "FAIL", rec["status"])
 
-    # 注册表：两 cfx 的用例都能在 --list 的同一张表里解析。
-    expect("registry covers power+hmon",
-           {CASE_INDEX[c][0] for c in ALL_CASES} == {"power", "hmon"},
+    # 注册表：三个 cfx 的用例都能在 --list 的同一张表里解析。
+    expect("registry covers power+hmon+time",
+           {CASE_INDEX[c][0] for c in ALL_CASES} == {"power", "hmon", "time"},
            sorted({CASE_INDEX[c][0] for c in ALL_CASES}))
+
+    # cfx62 time：板上关系判据的独立复核（两个方向）+ 汇编期开关接线。
+    t_oracle = _time_oracle()
+
+    def _raw(*values):
+        return b"".join(v.to_bytes(8, "big") for v in values)
+
+    readings, problems = time_raw_problems(
+        _raw(0x1000, 0x1100, 0x1105, 0x1108), t_oracle)
+    expect("time raw relations PASS",
+           not problems and readings.get("t1") == 0x1100, (readings, problems))
+    readings, problems = time_raw_problems(
+        _raw(0x1000, 0x1000, 0x1005, 0x1008), t_oracle)
+    expect("time raw non-increasing FAIL",
+           bool(problems) and readings.get("t1") == readings.get("t0"),
+           (readings, problems))
+    readings, problems = time_raw_problems(
+        _raw(0x1000, 0x1100, 0x1105, 0x1004), t_oracle)
+    expect("time raw cycle-before-value FAIL", bool(problems),
+           (readings, problems))
+    readings, problems = time_raw_problems(_raw(0x1000, 0x1100), t_oracle)
+    expect("time raw short read FAIL", bool(problems), (readings, problems))
+
+    board_defs = _defsyms(REGISTRY["time"], t_oracle, "arch-time-001",
+                          board=True)
+    sim_defs = _defsyms(REGISTRY["time"], t_oracle, "arch-time-001",
+                        board=False)
+    expect("time defsyms TBOARD board/sim differ",
+           "TBOARD=0x1" in board_defs and "TBOARD=0x0" in sim_defs
+           and "TCASE=0x1" in board_defs and "TMODE=0x3" in board_defs,
+           (board_defs, sim_defs))
     expect("halt cases come last",
            list(ALL_CASES) == ([c for c in ALL_CASES
                                 if CASE_INDEX[c][1] == "signature"]
@@ -684,12 +800,37 @@ def main(argv=None) -> int:
             print("board_cfx_run: SETUP ERROR: %s" % exc, file=sys.stderr)
             return 2
         rec["case"] = case_id
+        raw_cases = REGISTRY[CASE_INDEX[case_id][0]].get("raw_cases", ())
+        if case_id in raw_cases and rec["status"] == "PASS":
+            # 板上关系判据的独立复核：读回原始读数，不采信探针的谓词槽
+            # （判据函数 = `time_oracle.check_time_value`，与 RTL 腿共用）。
+            try:
+                raw = read_time_raw(board, cfg)
+            except (DesyncError, RemoteTimeout) as exc:
+                rec["status"] = "FAIL"
+                rec["error"] = "time raw readback failed: %s" % exc
+            else:
+                readings, problems = time_raw_problems(raw, _time_oracle())
+                rec["time_raw"] = readings
+                if problems:
+                    rec["status"] = "FAIL"
+                    rec["error"] = "; ".join(
+                        filter(None, [rec.get("error")] + problems))
         records.append(rec)
         raw_line = rec.get("raw_exitblock") or ""
+        time_line = ""
+        readings = rec.get("time_raw") or {}
+        if readings.get("t0") is not None:
+            time_line = ("time t0=%#x t1=%#x t2=%#x cycle=%#x delta=%#x"
+                         % (readings["t0"], readings["t1"], readings["t2"],
+                            readings["cycle"],
+                            (readings["t1"] - readings["t0"])
+                            & ((1 << 64) - 1)))
         (raw_dir / ("%s.txt" % case_id)).write_text(
-            "status=%s attempts=%d link=%s marker=%r\n%s\n"
+            "status=%s attempts=%d link=%s marker=%r\n%s\n%s\n"
             % (rec["status"], rec["attempts"], rec.get("link", ""),
-               rec.get("halt_marker"), raw_line or "(no EXITBLOCK line)"),
+               rec.get("halt_marker"), time_line,
+               raw_line or "(no EXITBLOCK line)"),
             encoding="utf-8")
         print("[%s] %-16s attempts=%d%s%s"
               % (rec["status"], case_id, rec["attempts"],
@@ -697,6 +838,9 @@ def main(argv=None) -> int:
                  (" marker=%#x" % rec["halt_marker"])
                  if rec.get("halt_marker") is not None else
                  (" | " + rec["error"]) if rec.get("error") else ""))
+        if time_line:
+            print("        %s  (saved to board_raw/%s.txt)"
+                  % (time_line, case_id))
         if raw_line:
             print("        %s  (saved to board_raw/%s.txt)" % (raw_line,
                                                               case_id))

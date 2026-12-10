@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/time/time_oracle.py` — `cfx_time`（cfxha 34）arch 用例的**唯一**
+"""`tests/arch/time/time_oracle.py` — `cfx_time`（cfxha 62）arch 用例的**唯一**
 期望值来源（`m16-chipyard-023`）。
 
 两条 case 共用本文件，三个平台（QEMU / gem5 / RTL）共用同一份槽序与期望：
@@ -16,7 +16,7 @@
 
 ## 判据来源（现场派生，不从实现反推）
 
-  * `cfx_time` 的 cfxha（34）：`spec/DADAO-12` 的 cfxha 表；
+  * `cfx_time` 的 cfxha（62）：`spec/DADAO-12` 的 cfxha 表；
   * `cg = 10`、`rc0 = freq`、`rc1 = value` 与两行的 **RO** 属性：
     `spec/DADAO-12` 的专有寄存器表；
   * `time_freq = 1_000_000_000`（1 GHz ⇒ 1 count = 1 ns）与「复位后从 0 起算」、
@@ -40,6 +40,7 @@ import re
 SPEC = "spec/DADAO-12-SEE-主管系统运行环境.md"
 KAIWU = "spec/Kaiwu-测试机运行环境.md"
 CONTRACT = ".tao/contracts/contract-see.md"
+ALIASES = ".tao/contracts/contract-cfx-aliases.md"
 
 CASES = ("arch-time-001", "arch-time-002")
 MODES = ("hmon", "smon", "umon")
@@ -81,6 +82,17 @@ def facts(root=".") -> dict:
     if not m:
         raise OracleError("spec: `hart` row not found")
     hart_ha = int(m.group(1))
+
+    # 汇编别名表必须与 spec 的 cfxha 表同号（两处契约不得漂移；探针用
+    # `cfx_time` 汇编别名访问，spec 表才是架构编号）。
+    aliases = _read(root, ALIASES)
+    m = re.search(r"^\|\s*`cfx_time`\s*\|\s*`(\d+)`\s*\|", aliases, re.M)
+    if not m:
+        raise OracleError("contract-cfx-aliases: `cfx_time` row not found")
+    alias_ha = int(m.group(1))
+    if alias_ha != time_ha:
+        raise OracleError("cfx_time 编号漂移：spec §1 = %d，"
+                          "contract-cfx-aliases = %d" % (time_ha, alias_ha))
 
     # 专有寄存器表：cg / rc / 访问属性。
     section = spec.split("### 4.9", 1)
@@ -191,6 +203,14 @@ def expected(case_id: str, root=".") -> list:
         return [f["freq_hz"], f["cfxreg"], f["cfxreg"], f["cfxreg"],
                 f["cfxreg"], f["freq_hz"]]
     raise OracleError("unknown case %r" % (case_id,))
+
+
+def defsym(name, value):
+    """`llvm-mc --defsym` 参数：64 位值高位为 1 时用有符号十进制。"""
+    value &= (1 << 64) - 1
+    if value >= (1 << 63):
+        return ["--defsym", "%s=%d" % (name, value - (1 << 64))]
+    return ["--defsym", "%s=%#x" % (name, value)]
 
 
 def mode_code(f: dict, mode: str) -> int:

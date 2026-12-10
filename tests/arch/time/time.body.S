@@ -18,7 +18,7 @@
 @@        且同一 2^32 窗口 ⇒ 1（`contract-see`：两者同基准、1 count = 1 ns；
 @@        单 hart 下读数相等，因此本用例只能判「同基准」，不能判两者不等）
 @@
-@@ **cfx34 没有中断，本 body 不测中断**：不写 `timer_cmp`/`timer_ctrl`（那是
+@@ **cfx62 没有中断，本 body 不测中断**：不写 `timer_cmp`/`timer_ctrl`（那是
 @@ `cfx_hart` 的 per-hart 定时器）、不等待任何投递；在 `cg10` 上
 @@ 只定义 rc0/rc1，其余 rc 的读在 `arch-time-002` 判 `CFXREG`。
 @@

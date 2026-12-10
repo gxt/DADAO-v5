@@ -3,7 +3,7 @@
 本目录**只测 Kaiwu-Vast**（`system` 平台）。QEMU / gem5 / chipyard 是同一 scope 的
 三种**承载**，不是三个 scope；用例、驱动、签名薄壳与盘点数据都在本目录内。
 
-- cfx 范围：**0/2/3/4/5/15/32/34/63**（umon/smon/hmon/ptw/cache/hart/pmem/time/power）；
+- cfx 范围：**0/2/3/4/5/15/32/62/63**（umon/smon/hmon/ptw/cache/hart/pmem/time/power）；
   不含 Tiny、linux-user、jmon/llc/uart。
 - 判据：**同一用例在三平台逐槽签名一致**；期望值独立派生自 `spec/` 与
   `.tao/contracts/`，不从实现反推。
@@ -21,13 +21,13 @@ python3 tests/arch/run_arch.py --self-test
 python3 tests/arch/run_arch.py --list
 ```
 
-- `--cfx`：0/2/3/4/5/15/32/34/63，可逗号分隔；非法值退出 2。
+- `--cfx`：0/2/3/4/5/15/32/62/63，可逗号分隔；非法值退出 2。
 - `--level`：`smoke` / `full` / `all`（缺省）。按 `tests/arch.yaml` 的 `level`
   **现场派生**代表集；所选集合为空 ⇒ 退出 2（fail-closed，不当作 vacuous 通过）。
 - `--platforms`：`qemu` / `gem5` / `chipyard` 逗号列表。`qemu` 与 `gem5`（driver 经
   `tools/testcases/parity/qemu_gem5_shim.py`，`-machine kaiwu-vast`）已接；
   `chipyard`（RTL）由 cfx 目录内的 `check_<cfx>_rtl.py` 承载（`kind: driver`，
-  仿真器由 `--chipyard-sim` 指定；**cfx4** 由 `m16-chipyard-018`、**cfx34** 由
+  仿真器由 `--chipyard-sim` 指定；**cfx4** 由 `m16-chipyard-018`、**cfx62** 由
   `m16-chipyard-023`、**cfx5** 由 `m16-testcases-009`、**cfx15** 由
   `m16-testcases-013`、**cfx32** 由 `m16-testcases-014` 接入，其余 cfx 仍
   fail-closed）；没有 RTL
@@ -61,7 +61,7 @@ python3 tests/arch/run_arch.py --list
 | 目录/文件 | cfx | 内容 |
 |------|-----|------|
 | `run_arch.py` | — | 唯一驱动（`--cfx/--platforms/--cache-model/--level/--self-test/--list`） |
-| `common/` | — | arch 内共享薄壳：`signature.py` 转调 `tests/shared/signature.py`（含逐槽差异登记读取）；`platform.py` 的 qemu/gem5（driver 经 shim）/chipyard（RTL 承载 = 目录内 `check_<cfx>_rtl.py`；已接 cfx3 / cfx4 / cfx34 / cfx5 / cfx15 / cfx32，其余 cfx fail-closed）后端 |
+| `common/` | — | arch 内共享薄壳：`signature.py` 转调 `tests/shared/signature.py`（含逐槽差异登记读取）；`platform.py` 的 qemu/gem5（driver 经 shim）/chipyard（RTL 承载 = 目录内 `check_<cfx>_rtl.py`；已接 cfx3 / cfx4 / cfx62 / cfx5 / cfx15 / cfx32，其余 cfx fail-closed）后端 |
 | `common/env-{hmon,smon,umon}/` | — | **运行模式环境**（每个模式一个目录，`env.S`；共享 `common/env.lds`）：进入模式、栈、异常向量、退出与签名区；body 与模式解耦（`m16-testcases-015`，见 `common/env-README.md` / `common/env-MIGRATION.md`） |
 | `umon/` | `cfx0`（user monitor） | SEE/semihosting 执行向量 + cfx 级权限反例（`m5_*.S`，10 条）+ `expected.yaml`；代表迁移用例 `umon_mode_regs.body.S` + 驱动 `common/check_mode_env.py`（`arch-umon-011`，三模式）；**fence 基础验证** `umon_fence.py`（载体）/ `check_fence.py`（驱动，`arch-umon-012` 放行面三模式、`arch-umon-013` 保留面 hmon）+ `gen_fence_rtl.py` / `check_fence_rtl.py`（按需 RTL 承载，`fence_rtl.lds`）；**cfx0+cfx2 寄存器面 RTL 探针** `cfx02_regs.S` + `check_cfx02_regs.py`（`m16-chipyard-019`，47 条记录）；**U/S/H 模式进入路由 RTL 探针** `mode_entry.S` + `check_mode_entry.py`（`m16-chipyard-020`，同一份 case 链接 TMODE=0/2/3，14/21/14 槽）；cfx0/cfx2 两个 RTL 探针暂未登记 `tests/arch.yaml`——chipyard 后端目前只接 cfx4（`check_ptw_rtl.py`），且 hmon 模式环境只在 QEMU/gem5 载体上可用 |
 | `ptw/` | `cfx4`（TLB/PTW） | 14 条 TLB/PTW 探针：载体/生成器 `ptw_carrier_tlb.py`（`m16-testcases-010` 由 `tools/testcases/arch/` 迁入）、期望清单 `expected.yaml`（大类 + 子原因符号 + `cause_info` 语义 + 已接线签名流期望 + 来源；`checks_by_mode` 承载 011 的 S/U 轴）、驱动型入口 `check_tlb.py`（`kind: driver`）；**H/S/U 三模式**（`m16-testcases-019`：镜像 = 载体固件段 + 共享 `common/env-<mode>` + body，`cfx_access: [umon, smon, ptw, pmem, power]`），QEMU 与 gem5（shim）逐条跑。**RTL 承载**（`m16-chipyard-018`）：`ptw_sig.S` + `gen_ptw_sig_tables.py` + `check_ptw_rtl.py`（全部 `arch-ptw-*` 的映射见 `rtl-coverage.yaml`；013 于 `m16-testcases-019` 提升为 signature；022/023 = monitor 连续/嵌套进入，`m20-testcases-024`）；`ptw_regs.S`/`ptw_walk.S`/`ptw_tlb.S`（及各自 `check_ptw_*.py`/`gen_ptw_*_tables.py`）由 `tools/chipyard/{ptw,tlb}/` 迁入，是 RTL 的额外检查点 |
@@ -71,7 +71,7 @@ python3 tests/arch/run_arch.py --list
 | `hmon/` | `cfx3`（cfx_hmon） | **monitor 专有面**（`m22-testcases-003`）：`arch-hmon-001`（只 hmon/hypv，27 槽：`cg7 rc0`、`cg6` 自持 64 KiB SRAM、`cg3 rc14/rc15`（向量落在 SRAM 窗口内、写忽略低 2 位并可还原）、`cg3 rc12`、`cg15 rc2`、暂存 rc63/62、**保存-跳转**（受控 `CFXREG` 的 `cg4 rc0/3/4/5` + `cg7 rc3/rc5` 增量）、四类同步 mask 写-读-还原）+ `arch-hmon-002`（保留 rc / HW-RO 写 / `cg6` 写的 `CFXREG` 拒绝面，12 槽）；载体 `hmon{,_reject}.body.S`（env 机制）+ 驱动 `check_hmon.py`，判据只有一份（`hmon_oracle.py`），RTL 承载 `hmon_rtl.S` + `check_hmon_rtl.py`（同一槽序；板上 `HFOOT=1` 复用） |
 | `pmem/` | `cfx32`（cfx_pmem） | **DMA 完成中断 + 同界多源**（`m16-testcases-014`）：`arch-pmem-001`（hmon，48 槽：DMA/状态/一致性 clean+invalidate（A）/ILLI 含 `imms18 != 0`/捕获/`rc11` 整字恢复/同界 TIMER+DMA 一次进入/ack/覆盖）+ `arch-pmem-002`（smon/umon，10 槽：完成落在目标模式、各写自己 monitor 掩码）+ `arch-pmem-003`（umon，26 槽，`m20-testcases-025` 的 S2 跨切面：hypv→user 的 pending 不迁移、两源 `cg16 rc16` 与 umon `cg15 rc3` 双掩码、同界多源位并集/计数只 +1、ack 才清、硬件出口意图返回 user）；载体 `pmem_dma.S`（003 用 `pmem_xcut.S` + `pmem_xcut_oracle.py`） + 驱动 `check_pmem_dma.py`（QEMU/gem5）与 `check_pmem_rtl.py`（RTL），判据 `pmem_oracle.py`，QEMU+gem5+RTL 三方逐槽（gem5 的 R2 异步面由 `m16-gem5-026` 补齐）。另有 RTL 寄存器面探针 `pmem.S` + `check_pmem.py`（`m16-chipyard-022`），不进索引；寄存器面 `cg8/12/13/14` 三承载已同口径（QEMU `m16-qemu-006`、gem5 `m16-gem5-025`、RTL `m16-chipyard-022`，`DIV-06` 已删除） |
 
-| `time/` | `cfx34`（cfx_time） | **per-system 全局时间计数器**（只读、**无中断**）：`arch-time-001`（`time_freq` 与 RO 再读、`time_value` 的单调/严格递增/增量有界/epoch、与 `cfx_hart cycle` 同基准；hmon/smon/umon 各一次，7 槽）+ `arch-time-002`（`cg10 rc2/rc63` 保留 rc、`rc0/rc1` 的 RO 写 ⇒ `CFXREG`；只 hmon，6 槽）；载体 `time{,_reject}.body.S` + 驱动 `check_time.py`，判据只有一份（`time_oracle.py`），RTL 承载 `time_rtl.S` + `check_time_rtl.py`（`m16-chipyard-023`：**三平台同一 case 逐槽比较**） |
+| `time/` | `cfx62`（cfx_time） | **per-system 全局时间计数器**（只读、**无中断**）：`arch-time-001`（`time_freq` 与 RO 再读、`time_value` 的单调/严格递增/增量有界/epoch、与 `cfx_hart cycle` 同基准；hmon/smon/umon 各一次，7 槽）+ `arch-time-002`（`cg10 rc2/rc63` 保留 rc、`rc0/rc1` 的 RO 写 ⇒ `CFXREG`；只 hmon，6 槽）；载体 `time{,_reject}.body.S` + 驱动 `check_time.py`，判据只有一份（`time_oracle.py`），RTL 承载 `time_rtl.S` + `check_time_rtl.py`（`m16-chipyard-023`：**三平台同一 case 逐槽比较**） |
 其余 cfx 按已有用例增建（`smon/`、`hmon/`、`cache/`、`hart/`、`pmem/`、`time/`、
 `power/`）；**不建**空壳子目录。Tiny 的 hmon 用例已迁出 arch（见下）。
 
@@ -100,7 +100,7 @@ python3 tests/arch/run_arch.py --list
   `check_fence_rtl.py` 经 `tools/testcases/lib/chipyard_engine.py` 在
   `WumingVastConfig` 上跑并逐槽比对（RTL 测试体固定 hypv、同步异常固定进
   hmon；`+loadmem` + semihosting）。`run_arch.py` 的 chipyard 后端接
-  cfx4/cfx34/cfx5/cfx15/cfx32（`m16-chipyard-018`/`023`/`m16-testcases-009`/`013`/
+  cfx4/cfx62/cfx5/cfx15/cfx32（`m16-chipyard-018`/`023`/`m16-testcases-009`/`013`/
   `014`），其它 cfx 仍 fail-closed，故这些 RTL 探针不进
   `run_arch` 的常规路径。
 

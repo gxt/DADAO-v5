@@ -36,7 +36,7 @@ python3 tests/arch/cache/check_cfx5_maint.py \
 
 本载体目前是**直跑 RTL 探针**（与 `tools/chipyard/*` 的既有探针同型），尚未登记
 `tests/arch.yaml`：`run_arch.py` 的 chipyard 后端仍 fail-closed，且同 scope 的
-其它 cfx（0/2/4/15/32/34）在 RTL 侧尚未接入。等 chipyard arch 载体落地后，再把
+其它 cfx（0/2/4/15/32/62）在 RTL 侧的 arch 用例接入情况以 `tests/arch/README.md` 为准。等 chipyard arch 载体落地后，再把
 本文件按 `kind: asm` 或 `kind: driver` 登记进索引。
 
 ## 三方 cfx5 用例（`m16-testcases-009`）

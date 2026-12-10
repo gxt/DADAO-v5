@@ -2,7 +2,7 @@
 """`tests/arch/run_arch.py` — Vast arch scope 的唯一驱动（m16-testcases-006）。
 
 范围与判据见 `tests/arch/PLAN.md` / `tests/arch/README.md`：
-  * **只测 Kaiwu-Vast**（`system`；cfx 0/2/3/4/5/15/32/34/63）；
+  * **只测 Kaiwu-Vast**（`system`；cfx 0/2/3/4/5/15/32/62/63）；
   * QEMU/gem5/chipyard 是同一 scope 的三种承载；未实现的后端 **fail-closed**
     （记 SKIP 并非零退出，禁止静默降级为「其余平台通过」）；
   * 只给**一个** `--platforms` ⇒ 单平台模式：结果只对照各 case 的
@@ -380,7 +380,7 @@ def self_test() -> int:
             print("  FAIL  后端接线/fail-closed: %s" % problem)
     else:
         print("  PASS  后端接线: gem5 driver 承载已接（qemu_gem5_shim）；"
-              "chipyard 的 cfx3/cfx4/cfx5/cfx15/cfx32/cfx34/cfx63 已接"
+              "chipyard 的 cfx3/cfx4/cfx5/cfx15/cfx32/cfx62/cfx63 已接"
               "（check_hmon_rtl.py / check_ptw_rtl.py / check_cache_rtl.py / "
               "check_hart_rtl.py / "
               "check_pmem_rtl.py / check_time_rtl.py / check_power_rtl.py）、"
@@ -857,7 +857,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cfx", action="append",
-                    help="cfx 列表（逗号分隔）；缺省 = 0/2/3/4/5/15/32/34/63")
+                    help="cfx 列表（逗号分隔）；缺省 = 0/2/3/4/5/15/32/62/63")
     ap.add_argument("--platforms", action="append",
                     help="qemu/gem5/chipyard 逗号列表；缺省 = 三者全跑")
     ap.add_argument("--cache-model", default="on", choices=CACHE_MODELS,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/time/check_time.py` — `cfx_time`（cfxha 34）QEMU/gem5 驱动
+"""`tests/arch/time/check_time.py` — `cfx_time`（cfxha 62）QEMU/gem5 驱动
 （`m16-chipyard-023`）。
 
 两条 case 共用本驱动，与 RTL 承载（`check_time_rtl.py`）共用**同一份**槽序与
@@ -383,10 +383,17 @@ def selfcheck() -> int:
         print("  PASS  vast 支持 user/supv/hypv（三模式可进入）")
 
     try:
-        oracle.facts(_REPO)
+        f = oracle.facts(_REPO)
     except oracle.OracleError as exc:
         problems.append(str(exc))
     else:
+        # 编号钉死 62（`spec/DADAO-12 §1` cfxha 表；`m22-testcases-004` 的 G7
+        # 订正）：spec 与别名表任一漂回 34 都在这里判红。
+        if f["time"] != 62:
+            problems.append("cfx_time 的 cfxha 派生为 %d ≠ 62"
+                            "（`spec/DADAO-12 §1`）" % f["time"])
+        else:
+            print("  PASS  cfxha=62（spec §1 `time` 行 == 汇编别名表）")
         print("  PASS  判据现场派生（cfx_time 面 / freq / CFXREG / 模式编码）")
     for case_id in CASES:
         try:

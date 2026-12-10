@@ -69,7 +69,7 @@ divergences:
     kind: temporary
     scope: [chipyard]
     impact: "U/S 访问**无 `<mode>` 行**的 cfx（Vast 上为 cfx3/cfx4；Tiny 的 legacy cfx63 亦同）一律 fail-closed ⇒ `CFXPERM`；QEMU 为每个 cfx 建有模式行，可由固件按需开放。"
-    reason: "019/020 只给 cfx0/cfx2 打开模式行（cfx3 保持 legacy、cfx4 只实现 cg8/cg9/cg12）；cfx5/15/32/34 的模式行已随 027/021–023 落地。"
+    reason: "019/020 只给 cfx0/cfx2 打开模式行（cfx3 保持 legacy、cfx4 只实现 cg8/cg9/cg12）；cfx5/15/32/62 的模式行已随 027/021–023 落地。"
     user_ruling: "2026-11-22（任务书：020 仅补 cfx0/2 路由）；2026-11-25 收窄（cfx5 随 m16-chipyard-027 落地）"
     status: active
     close_when: "cfx3/cfx4（及 Tiny 的 cfx63）的 `<mode>` 行落地"
