@@ -69,7 +69,26 @@
 | 证据脚本 3 处缺陷：`BUILD.EXIT` 内容当文件名喂 `sed`、补丁数写死 4、`du -sbL` 对目录穿到 `/dev` | ✅已修 | 改 `printf…| sed`、补丁数现场派生并与磁盘比对、目录用 `du -sb` 并单列 libpython | 修复前实测 FAIL=3；修复后 PASS=42 FAIL=0；三处各有一条可达 FAIL 的断言 |
 
 #### 第 1 轮 reviewer 验收
-（待填）
+
+**重跑记录（均在任务 worktree 仓库根执行，命令 + 真实输出/退出码）**
+1. 文件对账：`git diff --name-status master...HEAD` = 10 行（本任务书、README、changelog、series、cc-wrapper、arch 补丁改 + 4 个新补丁），`git status --porcelain -uall` = 0 行；`diff <(sort series) <(find patches …)` 无差异、`sort -c series` 通过；`git diff master -- patches/arch/Config.in.patch` 为空（两侧 md5 同 `39945dfd…`）；`git diff master...HEAD -- external/configs/dadao_vast_defconfig` 为空（与 master 的差异来自 `91231aa87` 后置提交，非本任务）；diff 内无 Makefile/`tools/`/`tests/`/门控脚本。
+2. `llvm-readelf -h`（共享工具链，`m23-llvm-001` = `91231aa87` 已在 master）：perl 与 python3 均 `ELF64`、`2's complement, big endian`、`Machine: DADAO`，rc=0。
+3. qemu user：perl `-e 'print 6*7,"\n"'` → `42` rc=0；python3 `-c 'print(6*7)'` → `42` rc=0；`sys.byteorder` → `big` rc=0。
+4. 仓库根执行运行期证据目录内的 `run.sh`（复用默认段）：`== summary: PASS=42 FAIL=0 ==`、`RUN.EXIT` = `PASS=42 FAIL=0 rc=0`。
+5. 独立注入（`cp` 备份 + md5）：把被测产物 `usr/bin/perl` 换成 `/bin/true` → **同一脚本** `FAIL=5`、`rc=1`（machine / interp / qemu 42 / 字节序 / inj1 五条红）；`cp` 还原后 md5 与备份相等（`a524624b…`），再跑回 `PASS=42 FAIL=0 rc=0`。
+6. 干净重建：同脚本 `REBUILD=1` + reviewer 独立 `WORK`（含 dl 副本，不碰默认段）→ `rc=0`、`elapsed_s=627`、`== summary: PASS=43 FAIL=0 ==`；重建产物 `perl` md5 `a524624b…` 与原树**逐字节相同**，readelf/qemu 复验同第 2/3 条。
+7. 门控（reviewer 自跑）：`check-tasks` / `check-knowledge-refs` / `check-dirs` / `check-component-changelog` / `check-index-blobs` 全 rc=0；私有源根 `check-patch-tree` rc=0（`buildroot: 5 patch(es)`、`13 patch set(s), 521 patches OK`，且私有源树内 5 处补丁内容均已落）；`run.sh` 在主工作树执行实测 `rc=2` 拒绝运行（根目录与子目录各一次）。
+8. 规避必要性独立复现：`mathmodule.c` 去掉 `-fno-builtin-log2` → `error: no libcall available for flog2` rc=1，加回 rc=0（`DADAOSubtarget.cpp` 确只注册 `LOG`/`LOG10`，无 `LOG2`）；`libpython3.12.so` 链接去掉 `--threads=1` → 3/3 `rc=134`，加回 rc=0；musl `setlocale(LC_ALL,"")` 实测返回 `C.UTF-8;C;C;C;C;C`，perl `locale.c:1464` 确有该 panic 文案；libffi `configure.host` 无 `dadao`、`src/` 无 DADAO 目录。
+
+**约束核验**：只改 `userland/buildroot/**` + 本任务书（10 项，与完成区「修改文件」逐项一致）；未改内核/QEMU/gem5/spec/契约；无新增门控脚本或 Makefile 改动；`dadao_vast_defconfig` 分支侧未动、工作树干净；未 push；证据落运行期证据目录，任务书/记录无具体运行期路径。
+
+**判决：Accepted**（以下 finding 交 architect，均非阻断）
+- **F1** `git merge-tree master HEAD` 实测 `README.md`、`changelog.md` 两处 `CONFLICT (content)`：分支基于 `7e81abc09`、不含 `91231aa87`，README 丢了该提交新增的「该符号无 prompt，Kconfig 从 arch 默认值重算，defconfig 不能覆盖」一句，changelog 缺其 `BR2_READELF_ARCH_NAME 改为 DADAO` 条目 ⇒ 合并时必须保留 master 侧内容（文档级）。
+- **F2** `run.sh` 的 `probe_machine` 接受 `DADAO|da0`，比验收标准「`Machine: DADAO`」宽一档；实测输出为 `DADAO` 故不阻断，但抓不住回退 `da0` 的回归。
+- **F3** `package/python3/Config.in.patch` 的 `BR2_PACKAGE_PYTHON3_CTYPES` 默认 y 且内部无条件 `select BR2_PACKAGE_LIBFFI`：在 DADAO 上开 python3 而不显式关 CTYPES 仍会拉 libffi 并在 configure 期失败；建议加 arch 门（如 `depends on !BR2_dadao`）让 Kconfig 早失败。
+- **F4** `-fno-builtin-log2` / `-Wl,--threads=1` 施加在整个 python3 的 CFLAGS/LDFLAGS 上，实际只需 `mathmodule.c` 与 libpython 链接；可收窄到单文件/单链接。
+- **F5** 证据目录未保留「不带规避即失败」的原始日志（`build.log` 为最终成功那次）；已由上第 8 条独立复现补齐。
+- **F6** `make check-milestones-fresh` rc=2，唯一 VIOLATION 是并发任务 `m21-chipyard-031`（有 worktree 但台账在「待开始」），与本任务无关，不计入本轮判决。
 
 #### 提交审计（architect）
 
