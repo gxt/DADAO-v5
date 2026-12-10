@@ -58,6 +58,18 @@ include:
 
 # ---- excluded: registered with class + reason (never silently dropped)
 exclude:
+  # m20-llvm-010 / m23-llvm-002: these two are lit FileCheck modules
+  # (RUN: llc -filetype=asm + FileCheck), not value-level `i64 @main()` kernels,
+  # so there is no lli differential value channel.  They were added without the
+  # manifest entry and made the structural closure check report "unclassified".
+  - {name: m20-i128-pair.ll,
+     ir: tests/unit/llvm/lit/CodeGen/DADAO/m20-i128-pair.ll,
+     class: no-value-entry,
+     reason: "lit FileCheck module (llc -filetype=asm), no i64 @main value channel (m20-llvm-010)"}
+  - {name: p1-fp-libcall-log2.ll,
+     ir: tests/unit/llvm/lit/CodeGen/DADAO/p1-fp-libcall-log2.ll,
+     class: no-value-entry,
+     reason: "lit FileCheck module (llc -filetype=asm), no i64 @main value channel (m23-llvm-002)"}
   # (a) endianness class -- value depends on memory byte order (host LE vs DADAO BE)
   - ir: tests/unit/llvm/codegen/mem_narrow_be_bytes.ll
     class: endianness
