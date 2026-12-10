@@ -352,7 +352,10 @@ def check_elf(elf: Path, syscalls: dict[str, int]) -> None:
     e_type, e_machine = field("Type:"), field("Machine:")
     if not e_type.startswith("EXEC"):
         raise CheckError(f"init is not ET_EXEC (Type: {e_type})")
-    if e_machine != "da0":
+    # m23-llvm-001 made llvm-readelf print the friendly name "DADAO"; older
+    # readelf printed the numeric shorthand "da0".  Accept both (the value is
+    # only a display form of e_machine 0x0da0).
+    if e_machine not in ("da0", "DADAO"):
         raise CheckError(f"init is not EM_DADAO (Machine: {e_machine})")
     if "INTERP" in segs:
         raise CheckError("init has a PT_INTERP segment (must be a static executable)")
