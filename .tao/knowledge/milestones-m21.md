@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-038 | 8–12 h | wuqing `mdu/fpSlow` CE 锥（036 后 100M worst 13.096 ns） |
 | m21-chipyard-037 | 4–8 h | wuqing WB 入队先做扇出/放置 A/B（借 wuming 010 负结论），再决定结构 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
