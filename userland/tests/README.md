@@ -27,7 +27,7 @@ userland/images/rootfs/build.sh --kernel --busybox-src <私有 busybox 树>
 
 # 门控（默认读 `.dadao/images` 的 sd.img/vmlinux 与构建树的 output/target）
 make check-userland
-python3 tests/unit/userland/check_userland.py --build-dir <dir> --work <dir>
+python3 userland/tests/check_userland.py --build-dir <dir> --work <dir>
 ```
 
 退出码：0 = 全部 PASS；1 = 有 FAIL；2 = 前置缺失（产物/工具链/引擎不存在）。

@@ -8,7 +8,7 @@ busybox's ``sh`` (``m20-linux-017`` part C).
 
 Image (all paths from ``tools/linux/paths.py`` — never a literal host path):
 
-  * busybox   ``build_busybox.py``      product under the Linux build root
+  * busybox   ``userland/busybox/build.py``  product under the Linux build root
   * initramfs ``make_initramfs.py``     ``initramfs/initramfs.cpio`` (+``/init``)
   * kernel    ``make_defconfig.py``     K6 slice then ``make_vmlinux.py``
   * firmware  ``tools.qemu.k0_boot_probe`` (``load_contract`` + ``build_firmware``)
@@ -142,7 +142,7 @@ def build_image() -> None:
     if not CONFIG.is_file():
         run_script("defconfig", _REPO / "tools" / "linux" / "make_defconfig.py",
                    "--jobs", JOBS)
-    run_script("busybox", _REPO / "tools" / "linux" / "build_busybox.py",
+    run_script("busybox", _REPO / "userland" / "busybox" / "build.py",
                "--jobs", JOBS)
     run_script("initramfs", _REPO / "userland" / "images" / "minifs"
                / "make_initramfs.py")

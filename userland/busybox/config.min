@@ -1,6 +1,6 @@
 # busybox 1.38.0 —— DADAO 全 applet config（m20-infra-010）
 #
-# 用法（`tools/linux/build_busybox.py` 唯一消费者）：以 `make defconfig` 为
+# 用法（`userland/busybox/build.py` 唯一消费者）：以 `make defconfig` 为
 # **基线**，再把本文件逐条覆盖进 `.config`，最后 `make silentoldconfig` 让
 # Kconfig 解析 `select`/依赖，并**再断言**每个符号仍为请求值（依赖不满足时
 # busybox 会把它悄悄关掉，必须显式失败）。
@@ -11,7 +11,7 @@
 # 依赖已从锁定内核 uapi 移除的 CBQ 常量；SELinux applet 需要 libselinux；
 # 行编辑与作业控制按下方理由关闭。
 #
-# 交叉编译口径（`build_busybox.py` 生成 CC wrapper 时落实）：定义
+# 交叉编译口径（`build.py` 生成 CC wrapper 时落实）：定义
 # `__linux__`（DADAO 内核是 Linux ABI；不定义会让 `free` 等 applet 走非
 # Linux 分支而编不过），头文件 = musl **公开**头 + 锁定内核 `make
 # headers_install` 的 uapi（`linux/`、`mtd/`、`asm/` 等）。musl 的内部头

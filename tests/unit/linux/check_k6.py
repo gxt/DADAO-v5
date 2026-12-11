@@ -322,7 +322,7 @@ IF_TOKEN_RE = re.compile(r"IF_(NOT_)?(\w+)\(")
 
 
 def busybox_module():
-    from tools.linux import build_busybox
+    from userland.busybox import build as build_busybox
     return build_busybox
 
 
@@ -527,7 +527,7 @@ def build_kernel() -> tuple[int, str | None]:
 
 def build_image() -> tuple[int, str | None, dict | None]:
     rc = run_logged("busybox", [sys.executable,
-                                str(_REPO / "tools" / "linux" / "build_busybox.py"),
+                                str(_REPO / "userland" / "busybox" / "build.py"),
                                 "--jobs", JOBS])
     if rc != 0:
         return rc, None, None

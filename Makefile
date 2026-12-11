@@ -1244,7 +1244,7 @@ linux-shell:
 # crt1.o/libc.a + `make fetch`/`apply_series.py --component busybox` 的源树；
 # 缺任一条脚本显式报错（不静默退化）。产物 .work/build/busybox/busybox。
 _locked-build-busybox:
-	@$(call guard_private_source_root,build-busybox)JOBS=$(JOBS) $(PYTHON) tools/linux/build_busybox.py --jobs $(JOBS)
+	@$(call guard_private_source_root,build-busybox)JOBS=$(JOBS) $(PYTHON) userland/busybox/build.py --jobs $(JOBS)
 
 _locked-check-linux-k0:
 	@export DADAO_SHARED_SOURCE_OWNER=gate-sole-writer; JOBS=$(JOBS) $(PYTHON) tests/unit/linux/check_k0.py
@@ -1280,11 +1280,11 @@ _locked-check-linux-memras:
 # user 模式两引擎（qemu-dadao -L / gem5 SE --interp-dir）与 Vast 两引擎
 # （boot.py 的 QEMU -M kaiwu-vast / gem5 FS），并做 manifest 逐文件对账。
 # 它启动内核、跑 gem5 FS（分钟级），不满足 L1 的秒级判据，故不挂进 `check`；
-# 是否并入 L2/L3 由里程碑收尾裁定（tests/unit/userland/README.md）。
+# 是否并入 L2/L3 由里程碑收尾裁定（userland/tests/README.md）。
 # 产物先由 `userland/images/rootfs/build.sh --kernel` 生成；本目标只读运行期产物。
 # 过滤/注入用的参数经 CHECK_USERLAND_ARGS 透传（例如 --engines user-qemu）。
 check-userland:
-	@$(PYTHON) tests/unit/userland/check_userland.py $(CHECK_USERLAND_ARGS)
+	@$(PYTHON) userland/tests/check_userland.py $(CHECK_USERLAND_ARGS)
 
 check-linux-toolchain:
 	@$(PYTHON) tests/unit/linux/check_toolchain.py

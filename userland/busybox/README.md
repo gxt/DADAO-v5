@@ -20,7 +20,7 @@ DADAO Linux 的**用户态最小外壳**（M14 `K6`：`ADR-0052` 于 2026-11-17 
 ## 全量 config（`config.min`，M20 完整用户态）
 
 - **口径**（M20 `ISS-left-028`，用户 2026-11-30 裁定「能开的 applet 全开、做比较完整的文件系统」）：以 **`make defconfig` 为基线**，`config.min` 再把要确认的符号逐条列出——**每个 applet 都显式列出**（不是只列增量），另有 `CONFIG_STATIC`、`CONFIG_BUSYBOX`/`FEATURE_VERSION`、`CONFIG_ASH`/`SH_IS_ASH`（`/bin/sh` = ash）。applet 总量由 `applets.txt` **现场派生**，本文不写死。逐条关闭并给出理由的只有：`tc`（依赖已从锁定内核 uapi 移除的 CBQ 常量）、12 个 SELinux applet（需要 libselinux）、行编辑（`FEATURE_EDITING`/补全，交互 termios 不在 M20 目标内）、作业控制（`ASH_JOB_CONTROL`/`HUSH_JOB`；`shell/ash.c.patch` 只恢复 `SIGCHLD` 处理函数，不开启 job control）、PAM（无依赖库）。`kill` applet 保留，shell 向子进程投递信号仍走外部 `/bin/kill`。
-- **生成方式**：`make defconfig` → 按 `config.min` 逐条覆盖（加/减/改值都算）→ `make silentoldconfig` 解析 `select`/依赖 → **再断言**每个符号仍为请求值（依赖不满足时 busybox 会把符号悄悄关掉，那必须显式失败）。`config.min` 是唯一真源，`.config` 是运行期产物；**是否复用 `.config` 是双向判定**：产物目录记录生成时的受管符号集（`.dadao-busybox-fragment`），与当前 `config.min` **不相等就重生成**——**删掉一个符号同样算变更**。`build_busybox.py --check-config` 可单独查询该判定（rc=0 当前 / rc=1 需重生成，并打印 added/removed 明细）。
+- **生成方式**：`make defconfig` → 按 `config.min` 逐条覆盖（加/减/改值都算）→ `make silentoldconfig` 解析 `select`/依赖 → **再断言**每个符号仍为请求值（依赖不满足时 busybox 会把符号悄悄关掉，那必须显式失败）。`config.min` 是唯一真源，`.config` 是运行期产物；**是否复用 `.config` 是双向判定**：产物目录记录生成时的受管符号集（`.dadao-busybox-fragment`），与当前 `config.min` **不相等就重生成**——**删掉一个符号同样算变更**。`build.py --check-config` 可单独查询该判定（rc=0 当前 / rc=1 需重生成，并打印 added/removed 明细）。
 - **全量 applet 的头文件依赖**：applet 大量 `#include <linux/...>`/`<mtd/...>`，musl 不带内核 uapi。构建脚本用锁定内核源码 `make headers_install`（scratch `O=`，不写共享内核构建树）生成 uapi 头，并加 **`-D__linux__`**（DADAO 内核是 Linux ABI；缺少它 `free` 等会走非 Linux 分支编不过）。编译只用 musl **公开**头（`arch/dadao`、`arch/generic`、`obj/include`、`include`）：musl 内部头（`src/include` 等）会带入 `hidden` 宏，把 busybox 结构体字段名**静默吃掉**（`mkfs_vfat` 的 `uint32_t hidden` 是反例）。
 
 ## 构建与验证
@@ -29,7 +29,7 @@ DADAO Linux 的**用户态最小外壳**（M14 `K6`：`ADR-0052` 于 2026-11-17 
 make fetch                                            # .work/source/{busybox,linux} @ 锁定 commit
 python3 tools/infra/apply_series.py --component busybox
 python3 tools/infra/apply_series.py --component linux   # uapi 头来源（arch/dadao/include/uapi）
-make build-busybox                                    # = tools/linux/build_busybox.py
+make build-busybox                                    # = userland/busybox/build.py
 ```
 
 - **交叉链接口径**：DADAO clang 驱动是 **freestanding**（不隐式链 libc），且 `.dadao/dadao-unknown-elf` 这个 target sysroot 装的是 **picolibc/newlib 头**（有 `sys/features.h`、没有 musl 的 `features.h`）。所以构建脚本生成 `CC` wrapper：编译用 `-nostdinc` + musl **公开**头目录（`arch/dadao`、`arch/generic`、`obj/include`、`include`）+ 锁定内核 `make headers_install` 的 uapi 树 + `-D__linux__`，**最终链接**再显式追加 musl 的 `lib/crt1.o` + `lib/libc.a`（`-r` 可重定位链接不追加）；`STRIP` 必须是 `llvm-strip`（宿主 binutils 的 `strip` 读不了 DADAO ELF）；`ARCH=dadao`（busybox 默认取 `uname -m` = 宿主，会误编 x86 汇编）。

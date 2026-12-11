@@ -171,12 +171,12 @@ def build_supervisor() -> Path:
 def _busybox_dynamic_wrapper(build: Path) -> Path:
     """Same compile view as build_busybox, dynamic final link.
 
-    The only difference from ``tools/linux/build_busybox.py``'s wrapper is the
+    The only difference from ``userland/busybox/build.py``'s wrapper is the
     final link line: ``crt1.o + libc.so + -dynamic-linker`` instead of
     ``crt1.o + libc.a``.  The config fragment stays ``config.min``; the single
     delta is ``CONFIG_STATIC=n`` (a link-mode switch, recorded in the manifest).
     """
-    from tools.linux import build_busybox
+    from userland.busybox import build as build_busybox
     uapi = build_busybox.build_dir() / "uapi"
     musl = musl_src()
     inc_parts = [f"-D__linux__ -isystem {uapi / 'include'}"]
@@ -208,7 +208,7 @@ exec "$CLANG" --target=$T $INC -fPIC "$@"
 
 def build_dynamic_busybox(log: Path | None = None) -> Path:
     """Build a dynamic busybox from the same ``config.min`` (link mode only)."""
-    from tools.linux import build_busybox
+    from userland.busybox import build as build_busybox
     out = RUN_ROOT / "busybox-dynamic" / "busybox"
     stamp = RUN_ROOT / "busybox-dynamic.stamp"
     src_static = _REPO / ".work" / "source" / "busybox"

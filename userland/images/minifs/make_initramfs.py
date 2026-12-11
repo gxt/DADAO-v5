@@ -94,7 +94,7 @@ ALLOWED_IMPORTS = {"_Exit", "___errno_location", "getpid", "syscall", "write"}
 #: applet links the K6 image ships next to `/bin/busybox` (task book
 #: `m14-linux-031` §目标 1).  Each one is a relative symlink `-> busybox`;
 #: their presence in the built busybox is re-checked against `applets.txt`
-#: (the build product of `tools/linux/build_busybox.py`) so a shrunken
+#: (the build product of `userland/busybox/build.py`) so a shrunken
 #: `config.min` fails here instead of shipping a dangling link.
 APPLETS = ("cat", "cp", "df", "echo", "false", "grep", "kill", "ls",
            "mkdir", "mount", "mv", "ps", "rm", "sh")
@@ -199,10 +199,10 @@ def _musl_include_flags(musl: Path) -> list[str]:
     return [f"-I{musl / d}" for d in dirs]
 
 
-# ── busybox build product (owned by tools/linux/build_busybox.py) ───────────
+# ── busybox build product (owned by userland/busybox/build.py) ──────────────
 
 def _busybox_build_dir() -> Path:
-    """`work_root/build/busybox` — the layout `build_busybox.py` writes.
+    """`work_root/build/busybox` — the layout `build.py` writes.
 
     Derived from the component lock through `paths.py` (same `work_root`), never
     from a literal host path; the two products this task consumes are

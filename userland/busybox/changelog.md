@@ -29,3 +29,7 @@
 - **2026-12-10 `m23-infra-004`**
   - 摘要：**补丁树与 `config.min` 从 `components/busybox` 原样迁入 `userland/busybox`**（`ADR-0071 D3`）：busybox 属镜像组装层，补丁/config 应与 rootfs 配方同处。文件逐字节不变（`patches/`、`series`、`config.min`、README、本台账 md5 迁移前后一致）；manifest 的 `patch_dir`/`patch_series` 改指 `userland/busybox`，`tools/linux/build_busybox.py` 的 fragment 路径与各注释引用同步，`components/.manifests.toml` 移除 `busybox` 子目录。管理机制不变（同一套 `apply_series`/`make_patch`/`check_patch_tree`）。
   - 执行者：engineer
+
+- **2026-12-11 `m23-userland-009`**
+  - 摘要：**busybox 构建入口迁入 `userland/busybox/build.py`**（`ADR-0071 D3` 勘误，用户 2026-12-11 裁定）：构建入口原在 `tools/linux/`，与本目录的补丁树/config 分处两地；迁入后与补丁/config 同处。文件路径深度不变（`Path(__file__).parents[2]` 仍解析到仓库根），构建参数/config 生成/产物布局/`--check-config` 判据全部不变；生成的 CC wrapper 标记串、Makefile 目标与帮助、`tools/linux/boot_busybox.py`、`tests/unit/linux/check_k6.py`、`tests/ee-system/system_lib.py`、`userland/images/{minifs,rootfs}` 的导入与注释引用同步改指新路径。
+  - 执行者：engineer

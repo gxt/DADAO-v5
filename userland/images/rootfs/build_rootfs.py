@@ -20,7 +20,7 @@ What it does
 3. **BusyBox config** -- start from our 1.38.0 tree's ``defconfig``, overlay
    ``userland/busybox/config.min`` (the single truth), resolve dependencies
    with ``silentoldconfig`` and re-assert every symbol (same code as
-   ``tools/linux/build_busybox.py``, imported not copied).
+   ``userland/busybox/build.py``, imported not copied).
 4. **Buildroot** -- out-of-tree build (``O=``), external tree
    ``userland/buildroot/external``, ``SOURCE_DATE_EPOCH=0``; busybox source is
    the patched private tree via ``<PKG>_OVERRIDE_SRCDIR`` (so the v5 patch set
@@ -49,7 +49,7 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO))
 
 from tools.infra import paths as install_paths  # noqa: E402
-from tools.linux import build_busybox as bb  # noqa: E402
+from userland.busybox import build as bb  # noqa: E402
 from tools.linux import paths as linux_paths  # noqa: E402
 
 EXTERNAL = REPO / "userland" / "buildroot" / "external"

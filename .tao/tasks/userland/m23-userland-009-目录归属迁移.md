@@ -6,7 +6,7 @@
 **可并行分片**：否（跨目录引用单点）
 **预估**：2–4 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：已验证
 
 ## 背景
 
@@ -53,16 +53,53 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：证据脚本 25/25 PASS rc=0；`make check-linux-k6` 111/111 rc=0；`make check-userland` PASS=104 FAIL=0 SKIP=1 rc=0；`make build-busybox` rc=0（产物 2,098,880 B）、`build.py --check-config` rc=0。注入：Makefile 指回旧路径 ⇒ build-busybox rc=2；删 `build.py` ⇒ build-busybox rc=2 且 check-linux-k6 rc=2；`cp`+md5 还原（md5 一致）后均回绿。
+**修改文件**：`git mv` 重命名 `tools/linux/build_busybox.py`→`userland/busybox/build.py`、`tests/unit/userland/{README.md,check_userland.py}`→`userland/tests/`；`Makefile`；`tools/linux/boot_busybox.py`；`tests/unit/linux/check_k6.py`；`tests/ee-system/system_lib.py`；`userland/images/rootfs/build_rootfs.py`；`userland/images/minifs/make_initramfs.py`；`userland/busybox/{README.md,changelog.md,config.min,build.py}`；`userland/README.md`；`userland/tests/{README.md,check_userland.py}`；`.tao/adr/adr-0071-userland-buildroot.md`；本任务书。
+**验收结果**：rc=0：`check-tests-index`/`check-component-changelog`/`check-knowledge-refs`/`check-tasks`/`check-dirs`/`check-writer-guards`。旧路径 `tools/linux/build_busybox`/`tests/unit/userland`：活文件（排除 `.tao/` 与 changelog 历史叙述）**0 命中**；余下仅 `.tao/`（ADR-0071 D3 决策正文按约束保留 + 历史任务书 + 本任务书）与 `busybox/changelog.md` 历史条目（追加式、逐字保留），属历史豁免（同 `m23-infra-004` 口径）。`userland/tests/README.md` 示例命令、`userland/README.md` 目录表已更新。
+**新发现/坑**：`build.py` 新位 `Path(__file__).parents[2]` 仍为仓库根（深度不变）；`check_userland.py` 新位需 `parents[3]`→`parents[2]`，其余相对路径（构建树产物、`userland/images/rootfs/boot.py`）经 `_REPO` 派生、无需改。`userland/busybox`/`userland/tests` 无 `__init__.py`，`from userland.busybox import build` 走 PEP420 命名空间包（import rc=0 已验证）。`userland/images/rootfs/README.md` 实际无旧路径引用，未改。任务书验收第 1 条字面「排除 `.tao/archive` 0 命中」与「ADR 决策正文不改、历史书不改」冲突，按先例取「活文件 0 命中 + 历史豁免」。
+**遗留问题**：无（历史任务书/changelog 历史条目按约束不改写）。
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
-（待填）
 
-#### 第 1 轮 reviewer 验收
-（待填）
+逐行审查：import 改写后的属性面（`build_dir`/`source_dir`/`MUSL_INCLUDE_DIRS`/`read_fragment`/`apply_fragment`/`assert_config`/`uapi_tree`）均由同名重命名模块提供，`check_k6`/`system_lib`/`build_rootfs` 调用面不变；`build.py` wrapper 标记串已改；`check_userland.py` 仅改 `_REPO` 深度。真实执行覆盖 busybox 全量构建、config 双向判定、K6 与 4 引擎门控，非仅静态检查。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 曾误改 changelog 历史条目里的旧路径 | ✅已修 | 还原 M14 / m23-infra-004 条目原文，仅保留追加的新 M23 条目 | `git diff HEAD -- userland/busybox/changelog.md` 仅 `+4` 行追加 |
+| F2 注入还原是否留残留 | ✅已修/验证 | `cp`+md5 还原 Makefile 与 `build.py` | run.sh `inject/*-restored` PASS、md5 一致；`git diff Makefile` 仅 3 处预期改动 |
+| F3 `check_userland.py` 是否有其它相对路径需连带改 | ✅已修 | 仅 `_REPO` 改 `parents[2]`；其余由 `_REPO` 派生 | `make check-userland` PASS=104 rc=0 |
+
+判决：全部 finding 已修，标「待验收」。
+
+#### 提交审计（architect，2026-12-11）
+
+- 档位：`WIP`（任务状态「待验收」）；提交号 `91bb4bf1d`（分支 `m23-userland-009`，未 push）。
+- 文件集对账：`git status -uall` 15 文件 == 完成区「修改文件」声明，无漏提/多提/越界，无 untracked；3 条 rename 经 `git mv` 纯重命名后叠加内容改，`git diff -M --cached --summary` 相似度 99%/97%/99%。
+- 重点核：`config.min` 仅 2 行注释/路径措辞（`--numstat` 2/2；`grep CONFIG_` 无符号增删改）；ADR-0071 D3 仅 +1 勘误注记（日期 2026-12-11、用户裁定、新路径），Decision 原文/状态/版本号未动；`check_userland.py` 仅 `_REPO` `parents[3]→parents[2]`；`build.py` `REPO_ROOT=parents[2]` 深度不变。
+- 旧路径 `tools/linux/build_busybox`/`tests/unit/userland` 活文件 0 命中（排除 `.tao/` 与 changelog 历史条目）；豁免项确认仅历史叙述（ADR D3 决策正文、归档任务书、`busybox/changelog.md` M14/m23-infra-004 条目）。
+- 抽核（本会话实测）：`python3 -c "import userland.busybox.build"` rc=0；`build.py --check-config` rc=0（448 symbols）；6 项静态门控（`check-writer-guards`/`check-tests-index`/`check-component-changelog`/`check-tasks`/`check-knowledge-refs`/`check-dirs`）rc=0。重构建/`check-linux-k6`/`check-userland` 采信 engineer 证据脚本（`run.sh` 25/25 PASS；`check-linux-k6` 111/111；`check-userland` PASS=104 FAIL=0 SKIP=1）。
+
+#### 第 1 轮 reviewer 验收（2026-12-11）
+
+**重跑记录（本人执行，判决不依赖 engineer 叙述）**
+- 证据脚本 `run.sh`（运行期证据目录内）重跑：`m23-userland-009: PASS=25 FAIL=0`、`RUN.EXIT` = `rc=0`；在主工作树执行同脚本实测 `rc=2` + `run.sh: refusing to run in the main worktree (/mnt/tao/DADAO-v5)`，且未写入任何残留。
+- 逐条：`python3 -c "import userland.busybox.build"` rc=0；私有 `DADAO_BUSYBOX_SOURCE/BUILD` 下 `make build-busybox` rc=0（425 applet、产物 2098880 B）、`build.py --check-config` rc=0（config current, 448 fragment symbols）；`make check-linux-k6` rc=0（`111/111 passed`）；字面 `make check-userland`（默认 `.dadao/images`，不带 `--work`）rc=0，`PASS=104 FAIL=0 SKIP=1`。
+- 门控本人重跑：`check-writer-guards` 35/35、`check-tests-index` PASS（517 条）、`check-component-changelog` PASS、`check-tasks` rc=0（1 条报告型：完成区已填/状态待验收）、`check-knowledge-refs` PASS（0 具体 `.work/**`）、`check-dirs` PASS，全 rc=0。
+- 独立注入（本人执行，`cp`+md5 还原）：① `Makefile` `build-busybox` 指回 `tools/linux/build_busybox.py` ⇒ rc=2（`can't open file …`），还原 md5 `b538f29f…` 一致、回绿 rc=0；② 删 `userland/busybox/build.py` ⇒ `build-busybox` rc=2 且 `check-linux-k6` rc=2（`[FAIL] S K6 镜像可构建 … 实际=2`），还原 md5 `700b17d8…` 一致、`check-linux-k6` 回绿 `111/111` rc=0。注入后 `git status -uall` 空 = 开工前快照逐行对账通过。
+
+**约束核验**
+- 15 文件（3 rename + 12 修改）与完成区声明逐项一致；`git diff -M 03ccfdbef..HEAD --summary` 保留 3 条 rename（99%/97%/99%），历史未丢。
+- `config.min` 仅 2 处注释/路径措辞（`--numstat` 2/2），`CONFIG_` 符号增删改 = **0**（diff 变更行 `grep -c CONFIG_` = 0）。
+- ADR-0071 仅 **+1 行** 勘误（2026-12-11 用户裁定），`**状态**：Accepted`、Decision 原文、版本号均未动。
+- `check_userland.py` 仅 `_REPO` `parents[3]→parents[2]`；`build.py` `REPO_ROOT = parents[2]`，与迁移前深度相同（2）。
+- 旧路径：活文件（排除 `.tao/**` 与 `userland/busybox/changelog.md` 历史条目）**0 命中**；余留仅 `.tao/` 历史与 changelog 追加条目。3 个消费者实测走新路径（`build_rootfs.py:52`、`boot_busybox.py:145`、`check_k6.py:325`），全仓 AST 扫描 `tools.linux.build_busybox` import = `[]`。
+- 未越界、未写 `.work/build/rootfs`（该树 mtime 仍为审查前的 14:56）；`check-linux-k6` 写共享 `.work/build/linux`（任务书只禁 rootfs），见 N3。工作树干净、未 commit/push 之外改动。
+
+**非阻断 finding（供 architect 收尾处置）**
+- N1：任务书验收 1 字面「排除 `.tao/archive/**` 即 0 命中」与「ADR 决策正文/历史任务书不改」互斥；engineer 取「`.tao/` 全排除 + changelog 历史」并在完成区披露，本次审查同口径，建议收尾把该句措辞改齐。
+- N2：`check_k6.py`/`check_userland.py` 默认 scratch 指向别的任务目录（`/tmp/opencode/m18-linux-003`、`/tmp/opencode/m23-integ-001`），系本任务 diff 未触碰的既有代码，记账不返工。
+- N3：`check-linux-k6` 会写共享 `.work/build/linux`；本次重跑时 `ps` 实测无并行 linux 构建写者（并行仅 m22-fpga-003 / m22-testcases-006 的 chipyard/qemu 评测），记录备查。
+
+**判决：Accepted**（验收命令块在我本人重跑下全部通过，硬约束无违反）
