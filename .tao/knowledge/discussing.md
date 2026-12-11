@@ -138,3 +138,10 @@
 - **缩小后仍需裁定**：① 扩展优先级顺序（建议先 `cfx_time`/`cfx_uart`/`cfx_pmem`，再 `cfx_hart`/`cfx_ptw`/`cfx_cache`/`cfx_llc`）；② 每扩展的验收平台（QEMU 单平台先行，还是三方一致）；③ 与 RISC-V SBI 扩展清单的取舍。
 - **立册前仍要定**（缩小后仍悬置）：① 参考方式（fork OpenSBI / 只借分层 / 混合）；② 与 RISC-V SBI 扩展清单的关系；③ 目标平台与形态（QEMU / gem5 FS / chipyard RTL / Genesys2；tiny 与 vast 是否同源）；④ 与现有 hmon/smon 的关系（替换/并存/分阶段）；⑤ 交付与验收判据；⑥ 是否新增 `components/opensbi`（锁 + 补丁集 + `.cache` 镜像 + 节点 synced）与许可记录。
 - **另挂**：只有测试专用 provider，生产 provider、`DONE/ERROR` W1C、`WAIT` 属 Linux 集成阶段（原 N9，挂本方向，不再按旧里程碑表述）。
+
+### wuqing 100 MHz 收敛链（034–037，逐件一测）
+
+- **背景（032 实测 + 边界 probe）**：100 MHz WNS −5.303；按边界拆：ID 译码→`srcA` 14.398、ID 杀停/CE 13.613、EX 10.934、MEM 8.485（唯一达标）、WB 入队 13.477、WB→ID 旁路 11.387、scoreboard CE 14.756；全部 route 81–95%。
+- **wuming 参考（001–023）**：100 MHz −142.8 → −1.569（未达 ≥0）；可借的四类：RAS 读口收敛（`m19-chipyard-027`，+0 拍）、cfx/判权出 CE（020/021）、译码/操作数读切段（008，全族 +1）、WB mux 压平的负结论（010，瓶颈在扇出/放置）。单元级切段（001–006/009/013）wuqing 已通过复用多周期单元继承，不重做。
+- **顺序**：`m21-chipyard-034`（RAS 读口，+0）→ `035`（cfx 判权出 ID CE，+0）→ `036`（ID 第二拍，+1，重标 S12–S18）→ `037`（WB 入队先做扇出/放置 A/B，再决定是否动结构）。
+- **判据**：每件一次 100 MHz P&R + 032 同款五组边界 probe + “原族是否换源”统计；WNS 不预设，按每件数据决定下一步；不捆成一件。
