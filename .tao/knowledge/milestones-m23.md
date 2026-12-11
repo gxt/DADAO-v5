@@ -53,9 +53,9 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-userland-009 | 2026-12-11 15:55 | 目录归属迁移：build.py 与 userland/tests/ |
 | m23-llvm-007 | 2026-12-11 14:07 | 重生成 ISA 覆盖矩阵（006 行号位移 +22） |
 | m23-llvm-006 | 2026-12-11 13:39 | DADAO BlockAddress PIC 修复（PIE 本地 label 走 GOT） |
-| m23-userland-009 | 2026-12-11 15:55 | 目录归属迁移：build.py 与 userland/tests/ |
 | m23-userland-008 | 2026-12-11 13:09 | 镜像瘦身 71→30 MB（拆 coremark-pro perl 依赖） |
 | m23-userland-007 | 2026-12-11 09:35 | 撤掉 -fno-builtin-log* workaround（series 16） |
 | m23-llvm-005 | 2026-12-11 07:41 | DADAO 后端补 LOG10/LOG2 f128 libcall |
