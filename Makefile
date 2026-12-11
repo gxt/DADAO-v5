@@ -1740,9 +1740,10 @@ MILESTONES_M20 := .tao/knowledge/milestones-m20.md
 MILESTONES_M21 := .tao/knowledge/milestones-m21.md
 MILESTONES_M22 := .tao/knowledge/milestones-m22.md
 MILESTONES_M23 := .tao/knowledge/milestones-m23.md
+MILESTONES_M24 := .tao/knowledge/milestones-m24.md
 
 check-milestones-fresh:
-	@for f in "$(MILESTONES_M20)" "$(MILESTONES_M21)" "$(MILESTONES_M22)" "$(MILESTONES_M23)"; do \
+	@for f in "$(MILESTONES_M20)" "$(MILESTONES_M21)" "$(MILESTONES_M22)" "$(MILESTONES_M23)" "$(MILESTONES_M24)"; do \
 	  if [ -f "$$f" ]; then \
 	    $(PYTHON) tools/infra/check_milestones_fresh.py --file "$$f"; rc=$$?; \
 	    [ $$rc -eq 0 ] || exit $$rc; \
