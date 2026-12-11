@@ -1,5 +1,5 @@
 id	mnemonic	format	scope	td_def	L1_assembler	L1_encoding	L1_asm	L2_isel	L2_evidence	backend_post_isel
-add.o_orrr_bbd	add.o	orrr	m1	add_o_bbd	accept	ok	add.o rb8, rb9, rd10	yes	buildmi:DADAORegisterInfo.cpp.patch:203:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:167:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:203:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:587:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:614:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:668:add_o_bbd	DADAORegisterInfo.cpp.patch:203
+add.o_orrr_bbd	add.o	orrr	m1	add_o_bbd	accept	ok	add.o rb8, rb9, rd10	yes	buildmi:DADAORegisterInfo.cpp.patch:203:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:167:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:203:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:609:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:636:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:690:add_o_bbd	DADAORegisterInfo.cpp.patch:203
 add.sb_orrr_rd	add.sb	orrr	m1	add_sb	accept	ok	add.sb rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:569:add_sb;pat:DADAOCodeGen.td.patch:616:add_sb	
 add.si_riii_rb	add.si	riii	m1	add_si_rb	accept	ok	add.si rb8, 8	yes	buildmi:DADAOFrameLowering.cpp.patch:193:add_si_rb;buildmi:DADAOFrameLowering.cpp.patch:372:add_si_rb;buildmi:DADAOFrameLowering.cpp.patch:497:add_si_rb;buildmi:DADAOLoadStoreOptimizer.cpp.patch:273:add_si_rb;buildmi:DADAORegisterInfo.cpp.patch:222:add_si_rb;buildmi:DADAORegisterInfo.cpp.patch:272:add_si_rb	DADAOFrameLowering.cpp.patch:77;DADAOFrameLowering.cpp.patch:193;DADAOFrameLowering.cpp.patch:372;DADAOFrameLowering.cpp.patch:497;DADAORegisterInfo.cpp.patch:33;DADAORegisterInfo.cpp.patch:222;DADAORegisterInfo.cpp.patch:272
 add.si_riii_rd	add.si	riii	m1	add_si_rd	accept	ok	add.si rd8, 8	yes	buildmi:DADAOInstrInfo.cpp.patch:316:add_si_rd;pseudo:DADAOCodeGen.td.patch:364:add_si_rd:ADD_IMM_PSEUDO	DADAOInstrInfo.cpp.patch:316
@@ -19,13 +19,13 @@ br.n_riii_rd	br.n	riii	m1	br_n_rd	accept	ok	br.n {rd8}?, [rb0, 12]	yes	pat:DADAO
 br.ne_rrii_rd	br.ne	rrii	m1	br_ne_rd	accept	ok	br.ne {rd8, rd9}?, [rb0, 16]	yes	buildmi:DADAOISelLowering.cpp.patch:3193:br_ne_rd;isel-cpp:DADAOISelLowering.cpp.patch:3193:br_ne_rd;pat:DADAOCodeGen.td.patch:918:br_ne_rd	DADAOInstrInfo.cpp.patch:595;DADAOInstrInfo.cpp.patch:817
 br.nn_riii_rd	br.nn	riii	m1	br_nn_rd	accept	ok	br.nn {rd8}?, [rb0, 12]	yes	pat:DADAOCodeGen.td.patch:912:br_nn_rd	DADAOInstrInfo.cpp.patch:597;DADAOInstrInfo.cpp.patch:821
 br.np_riii_rd	br.np	riii	m1	br_np_rd	accept	ok	br.np {rd8}?, [rb0, 12]	yes	pat:DADAOCodeGen.td.patch:914:br_np_rd	DADAOInstrInfo.cpp.patch:601;DADAOInstrInfo.cpp.patch:825
-br.nz_riii_rb	br.nz	riii	m1	br_nz_rb	accept	ok	br.nz {rb8}?, [rb0, 12]	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:861:br_nz_rb	DADAOInstrInfo.cpp.patch:603;DADAOInstrInfo.cpp.patch:827
+br.nz_riii_rb	br.nz	riii	m1	br_nz_rb	accept	ok	br.nz {rb8}?, [rb0, 12]	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:883:br_nz_rb	DADAOInstrInfo.cpp.patch:603;DADAOInstrInfo.cpp.patch:827
 br.nz_riii_rd	br.nz	riii	m1	br_nz_rd	accept	ok	br.nz {rd8}?, [rb0, 12]	yes	buildmi:DADAOISelLowering.cpp.patch:3204:br_nz_rd;isel-cpp:DADAOISelLowering.cpp.patch:3204:br_nz_rd;pat:DADAOCodeGen.td.patch:910:br_nz_rd	DADAOInstrInfo.cpp.patch:599;DADAOInstrInfo.cpp.patch:823
 br.p_riii_rd	br.p	riii	m1	br_p_rd	accept	ok	br.p {rd8}?, [rb0, 12]	yes	pat:DADAOCodeGen.td.patch:913:br_p_rd	DADAOInstrInfo.cpp.patch:600;DADAOInstrInfo.cpp.patch:824
-br.z_riii_rb	br.z	riii	m1	br_z_rb	accept	ok	br.z {rb8}?, [rb0, 12]	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:860:br_z_rb	DADAOInstrInfo.cpp.patch:602;DADAOInstrInfo.cpp.patch:826
+br.z_riii_rb	br.z	riii	m1	br_z_rb	accept	ok	br.z {rb8}?, [rb0, 12]	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:882:br_z_rb	DADAOInstrInfo.cpp.patch:602;DADAOInstrInfo.cpp.patch:826
 br.z_riii_rd	br.z	riii	m1	br_z_rd	accept	ok	br.z {rd8}?, [rb0, 12]	yes	pat:DADAOCodeGen.td.patch:909:br_z_rd	DADAOInstrInfo.cpp.patch:598;DADAOInstrInfo.cpp.patch:822
-call_iiii_ra	call	iiii	m1	call_iiii	accept	ok	call [rb0, 12]	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:744:call_iiii	DADAOInstrInfo.cpp.patch:831
-call_rrii_ra	call	rrii	m1	call_rrii	accept	ok	call [rb8, rd9, 96]	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:744:call_rrii	
+call_iiii_ra	call	iiii	m1	call_iiii	accept	ok	call [rb0, 12]	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:766:call_iiii	DADAOInstrInfo.cpp.patch:831
+call_rrii_ra	call	rrii	m1	call_rrii	accept	ok	call [rb8, rd9, 96]	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:766:call_rrii	
 cfx2rc_crrr_cfx	cfx2rc	crrr	m1	cfx2rc_crrr	accept	ok	cfx2rc cfx63, cg8, rc1, rd8	no		
 cfx2rd_crrr_cfx	cfx2rd	crrr	m1	cfx2rd_crrr	accept	ok	cfx2rd cfx63, cg8, rc1, rd8	no		
 clmul.o_rrrr_rd	clmul.o	rrrr	m9	clmul_o_rd	accept	ok	clmul.o {rd8, rd9}, rd10, rd11	yes	buildmi:DADAOInstrInfo.cpp.patch:255:clmul_o_rd;buildmi:DADAOInstrInfo.cpp.patch:269:clmul_o_rd;buildmi:DADAOInstrInfo.cpp.patch:285:clmul_o_rd;pseudo:DADAOCodeGen.td.patch:332:clmul_o_rd:CLMUL_PSEUDO;pseudo:DADAOCodeGen.td.patch:334:clmul_o_rd:CLMULHI_PSEUDO	DADAOInstrInfo.cpp.patch:255;DADAOInstrInfo.cpp.patch:269;DADAOInstrInfo.cpp.patch:285
@@ -36,7 +36,7 @@ cmp.st_orrr_rd	cmp.st	orrr	m1	cmp_st	accept	ok	cmp.st rd8, rd9, rd10	yes	pat:DAD
 cmp.sw_orrr_rd	cmp.sw	orrr	m1	cmp_sw	accept	ok	cmp.sw rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:898:cmp_sw	
 cmp.ub_orrr_rd	cmp.ub	orrr	m1	cmp_ub	accept	ok	cmp.ub rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:906:cmp_ub	
 cmp.ui_rrii_rd	cmp.ui	rrii	m1	cmp_ui_rd	accept	ok	cmp.ui rd8, rd9, 1	yes	pat:DADAOCodeGen.td.patch:889:cmp_ui_rd	
-cmp.uo_orrr_dbb	cmp.uo	orrr	m1	cmp_uo_dbb	accept	ok	cmp.uo rd8, rb9, rb10	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:846:cmp_uo_dbb	
+cmp.uo_orrr_dbb	cmp.uo	orrr	m1	cmp_uo_dbb	accept	ok	cmp.uo rd8, rb9, rb10	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:868:cmp_uo_dbb	
 cmp.uo_orrr_rd	cmp.uo	orrr	m1	cmp_uo	accept	ok	cmp.uo rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:887:cmp_uo	
 cmp.ut_orrr_rd	cmp.ut	orrr	m1	cmp_ut	accept	ok	cmp.ut rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:902:cmp_ut	
 cmp.uw_orrr_rd	cmp.uw	orrr	m1	cmp_uw	accept	ok	cmp.uw rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:904:cmp_uw	
@@ -64,12 +64,12 @@ ext.so_orri_rd	ext.so	orri	m1	ext_so_orri	accept	ok	ext.so rd8, rd9, 1	yes	isel-
 ext.so_orrr_rd	ext.so	orrr	m1	ext_so_orrr	accept	ok	ext.so rd8, rd9, rd10	no		
 ext.uo_orri_rd	ext.uo	orri	m1	ext_uo_orri	accept	ok	ext.uo rd8, rd9, 1	yes	buildmi:DADAOISelLowering.cpp.patch:3185:ext_uo_orri;isel-cpp:DADAOISelDAGToDAG.cpp.patch:335:ext_uo_orri;isel-cpp:DADAOISelLowering.cpp.patch:3185:ext_uo_orri;pat:DADAOCodeGen.td.patch:673:ext_uo_orri;pat:DADAOCodeGen.td.patch:674:ext_uo_orri;pat:DADAOCodeGen.td.patch:675:ext_uo_orri;pat:DADAOCodeGen.td.patch:676:ext_uo_orri;pat:DADAOCodeGen.td.patch:677:ext_uo_orri;pat:DADAOCodeGen.td.patch:678:ext_uo_orri;pat:DADAOCodeGen.td.patch:680:ext_uo_orri;pat:DADAOCodeGen.td.patch:681:ext_uo_orri;pat:DADAOCodeGen.td.patch:682:ext_uo_orri;pat:DADAOCodeGen.td.patch:683:ext_uo_orri;pat:DADAOCodeGen.td.patch:684:ext_uo_orri;pat:DADAOCodeGen.td.patch:685:ext_uo_orri;pat:DADAOCodeGen.td.patch:696:ext_uo_orri;pat:DADAOCodeGen.td.patch:697:ext_uo_orri;pat:DADAOCodeGen.td.patch:698:ext_uo_orri;pat:DADAOCodeGen.td.patch:699:ext_uo_orri;pat:DADAOCodeGen.td.patch:700:ext_uo_orri;pat:DADAOCodeGen.td.patch:701:ext_uo_orri;pat:DADAOCodeGen.td.patch:707:ext_uo_orri;pat:DADAOCodeGen.td.patch:709:ext_uo_orri;pat:DADAOCodeGen.td.patch:711:ext_uo_orri	
 ext.uo_orrr_rd	ext.uo	orrr	m1	ext_uo_orrr	accept	ok	ext.uo rd8, rd9, rd10	no		
-fence_ciii_cfx	fence	ciii	m9	fence	accept	ok	fence cfx63, 64	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:804:fence	
+fence_ciii_cfx	fence	ciii	m9	fence	accept	ok	fence cfx63, 64	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:826:fence	
 fo2ft_orri_rf	fo2ft	orri	fp	fo2ft_orri_rf	accept	ok	fo2ft rf8, rf9, 4	yes	pat:DADAOCodeGen.td.patch:1188:fo2ft_orri_rf	
-fo2io_orri_rf	fo2io	orri	fp	fo2io_orri_rf	accept	ok	fo2io rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:894:fo2io_orri_rf;pat:DADAOCodeGen.td.patch:1196:fo2io_orri_rf	
-fo2it_orri_rf	fo2it	orri	fp	fo2it_orri_rf	accept	ok	fo2it rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:894:fo2it_orri_rf	
-fo2uo_orri_rf	fo2uo	orri	fp	fo2uo_orri_rf	accept	ok	fo2uo rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:894:fo2uo_orri_rf;pat:DADAOCodeGen.td.patch:1198:fo2uo_orri_rf	
-fo2ut_orri_rf	fo2ut	orri	fp	fo2ut_orri_rf	accept	ok	fo2ut rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:895:fo2ut_orri_rf	
+fo2io_orri_rf	fo2io	orri	fp	fo2io_orri_rf	accept	ok	fo2io rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:916:fo2io_orri_rf;pat:DADAOCodeGen.td.patch:1196:fo2io_orri_rf	
+fo2it_orri_rf	fo2it	orri	fp	fo2it_orri_rf	accept	ok	fo2it rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:916:fo2it_orri_rf	
+fo2uo_orri_rf	fo2uo	orri	fp	fo2uo_orri_rf	accept	ok	fo2uo rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:916:fo2uo_orri_rf;pat:DADAOCodeGen.td.patch:1198:fo2uo_orri_rf	
+fo2ut_orri_rf	fo2ut	orri	fp	fo2ut_orri_rf	accept	ok	fo2ut rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:917:fo2ut_orri_rf	
 foadd_orrr_rf	foadd	orrr	fp	foadd_orrr_rf	accept	ok	foadd rf8, rf9, rf10	yes	pat:DADAOCodeGen.td.patch:981:foadd_orrr_rf	
 focls_orri_rf	focls	orri	fp	focls_orri_rf	accept	ok	focls {rd8}, {rf9}	yes	pat:DADAOCodeGen.td.patch:1095:focls_orri_rf	
 fodiv_orrr_rf	fodiv	orrr	fp	fodiv_orrr_rf	accept	ok	fodiv rf8, rf9, rf10	yes	pat:DADAOCodeGen.td.patch:995:fodiv_orrr_rf	
@@ -87,10 +87,10 @@ fosgnj_orrr_rf	fosgnj	orrr	fp	fosgnj_orrr_rf	accept	ok	fosgnj rf8, rf9, rf10	yes
 fosgnn_orrr_rf	fosgnn	orrr	fp	fosgnn_orrr_rf	accept	ok	fosgnn rf8, rf9, rf10	yes	pat:DADAOCodeGen.td.patch:999:fosgnn_orrr_rf	
 fosub_orrr_rf	fosub	orrr	fp	fosub_orrr_rf	accept	ok	fosub rf8, rf9, rf10	yes	pat:DADAOCodeGen.td.patch:982:fosub_orrr_rf	
 ft2fo_orri_rf	ft2fo	orri	fp	ft2fo_orri_rf	accept	ok	ft2fo rf8, rf9, 0	yes	pat:DADAOCodeGen.td.patch:1187:ft2fo_orri_rf	
-ft2io_orri_rf	ft2io	orri	fp	ft2io_orri_rf	accept	ok	ft2io rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:895:ft2io_orri_rf;pat:DADAOCodeGen.td.patch:1197:ft2io_orri_rf	
-ft2it_orri_rf	ft2it	orri	fp	ft2it_orri_rf	accept	ok	ft2it rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:896:ft2it_orri_rf	
-ft2uo_orri_rf	ft2uo	orri	fp	ft2uo_orri_rf	accept	ok	ft2uo rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:895:ft2uo_orri_rf;pat:DADAOCodeGen.td.patch:1199:ft2uo_orri_rf	
-ft2ut_orri_rf	ft2ut	orri	fp	ft2ut_orri_rf	accept	ok	ft2ut rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:896:ft2ut_orri_rf	
+ft2io_orri_rf	ft2io	orri	fp	ft2io_orri_rf	accept	ok	ft2io rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:917:ft2io_orri_rf;pat:DADAOCodeGen.td.patch:1197:ft2io_orri_rf	
+ft2it_orri_rf	ft2it	orri	fp	ft2it_orri_rf	accept	ok	ft2it rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:918:ft2it_orri_rf	
+ft2uo_orri_rf	ft2uo	orri	fp	ft2uo_orri_rf	accept	ok	ft2uo rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:917:ft2uo_orri_rf;pat:DADAOCodeGen.td.patch:1199:ft2uo_orri_rf	
+ft2ut_orri_rf	ft2ut	orri	fp	ft2ut_orri_rf	accept	ok	ft2ut rd8, rf9, 4	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:918:ft2ut_orri_rf	
 ftadd_orrr_rf	ftadd	orrr	fp	ftadd_orrr_rf	accept	ok	ftadd rf8, rf9, rf10	yes	pat:DADAOCodeGen.td.patch:1013:ftadd_orrr_rf	
 ftcls_orri_rf	ftcls	orri	fp	ftcls_orri_rf	accept	ok	ftcls {rd8}, {rf9}	yes	pat:DADAOCodeGen.td.patch:1096:ftcls_orri_rf	
 ftdiv_orrr_rf	ftdiv	orrr	fp	ftdiv_orrr_rf	accept	ok	ftdiv rf8, rf9, rf10	yes	pat:DADAOCodeGen.td.patch:1018:ftdiv_orrr_rf	
@@ -111,10 +111,10 @@ io2fo_orri_rf	io2fo	orri	fp	io2fo_orri_rf	accept	ok	io2fo rf8, rd9, 4	yes	pat:DA
 io2ft_orri_rf	io2ft	orri	fp	io2ft_orri_rf	accept	ok	io2ft rf8, rd9, 4	yes	pat:DADAOCodeGen.td.patch:1204:io2ft_orri_rf	
 it2fo_orri_rf	it2fo	orri	fp	it2fo_orri_rf	accept	ok	it2fo rf8, rd9, 0	no		
 it2ft_orri_rf	it2ft	orri	fp	it2ft_orri_rf	accept	ok	it2ft rf8, rd9, 4	no		
-jump_iiii_rb	jump	iiii	m1	jump_iiii;tailjmp_iiii	accept	ok	jump [rb0, 12]	yes	buildmi:DADAOInstrInfo.cpp.patch:743:jump_iiii;buildmi:DADAOInstrInfo.cpp.patch:763:jump_iiii;isel-cpp:DADAOISelDAGToDAG.cpp.patch:789:tailjmp_iiii;pat:DADAOCodeGen.td.patch:969:jump_iiii	DADAOInstrInfo.cpp.patch:743;DADAOInstrInfo.cpp.patch:763;DADAOInstrInfo.cpp.patch:830
-jump_rrii_rb	jump	rrii	m1	jump_rrii;tailjmp_rrii	accept	ok	jump [rb8, rd9, 96]	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:677:jump_rrii;isel-cpp:DADAOISelDAGToDAG.cpp.patch:699:jump_rrii;isel-cpp:DADAOISelDAGToDAG.cpp.patch:789:tailjmp_rrii	
+jump_iiii_rb	jump	iiii	m1	jump_iiii;tailjmp_iiii	accept	ok	jump [rb0, 12]	yes	buildmi:DADAOInstrInfo.cpp.patch:743:jump_iiii;buildmi:DADAOInstrInfo.cpp.patch:763:jump_iiii;isel-cpp:DADAOISelDAGToDAG.cpp.patch:811:tailjmp_iiii;pat:DADAOCodeGen.td.patch:969:jump_iiii	DADAOInstrInfo.cpp.patch:743;DADAOInstrInfo.cpp.patch:763;DADAOInstrInfo.cpp.patch:830
+jump_rrii_rb	jump	rrii	m1	jump_rrii;tailjmp_rrii	accept	ok	jump [rb8, rd9, 96]	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:699:jump_rrii;isel-cpp:DADAOISelDAGToDAG.cpp.patch:721:jump_rrii;isel-cpp:DADAOISelDAGToDAG.cpp.patch:811:tailjmp_rrii	
 ld.o_rrii_ra	ld.o	rrii	m1	ld_o_ra	accept	ok	ld.o ra8, [rb9, 8]	no		
-ld.o_rrii_rb	ld.o	rrii	m1	ld_o_rb	accept	ok	ld.o rb8, [rb9, 8]	yes	buildmi:DADAOFrameLowering.cpp.patch:465:ld_o_rb;buildmi:DADAOInstrInfo.cpp.patch:493:ld_o_rb;isel-cpp:DADAOISelDAGToDAG.cpp.patch:175:ld_o_rb;isel-cpp:DADAOISelDAGToDAG.cpp.patch:670:ld_o_rb	DADAOFrameLowering.cpp.patch:465;DADAOInstrInfo.cpp.patch:493;DADAOInstrInfo.cpp.patch:555
+ld.o_rrii_rb	ld.o	rrii	m1	ld_o_rb	accept	ok	ld.o rb8, [rb9, 8]	yes	buildmi:DADAOFrameLowering.cpp.patch:465:ld_o_rb;buildmi:DADAOInstrInfo.cpp.patch:493:ld_o_rb;isel-cpp:DADAOISelDAGToDAG.cpp.patch:175:ld_o_rb;isel-cpp:DADAOISelDAGToDAG.cpp.patch:692:ld_o_rb	DADAOFrameLowering.cpp.patch:465;DADAOInstrInfo.cpp.patch:493;DADAOInstrInfo.cpp.patch:555
 ld.o_rrii_rd	ld.o	rrii	m1	ld_o_rd	accept	ok	ld.o rd8, [rb9, 8]	yes	pat:DADAOCodeGen.td.patch:805:ld_o_rd	DADAOInstrInfo.cpp.patch:553
 ld.o_rrii_rf	ld.o	rrii	fp	ld_o_rrii_rf	accept	ok	ld.o rf8, [rb9, 8]	yes	pat:DADAOCodeGen.td.patch:1176:ld_o_rrii_rf	DADAOInstrInfo.cpp.patch:557
 ld.sb_rrii_rd	ld.sb	rrii	m1	ld_sb_rd	accept	ok	ld.sb rd8, [rb9, 1]	yes	pat:DADAOCodeGen.td.patch:812:ld_sb_rd;pat:DADAOCodeGen.td.patch:849:ld_sb_rd;pat:DADAOCodeGen.td.patch:850:ld_sb_rd	
@@ -160,7 +160,7 @@ or.w_rwii_rb	or.w	rwii	m1	or_w_rb	accept	ok	or.w rb8, wp1, 0x1234	yes	buildmi:DA
 or.w_rwii_rd	or.w	rwii	m1	or_w_rd	accept	ok	or.w rd8, wp1, 0x1234	yes	buildmi:DADAOInstrInfo.cpp.patch:133:or_w_rd;buildmi:DADAOInstrInfo.cpp.patch:372:or_w_rd;buildmi:DADAOInstrInfo.cpp.patch:420:or_w_rd;buildmi:DADAOInstrInfo.cpp.patch:421:or_w_rd;buildmi:DADAOPointerPHIBank.cpp.patch:301:or_w_rd:CONST_WYDE	DADAOInstrInfo.cpp.patch:133;DADAOInstrInfo.cpp.patch:372;DADAOInstrInfo.cpp.patch:420;DADAOInstrInfo.cpp.patch:421
 ra2rd_orri_ra	ra2rd	orri	m1	ra2rd	accept	ok	ra2rd {rd8}, {ra9}	no		
 rb2rb_orri_rb	rb2rb	orri	m1	rb2rb	accept	ok	rb2rb {rb8}, {rb9}	yes	buildmi:DADAOFrameLowering.cpp.patch:368:rb2rb;buildmi:DADAOFrameLowering.cpp.patch:430:rb2rb;buildmi:DADAOFrameLowering.cpp.patch:461:rb2rb;buildmi:DADAOLoadStoreOptimizer.cpp.patch:270:rb2rb;buildmi:DADAORegisterInfo.cpp.patch:218:rb2rb;buildmi:DADAORegisterInfo.cpp.patch:227:rb2rb;buildmi:DADAORegisterInfo.cpp.patch:269:rb2rb	DADAOFrameLowering.cpp.patch:77;DADAOFrameLowering.cpp.patch:368;DADAOFrameLowering.cpp.patch:430;DADAOFrameLowering.cpp.patch:461;DADAOInstrInfo.cpp.patch:35;DADAOInstrInfo.cpp.patch:98;DADAORegisterInfo.cpp.patch:33;DADAORegisterInfo.cpp.patch:218;DADAORegisterInfo.cpp.patch:227;DADAORegisterInfo.cpp.patch:269
-rb2rd_orri_rb	rb2rd	orri	m1	rb2rd	accept	ok	rb2rd {rd8}, {rb9}	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:611:rb2rd	DADAOInstrInfo.cpp.patch:104
+rb2rd_orri_rb	rb2rd	orri	m1	rb2rd	accept	ok	rb2rd {rd8}, {rb9}	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:633:rb2rd	DADAOInstrInfo.cpp.patch:104
 rd2ra_orri_ra	rd2ra	orri	m1	rd2ra	accept	ok	rd2ra {ra8}, {rd9}	no		
 rd2rb_orri_rb	rd2rb	orri	m1	rd2rb	accept	ok	rd2rb {rb8}, {rd9}	no		DADAOInstrInfo.cpp.patch:102
 rd2rd_orri_rd	rd2rd	orri	m1	rd2rd	accept	ok	rd2rd {rd8}, {rd9}	yes	buildmi:DADAOInstrInfo.cpp.patch:315:rd2rd;pseudo:DADAOCodeGen.td.patch:364:rd2rd:ADD_IMM_PSEUDO	DADAOInstrInfo.cpp.patch:35;DADAOInstrInfo.cpp.patch:100;DADAOInstrInfo.cpp.patch:315
@@ -204,29 +204,29 @@ set.ow_rwii_rd	set.ow	rwii	m1	set_ow_rd	accept	ok	set.ow rd8, wp1, 0x1234	yes	bu
 set.w_rwii_rf	set.w	rwii	fp	set_w_rwii_rf	accept	ok	set.w rf8, wp1, 0x1234	yes	buildmi:DADAOISelLowering.cpp.patch:3073:set_w_rwii_rf;isel-cpp:DADAOISelLowering.cpp.patch:3073:set_w_rwii_rf	
 set.zw_rwii_rb	set.zw	rwii	m1	set_zw_rb	accept	ok	set.zw rb8, wp1, 0x1234	yes	buildmi:DADAOInstrInfo.cpp.patch:400:set_zw_rb;buildmi:DADAOInstrInfo.cpp.patch:438:set_zw_rb;buildmi:DADAOInstrInfo.cpp.patch:457:set_zw_rb	DADAOInstrInfo.cpp.patch:400;DADAOInstrInfo.cpp.patch:438;DADAOInstrInfo.cpp.patch:457
 set.zw_rwii_rd	set.zw	rwii	m1	set_zw_rd	accept	ok	set.zw rd8, wp1, 0x1234	yes	buildmi:DADAOInstrInfo.cpp.patch:133:set_zw_rd;buildmi:DADAOInstrInfo.cpp.patch:351:set_zw_rd;buildmi:DADAOInstrInfo.cpp.patch:356:set_zw_rd;buildmi:DADAOInstrInfo.cpp.patch:419:set_zw_rd;buildmi:DADAOPointerPHIBank.cpp.patch:301:set_zw_rd:CONST_WYDE	DADAOInstrInfo.cpp.patch:133;DADAOInstrInfo.cpp.patch:351;DADAOInstrInfo.cpp.patch:356;DADAOInstrInfo.cpp.patch:419
-shl.b_orri_rd	shl.b	orri	m1	shl_b_orri	accept	ok	shl.b rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:496:shl_b_orri	
+shl.b_orri_rd	shl.b	orri	m1	shl_b_orri	accept	ok	shl.b rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:518:shl_b_orri	
 shl.b_orrr_rd	shl.b	orrr	m1	shl_b_orrr	accept	ok	shl.b rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:632:shl_b_orrr;pat:DADAOCodeGen.td.patch:646:shl_b_orrr	
-shl.o_orri_rd	shl.o	orri	m1	shl_o_orri	accept	ok	shl.o rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:494:shl_o_orri;isel-cpp:DADAOISelDAGToDAG.cpp.patch:666:shl_o_orri	
+shl.o_orri_rd	shl.o	orri	m1	shl_o_orri	accept	ok	shl.o rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:516:shl_o_orri;isel-cpp:DADAOISelDAGToDAG.cpp.patch:688:shl_o_orri	
 shl.o_orrr_rd	shl.o	orrr	m1	shl_o_orrr	accept	ok	shl.o rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:483:shl_o_orrr	
-shl.t_orri_rd	shl.t	orri	m1	shl_t_orri	accept	ok	shl.t rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:495:shl_t_orri	
+shl.t_orri_rd	shl.t	orri	m1	shl_t_orri	accept	ok	shl.t rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:517:shl_t_orri	
 shl.t_orrr_rd	shl.t	orrr	m1	shl_t_orrr	accept	ok	shl.t rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:626:shl_t_orrr;pat:DADAOCodeGen.td.patch:644:shl_t_orrr	
-shl.w_orri_rd	shl.w	orri	m1	shl_w_orri	accept	ok	shl.w rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:496:shl_w_orri	
+shl.w_orri_rd	shl.w	orri	m1	shl_w_orri	accept	ok	shl.w rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:518:shl_w_orri	
 shl.w_orrr_rd	shl.w	orrr	m1	shl_w_orrr	accept	ok	shl.w rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:629:shl_w_orrr;pat:DADAOCodeGen.td.patch:645:shl_w_orrr	
-shr.sb_orri_rd	shr.sb	orri	m1	shr_sb_orri	accept	ok	shr.sb rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:506:shr_sb_orri	
+shr.sb_orri_rd	shr.sb	orri	m1	shr_sb_orri	accept	ok	shr.sb rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:528:shr_sb_orri	
 shr.sb_orrr_rd	shr.sb	orrr	m1	shr_sb_orrr	accept	ok	shr.sb rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:634:shr_sb_orrr;pat:DADAOCodeGen.td.patch:652:shr_sb_orrr	
-shr.so_orri_rd	shr.so	orri	m1	shr_so_orri	accept	ok	shr.so rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:504:shr_so_orri	
+shr.so_orri_rd	shr.so	orri	m1	shr_so_orri	accept	ok	shr.so rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:526:shr_so_orri	
 shr.so_orrr_rd	shr.so	orrr	m1	shr_so_orrr	accept	ok	shr.so rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:485:shr_so_orrr	
-shr.st_orri_rd	shr.st	orri	m1	shr_st_orri	accept	ok	shr.st rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:505:shr_st_orri	
+shr.st_orri_rd	shr.st	orri	m1	shr_st_orri	accept	ok	shr.st rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:527:shr_st_orri	
 shr.st_orrr_rd	shr.st	orrr	m1	shr_st_orrr	accept	ok	shr.st rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:628:shr_st_orrr;pat:DADAOCodeGen.td.patch:650:shr_st_orrr	
-shr.sw_orri_rd	shr.sw	orri	m1	shr_sw_orri	accept	ok	shr.sw rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:506:shr_sw_orri	
+shr.sw_orri_rd	shr.sw	orri	m1	shr_sw_orri	accept	ok	shr.sw rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:528:shr_sw_orri	
 shr.sw_orrr_rd	shr.sw	orrr	m1	shr_sw_orrr	accept	ok	shr.sw rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:631:shr_sw_orrr;pat:DADAOCodeGen.td.patch:651:shr_sw_orrr	
-shr.ub_orri_rd	shr.ub	orri	m1	shr_ub_orri	accept	ok	shr.ub rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:501:shr_ub_orri	
+shr.ub_orri_rd	shr.ub	orri	m1	shr_ub_orri	accept	ok	shr.ub rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:523:shr_ub_orri	
 shr.ub_orrr_rd	shr.ub	orrr	m1	shr_ub_orrr	accept	ok	shr.ub rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:633:shr_ub_orrr;pat:DADAOCodeGen.td.patch:649:shr_ub_orrr	
-shr.uo_orri_rd	shr.uo	orri	m1	shr_uo_orri	accept	ok	shr.uo rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:499:shr_uo_orri	
+shr.uo_orri_rd	shr.uo	orri	m1	shr_uo_orri	accept	ok	shr.uo rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:521:shr_uo_orri	
 shr.uo_orrr_rd	shr.uo	orrr	m1	shr_uo_orrr	accept	ok	shr.uo rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:484:shr_uo_orrr	
-shr.ut_orri_rd	shr.ut	orri	m1	shr_ut_orri	accept	ok	shr.ut rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:500:shr_ut_orri	
+shr.ut_orri_rd	shr.ut	orri	m1	shr_ut_orri	accept	ok	shr.ut rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:522:shr_ut_orri	
 shr.ut_orrr_rd	shr.ut	orrr	m1	shr_ut_orrr	accept	ok	shr.ut rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:627:shr_ut_orrr;pat:DADAOCodeGen.td.patch:647:shr_ut_orrr	
-shr.uw_orri_rd	shr.uw	orri	m1	shr_uw_orri	accept	ok	shr.uw rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:501:shr_uw_orri	
+shr.uw_orri_rd	shr.uw	orri	m1	shr_uw_orri	accept	ok	shr.uw rd8, rd9, 1	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:523:shr_uw_orri	
 shr.uw_orrr_rd	shr.uw	orrr	m1	shr_uw_orrr	accept	ok	shr.uw rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:630:shr_uw_orrr;pat:DADAOCodeGen.td.patch:648:shr_uw_orrr	
 st.b_rrii_rd	st.b	rrii	m1	st_b_rd	accept	ok	st.b rd8, [rb9, 1]	yes	pat:DADAOCodeGen.td.patch:813:st_b_rd;pat:DADAOCodeGen.td.patch:814:st_b_rd;pat:DADAOCodeGen.td.patch:815:st_b_rd;pat:DADAOCodeGen.td.patch:841:st_b_rd	
 st.o_rrii_ra	st.o	rrii	m1	st_o_ra	accept	ok	st.o ra8, [rb9, 8]	no		
@@ -246,10 +246,10 @@ stm.t_rrri_rf	stm.t	rrri	fp	stm_t_rrri_rf	accept	ok	stm.t {rf8}, [rb0, rd9]	no
 stm.w_rrri_rd	stm.w	rrri	m1	stm_w_rd	accept	ok	stm.w {rd8}, [rb0, rd9]	no		
 sub.o_orrr_bbd	sub.o	orrr	m1	sub_o_bbd	accept	ok	sub.o rb8, rb9, rd10	no		
 sub.o_orrr_dbb	sub.o	orrr	m3	sub_o_dbb	accept	ok	sub.o rd8, rb9, rb10	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:211:sub_o_dbb	
-sub.sb_orrr_rd	sub.sb	orrr	m1	sub_sb	accept	ok	sub.sb rd8, rd9, rd10	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:332:sub_sb;isel-cpp:DADAOISelDAGToDAG.cpp.patch:554:sub_sb;pat:DADAOCodeGen.td.patch:474:sub_sb;pat:DADAOCodeGen.td.patch:572:sub_sb;pat:DADAOCodeGen.td.patch:618:sub_sb	
+sub.sb_orrr_rd	sub.sb	orrr	m1	sub_sb	accept	ok	sub.sb rd8, rd9, rd10	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:332:sub_sb;isel-cpp:DADAOISelDAGToDAG.cpp.patch:576:sub_sb;pat:DADAOCodeGen.td.patch:474:sub_sb;pat:DADAOCodeGen.td.patch:572:sub_sb;pat:DADAOCodeGen.td.patch:618:sub_sb	
 sub.so_rrrr_rd	sub.so	rrrr	m1	sub_so_rd	accept	ok	sub.so {rd8, rd9}, rd10, rd11	yes	buildmi:DADAOInstrInfo.cpp.patch:299:sub_so_rd;pseudo:DADAOCodeGen.td.patch:473:sub_so_rd:NEG_PSEUDO	DADAOInstrInfo.cpp.patch:299
-sub.st_orrr_rd	sub.st	orrr	m1	sub_st	accept	ok	sub.st rd8, rd9, rd10	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:331:sub_st;isel-cpp:DADAOISelDAGToDAG.cpp.patch:552:sub_st;pat:DADAOCodeGen.td.patch:476:sub_st;pat:DADAOCodeGen.td.patch:570:sub_st;pat:DADAOCodeGen.td.patch:598:sub_st	
-sub.sw_orrr_rd	sub.sw	orrr	m1	sub_sw	accept	ok	sub.sw rd8, rd9, rd10	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:332:sub_sw;isel-cpp:DADAOISelDAGToDAG.cpp.patch:553:sub_sw;pat:DADAOCodeGen.td.patch:475:sub_sw;pat:DADAOCodeGen.td.patch:571:sub_sw;pat:DADAOCodeGen.td.patch:608:sub_sw	
+sub.st_orrr_rd	sub.st	orrr	m1	sub_st	accept	ok	sub.st rd8, rd9, rd10	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:331:sub_st;isel-cpp:DADAOISelDAGToDAG.cpp.patch:574:sub_st;pat:DADAOCodeGen.td.patch:476:sub_st;pat:DADAOCodeGen.td.patch:570:sub_st;pat:DADAOCodeGen.td.patch:598:sub_st	
+sub.sw_orrr_rd	sub.sw	orrr	m1	sub_sw	accept	ok	sub.sw rd8, rd9, rd10	yes	isel-cpp:DADAOISelDAGToDAG.cpp.patch:332:sub_sw;isel-cpp:DADAOISelDAGToDAG.cpp.patch:575:sub_sw;pat:DADAOCodeGen.td.patch:475:sub_sw;pat:DADAOCodeGen.td.patch:571:sub_sw;pat:DADAOCodeGen.td.patch:608:sub_sw	
 sub.ub_orrr_rd	sub.ub	orrr	m1	sub_ub	accept	ok	sub.ub rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:619:sub_ub	
 sub.uo_rrrr_rd	sub.uo	rrrr	m1	sub_uo_rd	accept	ok	sub.uo {rd8, rd9}, rd10, rd11	yes	pseudo:DADAOCodeGen.td.patch:256:sub_uo_rd:ADD_PSEUDO;pseudo:DADAOCodeGen.td.patch:258:sub_uo_rd:SUB_PSEUDO;pseudo:DADAOCodeGen.td.patch:267:sub_uo_rd:MUL_PSEUDO	DADAOInstrInfo.cpp.patch:171
 sub.ut_orrr_rd	sub.ut	orrr	m1	sub_ut	accept	ok	sub.ut rd8, rd9, rd10	yes	pat:DADAOCodeGen.td.patch:599:sub_ut	
