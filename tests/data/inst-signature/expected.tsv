@@ -1163,6 +1163,7 @@ tests/inst/02-reg-copy/rd2rf_orri_rf.S	9	value	0xaaaaaaaaaaaaaaaa	0xAAAAAAAAAAAA
 tests/inst/02-reg-copy/rd2rf_orri_rf.S	10	value	0x00000000ffffffff	0x00000000FFFFFFFF	tests/inst/02-reg-copy/rd2rf_orri_rf.S:84
 tests/inst/02-reg-copy/rd2rf_orri_rf.S	11	value	0x000000000000ffff	0x000000000000FFFF	tests/inst/02-reg-copy/rd2rf_orri_rf.S:87
 tests/inst/02-reg-copy/rd2rf_orri_rf.S	12	value	0x0123456789abcdef	0x0123456789ABCDEF	tests/inst/02-reg-copy/rd2rf_orri_rf.S:95
+tests/inst/02-reg-copy/rd2rf_orri_rf.S	13	value	0x0000000000000000	0x0000000000000000	tests/inst/02-reg-copy/rd2rf_orri_rf.S:100
 tests/inst/02-reg-copy/rf2rd_orri_rf.S	1	value	0x0123456789abcdef	0x0123456789ABCDEF	tests/inst/02-reg-copy/rf2rd_orri_rf.S:14
 tests/inst/02-reg-copy/rf2rd_orri_rf.S	2	value	0x2222222222222222	0x2222222222222222	tests/inst/02-reg-copy/rf2rd_orri_rf.S:18
 tests/inst/02-reg-copy/rf2rd_orri_rf.S	3	value	0x2222222222222222	0x2222222222222222	tests/inst/02-reg-copy/rf2rd_orri_rf.S:22
@@ -3058,6 +3059,7 @@ tests/inst/07-floating-point/io2fo_orri_rf.S	14	value	0xc3e0000000000000	0xC3E00
 tests/inst/07-floating-point/io2fo_orri_rf.S	15	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/io2fo_orri_rf.S:38
 tests/inst/07-floating-point/io2fo_orri_rf.S	16	value	0x4014000000000000	0x4014000000000000	tests/inst/07-floating-point/io2fo_orri_rf.S:40
 tests/inst/07-floating-point/io2fo_orri_rf.S	17	value	0x404f800000000000	0x404F800000000000	tests/inst/07-floating-point/io2fo_orri_rf.S:42
+tests/inst/07-floating-point/io2fo_orri_rf.S	18	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/io2fo_orri_rf.S:44
 tests/inst/07-floating-point/io2ft_orri_rf.S	1	value	0x0000000040400000	0x0000000040400000	tests/inst/07-floating-point/io2ft_orri_rf.S:10
 tests/inst/07-floating-point/io2ft_orri_rf.S	2	value	0x000000003f800000	0x000000003F800000	tests/inst/07-floating-point/io2ft_orri_rf.S:12
 tests/inst/07-floating-point/io2ft_orri_rf.S	3	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/io2ft_orri_rf.S:14
@@ -3075,6 +3077,7 @@ tests/inst/07-floating-point/io2ft_orri_rf.S	14	value	0x00000000df000000	0x00000
 tests/inst/07-floating-point/io2ft_orri_rf.S	15	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/io2ft_orri_rf.S:38
 tests/inst/07-floating-point/io2ft_orri_rf.S	16	value	0x0000000040a00000	0x0000000040A00000	tests/inst/07-floating-point/io2ft_orri_rf.S:40
 tests/inst/07-floating-point/io2ft_orri_rf.S	17	value	0x00000000427c0000	0x00000000427C0000	tests/inst/07-floating-point/io2ft_orri_rf.S:42
+tests/inst/07-floating-point/io2ft_orri_rf.S	18	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/io2ft_orri_rf.S:44
 tests/inst/07-floating-point/it2fo_orri_rf.S	1	value	0x4008000000000000	0x4008000000000000	tests/inst/07-floating-point/it2fo_orri_rf.S:10
 tests/inst/07-floating-point/it2fo_orri_rf.S	2	value	0x3ff0000000000000	0x3FF0000000000000	tests/inst/07-floating-point/it2fo_orri_rf.S:12
 tests/inst/07-floating-point/it2fo_orri_rf.S	3	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/it2fo_orri_rf.S:14
@@ -3085,6 +3088,7 @@ tests/inst/07-floating-point/it2fo_orri_rf.S	7	value	0xc1e0000000000000	0xC1E000
 tests/inst/07-floating-point/it2fo_orri_rf.S	8	value	0x41dfffffffc00000	0x41DFFFFFFFC00000	tests/inst/07-floating-point/it2fo_orri_rf.S:24
 tests/inst/07-floating-point/it2fo_orri_rf.S	9	value	0x4014000000000000	0x4014000000000000	tests/inst/07-floating-point/it2fo_orri_rf.S:26
 tests/inst/07-floating-point/it2fo_orri_rf.S	10	value	0x404f800000000000	0x404F800000000000	tests/inst/07-floating-point/it2fo_orri_rf.S:28
+tests/inst/07-floating-point/it2fo_orri_rf.S	11	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/it2fo_orri_rf.S:30
 tests/inst/07-floating-point/it2ft_orri_rf.S	1	value	0x0000000040400000	0x0000000040400000	tests/inst/07-floating-point/it2ft_orri_rf.S:10
 tests/inst/07-floating-point/it2ft_orri_rf.S	2	value	0x000000003f800000	0x000000003F800000	tests/inst/07-floating-point/it2ft_orri_rf.S:12
 tests/inst/07-floating-point/it2ft_orri_rf.S	3	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/it2ft_orri_rf.S:14
@@ -3102,6 +3106,7 @@ tests/inst/07-floating-point/it2ft_orri_rf.S	14	value	0x00000000cf000000	0x00000
 tests/inst/07-floating-point/it2ft_orri_rf.S	15	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/it2ft_orri_rf.S:38
 tests/inst/07-floating-point/it2ft_orri_rf.S	16	value	0x0000000040a00000	0x0000000040A00000	tests/inst/07-floating-point/it2ft_orri_rf.S:40
 tests/inst/07-floating-point/it2ft_orri_rf.S	17	value	0x00000000427c0000	0x00000000427C0000	tests/inst/07-floating-point/it2ft_orri_rf.S:42
+tests/inst/07-floating-point/it2ft_orri_rf.S	18	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/it2ft_orri_rf.S:44
 tests/inst/07-floating-point/uo2fo_orri_rf.S	1	value	0x4008000000000000	0x4008000000000000	tests/inst/07-floating-point/uo2fo_orri_rf.S:10
 tests/inst/07-floating-point/uo2fo_orri_rf.S	2	value	0x3ff0000000000000	0x3FF0000000000000	tests/inst/07-floating-point/uo2fo_orri_rf.S:12
 tests/inst/07-floating-point/uo2fo_orri_rf.S	3	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/uo2fo_orri_rf.S:14
@@ -3118,6 +3123,7 @@ tests/inst/07-floating-point/uo2fo_orri_rf.S	13	value	0x43f0000000000000	0x43F00
 tests/inst/07-floating-point/uo2fo_orri_rf.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/uo2fo_orri_rf.S:36
 tests/inst/07-floating-point/uo2fo_orri_rf.S	15	value	0x4014000000000000	0x4014000000000000	tests/inst/07-floating-point/uo2fo_orri_rf.S:38
 tests/inst/07-floating-point/uo2fo_orri_rf.S	16	value	0x404f800000000000	0x404F800000000000	tests/inst/07-floating-point/uo2fo_orri_rf.S:40
+tests/inst/07-floating-point/uo2fo_orri_rf.S	17	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/uo2fo_orri_rf.S:42
 tests/inst/07-floating-point/uo2ft_orri_rf.S	1	value	0x0000000040400000	0x0000000040400000	tests/inst/07-floating-point/uo2ft_orri_rf.S:10
 tests/inst/07-floating-point/uo2ft_orri_rf.S	2	value	0x000000003f800000	0x000000003F800000	tests/inst/07-floating-point/uo2ft_orri_rf.S:12
 tests/inst/07-floating-point/uo2ft_orri_rf.S	3	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/uo2ft_orri_rf.S:14
@@ -3134,6 +3140,7 @@ tests/inst/07-floating-point/uo2ft_orri_rf.S	13	value	0x000000005f800000	0x00000
 tests/inst/07-floating-point/uo2ft_orri_rf.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/uo2ft_orri_rf.S:36
 tests/inst/07-floating-point/uo2ft_orri_rf.S	15	value	0x0000000040a00000	0x0000000040A00000	tests/inst/07-floating-point/uo2ft_orri_rf.S:38
 tests/inst/07-floating-point/uo2ft_orri_rf.S	16	value	0x00000000427c0000	0x00000000427C0000	tests/inst/07-floating-point/uo2ft_orri_rf.S:40
+tests/inst/07-floating-point/uo2ft_orri_rf.S	17	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/uo2ft_orri_rf.S:42
 tests/inst/07-floating-point/ut2fo_orri_rf.S	1	value	0x4008000000000000	0x4008000000000000	tests/inst/07-floating-point/ut2fo_orri_rf.S:10
 tests/inst/07-floating-point/ut2fo_orri_rf.S	2	value	0x3ff0000000000000	0x3FF0000000000000	tests/inst/07-floating-point/ut2fo_orri_rf.S:12
 tests/inst/07-floating-point/ut2fo_orri_rf.S	3	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/ut2fo_orri_rf.S:14
@@ -3144,6 +3151,7 @@ tests/inst/07-floating-point/ut2fo_orri_rf.S	7	value	0x0000000000000000	0x000000
 tests/inst/07-floating-point/ut2fo_orri_rf.S	8	value	0x41efffffffe00000	0x41EFFFFFFFE00000	tests/inst/07-floating-point/ut2fo_orri_rf.S:24
 tests/inst/07-floating-point/ut2fo_orri_rf.S	9	value	0x4014000000000000	0x4014000000000000	tests/inst/07-floating-point/ut2fo_orri_rf.S:26
 tests/inst/07-floating-point/ut2fo_orri_rf.S	10	value	0x404f800000000000	0x404F800000000000	tests/inst/07-floating-point/ut2fo_orri_rf.S:28
+tests/inst/07-floating-point/ut2fo_orri_rf.S	11	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/ut2fo_orri_rf.S:30
 tests/inst/07-floating-point/ut2ft_orri_rf.S	1	value	0x0000000040400000	0x0000000040400000	tests/inst/07-floating-point/ut2ft_orri_rf.S:10
 tests/inst/07-floating-point/ut2ft_orri_rf.S	2	value	0x000000003f800000	0x000000003F800000	tests/inst/07-floating-point/ut2ft_orri_rf.S:12
 tests/inst/07-floating-point/ut2ft_orri_rf.S	3	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/ut2ft_orri_rf.S:14
@@ -3160,6 +3168,7 @@ tests/inst/07-floating-point/ut2ft_orri_rf.S	13	value	0x000000004f800000	0x00000
 tests/inst/07-floating-point/ut2ft_orri_rf.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/ut2ft_orri_rf.S:36
 tests/inst/07-floating-point/ut2ft_orri_rf.S	15	value	0x0000000040a00000	0x0000000040A00000	tests/inst/07-floating-point/ut2ft_orri_rf.S:38
 tests/inst/07-floating-point/ut2ft_orri_rf.S	16	value	0x00000000427c0000	0x00000000427C0000	tests/inst/07-floating-point/ut2ft_orri_rf.S:40
+tests/inst/07-floating-point/ut2ft_orri_rf.S	17	value	0x0000000000000000	0x0000000000000000	tests/inst/07-floating-point/ut2ft_orri_rf.S:42
 tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	1	value	0x0000000000000003	0x0000000000000003	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S:15
 tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	2	value	0xffffffff80000000	0xFFFFFFFF80000000	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S:22
 tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	3	value	0x0000000000000003	0x0000000000000003	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S:25

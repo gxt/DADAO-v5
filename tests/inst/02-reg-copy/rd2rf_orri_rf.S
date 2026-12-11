@@ -93,15 +93,20 @@
 	__VERIFY_MEM       12, SCRATCH, 0, 0xAAAAAAAAAAAAAAAA
 	st.o	rf63, [rb29, 0]
 	__CHECK_MEM        12, SCRATCH, 0, 0x0123456789ABCDEF
+	@@ 源为 rd0（硬连零，读出 0）：目的 rf40 写入 0（旧值被覆盖，不是「未写」）
+	set.fo	rf40, 0xDEADBEEFCAFEF00D
+	rd2rf	{rf40:rf40}, {rd0:rd0}
+	st.o	rf40, [rb29, 0]
+	__CHECK_MEM        13, SCRATCH, 0, 0x0000000000000000
 
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 	@@ immu6=0 ⇒ ILLI（mreg_zero；汇编器拒绝该编码，故用原始字）
-	TEST_FAULT_ENC        13, ILLI, 0x40F410C0, rb3, TEST_DATA, rd19, 0x000
+	TEST_FAULT_ENC        14, ILLI, 0x40F410C0, rb3, TEST_DATA, rd19, 0x000
 	@@ 目的起始 + immu6 = 65 > 64 ⇒ ILLI（mreg_range_overflow）
-	TEST_FAULT_ENC        14, ILLI, 0x40F7F042, rb3, TEST_DATA, rd19, 0x000
+	TEST_FAULT_ENC        15, ILLI, 0x40F7F042, rb3, TEST_DATA, rd19, 0x000
 	@@ 源起始 + immu6 = 65 > 64 ⇒ ILLI（mreg_range_overflow）
-	TEST_FAULT_ENC        15, ILLI, 0x40F41FC2, rb3, TEST_DATA, rd19, 0x000
+	TEST_FAULT_ENC        16, ILLI, 0x40F41FC2, rb3, TEST_DATA, rd19, 0x000
 
 	__TEST_SECTIONS

@@ -1392,9 +1392,9 @@ asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	__CHECK_RD          9, rd61, 0xAAAAAA
 asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	__CHECK_RD         10, rd6, 0x000000000000FFFF	1
 asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	__CHECK_RD         11, rd31, 0x0123456789ABCDEF	1
 asm	tests/inst/02-reg-copy/rd2rd_orri_rd.S	__CHECK_RD         12, rd63, 0xC0DE0000000000BE	1
-asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	TEST_FAULT_ENC        13, ILLI, 0x40F410C0, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	TEST_FAULT_ENC        14, ILLI, 0x40F7F042, rb3, TEST_DATA, rd19, 0x000	1
-asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	TEST_FAULT_ENC        15, ILLI, 0x40F41FC2, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	TEST_FAULT_ENC        14, ILLI, 0x40F410C0, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	TEST_FAULT_ENC        15, ILLI, 0x40F7F042, rb3, TEST_DATA, rd19, 0x000	1
+asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	TEST_FAULT_ENC        16, ILLI, 0x40F41FC2, rb3, TEST_DATA, rd19, 0x000	1
 asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	TEST_MOV1           1, rd2rf, rf63, rd62, 0x0123456789ABCDEF	1
 asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	TEST_MOV1           3, rd2rf, rf10, rd5, 0x1111111111111111	1
 asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	TEST_MOV1          11, rd2rf, rf5, rd5, 0x000000000000FFFF	1
@@ -1407,6 +1407,7 @@ asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	__CHECK_MEM         8, SCRATCH, 0, 0x
 asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	__CHECK_MEM         9, SCRATCH, 0, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	__CHECK_MEM        10, SCRATCH, 0, 0x00000000FFFFFFFF	1
 asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	__CHECK_MEM        12, SCRATCH, 0, 0x0123456789ABCDEF	1
+asm	tests/inst/02-reg-copy/rd2rf_orri_rf.S	__CHECK_MEM        13, SCRATCH, 0, 0x0000000000000000	1
 asm	tests/inst/02-reg-copy/rf2rd_orri_rf.S	TEST_FAULT_ENC        12, ILLI, 0x40F80041, rb3, TEST_DATA, rd19, 0x000	1
 asm	tests/inst/02-reg-copy/rf2rd_orri_rf.S	TEST_FAULT_ENC        13, ILLI, 0x40F810C0, rb3, TEST_DATA, rd19, 0x000	1
 asm	tests/inst/02-reg-copy/rf2rd_orri_rf.S	TEST_FAULT_ENC        14, ILLI, 0x40FBF042, rb3, TEST_DATA, rd19, 0x000	1
@@ -3456,9 +3457,9 @@ asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FP3	8, ft, ftsub, rf5, rf6
 asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FP3	9, ft, ftsub, rf5, rf6, 0x000000007FC00000, rf7, 0x000000003F800000, 0, 0x000000007FC00000, 0x00	1
 asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FPENC	1, ft, 0x44445187, rf5, rf6, 0x000000003FC00000, rf7, 0x0000000040100000, 0x00000000BF400000, 0x00	1
 asm	tests/inst/07-floating-point/ftsub_orrr_rf.S	TEST_FPENC	2, ft, 0x4447FFBD, rf63, rf62, 0x000000003F800000, rf61, 0x000000003F800000, 0x0000000000000000, 0x00	1
-asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FAULT_FP	18, ILLI, 0x44F40181	1
-asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FAULT_FP	19, ILLI, 0x44F45180	1
-asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FAULT_FP	20, ILLI, 0x44F45183	1
+asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FAULT_FP	19, ILLI, 0x44F40181	1
+asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FAULT_FP	20, ILLI, 0x44F45180	1
+asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FAULT_FP	21, ILLI, 0x44F45183	1
 asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_ENC_RF	1, fo, 0x44F45181, rf5, rd6, 0x0000000000000003, 0x4008000000000000, 0x00	1
 asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_ENC_RF	2, fo, 0x44F7FF81, rf63, rd62, 0x0000000000000001, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_I2F	10, fo, io2fo, rf5, rd6, 0x0020000000000001, 0x02, 0, 0x4340000000000001, 0x10	1
@@ -3469,6 +3470,7 @@ asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_I2F	14, fo, io2fo, r
 asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_I2F	15, fo, io2fo, rf5, rd6, 0x0000000000000000, 0x20, 3, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_I2F	16, fo, io2fo, rf6, rd6, 0x0000000000000005, 0x01, 0, 0x4014000000000000, 0x00	1
 asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_I2F	17, fo, io2fo, rf63, rd63, 0x000000000000003F, 0x01, 0, 0x404F800000000000, 0x00	1
+asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_I2F	18, fo, io2fo, rf5, rd0, 0x0000000000000000, 0x01, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_I2F	3, fo, io2fo, rf5, rd6, 0x0000000000000000, 0x01, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_I2F	4, fo, io2fo, rf5, rd6, 0x0000000000000001, 0x01, 0, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_I2F	5, fo, io2fo, rf5, rd6, 0x0000000000100000, 0x01, 0, 0x4130000000000000, 0x00	1
@@ -3476,9 +3478,9 @@ asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_I2F	6, fo, io2fo, rf
 asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_I2F	7, fo, io2fo, rf5, rd6, 0x0020000000000001, 0x04, 0, 0x4340000000000000, 0x10	1
 asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_I2F	8, fo, io2fo, rf5, rd6, 0x0020000000000001, 0x08, 0, 0x4340000000000001, 0x10	1
 asm	tests/inst/07-floating-point/io2fo_orri_rf.S	TEST_FPCVT_I2F	9, fo, io2fo, rf5, rd6, 0x0020000000000001, 0x10, 0, 0x4340000000000000, 0x10	1
-asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FAULT_FP	18, ILLI, 0x44D40181	1
-asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FAULT_FP	19, ILLI, 0x44D45180	1
-asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FAULT_FP	20, ILLI, 0x44D45183	1
+asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FAULT_FP	19, ILLI, 0x44D40181	1
+asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FAULT_FP	20, ILLI, 0x44D45180	1
+asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FAULT_FP	21, ILLI, 0x44D45183	1
 asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_ENC_RF	1, ft, 0x44D45181, rf5, rd6, 0x0000000000000003, 0x0000000040400000, 0x00	1
 asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_ENC_RF	2, ft, 0x44D7FF81, rf63, rd62, 0x0000000000000001, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_I2F	10, ft, io2ft, rf5, rd6, 0x0000000001000001, 0x02, 0, 0x000000004B800001, 0x10	1
@@ -3489,6 +3491,7 @@ asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_I2F	14, ft, io2ft, r
 asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_I2F	15, ft, io2ft, rf5, rd6, 0x0000000000000000, 0x20, 3, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_I2F	16, ft, io2ft, rf6, rd6, 0x0000000000000005, 0x01, 0, 0x0000000040A00000, 0x00	1
 asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_I2F	17, ft, io2ft, rf63, rd63, 0x000000000000003F, 0x01, 0, 0x00000000427C0000, 0x00	1
+asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_I2F	18, ft, io2ft, rf5, rd0, 0x0000000000000000, 0x01, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_I2F	3, ft, io2ft, rf5, rd6, 0x0000000000000000, 0x01, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_I2F	4, ft, io2ft, rf5, rd6, 0x0000000000000001, 0x01, 0, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_I2F	5, ft, io2ft, rf5, rd6, 0x0000000000100000, 0x01, 0, 0x0000000049800000, 0x00	1
@@ -3496,12 +3499,13 @@ asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_I2F	6, ft, io2ft, rf
 asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_I2F	7, ft, io2ft, rf5, rd6, 0x0000000001000001, 0x04, 0, 0x000000004B800000, 0x10	1
 asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_I2F	8, ft, io2ft, rf5, rd6, 0x0000000001000001, 0x08, 0, 0x000000004B800001, 0x10	1
 asm	tests/inst/07-floating-point/io2ft_orri_rf.S	TEST_FPCVT_I2F	9, ft, io2ft, rf5, rd6, 0x0000000001000001, 0x10, 0, 0x000000004B800000, 0x10	1
-asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FAULT_FP	11, ILLI, 0x44F00180	1
-asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FAULT_FP	12, ILLI, 0x44F05181	1
-asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FAULT_FP	13, ILLI, 0x44F051A0	1
+asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FAULT_FP	12, ILLI, 0x44F00180	1
+asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FAULT_FP	13, ILLI, 0x44F05181	1
+asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FAULT_FP	14, ILLI, 0x44F051A0	1
 asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FPCVT_ENC_RF	1, fo, 0x44F05180, rf5, rd6, 0x0000000000000003, 0x4008000000000000, 0x00	1
 asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FPCVT_ENC_RF	2, fo, 0x44F3FF80, rf63, rd62, 0x0000000000000001, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FPCVT_I2F	10, fo, it2fo, rf63, rd63, 0x000000000000003F, 0x00, 0, 0x404F800000000000, 0x00	1
+asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FPCVT_I2F	11, fo, it2fo, rf5, rd0, 0x0000000000000000, 0x00, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FPCVT_I2F	3, fo, it2fo, rf5, rd6, 0x0000000000000000, 0x00, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FPCVT_I2F	4, fo, it2fo, rf5, rd6, 0x0000000000000001, 0x00, 0, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FPCVT_I2F	5, fo, it2fo, rf5, rd6, 0x0000000000100000, 0x00, 0, 0x4130000000000000, 0x00	1
@@ -3509,9 +3513,9 @@ asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FPCVT_I2F	6, fo, it2fo, rf
 asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FPCVT_I2F	7, fo, it2fo, rf5, rd6, 0xFFFFFFFF80000000, 0x00, 0, 0xC1E0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FPCVT_I2F	8, fo, it2fo, rf5, rd6, 0x000000007FFFFFFF, 0x00, 2, 0x41DFFFFFFFC00000, 0x00	1
 asm	tests/inst/07-floating-point/it2fo_orri_rf.S	TEST_FPCVT_I2F	9, fo, it2fo, rf6, rd6, 0x0000000000000005, 0x00, 0, 0x4014000000000000, 0x00	1
-asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FAULT_FP	18, ILLI, 0x44D00181	1
-asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FAULT_FP	19, ILLI, 0x44D05180	1
-asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FAULT_FP	20, ILLI, 0x44D05183	1
+asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FAULT_FP	19, ILLI, 0x44D00181	1
+asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FAULT_FP	20, ILLI, 0x44D05180	1
+asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FAULT_FP	21, ILLI, 0x44D05183	1
 asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_ENC_RF	1, ft, 0x44D05181, rf5, rd6, 0x0000000000000003, 0x0000000040400000, 0x00	1
 asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_ENC_RF	2, ft, 0x44D3FF81, rf63, rd62, 0x0000000000000001, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_I2F	10, ft, it2ft, rf5, rd6, 0x0000000001000001, 0x02, 0, 0x000000004B800001, 0x10	1
@@ -3522,6 +3526,7 @@ asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_I2F	14, ft, it2ft, r
 asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_I2F	15, ft, it2ft, rf5, rd6, 0x0000000000000000, 0x20, 3, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_I2F	16, ft, it2ft, rf6, rd6, 0x0000000000000005, 0x01, 0, 0x0000000040A00000, 0x00	1
 asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_I2F	17, ft, it2ft, rf63, rd63, 0x000000000000003F, 0x01, 0, 0x00000000427C0000, 0x00	1
+asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_I2F	18, ft, it2ft, rf5, rd0, 0x0000000000000000, 0x01, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_I2F	3, ft, it2ft, rf5, rd6, 0x0000000000000000, 0x01, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_I2F	4, ft, it2ft, rf5, rd6, 0x0000000000000001, 0x01, 0, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_I2F	5, ft, it2ft, rf5, rd6, 0x0000000000100000, 0x01, 0, 0x0000000049800000, 0x00	1
@@ -3529,9 +3534,9 @@ asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_I2F	6, ft, it2ft, rf
 asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_I2F	7, ft, it2ft, rf5, rd6, 0x0000000001000001, 0x04, 0, 0x000000004B800000, 0x10	1
 asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_I2F	8, ft, it2ft, rf5, rd6, 0x0000000001000001, 0x08, 0, 0x000000004B800001, 0x10	1
 asm	tests/inst/07-floating-point/it2ft_orri_rf.S	TEST_FPCVT_I2F	9, ft, it2ft, rf5, rd6, 0x0000000001000001, 0x10, 0, 0x000000004B800000, 0x10	1
-asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FAULT_FP	17, ILLI, 0x44FC0181	1
-asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FAULT_FP	18, ILLI, 0x44FC5180	1
-asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FAULT_FP	19, ILLI, 0x44FC5183	1
+asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FAULT_FP	18, ILLI, 0x44FC0181	1
+asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FAULT_FP	19, ILLI, 0x44FC5180	1
+asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FAULT_FP	20, ILLI, 0x44FC5183	1
 asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_ENC_RF	1, fo, 0x44FC5181, rf5, rd6, 0x0000000000000003, 0x4008000000000000, 0x00	1
 asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_ENC_RF	2, fo, 0x44FFFF81, rf63, rd62, 0x0000000000000001, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_I2F	10, fo, uo2fo, rf5, rd6, 0x0020000000000001, 0x02, 0, 0x4340000000000001, 0x10	1
@@ -3541,6 +3546,7 @@ asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_I2F	13, fo, uo2fo, r
 asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_I2F	14, fo, uo2fo, rf5, rd6, 0x0000000000000000, 0x20, 3, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_I2F	15, fo, uo2fo, rf6, rd6, 0x0000000000000005, 0x01, 0, 0x4014000000000000, 0x00	1
 asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_I2F	16, fo, uo2fo, rf63, rd63, 0x000000000000003F, 0x01, 0, 0x404F800000000000, 0x00	1
+asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_I2F	17, fo, uo2fo, rf5, rd0, 0x0000000000000000, 0x01, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_I2F	3, fo, uo2fo, rf5, rd6, 0x0000000000000000, 0x01, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_I2F	4, fo, uo2fo, rf5, rd6, 0x0000000000000001, 0x01, 0, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_I2F	5, fo, uo2fo, rf5, rd6, 0x0000000000100000, 0x01, 0, 0x4130000000000000, 0x00	1
@@ -3548,9 +3554,9 @@ asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_I2F	6, fo, uo2fo, rf
 asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_I2F	7, fo, uo2fo, rf5, rd6, 0x0020000000000001, 0x04, 0, 0x4340000000000000, 0x10	1
 asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_I2F	8, fo, uo2fo, rf5, rd6, 0x0020000000000001, 0x08, 0, 0x4340000000000001, 0x10	1
 asm	tests/inst/07-floating-point/uo2fo_orri_rf.S	TEST_FPCVT_I2F	9, fo, uo2fo, rf5, rd6, 0x0020000000000001, 0x10, 0, 0x4340000000000000, 0x10	1
-asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FAULT_FP	17, ILLI, 0x44DC0181	1
-asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FAULT_FP	18, ILLI, 0x44DC5180	1
-asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FAULT_FP	19, ILLI, 0x44DC5183	1
+asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FAULT_FP	18, ILLI, 0x44DC0181	1
+asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FAULT_FP	19, ILLI, 0x44DC5180	1
+asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FAULT_FP	20, ILLI, 0x44DC5183	1
 asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_ENC_RF	1, ft, 0x44DC5181, rf5, rd6, 0x0000000000000003, 0x0000000040400000, 0x00	1
 asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_ENC_RF	2, ft, 0x44DFFF81, rf63, rd62, 0x0000000000000001, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_I2F	10, ft, uo2ft, rf5, rd6, 0x0000000001000001, 0x02, 0, 0x000000004B800001, 0x10	1
@@ -3560,6 +3566,7 @@ asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_I2F	13, ft, uo2ft, r
 asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_I2F	14, ft, uo2ft, rf5, rd6, 0x0000000000000000, 0x20, 3, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_I2F	15, ft, uo2ft, rf6, rd6, 0x0000000000000005, 0x01, 0, 0x0000000040A00000, 0x00	1
 asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_I2F	16, ft, uo2ft, rf63, rd63, 0x000000000000003F, 0x01, 0, 0x00000000427C0000, 0x00	1
+asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_I2F	17, ft, uo2ft, rf5, rd0, 0x0000000000000000, 0x01, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_I2F	3, ft, uo2ft, rf5, rd6, 0x0000000000000000, 0x01, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_I2F	4, ft, uo2ft, rf5, rd6, 0x0000000000000001, 0x01, 0, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_I2F	5, ft, uo2ft, rf5, rd6, 0x0000000000100000, 0x01, 0, 0x0000000049800000, 0x00	1
@@ -3567,12 +3574,13 @@ asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_I2F	6, ft, uo2ft, rf
 asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_I2F	7, ft, uo2ft, rf5, rd6, 0x0000000001000001, 0x04, 0, 0x000000004B800000, 0x10	1
 asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_I2F	8, ft, uo2ft, rf5, rd6, 0x0000000001000001, 0x08, 0, 0x000000004B800001, 0x10	1
 asm	tests/inst/07-floating-point/uo2ft_orri_rf.S	TEST_FPCVT_I2F	9, ft, uo2ft, rf5, rd6, 0x0000000001000001, 0x10, 0, 0x000000004B800000, 0x10	1
-asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FAULT_FP	11, ILLI, 0x44F80180	1
-asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FAULT_FP	12, ILLI, 0x44F85181	1
-asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FAULT_FP	13, ILLI, 0x44F851A0	1
+asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FAULT_FP	12, ILLI, 0x44F80180	1
+asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FAULT_FP	13, ILLI, 0x44F85181	1
+asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FAULT_FP	14, ILLI, 0x44F851A0	1
 asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FPCVT_ENC_RF	1, fo, 0x44F85180, rf5, rd6, 0x0000000000000003, 0x4008000000000000, 0x00	1
 asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FPCVT_ENC_RF	2, fo, 0x44FBFF80, rf63, rd62, 0x0000000000000001, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FPCVT_I2F	10, fo, ut2fo, rf63, rd63, 0x000000000000003F, 0x00, 0, 0x404F800000000000, 0x00	1
+asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FPCVT_I2F	11, fo, ut2fo, rf5, rd0, 0x0000000000000000, 0x00, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FPCVT_I2F	3, fo, ut2fo, rf5, rd6, 0x0000000000000000, 0x00, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FPCVT_I2F	4, fo, ut2fo, rf5, rd6, 0x0000000000000001, 0x00, 0, 0x3FF0000000000000, 0x00	1
 asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FPCVT_I2F	5, fo, ut2fo, rf5, rd6, 0x0000000000100000, 0x00, 0, 0x4130000000000000, 0x00	1
@@ -3580,9 +3588,9 @@ asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FPCVT_I2F	6, fo, ut2fo, rf
 asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FPCVT_I2F	7, fo, ut2fo, rf5, rd6, 0x0000000000000000, 0x00, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FPCVT_I2F	8, fo, ut2fo, rf5, rd6, 0x00000000FFFFFFFF, 0x00, 2, 0x41EFFFFFFFE00000, 0x00	1
 asm	tests/inst/07-floating-point/ut2fo_orri_rf.S	TEST_FPCVT_I2F	9, fo, ut2fo, rf6, rd6, 0x0000000000000005, 0x00, 0, 0x4014000000000000, 0x00	1
-asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FAULT_FP	17, ILLI, 0x44D80181	1
-asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FAULT_FP	18, ILLI, 0x44D85180	1
-asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FAULT_FP	19, ILLI, 0x44D85183	1
+asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FAULT_FP	18, ILLI, 0x44D80181	1
+asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FAULT_FP	19, ILLI, 0x44D85180	1
+asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FAULT_FP	20, ILLI, 0x44D85183	1
 asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FPCVT_ENC_RF	1, ft, 0x44D85181, rf5, rd6, 0x0000000000000003, 0x0000000040400000, 0x00	1
 asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FPCVT_ENC_RF	2, ft, 0x44DBFF81, rf63, rd62, 0x0000000000000001, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FPCVT_I2F	10, ft, ut2ft, rf5, rd6, 0x0000000001000001, 0x02, 0, 0x000000004B800001, 0x10	1
@@ -3592,6 +3600,7 @@ asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FPCVT_I2F	13, ft, ut2ft, r
 asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FPCVT_I2F	14, ft, ut2ft, rf5, rd6, 0x0000000000000000, 0x20, 3, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FPCVT_I2F	15, ft, ut2ft, rf6, rd6, 0x0000000000000005, 0x01, 0, 0x0000000040A00000, 0x00	1
 asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FPCVT_I2F	16, ft, ut2ft, rf63, rd63, 0x000000000000003F, 0x01, 0, 0x00000000427C0000, 0x00	1
+asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FPCVT_I2F	17, ft, ut2ft, rf5, rd0, 0x0000000000000000, 0x01, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FPCVT_I2F	3, ft, ut2ft, rf5, rd6, 0x0000000000000000, 0x01, 0, 0x0000000000000000, 0x00	1
 asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FPCVT_I2F	4, ft, ut2ft, rf5, rd6, 0x0000000000000001, 0x01, 0, 0x000000003F800000, 0x00	1
 asm	tests/inst/07-floating-point/ut2ft_orri_rf.S	TEST_FPCVT_I2F	5, ft, ut2ft, rf5, rd6, 0x0000000000100000, 0x01, 0, 0x0000000049800000, 0x00	1

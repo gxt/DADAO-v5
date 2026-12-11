@@ -38,12 +38,14 @@
 	TEST_FPCVT_I2F	15, ft, uo2ft, rf6, rd6, 0x0000000000000005, 0x01, 0, 0x0000000040A00000, 0x00
 	@@ 窗口顶端同号（rf63 ← rd63）
 	TEST_FPCVT_I2F	16, ft, uo2ft, rf63, rd63, 0x000000000000003F, 0x01, 0, 0x00000000427C0000, 0x00
+	@@ 源为 rd0（硬连零，读出 0）：0 → +0（精确，不置标志；宏内跳过对 rd0 的装载）
+	TEST_FPCVT_I2F	17, ft, uo2ft, rf5, rd0, 0x0000000000000000, 0x01, 0, 0x0000000000000000, 0x00
 	@@ legality：目的 rf0 ⇒ ILLI（dst_rf0）
-	TEST_FAULT_FP	17, ILLI, 0x44DC0181
+	TEST_FAULT_FP	18, ILLI, 0x44DC0181
 	@@ legality：immu6=0 非六档 ⇒ ILLI（encode_onehot）
-	TEST_FAULT_FP	18, ILLI, 0x44DC5180
+	TEST_FAULT_FP	19, ILLI, 0x44DC5180
 	@@ legality：immu6=0x03 非 one-hot ⇒ ILLI（encode_onehot）
-	TEST_FAULT_FP	19, ILLI, 0x44DC5183
+	TEST_FAULT_FP	20, ILLI, 0x44DC5183
 
 	__TEST_END
 

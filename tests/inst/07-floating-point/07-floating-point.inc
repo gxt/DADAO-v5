@@ -221,10 +221,13 @@ __fpchk_\@:
 	__FP_CHECK_RD \pt, \dst, \exp, \flags
 .endm
 
-@@ 整数→浮点：源值经 `set.rd` 装 rd（不经浮点运算指令）
+@@ 整数→浮点：源值经 `set.rd` 装 rd（不经浮点运算指令）；源为 rd0（硬连零）时跳过装载
+@@ （写 rd0 会触发 ILLI，与 `TEST_AR_*` / `__FP_RD2` 的既有守卫同口径）
 .macro TEST_FPCVT_I2F pt, w, mnem, dst, src, sval, cvt, rfm, exp, flags
 	__FP_ENV \rfm
+	.ifnc	\src, rd0
 	set.rd	\src, \sval
+	.endif
 	\mnem	\dst, \src, \cvt
 	__FP_CHECK \pt, \w, \dst, \exp, \flags
 .endm
