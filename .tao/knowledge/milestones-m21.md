@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m21-testcases-013 | 3–4 h | fuzz 覆盖/收敛报表（每 op/每规则/收缩长度） |
 | m21-testcases-014 | 3–4 h | fuzz gem5 腿（IDL↔gem5） |
 | m21-testcases-015 | 4–6 h | fuzz RTL 腿（IDL↔RTL） |
 | m21-chipyard-036 | 16–24 h | wuqing ID 译码/操作数选择第二拍（`idSecondCycle`）：全族 +1 并重标 |
@@ -31,6 +30,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-testcases-013 | 2026-12-12 00:17 | 3–4 h | fuzz 覆盖/收敛报表（每 op/每规则/收缩长度） |
 | m21-chipyard-035 | 2026-12-11 23:06 | 6–8 h | wuqing cfx/例外判权移出 ID 的 CE：不动拍数 |
 
 ## 已验证
