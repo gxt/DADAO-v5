@@ -24,6 +24,7 @@
 | 项目总览 / 里程碑 / 版本号 | 根 `README.md` |
 | 当前进度 / 任务台账（待开始·进行中·已验证） / 裁定 | `.tao/knowledge/milestones-m21.md`–`milestones-m23.md`（活册）；M18 及以前已归档（`.tao/archive/M18/`…`M11/`） |
 | M18 归档 / 回顾 / 关闭 issue（Linux 测试集 + K6） | `.tao/archive/M18/`（`README.md` / `m18-retrospective.md` / `issues-closed.md`） |
+| M19 归档 / 回顾 / 关闭 issue（FPGA-Tiny 上板 + 周期/资源实测） | `.tao/archive/M19/`（`README.md` / `m19-retrospective.md` / `issues-closed.md`） |
 | M20 归档 / 回顾 / 关闭 issue（引擎缺陷收口 + 7 节点 longrace + 同源寄存器用例） | `.tao/archive/M20/`（`README.md` / `m20-retrospective.md` / `issues-closed.md`） |
 | M17 归档 / 回顾 / 关闭 issue（IDL 可执行参考模型 + 四方差分，golden = IDL） | `.tao/archive/M17/`（`README.md` / `m17-retrospective.md` / `issues-closed.md`） |
 | M16 归档 / 回顾 / 关闭 issue（gem5 Timing + chipyard wuming + `tests/arch` 三方载体） | `.tao/archive/M16/`（`README.md` / `m16-retrospective.md` / `issues-closed.md`） |

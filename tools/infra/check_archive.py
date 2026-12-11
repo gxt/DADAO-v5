@@ -348,6 +348,29 @@ def _check_issues(mdir: Path, add) -> None:
                       "issues 快照空壳：既无 `ISS-<数字>` 也无计数表"))
 
 
+def _check_root_pointers(root: Path, names: list[str], add) -> None:
+    """归档里程碑必须在仓库根 README 与 MEMORY 留下指针（流程门控）。
+
+    用户 2026-12-11：M20 归档后根 README 未更新（不止一次）。归档判据里的
+    「README 里程碑表行 + 章节」「MEMORY 归档导航」必须机械可判，否则只能靠
+    主会话记忆。缺少任一指针 => 违规。
+    """
+    readme = root / "README.md"
+    mem = root / ".tao" / "knowledge" / "MEMORY.md"
+    rtext = _read(readme) if readme.is_file() else ""
+    mtext = _read(mem) if mem.is_file() else ""
+    for name in names:
+        num = name[1:]
+        if not re.search(r"^\|\s*%s\s*\|" % name, rtext, re.M):
+            add(Violation(("*", "root", "readme"), f"README 缺 {name} 里程碑表行"))
+        if not re.search(r"^###\s*%s\s*[（(]" % name, rtext, re.M):
+            add(Violation(("*", "root", "readme"), f"README 缺 {name} 章节（### {name}（…））"))
+        # MEMORY 的「入口指针」归档导航约定自 M19 归档开始执行；更早的
+        # 里程碑只由「M10 及以前 / M11…」的汇总行覆盖，按规范不追溯补行。
+        if int(num) >= 19 and f".tao/archive/{name}/" not in mtext:
+            add(Violation(("*", "root", "memory"), f"MEMORY 缺 {name} 归档导航（.tao/archive/{name}/）"))
+
+
 def _milestone_dirs(root: Path, add) -> list[Path]:
     adir = root / ARCHIVE_REL
     if not adir.is_dir():
@@ -366,7 +389,9 @@ def audit(root: Path) -> AuditResult:
     def add(v: Violation) -> None:
         res.real.append(v)
 
-    for mdir in _milestone_dirs(root, add):
+    mdirs = _milestone_dirs(root, add)
+    _check_root_pointers(root, [d.name for d in mdirs], add)
+    for mdir in mdirs:
         mnum = int(mdir.name[1:])
         res.milestones.append(mdir.name)
 
@@ -557,7 +582,15 @@ def _build_historical(base: Path, name: str,
 
 def _build_baseline(root: Path) -> None:
     _build_milestone(root, "M9")
+    _build_milestone(root, "M19", flow_id="INFRA-002t",
+                     task_name="INFRA-002t-示例任务.md")
     _build_historical(root, "M6")
+    _write(root / "README.md", "# 示例仓库\n\n"
+           "| M6 | 示例 |\n| M9 | 示例 |\n| M19 | 示例 |\n\n"
+           "### M6（示例）\n\n### M9（示例）\n\n### M19（示例）\n")
+    _write(root / ".tao" / "knowledge" / "MEMORY.md",
+           "| M6 归档 | `.tao/archive/M6/` |\n| M9 归档 | `.tao/archive/M9/` |\n"
+           "| M19 归档 | `.tao/archive/M19/` |\n")
 
 
 def _mutate_copy(src: Path, dst: Path) -> None:
@@ -643,6 +676,15 @@ def self_test() -> int:
         inject(13, "根级核验册",
                lambda m: _write(m / "INTEG-999m-核验.md", "# m\n"),
                {("M9", "rootfile", "INTEG-999m-核验.md")})
+        inject(14, "根 README 缺里程碑行",
+               lambda m: _write(m.parents[2] / "README.md",
+                                _read(m.parents[2] / "README.md").replace("| M9 | 示例 |\n", "")),
+               {("*", "root", "readme")})
+        inject(15, "MEMORY 缺归档导航",
+               lambda m: _write(m.parents[2] / ".tao" / "knowledge" / "MEMORY.md",
+                                _read(m.parents[2] / ".tao" / "knowledge" / "MEMORY.md").replace(
+                                    "| M19 归档 | `.tao/archive/M19/` |\n", "")),
+               {("*", "root", "memory")})
     finally:
         shutil.rmtree(base, ignore_errors=True)
 
