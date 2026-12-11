@@ -100,6 +100,6 @@
 **非阻断 finding（供 architect 收尾处置）**
 - N1：任务书验收 1 字面「排除 `.tao/archive/**` 即 0 命中」与「ADR 决策正文/历史任务书不改」互斥；engineer 取「`.tao/` 全排除 + changelog 历史」并在完成区披露，本次审查同口径，建议收尾把该句措辞改齐。
 - N2：`check_k6.py`/`check_userland.py` 默认 scratch 指向别的任务目录（`/tmp/opencode/m18-linux-003`、`/tmp/opencode/m23-integ-001`），系本任务 diff 未触碰的既有代码，记账不返工。
-- N3：`check-linux-k6` 会写共享 `.work/build/linux`；本次重跑时 `ps` 实测无并行 linux 构建写者（并行仅 m22-fpga-003 / m22-testcases-006 的 chipyard/qemu 评测），记录备查。
+- N3：`check-linux-k6` 会写共享 `.work/build/linux`；本次重跑时 `ps` 实测无并行 linux 构建写者（并行仅 m21-fpga-001 / m22-testcases-006 的 chipyard/qemu 评测），记录备查。
 
 **判决：Accepted**（验收命令块在我本人重跑下全部通过，硬约束无违反）

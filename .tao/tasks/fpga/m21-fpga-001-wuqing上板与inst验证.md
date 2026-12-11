@@ -1,7 +1,7 @@
-# m22-fpga-003: wuqing 上板 + tests/inst
+# m21-fpga-001: wuqing 上板 + tests/inst
 
 **模块**：fpga
-**项目里程碑**：M22
+**项目里程碑**：M21
 **依赖**：`m21-chipyard-032`（`WuqingTinyFPGAConfig` + 50 MHz bit，已验证）、`m22-fpga-001`（Vast FPGA 平台铺路 + TSI/装载链）、`m22-testcases-002..005`（`board_cfx_run` 通用入口）
 **可并行分片**：否（单板壳 + 串口批跑）
 **预估**：8–16 h（粗估；烧录 + 串口批跑）

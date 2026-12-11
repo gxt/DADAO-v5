@@ -48,7 +48,7 @@
   status: open
   title: >-
     【P2】SE syscall 缺口：`ppoll`(73)、`linkat`(37) 未实现（minor/atomic 同）。
-    跟进：`m22-gem5-001`。
+    跟进：`m21-gem5-016`。
 
 - id: ISS-m21-006
   scope:
@@ -56,7 +56,7 @@
   milestone: M21
   status: open
   title: >-
-    【P2】`vfork` 触 `mem_pool.cc:100` 默认 256 MiB OOM。跟进：`m22-gem5-002`。
+    【P2】`vfork` 触 `mem_pool.cc:100` 默认 256 MiB OOM。跟进：`m21-gem5-017`。
 
 - id: ISS-m21-007
   scope:

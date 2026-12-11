@@ -1,7 +1,7 @@
-# m22-gem5-001: SE `ppoll`/`pselect6` + `linkat`
+# m21-gem5-016: SE `ppoll`/`pselect6` + `linkat`
 
 **模块**：gem5
-**项目里程碑**：M22
+**项目里程碑**：M21
 **依赖**：无（基于 M21 gem5 SE 基线；`m21-gem5-013` 的 SE MALIGN 已合入）
 **可并行分片**：否（`se_workload.cc` 单写者）
 **预估**：6–10 h（粗估）

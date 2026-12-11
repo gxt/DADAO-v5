@@ -31,6 +31,9 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-fpga-001 | 2026-12-11 16:05 | wuqing 上板 + tests/inst：板上 275/275、01 册 38/38；板锁下沉 |
+| m21-gem5-017 | 2026-12-11 13:40 | SE fork/exec 内存模型：vfork 85s OOM → 2s；execmem 8 轮；331/0 |
+| m21-gem5-016 | 2026-12-11 11:05 | SE ppoll/pselect6 + linkat：libc 330/0；三引擎探针 31 行一致 |
 | m21-chipyard-032 | 2026-12-11 08:23 | wuqing 周期标定 + 50/100 MHz：S12–S18；50 MHz WNS +0.645；比值中位 0.558 |
 | m21-chipyard-031 | 2026-12-11 04:50 | wuqing 功能对拍：275/275、01 册 38/38、trace 40/40；修 ⑱–㉚ |
 | m21-chipyard-030 | 2026-12-10 22:54 | wuqing FPU + 多周期 scoreboard：189/0、176 定向；seq 32 位回绕 |

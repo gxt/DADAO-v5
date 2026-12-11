@@ -446,7 +446,7 @@
   - 摘要：**周期标定 / 时序实测的测量面**（不改功能语义）：`DadaoConfigs` 新增 `WuqingTinyFPGAConfig`（`WithDadaoFPGA50MHz` + UART-TSI + `WuqingTinyConfig`，与 `WumingTinyFPGAConfig` 同形）作为 50/100 MHz 综合与资源载荷；`WuqingCore` 的 `traceField` 通道新增 `trace-ex`（EX 入口 `cycle=`，与 wuming 的 `exec … cycle=` 观测点同义）并给 `trace-wr` 补 `cycle=`（结果可见拍），用于 S12–S18 的实测标定。两者只在 `traceField=true`（`WuqingTinyTraceConfig`）下存在，生产/FPGA 配置为 false；`cycle` 仍是 report-only、不进字段比对（`idl/docs/trace-format.md §4`）。
   - 执行者：engineer
 
-- **2026-12-11 `m22-fpga-003`**
+- **2026-12-11 `m21-fpga-001`**
   - 摘要：**恢复 `m22-fpga-002` 合入时丢失的 wuqing 配置块（无语义改动）**。`c67f1fa85` 的 squash 合入把 `DadaoConfigs.scala.patch` 中 `m21-chipyard-031/032` 的 `WuqingTinyBaseConfig`/`WuqingTinyTraceConfig`/`WuqingTinyFPGAConfig` 与 `traceField` 参数一并删回 031 前形态，导致当前 master 无法生成 `WuqingTinyFPGAConfig`（wuqing 上板 bit 不可重建）。按 `m21-chipyard-032` 原文恢复该段（注释与类体逐字节相同），其余 `m22-fpga-002` 的 Vast/`withPaRam = true` 改动保留；wuqing Tiny 的 RTL/参数未改，032 的 50 MHz bit 继续有效。
   - 执行者：engineer
 

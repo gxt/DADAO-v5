@@ -41,10 +41,7 @@
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
 | m22-testcases-006 | 2026-12-11 16:21 | cfx4 ptw：RTL 22 case 两平台、板上 32 槽签名 256B 逐字节 + DMA 播种页表 + TLB/A-D/PTWFAULT |
-| m22-fpga-003 | 2026-12-11 16:05 | wuqing 上板 + tests/inst：板上 275/275、01 册 38/38；板锁下沉 |
 | m22-fpga-002 | 2026-12-11 14:07 | Vast DDR3/MIG：50M WNS +0.177、LUT 166k/BRAM 257；板上 PA 读写 0 差异 + pmem DMA 双向 + 越界拒绝 |
-| m22-gem5-002 | 2026-12-11 13:40 | SE fork/exec 内存模型：vfork 85s OOM → 2s；execmem 8 轮；331/0 |
-| m22-gem5-001 | 2026-12-11 11:05 | SE ppoll/pselect6 + linkat：libc 330/0；三引擎探针 31 行一致 |
 | m22-chipyard-002 | 2026-12-10 22:33 | Vast ExtMem+SimDRAM：MEM_AXI4/TLToAXI4、+loadmem_be 大端装载、PA 越界拒绝；Tiny 不变 |
 | m22-infra-001 | 2026-12-10 20:42 | fesvr 独立补丁树：自建 libfesvr 大端（dual-endian + EM_DADAO），真实二进制绑自建库；Tiny 不变 |
 | m22-testcases-005 | 2026-12-10 18:40 | cfx15 hart：RTL 4 case 两平台逐字节、板上 2/2（异步进入/escape/lr-sc）；DIV-17 白名单 |
