@@ -197,3 +197,15 @@
     【P1】Minor 实际 decode/execute/issue/commit 宽度=2（`BaseMinorCPU` 上游默认，`DadaoMinorCPU` 未覆盖），
     与 `ADR-0069` D2 单发射宽度 1 冲突；`docs/core-wuqing-microarch.md` 同源表 S2 标 ⏳。
     跟进：`m21-gem5-015`。
+
+- id: ISS-m21-021
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P2】Minor-SE 半主机参数块读不到本指令前的 store：`m22-testcases-014`（fuzz gem5 腿）实证
+    `--cpu-type minor` 下同一 ELF `SYS_WRITE` 输出 0 B、`SYS_EXIT` 码恒 0，`timing` 下 24 B/rc=122
+    正常；组件补丁自述 pending-store overlay 只覆盖 FS，SE 侧未做。与 `ISS-m21-001`（FS 读方向）
+    同源、但 SE 读方向此前无 issue（`ISS-m21-016` 只记 SE 写方向）。跟进：待立组件任务（不阻断
+    fuzz，腿暂用 timing）。
