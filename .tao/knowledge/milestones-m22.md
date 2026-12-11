@@ -37,12 +37,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m22-fpga-002 | 2026-12-10 22:34 | 16–24 h | Vast DDR3/MIG（Rocket 同构）：MIG 32 位/4:1/800MT/s、ui_clk 200M、SmartConnect、板上自检+pmem DMA |
-| m22-gem5-001 | 2026-12-11 08:22 | 6–10 h | SE 补 ppoll/pselect6(72/73)+linkat(37)：libc fcntl/sem_open/sem_close 转 pass |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-gem5-001 | 2026-12-11 11:05 | SE ppoll/pselect6 + linkat：libc 330/0；三引擎探针 31 行一致 |
 | m22-chipyard-002 | 2026-12-10 22:33 | Vast ExtMem+SimDRAM：MEM_AXI4/TLToAXI4、+loadmem_be 大端装载、PA 越界拒绝；Tiny 不变 |
 | m22-infra-001 | 2026-12-10 20:42 | fesvr 独立补丁树：自建 libfesvr 大端（dual-endian + EM_DADAO），真实二进制绑自建库；Tiny 不变 |
 | m22-testcases-005 | 2026-12-10 18:40 | cfx15 hart：RTL 4 case 两平台逐字节、板上 2/2（异步进入/escape/lr-sc）；DIV-17 白名单 |

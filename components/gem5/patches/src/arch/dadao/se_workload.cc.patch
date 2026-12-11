@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..e3734ba
+index 0000000..498901a
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,7787 @@
+@@ -0,0 +1,8658 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -179,6 +179,12 @@ index 0000000..e3734ba
 +constexpr uint64_t SysExecve = 221;
 +constexpr uint64_t SysAccept4 = 242;
 +constexpr uint64_t SysWait4 = 260;
++// Readiness and hard links (M22).  The locked 64-bit asm-generic table has no
++// poll(2)/select(2) rows: musl's poll() is ppoll(73) and select() is
++// pselect6(72); musl's link() is linkat(37) with AT_FDCWD on both sides.
++constexpr uint64_t SysLinkat = 37;
++constexpr uint64_t SysPselect6 = 72;
++constexpr uint64_t SysPpoll = 73;
 +
 +// clone(2) flags (asm-generic uapi linux/sched.h).  CLONE_THREAD is explicitly
 +// *not* implemented: it is the real-thread surface of GEM5-026t, and leaving
@@ -307,6 +313,7 @@ index 0000000..e3734ba
 +// AT_* constants from the locked asm-generic uapi.
 +constexpr int AtFdcwd = -100;
 +constexpr int AtSymlinkNofollow = 0x100;
++constexpr int AtSymlinkFollow = 0x400;
 +constexpr int AtRemovedir = 0x200;
 +constexpr int AtEaccess = 0x200;
 +constexpr int AtNoAutomount = 0x800;
@@ -1150,6 +1157,11 @@ index 0000000..e3734ba
 +    return flags >= 0 && (flags & O_NONBLOCK);
 +}
 +
++/** Re-evaluate every thread parked in ppoll(2)/pselect6(2) (defined with the
++ *  readiness surface below; the pipe and socket paths call it after a state
++ *  change so a parked reader/writer wakes without polling the host). */
++void refreshPollWaiters();
++
 +// POSIX record locks are per-*process* in Linux, but every guest process runs
 +// inside one host process here: forwarding fcntl(F_SETLK) to the host would let
 +// a child's lock silently replace its parent's (both carry the host pid).  The
@@ -1461,6 +1473,7 @@ index 0000000..e3734ba
 +    const size_t written = std::min<size_t>(count, space);
 +    for (size_t i = 0; i < written; ++i)
 +        pipe->state->buffer.push_back(data[i]);
++    refreshPollWaiters();
 +    return static_cast<RegVal>(written);
 +}
 +
@@ -1497,6 +1510,7 @@ index 0000000..e3734ba
 +    }
 +    if (!writeGuestBlob(tc, buf, data.data(), available))
 +        return static_cast<RegVal>(-EFAULT);
++    refreshPollWaiters();
 +    return static_cast<RegVal>(available);
 +}
 +
@@ -1538,6 +1552,8 @@ index 0000000..e3734ba
 +
 +    if (written < 0)
 +        return static_cast<RegVal>(-errno);
++    // A socketpair peer may be parked in ppoll/select on the other end.
++    refreshPollWaiters();
 +    return static_cast<RegVal>(written);
 +}
 +
@@ -1573,6 +1589,8 @@ index 0000000..e3734ba
 +        return static_cast<RegVal>(-errno);
 +    if (bytes_read > 0 && !writeGuestBlob(tc, buf, data.data(), bytes_read))
 +        return static_cast<RegVal>(-EFAULT);
++    // Draining a socketpair end makes the peer's POLLOUT true again.
++    refreshPollWaiters();
 +    return static_cast<RegVal>(bytes_read);
 +}
 +
@@ -1759,6 +1777,9 @@ index 0000000..e3734ba
 +    // the slot.  It reports -1, not -errno, on a host failure.
 +    if (process->fds->closeFDEntry(fd) < 0)
 +        return static_cast<RegVal>(-errno);
++    // Closing one end changes the peer's HUP/ERR and room, so wake parked
++    // pollers before returning.
++    refreshPollWaiters();
 +    return 0;
 +}
 +
@@ -2531,6 +2552,60 @@ index 0000000..e3734ba
 +    return result < 0 ? static_cast<RegVal>(-errno) : 0;
 +}
 +
++/** linkat(2).
++ *
++ * musl's link() is this call with AT_FDCWD/AT_FDCWD/flags=0.  Both names go
++ * through resolveGuestPath(), so a non-AT_FDCWD dirfd contributes the guest
++ * directory recorded on that descriptor (and a redirect root still applies);
++ * the new name must not be empty.  AT_SYMLINK_FOLLOW is the host flag of the
++ * same value and is forwarded; AT_EMPTY_PATH links the file the old dirfd
++ * itself names (Linux additionally wants CAP_DAC_READ_SEARCH, so an
++ * unprivileged simulator correctly gets the host's EPERM).  Unknown flags are
++ * EINVAL, matching the kernel's check.
++ */
++RegVal
++doLinkat(ThreadContext *tc, DadaoISA::Process *process, int olddirfd,
++         Addr oldpath_addr, int newdirfd, Addr newpath_addr, int flags)
++{
++    if (flags & ~(AtSymlinkFollow | AtEmptyPath))
++        return static_cast<RegVal>(-EINVAL);
++
++    std::string oldpath, newpath;
++    if (!readGuestString(tc, oldpath_addr, oldpath))
++        return static_cast<RegVal>(-EFAULT);
++    if (!readGuestString(tc, newpath_addr, newpath))
++        return static_cast<RegVal>(-EFAULT);
++    if (newpath.empty())
++        return static_cast<RegVal>(-ENOENT);
++
++    std::string host_new;
++    if (int status = resolveGuestPath(process, newdirfd, newpath, host_new);
++        status != 0)
++        return static_cast<RegVal>(status);
++
++    if (oldpath.empty()) {
++        // Only AT_EMPTY_PATH may name the old file by descriptor.
++        if (!(flags & AtEmptyPath))
++            return static_cast<RegVal>(-ENOENT);
++        int sim_fd;
++        if (int status = hostFdOf(process, olddirfd, sim_fd); status != 0)
++            return static_cast<RegVal>(status);
++        if (::linkat(sim_fd, "", AT_FDCWD, host_new.c_str(), AT_EMPTY_PATH) < 0)
++            return static_cast<RegVal>(-errno);
++        return 0;
++    }
++
++    std::string host_old;
++    if (int status = resolveGuestPath(process, olddirfd, oldpath, host_old);
++        status != 0)
++        return static_cast<RegVal>(status);
++    const int host_flags = (flags & AtSymlinkFollow) ? AT_SYMLINK_FOLLOW : 0;
++    if (::linkat(AT_FDCWD, host_old.c_str(), AT_FDCWD, host_new.c_str(),
++                 host_flags) < 0)
++        return static_cast<RegVal>(-errno);
++    return 0;
++}
++
 +/** mkdirat(2). */
 +RegVal
 +doMkdirat(ThreadContext *tc, DadaoISA::Process *process, int dirfd,
@@ -2869,6 +2944,716 @@ index 0000000..e3734ba
 +    }
 +
 +    parkNanosleep(tc, process, static_cast<uint64_t>(requested), rem_addr);
++    parked = true;
++    return 0;
++}
++
++// --- Poll/select readiness (M22) -----------------------------------------
++//
++// The guest's pollfd is the asm-generic 8-byte record {fd, events, revents}
++// (contract-abi: multi-byte fields are big-endian).  A guest pipe is a
++// simulator object, so its readiness follows fs/pipe.c (buffer non-empty for
++// POLLIN, room for POLLOUT, HUP/ERR from the end counts); every other
++// descriptor is host-backed and answered by poll(2) with a zero timeout --
++// regular files are always ready, sockets report their host readiness -- and
++// the host call can never sleep.
++constexpr short PollIn = 0x0001;
++constexpr short PollPri = 0x0002;
++constexpr short PollOut = 0x0004;
++constexpr short PollErr = 0x0008;
++constexpr short PollHup = 0x0010;
++constexpr short PollNval = 0x0020;
++constexpr short PollRdnorm = 0x0040;
++constexpr short PollRdband = 0x0080;
++constexpr short PollWrnorm = 0x0100;
++constexpr short PollWrband = 0x0200;
++constexpr size_t GuestPollFdSize = 8;
++constexpr size_t GuestPollFdEvents = 4;
++constexpr size_t GuestPollFdRevents = 6;
++
++/** revents for one guest descriptor (Linux do_pollfd: requested bits, plus
++ *  POLLERR/POLLHUP unconditionally, plus POLLNVAL for a closed slot). */
++short
++guestFdRevents(DadaoISA::Process *process, int fd, short events, bool &bad)
++{
++    bad = false;
++    if (fd < 0)
++        return 0;
++
++    std::shared_ptr<FDEntry> entry;
++    if (guestFdEntry(process, fd, entry) != 0) {
++        bad = true;
++        return PollNval;
++    }
++
++    if (auto pipe = std::dynamic_pointer_cast<DadaoPipeFDEntry>(entry)) {
++        short revents = 0;
++        const bool wantRead =
++            (events & (PollIn | PollRdnorm | PollRdband | PollPri)) != 0;
++        const bool wantWrite =
++            (events & (PollOut | PollWrnorm | PollWrband)) != 0;
++        if (pipe->readEnd) {
++            if (!pipe->state->buffer.empty() && wantRead)
++                revents |= events & (PollIn | PollRdnorm | PollRdband);
++            if (pipe->state->writers == 0)
++                revents |= PollHup;
++        } else {
++            if (pipe->state->buffer.size() < PipeCapacity && wantWrite)
++                revents |= events & (PollOut | PollWrnorm | PollWrband);
++            if (pipe->state->readers == 0)
++                revents |= PollErr;
++        }
++        return revents;
++    }
++
++    auto host_entry = std::dynamic_pointer_cast<HBFDEntry>(entry);
++    if (!host_entry) {
++        bad = true;
++        return PollNval;
++    }
++    struct pollfd pfd;
++    pfd.fd = host_entry->getSimFD();
++    pfd.events = events;
++    pfd.revents = 0;
++    if (::poll(&pfd, 1, 0) < 0)
++        return 0; // a zero timeout cannot be interrupted; treat as not ready
++    return pfd.revents;
++}
++
++/** The temporary signal mask of one thread inside ppoll/pselect6.
++ *
++ * The kernel installs the caller's mask for the duration of the wait and
++ * restores the old one on return; an unbounded wait re-executes the trap
++ * (SyscallRetryFault), so the saved mask lives here across the retries. */
++struct PollMaskState
++{
++    DadaoISA::Process *process = nullptr;
++    ContextID cid = 0;
++    uint64_t saved = 0;
++};
++
++std::list<PollMaskState> pollMaskStates;
++
++void
++applyPollMask(DadaoISA::Process *process, ContextID cid, uint64_t mask)
++{
++    DadaoISA::ThreadState *thread = process->findThread(cid);
++    if (thread == nullptr)
++        return;
++    const auto it = std::find_if(
++        pollMaskStates.begin(), pollMaskStates.end(),
++        [process, cid](const PollMaskState &state) {
++            return state.process == process && state.cid == cid;
++        });
++    if (it == pollMaskStates.end()) {
++        PollMaskState state;
++        state.process = process;
++        state.cid = cid;
++        state.saved = thread->blocked;
++        pollMaskStates.push_back(state);
++    }
++    // sigprocmask never lets a guest block SIGKILL/SIGSTOP.
++    thread->blocked = mask & ~(signalBit(SigKill) | signalBit(SigStop));
++}
++
++void
++restorePollMask(DadaoISA::Process *process, ContextID cid)
++{
++    for (auto it = pollMaskStates.begin(); it != pollMaskStates.end(); ++it) {
++        if (it->process != process || it->cid != cid)
++            continue;
++        if (DadaoISA::ThreadState *thread = process->findThread(cid))
++            thread->blocked = it->saved;
++        pollMaskStates.erase(it);
++        return;
++    }
++}
++
++void
++dropPollMaskState(DadaoISA::Process *process, ContextID cid)
++{
++    pollMaskStates.remove_if([process, cid](const PollMaskState &state) {
++        return state.process == process && state.cid == cid;
++    });
++}
++
++/** One thread parked in ppoll(2)/pselect6(2) with a finite timeout. */
++struct PollWaiter
++{
++    DadaoISA::Process *process = nullptr;
++    ContextID cid = 0;
++    bool isSelect = false;
++
++    Addr fdsAddr = 0;
++    uint32_t nfds = 0;
++    std::vector<uint8_t> fds; // the kernel's private copy (revents included)
++
++    uint32_t selectN = 0;
++    Addr rfdsAddr = 0;
++    Addr wfdsAddr = 0;
++    Addr efdsAddr = 0;
++    std::vector<uint64_t> rbits;
++    std::vector<uint64_t> wbits;
++    std::vector<uint64_t> ebits;
++
++    Addr tsAddr = 0; // pselect6 timeout write-back (0 = NULL)
++    bool infinite = false;
++    Tick deadline = 0;
++    Event *timeout = nullptr;
++};
++
++std::list<PollWaiter *> pollWaiters;
++
++void
++pollTimeout(PollWaiter *waiter);
++
++bool
++readGuestFdSet(ThreadContext *tc, Addr addr, uint32_t words,
++               std::vector<uint64_t> &bits)
++{
++    bits.assign(words, 0);
++    if (addr == 0 || words == 0)
++        return true;
++    std::vector<uint8_t> raw(static_cast<size_t>(words) * 8);
++    if (!readGuestBlob(tc, addr, raw.data(), raw.size()))
++        return false;
++    for (uint32_t i = 0; i < words; ++i)
++        bits[i] = readBigEndian64(&raw[static_cast<size_t>(i) * 8]);
++    return true;
++}
++
++bool
++writeGuestFdSet(ThreadContext *tc, Addr addr, const std::vector<uint64_t> &bits)
++{
++    if (addr == 0)
++        return true;
++    std::vector<uint8_t> raw(bits.size() * 8);
++    for (size_t i = 0; i < bits.size(); ++i)
++        writeBigEndian64(&raw[i * 8], bits[i]);
++    return raw.empty() || writeGuestBlob(tc, addr, raw.data(), raw.size());
++}
++
++bool
++fdSetHas(const std::vector<uint64_t> &bits, uint32_t fd)
++{
++    const size_t word = fd / 64;
++    return word < bits.size() && ((bits[word] >> (fd % 64)) & 1) != 0;
++}
++
++void
++fdSetAdd(std::vector<uint64_t> &bits, uint32_t fd)
++{
++    const size_t word = fd / 64;
++    if (word < bits.size())
++        bits[word] |= uint64_t(1) << (fd % 64);
++}
++
++/** Fill `out` with the ppoll revents and return the ready count. */
++RegVal
++evalPpoll(ThreadContext *tc, DadaoISA::Process *process,
++          const std::vector<uint8_t> &fds, uint32_t nfds,
++          std::vector<uint8_t> &out)
++{
++    (void)tc;
++    out = fds;
++    RegVal ready = 0;
++    for (uint32_t i = 0; i < nfds; ++i) {
++        const uint8_t *record = &fds[static_cast<size_t>(i) * GuestPollFdSize];
++        const int fd = static_cast<int32_t>(readBigEndian32(record));
++        const short events = static_cast<short>(
++            readBigEndian16(record + GuestPollFdEvents));
++        bool bad = false;
++        const short revents = guestFdRevents(process, fd, events, bad);
++        if (revents != 0)
++            ++ready;
++        writeBigEndian16(&out[static_cast<size_t>(i) * GuestPollFdSize +
++                               GuestPollFdRevents],
++                         static_cast<uint16_t>(revents));
++    }
++    return ready;
++}
++
++/** Evaluate the three fd_sets: returns the ready count, negative errno on a
++ *  bad descriptor (select reports EBADF, never POLLNVAL). */
++int
++evalPselect(DadaoISA::Process *process, const std::vector<uint64_t> &rbits,
++            const std::vector<uint64_t> &wbits,
++            const std::vector<uint64_t> &ebits, uint32_t n,
++            std::vector<uint64_t> &rout, std::vector<uint64_t> &wout,
++            std::vector<uint64_t> &eout)
++{
++    rout.assign(rbits.size(), 0);
++    wout.assign(wbits.size(), 0);
++    eout.assign(ebits.size(), 0);
++
++    int ready = 0;
++    for (uint32_t fd = 0; fd < n; ++fd) {
++        const bool inR = fdSetHas(rbits, fd);
++        const bool inW = fdSetHas(wbits, fd);
++        const bool inE = fdSetHas(ebits, fd);
++        if (!inR && !inW && !inE)
++            continue;
++        short events = 0;
++        if (inR)
++            events |= PollIn;
++        if (inW)
++            events |= PollOut;
++        if (inE)
++            events |= PollPri;
++        bool bad = false;
++        const short revents = guestFdRevents(process, fd, events, bad);
++        if (bad)
++            return -EBADF;
++        // fs/select.c POLLIN_SET/POLLOUT_SET include HUP/ERR: a closed pipe
++        // end is "readable" (the read returns 0) and a write end with no
++        // readers is "writable" (the write fails with EPIPE).
++        if (inR && (revents & (PollIn | PollHup | PollErr))) {
++            fdSetAdd(rout, fd);
++            ++ready;
++        }
++        if (inW && (revents & (PollOut | PollErr))) {
++            fdSetAdd(wout, fd);
++            ++ready;
++        }
++        if (inE && (revents & PollPri)) {
++            fdSetAdd(eout, fd);
++            ++ready;
++        }
++    }
++    return ready;
++}
++
++uint64_t
++pollRemainingNanoseconds(const PollWaiter *waiter)
++{
++    const Tick now = curTick();
++    return waiter->deadline > now ? ticksToNanoseconds(waiter->deadline - now) : 0;
++}
++
++void
++cancelPollTimeout(PollWaiter *waiter)
++{
++    Event *event = waiter->timeout;
++    waiter->timeout = nullptr;
++    if (event != nullptr && event->scheduled())
++        getEventQueue(0)->deschedule(event);
++}
++
++/** Complete a parked wait: write the result back, restore the signal mask and
++ *  wake the thread.  `result` is the syscall return value; `writeback` is
++ *  false on an interrupt/EBADF (the kernel does not copy the arrays then). */
++void
++finishPollWaiter(PollWaiter *waiter, RegVal result, bool writeback)
++{
++    ThreadContext *tc = waiter->process->system->threads[waiter->cid];
++
++    if (writeback && waiter->isSelect) {
++        writeGuestFdSet(tc, waiter->rfdsAddr, waiter->rbits);
++        writeGuestFdSet(tc, waiter->wfdsAddr, waiter->wbits);
++        writeGuestFdSet(tc, waiter->efdsAddr, waiter->ebits);
++    } else if (writeback) {
++        if (!waiter->fds.empty())
++            writeGuestBlob(tc, waiter->fdsAddr, waiter->fds.data(),
++                           waiter->fds.size());
++    }
++    if (waiter->isSelect && waiter->tsAddr != 0) {
++        // pselect6's timespec is in/out: the remaining time on a successful or
++        // interrupted wait, 0 after a timeout (the caller may write through a
++        // failed copy, QEMU ignores it too).
++        writeGuestTimespecNs(tc, waiter->tsAddr,
++                             result > 0 ? pollRemainingNanoseconds(waiter) : 0);
++    }
++
++    restorePollMask(waiter->process, waiter->cid);
++    // A signal that was blocked by the temporary mask is deliverable again:
++    // refresh the per-thread hint so the instruction boundary takes it (the
++    // parked call returns normally, it is not an EINTR).
++    if (DadaoISA::ThreadState *thread =
++            waiter->process->findThread(waiter->cid))
++        syncPendingSignal(waiter->process, *thread);
++    tc->setReg(rd(8), result);
++    if (tc->status() == ThreadContext::Suspended)
++        tc->activate();
++
++    pollWaiters.remove(waiter);
++    cancelPollTimeout(waiter);
++    delete waiter;
++}
++
++void
++pollTimeout(PollWaiter *waiter)
++{
++    waiter->timeout = nullptr; // the queue deletes the event after process()
++    if (std::find(pollWaiters.begin(), pollWaiters.end(), waiter) ==
++        pollWaiters.end())
++        return; // completed by a readiness wake-up already
++    if (waiter->isSelect) {
++        // The kernel clears all three sets and writes the zero timeout.
++        waiter->rbits.assign(waiter->rbits.size(), 0);
++        waiter->wbits.assign(waiter->wbits.size(), 0);
++        waiter->ebits.assign(waiter->ebits.size(), 0);
++    } else {
++        // poll(2) returns 0 with every revents zeroed (fd/events kept).
++        for (uint32_t i = 0; i < waiter->nfds; ++i) {
++            waiter->fds[static_cast<size_t>(i) * GuestPollFdSize +
++                        GuestPollFdRevents] = 0;
++            waiter->fds[static_cast<size_t>(i) * GuestPollFdSize +
++                        GuestPollFdRevents + 1] = 0;
++        }
++    }
++    finishPollWaiter(waiter, 0, true);
++}
++
++void
++parkPoll(ThreadContext *tc, PollWaiter *waiter)
++{
++    if (waiter->deadline > curTick()) {
++        auto *event = new EventFunctionWrapper([waiter] { pollTimeout(waiter); },
++                                               "dadao-poll-timeout", true);
++        waiter->timeout = event;
++        getEventQueue(0)->schedule(event, waiter->deadline);
++    }
++    pollWaiters.push_back(waiter);
++    tc->suspend();
++}
++
++/** Re-check every parked wait after a guest descriptor state change. */
++void
++refreshPollWaiters()
++{
++    if (pollWaiters.empty())
++        return;
++    std::vector<PollWaiter *> snapshot(pollWaiters.begin(), pollWaiters.end());
++    for (PollWaiter *waiter : snapshot) {
++        if (std::find(pollWaiters.begin(), pollWaiters.end(), waiter) ==
++            pollWaiters.end())
++            continue;
++        ThreadContext *tc = waiter->process->system->threads[waiter->cid];
++        if (waiter->isSelect) {
++            std::vector<uint64_t> rout, wout, eout;
++            const int ready = evalPselect(waiter->process, waiter->rbits,
++                                          waiter->wbits, waiter->ebits,
++                                          waiter->selectN, rout, wout, eout);
++            if (ready < 0) {
++                finishPollWaiter(waiter, static_cast<RegVal>(ready), false);
++            } else if (ready > 0) {
++                waiter->rbits = rout;
++                waiter->wbits = wout;
++                waiter->ebits = eout;
++                finishPollWaiter(waiter, ready, true);
++            }
++        } else {
++            std::vector<uint8_t> out;
++            const RegVal ready = evalPpoll(tc, waiter->process, waiter->fds,
++                                           waiter->nfds, out);
++            if (ready > 0) {
++                waiter->fds = out;
++                finishPollWaiter(waiter, ready, true);
++            }
++        }
++    }
++}
++
++/** A signal reached a thread parked in ppoll/pselect6: return EINTR (with the
++ *  pselect6 remaining time) and let the normal delivery path push the frame.
++ *  A signal still blocked by the temporary mask does not end the wait. */
++bool
++interruptPoll(ThreadContext *tc, DadaoISA::Process *process,
++              DadaoISA::ThreadState &thread)
++{
++    PollWaiter *waiter = nullptr;
++    for (PollWaiter *candidate : pollWaiters) {
++        if (candidate->process == process && candidate->cid == tc->contextId()) {
++            waiter = candidate;
++            break;
++        }
++    }
++    if (waiter == nullptr)
++        return false;
++    if ((thread.pending & ~thread.blocked) == 0)
++        return false;
++
++    if (waiter->isSelect && waiter->tsAddr != 0)
++        writeGuestTimespecNs(tc, waiter->tsAddr,
++                             pollRemainingNanoseconds(waiter));
++    restorePollMask(process, tc->contextId());
++    pollWaiters.remove(waiter);
++    cancelPollTimeout(waiter);
++    delete waiter;
++    tc->setReg(rd(8), static_cast<RegVal>(-EINTR));
++    return true;
++}
++
++void
++dropPollWaiter(PollWaiter *waiter)
++{
++    pollWaiters.remove(waiter);
++    cancelPollTimeout(waiter);
++    delete waiter;
++}
++
++void
++dropThreadPollWaiters(DadaoISA::Process *process, ContextID cid)
++{
++    std::vector<PollWaiter *> dropped;
++    for (PollWaiter *waiter : pollWaiters) {
++        if (waiter->process == process && waiter->cid == cid)
++            dropped.push_back(waiter);
++    }
++    for (PollWaiter *waiter : dropped)
++        dropPollWaiter(waiter);
++    dropPollMaskState(process, cid);
++}
++
++void
++dropProcessPollWaiters(DadaoISA::Process *process)
++{
++    std::vector<PollWaiter *> dropped;
++    for (PollWaiter *waiter : pollWaiters) {
++        if (waiter->process == process)
++            dropped.push_back(waiter);
++    }
++    for (PollWaiter *waiter : dropped)
++        dropPollWaiter(waiter);
++    pollMaskStates.remove_if([process](const PollMaskState &state) {
++        return state.process == process;
++    });
++}
++
++/** Parse a guest timespec (validated as a timeout; EINVAL on negative or an
++ *  out-of-range nanosecond field). */
++bool
++readGuestTimeout(ThreadContext *tc, Addr addr, uint64_t &nanoseconds,
++                 RegVal &error)
++{
++    uint8_t raw[GuestTimespecSize];
++    if (!readGuestBlob(tc, addr, raw, sizeof(raw))) {
++        error = static_cast<RegVal>(-EFAULT);
++        return false;
++    }
++    const int64_t sec = readBigEndian64(raw);
++    const int64_t nsec = readBigEndian64(raw + 8);
++    if (sec < 0 || nsec < 0 || nsec >= 1000000000LL) {
++        error = static_cast<RegVal>(-EINVAL);
++        return false;
++    }
++    nanoseconds = static_cast<uint64_t>(sec) * 1000000000ULL +
++                  static_cast<uint64_t>(nsec);
++    return true;
++}
++
++/** ppoll(2): fds, nfds, timeout (timespec, NULL = wait forever, 0 = poll once),
++ *  sigmask, sigsetsize. */
++RegVal
++doPpoll(ThreadContext *tc, DadaoISA::Process *process, Addr fdsAddr,
++        uint64_t nfdsRaw, Addr timeoutAddr, Addr sigmaskAddr,
++        uint64_t sigsetsize, bool &parked, bool &retry)
++{
++    (void)retry; // a readiness wait parks; it never re-executes the trap
++    const int64_t nfds = static_cast<int64_t>(nfdsRaw);
++    if (nfds < 0 || nfds > static_cast<int64_t>(INT_MAX / GuestPollFdSize))
++        return static_cast<RegVal>(-EINVAL);
++
++    std::vector<uint8_t> fds;
++    if (nfds > 0) {
++        fds.resize(static_cast<size_t>(nfds) * GuestPollFdSize);
++        if (!readGuestBlob(tc, fdsAddr, fds.data(), fds.size()))
++            return static_cast<RegVal>(-EFAULT);
++    }
++
++    const bool infinite = timeoutAddr == 0;
++    uint64_t requested = 0;
++    if (!infinite) {
++        RegVal error = 0;
++        if (!readGuestTimeout(tc, timeoutAddr, requested, error))
++            return error;
++    }
++
++    if (sigmaskAddr != 0) {
++        // Linux's ppoll rejects a mask whose size is not the kernel sigset.
++        if (sigsetsize != 8)
++            return static_cast<RegVal>(-EINVAL);
++        uint8_t raw[8];
++        if (!readGuestBlob(tc, sigmaskAddr, raw, sizeof(raw)))
++            return static_cast<RegVal>(-EFAULT);
++        applyPollMask(process, tc->contextId(), readBigEndian64(raw));
++    }
++
++    std::vector<uint8_t> out;
++    const RegVal ready =
++        evalPpoll(tc, process, fds, static_cast<uint32_t>(nfds), out);
++    if (ready > 0) {
++        const bool wrote = out.empty() || writeGuestBlob(tc, fdsAddr,
++                                                         out.data(), out.size());
++        restorePollMask(process, tc->contextId());
++        return wrote ? ready : static_cast<RegVal>(-EFAULT);
++    }
++    if (!infinite && requested == 0) {
++        for (uint32_t i = 0; i < static_cast<uint32_t>(nfds); ++i) {
++            out[static_cast<size_t>(i) * GuestPollFdSize + GuestPollFdRevents] =
++                0;
++            out[static_cast<size_t>(i) * GuestPollFdSize +
++                GuestPollFdRevents + 1] = 0;
++        }
++        const bool wrote = out.empty() || writeGuestBlob(tc, fdsAddr,
++                                                         out.data(), out.size());
++        restorePollMask(process, tc->contextId());
++        return wrote ? static_cast<RegVal>(0) : static_cast<RegVal>(-EFAULT);
++    }
++
++    DadaoISA::ThreadState *thread = process->findThread(tc->contextId());
++    if (thread != nullptr && (thread->pending & ~thread->blocked) != 0) {
++        // Already-pending signal: EINTR with no array copy back.
++        restorePollMask(process, tc->contextId());
++        return static_cast<RegVal>(-EINTR);
++    }
++
++    if (infinite) {
++        // An unbounded wait parks like nanosleep(2): the host process must
++        // keep running, a guest signal arrives through interruptPoll() and a
++        // descriptor change through refreshPollWaiters().  Retrying the trap
++        // here would burn one emulated tick per attempt (the child's own
++        // nanosleep deadline is 1e8 ticks at gem5's 1 ps clock).
++        auto *waiter = new PollWaiter();
++        waiter->process = process;
++        waiter->cid = tc->contextId();
++        waiter->isSelect = false;
++        waiter->fdsAddr = fdsAddr;
++        waiter->nfds = static_cast<uint32_t>(nfds);
++        waiter->fds = out;
++        waiter->infinite = true;
++        parkPoll(tc, waiter);
++        parked = true;
++        return 0;
++    }
++
++    auto *waiter = new PollWaiter();
++    waiter->process = process;
++    waiter->cid = tc->contextId();
++    waiter->isSelect = false;
++    waiter->fdsAddr = fdsAddr;
++    waiter->nfds = static_cast<uint32_t>(nfds);
++    waiter->fds = out; // revents zeroed
++    waiter->deadline = curTick() + nanosecondsToTicks(requested);
++    parkPoll(tc, waiter);
++    parked = true;
++    return 0;
++}
++
++/** pselect6(2): nfds, read/write/except fd_sets, timespec (NULL = forever),
++ *  and a {sigset pointer, size} pair as the sixth argument. */
++RegVal
++doPselect6(ThreadContext *tc, DadaoISA::Process *process, uint64_t nRaw,
++           Addr rfdsAddr, Addr wfdsAddr, Addr efdsAddr, Addr tsAddr,
++           Addr sigAddr, bool &parked, bool &retry)
++{
++    (void)retry; // a readiness wait parks; it never re-executes the trap
++    const int64_t n64 = static_cast<int64_t>(nRaw);
++    // A negative or absurd fd count is EINVAL (the kernel takes an int and
++    // copies FDS_BYTES(n) bytes); 1M bits is far beyond FD_SETSIZE and keeps
++    // the private copy bounded.
++    if (n64 < 0 || n64 > 1024 * 1024)
++        return static_cast<RegVal>(-EINVAL);
++    const uint32_t n = static_cast<uint32_t>(n64);
++    const uint32_t words = (n + 63) / 64;
++
++    std::vector<uint64_t> rbits, wbits, ebits;
++    if (!readGuestFdSet(tc, rfdsAddr, words, rbits) ||
++        !readGuestFdSet(tc, wfdsAddr, words, wbits) ||
++        !readGuestFdSet(tc, efdsAddr, words, ebits))
++        return static_cast<RegVal>(-EFAULT);
++
++    const bool infinite = tsAddr == 0;
++    uint64_t requested = 0;
++    if (!infinite) {
++        RegVal error = 0;
++        if (!readGuestTimeout(tc, tsAddr, requested, error))
++            return error;
++    }
++
++    if (sigAddr != 0) {
++        uint8_t raw[16]; // struct { const sigset_t *set; size_t size; }
++        if (!readGuestBlob(tc, sigAddr, raw, sizeof(raw)))
++            return static_cast<RegVal>(-EFAULT);
++        const Addr set = readBigEndian64(raw);
++        const uint64_t size = readBigEndian64(raw + 8);
++        if (set != 0) {
++            if (size != 8)
++                return static_cast<RegVal>(-EINVAL);
++            uint8_t mask[8];
++            if (!readGuestBlob(tc, set, mask, sizeof(mask)))
++                return static_cast<RegVal>(-EFAULT);
++            applyPollMask(process, tc->contextId(), readBigEndian64(mask));
++        }
++    }
++
++    std::vector<uint64_t> rout, wout, eout;
++    const int ready = evalPselect(process, rbits, wbits, ebits, n, rout, wout,
++                                  eout);
++    if (ready < 0) {
++        restorePollMask(process, tc->contextId());
++        return static_cast<RegVal>(ready);
++    }
++    if (ready > 0) {
++        const bool wrote = writeGuestFdSet(tc, rfdsAddr, rout) &&
++                           writeGuestFdSet(tc, wfdsAddr, wout) &&
++                           writeGuestFdSet(tc, efdsAddr, eout);
++        if (!infinite)
++            writeGuestTimespecNs(tc, tsAddr, requested);
++        restorePollMask(process, tc->contextId());
++        return wrote ? static_cast<RegVal>(ready) : static_cast<RegVal>(-EFAULT);
++    }
++    if (!infinite && requested == 0) {
++        const bool wrote = writeGuestFdSet(tc, rfdsAddr, rout) &&
++                           writeGuestFdSet(tc, wfdsAddr, wout) &&
++                           writeGuestFdSet(tc, efdsAddr, eout);
++        writeGuestTimespecNs(tc, tsAddr, 0);
++        restorePollMask(process, tc->contextId());
++        return wrote ? static_cast<RegVal>(0) : static_cast<RegVal>(-EFAULT);
++    }
++
++    DadaoISA::ThreadState *thread = process->findThread(tc->contextId());
++    if (thread != nullptr && (thread->pending & ~thread->blocked) != 0) {
++        // Interrupted before it slept: EINTR, the timeout reports the whole
++        // request still to go, and the fd sets are left untouched.
++        if (!infinite)
++            writeGuestTimespecNs(tc, tsAddr, requested);
++        restorePollMask(process, tc->contextId());
++        return static_cast<RegVal>(-EINTR);
++    }
++
++    if (infinite) {
++        auto *waiter = new PollWaiter();
++        waiter->process = process;
++        waiter->cid = tc->contextId();
++        waiter->isSelect = true;
++        waiter->selectN = n;
++        waiter->rfdsAddr = rfdsAddr;
++        waiter->wfdsAddr = wfdsAddr;
++        waiter->efdsAddr = efdsAddr;
++        waiter->rbits = rout;
++        waiter->wbits = wout;
++        waiter->ebits = eout;
++        waiter->infinite = true;
++        parkPoll(tc, waiter);
++        parked = true;
++        return 0;
++    }
++
++    auto *waiter = new PollWaiter();
++    waiter->process = process;
++    waiter->cid = tc->contextId();
++    waiter->isSelect = true;
++    waiter->selectN = n;
++    waiter->rfdsAddr = rfdsAddr;
++    waiter->wfdsAddr = wfdsAddr;
++    waiter->efdsAddr = efdsAddr;
++    waiter->rbits = rout; // no fd ready yet: all-zero output sets
++    waiter->wbits = wout;
++    waiter->ebits = eout;
++    waiter->tsAddr = tsAddr;
++    waiter->deadline = curTick() + nanosecondsToTicks(requested);
++    parkPoll(tc, waiter);
 +    parked = true;
 +    return 0;
 +}
@@ -4350,6 +5135,23 @@ index 0000000..e3734ba
 +        isa->setPendingSignal((thread.pending & ~thread.blocked) != 0);
 +}
 +
++/** True when `sig` would actually be delivered: a handler, or a default
++ *  action that terminates.  SIG_IGN and the default-ignored set
++ *  (SIGCHLD/SIGURG/SIGWINCH/SIGCONT) leave a parked syscall asleep, exactly
++ *  like Linux's sig_handler_ignored(); the pending bit stays queued for the
++ *  next maybeDeliverSignals() scan. */
++bool
++signalInterruptsWait(DadaoISA::Process *process, int sig)
++{
++    const DadaoISA::SignalDisposition &action = process->signals.actions[sig];
++    if (action.handler == SigIgn)
++        return false;
++    if (action.handler == SigDfl)
++        return !(sig == SigChld || sig == SigUrg || sig == SigWinch ||
++                 sig == SigCont);
++    return true;
++}
++
 +/** Queue a signal on one thread; a thread asleep in a syscall is woken so it
 + *  can take it (a futex wait returns -EINTR after the handler has run). */
 +void
@@ -4365,6 +5167,14 @@ index 0000000..e3734ba
 +    ThreadContext *tc = process->system->threads[thread.cid];
 +    if (tc->status() != ThreadContext::Suspended)
 +        return; // delivered on the way back from its next syscall
++    if (!signalInterruptsWait(process, sig))
++        return; // default-ignored: it must not wake the parked syscall
++    // A signal the thread currently blocks must not wake a parked syscall:
++    // Linux keeps the wait asleep (ppoll/pselect6 install a temporary mask;
++    // the pending bit is delivered once that mask is restored and an
++    // unblocked signal -- or the wait's own completion -- returns).
++    if ((thread.pending & ~thread.blocked) == 0)
++        return;
 +
 +    if (thread.futexWaitAddr != 0) {
 +        FutexWaiter *waiter = nullptr;
@@ -4389,9 +5199,11 @@ index 0000000..e3734ba
 +            thread.pending &= ~signalBit(sig);
 +        const Addr resumePc = tc->pcState().instAddr();
 +        deliverSignal(tc, process, sig, resumePc, siCode);
-+    } else if (interruptNanosleep(tc, process, thread)) {
-+        // Same shape for nanosleep(2): EINTR plus the remaining time, and the
-+        // handler resumes after the trap (the PC has not advanced yet).
++    } else if (interruptNanosleep(tc, process, thread) ||
++               interruptPoll(tc, process, thread)) {
++        // Same shape for nanosleep(2) and a parked ppoll/pselect6: EINTR (plus
++        // the remaining time where the ABI has one), and the handler resumes
++        // after the trap (the PC has not advanced yet).
 +        if (thread.pendingCount[sig] > 0)
 +            --thread.pendingCount[sig];
 +        if (thread.pendingCount[sig] == 0)
@@ -5046,6 +5858,7 @@ index 0000000..e3734ba
 +    // timed wait queued for it must never fire against a dead context.
 +    dropFutexWaiters(process, cid);
 +    dropThreadSleepWaiters(process, cid);
++    dropThreadPollWaiters(process, cid);
 +
 +    // exit_robust_list(): orphan every robust mutex this thread still owns.
 +    processRobustList(tc, process, snapshot);
@@ -5121,6 +5934,9 @@ index 0000000..e3734ba
 +    // POSIX record locks die with the process.
 +    dropProcessLocks(process);
 +
++    // The process's own parked waits die with it; do this before the fd close
++    // below, which wakes *other* processes' pollers.
++    dropProcessPollWaiters(process);
 +    // Close the process's descriptors -- unless the table is shared with the
 +    // parent (clone(CLONE_FILES)), in which case the parent still owns it.
 +    if (!process->sharesFdTable) {
@@ -5129,6 +5945,9 @@ index 0000000..e3734ba
 +                process->fds->closeFDEntry(i);
 +        }
 +    }
++    // Closing every descriptor changes the peers' HUP/ERR; wake their pollers
++    // before the process is torn down.
++    refreshPollWaiters();
 +
 +    dropProcessFutexWaiters(process);
 +    dropProcessSleepWaiters(process);
@@ -5309,8 +6128,10 @@ index 0000000..e3734ba
 +    if (guestBlocking)
 +        ::fcntl(simFd, F_SETFL, guestFlags);
 +
-+    if (rc == 0 || err == EISCONN)
++    if (rc == 0 || err == EISCONN) {
++        refreshPollWaiters(); // the listener's backlog became non-empty
 +        return 0;
++    }
 +    if (err != EINPROGRESS && err != EALREADY)
 +        return static_cast<RegVal>(-err);
 +    if (!guestBlocking)
@@ -5323,6 +6144,7 @@ index 0000000..e3734ba
 +    socklen_t soLen = sizeof(soError);
 +    if (::getsockopt(simFd, SOL_SOCKET, SO_ERROR, &soError, &soLen) < 0)
 +        return static_cast<RegVal>(-errno);
++    refreshPollWaiters();
 +    return soError ? static_cast<RegVal>(-soError) : 0;
 +}
 +
@@ -5424,6 +6246,8 @@ index 0000000..e3734ba
 +    } while (sent < 0 && errno == EINTR);
 +    if (sent < 0)
 +        return static_cast<RegVal>(-errno);
++    // The receiving peer may be parked in ppoll/select.
++    refreshPollWaiters();
 +    return static_cast<RegVal>(sent);
 +}
 +
@@ -5465,6 +6289,8 @@ index 0000000..e3734ba
 +        return static_cast<RegVal>(-EFAULT);
 +    if (received > 0 && !writeGuestBlob(tc, buf, data.data(), received))
 +        return static_cast<RegVal>(-EFAULT);
++    // The peer's POLLOUT may have become true.
++    refreshPollWaiters();
 +    return static_cast<RegVal>(received);
 +}
 +
@@ -5644,6 +6470,7 @@ index 0000000..e3734ba
 +        return static_cast<RegVal>(status);
 +    if (::shutdown(simFd, how) < 0)
 +        return static_cast<RegVal>(-errno);
++    refreshPollWaiters(); // SHUT_WR makes the peer's read end report EOF
 +    return 0;
 +}
 +
@@ -6962,6 +7789,7 @@ index 0000000..e3734ba
 +    bool suspendSelf = false;
 +    bool futexParked = false;
 +    bool sleepParked = false;
++    bool pollParked = false;
 +    syscallRetry = false;
 +
 +    switch (nr) {
@@ -7479,6 +8307,19 @@ index 0000000..e3734ba
 +        break;
 +      }
 +
++      case SysLinkat: {
++        // mask 0x0a: the two path names are address arguments (slots 1 and 3);
++        // the two dirfds and the flags are scalars.
++        const int olddirfd = static_cast<int>(args[0]);
++        const Addr oldpath = args[1];
++        const int newdirfd = static_cast<int>(args[2]);
++        const Addr newpath = args[3];
++        const int flags = static_cast<int>(args[4]);
++        result = doLinkat(tc, process, olddirfd, oldpath, newdirfd, newpath,
++                          flags);
++        break;
++      }
++
 +      case SysMkdirat: {
 +        const int dirfd = static_cast<int>(args[0]);
 +        const Addr path = args[1];
@@ -7518,6 +8359,36 @@ index 0000000..e3734ba
 +        result = doNanosleep(tc, process, req, rem, sleepParked);
 +        if (sleepParked)
 +            return; // the result is written by the deadline event
++        break;
++      }
++
++      // Readiness (M22).  ppoll's mask is 0x0d (fds, timeout and sigmask are
++      // addresses; nfds and sigsetsize are scalars); pselect6's is 0x3e (every
++      // argument but nfds is an address).
++      case SysPpoll: {
++        const Addr fds = args[0];
++        const uint64_t nfds = args[1];
++        const Addr timeout = args[2];
++        const Addr sigmask = args[3];
++        const uint64_t sigsetsize = args[4];
++        result = doPpoll(tc, process, fds, nfds, timeout, sigmask, sigsetsize,
++                         pollParked, retry);
++        if (pollParked)
++            return; // the result is written when the wait completes
++        break;
++      }
++
++      case SysPselect6: {
++        const uint64_t nfds = args[0];
++        const Addr rfds = args[1];
++        const Addr wfds = args[2];
++        const Addr efds = args[3];
++        const Addr timeout = args[4];
++        const Addr sig = args[5];
++        result = doPselect6(tc, process, nfds, rfds, wfds, efds, timeout, sig,
++                            pollParked, retry);
++        if (pollParked)
++            return; // the result is written when the wait completes
 +        break;
 +      }
 +
