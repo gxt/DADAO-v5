@@ -29,13 +29,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-testcases-014 | 2026-12-12 00:43 | 3–4 h | fuzz gem5 腿（IDL↔gem5） |
 | m21-chipyard-035 | 2026-12-11 23:06 | 6–8 h | wuqing cfx/例外判权移出 ID 的 CE：不动拍数 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-testcases-014 | 2026-12-12 01:35 | fuzz gem5 腿：50/50；known-diff 复用；timing CPU |
 | m21-testcases-013 | 2026-12-12 00:41 | fuzz 覆盖报表：263 op/18 规则；先报表后门控 |
 | m21-testcases-012 | 2026-12-12 00:15 | fuzz trap-mode：六类各 12；IDL↔QEMU 72/72；E2 折叠 |
 | m21-testcases-011 | 2026-12-11 23:36 | fuzz QEMU 腿：100/100；known-diff 窄口径；workdir 成功即删 |

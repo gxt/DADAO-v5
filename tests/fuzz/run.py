@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""随机差分批跑驱动（`m21-testcases-010` 起；`m21-testcases-011` 接入 QEMU 腿）。
+"""随机差分批跑驱动（`m21-testcases-010` 起；`m21-testcases-011` 接入 QEMU 腿；
+`m21-testcases-014` 接入 gem5 SE 腿）。
 
 命令面：
 
@@ -10,6 +11,11 @@
     # 100 例 IDL↔QEMU 两方差分（QEMU = DUT，IDL = 参考执行器，种子到 QEMU 入口态）
     python3 tests/fuzz/run.py --engine qemu --seed 21011 --count 100 \
         --workdir <dir> --repeat 2 --jobs 48
+
+    # 50 例 IDL↔gem5 SE 两方差分（gem5 = DUT；入口态由同机探针观测后写入
+    # <dir>/entry.json，IDL 参考执行器以它为初态）
+    python3 tests/fuzz/run.py --engine gem5 --seed 21014 --count 50 \
+        --workdir <dir> --repeat 2
 
     # 与基线逐指令差分（按 `seq` 对齐；失败定位到 seq + 字段）
     python3 tests/fuzz/run.py --engine idl --manifest <manifest.json> \
@@ -54,7 +60,16 @@ import manifest  # noqa: E402
 import paths  # noqa: E402
 import rules  # noqa: E402
 
-ENGINE_NAMES = ("idl", "qemu")
+ENGINE_NAMES = ("idl", "qemu", "gem5")
+
+# engine → 该腿从 job 载荷里接的引擎专属键（源键 → 腿 kwargs 键）。
+_LEG_KEYS = {
+    "qemu": (("qemu", "qemu"), ("qemu_timeout", "timeout")),
+    "gem5": (("gem5", "gem5"), ("gem5_config", "gem5_config"),
+             ("cycle_table", "cycle_table"), ("entry_state", "entry_state"),
+             ("gem5_timeout", "timeout"), ("ids", "ids")),
+}
+_CORE_KEYS = tuple(key for pairs in _LEG_KEYS.values() for key, _ in pairs)
 
 
 def _load_engine(name: str):
@@ -73,8 +88,8 @@ def _coverage_module():
 
 
 def _coverage_trace_paths(results: list[dict], engine: str) -> list[str]:
-    """覆盖报表读哪一侧的 trace：qemu 腿优先 golden（IDL），不齐则整批退实测腿。"""
-    if engine == "qemu":
+    """覆盖报表读哪一侧的 trace：两方腿优先 golden（IDL），不齐则整批退实测腿。"""
+    if engine in ("qemu", "gem5"):
         idl_parts = [(item.get("idl") or {}).get("parts") for item in results]
         if idl_parts and all(parts for parts in idl_parts):
             return [str(path) for parts in idl_parts for path in parts]
@@ -100,10 +115,9 @@ def _sha256_file(path) -> str:
 def _worker(job: dict) -> dict:
     engine = _load_engine(job["engine"])
     kwargs = {key: value for key, value in job.items()
-              if key not in ("engine", "qemu", "qemu_timeout")}
-    if job["engine"] == "qemu":
-        kwargs["qemu"] = job["qemu"]
-        kwargs["timeout"] = job["qemu_timeout"]
+              if key not in _CORE_KEYS and key != "engine"}
+    for src, dst in _LEG_KEYS.get(job["engine"], ()):
+        kwargs[dst] = job[src]
     return engine.run_case(**kwargs)
 
 
@@ -174,6 +188,17 @@ def main(argv: list[str] | None = None) -> int:
                     help="qemu-system-dadao 路径（缺省 = 宿主工具链 bin 下）")
     ap.add_argument("--qemu-timeout", type=int, default=300,
                     help="单次 QEMU 超时秒（qemu 腿）")
+    ap.add_argument("--gem5", default=None,
+                    help="gem5.opt 路径（缺省 = 组件源树 build/DADAO/gem5.opt）")
+    ap.add_argument("--gem5-config", default=None,
+                    help="gem5 SE 配置路径（缺省 = configs/dadao/se.py）")
+    ap.add_argument("--cycle-table", default=None,
+                    help="gem5 timed 配置的周期表（缺省 = contracts/wuming-cycles.yaml）")
+    ap.add_argument("--gem5-timeout", type=int, default=300,
+                    help="单次 gem5 超时秒（gem5 腿）")
+    ap.add_argument("--entry-state", default=None,
+                    help="gem5 入口态 JSON（缺省 = <workdir>/entry.json；"
+                         "不存在时由同机探针观测生成）")
     ap.add_argument("--reference-dir", default=None,
                     help="逐指令差分的基线目录（每例 <dir>/<stem>/trace.r0.jsonl）")
     ap.add_argument("--shrink", action="store_true",
@@ -236,16 +261,33 @@ def main(argv: list[str] | None = None) -> int:
     bootrom = _resolve_bootrom(args.bootrom)
     toolchain = Path(args.toolchain) if args.toolchain else paths.host_toolchain_bin()
     qemu = Path(args.qemu) if args.qemu else toolchain / "qemu-system-dadao"
+    gem5 = Path(args.gem5) if args.gem5 else None
+    gem5_config = Path(args.gem5_config) if args.gem5_config else None
+    cycle_table = Path(args.cycle_table) if args.cycle_table else None
     needed = [("bootrom", bootrom), ("llvm-mc", toolchain / "llvm-mc"),
               ("ld.lld", toolchain / "ld.lld"),
               ("llvm-objcopy", toolchain / "llvm-objcopy")]
     if args.engine == "qemu":
         needed += [("qemu", qemu),
                    ("bootrom layout", bootrom.with_name(bootrom.stem + ".layout.json"))]
+    gem5_leg = None
+    gem5_missing = []
+    if args.engine == "gem5":
+        gem5_leg = _load_engine("gem5")
+        gem5 = gem5 or ROOT / gem5_leg.DEFAULT_GEM5
+        gem5_config = gem5_config or ROOT / gem5_leg.DEFAULT_CONFIG
+        cycle_table = cycle_table or gem5_leg.DEFAULT_CYCLE_TABLE
+        needed += [("gem5", gem5), ("gem5 config", gem5_config),
+                   ("cycle table", cycle_table)]
+        if args.entry_state and not Path(args.entry_state).is_file():
+            gem5_missing.append(("entry state", Path(args.entry_state)))
     for what, path in needed:
         if not Path(path).is_file():
             print(f"run: ERROR: {what} 不存在: {path}", file=sys.stderr)
             return 2
+    for what, path in gem5_missing:
+        print(f"run: ERROR: {what} 不存在: {path}", file=sys.stderr)
+        return 2
     if args.shrink and args.engine != "qemu":
         print("run: --shrink 只在 --engine qemu（IDL↔QEMU 两方差分）下可用："
               "IDL 腿没有对齐入口态的第二方 producer", file=sys.stderr)
@@ -270,6 +312,23 @@ def main(argv: list[str] | None = None) -> int:
                   file=sys.stderr)
             return 2
 
+    entry_state = None
+    if args.engine == "gem5":
+        entry_state = (Path(args.entry_state) if args.entry_state
+                       else workdir / "entry.json")
+        if entry_state.is_file():
+            print(f"run: gem5 入口态 -> 复用 {entry_state}")
+        else:
+            try:
+                state = gem5_leg.build_entry_state(
+                    workdir, bootrom, toolchain, gem5, gem5_config,
+                    cycle_table, timeout=args.gem5_timeout)
+            except (Exception, SystemExit) as exc:
+                print(f"run: ERROR: gem5 入口态探针失败: "
+                      f"{type(exc).__name__}: {exc}", file=sys.stderr)
+                return 2
+            print(f"run: gem5 入口态 -> {entry_state}（probe 槽 {state['slots']}）")
+
     jobs_payload = []
     for ex in examples:
         stem = stem_of[ex["index"]]
@@ -279,6 +338,7 @@ def main(argv: list[str] | None = None) -> int:
             "engine": args.engine,
             "index": ex["index"],
             "words": list(ex["words"]),
+            "ids": list(ex["ids"]),
             "exit_code": int(ex["exit_code"]),
             "entry": entry,
             "workdir": str(workdir),
@@ -290,6 +350,11 @@ def main(argv: list[str] | None = None) -> int:
             "shrink": bool(args.shrink),
             "qemu": str(qemu),
             "qemu_timeout": args.qemu_timeout,
+            "gem5": str(gem5) if gem5 else None,
+            "gem5_config": str(gem5_config) if gem5_config else None,
+            "cycle_table": str(cycle_table) if cycle_table else None,
+            "gem5_timeout": args.gem5_timeout,
+            "entry_state": str(entry_state) if entry_state else None,
         })
 
     started = time.time()
@@ -350,9 +415,10 @@ def main(argv: list[str] | None = None) -> int:
             print(line)
         print(f"run: coverage -> {coverage_payload['path']}")
     report = {
-        "schema": "fuzz-diff/1" if args.engine == "qemu" else "fuzz-idl/1",
+        "schema": ("fuzz-diff/1" if args.engine in ("qemu", "gem5")
+                   else "fuzz-idl/1"),
         "engine": args.engine,
-        "baseline": "idl" if args.engine == "qemu" else None,
+        "baseline": "idl" if args.engine in ("qemu", "gem5") else None,
         "seed": data.get("seed"),
         "count": count,
         "repeat": args.repeat,
@@ -361,6 +427,10 @@ def main(argv: list[str] | None = None) -> int:
         "manifest_sha256": _sha256_file(manifest_path),
         "bootrom": str(bootrom),
         "qemu": str(qemu) if args.engine == "qemu" else None,
+        "gem5": str(gem5) if args.engine == "gem5" else None,
+        "gem5_config": str(gem5_config) if args.engine == "gem5" else None,
+        "cycle_table": str(cycle_table) if args.engine == "gem5" else None,
+        "entry_state": str(entry_state) if entry_state else None,
         "known_diffs": known_total,
         "known_diff_kinds": known_kinds,
         "failures": len(failures),
