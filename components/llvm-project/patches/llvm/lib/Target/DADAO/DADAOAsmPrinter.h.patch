@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOAsmPrinter.h b/llvm/lib/Target/DADAO/DADAOAsmPrinter.h
 new file mode 100644
-index 000000000..08dff926c
+index 000000000..83fb38d79
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOAsmPrinter.h
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,150 @@
 +//===-- DADAOAsmPrinter.h - DADAO LLVM Assembly Printer --------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -34,6 +34,7 @@ index 000000000..08dff926c
 +
 +namespace llvm {
 +
++class BlockAddress;
 +class DADAOMCInstLower;
 +class GlobalValue;
 +class MCExpr;
@@ -62,6 +63,10 @@ index 000000000..08dff926c
 +  /// an instruction; the slots are emitted in `emitEndOfAsmFile`.
 +  mutable DenseMap<std::pair<const GlobalValue *, int64_t>, GOTSlot> GOTSlots;
 +  mutable DenseMap<const MCSymbol *, GOTSlot> GOTJumpTableSlots;
++  /// `.got` slots holding the address of a basic block address-taken by
++  /// `&&label` under PIC (m23-llvm-006), keyed by (block address, offset).
++  mutable DenseMap<std::pair<const BlockAddress *, int64_t>, GOTSlot>
++      GOTBlockAddressSlots;
 +  /// TLS slots (LLVM-117t).  One TPREL slot per (symbol, offset) for the
 +  /// initial-exec model; for the global-dynamic model one `tls_index` pair
 +  /// (module id + module offset) plus one pointer slot holding the pair's
@@ -122,6 +127,13 @@ index 000000000..08dff926c
 +  /// (PIC; LLVM-094t).  The table itself is unchanged; only its base address
 +  /// stops being a link-time absolute value.
 +  MCSymbol *getGOTSlotSymbolForJumpTable(unsigned JTIndex) const;
++
++  /// Label of the `.got` slot holding `&&label + Offset` (PIC; m23-llvm-006).
++  /// The block's address is a load-time value in a PIE / shared object, so the
++  /// slot carries an R_DADAO_ABS48 data field exactly like a global address
++  /// (the linker turns it into R_DADAO_RELATIVE for a non-preemptible label).
++  MCSymbol *getGOTSlotSymbolForBlockAddress(const BlockAddress *BA,
++                                            int64_t Offset) const;
 +
 +  /// Label of the `.got` slot holding `TPOFF(GV + Offset)` for the
 +  /// initial-exec TLS model (`%tls_tprel`, R_DADAO_TLS_TPREL).  The loader

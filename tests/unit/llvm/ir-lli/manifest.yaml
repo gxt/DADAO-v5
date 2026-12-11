@@ -66,6 +66,10 @@ exclude:
      ir: tests/unit/llvm/lit/CodeGen/DADAO/m20-i128-pair.ll,
      class: no-value-entry,
      reason: "lit FileCheck module (llc -filetype=asm), no i64 @main value channel (m20-llvm-010)"}
+  - {name: blockaddress-pic.ll,
+     ir: tests/unit/llvm/lit/CodeGen/DADAO/blockaddress-pic.ll,
+     class: no-value-entry,
+     reason: "lit FileCheck module (llc -filetype=asm), no i64 @main value channel (m23-llvm-006)"}
   - {name: p1-fp-libcall-log10f.ll,
      ir: tests/unit/llvm/lit/CodeGen/DADAO/p1-fp-libcall-log10f.ll,
      class: no-value-entry,

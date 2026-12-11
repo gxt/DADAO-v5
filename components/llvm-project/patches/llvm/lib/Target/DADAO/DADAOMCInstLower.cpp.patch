@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOMCInstLower.cpp b/llvm/lib/Target/DADAO/DADAOMCInstLower.cpp
 new file mode 100644
-index 000000000..4da1e42c1
+index 000000000..65a38b119
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOMCInstLower.cpp
-@@ -0,0 +1,157 @@
+@@ -0,0 +1,167 @@
 +//===-- DADAOMCInstLower.cpp - DADAO MachineInstr to MCInst ----*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -122,6 +122,16 @@ index 000000000..4da1e42c1
 +    // already defined the label (GetBlockAddressSymbol) in front of the block;
 +    // the operand offset travels in the expression (r_addend) like any other
 +    // symbol.
++    //
++    // PIC (m23-llvm-006): the operand denotes the block's `.got` slot instead
++    // (the slot's data field carries `label + offset`), so the instruction must
++    // name the bare slot label -- adding the offset here would load from inside
++    // the slot (same shape as the global-address case above).
++    if (MO.getTargetFlags() & DADAO::MO_GOT_ADDR)
++      return MCOperand::createExpr(MCSymbolRefExpr::create(
++          Printer.getGOTSlotSymbolForBlockAddress(MO.getBlockAddress(),
++                                                 MO.getOffset()),
++          Ctx));
 +    return LowerSymbolOperand(MO,
 +                              Printer.GetBlockAddressSymbol(MO.getBlockAddress()));
 +  case MachineOperand::MO_JumpTableIndex:

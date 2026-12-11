@@ -642,3 +642,7 @@
 - **2026-12-11 m23-llvm-005**
   - 摘要：**补 f128 `log10`/`log2` libcall（`LOG10_F128`/`LOG2_F128`）**：`DADAOSubtarget::initLibcallLoweringInfo` 追加 `RTLIB::LOG10_F128 -> RTLIB::impl_log10l_f128` 与 `RTLIB::LOG2_F128 -> RTLIB::impl_log2l_f128`。`LOG_F128` 早已注册、`long double`=binary128 的 `log10l`/`log2l` 缺失；ISA 无 `flog10`/`flog2` 指令（`contracts/opcodes.yaml` scope `fp`），`llvm.log10.f128`/`llvm.log2.f128` 须降级为标准 C `log10l`/`log2l`。缺这两条时 codegen 报 `unsupported library call operation`，`m23-userland-004` 构建 stress-ng 因此带 `-fno-builtin-log10l/log2l` 规避。边界：只补这两项，`expl`/`powl`/`sinl` 等仍不注册。新增 CodeGen lit `p1-fp-libcall-log10l-log2l.ll`（f128→`call [rb0, log10l]`/`[rb0, log2l]`）。补丁 1 份改，`series` 100 不变。
   - 执行者：engineer
+
+- **2026-12-11 m23-llvm-006**
+  - 摘要：**PIC 下 `&&label` 改经 `.got` 取址（修 PIE / shared 里 `R_DADAO_ABS48` 指令形态被 lld 拒绝）**：`DADAOISelDAGToDAG.cpp` 的 `ISD::BlockAddress` 在 `Reloc::PIC_` 下改发 `PCREL_LOAD`（`aip.si` + 配对 `ld.o`，操作数带 `MO_GOT_ADDR`），`DADAOMCInstLower.cpp` 的 `MO_BlockAddress` 认 `MO_GOT_ADDR` 时改用 `.got` 槽标签（偏移留在槽内，不落指令），`DADAOAsmPrinter.{h,cpp}` 新增 `getGOTSlotSymbolForBlockAddress` 发 8 字节 ABS48 数据槽（非可抢占标签由 ld.lld 转 `R_DADAO_RELATIVE`）；`Reloc::Static`（`-fno-pic`）仍用原 3 片 `set.zw/or.w` 绝对形态。根因：块地址在 PIC 下走“代码内绝对地址”，而 `contract-dynlink.md §2.3` 要求代码/数据不得含链期绝对地址，且动态重定位集无法补 16 位指令字段（§4.3 落点 = 8 字节槽）。边界：非 PIC 代码引用 DSO 数据对象仍需 `R_DADAO_COPY`，`contract-elf.md §2.2` 规定不发射 ⇒ 保持链接期报错（诊断提示 `-fPIC`）；非 PIE 动态可执行须 `-fPIC -no-pie`（userland 既有口径）。补丁 4 份改，`series` 100 不变。
+  - 执行者：engineer

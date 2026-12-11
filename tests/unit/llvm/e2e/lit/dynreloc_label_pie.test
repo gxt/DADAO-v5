@@ -1,0 +1,27 @@
+# Dynamic relocations for a local label address (m23-llvm-006).
+#
+# A PIE has no link-time address for its own labels, so an ABS48 data slot that
+# holds one must become a dynamic relocation.  contract-dynlink.md §4.3:
+#   R_DADAO_ABS48  (6) = S + A          (musl REL_SYMBOLIC / REL_GOT)
+#   R_DADAO_RELATIVE (8) = B + A        (musl REL_RELATIVE)
+# lld emits RELATIVE for a non-preemptible symbol (the module-relative address
+# is the addend) and ABS48 for a preemptible one.  In a `-pie` link of a
+# self-contained object every label/global is non-preemptible, so the expected
+# table is exactly R_DADAO_RELATIVE, with no symbol-based type.
+#
+# RUN: %clang -target dadao-unknown-elf -O2 -fPIE -c %e2e_dir/dynreloc_label.c -o %t.pie.o
+# RUN: %ld -pie --no-dynamic-linker %t.pie.o -o %t.pie
+# RUN: %llvm_readelf -r %t.pie | %FileCheck %s --check-prefix=PIE
+#
+# The same object compiled PIC and linked as a non-PIE ET_EXEC (VA=PA) resolves
+# the slots at link time: no dynamic relocation table at all.
+# RUN: %clang -target dadao-unknown-elf -O2 -fPIC -c %e2e_dir/dynreloc_label.c -o %t.exec.o
+# RUN: %ld --no-dynamic-linker %t.exec.o -o %t.exec
+# RUN: %llvm_readelf -r %t.exec | %FileCheck %s --check-prefix=NOPIE
+
+# At least one RELATIVE, and never a symbol-based ABS48 slot.
+# PIE: R_DADAO_RELATIVE
+# PIE-NOT: R_DADAO_ABS48
+
+# The non-PIE link needed no dynamic relocation.
+# NOPIE-NOT: .rela.dyn

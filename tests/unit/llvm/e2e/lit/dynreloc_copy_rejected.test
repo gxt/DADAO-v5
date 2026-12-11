@@ -1,0 +1,22 @@
+# Copy relocations are not emitted by the DADAO linker (m23-llvm-006).
+#
+# contract-elf.md §2.2 lists R_DADAO_COPY (9) as "运行期副本 -- 不发射（linker
+# 遇即报错）", and contract-dynlink.md §10② forbids silently producing an
+# unsupported dynamic type.  Non-PIC code that references a data object defined
+# in a shared library can only be linked by *defining* that object in the
+# executable (a copy relocation), so the link must fail; the diagnostic names
+# the compliant alternative (-fPIC), where the reference becomes a `.got` slot
+# with an R_DADAO_ABS48 dynamic relocation.
+#
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %e2e_dir/dynreloc_stub_dso.s -o %t.dso.o
+# RUN: %ld -shared -soname libstub.so %t.dso.o -o %t.so
+# RUN: %clang -target dadao-unknown-elf -O1 -fno-pic -c %e2e_dir/dynreloc_copy.c -o %t.nopic.o
+# RUN: %not %ld %t.nopic.o %t.so -o %t.nopic.elf 2>&1 | %FileCheck %s --check-prefix=COPY
+# RUN: %clang -target dadao-unknown-elf -O1 -fPIC -c %e2e_dir/dynreloc_copy.c -o %t.pic.o
+# RUN: %ld %t.pic.o %t.so -o %t.pic.elf
+# RUN: %llvm_readelf -r %t.pic.elf | %FileCheck %s --check-prefix=PIC
+
+# COPY: cannot create a copy relocation for symbol 'environ'
+# COPY: R_DADAO_COPY is not emitted by this implementation
+
+# PIC: R_DADAO_ABS48{{.*}}environ

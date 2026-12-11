@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOAsmPrinter.cpp b/llvm/lib/Target/DADAO/DADAOAsmPrinter.cpp
 new file mode 100644
-index 000000000..67eeed871
+index 000000000..71fb082e1
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOAsmPrinter.cpp
-@@ -0,0 +1,288 @@
+@@ -0,0 +1,314 @@
 +//===-- DADAOAsmPrinter.cpp - DADAO LLVM Assembly Printer ------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -31,6 +31,7 @@ index 000000000..67eeed871
 +#include "llvm/CodeGen/MachineInstr.h"
 +#include "llvm/CodeGen/TargetRegisterInfo.h"
 +#include "llvm/CodeGen/TargetSubtargetInfo.h"
++#include "llvm/IR/Constants.h"
 +#include "llvm/IR/GlobalValue.h"
 +#include "llvm/IR/Module.h"
 +#include "llvm/MC/MCContext.h"
@@ -143,6 +144,30 @@ index 000000000..67eeed871
 +  return S.Slot;
 +}
 +
++MCSymbol *DADAOAsmPrinter::getGOTSlotSymbolForBlockAddress(
++    const BlockAddress *BA, int64_t Offset) const {
++  const auto Key = std::make_pair(BA, Offset);
++  auto It = GOTBlockAddressSlots.find(Key);
++  if (It != GOTBlockAddressSlots.end())
++    return It->second.Slot;
++
++  // The slot holds the block's address (plus any constant offset) as an 8-byte
++  // absolute field: R_DADAO_ABS48 data form, fixed up at load time for a PIE /
++  // shared object -- the linker turns it into R_DADAO_RELATIVE when the label
++  // is non-preemptible and keeps ABS48 (REL_SYMBOLIC) otherwise.  This is the
++  // same slot shape a `-fPIC` global address uses; only the referenced symbol
++  // differs (a block label instead of a global value).
++  const MCExpr *Value =
++      MCSymbolRefExpr::create(GetBlockAddressSymbol(BA), OutContext);
++  if (Offset)
++    Value = MCBinaryExpr::createAdd(
++        Value, MCConstantExpr::create(Offset, OutContext), OutContext);
++
++  const GOTSlot S{createGOTSlot(Value), Value};
++  GOTBlockAddressSlots.insert(std::make_pair(Key, S));
++  return S.Slot;
++}
++
 +void DADAOAsmPrinter::emitEndOfAsmFile(Module &) {
 +  if (GOTSlotOrder.empty())
 +    return;
@@ -177,6 +202,7 @@ index 000000000..67eeed871
 +  // The pass instance may serve further modules; slots are module-local.
 +  GOTSlots.clear();
 +  GOTJumpTableSlots.clear();
++  GOTBlockAddressSlots.clear();
 +  TLSGOTSlots.clear();
 +  TLSGDIndexSlots.clear();
 +  GOTSlotOrder.clear();

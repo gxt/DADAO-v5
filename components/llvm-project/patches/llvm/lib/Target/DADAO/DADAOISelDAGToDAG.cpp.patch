@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelDAGToDAG.cpp b/llvm/lib/Target/DADAO/DADAOISelDAGToDAG.cpp
 new file mode 100644
-index 000000000..61ebc4f6b
+index 000000000..2c3a6aadd
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelDAGToDAG.cpp
-@@ -0,0 +1,941 @@
+@@ -0,0 +1,963 @@
 +//===-- DADAOISelDAGToDAG.cpp - DADAO DAG to DAG Inst Selector --*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -390,13 +390,35 @@ index 000000000..61ebc4f6b
 +    return;
 +  }
 +  case ISD::BlockAddress: {
-+    // `&&label` used as a value (LLVM-102t): materialize the block's absolute
-+    // address through the same fixed 3-slice sequence as a global address
-+    // (BLOCK_ADDR -> set.zw/or.w with an MO_BlockAddress operand, each slice an
-+    // R_DADAO_ABS48 relocation).  The result lives in GPRB (address bank), so
-+    // BRIND can use it as the rrii base directly.
++    // `&&label` used as a value (LLVM-102t).  The result lives in GPRB (address
++    // bank), so BRIND can use it as the rrii base directly.
 +    const SDLoc DL(Node);
 +    auto *BA = cast<BlockAddressSDNode>(Node);
++
++    // PIC (-fPIC / -fPIE, m23-llvm-006): the same rule as for a global address
++    // -- the block's address must come from its `.got` slot, never from a
++    // link-time absolute materialization.  The 3-slice inline form below is an
++    // R_DADAO_ABS48 *instruction* relocation, which is resolved at link time
++    // only; a PIE / shared object has no link-time address for the label, and
++    // the dynamic relocation set has no way to patch a 16-bit instruction field
++    // (contract-dynlink.md §2.3: "代码与数据不得含链接期确定的绝对地址"; §4.3:
++    // the dynamic types are 8-byte slots).  The slot itself is an ordinary
++    // 8-byte data field (R_DADAO_ABS48 data form -> R_DADAO_RELATIVE at load
++    // time when the label is non-preemptible), reached through the PC-relative
++    // hi/lo pair, i.e. exactly the path a `-fPIC` global address takes
++    // (ADR-0029 D4).
++    if (TM.getRelocationModel() == Reloc::PIC_) {
++      SDValue TBA = CurDAG->getTargetBlockAddress(
++          BA->getBlockAddress(), MVT::i64, BA->getOffset(), DADAO::MO_GOT_ADDR);
++      SDNode *M = CurDAG->getMachineNode(DADAO::PCREL_LOAD, DL, MVT::i64, TBA);
++      ReplaceNode(Node, M);
++      return;
++    }
++
++    // Static: materialize the block's absolute address through the same fixed
++    // 3-slice sequence as a global address (BLOCK_ADDR -> set.zw/or.w with an
++    // MO_BlockAddress operand, each slice an R_DADAO_ABS48 relocation).  In an
++    // ET_EXEC (VA=PA) that address is a link-time constant.
 +    SDValue TBA = CurDAG->getTargetBlockAddress(BA->getBlockAddress(),
 +                                                MVT::i64, BA->getOffset());
 +    SDNode *M = CurDAG->getMachineNode(DADAO::BLOCK_ADDR, DL, MVT::i64, TBA);
