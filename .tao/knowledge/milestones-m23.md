@@ -43,6 +43,8 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m23-llvm-006 | 16–24 h | lld DADAO 动态重定位（PIE 本地 label / 非 PIE copy reloc） |
+| m23-userland-008 | 4–8 h | 镜像瘦身：拆 coremark-pro 的 target perl 依赖 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
