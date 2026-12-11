@@ -6,7 +6,8 @@ project:
   Repository: https://github.com/eugene-tarassov/vivado-risc-v
   Local mirror: .cache/refs/vivado-risc-v
   Commit: f87e85f7e17d921b7890a066990fef8e9d4ef98b
-  Path: board/genesys2/{Makefile.inc,top.xdc,uart.xdc}
+  Path: board/genesys2/{Makefile.inc,top.xdc,uart.xdc,riscv-2021.2.tcl}
+        board/mem-reset-control.v
 
 Reused scope:
 
@@ -16,10 +17,18 @@ Reused scope:
     (W19), the reserved USB-UART pins (Y23/Y20), and the bitstream
     configuration properties.
   - fpga/README.md: pin table transcription.
+  - fpga/genesys2/mig_a.prj: the MIG 7-series PRJ (memory device, PHY ratio,
+    clock, AXI widths, DDR3 pad selection) extracted verbatim from the
+    `write_mig_file_*` Tcl procedure of board/genesys2/riscv-2021.2.tcl; only
+    the `<ModuleName>` was set to `mig_7series_0`.
+  - fpga/genesys2/mem_reset_control.v: board/mem-reset-control.v, verbatim
+    (module header comment adjusted).
 
-Not reused: the reference Block Design, clk_wiz IP, MIG/DDR, Ethernet, SD,
-JTAG and CPU cores.  The clock generator here is a raw IBUFDS + MMCME2_ADV
-instance in top_genesys2.v.
+Not reused: the reference Block Design, clk_wiz IP, SmartConnect, Ethernet,
+SD, JTAG and CPU cores.  The clock generator here is a raw IBUFDS + MMCME2_ADV
+instance in top_genesys2.v.  The MIG and the two AXI conversion IPs
+(`axi_clock_converter`, `axi_dwidth_converter`) are Xilinx/AMD IP instantiated
+from the vendor catalogue, not copies of reference source.
 
 License of the reused material (MIT):
 

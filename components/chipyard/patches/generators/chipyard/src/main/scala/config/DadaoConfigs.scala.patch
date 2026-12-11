@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..dd4ff15
+index 0000000..ac8db0b
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,639 @@
+@@ -0,0 +1,615 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -364,10 +364,10 @@ index 0000000..dd4ff15
 +  // FPGA backend (MIG) is `m22-fpga-002`.  The address/extent contract is
 +  // unchanged: PA `[0, 1 GiB)` (spec/Kaiwu, `WumingVastParams.paRamBase/Size`).
 +  //
-+  // `withPaRam = false` is the FPGA platform before its DDR backend exists
-+  // (`m22-fpga-001`): 1 GiB cannot live in fabric, and an AXI port with no
-+  // consumer would have to be tied off on the board.  The core's translated
-+  // window then stays closed (`CFXMEM`).
++  // `withPaRam = false` closes the translated window (`CFXMEM`); no profile
++  // uses it any more — the FPGA board binds this port to its DDR3/MIG
++  // controller (`m22-fpga-002`), so both simulation and board keep PA
++  // `[0, 1 GiB)` backed by real memory.
 +  //
 +  // The port keeps the MBUS data width and 4 AXI ID bits.  All MBUS masters
 +  // (fetch, data, PTW, pmem DMA, host loader, semihosting) share the tile's
@@ -461,15 +461,13 @@ index 0000000..dd4ff15
 +      name = "kaiwu-vast-power-sram", dtsEnabled = false))
 +  // m22-chipyard-002: PA RAM is no longer a `kaiwu-vast-pa-ram` TL slave — it
 +  // is the AXI4 `ExtMem` port above (`MEM_AXI4`).  The nine core-internal
-+  // cfx SRAMs stay on the MBUS; `withPaRam = false` (FPGA) simply has no
-+  // tenth device and no external port.
++  // cfx SRAMs stay on the MBUS.
 +})
 +
 +/** Kaiwu-Vast: one `wuming` tile with the memory window translated.
 +  *
-+  * `withPaRam` is true for every simulation profile (PA RAM is the `ExtMem`
-+  * AXI4 port).  The FPGA platform (`m22-fpga-001`) passes false: 1 GiB cannot
-+  * live in fabric and the board has no DDR backend yet (`m22-fpga-002`). */
++  * `withPaRam` is true for every profile (PA RAM is the `ExtMem` AXI4 port;
++  * simulation binds `SimDRAM`, the FPGA board binds DDR3/MIG). */
 +class WumingVastBaseConfig(
 +    withPaRam: Boolean,
 +    bootROMImage: String = WumingVastAddressMap.bootROMImage, withDcache: Boolean = true) extends Config(
@@ -490,10 +488,10 @@ index 0000000..dd4ff15
 +  // no control device (`ctrlAddr = None`): its default at 0x0201_0000 is
 +  // inside PA RAM and the DADAO machine never touches it.
 +  //
-+  // The FPGA profile (`withPaRam = false`, `m22-fpga-001`) keeps the
-+  // bufferless broadcast root: it has no ExtMem port yet, and dropping the
-+  // 512 KiB LLC is what keeps the board's BRAM budget.  `m22-fpga-002` brings
-+  // the DDR backend and revisits this choice.
++  // The FPGA profile (`m22-fpga-002`) has the same AXI4 memory port, so it
++  // takes the LLC as well: the broadcast root cannot carry an AXI4 ExtMem
++  // response (see above), and the board build's BRAM budget absorbs the
++  // 512 KiB LLC (reported by the board flow).
 +  (if (withPaRam)
 +     new freechips.rocketchip.subsystem.WithInclusiveCache(ctrlAddr = None)
 +   else
@@ -557,18 +555,18 @@ index 0000000..dd4ff15
 +// `DigitalTop` from one 50 MHz MMCM output, and `UARTToSerial` derives its
 +// divider from the advertised front-bus frequency (50 MHz / 115200 = 434).
 +//
-+// The board has no DDR backend yet, so this configuration drops the 1 GiB
-+// PA RAM TLRAM (`withPaRam = false`): a translated access therefore faults
-+// (`CFXMEM`) instead of reaching a memory that cannot exist in fabric.  The
-+// nine core-internal SRAMs (smon/hmon 64 KiB, seven 8 KiB) are kept, so the
-+// host loader still has the two mode-SRAM windows.  The BootROM is the same
-+// upstream `SparseTLROM` path as the simulation profile; only the content file
-+// differs (the FPGA image adds the `VERSION`/`MAILBOX` release poll).
++// m22-fpga-002: PA `[0, 1 GiB)` is the AXI4 `MEM_AXI4` port, bound on the
++// board to SmartConnect-free AXI clock/width converters in front of the DDR3
++// MIG controller (`fpga/genesys2`).  The nine core-internal SRAMs
++// (smon/hmon 64 KiB, seven 8 KiB) and the two 64 KiB mode-SRAM host windows
++// are unchanged.  The BootROM is the same upstream `SparseTLROM` path as the
++// simulation profile; only the content file differs (the FPGA image adds the
++// `VERSION`/`MAILBOX` release poll).
 +class WumingVastFPGAConfig extends Config(
 +  new WithDadaoFPGA50MHz ++
 +  new testchipip.tsi.WithUARTTSIClient(initBaudRate = BigInt(115200)) ++
 +  new WumingVastBaseConfig(
-+    withPaRam = false, withDcache = false,
++    withPaRam = true, withDcache = false,
 +    bootROMImage = WumingVastAddressMap.fpgaBootROMImage))
 +
 +// ---------------------------------------------------------------------------
@@ -585,7 +583,7 @@ index 0000000..dd4ff15
 +// address map, same SRAM geometry, same CLINT/PLIC-less interrupt topology).
 +// The BootROM content is chipyard's default image: the skeleton does not
 +// execute software yet, so it does not depend on the wuming firmware resource.
-+class WuqingTinyBaseConfig(traceField: Boolean) extends Config(
++class WuqingTinyConfig extends Config(
 +  new chipyard.config.WithBootROM(
 +    address = WumingTinyAddressMap.bootROMBase,
 +    size = WumingTinyAddressMap.bootROMSize,
@@ -618,28 +616,6 @@ index 0000000..dd4ff15
 +      (WumingTinyAddressMap.bootROMBase, BigInt(WumingTinyAddressMap.bootROMSize)),
 +      (WumingTinyAddressMap.hmonBase, WumingTinyAddressMap.hmonSize))),
 +    semiMailbox = Some((WumingTinyAddressMap.sramBase + 0x110,
-+                       WumingTinyAddressMap.sramBase + 0x118)),
-+    traceField = traceField)) ++
++                       WumingTinyAddressMap.sramBase + 0x118)))) ++
 +  new chipyard.config.AbstractConfig)
-+
-+// `WuqingTinyConfig` keeps a real no-argument constructor (the generator
-+// instantiates `CONFIG=<name>` by reflection; Scala default arguments do not
-+// provide one).
-+class WuqingTinyConfig extends WuqingTinyBaseConfig(false)
-+
-+// m21-chipyard-031: the same machine with the simulation-only per-instruction
-+// field trace (`pc/insn/dst/val/exc`) compiled in.  The production config keeps
-+// `traceField = false`, so neither the shadow register file nor the shadow RAS
-+// exists in the FPGA flow; run this build with `+trace-field=1` to print.
-+class WuqingTinyTraceConfig extends WuqingTinyBaseConfig(true)
-+
-+// m21-chipyard-032: the same machine on the Genesys2 board (TSI-over-UART,
-+// 50 MHz core clock) — the entity the 50/100 MHz timing and resource numbers
-+// are measured on.  It is the wuqing counterpart of `WumingTinyFPGAConfig`;
-+// the production `traceField = false` keeps the simulation-only trace
-+// registers out of the netlist.
-+class WuqingTinyFPGAConfig extends Config(
-+  new WithDadaoFPGA50MHz ++
-+  new testchipip.tsi.WithUARTTSIClient(initBaudRate = BigInt(115200)) ++
-+  new WuqingTinyConfig)
 +

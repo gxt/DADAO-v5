@@ -35,12 +35,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-fpga-002 | 2026-12-10 22:34 | 16–24 h | Vast DDR3/MIG（Rocket 同构）：MIG 32 位/4:1/800MT/s、ui_clk 200M、SmartConnect、板上自检+pmem DMA |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-fpga-002 | 2026-12-11 14:07 | Vast DDR3/MIG：50M WNS +0.177、LUT 166k/BRAM 257；板上 PA 读写 0 差异 + pmem DMA 双向 + 越界拒绝 |
 | m22-gem5-002 | 2026-12-11 13:40 | SE fork/exec 内存模型：vfork 85s OOM → 2s；execmem 8 轮；331/0 |
 | m22-gem5-001 | 2026-12-11 11:05 | SE ppoll/pselect6 + linkat：libc 330/0；三引擎探针 31 行一致 |
 | m22-chipyard-002 | 2026-12-10 22:33 | Vast ExtMem+SimDRAM：MEM_AXI4/TLToAXI4、+loadmem_be 大端装载、PA 越界拒绝；Tiny 不变 |

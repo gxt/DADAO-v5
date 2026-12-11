@@ -92,6 +92,9 @@ HART_LRSC_SRC = REPO / "tests/arch/hart/cfx15_lrsc.S"  # 004（U 模式，lr→�
 HART_LDS = REPO / "tests/arch/hart/cfx15.lds"
 HART_ORACLE = REPO / "tests/arch/hart/check_cfx15.py"
 HART_LRSC_ORACLE = REPO / "tests/arch/hart/check_cfx15_lrsc.py"
+DDR_SRC = REPO / "tests/ee-vast/ddr_vast.S"           # m22-fpga-002 board DDR3
+DDR_LDS = REPO / "tests/ee-vast/ddr_vast.lds"
+DDR_ORACLE = REPO / "tests/ee-vast/check_ddr_vast.py"
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
 DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
 DEFAULT_BIT = (REPO / ".work/evidence/m22-fpga-001/vivado/50b1/out"
@@ -160,6 +163,18 @@ REGISTRY = {
         # 签名（每槽 1）与仿真逐字节比较；`cycle`/`insn` 不能跨平台比原值。
         "judge": "hart",
         "defsyms": "hart",
+    },
+    # m22-fpga-002：不是某一个 cfx 的语义用例，而是板级 DDR3/MIG 自检——
+    # PA 三段 pattern 读写、`cfx_pmem` DMA 双向（PA=DDR）、DMA 目标越过
+    # 1 GiB 的 `PA_FAULT` 拒绝、CPU 直写 1 GiB 的 `CFXMEM` 拒绝。
+    "ddr": {
+        "cases": {
+            "arch-ddr-001": "signature",
+        },
+        "source": DDR_SRC,
+        "lds": DDR_LDS,
+        "oracle": DDR_ORACLE,
+        "defsyms": "none",
     },
 }
 CASE_INDEX = {case: (cfx, kind)
@@ -316,6 +331,9 @@ def _hart_defsyms(oracle, case_id, board):
 
 def _defsyms(entry, oracle, case_id, board):
     kind = entry.get("defsyms")
+    if kind == "none":
+        # 纯绝对地址载荷（板级 DDR 自检），没有汇编期开关。
+        return []
     if kind == "hmon":
         return _hmon_defsyms(oracle, case_id, board)
     if kind == "time":
@@ -815,9 +833,9 @@ def selftest() -> int:
     expect("abort code 126 FAIL", rec["status"] == "FAIL", rec["status"])
 
     # 注册表：四个 cfx 的用例都能在 --list 的同一张表里解析。
-    expect("registry covers power+hmon+time+hart",
+    expect("registry covers power+hmon+time+hart+ddr",
            {CASE_INDEX[c][0] for c in ALL_CASES}
-           == {"power", "hmon", "time", "hart"},
+           == {"power", "hmon", "time", "hart", "ddr"},
            sorted({CASE_INDEX[c][0] for c in ALL_CASES}))
 
     # cfx15 hart：raw 槽必须与 RTL 腿一样过同一 oracle（动态槽是谓词），
@@ -927,6 +945,7 @@ def selftest() -> int:
 
 # ---------------------------------------------------------------------------
 def main(argv=None) -> int:
+    global TASK
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--case", default=",".join(ALL_CASES),
                     help="comma list of %s" % ",".join(ALL_CASES))
@@ -959,7 +978,11 @@ def main(argv=None) -> int:
     ap.add_argument("--settle-interval-ms", type=int, default=20)
     ap.add_argument("--work-dir", default=None)
     ap.add_argument("--json-out", default=None)
+    ap.add_argument("--task", default=TASK,
+                    help="task id used for the board directory name and the "
+                         "staged README (default %s)" % TASK)
     args = ap.parse_args(argv)
+    TASK = args.task
 
     if args.list:
         for name in ALL_CASES:

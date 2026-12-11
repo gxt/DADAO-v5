@@ -19,11 +19,14 @@ fpga/
     Makefile.inc            board/part/flash constants (from vivado-risc-v)
     genesys2.xdc            pin, clock and UART/TSI constraints
     top_genesys2.v          IBUFDS + MMCME2_ADV + BUFG + reset sync + Tiny DigitalTop
-    top_genesys2_vast.v     same clock tree + Vast DigitalTop (m22-fpga-001)
-    dpi_stubs.sv            synthesis stubs for the two DPI-C sim bridges
+    top_genesys2_vast.v     clock tree + Vast DigitalTop + DDR3/MIG (m22-fpga-002)
+    mem_reset_control.v     MIG reset sequencer (alib of the reference board)
+    mig_a.prj               MIG 7-series parameter file (reference, verbatim)
     vivado.tcl              non-project synth/opt/place/route/bitstream flow
-    run_flow.sh             node-side Vivado entry point (6th arg = top module)
-    build.sh                host-side payload packer / node dispatcher (--top)
+    vivado_ddr.tcl          project flow for the DDR3 build (MIG + AXI IPs)
+    run_flow.sh             node-side entry point, non-project flow
+    run_flow_ddr.sh         node-side entry point, DDR3/MIG project flow
+    build.sh                host-side payload packer / node dispatcher (--top/--ddr)
     uart_bringup.sh         user-present TSI-over-UART board checks
     program.tcl             open_hw_manager + program_hw_devices (not run here)
     NOTICE                  MIT source and reuse scope
@@ -37,6 +40,8 @@ AD12/AD11 (200 MHz LVDS)
   -> MMCME2_ADV  (CLKFBOUT_MULT_F=5, DIVCLK_DIVIDE=1, VCO=1000 MHz)
   -> CLKOUT0_DIVIDE_F = 1000 / FREQ_MHZ  (50 -> 20.000, 100 -> 10.000)
   -> BUFG -> clk_core
+  -> CLKOUT1_DIVIDE   = 5.000            (200 MHz, Vast DDR3 build only)
+  -> BUFG -> clk_mig (MIG sys_clk_i)
 ```
 
 No Block Design and no `clk_wiz` IP: the MMCM is the raw `MMCME2_ADV`
@@ -131,20 +136,20 @@ Outputs: `top_genesys2_<freq>mhz.bit`, `routed.dcp`, `synth.dcp`,
 
 The Vast FPGA configuration (`WumingVastFPGAConfig`) has no debug module, no
 `uart_0` and no JTAG; the wrapper is `top_genesys2_vast.v` and the top-level
-port set is `sys_clk_{p,n}` / `reset_btn_n` / `fan_en` / `usb_uart_{txd,rxd}`
-(the same XDC applies).  It also drops the 1 GiB PA RAM TLRAM (no DDR backend
-yet), so translated accesses fault instead of reaching a memory that cannot
-exist in fabric; the nine core-internal SRAMs are kept.  The D-cache is not
-instantiated (`withDcache = false`): the core data path and the PTW share the
-data TileLink port directly, the I-cache and the `cfx5` register face stay.
-The D-cache array/maintenance is deferred to the `cfx5` stage (D-side commands
-are accepted as no-ops).
+port set is `sys_clk_{p,n}` / `reset_btn_n` / `fan_en` / `usb_uart_{txd,rxd}` /
+`ddr3_*` (`genesys2.xdc` covers the first five; the DDR3 pins are constrained
+by the MIG's own selection, see below).  PA `[0, 1 GiB)` is the AXI4 `MEM_AXI4`
+port, backed on this board by DDR3 (`m22-fpga-002`).  The nine core-internal
+SRAMs are kept.  The D-cache is not instantiated (`withDcache = false`): the
+core data path and the PTW share the data TileLink port directly, the I-cache
+and the `cfx5` register face stay.  The D-cache array/maintenance is deferred
+to the `cfx5` stage (D-side commands are accepted as no-ops).
 
 ```sh
 # private chipyard tree (Process-07 §5c)
 make verilog CONFIG=WumingVastFPGAConfig
 fpga/genesys2/build.sh --gen-dir <...>/WumingVastFPGAConfig/gen-collateral \
-  --top top_genesys2_vast --freq 50 --node server207 \
+  --top top_genesys2_vast --freq 50 --ddr --node server207 \
   --out-dir <evidence>/vivado/50
 ```
 
@@ -164,6 +169,83 @@ image into hmon `+0x2000`, release, then read `EXIT_BLOCK` (`+0x30`) and
 python3 tests/unit/host/board_vast_smoke.py --remote <board> --board-dir <dir> \
   --bit <bitstream> --image vast_smoke_app.bin --expect-sig vast_smoke_app.sig
 ```
+
+## DDR3 / MIG (m22-fpga-002)
+
+`MEM_AXI4` (64-bit data, 30-bit address, 4-bit ID, `clk_core` 50 MHz) is the
+`WumingVastFPGAConfig`'s PA `[0, 1 GiB)` port.  The board binds it to the
+Genesys2 DDR3 through the same controller the reference Rocket design uses:
+
+```
+mem_axi4_0 --(64b @ 50 MHz)--> axi_clock_converter_0  (50 -> ui_clk 200 MHz)
+           --(64b @ 200 MHz)--> axi_dwidth_converter_0 (64 -> 256 bit)
+           --(256b @ ui_clk)--> mig_7series_0 S_AXI --> DDR3 pins
+```
+
+* **MIG parameters** come from `mig_a.prj`, the reference
+  `board/genesys2/riscv-2021.2.tcl` PRJ copied verbatim: `MT41J256m16XX-107`,
+  32-bit, 4:1 PHY, 800 MT/s (1250 ps), 200 MHz input clock, 1 GiB, AXI
+  256-bit / 30-bit address / 4-bit ID, `BANK_ROW_COLUMN` mapping.  The DDR3 pin
+  selection (71 pads) and the I/O standards also come from that file; the flow
+  writes `ddr3_pins.xdc` for the top-level ports out of the MIG's own generated
+  XDC, so no pin is transcribed by hand.
+* **Clocks**: the 200 MHz board oscillator feeds the MMCM; `CLKOUT0` is the
+  50 MHz core clock, `CLKOUT1` (divide 5.000) is the 200 MHz MIG `sys_clk_i`.
+  `ui_clk` is the MIG's 200 MHz user clock.  The reference shell's
+  `clk_wiz` 100/125 MHz outputs exist for its Ethernet/SD peripherals, which
+  this machine does not have; the raw MMCM covers core + MIG.
+* **Reset**: `mem_reset_control` (the reference module) releases the MIG
+  `aresetn` in the `ui_clk` domain and raises `mem_ok` only after
+  `init_calib_complete`.  The core/TSI reset is
+  `reset_btn | ~mmcm_locked | ~mem_ok`, so nothing issues an AXI transaction
+  before calibration; removing that term makes the calibration gate
+  unreachable (the evidence script's injection).
+* **No SmartConnect**: the reference uses a SmartConnect between the core and
+  the MIG, but its interface widths are inferred from block-design
+  connections, so it cannot be instantiated from RTL with a 64-bit slave and a
+  256-bit master.  The two single-purpose AXI IPs do the same clock and width
+  conversion with explicit parameters.  The width converter's MI side carries
+  one ID, so the MIG `s_axi_*id` inputs are tied to zero (per-direction
+  ordering is all a single master needs).
+* **Flow**: the IPs need a Vivado **project** (`vivado_ddr.tcl`); the netlist
+  input is the same `filelist.f`.  `build.sh --ddr` stages `mig_a.prj`,
+  `mem_reset_control.v`, `vivado_ddr.tcl` and `run_flow_ddr.sh` and runs the
+  project flow; placement/routing defaults stay `AltSpreadLogic_high` /
+  `Explore`.
+* **The MIG is synthesised globally, not out of context.**  An OOC MIG
+  checkpoint is re-optimised at the top level and `opt_design` aborts with
+  `Opt 31-67` (a LUT in the PHY's `rstdiv2_sync_r` reset synchroniser loses its
+  driver).  `set_property generate_synth_checkpoint false` on the MIG `.xci`
+  keeps its netlist in the top-level synthesis; the two AXI conversion IPs stay
+  OOC.
+* **Every AXI channel must be connected, read IDs included.**  The first
+  version left `s_axi_rid`/`m_axi_rid` off both converters; writes still looked
+  fine, but the inclusive LLC reads a memory line before merging a partial
+  write, so the first 8-byte store in DDR deadlocked the whole bus (the UART
+  TSI link stopped answering too).  A partial write into DDR therefore tests
+  the *read* path as well; the evidence script checks the ID connections.
+* **The board clock needs `CLOCK_DEDICATED_ROUTE BACKBONE`.**  With the MIG's
+  CMT column fixed, the 200 MHz IBUFDS cannot share a clock region with this
+  shell's MMCM and the placer stops with `Place 30-575` / "IO Clock Placer
+  failed".  The flow writes that override (the reference board applies the same
+  one to its `clk_wiz` input).
+
+Board DDR self-check (no user needed; the runner re-programs up to 3 times):
+
+```sh
+python3 tests/unit/host/board_cfx_run.py --case arch-ddr-001 \
+  --remote fire --board-dir m22-fpga-002-1-<date> --bit <bitstream> \
+  --json-out <evidence>/board/board.json
+```
+
+`tests/ee-vast/ddr_vast.S` runs as the delivered platform state
+(`cfx_hmon`/hypv, translation off, so addresses are PAs) and checks: 1 KiB
+patterns at PA 0, 1 MiB and 512 MiB; `cfx_pmem` DMA CFX->PA and PA->CFX over
+0x800 B with element-by-element comparison; a DMA whose target is
+`0x4000_0000` rejected at `START` with `ERROR | PA_FAULT`; and a CPU store to
+the same PA raising `CFXMEM` (cause id/cause info captured by an hmon fault
+handler that then `escape`s back).  `tests/ee-vast/check_ddr_vast.py` is the
+oracle for the 11 signature slots.
 
 ## Programming (not executed by this task)
 

@@ -24,6 +24,9 @@
 #   --synth-dir D      synth_design -directive (default runtimeoptimized)
 #   --top NAME         board wrapper module/file (default top_genesys2;
 #                      use top_genesys2_vast for WumingVastFPGAConfig)
+#   --ddr              build the DDR3/MIG project flow (vivado_ddr.tcl) instead
+#                      of the non-project flow; stages mig_a.prj,
+#                      mem_reset_control.v and run_flow_ddr.sh
 #   --keep             keep the node payload directory (default: remove it)
 #
 # The node directory is ~/m19/<payload-id>/<freq>/.  The payload id is the
@@ -45,6 +48,7 @@ TOP=top_genesys2
 KEEP=0
 STAGE_ONLY=0
 STAGE_DIR=""
+DDR=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -57,14 +61,21 @@ while [ $# -gt 0 ]; do
         --route-dir) ROUTE_DIR=$2; shift 2;;
         --synth-dir) SYNTH_DIR=$2; shift 2;;
         --top)       TOP=$2; shift 2;;
+        --ddr)       DDR=1; shift;;
         --keep)      KEEP=1; shift;;
         --stage-only) STAGE_ONLY=1; shift;;
         --stage-dir)  STAGE_DIR=$2; shift 2;;
-        -h|--help)   sed -n '2,30p' "$0"; exit 0;;
+        -h|--help)   sed -n '2,36p' "$0"; exit 0;;
         *) echo "build.sh: unknown argument: $1" >&2; exit 2;;
     esac
 done
 
+# The Vast shell instantiates the DDR3/MIG subsystem, so it only builds with
+# the project flow.  Catch the mismatch here instead of at elaboration.
+if [ "$TOP" = top_genesys2_vast ] && [ "$DDR" -eq 0 ]; then
+    echo "build.sh: --top $TOP needs --ddr (the Vast shell instantiates the MIG)" >&2
+    exit 2
+fi
 [ -n "$GEN_DIR" ] || { echo "build.sh: --gen-dir is required" >&2; exit 2; }
 [ -d "$GEN_DIR" ] || { echo "build.sh: gen dir not found: $GEN_DIR" >&2; exit 2; }
 case "$FREQ" in
@@ -86,9 +97,18 @@ trap 'rm -rf "$STAGE"' EXIT
 
 mkdir -p "$STAGE/gen-collateral" "$STAGE/logs" "$STAGE/out"
 [ -f "$HERE/$TOP.v" ] || { echo "build.sh: no wrapper $HERE/$TOP.v" >&2; exit 2; }
-cp "$HERE/$TOP.v" "$HERE/dpi_stubs.sv" "$HERE/genesys2.xdc" \
-   "$HERE/vivado.tcl" "$HERE/run_flow.sh" "$STAGE/"
-chmod +x "$STAGE/run_flow.sh"
+if [ "$DDR" -eq 1 ]; then
+    cp "$HERE/$TOP.v" "$HERE/dpi_stubs.sv" "$HERE/genesys2.xdc" \
+       "$HERE/mem_reset_control.v" "$HERE/mig_a.prj" \
+       "$HERE/vivado_ddr.tcl" "$HERE/run_flow_ddr.sh" "$STAGE/"
+    chmod +x "$STAGE/run_flow_ddr.sh"
+    FLOW_SCRIPT=run_flow_ddr.sh
+else
+    cp "$HERE/$TOP.v" "$HERE/dpi_stubs.sv" "$HERE/genesys2.xdc" \
+       "$HERE/vivado.tcl" "$HERE/run_flow.sh" "$STAGE/"
+    chmod +x "$STAGE/run_flow.sh"
+    FLOW_SCRIPT=run_flow.sh
+fi
 
 # Copy the synthesizable gen-collateral subset.  TestHarness/testbench files,
 # Verilator model memories, and the DPI-C black-box modules themselves are
@@ -159,7 +179,7 @@ if [ "$STAGE_ONLY" -eq 1 ]; then
 fi
 
 set +e
-ssh "$NODE" "cd $REMOTE && ./run_flow.sh $FREQ $THREADS '$SYNTH_DIR' '$PLACE_DIR' '$ROUTE_DIR' '$TOP'"
+ssh "$NODE" "cd $REMOTE && ./$FLOW_SCRIPT $FREQ $THREADS '$SYNTH_DIR' '$PLACE_DIR' '$ROUTE_DIR' '$TOP'"
 RC=$?
 set -e
 
