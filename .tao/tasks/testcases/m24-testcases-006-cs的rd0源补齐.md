@@ -20,7 +20,7 @@
 
 ## 目标 / 范围
 
-只改 `tests/inst/02-reg-copy/` 下 5 个 `.S`，按语义补链例，点号插在 `__TEST_END` 之前、fault 段点号顺延；不改宏、不改其它文件正文。
+只改 `tests/inst/02-reg-copy/` 下 5 个 `.S`，按语义补链例，点号插在 `__TEST_END` 之前、fault 段点号顺延。`TEST_CS1`/`TEST_CS2` 目前只在条件/比较操作数为 rd0 时跳过装载，赋值源 `\d` 仍无条件 `set.rd`；D=rd0 用例需给这两个宏的 `set.rd \d` 加 `.ifnc \d, rd0` 守卫（最小宏改动，等价于 `TEST_AR_*` 既有写法），并确认 `check-inst-macro-scope` 仍绿。其余宏/正文不改。
 
 期望值按 `spec/SimRISC-02` 的 `cs` 语义独立手算（`cs.eq`：A==B ⇒ `rdHC = rdHD`，否则不变；`cs.ne`：A!=B ⇒ 赋值；`cs.n`：A<0 ⇒ `rdHB=rdHC` 否则 `rdHD`；`cs.z`：A==0 ⇒ `rdHC` 否则 `rdHD`；`cs.p`：A>0 ⇒ `rdHC` 否则 `rdHD`）：
 
@@ -50,7 +50,7 @@
 
 ## 约束
 
-- 只改上述 5 个 `.S`、3 个生成物与本任务书；不碰 `spec/`、`.tao/contracts/`、宏层、其它册、`components/`、`Makefile`。
+- 只改上述 5 个 `.S`、必要时 `tests/inst/02-reg-copy/02-reg-copy.inc` 的 D 守卫（`TEST_CS1`/`TEST_CS2`）、3 个生成物与本任务书；不碰 `spec/`、`.tao/contracts/`、其它册、`components/`、`Makefile`。
 - 点号唯一、连续、≤127；fault 点号顺延，`.faulttab` 不留洞。
 - 不 commit、不 push；完成区不写运行期路径；临时目录按 `AGENTS.md` §8。
 
