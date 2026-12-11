@@ -26,7 +26,7 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
   `tools/infra/make_patch.py buildroot`（从私有源树生成，**禁手改 `.patch`**），
   应用用 `apply_series.py`，校验用 `check_patch_tree.py`（三者不区分
   `components/` 与 `userland/`，路径全取自 manifest）。
-- **当前补丁**（`series` 17 条）：
+- **当前补丁**（`series` 16 条）：
   - `Config.in.patch`：放宽 `BR2_REPRODUCIBLE` 的 `BR2_TOOLCHAIN_GCC_AT_LEAST_4_4`
     依赖为 `... || BR2_TOOLCHAIN_EXTERNAL`。本仓是外部 clang 工具链，Buildroot
     的版本守卫只覆盖自家 GCC；打开后 toolchain-wrapper 会加
@@ -67,11 +67,6 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
     `-Wno-implicit-function-declaration`。lmbench 3.0-a9 是前 ANSI C（如
     `lib_unix.c` 用 `strcpy` 但没包含 `<string.h>`），clang ≥15 在 C99+ 下把
     隐式函数声明当错误。
-  - `package/stress-ng/stress-ng.mk.patch`：`STRESS_NG_CFLAGS` 追加
-    `-fno-builtin-log10{,f,l}` / `-fno-builtin-log2{,f,l}`。DADAO LLVM
-    后端没有 log10/log2 libcall（降到 `llvm.log10`、`llvm.log2` 后报
-    `no libcall available for flog10`），-O1 起必现；关掉 builtin 后走
-    libm 调用（包自身链 `-lm`）。
   - `package/stress-ng/0001-…patch`：`stress-branch.c` 里
     `#undef HAVE_LABEL_AS_VALUE`，该 stressor 退化为上游的 unimplemented
     桩。PIE 下 label-as-value 产生 `R_DADAO_ABS48` 对本地 label 的重定位，
@@ -89,6 +84,9 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
     逐架构种后端，**无 DADAO 后端**（`src/` 下没有该目录，`configure` 直接
     `libffi has not been ported to …`）。关掉该选项时 python3 不带 `ctypes`
     构建（`py_cv_module__ctypes=n/a`），其余模块不受影响（`m23-userland-005`）。
+    `m23-userland-007` 撤掉 `-fno-builtin-log2`/`-Wl,--threads=1`（LLVM 已补
+    LOG2/LOG10 libcall、lld 已修并行重定位堆损坏）；两个规避已无必要，继续
+    保留会掩盖后端缺口的回归。
   - `package/perl/perl.mk.patch`：目标侧 `-Dccflags="… -DNO_LOCALE"`。musl 的
     `setlocale(LC_ALL,"")` 返回只列值的组合串（`C.UTF-8;C;C;C;C;C`），perl 5.40
     按 glibc 的 `LC_CTYPE=…;…` 解析，启动即 panic（`needs an '=' to split
@@ -108,24 +106,22 @@ musl sysroot 交叉构建并在 `qemu-dadao`（linux-user）下跑通——`perl
 `dadao_vast_defconfig`**。移植代价（全部落在上面的补丁里，均已注明成因）：
 
 - python3 无 `ctypes`（libffi 按架构种后端，无 DADAO）；
-- python3 追加 `-fno-builtin-log2`：clang 把 `log2()` 变成 `llvm.log2.f64`，而
-  DADAO 后端只注册了 `LOG`/`LOG10` libcall，codegen 直接报
-  `no libcall available for flog2`；
-- python3 链接追加 `-Wl,--threads=1`：ld.lld 并行重定位扫描在共享 libpython
-  （700+ 对象）上堆损坏（`realloc(): invalid old size`）；
 - perl 以 `-DNO_LOCALE` 构建：musl 的 `setlocale(LC_ALL,"")` 返回
   `C.UTF-8;C;C;C;C;C` 这类「只列值」的组合串，perl 5.40 按 glibc 的
   `LC_CTYPE=…;…` 解析并 panic（`needs an '=' to split name=value`）。
 
-后三条是工具链/上游的缺口，不是本组建树的缺陷；对应修复建议见任务书
-`m23-userland-005` 的「遗留问题」（LLVM 侧补 libcall、lld 并发修复、perl 的
-LC_ALL 解析或 musl 组合串格式）。
+`m23-userland-007` 已撤掉 python3 的两个工具链规避：`m23-llvm-002`/`004`/`005`
+补齐 `LOG2`/`LOG10` 的 f32/f64/f128 libcall、`m23-llvm-003` 修好 lld 并行
+重定位堆损坏后，无 `-fno-builtin-log2`、无 `-Wl,--threads=1` 的 python3 仍能
+编译、链接并运行 `42`。剩下的 `ctypes`（libffi 无 DADAO 后端）与 perl 的
+`NO_LOCALE`（musl `LC_ALL` 组合串 vs perl 解析）仍是工具链/上游缺口，不是
+本组建树的缺陷。
 
 ## 目录
 
 | 路径 | 职责 |
 | --- | --- |
-| `patches/` | 补丁纯镜像（当前 17 条，见上） |
+| `patches/` | 补丁纯镜像（当前 16 条，见上） |
 | `series` | 补丁清单 |
 | `external/` | Buildroot external tree（`external.desc`/`external.mk`/`Config.in`、`configs/dadao_vast_defconfig`、`board/dadao/**`、`package/**`） |
 | `toolchain/cc-wrapper.sh.in` | 外部工具链 wrapper 模板（clang + musl sysroot → GCC 形状；运行期渲染） |

@@ -5,6 +5,17 @@
 
 ## M23
 
+- **2026-12-11 `m23-userland-007`**
+  - 摘要：撤掉目标侧 `-fno-builtin-log*`/`-Wl,--threads=1` 规避。删除
+    `package/stress-ng/stress-ng.mk.patch`（内容只有
+    `-fno-builtin-log10{,f,l}`/`-fno-builtin-log2{,f,l}`）并从 `series`
+    移除；`package/python3/python3.mk.patch` 去掉 `-fno-builtin-log2` 与
+    `-Wl,--threads=1`，只保留 `ctypes` 条件。依据 `m23-llvm-002/004/005`
+    已补 `LOG2`/`LOG10` 的 f32/f64/f128 libcall、`m23-llvm-003` 已修
+    lld 并行重定位堆损坏。重建 rootfs（两棵干净树 `--check-repro` rc=0），
+    stress-ng 无 flag 编译/链接/运行 rc=0；私有树 python3 无 flag 编译、
+    libpython 默认多线程链接 rc=0。
+  - 执行者：engineer
 - **2026-12-11 `m23-userland-004`**
   - 摘要：rootfs 增**构建工具集 + 可再分发基准**（`dadao_vast_defconfig`：
     `BR2_PACKAGE_BUSYBOX_SHOW_OTHERS` + make/bash/coreutils/util-linux/file/
