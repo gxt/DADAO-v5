@@ -60,11 +60,14 @@
 	@@ 两源同名且目的不同名
 	TEST_AR_ORRR        14, xnor.o, rd9, 0x0000000000000000, rd11, 0xF0F0F0F0F0F0F0F0, rd11, 0xF0F0F0F0F0F0F0F0, 0xFFFFFFFFFFFFFFFF
 
+	@@ rd0 作源 D（rdHD）读出 0：~(x ^ 0) = ~x（逐位取反，不是原值）
+	TEST_AR_ORRR        15, xnor.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDEF, rd0, 0x0000000000000000, 0xFEDCBA9876543210
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     15, xnor.o, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     16, xnor.o, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

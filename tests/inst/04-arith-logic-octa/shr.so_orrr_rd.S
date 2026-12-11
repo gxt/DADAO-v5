@@ -76,11 +76,14 @@
 	@@ 符号位单置 >> 1：算术右移高位补 1 ⇒ 0xC000..（与 shr.uo 同一输入对照）
 	TEST_AR_ORRR        18, shr.so, rd5, 0x0000000000000000, rd6, 0x8000000000000000, rd7, 0x0000000000000001, 0xC000000000000000
 
+	@@ rd0 作移位量源 D（rdHD）读出 0 ⇒ shamt=0；负数源原值返回（不补符号位）
+	TEST_AR_ORRR        19, shr.so, rd5, 0x0000000000000000, rd6, 0x8000000000000000, rd0, 0x0000000000000000, 0x8000000000000000
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     19, shr.so, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     20, shr.so, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

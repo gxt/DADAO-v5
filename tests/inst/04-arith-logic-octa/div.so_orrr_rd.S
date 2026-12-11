@@ -73,11 +73,14 @@
 	@@ 同一位型的 .so/.uo 对照：-7 / 2 ⇒ .so = -3（截断），.uo 视角则由 div.uo 镜像给出大数。
 	TEST_AR_ORRR        18, div.so, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFFFFFFFF9, rd7, 0x0000000000000002, 0xFFFFFFFFFFFFFFFD
 
+	@@ rd0 作除数（rdHD）读出 0 ⇒ ÷0 定值全 1（§1.4 定值表）
+	TEST_AR_ORRR        19, div.so, rd5, 0x0000000000000000, rd6, 0x0000000000000064, rd0, 0x0000000000000000, 0xFFFFFFFFFFFFFFFF
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     19, div.so, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     20, div.so, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

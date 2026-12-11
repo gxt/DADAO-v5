@@ -60,11 +60,14 @@
 	@@ 两源同名 ⇒ 0
 	TEST_AR_ORRR        14, cmp.so, rd9, 0xFFFFFFFFFFFFFFFF, rd11, 0x8000000000000000, rd11, 0x8000000000000000, 0x0000000000000000
 
+	@@ rd0 作源 D（rdHD）读出 0：cmp(-1, 0) ⇒ -1（与点 6 的「rd0 作源 C」配对，两源口接反即红）
+	TEST_AR_ORRR        15, cmp.so, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, 0xFFFFFFFFFFFFFFFF
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     15, cmp.so, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     16, cmp.so, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

@@ -76,11 +76,14 @@
 	@@   rol(0xA5C396F1DEADBEEF, 47)（= 右旋 17）按 spec §2.2.2 手算 ⇒ 0xDF77D2E1CB78EF56
 	TEST_AR_ORRR        17, rol.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xA5C396F1DEADBEEF, rd6, 0xA5C396F1DEADBEEF, 0xDF77D2E1CB78EF56
 
+	@@ rd0 作旋转量源 D（rdHD）读出 0 ⇒ 旋转量 0，结果 = 源值（目的初值全 1 也被覆盖）
+	TEST_AR_ORRR        18, rol.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xA5C396F1DEADBEEF, rd0, 0x0000000000000000, 0xA5C396F1DEADBEEF
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     18, rol.o, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     19, rol.o, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

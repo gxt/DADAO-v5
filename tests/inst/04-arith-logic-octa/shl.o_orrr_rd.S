@@ -79,11 +79,14 @@
 	@@ 全 1 << 63：仅 bit0 存活（shamt=63 上界 + 全位置 1 源）⇒ 0x8000..0
 	TEST_AR_ORRR        19, shl.o, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFFFFFFFFF, rd7, 0x000000000000003F, 0x8000000000000000
 
+	@@ rd0 作移位量源 D（rdHD）读出 0 ⇒ shamt=0，结果 = 源值（目的初值全 1 也被覆盖）
+	TEST_AR_ORRR        20, shl.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0F0F0F0F0F0F0F0F, rd0, 0x0000000000000000, 0x0F0F0F0F0F0F0F0F
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     20, shl.o, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     21, shl.o, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

@@ -52,11 +52,14 @@
 	@@ 目的=源C（原地）
 	TEST_AR_ORRI        12, shr.so, rd9, 0x0123456789ABCDEF, rd9, 0x0123456789ABCDEF, 8, 0x000123456789ABCD
 
+	@@ rd0 作源 C（读出 0）：0 >> 8 = 0（目的初值全 1 也被覆盖）
+	TEST_AR_ORRI        13, shr.so, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, 8, 0x0000000000000000
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU_ORRI 13, shr.so, ILLI, rd0, rd6, 2
+	TEST_FAULT_ALU_ORRI 14, shr.so, ILLI, rd0, rd6, 2
 
 	__TEST_SECTIONS

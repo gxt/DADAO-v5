@@ -96,12 +96,16 @@
 	@@   手算：hd=63；src=0xFEDCBA9876543210 ⇒ 原样 0xFEDCBA9876543210
 	TEST_AR_ORRR        22, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xFEDCBA9876543210, rd7, 0xFFFFFFFFFFFFFFFF, 0xFEDCBA9876543210
 
+	@@ rd0 作源 D（rdHD）读出 0 ⇒ hd=0：只留 bit0、高位零扩展（bit0=1 ⇒ 1）
+	@@   手算：src=0x0123456789ABCDEF，[0:0]=1、[63:1]=0 ⇒ 0x0000000000000001
+	TEST_AR_ORRR        23, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDEF, rd0, 0x0000000000000000, 0x0000000000000001
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     23, ext.uo, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     24, ext.uo, ILLI, rd0, rd6, rd7
 
 	@@ 起始位越界（`rdHD > 63`）**不构成故障**：上述链例 17–22 已按 `hd = rdHD[5:0]` 收录，
 	@@   故本文件无「越界 ⇒ ILLI」故障例（用户裁定 2026-11-13；语义由 `m13-spec-008` 定稿）。
