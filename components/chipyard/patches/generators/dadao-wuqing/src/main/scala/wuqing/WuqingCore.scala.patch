@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..f9ce9df
+index 0000000..fcbcdd2
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,751 @@
+@@ -0,0 +1,762 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core (m21-chipyard-027 skeleton,
@@ -620,7 +620,8 @@ index 0000000..f9ce9df
 +                   oldValue: UInt, newValue: UInt): Unit = {
 +      when(traceOn && en && oldValue =/= newValue) {
 +        printf(p"WuqingCore: trace-wr seq=${tag} bank=" + bank +
-+          p" idx=${idx} old=0x${Hexadecimal(oldValue)} val=0x${Hexadecimal(newValue)}\n")
++          p" idx=${idx} old=0x${Hexadecimal(oldValue)} val=0x${Hexadecimal(newValue)} " +
++          p"cycle=${traceCycles}\n")
 +      }
 +    }
 +
@@ -646,7 +647,8 @@ index 0000000..f9ce9df
 +    val fcsrTag = Mux(wb.io.fcsrWe, wbPopTag, mdu.io.wbqPush.bits.tag)
 +    when(traceOn && fcsrNext =/= fcsr) {
 +      printf(p"WuqingCore: trace-wr seq=${fcsrTag} bank=rf idx=0 " +
-+        p"old=0x${Hexadecimal(fcsr)} val=0x${Hexadecimal(fcsrNext)}\n")
++        p"old=0x${Hexadecimal(fcsr)} val=0x${Hexadecimal(fcsrNext)} " +
++        p"cycle=${traceCycles}\n")
 +    }
 +
 +    // Return-address stack: the logical view shifts with the hidden top
@@ -717,6 +719,15 @@ index 0000000..f9ce9df
 +      excValidR := false.B
 +    }
 +
++    // EX-entry stamp: the per-instruction issue cycle.  The structural-timing
++    // report reads adjacent deltas of this stamp exactly like the wuming
++    // `exec ... cycle=` trace point (`docs/core-wuming-cycle-model.md` §5);
++    // `cycle` is report-only and never compared (`idl/docs/trace-format.md` §4).
++    when(traceOn && ex.io.in.fire) {
++      printf(p"WuqingCore: trace-ex seq=${ex.io.in.bits.seq} " +
++        p"ip=0x${Hexadecimal(ex.io.in.bits.ip(47, 0))} " +
++        p"insn=0x${Hexadecimal(ex.io.in.bits.inst)} cycle=${traceCycles}\n")
++    }
 +    // One record per retirement.  `seq` lets the offline producer attach the
 +    // writes that drain later; `pc` is masked to 48 bits like the wuming
 +    // producer (`ip(47, 0)`).

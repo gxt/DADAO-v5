@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..0dab9fe
+index 0000000..dd4ff15
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,629 @@
+@@ -0,0 +1,639 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -632,4 +632,14 @@ index 0000000..0dab9fe
 +// `traceField = false`, so neither the shadow register file nor the shadow RAS
 +// exists in the FPGA flow; run this build with `+trace-field=1` to print.
 +class WuqingTinyTraceConfig extends WuqingTinyBaseConfig(true)
++
++// m21-chipyard-032: the same machine on the Genesys2 board (TSI-over-UART,
++// 50 MHz core clock) — the entity the 50/100 MHz timing and resource numbers
++// are measured on.  It is the wuqing counterpart of `WumingTinyFPGAConfig`;
++// the production `traceField = false` keeps the simulation-only trace
++// registers out of the netlist.
++class WuqingTinyFPGAConfig extends Config(
++  new WithDadaoFPGA50MHz ++
++  new testchipip.tsi.WithUARTTSIClient(initBaudRate = BigInt(115200)) ++
++  new WuqingTinyConfig)
 +

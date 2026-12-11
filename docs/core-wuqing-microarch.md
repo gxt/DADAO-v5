@@ -225,9 +225,48 @@
 | WB | 余量充裕 | **写口仲裁 + 特殊 0 号 + RAS 更新 + Gewu 提交** | 写回 mux 重组（M19 `016`/`021` 的 `memData` 重组）；`wbq` 定长队列替代深选择锥 |
 | 多周期单元 | — | mul 5 级 DSP48 / div 迭代 / fpSlow rounder `split=2` | M19 `014`/`005`/`018` 已收敛的实现直接复用 |
 
-- **50 MHz**：单级 ≤20 ns；wuqing 的每级远短于 wuming 的全组合路径（后者 50 MHz 仍有 +3.165 ns 余量）⇒ 50 MHz 由结构保证，不需额外切段。
+- **50 MHz**：单级 ≤20 ns；wuqing 的每级远短于 wuming 的全组合路径（后者 50 MHz 仍有 +3.165 ns 余量）。**实测（§6.3）**：50 MHz WNS **+0.645 ns**（0 failing）——达标但余量只有 3.2%，且瓶颈是 `RAS 条目/指针 ↔ scoreboard 忙位` 的互锁锥（route 占 91%），不是「每级都很短」那么简单；50 MHz 不需额外切段，但这条锥是 100 MHz 的首要切段对象。
 - **100 MHz**：单级 ≤10 ns；风险集中在 **ID**（263 个 id 的译码 + 立即数分片 + 4 组读口）与 **WB**（写口仲裁 + 特殊 0 号 + RAS）；两处保留「第二拍」参数（`idSecondCycle`/`wbSecondCycle`，初值 0），实测超预算时置 1。
 - **不重测**：本册不新增综合/时序实验；wuqing RTL 建起后由 M22+ 的时序任务实测 WNS（口径同 M19：`synth=default / place=AltSpreadLogic_high / route=Default`）。
+
+### 6.3 实测标定与时序结果（`m21-chipyard-032`，2026-12-11）
+
+**测量面**：`WuqingTinyTraceConfig`（`traceField=true`）在 275 个 `tests/inst` 镜像上跑 `+trace-field=1`；trace producer 记每条指令的 EX 入口拍（`trace-ex`，与 wuming 的 `exec … cycle=` 同义）、写回排空拍（`trace-wr` 的 `cycle=`）与退休拍。三个度量（全部来自仿真，无设计值）：
+
+- **`first_write`** = 该指令第一次写回排空拍 − EX 入口拍 ⇒ *issue → 结果可见*（依赖指令在 ID 当拍经 WB→ID 旁路取到）；
+- **`gap`** = 下一条顺序指令的 EX 拍 − 本条 EX 拍（只留 `next = ip+4` 且两侧都非控制转移的样本）⇒ *占用/吞吐*，即 wuming 表的口径；
+- **`last_write`** = 最后一次排空拍 − EX 拍（多目的指令：写回队列每拍 1 写，故 ≈ `first_write` + 目的数 − 1）。
+
+**S12–S18**（参数 = RTL elaboration 现场打印的 `WuqingCore: params`，已与 §1.3 逐项相等；实测 = 上述度量）：
+
+| 同源项 | 参数（§1.3） | 实测 | 实测−参数 | 结论 |
+|---|---|---|---|---|
+| S12 `ldLatency` | 8 | 8（10 个 `ld.*` 的 per-id 中位，样本分布 7–10） | 0 | 一致 |
+| S13 `mulLatency` | 9 | 11（8 个 `mul.*` 的 `first_write` 最小值） | +2 | 整数队列入队/出队偏置 |
+| S14 `divLatency` | 67 | 69（`div.uo/so`、`rem.uo/so`；8/16/32 位分别 13/21/37） | +2 | 同上 |
+| S15 `fpDivLatency` | 32 / 61 | 33 / 62（`ftdiv`+`ftroot` / `fodiv`+`foroot`） | +1 | FP 队列偏置 |
+| S16 `fmaLatency` | 13 | 14（`ftfma`/`fofma`） | +1 | 同上 |
+| S17 `cfxLatency` | 3 | `gap` 3（中位；`first_write` 2） | 0 / −1 | 参数对应「依赖间距」 |
+| S18 `blockModel` | (1, 5, 2) | 每元素 1 + 每 beat 5、`n_base` 2；**beats = N**（每元素一拍） | 8 B 元素一致 | 窄元素 >2×，见下 |
+
+- **队列偏置是结构性常数**：多周期单元结果先入写回队列再出队 ⇒ `first_write = 参数 + 偏置`（整数 +2、FP +1）。可复现口径 = **各族 `first_write` 的最小值在 id 间一致**（执行断言的 21 个 id：`mul.*` 8 个全为 11、`div`/`rem` 64 位 4 个全为 69、`div.ub/uw/ut` = 13/21/37、`ftdiv`/`ftroot` = 33、`fodiv`/`foroot` = 62、`ftfma`/`fofma` = 14）；per-id 的 `max` 可高 1–2 拍（`mul.uo` 13、`ftdiv` 中位 33.5、`fofma` 15），来自双目的排队与 fflags 的第二次写。它不是标定误差；跨版本对比应取同一（min）口径。
+- **S17**：`cfx2rd` 在 EX 当拍读 cfx、WB 写回（`first_write` 2），而 §5.1 的依赖间距是 3 ⇒ 参数 3 对应 `gap`。
+- **S18**：`stm.o`（8 B 元素）实测 `gap = 6N + 2`（N = 1/2/3/5/8 ⇒ 8/14/20/32/50）；`ldm.o` 实测点 **8/15/22/36/58**（同 N）⇒ 每元素 +7（1 元素 + 5 beat + 1 目的写回排空，§2.7 的写口语义），截距 1（N=8 处实测 +1 为队列背压），故 `7N+2` 只作上界口径。8 B 元素下 beats = N，与 (1,5,2) 一致（实测/模型 1.07–1.18）。
+- **窄元素多元素传送 >2×（登记）**：`ldm.sb`/`ldm.sw`/`ldm.ub`/`ldm.uw`/`stm.b`/`stm.w` 在最大 N 处实测/模型 = 2.83–4.27×。原因：MEM 按**每元素一次 SRAM 往返**迭代（§2.6「每拍 1 个元素 / 1 个 beat」），beats 实际 = N 而非 ⌈N·w/8⌉ ⇒ 窄元素拿不到打包收益。这是 §2.6 的结构选择，不是本件引入的回归；若要让窄块传送按 wuming 模型收敛，需给 MEM 加「窄元素打包进 8 B beat」的迭代器（另立任务）。
+- **与 Minor 的比值**（不设阈值，`ADR-0068` D7）：275 镜像逐镜像比「应用窗口内 CPI」（wuqing）对「Minor 全程 CPI」（`system.cpu.numCycles / commitStats0.numInsts`），按助记符聚成 223 族 ⇒ 比值中位 **0.558**（族中位范围 0.395–1.347；只有 `cfxreg` 1.02 与 `trap` 1.35 大于 1）。两侧窗口不同（wuqing 应用窗口 / Minor 全程含 boot）⇒ 这是**异窗口参考值**；Minor 全程 CPI 在 275 镜像上近似常数 **16.000–16.071**（与 wuqing 窗口 CPI 的相关系数 **−0.116**）⇒ 族间差异几乎全部来自 wuqing 侧。代表族：`ld.o` 0.55、`st.o` 0.45、`ldm.o` 0.51、`stm.o` 0.54、`mul.uo` 0.49、`div.uo` 0.92、`ftdiv` 0.52、`ftfma` 0.40、`cfx2rd` 0.60。逐族数值在运行期证据的比值报告里。
+- **回归**：同一补丁集的 `WuqingTinyTraceConfig` 复跑 `m21-chipyard-031` 基线 —— 签名槽 275/275 全等（golden = `WumingTinyTraceConfig`）、40 例逐字段 trace 40/40。
+
+**50 / 100 MHz 时序与资源**（新配置 `WuqingTinyFPGAConfig`，Genesys2 `xc7k325tffg900-2`，flow 与 M19 同：`synth=default / place=AltSpreadLogic_high / route=Default`，100 MHz → server208、50 MHz → zzx202 并行；同一份 318 文件 netlist 载荷）：
+
+| 档 | WNS / TNS | failing / total | LUT | FF | BRAM36（tile） | DSP | wall |
+|---|---|---|---|---|---|---|---|
+| 50 MHz | **+0.645** / 0 | 0 / 133766 | 95183 | 47346 | 64（68） | 38 | 2596 s |
+| 100 MHz | **−5.303** / −82103.805 | 32495 / 133764 | 96654 | 47344 | 64（68） | 38 | 4968 s |
+
+- **wuqing 首版自身基线 = 上表 50 MHz 行**（WNS +0.645 / LUT 95183 / FF 47346 / BRAM36 64 / DSP 38）：后续迭代与它比，不与 M19 的 wuming 基线比（后者 **仅参考**：LUT 68551 / FF 37858 / BRAM36 64 / DSP 38 ⇒ wuqing 多 39% LUT、25% FF，DSP/BRAM 相同；多出来的部分是四级流水寄存器 + scoreboard（4×64 忙位 + tag）+ 写回队列 + 263 id 的译码）。
+- **50 MHz 达标但余量薄（+0.645 ns / 3.2%）**：最差 `ras/topPtr_reg[1]/C → ntag_3_24_reg[15]/CE` 18.532 ns（logic 1.68 / route 16.85 = 91%，28 级）；top-200 报告的 Setup 组 200 条**全部**是 `topPtr → 忙位 tag CE` 族，Recovery 组 200 条中 194 条的源是复位同步链的 `sync_0_reg_rep__1/C`（`rst_sync` 仅 6 条：CLR 5 + PRE 1），同属异步复位恢复路径。即 50 MHz 的瓶颈**不是** ID 译码或 WB 写口 mux，而是 **RAS 指针/条目 ↔ scoreboard 忙位互锁**的组合锥（route 主导）。
+- **100 MHz 未达（−5.303 ns）**：最差 `ras/entries_1_reg[3]/C → ntag_3_41_reg[11]/CE` 14.756 ns（logic 1.92 / route 12.83 = 87%，30 级），其后同源族（按 pin，取自同一份 top-200 报告）：`entries_1 → ntag_*` **81**、`→ sigZ` **29**（R 22 + CE 7）、`→ remZ` **29**（CE 18 + R 11）、`→ xZ` **28**（CE 25 + D 3）、`→ rmagZ` **22**（D 19 + CE 3）、`→ rexpZ` **6**、`→ step` **4**、`→ signZ` **1**。路径形状：**RAS 条目读出（63:1）→ EX 的 call/fold 控制 → Gewu 权限判定（`cfxPermDenied`）→ MEM 例外脉冲（`excpValid`）→ `srcC` 组选择 → scoreboard 忙位 tag CE**——一条跨 ID/EX/Gewu/MEM 的「例外-杀停互锁」锥。
+- **切段点（按实测，不按猜测）**：① **`ra` 组读（RAS 63:1 读出）在 ID→EX 边界寄存**，`id2ex` 后的 EX/MEM 不再直接吃 `ras.io.top`（对应 §6.2 的「ID 译码/操作数读」切段）；② **MEM 例外→scoreboard 忙位的杀停改在 WB 提交点**（`killFromWb`/`wbSeq` 已是现成信号，把 MEM 直连的 tag-CE 路径断开）；③ 若①②后仍不够，再考虑置 `idSecondCycle` —— 但该开关当前是 `require(!idSecondCycle && !wbSecondCycle)` 守卫的**占位、未实现**，且实测主族不在纯译码锥里，故本件**不开**（置位会同时改 S12–S18 的拍数，须与本表一起重测）。
 
 ## 7. 与 Minor 参数同源表（`ADR-0068` D7 落地）
 
@@ -279,7 +318,7 @@
 ## 9. 未决项与后续任务
 
 1. **S2 对齐（已完成，`m21-gem5-015`）**：Minor 侧宽度参数设 1（`components/gem5/patches/**`），同源断言见 §7.2。
-2. **wuqing RTL 落地**：`dadao-wuqing` generator（F1/F2/IBuf/ID/EX/MEM/WB + `wbq` + scoreboard + 多周期单元接入），按本册 §1.3 参数化；不在本件范围。
-3. **逐指令周期标定**：wuqing 建起后用 `tests/inst/**` 与 m21-chipyard-025 的 trace producer 标定拍数，与本册 S12–S18 的上界比对；差异 >2× 须在本册 §6 与任务书登记原因（口径同 `docs/core-wuming-cycle-model.md §6`）。
-4. **ID/WB 第二拍**：`idSecondCycle`/`wbSecondCycle` 由 wuqing 首个时序任务实测决定（§6.2）。
+2. **wuqing RTL 落地（已完成，`m21-chipyard-027`–`031`）**：`dadao-wuqing` generator（F1/F2/IBuf/ID/EX/MEM/WB + `wbq` + scoreboard + 多周期单元接入），按本册 §1.3 参数化。
+3. **逐指令周期标定（已完成，`m21-chipyard-032`）**：275 镜像 × trace producer 实测 S12–S18；结果与 >2× 登记见 §6.3。**S13–S17 参数不回改**：实测与参数的差是写回队列的结构偏置（+2 / +1）与 `beats = N`（窄元素不打包），不是 wuming 值错 ⇒ 同源表与本册 §1.3 不变（T2 结论），无 S13–S17 连带。
+4. **ID/WB 第二拍（`m21-chipyard-032` 实测决定：暂不置位）**：50 MHz 达标、100 MHz 主族是「RAS 条目/指针 ↔ scoreboard 忙位」的例外-杀停互锁锥（§6.3），不是纯 ID 译码或 WB 写口锥；且两开关仍是 `require(!…)` 守卫的占位、未实现。先做 §6.3 的①②切段并重测，再决定是否需要第二拍。
 5. **多发射扩容**：`issueWidth > 1` 需扩 ID 读口组数、IBuf 出队宽度与本表 S2 同步（`ADR-0069` D2 的「参数化可扩」）。
