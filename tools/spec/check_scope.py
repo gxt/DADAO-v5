@@ -48,7 +48,11 @@ ALLOWED_SCOPES = ("m1", "fp", "excluded", "m3", "m8", "m9")
 PLAIN_SCOPES = tuple(s for s in ALLOWED_SCOPES if s != "excluded")
 
 # 扫描「非历史」源文件的路径（相对仓库根）。
-SCAN_DIRS = ("tools", "contracts", "spec", "tests", "docs")
+# 扫描「非历史」源文件的路径（相对仓库根）。`toolchain/{tools,tests}` 是随
+# `m23-toolchain-001` 从 tools/ 与 tests/ 迁出的同一批文件（不把组件补丁树
+# `toolchain/{llvm-project,musl,picolibc}` 纳入——它们从来不在本扫描面内）。
+SCAN_DIRS = ("tools", "contracts", "spec", "tests", "docs",
+             "toolchain/tools", "toolchain/tests")
 SCAN_FILES = ("Makefile", "README.md", "AGENTS.md")
 # 历史载体：保留旧字段字样，不参与消失性断言（SPEC-086t R2 / ⑤）。
 HISTORY_PREFIXES = (

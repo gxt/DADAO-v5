@@ -201,7 +201,7 @@ def musl_argmask() -> dict[str, int]:
     `tools/qemu/check_syscall_abi.py` compares all carriers); the probe reads it
     here to state the two rows the review named as live expectations.
     """
-    patch = _REPO / "components" / "musl" / "patches" / "arch" / "dadao" / \
+    patch = _REPO / "toolchain" / "musl" / "patches" / "arch" / "dadao" / \
         "syscall_arch.h.patch"
     live = _REPO / ".work" / "source" / "musl" / "arch" / "dadao" / \
         "syscall_arch.h"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """run_codegen_e2e.py -- M3 CodeGen end-to-end gate (INTEG-012t).
 
-Runs every program in ``tests/unit/llvm/codegen/expected.yaml`` through the frozen M3
+Runs every program in ``toolchain/tests/unit/llvm/codegen/expected.yaml`` through the frozen M3
 single-TU pipeline and compares the **guest process exit code** against the
 independently-derived expected value (it does NOT rely on lit exit codes):
 
@@ -170,13 +170,13 @@ DEFAULT_QEMU = os.path.join(_TOOLCHAIN_BIN, "qemu-system-dadao")
 # Fixed Kaiwu-Tiny BootROM firmware (`make build-bootrom`; the same image
 # `bootrom-image` takes, spec/Kaiwu). Resolved through the single
 # source of truth for test artifacts (ADR-0016 D6/D7, tools/infra/paths.py), the
-# same way tests/unit/llvm/e2e/lit/lit.cfg.py's `%bootrom` is.  m13-testcases-036:
+# same way toolchain/tests/unit/llvm/e2e/lit/lit.cfg.py's `%bootrom` is.  m13-testcases-036:
 # the legacy 56-byte `-bios` blob is no longer used by this gate.
 DEFAULT_BOOTROM = str(_dadao_paths.test_artifacts_dir() / "bootrom" / "tiny"
                       / "bootrom_tiny.bin")
 DEFAULT_CRT0 = "tests/ee-user/crt0_user.s"
-DEFAULT_VECTORS_DIR = "tests/unit/llvm/codegen"
-DEFAULT_EXPECTED = "tests/unit/llvm/codegen/expected.yaml"
+DEFAULT_VECTORS_DIR = "toolchain/tests/unit/llvm/codegen"
+DEFAULT_EXPECTED = "toolchain/tests/unit/llvm/codegen/expected.yaml"
 # Work dir under the SDK test-artifacts root (ADR-0016 D6), resolved through
 # the single source of truth (D7, tools/infra/paths.py); never hardcoded.
 DEFAULT_WORK_DIR = str(_dadao_paths.test_artifacts_dir() / "codegen-e2e")
@@ -329,7 +329,7 @@ def load_programs(expected_path: str):
     for entry in doc["programs"]:
         expected = int(entry["expected_exit_code"])
         # The guest value channel is the low byte of `@main`'s return, kept in
-        # 0x00..0x7F (tests/unit/llvm/codegen/README.md; ISS-147); 0x80..0xFF is
+        # 0x00..0x7F (toolchain/tests/unit/llvm/codegen/README.md; ISS-147); 0x80..0xFF is
         # the machine-fault range (ADR-0004 D5.7/D5.8).  A fault must never be
         # spellable as an expected value, otherwise a faulting guest would PASS.
         if not 0 <= expected <= 0x7F:

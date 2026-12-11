@@ -48,12 +48,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-toolchain-001 | 2026-12-11 21:40 | 8–16 h | 建立 toolchain/ 并迁移 LLVM/musl/picolibc 代码、测试与脚本 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-toolchain-001 | 2026-12-11 22:45 | 建立 toolchain/ 并迁移 LLVM/musl/picolibc（875 项） |
 | m23-kernel-001 | 2026-12-11 22:16 | 建立 kernel/ 并迁移 Linux/LTP 代码、测试与脚本 |
 | m23-firmware-001 | 2026-12-11 20:28 | 建立 firmware/ 并迁移 BootROM 代码与构建脚本 |
 | m23-userland-009 | 2026-12-11 15:55 | 目录归属迁移：build.py 与 userland/tests/ |

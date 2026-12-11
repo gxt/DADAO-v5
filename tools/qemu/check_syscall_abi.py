@@ -67,7 +67,7 @@ MUSL = ROOT / ".work" / "source" / "musl"
 CONTRACT = ROOT / ".tao" / "contracts" / "contract-syscall.md"
 
 QEMU_PATCHES = ROOT / "components" / "qemu" / "patches"
-MUSL_PATCHES = ROOT / "components" / "musl" / "patches"
+MUSL_PATCHES = ROOT / "toolchain" / "musl" / "patches"
 GEM5 = ROOT / ".work" / "source" / "gem5"
 GEM5_PATCHES = ROOT / "components" / "gem5" / "patches"
 LINUX = ROOT / ".work" / "source" / "linux"

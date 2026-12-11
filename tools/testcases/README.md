@@ -4,7 +4,7 @@
 > `tests/inst/atomics/` 的 5 个 C 探针及其驱动 / oracle 两个脚本已删除。替代分工 = ① 指令层 RMW 合成序 → `tests/inst/00-isa-design/atomic_rmw.S`
 > （`.S` 载体，L2 `check-inst-asm` 执行）；② 编译器语义层（`__atomic_*` builtin 与
 > C11 `<stdatomic.h>` 的值语义、子字宽 RMW 邻域、`ISS-312`/`ISS-313` 回归）→
-> `tests/unit/llvm/e2e/atomics_e2e.c` + `lit/atomics_e2e.test`（QEMU `kaiwu-tiny`
+> `toolchain/tests/unit/llvm/e2e/atomics_e2e.c` + `lit/atomics_e2e.test`（QEMU `kaiwu-tiny`
 > 真跑，guest 退出码 = 判据）；③ 争用（ABA / 互斥计数 / `a_barrier`）与 `fence`
 > 顺序强度 → **GAP 登记**（`tests/inst/MIGRATION.md`「多 hart / 内存序 GAP」，
 > 挂 `ISS-440`/`ISS-443`）。
@@ -43,7 +43,7 @@
 
 `ISS-312`（`atomic-store-address`）与 `ISS-313`（`narrow-cas-sext`）随 `LLVM-121t`
 返工修复。原 atomics 探针 oracle 的 XFAIL 登记机制（`selftest_xfail()`）已随探针退役删除，
-两条回归改由 `tests/unit/llvm/e2e/atomics_e2e.c` 的**普通断言**承担（QEMU 真跑：
+两条回归改由 `toolchain/tests/unit/llvm/e2e/atomics_e2e.c` 的**普通断言**承担（QEMU 真跑：
 check 19 = 8 字节 `__atomic_store_n` 存**值**不存地址；check 20 = 1 字节
 `compare_exchange` 比较值最高位置 1 时**必须成功**）。
 

@@ -16,12 +16,12 @@
 |---|---|---|
 | **inst** | **每条指令/短序列**在平台上的执行语义 | per-case `profiles`（`tiny` / `vast` / `user`；现全部 `tiny`，见 §5） |
 | **arch** | **cfx 资源管理与权限控制**：trap/escape/cfx2rd/cfx2rc、inner/global/switch/instruction 掩码、异常 cause、per-hart/per-system、TIMER/power（UART / J / 多核不在本 scope，见「目标与范围」注记） | per-case `profiles`，固定 `[vast]` |
-| **unit** | **各模块自身功能**：LLVM（MC/CodeGen）、lld、QEMU、picolibc（仅 picolibc 下跑）、仓库工具 | `platforms`：host / toolchain / system |
+| **unit** | **各模块自身功能**：LLVM（MC/CodeGen）、lld、QEMU、picolibc（仅 picolibc 下跑；LLVM/picolibc 资产自 `m23-toolchain-001` 起在 `toolchain/tests/unit/`）、仓库工具 | `platforms`：host / toolchain / system |
 | **tset** | **外部套件**（third-party test suites）在成品系统上的运行：libc-test、llvm-test-suite、Embench | `platforms`：`user`（成品系统） |
 
 - **`profiles` 语义**（2026-12-04 用户裁定，真源 = `contracts/exec-envs.yaml`，只读）：`tiny` = Kaiwu-Tiny 裸机/内核，不得与 `user` 组合；`vast` = Vast 裸机（无需内核）；`vast` + `user` = 在 Vast 上先启动内核再跑用户态程序（也覆盖 qemu-user / gem5-se）；`user` 隐含 `vast`。引擎/模式由 `exec-envs.yaml` 决定，不写用例上。
 
-- **boot**（Linux/busybox）**预留**：整系统启动到用户态；下一里程碑再建，本册不排。原顶层 `e2e/` 已归 **unit**（`tests/unit/llvm/e2e/`，工具链编译/链接/运行用例），不构成 `boot` scope。
+- **boot**（Linux/busybox）**预留**：整系统启动到用户态；下一里程碑再建，本册不排。原顶层 `e2e/` 已归 **unit**（`toolchain/tests/unit/llvm/e2e/`，工具链编译/链接/运行用例），不构成 `boot` scope。
 - 判据：**上游/组件自己的测试套件 → `unit/<组件>`**；**跑在成品系统上的外部套件 → `tset`**。
 - 本册只定**组织与门控**；运行目录/日志细节仍按 `Process-08`。
 - **注释引用**：`components/`、`tests/`、`tools/`、`docs/` 的代码/测试/工具/文档注释**不写数字章节引用**（`§N` 形）；要指规范写**章节标题**或稳定锚点（盘查用 `make check-comment-refs`，报告式；阶段 B 收尾用其 `--check`；`spec/`、契约、`idl/`、ADR、任务书、`archive/` 豁免）。
@@ -66,8 +66,8 @@
 > `tests/shared/bootrom/` 目录消失。
 
 > **2026-10-27 更新（`TESTCASES-074t`，P4）**：旧 `llvm/` 的 `lit/{MC,CodeGen}`、
-> `codegen/{M3,m4,m6}`、`ir-lli` → `tests/unit/llvm/`（迁移期
-> 符号链接已由 084t 删除）；picolibc 自测入口 → `tests/unit/picolibc/`（仍只在 picolibc
+> `codegen/{M3,m4,m6}`、`ir-lli` → `toolchain/tests/unit/llvm/`（迁移期
+> 符号链接已由 084t 删除）；picolibc 自测入口 → `toolchain/tests/unit/picolibc/`（仍只在 picolibc
 > 构建下跑）。门控 `check-unit`（L2）= `check-lit` + `test-codegen` + `test-elf` +
 > ir-lli 值级差分 + `check-picolibc-tests` fast；旧目标名保留、可单独调用。下文
 > 旧 `llvm/` 的计数是**迁移前快照**。
@@ -77,7 +77,7 @@
 > 旧 Make 目标名（`check-qemu-{smoke,semantics}` / `test-semihost` /
 > `check-{libc-test,llvm-ts,embench}-smoke`）已删。下文「现状事实」的计数是**迁移前快照**。
 
-> **2026-10-28 更新（`TESTCASES-084t`）**：顶层 `e2e/` → **`tests/unit/llvm/e2e/`**
+> **2026-10-28 更新（`TESTCASES-084t`）**：顶层 `e2e/` → **`toolchain/tests/unit/llvm/e2e/`**
 > （工具链 E2E 属 unit/lit，`check-lit` 同跑）；旧 `llvm/` 迁移期符号链接与
 > 旧 `min_rom_probe_*` 薄 wrapper 已删除，`tools/llvm` 默认路径、`spec/README`
 > 与 README/INVENTORY 已同步。下文提及这两条旧路径处为迁移前快照。
@@ -103,10 +103,10 @@ tests/
     run_arch.py             # arch 驱动（--cfx / --platforms / --cache-model / --self-test）
     common/                 # arch 内共享薄壳（签名流等，转调 tests/shared/）
     data/                   # arch 盘点/矩阵等入库数据（不成册、不进索引）
-  unit/                     # 模块自身
-    llvm/ lld/ qemu/ picolibc/ infra/
+  unit/                     # 模块自身（非工具链层：lld/qemu/infra 及 host/linux/gem5）
+    lld/ qemu/ infra/
   tset/                     # 外部套件（套件独有 glue 就近）
-    libc-test/ llvm-ts/ embench/
+    embench/
   shared/                   # 共享测试基础设施（非用例）
     bootrom/ linker/ crt0/ runtime/ macros/ expected/
   data/                     # 入库的机器可读测试输入/基线（非 scope，不成册、不进索引）
@@ -115,13 +115,19 @@ tests/
   README.md
 ```
 
+- **两棵测试树**（`m23-toolchain-001`）：工具链层（LLVM/musl/picolibc）的用例与套件
+  目录在 `toolchain/tests/` 下，**镜像**本册的 `unit/` 与 `tset/` 两层布局
+  （`toolchain/tests/unit/{llvm,picolibc}/`、`toolchain/tests/tset/{libc-test,llvm-ts}/`）。
+  `tests/{unit,tset}.yaml` 的 `file` 是**相对 scope 的路径**，门控先在两棵树的
+  `tests/<scope>/` 解析（`check-tests-index` 打印两棵树的落点计数；两棵同时命中 = FAIL）。
+  四 scope 模型本身不变——只是其中两棵树承载同一 scope 的不同资产。
 - **禁止** `inst/isa` 子层、`unit/tools`、`tests/index/`、`tests/manifest/`。
 - `tests/data/` 只放**被代码消费**的入库数据（语义矩阵、长尾基线 summary、冻结的
   三平台报告）；它不是 scope：没有 `data.yaml`、不进「根级索引」的 case 清单与载体断言
   （`m15-infra-004`；原 `.tao/knowledge/` 下 `refs/` 的活数据源在此落位）。
 - `tests/qemu/`（占位 README）**已删除**（`TESTCASES-076t`）；QEMU 组件测试将来落
   `tests/unit/qemu/`（现在为空，不建空目录）。
-- 工具链 E2E：`tests/unit/llvm/e2e/`（`check-lit` 跑其 `lit/`）。原顶层 `e2e/`
+- 工具链 E2E：`toolchain/tests/unit/llvm/e2e/`（`check-lit` 跑其 `lit/`）。原顶层 `e2e/`
   已由 `TESTCASES-084t` 归入 **unit**——它测的是工具链编译/链接/运行整链，
   不是整系统启动（`boot` scope 仍预留）。
 - **scope 专用脚本/数据随 scope**（2026-11-22，`m16-testcases-004`）：arch 的驱动
@@ -317,7 +323,7 @@ tests/arch/
 - **任务级（Task）**：任务书 `## 验证` 必须写 `scope`、`level`（targeted/smoke）、`cmd`；reviewer 重跑同一命令。**≤2 min**，如 `python3 tests/ee-tiny/run_inst_tiny.py --id <id> --platforms qemu`、`make check-arch-smoke CFX=...`、`make check-unit`、`make check-tset-libc-smoke`。
 - **L1（静态）**：`tests/*.yaml` 索引、ID/文件/字段、`case-ledger`（`.S` 用例行 + lit pattern）、链接/引用、**跨模块接口一致性**（`check-interface`）、**代码跨度自检**（`check-code-range`）；**不跑 guest**。
 - **L2（四 scope smoke）**：`check-inst-asm`（`.S` 载体全量；原 `check-inst-smoke` 的 YAML 代表集已随 YAML 退役删除，`m13-testcases-043`）、`check-arch-smoke`、`check-unit`、`check-tset-{libc,llvm,embench}-smoke` ⇒ `make check-modules`。**不含 FP 探针**（2026-10-27 用户裁定「L2 只保留四 scope smoke」）。
-- **L3（全量）**：`check-arch`（全 cfx）、**`check-unit-full`**（= `check-unit` + `check-lit-full`）、**FP 语义**（四类探针已全部退役：`rnd`/`minmax`/`fma` 由 `m13-testcases-044`、`clmul` 由 `m15-testcases-008`；现由 `tests/inst/07-floating-point/` 的 `.S` 载体（L2 `check-inst-asm`）+ `tests/unit/llvm/lit` + `e2e/lit` 承担）、`test-m6`（全量 lit + ir-lli + Embench E2E）⇒ `make check-full`；**inst 不在 L3 列**（`.S` 执行门控 = L2 `check-inst-asm`；原 `check-inst` 随 YAML 退役删除，Vast 的 ISA 执行覆盖明确放弃，`m13-testcases-043`）；运行时逐成员落 `.dadao/tests/l3/<UTC>/` 报告（`l3_run.py`），由里程碑层 `check-l3-report` 消费。
+- **L3（全量）**：`check-arch`（全 cfx）、**`check-unit-full`**（= `check-unit` + `check-lit-full`）、**FP 语义**（四类探针已全部退役：`rnd`/`minmax`/`fma` 由 `m13-testcases-044`、`clmul` 由 `m15-testcases-008`；现由 `tests/inst/07-floating-point/` 的 `.S` 载体（L2 `check-inst-asm`）+ `toolchain/tests/unit/llvm/lit` + `e2e/lit` 承担）、`test-m6`（全量 lit + ir-lli + Embench E2E）⇒ `make check-full`；**inst 不在 L3 列**（`.S` 执行门控 = L2 `check-inst-asm`；原 `check-inst` 随 YAML 退役删除，Vast 的 ISA 执行覆盖明确放弃，`m13-testcases-043`）；运行时逐成员落 `.dadao/tests/l3/<UTC>/` 报告（`l3_run.py`），由里程碑层 `check-l3-report` 消费。
   - **一层一列**：`check-unit` 只在 L2 直接列出；L3 用 `check-unit-full`，它在 L3 只是
     **前置依赖**（`Process-07「层间不重复」` 明文允许「被上层前置依赖而间接跑到不算重复」）。
     **不设例外**（2026-10-27 用户裁定严格化）。
@@ -374,7 +380,7 @@ cmd: python3 tests/ee-tiny/run_inst_tiny.py --id add.si_riii_rd --platforms qemu
 - `tests/vectors/isa/*` + `atomics/clmul` 探针 → **inst**（`fma/minmax/roundint` 探针已于 `testcases-044` 退役）
 - 旧 `llvm/` 的 `lit/MC`、`lit/CodeGen`、`codegen/m3/m4/m6`、`ir-lli` → **unit/llvm**
 - 旧 `llvm/` 的 `codegen/m5`（semihosting/CFX 权限）+ min-ROM 探针 → **arch**
-- 工具链 E2E（原顶层 `e2e/lit`，现 `tests/unit/llvm/e2e/`）→ **unit/llvm**（`TESTCASES-084t` 落定）
+- 工具链 E2E（原顶层 `e2e/lit`，现 `toolchain/tests/unit/llvm/e2e/`）→ **unit/llvm**（`TESTCASES-084t` 落定）
 - 旧薄 wrapper 区（bootrom/lds/crt0/harness）→ **`tests/shared/`** + **`tools/testcases/lib`**；其中 `embench_runtime.c`/`embench_user_boardsupport.c`/`embench_include/` → **`tests/tset/embench/`**；集成驱动 → **`tools/testcases/{unit,tset}`** + **`tools/infra/`**（P6 已完成）
 - libc-test / llvm-ts / Embench → **tset**（ansibench 不保留：源码集合，非门控套件）
 - picolibc 自测（仅 picolibc 下跑）→ **unit/picolibc**
@@ -487,6 +493,6 @@ cmd: python3 tests/ee-tiny/run_inst_tiny.py --id add.si_riii_rd --platforms qemu
 
 ### 17.2 落点
 
-- 拆分器与入库参考：`tests/ee-user/gem5se_ref_split_user.py` → `tests/tset/llvm-ts/refs/`（`index.tsv` 钉上游文档 sha256 与两路哈希；`--check` 防漂移，驱动加载时校验索引）。
+- 拆分器与入库参考：`tests/ee-user/gem5se_ref_split_user.py` → `toolchain/tests/tset/llvm-ts/refs/`（`index.tsv` 钉上游文档 sha256 与两路哈希；`--check` 防漂移，驱动加载时校验索引）。
 - 驱动：`tests/ee-user/run_llvm_ts_user.py`（qemu 两路分文件捕获；gem5 直接用 `guest.stdout` / `guest.stderr`）。
 

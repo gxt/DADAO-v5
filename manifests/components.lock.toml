@@ -13,8 +13,8 @@ repository = "https://github.com/llvm/llvm-project.git"
 commit = "0d261d1ca552c95a8f007e061c787ac7132fbcbc"
 shallow = true
 shallow_ref = "llvmorg-23.1.3"
-patch_dir = "components/llvm-project/patches"
-patch_series = "components/llvm-project/series"
+patch_dir = "toolchain/llvm-project/patches"
+patch_series = "toolchain/llvm-project/series"
 role = "LLVM MC + CodeGen"
 
 [[component.source]]
@@ -66,8 +66,8 @@ repository = "https://github.com/picolibc/picolibc.git"
 commit = "2ae376c6cdf4fef90ca2388ecf7a07457fa63cff"
 shallow = true
 shallow_ref = "1.8.12"
-patch_dir = "components/picolibc/patches"
-patch_series = "components/picolibc/series"
+patch_dir = "toolchain/picolibc/patches"
+patch_series = "toolchain/picolibc/series"
 role = "C library for embedded systems + its upstream test suite (M7 test focus)"
 
 # Chipyard is a *reference platform* (ADR-0024 D1) **and** the target platform
@@ -248,8 +248,8 @@ shallow_ref = "v1.2.6"
 # note above requires. The patch set is the DADAO port itself: arch/dadao/**,
 # src/{setjmp,thread}/dadao/**, plus the one upstream file that must know the
 # arch (configure).
-patch_dir = "components/musl/patches"
-patch_series = "components/musl/series"
+patch_dir = "toolchain/musl/patches"
+patch_series = "toolchain/musl/series"
 role = "C library base for the M8 Linux user-space stack (musl static + musl ldso dynamic); carries the v5 DADAO port patch set (static minimal set, P1)"
 
 # busybox -- K6 (M14) user-space shell + core applets, statically linked
@@ -373,11 +373,11 @@ repository = "https://github.com/kraj/libc-test.git"
 commit = "b7ec467969a53756258778fa7d9b045f912d1c93"
 shallow = false
 # The v5 patch set is test-side glue, so it lives with the suite under
-# tests/tset/libc-test/ (moved here by INFRA-125t; the upstream pin above is
+# toolchain/tests/tset/libc-test/ (moved here by INFRA-125t; the upstream pin above is
 # unchanged).
-patch_dir = "tests/tset/libc-test/patches"
-patch_series = "tests/tset/libc-test/series"
-role = "musl/Linux user-space conformance test suite (M8 P1/P2 validation input); carries one portability patch for 64 KiB-page heap donation (TESTCASES-100t; patch set under tests/tset/libc-test)"
+patch_dir = "toolchain/tests/tset/libc-test/patches"
+patch_series = "toolchain/tests/tset/libc-test/series"
+role = "musl/Linux user-space conformance test suite (M8 P1/P2 validation input); carries one portability patch for 64 KiB-page heap donation (TESTCASES-100t; patch set under toolchain/tests/tset/libc-test)"
 
 [[component.source]]
 name = "gh-proxy"

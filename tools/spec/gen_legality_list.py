@@ -7,7 +7,7 @@ Sources
 * ``contracts/opcodes.yaml`` -- 编码记录（含 ``rule_refs``）
 
 Reuses ``classify()``, ``SECTION_ORDER``, ``CLASS_TO_SPEC`` from
-``tools/llvm/gen_asm_list.py`` (DRY: no duplicated classification logic).
+``toolchain/tools/llvm/gen_asm_list.py`` (DRY: no duplicated classification logic).
 
 Usage
 -----

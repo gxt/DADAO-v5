@@ -29,8 +29,10 @@ except ImportError:  # pragma: no cover
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OPCODES = os.path.join(REPO, "contracts", "opcodes.yaml")
-DEFAULT_FULL = os.path.join(REPO, "tests", "unit", "llvm", "lit", "MC", "DADAO-gen")
-DEFAULT_FAST = os.path.join(REPO, "tests", "unit", "llvm", "lit", "MC", "DADAO",
+DEFAULT_FULL = os.path.join(REPO, "toolchain", "tests", "unit", "llvm", "lit",
+                            "MC", "DADAO-gen")
+DEFAULT_FAST = os.path.join(REPO, "toolchain", "tests", "unit", "llvm", "lit",
+                            "MC", "DADAO",
                             "gen-fast.s")
 
 # `@@ @src <id> [<enc-hex>] | <cite>`
@@ -47,9 +49,9 @@ OBJ_RE = re.compile(
 # `DADAOInstrInfo.td` / `DADAOInstrInfoFP.td`）里是否有该助记符的 def。曾经的
 # 手写名单（fence + 24 条 lr/sc）会随 `.td` 落地而过期（`clmul.o`，LLVM-122t）。
 TD_PATCHES = (
-    os.path.join(REPO, "components", "llvm-project", "patches", "llvm", "lib",
+    os.path.join(REPO, "toolchain", "llvm-project", "patches", "llvm", "lib",
                  "Target", "DADAO", "DADAOInstrInfo.td.patch"),
-    os.path.join(REPO, "components", "llvm-project", "patches", "llvm", "lib",
+    os.path.join(REPO, "toolchain", "llvm-project", "patches", "llvm", "lib",
                  "Target", "DADAO", "DADAOInstrInfoFP.td.patch"),
 )
 _TD_DEF_RE = re.compile(r'^def\s+\w+\s*:\s*DADAO\w+\s*<\s*"([^"]+)"', re.MULTILINE)

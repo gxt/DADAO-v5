@@ -12,7 +12,7 @@ the 12 chapters.  This gate closes that gap.
 Source of truth
 ---------------
 ``contracts/opcodes.yaml`` — the authoritative encoding table (projected into
-the generated asm-list by ``tools/llvm/gen_asm_list.py``).  The mnemonic set and
+the generated asm-list by ``toolchain/tools/llvm/gen_asm_list.py``).  The mnemonic set and
 the valid operand counts are read from ``opcodes.yaml``; nothing is hardcoded
 except the small assembler **pseudo-instruction exception table** below.
 

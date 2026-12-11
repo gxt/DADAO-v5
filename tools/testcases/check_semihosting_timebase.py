@@ -52,7 +52,8 @@ import tokenize
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 
-SCAN_DIRS = ("tests", "tools/testcases")
+# `toolchain/tests` = 随 `m23-toolchain-001` 从 `tests/` 迁出的同一批资产。
+SCAN_DIRS = ("tests", "tools/testcases", "toolchain/tests")
 
 # 跨平台时基分类（ISS-545）：驱动必须声明 host-clock / sim-tick 两个标签，
 # 且带语料时间门槛的用例只能把「time-valid / time-short」当分类，不能把

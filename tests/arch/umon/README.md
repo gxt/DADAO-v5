@@ -6,8 +6,8 @@ directories (LLVM IR `*.ll` linked to an executable) these vectors exercise the
 *system* instructions (`trap`, `escape`, `cfx2rd`, `cfx2rc`) and semihosting,
 which have no high-level IR form.
 
-> `TESTCASES-073t`（2026-10-27）从 `tests/unit/llvm/codegen/m5/` 迁入（P3 arch 迁移）；
-> 旧路径 `tests/unit/llvm/codegen/m5/` 保留为**符号链接**（删除见 `TESTCASES-076t`）。
+> `TESTCASES-073t`（2026-10-27）从工具链层 `toolchain/tests/unit/llvm/codegen/m5/` 迁入（P3 arch 迁移）；
+> 迁入后曾在该位置保留**符号链接**占位（已由 `TESTCASES-076t` 删除）。
 > cfx 归属：Vast only。power → hmon（页表/PTW）→ 测试本体在 **hypv** 运行（用户 2026-11-02 裁定）。Tiny 不跑 arch。
 
 ## Pipeline
@@ -48,7 +48,7 @@ python3 tools/testcases/arch/run_m5_e2e.py --inject   # counter-example self-tes
 `make test-semihost` 为别名（判据未改）。
 
 The full vector ↔ capability ↔ expected-value table and the exact qemu command
-line are in `tests/unit/llvm/lit/MC/DADAO/README-m5.md`.
+line are in `toolchain/tests/unit/llvm/lit/MC/DADAO/README-m5.md`.
 
 ## `cfx02_regs` — cfx0/cfx2 寄存器面 RTL 探针（`m16-chipyard-019`）
 

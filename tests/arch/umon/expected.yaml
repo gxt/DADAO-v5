@@ -2,7 +2,7 @@
 # TESTCASES-033t: M5 L3 (execution) vectors -- SEE / semihosting, cfx-level
 # permission counter-examples, and general trap + escape.
 #
-# This is the **independent M5 manifest**.  Like tests/unit/llvm/codegen/m4/ it is
+# This is the **independent M5 manifest**.  Like toolchain/tests/unit/llvm/codegen/m4/ it is
 # kept in its own directory so the M3 driver (tools/testcases/unit/run_codegen_e2e.py)
 # and the M4 driver (tools/testcases/unit/run_elf_e2e.py) never pick these programs up
 # (they read only their own manifests and do not recurse).  The arch driver is

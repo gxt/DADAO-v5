@@ -15,7 +15,7 @@ from pathlib import Path
 
 # Reuse the generator's classification and table-building logic.
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools" / "llvm"))
+sys.path.insert(0, str(ROOT / "toolchain" / "tools" / "llvm"))
 from gen_asm_list import (  # noqa: E402
     ASSEMBLY_LIST_END,
     ASSEMBLY_LIST_START,

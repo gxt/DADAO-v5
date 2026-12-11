@@ -14,18 +14,18 @@
 - **P2 inst**（`TESTCASES-072t`）：`tests/vectors/*` + 顶层
   `atomics/clmul/fma/minmax/roundint` 探针 → `tests/inst/<ext>/`；inst harness →
   `tools/testcases/{lib,inst}/`。
-- **P3 arch**（`TESTCASES-073t`）：`tests/unit/llvm/codegen/m5` → `tests/arch/umon/`；
+- **P3 arch**（`TESTCASES-073t`）：`toolchain/tests/unit/llvm/codegen/m5` → `tests/arch/umon/`；
   min-ROM 探针 `min_rom_probe_*` → `tools/testcases/arch/`；bootrom 三件 →
   `tests/shared/bootrom/`。
-- **P4 unit**（`TESTCASES-074t`）：`tests/unit/llvm/{lit,codegen,ir-lli}`；picolibc 自测入口 →
-  `tests/unit/picolibc/`（仍只在 picolibc 构建下跑）；门控 `check-unit`。
+- **P4 unit**（`TESTCASES-074t`）：`toolchain/tests/unit/llvm/{lit,codegen,ir-lli}`；picolibc 自测入口 →
+  `toolchain/tests/unit/picolibc/`（仍只在 picolibc 构建下跑）；门控 `check-unit`。
 - **P5 tset**（`TESTCASES-075t`）：三个 user-mode 套件驱动 →
   `tools/testcases/tset/{libc-test,llvm-ts,embench}/`；Embench 套件独有 glue →
   `tests/tset/embench/`；门控 `check-tset-{libc,llvm,embench}-smoke`。
 - **P6 收口**（`TESTCASES-076t`）：删旧入口三目录与旧 Make 目标名；共享 glue →
   `tests/shared/{crt0,linker,runtime}/`；集成驱动 → `tools/testcases/{unit,tset}/` +
   `tools/infra/`；门控重写（L2/L3）+ `longrace` / `clean-tests` / `test-repro`。
-  原顶层 `e2e/` 于 P6 未动；`TESTCASES-084t` 已归 `tests/unit/llvm/e2e/`（工具链 E2E 属 unit）。
+  原顶层 `e2e/` 于 P6 未动；`TESTCASES-084t` 已归 `toolchain/tests/unit/llvm/e2e/`（工具链 E2E 属 unit）。
 - **执行环境资产（2026-11-17）**：按执行环境重新归口——Tiny 专属脚本/固件/lds →
   `tests/ee-tiny/`（`m15-testcases-011`）；qemu-user / gem5 SE 的脚本、crt0、runtime、
   lds → `tests/ee-user/`（`m15-testcases-012`）；Vast 的 step5 BootROM 固件与
@@ -63,19 +63,19 @@
 | `inst/<册>/*.S` | I | 指令执行向量（**唯一**载体模型；一行一用例、期望内联；原 YAML 载体已全退役） | `make check-inst-asm`（**L2**，`.S` 全量、单平台 QEMU） |
 | `inst/00-isa-design/undi_reserved.S` | I | 保留编码（QFC 空白格）⇒ UNDI；**非 id 载体**（逐文件登记） | 同上（`check-inst-asm` 执行；`validate-vectors`/`check-tests-index` 显式登记） |
 | `inst/{inventory.md,schema.md,README.md}` | — | 覆盖矩阵（M1 156 行）、inst scope 说明、迁移台账（`schema.md` 的 YAML 字段规范为**历史**） | `make validate-vectors`（L1） |
-| `unit/llvm/lit/MC/{DADAO,DADAO-gen}/` | U | 汇编器编码 lit 用例（77 + 12；原 `llvm/lit/MC/`，旧路径为符号链接） | `make check-lit` / `make check-lit-full`；`check-unit` |
-| `unit/llvm/lit/CodeGen/DADAO/` | U | IR→汇编/MIR **结构**断言（63） | `make check-lit`；`check-unit` |
-| `unit/llvm/codegen/`（M3） | U | IR→运行（15 程序） | `make test-codegen`；`check-unit` |
-| `unit/llvm/codegen/m4/` | U | 多 TU/多段 ELF（5 程序） | `make test-elf`；`check-unit` |
+| `toolchain/tests/unit/llvm/lit/MC/{DADAO,DADAO-gen}/` | U | 汇编器编码 lit 用例（77 + 12；原 `llvm/lit/MC/`，旧路径为符号链接） | `make check-lit` / `make check-lit-full`；`check-unit` |
+| `toolchain/tests/unit/llvm/lit/CodeGen/DADAO/` | U | IR→汇编/MIR **结构**断言（63） | `make check-lit`；`check-unit` |
+| `toolchain/tests/unit/llvm/codegen/`（M3） | U | IR→运行（15 程序） | `make test-codegen`；`check-unit` |
+| `toolchain/tests/unit/llvm/codegen/m4/` | U | 多 TU/多段 ELF（5 程序） | `make test-elf`；`check-unit` |
 | `arch/umon/` | S | cfx_umon：semihosting/CFX 权限执行向量（10 程序 + 清单；原 `llvm/codegen/m5/`，旧路径为符号链接） | `make check-arch-smoke`（L2）/ `check-arch`（L3） |
-| `unit/llvm/codegen/m6/` | U | M6 调用约定/大帧/FP（8 程序） | **手工**（见 `unit/llvm/codegen/m6/README.md`） |
-| `unit/llvm/ir-lli/` | U | host `lli` vs DADAO 值级差分（19 include / 72 exclude） | `make check-unit`（L2）/ `make test-m6`（L3） |
-| `unit/picolibc/` | U | picolibc 上游自测入口（仍只在 picolibc 构建下跑） | `make check-picolibc-tests`（L2；`check-unit` 成员） |
-| `tset/libc-test/` | T | libc-test 套件说明 + L2 代表集规则（语料在 `.work/source/`） | `make check-tset-libc-smoke` |
-| `tset/llvm-ts/` | T | llvm-test-suite 套件说明 + L2 代表集规则（语料在 `.work/source/`） | `make check-tset-llvm-smoke` |
+| `toolchain/tests/unit/llvm/codegen/m6/` | U | M6 调用约定/大帧/FP（8 程序） | **手工**（见 `toolchain/tests/unit/llvm/codegen/m6/README.md`） |
+| `toolchain/tests/unit/llvm/ir-lli/` | U | host `lli` vs DADAO 值级差分（19 include / 72 exclude） | `make check-unit`（L2）/ `make test-m6`（L3） |
+| `toolchain/tests/unit/picolibc/` | U | picolibc 上游自测入口（仍只在 picolibc 构建下跑） | `make check-picolibc-tests`（L2；`check-unit` 成员） |
+| `toolchain/tests/tset/libc-test/` | T | libc-test 套件说明 + L2 代表集规则（语料在 `.work/source/`） | `make check-tset-libc-smoke` |
+| `toolchain/tests/tset/llvm-ts/` | T | llvm-test-suite 套件说明 + L2 代表集规则（语料在 `.work/source/`） | `make check-tset-llvm-smoke` |
 | `tset/embench/` | T | Embench 套件说明 + 套件独有 glue（runtime/boardsupport/头） | `make check-tset-embench-smoke` |
-| `unit/llvm/e2e/lit/*.test` | U | 工具链端到端 smoke/FP/clmul/weak/CM（14）；`TESTCASES-084t` 由顶层 `e2e/` 归入 | `make check-lit` |
-| `unit/llvm/e2e/*.c|*.s|*.lds` | U | 上述 `.test` 的源（9 个已无 runner，见 `INVENTORY`） | 经 `.test` |
+| `toolchain/tests/unit/llvm/e2e/lit/*.test` | U | 工具链端到端 smoke/FP/clmul/weak/CM（14）；`TESTCASES-084t` 由顶层 `e2e/` 归入 | `make check-lit` |
+| `toolchain/tests/unit/llvm/e2e/*.c|*.s|*.lds` | U | 上述 `.test` 的源（9 个已无 runner，见 `INVENTORY`） | 经 `.test` |
 | `ee-tiny/` | S 载体 | Kaiwu-Tiny 执行环境资产（平铺，`m15-testcases-011`；`m15-testcases-015` 补齐）：5 个驱动（`run_inst_tiny.py` / `run_picolibc_tests_tiny.py` / `run_embench_tiny.py` / `run_ansibench_tiny.py` / `run_picolibc_clock_probe.py`）+ Tiny bootrom/lds/公共宏（`cfx_power_tiny/cfx_hmon_tiny.{S,lds}`、`crt0_tiny_freestanding.S`、`tests_freestanding_tiny.lds`） | `make build-bootrom`；`check-inst-asm` / `check-picolibc-tests` / `test-m6` |
 | `ee-user/` | T 执行环境 | qemu-user / gem5 SE 资产平铺（`m15-testcases-012`）：12 个脚本（三套件全量驱动 + 代表集 + gem5 SE 基线/池 + `tset_matrix_user`）与 `crt0_user.s`/`mem_runtime_user.ll`/`dyn_probe_user.c`/`dyn_user.lds` | `make check-tset-{libc,llvm,embench}-{smoke,full}`、`test-codegen`/`test-elf`/lit/e2e、`test-m6` |
 | `ee-vast/` | S 载体 | Vast 执行环境资产平铺（`m15-testcases-013`；`m15-testcases-015` 补 K1 boot 链）：step5 BootROM 固件 7 件（`power_vast/hmon_vast/smon_vast.{S,lds}` + `README.md`）+ `kernel_vast.lds` + K1 boot 链固件（`hmon_k0_vast`/`smon_k0_vast`/`probe_kernel_k0_vast` 的 `.S`/`.lds`） | `make build-bootrom` → `check-arch{,-smoke}`；`check-interface` / `run_parity`（vast）；`check-linux-k0{,-k1}` / `k0_boot_probe`（K1 链） |
@@ -158,20 +158,20 @@ python3 tools/testcases/arch/min_rom_probe_044t.py --list   # cfx min-ROM 场景
 make check-lit                      # MC + CodeGen + E2E 三套
 make check-lit-full                 # 生成档全量（L3）
 # 单文件（lit 可执行在安装根）
-.dadao/cross-toolchain/bin/llvm-lit tests/unit/llvm/lit/MC/DADAO/rrrr.s -v
+.dadao/cross-toolchain/bin/llvm-lit toolchain/tests/unit/llvm/lit/MC/DADAO/rrrr.s -v
 ```
 
 ### 2.4 探针（**已全部退役**）
 
 > 四类 C/IR 探针目标 `check-{rnd,minmax,fma,clmul}-probe` **已全部退役**，仓库内无任何
 > 探针目录/驱动/oracle：
-> - `rnd`/`minmax`/`fma`：`m13-testcases-044`（能力由 `tests/unit/llvm` 的 lit/e2e +
+> - `rnd`/`minmax`/`fma`：`m13-testcases-044`（能力由 `toolchain/tests/unit/llvm` 的 lit/e2e +
 >   picolibc 承担，缺口已按抽样规则补进对应 `.S`）；
 > - `atomics`（五探针）：`m13-testcases-050`（用户裁定 A）——编译器语义层改由
->   `tests/unit/llvm/e2e/atomics_e2e.c`（`make check-lit`，QEMU 真跑）承担；争用/内存序记 GAP；
+>   `toolchain/tests/unit/llvm/e2e/atomics_e2e.c`（`make check-lit`，QEMU 真跑）承担；争用/内存序记 GAP；
 > - `clmul`（C/IR 四文件 + 驱动/oracle）：`m15-testcases-008`——ISA 语义由
 >   `inst/04-arith-logic-octa/clmul.o_rrrr_rd.S`（`check-inst-asm`）承担，编译器侧由
->   `tests/unit/llvm/lit/CodeGen/DADAO/clmul.ll` + `unit/llvm/e2e/lit/clmul_builtin.test`
+>   `toolchain/tests/unit/llvm/lit/CodeGen/DADAO/clmul.ll` + `toolchain/tests/unit/llvm/e2e/lit/clmul_builtin.test`
 >   （`make check-lit`）承担；**丢掉**的运行期覆盖：i128 composite、GHASH、CRC-32C
 >   （见 `INVENTORY.md`）。
 
@@ -217,9 +217,9 @@ make check-picolibc-tests-full     # 全量（235，最近 1 fail / 3 blocked）
 | 想知道 | 看哪里 |
 |---|---|
 | M1 每个身份有没有向量、哪一册、deferred 原因 | `tests/inst/inventory.md`（156 行；`make validate-vectors` 守护） |
-| 每个身份在 LLVM 后端到哪一步（td/isel/编码/汇编） | `tools/llvm/llvm-isa-backend-matrix.tsv`（266 行；`make check-isa-coverage` 守护） |
+| 每个身份在 LLVM 后端到哪一步（td/isel/编码/汇编） | `toolchain/tools/llvm/llvm-isa-backend-matrix.tsv`（266 行；`make check-isa-coverage` 守护） |
 | 有没有「被删掉的用例/pattern」 | `tests/case-ledger.tsv`（1,958 条；`make check-case-ledger` 守护） |
-| IR 差分语料的准入/排除理由 | `tests/unit/llvm/ir-lli/manifest.yaml`（19 include / 72 exclude，按类登记） |
+| IR 差分语料的准入/排除理由 | `toolchain/tests/unit/llvm/ir-lli/manifest.yaml`（19 include / 72 exclude，按类登记） |
 | 哪些册进 L2/L3 | `tests/inst/inventory.md` 末尾「门控覆盖」表 |
 
 **已知缺口**（详见 `INVENTORY`）：`fp` 66 个身份无向量（语义靠 lit + 4 个 probe）；`m1` 4 个 cfx 身份 deferred；`rev`/`bitcnt` 476 例不在门控。

@@ -12,7 +12,7 @@ What the program proves, and where each expectation comes from:
   * ``pthread_create`` x 4 + ``pthread_join`` (``void *`` return for even
     indices, ``pthread_exit`` value for odd ones): the return values are the
     worker's own ``0x100 + idx``; musl's ``pthread_create``/``join`` are the
-    upstream implementation (components/musl), the syscall side is
+    upstream implementation (toolchain/musl), the syscall side is
     ``contract-syscall §10``/``§11`` (clone child starts at the return with
     ``rd8 = 0``; the kernel only guarantees the frame, the dual return is
     musl's wrapper).

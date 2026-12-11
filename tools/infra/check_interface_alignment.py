@@ -113,7 +113,7 @@ def run_tool(rel_path: str, args: list[str] | None = None) -> tuple[int, str]:
 def check_elf_fields():
     cat = "1.ELF"
 
-    patches_dir = os.path.join(REPO_ROOT, "components", "llvm-project", "patches")
+    patches_dir = os.path.join(REPO_ROOT, "toolchain", "llvm-project", "patches")
     patch_content = ""
     for pf in iter_patch_files(patches_dir):
         with open(pf, encoding="utf-8") as f:
@@ -762,7 +762,7 @@ def check_opcodes_cross():
 
     # --- 真跨模块交叉：LLVM lit 字节 ↔ opcodes.yaml ---
     # 调用 check_lit_bytes.py，其比对 @@ OBJ: 字节 ↔ opcodes.yaml mask/value
-    rc, out = run_tool("tools/llvm/check_lit_bytes.py")
+    rc, out = run_tool("toolchain/tools/llvm/check_lit_bytes.py")
     if rc == 0:
         record(cat, "LLVM lit ↔ opcodes.yaml", "PASS", out.split("\n")[0])
     elif rc < 0:
@@ -783,14 +783,15 @@ def check_opcodes_cross():
         record(cat, "QEMU trans ↔ opcodes.yaml", "FAIL", out)
 
     # --- LLVM lit format 族覆盖（跨载体交叉：opcodes.yaml M1 format 集 ↔ lit patterns） ---
-    # Source: contracts/opcodes.yaml M1 条目的 format 字段（契约）；tests/unit/llvm/lit/MC/DADAO/*.s（实现）
+    # Source: contracts/opcodes.yaml M1 条目的 format 字段（契约）；toolchain/tests/unit/llvm/lit/MC/DADAO/*.s（实现）
     # 断言：每个 M1 format 族至少有 1 条 lit @@ OBJ: pattern（其 opcode 匹配该族的 opcodes 条目）
     # 判定法：提取 @@ OBJ: 行的 4 字节 opcode word，在 opodes.yaml 中找 (word & mask)==value
     #         的唯一匹配条目，取其 format 字段作为该 pattern 的族归属
-    lit_dir = os.path.join(REPO_ROOT, "tests", "unit", "llvm", "lit", "MC", "DADAO")
+    lit_dir = os.path.join(REPO_ROOT, "toolchain", "tests", "unit", "llvm", "lit",
+                           "MC", "DADAO")
     if not os.path.isdir(lit_dir):
         record(cat, "LLVM lit format 族覆盖", "FAIL",
-               "tests/unit/llvm/lit/MC/DADAO/ 目录不存在")
+               "toolchain/tests/unit/llvm/lit/MC/DADAO/ 目录不存在")
     else:
         # 收集 M1 format 族（从契约推导）
         m1_formats = set(

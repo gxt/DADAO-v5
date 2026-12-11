@@ -64,7 +64,7 @@ programs provide.  libc and builtins are wrapped in one lld ``--start-group``
 because they reference each other.
 
 Test glue (TESTCASES-080t, extended by TESTCASES-078t): *declared, per-case,
-auditable* adaptations that live in ``tests/tset/llvm-ts/patches/glue/`` and are
+auditable* adaptations that live in ``toolchain/tests/tset/llvm-ts/patches/glue/`` and are
 applied to the per-case run copy only -- the corpus stays ``patchless`` and the
 target's semantics (byte order, ABI) are never changed.  Nothing is relaxed: the
 oracle comparison stays byte-exact / md5-exact.
@@ -200,7 +200,7 @@ QEMU or anything in this repository:
   is glued to ``exit``).  The comparison is **per channel** (TESTCASES-006):
   ``ref_split.py`` partitions that one document once, from the program's own
   ``fprintf(stderr, ...)`` format strings, into ``.ref.stdout`` /
-  ``.ref.stderr`` under ``tests/tset/llvm-ts/refs/`` (indexed with the
+  ``.ref.stderr`` under ``toolchain/tests/tset/llvm-ts/refs/`` (indexed with the
   upstream document's sha256).  The driver compares stdout against
   ``.ref.stdout`` and stderr against ``.ref.stderr``, each byte-exact, plus the
   exit code -- the two channels are never merged, so libc buffering order is
@@ -555,8 +555,8 @@ KNOWN_FAIL_BASES = {
 # and the target's own semantics (byte order, ABI) are not changed; every
 # comparison stays byte-exact / md5-exact.
 # ---------------------------------------------------------------------------
-GLUE_DIR = os.path.join(REPO_ROOT, "tests", "tset", "llvm-ts", "patches",
-                        "glue")
+GLUE_DIR = os.path.join(REPO_ROOT, "toolchain", "tests", "tset", "llvm-ts",
+                        "patches", "glue")
 
 # Cases whose output is produced by ``random`` and whose upstream reference
 # pins glibc's generator (see the module docstring).  The glue translation unit

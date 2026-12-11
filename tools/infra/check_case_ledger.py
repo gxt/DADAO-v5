@@ -12,7 +12,7 @@
 
 做法：**生成式身份清单 + 幂等重生成比对**
 ------------------------------------------
-本工具由**现场语料**（`tests/inst/<册>/*.S` 的用例行、`tests/unit/llvm/lit/**/*.s`
+本工具由**现场语料**（`tests/inst/<册>/*.S` 的用例行、`toolchain/tests/unit/llvm/lit/**/*.s`
 的 `@@ OBJ:` pattern）重新派生一份**逐条身份清单**（不含任何计数），与入库的
 `tests/case-ledger.tsv` 逐字节比对（YAML 载体已于 `m13-testcases-043` 全退役，
 vector 侧改由 `.S` 用例行承担；用例行判定复用 `run_asm_suite.scan_source` 的同一组
@@ -106,8 +106,8 @@ def _asm_rows(repo: Path) -> list[str]:
 
 def _lit_rows(repo: Path) -> list[str]:
     rows = []
-    for path in sorted(glob.glob(str(repo / "tests" / "unit" / "llvm" / "lit" / "**" / "*.s"),
-                                 recursive=True)):
+    for path in sorted(glob.glob(str(repo / "toolchain" / "tests" / "unit" / "llvm"
+                                    / "lit" / "**" / "*.s"), recursive=True)):
         rel = Path(path).relative_to(repo).as_posix()
         seen: collections.Counter = collections.Counter()
         try:
@@ -185,7 +185,7 @@ def self_test() -> int:
         "@@ OBJ: {{[0-9a-f]+:}} 10 00 00 01{{.*}}add.si\n")
     try:
         vec = tmpdir / "tests" / "inst" / "04-arith-logic-octa"
-        lit = tmpdir / "tests" / "unit" / "llvm" / "lit" / "MC" / "DADAO"
+        lit = tmpdir / "toolchain" / "tests" / "unit" / "llvm" / "lit" / "MC" / "DADAO"
         vec.mkdir(parents=True)
         lit.mkdir(parents=True)
 

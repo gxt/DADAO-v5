@@ -265,7 +265,7 @@ QEMU 实跑 3/3 通过。文件名**不是** opcode id ⇒ 在 `check_tests_inde
 | 层 | 载体 | 判据 |
 |---|---|---|
 | 指令层：`lr`/`sc` 的 RMW 合成序（含 `sc` 失败重试） | `tests/inst/00-isa-design/atomic_rmw.S`（`m13-testcases-049`） | L2 `check-inst-asm` 逐镜像执行 |
-| 编译器层：`__atomic_*` builtin 与 C11 `<stdatomic.h>` 的**值语义** | `tests/unit/llvm/e2e/atomics_e2e.c` + `lit/atomics_e2e.test` | `check-lit`：QEMU `kaiwu-tiny` 真跑，guest 退出码 = 判据（0 = 20 例全过，N = 第 N 例失败） |
+| 编译器层：`__atomic_*` builtin 与 C11 `<stdatomic.h>` 的**值语义** | `toolchain/tests/unit/llvm/e2e/atomics_e2e.c` + `lit/atomics_e2e.test` | `check-lit`：QEMU `kaiwu-tiny` 真跑，guest 退出码 = 判据（0 = 20 例全过，N = 第 N 例失败） |
 | 争用 / 内存序**强度** | **无载体（本 GAP）** | 待多 hart 机型 |
 
 **GAP 清单**（单 hart 不可判定，未经实验验证前不得声称覆盖）：

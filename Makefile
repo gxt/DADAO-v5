@@ -855,7 +855,7 @@ _locked-install-host: install-cfx-aliases build-mc build-lld build-qemu build-bu
 	@mkdir -p $(dir $(BUILTINS_ARCHIVE_DST))
 	@$(call atomic-install,$(BUILTINS_ARCHIVE_SRC),$(BUILTINS_ARCHIVE_DST))
 	@$(PYTHON) tools/infra/check_install_tools.py
-	@$(PYTHON) tools/llvm/check_cfx_alias_install.py
+	@$(PYTHON) toolchain/tools/llvm/check_cfx_alias_install.py
 	@mkdir -p $(TARGET_SYSROOT_DIR)/include $(TARGET_SYSROOT_DIR)/lib $(PICOLIBC_SYSROOT_DIR)/include $(PICOLIBC_SYSROOT_DIR)/lib
 	@printf '%s\n' '# DADAO musl target sysroot (dadao-linux-musl)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — musl headers (the compiler input is the source tree)' '- lib/     — musl libraries (libc.a, crt1.o, libc.so, libc_pic.a, ld-musl-dadao.so.1)' '' 'Consumers resolve this path from manifests/install-dirs.lock.toml via' 'tools/infra/paths.py (target_sysroot_dir()), never hardcode it.' > $(TARGET_SYSROOT_DIR)/README.md
 	@printf '%s\n' '# DADAO picolibc target sysroot (dadao-unknown-elf)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — picolibc headers' '- lib/     — picolibc libraries (libc.a, crt0*.o, picolibc*.ld, libsemihost.a)' '' "Installed by 'make build-picolibc'. Consumers resolve this path from" 'manifests/install-dirs.lock.toml via tools/infra/paths.py' '(picolibc_sysroot_dir()), never hardcode it.' > $(PICOLIBC_SYSROOT_DIR)/README.md
@@ -871,7 +871,7 @@ endif
 # next llvm-mc/llvm-objdump run picks the new names up.  (`install-cfx-aliases`
 # itself is the gate-locked wrapper; this is its body.)
 _locked-install-cfx-aliases:
-	@test -f $(CFX_ALIAS_TABLE_SRC) || { echo "install-cfx-aliases: ERROR: missing $(CFX_ALIAS_TABLE_SRC) -- regenerate with 'python3 tools/llvm/gen_cfx_alias_table.py'"; exit 1; }
+	@test -f $(CFX_ALIAS_TABLE_SRC) || { echo "install-cfx-aliases: ERROR: missing $(CFX_ALIAS_TABLE_SRC) -- regenerate with 'python3 toolchain/tools/llvm/gen_cfx_alias_table.py'"; exit 1; }
 	@mkdir -p $(dir $(CFX_ALIAS_TABLE_BUILD)) $(dir $(CFX_ALIAS_TABLE_INSTALL))
 	@$(call atomic-install,$(CFX_ALIAS_TABLE_SRC),$(CFX_ALIAS_TABLE_BUILD))
 	@$(call atomic-install,$(CFX_ALIAS_TABLE_SRC),$(CFX_ALIAS_TABLE_INSTALL))
@@ -1021,19 +1021,19 @@ _locked-build-bootrom:
 # install it into the picolibc target sysroot (headers under
 # $(PICOLIBC_SYSROOT_DIR)/include, libraries under .../lib).  The cross file,
 # the machine directory and the semihosting syscall stubs live in the component
-# patch set (components/picolibc/patches/**); run 'make fetch apply-series'
+# patch set (toolchain/picolibc/patches/**); run 'make fetch apply-series'
 # first.  The target is idempotent (Meson reconfigure + incremental Ninja +
 # install).  Requires the install-root clang (run 'make install-host' first).
 _locked-build-picolibc:
 	@test -x $(HOST_TOOLCHAIN_BIN)/clang || { echo "build-picolibc: ERROR: $(HOST_TOOLCHAIN_BIN)/clang not found — run 'make install-host' first"; exit 1; }
-	@$(call guard_private_source_root,build-picolibc)$(PYTHON) tools/infra/build_picolibc.py --jobs $(JOBS)
+	@$(call guard_private_source_root,build-picolibc)$(PYTHON) toolchain/tools/infra/build_picolibc.py --jobs $(JOBS)
 
 # test-picolibc-smoke (INFRA-057t): minimal end-to-end check — a printf("hi")
 # program is compiled against the installed picolibc, linked with the project
 # crt0/linker script and run under QEMU via semihosting; the guest must print
 # "hi" and exit 0.  Needs 'make build-picolibc' + 'make install-host' first.
 _locked-test-picolibc-smoke: build-picolibc build-bootrom
-	@DADAO_TEST_PROFILE=tiny $(PYTHON) tools/infra/test_picolibc_smoke.py
+	@DADAO_TEST_PROFILE=tiny $(PYTHON) toolchain/tools/infra/test_picolibc_smoke.py
 
 # check-picolibc-tests (TESTCASES-042t, L2): the picolibc upstream self-test
 # representative set — one test per Meson suite, mechanically derived by the
@@ -1161,13 +1161,13 @@ _locked-check-tset-embench-full:
 
 # build-musl (INFRA-082t): configure and build the static musl libc for
 # dadao-unknown-elf inside .work/source/musl (the DADAO port lives as a
-# tree-shaped patch set, components/musl/patches/**; run 'make fetch
+# tree-shaped patch set, toolchain/musl/patches/**; run 'make fetch
 # apply-series' first).  P1 is the STATIC subset: --disable-shared is
 # deliberate (the dynamic linker is P2, ADR-0025 D6).  Products:
 # lib/libc.a + lib/crt{1,i,n}.o.  The target is idempotent (configure is
 # skipped once config.mak exists and records the same mode) and, by default,
 # also links and verifies a minimal static program (see
-# tools/infra/build_musl.py).  Requires the install-root clang (run
+# toolchain/tools/infra/build_musl.py).  Requires the install-root clang (run
 # 'make install-host' first).  Stale objects are guarded: a change in the
 # toolchain binaries (clang / ld.lld stamp, obj/.dadao-toolchain-stamp) or a
 # tree without a stamp runs 'make clean' before building; the decision
@@ -1175,7 +1175,7 @@ _locked-check-tset-embench-full:
 # build-musl-shared too (same script, same in-tree build directory).
 _locked-build-musl:
 	@test -x $(HOST_TOOLCHAIN_BIN)/clang || { echo "build-musl: ERROR: $(HOST_TOOLCHAIN_BIN)/clang not found — run 'make install-host' first"; exit 1; }
-	@$(call guard_private_source_root,build-musl)$(PYTHON) tools/infra/build_musl.py --jobs $(JOBS)
+	@$(call guard_private_source_root,build-musl)$(PYTHON) toolchain/tools/infra/build_musl.py --jobs $(JOBS)
 
 # build-musl-shared (INFRA-085t stage A1): the SHARED/PIC counterpart -- same
 # source tree, configured *without* --disable-shared so musl links lib/libc.so
@@ -1192,7 +1192,7 @@ _locked-build-musl:
 # Running/loading it is P3 (qemu-user) and is not done here.
 _locked-build-musl-shared:
 	@test -x $(HOST_TOOLCHAIN_BIN)/clang || { echo "build-musl-shared: ERROR: $(HOST_TOOLCHAIN_BIN)/clang not found — run 'make install-host' first"; exit 1; }
-	@$(call guard_private_source_root,build-musl-shared)$(PYTHON) tools/infra/build_musl.py --jobs $(JOBS) --shared
+	@$(call guard_private_source_root,build-musl-shared)$(PYTHON) toolchain/tools/infra/build_musl.py --jobs $(JOBS) --shared
 
 # ── Linux 内核（M14；目标名与脚本路径由 m14-linux-001 一次声明）─────────────────
 # 本块只声明目标，脚本随各任务落地（m14-linux-002..006 / m14-infra-00x）；以后
@@ -1688,15 +1688,17 @@ check-contracts-dir:
 	@$(PYTHON) tools/infra/check_contracts_dir.py
 
 # 组件 changelog 形态门控 (INFRA-084t, L1 成员): `components/*/changelog.md` +
-# `tests/tset/*/changelog.md`（测试集补丁台账在 tset 目录）下的变更记录必须为
+# `toolchain/*/changelog.md`（工具链层，m23-toolchain-001）+ `tests/tset/*/changelog.md`
+# + `toolchain/tests/tset/*/changelog.md`（测试集补丁台账在 tset 目录）下的变更记录必须为
 # 「列表式（无表格）+ 按里程碑分节」形态（体例真源 docs/Process-01 §10）——① 无表格分隔行
 # ② 条目 `- **<日期> …**` ③ 条目紧接 `  - 摘要：` 缩进行 ④ `## M<k>` 节序严格递增
-# ⑤ 覆盖两处扫描面（glob 现场派生；空集 vacuous FAIL；带 `series` 的 tset 套件缺
-# changelog 即 FAIL）。**只做形态断言**，不做内容校验；计数现场统计、不写死。
+# ⑤ 覆盖五处扫描面（glob 现场派生；空集 vacuous FAIL；两个套件根里带 `series` 的 tset
+# 套件缺 changelog 即 FAIL）。**只做形态断言**，不做内容校验；计数现场统计、不写死。
 # 可达 FAIL 见 `--self-test`。
 # syscall 参数银行三载体一致性 (ISS-249, L1): musl __dadao_argmask / 可取消 asm 派发 /
 # QEMU dadao_argmask 逐项一致 + 完整性（musl 能发出的 syscall 名全覆盖）。
-# 有 .work/source 时读工作树，否则退回 components/ 下的补丁（新克隆也能跑）。
+# 有 .work/source 时读工作树，否则退回工具链层的补丁树（toolchain/musl/patches；
+# m23-toolchain-001）——新克隆也能跑。
 check-syscall-abi:
 	@$(PYTHON) tools/qemu/check_syscall_abi.py
 
@@ -1708,7 +1710,7 @@ check-syscall-abi:
 # SKIP；有产物则缺戳记即 FAIL。成本 ~1.2 s（内容摘要），按 docs/Process-07
 # §1.1 归 L1（静态溯源，不跑被测语义）。
 check-musl-freshness:
-	@$(PYTHON) tools/infra/check_musl_freshness.py
+	@$(PYTHON) toolchain/tools/infra/check_musl_freshness.py
 
 # compiler-rt builtins 归档新鲜度 (ISS-293, L1): 工具链消费的三份归档（构建树产物 /
 # 构建树 clang 资源目录副本 / 安装根副本）必须同一内容，且其**生产者标识**
@@ -1794,17 +1796,17 @@ check-cfx-aliases:
 # (the file llvm-mc/llvm-objdump read at run time) must equal the spec
 # projection; the generator's --check names the first differing line.
 check-cfx-alias-table:
-	@$(PYTHON) tools/llvm/gen_cfx_alias_table.py --check
+	@$(PYTHON) toolchain/tools/llvm/gen_cfx_alias_table.py --check
 
 # cfx alias table install gate (LLVM-135t; needs install-host): source table ==
 # build-tree copy == install-root copy, byte for byte.  A stale/missing copy
 # would silently change what the assembler accepts / the disassembler prints.
 check-cfx-alias-install:
-	@$(PYTHON) tools/llvm/check_cfx_alias_install.py
+	@$(PYTHON) toolchain/tools/llvm/check_cfx_alias_install.py
 
 # cfx MC vector independent oracle (LLVM-060t; wired into L1 by LLVM-135t).
 check-cfx-vectors:
-	@$(PYTHON) tests/unit/llvm/lit/MC/DADAO/validate_cfx_vectors.py
+	@$(PYTHON) toolchain/tests/unit/llvm/lit/MC/DADAO/validate_cfx_vectors.py
 
 # Install/product directory path guard (INFRA-019t): validates
 # manifests/install-dirs.lock.toml and scans for symlink prefix violations.
@@ -1845,7 +1847,7 @@ check-components:
 # 需要安装根（未跑 `make install-host` 时 FAIL 并给出提示）；按 docs/Process-07 §1
 # 归 L1（只做静态/尺寸断言，不跑被测语义）。
 check-width-sizes:
-	@$(PYTHON) tools/llvm/check-width-sizes.py
+	@$(PYTHON) toolchain/tools/llvm/check-width-sizes.py
 
 # 代码跨度门控 (INFRA-106t, L2; ADR-0036 D4/D7): 读链接后 DADAO ELF 的
 # `--emit-relocs` 重定位，报告每个产物的最远 REL26 边 + 余量、REL20/REL14 边、
@@ -1900,7 +1902,7 @@ check-spec-codeblocks:
 LIT_BIN = $(HOST_TOOLCHAIN_BIN)/llvm-lit
 _locked-check-lit: build-bootrom
 	@test -x $(LIT_BIN) || { echo "check-lit: ERROR: $(LIT_BIN) not found — run 'make install-host' first"; exit 1; }
-	$(LIT_BIN) tests/unit/llvm/lit/MC/DADAO tests/unit/llvm/lit/CodeGen/DADAO tests/unit/llvm/e2e/lit -v
+	$(LIT_BIN) toolchain/tests/unit/llvm/lit/MC/DADAO toolchain/tests/unit/llvm/lit/CodeGen/DADAO toolchain/tests/unit/llvm/e2e/lit -v
 
 # lit 全量档 (TESTCASES-037t): 由 contracts/opcodes.yaml 机械生成的全部 lit MC
 # 编码用例（快档受控子集已随 check-lit 进 L2；本目标承载规模）。
@@ -1910,9 +1912,9 @@ _locked-check-lit: build-bootrom
 _locked-check-lit-full:
 	@test -x $(LIT_BIN) || { echo "check-lit-full: ERROR: $(LIT_BIN) not found — run 'make install-host' first"; exit 1; }
 	@$(PYTHON) tools/testcases/check_lit_gen.py \
-	  --full-dir tests/unit/llvm/lit/MC/DADAO-gen \
-	  --fast-file tests/unit/llvm/lit/MC/DADAO/gen-fast.s
-	$(LIT_BIN) tests/unit/llvm/lit/MC/DADAO-gen -v
+	  --full-dir toolchain/tests/unit/llvm/lit/MC/DADAO-gen \
+	  --fast-file toolchain/tests/unit/llvm/lit/MC/DADAO/gen-fast.s
+	$(LIT_BIN) toolchain/tests/unit/llvm/lit/MC/DADAO-gen -v
 
 # M3 CodeGen end-to-end gate (INTEG-012t).  Tools are taken from the install
 # root (ADR-0016 D9); install-host keeps it in sync with the .work/ build trees.
@@ -1921,7 +1923,7 @@ _locked-check-lit-full:
 #   llvm-mc --triple=dadao -filetype=obj -> .o;
 #   llvm-objcopy -O binary --only-section=.text -> .bin;
 #   qemu-system-dadao -M kaiwu-tiny -bios <64 KiB firmware> -kernel .bin ...
-# The guest process exit code is compared against tests/unit/llvm/codegen/expected.yaml.
+# The guest process exit code is compared against toolchain/tests/unit/llvm/codegen/expected.yaml.
 # Fail-closed: any mismatch / timeout / machine fault => non-zero exit.
 LLC_BIN = $(HOST_TOOLCHAIN_BIN)/llc
 LLVM_MC_BIN = $(HOST_TOOLCHAIN_BIN)/llvm-mc
@@ -1944,8 +1946,8 @@ _locked-test-codegen: install-host
 	    --llc $(LLC_BIN) --llvm-mc $(LLVM_MC_BIN) --llvm-objcopy $(LLVM_OBJCOPY_BIN) \
 	    --qemu $(QEMU_BIN) \
 	    --crt0 tests/ee-user/crt0_user.s \
-	    --vectors-dir tests/unit/llvm/codegen \
-	    --expected tests/unit/llvm/codegen/expected.yaml \
+	    --vectors-dir toolchain/tests/unit/llvm/codegen \
+	    --expected toolchain/tests/unit/llvm/codegen/expected.yaml \
 	    --work-dir $(CODEGEN_E2E_WORK) \
 	    > $(CODEGEN_E2E_LOG) 2>&1; \
 	  rc=$$?; \
@@ -1961,7 +1963,7 @@ _locked-test-codegen: install-host
 #   ld.lld -T tests/ee-tiny/tests_freestanding_tiny.lds crt0.o <tu>.o ... -o <prog>.elf;
 #   qemu-system-dadao -M kaiwu-tiny -kernel <prog>.elf ...
 # The guest process exit code is compared against the independent M4 manifest
-# tests/unit/llvm/codegen/m4/expected.yaml (TESTCASES-030t/032t).
+# toolchain/tests/unit/llvm/codegen/m4/expected.yaml (TESTCASES-030t/032t).
 # Fail-closed: any mismatch / timeout / build-step non-zero => non-zero exit.
 # Coexists with test-codegen (raw-bin path: kept as-is).
 LLD_BIN = $(HOST_TOOLCHAIN_BIN)/ld.lld
@@ -1981,8 +1983,8 @@ _locked-test-elf: install-host build-bootrom
 	    --qemu $(QEMU_BIN) --crt0 tests/ee-user/crt0_user.s \
 	    --lds tests/ee-tiny/tests_freestanding_tiny.lds \
 	    --bootrom $(TINY_BOOTROM) \
-	    --vectors-dir tests/unit/llvm/codegen/m4 \
-	    --expected tests/unit/llvm/codegen/m4/expected.yaml \
+	    --vectors-dir toolchain/tests/unit/llvm/codegen/m4 \
+	    --expected toolchain/tests/unit/llvm/codegen/m4/expected.yaml \
 	    --work-dir $(CODEGEN_ELF_WORK) \
 	    > $(CODEGEN_ELF_LOG) 2>&1; \
 	  rc=$$?; \
@@ -1991,8 +1993,8 @@ _locked-test-elf: install-host build-bootrom
 	  echo "test-elf: PASS"
 
 # unit scope 门控（TESTCASES-074t；Process-09 §6/§8 分层）
-# 用例资产：`tests/unit/llvm/`（lit MC/CodeGen、codegen m3/m4/m6、ir-lli manifest）
-#          + `tests/unit/picolibc/`（picolibc 自测仍只在 picolibc 构建下跑）
+# 用例资产：`toolchain/tests/unit/llvm/`（lit MC/CodeGen、codegen m3/m4/m6、ir-lli manifest）
+#          + `toolchain/tests/unit/picolibc/`（picolibc 自测仍只在 picolibc 构建下跑）
 # 判据与原 L2 成员**逐条未改**，只搬家 + 接线：
 #   1. check-lit（MC + CodeGen + e2e lit）
 #   2. test-codegen（M3 15 程序）
@@ -2269,7 +2271,7 @@ check-opcodes-repro:
 # contracts/opcodes.yaml (the encoding truth).  Hermetic: reads only repo files,
 # no .work/source checkout needed.
 check-instrinfo:
-	@$(PYTHON) tools/llvm/validate_instrinfo.py
+	@$(PYTHON) toolchain/tools/llvm/validate_instrinfo.py
 
 # ISA<->backend coverage matrix drift gate (LLVM-081t; INFRA-069t 并入 L1):
 # regenerates the two-layer projection from contracts/opcodes.yaml + the DADAO
@@ -2277,7 +2279,7 @@ check-instrinfo:
 # (AGENTS.md「验证脚本反例门控」: generated projections need a drift gate).  Needs llvm-mc
 # (run 'make install-host' first); counts are recomputed live, never hardcoded.
 check-isa-coverage:
-	@$(PYTHON) tools/llvm/gen_isa_coverage.py --check
+	@$(PYTHON) toolchain/tools/llvm/gen_isa_coverage.py --check
 
 # 逐条用例/pattern 删除哨兵 (INFRA-102t; ISS-102+ISS-118 合并, L1):
 # 由现场语料重派生「身份清单」并与入库的 tests/case-ledger.tsv 逐字节比对；

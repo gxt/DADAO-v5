@@ -9,7 +9,7 @@
 -multiple-to-single、 诊断、 # 非法）**独立派生**
 每条向量的期望编码/字段/展开形态，再与向量文件内联期望比对。
 
-向量文件 = ``tests/unit/llvm/lit/MC/DADAO/m4-*.s``（`INTEG-016t` 起已接入门控，
+向量文件 = ``toolchain/tests/unit/llvm/lit/MC/DADAO/m4-*.s``（`INTEG-016t` 起已接入门控，
 不再要求门控占位标记）。每个向量的**输入**是代码部分，**期望值**是同一行
 末尾的 ``@@ @<kind> <expect>`` 注释：
 
@@ -54,7 +54,7 @@ OPCODES = os.path.join(REPO, "contracts", "opcodes.yaml")
 # 向量目录默认 = 仓库内单一落点；`MC_VEC_DIR` 仅用于反例注入自检
 # （在临时树副本上运行，避免污染真实仓库）。
 VEC_DIR = os.environ.get("MC_VEC_DIR") or os.path.join(
-    REPO, "tests", "unit", "llvm", "lit", "MC", "DADAO")
+    REPO, "toolchain", "tests", "unit", "llvm", "lit", "MC", "DADAO")
 VEC_GLOB = os.path.join(VEC_DIR, "m4-*.s")
 
 # spec/Toolchain-01：4 条数据指导符（Knuth/MMIX 数据长度）
@@ -706,7 +706,7 @@ def check_error(by_mnemonic, insn_text, token):
 ANNOT_RE = re.compile(r"@@\s*@(enc|exp|dir|dirrej|rej|err|mts|norm)\s+(.*)$")
 CATEGORY_RE = re.compile(r"@@\s*@category\s+(\S+)")
 # `@@ OBJ: {{[0-9a-f]+:}} <b0> <b1> <b2> <b3>{{.*}}<mnemonic>...` — lit FileCheck
-# byte pattern (same shape as `tools/llvm/check_lit_bytes.py`).  TESTCASES-032t
+# byte pattern (same shape as `toolchain/tools/llvm/check_lit_bytes.py`).  TESTCASES-032t
 # requires the encoding vectors to carry the object bytes inline; we re-derive
 # them from opcodes.yaml and require them to equal the `@enc` value of the
 # instruction on the following line (so changing either fails).

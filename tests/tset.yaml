@@ -12,6 +12,12 @@
 # 在 manifest 锁定的 `.work/source/<suite>/`，不入库）。`file` 指向该套件的
 # 说明（含代表集机械派生规则 / 运行目录 / 旧入口），代表集本身由驱动现场
 # 派生（不写死清单，Process-07 §3）。门控：make check-tests-index（L1）。
+#
+# `m23-toolchain-001`：libc-test 与 llvm-test-suite 属**工具链层**，其套件目录
+# （含补丁集与说明）迁到 `toolchain/tests/tset/`。本索引的 `file` 语义随之扩为
+# 「两个测试树之一」：先在 `tests/<scope>/` 解析，再在 `toolchain/tests/<scope>/`
+# 解析（两处同时命中 = FAIL；都不命中 = FAIL）。两条 tset 条目因此**保留**——
+# 注册不因目录迁移而缩水。
 - id: tset-libc-001
   file: tset/libc-test/README.md
   platforms:

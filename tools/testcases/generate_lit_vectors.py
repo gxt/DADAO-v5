@@ -14,9 +14,9 @@
   **可汇编记录数**现场统计并打印）。
 
 输出（随产物入库，可重跑、幂等）：
-  1. ``tests/unit/llvm/lit/MC/DADAO/gen-fast.s``：**受控子集**（每个「操作数形态」
+  1. ``toolchain/tests/unit/llvm/lit/MC/DADAO/gen-fast.s``：**受控子集**（每个「操作数形态」
      取排序后首条记录），随既有 ``check-lit`` 进 ``make check``。
-  2. ``tests/unit/llvm/lit/MC/DADAO-gen/{lit.cfg.py,gen-*.s}``：**全量档**，由
+  2. ``toolchain/tests/unit/llvm/lit/MC/DADAO-gen/{lit.cfg.py,gen-*.s}``：**全量档**，由
      opt-in 目标 ``make check-lit-full`` 承载，**不进** ``make check``。
 
 计数不写死：脚本只**现场统计**并打印，不把具体数字写入源码/文档。
@@ -108,8 +108,10 @@ def _printed_asm(asm, assigns, fmt):
     return asm
 
 GENERATOR_PATH = "tools/testcases/generate_lit_vectors.py"
-FAST_FILE = os.path.join(REPO, "tests", "unit", "llvm", "lit", "MC", "DADAO", "gen-fast.s")
-FULL_DIR = os.path.join(REPO, "tests", "unit", "llvm", "lit", "MC", "DADAO-gen")
+FAST_FILE = os.path.join(REPO, "toolchain", "tests", "unit", "llvm", "lit", "MC",
+                         "DADAO", "gen-fast.s")
+FULL_DIR = os.path.join(REPO, "toolchain", "tests", "unit", "llvm", "lit",
+                        "MC", "DADAO-gen")
 
 # ── 操作数形态分类（用于「受控子集」机械选取；不手工挑拣）──────────────
 # orri 的「多寄存器块赋值/纯复制」形态：目的/源均为 {start:end} 组，
@@ -348,9 +350,9 @@ def _build_positive(rec):
 # `clmul.o`（ADR-0035 / LLVM-122t）加 def 后「无 `.td` ⇒ UNREC」的前提失效，反例
 # 必然从拒绝变成功——按 def 存在与否判定后，同类问题不会再复发。
 TD_PATCHES = (
-    os.path.join(REPO, "components", "llvm-project", "patches", "llvm", "lib",
+    os.path.join(REPO, "toolchain", "llvm-project", "patches", "llvm", "lib",
                  "Target", "DADAO", "DADAOInstrInfo.td.patch"),
-    os.path.join(REPO, "components", "llvm-project", "patches", "llvm", "lib",
+    os.path.join(REPO, "toolchain", "llvm-project", "patches", "llvm", "lib",
                  "Target", "DADAO", "DADAOInstrInfoFP.td.patch"),
 )
 _TD_DEF_RE = re.compile(r'^def\s+\w+\s*:\s*DADAO\w+\s*<\s*"([^"]+)"', re.MULTILINE)
@@ -502,7 +504,7 @@ def _selfcheck(cases):
 
 
 LIT_CFG = '''# -*- Python -*-
-# GENERATED suite config for tests/unit/llvm/lit/MC/DADAO-gen (TESTCASES-037t).
+# GENERATED suite config for toolchain/tests/unit/llvm/lit/MC/DADAO-gen (TESTCASES-037t).
 # Resolves llvm-mc/llvm-objdump/FileCheck from the install-root host toolchain.
 import os
 import sys

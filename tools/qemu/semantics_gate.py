@@ -114,7 +114,8 @@ _UMON_FORBIDDEN = (
     "umon" + "_host_",
     "umon" + "_set_",
 )
-_UMON_SCAN_DIRS = ("components/qemu/patches", "tools")
+# `toolchain/tools` = 随 `m23-toolchain-001` 从 `tools/` 迁出的同一批脚本。
+_UMON_SCAN_DIRS = ("components/qemu/patches", "tools", "toolchain/tools")
 _UMON_TEXT_SUFFIXES = {".patch", ".py", ".sh", ".c", ".h", ".inc"}
 # 必须存在的「被引用」文件（形态断言的落点）。
 _UMON_REQUIRED_FILE = "components/qemu/patches/target/dadao/helper.c.patch"

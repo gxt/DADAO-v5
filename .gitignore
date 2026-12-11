@@ -30,6 +30,6 @@ __pycache__/
 Thumbs.db
 
 # 测试生成物（llc/llvm-mc/objcopy 产物，不入库）
-tests/unit/llvm/codegen/*.s
-tests/unit/llvm/codegen/*.o
-tests/unit/llvm/codegen/*.bin
+toolchain/tests/unit/llvm/codegen/*.s
+toolchain/tests/unit/llvm/codegen/*.o
+toolchain/tests/unit/llvm/codegen/*.bin

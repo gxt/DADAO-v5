@@ -2,7 +2,7 @@
 """Drift gate: verify ``.tao/contracts/contract-asm-list.md`` is up-to-date.
 
 Regenerates the assembly-instruction list with
-``tools/llvm/gen_asm_list.py`` into a **temporary file** (never overwriting the
+``toolchain/tools/llvm/gen_asm_list.py`` into a **temporary file** (never overwriting the
 checked-in artifact) and compares byte-for-byte against the checked-in file.
 **Non-zero exit on any mismatch.**  Symmetric to
 ``tools/spec/check_cfx_aliases.py``.
@@ -21,7 +21,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-GENERATOR = ROOT / "tools/llvm/gen_asm_list.py"
+GENERATOR = ROOT / "toolchain/tools/llvm/gen_asm_list.py"
 OPCODES = ROOT / "contracts/opcodes.yaml"
 CHECKED_IN = ROOT / ".tao/contracts/contract-asm-list.md"
 
@@ -36,7 +36,7 @@ def main() -> int:
         return 2
     if not CHECKED_IN.exists():
         print(f"check-asm-list-drift: ERROR — generated file missing: {CHECKED_IN}", file=sys.stderr)
-        print("Run: python3 tools/llvm/gen_asm_list.py", file=sys.stderr)
+        print("Run: python3 toolchain/tools/llvm/gen_asm_list.py", file=sys.stderr)
         return 2
 
     # Regenerate into a temporary path (never touch the checked-in artifact).

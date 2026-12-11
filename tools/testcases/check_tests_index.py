@@ -22,6 +22,11 @@
   4. `id` 形如 `<scope>-<name>[-<name>...]-<nnn>`（三段以上），且前缀 scope
      必须等于所在索引的 scope。
   5. `file` 是 `tests/` 下的相对路径、位于 `<scope>/` 下、且实际存在（且为文件）。
+     `m23-toolchain-001` 起允许**第二棵测试树**：同一相对路径在
+     `toolchain/tests/` 下解析也算命中（工具链层测试随该任务迁出 `tests/`）。
+     两棵树同时命中 ⇒ FAIL（歧义：注册项必须唯一落点）；都不命中 ⇒ FAIL。
+     两棵树对同一 `<scope>/` 路径的**内容归属**由文件系统决定，门控打印实际
+     落点计数，不做目录通配豁免。
   6. `profiles`（inst/arch）非空、无重复、取值 ⊆ {tiny,vast,user}；`user` 隐含
      `vast`（只有 user 没有 vast ⇒ FAIL）；`tiny` 与 `user` 不得共存；arch 条目
      必须恰好 `[vast]`（原「arch 只能 vast」按新语义改写）。`platforms`
@@ -67,6 +72,10 @@ _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 ROOT = Path(__file__).resolve().parents[2]
 TESTS_REL = "tests"
+# 测试资产的两棵树（`m23-toolchain-001`）：顶层 `tests/` + 工具链层
+# `toolchain/tests/`。索引条目的 `file` 是**相对该 scope 的**路径，先在第一棵
+# 树解析，未命中再在第二棵解析；两棵同时命中 = 歧义 ⇒ FAIL。
+TEST_TREE_BASES = ("tests", "toolchain/tests")
 SCOPES = ("inst", "arch", "unit", "tset")
 # Process-09：unit/tset 仍用 `platforms`；inst/arch 改用 per-case `profiles`
 # （`m20-testcases-057`，语义真源 = `contracts/exec-envs.yaml`，只读）。
@@ -595,7 +604,8 @@ def _check_entry(
     entry: object,
     scope: str,
     idx: int,
-    tests_root: Path,
+    root: Path,
+    stats: dict[str, int],
     errors: list[str],
 ) -> str | None:
     """校验单条目；返回 id（供全局唯一性检查；无效时为 None）。"""
@@ -633,20 +643,36 @@ def _check_entry(
         if pure.is_absolute():
             errors.append(f"{where}: `file`=`{rel}` 必须是 `tests/` 下相对路径（禁绝对路径）")
         elif ".." in pure.parts:
-            errors.append(f"{where}: `file`=`{rel}` 含 `..`（禁止越出 `tests/`）")
+            errors.append(f"{where}: `file`=`{rel}` 含 `..`（禁止越出测试树）")
         elif not pure.parts or pure.parts[0] != scope:
             errors.append(f"{where}: `file`=`{rel}` 不在 scope 目录 `{scope}/` 下")
         else:
-            target = tests_root / pure
-            try:
-                target.resolve().relative_to(tests_root.resolve())
-            except (ValueError, OSError):
-                errors.append(f"{where}: `file`=`{rel}` 解析后越出 `tests/`")
+            found: list[tuple[str, Path]] = []
+            for base_rel in TEST_TREE_BASES:
+                base = root / base_rel
+                target = base / pure
+                try:
+                    target.resolve().relative_to(base.resolve())
+                except (ValueError, OSError):
+                    errors.append(
+                        f"{where}: `file`=`{rel}` 解析后越出 {base_rel}/")
+                    continue
+                if target.exists():
+                    found.append((base_rel, target))
+            if not found:
+                errors.append(
+                    f"{where}: `file` 不存在: "
+                    + " 或 ".join(f"{b}/{rel}" for b in TEST_TREE_BASES))
+            elif len(found) > 1:
+                errors.append(
+                    f"{where}: `file`=`{rel}` 在两棵测试树同时存在（歧义，注册项必须"
+                    f"唯一落点）: " + ", ".join(b for b, _ in found))
             else:
-                if not target.exists():
-                    errors.append(f"{where}: `file` 不存在: tests/{rel}")
-                elif not target.is_file():
-                    errors.append(f"{where}: `file` 不是文件: tests/{rel}")
+                base_rel, target = found[0]
+                if not target.is_file():
+                    errors.append(f"{where}: `file` 不是文件: {base_rel}/{rel}")
+                else:
+                    stats[base_rel] = stats.get(base_rel, 0) + 1
 
     # `platforms` 只对 unit/tset 生效（inst/arch 用 `profiles`；出现即未知字段）。
     if "platforms" in required:
@@ -773,6 +799,7 @@ def audit(root: Path, registry: dict[str, str] | None = None) -> int:
     print("=" * 72)
     errors: list[str] = []
     tests_root = root / TESTS_REL
+    resolved: dict[str, int] = {}
 
     if not tests_root.is_dir():
         print(f"  ERROR: `tests/` 不存在: {tests_root} ⇒ fail-closed")
@@ -817,7 +844,7 @@ def audit(root: Path, registry: dict[str, str] | None = None) -> int:
                 rel = entry.get("file")
                 if isinstance(rel, str) and rel:
                     indexed_files[scope].append(rel)
-            cid = _check_entry(entry, scope, idx, tests_root, errors)
+            cid = _check_entry(entry, scope, idx, root, resolved, errors)
             if cid is None:
                 continue
             if cid in seen_ids:
@@ -832,6 +859,8 @@ def audit(root: Path, registry: dict[str, str] | None = None) -> int:
           f"合法 scope 索引 {len(counts)}/{len(SCOPES)}")
     print("  条目计数（现场派生）: " + " / ".join(
         f"{s}={counts.get(s, 0)}" for s in SCOPES) + f" / total={total}")
+    print("  file 落点（两棵测试树，现场派生）: " + " / ".join(
+        f"{b}={resolved.get(b, 0)}" for b in TEST_TREE_BASES))
 
     errors.extend(check_carrier_bijection(root, indexed_files))
     errors.extend(check_non_id_carriers(
@@ -932,7 +961,9 @@ def _write_tree(
     for scope, text in indexes.items():
         (root / TESTS_REL / f"{scope}.yaml").write_text(text, encoding="utf-8")
     for rel, text in (extra_files or {}).items():
-        path = root / TESTS_REL / rel
+        # 以 `toolchain/tests/` 开头的键写到第二棵测试树（相对仓库根）。
+        path = (root / rel) if rel.startswith("toolchain/tests/") \
+            else (root / TESTS_REL / rel)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     _write_profile_lds(root)
@@ -1084,6 +1115,18 @@ def self_test() -> int:
         case("干净基线·unit system .py 驱动", unit_driver, None,
              extra_files={"unit/gem5/check_tiny_hmon.py": "#!/usr/bin/env python3\n"},
              expect_rc=0)
+
+        # 两棵测试树（m23-toolchain-001）：`file` 只在 toolchain/tests 下解析也算命中；
+        # 两棵同时命中 ⇒ 歧义 FAIL（注册项必须唯一落点）。
+        second = _empty_indexes()
+        second["unit"] = VALID_UNIT_DRIVER_ENTRY.replace(
+            "unit/gem5/check_tiny_hmon.py", "unit/llvm/e2e/x.c")
+        case("干净基线·file 落在 toolchain/tests", second, None,
+             extra_files={"toolchain/tests/unit/llvm/e2e/x.c": "/* demo */\n"},
+             expect_rc=0)
+        case("注入·file 两棵测试树同时存在（歧义）", second, "歧义",
+             extra_files={"toolchain/tests/unit/llvm/e2e/x.c": "/* demo */\n",
+                          "unit/llvm/e2e/x.c": "/* demo */\n"})
 
         bad = dict(unit_driver)
         bad["unit"] = VALID_UNIT_DRIVER_ENTRY.replace("[system]", "[linux]")

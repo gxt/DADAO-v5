@@ -6,7 +6,7 @@
 
 ## 当前交接（滚动；每次会话切换时更新，≤12 行）
 
-- **里程碑重切（用户 2026-12-07 / 12-08）**：M19 = Vivado 流程 + 板上签名回传 + 周期/资源实测（只 wuming+tiny，不再新增任务）；M19 期间 23 件时序任务迁 **M21**（`milestones-m21.md`，流水线：gem5 Minor + rtl-wuqing）；**M22** = Gewu cfx 完善 + RTL/FPGA 验证 → Linux（2026-12-09 重定，取代 FPGA-Vast 边界；**保留 TSI，不做 TSI→UART**；DDR 独立阶段；wuming 回正轨暂挂），**已立册 `milestones-m22.md`**（阶段 0 盘点待建）；**M23** = userland，**已立册 `milestones-m23.md`**（minifs 已迁入 `userland/images/minifs`；rootfs 用 Buildroot + 只读 erofs + tmpfs overlay；user 模式宿主目录直挂、Vast 走 SD + `cfx_blk`（cfxha 33），FPGA 通道后置）。
+- **里程碑重切（用户 2026-12-07 / 12-08）**：M19 = Vivado 流程 + 板上签名回传 + 周期/资源实测（只 wuming+tiny，不再新增任务）；M19 期间 23 件时序任务迁 **M21**（`milestones-m21.md`，流水线：gem5 Minor + rtl-wuqing）；**M22** = Gewu cfx 完善 + RTL/FPGA 验证 → Linux（2026-12-09 重定，取代 FPGA-Vast 边界；**保留 TSI，不做 TSI→UART**；DDR 独立阶段；wuming 回正轨暂挂），**已立册 `milestones-m22.md`**（阶段 0 盘点待建）；**M23** = userland，**已立册 `milestones-m23.md`**（minifs 已迁入 `userland/images/minifs`；rootfs 用 Buildroot + 只读 erofs + tmpfs overlay；user 模式宿主目录直挂、Vast 走 SD + `cfx_blk`（cfxha 33），FPGA 通道后置）；工具链层（LLVM/musl/picolibc 的补丁树 + 测试 + 脚本）已收拢到 `toolchain/`（`m23-toolchain-001`）。
 - **2026-11-27 基线**：
   - **已归档**：M14（76 册）、M15（66 册）、**M16（95 册，2026-11-27）**、**M17（46 册，2026-11-27）**、**M18（73 册，2026-11-28；Linux 测试集 + K6）**、**M19（95 册，2026-12-07；FPGA-Tiny 流程/上板/实测）** → `.tao/archive/M14/`、`M15/`、`M16/`、`M17/`、`M18/`；M19（FPGA-Tiny）进行中、M20（issue 收口 + 四方差分/longrace基准）收口中、**M20（271 册，2026-12-11）**。
   - **三方差分收口归 M20**（用户 2026-11-27）：矩阵与三方实测见 `tests/data/cfx/three-way-report.md` 与 `m20-integ-001/002`；`run_arch` 的 4 处工具链缺口已随 `m20-integ-002` 修完（`ISS-left-003` 仍记 `check_power_rtl` 参数面）。
@@ -39,6 +39,7 @@
 | 角色 / 流程 / 命令 | `AGENTS.md`「角色与流程」+ `.opencode/agents/`、`.opencode/commands/` |
 | 任务文件 | `.tao/tasks/<module>/` |
 | 技术规范（上游 + v5 自定；索引 / 分册清单） | `spec/` + `spec/README.md` |
+| 工具链层（LLVM/musl/picolibc 的补丁树、测试与脚本） | `toolchain/README.md`（`m23-toolchain-001` 起；`components/` 只留 chipyard/gem5/qemu/linux/ltp） |
 | 工程流程规范 + 仓库级索引 | `docs/Process-0x` + `docs/README.md` |
 | DDLN 讲义（篇目索引） | `docs/DDLN/README.md`（**讲义，不是实现判据**；`DD-*` 是唯一真源，直接编辑） |
 | 合约（归一化叙述 / 机器可读数据） | `.tao/contracts/contract-*.md` / `contracts/` |

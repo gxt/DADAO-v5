@@ -160,8 +160,8 @@ DEFAULT_LDS = "tests/ee-tiny/tests_freestanding_tiny.lds"
 # Fixed Kaiwu-Tiny BootROM firmware (make build-bootrom).
 DEFAULT_BOOTROM = str(_dadao_paths.test_artifacts_dir()
                       / "bootrom" / "tiny" / "bootrom_tiny.bin")
-DEFAULT_VECTORS_DIR = "tests/unit/llvm/codegen/m4"
-DEFAULT_EXPECTED = "tests/unit/llvm/codegen/m4/expected.yaml"
+DEFAULT_VECTORS_DIR = "toolchain/tests/unit/llvm/codegen/m4"
+DEFAULT_EXPECTED = "toolchain/tests/unit/llvm/codegen/m4/expected.yaml"
 # Work dir under the SDK test-artifacts root (ADR-0016 D6), resolved through
 # the single source of truth (D7, tools/infra/paths.py); never hardcoded.
 DEFAULT_WORK_DIR = str(_dadao_paths.test_artifacts_dir() / "elf-e2e")

@@ -10,7 +10,7 @@ Agent 不能直接读 spec/——它面向人类、存在歧义，需要归一�
 | `contract-fp.md` | 浮点（`scope: fp`，60 条）语义、FCSR 环境、合法性，引用 SimRISC-00/01/02/03/07 | 现行 |
 | `contract-abi.md` | 调用约定：参数寄存器、返回值、栈对齐 | 现行 |
 | `contract-elf.md` | ELF 格式：machine ID、重定位类型、endian | 现行 |
-| `contract-asm-list.md` | 指令全表（由 `tools/llvm/gen_asm_list.py` 机械生成，无来源头） | 现行（生成投影） |
+| `contract-asm-list.md` | 指令全表（由 `toolchain/tools/llvm/gen_asm_list.py` 机械生成，无来源头） | 现行（生成投影） |
 | `contract-cfx-aliases.md` | cfx 别名表（由 `tools/spec/gen_cfx_aliases.py` 机械生成，无来源头） | 现行（生成投影） |
 | `contract-asm.md` | 汇编语言（`spec/Toolchain-01`）的叙述合约 | 现行 |
 | `contract-sbi.md` | 系统二进制接口功能表（`spec/DADAO-22`） | **deferred**（无 M2/M3 消费方：M3 codegen 为 freestanding 单 TU，无 syscall/异常/MMU，未冻结后果可控；上游 `spec/DADAO-12/22` 已存在，补齐不需新造正文；归属 M3+，触发：SBI/SEE 消费方落地（如 OS→LFS 引入 syscall）时须先补齐再实现） |

@@ -332,7 +332,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-idl-full` | **longrace**（`longrace` 成员；**不入** L1/L2/L3） | 同 `check-idl` 的主清单 + 现场派生集 | —（同 `check-idl`；缺主清单/派生不一致 ⇒ rc=2） | 一致性（IDL/QEMU/gem5/chipyard 四方签名槽流逐槽 + 退出码；每方再对 `expected.tsv` 逐槽） | `idl/tools/idl_four_way.py --platforms qemu,gem5,chipyard` | 缺任一引擎/固件 ⇒ rc=2（不静默跳过）；只读产物 ⇒ 不在 `GATE_LOCKED_TARGETS`；源 = `m17-idl-014` |
 | `check-contracts-dir` | L1 | `.tao/contracts/` + `contracts/` 顶层 | 白名单（glob + 显式名） | — | `tools/infra/check_contracts_dir.py:41-50` | **子目录不限** |
 | `check-syscall-abi` | L1 | musl/QEMU/gem5 参数寄存器组表 + `syscall.tbl` | — | sha256 锁（syscall.tbl）+ 一致性（四载体逐项） | `tools/qemu/check_syscall_abi.py:6-40` | 无 |
-| `check-musl-freshness` | L1 | musl 构建树 + 安装根 | — | sha256 锁 + 戳记（源/toolchain/builtins） | `tools/infra/check_musl_freshness.py:16-36,159` | 无 |
+| `check-musl-freshness` | L1 | musl 构建树 + 安装根 | — | sha256 锁 + 戳记（源/toolchain/builtins） | `toolchain/tools/infra/check_musl_freshness.py:16-36,160` | 无 |
 | `check-builtins-freshness` | L1 | compiler-rt 归档三副本 + sidecar | — | sha256 锁 + 逐成员 `.c.o` | `tools/infra/check_builtins_freshness.py:27-48` | 无 |
 | `check-install-tools` | 按需（install-host 收尾） | 安装根 `HOST_LLVM_TOOLS` + symlinks | — | sha256（`--sha`，默认 size+version） | `tools/infra/check_install_tools.py:21-43` | 默认只比 size，`--sha` 按需 |
 | `check-milestones-fresh` | L1 | `.tao/knowledge/milestones*.md` | 覆盖（三表并集覆盖任务书） | 一致性（分类/状态/格式） | `tools/infra/check_milestones_fresh.py:36-64` | 无 |
@@ -342,13 +342,13 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-contract-relocs` | L1 | `contract-elf「类型与编号」` ↔ `contract-dynlink「DADAO 重定位类型总表」` | — | 一致性（两表逐行） | `tools/infra/check_contract_relocs.py:9-24` | 无 |
 | `check-contract-spec-facts` | L1 | `contract-see`（A 类正文；分配真源 `contract-cfx-aliases「标量别名」`）+ `spec/DADAO-12`/`spec/Kaiwu` 现行正文（附录排除）+ `contracts/{machine,legality_rules,opcodes}.yaml` + 代码 `components/**/*.patch`（仅 `+` 行）/`tools/**`/`tests/**` | —（不建文件白名单；代码侧只扫既有 `cfx*Reserved` 定义） | 一致性（两侧现场派生后双向比对：集合/字典/区间/位域/几何；代码手抄保留集 ↔ 合约派生；历史/附录按路径前缀排除并计数） | `tools/infra/check_contract_spec_facts.py`（A1–A9；`--self-test` 16 类注入） | C1/C2（`contract-see「核内地址空间与复位」` 的 Tiny 几何冲突）**只报不判**；A9 临时豁免 `ISS-m20-048`（gem5 `b6.cc`，`m20-gem5-009` 在修）合入后须删；`qemu/tools/tests` 尚有 8 处注记性旧值，只在 `--strict-comments` 下红 |
 | `check-cfx-aliases` | L1 | `.tao/contracts/contract-cfx-aliases.md` | — | 逐字节（重生成比对） | `tools/spec/check_cfx_aliases.py:2-12` | 无 |
-| `check-cfx-alias-table` | L1 | `contracts/cfx-aliases.txt` | — | 逐字节（spec 投影） | `tools/llvm/gen_cfx_alias_table.py:37-41` | 无 |
-| `check-cfx-alias-install` | 按需（需 install-host） | 三副本（源/构建树/安装根） | — | sha256 锁（逐字节） | `tools/llvm/check_cfx_alias_install.py:9-19,46-51` | 需 install-host，不入 L1 |
-| `check-cfx-vectors` | L1 | cfx MC 编码向量 | — | 一致性（独立 oracle 重派生） | `tests/unit/llvm/lit/MC/DADAO/validate_cfx_vectors.py` | 无 |
+| `check-cfx-alias-table` | L1 | `contracts/cfx-aliases.txt` | — | 逐字节（spec 投影） | `toolchain/tools/llvm/gen_cfx_alias_table.py:37-41` | 无 |
+| `check-cfx-alias-install` | 按需（需 install-host） | 三副本（源/构建树/安装根） | — | sha256 锁（逐字节） | `toolchain/tools/llvm/check_cfx_alias_install.py:9-19,46-51` | 需 install-host，不入 L1 |
+| `check-cfx-vectors` | L1 | cfx MC 编码向量 | — | 一致性（独立 oracle 重派生） | `toolchain/tests/unit/llvm/lit/MC/DADAO/validate_cfx_vectors.py` | 无 |
 | `check-dirs` | L1 | `manifests/install-dirs.lock.toml` + 版本文件 symlink 前缀 | —（路径守卫） | — | `tools/infra/check_dirs.py:4-16,38-46` | 无 |
 | `check-no-residue` | L1 | `git ls-files --others` 残留 pattern | 命名规则（`*_tmp*`/`*_gate*`/`*.orig`/`*.rej`） | — | `tools/infra/check_dirs.py:186-238` | 白名单仅 `.tao/tasks`/`.work` |
 | `check-components` | L1 | 安装根 `llc`/`clang`/`qemu` 可用性 | — | — | `tools/infra/check_components.py:7-13` | 无 |
-| `check-width-sizes` | L1 | 编译探针（64 位 + DWARF64） | — | — | `tools/llvm/check-width-sizes.py:15-33` | 无 |
+| `check-width-sizes` | L1 | 编译探针（64 位 + DWARF64） | — | — | `toolchain/tools/llvm/check-width-sizes.py:15-33` | 无 |
 | `check-code-range` | L1 | 合成 fixture ELF | — | — | `tools/infra/check_code_range.py:44-45` | 无 |
 | `check-runner-reap` | L1 | 合成驱动 + 伪 qemu | — | — | `tools/testcases/check_runner_reap.py:4-21` | 无 |
 | `check-asm-list` | L1 | `spec/*.md` 嵌入表 vs `gen_asm_list.py` | — | 逐字节（重生成比对） | `tools/spec/check_asm_list_consistency.py:2-8` | 无 |
@@ -358,8 +358,8 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-legality-drift` | L1 | `spec/SimRISC-01..12` LEGALITY 块 | — | 逐字节（整块比对） | `tools/spec/check_legality_drift.py:9-16` | 无 |
 | `check-legality-invariants` | L1 | `contracts/*.yaml` | — | 一致性（规则改名旧 id 0 命中） | `tools/spec/check_legality_invariants.py:6-24,57-59` | 无 |
 | `check-interface` | L1 | 跨模块 ADR/contract/patch 接口 | — | 一致性（内联期望值） | `tools/infra/check_interface_alignment.py:4-14` | 无 |
-| `check-instrinfo` | L1 | `DADAOInstrInfo*.td.patch` ↔ `opcodes.yaml` | — | 一致性（编码身份 join） | `tools/llvm/validate_instrinfo.py:26-39` | 无 |
-| `check-isa-coverage` | L1 | 覆盖矩阵 `tsv`/`md` | — | 逐字节（重派生比对） | `tools/llvm/gen_isa_coverage.py:33-34` | 无 |
+| `check-instrinfo` | L1 | `DADAOInstrInfo*.td.patch` ↔ `opcodes.yaml` | — | 一致性（编码身份 join） | `toolchain/tools/llvm/validate_instrinfo.py:26-39` | 无 |
+| `check-isa-coverage` | L1 | 覆盖矩阵 `tsv`/`md` | — | 逐字节（重派生比对） | `toolchain/tools/llvm/gen_isa_coverage.py:33-34` | 无 |
 | `check-case-ledger` | L1 | `tests/case-ledger.tsv` | —（删除哨兵） | 逐字节（身份清单） | `tools/infra/check_case_ledger.py:13-27,137-165` | 无 |
 | `check-tests-index` | L1 | `tests/*.yaml` + 载体 | 白名单（scope 合法 / 载体↔索引双向 / YAML 残留禁止 / 非 id 逐文件登记） | — | `tools/testcases/check_tests_index.py:7-35,421-494` | 无 |
 | `check-inst-macro-scope` | L1 | `tests/inst/**` | 白名单（宏三层作用域 / 死宏 0） | — | `tools/testcases/check_inst_macro_scope.py:7-38` | 无 |

@@ -53,7 +53,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-SCAN_ROOTS = ("components", "kernel", "tests", "tools", "docs")
+# 目录归位后的扫描面：内核层（m23-kernel-001）与工具链层（m23-toolchain-001）
+# 各自从 components/tests/tools 迁出，扫描面必须跟着走，否则同一批文件悄悄离开
+# 门控（静默缩小扫描面）。
+SCAN_ROOTS = ("components", "kernel", "tests", "tools", "docs", "toolchain")
 
 # Any directory component named this is exempt (archives are history).
 EXEMPT_SEGMENTS = ("archive",)
@@ -340,6 +343,7 @@ def self_test() -> int:
         _write(root, "components/a.py", f"# see {SIGN}5.4 for the rule\n")
         _write(root, "tests/b.S", f"# {SIGN}2.2\n")
         _write(root, "tools/c.py", "# no numeric ref here\n")
+        _write(root, "toolchain/e.py", "# toolchain tree, no numeric ref\n")
         _write(root, "docs/d.md", f"see {SIGN}3\n")
         # The next two trees are outside the fixed scan surface (not evidence);
         # docs/archive exercises the archive-segment exemption.
@@ -364,6 +368,11 @@ def self_test() -> int:
         _write(root, "components/a.py", "# see the title\n")
         _write(root, "tests/b.S", "# no ref\n")
         ok &= _one(root, 0)
+        print(f"self-test: toolchain/ is inside the scan surface (inject {SIGN}7.2 -> 1)")
+        _write(root, "toolchain/g.py", f"# see {SIGN}7.2\n")
+        ok &= _one(root, 1)
+        _write(root, "toolchain/g.py", "# title only\n")
+        ok &= _one(root, 0)
         print(f"self-test: re-inject {SIGN}5.4 -> FAIL (1)")
         _write(root, "components/a.py", f"# see {SIGN}5.4 again\n")
         ok &= _one(root, 1)
@@ -383,6 +392,7 @@ def self_test() -> int:
         root = Path(td)
         root.mkdir(parents=True, exist_ok=True)
         print("self-test: equivalent forms (6.1 节 / section 6 / ch.6) count; string literal does not")
+        _write(root, "toolchain/e.py", "clean\n")
         _write(root, "components/a.py",
                "# see 6.1 节\n# see section 6\n# see ch.6\n"
                f'S = "{SIGN}9.9 in a string literal"\n')

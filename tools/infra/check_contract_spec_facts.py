@@ -21,7 +21,8 @@ A 类（可机械判，判红）：
   A6 PTE 位域 contract-see ↔ DADAO-12 /
   A7 异步源 cfxha 表 contract-see ↔ DADAO-12 / ↔ 合约分配
   A8 profile 能力 machine.yaml ↔ 合约 分配
-  A9 代码手抄保留集      `components/**/*.patch`, `tools/**`, `tests/**` 中的
+  A9 代码手抄保留集      `components/**/*.patch`, `toolchain/{llvm-project,musl,picolibc}/**/*.patch`,
+                         `tools/**`, `tests/**`, `toolchain/{tools,tests}/**` 中的
                          `cfxReserved`/`IS_RESERVED` 谓词 ↔ 合约派生保留集
 
 C 类（两侧冲突、待用户裁定，**只登记不判红**）：`assert_address_windows()` 现场打印。
@@ -32,7 +33,8 @@ C 类（两侧冲突、待用户裁定，**只登记不判红**）：`assert_add
   契约：`.tao/contracts/contract-see.md`（A 类正文；生成投影 contract-cfx-aliases.md
         仅作分配真源）；spec：`DADAO-12`、`Kaiwu`；yaml：`machine.yaml`、
         `legality_rules.yaml`、`opcodes.yaml`（分配表达式交叉引用）。
-  代码：`components/**/*.patch`（只扫 `+` 新增行）、`tools/**`、`tests/**`。
+  代码：`components/**/*.patch` + `toolchain/{llvm-project,musl,picolibc}/**/*.patch`
+        （只扫 `+` 新增行）、`tools/**`、`tests/**`、`toolchain/{tools,tests}/**`。
   排除：`.tao/archive/**`、`.tao/tasks/**`、`spec/`（非代码根，附录另计）、
         `docs/`、`.work/`、组件 README/changelog（非 `*.patch`）、本脚本自身。
 
@@ -79,14 +81,22 @@ MACHINE = "contracts/machine.yaml"
 OPCODES = "contracts/opcodes.yaml"
 LEGALITY = "contracts/legality_rules.yaml"
 
-CODE_ROOTS = ("components", "tools", "tests")
+CODE_ROOTS = ("components", "tools", "tests", "toolchain")
 CODE_EXTS = frozenset({
     ".patch", ".py", ".sh", ".yaml", ".yml", ".toml",
     ".c", ".cc", ".hh", ".h", ".inc", ".scala", ".md",
 })
 # 代码根内仍排除的目录（生成/缓存/第三方）。spec/.tao/docs 不在代码根内。
 CODE_EXCLUDE_PREFIXES = (
-    "tools/__pycache__", "tests/__pycache__",
+    "tools/__pycache__", "tests/__pycache__", "toolchain/__pycache__",
+)
+# 组件补丁树只扫 `*.patch`（README/changelog/series 不是代码；与 `components/`
+# 同一口径）。`toolchain/` 下的组件树随 `m23-toolchain-001` 从 `components/` 迁入。
+COMPONENT_TREE_PREFIXES = (
+    "components/",
+    "toolchain/llvm-project/",
+    "toolchain/musl/",
+    "toolchain/picolibc/",
 )
 SELF_REL = "tools/infra/check_contract_spec_facts.py"
 
@@ -836,7 +846,8 @@ def _iter_code_files(root: Path):
                 continue
             if path.suffix not in CODE_EXTS:
                 continue
-            if base == "components" and path.suffix != ".patch":
+            if any(rel.startswith(p) for p in COMPONENT_TREE_PREFIXES) \
+                    and path.suffix != ".patch":
                 continue
             yield path, rel
 
@@ -1063,7 +1074,7 @@ def _copy_tree_files(dst: Path) -> None:
         target = dst / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, target)
-    for sub in ("components", "tools", "tests"):
+    for sub in ("components", "tools", "tests", "toolchain"):
         (dst / sub).mkdir(parents=True, exist_ok=True)
 
 

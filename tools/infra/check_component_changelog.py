@@ -11,11 +11,14 @@
   ② 每条条目形如 `^- \\*\\*<YYYY-MM-DD>`（顶格 `- **` + 日期；所有顶格 `- ` 行都须是条目）；
   ③ 每条条目**紧接着**一条**缩进行**（摘要，形如 `  - 摘要：`）；
   ④ 存在 `^## M\\d+` 节、且**节序严格递增**（至少 1 节）；
-  ⑤ **覆盖四处扫描面**（现场 glob 派生）：
-     `components/*/changelog.md` + `kernel/*/changelog.md` +
-     `userland/*/changelog.md` + `tests/tset/*/changelog.md`；命中文件集为空 ⇒
+  ⑤ **覆盖扫描面**（现场 glob 派生）：`components/*/changelog.md` +
+     `kernel/*/changelog.md` + `userland/*/changelog.md` +
+     `tests/tset/*/changelog.md` + `toolchain/*/changelog.md` +
+     `toolchain/tests/tset/*/changelog.md`
+     （工具链层两层，`m23-toolchain-001`）；命中文件集为空 ⇒
      **vacuous FAIL**；且**带补丁集的 tset 套件**（`tests/tset/<suite>/series`
-     存在）必须有 `<suite>/changelog.md`（删掉即 FAIL，防「扫描面缩小 ⇒ 静默变绿」）。
+     或 `toolchain/tests/tset/<suite>/series` 存在）必须有 `<suite>/changelog.md`
+     （删掉即 FAIL，防「扫描面缩小 ⇒ 静默变绿」）。
 
 计数一律**现场统计**、不写死（`AGENTS.md`「验证脚本反例门控」）。任一断言失败 ⇒ rc=1。
 
@@ -38,11 +41,15 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TMP_BASE = Path("/tmp/opencode/check-component-changelog")
 
-# 扫描面（四处）：组件 changelog 在 components/ 下；内核层自有组件（linux/LTP）
-# 的 changelog 随补丁树落在 kernel/ 下（M23 目录归位）；镜像层自有组件（busybox、
+# 扫描面（五处）：组件 changelog 在 components/ 下；镜像层自有组件（busybox、
 # Buildroot，ADR-0071 D2/D3）的 changelog 随补丁树落在 userland/ 下；测试集补丁集
-# 的 changelog 随套件落在 tests/tset/ 下（`INFRA-125t` 起）。
-SURFACES = ("components", "kernel", "userland", "tests/tset")
+# 的 changelog 随套件落在 tests/tset/ 下（`INFRA-125t` 起）；工具链层
+# （llvm-project/musl/picolibc）随 `m23-toolchain-001` 迁到 toolchain/，其测试集
+# 补丁集再下一层（`toolchain/tests/tset/<suite>/`）。
+SURFACES = ("components", "kernel", "userland", "tests/tset", "toolchain",
+            "toolchain/tests/tset")
+# 带补丁集（`series` 标记）的测试集根：两处（tests/ 与 toolchain/ 各一）。
+PATCHSET_SUITE_ROOTS = ("tests/tset", "toolchain/tests/tset")
 
 ENTRY_RE = re.compile(r"^- \*\*\d{4}-\d{2}-\d{2}")
 TOP_BULLET_RE = re.compile(r"^- ")
@@ -99,11 +106,12 @@ def scan_files(root: Path) -> list[Path]:
 
 
 def missing_patchset_changelogs(root: Path) -> list[Path]:
-    """`tests/tset/<suite>/series` 存在（= 该套件带组件补丁集）⇒ 必须有 changelog.md。"""
+    """`<suite>/series` 存在（= 该套件带组件补丁集）⇒ 必须有 changelog.md。"""
     missing: list[Path] = []
-    for series in sorted((root / "tests/tset").glob("*/series")):
-        if series.is_file() and not (series.parent / "changelog.md").is_file():
-            missing.append(series.parent / "changelog.md")
+    for suite_root in PATCHSET_SUITE_ROOTS:
+        for series in sorted((root / suite_root).glob("*/series")):
+            if series.is_file() and not (series.parent / "changelog.md").is_file():
+                missing.append(series.parent / "changelog.md")
     return missing
 
 
@@ -124,7 +132,8 @@ def check_tree(root: Path) -> tuple[bool, list[str]]:
     else:
         lines.append(
             f"  [PASS] ⑤ 覆盖检查: {len(files)} 个 changelog.md"
-            "（components/* + kernel/* + userland/* + tests/tset/*，现场 glob 派生）"
+            "（components/* + userland/* + tests/tset/* + toolchain/* + "
+            "toolchain/tests/tset/*，现场 glob 派生）"
         )
     total = 0
     for path in files:
@@ -155,9 +164,12 @@ def _copy_pristine(tmp: Path) -> dict[str, str]:
             shutil.copy2(p, target)
             sums[target.relative_to(tmp).as_posix()] = md5(target)
     # 复刻「带补丁集的 tset 套件」形状（只有 series 一个标记文件），供断言 ⑤ 的
-    # missing-changelog 分支使用。
-    for p in sorted((REPO_ROOT / "tests/tset").glob("*/series")):
-        (tmp / "tests/tset" / p.parent.name / "series").write_text("", encoding="utf-8")
+    # missing-changelog 分支使用（两个套件根：tests/ 与 toolchain/）。
+    for suite_root in PATCHSET_SUITE_ROOTS:
+        for p in sorted((REPO_ROOT / suite_root).glob("*/series")):
+            target = tmp / suite_root / p.parent.name / "series"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("", encoding="utf-8")
     return sums
 
 
@@ -167,11 +179,12 @@ def self_test() -> int:
         shutil.rmtree(tmp)
     tmp.mkdir(parents=True)
     sums = _copy_pristine(tmp)
-    # 注入点：一处组件 changelog + 一处 tset changelog（新扫描面）。
-    rel = "components/llvm-project/changelog.md"
+    # 注入点：一处组件 changelog（工具链层）+ 两处 tset changelog（顶层与
+    # toolchain/tests/tset 两层扫描面各一）+ 一处 userland changelog。
+    rel = "toolchain/llvm-project/changelog.md"
     ts_rel = "tests/tset/embench/changelog.md"
+    tc_rel = "toolchain/tests/tset/libc-test/changelog.md"
     ul_rel = "userland/busybox/changelog.md"
-    k_rel = "kernel/linux/changelog.md"
     rc_all = 0
 
     ok, out = check_tree(tmp)
@@ -244,31 +257,34 @@ def self_test() -> int:
                inj_sep, rel_path=ts_rel)
     run_inject("①c userland changelog 插表格分隔行 ⇒ ① FAIL", "① 无表格分隔行",
                inj_sep, rel_path=ul_rel)
-    run_inject("①d kernel changelog 插表格分隔行 ⇒ ① FAIL", "① 无表格分隔行",
-               inj_sep, rel_path=k_rel)
+    run_inject("①d toolchain/tests/tset changelog 插表格分隔行 ⇒ ① FAIL",
+               "① 无表格分隔行", inj_sep, rel_path=tc_rel)
     run_inject("⑤ 扫描面为空（空树）⇒ ⑤ vacuous FAIL", "⑤ 覆盖检查", None, root=empty)
 
     # ⑤b：删掉一个带补丁集的 tset changelog ⇒ 覆盖 FAIL（不能静默缩小扫描面）。
-    del_tree = TMP_BASE / "self-test-missing-tset"
-    if del_tree.exists():
-        shutil.rmtree(del_tree)
-    del_tree.mkdir(parents=True)
-    del_sums = _copy_pristine(del_tree)
-    victim = del_tree / ts_rel
-    saved = victim.read_bytes()
-    victim.unlink()
-    ok_del, out_del = check_tree(del_tree)
-    fails = [l.strip() for l in out_del if "[FAIL]" in l]
-    hit = any("⑤ 覆盖检查" in f for f in fails)
-    print(f"  [self-test] 删除「{ts_rel}」⇒ rc={0 if ok_del else 1}（期望 FAIL，命中 `⑤ 覆盖检查`={hit}）")
-    for f in fails:
-        print(f"      {f}")
-    victim.write_bytes(saved)
-    ok_rest, _ = check_tree(del_tree)
-    restored = md5(victim) == del_sums[ts_rel]
-    print(f"      cp+md5 还原后 rc={0 if ok_rest else 1}（还原前 md5 对账={restored}）")
-    if ok_del or not hit or not ok_rest or not restored:
-        rc_all = 1
+    # 两个套件根各删一次：tests/tset 与 toolchain/tests/tset。
+    for victim_rel in (ts_rel, tc_rel):
+        del_tree = TMP_BASE / "self-test-missing-tset"
+        if del_tree.exists():
+            shutil.rmtree(del_tree)
+        del_tree.mkdir(parents=True)
+        del_sums = _copy_pristine(del_tree)
+        victim = del_tree / victim_rel
+        saved = victim.read_bytes()
+        victim.unlink()
+        ok_del, out_del = check_tree(del_tree)
+        fails = [l.strip() for l in out_del if "[FAIL]" in l]
+        hit = any("⑤ 覆盖检查" in f for f in fails)
+        print(f"  [self-test] 删除「{victim_rel}」⇒ rc={0 if ok_del else 1}"
+              f"（期望 FAIL，命中 `⑤ 覆盖检查`={hit}）")
+        for f in fails:
+            print(f"      {f}")
+        victim.write_bytes(saved)
+        ok_rest, _ = check_tree(del_tree)
+        restored = md5(victim) == del_sums[victim_rel]
+        print(f"      cp+md5 还原后 rc={0 if ok_rest else 1}（还原前 md5 对账={restored}）")
+        if ok_del or not hit or not ok_rest or not restored:
+            rc_all = 1
 
     ok_real, _ = check_tree(REPO_ROOT)
     print(f"  [self-test] 真实仓库复跑 rc={0 if ok_real else 1}")

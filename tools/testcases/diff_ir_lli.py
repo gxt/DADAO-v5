@@ -15,7 +15,7 @@ them:
                                     -kernel <prog>.bin -semihosting-config \
                                     enable=on,target=native -> process exit code
 
-Value channel (frozen, see tests/unit/llvm/ir-lli/README.md): the process exit code
+Value channel (frozen, see toolchain/tests/unit/llvm/ir-lli/README.md): the process exit code
 == the low byte of the `i64` value returned by `@main`.  The startup stub
 `tests/ee-user/crt0_user.s` calls `@main` and reports the returned value
 (`rd8`, the M6 ABI return register) through the semihosting `SYS_EXIT` service;
@@ -101,7 +101,7 @@ DEFAULT_CRT0 = "tests/ee-user/crt0_user.s"
 # 固定 8 KiB Tiny 固件（`make build-bootrom` 产物；产物根经 paths.py 解析，ADR-0016 D7）
 DEFAULT_BOOTROM = str(_dadao_paths.test_artifacts_dir() / "bootrom" / "tiny" /
                       "bootrom_tiny.bin")
-DEFAULT_MANIFEST = "tests/unit/llvm/ir-lli/manifest.yaml"
+DEFAULT_MANIFEST = "toolchain/tests/unit/llvm/ir-lli/manifest.yaml"
 DEFAULT_WORK_DIR = str(_dadao_paths.test_artifacts_dir() / "ir-lli-diff")
 DEFAULT_TIMEOUT = 30
 

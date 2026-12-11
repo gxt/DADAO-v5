@@ -38,11 +38,13 @@ REQUIRED_KEYS = ("sdk_dir", "host_toolchain_dir", "host_tools_dir",
 CHILD_KEYS = ("host_toolchain_dir", "host_tools_dir", "target_sysroot_dir",
               "picolibc_sysroot_dir", "test_artifacts_dir", "images_dir")
 
-# Patterns to scan for symlink prefix violations
+# Patterns to scan for symlink prefix violations（工具链层 `toolchain/**/*.py` 随
+# `m23-toolchain-001` 从 tools/tests 迁入，扫描面跟着走，防静默漏扫）。
 SCAN_GLOBS = [
     "Makefile",
     "tools/**/*.py",
     "tests/**/*.py",
+    "toolchain/**/*.py",
     "manifests/*.toml",
 ]
 

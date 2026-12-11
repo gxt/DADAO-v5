@@ -62,7 +62,8 @@ sys.path.insert(0, HERE)
 
 # The committed split lives next to the llvm-ts assets, not in the fetched
 # corpus (which is a regenerable checkout).
-SPLIT_DIR = os.path.join(REPO_ROOT, "tests", "tset", "llvm-ts", "refs")
+SPLIT_DIR = os.path.join(REPO_ROOT, "toolchain", "tests", "tset", "llvm-ts",
+                         "refs")
 INDEX_NAME = "index.tsv"
 
 # A format whose literal text (outside conversions) is shorter than this cannot

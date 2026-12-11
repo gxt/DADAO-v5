@@ -71,7 +71,7 @@ COMPONENTS_LOCK = REPO_ROOT / "manifests" / "components.lock.toml"
 FRAGMENT = REPO_ROOT / "userland" / "busybox" / "config.min"
 
 # Single source of truth for the toolchain bin/ and the musl build tree
-# (`tools/infra/build_musl.py` owns both paths; no second copy here).
+# (`toolchain/tools/infra/build_musl.py` owns both paths; no second copy here).
 sys.path.insert(0, str(REPO_ROOT))
 from tools.infra import build_musl  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
