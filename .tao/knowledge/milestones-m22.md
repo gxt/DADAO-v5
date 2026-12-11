@@ -34,6 +34,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-chipyard-003 | 2026-12-11 16:22 | 16–24 h | D-cache 恢复 + lineStore 单写口/同步读：withDcache=true、cache_exist=0x3、综合/板上 cfx5 基本验证 |
 
 ## 已验证
 
