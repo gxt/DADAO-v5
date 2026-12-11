@@ -442,6 +442,10 @@
 
 ## M21
 
+- **2026-12-11 `m21-chipyard-035`**
+  - 摘要：**wuqing 的 cfx/例外判权离开 ID 的发射使能（不改拍数/语义）**（`m21-chipyard-032`/`034` 的 100 MHz 实测：`id2ex`/`ntag` 的 CE 整族经 `gewu.permDenied → mem.excpValid → flushYoung → ex.mcFlush → ex.in.ready → id.outReady → idFire`）。`WuqingExecute` 的 `in.ready` 只保留 `!io.flush`，**去掉 `!io.mcFlush`**：`mcFlush` 继续只掐多周期单元的**发射**（`mc.valid`），接受侧等价——`mcFlush == wbRedirect || mem.flushYoung`，两者都已让核心本拍清 `id2exValid`，且接受后 `mcFire`（`in.fire && sbSet`）同拍压低 `id.outReady`，故 ID 的发射与两版逐拍相同（275 镜像逐 id 周期不变、`mc.valid` 仍挡住「被杀的指令启动多周期单元」）。§范围所写的「`id.io.cfxPermDenied` 直接驱动 ID 发射」在 RTL 里不成立（ID 只把它打进 `id2ex`，判权点早在 EX）；把 `cfx2rd` 判权改到 EX/MEM 复算需第二个 Gewu 读口，与 ID 的连续 `cfx2rd` 读冲突（`cfxPortBusy` 型停顿）⇒ 必加拍，故不做。
+  - 执行者：engineer
+
 - **2026-12-11 `m21-chipyard-032`**
   - 摘要：**周期标定 / 时序实测的测量面**（不改功能语义）：`DadaoConfigs` 新增 `WuqingTinyFPGAConfig`（`WithDadaoFPGA50MHz` + UART-TSI + `WuqingTinyConfig`，与 `WumingTinyFPGAConfig` 同形）作为 50/100 MHz 综合与资源载荷；`WuqingCore` 的 `traceField` 通道新增 `trace-ex`（EX 入口 `cycle=`，与 wuming 的 `exec … cycle=` 观测点同义）并给 `trace-wr` 补 `cycle=`（结果可见拍），用于 S12–S18 的实测标定。两者只在 `traceField=true`（`WuqingTinyTraceConfig`）下存在，生产/FPGA 配置为 false；`cycle` 仍是 report-only、不进字段比对（`idl/docs/trace-format.md §4`）。
   - 执行者：engineer

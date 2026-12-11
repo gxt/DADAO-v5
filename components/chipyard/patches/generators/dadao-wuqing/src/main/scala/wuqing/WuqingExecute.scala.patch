@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
 new file mode 100644
-index 0000000..a109847
+index 0000000..3c01503
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
-@@ -0,0 +1,635 @@
+@@ -0,0 +1,644 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` EX stage (m21-chipyard-029),
@@ -549,8 +549,17 @@ index 0000000..a109847
 +  io.dbgBlkIndex := blkIndexSel
 +  io.dbgIsBlockStore := isBlockStore
 +  io.dbgAlignMask := alignMask
++  // m21-chipyard-035: `mcFlush` gates the multi-cycle *launch* (`mc.valid`),
++  // not the accept.  Keeping it here put the whole MEM exception cone
++  // (`gewu.permDenied`/`trapDenied` -> `mem.excpValid` -> `flushYoung`) on the
++  // `in.ready -> id.outReady -> idFire -> id2ex` CE path (100 MHz: 13.6 ns,
++  // `m21-chipyard-032`/`034`).  The two forms accept the same instructions:
++  // `mcFlush` is exactly `wbRedirect || mem.flushYoung`, both of which clear
++  // `id2exValid` in the core anyway, and the accept then raises `mcFire`
++  // (`in.fire && sbSet`) which lowers `id.outReady` in that cycle.  The launch
++  // stays gated, so no multi-cycle op can start on a killed instruction.
 +  io.in.ready := Mux(io.in.valid && useMdu,
-+    io.mc.ready && !io.flush && !io.mcFlush, normalReady)
++    io.mc.ready && !io.flush, normalReady)
 +
 +  val out = io.out.bits
 +  out.ip := ip
