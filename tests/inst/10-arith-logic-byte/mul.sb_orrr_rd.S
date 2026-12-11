@@ -64,11 +64,14 @@
 	@@ 原地 ×2：0x40 × 2 = 0x80 ⇒ −128
 	TEST_AR_ORRR        15, mul.sb, rd9, 0x0000000000000040, rd9, 0x0000000000000040, rd10, 0x0000000000000002, 0xFFFFFFFFFFFFFF80
 
+	@@ [16] 孤立 D=rd0：0x7F × 0 = 0（目的初值全 1 被覆盖）
+	TEST_AR_ORRR        16, mul.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x000000000000007F, rd0, 0x0000000000000000, 0x0000000000000000
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ legality（dst_rd0）：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     16, mul.sb, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     17, mul.sb, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

@@ -61,11 +61,14 @@
 	@@ rd0 作源 C 且另一源也是 0 ⇒ 相等 ⇒ 0
 	TEST_AR_ORRR        14, cmp.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000000, 0x0000000000000000
 
+	@@ [15] 孤立 D=rd0：cmp(0xFF, 0) ⇒ 无符号 +1
+	TEST_AR_ORRR        15, cmp.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x00000000000000FF, rd0, 0x0000000000000000, 0x0000000000000001
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ legality（dst_rd0）：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     15, cmp.ub, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     16, cmp.ub, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

@@ -64,11 +64,14 @@
 	@@ rd0 作源 C（读出 0）：0 − 1 = 0xFF
 	TEST_AR_ORRR        15, sub.ub, rd5, 0x0000000000000000, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0x00000000000000FF
 
+	@@ [16] 孤立 D=rd0：0xFF − 0 = 0xFF ⇒ 零扩展写满
+	TEST_AR_ORRR        16, sub.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x00000000000000FF, rd0, 0x0000000000000000, 0x00000000000000FF
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ legality（dst_rd0）：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     16, sub.ub, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     17, sub.ub, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

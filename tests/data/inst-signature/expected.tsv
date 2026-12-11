@@ -3595,6 +3595,7 @@ tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	12	value	0x0000000000000000	0x00
 tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	13	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S:54
 tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	14	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S:57
 tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	15	value	0x0000000000000000	0x0000000000000000	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S:60
+tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	16	value	0x0000000000000001	0x0000000000000001	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S:63
 tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	1	value	0x0000000000000000	0x0000000000000000	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S:12
 tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	2	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S:18
 tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	3	value	0x0000000000000001	0x0000000000000001	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S:24
@@ -3610,6 +3611,7 @@ tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	12	value	0x0000000000000000	0x00
 tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	13	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S:54
 tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	14	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S:57
 tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	15	value	0x0000000000000000	0x0000000000000000	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S:60
+tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	16	value	0x0000000000000001	0x0000000000000001	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S:63
 tests/inst/09-arith-logic-wyde/div.sw_orrr_rd.S	1	value	0x0000000000000000	0x0000000000000000	tests/inst/09-arith-logic-wyde/div.sw_orrr_rd.S:13
 tests/inst/09-arith-logic-wyde/div.sw_orrr_rd.S	2	value	0x000000000000000e	0x000000000000000E	tests/inst/09-arith-logic-wyde/div.sw_orrr_rd.S:20
 tests/inst/09-arith-logic-wyde/div.sw_orrr_rd.S	3	value	0x0000000000000012	0x0000000000000012	tests/inst/09-arith-logic-wyde/div.sw_orrr_rd.S:27
@@ -3901,6 +3903,7 @@ tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	12	value	0x0000000000000003	0x00
 tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	13	value	0x0000000000000008	0x0000000000000008	tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	14	value	0x0000000000000008	0x0000000000000008	tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S:62
 tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	15	value	0x0000000000000005	0x0000000000000005	tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S:65
+tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	16	value	0xffffffffffffff80	0xFFFFFFFFFFFFFF80	tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S:68
 tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	1	value	0x0000000000000007	0x0000000000000007	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	2	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	3	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S:27
@@ -3916,6 +3919,7 @@ tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	12	value	0x0000000000000082	0x00
 tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	13	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	14	value	0x00000000000000fe	0x00000000000000FE	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S:62
 tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	15	value	0x0000000000000005	0x0000000000000005	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S:65
+tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	16	value	0x00000000000000ff	0x00000000000000FF	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S:68
 tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	1	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	2	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	3	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S:27
@@ -3930,6 +3934,7 @@ tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	11	value	0xffffffffffffffff	0xFF
 tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	12	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S:56
 tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	13	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	14	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S:62
+tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	15	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S:65
 tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	1	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	2	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	3	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S:27
@@ -3944,6 +3949,7 @@ tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	11	value	0xffffffffffffffff	0xFF
 tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	12	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S:56
 tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	13	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S:62
+tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	15	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S:65
 tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	1	value	0x0000000000000008	0x0000000000000008	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	2	value	0xffffffffffffffc0	0xFFFFFFFFFFFFFFC0	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	3	value	0xfffffffffffffffd	0xFFFFFFFFFFFFFFFD	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S:27
@@ -3959,6 +3965,7 @@ tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	12	value	0x0000000000000001	0x00
 tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	13	value	0x0000000000000008	0x0000000000000008	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S:62
 tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	15	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S:66
+tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	16	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S:69
 tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	1	value	0x0000000000000008	0x0000000000000008	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	2	value	0x000000000000007f	0x000000000000007F	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	3	value	0x0000000000000003	0x0000000000000003	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:27
@@ -3974,6 +3981,7 @@ tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	12	value	0x0000000000000001	0x00
 tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	13	value	0x0000000000000008	0x0000000000000008	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:62
 tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	15	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:66
+tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	16	value	0x00000000000000ff	0x00000000000000FF	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S:69
 tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	1	value	0x000000000000002a	0x000000000000002A	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	2	value	0xfffffffffffffffd	0xFFFFFFFFFFFFFFFD	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	3	value	0x000000000000007f	0x000000000000007F	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S:27
@@ -3989,6 +3997,7 @@ tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	12	value	0x000000000000000f	0x00
 tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	13	value	0xffffffffffffffe1	0xFFFFFFFFFFFFFFE1	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S:62
 tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	15	value	0xffffffffffffff80	0xFFFFFFFFFFFFFF80	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S:65
+tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	16	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S:68
 tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	1	value	0x000000000000002a	0x000000000000002A	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	2	value	0x00000000000000fd	0x00000000000000FD	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	3	value	0x00000000000000fe	0x00000000000000FE	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S:27
@@ -4004,6 +4013,7 @@ tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	12	value	0x000000000000000f	0x00
 tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	13	value	0x00000000000000e1	0x00000000000000E1	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S:62
 tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	15	value	0x00000000000000ff	0x00000000000000FF	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S:65
+tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	16	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S:68
 tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	1	value	0x0000000000000004	0x0000000000000004	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	2	value	0xfffffffffffffffe	0xFFFFFFFFFFFFFFFE	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	3	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S:27
@@ -4019,6 +4029,7 @@ tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	12	value	0x0000000000000000	0x00
 tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	13	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S:62
 tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	15	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S:66
+tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	16	value	0xfffffffffffffffb	0xFFFFFFFFFFFFFFFB	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S:69
 tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	1	value	0x0000000000000004	0x0000000000000004	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	2	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	3	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:27
@@ -4034,6 +4045,7 @@ tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	12	value	0x0000000000000000	0x00
 tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	13	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:62
 tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	15	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:66
+tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	16	value	0x00000000000000fb	0x00000000000000FB	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S:69
 tests/inst/10-arith-logic-byte/rev.b_orri_rd.S	1	value	0x80c4a2e691d5b3f7	0x80C4A2E691D5B3F7	tests/inst/10-arith-logic-byte/rev.b_orri_rd.S:15
 tests/inst/10-arith-logic-byte/rev.b_orri_rd.S	2	value	0x1032547698badcfe	0x1032547698BADCFE	tests/inst/10-arith-logic-byte/rev.b_orri_rd.S:21
 tests/inst/10-arith-logic-byte/rev.b_orri_rd.S	3	value	0x0000000000000080	0x0000000000000080	tests/inst/10-arith-logic-byte/rev.b_orri_rd.S:25
@@ -4074,6 +4086,7 @@ tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	11	value	0x0000000000000081	0x000
 tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	12	value	0x0000000000000003	0x0000000000000003	tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S:56
 tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	13	value	0x0000000000000018	0x0000000000000018	tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S:62
+tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	15	value	0x0000000000000081	0x0000000000000081	tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S:65
 tests/inst/10-arith-logic-byte/shl.b_orri_rd.S	1	value	0x0000000000000008	0x0000000000000008	tests/inst/10-arith-logic-byte/shl.b_orri_rd.S:15
 tests/inst/10-arith-logic-byte/shl.b_orri_rd.S	2	value	0x0000000000000080	0x0000000000000080	tests/inst/10-arith-logic-byte/shl.b_orri_rd.S:21
 tests/inst/10-arith-logic-byte/shl.b_orri_rd.S	3	value	0x00000000000000ab	0x00000000000000AB	tests/inst/10-arith-logic-byte/shl.b_orri_rd.S:25
@@ -4101,6 +4114,7 @@ tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	12	value	0x000000000000000c	0x000
 tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	13	value	0x0000000000000002	0x0000000000000002	tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	14	value	0x0000000000000080	0x0000000000000080	tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S:62
 tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	15	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S:65
+tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	16	value	0x0000000000000081	0x0000000000000081	tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S:68
 tests/inst/10-arith-logic-byte/shr.sb_orri_rd.S	1	value	0xfffffffffffffff8	0xFFFFFFFFFFFFFFF8	tests/inst/10-arith-logic-byte/shr.sb_orri_rd.S:15
 tests/inst/10-arith-logic-byte/shr.sb_orri_rd.S	2	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/shr.sb_orri_rd.S:21
 tests/inst/10-arith-logic-byte/shr.sb_orri_rd.S	3	value	0xfffffffffffffff0	0xFFFFFFFFFFFFFFF0	tests/inst/10-arith-logic-byte/shr.sb_orri_rd.S:25
@@ -4127,6 +4141,7 @@ tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	11	value	0xffffffffffffff80	0xFF
 tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	12	value	0xffffffffffffffc0	0xFFFFFFFFFFFFFFC0	tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S:56
 tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	13	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S:62
+tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	15	value	0xffffffffffffff80	0xFFFFFFFFFFFFFF80	tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S:65
 tests/inst/10-arith-logic-byte/shr.ub_orri_rd.S	1	value	0x0000000000000010	0x0000000000000010	tests/inst/10-arith-logic-byte/shr.ub_orri_rd.S:15
 tests/inst/10-arith-logic-byte/shr.ub_orri_rd.S	2	value	0x0000000000000001	0x0000000000000001	tests/inst/10-arith-logic-byte/shr.ub_orri_rd.S:21
 tests/inst/10-arith-logic-byte/shr.ub_orri_rd.S	3	value	0x00000000000000ff	0x00000000000000FF	tests/inst/10-arith-logic-byte/shr.ub_orri_rd.S:25
@@ -4153,6 +4168,7 @@ tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	11	value	0x0000000000000000	0x00
 tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	12	value	0x0000000000000020	0x0000000000000020	tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S:56
 tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	13	value	0x0000000000000002	0x0000000000000002	tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S:62
+tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	15	value	0x0000000000000080	0x0000000000000080	tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S:65
 tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	1	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	2	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	3	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S:27
@@ -4168,6 +4184,7 @@ tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	12	value	0x0000000000000002	0x00
 tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	13	value	0xfffffffffffffff0	0xFFFFFFFFFFFFFFF0	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S:62
 tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	15	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S:65
+tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	16	value	0xffffffffffffff80	0xFFFFFFFFFFFFFF80	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S:68
 tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	1	value	0x00000000000000ff	0x00000000000000FF	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S:16
 tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	2	value	0x00000000000000ff	0x00000000000000FF	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S:23
 tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	3	value	0x00000000000000ff	0x00000000000000FF	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S:27
@@ -4183,6 +4200,7 @@ tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	12	value	0x0000000000000002	0x00
 tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	13	value	0x00000000000000f0	0x00000000000000F0	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S:59
 tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S:62
 tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	15	value	0x00000000000000ff	0x00000000000000FF	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S:65
+tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	16	value	0x00000000000000ff	0x00000000000000FF	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S:68
 tests/inst/11-cfx/cfx2rc_crrr_cfx.S	1	value	0x0000123456789abc	0x0000123456789ABC	tests/inst/11-cfx/cfx2rc_crrr_cfx.S:19
 tests/inst/11-cfx/cfx2rc_crrr_cfx.S	2	value	0x0000deadbeeff00c	0x0000DEADBEEFF00C	tests/inst/11-cfx/cfx2rc_crrr_cfx.S:25
 tests/inst/11-cfx/cfx2rc_crrr_cfx.S	3	value	0x0000fffffffffffc	0x0000FFFFFFFFFFFC	tests/inst/11-cfx/cfx2rc_crrr_cfx.S:31

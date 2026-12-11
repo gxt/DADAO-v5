@@ -59,14 +59,17 @@
 	@@ [15] 两源同名 ⇒ 0
 	TEST_AR_ORRR     15, cmp.uw, rd5, 0x0000000000000000, rd10, 0x0000000000008000, rd10, 0x0000000000008000, 0x0000000000000000
 
+	@@ [16] 孤立 D=rd0：cmp(0x8000, 0) ⇒ 无符号比较 +1（D 源口读出 0）
+	TEST_AR_ORRR     16, cmp.uw, rd5, 0x0000000000000000, rd6, 0x0000000000008000, rd0, 0x0000000000000000, 0x0000000000000001
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
-	@@ [16] （原 YAML 并入）legality cmp.uw: dest=rd0/rb0 → ILLI (dst_rd0)
-	TEST_FAULT_ALU3     16, cmp.uw, ILLI, rd0, rd0, rd0
+	@@ [17] （原 YAML 并入）legality cmp.uw: dest=rd0/rb0 → ILLI (dst_rd0)
+	TEST_FAULT_ALU3     17, cmp.uw, ILLI, rd0, rd0, rd0
 
-	@@ [17] dst_rd0：目的 rd0 ⇒ ILLI（`dst_rd0`）
-	TEST_FAULT_ALU3     17, cmp.uw, ILLI, rd0, rd6, rd7
+	@@ [18] dst_rd0：目的 rd0 ⇒ ILLI（`dst_rd0`）
+	TEST_FAULT_ALU3     18, cmp.uw, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

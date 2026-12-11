@@ -65,11 +65,14 @@
 	@@ 0x5A ÷ 0x5A = 1（同源同值，取非 0、非边界值 0x5A）
 	TEST_AR_ORRR        15, div.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x000000000000005A, rd6, 0x000000000000005A, 0x0000000000000001
 
+	@@ [16] 孤立 D=rd0：rd0 作除数读出 0 ⇒ 除零定值 0xFF（零扩展，§1.4）
+	TEST_AR_ORRR        16, div.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x123456789ABCDE12, rd0, 0x0000000000000000, 0x00000000000000FF
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ legality（dst_rd0）：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     16, div.ub, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     17, div.ub, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

@@ -61,11 +61,14 @@
 	@@ rd0 作源 C（读出 0）⇒ 0
 	TEST_AR_ORRR        14, rol.b, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000007, 0x0000000000000000
 
+	@@ [15] 孤立 D=rd0：循环量 0 ⇒ 结果 = 源值（只留低 8 位并零扩展）
+	TEST_AR_ORRR        15, rol.b, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000081, rd0, 0x0000000000000000, 0x0000000000000081
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ legality（dst_rd0）：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3     15, rol.b, ILLI, rd0, rd6, rd7
+	TEST_FAULT_ALU3     16, rol.b, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

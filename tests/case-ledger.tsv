@@ -4063,14 +4063,15 @@ asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_AR_ORRR     12, cmp.sw,
 asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_AR_ORRR     13, cmp.sw, rd9, 0x0000000000000005, rd9, 0x0000000000000005, rd8, 0x0000000000000009, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_AR_ORRR     14, cmp.sw, rd9, 0x0000000000000009, rd8, 0x0000000000000005, rd9, 0x0000000000000009, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_AR_ORRR     15, cmp.sw, rd5, 0x0000000000000000, rd10, 0x0000000000008000, rd10, 0x0000000000008000, 0x0000000000000000	1
+asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_AR_ORRR     16, cmp.sw, rd5, 0x0000000000000000, rd6, 0x0000000000007FFF, rd0, 0x0000000000000000, 0x0000000000000001	1
 asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_AR_ORRR     4, cmp.sw, rd5, 0x0000000000000000, rd6, 0x0000000000000001, rd7, 0x0000000000000002, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_AR_ORRR     5, cmp.sw, rd5, 0x0000000000000000, rd6, 0x0000000000000005, rd7, 0x0000000000000005, 0x0000000000000000	1
 asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_AR_ORRR     6, cmp.sw, rd5, 0x0000000000000000, rd6, 0x0000000000000009, rd7, 0x0000000000000002, 0x0000000000000001	1
 asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_AR_ORRR     7, cmp.sw, rd5, 0x0000000000000000, rd6, 0x000000000000FFFF, rd7, 0x0000000000000000, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_AR_ORRR     8, cmp.sw, rd5, 0x0000000000000000, rd6, 0x0000000000008000, rd7, 0x0000000000007FFF, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_AR_ORRR     9, cmp.sw, rd5, 0x0000000000000000, rd6, 0x0000000000007FFF, rd7, 0x000000000000FFFF, 0x0000000000000001	1
-asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_FAULT_ALU3     16, cmp.sw, ILLI, rd0, rd0, rd0	1
-asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_FAULT_ALU3     17, cmp.sw, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_FAULT_ALU3     17, cmp.sw, ILLI, rd0, rd0, rd0	1
+asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	TEST_FAULT_ALU3     18, cmp.sw, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	__CHECK_RD   1, rd1, 0x0000000000000000	1
 asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	__CHECK_RD   2, rd1, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/09-arith-logic-wyde/cmp.sw_orrr_rd.S	__CHECK_RD   3, rd63, 0xFFFFFFFFFFFFFFFF	1
@@ -4080,14 +4081,15 @@ asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_AR_ORRR     12, cmp.uw,
 asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_AR_ORRR     13, cmp.uw, rd9, 0x0000000000000005, rd9, 0x0000000000000005, rd8, 0x0000000000000009, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_AR_ORRR     14, cmp.uw, rd9, 0x0000000000000009, rd8, 0x0000000000000005, rd9, 0x0000000000000009, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_AR_ORRR     15, cmp.uw, rd5, 0x0000000000000000, rd10, 0x0000000000008000, rd10, 0x0000000000008000, 0x0000000000000000	1
+asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_AR_ORRR     16, cmp.uw, rd5, 0x0000000000000000, rd6, 0x0000000000008000, rd0, 0x0000000000000000, 0x0000000000000001	1
 asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_AR_ORRR     4, cmp.uw, rd5, 0x0000000000000000, rd6, 0x0000000000000001, rd7, 0x0000000000000002, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_AR_ORRR     5, cmp.uw, rd5, 0x0000000000000000, rd6, 0x0000000000000005, rd7, 0x0000000000000005, 0x0000000000000000	1
 asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_AR_ORRR     6, cmp.uw, rd5, 0x0000000000000000, rd6, 0x0000000000000009, rd7, 0x0000000000000002, 0x0000000000000001	1
 asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_AR_ORRR     7, cmp.uw, rd5, 0x0000000000000000, rd6, 0x000000000000FFFF, rd7, 0x0000000000000000, 0x0000000000000001	1
 asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_AR_ORRR     8, cmp.uw, rd5, 0x0000000000000000, rd6, 0x0000000000000000, rd7, 0x000000000000FFFF, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_AR_ORRR     9, cmp.uw, rd5, 0x0000000000000000, rd6, 0x0000000000007FFF, rd7, 0x0000000000008000, 0xFFFFFFFFFFFFFFFF	1
-asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_FAULT_ALU3     16, cmp.uw, ILLI, rd0, rd0, rd0	1
-asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_FAULT_ALU3     17, cmp.uw, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_FAULT_ALU3     17, cmp.uw, ILLI, rd0, rd0, rd0	1
+asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	TEST_FAULT_ALU3     18, cmp.uw, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	__CHECK_RD   1, rd1, 0x0000000000000000	1
 asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	__CHECK_RD   2, rd1, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/09-arith-logic-wyde/cmp.uw_orrr_rd.S	__CHECK_RD   3, rd63, 0x0000000000000001	1
@@ -4428,7 +4430,8 @@ asm	tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	TEST_AR_ORRR        12, add.
 asm	tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	TEST_AR_ORRR        13, add.sb, rd9, 0x0000000000000005, rd9, 0x0000000000000005, rd10, 0x0000000000000003, 0x0000000000000008	1
 asm	tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	TEST_AR_ORRR        14, add.sb, rd5, 0x0000000000000000, rd11, 0x0000000000000004, rd11, 0x0000000000000004, 0x0000000000000008	1
 asm	tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	TEST_AR_ORRR        15, add.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000005, 0x0000000000000005	1
-asm	tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	TEST_FAULT_ALU3     16, add.sb, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	TEST_AR_ORRR        16, add.sb, rd5, 0x0000000000000000, rd6, 0x0000000000000080, rd0, 0x0000000000000000, 0xFFFFFFFFFFFFFF80	1
+asm	tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	TEST_FAULT_ALU3     17, add.sb, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000007	1
 asm	tests/inst/10-arith-logic-byte/add.sb_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000000000001	1
 asm	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	TEST_AR_ORRR         3, add.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x00000000000000FF, rd7, 0x0000000000000001, 0x0000000000000000	1
@@ -4444,7 +4447,8 @@ asm	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	TEST_AR_ORRR        12, add.
 asm	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	TEST_AR_ORRR        13, add.ub, rd9, 0x00000000000000FE, rd9, 0x00000000000000FE, rd10, 0x0000000000000003, 0x0000000000000001	1
 asm	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	TEST_AR_ORRR        14, add.ub, rd5, 0x0000000000000000, rd11, 0x000000000000007F, rd11, 0x000000000000007F, 0x00000000000000FE	1
 asm	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	TEST_AR_ORRR        15, add.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000005, 0x0000000000000005	1
-asm	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	TEST_FAULT_ALU3     16, add.ub, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	TEST_AR_ORRR        16, add.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x00000000000000FF, rd0, 0x0000000000000000, 0x00000000000000FF	1
+asm	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	TEST_FAULT_ALU3     17, add.ub, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000007	1
 asm	tests/inst/10-arith-logic-byte/add.ub_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000000000001	1
 asm	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	TEST_AR_ORRR         3, cmp.sb, rd5, 0x0000000000000001, rd6, 0x00000000000000FF, rd7, 0x0000000000000001, 0xFFFFFFFFFFFFFFFF	1
@@ -4459,7 +4463,8 @@ asm	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	TEST_AR_ORRR        11, cmp.
 asm	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	TEST_AR_ORRR        12, cmp.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd11, 0x0000000000000080, rd11, 0x0000000000000080, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	TEST_AR_ORRR        13, cmp.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	TEST_AR_ORRR        14, cmp.sb, rd5, 0x0000000000000000, rd0, 0x0000000000000000, rd7, 0x00000000000000FF, 0x0000000000000001	1
-asm	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	TEST_FAULT_ALU3     15, cmp.sb, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	TEST_AR_ORRR        15, cmp.sb, rd5, 0x0000000000000000, rd6, 0x00000000000000FF, rd0, 0x0000000000000000, 0xFFFFFFFFFFFFFFFF	1
+asm	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	TEST_FAULT_ALU3     16, cmp.sb, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	__CHECK_RD   1, rd5, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/10-arith-logic-byte/cmp.sb_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000000000001	1
 asm	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	TEST_AR_ORRR         3, cmp.ub, rd5, 0x0000000000000000, rd6, 0x00000000000000FF, rd7, 0x0000000000000001, 0x0000000000000001	1
@@ -4474,7 +4479,8 @@ asm	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	TEST_AR_ORRR        11, cmp.
 asm	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	TEST_AR_ORRR        12, cmp.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd11, 0x0000000000000080, rd11, 0x0000000000000080, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	TEST_AR_ORRR        13, cmp.ub, rd5, 0x0000000000000001, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	TEST_AR_ORRR        14, cmp.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000000, 0x0000000000000000	1
-asm	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	TEST_FAULT_ALU3     15, cmp.ub, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	TEST_AR_ORRR        15, cmp.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x00000000000000FF, rd0, 0x0000000000000000, 0x0000000000000001	1
+asm	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	TEST_FAULT_ALU3     16, cmp.ub, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	__CHECK_RD   1, rd5, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/10-arith-logic-byte/cmp.ub_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_AR_ORRR         3, div.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x00000000000000F9, rd7, 0x0000000000000002, 0xFFFFFFFFFFFFFFFD	1
@@ -4490,7 +4496,8 @@ asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_AR_ORRR        12, div.
 asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_AR_ORRR        13, div.sb, rd9, 0x0000000000000040, rd9, 0x0000000000000040, rd10, 0x0000000000000008, 0x0000000000000008	1
 asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_AR_ORRR        14, div.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_AR_ORRR        15, div.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x000000000000005A, rd6, 0x000000000000005A, 0x0000000000000001	1
-asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_FAULT_ALU3     16, div.sb, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_AR_ORRR        16, div.sb, rd5, 0x0000000000000000, rd6, 0x123456789ABCDE12, rd0, 0x0000000000000000, 0xFFFFFFFFFFFFFFFF	1
+asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	TEST_FAULT_ALU3     17, div.sb, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000008	1
 asm	tests/inst/10-arith-logic-byte/div.sb_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFC0	1
 asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_AR_ORRR         3, div.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000007, rd7, 0x0000000000000002, 0x0000000000000003	1
@@ -4506,7 +4513,8 @@ asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_AR_ORRR        12, div.
 asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_AR_ORRR        13, div.ub, rd9, 0x0000000000000040, rd9, 0x0000000000000040, rd10, 0x0000000000000008, 0x0000000000000008	1
 asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_AR_ORRR        14, div.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_AR_ORRR        15, div.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x000000000000005A, rd6, 0x000000000000005A, 0x0000000000000001	1
-asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_FAULT_ALU3     16, div.ub, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_AR_ORRR        16, div.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x123456789ABCDE12, rd0, 0x0000000000000000, 0x00000000000000FF	1
+asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	TEST_FAULT_ALU3     17, div.ub, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000008	1
 asm	tests/inst/10-arith-logic-byte/div.ub_orrr_rd.S	__CHECK_RD   2, rd63, 0x000000000000007F	1
 asm	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	TEST_AR_ORRR         3, mul.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000001, rd7, 0x000000000000007F, 0x000000000000007F	1
@@ -4522,7 +4530,8 @@ asm	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	TEST_AR_ORRR        12, mul.
 asm	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	TEST_AR_ORRR        13, mul.sb, rd5, 0x0000000000000000, rd11, 0x000000000000000F, rd11, 0x000000000000000F, 0xFFFFFFFFFFFFFFE1	1
 asm	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	TEST_AR_ORRR        14, mul.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000009, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	TEST_AR_ORRR        15, mul.sb, rd9, 0x0000000000000040, rd9, 0x0000000000000040, rd10, 0x0000000000000002, 0xFFFFFFFFFFFFFF80	1
-asm	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	TEST_FAULT_ALU3     16, mul.sb, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	TEST_AR_ORRR        16, mul.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x000000000000007F, rd0, 0x0000000000000000, 0x0000000000000000	1
+asm	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	TEST_FAULT_ALU3     17, mul.sb, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	__CHECK_RD   1, rd5, 0x000000000000002A	1
 asm	tests/inst/10-arith-logic-byte/mul.sb_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFFD	1
 asm	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	TEST_AR_ORRR         3, mul.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x000000000000007F, rd7, 0x0000000000000002, 0x00000000000000FE	1
@@ -4538,7 +4547,8 @@ asm	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	TEST_AR_ORRR        12, mul.
 asm	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	TEST_AR_ORRR        13, mul.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd11, 0x000000000000000F, rd11, 0x000000000000000F, 0x00000000000000E1	1
 asm	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	TEST_AR_ORRR        14, mul.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000009, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	TEST_AR_ORRR        15, mul.ub, rd9, 0x0000000000000055, rd9, 0x0000000000000055, rd10, 0x0000000000000003, 0x00000000000000FF	1
-asm	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	TEST_FAULT_ALU3     16, mul.ub, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	TEST_AR_ORRR        16, mul.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x00000000000000FF, rd0, 0x0000000000000000, 0x0000000000000000	1
+asm	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	TEST_FAULT_ALU3     17, mul.ub, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	__CHECK_RD   1, rd5, 0x000000000000002A	1
 asm	tests/inst/10-arith-logic-byte/mul.ub_orrr_rd.S	__CHECK_RD   2, rd63, 0x00000000000000FD	1
 asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_AR_ORRR         3, rem.sb, rd5, 0x0000000000000000, rd6, 0x00000000000000F9, rd7, 0x0000000000000002, 0xFFFFFFFFFFFFFFFF	1
@@ -4554,7 +4564,8 @@ asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_AR_ORRR        12, rem.
 asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_AR_ORRR        13, rem.sb, rd9, 0x0000000000000040, rd9, 0x0000000000000040, rd10, 0x0000000000000008, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_AR_ORRR        14, rem.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_AR_ORRR        15, rem.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x000000000000005A, rd6, 0x000000000000005A, 0x0000000000000000	1
-asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_FAULT_ALU3     16, rem.sb, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_AR_ORRR        16, rem.sb, rd5, 0x0000000000000000, rd6, 0x123456789ABCDEFB, rd0, 0x0000000000000000, 0xFFFFFFFFFFFFFFFB	1
+asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	TEST_FAULT_ALU3     17, rem.sb, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000004	1
 asm	tests/inst/10-arith-logic-byte/rem.sb_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFFE	1
 asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_AR_ORRR         3, rem.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000007, rd7, 0x0000000000000002, 0x0000000000000001	1
@@ -4570,7 +4581,8 @@ asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_AR_ORRR        12, rem.
 asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_AR_ORRR        13, rem.ub, rd9, 0x0000000000000040, rd9, 0x0000000000000040, rd10, 0x0000000000000008, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_AR_ORRR        14, rem.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_AR_ORRR        15, rem.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x000000000000005A, rd6, 0x000000000000005A, 0x0000000000000000	1
-asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_FAULT_ALU3     16, rem.ub, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_AR_ORRR        16, rem.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x123456789ABCDEFB, rd0, 0x0000000000000000, 0x00000000000000FB	1
+asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	TEST_FAULT_ALU3     17, rem.ub, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000004	1
 asm	tests/inst/10-arith-logic-byte/rem.ub_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/rev.b_orri_rd.S	TEST_AR_ORRI         3, rev.b, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000001, 1, 0x0000000000000080	1
@@ -4617,7 +4629,8 @@ asm	tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	TEST_AR_ORRR        11, rol.b
 asm	tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	TEST_AR_ORRR        12, rol.b, rd9, 0x0000000000000081, rd9, 0x0000000000000081, rd10, 0x0000000000000001, 0x0000000000000003	1
 asm	tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	TEST_AR_ORRR        13, rol.b, rd5, 0xFFFFFFFFFFFFFFFF, rd11, 0x0000000000000003, rd11, 0x0000000000000003, 0x0000000000000018	1
 asm	tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	TEST_AR_ORRR        14, rol.b, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000007, 0x0000000000000000	1
-asm	tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	TEST_FAULT_ALU3     15, rol.b, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	TEST_AR_ORRR        15, rol.b, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000081, rd0, 0x0000000000000000, 0x0000000000000081	1
+asm	tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	TEST_FAULT_ALU3     16, rol.b, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000003	1
 asm	tests/inst/10-arith-logic-byte/rol.b_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000000000080	1
 asm	tests/inst/10-arith-logic-byte/shl.b_orri_rd.S	TEST_AR_ORRI         3, shl.b, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x00000000000000AB, 0, 0x00000000000000AB	1
@@ -4648,7 +4661,8 @@ asm	tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	TEST_AR_ORRR        12, shl.b
 asm	tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	TEST_AR_ORRR        13, shl.b, rd5, 0x0000000000000000, rd11, 0x0000000000000001, rd11, 0x0000000000000001, 0x0000000000000002	1
 asm	tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	TEST_AR_ORRR        14, shl.b, rd9, 0x0000000000000001, rd9, 0x0000000000000001, rd10, 0x0000000000000007, 0x0000000000000080	1
 asm	tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	TEST_AR_ORRR        15, shl.b, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000005, 0x0000000000000000	1
-asm	tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	TEST_FAULT_ALU3     16, shl.b, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	TEST_AR_ORRR        16, shl.b, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000081, rd0, 0x0000000000000000, 0x0000000000000081	1
+asm	tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	TEST_FAULT_ALU3     17, shl.b, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000008	1
 asm	tests/inst/10-arith-logic-byte/shl.b_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000000000080	1
 asm	tests/inst/10-arith-logic-byte/shr.sb_orri_rd.S	TEST_AR_ORRI         3, shr.sb, rd5, 0x0000000000000000, rd6, 0x00000000000000F0, 0, 0xFFFFFFFFFFFFFFF0	1
@@ -4678,7 +4692,8 @@ asm	tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	TEST_AR_ORRR        11, shr.
 asm	tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	TEST_AR_ORRR        12, shr.sb, rd9, 0x0000000000000080, rd9, 0x0000000000000080, rd10, 0x0000000000000001, 0xFFFFFFFFFFFFFFC0	1
 asm	tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	TEST_AR_ORRR        13, shr.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd11, 0x0000000000000046, rd11, 0x0000000000000046, 0x0000000000000001	1
 asm	tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	TEST_AR_ORRR        14, shr.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000003, 0x0000000000000000	1
-asm	tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	TEST_FAULT_ALU3     15, shr.sb, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	TEST_AR_ORRR        15, shr.sb, rd5, 0x0000000000000000, rd6, 0x0000000000000080, rd0, 0x0000000000000000, 0xFFFFFFFFFFFFFF80	1
+asm	tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	TEST_FAULT_ALU3     16, shr.sb, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	__CHECK_RD   1, rd5, 0xFFFFFFFFFFFFFFF8	1
 asm	tests/inst/10-arith-logic-byte/shr.sb_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/10-arith-logic-byte/shr.ub_orri_rd.S	TEST_AR_ORRI         3, shr.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x00000000000000FF, 0, 0x00000000000000FF	1
@@ -4708,7 +4723,8 @@ asm	tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	TEST_AR_ORRR        11, shr.
 asm	tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	TEST_AR_ORRR        12, shr.ub, rd9, 0x0000000000000080, rd9, 0x0000000000000080, rd10, 0x0000000000000002, 0x0000000000000020	1
 asm	tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	TEST_AR_ORRR        13, shr.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd11, 0x000000000000000A, rd11, 0x000000000000000A, 0x0000000000000002	1
 asm	tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	TEST_AR_ORRR        14, shr.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x0000000000000004, 0x0000000000000000	1
-asm	tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	TEST_FAULT_ALU3     15, shr.ub, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	TEST_AR_ORRR        15, shr.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000080, rd0, 0x0000000000000000, 0x0000000000000080	1
+asm	tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	TEST_FAULT_ALU3     16, shr.ub, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000010	1
 asm	tests/inst/10-arith-logic-byte/shr.ub_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000000000001	1
 asm	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	TEST_AR_ORRR         3, sub.sb, rd5, 0x0000000000000000, rd6, 0x0000000000000000, rd7, 0x0000000000000001, 0xFFFFFFFFFFFFFFFF	1
@@ -4724,7 +4740,8 @@ asm	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	TEST_AR_ORRR        12, sub.
 asm	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	TEST_AR_ORRR        13, sub.sb, rd9, 0x0000000000000010, rd9, 0x0000000000000010, rd10, 0x0000000000000020, 0xFFFFFFFFFFFFFFF0	1
 asm	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	TEST_AR_ORRR        14, sub.sb, rd5, 0xFFFFFFFFFFFFFFFF, rd11, 0x0000000000000055, rd11, 0x0000000000000055, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	TEST_AR_ORRR        15, sub.sb, rd5, 0x0000000000000000, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0xFFFFFFFFFFFFFFFF	1
-asm	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	TEST_FAULT_ALU3     16, sub.sb, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	TEST_AR_ORRR        16, sub.sb, rd5, 0x0000000000000000, rd6, 0x0000000000000080, rd0, 0x0000000000000000, 0xFFFFFFFFFFFFFF80	1
+asm	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	TEST_FAULT_ALU3     17, sub.sb, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	__CHECK_RD   1, rd5, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/10-arith-logic-byte/sub.sb_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	TEST_AR_ORRR         3, sub.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000000, rd7, 0x0000000000000001, 0x00000000000000FF	1
@@ -4740,7 +4757,8 @@ asm	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	TEST_AR_ORRR        12, sub.
 asm	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	TEST_AR_ORRR        13, sub.ub, rd9, 0x0000000000000010, rd9, 0x0000000000000010, rd10, 0x0000000000000020, 0x00000000000000F0	1
 asm	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	TEST_AR_ORRR        14, sub.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd11, 0x0000000000000055, rd11, 0x0000000000000055, 0x0000000000000000	1
 asm	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	TEST_AR_ORRR        15, sub.ub, rd5, 0x0000000000000000, rd0, 0x0000000000000000, rd7, 0x0000000000000001, 0x00000000000000FF	1
-asm	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	TEST_FAULT_ALU3     16, sub.ub, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	TEST_AR_ORRR        16, sub.ub, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x00000000000000FF, rd0, 0x0000000000000000, 0x00000000000000FF	1
+asm	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	TEST_FAULT_ALU3     17, sub.ub, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	__CHECK_RD   1, rd5, 0x00000000000000FF	1
 asm	tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S	__CHECK_RD   2, rd63, 0x00000000000000FF	1
 asm	tests/inst/11-cfx/cfx2rc_crrr_cfx.S	TEST_FAULT_ENC  15, ILLI,   0x7B183105, rb12, TEST_DATA, rd11, 0	1
