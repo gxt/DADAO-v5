@@ -5,6 +5,16 @@
 
 ## M23
 
+- **2026-12-11 `m23-userland-008`**
+  - 摘要：拆掉 coremark-pro 对 target perl 的强依赖，给 rootfs 瘦身。新增
+    `package/coremark-pro/Config.in.patch`：把上游 `select BR2_PACKAGE_PERL`
+    改为可选 `BR2_PACKAGE_COREMARK_PRO_PERL`（默认 n）；新增
+    `package/coremark-pro/coremark-pro-sh-run.in.patch`（最小 sh 驱动，逐
+    workload 跑一次并按退出码报 PASS/FAIL）；`coremark-pro.mk.patch` 只在
+    该选项打开时依赖 perl / 安装上游 Perl 结果解析脚本，否则装 sh 驱动。
+    重建 rootfs 后 target 无 `/usr/bin/perl`、无 `/usr/lib/perl5`，
+    `--check-repro` rc=0，cjpeg-rose7-preset 等可直接运行。
+  - 执行者：engineer
 - **2026-12-11 `m23-userland-007`**
   - 摘要：撤掉目标侧 `-fno-builtin-log*`/`-Wl,--threads=1` 规避。删除
     `package/stress-ng/stress-ng.mk.patch`（内容只有

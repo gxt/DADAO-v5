@@ -31,8 +31,9 @@ vmlinux（内嵌 boot initramfs：/init 挂 /dev/dadao-blk0、switch_root）┘
   `bash`、coreutils、util-linux、file、which、tar、gzip、xz、zstd。
   `BR2_PACKAGE_BUSYBOX_SHOW_OTHERS` 只让完整包在 Kconfig 中可选，不替换 busybox。
 - **可再分发基准**：dhrystone、whetstone、lmbench（musl 无原生 RPC ⇒
-  Buildroot 选 libtirpc）、coremark-pro（Apache-2.0；其 recipe 选目标 perl 跑
-  结果脚本）、stress-ng（GPL-2.0+）。SPEC 后置；镜像不含 ssh/网络设备。
+  Buildroot 选 libtirpc）、coremark-pro（Apache-2.0；上游 Perl 结果解析脚本
+  已改为可选，默认用最小 sh 驱动，target 不含 perl）、stress-ng（GPL-2.0+）。
+  SPEC 后置；镜像不含 ssh/网络设备。
 
 ## 用法
 

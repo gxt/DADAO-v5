@@ -1,0 +1,28 @@
+diff --git a/package/coremark-pro/Config.in b/package/coremark-pro/Config.in
+index dd682105..78c3a17e 100644
+--- a/package/coremark-pro/Config.in
++++ b/package/coremark-pro/Config.in
+@@ -1,8 +1,21 @@
+ config BR2_PACKAGE_COREMARK_PRO
+ 	bool "coremark-pro"
+-	depends on BR2_USE_MMU # perl uses fork()
+-	select BR2_PACKAGE_PERL
++	depends on BR2_USE_MMU # Perl (optional) uses fork()
+ 	help
+ 	  CoreMark-PRO is a comprehensive, advanced processor benchmark.
+ 
+ 	  https://www.eembc.org/coremark-pro/
++
++if BR2_PACKAGE_COREMARK_PRO
++
++config BR2_PACKAGE_COREMARK_PRO_PERL
++	bool "install Perl result parsers"
++	select BR2_PACKAGE_PERL
++	help
++	  Install the upstream Perl result-parsing scripts and the
++	  coremark-pro.sh runner that produces a certified score.  This
++	  pulls the full target Perl interpreter (tens of MiB) into the
++	  image.  The benchmark binaries themselves do not need Perl;
++	  without this option a small shell runner is installed instead.
++
++endif

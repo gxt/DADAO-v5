@@ -26,7 +26,7 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
   `tools/infra/make_patch.py buildroot`（从私有源树生成，**禁手改 `.patch`**），
   应用用 `apply_series.py`，校验用 `check_patch_tree.py`（三者不区分
   `components/` 与 `userland/`，路径全取自 manifest）。
-- **当前补丁**（`series` 16 条）：
+- **当前补丁**（`series` 18 条）：
   - `Config.in.patch`：放宽 `BR2_REPRODUCIBLE` 的 `BR2_TOOLCHAIN_GCC_AT_LEAST_4_4`
     依赖为 `... || BR2_TOOLCHAIN_EXTERNAL`。本仓是外部 clang 工具链，Buildroot
     的版本守卫只覆盖自家 GCC；打开后 toolchain-wrapper 会加
@@ -50,9 +50,15 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
     `libtirpc.a`（target 安装后删掉）。DADAO 的 busybox 是 `CONFIG_STATIC=y`，
     而 Buildroot 只要选中 libtirpc 就把 `pkg-config --libs libtirpc` 传给
     busybox 链接；没有静态库会报 `unable to find library -ltirpc`。
-  - `package/coremark-pro/coremark-pro.mk.patch`：安装后把
+  - `package/coremark-pro/{Config.in,coremark-pro.mk,coremark-pro-sh-run.in}.patch`：
+    把上游的 `select BR2_PACKAGE_PERL` 改为可选 `BR2_PACKAGE_COREMARK_PRO_PERL`
+    （默认 n）。开时安装上游 Perl 结果解析脚本与 `coremark-pro.sh`（有认证
+    分数）；关时只装 benchmark 二进制 + `coremark-pro-sh-run.in` 生成的最小
+    sh 驱动（逐 workload 跑一次、按退出码报 PASS/FAIL）。benchmark 本体不需
+    perl，关掉后 target 不含 `/usr/bin/perl`（`m23-userland-008`，rootfs
+    71 MB→实测值见该任务）。`.mk` 还把
     `usr/share/coremark-pro/logs/*.size.log` 里的 `$(TARGET_DIR)/` 前缀
-    去掉。这些日志由 `size $(TARGET_DIR)/usr/bin/<mark>` 生成，绝对构建
+    去掉：这些日志由 `size $(TARGET_DIR)/usr/bin/<mark>` 生成，绝对构建
     路径会进入目标（`m23-userland-004` 的 `--check-repro`）。
   - `package/file/{file.mk,0002-…}.patch` / `package/xz/{xz.mk,0002-…}.patch`：
     `FILE_AUTORECONF`/`XZ_AUTORECONF` 置 `NO`，直接改 `src/**/Makefile.in`：
@@ -121,7 +127,7 @@ musl sysroot 交叉构建并在 `qemu-dadao`（linux-user）下跑通——`perl
 
 | 路径 | 职责 |
 | --- | --- |
-| `patches/` | 补丁纯镜像（当前 16 条，见上） |
+| `patches/` | 补丁纯镜像（当前 18 条，见上） |
 | `series` | 补丁清单 |
 | `external/` | Buildroot external tree（`external.desc`/`external.mk`/`Config.in`、`configs/dadao_vast_defconfig`、`board/dadao/**`、`package/**`） |
 | `toolchain/cc-wrapper.sh.in` | 外部工具链 wrapper 模板（clang + musl sysroot → GCC 形状；运行期渲染） |

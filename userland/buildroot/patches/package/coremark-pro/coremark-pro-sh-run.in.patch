@@ -1,0 +1,38 @@
+diff --git a/package/coremark-pro/coremark-pro-sh-run.in b/package/coremark-pro/coremark-pro-sh-run.in
+new file mode 100644
+index 00000000..d1852be0
+--- /dev/null
++++ b/package/coremark-pro/coremark-pro-sh-run.in
+@@ -0,0 +1,32 @@
++#!/bin/sh
++# SPDX-License-Identifier: Apache-2.0
++#
++# Minimal shell runner installed when BR2_PACKAGE_COREMARK_PRO_PERL is off.
++# The upstream result parsers (results_parser.pl / cert_median.pl /
++# cert_mark.pl) need a target Perl interpreter, which is tens of MiB.  The
++# benchmark binaries are self-checking: each workload re-runs its own
++# validation and exits non-zero on a failure.  Run every workload once in a
++# single context and report the exit status.  This is a smoke runner, not the
++# certified-score workflow; enable the PERL option for that.
++
++workloads="@COREMARK_PRO_MARKS@"
++
++rm -rf /tmp/coremark-pro
++mkdir -p /tmp/coremark-pro
++cp /usr/share/coremark-pro/Rose256.bmp /tmp/coremark-pro
++
++cd /tmp/coremark-pro || exit 1
++
++status=0
++for wld in $workloads; do
++	echo "Running $wld"
++	"$wld" -c1 -w1 -v1
++	rc=$?
++	if [ "$rc" -ne 0 ]; then
++		echo "$wld: FAIL (rc=$rc)"
++		status=1
++	else
++		echo "$wld: PASS"
++	fi
++done
++exit $status

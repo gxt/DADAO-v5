@@ -49,12 +49,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m23-llvm-006 | 2026-12-11 09:45 | 16–24 h | lld DADAO 动态重定位（PIE 本地 label / 非 PIE copy reloc） |
-| m23-userland-008 | 2026-12-11 09:45 | 4–8 h | 镜像瘦身：拆 coremark-pro 的 target perl 依赖 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-userland-008 | 2026-12-11 13:09 | 镜像瘦身 71→30 MB（拆 coremark-pro perl 依赖） |
 | m23-userland-007 | 2026-12-11 09:35 | 撤掉 -fno-builtin-log* workaround（series 16） |
 | m23-llvm-005 | 2026-12-11 07:41 | DADAO 后端补 LOG10/LOG2 f128 libcall |
 | m23-userland-004 | 2026-12-11 06:58 | 工具集+基准入 rootfs（可复现、镜像 71 MB） |

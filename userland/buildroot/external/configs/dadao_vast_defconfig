@@ -57,7 +57,9 @@ BR2_PACKAGE_XZ=y
 BR2_PACKAGE_ZSTD=y
 # Benchmarks: all upstream sources are freely redistributable (netlib /
 # lmbench / EEMBC CoreMark-PRO Apache-2.0 / stress-ng GPL-2.0+).  coremark-pro
-# selects target perl for its result scripts (documented in its Config.in).
+# no longer selects target perl: its Perl result parsers are optional
+# (BR2_PACKAGE_COREMARK_PRO_PERL, default n) and a minimal shell runner is
+# installed instead (m23-userland-008).
 BR2_PACKAGE_DHRYSTONE=y
 BR2_PACKAGE_WHETSTONE=y
 BR2_PACKAGE_LMBENCH=y

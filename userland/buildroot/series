@@ -1,5 +1,7 @@
 Config.in.patch
 arch/Config.in.patch
+package/coremark-pro/Config.in.patch
+package/coremark-pro/coremark-pro-sh-run.in.patch
 package/coremark-pro/coremark-pro.mk.patch
 package/file/0002-link-without-libtool-rpath.patch.patch
 package/file/file.mk.patch
