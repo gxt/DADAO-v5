@@ -466,12 +466,72 @@
 
 ## M21
 
-- **2026-12-11 m21-gem5-016**
+- **2026-12-09 `m21-gem5-001`**
+  - 摘要：**两阶段访存与 `ldm`/`stm` 宏操作**。`inst.{cc,hh}`/`exec/b1.{cc,hh}`/`isa.{hh,cc}`/`pcstate.hh` 与 `configs/dadao/se.py` 增加 initiate/complete 两阶段访存、`ldm`/`stm` 宏操作/微操作、`--two-phase` 开关与 C/D 类周期清零钩子。验收：开关 off 时 `simTicks` 40,475,000 与改前基线逐值相等、`numReads/Writes::cpu.data` 行不出现；on 时数据读 203/写 131、C 类清零 318 次、D 类 5 次，atomic 204/132 与基线逐值相等；运行期证据目录内 `run.sh` 33 项全 PASS。
+  - 执行者：engineer
+
+- **2026-12-09 `m21-gem5-002`**
+  - 摘要：**`DadaoMinorCPU`/`DadaoFsMinorCPU` 类与 SE/FS 接入**。`DadaoCPU.py`/`DadaoFsCPU.py`/`inst.cc` 新增 Minor 类、接线 `mem_mode` 并补 `isControl` 分类接口（`beginInstruction` 改调 `isControl()`），`se.py`/`fs.py` 接入 `--cpu-type minor`，另新增 3 个 `src/cpu/minor/**` 补丁以关闭分支预测（`predictBranches`）。验收：SE minor 与 atomic 同 rc=0、guest stdout 逐字节相同（数据读 200/写 141、`branchPred.lookups_0::total=0`）；FS Tiny minor 与 atomic 同 rc=33；Vast×minor 显式 rc=2 后置；`run.sh` 默认段 50 项、`--inject` 段 60 项全 PASS。
+  - 执行者：engineer
+
+- **2026-12-09 `m21-gem5-003`**
+  - 摘要：**Minor 逐指令 trace 对拍**。`isa`/`inst`/`faults`/`fs_machine`/`DadaoISA.py` 增加字段 trace producer（JSONL `seq/pc/insn/id/mn/dst/val/exc`）与 `se.py`/`fs.py` 的 `--trace-field`。验收：FS 26 例 = 22 PASS + 4 KNOWN-DIFF（3 根因，`ldm`/`stm` 同根），SE 前缀 26/26 PASS；注入 `val+1` 即 FAIL 定位 `field=val`，`cp`+md5 还原后回绿；`run.sh --inject` rc=0（`PASS=137 FAIL=0 KNOWN-DIFF=4`）。
+  - 执行者：engineer
+
+- **2026-12-09 `m21-gem5-004`**
+  - 摘要：**Minor 周期表分层与重标**。`tools/gem5/gen_wuming_cycles.py` 增加核型号分层（wuming/minor/wuqing）、Minor 访存类 C/D/E 表值清零与 `minor-memory-zero` 断言，新增 `docs/gem5-minor-cycle-layering.md` 分层文档。验收：`run.sh` 18/18 PASS；`make check-wuming-cycles` rc=0（17 项 PASS）；Minor 访存行表值非零 0 行、非访存 31 行比值 1.00；`contracts/wuming-cycles.yaml` 相对基线仅 `source_doc_sha256` 一行变化。
+  - 执行者：engineer
+
+- **2026-12-09 `m21-gem5-005`**
+  - 摘要：**`ldm`/`stm` 多元素 CFXMEM 语义判定**。按 spec、IDL golden、QEMU、RTL 四侧同一 ELF 实跑的故障记录逐字段比对，判定 gem5 正确（info=触发元素地址、允许部分生效）、wuming RTL 报块基址且无部分写回；gem5 补丁 0 改动（只改任务书），RTL 修复另立任务。验收：`run.sh --inject all` rc=0（48 checks）；`ldm` 故障 pc=`0xffffff00445c`、`stm`=`0xffffff0045e0`，info=`0xffffff040000`，RTL 两例 KNOWN-DIFF；注入 gem5 info 改基址即 FAIL 定位 `exc.info`，`cp`+md5 还原回绿。
+  - 执行者：engineer
+
+- **2026-12-09 `m21-gem5-006`**
+  - 摘要：**`ret` 的 D4b `ra0`/MemRAS 语义对齐**。`exec/b5.{cc,hh}` 新增 `probeRet`/`finishRet`，`inst.cc` 把 `ret` 纳入 `IsLoad` 并走 Minor 两阶段 D4b 读（无内存 RASUF 在 initiateAcc 前置），`isa` 增 `retSkipCount`。验收：修复后 app 记录 410 条 = RTL 410，该 `ret` 的 `exc={cfx:3,cause:0x800}`、PC 序列与 RTL 逐项相等；注入「ret 不做内存引用」⇒ app 550 条并 `DETECTED`，`cp`+md5 还原重建回绿；`run.sh --inject` rc=0（16 PASS）。
+  - 执行者：engineer
+
+- **2026-12-09 `m21-gem5-007`**
+  - 摘要：**`escape` 的 CFXESC trace 投影修复**。`isa.{hh,cc}` 的 `fieldTraceTinyExc` 由只快照 hmon 改为快照全部已实现 Tiny cfx（hmon/power），按计数增长者返回其 cfxha 与 cg4 字段；引擎 `escape` 语义未改。验收：pos370/478 的 `escape` 修前 `exc=null`、修后 `{cfx:63,cause:0x8,…}` 与 IDL/RTL 全同；`run.sh --inject` 默认段 PASS、注入段恰 2 处预期 FAIL，`cp`+md5 还原（`9d18f981…`）重建回绿。
+  - 执行者：engineer
+
+- **2026-12-09 `m21-gem5-008`**
+  - 摘要：**Minor SE 完整度测试**（只测不改，仅改任务书）。四 suite 在 `--engine gem5-se` + `--cpu-type minor` 下跑：libc-test 337 → pass 307/fail 9/known-fail 1/blocked 20；llvm-ts 30 → 20/10（全 timeout）；embench 38 → 24/14；ansibench 6 → 6 blocked。验收：运行期证据目录内 `run.sh --all` rc=0（48/48 PASS），坏 JSON 注入 ⇒ rc=1、`cp` 还原回绿；发现的缺陷/限制登记为后续任务。
+  - 执行者：engineer
+
+- **2026-12-09 `m21-gem5-009`**
+  - 摘要：**Minor FS 完整度测试**（只测不改，仅改任务书与运行期证据）。275/275 镜像全部执行（0 未跑/0 timeout/0 blocked）：78 pass、197 fail —— 196 个 rc=0 但签名为 0 B（Minor semihosting 参数块 store 可见性）、1 个 `atomic_rmw` rc=4。验收：`run.sh` 分类器 selftest、注入自检、缺陷探针全 PASS（整体 rc=1 仅因存在真实失败镜像）；判据取签名长度而非仅 rc；两个根因分别立 `m21-gem5-010`、`m21-gem5-011`。
+  - 执行者：engineer
+
+- **2026-12-09 `m21-gem5-010`**
+  - 摘要：**Minor FS semihosting 参数块 store 可见性**。新增 `MinorCPU::overlayExecutedStores()` + `LSQ::overlayPendingStores()`（按 store buffer → transfers → requests 旧→新叠加同线程已执行未写回 store），Minor 下 semihosting 改用该 proxy；补 `semihosting.hh` 与 6 个 `src/cpu/minor/**` 补丁。验收：`ld.o_rrii_rd` 三 CPU 均 176 B/rc=0；275 镜像 Minor pass=274/fail=1（唯一为 `atomic_rmw`）、`fail_sig0` 由 196 归零，atomic/timing 各 275/275；`run.sh` 默认段 22 条、`--inject` 10 条 CHECK 全 PASS。
+  - 执行者：engineer
+
+- **2026-12-09 `m21-gem5-011`**
+  - 摘要：**Minor `atomic_rmw` 点号 4 失败（LR/SC 两阶段）**。`inst.{cc,hh}` 把 `lr`/`sc` 走 Minor 两阶段（新增 `initiateAtomic`/`completeAtomic`），`sc` 去掉 `IsAtomic` 只留 `IsStore`，避免 Minor 把 SC 的 store 数据清零。验收：`atomic_rmw` 在 minor/atomic/timing 均 rc=0、120 B；275 镜像三 CPU 各 275/275（Minor pass 由 274 升到 275、`fail_sig0=0`）；注入绕过两阶段则 minor rc=4/0 B，`cp`+md5 还原重建 ⇒ 120 B/rc=0。
+  - 执行者：engineer
+
+- **2026-12-09 `m21-gem5-012`**
+  - 摘要：**Minor SE `statvfs` 失败：SE syscall functional 访存与 LSQ 未提交 store 的写覆盖**。`se_workload.cc` 与 `src/cpu/minor/{lsq,cpu}.{hh,cc}` 增加 `hasPendingStores` 门控（命中则 `SyscallRetryFault` 重执行），同时覆盖 functional 读与写。验收：`regression/statvfs` Minor PASS（`f_bsize=4096`、`f_blocks=25119164` 与 atomic 同）；libc 337 由 307/9/5/16 变为 308/8/5/16，逐例仅 statvfs fail→pass、0 退化；`run.sh` 默认段 35/35、`--inject` 47/47 PASS。
+  - 执行者：engineer
+
+- **2026-12-09 `m21-gem5-013`**
+  - 摘要：**SE 未对齐访存由 host panic 改为投递 guest `SIGBUS`/`BUS_ADRALN`（`si_addr`=有效地址）**。`faults.hh`/`process.hh`/`se_workload.cc` 改 `MALIGN` 投递；取指 IALIGN 不在本件范围。验收：4 例（`pthread_cancel`/`flockfile-list`/`pthread_cond_wait-cancel_ignored`/`raise-race`）在 minor/atomic/timing 均无 `panic: DADAO MALIGN`、exit=135 或 1；对齐回归 `functional/argv`、`regression/statvfs` PASS；`run.sh` 默认段 105/105、`--inject` 30/30 PASS。
+  - 执行者：engineer
+
+- **2026-12-09 `m21-gem5-014`**
+  - 摘要：**FS semihosting 写方向可见性**。`semihosting.{hh,cc}` 对 5 个写 guest 内存的服务（`SYS_READ`/`SYS_TMPNAM`/`SYS_GET_CMDLINE`/`SYS_HEAPINFO`/`SYS_ELAPSED`）先查 `MinorCPU::hasPendingStores(tid)`，命中由 `inst.cc` 返回 `SyscallRetryFault` 重执行（复用 012 的 fault）。验收：写覆盖探针 minor/atomic 均 rc=0、`SYS_READ`/`SYS_ELAPSED` 均 intact；275 镜像 Minor pass=275、`fail_sig0=0`，atomic/timing 各 275/275；`run.sh` 默认段 25 条、`--inject` 14 条 CHECK 全 PASS。
+  - 执行者：engineer
+
+- **2026-12-10 `m21-gem5-015`**
+  - 摘要：**Minor 单发射宽度对齐（S2）**。`DadaoCPU.py` 的 `DadaoMinorCPU` 四个宽度参数置 1（`DadaoFsMinorCPU` 继承），`docs/core-wuqing-microarch.md` 的 S2 行/对齐状态/§7.2/§9 同步。验收：275 镜像 minor/atomic/timing 各 275/275；`ld.o_rrii_rd` 176 B、`atomic_rmw` 120 B；SE libc 337 两引擎各跑满（Minor 308 pass / Atomic 328 pass）；注入四宽度回 2 ⇒ 8 项 failed 且 S2 FAIL，还原重建回绿；`run.sh` 默认段 51/51、`--inject` 28/28 PASS。
+  - 执行者：engineer
+
+- **2026-12-11 `m21-gem5-016`**
   - 摘要：**SE 补 `ppoll`(73)/`pselect6`(72)/`linkat`(37)（M21 libc `functional/fcntl`、`functional/sem_open`、`regression/sem_close-unmap` 的缺口）**。`src/arch/dadao/se_workload.cc` 新增 guest 就绪判定：guest pipe 按 `fs/pipe.c` 口径（缓冲非空 ⇒ POLLIN、有空间 ⇒ POLLOUT、无写端 ⇒ POLLHUP、无读端 ⇒ POLLERR），其余 fd 走宿主 `poll(2)` 零超时（普通文件恒 ready、socket 报宿主就绪），`revents` 只回填请求位加 ERR/HUP/NVAL；`ppoll` 的 8 字节大端 `pollfd` 与 `pselect6` 的 64 位 fd_set 位图共用该判定（select 按 `POLLIN_SET`/`POLLOUT_SET` 把 HUP/ERR 计为可读/可写，坏 fd ⇒ EBADF）。有限超时/无超时一律**挂起调用线程**（gem5 事件队列，同 `SleepWaiter`；无超时无事件），pipe/socket 读写与 close/connect/shutdown 后 `refreshPollWaiters()` 重判并唤醒；信号打断经 `interruptPoll()` 返回 `EINTR`（`pselect6` 回填剩余时间）。`sigmask` 临时替换/恢复（`sigsetsize==8` 校验、KILL/STOP 不可阻塞；`pselect6` 的 `{set,size}` 第六参数）；`nfds` 上限/负 fd 忽略/`POLLNVAL` 按 Linux。`linkat` 经 `resolveGuestPath()` 做 dirfd 相对与 redirect，转发宿主 `linkat`，支持 `AT_SYMLINK_FOLLOW`、`AT_EMPTY_PATH`（无 `CAP_DAC_READ_SEARCH` ⇒ 宿主 EPERM）、未知位 EINVAL。另修 `queueThreadSignal()`：被当前掩码阻塞的、以及默认忽略（SIGCHLD/SIGURG/SIGWINCH/SIGCONT）或 `SIG_IGN` 的信号不再唤醒已挂起的 futex/nanosleep/ppoll 等待（Linux `sig_handler_ignored` 口径；此前会把临时 sigmask 阻塞中的 ppoll 误唤醒并丢失返回码）。补丁 1 份改（`se_workload.cc`），`series` 120 不变。
   - 摘要：**验证**：同一静态探针（`poll_linkat_probe.c`）在宿主 x86-64 oracle、`qemu-dadao`、gem5 SE 三侧 stdout **逐字节相同**（31 行、rc=0）：poll 空/就绪/超时/HUP/ERR/负 fd/NVAL/无 fd/EINVAL、select 等价（空/就绪/超时/HUP/EBADF/无 fd）、信号打断（无超时 ppoll、有限 ppoll）+ 临时 sigmask 阻塞后超时与恢复、linkat 成功/同 inode/EEXIST/ENOENT/dirfd 相对/`AT_SYMLINK_FOLLOW`/空路径/`AT_EMPTY_PATH`/未知位 EINVAL。libc-test static：gem5-SE 三例 `pass/pass/pass`（qemu 同 3/3），全量 337 例与 M21 基线对照见证据目录（无 `syscall 73/72/37` fatal）。注入①超时完成返回 1 ⇒ 探针 gem5 行变红；注入②`linkat` 旧路径忽略 dirfd ⇒ `linkat.dirfd` 红；均 `cp`+md5 还原重建后回绿。门控：`check-patch-tree`（私有源根）`--source-state` OK + 全量 535 patches OK、`check-gem5-decode` rc=0、`check_syscall_abi`（私有树）86/86。
   - 执行者：engineer
 
-- **2026-12-11 m21-gem5-017**
+- **2026-12-11 `m21-gem5-017`**
   - 摘要：**SE fork/exec 地址空间模型：`functional/vfork` 默认 256 MiB OOM 的真根因（in-order CPU 上 fork 子进程从陈旧 PC 取指，形成 fork 链）+ `execve` 不归还旧地址空间**。① `doClone` 先调 `child->initState()`（内部 `tc->activate()`），再写子进程 PC；Minor 的 `activateContext` 对非 clone 线程立即 `wakeupFetch`，把新上下文的 PC 0 锁进取指流，子进程在真 PC 落地前取指 0 号地址（VA 0 页故障）或重启程序入口 ⇒ 每次 vfork 都再 fork（实测 256 MiB 下 85 s、23 次进程创建后 `mem_pool.cc:100` OOM）。修：`initState()` 前 `ctc->setUseForClone(true)`/`child->useForClone = true`，让 Minor 把首次 wakeup 推迟到 clock-edge 事件（gem5 通用 `clone()` 的做法）。② 子进程正常退出后，Minor 已取指的 trap 后继指令仍会提交，而 `doExit` 已把该进程的帧归还并清零（`zeroPages`）⇒ `ILLI 0x00000000` panic。修：把 `trap cfx_umon, 0`（SE syscall 入口）标成 `IsSerializeAfter`+`IsNonSpeculative`（同 RISC-V `ecall`），in-order CPU 不再越过 trap 取指/提交。③ `execve` 只换映像、从不释放旧地址空间，fork+exec 每轮泄漏一整份子进程拷贝（实测 5 次 vfork+3 次 exec 在 256 MiB 池上漏 21 页）。修：抽出 `releaseAddressSpace()`（`doExit` 复用同一逻辑；`CLONE_VM` 共享页表时不动），`doExecve` 在成功建新映像后立即归还旧帧（Linux 在 exec 时丢弃 mm）。**T1 选型**：不采用 COW/按进程分池/只读页共享——现场测量显示 fork 的复制量只与已触达页成正比（vfork 用例父子各 7–8 页，子进程 `initState` 已映射同一批映像页 ⇒ `replicatePage` 不新增帧；32 MiB 已触堆 fork 复制 512 页、峰值 64.9 MiB，execve 立即回落到 32.9 MiB），而 SE 的 COW 还须同时拦截 TLB 写与 syscall `copy_to_user` 的功能写路径并给 MemPool 加物理页引用计数，只读共享还须在 mprotect 转可写时拆共享，改动面与回归风险都大于测量到的需求。补丁 2 份改（`inst.cc`、`se_workload.cc`），`series` 120 不变。
   - 摘要：**验证**：重建 `gem5.opt` rc=0；重建的 M11 `GEM5-025t` fork/exec/wait4 等价探针（原 59/59 探针未入库，按同一面重建 59 条命名断言）在宿主 x86-64 oracle、`qemu-dadao`、gem5 SE 三侧 **59/59 且 stdout 逐字节相同**；libc-test static `functional/vfork`（含 `/bin/sh -c` 子例）、`popen`、`spawn`、`fcntl`、`regression/daemon-failure` 在 gem5 SE atomic 全 pass，`functional/vfork` 在 **FS Minor** 也 pass（修前 85 s OOM）；新探针 `execmem`（父进程触达 32 MiB 堆后 8 轮 fork+exec `/bin/sh`）默认 256 MiB 下 pass、峰值 64.9 MiB（修前第 5 轮 OOM）；注入①去掉 `doExecve` 的归还 ⇒ `execmem` OOM；注入②去掉 clone 标记 ⇒ Minor 下 forkprobe 红；均 `cp`+md5 还原重建后回绿。`check-patch-tree --source-state`（私有树）OK、全量 534 patches OK、`check-gem5-decode` rc=0、`check_syscall_abi` 私有树/门控各 86/86。M21 基线：FS 275 Minor、libc 337 atomic 见任务书。已知边界：SE 未建模跨 fork 的 `MAP_SHARED` 页（探针改用每进程计数）。
   - 执行者：engineer
