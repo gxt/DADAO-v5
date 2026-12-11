@@ -73,14 +73,26 @@ def check_trace(records) -> list[str]:
             bad(pos, f"seq={rec['seq']!r} 不连续（应为 {pos + 1}）")
         if not isinstance(rec["pc"], str) or not _HEX64.match(rec["pc"]):
             bad(pos, f"pc={rec['pc']!r} 不是 0x+16 位十六进制")
+        # UNDI（保留编码）没有 operation id：只允许「有指令字 + 该记录是 UNDI
+        # 异常」时 id/mn 为 null（`spec/DADAO-12 §3.6`：UNDI = 1<<9）。
+        exc_value = rec["exc"]
+        undi_exc = False
+        if isinstance(exc_value, dict) and isinstance(exc_value.get("cause"), str):
+            try:
+                bits = int(exc_value["cause"], 16) & 0xFFFF
+            except ValueError:
+                bits = 0
+            undi_exc = bool(bits & (1 << 9))
         if rec["insn"] is None:
             bad(pos, "insn 为 null（正常 trace 不出现）")
         elif not isinstance(rec["insn"], str) or not _HEX32.match(rec["insn"]):
             bad(pos, f"insn={rec['insn']!r} 不是 0x+8 位十六进制")
         if not isinstance(rec["id"], str) or not rec["id"]:
-            bad(pos, f"id={rec['id']!r} 不是字符串")
+            if not undi_exc:
+                bad(pos, f"id={rec['id']!r} 不是字符串")
         if not isinstance(rec["mn"], str) or not rec["mn"]:
-            bad(pos, f"mn={rec['mn']!r} 不是字符串")
+            if not undi_exc:
+                bad(pos, f"mn={rec['mn']!r} 不是字符串")
         dst, val = rec["dst"], rec["val"]
         if not isinstance(dst, list) or not isinstance(val, list):
             bad(pos, "dst/val 不是列表")

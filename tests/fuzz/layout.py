@@ -306,6 +306,11 @@ def _store(catalog: rules.Catalog, bank: str, reg: int, base_rb: int,
     return catalog.encode(op, {field: reg, "rbhb": base_rb, "imms12": offset})
 
 
+# 公开别名（trap-mode 生成复用同一编码路径；不另建编码表）。
+imm64 = _imm64
+store = _store
+
+
 def _load64(catalog: rules.Catalog, dst: int, base_rb: int,
             offset: int) -> int:
     """`[rb{base_rb} + offset]` → `rd{dst}`（8 B 大端）。"""

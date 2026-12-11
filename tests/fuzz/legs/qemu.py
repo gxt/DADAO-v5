@@ -138,12 +138,37 @@ def classify_known_diff(diff: dict, baseline_records) -> dict | None:
 # ---------------------------------------------------------------------------
 # QEMU 观测（dump + 入口态 + semihosting 字节流都落调用方路径）
 # ---------------------------------------------------------------------------
-def observe(elf, bootrom, qemu, log_path, guest_out, timeout=DEFAULT_TIMEOUT) -> dict:
+# ---------------------------------------------------------------------------
+# E2：取指异常记录折叠（trap-mode 用；正常模式不改变既有观测面）
+# ---------------------------------------------------------------------------
+def fold_fetch_faults(records):
+    """折掉取指异常地址上的 QEMU 记录；返回 ``(kept, dropped)``。
+
+    `idl/docs/trace-format.md §3` E2：**取指异常不产生独立指令记录**，异常归并
+    到前一条指令（QEMU `-d cpu` 的区间边界与执行器等长）。实测本机 QEMU
+    （`-accel tcg,one-insn-per-tb=on -d cpu`）会在 IALIGN 的非法 IP（`pc % 4 != 0`）
+    上先打一条状态记录（`insn` 不可解析、`id=None`），随后才进 handler——这条
+    记录在格式里不该存在。按「`pc` 非 4 B 对齐」精确折叠，折叠数进报表
+    （`fetch_folded`），不做无界放宽。
+    """
+    kept = []
+    dropped = 0
+    for rec in records:
+        pc = int(rec["pc"], 16) if isinstance(rec["pc"], str) else int(rec["pc"])
+        if pc % 4:
+            dropped += 1
+            continue
+        kept.append(rec)
+    return kept, dropped
+
+
+def observe(elf, bootrom, qemu, log_path, guest_out, timeout=DEFAULT_TIMEOUT,
+            fold_fetch=False) -> dict:
     """跑一次 QEMU，返回入口起的记录/入口态/退出码/guest 字节流。
 
     与 `idl_qemu_trace.observe` 同口径；差别只在 `-D` dump 与 semihosting 输出
     都落在调用方给出的运行期路径（`observe(keep_log=…)` 会把 guest 临时文件
-    留在系统临时目录，现场不可追踪）。
+    留在系统临时目录，现场不可追踪）。`fold_fetch=True` 启用 E2 取指异常折叠。
     """
     entry = qt.elf_entry(elf)
     run = qt.run_qemu(elf, bootrom, qemu=str(qemu or qt.DEFAULT_QEMU),
@@ -154,9 +179,15 @@ def observe(elf, bootrom, qemu, log_path, guest_out, timeout=DEFAULT_TIMEOUT) ->
     collapsed, dropped = qt.collapse(records[index:])
     if not collapsed:
         raise TraceFormatError(f"QEMU 在入口 {entry:#x} 后没有记录")
+    folded = 0
+    if fold_fetch:
+        collapsed, folded = fold_fetch_faults(collapsed)
+        if not collapsed:
+            raise TraceFormatError("E2 折叠后没有记录")
     return {"records": collapsed, "entry": qt.entry_state(collapsed[0]),
             "qemu_rc": run["rc"], "guest_out": Path(guest_out).read_bytes(),
-            "duplicates": dropped, "raw_from_entry": len(records) - index}
+            "duplicates": dropped, "fetch_folded": folded,
+            "raw_from_entry": len(records) - index}
 
 
 def derive(elf, bootrom, obs) -> dict:
@@ -181,16 +212,18 @@ def _assemble(words, outdir, stem, toolchain, expected_entry) -> Path:
 
 def run_words(words, outdir, stem, bootrom, toolchain, expected_entry=None,
               max_records=None, init_state=None, qemu=None,
-              timeout=DEFAULT_TIMEOUT) -> dict:
+              timeout=DEFAULT_TIMEOUT, fold_fetch=False) -> dict:
     """装配 + 跑一次 QEMU，返回 trace 记录与入口态（供批量与收缩判据共用）。
 
     `init_state` 仅为与 IDL 腿同签名而接受，QEMU 腿自行观测入口态。
+    `fold_fetch=True` 启用 E2 取指异常折叠（trap-mode）。
     """
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     elf = _assemble(words, outdir, stem, toolchain, expected_entry)
     obs = observe(elf, bootrom, qemu, outdir / f"{stem}.qemu.log",
-                  outdir / f"{stem}.semi.out", timeout=timeout)
+                  outdir / f"{stem}.semi.out", timeout=timeout,
+                  fold_fetch=fold_fetch)
     trace = derive(elf, bootrom, obs)
     records = trace["records"]
     if max_records is not None:
@@ -198,7 +231,7 @@ def run_words(words, outdir, stem, bootrom, toolchain, expected_entry=None,
     return {"records": records, "entry": obs["entry"], "elf": str(elf),
             "exit_code": obs["qemu_rc"], "guest_out": obs["guest_out"],
             "duplicates": obs["duplicates"], "unresolved": trace["unresolved"],
-            "rd8_skips": trace["rd8_skips"]}
+            "fetch_folded": obs["fetch_folded"], "rd8_skips": trace["rd8_skips"]}
 
 
 # ---------------------------------------------------------------------------

@@ -25,12 +25,16 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]
+                       / "tools" / "testcases" / "lib"))
 
 import gen  # noqa: E402
 import layout  # noqa: E402
+import machine_profile  # noqa: E402
 import rules  # noqa: E402
 
 SCHEMA = "fuzz-manifest/1"
+TRAP_SCHEMA = "fuzz-trap-manifest/1"
 
 # smoke 主体允许的 opcode 根：寄存器→寄存器运算/常量装载，无访存、无控制流、
 # 无 trap/escape、排除 div/rem（除零语义）与 FP（cfx 状态依赖）。
@@ -136,6 +140,218 @@ def build(catalog: rules.Catalog, lay: layout.Layout, seed: int,
         },
         "examples": examples,
     }
+
+
+# ---------------------------------------------------------------------------
+# trap-mode（`m21-testcases-012`）：每例一个定向触发 + 随机填充
+# ---------------------------------------------------------------------------
+# 随机填充排除 `rd2ra`：它会写 RA 组（ra0 = RACNT/MRPTR），会破坏 RASUF 的
+# 「空栈」前提；其余 SAFE_ROOTS 都不写 RA、不访存、无控制流/异常。
+TRAP_FILLER_EXCLUDE = frozenset({"rd2ra_orri_ra"})
+# 触发槽放在主体 2/5 处：前面有随机流，后面留更长随机尾流验证「异常后继续」。
+TRAP_SLOT_DENOM = 5
+
+
+def trap_filler_pool(catalog: rules.Catalog) -> tuple[str, ...]:
+    return tuple(op for op in safe_pool(catalog)
+                 if op not in TRAP_FILLER_EXCLUDE)
+
+
+def _trap_seed(seed: int, index: int, kind: str, round_no: int) -> int:
+    return int(hashlib.sha256(
+        f"trap:{seed}:{index}:{kind}:{round_no}".encode()).hexdigest()[:16], 16)
+
+
+def trap_filler_words(catalog: rules.Catalog, lay: layout.Layout, seed: int,
+                      index: int, kind: str) -> list[int]:
+    pool = set(trap_filler_pool(catalog))
+    if not pool:
+        raise RuntimeError("trap 填充池为空（SAFE_ROOTS 与 opcodes.yaml 不匹配）")
+    out: list[int] = []
+    for round_no in range(64):
+        if len(out) >= lay.body_slots:
+            break
+        want = lay.body_slots - len(out)
+        records = gen.generate(catalog, _trap_seed(seed, index, kind, round_no),
+                               want * 4)
+        for rec in records:
+            if rec["id"] in pool:
+                out.append(int(rec["word"], 16))
+                if len(out) == lay.body_slots:
+                    break
+    if len(out) != lay.body_slots:
+        raise RuntimeError(
+            f"seed={seed} index={index} kind={kind}: "
+            f"只采到 {len(out)}/{lay.body_slots} 个填充槽")
+    return out
+
+
+def trap_body(catalog: rules.Catalog, lay: layout.Layout, seed: int,
+              index: int, kind: str) -> tuple[list[int], int]:
+    """主体槽（随机填充 + 触发序列）；返回 (words, 触发槽的主体下标)。"""
+    body = trap_filler_words(catalog, lay, seed, index, kind)
+    t_index = lay.body_slots * 2 // TRAP_SLOT_DENOM
+    trigger_global = lay.body_slot_base + t_index
+    sequence = gen.trap_trigger_sequence(
+        catalog, lay, kind, trigger_global,
+        machine_profile.HMON_DATA_BASE,
+        machine_profile.HMON_FRAME["RETURN"])
+    start = t_index - len(sequence) + 1
+    if start < 0:
+        raise RuntimeError(f"触发序列 {len(sequence)} 字放不进主体槽 {t_index}")
+    body[start:t_index + 1] = sequence
+    return body, t_index
+
+
+def trap_example(catalog: rules.Catalog, lay: layout.Layout, seed: int,
+                 index: int, kind: str) -> dict:
+    body, t_index = trap_body(catalog, lay, seed, index, kind)
+    code = exit_code(seed, index)
+    words = layout.program_words(catalog, lay, body, code)
+    ids = [catalog.decode(word) for word in words]
+    return {
+        "index": index,
+        "kind": kind,
+        "exit_code": code,
+        "body_slots": lay.body_slots,
+        "body_offset": lay.body_slot_base,
+        "trigger_slot": lay.body_slot_base + t_index,
+        "trigger_addr": lay.slot_addr(lay.body_slot_base + t_index),
+        "words": words,
+        "ids": ids,
+        "body_sha256": hash_words(body),
+        "words_sha256": hash_words(words),
+    }
+
+
+def build_trap(catalog: rules.Catalog, lay: layout.Layout, seed: int,
+               per_kind: int, kinds=gen.TRAP_KINDS) -> dict:
+    """每类 `per_kind` 例（例号顺序 = kinds 分块）；返回 trap 清单。"""
+    kinds = tuple(kinds)
+    if per_kind <= 0:
+        raise ValueError("per_kind 必须为正")
+    unknown = [k for k in kinds if k not in gen.TRAP_KINDS]
+    if unknown:
+        raise ValueError(f"未知 trap kind: {unknown}")
+    if not kinds:
+        raise ValueError("kinds 不能为空")
+    examples = []
+    index = 0
+    for kind in kinds:
+        for _ in range(per_kind):
+            examples.append(trap_example(catalog, lay, seed, index, kind))
+            index += 1
+    return {
+        "schema": TRAP_SCHEMA,
+        "profile": layout.PROFILE,
+        "seed": seed,
+        "per_kind": per_kind,
+        "kinds": list(kinds),
+        "count": len(examples),
+        "layout": {
+            "entry": lay.entry,
+            "prologue_slots": lay.prologue_slots,
+            "body_slots": lay.body_slots,
+            "body_base": lay.body_base,
+            "slot_count": lay.slot_count,
+            "epilogue_base": lay.epilogue_base,
+            "result_base": lay.result_base,
+            "result_size": lay.result_size,
+            "exit_block": lay.exit_block,
+        },
+        "examples": examples,
+    }
+
+
+def _trap_trigger_ok(catalog: rules.Catalog, kind: str, ids: list,
+                     words: list, slot: int) -> str | None:
+    """触发槽的静态核对（按 kind 校验编码形态）；返回问题或 None。"""
+    expect = {
+        "ILLI": "swym_oiii_imm",
+        "MALIGN": "ld.o_rrii_rd",
+        "IALIGN": "jump_rrii_rb",
+        "UNDI": None,
+        "RASOF": "call_iiii_ra",
+        "RASUF": "ret_riii_ra",
+    }[kind]
+    op_id, word = ids[slot], int(words[slot])
+    if op_id != expect:
+        return f"触发槽解码 {op_id!r} != {expect!r}"
+    if kind == "UNDI" and word != 0:
+        return f"UNDI 触发字 0x{word:08x} != 0"
+    if kind == "ILLI" and not ((word >> 12) & 0x3F):
+        return "ILLI 触发字 immu18[17:12] 为 0（不是 SBZ 违规）"
+    if kind == "IALIGN":
+        prev = slot - 1
+        if prev < 0 or ids[prev] != "set.zw_rwii_rd":
+            return "IALIGN 触发槽前一字不是 set.zw（偏移装载）"
+        offset = int(words[prev]) & 0xFFFF
+        if offset != gen.IALIGN_OFFSET:
+            return f"IALIGN 偏移 {offset} != IALIGN_OFFSET {gen.IALIGN_OFFSET}"
+    return None
+
+
+def verify_trap(manifest: dict, catalog: rules.Catalog) -> list[str]:
+    """trap 清单自检：哈希/槽序/解码闭环/触发槽形态；返回问题列表。"""
+    problems: list[str] = []
+    if manifest.get("schema") != TRAP_SCHEMA:
+        problems.append(f"schema={manifest.get('schema')!r} != {TRAP_SCHEMA!r}")
+    les = manifest.get("layout", {})
+    prologue = les.get("prologue_slots")
+    body_slots = les.get("body_slots")
+    entry = les.get("entry")
+    if not all(isinstance(v, int) for v in (prologue, body_slots, entry)):
+        return problems + ["layout 字段缺失"]
+    seed = manifest.get("seed")
+    if not isinstance(seed, int):
+        problems.append("seed 缺失")
+    kinds = manifest.get("kinds") or []
+    for ex in manifest.get("examples", []):
+        tag = f"index={ex.get('index')}"
+        kind = ex.get("kind")
+        if kind not in gen.TRAP_KINDS or kind not in kinds:
+            problems.append(f"{tag}: kind={kind!r} 不在清单 kinds")
+            continue
+        words = ex.get("words") or []
+        ids = ex.get("ids") or []
+        if len(words) != len(ids):
+            problems.append(f"{tag}: words/ids 长度不等")
+            continue
+        if len(words) < prologue + body_slots:
+            problems.append(f"{tag}: 字流短于 prologue+body")
+            continue
+        body = words[prologue:prologue + body_slots]
+        if hash_words(body) != ex.get("body_sha256"):
+            problems.append(f"{tag}: body 哈希不符")
+        if hash_words(words) != ex.get("words_sha256"):
+            problems.append(f"{tag}: words 哈希不符")
+        if not 1 <= int(ex.get("exit_code", 0)) <= 0xFF:
+            problems.append(f"{tag}: exit_code 越界")
+        elif int(ex["exit_code"]) != exit_code(seed, int(ex["index"])):
+            problems.append(f"{tag}: exit_code != 例号哈希")
+        if int(ex.get("body_offset", -1)) != prologue:
+            problems.append(f"{tag}: body_offset != prologue_slots")
+        undecoded = [slot for slot, op in enumerate(ids) if op is None]
+        if kind == "UNDI":
+            if undecoded != [int(ex.get("trigger_slot", -1))]:
+                problems.append(f"{tag}: UNDI 只允许触发槽不可解码，实际 {undecoded}")
+        elif undecoded:
+            problems.append(f"{tag}: 非 UNDI 例存在不可解码槽 {undecoded}")
+        for slot, word in enumerate(words):
+            if not 0 <= int(word) <= 0xFFFF_FFFF:
+                problems.append(f"{tag}: slot {slot} 超过 32 位")
+                break
+            if catalog.decode(int(word)) != ids[slot]:
+                problems.append(f"{tag}: slot {slot} 解码不符")
+                break
+        slot = int(ex.get("trigger_slot", -1))
+        if not prologue <= slot < prologue + body_slots:
+            problems.append(f"{tag}: trigger_slot {slot} 不在主体")
+            continue
+        issue = _trap_trigger_ok(catalog, kind, ids, words, slot)
+        if issue:
+            problems.append(f"{tag}: {issue}")
+    return problems
 
 
 def verify(manifest: dict, catalog: rules.Catalog) -> list[str]:
