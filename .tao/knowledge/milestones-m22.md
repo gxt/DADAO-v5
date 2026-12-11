@@ -30,11 +30,13 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m22-fpga-003 | 8–16 h | wuqing 50 MHz 上板 + tests/inst 275 逐槽比对 golden（01 册冒烟→全量） |
+| m22-testcases-006 | 8–16 h | cfx4 ptw：PTBR/TLB/页表步进/A-D/PTWFAULT 对账 + RTL 用例 + 板上 DMA 播种页表 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-testcases-006 | 2026-12-11 14:30 | 8–16 h | cfx4 ptw：PTBR/TLB/页表步进/A-D/PTWFAULT 对账 + RTL 用例 + 板上 DMA 播种页表 |
 
 ## 已验证
 
