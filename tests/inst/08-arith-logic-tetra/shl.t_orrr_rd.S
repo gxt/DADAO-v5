@@ -79,11 +79,14 @@
 	@@   手算：0x99345678 << 4 = 0x93456780 + 移出位丢弃 ⇒ 0x0000000093456780（RISC-V sllw 给 0xFFFFFFFF93456780）
 	TEST_AR_ORRR       20, shl.t, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000099345678, rd7, 0x0000000000000004, 0x0000000093456780
 
+	@@ [21] 孤立 D=rd0：移位量 0 ⇒ 结果 = 源值（只留低 32 位并零扩展）0x00000000DEADBEEF
+	TEST_AR_ORRR       21, shl.t, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFDEADBEEF, rd0, 0x0000000000000000, 0x00000000DEADBEEF
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
-	@@ [18] dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3       21, shl.t, ILLI, rd0, rd6, rd7
+	@@ [22] dst_rd0：目的 rd0 ⇒ ILLI
+	TEST_FAULT_ALU3       22, shl.t, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

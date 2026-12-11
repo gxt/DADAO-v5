@@ -75,11 +75,14 @@
 	@@   手算：0x12345678>>4 = 0x01234567 ⇒ 0x0000000001234567
 	TEST_AR_ORRR       19, shr.ut, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xFFFFFFFF12345678, rd7, 0x0000000000000004, 0x0000000001234567
 
+	@@ [20] 孤立 D=rd0：移位量 0 ⇒ 结果 = 源值（只留低 32 位并零扩展）0x00000000FFFFFFFF
+	TEST_AR_ORRR       20, shr.ut, rd5, 0x0000000000000000, rd6, 0x00000000FFFFFFFF, rd0, 0x0000000000000000, 0x00000000FFFFFFFF
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
-	@@ [17] dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3       20, shr.ut, ILLI, rd0, rd6, rd7
+	@@ [21] dst_rd0：目的 rd0 ⇒ ILLI
+	TEST_FAULT_ALU3       21, shr.ut, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

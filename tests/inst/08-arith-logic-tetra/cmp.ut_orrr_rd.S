@@ -63,11 +63,14 @@
 	@@ [16] （YAML semantic 并入）0xA vs 0x14 ⇒ −1（写满 64 位，的位型前提）
 	TEST_AR_ORRR       16, cmp.ut, rd5, 0x0000000000000000, rd6, 0x000000000000000A, rd7, 0x0000000000000014, 0xFFFFFFFFFFFFFFFF
 
+	@@ [17] 孤立 D=rd0：cmp(0xFFFFFFFF, 0) ⇒ 无符号 1
+	TEST_AR_ORRR       17, cmp.ut, rd5, 0x0000000000000000, rd6, 0x00000000FFFFFFFF, rd0, 0x0000000000000000, 0x0000000000000001
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
-	@@ [17] dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3       17, cmp.ut, ILLI, rd0, rd6, rd7
+	@@ [18] dst_rd0：目的 rd0 ⇒ ILLI
+	TEST_FAULT_ALU3       18, cmp.ut, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

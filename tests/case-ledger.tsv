@@ -3614,7 +3614,8 @@ asm	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	TEST_AR_ORRR       14, add.
 asm	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	TEST_AR_ORRR       15, add.st, rd12, 0x0000000000000000, rd11, 0x000000007FFFFFFF, rd11, 0x000000007FFFFFFF, 0xFFFFFFFFFFFFFFFE	1
 asm	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	TEST_AR_ORRR       16, add.st, rd5, 0x0000000000000000, rd6, 0x0000000000000032, rd7, 0x000000000000001E, 0x0000000000000050	1
 asm	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	TEST_AR_ORRR       17, add.st, rd5, 0x0000000000000000, rd6, 0x0000000000000040, rd7, 0x0000000000000040, 0x0000000000000080	1
-asm	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	TEST_FAULT_ALU3       18, add.st, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	TEST_AR_ORRR       18, add.st, rd5, 0x0000000000000000, rd6, 0x0000000080000000, rd0, 0x0000000000000000, 0xFFFFFFFF80000000	1
+asm	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	TEST_FAULT_ALU3       19, add.st, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000003	1
 asm	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFF80000000	1
 asm	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	TEST_AR_ORRR        3, add.ut, rd5, 0x0000000000000000, rd6, 0x0000000000000001, rd7, 0x0000000000000002, 0x0000000000000003	1
@@ -3632,7 +3633,8 @@ asm	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	TEST_AR_ORRR       14, add.
 asm	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	TEST_AR_ORRR       15, add.ut, rd12, 0x0000000000000000, rd11, 0x000000007FFFFFFF, rd11, 0x000000007FFFFFFF, 0x00000000FFFFFFFE	1
 asm	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	TEST_AR_ORRR       16, add.ut, rd5, 0x0000000000000000, rd6, 0x0000000000000032, rd7, 0x000000000000001E, 0x0000000000000050	1
 asm	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	TEST_AR_ORRR       17, add.ut, rd5, 0x0000000000000000, rd6, 0x0000000000000080, rd7, 0x0000000000000080, 0x0000000000000100	1
-asm	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	TEST_FAULT_ALU3       18, add.ut, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	TEST_AR_ORRR       18, add.ut, rd5, 0x0000000000000000, rd6, 0x00000000FFFFFFFF, rd0, 0x0000000000000000, 0x00000000FFFFFFFF	1
+asm	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	TEST_FAULT_ALU3       19, add.ut, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000003	1
 asm	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000080000000	1
 asm	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	TEST_AR_ORRR        3, cmp.st, rd5, 0x0000000000000000, rd6, 0x0000000000000001, rd7, 0x0000000000000002, 0xFFFFFFFFFFFFFFFF	1
@@ -3650,7 +3652,8 @@ asm	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	TEST_AR_ORRR       14, cmp.
 asm	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	TEST_AR_ORRR       15, cmp.st, rd9, 0x0000000000000002, rd10, 0x0000000000000001, rd9, 0x0000000000000002, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	TEST_AR_ORRR       16, cmp.st, rd12, 0x0000000000000000, rd11, 0x0000000080000000, rd11, 0x0000000080000000, 0x0000000000000000	1
 asm	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	TEST_AR_ORRR       17, cmp.st, rd5, 0x0000000000000000, rd6, 0x000000000000000A, rd7, 0x0000000000000014, 0xFFFFFFFFFFFFFFFF	1
-asm	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	TEST_FAULT_ALU3       18, cmp.st, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	TEST_AR_ORRR       18, cmp.st, rd5, 0x0000000000000000, rd6, 0x00000000FFFFFFFF, rd0, 0x0000000000000000, 0xFFFFFFFFFFFFFFFF	1
+asm	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	TEST_FAULT_ALU3       19, cmp.st, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	__CHECK_RD   1, rd5, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	TEST_AR_ORRR        3, cmp.ut, rd5, 0x0000000000000000, rd6, 0x0000000000000001, rd7, 0x0000000000000002, 0xFFFFFFFFFFFFFFFF	1
@@ -3667,7 +3670,8 @@ asm	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	TEST_AR_ORRR       13, cmp.
 asm	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	TEST_AR_ORRR       14, cmp.ut, rd9, 0x0000000000000002, rd10, 0x0000000000000001, rd9, 0x0000000000000002, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	TEST_AR_ORRR       15, cmp.ut, rd12, 0x0000000000000000, rd11, 0x00000000FFFFFFFF, rd11, 0x00000000FFFFFFFF, 0x0000000000000000	1
 asm	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	TEST_AR_ORRR       16, cmp.ut, rd5, 0x0000000000000000, rd6, 0x000000000000000A, rd7, 0x0000000000000014, 0xFFFFFFFFFFFFFFFF	1
-asm	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	TEST_FAULT_ALU3       17, cmp.ut, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	TEST_AR_ORRR       17, cmp.ut, rd5, 0x0000000000000000, rd6, 0x00000000FFFFFFFF, rd0, 0x0000000000000000, 0x0000000000000001	1
+asm	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	TEST_FAULT_ALU3       18, cmp.ut, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000001	1
 asm	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/08-arith-logic-tetra/div.st_orrr_rd.S	TEST_AR_ORRR        3, div.st, rd5, 0x0000000000000000, rd6, 0x0000000000000007, rd7, 0x0000000000000002, 0x0000000000000003	1
@@ -3726,7 +3730,8 @@ asm	tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	TEST_AR_ORRR       14, mul.
 asm	tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	TEST_AR_ORRR       15, mul.st, rd12, 0x0000000000000000, rd11, 0x0000000000010001, rd11, 0x0000000000010001, 0x0000000000020001	1
 asm	tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	TEST_AR_ORRR       16, mul.st, rd5, 0x0000000000000000, rd6, 0x0000000000000032, rd7, 0x000000000000001E, 0x00000000000005DC	1
 asm	tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	TEST_AR_ORRR       17, mul.st, rd5, 0x0000000000000000, rd6, 0x0000000000000040, rd7, 0x0000000000000040, 0x0000000000001000	1
-asm	tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	TEST_FAULT_ALU3       18, mul.st, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	TEST_AR_ORRR       18, mul.st, rd5, 0x0000000000000000, rd6, 0x00000000FFFFFFFF, rd0, 0x0000000000000000, 0x0000000000000000	1
+asm	tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	TEST_FAULT_ALU3       19, mul.st, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	__CHECK_RD   1, rd5, 0x000000000000000F	1
 asm	tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFFD	1
 asm	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	TEST_AR_ORRR        3, mul.ut, rd5, 0x0000000000000000, rd6, 0x0000000000000003, rd7, 0x0000000000000005, 0x000000000000000F	1
@@ -3744,7 +3749,8 @@ asm	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	TEST_AR_ORRR       14, mul.
 asm	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	TEST_AR_ORRR       15, mul.ut, rd12, 0x0000000000000000, rd11, 0x0000000000010001, rd11, 0x0000000000010001, 0x0000000000020001	1
 asm	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	TEST_AR_ORRR       16, mul.ut, rd5, 0x0000000000000000, rd6, 0x0000000000000032, rd7, 0x000000000000001E, 0x00000000000005DC	1
 asm	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	TEST_AR_ORRR       17, mul.ut, rd5, 0x0000000000000000, rd6, 0x0000000000000080, rd7, 0x0000000000000080, 0x0000000000004000	1
-asm	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	TEST_FAULT_ALU3       18, mul.ut, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	TEST_AR_ORRR       18, mul.ut, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x00000000FFFFFFFF, rd0, 0x0000000000000000, 0x0000000000000000	1
+asm	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	TEST_FAULT_ALU3       19, mul.ut, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	__CHECK_RD   1, rd5, 0x000000000000000F	1
 asm	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000080000000	1
 asm	tests/inst/08-arith-logic-tetra/rem.st_orrr_rd.S	TEST_AR_ORRR        3, rem.st, rd5, 0x0000000000000000, rd6, 0x0000000000000007, rd7, 0x0000000000000002, 0x0000000000000001	1
@@ -3852,7 +3858,8 @@ asm	tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	TEST_AR_ORRR       17, rol.t
 asm	tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	TEST_AR_ORRR       18, rol.t, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFDEADBEEF, rd7, 0x000000000000000F, 0x00000000DF77EF56	1
 asm	tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	TEST_AR_ORRR       19, rol.t, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFDEADBEEF, rd7, 0x000000000000001F, 0x00000000EF56DF77	1
 asm	tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	TEST_AR_ORRR       20, rol.t, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFDEADBEEF, rd7, 0x0000000000000023, 0x00000000F56DF77E	1
-asm	tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	TEST_FAULT_ALU3       21, rol.t, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	TEST_AR_ORRR       21, rol.t, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFDEADBEEF, rd0, 0x0000000000000000, 0x00000000DEADBEEF	1
+asm	tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	TEST_FAULT_ALU3       22, rol.t, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000003	1
 asm	tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000080000000	1
 asm	tests/inst/08-arith-logic-tetra/shl.t_orri_rd.S	TEST_AR_ORRI        3, shl.t, rd5, 0x0000000000000000, rd6, 0x000000000F0F0F0F, 2, 0x000000003C3C3C3C	1
@@ -3893,7 +3900,8 @@ asm	tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	TEST_AR_ORRR       17, shl.t
 asm	tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	TEST_AR_ORRR       18, shl.t, rd5, 0x0000000000000000, rd6, 0x0000000021212121, rd7, 0x0000000000000007, 0x0000000090909080	1
 asm	tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	TEST_AR_ORRR       19, shl.t, rd5, 0x0000000000000000, rd6, 0xFFFFFFFF12345678, rd7, 0x0000000000000004, 0x0000000023456780	1
 asm	tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	TEST_AR_ORRR       20, shl.t, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000099345678, rd7, 0x0000000000000004, 0x0000000093456780	1
-asm	tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	TEST_FAULT_ALU3       21, shl.t, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	TEST_AR_ORRR       21, shl.t, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFDEADBEEF, rd0, 0x0000000000000000, 0x00000000DEADBEEF	1
+asm	tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	TEST_FAULT_ALU3       22, shl.t, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	__CHECK_RD   1, rd5, 0x000000003C3C3C3C	1
 asm	tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000000000002	1
 asm	tests/inst/08-arith-logic-tetra/shr.st_orri_rd.S	TEST_AR_ORRI        3, shr.st, rd5, 0x0000000000000000, rd6, 0x0000000080000000, 1, 0xFFFFFFFFC0000000	1
@@ -3936,7 +3944,8 @@ asm	tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	TEST_AR_ORRR       18, shr.
 asm	tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	TEST_AR_ORRR       19, shr.st, rd5, 0x0000000000000000, rd6, 0xFFFFFFFF81818181, rd7, 0x0000000000000007, 0xFFFFFFFFFF030303	1
 asm	tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	TEST_AR_ORRR       20, shr.st, rd5, 0x0000000000000000, rd6, 0x0000000092345678, rd7, 0x0000000000000000, 0xFFFFFFFF92345678	1
 asm	tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	TEST_AR_ORRR       21, shr.st, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xFFFFFFFF12345678, rd7, 0x0000000000000004, 0x0000000001234567	1
-asm	tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	TEST_FAULT_ALU3       22, shr.st, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	TEST_AR_ORRR       22, shr.st, rd5, 0x0000000000000000, rd6, 0x0000000080000000, rd0, 0x0000000000000000, 0xFFFFFFFF80000000	1
+asm	tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	TEST_FAULT_ALU3       23, shr.st, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	__CHECK_RD   1, rd5, 0xFFFFFFFFC0000000	1
 asm	tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/08-arith-logic-tetra/shr.ut_orri_rd.S	TEST_AR_ORRI        3, shr.ut, rd5, 0x0000000000000000, rd6, 0x0000000080000000, 1, 0x0000000040000000	1
@@ -3975,7 +3984,8 @@ asm	tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	TEST_AR_ORRR       16, shr.
 asm	tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	TEST_AR_ORRR       17, shr.ut, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000021212121, rd7, 0x0000000000000007, 0x0000000000424242	1
 asm	tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	TEST_AR_ORRR       18, shr.ut, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xFFFFFFFF80000001, rd7, 0x000000000000001F, 0x0000000000000001	1
 asm	tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	TEST_AR_ORRR       19, shr.ut, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xFFFFFFFF12345678, rd7, 0x0000000000000004, 0x0000000001234567	1
-asm	tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	TEST_FAULT_ALU3       20, shr.ut, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	TEST_AR_ORRR       20, shr.ut, rd5, 0x0000000000000000, rd6, 0x00000000FFFFFFFF, rd0, 0x0000000000000000, 0x00000000FFFFFFFF	1
+asm	tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	TEST_FAULT_ALU3       21, shr.ut, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000040000000	1
 asm	tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000000000000	1
 asm	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	TEST_AR_ORRR        3, sub.st, rd5, 0x0000000000000000, rd6, 0x0000000000000001, rd7, 0x0000000000000003, 0xFFFFFFFFFFFFFFFE	1
@@ -3992,7 +4002,8 @@ asm	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	TEST_AR_ORRR       13, sub.
 asm	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	TEST_AR_ORRR       14, sub.st, rd12, 0x0000000000000000, rd11, 0x000000007FFFFFFF, rd11, 0x000000007FFFFFFF, 0x0000000000000000	1
 asm	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	TEST_AR_ORRR       15, sub.st, rd5, 0x0000000000000000, rd6, 0x0000000000000032, rd7, 0x000000000000001E, 0x0000000000000014	1
 asm	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	TEST_AR_ORRR       16, sub.st, rd5, 0x0000000000000000, rd6, 0x0000000000000040, rd7, 0x0000000000000040, 0x0000000000000000	1
-asm	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	TEST_FAULT_ALU3       17, sub.st, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	TEST_AR_ORRR       17, sub.st, rd5, 0x0000000000000000, rd6, 0x0000000080000000, rd0, 0x0000000000000000, 0xFFFFFFFF80000000	1
+asm	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	TEST_FAULT_ALU3       18, sub.st, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000002	1
 asm	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFF80000000	1
 asm	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	TEST_AR_ORRR        3, sub.ut, rd5, 0x0000000000000000, rd6, 0x0000000000000005, rd7, 0x0000000000000003, 0x0000000000000002	1
@@ -4009,7 +4020,8 @@ asm	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	TEST_AR_ORRR       13, sub.
 asm	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	TEST_AR_ORRR       14, sub.ut, rd12, 0x0000000000000000, rd11, 0x000000007FFFFFFF, rd11, 0x000000007FFFFFFF, 0x0000000000000000	1
 asm	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	TEST_AR_ORRR       15, sub.ut, rd5, 0x0000000000000000, rd6, 0x0000000000000032, rd7, 0x000000000000001E, 0x0000000000000014	1
 asm	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	TEST_AR_ORRR       16, sub.ut, rd5, 0x0000000000000000, rd6, 0x0000000000000080, rd7, 0x0000000000000080, 0x0000000000000000	1
-asm	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	TEST_FAULT_ALU3       17, sub.ut, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	TEST_AR_ORRR       17, sub.ut, rd5, 0x0000000000000000, rd6, 0x00000000FFFFFFFF, rd0, 0x0000000000000000, 0x00000000FFFFFFFF	1
+asm	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	TEST_FAULT_ALU3       18, sub.ut, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000002	1
 asm	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	__CHECK_RD   2, rd63, 0x00000000FFFFFFFF	1
 asm	tests/inst/09-arith-logic-wyde/add.sw_orrr_rd.S	TEST_AR_ORRR     10, add.sw, rd5, 0x0000000000000000, rd6, 0x0000000000004000, rd7, 0x0000000000004000, 0xFFFFFFFFFFFF8000	1

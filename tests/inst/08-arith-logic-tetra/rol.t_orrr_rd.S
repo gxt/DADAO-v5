@@ -75,11 +75,14 @@
 	@@ [20] （YAML semantic 并入）rol(…, 35) ⇒ amount 取低 5 位 = 3 ⇒ 0xF56DF77E
 	TEST_AR_ORRR       20, rol.t, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFDEADBEEF, rd7, 0x0000000000000023, 0x00000000F56DF77E
 
+	@@ [21] 孤立 D=rd0：循环量 0 ⇒ 结果 = 源值（只留低 32 位并零扩展）0x00000000DEADBEEF
+	TEST_AR_ORRR       21, rol.t, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFDEADBEEF, rd0, 0x0000000000000000, 0x00000000DEADBEEF
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
-	@@ [21] dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3       21, rol.t, ILLI, rd0, rd6, rd7
+	@@ [22] dst_rd0：目的 rd0 ⇒ ILLI
+	TEST_FAULT_ALU3       22, rol.t, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

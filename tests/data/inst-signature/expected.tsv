@@ -3177,6 +3177,7 @@ tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	14	value	0x0000000000000001	0x0
 tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	15	value	0xfffffffffffffffe	0xFFFFFFFFFFFFFFFE	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S:61
 tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	16	value	0x0000000000000050	0x0000000000000050	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S:64
 tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	17	value	0x0000000000000080	0x0000000000000080	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S:67
+tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S	18	value	0xffffffff80000000	0xFFFFFFFF80000000	tests/inst/08-arith-logic-tetra/add.st_orrr_rd.S:70
 tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	1	value	0x0000000000000003	0x0000000000000003	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S:15
 tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	2	value	0x0000000080000000	0x0000000080000000	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S:22
 tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	3	value	0x0000000000000003	0x0000000000000003	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S:25
@@ -3194,6 +3195,7 @@ tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	14	value	0x0000000000000001	0x0
 tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	15	value	0x00000000fffffffe	0x00000000FFFFFFFE	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S:61
 tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	16	value	0x0000000000000050	0x0000000000000050	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S:64
 tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	17	value	0x0000000000000100	0x0000000000000100	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S:67
+tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S	18	value	0x00000000ffffffff	0x00000000FFFFFFFF	tests/inst/08-arith-logic-tetra/add.ut_orrr_rd.S:70
 tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	1	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S:15
 tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	2	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S:22
 tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	3	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S:25
@@ -3211,6 +3213,7 @@ tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	14	value	0xffffffffffffffff	0xF
 tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	15	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S:61
 tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	16	value	0x0000000000000000	0x0000000000000000	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S:64
 tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	17	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S:67
+tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S	18	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/08-arith-logic-tetra/cmp.st_orrr_rd.S:70
 tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	1	value	0x0000000000000001	0x0000000000000001	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S:15
 tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	2	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S:22
 tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	3	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S:25
@@ -3227,6 +3230,7 @@ tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	13	value	0xffffffffffffffff	0xF
 tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	14	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S:58
 tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	15	value	0x0000000000000000	0x0000000000000000	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S:61
 tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	16	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S:64
+tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S	17	value	0x0000000000000001	0x0000000000000001	tests/inst/08-arith-logic-tetra/cmp.ut_orrr_rd.S:67
 tests/inst/08-arith-logic-tetra/div.st_orrr_rd.S	1	value	0x0000000000000003	0x0000000000000003	tests/inst/08-arith-logic-tetra/div.st_orrr_rd.S:15
 tests/inst/08-arith-logic-tetra/div.st_orrr_rd.S	2	value	0xfffffffffffffffd	0xFFFFFFFFFFFFFFFD	tests/inst/08-arith-logic-tetra/div.st_orrr_rd.S:22
 tests/inst/08-arith-logic-tetra/div.st_orrr_rd.S	3	value	0x0000000000000003	0x0000000000000003	tests/inst/08-arith-logic-tetra/div.st_orrr_rd.S:25
@@ -3283,6 +3287,7 @@ tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	14	value	0x000000000000000f	0x0
 tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	15	value	0x0000000000020001	0x0000000000020001	tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S:61
 tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	16	value	0x00000000000005dc	0x00000000000005DC	tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S:64
 tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	17	value	0x0000000000001000	0x0000000000001000	tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S:67
+tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S	18	value	0x0000000000000000	0x0000000000000000	tests/inst/08-arith-logic-tetra/mul.st_orrr_rd.S:70
 tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	1	value	0x000000000000000f	0x000000000000000F	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S:15
 tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	2	value	0x0000000080000000	0x0000000080000000	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S:22
 tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	3	value	0x000000000000000f	0x000000000000000F	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S:25
@@ -3300,6 +3305,7 @@ tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	14	value	0x000000000000000f	0x0
 tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	15	value	0x0000000000020001	0x0000000000020001	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S:61
 tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	16	value	0x00000000000005dc	0x00000000000005DC	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S:64
 tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	17	value	0x0000000000004000	0x0000000000004000	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S:67
+tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S	18	value	0x0000000000000000	0x0000000000000000	tests/inst/08-arith-logic-tetra/mul.ut_orrr_rd.S:70
 tests/inst/08-arith-logic-tetra/rem.st_orrr_rd.S	1	value	0x0000000000000001	0x0000000000000001	tests/inst/08-arith-logic-tetra/rem.st_orrr_rd.S:15
 tests/inst/08-arith-logic-tetra/rem.st_orrr_rd.S	2	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/08-arith-logic-tetra/rem.st_orrr_rd.S:22
 tests/inst/08-arith-logic-tetra/rem.st_orrr_rd.S	3	value	0x0000000000000001	0x0000000000000001	tests/inst/08-arith-logic-tetra/rem.st_orrr_rd.S:25
@@ -3396,6 +3402,7 @@ tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	17	value	0x00000000bd5b7ddf	0x00
 tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	18	value	0x00000000df77ef56	0x00000000DF77EF56	tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S:70
 tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	19	value	0x00000000ef56df77	0x00000000EF56DF77	tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S:73
 tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	20	value	0x00000000f56df77e	0x00000000F56DF77E	tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S:76
+tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S	21	value	0x00000000deadbeef	0x00000000DEADBEEF	tests/inst/08-arith-logic-tetra/rol.t_orrr_rd.S:79
 tests/inst/08-arith-logic-tetra/shl.t_orri_rd.S	1	value	0x000000003c3c3c3c	0x000000003C3C3C3C	tests/inst/08-arith-logic-tetra/shl.t_orri_rd.S:14
 tests/inst/08-arith-logic-tetra/shl.t_orri_rd.S	2	value	0x0000000080000000	0x0000000080000000	tests/inst/08-arith-logic-tetra/shl.t_orri_rd.S:20
 tests/inst/08-arith-logic-tetra/shl.t_orri_rd.S	3	value	0x000000003c3c3c3c	0x000000003C3C3C3C	tests/inst/08-arith-logic-tetra/shl.t_orri_rd.S:23
@@ -3433,6 +3440,7 @@ tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	17	value	0x0000000080000000	0x00
 tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	18	value	0x0000000090909080	0x0000000090909080	tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S:72
 tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	19	value	0x0000000023456780	0x0000000023456780	tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S:76
 tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	20	value	0x0000000093456780	0x0000000093456780	tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S:80
+tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S	21	value	0x00000000deadbeef	0x00000000DEADBEEF	tests/inst/08-arith-logic-tetra/shl.t_orrr_rd.S:83
 tests/inst/08-arith-logic-tetra/shr.st_orri_rd.S	1	value	0xffffffffc0000000	0xFFFFFFFFC0000000	tests/inst/08-arith-logic-tetra/shr.st_orri_rd.S:14
 tests/inst/08-arith-logic-tetra/shr.st_orri_rd.S	2	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/08-arith-logic-tetra/shr.st_orri_rd.S:20
 tests/inst/08-arith-logic-tetra/shr.st_orri_rd.S	3	value	0xffffffffc0000000	0xFFFFFFFFC0000000	tests/inst/08-arith-logic-tetra/shr.st_orri_rd.S:23
@@ -3472,6 +3480,7 @@ tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	18	value	0xffffffffc0c0c0c0	0xF
 tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	19	value	0xffffffffff030303	0xFFFFFFFFFF030303	tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S:76
 tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	20	value	0xffffffff92345678	0xFFFFFFFF92345678	tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S:80
 tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	21	value	0x0000000001234567	0x0000000001234567	tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S:84
+tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S	22	value	0xffffffff80000000	0xFFFFFFFF80000000	tests/inst/08-arith-logic-tetra/shr.st_orrr_rd.S:87
 tests/inst/08-arith-logic-tetra/shr.ut_orri_rd.S	1	value	0x0000000040000000	0x0000000040000000	tests/inst/08-arith-logic-tetra/shr.ut_orri_rd.S:14
 tests/inst/08-arith-logic-tetra/shr.ut_orri_rd.S	2	value	0x0000000000000001	0x0000000000000001	tests/inst/08-arith-logic-tetra/shr.ut_orri_rd.S:20
 tests/inst/08-arith-logic-tetra/shr.ut_orri_rd.S	3	value	0x0000000040000000	0x0000000040000000	tests/inst/08-arith-logic-tetra/shr.ut_orri_rd.S:23
@@ -3507,6 +3516,7 @@ tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	16	value	0x0000000003c3c3c3	0x0
 tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	17	value	0x0000000000424242	0x0000000000424242	tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S:68
 tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	18	value	0x0000000000000001	0x0000000000000001	tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S:72
 tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	19	value	0x0000000001234567	0x0000000001234567	tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S:76
+tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S	20	value	0x00000000ffffffff	0x00000000FFFFFFFF	tests/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S:79
 tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	1	value	0x0000000000000002	0x0000000000000002	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S:15
 tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	2	value	0xffffffff80000000	0xFFFFFFFF80000000	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S:22
 tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	3	value	0xfffffffffffffffe	0xFFFFFFFFFFFFFFFE	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S:25
@@ -3523,6 +3533,7 @@ tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	13	value	0xfffffffffffffffd	0xF
 tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S:58
 tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	15	value	0x0000000000000014	0x0000000000000014	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S:61
 tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	16	value	0x0000000000000000	0x0000000000000000	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S:64
+tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S	17	value	0xffffffff80000000	0xFFFFFFFF80000000	tests/inst/08-arith-logic-tetra/sub.st_orrr_rd.S:67
 tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	1	value	0x0000000000000002	0x0000000000000002	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S:15
 tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	2	value	0x00000000ffffffff	0x00000000FFFFFFFF	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S:22
 tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	3	value	0x0000000000000002	0x0000000000000002	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S:25
@@ -3539,6 +3550,7 @@ tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	13	value	0x00000000fffffffd	0x0
 tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	14	value	0x0000000000000000	0x0000000000000000	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S:58
 tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	15	value	0x0000000000000014	0x0000000000000014	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S:61
 tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	16	value	0x0000000000000000	0x0000000000000000	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S:64
+tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S	17	value	0x00000000ffffffff	0x00000000FFFFFFFF	tests/inst/08-arith-logic-tetra/sub.ut_orrr_rd.S:67
 tests/inst/09-arith-logic-wyde/add.sw_orrr_rd.S	1	value	0x0000000000000000	0x0000000000000000	tests/inst/09-arith-logic-wyde/add.sw_orrr_rd.S:12
 tests/inst/09-arith-logic-wyde/add.sw_orrr_rd.S	2	value	0x0000000000000050	0x0000000000000050	tests/inst/09-arith-logic-wyde/add.sw_orrr_rd.S:19
 tests/inst/09-arith-logic-wyde/add.sw_orrr_rd.S	3	value	0x0000000000000080	0x0000000000000080	tests/inst/09-arith-logic-wyde/add.sw_orrr_rd.S:26

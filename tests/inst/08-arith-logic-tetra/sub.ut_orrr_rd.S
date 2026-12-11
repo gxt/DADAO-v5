@@ -63,11 +63,14 @@
 	@@ [16] （YAML boundary 并入）0x80 − 0x80 = 0
 	TEST_AR_ORRR       16, sub.ut, rd5, 0x0000000000000000, rd6, 0x0000000000000080, rd7, 0x0000000000000080, 0x0000000000000000
 
+	@@ [17] 孤立 D=rd0：0xFFFFFFFF − 0 = 0xFFFFFFFF ⇒ 零扩展 0x00000000FFFFFFFF
+	TEST_AR_ORRR       17, sub.ut, rd5, 0x0000000000000000, rd6, 0x00000000FFFFFFFF, rd0, 0x0000000000000000, 0x00000000FFFFFFFF
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
-	@@ [17] dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3       17, sub.ut, ILLI, rd0, rd6, rd7
+	@@ [18] dst_rd0：目的 rd0 ⇒ ILLI
+	TEST_FAULT_ALU3       18, sub.ut, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS
