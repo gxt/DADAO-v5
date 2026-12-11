@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m21-testcases-012 | 8–12 h | fuzz trap-mode（六类异常定向 + 异常后继续） |
 | m21-testcases-013 | 3–4 h | fuzz 覆盖/收敛报表（每 op/每规则/收缩长度） |
 | m21-testcases-014 | 3–4 h | fuzz gem5 腿（IDL↔gem5） |
 | m21-testcases-015 | 4–6 h | fuzz RTL 腿（IDL↔RTL） |
@@ -32,6 +31,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-testcases-012 | 2026-12-11 23:37 | 8–12 h | fuzz trap-mode（六类异常定向 + 异常后继续） |
 | m21-chipyard-035 | 2026-12-11 23:06 | 6–8 h | wuqing cfx/例外判权移出 ID 的 CE：不动拍数 |
 
 ## 已验证
