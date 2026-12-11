@@ -93,8 +93,8 @@ f129f4b9f3aa47b3c5f5163e72e7d04ddb187ded1ccc3ab388a563d7ed82996d  tests/inst/04-
 29cc3bcf85bfd582cdbbe880be7dc2644249527872c6601ba17874ef893a81dc  tests/inst/04-arith-logic-octa/ext.uo_orrr_rd.S
 45ba70cf385cf596aeb8aebe9e41bbee48b21267719a3657cd0a7fec606facf4  tests/inst/04-arith-logic-octa/mul.so_rrrr_rd.S
 cf4605eb76be4c9cf85c8428fcf33b4255c841c96ce6da401be50e2d4f02ba4d  tests/inst/04-arith-logic-octa/mul.uo_rrrr_rd.S
-2ede17c8c66c8338c15182092671433c5ab17df55e4f6ab1708fd4718badd0da  tests/inst/04-arith-logic-octa/or.o_orrr_rd.S
-21c17bcd68a6393408ea08011810edda97bb4be47b24af7b7ccb33aa0f046312  tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S
+2e919eeb1651b68d9653b0c5eb2e8cbf8afbe7c2f62ff7175989c0c19ca98993  tests/inst/04-arith-logic-octa/or.o_orrr_rd.S
+ff10647d0c00af10450e35e317942f7e458b4de9b64a78f0a3e79dcdfc81c4c6  tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S
 1e97a5185d80a8f32cfc5c0000ded0b35e4adc3dd0e671b4c71ec85f5e0fe34d  tests/inst/04-arith-logic-octa/rem.uo_orrr_rd.S
 6ed721283a41074880c8d878934672f9217c57d99a838d428f14f4222be64f6e  tests/inst/04-arith-logic-octa/rev.o_orri_rd.S
 d73a5340acdc99f4586a845283464a18104216c38fd76b9b8b40d0fa7f72c39b  tests/inst/04-arith-logic-octa/rol.o_orri_rd.S

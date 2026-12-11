@@ -1891,7 +1891,8 @@ asm	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	TEST_AR_ORRR        11, or.o, 
 asm	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	TEST_AR_ORRR        12, or.o, rd9, 0xAAAAAAAAAAAAAAAA, rd9, 0xAAAAAAAAAAAAAAAA, rd10, 0xFFFFFFFF00000000, 0xFFFFFFFFAAAAAAAA	1
 asm	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	TEST_AR_ORRR        13, or.o, rd9, 0xFFFFFFFF00000000, rd10, 0xAAAAAAAAAAAAAAAA, rd9, 0xFFFFFFFF00000000, 0xFFFFFFFFAAAAAAAA	1
 asm	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	TEST_AR_ORRR        14, or.o, rd9, 0x0000000000000000, rd11, 0xF0F0F0F0F0F0F0F0, rd11, 0xF0F0F0F0F0F0F0F0, 0xF0F0F0F0F0F0F0F0	1
-asm	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	TEST_FAULT_ALU3     15, or.o, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	TEST_AR_ORRR        15, or.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDEF, rd0, 0x0000000000000000, 0x0123456789ABCDEF	1
+asm	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	TEST_FAULT_ALU3     16, or.o, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	__CHECK_RD   1, rd5, 0xFFFFFFFFAAAAAAAA	1
 asm	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	TEST_AR_ORRR         3, rem.so, rd5, 0x0000000000000000, rd6, 0x0000000000000064, rd7, 0x0000000000000007, 0x0000000000000002	1
@@ -1910,7 +1911,8 @@ asm	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	TEST_AR_ORRR        15, rem.
 asm	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	TEST_AR_ORRR        16, rem.so, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFFFFFFFF9, rd7, 0x0000000000000002, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	TEST_AR_ORRR        17, rem.so, rd5, 0x0000000000000000, rd6, 0x8000000000000000, rd7, 0x0000000000000003, 0xFFFFFFFFFFFFFFFE	1
 asm	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	TEST_AR_ORRR        18, rem.so, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000064, rd7, 0x0000000000000000, 0x0000000000000064	1
-asm	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	TEST_FAULT_ALU3     19, rem.so, ILLI, rd0, rd6, rd7	1
+asm	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	TEST_AR_ORRR        19, rem.so, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000064, rd0, 0x0000000000000000, 0x0000000000000064	1
+asm	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	TEST_FAULT_ALU3     20, rem.so, ILLI, rd0, rd6, rd7	1
 asm	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	__CHECK_RD   1, rd5, 0x0000000000000002	1
 asm	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	__CHECK_RD   2, rd63, 0x0000000000000000	1
 asm	tests/inst/04-arith-logic-octa/rem.uo_orrr_rd.S	TEST_AR_ORRR         3, rem.uo, rd5, 0x0000000000000000, rd6, 0x0000000000000064, rd7, 0x0000000000000007, 0x0000000000000002	1

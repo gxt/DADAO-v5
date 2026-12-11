@@ -1610,6 +1610,7 @@ tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	11	value	0xffffffffffffffff	0xFFFF
 tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	12	value	0xffffffffaaaaaaaa	0xFFFFFFFFAAAAAAAA	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S:55
 tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	13	value	0xffffffffaaaaaaaa	0xFFFFFFFFAAAAAAAA	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S:58
 tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	14	value	0xf0f0f0f0f0f0f0f0	0xF0F0F0F0F0F0F0F0	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S:61
+tests/inst/04-arith-logic-octa/or.o_orrr_rd.S	15	value	0x0123456789abcdef	0x0123456789ABCDEF	tests/inst/04-arith-logic-octa/or.o_orrr_rd.S:64
 tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	1	value	0x0000000000000002	0x0000000000000002	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S:17
 tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	2	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S:25
 tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	3	value	0x0000000000000002	0x0000000000000002	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S:28
@@ -1628,6 +1629,7 @@ tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	15	value	0x0000000000000000	0x00
 tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	16	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S:68
 tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	17	value	0xfffffffffffffffe	0xFFFFFFFFFFFFFFFE	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S:71
 tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	18	value	0x0000000000000064	0x0000000000000064	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S:74
+tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S	19	value	0x0000000000000064	0x0000000000000064	tests/inst/04-arith-logic-octa/rem.so_orrr_rd.S:77
 tests/inst/04-arith-logic-octa/rem.uo_orrr_rd.S	1	value	0x0000000000000002	0x0000000000000002	tests/inst/04-arith-logic-octa/rem.uo_orrr_rd.S:17
 tests/inst/04-arith-logic-octa/rem.uo_orrr_rd.S	2	value	0x0000000000000000	0x0000000000000000	tests/inst/04-arith-logic-octa/rem.uo_orrr_rd.S:25
 tests/inst/04-arith-logic-octa/rem.uo_orrr_rd.S	3	value	0x0000000000000002	0x0000000000000002	tests/inst/04-arith-logic-octa/rem.uo_orrr_rd.S:28
