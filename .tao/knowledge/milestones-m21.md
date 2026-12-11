@@ -21,6 +21,9 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-035 | 6–8 h | wuqing cfx/例外判权移出 ID 的 CE（借 wuming 020/021）：不动拍数 |
+| m21-chipyard-036 | 16–24 h | wuqing ID 译码/操作数选择第二拍（`idSecondCycle`）：全族 +1 并重标 |
+| m21-chipyard-037 | 4–8 h | wuqing WB 入队先做扇出/放置 A/B（借 wuming 010 负结论），再决定结构 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
