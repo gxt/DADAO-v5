@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..498901a
+index 0000000..8bb6eaa
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,8658 @@
+@@ -0,0 +1,8677 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -5878,6 +5878,27 @@ index 0000000..498901a
 +    tc->halt();
 +}
 +
++/** Hand a process's whole address space back to the SE pool.
++ *
++ * Linux drops the mm when the last thread exits and when execve replaces the
++ * image; the Process object itself may live on as a zombie, but its frames
++ * must not.  clone(CLONE_VM) siblings share the page table, so those frames
++ * belong to the process that stays alive -- free only when no live process
++ * shares this table. */
++static void
++releaseAddressSpace(DadaoISA::Process *process)
++{
++    for (const auto *other : liveProcesses) {
++        if (other != process && other->pTable == process->pTable)
++            return;
++    }
++    std::vector<std::pair<Addr, Addr>> maps;
++    process->pTable->getMappings(&maps);
++    const Addr page = process->pTable->pageSize();
++    for (const auto &m : maps)
++        process->deallocateMem(m.first, page);
++}
++
 +void
 +doExit(ThreadContext *tc, DadaoISA::Process *process, int status, int sig,
 +       bool group)
@@ -5899,23 +5920,7 @@ index 0000000..498901a
 +    // Process object stays for wait(2), but the frames have to go back to the
 +    // SE pool: a fork-heavy guest (lemon runs 260 children) otherwise leaks
 +    // every child's frames and the simulator dies with "Out of memory".
-+    // clone(CLONE_VM) siblings share the page table, so those frames belong to
-+    // the process that stays alive -- free only when no live process shares
-+    // this table.
-+    bool sharedPT = false;
-+    for (const auto *other : liveProcesses) {
-+        if (other != process && other->pTable == process->pTable) {
-+            sharedPT = true;
-+            break;
-+        }
-+    }
-+    if (!sharedPT) {
-+        std::vector<std::pair<Addr, Addr>> maps;
-+        process->pTable->getMappings(&maps);
-+        const Addr page = process->pTable->pageSize();
-+        for (const auto &m : maps)
-+            process->deallocateMem(m.first, page);
-+    }
++    releaseAddressSpace(process);
 +
 +    // A clone(CLONE_VFORK) parent is asleep until this child execs or dies.
 +    for (ContextID ctx : process->vforkContexts) {
@@ -6685,6 +6690,14 @@ index 0000000..498901a
 +                  ctc->contextId()) != owner->contextIds.end())
 +        owner->revokeThreadContext(ctc->contextId());
 +
++    // A fork child gets its first ThreadContext activation inside
++    // initState(), before doClone() has written the child's PC.  An in-order
++    // CPU (Minor) that fetches immediately would latch that stale PC (the
++    // fresh context's 0) and take a page fault before the real PC lands.
++    // Mark it as a clone so Minor defers the wakeup to a clock-edge event,
++    // exactly as gem5's generic clone() does (ThreadContext::useForClone).
++    ctc->setUseForClone(true);
++    child->useForClone = true;
 +    child->initState();
 +    process->clone(tc, ctc, child, flags);
 +
@@ -6913,6 +6926,12 @@ index 0000000..498901a
 +        result = static_cast<RegVal>(-ENOEXEC);
 +        return;
 +    }
++
++    // execve(2) replaces the image: the old address space is gone, so its
++    // frames go back to the pool now.  Without this a fork+exec loop leaks
++    // one whole address space per exec (the child's copy is never reaped --
++    // the *new* image's frames are what exit releases).
++    releaseAddressSpace(process);
 +
 +    newProcess->fds = process->fds;
 +    for (int i = 0; i < newProcess->fds->getSize(); ++i) {

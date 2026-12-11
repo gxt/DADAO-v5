@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..a773a26
+index 0000000..1b30701
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1855 @@
+@@ -0,0 +1,1872 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -1030,6 +1030,23 @@ index 0000000..a773a26
 +    size(4);
 +    if (decoded.ok()) {
 +        semihostTrap = std::string_view(decoded.entry->id) == "trap_ciii_cfx";
++        if (semihostTrap) {
++            // `trap cfx_umon, 0` is the SE syscall entry (contract-syscall).
++            // Like RISC-V's ecall (IsSerializeAfter, IsNonSpeculative), it is
++            // an execution boundary: an in-order CPU must not fetch or
++            // commit anything past it until the trap completes, or a syscall
++            // that halts the process (exit_group) can leave speculative
++            // fetches running against a page table that exit already handed
++            // back to the SE pool (zeroed/reused frames -> ILLI panic).
++            uint64_t cfxha = 0, immu18 = 0;
++            const bool known =
++                exec::fieldValue(decoded, "cfxha", cfxha) &&
++                exec::fieldValue(decoded, "immu18", immu18);
++            if (known && cfxha == 0 && immu18 == 0) {
++                flags[IsSerializeAfter] = true;
++                flags[IsNonSpeculative] = true;
++            }
++        }
 +        const bool fp = std::string(decoded.entry->scope) == "fp";
 +        flags[IsInteger] = !fp;
 +        flags[IsFloating] = fp;

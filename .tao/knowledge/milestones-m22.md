@@ -35,13 +35,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-gem5-002 | 2026-12-11 11:07 | 8–16 h | fork/exec 地址空间 COW/分池：vfork 默认 256MiB 不再 OOM |
 | m22-fpga-002 | 2026-12-10 22:34 | 16–24 h | Vast DDR3/MIG（Rocket 同构）：MIG 32 位/4:1/800MT/s、ui_clk 200M、SmartConnect、板上自检+pmem DMA |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-gem5-002 | 2026-12-11 13:40 | SE fork/exec 内存模型：vfork 85s OOM → 2s；execmem 8 轮；331/0 |
 | m22-gem5-001 | 2026-12-11 11:05 | SE ppoll/pselect6 + linkat：libc 330/0；三引擎探针 31 行一致 |
 | m22-chipyard-002 | 2026-12-10 22:33 | Vast ExtMem+SimDRAM：MEM_AXI4/TLToAXI4、+loadmem_be 大端装载、PA 越界拒绝；Tiny 不变 |
 | m22-infra-001 | 2026-12-10 20:42 | fesvr 独立补丁树：自建 libfesvr 大端（dual-endian + EM_DADAO），真实二进制绑自建库；Tiny 不变 |
