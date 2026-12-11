@@ -51,7 +51,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 OUT_PATH = os.path.join(REPO_ROOT, "contracts", "opcodes.yaml")
 
 sys.path.insert(0, REPO_ROOT)
-from tools.llvm.gen_asm_list import classify, CLASS_TO_SPEC  # noqa: E402  (册归属单一真源)
+from toolchain.tools.llvm.gen_asm_list import classify, CLASS_TO_SPEC  # noqa: E402  (册归属单一真源)
 from tools.spec.cfx_allocation import allocated_expr, load_allocated  # noqa: E402  (cfxha 分配单一真源)
 
 

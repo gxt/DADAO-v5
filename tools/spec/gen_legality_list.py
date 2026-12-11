@@ -26,7 +26,7 @@ import yaml
 # DRY: reuse classification logic from gen_asm_list
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.llvm.gen_asm_list import classify, SECTION_ORDER, CLASS_TO_SPEC
+from toolchain.tools.llvm.gen_asm_list import classify, SECTION_ORDER, CLASS_TO_SPEC
 from tools.spec.cfx_allocation import load_allocated, reserved_text
 
 OPCODES = ROOT / "contracts/opcodes.yaml"
