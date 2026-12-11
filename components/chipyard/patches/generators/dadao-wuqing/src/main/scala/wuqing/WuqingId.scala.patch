@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 new file mode 100644
-index 0000000..e2b6728
+index 0000000..0ebb67b
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
-@@ -0,0 +1,273 @@
+@@ -0,0 +1,353 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` decode stage: ID (m21-chipyard-028),
@@ -23,9 +23,16 @@ index 0000000..e2b6728
 +//   4. hand the control package plus the operand values to EX.
 +//
 +// A third source (`cs.*`, FMA — over the 2R budget) is read in a second cycle
-+// (§5.1): the instruction takes one extra ID cycle, no pipeline replay.  This
-+// is the functional two-cycle operand read, not the timing `idSecondCycle`
-+// switch of §6.2, which stays 0 for this task (T1).
++// (§5.1): the instruction takes one extra ID cycle, no pipeline replay.
++//
++// `idSecondCycle` (m21-chipyard-036, §6.2/§6.3): when set, ID is split into two
++// register stages — ID1 decodes / assembles the immediate into the `d1*`
++// register, ID2 reads the operands, applies the WB->ID bypass and checks the
++// scoreboard.  This puts `ibuf/head -> decode` and `decode -> operand-select
++// -> srcA` in separate cycles; every instruction gains one pipeline cycle
++// (and `second` still adds the third-source cycle on top).  The switch stays
++// a parameter so the single-cycle mode remains buildable for the timing A/B
++// (`m21-chipyard-036` evidence).
 +//
 +// `rb0` must be the instruction's own IP, not the live fetch cursor: the IP is
 +// carried by the pipeline (W5) and arrives with the IBuf entry.  Reading the
@@ -117,18 +124,36 @@ index 0000000..e2b6728
 +class WuqingId(params: WuqingParams) extends Module {
 +  val io = IO(new WuqingIdIO)
 +
++  val split = params.idSecondCycle
++
 +  val rf = Module(new WuqingRegFile)
 +  rf.io.wEn := io.wbEn
 +  rf.io.wGrp := io.wbGrp
 +  rf.io.wIdx := io.wbIdx
 +  rf.io.wData := io.wbData
 +
++  // ---- ID1 (decode) -------------------------------------------------------
++  // Decode and immediate assembly are the `ibuf/head -> d1*` cone of the
++  // second-cycle split (§6.2); they feed registers only.
 +  val dec = WuqingDecode(io.inInst)
 +  val immNow = WuqingDecode.imm(io.inInst, dec)
 +
-+  // ---- two-cycle third source --------------------------------------------
++  // ---- ID second-cycle register (`idSecondCycle`, m21-chipyard-036) ------
++  // ID1 -> ID2: decoded control package, immediate, IP and the fetch-side
++  // exception candidate.  In single-cycle mode these registers are unused.
++  val d1Valid = RegInit(false.B)
++  val d1Ctrl = RegInit(0.U.asTypeOf(new WuqingCtrl))
++  val d1Ip = RegInit(0.U(64.W))
++  val d1Inst = RegInit(0.U(32.W))
++  val d1Imm = RegInit(0.U(64.W))
++  val d1Exc = RegInit(0.U(16.W))
++
++  // ---- operand-read phase state (both modes) ------------------------------
++  // `second` is the functional third-source phase (`cs.*` / FMA, §5.1): the
++  // value/control captured in phase 0 is replayed on the next cycle with the
++  // third source on read port 0.  With `idSecondCycle` it lives inside ID2.
 +  val second = RegInit(false.B)
-+  val ctrlReg = Reg(new WuqingCtrl)
++  val ctrlReg = RegInit(0.U.asTypeOf(new WuqingCtrl))
 +  val ipReg = RegInit(0.U(64.W))
 +  val instReg = RegInit(0.U(32.W))
 +  val immReg = RegInit(0.U(64.W))
@@ -138,22 +163,25 @@ index 0000000..e2b6728
 +  val dstOldReg = RegInit(0.U(64.W))
 +
 +  // ---- read port wiring ---------------------------------------------------
-+  // Phase 0: srcA on port 0, srcB on port 1.  Phase 1: srcC on port 0.
++  // Phase 0: srcA on port 0, srcB on port 1.  Phase 1: srcC on port 0.  In
++  // second-cycle mode both phases operate on the ID2 register (`d1Ctrl`);
++  // in single-cycle mode the phase-0 view is the live decode.
 +  def bankIdx(grp: UInt, srcGrp: UInt, srcIdx: UInt): UInt =
 +    Mux(srcGrp === grp, srcIdx, 0.U)
-+  val cSel = Mux(second, ctrlReg, dec)
++  val cSel = if (split) d1Ctrl else Mux(second, ctrlReg, dec)
++  val ipNow = if (split) d1Ip else Mux(second, ipReg, io.inIp)
 +  val rdR0 = Mux(second, bankIdx(WuqingRegGrp.RD.U, cSel.srcCGrp, cSel.srcCIdx),
-+                          bankIdx(WuqingRegGrp.RD.U, dec.srcAGrp, dec.srcAIdx))
++                          bankIdx(WuqingRegGrp.RD.U, cSel.srcAGrp, cSel.srcAIdx))
 +  val rdR1 = Mux(second, 0.U,
-+                          bankIdx(WuqingRegGrp.RD.U, dec.srcBGrp, dec.srcBIdx))
++                          bankIdx(WuqingRegGrp.RD.U, cSel.srcBGrp, cSel.srcBIdx))
 +  val rbR0 = Mux(second, bankIdx(WuqingRegGrp.RB.U, cSel.srcCGrp, cSel.srcCIdx),
-+                          bankIdx(WuqingRegGrp.RB.U, dec.srcAGrp, dec.srcAIdx))
++                          bankIdx(WuqingRegGrp.RB.U, cSel.srcAGrp, cSel.srcAIdx))
 +  val rbR1 = Mux(second, 0.U,
-+                          bankIdx(WuqingRegGrp.RB.U, dec.srcBGrp, dec.srcBIdx))
++                          bankIdx(WuqingRegGrp.RB.U, cSel.srcBGrp, cSel.srcBIdx))
 +  val rfR0 = Mux(second, bankIdx(WuqingRegGrp.RF.U, cSel.srcCGrp, cSel.srcCIdx),
-+                          bankIdx(WuqingRegGrp.RF.U, dec.srcAGrp, dec.srcAIdx))
++                          bankIdx(WuqingRegGrp.RF.U, cSel.srcAGrp, cSel.srcAIdx))
 +  val rfR1 = Mux(second, 0.U,
-+                          bankIdx(WuqingRegGrp.RF.U, dec.srcBGrp, dec.srcBIdx))
++                          bankIdx(WuqingRegGrp.RF.U, cSel.srcBGrp, cSel.srcBIdx))
 +  rf.io.rdR0Idx := rdR0
 +  rf.io.rdR1Idx := rdR1
 +  rf.io.rbR0Idx := rbR0
@@ -162,8 +190,8 @@ index 0000000..e2b6728
 +  rf.io.rfR1Idx := rfR1
 +  rf.io.xGrp := io.auxGrp
 +  rf.io.xIdx := io.auxIdx
-+  rf.io.zGrp := dec.dst0Grp
-+  rf.io.zIdx := dec.dst0
++  rf.io.zGrp := cSel.dst0Grp
++  rf.io.zIdx := cSel.dst0
 +  io.auxRaIdx := io.auxIdx
 +  // `rf0` is the FCSR, not the array slot: a narrow `ld.t`/`ldm.t` merge keeps
 +  // the rounding mode and the quiet-NaN fields (`spec/SimRISC-00 §2.3.1`).
@@ -171,7 +199,7 @@ index 0000000..e2b6728
 +    Mux(io.auxGrp === WuqingRegGrp.RF.U && io.auxIdx === 0.U,
 +      io.fcsr, rf.io.xData))
 +  io.raRIdx := Mux(second, bankIdx(WuqingRegGrp.RA.U, cSel.srcCGrp, cSel.srcCIdx),
-+                            bankIdx(WuqingRegGrp.RA.U, dec.srcAGrp, dec.srcAIdx))
++                            bankIdx(WuqingRegGrp.RA.U, cSel.srcAGrp, cSel.srcAIdx))
 +
 +  /** Architectural read value of one source (special 0-registers and the
 +    * WB->ID bypass). */
@@ -196,78 +224,130 @@ index 0000000..e2b6728
 +      WuqingRegGrp.RA.U -> io.raRData,
 +      WuqingRegGrp.RF.U -> rf0))
 +
-+  val rawA = rawOf(dec.srcAGrp, rf.io.rdR0Data, rf.io.rbR0Data, rf.io.rfR0Data)
-+  val rawB = rawOf(dec.srcBGrp, rf.io.rdR1Data, rf.io.rbR1Data, rf.io.rfR1Data)
-+  val valA = readValue(dec.srcAGrp, dec.srcAIdx, io.inIp, rawA)
-+  val valB = readValue(dec.srcBGrp, dec.srcBIdx, io.inIp, rawB)
++  val rawA = rawOf(cSel.srcAGrp, rf.io.rdR0Data, rf.io.rbR0Data, rf.io.rfR0Data)
++  val rawB = rawOf(cSel.srcBGrp, rf.io.rdR1Data, rf.io.rbR1Data, rf.io.rfR1Data)
++  val valA = readValue(cSel.srcAGrp, cSel.srcAIdx, ipNow, rawA)
++  val valB = readValue(cSel.srcBGrp, cSel.srcBIdx, ipNow, rawB)
 +  val rawC = rawOf(cSel.srcCGrp, rf.io.rdR0Data, rf.io.rbR0Data, rf.io.rfR0Data)
-+  val valC = readValue(cSel.srcCGrp, cSel.srcCIdx, ipReg, rawC)
-+  val rawDst = Mux(dec.dst0Grp === WuqingRegGrp.RA.U, 0.U(64.W), rf.io.zData)
-+  val dstOld = readValue(dec.dst0Grp, dec.dst0, io.inIp, rawDst)
++  val valC = readValue(cSel.srcCGrp, cSel.srcCIdx, ipNow, rawC)
++  val rawDst = Mux(cSel.dst0Grp === WuqingRegGrp.RA.U, 0.U(64.W), rf.io.zData)
++  val dstOld = readValue(cSel.dst0Grp, cSel.dst0, ipNow, rawDst)
 +
 +  // ---- scoreboard query + bypass -----------------------------------------
-+  val ipNow = Mux(second, ipReg, io.inIp)
 +  def wbHit(grp: UInt, idx: UInt): Bool =
 +    io.wbEn && io.wbGrp === grp && io.wbIdx === idx
-+  val busyA = io.sbBusy(0) && !wbHit(dec.srcAGrp, dec.srcAIdx)
-+  val busyB = io.sbBusy(1) && !wbHit(dec.srcBGrp, dec.srcBIdx)
++  val busyA = io.sbBusy(0) && !wbHit(cSel.srcAGrp, cSel.srcAIdx)
++  val busyB = io.sbBusy(1) && !wbHit(cSel.srcBGrp, cSel.srcBIdx)
 +  val busyC = cSel.useSrcC && io.sbBusy(2) && !wbHit(cSel.srcCGrp, cSel.srcCIdx)
 +  // `add.si`/`aip.si` read their own old destination through the auxiliary
 +  // port; the table encodes that operand as absent, so the third query slot
 +  // carries the destination here.  This keeps a plain ADD/AIP from sampling a
 +  // stale old value while a multi-cycle writer still owns the register.
-+  val rmwDest = (dec.alu === WuqingAlu.ADD.U && dec.immKind === WuqingImm.IMMS18.U) ||
-+    (dec.alu === WuqingAlu.AIP.U)
++  val rmwDest = (cSel.alu === WuqingAlu.ADD.U && cSel.immKind === WuqingImm.IMMS18.U) ||
++    (cSel.alu === WuqingAlu.AIP.U)
 +  val busyDst = rmwDest && io.sbBusy(2) &&
-+    !wbHit(dec.dst0Grp, dec.dst0)
-+  io.sbQ0Grp := Mux(second, ctrlReg.srcCGrp, dec.srcAGrp)
-+  io.sbQ0Idx := Mux(second, ctrlReg.srcCIdx, dec.srcAIdx)
-+  io.sbQ1Grp := dec.srcBGrp
-+  io.sbQ1Idx := dec.srcBIdx
-+  io.sbQ2Grp := Mux(rmwDest && !second, dec.dst0Grp,
-+    Mux(second, ctrlReg.srcCGrp, dec.srcCGrp))
-+  io.sbQ2Idx := Mux(rmwDest && !second, dec.dst0,
-+    Mux(second, ctrlReg.srcCIdx, dec.srcCIdx))
++    !wbHit(cSel.dst0Grp, cSel.dst0)
++  io.sbQ0Grp := Mux(second, cSel.srcCGrp, cSel.srcAGrp)
++  io.sbQ0Idx := Mux(second, cSel.srcCIdx, cSel.srcAIdx)
++  io.sbQ1Grp := cSel.srcBGrp
++  io.sbQ1Idx := cSel.srcBIdx
++  io.sbQ2Grp := Mux(rmwDest && !second, cSel.dst0Grp,
++    Mux(second, cSel.srcCGrp, cSel.srcCGrp))
++  io.sbQ2Idx := Mux(rmwDest && !second, cSel.dst0,
++    Mux(second, cSel.srcCIdx, cSel.srcCIdx))
 +  io.stall := busyA || busyB || busyC || busyDst
 +  io.secondCycle := second
 +
-+  // ---- issue --------------------------------------------------------------
-+  // Phase 0 accepts only if this instruction issues this cycle (no third
-+  // source) and EX takes it; a third-source instruction accepts and spends
-+  // the next cycle in phase 1.
-+  val issue0 = io.inValid && io.inReady && !dec.useSrcC
-+  io.inReady := !second && !io.stall && (io.outReady || dec.useSrcC) &&
-+    !(dec.cfx === WuqingCfx.CFX2RD.U && io.cfxPortBusy)
-+  io.outValid := issue0 || second
-+  io.outCtrl := Mux(second, ctrlReg, dec)
-+  io.outIp := ipNow
-+  io.outInst := Mux(second, instReg, io.inInst)
++  // ---- output muxes -------------------------------------------------------
 +  // `cfx2rd` has no register source: the Gewu combination read drives srcA
 +  // (ADR-0053 D3; the EX task consumes it and writes `rd` at WB).
-+  val cfxIsRead = Mux(second, ctrlReg.cfx === WuqingCfx.CFX2RD.U,
-+                              dec.cfx === WuqingCfx.CFX2RD.U)
++  val cfxIsRead = cSel.cfx === WuqingCfx.CFX2RD.U
++  io.outCtrl := cSel
++  io.outIp := ipNow
++  io.outInst := (if (split) d1Inst else Mux(second, instReg, io.inInst))
 +  io.outSrcA := Mux(cfxIsRead, io.cfxRdata, Mux(second, valAReg, valA))
 +  io.outSrcB := Mux(second, valBReg, valB)
 +  io.outSrcC := Mux(second, valC, 0.U)
-+  io.outImm := Mux(second, immReg, immNow)
++  io.outImm := (if (split) d1Imm else Mux(second, immReg, immNow))
 +  io.outDstOld := Mux(second, dstOldReg, dstOld)
-+  io.outExcPre := Mux(second, excReg, io.inExc)
++  io.outExcPre := (if (split) d1Exc else Mux(second, excReg, io.inExc))
 +
-+  when(io.inValid && io.inReady && !second) {
-+    ctrlReg := dec
-+    ipReg := io.inIp
-+    instReg := io.inInst
-+    immReg := immNow
-+    valAReg := valA
-+    valBReg := valB
-+    dstOldReg := dstOld
-+    excReg := io.inExc
-+    second := dec.useSrcC
-+  }.elsewhen(second && io.outReady) {
-+    second := false.B
-+  }
-+  when(io.flush) {
-+    second := false.B
++  // ---- issue / valid ------------------------------------------------------
++  if (split) {
++    // ID2 is occupied by `d1Valid`; it advances when the instruction issues.
++    // A third-source instruction spends phase 0 capturing A/B (no output) and
++    // only phase 1 can issue.  ID1 may accept a new instruction in the cycle
++    // ID2 issues a non-third-source instruction (classic two-stage pipe).
++    val cfxHold = d1Valid && !second &&
++      (d1Ctrl.cfx === WuqingCfx.CFX2RD.U) && io.cfxPortBusy
++    val busySet0 = busyA || busyB || busyDst || busyC
++    val phase0Taken = d1Valid && !second && !busySet0 && !cfxHold
++    val phase1Taken = d1Valid && second && !busyC
++    io.inReady := !second && !cfxHold && !(d1Valid && busySet0) &&
++      (!d1Valid || (!d1Ctrl.useSrcC && io.outReady))
++    io.outValid := phase0Taken && !d1Ctrl.useSrcC || phase1Taken
++
++    // ---- ID2 advance: capture the third-source phase, then consume --------
++    when(phase0Taken && d1Ctrl.useSrcC) {
++      valAReg := valA
++      valBReg := valB
++      dstOldReg := dstOld
++      second := true.B
++    }.elsewhen(phase1Taken && io.outReady) {
++      second := false.B
++      d1Valid := false.B
++    }.elsewhen(phase0Taken && !d1Ctrl.useSrcC && io.outReady) {
++      d1Valid := false.B
++    }
++    // ---- ID1 -> ID2 register ---------------------------------------------
++    when(io.inValid && io.inReady) {
++      d1Valid := true.B
++      d1Ctrl := dec
++      d1Ip := io.inIp
++      d1Inst := io.inInst
++      d1Imm := immNow
++      d1Exc := io.inExc
++    }
++    when(io.flush) {
++      d1Valid := false.B
++      second := false.B
++    }
++    // Single-cycle registers are unused in this mode; tie them off so the
++    // register is driven (dead-code eliminated).
++    ctrlReg := 0.U.asTypeOf(new WuqingCtrl)
++    ipReg := 0.U
++    instReg := 0.U
++    immReg := 0.U
++    excReg := 0.U
++  } else {
++    // ---- single-cycle ID (m21-chipyard-028 .. 035, timing A/B baseline) --
++    val issue0 = io.inValid && io.inReady && !dec.useSrcC
++    io.inReady := !second && !io.stall && (io.outReady || dec.useSrcC) &&
++      !(dec.cfx === WuqingCfx.CFX2RD.U && io.cfxPortBusy)
++    io.outValid := issue0 || second
++    when(io.inValid && io.inReady && !second) {
++      ctrlReg := dec
++      ipReg := io.inIp
++      instReg := io.inInst
++      immReg := immNow
++      valAReg := valA
++      valBReg := valB
++      dstOldReg := dstOld
++      excReg := io.inExc
++      second := dec.useSrcC
++    }.elsewhen(second && io.outReady) {
++      second := false.B
++    }
++    when(io.flush) {
++      second := false.B
++    }
++    // Two-stage registers are unused in this mode; tie them off.
++    d1Valid := false.B
++    d1Ctrl := 0.U.asTypeOf(new WuqingCtrl)
++    d1Ip := 0.U
++    d1Inst := 0.U
++    d1Imm := 0.U
++    d1Exc := 0.U
 +  }
 +
 +  // ---- cfx read address (`cfx2rd` / `cfx2rc` / `trap` / `escape`) ---------

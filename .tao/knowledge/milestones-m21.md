@@ -28,12 +28,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-chipyard-036 | 2026-12-12 02:24 | 16–24 h | wuqing ID 译码/操作数选择第二拍（`idSecondCycle`）：全族 +1 并重标 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-036 | 2026-12-12 05:46 | ID 第二拍：275 全 +1；WNS −3.729；g6 消失、新 worst mdu/fpSlow |
 | m21-chipyard-035 | 2026-12-12 02:22 | mcFlush 误挂接受门修复：100M −4.189→−3.656；ras→ntag 9.841 |
 | m21-testcases-015 | 2026-12-12 02:18 | fuzz RTL 腿：30/30；两条 known-diff 窄口径 |
 | m21-testcases-014 | 2026-12-12 01:35 | fuzz gem5 腿：50/50；known-diff 复用；timing CPU |

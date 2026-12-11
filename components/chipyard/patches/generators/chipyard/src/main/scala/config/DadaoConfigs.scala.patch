@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..618b85e
+index 0000000..03a2e78
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,637 @@
+@@ -0,0 +1,640 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -617,6 +617,9 @@ index 0000000..618b85e
 +      (WumingTinyAddressMap.hmonBase, WumingTinyAddressMap.hmonSize))),
 +    semiMailbox = Some((WumingTinyAddressMap.sramBase + 0x110,
 +                       WumingTinyAddressMap.sramBase + 0x118)),
++    // m21-chipyard-036: split ID decode and operand selection into two
++    // register stages (the 100 MHz `ibuf/head -> srcA` cone of §6.3).
++    idSecondCycle = true,
 +    traceField = traceField)) ++
 +  new chipyard.config.AbstractConfig)
 +

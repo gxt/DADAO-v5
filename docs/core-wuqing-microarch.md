@@ -49,6 +49,7 @@
 | `fmaLatency` | 13 | FP FMA（同源 S16） |
 | `cfxLatency` | 3 | `cfx2rd`/`cfx2rc`（同源 S17） |
 | `ldLatency` | 8 | 单次访存指令标定上界（同源 S12） |
+| `idSecondCycle` | false（Tiny 置 true） | ID 译码/操作数读切两拍（§6.2；`m21-chipyard-036` 起 Tiny 启用；`false` 保留单拍模式供时序 A/B） |
 
 ## 2. 逐级划分
 
@@ -193,7 +194,7 @@
 
 ### 5.4 控制转移与冲刷（BP off）
 
-- 每条控制转移在 **EX** 解析（`ret` 走 MemRAS 时目标在 MEM 得出，+1 拍），重定向冲刷 F1/F2/IBuf/ID 中在飞指令：**惩罚 4 拍**（重定向后第 5 拍首条目标指令进 EX）；跨 beat 目标另付取指缺失（`fetchBeats` 填充 + `sramLatency`）。
+- 每条控制转移在 **EX** 解析（`ret` 走 MemRAS 时目标在 MEM 得出，+1 拍），重定向冲刷 F1/F2/IBuf/ID 中在飞指令：**惩罚 4 拍**（重定向后第 5 拍首条目标指令进 EX）；置 `idSecondCycle` 后 ID 多一级寄存，**据 gap 直方图推得惩罚 5 拍**（§6.3，`m21-chipyard-036`）；跨 beat 目标另付取指缺失（`fetchBeats` 填充 + `sramLatency`）。
 - `br.*` 不成立 = 顺序路径，无惩罚；`jump`/`call` 无条件重定向。
 - 与 Minor 的关系：Minor 关预测器后同样是「顺序取指 + Execute 解析 + 冲刷」，两侧都无「预测正确」快路径（S3）。
 
@@ -219,14 +220,14 @@
 | F1 | 余量充裕 | PC 选择 + 取指请求（短） | 重定向 `npc` 在 WB 级寄存（切段法同 `m21-chipyard-021` 的读口前移） |
 | F2 | 余量充裕 | 字节重排 + 对齐检查 | 大端重排放在 F2 级内，不跨级 |
 | IBuf | 余量充裕 | 队列写/读口 | 队头读出与反压在级内 |
-| ID | 余量充裕 | **译码 + 立即数拼装 + 4 组读口 4:1 选择**（本设计最重的级） | 译码/操作数读切段（M19 `017`：`sDec→sExec` 边界寄存）；超出预算时 `idSecondCycle` 1 拍 |
+| ID | 余量充裕 | **译码 + 立即数拼装 + 4 组读口 4:1 选择**（本设计最重的级） | 译码/操作数读切段（M19 `017`：`sDec→sExec` 边界寄存）；`idSecondCycle` 已实现并启用（`m21-chipyard-036`，§6.3） |
 | EX | 余量充裕 | ALU / 地址 / 条件 / 目标 | 写回级寄存（M19 `016`）；`rrrr` 双结果在写口摊 2 拍 |
 | MEM | 余量充裕 | SRAM 往返 4 拍（每拍短） | 多元素迭代为状态推进，不是组合锥 |
 | WB | 余量充裕 | **写口仲裁 + 特殊 0 号 + RAS 更新 + Gewu 提交** | 写回 mux 重组（M19 `016`/`021` 的 `memData` 重组）；`wbq` 定长队列替代深选择锥 |
 | 多周期单元 | — | mul 5 级 DSP48 / div 迭代 / fpSlow rounder `split=2` | M19 `014`/`005`/`018` 已收敛的实现直接复用 |
 
 - **50 MHz**：单级 ≤20 ns；wuqing 的每级远短于 wuming 的全组合路径（后者 50 MHz 仍有 +3.165 ns 余量）。**实测（§6.3）**：50 MHz WNS **+0.645 ns**（0 failing）——达标但余量只有 3.2%，且瓶颈是 `RAS 条目/指针 ↔ scoreboard 忙位` 的互锁锥（route 占 91%），不是「每级都很短」那么简单；50 MHz 不需额外切段，但这条锥是 100 MHz 的首要切段对象。
-- **100 MHz**：单级 ≤10 ns；风险集中在 **ID**（263 个 id 的译码 + 立即数分片 + 4 组读口）与 **WB**（写口仲裁 + 特殊 0 号 + RAS）；两处保留「第二拍」参数（`idSecondCycle`/`wbSecondCycle`，初值 0），实测超预算时置 1。
+- **100 MHz**：单级 ≤10 ns；风险集中在 **ID**（263 个 id 的译码 + 立即数分片 + 4 组读口）与 **WB**（写口仲裁 + 特殊 0 号 + RAS）；ID 第二拍已实现并启用（`idSecondCycle`，`m21-chipyard-036`），WB 第二拍（`wbSecondCycle`）仍是 `require(!…)` 守卫的占位。
 - **不重测**：本册不新增综合/时序实验；wuqing RTL 建起后由 M22+ 的时序任务实测 WNS（口径同 M19：`synth=default / place=AltSpreadLogic_high / route=Default`）。
 
 ### 6.3 实测标定与时序结果（`m21-chipyard-032`，2026-12-11）
@@ -266,7 +267,15 @@
 - **wuqing 首版自身基线 = 上表 50 MHz 行**（WNS +0.645 / LUT 95183 / FF 47346 / BRAM36 64 / DSP 38）：后续迭代与它比，不与 M19 的 wuming 基线比（后者 **仅参考**：LUT 68551 / FF 37858 / BRAM36 64 / DSP 38 ⇒ wuqing 多 39% LUT、25% FF，DSP/BRAM 相同；多出来的部分是四级流水寄存器 + scoreboard（4×64 忙位 + tag）+ 写回队列 + 263 id 的译码）。
 - **50 MHz 达标但余量薄（+0.645 ns / 3.2%）**：最差 `ras/topPtr_reg[1]/C → ntag_3_24_reg[15]/CE` 18.532 ns（logic 1.68 / route 16.85 = 91%，28 级）；top-200 报告的 Setup 组 200 条**全部**是 `topPtr → 忙位 tag CE` 族，Recovery 组 200 条中 194 条的源是复位同步链的 `sync_0_reg_rep__1/C`（`rst_sync` 仅 6 条：CLR 5 + PRE 1），同属异步复位恢复路径。即 50 MHz 的瓶颈**不是** ID 译码或 WB 写口 mux，而是 **RAS 指针/条目 ↔ scoreboard 忙位互锁**的组合锥（route 主导）。
 - **100 MHz 未达（−5.303 ns）**：最差 `ras/entries_1_reg[3]/C → ntag_3_41_reg[11]/CE` 14.756 ns（logic 1.92 / route 12.83 = 87%，30 级），其后同源族（按 pin，取自同一份 top-200 报告）：`entries_1 → ntag_*` **81**、`→ sigZ` **29**（R 22 + CE 7）、`→ remZ` **29**（CE 18 + R 11）、`→ xZ` **28**（CE 25 + D 3）、`→ rmagZ` **22**（D 19 + CE 3）、`→ rexpZ` **6**、`→ step` **4**、`→ signZ` **1**。路径形状：**RAS 条目读出（63:1）→ EX 的 call/fold 控制 → Gewu 权限判定（`cfxPermDenied`）→ MEM 例外脉冲（`excpValid`）→ `srcC` 组选择 → scoreboard 忙位 tag CE**——一条跨 ID/EX/Gewu/MEM 的「例外-杀停互锁」锥。
-- **切段点（按实测，不按猜测）**：① **`ra` 组读（RAS 63:1 读出）在 ID→EX 边界寄存**，`id2ex` 后的 EX/MEM 不再直接吃 `ras.io.top`（对应 §6.2 的「ID 译码/操作数读」切段）；② **MEM 例外→scoreboard 忙位的杀停改在 WB 提交点**（`killFromWb`/`wbSeq` 已是现成信号，把 MEM 直连的 tag-CE 路径断开）；③ 若①②后仍不够，再考虑置 `idSecondCycle` —— 但该开关当前是 `require(!idSecondCycle && !wbSecondCycle)` 守卫的**占位、未实现**，且实测主族不在纯译码锥里，故本件**不开**（置位会同时改 S12–S18 的拍数，须与本表一起重测）。
+- **切段点（按实测，不按猜测）**：① **`ra` 组读（RAS 63:1 读出）在 ID→EX 边界寄存**，`id2ex` 后的 EX/MEM 不再直接吃 `ras.io.top`（对应 §6.2 的「ID 译码/操作数读」切段）；② **MEM 例外→scoreboard 忙位的杀停改在 WB 提交点**（`killFromWb`/`wbSeq` 已是现成信号，把 MEM 直连的 tag-CE 路径断开）；③ 若①②后仍不够，再置 `idSecondCycle`（032 时仍是 `require(!…)` 守卫的占位、未实现；`m21-chipyard-036` 已实现并启用，见本节末）；032 实测主族不在纯译码锥里，故当时**不开**。
+
+**ID 第二拍（`m21-chipyard-036`，2026-12-12）**：`WuqingTinyTraceConfig`/`WuqingTinyFPGAConfig` 置 `idSecondCycle=true`；ID1 = `ibuf/head → 译码 + 立即数`，ID2 = 读口/前推/scoreboard（第三源仍在 ID2 的 `second` 拍）。同镜像 A/B（关/开/`cp`+md5 还原三份独立重建，275 镜像）：
+
+- **拍数与语义**：每条指令（含第三源族，两种模式下第三源都另多一拍）都必须经 ID1→ID2，故**全族 ID 延迟一致 +1**；`seq 0` 的 EX/retire 拍 **275/275 +1**；应用窗口退休流（pc/insn 与条数 103262）逐镜像相同；相对 S12–S18 **20/20 不变**（`ld` 8 / `mul` 11 / `div` 69 / `cfx2rd` gap 3 / `stm.o` 6N / `ldm.o` 7N；S18 的 report-only N=8 点列有 ±1.5 中位噪声，斜率不变）。即流水级只加**延迟 1 拍**，不改变各级相对距离。
+- **重定向**：取指重定向后 issue gap **6520 个 +1**（新 ID 级也要冲；据 gap 直方图推得惩罚 4→5），未重定向的 88819 个 gap 为 0（`other_prev` 共 92582）；boot/轮询环按时序的迭代差另带少量 ±1/±n（直方图在运行期证据）。
+- **100 MHz**：WNS **−3.729** / TNS −35165.941（035 −3.656 / 034 −4.189 / 032 −5.303），LUT 99688 / FF 47602；worst `id2ex_imm → mdu/fpSlow/remFt/rmagZ` 13.096 ns（属 035 已有的多周期单元锥，不是 ID）。
+- **边界 probe**：`ibuf/head_inst → id2ex_srcA` **无路径**（单拍注入版 13.404 ns / slack −3.59）；切开后 g7 `d1Ctrl→id2ex_srcA` **11.342 ns**、g8 `ibuf→d1Ctrl` **11.398 ns**（两者仍 >10 ns，如实记录）；g1 10.346 / g2 10.688 / g3 4.777 / g4 8.922 / g5 12.155。
+- **族换源**：top-100 起始 `head_inst` **36→0**（032/035 的 ID 译码族消失）；本件 top-100 起始 `id2ex_imm`=100、终点 `rmagZ`/`rem`/`sigZ`…（多周期单元锥）。ID 锥本身**换源**为 `ibuf→d1Ctrl` 与 `d1Ctrl→srcA` 两段各 ~11.4 ns，不再是单条 14.4 ns。
 
 ## 7. 与 Minor 参数同源表（`ADR-0068` D7 落地）
 
@@ -320,5 +329,5 @@
 1. **S2 对齐（已完成，`m21-gem5-015`）**：Minor 侧宽度参数设 1（`components/gem5/patches/**`），同源断言见 §7.2。
 2. **wuqing RTL 落地（已完成，`m21-chipyard-027`–`031`）**：`dadao-wuqing` generator（F1/F2/IBuf/ID/EX/MEM/WB + `wbq` + scoreboard + 多周期单元接入），按本册 §1.3 参数化。
 3. **逐指令周期标定（已完成，`m21-chipyard-032`）**：275 镜像 × trace producer 实测 S12–S18；结果与 >2× 登记见 §6.3。**S13–S17 参数不回改**：实测与参数的差是写回队列的结构偏置（+2 / +1）与 `beats = N`（窄元素不打包），不是 wuming 值错 ⇒ 同源表与本册 §1.3 不变（T2 结论），无 S13–S17 连带。
-4. **ID/WB 第二拍（`m21-chipyard-032` 实测决定：暂不置位）**：50 MHz 达标、100 MHz 主族是「RAS 条目/指针 ↔ scoreboard 忙位」的例外-杀停互锁锥（§6.3），不是纯 ID 译码或 WB 写口锥；且两开关仍是 `require(!…)` 守卫的占位、未实现。先做 §6.3 的①②切段并重测，再决定是否需要第二拍。
+4. **ID 第二拍（已完成，`m21-chipyard-036`）**：`idSecondCycle` 实现为 ID1（译码）/ID2（读口+前推+scoreboard）两级，默认在 Tiny 配置启用；100 MHz WNS −3.729、ID 原 `ibuf→srcA` 锥消失（切开后两段各 ~11.4 ns）；WB 第二拍（`wbSecondCycle`）仍是占位，待 WB 侧实测再定。
 5. **多发射扩容**：`issueWidth > 1` 需扩 ID 读口组数、IBuf 出队宽度与本表 S2 同步（`ADR-0069` D2 的「参数化可扩」）。

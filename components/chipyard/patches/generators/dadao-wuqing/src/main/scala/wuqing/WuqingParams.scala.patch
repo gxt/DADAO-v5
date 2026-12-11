@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
 new file mode 100644
-index 0000000..d0bc8eb
+index 0000000..a3d6bd0
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
-@@ -0,0 +1,346 @@
+@@ -0,0 +1,347 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" core parameters (m21-chipyard-027).
@@ -87,11 +87,12 @@ index 0000000..d0bc8eb
 +  /** §7 S18 block-transfer model `(per_element, per_beat, n_base)`: `ldm`/`stm`
 +    * cost `1×N + 5×beats + 2` (contract `block_model`). */
 +  blockModel: (Int, Int, Int) = (1, 5, 2),
-+  // ---- §6.2 second-cycle switches (placeholder, T1) -----------------------
-+  /** ID second cycle emergency switch; 0/false now, set by the first timing
-+    * task if the ID decode cone exceeds the 100 MHz budget (§6.2). */
++  // ---- §6.2 second-cycle switches -----------------------------------------
++  /** ID second cycle: split ID into a decode stage and an operand-read stage
++    * (`m21-chipyard-036`, §6.2/§6.3).  When true every instruction spends one
++    * extra pipeline cycle in ID; the third-source phase is still extra. */
 +  idSecondCycle: Boolean = false,
-+  /** WB second cycle emergency switch (§6.2). */
++  /** WB second cycle: still a placeholder, not implemented (§6.2). */
 +  wbSecondCycle: Boolean = false,
 +  // ---- bypass / redirect design values (§5, §7 S4-S7) ---------------------
 +  /** Issue loads before the memory head; off (§7 S4). */
@@ -157,8 +158,8 @@ index 0000000..d0bc8eb
 +  require(!useVM && !useCache,
 +    "WuqingParams: the Tiny first version has no MMU/TLB/PTW and no cache " +
 +      "(ADR-0069 D5 / docs/core-wuqing-microarch.md W9)")
-+  require(!idSecondCycle && !wbSecondCycle,
-+    "WuqingParams: the second-cycle switches are 0 until a timing task sets them (§6.2)")
++  require(!wbSecondCycle,
++    "WuqingParams: the WB second-cycle switch is still a placeholder (§6.2)")
 +}
 +
 +/** The `cfxha` values this machine implements (`DADAO-12`「cg7 - …」).
