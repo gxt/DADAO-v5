@@ -15,6 +15,10 @@
     python3 tests/fuzz/run.py --engine idl --manifest <manifest.json> \
         --workdir <dir> --reference-dir <基线目录>
 
+    # 批跑后附覆盖/收敛报表（coverage.json + 文本摘要；只报表、不改退出码）
+    python3 tests/fuzz/run.py --engine idl --seed 21013 --count 100 \
+        --workdir <dir> --report
+
     # 单独比对两份 trace / 校验一份 trace 的形状（注入自检用）
     python3 tests/fuzz/run.py --compare-trace <基线.jsonl> <实测.jsonl>
     python3 tests/fuzz/run.py --check-trace <trace.jsonl>
@@ -57,6 +61,31 @@ def _load_engine(name: str):
     if name not in ENGINE_NAMES:
         raise SystemExit(f"run: 未知 engine {name!r}（可选 {ENGINE_NAMES}）")
     return importlib.import_module(f"legs.{name}")
+
+
+def _coverage_module():
+    """导入同目录的 `coverage.py`（防止误吃宿主 site-packages 的同名包）。"""
+    module = importlib.import_module("coverage")
+    if Path(module.__file__).resolve() != (HERE / "coverage.py").resolve():
+        raise SystemExit(f"run: coverage 模块不是 tests/fuzz/coverage.py: "
+                         f"{module.__file__}")
+    return module
+
+
+def _coverage_trace_paths(results: list[dict], engine: str) -> list[str]:
+    """覆盖报表读哪一侧的 trace：qemu 腿优先 golden（IDL），不齐则整批退实测腿。"""
+    if engine == "qemu":
+        idl_parts = [(item.get("idl") or {}).get("parts") for item in results]
+        if idl_parts and all(parts for parts in idl_parts):
+            return [str(path) for parts in idl_parts for path in parts]
+        print("run: coverage 警告：IDL trace 不完整，改用实测腿 trace",
+              file=sys.stderr)
+    paths: list[str] = []
+    for item in results:
+        runs = item.get("runs") or []
+        if runs and runs[0].get("parts"):
+            paths.extend(str(path) for path in runs[0]["parts"])
+    return paths
 
 
 def _default_jobs(count: int) -> int:
@@ -150,11 +179,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--shrink", action="store_true",
                     help="出现未登记差异时调用 shrink（仅 --engine qemu：两方判据）")
     ap.add_argument("--json-out", default=None)
+    ap.add_argument("--report", action="store_true",
+                    help="批跑后生成覆盖/收敛报表（coverage.json + 文本摘要）")
     ap.add_argument("--compare-trace", nargs=2, metavar=("BASELINE", "ACTUAL"),
                     default=None, help="只按 seq 比对两份 trace（注入自检）")
     ap.add_argument("--check-trace", default=None,
                     help="只校验一份 trace 的形状（trace-format.md §1）")
     args = ap.parse_args(argv)
+
+    if args.report and (args.check_trace or args.compare_trace):
+        ap.error("--report 只用于批量批跑（不与 --check-trace/--compare-trace 同用）")
 
     engine = _load_engine(args.engine)
 
@@ -265,6 +299,26 @@ def main(argv: list[str] | None = None) -> int:
             results.append(result)
     results.sort(key=lambda item: item["index"])
 
+    coverage_report = None
+    coverage_payload = None
+    if args.report:
+        cov = _coverage_module()
+        trace_paths = _coverage_trace_paths(results, args.engine)
+        coverage_report = cov.build(
+            rules.load(), manifest_data=data, trace_paths=trace_paths,
+            shrink_results=[item.get("shrink") for item in results
+                            if item.get("shrink")])
+        coverage_path = cov.write(coverage_report, workdir / "coverage.json")
+        coverage_payload = {
+            "path": str(coverage_path),
+            "trace_files": coverage_report["sources"]["trace_files"],
+            "ops_universe": coverage_report["ops"]["universe"],
+            "ops_covered": coverage_report["ops"]["covered"],
+            "ops_zero": len(coverage_report["ops"]["zero"]),
+            "rules_universe": coverage_report["rules"]["universe"],
+            "rules_zero": len(coverage_report["rules"]["zero"]),
+        }
+
     failures = [item for item in results if not item["ok"]]
     known_total = sum(len(item.get("known_diffs") or []) for item in results)
     known_kinds = sorted({hit["name"] for item in results
@@ -290,6 +344,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"run: {len(results) - len(failures)}/{len(results)} 例通过"
           f"（engine={args.engine} repeat={args.repeat} jobs={jobs} "
           f"known-diff={known_total} 耗时 {elapsed:.1f}s）")
+    if coverage_report is not None:
+        print("-" * 78)
+        for line in cov.format_text(coverage_report):
+            print(line)
+        print(f"run: coverage -> {coverage_payload['path']}")
     report = {
         "schema": "fuzz-diff/1" if args.engine == "qemu" else "fuzz-idl/1",
         "engine": args.engine,
@@ -306,6 +365,7 @@ def main(argv: list[str] | None = None) -> int:
         "known_diff_kinds": known_kinds,
         "failures": len(failures),
         "failure_details": failure_details,
+        "coverage": coverage_payload,
         "results": results,
     }
     report_path = Path(args.json_out) if args.json_out else workdir / "report.json"
