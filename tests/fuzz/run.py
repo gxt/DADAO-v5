@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""随机差分批跑驱动（`m21-testcases-010` 起）。
+"""随机差分批跑驱动（`m21-testcases-010` 起；`m21-testcases-011` 接入 QEMU 腿）。
 
-本件只接 **IDL 腿**（语义 golden）。命令面：
+命令面：
 
-    # 100 例批跑：种子派清单 → 每例装配/跑 trace/形状/退出码/确定性自检
+    # 100 例 IDL 腿批跑：种子派清单 → 每例装配/跑 trace/形状/退出码/确定性自检
     python3 tests/fuzz/run.py --engine idl --seed 21010 --count 100 \
         --workdir <运行期证据目录> --repeat 2 --jobs 48
+
+    # 100 例 IDL↔QEMU 两方差分（QEMU = DUT，IDL = 参考执行器，种子到 QEMU 入口态）
+    python3 tests/fuzz/run.py --engine qemu --seed 21011 --count 100 \
+        --workdir <dir> --repeat 2 --jobs 48
 
     # 与基线逐指令差分（按 `seq` 对齐；失败定位到 seq + 字段）
     python3 tests/fuzz/run.py --engine idl --manifest <manifest.json> \
@@ -46,7 +50,7 @@ import manifest  # noqa: E402
 import paths  # noqa: E402
 import rules  # noqa: E402
 
-ENGINE_NAMES = ("idl",)
+ENGINE_NAMES = ("idl", "qemu")
 
 
 def _load_engine(name: str):
@@ -64,28 +68,13 @@ def _sha256_file(path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def _second_leg(name: str, job: dict):
-    """构造收缩判据的第二方腿：``words -> records``（与 IDL 腿同镜像重跑）。"""
-    module = _load_engine(name)
-    counter = [0]
-
-    def run(words):
-        counter[0] += 1
-        outdir = Path(job["workdir"]) / "shrink" / f"second-{name}"
-        result = module.run_words(
-            words, outdir, f"c{counter[0]:04d}", job["bootrom"],
-            job["toolchain"], expected_entry=job["entry"])
-        return result["records"] if isinstance(result, dict) else result
-
-    return run
-
-
 def _worker(job: dict) -> dict:
     engine = _load_engine(job["engine"])
-    kwargs = {key: value for key, value in job.items() if key != "engine"}
-    if kwargs.get("shrink") and job.get("shrink_against"):
-        kwargs["second_leg"] = _second_leg(job["shrink_against"], job)
-    kwargs.pop("shrink_against", None)
+    kwargs = {key: value for key, value in job.items()
+              if key not in ("engine", "qemu", "qemu_timeout")}
+    if job["engine"] == "qemu":
+        kwargs["qemu"] = job["qemu"]
+        kwargs["timeout"] = job["qemu_timeout"]
     return engine.run_case(**kwargs)
 
 
@@ -123,7 +112,9 @@ def _print_result(result: dict) -> None:
     tag = "PASS" if result["ok"] else "FAIL"
     sha = (result.get("sha256") or "")[:16]
     print(f"run: [{tag}] {result['stem']} records={result.get('records')} "
-          f"exit={result.get('exit_code')} sha256={sha} {result.get('detail', '')}")
+          f"exit={result.get('exit_code')} sha256={sha} "
+          f"known={len(result.get('known_diffs') or [])} "
+          f"{result.get('detail', '')}")
 
 
 def _write_report(path, payload) -> Path:
@@ -150,12 +141,14 @@ def main(argv: list[str] | None = None) -> int:
                     help="trace 记录上限（诊断用；正常批跑不设）")
     ap.add_argument("--bootrom", default=None)
     ap.add_argument("--toolchain", default=None)
+    ap.add_argument("--qemu", default=None,
+                    help="qemu-system-dadao 路径（缺省 = 宿主工具链 bin 下）")
+    ap.add_argument("--qemu-timeout", type=int, default=300,
+                    help="单次 QEMU 超时秒（qemu 腿）")
     ap.add_argument("--reference-dir", default=None,
                     help="逐指令差分的基线目录（每例 <dir>/<stem>/trace.r0.jsonl）")
     ap.add_argument("--shrink", action="store_true",
-                    help="失败例调用 shrink(still_fails=…)（需第二方腿）")
-    ap.add_argument("--shrink-against", default=None,
-                    help="收缩判据的第二方腿 engine（本件只有 idl，不可用）")
+                    help="出现未登记差异时调用 shrink（仅 --engine qemu：两方判据）")
     ap.add_argument("--json-out", default=None)
     ap.add_argument("--compare-trace", nargs=2, metavar=("BASELINE", "ACTUAL"),
                     default=None, help="只按 seq 比对两份 trace（注入自检）")
@@ -208,19 +201,21 @@ def main(argv: list[str] | None = None) -> int:
     workdir.mkdir(parents=True, exist_ok=True)
     bootrom = _resolve_bootrom(args.bootrom)
     toolchain = Path(args.toolchain) if args.toolchain else paths.host_toolchain_bin()
+    qemu = Path(args.qemu) if args.qemu else toolchain / "qemu-system-dadao"
     needed = [("bootrom", bootrom), ("llvm-mc", toolchain / "llvm-mc"),
               ("ld.lld", toolchain / "ld.lld"),
               ("llvm-objcopy", toolchain / "llvm-objcopy")]
+    if args.engine == "qemu":
+        needed += [("qemu", qemu),
+                   ("bootrom layout", bootrom.with_name(bootrom.stem + ".layout.json"))]
     for what, path in needed:
         if not Path(path).is_file():
             print(f"run: ERROR: {what} 不存在: {path}", file=sys.stderr)
             return 2
-    if args.shrink:
-        if not args.shrink_against or args.shrink_against not in ENGINE_NAMES:
-            print("run: --shrink 需要 --shrink-against <第二方 engine>；"
-                  f"本件可选 {ENGINE_NAMES}（只有 IDL 腿时无法定义发散判据）",
-                  file=sys.stderr)
-            return 2
+    if args.shrink and args.engine != "qemu":
+        print("run: --shrink 只在 --engine qemu（IDL↔QEMU 两方差分）下可用："
+              "IDL 腿没有对齐入口态的第二方 producer", file=sys.stderr)
+        return 2
 
     data, manifest_path = _make_manifest(args)
     examples = data["examples"]
@@ -259,7 +254,8 @@ def main(argv: list[str] | None = None) -> int:
             "max_records": args.max_records,
             "reference": str(reference) if reference else None,
             "shrink": bool(args.shrink),
-            "shrink_against": args.shrink_against,
+            "qemu": str(qemu),
+            "qemu_timeout": args.qemu_timeout,
         })
 
     started = time.time()
@@ -270,16 +266,34 @@ def main(argv: list[str] | None = None) -> int:
     results.sort(key=lambda item: item["index"])
 
     failures = [item for item in results if not item["ok"]]
+    known_total = sum(len(item.get("known_diffs") or []) for item in results)
+    known_kinds = sorted({hit["name"] for item in results
+                          for hit in (item.get("known_diffs") or [])})
+    failure_details = []
+    for item in failures:
+        diff = item.get("diff")
+        if diff:
+            failure_details.append({"index": item["index"],
+                                    "stem": item["stem"],
+                                    "seq": diff.get("seq"),
+                                    "field": diff.get("field"),
+                                    "left": diff.get("left"),
+                                    "right": diff.get("right")})
+        else:
+            failure_details.append({"index": item["index"],
+                                    "stem": item["stem"],
+                                    "detail": item.get("detail")})
     for result in results:
         _print_result(result)
     elapsed = time.time() - started
     print("-" * 78)
     print(f"run: {len(results) - len(failures)}/{len(results)} 例通过"
           f"（engine={args.engine} repeat={args.repeat} jobs={jobs} "
-          f"耗时 {elapsed:.1f}s）")
+          f"known-diff={known_total} 耗时 {elapsed:.1f}s）")
     report = {
-        "schema": "fuzz-idl/1",
+        "schema": "fuzz-diff/1" if args.engine == "qemu" else "fuzz-idl/1",
         "engine": args.engine,
+        "baseline": "idl" if args.engine == "qemu" else None,
         "seed": data.get("seed"),
         "count": count,
         "repeat": args.repeat,
@@ -287,7 +301,11 @@ def main(argv: list[str] | None = None) -> int:
         "manifest": str(manifest_path),
         "manifest_sha256": _sha256_file(manifest_path),
         "bootrom": str(bootrom),
+        "qemu": str(qemu) if args.engine == "qemu" else None,
+        "known_diffs": known_total,
+        "known_diff_kinds": known_kinds,
         "failures": len(failures),
+        "failure_details": failure_details,
         "results": results,
     }
     report_path = Path(args.json_out) if args.json_out else workdir / "report.json"

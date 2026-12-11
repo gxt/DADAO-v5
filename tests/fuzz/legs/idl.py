@@ -217,11 +217,12 @@ def assemble(words, outdir, stem, toolchain) -> Path:
 
 
 def run_words(words, outdir, stem, bootrom, toolchain,
-              expected_entry=None, max_records=None) -> dict:
+              expected_entry=None, max_records=None, init_state=None) -> dict:
     """装配并跑一次 IDL，返回 `build_trace` 结果（不落 trace 文件）。
 
     供批量批跑与收缩判据（`shrink(still_fails=…)`）共用：任何一次候选重跑
-    都走同一入口，不另造执行路径。
+    都走同一入口，不另造执行路径。`init_state` 用于把本腿种子到对端观测的
+    入口态（`idl/docs/trace-format.md §2.2/§5`）；缺省 = 从 BootROM 复位起跑。
     """
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -230,7 +231,8 @@ def run_words(words, outdir, stem, bootrom, toolchain,
     if expected_entry is not None and entry != expected_entry:
         raise TraceFormatError(
             f"ELF 入口 0x{entry:016x} != 清单 layout.entry 0x{expected_entry:016x}")
-    return idl_exec_trace.build_trace(elf, bootrom, None, max_records=max_records)
+    return idl_exec_trace.build_trace(elf, bootrom, init_state,
+                                      max_records=max_records)
 
 
 def run_case(*, index: int, words, exit_code: int, entry: int, workdir,

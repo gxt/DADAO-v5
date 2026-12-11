@@ -84,7 +84,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         check-userland \
         check-picolibc-tests check-picolibc-tests-full \
         check-modules check-full check-components check-knowledge-refs check-comment-refs \
-        check-inst-asm inst-signature-data check-tests-index check-inst-headers check-inst-macro-scope check-arch check-arch-smoke check-arch-self-test \
+        check-inst-asm check-isa-fuzz inst-signature-data check-tests-index check-inst-headers check-inst-macro-scope check-arch check-arch-smoke check-arch-self-test \
         check-unit check-unit-full check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke \
         check-tset-libc-full check-tset-llvm-full check-tset-embench-full \
         clean-tests test-repro longrace marathon night-run check-longrace-report check-night-report check-l3-report \
@@ -203,7 +203,7 @@ GATE_LOCKED_TARGETS = install-host install-cfx-aliases clean-work \
                       check-linux-k0 check-linux-k1 check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 check-linux-memras \
                       test-codegen test-elf test-m6 test-picolibc-smoke \
                       check-lit check-lit-full \
-                      check-inst-asm check-idl check-arch check-arch-smoke \
+                      check-inst-asm check-isa-fuzz check-idl check-arch check-arch-smoke \
                       check-arch-smoke-gem5 check-arch-smoke-chipyard \
                       check-unit check-unit-full check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke \
                       check-tset-libc-full check-tset-llvm-full check-tset-embench-full \
@@ -329,6 +329,7 @@ help:
 	@echo "  make test-repro      Prove build products regenerate byte-identically (SCOPE=...; TESTCASES-076t)"
 	@echo "  make check-components  Component availability smoke (llc/clang --print-targets/qemu; L1)"
 	@echo "  make check-inst-asm    inst .S carriers (all ids, QEMU only; L2; m13-testcases-030)"
+	@echo "  make check-isa-fuzz    Random instruction stream IDL<->QEMU differential smoke (100 cases, fixed seed; m21-testcases-011)"
 	@echo "  make inst-signature-data  Regenerate tests/data/inst-signature/ from tests/inst/**/*.S (generator only; slot criteria are in check-idl)"
 	@echo "  make check-inst-headers  inst .S header minimal field set: id/语义/清单 only, fixed order (L1; m20-testcases-058)"
 	@echo "  make check-inst-macro-scope  Assembly macro scope: shared=跨册 / 册 .inc=本册 / .S 内=本文件 / 死宏 0 (L1; m15-testcases-002)"
@@ -2373,6 +2374,38 @@ _locked-check-inst-asm:
 	  tail -5 $(INST_ASM_LOG); \
 	  if [ $$rc -ne 0 ]; then echo "check-inst-asm: FAIL (rc=$$rc)"; exit $$rc; fi; \
 	  echo "check-inst-asm: PASS"
+
+# 随机指令流差分冒烟（`m21-testcases-011`）：固定种子 100 例，QEMU system 跑同一份
+# 随机镜像，与 IDL 参考执行器（种子到 QEMU 观测的入口态）按 `seq` 逐字段比；
+# 未登记差异即 FAIL，已登记差异只经 `tests/fuzz/legs/qemu.py` 的 `KNOWN_DIFFS`
+# 显式豁免（进报表，不静默）。例数/种子/清单哈希一律取脚本输出，不写死判据。
+# 只读共享产物（QEMU/BootROM/契约）；批跑产物落 `.dadao/tests/harness/isa-fuzz/`，
+# 日志落 `.work/log/isa-fuzz/` ⇒ 不挂 build 前置。
+# 卫生：**成功后删掉本次 workdir**（单次 ≈5 GB 的 `-d cpu` dump）；失败保留现场并
+# 打印路径。删除只针对本进程生成的精确目录（带 `harness/isa-fuzz/` 前缀校验），
+# 不做通配清根，并发会话的 workdir 不受影响。
+ISA_FUZZ_SEED ?= 21011
+ISA_FUZZ_COUNT ?= 100
+ISA_FUZZ_LOG = .work/log/isa-fuzz/check-isa-fuzz.log
+_locked-check-isa-fuzz:
+	@mkdir -p .work/log/isa-fuzz
+	@test -x $(QEMU_BIN) || { echo "check-isa-fuzz: ERROR: $(QEMU_BIN) not found — run 'make install-host' first"; exit 1; }
+	@test -f $(TINY_BOOTROM) || { echo "check-isa-fuzz: ERROR: $(TINY_BOOTROM) not found — run 'make build-bootrom' first"; exit 1; }
+	@workdir=$(TEST_ARTIFACTS_DIR)/harness/isa-fuzz/$$$$; \
+	 $(PYTHON) tests/fuzz/run.py --engine qemu --seed $(ISA_FUZZ_SEED) \
+	    --count $(ISA_FUZZ_COUNT) --repeat 2 --jobs $(TEST_JOBS) \
+	    --workdir "$$workdir" \
+	    > $(ISA_FUZZ_LOG) 2>&1; \
+	  rc=$$?; \
+	  grep -E "^run: [0-9]+/[0-9]+ 例通过" $(ISA_FUZZ_LOG) || true; \
+	  if [ $$rc -ne 0 ]; then tail -20 $(ISA_FUZZ_LOG); \
+	    if [ -d "$$workdir" ]; then kept="kept: $$workdir"; \
+	    else kept="not created: $$workdir"; fi; \
+	    echo "check-isa-fuzz: FAIL (rc=$$rc; workdir $$kept)"; exit $$rc; fi; \
+	  case "$$workdir" in */harness/isa-fuzz/*) : ;; \
+	    *) echo "check-isa-fuzz: ERROR: 拒绝删除非预期路径: $$workdir"; exit 1 ;; esac; \
+	  rm -rf "$$workdir"; \
+	  echo "check-isa-fuzz: PASS（workdir 已删: $$workdir）"
 
 # 签名区「槽 → 期望值」生成器（`m17-testcases-001`；执行门控 `check-inst-sig` 已退役，
 # `m17-testcases-003`）：同一份 `tests/data/inst-signature/` 的槽级判据由 L2 `check-idl`
