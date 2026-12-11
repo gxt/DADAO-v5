@@ -29,13 +29,13 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m22-gem5-002 | 8–16 h | fork/exec 地址空间 COW/分池：vfork 默认 256MiB 不再 OOM，GEM5-025t 59/59 不回归 |
 | m22-fpga-003 | 8–16 h | wuqing 50 MHz 上板 + tests/inst 275 逐槽比对 golden（01 册冒烟→全量） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-gem5-002 | 2026-12-11 11:07 | 8–16 h | fork/exec 地址空间 COW/分池：vfork 默认 256MiB 不再 OOM |
 | m22-fpga-002 | 2026-12-10 22:34 | 16–24 h | Vast DDR3/MIG（Rocket 同构）：MIG 32 位/4:1/800MT/s、ui_clk 200M、SmartConnect、板上自检+pmem DMA |
 
 ## 已验证
