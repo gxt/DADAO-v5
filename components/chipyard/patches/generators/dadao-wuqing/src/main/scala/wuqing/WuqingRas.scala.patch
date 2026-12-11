@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala
 new file mode 100644
-index 0000000..e8039f9
+index 0000000..beee740
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,229 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` return-address stack (m21-chipyard-029),
@@ -66,13 +66,49 @@ index 0000000..e8039f9
 +  val racntReg = RegInit(0.U(6.W))
 +  val mrptrReg = RegInit(0.U(48.W))
 +
-+  /** Logical index 1..63 -> physical ring slot. */
-+  def phys(n: UInt): UInt = {
-+    // The sum must not truncate: `topPtr + n` can reach 125, and a 6-bit `+`
++  /** Logical index 1..63 -> physical ring slot under ring base `base`. */
++  def physOf(base: UInt, n: UInt): UInt = {
++    // The sum must not truncate: `base + n` can reach 125, and a 6-bit `+`
 +    // would wrap it before the modulo (m21-chipyard-031: ra1/ra2 aliased).
-+    val sum = Cat(0.U(1.W), topPtr) + n
++    val sum = Cat(0.U(1.W), base) + n
 +    Mux(sum >= 63.U, sum - 63.U, sum)(5, 0)
 +  }
++
++  /** Logical index 1..63 -> physical ring slot under the current base. */
++  def phys(n: UInt): UInt = physOf(topPtr, n)
++
++  // ---- shadow registers (m21-chipyard-034) ---------------------------------
++  // The architectural `ra` is an operand-read array plus one write port; the
++  // RAS used to read the top and the oldest entry through two dedicated
++  // combinational taps (`entries(topPtr)` / `entries(phys(...))`), which put a
++  // 63:1 mux directly on the EX call/fold -> exception -> Gewu -> scoreboard
++  // CE path (m21-chipyard-032: 14.756 ns at 100 MHz).  The three values the
++  // RAS needs are shadow registers instead, updated where the written value is
++  // known and refreshed through one registered read otherwise:
++  //
++  //   - `topReg` = logical `ra63` = `entries(topPtr)`.  PUSH/FOLD/FOLDDEC/
++  //     SETTOP know their new value; a software write of logical `ra63` is
++  //     forwarded by physical-index comparison; POP restores `prevTop`.
++  //   - `prevTop` = logical `ra62` = `entries(phys(62))`.  A normal push makes
++  //     it the old top; a pop cannot derive the next `ra62` (consecutive pops),
++  //     so its commit cycle reads `entries(phys(popPtr, 62))` through the
++  //     refresh port.  A first push (RACNT == 0) does not move the base, so the
++  //     shadow is already correct.
++  //   - `oldestReg` = logical `ra[64 - RACNT]`, consumed only by the MemRAS
++  //     spill.  It moves only on the first push, a SETTOP, a spill, a
++  //     RACNT-changing software `ra0` write and a `ra63` change while
++  //     RACNT == 1; the spill / `ra0` cases re-read the new bottom.
++  //
++  // The refresh reads are the only remaining non-operand reads; each feeds a
++  // shadow register, never the EX path (`ra` operand ports r0/r1 are unchanged).
++  val topReg    = RegInit(0.U(64.W))
++  val prevTop   = RegInit(0.U(64.W))
++  val oldestReg = RegInit(0.U(64.W))
++
++  val topPhys    = phys(63.U)
++  val prevPhys   = phys(62.U)
++  val oldestIdx  = (64.U - racntReg)(5, 0)
++  val oldestPhys = phys(oldestIdx)
 +
 +  io.r0Data := Mux(io.r0Idx === 0.U, 0.U, entries(phys(io.r0Idx)))
 +  io.r1Data := Mux(io.r1Idx === 0.U, 0.U, entries(phys(io.r1Idx)))
@@ -83,14 +119,20 @@ index 0000000..e8039f9
 +  for (i <- 1 until 64) {
 +    io.dumpRa(i) := entries(phys(i.U))
 +  }
-+  io.top := entries(topPtr)
-+  io.bottom := Mux(racntReg === 0.U, 0.U,
-+    entries(phys(Mux(racntReg === 0.U, 1.U, 64.U - racntReg))))
++  io.top := topReg
++  io.bottom := Mux(racntReg === 0.U, 0.U, oldestReg)
 +
 +  // ---- pointer movement ----------------------------------------------------
 +  val pushNext = topPtr + 1.U
 +  val pushPtr = Mux(pushNext >= 63.U, pushNext - 63.U, pushNext)
 +  val popPtr = Mux(topPtr === 0.U, 62.U, topPtr - 1.U)
++
++  // Three separate refresh reads (one per destination shadow): each select is a
++  // single precomputed ring address, which keeps the synthesis/retiming cone
++  // simple (the shared 3-way address mux cost >1 h in Vivado `default`).
++  val popRefreshData   = entries(physOf(popPtr, 62.U))
++  val spillRefreshData = entries(physOf(pushPtr, 1.U))
++  val racntRefreshData = entries(phys((64.U - io.wData(53, 48))(5, 0)))
 +
 +  // `spec/SimRISC-00 §2.4.1 C1`: the first push (RACNT == 0) installs the new
 +  // top in place — the hidden base does not move, so the residual logical view
@@ -127,4 +169,67 @@ index 0000000..e8039f9
 +    when(io.setRacnt) { racntReg := io.racntIn }
 +    when(io.setMrptr) { mrptrReg := io.mrptrIn }
 +  }
++
++  // ---- shadow updates (m21-chipyard-034) -----------------------------------
++  val topNext    = WireDefault(topReg)
++  val prevNext   = WireDefault(prevTop)
++  val oldestNext = WireDefault(oldestReg)
++
++  // A software `ra0` write only moves `RACNT`/`MRPTR`; the array is not
++  // written, so a new non-zero RACNT makes the oldest shadow re-read its slot.
++  // A RAS operation never coincides with an `ra0` write (WB stalls the commit).
++  when(io.wEn && io.wIdx === 0.U) {
++    when(io.wData(53, 48) =/= 0.U) {
++      oldestNext := racntRefreshData
++    }
++  }.otherwise {
++    when(io.setTop) {
++      topNext := io.setTopData
++      // D4b push-back sets RACNT = 1: the refilled entry is also the bottom.
++      oldestNext := io.setTopData
++    }.elsewhen(io.push) {
++      topNext := io.pushData
++      when(racntReg === 0.U) {
++        // C1: the only entry is the top and the bottom, base unchanged.
++        oldestNext := io.pushData
++      }.otherwise {
++        prevNext := topReg
++        when(racntReg === 63.U) {
++          // C3b spill: the bottom slides to the old `ra2` (`ra1` of the new
++          // view); the pushed-out entry itself went to MemRAS in MEM.
++          oldestNext := spillRefreshData
++        }
++      }
++    }.elsewhen(io.pop) {
++      topNext := prevTop
++      // The new `ra62` is the old `ra61`; register the refresh read.
++      prevNext := popRefreshData
++    }.otherwise {
++      when(io.foldInc) {
++        topNext := topReg + (1.U << 48)
++      }.elsewhen(io.foldDec) {
++        topNext := topReg - (1.U << 48)
++      }
++      // RACNT == 1: top and bottom are the same slot, so a fold moves both.
++      when(racntReg === 1.U &&
++        (io.foldInc || io.foldDec)) {
++        oldestNext := topNext
++      }
++    }
++  }
++
++  // Forward software writes of the shadowed logical slots (fixed physical
++  // indices for the top/previous top; the bottom only while non-empty).
++  when(io.wEn && io.wIdx =/= 0.U) {
++    val wrPhys = phys(io.wIdx)
++    when(wrPhys === topPhys)  { topNext := io.wData }
++    when(wrPhys === prevPhys) { prevNext := io.wData }
++    when(racntReg =/= 0.U && wrPhys === oldestPhys) {
++      oldestNext := io.wData
++    }
++  }
++
++  topReg := topNext
++  prevTop := prevNext
++  oldestReg := oldestNext
 +}

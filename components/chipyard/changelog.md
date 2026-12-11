@@ -459,6 +459,11 @@
   - 摘要：**缺陷修复（第一批）**（每一条都由 275 镜像 / 40 例逐字段对拍定位）：① `§5.3` 普通指令目的 scoreboard 缺失——ID 只查多周期忙位，背靠背 RAW 读陈旧值（`set.zw rb4; or.w rb4` 造 `0xffffff000000` 错成 `0xff000000`）；补 4×64 位 `nbusy` 位表（发射置位、写回排空清零）并加 WAW 互锁与 RA 写未落队时的发射停顿；② `retD1..D4` 未按 `isRet` 门控——`MRPTR` 非零后 `retMemRas` 对任何指令为真，压制全部 EX 重定向（hmon 的 `jump [rb0,1280]` 直落 +4）；③ `rb0`=IP / `ra0` / `rd0` 的 0 寄存器语义只在 ID 读口实现，MEM 辅助读口缺失（`rb2rd rd4, rb0` 得 0 ⇒ 默认返回地址错）；④ `andn.w`（rwii）与三寄存器 `andn` 共用 ALU 码，误用 `~srcB`（tohost 命令字算成 0 ⇒ semihosting 永不响应）；⑤ `WuqingRas.phys` 用 6 位 `+`（`topPtr+n` 截断，`ra1/ra2` 别名）改 `+&`；⑥ `C1` 首压不得推进隐藏基址（与 `m16-chipyard-033` 的 wuming 环形约定一致）；⑦ `D4b` `MRPTR+=8` 只在 count>1 时才 `RACNT=1`，且 WB 的 `setMrptr/setRacnt` 须认指令自带的请求（`MemToWb.setMrptr`），否则 MemRAS 消费不推进 `MRPTR`；⑧ `trap`/`CFXREG`/`CFXESC` 的 `cause_info` 由 `ip`/`imm` 改为指令编码（`spec/DADAO-12 §3.5`）。
   - 执行者：engineer
 
+- **2026-12-11 `m21-chipyard-034`**
+  - 摘要：**wuqing RAS 读口收敛（借 wuming `m19-027` 的影子寄存器方案，不改拍数/语义）**。`WuqingRas` 新增 `topReg`/`prevTop`/`oldestReg` 三个影子：PUSH/FOLD/FOLDDEC/SETTOP 用已知写入值更新；POP 用 `prevTop` 恢复新栈顶，并在提交拍经各自的 refresh 读口寄存新 `ra62`；SPILL、以及改变 RACNT 的 `ra0` 软写经各自的 refresh 读口寄存新最旧条目；软写 `ra63`/`ra62`/当前最旧槽按物理索引写透传。`io.top`/`io.bottom` 改由影子驱动，原 `entries(topPtr)` / `entries(phys(64-RACNT))` 两个组合 tap 删除（新增的 refresh 读口只在影子寄存器 D 侧，不在 EX 的 call/fold→例外→Gewu→scoreboard CE 锥上）；`physOf(base,n)` 供新基准刷新使用，r0/r1 架构操作数读口保持（wuqing 的 RA 操作数口本就 2 读：ID srcA/srcC + MEM aux）。
+  - 摘要：**验证**：275/275 签名槽（golden=wuming RTL）+ 40/40 逐字段 trace；275 镜像逐镜像末拍与 032 逐项相同（合计 13028063），`calib-275.json` 与 032 逐字节相同（ld 8 / mul 11 / div 69 / div.ub/uw/ut 13/21/37 / cfx2rd gap 3）；自定义 RAS 探针 16 槽（三层嵌套 call/ret、软建 4 连弹、RACNT=0 写 ra62、两连 spill、FOLD@RACNT=1+62 push+spill、D4b fill+62 push+spill、RASOF/RASUF）逐条 PASS；100 MHz WNS -4.189（032 −5.303），五组边界 probe：ras→id2ex CE 12.413（032 13.613）、ras→ntag 13.297（032 14.756）、id2ex→mem/cur 5.113（032 5.221）、mem/cur→mem/res 8.568（032 8.309）、mem/res→pushEntry 11.991（032 13.477）；top-100 起始 base id2ex_ctrl_dst0=100、原 `entries_1` 起始族在 top-100 **消失**（0/100，`_ras_io_top` `flat_pins` 66→6、driver 为 `topReg_reg/Q`）⇒ 族换源为 `id2ex_ctrl_dst0` 起始；注入 2/2 红、`cp`+md5 还原重建回绿；私有树 `check-patch-tree` 0 problem、`--source-state` content=OK。
+  - 执行者：engineer
+
 ## M22
 
 - **2026-12-09 `m22-fpga-001`**
