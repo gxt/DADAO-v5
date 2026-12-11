@@ -18,8 +18,7 @@
 ## 2. 目录形态
 
 ```
-<补丁集根>/          # 组件 = components/<name>/；工具链层 = toolchain/<name>/；
-                     # 测试集 = tests/tset/<suite>/ 或 toolchain/tests/tset/<suite>/；镜像层 = userland/<name>/
+<补丁集根>/          # 组件 = components/<name>/；工具链层 = toolchain/<name>/；测试集 = tests/tset/<suite>/ 或 toolchain/tests/tset/<suite>/；镜像层 = userland/<name>/
 ├── README.md      # 简明扼要，供人查阅（该组件是什么、补丁集概况）
 ├── changelog.md   # 每次改动，简洁（按任务一条，追加式；列表式 + 按里程碑分节）
 ├── series         # 补丁清单：一行一个，路径**相对 patches/**（如 target/dadao/translate.c.patch）
