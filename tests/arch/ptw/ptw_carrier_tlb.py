@@ -255,7 +255,7 @@ def sub_one_hot(name):
 #
 # `m20-testcases-031`: the live L1 is the one the stock step5 firmware
 # installs at PA 0 (`cfx2rc cfx_ptw, cg9, rc0, rd0` in
-# `tests/ee-vast/hmon_vast.S`), not the carrier's own 0x3FF0_0000 table.
+# `firmware/vast/hmon_vast.S`), not the carrier's own 0x3FF0_0000 table.
 PT_L1 = 0                        # step5 hmon PTBR (PA 0; hmon_vast.S)
 L1B = 0x3FF1_0000                # second L1, 64 KiB aligned
 L2A = 0x3FF2_0000                # L2 for PT_L1[0]

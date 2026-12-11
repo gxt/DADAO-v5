@@ -8,7 +8,7 @@
 @@
 @@ 异常：body 在 hypv 的同步异常由当前模式监视器 cfx_hmon（BootROM 固件）处理；
 @@ 固件把 cause / cause_ip 写进 profile 的 fault-record 槽并 `escape` 回
-@@ `cause_ip + 4`（`tests/ee-vast/hmon_vast.S` 的 resume 策略），body 可读该槽。
+@@ `cause_ip + 4`（`firmware/vast/hmon_vast.S` 的 resume 策略），body 可读该槽。
 @@ 本环境不改 cfx_hmon 的 hypv 向量（固件入口）。
 @@
 @@ 权限（见 `cfx_perm.inc`）：在 `.envperm` 里按 `cfx_access` 打开声明的 cfx、

@@ -70,19 +70,22 @@ import subprocess
 import sys
 import time
 
-_LIB_DIR = os.path.dirname(os.path.abspath(__file__))
-if _LIB_DIR not in sys.path:
-    sys.path.insert(0, _LIB_DIR)
-import bootrom_guard  # noqa: E402  (同目录；ISS-429 内嵌 BootROM 守卫)
-import machine_profile  # noqa: E402  (同目录；image_window/profile 真源)
-
-# 「仅窗口外不同（稀疏填充，忽略）」的统计只打一次，避免每个用例刷屏。
-_BOOTROM_NOTES = set()
-
 # The module's own repo root (the harness libs are resolved relative to it, so a
 # node run does not depend on the caller's cwd).
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
+
+_LIB_DIR = os.path.dirname(os.path.abspath(__file__))
+if _LIB_DIR not in sys.path:
+    sys.path.insert(0, _LIB_DIR)
+_FW_LIB = os.path.join(_REPO, "firmware", "lib")
+if _FW_LIB not in sys.path:
+    sys.path.insert(0, _FW_LIB)
+import bootrom_guard  # noqa: E402  (firmware/lib；ISS-429 内嵌 BootROM 守卫)
+import machine_profile  # noqa: E402  (同目录；image_window/profile 真源)
+
+# 「仅窗口外不同（稀疏填充，忽略）」的统计只打一次，避免每个用例刷屏。
+_BOOTROM_NOTES = set()
 
 # Single source of truth for the harness runtime library path (m20-infra-020):
 # the controller layout and the node (conda-pack) layout both live there.

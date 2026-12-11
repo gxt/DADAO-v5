@@ -336,9 +336,9 @@ RTL（`m16-chipyard-016/017`）均已实现 cfx5；`run_arch.py --cfx 5` 的三�
 ### cfx63 power — QEMU
 
 - **寄存器面**：有。cfx63 在 Vast 掩码内（`components/qemu/patches/target/dadao/cpu.c.patch:55`）；通用行 + cg7 BootROM 块（`components/qemu/patches/target/dadao/helper.c.patch:1978`）；复位 `inner_cfx_code = 63`（`components/qemu/patches/target/dadao/cpu.c.patch:286`）。
-- **命令与副作用**：有。复位向量/BootROM 装载（`components/qemu/patches/target/dadao/cpu.h.patch:227` 的 Vast 几何），`trap cfx_hmon` 移交属固件（`tests/ee-vast/power_vast.S:1`）。
+- **命令与副作用**：有。复位向量/BootROM 装载（`components/qemu/patches/target/dadao/cpu.h.patch:227` 的 Vast 几何），`trap cfx_hmon` 移交属固件（`firmware/vast/power_vast.S:1`）。
 - **异常与子原因**：有。cfx63 作为普通 cfx 参与通用 cause/两轴权限（`components/qemu/patches/target/dadao/cpu.h.patch:299`、`components/qemu/patches/target/dadao/helper.c.patch:63`）。
-- **现有测试载体**：QEMU bootrom 探针。`tools/testcases/arch/min_rom_probe_integ046t.py:1`（step5 启动链 power→hmon）；镜像源 `tests/ee-vast/power_vast.S:1`。
+- **现有测试载体**：QEMU bootrom 探针。`tools/testcases/arch/min_rom_probe_integ046t.py:1`（step5 启动链 power→hmon）；镜像源 `firmware/vast/power_vast.S:1`。
 - **现有门控**：`check-arch`（L3，`integ046t`/`integ049t` 在 `ARCH_CFX_PROBES`，`Makefile:1706`；`check-arch-smoke` 也用同一 BootROM，`Makefile:1717`）。
 
 ### cfx63 power — gem5
@@ -352,7 +352,7 @@ RTL（`m16-chipyard-016/017`）均已实现 cfx5；`run_arch.py --cfx 5` 的三�
 ### cfx63 power — RTL
 
 - **寄存器面**：有。power 是 `WumingGewuParams` 第二项（`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:142`），BootROM 描述 `exists|ROM`（`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:143`）、`R|X`（`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:145`）；通用行解析 `components/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:467`。
-- **命令与副作用**：有。复位从 BootROM 取指、`trap cfx_hmon` 移交由固件完成（`tests/ee-vast/power_vast.S:1`）；Tiny 的 bootrom hex 资源在同名补丁树（`components/chipyard/patches/generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.tiny.hex.patch:1`）。
+- **命令与副作用**：有。复位从 BootROM 取指、`trap cfx_hmon` 移交由固件完成（`firmware/vast/power_vast.S:1`）；Tiny 的 bootrom hex 资源在同名补丁树（`components/chipyard/patches/generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.tiny.hex.patch:1`）。
 - **异常与子原因**：有。通用 cause 表/两轴权限（`components/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:100`、`components/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:735`）。
 - **现有测试载体**：RTL ELF+loadmem。`tools/chipyard/excp/prevcfx.S:1` 校验 power→hmon 移交的 `cg5 rc1`；`tools/chipyard/excp/causeid.S:1` 走同一固件链。
 - **现有门控**：手工脚本（`tools/chipyard/excp/check_prevcfx.py`、`tools/chipyard/excp/check_causeid.py`；`Makefile` 无 chipyard 目标）。

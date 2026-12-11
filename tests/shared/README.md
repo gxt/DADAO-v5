@@ -30,6 +30,8 @@
 > `tiny_smoke.S`、`semihost_msg.inc`）→ `tests/ee-tiny/`；K1 boot 链固件（原 `bootrom/k0/`，
 > 实为 Kaiwu-Vast，以 `_k0_vast` 后缀与 step5 的 `hmon_vast.S`/`smon_vast.S` 区分）→ `tests/ee-vast/`
 > （均平铺）；`bootrom/` 子目录随之消失，本目录只剩 `asm/`、`init/`。
+> **2026-12-11（`m23-firmware-001`）**：BootROM 固件源与构建器已迁至仓库根
+> `firmware/`（`tiny/`、`vast/`、`build/`、`lib/`）；上文历史路径仅记录当时落点。
 
 ## 纪律
 

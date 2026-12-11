@@ -45,6 +45,7 @@ from pathlib import Path
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
 sys.path.insert(0, str(_REPO_ROOT / "tools" / "testcases" / "lib"))
+sys.path.insert(0, str(_REPO_ROOT / "firmware" / "lib"))
 sys.path.insert(0, str(_REPO_ROOT / "tests" / "shared"))
 import bootrom_guard  # noqa: E402
 import machine_profile  # noqa: E402

@@ -118,9 +118,9 @@ python3 tests/arch/run_arch.py \
 
 - **不迁**：`tools/testcases/lib/{chipyard_engine,gem5_se_engine,build_test_binary}.py`
   被 ≥2 scope 复用，留 `tools/testcases/lib/`。
-- `tools/testcases/arch/build_step5_bootrom.py`、`node_probe_prelude.py`、`gen_machine_inc.py`
-  → `tests/arch/common/`（arch 专用构建）；`build_tiny_bootrom.py` → `tests/ee-tiny/`
-  （Tiny 执行环境资产，不属 arch）。
+- `firmware/build/build_step5_bootrom.py`（原 `tools/testcases/arch/`）、
+  `node_probe_prelude.py`、`gen_machine_inc.py` → `tests/arch/common/`（arch 专用构建）；
+  Tiny/Vast 固件源与两个 bootrom 构建器已由 `m23-firmware-001` 统一放到仓库根 `firmware/`。
 - 迁移顺序：先「与 m16-testcases-005 的接口」签名（005），再 cfx4（ptw/tlb）→ cfx5（cache）→ 其余 cfx；
   **每步只搬文件 + 改路径，不改判据**；`check-arch`/`check-arch-smoke` 在迁移完成前保持现状。
 
@@ -158,9 +158,9 @@ python3 tests/arch/run_arch.py \
   5. `tests/case-ledger.tsv`（生成物，按 `check-case-ledger` 重新生成）；
   6. `docs/Process-07-门控分层规范.md` 的读方护栏清单（`tools/gem5/check_tiny_hmon`
      路径改为 `tests/unit/gem5/check_tiny_hmon.py`）；
-  7. `tools/testcases/arch/build_tiny_bootrom.py` 的落点（建议 `tests/ee-tiny/`）与
-     `Makefile` 的 `build-bootrom` 引用（只改路径，不改行为）。
-- **不动**：`tests/ee-tiny/cfx_hmon_tiny.S`（Tiny BootROM 共享最小编码，属执行环境资产）；
+  7. `firmware/build/build_tiny_bootrom.py` 的落点（`m23-firmware-001` 定为
+     `firmware/build/`）与 `Makefile` 的 `build-bootrom` 引用（只改路径，不改行为）。
+- **不动**：`firmware/tiny/cfx_hmon_tiny.S`（Tiny BootROM 共享最小编码，现属固件）；
   `docs/TestReports/M13-*`（历史报告，路径保持原样）。
 - **门控影响**：`arch-hmon-001` 不在 `Makefile` 任何目标内（`check-arch*` 只跑 QEMU 探针），
   迁移**不改** L2/L3 集合；`check-tests-index` 需在改索引后复跑。

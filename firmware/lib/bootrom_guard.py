@@ -275,7 +275,7 @@ def verify(sim, bootrom=None, artifacts_root=None) -> dict:
         return rep
     if artifacts_root is None and bootrom is None:
         import sys
-        repo = Path(__file__).resolve().parents[3]
+        repo = Path(__file__).resolve().parents[2]
         sys.path.insert(0, str(repo / "tools" / "infra"))
         import paths  # noqa: E402  (tools/infra/paths.py：固件根的唯一真源)
         artifacts_root = paths.test_artifacts_dir()

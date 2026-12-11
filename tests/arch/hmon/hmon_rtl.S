@@ -9,7 +9,7 @@
 @@ 载体差异：RTL 的 BootROM（`bootrom_vast.bin`）以 **cfx_power/hypv** 交付
 @@ 测试体（`spec/Kaiwu` 启动链，power → hmon → 测试本体）；访问 `cfx_hmon`
 @@ 的 cfx 轴由 hmon 自身 `cg3 rc2` 的源位 63 放行（复位值 `0x7FFF_..F7`）。
-@@ 故障经共享的 Tiny 保存-跳转处理器（`tests/ee-tiny/cfx_hmon_tiny.S`）：
+@@ 故障经共享的 Tiny 保存-跳转处理器（`firmware/tiny/cfx_hmon_tiny.S`）：
 @@ 它在数据页 `+0x00/+0x08/+0x10` 记录 cause / cause_ip / cause_info，并从
 @@ `+0x18` 取返回点后 `escape` 回 cfx_power；因此每个受控故障前都要把
 @@ `+0x18` 写成该探针的落点（`machine-tiny.inc` 的 `HMON_FRAME_*`）。

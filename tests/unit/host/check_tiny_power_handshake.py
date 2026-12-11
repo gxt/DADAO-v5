@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """check_tiny_power_handshake -- m19-fpga-005 unit mock for the Tiny release handshake.
 
-Runs the *real* `tests/ee-tiny/cfx_power_tiny.S` + `cfx_hmon_tiny.S` firmware
-(the 8 KiB BootROM built by `tools/testcases/arch/build_tiny_bootrom.py`) on the
+Runs the *real* `firmware/tiny/cfx_power_tiny.S` + `cfx_hmon_tiny.S` firmware
+(the 8 KiB BootROM built by `firmware/build/build_tiny_bootrom.py`) on the
 executable reference model `idl/tools/idl_exec.py`, starting at the reset
 vector.  The model is only a CPU/memory ISS here -- the handshake logic under
 test is the firmware itself.

@@ -160,7 +160,7 @@
 | `qemu` | implemented | `components/qemu/patches/target/dadao/cpu.c.patch:64:DADAO_CFX_IMPL_TINY` ; `components/qemu/patches/target/dadao/cpu.c.patch:151:DADAO_CFX_IMPL_TINY` ; `tools/testcases/integ/cfx3/gen_probe.py:45:cfx_hmon` | probe=three-way |
 | `gem5` | implemented | `components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:49:kCfxhaMap` ; `components/gem5/patches/configs/dadao/fs.py.patch:176:--profile` ; `tests/unit/gem5/check_tiny_hmon.py:2:check_tiny_hmon` | probe=unit-gem5-hmon |
 | `tests-arch` | n-a | `tests/arch.yaml:6:vast` ; `tests/arch/README.md:6:0/2/3/4/5/15/32/34/63` | tests/arch=仅 Vast；Tiny 载体在 tests/unit/gem5/tiny_hmon + tests/unit/host |
-| `board` | implemented | `fpga/README.md:3:WumingTinyFPGAConfig` ; `tests/unit/host/board_inst_run.py:2:Genesys2` ; `tests/ee-tiny/cfx_hmon_tiny.S:1:cfx_hmon_tiny.S` ; `tests/unit/host/check_board_rearm.py:4:BootROM` | runner=Tiny;cfx3=进入路径 |
+| `board` | implemented | `fpga/README.md:3:WumingTinyFPGAConfig` ; `tests/unit/host/board_inst_run.py:2:Genesys2` ; `firmware/tiny/cfx_hmon_tiny.S:1:cfx_hmon_tiny.S` ; `tests/unit/host/check_board_rearm.py:4:BootROM` | runner=Tiny;cfx3=进入路径 |
 
 ### Tiny cfx63 power
 
@@ -171,7 +171,7 @@
 | `qemu` | implemented | `components/qemu/patches/target/dadao/cpu.c.patch:64:DADAO_CFX_IMPL_TINY` ; `components/qemu/patches/target/dadao/cpu.c.patch:151:DADAO_CFX_IMPL_TINY` ; `tools/testcases/integ/cfx3/gen_probe.py:47:cfx_power` | probe=three-way |
 | `gem5` | implemented | `components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:49:kCfxhaMap` ; `components/gem5/patches/configs/dadao/fs.py.patch:176:--profile` ; `tests/unit/gem5/check_tiny_hmon.py:2:check_tiny_hmon` | probe=unit-gem5-hmon |
 | `tests-arch` | n-a | `tests/arch.yaml:6:vast` ; `tests/arch/README.md:6:0/2/3/4/5/15/32/34/63` | tests/arch=仅 Vast；Tiny 载体在 tests/unit/gem5/tiny_hmon + tests/unit/host |
-| `board` | implemented | `fpga/README.md:3:WumingTinyFPGAConfig` ; `tests/unit/host/board_app_run.py:2:Genesys2` ; `tests/ee-tiny/cfx_power_tiny.S:1:cfx_power_tiny.S` ; `tests/unit/host/check_tiny_power_handshake.py:2:power` | runner=Tiny;cfx63=启动握手 |
+| `board` | implemented | `fpga/README.md:3:WumingTinyFPGAConfig` ; `tests/unit/host/board_app_run.py:2:Genesys2` ; `firmware/tiny/cfx_power_tiny.S:1:cfx_power_tiny.S` ; `tests/unit/host/check_tiny_power_handshake.py:2:power` | runner=Tiny;cfx63=启动握手 |
 
 ## 已知漂移现场复核
 

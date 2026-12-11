@@ -57,8 +57,8 @@ import yaml  # noqa: E402
 
 CONTRACT = os.path.join(_REPO, "contracts", "linux-boot.yaml")
 K0_DIR = os.path.join(_REPO, "tests", "ee-vast")
-STEP5_DIR = os.path.join(_REPO, "tests", "ee-vast")
-BUILD_STEP5 = os.path.join(_REPO, "tools", "testcases", "arch",
+STEP5_DIR = os.path.join(_REPO, "firmware", "vast")
+BUILD_STEP5 = os.path.join(_REPO, "firmware", "build",
                            "build_step5_bootrom.py")
 QEMU_SRC = os.path.join(_REPO, ".work", "source", "qemu")
 MACHINE_C = os.path.join(QEMU_SRC, "hw", "dadao", "dadao-machine.c")

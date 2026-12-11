@@ -4,7 +4,7 @@
 @@ 故环境在 ENTRY 处就以 **cfx_hmon（源 cfx = 3）**、hypv 运行。
 @@
 @@ 页权限（为什么本环境要改页表）：step5 BootROM 的 hmon 阶段建立的页表
-@@ `HSJU = 0xC`（H=1/S=1，U=0；`tests/ee-vast/hmon_vast.S`），user 取指/访存
+@@ `HSJU = 0xC`（H=1/S=1，U=0；`firmware/vast/hmon_vast.S`），user 取指/访存
 @@ 会 `CFXPERM` + `[32] NUPERM`。本环境在 hypv 下把 **L1[0]**（VA/PA
 @@ `0x0000_0000`..`0x1fff_ffff`）的 PTE `HSJU` 改成 `0xF`（H/S/U/J 全允许），
 @@ 把 body 与 `.envtail` 拷到 PA `0x0800_0000` 后再进 user：body 用到的每个页

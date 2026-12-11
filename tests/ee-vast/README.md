@@ -1,5 +1,9 @@
 # step5 BootROM firmware (m20; flat layout m22-testcases-001)
 
+> `m23-firmware-001` moved the step5 `power`/`hmon`/`smon` firmware sources and
+> link scripts to `firmware/vast/`; the K1-only `*_k0_vast` carriers and the
+> board probes below stay here as execution-environment assets.
+
 64 KiB BootROM (`BOOTROM_BASE` = `0xffff_ffff_0000` – `0xffff_ffff_ffff`)
 implementing the chain **power → hmon → test body (hypv)**.  The reset vector
 is the image start (offset 0).  The step5 **test** path does not enter `smon`
@@ -25,24 +29,25 @@ host-side probes; firmware never reads it.
 
 ## Files
 
-- `power_vast.S` — power stage (cfx63/hypv): copies the hmon flat segment to
-  its link base, sets `cfx_hmon.hypv.excp_vector` / `switch_run_mode = 3`,
-  then `trap cfx_hmon, <boot_magic>`.  `POWER_RTL_BODY=1` additionally copies
-  smon and points the hmon return slot at the chipyard test body.
-- `hmon_vast.S` — step5 hmon carrier at `0x0fff_0000_2000` (cfx3/hypv):
-  builds four 512 MiB superpage PTEs, enables PTW and jumps `ENTRY` still as
-  `cfx_hmon`.
+- `firmware/vast/power_vast.S` — power stage (cfx63/hypv): copies the hmon
+  flat segment to its link base, sets `cfx_hmon.hypv.excp_vector` /
+  `switch_run_mode = 3`, then `trap cfx_hmon, <boot_magic>`.
+  `POWER_RTL_BODY=1` additionally copies smon and points the hmon return slot
+  at the chipyard test body.
+- `firmware/vast/hmon_vast.S` — step5 hmon carrier at `0x0fff_0000_2000`
+  (cfx3/hypv): builds four 512 MiB superpage PTEs, enables PTW and jumps
+  `ENTRY` still as `cfx_hmon`.
 - `hmon_k0_vast.S` — K1 boot hmon: copies the smon flat segment (build-time
   constants), opens smon's supv permissions, `trap cfx_smon`.
-- `smon_vast.S` — smon carrier at `0x0bff_0000_2000` (cfx2/supv); kept
-  buildable, not entered by the step5 test path.
+- `firmware/vast/smon_vast.S` — smon carrier at `0x0bff_0000_2000`
+  (cfx2/supv); kept buildable, not entered by the step5 test path.
 - `smon_k0_vast.S` — K1 smon: builds the first page table, enables PTW and
   enters the kernel.
-- `power_vast.lds` / `hmon_vast.lds` / `smon_vast.lds` — link windows with
-  size `ASSERT`s.  No fixed image offsets are asserted any more.
-- `../build_step5_bootrom.py` (in `tools/testcases/arch/`) links the three
-  segments, computes the 8-byte-aligned layout and patches the
-  `boot_magic_trap` immediate (default `0x30001`).
+- `firmware/vast/power_vast.lds` / `hmon_vast.lds` / `smon_vast.lds` — link
+  windows with size `ASSERT`s.  No fixed image offsets are asserted any more.
+- `firmware/build/build_step5_bootrom.py` links the three segments, computes
+  the 8-byte-aligned layout and patches the `boot_magic_trap` immediate
+  (default `0x30001`).
 
 ## Board probes (hmon `+0x2000`, no `+loadmem`)
 

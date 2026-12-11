@@ -20,8 +20,9 @@ monitor).  Source: `spec/Kaiwu`, `spec/DADAO-12`,
 | `expected.yaml` | Independent oracle (spec-derived cause ids, ELF-symbol IPs and return slots, profile-derived cg6 values) |
 
 The BootROM firmware (power stub + hmon handler) is **not** in this directory:
-it is the *shared* `tests/ee-tiny/{power,hmon}.S` built by
-`build_tiny_bootrom.py` — the same 8 KiB image QEMU and chipyard boot.  The
+it is the *shared* `firmware/tiny/{cfx_power,cfx_hmon}_tiny.S` built by
+`firmware/build/build_tiny_bootrom.py` — the same 8 KiB image QEMU and
+chipyard boot.  The
 old gem5-only dispatch handler (`tiny_hmon_handler.{S,lds}`, 18 instructions /
 248 B, frame recording + IALIGN rewrite + `+4`) was removed by
 `m13-gem5-010`.

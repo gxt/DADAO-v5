@@ -41,8 +41,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[3]
 CASE_DIR = ROOT / "tests" / "unit" / "gem5" / "tiny_hmon"
 SHARED_ASM = ROOT / "tests" / "shared" / "asm"
-TINY_FW = ROOT / "tests" / "ee-tiny"   # m15-testcases-011
-BUILDER = ROOT / "tools" / "testcases" / "arch" / "build_tiny_bootrom.py"
+TINY_FW = ROOT / "firmware" / "tiny"   # m23-firmware-001
+BUILDER = ROOT / "firmware" / "build" / "build_tiny_bootrom.py"
 DEFAULT_GEM5 = ROOT / ".work" / "source" / "gem5" / "build" / "DADAO" / "gem5.opt"
 DEFAULT_CONFIG = ROOT / ".work" / "source" / "gem5" / "configs" / "dadao" / "fs.py"
 PASS_EXIT = 0x21

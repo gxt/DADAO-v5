@@ -46,7 +46,7 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases", "lib"))
 import machine_profile  # noqa: E402
 import paths  # noqa: E402
 
-TINY_FW = os.path.join(REPO_ROOT, "tests", "ee-tiny")
+TINY_FW = os.path.join(REPO_ROOT, "firmware", "tiny")
 APP_SRC = os.path.join(REPO_ROOT, "tests", "unit", "gem5", "tiny_hmon", "tiny_hmon_min.S")
 # 同一用例的布局头（`tests/unit/gem5/**` 归 m19-gem5-003）：本探针只用它做
 # 「数据页/槽值一致」对账，不把它的 `.equ` 注入本镜像（单一常量源仍是 machine-tiny.inc）。
@@ -55,7 +55,7 @@ LAYOUT_INC = os.path.join(REPO_ROOT, "tests", "unit", "gem5", "tiny_hmon",
 APP_LDS = os.path.join(REPO_ROOT, "tests", "ee-tiny", "tests_freestanding_tiny.lds")
 # 公共段已内联进 lds。
 SHARED_ASM = os.path.join(REPO_ROOT, "tests", "shared", "asm")
-BUILDER = os.path.join(REPO_ROOT, "tools", "testcases", "arch",
+BUILDER = os.path.join(REPO_ROOT, "firmware", "build",
                        "build_tiny_bootrom.py")
 
 # spec/DADAO-12 (二): excp_cause_id is one-hot over the cause bit index;
@@ -74,7 +74,7 @@ TRAP_HMON_WORD = (0x7F << 24) | (3 << 18) | 0x30001
 TRAP_CFX7_WORD = (0x7F << 24) | (7 << 18)
 # Reserved instruction word used by the UNDI case (same vector as the arch case).
 UNDI_WORD = 0x08040001
-# hmon 代码布局（`tests/ee-tiny/cfx_hmon_tiny.S`；`m19-testcases-005`）：入口在 0x00
+# hmon 代码布局（`firmware/tiny/cfx_hmon_tiny.S`；`m19-testcases-005`）：入口在 0x00
 # 是一条相对 `jump` → 处理体固定 0x500。处理体必须能在 `rb0` 相对 `imms12` 内够到
 # 数据页（IP ≥ 0xC00 − 0x7FF = 0x401），故不在段首；数据页起点/页内槽来自构建器
 # （`spec/Kaiwu` + `m19-testcases-005`），本文件不写裸偏移。
@@ -211,7 +211,7 @@ def build_firmware(bld, tc, work):
     out_dir = os.path.join(work, "img")
     os.makedirs(out_dir, exist_ok=True)
     cmd = [sys.executable,
-           os.path.join(REPO_ROOT, "tools/testcases/arch/build_tiny_bootrom.py"),
+           os.path.join(REPO_ROOT, "firmware/build/build_tiny_bootrom.py"),
            "--out-dir", out_dir,
            "--power-src", os.path.join(TINY_FW, "cfx_power_tiny.S"),
            "--power-lds", os.path.join(TINY_FW, "cfx_power_tiny.lds"),

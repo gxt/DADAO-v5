@@ -3,9 +3,9 @@
 
 Expectations come from the frozen interface sources, not from the firmware
 implementation:
-  * tests/ee-vast/README.md + hmon_vast.S/power_vast.S (the shipped
-    power -> hmon -> test-body chain; smon is reserved and not entered --
-    user ruling 2026-11-02 / ADR-0043 D1/D4);
+  * tests/ee-vast/README.md + firmware/vast/{hmon_vast,power_vast}.S (the
+    shipped power -> hmon -> test-body chain; smon is reserved and not
+    entered -- user ruling 2026-11-02 / ADR-0043 D1/D4);
   * spec/Kaiwu §6.1/§6.2 (flat power+hmon segments at 8-byte aligned
     build-time constants; no table) and the remaining failure code 0xB7
     (the table/ELF codes 0xB1-0xB6 were removed by m22-testcases-001);

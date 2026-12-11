@@ -188,12 +188,12 @@ def build_firmware(mc: Path, ld: Path, objcopy: Path, nm: Path,
     work.mkdir(parents=True, exist_ok=True)
     bootrom = work / "bootrom_tiny.bin"
     res = subprocess.run(
-        [sys.executable, str(REPO / "tools/testcases/arch/build_tiny_bootrom.py"),
+        [sys.executable, str(REPO / "firmware/build/build_tiny_bootrom.py"),
          "--out-dir", str(work),
-         "--power-src", str(REPO / "tests/ee-tiny/cfx_power_tiny.S"),
-         "--power-lds", str(REPO / "tests/ee-tiny/cfx_power_tiny.lds"),
-         "--hmon-src", str(REPO / "tests/ee-tiny/cfx_hmon_tiny.S"),
-         "--hmon-lds", str(REPO / "tests/ee-tiny/cfx_hmon_tiny.lds"),
+         "--power-src", str(REPO / "firmware/tiny/cfx_power_tiny.S"),
+         "--power-lds", str(REPO / "firmware/tiny/cfx_power_tiny.lds"),
+         "--hmon-src", str(REPO / "firmware/tiny/cfx_hmon_tiny.S"),
+         "--hmon-lds", str(REPO / "firmware/tiny/cfx_hmon_tiny.lds"),
          "--llvm-mc", str(mc), "--ld-lld", str(ld),
          "--llvm-objcopy", str(objcopy), "--llvm-nm", str(nm),
          "--out-name", "bootrom_tiny.bin"],
@@ -203,8 +203,8 @@ def build_firmware(mc: Path, ld: Path, objcopy: Path, nm: Path,
     meta = json.loads((work / "bootrom_tiny.layout.json").read_text())
     hmon = meta["segments"]["hmon"]
     power_elf = work / "power.elf"
-    assemble_with_defs(mc, ld, REPO / "tests/ee-tiny/cfx_power_tiny.S",
-                       REPO / "tests/ee-tiny/cfx_power_tiny.lds", power_elf,
+    assemble_with_defs(mc, ld, REPO / "firmware/tiny/cfx_power_tiny.S",
+                       REPO / "firmware/tiny/cfx_power_tiny.lds", power_elf,
                        (("-defsym", "HMON_OFF=%d" % hmon["offset"]),
                         ("-defsym", "HMON_SIZE=%d" % hmon["size"]),
                         ("-defsym", "HMON_TARGET=%d" % hmon["entry"])))

@@ -949,69 +949,69 @@ _locked-build-bootrom:
 	@# m22-testcases-001: flat power+hmon(+smon) images, 8-byte aligned, no
 	@# index table.  The builder computes the segment offsets/sizes and
 	@# injects them into the firmware with --defsym (spec/Kaiwu §6.1).
-	$(PYTHON) tools/testcases/arch/build_tiny_bootrom.py \
+	$(PYTHON) firmware/build/build_tiny_bootrom.py \
 	  --out-dir $(TINY_BOOTROM_DIR) \
-	  --power-src tests/ee-tiny/cfx_power_tiny.S \
-	  --power-lds tests/ee-tiny/cfx_power_tiny.lds \
-	  --hmon-src tests/ee-tiny/cfx_hmon_tiny.S \
-	  --hmon-lds tests/ee-tiny/cfx_hmon_tiny.lds \
+	  --power-src firmware/tiny/cfx_power_tiny.S \
+	  --power-lds firmware/tiny/cfx_power_tiny.lds \
+	  --hmon-src firmware/tiny/cfx_hmon_tiny.S \
+	  --hmon-lds firmware/tiny/cfx_hmon_tiny.lds \
 	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
 	  --hex-out $(TINY_BOOTROM_DIR)/bootrom.tiny.hex
-	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
+	$(PYTHON) firmware/build/build_step5_bootrom.py \
 	  --out-dir $(STEP5_BOOTROM_DIR) \
-	  --power-src tests/ee-vast/power_vast.S --power-lds tests/ee-vast/power_vast.lds \
-	  --hmon-src tests/ee-vast/hmon_vast.S --hmon-lds tests/ee-vast/hmon_vast.lds \
-	  --smon-src tests/ee-vast/smon_vast.S --smon-lds tests/ee-vast/smon_vast.lds \
+	  --power-src firmware/vast/power_vast.S --power-lds firmware/vast/power_vast.lds \
+	  --hmon-src firmware/vast/hmon_vast.S --hmon-lds firmware/vast/hmon_vast.lds \
+	  --smon-src firmware/vast/smon_vast.S --smon-lds firmware/vast/smon_vast.lds \
 	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN)
-	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
+	$(PYTHON) firmware/build/build_step5_bootrom.py \
 	  --out-dir $(STEP5_BOOTROM_DIR) \
-	  --power-src tests/ee-vast/power_vast.S --power-lds tests/ee-vast/power_vast.lds \
-	  --hmon-src tests/ee-vast/hmon_vast.S --hmon-lds tests/ee-vast/hmon_vast.lds \
-	  --smon-src tests/ee-vast/smon_vast.S --smon-lds tests/ee-vast/smon_vast.lds \
+	  --power-src firmware/vast/power_vast.S --power-lds firmware/vast/power_vast.lds \
+	  --hmon-src firmware/vast/hmon_vast.S --hmon-lds firmware/vast/hmon_vast.lds \
+	  --smon-src firmware/vast/smon_vast.S --smon-lds firmware/vast/smon_vast.lds \
 	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
 	  --hmon-defsym HMON_FAULT_POLICY=1 \
 	  --out-name bootrom_step5_inst.bin
-	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
+	$(PYTHON) firmware/build/build_step5_bootrom.py \
 	  --compare $(STEP5_BOOTROM_DIR)/bootrom_step5.bin \
 	            $(STEP5_BOOTROM_DIR)/bootrom_step5_inst.bin
 	@# m16-chipyard-025: Vast image for the chipyard RTL harness (power RTL
 	@# body also copies smon; hmon is the shared Tiny save-and-jump handler).
-	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
+	$(PYTHON) firmware/build/build_step5_bootrom.py \
 	  --out-dir $(STEP5_BOOTROM_DIR) \
-	  --power-src tests/ee-vast/power_vast.S --power-lds tests/ee-vast/power_vast.lds \
-	  --hmon-src tests/ee-tiny/cfx_hmon_tiny.S --hmon-lds tests/ee-tiny/cfx_hmon_tiny.lds \
-	  --smon-src tests/ee-vast/smon_vast.S --smon-lds tests/ee-vast/smon_vast.lds \
+	  --power-src firmware/vast/power_vast.S --power-lds firmware/vast/power_vast.lds \
+	  --hmon-src firmware/tiny/cfx_hmon_tiny.S --hmon-lds firmware/tiny/cfx_hmon_tiny.lds \
+	  --smon-src firmware/vast/smon_vast.S --smon-lds firmware/vast/smon_vast.lds \
 	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
 	  --power-defsym POWER_RTL_BODY=1 \
 	  --out-name bootrom_vast.bin \
 	  --hex-out $(STEP5_BOOTROM_DIR)/bootrom.vast.hex
-	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
+	$(PYTHON) firmware/build/build_step5_bootrom.py \
 	  --check-hex $(STEP5_BOOTROM_DIR)/bootrom_vast.bin \
 	              $(STEP5_BOOTROM_DIR)/bootrom.vast.hex
 	@# m22-fpga-001: FPGA board image — same flat no-table layout, plus the
 	@# hmon-window VERSION/MAILBOX release poll (`spec/Kaiwu §6.2.1`).
-	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
+	$(PYTHON) firmware/build/build_step5_bootrom.py \
 	  --out-dir $(STEP5_BOOTROM_DIR) \
-	  --power-src tests/ee-vast/power_vast.S --power-lds tests/ee-vast/power_vast.lds \
-	  --hmon-src tests/ee-tiny/cfx_hmon_tiny.S --hmon-lds tests/ee-tiny/cfx_hmon_tiny.lds \
-	  --smon-src tests/ee-vast/smon_vast.S --smon-lds tests/ee-vast/smon_vast.lds \
+	  --power-src firmware/vast/power_vast.S --power-lds firmware/vast/power_vast.lds \
+	  --hmon-src firmware/tiny/cfx_hmon_tiny.S --hmon-lds firmware/tiny/cfx_hmon_tiny.lds \
+	  --smon-src firmware/vast/smon_vast.S --smon-lds firmware/vast/smon_vast.lds \
 	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
 	  --power-defsym POWER_RTL_BODY=1 --power-defsym POWER_FPGA_RELEASE=1 \
 	  --out-name bootrom_vast_fpga.bin \
 	  --hex-out $(STEP5_BOOTROM_DIR)/bootrom.vast.fpga.hex
-	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
+	$(PYTHON) firmware/build/build_step5_bootrom.py \
 	  --check-hex $(STEP5_BOOTROM_DIR)/bootrom_vast_fpga.bin \
 	              $(STEP5_BOOTROM_DIR)/bootrom.vast.fpga.hex
-	$(PYTHON) tools/testcases/arch/build_step5_bootrom.py \
+	$(PYTHON) firmware/build/build_step5_bootrom.py \
 	  --out-dir $(STEP5_BOOTROM_DIR) \
-	  --power-src tests/ee-vast/power_vast.S --power-lds tests/ee-vast/power_vast.lds \
-	  --hmon-src tests/ee-vast/hmon_vast.S --hmon-lds tests/ee-vast/hmon_vast.lds \
-	  --smon-src tests/ee-vast/smon_vast.S --smon-lds tests/ee-vast/smon_vast.lds \
+	  --power-src firmware/vast/power_vast.S --power-lds firmware/vast/power_vast.lds \
+	  --hmon-src firmware/vast/hmon_vast.S --hmon-lds firmware/vast/hmon_vast.lds \
+	  --smon-src firmware/vast/smon_vast.S --smon-lds firmware/vast/smon_vast.lds \
 	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
 	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
 	  --self-test

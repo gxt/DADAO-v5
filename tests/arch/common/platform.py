@@ -208,10 +208,10 @@ def _ensure_chipyard_ready(ctx) -> None:
     后者是 `run_arch.py` 默认的 `bootrom/step5/bootrom_step5.bin`，属 QEMU/gem5
     侧镜像，md5 与 chipyard RTL 内嵌镜像不同。
     """
-    lib = Path(__file__).resolve().parents[3] / "tools" / "testcases" / "lib"
+    lib = Path(__file__).resolve().parents[3] / "firmware" / "lib"
     if str(lib) not in sys.path:
         sys.path.insert(0, str(lib))
-    import bootrom_guard  # noqa: E402  (tools/testcases/lib/bootrom_guard.py)
+    import bootrom_guard  # noqa: E402  (firmware/lib/bootrom_guard.py)
 
     sim = getattr(ctx, "chipyard_sim", None)
     if sim is None or not Path(sim).is_file():

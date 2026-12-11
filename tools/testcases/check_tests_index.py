@@ -327,7 +327,7 @@ def check_profile_lds(root: Path):
     print(f"  profile↔lds: {len(lds_map)} 份链接脚本 + 内联公共段逐项核对")
 
     # BootROM 复位窗口：power.lds ORIGIN == vast reset_pc。
-    power_lds = root / "tests/ee-vast/power_vast.lds"
+    power_lds = root / "firmware/vast/power_vast.lds"
     if power_lds.is_file():
         mem = _parse_lds_memory(power_lds.read_text(encoding="utf-8"))
         prof = profs["vast"]

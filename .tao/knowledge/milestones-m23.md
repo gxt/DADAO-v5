@@ -48,12 +48,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-firmware-001 | 2026-12-11 16:25 | 3–6 h | 建立 firmware/ 并迁移 BootROM 代码与构建脚本 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-firmware-001 | 2026-12-11 20:28 | 建立 firmware/ 并迁移 BootROM 代码与构建脚本 |
 | m23-userland-009 | 2026-12-11 15:55 | 目录归属迁移：build.py 与 userland/tests/ |
 | m23-llvm-007 | 2026-12-11 14:07 | 重生成 ISA 覆盖矩阵（006 行号位移 +22） |
 | m23-llvm-006 | 2026-12-11 13:39 | DADAO BlockAddress PIC 修复（PIE 本地 label 走 GOT） |

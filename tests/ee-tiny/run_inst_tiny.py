@@ -42,7 +42,7 @@
 
 退出码：0 = 全部一致；1 = 有失败；2 = setup 错（缺工具/缺 BootROM/0 载体/
 chipyard 仿真器内嵌 BootROM 与 canonical 固件不符，见 与
-`tools/testcases/lib/bootrom_guard.py`）。
+`firmware/lib/bootrom_guard.py`）。
 """
 from __future__ import annotations
 
@@ -64,6 +64,7 @@ _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[2]
 sys.path.insert(0, str(_REPO / "tools" / "infra"))
 sys.path.insert(0, str(_REPO / "tools" / "testcases" / "lib"))
+sys.path.insert(0, str(_REPO / "firmware" / "lib"))
 sys.path.insert(0, str(_REPO / "tests" / "shared"))
 import bootrom_guard  # noqa: E402
 import paths  # noqa: E402

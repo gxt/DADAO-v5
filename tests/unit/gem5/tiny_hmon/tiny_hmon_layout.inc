@@ -2,7 +2,7 @@
 @@
 @@ `tiny_hmon.S`（应用）使用本布局：应用在 SRAM 里放结果表与固定数据区，
 @@ 并以符号调用自己的记录例程（`.rcheck`）。hmon 段是**共享最小 handler**
-@@ （`tests/ee-tiny/cfx_hmon_tiny.S`，m13-integ-007；m15-testcases-011 迁至 `tests/ee-tiny/`），
+@@ （`firmware/tiny/cfx_hmon_tiny.S`，m13-integ-007；m23-firmware-001 迁至 `firmware/tiny/`），
 @@ 它只读写 hmon SRAM 数据页（0xC00–0xCFF，m19-testcases-005）的槽，
 @@ 不引用应用侧的任何符号。
 @@

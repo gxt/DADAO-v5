@@ -15,7 +15,7 @@
 @@ Build (in the evidence run.sh):
 @@   llvm-mc --triple=dadao-unknown-elf -filetype=obj \
 @@       tests/unit/host/vast_smoke_app.S -o vast_smoke_app.o
-@@   ld.lld -z max-page-size=0x1000 -T tests/ee-vast/hmon_vast.lds \
+@@   ld.lld -z max-page-size=0x1000 -T firmware/vast/hmon_vast.lds \
 @@       vast_smoke_app.o -o vast_smoke_app.elf
 @@   llvm-objcopy -O binary vast_smoke_app.elf vast_smoke_app.bin
 

@@ -32,7 +32,7 @@
 @@ rb6 = 退出例程、rb30 = 签名写指针）。
 @@
 @@ 故障观察：QEMU 的 step5 hmon 把非 boot-magic 的同步故障写进
-@@ `FAULT_RECORD` 并从 `cause_ip + 4` 复位（`tests/ee-vast/hmon_vast.S`）；
+@@ `FAULT_RECORD` 并从 `cause_ip + 4` 复位（`firmware/vast/hmon_vast.S`）；
 @@ 本 body 的受控故障直接读 `cg4` 现场寄存器，两平台一致。
 
 	.include "signature.inc"

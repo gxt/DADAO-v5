@@ -4,18 +4,6 @@ subdirs = []
 recursive = false
 ignore = ["__pycache__"]   # Python 生成物（`.gitignore` 同口径）
 
-[files."cfx_hmon_tiny.S"]
-owner = "testcases"
-
-[files."cfx_hmon_tiny.lds"]
-owner = "testcases"
-
-[files."cfx_power_tiny.S"]
-owner = "testcases"
-
-[files."cfx_power_tiny.lds"]
-owner = "testcases"
-
 [files."crt0_tiny_freestanding.S"]
 owner = "testcases"
 

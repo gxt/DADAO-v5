@@ -110,7 +110,7 @@ HMON_BASE = 0x0FFF_0000_0000
 
 # Tiny hmon SRAM 数据页（`spec/Kaiwu`：数据 `0x0C00`–`0x0CFF`，256 B，初值 0；
 # 代码区上限 `0x0C00`）。页内帧槽是**固件/框架契约**（`m19-testcases-005` 定稿，
-# 固件真源 `tests/ee-tiny/cfx_hmon_tiny.S`，构建期由 `build_tiny_bootrom.py` 校验）：
+# 固件真源 `firmware/tiny/cfx_hmon_tiny.S`，构建期由 `build_tiny_bootrom.py` 校验）：
 #   +0x00 cause_id、+0x08 cause_ip、+0x10 cause_info、
 #   +0x18 返回地址（框架可覆盖）、+0x20 保存的 rd63、+0x28 保存的 rb63。
 # 这是**唯一**的宿主/asm 常量源：`machine-tiny.inc` 由本模块生成，

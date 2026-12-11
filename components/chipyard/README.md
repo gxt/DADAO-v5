@@ -27,8 +27,8 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   - BootROM 几何/复位向量/镜像名经 `chipyard.config.WithBootROM`（`address`/`hang`/`contentFileName`）；该 fragment 另把 `appendDTB` 关掉（Tiny 的 BootROM 只有复位/启动 stub，无 DTB、无段表）。
   - SRAM 用 testchipip 的 **banked scratchpad**（`BankedScratchpadParams`，`busWhere = MBUS`、`dtsEnabled = true`）替换 chipyard 默认的 64 KiB scratchpad（`0x0800_0000`）；它就是 TileLink 从端口，不再另设内存模型。hmon SRAM 是同类的第二个 TL 从端口（8 KiB）。
   - `ExtMem` / `ExtTLMem` 都置 `None`：不开 AXI/TL 后备内存端口（Tiny 无 DRAM），harness 里的 `SimDRAM` 也随之消失。
-- **BootROM 镜像**：补丁集不能携带二进制，故 Tiny bootrom 以 `generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.tiny.hex`（文本 hex）入库，`wuming` 项目的 `resourceGenerators`（根 `build.sbt`）在构建时解码成 classpath 资源 `/dadao/bootrom/bootrom.tiny.img`；镜像内容与 `loadmem` 闭环由 `m12-chipyard-003` 负责。`m12-chipyard-028` 起该 hex 由 `tools/testcases/arch/build_tiny_bootrom.py` 重生成；`m16-chipyard-015` 跟随 `m15-testcases-021`（`LD64`/`LOAD_ADDR` 宏改规范伪指令 `set.rd`/`set.rb`）再生成一次 ⇒ power 段 292 B（旧 344 B，宏展开指令数减少）、hmon 段 44 B/对齐 48 B。
-  - **现行 8 KiB 布局（`m22-testcases-001`，`spec/Kaiwu §6.1/§6.2`）**：镜像 = power + hmon 两段 flat binary，按 8 字节对齐顺序拼接；段偏移/大小由 `tools/testcases/arch/build_tiny_bootrom.py` 计算并以 `--defsym` 写入 power，运行期不解析表。`VERSION`/`MAILBOX` 放核握手已实现（`spec/Kaiwu §6.2.1`）。hex 由该构建器 `--hex-out` 生成。
+- **BootROM 镜像**：补丁集不能携带二进制，故 Tiny bootrom 以 `generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.tiny.hex`（文本 hex）入库，`wuming` 项目的 `resourceGenerators`（根 `build.sbt`）在构建时解码成 classpath 资源 `/dadao/bootrom/bootrom.tiny.img`；镜像内容与 `loadmem` 闭环由 `m12-chipyard-003` 负责。`m12-chipyard-028` 起该 hex 由 `firmware/build/build_tiny_bootrom.py` 重生成；`m16-chipyard-015` 跟随 `m15-testcases-021`（`LD64`/`LOAD_ADDR` 宏改规范伪指令 `set.rd`/`set.rb`）再生成一次 ⇒ power 段 292 B（旧 344 B，宏展开指令数减少）、hmon 段 44 B/对齐 48 B。
+  - **现行 8 KiB 布局（`m22-testcases-001`，`spec/Kaiwu §6.1/§6.2`）**：镜像 = power + hmon 两段 flat binary，按 8 字节对齐顺序拼接；段偏移/大小由 `firmware/build/build_tiny_bootrom.py` 计算并以 `--defsym` 写入 power，运行期不解析表。`VERSION`/`MAILBOX` 放核握手已实现（`spec/Kaiwu §6.2.1`）。hex 由该构建器 `--hex-out` 生成。
   - **改 hex 后必须删 `.classpath_cache/chipyard.jar`**：仿真器只把 Scala/Verilog 源当依赖，资源变更不会让缓存 jar 失效 ⇒ 不删就会拿旧固件重新 elaborate（假绿）。
 - **实测**：`WumingTile` 的 elaboration 行打印协商值，`Generated Address Map` 打印全图（`m19-chipyard-004` 后 Tiny 行：`ffffffff0000-ffffffff2000 R X rom`、`ffffff000000-ffffff040000` 与 `fff00000000-fff000002000` 两段 `memory`）。
 - **`+loadmem` 契约（`m20-chipyard-004` 起为窗口表）**：`WumingLoadMem` 收到
@@ -84,7 +84,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   `[0x0bff_0000_0000, 0x0fff_0001_0000)`），未按 mode SRAM 拆多窗口 DPI，待 spec 装载语义定稿。
 - **BootROM 镜像 64 KiB（`m22-testcases-001`）**：power / hmon / smon 三段 flat binary
   按 8 字节对齐顺序拼接（`spec/Kaiwu §6.1`），段偏移/大小由
-  `tools/testcases/arch/build_step5_bootrom.py` 计算并以 `--defsym` 注入固件；无段表。
+  `firmware/build/build_step5_bootrom.py` 计算并以 `--defsym` 注入固件；无段表。
   `build.sbt` 的 `resourceGenerators` 解码尺寸 `4 * 1024 * 1024 → 64 * 1024`；RTL 的 power
   变体（`POWER_RTL_BODY=1`）额外装 smon，并把 hmon 保存-跳转槽 `HMON_TARGET+0xC18`
   指回 `trap+4`、由 power 跳到 **hmon mode SRAM 入口 `0x0fff_0000_2000`**。hex 由该
@@ -685,5 +685,5 @@ make check-patch-tree
 - **布局**（`DADAO-12「cg4 - 同步异常现场寄存器」–「cg7 - 核芯功能扩展配置与暂存寄存器」`）：`cg4` = 同步现场 `rc0`–`rc5`（prev mode/cfx/ip/intr mask + cause id/info，HW/RO）；`cg5` = 出口意图 `rc0`–`rc3`（mode/cfx/ip/intr mask，HW/RW）；`cg6` = 16 个内部空间块 × 4 字（RO，仅 block 0 有内容，其余 `exists=0`）；`cg7` = `cfx_id/version/计数×4/scratch_regs_num`（`rc0`–`rc6`，HW/RO）+ scratch 窗口（`N = rc6`，2..16，从 `rc63` 向下，索引 `63-rc`）。`cg4`–`cg7` 对**每个**已实现 cfx 生效；`commonRows` 只决定 `cg0`–`cg2`/`cg3 rc12` 是否实现。旧的 `cg5 rc8`–`rc11`、`cg4` 配置面、`cg3 rc4` intr mask 不再实现（访问 ⇒ `CFXREG`）。
 - **cause/PTW**：`GewuCauseId` 只保留 `[15:0]` 的五类同步 cause 与 `PTWFAULT = 1<<15`；高位位图删除，`[63:16]` 保留。PTW 细节是独立寄存器 `cfx_ptw cg8 rc4`（16 位 one-hot，`PTWACCERR = bit15`），由核在故障拍经 `GewuFileIO.ptw.faultValid/faultDetail` 写入，软件只读。`WumingPtw`/`WumingTlb` 的响应改带 16 位 detail；`WumingCore` 对 detail=0 的 walker 故障仍发 `CFXMEM`（页表页不在 backing 窗口），其余统一 `PTWFAULT` + detail。
 - **编号与 UART**：`cfx_time` = 62，新增 `cfx_uart` = 61（`cg8 rc1 exist`、`cg32`/`cg33` 各 64 个 64 位寄存器、`cg16` bit32/33 mask/pending/ack），异步源身份 = cfxha 61 并入 `cfx_hart` 的源并集；测试机无 UART 设备，pending 恒 0（寄存器面与源位仍在）。decoder 的可实现集 = `0–5/15/32/61–63`，保留集 = `6–14/16–31/33–60`（无 LLC cfx）。
-- **BootROM**：`bootrom.tiny.hex`/`bootrom.vast.hex` 跟随 `m20-testcases-013` 的新槽 hmon 重生成；`tests/ee-vast/power_vast.S` 的 `POWER_RTL_BODY` 返回槽由 `HMON_BASE+0xF8` 修正为 `HMON_BASE+0xC18`（hmon 数据页自 `m19-testcases-005` 起在 `0xC00`）。
+- **BootROM**：`bootrom.tiny.hex`/`bootrom.vast.hex` 跟随 `m20-testcases-013` 的新槽 hmon 重生成；`firmware/vast/power_vast.S` 的 `POWER_RTL_BODY` 返回槽由 `HMON_BASE+0xF8` 修正为 `HMON_BASE+0xC18`（hmon 数据页自 `m19-testcases-005` 起在 `0xC00`）。
 - **验证**：`tools/chipyard/cfx/` 的 27 槽探针在 `WumingVastConfig` 上逐槽等于现场从 `spec/`/`.tao/contracts/` 派生的期望（time 编号/配置/scratch、UART 寄存器面、PTW 故障 cause+info+detail、保留行/窗口外/保留 cfxha）；Tiny `01-load-store` 三个代表例字节流不回归。私有树 `check-patch-tree` 464 patches OK；注入旧 `cg5 rc8` 出口槽 ⇒ 红，`cp`+md5 还原重建 ⇒ 回绿。`tests/arch/**` 的旧 cfx/PTW 期望迁移归 `m20-testcases-006`（本任务不改其向量）。

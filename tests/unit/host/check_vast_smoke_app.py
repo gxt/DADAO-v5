@@ -59,7 +59,7 @@ def build(mc: Path, ld: Path, objcopy: Path, work: Path):
         print(r.stderr)
         return None
     r = run([str(ld), "-z", "max-page-size=0x1000", "-T",
-             str(REPO / "tests/ee-vast/hmon_vast.lds"), str(obj), "-o", str(elf)])
+             str(REPO / "firmware/vast/hmon_vast.lds"), str(obj), "-o", str(elf)])
     if r.returncode != 0:
         print(r.stderr)
         return None
