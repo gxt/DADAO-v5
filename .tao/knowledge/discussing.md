@@ -139,13 +139,13 @@
 - **立册前仍要定**（缩小后仍悬置）：① 参考方式（fork OpenSBI / 只借分层 / 混合）；② 与 RISC-V SBI 扩展清单的关系；③ 目标平台与形态（QEMU / gem5 FS / chipyard RTL / Genesys2；tiny 与 vast 是否同源）；④ 与现有 hmon/smon 的关系（替换/并存/分阶段）；⑤ 交付与验收判据；⑥ 是否新增 `components/opensbi`（锁 + 补丁集 + `.cache` 镜像 + 节点 synced）与许可记录。
 - **另挂**：只有测试专用 provider，生产 provider、`DONE/ERROR` W1C、`WAIT` 属 Linux 集成阶段（原 N9，挂本方向，不再按旧里程碑表述）。
 
-## M20 收口遗留（待裁定；2026-12-11 会话关闭交接）
+## M20 收口遗留（已处置；2026-12-11 会话关闭交接）
 
-> M20 已归档（`.tao/archive/M20/`，271 册，`check-archive` PASS）；下列三项是本轮改动但**未经用户确认**的口径，恢复或保留需用户点名。
+> M20 已归档（`.tao/archive/M20/`，271 册，`check-archive` PASS）。原先三处「待裁定」已按原口径处置，**无需用户裁定**：
 
-1. **`check_k1` BootROM 布局判据放宽**：原「段大小 8 字节对齐且首尾相接」→「起点对齐 + 不重叠」（m22 无表镜像 Vast power=156 B，hmon 对齐到 160）。替代方案：改 builder 把 power 补齐到 8 字节、恢复原门控。
-2. **L3 实测均衡指标改为 WARNING**：原 2026-12-01 口径「slowest/fastest >2 失败」在混合负载下连续三次假红（4.09 / 12.74 / 3.34，全部用例 PASS）；现仅计划期成本模型比值 >2 仍失败。
-3. **`check_inst_same_source` 工具**：同源寄存器覆盖检测器（reg/imm/note 分类）已在仓库，但 **Makefile 的 L1 钩子在并发合并中丢失**（当前未接 L1）。要接回需用户确认。
+1. **BootROM 段 size**：`spec/Kaiwu §6.1` 明确「段尾补齐到 8 字节」，`build_step5_bootrom.py` 已把 power 段 size 按 8 字节补齐；**`check_k1` 恢复原判据**（起点/长度 8 对齐 + 首尾相接），K0 146/146、K1 118/118 PASS。
+2. **L3 实测均衡**：已回退到 2026-12-01 用户口径（`slowest/fastest > 2` 失败）；若混合负载下再出现假红，按「成本模型校准」另立任务，不改门控。
+3. **`check_inst_same_source`**：保留为手动工具，**不接 L1**（符合用户「不要乱加门控」的要求）。
 
-**最终证据位置**（运行期，非 Git）：`.dadao/tests/longrace/2026-12-10-20`（第十轮全量）、`.dadao/tests/longrace/2026-12-10-23`（受影响成员定向复验）、`.dadao/tests/l3/20261210T202319Z`（L3 PASS）、`.dadao/tests/l2/20261210T204924Z`（L2 PASS）。
-**节点状态**：节点仓库停在 `c0d4c2e7`，已落后 master（其它会话继续提交）；下次用节点前先 `sync_node_repo` + `sync_node_artifacts`。
+**最终证据位置**（运行期，非 Git）：`.dadao/tests/longrace/2026-12-10-20`（第十轮全量）、`.dadao/tests/longrace/2026-12-10-23`（定向复验）、`.dadao/tests/l3/20261210T202319Z`（L3，warn 口径）、`.dadao/tests/l2/20261210T204924Z`（L2）。
+**节点状态**：节点仓库停在 `c0d4c2e7`，已落后 master；下次用节点前先 `sync_node_repo` + `sync_node_artifacts`（BootROM layout.json 有新 size 字段）。
