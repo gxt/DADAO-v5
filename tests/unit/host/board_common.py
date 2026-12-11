@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""board_common -- the per-case protocol shared by the two FPGA board runners.
+"""board_common -- the per-case protocol shared by the FPGA board runners.
 
-Both `board_inst_run.py` (tests/inst `.S` carriers) and `board_app_run.py`
-(arbitrary Tiny programs, flat images) must execute a case the same way
-(m19-chipyard-025 multi-release flow):
+`board_inst_run.py` (tests/inst `.S` carriers), `board_app_run.py` (arbitrary
+Tiny programs, flat images), `board_cfx_run.py` and `board_vast_smoke.py` all
+go through this module.  They must execute a case the same way
+(m19-chipyard-025 multi-release flow), and they share one physical board:
+`Board.lock()` is a process/kernel `flock` that serializes every task's
+JTAG/UART session (including the bitstream identity between cases).
 
   1. **one bitstream per session**: program the bitstream (+ `PROGRAM OK`) and
      **settle-probe** (`--settle-probe=0x0@8`, a measured poll read) only for
@@ -37,11 +40,16 @@ their own record/JSON shape.
 """
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import hashlib
+import os
 import re
 import shlex
 import subprocess
 import sys
+import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -74,7 +82,8 @@ def check_image_size(path, window: int | None = None) -> int:
 
 READ_RE = re.compile(r"^READ 0x([0-9a-fA-F]+) ([0-9]+) ([0-9a-fA-F]*)$")
 TRANSPORT_MARKERS = ("timed out", "tty closed", "uart: send", "uart: receive",
-                     "DESYNC")
+                     "DESYNC", "unsupported target command",
+                     "response overrun")
 
 
 def md5(blob: bytes) -> str:
@@ -115,14 +124,119 @@ class RemoteTimeout(RuntimeError):
         self.stderr = stderr or b""
 
 
+class BoardLockTimeout(SetupError):
+    """Another task held the shared board lock past our deadline."""
+
+
+# ---------------------------------------------------------------------------
+# Shared board lock
+# ---------------------------------------------------------------------------
+# One Genesys2 is shared by the board runners of several tasks.  Each runner
+# must own the JTAG/UART (bitstream + TSI transactions) exclusively for its
+# batch; otherwise a concurrent task can reprogram the FPGA between two cases
+# and the next case silently reads the other task's bitstream (observed
+# 2026-12-11 with m22-testcases-006).  The lock is a kernel `flock` on
+# `<repo>/.dadao/board.lock`; `.dadao` is a symlink to the main worktree in
+# every task worktree, so all tasks contend on the same inode.
+#
+# `_ProcessLock` is reentrant **inside one process** (RLock + depth): a runner
+# can hold the batch lock and the per-operation lock nested without
+# self-deadlocking.  A second process polls `LOCK_EX | LOCK_NB` until the
+# configurable deadline (default 900 s) and then raises `BoardLockTimeout`.
+DEFAULT_LOCK_TIMEOUT_S = 900.0
+DEFAULT_LOCK_PATH = _REPO / ".dadao" / "board.lock"
+
+_LOCKS: "dict[str, _ProcessLock]" = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+class _ProcessLock:
+    def __init__(self, path: str, timeout: float):
+        self.path = path
+        self.timeout = timeout
+        self._rlock = threading.RLock()
+        self._depth = 0
+        self._fd: int | None = None
+
+    def __enter__(self):
+        if not self._rlock.acquire(timeout=self.timeout):
+            raise BoardLockTimeout(
+                f"board lock busy for {self.timeout:.0f}s: {self.path}")
+        try:
+            if self._depth == 0:
+                try:
+                    fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o664)
+                except OSError as exc:
+                    raise SetupError(
+                        f"cannot open shared board lock {self.path}: {exc}") from exc
+                deadline = time.monotonic() + self.timeout
+                while True:
+                    try:
+                        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() >= deadline:
+                            os.close(fd)
+                            raise BoardLockTimeout(
+                                f"board lock busy for {self.timeout:.0f}s: "
+                                f"{self.path}")
+                        time.sleep(0.05)
+                self._fd = fd
+            self._depth += 1
+            return self
+        except BaseException:
+            self._rlock.release()
+            raise
+
+    def __exit__(self, exc_type, exc, tb):
+        self._depth -= 1
+        if self._depth == 0 and self._fd is not None:
+            try:
+                fcntl.flock(self._fd, fcntl.LOCK_UN)
+            finally:
+                os.close(self._fd)
+                self._fd = None
+        self._rlock.release()
+        return False
+
+
+def _lock_for(path: str | os.PathLike, timeout: float) -> _ProcessLock:
+    real = os.path.realpath(str(path))
+    with _LOCKS_GUARD:
+        lock = _LOCKS.get(real)
+        if lock is None:
+            lock = _ProcessLock(real, timeout)
+            _LOCKS[real] = lock
+        return lock
+
+
+def board_lock(board):
+    """Hold the board for a batch/session; fake boards in selftests pass through."""
+    lock = getattr(board, "lock", None)
+    return lock() if lock is not None else contextlib.nullcontext()
+
+
 # ---------------------------------------------------------------------------
 # Board access
 # ---------------------------------------------------------------------------
 class Board:
-    def __init__(self, remote: str, directory: str, timeout: int = 240):
+    def __init__(self, remote: str, directory: str, timeout: int = 240,
+                 *, lock_timeout: float | None = None,
+                 lock_path: str | os.PathLike | None = None):
         self.remote = remote
         self.dir = directory.rstrip("/")
         self.timeout = timeout
+        # Shared physical-board lock (see `_ProcessLock`).  A task may point
+        # both at another file/timeout for isolated bring-up, but the default
+        # is the repo-wide `.dadao/board.lock`.
+        if lock_timeout is None:
+            lock_timeout = float(os.environ.get("DADAO_BOARD_LOCK_TIMEOUT",
+                                                DEFAULT_LOCK_TIMEOUT_S))
+        if lock_path is None:
+            lock_path = os.environ.get("DADAO_BOARD_LOCK", str(DEFAULT_LOCK_PATH))
+        self.lock_timeout = lock_timeout
+        self.lock_path = os.path.realpath(str(lock_path))
+        self._lock = _lock_for(self.lock_path, lock_timeout)
         # Multi-release session state (m19-chipyard-025): True once the current
         # bitstream has been programmed and the hart is sitting in power_wait.
         # Cleared by a timeout/desync so the next attempt re-programs.
@@ -133,6 +247,10 @@ class Board:
             self._cd = f'cd "$HOME"/{self.dir[2:]}' if self.dir != "~" else 'cd "$HOME"'
         else:
             self._cd = f"cd {shlex.quote(self.dir)}" if self.dir else ""
+
+    def lock(self):
+        """Reentrant shared-board lock (context manager)."""
+        return self._lock
 
     def _ssh(self, cmd: str, timeout: int | None = None,
              cd: bool = True,
@@ -153,11 +271,12 @@ class Board:
             raise timeout_exc(f"ssh timed out: {cmd}: {exc}") from exc
 
     def run(self, cmd: str, timeout: int | None = None) -> subprocess.CompletedProcess:
-        res = self._ssh(cmd, timeout)
-        if res.returncode == 255:
-            raise SetupError("ssh transport failed (rc=255): "
-                             + res.stderr.decode("utf-8", "replace")[-400:])
-        return res
+        with self.lock():
+            res = self._ssh(cmd, timeout)
+            if res.returncode == 255:
+                raise SetupError("ssh transport failed (rc=255): "
+                                 + res.stderr.decode("utf-8", "replace")[-400:])
+            return res
 
     def run_timed(self, cmd: str, seconds: int) -> subprocess.CompletedProcess:
         """Run under a remote `timeout` so a hung guest cannot outlive us.
@@ -169,6 +288,10 @@ class Board:
         ``timeout 120s`` fired but ssh hung, and the batch stopped at case
         37).  The caller then drains/probes and re-programs the next case.
         """
+        with self.lock():
+            return self._run_timed_locked(cmd, seconds)
+
+    def _run_timed_locked(self, cmd: str, seconds: int) -> subprocess.CompletedProcess:
         res = self._ssh(f"timeout {seconds}s {cmd}", timeout=seconds + 30,
                         timeout_exc=RemoteTimeout)
         if res.returncode in (124, 137):
@@ -276,9 +399,10 @@ class Board:
 
     def drain_tty(self, tty: str, baud: int) -> None:
         """Drop stale reply bytes after a killed host so the next probe can sync."""
-        self._ssh(f"stty -F {shlex.quote(tty)} raw -echo {baud} 2>/dev/null; "
-                  f"timeout 0.5 cat {shlex.quote(tty)} >/dev/null 2>&1; true",
-                  timeout=20)
+        with self.lock():
+            self._ssh(f"stty -F {shlex.quote(tty)} raw -echo {baud} 2>/dev/null; "
+                      f"timeout 0.5 cat {shlex.quote(tty)} >/dev/null 2>&1; true",
+                      timeout=20)
 
     def probe_version(self, host: str, tty: str, baud: int, timeout_ms: int,
                       expect_zero: bool = True, profile: str = "tiny",
@@ -312,19 +436,44 @@ class Board:
                               f"{wait}"
                               f"--uart-timeout-ms={timeout_ms}", proc_timeout_s)
 
-    def read_sram(self, host: str, tty: str, baud: int, offset: int, length: int,
-                  timeout_ms: int, proc_timeout_s: int,
-                  profile: str = "tiny", window: str | None = None) -> bytes:
+    def read_sram_multi(self, host: str, tty: str, baud: int,
+                        reads: "list[tuple[int, int]]", timeout_ms: int,
+                        proc_timeout_s: int, profile: str = "tiny",
+                        window: str | None = None) -> "dict[int, bytes]":
+        """Read several SRAM regions in one host invocation.
+
+        The host's ``--read`` is repeatable and prints one ``READ`` line per
+        region; reading the signature and ``EXIT_BLOCK`` together keeps the
+        per-case UART round trips down and makes both results come from the
+        same live link.
+        """
+        spec = " ".join(f"--read=0x{off:x}@{length}" for off, length in reads)
         res = self.run_timed(f"{host} {profile_args(profile, window)}"
                              f"--transport=uart:{tty}:{baud} "
-                             f"--read=0x{offset:x}@{length} --uart-timeout-ms={timeout_ms}",
+                             f"{spec} --uart-timeout-ms={timeout_ms}",
                              proc_timeout_s)
         if res.returncode != 0:
             raise desync_from(res.stderr)
-        m = READ_RE.match(res.stdout.decode("utf-8", "replace").strip())
-        if not m or int(m.group(2)) != length:
-            raise DesyncError("--read returned an unexpected line")
-        return bytes.fromhex(m.group(3))
+        lines = [m for m in (READ_RE.match(line.strip())
+                             for line in res.stdout.decode("utf-8", "replace").splitlines())
+                 if m]
+        if len(lines) != len(reads):
+            raise DesyncError(
+                f"{len(reads)} --read region(s) requested, {len(lines)} READ line(s)")
+        out: dict[int, bytes] = {}
+        for (off, length), m in zip(reads, lines):
+            if int(m.group(2)) != length:
+                raise DesyncError(f"--read=0x{off:x}@{length} returned "
+                                  f"{m.group(2)} bytes")
+            out[off] = bytes.fromhex(m.group(3))
+        return out
+
+    def read_sram(self, host: str, tty: str, baud: int, offset: int, length: int,
+                  timeout_ms: int, proc_timeout_s: int,
+                  profile: str = "tiny", window: str | None = None) -> bytes:
+        return self.read_sram_multi(host, tty, baud, [(offset, length)],
+                                    timeout_ms, proc_timeout_s,
+                                    profile, window)[offset]
 
 
 def desync_from(stderr: bytes) -> Exception:
@@ -350,6 +499,7 @@ class CaseRun:
     exit: int | None = None
     console: bytes = b""
     sig: bytes = b""
+    reads: dict = field(default_factory=dict)  # offset -> bytes (incl. sig)
     stderr: bytes = b""
     desync_events: list[str] = field(default_factory=list)
     error: str = ""
@@ -358,7 +508,19 @@ class CaseRun:
 
 def run_loaded_case(board, cfg, *, image: str, tag: str,
                     sig_read: tuple[int, int] | None = None,
+                    extra_reads: "list[tuple[int, int]] | None" = None,
                     on_load=None) -> CaseRun:
+    """One case under the shared board lock (whole rearm/load/read sequence)."""
+    with board_lock(board):
+        return _run_loaded_case(board, cfg, image=image, tag=tag,
+                                sig_read=sig_read, extra_reads=extra_reads,
+                                on_load=on_load)
+
+
+def _run_loaded_case(board, cfg, *, image: str, tag: str,
+                     sig_read: tuple[int, int] | None = None,
+                     extra_reads: "list[tuple[int, int]] | None" = None,
+                     on_load=None) -> CaseRun:
     """Run one payload through the shared per-case protocol.
 
     `image` is the payload **file name already staged in the board directory**.
@@ -375,6 +537,17 @@ def run_loaded_case(board, cfg, *, image: str, tag: str,
     desync_events: list[str] = []
     program_log = None
     settle_ms = None
+    all_reads = ([sig_read] if sig_read is not None else []) + list(extra_reads or [])
+
+    def fetch_reads():
+        if not all_reads:
+            return b"", {}
+        got = board.read_sram_multi(cfg["host_remote"], cfg["tty"], cfg["baud"],
+                                    all_reads, cfg["uart_timeout_ms"],
+                                    cfg["proc_timeout_s"])
+        sig = got[sig_read[0]] if sig_read is not None else b""
+        return sig, got
+
     for attempt in range(1, cfg["max_reburn"] + 1):
         try:
             # One bitstream per session (m19-chipyard-025): program + settle
@@ -423,15 +596,11 @@ def run_loaded_case(board, cfg, *, image: str, tag: str,
                 # inst case the signature may already be complete (all checks
                 # ran, only the final dump/exit hung); read it if asked so the
                 # caller can say "hang, signature matches" instead of guessing.
-                sig = b""
-                if sig_read is not None:
-                    try:
-                        sig = board.read_sram(cfg["host_remote"], cfg["tty"],
-                                              cfg["baud"], sig_read[0], sig_read[1],
-                                              cfg["uart_timeout_ms"],
-                                              cfg["proc_timeout_s"])
-                    except (RemoteTimeout, DesyncError):
-                        pass
+                sig, got_reads = b"", {}
+                try:
+                    sig, got_reads = fetch_reads()
+                except (RemoteTimeout, DesyncError):
+                    pass
                 setattr(board, "programmed", False)
                 err_text = str(exc)
                 if exc.stderr:
@@ -439,7 +608,7 @@ def run_loaded_case(board, cfg, *, image: str, tag: str,
                         "utf-8", "replace")[-400:].strip()
                 return CaseRun(status="TIMEOUT", attempts=attempt,
                                program_log=program_log, exit=None,
-                               console=exc.stdout, sig=sig,
+                               console=exc.stdout, sig=sig, reads=got_reads,
                                stderr=exc.stderr,
                                desync_events=desync_events,
                                error=err_text, settle_ms=settle_ms)
@@ -454,19 +623,14 @@ def run_loaded_case(board, cfg, *, image: str, tag: str,
                     raise err
                 if "ERROR:" in load.stderr.decode("utf-8", "replace"):
                     raise err
-            sig = b""
-            if sig_read is not None:
-                try:
-                    sig = board.read_sram(cfg["host_remote"], cfg["tty"],
-                                          cfg["baud"], sig_read[0], sig_read[1],
-                                          cfg["uart_timeout_ms"],
-                                          cfg["proc_timeout_s"])
-                except RemoteTimeout as exc:
-                    raise DesyncError(f"signature read timed out: {exc}")
+            try:
+                sig, got_reads = fetch_reads()
+            except RemoteTimeout as exc:
+                raise DesyncError(f"result read timed out: {exc}")
             setattr(board, "programmed", True)
             return CaseRun(status="DONE", attempts=attempt,
                            program_log=program_log, exit=load.returncode,
-                           console=console, sig=sig,
+                           console=console, sig=sig, reads=got_reads,
                            desync_events=desync_events, settle_ms=settle_ms)
         except DesyncError as exc:
             last_error = str(exc)

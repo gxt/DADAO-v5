@@ -17,9 +17,15 @@
 #   --check-plan         validate the plan/host and print it; do not open a tty
 #   -h, --help
 #
+# A real run holds `flock -w 900 .dadao/board.lock` (same inode as
+# board_common.Board) for the whole TSI sequence.  A nested call (from
+# burn_retry.sh) inherits DADAO_BOARD_LOCK_HELD=1 and skips re-locking.  On a
+# bare burner set DADAO_BOARD_LOCK=/path/to/main/repo/.dadao/board.lock.
+#
 # Expected board state: freshly programmed/reset, main SRAM at 0xffff_ff00_0000
 # (VERSION at +0x0 is 0), UARTToSerial at 115200 baud (div = 434 at 50 MHz).
 set -u
+ORIG_ARGS=("$@")
 
 READS=10
 PATTERN_BYTES=256
@@ -34,7 +40,7 @@ while [ $# -gt 0 ]; do
         --reads) READS=${2:-}; shift 2 || { echo "uart_bringup: --reads needs a value" >&2; exit 2; };;
         --pattern-bytes) PATTERN_BYTES=${2:-}; shift 2 || { echo "uart_bringup: --pattern-bytes needs a value" >&2; exit 2; };;
         --check-plan) CHECK_PLAN=1; shift;;
-        -h|--help) sed -n '2,25p' "$0"; exit 0;;
+        -h|--help) sed -n '2,30p' "$0"; exit 0;;
         *) echo "uart_bringup: unknown argument: $1" >&2; exit 2;;
     esac
 done
@@ -47,9 +53,16 @@ case "$PATTERN_BYTES" in ''|*[!0-9]*) echo "uart_bringup: --pattern-bytes must b
 
 # The board check may run on a burner host that has no repo checkout: in that
 # case the caller must pass --host explicitly and we stay in the current dir.
+# Keep the absolute script path: we `cd "$ROOT"` below, and a re-exec under
+# flock must still find this script.
+SELF=$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null || true)
 if [ -n "$ROOT" ]; then
     cd "$ROOT" || exit 2
+fi
+LOCK_PATH=${DADAO_BOARD_LOCK:-}
+if [ -z "$LOCK_PATH" ] && [ -n "$ROOT" ] && [ -d "$ROOT/.dadao" ]; then
+    LOCK_PATH="$ROOT/.dadao/board.lock"
 fi
 if [ -z "$HOST" ]; then
     [ -n "$ROOT" ] || {
@@ -69,11 +82,39 @@ if [ "$CHECK_PLAN" -eq 1 ]; then
     echo "PLAN whitelist: --write=<pattern>@0x40000 (expect rc=2 and an empty --trace)"
     echo "PLAN baud mismatch: --transport=uart:<tty>:9600 --read=0x0@8 --uart-timeout-ms=2000 (expect rc=2)"
     echo "PLAN missing tty: --transport=uart:/dev/dadao-no-such-tty:115200 (expect rc=2)"
+    echo "PLAN lock=${LOCK_PATH:-unresolved} held=${DADAO_BOARD_LOCK_HELD:-0}"
+    echo "PLAN lock_canonical=$(readlink -f "${LOCK_PATH:-/nonexistent}" 2>/dev/null || printf '%s' "${LOCK_PATH:-unresolved}")"
     exit 0
 fi
 
 [ -n "$TTY" ] || { echo "uart_bringup: --tty is required for a board run" >&2; exit 2; }
 [ -c "$TTY" ] || { echo "uart_bringup: not a character device: $TTY" >&2; exit 2; }
+
+# Board access starts here: hold the shared lock for the whole TSI sequence.
+# burn_retry.sh already holds it and exports DADAO_BOARD_LOCK_HELD=1; taking
+# the same flock again would deadlock a nested call.
+[ -n "$LOCK_PATH" ] || {
+    echo "uart_bringup: cannot resolve .dadao/board.lock; set DADAO_BOARD_LOCK" >&2
+    exit 2
+}
+[ -d "$(dirname "$LOCK_PATH")" ] || {
+    echo "uart_bringup: board lock directory missing: $(dirname "$LOCK_PATH") (set DADAO_BOARD_LOCK)" >&2
+    exit 2
+}
+if [ "${DADAO_BOARD_LOCK_HELD:-0}" != "1" ]; then
+    command -v flock >/dev/null 2>&1 || {
+        echo "uart_bringup: flock not found (util-linux)" >&2
+        exit 2
+    }
+    echo "uart_bringup: acquiring board lock $LOCK_PATH"
+    DADAO_BOARD_LOCK_HELD=1 flock -w 900 -E 75 "$LOCK_PATH" "$SELF" "${ORIG_ARGS[@]}"
+    rc=$?
+    if [ "$rc" -eq 75 ]; then
+        echo "uart_bringup: board lock busy for 900s: $LOCK_PATH" >&2
+        exit 2
+    fi
+    exit "$rc"
+fi
 
 # Temp scratch: prefer the repo convention when it exists, else the system tmp
 # (the burner host has no /tmp/opencode).

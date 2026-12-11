@@ -36,7 +36,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from board_common import (  # noqa: E402
-    Board, DesyncError, RemoteTimeout, SetupError, READ_RE, profile_args,
+    Board, DesyncError, RemoteTimeout, SetupError, READ_RE, board_lock,
+    profile_args,
 )
 
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
@@ -67,6 +68,14 @@ def _be64(data: bytes) -> int:
 
 def run_case(board, cfg, *, image: str, expect_exit: int,
              expect_sig: bytes | None, tag: str) -> dict:
+    """One payload under the shared board lock (whole release/read sequence)."""
+    with board_lock(board):
+        return _run_case_locked(board, cfg, image=image, expect_exit=expect_exit,
+                                expect_sig=expect_sig, tag=tag)
+
+
+def _run_case_locked(board, cfg, *, image: str, expect_exit: int,
+                     expect_sig: bytes | None, tag: str) -> dict:
     """Load/release/poll one payload; return a record (never raises for a
     guest result).  Setup/transport problems still raise `SetupError`."""
     desync_events: list[str] = []

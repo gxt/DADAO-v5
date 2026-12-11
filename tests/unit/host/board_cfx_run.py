@@ -76,7 +76,7 @@ sys.path.insert(0, str(REPO / "tools" / "infra"))
 sys.path.insert(0, str(REPO / "tests" / "arch" / "hart"))
 sys.path.insert(0, str(REPO / "tests" / "arch"))
 from board_common import (  # noqa: E402
-    Board, DesyncError, RemoteTimeout, SetupError, md5,
+    Board, DesyncError, RemoteTimeout, SetupError, board_lock, md5,
 )
 
 POWER_GEN = REPO / "tests/arch/power/gen_power_rtl.py"
@@ -1069,81 +1069,84 @@ def main(argv=None) -> int:
     failed = False
     raw_dir = work / "board_raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
-    for case_id in cases:
-        image = "%s.bin" % case_id
-        entry = REGISTRY[CASE_INDEX[case_id][0]]
-        elf = built[case_id].with_suffix(".elf")
-        try:
-            if CASE_INDEX[case_id][1] == "signature":
-                if entry.get("judge") == "hart":
-                    # raw slots are judged after the run; do not compare them
-                    # with the normalized expected stream inside run_case.
-                    rec = S.run_case(board, cfg, image=image, expect_exit=0,
-                                     expect_sig=None, tag=case_id)
-                    if rec["status"] == "PASS":
-                        rec = judge_hart_on_board(board, cfg, rec, entry,
-                                                  case_id, elf)
-                else:
-                    rec = S.run_case(board, cfg, image=image, expect_exit=0,
-                                     expect_sig=expected_signature(case_id,
-                                                                   elf),
-                                     tag=case_id)
-            else:
-                rec = run_halt_case(board, cfg, image=image, tag=case_id)
-        except SetupError as exc:
-            print("board_cfx_run: SETUP ERROR: %s" % exc, file=sys.stderr)
-            return 2
-        rec["case"] = case_id
-        raw_cases = REGISTRY[CASE_INDEX[case_id][0]].get("raw_cases", ())
-        if case_id in raw_cases and rec["status"] == "PASS":
-            # 板上关系判据的独立复核：读回原始读数，不采信探针的谓词槽
-            # （判据函数 = `time_oracle.check_time_value`，与 RTL 腿共用）。
+    # Hold the physical board for the whole batch (see board_common): a
+    # concurrent task may not reprogram the FPGA between two cases.
+    with board_lock(board):
+        for case_id in cases:
+            image = "%s.bin" % case_id
+            entry = REGISTRY[CASE_INDEX[case_id][0]]
+            elf = built[case_id].with_suffix(".elf")
             try:
-                raw = read_time_raw(board, cfg)
-            except (DesyncError, RemoteTimeout) as exc:
-                rec["status"] = "FAIL"
-                rec["error"] = "time raw readback failed: %s" % exc
-            else:
-                readings, problems = time_raw_problems(raw, _time_oracle())
-                rec["time_raw"] = readings
-                if problems:
+                if CASE_INDEX[case_id][1] == "signature":
+                    if entry.get("judge") == "hart":
+                        # raw slots are judged after the run; do not compare them
+                        # with the normalized expected stream inside run_case.
+                        rec = S.run_case(board, cfg, image=image, expect_exit=0,
+                                         expect_sig=None, tag=case_id)
+                        if rec["status"] == "PASS":
+                            rec = judge_hart_on_board(board, cfg, rec, entry,
+                                                      case_id, elf)
+                    else:
+                        rec = S.run_case(board, cfg, image=image, expect_exit=0,
+                                         expect_sig=expected_signature(case_id,
+                                                                       elf),
+                                         tag=case_id)
+                else:
+                    rec = run_halt_case(board, cfg, image=image, tag=case_id)
+            except SetupError as exc:
+                print("board_cfx_run: SETUP ERROR: %s" % exc, file=sys.stderr)
+                return 2
+            rec["case"] = case_id
+            raw_cases = REGISTRY[CASE_INDEX[case_id][0]].get("raw_cases", ())
+            if case_id in raw_cases and rec["status"] == "PASS":
+                # 板上关系判据的独立复核：读回原始读数，不采信探针的谓词槽
+                # （判据函数 = `time_oracle.check_time_value`，与 RTL 腿共用）。
+                try:
+                    raw = read_time_raw(board, cfg)
+                except (DesyncError, RemoteTimeout) as exc:
                     rec["status"] = "FAIL"
-                    rec["error"] = "; ".join(
-                        filter(None, [rec.get("error")] + problems))
-        records.append(rec)
-        raw_line = rec.get("raw_exitblock") or ""
-        time_line = ""
-        readings = rec.get("time_raw") or {}
-        if readings.get("t0") is not None:
-            time_line = ("time t0=%#x t1=%#x t2=%#x cycle=%#x delta=%#x"
-                         % (readings["t0"], readings["t1"], readings["t2"],
-                            readings["cycle"],
-                            (readings["t1"] - readings["t0"])
-                            & ((1 << 64) - 1)))
-        (raw_dir / ("%s.txt" % case_id)).write_text(
-            "status=%s attempts=%d link=%s marker=%r\n%s\n%s\n%s\n"
-            % (rec["status"], rec["attempts"], rec.get("link", ""),
-               rec.get("halt_marker"), time_line,
-               rec.get("hart_trace", ""),
-               raw_line or "(no EXITBLOCK line)"),
-            encoding="utf-8")
-        print("[%s] %-16s attempts=%d%s%s"
-              % (rec["status"], case_id, rec["attempts"],
-                 (" link=%s" % rec["link"]) if rec.get("link") else "",
-                 (" marker=%#x" % rec["halt_marker"])
-                 if rec.get("halt_marker") is not None else
-                 (" | " + rec["error"]) if rec.get("error") else ""))
-        if time_line:
-            print("        %s  (saved to board_raw/%s.txt)"
-                  % (time_line, case_id))
-        if rec.get("hart_trace"):
-            print("        %s  (saved to board_raw/%s.txt)"
-                  % (rec["hart_trace"], case_id))
-        if raw_line:
-            print("        %s  (saved to board_raw/%s.txt)" % (raw_line,
-                                                              case_id))
-        if rec["status"] not in ("PASS", "HALTED"):
-            failed = True
+                    rec["error"] = "time raw readback failed: %s" % exc
+                else:
+                    readings, problems = time_raw_problems(raw, _time_oracle())
+                    rec["time_raw"] = readings
+                    if problems:
+                        rec["status"] = "FAIL"
+                        rec["error"] = "; ".join(
+                            filter(None, [rec.get("error")] + problems))
+            records.append(rec)
+            raw_line = rec.get("raw_exitblock") or ""
+            time_line = ""
+            readings = rec.get("time_raw") or {}
+            if readings.get("t0") is not None:
+                time_line = ("time t0=%#x t1=%#x t2=%#x cycle=%#x delta=%#x"
+                             % (readings["t0"], readings["t1"], readings["t2"],
+                                readings["cycle"],
+                                (readings["t1"] - readings["t0"])
+                                & ((1 << 64) - 1)))
+            (raw_dir / ("%s.txt" % case_id)).write_text(
+                "status=%s attempts=%d link=%s marker=%r\n%s\n%s\n%s\n"
+                % (rec["status"], rec["attempts"], rec.get("link", ""),
+                   rec.get("halt_marker"), time_line,
+                   rec.get("hart_trace", ""),
+                   raw_line or "(no EXITBLOCK line)"),
+                encoding="utf-8")
+            print("[%s] %-16s attempts=%d%s%s"
+                  % (rec["status"], case_id, rec["attempts"],
+                     (" link=%s" % rec["link"]) if rec.get("link") else "",
+                     (" marker=%#x" % rec["halt_marker"])
+                     if rec.get("halt_marker") is not None else
+                     (" | " + rec["error"]) if rec.get("error") else ""))
+            if time_line:
+                print("        %s  (saved to board_raw/%s.txt)"
+                      % (time_line, case_id))
+            if rec.get("hart_trace"):
+                print("        %s  (saved to board_raw/%s.txt)"
+                      % (rec["hart_trace"], case_id))
+            if raw_line:
+                print("        %s  (saved to board_raw/%s.txt)" % (raw_line,
+                                                                  case_id))
+            if rec["status"] not in ("PASS", "HALTED"):
+                failed = True
     if args.json_out:
         out = []
         for rec in records:

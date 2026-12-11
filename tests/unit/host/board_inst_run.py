@@ -57,12 +57,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
 import signature  # noqa: E402
 from board_common import (  # noqa: E402
-    Board, SetupError, md5, run_loaded_case,
+    Board, SetupError, board_lock, md5, run_loaded_case,
 )
 
 DEFAULT_LDS = REPO / "tests/ee-tiny/tests_inst_tiny.lds"
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
 DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
+# spec/Kaiwu §5.5/§6.2.1: the Tiny host judges a case complete on a valid
+# EXIT_BLOCK (reason non-zero) and reads the signature from +0x1000.
+EXIT_BLOCK_OFF = 0x30
+EXIT_REASON = 0x20026
 
 
 def load_scan_source():
@@ -173,8 +177,15 @@ def run_case(cfg, board: Board, src: Path, record_list) -> dict:
 
     run = run_loaded_case(board, cfg, image=payload.name, tag=stem,
                           sig_read=(0x1000, 8 * checks) if checks else None,
+                          extra_reads=[(EXIT_BLOCK_OFF, 16)],
                           on_load=persist_load)
     rec["attempts"] = run.attempts
+    exit_block = run.reads.get(EXIT_BLOCK_OFF, b"")
+    rec["exit_block"] = exit_block.hex()
+    rec["exit_reason"] = (int.from_bytes(exit_block[:8], "big")
+                          if len(exit_block) == 16 else None)
+    rec["exit_code_word"] = (int.from_bytes(exit_block[8:], "big")
+                             if len(exit_block) == 16 else None)
     if run.settle_ms is not None:
         rec["settle_ms"] = run.settle_ms
     if run.program_log:
@@ -224,14 +235,24 @@ def run_case(cfg, board: Board, src: Path, record_list) -> dict:
     ok_exit = run.exit == 0
     ok_console = run.console == want
     ok_sig = run.sig == want
-    rec.update({"exit_ok": ok_exit, "console_ok": ok_console, "sig_ok": ok_sig})
-    rec["status"] = "PASS" if (ok_exit and ok_console and ok_sig) else "FAIL"
+    ok_exit_block = (rec["exit_reason"] == EXIT_REASON
+                     and rec["exit_code_word"] == 0)
+    rec.update({"exit_ok": ok_exit, "console_ok": ok_console,
+                "sig_ok": ok_sig, "exit_block_ok": ok_exit_block})
+    rec["status"] = ("PASS" if (ok_exit and ok_console and ok_sig
+                                and ok_exit_block) else "FAIL")
     if not ok_sig:
-        rec["detail"] = f"signature mismatch at byte {rec.get('sig_first_diff')}"
+        idx = rec.get("sig_first_diff")
+        rec["detail"] = (f"signature mismatch at byte {idx} "
+                         f"(checkpoint {idx // 8})" if idx is not None
+                         else "signature mismatch")
     elif not ok_console:
         rec["detail"] = "console stream differs from oracle"
     elif not ok_exit:
         rec["detail"] = f"guest exit {run.exit} != oracle 0"
+    elif not ok_exit_block:
+        rec["detail"] = ("EXIT_BLOCK invalid: reason=%r code=%r"
+                         % (rec["exit_reason"], rec["exit_code_word"]))
     rec["wall_s"] = round(time.time() - started, 2)
     record_list.append(rec)
     return rec
@@ -355,20 +376,25 @@ def main() -> int:
 
     records = []
     total_start = time.time()
-    for src in src_paths:
-        try:
-            rec = run_case(cfg, board, src, records)
-        except SetupError as exc:
-            print(f"board_inst_run: SETUP ERROR: {exc}", file=sys.stderr)
-            return 2
-        line = (f"[{rec['status']:6s}] {rec['src']} checks={rec['checks']} "
-                f"exit={rec.get('exit', '-')} sig={rec.get('oracle_len')}B "
-                f"attempts={rec['attempts']} wall={rec['wall_s']}s")
-        if rec["status"] == "PASS":
-            line += f" console={rec['console_len']}B md5={rec['console_md5'][:8]}"
-        else:
-            line += f" | {rec.get('detail', '')}"
-        print(line, flush=True)
+    # Hold the physical board for the whole batch: another task may not
+    # reprogram the FPGA between two cases (it would change the bitstream our
+    # next case assumes).  Per-case locks inside `run_loaded_case` nest.
+    with board_lock(board):
+        for src in src_paths:
+            try:
+                rec = run_case(cfg, board, src, records)
+            except SetupError as exc:
+                print(f"board_inst_run: SETUP ERROR: {exc}", file=sys.stderr)
+                return 2
+            line = (f"[{rec['status']:6s}] {rec['src']} checks={rec['checks']} "
+                    f"exit={rec.get('exit', '-')} sig={rec.get('oracle_len')}B "
+                    f"eb={rec.get('exit_block', '-')} "
+                    f"attempts={rec['attempts']} wall={rec['wall_s']}s")
+            if rec["status"] == "PASS":
+                line += f" console={rec['console_len']}B md5={rec['console_md5'][:8]}"
+            else:
+                line += f" | {rec.get('detail', '')}"
+            print(line, flush=True)
 
     elapsed = time.time() - total_start
     passed = sum(1 for r in records if r["status"] == "PASS")

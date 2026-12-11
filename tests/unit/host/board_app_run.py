@@ -85,7 +85,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
 import signature  # noqa: E402
 from board_common import (  # noqa: E402
-    Board, DesyncError, RemoteTimeout, SetupError, md5, run_loaded_case,
+    Board, DesyncError, RemoteTimeout, SetupError, board_lock, md5,
+    run_loaded_case,
 )
 
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
@@ -359,6 +360,11 @@ class FakeBoard:
         return SimpleNamespace(stdout=self.console, stderr=self.load_stderr,
                                returncode=self.exit_code)
 
+    def read_sram_multi(self, host, tty, baud, reads, timeout_ms,
+                        proc_timeout_s):
+        self.calls.append(("read_multi", tuple(reads)))
+        return {offset: self.sig[:length] for offset, length in reads}
+
     def read_sram(self, host, tty, baud, offset, length, timeout_ms,
                   proc_timeout_s):
         self.calls.append(("read", offset, length))
@@ -402,11 +408,12 @@ def selftest() -> int:
     expect("pass: one attempt", run_result.attempts == 1, run_result.attempts)
     expect("pass: protocol order",
            [c[0] for c in board.calls] == ["reburn", "settle", "clear_tohost",
-                                           "probe", "load", "read"], board.calls)
+                                           "probe", "load", "read_multi"],
+           board.calls)
     expect("pass: load image flat @ staged name",
            board.calls[4][1] == "case.bin", board.calls)
     expect("pass: read at sig offset",
-           board.calls[5] == ("read", 0x1000, len(sig)), board.calls)
+           board.calls[5] == ("read_multi", ((0x1000, len(sig)),)), board.calls)
     expect("pass: first release is not a re-arm", board.calls[4][2] is False,
            board.calls[4])
 
@@ -824,56 +831,58 @@ def main() -> int:
 
     records = []
     total_start = time.time()
-    for case in cases:
-        started = time.time()
-        rec = {"name": case.name, "image": str(case.image),
-               "status": "SETUP", "attempts": 0}
-        try:
-            run = run_loaded_case(
-                board,
-                dict(cfg, proc_timeout_s=case.timeout_s or cfg["proc_timeout_s"]),
-                image=f"{case.name}.bin", tag=f"{args.tag_prefix}{case.name}",
-                sig_read=(case.sig_off, case.sig_len)
-                if case.want_sig is not None else None)
-        except SetupError as exc:
-            print(f"board_app_run: SETUP ERROR: {exc}", file=sys.stderr)
-            return 2
-        status, detail = classify(run, case)
-        rec.update({"status": status, "attempts": run.attempts,
-                    "exit": run.exit, "want_exit": case.want_exit,
-                    "console_len": len(run.console),
-                    "console_md5": md5(run.console),
-                    "stderr_len": len(run.stderr),
-                    "sig_len": len(run.sig), "sig_md5": md5(run.sig),
-                    "settle_ms": run.settle_ms,
-                    "wall_s": round(time.time() - started, 2)})
-        if case.want_console is not None:
-            rec["want_console_len"] = len(case.want_console)
-        if case.want_sig is not None:
-            rec["want_sig_md5"] = md5(case.want_sig)
-        if run.program_log:
-            rec["program_log"] = run.program_log
-        if run.desync_events:
-            rec["desync_events"] = run.desync_events
-        if detail:
-            rec["detail"] = detail
-        workdir = work / case.name
-        workdir.mkdir(parents=True, exist_ok=True)
-        (workdir / "console.bin").write_bytes(run.console)
-        if run.stderr:
-            # Keep the host-side diagnostics of a TIMEOUT/DESYNC attempt: the
-            # partial console alone cannot tell "guest hung" from "host died".
-            (workdir / "stderr.txt").write_bytes(run.stderr)
-        if case.want_sig is not None:
-            (workdir / "sig.bin").write_bytes(run.sig)
-        line = (f"[{status:6s}] {case.name} exit={run.exit}/{case.want_exit} "
-                f"console={len(run.console)}B md5={md5(run.console)[:8]} "
-                f"sig={len(run.sig)}B attempts={run.attempts} "
-                f"wall={rec['wall_s']}s")
-        if detail:
-            line += f" | {detail}"
-        print(line, flush=True)
-        records.append(rec)
+    # Hold the physical board for the whole batch (see board_common).
+    with board_lock(board):
+        for case in cases:
+            started = time.time()
+            rec = {"name": case.name, "image": str(case.image),
+                   "status": "SETUP", "attempts": 0}
+            try:
+                run = run_loaded_case(
+                    board,
+                    dict(cfg, proc_timeout_s=case.timeout_s or cfg["proc_timeout_s"]),
+                    image=f"{case.name}.bin", tag=f"{args.tag_prefix}{case.name}",
+                    sig_read=(case.sig_off, case.sig_len)
+                    if case.want_sig is not None else None)
+            except SetupError as exc:
+                print(f"board_app_run: SETUP ERROR: {exc}", file=sys.stderr)
+                return 2
+            status, detail = classify(run, case)
+            rec.update({"status": status, "attempts": run.attempts,
+                        "exit": run.exit, "want_exit": case.want_exit,
+                        "console_len": len(run.console),
+                        "console_md5": md5(run.console),
+                        "stderr_len": len(run.stderr),
+                        "sig_len": len(run.sig), "sig_md5": md5(run.sig),
+                        "settle_ms": run.settle_ms,
+                        "wall_s": round(time.time() - started, 2)})
+            if case.want_console is not None:
+                rec["want_console_len"] = len(case.want_console)
+            if case.want_sig is not None:
+                rec["want_sig_md5"] = md5(case.want_sig)
+            if run.program_log:
+                rec["program_log"] = run.program_log
+            if run.desync_events:
+                rec["desync_events"] = run.desync_events
+            if detail:
+                rec["detail"] = detail
+            workdir = work / case.name
+            workdir.mkdir(parents=True, exist_ok=True)
+            (workdir / "console.bin").write_bytes(run.console)
+            if run.stderr:
+                # Keep the host-side diagnostics of a TIMEOUT/DESYNC attempt: the
+                # partial console alone cannot tell "guest hung" from "host died".
+                (workdir / "stderr.txt").write_bytes(run.stderr)
+            if case.want_sig is not None:
+                (workdir / "sig.bin").write_bytes(run.sig)
+            line = (f"[{status:6s}] {case.name} exit={run.exit}/{case.want_exit} "
+                    f"console={len(run.console)}B md5={md5(run.console)[:8]} "
+                    f"sig={len(run.sig)}B attempts={run.attempts} "
+                    f"wall={rec['wall_s']}s")
+            if detail:
+                line += f" | {detail}"
+            print(line, flush=True)
+            records.append(rec)
 
     elapsed = time.time() - total_start
     counts = {s: sum(1 for r in records if r["status"] == s)
