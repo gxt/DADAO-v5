@@ -29,6 +29,9 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m22-gem5-001 | 6–10 h | SE 补 ppoll/pselect6(72/73)+linkat(37)：libc fcntl/sem_open/sem_close 转 pass，双引擎探针 |
+| m22-gem5-002 | 8–16 h | fork/exec 地址空间 COW/分池：vfork 默认 256MiB 不再 OOM，GEM5-025t 59/59 不回归 |
+| m22-fpga-003 | 8–16 h | wuqing 50 MHz 上板 + tests/inst 275 逐槽比对 golden（01 册冒烟→全量） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
