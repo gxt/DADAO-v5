@@ -136,9 +136,6 @@
 ## 8. 验收与纪律
 
 - **门控**：`make check-archive` 已挂 **L1**（`make check` 默认包含）；`--self-test` 必须 rc=0（基线 PASS + 13 类注入 FAIL，各自可达）。
-- **根指针（M20 起机械门控）**：`check-archive` 对每个归档目录断言根 `README.md` 有里程碑表行
-  （`| M<i> |`）与章节（`### M<i>（…）`），并断言 `MEMORY.md` 有归档导航行（`M19` 起）。
-  归档时若未更新根 README/MEMORY，L1 直接红。
 - **最终态（`INFRA-117t` 归一后）**：`python3 tools/infra/check_archive.py` **严格默认**、无过渡 flag；**须 rc=0**（M1–M10 全部归档结构/册字段/五节/流水/issue 快照齐备）。M2 两册状态括注已移入 `> **状态注记**`；原 `notes/` 5 份已并入 `m7-retrospective.md` 附录 A–E；M9/M10 README 五节齐全、流水已冻结。
 - `make check` **EXIT 0**。
 - `git mv` 后 `git status` 显示 `R`（rename）。
