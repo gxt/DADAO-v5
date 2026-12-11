@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """随机差分批跑驱动（`m21-testcases-010` 起；`m21-testcases-011` 接入 QEMU 腿；
-`m21-testcases-014` 接入 gem5 SE 腿）。
+`m21-testcases-014` 接入 gem5 SE 腿；`m21-testcases-015` 接入 RTL 腿）。
 
 命令面：
 
@@ -17,6 +17,11 @@
     python3 tests/fuzz/run.py --engine gem5 --seed 21014 --count 50 \
         --workdir <dir> --repeat 2
 
+    # 30 例 IDL↔RTL 两方差分（chipyard WumingTinyTraceConfig = DUT；
+    # `--rtl-sim` 指 trace producer 构建出的 Verilator 仿真器）
+    python3 tests/fuzz/run.py --engine rtl --seed 21015 --count 30 \
+        --workdir <dir> --repeat 2 --rtl-sim <simulator>
+
     # 与基线逐指令差分（按 `seq` 对齐；失败定位到 seq + 字段）
     python3 tests/fuzz/run.py --engine idl --manifest <manifest.json> \
         --workdir <dir> --reference-dir <基线目录>
@@ -28,6 +33,11 @@
     # 单独比对两份 trace / 校验一份 trace 的形状（注入自检用）
     python3 tests/fuzz/run.py --compare-trace <基线.jsonl> <实测.jsonl>
     python3 tests/fuzz/run.py --check-trace <trace.jsonl>
+
+    # 两方腿按该腿的 known-diff 登记分类比较（只把未登记差异判 FAIL；
+    # rtl 腿逐字段全比，注入/还原自检用）
+    python3 tests/fuzz/run.py --engine rtl --known-diff \
+        --compare-trace <idl.jsonl> <rtl.jsonl>
 
 退出码：0 = 全通过；1 = 有失败；2 = 环境/输入问题（缺工具链/bootrom/清单）。
 
@@ -60,7 +70,7 @@ import manifest  # noqa: E402
 import paths  # noqa: E402
 import rules  # noqa: E402
 
-ENGINE_NAMES = ("idl", "qemu", "gem5")
+ENGINE_NAMES = ("idl", "qemu", "gem5", "rtl")
 
 # engine → 该腿从 job 载荷里接的引擎专属键（源键 → 腿 kwargs 键）。
 _LEG_KEYS = {
@@ -68,6 +78,8 @@ _LEG_KEYS = {
     "gem5": (("gem5", "gem5"), ("gem5_config", "gem5_config"),
              ("cycle_table", "cycle_table"), ("entry_state", "entry_state"),
              ("gem5_timeout", "timeout"), ("ids", "ids")),
+    "rtl": (("rtl_sim", "rtl_sim"), ("rtl_timeout", "timeout"),
+            ("entry_state", "entry_state"), ("ids", "ids")),
 }
 _CORE_KEYS = tuple(key for pairs in _LEG_KEYS.values() for key, _ in pairs)
 
@@ -89,7 +101,7 @@ def _coverage_module():
 
 def _coverage_trace_paths(results: list[dict], engine: str) -> list[str]:
     """覆盖报表读哪一侧的 trace：两方腿优先 golden（IDL），不齐则整批退实测腿。"""
-    if engine in ("qemu", "gem5"):
+    if engine in ("qemu", "gem5", "rtl"):
         idl_parts = [(item.get("idl") or {}).get("parts") for item in results]
         if idl_parts and all(parts for parts in idl_parts):
             return [str(path) for parts in idl_parts for path in parts]
@@ -197,8 +209,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--gem5-timeout", type=int, default=300,
                     help="单次 gem5 超时秒（gem5 腿）")
     ap.add_argument("--entry-state", default=None,
-                    help="gem5 入口态 JSON（缺省 = <workdir>/entry.json；"
-                         "不存在时由同机探针观测生成）")
+                    help="gem5/RTL 入口态 JSON（gem5 缺省 = <workdir>/entry.json，"
+                         "RTL 缺省 = <workdir>/entry-rtl.json；不存在时由同机探针"
+                         "观测生成）")
+    ap.add_argument("--rtl-sim", default=None,
+                    help="chipyard WumingTinyTraceConfig 的 Verilator 仿真器"
+                         "（缺省 = 组件源树 sims/verilator 下的 trace 构建）")
+    ap.add_argument("--rtl-timeout", type=int, default=300,
+                    help="单次 RTL 仿真超时秒（rtl 腿）")
     ap.add_argument("--reference-dir", default=None,
                     help="逐指令差分的基线目录（每例 <dir>/<stem>/trace.r0.jsonl）")
     ap.add_argument("--shrink", action="store_true",
@@ -208,6 +226,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="批跑后生成覆盖/收敛报表（coverage.json + 文本摘要）")
     ap.add_argument("--compare-trace", nargs=2, metavar=("BASELINE", "ACTUAL"),
                     default=None, help="只按 seq 比对两份 trace（注入自检）")
+    ap.add_argument("--known-diff", action="store_true",
+                    help="--compare-trace 时按该腿的 known-diff 登记分类，"
+                         "只把未登记差异判 FAIL（rtl 腿逐字段全比）")
     ap.add_argument("--check-trace", default=None,
                     help="只校验一份 trace 的形状（trace-format.md §1）")
     args = ap.parse_args(argv)
@@ -242,6 +263,24 @@ def main(argv: list[str] | None = None) -> int:
             print(f"run: [FAIL] 读入 trace: {type(exc).__name__}: {exc}",
                   file=sys.stderr)
             return 2
+        if args.known_diff:
+            if not hasattr(engine, "classify_known_diff"):
+                print(f"run: --known-diff 只用于有登记条目的实测腿"
+                      f"（engine={args.engine} 没有 classify_known_diff）",
+                      file=sys.stderr)
+                return 2
+            compare = getattr(engine, "compare_all", engine.compare_traces)
+            diffs = compare(baseline, actual, max_diffs=100000)
+            unknown = [d for d in diffs
+                       if engine.classify_known_diff(d, baseline) is None]
+            if unknown:
+                print(f"run: [FAIL] {actual_path} vs {baseline_path}: "
+                      f"{engine.format_diff(unknown[0])}"
+                      f"（未登记 {len(unknown)} 处 / 已登记 {len(diffs) - len(unknown)} 处）")
+                return 1
+            print(f"run: [PASS] {actual_path} 与 {baseline_path} 的差异全部命中"
+                  f"已登记 known-diff（{len(diffs)} 处；records={len(actual)}）")
+            return 0
         diffs = engine.compare_traces(baseline, actual)
         if diffs:
             print(f"run: [FAIL] {actual_path} vs {baseline_path}: "
@@ -281,6 +320,14 @@ def main(argv: list[str] | None = None) -> int:
                    ("cycle table", cycle_table)]
         if args.entry_state and not Path(args.entry_state).is_file():
             gem5_missing.append(("entry state", Path(args.entry_state)))
+    rtl_sim = None
+    if args.engine == "rtl":
+        rtl_leg = _load_engine("rtl")
+        rtl_sim = (Path(args.rtl_sim) if args.rtl_sim
+                   else ROOT / rtl_leg.DEFAULT_SIM)
+        needed += [("RTL 仿真器", rtl_sim)]
+        if args.entry_state and not Path(args.entry_state).is_file():
+            needed += [("entry state", Path(args.entry_state))]
     for what, path in needed:
         if not Path(path).is_file():
             print(f"run: ERROR: {what} 不存在: {path}", file=sys.stderr)
@@ -313,21 +360,28 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     entry_state = None
-    if args.engine == "gem5":
+    if args.engine in ("gem5", "rtl"):
         entry_state = (Path(args.entry_state) if args.entry_state
-                       else workdir / "entry.json")
+                       else workdir / ("entry.json" if args.engine == "gem5"
+                                       else "entry-rtl.json"))
         if entry_state.is_file():
-            print(f"run: gem5 入口态 -> 复用 {entry_state}")
+            print(f"run: {args.engine} 入口态 -> 复用 {entry_state}")
         else:
             try:
-                state = gem5_leg.build_entry_state(
-                    workdir, bootrom, toolchain, gem5, gem5_config,
-                    cycle_table, timeout=args.gem5_timeout)
+                if args.engine == "gem5":
+                    state = gem5_leg.build_entry_state(
+                        workdir, bootrom, toolchain, gem5, gem5_config,
+                        cycle_table, timeout=args.gem5_timeout)
+                else:
+                    state = rtl_leg.build_entry_state(
+                        workdir, toolchain, rtl_sim,
+                        timeout=args.rtl_timeout)
             except (Exception, SystemExit) as exc:
-                print(f"run: ERROR: gem5 入口态探针失败: "
+                print(f"run: ERROR: {args.engine} 入口态探针失败: "
                       f"{type(exc).__name__}: {exc}", file=sys.stderr)
                 return 2
-            print(f"run: gem5 入口态 -> {entry_state}（probe 槽 {state['slots']}）")
+            print(f"run: {args.engine} 入口态 -> {entry_state}"
+                  f"（probe 槽 {state['slots']}）")
 
     jobs_payload = []
     for ex in examples:
@@ -355,6 +409,8 @@ def main(argv: list[str] | None = None) -> int:
             "cycle_table": str(cycle_table) if cycle_table else None,
             "gem5_timeout": args.gem5_timeout,
             "entry_state": str(entry_state) if entry_state else None,
+            "rtl_sim": str(rtl_sim) if rtl_sim else None,
+            "rtl_timeout": args.rtl_timeout,
         })
 
     started = time.time()
@@ -415,10 +471,10 @@ def main(argv: list[str] | None = None) -> int:
             print(line)
         print(f"run: coverage -> {coverage_payload['path']}")
     report = {
-        "schema": ("fuzz-diff/1" if args.engine in ("qemu", "gem5")
+        "schema": ("fuzz-diff/1" if args.engine in ("qemu", "gem5", "rtl")
                    else "fuzz-idl/1"),
         "engine": args.engine,
-        "baseline": "idl" if args.engine in ("qemu", "gem5") else None,
+        "baseline": "idl" if args.engine in ("qemu", "gem5", "rtl") else None,
         "seed": data.get("seed"),
         "count": count,
         "repeat": args.repeat,
@@ -431,6 +487,7 @@ def main(argv: list[str] | None = None) -> int:
         "gem5_config": str(gem5_config) if args.engine == "gem5" else None,
         "cycle_table": str(cycle_table) if args.engine == "gem5" else None,
         "entry_state": str(entry_state) if entry_state else None,
+        "rtl_sim": str(rtl_sim) if args.engine == "rtl" else None,
         "known_diffs": known_total,
         "known_diff_kinds": known_kinds,
         "failures": len(failures),
