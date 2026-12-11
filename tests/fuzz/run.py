@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""随机差分批跑驱动（`m21-testcases-010` 起）。
+
+本件只接 **IDL 腿**（语义 golden）。命令面：
+
+    # 100 例批跑：种子派清单 → 每例装配/跑 trace/形状/退出码/确定性自检
+    python3 tests/fuzz/run.py --engine idl --seed 21010 --count 100 \
+        --workdir <运行期证据目录> --repeat 2 --jobs 48
+
+    # 与基线逐指令差分（按 `seq` 对齐；失败定位到 seq + 字段）
+    python3 tests/fuzz/run.py --engine idl --manifest <manifest.json> \
+        --workdir <dir> --reference-dir <基线目录>
+
+    # 单独比对两份 trace / 校验一份 trace 的形状（注入自检用）
+    python3 tests/fuzz/run.py --compare-trace <基线.jsonl> <实测.jsonl>
+    python3 tests/fuzz/run.py --check-trace <trace.jsonl>
+
+退出码：0 = 全通过；1 = 有失败；2 = 环境/输入问题（缺工具链/bootrom/清单）。
+
+并发口径按 `AGENTS.md §3`：默认 ``核数 × 3/4``，每例一个独立工作目录，
+进程池按例并行；结果按例号排序输出，报表落 `--json-out`（缺省
+``<workdir>/report.json``）。
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import hashlib
+import importlib
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.dont_write_bytecode = True
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+for _extra in ("tools/infra", "tools/chipyard"):
+    sys.path.insert(0, str(ROOT / _extra))
+sys.path.insert(0, str(HERE))
+
+import layout  # noqa: E402
+import manifest  # noqa: E402
+import paths  # noqa: E402
+import rules  # noqa: E402
+
+ENGINE_NAMES = ("idl",)
+
+
+def _load_engine(name: str):
+    if name not in ENGINE_NAMES:
+        raise SystemExit(f"run: 未知 engine {name!r}（可选 {ENGINE_NAMES}）")
+    return importlib.import_module(f"legs.{name}")
+
+
+def _default_jobs(count: int) -> int:
+    cores = os.cpu_count() or 1
+    return max(1, min(count, cores * 3 // 4))
+
+
+def _sha256_file(path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _second_leg(name: str, job: dict):
+    """构造收缩判据的第二方腿：``words -> records``（与 IDL 腿同镜像重跑）。"""
+    module = _load_engine(name)
+    counter = [0]
+
+    def run(words):
+        counter[0] += 1
+        outdir = Path(job["workdir"]) / "shrink" / f"second-{name}"
+        result = module.run_words(
+            words, outdir, f"c{counter[0]:04d}", job["bootrom"],
+            job["toolchain"], expected_entry=job["entry"])
+        return result["records"] if isinstance(result, dict) else result
+
+    return run
+
+
+def _worker(job: dict) -> dict:
+    engine = _load_engine(job["engine"])
+    kwargs = {key: value for key, value in job.items() if key != "engine"}
+    if kwargs.get("shrink") and job.get("shrink_against"):
+        kwargs["second_leg"] = _second_leg(job["shrink_against"], job)
+    kwargs.pop("shrink_against", None)
+    return engine.run_case(**kwargs)
+
+
+def _resolve_bootrom(explicit) -> Path:
+    if explicit:
+        return Path(explicit)
+    return paths.test_artifacts_dir() / "bootrom" / "tiny" / "bootrom_tiny.bin"
+
+
+def _make_manifest(args) -> tuple[dict, Path]:
+    cat = rules.load()
+    if args.manifest:
+        path = Path(args.manifest)
+        if not path.is_file():
+            raise SystemExit(f"run: 清单不存在: {path}")
+        data = manifest.read(path)
+    else:
+        lay = layout.load(catalog=cat)
+        data = manifest.build(cat, lay, args.seed, args.count)
+    problems = manifest.verify(data, cat)
+    if problems:
+        for problem in problems:
+            print(f"run: manifest: {problem}", file=sys.stderr)
+        raise SystemExit(2)
+    out = Path(args.workdir) / "manifest.json"
+    manifest.write(data, out)
+    return data, out
+
+
+def _reference_path(reference_dir, stem: str) -> Path:
+    return Path(reference_dir) / stem / "trace.r0.jsonl"
+
+
+def _print_result(result: dict) -> None:
+    tag = "PASS" if result["ok"] else "FAIL"
+    sha = (result.get("sha256") or "")[:16]
+    print(f"run: [{tag}] {result['stem']} records={result.get('records')} "
+          f"exit={result.get('exit_code')} sha256={sha} {result.get('detail', '')}")
+
+
+def _write_report(path, payload) -> Path:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=1, sort_keys=True) + "\n",
+                    encoding="utf-8")
+    return path
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--engine", choices=ENGINE_NAMES, default="idl")
+    ap.add_argument("--seed", type=int, default=21_010)
+    ap.add_argument("--count", type=int, default=100)
+    ap.add_argument("--manifest", default=None, help="改用已有清单（跳过种子生成）")
+    ap.add_argument("--workdir", default=None, help="运行期证据目录（每例一个子目录）")
+    ap.add_argument("--jobs", type=int, default=None,
+                    help="并发例数（缺省 = 核数×3/4）")
+    ap.add_argument("--repeat", type=int, default=1,
+                    help="每例连跑次数（>=2 时校验同镜像 trace 逐字节一致）")
+    ap.add_argument("--max-records", type=int, default=None,
+                    help="trace 记录上限（诊断用；正常批跑不设）")
+    ap.add_argument("--bootrom", default=None)
+    ap.add_argument("--toolchain", default=None)
+    ap.add_argument("--reference-dir", default=None,
+                    help="逐指令差分的基线目录（每例 <dir>/<stem>/trace.r0.jsonl）")
+    ap.add_argument("--shrink", action="store_true",
+                    help="失败例调用 shrink(still_fails=…)（需第二方腿）")
+    ap.add_argument("--shrink-against", default=None,
+                    help="收缩判据的第二方腿 engine（本件只有 idl，不可用）")
+    ap.add_argument("--json-out", default=None)
+    ap.add_argument("--compare-trace", nargs=2, metavar=("BASELINE", "ACTUAL"),
+                    default=None, help="只按 seq 比对两份 trace（注入自检）")
+    ap.add_argument("--check-trace", default=None,
+                    help="只校验一份 trace 的形状（trace-format.md §1）")
+    args = ap.parse_args(argv)
+
+    engine = _load_engine(args.engine)
+
+    # -- 单份 trace 形状校验 ------------------------------------------------
+    if args.check_trace:
+        try:
+            records = engine.read_trace(args.check_trace)
+        except Exception as exc:
+            print(f"run: [FAIL] 读入 {args.check_trace}: "
+                  f"{type(exc).__name__}: {exc}", file=sys.stderr)
+            return 2
+        problems = engine.check_trace(records)
+        for problem in problems:
+            print(f"run: [FAIL] {problem}")
+        print(f"run: [{'FAIL' if problems else 'PASS'}] {args.check_trace} "
+              f"records={len(records)}")
+        return 0 if not problems else 1
+
+    # -- 两份 trace 按 seq 对齐 ---------------------------------------------
+    if args.compare_trace:
+        baseline_path, actual_path = args.compare_trace
+        try:
+            baseline = engine.read_trace(baseline_path)
+            actual = engine.read_trace(actual_path)
+        except Exception as exc:
+            print(f"run: [FAIL] 读入 trace: {type(exc).__name__}: {exc}",
+                  file=sys.stderr)
+            return 2
+        diffs = engine.compare_traces(baseline, actual)
+        if diffs:
+            print(f"run: [FAIL] {actual_path} vs {baseline_path}: "
+                  f"{engine.format_diff(diffs[0])}（共 {len(diffs)} 处）")
+            return 1
+        print(f"run: [PASS] {actual_path} 与 {baseline_path} 逐条全等"
+              f"（records={len(actual)}）")
+        return 0
+
+    # -- 批量 ---------------------------------------------------------------
+    if not args.workdir:
+        ap.error("--workdir required（批跑）")
+    if args.repeat < 1:
+        ap.error("--repeat 必须 >= 1")
+    workdir = Path(args.workdir).resolve()
+    workdir.mkdir(parents=True, exist_ok=True)
+    bootrom = _resolve_bootrom(args.bootrom)
+    toolchain = Path(args.toolchain) if args.toolchain else paths.host_toolchain_bin()
+    needed = [("bootrom", bootrom), ("llvm-mc", toolchain / "llvm-mc"),
+              ("ld.lld", toolchain / "ld.lld"),
+              ("llvm-objcopy", toolchain / "llvm-objcopy")]
+    for what, path in needed:
+        if not Path(path).is_file():
+            print(f"run: ERROR: {what} 不存在: {path}", file=sys.stderr)
+            return 2
+    if args.shrink:
+        if not args.shrink_against or args.shrink_against not in ENGINE_NAMES:
+            print("run: --shrink 需要 --shrink-against <第二方 engine>；"
+                  f"本件可选 {ENGINE_NAMES}（只有 IDL 腿时无法定义发散判据）",
+                  file=sys.stderr)
+            return 2
+
+    data, manifest_path = _make_manifest(args)
+    examples = data["examples"]
+    count = len(examples)
+    jobs = args.jobs if args.jobs is not None else _default_jobs(count)
+    if jobs < 1:
+        print("run: --jobs 必须 >= 1", file=sys.stderr)
+        return 2
+
+    entry = int(data["layout"]["entry"])
+    stem_of = {ex["index"]: f"ex{ex['index']:03d}" for ex in examples}
+    if args.reference_dir:
+        missing = [stem_of[ex["index"]] for ex in examples
+                   if not _reference_path(args.reference_dir,
+                                          stem_of[ex["index"]]).is_file()]
+        if missing:
+            print(f"run: 基线目录缺 {len(missing)} 例 trace（例 {missing[:3]}…）",
+                  file=sys.stderr)
+            return 2
+
+    jobs_payload = []
+    for ex in examples:
+        stem = stem_of[ex["index"]]
+        reference = (_reference_path(args.reference_dir, stem)
+                     if args.reference_dir else None)
+        jobs_payload.append({
+            "engine": args.engine,
+            "index": ex["index"],
+            "words": list(ex["words"]),
+            "exit_code": int(ex["exit_code"]),
+            "entry": entry,
+            "workdir": str(workdir),
+            "bootrom": str(bootrom),
+            "toolchain": str(toolchain),
+            "repeat": args.repeat,
+            "max_records": args.max_records,
+            "reference": str(reference) if reference else None,
+            "shrink": bool(args.shrink),
+            "shrink_against": args.shrink_against,
+        })
+
+    started = time.time()
+    results = []
+    with concurrent.futures.ProcessPoolExecutor(max_workers=jobs) as pool:
+        for result in pool.map(_worker, jobs_payload):
+            results.append(result)
+    results.sort(key=lambda item: item["index"])
+
+    failures = [item for item in results if not item["ok"]]
+    for result in results:
+        _print_result(result)
+    elapsed = time.time() - started
+    print("-" * 78)
+    print(f"run: {len(results) - len(failures)}/{len(results)} 例通过"
+          f"（engine={args.engine} repeat={args.repeat} jobs={jobs} "
+          f"耗时 {elapsed:.1f}s）")
+    report = {
+        "schema": "fuzz-idl/1",
+        "engine": args.engine,
+        "seed": data.get("seed"),
+        "count": count,
+        "repeat": args.repeat,
+        "jobs": jobs,
+        "manifest": str(manifest_path),
+        "manifest_sha256": _sha256_file(manifest_path),
+        "bootrom": str(bootrom),
+        "failures": len(failures),
+        "results": results,
+    }
+    report_path = Path(args.json_out) if args.json_out else workdir / "report.json"
+    _write_report(report_path, report)
+    print(f"run: report -> {report_path}")
+    return 0 if not failures else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
