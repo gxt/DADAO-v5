@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m21-testcases-011 | 4–6 h | fuzz QEMU 腿 + IDL↔QEMU 驱动 |
 | m21-testcases-012 | 8–12 h | fuzz trap-mode（六类异常定向 + 异常后继续） |
 | m21-testcases-013 | 3–4 h | fuzz 覆盖/收敛报表（每 op/每规则/收缩长度） |
 | m21-testcases-014 | 3–4 h | fuzz gem5 腿（IDL↔gem5） |
@@ -34,6 +33,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-testcases-011 | 2026-12-11 22:40 | 4–6 h | fuzz QEMU 腿 + IDL↔QEMU 驱动 |
 | m21-chipyard-034 | 2026-12-11 19:05 | 6–10 h | wuqing RAS 读口收敛（借 wuming topReg/prevTop）：不动拍数 |
 
 ## 已验证
